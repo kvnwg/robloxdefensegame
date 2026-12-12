@@ -1,0 +1,202 @@
+# Roll a Defense — Project Guide
+
+This file is the single source of truth for the design, structure and build progress of **Roll a Defense**.
+Work inside Roblox Studio is done with the Roblox_Studio MCP tools. The place open in Studio is the game.
+
+## Working agreement
+- Every time the user says "next", build the next unchecked phase, playtest it with the MCP, fix any errors in the Output, check it off below, then tell the user exactly how to test it. Then stop and wait.
+- If the user describes a bug or a change, fix that first before moving on.
+- For big phases, split work into subagents named for their job (e.g. item-data-writer, ui-builder, enemy-ai-builder). Use a cheaper, faster model for simple tasks like data tables, and the strongest model for complex systems like networking, saving and combat.
+
+==================== DESIGN ====================
+
+# Roll a Defense
+
+## Core loop
+Players control their own character in a 3D world. Enemies attack in waves and try to destroy the Core (the base the players protect). During a run, players earn Coins and spend them to roll random items: turrets, structures and weapons. Survive to wave 100 to clear the world and unlock the next one.
+
+## Item categories
+1. Turrets: the main source of damage. Placed on the ground or mounted on fortress rooms. They aim and fire automatically.
+2. Structures: range from a single wall that attracts nearby enemies (they attack it instead of the Core) up to fortress rooms. Rooms snap together to build large fortresses. Turrets can be placed on room roofs and walls. Rooms also count as shelter from weather (see Worlds).
+3. Weapons: held and used by the player's character, melee and ranged. Players fight alongside their turrets.
+
+There should be a huge number of unique items. Start with at least 10 per category to build the systems, all defined in data modules, with a goal of 150+ items total. Each world also has items that can only be rolled in that world.
+
+## Rarity (10 tiers)
+Each item has its own rarity written as "1 in N". Tiers and their ranges:
+1. Common: 1 in 2 to 1 in 10
+2. Uncommon: up to 1 in 100
+3. Rare: up to 1 in 10K
+4. Epic: up to 1 in 1M
+5. Legendary: up to 1 in 1B
+6. Mythic: up to 1 in 1T
+7. Divine: up to 1 in 1Qa (quadrillion)
+8. Celestial: up to 1 in 1Qi (quintillion)
+9. Cosmic: up to 1 in 1Sx (sextillion)
+10. Infinite: up to 1 in 1Sp (septillion)
+Each tier has its own color and look. Show big numbers with suffixes: K, M, B, T, Qa, Qi, Sx, Sp.
+
+## Mutations
+Every roll also has a separate small chance for a mutation that multiplies the item's stats: Golden x2 (1 in 20), Rainbow x3 (1 in 100), Shadow x5 (1 in 1,000), Void x10 (1 in 100,000). Mutations show as a visible effect on the item.
+
+## Traits
+Every rolled item also gets a random Trait, for example Swift (+20% fire rate), Sharp (+25% damage), Sturdy (+30% health), Lucky (+10% Coins from its kills). Traits can be rerolled with Trait Rerolls.
+
+## How a roll works
+- Total Luck = dice multiplier x upgrade tree Luck bonus x rebirth multiplier x any active potions.
+- To roll: go through the item pool from rarest to most common. For each item, the chance is Luck divided by N (capped at 1). The first one that succeeds is the result. If none succeed, give a random Common.
+- Chances can be smaller than 1e-16, which normal random numbers cannot represent. Use a method that still works at those sizes, for example rolling in two stages.
+- The UI shows each item's odds as "1 in N" adjusted for the player's current Luck.
+
+## Roll reveal
+Like the Roblox game Anime Dice: after every roll, show the item name, tier, mutation, trait and its "1 in N" odds. The animation size depends on how rare the pull was for that player's current Luck (N divided by their Luck), not only the item's tier:
+- Easy pulls: a quick pop.
+- 1 in 1K or rarer for that player: a glow and a sound.
+- 1 in 1M or rarer: a full-screen cutscene with screen shake, plus an announcement to everyone in the server.
+- 1 in 1B or rarer: an announcement in every server (use MessagingService).
+Players can choose to skip animations below a threshold they set. Auto Roll rolls automatically whenever the player has enough Coins.
+
+## Currencies
+- Coins: earned during a run from kills and waves. Spent on rolls. Reset at the end of every run.
+- Cash: earned at checkpoints and at the end of each run, based on waves survived and the world number. Permanent. Spent on dice and the upgrade tree.
+- Unwanted items can be sold for Coins during a run.
+
+## Dice (permanent, bought with Cash in a Dice Shop)
+The player equips their best die. Each die has a name, a rarity color, a Luck multiplier and a Cash price. About 25 dice, starting with Wooden (1x Luck, free), then Stone (2x), Iron (5x), Gold (12x), and climbing until the top dice reach around 1Qi Luck, so the highest rarity tiers are possible but extremely rare. Prices rise steeply. All dice go in a data module.
+
+## Upgrade tree (permanent, bought with Cash)
+Nodes, each with levels that get more expensive:
+- Luck: +20% Luck per level
+- Money: +25% Cash earned per level
+- Roll Speed: faster roll animation per level
+- Storage: +5 inventory slots per level
+- Starting Coins: +100 starting Coins per run per level
+All nodes go in a data module.
+
+## Rebirth
+Unlocks only after clearing world 8. Resets Cash, dice and the upgrade tree. Each rebirth gives a permanent +50% Luck and +50% Cash multiplier that stacks.
+
+## Lucky Spin
+One free spin per day on a prize wheel. Prizes: Cash, Luck potions, Trait Rerolls.
+
+## Augments
+After every boss wave (every 10 waves), the run pauses and each player picks 1 of 3 random augments that last for the rest of the run. Examples: mines chain-explode, +1 free roll per wave, structures heal over time, turrets gain range for each nearby turret, +50% Luck for the rest of the run. All augments go in a data module.
+
+## Worlds
+8 worlds, unlocked in order. Reaching wave 100 clears a world and unlocks the next. Each world has its own biome, enemies, a boss every 10 waves, and environmental mechanics that affect gameplay:
+1. Grasslands: day and night cycle. Enemies are stronger at night. Tutorial world.
+2. Desert: sandstorms cut turret range. Heat drains player health in direct sun unless they are in shade or inside a room.
+3. Snow: blizzards build up Frost on players who stay outside. Frost slows them, then damages them. Standing inside a fortress room thaws them.
+4. Swamp: poison fog rolls in. Structures slowly sink and lose health unless built on raised platforms.
+5. Volcano: eruptions launch lava rocks that damage structures. Lava rivers shift between waves.
+6. Ocean islands: tides rise and flood low ground, destroying low structures. Build high.
+7. Haunted forest: darkness limits turret vision unless lanterns are placed nearby. Ghost enemies pass through walls.
+8. Sky realm: low gravity, wind gusts push players, and meteors strike random spots.
+Each world's settings (enemies, mechanics, exclusive items, difficulty, co-op presets) go in a data module.
+
+## Runs and checkpoints
+A 100-wave run is long, so solo runs save a checkpoint every 25 waves. A player can leave and continue later from their last checkpoint.
+
+## Progression
+- Permanent (carries between runs and worlds): Cash, dice, upgrade tree, rebirths, unlocked worlds, the item Index.
+- Per run (always starts empty): rolled items, Coins, placed structures, augments.
+- Solo: the player's own permanent dice and upgrades apply.
+- Co-op: personal dice and upgrades do NOT apply. Every player starts the same, with a preset dice and upgrade level set for that world's difficulty. Players still earn Cash and Index entries.
+- Clearing a world in co-op counts as cleared for every party member.
+
+## Item Index
+A collection book of every item, mutation and trait the player has ever rolled. Completing sections gives permanent rewards like Luck boosts.
+
+## Lobby and parties
+- The lobby has party pads (squares on the ground). The first player to step on a pad becomes the leader and sets the max party size, from 1 to 4.
+- Other players join by stepping on the pad. Stepping off removes them.
+- The leader picks the world. Only worlds that every party member has unlocked can be picked. Example: if three players are on world 8 and one is on world 2, they can only pick world 1 or 2.
+- When the leader starts, everyone teleports to a reserved server for that run.
+- Teleporting does not work in Studio playtests, so a solo run must also be startable directly in Studio for testing.
+
+## Difficulty scaling
+Each extra player adds 75% difficulty, not 100%. Difficulty multiplier = 1 + 0.75 x (players - 1). So 2 players = 1.75x, 3 players = 2.5x, 4 players = 3.25x. Apply it to enemy health. Keep the 0.75 in a data module so it can be tuned.
+
+## Monetization
+Use MarketplaceService with placeholder IDs in one clearly marked config module. Game passes: 2x Cash, Auto Roll, Quick Roll, +20 inventory slots. Developer products: Luck potion (2x Luck for 15 minutes), Trait Reroll packs, revive once per run. Handle purchases safely on the server with ProcessReceipt.
+
+## Saving
+Use DataStores with session locking and safe retries. Save everything listed as permanent, plus solo checkpoints.
+
+## Code rules
+- The server decides everything. Clients only send requests (roll, place, sell, attack) and the server checks them.
+- All stats live in data ModuleScripts in ReplicatedStorage. Balancing should never require editing game logic.
+- Use ModuleScripts, keep each script small, use clear names.
+- Everything must work on mobile touch, not just mouse and keyboard.
+
+## Visual style
+Bright, low-poly, chunky shapes. Each world has its own color palette. Each rarity tier has its own color.
+
+## Folder structure
+- ReplicatedStorage > Shared > Data (all data modules)
+- ReplicatedStorage > Shared > Util (shared helpers like number formatting)
+- ServerScriptService > Services (server game logic)
+- StarterPlayer > StarterPlayerScripts > Controllers (client code)
+- StarterGui (UI)
+
+==================== BUILD PHASES ====================
+
+Phase 1: Foundation. Number formatting with suffixes, all data modules with starter content (rarities, 10 items per category, mutations, traits, dice, upgrade tree, augments, world 1 settings), and DataStore saving with a player profile.
+Phase 2: World 1 map and combat basics. Grasslands map, the Core, a basic enemy that walks toward the Core with pathfinding, waves, a boss every 10 waves, base health and a game over screen.
+Phase 3: Rolling. Coins, the roll formula, inventory, the roll reveal animations scaled by luck, Auto Roll and selling.
+Phase 4: Turrets and structures. Placing turrets, walls that attract enemies, fortress rooms that snap together, and turrets mounted on rooms.
+Phase 5: Weapons. Player melee and ranged weapons, player health and respawning.
+Phase 6: Permanent progression. Cash, the Dice Shop, the upgrade tree, the Item Index, checkpoints, clearing a world at wave 100, and world unlocks.
+Phase 7: Augments, mutations, traits, Trait Rerolls and the Lucky Spin.
+Phase 8: Lobby and co-op. Party pads, world selection limits, teleporting to reserved servers, co-op presets and difficulty scaling.
+Phase 9 to 15: Worlds 2 to 8, one per phase, each with its map, enemies, boss, environmental mechanic and exclusive items.
+Phase 16: Item expansion to 150+ items across all categories and worlds.
+Phase 17: Polish. Animations, particles, sound effects and music from the free Creator Store audio library.
+Phase 18: Monetization and shop UI.
+Phase 19: Rebirth.
+Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems, fix them and write a report in CLAUDE.md.
+
+==================== END OF DESIGN ====================
+
+## Studio folder structure (status)
+
+Target layout in the open Studio place:
+
+```
+ReplicatedStorage
+└── Shared            (Folder)
+    ├── Data          (Folder)  — all data ModuleScripts
+    └── Util          (Folder)  — shared helpers (NumberFormat, etc.)
+ServerScriptService
+└── Services          (Folder)  — server game logic
+StarterPlayer
+└── StarterPlayerScripts
+    └── Controllers   (Folder)  — client code
+StarterGui                      — UI
+```
+
+**Status: NOT YET CREATED in Studio.** The Roblox_Studio MCP tools were not connected in the first session, so the folders could not be made. Create them as the first action once the MCP is connected (before Phase 1).
+
+## Progress
+
+- [ ] Setup: Studio folder structure created (blocked on Roblox_Studio MCP connection)
+- [ ] Phase 1: Foundation (number formatting, all data modules with starter content, DataStore player profile)
+- [ ] Phase 2: World 1 map and combat basics (Grasslands map, Core, pathfinding enemy, waves, boss every 10 waves, base health, game over)
+- [ ] Phase 3: Rolling (Coins, roll formula, inventory, luck-scaled reveal, Auto Roll, selling)
+- [ ] Phase 4: Turrets and structures (placing turrets, attracting walls, snapping fortress rooms, room-mounted turrets)
+- [ ] Phase 5: Weapons (melee and ranged, player health, respawning)
+- [ ] Phase 6: Permanent progression (Cash, Dice Shop, upgrade tree, Item Index, checkpoints, wave-100 clear, world unlocks)
+- [ ] Phase 7: Augments, mutations, traits, Trait Rerolls, Lucky Spin
+- [ ] Phase 8: Lobby and co-op (party pads, world limits, reserved-server teleport, co-op presets, difficulty scaling)
+- [ ] Phase 9: World 2 — Desert
+- [ ] Phase 10: World 3 — Snow
+- [ ] Phase 11: World 4 — Swamp
+- [ ] Phase 12: World 5 — Volcano
+- [ ] Phase 13: World 6 — Ocean islands
+- [ ] Phase 14: World 7 — Haunted forest
+- [ ] Phase 15: World 8 — Sky realm
+- [ ] Phase 16: Item expansion to 150+ items
+- [ ] Phase 17: Polish (animations, particles, SFX, music)
+- [ ] Phase 18: Monetization and shop UI
+- [ ] Phase 19: Rebirth
+- [ ] Phase 20: Full QA and report
