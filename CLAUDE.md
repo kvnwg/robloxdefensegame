@@ -158,6 +158,56 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
 ==================== END OF DESIGN ====================
 
+## Design decisions (agreed with the user — these OVERRIDE the design above where they conflict)
+
+### D1. Roll algorithm (no floor) — based on how Sol's RNG does it
+- Effective odds of an item = N / Total Luck ("1 in N/Luck"). Shown in the UI.
+- Go through the pool from rarest to most common, but **skip every item whose effective odds are 1 in 1 or better (Luck >= N)**. Those items would be guaranteed, so they are taken out of the rarest-first check instead of becoming a floor.
+- For each remaining item, chance = Luck / N. The first success is the result.
+- If nothing succeeds, give a random item from the skipped/easiest items (at low Luck this is a random Common).
+- Result: with 300x Luck a 1-in-1,000 item is about 1 in 3.3 (very easy), but common items still show up and Luck never locks you onto a single item.
+- Very small chances use a two-stage (mantissa/exponent) roll so odds below 1e-16 still work.
+
+### D2. Multiplier chain rolls
+- Any roll can land on a **Luck multiplier** instead of an item (e.g. x2, x3, x5, x10 … with rarer, bigger ones). Outcomes and chances live in a data module (`RollMultipliers`).
+- Multipliers stack multiplicatively and apply to the player's **next** roll: x2 then x3 = x6 Luck on the next roll. The player can keep chaining.
+- The chain resets as soon as the player lands on an item, which is rolled at the full chained Luck. This is how players hit really rare items.
+- Each roll in the chain costs a normal roll. The current chain multiplier is always visible in the roll UI. The reveal threshold (D1 odds / Luck) uses the chained Luck.
+
+### D3. Auto Roll
+- Rolling is manual by default.
+- **Auto Roll is a special roll result**: 1 minute of automatic rolling. Each player is guaranteed to roll it exactly once in every 15 minutes of gameplay (pity system: 100% within the window, 0% again until the window ends). Timing inside the window is random.
+- Auto Roll time can also be bought (game pass and/or developer product, placeholder IDs). Replaces the design's "Auto Roll rolls automatically whenever the player has enough Coins" as a free feature.
+
+### D4. Turrets
+- **One turret per type per player.** A player cannot place two of the same turret. In co-op, 3 friends can each place one of the same turret (3 total).
+- No other turret cap. The one-per-type rule is what keeps the map from filling up.
+- Turret stats are fixed and scale with rarity. As players roll rarer turrets, the older ones become useless and get one-shot by late enemies, so players replace them.
+- Walls and fortress rooms can be placed multiple times (no per-type limit).
+
+### D5. Co-op
+- Every player starts with a preset Luck (and other preset values) set by the world in the world data module. **All personal boosts are ignored in co-op**: dice, upgrade tree, rebirth, Index boosts and potions.
+- **Shared Coins:** all Coins earned in co-op go into one shared pile at the central base. Players must physically walk to the base terminal to spend it: on rolls (each player has their own roller) and on run upgrades (e.g. run Luck, Core health; listed in a `RunUpgrades` data module). In solo, players roll from anywhere.
+- Co-op runs have no checkpoints. If a co-op run ends early (someone leaves, server shuts down), players keep the Cash and Index entries they earned so far; the run itself is lost.
+
+### D6. Other defaults
+- Item Index Luck rewards are an extra multiplier in Total Luck (solo only).
+- Rebirth keeps unlocked worlds and the Item Index.
+- Solo checkpoints save the run state (wave, Coins, items, placed structures, augments). This is the only exception to "per run always starts empty".
+- Cash is paid out only for waves since the last payout, so checkpoint and end-of-run Cash never double-count.
+- Roll cost in Coins lives in a data module and scales with the wave number.
+- Difficulty scaling applies to enemy health only (factor 0.75 in a data module).
+- Weather shelter: being inside a fortress room or under a world's shade parts. A single wall does not count.
+- Roll Speed upgrade and Quick Roll pass stack.
+- Anime Dice is a feel reference for reveal pacing only. No copied names, assets or UI.
+- Before the lobby exists (Phases 2–7), a Studio-only command/button starts a solo run directly.
+
+### Where these land in the build phases
+- Phase 1: data modules also include `RollMultipliers` and `RunUpgrades`; world data includes co-op Luck presets.
+- Phase 3: D1 roll algorithm, D2 multiplier chain, D3 Auto Roll pity.
+- Phase 4: D4 one-turret-per-type rule.
+- Phase 8: D5 shared Coins pile and base terminal.
+
 ## Studio folder structure (status)
 
 Target layout in the open Studio place:
@@ -182,12 +232,12 @@ StarterGui                      — UI
 - [ ] Setup: Studio folder structure created (blocked on Roblox_Studio MCP connection)
 - [ ] Phase 1: Foundation (number formatting, all data modules with starter content, DataStore player profile)
 - [ ] Phase 2: World 1 map and combat basics (Grasslands map, Core, pathfinding enemy, waves, boss every 10 waves, base health, game over)
-- [ ] Phase 3: Rolling (Coins, roll formula, inventory, luck-scaled reveal, Auto Roll, selling)
-- [ ] Phase 4: Turrets and structures (placing turrets, attracting walls, snapping fortress rooms, room-mounted turrets)
+- [ ] Phase 3: Rolling (Coins, roll formula D1, multiplier chain D2, inventory, luck-scaled reveal, Auto Roll pity D3, selling)
+- [ ] Phase 4: Turrets and structures (placing turrets with one-per-type rule D4, attracting walls, snapping fortress rooms, room-mounted turrets)
 - [ ] Phase 5: Weapons (melee and ranged, player health, respawning)
 - [ ] Phase 6: Permanent progression (Cash, Dice Shop, upgrade tree, Item Index, checkpoints, wave-100 clear, world unlocks)
 - [ ] Phase 7: Augments, mutations, traits, Trait Rerolls, Lucky Spin
-- [ ] Phase 8: Lobby and co-op (party pads, world limits, reserved-server teleport, co-op presets, difficulty scaling)
+- [ ] Phase 8: Lobby and co-op (party pads, world limits, reserved-server teleport, co-op presets, shared Coins pile + base terminal D5, difficulty scaling)
 - [ ] Phase 9: World 2 — Desert
 - [ ] Phase 10: World 3 — Snow
 - [ ] Phase 11: World 4 — Swamp
