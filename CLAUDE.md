@@ -7,6 +7,7 @@ Work inside Roblox Studio is done with the Roblox_Studio MCP tools. The place op
 - Every time the user says "next", build the next unchecked phase, playtest it with the MCP, fix any errors in the Output, check it off below, then tell the user exactly how to test it. Then stop and wait.
 - If the user describes a bug or a change, fix that first before moving on.
 - For big phases, split work into subagents named for their job (e.g. item-data-writer, ui-builder, enemy-ai-builder). Use a cheaper, faster model for simple tasks like data tables, and the strongest model for complex systems like networking, saving and combat.
+- After each phase, copy every script from Studio into `src/` in this repo (backup only; Studio stays the source of truth), verify with `python tools/verify_export.py`, then commit and push. Layout mirrors the Studio tree: `src/<Service>/<Folder>/<Name>.lua` for ModuleScripts, `.server.lua` for Scripts, `.client.lua` for LocalScripts (Rojo naming). Delete files for scripts that no longer exist in Studio.
 
 ==================== DESIGN ====================
 

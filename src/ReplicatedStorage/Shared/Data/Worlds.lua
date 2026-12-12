@@ -1,0 +1,58 @@
+-- Worlds: 8 worlds in unlock order. Only Grasslands is fully detailed; the rest are stubs (Enabled = false).
+-- Common: Id, Name, Order, Enabled, Palette { Ground, Path, Accent, Sky }, Mechanic/Mechanics.
+-- Waves: BaseEnemyCount + CountPerWave*(wave-1), capped at MaxEnemyCount; enemy Health =
+--   Enemies.Health * HealthGrowthPerWave^(wave-1); bosses also x BossHealthMult. SpawnInterval/BreakSeconds in seconds.
+-- Roster: { EnemyId, FirstWave, Weight }. Bosses: { EnemyId, Waves = {...} }.
+-- CoopPreset: fixed start for co-op (Luck multiplier, DieId, UpgradeLevels).
+-- Cash payout per GameConfig: 10 * waves * 3^(world-1) * CashMultiplier.
+local Worlds = {}
+
+Worlds.List = {
+	{
+		Id = "Grasslands", Name = "Grasslands", Order = 1, Enabled = true,
+		Difficulty = "Easy",
+		Palette = {
+			Ground = Color3.fromRGB(106, 190, 80),
+			Path   = Color3.fromRGB(196, 160, 110),
+			Accent = Color3.fromRGB(255, 214, 90),
+			Sky    = Color3.fromRGB(135, 206, 250),
+		},
+		Mechanics = {
+			DayNight = { CycleSeconds = 240, NightFraction = 0.4, NightEnemyHealthMult = 1.25, NightEnemySpeedMult = 1.1 },
+		},
+		Waves = {
+			BaseEnemyCount = 5, CountPerWave = 0.9, MaxEnemyCount = 90,
+			HealthGrowthPerWave = 1.108, -- 1.108^99 ~ 2.5e4 -> wave-100 regular enemies ~1e6 HP
+			SpawnInterval = 1.2, BreakSeconds = 15,
+			BossEvery = 10, BossHealthMult = 10,
+		},
+		Roster = {
+			{ EnemyId = "ThistleWalker", FirstWave = 1,  Weight = 10 },
+			{ EnemyId = "DashHare",      FirstWave = 5,  Weight = 6 },
+			{ EnemyId = "GnatSwarm",     FirstWave = 8,  Weight = 5 },
+			{ EnemyId = "SpitterToad",   FirstWave = 12, Weight = 4 },
+			{ EnemyId = "ShieldBeetle",  FirstWave = 18, Weight = 3 },
+			{ EnemyId = "BoulderBrute",  FirstWave = 25, Weight = 3 },
+		},
+		Bosses = {
+			{ EnemyId = "HollowStump",     Waves = { 10, 20, 30, 40, 50 } },
+			{ EnemyId = "ThornbackTitan",  Waves = { 60, 70, 80, 90 } },
+			{ EnemyId = "VerdantColossus", Waves = { 100 } },
+		},
+		CoreHealth = 1000,
+		CashMultiplier = 1,
+		CoopPreset = { Luck = 3, DieId = "Stone", UpgradeLevels = { Luck = 2, Money = 2, RollSpeed = 1, Storage = 2, StartingCoins = 2 } },
+	},
+	{ Id = "Desert", Name = "Desert", Order = 2, Enabled = false, Palette = { Ground = Color3.fromRGB(235, 200, 120), Path = Color3.fromRGB(164, 140, 84), Accent = Color3.fromRGB(243, 222, 174), Sky = Color3.fromRGB(247, 233, 201) }, Mechanic = "Sandstorms cut turret range; heat drains player health in direct sun unless in shade or a room." },
+	{ Id = "Snow", Name = "Snow", Order = 3, Enabled = false, Palette = { Ground = Color3.fromRGB(235, 245, 255), Path = Color3.fromRGB(164, 171, 178), Accent = Color3.fromRGB(243, 249, 255), Sky = Color3.fromRGB(247, 251, 255) }, Mechanic = "Blizzards build Frost on players outside: slows, then damages; fortress rooms thaw." },
+	{ Id = "Swamp", Name = "Swamp", Order = 4, Enabled = false, Palette = { Ground = Color3.fromRGB(90, 120, 70), Path = Color3.fromRGB(63, 84, 49), Accent = Color3.fromRGB(156, 174, 144), Sky = Color3.fromRGB(189, 201, 181) }, Mechanic = "Poison fog; structures slowly sink and lose health unless on raised platforms." },
+	{ Id = "Volcano", Name = "Volcano", Order = 5, Enabled = false, Palette = { Ground = Color3.fromRGB(80, 40, 35), Path = Color3.fromRGB(56, 28, 25), Accent = Color3.fromRGB(150, 126, 123), Sky = Color3.fromRGB(185, 169, 167) }, Mechanic = "Eruptions launch lava rocks that damage structures; lava rivers shift between waves." },
+	{ Id = "OceanIslands", Name = "Ocean Islands", Order = 6, Enabled = false, Palette = { Ground = Color3.fromRGB(60, 160, 200), Path = Color3.fromRGB(42, 112, 140), Accent = Color3.fromRGB(138, 198, 222), Sky = Color3.fromRGB(177, 217, 233) }, Mechanic = "Tides rise and flood low ground, destroying low structures." },
+	{ Id = "HauntedForest", Name = "Haunted Forest", Order = 7, Enabled = false, Palette = { Ground = Color3.fromRGB(60, 50, 90), Path = Color3.fromRGB(42, 35, 63), Accent = Color3.fromRGB(138, 132, 156), Sky = Color3.fromRGB(177, 173, 189) }, Mechanic = "Darkness limits turret vision unless lanterns are nearby; ghosts pass through walls." },
+	{ Id = "SkyRealm", Name = "Sky Realm", Order = 8, Enabled = false, Palette = { Ground = Color3.fromRGB(150, 190, 255), Path = Color3.fromRGB(105, 133, 178), Accent = Color3.fromRGB(192, 216, 255), Sky = Color3.fromRGB(213, 229, 255) }, Mechanic = "Low gravity, wind gusts push players, meteors strike random spots." },
+}
+
+Worlds.ById = {}
+for _, w in ipairs(Worlds.List) do Worlds.ById[w.Id] = w end
+
+return Worlds
