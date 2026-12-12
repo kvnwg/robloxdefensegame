@@ -227,10 +227,21 @@ StarterGui                      — UI
 
 **Status: CREATED in Studio (2026-12-12)** via the Roblox_Studio MCP. StarterGui is a built-in service, so it needed no folder.
 
+## Built so far (in Studio)
+
+- `ReplicatedStorage.Shared.Util`: `NumberFormat` (Short / Commas / Odds / Multiplier; K…Sp, Oc/No/De, then scientific), `ItemCatalog` (merges item modules, adds Rarity from Chance, `PoolForWorld(n)` rarest first).
+- `ReplicatedStorage.Shared.Data`: `Rarities`, `GameConfig` (difficulty 0.75, roll cost, selling, Cash payout, reveal thresholds, run/rebirth/spin numbers), `Turrets`, `Structures`, `Weapons` (10 each, one World=1 exclusive each), `Mutations`, `Traits` (15), `Dice` (25, Wooden 1x → Infinity 1e18), `UpgradeTree`, `Augments` (16), `RollMultipliers`, `RunUpgrades`, `Enemies` (Grasslands roster + 3 bosses), `Worlds` (8; only Grasslands enabled).
+- `ServerScriptService.Main` (bootstraps services in order), `Services.DataService` (session-locked profiles, key `User_<UserId>`, retries, 60 s autosave, BindToClose), `Services.ProfileTemplate`.
+- Item stat scaling ≈ 10 × N^0.45 damage. Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
+
+### Notes
+- DataStores only work once the place is **published** and **Game Settings > Security > Enable Studio Access to API Services** is on. Until then DataService uses in-memory saves (warning in Output) and data resets each playtest. Session locking can only be truly tested on a published place.
+- When testing modules from the MCP/command bar, `require` returns a separate copy from the one the game runs. Check live state via attributes (e.g. `Player.DataLoaded`).
+
 ## Progress
 
 - [x] Setup: Studio folder structure created
-- [ ] Phase 1: Foundation (number formatting, all data modules with starter content, DataStore player profile)
+- [x] Phase 1: Foundation (number formatting, all data modules with starter content, DataStore player profile)
 - [ ] Phase 2: World 1 map and combat basics (Grasslands map, Core, pathfinding enemy, waves, boss every 10 waves, base health, game over)
 - [ ] Phase 3: Rolling (Coins, roll formula D1, multiplier chain D2, inventory, luck-scaled reveal, Auto Roll pity D3, selling)
 - [ ] Phase 4: Turrets and structures (placing turrets with one-per-type rule D4, attracting walls, snapping fortress rooms, room-mounted turrets)
