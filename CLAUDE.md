@@ -225,11 +225,11 @@ StarterPlayer
 StarterGui                      — UI
 ```
 
-**Status: NOT YET CREATED in Studio.** The Roblox_Studio MCP tools were not connected in the first session, so the folders could not be made. Create them as the first action once the MCP is connected (before Phase 1).
+**Status: CREATED in Studio (2026-12-12)** via the Roblox_Studio MCP. StarterGui is a built-in service, so it needed no folder.
 
 ## Progress
 
-- [ ] Setup: Studio folder structure created (blocked on Roblox_Studio MCP connection)
+- [x] Setup: Studio folder structure created
 - [ ] Phase 1: Foundation (number formatting, all data modules with starter content, DataStore player profile)
 - [ ] Phase 2: World 1 map and combat basics (Grasslands map, Core, pathfinding enemy, waves, boss every 10 waves, base health, game over)
 - [ ] Phase 3: Rolling (Coins, roll formula D1, multiplier chain D2, inventory, luck-scaled reveal, Auto Roll pity D3, selling)
