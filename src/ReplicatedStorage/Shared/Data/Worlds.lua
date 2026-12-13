@@ -337,7 +337,7 @@ Worlds.List = {
 		CoopPreset = { Luck = 300, DieId = "Ruby", UpgradeLevels = { Luck = 12, Money = 12, RollSpeed = 4, Storage = 10, StartingCoins = 12 } },
 	},
 	{
-		Id = "HauntedForest", Name = "Haunted Forest", Order = 7, Enabled = false,
+		Id = "HauntedForest", Name = "Haunted Forest", Order = 7, Enabled = true,
 		Difficulty = "Very Hard",
 		Palette = {
 			Ground = Color3.fromRGB(60, 50, 90),

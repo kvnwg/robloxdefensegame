@@ -259,6 +259,7 @@ StarterGui                      — UI
 - Phase 11 (Swamp): `WorldMaps.Swamp` (flat bog, 26 ponds + channels off-route, cypress/mangroves, mushrooms, stilt huts, 8 shelters with `Shade = true`), `CoopShops.Swamp`. Mechanics `PoisonFog` (fog banks hurt players outside shelter, attribute Poisoned) and `Sinking` (ground structures sink up to MaxSink and lose health; platforms and anything mounted are safe). `TerrainGenerator.Generate` now fills the whole map (the last chunk row is cut to fit; `FillArea` patched the +X/+Z edge strips of the stored Grasslands/Desert/Snow maps).
 - Phase 12 (Volcano): `WorldMaps.Volcano` (rugged basalt, caldera on the east edge, decorative lava only on the outer slopes, 8 rock shelters with `Shade = true`), `CoopShops.Volcano`. Mechanics `Eruption` (lava rocks via the `Impacts` helper: warning ring, falling rock, damage to placed things and players in Radius; about half aimed at placed things) and `LavaRivers` (Neon strips in `workspace.Hazards`, 180–380 studs out, moved every wave; burn players and placed things standing on them). Stored Snow gates were re-placed at the standard offset (spawn CFrame * (0, 11.5, 6)). Map builders must require fresh clones of MapTools modules (cached requires are stale).
 - Phase 13 (Ocean Islands): `WorldMaps.OceanIslands` (hand-written voxels, not reproducible by the generator: main island flat at Y 0, raised land at Y 4–30, low beaches at Y −10…−3 that flood, sea filled with terrain Water to Y −12, spawn islands joined by causeways with manual `Route` nodes, lighthouse, shipwreck, 6 thatch shelters), `CoopShops.OceanIslands`. Mechanic `Tides` (sea plane `Hazards.TideWater` at LowY; every RiseEveryWaves waves a warning, then high tide for HighSeconds destroys placed things whose base is below HighY; platforms and things mounted on them are safe).
+- Phase 14 (Haunted Forest): `WorldMaps.HauntedForest` (always night: `Mechanics.ClockTime = 0`; dead trees, graveyard, ruined chapel, glowing mushrooms, wisps, 29 lights, 8 shelters), `CoopShops.HauntedForest`. Mechanic `Darkness` (turrets see TurretRangeMult of their range unless a Lantern structure is within its LightRadius); ghost enemies with the "Phase" ability walk through structures.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, CoreHealth/Max, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, DamageCore f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -284,7 +285,7 @@ StarterGui                      — UI
 - [x] Phase 11: World 4 — Swamp
 - [x] Phase 12: World 5 — Volcano
 - [x] Phase 13: World 6 — Ocean islands
-- [ ] Phase 14: World 7 — Haunted forest
+- [x] Phase 14: World 7 — Haunted forest
 - [ ] Phase 15: World 8 — Sky realm
 - [ ] Phase 16: Item expansion to 150+ items
 - [ ] Phase 17: Polish (animations, particles, SFX, music)
@@ -394,3 +395,8 @@ StarterGui                      — UI
 1. DEBUG > **Unlock worlds**, pick world 6 (Ocean Islands) and START: a main island in a tropical sea, spawn islands joined by causeways, low sandy beaches, a lighthouse and a shipwreck.
 2. Place a wall on a low beach (e.g. 220 studs west, 120 north of the Core), one on the main island, and a Stilt Platform on a beach.
 3. DEBUG > **+5 waves** to reach wave 5: "HIGH TIDE in 10 s!" banner, then the sea rises. The beach wall is destroyed; the island wall and the platform survive. The water goes back down after ~40 s.
+
+### Phase 14: World 7 — Haunted forest
+1. DEBUG > **Unlock worlds**, pick world 7 (Haunted Forest) and START: it is night, with dead purple trees, gravestones, glowing mushrooms, wisps and purple crypt gates.
+2. Turrets shoot only at half range. Roll/give a lantern (Glowshroom Lantern or Spirit Lantern) and place it near your turrets: turrets within its light radius get their full range back.
+3. Ghost enemies (Wisp Wanderer, Banshee Caller, the Crypt Sovereign boss) walk straight through walls instead of attacking them.
