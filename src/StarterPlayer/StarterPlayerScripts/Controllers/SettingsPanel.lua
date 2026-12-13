@@ -1,22 +1,27 @@
--- SettingsPanel: SETTINGS menu window (built by ProgressMenuController like the other panels).
--- Music / SFX volume sliders (0-100 %, drag with mouse or touch) that call
--- AudioController.SetVolume(kind, 0..1) and read AudioController.GetVolume(kind), plus the
--- "skip reveal animations below" setting (Remotes.SettingsRequest, same as the Odds panel).
--- Luxury pass 6: ON/OFF toggles for Camera shake (CameraShakeOn), Wave camera (WaveCameraOn) and
--- Hit-stop (HitStopOn). These are LOCAL player attributes read by CameraShakeController,
--- WaveCameraController and HitStopController (nil = on). They are not saved yet: RollService's
--- SettingsRequest only accepts MusicVolume / SfxVolume / SkipRevealBelow, so they reset each session.
--- Plus a PHOTO MODE button (PhotoModeController.Open).
+-- SettingsPanel (reference pass): the Settings window, opened by the HUD's gear button.
+-- Grey header with a gear and "Settings", red square X; dark rows with a label left and a control right:
+--   * Performance  (pill toggle, client-only: sets the LOCAL player attribute LowFx; effect controllers can
+--                   read it to spawn fewer particles. Not saved.)
+--   * Music (N%) / Sound effects (N%)  (yellow sliders -> AudioController.SetVolume, saved by AudioController
+--                   through SettingsRequest MusicVolume / SfxVolume)
+--   * Camera shake / Wave camera / Hit-stop  (toggles, player attributes CameraShakeOn / WaveCameraOn /
+--                   HitStopOn, nil = on, saved via SettingsRequest)
+--   * Skip reveals below  (value box cycling GameConfig.Reveal.SkipOptions, SettingsRequest SkipRevealBelow)
+--   * Photo mode  (OPEN -> PhotoModeController.Open)
+-- Look: Data.UI.Settings. Build(gui) -> { Frame, Refresh } (ProgressMenuController toggles Frame.Visible).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
+local UIData = require(ReplicatedStorage.Shared.Data.UI)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local UIKit = require(script.Parent.UIKit)
-local PanelKit = require(script.Parent.PanelKit)
 
 local SettingsPanel = {}
+local C = UIData.Settings
+local BLACK = Color3.new(0, 0, 0)
 
 local function audio()
 	local ok, mod = pcall(require, script.Parent.AudioController)
@@ -27,115 +32,281 @@ local function getVolume(kind)
 	local a = audio()
 	if a and type(a.GetVolume) == "function" then
 		local ok, v = pcall(a.GetVolume, kind)
-		if ok and tonumber(v) then
-			return math.clamp(tonumber(v), 0, 1)
-		end
+		if ok and tonumber(v) then return math.clamp(tonumber(v), 0, 1) end
 	end
 	return 1
 end
 
 local function setVolume(kind, v)
 	local a = audio()
-	if a and type(a.SetVolume) == "function" then
-		pcall(a.SetVolume, kind, v)
-	end
+	if a and type(a.SetVolume) == "function" then pcall(a.SetVolume, kind, v) end
 end
 
--- One slider row: label with icon, track, fill, knob and % text. Returns refresh().
-local function slider(body, order, title, emoji, kind)
-	local row = PanelKit.row(body, 70, order)
-	UIKit.label(row, {
-		Text = emoji .. "  " .. title, Position = UDim2.new(0, 12, 0, 6), Size = UDim2.new(0.5, 0, 0, 26),
-		TextXAlignment = Enum.TextXAlignment.Left, Max = 20, ZIndex = 3,
-	})
-	local pct = UIKit.label(row, {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.new(0.3, 0, 0, 26),
-		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UIKit.Yellow, Max = 20, ZIndex = 3,
-	})
-	-- big invisible hit area so the slider is easy to grab on touch (44 px tall)
-	local hit = UIKit.new("TextButton", {
-		Name = "Hit", Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
-		Position = UDim2.new(0, 12, 0, 30), Size = UDim2.new(1, -24, 0, 38), ZIndex = 3,
-	}, row)
-	local track = UIKit.new("Frame", {
-		Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.new(1, 0, 0, 12), BackgroundColor3 = Color3.fromRGB(16, 12, 36), BorderSizePixel = 0, ZIndex = 3,
-	}, hit)
-	UIKit.corner(track, 6)
-	UIKit.stroke(track, 2)
-	local fill = UIKit.new("Frame", {
-		Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.Green, BorderSizePixel = 0, ZIndex = 4,
-	}, track)
-	UIKit.corner(fill, 6)
-	local knob = UIKit.new("Frame", {
-		Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5),
-		Size = UDim2.fromOffset(28, 28), BackgroundColor3 = UIKit.Yellow, BorderSizePixel = 0, ZIndex = 5,
-	}, track)
-	UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, knob)
-	UIKit.stroke(knob, 3)
+local function settingsRemote()
+	local R = ReplicatedStorage:FindFirstChild("Remotes")
+	return R and R:FindFirstChild("SettingsRequest")
+end
 
-	local function show(v)
-		fill.Size = UDim2.fromScale(v, 1)
-		knob.Position = UDim2.fromScale(v, 0.5)
-		pct.Text = math.floor(v * 100 + 0.5) .. "%"
-	end
-	local dragging = nil
-	local function setFromX(x)
-		local v = math.clamp((x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
-		v = math.floor(v * 20 + 0.5) / 20 -- 5 % steps
-		show(v)
-		setVolume(kind, v)
-	end
-	hit.InputBegan:Connect(function(input)
-		local t = input.UserInputType
-		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
-			dragging = input
-			setFromX(input.Position.X)
-		end
-	end)
-	UserInputService.InputChanged:Connect(function(input)
-		if not dragging then return end
-		local t = input.UserInputType
-		if (t == Enum.UserInputType.MouseMovement and dragging.UserInputType == Enum.UserInputType.MouseButton1)
-			or (t == Enum.UserInputType.Touch and input == dragging) then
-			setFromX(input.Position.X)
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if dragging and (input == dragging or input.UserInputType == Enum.UserInputType.MouseButton1) then
-			dragging = nil
-		end
-	end)
-	return function()
-		show(getVolume(kind))
-	end
+local function blackStroke(label, t)
+	local st = label:FindFirstChild("TextStroke")
+	if st then st.Color = BLACK; st.Thickness = t or 2 end
+	return label
 end
 
 function SettingsPanel.Build(gui)
 	-- the Settings panel replaces the old bottom-right MUSIC / SFX toggles
 	task.defer(function()
-		local ok, Audio = pcall(require, script.Parent.AudioController)
-		if ok and Audio.SetToggleButtonsVisible then Audio.SetToggleButtonsVisible(false) end
+		local a = audio()
+		if a and a.SetToggleButtonsVisible then pcall(a.SetToggleButtonsVisible, false) end
 	end)
 	local player = Players.LocalPlayer
-	local frame, header, body = PanelKit.make(gui, "SETTINGS", "Settings")
-	PanelKit.list(body)
-	header.Text = "Sound and reveal options"
-	header.TextColor3 = UIKit.White
+	local W, H, HH = C.Width, C.Height, C.HeaderHeight
 
-	local refreshMusic = slider(body, 1, "Music", "\u{1F3B5}", "Music")
-	local refreshSfx = slider(body, 2, "Sound effects", "\u{1F50A}", "Sfx")
+	local outer = UIKit.new("Frame", {
+		Name = "Settings", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, Visible = false, ZIndex = 2,
+	}, gui)
+	local fit = UIKit.new("UIScale", { Name = "FitScale" }, outer)
+	local function refit()
+		local vp = gui.AbsoluteSize
+		if vp.X < 10 then vp = workspace.CurrentCamera.ViewportSize end
+		fit.Scale = math.min(1, (vp.X * 0.92) / W, (vp.Y * 0.9) / H)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	refit()
 
-	-- skip reveal row
-	local options = (GameConfig.Reveal and GameConfig.Reveal.SkipOptions) or { 0, 100, 1000, 1e6 }
-	local row = PanelKit.row(body, 60, 3)
-	PanelKit.text(row, 0.03, 0.1, 0.55, 0.45, "Skip reveal animations", UIKit.White, 20)
-	PanelKit.text(row, 0.03, 0.55, 0.55, 0.38, "for pulls easier than this", UIKit.Muted, 14)
-	local skipBtn = UIKit.button(row, {
-		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0.34, 0, 0, 44),
-		BackgroundColor3 = UIKit.Purple, Max = 20, Icon = "Odds",
-		Tooltip = "Rolls below these odds (for your Luck) skip the reveal animation",
+	local win = UIKit.new("Frame", {
+		Name = "Window", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.PanelColor, BorderSizePixel = 0, ZIndex = 2, Active = true,
+	}, outer)
+	UIKit.corner(win, 10)
+	UIKit.stroke(win, 3, BLACK)
+	outer:GetPropertyChangedSignal("Visible"):Connect(function()
+		if outer.Visible then UIKit.popIn(win) end
+	end)
+
+	-- header
+	local bar = UIKit.new("Frame", {
+		Name = "Header", BackgroundColor3 = C.HeaderColor, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, HH), ZIndex = 3,
+	}, win)
+	UIKit.corner(bar, 10)
+	local fill = UIKit.new("Frame", {
+		Name = "Fill", BackgroundColor3 = C.HeaderColor, BorderSizePixel = 0, Position = UDim2.new(0, 0, 1, -10),
+		Size = UDim2.new(1, 0, 0, 10), ZIndex = 3,
+	}, bar)
+	for _, f in ipairs({ bar, fill }) do
+		UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 155)) }, f)
+	end
+	UIKit.label(bar, {
+		Name = "Gear", Text = "\u{2699}\u{FE0F}", Position = UDim2.fromOffset(8, 5), Size = UDim2.fromOffset(HH - 10, HH - 10), Max = 32, ZIndex = 4,
 	})
+	blackStroke(UIKit.label(bar, {
+		Name = "Title", Text = "Settings", Position = UDim2.fromOffset(HH + 2, 6), Size = UDim2.new(1, -HH * 2 - 10, 1, -12),
+		TextXAlignment = Enum.TextXAlignment.Left, Max = 28, ZIndex = 4,
+	}), 2.5)
+	local close = UIKit.new("TextButton", {
+		Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), Size = UDim2.fromOffset(HH - 2, HH - 6),
+		BackgroundColor3 = Color3.fromRGB(235, 40, 40), Text = "X", Font = UIKit.Font, TextScaled = true,
+		TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = true, ZIndex = 5,
+	}, bar)
+	UIKit.corner(close, 6)
+	UIKit.stroke(close, 2, Color3.fromRGB(110, 10, 10))
+	UIKit.new("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }, close)
+	UIKit.new("UIStroke", { Thickness = 2, Color = BLACK, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, close)
+	UIKit.pressFx(close)
+	local function hide()
+		local done = false
+		local function fin()
+			if done then return end
+			done = true
+			outer.Visible = false
+		end
+		UIKit.popOut(win, fin)
+		task.delay(0.2, fin)
+	end
+	close.Activated:Connect(hide)
+
+	-- body
+	local body = UIKit.new("ScrollingFrame", {
+		Name = "Body", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(8, HH + 8),
+		Size = UDim2.new(1, -16, 1, -HH - 16), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 6, ScrollBarImageColor3 = C.SliderColor, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 3,
+	}, win)
+	UIKit.new("UIListLayout", { Padding = UDim.new(0, C.RowGap), SortOrder = Enum.SortOrder.LayoutOrder }, body)
+	UIKit.new("UIPadding", { PaddingRight = UDim.new(0, 8) }, body)
+
+	local function row(order, title, tip)
+		local r = UIKit.new("Frame", {
+			Name = "Row" .. order, BackgroundColor3 = C.RowColor, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, C.RowHeight),
+			LayoutOrder = order, ZIndex = 3,
+		}, body)
+		UIKit.corner(r, 8)
+		UIKit.stroke(r, 2, Color3.fromRGB(18, 18, 22))
+		local l = blackStroke(UIKit.label(r, {
+			Name = "Label", Text = title, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.55, -14, 1, -16),
+			TextXAlignment = Enum.TextXAlignment.Left, Max = 22, ZIndex = 4,
+		}))
+		if tip then UIKit.tooltip(l, tip) end
+		return r, l
+	end
+
+	-- pill toggle: dark track, coloured half-pill slides right (ON, green) / left (OFF, red)
+	local refreshers = {}
+	local function toggle(order, title, tip, get, set)
+		local r = row(order, title, tip)
+		local track = UIKit.new("TextButton", {
+			Name = "Toggle", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
+			Size = UDim2.fromOffset(C.ToggleWidth, C.ToggleHeight), BackgroundColor3 = Color3.fromRGB(16, 16, 20), ZIndex = 4,
+		}, r)
+		UIKit.corner(track, 8)
+		UIKit.stroke(track, 2, Color3.fromRGB(70, 70, 78))
+		-- bigger invisible hit area (44 px)
+		UIKit.new("UISizeConstraint", { MinSize = Vector2.new(C.ToggleWidth, C.ToggleHeight) }, track)
+		local knob = UIKit.new("Frame", {
+			Name = "Knob", Size = UDim2.new(0.55, 0, 1, 0), BackgroundColor3 = C.OnColor, BorderSizePixel = 0, ZIndex = 5,
+		}, track)
+		UIKit.corner(knob, 8)
+		UIKit.stroke(knob, 2, Color3.fromRGB(10, 10, 12))
+		UIKit.gradient(knob, Color3.fromRGB(190, 190, 200))
+		local kl = blackStroke(UIKit.label(knob, {
+			Name = "Text", Size = UDim2.fromScale(1, 1), Max = 18, ZIndex = 6, Text = "ON",
+		}), 1.8)
+		local function show(instant)
+			local on = get()
+			kl.Text = on and "ON" or "OFF"
+			knob.BackgroundColor3 = on and C.OnColor or C.OffColor
+			local pos = on and UDim2.fromScale(0.45, 0) or UDim2.fromScale(0, 0)
+			if instant then
+				knob.Position = pos
+			else
+				TweenService:Create(knob, TweenInfo.new(C.SlideSeconds, Enum.EasingStyle.Quad), { Position = pos }):Play()
+			end
+		end
+		track.Activated:Connect(function()
+			set(not get())
+			show(false)
+			local a = audio()
+			if a and a.Play then pcall(a.Play, "Click") end
+		end)
+		table.insert(refreshers, function() show(true) end)
+		show(true)
+		return show
+	end
+
+	-- yellow slider: "Music (70%)" label + track on the right half
+	local function slider(order, title, kind)
+		local r, label = row(order, title)
+		local hit = UIKit.new("TextButton", {
+			Name = "Hit", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0.46, 0, 0, 44), ZIndex = 4,
+		}, r)
+		local track = UIKit.new("Frame", {
+			Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.new(1, -18, 0, 28),
+			BackgroundColor3 = Color3.fromRGB(16, 16, 20), BorderSizePixel = 0, ZIndex = 4,
+		}, hit)
+		UIKit.corner(track, 6)
+		UIKit.stroke(track, 2, Color3.fromRGB(70, 70, 78))
+		local fillBar = UIKit.new("Frame", {
+			Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.SliderColor, BorderSizePixel = 0, ZIndex = 5,
+		}, track)
+		UIKit.corner(fillBar, 6)
+		UIKit.gradient(fillBar, Color3.fromRGB(225, 215, 170))
+		local knob = UIKit.new("Frame", {
+			Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(28, 34),
+			BackgroundColor3 = Color3.fromRGB(255, 205, 60), BorderSizePixel = 0, ZIndex = 6,
+		}, track)
+		UIKit.corner(knob, 6)
+		UIKit.stroke(knob, 2, Color3.fromRGB(120, 80, 10))
+		local function show(v)
+			fillBar.Size = UDim2.fromScale(v, 1)
+			fillBar.Visible = v > 0.001
+			knob.Position = UDim2.fromScale(v, 0.5)
+			label.Text = title .. " (" .. math.floor(v * 100 + 0.5) .. "%)"
+		end
+		local dragging = nil
+		local function setFromX(x)
+			local v = math.clamp((x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
+			v = math.floor(v * 20 + 0.5) / 20 -- 5 % steps
+			show(v)
+			setVolume(kind, v)
+		end
+		hit.InputBegan:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+				dragging = input
+				setFromX(input.Position.X)
+			end
+		end)
+		UserInputService.InputChanged:Connect(function(input)
+			if not dragging then return end
+			local t = input.UserInputType
+			if (t == Enum.UserInputType.MouseMovement and dragging.UserInputType == Enum.UserInputType.MouseButton1)
+				or (t == Enum.UserInputType.Touch and input == dragging) then
+				setFromX(input.Position.X)
+			end
+		end)
+		UserInputService.InputEnded:Connect(function(input)
+			if dragging and (input == dragging or input.UserInputType == Enum.UserInputType.MouseButton1) then
+				dragging = nil
+			end
+		end)
+		-- gamepad / keyboard: tap cycles in 10 % steps
+		hit.Activated:Connect(function(_, count)
+			if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+				local v = getVolume(kind) + 0.1
+				if v > 1.001 then v = 0 end
+				show(v)
+				setVolume(kind, v)
+			end
+		end)
+		table.insert(refreshers, function() show(getVolume(kind)) end)
+	end
+
+	-- dark value box on the right (tap to change)
+	local function valueBox(order, title, tip)
+		local r = row(order, title, tip)
+		local b = UIKit.new("TextButton", {
+			Name = "Value", Text = "", AutoButtonColor = true, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
+			Size = UDim2.fromOffset(C.ToggleWidth, C.ToggleHeight + 4), BackgroundColor3 = Color3.fromRGB(16, 16, 20),
+			Font = UIKit.Font, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), ZIndex = 4,
+		}, r)
+		UIKit.corner(b, 8)
+		UIKit.stroke(b, 2, Color3.fromRGB(70, 70, 78))
+		UIKit.new("UITextSizeConstraint", { MaxTextSize = 22 }, b)
+		UIKit.new("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, b)
+		UIKit.pressFx(b)
+		if tip then UIKit.tooltip(b, tip) end
+		return b
+	end
+
+	-- 1. Performance (client-only)
+	toggle(1, "Performance", "Fewer particles and effects for smoother play on slower devices", function()
+		return player:GetAttribute("LowFx") == true
+	end, function(v)
+		player:SetAttribute("LowFx", v)
+	end)
+	-- 2-3. volume
+	slider(2, "Music", "Music")
+	slider(3, "Sound effects", "Sfx")
+	-- 4-6. effect toggles (nil = on, saved on the server)
+	local function effectToggle(order, title, tip, attr)
+		toggle(order, title, tip, function()
+			return player:GetAttribute(attr) ~= false
+		end, function(v)
+			player:SetAttribute(attr, v)
+			local req = settingsRemote()
+			if req then req:FireServer(attr, v) end
+		end)
+		player:GetAttributeChangedSignal(attr):Connect(function()
+			for _, f in ipairs(refreshers) do f() end
+		end)
+	end
+	effectToggle(4, "Camera Shake", "Screen shake on big hits and bosses", "CameraShakeOn")
+	effectToggle(5, "Wave Camera", "Camera sweep to the gates when a wave starts", "WaveCameraOn")
+	effectToggle(6, "Hit-stop", "Tiny freeze on boss hits and big kills", "HitStopOn")
+
+	-- 7. skip reveals
+	local options = (GameConfig.Reveal and GameConfig.Reveal.SkipOptions) or { 0, 100, 1000, 1e6 }
+	local skipBtn = valueBox(7, "Skip Reveals", "Rolls easier than these odds (for your Luck) skip the reveal animation")
 	local function skipText(value)
 		value = tonumber(value) or 0
 		return value <= 0 and "Off" or NumberFormat.Odds(value)
@@ -154,69 +325,29 @@ function SettingsPanel.Build(gui)
 	skipBtn.Activated:Connect(function()
 		local nextValue = options[currentIndex() % #options + 1]
 		skipBtn.Text = skipText(nextValue)
-		local remote = ReplicatedStorage:WaitForChild("Remotes"):FindFirstChild("SettingsRequest")
-		if remote then
-			remote:FireServer("SkipRevealBelow", nextValue)
-		end
+		local req = settingsRemote()
+		if req then req:FireServer("SkipRevealBelow", nextValue) end
 	end)
 	player:GetAttributeChangedSignal("SkipRevealBelow"):Connect(refreshSkip)
+	table.insert(refreshers, refreshSkip)
 
-	-- effect toggles (local attributes, nil = on)
-	local toggleRefreshers = {}
-	local function toggleRow(order, title, sub, attr)
-		local r = PanelKit.row(body, 60, order)
-		PanelKit.text(r, 0.03, 0.1, 0.6, 0.45, title, UIKit.White, 20)
-		PanelKit.text(r, 0.03, 0.55, 0.6, 0.38, sub, UIKit.Muted, 14)
-		local b = UIKit.button(r, {
-			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0.26, 0, 0, 44),
-			Max = 20, Tooltip = sub,
-		})
-		local function show()
-			local on = player:GetAttribute(attr) ~= false
-			b.Text = on and "ON" or "OFF"
-			b.BackgroundColor3 = on and UIKit.Green or UIKit.Grey
-		end
-		b.Activated:Connect(function()
-			player:SetAttribute(attr, player:GetAttribute(attr) == false)
-			local R = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
-			local req = R and R:FindFirstChild("SettingsRequest")
-			if req then req:FireServer(attr, player:GetAttribute(attr) ~= false) end
-		end)
-		player:GetAttributeChangedSignal(attr):Connect(show)
-		table.insert(toggleRefreshers, show)
-		show()
-	end
-	toggleRow(4, "Camera shake", "Screen shake on big hits and bosses", "CameraShakeOn")
-	toggleRow(5, "Wave camera", "Camera sweep to the gates when a wave starts", "WaveCameraOn")
-	toggleRow(6, "Hit-stop", "Tiny freeze on boss hits and big kills", "HitStopOn")
-
-	-- photo mode
-	local photoRow = PanelKit.row(body, 60, 7)
-	PanelKit.text(photoRow, 0.03, 0.1, 0.6, 0.45, "Photo mode", UIKit.White, 20)
-	PanelKit.text(photoRow, 0.03, 0.55, 0.6, 0.38, "Hide the UI and fly the camera", UIKit.Muted, 14)
-	local photoBtn = UIKit.button(photoRow, {
-		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0.34, 0, 0, 44),
-		Text = "\u{1F4F7} PHOTO", BackgroundColor3 = UIKit.Purple, Max = 20,
-		Tooltip = "Hide the UI and take screenshots with a free camera",
-	})
+	-- 8. photo mode
+	local photoBtn = valueBox(8, "Photo Mode", "Hide the UI and take screenshots with a free camera")
+	photoBtn.Text = "OPEN"
+	photoBtn.TextColor3 = C.SliderColor
 	photoBtn.Activated:Connect(function()
 		local ok, Photo = pcall(require, script.Parent.PhotoModeController)
 		if ok and Photo.Open then
-			PanelKit.close(frame)
-			task.delay(0.2, Photo.Open)
+			hide()
+			task.delay(0.25, Photo.Open)
 		end
 	end)
 
 	local function refresh()
-		refreshMusic()
-		refreshSfx()
-		refreshSkip()
-		for _, f in ipairs(toggleRefreshers) do
-			f()
-		end
+		for _, f in ipairs(refreshers) do f() end
 	end
 	refresh()
-	return { Frame = frame, Refresh = refresh }
+	return { Frame = outer, Refresh = refresh }
 end
 
 return SettingsPanel

@@ -31,7 +31,6 @@ return {
 		Colors = {
 			Turret = Color3.fromRGB(255, 225, 90),
 			Mine = Color3.fromRGB(255, 140, 60),
-			Weapon = Color3.fromRGB(255, 255, 255),
 			Other = Color3.fromRGB(200, 200, 220),
 			Big = Color3.fromRGB(255, 80, 80),
 		},
@@ -135,14 +134,7 @@ return {
 		MineTriggerFraction = 0.5, -- mine goes off when an enemy is within BlastRadius x this
 	},
 
-	-- Weapons and player combat (Phase 5)
-	Weapons = {
-		MaxEquipped = 3,          -- weapons in the hotbar at once
-		MeleeArcDegrees = 110,    -- melee hits enemies inside this cone in front of the player
-		AutoAimDegrees = 35,      -- ranged auto-aim cone (touch / no target under the cursor)
-		RangedHitPadding = 1.5,   -- extra studs around an enemy for ranged hits
-		ServerRangeSlack = 6,     -- tolerance for lag when checking range on the server
-	},
+	-- Player combat (Phase 5)
 	Combat = {
 		PlayerMaxHealth = 100,
 		PlayerHealthGrowthPerWave = 1.025, -- matches enemy damage growth so late waves stay fair

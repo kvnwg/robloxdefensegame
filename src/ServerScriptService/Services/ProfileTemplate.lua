@@ -10,14 +10,18 @@ return {
 	TotalCashEarned = 0,
 	OwnedDice = { Wooden = true },
 	EquippedDie = "Wooden",
-	Upgrades = { Luck = 0, Money = 0, RollSpeed = 0, Storage = 0, StartingCoins = 0 },
+	Upgrades = { Luck = 0, Money = 0, RollSpeed = 0, Storage = 0, StartingCoins = 0, -- hexes owned per branch (Data.UpgradeTree)
+		TurretDamage = 0, CoreHealth = 0, SellValue = 0, WalkSpeed = 0, Fortune = 0 },
+	UpgradeTreeVersion = 0, -- set to UpgradeTree.Version once old levels are converted to hexes (ProgressionService)
 	Rebirths = 0,
 	RebirthReady = false, -- set by clearing the last world; used up by a rebirth
+	RebirthPoints = 0,    -- unspent Rebirth Points (Data.RebirthStats); kept through rebirths
+	RebirthStats = { Luck = 0, Cash = 0, Damage = 0, CoreHealth = 0, MutationLuck = 0, StartingCoins = 0 }, -- levels
 	HighestUnlockedWorld = 1,
 	HighestClearedWorld = 0,
 
 	-- Item Index: Id -> times rolled
-	Index = { Items = {}, Mutations = {}, Traits = {}, ClaimedRewards = {} },
+	Index = { Items = {}, Mutations = {}, Traits = {}, ClaimedRewards = {}, ItemMutations = {} }, -- ItemMutations[mutId][itemId] = count
 
 	-- Consumables and boosts
 	TraitRerolls = 0,

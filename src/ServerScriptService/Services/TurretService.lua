@@ -10,6 +10,7 @@ local GameConfig = require(Data:WaitForChild("GameConfig"))
 local EnemyService = require(script.Parent.EnemyService)
 local PlacementService = require(script.Parent.PlacementService)
 local AugmentService = require(script.Parent.AugmentService)
+local LuckService = require(script.Parent.LuckService) -- upgrade tree Damage branch (solo)
 
 local Remotes = RS:WaitForChild("Remotes")
 local P = GameConfig.Placement
@@ -87,6 +88,8 @@ local function fire(obj, t, target)
 	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Turret" }
 	local hits = { target.Position }
 	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage") * (1 + require(script.Parent.RunUpgradeService):Value("TurretDamage"))
+		* (1 + LuckService:UpgradeValue(obj.Owner, "TurretDamage"))
+		* (1 + (obj.Owner and require(script.Parent.LuckService):RebirthStat(obj.Owner, "Damage") or 0)) -- Rebirth Stats (solo)
 	local bossMult = AugmentService:Mult(obj.Owner, "BossDamage")
 	local splash = stats.Splash or 0
 	local aimAt = target.Position
@@ -124,7 +127,7 @@ end
 local function tickTurrets(now)
 	for obj, t in pairs(turrets) do
 		if now >= t.NextFire then
-			local range = (obj.Stats.Range or 30) * require(script.Parent.WeatherService):TurretRangeMult(t.Pos)
+			local range = (obj.Stats.Range or 30) * require(script.Parent.WeatherService):TurretRangeMult(t.Pos) * AugmentService:Mult(obj.Owner, "TurretRange")
 			local syn = AugmentService:Has(obj.Owner, "TurretRangePerNeighbor")
 			if syn then
 				local n = 0
@@ -152,7 +155,7 @@ local function explodeMine(obj, mult)
 	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Mine" }
 	for _, s in pairs(EnemyService:GetEnemies()) do
 		if not s.Data.Flying and (s.Ground - pos).Magnitude <= blast then
-			hit(obj, s, (stats.Damage or 0) * mult, source)
+			hit(obj, s, (stats.Damage or 0) * mult * (1 + LuckService:UpgradeValue(obj.Owner, "TurretDamage")), source)
 		end
 	end
 	Remotes.TurretFx:FireAllClients(pos, { pos }, "Mine", obj.Item.Color, blast)
@@ -183,7 +186,7 @@ end
 
 -- Visual only: model attributes Powered (bool) and PoweredBy (augment effect) when the owner has an
 -- augment that boosts turrets; clients draw a pulsing glow (TurretAimController).
-local POWER_EFFECTS = { "TurretDamage", "TurretFireRate", "TurretRangePerNeighbor", "BossDamage" }
+local POWER_EFFECTS = { "TurretDamage", "TurretFireRate", "TurretRange", "TurretRangePerNeighbor", "BossDamage" }
 local function syncPowered()
 	for obj in pairs(turrets) do
 		local model = obj.Model

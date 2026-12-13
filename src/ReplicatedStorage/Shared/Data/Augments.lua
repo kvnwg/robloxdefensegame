@@ -16,7 +16,7 @@ Augments.List = {
 	{ Id = "BossBane", Name = "Boss Bane", Description = "+50% damage against bosses.", Weight = 70, Effect = "BossDamage", Params = { Mult = 1.5 }, Stackable = true },
 	{ Id = "Discount", Name = "Clearance Sale", Description = "Rolls cost 15% less.", Weight = 80, Effect = "RollCostMult", Params = { Mult = 0.85 }, Stackable = true },
 	{ Id = "BossLoot", Name = "Spoils of War", Description = "Bosses drop 5x Coins.", Weight = 60, Effect = "BossCoinMult", Params = { Mult = 5 }, Stackable = false },
-	{ Id = "PlayerPower", Name = "Hero's Might", Description = "Your weapons deal +30% damage and you gain +30% max health.", Weight = 90, Effect = "PlayerBoost", Params = { HealthMult = 1.3, WeaponMult = 1.3 }, Stackable = true },
+	{ Id = "EagleEye", Name = "Eagle Eye", Description = "All turrets gain +15% range.", Weight = 90, Effect = "TurretRange", Params = { Mult = 1.15 }, Stackable = true },
 	{ Id = "Recycler", Name = "Recycler", Description = "Selling items gives 50% more Coins.", Weight = 70, Effect = "SellValueMult", Params = { Mult = 1.5 }, Stackable = true },
 	{ Id = "MutationLuck", Name = "Mutagen", Description = "Mutation chances are doubled for the rest of the run.", Weight = 40, Effect = "MutationChanceMult", Params = { Mult = 2 }, Stackable = false },
 	{ Id = "Resurgence", Name = "Second Wind", Description = "Once per run, the Core fully restores when it would be destroyed.", Weight = 30, Effect = "CoreRevive", Params = { Uses = 1 }, Stackable = false },

@@ -136,6 +136,26 @@ function ShopPanel.Build(gui)
 	for name, b in pairs(tabButtons) do
 		b.Activated:Connect(function() tab = name; refresh() end)
 	end
+	-- HUD featured offer: show the right tab, scroll to the entry and highlight it
+	ShopPanel.Focus = function(kind, key)
+		tab = kind == "Pass" and "Passes" or "Items"
+		refresh()
+		for _, c in ipairs(cards) do
+			if c.Key == key and c.Kind == kind then
+				task.delay(0.05, function()
+					local y = c.Row.AbsolutePosition.Y - body.AbsolutePosition.Y + body.CanvasPosition.Y
+					body.CanvasPosition = Vector2.new(0, math.max(0, y - 6))
+					UIKit.punch(c.Row, 1.06, 0.4)
+					local st = c.Row:FindFirstChildOfClass("UIStroke")
+					if st then
+						local oldColor, oldT = st.Color, st.Thickness
+						st.Color, st.Thickness = UIKit.Yellow, 3
+						task.delay(1.6, function() st.Color, st.Thickness = oldColor, oldT end)
+					end
+				end)
+			end
+		end
+	end
 	player.AttributeChanged:Connect(function()
 		if frame.Visible then refresh() end
 	end)

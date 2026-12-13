@@ -8,13 +8,16 @@ local GameConfig = require(RS:WaitForChild("Shared"):WaitForChild("Data"):WaitFo
 
 local MovementService = {}
 
+-- WalkBonus (player attribute, upgrade tree Walkspeed branch, set by RunPlayerService:Sync) adds to both speeds.
 local function onCharacter(character)
 	local humanoid = character:WaitForChild("Humanoid")
-	humanoid.WalkSpeed = GameConfig.Player.WalkSpeed
-	-- The client changes WalkSpeed to sprint; never allow more than SprintSpeed.
+	local player = Players:GetPlayerFromCharacter(character)
+	local function bonus() return player and tonumber(player:GetAttribute("WalkBonus")) or 0 end
+	humanoid.WalkSpeed = GameConfig.Player.WalkSpeed + bonus()
+	-- The client changes WalkSpeed to sprint; never allow more than SprintSpeed (+ bonus).
 	humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
-		if humanoid.WalkSpeed > GameConfig.Player.SprintSpeed then
-			humanoid.WalkSpeed = GameConfig.Player.WalkSpeed
+		if humanoid.WalkSpeed > GameConfig.Player.SprintSpeed + bonus() + 0.01 then
+			humanoid.WalkSpeed = GameConfig.Player.WalkSpeed + bonus()
 		end
 	end)
 end

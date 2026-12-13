@@ -52,7 +52,6 @@ Fx.Splash = {
 	ShakeDuration = 0.3,
 }
 
-Fx.Slash = { Time = 0.15, Width = 0.5 }
 
 -- Enemy deaths: cartoon smoke puff in the enemy color + coin burst for your own Coin gain.
 Fx.Death = {
@@ -255,6 +254,125 @@ Fx.BuildCamera = {
 	Seconds = 0.55,     -- ease in
 	ReturnSeconds = 0.45, -- ease back on close
 	Restore = true,     -- return to the zoom and tilt from before build mode
+}
+
+-- Tier VFX on placed turrets and structures (TierVfxController, client-only). Built locally for placed
+-- items within Radius of the camera, removed past DropRadius. Offsets are studs from the bottom
+-- centre of the item's Hitbox (turret Hitbox = 4 x 5 x 4); structures scale radii by their footprint
+-- and use StructureRate of the particle rates. Spin = radians per second around the item's up axis.
+-- Colours default to the tier colour (Data.Rarities); Colors = { a, b } blends a -> b.
+-- Player attribute LowFx = true: no particles/beams/lights, rings stay.
+local GOLD = Color3.fromRGB(255, 205, 90)
+local PALEGOLD = Color3.fromRGB(255, 240, 190)
+local CRIMSON = Color3.fromRGB(255, 40, 70)
+local MAGENTA = Color3.fromRGB(255, 70, 200)
+local HOLY = Color3.fromRGB(255, 248, 215)
+local CYAN = Color3.fromRGB(120, 235, 255)
+local VIOLET = Color3.fromRGB(150, 90, 255)
+local SPACE = Color3.fromRGB(95, 60, 210)
+local PINK = Color3.fromRGB(255, 120, 220)
+Fx.TierVfx = {
+	Enabled = true,
+	Radius = 200,
+	DropRadius = 240,
+	Near = 80,          -- full frame rate inside this distance
+	FarHz = 15,         -- update rate past Near
+	MaxLights = 8,      -- tier PointLights on at once (nearest first)
+	StructureRate = 0.55,
+	StructureSkip = { Orbs = true, CrystalRing = true, Halo = true, Planets = true, GalaxyDisc = true, CrackRing = true },
+	StructureNoRings = { Wall = true, Barricade = true }, -- these kinds get no ground rings (they're long and thin)
+	RingFeatures = { Rim = true, BaseRing = true, Rune = true, GalaxyDisc = true, CrackRing = true },
+	StructureScaleMax = 2.2, -- structure radii = turret radii x clamp(footprint / 4, 1, this)
+	-- ItemModels' static tier decor that the live VFX replaces on placed turrets (kept in ViewportFrames)
+	HideBakedTurret = { TierFx = true, TierLight = true, TierCrystal = true, Halo = true },
+	HideBakedStructure = { TierFx = true, TierLight = true },
+	Textures = {
+		Sparkle = "rbxasset://textures/particles/sparkles_main.dds",
+		Fire = "rbxasset://textures/particles/fire_main.dds",
+		Smoke = "rbxasset://textures/particles/smoke_main.dds",
+	},
+	Mutation = { Y = 1.05, Radius = 1.7, Segments = 10, Width = 0.16, Spin = -0.9, Transparency = 0.15 },
+	Tiers = {
+		[1] = {},
+		[2] = { Rim = { Radius = 2.55, Y = 0.2, Transparency = 0.6 } },
+		[3] = {
+			Rim = { Radius = 2.6, Y = 0.2, Transparency = 0.45 },
+			Motes = { Rate = 2.5, Size = 0.22, Life = { 1.4, 2.2 }, Rise = 2.2 },
+		},
+		[4] = {
+			Rim = { Radius = 2.6, Y = 0.2, Transparency = 0.4 },
+			Motes = { Rate = 4, Size = 0.28, Life = { 1.4, 2.4 }, Rise = 2.6 },
+			BaseRing = { Y = 0.55, Thick = 0.14, Radius = 2.75, Segments = 12, Width = 0.2, Spin = 0.6 },
+		},
+		[5] = {
+			Motes = { Rate = 4, Size = 0.3, Life = { 1.4, 2.4 }, Rise = 2.8, Color = PALEGOLD },
+			BaseRing = { Y = 0.55, Thick = 0.14, Radius = 2.8, Segments = 14, Width = 0.22, Spin = 0.7, Color = GOLD },
+			Aura = { Rate = 5, Size = 1.1, Height = 5, Colors = { GOLD, PALEGOLD } },
+			Column = { Height = 6.5, Width = 3.4, Transparency = 0.72, Color = GOLD },
+			Orbs = { Count = 3, Radius = 2.55, Height = 3.4, Size = 0.42, Spin = 1.3, Bob = 0.25, Color = PALEGOLD },
+			Light = { Range = 12, Brightness = 1.6, Color = GOLD },
+		},
+		[6] = {
+			Motes = { Rate = 4, Size = 0.3, Life = { 1.2, 2 }, Rise = 3, Color = MAGENTA },
+			Flame = { Rate = 9, Size = 1.5, Life = { 0.6, 1.0 }, Colors = { CRIMSON, MAGENTA } },
+			Rune = { Y = 0.4, Thick = 0.1, Radius = 3.3, Segments = 18, Width = 0.18, Spin = -0.45, Inner = 2.5, InnerCount = 6, Colors = { CRIMSON, MAGENTA } },
+			CrystalRing = { Count = 5, Radius = 2.8, Height = 3.9, Size = 0.36, Spin = 0.8, Bob = 0.2, Colors = { CRIMSON, MAGENTA } },
+			Light = { Range = 14, Brightness = 1.8, Color = MAGENTA },
+		},
+		[7] = {
+			Motes = { Rate = 4, Size = 0.32, Life = { 1.6, 2.6 }, Rise = 2.4, Color = HOLY },
+			BaseRing = { Y = 0.55, Thick = 0.14, Radius = 2.9, Segments = 16, Width = 0.22, Spin = 0.5, Color = GOLD },
+			Pillar = { Height = 70, Width = 1.2, Transparency = 0.72, Color = HOLY },
+			Halo = { Radius = 1.25, Height = 4.3, Segments = 14, Width = 0.18, Spin = 1.1, Bob = 0.15, Color = GOLD },
+			Feathers = { Rate = 2.5, Size = 0.55, Color = HOLY },
+			Column = { Height = 5, Width = 3, Transparency = 0.78, Color = HOLY },
+			Light = { Range = 16, Brightness = 2, Color = HOLY },
+		},
+		[8] = {
+			Stars = { Rate = 14, Size = 0.2, Radius = 4.5, Colors = { Color3.new(1, 1, 1), CYAN } },
+			Nebula = { Rate = 2.5, Size = 3.2, Colors = { CYAN, VIOLET } },
+			Rune = { Y = 0.4, Thick = 0.1, Radius = 3.3, Segments = 18, Width = 0.16, Spin = 0.35, Inner = 2.5, InnerCount = 8, Colors = { CYAN, VIOLET } },
+			Orbs = { Count = 4, Radius = 2.6, Height = 3.6, Size = 0.36, Spin = 1.0, Bob = 0.3, Colors = { CYAN, VIOLET } },
+			Halo = { Radius = 1.3, Height = 4.4, Segments = 14, Width = 0.16, Spin = -1.2, Bob = 0.15, Color = CYAN },
+			Pillar = { Height = 80, Width = 1.2, Transparency = 0.77, Colors = { CYAN, VIOLET } },
+			Light = { Range = 16, Brightness = 2.2, Color = CYAN },
+		},
+		[9] = {
+			GalaxyDisc = { Y = 0.35, Radius = 3.4, Arms = 3, Dots = 7, Size = 0.5, Spin = 0.8, DiscTransparency = 0.3, Colors = { PINK, CYAN }, Disc = Color3.fromRGB(30, 16, 70) },
+			Planets = {
+				{ Radius = 2.6, Height = 3.0, Size = 0.6, Spin = 1.1, Color = Color3.fromRGB(255, 150, 90) },
+				{ Radius = 3.3, Height = 3.8, Size = 0.42, Spin = -0.75, Color = CYAN },
+				{ Radius = 2.0, Height = 4.5, Size = 0.3, Spin = 1.9, Color = PINK },
+			},
+			Dust = { Rate = 9, Size = 0.25, Radius = 4, Colors = { VIOLET, PINK } },
+			Stars = { Rate = 10, Size = 0.18, Radius = 5, Colors = { Color3.new(1, 1, 1), VIOLET } },
+			Halo = { Radius = 1.35, Height = 4.4, Segments = 16, Width = 0.18, Spin = 1.3, Bob = 0.15, Color = PINK },
+			Pillar = { Height = 90, Width = 1.4, Transparency = 0.72, Colors = { VIOLET, PINK } },
+			Light = { Range = 18, Brightness = 2.4, Color = VIOLET },
+		},
+		[10] = {
+			Rainbow = { Speed = 0.22 },
+			Glitch = { Every = { 0.9, 2.6 }, Duration = 0.08, Jitter = 0.35 },
+			CrackRing = { Y = 0.3, Radius = 3.5, Cracks = 14, Length = { 0.8, 2.0 }, Width = 0.14 },
+			Rune = { Y = 0.4, Thick = 0.1, Radius = 3.0, Segments = 20, Width = 0.18, Spin = 0.6, Inner = 2.3, InnerCount = 8 },
+			CrystalRing = { Count = 6, Radius = 2.8, Height = 3.8, Size = 0.36, Spin = -0.9, Bob = 0.2 },
+			Orbs = { Count = 3, Radius = 2.2, Height = 4.6, Size = 0.32, Spin = 1.6, Bob = 0.2 },
+			Halo = { Radius = 1.35, Height = 4.4, Segments = 16, Width = 0.18, Spin = 1.4, Bob = 0.15 },
+			Flame = { Rate = 8, Size = 1.4, Life = { 0.6, 1.0 } },
+			Stars = { Rate = 12, Size = 0.2, Radius = 5 },
+			Pillar = { Height = 100, Width = 1.6, Transparency = 0.67 },
+			Light = { Range = 20, Brightness = 3 },
+		},
+	},
+	-- star glint that flashes on the barrel tip of Legendary+ turrets now and then
+	Glint = { MinTier = 5, Every = { 2.5, 5.5 }, Size = 1.8, Life = 0.35 },
+	-- power-up flash when a turret/structure is placed (sizes lerp from Common to Infinite)
+	PlaceFlash = {
+		Time = 0.6, Ring = { 4, 14 }, Burst = { 6, 60 }, LightRange = { 8, 24 }, LightBrightness = { 1.5, 5 },
+		BeamMinTier = 5, BeamHeight = 40, BeamWidth = 3, BeamTime = 0.8,
+	},
+	-- enemy gates flare up when a wave starts (Announce WaveStart)
+	GateSurge = { Seconds = 3, RateMult = 5, LightMult = 2.5, Rings = 2, Segments = 12, Radius = { 3, 9 }, Spin = 5, BossColor = Color3.fromRGB(255, 70, 70) },
 }
 
 return Fx

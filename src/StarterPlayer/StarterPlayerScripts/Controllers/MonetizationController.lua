@@ -64,9 +64,17 @@ function MonetizationController:Start()
 		autoBtn.Visible = show
 		if show then
 			local on = player:GetAttribute("AutoRollOn") == true
-			autoBtn.Text = on and "AUTO: ON" or "AUTO: OFF"
+			autoBtn.Text = on and "ON" or "OFF"
 			autoBtn.BackgroundColor3 = on and UIKit.Green or UIKit.Grey
-			autoBtn.Position = UDim2.fromOffset(rollBar.AbsolutePosition.X - 6, rollBar.AbsolutePosition.Y + rollBar.AbsoluteSize.Y)
+			-- AUTO sits in the roll bar's LeftSlot (RollController, Reference pass)
+			local slot = rollBar:FindFirstChild("LeftSlot", true)
+			if slot then
+				autoBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+				autoBtn.Position = UDim2.fromOffset(slot.AbsolutePosition.X + slot.AbsoluteSize.X / 2, slot.AbsolutePosition.Y + slot.AbsoluteSize.Y / 2)
+				autoBtn.Size = UDim2.fromOffset(math.max(slot.AbsoluteSize.X, 44), math.max(slot.AbsoluteSize.Y, 30))
+			else
+				autoBtn.Position = UDim2.fromOffset(rollBar.AbsolutePosition.X - 6, rollBar.AbsolutePosition.Y + rollBar.AbsoluteSize.Y)
+			end
 		end
 
 		local untilT = tonumber(runState:GetAttribute("ReviveOfferUntil")) or 0

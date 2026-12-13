@@ -1,7 +1,7 @@
 -- EnemyModels: builds chunky, stylized low-poly enemy models from Enemies data (no assets needed).
 -- Templates are built once per enemy Id, then cloned.
 --
--- Contract (EnemyService, WeaponController, PolishFxController, EnemyAnimController rely on it):
+-- Contract (EnemyService, PolishFxController, EnemyAnimController rely on it):
 --  * model.PrimaryPart = "Root": invisible, anchored, 2*Size cube. EnemyService places it RootHeight above
 --    the ground and moves it with BulkMoveTo / PivotTo (front = -Z). Every other part is unanchored, massless,
 --    CanCollide/CanTouch/CanQuery off and hangs off the Root through Motor6D joints + WeldConstraints.

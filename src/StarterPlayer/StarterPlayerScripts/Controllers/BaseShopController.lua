@@ -166,7 +166,16 @@ function BaseShopController:Start()
 		hint.Visible = show and coop and not near
 		if show then
 			local pos = UDim2.fromOffset(rollBar.AbsolutePosition.X + rollBar.AbsoluteSize.X / 2, rollBar.AbsolutePosition.Y - 6)
-			shopBtn.Position, upgBtn.Position, hint.Position = pos, pos, pos
+			shopBtn.Position, hint.Position = pos, pos
+			-- solo UPGRADES sits in the roll bar's RightSlot (RollController, Reference pass)
+			local slot = rollBar:FindFirstChild("RightSlot", true)
+			if slot then
+				upgBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+				upgBtn.Position = UDim2.fromOffset(slot.AbsolutePosition.X + slot.AbsoluteSize.X / 2, slot.AbsolutePosition.Y + slot.AbsoluteSize.Y / 2)
+				upgBtn.Size = UDim2.fromOffset(math.max(slot.AbsoluteSize.X, 44), math.max(slot.AbsoluteSize.Y, 30))
+			else
+				upgBtn.Position = pos
+			end
 		end
 		updateShop()
 		updateUpg()

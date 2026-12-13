@@ -1,6 +1,7 @@
--- RollPresentation: every timing, chance and look of the roll presentation (Luxury pass 1).
--- Read by Controllers.RevealController (build-up, burst, tier styles, near-miss teases) and
--- Controllers.RollController (roll-bar glow, chain multiplier display). Pure data: tune here.
+-- RollPresentation: every timing, chance and look of the roll presentation (Luxury pass 1, Reference pass).
+-- Read by Controllers.RevealController (top-centre roll slot, Luck badges, rare-pull build-up and burst,
+-- tier styles, near-miss teases) and Controllers.RollController (bottom BAG / ROLL / BUILD bar, FOCUS
+-- mode, roll-button glow). Pure data: tune here.
 --
 -- "Odds" below always means how rare the pull was FOR THE PLAYER: EffectiveOdds = N / Luck
 -- (the same number RevealController uses to pick pop / glow / cutscene, GameConfig.Reveal).
@@ -10,7 +11,7 @@ local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 
 -- Build-up before the burst (screen dims, roll bar glows in the tier color, music ducks, heartbeats).
 RP.Buildup = {
-	From = 1e3,             -- no build-up below these odds (GameConfig.Reveal.GlowAt)
+	From = 1e6,             -- no build-up below these odds (GameConfig.Reveal.CutsceneAt): smaller pulls stay in the slot
 	MaxAt = 1e9,            -- odds where the build-up reaches full length
 	MinSeconds = 0.6,       -- length at From ...
 	MaxSeconds = 2.5,       -- ... up to this at MaxAt (log-scaled in between)
@@ -51,30 +52,15 @@ RP.Burst = {
 -- Near-miss teases: before landing, the reveal flickers through 1-3 RARER tiers (visual only;
 -- the server result is already decided). Chance by reveal mode.
 RP.Tease = {
-	Chance = { pop = 0.03, glow = 0.22, cutscene = 0.45 },
+	Chance = { pop = 0, glow = 0, cutscene = 0.45 },  -- teases only on rare (zoomed) pulls
 	MinSteps = 1, MaxSteps = 3,
 	FlickerSeconds = 0.12,  -- how long a rarer tier shows
 	BackSeconds = 0.08,     -- how long the real tier shows between flickers
 	PopMinRevealSeconds = 0.8, -- pops only tease when RevealSeconds is at least this (never on Auto Roll)
 }
 
--- Big chain multiplier display above the roll bar (RollController).
+-- Luck chain sound (RevealController's badge row).
 RP.Chain = {
-	TextSize = 40,          -- base text size (px)
-	ScalePerLog = 0.16,     -- scale grows by this per x10 of the chain ...
-	MaxScale = 1.9,         -- ... up to this
-	PunchScale = 1.5, PunchTime = 0.28,  -- pop on every chain step
-	PulseSpeed = 3, PulseSpeedPerLog = 1.1, PulseAmount = 0.05,
-	GlowMin = 0.75, GlowPerLog = 0.06,   -- glow disc transparency at x2, lowered per x10
-	Colors = {              -- by chain size (last one whose At <= chain); Rainbow cycles hues
-		{ At = 1, Color = rgb(255, 214, 90) },
-		{ At = 10, Color = rgb(255, 150, 50) },
-		{ At = 100, Color = rgb(255, 70, 90) },
-		{ At = 1e3, Color = rgb(220, 90, 255) },
-		{ At = 1e4, Color = rgb(110, 230, 255) },
-		{ At = 1e5, Color = rgb(255, 255, 255), Rainbow = true },
-	},
-	Shards = 14, ShardTime = 0.7, ShardSpeed = 240, ShardGravity = 500,  -- shatter when an item lands
 	-- Music pitch rises with each step and eases back to 1 when the chain resets.
 	PitchPerStep = 0.035, MaxPitch = 1.25, PitchUpSeconds = 0.4, PitchBackSeconds = 1.2,
 	StepSoundSpeed = 0.08,  -- ChainStep sound speeds up by this per step (capped at 1.8x)
@@ -120,6 +106,119 @@ RP.Infinite = {
 	RGBOffset = 4,          -- px between the red / cyan copies of the banner text
 	VoidSize = 760,         -- rainbow void disc behind the card (px x scale)
 	CameraShake = 1.8,
+}
+
+
+---------------------------------------------------------------- Reference pass
+-- Top-centre roll slot (RevealController): every result shows here, small, above the character.
+-- Sizes are px at slot scale 1 (scale = viewport / ScaleRef, clamped).
+RP.Slot = {
+	Size = 112,               -- gem size
+	ModelSize = 0.92,         -- 3D model viewport, fraction of the gem
+	ScaleRef = { X = 1100, Y = 620 }, ScaleMin = 0.62, ScaleMax = 1.15,
+	-- vertical home: just under the top HUD card (HudAnchors, searched in PlayerGui.HUD), clamped
+	HudAnchors = { "TopStack", "TopPills", "TopBar" },
+	TopGap = 8,               -- px between the HUD card and the "1 in N" label
+	DefaultTopFrac = 0.11,    -- top of the slot when no HUD card is found (fraction of screen height)
+	MinTopFrac = 0.08, MaxTopFrac = 0.26,
+	-- gem crystal (hexagon of 3 bars inside a CanvasGroup)
+	GemTransparency = 0.18,   -- whole crystal
+	GemBody = 0.86,           -- inner body hexagon (rim = the rest)
+	GemTable = 0.5,           -- lighter centre facet
+	RimLighten = 0.55, TableLighten = 0.3, FacetTransparency = 0.6,
+	-- labels
+	OddsHeight = 30, OddsTextSize = 30, OddsRotation = -10, OddsFont = "LuckiestGuy", OddsStroke = 3,
+	OddsOffset = -6,          -- px above the gem top (label centre)
+	NameHeight = 26, NameTextSize = 24, NameFont = "FredokaOne", NameStroke = 2.5,
+	NameOffset = 2,           -- px below the gem bottom
+	TextStrokeColor = rgb(10, 8, 18),
+	-- pop: PopFrom -> PopOvershoot -> 1 over PopTime, then hold, linger and fade
+	PopFrom = 0.7, PopOvershoot = 1.15, PopTime = 0.2, PopUpFraction = 0.55,
+	Hold = 0.5,               -- seconds at full size (x RevealSeconds / GameConfig.Reveal.BaseSeconds)
+	Linger = 1.8,             -- then stays this long before fading (focus mode keeps it)
+	FadeOut = 0.25,
+	MinSpeed = 0.35,          -- hold multiplier floor (Roll Speed / Quick Roll)
+	-- 3D model camera (orbits gently: idle sway)
+	CameraFov = 30, CameraYaw = 28, CameraPitch = 18, CameraPad = 1.05,
+	SwayDeg = 14, SwaySpeed = 1.1, BobDeg = 4, BobSpeed = 1.7,
+	FloatPx = 3, FloatSpeed = 2.2,  -- gem + model float
+	ModelCache = 30,          -- built models kept for reuse
+	Ambient = rgb(170, 170, 185), LightColor = rgb(255, 250, 240),
+	-- eye candy per tier Order (1 Common .. 10 Infinite)
+	SparklesFromOrder = 2,    -- tier particle style (RP.Tiers) around the slot
+	SparkleCountMult = 0.55,
+	RaysFromOrder = 3,        -- rotating rays behind the gem
+	RaysMin = 6, RaysPerOrder = 1, RaysSize = 2.3, RaysSpeed = 30, RaysSpeedPerOrder = 9, RaysTransparency = 0.45,
+	GlowRingFromOrder = 4,    -- PlayTierFx rings/sparkles around the slot
+	FxScale = 0.4,            -- scale of particles / tier fx around the slot
+	EdgeTintFromOrder = 4,    -- brief screen-edge tint
+	EdgeTint = 0.55, EdgeTintTime = 0.6, EdgeTintWidth = 0.16,
+	ShakeFromOrder = 5,       -- camera shake (Legendary+)
+	ShakeBase = 0.25, ShakePerOrder = 0.12, ShakeTime = 0.45,
+	GlowModeBoost = 1.5,      -- 1 in 1K+ for the player: more sparkles + rings
+	-- rare pulls (1 in 1M+ for the player): the slot zooms to the centre with the build-up, then settles back
+	CutsceneY = 0.44, CutsceneScale = 2.3, ZoomTime = 0.35, SettleTime = 0.4,
+	CutsceneDim = 0.35,
+	-- Auto Roll result (D3)
+	AutoColor = rgb(84, 210, 102),
+}
+
+-- Luck multiplier badges (D2): pop large in the slot, burst, then slide into a row left of the slot.
+RP.Badges = {
+	PopSize = 112,            -- badge size when it pops in the slot (px at slot scale 1)
+	RowSize = 58,             -- size in the row
+	RowGap = 6, RowGapToSlot = 16, RowYOffset = 0,
+	RowMax = 6,               -- more badges merge the two oldest into one (their product)
+	PopTime = 0.22, PopOvershoot = 1.18,
+	PopHold = 0.32,           -- seconds big in the slot (x RevealSeconds / BaseSeconds)
+	SlideTime = 0.28, BumpScale = 1.15,
+	FlyTime = 0.26, FlyStagger = 0.05,  -- badges fly into the item that used them
+	FlashTime = 0.35,
+	Outline = 0.06,           -- dark outline (fraction of the badge size)
+	TextSize = 34,
+	BurstCount = 12, BurstSize = 26, BurstDistance = 420, BurstTime = 0.9,
+	ReconcileAfter = 1.0,     -- row rebuilt from the LuckChain attribute if it stays out of step this long
+	Colors = {                -- by multiplier (last one whose At <= value); Rainbow cycles hues
+		{ At = 1, Color = rgb(88, 214, 92) },     -- x2 green
+		{ At = 3, Color = rgb(74, 150, 255) },    -- x3 blue
+		{ At = 5, Color = rgb(168, 92, 255) },    -- x5 purple
+		{ At = 10, Color = rgb(255, 196, 46) },   -- x10 gold
+		{ At = 25, Color = rgb(255, 110, 196) },  -- x25 pink
+		{ At = 100, Color = rgb(255, 70, 80) },   -- x100 red
+		{ At = 1000, Color = rgb(255, 255, 255), Rainbow = true },
+	},
+}
+
+-- Bottom bar (RollController): BAG / ROLL / BUILD on a dark band, Coins + Luck chips above it.
+-- Sizes are px before UIKit.hudScale.
+RP.Bar = {
+	Width = 460, MaxWidthFraction = 0.5,  -- never wider than this fraction of the screen
+	BottomOffset = 6,
+	ChipHeight = 34, ChipWidth = 100, ChipGap = 6, CenterGap = 92,  -- chips sit left / right of the ROLL hex
+	SlotWidth = 84, SlotHeight = 40,     -- LeftSlot (AUTO) / RightSlot (UPGRADES) at the ends of the chip row
+	BandHeight = 86, BandColor = rgb(12, 9, 26), BandTransparency = 0.3,
+	ButtonSize = 70, ButtonX = 0.27,     -- BAG at ButtonX, BUILD at 1 - ButtonX
+	SmallSize = 50, SmallX = 0.075,      -- ODDS / FOCUS at the band ends
+	LabelSize = 20,
+	RollSize = 78, RollY = 30,           -- ROLL hexagon size and centre (px from the band top)
+	RollRim = rgb(150, 26, 40), RollBody = rgb(30, 24, 40), RollRimOff = rgb(80, 76, 98),
+	RollGlow = rgb(255, 60, 70), GlowPulse = 2.2, GlowMin = 0.62, GlowMax = 0.82,
+	AutoGlow = rgb(84, 230, 110),
+	BadgeColor = rgb(232, 52, 64), FreeColor = rgb(70, 200, 90),
+	PressGap = 0.3,                      -- seconds between roll requests from the button
+	FocusGlyph = "\u{1F441}",
+}
+
+-- FOCUS mode ("hide"): HUD hidden, screen dimmed, the slot ~2x bigger in the centre with white wings.
+RP.Focus = {
+	Y = 0.42, Scale = 2.0, Dim = 0.45, MoveTime = 0.35,
+	WingLength = 1.15, WingThickness = 5, WingOffset = 0.95, WingShimmer = 0.06,
+	-- ScreenGuis that stay on in focus mode (everything else is turned off and restored after)
+	KeepGuis = {
+		"RollUI", "RevealUI", "NotifyUI", "AugmentUI", "GameOverScreen", "PhotoUI", "TouchGui", "CoinFlyUI",
+		"ShopUI", "Controls", "DebugPanel", "CeremonyUI", "FxHitStop", "FxVignette", "TooltipUI", "LoadingScreen",
+		"Freecam", "BubbleChat",
+	},
 }
 
 return RP

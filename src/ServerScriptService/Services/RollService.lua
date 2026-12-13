@@ -106,6 +106,13 @@ local function recordIndex(player, item, mutation, trait)
 	local newTrait = (data.Index.Traits[trait.Id] or 0) == 0
 	data.Index.Items[item.Id] = (data.Index.Items[item.Id] or 0) + 1
 	if mutation then data.Index.Mutations[mutation.Id] = (data.Index.Mutations[mutation.Id] or 0) + 1 end
+	-- per-item mutation collection (Index panel mutation tabs): ItemMutations[mutationId][itemId] = count
+	if mutation then
+		data.Index.ItemMutations = data.Index.ItemMutations or {}
+		local bucket = data.Index.ItemMutations[mutation.Id] or {}
+		data.Index.ItemMutations[mutation.Id] = bucket
+		bucket[item.Id] = (bucket[item.Id] or 0) + 1
+	end
 	data.Index.Traits[trait.Id] = (data.Index.Traits[trait.Id] or 0) + 1
 	data.Stats.TotalRolls += 1
 	-- rarest pull ever (lobby leaderboard, LeaderboardService reads it)
@@ -174,7 +181,9 @@ function RollService:Roll(player, auto: boolean)
 	player:SetAttribute("LuckChain", 1)
 	local pool = ItemCatalog.PoolForWorld(RunState:GetAttribute("WorldOrder") or 1)
 	local item = RollMath.RollItem(pool, luck, rng)
-	local mutation = RollMath.RollMutation(rng, AugmentService:Mult(player, "MutationChanceMult"))
+	local mutation = RollMath.RollMutation(rng, AugmentService:Mult(player, "MutationChanceMult")
+		* (1 + LuckService:RebirthStat(player, "MutationLuck")) -- Rebirth Stats (solo)
+		* (1 + LuckService:UpgradeValue(player, "Fortune"))) -- upgrade tree Fortune branch (solo)
 	local trait = RollMath.RollTrait(item.Category, rng)
 	local entry = RunPlayerService:AddItem(player, {
 		ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,
@@ -205,7 +214,7 @@ function RollService:Sell(player, uids)
 	local removed = RunPlayerService:RemoveItems(player, clean)
 	local total = 0
 	for _, e in ipairs(removed) do total += e.SellValue end
-	total = math.floor(total * AugmentService:Mult(player, "SellValueMult"))
+	total = math.floor(total * AugmentService:Mult(player, "SellValueMult") * (1 + LuckService:UpgradeValue(player, "SellValue"))) -- upgrade tree Sell branch
 	if total > 0 then
 		RunPlayerService:AddCoins(player, total)
 		notify(player, ("Sold %d item%s for %d Coins"):format(#removed, #removed == 1 and "" or "s", total), "success")

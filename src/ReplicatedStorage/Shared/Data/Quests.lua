@@ -3,7 +3,7 @@
 -- QUESTS panel via Remotes.ProgressRequest("ClaimQuest", slot) / ("ClaimAchievement", id).
 --
 -- Daily quest stats (counted from the day's events):
---   Kills (your turrets / weapons), BossKills, Rolls (every roll), RollTier (item rolls of MinTier or rarer,
+--   Kills (your turrets / mines), BossKills, Rolls (every roll), RollTier (item rolls of MinTier or rarer,
 --   Rarities Order), Wave (highest wave reached today, a max), TurretsPlaced, StructuresPlaced
 --   (picked-up items placed again don't count), Coins (Coins earned).
 -- Achievement stats (lifetime): Kills, BossKills, Rolls, RarestTier (best Rarities Order rolled),

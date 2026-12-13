@@ -15,7 +15,6 @@ local TABS = {
 	{ Label = "All", Category = nil, Icon = "Bag" },
 	{ Label = "Turrets", Category = "Turret", Icon = "Turret" },
 	{ Label = "Structures", Category = "Structure", Icon = "Structure" },
-	{ Label = "Weapons", Category = "Weapon", Icon = "Weapon" },
 }
 
 function InventoryController:Start()
@@ -88,7 +87,7 @@ function InventoryController:Start()
 
 	-- Grid
 	local scroll = UIKit.new("ScrollingFrame", {
-		Name = "Grid", Position = UDim2.new(0, 10, 0, 130), Size = UDim2.new(1, -20, 1, -194),
+		Name = "Grid", Position = UDim2.new(0, 10, 0, 92), Size = UDim2.new(1, -20, 1, -156),
 		BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.5, BorderSizePixel = 0,
 		ScrollBarThickness = 8, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -100,76 +99,6 @@ function InventoryController:Start()
 	UIKit.new("UIGridLayout", {
 		CellSize = UDim2.new(0, 150, 0, 104), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
 	}, scroll)
-	-- Equipped weapons strip (Tools with a Uid attribute in Backpack/Character) with UNEQUIP buttons
-	local equipStrip = UIKit.new("Frame", {
-		Name = "Equipped", Position = UDim2.new(0, 10, 0, 90), Size = UDim2.new(1, -20, 0, 34), BackgroundTransparency = 1,
-	}, panel)
-	UIKit.new("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
-	}, equipStrip)
-	local function refreshEquipped()
-		for _, c in ipairs(equipStrip:GetChildren()) do
-			if c:IsA("GuiObject") then
-				c:Destroy()
-			end
-		end
-		local tools = {}
-		for _, holder in ipairs({ player:FindFirstChild("Backpack"), player.Character }) do
-			if holder then
-				for _, t in ipairs(holder:GetChildren()) do
-					if t:IsA("Tool") and t:GetAttribute("Uid") then
-						table.insert(tools, t)
-					end
-				end
-			end
-		end
-		for i, t in ipairs(tools) do
-			local it = ItemCatalog.ById[t:GetAttribute("ItemId")]
-			local color = it and UIKit.tierColor(it.Rarity) or UIKit.Grey
-			local chip = UIKit.new("Frame", {
-				Name = "Chip", LayoutOrder = i, Size = UDim2.new(0.333, -4, 1, 0), BackgroundColor3 = UIKit.Dark:Lerp(color, 0.3),
-			}, equipStrip)
-			UIKit.corner(chip, 8)
-			UIKit.stroke(chip, 2, color)
-			if it then UIKit.rarityFrame(chip, it.Rarity) end
-			UIKit.icon(chip, "Equip", {
-				AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(24, 24),
-			})
-			UIKit.label(chip, {
-				Text = it and it.Name or "Weapon", TextColor3 = color, Position = UDim2.new(0, 30, 0, 0),
-				Size = UDim2.new(1, -70, 1, 0), Max = 15, TextXAlignment = Enum.TextXAlignment.Left,
-			})
-			local un = UIKit.button(chip, {
-				Name = "Unequip", Text = "\u{2715}", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0),
-				Size = UDim2.new(0, 36, 1, -4), BackgroundColor3 = UIKit.Red, Max = 16, Tooltip = "Unequip (back to the bag)",
-			})
-			un.Activated:Connect(function()
-				remotes:WaitForChild("UnequipRequest"):FireServer(t:GetAttribute("Uid"))
-			end)
-		end
-		if #tools == 0 then
-			UIKit.label(equipStrip, { Text = "No weapons equipped", Size = UDim2.new(1, 0, 1, 0), Max = 15, TextColor3 = UIKit.Grey })
-		end
-	end
-	local function watchHolder(holder)
-		holder.ChildAdded:Connect(refreshEquipped)
-		holder.ChildRemoved:Connect(refreshEquipped)
-		refreshEquipped()
-	end
-	task.spawn(function()
-		watchHolder(player:WaitForChild("Backpack"))
-	end)
-	local function watchChar(char)
-		watchHolder(char)
-		task.defer(function()
-			watchHolder(player:WaitForChild("Backpack"))
-		end)
-	end
-	if player.Character then
-		watchHolder(player.Character)
-	end
-	player.CharacterAdded:Connect(watchChar)
-
 	local emptyLabel = UIKit.label(panel, {
 		Name = "Empty", Text = "Nothing here yet. Roll for items!", AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.8, 0, 0, 40), Visible = false, Max = 20, ZIndex = 2,
@@ -316,18 +245,8 @@ function InventoryController:Start()
 			})
 			UIKit.label(card, {
 				Text = NumberFormat.Short(tonumber(e.SellValue) or 0), TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left,
-				AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -8), Size = UDim2.new(1, (placeable or it.Category == "Weapon") and -104 or -34, 0, 20), Max = 16,
+				AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -8), Size = UDim2.new(1, placeable and -104 or -34, 0, 20), Max = 16,
 			})
-			if it.Category == "Weapon" then
-				local eqBtn = UIKit.button(card, {
-					Name = "Equip", Text = "EQUIP", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),
-					Size = UDim2.new(0, 72, 0, 32), Max = 14, ZIndex = 3, Icon = "Equip",
-					Tooltip = "Equip to your hotbar",
-				})
-				eqBtn.Activated:Connect(function()
-					remotes:WaitForChild("EquipRequest"):FireServer(e.Uid)
-				end)
-			end
 			if placeable then
 				local placeBtn = UIKit.button(card, {
 					Name = "Place", Text = "PLACE", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),
@@ -362,7 +281,7 @@ function InventoryController:Start()
 
 	for i, tab in ipairs(TABS) do
 		local b = UIKit.button(tabs, {
-			Name = "Tab_" .. tab.Label, Text = tab.Label, LayoutOrder = i, Size = UDim2.new(0.25, -5, 1, 0), Max = 18,
+			Name = "Tab_" .. tab.Label, Text = tab.Label, LayoutOrder = i, Size = UDim2.new(1 / #TABS, -5, 1, 0), Max = 18,
 			BackgroundColor3 = UIKit.Grey, Icon = tab.Icon,
 		})
 		table.insert(tabButtons, { Button = b, Category = tab.Category })

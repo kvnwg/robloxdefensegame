@@ -1,4 +1,4 @@
--- FxController: draws turret / weapon shots sent by the server on the TurretFx unreliable remote:
+-- FxController: draws turret shots sent by the server on the TurretFx unreliable remote:
 --   (fromPos, toPositions, projectile, color, splash)
 -- Everything is client-only, pooled and capped (tunables in Shared.Data.Fx):
 --  * travelling projectiles (bullets with short trails, wooden arrows with trails, arcing
@@ -483,35 +483,6 @@ local function lightning(from: Vector3, targets, color: Color3)
 	end)
 end
 
--- Melee swing: a curved arc of beams in front of the attacker.
-local function slash(from: Vector3, to: Vector3, color: Color3)
-	local dir = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
-	if dir.Magnitude < 0.1 then
-		return
-	end
-	local cfg = Fx.Slash
-	local reach = math.clamp(dir.Magnitude, 3, 9)
-	dir = dir.Unit
-	local center = from + Vector3.new(0, 0.5, 0)
-	local prev
-	local list = {}
-	for a = -60, 60, 20 do
-		local r = CFrame.Angles(0, math.rad(a), 0) * dir
-		local pt = center + r * (reach * (1 - math.abs(a) / 400))
-		if prev then
-			local b = acquireBeam()
-			if b then
-				setBeam(b, prev, pt, cfg.Width, color:Lerp(WHITE, 0.3), 0.1)
-				table.insert(list, b)
-			end
-		end
-		prev = pt
-	end
-	if #list > 0 then
-		fadeBeams(list, cfg.Time, cfg.Width, 0.1)
-	end
-end
-
 ------------------------------------------------------------------ muzzle flash + recoil
 local flashPool = {}
 local lightsLive = 0
@@ -568,12 +539,7 @@ local function onFx(from, targets, projectile, color, splashR)
 		return
 	end
 
-	if projectile == "Slash" then
-		if first then
-			slash(from, first, color)
-		end
-		return
-	elseif projectile == "Mine" then
+	if projectile == "Mine" then
 		if first then
 			splash(first, splashR > 0 and splashR or 6, color)
 		end

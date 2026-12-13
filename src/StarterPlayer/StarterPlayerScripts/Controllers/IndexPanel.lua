@@ -1,25 +1,58 @@
--- Item Index panel: tabs for Turrets / Structures / Weapons / Mutations / Traits / Rewards.
+-- IndexPanel: the Item Index (reference pass). A dark window with a blue header (book icon, "Index",
+-- collected count, red X) holding a 4-column grid of square tiles: each tile is a live 3D model of the
+-- item (Util.ItemModels) in a ViewportFrame that slowly sways and bobs, a rarity-coloured border
+-- (UIKit.rarityFrame, animated for Mythic+) and "1 in N" at the bottom-left. Uncollected items are dark
+-- silhouettes. Left: mutation tabs (None / Golden / Rainbow / Shadow / Void) showing that mutation's
+-- collection (profile Index.ItemMutations[mutId][itemId]). Right: filter buttons (All / Turrets /
+-- Structures / Rewards) and a Luck toggle (odds at your current Luck). Hover or tap a tile for a card
+-- with name, tier, stats, odds and times rolled. Tunables in Data.UI.Index.
+-- Performance: models are built lazily (Data.UI.Index.BuildsPerFrame) only for tiles in the scroll
+-- window, and one RenderStepped loop (connected only while open) animates the visible tiles' cameras.
+-- API (ProgressMenuController): IndexPanel.Build(gui) -> { Frame, Refresh, Close }.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local UIKit = require(script.Parent.UIKit)
-local PanelKit = require(script.Parent.PanelKit)
 local ProfileController = require(script.Parent.ProfileController)
-local Shared = ReplicatedStorage.Shared
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemCatalog = require(Shared.Util.ItemCatalog)
+local ItemModels = require(Shared.Util.ItemModels)
+local ItemStats = require(Shared.Util.ItemStats)
+local NumberFormat = require(Shared.Util.NumberFormat)
+local Rarities = require(Shared.Data.Rarities)
 local Mutations = require(Shared.Data.Mutations)
 local Traits = require(Shared.Data.Traits)
 local IndexRewards = require(Shared.Data.IndexRewards)
+local CFG = require(Shared.Data.UI).Index
 
+local player = Players.LocalPlayer
 local IndexPanel = {}
 
-local TABS = {
-	{ Id = "Turret", Label = "Turrets", Kind = "Items", Icon = "Turret" },
-	{ Id = "Structure", Label = "Structures", Kind = "Items", Icon = "Structure" },
-	{ Id = "Weapon", Label = "Weapons", Kind = "Items", Icon = "Weapon" },
-	{ Id = "Mutations", Label = "Mutations", Kind = "Mutations", Icon = "Mutation" },
-	{ Id = "Traits", Label = "Traits", Kind = "Traits", Icon = "Trait" },
-	{ Id = "Rewards", Label = "Rewards", Kind = "Rewards", Icon = "Trophy" },
+local CATEGORIES = {
+	{ Id = "Turret", Label = "Turrets", Icon = "Turret", Color = UIKit.Orange },
+	{ Id = "Structure", Label = "Structures", Icon = "Structure", Color = UIKit.Green },
 }
+local SHOWN = { Turret = true, Structure = true }
+
+local FILTERS = {
+	{ Id = "All", Icon = "Index", Color = UIKit.Blue, Tip = "All items" },
+	{ Id = "Turret", Icon = "Turret", Color = UIKit.Orange, Tip = "Turrets" },
+	{ Id = "Structure", Icon = "Structure", Color = UIKit.Green, Tip = "Structures" },
+	{ Id = "Rewards", Icon = "Trophy", Color = UIKit.Yellow, Tip = "Index rewards: complete sections for permanent Luck" },
+}
+
+-- None first, then mutations from most common to rarest
+local TABS = { { Id = nil, Label = "None", Color = CFG.NoneTabColor } }
+do
+	local list = table.clone(Mutations.List)
+	table.sort(list, function(a, b) return a.Chance < b.Chance end)
+	for _, m in ipairs(list) do
+		table.insert(TABS, { Id = m.Id, Label = m.Name, Color = m.Color, Mutation = m })
+	end
+end
 
 local function itemsOf(category)
 	local list = {}
@@ -35,23 +68,33 @@ local function itemsOf(category)
 	return list
 end
 
-local function dim(c)
-	return c:Lerp(UIKit.Dark, 0.65)
+local function indexData()
+	local p = ProfileController.Get()
+	return p.Index or {}
 end
 
--- found/total for one reward entry.
-local function progress(r, idx)
+local function countFor(idx, itemId, mutId)
+	if mutId then
+		local bucket = idx.ItemMutations and idx.ItemMutations[mutId]
+		return (bucket and bucket[itemId]) or 0
+	end
+	return (idx.Items and idx.Items[itemId]) or 0
+end
+
+-- found/total for one IndexRewards entry (same rules as ProgressionService).
+local function rewardProgress(r, idx)
 	local found, total = 0, 0
-	local function count(list, seen, key)
+	local function count(list, seen)
 		for _, e in ipairs(list) do
 			total += 1
-			if seen and seen[e.Id] then found += 1 end
+			if seen and (seen[e.Id] or 0) > 0 then found += 1 end
 		end
 	end
 	if r.Kind == "Category" then
-		-- same rule as the server: world-exclusive items have their own sections
 		local pool = {}
-		for _, it in ipairs(itemsOf(r.Category)) do if it.World == nil then table.insert(pool, it) end end
+		for _, it in ipairs(itemsOf(r.Category)) do
+			if it.World == nil then table.insert(pool, it) end
+		end
 		count(pool, idx.Items)
 	elseif r.Kind == "Mutations" then
 		count(Mutations.List, idx.Mutations)
@@ -60,149 +103,787 @@ local function progress(r, idx)
 	elseif r.Kind == "WorldExclusives" then
 		local list = {}
 		for _, it in ipairs(ItemCatalog.All) do
-			if it.World == r.World then table.insert(list, it) end
+			if it.World == r.World and SHOWN[it.Category] then table.insert(list, it) end
 		end
 		count(list, idx.Items)
 	end
 	return found, total
 end
 
-function IndexPanel.Build(gui)
-	local frame, header, body = PanelKit.make(gui, "ITEM INDEX")
-	local current = TABS[1]
-	local tabButtons = {}
+local function rewardShown(r)
+	if r.Kind == "Category" then
+		return SHOWN[r.Category] == true and #itemsOf(r.Category) > 0
+	end
+	return true
+end
 
-	-- tab bar sits between header and body
-	local bar = UIKit.new("Frame", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0.03, 0.19),
-		Size = UDim2.new(0.94, 0, 0, 40),
-	}, frame)
-	UIKit.new("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 4),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}, bar)
-	body.Position = UDim2.new(0.03, 0, 0.19, 46)
-	body.Size = UDim2.new(0.94, 0, 0.78, -46)
-
-	local grid = UIKit.new("UIGridLayout", {
-		CellSize = UDim2.new(0.325, 0, 0, 56),
-		CellPadding = UDim2.new(0.01, 0, 0, 6),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}, body)
-	UIKit.new("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 2) }, body)
-
-	local function cell(text, sub, color, order, tip, tier)
-		local c = UIKit.new("Frame", { BackgroundColor3 = UIKit.Dark:Lerp(color, 0.12), BorderSizePixel = 0, LayoutOrder = order }, body)
-		UIKit.corner(c, 10)
-		UIKit.stroke(c, 2, color)
-		if tier then UIKit.rarityFrame(c, tier) end
-		UIKit.gradient(c, Color3.fromRGB(170, 165, 195))
-		UIKit.listIn(c, order)
-		if tip then
-			UIKit.tooltip(c, tip)
+-- AABB of the visible parts of a model (the invisible Hitbox would make small models look tiny).
+local function visualBounds(model)
+	local minV, maxV
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") and p.Transparency < 0.95 then
+			local cf, s = p.CFrame, p.Size * 0.5
+			local rx, ry, rz = cf.RightVector, cf.UpVector, cf.LookVector
+			local ext = Vector3.new(
+				math.abs(rx.X) * s.X + math.abs(ry.X) * s.Y + math.abs(rz.X) * s.Z,
+				math.abs(rx.Y) * s.X + math.abs(ry.Y) * s.Y + math.abs(rz.Y) * s.Z,
+				math.abs(rx.Z) * s.X + math.abs(ry.Z) * s.Y + math.abs(rz.Z) * s.Z
+			)
+			local lo, hi = cf.Position - ext, cf.Position + ext
+			minV = minV and minV:Min(lo) or lo
+			maxV = maxV and maxV:Max(hi) or hi
 		end
-		PanelKit.text(c, 0.05, 0.06, 0.9, 0.55, text, color, 18, Enum.TextXAlignment.Center)
-		PanelKit.text(c, 0.05, 0.6, 0.9, 0.34, sub, UIKit.White, 13, Enum.TextXAlignment.Center)
+	end
+	if not minV then
+		local cf, size = model:GetBoundingBox()
+		return cf.Position, size
+	end
+	return (minV + maxV) * 0.5, maxV - minV
+end
+
+local STRIP = { "ParticleEmitter", "Light", "Beam", "Trail", "Sound", "BaseScript", "Fire", "Smoke", "Sparkles" }
+
+function IndexPanel.Build(gui)
+	local PW, PH, HH = CFG.PanelWidth, CFG.PanelHeight, CFG.HeaderHeight
+	local PAD, GAP, COLS, BORDER = CFG.Padding, CFG.TileGap, CFG.Columns, CFG.TileBorder
+
+	local state = {
+		Tab = TABS[1],
+		Filter = "All",
+		LuckOdds = false,
+		Selected = nil,
+		Pinned = false,
+		Stacked = false,
+	}
+
+	---------------------------------------------------------------- frame
+	local root = UIKit.new("Frame", {
+		Name = "IndexPanel", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 2,
+	}, gui)
+	local layout = UIKit.new("Frame", {
+		Name = "Layout", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(PW, PH), ZIndex = 2,
+	}, root)
+	local fitScale = UIKit.new("UIScale", { Name = "FitScale" }, layout)
+	local body = UIKit.new("Frame", { Name = "Body", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, layout)
+
+	local panel = UIKit.new("Frame", {
+		Name = "Panel", BackgroundColor3 = CFG.PanelColor, Size = UDim2.fromOffset(PW, PH), Active = true, ZIndex = 2,
+	}, body)
+	UIKit.corner(panel, 14)
+	UIKit.stroke(panel, 3, UIKit.Stroke)
+
+	-- blue header bar
+	local header = UIKit.new("Frame", {
+		Name = "Header", BackgroundColor3 = CFG.HeaderColor, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, HH), ZIndex = 3,
+	}, panel)
+	UIKit.corner(header, 12)
+	UIKit.gradient(header, Color3.fromRGB(175, 195, 235))
+	UIKit.new("Frame", { -- squares off the header's bottom corners
+		Name = "Square", BackgroundColor3 = CFG.HeaderColor:Lerp(Color3.new(0, 0, 0), 0.22), BorderSizePixel = 0,
+		Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(1, 0, 0, 3), ZIndex = 3,
+	}, header)
+	UIKit.icon(header, "Index", {
+		Name = "BookIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0),
+		Size = UDim2.fromOffset(HH - 10, HH - 10), ZIndex = 4,
+	})
+	UIKit.label(header, {
+		Name = "Title", Text = "Index", Position = UDim2.fromOffset(HH + 2, 4), Size = UDim2.new(0, 120, 1, -8),
+		TextXAlignment = Enum.TextXAlignment.Left, Max = 30, ZIndex = 4,
+	})
+	local progressLabel = UIKit.label(header, {
+		Name = "Progress", Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(HH + 8), 0, 10),
+		Size = UDim2.new(1, -(HH + 140 + HH + 8), 1, -20), TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = Color3.fromRGB(255, 240, 170), Max = 22, ZIndex = 4,
+	})
+	local closeBtn = UIKit.button(header, {
+		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0),
+		Size = UDim2.fromOffset(HH - 6, HH - 6), BackgroundColor3 = CFG.CloseColor, Max = 28, ZIndex = 5,
+	})
+	local cc = closeBtn:FindFirstChildOfClass("UICorner")
+	if cc then cc.CornerRadius = UDim.new(0, 6) end
+
+	-- scrolling grid
+	local scroll = UIKit.new("ScrollingFrame", {
+		Name = "Grid", BackgroundTransparency = 1, BorderSizePixel = 0,
+		Position = UDim2.fromOffset(PAD, HH + 6), Size = UDim2.fromOffset(PW - PAD * 2, PH - HH - 6 - PAD),
+		ScrollBarThickness = 6, ScrollBarImageColor3 = Color3.fromRGB(130, 140, 175),
+		ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.new(), ZIndex = 3,
+		ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+	}, panel)
+	local usable = (PW - PAD * 2) - 6 - 4 - BORDER * 2
+	local T = math.floor((usable - (COLS - 1) * GAP) / COLS)
+
+	---------------------------------------------------------------- tooltip card
+	local tip = UIKit.new("Frame", {
+		Name = "Tooltip", BackgroundColor3 = Color3.fromRGB(16, 17, 28), Size = UDim2.fromOffset(CFG.TooltipWidth, 0),
+		AutomaticSize = Enum.AutomaticSize.Y, Visible = false, ZIndex = 20, Active = false,
+	}, body)
+	UIKit.corner(tip, 10)
+	local tipStroke = UIKit.stroke(tip, 3, UIKit.Blue)
+	local tipScale = UIKit.new("UIScale", {}, tip)
+	UIKit.new("UIPadding", {
+		PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 10),
+	}, tip)
+	UIKit.new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, tip)
+	local function tipLine(order, h, max, color, body_)
+		return UIKit.label(tip, {
+			LayoutOrder = order, Size = UDim2.new(1, 0, 0, h), Max = max, TextColor3 = color or UIKit.White,
+			TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21, Body = body_,
+		})
+	end
+	local tipName = tipLine(1, 28, 26)
+	local tipTier = tipLine(2, 22, 20)
+	local tipMut = tipLine(3, 18, 16)
+	local divider = UIKit.new("Frame", {
+		LayoutOrder = 4, BackgroundColor3 = Color3.fromRGB(70, 74, 100), BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 2), ZIndex = 21,
+	}, tip)
+	local tipStats = {}
+	for i = 1, 4 do
+		tipStats[i] = tipLine(4 + i, 18, 16, UIKit.Muted, true)
+	end
+	local divider2 = divider:Clone()
+	divider2.LayoutOrder = 9
+	divider2.Parent = tip
+	local tipOdds = tipLine(10, 24, 22)
+	local tipRolled = tipLine(11, 18, 15, UIKit.Muted, true)
+
+	---------------------------------------------------------------- tiles
+	local tilesByCat = {}
+	local allTiles = {}
+	local headers = {}
+	local visible = {}
+
+	local function currentLuck()
+		return math.max(1, tonumber(player:GetAttribute("Luck")) or 1)
+	end
+
+	local function oddsFor(item)
+		local n = item.Chance
+		local m = state.Tab.Mutation
+		if m then n *= m.Chance end
+		if state.LuckOdds then n = math.max(1, n / currentLuck()) end
+		return n
+	end
+
+	local function sectionHeader(cat)
+		local h = UIKit.new("Frame", {
+			Name = "Header_" .. cat.Id, BackgroundTransparency = 1, Size = UDim2.fromOffset(usable + BORDER * 2, CFG.SectionHeaderHeight), ZIndex = 4,
+		}, scroll)
+		UIKit.icon(h, cat.Icon, { Size = UDim2.fromOffset(CFG.SectionHeaderHeight - 4, CFG.SectionHeaderHeight - 4), Position = UDim2.fromOffset(0, 1), ZIndex = 5 })
+		local l = UIKit.label(h, {
+			Name = "Text", Text = cat.Label, Position = UDim2.fromOffset(CFG.SectionHeaderHeight + 2, 2),
+			Size = UDim2.new(1, -(CFG.SectionHeaderHeight + 2), 1, -4), TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = cat.Color, Max = 20, ZIndex = 5,
+		})
+		headers[cat.Id] = { Frame = h, Label = l }
+	end
+
+	local select -- forward
+
+	local function makeTile(item)
+		local btn = UIKit.new("TextButton", {
+			Name = item.Id, Text = "", AutoButtonColor = false, BackgroundColor3 = CFG.TileColor, BorderSizePixel = 0,
+			Size = UDim2.fromOffset(T, T), ZIndex = 4, Selectable = true,
+		}, scroll)
+		UIKit.corner(btn, 10)
+		local st = UIKit.stroke(btn, BORDER, UIKit.Stroke)
+		UIKit.rarityFrame(btn, item.Rarity, { Stroke = st, Thickness = BORDER })
+		local sc = UIKit.new("UIScale", {}, btn)
+		local vp = UIKit.new("ViewportFrame", {
+			Name = "View", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6),
+			Ambient = CFG.Ambient, LightColor = Color3.new(1, 1, 1), LightDirection = CFG.LightDirection, ZIndex = 5,
+			Visible = false,
+		}, btn)
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = CFG.Fov
+		cam.Parent = vp
+		vp.CurrentCamera = cam
+		local q = UIKit.label(btn, {
+			Name = "Unknown", Text = "?", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42),
+			Size = UDim2.fromScale(0.4, 0.4), TextColor3 = Color3.fromRGB(85, 88, 115), Max = 44, ZIndex = 6, Visible = false,
+		})
+		local odds = UIKit.label(btn, {
+			Name = "Odds", Text = "", Position = UDim2.new(0, 6, 1, -22), Size = UDim2.new(1, -10, 0, 18),
+			TextXAlignment = Enum.TextXAlignment.Left, Max = 16, ZIndex = 7,
+		})
+		local tile = {
+			Item = item, Button = btn, Viewport = vp, Camera = cam, Scale = sc, Odds = odds, Unknown = q,
+			Phase = math.random() * math.pi * 2, Count = 0, NeedsModel = true,
+		}
+		btn.MouseEnter:Connect(function()
+			if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then return end
+			if not state.Pinned then select(tile, false) end
+		end)
+		btn.MouseLeave:Connect(function()
+			if not state.Pinned and state.Selected == tile then select(nil) end
+		end)
+		btn.SelectionGained:Connect(function() select(tile, false) end)
+		btn.Activated:Connect(function()
+			if state.Selected == tile and state.Pinned then
+				select(nil)
+			else
+				select(tile, true)
+			end
+		end)
+		table.insert(allTiles, tile)
+		return tile
+	end
+
+	for _, cat in ipairs(CATEGORIES) do
+		sectionHeader(cat)
+		tilesByCat[cat.Id] = {}
+		for _, item in ipairs(itemsOf(cat.Id)) do
+			table.insert(tilesByCat[cat.Id], makeTile(item))
+		end
+	end
+
+	-- rewards list (Rewards filter)
+	local rewardsFrame = UIKit.new("Frame", {
+		Name = "Rewards", BackgroundTransparency = 1, Size = UDim2.fromOffset(usable + BORDER * 2, 0), Visible = false, ZIndex = 4,
+		AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.fromOffset(0, 4),
+	}, scroll)
+	UIKit.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, rewardsFrame)
+
+	---------------------------------------------------------------- models + animation
+	local function clearModel(tile)
+		if tile.Model then
+			tile.Model:Destroy()
+			tile.Model = nil
+		end
+		tile.ModelKey = nil
+		tile.NeedsModel = true
+	end
+
+	local function buildModel(tile)
+		tile.NeedsModel = false
+		local mutId = state.Tab.Id
+		local ok, model = pcall(ItemModels.Build, tile.Item, mutId)
+		if not ok or typeof(model) ~= "Instance" then
+			if not ok then warn("[IndexPanel] model build failed for " .. tile.Item.Id .. ": " .. tostring(model)) end
+			return
+		end
+		for _, d in ipairs(model:GetDescendants()) do
+			for _, cls in ipairs(STRIP) do
+				if d:IsA(cls) then
+					d:Destroy()
+					break
+				end
+			end
+		end
+		local center, size = visualBounds(model)
+		local radius = math.max(size.Magnitude * 0.5, 0.5)
+		tile.Center = center - Vector3.new(0, radius * 0.08, 0)
+		tile.Radius = radius
+		tile.Dist = radius / math.sin(math.rad(CFG.Fov * 0.5)) * CFG.FitPadding
+		tile.ModelKey = mutId or "None"
+		model.Parent = tile.Viewport
+		tile.Model = model
+	end
+
+	local clock = 0
+	local function animate(tile)
+		local ph = tile.Phase
+		local yaw = math.rad(CFG.BaseYaw + CFG.SwayDegrees * math.sin(clock * CFG.SwaySpeed + ph))
+		local p = math.rad(CFG.Pitch)
+		local bob = math.sin(clock * CFG.BobSpeed + ph * 1.7) * CFG.BobFraction * tile.Radius * 2
+		local dist = tile.Dist * (1 + CFG.BreatheFraction * math.sin(clock * CFG.BreatheSpeed + ph * 0.6))
+		local look = tile.Center - Vector3.new(0, bob, 0)
+		local offset = Vector3.new(math.sin(yaw) * math.cos(p), math.sin(p), -math.cos(yaw) * math.cos(p)) * dist
+		tile.Camera.CFrame = CFrame.lookAt(look + offset, look)
+	end
+
+	local function updateVisible()
+		local top = scroll.AbsolutePosition.Y
+		local bottom = top + scroll.AbsoluteSize.Y
+		for _, tile in ipairs(allTiles) do
+			local btn = tile.Button
+			local inView = false
+			if btn.Visible and root.Visible then
+				local y, h = btn.AbsolutePosition.Y, btn.AbsoluteSize.Y
+				inView = y + h >= top - h * 0.5 and y <= bottom + h * 0.5
+			end
+			tile.Viewport.Visible = inView
+			visible[tile] = inView or nil
+		end
+	end
+
+	local recheck = 0
+	local function step(dt)
+		clock += dt
+		recheck += dt
+		if recheck > 0.3 then
+			recheck = 0
+			updateVisible()
+		end
+		local builds = 0
+		for tile in pairs(visible) do
+			if tile.NeedsModel and builds < CFG.BuildsPerFrame then
+				builds += 1
+				buildModel(tile)
+			end
+			if tile.Model then animate(tile) end
+		end
+	end
+
+	---------------------------------------------------------------- state -> UI
+	local function refreshTile(tile, idx)
+		local item = tile.Item
+		local n = countFor(idx, item.Id, state.Tab.Id)
+		tile.Count = n
+		local have = n > 0
+		tile.Viewport.ImageColor3 = have and Color3.new(1, 1, 1) or CFG.SilhouetteColor
+		tile.Unknown.Visible = not have
+		local m = state.Tab.Mutation
+		tile.Button.BackgroundColor3 = m and CFG.TileColor:Lerp(m.Color, CFG.MutationTint) or CFG.TileColor
+		tile.Odds.Text = NumberFormat.Odds(oddsFor(item))
+		tile.Odds.TextColor3 = have and UIKit.White or Color3.fromRGB(170, 172, 195)
 	end
 
 	local function rewardRow(r, idx, order)
-		local found, total = progress(r, idx)
+		local found, total = rewardProgress(r, idx)
 		local claimed = idx.ClaimedRewards and idx.ClaimedRewards[r.Id]
-		local row = PanelKit.row(body, 56, order)
-		PanelKit.text(row, 0.03, 0.08, 0.55, 0.5, r.Name, UIKit.White, 18)
-		PanelKit.text(row, 0.03, 0.58, 0.55, 0.34, string.format("%d / %d found", found, total), UIKit.Yellow, 14)
-		local txt = claimed and "CLAIMED" or string.format("+%d%% Luck", math.floor((r.LuckBonus or 0) * 100 + 0.5))
-		PanelKit.text(row, 0.6, 0.15, 0.37, 0.7, txt, claimed and UIKit.Green or (found >= total and total > 0 and UIKit.Yellow or UIKit.Grey), 20, Enum.TextXAlignment.Right)
+		local complete = found >= total and total > 0
+		local row = UIKit.new("Frame", {
+			Name = r.Id, BackgroundColor3 = CFG.TileColor, Size = UDim2.new(1, 0, 0, 62), LayoutOrder = order, ZIndex = 4,
+		}, rewardsFrame)
+		UIKit.corner(row, 10)
+		UIKit.stroke(row, 3, claimed and UIKit.Green or (complete and UIKit.Yellow or Color3.fromRGB(60, 64, 90)))
+		UIKit.label(row, {
+			Text = r.Name, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -150, 0, 24),
+			TextXAlignment = Enum.TextXAlignment.Left, Max = 20, ZIndex = 5,
+		})
+		local back = UIKit.new("Frame", {
+			BackgroundColor3 = Color3.fromRGB(14, 15, 24), Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -150, 0, 16), ZIndex = 5,
+		}, row)
+		UIKit.corner(back, 8)
+		local frac = total > 0 and found / total or 0
+		local fill = UIKit.new("Frame", {
+			BackgroundColor3 = claimed and UIKit.Green or UIKit.Blue, Size = UDim2.fromScale(math.max(frac, 0.02), 1), ZIndex = 6,
+		}, back)
+		UIKit.corner(fill, 8)
+		UIKit.label(back, {
+			Text = string.format("%d / %d", found, total), Size = UDim2.fromScale(1, 1), Max = 13, ZIndex = 7,
+		})
+		local pill = UIKit.new("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(118, 40),
+			BackgroundColor3 = claimed and UIKit.Green or (complete and UIKit.Yellow or UIKit.Grey), ZIndex = 5,
+		}, row)
+		UIKit.corner(pill, 10)
+		UIKit.gradient(pill)
+		UIKit.stroke(pill, 2, UIKit.Stroke)
+		UIKit.label(pill, {
+			Text = claimed and "CLAIMED" or string.format("+%d%% Luck", math.floor((r.LuckBonus or 0) * 100 + 0.5)),
+			Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 1, -8), Max = 18, ZIndex = 6,
+		})
 	end
 
-	local function render()
-		local p = ProfileController.Get()
-		local idx = p.Index or {}
-		local saved = body.CanvasPosition
-		for _, c in ipairs(body:GetChildren()) do
+	local function renderRewards(idx)
+		for _, c in ipairs(rewardsFrame:GetChildren()) do
 			if c:IsA("GuiObject") then c:Destroy() end
 		end
-		grid.Parent = (current.Kind ~= "Rewards") and body or nil
-		local list = body:FindFirstChild("RewardList")
-		if list then list:Destroy() end
-		if current.Kind == "Rewards" then
-			UIKit.new("UIListLayout", { Name = "RewardList", Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, body)
+		local order = 0
+		for _, r in ipairs(IndexRewards) do
+			if rewardShown(r) then
+				order += 1
+				rewardRow(r, idx, order)
+			end
 		end
+	end
 
-		if current.Kind == "Items" then
-			local list2 = itemsOf(current.Id)
-			local found = 0
-			for i, it in ipairs(list2) do
-				local n = idx.Items and idx.Items[it.Id]
-				local color = UIKit.tierColor(it.Rarity)
-				if n and n > 0 then
-					found += 1
-					cell(it.Name, "x" .. n, color, i, it.Name .. " (" .. tostring(it.Rarity) .. "): rolled " .. n .. " times", it.Rarity)
-				else
-					cell("???", it.Rarity, dim(color), i, "Not found yet (" .. tostring(it.Rarity) .. ")")
-				end
+	local function updateProgress()
+		local p = ProfileController.Get()
+		if state.Filter == "Rewards" then
+			progressLabel.Text = string.format("Luck x%.2f", p.IndexLuckMult or 1)
+			return
+		end
+		local found, total = 0, 0
+		for _, cat in ipairs(CATEGORIES) do
+			local nCat, hCat = 0, 0
+			for _, tile in ipairs(tilesByCat[cat.Id]) do
+				nCat += 1
+				if tile.Count > 0 then hCat += 1 end
 			end
-			header.Text = string.format("Index Luck x%.2f    %s: %d / %d", p.IndexLuckMult or 1, current.Label, found, #list2)
-		elseif current.Kind == "Mutations" or current.Kind == "Traits" then
-			local src = current.Kind == "Mutations" and Mutations.List or Traits.List
-			local seen = idx[current.Kind] or {}
-			local found = 0
-			for i, e in ipairs(src) do
-				local n = seen[e.Id]
-				if n and n > 0 then
-					found += 1
-					cell(e.Name, "x" .. n, e.Color or UIKit.White, i)
-				else
-					cell("???", "not found", dim(e.Color or UIKit.White), i)
-				end
+			headers[cat.Id].Label.Text = string.format("%s  %d / %d", cat.Label, hCat, nCat)
+			if state.Filter == "All" or state.Filter == cat.Id then
+				found += hCat
+				total += nCat
 			end
-			header.Text = string.format("Index Luck x%.2f    %s: %d / %d", p.IndexLuckMult or 1, current.Label, found, #src)
+		end
+		progressLabel.Text = string.format("%d / %d", found, total)
+	end
+
+	local function refreshStates()
+		local idx = indexData()
+		for _, tile in ipairs(allTiles) do
+			refreshTile(tile, idx)
+		end
+		if state.Filter == "Rewards" then renderRewards(idx) end
+		updateProgress()
+	end
+
+	local function layoutGrid()
+		local rewards = state.Filter == "Rewards"
+		rewardsFrame.Visible = rewards
+		local y = BORDER + 2
+		for _, cat in ipairs(CATEGORIES) do
+			local show = not rewards and (state.Filter == "All" or state.Filter == cat.Id)
+			local hdr = headers[cat.Id].Frame
+			hdr.Visible = show
+			local list = tilesByCat[cat.Id]
+			for _, tile in ipairs(list) do
+				tile.Button.Visible = show
+			end
+			if show then
+				hdr.Position = UDim2.fromOffset(BORDER, y)
+				y += CFG.SectionHeaderHeight + BORDER
+				for i, tile in ipairs(list) do
+					local col = (i - 1) % COLS
+					local row = (i - 1) // COLS
+					tile.Button.Position = UDim2.fromOffset(BORDER + col * (T + GAP), y + row * (T + GAP))
+				end
+				y += math.ceil(#list / COLS) * (T + GAP) + BORDER + 4
+			end
+		end
+		if rewards then
+			scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+			scroll.CanvasSize = UDim2.new()
 		else
-			for i, r in ipairs(IndexRewards) do
-				rewardRow(r, idx, i)
+			scroll.AutomaticCanvasSize = Enum.AutomaticSize.None
+			scroll.CanvasSize = UDim2.fromOffset(0, y)
+		end
+		scroll.CanvasPosition = Vector2.zero
+		task.defer(updateVisible)
+	end
+
+	---------------------------------------------------------------- selection + tooltip
+	local selTween
+	local function placeTip(tile)
+		local s = body.AbsoluteSize.X / math.max(layout.Size.X.Offset, 1)
+		if s <= 0 then s = 1 end
+		local rel = (tile.Button.AbsolutePosition - body.AbsolutePosition) / s
+		local size = tile.Button.AbsoluteSize / s
+		local w = CFG.TooltipWidth
+		local lw, lh = layout.Size.X.Offset, layout.Size.Y.Offset
+		local x = rel.X + size.X + 8
+		local dir = 1
+		if x + w > lw + 40 then
+			x = rel.X - w - 8
+			dir = -1
+		end
+		local h = math.max(tip.AbsoluteSize.Y / s, 200)
+		local y = math.clamp(rel.Y - 6, 0, math.max(lh - h, 0))
+		tip.Position = UDim2.fromOffset(x + CFG.TooltipSlide * dir, y)
+		TweenService:Create(tip, TweenInfo.new(CFG.TooltipSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromOffset(x, y),
+		}):Play()
+	end
+
+	local function fillTip(tile)
+		local item = tile.Item
+		local have = tile.Count > 0
+		local r = Rarities.ById[item.Rarity]
+		local color = UIKit.tierColor(item.Rarity)
+		tipStroke.Color = color
+		tipName.Text = have and item.Name or "???"
+		tipTier.Text = item.Rarity
+		tipTier.TextColor3 = color
+		local m = state.Tab.Mutation
+		tipMut.Visible = m ~= nil
+		if m then
+			tipMut.Text = string.upper(m.Name) .. " x" .. tostring(m.Multiplier)
+			tipMut.TextColor3 = m.Color:Lerp(UIKit.White, 0.25)
+		end
+		local lines = {}
+		if have then
+			local st = ItemStats.Compute(item, state.Tab.Id)
+			if item.Category == "Turret" then
+				if st.Damage then table.insert(lines, "Damage  " .. NumberFormat.Short(st.Damage)) end
+				if st.FireRate then table.insert(lines, string.format("Fire rate  %.1f/s", st.FireRate)) end
+				if st.Range then table.insert(lines, "Range  " .. NumberFormat.Short(st.Range)) end
+				if (st.Splash or 0) > 0 then table.insert(lines, "Splash  " .. NumberFormat.Short(st.Splash)) end
+			else
+				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
+				if st.Damage then table.insert(lines, "Damage  " .. NumberFormat.Short(st.Damage)) end
+				if (st.Regen or 0) > 0 then table.insert(lines, "Regen  " .. NumberFormat.Short(st.Regen) .. "/s") end
+				if (st.AttractRadius or 0) > 0 then table.insert(lines, "Attract  " .. NumberFormat.Short(st.AttractRadius)) end
 			end
-			header.Text = string.format("Index Luck x%.2f", p.IndexLuckMult or 1)
+		else
+			table.insert(lines, "Not collected yet")
 		end
-		body.CanvasPosition = saved
+		for i = 1, 4 do
+			tipStats[i].Visible = lines[i] ~= nil
+			tipStats[i].Text = lines[i] or ""
+		end
+		tipOdds.Text = NumberFormat.Odds(oddsFor(item))
+		tipOdds.TextColor3 = color:Lerp(UIKit.White, 0.35)
+		tipRolled.Text = have and ("Rolled  " .. NumberFormat.Commas(tile.Count) .. "x") or (r and ("Tier " .. r.Order .. " of 10") or "")
 	end
 
-	local function select(tab)
-		current = tab
-		for id, b in pairs(tabButtons) do
-			b.BackgroundColor3 = (id == tab.Id) and UIKit.Yellow or UIKit.Grey
-			b.Text = (id == tab.Id) and b:GetAttribute("Label") or ""
+	function select(tile, pin)
+		local prev = state.Selected
+		if prev and prev ~= tile then
+			prev.Button.ZIndex = 4
+			TweenService:Create(prev.Scale, TweenInfo.new(0.12), { Scale = 1 }):Play()
 		end
-		body.CanvasPosition = Vector2.zero
-		render()
+		state.Selected = tile
+		state.Pinned = tile ~= nil and pin == true
+		if not tile then
+			tip.Visible = false
+			return
+		end
+		tile.Button.ZIndex = 8
+		if selTween then selTween:Cancel() end
+		selTween = TweenService:Create(tile.Scale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = CFG.SelectedScale })
+		selTween:Play()
+		fillTip(tile)
+		tip.Visible = true
+		tipScale.Scale = 0.94
+		TweenService:Create(tipScale, TweenInfo.new(CFG.TooltipSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		task.defer(placeTip, tile)
 	end
 
-	for i, t in ipairs(TABS) do
-		-- the selected tab shows icon + label, the others icon only (fits phones)
-		local b = UIKit.button(bar, {
-			Size = UDim2.new(1 / #TABS, -4, 1, 0),
-			Text = t.Label,
-			LayoutOrder = i,
-			BackgroundColor3 = UIKit.Grey,
-			Max = 16,
-			Icon = t.Icon,
-			Tooltip = t.Label,
+	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		updateVisible()
+		if state.Selected then select(nil) end
+	end)
+
+	---------------------------------------------------------------- side columns
+	local tabButtons = {}
+	local filterButtons = {}
+
+	local function styleTabs()
+		for _, e in ipairs(tabButtons) do
+			local on = e.Tab == state.Tab
+			if e.Stroke then
+				e.Stroke.Color = on and UIKit.White or UIKit.Stroke
+				e.Stroke.Thickness = on and 3.5 or 2.5
+			end
+			e.Scale.Scale = on and 1.04 or 0.94
+			e.Button.TextTransparency = on and 0 or 0.2
+		end
+	end
+
+	local function styleFilters()
+		for _, e in ipairs(filterButtons) do
+			local on = (e.Id == "Luck") and state.LuckOdds or (e.Id == state.Filter)
+			if e.Stroke then
+				e.Stroke.Color = on and UIKit.White or UIKit.Stroke
+				e.Stroke.Thickness = on and 3.5 or 2.5
+			end
+			-- dim via the button's Shade gradient (changing BackgroundColor3 would re-colour the stroke)
+			if e.Shade then
+				e.Shade.Color = on and ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 196, 210))
+					or ColorSequence.new(Color3.fromRGB(150, 150, 165), Color3.fromRGB(110, 110, 125))
+			end
+		end
+	end
+
+	local function setTab(tab)
+		if state.Tab == tab then return end
+		state.Tab = tab
+		select(nil)
+		for _, tile in ipairs(allTiles) do
+			if tile.ModelKey ~= (tab.Id or "None") then clearModel(tile) end
+		end
+		styleTabs()
+		refreshStates()
+	end
+
+	local function setFilter(id)
+		if id == "Luck" then
+			state.LuckOdds = not state.LuckOdds
+			styleFilters()
+			refreshStates()
+			return
+		end
+		if state.Filter == id then return end
+		state.Filter = id
+		select(nil)
+		styleFilters()
+		layoutGrid()
+		refreshStates()
+	end
+
+	for i, tab in ipairs(TABS) do
+		local b = UIKit.button(body, {
+			Name = "Tab_" .. tab.Label, Text = tab.Label, BackgroundColor3 = tab.Color, Max = 22, ZIndex = 3,
+			Size = UDim2.fromOffset(CFG.TabWidth, CFG.TabHeight), LayoutOrder = i,
+			TextColor3 = UIKit.White,
 		})
-		b:SetAttribute("Label", t.Label)
-		b.Activated:Connect(function()
-			select(t)
-		end)
-		tabButtons[t.Id] = b
+		local corner = b:FindFirstChildOfClass("UICorner")
+		if corner then corner.CornerRadius = UDim.new(0, 10) end
+		if tab.Id == "Rainbow" then
+			local g = b:FindFirstChild("Shade")
+			if g then
+				local keys = {}
+				for k = 0, 6 do
+					table.insert(keys, ColorSequenceKeypoint.new(k / 6, Color3.fromHSV((k / 6) % 1, 0.55, 1)))
+				end
+				g.Rotation = 0
+				g.Color = ColorSequence.new(keys)
+				b.BackgroundColor3 = Color3.new(1, 1, 1)
+			end
+		end
+		local st
+		for _, c in ipairs(b:GetChildren()) do
+			if c:IsA("UIStroke") then st = c break end
+		end
+		local sc = UIKit.new("UIScale", {}, b)
+		local tipText = tab.Mutation and string.format("%s (x%d stats, 1 in %s): items you rolled with this mutation",
+			tab.Label, tab.Mutation.Multiplier, NumberFormat.Short(tab.Mutation.Chance)) or "Items you rolled (any mutation)"
+		UIKit.tooltip(b, tipText)
+		b.Activated:Connect(function() setTab(tab) end)
+		table.insert(tabButtons, { Tab = tab, Button = b, Stroke = st, Scale = sc })
 	end
+
+	local filterDefs = table.clone(FILTERS)
+	table.insert(filterDefs, { Id = "Luck", Icon = "Luck", Color = UIKit.Purple, Tip = "Show odds at your current Luck" })
+	for i, f in ipairs(filterDefs) do
+		local b = UIKit.button(body, {
+			Name = "Filter_" .. f.Id, BackgroundColor3 = f.Color, Size = UDim2.fromOffset(CFG.FilterSize, CFG.FilterSize),
+			Icon = f.Icon, Tooltip = f.Tip, ZIndex = 3, LayoutOrder = i,
+		})
+		local st
+		for _, c in ipairs(b:GetChildren()) do
+			if c:IsA("UIStroke") then st = c break end
+		end
+		if f.Id == "Luck" then
+			UIKit.label(b, {
+				Name = "Tag", Text = "LUCK", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 2),
+				Size = UDim2.new(1, 0, 0, 16), Max = 13, ZIndex = 6,
+			})
+		end
+		b.Activated:Connect(function() setFilter(f.Id) end)
+		table.insert(filterButtons, { Id = f.Id, Button = b, Stroke = st, Color = f.Color, Shade = b:FindFirstChild("Shade") })
+	end
+
+	---------------------------------------------------------------- fit to screen
+	local function fit()
+		local view = root.AbsoluteSize
+		if view.X < 10 then view = workspace.CurrentCamera.ViewportSize end
+		local stacked = view.X / math.max(view.Y, 1) < CFG.StackBelowAspect
+		state.Stacked = stacked
+		local W, H
+		local SG, TG, FG = CFG.SideGap, CFG.TabGap, CFG.FilterGap
+		local nTabs, nFilters = #tabButtons, #filterButtons
+		if stacked then
+			W = PW
+			H = CFG.TabHeight + SG + PH + SG + CFG.FilterSize
+			local tw = math.floor((PW - (nTabs - 1) * TG) / nTabs)
+			for i, e in ipairs(tabButtons) do
+				e.Button.Size = UDim2.fromOffset(tw, CFG.TabHeight)
+				e.Button.Position = UDim2.fromOffset((i - 1) * (tw + TG), 0)
+			end
+			panel.Position = UDim2.fromOffset(0, CFG.TabHeight + SG)
+			local fx0 = PW - (nFilters * CFG.FilterSize + (nFilters - 1) * FG)
+			for i, e in ipairs(filterButtons) do
+				e.Button.Position = UDim2.fromOffset(fx0 + (i - 1) * (CFG.FilterSize + FG), CFG.TabHeight + SG + PH + SG)
+			end
+		else
+			W = CFG.TabWidth + SG + PW + SG + CFG.FilterSize
+			H = PH
+			for i, e in ipairs(tabButtons) do
+				e.Button.Size = UDim2.fromOffset(CFG.TabWidth, CFG.TabHeight)
+				e.Button.Position = UDim2.fromOffset(0, HH + 24 + (i - 1) * (CFG.TabHeight + TG))
+			end
+			panel.Position = UDim2.fromOffset(CFG.TabWidth + SG, 0)
+			for i, e in ipairs(filterButtons) do
+				e.Button.Position = UDim2.fromOffset(CFG.TabWidth + SG + PW + SG, 6 + (i - 1) * (CFG.FilterSize + FG))
+			end
+		end
+		layout.Size = UDim2.fromOffset(W, H)
+		local s = math.min(view.X * CFG.ScreenFill / W, view.Y * CFG.ScreenFill / H)
+		fitScale.Scale = math.clamp(s, CFG.MinScale, CFG.MaxScale)
+	end
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if root.Visible then fit() end
+	end)
+
+	---------------------------------------------------------------- open / close
+	local loop
+	local function onOpen()
+		fit()
+		layoutGrid()
+		refreshStates()
+		styleTabs()
+		styleFilters()
+		UIKit.popIn(body)
+		if not loop then
+			loop = RunService.RenderStepped:Connect(step)
+		end
+		task.defer(updateVisible)
+		task.delay(0.3, updateVisible) -- after the pop-in settles
+	end
+	local function onClose()
+		if loop then
+			loop:Disconnect()
+			loop = nil
+		end
+		select(nil)
+		for tile in pairs(visible) do
+			tile.Viewport.Visible = false
+		end
+		table.clear(visible)
+	end
+	root:GetPropertyChangedSignal("Visible"):Connect(function()
+		if root.Visible then onOpen() else onClose() end
+	end)
+
+	local function close()
+		if not root.Visible then return end
+		local sc = body:FindFirstChild("OpenScale")
+		if sc then
+			TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.88 }):Play()
+		end
+		task.delay(0.09, function() -- timed, never waits on Tween.Completed
+			root.Visible = false
+			if sc then sc.Scale = 1 end
+		end)
+	end
+	closeBtn.Activated:Connect(close)
+
+	---------------------------------------------------------------- data
+	ProfileController.Changed:Connect(function()
+		if root.Visible then refreshStates() end
+	end)
+	player:GetAttributeChangedSignal("Luck"):Connect(function()
+		if root.Visible and state.LuckOdds then refreshStates() end
+	end)
+	-- the profile snapshot isn't resent after every roll: count new rolls locally until the next snapshot
+	task.spawn(function()
+		local remotes = ReplicatedStorage:WaitForChild("Remotes")
+		local rr = remotes:WaitForChild("RollResult", 30)
+		if not rr then return end
+		rr.OnClientEvent:Connect(function(r)
+			if type(r) ~= "table" or r.Kind ~= "Item" or type(r.ItemId) ~= "string" then return end
+			local p = ProfileController.Get()
+			p.Index = p.Index or {}
+			local idx = p.Index
+			idx.Items = idx.Items or {}
+			idx.Items[r.ItemId] = (idx.Items[r.ItemId] or 0) + 1
+			if type(r.Mutation) == "string" then
+				idx.Mutations = idx.Mutations or {}
+				idx.Mutations[r.Mutation] = (idx.Mutations[r.Mutation] or 0) + 1
+				idx.ItemMutations = idx.ItemMutations or {}
+				local bucket = idx.ItemMutations[r.Mutation] or {}
+				idx.ItemMutations[r.Mutation] = bucket
+				bucket[r.ItemId] = (bucket[r.ItemId] or 0) + 1
+			end
+			if root.Visible then refreshStates() end
+		end)
+	end)
+
+	fit()
+	layoutGrid()
+	styleTabs()
+	styleFilters()
 
 	local function refresh()
-		select(current)
+		if root.Visible then refreshStates() end
 	end
-	ProfileController.Changed:Connect(function()
-		if frame.Visible then render() end
-	end)
-	return { Frame = frame, Refresh = refresh }
+	return { Frame = root, Refresh = refresh, Close = close }
 end
 
 return IndexPanel

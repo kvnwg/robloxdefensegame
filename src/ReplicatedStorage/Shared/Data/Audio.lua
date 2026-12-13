@@ -13,7 +13,7 @@
 --   }
 --   Tiers[rarityId]      = Sfx name for that rarity's reveal (one per tier, 10 tiers)
 --   TierDuck[rarityId]   = { amount 0..1, seconds } music duck for big reveals
---   Shots[projectile]    = Sfx name for a turret / weapon shot (TurretFx projectile)
+--   Shots[projectile]    = Sfx name for a turret shot (TurretFx projectile)
 --   Music[name]          = { Id, Volume }  (Lobby, Boss, and one per world Id from Worlds.List)
 --   Ambience[name]       = { Id, Volume }  looped 2D (weather) ; Weather[RunState.Weather] = Ambience key
 
@@ -89,7 +89,6 @@ Audio.Sfx = {
 	Shot_Frost     = { Id = id(140692325552736), Volume = 0.4, Pitch = 0.07, Gap = 0.09 },   -- WX_Ice_Crack_02
 	Shot_Retro     = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },   -- Retro Pew (fallback)
 	Explosion    = { Id = id(138533090376585), Volume = 0.55, Pitch = 0.07, Gap = 0.12 },    -- Explosion Blast Impact Boom
-	Swing        = { Id = id(123796710194563), Volume = 0.45, Pitch = 0.07, Gap = 0.08 },    -- Whoosh Swinging Sound
 	EnemyHit     = { Id = id(9113225986), Volume = 0.3, Pitch = 0.1, Gap = 0.09 },           -- Axe Impact Giant Thuddy Hits On Wood Floor 5 (PSE)
 	EnemyDeath   = { Id = id(9125640290), Volume = 0.35, Pitch = 0.08, Gap = 0.1 },          -- Magic Poofs Short Breathy Bursts (PSE)
 	CoreHit      = { Id = id(130233922989465), Volume = 0.5, Pitch = 0.05, Gap = 0.4 },      -- StackyAssets RN - Crystal Hit1
@@ -129,11 +128,11 @@ Audio.TierDuck = {
 -- Extra duck by how rare the pull was for the player's Luck (GameConfig.Reveal glow / cutscene levels).
 Audio.RevealDuck = { Glow = { 0.3, 1.5 }, Cutscene = { 0.7, 3.5 } }
 
--- Shot sound per projectile (TurretFx); Mine / Slash are weapon or mine events.
+-- Shot sound per projectile (TurretFx); Mine is the mine explosion event.
 Audio.Shots = {
 	Bullet = "Shot_Bullet", Arrow = "Shot_Arrow", Cannonball = "Shot_Cannon", Laser = "Shot_Laser",
 	Rocket = "Shot_Rocket", Lightning = "Shot_Lightning", Beam = "Shot_Beam", Frost = "Shot_Frost",
-	Mine = "Explosion", Slash = "Swing",
+	Mine = "Explosion",
 }
 
 -- Looped ambience while RunState.Weather is set (2D, quiet).

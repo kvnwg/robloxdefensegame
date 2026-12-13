@@ -1,6 +1,6 @@
 -- DamageNumbersController: floating damage numbers from Remotes.DamageFx (the server sums damage per
 -- enemy every DamageNumbers.BatchSeconds and sends { position, amount, flags }; flags = kind
--- (1 Turret, 2 Mine, 3 Weapon, 4 Other) + 8 big hit + 16 boss). Numbers pop in, float up and fade.
+-- (1 Turret, 2 Mine, 4 Other) + 8 big hit + 16 boss). Numbers pop in, float up and fade.
 -- Only shown within ShowDistance of the camera; at most MaxOnScreen at once (oldest recycled).
 -- Bigger damage = bigger text. Billboards are pooled and animated in one RenderStepped loop.
 
@@ -12,7 +12,7 @@ local GameConfig = require(RS.Shared.Data.GameConfig)
 local NumberFormat = require(RS.Shared.Util.NumberFormat)
 
 local CFG = GameConfig.DamageNumbers
-local KINDS = { "Turret", "Mine", "Weapon", "Other" }
+local KINDS = { "Turret", "Mine", "Other", "Other" } -- kind 3 (weapons) was removed
 local RISE = 3.2 -- studs over the lifetime
 
 local DamageNumbersController = {}

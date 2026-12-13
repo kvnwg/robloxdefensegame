@@ -261,7 +261,7 @@ end
 -- A shot was fired from `from`: find the turret whose muzzle (turned toward the first target) is
 -- there, aim it instantly and kick its barrel back.
 local function onShot(from, targets, projectile)
-	if typeof(from) ~= "Vector3" or type(targets) ~= "table" or projectile == "Mine" or projectile == "Slash" then return end
+	if typeof(from) ~= "Vector3" or type(targets) ~= "table" or projectile == "Mine" then return end
 	local to = targets[1]
 	if typeof(to) ~= "Vector3" then return end
 	local cam = workspace.CurrentCamera

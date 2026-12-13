@@ -11,11 +11,27 @@ local CameraShake = require(script.Parent.CameraShakeController)
 local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local Fx = require(ReplicatedStorage.Shared.Data.Fx)
 local RP = require(ReplicatedStorage.Shared.Data.RollPresentation)
+local Mutations = require(ReplicatedStorage.Shared.Data.Mutations)
+local RollMultipliers = require(ReplicatedStorage.Shared.Data.RollMultipliers)
+local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
+local ItemModels = require(ReplicatedStorage.Shared.Util.ItemModels)
+local GuiService = game:GetService("GuiService")
 
--- RevealController: the roll reveal (Luxury pass 1 "roll presentation").
---   Item results: optional build-up (dim, tier-ladder orb, heartbeats, riser, roll-bar glow, near-miss
---   teases) -> burst (white + tier flash, tier particles, tier banner, Infinite reality tear) -> card.
---   Multiplier / Auto Roll results: a quick card. All timings and looks: Data.RollPresentation.
+-- RevealController: the roll presentation (Luxury pass 1, Reference pass).
+--   Every result shows in a compact slot at the top-centre (RevealUI.RollSlot): the item's live 3D model
+--   (ItemModels.Build) in front of a faceted tier-colour gem, a tilted "1 in N" (effective odds = N / Luck)
+--   above and the name (mutation prefix tinted) below. Snappy pop 0.7 -> 1.15 -> 1, hold, linger, fade;
+--   the next result replaces it at once. Rarer tiers add rays, sparkles, rings, an edge tint, shake.
+--   Rare pulls (1 in GameConfig.Reveal.CutsceneAt+ for the player) zoom the slot to the centre with the
+--   build-up (dim, tier-ladder orb, heartbeats, riser, roll-bar glow, near-miss teases) -> burst (flash,
+--   tier particles, tier banner, Infinite reality tear), then settle back.
+--   Luck multipliers (D2) pop as a big four-lobed badge with a badge burst, then slide into a row left of
+--   the slot (the chain display, rebuilt from the LuckChain attribute); an item uses them up (they fly into
+--   it). FOCUS mode (RollUI attribute Focus, set by RollController): dim, slot ~2x in the centre, wings.
+--   Attributes written: RevealUI / RollUI RevealUntil (ROLL button blocked until), RollUI Buildup*.
+--   All timings and looks: Data.RollPresentation (Slot, Badges, Focus, Buildup, Burst, Tease, Tiers).
+-- PUBLIC: SkinOf / SkinAura / SkinBurst, PlayTierFx, Particles, Banner, Flash, InfiniteTear, PlanBuildup,
+--   BuildupScene, Hexagon, Gem, Clover, RichName.
 -- The build functions below are module-level (scene + AddAnim in, no Start state) so they can be
 -- exercised in Edit: PlayTierFx, Particles, Banner, Flash, InfiniteTear, PlanBuildup, BuildupScene.
 local RevealController = {}
@@ -1002,65 +1018,192 @@ function RevealController.BuildupScene(scene, plan, tierId, center, opts)
 	return handle
 end
 
----------------------------------------------------------------- runtime
+---------------------------------------------------------------- shapes (Reference pass)
+-- Pointy-top regular hexagon: the union of three bars (sqrt(3)R x R) rotated 0 / 60 / 120 is exact.
+-- The holder is square (scale `size` of its parent); returns holder, { bars }.
+function RevealController.Hexagon(parent, color, size, z, props)
+	local h = frame({
+		Name = "Hex", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(size or 1, size or 1), BackgroundTransparency = 1, ZIndex = z or 1,
+	}, parent)
+	UIKit.new("UIAspectRatioConstraint", { AspectRatio = 1 }, h)
+	local bars = {}
+	for i = 0, 2 do
+		bars[i + 1] = frame({
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.866, 0.5),
+			Rotation = i * 60, BackgroundColor3 = color or WHITE, ZIndex = z or 1,
+		}, h)
+	end
+	for k, v in pairs(props or {}) do
+		h[k] = v
+	end
+	return h, bars
+end
+
+local function paint(bars, color)
+	for _, b in ipairs(bars) do
+		b.BackgroundColor3 = color
+	end
+end
+
+-- Faceted, slightly transparent crystal: lighter rim, tier body, lighter table facet, facet lines.
+-- Returns { Group = CanvasGroup, SetColor = fn(Color3) }.
+function RevealController.Gem(parent, color)
+	local S = RP.Slot
+	local g = UIKit.new("CanvasGroup", {
+		Name = "Gem", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1, GroupTransparency = S.GemTransparency or 0.18, ZIndex = 2,
+	}, parent)
+	local _, rim = RevealController.Hexagon(g, WHITE, 1, 1)
+	local _, body = RevealController.Hexagon(g, WHITE, S.GemBody or 0.86, 2)
+	local _, tableBars = RevealController.Hexagon(g, WHITE, S.GemTable or 0.5, 3)
+	local r = (S.GemBody or 0.86) * 0.5
+	for i = 0, 5 do
+		local th = math.rad(i * 60)
+		frame({
+			Name = "Facet", AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5 + math.sin(th) * r * 0.5, 0.5 - math.cos(th) * r * 0.5),
+			Size = UDim2.new(0, 2, r, 0), Rotation = i * 60, BackgroundColor3 = WHITE,
+			BackgroundTransparency = S.FacetTransparency or 0.6, ZIndex = 4,
+		}, g)
+	end
+	UIKit.new("UIGradient", {
+		Rotation = 35,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, WHITE),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(225, 225, 238)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(140, 140, 168)),
+		}),
+	}, g)
+	local gem = { Group = g }
+	function gem.SetColor(c)
+		paint(rim, c:Lerp(WHITE, S.RimLighten or 0.55))
+		paint(body, c)
+		paint(tableBars, c:Lerp(WHITE, S.TableLighten or 0.3))
+	end
+	gem.SetColor(color or WHITE)
+	return gem
+end
+
+-- Four-lobed Luck badge with a thick dark outline, an inner gradient and "X2" text.
+-- simple = true: lobes only (burst particles). Returns holder, setColor(c) (+ lobe list when simple).
+function RevealController.Clover(parent, color, text, size, simple)
+	local BD = RP.Badges
+	local h = frame({
+		Name = "LuckBadge", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1,
+	}, parent)
+	local function lobes(par, col, grow, z)
+		local list = {}
+		local d = 0.56 + grow
+		for i = 0, 3 do
+			local a = math.rad(45 + i * 90)
+			table.insert(list, round(frame({
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + math.cos(a) * 0.21, 0.5 + math.sin(a) * 0.21),
+				Size = UDim2.fromScale(d, d), BackgroundColor3 = col, ZIndex = z,
+			}, par)))
+		end
+		table.insert(list, round(frame({
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62 + grow, 0.62 + grow),
+			BackgroundColor3 = col, ZIndex = z,
+		}, par)))
+		return list
+	end
+	if simple then
+		local list = lobes(h, color, 0, 1)
+		return h, function(c) paint(list, c) end, list
+	end
+	local o = (BD.Outline or 0.06) * 2
+	lobes(h, Color3.fromRGB(14, 10, 24), o, 1)
+	local cg = UIKit.new("CanvasGroup", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2,
+	}, h)
+	local fill = lobes(cg, color, 0, 1)
+	local inner = round(frame({
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.5),
+		BackgroundColor3 = color, ZIndex = 2,
+	}, cg))
+	UIKit.new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(220, 220, 220)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 120, 130)),
+		}),
+	}, cg)
+	round(frame({
+		Name = "Shine", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.34, 0.27), Size = UDim2.fromScale(0.22, 0.13),
+		Rotation = -35, BackgroundColor3 = WHITE, BackgroundTransparency = 0.35, ZIndex = 3,
+	}, cg))
+	local l = UIKit.new("TextLabel", {
+		Name = "Value", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.78, 0.46),
+		BackgroundTransparency = 1, Text = text or "", Font = fontOf("LuckiestGuy"), TextScaled = true,
+		TextColor3 = WHITE, ZIndex = 4,
+	}, h)
+	UIKit.new("UITextSizeConstraint", { MaxTextSize = BD.TextSize or 34, MinTextSize = 6 }, l)
+	local ls = UIKit.new("UIStroke", { Thickness = 3, Color = Color3.fromRGB(14, 10, 24), LineJoinMode = Enum.LineJoinMode.Round }, l)
+	local function setColor(c)
+		paint(fill, c)
+		inner.BackgroundColor3 = c:Lerp(BLACK, 0.12)
+		l.TextColor3 = c:Lerp(WHITE, 0.78)
+	end
+	setColor(color)
+	h:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		ls.Thickness = math.clamp(h.AbsoluteSize.X / 26, 1.5, 6)
+	end)
+	return h, setColor
+end
+
+local function hexOf(c)
+	return string.format("#%02X%02X%02X", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+end
+
+local function esc(s)
+	return (tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+-- Display name with the tinted mutation prefix (RichText).
+function RevealController.RichName(name, mutationId)
+	local m = mutationId and Mutations.ById[mutationId]
+	local text = esc(name or "?")
+	if m then
+		text = ('<font color="%s">%s</font> %s'):format(hexOf(m.Color or UIKit.Yellow), esc(m.Name or mutationId), text)
+	end
+	return text
+end
+---------------------------------------------------------------- runtime (Reference pass: top-centre roll slot)
 function RevealController:Start()
 	local player = Players.LocalPlayer
-	local rollResult = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RollResult")
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local rollResult = remotes:WaitForChild("RollResult")
+	local runState = ReplicatedStorage:WaitForChild("RunState")
 	local gui = UIKit.gui("RevealUI")
 	gui.IgnoreGuiInset = true -- dim / flashes cover the whole screen
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local cfg = GameConfig.Reveal or {}
 	local glowAt = cfg.GlowAt or 1e3
 	local cutsceneAt = cfg.CutsceneAt or 1e6
+	local S, BD, FO, BC = RP.Slot, RP.Badges, RP.Focus, RP.Burst
 	local RANK = { pop = 1, glow = 2, cutscene = 3 }
 
-	-- tier sounds land on the burst (RevealController calls AudioController.PlayReveal itself)
+	-- tier sounds land on the reveal (RevealController calls AudioController.PlayReveal itself)
 	AudioController.SetRevealDriven(true)
 
-	local function rollGui()
-		local pg = player:FindFirstChild("PlayerGui")
-		return pg and pg:FindFirstChild("RollUI")
+	local rollUI = UIKit.gui("RollUI")
+
+	local function revealSeconds()
+		return math.clamp(tonumber(player:GetAttribute("RevealSeconds")) or cfg.BaseSeconds or 1.2, 0.3, 2.5)
+	end
+	local function speedK()
+		return math.clamp(revealSeconds() / (cfg.BaseSeconds or 1.2), S.MinSpeed or 0.35, 1.6)
+	end
+	local function slotScale()
+		local v = workspace.CurrentCamera.ViewportSize
+		return math.clamp(math.min(v.X / S.ScaleRef.X, v.Y / S.ScaleRef.Y), S.ScaleMin, S.ScaleMax)
 	end
 
-	-- Feed of skipped pulls (right side).
-	local feed = UIKit.new("Frame", {
-		Name = "Feed", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0.42, 0),
-		Size = UDim2.new(0, 250, 0.3, 0), BackgroundTransparency = 1,
-	}, gui)
-	UIKit.new("UIListLayout", {
-		SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4),
-		HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom,
-	}, feed)
-	local feedCount = 0
-
-	local function feedToast(text, color)
-		feedCount += 1
-		local order = feedCount
-		local t = UIKit.new("Frame", {
-			Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = UIKit.Panel, LayoutOrder = order,
-		}, feed)
-		UIKit.corner(t, 10)
-		local st = UIKit.stroke(t, 2, color)
-		local l = UIKit.label(t, {
-			Text = text, TextColor3 = color, Size = UDim2.new(1, -10, 1, -6), Position = UDim2.new(0, 5, 0, 3), Max = 16,
-		})
-		for _, c in ipairs(feed:GetChildren()) do
-			if c:IsA("Frame") and c.LayoutOrder < order - 4 then
-				c:Destroy()
-			end
-		end
-		task.delay(2.2, function()
-			if not t.Parent then return end
-			local info = TweenInfo.new(0.4)
-			TweenService:Create(t, info, { BackgroundTransparency = 1 }):Play()
-			TweenService:Create(st, info, { Transparency = 1 }):Play()
-			TweenService:Create(l, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-			task.wait(0.45)
-			t:Destroy()
-		end)
-	end
-
-	-- Animated-per-frame callbacks for the active reveal.
-	local anims = {}
+	---------------------------------------------------------------- per-frame callbacks
+	local anims = {} -- current reveal (cleared with it)
+	local persistent = {}
 	local function addAnim(fn)
 		table.insert(anims, fn)
 	end
@@ -1069,416 +1212,831 @@ function RevealController:Start()
 		for _, fn in ipairs(anims) do
 			fn(t)
 		end
+		for _, fn in ipairs(persistent) do
+			fn(t)
+		end
 	end)
 
-	local active = nil
+	---------------------------------------------------------------- layers
+	local focusDim = frame({
+		Name = "FocusDim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLACK, BackgroundTransparency = 1, ZIndex = 1,
+		Visible = false,
+	}, gui)
+	local edgeHolder = frame({ Name = "EdgeTint", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3 }, gui)
+	local edges = {}
+	do
+		local w = S.EdgeTintWidth or 0.16
+		local defs = {
+			{ AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(w, 1), Rotation = 0 },
+			{ AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromScale(w, 1), Rotation = 180 },
+			{ AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, w * 1.6), Rotation = 90 },
+			{ AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, w * 1.6), Rotation = 270 },
+		}
+		for _, d in ipairs(defs) do
+			local f = frame({
+				AnchorPoint = d.AnchorPoint, Position = d.Position, Size = d.Size, BackgroundColor3 = WHITE,
+				BackgroundTransparency = 1, ZIndex = 3,
+			}, edgeHolder)
+			UIKit.new("UIGradient", { Rotation = d.Rotation, Transparency = nseq({ { 0, 0 }, { 1, 1 } }) }, f)
+			table.insert(edges, f)
+		end
+	end
+	local function edgeTint(color, strength)
+		for _, f in ipairs(edges) do
+			f.BackgroundColor3 = color
+			f.BackgroundTransparency = 1 - (S.EdgeTint or 0.55) * (strength or 1)
+			tween(f, S.EdgeTintTime or 0.6, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		end
+	end
+	local burstLayer = frame({ Name = "Burst", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 6 }, gui)
+
+	-- The slot: everything is positioned around the gem centre (anchor).
+	local anchor = frame({
+		Name = "RollSlot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2),
+		Size = UDim2.fromOffset(S.Size, S.Size), BackgroundTransparency = 1, ZIndex = 5, Visible = false,
+	}, gui)
+	local anchorScale = UIKit.new("UIScale", {}, anchor)
+	local fx = frame({ Name = "Fx", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1 }, anchor)
+
+	-- focus wings: white streaks left / right of the gem
+	local wings = {}
+	for i, dir in ipairs({ -1, 1 }) do
+		local w = round(frame({
+			Name = "Wing" .. i, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5 + dir * (FO.WingOffset or 0.95), 0.52),
+			Size = UDim2.new(FO.WingLength or 1.15, 0, 0, FO.WingThickness or 5), BackgroundColor3 = WHITE, ZIndex = 1, Visible = false,
+		}, anchor))
+		UIKit.new("UIGradient", {
+			Rotation = dir > 0 and 0 or 180,
+			Transparency = nseq({ { 0, 0.85 }, { 0.25, 0 }, { 0.7, 0.1 }, { 1, 1 } }),
+		}, w)
+		wings[i] = { f = w, dir = dir }
+	end
+
+	local content = frame({ Name = "Content", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Visible = false }, anchor)
+	local popScale = UIKit.new("UIScale", { Scale = 1 }, content)
+	local floatHolder = frame({ Name = "Float", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, content)
+	local raysHolder = frame({
+		Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(S.RaysSize or 2.3, S.RaysSize or 2.3), BackgroundTransparency = 1, ZIndex = 1, Visible = false,
+	}, floatHolder)
+	local rayFrames = {}
+	for i = 0, 15 do
+		local r = frame({
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, i % 2 == 0 and 12 or 7, 1, 0),
+			BackgroundColor3 = WHITE, BackgroundTransparency = S.RaysTransparency or 0.45, ZIndex = 1, Visible = false,
+		}, raysHolder)
+		UIKit.new("UIGradient", { Rotation = 90, Transparency = FADED_ENDS }, r)
+		rayFrames[i + 1] = r
+	end
+	local gem = RevealController.Gem(floatHolder, WHITE)
+	local vp = UIKit.new("ViewportFrame", {
+		Name = "Model", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(S.ModelSize or 0.92, S.ModelSize or 0.92), BackgroundTransparency = 1, ZIndex = 3,
+		Ambient = S.Ambient, LightColor = S.LightColor, LightDirection = Vector3.new(-0.6, -1, -0.8),
+	}, floatHolder)
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = S.CameraFov or 30
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	local bigIcon = UIKit.icon(floatHolder, "Auto", {
+		Name = "BigIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.6),
+		ZIndex = 3, Visible = false,
+	})
+	local flashGroup = UIKit.new("CanvasGroup", {
+		Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 5,
+	}, floatHolder)
+	RevealController.Hexagon(flashGroup, WHITE, 1, 1)
+
+	local oddsLabel = UIKit.new("TextLabel", {
+		Name = "Odds", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, S.OddsOffset or -6),
+		Size = UDim2.new(1.7, 0, 0, S.OddsHeight or 30), Rotation = S.OddsRotation or -10, BackgroundTransparency = 1,
+		Font = fontOf(S.OddsFont or "LuckiestGuy"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
+	}, content)
+	UIKit.new("UITextSizeConstraint", { MaxTextSize = S.OddsTextSize or 30, MinTextSize = 8 }, oddsLabel)
+	UIKit.new("UIStroke", { Thickness = S.OddsStroke or 3, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, oddsLabel)
+	local nameLabel = UIKit.new("TextLabel", {
+		Name = "ItemName", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, S.NameOffset or 2),
+		Size = UDim2.new(2.4, 0, 0, S.NameHeight or 26), BackgroundTransparency = 1, RichText = true,
+		Font = fontOf(S.NameFont or "FredokaOne"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
+	}, content)
+	UIKit.new("UITextSizeConstraint", { MaxTextSize = S.NameTextSize or 24, MinTextSize = 8 }, nameLabel)
+	UIKit.new("UIStroke", { Thickness = S.NameStroke or 2.5, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, nameLabel)
+
+	---------------------------------------------------------------- 3D model in the gem
+	local cache, cacheOrder = {}, {}
+	local function template(itemId, mutationId)
+		local key = tostring(itemId) .. "|" .. tostring(mutationId or "")
+		if cache[key] then
+			return cache[key]
+		end
+		local item = ItemCatalog.ById[itemId]
+		if not item then
+			return nil
+		end
+		local ok, built = pcall(ItemModels.Build, item, mutationId)
+		if not ok or not built then
+			if not ok then
+				warn("[RevealController] model: " .. tostring(built))
+			end
+			return nil
+		end
+		for _, d in ipairs(built:GetDescendants()) do
+			if d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Sound") or d:IsA("LuaSourceContainer")
+				or d:IsA("Beam") or d:IsA("Trail") or d:IsA("BillboardGui") then
+				d:Destroy()
+			end
+		end
+		cache[key] = built
+		table.insert(cacheOrder, key)
+		if #cacheOrder > (S.ModelCache or 30) then
+			local old = table.remove(cacheOrder, 1)
+			if cache[old] then
+				cache[old]:Destroy()
+				cache[old] = nil
+			end
+		end
+		return built
+	end
+	local shown -- { model, center, radius }
+	local function setModel(itemId, mutationId)
+		if shown then
+			shown.model:Destroy()
+			shown = nil
+		end
+		local t = itemId and template(itemId, mutationId)
+		if not t then
+			return false
+		end
+		local m = t:Clone()
+		local cf, size = m:GetBoundingBox()
+		m.Parent = vp
+		shown = { model = m, center = cf.Position, radius = math.max(size.Magnitude * 0.5, 0.5) }
+		return true
+	end
+	local contentRainbow = false
+	table.insert(persistent, function(t)
+		if not content.Visible then
+			return
+		end
+		floatHolder.Position = UDim2.fromOffset(0, math.sin(t * (S.FloatSpeed or 2.2)) * (S.FloatPx or 3))
+		if shown then
+			local yaw = math.rad((S.CameraYaw or 28) + math.sin(t * (S.SwaySpeed or 1.1)) * (S.SwayDeg or 14))
+			local pitch = math.rad((S.CameraPitch or 18) + math.sin(t * (S.BobSpeed or 1.7)) * (S.BobDeg or 4))
+			local dist = shown.radius / math.tan(math.rad(cam.FieldOfView / 2)) * (S.CameraPad or 1.05)
+			local dir = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch))
+			cam.CFrame = CFrame.lookAt(shown.center + dir * dist, shown.center)
+		end
+		if contentRainbow then
+			local c = UIKit.hue(t, 0.8)
+			gem.SetColor(c)
+			oddsLabel.TextColor3 = c
+		end
+	end)
+
+	---------------------------------------------------------------- slot placement (top-centre / focus / zoomed)
+	local focusOn = false
+	local zoomed = false
+	local moveUntil = 0
+	local function hudBottom()
+		local pg = player:FindFirstChild("PlayerGui")
+		local hud = pg and pg:FindFirstChild("HUD")
+		if not (hud and hud:IsA("ScreenGui") and hud.Enabled) then
+			return nil
+		end
+		local inset = hud.IgnoreGuiInset and 0 or GuiService:GetGuiInset().Y
+		for _, name in ipairs(S.HudAnchors or { "TopStack" }) do
+			local a = hud:FindFirstChild(name, true)
+			if a and a:IsA("GuiObject") and a.Visible and a.AbsoluteSize.Y > 4 then
+				return a.AbsolutePosition.Y + a.AbsoluteSize.Y + inset
+			end
+		end
+		return nil
+	end
+	local function homeTarget()
+		local vs = workspace.CurrentCamera.ViewportSize
+		local s = slotScale()
+		if zoomed then
+			return UDim2.fromScale(0.5, S.CutsceneY or 0.44), s * (S.CutsceneScale or 2.3)
+		end
+		if focusOn then
+			return UDim2.fromScale(0.5, FO.Y or 0.42), s * (FO.Scale or 2)
+		end
+		local top = hudBottom() or vs.Y * (S.DefaultTopFrac or 0.11)
+		top = math.clamp(top + (S.TopGap or 8), vs.Y * (S.MinTopFrac or 0.08), vs.Y * (S.MaxTopFrac or 0.26))
+		local y = top + (S.Size * 0.5 + (S.OddsHeight or 30) * 0.7) * s
+		return UDim2.new(0.5, 0, 0, y), s
+	end
+	local function applyHome(t)
+		local pos, sc = homeTarget()
+		if t and t > 0 then
+			moveUntil = os.clock() + t
+			tween(anchor, t, { Position = pos }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			tween(anchorScale, t, { Scale = sc }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		else
+			anchor.Position = pos
+			anchorScale.Scale = sc
+		end
+	end
+	applyHome(0)
+
+	---------------------------------------------------------------- slot content
+	local popToken, hideToken = 0, 0
+	local function pop(instant)
+		popToken += 1
+		local my = popToken
+		hideToken += 1
+		content.Visible = true
+		if instant then
+			popScale.Scale = 1
+			return
+		end
+		popScale.Scale = S.PopFrom or 0.7
+		local up = (S.PopTime or 0.2) * (S.PopUpFraction or 0.55)
+		tween(popScale, up, { Scale = S.PopOvershoot or 1.15 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(up, function()
+			if my == popToken then
+				tween(popScale, (S.PopTime or 0.2) - up, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+			end
+		end)
+	end
+	local function clearFx()
+		for _, c in ipairs(fx:GetChildren()) do
+			c:Destroy()
+		end
+		raysHolder.Visible = false
+	end
+	local function hideContent(t)
+		hideToken += 1
+		popToken += 1
+		local my = hideToken
+		if not content.Visible then
+			return
+		end
+		if not t or t <= 0 then
+			content.Visible = false
+			return
+		end
+		tween(popScale, t, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		task.delay(t, function()
+			if my == hideToken then
+				content.Visible = false
+				clearFx()
+			end
+		end)
+	end
+	local function scheduleHide(after)
+		hideToken += 1
+		local my = hideToken
+		task.delay(after, function()
+			if my ~= hideToken then
+				return
+			end
+			if focusOn or zoomed then
+				return -- focus mode keeps the last result
+			end
+			hideContent(S.FadeOut or 0.25)
+		end)
+	end
+	local function flashGem()
+		flashGroup.GroupTransparency = 0.05
+		tween(flashGroup, BD.FlashTime or 0.35, { GroupTransparency = 1 })
+		UIKit.punch(floatHolder, 1.18, 0.3)
+	end
+
+	local function fillItem(result)
+		local tierId = tostring(result.Rarity or "Common")
+		local color = UIKit.tierColor(tierId)
+		contentRainbow = UIKit.isRainbow(tierId)
+		gem.SetColor(color)
+		oddsLabel.TextColor3 = color
+		oddsLabel.Text = NumberFormat.Odds(result.EffectiveOdds or result.Chance or 1)
+		nameLabel.Text = RevealController.RichName(result.Name, result.Mutation)
+		local ok = setModel(result.ItemId, result.Mutation)
+		vp.Visible = ok
+		bigIcon.Visible = not ok
+		if not ok and bigIcon:IsA("ImageLabel") then
+			bigIcon.Image = UIKit.iconImage(result.Category == "Structure" and "Structure" or "Turret")
+		end
+	end
+	local function fillAuto(result)
+		contentRainbow = false
+		setModel(nil)
+		vp.Visible = false
+		bigIcon.Visible = true
+		if bigIcon:IsA("ImageLabel") then
+			bigIcon.Image = UIKit.iconImage("Auto")
+		end
+		gem.SetColor(S.AutoColor or UIKit.Green)
+		oddsLabel.TextColor3 = S.AutoColor or UIKit.Green
+		oddsLabel.Text = "AUTO ROLL!"
+		nameLabel.Text = "+" .. NumberFormat.Commas(result.Seconds or 0) .. "s"
+	end
+
+	-- Tier eye candy around the slot (rays, sparkles, rings, edge tint, shake), stronger for rarer tiers.
+	local function slotFx(tierId, mode)
+		local order = tierOrder(tierId)
+		local st = tierStyle(tierId)
+		local color = UIKit.tierColor(tierId)
+		local rainbow = UIKit.isRainbow(tierId)
+		local center = UDim2.fromScale(0.5, 0.5)
+		local boost = mode == "glow" and (S.GlowModeBoost or 1.5) or 1
+		if order >= (S.RaysFromOrder or 3) or mode ~= "pop" then
+			local n = math.clamp((S.RaysMin or 6) + (order - 1) * (S.RaysPerOrder or 1), 4, #rayFrames)
+			for i, r in ipairs(rayFrames) do
+				r.Visible = i <= n
+				r.Rotation = (i - 1) * 180 / n
+				r.BackgroundColor3 = color
+			end
+			raysHolder.Visible = true
+			local speed = (S.RaysSpeed or 30) + (S.RaysSpeedPerOrder or 9) * order
+			local sc = raysHolder:FindFirstChild("Scale") or UIKit.new("UIScale", { Name = "Scale" }, raysHolder)
+			sc.Scale = 0.3
+			tween(sc, 0.35, { Scale = 0.8 + 0.05 * order * boost }, Enum.EasingStyle.Back)
+			addAnim(function(t)
+				raysHolder.Rotation = (t * speed) % 360
+				if rainbow then
+					for i, r in ipairs(rayFrames) do
+						r.BackgroundColor3 = Color3.fromHSV((t * 0.6 + i * 0.06) % 1, 0.65, 1)
+					end
+				end
+			end)
+		end
+		if order >= (S.SparklesFromOrder or 2) or mode ~= "pop" then
+			RevealController.Particles(st.Particle, fx, center, color, {
+				Count = (st.Count or 12) * (S.SparkleCountMult or 0.55) * boost, Scale = S.FxScale or 0.4, ZIndex = 1,
+				AddAnim = addAnim, Rainbow = rainbow,
+			})
+		end
+		if order >= (S.GlowRingFromOrder or 4) or mode ~= "pop" then
+			local ok, err = pcall(RevealController.PlayTierFx, tierId, fx, center, {
+				Scale = (S.FxScale or 0.4) * boost, Mode = mode == "pop" and "pop" or "glow", AddAnim = addAnim, ZIndex = 0,
+			})
+			if not ok then
+				warn("[RevealController] tier fx: " .. tostring(err))
+			end
+		end
+		if order >= (S.EdgeTintFromOrder or 4) or mode ~= "pop" then
+			edgeTint(color, math.clamp(0.5 + order / 12, 0.5, 1))
+		end
+		if order >= (S.ShakeFromOrder or 5) then
+			CameraShake.Shake((S.ShakeBase or 0.25) + (S.ShakePerOrder or 0.12) * (order - 5), S.ShakeTime or 0.45)
+		end
+		local skin = RevealController.SkinOf()
+		if skin then
+			local okSkin, errSkin = pcall(RevealController.SkinBurst, fx, center, S.FxScale or 0.4, addAnim, 0.6 * boost, skin)
+			if not okSkin then
+				warn("[RevealController] skin burst: " .. tostring(errSkin))
+			end
+		end
+	end
+
+	---------------------------------------------------------------- Luck badges (D2)
+	local row = {} -- oldest first: { frame, value, scale, setColor, rainbow }
+	local pendingBadge = nil
+	local chainSteps = 0
+	local lastResultAt = 0
+	local rowScale = (BD.RowSize or 58) / (BD.PopSize or 112)
+
+	local function badgeStyle(v)
+		local pick = BD.Colors[1]
+		for _, e in ipairs(BD.Colors) do
+			if v >= e.At then
+				pick = e
+			end
+		end
+		return pick
+	end
+	local function makeBadge(v)
+		local st = badgeStyle(v)
+		local h, setColor = RevealController.Clover(anchor, st.Color, "X" .. NumberFormat.Short(v), BD.PopSize or 112)
+		h.ZIndex = 4
+		local sc = UIKit.new("UIScale", { Scale = 0 }, h)
+		return { frame = h, value = v, scale = sc, setColor = setColor, rainbow = st.Rainbow == true }
+	end
+	table.insert(persistent, function(t)
+		for i, b in ipairs(row) do
+			if b.rainbow then
+				b.setColor(Color3.fromHSV((t * 0.5 + i * 0.1) % 1, 0.6, 1))
+			end
+		end
+		if pendingBadge and pendingBadge.rainbow then
+			pendingBadge.setColor(Color3.fromHSV((t * 0.5) % 1, 0.6, 1))
+		end
+	end)
+	local function rowPos(i, n)
+		local spacing = ((BD.RowSize or 58) + (BD.RowGap or 6))
+		local x = -(BD.RowGapToSlot or 16) - (n - i) * spacing - (BD.RowSize or 58) / 2
+		return UDim2.new(0, x, 0.5, BD.RowYOffset or 0)
+	end
+	local function rowProduct()
+		local p = 1
+		for _, b in ipairs(row) do
+			p *= b.value
+		end
+		return math.min(p, RollMultipliers.MaxChainMultiplier or math.huge)
+	end
+	local function layoutRow(t, bumpAll)
+		local n = #row
+		for i, b in ipairs(row) do
+			local pos = rowPos(i, n)
+			if t and t > 0 then
+				tween(b.frame, t, { Position = pos }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				if bumpAll and b.scale.Scale > 0 then
+					b.scale.Scale = rowScale * (BD.BumpScale or 1.15)
+				end
+				tween(b.scale, t, { Scale = rowScale }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			else
+				b.frame.Position = pos
+				b.scale.Scale = rowScale
+			end
+		end
+	end
+	local function mergeRow()
+		while #row > (BD.RowMax or 6) do
+			local a, b = table.remove(row, 1), table.remove(row, 1)
+			local merged = makeBadge(math.min(a.value * b.value, RollMultipliers.MaxChainMultiplier or math.huge))
+			merged.frame.Position = a.frame.Position
+			merged.scale.Scale = rowScale
+			a.frame:Destroy()
+			b.frame:Destroy()
+			table.insert(row, 1, merged)
+		end
+	end
+	local function setPitch()
+		local C = RP.Chain
+		if chainSteps > 0 then
+			AudioController.SetMusicPitch(math.min(1 + (C.PitchPerStep or 0.035) * chainSteps, C.MaxPitch or 1.25), C.PitchUpSeconds or 0.4)
+		else
+			AudioController.SetMusicPitch(1, C.PitchBackSeconds or 1.2)
+		end
+	end
+	local function slideIn(b, t)
+		if pendingBadge == b then
+			pendingBadge = nil
+		end
+		table.insert(row, b)
+		mergeRow()
+		layoutRow(t, true)
+	end
+	local function finishPending()
+		if pendingBadge then
+			slideIn(pendingBadge, 0.12)
+		end
+	end
+	local function badgeBurst(color, rainbow)
+		local abs = anchor.AbsolutePosition + anchor.AbsoluteSize / 2
+		local vs = workspace.CurrentCamera.ViewportSize
+		local k = math.clamp(math.min(vs.X / 1100, vs.Y / 620), 0.6, 1.3)
+		for _ = 1, BD.BurstCount or 12 do
+			local size = (BD.BurstSize or 26) * rng:NextNumber(0.55, 1.15) * k
+			local c = rainbow and Color3.fromHSV(rng:NextNumber(), 0.6, 1) or color:Lerp(WHITE, rng:NextNumber(0, 0.25))
+			local h, _, lobeList = RevealController.Clover(burstLayer, c, nil, size, true)
+			h.Position = UDim2.fromOffset(abs.X, abs.Y)
+			h.Rotation = rng:NextInteger(0, 90)
+			local ang = rng:NextNumber(0, math.pi * 2)
+			local dist = (BD.BurstDistance or 420) * rng:NextNumber(0.35, 1) * k
+			local dur = (BD.BurstTime or 0.9) * rng:NextNumber(0.75, 1.2)
+			tween(h, dur, {
+				Position = UDim2.fromOffset(abs.X + math.cos(ang) * dist, abs.Y + math.sin(ang) * dist * 0.75),
+				Rotation = h.Rotation + rng:NextNumber(-200, 200),
+			}, Enum.EasingStyle.Quart)
+			for _, l in ipairs(lobeList) do
+				tween(l, dur * 0.4, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, dur * 0.6)
+			end
+			destroyLater(h, dur + 0.05)
+		end
+	end
+	-- A multiplier landed: big badge in the slot + burst, then it slides into the row.
+	local function pushBadge(v, big)
+		finishPending()
+		chainSteps += 1
+		local C = RP.Chain
+		AudioController.Play("ChainStep", { Speed = math.min(1 + (C.StepSoundSpeed or 0.08) * (chainSteps - 1), 1.8) })
+		setPitch()
+		local b = makeBadge(v)
+		if not big then
+			b.frame.Position = rowPos(#row + 1, #row + 1)
+			slideIn(b, 0.25)
+			return
+		end
+		pendingBadge = b
+		b.frame.Position = UDim2.fromScale(0.5, 0.5)
+		local pt = BD.PopTime or 0.22
+		tween(b.scale, pt * 0.6, { Scale = BD.PopOvershoot or 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		task.delay(pt * 0.6, function()
+			if pendingBadge == b then
+				tween(b.scale, pt * 0.4, { Scale = 1 })
+			end
+		end)
+		local st = badgeStyle(v)
+		badgeBurst(st.Color, st.Rainbow == true)
+		task.delay(pt + (BD.PopHold or 0.32) * speedK(), function()
+			if pendingBadge == b then
+				slideIn(b, BD.SlideTime or 0.28)
+			end
+		end)
+	end
+	-- An item used the chain: the badges fly into it, it flashes, the row clears.
+	local function consumeRow()
+		finishPending()
+		if chainSteps > 0 or #row > 0 then
+			chainSteps = 0
+			setPitch()
+		end
+		if #row == 0 then
+			return false
+		end
+		local list = row
+		row = {}
+		local n = #list
+		for i = n, 1, -1 do
+			local b = list[i]
+			local delay = (n - i) * (BD.FlyStagger or 0.05)
+			task.delay(delay, function()
+				tween(b.frame, BD.FlyTime or 0.26, { Position = UDim2.fromScale(0.5, 0.5) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				tween(b.scale, BD.FlyTime or 0.26, { Scale = rowScale * 0.25 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			end)
+			destroyLater(b.frame, delay + (BD.FlyTime or 0.26) + 0.03)
+		end
+		task.delay((n - 1) * (BD.FlyStagger or 0.05) + (BD.FlyTime or 0.26), function()
+			flashGem()
+			AudioController.Play("ChainShatter")
+		end)
+		return true
+	end
+	-- Rebuild the row from the LuckChain attribute (respawn, rejoin, missed events).
+	local function rebuildRow(chain)
+		pendingBadge = nil
+		for _, b in ipairs(row) do
+			b.frame:Destroy()
+		end
+		row = {}
+		local values = {}
+		local c = math.floor(chain + 0.5)
+		if c > 1 then
+			for _, m in ipairs(RollMultipliers.List) do
+				local v = m.Multiplier
+				while v > 1 and c >= v and c % v == 0 do
+					table.insert(values, 1, v)
+					c = c // v
+				end
+			end
+			if c > 1 then
+				table.insert(values, 1, c)
+			end
+		end
+		for _, v in ipairs(values) do
+			table.insert(row, makeBadge(v))
+		end
+		mergeRow()
+		layoutRow(0)
+		chainSteps = #row
+		setPitch()
+	end
+
+	---------------------------------------------------------------- reveal state
+	local active = nil -- { token, rank, scene, building, cutscene, protectUntil }
+	local tokenCounter = 0
+	local pendingItem = nil
+	local showItem -- forward
+
+	local function setRevealUntil(t)
+		gui:SetAttribute("RevealUntil", t)
+		rollUI:SetAttribute("RevealUntil", t)
+	end
 
 	local function clear()
 		if active then
 			if active.building then
 				AudioController.StopBuildUp()
 			end
-			active.scene:Destroy()
-			table.clear(anims)
-			pcall(function()
-				RunService:UnbindFromRenderStep("RevealShake")
-			end)
+			if active.scene then
+				active.scene:Destroy()
+			end
+			if active.cutscene and zoomed then
+				zoomed = false
+				applyHome(S.SettleTime or 0.4)
+			end
 			active = nil
 		end
-		gui:SetAttribute("RevealUntil", 0)
-		local rg = rollGui()
-		if rg and (tonumber(rg:GetAttribute("BuildupUntil")) or 0) > os.clock() then
-			rg:SetAttribute("BuildupUntil", os.clock())
+		table.clear(anims)
+		clearFx()
+		setRevealUntil(0)
+		if (tonumber(rollUI:GetAttribute("BuildupUntil")) or 0) > os.clock() then
+			rollUI:SetAttribute("BuildupUntil", os.clock())
 		end
 	end
 
-	local function baseScale()
-		local v = workspace.CurrentCamera.ViewportSize
-		return math.clamp(math.min(v.X / 900, v.Y / 560), 0.55, 1.3)
-	end
-
-	local function shake(dur, mag)
-		CameraShake.Shake(mag, dur)
-	end
-
-	local function tierFx(result, scene, center, scale, mode, z)
-		local ok, err = pcall(RevealController.PlayTierFx, result.Rarity, scene, center, {
-			Scale = scale, Mode = mode, ZIndex = z, AddAnim = addAnim,
-		})
-		if not ok then
-			warn("[RevealController] tier fx: " .. tostring(err))
-		end
-	end
-
-	local function ring(scene, center, color, rainbow, size)
-		local disc = UIKit.new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = center, Size = UDim2.new(0, size - 30, 0, size - 30),
-			BackgroundColor3 = color, BackgroundTransparency = 0.78, BorderSizePixel = 0,
-		}, scene)
-		UIKit.corner(disc, size)
-		local r = UIKit.new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = center, Size = UDim2.new(0, size, 0, size),
-			BackgroundTransparency = 1,
-		}, scene)
-		UIKit.corner(r, size)
-		local st = UIKit.new("UIStroke", { Thickness = 9, Color = WHITE }, r)
-		local grad = UIKit.new("UIGradient", {}, st)
-		if rainbow then
-			grad.Color = RAINBOW
-		else
-			grad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, color),
-				ColorSequenceKeypoint.new(0.5, color:Lerp(WHITE, 0.7)),
-				ColorSequenceKeypoint.new(1, color),
-			})
-		end
-		addAnim(function(t)
-			grad.Rotation = (t * 160) % 360
-		end)
-		return disc, r
-	end
-
-	local function makeCard(scene, result, center)
-		local tierColor = UIKit.tierColor(result.Rarity)
-		local rainbow = UIKit.isRainbow(result.Rarity)
-		local style = tierStyle(result.Rarity)
-		local card = UIKit.new("Frame", {
-			Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = center, Size = UDim2.new(0, 320, 0, 200),
-			BackgroundColor3 = UIKit.Panel, ZIndex = 1,
-		}, scene)
-		UIKit.corner(card, 16)
-		local st = UIKit.stroke(card, style.CardStroke or 5, tierColor)
-		local ui = UIKit.new("UIScale", { Scale = 0 }, card)
-		-- Mythic+: flowing gradient border
-		if style.Animated or style.Rainbow then
-			st.Color = WHITE
-			local sg = UIKit.new("UIGradient", { Color = style.Rainbow and RAINBOW or gradientSeq(style.Gradient or { tierColor }) }, st)
-			addAnim(function(t)
-				if sg.Parent then
-					sg.Rotation = (t * 140) % 360
-				end
-			end)
-		end
-
-		UIKit.label(card, {
-			Text = string.upper(tostring(result.Rarity or "")), TextColor3 = tierColor,
-			Position = UDim2.new(0, 10, 0, 8), Size = UDim2.new(1, -20, 0, 24), Max = 20,
-		})
-		local splits = {}
-		if style.Tear then
-			for i, c in ipairs({ Color3.fromRGB(255, 40, 60), Color3.fromRGB(40, 230, 255) }) do
-				local l = UIKit.label(card, {
-					Text = tostring(result.Name or "?"), TextColor3 = c, TextTransparency = 0.35, NoStroke = true,
-					Position = UDim2.new(0, 10 + (i == 1 and -3 or 3), 0, 32), Size = UDim2.new(1, -20, 0, 52), Max = 42,
-				})
-				splits[i] = l
-			end
-		end
-		local nameLabel = UIKit.label(card, {
-			Text = tostring(result.Name or "?"), TextColor3 = tierColor,
-			Position = UDim2.new(0, 10, 0, 32), Size = UDim2.new(1, -20, 0, 52), Max = 42,
-		})
-		if #splits > 0 then
-			addAnim(function(t)
-				local j = (math.floor(t * 18) % 4 == 0) and 1 or 0.3
-				for i, l in ipairs(splits) do
-					if l.Parent then
-						local dir = i == 1 and -1 or 1
-						l.Position = UDim2.new(0, 10 + dir * (3 + rng:NextNumber(0, 4) * j), 0, 32 + rng:NextNumber(-2, 2) * j)
-					end
-				end
-			end)
-		end
-		UIKit.label(card, {
-			Text = tostring(result.Category or ""), Position = UDim2.new(0, 10, 0, 86), Size = UDim2.new(1, -20, 0, 22), Max = 18,
-			TextColor3 = Color3.fromRGB(215, 205, 240),
-		})
-
-		local mutText, mutColor, mutData = UIKit.mutationInfo(result.Mutation)
-		local traitText = UIKit.traitName(result.Trait)
-		local mutLabel
-		if mutText then
-			mutLabel = UIKit.label(card, {
-				Text = mutText, TextColor3 = mutColor, Position = UDim2.new(0, 10, 0, 112), Size = UDim2.new(0.5, -14, 0, 30), Max = 22,
-			})
-		end
-		if traitText then
-			UIKit.label(card, {
-				Text = traitText, TextColor3 = UIKit.Yellow,
-				Position = mutText and UDim2.new(0.5, 4, 0, 112) or UDim2.new(0, 10, 0, 112),
-				Size = mutText and UDim2.new(0.5, -14, 0, 30) or UDim2.new(1, -20, 0, 30), Max = 22,
-			})
-		end
-		UIKit.label(card, {
-			Text = NumberFormat.Odds(result.EffectiveOdds or result.Chance or 1), TextColor3 = UIKit.Yellow,
-			Position = UDim2.new(0, 10, 0, 150), Size = UDim2.new(1, -20, 0, 40), Max = 32,
-		})
-
-		if rainbow then
-			addAnim(function(t)
-				nameLabel.TextColor3 = UIKit.hue(t)
-			end)
-		end
-		if mutLabel and mutData and mutData.Name == "Rainbow" then
-			addAnim(function(t)
-				mutLabel.TextColor3 = UIKit.hue(t, 0.9)
-			end)
-		end
-		return card, ui
-	end
-
-	local function makeSimpleCard(scene, center, color, title, sub, rainbow)
-		local card = UIKit.new("Frame", {
-			Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = center, Size = UDim2.new(0, 300, 0, 130),
-			BackgroundColor3 = UIKit.Panel,
-		}, scene)
-		UIKit.corner(card, 16)
-		local st = UIKit.stroke(card, 5, color)
-		local ui = UIKit.new("UIScale", { Scale = 0 }, card)
-		local t1 = UIKit.label(card, {
-			Text = title, TextColor3 = color, Position = UDim2.new(0, 10, 0, 8), Size = UDim2.new(1, -20, 0, 70), Max = 60,
-		})
-		UIKit.label(card, {
-			Text = sub, TextColor3 = UIKit.White, Position = UDim2.new(0, 10, 0, 84), Size = UDim2.new(1, -20, 0, 36), Max = 28,
-		})
-		if rainbow then
-			addAnim(function(t)
-				local c = UIKit.hue(t, 0.8)
-				t1.TextColor3 = c
-				st.Color = c
-			end)
-		end
-		return card, ui
-	end
-
-	local function rays(scene, center, color, hold)
-		local holder = UIKit.new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = center, Size = UDim2.new(0, 900, 0, 900), BackgroundTransparency = 1,
-		}, scene)
-		local sc = UIKit.new("UIScale", { Scale = 0.2 }, holder)
-		for i = 0, 6 do
-			UIKit.new("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 14, 0, 900),
-				Rotation = i * 180 / 7, BackgroundColor3 = color, BackgroundTransparency = 0.6, BorderSizePixel = 0,
-			}, holder)
-		end
-		tween(sc, 0.5, { Scale = 1.6 * baseScale() })
-		tween(holder, hold or 2.5, { Rotation = 80 }, Enum.EasingStyle.Linear)
-	end
-
-	local function popIn(ui, target, hold, token)
-		tween(ui, 0.25, { Scale = target }, Enum.EasingStyle.Back)
-		task.delay(math.max(0.25, hold - 0.2), function()
-			if active and active.token == token then
-				tween(ui, 0.2, { Scale = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			end
-		end)
-	end
-
-	local tokenCounter = 0
-
-	-- duration: until the scene is removed; block: until the ROLL button works again; rank: reveal size
-	local function begin(duration, block, rank)
+	local function begin(block, rank)
 		clear()
 		tokenCounter += 1
-		local scene = UIKit.new("Frame", { Name = "Scene", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1 }, gui)
-		active = { scene = scene, token = tokenCounter, rank = rank or 1, protectUntil = 0 }
-		gui:SetAttribute("RevealUntil", os.clock() + (block or duration))
-		local my = tokenCounter
-		task.delay(duration, function()
-			if active and active.token == my then
-				clear()
-			end
-		end)
-		return scene, my
+		active = { token = tokenCounter, rank = rank or 1, protectUntil = 0 }
+		setRevealUntil(os.clock() + block)
+		return tokenCounter
 	end
 
-	-- a big reveal still on screen keeps smaller results in the feed for RP.Burst.Protect seconds
-	local function isProtected(rank)
-		return active ~= nil and os.clock() < (active.protectUntil or 0) and rank < (active.rank or 0)
+	local function protected()
+		return active ~= nil and active.cutscene == true and os.clock() < (active.protectUntil or 0)
 	end
 
-	local function revealSeconds()
-		return math.clamp(tonumber(player:GetAttribute("RevealSeconds")) or cfg.BaseSeconds or 1.2, 0.3, 2.5)
-	end
-
-	local function burst(scene, token, result, mode, hold, s, center, plan)
+	-- Rare pull (1 in CutsceneAt+ for the player): zoom the slot to the centre, build-up, burst, settle back.
+	local function cutscene(result, odds, quiet)
 		local tierId = tostring(result.Rarity or "Common")
 		local order = tierOrder(tierId)
 		local style = tierStyle(tierId)
 		local tierColor = UIKit.tierColor(tierId)
 		local rainbow = UIKit.isRainbow(tierId)
-		local BC = RP.Burst
-		local odds = result.EffectiveOdds or result.Chance or 1
-
-		AudioController.PlayReveal(result)
-		if plan.HasBuild then
-			AudioController.PlayBurst(tierId, mode == "cutscene")
-		end
-		if plan.HasBuild or order >= 5 then
-			RevealController.Flash(scene, WHITE, plan.HasBuild and 0 or 0.55, BC.FlashOut or 0.35, 9)
-			RevealController.Flash(scene, tierColor, BC.TintFrom or 0.35, BC.TintOut or 0.7, 8, (BC.FlashOut or 0.35) * 0.5)
-		end
-
-		local cardScale
-		if mode == "pop" then
-			cardScale = 1
-			tierFx(result, scene, center, s, "pop")
-			local _, ui = makeCard(scene, result, center)
-			popIn(ui, s, hold, token)
-		elseif mode == "glow" then
-			cardScale = 1.2
-			tierFx(result, scene, center, s, "glow")
-			local disc, r = ring(scene, center, tierColor, rainbow, 420)
-			local _, ui = makeCard(scene, result, center)
-			local rs = UIKit.new("UIScale", { Scale = 0 }, r)
-			local ds = UIKit.new("UIScale", { Scale = 0 }, disc)
-			for _, u in ipairs({ rs, ds }) do
-				popIn(u, s * 1.1, hold, token)
-			end
-			popIn(ui, s * 1.2, hold, token)
-		else
-			cardScale = 1.6
-			local overlay = UIKit.new("TextButton", {
-				Name = "Overlay", Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = BLACK, ZIndex = 0,
-				BackgroundTransparency = 1, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
-			}, scene)
-			tween(overlay, 0.25, { BackgroundTransparency = 0.3 })
-			rays(scene, center, tierColor, hold)
-			tierFx(result, scene, center, s, "cutscene", 1)
-			local disc, r = ring(scene, center, tierColor, rainbow, 460)
-			local _, ui = makeCard(scene, result, center)
-			local title = UIKit.label(scene, {
-				Text = odds >= (cfg.GlobalAnnounceAt or 1e9) and "GODLY PULL!" or "INCREDIBLE PULL!",
-				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.9, 0, 0, 70), Max = 64,
-				TextColor3 = UIKit.Yellow, TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 5,
-			})
-			local ts = UIKit.new("UIScale", {}, title)
-			title.Position = center + UDim2.fromOffset(0, -(100 * cardScale + 90) * s)
-			ts.Scale = s
-			tween(title, 0.3, { TextTransparency = 0, TextStrokeTransparency = 0.2 })
-			if rainbow then
-				addAnim(function(t)
-					title.TextColor3 = UIKit.hue(t, 0.9)
-				end)
-			end
-			local rs = UIKit.new("UIScale", { Scale = 0 }, r)
-			local ds = UIKit.new("UIScale", { Scale = 0 }, disc)
-			for _, u in ipairs({ rs, ds }) do
-				popIn(u, s * 1.5, hold, token)
-			end
-			popIn(ui, s * 1.6, hold, token)
-			overlay.Activated:Connect(function()
-				if active and active.token == token then
-					clear()
-				end
-			end)
-		end
-
-		if style.Tear then
-			RevealController.InfiniteTear(scene, center, { Scale = s, AddAnim = addAnim, Hold = hold })
-		end
-
-		local boost = mode == "cutscene" and 1.4 or (mode == "glow" and 1 or 0.55)
-		RevealController.Particles(style.Particle, scene, center, tierColor, {
-			Count = (style.Count or 12) * boost, Scale = s, ZIndex = style.Front and 4 or 0, AddAnim = addAnim, Rainbow = rainbow,
-		})
-		local skin = RevealController.SkinOf()
-		if skin then
-			local okSkin, errSkin = pcall(RevealController.SkinBurst, scene, center, s, addAnim, boost, skin)
-			if not okSkin then warn("[RevealController] skin burst: " .. tostring(errSkin)) end
-		end
-
-		if mode ~= "pop" or order >= (BC.BannerFromOrder or 3) then
-			RevealController.Banner(scene, tierId, center + UDim2.fromOffset(0, -(100 * cardScale + 30) * s), {
-				Scale = s * (mode == "pop" and 0.8 or 1), AddAnim = addAnim, ZIndex = 5,
-			})
-		end
-
-		local sh = (BC.Shake or {})[mode]
-		if sh and sh > 0 then
-			shake(BC.ShakeTime or 0.6, sh)
-		end
-	end
-
-	local function showItem(result)
-		local odds = result.EffectiveOdds or result.Chance or 1
-		local skipBelow = tonumber(player:GetAttribute("SkipRevealBelow")) or 0
-		local tierColor = UIKit.tierColor(result.Rarity)
-		local mode = odds >= cutsceneAt and "cutscene" or (odds >= glowAt and "glow" or "pop")
-
-		if odds < skipBelow or (result.Auto and mode == "pop") or isProtected(RANK[mode]) then
-			feedToast(tostring(result.Name) .. "  (" .. NumberFormat.Odds(odds) .. ")", tierColor)
-			AudioController.PlayReveal(result, { Skipped = true })
-			return
-		end
-
 		local rs = revealSeconds()
-		local plan = RevealController.PlanBuildup(odds, mode, tierOrder(result.Rarity), {
+		local plan = RevealController.PlanBuildup(odds, "cutscene", order, {
 			RevealSeconds = rs, BaseSeconds = cfg.BaseSeconds or 1.2, Auto = result.Auto == true,
 		})
-		local BC = RP.Burst
-		local hold = mode == "pop" and rs or ((BC.Hold or {})[mode] or 2)
-		local block = mode == "pop" and (plan.Seconds + rs) or math.max(rs, plan.Seconds + rs * (BC.UnblockFraction or 0.6))
-		local scene, token = begin(plan.Seconds + hold, block, RANK[mode])
-		active.protectUntil = os.clock() + plan.Seconds + ((BC.Protect or {})[mode] or 0)
-		local s = baseScale()
-		local center = mode == "cutscene" and UDim2.new(0.5, 0, 0.5, 0) or UDim2.new(0.5, 0, 0.4, 0)
+		local hold = (BC.Hold or {}).cutscene or 2.6
+		local block = math.max(rs, plan.Seconds + rs * (BC.UnblockFraction or 0.6))
+		local token = begin(block, 3)
+		local scene = frame({ Name = "Scene", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, gui)
+		active.scene = scene
+		active.cutscene = true
+		active.protectUntil = os.clock() + plan.Seconds + ((BC.Protect or {}).cutscene or 1.6)
+		local s = slotScale()
+		local center = UDim2.fromScale(0.5, S.CutsceneY or 0.44)
+		local function alive()
+			return active ~= nil and active.token == token
+		end
+
+		hideContent(0)
+		zoomed = true
+		applyHome(S.ZoomTime or 0.35)
+
+		local settled = false
+		local function settle()
+			if settled or not alive() then
+				return
+			end
+			settled = true
+			zoomed = false
+			applyHome(S.SettleTime or 0.4)
+			for _, d in ipairs(scene:GetDescendants()) do
+				if d:IsA("GuiObject") then
+					tween(d, 0.3, { BackgroundTransparency = 1 })
+				end
+				if d:IsA("TextLabel") then
+					tween(d, 0.3, { TextTransparency = 1, TextStrokeTransparency = 1 })
+				end
+			end
+			destroyLater(scene, 0.35)
+			active.scene = nil
+			active.cutscene = false
+			scheduleHide(S.Linger or 1.8)
+			local p = pendingItem
+			pendingItem = nil
+			if p then
+				task.delay(S.SettleTime or 0.4, function()
+					if active == nil or not active.cutscene then
+						showItem(p)
+					end
+				end)
+			end
+		end
+
+		local function burst()
+			if not alive() then
+				return
+			end
+			local cs = (S.CutsceneScale or 2.3) * s
+			local cardTop = (S.Size * 0.5 + (S.OddsHeight or 30)) * cs
+			local cardBottom = (S.Size * 0.5 + (S.NameHeight or 26) + 8) * cs
+			AudioController.PlayReveal(result, quiet and { Skipped = true } or nil)
+			if plan.HasBuild then
+				AudioController.PlayBurst(tierId, true)
+			end
+			local overlay = UIKit.new("TextButton", {
+				Name = "Overlay", Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLACK, ZIndex = 0,
+				BackgroundTransparency = 1, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+			}, scene)
+			tween(overlay, 0.25, { BackgroundTransparency = 1 - (S.CutsceneDim or 0.35) })
+			overlay.Activated:Connect(settle)
+			RevealController.Flash(scene, WHITE, plan.HasBuild and 0 or 0.4, BC.FlashOut or 0.35, 9)
+			RevealController.Flash(scene, tierColor, BC.TintFrom or 0.35, BC.TintOut or 0.7, 8, (BC.FlashOut or 0.35) * 0.5)
+			fillItem(result)
+			pop(false)
+			consumeRow()
+			local ok, err = pcall(RevealController.PlayTierFx, tierId, scene, center, {
+				Scale = s, Mode = "cutscene", AddAnim = addAnim, ZIndex = 1,
+			})
+			if not ok then
+				warn("[RevealController] tier fx: " .. tostring(err))
+			end
+			slotFx(tierId, "glow")
+			if style.Tear then
+				RevealController.InfiniteTear(scene, center, { Scale = s, AddAnim = addAnim, Hold = hold })
+			end
+			RevealController.Particles(style.Particle, scene, center, tierColor, {
+				Count = (style.Count or 12) * 1.4, Scale = s, ZIndex = style.Front and 4 or 1, AddAnim = addAnim, Rainbow = rainbow,
+			})
+			local skin = RevealController.SkinOf()
+			if skin then
+				local okSkin, errSkin = pcall(RevealController.SkinBurst, scene, center, s, addAnim, 1.4, skin)
+				if not okSkin then
+					warn("[RevealController] skin burst: " .. tostring(errSkin))
+				end
+			end
+			RevealController.Banner(scene, tierId, center + UDim2.fromOffset(0, cardBottom + 34 * s), {
+				Scale = s, AddAnim = addAnim, ZIndex = 5,
+			})
+			local title = UIKit.label(scene, {
+				Text = odds >= (cfg.GlobalAnnounceAt or 1e9) and "GODLY PULL!" or "INCREDIBLE PULL!",
+				AnchorPoint = Vector2.new(0.5, 1), Position = center - UDim2.fromOffset(0, cardTop + 10 * s),
+				Size = UDim2.new(0.9, 0, 0, 60 * s), Max = math.floor(56 * s), TextColor3 = UIKit.Yellow, TextTransparency = 1, ZIndex = 5,
+			})
+			tween(title, 0.3, { TextTransparency = 0 })
+			if rainbow then
+				addAnim(function(t)
+					if title.Parent then
+						title.TextColor3 = UIKit.hue(t, 0.9)
+					end
+				end)
+			end
+			local sh = (BC.Shake or {}).cutscene
+			if sh and sh > 0 then
+				CameraShake.Shake(sh, BC.ShakeTime or 0.6)
+			end
+			task.delay(hold, settle)
+		end
 
 		if plan.Seconds > 0 then
 			active.building = true
-			local handle = RevealController.BuildupScene(scene, plan, result.Rarity, center, {
-				Scale = s, AddAnim = addAnim, RollGui = rollGui(),
-				Alive = function()
-					return active ~= nil and active.token == token
-				end,
+			local handle = RevealController.BuildupScene(scene, plan, tierId, center, {
+				Scale = s, AddAnim = addAnim, RollGui = rollUI, Alive = alive,
 			})
 			task.delay(plan.Seconds, function()
-				if not (active and active.token == token) then
+				if not alive() then
 					return
 				end
 				active.building = false
 				handle.Finish()
-				local ok, err = pcall(burst, scene, token, result, mode, hold, s, center, plan)
+				local ok, err = pcall(burst)
 				if not ok then
 					warn("[RevealController] burst: " .. tostring(err))
 				end
 			end)
 		else
-			burst(scene, token, result, mode, hold, s, center, plan)
+			burst()
 		end
+	end
+
+	showItem = function(result)
+		lastResultAt = os.clock()
+		local odds = result.EffectiveOdds or result.Chance or 1
+		local skipBelow = tonumber(player:GetAttribute("SkipRevealBelow")) or 0
+		local mode = odds >= cutsceneAt and "cutscene" or (odds >= glowAt and "glow" or "pop")
+		local quiet = odds < skipBelow
+
+		if protected() and RANK[mode] < 3 then
+			-- a big reveal is still showing: the badges go into it, this result shows after it settles
+			consumeRow()
+			pendingItem = result
+			AudioController.PlayReveal(result, { Skipped = true })
+			return
+		end
+		if mode == "cutscene" and not quiet then
+			cutscene(result, odds, quiet)
+			return
+		end
+		begin(revealSeconds(), RANK[mode])
+		fillItem(result)
+		pop(quiet)
+		consumeRow()
+		if not quiet then
+			slotFx(tostring(result.Rarity or "Common"), mode)
+		end
+		AudioController.PlayReveal(result, (quiet or (result.Auto and mode == "pop")) and { Skipped = true } or nil)
+		scheduleHide((S.Hold or 0.5) * speedK() + (S.Linger or 1.8))
 	end
 
 	local function showMultiplier(result)
-		local chainText = "Chain x" .. NumberFormat.Short(result.ChainAfter or result.Multiplier or 1)
-		if isProtected(1) then
-			feedToast("x" .. NumberFormat.Short(result.Multiplier or 1) .. " LUCK!  " .. chainText, UIKit.Yellow)
+		lastResultAt = os.clock()
+		local v = result.Multiplier or 2
+		if protected() then
+			pushBadge(v, false)
 			return
 		end
-		local dur = math.clamp(revealSeconds(), 0.8, 1.6)
-		local scene, token = begin(dur, nil, 1)
-		local _, ui = makeSimpleCard(
-			scene, UDim2.new(0.5, 0, 0.4, 0), UIKit.Yellow,
-			"x" .. NumberFormat.Short(result.Multiplier or 1) .. " LUCK!", chainText, false
-		)
-		popIn(ui, baseScale() * 1.1, dur, token)
-		-- the ChainStep sound (pitched up per step) is played by RollController's chain display
+		begin(revealSeconds(), 1)
+		hideContent((S.FadeOut or 0.25) * 0.5)
+		pushBadge(v, true)
 	end
 
 	local function showAuto(result)
-		if isProtected(1) then
-			feedToast("AUTO ROLL!  " .. NumberFormat.Commas(result.Seconds or 0) .. "s", UIKit.Green)
-			AudioController.Play("PowerUp")
+		lastResultAt = os.clock()
+		AudioController.Play("PowerUp")
+		if protected() then
 			return
 		end
-		local dur = math.clamp(revealSeconds(), 0.9, 1.8)
-		local scene, token = begin(dur, nil, 1)
-		local _, ui = makeSimpleCard(
-			scene, UDim2.new(0.5, 0, 0.4, 0), UIKit.White,
-			"AUTO ROLL!", NumberFormat.Commas(result.Seconds or 0) .. "s", true
-		)
-		popIn(ui, baseScale() * 1.1, dur, token)
-		AudioController.Play("PowerUp")
+		begin(revealSeconds(), 1)
+		fillAuto(result)
+		pop(false)
+		slotFx("Uncommon", "glow")
+		scheduleHide((S.Hold or 0.5) * speedK() + (S.Linger or 1.8))
 	end
 
 	rollResult.OnClientEvent:Connect(function(result)
@@ -1499,6 +2057,73 @@ function RevealController:Start()
 			clear()
 		end
 	end)
+
+	---------------------------------------------------------------- focus mode (RollUI attribute Focus)
+	local function applyFocus()
+		local on = rollUI:GetAttribute("Focus") == true
+		if on == focusOn then
+			return
+		end
+		focusOn = on
+		focusDim.Visible = true
+		tween(focusDim, FO.MoveTime or 0.35, { BackgroundTransparency = on and (1 - (FO.Dim or 0.45)) or 1 })
+		for _, w in ipairs(wings) do
+			w.f.Visible = on
+		end
+		if not zoomed then
+			applyHome(FO.MoveTime or 0.35)
+		end
+		if not on and content.Visible and not zoomed then
+			scheduleHide(S.Linger or 1.8)
+		end
+	end
+	rollUI:GetAttributeChangedSignal("Focus"):Connect(applyFocus)
+	table.insert(persistent, function(t)
+		if focusOn then
+			for i, w in ipairs(wings) do
+				local o = math.sin(t * 3 + i) * (FO.WingShimmer or 0.06)
+				w.f.Position = UDim2.fromScale(0.5 + w.dir * ((FO.WingOffset or 0.95) + o), 0.52)
+			end
+		end
+	end)
+
+	---------------------------------------------------------------- upkeep: visibility, home, chain sync
+	local mismatchSince = nil
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc < 0.25 then
+			return
+		end
+		acc = 0
+		local state = runState:GetAttribute("State")
+		local inRun = (state == "Intermission" or state == "Wave") and runState:GetAttribute("Mode") ~= "Lobby"
+		anchor.Visible = inRun
+		-- keep the home position in step with the HUD / screen size
+		if not zoomed and os.clock() > moveUntil then
+			local pos, sc = homeTarget()
+			local ap = anchor.Position
+			if math.abs(ap.Y.Offset - pos.Y.Offset) > 2 or math.abs(ap.Y.Scale - pos.Y.Scale) > 0.005
+				or math.abs(ap.X.Scale - pos.X.Scale) > 0.005 or math.abs(anchorScale.Scale - sc) > 0.01 then
+				applyHome(0.15)
+			end
+		end
+		-- the badge row follows the server chain (after a respawn / rejoin / missed event)
+		local want = tonumber(player:GetAttribute("LuckChain")) or 1
+		if pendingBadge or os.clock() - lastResultAt < (BD.ReconcileAfter or 1) then
+			mismatchSince = nil
+		elseif math.abs(want - rowProduct()) > 0.5 then
+			mismatchSince = mismatchSince or os.clock()
+			if os.clock() - mismatchSince >= (BD.ReconcileAfter or 1) * 0.5 then
+				mismatchSince = nil
+				rebuildRow(want)
+			end
+		else
+			mismatchSince = nil
+		end
+	end)
+	rebuildRow(tonumber(player:GetAttribute("LuckChain")) or 1)
+	applyFocus()
 end
 
 return RevealController

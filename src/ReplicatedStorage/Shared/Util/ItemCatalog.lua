@@ -1,10 +1,10 @@
--- ItemCatalog: one lookup over every item data module (Turrets, Structures, Weapons).
+-- ItemCatalog: one lookup over every item data module (Turrets, Structures).
 -- Adds each item's Rarity (from its Chance) and builds per-world roll pools.
 
 local Data = script.Parent.Parent:WaitForChild("Data")
 local Rarities = require(Data:WaitForChild("Rarities"))
 
-local CATEGORY_MODULES = { "Turrets", "Structures", "Weapons" }
+local CATEGORY_MODULES = { "Turrets", "Structures" }
 
 local ItemCatalog = {}
 ItemCatalog.ById = {}

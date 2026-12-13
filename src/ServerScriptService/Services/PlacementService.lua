@@ -235,7 +235,7 @@ function PlacementService:Sell(player, id)
 	total += tonumber(obj.Entry.SellValue) or 0
 	self:Remove(obj, false)
 
-	total = math.floor(total * (GameConfig.Selling.PlacedSellFrac or 1) * AugmentService:Mult(player, "SellValueMult"))
+	total = math.floor(total * (GameConfig.Selling.PlacedSellFrac or 1) * AugmentService:Mult(player, "SellValueMult") * (1 + require(script.Parent.LuckService):UpgradeValue(player, "SellValue")))
 	if total > 0 then RunPlayerService:AddCoins(player, total) end
 	local msg = ("Sold %s for %d Coins"):format(obj.Item.Name, total)
 	if returned > 0 then msg ..= (" (%d mounted item%s back in your bag)"):format(returned, returned == 1 and "" or "s") end

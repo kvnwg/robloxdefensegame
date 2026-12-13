@@ -227,12 +227,12 @@ end
 
 -- Damage numbers: damage is summed per enemy and sent every DamageNumbers.BatchSeconds on the
 -- DamageFx unreliable remote as a list of { position, amount, flags }.
--- flags = kind (1 Turret, 2 Mine, 3 Weapon, 4 Other) + 8 if big hit + 16 if boss.
-local FX_KIND = { Turret = 1, Mine = 2, Weapon = 3, Other = 4 }
+-- flags = kind (1 Turret, 2 Mine, 4 Other) + 8 if big hit + 16 if boss.
+local FX_KIND = { Turret = 1, Mine = 2, Other = 4 }
 local pendingFx = {} -- [state] = { Amount, Kind, Pos }
 local function queueFx(state, amount, source)
 	if amount <= 0 or amount ~= amount or amount == math.huge then return end
-	local kind = source and (source.Kind or (source.Player and "Weapon")) or "Other"
+	local kind = source and (source.Kind or (source.Player and "Turret")) or "Other"
 	local p = pendingFx[state]
 	if not p then
 		p = { Amount = 0 }
@@ -262,7 +262,7 @@ local function flushFx(remote)
 end
 
 -- Deals damage. Returns true if this killed the enemy.
--- source = { Player, CoinBonus, Kind? ("Turret" | "Mine" | "Weapon") } of whoever dealt the damage (optional).
+-- source = { Player, CoinBonus, Kind? ("Turret" | "Mine") } of whoever dealt the damage (optional).
 -- The client drives the health bar fill from the Health attribute (EnemyHealthBarController).
 function EnemyService:Damage(state, amount: number, source): boolean
 	if not enemies[state.Model] or amount <= 0 then return false end

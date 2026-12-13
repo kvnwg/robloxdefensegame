@@ -1,52 +1,80 @@
+-- RollController: the bottom roll bar (Reference pass).
+--   RollUI.Bar (bottom-centre, within the middle ~50% of the screen, hidden in the lobby / build mode):
+--     chip row:  [LeftSlot] [Coins] (ROLL hex) [Luck] [RightSlot]   (LeftSlot = AUTO toggle from
+--                MonetizationController, RightSlot = solo UPGRADES from BaseShopController)
+--     dark band: ODDS, BAG (count badge), ROLL (dark hexagon, dice icon, pulsing red glow, cost / FREE / AUTO
+--                timer), BUILD (placeable count badge), FOCUS.
+--   FOCUS: hides the rest of the HUD (player attribute HudHidden + other ScreenGuis held off, restored after)
+--   and sets RollUI attribute Focus (RevealController dims the screen and shows the roll slot ~2x in the centre).
+--   ROLL is blocked while RollUI.RevealUntil (written by RevealController) is in the future. Not enough
+--   Coins / co-op terminal messages come from the server (RollService Notify).
+--   Build-up glow: RollUI attributes BuildupColor / BuildupRainbow / BuildupStart / BuildupUntil / BuildupBeat
+--   (RevealController) recolour the ROLL glow; the bar draws above the reveal dim meanwhile.
+--   Tunables: Data.RollPresentation.Bar / Focus.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local RP = require(ReplicatedStorage.Shared.Data.RollPresentation)
 local UIKit = require(script.Parent.UIKit)
 local AudioController = require(script.Parent.AudioController)
 local CoinFly = require(script.Parent.CoinFlyController)
+local RevealController = require(script.Parent.RevealController)
 
 local RollController = {}
 
 function RollController:Start()
 	local player = Players.LocalPlayer
+	local pg = player:WaitForChild("PlayerGui")
 	local runState = ReplicatedStorage:WaitForChild("RunState")
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local rollRequest = remotes:WaitForChild("RollRequest")
 	local gui = UIKit.gui("RollUI")
+	local B, FO = RP.Bar, RP.Focus
 
 	local function num(name, default)
 		return tonumber(player:GetAttribute(name)) or default or 0
 	end
 
-	-- Bar: bottom-center, between the corner zones.
+	---------------------------------------------------------------- bar
 	local bar = UIKit.new("Frame", {
-		Name = "Bar",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -12),
-		Size = UDim2.new(0.46, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Visible = false,
+		Name = "Bar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -(B.BottomOffset or 6)),
+		Size = UDim2.fromOffset(B.Width, B.ChipHeight + 8 + B.BandHeight), BackgroundTransparency = 1, Visible = false,
 	}, gui)
-	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(260, 0), MaxSize = Vector2.new(440, 9999) }, bar)
-	UIKit.new("UIListLayout", {
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 6),
-		VerticalAlignment = Enum.VerticalAlignment.Bottom,
-	}, bar)
+	local barScale = UIKit.new("UIScale", {}, bar)
+	local function fit()
+		local v = workspace.CurrentCamera.ViewportSize
+		local s = UIKit.hudScale(v)
+		local w = math.min(B.Width, v.X * (B.MaxWidthFraction or 0.5) / s)
+		bar.Size = UDim2.fromOffset(w, B.ChipHeight + 8 + B.BandHeight)
+		barScale.Scale = s
+	end
+	fit()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 
-	-- Row 1: coins + luck chips
-	local stats = UIKit.new("Frame", { Name = "Stats", Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 1, BackgroundTransparency = 1 }, bar)
-	local coinChip, coinsLabel = UIKit.chip(stats, "Coin", {
-		Name = "Coins", Size = UDim2.new(0.5, -3, 1, 0), BackgroundColor3 = UIKit.Panel, BackgroundTransparency = 0,
+	-- chip row
+	local chips = UIKit.new("Frame", {
+		Name = "Chips", Size = UDim2.new(1, 0, 0, B.ChipHeight), BackgroundTransparency = 1,
+	}, bar)
+	local half = (B.CenterGap or 92) / 2
+	local coinChip, coinsLabel = UIKit.chip(chips, "Coin", {
+		Name = "Coins", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -half, 0.5, 0),
+		Size = UDim2.fromOffset(B.ChipWidth, B.ChipHeight), BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.1,
 	}, UIKit.Yellow)
-	local luckChip, luckLabel = UIKit.chip(stats, "Luck", {
-		Name = "Luck", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.5, -3, 1, 0),
-		BackgroundColor3 = UIKit.Panel, BackgroundTransparency = 0,
+	local luckChip, luckLabel = UIKit.chip(chips, "Luck", {
+		Name = "Luck", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, half, 0.5, 0),
+		Size = UDim2.fromOffset(B.ChipWidth, B.ChipHeight), BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.1,
 	}, UIKit.Green)
+	UIKit.new("Frame", {
+		Name = "LeftSlot", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -half - B.ChipWidth - (B.ChipGap or 6), 0.5, 0),
+		Size = UDim2.fromOffset(B.SlotWidth, B.SlotHeight), BackgroundTransparency = 1,
+	}, chips)
+	UIKit.new("Frame", {
+		Name = "RightSlot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, half + B.ChipWidth + (B.ChipGap or 6), 0.5, 0),
+		Size = UDim2.fromOffset(B.SlotWidth, B.SlotHeight), BackgroundTransparency = 1,
+	}, chips)
 	UIKit.tooltip(coinChip, "Coins: earned from kills and waves this run. Spend them on rolls. Reset every run.")
 	CoinFly.SetTarget(coinChip)
 	local function fmtLuck(v)
@@ -69,372 +97,312 @@ function RollController:Start()
 	UIKit.tooltip(luckChip, function()
 		local chain = num("LuckChain", 1)
 		return "Total Luck: dice x upgrades x rebirths x Index x potions."
-			.. (chain > 1 and (" Chain x" .. NumberFormat.Short(chain) .. " applies to your next roll.") or "")
+			.. (chain > 1 and (" Luck badges x" .. NumberFormat.Short(chain) .. " apply to your next roll.") or "")
 	end)
 
-	-- Row 2: chain badge
-	local badge = UIKit.new("Frame", {
-		Name = "ChainBadge", Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 2,
-		BackgroundColor3 = Color3.fromRGB(120, 64, 12), Visible = false,
+	-- dark band
+	local band = UIKit.new("Frame", {
+		Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.new(1, 0, 0, B.BandHeight),
+		BackgroundColor3 = B.BandColor, BorderSizePixel = 0,
 	}, bar)
-	UIKit.corner(badge, 10)
-	local badgeStroke = UIKit.stroke(badge, 3, UIKit.Yellow)
-	UIKit.gradient(badge, Color3.fromRGB(170, 140, 120))
-	local chainIcon = UIKit.icon(badge, "Chain", {
-		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(28, 28),
-	})
-	local badgeText = UIKit.label(badge, {
-		Size = UDim2.new(1, -44, 1, -4), Position = UDim2.new(0, 36, 0, 2),
-		TextColor3 = UIKit.Yellow, Max = 20,
-	})
-	UIKit.tooltip(badge, "Luck chain: multipliers stack and apply to your next roll. Landing an item resets it.")
+	UIKit.corner(band, 18)
+	UIKit.new("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.14, B.BandTransparency or 0.3),
+			NumberSequenceKeypoint.new(0.86, B.BandTransparency or 0.3), NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, band)
 
-	-- Row 3: auto roll indicator
-	local auto = UIKit.new("Frame", {
-		Name = "AutoBar", Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 3,
-		BackgroundColor3 = Color3.fromRGB(34, 120, 88), Visible = false,
-	}, bar)
-	UIKit.corner(auto, 10)
-	UIKit.stroke(auto, 3)
-	UIKit.gradient(auto, Color3.fromRGB(170, 175, 185))
-	UIKit.icon(auto, "Auto", {
-		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(26, 26),
-	})
-	local autoText = UIKit.label(auto, {
-		Size = UDim2.new(1, -44, 1, -4), Position = UDim2.new(0, 34, 0, 2), Max = 18,
-	})
+	local function countBadge(parent, color)
+		local f = UIKit.new("Frame", {
+			Name = "Count", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.86, 0, 0.06, 0), Size = UDim2.fromOffset(24, 24),
+			BackgroundColor3 = color or B.BadgeColor, BorderSizePixel = 0, Visible = false, ZIndex = 6,
+		}, parent)
+		UIKit.corner(f, 12)
+		UIKit.new("UIStroke", { Thickness = 2, Color = UIKit.White, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f)
+		local l = UIKit.label(f, { Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2), Max = 15, ZIndex = 7 })
+		UIKit.new("UISizeConstraint", { MinSize = Vector2.new(24, 24) }, f)
+		return function(n, text)
+			f.Visible = (n or 0) > 0
+			l.Text = text or (n > 99 and "99+" or tostring(n))
+			f.Size = UDim2.fromOffset(math.max(24, 10 + #l.Text * 8), 24)
+		end
+	end
 
-	-- Row 4: roll / bag / build / odds
-	local main = UIKit.new("Frame", {
-		Name = "Main", Size = UDim2.new(1, 0, 0, 68), LayoutOrder = 4, BackgroundTransparency = 1,
-	}, bar)
-	local rollBtn = UIKit.button(main, {
-		Name = "RollButton", Size = UDim2.new(0.4, 0, 1, 0), Position = UDim2.new(0, 0, 0, 0),
-		Tooltip = "Roll for a random turret, structure or weapon (or a Luck multiplier)",
-	})
-	UIKit.icon(rollBtn, "Roll", {
-		Name = "RollIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0),
-		Size = UDim2.new(0.72, 0, 0.72, 0), SizeConstraint = Enum.SizeConstraint.RelativeYY,
+	local function bigButton(name, iconKey, label, x, tip)
+		local b = UIKit.new("TextButton", {
+			Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0.5, 0),
+			Size = UDim2.fromOffset(B.ButtonSize, B.ButtonSize), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 3,
+		}, band)
+		UIKit.pressFx(b)
+		UIKit.icon(b, iconKey, {
+			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromScale(0.74, 0.66), ZIndex = 4,
+		})
+		UIKit.label(b, {
+			Name = "Label", Text = label, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 2),
+			Size = UDim2.new(1.4, 0, 0.34, 0), Max = B.LabelSize or 20, ZIndex = 5,
+		})
+		UIKit.tooltip(b, tip)
+		return b, countBadge(b)
+	end
+	local function smallButton(name, iconKey, glyph, label, x, tip)
+		local b = UIKit.new("TextButton", {
+			Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0.5, 0),
+			Size = UDim2.fromOffset(B.SmallSize, B.SmallSize), BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.15,
+			Text = "", AutoButtonColor = false, ZIndex = 3,
+		}, band)
+		UIKit.corner(b, 14)
+		local st = UIKit.stroke(b, 2)
+		UIKit.pressFx(b)
+		if iconKey then
+			UIKit.icon(b, iconKey, {
+				AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromScale(0.62, 0.56), ZIndex = 4,
+			})
+		else
+			UIKit.label(b, {
+				Text = glyph or "?", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromScale(0.7, 0.58),
+				Max = 30, ZIndex = 4, NoStroke = true,
+			})
+		end
+		UIKit.label(b, {
+			Name = "Label", Text = label, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2),
+			Size = UDim2.new(1, -2, 0.34, 0), Max = 13, ZIndex = 5,
+		})
+		UIKit.tooltip(b, tip)
+		return b, st
+	end
+
+	local bagBtn, setBagCount = bigButton("BagButton", "Bag", "BAG", B.ButtonX or 0.27, "Bag: your rolled items. Sell or place them.")
+	local buildBtn, setBuildCount = bigButton("BuildButton", "Build", "BUILD", 1 - (B.ButtonX or 0.27),
+		"Build: place turrets and structures from your bag (B)")
+	local oddsBtn = smallButton("OddsButton", "Odds", nil, "ODDS", B.SmallX or 0.075, "Odds: every item's chance at your current Luck")
+	local focusBtn, focusStroke = smallButton("FocusButton", nil, B.FocusGlyph, "FOCUS", 1 - (B.SmallX or 0.075),
+		"Focus: hide the HUD and watch your rolls big in the centre")
+
+	-- ROLL: dark hexagon with a dice icon and a soft pulsing glow
+	local rollBtn = UIKit.new("TextButton", {
+		Name = "RollButton", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, B.RollY or 30),
+		Size = UDim2.fromOffset(B.RollSize, B.RollSize), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 4,
+	}, band)
+	UIKit.pressFx(rollBtn)
+	UIKit.tooltip(rollBtn, "Roll for a random turret or structure (or a Luck multiplier)")
+	local glows = {}
+	for i, k in ipairs({ 1.75, 1.4 }) do
+		local g = UIKit.new("Frame", {
+			Name = "Glow" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(k, k),
+			BackgroundColor3 = B.RollGlow, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 4,
+		}, rollBtn)
+		UIKit.corner(g, 999)
+		UIKit.new("UIGradient", {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, g)
+		glows[i] = { f = g, k = k }
+	end
+	local glowScale = UIKit.new("UIScale", {}, glows[1].f)
+	local _, rimBars = RevealController.Hexagon(rollBtn, B.RollRim, 1, 5)
+	local _, bodyBars = RevealController.Hexagon(rollBtn, B.RollBody, 0.84, 5)
+	local function paint(bars, c)
+		for _, b in ipairs(bars) do
+			b.BackgroundColor3 = c
+		end
+	end
+	local dice = UIKit.icon(rollBtn, "Roll", {
+		Name = "RollIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.5, 0.5), ZIndex = 6,
 	})
 	UIKit.label(rollBtn, {
-		Name = "Title", Text = "ROLL", Position = UDim2.new(0.3, 0, 0, 3), Size = UDim2.new(0.7, -6, 0.58, 0), Max = 34,
+		Name = "Title", Text = "ROLL", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.78),
+		Size = UDim2.fromScale(0.9, 0.3), Max = 22, ZIndex = 7,
 	})
 	local costLabel = UIKit.label(rollBtn, {
-		Name = "Cost", Position = UDim2.new(0.3, 0, 0.6, 0), Size = UDim2.new(0.7, -6, 0.34, 0), Max = 20,
+		Name = "Cost", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.new(1.5, 0, 0, 17),
+		TextColor3 = UIKit.Yellow, Max = 15, ZIndex = 7,
 	})
+	local setFree = countBadge(rollBtn, B.FreeColor)
 
-	local bagBtn, bagCount = UIKit.tile(main, {
-		Name = "BagButton", Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.42, 0, 0, 0),
-		BackgroundColor3 = UIKit.Blue, Icon = "Bag", Label = "0/0",
-		Tooltip = "Bag: your rolled items. Sell, place or equip them.",
-	})
-
-	local oddsBtn = UIKit.tile(main, {
-		Name = "OddsButton", Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.82, 0, 0, 0),
-		BackgroundColor3 = UIKit.Purple, Icon = "Odds", Label = "ODDS",
-		Tooltip = "Odds: every item's chance at your current Luck",
-	})
-
-	-- BUILD: opens the build tray (BuildController; hotkey B)
-	local buildBtn = UIKit.tile(main, {
-		Name = "BuildButton", Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.62, 0, 0, 0),
-		BackgroundColor3 = UIKit.Orange, Icon = "Build", Label = "BUILD",
-		Tooltip = "Build: place turrets and structures from your bag (B)",
-	})
 	buildBtn.Activated:Connect(function()
 		require(script.Parent.BuildController).ToggleTray()
 	end)
 
-	-- Build-up glow behind the roll row. RevealController drives it through RollUI attributes:
-	--   BuildupColor (Color3), BuildupRainbow (bool), BuildupStart / BuildupUntil (os.clock), BuildupBeat (os.clock)
-	-- While it glows the roll bar is drawn above RevealUI's dim overlay (DisplayOrder raised).
-	local baseDisplayOrder = gui.DisplayOrder
-	local glow = UIKit.new("Frame", {
-		Name = "BuildupGlow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, 28, 1, 28), BackgroundColor3 = UIKit.White, BackgroundTransparency = 1,
-		BorderSizePixel = 0, ZIndex = 0, Visible = false,
-	}, main)
-	UIKit.corner(glow, 20)
-	local glowStroke = UIKit.new("UIStroke", { Thickness = 6, Transparency = 1, Color = UIKit.White }, glow)
-	UIKit.new("UIGradient", {
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 0.55),
-		}),
-	}, glow)
-	local glowScale = UIKit.new("UIScale", {}, glow)
-	local glowRays = UIKit.new("Frame", {
-		Name = "BuildupRays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.2, 0, 0.5, 0),
-		Size = UDim2.fromOffset(280, 280), BackgroundTransparency = 1, ZIndex = 0, Visible = false,
-	}, main)
-	local rayFrames = {}
-	for i = 0, 5 do
-		local r = UIKit.new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, i % 2 == 0 and 14 or 8, 1, 0),
-			Rotation = i * 30, BackgroundColor3 = UIKit.White, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0,
-		}, glowRays)
-		UIKit.new("UIGradient", {
-			Rotation = 90,
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 0.3),
-				NumberSequenceKeypoint.new(0.6, 0.3), NumberSequenceKeypoint.new(1, 1),
-			}),
-		}, r)
-		table.insert(rayFrames, r)
+	---------------------------------------------------------------- placeable count (bag turrets + structures)
+	local placeable = 0
+	remotes:WaitForChild("InventoryUpdate").OnClientEvent:Connect(function(list)
+		placeable = 0
+		if type(list) == "table" then
+			for _, e in ipairs(list) do
+				local it = type(e) == "table" and ItemCatalog.ById[e.ItemId]
+				if it and (it.Category == "Turret" or it.Category == "Structure") then
+					placeable += 1
+				end
+			end
+		end
+		setBuildCount(placeable)
+	end)
+
+	---------------------------------------------------------------- focus mode
+	local focusOn = false
+	local heldOff = {} -- [ScreenGui] = true: turned off by focus mode, restored after
+	local keep = {}
+	for _, n in ipairs(FO.KeepGuis or {}) do
+		keep[n] = true
+	end
+	keep.HUD = true -- the HUD hides itself through the HudHidden attribute
+	local function holdOff()
+		for _, g in ipairs(pg:GetChildren()) do
+			if g:IsA("ScreenGui") and g.Enabled and not keep[g.Name] and not g:GetAttribute("KeepInFocus") then
+				g.Enabled = false
+				heldOff[g] = true
+			end
+		end
+	end
+	local refresh -- forward
+	local function setFocus(on)
+		if on == focusOn then
+			return
+		end
+		focusOn = on
+		gui:SetAttribute("Focus", on)
+		player:SetAttribute("HudHidden", on)
+		if on then
+			holdOff()
+		else
+			for g in pairs(heldOff) do
+				if g.Parent then
+					g.Enabled = true
+				end
+			end
+			table.clear(heldOff)
+		end
+		bagBtn.Visible = not on
+		buildBtn.Visible = not on
+		oddsBtn.Visible = not on
+		focusStroke.Color = on and UIKit.Yellow or UIKit.Stroke
+		focusStroke.Thickness = on and 3 or 2
+		if refresh then
+			refresh()
+		end
+	end
+	focusBtn.Activated:Connect(function()
+		setFocus(not focusOn)
+	end)
+
+	---------------------------------------------------------------- state
+	local function revealing()
+		return os.clock() < (tonumber(gui:GetAttribute("RevealUntil")) or 0)
+	end
+	local function affordable()
+		return num("FreeRolls") > 0 or num("Coins") >= num("RollCost", 1)
+	end
+	local autoLeft = 0
+
+	refresh = function()
+		local state = runState:GetAttribute("State")
+		-- gui.Enabled is false while build mode / the build tray is open (BuildUI); the buttons other
+		-- controllers pin to the bar (UPGRADES, AUTO) follow bar.Visible.
+		local inRun = (state == "Intermission" or state == "Wave") and runState:GetAttribute("Mode") ~= "Lobby"
+		bar.Visible = inRun and gui.Enabled
+		if focusOn and not bar.Visible then
+			setFocus(false)
+			return
+		end
+		UIKit.numberTo(luckLabel, num("Luck", 1), fmtLuck)
+		autoLeft = num("AutoRollUntil") - workspace:GetServerTimeNow()
+		if autoLeft > 0 then
+			costLabel.Text = "AUTO " .. math.ceil(autoLeft) .. "s"
+			costLabel.TextColor3 = B.AutoGlow
+		else
+			costLabel.TextColor3 = UIKit.Yellow
+			costLabel.Text = num("FreeRolls") > 0 and "FREE" or (NumberFormat.Short(num("RollCost", 1)) .. " Coins")
+		end
+		setFree(num("FreeRolls"), num("FreeRolls") > 0 and ("FREE " .. NumberFormat.Short(num("FreeRolls"))) or nil)
+		setBagCount(num("InventoryCount"))
+		local ok = affordable() or autoLeft > 0
+		paint(rimBars, ok and B.RollRim or B.RollRimOff)
+		dice.ImageTransparency = ok and 0 or 0.35
 	end
 
+	for _, name in ipairs({ "Coins", "Luck", "LuckChain", "RollCost", "InventoryCount", "InventoryMax", "AutoRollUntil", "FreeRolls" }) do
+		player:GetAttributeChangedSignal(name):Connect(refresh)
+	end
+	runState:GetAttributeChangedSignal("State"):Connect(refresh)
+	runState:GetAttributeChangedSignal("Mode"):Connect(refresh)
+	gui:GetPropertyChangedSignal("Enabled"):Connect(refresh)
+
+	---------------------------------------------------------------- glow (pulse + reveal build-up colour)
+	local baseDisplayOrder = gui.DisplayOrder
 	local function updateGlow(now)
 		local untilT = tonumber(gui:GetAttribute("BuildupUntil")) or 0
 		local start = tonumber(gui:GetAttribute("BuildupStart")) or 0
 		local fade = RP.Buildup.RollBarFadeOut or 0.5
-		if untilT <= 0 or now >= untilT + fade then
-			if glow.Visible then
-				glow.Visible = false
-				glowRays.Visible = false
+		local building = untilT > 0 and now < untilT + fade
+		local color, a
+		if building then
+			color = gui:GetAttribute("BuildupColor")
+			if typeof(color) ~= "Color3" then
+				color = UIKit.White
 			end
+			if gui:GetAttribute("BuildupRainbow") then
+				color = UIKit.hue(now, 0.9)
+			end
+			if now < untilT then
+				a = 0.4 + 0.6 * math.clamp((now - start) / math.max(untilT - start, 0.05), 0, 1)
+			else
+				a = math.clamp(1 - (now - untilT) / fade, 0, 1)
+			end
+			gui.DisplayOrder = 21 -- above the reveal dim
+		else
 			if gui.DisplayOrder ~= baseDisplayOrder then
 				gui.DisplayOrder = baseDisplayOrder
 			end
-			return
-		end
-		local color = gui:GetAttribute("BuildupColor")
-		if typeof(color) ~= "Color3" then
-			color = UIKit.White
-		end
-		if gui:GetAttribute("BuildupRainbow") then
-			color = UIKit.hue(now, 0.9)
-		end
-		local a
-		if now < untilT then
-			a = 0.35 + 0.65 * math.clamp((now - start) / math.max(untilT - start, 0.05), 0, 1)
-		else
-			a = math.clamp(1 - (now - untilT) / fade, 0, 1)
+			local ok = affordable() or autoLeft > 0
+			color = autoLeft > 0 and B.AutoGlow or B.RollGlow
+			a = ok and 0.5 + 0.5 * math.sin(now * (B.GlowPulse or 2.2)) or -1
 		end
 		local beat = tonumber(gui:GetAttribute("BuildupBeat")) or 0
 		local punch = math.max(0, 1 - (now - beat) / 0.25)
-		glow.Visible = true
-		glowRays.Visible = true
-		glow.BackgroundColor3 = color
-		glow.BackgroundTransparency = 1 - 0.55 * a
-		glowStroke.Color = color
-		glowStroke.Transparency = 1 - a
-		glowStroke.Thickness = 4 + 6 * a + 6 * punch
-		glowScale.Scale = 1 + 0.04 * math.sin(now * 10) * a + 0.08 * punch
-		glowRays.Rotation = (now * (40 + 90 * a)) % 360
-		for _, r in ipairs(rayFrames) do
-			r.BackgroundColor3 = color
-			r.BackgroundTransparency = 1 - 0.6 * a
-		end
-		gui.DisplayOrder = 21
-	end
-
-	-- Big chain multiplier above the roll bar: grows and pulses with each chain step, shatters when an item lands.
-	local CC = RP.Chain
-	local chainHolder = UIKit.new("Frame", {
-		Name = "ChainDisplay", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -8),
-		Size = UDim2.fromOffset(220, 64), BackgroundTransparency = 1, Visible = false,
-	}, stats)
-	local chainScale = UIKit.new("UIScale", {}, chainHolder)
-	local chainGlow = UIKit.new("Frame", {
-		Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 1.5, 0),
-		BackgroundColor3 = UIKit.Yellow, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0,
-	}, chainHolder)
-	UIKit.corner(chainGlow, 200)
-	UIKit.new("UIGradient", {
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.15), NumberSequenceKeypoint.new(1, 1),
-		}),
-	}, chainGlow)
-	local chainLabel = UIKit.label(chainHolder, {
-		Name = "Value", Text = "x1", Size = UDim2.fromScale(1, 1), TextColor3 = UIKit.Yellow, Max = CC.TextSize or 40, ZIndex = 2,
-	})
-	local chainLabelStroke = UIKit.new("UIStroke", { Thickness = 3, Color = UIKit.Stroke }, chainLabel)
-	UIKit.tooltip(chainHolder, "Luck chain: multipliers stack and apply to your next roll. Landing an item resets it.")
-
-	local lastChain = num("LuckChain", 1)
-	local chainSteps = 0
-	local chainPunchAt = 0
-	local shards = {}
-
-	local function chainColor(c)
-		local pick = CC.Colors[1]
-		for _, e in ipairs(CC.Colors) do
-			if c >= e.At then
-				pick = e
-			end
-		end
-		return pick
-	end
-
-	local function shatter()
-		chainLabel.TextTransparency = 1
-		chainLabelStroke.Transparency = 1
-		chainGlow.BackgroundTransparency = 1
-		local color = chainLabel.TextColor3
-		local now = os.clock()
-		for i = 1, CC.Shards or 14 do
-			local size = math.random(6, 16)
-			local f = UIKit.new("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size, size * 0.6),
-				Rotation = math.random(0, 360), BackgroundColor3 = i % 3 == 0 and UIKit.White or color, BorderSizePixel = 0, ZIndex = 3,
-			}, chainHolder)
-			local ang = math.random() * math.pi * 2
-			local sp = (CC.ShardSpeed or 240) * (0.5 + math.random() * 0.7)
-			table.insert(shards, {
-				f = f, t0 = now, vx = math.cos(ang) * sp, vy = math.sin(ang) * sp - 90, spin = math.random(-540, 540), rot = f.Rotation,
-			})
-		end
-		chainScale.Scale = math.max(chainScale.Scale, 1)
-	end
-
-	local function updateShards(now)
-		local life = CC.ShardTime or 0.7
-		for i = #shards, 1, -1 do
-			local s = shards[i]
-			local t = now - s.t0
-			if t >= life or not s.f.Parent then
-				s.f:Destroy()
-				table.remove(shards, i)
+		for i, g in ipairs(glows) do
+			g.f.BackgroundColor3 = color
+			if a < 0 then
+				g.f.BackgroundTransparency = 1
+			elseif building then
+				g.f.BackgroundTransparency = 1 - 0.75 * a / i
 			else
-				local g = CC.ShardGravity or 500
-				s.f.Position = UDim2.new(0.5, s.vx * t, 0.5, s.vy * t + 0.5 * g * t * t)
-				s.f.Rotation = s.rot + s.spin * t
-				s.f.BackgroundTransparency = t / life
+				g.f.BackgroundTransparency = (B.GlowMax or 0.82) - ((B.GlowMax or 0.82) - (B.GlowMin or 0.62)) * a + (i - 1) * 0.06
 			end
 		end
-		if #shards == 0 and lastChain <= 1 and chainHolder.Visible then
-			chainHolder.Visible = false
-		end
+		glowScale.Scale = 1 + 0.06 * math.max(a, 0) + 0.12 * punch
 	end
-
-	local function onChain()
-		local c = num("LuckChain", 1)
-		if c > lastChain and c > 1 then
-			chainSteps += 1
-			chainPunchAt = os.clock()
-			chainHolder.Visible = true
-			chainLabel.TextTransparency = 0
-			chainLabelStroke.Transparency = 0
-			AudioController.Play("ChainStep", { Speed = math.min(1 + (CC.StepSoundSpeed or 0.08) * (chainSteps - 1), 1.8) })
-			AudioController.SetMusicPitch(math.min(1 + (CC.PitchPerStep or 0.035) * chainSteps, CC.MaxPitch or 1.25), CC.PitchUpSeconds or 0.4)
-		elseif c <= 1 and lastChain > 1 then
-			chainSteps = 0
-			-- shatter when the item lands: after RevealController's build-up if one is running
-			task.delay(0.05, function()
-				local wait = (tonumber(gui:GetAttribute("BuildupUntil")) or 0) - os.clock()
-				task.delay(math.clamp(wait, 0, 3), function()
-					if lastChain <= 1 and chainLabel.TextTransparency < 1 then
-						shatter()
-						AudioController.Play("ChainShatter")
-						AudioController.SetMusicPitch(1, CC.PitchBackSeconds or 1.2)
-					end
-				end)
-			end)
-		end
-		lastChain = c
-		if c > 1 then
-			chainLabel.Text = "x" .. NumberFormat.Short(c)
-		end
-	end
-	player:GetAttributeChangedSignal("LuckChain"):Connect(onChain)
-	if lastChain > 1 then
-		chainHolder.Visible = true
-		chainLabel.Text = "x" .. NumberFormat.Short(lastChain)
-	end
-
-	local function updateChain(now)
-		if not chainHolder.Visible or lastChain <= 1 then
-			return
-		end
-		local lg = math.log10(math.max(lastChain, 1))
-		local base = math.min(1 + (CC.ScalePerLog or 0.16) * lg, CC.MaxScale or 1.9)
-		local since = now - chainPunchAt
-		local pt = CC.PunchTime or 0.28
-		local punch = since < pt and ((CC.PunchScale or 1.5) - 1) * (1 - since / pt) ^ 2 or 0
-		local pulse = (CC.PulseAmount or 0.05) * math.sin(now * ((CC.PulseSpeed or 3) + (CC.PulseSpeedPerLog or 1.1) * lg))
-		chainScale.Scale = base * (1 + punch + pulse)
-		local pick = chainColor(lastChain)
-		local color = pick.Rainbow and UIKit.hue(now, 0.8) or pick.Color
-		chainLabel.TextColor3 = color
-		chainGlow.BackgroundColor3 = color
-		chainGlow.BackgroundTransparency = math.clamp((CC.GlowMin or 0.75) - (CC.GlowPerLog or 0.06) * lg - 0.25 * punch - 0.05 * (1 + math.sin(now * 5)), 0.05, 1)
-	end
-
-	local function revealing()
-		return os.clock() < (gui:GetAttribute("RevealUntil") or 0)
-	end
-
-	local function canRoll()
-		return (num("FreeRolls") > 0 or num("Coins") >= num("RollCost", 1)) and not revealing()
-	end
-
-	local function refresh()
-		local state = runState:GetAttribute("State")
-		-- gui.Enabled is false while build mode / the build tray is open (BuildUI); the buttons other
-		-- controllers pin to the bar (UPGRADES, AUTO) follow bar.Visible.
-		bar.Visible = (state == "Intermission" or state == "Wave") and runState:GetAttribute("Mode") ~= "Lobby" and gui.Enabled
-
-		UIKit.numberTo(luckLabel, num("Luck", 1), fmtLuck)
-		if num("FreeRolls") > 0 then
-			costLabel.Text = "FREE (" .. NumberFormat.Commas(num("FreeRolls")) .. ")"
-		else
-			costLabel.Text = NumberFormat.Short(num("RollCost", 1)) .. " Coins"
-		end
-		bagCount.Text = NumberFormat.Commas(num("InventoryCount")) .. "/" .. NumberFormat.Commas(num("InventoryMax"))
-
-		local chain = num("LuckChain", 1)
-		badge.Visible = chain > 1
-		badgeText.Text = "CHAIN x" .. NumberFormat.Short(chain) .. "  next roll"
-		chainIcon.Image = UIKit.iconImage(chain >= 100 and "ChainHot" or "Chain")
-
-		local ok = canRoll()
-		rollBtn.BackgroundColor3 = ok and UIKit.Green or UIKit.Grey
-	end
-
-	local function tick()
-		refresh()
-		local left = num("AutoRollUntil") - workspace:GetServerTimeNow()
-		auto.Visible = left > 0
-		if left > 0 then
-			autoText.Text = "AUTO ROLL " .. math.ceil(left) .. "s"
-		end
-	end
-
-	for _, name in ipairs({ "Coins", "Luck", "LuckChain", "RollCost", "InventoryCount", "InventoryMax", "AutoRollUntil", "FreeRolls" }) do
-		player:GetAttributeChangedSignal(name):Connect(tick)
-	end
-	runState:GetAttributeChangedSignal("State"):Connect(tick)
-	gui:GetAttributeChangedSignal("RevealUntil"):Connect(tick)
-	gui:GetPropertyChangedSignal("Enabled"):Connect(tick)
 
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
-		local now = os.clock()
-		updateGlow(now)
-		updateChain(now)
-		if #shards > 0 then
-			updateShards(now)
-		end
-		if badge.Visible then
-			local p = 0.5 + 0.5 * math.sin(os.clock() * 6)
-			badgeStroke.Transparency = 0.15 + 0.35 * p
-			chainIcon.Rotation = 8 * math.sin(os.clock() * 9)
-		end
-		if acc >= 0.2 then
+		updateGlow(os.clock())
+		if acc >= 0.25 then
 			acc = 0
-			tick()
+			refresh()
+			if focusOn then
+				holdOff()
+			end
 		end
 	end)
 
+	---------------------------------------------------------------- input
+	local lastPress = 0
 	rollBtn.Activated:Connect(function()
-		if canRoll() then
-			rollRequest:FireServer()
-			require(script.Parent.AudioController).Play("RollWhoosh")
+		local now = os.clock()
+		if revealing() or now - lastPress < (B.PressGap or 0.3) then
+			return
+		end
+		lastPress = now
+		-- the server checks Coins and the co-op terminal and answers with a Notify when it refuses
+		rollRequest:FireServer()
+		if affordable() then
+			AudioController.Play("RollWhoosh")
 		end
 	end)
 
 	local function toggle(name, other)
-		local pg = player:WaitForChild("PlayerGui")
 		local target, otherGui = pg:WaitForChild(name), pg:WaitForChild(other)
 		target.Enabled = not target.Enabled
 		if target.Enabled then
@@ -448,7 +416,7 @@ function RollController:Start()
 		toggle("OddsUI", "InventoryUI")
 	end)
 
-	tick()
+	refresh()
 end
 
 return RollController

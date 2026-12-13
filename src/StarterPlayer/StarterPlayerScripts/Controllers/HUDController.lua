@@ -1,17 +1,35 @@
--- HUD (top-center): a stack with the wave/Core card, the boss bar and (WeatherController) the hazard
--- pill. Card: world name + day/night icon, WAVE N with a sword icon (skull crown + red on boss waves),
--- Core health bar with icon, enemies alive and the next-wave countdown. Scales with UIKit.hudScale.
+-- HUD (reference pass). Everything here lives in the HUD ScreenGui (IgnoreGuiInset, so the top row shares
+-- the Roblox top bar):
+--   * top-centre: lobby pill buttons (Pads / Dice / Index / Shop) in the lobby; in runs the TopStack with the
+--     wave card (world, WAVE N + boss tag, Core bar, enemies, next-wave countdown), the boss bar and
+--     WeatherController's hazard pill
+--   * top-right: dark "Claim" pill (calendar + count badge = DailyClaimable + ProgressClaimable) that opens
+--     Daily Rewards (or Quests when only quests are waiting), and a round gear for Settings
+--   * right side: featured offer (spinning ray burst, tilted "OP!" tag, price / TEST) cycling through
+--     Data.UI.Hud.Offer.Items -> opens ShopPanel at that item; under it the Lucky Spin button with a timer
+--   * bottom-right: active boosts (Luck potion time, Auto Roll time / ON, Luck chain), above the touch jump
+--     button on phones
+-- Player attribute HudHidden = true hides all of it (roll focus mode). Tunables: Data.UI.Hud.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local UIData = require(ReplicatedStorage.Shared.Data.UI)
+local Monetization = require(ReplicatedStorage.Shared.Data.Monetization)
+local Worlds = require(ReplicatedStorage.Shared.Data.Worlds)
 local UIKit = require(script.Parent.UIKit)
 
 local HUDController = {}
 
-local CARD_W, CARD_H = 380, 96
+local HUD = UIData.Hud
+local WC = HUD.WaveCard
+local BLACK = Color3.new(0, 0, 0)
+local DARK = Color3.fromRGB(18, 18, 26)
+local player = Players.LocalPlayer
 
 local function healthColor(f)
 	if f > 0.5 then
@@ -20,138 +38,616 @@ local function healthColor(f)
 	return Color3.fromRGB(235, 60, 60):Lerp(Color3.fromRGB(255, 214, 60), f * 2)
 end
 
+local function blackStroke(label, t)
+	local st = label:FindFirstChild("TextStroke")
+	if st then st.Color = BLACK; st.Thickness = t or 2 end
+	return label
+end
+
+local function menu()
+	local ok, m = pcall(require, script.Parent.ProgressMenuController)
+	return ok and m or nil
+end
+
+local function openPanel(name, toggle)
+	local m = menu()
+	if not m then return end
+	if toggle and m.Toggle then m.Toggle(name) elseif m.Open then m.Open(name) end
+end
+
+local function toast(msg, kind)
+	local ok, N = pcall(require, script.Parent.NotifyController)
+	if ok and N.Toast then N.Toast(tostring(msg), kind) end
+end
+
+local function mmss(s)
+	s = math.max(0, math.ceil(s))
+	if s >= 3600 then return string.format("%dh %02dm", s // 3600, (s % 3600) // 60) end
+	if s >= 60 then return string.format("%dm %02ds", s // 60, s % 60) end
+	return s .. "s"
+end
+
+local function hms(s)
+	s = math.max(0, math.ceil(s))
+	return string.format("%02d:%02d:%02d", s // 3600, (s % 3600) // 60, s % 60)
+end
+
+-- spinning white ray burst (thin bars through the centre, faded at both ends)
+local function rayBurst(parent, size, count, color, z)
+	local holder = UIKit.new("Frame", {
+		Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = z, Active = false,
+	}, parent)
+	for i = 1, count do
+		local bar = UIKit.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0.11, 0),
+			Rotation = (i - 1) * 180 / count, BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = z, Active = false,
+		}, holder)
+		UIKit.new("UIGradient", {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.55), NumberSequenceKeypoint.new(0.5, 0.15),
+				NumberSequenceKeypoint.new(0.7, 0.55), NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, bar)
+	end
+	local glow = UIKit.new("Frame", {
+		Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.55, 0.55),
+		BackgroundColor3 = color, BackgroundTransparency = 0.55, ZIndex = z, Active = false,
+	}, parent)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, glow)
+	return holder, glow
+end
+
 function HUDController:Start()
 	local runState = ReplicatedStorage:WaitForChild("RunState")
-	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("HUD")
+	local gui = player:WaitForChild("PlayerGui"):WaitForChild("HUD")
 	local top = gui:WaitForChild("TopPanel")
 	local boss = gui:WaitForChild("BossBar")
 
-	---------------------------------------------------------------- stack
+	local function num(name)
+		return tonumber(runState:GetAttribute(name)) or 0
+	end
+	local function vpSize()
+		local v = gui.AbsoluteSize
+		if v.X < 10 then v = workspace.CurrentCamera.ViewportSize end
+		return v
+	end
+	local function topRowY(h)
+		local inset = GuiService.TopbarInset
+		if inset and inset.Height > 0 then
+			return math.max(2, inset.Min.Y + (inset.Height - h) / 2)
+		end
+		return HUD.TopRight.Y
+	end
+
+	---------------------------------------------------------------- TOP-CENTRE: wave stack
 	local stack = UIKit.new("Frame", {
-		Name = "TopStack", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6),
-		Size = UDim2.fromOffset(CARD_W, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+		Name = "TopStack", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, WC.Y),
+		Size = UDim2.fromOffset(WC.Width, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
 	}, gui)
 	UIKit.new("UIListLayout", {
-		Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, stack)
-	local scale = UIKit.new("UIScale", { Name = "HudScale" }, stack)
-	local function fit()
-		local vp = workspace.CurrentCamera.ViewportSize
-		-- phones: keep the card narrow enough to clear the Roblox top-bar buttons
-		scale.Scale = math.min(UIKit.hudScale(vp), (vp.X * 0.46) / CARD_W)
-	end
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-	fit()
+	local stackScale = UIKit.new("UIScale", { Name = "HudScale" }, stack)
 
-	---------------------------------------------------------------- card
 	top:ClearAllChildren()
 	top.Parent = stack
 	top.LayoutOrder = 1
 	top.AnchorPoint = Vector2.new(0, 0)
 	top.Position = UDim2.new()
-	top.Size = UDim2.fromOffset(CARD_W, CARD_H)
-	top.BackgroundColor3 = UIKit.Panel
-	top.BackgroundTransparency = 0.05
+	top.Size = UDim2.fromOffset(WC.Width, WC.Height)
+	top.BackgroundColor3 = DARK
+	top.BackgroundTransparency = 0.18
 	top.BorderSizePixel = 0
-	UIKit.corner(top, 14)
-	local topStroke = UIKit.stroke(top, 3)
-	UIKit.gradient(top, Color3.fromRGB(150, 145, 175))
+	UIKit.corner(top, 16)
+	local topStroke = UIKit.stroke(top, 3, BLACK)
+	UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(70, 70, 92), Color3.fromRGB(255, 255, 255)) }, top)
 
-	local worldLabel = UIKit.label(top, {
-		Name = "WorldLabel", Position = UDim2.new(0, 12, 0, 4), Size = UDim2.new(0.5, -12, 0, 18),
-		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UIKit.Muted, Max = 15,
-	})
+	local worldLabel = blackStroke(UIKit.label(top, {
+		Name = "WorldLabel", Position = UDim2.new(0, 12, 0, 4), Size = UDim2.new(0.5, -12, 0, 16),
+		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(210, 210, 225), Max = 15,
+	}), 1.5)
 	local sunIcon = UIKit.icon(top, "Sun", {
-		Name = "SunIcon", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 3), Size = UDim2.fromOffset(22, 22),
+		Name = "SunIcon", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 3), Size = UDim2.fromOffset(20, 20),
 	})
 	UIKit.tooltip(sunIcon, function()
 		return runState:GetAttribute("IsNight") and "Night: enemies are stronger" or "Day"
 	end)
-	local countdown = UIKit.label(top, {
-		Name = "CountdownLabel", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -34, 0, 4),
-		Size = UDim2.new(0.42, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UIKit.Yellow, Max = 15,
-	})
-
-	-- WAVE row (center)
+	local countdown = blackStroke(UIKit.label(top, {
+		Name = "CountdownLabel", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -32, 0, 4),
+		Size = UDim2.new(0.45, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UIKit.Yellow, Max = 15,
+	}), 1.5)
 	local waveRow = UIKit.new("Frame", {
-		Name = "WaveRow", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 20),
-		Size = UDim2.new(1, -24, 0, 34), BackgroundTransparency = 1,
+		Name = "WaveRow", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 16),
+		Size = UDim2.new(1, -24, 0, 32), BackgroundTransparency = 1,
 	}, top)
 	local waveIcon = UIKit.icon(waveRow, "Wave", {
-		Name = "WaveIcon", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -58, 0.5, 0), Size = UDim2.fromOffset(32, 32),
+		Name = "WaveIcon", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -62, 0.5, 0), Size = UDim2.fromOffset(30, 30),
 	})
-	local waveLabel = UIKit.label(waveRow, {
+	local waveLabel = blackStroke(UIKit.label(waveRow, {
 		Name = "WaveLabel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(0, 120, 1, 0), Max = 30, Text = "WAVE 0",
-	})
+		Size = UDim2.new(0, 124, 1, 0), Max = 30, Text = "WAVE 0",
+	}), 2.5)
 	local bossTag = UIKit.label(waveRow, {
-		Name = "BossTag", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 62, 0.5, 0),
-		Size = UDim2.fromOffset(56, 22), Text = "BOSS", TextColor3 = UIKit.White, Max = 16,
-		BackgroundColor3 = UIKit.Red, BackgroundTransparency = 0, Visible = false,
+		Name = "BossTag", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 66, 0.5, 0),
+		Size = UDim2.fromOffset(54, 22), Text = "BOSS", TextColor3 = UIKit.White, Max = 16,
+		BackgroundColor3 = Color3.fromRGB(230, 40, 50), BackgroundTransparency = 0, Visible = false,
 	})
 	UIKit.corner(bossTag, 6)
+	UIKit.stroke(bossTag, 2, BLACK)
+	bossTag.Rotation = -6
 	UIKit.tooltip(waveRow, function()
 		local w = tonumber(runState:GetAttribute("Wave")) or 0
 		local nextBoss = math.ceil(math.max(w, 1) / 10) * 10
 		return "Wave " .. w .. ". A boss comes every 10 waves (next: wave " .. nextBoss .. ")"
 	end)
-
-	-- Core bar
 	local coreIcon = UIKit.icon(top, "Core", {
-		Name = "CoreIcon", Position = UDim2.new(0, 8, 0, 54), Size = UDim2.fromOffset(26, 26), ZIndex = 3,
+		Name = "CoreIcon", Position = UDim2.new(0, 6, 0, 47), Size = UDim2.fromOffset(24, 24), ZIndex = 3,
 	})
 	local barBack, barFill, barText = UIKit.bar(top, {
-		Name = "BarBack", Position = UDim2.new(0, 30, 0, 57), Size = UDim2.new(1, -40, 0, 20),
+		Name = "BarBack", Position = UDim2.new(0, 32, 0, 50), Size = UDim2.new(1, -110, 0, 18),
 	}, UIKit.Green)
+	barBack.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
 	UIKit.tooltip(coreIcon, "Core health. If it reaches 0 the run is over.")
 	UIKit.tooltip(barBack, "Core health. If it reaches 0 the run is over.")
-
-	-- bottom line: enemies
 	local enemyIcon = UIKit.icon(top, "Enemies", {
-		Name = "EnemyIcon", Position = UDim2.new(0, 12, 1, -17), Size = UDim2.fromOffset(15, 15),
+		Name = "EnemyIcon", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -54, 0, 49), Size = UDim2.fromOffset(20, 20),
 	})
-	local enemies = UIKit.label(top, {
-		Name = "EnemiesLabel", Position = UDim2.new(0, 30, 1, -17), Size = UDim2.new(0.5, -30, 0, 15),
-		TextXAlignment = Enum.TextXAlignment.Left, Max = 14, TextColor3 = UIKit.Muted,
-	})
+	local enemies = blackStroke(UIKit.label(top, {
+		Name = "EnemiesLabel", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 49), Size = UDim2.fromOffset(44, 20),
+		TextXAlignment = Enum.TextXAlignment.Left, Max = 18,
+	}), 1.8)
 	UIKit.tooltip(enemyIcon, "Enemies alive")
 
-	---------------------------------------------------------------- boss bar
 	boss:ClearAllChildren()
 	boss.Parent = stack
 	boss.LayoutOrder = 2
 	boss.AnchorPoint = Vector2.new(0, 0)
 	boss.Position = UDim2.new()
-	boss.Size = UDim2.fromOffset(CARD_W, 44)
-	boss.BackgroundColor3 = Color3.fromRGB(70, 22, 34)
+	boss.Size = UDim2.fromOffset(WC.Width, WC.BossHeight)
+	boss.BackgroundColor3 = Color3.fromRGB(70, 14, 24)
+	boss.BackgroundTransparency = 0.1
 	boss.BorderSizePixel = 0
 	UIKit.corner(boss, 12)
-	UIKit.stroke(boss, 3, Color3.fromRGB(30, 6, 12))
-	UIKit.gradient(boss, Color3.fromRGB(160, 140, 150))
+	UIKit.stroke(boss, 3, BLACK)
 	UIKit.icon(boss, "Boss", {
-		Name = "BossIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(38, 38),
+		Name = "BossIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(34, 34),
 	})
-	local bossName = UIKit.label(boss, {
-		Name = "BossName", Position = UDim2.new(0, 46, 0, 2), Size = UDim2.new(1, -54, 0, 18),
+	local bossName = blackStroke(UIKit.label(boss, {
+		Name = "BossName", Position = UDim2.new(0, 42, 0, 2), Size = UDim2.new(1, -50, 0, 16),
 		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 170, 170), Max = 16,
-	})
-	local bossBack, bossFill = UIKit.bar(boss, {
-		Name = "BarBack", Position = UDim2.new(0, 46, 0, 22), Size = UDim2.new(1, -54, 0, 16),
+	}), 1.5)
+	local _, bossFill = UIKit.bar(boss, {
+		Name = "BarBack", Position = UDim2.new(0, 42, 0, 20), Size = UDim2.new(1, -50, 0, 14),
 	}, Color3.fromRGB(235, 60, 70))
 	boss.Visible = false
 
-	---------------------------------------------------------------- logic
-	local function num(name)
-		return tonumber(runState:GetAttribute(name)) or 0
+	---------------------------------------------------------------- TOP-CENTRE: lobby pills
+	local P = HUD.Pills
+	local pillsW = #P.List * P.Width + (#P.List - 1) * P.Gap
+	local pills = UIKit.new("Frame", {
+		Name = "LobbyPills", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, P.Y),
+		Size = UDim2.fromOffset(pillsW, P.Height), BackgroundTransparency = 1, Visible = false,
+	}, gui)
+	UIKit.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, P.Gap), SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, pills)
+	local pillScale = UIKit.new("UIScale", { Name = "HudScale" }, pills)
+
+	-- client-only path guide (beam from the character to a lobby spot)
+	local guide = nil
+	local function clearGuide()
+		if guide then
+			for _, o in ipairs(guide.Objects) do o:Destroy() end
+			guide = nil
+		end
+	end
+	local function showGuide(targetName, text)
+		clearGuide()
+		local lobby = workspace:FindFirstChild("Lobby")
+		local target = lobby and lobby:FindFirstChild(targetName)
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not (target and hrp) then return end
+		local pos = target:IsA("Model") and target:GetPivot().Position or target.Position
+		local G = HUD.Guide
+		local anchor = Instance.new("Part")
+		anchor.Name = "HudGuideTarget"
+		anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
+		anchor.Transparency = 1
+		anchor.Size = Vector3.new(1, 1, 1)
+		anchor.Position = pos + Vector3.new(0, 6, 0)
+		anchor.Parent = workspace
+		local a1 = Instance.new("Attachment", anchor)
+		local a0 = Instance.new("Attachment")
+		a0.Name = "HudGuide"
+		a0.Position = Vector3.new(0, -2, 0)
+		a0.Parent = hrp
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = a0, a1
+		beam.Color = ColorSequence.new(G.Color)
+		beam.Width0, beam.Width1 = G.Width, G.Width
+		beam.FaceCamera = true
+		beam.LightEmission = 1
+		beam.CurveSize0, beam.CurveSize1 = 6, -6
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(0.2, 0.2), NumberSequenceKeypoint.new(1, 0.1) })
+		beam.Parent = anchor
+		local bb = Instance.new("BillboardGui")
+		bb.Size = UDim2.fromOffset(200, 50)
+		bb.AlwaysOnTop = true
+		bb.StudsOffset = Vector3.new(0, 4, 0)
+		bb.Parent = anchor
+		blackStroke(UIKit.label(bb, { Text = text .. "  \u{2193}", Size = UDim2.fromScale(1, 1), TextColor3 = G.Color, Max = 30 }), 2.5)
+		local my = { Objects = { anchor, a0 }, Until = os.clock() + G.Seconds, Pos = pos }
+		guide = my
 	end
 
+	local busyPad = false
+	for i, d in ipairs(P.List) do
+		local b = UIKit.new("TextButton", {
+			Name = "Pill_" .. d.Name, Text = "", AutoButtonColor = false, BackgroundColor3 = d.Color, BorderSizePixel = 0,
+			Size = UDim2.fromOffset(P.Width, P.Height), LayoutOrder = i,
+		}, pills)
+		UIKit.corner(b, 10)
+		UIKit.stroke(b, 3, BLACK)
+		UIKit.gradient(b, Color3.fromRGB(175, 175, 190))
+		local gl = UIKit.new("Frame", {
+			BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.6, BorderSizePixel = 0, Position = UDim2.fromOffset(3, 3),
+			Size = UDim2.new(1, -6, 0.42, 0), Active = false,
+		}, b)
+		UIKit.corner(gl, 8)
+		UIKit.icon(b, d.Icon, {
+			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = UDim2.fromOffset(P.Height - 8, P.Height - 8), ZIndex = 2,
+		})
+		blackStroke(UIKit.label(b, {
+			Text = d.Text, Position = UDim2.new(0, P.Height - 2, 0, 4), Size = UDim2.new(1, -P.Height - 4, 1, -8), Max = 26, ZIndex = 3,
+		}), 2.5)
+		UIKit.pressFx(b)
+		if d.Tip then UIKit.tooltip(b, d.Tip) end
+		b.Activated:Connect(function()
+			if d.Action == "Panel" then
+				openPanel(d.Panel, true)
+			elseif d.Action == "Guide" then
+				showGuide(d.Target, d.Text)
+			elseif d.Action == "GoToPad" then
+				if busyPad then return end
+				busyPad = true
+				task.spawn(function()
+					local hw = math.clamp(tonumber(player:GetAttribute("HighestUnlockedWorld")) or 1, 1, #Worlds.List)
+					local w = Worlds.List[hw]
+					while w and not w.Enabled and hw > 1 do hw -= 1; w = Worlds.List[hw] end
+					local remote = ReplicatedStorage:WaitForChild("Remotes"):FindFirstChild("LobbyRequest")
+					if remote and w then
+						local okCall, ok, msg = pcall(remote.InvokeServer, remote, "GoToPad", w.Id)
+						if okCall and msg then toast(msg, ok and "success" or "error") end
+					end
+					busyPad = false
+				end)
+			end
+		end)
+	end
+
+	---------------------------------------------------------------- TOP-RIGHT: Claim pill + gear
+	local TR = HUD.TopRight
+	local trW = TR.ClaimWidth + TR.Gap + TR.Gear
+	local topRight = UIKit.new("Frame", {
+		Name = "TopRight", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -TR.Margin, 0, TR.Y),
+		Size = UDim2.fromOffset(trW, TR.Height), BackgroundTransparency = 1,
+	}, gui)
+	local trScale = UIKit.new("UIScale", { Name = "HudScale" }, topRight)
+	local claim = UIKit.new("TextButton", {
+		Name = "Claim", Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(TR.ClaimWidth, TR.Height),
+		BackgroundColor3 = DARK, BackgroundTransparency = 0.2, BorderSizePixel = 0,
+	}, topRight)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, claim)
+	UIKit.label(claim, {
+		Text = "\u{1F4C5}", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(TR.Height - 14, TR.Height - 14),
+		Max = 28, NoStroke = true,
+	})
+	UIKit.label(claim, {
+		Text = "Claim", Position = UDim2.new(0, TR.Height - 2, 0, 6), Size = UDim2.new(1, -TR.Height - 8, 1, -12), Max = 30, NoStroke = true,
+	})
+	local badge = UIKit.new("TextLabel", {
+		Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(TR.BadgeSize, TR.BadgeSize),
+		BackgroundColor3 = Color3.new(1, 1, 1), Text = "1", Font = UIKit.Font, TextScaled = true, TextColor3 = BLACK, Visible = false, ZIndex = 3,
+	}, claim)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
+	UIKit.stroke(badge, 2, BLACK)
+	UIKit.new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, badge)
+	UIKit.pressFx(claim)
+	UIKit.tooltip(claim, "Daily rewards and quest rewards")
+	claim.Activated:Connect(function()
+		local m = menu()
+		if not m then return end
+		local pc = player:GetAttribute("ProgressClaimable")
+		local questsWaiting = pc == true or (type(pc) == "number" and pc > 0)
+		if player:GetAttribute("DailyClaimable") ~= true and questsWaiting then
+			openPanel("Quests", true)
+		else
+			openPanel("Daily", true)
+		end
+	end)
+	local gear = UIKit.new("TextButton", {
+		Name = "Gear", Text = "\u{2699}\u{FE0F}", Font = UIKit.Font, TextScaled = true, TextColor3 = Color3.new(1, 1, 1),
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(TR.Gear, TR.Gear),
+		BackgroundColor3 = DARK, BackgroundTransparency = 0.2, AutoButtonColor = false, BorderSizePixel = 0,
+	}, topRight)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, gear)
+	UIKit.new("UIPadding", {
+		PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 9), PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9),
+	}, gear)
+	UIKit.pressFx(gear)
+	UIKit.tooltip(gear, "Settings")
+	gear.Activated:Connect(function() openPanel("Settings", true) end)
+
+	local lastCount = 0
+	local function refreshBadge()
+		local c = 0
+		if player:GetAttribute("DailyClaimable") == true then c += 1 end
+		local pc = player:GetAttribute("ProgressClaimable")
+		if type(pc) == "number" then c += math.max(0, math.floor(pc)) elseif pc == true then c += 1 end
+		badge.Visible = c > 0
+		badge.Text = c > 9 and "9+" or tostring(c)
+		if c > lastCount then UIKit.punch(badge, 1.6, 0.35) end
+		lastCount = c
+	end
+	player:GetAttributeChangedSignal("DailyClaimable"):Connect(refreshBadge)
+	player:GetAttributeChangedSignal("ProgressClaimable"):Connect(refreshBadge)
+	refreshBadge()
+
+	---------------------------------------------------------------- RIGHT: featured offer + Lucky Spin
+	local O, SB = HUD.Offer, HUD.SpinButton
+	local right = UIKit.new("Frame", {
+		Name = "RightColumn", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -HUD.Boosts.Margin, 0, O.Top),
+		Size = UDim2.fromOffset(O.Size + 24, 0), AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1,
+	}, gui)
+	local rightList = UIKit.new("UIListLayout", {
+		Padding = UDim.new(0, SB.Gap), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Top,
+	}, right)
+	local rightScale = UIKit.new("UIScale", { Name = "HudScale" }, right)
+	local spinners = {}
+
+	local function burstButton(name, size, order, rayColor)
+		local b = UIKit.new("TextButton", {
+			Name = name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(size + 24, size + 34),
+			LayoutOrder = order,
+		}, right)
+		local art = UIKit.new("Frame", {
+			Name = "Art", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0),
+			Size = UDim2.fromOffset(size, size), Active = false,
+		}, b)
+		local rays = rayBurst(art, size * 1.55, O.Rays, rayColor, 1)
+		table.insert(spinners, rays)
+		local icon = UIKit.new("ImageLabel", {
+			Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.82, 0.82), ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
+		}, art)
+		local pop = UIKit.new("UIScale", { Name = "Pop" }, art)
+		local title = blackStroke(UIKit.label(b, {
+			Name = "Title", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size - 14), Size = UDim2.new(1, 8, 0, 22),
+			Max = 20, ZIndex = 4,
+		}), 2.2)
+		local sub = blackStroke(UIKit.label(b, {
+			Name = "Sub", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + 8), Size = UDim2.new(1, 0, 0, 20),
+			Max = 18, TextColor3 = Color3.fromRGB(120, 240, 80), ZIndex = 4,
+		}), 2)
+		UIKit.pressFx(b)
+		return b, icon, pop, title, sub, art
+	end
+
+	-- featured offer
+	local offerBtn, offerIcon, offerPop, offerTitle, offerSub, offerArt = burstButton("FeaturedOffer", O.Size, 1, Color3.new(1, 1, 1))
+	local tag = blackStroke(UIKit.label(offerArt, {
+		Name = "Tag", Text = O.TagText, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.82, 0, 0.12, 0),
+		Size = UDim2.fromOffset(52, 30), TextColor3 = O.TagColor, Max = 28, ZIndex = 5, Rotation = 14,
+	}), 2.5)
+	local isStudio = function() return runState:GetAttribute("IsStudio") == true end
+	local offerIndex = 0
+	local current = nil
+	local function entryOf(it)
+		local map = it.Kind == "Pass" and Monetization.GamePasses or Monetization.Products
+		return map and map[it.Key]
+	end
+	local function validOffers()
+		local list = {}
+		for _, it in ipairs(O.Items) do
+			local e = entryOf(it)
+			if e and not (it.Kind == "Pass" and player:GetAttribute("Pass_" .. it.Key)) then table.insert(list, it) end
+		end
+		return list
+	end
+	local function showOffer(advance)
+		local list = validOffers()
+		if #list == 0 then offerBtn.Visible = false; current = nil; return end
+		offerBtn.Visible = true
+		if advance then offerIndex = offerIndex % #list + 1 else offerIndex = math.clamp(offerIndex, 1, #list) end
+		local it = list[offerIndex]
+		local e = entryOf(it)
+		current = it
+		offerIcon.Image = UIKit.iconImage(it.Icon)
+		offerTitle.Text = it.Label or e.Name
+		if e.Id and e.Id ~= 0 then
+			offerSub.Text = e.PriceLabel or "BUY"
+		elseif isStudio() then
+			offerSub.Text = "TEST"
+		else
+			offerSub.Text = e.PriceLabel or ""
+		end
+		offerPop.Scale = 0.6
+		TweenService:Create(offerPop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		tag.Rotation = 30
+		TweenService:Create(tag, TweenInfo.new(0.4, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 14 }):Play()
+	end
+	UIKit.tooltip(offerBtn, function()
+		local e = current and entryOf(current)
+		return e and (e.Name .. ": " .. tostring(e.Description or "")) or "Shop"
+	end)
+	offerBtn.Activated:Connect(function()
+		local it = current
+		local m = menu()
+		if not m then return end
+		if m.Open then m.Open("Shop") end
+		local ok, ShopPanel = pcall(require, script.Parent.ShopPanel)
+		if ok and it and type(ShopPanel.Focus) == "function" then
+			task.defer(function() pcall(ShopPanel.Focus, it.Kind, it.Key) end)
+		end
+	end)
+	player.AttributeChanged:Connect(function(name)
+		if string.sub(name, 1, 5) == "Pass_" then showOffer(false) end
+	end)
+	showOffer(true)
+
+	-- Lucky Spin
+	local spinBtn, spinIcon, spinPop, spinTitle, spinSub = burstButton("LuckySpin", SB.Size, 2, Color3.fromRGB(255, 230, 120))
+	spinIcon.Image = UIKit.iconImage("Spin")
+	spinTitle.Text = "Lucky Spin"
+	UIKit.tooltip(spinBtn, "Lucky Spin: one free spin every day")
+	spinBtn.Activated:Connect(function() openPanel("Spin", true) end)
+	local function refreshSpin()
+		local at = tonumber(player:GetAttribute("NextSpinAt"))
+		if not at then
+			spinSub.Text = ""
+			return
+		end
+		local left = at - workspace:GetServerTimeNow()
+		if left <= 0 then
+			spinSub.Text = SB.ReadyText
+			spinSub.TextColor3 = Color3.fromRGB(120, 240, 80)
+			spinPop.Scale = 1 + 0.06 * math.sin(os.clock() * 5)
+		else
+			spinSub.Text = hms(left)
+			spinSub.TextColor3 = Color3.fromRGB(240, 240, 250)
+			spinPop.Scale = 1
+		end
+	end
+
+	---------------------------------------------------------------- BOTTOM-RIGHT: active boosts
+	local BC = HUD.Boosts
+	local tray = UIKit.new("Frame", {
+		Name = "Boosts", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -BC.Margin, 1, -BC.Margin),
+		Size = UDim2.fromOffset(BC.Icon * 3 + BC.Gap * 2 + 20, BC.Icon + 20), BackgroundTransparency = 1,
+	}, gui)
+	UIKit.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, BC.Gap), SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom,
+	}, tray)
+	local trayScale = UIKit.new("UIScale", { Name = "HudScale" }, tray)
+	local function boostIcon(order, iconKey, tip)
+		local f = UIKit.new("Frame", {
+			Name = "Boost" .. order, BackgroundTransparency = 1, Size = UDim2.fromOffset(BC.Icon + 16, BC.Icon + 18), LayoutOrder = order, Visible = false,
+		}, tray)
+		local icon = UIKit.icon(f, iconKey, {
+			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(BC.Icon, BC.Icon),
+		})
+		local l = blackStroke(UIKit.label(f, {
+			AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.new(1, 12, 0, 18), Max = 16,
+		}), 1.8)
+		UIKit.tooltip(f, tip)
+		return f, l, icon
+	end
+	local potionF, potionL = boostIcon(1, "Potion", "Luck potion: 2x Luck while the timer runs")
+	local autoF, autoL = boostIcon(2, "Auto", "Auto Roll is rolling for you")
+	local chainF, chainL, chainIcon = boostIcon(3, "Chain", "Luck chain: multiplies the Luck of your next roll")
+	local potionEnd = 0
+	local function onBoost()
+		potionEnd = os.clock() + (tonumber(player:GetAttribute("Boost_Luck2x")) or 0)
+	end
+	player:GetAttributeChangedSignal("Boost_Luck2x"):Connect(onBoost)
+	onBoost()
+	local function refreshBoosts()
+		local pl = potionEnd - os.clock()
+		potionF.Visible = pl > 0
+		if pl > 0 then potionL.Text = mmss(pl) end
+		local al = (tonumber(player:GetAttribute("AutoRollUntil")) or 0) - workspace:GetServerTimeNow()
+		local autoOn = player:GetAttribute("AutoRollOn") == true
+		autoF.Visible = al > 0 or autoOn
+		if autoF.Visible then autoL.Text = al > 0 and mmss(al) or "ON" end
+		local chain = tonumber(player:GetAttribute("LuckChain")) or 1
+		chainF.Visible = chain > 1
+		if chain > 1 then
+			chainL.Text = "x" .. NumberFormat.Short(chain)
+			chainIcon.Image = UIKit.iconImage(chain >= 100 and "ChainHot" or "Chain")
+		end
+	end
+
+	---------------------------------------------------------------- layout
+	local function touchJump()
+		local tg = player.PlayerGui:FindFirstChild("TouchGui")
+		local jb = tg and tg:FindFirstChild("JumpButton", true)
+		if not (tg and tg.Enabled and jb and jb.Visible and jb.AbsoluteSize.X > 4) then return nil end
+		local p, sz = jb.AbsolutePosition, jb.AbsoluteSize
+		if not tg.IgnoreGuiInset and tg.ScreenInsets ~= Enum.ScreenInsets.None then
+			p = p + GuiService:GetGuiInset()
+		end
+		local vp = vpSize()
+		if p.Y < 0 or p.Y > vp.Y or p.X > vp.X then return nil end
+		return p, sz
+	end
+
+	local function layout()
+		local vp = vpSize()
+		local s = UIKit.hudScale(vp)
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		-- top row
+		trScale.Scale = s
+		topRight.Position = UDim2.new(1, -TR.Margin, 0, topRowY(TR.Height * s))
+		pillScale.Scale = math.min(s, (vp.X * 0.5) / pillsW)
+		pills.Position = UDim2.new(0.5, 0, 0, topRowY(P.Height * pillScale.Scale))
+		stackScale.Scale = math.min(s, (vp.X * 0.42) / WC.Width)
+		-- bottom-right boosts: above the jump button on touch
+		trayScale.Scale = s
+		local trayBottom = vp.Y - BC.Margin
+		local trayRight = BC.Margin
+		if touch then
+			local jp, js = touchJump()
+			if not jp then
+				local fb = math.min(vp.X, vp.Y) <= 500 and HUD.JumpFallback.Small or HUD.JumpFallback.Large
+				jp = Vector2.new(vp.X - fb.Right, vp.Y - fb.Bottom)
+				js = Vector2.new(fb.Size, fb.Size)
+			end
+			trayBottom = jp.Y - 6
+			trayRight = math.max(BC.Margin, vp.X - (jp.X + js.X))
+		end
+		tray.Position = UDim2.new(1, -trayRight, 0, trayBottom)
+		-- right column between the top row and the boosts: vertical if it fits, else side by side
+		local colTop = math.max(O.Top * s, (TR.Y + TR.Height) * s + 14)
+		local avail = (trayBottom - (BC.Icon + 18) * s - 8) - colTop
+		local vertH = (O.Size + 34) + SB.Gap + (SB.Size + 34)
+		local horizH = O.Size + 34
+		if vertH * s <= avail then
+			rightList.FillDirection = Enum.FillDirection.Vertical
+			rightScale.Scale = s
+		else
+			rightList.FillDirection = Enum.FillDirection.Horizontal
+			rightList.VerticalAlignment = Enum.VerticalAlignment.Top
+			rightScale.Scale = math.max(0.45, math.min(s, avail / horizH))
+		end
+		offerBtn.LayoutOrder = rightList.FillDirection == Enum.FillDirection.Horizontal and 2 or 1
+		spinBtn.LayoutOrder = rightList.FillDirection == Enum.FillDirection.Horizontal and 1 or 2
+		right.Position = UDim2.new(1, -BC.Margin, 0, colTop)
+	end
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function() task.delay(0.3, layout) end)
+	layout()
+	task.delay(2, layout) -- TouchGui appears after the character loads
+
+	---------------------------------------------------------------- run-state logic
 	local lastBossWave = false
 	local function refresh()
 		local state = runState:GetAttribute("State") or "Idle"
 		local lobby = runState:GetAttribute("Mode") == "Lobby" and state == "Idle"
 		local active = (state == "Intermission" or state == "Wave") and not lobby
+		local hidden = player:GetAttribute("HudHidden") == true
 		top.Visible = not lobby and (active or state == "GameOver" or state == "Cleared")
+		stack.Visible = not hidden
+		pills.Visible = lobby and not hidden
+		topRight.Visible = not hidden
+		right.Visible = not hidden
+		tray.Visible = not hidden
+		if not lobby then clearGuide() end
 
 		worldLabel.Text = tostring(runState:GetAttribute("WorldName") or "")
 		local wave = num("Wave")
@@ -161,7 +657,7 @@ function HUDController:Start()
 		bossTag.Visible = bossWave
 		waveIcon.Image = UIKit.iconImage(bossWave and "Boss" or "Wave")
 		waveLabel.TextColor3 = bossWave and Color3.fromRGB(255, 120, 120) or UIKit.White
-		topStroke.Color = bossWave and Color3.fromRGB(120, 10, 20) or UIKit.Stroke
+		topStroke.Color = bossWave and Color3.fromRGB(150, 10, 20) or BLACK
 		if bossWave and not lastBossWave then
 			local sc = waveRow:FindFirstChild("Pulse") or UIKit.new("UIScale", { Name = "Pulse" }, waveRow)
 			sc.Scale = 1.25
@@ -173,9 +669,8 @@ function HUDController:Start()
 		local f = math.clamp(hp / maxHp, 0, 1)
 		barFill.Size = UDim2.new(f, 0, 1, 0)
 		barFill.BackgroundColor3 = healthColor(f)
-		barText.Text = NumberFormat.Commas(math.ceil(hp)) .. " / " .. NumberFormat.Commas(maxHp)
-
-		enemies.Text = NumberFormat.Commas(num("EnemiesAlive")) .. " enemies"
+		barText.Text = NumberFormat.Short(math.ceil(hp)) .. " / " .. NumberFormat.Short(maxHp)
+		enemies.Text = NumberFormat.Short(num("EnemiesAlive"))
 		local night = runState:GetAttribute("IsNight") == true
 		sunIcon.Image = UIKit.iconImage(night and "Moon" or "Sun")
 
@@ -191,8 +686,7 @@ function HUDController:Start()
 	local function updateCountdown()
 		local at = num("NextWaveAt")
 		if runState:GetAttribute("State") == "Intermission" and at > 0 then
-			local left = math.max(0, math.ceil(at - workspace:GetServerTimeNow()))
-			countdown.Text = "Next wave " .. left .. "s"
+			countdown.Text = "Next wave " .. math.max(0, math.ceil(at - workspace:GetServerTimeNow())) .. "s"
 		else
 			countdown.Text = ""
 		end
@@ -201,17 +695,43 @@ function HUDController:Start()
 	for _, name in ipairs({ "Mode", "State", "Wave", "WorldName", "CoreHealth", "CoreMaxHealth", "EnemiesAlive", "IsNight", "BossName", "BossHealth", "BossMaxHealth" }) do
 		runState:GetAttributeChangedSignal(name):Connect(refresh)
 	end
-
+	player:GetAttributeChangedSignal("HudHidden"):Connect(refresh)
 	refresh()
-	local acc = 0
-	RunService.Heartbeat:Connect(function(dt)
+
+	local acc, offerAcc, layoutAcc = 0, 0, 0
+	RunService.RenderStepped:Connect(function(dt)
+		local rot = (os.clock() * O.RaySpeed) % 360
+		for i, r in ipairs(spinners) do
+			r.Rotation = i % 2 == 0 and -rot or rot
+		end
+		if guide then
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if os.clock() > guide.Until or not hrp or (hrp.Position - guide.Pos).Magnitude < HUD.Guide.ArriveDistance then
+				clearGuide()
+			end
+		end
 		acc += dt
+		offerAcc += dt
+		layoutAcc += dt
 		if acc >= 0.2 then
 			acc = 0
 			updateCountdown()
+			refreshBoosts()
+			refreshSpin()
+		end
+		if offerAcc >= O.CycleSeconds then
+			offerAcc = 0
+			showOffer(true)
+		end
+		if layoutAcc >= 3 then
+			layoutAcc = 0
+			layout()
 		end
 	end)
 	updateCountdown()
+	refreshBoosts()
+	refreshSpin()
 end
 
 return HUDController

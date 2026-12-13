@@ -64,7 +64,7 @@ function PotionController:Start()
 		btn.Visible = count() > 0
 		btn.Text = "x" .. count()
 		local left = endAt - os.clock()
-		timer.Visible = left > 0
+		timer.Visible = false -- the HUD boost tray (HUDController) shows the potion timer
 		if left > 0 then
 			local s = math.ceil(left)
 			timerText.Text = string.format("%s %d:%02d", potionName, s // 60, s % 60)

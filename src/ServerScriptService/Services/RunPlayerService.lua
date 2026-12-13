@@ -68,6 +68,7 @@ function RunPlayerService:Sync(player)
 	player:SetAttribute("InventoryMax", LuckService:InventorySlots(player))
 	player:SetAttribute("AutoRollUntil", s.AutoRollUntil)
 	player:SetAttribute("RevealSeconds", LuckService:RevealSeconds(player))
+	player:SetAttribute("WalkBonus", LuckService:WalkBonus(player)) -- upgrade tree Walkspeed (MovementService / SprintController)
 end
 
 function RunPlayerService:SendInventory(player)

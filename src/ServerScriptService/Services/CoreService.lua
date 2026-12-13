@@ -28,7 +28,32 @@ function CoreService:GetRadius(): number
 	return math.max(hitbox.Size.X, hitbox.Size.Z) / 2
 end
 
+-- Rebirth Stats "CoreHealth" (Data.RebirthStats): solo runs only (one player in the server).
+local function soloCoreMult()
+	local list = game:GetService("Players"):GetPlayers()
+	if #list ~= 1 then return 1 end
+	local ok, mult = pcall(function()
+		local d = require(script.Parent.DataService):GetData(list[1])
+		local lv = d and type(d.RebirthStats) == "table" and tonumber(d.RebirthStats.CoreHealth) or 0
+		return 1 + require(RS.Shared.Data.RebirthStats).Effect("CoreHealth", lv)
+	end)
+	return ok and mult or 1
+end
+
+-- Upgrade tree "Health" branch (Data.UpgradeTree): best bonus among the players (co-op presets give 0).
+local function upgradeCoreMult()
+	local bonus = 0
+	pcall(function()
+		local LuckService = require(script.Parent.LuckService)
+		for _, p in ipairs(game:GetService("Players"):GetPlayers()) do
+			bonus = math.max(bonus, LuckService:UpgradeValue(p, "CoreHealth"))
+		end
+	end)
+	return 1 + bonus
+end
+
 function CoreService:Reset(newMax: number)
+	newMax = math.floor(newMax * soloCoreMult() * upgradeCoreMult() + 0.5)
 	maxHealth = newMax
 	health = newMax
 	baseMax = newMax

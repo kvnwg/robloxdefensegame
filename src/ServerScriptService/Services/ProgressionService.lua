@@ -19,13 +19,13 @@ local Worlds = require(Data:WaitForChild("Worlds"))
 local Mutations = require(Data:WaitForChild("Mutations"))
 local Traits = require(Data:WaitForChild("Traits"))
 local IndexRewards = require(Data:WaitForChild("IndexRewards"))
+local RebirthStats = require(Data:WaitForChild("RebirthStats"))
 local ItemCatalog = require(RS.Shared:WaitForChild("Util"):WaitForChild("ItemCatalog"))
 
 local DataService = require(script.Parent.DataService)
 local LuckService = require(script.Parent.LuckService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
 local PlacementService = require(script.Parent.PlacementService)
-local WeaponService = require(script.Parent.WeaponService)
 local AugmentService = require(script.Parent.AugmentService)
 local Stats = require(script.Parent.Stats) -- quest / achievement progress (ProgressService)
 
@@ -44,10 +44,14 @@ function ProgressionService:Send(player)
 	local cps = {}
 	for worldKey, cp in pairs(d.Checkpoints) do cps[worldKey] = { Wave = cp.Wave } end
 	player:SetAttribute("Cash", d.Cash)
+	player:SetAttribute("WalkBonus", LuckService:WalkBonus(player)) -- upgrade tree Walkspeed (also set by RunPlayerService:Sync)
 	player:SetAttribute("HighestUnlockedWorld", d.HighestUnlockedWorld)
+	player:SetAttribute("RebirthPoints", d.RebirthPoints or 0) -- rail badge / stats button
+	player:SetAttribute("RebirthReady", d.RebirthReady == true)
 	Remotes.ProfileUpdate:FireClient(player, {
 		Cash = d.Cash, OwnedDice = d.OwnedDice, EquippedDie = d.EquippedDie, Upgrades = d.Upgrades,
-		Rebirths = d.Rebirths, RebirthReady = d.RebirthReady == true, HighestUnlockedWorld = d.HighestUnlockedWorld, HighestClearedWorld = d.HighestClearedWorld,
+		Rebirths = d.Rebirths, RebirthReady = d.RebirthReady == true,
+		RebirthPoints = d.RebirthPoints or 0, RebirthStats = d.RebirthStats or {}, HighestUnlockedWorld = d.HighestUnlockedWorld, HighestClearedWorld = d.HighestClearedWorld,
 		Index = d.Index, IndexLuckMult = d.IndexLuckMult or 1, Checkpoints = cps,
 		Stats = { HighestWave = d.Stats.HighestWave or 0, TotalRolls = d.Stats.TotalRolls or 0, RarestPullN = d.Stats.RarestPullN or 0, RarestPullId = d.Stats.RarestPullId or "" },
 	})
@@ -102,6 +106,7 @@ function ProgressionService:Shop(player, action, id)
 		if st == "Wave" or st == "Intermission" or st == "AugmentPick" then return false, "Finish your run first" end
 		d.RebirthReady = false
 		d.Rebirths = (d.Rebirths or 0) + 1
+		d.RebirthPoints = (d.RebirthPoints or 0) + RebirthStats.PointsPerRebirth -- kept through rebirths
 		d.Cash = 0
 		d.OwnedDice = { Wooden = true }
 		d.EquippedDie = "Wooden"
@@ -110,9 +115,39 @@ function ProgressionService:Shop(player, action, id)
 		DataService:SaveNow(player)
 		self:Send(player)
 		notify(player, ("Rebirth %d! Luck and Cash x%s"):format(d.Rebirths, tostring(1 + cfg.LuckPerRebirth * d.Rebirths)), "success")
-		return true
+		return true, "Rebirth successful!"
+	end
+	if action == "RebirthStatsReset" then
+		-- refunds every spent Rebirth Point (Data.RebirthStats.ResetCost Cash, 0 = free)
+		d.RebirthStats = type(d.RebirthStats) == "table" and d.RebirthStats or {}
+		local refund = 0
+		for _, s in ipairs(RebirthStats.List) do
+			local lv = math.max(0, math.floor(tonumber(d.RebirthStats[s.Id]) or 0))
+			for l = 1, lv do refund += RebirthStats.CostFor(s.Id, l) end
+		end
+		if refund <= 0 then return false, "Nothing to reset" end
+		local cost = RebirthStats.ResetCost or 0
+		if cost > 0 and d.Cash < cost then return false, "Not enough Cash" end
+		d.Cash -= cost
+		for _, s in ipairs(RebirthStats.List) do d.RebirthStats[s.Id] = 0 end
+		d.RebirthPoints = (d.RebirthPoints or 0) + refund
+		self:Send(player)
+		return true, ("Refunded %d point%s"):format(refund, refund == 1 and "" or "s")
 	end
 	if type(id) ~= "string" then return false, "Bad request" end
+	if action == "RebirthStat" then
+		local s = RebirthStats.ById[id]
+		if not s then return false, "Unknown stat" end
+		d.RebirthStats = type(d.RebirthStats) == "table" and d.RebirthStats or {}
+		local lv = math.max(0, math.floor(tonumber(d.RebirthStats[id]) or 0))
+		if lv >= s.MaxLevel then return false, "Max level" end
+		local cost = RebirthStats.CostFor(id, lv + 1)
+		if (d.RebirthPoints or 0) < cost then return false, "Not enough Rebirth Points" end
+		d.RebirthPoints -= cost
+		d.RebirthStats[id] = lv + 1
+		self:Send(player)
+		return true, ("%s %s"):format(s.Name, RebirthStats.EffectText(id, lv + 1))
+	end
 	if action == "BuyDie" then
 		local die = Dice.ById[id]
 		if not die then return false, "Unknown die" end
@@ -125,10 +160,10 @@ function ProgressionService:Shop(player, action, id)
 		if not d.OwnedDice[id] then return false, "You don't own that die" end
 		d.EquippedDie = id
 	elseif action == "BuyUpgrade" then
-		local node = UpgradeTree.ById[id]
-		if not node then return false, "Unknown upgrade" end
+		-- id = branch id: buys the next hex of that branch (Data.UpgradeTree)
+		local okBuy, why = UpgradeTree.CanBuy(d.Upgrades, id)
+		if not okBuy then return false, why end
 		local level = d.Upgrades[id] or 0
-		if level >= node.MaxLevel then return false, "Max level" end
 		local cost = UpgradeTree.CostFor(id, level + 1)
 		if d.Cash < cost then return false, "Not enough Cash" end
 		d.Cash -= cost
@@ -138,6 +173,24 @@ function ProgressionService:Shop(player, action, id)
 	end
 	self:Send(player)
 	return true, "Done"
+end
+
+-- One-time conversion of the old 50-level upgrade tree to hex counts (rounded down to the
+-- hex count with the same or a smaller total). data.UpgradeTreeVersion marks it done.
+function ProgressionService:MigrateUpgrades(player)
+	local d = DataService:GetData(player)
+	if not d then return end
+	d.Upgrades = type(d.Upgrades) == "table" and d.Upgrades or {}
+	if (tonumber(d.UpgradeTreeVersion) or 0) < UpgradeTree.Version then
+		for _, b in ipairs(UpgradeTree.List) do
+			local old = tonumber(d.Upgrades[b.Id]) or 0
+			d.Upgrades[b.Id] = b.Legacy and UpgradeTree.HexesFromLegacy(b.Id, old) or 0
+		end
+		d.UpgradeTreeVersion = UpgradeTree.Version
+	end
+	for _, b in ipairs(UpgradeTree.List) do
+		d.Upgrades[b.Id] = math.clamp(math.floor(tonumber(d.Upgrades[b.Id]) or 0), 0, #b.Hexes)
+	end
 end
 
 -- Index -----------------------------------------------------------------------------------
@@ -192,7 +245,7 @@ function ProgressionService:SaveCheckpoint(player, wave: number)
 	end
 	d.Checkpoints[worldKey()] = {
 		Wave = wave, Coins = math.floor(st.Coins), Inventory = inv,
-		Placed = PlacementService:Serialize(player), Weapons = WeaponService:Serialize(player),
+		Placed = PlacementService:Serialize(player),
 		Augments = AugmentService:Serialize(player),
 		SavedAt = os.time(),
 	}
@@ -212,9 +265,11 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 	local st = RunPlayerService:Get(player)
 	if not cp or not st then return 0 end
 	st.Coins = cp.Coins or st.Coins
-	for _, e in ipairs(cp.Inventory or {}) do RunPlayerService:AddItem(player, table.clone(e)) end
+	for _, e in ipairs(cp.Inventory or {}) do
+		-- items that no longer exist (e.g. weapons in old checkpoints) are skipped; an old cp.Weapons field is ignored
+		if type(e) == "table" and ItemCatalog.Get(e.ItemId) then RunPlayerService:AddItem(player, table.clone(e)) end
+	end
 	PlacementService:Restore(player, cp.Placed or {})
-	WeaponService:Restore(player, cp.Weapons or {})
 	AugmentService:Restore(player, cp.Augments or {})
 	RunPlayerService:Sync(player)
 	lastPaidWave = cp.Wave
@@ -291,6 +346,7 @@ function ProgressionService:Init()
 	end)
 	Remotes.ProfileRequest.OnServerEvent:Connect(function(player) if RateLimit(player, "Profile", 1) then self:Send(player) end end)
 	local function onLoaded(player)
+		self:MigrateUpgrades(player)
 		self:CheckIndex(player)
 		self:Send(player)
 	end

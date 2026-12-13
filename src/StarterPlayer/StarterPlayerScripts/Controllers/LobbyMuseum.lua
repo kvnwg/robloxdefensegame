@@ -98,17 +98,6 @@ local function buildMini(folder, item, cf)
 			add(Vector3.new(2.2, 1.3, 0.5), CFrame.new(0, 0.65, 0), col)
 			add(Vector3.new(2.3, 0.2, 0.6), CFrame.new(0, 1.4, 0), dark)
 		end
-	else -- Weapon
-		if kind == "Ranged" then
-			add(Vector3.new(0.15, 0.4, 0.15), CFrame.new(0, 0.2, 0), dark, MAT.Metal)
-			add(Vector3.new(0.35, 0.5, 1.4), CFrame.new(0, 0.85, 0), col)
-			cylZ(0.2, 0.8, CFrame.new(0, 0.95, -1.05), dark, MAT.Metal)
-			add(Vector3.new(0.25, 0.55, 0.3), CFrame.new(0, 0.45, 0.4) * CFrame.Angles(math.rad(-15), 0, 0), dark)
-		else
-			add(Vector3.new(0.2, 0.6, 0.2), CFrame.new(0, 0.3, 0), dark, MAT.Wood)
-			add(Vector3.new(0.9, 0.15, 0.25), CFrame.new(0, 0.65, 0), dark, MAT.Metal)
-			add(Vector3.new(0.15, 1.7, 0.45), CFrame.new(0, 1.55, 0), col, MAT.Metal)
-		end
 	end
 	return out
 end
@@ -120,7 +109,7 @@ local function rowsByTier()
 		local t = Rarities.ById[item.Rarity]
 		if t then table.insert(rows[t.Order], item) end
 	end
-	local catOrder = { Turret = 1, Structure = 2, Weapon = 3 }
+	local catOrder = { Turret = 1, Structure = 2 }
 	for _, r in pairs(rows) do
 		table.sort(r, function(a, b)
 			local ca, cb = catOrder[a.Category] or 9, catOrder[b.Category] or 9

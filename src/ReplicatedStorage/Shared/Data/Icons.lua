@@ -58,7 +58,6 @@ local Icons = {
 	Mutation = img(137396896528609), -- void gem
 	Turret = img(84102231281632), -- star shield
 	Structure = img(74791436740003),
-	Weapon = img(78388020726346),
 	Damage = img(70790383196325),
 	FireRate = img(110607300446835), -- lightning
 	Range = img(140225791016280),

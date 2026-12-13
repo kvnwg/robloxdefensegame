@@ -17,7 +17,6 @@ local EnemyService = require(script.Parent.EnemyService)
 local DayNightService = require(script.Parent.DayNightService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
 local PlacementService = require(script.Parent.PlacementService)
-local WeaponService = require(script.Parent.WeaponService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local AugmentService = require(script.Parent.AugmentService)
 local coreRevivesUsed = 0
@@ -209,7 +208,6 @@ function RunManager:StartRun(opts)
 	set("Players", playerCount)
 	set("IsCoop", playerCount >= 2)
 	PlacementService:ClearAll()
-	WeaponService:ClearAll()
 	AugmentService:Reset()
 	require(script.Parent.RunUpgradeService):Reset()
 	coreRevivesUsed = 0
@@ -236,7 +234,6 @@ function RunManager:StopToIdle()
 	require(script.Parent.WeatherService):Stop()
 	EnemyService:ClearAll()
 	PlacementService:ClearAll()
-	WeaponService:ClearAll()
 	AugmentService:Reset()
 	RunPlayerService:ResetAll()
 	local map = workspace:FindFirstChild("Map")
@@ -314,6 +311,16 @@ local DEBUG = {
 				d.HighestClearedWorld = math.max(d.HighestClearedWorld or 0, #Worlds.List) -- lets Rebirth be tested
 				d.RebirthReady = true
 				d.Cash += 100000
+				ProgressionService:Send(p)
+			end
+		end
+	end,
+	-- +5 Rebirth Points (testing Rebirth Stats)
+	GiveRebirthPoints = function(n)
+		for _, p in ipairs(Players:GetPlayers()) do
+			local d = DataService:GetData(p)
+			if d then
+				d.RebirthPoints = (d.RebirthPoints or 0) + math.clamp(math.floor(tonumber(n) or 5), 1, 100)
 				ProgressionService:Send(p)
 			end
 		end

@@ -131,4 +131,126 @@ UI.PhotoMode = {
 	},
 }
 
+-- Item Index panel (Controllers.IndexPanel, reference pass): blue-header window with a 4-column grid of
+-- live 3D item tiles that sway and bob, mutation tabs on the left, filter buttons on the right.
+UI.Index = {
+	PanelWidth = 520, PanelHeight = 410, -- px before fit scaling
+	HeaderHeight = 48,
+	Columns = 4,
+	TileGap = 8,
+	Padding = 10,
+	SectionHeaderHeight = 26,
+	TileBorder = 4, -- rarity border thickness (px)
+	TileColor = Color3.fromRGB(30, 32, 48),
+	PanelColor = Color3.fromRGB(22, 23, 36),
+	HeaderColor = Color3.fromRGB(56, 140, 255),
+	CloseColor = Color3.fromRGB(232, 64, 64),
+	SideGap = 10, -- between the panel and the tab / filter columns
+	TabWidth = 112, TabHeight = 40, TabGap = 8,
+	NoneTabColor = Color3.fromRGB(205, 205, 215),
+	FilterSize = 54, FilterGap = 8,
+	MinScale = 0.6, MaxScale = 1,
+	ScreenFill = 0.94, -- fraction of the screen the whole layout may use
+	StackBelowAspect = 1.25, -- viewport width/height below this: tabs + filters go above the panel
+	-- 3D tile animation (one shared RenderStepped loop, visible tiles only)
+	BaseYaw = 28, Pitch = 16, -- degrees: 3/4 view from slightly above
+	SwayDegrees = 15, SwaySpeed = 0.55, -- radians/s of the sway sine
+	BobFraction = 0.035, BobSpeed = 1.3, -- bob height as a fraction of the model size
+	BreatheFraction = 0.03, BreatheSpeed = 0.9, -- slow zoom in/out
+	Fov = 35, FitPadding = 0.9, -- camera distance factor on the sphere fit (lower = bigger model)
+	BuildsPerFrame = 2, -- lazy model builds per frame as tiles scroll into view
+	SilhouetteColor = Color3.fromRGB(10, 10, 18),
+	Ambient = Color3.fromRGB(150, 150, 165),
+	LightDirection = Vector3.new(-1, -1.6, -0.8),
+	MutationTint = 0.28, -- tile background lerp toward the mutation color
+	SelectedScale = 1.08,
+	TooltipWidth = 230,
+	TooltipSlide = 18, TooltipSeconds = 0.16,
+}
+
+-- Reference-pass HUD (HUDController, ProgressMenuController, DailyPanel, SettingsPanel). Sizes are px at
+-- hudScale 1 (UIKit.hudScale scales them down on phones).
+local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
+UI.Hud = {
+	-- bottom-left Cash block (moves to the top-left above the left tiles on touch, clear of the thumbstick)
+	Cash = {
+		TextSize = 50, Color = rgb(124, 242, 70), Stroke = rgb(16, 46, 8), StrokeThickness = 3.5,
+		SubSize = 18, SubColor = rgb(255, 255, 255), Width = 260, Height = 58, SubHeight = 22,
+		CoinsColor = rgb(255, 214, 70), -- run Coins line (only when the roll bar shows no Coin chip)
+	},
+	-- left column of glossy tiles
+	Tiles = {
+		Size = 66, Gap = 8, Columns = 2, TouchColumns = 3,
+		CenterY = 0.46, -- PC: rail centred at this height
+		ShineEvery = { 4, 7 }, ShineSeconds = 0.7, -- idle shine sweep (random gap per tile)
+		BounceScale = 1.28, BounceSeconds = 0.45, -- when a red ! dot appears
+		Colors = { -- top / bottom gradient per tile
+			Shop = { rgb(255, 120, 196), rgb(150, 70, 255) },
+			Rebirth = { rgb(255, 110, 110), rgb(196, 30, 60) },
+			Index = { rgb(110, 190, 255), rgb(40, 90, 230) },
+			Dice = { rgb(255, 220, 90), rgb(240, 140, 30) },
+			Upgrades = { rgb(130, 240, 110), rgb(40, 160, 60) },
+			Quests = { rgb(120, 240, 230), rgb(30, 150, 170) },
+			Spin = { rgb(220, 150, 255), rgb(120, 60, 220) },
+		},
+	},
+	-- top-right Claim pill + gear (in the top-bar row)
+	TopRight = { ClaimWidth = 150, Height = 46, Gear = 46, Gap = 8, Margin = 10, Y = 8, BadgeSize = 24 },
+	-- top-centre lobby pills
+	Pills = {
+		Height = 44, Width = 118, Gap = 8, Y = 8,
+		List = {
+			{ Name = "Pads", Text = "Pads", Icon = "Crown", Color = rgb(255, 196, 40), Action = "GoToPad",
+				Tip = "Jump onto a free party pad" },
+			{ Name = "Dice", Text = "Dice", Icon = "Dice", Color = rgb(170, 110, 255), Action = "Guide", Target = "DiceShop",
+				Tip = "Show the way to the Dice Shop" },
+			{ Name = "Index", Text = "Index", Icon = "Index", Color = rgb(70, 160, 255), Action = "Guide", Target = "Museum",
+				Tip = "Show the way to the Index museum" },
+			{ Name = "Shop", Text = "Shop", Icon = "Shop", Color = rgb(80, 210, 90), Action = "Panel", Panel = "Shop",
+				Tip = "Game passes and items" },
+		},
+	},
+	-- path guide shown by the Dice / Index pills (client-only beam)
+	Guide = { Seconds = 15, ArriveDistance = 16, Color = rgb(255, 230, 90), Width = 1.2 },
+	-- top-centre wave card (runs)
+	WaveCard = { Width = 340, Height = 78, BossHeight = 40, Y = 6 },
+	-- right side: featured offer + Lucky Spin buttons with spinning ray bursts
+	Offer = {
+		Size = 92, CycleSeconds = 4, RaySpeed = 45, Rays = 9, Top = 70,
+		TagText = "OP!", TagColor = rgb(240, 40, 50),
+		-- rotation through Data.Monetization (Kind = Pass | Product); owned passes are skipped
+		Items = {
+			{ Kind = "Product", Key = "LuckPotion", Icon = "Potion", Label = "2x Luck" },
+			{ Kind = "Pass", Key = "DoubleCash", Icon = "Cash", Label = "2x Cash" },
+			{ Kind = "Pass", Key = "AutoRoll", Icon = "Auto", Label = "Auto Roll" },
+			{ Kind = "Pass", Key = "QuickRoll", Icon = "FireRate", Label = "Quick Roll" },
+			{ Kind = "Pass", Key = "ExtraSlots", Icon = "Bag", Label = "+20 Slots" },
+			{ Kind = "Product", Key = "TraitRerolls5", Icon = "Reroll", Label = "Rerolls" },
+		},
+	},
+	SpinButton = { Size = 80, Gap = 26, ReadyText = "SPIN!" },
+	-- bottom-right active boosts (above the jump button on touch)
+	Boosts = { Icon = 44, Gap = 8, Margin = 12 },
+	-- touch jump button fallback geometry when TouchGui can't be read (px from the bottom-right corner)
+	JumpFallback = { Small = { Size = 70, Right = 95, Bottom = 90 }, Large = { Size = 120, Right = 170, Bottom = 210 } },
+}
+
+-- Daily Rewards panel (DailyPanel)
+UI.Daily = {
+	Width = 520, Height = 300, HeaderHeight = 46, Tile = 96, TileGap = 8, BigWidth = 138,
+	HeaderColor = rgb(214, 30, 40), PanelColor = rgb(28, 28, 34), TileColor = rgb(18, 18, 24),
+	FutureColors = { rgb(70, 120, 255), rgb(150, 70, 240), rgb(70, 120, 255), rgb(150, 70, 240), rgb(70, 120, 255), rgb(150, 70, 240) },
+	BigColor = rgb(230, 120, 255), TodayColor = rgb(255, 200, 40), ReadyColor = rgb(120, 230, 60),
+	ShimmerSpeed = 160, PulseScale = 0.04, PulseSpeed = 4,
+	BurstCount = 16, BurstRadius = { 70, 150 }, BurstSeconds = 0.7,
+}
+
+-- Settings panel (SettingsPanel)
+UI.Settings = {
+	Width = 440, Height = 380, HeaderHeight = 46, RowHeight = 54, RowGap = 6,
+	HeaderColor = rgb(170, 170, 178), PanelColor = rgb(30, 30, 34), RowColor = rgb(42, 42, 48),
+	OnColor = rgb(80, 220, 70), OffColor = rgb(235, 60, 60), SliderColor = rgb(250, 230, 110),
+	ToggleWidth = 112, ToggleHeight = 40, SlideSeconds = 0.15,
+}
+
 return UI

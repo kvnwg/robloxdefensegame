@@ -132,7 +132,7 @@ function OddsController:Start()
 			UIKit.corner(row, 8)
 			local rst = UIKit.new("UIStroke", { Thickness = 1.5, Color = color:Lerp(UIKit.Dark, 0.4), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, row)
 			UIKit.rarityFrame(row, it.Rarity, { Stroke = rst })
-			UIKit.icon(row, it.Category == "Turret" and "Turret" or (it.Category == "Weapon" and "Weapon" or "Structure"), {
+			UIKit.icon(row, it.Category == "Turret" and "Turret" or "Structure", {
 				AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(24, 24),
 			})
 			UIKit.label(row, {

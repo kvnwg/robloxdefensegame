@@ -6,7 +6,6 @@
 return {
 	{ Id = "Turrets",     Name = "All common-pool turrets",    Kind = "Category", Category = "Turret",    LuckBonus = 0.10 },
 	{ Id = "Structures",  Name = "All common-pool structures", Kind = "Category", Category = "Structure", LuckBonus = 0.10 },
-	{ Id = "Weapons",     Name = "All common-pool weapons",    Kind = "Category", Category = "Weapon",    LuckBonus = 0.10 },
 	{ Id = "Mutations",   Name = "Every mutation",             Kind = "Mutations",                        LuckBonus = 0.15 },
 	{ Id = "Traits",      Name = "Every trait",                Kind = "Traits",                           LuckBonus = 0.10 },
 	{ Id = "World1",      Name = "Grasslands exclusives",      Kind = "WorldExclusives", World = 1,       LuckBonus = 0.05 },

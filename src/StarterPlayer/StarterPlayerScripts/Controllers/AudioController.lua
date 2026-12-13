@@ -889,8 +889,6 @@ function AudioController:Start()
 		if first then
 			if (tonumber(splash) or 0) > 0 and projectile ~= "Mine" then
 				AudioController.PlayAt("Explosion", first)
-			elseif projectile == "Slash" then
-				AudioController.PlayAt("EnemyHit", first)
 			end
 		end
 	end)

@@ -8,6 +8,7 @@ local Dice = require(Data:WaitForChild("Dice"))
 local UpgradeTree = require(Data:WaitForChild("UpgradeTree"))
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Worlds = require(Data:WaitForChild("Worlds"))
+local RebirthStats = require(Data:WaitForChild("RebirthStats"))
 
 local DataService = require(script.Parent.DataService)
 
@@ -24,19 +25,34 @@ local function world()
 	return Worlds.List[order] or Worlds.List[1]
 end
 
--- Upgrade level, from the profile (solo) or the world's co-op preset.
+-- Rebirth Stats effect (Data.RebirthStats): PerLevel * level from data.RebirthStats; 0 in co-op (D5).
+function LuckService:RebirthStat(player, statId: string): number
+	if isCoop() then return 0 end
+	local data = DataService:GetData(player)
+	local lv = data and type(data.RebirthStats) == "table" and tonumber(data.RebirthStats[statId]) or 0
+	return RebirthStats.Effect(statId, lv)
+end
+
+-- Hexes owned in an upgrade tree branch, from the profile (solo) or the world's co-op preset
+-- (CoopPreset.UpgradeLevels is written in old 50-level-tree levels; converted with HexesFromLegacy).
 function LuckService:UpgradeLevel(player, nodeId: string): number
 	if isCoop() then
 		local preset = world().CoopPreset
-		return preset and preset.UpgradeLevels and preset.UpgradeLevels[nodeId] or 0
+		local old = preset and preset.UpgradeLevels and preset.UpgradeLevels[nodeId] or 0
+		return UpgradeTree.HexesFromLegacy(nodeId, old)
 	end
+	if typeof(player) ~= "Instance" then return 0 end
 	local data = DataService:GetData(player)
-	return data and data.Upgrades[nodeId] or 0
+	return data and data.Upgrades and data.Upgrades[nodeId] or 0
+end
+
+-- Branch total (e.g. 0.6 = +60%) for a player. Solo only; co-op uses the preset (0 for new branches).
+function LuckService:UpgradeValue(player, nodeId: string): number
+	return UpgradeTree.Total(nodeId, self:UpgradeLevel(player, nodeId))
 end
 
 local function upgradeValue(player, nodeId)
-	local node = UpgradeTree.ById[nodeId]
-	return node and node.PerLevel * LuckService:UpgradeLevel(player, nodeId) or 0
+	return LuckService:UpgradeValue(player, nodeId)
 end
 
 -- Luck before the roll chain. runMult = run-only bonuses (augments, run upgrades).
@@ -53,6 +69,7 @@ function LuckService:GetLuck(player, runMult: number?): number
 	luck *= 1 + upgradeValue(player, "Luck")
 	luck *= 1 + GameConfig.Rebirth.LuckPerRebirth * (data.Rebirths or 0)
 	luck *= data.IndexLuckMult or 1                 -- Phase 6 Index rewards
+	luck *= 1 + self:RebirthStat(player, "Luck")      -- Rebirth Stats
 	if (data.Boosts.Luck2x or 0) > 0 then luck *= 2 end -- potions
 	return luck * runMult
 end
@@ -60,21 +77,22 @@ end
 -- Seconds per roll (reveal pacing and min time between rolls).
 function LuckService:RevealSeconds(player): number
 	local node = UpgradeTree.ById.RollSpeed
-	local mult = math.max(node.MinMultiplier or 0.3, 1 - node.PerLevel * self:UpgradeLevel(player, "RollSpeed"))
+	local mult = math.max(node.MinMultiplier or 0.3, 1 - upgradeValue(player, "RollSpeed"))
 	local data = DataService:GetData(player)
 	if data and data.OwnedPasses and data.OwnedPasses.QuickRoll then mult *= 0.5 end -- Quick Roll pass (stacks)
 	return GameConfig.Reveal.BaseSeconds * mult
 end
 
 function LuckService:InventorySlots(player): number
-	local slots = GameConfig.Run.BaseInventorySlots + 5 * self:UpgradeLevel(player, "Storage")
+	local slots = GameConfig.Run.BaseInventorySlots + upgradeValue(player, "Storage")
 	local data = DataService:GetData(player)
 	local pass = data and data.OwnedPasses and data.OwnedPasses.ExtraSlots and 20 or 0 -- +20 Slots pass
 	return slots + pass
 end
 
 function LuckService:StartingCoins(player): number
-	return GameConfig.Run.StartingCoins + 100 * self:UpgradeLevel(player, "StartingCoins")
+	return GameConfig.Run.StartingCoins + upgradeValue(player, "StartingCoins")
+		+ math.floor(self:RebirthStat(player, "StartingCoins"))
 end
 
 -- Cash earned multiplier: Money upgrade x rebirths x 2x Cash pass (solo); co-op uses the preset Money level only.
@@ -84,8 +102,14 @@ function LuckService:CashMultiplier(player): number
 	local data = DataService:GetData(player)
 	if not data then return mult end
 	mult *= 1 + GameConfig.Rebirth.CashPerRebirth * (data.Rebirths or 0)
+	mult *= 1 + self:RebirthStat(player, "Cash") -- Rebirth Stats
 	if data.OwnedPasses and data.OwnedPasses.DoubleCash then mult *= 2 end -- Phase 18
 	return mult
+end
+
+-- Extra walk / sprint speed in studs per second (WalkSpeed branch). Clients read the WalkBonus attribute.
+function LuckService:WalkBonus(player): number
+	return upgradeValue(player, "WalkSpeed")
 end
 
 return LuckService

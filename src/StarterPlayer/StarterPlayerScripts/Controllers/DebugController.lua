@@ -21,6 +21,7 @@ function DebugController:Start()
 		["Luck x1M"] = { "LuckBoost", 1e6 },
 		["Give meta"] = { "GiveMeta" },
 		["Unlock worlds"] = { "UnlockWorlds" },
+		["+5 rebirth pts"] = { "GiveRebirthPoints", 5 },
 	}
 	for label, args in pairs(actions) do
 		local b = list:WaitForChild("Btn_" .. label)
