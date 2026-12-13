@@ -1,0 +1,282 @@
+-- PlacementService: places, tracks, damages and removes the turrets and structures players
+-- put down. The server re-checks everything with PlacementRules (shared with the client
+-- preview). D4: one turret of each type per player; walls and rooms have no per-type limit.
+-- Placed items leave the inventory and come back when picked up; destroyed items are lost.
+-- Also tells EnemyService which structures enemies should attack (blocking or attracting).
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+
+local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
+local GameConfig = require(Data:WaitForChild("GameConfig"))
+local Util = RS.Shared:WaitForChild("Util")
+local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
+local ItemModels = require(Util:WaitForChild("ItemModels"))
+local ItemStats = require(Util:WaitForChild("ItemStats"))
+local PlacementRules = require(Util:WaitForChild("PlacementRules"))
+
+local EnemyService = require(script.Parent.EnemyService)
+local RunPlayerService = require(script.Parent.RunPlayerService)
+
+local RunState = RS:WaitForChild("RunState")
+local Remotes = RS:WaitForChild("Remotes")
+local P = GameConfig.Placement
+
+local PlacementService = {}
+-- Plain callback lists (BindableEvents would copy the obj tables, which are cyclic).
+local addedListeners, removedListeners = {}, {}
+function PlacementService:OnAdded(fn) table.insert(addedListeners, fn) end
+function PlacementService:OnRemoved(fn) table.insert(removedListeners, fn) end
+local function emit(list, obj)
+	for _, fn in ipairs(list) do task.spawn(fn, obj) end
+end
+
+local placed = {} -- [id] = obj
+local folder
+
+local function notify(player, text, kind)
+	if player and player.Parent then Remotes.Notify:FireClient(player, text, kind or "info") end
+end
+
+local function runActive()
+	local st = RunState:GetAttribute("State")
+	return st == "Intermission" or st == "Wave"
+end
+
+function PlacementService:GetAll() return placed end
+function PlacementService:Get(id) return placed[id] end
+
+function PlacementService:CountFor(player)
+	local n = 0
+	for _, o in pairs(placed) do if o.Owner == player then n += 1 end end
+	return n
+end
+
+local function addFoundation(model, result)
+	if result.FoundationHeight <= 0.2 then return end
+	local h = result.Top - result.MinGround + 1
+	local f = Instance.new("Part")
+	f.Name = "Foundation"
+	f.Anchored = true
+	f.Material = P.FoundationMaterial
+	f.Color = P.FoundationColor
+	f.Size = Vector3.new(result.Size.X, h, result.Size.Z)
+	f.CFrame = result.CFrame * CFrame.new(0, -result.Size.Y / 2 - h / 2, 0)
+	f.TopSurface = Enum.SurfaceType.Smooth
+	f.Parent = model
+end
+
+-- Returns ok, message.
+function PlacementService:Place(player, uid, spec)
+	if not runActive() then return false, "No run in progress" end
+	local st = RunPlayerService:Get(player)
+	if not st or type(uid) ~= "string" or type(spec) ~= "table" then return false, "Bad request" end
+	local entry
+	for _, e in ipairs(st.Inventory) do if e.Uid == uid then entry = e break end end
+	if not entry then return false, "Item not in your inventory" end
+	local item = ItemCatalog.Get(entry.ItemId)
+	if not item or (item.Category ~= "Turret" and item.Category ~= "Structure") then return false, "That item can't be placed" end
+	if self:CountFor(player) >= P.MaxPlacedPerPlayer then return false, "You have placed too many things" end
+	if item.Category == "Turret" then
+		for _, o in pairs(placed) do
+			if o.Owner == player and o.Item.Id == item.Id then
+				return false, "You already placed a " .. item.Name .. ". Pick it up first."
+			end
+		end
+	end
+
+	local result, reason, host
+	if spec.HostId ~= nil then
+		host = placed[spec.HostId]
+		if not host then return false, "That spot is gone" end
+		result, reason = PlacementRules.SlotPlacement(item, host.Model, spec.Slot)
+	else
+		local x, z, rot = tonumber(spec.X), tonumber(spec.Z), tonumber(spec.Rotation) or 0
+		if not x or not z then return false, "Bad position" end
+		result, reason = PlacementRules.GroundPlacement(item, x, z, rot % 360)
+	end
+	if not result then return false, reason end
+
+	local removed = RunPlayerService:RemoveItems(player, { uid })
+	if #removed == 0 then return false, "Item not in your inventory" end
+
+	local stats = ItemStats.Compute(item, entry.Mutation, entry.Trait)
+	local model = ItemModels.Build(item, entry.Mutation)
+	model:PivotTo(result.CFrame)
+	addFoundation(model, result)
+	local id = HttpService:GenerateGUID(false)
+	model.Name = item.Id
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	for k, v in pairs({
+		PlacedId = id, Owner = player.UserId, ItemId = item.Id, Category = item.Category,
+		Kind = item.Kind or "Turret", Health = stats.Health or 1, MaxHealth = stats.Health or 1,
+		Mutation = entry.Mutation or "", Trait = entry.Trait or "",
+	}) do model:SetAttribute(k, v) end
+
+	local obj = {
+		Id = id, Model = model, Item = item, Entry = entry, Owner = player, Stats = stats,
+		Health = stats.Health or 1, MaxHealth = stats.Health or 1,
+		Category = item.Category, Kind = item.Kind or "Turret",
+		CFrame = result.CFrame, Size = result.Size, Children = {},
+		Host = host, Slot = host and spec.Slot or nil,
+	}
+	-- Mounted turrets and mines never block enemies; everything else on the ground does.
+	obj.Blocker = host == nil and obj.Kind ~= "Mine"
+	obj.Attract = (stats.AttractRadius or 0) > 0 and stats.AttractRadius or nil
+	if host then
+		host.Children[id] = obj
+		host.Model:SetAttribute("Used_" .. spec.Slot, true)
+	end
+	model.Parent = folder
+	placed[id] = obj
+	emit(addedListeners, obj)
+	return true, "Placed " .. item.Name
+end
+
+-- Removes a placed object (and anything mounted on it). returnToOwner puts items back in the inventory.
+function PlacementService:Remove(obj, returnToOwner: boolean)
+	if not placed[obj.Id] then return end
+	for _, child in pairs(obj.Children) do self:Remove(child, returnToOwner) end
+	placed[obj.Id] = nil
+	if obj.Host then
+		obj.Host.Children[obj.Id] = nil
+		if obj.Host.Model.Parent then obj.Host.Model:SetAttribute("Used_" .. obj.Slot, nil) end
+	end
+	obj.Dead = true
+	obj.Model:Destroy()
+	if returnToOwner and obj.Owner and RunPlayerService:Get(obj.Owner) then
+		local e = obj.Entry
+		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue })
+	end
+	emit(removedListeners, obj)
+end
+
+local function countTree(obj)
+	local n = 1
+	for _, c in pairs(obj.Children) do n += countTree(c) end
+	return n
+end
+
+function PlacementService:Pickup(player, id)
+	local obj = type(id) == "string" and placed[id]
+	if not obj then return end
+	if obj.Owner ~= player then notify(player, "That isn't yours", "error") return end
+	local st = RunPlayerService:Get(player)
+	if not st then return end
+	local need = countTree(obj)
+	for _, c in pairs(obj.Children) do
+		if c.Owner ~= player then notify(player, "Someone else's turret is mounted on it", "error") return end
+	end
+	local free = player:GetAttribute("InventoryMax") - #st.Inventory
+	if free < need then notify(player, "Not enough inventory space", "error") return end
+	self:Remove(obj, true)
+	notify(player, "Picked up " .. obj.Item.Name, "success")
+end
+
+function PlacementService:Damage(obj, amount: number)
+	if obj.Dead or amount <= 0 then return end
+	obj.Health -= amount
+	if obj.Health <= 0 then
+		notify(obj.Owner, "Your " .. obj.Item.Name .. " was destroyed!", "error")
+		self:Remove(obj, false)
+		return
+	end
+	obj.Model:SetAttribute("Health", obj.Health)
+end
+
+function PlacementService:ClearAll()
+	for _, obj in pairs(placed) do
+		if not obj.Host then self:Remove(obj, false) end
+	end
+	for _, obj in pairs(placed) do self:Remove(obj, false) end
+end
+
+-- Flat distance from a point to the object's footprint rectangle, and the closest point on it.
+local function closest(obj, pos: Vector3)
+	local lp = obj.CFrame:PointToObjectSpace(Vector3.new(pos.X, obj.CFrame.Y, pos.Z))
+	local hx, hz = obj.Size.X / 2, obj.Size.Z / 2
+	local c = Vector3.new(math.clamp(lp.X, -hx, hx), 0, math.clamp(lp.Z, -hz, hz))
+	local wp = obj.CFrame:PointToWorldSpace(c)
+	return Vector3.new(wp.X, pos.Y, wp.Z)
+end
+
+local function distance(obj, pos)
+	local cp = closest(obj, pos)
+	return (Vector3.new(cp.X - pos.X, 0, cp.Z - pos.Z)).Magnitude
+end
+
+local provider = {
+	Find = function(state)
+		local g = state.Ground
+		local best, bestScore = nil, math.huge
+		for _, obj in pairs(placed) do
+			if obj.Blocker then
+				local d = distance(obj, g)
+				if d <= state.Radius + 0.75 then
+					if d < bestScore then best, bestScore = obj, d end
+				elseif obj.Attract and d <= obj.Attract then
+					if d < bestScore then best, bestScore = obj, d end
+				end
+			end
+		end
+		return best
+	end,
+	Distance = distance,
+	ClosestPoint = closest,
+	Damage = function(obj, amount) PlacementService:Damage(obj, amount) end,
+	Alive = function(obj) return not obj.Dead end,
+}
+
+function PlacementService:Init()
+	folder = workspace:FindFirstChild("Placed") or Instance.new("Folder")
+	folder.Name = "Placed"
+	folder:ClearAllChildren()
+	folder.Parent = workspace
+
+	-- spawn positions for the shared no-build check
+	for i, sp in ipairs(EnemyService:GetSpawns()) do
+		RunState:SetAttribute("SpawnPos" .. i, sp.Position)
+	end
+
+	EnemyService:SetTargetProvider(provider)
+
+	local last = {}
+	Remotes.PlaceRequest.OnServerInvoke = function(player, uid, spec)
+		local t = os.clock()
+		if last[player] and t - last[player] < 0.25 then return false, "Slow down" end
+		last[player] = t
+		local ok, a, b = pcall(self.Place, self, player, uid, spec)
+		if not ok then warn("[PlacementService] " .. tostring(a)) return false, "Couldn't place that" end
+		return a, b
+	end
+	Remotes.PickupRequest.OnServerEvent:Connect(function(player, id)
+		self:Pickup(player, id)
+	end)
+
+	-- regeneration (1 s tick)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, obj in pairs(placed) do
+				local regen = obj.Stats.Regen or 0
+				if regen > 0 and obj.Health < obj.MaxHealth then
+					obj.Health = math.min(obj.MaxHealth, obj.Health + regen)
+					obj.Model:SetAttribute("Health", obj.Health)
+				end
+			end
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		last[player] = nil
+		for _, obj in pairs(placed) do
+			if obj.Owner == player and not obj.Host then self:Remove(obj, false) end
+		end
+		for _, obj in pairs(placed) do
+			if obj.Owner == player then self:Remove(obj, false) end
+		end
+	end)
+end
+
+return PlacementService

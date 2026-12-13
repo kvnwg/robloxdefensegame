@@ -16,6 +16,7 @@ local CoreService = require(script.Parent.CoreService)
 local EnemyService = require(script.Parent.EnemyService)
 local DayNightService = require(script.Parent.DayNightService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
+local PlacementService = require(script.Parent.PlacementService)
 
 local RunState = RS:WaitForChild("RunState")
 local Remotes = RS:WaitForChild("Remotes")
@@ -159,6 +160,7 @@ function RunManager:StartRun()
 	set("Wave", 0)
 	set("Players", playerCount)
 	set("IsCoop", playerCount >= 2)
+	PlacementService:ClearAll()
 	RunPlayerService:ResetAll()
 	EnemyService:PrecomputePaths() -- yields ~1-2 s; players can already roll
 	print(("[RunManager] Run started: %s, %d player(s)"):format(world.Name, playerCount))
@@ -192,6 +194,26 @@ local DEBUG = {
 				st.LuckMult = (st.LuckMult == 1) and math.clamp(tonumber(mult) or 1e6, 1, 1e12) or 1
 				RunPlayerService:Sync(p)
 			end
+		end
+	end,
+	-- "Spawn1" -> 5 basic ground enemies at that gate (for testing structures and turrets)
+	SpawnAt = function(spawnName)
+		local part = type(spawnName) == "string" and workspace.Map.EnemySpawns:FindFirstChild(spawnName)
+		if not part then return end
+		local Enemies = require(game:GetService("ReplicatedStorage").Shared.Data.Enemies)
+		for _, e in ipairs(Enemies.List) do
+			if not e.Flying and not e.IsBoss then
+				for _ = 1, 5 do spawnEnemy(e, { part }) end
+				break
+			end
+		end
+	end,
+	GiveItem = function(itemId, mutation)
+		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
+		local item = type(itemId) == "string" and ItemCatalog.Get(itemId)
+		if not item then return end
+		for _, p in ipairs(Players:GetPlayers()) do
+			RunPlayerService:AddItem(p, { ItemId = item.Id, Mutation = type(mutation) == "string" and mutation or nil, Trait = "Sturdy", SellValue = 1 })
 		end
 	end,
 	AddCoins = function(amount)

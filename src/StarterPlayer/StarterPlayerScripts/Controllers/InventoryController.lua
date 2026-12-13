@@ -4,6 +4,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local UIKit = require(script.Parent.UIKit)
+local BuildController = require(script.Parent.BuildController)
+
+-- Inventory panel: tabs, item cards (tap to select for selling), sell buttons, and a PLACE button
+-- on turret/structure cards that closes the panel and starts build mode (BuildController).
 
 local InventoryController = {}
 
@@ -172,10 +176,21 @@ function InventoryController:Start()
 					Size = UDim2.new(1 / #tags, -8, 0, 18), Max = 14,
 				})
 			end
+			local placeable = it.Category == "Turret" or it.Category == "Structure"
 			UIKit.label(card, {
 				Text = "💰 " .. NumberFormat.Short(tonumber(e.SellValue) or 0), TextColor3 = UIKit.Yellow,
-				Position = UDim2.new(0, 6, 0, 68), Size = UDim2.new(1, -12, 0, 20), Max = 16,
+				Position = UDim2.new(0, 6, 0, 68), Size = UDim2.new(1, placeable and -70 or -12, 0, 20), Max = 16,
 			})
+			if placeable then
+				local placeBtn = UIKit.button(card, {
+					Name = "Place", Text = "PLACE", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),
+					Size = UDim2.new(0, 60, 0, 24), Max = 14, ZIndex = 3,
+				})
+				placeBtn.Activated:Connect(function()
+					gui.Enabled = false
+					BuildController.Begin(e)
+				end)
+			end
 			UIKit.label(card, {
 				Name = "Check", Text = "✔", TextColor3 = UIKit.Green, Visible = false,
 				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 2), Size = UDim2.new(0, 22, 0, 22), Max = 20,

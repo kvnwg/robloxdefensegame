@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
 
 local EnemyModels = require(script.Parent.EnemyModels)
+local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("GameConfig"))
 local CoreService = require(script.Parent.CoreService)
 
 local RunState = RS:WaitForChild("RunState")
@@ -20,7 +21,7 @@ local NUDGES = { 40, -40, 80, -80, 120, -120 }
 local FLY_STEP = 24
 
 local EnemyService = {}
-EnemyService.Died = Instance.new("BindableEvent") -- (enemyState, killedByPlayer: boolean)
+EnemyService.Died = Instance.new("BindableEvent") -- (enemyState, killedByPlayer: boolean, source)
 
 local enemies = {}   -- [model] = state
 local count = 0
@@ -192,6 +193,7 @@ function EnemyService:Spawn(enemy, spawnPart, stats)
 		Ground = g, Position = g + Vector3.new(0, height, 0), Attacking = false, NextAttack = 0,
 		StopDistance = CoreService:GetRadius() + EnemyModels.Radius(enemy) + 1,
 		Bob = rng:NextNumber(0, math.pi * 2),
+		Radius = EnemyModels.Radius(enemy), SlowUntil = 0, SlowFactor = 1, NextScan = 0,
 		Fill = model.PrimaryPart.HealthBar.Back.Fill,
 	}
 	model:PivotTo(CFrame.new(state.Position))
@@ -208,7 +210,7 @@ function EnemyService:Spawn(enemy, spawnPart, stats)
 	return state
 end
 
-local function remove(state, killedByPlayer)
+local function remove(state, killedByPlayer, source)
 	if not enemies[state.Model] then return end
 	enemies[state.Model] = nil
 	setCount(count - 1)
@@ -220,21 +222,37 @@ local function remove(state, killedByPlayer)
 		end
 		updateBossHud()
 	end
-	EnemyService.Died:Fire(state, killedByPlayer)
+	EnemyService.Died:Fire(state, killedByPlayer, source)
 end
 
 -- Deals damage. Returns true if this killed the enemy.
-function EnemyService:Damage(state, amount: number): boolean
+-- source = { Player, CoinBonus } of whoever dealt the damage (optional).
+function EnemyService:Damage(state, amount: number, source): boolean
 	if not enemies[state.Model] or amount <= 0 then return false end
 	state.Health -= amount
 	if state.Health <= 0 then
-		remove(state, true)
+		remove(state, true, source)
 		return true
 	end
 	state.Model:SetAttribute("Health", state.Health)
 	state.Fill.Size = UDim2.fromScale(math.clamp(state.Health / state.MaxHealth, 0, 1), 1)
 	if state == currentBoss then updateBossHud() end
 	return false
+end
+
+-- Slows an enemy (factor < 1) for a while; the strongest active slow wins.
+function EnemyService:Slow(state, factor: number, duration: number)
+	local now = os.clock()
+	if now > state.SlowUntil or factor < state.SlowFactor then state.SlowFactor = factor end
+	state.SlowUntil = math.max(state.SlowUntil, now + duration)
+end
+
+-- Structures that enemies attack instead of the Core (set by PlacementService):
+-- provider = { Find(state) -> target?, Distance(target, groundPos) -> studs, ClosestPoint(target, groundPos) -> Vector3,
+--              Damage(target, amount), Alive(target) -> boolean }
+local targets = nil
+function EnemyService:SetTargetProvider(provider)
+	targets = provider
 end
 
 function EnemyService:GetEnemies()
@@ -266,13 +284,44 @@ local function step(dt)
 	for _, s in pairs(enemies) do
 		local g = s.Ground
 		local toCore = flat(corePos - g)
-		if not s.Attacking then
+		local speed = s.Speed * (now < s.SlowUntil and s.SlowFactor or 1)
+		-- structures in the way (or attracting) get attacked first
+		if targets and not s.Data.Flying and not s.Attacking then
+			if s.Target and not targets.Alive(s.Target) then s.Target = nil end
+			if not s.Target and now >= s.NextScan then
+				s.NextScan = now + 0.25
+				s.Target = targets.Find(s)
+			end
+		end
+		local busy = false
+		if s.Target then
+			busy = true
+			local reach = s.Radius + GameConfig.Placement.EnemyAttackRange
+			if targets.Distance(s.Target, g) > reach then
+				local cp = targets.ClosestPoint(s.Target, g)
+				local d = flat(cp - g)
+				local move = speed * dt
+				local step = d.Magnitude > 0 and d.Unit * math.min(move, d.Magnitude) or Vector3.zero
+				local ng = g + step
+				g = Vector3.new(ng.X, EnemyService:GroundY(ng.X, ng.Z), ng.Z)
+				if d.Magnitude > 0.05 then s.Facing = d.Unit end
+			else
+				local cp = targets.ClosestPoint(s.Target, g)
+				local d = flat(cp - g)
+				if d.Magnitude > 0.05 then s.Facing = d.Unit end
+				if now >= s.NextAttack then
+					s.NextAttack = now + 1 / s.AttackRate
+					targets.Damage(s.Target, s.Damage)
+				end
+			end
+		end
+		if not s.Attacking and not busy then
 			if toCore.Magnitude <= s.StopDistance or s.Index > #s.Points then
 				s.Attacking = true
 			else
 				local target = s.Points[s.Index] + s.Offset
 				local delta = target - g
-				local move = s.Speed * dt
+				local move = speed * dt
 				if delta.Magnitude <= move then
 					g = target
 					s.Index += 1
@@ -283,14 +332,14 @@ local function step(dt)
 				if fd.Magnitude > 0.05 then s.Facing = fd.Unit end
 			end
 		end
-		if s.Attacking then
+		if s.Attacking and not busy then
 			if toCore.Magnitude > 0.001 then s.Facing = toCore.Unit end
 			if now >= s.NextAttack and CoreService:IsAlive() then
 				s.NextAttack = now + 1 / s.AttackRate
 				CoreService:Damage(s.Damage)
 			end
 		end
-		s.Bob += dt * (s.Attacking and 10 or 8)
+		s.Bob += dt * ((s.Attacking or busy) and 10 or 8)
 		local bobY = s.Data.Flying and math.sin(s.Bob * 0.4) * 0.8 or math.abs(math.sin(s.Bob)) * 0.4 * s.Data.Size
 		s.Ground = g
 		s.Position = g + Vector3.new(0, s.Height, 0)

@@ -129,11 +129,15 @@ end
 
 function RunPlayerService:Init()
 	-- Kill rewards (each player gets the full reward; co-op shared pile comes in Phase 8).
-	EnemyService.Died.Event:Connect(function(enemyState, killed)
+	EnemyService.Died.Event:Connect(function(enemyState, killed, source)
 		if not killed then return end
 		local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
 		local reward = math.floor(enemyState.Data.CoinReward * GameConfig.Coins.KillGrowthPerWave ^ (wave - 1))
 		forEachRunPlayer(function(p) self:AddCoins(p, reward) end)
+		-- Lucky / Prosperous traits: the killer's item earns extra for its owner
+		if source and source.Player and (source.CoinBonus or 1) > 1 then
+			self:AddCoins(source.Player, math.floor(reward * (source.CoinBonus - 1)))
+		end
 	end)
 	-- Roll cost follows the wave.
 	RunState:GetAttributeChangedSignal("Wave"):Connect(function()

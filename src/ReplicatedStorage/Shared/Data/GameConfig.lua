@@ -70,4 +70,22 @@ return {
 	LuckySpin = {
 		CooldownSeconds = 24 * 60 * 60,
 	},
+
+	-- Placing turrets and structures (Phase 4)
+	Placement = {
+		MaxRadius = 420,          -- studs from the Core where players may build
+		SpawnClearance = 55,      -- no building this close to an enemy spawn
+		MaxFoundation = 14,       -- max height difference under a footprint (studs)
+		FoundationMaterial = Enum.Material.Cobblestone,
+		FoundationColor = Color3.fromRGB(130, 125, 120),
+		TurretSize = Vector3.new(4, 5, 4), -- hitbox of every turret
+		RoomSnapDistance = 4,     -- rooms within this gap snap edge to edge
+		RotateStep = 45,          -- degrees per rotate press (rooms use 90)
+		MaxPlacedPerPlayer = 80,
+		EnemyAttackRange = 1.5,   -- gap at which enemies hit a structure
+		MendingRegenFraction = 0.01, -- base regen (fraction of max HP/s) for a Regen trait on an item with 0 regen
+		ChainRange = 18,          -- lightning jump distance
+		ChainFalloff = 0.7,       -- damage multiplier per jump
+		MineTriggerFraction = 0.5, -- mine goes off when an enemy is within BlastRadius x this
+	},
 }

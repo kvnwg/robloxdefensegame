@@ -1,0 +1,160 @@
+-- TurretService: aims and fires every placed turret and triggers mines.
+-- Damage is instant on the server; clients draw the shot from Remotes.TurretFx.
+-- Targeting: First (furthest along its route), Closest, Strongest (most health).
+-- Extras from data: Splash (radius), Slow {Factor, Duration}, Chains (lightning jumps).
+
+local RS = game:GetService("ReplicatedStorage")
+local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
+local GameConfig = require(Data:WaitForChild("GameConfig"))
+
+local EnemyService = require(script.Parent.EnemyService)
+local PlacementService = require(script.Parent.PlacementService)
+
+local Remotes = RS:WaitForChild("Remotes")
+local P = GameConfig.Placement
+local TICK = 0.1
+
+local TurretService = {}
+local turrets = {} -- [obj] = { NextFire, Pos }
+local mines = {}   -- [obj] = true
+
+local function inRange(pos, range)
+	local list = {}
+	for _, s in pairs(EnemyService:GetEnemies()) do
+		local d = s.Position - pos
+		if Vector3.new(d.X, 0, d.Z).Magnitude <= range and math.abs(d.Y) <= range then
+			table.insert(list, s)
+		end
+	end
+	return list
+end
+
+local function progress(s)
+	local nextPt = s.Points[s.Index]
+	local toNext = nextPt and (Vector3.new(nextPt.X, 0, nextPt.Z) - Vector3.new(s.Ground.X, 0, s.Ground.Z)).Magnitude or 0
+	return s.Index * 1000 - toNext + (s.Attacking and 1e6 or 0)
+end
+
+local function pick(list, mode, pos)
+	local best, bestScore = nil, -math.huge
+	for _, s in ipairs(list) do
+		local score
+		if mode == "Strongest" then score = s.Health
+		elseif mode == "Closest" then score = -(s.Position - pos).Magnitude
+		else score = progress(s) end
+		if score > bestScore then best, bestScore = s, score end
+	end
+	return best
+end
+
+local function fire(obj, t, target)
+	local item, stats = obj.Item, obj.Stats
+	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus }
+	local hits = { target.Position }
+	local dmg = stats.Damage or 0
+	local splash = stats.Splash or 0
+	local aimAt = target.Position
+	-- turn the head toward the target (yaw only)
+	local head = obj.Model:FindFirstChild("Head")
+	if head and head.PrimaryPart then
+		local hp = head.PrimaryPart.Position
+		local look = Vector3.new(aimAt.X, hp.Y, aimAt.Z)
+		if (look - hp).Magnitude > 0.1 then head:PivotTo(CFrame.lookAt(hp, look)) end
+	end
+	local muzzle = head and head.PrimaryPart and head.PrimaryPart:FindFirstChild("Muzzle")
+	local from = muzzle and muzzle.WorldPosition or t.Pos
+
+	if splash > 0 then
+		for _, s in pairs(EnemyService:GetEnemies()) do
+			if (s.Position - aimAt).Magnitude <= splash then EnemyService:Damage(s, dmg, source) end
+		end
+	else
+		EnemyService:Damage(target, dmg, source)
+		local hitSet = { [target] = true }
+		local last = target
+		for k = 1, (item.Chains or 0) do
+			local nextS, nd = nil, P.ChainRange
+			for _, s in pairs(EnemyService:GetEnemies()) do
+				if not hitSet[s] then
+					local d = (s.Position - last.Position).Magnitude
+					if d < nd then nextS, nd = s, d end
+				end
+			end
+			if not nextS then break end
+			hitSet[nextS] = true
+			table.insert(hits, nextS.Position)
+			EnemyService:Damage(nextS, dmg * P.ChainFalloff ^ k, source)
+			last = nextS
+		end
+	end
+	if item.Slow then
+		EnemyService:Slow(target, item.Slow.Factor, item.Slow.Duration)
+	end
+	Remotes.TurretFx:FireAllClients(from, hits, item.Projectile or "Bullet", item.Color, splash)
+end
+
+local function tickTurrets(now)
+	for obj, t in pairs(turrets) do
+		if now >= t.NextFire then
+			local list = inRange(t.Pos, obj.Stats.Range or 30)
+			local target = #list > 0 and pick(list, obj.Item.Targeting, t.Pos)
+			if target then
+				t.NextFire = now + 1 / math.max(0.05, obj.Stats.FireRate or 1)
+				fire(obj, t, target)
+			end
+		end
+	end
+end
+
+local function tickMines()
+	for obj in pairs(mines) do
+		local stats = obj.Stats
+		local blast = stats.BlastRadius or 6
+		local pos = obj.CFrame.Position
+		local triggered = false
+		for _, s in pairs(EnemyService:GetEnemies()) do
+			if not s.Data.Flying and (Vector3.new(s.Ground.X - pos.X, 0, s.Ground.Z - pos.Z)).Magnitude <= blast * P.MineTriggerFraction then
+				triggered = true
+				break
+			end
+		end
+		if triggered then
+			mines[obj] = nil
+			local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus }
+			for _, s in pairs(EnemyService:GetEnemies()) do
+				if not s.Data.Flying and (s.Ground - pos).Magnitude <= blast then
+					EnemyService:Damage(s, stats.Damage or 0, source)
+				end
+			end
+			Remotes.TurretFx:FireAllClients(pos, { pos }, "Mine", obj.Item.Color, blast)
+			PlacementService:Remove(obj, false)
+		end
+	end
+end
+
+function TurretService:Init()
+	PlacementService:OnAdded(function(obj)
+		if obj.Category == "Turret" then
+			turrets[obj] = { NextFire = 0, Pos = obj.CFrame.Position + Vector3.new(0, 1, 0) }
+		elseif obj.Kind == "Mine" then
+			mines[obj] = true
+		end
+	end)
+	PlacementService:OnRemoved(function(obj)
+		turrets[obj] = nil
+		mines[obj] = nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(TICK)
+			local now = os.clock()
+			local ok, err = pcall(function()
+				tickTurrets(now)
+				tickMines()
+			end)
+			if not ok then warn("[TurretService] " .. tostring(err)) end
+		end
+	end)
+end
+
+return TurretService
