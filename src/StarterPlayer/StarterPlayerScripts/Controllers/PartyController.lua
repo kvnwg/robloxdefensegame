@@ -46,7 +46,7 @@ function PartyController:Start()
 	local titleRow = rowFrame(30, 1)
 	UIKit.icon(titleRow, "Crown", { Size = UDim2.fromOffset(30, 30) })
 	local title = UIKit.label(titleRow, {
-		Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -36, 1, 0), TextColor3 = UIKit.Yellow, Max = 26,
+		Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -36, 1, 0), TextColor3 = UIKit.T.Color.Text, Max = 22,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local members = UIKit.label(rowFrame(70, 2), {
@@ -85,7 +85,7 @@ function PartyController:Start()
 	end
 
 	local worldRowLbl = rowFrame(26, 5)
-	local worldLabel = UIKit.label(worldRowLbl, { Size = UDim2.fromScale(1, 1), Max = 20, TextColor3 = UIKit.Green })
+	local worldLabel = UIKit.label(worldRowLbl, { Size = UDim2.fromScale(1, 1), Max = 18, TextColor3 = UIKit.T.Color.Text })
 	-- solo parties can continue from their last checkpoint (pad attribute Continue)
 	local continueBtn = UIKit.button(worldRowLbl, {
 		Size = UDim2.new(0.4, 0, 1, 0), Position = UDim2.fromScale(0.6, 0), Text = "Fresh start", Max = 16,
@@ -98,7 +98,7 @@ function PartyController:Start()
 
 	local actionRow = rowFrame(48, 6)
 	local startBtn = UIKit.button(actionRow, { Size = UDim2.fromScale(1, 1), Text = "START", Max = 28, Icon = "Play" })
-	local waitLabel = UIKit.label(actionRow, { Size = UDim2.fromScale(1, 1), Text = "Waiting for the leader...", Max = 22, TextColor3 = UIKit.Yellow })
+	local waitLabel = UIKit.label(actionRow, { Size = UDim2.fromScale(1, 1), Text = "Waiting for the leader...", Max = 18, TextColor3 = UIKit.T.Color.TextDim })
 
 	local function pad()
 		local name = player:GetAttribute("PartyPad")
@@ -137,11 +137,25 @@ function PartyController:Start()
 		for i, w in ipairs(Worlds.List) do
 			local ok = w.Enabled == true and w.Order <= allowed
 			if w.Id == worldId then currentWorld = w end
-			worldButtons[i].BackgroundColor3 = (w.Id == worldId) and UIKit.Yellow or (ok and UIKit.Green or UIKit.Grey)
-			worldButtons[i].Text = ok and tostring(w.Order) or "🔒"
+			-- design reset: gold = picked, Raised = can pick, Well + lock icon = locked
+			local wb = worldButtons[i]
+			local picked = w.Id == worldId
+			wb.BackgroundColor3 = picked and UIKit.T.Color.Gold or (ok and UIKit.T.Color.Raised or UIKit.T.Color.Well)
+			wb.TextColor3 = picked and UIKit.T.Color.Ink or UIKit.T.Color.Text
+			wb.Text = ok and tostring(w.Order) or ""
+			local lock = wb:FindFirstChild("LockIcon")
+			if not ok and not lock then
+				lock = UIKit.icon(wb, "Lock", {
+					Name = "LockIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.fromScale(0.5, 0.5), SizeConstraint = Enum.SizeConstraint.RelativeYY, ZIndex = wb.ZIndex + 1,
+				})
+				lock.ImageTransparency = 0.55
+			end
+			if lock then lock.Visible = not ok end
 		end
 		for n, b in ipairs(sizeButtons) do
-			b.BackgroundColor3 = (n == maxSize) and UIKit.Yellow or UIKit.Green
+			b.BackgroundColor3 = (n == maxSize) and UIKit.T.Color.Gold or UIKit.T.Color.Raised
+			b.TextColor3 = (n == maxSize) and UIKit.T.Color.Ink or UIKit.T.Color.Text
 		end
 		worldLabel.Text = currentWorld and ("World " .. currentWorld.Order .. ": " .. currentWorld.Name) or "Pick a world"
 
@@ -153,16 +167,19 @@ function PartyController:Start()
 		worldLabel.Size = canContinue and UDim2.new(0.58, 0, 1, 0) or UDim2.fromScale(1, 1)
 		local cont = p:GetAttribute("Continue") == true
 		continueBtn.Text = cont and "Continue checkpoint" or "Fresh start"
-		continueBtn.BackgroundColor3 = cont and UIKit.Yellow or UIKit.Grey
+		continueBtn.BackgroundColor3 = UIKit.T.Color.Raised
+		continueBtn.TextColor3 = cont and UIKit.T.Color.Gold or UIKit.T.Color.TextDim
 		waitLabel.Visible = not isLeader
 		if starting then
 			local left = math.max(0, math.ceil(startAt - workspace:GetServerTimeNow()))
 			startBtn.Text = "CANCEL (" .. left .. ")"
-			startBtn.BackgroundColor3 = UIKit.Red
+			startBtn.BackgroundColor3 = UIKit.T.Color.Red
+			startBtn.TextColor3 = UIKit.T.Color.Text
 			waitLabel.Text = "Starting in " .. left .. "..."
 		else
 			startBtn.Text = "START"
-			startBtn.BackgroundColor3 = UIKit.Green
+			startBtn.BackgroundColor3 = UIKit.T.Color.Gold
+			startBtn.TextColor3 = UIKit.T.Color.Ink
 			waitLabel.Text = "Waiting for the leader..."
 		end
 	end
