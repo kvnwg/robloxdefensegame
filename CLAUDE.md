@@ -265,6 +265,7 @@ StarterGui                      — UI
 - Phase 17: `Data.Audio` (all asset ids: Sfx with Volume/Gap, weather Ambience, Music per world + Lobby + Boss), `AudioController` (Audio API: AudioPlayer → Wire → faders → AudioDeviceOutput for 2D, AudioEmitter for 3D; `SoundService.DefaultListenerLocation = Camera` is set in Studio because clients can't write it; music by Mode/World/Boss with crossfade; SFX hooked to rolls, reveals, coins, placement, TurretFx, Announce, augments, spin, UI clicks; MUSIC/SFX toggles bottom-right), `PolishFxController` (enemy bob, death puffs, "+N" coin pops, placement dust, Core gem spin), muzzle flash + recoil in `FxController`, `UIKit.pressFx` on buttons.
 - Phase 18: `Data.Monetization` (**placeholder ids = 0**; game passes DoubleCash, AutoRoll, QuickRoll, ExtraSlots; products LuckPotion(3), TraitRerolls5/20, AutoRoll10, Revive). `MonetizationService`: idempotent `ProcessReceipt` (receipt ids in `data.ProcessedReceipts`, saved before granting), pass ownership in `data.OwnedPasses` (checked with `UserOwnsGamePassAsync` on load and on `PromptGamePassPurchaseFinished`), `MonetizationRequest` ("ToggleAutoRoll" with the pass, "TestGrant" Studio-only for Id 0 items). Effects: 2x Cash in `LuckService:CashMultiplier`, Quick Roll halves reveal time (stacks with Roll Speed), +20 slots, Auto Roll pass = toggle (`AutoRollOn`), bought Auto Roll time banked in `data.AutoRollSeconds` and used at the next run start, Revive: banked revives (`data.Revives`) restore the Core once per run; otherwise RunState `ReviveOfferUntil` gives `Monetization.ReviveOfferSeconds` to buy one. Client: `ShopPanel` (SHOP menu, Passes/Items tabs, BUY / OWNED / TEST), `MonetizationController` (AUTO toggle by the roll bar, revive overlay), "REVIVED by X" banner.
 - Phase 19: `ShopRequest("Rebirth")` in ProgressionService: needs `HighestClearedWorld >= GameConfig.Rebirth.RequiredWorldCleared` and no run in progress; resets Cash, dice (Wooden) and upgrades, keeps worlds, Index and checkpoints; each rebirth +50% Luck and +50% Cash (already in LuckService). Client `RebirthPanel` (REBIRTH menu, tap twice to confirm). DEBUG > Unlock worlds also marks every world cleared and adds 100K Cash (Studio only) for testing.
+- Quality pass 1 (lighting): `Services.LightingService` applies `Worlds.<w>.Lighting` (Lighting props + Atmosphere, Sky, Bloom, ColorCorrection, SunRays, DepthOfField; `Night` overrides) at run start, in the lobby and in Edit; worlds without a Lighting table reset the effects and use the stored `WorldMaps.<Id>.Lighting` config. `DayNightService` tweens day ↔ night via `LightingService:TweenNight`. Grasslands sky: Creator Store "Cartoon Skybox" (model 9352074733).
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, CoreHealth/Max, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, DamageCore f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -297,6 +298,31 @@ StarterGui                      — UI
 - [x] Phase 18: Monetization and shop UI
 - [x] Phase 19: Rebirth
 - [x] Phase 20: Full QA and report
+
+## Quality pass (requested 2026-12-13)
+
+Goal: replace the cheap look with a polished, stylized one. Work through the items in order. After each item: playtest with the MCP, fix Output errors, back up to `src/`, commit and push. **Do World 1 (Grasslands) to a high standard first, then stop for the user's review** before applying the same standard to Worlds 2–8. Subagents by job: ui-builder, vfx-builder, model-builder, audio-designer, lighting-artist (strongest model for build work). Icons: Creator Store images where possible; generated PNGs go in `assets/icons/` (see "Needs the user" for bulk import).
+
+| # | Item | Grasslands | Worlds 2–8 |
+|---|---|---|---|
+| 1 | Lighting per world: Future lighting, Atmosphere, Sky, Bloom, ColorCorrection, SunRays, subtle DepthOfField, shadows; bright, saturated, stylized, distinct palette; settings stored per world in `Worlds` | | [x] | [ ] |
+| 2 | Models: chunky low-poly Core, turrets (base + rotating head + aiming barrel), walls, rooms, enemies with walk animations, distinct bigger bosses, weapons, co-op wooden shop; rarer items fancier (trim, glow, particles by tier); environment props (trees, rocks, flowers, fences, grass) | [ ] | [ ] |
+| 3 | Build mode: BUILD button + hotkey B, ghost follows cursor/touch, green/red validity, grid snap, rotate (R + mobile button), turret range ring while placing, room snap points highlighted, mobile confirm/cancel, place sound + dust puff | [ ] | — |
+| 4 | Range and info: tap a placed turret → range ring + stats card (name, rarity color, mutation, trait, damage, fire rate, range, kills) + Sell / Pick up; health bars over enemies, structures and the Core; floating damage numbers | [ ] | — |
+| 5 | UI overhaul: one theme (rounded panels, UIStroke, gradients, readable font, rarity colors), icon + label on every button, HUD with icons (wave, Coins, Core health, Luck, chain), tooltips (hover / long-press), open/close and press tweens, phone-checked in the Device emulator | [ ] | — |
+| 6 | VFX: muzzle flashes, projectiles with trails, hit sparks, enemy death poof + coin burst, Core damage flash, boss entrance, wave start banner, rarity-colored reveal effects, subtle camera shake on big hits | [ ] | [ ] |
+| 7 | Audio: SFX for every action (roll, reveal per tier, place, sell, shoot per turret type, hit, enemy death, boss roar, wave start, UI clicks, error buzz), music per world + boss track from the free Creator Store, volume settings | [ ] | [ ] |
+
+## Luxury pass (requested 2026-12-13)
+
+Starts right after the Quality pass for Grasslands (no waiting for review; Worlds 2–8 get the Quality standard after the user reviews Grasslands). Work through the sections in order; after each section: playtest with the MCP, fix Output errors, back up to `src/`, commit and push. Subagents: ui-builder, vfx-builder, lobby-builder, audio-designer, progression-builder. All new numbers (rewards, timings, quest goals) go in data modules. Everything must work on mobile. When done: add test steps to Testing and tell the user it's ready to review.
+
+- [ ] **1. Roll presentation (2D/UI, no 3D die):** rarity-scaled build-up (screen dims, roll UI glows in the tier color, music ducks, heartbeat, burst); a color, particles, sound and banner style per tier (Infinite = reality tearing open); near-miss teases that flicker through rarer tiers before landing (visual only); big glowing chain multiplier that grows and pulses per step, music pitch rising with it.
+- [ ] **2. Premium lobby:** floating island hub plaza with fountain, music and lighting, party pads built in; walk-in Dice Shop (dice spinning on glowing pedestals, walk-up card with name, Luck, price, roll-effect preview); Item Index museum (collected items on stands, rarest at the back, missing ones as dark silhouettes, per-player); glowing leaderboards (rarest pull, highest wave, rebirths; OrderedDataStore); a giant world portal per world showing its biome, locked worlds sealed.
+- [ ] **3. Combat feel:** hit-stop on boss hits and big kills; coins fly from enemies into the Coin counter with tick-up and "ching"; turrets idle-scan, recoil, glow when augment-powered; Core cracks as health drops, alarm below 25%, red pulsing screen edge; wave transition camera sweep to the enemy spawns, big wave banner, boss name card.
+- [ ] **4. UI polish:** number tweens for Coins, Cash, Luck; rarity frames on every item (animated gradient borders for Mythic+); slide-in toasts ("+1 Index entry!", "Checkpoint saved"); hover tick, press click, error buzz on every button; loading screen with logo, tips and an animated roll icon.
+- [ ] **5. Progress you can feel:** daily login streak with escalating rewards and a calendar UI; quests and achievements with rewards and Roblox badges (placeholder badge ids in config, listed in "Needs the user"); titles over the head (from Index completion and achievements) and roll effect skins; world clear ceremony at wave 100 (fireworks, slow motion, "WORLD CLEARED" cinematic, next world's portal unlocks in the lobby).
+- [ ] **6. Small details:** footstep sounds by surface; ambient sounds per world (birds, wind, waves); music that intensifies on boss waves; smooth camera transitions into and out of build mode; optional photo mode (hide UI, free camera) after a Legendary or rarer pull.
 
 ## Phase 20: QA report (2026-12-13)
 
@@ -344,6 +370,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 
 - **Save the place** in Studio (File > Save to File) regularly. The map and UI are not in the `src/` backup.
 - **Real saving:** publish the place and turn on Game Settings > Security > Enable Studio Access to API Services. Until then DataService uses in-memory saves.
+- **Lighting technology:** select Lighting in the Explorer and set **Technology = Future** in Properties (scripts can't set it). The Quality-pass lighting is tuned for it.
 - **Monetization ids:** create the game passes and developer products on the Creator Dashboard after publishing and put their ids in `ReplicatedStorage.Shared.Data.Monetization` (all are 0 now; the shop shows TEST buttons in Studio and "Coming soon" live until then).
 - **Teleporting to run servers** only works in a published game (Studio playtests start the run in place). Test co-op teleports in a live server with friends after publishing.
 - **Character Controller Library (recommended by Roblox for movement):** after saving, select it in Avatar Settings > Movement. Until then walking/sprint speed uses Humanoid.WalkSpeed with values from `GameConfig.Player`.
@@ -480,3 +507,9 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 2. Place a wall, let enemies damage it, pick it up and place it again: it keeps its damage.
 3. A new run starts with 300 Coins and 40 s before wave 1; the Core has 3x the health it had before; boss waves are beatable with a few turrets.
 4. Haunted Forest: a turret without a lantern near it doesn't fire at enemies 15+ studs away; with a lantern it uses its full range.
+
+### Quality pass 1: Lighting (Grasslands)
+1. Set Lighting > Technology = Future (Properties). Press Play: the lobby has the bright Grasslands look with a cartoon cloud sky.
+2. Start a Grasslands run: saturated greens, soft shadows, blue haze on distant hills, gentle bloom; nothing near the Core is blurred.
+3. DEBUG > **Toggle night**: lighting fades over ~2 s to a moonlit blue night that stays readable; toggle again for day.
+4. Start a Desert run: the Desert's own look loads (no Grasslands effects left over).

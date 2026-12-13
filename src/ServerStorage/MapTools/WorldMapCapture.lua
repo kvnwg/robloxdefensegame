@@ -4,6 +4,8 @@
 --   require(game.ServerStorage.MapTools.WorldMapCapture).Restore("Grasslands") -- loads a stored map back in Edit
 local ServerStorage = game:GetService("ServerStorage")
 local Lighting = game:GetService("Lighting")
+-- Note: Capture stores only the basic Lighting/Atmosphere values (fallback for worlds whose
+-- Worlds.<w>.Lighting is nil). The full look (Sky, Bloom, ColorCorrection, ...) lives in Worlds.<w>.Lighting.
 local Capture = {}
 local CORNER = Vector3int16.new(-152, -16, -152)
 local PARTS = { "Decor", "EnemySpawns", "Gates" }
@@ -54,18 +56,11 @@ function Capture.Restore(worldId)
 		f[name]:Clone().Parent = workspace.Map
 		task.wait()
 	end
-	local cfg = f:FindFirstChild("Lighting")
-	if cfg then
-		for _, prop in ipairs({ "Ambient", "OutdoorAmbient", "Brightness", "FogColor", "FogEnd", "ClockTime" }) do
-			if cfg:GetAttribute(prop) ~= nil then Lighting[prop] = cfg:GetAttribute(prop) end
-		end
-		local A = Lighting:FindFirstChildOfClass("Atmosphere")
-		if A then
-			for attr, prop in pairs({ AtmDensity = "Density", AtmColor = "Color", AtmDecay = "Decay", AtmHaze = "Haze", AtmGlare = "Glare" }) do
-				if cfg:GetAttribute(attr) ~= nil then A[prop] = cfg:GetAttribute(attr) end
-			end
-		end
-	end
+	-- lighting: Worlds.<w>.Lighting via LightingService (fresh clone so edits are picked up),
+	-- else the stored Configuration
+	local Worlds = require(game:GetService("ReplicatedStorage").Shared.Data.Worlds:Clone())
+	local LS = require(game:GetService("ServerScriptService").Services.LightingService:Clone())
+	LS:ApplyWorld(Worlds.ById[worldId], f:FindFirstChild("Lighting"))
 	workspace.Map:SetAttribute("World", worldId)
 end
 

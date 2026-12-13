@@ -5,6 +5,10 @@
 -- Roster: { EnemyId, FirstWave, Weight }. Bosses: { EnemyId, Waves = {...} }.
 -- CoopPreset: fixed start for co-op (Luck multiplier, DieId, UpgradeLevels).
 -- Cash payout per GameConfig.Cash: PerWave * waves * WorldMultiplier^(world-1).
+-- Lighting (optional): look applied by Services.LightingService at run start (and the lobby uses Grasslands).
+--   Lighting props + Atmosphere/Sky/Bloom/ColorCorrection/SunRays/DepthOfField tables (property = value).
+--   Night = overrides that DayNightService tweens to at night (same shape). DayClock = ClockTime range of the day.
+--   Lighting = nil -> MapService falls back to ServerStorage.WorldMaps.<Id>.Lighting and resets the post effects.
 local Worlds = {}
 
 Worlds.List = {
@@ -60,6 +64,55 @@ Worlds.List = {
 			CoopShopStyle = "Grasslands",          -- ServerStorage.CoopShops.<style>
 		},
 		CoopPreset = { Luck = 3, DieId = "Stone", UpgradeLevels = { Luck = 2, Money = 2, RollSpeed = 1, Storage = 2, StartingCoins = 2 } },
+		-- Bright, saturated, cartoony: warm golden sun, rich greens, soft blue sky, gentle haze.
+		-- Technology note: needs Lighting.Technology = Future (set by hand in Properties; scripts can't write it).
+		Lighting = {
+			ClockTime = 14.5,                     -- used when the day/night cycle isn't running (lobby, Edit)
+			DayClock = { 7.2, 17.4 },             -- ClockTime from morning to dusk during the run's day
+			GeographicLatitude = 28,
+			Brightness = 2.8,
+			ExposureCompensation = 0,
+			Ambient = Color3.fromRGB(118, 112, 128),
+			OutdoorAmbient = Color3.fromRGB(150, 140, 125),
+			ColorShift_Top = Color3.fromRGB(255, 234, 190),   -- warm golden sunlight
+			ColorShift_Bottom = Color3.fromRGB(0, 0, 0),
+			EnvironmentDiffuseScale = 0.55,
+			EnvironmentSpecularScale = 0.35,
+			GlobalShadows = true,
+			ShadowSoftness = 0.3,
+			FogEnd = 100000,
+			FogColor = Color3.fromRGB(200, 225, 255),
+			Atmosphere = {
+				Density = 0.26, Offset = 0.2, Haze = 0.6, Glare = 0.2,
+				Color = Color3.fromRGB(205, 228, 255), Decay = Color3.fromRGB(110, 160, 220),
+			},
+			Sky = {
+				-- "Cartoon Skybox" by Ribbedshark, Creator Store model 9352074733 (puffy cartoon clouds)
+				SkyboxBk = "rbxassetid://5333954202", SkyboxFt = "rbxassetid://5333954202",
+				SkyboxLf = "rbxassetid://5333954202", SkyboxRt = "rbxassetid://5333954202",
+				SkyboxUp = "rbxassetid://5333943668", SkyboxDn = "rbxassetid://5333944933",
+				SunTextureId = "rbxassetid://6196665106", MoonTextureId = "rbxassetid://6444320592",
+				SunAngularSize = 16, MoonAngularSize = 12, StarCount = 3000, CelestialBodiesShown = true,
+			},
+			Bloom = { Enabled = true, Intensity = 0.4, Size = 26, Threshold = 2.1 },
+			ColorCorrection = { Enabled = true, Saturation = 0.28, Contrast = 0.1, Brightness = 0.02, TintColor = Color3.fromRGB(255, 249, 238) },
+			SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.55 },
+			-- far blur only: everything closer than FocusDistance + InFocusRadius (650 studs) stays sharp
+			DepthOfField = { Enabled = true, FarIntensity = 0.12, NearIntensity = 0, FocusDistance = 200, InFocusRadius = 450 },
+			Night = {
+				ClockTime = 0,                    -- used when the cycle isn't running
+				Brightness = 2,
+				ExposureCompensation = 0.6,
+				Ambient = Color3.fromRGB(92, 102, 150),
+				OutdoorAmbient = Color3.fromRGB(122, 138, 192),
+				ColorShift_Top = Color3.fromRGB(150, 170, 230),
+				EnvironmentDiffuseScale = 0.35,
+				Atmosphere = { Density = 0.27, Haze = 0.2, Glare = 0, Color = Color3.fromRGB(52, 66, 115), Decay = Color3.fromRGB(32, 40, 82) },
+				Bloom = { Intensity = 0.8, Threshold = 1.5 },
+				ColorCorrection = { Saturation = 0.16, Contrast = 0.1, Brightness = 0.05, TintColor = Color3.fromRGB(205, 218, 255) },
+				SunRays = { Intensity = 0 },
+			},
+		},
 	},
 	{
 		Id = "Desert", Name = "Desert", Order = 2, Enabled = true, ClockTime = 13,
