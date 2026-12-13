@@ -283,7 +283,7 @@ Worlds.List = {
 		CoopPreset = { Luck = 100, DieId = "Sapphire", UpgradeLevels = { Luck = 10, Money = 10, RollSpeed = 4, Storage = 8, StartingCoins = 10 } },
 	},
 	{
-		Id = "OceanIslands", Name = "Ocean Islands", Order = 6, Enabled = false,
+		Id = "OceanIslands", Name = "Ocean Islands", Order = 6, Enabled = true,
 		Difficulty = "Very Hard",
 		Palette = {
 			Ground = Color3.fromRGB(60, 160, 200),

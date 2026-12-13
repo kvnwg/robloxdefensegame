@@ -12,7 +12,7 @@ ReplicatedStorage/Shared/Data/Traits.lua 3292 2908270382
 ReplicatedStorage/Shared/Data/Turrets.lua 7268 962559117
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 1751 476192803
 ReplicatedStorage/Shared/Data/Weapons.lua 5930 3602109065
-ReplicatedStorage/Shared/Data/Worlds.lua 20003 3018803666
+ReplicatedStorage/Shared/Data/Worlds.lua 20002 787696007
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 1363 1623838146
 ReplicatedStorage/Shared/Util/ItemModels.lua 15097 3424239157
 ReplicatedStorage/Shared/Util/ItemStats.lua 1178 2206305969
