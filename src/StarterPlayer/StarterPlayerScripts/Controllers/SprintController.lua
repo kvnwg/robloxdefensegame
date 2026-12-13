@@ -18,11 +18,12 @@ function SprintController:Start()
 	local function apply()
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
-			humanoid.WalkSpeed = sprinting and GameConfig.Player.SprintSpeed or GameConfig.Player.WalkSpeed
+			humanoid.WalkSpeed = (sprinting and GameConfig.Player.SprintSpeed or GameConfig.Player.WalkSpeed) * (Players.LocalPlayer:GetAttribute("SpeedMult") or 1)
 		end
 	end
 
 	action.Pressed:Connect(function() sprinting = true apply() end)
+	player:GetAttributeChangedSignal("SpeedMult"):Connect(apply) -- world slows (Frost)
 	action.Released:Connect(function() sprinting = false apply() end)
 	player.CharacterAdded:Connect(function(character)
 		sprinting = false

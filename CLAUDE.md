@@ -255,6 +255,7 @@ StarterGui                      — UI
 - Multi-world maps: `MapService` swaps the world-specific parts of `workspace.Map` at run start from `ServerStorage.WorldMaps.<WorldId>` (Terrain as a TerrainRegion pasted at voxel (-152,-16,-152), Decor, EnemySpawns, Gates, Lighting config); Core, Plaza, PlayerSpawn, CoopShopSpot and Boundary are shared. Edit-time tool `ServerStorage.MapTools.WorldMapCapture` (Capture / Restore). The Edit-mode map is Grasslands (`workspace.Map` attribute World).
 - World data for worlds 2–8 is filled in (enemies, bosses, waves, map settings, Mechanics, co-op presets, 3 exclusive items each); each world is switched on (`Enabled = true`) when its phase is done.
 - Phase 9 (Desert): `WorldMaps.Desert` (dunes, cacti, mesas, ruins, oases, 12 shade canopies with `Shade = true`), `CoopShops.Desert`. `ShelterService` (inside a placed Room, or under a part with attribute Shade). `WeatherService` runs `Services.Mechanics.<Name>` modules from the world's Mechanics (Start/Stop/Tick/TurretRangeMult; `:Cycle()` random storms set RunState Weather/WeatherUntil/WeatherFog; player attribute Sheltered; environment damage blocks regen via EnvHurtAt). Mechanics: `Sandstorm` (turret range x0.6 during storms), `Heat` (player attribute HeatExposed, damage in the sun). Client `WeatherController` (fog + particles, hazard pill) and weather banners. DEBUG > **Unlock worlds**.
+- Phase 10 (Snow): `WorldMaps.Snow` (tall peaks, pines, frozen ponds, cabins, 7 log lean-to shelters with `Shade = true`), `CoopShops.Snow`. Mechanics `Blizzard` (storm cycle) and `Frost` (player attribute Frost 0–1 builds outside, faster in blizzards, thaws in shelter; SpeedMult slow at SlowAt, damage at DamageAt). `SprintController` multiplies WalkSpeed by the player attribute SpeedMult. All later world mechanics are written too (Services.Mechanics: PoisonFog, Sinking, Impacts helper, Eruption, LavaRivers, Tides, Darkness, LowGravity, WindGusts, Meteors); ghosts with the "Phase" ability ignore structures; Lantern structures get a lamp + light.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, CoreHealth/Max, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, DamageCore f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -276,7 +277,7 @@ StarterGui                      — UI
 - [x] Phase 7: Augments, mutations, traits, Trait Rerolls, Lucky Spin
 - [x] Phase 8: Lobby and co-op (party pads, world limits, reserved-server teleport, co-op presets, shared Coins pile + base terminal D5, difficulty scaling)
 - [x] Phase 9: World 2 — Desert
-- [ ] Phase 10: World 3 — Snow
+- [x] Phase 10: World 3 — Snow
 - [ ] Phase 11: World 4 — Swamp
 - [ ] Phase 12: World 5 — Volcano
 - [ ] Phase 13: World 6 — Ocean islands
@@ -369,3 +370,8 @@ StarterGui                      — UI
 3. Every 70–130 s a SANDSTORM blows (banner, sandy fog and particles for 25 s): turrets shoot only at 60% range.
 4. Desert enemies (Dune Scuttler, ...) walk from all 4 gates to the Core; bosses every 10 waves. Desert-only items (Scorpion Stinger, Sandstone Bulwark, Dune Scimitar) show in Odds.
 5. Lobby/Game over → a Grasslands run loads the Grasslands map again.
+
+### Phase 10: World 3 — Snow
+1. DEBUG > **Unlock worlds**, pick world 3 (Snow) on a pad and START: snowy peaks, pines, frozen ponds, icy gates with blue portals.
+2. Stay outside: the "❄ Frost N%" pill rises slowly; during a BLIZZARD (banner, white fog, snow) it rises fast. At 40% you walk slower, at 80% you take damage.
+3. Step under a log lean-to (e.g. 148 studs east of the Core) or into a placed fortress room: Frost drops back to 0 and the slow ends.

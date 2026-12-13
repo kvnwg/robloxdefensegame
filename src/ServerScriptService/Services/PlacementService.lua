@@ -257,6 +257,7 @@ end
 
 local provider = {
 	Find = function(state)
+		if state.Data.Abilities and table.find(state.Data.Abilities, "Phase") then return nil end -- ghosts walk through
 		local g = state.Ground
 		local best, bestScore = nil, math.huge
 		for _, obj in pairs(placed) do

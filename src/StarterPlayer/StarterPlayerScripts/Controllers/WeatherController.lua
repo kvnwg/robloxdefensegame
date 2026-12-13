@@ -53,6 +53,21 @@ function WeatherController:Start()
 		end
 	end
 	RunState:GetAttributeChangedSignal("Weather"):Connect(apply)
+	-- Sky Realm wind gusts push the local character
+	RS:WaitForChild("Remotes"):WaitForChild("Announce").OnClientEvent:Connect(function(kind, payload)
+		if kind ~= "Weather" or type(payload) ~= "table" or payload.Name ~= "Wind" then return end
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not root or typeof(payload.Dir) ~= "Vector3" then return end
+		local att = Instance.new("Attachment")
+		att.Parent = root
+		local force = Instance.new("VectorForce")
+		force.Attachment0 = att
+		force.RelativeTo = Enum.ActuatorRelativeTo.World
+		force.ApplyAtCenterOfMass = true
+		force.Force = payload.Dir * (payload.Force or 60) * root.AssemblyMass * 10
+		force.Parent = root
+		task.delay(payload.Duration or 3, function() force:Destroy() att:Destroy() end)
+	end)
 	apply()
 	RunService.RenderStepped:Connect(function()
 		local cam = workspace.CurrentCamera

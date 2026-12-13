@@ -261,6 +261,24 @@ function ItemModels.Build(item, mutationId: string?)
 		model:Destroy()
 		return nil
 	end
+	if item.Kind == "Lantern" then
+		-- glowing lamp on top; the Darkness mechanic reads LightRadius
+		local lamp = Instance.new("Part")
+		lamp.Name = "Lamp"
+		lamp.Shape = Enum.PartType.Ball
+		lamp.Material = Enum.Material.Neon
+		lamp.Color = Color3.fromRGB(255, 220, 140)
+		lamp.Size = Vector3.new(2, 2, 2)
+		lamp.Anchored, lamp.CanCollide = true, false
+		local _, size = model:GetBoundingBox()
+		lamp.CFrame = model:GetPivot() + Vector3.new(0, size.Y / 2 + 1, 0)
+		local light = Instance.new("PointLight")
+		light.Range = math.min(60, item.LightRadius or 35)
+		light.Brightness = 2
+		light.Color = lamp.Color
+		light.Parent = lamp
+		lamp.Parent = model
+	end
 	addMutationEffect(model, mutationId)
 	return model
 end

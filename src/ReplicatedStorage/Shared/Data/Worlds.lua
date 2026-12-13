@@ -118,7 +118,7 @@ Worlds.List = {
 		CoopPreset = { Luck = 8, DieId = "Iron", UpgradeLevels = { Luck = 4, Money = 4, RollSpeed = 2, Storage = 3, StartingCoins = 4 } },
 	},
 	{
-		Id = "Snow", Name = "Snow", Order = 3, Enabled = false,
+		Id = "Snow", Name = "Snow", Order = 3, Enabled = true,
 		Difficulty = "Medium",
 		Palette = {
 			Ground = Color3.fromRGB(235, 245, 255),
