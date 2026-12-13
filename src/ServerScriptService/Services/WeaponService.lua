@@ -81,6 +81,30 @@ function WeaponService:Unequip(player, uid)
 	syncAttr(player)
 end
 
+function WeaponService:Serialize(player)
+	local list = {}
+	for _, wpn in pairs(equipped[player] or {}) do
+		local e = wpn.Entry
+		table.insert(list, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue })
+	end
+	return list
+end
+
+function WeaponService:Restore(player, list)
+	equipped[player] = equipped[player] or {}
+	for _, e in ipairs(list) do
+		local item = ItemCatalog.Get(e.ItemId)
+		if item and count(equipped[player]) < W.MaxEquipped then
+			local uid = game:GetService("HttpService"):GenerateGUID(false)
+			local wpn = { Entry = table.clone(e), Item = item, Stats = ItemStats.Compute(item, e.Mutation, e.Trait), NextAttack = 0 }
+			wpn.Entry.Uid = uid
+			equipped[player][uid] = wpn
+			giveTool(player, uid, wpn)
+		end
+	end
+	syncAttr(player)
+end
+
 function WeaponService:ClearAll()
 	for player in pairs(equipped) do
 		removeTools(player)

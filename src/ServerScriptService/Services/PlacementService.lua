@@ -67,6 +67,41 @@ local function addFoundation(model, result)
 	f.Parent = model
 end
 
+-- Creates the model and registers it (no checks; callers validate).
+local function spawnPlaced(player, entry, item, result, host, slot)
+	local stats = ItemStats.Compute(item, entry.Mutation, entry.Trait)
+	local model = ItemModels.Build(item, entry.Mutation)
+	model:PivotTo(result.CFrame)
+	addFoundation(model, result)
+	local id = HttpService:GenerateGUID(false)
+	model.Name = item.Id
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	for k, v in pairs({
+		PlacedId = id, Owner = player.UserId, ItemId = item.Id, Category = item.Category,
+		Kind = item.Kind or "Turret", Health = stats.Health or 1, MaxHealth = stats.Health or 1,
+		Mutation = entry.Mutation or "", Trait = entry.Trait or "",
+	}) do model:SetAttribute(k, v) end
+
+	local obj = {
+		Id = id, Model = model, Item = item, Entry = entry, Owner = player, Stats = stats,
+		Health = stats.Health or 1, MaxHealth = stats.Health or 1,
+		Category = item.Category, Kind = item.Kind or "Turret",
+		CFrame = result.CFrame, Size = result.Size, Children = {},
+		Host = host, Slot = slot,
+	}
+	-- Mounted turrets and mines never block enemies; everything else on the ground does.
+	obj.Blocker = host == nil and obj.Kind ~= "Mine"
+	obj.Attract = (stats.AttractRadius or 0) > 0 and stats.AttractRadius or nil
+	if host then
+		host.Children[id] = obj
+		host.Model:SetAttribute("Used_" .. slot, true)
+	end
+	model.Parent = folder
+	placed[id] = obj
+	emit(addedListeners, obj)
+	return obj
+end
+
 -- Returns ok, message.
 function PlacementService:Place(player, uid, spec)
 	if not runActive() then return false, "No run in progress" end
@@ -101,36 +136,7 @@ function PlacementService:Place(player, uid, spec)
 	local removed = RunPlayerService:RemoveItems(player, { uid })
 	if #removed == 0 then return false, "Item not in your inventory" end
 
-	local stats = ItemStats.Compute(item, entry.Mutation, entry.Trait)
-	local model = ItemModels.Build(item, entry.Mutation)
-	model:PivotTo(result.CFrame)
-	addFoundation(model, result)
-	local id = HttpService:GenerateGUID(false)
-	model.Name = item.Id
-	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	for k, v in pairs({
-		PlacedId = id, Owner = player.UserId, ItemId = item.Id, Category = item.Category,
-		Kind = item.Kind or "Turret", Health = stats.Health or 1, MaxHealth = stats.Health or 1,
-		Mutation = entry.Mutation or "", Trait = entry.Trait or "",
-	}) do model:SetAttribute(k, v) end
-
-	local obj = {
-		Id = id, Model = model, Item = item, Entry = entry, Owner = player, Stats = stats,
-		Health = stats.Health or 1, MaxHealth = stats.Health or 1,
-		Category = item.Category, Kind = item.Kind or "Turret",
-		CFrame = result.CFrame, Size = result.Size, Children = {},
-		Host = host, Slot = host and spec.Slot or nil,
-	}
-	-- Mounted turrets and mines never block enemies; everything else on the ground does.
-	obj.Blocker = host == nil and obj.Kind ~= "Mine"
-	obj.Attract = (stats.AttractRadius or 0) > 0 and stats.AttractRadius or nil
-	if host then
-		host.Children[id] = obj
-		host.Model:SetAttribute("Used_" .. spec.Slot, true)
-	end
-	model.Parent = folder
-	placed[id] = obj
-	emit(addedListeners, obj)
+	spawnPlaced(player, entry, item, result, host, host and spec.Slot or nil)
 	return true, "Placed " .. item.Name
 end
 
@@ -183,6 +189,48 @@ function PlacementService:Damage(obj, amount: number)
 		return
 	end
 	obj.Model:SetAttribute("Health", obj.Health)
+end
+
+-- Checkpoint data for one player's placed things (JSON-safe). Hosts come before what is mounted on them.
+function PlacementService:Serialize(player)
+	local list, keyOf = {}, {}
+	local function add(obj)
+		if keyOf[obj] then return end
+		if obj.Host then add(obj.Host) end
+		if obj.Owner ~= player then return end
+		local cf = obj.CFrame
+		local _, ry = cf:ToEulerAnglesYXZ()
+		table.insert(list, {
+			ItemId = obj.Entry.ItemId, Mutation = obj.Entry.Mutation, Trait = obj.Entry.Trait, SellValue = obj.Entry.SellValue,
+			X = cf.X, Z = cf.Z, Rotation = math.deg(ry), Host = obj.Host and keyOf[obj.Host] or nil, Slot = obj.Slot,
+		})
+		keyOf[obj] = #list
+	end
+	for _, obj in pairs(placed) do add(obj) end
+	return list
+end
+
+-- Re-creates placed things from Serialize data (no inventory needed).
+function PlacementService:Restore(player, list)
+	local made = {}
+	for i, e in ipairs(list) do
+		local item = ItemCatalog.Get(e.ItemId)
+		if item then
+			local entry = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, Uid = HttpService:GenerateGUID(false) }
+			local host = e.Host and made[e.Host]
+			local result
+			if e.Host then
+				result = host and PlacementRules.SlotPlacement(item, host.Model, e.Slot)
+			else
+				result = PlacementRules.GroundPlacement(item, e.X, e.Z, e.Rotation or 0)
+			end
+			if result then
+				made[i] = spawnPlaced(player, entry, item, result, host, host and e.Slot or nil)
+			else
+				RunPlayerService:AddItem(player, entry) -- spot no longer valid: give it back
+			end
+		end
+	end
 end
 
 function PlacementService:ClearAll()

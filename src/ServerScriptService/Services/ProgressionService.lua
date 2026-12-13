@@ -1,0 +1,250 @@
+-- ProgressionService: permanent progression.
+--   Cash: paid at checkpoints and at the end of a run for the waves since the last payout (D6):
+--         floor(PerWave * waves * WorldMultiplier^(world-1) * CashMultiplier).
+--   Shop: buy/equip dice and buy upgrade tree levels (Remotes.ShopRequest, RemoteFunction).
+--   Index: claims IndexRewards sections when complete (data.IndexLuckMult, used by LuckService).
+--   Worlds: clearing wave 100 unlocks the next world (every player in the run).
+--   Checkpoints: solo runs save the run state every GameConfig.Run.CheckpointEvery waves;
+--         RunManager restores it with :RestoreCheckpoint. Co-op runs never checkpoint (D5).
+-- Sends a profile snapshot to the client with Remotes.ProfileUpdate.
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+
+local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
+local GameConfig = require(Data:WaitForChild("GameConfig"))
+local Dice = require(Data:WaitForChild("Dice"))
+local UpgradeTree = require(Data:WaitForChild("UpgradeTree"))
+local Worlds = require(Data:WaitForChild("Worlds"))
+local Mutations = require(Data:WaitForChild("Mutations"))
+local Traits = require(Data:WaitForChild("Traits"))
+local IndexRewards = require(Data:WaitForChild("IndexRewards"))
+local ItemCatalog = require(RS.Shared:WaitForChild("Util"):WaitForChild("ItemCatalog"))
+
+local DataService = require(script.Parent.DataService)
+local LuckService = require(script.Parent.LuckService)
+local RunPlayerService = require(script.Parent.RunPlayerService)
+local PlacementService = require(script.Parent.PlacementService)
+local WeaponService = require(script.Parent.WeaponService)
+
+local Remotes = RS:WaitForChild("Remotes")
+local RunState = RS:WaitForChild("RunState")
+
+local ProgressionService = {}
+local lastPaidWave = 0
+
+local function notify(player, text, kind) Remotes.Notify:FireClient(player, text, kind or "info") end
+
+-- Snapshot of the profile for the client UI.
+function ProgressionService:Send(player)
+	local d = DataService:GetData(player)
+	if not d then return end
+	local cps = {}
+	for worldKey, cp in pairs(d.Checkpoints) do cps[worldKey] = { Wave = cp.Wave } end
+	player:SetAttribute("Cash", d.Cash)
+	player:SetAttribute("HighestUnlockedWorld", d.HighestUnlockedWorld)
+	Remotes.ProfileUpdate:FireClient(player, {
+		Cash = d.Cash, OwnedDice = d.OwnedDice, EquippedDie = d.EquippedDie, Upgrades = d.Upgrades,
+		Rebirths = d.Rebirths, HighestUnlockedWorld = d.HighestUnlockedWorld, HighestClearedWorld = d.HighestClearedWorld,
+		Index = d.Index, IndexLuckMult = d.IndexLuckMult or 1, Checkpoints = cps,
+	})
+	RunPlayerService:Sync(player)
+end
+
+-- Cash ------------------------------------------------------------------------------------
+function ProgressionService:CashFor(player, waves: number): number
+	local world = Worlds.List[RunState:GetAttribute("WorldOrder") or 1] or Worlds.List[1]
+	local c = GameConfig.Cash
+	return math.floor(c.PerWave * waves * c.WorldMultiplier ^ (world.Order - 1) * LuckService:CashMultiplier(player))
+end
+
+function ProgressionService:AddCash(player, amount: number)
+	local d = DataService:GetData(player)
+	if not d or amount <= 0 then return end
+	d.Cash += amount
+	d.TotalCashEarned = (d.TotalCashEarned or 0) + amount
+	player:SetAttribute("Cash", d.Cash)
+end
+
+-- Pays every player for the waves since the last payout.
+function ProgressionService:PayOut(uptoWave: number, reason: string)
+	local waves = uptoWave - lastPaidWave
+	if waves <= 0 then return end
+	lastPaidWave = uptoWave
+	for _, p in ipairs(Players:GetPlayers()) do
+		local amount = self:CashFor(p, waves)
+		if amount > 0 then
+			self:AddCash(p, amount)
+			notify(p, ("+%d Cash (%s)"):format(amount, reason), "success")
+			self:Send(p)
+		end
+	end
+end
+
+-- Shop ------------------------------------------------------------------------------------
+function ProgressionService:Shop(player, action, id)
+	local d = DataService:GetData(player)
+	if not d or type(action) ~= "string" or type(id) ~= "string" then return false, "Bad request" end
+	if action == "BuyDie" then
+		local die = Dice.ById[id]
+		if not die then return false, "Unknown die" end
+		if d.OwnedDice[id] then return false, "You already own it" end
+		if d.Cash < die.Price then return false, "Not enough Cash" end
+		d.Cash -= die.Price
+		d.OwnedDice[id] = true
+		d.EquippedDie = id
+	elseif action == "EquipDie" then
+		if not d.OwnedDice[id] then return false, "You don't own that die" end
+		d.EquippedDie = id
+	elseif action == "BuyUpgrade" then
+		local node = UpgradeTree.ById[id]
+		if not node then return false, "Unknown upgrade" end
+		local level = d.Upgrades[id] or 0
+		if level >= node.MaxLevel then return false, "Max level" end
+		local cost = UpgradeTree.CostFor(id, level + 1)
+		if d.Cash < cost then return false, "Not enough Cash" end
+		d.Cash -= cost
+		d.Upgrades[id] = level + 1
+	else
+		return false, "Bad request"
+	end
+	self:Send(player)
+	return true, "Done"
+end
+
+-- Index -----------------------------------------------------------------------------------
+local function sectionComplete(d, r)
+	local idx = d.Index
+	if r.Kind == "Mutations" then
+		for _, m in ipairs(Mutations.List) do if not idx.Mutations[m.Id] then return false end end
+		return true
+	elseif r.Kind == "Traits" then
+		for _, t in ipairs(Traits.List) do if not idx.Traits[t.Id] then return false end end
+		return true
+	end
+	local any = false
+	for _, item in ipairs(ItemCatalog.All) do
+		local inSection = (r.Kind == "Category" and item.Category == r.Category and item.World == nil)
+			or (r.Kind == "WorldExclusives" and item.World == r.World)
+		if inSection then
+			any = true
+			if not idx.Items[item.Id] then return false end
+		end
+	end
+	return any
+end
+
+function ProgressionService:CheckIndex(player)
+	local d = DataService:GetData(player)
+	if not d then return end
+	local mult = 1
+	for _, r in ipairs(IndexRewards) do
+		if not d.Index.ClaimedRewards[r.Id] and sectionComplete(d, r) then
+			d.Index.ClaimedRewards[r.Id] = true
+			notify(player, ("Index complete: %s! +%d%% Luck forever"):format(r.Name, r.LuckBonus * 100), "success")
+		end
+		if d.Index.ClaimedRewards[r.Id] then mult *= 1 + r.LuckBonus end
+	end
+	if mult ~= (d.IndexLuckMult or 1) then
+		d.IndexLuckMult = mult
+		self:Send(player)
+	end
+end
+
+-- Checkpoints -----------------------------------------------------------------------------
+local function worldKey() return tostring(RunState:GetAttribute("WorldOrder") or 1) end
+
+function ProgressionService:SaveCheckpoint(player, wave: number)
+	local d = DataService:GetData(player)
+	local st = RunPlayerService:Get(player)
+	if not d or not st then return end
+	local inv = {}
+	for _, e in ipairs(st.Inventory) do
+		table.insert(inv, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue })
+	end
+	d.Checkpoints[worldKey()] = {
+		Wave = wave, Coins = math.floor(st.Coins), Inventory = inv,
+		Placed = PlacementService:Serialize(player), Weapons = WeaponService:Serialize(player),
+		SavedAt = os.time(),
+	}
+	DataService:SaveNow(player)
+	notify(player, ("Checkpoint saved at wave %d"):format(wave), "success")
+	self:Send(player)
+end
+
+function ProgressionService:GetCheckpoint(player, worldOrder: number)
+	local d = DataService:GetData(player)
+	return d and d.Checkpoints[tostring(worldOrder)]
+end
+
+-- Restores a checkpoint into the fresh run state. Returns the wave to continue after.
+function ProgressionService:RestoreCheckpoint(player, worldOrder: number): number
+	local cp = self:GetCheckpoint(player, worldOrder)
+	local st = RunPlayerService:Get(player)
+	if not cp or not st then return 0 end
+	st.Coins = cp.Coins or st.Coins
+	for _, e in ipairs(cp.Inventory or {}) do RunPlayerService:AddItem(player, table.clone(e)) end
+	PlacementService:Restore(player, cp.Placed or {})
+	WeaponService:Restore(player, cp.Weapons or {})
+	RunPlayerService:Sync(player)
+	lastPaidWave = cp.Wave
+	return cp.Wave
+end
+
+-- Run hooks (called by RunManager) ----------------------------------------------------------
+function ProgressionService:RunStarted(fromWave: number)
+	lastPaidWave = fromWave or 0
+	for _, p in ipairs(Players:GetPlayers()) do
+		local d = DataService:GetData(p)
+		if d then d.Stats.RunsPlayed += 1 end
+	end
+end
+
+function ProgressionService:WavePassed(wave: number, isCoop: boolean)
+	for _, p in ipairs(Players:GetPlayers()) do
+		local d = DataService:GetData(p)
+		if d and wave > (d.Stats.HighestWave or 0) then d.Stats.HighestWave = wave end
+	end
+	local every = GameConfig.Run.CheckpointEvery
+	if wave % every == 0 and wave < GameConfig.Run.WavesToClear then
+		self:PayOut(wave, "checkpoint")
+		if not isCoop then
+			for _, p in ipairs(Players:GetPlayers()) do self:SaveCheckpoint(p, wave) end
+		end
+	end
+end
+
+function ProgressionService:RunEnded(state: string, wave: number)
+	self:PayOut(wave, state == "Cleared" and "world cleared" or "run over")
+	if state ~= "Cleared" then return end
+	local order = RunState:GetAttribute("WorldOrder") or 1
+	for _, p in ipairs(Players:GetPlayers()) do
+		local d = DataService:GetData(p)
+		if d then
+			d.HighestClearedWorld = math.max(d.HighestClearedWorld, order)
+			d.HighestUnlockedWorld = math.clamp(math.max(d.HighestUnlockedWorld, order + 1), 1, #Worlds.List)
+			d.Checkpoints[tostring(order)] = nil
+			local nextWorld = Worlds.List[order + 1]
+			notify(p, nextWorld and ("World cleared! %s unlocked"):format(nextWorld.Name) or "You cleared the final world!", "success")
+			DataService:SaveNow(p)
+			self:Send(p)
+		end
+	end
+end
+
+function ProgressionService:Init()
+	Remotes.ShopRequest.OnServerInvoke = function(player, action, id)
+		local ok, a, b = pcall(self.Shop, self, player, action, id)
+		if not ok then warn("[ProgressionService] " .. tostring(a)) return false, "Error" end
+		return a, b
+	end
+	Remotes.ProfileRequest.OnServerEvent:Connect(function(player) self:Send(player) end)
+	local function onLoaded(player)
+		self:CheckIndex(player)
+		self:Send(player)
+	end
+	DataService.ProfileLoaded.Event:Connect(function(player) onLoaded(player) end)
+	for player in pairs(DataService.Profiles) do task.spawn(onLoaded, player) end
+end
+
+return ProgressionService

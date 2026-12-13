@@ -156,6 +156,7 @@ function RollService:Roll(player, auto: boolean)
 		SellValue = sellValue(item, mutation),
 	})
 	recordIndex(player, item, mutation, trait)
+	require(script.Parent.ProgressionService):CheckIndex(player)
 	local effective = RollMath.EffectiveOdds(item.Chance, luck)
 	Remotes.RollResult:FireClient(player, {
 		Kind = "Item", Auto = auto, LuckUsed = luck, ChainAfter = 1,

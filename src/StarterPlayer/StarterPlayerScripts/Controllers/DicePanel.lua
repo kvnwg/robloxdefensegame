@@ -1,0 +1,93 @@
+-- Dice Shop panel: buy and equip dice with Cash (server decides via Remotes.ShopRequest).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local UIKit = require(script.Parent.UIKit)
+local PanelKit = require(script.Parent.PanelKit)
+local ProfileController = require(script.Parent.ProfileController)
+local Dice = require(ReplicatedStorage.Shared.Data.Dice)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+
+local DicePanel = {}
+
+function DicePanel.Build(gui)
+	local frame, header, body = PanelKit.make(gui, "DICE SHOP")
+	PanelKit.list(body)
+	local shop = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ShopRequest")
+	local rows = {}
+	local busy = false
+	local refresh
+
+	local function act(d)
+		local p = ProfileController.Get()
+		local owned = p.OwnedDice and p.OwnedDice[d.Id] or d.Price == 0
+		if busy then return end
+		if not owned and ProfileController.Cash() < d.Price then
+			PanelKit.flash(header, "Not enough Cash", false, refresh)
+			return
+		end
+		busy = true
+		local okCall, ok, msg = pcall(function()
+			return shop:InvokeServer(owned and "EquipDie" or "BuyDie", d.Id)
+		end)
+		busy = false
+		if okCall and msg and msg ~= "" then
+			PanelKit.flash(header, msg, ok == true, refresh)
+		elseif not okCall then
+			PanelKit.flash(header, "Something went wrong", false, refresh)
+		end
+	end
+
+	for _, d in ipairs(Dice.List) do
+		local row = PanelKit.row(body, 64, d.Order)
+		PanelKit.text(row, 0.03, 0.08, 0.42, 0.5, d.Name, UIKit.tierColor(d.Rarity), 24)
+		PanelKit.text(row, 0.03, 0.56, 0.42, 0.34, "x" .. NumberFormat.Short(d.Luck) .. " Luck", UIKit.White, 16)
+		PanelKit.text(row, 0.46, 0.2, 0.26, 0.6, d.Price == 0 and "FREE" or ("\u{1F4B5} " .. NumberFormat.Short(d.Price)), UIKit.Yellow, 20)
+		local btn = UIKit.button(row, {
+			Position = UDim2.fromScale(0.72, 0.15),
+			Size = UDim2.fromScale(0.26, 0.7),
+			Max = 20,
+		})
+		btn.Activated:Connect(function()
+			act(d)
+		end)
+		rows[d.Id] = btn
+	end
+
+	refresh = function()
+		local p = ProfileController.Get()
+		local cash = ProfileController.Cash()
+		local equipped = p.EquippedDie or "Wooden"
+		local die = Dice.ById[equipped]
+		header.TextColor3 = UIKit.White
+		header.Text = string.format("Die: %s   Total Luck: x%s", die and die.Name or equipped, NumberFormat.Short(tonumber(Players.LocalPlayer:GetAttribute("Luck")) or (die and die.Luck) or 1))
+		for _, d in ipairs(Dice.List) do
+			local btn = rows[d.Id]
+			local owned = (p.OwnedDice and p.OwnedDice[d.Id]) or d.Price == 0
+			btn.AutoButtonColor = true
+			if d.Id == equipped then
+				PanelKit.setButton(btn, "EQUIPPED", UIKit.Grey)
+				btn.AutoButtonColor = false
+			elseif owned then
+				PanelKit.setButton(btn, "EQUIP", UIKit.Yellow)
+			elseif cash >= d.Price then
+				PanelKit.setButton(btn, "BUY", UIKit.Green)
+			else
+				PanelKit.setButton(btn, "BUY", UIKit.Grey)
+			end
+		end
+	end
+
+	ProfileController.Changed:Connect(function()
+		if frame.Visible then refresh() end
+	end)
+	Players.LocalPlayer:GetAttributeChangedSignal("Cash"):Connect(function()
+		if frame.Visible then refresh() end
+	end)
+	Players.LocalPlayer:GetAttributeChangedSignal("Luck"):Connect(function()
+		if frame.Visible then refresh() end
+	end)
+	return { Frame = frame, Refresh = refresh }
+end
+
+return DicePanel

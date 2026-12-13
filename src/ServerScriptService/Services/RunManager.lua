@@ -18,6 +18,8 @@ local DayNightService = require(script.Parent.DayNightService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
 local PlacementService = require(script.Parent.PlacementService)
 local WeaponService = require(script.Parent.WeaponService)
+local ProgressionService = require(script.Parent.ProgressionService)
+local DataService = require(script.Parent.DataService)
 
 local RunState = RS:WaitForChild("RunState")
 local Remotes = RS:WaitForChild("Remotes")
@@ -114,6 +116,7 @@ local function endRun(state)
 	set("State", state)
 	set("NextWaveAt", 0)
 	Announce:FireAllClients(state, { Wave = wave })
+	ProgressionService:RunEnded(state, wave)
 	task.delay(2, function()
 		if RunState:GetAttribute("State") == state then EnemyService:ClearAll() end
 	end)
@@ -131,6 +134,7 @@ local function runLoop(id)
 		set("Wave", wave)
 		local cleared = runWave(id)
 		if not current(id) then return end
+		ProgressionService:WavePassed(wave, playerCount >= 2)
 		if cleared and EnemyService:Count() == 0 then RunPlayerService:WaveCleared(wave) end
 		if cleared and wave >= GameConfig.Run.WavesToClear and EnemyService:Count() == 0 then
 			endRun("Cleared")
@@ -143,7 +147,9 @@ local function runLoop(id)
 end
 
 local starting = false
-function RunManager:StartRun()
+-- opts = { World = worldId?, Continue = boolean? } (solo continue restores the checkpoint)
+function RunManager:StartRun(opts)
+	opts = type(opts) == "table" and opts or {}
 	local state = RunState:GetAttribute("State")
 	if starting or (state ~= "Idle" and state ~= "GameOver" and state ~= "Cleared") then return end
 	starting = true
@@ -152,6 +158,16 @@ function RunManager:StartRun()
 	wave = 0
 	skipTo = nil
 	playerCount = math.max(1, #Players:GetPlayers())
+	-- world choice: must be enabled and unlocked by every player
+	local wanted = type(opts.World) == "string" and Worlds.ById[opts.World]
+	if wanted and wanted.Enabled then
+		local ok = true
+		for _, p in ipairs(Players:GetPlayers()) do
+			local d = DataService:GetData(p)
+			if not d or d.HighestUnlockedWorld < wanted.Order then ok = false end
+		end
+		if ok then world = wanted end
+	end
 	EnemyService:ClearAll()
 	CoreService:Reset(world.CoreHealth)
 	placeCoopShop()
@@ -164,6 +180,12 @@ function RunManager:StartRun()
 	PlacementService:ClearAll()
 	WeaponService:ClearAll()
 	RunPlayerService:ResetAll()
+	local soloPlayer = playerCount == 1 and Players:GetPlayers()[1]
+	if opts.Continue and soloPlayer and ProgressionService:GetCheckpoint(soloPlayer, world.Order) then
+		wave = ProgressionService:RestoreCheckpoint(soloPlayer, world.Order)
+		set("Wave", wave)
+	end
+	ProgressionService:RunStarted(wave)
 	EnemyService:PrecomputePaths() -- yields ~1-2 s; players can already roll
 	print(("[RunManager] Run started: %s, %d player(s)"):format(world.Name, playerCount))
 	starting = false
@@ -241,13 +263,13 @@ function RunManager:Init()
 		endRun("GameOver")
 	end)
 
-	Remotes.RunRequest.OnServerEvent:Connect(function(player, action)
+	Remotes.RunRequest.OnServerEvent:Connect(function(player, action, opts)
 		if rateLimited(player) or type(action) ~= "string" then return end
 		local state = RunState:GetAttribute("State")
 		if action == "StartSolo" and state == "Idle" and IS_STUDIO then
-			self:StartRun()
+			self:StartRun(opts)
 		elseif action == "Restart" and (state == "GameOver" or state == "Cleared") then
-			self:StartRun()
+			self:StartRun(opts)
 		end
 	end)
 

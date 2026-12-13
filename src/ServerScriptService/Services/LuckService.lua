@@ -74,4 +74,15 @@ function LuckService:StartingCoins(player): number
 	return GameConfig.Run.StartingCoins + 100 * self:UpgradeLevel(player, "StartingCoins")
 end
 
+-- Cash earned multiplier: Money upgrade x rebirths x 2x Cash pass (solo); co-op uses the preset Money level only.
+function LuckService:CashMultiplier(player): number
+	local mult = 1 + upgradeValue(player, "Money")
+	if isCoop() then return mult end
+	local data = DataService:GetData(player)
+	if not data then return mult end
+	mult *= 1 + GameConfig.Rebirth.CashPerRebirth * (data.Rebirths or 0)
+	if data.OwnedPasses and data.OwnedPasses.DoubleCash then mult *= 2 end -- Phase 18
+	return mult
+end
+
 return LuckService
