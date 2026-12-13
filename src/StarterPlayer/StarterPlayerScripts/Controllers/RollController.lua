@@ -154,6 +154,7 @@ function RollController:Start()
 	rollBtn.Activated:Connect(function()
 		if canRoll() then
 			rollRequest:FireServer()
+			require(script.Parent.AudioController).Play("RollWhoosh")
 		end
 	end)
 

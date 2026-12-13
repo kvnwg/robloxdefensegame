@@ -145,8 +145,20 @@ function SpinPanel.Build(gui)
 			local cur = wheel.Rotation
 			local target = cur + 360 * 5 + ((-a - cur) % 360)
 			local tw = TweenService:Create(wheel, TweenInfo.new(4.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Rotation = target })
+			local Audio = require(script.Parent.AudioController)
+			local slice = 360 / n
+			local lastSlice = math.floor(cur / slice)
+			local tickConn = RunService.Heartbeat:Connect(function()
+				local s = math.floor(wheel.Rotation / slice)
+				if s ~= lastSlice then
+					lastSlice = s
+					Audio.Play("SpinTick")
+				end
+			end)
 			tw:Play()
 			tw.Completed:Wait()
+			tickConn:Disconnect()
+			Audio.Play("SpinWin")
 			busy = false
 			PanelKit.flash(header, msg or "You won a prize!", true, function()
 				header.Text = baseHeader

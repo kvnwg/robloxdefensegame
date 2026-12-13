@@ -145,6 +145,7 @@ function AugmentController:Start()
 				end
 				picked = id
 				pickRemote:FireServer(id)
+				require(script.Parent.AudioController).Play("AugmentPick")
 				waitLabel.Visible = true
 				for _, c in ipairs(cards:GetChildren()) do
 					if c:IsA("GuiButton") then

@@ -21,6 +21,7 @@ local WeaponService = require(script.Parent.WeaponService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local AugmentService = require(script.Parent.AugmentService)
 local coreRevivesUsed = 0
+local reviveUsed = false -- purchased revive, once per run
 local DataService = require(script.Parent.DataService)
 
 local RunState = RS:WaitForChild("RunState")
@@ -208,6 +209,8 @@ function RunManager:StartRun(opts)
 	AugmentService:Reset()
 	require(script.Parent.RunUpgradeService):Reset()
 	coreRevivesUsed = 0
+	reviveUsed = false
+	set("ReviveOfferUntil", 0)
 	set("AugmentPick", false)
 	RunPlayerService:ResetAll()
 	local soloPlayer = playerCount == 1 and Players:GetPlayers()[1]
@@ -337,7 +340,27 @@ function RunManager:Init()
 			Announce:FireAllClients("CoreRevive", { Wave = wave })
 			return
 		end
-		endRun("GameOver")
+		-- Revive (developer product): use a banked revive, or offer one for a few seconds
+		if reviveUsed then endRun("GameOver") return end
+		local Monetization = require(RS.Shared.Data.Monetization)
+		local MonetizationService = require(script.Parent.MonetizationService)
+		local id = runId
+		set("ReviveOfferUntil", now() + Monetization.ReviveOfferSeconds)
+		Announce:FireAllClients("ReviveOffer", { Seconds = Monetization.ReviveOfferSeconds })
+		while now() < RunState:GetAttribute("ReviveOfferUntil") and current(id) do
+			local ok, who = MonetizationService:ConsumeRevive()
+			if ok then
+				reviveUsed = true
+				set("ReviveOfferUntil", 0)
+				CoreService:Reset(world.CoreHealth)
+				CoreService:SetMaxMult(1 + require(script.Parent.RunUpgradeService):Value("CoreHealth"))
+				Announce:FireAllClients("Revived", { By = who and who.DisplayName or "" })
+				return
+			end
+			task.wait(0.25)
+		end
+		set("ReviveOfferUntil", 0)
+		if current(id) then endRun("GameOver") end
 	end)
 
 	Remotes.RunRequest.OnServerEvent:Connect(function(player, action, opts)

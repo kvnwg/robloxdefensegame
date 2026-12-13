@@ -61,13 +61,16 @@ end
 function LuckService:RevealSeconds(player): number
 	local node = UpgradeTree.ById.RollSpeed
 	local mult = math.max(node.MinMultiplier or 0.3, 1 - node.PerLevel * self:UpgradeLevel(player, "RollSpeed"))
+	local data = DataService:GetData(player)
+	if data and data.OwnedPasses and data.OwnedPasses.QuickRoll then mult *= 0.5 end -- Quick Roll pass (stacks)
 	return GameConfig.Reveal.BaseSeconds * mult
 end
 
 function LuckService:InventorySlots(player): number
 	local slots = GameConfig.Run.BaseInventorySlots + 5 * self:UpgradeLevel(player, "Storage")
 	local data = DataService:GetData(player)
-	return slots + (data and data.ExtraSlots or 0) -- game pass later
+	local pass = data and data.OwnedPasses and data.OwnedPasses.ExtraSlots and 20 or 0 -- +20 Slots pass
+	return slots + pass
 end
 
 function LuckService:StartingCoins(player): number

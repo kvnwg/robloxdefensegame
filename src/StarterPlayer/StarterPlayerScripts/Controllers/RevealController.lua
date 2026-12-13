@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
 local UIKit = require(script.Parent.UIKit)
+local AudioController = require(script.Parent.AudioController)
 
 local RevealController = {}
 
@@ -26,7 +27,10 @@ function RevealController:Start()
 	local glowAt = cfg.GlowAt or 1e3
 	local cutsceneAt = cfg.CutsceneAt or 1e6
 
-	local sound = UIKit.new("Sound", { SoundId = "rbxasset://sounds/electronicpingshort.wav", Volume = 1 }, gui)
+	-- Reveal sounds (ids in Shared.Data.Audio): pop / glow chime / cutscene stinger.
+	local function sfx(name, speed)
+		AudioController.Play(name, speed and { Speed = speed } or nil)
+	end
 
 	-- Feed of skipped pulls (right side).
 	local feed = UIKit.new("Frame", {
@@ -283,6 +287,7 @@ function RevealController:Start()
 			local scene, token = begin(dur)
 			local _, ui = makeCard(scene, result, UDim2.new(0.5, 0, 0.4, 0))
 			popIn(ui, s, dur, token)
+			sfx("RevealPop")
 		elseif mode == "glow" then
 			local dur = math.clamp(revealSeconds() + 0.6, 1.4, 2.5)
 			local scene, token = begin(dur)
@@ -295,7 +300,7 @@ function RevealController:Start()
 				popIn(u, s * 1.1, dur, token)
 			end
 			popIn(ui, s * 1.2, dur, token)
-			sound:Play()
+			sfx("RareChime")
 		else
 			local dur = 2.5
 			local scene, token = begin(dur)
@@ -328,8 +333,7 @@ function RevealController:Start()
 				popIn(u, s * 1.5, dur, token)
 			end
 			popIn(ui, s * 1.6, dur, token)
-			sound.PlaybackSpeed = 0.7
-			sound:Play()
+			sfx("EpicStinger")
 			shake(0.6, 1.2)
 			overlay.Activated:Connect(function()
 				if active and active.token == token then
@@ -348,8 +352,7 @@ function RevealController:Start()
 			"Chain x" .. NumberFormat.Short(result.ChainAfter or result.Multiplier or 1), false
 		)
 		popIn(ui, baseScale() * 1.1, dur, token)
-		sound.PlaybackSpeed = 1.3
-		sound:Play()
+		sfx("RevealPop", 1.3)
 	end
 
 	local function showAuto(result)
@@ -360,15 +363,13 @@ function RevealController:Start()
 			"AUTO ROLL!", NumberFormat.Commas(result.Seconds or 0) .. "s", true
 		)
 		popIn(ui, baseScale() * 1.1, dur, token)
-		sound.PlaybackSpeed = 1.1
-		sound:Play()
+		sfx("PowerUp")
 	end
 
 	rollResult.OnClientEvent:Connect(function(result)
 		if type(result) ~= "table" then
 			return
 		end
-		sound.PlaybackSpeed = 1
 		local ok, err = pcall(function()
 			if result.Kind == "Multiplier" then
 				showMultiplier(result)

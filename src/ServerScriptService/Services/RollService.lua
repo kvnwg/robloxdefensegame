@@ -240,7 +240,7 @@ function RollService:Init()
 			if runActive() then
 				for _, player in ipairs(Players:GetPlayers()) do
 					local s = RunPlayerService:Get(player)
-					if s and s.AutoRollUntil > now() then
+					if s and (s.AutoRollUntil > now() or player:GetAttribute("AutoRollOn")) then
 						self:Roll(player, true)
 					end
 				end

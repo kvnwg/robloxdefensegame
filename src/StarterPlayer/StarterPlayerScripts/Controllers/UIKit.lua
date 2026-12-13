@@ -1,6 +1,7 @@
 -- Shared UI helpers for the rolling UI controllers (no Start needed).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local Mutations = require(ReplicatedStorage.Shared.Data.Mutations)
@@ -81,7 +82,24 @@ function UIKit.button(parent, props)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = max, MinTextSize = 6 }, b)
 	UIKit.corner(b, 12)
 	UIKit.stroke(b, 3)
+	UIKit.pressFx(b)
 	return b
+end
+
+-- Press feedback: a quick squash-and-bounce on Activated (skipped if the button already has its own UIScale).
+function UIKit.pressFx(button)
+	button.Activated:Connect(function()
+		local sc = button:FindFirstChildOfClass("UIScale")
+		if not sc then
+			sc = Instance.new("UIScale")
+			sc.Name = "PressScale"
+			sc.Parent = button
+		elseif sc.Name ~= "PressScale" then
+			return
+		end
+		sc.Scale = 0.9
+		TweenService:Create(sc, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end)
 end
 
 function UIKit.panel(parent, props)

@@ -392,7 +392,7 @@ Worlds.List = {
 		CoopPreset = { Luck = 800, DieId = "Amethyst", UpgradeLevels = { Luck = 15, Money = 15, RollSpeed = 5, Storage = 12, StartingCoins = 15 } },
 	},
 	{
-		Id = "SkyRealm", Name = "Sky Realm", Order = 8, Enabled = false,
+		Id = "SkyRealm", Name = "Sky Realm", Order = 8, Enabled = true,
 		Difficulty = "Extreme",
 		Palette = {
 			Ground = Color3.fromRGB(150, 190, 255),

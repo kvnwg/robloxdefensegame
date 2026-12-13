@@ -137,6 +137,50 @@ local function slash(from: Vector3, to: Vector3, color: Color3)
 	end
 end
 
+-- Muzzle flash: a tiny neon ball that pops and fades in 0.08 s.
+local function muzzleFlash(pos: Vector3, color: Color3)
+	local p = newPart(Vector3.new(0.6, 0.6, 0.6), color:Lerp(Color3.new(1, 1, 1), 0.5), Enum.Material.Neon, Enum.PartType.Ball)
+	if not p then
+		return
+	end
+	p.CFrame = CFrame.new(pos)
+	p.Parent = folder
+	fadeOut(p, 0.08, { Size = Vector3.new(1.6, 1.6, 1.6) })
+end
+
+-- Recoil: nudge the firing turret's Head back along its facing and snap it home (client-only; the
+-- server's next aim pivot replicates over it anyway). Heads are found near the shot origin.
+local lastRecoil = setmetatable({}, { __mode = "k" })
+local function recoil(from: Vector3)
+	local placed = workspace:FindFirstChild("Placed")
+	local cam = workspace.CurrentCamera
+	if not placed or not cam or (cam.CFrame.Position - from).Magnitude > 150 then
+		return
+	end
+	for _, m in ipairs(placed:GetChildren()) do
+		local head = m:FindFirstChild("Head")
+		if head and head:IsA("Model") and head.PrimaryPart then
+			local muzzle = head.PrimaryPart:FindFirstChild("Muzzle")
+			if muzzle and (muzzle.WorldPosition - from).Magnitude < 1.5 then
+				local now = os.clock()
+				if now - (lastRecoil[head] or 0) < 0.15 then
+					return
+				end
+				lastRecoil[head] = now
+				local cf = head:GetPivot()
+				local back = cf * CFrame.new(0, 0, 0.35)
+				head:PivotTo(back)
+				task.delay(0.07, function()
+					if head.Parent and head:GetPivot().Position:FuzzyEq(back.Position, 0.01) then
+						head:PivotTo(cf)
+					end
+				end)
+				return
+			end
+		end
+	end
+end
+
 local function onFx(from, targets, projectile, color, splash)
 	if typeof(from) ~= "Vector3" or type(targets) ~= "table" then
 		return
@@ -171,6 +215,10 @@ local function onFx(from, targets, projectile, color, splash)
 				tracer(from, to, projectile, color, splash)
 			end
 		end
+	end
+	if projectile ~= "Slash" and projectile ~= "Mine" then
+		muzzleFlash(from, color)
+		recoil(from)
 	end
 end
 

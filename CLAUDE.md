@@ -260,6 +260,9 @@ StarterGui                      — UI
 - Phase 12 (Volcano): `WorldMaps.Volcano` (rugged basalt, caldera on the east edge, decorative lava only on the outer slopes, 8 rock shelters with `Shade = true`), `CoopShops.Volcano`. Mechanics `Eruption` (lava rocks via the `Impacts` helper: warning ring, falling rock, damage to placed things and players in Radius; about half aimed at placed things) and `LavaRivers` (Neon strips in `workspace.Hazards`, 180–380 studs out, moved every wave; burn players and placed things standing on them). Stored Snow gates were re-placed at the standard offset (spawn CFrame * (0, 11.5, 6)). Map builders must require fresh clones of MapTools modules (cached requires are stale).
 - Phase 13 (Ocean Islands): `WorldMaps.OceanIslands` (hand-written voxels, not reproducible by the generator: main island flat at Y 0, raised land at Y 4–30, low beaches at Y −10…−3 that flood, sea filled with terrain Water to Y −12, spawn islands joined by causeways with manual `Route` nodes, lighthouse, shipwreck, 6 thatch shelters), `CoopShops.OceanIslands`. Mechanic `Tides` (sea plane `Hazards.TideWater` at LowY; every RiseEveryWaves waves a warning, then high tide for HighSeconds destroys placed things whose base is below HighY; platforms and things mounted on them are safe).
 - Phase 14 (Haunted Forest): `WorldMaps.HauntedForest` (always night: `Mechanics.ClockTime = 0`; dead trees, graveyard, ruined chapel, glowing mushrooms, wisps, 29 lights, 8 shelters), `CoopShops.HauntedForest`. Mechanic `Darkness` (turrets see TurretRangeMult of their range unless a Lantern structure is within its LightRadius); ghost enemies with the "Phase" ability walk through structures.
+- Phase 15 (Sky Realm): `WorldMaps.SkyRealm` (hand-written floating islands: Core island r≈215, spawn and route islands joined by 50-stud bridges with manual `Route` nodes, open sky gaps, cloud layer at Y −120, edge spires, marble railings, temples, 8 shelters), `CoopShops.SkyRealm`. Mechanics `LowGravity` (workspace.Gravity 80 during the run), `WindGusts` (Announce "Weather" Wind with Dir/Force/Duration; each client pushes its own character with a VectorForce), `Meteors` (Impacts helper strikes). Players who fall into a gap die and respawn.
+- Phase 16: item pool expanded to 155 items (52 turrets, 50 structures, 53 weapons) across all 10 tiers, 2 world exclusives per category per world. Room slot counts are capped at Roof 4 / Wall 6 (what `ItemModels` builds).
+- Phase 17: `Data.Audio` (all asset ids: Sfx with Volume/Gap, weather Ambience, Music per world + Lobby + Boss), `AudioController` (Audio API: AudioPlayer → Wire → faders → AudioDeviceOutput for 2D, AudioEmitter for 3D; `SoundService.DefaultListenerLocation = Camera` is set in Studio because clients can't write it; music by Mode/World/Boss with crossfade; SFX hooked to rolls, reveals, coins, placement, TurretFx, Announce, augments, spin, UI clicks; MUSIC/SFX toggles bottom-right), `PolishFxController` (enemy bob, death puffs, "+N" coin pops, placement dust, Core gem spin), muzzle flash + recoil in `FxController`, `UIKit.pressFx` on buttons.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, CoreHealth/Max, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, DamageCore f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -286,9 +289,9 @@ StarterGui                      — UI
 - [x] Phase 12: World 5 — Volcano
 - [x] Phase 13: World 6 — Ocean islands
 - [x] Phase 14: World 7 — Haunted forest
-- [ ] Phase 15: World 8 — Sky realm
-- [ ] Phase 16: Item expansion to 150+ items
-- [ ] Phase 17: Polish (animations, particles, SFX, music)
+- [x] Phase 15: World 8 — Sky realm
+- [x] Phase 16: Item expansion to 150+ items
+- [x] Phase 17: Polish (animations, particles, SFX, music)
 - [ ] Phase 18: Monetization and shop UI
 - [ ] Phase 19: Rebirth
 - [ ] Phase 20: Full QA and report
@@ -400,3 +403,18 @@ StarterGui                      — UI
 1. DEBUG > **Unlock worlds**, pick world 7 (Haunted Forest) and START: it is night, with dead purple trees, gravestones, glowing mushrooms, wisps and purple crypt gates.
 2. Turrets shoot only at half range. Roll/give a lantern (Glowshroom Lantern or Spirit Lantern) and place it near your turrets: turrets within its light radius get their full range back.
 3. Ghost enemies (Wisp Wanderer, Banshee Caller, the Crypt Sovereign boss) walk straight through walls instead of attacking them.
+
+### Phase 15: World 8 — Sky realm
+1. DEBUG > **Unlock worlds**, pick world 8 (Sky Realm) and START: floating marble islands above a sea of clouds, joined by wide bridges.
+2. Jump: gravity is low (you jump much higher). WIND GUST banners push you sideways for a few seconds; careful near island edges (falling into a gap respawns you).
+3. METEOR SHOWER: warning rings, then meteors hit; about half aim at your placed things.
+
+### Phase 16: Item expansion
+1. Open **Odds** in a run: 150+ items are listed, in all 10 tiers (Common to Infinite), with this world's exclusives included and other worlds' exclusives left out.
+2. DEBUG > **Luck x1M** and roll a few times: high-tier items with the bigger reveal animations.
+
+### Phase 17: Polish
+1. Press Play: lobby music plays. Start a run: the world's track plays (crossfade); boss waves switch to the boss track.
+2. Sounds: roll whoosh and reveal pop/chime/stinger, coin pickups, placing/picking up, turret shots (pew, cannon, zap), mine explosions, wave horn, boss roar, game over / cleared stingers, weather loops (sandstorm wind, blizzard, swamp ambience).
+3. Visuals: enemies bob as they walk, enemy deaths puff in their color with a "+N" coin pop, turrets flash and recoil when firing, buttons squash when pressed, the Core gem spins slowly, placing makes a dust puff.
+4. Bottom-right MUSIC / SFX buttons turn each on or off.

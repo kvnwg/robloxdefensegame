@@ -22,7 +22,9 @@ return {
 	TraitRerolls = 0,
 	Potions = { Luck2x = 0 },
 	Boosts = {},          -- BoostId -> seconds remaining
-	AutoRollSeconds = 0,  -- purchased Auto Roll time
+	AutoRollSeconds = 0,  -- purchased Auto Roll time (used at the next run start)
+	Revives = 0,          -- purchased Core revives (one used per run)
+	OwnedPasses = {},     -- game pass key -> true (Data.Monetization)
 	LuckySpin = { LastSpinAt = 0 },
 
 	-- Solo checkpoints: world number as string -> saved run state
