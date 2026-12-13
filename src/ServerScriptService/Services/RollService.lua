@@ -110,7 +110,12 @@ function RollService:Roll(player, auto: boolean)
 		return false
 	end
 	if not RunPlayerService:HasRoom(player) then
-		if not auto then notify(player, "Inventory full: sell some items", "error") end
+		if not auto then
+			notify(player, "Inventory full: sell some items", "error")
+		elseif os.clock() - (s.FullWarnAt or -1e9) >= (GameConfig.AutoRoll.FullWarnSeconds or 10) then
+			s.FullWarnAt = os.clock()
+			notify(player, "Bag full: Auto Roll paused. Sell or place items", "error")
+		end
 		return false
 	end
 	if free then
@@ -153,8 +158,20 @@ function RollService:Roll(player, auto: boolean)
 	local tierInfo = require(RS.Shared.Data.Rarities).ById[item.Rarity]
 	Stats.Add(player, "RolledTier", tierInfo and tierInfo.Order or 1)
 	local effective = RollMath.EffectiveOdds(item.Chance, luck)
+	-- rare pulls: give the reveal room even while auto rolling (pause the auto roller, full build-up)
+	local rareAuto = false
+	if auto then
+		local pause = GameConfig.AutoRoll.RarePauseSeconds or {}
+		if effective >= GameConfig.Reveal.CutsceneAt then
+			s.LastRoll = os.clock() + (pause.Cutscene or 0)
+			rareAuto = true
+		elseif effective >= GameConfig.Reveal.GlowAt then
+			s.LastRoll = os.clock() + (pause.Glow or 0)
+			rareAuto = true
+		end
+	end
 	Remotes.RollResult:FireClient(player, {
-		Kind = "Item", Auto = auto, LuckUsed = luck, ChainAfter = 1,
+		Kind = "Item", Auto = auto and not rareAuto, LuckUsed = luck, ChainAfter = 1,
 		Uid = entry.Uid, ItemId = item.Id, Name = item.Name, Category = item.Category, Rarity = item.Rarity,
 		Chance = item.Chance, EffectiveOdds = effective,
 		Mutation = entry.Mutation, Trait = entry.Trait,

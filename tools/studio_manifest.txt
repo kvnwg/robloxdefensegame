@@ -7,7 +7,7 @@ ReplicatedStorage/Shared/Data/DailyRewards.lua 1894 3306050263
 ReplicatedStorage/Shared/Data/Dice.lua 3887 3631511465
 ReplicatedStorage/Shared/Data/Enemies.lua 22154 399492176
 ReplicatedStorage/Shared/Data/Fx.lua 18509 3506714359
-ReplicatedStorage/Shared/Data/GameConfig.lua 7616 1113868058
+ReplicatedStorage/Shared/Data/GameConfig.lua 7972 4048272767
 ReplicatedStorage/Shared/Data/Icons.lua 3110 1092773583
 ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
 ReplicatedStorage/Shared/Data/Lobby.lua 4543 3955645223
@@ -70,7 +70,7 @@ ServerScriptService/Services/ProfileTemplate.lua 2887 2290520350
 ServerScriptService/Services/ProgressService.lua 21786 88502249
 ServerScriptService/Services/ProgressionService.lua 15740 336289271
 ServerScriptService/Services/RateLimit.lua 443 2449184274
-ServerScriptService/Services/RollService.lua 11656 2196590111
+ServerScriptService/Services/RollService.lua 12330 3253676154
 ServerScriptService/Services/RunManager.lua 16294 1485643415
 ServerScriptService/Services/RunPlayerService.lua 7571 2242845325
 ServerScriptService/Services/RunUpgradeService.lua 2728 3960181977

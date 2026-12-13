@@ -68,6 +68,10 @@ return {
 		DefaultOn = true,
 		TickSeconds = 0.2, -- how often the server checks
 		GapSeconds = 0.25, -- extra pause after each reveal so the result can be read
+		-- extra pause after a rare pull (odds for the player, GameConfig.Reveal.GlowAt / CutsceneAt) so its
+		-- full reveal plays before the next auto roll; those pulls also get the full build-up on the client
+		RarePauseSeconds = { Glow = 1.6, Cutscene = 5.2 },
+		FullWarnSeconds = 10, -- how often "Bag full: Auto Roll paused" is shown while the bag is full
 	},
 
 	-- Coins (per run). Kill reward = enemy CoinReward x KillGrowth^(wave-1); wave clear bonus likewise.

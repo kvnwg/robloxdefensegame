@@ -178,6 +178,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 ### D3. Auto Roll
 - **Auto Roll is free: on by default, pausable, server-paced; no Auto Roll result, pass or product (user decision 2026-12-13).**
 - During a run the server rolls for each player whenever they can afford a roll, one roll per reveal (`RevealSeconds` + `GameConfig.AutoRoll.GapSeconds`, so Roll Speed and Quick Roll speed it up). The AUTO button in the roll bar pauses/resumes it (profile `Settings.AutoRollOn`, player attribute `AutoRollOn`). Manual ROLL still works.
+- Rare pulls still get their moment: after a pull of 1 in 1K+ (glow) or 1 in 1M+ (cutscene) for the player, the auto roller pauses `GameConfig.AutoRoll.RarePauseSeconds` and the client plays the full build-up. A full bag pauses auto rolling with a "Bag full" toast every `FullWarnSeconds`.
 - Co-op: auto rolls only happen while the player is within the base shop range (same as manual rolls); otherwise the bar shows "Auto Roll paused: go to the BASE SHOP".
 
 ### D4. Turrets
