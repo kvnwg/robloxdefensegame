@@ -4,7 +4,7 @@ This file is the single source of truth for the design, structure and build prog
 Work inside Roblox Studio is done with the Roblox_Studio MCP tools. The place open in Studio is the game.
 
 ## Working agreement
-- Every time the user says "next", build the next unchecked phase, playtest it with the MCP, fix any errors in the Output, check it off below, then tell the user exactly how to test it. Then stop and wait.
+- Work through the phases continuously. For each phase: build it, playtest it with the MCP, fix any errors in the Output, check it off below, add its "how to test it" steps to the Testing section at the end of this file (not in chat), back up to `src/`, commit and push. Then immediately start the next unchecked phase. Keep going until Phase 20 is done. Only stop if truly blocked or a decision only the user can make is needed. Things only the user can do (Studio settings, publishing) go in "Needs the user" at the end of this file and don't block progress.
 - If the user describes a bug or a change, fix that first before moving on.
 - For big phases, split work into subagents named for their job (e.g. item-data-writer, ui-builder, enemy-ai-builder). Use a cheaper, faster model for simple tasks like data tables, and the strongest model for complex systems like networking, saving and combat.
 - After each phase, copy every script from Studio into `src/` in this repo (backup only; Studio stays the source of truth), verify with `python tools/verify_export.py`, then commit and push. Layout mirrors the Studio tree: `src/<Service>/<Folder>/<Name>.lua` for ModuleScripts, `.server.lua` for Scripts, `.client.lua` for LocalScripts (Rojo naming). Delete files for scripts that no longer exist in Studio.
@@ -266,3 +266,21 @@ StarterGui                      — UI
 - [ ] Phase 18: Monetization and shop UI
 - [ ] Phase 19: Rebirth
 - [ ] Phase 20: Full QA and report
+
+## Needs the user
+
+- **Save the place** in Studio (File > Save to File) regularly. The map and UI are not in the `src/` backup.
+- **Real saving:** publish the place and turn on Game Settings > Security > Enable Studio Access to API Services. Until then DataService uses in-memory saves.
+- **Character Controller Library (recommended by Roblox for movement):** after saving, select it in Avatar Settings > Movement. Until then walking/sprint speed uses Humanoid.WalkSpeed with values from `GameConfig.Player`.
+
+## Testing
+
+### Phase 1: Foundation
+1. Press Play. Output shows the in-memory save warning, then `[Main] Server started`, no red errors.
+2. Explorer > Players > your player > Attributes: `DataLoaded` is checked.
+3. Stop, then in the Command Bar: `local u=game.ReplicatedStorage.Shared.Util print(require(u.NumberFormat).Short(1234), require(u.NumberFormat).Odds(2.5e6), #require(u.ItemCatalog).All)` prints `1.23K 1 in 2.5M 30` (item count grows in later phases).
+
+### Phase 2: World 1 map and combat basics
+1. Press Play, click **Start Solo Run**. The countdown runs, then wave 1: enemies leave the gates and walk to the Core; the Core health bar drops.
+2. **DEBUG** panel (left edge): **Kill all** ends the wave and starts the break; **Next boss** jumps to wave 10 (boss banner + red boss bar); **Toggle night** darkens the sky and shows the moon; **Core -25%** x4 shows the game over screen; **Play Again** restarts.
+3. Test > Device: pick a phone; the HUD scales and stays readable.
