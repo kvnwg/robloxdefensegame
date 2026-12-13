@@ -63,6 +63,26 @@ return {
 	},
 
 	-- World portal art (client SurfaceGui). Colours come from Worlds.<id>.Palette.
+	-- lobby look (LightingService:ApplyLobby): blue dusk night, warm lanterns, art direction "Lobby" recipe
+	Lighting = {
+		ClockTime = 20.5, GeographicLatitude = 30, Brightness = 3, ExposureCompensation = 0.55,
+		Ambient = Color3.fromRGB(110, 108, 150), OutdoorAmbient = Color3.fromRGB(160, 158, 205),
+		ColorShift_Top = Color3.fromRGB(205, 205, 255), ColorShift_Bottom = Color3.fromRGB(30, 25, 60),
+		EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.5, GlobalShadows = true, ShadowSoftness = 0.35,
+		FogEnd = 100000, FogColor = Color3.fromRGB(60, 70, 140),
+		Atmosphere = { Density = 0.3, Offset = 0.12, Haze = 1.1, Glare = 0.4, Color = Color3.fromRGB(110, 120, 210), Decay = Color3.fromRGB(70, 60, 160) },
+		Sky = {
+			SkyboxBk = "rbxasset://textures/sky/sky512_bk.tex", SkyboxFt = "rbxasset://textures/sky/sky512_ft.tex",
+			SkyboxLf = "rbxasset://textures/sky/sky512_lf.tex", SkyboxRt = "rbxasset://textures/sky/sky512_rt.tex",
+			SkyboxUp = "rbxasset://textures/sky/sky512_up.tex", SkyboxDn = "rbxasset://textures/sky/sky512_dn.tex",
+			SunTextureId = "rbxassetid://6196665106", MoonTextureId = "rbxassetid://6444320592",
+			SunAngularSize = 11, MoonAngularSize = 14, StarCount = 4000, CelestialBodiesShown = true,
+		},
+		Bloom = { Enabled = true, Intensity = 0.9, Size = 30, Threshold = 1.4 },
+		ColorCorrection = { Enabled = true, Saturation = 0.18, Contrast = 0.14, Brightness = 0.04, TintColor = Color3.fromRGB(240, 238, 255) },
+		SunRays = { Enabled = true, Intensity = 0.02, Spread = 0.5 },
+		DepthOfField = { Enabled = false },
+	},
 	Portals = {
 		Grasslands = { Motif = "Trees", Sun = true },
 		Desert = { Motif = "Cactus", Sun = true },

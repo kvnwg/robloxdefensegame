@@ -2,7 +2,7 @@
 -- Lighting: Atmosphere, Sky, Bloom, ColorCorrection, SunRays, DepthOfField) and tweens to its Night overrides.
 -- Worlds without a Lighting table: post effects are reset to neutral defaults, then the stored
 -- ServerStorage.WorldMaps.<Id>.Lighting Configuration is applied (old per-world look).
--- The lobby (RunState.Mode = "Lobby") uses Grasslands day. Safe to require in Edit (no yields at load).
+-- The lobby (RunState.Mode = "Lobby") uses Data.Lobby.Lighting (dusk), else Grasslands day. Safe to require in Edit (no yields at load).
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 
@@ -153,8 +153,13 @@ function LightingService:TweenNight(isNight, seconds)
 end
 
 function LightingService:ApplyLobby()
-	local Worlds = require(game:GetService("ReplicatedStorage").Shared.Data.Worlds)
-	self:ApplyWorld(Worlds.ById.Grasslands)
+	local Shared = game:GetService("ReplicatedStorage").Shared.Data
+	local lobbyLook = require(Shared.Lobby).Lighting
+	if lobbyLook then
+		self:ApplyWorld({ Id = "Lobby", Lighting = lobbyLook })
+	else
+		self:ApplyWorld(require(Shared.Worlds).ById.Grasslands)
+	end
 end
 
 function LightingService:Init()
