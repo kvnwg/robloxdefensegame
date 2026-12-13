@@ -23,10 +23,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 5, CountPerWave = 0.9, MaxEnemyCount = 90,
 			HealthGrowthPerWave = 1.108, -- 1.108^99 ~ 2.5e4 -> wave-100 regular enemies ~1e6 HP
-			SpawnInterval = 1.2, BreakSeconds = 15,
+			SpawnInterval = 1.2, BreakSeconds = 20,
+			EnemySpeedMult = 1.6,       -- all enemy speeds x this (big map pacing)
 			BossEvery = 10, BossHealthMult = 10,
 			DamageGrowthPerWave = 1.025, -- enemy damage to Core/structures x1.025 per wave (~11x by wave 100)
-			MaxWaveSeconds = 90,         -- next wave starts anyway after this long
+			MaxWaveSeconds = 150,        -- next wave starts anyway after this long
 		},
 		Roster = {
 			{ EnemyId = "ThistleWalker", FirstWave = 1,  Weight = 10 },
@@ -42,6 +43,22 @@ Worlds.List = {
 			{ EnemyId = "VerdantColossus", Waves = { 100 } },
 		},
 		CoreHealth = 1000,
+		-- Map: built by ServerStorage.MapTools.TerrainGenerator (see "Map rules" in CLAUDE.md)
+		Map = {
+			Width = 1200, Length = 1200,           -- studs (3x the Phase 2 400 x 400)
+			Seed = 7,
+			CoreFlatRadius = 110,                  -- perfectly flat buildable area (terrain top at Y = 0)
+			CoreBlendRadius = 190,                 -- hills fade in between flat radius and this
+			SpawnDistance = 480,                   -- spawn gates this far from the Core
+			SpawnAngles = { 3, 92, 182, 266 },     -- degrees, 0 = north (-Z)
+			SpawnPadRadius = 30,                   -- flat pad around each gate
+			Hills = { { Wavelength = 260, Amplitude = 22 }, { Wavelength = 110, Amplitude = 9 }, { Wavelength = 45, Amplitude = 2.5 } },
+			Valleys = { Wavelength = 180, Threshold = -0.15, Depth = 60 },
+			Peaks = { Wavelength = 150, Threshold = 0.25, Height = 260 },
+			EdgeMountains = { Start = 520, Full = 590, Height = 90, Variation = 40 },
+			Materials = { Main = "Grass", Alt = "LeafyGrass", Steep = "Rock", High = "Slate", Low = "Mud", Path = "Ground" },
+			CoopShopStyle = "Grasslands",          -- ServerStorage.CoopShops.<style>
+		},
 		CashMultiplier = 1,
 		CoopPreset = { Luck = 3, DieId = "Stone", UpgradeLevels = { Luck = 2, Money = 2, RollSpeed = 1, Storage = 2, StartingCoins = 2 } },
 	},
@@ -53,6 +70,14 @@ Worlds.List = {
 	{ Id = "HauntedForest", Name = "Haunted Forest", Order = 7, Enabled = false, Palette = { Ground = Color3.fromRGB(60, 50, 90), Path = Color3.fromRGB(42, 35, 63), Accent = Color3.fromRGB(138, 132, 156), Sky = Color3.fromRGB(177, 173, 189) }, Mechanic = "Darkness limits turret vision unless lanterns are nearby; ghosts pass through walls." },
 	{ Id = "SkyRealm", Name = "Sky Realm", Order = 8, Enabled = false, Palette = { Ground = Color3.fromRGB(150, 190, 255), Path = Color3.fromRGB(105, 133, 178), Accent = Color3.fromRGB(192, 216, 255), Sky = Color3.fromRGB(213, 229, 255) }, Mechanic = "Low gravity, wind gusts push players, meteors strike random spots." },
 }
+
+-- Map rules for every world (see CLAUDE.md "Map rules"): 3x the Phase 2 map in width and length.
+Worlds.MapRules = { BaseWidth = 400, BaseLength = 400, SizeScale = 3, Width = 1200, Length = 1200 }
+for _, w in ipairs(Worlds.List) do
+	w.Map = w.Map or {}
+	w.Map.Width = w.Map.Width or Worlds.MapRules.Width
+	w.Map.Length = w.Map.Length or Worlds.MapRules.Length
+end
 
 Worlds.ById = {}
 for _, w in ipairs(Worlds.List) do Worlds.ById[w.Id] = w end

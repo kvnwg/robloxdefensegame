@@ -24,7 +24,7 @@ return {
 		WavesToClear = 100,
 		CheckpointEvery = 25, -- solo only
 		BaseInventorySlots = 30,
-		FirstWaveDelay = 10,          -- seconds before wave 1
+		FirstWaveDelay = 15,          -- seconds before wave 1
 		AutoStartOutsideStudio = true, -- until the lobby exists (Phase 8), live servers start a run on first join
 	},
 
@@ -34,13 +34,28 @@ return {
 		WorldMultiplier = 3,
 	},
 
+	-- Player movement (big maps). Sprint: hold Shift / gamepad L3 / on-screen button.
+	Player = {
+		WalkSpeed = 24,
+		SprintSpeed = 40,
+	},
+
 	AutoRoll = {
 		PityWindowSeconds = 15 * 60, -- guaranteed once per window
 		DurationSeconds = 60,
 	},
 
+	-- Coins (per run). Kill reward = enemy CoinReward x KillGrowth^(wave-1); wave clear bonus likewise.
+	Coins = {
+		KillGrowthPerWave = 1.04,
+		WaveClearBonus = 30,
+		WaveClearGrowthPerWave = 1.045,
+	},
+
 	-- Reveal size by effective odds (N / Luck).
 	Reveal = {
+		BaseSeconds = 1.2,     -- roll + reveal time at Roll Speed level 0 (also the min time between rolls)
+		SkipOptions = { 0, 1e2, 1e3, 1e6 }, -- choices for "skip animations below 1 in X"
 		GlowAt = 1e3,
 		CutsceneAt = 1e6,     -- plus server announcement
 		GlobalAnnounceAt = 1e9, -- MessagingService

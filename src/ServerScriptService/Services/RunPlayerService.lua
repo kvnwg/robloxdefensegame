@@ -1,0 +1,152 @@
+-- RunPlayerService: each player's per-run state: Coins, inventory, roll chain, Auto Roll.
+-- Reset at the start of every run. Mirrors key numbers as Player attributes and sends the
+-- inventory with Remotes.InventoryUpdate.
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+
+local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
+local GameConfig = require(Data:WaitForChild("GameConfig"))
+
+local EnemyService = require(script.Parent.EnemyService)
+local LuckService = require(script.Parent.LuckService)
+
+local RunState = RS:WaitForChild("RunState")
+local Remotes = RS:WaitForChild("Remotes")
+
+local RunPlayerService = {}
+local states = {} -- [Player] = state
+
+local function newState(player)
+	return {
+		Coins = LuckService:StartingCoins(player),
+		Inventory = {},
+		Chain = 1,
+		LuckMult = 1,          -- run-only Luck bonuses (augments, run upgrades)
+		AutoRollUntil = 0,
+		LastRoll = 0,
+	}
+end
+
+function RunPlayerService:Get(player)
+	return states[player]
+end
+
+function RunPlayerService:RollCost(player): number
+	local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
+	local c = GameConfig.RollCost
+	return math.floor(c.Base * c.Growth ^ (wave - 1))
+end
+
+function RunPlayerService:Sync(player)
+	local s = states[player]
+	if not s then return end
+	player:SetAttribute("Coins", math.floor(s.Coins))
+	player:SetAttribute("Luck", LuckService:GetLuck(player, s.LuckMult))
+	player:SetAttribute("LuckChain", s.Chain)
+	player:SetAttribute("RollCost", self:RollCost(player))
+	player:SetAttribute("InventoryCount", #s.Inventory)
+	player:SetAttribute("InventoryMax", LuckService:InventorySlots(player))
+	player:SetAttribute("AutoRollUntil", s.AutoRollUntil)
+	player:SetAttribute("RevealSeconds", LuckService:RevealSeconds(player))
+end
+
+function RunPlayerService:SendInventory(player)
+	local s = states[player]
+	if s then Remotes.InventoryUpdate:FireClient(player, s.Inventory) end
+end
+
+function RunPlayerService:Reset(player)
+	states[player] = newState(player)
+	self:Sync(player)
+	self:SendInventory(player)
+end
+
+function RunPlayerService:ResetAll()
+	for _, p in ipairs(Players:GetPlayers()) do self:Reset(p) end
+end
+
+function RunPlayerService:AddCoins(player, amount: number)
+	local s = states[player]
+	if not s or amount <= 0 then return end
+	s.Coins += amount
+	player:SetAttribute("Coins", math.floor(s.Coins))
+end
+
+function RunPlayerService:SpendCoins(player, amount: number): boolean
+	local s = states[player]
+	if not s or s.Coins < amount then return false end
+	s.Coins -= amount
+	player:SetAttribute("Coins", math.floor(s.Coins))
+	return true
+end
+
+function RunPlayerService:HasRoom(player): boolean
+	local s = states[player]
+	return s ~= nil and #s.Inventory < LuckService:InventorySlots(player)
+end
+
+-- entry = { ItemId, Mutation, Trait, SellValue }. Returns the stored entry.
+function RunPlayerService:AddItem(player, entry)
+	local s = states[player]
+	if not s then return nil end
+	entry.Uid = HttpService:GenerateGUID(false)
+	table.insert(s.Inventory, entry)
+	player:SetAttribute("InventoryCount", #s.Inventory)
+	self:SendInventory(player)
+	return entry
+end
+
+-- Removes items by Uid. Returns the removed entries.
+function RunPlayerService:RemoveItems(player, uids)
+	local s = states[player]
+	if not s then return {} end
+	local wanted = {}
+	for _, u in ipairs(uids) do wanted[u] = true end
+	local kept, removed = {}, {}
+	for _, e in ipairs(s.Inventory) do
+		if wanted[e.Uid] then table.insert(removed, e) else table.insert(kept, e) end
+	end
+	s.Inventory = kept
+	player:SetAttribute("InventoryCount", #kept)
+	self:SendInventory(player)
+	return removed
+end
+
+local function forEachRunPlayer(fn)
+	for _, p in ipairs(Players:GetPlayers()) do
+		if states[p] then fn(p, states[p]) end
+	end
+end
+
+-- Wave cleared bonus for everyone.
+function RunPlayerService:WaveCleared(wave: number)
+	local c = GameConfig.Coins
+	local bonus = math.floor(c.WaveClearBonus * c.WaveClearGrowthPerWave ^ (wave - 1))
+	forEachRunPlayer(function(p) self:AddCoins(p, bonus) end)
+end
+
+function RunPlayerService:Init()
+	-- Kill rewards (each player gets the full reward; co-op shared pile comes in Phase 8).
+	EnemyService.Died.Event:Connect(function(enemyState, killed)
+		if not killed then return end
+		local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
+		local reward = math.floor(enemyState.Data.CoinReward * GameConfig.Coins.KillGrowthPerWave ^ (wave - 1))
+		forEachRunPlayer(function(p) self:AddCoins(p, reward) end)
+	end)
+	-- Roll cost follows the wave.
+	RunState:GetAttributeChangedSignal("Wave"):Connect(function()
+		forEachRunPlayer(function(p) p:SetAttribute("RollCost", self:RollCost(p)) end)
+	end)
+	-- Players joining mid-run get a fresh state.
+	Players.PlayerAdded:Connect(function(p)
+		local st = RunState:GetAttribute("State")
+		if st == "Intermission" or st == "Wave" then
+			task.defer(function() self:Reset(p) end)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(p) states[p] = nil end)
+end
+
+return RunPlayerService

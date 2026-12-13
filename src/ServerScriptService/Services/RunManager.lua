@@ -15,6 +15,7 @@ local WaveMath = require(RS.Shared.Util:WaitForChild("WaveMath"))
 local CoreService = require(script.Parent.CoreService)
 local EnemyService = require(script.Parent.EnemyService)
 local DayNightService = require(script.Parent.DayNightService)
+local RunPlayerService = require(script.Parent.RunPlayerService)
 
 local RunState = RS:WaitForChild("RunState")
 local Remotes = RS:WaitForChild("Remotes")
@@ -40,7 +41,7 @@ local function spawnEnemy(enemy, spawns)
 	EnemyService:Spawn(enemy, spawnPart, {
 		Health = WaveMath.Health(world, enemy, wave, playerCount, DayNightService:HealthMult()),
 		Damage = WaveMath.Damage(world, enemy, wave),
-		Speed = enemy.Speed * DayNightService:SpeedMult(),
+		Speed = enemy.Speed * (world.Waves.EnemySpeedMult or 1) * DayNightService:SpeedMult(),
 	})
 end
 
@@ -83,6 +84,28 @@ local function intermission(id, seconds)
 	end
 end
 
+-- Co-op base shop (D5): only in runs with 2+ players. Model: ServerStorage.CoopShops.<style>.
+local function placeCoopShop()
+	local map = workspace:WaitForChild("Map")
+	local old = map:FindFirstChild("CoopShop")
+	if old then old:Destroy() end
+	if playerCount < 2 then return end
+	local style = world.Map and world.Map.CoopShopStyle or world.Id
+	local template = game:GetService("ServerStorage"):FindFirstChild("CoopShops")
+	template = template and template:FindFirstChild(style)
+	local spot = map:FindFirstChild("CoopShopSpot")
+	if not template or not spot then
+		warn("[RunManager] Co-op shop model or spot missing for " .. tostring(style))
+		return
+	end
+	local shop = template:Clone()
+	shop.Name = "CoopShop"
+	local base = shop.PrimaryPart
+	local groundCF = spot.CFrame - Vector3.new(0, spot.Size.Y / 2, 0)
+	shop:PivotTo(groundCF + Vector3.new(0, base.Size.Y / 2, 0))
+	shop.Parent = map
+end
+
 local function endRun(state)
 	runId += 1
 	DayNightService:Stop()
@@ -106,6 +129,7 @@ local function runLoop(id)
 		set("Wave", wave)
 		local cleared = runWave(id)
 		if not current(id) then return end
+		if cleared and EnemyService:Count() == 0 then RunPlayerService:WaveCleared(wave) end
 		if cleared and wave >= GameConfig.Run.WavesToClear and EnemyService:Count() == 0 then
 			endRun("Cleared")
 			return
@@ -116,23 +140,29 @@ local function runLoop(id)
 	end
 end
 
+local starting = false
 function RunManager:StartRun()
 	local state = RunState:GetAttribute("State")
-	if state ~= "Idle" and state ~= "GameOver" and state ~= "Cleared" then return end
+	if starting or (state ~= "Idle" and state ~= "GameOver" and state ~= "Cleared") then return end
+	starting = true
 	runId += 1
 	local id = runId
 	wave = 0
 	skipTo = nil
 	playerCount = math.max(1, #Players:GetPlayers())
 	EnemyService:ClearAll()
-	EnemyService:PrecomputePaths()
 	CoreService:Reset(world.CoreHealth)
+	placeCoopShop()
 	DayNightService:Start(world)
 	set("WorldName", world.Name)
 	set("WorldOrder", world.Order)
 	set("Wave", 0)
 	set("Players", playerCount)
+	set("IsCoop", playerCount >= 2)
+	RunPlayerService:ResetAll()
+	EnemyService:PrecomputePaths() -- yields ~1-2 s; players can already roll
 	print(("[RunManager] Run started: %s, %d player(s)"):format(world.Name, playerCount))
+	starting = false
 	task.spawn(runLoop, id)
 end
 
@@ -154,6 +184,19 @@ local DEBUG = {
 		CoreService:Damage((RunState:GetAttribute("CoreMaxHealth") or 0) * math.clamp(tonumber(fraction) or 0.25, 0, 1))
 	end,
 	ToggleNight = function() DayNightService:Toggle() end,
+	LuckBoost = function(mult)
+		-- toggles a run Luck multiplier (for testing big reveals)
+		for _, p in ipairs(Players:GetPlayers()) do
+			local st = RunPlayerService:Get(p)
+			if st then
+				st.LuckMult = (st.LuckMult == 1) and math.clamp(tonumber(mult) or 1e6, 1, 1e12) or 1
+				RunPlayerService:Sync(p)
+			end
+		end
+	end,
+	AddCoins = function(amount)
+		for _, p in ipairs(Players:GetPlayers()) do RunPlayerService:AddCoins(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
+	end,
 }
 
 -- Requests -------------------------------------------------------------------

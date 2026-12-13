@@ -40,6 +40,7 @@ local function build(enemy)
 	local s = enemy.Size
 	local model = Instance.new("Model")
 	model.Name = enemy.Id
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 
 	local root = part({ Name = "Root", Size = Vector3.new(2, 2, 2) * s, Transparency = 1, Anchored = true, CanQuery = false })
 	root.Parent = model

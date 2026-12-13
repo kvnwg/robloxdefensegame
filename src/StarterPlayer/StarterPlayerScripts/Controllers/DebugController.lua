@@ -17,6 +17,8 @@ function DebugController:Start()
 		["Next boss"] = { "SkipToBoss" },
 		["Core -25%"] = { "DamageCore", 0.25 },
 		["Toggle night"] = { "ToggleNight" },
+		["+1K coins"] = { "AddCoins", 1000 },
+		["Luck x1M"] = { "LuckBoost", 1e6 },
 	}
 	for label, args in pairs(actions) do
 		local b = list:WaitForChild("Btn_" .. label)

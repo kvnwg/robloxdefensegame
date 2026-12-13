@@ -1,6 +1,7 @@
--- EnemyService: spawns enemies, walks them to the Core along pathfinding routes, and
--- makes them attack it. Paths are computed once per spawn point and cached
--- (InvalidatePaths() recomputes them, e.g. after structures are placed).
+-- EnemyService: spawns enemies, walks them to the Core along pathfinding routes over the
+-- terrain, and makes them attack it. Routes are computed once per spawn point and cached
+-- (InvalidatePaths() recomputes them, e.g. after structures are placed). Long routes are
+-- split into legs through intermediate nodes so each path request stays short.
 -- Enemies are anchored models moved together each frame with BulkMoveTo.
 
 local PathfindingService = game:GetService("PathfindingService")
@@ -13,17 +14,23 @@ local CoreService = require(script.Parent.CoreService)
 local RunState = RS:WaitForChild("RunState")
 
 local PATH_PARAMS = { AgentRadius = 2.5, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 8 }
-local SPREAD = 3 -- random sideways offset so enemies don't walk single file
+local SPREAD = 3         -- random sideways offset so enemies don't walk single file
+local LEG_LENGTH = 160   -- max straight-line length of one path request
+local NUDGES = { 40, -40, 80, -80, 120, -120 }
+local FLY_STEP = 24
 
 local EnemyService = {}
 EnemyService.Died = Instance.new("BindableEvent") -- (enemyState, killedByPlayer: boolean)
 
 local enemies = {}   -- [model] = state
 local count = 0
-local pathCache = {} -- [spawnPart] = { Vector3 }
+local pathCache = {} -- [spawnPart] = { Vector3 } ground points
 local folder
 local rng = Random.new()
 local currentBoss -- state of the boss shown on the HUD
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Include
 
 local function setCount(n)
 	count = n
@@ -43,37 +50,110 @@ local function updateBossHud()
 	end
 end
 
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+-- Height of the ground (terrain or plaza) at x, z.
+function EnemyService:GroundY(x: number, z: number): number
+	rayParams.FilterDescendantsInstances = { workspace.Terrain, workspace.Map:FindFirstChild("Plaza") }
+	local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -1200, 0), rayParams)
+	return hit and hit.Position.Y or 0
+end
+
+local function ground(x, z)
+	return Vector3.new(x, EnemyService:GroundY(x, z), z)
+end
+
 -- Point just outside the Core on the side facing `from`.
 local function coreApproachPoint(from: Vector3): Vector3
 	local center = CoreService:GetPosition()
-	local dir = Vector3.new(from.X - center.X, 0, from.Z - center.Z)
+	local dir = flat(from - center)
 	dir = dir.Magnitude > 0.01 and dir.Unit or Vector3.new(0, 0, 1)
 	local p = center + dir * (CoreService:GetRadius() + 4)
-	return Vector3.new(p.X, from.Y, p.Z)
+	return ground(p.X, p.Z)
+end
+
+local function computeLeg(a: Vector3, b: Vector3)
+	local path = PathfindingService:CreatePath(PATH_PARAMS)
+	local ok = pcall(function() path:ComputeAsync(a, b) end)
+	if ok and path.Status == Enum.PathStatus.Success then
+		local pts = {}
+		for _, wp in ipairs(path:GetWaypoints()) do table.insert(pts, wp.Position) end
+		return pts
+	end
+	return nil
+end
+
+-- Intermediate nodes for a route. Manual nodes: parts in <spawn>.Route named 1, 2, ...
+local function routeNodes(spawnPart, goal)
+	local nodes = {}
+	local manual = spawnPart:FindFirstChild("Route")
+	if manual then
+		local parts = manual:GetChildren()
+		table.sort(parts, function(a, b) return (tonumber(a.Name) or 0) < (tonumber(b.Name) or 0) end)
+		for _, p in ipairs(parts) do table.insert(nodes, p.Position) end
+	else
+		local start = spawnPart.Position
+		local legs = math.max(1, math.ceil(flat(goal - start).Magnitude / LEG_LENGTH))
+		for i = 1, legs - 1 do
+			local p = start:Lerp(goal, i / legs)
+			table.insert(nodes, ground(p.X, p.Z))
+		end
+	end
+	table.insert(nodes, goal)
+	return nodes
 end
 
 local function computePath(spawnPart): { Vector3 }
-	local start = spawnPart.Position
+	local start = ground(spawnPart.Position.X, spawnPart.Position.Z)
 	local goal = coreApproachPoint(start)
-	local path = PathfindingService:CreatePath(PATH_PARAMS)
-	local ok = pcall(function() path:ComputeAsync(start, goal) end)
-	local points = {}
-	if ok and path.Status == Enum.PathStatus.Success then
-		for _, wp in ipairs(path:GetWaypoints()) do
-			table.insert(points, Vector3.new(wp.Position.X, 0, wp.Position.Z))
+	local nodes = routeNodes(spawnPart, goal)
+	local points = { start }
+	for i, node in ipairs(nodes) do
+		local from = points[#points]
+		local leg = computeLeg(from, node)
+		if not leg and i < #nodes then
+			local side = flat(node - from).Unit:Cross(Vector3.yAxis)
+			for _, off in ipairs(NUDGES) do
+				local p = node + side * off
+				leg = computeLeg(from, ground(p.X, p.Z))
+				if leg then break end
+			end
 		end
-	else
-		warn("[EnemyService] No path from " .. spawnPart.Name .. ", walking straight.")
-		points = { Vector3.new(start.X, 0, start.Z), Vector3.new(goal.X, 0, goal.Z) }
+		if not leg then
+			warn(("[EnemyService] %s: leg %d has no path, walking straight."):format(spawnPart.Name, i))
+			leg = { from, node }
+		end
+		for j = 2, #leg do table.insert(points, ground(leg[j].X, leg[j].Z)) end -- snap onto the ground
 	end
 	return points
 end
 
-local function getPath(spawnPart)
-	if not pathCache[spawnPart] then
-		pathCache[spawnPart] = computePath(spawnPart)
+-- Flyers go straight, following the land's contour.
+local function flyingPath(spawnPart): { Vector3 }
+	local start = spawnPart.Position
+	local goal = coreApproachPoint(start)
+	local steps = math.max(1, math.ceil(flat(goal - start).Magnitude / FLY_STEP))
+	local raw = {}
+	for i = 0, steps do
+		local p = start:Lerp(goal, i / steps)
+		raw[i + 1] = ground(p.X, p.Z)
 	end
-	return pathCache[spawnPart]
+	local pts = {}
+	for i, p in ipairs(raw) do
+		local y = math.max(p.Y, (raw[i - 1] or p).Y, (raw[i + 1] or p).Y)
+		pts[i] = Vector3.new(p.X, y, p.Z)
+	end
+	return pts
+end
+
+local function getPath(spawnPart, flying)
+	local key = flying and ("fly:" .. spawnPart:GetFullName()) or spawnPart
+	if not pathCache[key] then
+		pathCache[key] = flying and flyingPath(spawnPart) or computePath(spawnPart)
+	end
+	return pathCache[key]
 end
 
 function EnemyService:InvalidatePaths()
@@ -81,7 +161,15 @@ function EnemyService:InvalidatePaths()
 end
 
 function EnemyService:PrecomputePaths()
-	for _, sp in ipairs(self:GetSpawns()) do getPath(sp) end
+	for _, sp in ipairs(self:GetSpawns()) do
+		getPath(sp, false)
+		getPath(sp, true)
+	end
+end
+
+-- For tests/tools: the cached ground route for a spawn.
+function EnemyService:GetRoute(spawnPart, flying)
+	return getPath(spawnPart, flying)
 end
 
 function EnemyService:GetSpawns()
@@ -91,29 +179,22 @@ end
 -- stats = { Health, Damage, Speed }
 function EnemyService:Spawn(enemy, spawnPart, stats)
 	local model = EnemyModels.Create(enemy)
-	local points
-	if enemy.Flying then
-		local s = spawnPart.Position
-		local g = coreApproachPoint(s)
-		points = { Vector3.new(s.X, 0, s.Z), Vector3.new(g.X, 0, g.Z) }
-	else
-		points = getPath(spawnPart)
-	end
+	local points = getPath(spawnPart, enemy.Flying)
 	local offset = Vector3.new(rng:NextNumber(-SPREAD, SPREAD), 0, rng:NextNumber(-SPREAD, SPREAD))
 	local height = EnemyModels.RootHeight(enemy)
-	local pos = points[1] + offset + Vector3.new(0, height, 0)
+	local g = points[1] + offset
 
 	local state = {
 		Model = model, Root = model.PrimaryPart, Data = enemy,
 		Health = stats.Health, MaxHealth = stats.Health,
 		Damage = stats.Damage, Speed = stats.Speed, AttackRate = enemy.AttackRate,
 		Points = points, Index = 2, Offset = offset, Height = height,
-		Position = pos, Attacking = false, NextAttack = 0,
+		Ground = g, Position = g + Vector3.new(0, height, 0), Attacking = false, NextAttack = 0,
 		StopDistance = CoreService:GetRadius() + EnemyModels.Radius(enemy) + 1,
 		Bob = rng:NextNumber(0, math.pi * 2),
 		Fill = model.PrimaryPart.HealthBar.Back.Fill,
 	}
-	model:PivotTo(CFrame.new(pos))
+	model:PivotTo(CFrame.new(state.Position))
 	model:SetAttribute("Health", state.Health)
 	model:SetAttribute("MaxHealth", state.MaxHealth)
 	model.Parent = folder
@@ -134,7 +215,6 @@ local function remove(state, killedByPlayer)
 	state.Model:Destroy()
 	if state == currentBoss then
 		currentBoss = nil
-		-- show another living boss if there is one
 		for _, s in pairs(enemies) do
 			if s.Data.IsBoss then currentBoss = s break end
 		end
@@ -184,29 +264,27 @@ local function step(dt)
 	local corePos = CoreService:GetPosition()
 	local parts, cframes = {}, {}
 	for _, s in pairs(enemies) do
-		local flatPos = Vector3.new(s.Position.X, 0, s.Position.Z)
-		local toCore = Vector3.new(corePos.X, 0, corePos.Z) - flatPos
+		local g = s.Ground
+		local toCore = flat(corePos - g)
 		if not s.Attacking then
 			if toCore.Magnitude <= s.StopDistance or s.Index > #s.Points then
 				s.Attacking = true
 			else
 				local target = s.Points[s.Index] + s.Offset
-				local delta = target - flatPos
+				local delta = target - g
 				local move = s.Speed * dt
-				local dir
 				if delta.Magnitude <= move then
-					flatPos = target
+					g = target
 					s.Index += 1
-					dir = delta
 				else
-					dir = delta.Unit
-					flatPos += dir * move
+					g += delta.Unit * move
 				end
-				s.Facing = dir.Magnitude > 0.001 and dir.Unit or s.Facing
+				local fd = flat(delta)
+				if fd.Magnitude > 0.05 then s.Facing = fd.Unit end
 			end
 		end
 		if s.Attacking then
-			s.Facing = toCore.Magnitude > 0.001 and toCore.Unit or s.Facing
+			if toCore.Magnitude > 0.001 then s.Facing = toCore.Unit end
 			if now >= s.NextAttack and CoreService:IsAlive() then
 				s.NextAttack = now + 1 / s.AttackRate
 				CoreService:Damage(s.Damage)
@@ -214,10 +292,11 @@ local function step(dt)
 		end
 		s.Bob += dt * (s.Attacking and 10 or 8)
 		local bobY = s.Data.Flying and math.sin(s.Bob * 0.4) * 0.8 or math.abs(math.sin(s.Bob)) * 0.4 * s.Data.Size
-		s.Position = flatPos + Vector3.new(0, s.Height, 0)
-		local facing = s.Facing or Vector3.new(0, 0, -1)
+		s.Ground = g
+		s.Position = g + Vector3.new(0, s.Height, 0)
+		local p = s.Position + Vector3.new(0, bobY, 0)
 		table.insert(parts, s.Root)
-		table.insert(cframes, CFrame.lookAt(s.Position + Vector3.new(0, bobY, 0), s.Position + Vector3.new(0, bobY, 0) + facing))
+		table.insert(cframes, CFrame.lookAt(p, p + (s.Facing or Vector3.new(0, 0, -1))))
 	end
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
