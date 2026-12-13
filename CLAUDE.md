@@ -6,8 +6,47 @@ Work inside Roblox Studio is done with the Roblox_Studio MCP tools. The place op
 ## Working agreement
 - Work through the phases continuously. For each phase: build it, playtest it with the MCP, fix any errors in the Output, check it off below, add its "how to test it" steps to the Testing section at the end of this file (not in chat), back up to `src/`, commit and push. Then immediately start the next unchecked phase. Keep going until Phase 20 is done. Only stop if truly blocked or a decision only the user can make is needed. Things only the user can do (Studio settings, publishing) go in "Needs the user" at the end of this file and don't block progress.
 - If the user describes a bug or a change, fix that first before moving on.
-- For big phases, split work into subagents named for their job (e.g. item-data-writer, ui-builder, enemy-ai-builder). Use a cheaper, faster model for simple tasks like data tables, and the strongest model for complex systems like networking, saving and combat.
+- For big phases, split work into subagents named for their job (e.g. item-data-writer, enemy-ai-builder). Use a cheaper, faster model only for simple non-visual tasks like data tables, and the strongest model for complex systems like networking, saving and combat. Visual work (UI, models, maps, lighting, VFX) is never given to a cheaper model (see Design quality bar).
 - After each phase, copy every script from Studio into `src/` in this repo (backup only; Studio stays the source of truth), verify with `python tools/verify_export.py`, then commit and push. Layout mirrors the Studio tree: `src/<Service>/<Folder>/<Name>.lua` for ModuleScripts, `.server.lua` for Scripts, `.client.lua` for LocalScripts (Rojo naming). Delete files for scripts that no longer exist in Studio.
+
+## Design quality bar (user decision 2026-12-13; applies to ALL future work)
+The old result looked cheap and obviously AI-generated. Quality matters more than speed or credits. Take the extra time, use the strongest model for every visual decision, and never hand visual work to cheaper subagents.
+
+### Process (mandatory for every visual change)
+- **Before building:** study the references (`docs/reference/`, `docs/reference-notes.md`) and write down what specifically makes them look premium (hierarchy, contrast, spacing, materials, motion). Then write a short plan for the screen or asset.
+- **After building:** take MCP screenshots at desktop size AND phone size (Device emulator). Look at them critically and write an honest critique: what looks cheap, generic, misaligned, cluttered, low-contrast or inconsistent. Fix it and screenshot again. Repeat until it would pass in a top-10 Roblox game: at least 2 revision rounds per screen, more if needed.
+- **Save the final screenshots** in `docs/design-review/<area>/` with a short note on what changed, and commit them, so the user can review without opening Studio.
+- **Never mark visual work done based on code alone.** Only screenshots count.
+
+### UI rules
+- **Ban the AI look:** no FredokaOne, no default BuilderSans everywhere, no generic navy/purple gradient panels, no emoji as icons, no identical rounded boxes for every element, no walls of small text.
+- **Typography:** pick fonts on purpose. Do a type study: try 3 candidate pairings (a display font for titles and numbers, a clean font for labels) on the real HUD, screenshot each, pick the best and explain why. Big bold numbers for currencies, a clear size hierarchy, and text strokes and shadows tuned for readability over the 3D scene.
+- **One coherent visual language** that fits Roll a Defense (chunky, tactile, game-like: thick outlines, bevel or 3D-feel buttons, strong colour coding). Define it once as tokens in `UIKit`:
+  - colour palette (exact hex values)
+  - corner radii
+  - stroke widths
+  - spacing grid (8 px)
+  - shadow style
+  - motion timings
+
+  Every screen uses only those tokens.
+- **Layout:** clear hierarchy (the eye goes to Roll, Coins and player health first; there is no Core, see D7), consistent margins, aligned to the grid, nothing crammed, generous negative space. Safe areas on phones; touch targets at least 44 px.
+- **Icons:** one consistent icon style across the whole game (same stroke weight, perspective and colour treatment). If the Creator Store pack doesn't match, find a better one or generate custom PNGs into `assets/ui/` and add bulk-import steps to "Needs the user".
+- **Motion:** every panel and button animates with intent (spring/back easing, 0.15–0.3 s), but nothing is busy or distracting.
+
+### Asset rules
+- **Check every Creator Store asset before use:** look at it in a screenshot, in context, next to our other assets. Try several candidates, pick the best, and write down why in the review note. Reject anything that:
+  - clashes in style, scale, colour, poly level or texture detail
+  - has realistic textures in a stylized world
+  - looks dated or has bad topology
+- **One asset family per world:** prefer one consistent family over mixing many sources. If no good asset exists, build it carefully (consistent bevels, proportions, palette) instead of using a bad one.
+- **Follow `docs/art-direction.md`.** Consistency beats quantity: remove props that don't fit rather than leave them.
+- **Check the whole scene** from the player's real camera angle and on a phone, not just up close.
+
+### Order of work after this reset
+1. Audit everything (HUD, every menu, the roll reveal, the lobby, every world's assets) → `docs/design-review/audit.md`, worst first.
+2. Fix in that order: HUD + typography/visual language first, then menus, roll reveal, lobby, then each world's assets.
+3. After each area: playtest, fix Output errors, back up to `src/`, commit and push the code plus the screenshots.
 
 ==================== DESIGN ====================
 
