@@ -173,7 +173,7 @@ Worlds.List = {
 		CoopPreset = { Luck = 15, DieId = "Gold", UpgradeLevels = { Luck = 6, Money = 6, RollSpeed = 3, Storage = 4, StartingCoins = 6 } },
 	},
 	{
-		Id = "Swamp", Name = "Swamp", Order = 4, Enabled = false,
+		Id = "Swamp", Name = "Swamp", Order = 4, Enabled = true,
 		Difficulty = "Hard",
 		Palette = {
 			Ground = Color3.fromRGB(90, 120, 70),

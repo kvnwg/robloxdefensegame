@@ -12,7 +12,7 @@ ReplicatedStorage/Shared/Data/Traits.lua 3292 2908270382
 ReplicatedStorage/Shared/Data/Turrets.lua 7268 962559117
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 1751 476192803
 ReplicatedStorage/Shared/Data/Weapons.lua 5930 3602109065
-ReplicatedStorage/Shared/Data/Worlds.lua 20005 51006056
+ReplicatedStorage/Shared/Data/Worlds.lua 20004 1314802205
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 1363 1623838146
 ReplicatedStorage/Shared/Util/ItemModels.lua 15097 3424239157
 ReplicatedStorage/Shared/Util/ItemStats.lua 1178 2206305969
@@ -59,7 +59,7 @@ ServerScriptService/Services/ShelterService.lua 1828 168716478
 ServerScriptService/Services/TurretService.lua 6365 846667614
 ServerScriptService/Services/WeaponService.lua 8605 286796334
 ServerScriptService/Services/WeatherService.lua 3549 3597113077
-ServerStorage/MapTools/TerrainGenerator.lua 5385 2067690148
+ServerStorage/MapTools/TerrainGenerator.lua 5985 2531346369
 ServerStorage/MapTools/WorldMapCapture.lua 2766 971935247
 StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
 StarterPlayer/StarterPlayerScripts/Controllers/AugmentController.lua 8187 2406596057

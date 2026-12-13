@@ -256,6 +256,7 @@ StarterGui                      — UI
 - World data for worlds 2–8 is filled in (enemies, bosses, waves, map settings, Mechanics, co-op presets, 3 exclusive items each); each world is switched on (`Enabled = true`) when its phase is done.
 - Phase 9 (Desert): `WorldMaps.Desert` (dunes, cacti, mesas, ruins, oases, 12 shade canopies with `Shade = true`), `CoopShops.Desert`. `ShelterService` (inside a placed Room, or under a part with attribute Shade). `WeatherService` runs `Services.Mechanics.<Name>` modules from the world's Mechanics (Start/Stop/Tick/TurretRangeMult; `:Cycle()` random storms set RunState Weather/WeatherUntil/WeatherFog; player attribute Sheltered; environment damage blocks regen via EnvHurtAt). Mechanics: `Sandstorm` (turret range x0.6 during storms), `Heat` (player attribute HeatExposed, damage in the sun). Client `WeatherController` (fog + particles, hazard pill) and weather banners. DEBUG > **Unlock worlds**.
 - Phase 10 (Snow): `WorldMaps.Snow` (tall peaks, pines, frozen ponds, cabins, 7 log lean-to shelters with `Shade = true`), `CoopShops.Snow`. Mechanics `Blizzard` (storm cycle) and `Frost` (player attribute Frost 0–1 builds outside, faster in blizzards, thaws in shelter; SpeedMult slow at SlowAt, damage at DamageAt). `SprintController` multiplies WalkSpeed by the player attribute SpeedMult. All later world mechanics are written too (Services.Mechanics: PoisonFog, Sinking, Impacts helper, Eruption, LavaRivers, Tides, Darkness, LowGravity, WindGusts, Meteors); ghosts with the "Phase" ability ignore structures; Lantern structures get a lamp + light.
+- Phase 11 (Swamp): `WorldMaps.Swamp` (flat bog, 26 ponds + channels off-route, cypress/mangroves, mushrooms, stilt huts, 8 shelters with `Shade = true`), `CoopShops.Swamp`. Mechanics `PoisonFog` (fog banks hurt players outside shelter, attribute Poisoned) and `Sinking` (ground structures sink up to MaxSink and lose health; platforms and anything mounted are safe). `TerrainGenerator.Generate` now fills the whole map (the last chunk row is cut to fit; `FillArea` patched the +X/+Z edge strips of the stored Grasslands/Desert/Snow maps).
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, CoreHealth/Max, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, DamageCore f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -278,7 +279,7 @@ StarterGui                      — UI
 - [x] Phase 8: Lobby and co-op (party pads, world limits, reserved-server teleport, co-op presets, shared Coins pile + base terminal D5, difficulty scaling)
 - [x] Phase 9: World 2 — Desert
 - [x] Phase 10: World 3 — Snow
-- [ ] Phase 11: World 4 — Swamp
+- [x] Phase 11: World 4 — Swamp
 - [ ] Phase 12: World 5 — Volcano
 - [ ] Phase 13: World 6 — Ocean islands
 - [ ] Phase 14: World 7 — Haunted forest
@@ -375,3 +376,8 @@ StarterGui                      — UI
 1. DEBUG > **Unlock worlds**, pick world 3 (Snow) on a pad and START: snowy peaks, pines, frozen ponds, icy gates with blue portals.
 2. Stay outside: the "❄ Frost N%" pill rises slowly; during a BLIZZARD (banner, white fog, snow) it rises fast. At 40% you walk slower, at 80% you take damage.
 3. Step under a log lean-to (e.g. 148 studs east of the Core) or into a placed fortress room: Frost drops back to 0 and the slow ends.
+
+### Phase 11: World 4 — Swamp
+1. DEBUG > **Unlock worlds**, pick world 4 (Swamp) and START: a flat murky bog with ponds, mossy trees, mushrooms, stilt huts and green gate portals.
+2. Place a wall or fence on the ground: it slowly sinks and its health bar drops. Place a Stilt Platform (or Cypress Raft): it doesn't sink, and things mounted on it are safe.
+3. During POISON FOG (banner, green fog) standing outside hurts you ("☠ Poison fog" pill); step under a stilt hut porch or mushroom cap (e.g. 151 studs west of the Core) or into a placed room to stop it.

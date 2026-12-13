@@ -72,60 +72,84 @@ local function pickMaterial(map, x, z, h, slope)
 	return Enum.Material[M.Main]
 end
 
-function TerrainGenerator.Generate(world)
-	local map = world.Map
+-- Writes one rectangular area of terrain (studs, multiples of RES).
+local function writeArea(map, spawns, cx, cz, wx, wz)
 	local terrain = workspace.Terrain
-	terrain:Clear()
-	local spawns = TerrainGenerator.SpawnPoints(map)
-	local halfW, halfL = map.Width / 2, map.Length / 2
-	local CHUNK = 64 -- studs per chunk side
-
-	for cx = -halfW, halfW - CHUNK, CHUNK do
-		for cz = -halfL, halfL - CHUNK, CHUNK do
-			-- heights for this chunk's columns
-			local cols = CHUNK / RES
-			local heights, maxH = {}, FLOOR_Y
-			for i = 1, cols do
-				heights[i] = {}
-				for k = 1, cols do
-					local x = cx + (i - 0.5) * RES
-					local z = cz + (k - 0.5) * RES
-					local h = TerrainGenerator.Height(map, x, z, spawns)
-					heights[i][k] = h
-					if h > maxH then maxH = h end
-				end
-			end
-			local topY = math.ceil((maxH + RES) / RES) * RES
-			local layers = (topY - FLOOR_Y) / RES
-			local mats, occs = {}, {}
-			for i = 1, cols do
-				mats[i], occs[i] = {}, {}
-				for j = 1, layers do
-					mats[i][j], occs[i][j] = {}, {}
-				end
-				for k = 1, cols do
-					local h = heights[i][k]
-					local x = cx + (i - 0.5) * RES
-					local z = cz + (k - 0.5) * RES
-					local hx = TerrainGenerator.Height(map, x + RES, z, spawns)
-					local hz = TerrainGenerator.Height(map, x, z + RES, spawns)
-					local slope = math.sqrt((hx - h) ^ 2 + (hz - h) ^ 2) / RES
-					local mat = pickMaterial(map, x, z, h, slope)
-					for j = 1, layers do
-						local yb = FLOOR_Y + (j - 1) * RES
-						-- Smooth terrain draws a full voxel's top half a voxel higher, so offset by 0.5 to put the surface at h.
-						local occ = math.clamp((h - yb) / RES - 0.5, 0, 1)
-						mats[i][j][k] = occ > 0 and mat or Enum.Material.Air
-						occs[i][j][k] = occ
-					end
-				end
-			end
-			local region = Region3.new(Vector3.new(cx, FLOOR_Y, cz), Vector3.new(cx + CHUNK, topY, cz + CHUNK))
-			terrain:WriteVoxels(region, RES, mats, occs)
-			task.wait()
+	local colsX, colsZ = wx / RES, wz / RES
+	local heights, maxH = {}, FLOOR_Y
+	for i = 1, colsX do
+		heights[i] = {}
+		for k = 1, colsZ do
+			local h = TerrainGenerator.Height(map, cx + (i - 0.5) * RES, cz + (k - 0.5) * RES, spawns)
+			heights[i][k] = h
+			if h > maxH then maxH = h end
 		end
 	end
+	local topY = math.ceil((maxH + RES) / RES) * RES
+	local layers = (topY - FLOOR_Y) / RES
+	local mats, occs = {}, {}
+	for i = 1, colsX do
+		mats[i], occs[i] = {}, {}
+		for j = 1, layers do
+			mats[i][j], occs[i][j] = {}, {}
+		end
+		for k = 1, colsZ do
+			local h = heights[i][k]
+			local x = cx + (i - 0.5) * RES
+			local z = cz + (k - 0.5) * RES
+			local hx = TerrainGenerator.Height(map, x + RES, z, spawns)
+			local hz = TerrainGenerator.Height(map, x, z + RES, spawns)
+			local slope = math.sqrt((hx - h) ^ 2 + (hz - h) ^ 2) / RES
+			local mat = pickMaterial(map, x, z, h, slope)
+			for j = 1, layers do
+				local yb = FLOOR_Y + (j - 1) * RES
+				-- Smooth terrain draws a full voxel's top half a voxel higher, so offset by 0.5 to put the surface at h.
+				local occ = math.clamp((h - yb) / RES - 0.5, 0, 1)
+				mats[i][j][k] = occ > 0 and mat or Enum.Material.Air
+				occs[i][j][k] = occ
+			end
+		end
+	end
+	local region = Region3.new(Vector3.new(cx, FLOOR_Y, cz), Vector3.new(cx + wx, topY, cz + wz))
+	terrain:WriteVoxels(region, RES, mats, occs)
+end
+
+function TerrainGenerator.Generate(world)
+	local map = world.Map
+	workspace.Terrain:Clear()
+	local spawns = TerrainGenerator.SpawnPoints(map)
+	local halfW, halfL = map.Width / 2, map.Length / 2
+	local CHUNK = 64 -- studs per chunk side; the last chunk in each row is cut to fit the map
+	local cx = -halfW
+	while cx < halfW do
+		local wx = math.min(CHUNK, halfW - cx)
+		local cz = -halfL
+		while cz < halfL do
+			local wz = math.min(CHUNK, halfL - cz)
+			writeArea(map, spawns, cx, cz, wx, wz)
+			task.wait()
+			cz += wz
+		end
+		cx += wx
+	end
 	return spawns
+end
+
+-- Fills only the given area (used to patch stored maps).
+function TerrainGenerator.FillArea(world, x0, z0, x1, z1)
+	local spawns = TerrainGenerator.SpawnPoints(world.Map)
+	local x = x0
+	while x < x1 do
+		local wx = math.min(64, x1 - x)
+		local z = z0
+		while z < z1 do
+			local wz = math.min(64, z1 - z)
+			writeArea(world.Map, spawns, x, z, wx, wz)
+			z += wz
+		end
+		x += wx
+		task.wait()
+	end
 end
 
 -- Paints a dirt path along a list of points (Vector3 on the ground).
