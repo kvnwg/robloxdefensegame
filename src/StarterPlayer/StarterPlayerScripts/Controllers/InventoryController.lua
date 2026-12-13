@@ -57,7 +57,7 @@ function InventoryController:Start()
 
 	-- Grid
 	local scroll = UIKit.new("ScrollingFrame", {
-		Name = "Grid", Position = UDim2.new(0, 10, 0, 92), Size = UDim2.new(1, -20, 1, -156),
+		Name = "Grid", Position = UDim2.new(0, 10, 0, 130), Size = UDim2.new(1, -20, 1, -194),
 		BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.5, BorderSizePixel = 0,
 		ScrollBarThickness = 8, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -69,6 +69,71 @@ function InventoryController:Start()
 	UIKit.new("UIGridLayout", {
 		CellSize = UDim2.new(0, 140, 0, 92), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
 	}, scroll)
+	-- Equipped weapons strip (Tools with a Uid attribute in Backpack/Character) with UNEQUIP buttons
+	local equipStrip = UIKit.new("Frame", {
+		Name = "Equipped", Position = UDim2.new(0, 10, 0, 90), Size = UDim2.new(1, -20, 0, 34), BackgroundTransparency = 1,
+	}, panel)
+	UIKit.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+	}, equipStrip)
+	local function refreshEquipped()
+		for _, c in ipairs(equipStrip:GetChildren()) do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		local tools = {}
+		for _, holder in ipairs({ player:FindFirstChild("Backpack"), player.Character }) do
+			if holder then
+				for _, t in ipairs(holder:GetChildren()) do
+					if t:IsA("Tool") and t:GetAttribute("Uid") then
+						table.insert(tools, t)
+					end
+				end
+			end
+		end
+		for i, t in ipairs(tools) do
+			local it = ItemCatalog.ById[t:GetAttribute("ItemId")]
+			local color = it and UIKit.tierColor(it.Rarity) or UIKit.Grey
+			local chip = UIKit.new("Frame", {
+				Name = "Chip", LayoutOrder = i, Size = UDim2.new(0.333, -4, 1, 0), BackgroundColor3 = UIKit.Dark:Lerp(color, 0.3),
+			}, equipStrip)
+			UIKit.corner(chip, 8)
+			UIKit.label(chip, {
+				Text = it and it.Name or "Weapon", TextColor3 = color, Position = UDim2.new(0, 6, 0, 0),
+				Size = UDim2.new(1, -44, 1, 0), Max = 15,
+			})
+			local un = UIKit.button(chip, {
+				Name = "Unequip", Text = "X", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0),
+				Size = UDim2.new(0, 34, 0, 28), BackgroundColor3 = UIKit.Red, Max = 16,
+			})
+			un.Activated:Connect(function()
+				remotes:WaitForChild("UnequipRequest"):FireServer(t:GetAttribute("Uid"))
+			end)
+		end
+		if #tools == 0 then
+			UIKit.label(equipStrip, { Text = "No weapons equipped", Size = UDim2.new(1, 0, 1, 0), Max = 15, TextColor3 = UIKit.Grey })
+		end
+	end
+	local function watchHolder(holder)
+		holder.ChildAdded:Connect(refreshEquipped)
+		holder.ChildRemoved:Connect(refreshEquipped)
+		refreshEquipped()
+	end
+	task.spawn(function()
+		watchHolder(player:WaitForChild("Backpack"))
+	end)
+	local function watchChar(char)
+		watchHolder(char)
+		task.defer(function()
+			watchHolder(player:WaitForChild("Backpack"))
+		end)
+	end
+	if player.Character then
+		watchHolder(player.Character)
+	end
+	player.CharacterAdded:Connect(watchChar)
+
 	local emptyLabel = UIKit.label(panel, {
 		Name = "Empty", Text = "Nothing here yet. Roll for items!", AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.8, 0, 0, 40), Visible = false, Max = 20, ZIndex = 2,
@@ -179,8 +244,17 @@ function InventoryController:Start()
 			local placeable = it.Category == "Turret" or it.Category == "Structure"
 			UIKit.label(card, {
 				Text = "💰 " .. NumberFormat.Short(tonumber(e.SellValue) or 0), TextColor3 = UIKit.Yellow,
-				Position = UDim2.new(0, 6, 0, 68), Size = UDim2.new(1, placeable and -70 or -12, 0, 20), Max = 16,
+				Position = UDim2.new(0, 6, 0, 68), Size = UDim2.new(1, (placeable or it.Category == "Weapon") and -70 or -12, 0, 20), Max = 16,
 			})
+			if it.Category == "Weapon" then
+				local eqBtn = UIKit.button(card, {
+					Name = "Equip", Text = "EQUIP", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),
+					Size = UDim2.new(0, 60, 0, 24), Max = 14, ZIndex = 3,
+				})
+				eqBtn.Activated:Connect(function()
+					remotes:WaitForChild("EquipRequest"):FireServer(e.Uid)
+				end)
+			end
 			if placeable then
 				local placeBtn = UIKit.button(card, {
 					Name = "Place", Text = "PLACE", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),

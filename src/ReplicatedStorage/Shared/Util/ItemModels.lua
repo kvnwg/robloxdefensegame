@@ -265,6 +265,73 @@ function ItemModels.Build(item, mutationId: string?)
 	return model
 end
 
+-- Weapon Tool with a chunky Handle. Melee: blade/club along the grip; Ranged: bow or sling.
+function ItemModels.BuildWeaponTool(item, mutationId: string?)
+	local tool = Instance.new("Tool")
+	tool.Name = item.Name
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool.ToolTip = item.Name
+	local c = item.Color
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.5, 0.5, 2)
+	handle.Color = darker(c, 0.6)
+	handle.Material = Enum.Material.Wood
+	handle.CanCollide = false
+	handle.Massless = true
+	handle.Parent = tool
+	local function add(name, size, offset, color, material, shape)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.CanCollide = false
+		p.Massless = true
+		if shape then p.Shape = shape end
+		p.CFrame = handle.CFrame * offset
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = handle
+		w.Part1 = p
+		w.Parent = p
+		p.Parent = tool
+		return p
+	end
+	if item.Kind == "Melee" then
+		local len = math.clamp((item.Stats.Range or 6) * 0.6, 2.5, 6)
+		local wide = string.find(item.Id, "Club") or string.find(item.Id, "Hammer") or string.find(item.Id, "Mace")
+		add("Head", wide and Vector3.new(1.2, 1.2, len) or Vector3.new(0.25, 0.9, len), CFrame.new(0, 0, -1 - len / 2), c, wide and Enum.Material.Wood or Enum.Material.Metal)
+		add("Guard", Vector3.new(0.4, 1.4, 0.3), CFrame.new(0, 0, -1), darker(c, 0.5), Enum.Material.Metal)
+		tool.Grip = CFrame.new(0, 0, 0.6) * CFrame.Angles(math.rad(-90), 0, 0)
+	else
+		add("Body", Vector3.new(0.4, 2.6, 0.4), CFrame.new(0, 0, -0.6), c, Enum.Material.Wood)
+		add("Tip", Vector3.new(0.6, 0.6, 0.6), CFrame.new(0, 1.3, -0.6), darker(c, 0.7), Enum.Material.Neon, Enum.PartType.Ball)
+		tool.Grip = CFrame.new(0, 0, 0)
+	end
+	local muzzle = Instance.new("Attachment")
+	muzzle.Name = "Muzzle"
+	muzzle.Position = Vector3.new(0, 0, -2)
+	muzzle.Parent = handle
+	tool:SetAttribute("ItemId", item.Id)
+	tool:SetAttribute("Kind", item.Kind)
+	local m = mutationId and Mutations.ById[mutationId]
+	if m then
+		for _, p in ipairs(tool:GetChildren()) do
+			if p:IsA("BasePart") then p.Color = p.Color:Lerp(m.Color, 0.4) end
+		end
+		local pe = Instance.new("ParticleEmitter")
+		pe.Rate = 5
+		pe.Lifetime = NumberRange.new(0.6, 1)
+		pe.Speed = NumberRange.new(0.5, 1)
+		pe.Size = NumberSequence.new(0.25, 0)
+		pe.LightEmission = 0.8
+		pe.Color = ColorSequence.new(m.Color)
+		pe.Parent = handle
+	end
+	return tool
+end
+
 -- Hitbox size an item will have when placed.
 function ItemModels.Size(item): Vector3
 	if item.Category == "Turret" then return GameConfig.Placement.TurretSize end

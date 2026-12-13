@@ -88,4 +88,23 @@ return {
 		ChainFalloff = 0.7,       -- damage multiplier per jump
 		MineTriggerFraction = 0.5, -- mine goes off when an enemy is within BlastRadius x this
 	},
+
+	-- Weapons and player combat (Phase 5)
+	Weapons = {
+		MaxEquipped = 3,          -- weapons in the hotbar at once
+		MeleeArcDegrees = 110,    -- melee hits enemies inside this cone in front of the player
+		AutoAimDegrees = 35,      -- ranged auto-aim cone (touch / no target under the cursor)
+		RangedHitPadding = 1.5,   -- extra studs around an enemy for ranged hits
+		ServerRangeSlack = 6,     -- tolerance for lag when checking range on the server
+	},
+	Combat = {
+		PlayerMaxHealth = 100,
+		PlayerHealthGrowthPerWave = 1.025, -- matches enemy damage growth so late waves stay fair
+		DamageTakenMult = 0.5,    -- enemies deal this fraction of their Core damage to players
+		AggroRadius = 12,         -- enemies attack players this close
+		LeashRadius = 26,         -- and give up past this distance
+		RegenDelaySeconds = 6,    -- out-of-combat time before health regenerates
+		RegenPerSecond = 0.04,    -- fraction of max health per second
+		RespawnSeconds = 5,
+	},
 }

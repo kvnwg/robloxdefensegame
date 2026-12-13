@@ -117,6 +117,26 @@ local function lightning(from: Vector3, targets, color: Color3)
 	end
 end
 
+-- Melee swing: a curved arc of short neon bars in front of the attacker, fading in ~0.15 s.
+local function slash(from: Vector3, to: Vector3, color: Color3)
+	local dir = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	if dir.Magnitude < 0.1 then
+		return
+	end
+	local reach = math.clamp(dir.Magnitude, 3, 9)
+	dir = dir.Unit
+	local center = from + Vector3.new(0, 0.5, 0)
+	local prev
+	for a = -60, 60, 20 do
+		local r = CFrame.Angles(0, math.rad(a), 0) * dir
+		local pt = center + r * (reach * (1 - math.abs(a) / 400))
+		if prev then
+			line(prev, pt, 0.5, color, 0.15)
+		end
+		prev = pt
+	end
+end
+
 local function onFx(from, targets, projectile, color, splash)
 	if typeof(from) ~= "Vector3" or type(targets) ~= "table" then
 		return
@@ -125,7 +145,11 @@ local function onFx(from, targets, projectile, color, splash)
 	splash = tonumber(splash) or 0
 	projectile = tostring(projectile)
 
-	if projectile == "Mine" then
+	if projectile == "Slash" then
+		if typeof(targets[1]) == "Vector3" then
+			slash(from, targets[1], color)
+		end
+	elseif projectile == "Mine" then
 		if typeof(targets[1]) == "Vector3" then
 			blast(targets[1], splash > 0 and splash or 6, color)
 		end

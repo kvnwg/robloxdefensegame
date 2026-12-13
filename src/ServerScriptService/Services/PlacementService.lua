@@ -239,7 +239,7 @@ function PlacementService:Init()
 		RunState:SetAttribute("SpawnPos" .. i, sp.Position)
 	end
 
-	EnemyService:SetTargetProvider(provider)
+	EnemyService:AddTargetProvider(provider)
 
 	local last = {}
 	Remotes.PlaceRequest.OnServerInvoke = function(player, uid, spec)

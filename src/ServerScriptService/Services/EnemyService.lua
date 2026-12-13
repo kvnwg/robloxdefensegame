@@ -247,12 +247,21 @@ function EnemyService:Slow(state, factor: number, duration: number)
 	state.SlowUntil = math.max(state.SlowUntil, now + duration)
 end
 
--- Structures that enemies attack instead of the Core (set by PlacementService):
+-- Things enemies attack instead of the Core (structures from PlacementService, players from CombatService).
 -- provider = { Find(state) -> target?, Distance(target, groundPos) -> studs, ClosestPoint(target, groundPos) -> Vector3,
---              Damage(target, amount), Alive(target) -> boolean }
-local targets = nil
-function EnemyService:SetTargetProvider(provider)
-	targets = provider
+--              Damage(target, amount, state), Alive(target, state) -> boolean }
+-- Providers are asked in the order they were added; the first one that finds a target wins.
+local providers = {}
+function EnemyService:AddTargetProvider(provider)
+	table.insert(providers, provider)
+end
+
+local function findTarget(state)
+	for _, p in ipairs(providers) do
+		local t = p.Find(state)
+		if t then return t, p end
+	end
+	return nil
 end
 
 function EnemyService:GetEnemies()
@@ -286,19 +295,19 @@ local function step(dt)
 		local toCore = flat(corePos - g)
 		local speed = s.Speed * (now < s.SlowUntil and s.SlowFactor or 1)
 		-- structures in the way (or attracting) get attacked first
-		if targets and not s.Data.Flying and not s.Attacking then
-			if s.Target and not targets.Alive(s.Target) then s.Target = nil end
+		if #providers > 0 and not s.Data.Flying and not s.Attacking then
+			if s.Target and not s.TP.Alive(s.Target, s) then s.Target = nil end
 			if not s.Target and now >= s.NextScan then
 				s.NextScan = now + 0.25
-				s.Target = targets.Find(s)
+				s.Target, s.TP = findTarget(s)
 			end
 		end
 		local busy = false
 		if s.Target then
 			busy = true
 			local reach = s.Radius + GameConfig.Placement.EnemyAttackRange
-			if targets.Distance(s.Target, g) > reach then
-				local cp = targets.ClosestPoint(s.Target, g)
+			if s.TP.Distance(s.Target, g) > reach then
+				local cp = s.TP.ClosestPoint(s.Target, g)
 				local d = flat(cp - g)
 				local move = speed * dt
 				local step = d.Magnitude > 0 and d.Unit * math.min(move, d.Magnitude) or Vector3.zero
@@ -306,12 +315,12 @@ local function step(dt)
 				g = Vector3.new(ng.X, EnemyService:GroundY(ng.X, ng.Z), ng.Z)
 				if d.Magnitude > 0.05 then s.Facing = d.Unit end
 			else
-				local cp = targets.ClosestPoint(s.Target, g)
+				local cp = s.TP.ClosestPoint(s.Target, g)
 				local d = flat(cp - g)
 				if d.Magnitude > 0.05 then s.Facing = d.Unit end
 				if now >= s.NextAttack then
 					s.NextAttack = now + 1 / s.AttackRate
-					targets.Damage(s.Target, s.Damage)
+					s.TP.Damage(s.Target, s.Damage, s)
 				end
 			end
 		end
