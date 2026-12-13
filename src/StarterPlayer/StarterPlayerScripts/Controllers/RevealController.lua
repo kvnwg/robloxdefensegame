@@ -1521,20 +1521,6 @@ function RevealController:Start()
 			bigIcon.Image = UIKit.iconImage(result.Category == "Structure" and "Structure" or "Turret")
 		end
 	end
-	local function fillAuto(result)
-		contentRainbow = false
-		setModel(nil)
-		vp.Visible = false
-		bigIcon.Visible = true
-		if bigIcon:IsA("ImageLabel") then
-			bigIcon.Image = UIKit.iconImage("Auto")
-		end
-		gem.SetColor(S.AutoColor or UIKit.Green)
-		oddsLabel.TextColor3 = S.AutoColor or UIKit.Green
-		oddsLabel.Text = "AUTO ROLL!"
-		nameLabel.Text = "+" .. NumberFormat.Commas(result.Seconds or 0) .. "s"
-	end
-
 	-- Tier eye candy around the slot (rays, sparkles, rings, edge tint, shake), stronger for rarer tiers.
 	local function slotFx(tierId, mode)
 		local order = tierOrder(tierId)
@@ -2028,19 +2014,6 @@ function RevealController:Start()
 		pushBadge(v, true)
 	end
 
-	local function showAuto(result)
-		lastResultAt = os.clock()
-		AudioController.Play("PowerUp")
-		if protected() then
-			return
-		end
-		begin(revealSeconds(), 1)
-		fillAuto(result)
-		pop(false)
-		slotFx("Uncommon", "glow")
-		scheduleHide((S.Hold or 0.5) * speedK() + (S.Linger or 1.8))
-	end
-
 	rollResult.OnClientEvent:Connect(function(result)
 		if type(result) ~= "table" then
 			return
@@ -2048,8 +2021,6 @@ function RevealController:Start()
 		local ok, err = pcall(function()
 			if result.Kind == "Multiplier" then
 				showMultiplier(result)
-			elseif result.Kind == "AutoRoll" then
-				showAuto(result)
 			else
 				showItem(result)
 			end

@@ -184,7 +184,7 @@ local function showPhotoButton()
 end
 
 local function onRollResult(result)
-	if type(result) ~= "table" or result.Kind == "Multiplier" or result.Kind == "AutoRoll" then
+	if type(result) ~= "table" or result.Kind == "Multiplier" then
 		return
 	end
 	local r = Rarities.ById and Rarities.ById[tostring(result.Rarity)]

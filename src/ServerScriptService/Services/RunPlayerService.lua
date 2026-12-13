@@ -1,4 +1,4 @@
--- RunPlayerService: each player's per-run state: Coins, inventory, roll chain, Auto Roll.
+-- RunPlayerService: each player's per-run state: Coins, inventory, roll chain.
 -- Reset at the start of every run. Mirrors key numbers as Player attributes and sends the
 -- inventory with Remotes.InventoryUpdate.
 
@@ -40,7 +40,6 @@ local function newState(player)
 		Inventory = {},
 		Chain = 1,
 		LuckMult = 1,          -- run-only Luck bonuses (augments, run upgrades)
-		AutoRollUntil = 0,
 		FreeRolls = 0,          -- from the Wave Gift augment
 		LastRoll = 0,
 	}
@@ -66,7 +65,6 @@ function RunPlayerService:Sync(player)
 	player:SetAttribute("RollCost", self:RollCost(player))
 	player:SetAttribute("InventoryCount", #s.Inventory)
 	player:SetAttribute("InventoryMax", LuckService:InventorySlots(player))
-	player:SetAttribute("AutoRollUntil", s.AutoRollUntil)
 	player:SetAttribute("RevealSeconds", LuckService:RevealSeconds(player))
 	player:SetAttribute("WalkBonus", LuckService:WalkBonus(player)) -- upgrade tree Walkspeed (MovementService / SprintController)
 end

@@ -1,4 +1,4 @@
--- MonetizationController (Phase 18): AUTO ON/OFF toggle next to the roll bar (Auto Roll pass) and
+-- MonetizationController (Phase 18): free AUTO ON/OFF toggle next to the roll bar (pauses / resumes Auto Roll) and
 -- "You were defeated!" revive offer overlay (D7: every player is down) (countdown + REVIVE button).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,12 +22,11 @@ function MonetizationController:Start()
 	local autoBtn = UIKit.button(gui, {
 		AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(124, 44), Text = "AUTO: OFF",
 		BackgroundColor3 = UIKit.Grey, Visible = false, Max = 18, Icon = "Auto",
-		Tooltip = "Auto Roll pass: roll automatically whenever you have enough Coins",
+		Tooltip = "Auto Roll (free): rolls for you whenever you have enough Coins. Tap to pause or resume.",
 	})
 	autoBtn.Activated:Connect(function()
 		task.spawn(function()
-			local ok, success, msg = pcall(function() return request:InvokeServer("ToggleAutoRoll") end)
-			if ok and not success and msg then warn("[Shop] " .. tostring(msg)) end
+			remotes:WaitForChild("SettingsRequest"):FireServer("AutoRollOn", player:GetAttribute("AutoRollOn") ~= true)
 		end)
 	end)
 
@@ -58,9 +57,8 @@ function MonetizationController:Start()
 	local function tick()
 		local state = runState:GetAttribute("State")
 		local active = state == "Intermission" or state == "Wave"
-		local pass = player:GetAttribute("Pass_AutoRoll") == true
 		local rollBar = player.PlayerGui:FindFirstChild("RollUI") and player.PlayerGui.RollUI:FindFirstChild("Bar")
-		local show = pass and active and rollBar ~= nil and rollBar.Visible
+		local show = active and rollBar ~= nil and rollBar.Visible
 		autoBtn.Visible = show
 		if show then
 			local on = player:GetAttribute("AutoRollOn") == true

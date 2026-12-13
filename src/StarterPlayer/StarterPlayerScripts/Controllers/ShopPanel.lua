@@ -12,9 +12,8 @@ local ShopPanel = {}
 local player = Players.LocalPlayer
 
 local ENTRY_ICONS = {
-	QuickRoll = "FireRate", DoubleCash = "Cash", ExtraSlots = "Bag", AutoRoll = "Auto",
+	QuickRoll = "FireRate", DoubleCash = "Cash", ExtraSlots = "Bag",
 	TraitRerolls5 = "Reroll", TraitRerolls20 = "Reroll", Revive = "Revive", LuckPotion = "Potion", LuckPotion3 = "Potion",
-	AutoRoll10 = "Auto",
 }
 
 local function sorted(map)

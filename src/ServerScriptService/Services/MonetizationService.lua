@@ -1,9 +1,9 @@
 -- MonetizationService (Phase 18): game passes and developer products (ids in Data.Monetization).
 -- ProcessReceipt is idempotent: granted receipt ids are stored in the profile (ProcessedReceipts) and
 -- the profile is saved before PurchaseGranted is returned. Pass ownership -> data.OwnedPasses[key].
--- Remotes.MonetizationRequest (RemoteFunction): ("ToggleAutoRoll") with the AutoRoll pass,
--- ("TestGrant", key) Studio only, for items whose Id is still 0.
--- Player attributes: Pass_<key> = true, Revives (banked revives), AutoRollOn.
+-- Remotes.MonetizationRequest (RemoteFunction): ("TestGrant", key) Studio only, for items whose Id is still 0.
+-- Auto Roll is free (RollService); old OwnedPasses.AutoRoll / AutoRollSeconds profile fields are ignored.
+-- Player attributes: Pass_<key> = true, Revives (banked revives).
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local RunService = game:GetService("RunService")
@@ -48,18 +48,6 @@ local function setPass(player, key)
 	ProgressionService:Send(player)
 end
 
--- Applies banked Auto Roll time to the player's current run.
-local function applyAutoRoll(player)
-	local d = DataService:GetData(player)
-	local st = RunPlayerService:Get(player)
-	local state = RunState:GetAttribute("State")
-	if not d or not st or (d.AutoRollSeconds or 0) <= 0 or (state ~= "Intermission" and state ~= "Wave") then return end
-	local now = workspace:GetServerTimeNow()
-	st.AutoRollUntil = math.max(now, st.AutoRollUntil) + d.AutoRollSeconds
-	d.AutoRollSeconds = 0
-	player:SetAttribute("AutoRollUntil", st.AutoRollUntil)
-end
-
 local function grant(player, key)
 	local p = Monetization.Products[key]
 	local d = DataService:GetData(player)
@@ -67,9 +55,6 @@ local function grant(player, key)
 	local g = p.Grant
 	if g.Kind == "Potion" or g.Kind == "TraitRerolls" then
 		require(script.Parent.MetaService):Grant(player, g)
-	elseif g.Kind == "AutoRoll" then
-		d.AutoRollSeconds = (d.AutoRollSeconds or 0) + g.Seconds
-		applyAutoRoll(player)
 	elseif g.Kind == "Revive" then
 		d.Revives = (d.Revives or 0) + 1
 		syncAttrs(player)
@@ -127,11 +112,7 @@ local function checkPasses(player)
 end
 
 function MonetizationService:Request(player, action, arg)
-	if action == "ToggleAutoRoll" then
-		if not self:HasPass(player, "AutoRoll") then return false, "Needs the Auto Roll pass" end
-		player:SetAttribute("AutoRollOn", not player:GetAttribute("AutoRollOn") or nil)
-		return true, player:GetAttribute("AutoRollOn") and "Auto Roll ON" or "Auto Roll OFF"
-	elseif action == "TestGrant" and IS_STUDIO and type(arg) == "string" then
+	if action == "TestGrant" and IS_STUDIO and type(arg) == "string" then
 		if Monetization.GamePasses[arg] then setPass(player, arg) return true, "Test: pass granted" end
 		if Monetization.Products[arg] then
 			return grant(player, arg), "Test: " .. Monetization.Products[arg].Name .. " granted"
@@ -154,12 +135,6 @@ function MonetizationService:Init()
 	end
 	DataService.ProfileLoaded.Event:Connect(function(p) task.spawn(checkPasses, p) end)
 	for p in pairs(DataService.Profiles) do task.spawn(checkPasses, p) end
-	-- banked Auto Roll time is used when a run starts
-	RunState:GetAttributeChangedSignal("State"):Connect(function()
-		if RunState:GetAttribute("State") == "Intermission" then
-			for _, p in ipairs(Players:GetPlayers()) do applyAutoRoll(p) end
-		end
-	end)
 end
 
 return MonetizationService

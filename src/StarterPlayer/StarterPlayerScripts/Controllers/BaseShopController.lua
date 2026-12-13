@@ -164,6 +164,9 @@ function BaseShopController:Start()
 		shopBtn.Visible = show and coop and near
 		upgBtn.Visible = show and not coop
 		hint.Visible = show and coop and not near
+		if hint.Visible then
+			hint.Text = player:GetAttribute("AutoRollOn") == true and "Auto Roll paused: go to the BASE SHOP" or "Roll at the BASE SHOP"
+		end
 		if show then
 			local pos = UDim2.fromOffset(rollBar.AbsolutePosition.X + rollBar.AbsoluteSize.X / 2, rollBar.AbsolutePosition.Y - 6)
 			shopBtn.Position, hint.Position = pos, pos

@@ -159,8 +159,6 @@ RP.Slot = {
 	-- rare pulls (1 in 1M+ for the player): the slot zooms to the centre with the build-up, then settles back
 	CutsceneY = 0.44, CutsceneScale = 2.3, ZoomTime = 0.35, SettleTime = 0.4,
 	CutsceneDim = 0.35,
-	-- Auto Roll result (D3)
-	AutoColor = rgb(84, 210, 102),
 }
 
 -- Luck multiplier badges (D2): pop large in the slot, burst, then slide into a row left of the slot.

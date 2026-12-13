@@ -31,7 +31,7 @@
 --   * augment offer, upgrade / die bought, rebirth (ProfileUpdate), place / pickup / break of your own items
 --   * build mode open / close (Inputs.BuildContext.Enabled), every GuiButton click + hover tick
 -- Still played by their own controllers: RollWhoosh (RollController), AugmentPick (AugmentController),
---   SpinTick / SpinWin (SpinPanel), EnemyDeath (PolishFxController), Multiplier / Auto Roll reveal pops.
+--   SpinTick / SpinWin (SpinPanel), EnemyDeath (PolishFxController), Multiplier reveal pops.
 --
 -- Luxury pass 6 (small details):
 --   * World ambience: a quiet looping bed per world + lobby (Audio.WorldAmbience: Bed, optional Layer and
@@ -854,7 +854,7 @@ function AudioController:Start()
 	-- Item reveals: one sound per rarity tier, music duck scaled by how rare the pull was for this player.
 	-- RevealController drives this itself (SetRevealDriven) so the tier sound lands on the burst after a build-up.
 	remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(result)
-		if type(result) ~= "table" or result.Kind == "Multiplier" or result.Kind == "AutoRoll" then
+		if type(result) ~= "table" or result.Kind == "Multiplier" then
 			return
 		end
 		lastItemResultAt = os.clock()

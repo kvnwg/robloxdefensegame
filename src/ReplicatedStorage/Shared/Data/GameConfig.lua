@@ -62,9 +62,12 @@ return {
 		SprintSpeed = 40,
 	},
 
+	-- Auto Roll (D3, free since 2026-12-13): on by default, players can pause it (profile Settings.AutoRollOn).
+	-- During a run the server rolls for each player who can afford it, once per RevealSeconds + GapSeconds.
 	AutoRoll = {
-		PityWindowSeconds = 15 * 60, -- guaranteed once per window
-		DurationSeconds = 60,
+		DefaultOn = true,
+		TickSeconds = 0.2, -- how often the server checks
+		GapSeconds = 0.25, -- extra pause after each reveal so the result can be read
 	},
 
 	-- Coins (per run). Kill reward = enemy CoinReward x KillGrowth^(wave-1); wave clear bonus likewise.

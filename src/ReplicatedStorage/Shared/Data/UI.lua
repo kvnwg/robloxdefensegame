@@ -100,7 +100,7 @@ UI.Tips = {
 	"Better dice multiply your Luck permanently. Buy them with Cash in the Dice Shop.",
 	"Mutations multiply stats: Golden x2, Rainbow x3, Shadow x5, Void x10.",
 	"Sell unwanted items for Coins to roll even more.",
-	"Auto Roll shows up once every 15 minutes of play. Lucky you!",
+	"Auto Roll is free: tap AUTO by the roll bar to pause or resume it.",
 }
 
 -- Photo mode (PhotoModeController, Luxury pass 6): a PHOTO button shows after a Legendary or rarer pull
@@ -222,7 +222,6 @@ UI.Hud = {
 		Items = {
 			{ Kind = "Product", Key = "LuckPotion", Icon = "Potion", Label = "2x Luck" },
 			{ Kind = "Pass", Key = "DoubleCash", Icon = "Cash", Label = "2x Cash" },
-			{ Kind = "Pass", Key = "AutoRoll", Icon = "Auto", Label = "Auto Roll" },
 			{ Kind = "Pass", Key = "QuickRoll", Icon = "FireRate", Label = "Quick Roll" },
 			{ Kind = "Pass", Key = "ExtraSlots", Icon = "Bag", Label = "+20 Slots" },
 			{ Kind = "Product", Key = "TraitRerolls5", Icon = "Reroll", Label = "Rerolls" },

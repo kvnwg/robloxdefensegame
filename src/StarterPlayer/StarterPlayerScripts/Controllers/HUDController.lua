@@ -7,7 +7,7 @@
 --     Daily Rewards (or Quests when only quests are waiting), and a round gear for Settings
 --   * right side: featured offer (spinning ray burst, tilted "OP!" tag, price / TEST) cycling through
 --     Data.UI.Hud.Offer.Items -> opens ShopPanel at that item; under it the Lucky Spin button with a timer
---   * bottom-right: active boosts (Luck potion time, Auto Roll time / ON, Luck chain), above the touch jump
+--   * bottom-right: active boosts (Luck potion time, Luck chain), above the touch jump
 --     button on phones
 -- Player attribute HudHidden = true hides all of it (roll focus mode). Tunables: Data.UI.Hud.
 local Players = game:GetService("Players")
@@ -561,10 +561,7 @@ function HUDController:Start()
 		local pl = potionEnd - os.clock()
 		potionF.Visible = pl > 0
 		if pl > 0 then potionL.Text = mmss(pl) end
-		local al = (tonumber(player:GetAttribute("AutoRollUntil")) or 0) - workspace:GetServerTimeNow()
-		local autoOn = player:GetAttribute("AutoRollOn") == true
-		autoF.Visible = al > 0 or autoOn
-		if autoF.Visible then autoL.Text = al > 0 and mmss(al) or "ON" end
+		autoF.Visible = false -- Auto Roll is free and on by default; its toggle sits in the roll bar
 		local chain = tonumber(player:GetAttribute("LuckChain")) or 1
 		chainF.Visible = chain > 1
 		if chain > 1 then

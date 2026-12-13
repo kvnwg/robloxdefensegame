@@ -36,7 +36,7 @@ Audio.Sfx = {
 	RevealPop    = { Id = id(72264591133889), Volume = 0.55, Pitch = 0.04 },                 -- ui-pop-sound (Luck multiplier reveal)
 	RareChime    = { Id = id(9116394545), Volume = 0.7 },                                    -- Magic Glows Soft Clusters Of Chiming Hits 1 (PSE)
 	EpicStinger  = { Id = id(1842059783), Volume = 0.8 },                                    -- Heroic Arrival (sting a) (APM)
-	PowerUp      = { Id = id(3406813517), Volume = 0.6 },                                    -- Power_Up (Auto Roll reveal)
+	PowerUp      = { Id = id(3406813517), Volume = 0.6 },                                    -- Power_Up
 
 	-- One reveal sound per rarity tier (ascending bell set 1..5, then orchestral stings layered on the top bell)
 	Tier_Common     = { Id = id(15675055424), Volume = 0.5, Pitch = 0.05 },                  -- Roblox_UI_Cute_Pop (Roblox)

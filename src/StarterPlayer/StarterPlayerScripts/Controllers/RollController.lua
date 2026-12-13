@@ -294,7 +294,7 @@ function RollController:Start()
 	local function affordable()
 		return num("FreeRolls") > 0 or num("Coins") >= num("RollCost", 1)
 	end
-	local autoLeft = 0
+	local autoOn = false
 
 	refresh = function()
 		local state = runState:GetAttribute("State")
@@ -307,22 +307,17 @@ function RollController:Start()
 			return
 		end
 		UIKit.numberTo(luckLabel, num("Luck", 1), fmtLuck)
-		autoLeft = num("AutoRollUntil") - workspace:GetServerTimeNow()
-		if autoLeft > 0 then
-			costLabel.Text = "AUTO " .. math.ceil(autoLeft) .. "s"
-			costLabel.TextColor3 = B.AutoGlow
-		else
-			costLabel.TextColor3 = UIKit.Yellow
-			costLabel.Text = num("FreeRolls") > 0 and "FREE" or (NumberFormat.Short(num("RollCost", 1)) .. " Coins")
-		end
+		autoOn = player:GetAttribute("AutoRollOn") == true
+		costLabel.TextColor3 = UIKit.Yellow
+		costLabel.Text = num("FreeRolls") > 0 and "FREE" or (NumberFormat.Short(num("RollCost", 1)) .. " Coins")
 		setFree(num("FreeRolls"), num("FreeRolls") > 0 and ("FREE " .. NumberFormat.Short(num("FreeRolls"))) or nil)
 		setBagCount(num("InventoryCount"))
-		local ok = affordable() or autoLeft > 0
+		local ok = affordable()
 		paint(rimBars, ok and B.RollRim or B.RollRimOff)
 		dice.ImageTransparency = ok and 0 or 0.35
 	end
 
-	for _, name in ipairs({ "Coins", "Luck", "LuckChain", "RollCost", "InventoryCount", "InventoryMax", "AutoRollUntil", "FreeRolls" }) do
+	for _, name in ipairs({ "Coins", "Luck", "LuckChain", "RollCost", "InventoryCount", "InventoryMax", "AutoRollOn", "FreeRolls" }) do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	runState:GetAttributeChangedSignal("State"):Connect(refresh)
@@ -355,8 +350,8 @@ function RollController:Start()
 			if gui.DisplayOrder ~= baseDisplayOrder then
 				gui.DisplayOrder = baseDisplayOrder
 			end
-			local ok = affordable() or autoLeft > 0
-			color = autoLeft > 0 and B.AutoGlow or B.RollGlow
+			local ok = affordable()
+			color = autoOn and B.AutoGlow or B.RollGlow
 			a = ok and 0.5 + 0.5 * math.sin(now * (B.GlowPulse or 2.2)) or -1
 		end
 		local beat = tonumber(gui:GetAttribute("BuildupBeat")) or 0

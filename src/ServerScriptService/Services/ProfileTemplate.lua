@@ -27,7 +27,6 @@ return {
 	TraitRerolls = 0,
 	Potions = { Luck2x = 0 },
 	Boosts = {},          -- BoostId -> seconds remaining
-	AutoRollSeconds = 0,  -- purchased Auto Roll time (used at the next run start)
 	Revives = 0,          -- purchased revives (one used per run, when the whole team is down)
 	OwnedPasses = {},     -- game pass key -> true (Data.Monetization)
 	LuckySpin = { LastSpinAt = 0 },

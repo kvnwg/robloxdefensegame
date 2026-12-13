@@ -1,5 +1,7 @@
 -- RollService: handles roll, sell and settings requests. All rolling happens on the server.
--- Order of a roll: Auto Roll pity (D3) -> Luck multiplier (D2) -> item (D1) with mutation + trait.
+-- Order of a roll: Luck multiplier (D2) -> item (D1) with mutation + trait.
+-- Auto Roll (D3) is free: a loop rolls for every player with the AutoRollOn attribute (saved in
+-- Settings.AutoRollOn, default GameConfig.AutoRoll.DefaultOn), once per RevealSeconds + GapSeconds.
 -- Big pulls are announced to the server (>= 1 in 1M for that player) and to every server
 -- through MessagingService (>= 1 in 1B).
 
@@ -28,9 +30,6 @@ local GLOBAL_TOPIC = "BigPulls"
 
 local RollService = {}
 local rng = Random.new()
-local pity = {} -- [Player] = { JoinedAt, Window, TargetAt, Given, Pending }
-
-local function now() return workspace:GetServerTimeNow() end
 
 local function notify(player, text, kind)
 	Remotes.Notify:FireClient(player, text, kind or "info")
@@ -39,38 +38,6 @@ end
 local function runActive()
 	local s = RunState:GetAttribute("State")
 	return s == "Intermission" or s == "Wave"
-end
-
--- D3: guaranteed exactly once per window of play time, at a random moment in the window.
-local function pityState(player)
-	local p = pity[player]
-	if not p then
-		p = { JoinedAt = os.clock(), Window = -1 }
-		pity[player] = p
-	end
-	local window = GameConfig.AutoRoll.PityWindowSeconds
-	local elapsed = os.clock() - p.JoinedAt
-	local w = math.floor(elapsed / window)
-	if w ~= p.Window then
-		if p.Window >= 0 and not p.Given then p.Pending = true end -- missed: give on next roll
-		p.Window = w
-		p.Given = false
-		p.TargetAt = w * window + rng:NextNumber(0, window * 0.9)
-	end
-	return p, elapsed
-end
-
-local function autoRollDue(player)
-	local p, elapsed = pityState(player)
-	if p.Pending then
-		p.Pending = false
-		return true
-	end
-	if not p.Given and elapsed >= p.TargetAt then
-		p.Given = true
-		return true
-	end
-	return false
 end
 
 local function sellValue(item, mutation)
@@ -128,7 +95,8 @@ function RollService:Roll(player, auto: boolean)
 	local s = RunPlayerService:Get(player)
 	if not s or not runActive() then return false end
 	local reveal = LuckService:RevealSeconds(player)
-	if os.clock() - s.LastRoll < reveal * 0.95 then return false end
+	local gap = auto and reveal + (GameConfig.AutoRoll.GapSeconds or 0) or reveal * 0.95
+	if os.clock() - s.LastRoll < gap then return false end
 	if not require(script.Parent.CoopService):CanUseTerminal(player) then
 		if auto then return false end
 		notify(player, "Co-op: roll at the BASE SHOP in the base", "error")
@@ -154,15 +122,6 @@ function RollService:Roll(player, auto: boolean)
 	s.LastRoll = os.clock()
 	local Stats = require(script.Parent.Stats)
 	Stats.Add(player, "Rolls", 1)
-
-	-- D3 Auto Roll
-	if autoRollDue(player) then
-		local secs = GameConfig.AutoRoll.DurationSeconds
-		s.AutoRollUntil = math.max(now(), s.AutoRollUntil) + secs
-		player:SetAttribute("AutoRollUntil", s.AutoRollUntil)
-		Remotes.RollResult:FireClient(player, { Kind = "AutoRoll", Auto = auto, Seconds = secs, ChainAfter = s.Chain })
-		return true
-	end
 
 	-- D2 multiplier chain
 	local mult = RollMath.RollMultiplier(rng)
@@ -238,7 +197,7 @@ function RollService:Init()
 		self:Sell(player, uids)
 	end)
 	Remotes.SettingsRequest.OnServerEvent:Connect(function(player, key, value)
-		if (key == "CameraShakeOn" or key == "WaveCameraOn" or key == "HitStopOn") and type(value) == "boolean" then
+		if (key == "CameraShakeOn" or key == "WaveCameraOn" or key == "HitStopOn" or key == "AutoRollOn") and type(value) == "boolean" then
 			local data = DataService:GetData(player)
 			if data then data.Settings[key] = value end
 			player:SetAttribute(key, value)
@@ -276,19 +235,28 @@ function RollService:Init()
 		end
 	end
 
+	-- Auto Roll preference (free, on by default; AUTO toggle -> SettingsRequest "AutoRollOn")
+	local function applyAutoPref(player, profile)
+		local v = profile.Data.Settings.AutoRollOn
+		if type(v) ~= "boolean" then v = GameConfig.AutoRoll.DefaultOn ~= false end
+		player:SetAttribute("AutoRollOn", v)
+	end
+	DataService.ProfileLoaded.Event:Connect(applyAutoPref)
+	for player, profile in pairs(DataService.Profiles) do applyAutoPref(player, profile) end
+
 	Players.PlayerRemoving:Connect(function(p)
-		pity[p] = nil
 		lastRequest[p] = nil
 	end)
 
-	-- Auto Roll loop
+	-- Auto Roll loop (free, D3): rolls for each player with AutoRollOn; Roll() checks pacing, Coins,
+	-- bag space and (co-op) the base shop range.
 	task.spawn(function()
 		while true do
-			task.wait(0.2)
+			task.wait(GameConfig.AutoRoll.TickSeconds or 0.2)
 			if runActive() then
 				for _, player in ipairs(Players:GetPlayers()) do
 					local s = RunPlayerService:Get(player)
-					if s and (s.AutoRollUntil > now() or player:GetAttribute("AutoRollOn")) then
+					if s and player:GetAttribute("AutoRollOn") == true then
 						self:Roll(player, true)
 					end
 				end
