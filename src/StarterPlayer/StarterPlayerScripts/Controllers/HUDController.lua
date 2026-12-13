@@ -414,25 +414,27 @@ function HUDController:Start()
 			LayoutOrder = order,
 		}, right)
 		local art = UIKit.new("Frame", {
-			Name = "Art", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0),
+			Name = "Art", BackgroundColor3 = DARK, BackgroundTransparency = 0.08, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0),
 			Size = UDim2.fromOffset(size, size), Active = false,
 		}, b)
+		UIKit.corner(art, UIKit.T.Radius.M)
+		UIKit.stroke(art, UIKit.T.Stroke.Outline, BLACK)
 		local rays = rayBurst(art, size * 1.55, O.Rays, rayColor, 1)
 		rays.Visible = false -- design reset: no spinning rays (too busy)
 		table.insert(spinners, rays)
 		local icon = UIKit.new("ImageLabel", {
 			Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.82, 0.82), ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
+			Size = UDim2.fromScale(0.66, 0.66), ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
 		}, art)
 		local pop = UIKit.new("UIScale", { Name = "Pop" }, art)
 		local title = blackStroke(UIKit.label(b, {
-			Name = "Title", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size - 14), Size = UDim2.new(1, 8, 0, 22),
-			Max = 20, ZIndex = 4,
-		}), 2.2)
+			Name = "Title", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + 4), Size = UDim2.new(1, 16, 0, 16),
+			Max = 14, ZIndex = 4,
+		}), 1.5)
 		local sub = blackStroke(UIKit.label(b, {
-			Name = "Sub", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + 8), Size = UDim2.new(1, 0, 0, 20),
-			Max = 18, TextColor3 = Color3.fromRGB(120, 240, 80), ZIndex = 4,
-		}), 2)
+			Name = "Sub", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + 20), Size = UDim2.new(1, 0, 0, 14),
+			Max = 12, TextColor3 = UIKit.T.Color.Green, ZIndex = 4,
+		}), 1.5)
 		UIKit.pressFx(b)
 		return b, icon, pop, title, sub, art
 	end
@@ -460,7 +462,9 @@ function HUDController:Start()
 	end
 	local function showOffer(advance)
 		local list = validOffers()
-		if #list == 0 then offerBtn.Visible = false; current = nil; return end
+		-- phones: the featured offer gives its spot to Lucky Spin (keeps the column clear of the touch RUN button)
+		local touchScreen = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		if #list == 0 or touchScreen then offerBtn.Visible = false; current = nil; return end
 		offerBtn.Visible = true
 		if advance then offerIndex = offerIndex % #list + 1 else offerIndex = math.clamp(offerIndex, 1, #list) end
 		local it = list[offerIndex]
@@ -627,7 +631,7 @@ function HUDController:Start()
 	end
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function() task.delay(0.3, layout) end)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function() task.delay(0.3, layout); showOffer(false) end)
 	layout()
 	task.delay(2, layout) -- TouchGui appears after the character loads
 

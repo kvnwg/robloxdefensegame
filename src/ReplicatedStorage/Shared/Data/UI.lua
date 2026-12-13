@@ -27,7 +27,8 @@ UI.Toasts = {
 	Max = 4, -- on screen at once
 	MaxSmallScreen = 3, -- viewport shorter than SmallScreenHeight
 	SmallScreenHeight = 500,
-	Width = 300,
+	Width = 280,
+	RightClear = 96, -- px kept free on the right for the HUD offer / Lucky Spin column
 	Height = 44,
 	GoldHeight = 52,
 	Gap = 6,
@@ -216,7 +217,7 @@ UI.Hud = {
 	WaveCard = { Width = 340, Height = 78, BossHeight = 40, Y = 6 },
 	-- right side: featured offer + Lucky Spin buttons with spinning ray bursts
 	Offer = {
-		Size = 92, CycleSeconds = 4, RaySpeed = 45, Rays = 9, Top = 70,
+		Size = 60, CycleSeconds = 4, RaySpeed = 45, Rays = 9, Top = 70,
 		TagText = "OP!", TagColor = rgb(240, 40, 50),
 		-- rotation through Data.Monetization (Kind = Pass | Product); owned passes are skipped
 		Items = {
@@ -227,7 +228,7 @@ UI.Hud = {
 			{ Kind = "Product", Key = "TraitRerolls5", Icon = "Reroll", Label = "Rerolls" },
 		},
 	},
-	SpinButton = { Size = 80, Gap = 26, ReadyText = "SPIN!" },
+	SpinButton = { Size = 60, Gap = 16, ReadyText = "SPIN!" },
 	-- bottom-right active boosts (above the jump button on touch)
 	Boosts = { Icon = 44, Gap = 8, Margin = 12 },
 	-- touch jump button fallback geometry when TouchGui can't be read (px from the bottom-right corner)

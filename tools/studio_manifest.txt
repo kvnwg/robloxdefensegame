@@ -25,7 +25,7 @@ ReplicatedStorage/Shared/Data/Titles.lua 4721 3383317724
 ReplicatedStorage/Shared/Data/Traits.lua 3192 1802473996
 ReplicatedStorage/Shared/Data/TurretRoles.lua 3144 493924650
 ReplicatedStorage/Shared/Data/Turrets.lua 26671 1666517847
-ReplicatedStorage/Shared/Data/UI.lua 12721 3486715127
+ReplicatedStorage/Shared/Data/UI.lua 12806 741222548
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 12581 3653820419
 ReplicatedStorage/Shared/Data/Worlds.lua 23863 1537332907
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 2810 3187320692
@@ -99,7 +99,7 @@ StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
 StarterPlayer/StarterPlayerScripts/Controllers/AudioController.lua 35140 2859898442
 StarterPlayer/StarterPlayerScripts/Controllers/AugmentController.lua 8597 1331838232
 StarterPlayer/StarterPlayerScripts/Controllers/BannerController.lua 18544 3665010893
-StarterPlayer/StarterPlayerScripts/Controllers/BaseShopController.lua 8788 1237053002
+StarterPlayer/StarterPlayerScripts/Controllers/BaseShopController.lua 8797 273346913
 StarterPlayer/StarterPlayerScripts/Controllers/BuildController.lua 24711 3312656058
 StarterPlayer/StarterPlayerScripts/Controllers/BuildGhost.lua 5218 2088413842
 StarterPlayer/StarterPlayerScripts/Controllers/BuildUI.lua 13345 923394999
@@ -115,7 +115,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/EnemyHealthBarController.lua 3106
 StarterPlayer/StarterPlayerScripts/Controllers/FootstepController.lua 5176 1803201939
 StarterPlayer/StarterPlayerScripts/Controllers/FxController.lua 19543 1479655675
 StarterPlayer/StarterPlayerScripts/Controllers/GameOverController.lua 4672 873663646
-StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 32866 2003439771
+StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 33203 760382753
 StarterPlayer/StarterPlayerScripts/Controllers/HitStopController.lua 12216 2656119207
 StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 33595 3237444328
 StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 13045 2747180028
@@ -125,8 +125,8 @@ StarterPlayer/StarterPlayerScripts/Controllers/LobbyController.lua 2678 28831989
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyDiceShop.lua 7797 1086822417
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyMuseum.lua 10565 272010872
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyPortals.lua 17532 3746666023
-StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 4586 725406014
-StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 8408 862620279
+StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 4651 4158777011
+StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 8720 1517022934
 StarterPlayer/StarterPlayerScripts/Controllers/OddsController.lua 6390 341882272
 StarterPlayer/StarterPlayerScripts/Controllers/PanelKit.lua 5507 2722411335
 StarterPlayer/StarterPlayerScripts/Controllers/PartyController.lua 7848 862245651

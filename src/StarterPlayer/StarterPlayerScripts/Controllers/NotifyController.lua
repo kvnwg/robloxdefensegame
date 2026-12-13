@@ -75,31 +75,34 @@ function NotifyController.Toast(text, kind, opts)
 	}, holder)
 	local card = UIKit.new("TextButton", {
 		Name = "Toast", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1),
-		Position = UDim2.new(1, 40, 0, 0), BackgroundColor3 = gold and Color3.fromRGB(120, 84, 14) or UIKit.Panel,
+		Position = UDim2.new(1, 40, 0, 0), BackgroundColor3 = UIKit.T.Color.Panel, BackgroundTransparency = 0.04,
 		BorderSizePixel = 0,
 	}, slot)
-	UIKit.corner(card, 12)
-	UIKit.stroke(card, gold and 4 or 3, gold and UIKit.Yellow or UIKit.Stroke)
-	UIKit.gradient(card, Color3.fromRGB(160, 155, 180))
-	-- colored accent strip on the left + icon badge
-	local accent = UIKit.new("Frame", {
-		Name = "Accent", BackgroundColor3 = color, BorderSizePixel = 0, Size = UDim2.new(0, h, 1, 0),
+	UIKit.corner(card, UIKit.T.Radius.M)
+	UIKit.stroke(card, UIKit.T.Stroke.Outline, gold and UIKit.T.Color.Gold or UIKit.T.Color.Ink)
+	-- thin colour strip on the left edge + icon on a raised well
+	local strip = UIKit.new("Frame", {
+		Name = "Strip", BackgroundColor3 = color, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(0, 3, 1, -12),
 	}, card)
-	UIKit.corner(accent, 12)
-	UIKit.gradient(accent, Color3.fromRGB(150, 150, 165))
+	UIKit.corner(strip, 2)
+	local accent = UIKit.new("Frame", {
+		Name = "Accent", BackgroundColor3 = UIKit.T.Color.Raised, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(h - 14, h - 14),
+	}, card)
+	UIKit.corner(accent, UIKit.T.Radius.S)
 	UIKit.icon(accent, look.Icon or "Star", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(h - 12, h - 12),
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.8),
 	})
 	UIKit.label(card, {
-		Name = "Text", Text = tostring(text), TextColor3 = gold and UIKit.Yellow or UIKit.White,
-		Position = UDim2.new(0, h + 8, 0, 4), Size = UDim2.new(1, -h - 16, 1, -8), Max = gold and 20 or 18,
-		TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true,
+		Name = "Text", Text = tostring(text), TextColor3 = gold and UIKit.T.Color.Gold or UIKit.T.Color.Text,
+		Position = UDim2.new(0, h + 4, 0, 6), Size = UDim2.new(1, -h - 14, 1, -12), Max = gold and 16 or 15,
+		TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Body = true, NoStroke = true,
 	})
 	-- countdown line along the bottom
 	local life = opts.Seconds or (gold and T.GoldSeconds) or (kind == "error" and T.ErrorSeconds) or T.Seconds or 3
 	local timer = UIKit.new("Frame", {
-		Name = "Timer", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, h, 1, -3), Size = UDim2.new(1, -h - 10, 0, 3),
-		BackgroundColor3 = color, BackgroundTransparency = 0.3, BorderSizePixel = 0,
+		Name = "Timer", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, h + 4, 1, -4), Size = UDim2.new(1, -h - 14, 0, 2),
+		BackgroundColor3 = color, BackgroundTransparency = 0.45, BorderSizePixel = 0,
 	}, card)
 	UIKit.corner(timer, 2)
 
@@ -150,7 +153,7 @@ function NotifyController:Start()
 	local player = Players.LocalPlayer
 
 	holder = UIKit.new("Frame", {
-		Name = "Toasts", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8),
+		Name = "Toasts", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(T.RightClear or 10), 0, 8),
 		Size = UDim2.fromOffset(T.Width or 300, 260), BackgroundTransparency = 1,
 	}, gui)
 	holderScale = UIKit.new("UIScale", { Name = "FitScale" }, holder)

@@ -109,7 +109,7 @@ function BaseShopController:Start()
 		})
 	end
 	local shopBtn = slotButton("BASE SHOP", UIKit.Yellow, "Shop", "Shared rolls and run upgrades")
-	local upgBtn = slotButton("UPGRADES", UIKit.Blue, "Upgrades", "Run upgrades: Luck, health, turret damage and more (this run only)")
+	local upgBtn = slotButton("UPGRADES", UIKit.T.Color.Panel, "Upgrades", "Run upgrades: Luck, health, turret damage and more (this run only)")
 	local hint = UIKit.label(gui, {
 		AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(240, 28),
 		Text = "Roll at the BASE SHOP", TextColor3 = UIKit.Yellow, Visible = false, Max = 18,

@@ -63,7 +63,8 @@ function MonetizationController:Start()
 		if show then
 			local on = player:GetAttribute("AutoRollOn") == true
 			autoBtn.Text = on and "ON" or "OFF"
-			autoBtn.BackgroundColor3 = on and UIKit.Green or UIKit.Grey
+			autoBtn.BackgroundColor3 = UIKit.T.Color.Panel
+			autoBtn.TextColor3 = on and UIKit.T.Color.Green or UIKit.T.Color.TextFaint
 			-- AUTO sits in the roll bar's LeftSlot (RollController, Reference pass)
 			local slot = rollBar:FindFirstChild("LeftSlot", true)
 			if slot then
