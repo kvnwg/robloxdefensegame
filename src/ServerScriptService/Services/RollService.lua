@@ -131,7 +131,7 @@ function RollService:Roll(player, auto: boolean)
 	if os.clock() - s.LastRoll < reveal * 0.95 then return false end
 	if not require(script.Parent.CoopService):CanUseTerminal(player) then
 		if auto then return false end
-		notify(player, "Co-op: roll at the BASE SHOP near the Core", "error")
+		notify(player, "Co-op: roll at the BASE SHOP in the base", "error")
 		return false
 	end
 	local cost = RunPlayerService:RollCost(player)

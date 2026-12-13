@@ -1,5 +1,5 @@
 -- MonetizationController (Phase 18): AUTO ON/OFF toggle next to the roll bar (Auto Roll pass) and
--- the "Core has fallen" revive offer overlay (countdown + REVIVE button).
+-- "You were defeated!" revive offer overlay (D7: every player is down) (countdown + REVIVE button).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -41,11 +41,11 @@ function MonetizationController:Start()
 	UIKit.icon(overlay, "Revive", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(64, 64),
 	})
-	UIKit.label(overlay, { Position = UDim2.fromScale(0.05, 0.12), Size = UDim2.fromScale(0.9, 0.2), Text = "The Core has fallen!", TextColor3 = UIKit.Red, Max = 30 })
+	UIKit.label(overlay, { Position = UDim2.fromScale(0.05, 0.12), Size = UDim2.fromScale(0.9, 0.2), Text = "You were defeated!", TextColor3 = UIKit.Red, Max = 30 })
 	local countdown = UIKit.label(overlay, { Position = UDim2.fromScale(0.05, 0.34), Size = UDim2.fromScale(0.9, 0.17), Text = "", Max = 20 })
 	local reviveBtn = UIKit.button(overlay, {
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.56), Size = UDim2.fromScale(0.8, 0.32), Max = 24,
-		Icon = "Revive", Tooltip = "Restore the Core and keep going",
+		Icon = "Revive", Tooltip = "Get everyone back up and keep going",
 	})
 	local revive = Monetization.Products.Revive
 

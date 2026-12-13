@@ -14,7 +14,7 @@
 -- Effects (solo only; co-op uses the world's CoopPreset, D5):
 --   Luck x(1+total), Money: Cash x(1+total), RollSpeed: reveal time x max(MinMultiplier, 1-total),
 --   Storage: +slots, StartingCoins: +Coins per run, TurretDamage: turret/mine damage x(1+total),
---   CoreHealth: Core max health x(1+total), SellValue: bag sell Coins x(1+total),
+--   CoreHealth: player max health x(1+total) (id kept for saves), SellValue: bag sell Coins x(1+total),
 --   WalkSpeed: +studs/s walk and sprint, Fortune: mutation chance x(1+total).
 local UpgradeTree = {}
 
@@ -126,8 +126,8 @@ UpgradeTree.List = {
 			{ Q = 2, R = 7, Value = 0.40, Cost = 600e6 },
 			{ Q = 3, R = 7, Value = 0.50, Cost = 5e9 },
 		} },
-	{ Id = "CoreHealth", Name = "Health", Icon = "Heart", Kind = "Pct", Stat = "Core health",
-		Description = "The Core starts with more health", From = { Branch = "TurretDamage", Index = 1 },
+	{ Id = "CoreHealth", Name = "Health", Icon = "Heart", Kind = "Pct", Stat = "max health",
+		Description = "You have more max health", From = { Branch = "TurretDamage", Index = 1 },
 		Hexes = {
 			{ Q = 1, R = 1, Value = 0.10, Cost = 200 },
 			{ Q = 2, R = 1, Value = 0.10, Cost = 1200 },

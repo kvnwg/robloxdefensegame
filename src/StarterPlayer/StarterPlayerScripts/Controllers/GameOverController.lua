@@ -39,7 +39,7 @@ function GameOverController:Start()
 	for _, b in ipairs({ button, continueButton, lobbyButton }) do
 		UIKit.pressFx(b)
 	end
-	local bigIcon = UIKit.icon(overlay, "Core", {
+	local bigIcon = UIKit.icon(overlay, "Heart", {
 		Name = "BigIcon", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.3, -title.AbsoluteSize.Y * 0.5),
 		Size = UDim2.fromScale(0.12, 0.12), SizeConstraint = Enum.SizeConstraint.RelativeYY,
 	})
@@ -76,8 +76,8 @@ function GameOverController:Start()
 		local state = runState:GetAttribute("State")
 		local wave = tostring(runState:GetAttribute("Wave") or 0)
 		if state == "GameOver" then
-			bigIcon.Image = UIKit.iconImage("Core")
-			title.Text = "CORE DESTROYED"
+			bigIcon.Image = UIKit.iconImage("Heart")
+			title.Text = "DEFEATED"
 			title.TextColor3 = Color3.fromRGB(255, 90, 90)
 			sub.Text = "You reached wave " .. wave
 			overlay.Visible = true

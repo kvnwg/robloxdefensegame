@@ -5,13 +5,13 @@ local Ceremony = {}
 Ceremony.Clear = {
 	Enabled = true,
 	Seconds = 9,              -- whole ceremony; then the normal WORLD CLEARED screen shows
-	OrbitRadius = 70,         -- camera orbit around the Core (studs)
+	OrbitRadius = 70,         -- camera orbit around the map centre (studs)
 	OrbitHeight = 34,
 	OrbitDegrees = 220,       -- how far the camera turns during the ceremony
 	SlowScale = 0.35,         -- slow-motion feel: enemy/fx clock rate at the start (eases back to 1)
 	SlowSeconds = 3,
-	FireworkCount = 18,       -- rockets over the Core
-	FireworkSpread = 60,      -- studs around the Core
+	FireworkCount = 18,       -- rockets over the map centre
+	FireworkSpread = 60,      -- studs around the map centre
 	FireworkHeight = { 45, 85 },
 	FireworkColors = {
 		Color3.fromRGB(255, 80, 80), Color3.fromRGB(255, 214, 90), Color3.fromRGB(90, 255, 120),

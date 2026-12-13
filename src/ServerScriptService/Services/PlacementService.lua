@@ -319,6 +319,7 @@ local function distance(obj, pos)
 end
 
 local provider = {
+	SkipFlying = true, -- flyers pass over structures
 	Find = function(state)
 		if state.Data.Abilities and table.find(state.Data.Abilities, "Phase") then return nil end -- ghosts walk through
 		local g = state.Ground

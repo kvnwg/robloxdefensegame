@@ -615,10 +615,14 @@ end
 
 local function refreshAlarm(runState)
 	init()
-	local h = tonumber(runState:GetAttribute("CoreHealth")) or 0
-	local max = tonumber(runState:GetAttribute("CoreMaxHealth")) or 0
-	local want = runState:GetAttribute("State") == "Wave" and max > 0 and h > 0 and h / max < (Audio.CoreAlarmAt or 0.25)
-	currentAlarm = setLoop(alarmPlayers, Audio.Ambience, currentAlarm, want and "CoreAlarm" or nil, sfxFader)
+	-- your own health (D7: enemies hunt the players)
+	local ch = game:GetService("Players").LocalPlayer.Character
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	local h = hum and hum.Health or 0
+	local max = hum and hum.MaxHealth or 0
+	local st = runState:GetAttribute("State")
+	local want = (st == "Wave" or st == "Intermission") and max > 0 and h > 0 and h / max < (Audio.LowHealthAlarmAt or 0.25)
+	currentAlarm = setLoop(alarmPlayers, Audio.Ambience, currentAlarm, want and "LowHealthAlarm" or nil, sfxFader)
 end
 
 ------------------------------------------------------------------ volume settings
@@ -794,22 +798,29 @@ function AudioController:Start()
 	end)
 	refreshMusic(runState)
 	task.spawn(oneShotLoop)
-	for _, a in ipairs({ "CoreHealth", "CoreMaxHealth", "State" }) do
-		runState:GetAttributeChangedSignal(a):Connect(function()
-			refreshAlarm(runState)
-		end)
-	end
+	runState:GetAttributeChangedSignal("State"):Connect(function()
+		refreshAlarm(runState)
+	end)
 	refreshAlarm(runState)
 
-	-- Core damage
-	local lastCore = runState:GetAttribute("CoreHealth") or 0
-	runState:GetAttributeChangedSignal("CoreHealth"):Connect(function()
-		local h = runState:GetAttribute("CoreHealth") or 0
-		if h < lastCore and runState:GetAttribute("State") == "Wave" then
-			AudioController.Play("CoreHit")
-		end
-		lastCore = h
-	end)
+	-- You get hurt (hurt sound, low-health heartbeat)
+	local function watchHumanoid(ch)
+		local hum = ch:WaitForChild("Humanoid", 10)
+		if not hum then return end
+		local last = hum.Health
+		hum.HealthChanged:Connect(function(h)
+			if h < last - 0.5 and h > 0 and runState:GetAttribute("State") == "Wave" then
+				AudioController.Play("PlayerHurt")
+			end
+			last = h
+			refreshAlarm(runState)
+		end)
+		hum.Died:Connect(function() refreshAlarm(runState) end)
+		refreshAlarm(runState)
+	end
+	local lp = game:GetService("Players").LocalPlayer
+	lp.CharacterAdded:Connect(function(ch) task.spawn(watchHumanoid, ch) end)
+	if lp.Character then task.spawn(watchHumanoid, lp.Character) end
 
 	-- Coins going up (kills, wave bonus); a sale plays the register instead
 	local coinMuteUntil = 0
@@ -871,7 +882,7 @@ function AudioController:Start()
 		elseif kind == "Cleared" then
 			AudioController.Duck(0.85, 8)
 			AudioController.Play("Cleared")
-		elseif kind == "CoreRevive" then
+		elseif kind == "SecondWind" then
 			AudioController.Play("Revive")
 		elseif kind == "Weather" then
 			local s = Audio.WeatherEvents[payload.Name]

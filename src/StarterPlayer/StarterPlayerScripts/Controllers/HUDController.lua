@@ -1,7 +1,7 @@
 -- HUD (reference pass). Everything here lives in the HUD ScreenGui (IgnoreGuiInset, so the top row shares
 -- the Roblox top bar):
 --   * top-centre: lobby pill buttons (Pads / Dice / Index / Shop) in the lobby; in runs the TopStack with the
---     wave card (world, WAVE N + boss tag, Core bar, enemies, next-wave countdown), the boss bar and
+--     wave card (world, WAVE N + boss tag, your health bar (+ players alive in co-op), enemies, next-wave countdown), the boss bar and
 --     WeatherController's hazard pill
 --   * top-right: dark "Claim" pill (calendar + count badge = DailyClaimable + ProgressClaimable) that opens
 --     Daily Rewards (or Quests when only quests are waiting), and a round gear for Settings
@@ -181,15 +181,16 @@ function HUDController:Start()
 		local nextBoss = math.ceil(math.max(w, 1) / 10) * 10
 		return "Wave " .. w .. ". A boss comes every 10 waves (next: wave " .. nextBoss .. ")"
 	end)
-	local coreIcon = UIKit.icon(top, "Core", {
+	local coreIcon = UIKit.icon(top, "Heart", {
 		Name = "CoreIcon", Position = UDim2.new(0, 6, 0, 47), Size = UDim2.fromOffset(24, 24), ZIndex = 3,
 	})
 	local barBack, barFill, barText = UIKit.bar(top, {
 		Name = "BarBack", Position = UDim2.new(0, 32, 0, 50), Size = UDim2.new(1, -110, 0, 18),
 	}, UIKit.Green)
 	barBack.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-	UIKit.tooltip(coreIcon, "Core health. If it reaches 0 the run is over.")
-	UIKit.tooltip(barBack, "Core health. If it reaches 0 the run is over.")
+	local healthTip = "Your health. Enemies hunt you; the run ends when every player is down."
+	UIKit.tooltip(coreIcon, healthTip)
+	UIKit.tooltip(barBack, healthTip)
 	local enemyIcon = UIKit.icon(top, "Enemies", {
 		Name = "EnemyIcon", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -54, 0, 49), Size = UDim2.fromOffset(20, 20),
 	})
@@ -665,11 +666,19 @@ function HUDController:Start()
 		end
 		lastBossWave = bossWave
 
-		local hp, maxHp = num("CoreHealth"), math.max(1, num("CoreMaxHealth"))
+		-- your health (D7: no Core), plus players alive in co-op
+		local ch = player.Character
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		local hp, maxHp = hum and math.max(0, hum.Health) or 0, math.max(1, hum and hum.MaxHealth or 1)
 		local f = math.clamp(hp / maxHp, 0, 1)
 		barFill.Size = UDim2.new(f, 0, 1, 0)
 		barFill.BackgroundColor3 = healthColor(f)
-		barText.Text = NumberFormat.Short(math.ceil(hp)) .. " / " .. NumberFormat.Short(maxHp)
+		local text = NumberFormat.Short(math.ceil(hp)) .. " / " .. NumberFormat.Short(maxHp)
+		local inRun = num("PlayersInRun")
+		if inRun >= 2 then
+			text ..= "  ·  " .. num("PlayersAlive") .. "/" .. inRun .. " alive"
+		end
+		barText.Text = text
 		enemies.Text = NumberFormat.Short(num("EnemiesAlive"))
 		local night = runState:GetAttribute("IsNight") == true
 		sunIcon.Image = UIKit.iconImage(night and "Moon" or "Sun")
@@ -692,10 +701,19 @@ function HUDController:Start()
 		end
 	end
 
-	for _, name in ipairs({ "Mode", "State", "Wave", "WorldName", "CoreHealth", "CoreMaxHealth", "EnemiesAlive", "IsNight", "BossName", "BossHealth", "BossMaxHealth" }) do
+	for _, name in ipairs({ "Mode", "State", "Wave", "WorldName", "PlayersAlive", "PlayersInRun", "EnemiesAlive", "IsNight", "BossName", "BossHealth", "BossMaxHealth" }) do
 		runState:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	player:GetAttributeChangedSignal("HudHidden"):Connect(refresh)
+	local function watchHumanoid(ch)
+		local hum = ch:WaitForChild("Humanoid", 10)
+		if not hum then return end
+		hum.HealthChanged:Connect(refresh)
+		hum:GetPropertyChangedSignal("MaxHealth"):Connect(refresh)
+		refresh()
+	end
+	player.CharacterAdded:Connect(function(ch) task.spawn(watchHumanoid, ch) end)
+	if player.Character then task.spawn(watchHumanoid, player.Character) end
 	refresh()
 
 	local acc, offerAcc, layoutAcc = 0, 0, 0

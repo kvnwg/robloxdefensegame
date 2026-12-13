@@ -1,6 +1,6 @@
 -- ClearCeremonyController (Luxury pass 5): world clear ceremony at wave 100.
 -- When RunState State becomes "Cleared": slow motion (HitStopController.SlowMo), the camera orbits the
--- Core, fireworks burst over it, letterbox bars slide in and a "WORLD CLEARED" title card shows the world,
+-- map centre, fireworks burst over it, letterbox bars slide in and a "WORLD CLEARED" title card shows the world,
 -- the Cash earned (Remotes.WorldCleared from ProgressionService) and "<next world> unlocked!".
 -- While it runs the LocalPlayer attribute CeremonyActive = true (GameOverController waits for it).
 -- Tap anywhere to skip. Tunables: Data.Ceremony.Clear.
@@ -51,9 +51,9 @@ local function audio(name, opts, pos)
 	end
 end
 
-local function corePosition()
+local function corePosition() -- map centre (the plaza; there is no Core, D7)
 	local map = workspace:FindFirstChild("Map")
-	local core = map and map:FindFirstChild("Core")
+	local core = map and map:FindFirstChild("Plaza")
 	if core and core:IsA("Model") then return core:GetPivot().Position end
 	if core and core:IsA("BasePart") then return core.Position end
 	return Vector3.new(0, 5, 0)
@@ -224,7 +224,7 @@ local function play()
 	local okH, HitStop = pcall(require, script.Parent.HitStopController)
 	if okH and HitStop.SlowMo then pcall(HitStop.SlowMo, cfg.SlowScale or 0.35, cfg.SlowSeconds or 3) end
 
-	-- camera orbit around the Core
+	-- camera orbit around the map centre
 	local camera = workspace.CurrentCamera
 	local oldType, oldSubject = camera.CameraType, camera.CameraSubject
 	local center = corePosition()
@@ -242,7 +242,7 @@ local function play()
 		camera.CFrame = CFrame.lookAt(pos, center + Vector3.new(0, 18, 0))
 	end)
 
-	-- fireworks over the Core
+	-- fireworks over the map centre
 	task.spawn(function()
 		local n = cfg.FireworkCount or 18
 		for i = 1, n do

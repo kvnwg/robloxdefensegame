@@ -6,7 +6,7 @@
 -- Kind "Flat" = +N.
 -- Solo only (personal boost, D5): Luck, Damage, CoreHealth, MutationLuck, StartingCoins, Cash.
 -- Where each applies: Luck -> LuckService:GetLuck, Cash -> LuckService:CashMultiplier,
--- Damage -> TurretService (turret shots), CoreHealth -> CoreService:Reset (solo),
+-- Damage -> TurretService (turret shots), CoreHealth (player max health; id kept for saves) -> CombatService (solo),
 -- MutationLuck -> RollService (mutation chance multiplier), StartingCoins -> LuckService:StartingCoins.
 local function C(r, g, b) return Color3.fromRGB(r, g, b) end
 
@@ -26,9 +26,9 @@ RebirthStats.List = {
 	{ Id = "Damage", Name = "Damage", Kind = "Percent", PerLevel = 0.10, MaxLevel = 25, BaseCost = 1, CostStep = 0,
 		Icon = "Damage", Colors = { C(214, 70, 64), C(120, 30, 34) },
 		Description = "+10% turret damage per level (solo)" },
-	{ Id = "CoreHealth", Name = "Core Health", Kind = "Percent", PerLevel = 0.10, MaxLevel = 20, BaseCost = 1, CostStep = 0,
+	{ Id = "CoreHealth", Name = "Health", Kind = "Percent", PerLevel = 0.10, MaxLevel = 20, BaseCost = 1, CostStep = 0,
 		Icon = "Heart", Colors = { C(222, 92, 150), C(130, 40, 86) },
-		Description = "+10% Core max health per level (solo)" },
+		Description = "+10% max health per level (solo)" },
 	{ Id = "MutationLuck", Name = "Mutation Luck", Kind = "Percent", PerLevel = 0.10, MaxLevel = 20, BaseCost = 1, CostStep = 0,
 		Icon = "Mutation", Colors = { C(150, 84, 230), C(80, 36, 140) },
 		Description = "+10% mutation chance per level (solo)" },

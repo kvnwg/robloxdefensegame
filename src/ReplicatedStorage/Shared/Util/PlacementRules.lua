@@ -40,7 +40,7 @@ local function overlapParams()
 	if placed then table.insert(list, placed) end
 	local map = workspace:FindFirstChild("Map")
 	if map then
-		for _, n in ipairs({ "Core", "Gates", "CoopShop" }) do
+		for _, n in ipairs({ "Gates", "CoopShop" }) do
 			local c = map:FindFirstChild(n)
 			if c then table.insert(list, c) end
 		end
@@ -51,7 +51,7 @@ local function overlapParams()
 	return op
 end
 
--- True if the box overlaps another placed thing, the Core, a gate or the co-op shop.
+-- True if the box overlaps another placed thing, a gate or the co-op shop.
 function PlacementRules.Overlaps(cf: CFrame, size: Vector3, ignore): boolean
 	local parts = workspace:GetPartBoundsInBox(cf, size - Vector3.new(0.3, 0.3, 0.3), overlapParams())
 	for _, p in ipairs(parts) do
@@ -66,7 +66,7 @@ function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number,
 	end
 	if x ~= x or z ~= z or rot ~= rot then return nil, "Bad position" end
 	local size = ItemModels.Size(item)
-	if Vector2.new(x, z).Magnitude > P.MaxRadius then return nil, "Too far from the Core" end
+	if Vector2.new(x, z).Magnitude > P.MaxRadius then return nil, "Too far from the base" end
 	for _, sp in ipairs(spawnPoints()) do
 		if Vector2.new(x - sp.X, z - sp.Z).Magnitude < P.SpawnClearance then return nil, "Too close to an enemy gate" end
 	end

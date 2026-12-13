@@ -3,7 +3,7 @@
 --   Terrain (TerrainRegion copied from voxel (-152,-16,-152)), Decor, EnemySpawns, Gates (folders),
 --   Lighting (Configuration with Lighting/Atmosphere attributes; only used when Worlds.<w>.Lighting is nil).
 -- Lighting is applied by Services.LightingService (Worlds.<w>.Lighting, else the stored Configuration).
--- Shared parts (Core, Plaza, PlayerSpawn, CoopShopSpot, Boundary) stay. workspace.Map attribute World
+-- Shared parts (Plaza, PlayerSpawn, CoopShopSpot, Boundary) stay. workspace.Map attribute World
 -- says which world is loaded. ServerStorage.MapTools.WorldMapCapture saves the current map as a world.
 local ServerStorage = game:GetService("ServerStorage")
 local LightingService = require(script.Parent.LightingService)

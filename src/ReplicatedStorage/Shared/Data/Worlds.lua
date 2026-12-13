@@ -46,7 +46,7 @@ Worlds.List = {
 			{ EnemyId = "ThornbackTitan",  Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "VerdantColossus", Waves = { 100 } },
 		},
-		CoreHealth = 3000,
+		PlayerHealthMult = 1, -- player max health x this in this world (D7)
 		-- Map: built by ServerStorage.MapTools.TerrainGenerator (see "Map rules" in CLAUDE.md)
 		Map = {
 			Width = 1200, Length = 1200,           -- studs (3x the Phase 2 400 x 400)
@@ -150,7 +150,7 @@ Worlds.List = {
 			{ EnemyId = "PharaohSentinel", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "SunscorchedSphinx", Waves = { 100 } },
 		},
-		CoreHealth = 4500,
+		PlayerHealthMult = 1.7, -- player max health x this in this world (D7)
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 11,
@@ -204,7 +204,7 @@ Worlds.List = {
 			{ EnemyId = "BlizzardWarden", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "GlacialLeviathan", Waves = { 100 } },
 		},
-		CoreHealth = 6600,
+		PlayerHealthMult = 2.8, -- player max health x this in this world (D7)
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 23,
@@ -258,7 +258,7 @@ Worlds.List = {
 			{ EnemyId = "FenHydra", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "HeartOfTheBog", Waves = { 100 } },
 		},
-		CoreHealth = 9600,
+		PlayerHealthMult = 3.8, -- player max health x this in this world (D7)
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 37,
@@ -312,7 +312,7 @@ Worlds.List = {
 			{ EnemyId = "CalderaTyrant", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "InfernoTitan", Waves = { 100 } },
 		},
-		CoreHealth = 13500,
+		PlayerHealthMult = 4.2, -- player max health x this in this world (D7)
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 41,
@@ -365,7 +365,7 @@ Worlds.List = {
 			{ EnemyId = "CoralColossus", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "TideLeviathan", Waves = { 100 } },
 		},
-		CoreHealth = 19500,
+		PlayerHealthMult = 4.8, -- player max health x this in this world (D7)
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 53,
@@ -419,7 +419,7 @@ Worlds.List = {
 			{ EnemyId = "BlackwoodWitch", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "CryptSovereign", Waves = { 100 } },
 		},
-		CoreHealth = 27000,
+		PlayerHealthMult = 6, -- player max health x this in this world (D7)
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 67,
@@ -474,7 +474,7 @@ Worlds.List = {
 			{ EnemyId = "ThunderTitan", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "CelestialWarden", Waves = { 100 } },
 		},
-		CoreHealth = 37500,
+		PlayerHealthMult = 8, -- player max health x this in this world (D7)
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 79,

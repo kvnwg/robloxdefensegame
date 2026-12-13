@@ -7,7 +7,6 @@ local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
 local RunUpgrades = require(Data:WaitForChild("RunUpgrades"))
 
 local RunPlayerService = require(script.Parent.RunPlayerService)
-local CoreService = require(script.Parent.CoreService)
 local CoopService = require(script.Parent.CoopService)
 
 local RunState = RS:WaitForChild("RunState")
@@ -40,7 +39,7 @@ function RunUpgradeService:Buy(player, id)
 	if not RunPlayerService:SpendCoins(player, cost) then return false, "Not enough Coins" end
 	levels[id] = lvl + 1
 	publish()
-	if id == "CoreHealth" then CoreService:SetMaxMult(1 + self:Value("CoreHealth")) end
+	if id == "CoreHealth" then require(script.Parent.CombatService):RefreshMaxHealth() end -- player max health (D7)
 	if id == "RunLuck" then
 		for _, p in ipairs(Players:GetPlayers()) do
 			local s = RunPlayerService:Get(p)

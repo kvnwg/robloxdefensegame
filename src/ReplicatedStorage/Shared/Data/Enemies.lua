@@ -1,5 +1,5 @@
 -- Enemies: keyed by Id (and List). Stats are for wave 1; the world's Waves.HealthGrowthPerWave scales Health.
--- Id, Name, World, IsBoss, Health, Speed (studs/sec), Damage (per hit to Core/structures),
+-- Id, Name, World, IsBoss, Health, Speed (studs/sec), Damage (per hit to players/structures),
 -- AttackRate (hits/sec), CoinReward, Size (scale), Color, FirstWave, Flying, Abilities (optional strings),
 -- Look (optional: model archetype for EnemyModels; defaults come from Enemies.Looks below).
 -- Looks: Thistle, Hare, Swarm, Toad, Beetle, Golem, Stump, Thornback, Colossus, Slime, Bug, Crab, Biped,

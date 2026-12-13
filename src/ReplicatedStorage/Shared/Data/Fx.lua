@@ -67,15 +67,12 @@ Fx.Coins = {
 	PopTime = 0.35, FlyTime = 0.35, PopHeight = 5, Spread = 3.5, SpinSpeed = 14,
 }
 
--- Core hit feedback.
-Fx.CoreHit = {
-	FlashColor = Color3.fromRGB(255, 50, 50),
-	FlashTime = 0.35,
+-- Local player hit feedback (red screen edge).
+Fx.PlayerHit = {
 	VignetteColor = Color3.fromRGB(255, 30, 30),
 	VignetteMin = 0.35,      -- strength (0..1) for a tiny hit
 	VignetteFull = 0.15,     -- fraction of max health lost in one tick for full strength
 	VignetteTime = 0.6,
-	ShakeRadius = 90, ShakeIntensity = 0.6, ShakeDuration = 0.35,
 	MinGap = 0.15,           -- seconds between pulses
 }
 
@@ -171,23 +168,9 @@ Fx.Powered = {
 	MaxLights = 8,
 }
 
--- Core drama (PolishFxController): cracks at health stages, gem dims, red low-health edge pulse.
-Fx.CoreCracks = {
-	Stages = {                   -- at or below At (fraction of max health) these many cracks show
-		{ At = 0.75, Count = 5 },
-		{ At = 0.5, Count = 7 },
-		{ At = 0.25, Count = 9 },
-	},
-	Color = Color3.fromRGB(255, 120, 40),
-	Width = 0.18, Depth = 0.06, Segments = { 3, 4 },
-	GemDim = { 0, 0.25, 0.5, 0.7 }, -- how much the gem/runes darken per stage (0 = full health)
-	DimColor = Color3.fromRGB(25, 30, 45),
-	PulseBelow = 0.25,           -- cracks pulse and smoke at or below this fraction
-	Smoke = true,
-	Seed = 7,
-}
-Fx.CoreLow = {
-	Threshold = 0.25,            -- persistent red edge pulse below this Core health fraction
+-- Low health (PolishFxController): persistent red screen-edge pulse.
+Fx.LowHealth = {
+	Threshold = 0.25,            -- persistent red edge pulse below this fraction of your health
 	Min = 0.15, Max = 0.55,      -- pulse strength range (0..1)
 	Speed = 4.2,                 -- radians per second (heartbeat-ish)
 }

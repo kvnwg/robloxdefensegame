@@ -445,8 +445,8 @@ function BannerController:Start()
 			}
 			local w = WEATHER_TEXT[payload.Name]
 			if w then show(payload.Text or w[1], w[2], true) end
-		elseif kind == "CoreRevive" then
-			show("SECOND WIND! The Core is restored", Color3.fromRGB(120, 230, 110), true)
+		elseif kind == "SecondWind" then
+			show("SECOND WIND! Everyone is back up", Color3.fromRGB(120, 230, 110), true)
 		elseif kind == "Revived" then
 			show("REVIVED by " .. tostring(payload.By or "a player") .. "!", Color3.fromRGB(120, 230, 110), true)
 		elseif kind == "Night" then

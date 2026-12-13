@@ -19,7 +19,7 @@ Monetization.Products = {
 	TraitRerolls5 = { Id = 0, Name = "5 Trait Rerolls", Description = "Reroll item traits.", PriceLabel = "R$ 49", Order = 3, Grant = { Kind = "TraitRerolls", Amount = 5 } },
 	TraitRerolls20 = { Id = 0, Name = "20 Trait Rerolls", Description = "A big stack of Trait Rerolls.", PriceLabel = "R$ 149", Order = 4, Grant = { Kind = "TraitRerolls", Amount = 20 } },
 	AutoRoll10    = { Id = 0, Name = "10 min Auto Roll", Description = "10 minutes of automatic rolling (used in your current or next run).", PriceLabel = "R$ 79", Order = 5, Grant = { Kind = "AutoRoll", Seconds = 600 } },
-	Revive        = { Id = 0, Name = "Revive", Description = "Restores the Core once when it falls (one revive per run).", PriceLabel = "R$ 99", Order = 6, Grant = { Kind = "Revive" } },
+	Revive        = { Id = 0, Name = "Revive", Description = "Gets everyone back up once when the whole team is down (one revive per run).", PriceLabel = "R$ 99", Order = 6, Grant = { Kind = "Revive" } },
 }
 
 Monetization.ReviveOfferSeconds = 12

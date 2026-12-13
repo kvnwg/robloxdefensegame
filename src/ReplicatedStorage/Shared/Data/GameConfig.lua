@@ -38,7 +38,6 @@ return {
 	HealthBars = {
 		EnemyShowDistance = 150,  -- non-boss enemy bars (shown only once damaged)
 		PlacedShowDistance = 120, -- placed turret/structure bars (shown only while damaged)
-		CoreBarHeight = 7,        -- studs above the top of the Core for its world-space bar
 	},
 
 	Run = {
@@ -115,7 +114,7 @@ return {
 
 	-- Placing turrets and structures (Phase 4)
 	Placement = {
-		MaxRadius = 420,          -- studs from the Core where players may build
+		MaxRadius = 420,          -- studs from the map centre where players may build
 		SpawnClearance = 55,      -- no building this close to an enemy spawn
 		MaxFoundation = 14,       -- max height difference under a footprint (studs)
 		FoundationMaterial = Enum.Material.Cobblestone,
@@ -138,12 +137,27 @@ return {
 	Combat = {
 		PlayerMaxHealth = 100,
 		PlayerHealthGrowthPerWave = 1.025, -- matches enemy damage growth so late waves stay fair
-		DamageTakenMult = 0.5,    -- enemies deal this fraction of their Core damage to players
+		DamageTakenMult = 0.4,    -- enemies deal this fraction of their Damage to players
+		BossDamageTakenMult = 0.25, -- bosses deal this fraction of their Damage to players
+		MaxDamageReduction = 0.8, -- cap for damage reduction augments (Iron Skin)
+		ReachHeight = 12,         -- enemies reach players within this height difference
+		ReviveShieldSeconds = 4,  -- ForceField after a revive / Second Wind
 		AggroRadius = 12,         -- enemies attack players this close
 		LeashRadius = 26,         -- and give up past this distance
 		RegenDelaySeconds = 6,    -- out-of-combat time before health regenerates
 		RegenPerSecond = 0.04,    -- fraction of max health per second
 		RespawnSeconds = 5,
+	},
+
+	-- Enemies hunt the players (D7: no Core). EnemyService.
+	Hunt = {
+		ChaseRadius = 140,        -- an enemy on its gate route starts chasing a living player this close
+		RouteEndRadius = 30,      -- gate routes end this far from the map centre, then enemies chase
+		RepathSeconds = 1,        -- re-path toward the hunted player this often
+		RepathJitter = 0.4,       -- random extra delay so re-paths are staggered
+		DirectRadius = 25,        -- within this (and line of sight) walk straight at the player
+		MaxRepathsPerFrame = 3,   -- hunt re-evaluations per frame (CPU cap)
+		MaxPathsInFlight = 6,     -- path requests running at once
 	},
 
 	-- Lobby and parties (Phase 8)

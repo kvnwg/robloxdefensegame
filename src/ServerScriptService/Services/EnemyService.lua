@@ -1,7 +1,11 @@
--- EnemyService: spawns enemies, walks them to the Core along pathfinding routes over the
--- terrain, and makes them attack it. Routes are computed once per spawn point and cached
--- (InvalidatePaths() recomputes them, e.g. after structures are placed). Long routes are
--- split into legs through intermediate nodes so each path request stays short.
+-- EnemyService: spawns enemies and makes them hunt the players (D7: there is no Core).
+-- Enemies first walk in from their gate along a cached pathfinding route toward the map centre
+-- (routes are computed once per spawn point; InvalidatePaths() recomputes them, e.g. after
+-- structures are placed; long routes are split into legs). Once a living player is within
+-- GameConfig.Hunt.ChaseRadius, or the route is done, they chase the nearest living player:
+-- re-path every Hunt.RepathSeconds (staggered, at most Hunt.MaxRepathsPerFrame per frame) or walk
+-- straight when within Hunt.DirectRadius with line of sight. Flyers and "Phase" ghosts always go
+-- straight. Target providers (structures in the way / attracting, players in reach) are attacked.
 -- Enemies are anchored models moved together each frame with BulkMoveTo.
 
 local PathfindingService = game:GetService("PathfindingService")
@@ -10,7 +14,7 @@ local RS = game:GetService("ReplicatedStorage")
 
 local EnemyModels = require(script.Parent.EnemyModels)
 local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("GameConfig"))
-local CoreService = require(script.Parent.CoreService)
+local H = GameConfig.Hunt
 
 local RunState = RS:WaitForChild("RunState")
 
@@ -66,12 +70,23 @@ local function ground(x, z)
 	return Vector3.new(x, EnemyService:GroundY(x, z), z)
 end
 
--- Point just outside the Core on the side facing `from`.
+-- Map centre (the plaza; maps are centred on the origin).
+local function mapCenter(): Vector3
+	local map = workspace:FindFirstChild("Map")
+	local plaza = map and map:FindFirstChild("Plaza")
+	if plaza and (plaza:IsA("BasePart") or plaza:IsA("Model")) then
+		local p = plaza:IsA("BasePart") and plaza.Position or plaza:GetPivot().Position
+		return Vector3.new(p.X, 0, p.Z)
+	end
+	return Vector3.zero
+end
+
+-- End of a gate route: Hunt.RouteEndRadius from the map centre on the side facing `from`.
 local function coreApproachPoint(from: Vector3): Vector3
-	local center = CoreService:GetPosition()
+	local center = mapCenter()
 	local dir = flat(from - center)
 	dir = dir.Magnitude > 0.01 and dir.Unit or Vector3.new(0, 0, 1)
-	local p = center + dir * (CoreService:GetRadius() + 4)
+	local p = center + dir * H.RouteEndRadius
 	return ground(p.X, p.Z)
 end
 
@@ -190,8 +205,8 @@ function EnemyService:Spawn(enemy, spawnPart, stats)
 		Health = stats.Health, MaxHealth = stats.Health,
 		Damage = stats.Damage, Speed = stats.Speed, AttackRate = enemy.AttackRate,
 		Points = points, Index = 2, Offset = offset, Height = height,
-		Ground = g, Position = g + Vector3.new(0, height, 0), Attacking = false, NextAttack = 0,
-		StopDistance = CoreService:GetRadius() + EnemyModels.Radius(enemy) + 1,
+		Ground = g, Position = g + Vector3.new(0, height, 0), NextAttack = 0,
+		Hunting = false, NextRepath = 0, Direct = (enemy.Flying or (enemy.Abilities and table.find(enemy.Abilities, "Phase"))) and true or false,
 		Bob = rng:NextNumber(0, math.pi * 2),
 		Radius = EnemyModels.Radius(enemy), SlowUntil = 0, SlowFactor = 1, NextScan = 0,
 		Fill = model.PrimaryPart.HealthBar.Back.Fill,
@@ -285,10 +300,11 @@ function EnemyService:Slow(state, factor: number, duration: number)
 	state.SlowUntil = math.max(state.SlowUntil, now + duration)
 end
 
--- Things enemies attack instead of the Core (structures from PlacementService, players from CombatService).
+-- Things enemies attack (structures from PlacementService, players in reach from CombatService).
 -- provider = { Find(state) -> target?, Distance(target, groundPos) -> studs, ClosestPoint(target, groundPos) -> Vector3,
---              Damage(target, amount, state), Alive(target, state) -> boolean }
+--              Damage(target, amount, state), Alive(target, state) -> boolean, SkipFlying = true? }
 -- Providers are asked in the order they were added; the first one that finds a target wins.
+-- SkipFlying providers (structures) are ignored by flyers.
 local providers = {}
 function EnemyService:AddTargetProvider(provider)
 	table.insert(providers, provider)
@@ -296,10 +312,55 @@ end
 
 local function findTarget(state)
 	for _, p in ipairs(providers) do
-		local t = p.Find(state)
-		if t then return t, p end
+		if not (p.SkipFlying and state.Data.Flying) then
+			local t = p.Find(state)
+			if t then return t, p end
+		end
 	end
 	return nil
+end
+
+-- Who the enemies hunt (CombatService): { Nearest(groundPos, maxDist?) -> rootPart?, Alive(rootPart) -> boolean }
+local huntProvider
+function EnemyService:SetHuntProvider(provider)
+	huntProvider = provider
+end
+
+local losParams = RaycastParams.new()
+losParams.FilterType = Enum.RaycastFilterType.Include
+local function hasLineOfSight(from: Vector3, to: Vector3): boolean
+	local placed = workspace:FindFirstChild("Placed")
+	losParams.FilterDescendantsInstances = placed and { workspace.Terrain, placed } or { workspace.Terrain }
+	return workspace:Raycast(from, to - from, losParams) == nil
+end
+
+-- Async path from the enemy to `goal`; until it arrives the enemy keeps its old chase path (or walks straight).
+local pathsInFlight = 0
+local function requestChasePath(s, goal: Vector3)
+	if s.Pathing then return end
+	s.Pathing = true
+	pathsInFlight += 1
+	task.spawn(function()
+		local pts = computeLeg(s.Ground, goal)
+		pathsInFlight -= 1
+		s.Pathing = false
+		if not enemies[s.Model] then return end
+		if pts and #pts >= 2 then
+			local out = {}
+			for i = 2, #pts do out[#out + 1] = ground(pts[i].X, pts[i].Z) end
+			s.Chase, s.ChaseIndex = out, 1
+		else
+			s.Chase = nil -- no path (e.g. walled in): walk straight; structures in the way get attacked
+		end
+	end)
+end
+
+-- Straight move on the ground toward `goal` (x, z). Returns the new ground point and facing.
+local function moveStraight(g: Vector3, goal: Vector3, move: number)
+	local d = flat(goal - g)
+	if d.Magnitude < 0.05 then return g, nil end
+	local ng = g + d.Unit * math.min(move, d.Magnitude)
+	return Vector3.new(ng.X, EnemyService:GroundY(ng.X, ng.Z), ng.Z), d.Unit
 end
 
 function EnemyService:GetEnemies()
@@ -324,20 +385,46 @@ function EnemyService:ClearAll()
 	end
 end
 
+-- Hunting: pick the nearest living player and decide how to reach them (straight or a new path).
+local function reevaluateHunt(s)
+	s.NextRepath = os.clock() + H.RepathSeconds + rng:NextNumber(0, H.RepathJitter)
+	local root = huntProvider and huntProvider.Nearest(s.Ground)
+	s.HuntRoot = root
+	if not root then return end
+	local tp = root.Position
+	if s.Data.Flying or (s.Data.Abilities and table.find(s.Data.Abilities, "Phase")) then
+		s.Direct = true
+	elseif flat(tp - s.Ground).Magnitude <= H.DirectRadius and hasLineOfSight(s.Position, tp) then
+		s.Direct = true
+	else
+		s.Direct = false
+		if pathsInFlight < H.MaxPathsInFlight then
+			requestChasePath(s, ground(tp.X, tp.Z))
+		else
+			s.NextRepath = os.clock() + 0.2 -- busy: try again soon
+		end
+	end
+end
+
 local function step(dt)
 	local now = os.clock()
-	local corePos = CoreService:GetPosition()
+	local budget = H.MaxRepathsPerFrame
 	local parts, cframes = {}, {}
 	for _, s in pairs(enemies) do
 		local g = s.Ground
-		local toCore = flat(corePos - g)
 		local speed = s.Speed * (now < s.SlowUntil and s.SlowFactor or 1)
-		-- structures in the way (or attracting) get attacked first
-		if #providers > 0 and not s.Data.Flying and not s.Attacking then
-			if s.Target and not s.TP.Alive(s.Target, s) then s.Target = nil end
-			if not s.Target and now >= s.NextScan then
-				s.NextScan = now + 0.25
-				s.Target, s.TP = findTarget(s)
+		-- structures in the way (or attracting) and players in reach get attacked
+		if s.Target and not s.TP.Alive(s.Target, s) then s.Target = nil end
+		if now >= s.NextScan then
+			s.NextScan = now + 0.25
+			if #providers > 0 then
+				local t, tp = findTarget(s)
+				if t then s.Target, s.TP = t, tp end
+			end
+			-- leave the gate route once a player is close
+			if not s.Hunting and huntProvider and huntProvider.Nearest(g, H.ChaseRadius) then
+				s.Hunting = true
+				s.NextRepath = 0
 			end
 		end
 		local busy = false
@@ -362,9 +449,11 @@ local function step(dt)
 				end
 			end
 		end
-		if not s.Attacking and not busy then
-			if toCore.Magnitude <= s.StopDistance or s.Index > #s.Points then
-				s.Attacking = true
+		if not busy and not s.Hunting then
+			-- walking in from the gate along the cached route
+			if s.Index > #s.Points then
+				s.Hunting = true
+				s.NextRepath = 0
 			else
 				local target = s.Points[s.Index] + s.Offset
 				local delta = target - g
@@ -379,14 +468,38 @@ local function step(dt)
 				if fd.Magnitude > 0.05 then s.Facing = fd.Unit end
 			end
 		end
-		if s.Attacking and not busy then
-			if toCore.Magnitude > 0.001 then s.Facing = toCore.Unit end
-			if now >= s.NextAttack and CoreService:IsAlive() then
-				s.NextAttack = now + 1 / s.AttackRate
-				CoreService:Damage(s.Damage)
+		if not busy and s.Hunting then
+			if s.HuntRoot and not (huntProvider and huntProvider.Alive(s.HuntRoot)) then
+				s.HuntRoot = nil
+				s.Chase = nil
+				s.NextRepath = 0 -- target died: pick the next nearest living player
+			end
+			if now >= s.NextRepath and budget > 0 then
+				budget -= 1
+				reevaluateHunt(s)
+			end
+			local root = s.HuntRoot
+			if root then
+				local move = speed * dt
+				local chasePt = s.Chase and s.Chase[s.ChaseIndex]
+				if s.Direct or not chasePt then
+					local face
+					g, face = moveStraight(g, root.Position, move)
+					if face then s.Facing = face end
+				else
+					local delta = chasePt - g
+					if delta.Magnitude <= move then
+						g = chasePt
+						s.ChaseIndex += 1
+					else
+						g += delta.Unit * move
+					end
+					local fd = flat(delta)
+					if fd.Magnitude > 0.05 then s.Facing = fd.Unit end
+				end
 			end
 		end
-		s.Bob += dt * ((s.Attacking or busy) and 10 or 8)
+		s.Bob += dt * (busy and 10 or 8)
 		local bobY = s.Data.Flying and math.sin(s.Bob * 0.4) * 0.8 or math.abs(math.sin(s.Bob)) * 0.4 * s.Data.Size
 		s.Ground = g
 		s.Position = g + Vector3.new(0, s.Height, 0)

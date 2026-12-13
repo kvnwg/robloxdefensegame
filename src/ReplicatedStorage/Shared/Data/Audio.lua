@@ -91,7 +91,7 @@ Audio.Sfx = {
 	Explosion    = { Id = id(138533090376585), Volume = 0.55, Pitch = 0.07, Gap = 0.12 },    -- Explosion Blast Impact Boom
 	EnemyHit     = { Id = id(9113225986), Volume = 0.3, Pitch = 0.1, Gap = 0.09 },           -- Axe Impact Giant Thuddy Hits On Wood Floor 5 (PSE)
 	EnemyDeath   = { Id = id(9125640290), Volume = 0.35, Pitch = 0.08, Gap = 0.1 },          -- Magic Poofs Short Breathy Bursts (PSE)
-	CoreHit      = { Id = id(130233922989465), Volume = 0.5, Pitch = 0.05, Gap = 0.4 },      -- StackyAssets RN - Crystal Hit1
+	PlayerHurt   = { Id = id(130233922989465), Volume = 0.5, Pitch = 0.05, Gap = 0.4 },      -- StackyAssets RN - Crystal Hit1
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
@@ -141,7 +141,7 @@ Audio.Ambience = {
 	Blizzard  = { Id = id(71284123166666), Volume = 0.4 },   -- Blizzard Outdoor SFX (loopable)
 	Swamp     = { Id = id(9112810704), Volume = 0.45 },      -- Jungle Night 2 (PSE, loop)
 	Lava      = { Id = id(9112823563), Volume = 0.3 },       -- Lava Rumble 2 (PSE, loop)
-	CoreAlarm = { Id = id(125544832652645), Volume = 0.55 }, -- heartbeat sfx (looped while the Core is below CoreAlarmAt)
+	LowHealthAlarm = { Id = id(125544832652645), Volume = 0.55 }, -- heartbeat sfx (looped while your health is below LowHealthAlarmAt)
 }
 
 Audio.Weather = {
@@ -300,7 +300,7 @@ Audio.MaxSfxDistance = 220   -- 3D sounds farther than this from the camera are 
 Audio.Max3D = 12             -- at most this many 3D one-shots at the same time
 Audio.Pool3D = 4             -- AudioPlayers per 3D sound name
 Audio.Pool2D = 3             -- AudioPlayers per 2D sound name
-Audio.CoreAlarmAt = 0.25     -- Core health fraction that starts the heartbeat loop during a wave
+Audio.LowHealthAlarmAt = 0.25 -- your health fraction that starts the heartbeat loop during a run
 -- Volume settings (0..1). The fader level is Volume / Default, so the defaults sound like the mix above.
 Audio.DefaultVolume = { Music = 0.5, Sfx = 0.7 }
 

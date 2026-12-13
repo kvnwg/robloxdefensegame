@@ -41,7 +41,7 @@ local STAT_TIPS = {
 	Damage = "Damage per hit", FireRate = "Shots per second", Range = "Targeting range (studs)",
 	Blast = "Explosion radius (studs)", Splash = "Splash damage radius", Chains = "Lightning jumps to this many enemies",
 	Slow = "Slows enemies it hits", Regen = "Health regenerated per second",
-	Attract = "Enemies within this radius attack it instead of the Core", Kills = "Enemies this turret has killed",
+	Attract = "Enemies within this radius attack it instead of you", Kills = "Enemies this turret has killed",
 }
 
 local function fmt(n)

@@ -1,5 +1,6 @@
 -- RunManager: the run state machine. Idle -> Intermission <-> Wave -> GameOver / Cleared.
--- Spawns each wave (boss every 10 waves), tracks the Core, handles run requests and
+-- Spawns each wave (boss every 10 waves), ends the run when every player is dead at once (D7: no
+-- Core; Second Wind / banked or bought revives bring the players back), handles run requests and
 -- the Studio-only debug commands. All state is mirrored on ReplicatedStorage.RunState.
 
 local Players = game:GetService("Players")
@@ -12,15 +13,16 @@ local Worlds = require(Data:WaitForChild("Worlds"))
 local Enemies = require(Data:WaitForChild("Enemies"))
 local WaveMath = require(RS.Shared.Util:WaitForChild("WaveMath"))
 
-local CoreService = require(script.Parent.CoreService)
+local CombatService = require(script.Parent.CombatService)
 local EnemyService = require(script.Parent.EnemyService)
 local DayNightService = require(script.Parent.DayNightService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
 local PlacementService = require(script.Parent.PlacementService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local AugmentService = require(script.Parent.AugmentService)
-local coreRevivesUsed = 0
+local secondWindsUsed = 0 -- Second Wind augment uses this run
 local reviveUsed = false -- purchased revive, once per run
+local defeatPending = false -- every player is dead; deciding between revive and GameOver
 local partySize = 1      -- size of the party that started this run server (set by PartyService)
 local runLeader = nil    -- UserId of the party leader (only they may restart)
 local DataService = require(script.Parent.DataService)
@@ -118,6 +120,8 @@ end
 
 local function endRun(state)
 	runId += 1
+	defeatPending = false
+	CombatService:SetHold(false)
 	DayNightService:Stop()
 	require(script.Parent.WeatherService):Stop()
 	set("State", state)
@@ -198,7 +202,6 @@ function RunManager:StartRun(opts)
 	EnemyService:ClearAll()
 	PlacementService:ClearAll()
 	require(script.Parent.MapService):Load(world)
-	CoreService:Reset(world.CoreHealth)
 	placeCoopShop()
 	DayNightService:Start(world)
 	require(script.Parent.WeatherService):Start(world)
@@ -210,8 +213,9 @@ function RunManager:StartRun(opts)
 	PlacementService:ClearAll()
 	AugmentService:Reset()
 	require(script.Parent.RunUpgradeService):Reset()
-	coreRevivesUsed = 0
+	secondWindsUsed = 0
 	reviveUsed = false
+	defeatPending = false
 	set("ReviveOfferUntil", 0)
 	set("AugmentPick", false)
 	RunPlayerService:ResetAll()
@@ -221,6 +225,7 @@ function RunManager:StartRun(opts)
 		set("Wave", wave)
 	end
 	ProgressionService:RunStarted(wave)
+	CombatService:ResetRun() -- everyone alive at full health
 	EnemyService:PrecomputePaths() -- yields ~1-2 s; players can already roll
 	print(("[RunManager] Run started: %s, %d player(s)"):format(world.Name, playerCount))
 	starting = false
@@ -230,6 +235,8 @@ end
 -- Ends the run without a result (back to the lobby in Studio in-place runs).
 function RunManager:StopToIdle()
 	runId += 1
+	defeatPending = false
+	CombatService:SetHold(false)
 	DayNightService:Stop()
 	require(script.Parent.WeatherService):Stop()
 	EnemyService:ClearAll()
@@ -259,8 +266,9 @@ local DEBUG = {
 		local every = world.Waves.BossEvery
 		skipWaves((math.floor(wave / every) + 1) * every - wave)
 	end,
-	DamageCore = function(fraction)
-		CoreService:Damage((RunState:GetAttribute("CoreMaxHealth") or 0) * math.clamp(tonumber(fraction) or 0.25, 0, 1))
+	-- hurts every living player by a fraction of max health (1 = kill)
+	HurtPlayers = function(fraction)
+		CombatService:HurtAll(math.clamp(tonumber(fraction) or 0.25, 0, 1))
 	end,
 	ToggleNight = function() DayNightService:Toggle() end,
 	LuckBoost = function(mult)
@@ -344,33 +352,40 @@ function RunManager:Init()
 	set("IsStudio", IS_STUDIO)
 	set("State", "Idle")
 
-	CoreService.Destroyed.Event:Connect(function()
-		-- Second Wind augment: the Core fully restores once per run
+	-- Every player dead at the same time (D7): Second Wind, then a revive (banked or bought in the
+	-- offer window), else GameOver. Respawns are held while this is decided.
+	CombatService.AllDead.Event:Connect(function()
+		local state = RunState:GetAttribute("State")
+		if defeatPending or (state ~= "Wave" and state ~= "Intermission") then return end
+		defeatPending = true
+		CombatService:SetHold(true)
+		local id = runId
 		local revive = AugmentService:AnyHas("CoreRevive")
-		if revive and coreRevivesUsed < (revive.Params.Uses or 1) then
-			coreRevivesUsed += 1
-			CoreService:Reset(world.CoreHealth)
-			CoreService:SetMaxMult(1 + require(script.Parent.RunUpgradeService):Value("CoreHealth"))
-			Announce:FireAllClients("CoreRevive", { Wave = wave })
+		if revive and secondWindsUsed < (revive.Params.Uses or 1) then
+			secondWindsUsed += 1
+			defeatPending = false
+			CombatService:ReviveAll()
+			Announce:FireAllClients("SecondWind", { Wave = wave })
 			return
 		end
-		-- Revive (developer product): use a banked revive, or offer one for a few seconds
 		if reviveUsed then endRun("GameOver") return end
 		local Monetization = require(RS.Shared.Data.Monetization)
 		local MonetizationService = require(script.Parent.MonetizationService)
-		local id = runId
+		local function tryRevive()
+			local ok, who = MonetizationService:ConsumeRevive()
+			if not ok then return false end
+			reviveUsed = true
+			defeatPending = false
+			set("ReviveOfferUntil", 0)
+			CombatService:ReviveAll()
+			Announce:FireAllClients("Revived", { By = who and who.DisplayName or "" })
+			return true
+		end
+		if tryRevive() then return end -- a banked revive is used right away
 		set("ReviveOfferUntil", now() + Monetization.ReviveOfferSeconds)
 		Announce:FireAllClients("ReviveOffer", { Seconds = Monetization.ReviveOfferSeconds })
 		while now() < RunState:GetAttribute("ReviveOfferUntil") and current(id) do
-			local ok, who = MonetizationService:ConsumeRevive()
-			if ok then
-				reviveUsed = true
-				set("ReviveOfferUntil", 0)
-				CoreService:Reset(world.CoreHealth)
-				CoreService:SetMaxMult(1 + require(script.Parent.RunUpgradeService):Value("CoreHealth"))
-				Announce:FireAllClients("Revived", { By = who and who.DisplayName or "" })
-				return
-			end
+			if tryRevive() then return end
 			task.wait(0.25)
 		end
 		set("ReviveOfferUntil", 0)

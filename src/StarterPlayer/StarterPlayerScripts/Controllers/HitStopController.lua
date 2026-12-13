@@ -331,7 +331,7 @@ local function onEnemyRemoved(model)
 	end
 	local h = model:GetAttribute("Health")
 	if type(h) ~= "number" or h > 0 then
-		return -- streamed out, reached the Core or the run was cleared: not a kill
+		return -- streamed out or the run was cleared: not a kill
 	end
 	local root = model:FindFirstChild("Root")
 	if not root or not root:IsA("BasePart") then

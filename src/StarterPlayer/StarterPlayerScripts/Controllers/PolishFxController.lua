@@ -5,15 +5,12 @@
 --  * "+N" pop above the latest nearby kill when your Coins go up; the coins fly from the kill into the
 --    Coin counter on screen (CoinFlyController, Luxury pass 3). The old 3D burst to the camera
 --    (coinBurst) is only a fallback when the counter is hidden.
---  * Core hit: Core neon parts flash red and a red screen-edge vignette pulses, scaled by the damage;
---    camera shake when you stand near the Core.
+--  * You get hit: a red screen-edge vignette pulses, scaled by the damage (D7: enemies hunt players).
 --  * Boss: ground shockwave at the boss when it spawns (Announce "BossSpawn"), camera shake on its
 --    footsteps when it walks near you.
 --  * Dust puff when a turret or structure is placed.
---  * Core gem slow spin + bob.
---  * Core drama (Fx.CoreCracks / Fx.CoreLow): glowing cracks appear on the Core's octagon tiers at
---    75 / 50 / 25 % health, the gem and runes dim per stage, at 25 % the cracks pulse and smoke and a
---    persistent red screen-edge pulse runs (the CoreAlarm heartbeat loop is in AudioController).
+--  * Low health (Fx.LowHealth): below Threshold of your max health a persistent red screen-edge
+--    pulse runs (the LowHealthAlarm heartbeat loop is in AudioController).
 --  * Animations run on HitStopController's visual clock (they slow during a hit-stop).
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -300,207 +297,6 @@ local function updateBossStomps(dt)
 	end
 end
 
------------------------------------------------------------------- core gem + core hit
-local gem, gemBase
-local coreModel
-local coreNeon = {} -- part -> original color
-local coreDim = 0   -- 0..1 how much the Core's neon parts are darkened (crack stage)
-
-local function dimmed(color)
-	return coreDim > 0 and color:Lerp(Fx.CoreCracks.DimColor, coreDim) or color
-end
-
------------------------------------------------------------------- core cracks
-local cracks = {}     -- { { parts } } in reveal order
-local crackStage = -1
-local crackSmoke      -- ParticleEmitter (low health)
-local crackPulse = false
-
-local function clearCracks()
-	for _, c in ipairs(cracks) do
-		for _, p in ipairs(c) do
-			p:Destroy()
-		end
-	end
-	table.clear(cracks)
-	if crackSmoke then
-		crackSmoke.Parent:Destroy()
-		crackSmoke = nil
-	end
-	crackStage = -1
-end
-
--- Faces of the Core's octagon tiers (BaseA/BaseB/BaseC are 4 rotated slabs each: both ends of the
--- long axis are faces).
-local function coreFaces(core)
-	local faces = {}
-	for _, p in ipairs(core:GetChildren()) do
-		if p:IsA("BasePart") and (p.Name == "BaseA" or p.Name == "BaseB" or p.Name == "BaseC") then
-			local cf, s = p.CFrame, p.Size
-			local axis, len, w
-			if s.X >= s.Z then
-				axis, len, w = cf.RightVector, s.X, s.Z
-			else
-				axis, len, w = cf.LookVector, s.Z, s.X
-			end
-			for _, sign in ipairs({ 1, -1 }) do
-				local n = axis * sign
-				table.insert(faces, {
-					Center = cf.Position + n * (len / 2), Normal = n, Up = cf.UpVector,
-					Tangent = cf.UpVector:Cross(n), W = w, H = s.Y,
-				})
-			end
-		end
-	end
-	return faces
-end
-
-local function buildCracks(core)
-	clearCracks()
-	if not core then
-		return
-	end
-	local cfg = Fx.CoreCracks
-	local faces = coreFaces(core)
-	if #faces == 0 then
-		return
-	end
-	local total = 0
-	for _, st in ipairs(cfg.Stages) do
-		total = math.max(total, st.Count)
-	end
-	local rng = Random.new(cfg.Seed or 7)
-	local used = {}
-	for _ = 1, total do
-		-- spread cracks over different faces first
-		local fi = rng:NextInteger(1, #faces)
-		for _ = 1, 6 do
-			if not used[fi] then break end
-			fi = rng:NextInteger(1, #faces)
-		end
-		used[fi] = true
-		local f = faces[fi]
-		local segs = rng:NextInteger(cfg.Segments[1], cfg.Segments[2])
-		local fromTop = rng:NextNumber() < 0.5
-		local u = rng:NextNumber(-0.35, 0.35) * f.W
-		local v = (fromTop and 0.5 or -0.5) * f.H
-		local dv = (fromTop and -1 or 1) * f.H / segs * rng:NextNumber(0.7, 0.95)
-		local list = {}
-		local function at(uu, vv)
-			return f.Center + f.Tangent * uu + f.Up * vv + f.Normal * (cfg.Depth / 2 + 0.02)
-		end
-		local a = at(u, v)
-		for _ = 1, segs do
-			u = math.clamp(u + rng:NextNumber(-0.22, 0.22) * f.W, -0.46 * f.W, 0.46 * f.W)
-			v += dv
-			local b = at(u, v)
-			local len = (b - a).Magnitude
-			if len > 0.05 then
-				local p = Instance.new("Part")
-				p.Name = "CoreCrack"
-				p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-				p.Material = Enum.Material.Neon
-				p.Color = cfg.Color
-				p.Transparency = 1
-				p.Size = Vector3.new(cfg.Width, cfg.Depth, len + cfg.Width * 0.5)
-				p.CFrame = CFrame.lookAt((a + b) / 2, b, f.Normal)
-				p.Parent = getFolder()
-				table.insert(list, p)
-			end
-			a = b
-		end
-		table.insert(cracks, list)
-	end
-	if cfg.Smoke then
-		local holder = Instance.new("Part")
-		holder.Name = "CoreSmoke"
-		holder.Anchored, holder.CanCollide, holder.CanQuery, holder.CanTouch = true, false, false, false
-		holder.Transparency = 1
-		holder.Size = Vector3.new(8, 1, 8)
-		holder.CFrame = CFrame.new(core:GetPivot().Position + Vector3.new(0, 1, 0))
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = SMOKE
-		e.Color = ColorSequence.new(Color3.fromRGB(60, 55, 60), Color3.fromRGB(30, 28, 32))
-		e.Lifetime = NumberRange.new(1.2, 2)
-		e.Rate = 6
-		e.Speed = NumberRange.new(2, 4)
-		e.SpreadAngle = Vector2.new(25, 25)
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 4) })
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
-		e.Enabled = false
-		e.Parent = holder
-		holder.Parent = getFolder()
-		crackSmoke = e
-	end
-end
-
--- stage 0 = healthy, 1..#Stages
-local function setCrackStage(frac)
-	local cfg = Fx.CoreCracks
-	local stage, count = 0, 0
-	for i, st in ipairs(cfg.Stages) do
-		if frac <= st.At then
-			stage, count = i, st.Count
-		end
-	end
-	crackPulse = frac <= cfg.PulseBelow and frac > 0 or (frac <= 0 and stage > 0)
-	if crackSmoke then
-		crackSmoke.Enabled = crackPulse
-	end
-	if stage == crackStage then
-		return
-	end
-	local grew = stage > crackStage
-	crackStage = stage
-	for i, c in ipairs(cracks) do
-		local show = i <= count
-		for _, p in ipairs(c) do
-			p.Transparency = show and 0 or 1
-			p.Color = cfg.Color
-		end
-	end
-	coreDim = cfg.GemDim[stage + 1] or cfg.GemDim[#cfg.GemDim] or 0
-	for part, orig in pairs(coreNeon) do
-		if part.Parent then
-			part.Color = dimmed(orig)
-		end
-	end
-	if grew and stage > 0 and coreModel and near(coreModel:GetPivot().Position, 200) then
-		-- a crack opening: a little debris puff and a jolt
-		puff(coreModel:GetPivot().Position + Vector3.new(0, 2, 0), Color3.fromRGB(120, 110, 120), 14, 2, 10)
-		CameraShake.ShakeAt(coreModel:GetPivot().Position, 0.4, 0.25, 90)
-	end
-end
-
-local function findCore()
-	local map = workspace:FindFirstChild("Map")
-	local core = map and map:FindFirstChild("Core")
-	if core ~= coreModel then
-		coreModel = core
-		table.clear(coreNeon)
-		if core then
-			for _, d in ipairs(core:GetDescendants()) do
-				if d:IsA("BasePart") and d.Material == Enum.Material.Neon then
-					coreNeon[d] = d.Color
-				end
-			end
-		end
-		local ok, err = pcall(buildCracks, core)
-		if not ok then
-			warn("[PolishFxController] cracks: " .. tostring(err))
-		end
-		coreDim = 0
-	end
-	local g = core and core:FindFirstChild("Gem")
-	if g and g:IsA("BasePart") then
-		if g ~= gem then
-			gem, gemBase = g, g.CFrame
-		end
-	else
-		gem = nil
-	end
-end
-
 local vignette -- { frames }
 local function buildVignette()
 	local gui = Instance.new("ScreenGui")
@@ -509,7 +305,7 @@ local function buildVignette()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 4
 	gui.Parent = player:WaitForChild("PlayerGui")
-	local color = Fx.CoreHit.VignetteColor
+	local color = Fx.PlayerHit.VignetteColor
 	local frames = {}
 	-- side, size, position, gradient rotation (gradient goes opaque at the screen edge)
 	local sides = {
@@ -537,27 +333,16 @@ local function buildVignette()
 	vignette = frames
 end
 
-local hitLevel = 0 -- red edge strength from Core hits, decays over VignetteTime
-local lastCoreHit = 0
-local function onCoreHit(frac)
-	local c = Fx.CoreHit
+local hitLevel = 0 -- red edge strength from your hits, decays over VignetteTime
+local lastHit = 0
+local function onPlayerHit(frac)
+	local c = Fx.PlayerHit
 	local now = os.clock()
-	if now - lastCoreHit < c.MinGap then
+	if now - lastHit < c.MinGap then
 		return
 	end
-	lastCoreHit = now
+	lastHit = now
 	local strength = math.clamp(c.VignetteMin + (1 - c.VignetteMin) * frac / c.VignetteFull, 0, 1)
-	-- Core flash (only if close enough to see it)
-	if coreModel and coreModel.Parent and near(coreModel:GetPivot().Position, 300) then
-		local info = TweenInfo.new(c.FlashTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		for part, orig in pairs(coreNeon) do
-			if part.Parent then
-				part.Color = c.FlashColor
-				TweenService:Create(part, info, { Color = dimmed(orig) }):Play()
-			end
-		end
-		CameraShake.ShakeAt(coreModel:GetPivot().Position, c.ShakeIntensity * (0.5 + strength), c.ShakeDuration, c.ShakeRadius)
-	end
 	hitLevel = math.max(hitLevel, strength * 0.85)
 end
 
@@ -567,9 +352,9 @@ local function updateVignette(dt, frac, inRun)
 	if not vignette then
 		return
 	end
-	hitLevel = math.max(0, hitLevel - dt * 0.85 / Fx.CoreHit.VignetteTime)
+	hitLevel = math.max(0, hitLevel - dt * 0.85 / Fx.PlayerHit.VignetteTime)
 	local low = 0
-	local cfg = Fx.CoreLow
+	local cfg = Fx.LowHealth
 	if inRun and frac > 0 and frac < cfg.Threshold then
 		local beat = math.sin(os.clock() * cfg.Speed)
 		beat = beat > 0 and beat ^ 3 or 0 -- sharp heartbeat-like peaks
@@ -619,19 +404,42 @@ function PolishFxController:Start()
 		end
 	end)
 
-	-- Core hits
+	-- Your hits (red edge) and low health
 	task.spawn(buildVignette)
 	local runState = RS:WaitForChild("RunState")
-	local lastHealth = runState:GetAttribute("CoreHealth") or 0
-	runState:GetAttributeChangedSignal("CoreHealth"):Connect(function()
-		local h = runState:GetAttribute("CoreHealth") or 0
-		local max = tonumber(runState:GetAttribute("CoreMaxHealth")) or 0
-		local drop = lastHealth - h
-		lastHealth = h
-		if drop > 0 and max > 0 and runState:GetAttribute("State") ~= "Idle" then
-			onCoreHit(drop / max)
+	local healthFrac, inRun = 1, false
+	local function refreshRunState()
+		local st = runState:GetAttribute("State")
+		inRun = st == "Wave" or st == "Intermission"
+	end
+	runState:GetAttributeChangedSignal("State"):Connect(refreshRunState)
+	refreshRunState()
+	local function watchHumanoid(ch)
+		local hum = ch:WaitForChild("Humanoid", 10)
+		if not hum then
+			return
 		end
+		local last = hum.Health
+		healthFrac = hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1
+		hum.HealthChanged:Connect(function(h)
+			local max = hum.MaxHealth
+			if max > 0 then
+				local drop = last - h
+				if drop > 0 and inRun then
+					onPlayerHit(drop / max)
+				end
+				healthFrac = math.clamp(h / max, 0, 1)
+			end
+			last = h
+		end)
+	end
+	player.CharacterAdded:Connect(function(ch)
+		healthFrac = 1
+		task.spawn(watchHumanoid, ch)
 	end)
+	if player.Character then
+		task.spawn(watchHumanoid, player.Character)
+	end
 
 	-- Boss entrance shockwave
 	RS:WaitForChild("Remotes"):WaitForChild("Announce").OnClientEvent:Connect(function(kind)
@@ -669,50 +477,9 @@ function PolishFxController:Start()
 		end)
 	end)
 
-	-- Core health fraction for cracks and the low-health pulse
-	local coreFrac, inRun = 1, false
-	local function refreshCoreState()
-		local st = runState:GetAttribute("State")
-		local h = tonumber(runState:GetAttribute("CoreHealth")) or 0
-		local max = tonumber(runState:GetAttribute("CoreMaxHealth")) or 0
-		inRun = st ~= nil and st ~= "Idle" and max > 0
-		coreFrac = inRun and math.clamp(h / max, 0, 1) or 1
-		setCrackStage(coreFrac)
-	end
-	runState:GetAttributeChangedSignal("CoreHealth"):Connect(refreshCoreState)
-	runState:GetAttributeChangedSignal("CoreMaxHealth"):Connect(refreshCoreState)
-	runState:GetAttributeChangedSignal("State"):Connect(refreshCoreState)
-
-	-- Per-frame: Core gem spin + bob, boss stomps, cracks pulse, red edge, animations
-	local coreAcc = 2
+	-- Per-frame: boss stomps, red edge
 	RunService.Heartbeat:Connect(function(dt)
-		coreAcc += dt
-		if coreAcc >= 2 then
-			coreAcc = 0
-			local before = coreModel
-			findCore()
-			if coreModel ~= before then
-				refreshCoreState()
-			end
-		end
-		updateVignette(dt, coreFrac, inRun and runState:GetAttribute("State") ~= "GameOver")
-		if crackPulse and #cracks > 0 and coreModel and near(coreModel:GetPivot().Position, 250) then
-			local a = (math.sin(os.clock() * Fx.CoreLow.Speed) + 1) / 2
-			local col = Fx.CoreCracks.Color:Lerp(Color3.fromRGB(255, 235, 150), a)
-			for i = 1, math.min(#cracks, Fx.CoreCracks.Stages[#Fx.CoreCracks.Stages].Count) do
-				for _, p in ipairs(cracks[i]) do
-					if p.Transparency < 1 then
-						p.Color = col
-					end
-				end
-			end
-		end
-		if gem and gem.Parent and near(gem.Position, 300) then
-			local t = os.clock()
-			-- spin about the world Y axis, keeping the gem's own tilt
-			gem.CFrame = CFrame.new(gemBase.Position + Vector3.new(0, math.sin(t * 1.5) * 0.3, 0))
-				* CFrame.Angles(0, (t * 0.6) % (math.pi * 2), 0) * gemBase.Rotation
-		end
+		updateVignette(dt, healthFrac, inRun)
 		updateBossStomps(dt)
 	end)
 	RunService.RenderStepped:Connect(function()

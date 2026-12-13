@@ -45,7 +45,7 @@ local DEFS = {
 		Tip = "Item Index: everything you have rolled. Complete sections for Luck boosts" },
 	{ Name = "Dice", Text = "Dice", Module = "DicePanel", Icon = "Dice", Tip = "Dice Shop: buy and equip dice for more Luck" },
 	{ Name = "Upgrades", Text = "Upgrade", Module = "UpgradesPanel", Icon = "Upgrades",
-		Tip = "Upgrade tree: permanent Luck, Cash, damage, Core health, speed and more" },
+		Tip = "Upgrade tree: permanent Luck, Cash, damage, health, speed and more" },
 	{ Name = "Quests", Text = "Quests", Module = "QuestsPanel", Icon = "Trophy", Dot = "ProgressClaimable",
 		Tip = "Quests, achievements, titles and roll skins" },
 	{ Name = "Spin", Text = "Spin", Module = "SpinPanel", Icon = "Spin", Dot = spinReady, Tip = "Lucky Spin: one free spin every day" },

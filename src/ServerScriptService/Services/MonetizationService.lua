@@ -77,7 +77,7 @@ local function grant(player, key)
 	return true
 end
 
--- Revive tokens: RunManager calls this when the Core falls. Returns true if a revive was used.
+-- Revive tokens: RunManager calls this when every player is dead (D7). Returns true if a revive was used.
 function MonetizationService:ConsumeRevive()
 	for _, p in ipairs(Players:GetPlayers()) do
 		local d = DataService:GetData(p)

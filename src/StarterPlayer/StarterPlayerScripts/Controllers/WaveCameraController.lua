@@ -273,9 +273,9 @@ function WaveCameraController.Begin(payload): number
 	local cam = workspace.CurrentCamera
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 
-	-- centre of the map (the Core if present) and the gate radius
+	-- centre of the map (the plaza if present) and the gate radius
 	local map = workspace:FindFirstChild("Map")
-	local core = map and map:FindFirstChild("Core")
+	local core = map and map:FindFirstChild("Plaza")
 	local center
 	if core and core:IsA("Model") then
 		center = core:GetPivot().Position
