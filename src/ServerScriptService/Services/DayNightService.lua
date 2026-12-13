@@ -50,7 +50,7 @@ function DayNightService:Start(world)
 	phase = 0.1 -- start in the morning
 	running = settings ~= nil
 	if not settings then
-		Lighting.ClockTime = 14
+		Lighting.ClockTime = (world.Mechanics and world.Mechanics.ClockTime) or world.ClockTime or 14
 		setNight(false)
 	end
 end

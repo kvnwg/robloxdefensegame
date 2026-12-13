@@ -98,7 +98,7 @@ end
 local function tickTurrets(now)
 	for obj, t in pairs(turrets) do
 		if now >= t.NextFire then
-			local range = obj.Stats.Range or 30
+			local range = (obj.Stats.Range or 30) * require(script.Parent.WeatherService):TurretRangeMult(t.Pos)
 			local syn = AugmentService:Has(obj.Owner, "TurretRangePerNeighbor")
 			if syn then
 				local n = 0

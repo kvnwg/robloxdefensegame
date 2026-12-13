@@ -80,4 +80,57 @@ return {
 		ProjectileSpeed = 200,
 		Splash = 25,
 	},
+	-- World-exclusive weapons (worlds 2-8)
+	{
+		Id = "DuneScimitar", Name = "Dune Scimitar", Category = "Weapon", Chance = 2200, World = 2,
+		Description = "A curved blade that whips up sand with every slash.",
+		Color = Color3.fromRGB(235, 200, 120),
+		Kind = "Melee", Stats = { Damage = 410, AttackRate = 1.8, Range = 7 },
+		Knockback = 2,
+	},
+	{
+		Id = "IcicleJavelin", Name = "Icicle Javelin", Category = "Weapon", Chance = 85000, World = 3,
+		Description = "Throwable ice spears that fly far and true.",
+		Color = Color3.fromRGB(180, 230, 255),
+		Kind = "Ranged", Stats = { Damage = 2100, AttackRate = 1.1, Range = 80 },
+		ProjectileSpeed = 140,
+	},
+	{
+		Id = "MireMace", Name = "Mire Mace", Category = "Weapon", Chance = 30000, World = 4,
+		Description = "A mud-caked mace that slams enemies back.",
+		Color = Color3.fromRGB(110, 100, 60),
+		Kind = "Melee", Stats = { Damage = 1300, AttackRate = 1, Range = 8 },
+		Knockback = 6,
+	},
+	{
+		Id = "CinderCannon", Name = "Cinder Cannon", Category = "Weapon", Chance = 120000000, World = 5,
+		Description = "A hand cannon that launches glowing cinders.",
+		Color = Color3.fromRGB(255, 120, 40),
+		Kind = "Ranged", Stats = { Damage = 56000, AttackRate = 0.7, Range = 100 },
+		ProjectileSpeed = 160,
+		Splash = 12,
+	},
+	{
+		Id = "TridentOfTides", Name = "Trident of Tides", Category = "Weapon", Chance = 80000000000, World = 6,
+		Description = "Sweeps a wave of water through whole crowds.",
+		Color = Color3.fromRGB(60, 170, 220),
+		Kind = "Melee", Stats = { Damage = 1000000, AttackRate = 1.2, Range = 9 },
+		Cleave = true,
+	},
+	{
+		Id = "Wraithbow", Name = "Wraithbow", Category = "Weapon", Chance = 40000000000000, World = 7,
+		Description = "A spectral bow with arrows that fly nearly forever.",
+		Color = Color3.fromRGB(170, 140, 255),
+		Kind = "Ranged", Stats = { Damage = 17000000, AttackRate = 1.5, Range = 110 },
+		ProjectileSpeed = 260,
+	},
+	{
+		Id = "StormcallerStaff", Name = "Stormcaller Staff", Category = "Weapon", Chance = 3e+18, World = 8,
+		Description = "Calls lightning bolts down on the battlefield.",
+		Color = Color3.fromRGB(140, 170, 255),
+		Kind = "Ranged", Stats = { Damage = 2700000000, AttackRate = 1, Range = 120 },
+		ProjectileSpeed = 320,
+		Splash = 15,
+	},
+
 }

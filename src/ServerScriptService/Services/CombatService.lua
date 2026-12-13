@@ -107,7 +107,7 @@ function CombatService:Init()
 			local now = os.clock()
 			for _, p in ipairs(Players:GetPlayers()) do
 				local hum = humanoidOf(p)
-				if hum and hum.Health < hum.MaxHealth and now - (lastHit[p] or 0) >= C.RegenDelaySeconds then
+				if hum and hum.Health < hum.MaxHealth and now - (lastHit[p] or 0) >= C.RegenDelaySeconds and now - (p:GetAttribute("EnvHurtAt") or 0) >= C.RegenDelaySeconds then
 					hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * C.RegenPerSecond)
 				end
 			end

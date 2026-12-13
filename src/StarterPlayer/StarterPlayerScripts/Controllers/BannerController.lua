@@ -58,6 +58,18 @@ function BannerController:Start()
 			else
 				show("Wave " .. tostring(payload.Wave), YELLOW, false)
 			end
+		elseif kind == "Weather" then
+			local WEATHER_TEXT = {
+				Sandstorm = { "SANDSTORM! Turret range reduced", Color3.fromRGB(240, 200, 120) },
+				Blizzard = { "BLIZZARD! Get inside a room to stay warm", Color3.fromRGB(200, 230, 255) },
+				PoisonFog = { "POISON FOG! Take shelter", Color3.fromRGB(160, 230, 110) },
+				Eruption = { "ERUPTION! Lava rocks incoming", Color3.fromRGB(255, 120, 60) },
+				Tide = { "HIGH TIDE! Low ground floods", Color3.fromRGB(110, 190, 255) },
+				Wind = { "WIND GUST!", Color3.fromRGB(220, 235, 255) },
+				Meteors = { "METEOR SHOWER!", Color3.fromRGB(255, 160, 90) },
+			}
+			local w = WEATHER_TEXT[payload.Name]
+			if w then show(payload.Text or w[1], w[2], true) end
 		elseif kind == "CoreRevive" then
 			show("SECOND WIND! The Core is restored", Color3.fromRGB(120, 230, 110), true)
 		elseif kind == "Night" then

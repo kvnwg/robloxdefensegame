@@ -117,6 +117,7 @@ end
 local function endRun(state)
 	runId += 1
 	DayNightService:Stop()
+	require(script.Parent.WeatherService):Stop()
 	set("State", state)
 	set("NextWaveAt", 0)
 	Announce:FireAllClients(state, { Wave = wave })
@@ -191,9 +192,12 @@ function RunManager:StartRun(opts)
 		if ok then world = wanted end
 	end
 	EnemyService:ClearAll()
+	PlacementService:ClearAll()
+	require(script.Parent.MapService):Load(world)
 	CoreService:Reset(world.CoreHealth)
 	placeCoopShop()
 	DayNightService:Start(world)
+	require(script.Parent.WeatherService):Start(world)
 	set("WorldName", world.Name)
 	set("WorldOrder", world.Order)
 	set("Wave", 0)
@@ -222,6 +226,7 @@ end
 function RunManager:StopToIdle()
 	runId += 1
 	DayNightService:Stop()
+	require(script.Parent.WeatherService):Stop()
 	EnemyService:ClearAll()
 	PlacementService:ClearAll()
 	WeaponService:ClearAll()
@@ -291,6 +296,16 @@ local DEBUG = {
 			MetaService:Grant(p, { Kind = "TraitRerolls", Amount = 3 })
 			MetaService:Grant(p, { Kind = "Potion", PotionId = "Luck2x", Amount = 1 })
 			MetaService:Grant(p, { Kind = "Cash", Amount = 5000 })
+		end
+	end,
+	-- unlock every enabled world for testing
+	UnlockWorlds = function()
+		for _, p in ipairs(Players:GetPlayers()) do
+			local d = DataService:GetData(p)
+			if d then
+				d.HighestUnlockedWorld = #Worlds.List
+				ProgressionService:Send(p)
+			end
 		end
 	end,
 	AddCoins = function(amount)

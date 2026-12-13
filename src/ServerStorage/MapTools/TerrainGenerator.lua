@@ -130,7 +130,8 @@ end
 
 -- Paints a dirt path along a list of points (Vector3 on the ground).
 function TerrainGenerator.PaintPath(world, points, width)
-	local mat = Enum.Material[world.Map.Materials.Path]
+	local M = world.Map.Materials
+	local mat = Enum.Material[M.Path]
 	local terrain = workspace.Terrain
 	for i = 1, #points - 1 do
 		local a, b = points[i], points[i + 1]
@@ -139,8 +140,9 @@ function TerrainGenerator.PaintPath(world, points, width)
 			local p = a:Lerp(b, s / steps)
 			local size = Vector3.new(width, 6, width)
 			local region = Region3.new(p - size / 2, p + size / 2):ExpandToGrid(RES)
-			terrain:ReplaceMaterial(region, RES, Enum.Material.Grass, mat)
-			terrain:ReplaceMaterial(region, RES, Enum.Material.LeafyGrass, mat)
+			for _, from in ipairs({ M.Main, M.Alt, M.Low }) do
+				if Enum.Material[from] ~= mat then terrain:ReplaceMaterial(region, RES, Enum.Material[from], mat) end
+			end
 		end
 		if i % 10 == 0 then task.wait() end
 	end
