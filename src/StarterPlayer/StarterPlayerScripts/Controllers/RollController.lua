@@ -69,12 +69,12 @@ function RollController:Start()
 		Size = UDim2.new(1, -10, 1, -4), Position = UDim2.new(0, 5, 0, 2), Max = 18,
 	})
 
-	-- Row 4: roll / bag / odds
+	-- Row 4: roll / bag / build / odds
 	local main = UIKit.new("Frame", {
 		Name = "Main", Size = UDim2.new(1, 0, 0, 68), LayoutOrder = 4, BackgroundTransparency = 1,
 	}, bar)
 	local rollBtn = UIKit.button(main, {
-		Name = "RollButton", Size = UDim2.new(0.54, 0, 1, 0), Position = UDim2.new(0, 0, 0, 0),
+		Name = "RollButton", Size = UDim2.new(0.4, 0, 1, 0), Position = UDim2.new(0, 0, 0, 0),
 	})
 	UIKit.label(rollBtn, {
 		Name = "Title", Text = "ROLL", Position = UDim2.new(0, 6, 0, 3), Size = UDim2.new(1, -12, 0.58, 0), Max = 34,
@@ -84,18 +84,29 @@ function RollController:Start()
 	})
 
 	local bagBtn = UIKit.button(main, {
-		Name = "BagButton", Size = UDim2.new(0.21, 0, 1, 0), Position = UDim2.new(0.56, 0, 0, 0),
+		Name = "BagButton", Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.42, 0, 0, 0),
 		BackgroundColor3 = Color3.fromRGB(95, 140, 235),
 	})
 	UIKit.label(bagBtn, { Text = "🎒", Position = UDim2.new(0, 4, 0, 3), Size = UDim2.new(1, -8, 0.5, 0), Max = 26 })
 	local bagCount = UIKit.label(bagBtn, { Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.new(1, -8, 0.42, 0), Max = 16 })
 
 	local oddsBtn = UIKit.button(main, {
-		Name = "OddsButton", Size = UDim2.new(0.21, 0, 1, 0), Position = UDim2.new(0.79, 0, 0, 0),
+		Name = "OddsButton", Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.82, 0, 0, 0),
 		BackgroundColor3 = Color3.fromRGB(170, 110, 235),
 	})
 	UIKit.label(oddsBtn, { Text = "🎲", Position = UDim2.new(0, 4, 0, 3), Size = UDim2.new(1, -8, 0.5, 0), Max = 26 })
 	UIKit.label(oddsBtn, { Text = "Odds", Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.new(1, -8, 0.42, 0), Max = 16 })
+
+	-- BUILD: opens the build tray (BuildController; hotkey B)
+	local buildBtn = UIKit.button(main, {
+		Name = "BuildButton", Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.62, 0, 0, 0),
+		BackgroundColor3 = Color3.fromRGB(235, 160, 70),
+	})
+	UIKit.label(buildBtn, { Text = "🔨", Position = UDim2.new(0, 4, 0, 3), Size = UDim2.new(1, -8, 0.5, 0), Max = 26 })
+	UIKit.label(buildBtn, { Text = "Build", Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.new(1, -8, 0.42, 0), Max = 16 })
+	buildBtn.Activated:Connect(function()
+		require(script.Parent.BuildController).ToggleTray()
+	end)
 
 	local function revealing()
 		return os.clock() < (gui:GetAttribute("RevealUntil") or 0)
@@ -107,7 +118,9 @@ function RollController:Start()
 
 	local function refresh()
 		local state = runState:GetAttribute("State")
-		bar.Visible = (state == "Intermission" or state == "Wave") and runState:GetAttribute("Mode") ~= "Lobby"
+		-- gui.Enabled is false while build mode / the build tray is open (BuildUI); the buttons other
+		-- controllers pin to the bar (UPGRADES, AUTO) follow bar.Visible.
+		bar.Visible = (state == "Intermission" or state == "Wave") and runState:GetAttribute("Mode") ~= "Lobby" and gui.Enabled
 
 		coinsLabel.Text = "💰 " .. NumberFormat.Short(num("Coins"))
 		luckLabel.Text = "🍀 x" .. NumberFormat.Short(num("Luck", 1))
@@ -140,6 +153,7 @@ function RollController:Start()
 	end
 	runState:GetAttributeChangedSignal("State"):Connect(tick)
 	gui:GetAttributeChangedSignal("RevealUntil"):Connect(tick)
+	gui:GetPropertyChangedSignal("Enabled"):Connect(tick)
 
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)

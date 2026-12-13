@@ -170,7 +170,17 @@ function PolishFxController:Start()
 		if not placed then
 			return
 		end
+		-- Atomic models are re-added when they stream back in: one puff per PlacedId.
+		local seenPlaced = {}
+		for _, m in ipairs(placed:GetChildren()) do
+			seenPlaced[m:GetAttribute("PlacedId") or m] = true
+		end
 		placed.ChildAdded:Connect(function(m)
+			local id = m:GetAttribute("PlacedId") or m
+			if seenPlaced[id] then
+				return
+			end
+			seenPlaced[id] = true
 			task.wait()
 			if not m:IsA("Model") or not m.Parent then
 				return

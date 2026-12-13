@@ -3,6 +3,10 @@
 -- preview). D4: one turret of each type per player; walls and rooms have no per-type limit.
 -- Placed items leave the inventory and come back when picked up; destroyed items are lost.
 -- Also tells EnemyService which structures enemies should attack (blocking or attracting).
+-- Sell (SellPlacedRequest): the owner sells a placed thing for its sell value (x PlacedSellFrac x
+-- SellValueMult augments); the owner's items mounted on it go back to the bag (sold too if the bag
+-- is full); other players' mounted items go back to their bags.
+-- Model attributes for the client info card: Kills (TurretService counts them), SellValue (base).
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -81,7 +85,8 @@ local function spawnPlaced(player, entry, item, result, host, slot)
 	for k, v in pairs({
 		PlacedId = id, Owner = player.UserId, ItemId = item.Id, Category = item.Category,
 		Kind = item.Kind or "Turret", Health = startHp, MaxHealth = stats.Health or 1,
-		Mutation = entry.Mutation or "", Trait = entry.Trait or "",
+		Mutation = entry.Mutation or "", Trait = entry.Trait or "", Kills = 0,
+		SellValue = math.floor((tonumber(entry.SellValue) or 0) * (GameConfig.Selling.PlacedSellFrac or 1)),
 	}) do model:SetAttribute(k, v) end
 
 	local obj = {
@@ -89,7 +94,7 @@ local function spawnPlaced(player, entry, item, result, host, slot)
 		Health = startHp, MaxHealth = stats.Health or 1,
 		Category = item.Category, Kind = item.Kind or "Turret",
 		CFrame = result.CFrame, Size = result.Size, Children = {},
-		Host = host, Slot = slot,
+		Host = host, Slot = slot, Kills = 0,
 	}
 	-- Mounted turrets and mines never block enemies; everything else on the ground does.
 	obj.Blocker = host == nil and obj.Kind ~= "Mine"
@@ -182,6 +187,56 @@ function PlacementService:Pickup(player, id)
 	if free < need then notify(player, "Not enough inventory space", "error") return end
 	self:Remove(obj, true)
 	notify(player, "Picked up " .. obj.Item.Name, "success")
+end
+
+local function treeValue(obj)
+	local v = tonumber(obj.Entry.SellValue) or 0
+	for _, c in pairs(obj.Children) do v += treeValue(c) end
+	return v
+end
+
+-- Sells a placed thing for Coins. See the header for what happens to things mounted on it.
+function PlacementService:Sell(player, id)
+	if not runActive() then notify(player, "No run in progress", "error") return end
+	local obj = type(id) == "string" and placed[id]
+	if not obj or obj.Dead then return end
+	if obj.Owner ~= player then notify(player, "That isn't yours", "error") return end
+	local st = RunPlayerService:Get(player)
+	if not st then return end
+
+	local own, others, needOwn = {}, {}, 0
+	for _, c in pairs(obj.Children) do
+		if c.Owner == player then
+			table.insert(own, c)
+			needOwn += countTree(c)
+		else
+			table.insert(others, c)
+		end
+	end
+	local free = (player:GetAttribute("InventoryMax") or 0) - #st.Inventory
+	local returnOwn = free >= needOwn
+
+	local total, returned, soldExtra = 0, 0, 0
+	for _, c in ipairs(others) do self:Remove(c, true) end
+	for _, c in ipairs(own) do
+		if returnOwn then
+			returned += countTree(c)
+			self:Remove(c, true)
+		else
+			soldExtra += countTree(c)
+			total += treeValue(c)
+			self:Remove(c, false)
+		end
+	end
+	total += tonumber(obj.Entry.SellValue) or 0
+	self:Remove(obj, false)
+
+	total = math.floor(total * (GameConfig.Selling.PlacedSellFrac or 1) * AugmentService:Mult(player, "SellValueMult"))
+	if total > 0 then RunPlayerService:AddCoins(player, total) end
+	local msg = ("Sold %s for %d Coins"):format(obj.Item.Name, total)
+	if returned > 0 then msg ..= (" (%d mounted item%s back in your bag)"):format(returned, returned == 1 and "" or "s") end
+	if soldExtra > 0 then msg ..= (" (bag full: %d mounted item%s sold too)"):format(soldExtra, soldExtra == 1 and "" or "s") end
+	notify(player, msg, "success")
 end
 
 function PlacementService:Damage(obj, amount: number)
@@ -307,6 +362,11 @@ function PlacementService:Init()
 	Remotes.PickupRequest.OnServerEvent:Connect(function(player, id)
 		if not require(script.Parent.RateLimit)(player, "Pickup", 0.25) then return end
 		self:Pickup(player, id)
+	end)
+	Remotes:WaitForChild("SellPlacedRequest").OnServerEvent:Connect(function(player, id)
+		if not require(script.Parent.RateLimit)(player, "SellPlaced", GameConfig.Selling.PlacedSellGap or 0.25) then return end
+		local ok, err = pcall(self.Sell, self, player, id)
+		if not ok then warn("[PlacementService] Sell: " .. tostring(err)) end
 	end)
 
 	-- regeneration (1 s tick)

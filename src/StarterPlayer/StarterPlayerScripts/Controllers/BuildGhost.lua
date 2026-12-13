@@ -1,6 +1,8 @@
 -- BuildGhost: the see-through preview model shown while placing an item (helper for BuildController,
--- no Start). Green highlight = valid spot, red = invalid. A ghost foundation fills the gap down to
--- the lowest ground when the spot is on a slope.
+-- no Start). Green highlight = valid spot, red = invalid (pulsing). A ghost foundation fills the gap
+-- down to the lowest ground when the spot is on a slope. The ghost glides to its target spot
+-- (Update(dt) every frame). Optional ring = { Radius, Color }: a flat disc + glowing edge under the
+-- ghost (turret range, wall attract radius, lantern light, mine blast).
 
 local RS = game:GetService("ReplicatedStorage")
 
@@ -32,7 +34,41 @@ local function quiet(p)
 	p.CastShadow = false
 end
 
-function BuildGhost.new(item, mutation)
+local function makeRing(radius: number, color: Color3)
+	local anchor = Instance.new("Part")
+	anchor.Name = "RangeRing"
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.Transparency = 1
+	quiet(anchor)
+	local flat = CFrame.Angles(math.rad(90), 0, 0) -- cylinder adornments point along Z; lay them flat
+	local disc = Instance.new("CylinderHandleAdornment")
+	disc.Name = "Disc"
+	disc.Radius = radius
+	disc.InnerRadius = 0
+	disc.Height = 0.12
+	disc.CFrame = flat
+	disc.Color3 = color
+	disc.Transparency = 0.84
+	disc.AlwaysOnTop = false
+	disc.Adornee = anchor
+	disc.Parent = anchor
+	local edge = Instance.new("CylinderHandleAdornment")
+	edge.Name = "Edge"
+	edge.Radius = radius
+	edge.InnerRadius = math.max(radius - math.clamp(radius * 0.025, 0.35, 1.2), 0)
+	edge.Height = 0.25
+	edge.CFrame = flat
+	edge.Color3 = color
+	edge.Transparency = 0.3
+	edge.AlwaysOnTop = true -- stays readable where hills cover the ring
+	edge.ZIndex = 1
+	edge.Adornee = anchor
+	edge.Parent = anchor
+	anchor.Parent = BuildGhost.Folder()
+	return anchor, edge
+end
+
+function BuildGhost.new(item, mutation, ring)
 	local model = ItemModels.Build(item, mutation)
 	model.Name = "Ghost"
 	for _, d in ipairs(model:GetDescendants()) do
@@ -63,27 +99,72 @@ function BuildGhost.new(item, mutation)
 	hl.Parent = model
 
 	model.Parent = BuildGhost.Folder()
-	return setmetatable({ Model = model, Foundation = foundation, Highlight = hl }, BuildGhost)
+	local self = setmetatable({
+		Model = model, Foundation = foundation, Highlight = hl, Target = nil, Valid = false,
+		HalfY = ItemModels.Size(item).Y / 2,
+	}, BuildGhost)
+	if ring and (ring.Radius or 0) > 0 then
+		self.Ring, self.RingEdge = makeRing(ring.Radius, ring.Color or VALID)
+		self.RingColor = ring.Color or VALID
+	end
+	return self
 end
 
 -- cf = Hitbox center. result = PlacementRules result (or nil when invalid).
+-- Big jumps (first show, slot snaps far away) are instant; small moves glide in Update.
 function BuildGhost:Show(cf: CFrame, result, valid: boolean)
-	self.Model:PivotTo(cf)
+	local model = self.Model
+	if not self.Target or (cf.Position - self.Target.Position).Magnitude > 40 then
+		model:PivotTo(cf)
+	end
+	self.Target = cf
 	local f = self.Foundation
 	if result and result.MinGround and (result.FoundationHeight or 0) > 0.2 then
 		f.Size = Vector3.new(result.Size.X, result.FoundationHeight, result.Size.Z)
-		f.CFrame = CFrame.new(cf.X, (result.MinGround + result.Top) / 2, cf.Z) * cf.Rotation
+		local fcf = CFrame.new(cf.X, (result.MinGround + result.Top) / 2, cf.Z) * cf.Rotation
+		-- keep the foundation's offset relative to the (gliding) model
+		f.CFrame = model:GetPivot() * cf:ToObjectSpace(fcf)
 		f.Transparency = 0.45
 	else
 		f.Transparency = 1
 	end
+	self.Valid = valid
 	local color = valid and VALID or INVALID
 	self.Highlight.FillColor = color
 	self.Highlight.OutlineColor = color
+	if self.RingEdge then
+		self.RingEdge.Color3 = valid and self.RingColor or INVALID
+	end
+end
+
+function BuildGhost:Update(dt: number)
+	local target = self.Target
+	if not target then
+		return
+	end
+	local model = self.Model
+	local cur = model:GetPivot()
+	if cur ~= target then
+		local nxt = cur:Lerp(target, 1 - math.exp(-dt * 22))
+		if (nxt.Position - target.Position).Magnitude < 0.03 then
+			nxt = target
+		end
+		model:PivotTo(nxt)
+		cur = nxt
+	end
+	local t = os.clock()
+	self.Highlight.FillTransparency = 0.6 + 0.12 * math.sin(t * 5)
+	if self.Ring then
+		self.Ring.CFrame = CFrame.new(cur.Position - Vector3.new(0, self.HalfY - 0.1, 0))
+		self.RingEdge.Transparency = 0.25 + 0.15 * math.sin(t * 4)
+	end
 end
 
 function BuildGhost:Destroy()
 	self.Model:Destroy()
+	if self.Ring then
+		self.Ring:Destroy()
+	end
 end
 
 return BuildGhost

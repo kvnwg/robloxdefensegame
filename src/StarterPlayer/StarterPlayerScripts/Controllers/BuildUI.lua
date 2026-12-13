@@ -1,18 +1,133 @@
--- BuildUI: the build-mode bar (helper for BuildController, no Start). Bottom-center panel with the
--- item name, a status line (why a spot is invalid) and big ROTATE / PLACE / CANCEL buttons that work
--- on touch. The roll bar (RollUI) is hidden while building.
+-- BuildUI: build-mode UI (helper for BuildController, no Start). Both panels sit in the roll bar's
+-- footprint (bottom-center, 0.46 wide, 280-460 px, 150 px tall) and hide the roll bar while shown:
+--  * Tray: placeable bag items (3D icon, name in its rarity color, count, PLACED tag for turrets
+--    already down). Tap one to place it. Opened by the BUILD button / B / gamepad DPad up.
+--  * Build bar: item name, status line (why a spot is invalid), GRID toggle, and big
+--    ROTATE / PLACE ✓ / CANCEL ✕ buttons that work on touch.
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local TweenService = game:GetService("TweenService")
+local RS = game:GetService("ReplicatedStorage")
 
 local UIKit = require(script.Parent.UIKit)
+local ItemModels = require(RS.Shared.Util.ItemModels)
+
+local KIND_ICON = {
+	Turret = "🎯", Wall = "🧱", Room = "🏠", Platform = "🪵", Lantern = "🏮", Barricade = "🚧", Mine = "💣",
+}
 
 local BuildUI = {}
+
+-- 3D icon of the item in a ViewportFrame (falls back to an emoji if the model can't be built).
+local function itemIcon(parent, item, mutation)
+	local vf = UIKit.new("ViewportFrame", {
+		Name = "Icon", BackgroundTransparency = 1, Size = UDim2.new(1, -8, 1, -34), Position = UDim2.new(0, 4, 0, 4),
+		Ambient = Color3.fromRGB(170, 170, 185), LightColor = Color3.fromRGB(255, 250, 235),
+		LightDirection = Vector3.new(-1, -2, -1),
+	}, parent)
+	local ok, model = pcall(ItemModels.Build, item, mutation)
+	if not ok or not model then
+		vf:Destroy()
+		UIKit.label(parent, {
+			Name = "Icon", Text = KIND_ICON[item.Kind or item.Category] or "📦", Size = UDim2.new(1, -8, 1, -34),
+			Position = UDim2.new(0, 4, 0, 4), Max = 40,
+		})
+		return
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BaseScript") or d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Beam") or d:IsA("Trail") then
+			d:Destroy()
+		end
+	end
+	model:PivotTo(CFrame.new())
+	model.Parent = vf
+	local cf, size = model:GetBoundingBox()
+	local r = math.max(size.X, size.Y, size.Z)
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 40
+	cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(1, 0.8, 1).Unit * r * 1.75, cf.Position)
+	cam.Parent = vf
+	vf.CurrentCamera = cam
+end
 
 function BuildUI.Create(callbacks)
 	local gui = UIKit.gui("BuildUI")
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
 
+	-- Roll bar / bag / odds are hidden while the tray or the build bar is open.
+	local rollTaken, rollWasEnabled = false, true
+	local function takeRoll()
+		for _, name in ipairs({ "InventoryUI", "OddsUI" }) do
+			local g = pg:FindFirstChild(name)
+			if g then
+				g.Enabled = false
+			end
+		end
+		local roll = pg:FindFirstChild("RollUI")
+		if roll and not rollTaken then
+			rollWasEnabled = roll.Enabled
+			roll.Enabled = false
+		end
+		rollTaken = true
+	end
+	local function giveRoll()
+		if not rollTaken then
+			return
+		end
+		rollTaken = false
+		local roll = pg:FindFirstChild("RollUI")
+		if roll then
+			roll.Enabled = rollWasEnabled
+		end
+	end
+
+	local function popIn(frame)
+		local sc = frame:FindFirstChild("OpenScale") or UIKit.new("UIScale", { Name = "OpenScale" }, frame)
+		sc.Scale = 0.85
+		TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+
+	---------------------------------------------------------------- tray
+	local tray = UIKit.panel(gui, {
+		Name = "BuildTray", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12),
+		Size = UDim2.new(0.46, 0, 0, 150), Visible = false,
+	})
+	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 150), MaxSize = Vector2.new(460, 150) }, tray)
+	UIKit.label(tray, {
+		Name = "Title", Text = "🔨 BUILD", Position = UDim2.new(0, 10, 0, 4), Size = UDim2.new(0, 110, 0, 26),
+		TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left, Max = 24,
+	})
+	local trayHint = UIKit.label(tray, {
+		Name = "Hint", Position = UDim2.new(0, 120, 0, 6), Size = UDim2.new(1, -176, 0, 22), Max = 14,
+		TextColor3 = Color3.fromRGB(220, 212, 240), TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local trayClose = UIKit.button(tray, {
+		Name = "Close", Text = "✕", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
+		Size = UDim2.new(0, 44, 0, 32), BackgroundColor3 = UIKit.Red, Max = 22,
+	})
+	local list = UIKit.new("ScrollingFrame", {
+		Name = "Items", Position = UDim2.new(0, 8, 0, 40), Size = UDim2.new(1, -16, 1, -48),
+		BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.4, BorderSizePixel = 0,
+		ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.X,
+		CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.X,
+		ElasticBehavior = Enum.ElasticBehavior.Always,
+	}, tray)
+	UIKit.corner(list, 10)
+	UIKit.new("UIPadding", {
+		PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 9), PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5),
+	}, list)
+	UIKit.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+	}, list)
+	local emptyLabel = UIKit.label(list, {
+		Name = "Empty", Text = "No turrets or structures in your bag. Roll for some!", Size = UDim2.new(0, 260, 1, 0),
+		Max = 16, TextColor3 = Color3.fromRGB(220, 212, 240), Visible = false, TextWrapped = true,
+	})
+	trayClose.Activated:Connect(callbacks.OnTrayClose)
+
+	---------------------------------------------------------------- build bar
 	local bar = UIKit.new("Frame", {
 		Name = "BuildBar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12),
 		Size = UDim2.new(0.46, 0, 0, 150), BackgroundTransparency = 1, Visible = false,
@@ -23,13 +138,20 @@ function BuildUI.Create(callbacks)
 		Name = "Hint", Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, 0, 0, 20), Max = 15,
 		TextColor3 = Color3.fromRGB(230, 225, 245),
 	})
-	local info = UIKit.panel(bar, { Name = "Info", Position = UDim2.new(0, 0, 0, 22), Size = UDim2.new(1, 0, 0, 54) })
+	local info = UIKit.panel(bar, { Name = "Info", Position = UDim2.new(0, 0, 0, 22), Size = UDim2.new(1, -72, 0, 54) })
 	local nameLabel = UIKit.label(info, {
 		Name = "ItemName", Position = UDim2.new(0, 8, 0, 3), Size = UDim2.new(1, -16, 0, 24), Max = 22,
 	})
 	local status = UIKit.label(info, {
 		Name = "Status", Position = UDim2.new(0, 8, 0, 28), Size = UDim2.new(1, -16, 0, 22), Max = 17,
 	})
+	local grid = UIKit.button(bar, {
+		Name = "Grid", Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 22),
+		Size = UDim2.new(0, 66, 0, 54), BackgroundColor3 = Color3.fromRGB(95, 85, 130),
+	})
+	UIKit.label(grid, { Text = "#", Position = UDim2.new(0, 2, 0, 3), Size = UDim2.new(1, -4, 0.5, -2), Max = 22 })
+	local gridText = UIKit.label(grid, { Position = UDim2.new(0, 2, 0.5, 0), Size = UDim2.new(1, -4, 0.45, -2), Max = 14 })
+	grid.Activated:Connect(callbacks.OnGrid)
 
 	local row = UIKit.new("Frame", {
 		Name = "Buttons", Position = UDim2.new(0, 0, 0, 82), Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1,
@@ -39,10 +161,10 @@ function BuildUI.Create(callbacks)
 		BackgroundColor3 = Color3.fromRGB(95, 140, 235), Max = 20,
 	})
 	local place = UIKit.button(row, {
-		Name = "Place", Text = "PLACE", Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0.29, 0, 0, 0), Max = 32,
+		Name = "Place", Text = "✓ PLACE", Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0.29, 0, 0, 0), Max = 32,
 	})
 	local cancel = UIKit.button(row, {
-		Name = "Cancel", Text = "✖ CANCEL", Size = UDim2.new(0.27, 0, 1, 0), Position = UDim2.new(0.73, 0, 0, 0),
+		Name = "Cancel", Text = "✕ CANCEL", Size = UDim2.new(0.27, 0, 1, 0), Position = UDim2.new(0.73, 0, 0, 0),
 		BackgroundColor3 = UIKit.Red, Max = 20,
 	})
 
@@ -53,25 +175,107 @@ function BuildUI.Create(callbacks)
 	end)
 
 	local valid, busy, flashUntil = false, false, 0
-	local rollWasEnabled = true
+	local countText = ""
 
 	local function refreshHint()
 		if UIS.PreferredInput == Enum.PreferredInput.Touch then
-			hint.Text = "Drag on the ground to move · tap PLACE"
+			hint.Text = "Drag on the ground to move · tap ✓ PLACE"
+			trayHint.Text = "Tap an item to place it"
 		elseif UIS.PreferredInput == Enum.PreferredInput.Gamepad then
-			hint.Text = "R2 place · Y rotate · B cancel"
+			hint.Text = "R2 place · Y rotate · X grid · B cancel"
+			trayHint.Text = "Pick an item · DPad ↑ close"
 		else
-			hint.Text = "Click to place · R rotate · Q cancel"
+			hint.Text = "Click to place · R rotate · G grid · Q cancel"
+			trayHint.Text = "Pick an item · B to close"
 		end
 	end
 	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(refreshHint)
+	refreshHint()
 
 	local function refreshPlace()
-		place.Text = busy and "..." or "PLACE"
+		place.Text = busy and "..." or ("✓ PLACE" .. countText)
 		place.BackgroundColor3 = (valid and not busy) and UIKit.Green or UIKit.Grey
 	end
 
 	local api = {}
+
+	-- groups = { { Item, Entry, Count, Placed } } (already sorted). onPick(group) is called on tap.
+	function api.ShowTray(groups, onPick)
+		for _, c in ipairs(list:GetChildren()) do
+			if c:IsA("GuiButton") then
+				c:Destroy()
+			end
+		end
+		emptyLabel.Visible = #groups == 0
+		local first
+		for i, g in ipairs(groups) do
+			local it = g.Item
+			local color = UIKit.tierColor(it.Rarity)
+			local card = UIKit.new("TextButton", {
+				Name = "Card_" .. it.Id, Text = "", AutoButtonColor = true, LayoutOrder = i,
+				Size = UDim2.new(0, 92, 1, 0), BackgroundColor3 = UIKit.Dark:Lerp(color, 0.28), Selectable = true,
+			}, list)
+			UIKit.corner(card, 10)
+			UIKit.new("UIStroke", { Thickness = 2, Color = color, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
+			UIKit.pressFx(card)
+			itemIcon(card, it, g.Entry.Mutation)
+			UIKit.label(card, {
+				Name = "ItemName", Text = it.Name, TextColor3 = color, AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 4, 1, -3), Size = UDim2.new(1, -8, 0, 26), Max = 13, TextWrapped = true,
+			})
+			if g.Count > 1 then
+				local badge = UIKit.label(card, {
+					Name = "Count", Text = "x" .. g.Count, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3),
+					Size = UDim2.new(0, 30, 0, 18), Max = 14, BackgroundTransparency = 0.1, BackgroundColor3 = UIKit.Dark,
+					TextColor3 = UIKit.Yellow,
+				})
+				UIKit.corner(badge, 6)
+			end
+			local mutText, mutColor = UIKit.mutationInfo(g.Entry.Mutation)
+			if mutText then
+				UIKit.label(card, {
+					Name = "Mutation", Text = mutText, Position = UDim2.new(0, 3, 0, 3), Size = UDim2.new(1, -36, 0, 14),
+					Max = 11, TextColor3 = mutColor, TextXAlignment = Enum.TextXAlignment.Left,
+				})
+			end
+			if g.Placed then
+				card.BackgroundColor3 = UIKit.Dark
+				local tag = UIKit.label(card, {
+					Name = "Placed", Text = "PLACED", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.42, 0),
+					Size = UDim2.new(1, -10, 0, 20), Max = 14, Rotation = -12, TextColor3 = UIKit.Red,
+					BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.25,
+				})
+				UIKit.corner(tag, 6)
+			end
+			card.Activated:Connect(function()
+				onPick(g)
+			end)
+			first = first or card
+		end
+		list.CanvasPosition = Vector2.zero
+		if not tray.Visible then
+			popIn(tray)
+		end
+		takeRoll()
+		tray.Visible = true
+		if UIS.PreferredInput == Enum.PreferredInput.Gamepad then
+			GuiService.SelectedObject = first or trayClose
+		end
+	end
+
+	function api.HideTray(keepRollHidden: boolean?)
+		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(tray) then
+			GuiService.SelectedObject = nil
+		end
+		tray.Visible = false
+		if not keepRollHidden and not bar.Visible then
+			giveRoll()
+		end
+	end
+
+	function api.TrayVisible(): boolean
+		return tray.Visible
+	end
 
 	function api.Show(item, mutation)
 		local mutText = UIKit.mutationInfo(mutation)
@@ -81,26 +285,30 @@ function BuildUI.Create(callbacks)
 		status.Text = ""
 		refreshHint()
 		refreshPlace()
-		for _, name in ipairs({ "InventoryUI", "OddsUI" }) do
-			local g = pg:FindFirstChild(name)
-			if g then
-				g.Enabled = false
-			end
-		end
-		local roll = pg:FindFirstChild("RollUI")
-		if roll and not bar.Visible then
-			rollWasEnabled = roll.Enabled
-			roll.Enabled = false
+		api.HideTray(true)
+		takeRoll()
+		if not bar.Visible then
+			popIn(bar)
 		end
 		bar.Visible = true
 	end
 
 	function api.Hide()
 		bar.Visible = false
-		local roll = pg:FindFirstChild("RollUI")
-		if roll then
-			roll.Enabled = rollWasEnabled
+		if not tray.Visible then
+			giveRoll()
 		end
+	end
+
+	-- Shows "(xN)" on the PLACE button when more of the same item are in the bag.
+	function api.SetCount(n: number)
+		countText = (n and n > 1) and (" (x" .. n .. ")") or ""
+		refreshPlace()
+	end
+
+	function api.SetGrid(on: boolean, gridSize: number)
+		gridText.Text = on and ("GRID " .. tostring(gridSize)) or "FREE"
+		grid.BackgroundColor3 = on and Color3.fromRGB(95, 140, 235) or Color3.fromRGB(95, 85, 130)
 	end
 
 	function api.SetStatus(isValid: boolean, text: string)

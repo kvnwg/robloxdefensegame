@@ -16,6 +16,30 @@ return {
 	Selling = {
 		SellBase = 5,
 		SellExponent = 0.35,
+		PlacedSellFrac = 1,   -- selling a placed turret/structure gives this fraction of its sell value (augments still apply)
+		PlacedSellGap = 0.25, -- min seconds between sell requests for placed items
+	},
+
+	-- Floating damage numbers and world health bars (client visuals; the server batches damage per enemy).
+	DamageNumbers = {
+		BatchSeconds = 0.15,   -- server sums damage per enemy over this window
+		MaxPerPacket = 24,     -- entries per DamageFx packet (unreliable remotes are size-limited)
+		ShowDistance = 120,    -- client shows numbers only this close to the camera
+		MaxOnScreen = 40,      -- oldest numbers are removed past this count
+		Lifetime = 0.9,        -- seconds a number floats before it is gone
+		BigHitFraction = 0.25, -- a batch dealing this fraction of the enemy's max health is shown as a big hit
+		Colors = {
+			Turret = Color3.fromRGB(255, 225, 90),
+			Mine = Color3.fromRGB(255, 140, 60),
+			Weapon = Color3.fromRGB(255, 255, 255),
+			Other = Color3.fromRGB(200, 200, 220),
+			Big = Color3.fromRGB(255, 80, 80),
+		},
+	},
+	HealthBars = {
+		EnemyShowDistance = 150,  -- non-boss enemy bars (shown only once damaged)
+		PlacedShowDistance = 120, -- placed turret/structure bars (shown only while damaged)
+		CoreBarHeight = 7,        -- studs above the top of the Core for its world-space bar
 	},
 
 	Run = {
@@ -100,6 +124,9 @@ return {
 		TurretSize = Vector3.new(4, 5, 4), -- hitbox of every turret
 		RoomSnapDistance = 4,     -- rooms within this gap snap edge to edge
 		RotateStep = 45,          -- degrees per rotate press (rooms use 90)
+		GridSize = 2,             -- build mode snaps ground spots to this grid (studs)
+		GridSnapDefault = true,   -- grid snap on when build mode opens (G / GRID button toggles)
+		SlotSnap = 4,             -- turrets snap to a free room/platform slot within this distance (studs)
 		MaxPlacedPerPlayer = 80,
 		EnemyAttackRange = 1.5,   -- gap at which enemies hit a structure
 		MendingRegenFraction = 0.01, -- base regen (fraction of max HP/s) for a Regen trait on an item with 0 regen

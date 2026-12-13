@@ -369,7 +369,17 @@ function AudioController:Start()
 		if not placed then
 			return
 		end
+		-- Atomic models are re-added when they stream back in: play once per PlacedId.
+		local seenPlaced = {}
+		for _, m in ipairs(placed:GetChildren()) do
+			seenPlaced[m:GetAttribute("PlacedId") or m] = true
+		end
 		placed.ChildAdded:Connect(function(m)
+			local id = m:GetAttribute("PlacedId") or m
+			if seenPlaced[id] then
+				return
+			end
+			seenPlaced[id] = true
 			if m:GetAttribute("Owner") == player.UserId then
 				AudioController.Play("Place")
 			end
@@ -378,6 +388,13 @@ function AudioController:Start()
 			if m:GetAttribute("Owner") ~= player.UserId or runState:GetAttribute("State") == "Idle" then
 				return
 			end
+			-- far away = streamed out, not picked up or destroyed
+			local cam = workspace.CurrentCamera
+			local pivot = m:IsA("Model") and m.PrimaryPart and m.PrimaryPart.Position
+			if cam and pivot and (pivot - cam.Focus.Position).Magnitude > workspace.StreamingMinRadius * 0.9 then
+				return
+			end
+			seenPlaced[m:GetAttribute("PlacedId") or m] = nil
 			if (tonumber(m:GetAttribute("Health")) or 1) <= 0 then
 				AudioController.Play("Break")
 			else

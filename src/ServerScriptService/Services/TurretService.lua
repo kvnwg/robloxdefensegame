@@ -74,9 +74,17 @@ local function aimTurret(obj, aimAt)
 	return (rest * CFrame.Angles(0, yaw, 0) * muzzle.CFrame).Position
 end
 
+-- Damages an enemy for a placed turret/mine and counts the kill on it (obj.Kills + model attribute Kills).
+local function hit(obj, s, amount, source)
+	if EnemyService:Damage(s, amount, source) then
+		obj.Kills = (obj.Kills or 0) + 1
+		if obj.Model and obj.Model.Parent then obj.Model:SetAttribute("Kills", obj.Kills) end
+	end
+end
+
 local function fire(obj, t, target)
 	local item, stats = obj.Item, obj.Stats
-	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus }
+	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Turret" }
 	local hits = { target.Position }
 	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage") * (1 + require(script.Parent.RunUpgradeService):Value("TurretDamage"))
 	local bossMult = AugmentService:Mult(obj.Owner, "BossDamage")
@@ -86,10 +94,10 @@ local function fire(obj, t, target)
 
 	if splash > 0 then
 		for _, s in pairs(EnemyService:GetEnemies()) do
-			if (s.Position - aimAt).Magnitude <= splash then EnemyService:Damage(s, dmg * (s.Data.IsBoss and bossMult or 1), source) end
+			if (s.Position - aimAt).Magnitude <= splash then hit(obj, s, dmg * (s.Data.IsBoss and bossMult or 1), source) end
 		end
 	else
-		EnemyService:Damage(target, dmg * (target.Data.IsBoss and bossMult or 1), source)
+		hit(obj, target, dmg * (target.Data.IsBoss and bossMult or 1), source)
 		local hitSet = { [target] = true }
 		local last = target
 		for k = 1, (item.Chains or 0) do
@@ -103,7 +111,7 @@ local function fire(obj, t, target)
 			if not nextS then break end
 			hitSet[nextS] = true
 			table.insert(hits, nextS.Position)
-			EnemyService:Damage(nextS, dmg * P.ChainFalloff ^ k, source)
+			hit(obj, nextS, dmg * P.ChainFalloff ^ k, source)
 			last = nextS
 		end
 	end
@@ -141,10 +149,10 @@ local function explodeMine(obj, mult)
 	local stats = obj.Stats
 	local blast = stats.BlastRadius or 6
 	local pos = obj.CFrame.Position
-	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus }
+	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Mine" }
 	for _, s in pairs(EnemyService:GetEnemies()) do
 		if not s.Data.Flying and (s.Ground - pos).Magnitude <= blast then
-			EnemyService:Damage(s, (stats.Damage or 0) * mult, source)
+			hit(obj, s, (stats.Damage or 0) * mult, source)
 		end
 	end
 	Remotes.TurretFx:FireAllClients(pos, { pos }, "Mine", obj.Item.Color, blast)

@@ -1,46 +1,169 @@
--- SelectController: outside build mode, a short click / tap on one of your own placed turrets or
--- structures selects it (Highlight) and shows a small panel with its name, health and a Pick up
--- button (PickupRequest). Only short taps count, so camera dragging on mobile is untouched.
+-- SelectController: outside build mode, a short click / tap on a placed turret or structure selects
+-- it (Highlight), draws its range ring on the ground and shows an info card: name in its rarity
+-- color, tier, mutation, trait, Damage / Fire rate / Range / Health / Kills (live from attributes).
+-- Your own things get SELL (tap twice to confirm; SellPlacedRequest) and PICK UP (PickupRequest);
+-- other players' things show the card read-only. Tapping empty ground or X closes it.
+-- Only short taps count, so camera dragging on mobile is untouched.
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
+local ItemStats = require(RS.Shared.Util.ItemStats)
 local NumberFormat = require(RS.Shared.Util.NumberFormat)
+local Traits = require(RS.Shared.Data.Traits)
 local UIKit = require(script.Parent.UIKit)
 local BuildController = require(script.Parent.BuildController)
 local BuildGhost = require(script.Parent.BuildGhost)
 
 local CLICK_TIME = 0.35
 local CLICK_MOVE = 10
+local CARD_W = 270
+local RING_SEGMENTS = 56
+local SELL_CONFIRM_SECONDS = 3
+
+local RING_COLORS = {
+	Range = Color3.fromRGB(110, 200, 255),
+	Attract = Color3.fromRGB(255, 205, 80),
+	Blast = Color3.fromRGB(255, 120, 70),
+}
 
 local SelectController = {}
 
+local function fmt(n)
+	return NumberFormat.Short(tonumber(n) or 0)
+end
+
+-- Range ring: translucent disc + neon edge, client-only parts.
+local function makeRing(folder)
+	local ring = Instance.new("Model")
+	ring.Name = "RangeRing"
+	local function base(p)
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Parent = ring
+		return p
+	end
+	local disc = base(Instance.new("Part"))
+	disc.Name = "Disc"
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Material = Enum.Material.Neon
+	disc.Transparency = 0.86
+	local segs = {}
+	for i = 1, RING_SEGMENTS do
+		local s = base(Instance.new("Part"))
+		s.Name = "Edge"
+		s.Material = Enum.Material.Neon
+		s.Transparency = 0.15
+		segs[i] = s
+	end
+	return {
+		Model = ring,
+		Show = function(center: Vector3, radius: number, color: Color3)
+			disc.Color = color
+			disc.Size = Vector3.new(0.12, radius * 2, radius * 2)
+			disc.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90))
+			local segLen = 2 * math.pi * radius / RING_SEGMENTS + 0.1
+			for i, s in ipairs(segs) do
+				local a = (i - 0.5) / RING_SEGMENTS * math.pi * 2
+				s.Color = color
+				s.Size = Vector3.new(0.45, 0.25, segLen)
+				s.CFrame = CFrame.new(center + Vector3.new(math.cos(a) * radius, 0.05, math.sin(a) * radius))
+					* CFrame.Angles(0, -a, 0)
+			end
+			ring.Parent = folder
+		end,
+		Hide = function()
+			ring.Parent = nil
+		end,
+	}
+end
+
 function SelectController:Start()
 	local player = Players.LocalPlayer
-	local pickupRequest = RS:WaitForChild("Remotes"):WaitForChild("PickupRequest")
+	local remotes = RS:WaitForChild("Remotes")
+	local pickupRequest = remotes:WaitForChild("PickupRequest")
+	local sellRequest = remotes:WaitForChild("SellPlacedRequest")
 	local gui = UIKit.gui("BuildUI")
 
 	local panel = UIKit.panel(gui, {
 		Name = "SelectPanel", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.45, 0),
-		Size = UDim2.new(0, 220, 0, 128), Visible = false,
+		Size = UDim2.new(0, CARD_W, 0, 230), Visible = false,
 	})
+	local uiScale = UIKit.new("UIScale", { Name = "FitScale" }, panel)
+	local function fit()
+		local vp = workspace.CurrentCamera.ViewportSize
+		uiScale.Scale = math.clamp(math.min(vp.Y / 520, vp.X / 700), 0.62, 1)
+	end
+	fit()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+
 	local nameLabel = UIKit.label(panel, {
-		Name = "ItemName", Position = UDim2.new(0, 10, 0, 6), Size = UDim2.new(1, -60, 0, 26), Max = 20,
+		Name = "ItemName", Position = UDim2.new(0, 12, 0, 8), Size = UDim2.new(1, -66, 0, 28), Max = 24,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local close = UIKit.button(panel, {
-		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6),
-		Size = UDim2.new(0, 38, 0, 32), BackgroundColor3 = UIKit.Red, Max = 20,
+		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.new(0, 40, 0, 34), BackgroundColor3 = UIKit.Red, Max = 20,
 	})
-	local healthLabel = UIKit.label(panel, {
-		Name = "Health", Position = UDim2.new(0, 10, 0, 38), Size = UDim2.new(1, -20, 0, 22), Max = 17,
-		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UIKit.Green,
+	local tierLabel = UIKit.label(panel, {
+		Name = "Tier", Position = UDim2.new(0, 12, 0, 36), Size = UDim2.new(1, -66, 0, 18), Max = 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	local pickup = UIKit.button(panel, {
-		Name = "Pickup", Text = "Pick up", Position = UDim2.new(0, 10, 1, -58), Size = UDim2.new(1, -20, 0, 48),
-		BackgroundColor3 = Color3.fromRGB(235, 160, 70), Max = 22,
+	local mutLabel = UIKit.label(panel, {
+		Name = "Mutation", Position = UDim2.new(0, 12, 0, 56), Size = UDim2.new(1, -24, 0, 18), Max = 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local traitLabel = UIKit.label(panel, {
+		Name = "Trait", Position = UDim2.new(0, 12, 0, 76), Size = UDim2.new(1, -24, 0, 18), Max = 15,
+		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(200, 225, 255),
+	})
+
+	-- health bar
+	local hpBack = UIKit.new("Frame", {
+		Name = "HealthBar", Position = UDim2.new(0, 12, 0, 100), Size = UDim2.new(1, -24, 0, 20),
+		BackgroundColor3 = Color3.fromRGB(28, 22, 42), BorderSizePixel = 0,
+	}, panel)
+	UIKit.corner(hpBack, 10)
+	UIKit.stroke(hpBack, 2, Color3.fromRGB(18, 14, 28))
+	local hpFill = UIKit.new("Frame", {
+		Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.Green, BorderSizePixel = 0,
+	}, hpBack)
+	UIKit.corner(hpFill, 10)
+	local hpText = UIKit.label(hpBack, {
+		Name = "Text", Size = UDim2.fromScale(1, 1), Max = 14, ZIndex = 3,
+	})
+
+	-- stat grid
+	local grid = UIKit.new("Frame", {
+		Name = "Stats", Position = UDim2.new(0, 12, 0, 126), Size = UDim2.new(1, -24, 0, 66),
+		BackgroundTransparency = 1,
+	}, panel)
+	UIKit.new("UIGridLayout", {
+		CellSize = UDim2.new(0.5, -4, 0, 20), CellPadding = UDim2.new(0, 8, 0, 2),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, grid)
+
+	local ownerLabel = UIKit.label(panel, {
+		Name = "Owner", Position = UDim2.new(0, 12, 1, -28), Size = UDim2.new(1, -24, 0, 20), Max = 15,
+		TextColor3 = Color3.fromRGB(190, 185, 210), Visible = false,
+	})
+	local buttons = UIKit.new("Frame", {
+		Name = "Buttons", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10),
+		Size = UDim2.new(1, -20, 0, 46), BackgroundTransparency = 1,
+	}, panel)
+	local sell = UIKit.button(buttons, {
+		Name = "Sell", Text = "SELL", Size = UDim2.new(0.5, -4, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(240, 190, 60), Max = 20,
+	})
+	local pickup = UIKit.button(buttons, {
+		Name = "Pickup", Text = "PICK UP", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(0.5, -4, 1, 0), BackgroundColor3 = Color3.fromRGB(90, 170, 240), Max = 20,
 	})
 
 	local highlight = Instance.new("Highlight")
@@ -51,7 +174,34 @@ function SelectController:Start()
 	highlight.Enabled = false
 	highlight.Parent = BuildGhost.Folder()
 
-	local selected, conns = nil, {}
+	local ring = makeRing(BuildGhost.Folder())
+
+	local selected, conns, statLabels = nil, {}, {}
+	local sellArmedUntil = 0
+	local rainbowConn
+
+	local function clearStats()
+		for _, l in pairs(statLabels) do
+			l:Destroy()
+		end
+		statLabels = {}
+	end
+
+	local function addStat(key, icon, order)
+		local l = UIKit.label(grid, {
+			Name = key, LayoutOrder = order, Max = 15, TextXAlignment = Enum.TextXAlignment.Left,
+		})
+		l:SetAttribute("Icon", icon)
+		statLabels[key] = l
+		return l
+	end
+
+	local function setStat(key, text)
+		local l = statLabels[key]
+		if l then
+			l.Text = (l:GetAttribute("Icon") or "") .. " " .. text
+		end
+	end
 
 	local function deselect()
 		selected = nil
@@ -59,9 +209,23 @@ function SelectController:Start()
 			c:Disconnect()
 		end
 		conns = {}
+		if rainbowConn then
+			rainbowConn:Disconnect()
+			rainbowConn = nil
+		end
 		highlight.Adornee = nil
 		highlight.Enabled = false
 		panel.Visible = false
+		ring.Hide()
+		clearStats()
+	end
+
+	local function sellText()
+		local v = selected and tonumber(selected:GetAttribute("SellValue")) or 0
+		if os.clock() < sellArmedUntil then
+			return "SURE? 💰" .. fmt(v)
+		end
+		return "SELL 💰" .. fmt(v)
 	end
 
 	local function refresh()
@@ -71,25 +235,125 @@ function SelectController:Start()
 		local hp = tonumber(selected:GetAttribute("Health")) or 0
 		local max = tonumber(selected:GetAttribute("MaxHealth")) or 0
 		if max > 0 then
-			healthLabel.Text = "❤ " .. NumberFormat.Short(math.ceil(hp)) .. " / " .. NumberFormat.Short(max)
-			healthLabel.TextColor3 = (hp / max) > 0.35 and UIKit.Green or UIKit.Red
+			local f = math.clamp(hp / max, 0, 1)
+			hpFill.Size = UDim2.fromScale(math.max(f, 0.02), 1)
+			hpFill.BackgroundColor3 = Color3.fromRGB(235, 80, 70):Lerp(Color3.fromRGB(110, 230, 100), f)
+			hpText.Text = "❤ " .. fmt(math.ceil(hp)) .. " / " .. fmt(max)
+			hpBack.Visible = true
 		else
-			healthLabel.Text = ""
+			hpBack.Visible = false
 		end
+		setStat("Kills", fmt(selected:GetAttribute("Kills") or 0) .. " kills")
+		sell.Text = sellText()
 	end
 
 	local function select(model)
 		deselect()
-		selected = model
 		local item = ItemCatalog.ById[model:GetAttribute("ItemId")]
-		local mutText = UIKit.mutationInfo(model:GetAttribute("Mutation"))
-		nameLabel.Text = (mutText and (mutText .. " ") or "") .. (item and item.Name or model.Name)
-		nameLabel.TextColor3 = item and UIKit.tierColor(item.Rarity) or UIKit.White
+		if not item then
+			return
+		end
+		selected = model
+		local mine = model:GetAttribute("Owner") == player.UserId
+		local mutationId = model:GetAttribute("Mutation")
+		local traitId = model:GetAttribute("Trait")
+		mutationId = (mutationId ~= "" and mutationId) or nil
+		traitId = (traitId ~= "" and traitId) or nil
+		local stats = ItemStats.Compute(item, mutationId, traitId)
+		local kind = model:GetAttribute("Kind") or item.Kind or "Turret"
+
+		-- header
+		nameLabel.Text = item.Name
+		local tierColor = UIKit.tierColor(item.Rarity)
+		nameLabel.TextColor3 = tierColor
+		tierLabel.TextColor3 = tierColor
+		local r = UIKit.rarity(item.Rarity)
+		local tierName = string.upper((r and (r.Name or r.Id)) or tostring(item.Rarity))
+		local catText = item.Category == "Turret" and (kind == "Mine" and "MINE" or "TURRET") or string.upper(tostring(kind))
+		tierLabel.Text = tierName .. " " .. catText .. "  ·  1 in " .. fmt(item.Chance or 0)
+		if UIKit.isRainbow(item.Rarity) then
+			rainbowConn = RunService.RenderStepped:Connect(function()
+				local c = UIKit.hue(os.clock())
+				nameLabel.TextColor3 = c
+				tierLabel.TextColor3 = c
+			end)
+		end
+		local mutText, mutColor = UIKit.mutationInfo(mutationId)
+		mutLabel.Text = mutText and ("✨ " .. mutText .. " stats") or "No mutation"
+		mutLabel.TextColor3 = mutText and mutColor or Color3.fromRGB(160, 155, 180)
+		local trait = traitId and Traits.ById[traitId]
+		traitLabel.Text = trait and ("◆ " .. trait.Name .. ": " .. (trait.Description or "")) or "◆ No trait"
+
+		-- stats
+		local order = 0
+		local function stat(key, icon, text)
+			order += 1
+			addStat(key, icon, order)
+			setStat(key, text)
+		end
+		local ringRadius, ringColor
+		if item.Category == "Turret" and kind == "Mine" then
+			stat("Damage", "💥", fmt(stats.Damage) .. " dmg")
+			stat("Blast", "◎", fmt(stats.BlastRadius or 6) .. " blast")
+			ringRadius, ringColor = stats.BlastRadius or 6, RING_COLORS.Blast
+		elseif item.Category == "Turret" then
+			stat("Damage", "💥", fmt(stats.Damage) .. " dmg")
+			stat("FireRate", "⚡", fmt(stats.FireRate or 1) .. "/s")
+			stat("Range", "◎", fmt(stats.Range or 30) .. " range")
+			if (stats.Splash or 0) > 0 then
+				stat("Splash", "✹", fmt(stats.Splash) .. " splash")
+			end
+			if item.Chains then
+				stat("Chains", "ϟ", tostring(item.Chains) .. " chains")
+			end
+			if item.Slow then
+				stat("Slow", "❄", math.floor((1 - (item.Slow.Factor or 1)) * 100 + 0.5) .. "% slow")
+			end
+			ringRadius, ringColor = stats.Range or 30, RING_COLORS.Range
+		else
+			if (stats.Regen or 0) > 0 then
+				stat("Regen", "✚", fmt(stats.Regen) .. "/s regen")
+			end
+			if (stats.AttractRadius or 0) > 0 then
+				stat("Attract", "◎", fmt(stats.AttractRadius) .. " attract")
+				ringRadius, ringColor = stats.AttractRadius, RING_COLORS.Attract
+			end
+		end
+		if item.Category == "Turret" then
+			stat("Kills", "☠", "0 kills")
+		end
+		local rows = math.ceil(order / 2)
+		grid.Size = UDim2.new(1, -24, 0, rows * 22)
+
+		-- owner / buttons
+		buttons.Visible = mine
+		ownerLabel.Visible = not mine
+		if not mine then
+			local owner = Players:GetPlayerByUserId(model:GetAttribute("Owner") or 0)
+			ownerLabel.Text = "Placed by " .. (owner and owner.DisplayName or "another player")
+		end
+		local bottom = 126 + rows * 22 + (mine and 64 or 36)
+		panel.Size = UDim2.new(0, CARD_W, 0, bottom)
+
+		-- highlight + ring
+		local hlColor = mine and UIKit.Yellow or Color3.fromRGB(140, 200, 255)
+		highlight.FillColor = hlColor
+		highlight.OutlineColor = hlColor
 		highlight.Adornee = model
 		highlight.Enabled = true
+		if ringRadius and ringRadius > 0 then
+			local cf, size = model:GetBoundingBox()
+			local hb = model.PrimaryPart
+			local baseY = hb and (hb.Position.Y - hb.Size.Y / 2) or (cf.Position.Y - size.Y / 2)
+			local pos = hb and hb.Position or cf.Position
+			ring.Show(Vector3.new(pos.X, baseY + 0.15, pos.Z), ringRadius, ringColor)
+		end
+		sellArmedUntil = 0
 		panel.Visible = true
-		table.insert(conns, model:GetAttributeChangedSignal("Health"):Connect(refresh))
-		table.insert(conns, model:GetAttributeChangedSignal("MaxHealth"):Connect(refresh))
+
+		for _, attr in ipairs({ "Health", "MaxHealth", "Kills", "SellValue" }) do
+			table.insert(conns, model:GetAttributeChangedSignal(attr):Connect(refresh))
+		end
 		table.insert(conns, model.AncestryChanged:Connect(function()
 			if not model:IsDescendantOf(workspace) then
 				deselect()
@@ -97,6 +361,17 @@ function SelectController:Start()
 		end))
 		refresh()
 	end
+
+	-- close the card if build mode starts; disarm SELL after the confirm window
+	RunService.Heartbeat:Connect(function()
+		if selected and BuildController.IsBuilding() then
+			deselect()
+		end
+		if selected and sellArmedUntil > 0 and os.clock() >= sellArmedUntil then
+			sellArmedUntil = 0
+			sell.Text = sellText()
+		end
+	end)
 
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Include
@@ -115,8 +390,10 @@ function SelectController:Start()
 		while model and model.Parent ~= placed do
 			model = model.Parent
 		end
-		if model and model:GetAttribute("Owner") == player.UserId then
-			select(model)
+		if model and model:GetAttribute("PlacedId") then
+			if model ~= selected then
+				select(model)
+			end
 		else
 			deselect()
 		end
@@ -150,6 +427,22 @@ function SelectController:Start()
 		local id = selected and selected:GetAttribute("PlacedId")
 		if id then
 			pickupRequest:FireServer(id)
+		end
+		deselect()
+	end)
+	sell.Activated:Connect(function()
+		if not selected then
+			return
+		end
+		if os.clock() >= sellArmedUntil then
+			-- first tap arms it (avoids accidental sells on touch)
+			sellArmedUntil = os.clock() + SELL_CONFIRM_SECONDS
+			sell.Text = sellText()
+			return
+		end
+		local id = selected:GetAttribute("PlacedId")
+		if id then
+			sellRequest:FireServer(id)
 		end
 		deselect()
 	end)

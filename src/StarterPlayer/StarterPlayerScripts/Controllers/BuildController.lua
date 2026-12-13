@@ -1,9 +1,19 @@
 -- BuildController: build mode for placing turrets and structures from the inventory.
--- InventoryController calls BuildController.Begin(entry) (entry = {Uid, ItemId, Mutation, ...}).
--- The ghost follows the mouse on PC, or the last touch on the world on mobile (touch never places).
--- Turrets snap to free compatible room/platform slots within SLOT_SNAP studs; rooms snap edge to edge.
--- Keys come from the ReplicatedStorage.Inputs.BuildContext input actions (R rotate, Q/Backspace cancel,
--- gamepad R2 place); left click places on PC; PLACE / ROTATE / CANCEL buttons always show.
+--  * BUILD button (RollController) / B key / gamepad DPad up -> ToggleTray(): a tray of placeable bag
+--    items; picking one calls Begin(entry). The bag's PLACE button calls Begin(entry) directly.
+--  * The ghost follows the mouse on PC, the screen center on gamepad, and the last touch on the world
+--    on mobile (drag or tap moves it; touch never places, the PLACE button does).
+--  * Ground spots snap to GameConfig.Placement.GridSize (G / gamepad X / GRID button toggles it).
+--    Rooms snap edge to edge (glowing edges on placed rooms, the active one turns green). Turrets snap
+--    to free compatible room/platform slots within Placement.SlotSnap studs (glowing pads).
+--  * Range ring under the ghost: turret Range, wall/barricade AttractRadius, lantern LightRadius,
+--    mine BlastRadius (ItemStats.Compute with the entry's mutation and trait).
+--  * Keys come from ReplicatedStorage.Inputs.BuildContext (R / gamepad Y rotate, Q / Backspace /
+--    gamepad B cancel, gamepad R2 place, G / gamepad X grid) and PlayContext.ToggleBuild (B / DPad up).
+--    Left click places on PC. ROTATE / PLACE / CANCEL buttons always show (touch).
+--  * After placing a structure, build mode continues with the next copy of the same item in the bag
+--    (walls in a row); after a turret it ends. Place sound and dust come from AudioController /
+--    PolishFxController when the model appears in workspace.Placed.
 -- The server decides: PlaceRequest:InvokeServer(uid, spec) -> ok, message.
 
 local Players = game:GetService("Players")
@@ -13,27 +23,59 @@ local RunService = game:GetService("RunService")
 
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local ItemModels = require(RS.Shared.Util.ItemModels)
+local ItemStats = require(RS.Shared.Util.ItemStats)
 local PlacementRules = require(RS.Shared.Util.PlacementRules)
 local GameConfig = require(RS.Shared.Data.GameConfig)
 local UIKit = require(script.Parent.UIKit)
 local BuildGhost = require(script.Parent.BuildGhost)
 local BuildUI = require(script.Parent.BuildUI)
 
-local SLOT_SNAP = 4
+local P = GameConfig.Placement
+local SLOT_SNAP = P.SlotSnap or 4
+local GRID = P.GridSize or 2
 local CHECK_INTERVAL = 0.05
 local FORCE_INTERVAL = 0.5
 local MOVE_EPS = 0.25
+local MAX_MARKERS = 80
+
+local SLOT_COLOR = Color3.fromRGB(255, 214, 90)
+local EDGE_COLOR = Color3.fromRGB(90, 220, 255)
+local ACTIVE_COLOR = Color3.fromRGB(90, 235, 110)
+local RING_COLOR = {
+	Range = Color3.fromRGB(90, 200, 255),
+	Attract = Color3.fromRGB(255, 170, 70),
+	Light = Color3.fromRGB(255, 230, 120),
+	Blast = Color3.fromRGB(255, 90, 70),
+}
 
 local BuildController = {}
 local current = nil -- active build session (nil when not building)
 local ui, context, placeRequest
+local inventory = {}
+local gridOn = P.GridSnapDefault ~= false
+local player = Players.LocalPlayer
 
-local function isTouch()
-	return UIS.PreferredInput == Enum.PreferredInput.Touch
+local function preferred()
+	return UIS.PreferredInput
 end
 
 local function placedFolder()
 	return workspace:FindFirstChild("Placed")
+end
+
+local function canBuild()
+	local rs = RS:FindFirstChild("RunState")
+	if not rs or rs:GetAttribute("Mode") == "Lobby" then
+		return false
+	end
+	local st = rs:GetAttribute("State")
+	return st == "Intermission" or st == "Wave"
+end
+
+local function setContext()
+	if context then
+		context.Enabled = current ~= nil or (ui ~= nil and ui.TrayVisible())
+	end
 end
 
 local rayParams = RaycastParams.new()
@@ -49,7 +91,84 @@ local function castRay(ray: Ray)
 	return workspace:Raycast(ray.Origin, ray.Direction * 1000, rayParams)
 end
 
--- Free slots on placed rooms/platforms that this turret can mount on: { {Host, Name, Pos} }
+-- ItemIds of turrets this player already has on the map (D4: one per type).
+local function myPlacedTurrets()
+	local set = {}
+	local placed = placedFolder()
+	if placed then
+		for _, m in ipairs(placed:GetChildren()) do
+			if m:GetAttribute("Owner") == player.UserId and m:GetAttribute("Category") == "Turret" then
+				set[m:GetAttribute("ItemId")] = true
+			end
+		end
+	end
+	return set
+end
+
+local function ringFor(item, entry)
+	local st = ItemStats.Compute(item, entry.Mutation, entry.Trait)
+	if item.Category == "Turret" then
+		return (st.Range or 0) > 0 and { Radius = st.Range, Color = RING_COLOR.Range } or nil
+	end
+	if (st.AttractRadius or 0) > 0 then
+		return { Radius = st.AttractRadius, Color = RING_COLOR.Attract }
+	end
+	local light = st.LightRadius or item.LightRadius
+	if (light or 0) > 0 then
+		return { Radius = light, Color = RING_COLOR.Light }
+	end
+	if (st.BlastRadius or 0) > 0 then
+		return { Radius = st.BlastRadius, Color = RING_COLOR.Blast }
+	end
+	return nil
+end
+
+-- Other bag entries of the same item (not yet used this session), same mutation first.
+local function sameItemEntries(s)
+	local same, other = {}, {}
+	for _, e in ipairs(inventory) do
+		if e.ItemId == s.Item.Id and not s.Used[e.Uid] then
+			if e.Uid == s.Entry.Uid or (e.Mutation or "") == (s.Entry.Mutation or "") then
+				table.insert(same, e)
+			else
+				table.insert(other, e)
+			end
+		end
+	end
+	for _, e in ipairs(other) do
+		table.insert(same, e)
+	end
+	return same
+end
+
+---------------------------------------------------------------- markers
+
+local function markerPart(name, size, cf, color, transparency)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = size
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Transparency = transparency
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.CFrame = cf
+	p.Parent = BuildGhost.Folder()
+	return p
+end
+
+local function clearMarkers(s)
+	for _, m in ipairs(s.Markers) do
+		for _, part in ipairs(m.Parts) do
+			part:Destroy()
+		end
+	end
+	s.Markers = {}
+	s.MarkerKey = nil
+	s.ActiveMarker = nil
+end
+
+-- Free slots on placed rooms/platforms that this turret can mount on: { {Host, Name, Pos, CF} }
 local function freeSlots(item)
 	local list = {}
 	local placed = placedFolder()
@@ -62,7 +181,7 @@ local function freeSlots(item)
 			for _, a in ipairs(hb:GetChildren()) do
 				local slotType = a:IsA("Attachment") and string.match(a.Name, "^Slot_(%a+)_")
 				if slotType and table.find(item.Mounts or {}, slotType) and not host:GetAttribute("Used_" .. a.Name) then
-					table.insert(list, { Host = host, Name = a.Name, Pos = a.WorldPosition })
+					table.insert(list, { Host = host, Name = a.Name, Pos = a.WorldPosition, CF = a.WorldCFrame })
 				end
 			end
 		end
@@ -70,32 +189,91 @@ local function freeSlots(item)
 	return list
 end
 
-local function clearMarkers(s)
-	for _, m in ipairs(s.Markers) do
-		m:Destroy()
-	end
-	s.Markers = {}
-end
+local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 
 local function refreshMarkers(s)
-	clearMarkers(s)
-	s.Slots = freeSlots(s.Item)
-	for i, slot in ipairs(s.Slots) do
-		if i > 80 then
-			break
+	s.AlreadyPlaced = s.Item.Category == "Turret" and myPlacedTurrets()[s.Item.Id] == true
+	local wanted, keyParts = {}, {}
+	if s.Item.Category == "Turret" then
+		s.Slots = freeSlots(s.Item)
+		for i, slot in ipairs(s.Slots) do
+			if i > MAX_MARKERS then
+				break
+			end
+			table.insert(wanted, { Kind = "Slot", Slot = slot })
+			table.insert(keyParts, tostring(slot.Host:GetAttribute("PlacedId")) .. slot.Name)
 		end
-		local p = Instance.new("Part")
-		p.Name = "SlotMarker"
-		p.Shape = Enum.PartType.Ball
-		p.Size = Vector3.new(0.9, 0.9, 0.9)
-		p.Material = Enum.Material.Neon
-		p.Color = UIKit.Yellow
-		p.Transparency = 0.25
-		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-		p.CFrame = CFrame.new(slot.Pos + Vector3.new(0, 0.45, 0))
-		p.Parent = BuildGhost.Folder()
-		table.insert(s.Markers, p)
+	elseif s.Item.Kind == "Room" then
+		s.Slots = {}
+		local placed = placedFolder()
+		for _, m in ipairs(placed and placed:GetChildren() or {}) do
+			if m:GetAttribute("Kind") == "Room" and m.PrimaryPart and #wanted < MAX_MARKERS then
+				for si, side in ipairs(SIDES) do
+					table.insert(wanted, { Kind = "Edge", Host = m, Side = side })
+					table.insert(keyParts, tostring(m:GetAttribute("PlacedId")) .. si)
+				end
+			end
+		end
+	else
+		s.Slots = {}
 	end
+	local key = table.concat(keyParts, ",")
+	if key == s.MarkerKey then
+		return
+	end
+	clearMarkers(s)
+	s.MarkerKey = key
+	local upright = CFrame.Angles(0, 0, math.rad(90)) -- cylinder axis X -> up
+	for _, w in ipairs(wanted) do
+		if w.Kind == "Slot" then
+			local cf = w.Slot.CF
+			local pad = markerPart("SlotPad", Vector3.new(0.25, 2.8, 2.8), cf * CFrame.new(0, 0.13, 0) * upright, SLOT_COLOR, 0.2)
+			local glow = markerPart("SlotGlow", Vector3.new(2.4, 1.3, 1.3), cf * CFrame.new(0, 1.3, 0) * upright, SLOT_COLOR, 0.75)
+			table.insert(s.Markers, { Parts = { pad, glow }, Id = tostring(w.Slot.Host:GetAttribute("PlacedId")) .. w.Slot.Name })
+		else
+			local hb = w.Host.PrimaryPart
+			local hs, hcf = hb.Size, hb.CFrame
+			local sx, sz = w.Side[1], w.Side[2]
+			local size = sx ~= 0 and Vector3.new(0.5, 0.5, hs.Z) or Vector3.new(hs.X, 0.5, 0.5)
+			local bar = Instance.new("Part")
+			bar.Name = "SnapEdge"
+			bar.Size = size
+			bar.Material = Enum.Material.Neon
+			bar.Color = EDGE_COLOR
+			bar.Transparency = 0.3
+			bar.Anchored, bar.CanCollide, bar.CanQuery, bar.CanTouch, bar.CastShadow = true, false, false, false, false
+			bar.CFrame = hcf * CFrame.new(sx * hs.X / 2, -hs.Y / 2 + 0.3, sz * hs.Z / 2)
+			bar.Parent = BuildGhost.Folder()
+			table.insert(s.Markers, {
+				Parts = { bar }, Id = tostring(w.Host:GetAttribute("PlacedId")) .. sx .. "," .. sz, Edge = bar,
+			})
+		end
+	end
+end
+
+-- Pulse the markers; the active one (slot the ghost uses / room edge it snapped to) glows green.
+local function animateMarkers(s)
+	local t = os.clock()
+	local pulse = 0.5 + 0.5 * math.sin(t * 5)
+	for _, m in ipairs(s.Markers) do
+		local active = m.Id == s.ActiveMarker
+		if m.Edge then
+			m.Edge.Color = active and ACTIVE_COLOR or EDGE_COLOR
+			m.Edge.Transparency = active and 0.05 or (0.25 + 0.3 * pulse)
+		else
+			local pad, glow = m.Parts[1], m.Parts[2]
+			local color = active and ACTIVE_COLOR or SLOT_COLOR
+			pad.Color, glow.Color = color, color
+			pad.Transparency = active and 0.05 or (0.15 + 0.25 * pulse)
+			glow.Transparency = active and 0.55 or (0.7 + 0.2 * pulse)
+		end
+	end
+end
+
+---------------------------------------------------------------- evaluation
+
+local function snapGrid(v: number): number
+	return math.round(v / GRID) * GRID
 end
 
 -- Decide where the item would go for the current target point. Sets s.Spec / s.Valid / s.Reason.
@@ -103,6 +281,7 @@ local function evaluate(s)
 	local item, target = s.Item, s.Target
 	local size = ItemModels.Size(item)
 	local result, reason, spec, cf
+	s.ActiveMarker = nil
 
 	local best, bestD = nil, SLOT_SNAP
 	for _, slot in ipairs(s.Slots) do
@@ -116,18 +295,40 @@ local function evaluate(s)
 		result, reason = PlacementRules.SlotPlacement(item, best.Host, best.Name)
 		spec = { HostId = best.Host:GetAttribute("PlacedId"), Slot = best.Name }
 		cf = result and result.CFrame or CFrame.new(best.Pos + Vector3.new(0, size.Y / 2, 0))
+		s.ActiveMarker = tostring(spec.HostId) .. best.Name
 	else
 		local x, z, rot = target.X, target.Z, s.Rot
+		if gridOn then
+			x, z = snapGrid(x), snapGrid(z)
+		end
 		if item.Kind == "Room" then
-			x, z, rot = PlacementRules.SnapRoom(item, x, z, rot)
+			local sx, sz, srot = PlacementRules.SnapRoom(item, x, z, rot)
+			if sx ~= x or sz ~= z then
+				-- find the edge marker nearest to the snapped room center
+				local bestEdge, bestEdgeD = nil, math.huge
+				for _, m in ipairs(s.Markers) do
+					if m.Edge then
+						local d = (Vector2.new(m.Edge.Position.X, m.Edge.Position.Z) - Vector2.new(sx, sz)).Magnitude
+						if d < bestEdgeD then
+							bestEdge, bestEdgeD = m, d
+						end
+					end
+				end
+				s.ActiveMarker = bestEdge and bestEdge.Id or nil
+			end
+			x, z, rot = sx, sz, srot
 		end
 		if item.Category == "Turret" and not table.find(item.Mounts or {}, "Ground") then
-			reason = "Point at a yellow slot on a room or platform"
+			reason = "Point at a glowing slot on a room or platform"
 		else
 			result, reason = PlacementRules.GroundPlacement(item, x, z, rot, nil)
 		end
 		spec = { X = x, Z = z, Rotation = rot }
 		cf = result and result.CFrame or (CFrame.new(x, target.Y + size.Y / 2, z) * CFrame.Angles(0, math.rad(rot), 0))
+	end
+
+	if result and s.AlreadyPlaced then
+		result, reason = nil, "You already placed a " .. tostring(item.Name) .. ". Pick it up first."
 	end
 
 	s.Valid = result ~= nil
@@ -139,18 +340,21 @@ end
 
 local function targetRay(s)
 	local cam = workspace.CurrentCamera
-	if isTouch() then
+	local vp = cam.ViewportSize
+	local pref = preferred()
+	if pref == Enum.PreferredInput.Touch then
 		if s.TouchPos then
 			return cam:ScreenPointToRay(s.TouchPos.X, s.TouchPos.Y)
 		end
-		local vp = cam.ViewportSize
 		return cam:ViewportPointToRay(vp.X / 2, vp.Y * 0.6)
+	elseif pref == Enum.PreferredInput.Gamepad then
+		return cam:ViewportPointToRay(vp.X / 2, vp.Y * 0.55)
 	end
 	local m = UIS:GetMouseLocation()
 	return cam:ViewportPointToRay(m.X, m.Y)
 end
 
-local function step()
+local function step(dt)
 	local s = current
 	if not s then
 		return
@@ -160,6 +364,8 @@ local function step()
 		s.LastMarkers = now
 		refreshMarkers(s)
 	end
+	animateMarkers(s)
+	s.Ghost:Update(dt)
 	local hit = castRay(targetRay(s))
 	if not hit then
 		ui.SetStatus(false, "Point at the ground")
@@ -175,22 +381,45 @@ local function step()
 	end
 end
 
+---------------------------------------------------------------- session
+
+local function newGhost(s)
+	if s.Ghost then
+		s.Ghost:Destroy()
+	end
+	s.Ghost = BuildGhost.new(s.Item, s.Entry.Mutation, ringFor(s.Item, s.Entry))
+	s.GhostMutation = s.Entry.Mutation or ""
+end
+
+-- Switch the session to another bag entry of the same item (after placing / if the entry vanished).
+local function continueWith(s, entry)
+	s.Entry = entry
+	if (entry.Mutation or "") ~= s.GhostMutation then
+		newGhost(s)
+	end
+	s.Valid, s.Spec, s.LastPos, s.LastCheck = false, nil, nil, 0
+	s.LastMarkers = 0
+	ui.SetCount(#sameItemEntries(s))
+end
+
 function BuildController.IsBuilding(): boolean
 	return current ~= nil
 end
 
 function BuildController.Stop()
 	local s = current
+	if ui then
+		ui.HideTray(s ~= nil)
+	end
 	if not s then
+		setContext()
 		return
 	end
 	current = nil
 	RunService:UnbindFromRenderStep("BuildPreview")
 	clearMarkers(s)
 	s.Ghost:Destroy()
-	if context then
-		context.Enabled = false
-	end
+	setContext()
 	ui.Hide()
 end
 
@@ -199,27 +428,101 @@ function BuildController.Begin(entry)
 	if not item or (item.Category ~= "Turret" and item.Category ~= "Structure") then
 		return
 	end
-	BuildController.Stop()
+	if current then
+		BuildController.Stop()
+	end
 	local s = {
-		Entry = entry, Item = item, Rot = 0, Markers = {}, Slots = {},
+		Entry = entry, Item = item, Rot = 0, Markers = {}, Slots = {}, Used = {},
 		LastCheck = 0, LastMarkers = 0, Valid = false, Busy = false,
 		Target = Vector3.zero,
 	}
-	s.Ghost = BuildGhost.new(item, entry.Mutation)
+	newGhost(s)
 	current = s
-	if context then
-		context.Enabled = true
-	end
 	ui.Show(item, entry.Mutation)
+	ui.SetGrid(gridOn, GRID)
+	ui.SetCount(#sameItemEntries(s))
+	setContext()
 	RunService:BindToRenderStep("BuildPreview", Enum.RenderPriority.Camera.Value + 1, step)
+end
+
+-- Groups of placeable bag items for the tray (one card per item + mutation).
+local function trayGroups()
+	local groups, byKey = {}, {}
+	for _, e in ipairs(inventory) do
+		local it = ItemCatalog.ById[e.ItemId]
+		if it and (it.Category == "Turret" or it.Category == "Structure") then
+			local key = tostring(e.ItemId) .. "|" .. tostring(e.Mutation or "")
+			local g = byKey[key]
+			if not g then
+				g = { Item = it, Entry = e, Count = 0 }
+				byKey[key] = g
+				table.insert(groups, g)
+			end
+			g.Count += 1
+		end
+	end
+	local mine = myPlacedTurrets()
+	for _, g in ipairs(groups) do
+		g.Placed = g.Item.Category == "Turret" and mine[g.Item.Id] == true
+	end
+	table.sort(groups, function(a, b)
+		if a.Placed ~= b.Placed then
+			return not a.Placed
+		end
+		if a.Item.Category ~= b.Item.Category then
+			return a.Item.Category == "Turret"
+		end
+		local ca, cb = a.Item.Chance or 0, b.Item.Chance or 0
+		if ca ~= cb then
+			return ca > cb
+		end
+		local ma, mb = UIKit.mutationMult(a.Entry.Mutation), UIKit.mutationMult(b.Entry.Mutation)
+		if ma ~= mb then
+			return ma > mb
+		end
+		return tostring(a.Item.Name) < tostring(b.Item.Name)
+	end)
+	return groups
+end
+
+local function pickFromTray(g)
+	if canBuild() then
+		BuildController.Begin(g.Entry)
+	end
+end
+
+function BuildController.OpenTray()
+	if not canBuild() then
+		return
+	end
+	ui.ShowTray(trayGroups(), pickFromTray)
+	setContext()
+end
+
+-- BUILD button / B: opens the tray; closes the tray or leaves build mode if either is open.
+function BuildController.ToggleTray()
+	if current or ui.TrayVisible() then
+		BuildController.Stop()
+	else
+		BuildController.OpenTray()
+	end
 end
 
 function BuildController.Rotate()
 	local s = current
 	if s then
-		local stepDeg = s.Item.Kind == "Room" and 90 or GameConfig.Placement.RotateStep
+		local stepDeg = s.Item.Kind == "Room" and 90 or P.RotateStep
 		s.Rot = (s.Rot + stepDeg) % 360
 	end
+end
+
+function BuildController.ToggleGrid()
+	if not current then
+		return
+	end
+	gridOn = not gridOn
+	ui.SetGrid(gridOn, GRID)
+	current.LastPos = nil
 end
 
 function BuildController.Confirm()
@@ -233,13 +536,23 @@ function BuildController.Confirm()
 	end
 	s.Busy = true
 	ui.SetBusy(true)
-	local okCall, ok, message = pcall(placeRequest.InvokeServer, placeRequest, s.Entry.Uid, s.Spec)
+	local uid = s.Entry.Uid
+	local okCall, ok, message = pcall(placeRequest.InvokeServer, placeRequest, uid, s.Spec)
 	s.Busy = false
 	ui.SetBusy(false)
 	if current ~= s then
 		return -- cancelled while waiting
 	end
 	if okCall and ok then
+		s.Used[uid] = true
+		if s.Item.Category == "Structure" then
+			local nextEntries = sameItemEntries(s)
+			if nextEntries[1] then
+				continueWith(s, nextEntries[1])
+				ui.Flash("Placed! " .. #nextEntries .. " more in your bag")
+				return
+			end
+		end
 		BuildController.Stop()
 	else
 		ui.Flash(okCall and tostring(message or "Can't place here") or "Placing failed, try again")
@@ -247,13 +560,14 @@ function BuildController.Confirm()
 end
 
 function BuildController:Start()
-	local player = Players.LocalPlayer
 	local remotes = RS:WaitForChild("Remotes")
 	placeRequest = remotes:WaitForChild("PlaceRequest")
 	ui = BuildUI.Create({
 		OnPlace = BuildController.Confirm,
 		OnRotate = BuildController.Rotate,
 		OnCancel = BuildController.Stop,
+		OnGrid = BuildController.ToggleGrid,
+		OnTrayClose = BuildController.Stop,
 	})
 
 	local inputs = RS:WaitForChild("Inputs")
@@ -265,13 +579,25 @@ function BuildController:Start()
 		context:WaitForChild("Confirm").Pressed:Connect(function()
 			task.spawn(BuildController.Confirm)
 		end)
+		local grid = context:WaitForChild("ToggleGrid", 5)
+		if grid then
+			grid.Pressed:Connect(BuildController.ToggleGrid)
+		end
 	else
 		warn("[BuildController] ReplicatedStorage.Inputs.BuildContext missing; keys disabled")
 	end
+	task.spawn(function()
+		local play = inputs:WaitForChild("PlayContext", 10)
+		local toggle = play and play:WaitForChild("ToggleBuild", 10)
+		if toggle then
+			toggle.Pressed:Connect(BuildController.ToggleTray)
+		end
+	end)
 
 	-- Left click places (PC). Clicks on UI are game-processed and ignored.
 	UIS.InputBegan:Connect(function(input, processed)
-		if current and not processed and input.UserInputType == Enum.UserInputType.MouseButton1 and not isTouch() then
+		if current and not processed and input.UserInputType == Enum.UserInputType.MouseButton1
+			and preferred() ~= Enum.PreferredInput.Touch then
 			task.spawn(BuildController.Confirm)
 		end
 	end)
@@ -300,22 +626,33 @@ function BuildController:Start()
 		end
 	end)
 
-	-- Leave build mode if the item left the inventory or the run ended.
+	-- Keep a copy of the bag. If the item being placed left it, continue with another copy or stop.
 	remotes:WaitForChild("InventoryUpdate").OnClientEvent:Connect(function(list)
-		if not current or type(list) ~= "table" then
+		inventory = type(list) == "table" and list or {}
+		if ui.TrayVisible() and not current then
+			ui.ShowTray(trayGroups(), pickFromTray)
+		end
+		local s = current
+		if not s then
 			return
 		end
-		for _, e in ipairs(list) do
-			if e.Uid == current.Entry.Uid then
+		for _, e in ipairs(inventory) do
+			if e.Uid == s.Entry.Uid then
+				ui.SetCount(#sameItemEntries(s))
 				return
 			end
 		end
-		BuildController.Stop()
+		s.Used[s.Entry.Uid] = true
+		local nextEntries = sameItemEntries(s)
+		if nextEntries[1] and not s.Busy then
+			continueWith(s, nextEntries[1])
+		elseif not s.Busy then
+			BuildController.Stop()
+		end
 	end)
 	local runState = RS:WaitForChild("RunState")
 	runState:GetAttributeChangedSignal("State"):Connect(function()
-		local st = runState:GetAttribute("State")
-		if st ~= "Intermission" and st ~= "Wave" then
+		if not canBuild() then
 			BuildController.Stop()
 		end
 	end)

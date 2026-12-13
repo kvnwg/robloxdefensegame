@@ -225,17 +225,55 @@ local function remove(state, killedByPlayer, source)
 	EnemyService.Died:Fire(state, killedByPlayer, source)
 end
 
+-- Damage numbers: damage is summed per enemy and sent every DamageNumbers.BatchSeconds on the
+-- DamageFx unreliable remote as a list of { position, amount, flags }.
+-- flags = kind (1 Turret, 2 Mine, 3 Weapon, 4 Other) + 8 if big hit + 16 if boss.
+local FX_KIND = { Turret = 1, Mine = 2, Weapon = 3, Other = 4 }
+local pendingFx = {} -- [state] = { Amount, Kind, Pos }
+local function queueFx(state, amount, source)
+	if amount <= 0 or amount ~= amount or amount == math.huge then return end
+	local kind = source and (source.Kind or (source.Player and "Weapon")) or "Other"
+	local p = pendingFx[state]
+	if not p then
+		p = { Amount = 0 }
+		pendingFx[state] = p
+	end
+	p.Amount += amount
+	p.Kind = kind
+	p.Pos = state.Position + Vector3.new(0, (state.Height or 2) * 0.8, 0)
+end
+
+local function flushFx(remote)
+	if not next(pendingFx) then return end
+	local cfg = GameConfig.DamageNumbers
+	local batch = {}
+	for state, p in pairs(pendingFx) do
+		local flags = FX_KIND[p.Kind] or 4
+		if state.Data.IsBoss then flags += 16 end
+		if p.Amount >= state.MaxHealth * cfg.BigHitFraction then flags += 8 end
+		table.insert(batch, { p.Pos, p.Amount, flags })
+		if #batch >= cfg.MaxPerPacket then
+			remote:FireAllClients(batch)
+			batch = {}
+		end
+	end
+	table.clear(pendingFx)
+	if #batch > 0 then remote:FireAllClients(batch) end
+end
+
 -- Deals damage. Returns true if this killed the enemy.
--- source = { Player, CoinBonus } of whoever dealt the damage (optional).
+-- source = { Player, CoinBonus, Kind? ("Turret" | "Mine" | "Weapon") } of whoever dealt the damage (optional).
+-- The client drives the health bar fill from the Health attribute (EnemyHealthBarController).
 function EnemyService:Damage(state, amount: number, source): boolean
 	if not enemies[state.Model] or amount <= 0 then return false end
+	queueFx(state, math.min(amount, state.Health), source)
 	state.Health -= amount
 	if state.Health <= 0 then
+		state.Model:SetAttribute("Health", 0)
 		remove(state, true, source)
 		return true
 	end
 	state.Model:SetAttribute("Health", state.Health)
-	state.Fill.Size = UDim2.fromScale(math.clamp(state.Health / state.MaxHealth, 0, 1), 1)
 	if state == currentBoss then updateBossHud() end
 	return false
 end
@@ -366,6 +404,18 @@ function EnemyService:Init()
 	folder.Name = "Enemies"
 	folder.Parent = workspace
 	RunService.Heartbeat:Connect(step)
+
+	local fxRemote = RS:WaitForChild("Remotes"):WaitForChild("DamageFx")
+	task.spawn(function()
+		while true do
+			task.wait(GameConfig.DamageNumbers.BatchSeconds)
+			local ok, err = pcall(flushFx, fxRemote)
+			if not ok then
+				table.clear(pendingFx)
+				warn("[EnemyService] DamageFx: " .. tostring(err))
+			end
+		end
+	end)
 end
 
 return EnemyService
