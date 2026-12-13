@@ -7,7 +7,7 @@
 --    when the server's instant damage shows,
 --  * lasers / beams as fading Beam objects, lightning as jagged Beam chains that re-jag once,
 --  * hit sparks in the shot color, splash / mine explosions (flash, ground ring, debris, smoke),
---  * muzzle flash (pop ball + brief PointLight + sparks) and head recoil,
+--  * muzzle flash (pop ball + brief PointLight + sparks) (recoil lives in TurretAimController),
 --  * melee slash arcs.
 -- Effects whose start and end are farther than Fx.CullDistance from the camera are skipped.
 -- Camera shakes for explosions near the camera go through CameraShakeController.
@@ -17,6 +17,9 @@ local RunService = game:GetService("RunService")
 
 local Fx = require(RS.Shared.Data.Fx)
 local CameraShake = require(script.Parent.CameraShakeController)
+-- Hit-stop: shot/impact animations run on HitStopController's visual clock (slows during a hit-stop).
+local HitStop = require(script.Parent.HitStopController)
+local clock = HitStop.Clock
 
 local FxController = {}
 
@@ -79,7 +82,7 @@ end
 -- { T0, Dur, Step(alpha, elapsed), Done() }
 local anims = {}
 local function animate(dur: number, step, done)
-	table.insert(anims, { T0 = os.clock(), Dur = dur, Step = step, Done = done })
+	table.insert(anims, { T0 = clock(), Dur = dur, Step = step, Done = done })
 end
 
 ------------------------------------------------------------------ shared emitters
@@ -356,7 +359,7 @@ local function launch(from: Vector3, to: Vector3, kind: string, color: Color3, s
 	end
 	setEmitting(rec, true)
 	table.insert(projectiles, {
-		Rec = rec, From = from, To = to, T0 = os.clock(), Dur = dur,
+		Rec = rec, From = from, To = to, T0 = clock(), Dur = dur,
 		ArcH = (st.Arc or 0) * dist, Kind = kind, Color = color, Splash = splashR,
 	})
 end
@@ -552,38 +555,6 @@ local function muzzleFlash(pos: Vector3, color: Color3)
 	end)
 end
 
--- Recoil: nudge the firing turret's Head back along its facing and snap it home (client-only).
-local lastRecoil = setmetatable({}, { __mode = "k" })
-local function recoil(from: Vector3)
-	local placed = workspace:FindFirstChild("Placed")
-	local cam = workspace.CurrentCamera
-	if not placed or not cam or (cam.CFrame.Position - from).Magnitude > 150 then
-		return
-	end
-	for _, m in ipairs(placed:GetChildren()) do
-		local head = m:FindFirstChild("Head")
-		if head and head:IsA("Model") and head.PrimaryPart then
-			local muzzle = head.PrimaryPart:FindFirstChild("Muzzle")
-			if muzzle and (muzzle.WorldPosition - from).Magnitude < 1.5 then
-				local now = os.clock()
-				if now - (lastRecoil[head] or 0) < 0.15 then
-					return
-				end
-				lastRecoil[head] = now
-				local cf = head:GetPivot()
-				local back = cf * CFrame.new(0, 0, 0.35)
-				head:PivotTo(back)
-				task.delay(0.07, function()
-					if head.Parent and head:GetPivot().Position:FuzzyEq(back.Position, 0.01) then
-						head:PivotTo(cf)
-					end
-				end)
-				return
-			end
-		end
-	end
-end
-
 ------------------------------------------------------------------ remote handler
 local function onFx(from, targets, projectile, color, splashR)
 	if typeof(from) ~= "Vector3" or type(targets) ~= "table" then
@@ -620,7 +591,7 @@ local function onFx(from, targets, projectile, color, splashR)
 	end
 	if visible(from) then
 		muzzleFlash(from, color)
-		recoil(from)
+		-- turret recoil (barrel kick + head shake) is drawn by TurretAimController
 	end
 end
 
@@ -651,7 +622,7 @@ function FxController:Start()
 	end
 	buildSharedEmitters()
 	RunService.RenderStepped:Connect(function()
-		local now = os.clock()
+		local now = clock()
 		updateProjectiles(now)
 		local i = 1
 		while i <= #anims do

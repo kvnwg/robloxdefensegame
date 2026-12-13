@@ -72,7 +72,10 @@ function BaseShopController:Start()
 		local function update()
 			if not frame.Visible then return end
 			local c = coins()
-			if header.TextColor3 == UIKit.White then header.Text = (isCoop() and "Shared Coins: " or "Coins: ") .. NumberFormat.Short(c) end
+			if header.TextColor3 == UIKit.White then
+				local prefix = isCoop() and "Shared Coins: " or "Coins: "
+				UIKit.numberTo(header, c, function(v) return prefix .. NumberFormat.Short(v) end)
+			end
 			if rollBtn then
 				local free = (tonumber(player:GetAttribute("FreeRolls")) or 0) > 0
 				local cost = tonumber(player:GetAttribute("RollCost")) or 1
@@ -83,10 +86,12 @@ function BaseShopController:Start()
 				local level = tonumber(runState:GetAttribute("RunUpgrade_" .. r.u.Id)) or 0
 				r.lv.Text = "Lv " .. level .. "/" .. r.u.MaxLevel
 				if level >= r.u.MaxLevel then
+					UIKit.cancelNumber(r.buy)
 					PanelKit.setButton(r.buy, "MAX", UIKit.Grey, false)
 				else
 					local cost = RunUpgrades.CostFor(r.u.Id, level + 1)
-					PanelKit.setButton(r.buy, NumberFormat.Short(cost), c >= cost and UIKit.Green or UIKit.Grey, "Coin")
+					PanelKit.setButton(r.buy, r.buy.Text, c >= cost and UIKit.Green or UIKit.Grey, "Coin")
+					UIKit.numberTo(r.buy, cost, NumberFormat.Short)
 				end
 			end
 		end

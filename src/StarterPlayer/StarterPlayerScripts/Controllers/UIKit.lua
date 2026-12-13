@@ -7,11 +7,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local Mutations = require(ReplicatedStorage.Shared.Data.Mutations)
 local Traits = require(ReplicatedStorage.Shared.Data.Traits)
 local Icons = require(ReplicatedStorage.Shared.Data.Icons)
+local UIData = require(ReplicatedStorage.Shared.Data.UI)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 
 local UIKit = {}
 
@@ -587,6 +590,230 @@ end
 function UIKit.mutationMult(id)
 	local m = id and Mutations.ById[id]
 	return m and m.Multiplier or 1
+end
+
+---------------------------------------------------------------- per-frame driver (number tweens, rarity borders)
+local numStates = setmetatable({}, { __mode = "k" }) -- label -> state
+local activeNums = {} -- label -> state (tweening)
+local rarityGrads = setmetatable({}, { __mode = "k" }) -- UIGradient -> speed (deg/s)
+local driver
+
+local function ensureDriver()
+	if driver then return end
+	driver = RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		for label, s in pairs(activeNums) do
+			if not label.Parent then
+				activeNums[label] = nil
+			elseif now >= s.T0 then
+				local a = math.clamp((now - s.T0) / s.Dur, 0, 1)
+				local e = 1 - (1 - a) ^ 3 -- ease out cubic
+				local v
+				if s.Log then
+					v = 10 ^ (s.LogFrom + (s.LogTo - s.LogFrom) * e)
+				else
+					v = s.From + (s.To - s.From) * e
+				end
+				if a >= 1 then
+					v = s.To
+				elseif s.Int then
+					v = math.floor(v + 0.5)
+				end
+				s.Shown = v
+				local ok, text = pcall(s.Fmt, v)
+				if ok then label.Text = text end
+				if a >= 1 then
+					activeNums[label] = nil
+				end
+			end
+		end
+		for g, speed in pairs(rarityGrads) do
+			if g.Parent then
+				g.Rotation = (now * speed) % 360
+			else
+				rarityGrads[g] = nil
+			end
+		end
+	end)
+end
+
+-- Bump a GuiObject's size briefly (UIScale named "PunchScale").
+function UIKit.punch(obj, scale, seconds)
+	if not obj or not obj.Parent then return end
+	local sc = obj:FindFirstChild("PunchScale") or UIKit.new("UIScale", { Name = "PunchScale" }, obj)
+	sc.Scale = scale or UIData.NumberTween.PunchScale
+	TweenService:Create(sc, TweenInfo.new(seconds or UIData.NumberTween.PunchSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+-- Count a label from `from` to `to` over `seconds` (after `delay`), text = formatter(value).
+-- formatter defaults to NumberFormat.Short.
+function UIKit.tweenNumber(label, from, to, formatter, seconds, delay)
+	formatter = formatter or NumberFormat.Short
+	from, to = tonumber(from) or 0, tonumber(to) or 0
+	local cfg = UIData.NumberTween
+	local s = numStates[label] or {}
+	numStates[label] = s
+	s.From, s.To, s.Fmt = from, to, formatter
+	s.Shown = s.Shown or from
+	s.Int = from == math.floor(from) and to == math.floor(to)
+	s.Log = false
+	if from > 0 and to > 0 then
+		local ratio = math.max(from, to) / math.min(from, to)
+		if ratio > (cfg.LogRatio or 50) then
+			s.Log, s.LogFrom, s.LogTo = true, math.log10(from), math.log10(to)
+		end
+	end
+	if not seconds then
+		local mags = 0
+		if from > 0 and to > 0 then
+			mags = math.abs(math.log10(to) - math.log10(from))
+		end
+		seconds = math.min(cfg.Seconds + cfg.PerMagnitude * mags, cfg.MaxSeconds)
+	end
+	s.Dur = math.max(seconds, 0.01)
+	s.T0 = os.clock() + (delay or 0)
+	if from == to then
+		activeNums[label] = nil
+		s.Shown = to
+		label.Text = formatter(to)
+		return
+	end
+	if (delay or 0) <= 0 then
+		label.Text = formatter(from)
+	end
+	activeNums[label] = s
+	ensureDriver()
+end
+
+-- Ease a label to a new target from whatever it shows now. The first call sets it instantly.
+-- opts = { Delay = s, Seconds = s, Punch = bool (bump the label's parent when going up), Instant = bool }
+function UIKit.numberTo(label, to, formatter, opts)
+	to = tonumber(to) or 0
+	formatter = formatter or NumberFormat.Short
+	local s = numStates[label]
+	if s and s.To == to then
+		s.Fmt = formatter
+		if not activeNums[label] then
+			local text = formatter(to)
+			if label.Text ~= text then label.Text = text end
+		end
+		return
+	end
+	if not s or s.To == nil or (opts and opts.Instant) then
+		activeNums[label] = nil
+		numStates[label] = { To = to, Shown = to, Fmt = formatter }
+		label.Text = formatter(to)
+		return
+	end
+	local from = s.Shown or to
+	UIKit.tweenNumber(label, from, to, formatter, opts and opts.Seconds, opts and opts.Delay)
+	if opts and opts.Punch and to > from then
+		local target = typeof(opts.Punch) == "Instance" and opts.Punch or label
+		task.delay(opts.Delay or 0, function()
+			UIKit.punch(target)
+		end)
+	end
+end
+
+-- Stop a running number tween (e.g. before showing a message in the label). The next numberTo
+-- call sets the text again.
+function UIKit.cancelNumber(label)
+	activeNums[label] = nil
+	local s = numStates[label]
+	if s then
+		s.To = nil
+	end
+end
+
+---------------------------------------------------------------- rarity frames
+-- Tier-colored border on an item card. Reuses the card's Border UIStroke (or makes one), sets the tier
+-- color and thickness; Mythic+ get a rotating highlight gradient, Rainbow tiers (Infinite) a rainbow one.
+-- tier = nil resets the stroke to the default dark outline. Returns the stroke.
+function UIKit.rarityFrame(obj, tier, opts)
+	opts = opts or {}
+	local cfg = UIData.RarityFrame
+	local st = opts.Stroke or obj:FindFirstChild("RarityStroke")
+	if not st then
+		for _, c in ipairs(obj:GetChildren()) do
+			if c:IsA("UIStroke") and c.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
+				st = c
+				break
+			end
+		end
+	end
+	if not st then
+		st = UIKit.stroke(obj, 2)
+	end
+	if not st:GetAttribute("BaseThickness") then
+		st:SetAttribute("BaseThickness", st.Thickness)
+	end
+	st.Name = "RarityStroke"
+	local g = st:FindFirstChild("RarityGradient")
+	local r = tier and Rarities.ById[tier]
+	if not r then
+		st.Color = UIKit.Stroke
+		st.Thickness = st:GetAttribute("BaseThickness")
+		if g then
+			rarityGrads[g] = nil
+			g:Destroy()
+		end
+		return st
+	end
+	local color = r.Color
+	st.Thickness = opts.Thickness or (cfg.Thickness[r.Order] or 2)
+	st:SetAttribute("TierColor", color)
+	if r.Order >= (cfg.AnimatedFromOrder or 6) then
+		if not g then
+			g = UIKit.new("UIGradient", { Name = "RarityGradient" }, st)
+		end
+		st.Color = UIKit.White -- the gradient carries the colors
+		if r.Rainbow then
+			local keys = {}
+			for i = 0, 6 do
+				table.insert(keys, ColorSequenceKeypoint.new(i / 6, Color3.fromHSV((i / 6) % 1, 0.75, 1)))
+			end
+			g.Color = ColorSequence.new(keys)
+			rarityGrads[g] = cfg.RainbowRotateSpeed or 180
+		else
+			local hi = color:Lerp(UIKit.White, cfg.Highlight or 0.65)
+			local lo = shade(color, 0.35)
+			g.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, lo),
+				ColorSequenceKeypoint.new(0.3, color),
+				ColorSequenceKeypoint.new(0.5, hi),
+				ColorSequenceKeypoint.new(0.7, color),
+				ColorSequenceKeypoint.new(1, lo),
+			})
+			rarityGrads[g] = cfg.RotateSpeed or 120
+		end
+		g.Enabled = true
+		ensureDriver()
+	else
+		st.Color = color
+		if g then
+			rarityGrads[g] = nil
+			g:Destroy()
+		end
+	end
+	return st
+end
+
+-- Temporarily override a rarity frame (e.g. selection): color = nil restores the tier look.
+function UIKit.rarityFrameOverride(st, color, thickness)
+	if not st then return end
+	local g = st:FindFirstChild("RarityGradient")
+	if color then
+		if g then g.Enabled = false end
+		st.Color = color
+	else
+		if g then
+			g.Enabled = true
+			st.Color = UIKit.White
+		else
+			st.Color = st:GetAttribute("TierColor") or st.Color
+		end
+	end
+	if thickness then st.Thickness = thickness end
 end
 
 return UIKit

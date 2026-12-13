@@ -97,9 +97,13 @@ local function announce(player, item, mutation, effective)
 	end
 end
 
+-- Returns isNewItem, isNewMutation, isNewTrait (first time in the Index; client shows "+1 Index entry!").
 local function recordIndex(player, item, mutation, trait)
 	local data = DataService:GetData(player)
-	if not data then return end
+	if not data then return false, false, false end
+	local newItem = (data.Index.Items[item.Id] or 0) == 0
+	local newMut = mutation ~= nil and (data.Index.Mutations[mutation.Id] or 0) == 0
+	local newTrait = (data.Index.Traits[trait.Id] or 0) == 0
 	data.Index.Items[item.Id] = (data.Index.Items[item.Id] or 0) + 1
 	if mutation then data.Index.Mutations[mutation.Id] = (data.Index.Mutations[mutation.Id] or 0) + 1 end
 	data.Index.Traits[trait.Id] = (data.Index.Traits[trait.Id] or 0) + 1
@@ -109,6 +113,7 @@ local function recordIndex(player, item, mutation, trait)
 		data.Stats.RarestPullN = item.Chance
 		data.Stats.RarestPullId = item.Id
 	end
+	return newItem, newMut, newTrait
 end
 
 -- Performs one roll. Returns true if a roll happened.
@@ -173,7 +178,7 @@ function RollService:Roll(player, auto: boolean)
 		ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,
 		SellValue = sellValue(item, mutation),
 	})
-	recordIndex(player, item, mutation, trait)
+	local newItem, newMut, newTrait = recordIndex(player, item, mutation, trait)
 	require(script.Parent.ProgressionService):CheckIndex(player)
 	local effective = RollMath.EffectiveOdds(item.Chance, luck)
 	Remotes.RollResult:FireClient(player, {
@@ -181,6 +186,7 @@ function RollService:Roll(player, auto: boolean)
 		Uid = entry.Uid, ItemId = item.Id, Name = item.Name, Category = item.Category, Rarity = item.Rarity,
 		Chance = item.Chance, EffectiveOdds = effective,
 		Mutation = entry.Mutation, Trait = entry.Trait,
+		New = newItem, NewMutation = newMut, NewTrait = newTrait,
 	})
 	announce(player, item, mutation, effective)
 	return true

@@ -3,12 +3,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 -- BannerController: on-screen announcements from Remotes.Announce.
---  * WaveStart: big animated "WAVE 12" panel that slams in and fades (boss waves red).
---  * BossSpawn: screen darkens, the boss name panel slides in, camera shake.
+--  * WaveStart: first the wave camera sweep to the enemy gates (WaveCameraController, if it plays),
+--    then the big animated "WAVE 12" panel that slams in and fades (boss waves red).
+--  * BossSpawn: screen darkens and the boss name card slides in: silhouette portrait of the boss
+--    model, "BOSS - WAVE N" tag, name, epithet (Fx.BossCard.Titles) and a health bar that fills up.
 --  * Weather / Night / revive messages: the text label in StarterGui.Banner.
--- Tunables in Shared.Data.Fx (WaveBanner, Boss).
+-- Tunables in Shared.Data.Fx (WaveBanner, Boss, BossCard, WaveCamera).
 local Fx = require(ReplicatedStorage.Shared.Data.Fx)
+local Enemies = require(ReplicatedStorage.Shared.Data.Enemies)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local CameraShake = require(script.Parent.CameraShakeController)
+local WaveCamera = require(script.Parent.WaveCameraController)
 
 local BannerController = {}
 
@@ -123,10 +128,76 @@ local function waveBanner(wave, isBoss)
 	end)
 end
 
+-- Boss data by display name (BossSpawn only sends the name).
+local function bossByName(name)
+	for _, e in pairs(Enemies.ById) do
+		if e.IsBoss and e.Name == name then
+			return e
+		end
+	end
+	return nil
+end
+
+local function findBossModel(timeout)
+	local folder = workspace:FindFirstChild("Enemies")
+	local t0 = os.clock()
+	repeat
+		if folder then
+			for _, m in ipairs(folder:GetChildren()) do
+				if m:IsA("Model") and m:GetAttribute("IsBoss") then
+					return m
+				end
+			end
+		else
+			folder = workspace:FindFirstChild("Enemies")
+		end
+		task.wait(0.1)
+	until os.clock() - t0 > timeout
+	return nil
+end
+
+-- Fills the portrait ViewportFrame with a dark silhouette of the boss model (3/4 front view).
+local STRIP = { "ParticleEmitter", "Sound", "BillboardGui", "SurfaceGui", "Highlight", "PointLight", "SpotLight",
+	"SurfaceLight", "Trail", "Beam", "Script", "LocalScript", "ModuleScript" }
+local function fillPortrait(vp, model)
+	local ok, clone = pcall(function()
+		local was = model.Archivable
+		model.Archivable = true
+		local c = model:Clone()
+		model.Archivable = was
+		return c
+	end)
+	if not ok or not clone then
+		return false
+	end
+	for _, d in ipairs(clone:GetDescendants()) do
+		for _, cls in ipairs(STRIP) do
+			if d:IsA(cls) then
+				d:Destroy()
+				break
+			end
+		end
+	end
+	local pivot = model:GetPivot()
+	clone.Parent = vp
+	local cf, size = clone:GetBoundingBox()
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 40
+	local ext = math.max(size.X, size.Y, size.Z)
+	local dist = ext / (2 * math.tan(math.rad(20))) * 0.95
+	local look = (CFrame.Angles(0, math.rad(30), 0) * pivot.Rotation).LookVector
+	local camPos = cf.Position + Vector3.new(look.X, 0, look.Z).Unit * dist + Vector3.new(0, size.Y * 0.12, 0)
+	cam.CFrame = CFrame.lookAt(camPos, cf.Position)
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	return true
+end
+
 local bossToken = 0
 local function bossEntrance(name)
 	local c = Fx.Boss
 	local wb = Fx.WaveBanner
+	local card = Fx.BossCard
 	bossToken += 1
 	local my = bossToken
 	local gui = getFxGui()
@@ -136,41 +207,152 @@ local function bossEntrance(name)
 			old:Destroy()
 		end
 	end
+	local boss = bossByName(name)
+	local runState = ReplicatedStorage:FindFirstChild("RunState")
+	local bossColor = (boss and typeof(boss.Color) == "Color3") and boss.Color or wb.BossColor
+	local epithet = boss and card.Titles[boss.Id]
+	if not epithet then
+		local world = runState and runState:GetAttribute("WorldName")
+		epithet = "Terror of the " .. tostring(world and world ~= "" and world or "Realm")
+	end
+	local wave = runState and runState:GetAttribute("Wave") or "?"
+	local posY = 0.52
+
 	local dark = make("Frame", {
 		Name = "BossDarken", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, ZIndex = 0,
 	}, gui)
 	local holder = make("Frame", {
-		Name = "BossBanner", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.6, 0, 0.45, 0),
-		Size = UDim2.fromOffset(560, 120), BackgroundColor3 = wb.Panel, BorderSizePixel = 0, ZIndex = 2,
+		Name = "BossBanner", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.6, 0, posY, 0),
+		Size = UDim2.fromOffset(600, 156), BackgroundColor3 = wb.Panel, BorderSizePixel = 0, ZIndex = 2,
+		ClipsDescendants = false,
 	}, gui)
-	make("UICorner", { CornerRadius = UDim.new(0, 20) }, holder)
+	make("UICorner", { CornerRadius = UDim.new(0, 22) }, holder)
 	make("UIStroke", { Thickness = 5, Color = wb.BossColor, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, holder)
-	make("UIGradient", { Color = ColorSequence.new(wb.Panel:Lerp(wb.BossColor, 0.45), wb.Panel), Rotation = 0 }, holder)
-	make("UIScale", { Scale = viewScale() }, holder)
-	local skull = text(holder, {
-		Text = "☠", TextColor3 = wb.BossColor, Position = UDim2.new(0, 14, 0, 14), Size = UDim2.new(0, 92, 0, 92), ZIndex = 3,
+	make("UIGradient", { Color = ColorSequence.new(wb.Panel:Lerp(wb.BossColor, 0.5), wb.Panel), Rotation = 0 }, holder)
+	local scale = make("UIScale", { Scale = viewScale() }, holder)
+
+	-- portrait: boss-coloured backdrop + silhouette of the boss model (skull until it streams in)
+	local portrait = make("Frame", {
+		Name = "Portrait", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(132, 132),
+		BackgroundColor3 = bossColor:Lerp(Color3.new(1, 1, 1), 0.35), BorderSizePixel = 0, ZIndex = 3, ClipsDescendants = true,
+	}, holder)
+	make("UICorner", { CornerRadius = UDim.new(0, 18) }, portrait)
+	make("UIStroke", { Thickness = 4, Color = Color3.fromRGB(255, 214, 90), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, portrait)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(bossColor:Lerp(Color3.new(1, 1, 1), 0.55), bossColor:Lerp(Color3.new(0, 0, 0), 0.45)),
+	}, portrait)
+	local vp = make("ViewportFrame", {
+		Name = "Silhouette", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4,
+		ImageColor3 = card.PortraitTint, Ambient = Color3.new(1, 1, 1), LightColor = Color3.new(1, 1, 1),
+	}, portrait)
+	local skull = text(portrait, {
+		Text = "☠", TextColor3 = card.PortraitTint, Position = UDim2.fromOffset(16, 16), Size = UDim2.new(1, -32, 1, -32), ZIndex = 5,
+		TextStrokeTransparency = 1,
+	})
+	local portraitScale = make("UIScale", { Scale = 0.6 }, portrait)
+
+	-- text column
+	local tag = make("Frame", {
+		Position = UDim2.fromOffset(160, 12), Size = UDim2.fromOffset(170, 26), BackgroundColor3 = wb.BossColor,
+		BorderSizePixel = 0, ZIndex = 3,
+	}, holder)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, tag)
+	text(tag, {
+		Text = "BOSS  ·  WAVE " .. tostring(wave), Size = UDim2.new(1, -16, 1, -6), Position = UDim2.fromOffset(8, 3), ZIndex = 4,
+		TextStrokeTransparency = 0.6,
 	})
 	text(holder, {
-		Text = "A BOSS APPROACHES", TextColor3 = wb.BossColor, Position = UDim2.new(0, 118, 0, 12),
-		Size = UDim2.new(1, -134, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+		Text = string.upper(tostring(name or "BOSS")), Position = UDim2.fromOffset(160, 40),
+		Size = UDim2.new(1, -176, 0, 50), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
 	})
 	text(holder, {
-		Text = string.upper(tostring(name or "BOSS")), Position = UDim2.new(0, 118, 0, 42),
-		Size = UDim2.new(1, -134, 0, 62), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+		Text = epithet, TextColor3 = bossColor:Lerp(Color3.new(1, 1, 1), 0.55), Position = UDim2.fromOffset(160, 90),
+		Size = UDim2.new(1, -176, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+		Font = Enum.Font.FredokaOne, TextStrokeTransparency = 0.4,
 	})
+	-- health preview: bar fills up, number counts up
+	local barBack = make("Frame", {
+		Position = UDim2.fromOffset(160, 120), Size = UDim2.new(1, -176, 0, 20), BackgroundColor3 = Color3.fromRGB(20, 14, 34),
+		BorderSizePixel = 0, ZIndex = 3,
+	}, holder)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, barBack)
+	make("UIStroke", { Thickness = 2, Color = Color3.fromRGB(10, 6, 20) }, barBack)
+	local fill = make("Frame", {
+		Size = UDim2.fromScale(0, 1), BackgroundColor3 = wb.BossColor, BorderSizePixel = 0, ZIndex = 4,
+	}, barBack)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 140, 140), Color3.fromRGB(200, 30, 50)) }, fill)
+	local hpText = text(barBack, {
+		Text = "♥ ???", Size = UDim2.new(1, -12, 1, -4), Position = UDim2.fromOffset(6, 2), ZIndex = 5,
+		TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.2,
+	})
+	-- shine sweep across the card
+	local shine = make("Frame", {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55,
+		BorderSizePixel = 0, ZIndex = 6, Active = false,
+	}, holder)
+	make("UICorner", { CornerRadius = UDim.new(0, 22) }, shine)
+	local shineGrad = make("UIGradient", {
+		Rotation = 20, Offset = Vector2.new(-1.2, 0),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 1), NumberSequenceKeypoint.new(0.5, 0.2),
+			NumberSequenceKeypoint.new(0.55, 1), NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, shine)
+
 	TweenService:Create(dark, TweenInfo.new(c.DarkenTime), { BackgroundTransparency = 1 - c.Darken }):Play()
-	TweenService:Create(holder, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0.45, 0) }):Play()
+	TweenService:Create(holder, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, posY, 0) }):Play()
 	CameraShake.Shake(c.EntranceShake, c.EntranceShakeTime)
+
+	-- portrait + health fill after the slide-in
+	task.spawn(function()
+		task.wait(0.3)
+		if my ~= bossToken then return end
+		TweenService:Create(portraitScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		TweenService:Create(shineGrad, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Offset = Vector2.new(1.2, 0) }):Play()
+		local max = 0
+		local t0 = os.clock()
+		while max <= 0 and os.clock() - t0 < 0.8 do
+			max = runState and tonumber(runState:GetAttribute("BossMaxHealth")) or 0
+			if max <= 0 then task.wait(0.05) end
+		end
+		if my ~= bossToken or not fill.Parent then return end
+		local dur = 0.9
+		TweenService:Create(fill, TweenInfo.new(dur, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1, 1) }):Play()
+		local s0 = os.clock()
+		while os.clock() - s0 < dur do
+			if my ~= bossToken or not hpText.Parent then return end
+			local a = 1 - (1 - (os.clock() - s0) / dur) ^ 4
+			hpText.Text = max > 0 and ("♥ " .. NumberFormat.Short(math.floor(max * a)) .. " HP") or "♥ ???"
+			task.wait()
+		end
+		hpText.Text = max > 0 and ("♥ " .. NumberFormat.Short(max) .. " HP") or "♥ ???"
+	end)
+	task.spawn(function()
+		local model = findBossModel(1.2)
+		if my ~= bossToken or not model or not vp.Parent then return end
+		if fillPortrait(vp, model) then
+			skull.Visible = false
+		end
+	end)
+
 	task.spawn(function()
 		local t0 = os.clock()
-		while os.clock() - t0 < c.Hold do
-			if my ~= bossToken or not skull.Parent then return end
-			skull.Rotation = math.sin((os.clock() - t0) * 12) * 8
+		local hold = card.Hold or c.Hold
+		while os.clock() - t0 < hold do
+			if my ~= bossToken or not holder.Parent then return end
+			local t = os.clock() - t0
+			skull.Rotation = math.sin(t * 12) * 8
+			if t > 0.65 then
+				portraitScale.Scale = 1 + math.sin(t * 5) * 0.025
+			end
 			task.wait()
 		end
 		if my ~= bossToken then return end
-		TweenService:Create(holder, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(1.6, 0, 0.45, 0) }):Play()
+		TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = viewScale() * 0.9 }):Play()
+		TweenService:Create(holder, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(1.6, 0, posY, 0) }):Play()
 		local t = TweenService:Create(dark, TweenInfo.new(0.5), { BackgroundTransparency = 1 })
 		t:Play()
 		t.Completed:Wait()
@@ -227,11 +409,25 @@ function BannerController:Start()
 	announce.OnClientEvent:Connect(function(kind, payload)
 		payload = payload or {}
 		if kind == "WaveStart" then
-			local ok, err = pcall(waveBanner, payload.Wave, payload.IsBoss == true)
-			if not ok then
-				warn("[BannerController] " .. tostring(err))
-				show("Wave " .. tostring(payload.Wave), payload.IsBoss and RED or YELLOW, payload.IsBoss == true)
+			-- camera sweep to the gates first (if it plays), then the banner
+			local okSweep, sweepTime = pcall(WaveCamera.Begin, payload)
+			if not okSweep then
+				warn("[BannerController] wave camera: " .. tostring(sweepTime))
+				sweepTime = 0
 			end
+			task.spawn(function()
+				if (tonumber(sweepTime) or 0) > 0 then
+					local t0 = os.clock()
+					repeat
+						task.wait(0.05)
+					until not WaveCamera.IsActive() or os.clock() - t0 > sweepTime + 1.5
+				end
+				local ok, err = pcall(waveBanner, payload.Wave, payload.IsBoss == true)
+				if not ok then
+					warn("[BannerController] " .. tostring(err))
+					show("Wave " .. tostring(payload.Wave), payload.IsBoss and RED or YELLOW, payload.IsBoss == true)
+				end
+			end)
 		elseif kind == "BossSpawn" then
 			local ok, err = pcall(bossEntrance, payload.BossName)
 			if not ok then

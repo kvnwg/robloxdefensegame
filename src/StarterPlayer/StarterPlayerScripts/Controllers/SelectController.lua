@@ -293,6 +293,7 @@ function SelectController:Start()
 		local tierColor = UIKit.tierColor(item.Rarity)
 		nameLabel.TextColor3 = tierColor
 		tierLabel.TextColor3 = tierColor
+		UIKit.rarityFrame(panel, item.Rarity, { Thickness = math.max(3, (require(RS.Shared.Data.UI).RarityFrame.Thickness[(UIKit.rarity(item.Rarity) or {}).Order or 1] or 3)) })
 		local r = UIKit.rarity(item.Rarity)
 		local tierName = string.upper((r and (r.Name or r.Id)) or tostring(item.Rarity))
 		local catText = item.Category == "Turret" and (kind == "Mine" and "MINE" or "TURRET") or string.upper(tostring(kind))

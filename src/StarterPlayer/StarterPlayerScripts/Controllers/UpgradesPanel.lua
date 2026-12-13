@@ -73,7 +73,7 @@ function UpgradesPanel.Build(gui)
 		local p = ProfileController.Get()
 		local cash = ProfileController.Cash()
 		header.TextColor3 = UIKit.White
-		header.Text = "Cash: " .. NumberFormat.Short(cash)
+		UIKit.numberTo(header, cash, function(v) return "Cash: " .. NumberFormat.Short(v) end)
 		for id, r in pairs(rows) do
 			local n = r.node
 			local level = (p.Upgrades or {})[id] or 0

@@ -1,90 +1,203 @@
+-- NotifyController: toasts (Luxury pass 4). Stacked top-right under the Roblox top bar, slide in from the
+-- right, auto-dismiss, icon + color by kind, tap to dismiss, at most Data.UI.Toasts.Max on screen.
+--   NotifyController.Toast(text, kind?, opts?)   local toast. kind = a key of Data.UI.Toasts.Kinds
+--     (info, success, error, cash, coins, index, checkpoint, trophy, rebirth, gold).
+--     opts = { Seconds, Sound = true (error buzz for local errors; server Notify errors are already
+--     voiced by AudioController) }
+-- Server Notify texts are mapped to kinds by Data.UI.Toasts.Patterns ("+N Cash" -> cash, ...).
+-- "+1 Index entry!" shows after the reveal when a RollResult has New = true (first time that item).
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local UIData = require(ReplicatedStorage.Shared.Data.UI)
 local UIKit = require(script.Parent.UIKit)
 
 local NotifyController = {}
 
-local KIND_COLORS = {
-	error = Color3.fromRGB(235, 90, 90),
-	info = Color3.fromRGB(150, 170, 255),
-	success = Color3.fromRGB(120, 230, 110),
-}
-local KIND_ICONS = { error = "Warning", info = "Star", success = "Star" }
+local T = UIData.Toasts
+local holder, holderScale
+local toasts = {} -- newest first: { Frame, Slot, H, Dying }
+local pending = {} -- toasts asked for before Start built the holder
+
+local function maxToasts()
+	local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1000, 800)
+	return vp.Y < (T.SmallScreenHeight or 500) and (T.MaxSmallScreen or 3) or (T.Max or 4)
+end
+
+-- Re-stack: newest at the top, older ones slide down.
+local function layout()
+	local y = 0
+	for _, e in ipairs(toasts) do
+		if not e.Dying then
+			TweenService:Create(e.Slot, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = UDim2.fromOffset(0, y),
+			}):Play()
+			y += e.H + (T.Gap or 6)
+		end
+	end
+end
+
+local function dismiss(e)
+	if e.Dying then return end
+	e.Dying = true
+	local tw = TweenService:Create(e.Frame, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Position = UDim2.new(1, 40, 0, 0),
+	})
+	tw.Completed:Once(function()
+		e.Slot:Destroy()
+	end)
+	tw:Play()
+	for i, x in ipairs(toasts) do
+		if x == e then
+			table.remove(toasts, i)
+			break
+		end
+	end
+	layout()
+end
+
+function NotifyController.Toast(text, kind, opts)
+	opts = opts or {}
+	if not holder then
+		table.insert(pending, { text, kind, opts })
+		return
+	end
+	local look = T.Kinds[kind] or T.Kinds.info
+	local gold = look.Gold == true
+	local color = look.Color
+	local h = gold and (T.GoldHeight or 52) or (T.Height or 44)
+
+	-- slot (stack position) holds the sliding card
+	local slot = UIKit.new("Frame", {
+		Name = "ToastSlot", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, h), Position = UDim2.fromOffset(0, 0),
+	}, holder)
+	local card = UIKit.new("TextButton", {
+		Name = "Toast", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1),
+		Position = UDim2.new(1, 40, 0, 0), BackgroundColor3 = gold and Color3.fromRGB(120, 84, 14) or UIKit.Panel,
+		BorderSizePixel = 0,
+	}, slot)
+	UIKit.corner(card, 12)
+	UIKit.stroke(card, gold and 4 or 3, gold and UIKit.Yellow or UIKit.Stroke)
+	UIKit.gradient(card, Color3.fromRGB(160, 155, 180))
+	-- colored accent strip on the left + icon badge
+	local accent = UIKit.new("Frame", {
+		Name = "Accent", BackgroundColor3 = color, BorderSizePixel = 0, Size = UDim2.new(0, h, 1, 0),
+	}, card)
+	UIKit.corner(accent, 12)
+	UIKit.gradient(accent, Color3.fromRGB(150, 150, 165))
+	UIKit.icon(accent, look.Icon or "Star", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(h - 12, h - 12),
+	})
+	UIKit.label(card, {
+		Name = "Text", Text = tostring(text), TextColor3 = gold and UIKit.Yellow or UIKit.White,
+		Position = UDim2.new(0, h + 8, 0, 4), Size = UDim2.new(1, -h - 16, 1, -8), Max = gold and 20 or 18,
+		TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true,
+	})
+	-- countdown line along the bottom
+	local life = opts.Seconds or (gold and T.GoldSeconds) or (kind == "error" and T.ErrorSeconds) or T.Seconds or 3
+	local timer = UIKit.new("Frame", {
+		Name = "Timer", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, h, 1, -3), Size = UDim2.new(1, -h - 10, 0, 3),
+		BackgroundColor3 = color, BackgroundTransparency = 0.3, BorderSizePixel = 0,
+	}, card)
+	UIKit.corner(timer, 2)
+
+	local e = { Frame = card, Slot = slot, H = h }
+	table.insert(toasts, 1, e)
+	-- too many: drop the oldest
+	local limit = maxToasts()
+	local alive = {}
+	for _, x in ipairs(toasts) do
+		if not x.Dying then table.insert(alive, x) end
+	end
+	for i = #alive, limit + 1, -1 do
+		dismiss(alive[i])
+	end
+	layout()
+	TweenService:Create(card, TweenInfo.new(T.SlideSeconds or 0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Position = UDim2.fromScale(0, 0),
+	}):Play()
+	TweenService:Create(timer, TweenInfo.new(life, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 3) }):Play()
+	if gold then
+		UIKit.punch(card, 1.08, 0.3)
+	end
+	card.Activated:Connect(function()
+		dismiss(e)
+	end)
+	if opts.Sound and kind == "error" then
+		local ok, Audio = pcall(require, script.Parent.AudioController)
+		if ok and Audio.Play then Audio.Play("Error") end
+	end
+	task.delay(life, function()
+		dismiss(e)
+	end)
+end
+
+local function kindFor(text, kind)
+	for _, p in ipairs(T.Patterns or {}) do
+		if string.find(text, p[1]) then
+			return p[2]
+		end
+	end
+	if kind == "bad" or kind == "warn" then return "error" end
+	return (T.Kinds[kind] and kind) or "info"
+end
 
 function NotifyController:Start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local gui = UIKit.gui("NotifyUI")
+	local player = Players.LocalPlayer
 
-	local holder = UIKit.new("Frame", {
-		Name = "Toasts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 235),
-		Size = UDim2.new(0.5, 0, 0, 200), BackgroundTransparency = 1,
+	holder = UIKit.new("Frame", {
+		Name = "Toasts", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8),
+		Size = UDim2.fromOffset(T.Width or 300, 260), BackgroundTransparency = 1,
 	}, gui)
-	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(240, 100), MaxSize = Vector2.new(420, 400) }, holder)
-	UIKit.new("UIListLayout", {
-		SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5),
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-	}, holder)
-
-	-- keep the toasts just under the HUD stack (wave card / boss bar / hazard pill) on every screen size
-	task.spawn(function()
-		local hud = UIKit.gui("HUD")
-		local stack = hud:WaitForChild("TopStack", 15)
-		if not stack then return end
-		local function place()
-			local bottom = stack.AbsolutePosition.Y + stack.AbsoluteSize.Y
-			holder.Position = UDim2.new(0.5, 0, 0, math.max(8, bottom - gui.AbsolutePosition.Y + 10))
-		end
-		stack:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
-		stack:GetPropertyChangedSignal("AbsolutePosition"):Connect(place)
-		place()
-	end)
-
-	local counter = 0
-
-	local function toast(text, color, gold, iconKey)
-		counter += 1
-		local order = counter
-		local h = gold and 42 or 34
-		local t = UIKit.new("Frame", {
-			Size = UDim2.new(1, 0, 0, h), LayoutOrder = order,
-			BackgroundColor3 = gold and Color3.fromRGB(120, 84, 14) or UIKit.Panel,
-		}, holder)
-		UIKit.corner(t, 10)
-		local st = UIKit.stroke(t, gold and 4 or 3, gold and UIKit.Yellow or color)
-		UIKit.gradient(t, Color3.fromRGB(160, 155, 180))
-		local ic = UIKit.icon(t, iconKey or (gold and "Trophy" or "Star"), {
-			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 5, 0.5, 0), Size = UDim2.fromOffset(h - 8, h - 8),
-		})
-		local l = UIKit.label(t, {
-			Text = text, TextColor3 = gold and UIKit.Yellow or color,
-			Position = UDim2.new(0, h, 0, 3), Size = UDim2.new(1, -h - 8, 1, -6), Max = gold and 20 or 17,
-		})
-		UIKit.listIn(t, 0)
-		for _, c in ipairs(holder:GetChildren()) do
-			if c:IsA("Frame") and c.LayoutOrder < order - 3 then
-				c:Destroy()
-			end
-		end
-		task.delay(gold and 4 or 2.5, function()
-			if not t.Parent then
-				return
-			end
-			local info = TweenInfo.new(0.4)
-			TweenService:Create(t, info, { BackgroundTransparency = 1 }):Play()
-			TweenService:Create(st, info, { Transparency = 1 }):Play()
-			TweenService:Create(l, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-			if ic:IsA("ImageLabel") then
-				TweenService:Create(ic, info, { ImageTransparency = 1 }):Play()
-			end
-			task.wait(0.45)
-			t:Destroy()
-		end)
+	holderScale = UIKit.new("UIScale", { Name = "FitScale" }, holder)
+	local function fit()
+		local vp = workspace.CurrentCamera.ViewportSize
+		holderScale.Scale = UIKit.hudScale(vp)
+		-- never wider than ~45% of a narrow phone screen
+		holder.Size = UDim2.fromOffset(math.min(T.Width or 300, vp.X * 0.45 / holderScale.Scale), 260)
 	end
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	fit()
+
+	for _, p in ipairs(pending) do
+		NotifyController.Toast(p[1], p[2], p[3])
+	end
+	table.clear(pending)
 
 	remotes:WaitForChild("Notify").OnClientEvent:Connect(function(text, kind)
-		toast(tostring(text), KIND_COLORS[kind] or KIND_COLORS.info, false, KIND_ICONS[kind] or "Star")
+		text = tostring(text)
+		NotifyController.Toast(text, kindFor(text, kind))
+	end)
+
+	-- "+1 Index entry!" the first time an item is rolled (server sets New on the RollResult); shown after
+	-- the reveal so it doesn't spoil it.
+	remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(result)
+		if type(result) ~= "table" or result.Kind ~= "Item" then return end
+		local names = {}
+		if result.New then table.insert(names, tostring(result.Name or "")) end
+		if result.NewMutation then table.insert(names, tostring(result.Mutation) .. " mutation") end
+		if result.NewTrait then table.insert(names, tostring(UIKit.traitName(result.Trait) or result.Trait) .. " trait") end
+		if #names == 0 then return end
+		local lines = {
+			(#names == 1 and "+1 Index entry! " or ("+" .. #names .. " Index entries! ")) .. table.concat(names, ", "),
+		}
+		task.spawn(function()
+			local rollGui = player:WaitForChild("PlayerGui"):FindFirstChild("RollUI")
+			local t0 = os.clock()
+			task.wait(0.15)
+			while rollGui and os.clock() - t0 < (T.IndexDelayMax or 6) do
+				local untilT = math.max(tonumber(rollGui:GetAttribute("RevealUntil")) or 0, tonumber(rollGui:GetAttribute("BuildupUntil")) or 0)
+				if os.clock() >= untilT then break end
+				task.wait(0.1)
+			end
+			for _, l in ipairs(lines) do
+				NotifyController.Toast(l, "index")
+			end
+		end)
 	end)
 
 	remotes:WaitForChild("Announce").OnClientEvent:Connect(function(kind, payload)
@@ -99,7 +212,7 @@ function NotifyController:Start()
 		if payload.Scope == "global" then
 			text = "[GLOBAL] " .. text
 		end
-		toast(text, UIKit.Yellow, true)
+		NotifyController.Toast(text, "gold")
 	end)
 end
 

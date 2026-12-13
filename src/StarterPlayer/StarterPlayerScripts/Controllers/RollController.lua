@@ -6,6 +6,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local RP = require(ReplicatedStorage.Shared.Data.RollPresentation)
 local UIKit = require(script.Parent.UIKit)
 local AudioController = require(script.Parent.AudioController)
+local CoinFly = require(script.Parent.CoinFlyController)
 
 local RollController = {}
 
@@ -47,6 +48,24 @@ function RollController:Start()
 		BackgroundColor3 = UIKit.Panel, BackgroundTransparency = 0,
 	}, UIKit.Green)
 	UIKit.tooltip(coinChip, "Coins: earned from kills and waves this run. Spend them on rolls. Reset every run.")
+	CoinFly.SetTarget(coinChip)
+	local function fmtLuck(v)
+		return "x" .. NumberFormat.Short(v)
+	end
+	-- Coins counter: eases to the new value; after a kill it waits for the flying coins to land.
+	-- Deferred so PolishFxController's kill hook (same Coins change) has started the fly first.
+	local function updateCoins()
+		local claim = CoinFly.TakeClaim()
+		if claim then
+			UIKit.numberTo(coinsLabel, num("Coins"), NumberFormat.Short, { Delay = claim.Delay, Seconds = claim.Seconds })
+		else
+			UIKit.numberTo(coinsLabel, num("Coins"), NumberFormat.Short, { Punch = coinChip })
+		end
+	end
+	player:GetAttributeChangedSignal("Coins"):Connect(function()
+		task.defer(updateCoins)
+	end)
+	updateCoins()
 	UIKit.tooltip(luckChip, function()
 		local chain = num("LuckChain", 1)
 		return "Total Luck: dice x upgrades x rebirths x Index x potions."
@@ -354,8 +373,7 @@ function RollController:Start()
 		-- controllers pin to the bar (UPGRADES, AUTO) follow bar.Visible.
 		bar.Visible = (state == "Intermission" or state == "Wave") and runState:GetAttribute("Mode") ~= "Lobby" and gui.Enabled
 
-		coinsLabel.Text = NumberFormat.Short(num("Coins"))
-		luckLabel.Text = "x" .. NumberFormat.Short(num("Luck", 1))
+		UIKit.numberTo(luckLabel, num("Luck", 1), fmtLuck)
 		if num("FreeRolls") > 0 then
 			costLabel.Text = "FREE (" .. NumberFormat.Commas(num("FreeRolls")) .. ")"
 		else

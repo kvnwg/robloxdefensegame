@@ -131,6 +131,7 @@ function InventoryController:Start()
 			}, equipStrip)
 			UIKit.corner(chip, 8)
 			UIKit.stroke(chip, 2, color)
+			if it then UIKit.rarityFrame(chip, it.Rarity) end
 			UIKit.icon(chip, "Equip", {
 				AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(24, 24),
 			})
@@ -230,10 +231,9 @@ function InventoryController:Start()
 	end
 
 	local function styleCard(card, uid, tierColor)
-		local st = card:FindFirstChildOfClass("UIStroke")
+		local st = card:FindFirstChild("RarityStroke") or card:FindFirstChildOfClass("UIStroke")
 		local isSel = selected[uid] == true
-		st.Thickness = isSel and 5 or 2
-		st.Color = isSel and UIKit.White or tierColor
+		UIKit.rarityFrameOverride(st, isSel and UIKit.White or nil, isSel and 5 or (st:GetAttribute("TierThickness") or 2))
 		card.Check.Visible = isSel
 	end
 
@@ -254,7 +254,9 @@ function InventoryController:Start()
 				BackgroundColor3 = UIKit.Dark:Lerp(tierColor, 0.25),
 			}, scroll)
 			UIKit.corner(card, 10)
-			UIKit.new("UIStroke", { Thickness = 2, Color = tierColor, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
+			local rst = UIKit.new("UIStroke", { Thickness = 2, Color = tierColor, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
+			UIKit.rarityFrame(card, it.Rarity, { Stroke = rst })
+			rst:SetAttribute("TierThickness", rst.Thickness)
 			UIKit.gradient(card, Color3.fromRGB(170, 165, 195))
 			UIKit.listIn(card, i)
 			local traitTip = UIKit.traitDescription(e.Trait)

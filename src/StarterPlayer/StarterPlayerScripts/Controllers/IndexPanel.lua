@@ -93,10 +93,11 @@ function IndexPanel.Build(gui)
 	}, body)
 	UIKit.new("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 2) }, body)
 
-	local function cell(text, sub, color, order, tip)
+	local function cell(text, sub, color, order, tip, tier)
 		local c = UIKit.new("Frame", { BackgroundColor3 = UIKit.Dark:Lerp(color, 0.12), BorderSizePixel = 0, LayoutOrder = order }, body)
 		UIKit.corner(c, 10)
 		UIKit.stroke(c, 2, color)
+		if tier then UIKit.rarityFrame(c, tier) end
 		UIKit.gradient(c, Color3.fromRGB(170, 165, 195))
 		UIKit.listIn(c, order)
 		if tip then
@@ -138,7 +139,7 @@ function IndexPanel.Build(gui)
 				local color = UIKit.tierColor(it.Rarity)
 				if n and n > 0 then
 					found += 1
-					cell(it.Name, "x" .. n, color, i, it.Name .. " (" .. tostring(it.Rarity) .. "): rolled " .. n .. " times")
+					cell(it.Name, "x" .. n, color, i, it.Name .. " (" .. tostring(it.Rarity) .. "): rolled " .. n .. " times", it.Rarity)
 				else
 					cell("???", it.Rarity, dim(color), i, "Not found yet (" .. tostring(it.Rarity) .. ")")
 				end

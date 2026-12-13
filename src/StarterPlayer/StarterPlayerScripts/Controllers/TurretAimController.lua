@@ -2,23 +2,31 @@
 -- heads; when a turret targets/fires it sets model attributes AimAt (Vector3) and AimTime (server
 -- time). This controller smoothly turns each turret's Head (yaw, around Head.YawPivot) and Barrel
 -- (pitch, around Barrel.PitchPivot) toward the aim point every frame, kicks the barrel back on each
--- shot (Remotes.TurretFx) and, with no recent target, slowly sweeps the head (idle scan).
+-- shot (Remotes.TurretFx): barrel kickback + upward kick, head pushed back with a quick yaw shake.
+-- With no recent target the head scans: it turns to a random point within ScanArc of the last aim
+-- direction, pauses there, then picks the next one (Data.Fx.TurretLife).
+-- Turrets with model attribute Powered = true (server: the owner has a turret-boosting augment;
+-- PoweredBy = the augment effect) get a soft pulsing neon ring at the base + a PointLight in the
+-- augment colour (Data.Fx.Powered). Rings/lights are client-only parts in workspace.ClientFx.
 -- Only turrets within RADIUS of the camera are animated; those past NEAR update at FAR_HZ.
 -- Head attributes from ItemModels: NoPitch (bool), PitchBias (degrees).
 
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Fx = require(RS.Shared.Data.Fx)
+local LIFE = Fx.TurretLife
+local POWER = Fx.Powered
+
 local RADIUS = 200
 local NEAR = 80
 local FAR_HZ = 12
 local IDLE_AFTER = 2.5 -- seconds without a shot before idle scanning
 local YAW_RATE = 9 -- smoothing rates (1/s) while engaged
-local IDLE_RATE = 2
 local PITCH_RATE = 7
 local MIN_PITCH, MAX_PITCH = math.rad(-25), math.rad(40)
-local RECOIL_DIST = 0.35
 local TAU = math.pi * 2
+local rng = Random.new()
 
 local TurretAimController = {}
 
@@ -71,6 +79,89 @@ local function track(model)
 	if st then states[model] = st end
 end
 
+------------------------------------------------------------------ augment-powered glow
+local fxFolder
+local function getFolder()
+	if not fxFolder or not fxFolder.Parent then
+		fxFolder = workspace:FindFirstChild("ClientFx")
+		if not fxFolder then
+			fxFolder = Instance.new("Folder")
+			fxFolder.Name = "ClientFx"
+			fxFolder.Parent = workspace
+		end
+	end
+	return fxFolder
+end
+
+local function powerColor(model)
+	return POWER.Colors[model:GetAttribute("PoweredBy") or ""] or POWER.Default
+end
+
+local function dropRing(st)
+	if st.Ring then
+		st.Ring:Destroy()
+		st.Ring, st.Light, st.RingBy = nil, nil, nil
+	end
+end
+
+local function makeRing(st)
+	local hb = st.Hitbox
+	local d = math.max(hb.Size.X, hb.Size.Z) + POWER.RingPad
+	local ring = Instance.new("Part")
+	ring.Name = "PoweredRing"
+	ring.Anchored, ring.CanCollide, ring.CanQuery, ring.CanTouch, ring.CastShadow = true, false, false, false, false
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Material = Enum.Material.Neon
+	ring.Size = Vector3.new(POWER.RingThickness, d, d)
+	ring.CFrame = hb.CFrame * CFrame.new(0, -hb.Size.Y / 2 + POWER.RingThickness / 2 + 0.05, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	local light = Instance.new("PointLight")
+	light.Range = POWER.LightRange
+	light.Shadows = false
+	light.Enabled = false
+	light.Parent = ring
+	ring.Parent = getFolder()
+	st.Ring, st.Light = ring, light
+	st.RingBy = nil
+end
+
+-- Runs ~15 times a second over every tracked turret.
+local function updatePowered(now, camPos)
+	local lights = 0
+	for m, st in pairs(states) do
+		local on = m.Parent ~= nil and m:GetAttribute("Powered") == true
+		if on and not st.Ring then
+			makeRing(st)
+		elseif not on and st.Ring then
+			dropRing(st)
+		end
+		local ring = st.Ring
+		if ring then
+			local by = m:GetAttribute("PoweredBy") or ""
+			if st.RingBy ~= by then
+				st.RingBy = by
+				local c = powerColor(m)
+				ring.Color = c
+				st.Light.Color = c
+			end
+			local dist = (st.Hitbox.Position - camPos).Magnitude
+			if dist <= RADIUS then
+				local a = (math.sin(now * POWER.PulseSpeed + st.Phase) + 1) / 2
+				local tr = POWER.RingTransparency
+				ring.Transparency = tr[2] + (tr[1] - tr[2]) * a
+				local useLight = dist <= POWER.LightDistance and lights < POWER.MaxLights
+				if useLight then
+					lights += 1
+					local b = POWER.LightBrightness
+					st.Light.Brightness = b[1] + (b[2] - b[1]) * a
+				end
+				st.Light.Enabled = useLight
+			else
+				st.Light.Enabled = false
+			end
+		end
+	end
+end
+
 -- The yaw (relative to the rest pose) that faces a world point.
 local function yawTo(restCF, pos)
 	local lp = restCF:PointToObjectSpace(pos)
@@ -82,6 +173,32 @@ local function wrap(a)
 end
 
 local parts, cframes = {}, {}
+
+-- Idle scan: hold at a point, then turn to a new random point within ScanArc of the last aim yaw.
+local function scan(st, now)
+	if st.ScanMode == nil then
+		st.ScanMode = "hold"
+		st.ScanUntil = now + rng:NextNumber(LIFE.ScanPauseMin, LIFE.ScanPauseMax)
+		st.ScanYaw = st.Yaw
+		st.ScanPitch = 0
+	end
+	if st.ScanMode == "hold" and now >= st.ScanUntil then
+		st.ScanMode = "move"
+		local nextYaw
+		for _ = 1, 4 do
+			nextYaw = st.LastYaw + rng:NextNumber(-LIFE.ScanArc, LIFE.ScanArc)
+			if math.abs(wrap(nextYaw - st.Yaw)) > LIFE.ScanArc * 0.35 then
+				break
+			end
+		end
+		st.ScanYaw = nextYaw
+		st.ScanPitch = rng:NextNumber(-LIFE.ScanPitch, LIFE.ScanPitch)
+	elseif st.ScanMode == "move" and math.abs(wrap(st.ScanYaw - st.Yaw)) < 0.05 then
+		st.ScanMode = "hold"
+		st.ScanUntil = now + rng:NextNumber(LIFE.ScanPauseMin, LIFE.ScanPauseMax)
+	end
+	return st.ScanYaw, st.NoPitch and 0 or (st.PitchBias * 0.5 + st.ScanPitch)
+end
 
 local function step(st, dt, now, serverNow)
 	local m = st.Model
@@ -100,6 +217,7 @@ local function step(st, dt, now, serverNow)
 	if target then
 		tYaw = yawTo(rest, target)
 		st.LastYaw = tYaw
+		st.ScanMode = nil
 		rate = YAW_RATE
 		tPitch = 0
 		if st.PitchRel and not st.NoPitch then
@@ -108,23 +226,31 @@ local function step(st, dt, now, serverNow)
 			tPitch = math.clamp(math.atan2(d.Y, math.sqrt(d.X * d.X + d.Z * d.Z)) + st.PitchBias, MIN_PITCH, MAX_PITCH)
 		end
 	else
-		-- idle scan: a slow sweep around the last aim direction
-		tYaw = st.LastYaw + math.sin(now * 0.35 + st.Phase) * 0.9
-		tPitch = st.NoPitch and 0 or (st.PitchBias * 0.5 + math.sin(now * 0.5 + st.Phase) * 0.06)
-		rate = IDLE_RATE
+		-- idle scan: turn to a point, pause, turn to the next
+		tYaw, tPitch = scan(st, now)
+		rate = LIFE.ScanRate
 	end
 
 	st.Yaw = wrap(st.Yaw + wrap(tYaw - st.Yaw) * (1 - math.exp(-rate * dt)))
 	st.Pitch += (tPitch - st.Pitch) * (1 - math.exp(-PITCH_RATE * dt))
-	st.Recoil = math.max(0, st.Recoil - dt * 7)
+	if st.FreshRecoil then
+		st.FreshRecoil = false -- show the full kick on the shot frame
+	else
+		st.Recoil *= math.exp(-LIFE.RecoilDecay * dt)
+	end
+	if st.Recoil < 0.01 then
+		st.Recoil = 0
+	end
 
-	local yawCF = rest * CFrame.Angles(0, st.Yaw, 0)
+	local r = st.Recoil
+	local shake = r > 0 and math.sin(now * LIFE.HeadShakeFreq + st.Phase) * LIFE.HeadShake * r or 0
+	local yawCF = rest * CFrame.Angles(0, st.Yaw + shake, 0) * CFrame.new(0, 0, r * LIFE.HeadKick)
 	for i, p in ipairs(st.YawParts) do
 		table.insert(parts, p)
 		table.insert(cframes, yawCF * st.YawOff[i])
 	end
 	if st.PitchRel then
-		local pitchCF = yawCF * st.PitchRel * CFrame.Angles(st.Pitch, 0, 0) * CFrame.new(0, 0, st.Recoil * RECOIL_DIST)
+		local pitchCF = yawCF * st.PitchRel * CFrame.Angles(st.Pitch + r * LIFE.RecoilPitch, 0, 0) * CFrame.new(0, 0, r * LIFE.RecoilDist)
 		for i, p in ipairs(st.PitchParts) do
 			table.insert(parts, p)
 			table.insert(cframes, pitchCF * st.PitchOff[i])
@@ -153,6 +279,8 @@ local function onShot(from, targets, projectile)
 		best.LocalAim = to
 		best.LocalAimAt = os.clock()
 		best.Recoil = 1
+		best.FreshRecoil = true
+		best.ScanMode = nil
 		-- catch most of the way up at once so the shot leaves from where the barrel points
 		local rest = best.Hitbox.CFrame * best.YawRel
 		best.Yaw = wrap(best.Yaw + wrap(yawTo(rest, to) - best.Yaw) * 0.7)
@@ -167,14 +295,19 @@ function TurretAimController:Start()
 			task.defer(track, m)
 		end)
 		placedFolder.ChildRemoved:Connect(function(m)
+			local st = states[m]
+			if st then dropRing(st) end
 			states[m] = nil
 		end)
 		for _, m in ipairs(placedFolder:GetChildren()) do track(m) end
 		-- safety rescan (streaming / late attributes)
 		while true do
 			task.wait(2)
-			for m in pairs(states) do
-				if m.Parent ~= placedFolder then states[m] = nil end
+			for m, st in pairs(states) do
+				if m.Parent ~= placedFolder then
+					dropRing(st)
+					states[m] = nil
+				end
 			end
 			for _, m in ipairs(placedFolder:GetChildren()) do track(m) end
 		end
@@ -184,12 +317,18 @@ function TurretAimController:Start()
 	local fx = remotes:WaitForChild("TurretFx", 30)
 	if fx then fx.OnClientEvent:Connect(onShot) end
 
+	local powerAcc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		local cam = workspace.CurrentCamera
 		if not cam or next(states) == nil then return end
 		local camPos = cam.CFrame.Position
 		local now = os.clock()
 		local serverNow = workspace:GetServerTimeNow()
+		powerAcc += dt
+		if powerAcc >= 1 / 15 then
+			powerAcc = 0
+			updatePowered(now, camPos)
+		end
 		table.clear(parts)
 		table.clear(cframes)
 		for _, st in pairs(states) do

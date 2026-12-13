@@ -114,4 +114,134 @@ Fx.Shake = {
 	Frequency = 18,
 }
 
+------------------------------------------------------------------ Luxury 3: combat feel
+
+-- Hit-stop (HitStopController): a tiny client-only freeze of local visuals (enemy animation, shot
+-- and poof animations slow to Scale), a camera hold, a small FOV zoom punch and a white flash.
+-- Never touches the server. Player attribute "HitStopOn" (nil = on) turns it off.
+--   Duration  seconds the visuals run at Scale     Hold   seconds the camera frame is held
+--   Zoom      FOV degrees of the punch             ZoomTime seconds for punch in + out
+--   Flash     white flash seconds (0 = none)        Shake / ShakeTime  camera shake after the hold
+--   Gap       min seconds between two of this kind  MaxDistance  only within this many studs of the camera
+Fx.HitStop = {
+	MinGap = 0.45,               -- min seconds between any two hit-stops (keeps it from feeling laggy)
+	BossHitFraction = 0.03,      -- a boss hit batch must deal this fraction of the boss max health
+	KillMatchDistance = 7,       -- studs between a big-hit number and an enemy death to count as a big kill
+	KillMatchTime = 0.45,
+	Kinds = {
+		BossHit = { Duration = 0.05, Scale = 0.05, Hold = 0.045, Zoom = 1.5, ZoomTime = 0.16, Flash = 0.1,
+			Shake = 0.25, ShakeTime = 0.15, Gap = 0.7, MaxDistance = 160, Sound = "EnemyHit", Volume = 1.3 },
+		BigKill = { Duration = 0.06, Scale = 0.05, Hold = 0.05, Zoom = 2, ZoomTime = 0.2, Flash = 0.12,
+			Shake = 0.2, ShakeTime = 0.15, Gap = 1.2, MaxDistance = 90, Sound = "EnemyHit", Volume = 1.1 },
+		BossDeath = { Duration = 0.14, Scale = 0.02, Hold = 0.08, Zoom = 5, ZoomTime = 0.45, Flash = 0.25,
+			Shake = 1.1, ShakeTime = 0.6, Gap = 0, MaxDistance = 400, Sound = "Explosion", Volume = 1.2, ScreenFlash = 0.35 },
+	},
+	FlashColor = Color3.fromRGB(255, 255, 255),
+	BurstColor = Color3.fromRGB(255, 250, 220), -- white burst ball where a killed enemy stood
+}
+
+-- Turrets feel alive (TurretAimController).
+Fx.TurretLife = {
+	ScanArc = 1.1,               -- radians either side of the last aim direction
+	ScanPauseMin = 0.6, ScanPauseMax = 1.8, -- seconds to hold at each scan point
+	ScanRate = 2.6,              -- smoothing rate (1/s) while scanning
+	ScanPitch = 0.08,            -- radians of random pitch per scan point
+	RecoilDist = 0.6,            -- barrel kickback (studs) at full recoil
+	RecoilPitch = 0.12,          -- barrel kicks up (radians)
+	RecoilDecay = 9,             -- recoil fade rate (1/s)
+	HeadKick = 0.18,             -- head pushed back (studs)
+	HeadShake = 0.05,            -- head yaw shake (radians)
+	HeadShakeFreq = 55,
+}
+
+-- Glow on turrets powered by an augment (server sets model attributes Powered + PoweredBy).
+Fx.Powered = {
+	Colors = {
+		TurretDamage = Color3.fromRGB(255, 90, 60),
+		TurretFireRate = Color3.fromRGB(255, 210, 60),
+		TurretRangePerNeighbor = Color3.fromRGB(70, 220, 255),
+		BossDamage = Color3.fromRGB(190, 90, 255),
+	},
+	Default = Color3.fromRGB(120, 255, 160),
+	RingThickness = 0.25,        -- ring height (studs)
+	RingPad = 1.2,               -- ring diameter beyond the turret footprint
+	PulseSpeed = 2.4,            -- radians per second
+	RingTransparency = { 0.15, 0.6 }, -- min / max over the pulse
+	LightRange = 9, LightBrightness = { 0.6, 1.8 },
+	LightDistance = 90,          -- PointLights only on turrets this close to the camera
+	MaxLights = 8,
+}
+
+-- Core drama (PolishFxController): cracks at health stages, gem dims, red low-health edge pulse.
+Fx.CoreCracks = {
+	Stages = {                   -- at or below At (fraction of max health) these many cracks show
+		{ At = 0.75, Count = 5 },
+		{ At = 0.5, Count = 7 },
+		{ At = 0.25, Count = 9 },
+	},
+	Color = Color3.fromRGB(255, 120, 40),
+	Width = 0.18, Depth = 0.06, Segments = { 3, 4 },
+	GemDim = { 0, 0.25, 0.5, 0.7 }, -- how much the gem/runes darken per stage (0 = full health)
+	DimColor = Color3.fromRGB(25, 30, 45),
+	PulseBelow = 0.25,           -- cracks pulse and smoke at or below this fraction
+	Smoke = true,
+	Seed = 7,
+}
+Fx.CoreLow = {
+	Threshold = 0.25,            -- persistent red edge pulse below this Core health fraction
+	Min = 0.15, Max = 0.55,      -- pulse strength range (0..1)
+	Speed = 4.2,                 -- radians per second (heartbeat-ish)
+}
+
+-- Wave start camera sweep (WaveCameraController): up over the map to the enemy gates and back.
+-- Player attribute "WaveCameraOn" (nil = on). Skipped by any input.
+Fx.WaveCamera = {
+	Enabled = true,
+	Every = 1,                   -- sweep on every Nth wave
+	FromWave = 1,
+	OnBossWaves = false,         -- boss waves show the boss name card instead
+	OutTime = 0.8, HoldTime = 0.9, BackTime = 0.8, SkipBlend = 0.3,
+	DistanceFactor = 1.2,        -- camera distance from the map centre = gate radius x this
+	Pitch = 62,                  -- degrees looking down
+	Fov = 70,
+	OrbitDegrees = 10,           -- slow drift during the hold
+	RespawnGrace = 4,            -- no sweep within this many seconds of spawning
+	SafeRadius = 45,             -- no sweep with an enemy this close to the player
+	BeaconColor = Color3.fromRGB(255, 70, 70),
+	BeaconHeight = 220, BeaconWidth = 9,
+	Sound = "Gust", Volume = 0.6,
+}
+
+-- Boss name card (BannerController).
+Fx.BossCard = {
+	Hold = 3.0,
+	PortraitTint = Color3.fromRGB(10, 6, 20), -- silhouette colour
+	Titles = {                   -- epithet under the boss name (falls back to "Terror of <world>")
+		HollowStump = "The Rotten Root",
+		ThornbackTitan = "Bramble Crusher",
+		VerdantColossus = "Heart of the Green",
+		BurrowingWyrm = "Terror Beneath the Dunes",
+		PharaohSentinel = "Keeper of the Sealed Tomb",
+		SunscorchedSphinx = "Riddle of the Burning Sands",
+		FrostmawAlpha = "Leader of the Pack",
+		BlizzardWarden = "Voice of the Storm",
+		GlacialLeviathan = "The Frozen Deep",
+		RottingWillow = "Weeping Death",
+		FenHydra = "Many-Headed Horror",
+		HeartOfTheBog = "The Swamp Itself",
+		MagmaSerpent = "Child of the Caldera",
+		CalderaTyrant = "Lord of Ash",
+		InfernoTitan = "The Living Eruption",
+		DeepwaterMaw = "Hunger of the Tides",
+		CoralColossus = "Reef Breaker",
+		TideLeviathan = "Ruler of the Waves",
+		HollowHorseman = "Rider Without a Head",
+		BlackwoodWitch = "Mother of Curses",
+		CryptSovereign = "King of the Restless Dead",
+		StormcallerRoc = "Wings of Thunder",
+		ThunderTitan = "Breaker of Skies",
+		CelestialWarden = "Guardian of the Heavens",
+	},
+}
+
 return Fx

@@ -159,7 +159,13 @@ local tokens = setmetatable({}, { __mode = "k" })
 function PanelKit.flash(header, msg, ok, restoreFn)
 	local t = (tokens[header] or 0) + 1
 	tokens[header] = t
+	UIKit.cancelNumber(header) -- stop a running number tween so it can't overwrite the message
 	header.Text = tostring(msg)
+	if not ok then
+		-- error buzz on failed actions (Data.Audio Error has a Gap, so a matching server Notify can't double it)
+		local okA, Audio = pcall(require, script.Parent.AudioController)
+		if okA and Audio.Play then Audio.Play("Error") end
+	end
 	header.TextColor3 = ok and UIKit.Green or UIKit.Red
 	task.delay(2.2, function()
 		if tokens[header] == t then

@@ -11,6 +11,10 @@
 -- camera are animated (30 Hz within NEAR, 15 Hz beyond); joints snap back to rest when out of range.
 local RunService = game:GetService("RunService")
 
+-- Hit-stop: animation time comes from HitStopController's visual clock (runs slow during a hit-stop).
+local HitStop = require(script.Parent.HitStopController)
+local timeScale = 1
+
 local RADIUS = 150
 local NEAR = 70
 local TICK = 1 / 30
@@ -138,7 +142,7 @@ local function animate(r, dt, t, pos)
 	local s = r.S
 	local move = math.clamp(r.Speed / (2.5 * math.max(s, 0.6)), 0, 1)
 	local stride = r.Stride * math.max(s, 0.5) ^ 0.75
-	r.Phase = (r.Phase + r.Speed * dt / stride) % 1
+	r.Phase = (r.Phase + r.Speed * dt * timeScale / stride) % 1
 	local w = r.Phase * TAU
 	local tt = t + r.T0
 	r.Active = true
@@ -201,7 +205,8 @@ function EnemyAnimController:Start()
 			return
 		end
 		local camPos = cam.CFrame.Position
-		local t = os.clock()
+		local t = HitStop.Clock()
+		timeScale = HitStop.TimeScale()
 		for model, r in pairs(rigs) do
 			if not model.Parent or not r.Root.Parent then
 				rigs[model] = nil

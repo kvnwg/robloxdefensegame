@@ -35,7 +35,7 @@ function ProgressMenuController:Start()
 	}, UIKit.Yellow)
 	UIKit.tooltip(pill, "Cash: permanent money from waves and checkpoints. Spend it on dice and upgrades.")
 	local function refreshCash()
-		cashLabel.Text = NumberFormat.Short(ProfileController.Cash())
+		UIKit.numberTo(cashLabel, ProfileController.Cash(), NumberFormat.Short, { Punch = pill })
 	end
 
 	local grid = UIKit.new("Frame", {

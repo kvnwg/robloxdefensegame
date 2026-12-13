@@ -317,6 +317,12 @@ function AudioController.SetRevealDriven(on)
 	revealDriven = on == true
 end
 
+-- CoinFlyController: fn() -> true while coins are flying to the counter (it plays "Coin" on landing instead).
+local coinSoundFilter = nil
+function AudioController.SetCoinSoundFilter(fn)
+	coinSoundFilter = fn
+end
+
 function AudioController.PlayHeartbeat(speed, volume)
 	AudioController.Play("Heartbeat", { Speed = speed or 1, Volume = volume or 1 })
 end
@@ -665,7 +671,13 @@ function AudioController:Start()
 	player:GetAttributeChangedSignal("Coins"):Connect(function()
 		local c = player:GetAttribute("Coins") or 0
 		if c > lastCoins and os.clock() > coinMuteUntil then
-			AudioController.Play("Coin")
+			-- deferred: the coin fly (PolishFxController -> CoinFlyController) starts in the same frame
+			task.defer(function()
+				if coinSoundFilter and coinSoundFilter() then
+					return
+				end
+				AudioController.Play("Coin")
+			end)
 		end
 		lastCoins = c
 	end)

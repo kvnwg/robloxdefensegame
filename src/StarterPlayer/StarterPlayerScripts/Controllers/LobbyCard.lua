@@ -1,6 +1,6 @@
 -- LobbyCard: the walk-up info card of the lobby (dice pedestals, world portals, museum stands).
 -- One card at a time, right side of the screen, sized for phones.
---   LobbyCard.Show(key, specFn)  specFn() -> { Title, TitleColor, Body (rich text), Preview = fn(frame) -> stopFn?,
+--   LobbyCard.Show(key, specFn)  specFn() -> { Title, TitleColor, Rarity (tier id: rarity frame), Body (rich text), Preview = fn(frame) -> stopFn?,
 --                                   Buttons = { { Text, Color, Icon, Callback } } }
 --   LobbyCard.Hide(key)          hides it if `key` is showing
 --   LobbyCard.Refresh()          rebuilds the current card from its specFn (profile changed, etc.)
@@ -85,6 +85,7 @@ local function render(rebuildPreview)
 	end
 	title.Text = spec.Title or ""
 	title.TextColor3 = spec.TitleColor or UIKit.White
+	UIKit.rarityFrame(panel, spec.Rarity) -- nil = default outline
 	body.Text = spec.Body or ""
 	for _, c in ipairs(buttonRow:GetChildren()) do
 		if c:IsA("GuiButton") then c:Destroy() end
@@ -151,6 +152,10 @@ function LobbyCard.Flash(msg, ok)
 	flashToken += 1
 	local t = flashToken
 	body.Text = ('<font color="#%s">%s</font>'):format((ok and UIKit.Green or UIKit.Red):ToHex(), tostring(msg))
+	if not ok then
+		local okA, Audio = pcall(require, script.Parent.AudioController)
+		if okA and Audio.Play then Audio.Play("Error") end
+	end
 	task.delay(2, function()
 		if flashToken == t then LobbyCard.Refresh() end
 	end)

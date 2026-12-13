@@ -181,6 +181,32 @@ local function tickMines()
 	end
 end
 
+-- Visual only: model attributes Powered (bool) and PoweredBy (augment effect) when the owner has an
+-- augment that boosts turrets; clients draw a pulsing glow (TurretAimController).
+local POWER_EFFECTS = { "TurretDamage", "TurretFireRate", "TurretRangePerNeighbor", "BossDamage" }
+local function syncPowered()
+	for obj in pairs(turrets) do
+		local model = obj.Model
+		if model and model.Parent then
+			local by = nil
+			if obj.Owner then
+				for _, effect in ipairs(POWER_EFFECTS) do
+					if AugmentService:Has(obj.Owner, effect) then
+						by = effect
+						break
+					end
+				end
+			end
+			if model:GetAttribute("Powered") ~= (by ~= nil) then
+				model:SetAttribute("Powered", by ~= nil)
+			end
+			if model:GetAttribute("PoweredBy") ~= by then
+				model:SetAttribute("PoweredBy", by)
+			end
+		end
+	end
+end
+
 function TurretService:Init()
 	PlacementService:OnAdded(function(obj)
 		if obj.Category == "Turret" then
@@ -192,6 +218,13 @@ function TurretService:Init()
 	PlacementService:OnRemoved(function(obj)
 		turrets[obj] = nil
 		mines[obj] = nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local ok, err = pcall(syncPowered)
+			if not ok then warn("[TurretService] syncPowered: " .. tostring(err)) end
+		end
 	end)
 	task.spawn(function()
 		while true do

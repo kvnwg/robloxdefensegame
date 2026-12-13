@@ -193,7 +193,7 @@ function LobbyMuseum.Setup(ctx)
 						local tierLine = ('<font color="#%s">%s</font> %s  ·  %s'):format(tier.Color:ToHex(), tier.Name or tier.Id, string.lower(item.Category or ""), NumberFormat.Odds(item.Chance))
 						if c > 0 then
 							return {
-								Title = item.Name, TitleColor = tier.Color,
+								Title = item.Name, TitleColor = tier.Color, Rarity = item.Rarity,
 								Body = ('%s\nRolled <font color="#%s">%s</font> time%s\n%s'):format(tierLine, UIKit.Yellow:ToHex(), NumberFormat.Short(c), c == 1 and "" or "s", item.Description or ""),
 							}
 						end
