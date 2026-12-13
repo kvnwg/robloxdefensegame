@@ -98,6 +98,70 @@ end
 
 local function noop() end
 
+---------------------------------------------------------------- roll skins (Luxury pass 5)
+-- Cosmetic reveal skins from Data.RollSkins, equipped via the LocalPlayer attribute "RollSkin".
+-- They only add a layer (aura + motes around the build-up orb, extra burst particles); the tier colors
+-- of the banner, card, rays and orb never change.
+local RollSkins = require(ReplicatedStorage.Shared.Data.RollSkins)
+
+-- The equipped skin, or nil for the default look.
+function RevealController.SkinOf()
+	local p = Players.LocalPlayer
+	local skin = p and RollSkins.ById[tostring(p:GetAttribute("RollSkin") or "")]
+	if skin and skin.Colors and #skin.Colors > 0 then
+		return skin
+	end
+	return nil
+end
+
+-- Aura around the build-up orb: a turning ring in the skin colors and orbiting, pulsing motes.
+function RevealController.SkinAura(holder, center, orbSize, s, addAnim, skin)
+	local cs = skin.Colors
+	local kps = {}
+	for i, c in ipairs(cs) do
+		table.insert(kps, ColorSequenceKeypoint.new((i - 1) / #cs, c))
+	end
+	table.insert(kps, ColorSequenceKeypoint.new(1, cs[1]))
+	local ring = round(frame({
+		Name = "SkinRing", AnchorPoint = Vector2.new(0.5, 0.5), Position = center, Size = UDim2.fromOffset(orbSize * 1.45, orbSize * 1.45),
+		BackgroundTransparency = 1, ZIndex = 1,
+	}, holder))
+	local st = UIKit.new("UIStroke", { Thickness = 5 * s, Color = WHITE, Transparency = 0.15 }, ring)
+	local grad = UIKit.new("UIGradient", { Color = ColorSequence.new(kps) }, st)
+	local motes = {}
+	local n = math.clamp(math.floor(skin.Motes or 8), 0, 24)
+	for i = 1, n do
+		local m = round(frame({
+			Name = "Mote", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12 * s, 12 * s),
+			BackgroundColor3 = cs[(i - 1) % #cs + 1], BackgroundTransparency = 0.1, ZIndex = 1,
+		}, holder))
+		motes[i] = m
+	end
+	local radius = orbSize * 0.88
+	addAnim(function(t)
+		if not ring.Parent then return end
+		grad.Rotation = (t * 120) % 360
+		for i, m in ipairs(motes) do
+			local a = t * 1.6 + (i - 1) / n * math.pi * 2
+			local r = radius * (1 + 0.08 * math.sin(t * 3 + i))
+			m.Position = center + UDim2.fromOffset(math.cos(a) * r, math.sin(a) * r)
+			local sz = (9 + 5 * (0.5 + 0.5 * math.sin(t * 6 + i * 1.7))) * s
+			m.Size = UDim2.fromOffset(sz, sz)
+		end
+	end)
+end
+
+-- Burst: the skin's particle style in its colors, on top of the tier particles.
+function RevealController.SkinBurst(scene, center, s, addAnim, boost, skin)
+	local cs = skin.Colors
+	local count = (skin.Count or 10) * (boost or 1)
+	for i = 1, math.min(2, #cs) do
+		RevealController.Particles(skin.Particle or "Sparkles", scene, center, cs[i], {
+			Count = math.max(1, count / 2), Scale = s, ZIndex = 4, AddAnim = addAnim,
+		})
+	end
+end
+
 ---------------------------------------------------------------- tier fx (Quality pass 6)
 -- Rarity-colored effects behind a reveal card: glow rings, radial burst rays and sparkles,
 -- stronger for rarer tiers (strength = (tier Order - 1) / 9) and for bigger reveal modes.
@@ -826,6 +890,11 @@ function RevealController.BuildupScene(scene, plan, tierId, center, opts)
 	UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(150, 150, 170)) }, orb)
 	local orbScale = UIKit.new("UIScale", { Scale = 0 }, orb)
 	tween(orbScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+	local skin = RevealController.SkinOf()
+	if skin then
+		local okSkin, errSkin = pcall(RevealController.SkinAura, holder, center, orbSize, s, addAnim, skin)
+		if not okSkin then warn("[RevealController] skin aura: " .. tostring(errSkin)) end
+	end
 	local q = UIKit.label(orb, {
 		Name = "Q", Text = "?", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.8, 0.8), Max = math.floor(90 * s), ZIndex = 3,
@@ -1314,6 +1383,11 @@ function RevealController:Start()
 		RevealController.Particles(style.Particle, scene, center, tierColor, {
 			Count = (style.Count or 12) * boost, Scale = s, ZIndex = style.Front and 4 or 0, AddAnim = addAnim, Rainbow = rainbow,
 		})
+		local skin = RevealController.SkinOf()
+		if skin then
+			local okSkin, errSkin = pcall(RevealController.SkinBurst, scene, center, s, addAnim, boost, skin)
+			if not okSkin then warn("[RevealController] skin burst: " .. tostring(errSkin)) end
+		end
 
 		if mode ~= "pop" or order >= (BC.BannerFromOrder or 3) then
 			RevealController.Banner(scene, tierId, center + UDim2.fromOffset(0, -(100 * cardScale + 30) * s), {

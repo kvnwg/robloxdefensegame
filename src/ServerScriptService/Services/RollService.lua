@@ -145,6 +145,8 @@ function RollService:Roll(player, auto: boolean)
 		RunPlayerService:SpendCoins(player, cost)
 	end
 	s.LastRoll = os.clock()
+	local Stats = require(script.Parent.Stats)
+	Stats.Add(player, "Rolls", 1)
 
 	-- D3 Auto Roll
 	if autoRollDue(player) then
@@ -180,6 +182,8 @@ function RollService:Roll(player, auto: boolean)
 	})
 	local newItem, newMut, newTrait = recordIndex(player, item, mutation, trait)
 	require(script.Parent.ProgressionService):CheckIndex(player)
+	local tierInfo = require(RS.Shared.Data.Rarities).ById[item.Rarity]
+	Stats.Add(player, "RolledTier", tierInfo and tierInfo.Order or 1)
 	local effective = RollMath.EffectiveOdds(item.Chance, luck)
 	Remotes.RollResult:FireClient(player, {
 		Kind = "Item", Auto = auto, LuckUsed = luck, ChainAfter = 1,
@@ -225,6 +229,12 @@ function RollService:Init()
 		self:Sell(player, uids)
 	end)
 	Remotes.SettingsRequest.OnServerEvent:Connect(function(player, key, value)
+		if (key == "CameraShakeOn" or key == "WaveCameraOn" or key == "HitStopOn") and type(value) == "boolean" then
+			local data = DataService:GetData(player)
+			if data then data.Settings[key] = value end
+			player:SetAttribute(key, value)
+			return
+		end
 		if (key == "MusicVolume" or key == "SfxVolume") and type(value) == "number" and value == value then
 			value = math.clamp(value, 0, 1)
 			local data = DataService:GetData(player)
@@ -244,11 +254,17 @@ function RollService:Init()
 		player:SetAttribute("SkipRevealBelow", profile.Data.Settings.SkipRevealBelow or 0)
 		player:SetAttribute("MusicVolume", profile.Data.Settings.MusicVolume or 0.5)
 		player:SetAttribute("SfxVolume", profile.Data.Settings.SfxVolume or 0.7)
+		for _, k in ipairs({ "CameraShakeOn", "WaveCameraOn", "HitStopOn" }) do
+			if profile.Data.Settings[k] ~= nil then player:SetAttribute(k, profile.Data.Settings[k]) end
+		end
 	end)
 	for player, profile in pairs(DataService.Profiles) do
 		player:SetAttribute("SkipRevealBelow", profile.Data.Settings.SkipRevealBelow or 0)
 		player:SetAttribute("MusicVolume", profile.Data.Settings.MusicVolume or 0.5)
 		player:SetAttribute("SfxVolume", profile.Data.Settings.SfxVolume or 0.7)
+		for _, k in ipairs({ "CameraShakeOn", "WaveCameraOn", "HitStopOn" }) do
+			if profile.Data.Settings[k] ~= nil then player:SetAttribute(k, profile.Data.Settings[k]) end
+		end
 	end
 
 	Players.PlayerRemoving:Connect(function(p)

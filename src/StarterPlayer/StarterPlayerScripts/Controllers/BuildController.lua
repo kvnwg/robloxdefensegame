@@ -14,12 +14,16 @@
 --  * After placing a structure, build mode continues with the next copy of the same item in the bag
 --    (walls in a row); after a turret it ends. Place sound and dust come from AudioController /
 --    PolishFxController when the model appears in workspace.Placed.
+--  * Camera (Luxury pass 6): opening build mode eases the Custom camera up and back to a higher 3/4 view
+--    (Data.Fx.BuildCamera); closing eases it back. Zoom is forced only during the short ease, so the
+--    player keeps full camera control (mouse, touch, gamepad) while building.
 -- The server decides: PlaceRequest:InvokeServer(uid, spec) -> ok, message.
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local ItemModels = require(RS.Shared.Util.ItemModels)
@@ -72,10 +76,119 @@ local function canBuild()
 	return st == "Intermission" or st == "Wave"
 end
 
-local function setContext()
-	if context then
-		context.Enabled = current ~= nil or (ui ~= nil and ui.TrayVisible())
+---------------------------------------------------------------- build camera (Luxury 6)
+local BCAM = require(RS.Shared.Data.Fx).BuildCamera or {}
+local camActive = false
+local camSaved = nil -- { Dist, Pitch } from before build mode
+local camToken = 0
+local camBase = nil -- { Min, Max } player zoom limits saved while an ease runs
+
+local function camDistance(cam)
+	return (cam.CFrame.Position - cam.Focus.Position).Magnitude
+end
+
+local function camPitch(cam)
+	return math.deg(math.asin(math.clamp(cam.CFrame.LookVector.Y, -1, 1)))
+end
+
+local function forceZoom(d)
+	if d >= player.CameraMinZoomDistance then
+		player.CameraMaxZoomDistance = d
+		player.CameraMinZoomDistance = d
+	else
+		player.CameraMinZoomDistance = d
+		player.CameraMaxZoomDistance = d
 	end
+end
+
+local function restoreZoomLimits()
+	if camBase then
+		local b = camBase
+		camBase = nil
+		player.CameraMaxZoomDistance = math.max(b.Max, player.CameraMaxZoomDistance)
+		player.CameraMinZoomDistance = b.Min
+		player.CameraMaxZoomDistance = b.Max
+	end
+end
+
+-- Eases the Custom camera's zoom and pitch to (toDist, toPitch) over seconds. Stops early (restoring the zoom
+-- limits) if another script takes the camera (wave sweep, photo mode) or a newer ease starts.
+local function easeCamera(toDist, toPitch, seconds)
+	local cam = workspace.CurrentCamera
+	if not cam or cam.CameraType ~= Enum.CameraType.Custom then
+		return
+	end
+	camToken += 1
+	local my = camToken
+	if not camBase then
+		camBase = { Min = player.CameraMinZoomDistance, Max = player.CameraMaxZoomDistance }
+	end
+	local fromDist, fromPitch = camDistance(cam), camPitch(cam)
+	toDist = math.clamp(toDist, camBase.Min, camBase.Max)
+	local t0 = os.clock()
+	seconds = math.max(seconds or 0.5, 0.05)
+	RunService:UnbindFromRenderStep("BuildCamera")
+	RunService:BindToRenderStep("BuildCamera", Enum.RenderPriority.Camera.Value + 2, function()
+		if my ~= camToken then
+			return
+		end
+		if cam.CameraType ~= Enum.CameraType.Custom then
+			RunService:UnbindFromRenderStep("BuildCamera")
+			restoreZoomLimits()
+			return
+		end
+		local a = math.clamp((os.clock() - t0) / seconds, 0, 1)
+		local e = TweenService:GetValue(a, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		forceZoom(math.max(fromDist + (toDist - fromDist) * e, 0.5))
+		if toPitch and math.abs(toPitch - fromPitch) > 0.5 then
+			local p = fromPitch + (toPitch - fromPitch) * e
+			local lv = cam.CFrame.LookVector
+			local yaw = math.atan2(-lv.X, -lv.Z)
+			local focus = cam.Focus.Position
+			cam.CFrame = CFrame.new(focus) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(p), 0, 0)
+				* CFrame.new(0, 0, camDistance(cam))
+		end
+		if a >= 1 then
+			RunService:UnbindFromRenderStep("BuildCamera")
+			restoreZoomLimits()
+		end
+	end)
+end
+
+local function updateBuildCamera(active)
+	if BCAM.Enabled == false or active == camActive then
+		return
+	end
+	camActive = active
+	local cam = workspace.CurrentCamera
+	if active then
+		camSaved = nil
+		if not cam or cam.CameraType ~= Enum.CameraType.Custom then
+			return
+		end
+		local dist = camDistance(cam)
+		if dist < 2 then
+			return -- first person: leave it alone
+		end
+		local pitch = camPitch(cam)
+		camSaved = { Dist = dist, Pitch = pitch }
+		local zoom = preferred() == Enum.PreferredInput.Touch and (BCAM.TouchZoom or 48) or (BCAM.Zoom or 42)
+		easeCamera(math.max(dist, zoom), math.min(pitch, BCAM.Pitch or -48), BCAM.Seconds or 0.55)
+	else
+		local saved = camSaved
+		camSaved = nil
+		if saved and BCAM.Restore ~= false then
+			easeCamera(saved.Dist, saved.Pitch, BCAM.ReturnSeconds or 0.45)
+		end
+	end
+end
+
+local function setContext()
+	local active = current ~= nil or (ui ~= nil and ui.TrayVisible())
+	if context then
+		context.Enabled = active
+	end
+	updateBuildCamera(active)
 end
 
 local rayParams = RaycastParams.new()

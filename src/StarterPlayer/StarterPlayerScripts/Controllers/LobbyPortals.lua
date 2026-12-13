@@ -4,6 +4,9 @@
 --   * per player: worlds above HighestUnlockedWorld stay sealed (chains, lock, dark veil, no sparkles)
 --   * walk up: card with the world, difficulty, mechanic, your status, checkpoint, best wave; unlocked
 --     worlds get GO TO PAD (Remotes.LobbyRequest "GoToPad": the server puts you on a free party pad).
+--   * a world unlocked since the last visit (above the player attribute SeenUnlockedWorld) stays sealed
+--     until its unlock animation plays: the seal trembles, shatters and bursts in light (Data.Ceremony.
+--     PortalUnlock); then ProgressRequest("SeenWorld", order) so it only plays once.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +17,9 @@ local Worlds = require(Data.Worlds)
 local UIKit = require(script.Parent.UIKit)
 local LobbyCard = require(script.Parent.LobbyCard)
 local ProfileController = require(script.Parent.ProfileController)
+local Ceremony = require(Data.Ceremony)
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
 
 local LobbyPortals = {}
 local W, H = 320, 480 -- canvas of the 20 x 30 stud screen at 16 px/stud
@@ -253,7 +259,7 @@ function LobbyPortals.Setup(ctx)
 				end
 			end
 			table.insert(portals, {
-				World = w, Ring = ring, RingGrad = ringGrad, Locked = locked, Seal = sealParts,
+				World = w, Ring = ring, RingGrad = ringGrad, Locked = locked, Seal = sealParts, Screen = screen,
 				Sparkles = screen:FindFirstChild("Sparkles"), State = nil,
 			})
 			ctx.Register({
@@ -263,9 +269,20 @@ function LobbyPortals.Setup(ctx)
 		end
 	end
 
+	-- portal unlock animation (first time a newly unlocked world is seen)
+	local localPlayer = Players.LocalPlayer
+	local function seenWorld()
+		return localPlayer and tonumber(localPlayer:GetAttribute("SeenUnlockedWorld")) or nil
+	end
+	local function pendingUnlock(p, unlocked)
+		local seen = seenWorld()
+		return unlocked and seen ~= nil and p.World.Order > seen and p.World.Order > 1 and not p.Played
+	end
+
 	local function apply()
 		for _, p in ipairs(portals) do
 			local unlocked = statusOf(p.World)
+			if pendingUnlock(p, unlocked) then unlocked = false end -- keep the seal until the animation
 			if p.State ~= unlocked then
 				p.State = unlocked
 				for _, part in ipairs(p.Seal) do
@@ -278,11 +295,109 @@ function LobbyPortals.Setup(ctx)
 			end
 		end
 	end
-	apply()
-	ProfileController.Changed:Connect(apply)
-	if Players.LocalPlayer then
-		Players.LocalPlayer:GetAttributeChangedSignal("HighestUnlockedWorld"):Connect(apply)
+	local UC = Ceremony.PortalUnlock
+	local function unlockFx(p)
+		local screen = p.Screen
+		local base = {}
+		for _, part in ipairs(p.Seal) do base[part] = part.CFrame end
+		-- tremble
+		local t0 = os.clock()
+		local shake = RunService.RenderStepped:Connect(function()
+			local k = math.clamp((os.clock() - t0) / (UC.ShakeSeconds or 1.2), 0, 1)
+			for part, cf in pairs(base) do
+				local m = 0.15 + 0.5 * k
+				part.CFrame = cf * CFrame.new(math.random() * m - m / 2, math.random() * m - m / 2, math.random() * m - m / 2)
+			end
+		end)
+		local okA, Audio = pcall(require, script.Parent.AudioController)
+		if okA and Audio.PlayAt then pcall(Audio.PlayAt, "PowerUp", screen.Position) end
+		task.wait(UC.ShakeSeconds or 1.2)
+		shake:Disconnect()
+		-- shatter: links fly outward and fade
+		local out = screen.CFrame.LookVector
+		for part, cf in pairs(base) do
+			part.CFrame = cf
+			local dir = (part.Position - screen.Position)
+			dir = (dir.Magnitude > 0.1 and dir.Unit or Vector3.yAxis) * 8 + out * 10 + Vector3.new(0, 4, 0)
+			local spin = CFrame.Angles(math.random() * 3, math.random() * 3, math.random() * 3)
+			TweenService:Create(part, TweenInfo.new(UC.BreakSeconds or 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				CFrame = (cf + dir) * spin, Transparency = 1,
+			}):Play()
+		end
+		if okA and Audio.PlayAt then pcall(Audio.PlayAt, "Break", screen.Position) end
+		-- burst of light
+		local att = Instance.new("Attachment")
+		att.WorldPosition = screen.Position + out * 2
+		att.Parent = workspace.Terrain
+		local pe = Instance.new("ParticleEmitter")
+		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		pe.Color = ColorSequence.new(UC.BurstColor or Color3.fromRGB(255, 230, 120), Color3.new(1, 1, 1))
+		pe.LightEmission = 1
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.2), NumberSequenceKeypoint.new(1, 0) })
+		pe.Transparency = NumberSequence.new(0, 1)
+		pe.Lifetime = NumberRange.new(0.9, 1.6)
+		pe.Speed = NumberRange.new(18, 36)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Drag = 2
+		pe.Rate = 0
+		pe.Parent = att
+		pe:Emit(140)
+		local light = Instance.new("PointLight")
+		light.Color = UC.BurstColor or Color3.fromRGB(255, 230, 120)
+		light.Range = 50
+		light.Brightness = 8
+		light.Parent = att
+		TweenService:Create(light, TweenInfo.new(1.2), { Brightness = 0 }):Play()
+		Debris:AddItem(att, 3)
+		task.wait(UC.BreakSeconds or 0.8)
+		for part, cf in pairs(base) do part.CFrame = cf end -- back in place (hidden by apply)
+		apply()
+		local okN, Notify = pcall(require, script.Parent.NotifyController)
+		if okN then Notify.Toast(("World %d: %s unlocked!"):format(p.World.Order, p.World.Name), "gold") end
 	end
+
+	local playing = false
+	local function checkUnlockFx()
+		if playing or not ctx.Alive() then return end
+		local rs = ReplicatedStorage:FindFirstChild("RunState")
+		if rs and rs:GetAttribute("Mode") == "Run" then return end -- only while the player is in the lobby
+		local queue = {}
+		for _, p in ipairs(portals) do
+			if pendingUnlock(p, statusOf(p.World)) then table.insert(queue, p) end
+		end
+		if #queue == 0 then return end
+		playing = true
+		task.spawn(function()
+			task.wait(UC.Delay or 1.2)
+			local maxOrder = 0
+			for _, p in ipairs(queue) do
+				if not ctx.Alive() then break end
+				p.Played = true
+				local ok, err = pcall(unlockFx, p)
+				if not ok then warn("[LobbyPortals] unlock fx: " .. tostring(err)) apply() end
+				maxOrder = math.max(maxOrder, p.World.Order)
+				task.wait(UC.Stagger or 1.5)
+			end
+			if maxOrder > 0 then
+				local okP, Progress = pcall(require, script.Parent.ProgressController)
+				if okP then Progress.Request("SeenWorld", maxOrder) end
+			end
+			playing = false
+		end)
+	end
+
+	local function update()
+		apply()
+		checkUnlockFx()
+	end
+	update()
+	ProfileController.Changed:Connect(update)
+	if Players.LocalPlayer then
+		Players.LocalPlayer:GetAttributeChangedSignal("HighestUnlockedWorld"):Connect(update)
+		Players.LocalPlayer:GetAttributeChangedSignal("SeenUnlockedWorld"):Connect(update)
+	end
+	local runState = ReplicatedStorage:FindFirstChild("RunState")
+	if runState then runState:GetAttributeChangedSignal("Mode"):Connect(update) end
 
 	local conn
 	conn = RunService.Heartbeat:Connect(function()

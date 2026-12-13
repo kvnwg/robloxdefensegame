@@ -2,6 +2,11 @@
 -- Music / SFX volume sliders (0-100 %, drag with mouse or touch) that call
 -- AudioController.SetVolume(kind, 0..1) and read AudioController.GetVolume(kind), plus the
 -- "skip reveal animations below" setting (Remotes.SettingsRequest, same as the Odds panel).
+-- Luxury pass 6: ON/OFF toggles for Camera shake (CameraShakeOn), Wave camera (WaveCameraOn) and
+-- Hit-stop (HitStopOn). These are LOCAL player attributes read by CameraShakeController,
+-- WaveCameraController and HitStopController (nil = on). They are not saved yet: RollService's
+-- SettingsRequest only accepts MusicVolume / SfxVolume / SkipRevealBelow, so they reset each session.
+-- Plus a PHOTO MODE button (PhotoModeController.Open).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -156,10 +161,59 @@ function SettingsPanel.Build(gui)
 	end)
 	player:GetAttributeChangedSignal("SkipRevealBelow"):Connect(refreshSkip)
 
+	-- effect toggles (local attributes, nil = on)
+	local toggleRefreshers = {}
+	local function toggleRow(order, title, sub, attr)
+		local r = PanelKit.row(body, 60, order)
+		PanelKit.text(r, 0.03, 0.1, 0.6, 0.45, title, UIKit.White, 20)
+		PanelKit.text(r, 0.03, 0.55, 0.6, 0.38, sub, UIKit.Muted, 14)
+		local b = UIKit.button(r, {
+			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0.26, 0, 0, 44),
+			Max = 20, Tooltip = sub,
+		})
+		local function show()
+			local on = player:GetAttribute(attr) ~= false
+			b.Text = on and "ON" or "OFF"
+			b.BackgroundColor3 = on and UIKit.Green or UIKit.Grey
+		end
+		b.Activated:Connect(function()
+			player:SetAttribute(attr, player:GetAttribute(attr) == false)
+			local R = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+			local req = R and R:FindFirstChild("SettingsRequest")
+			if req then req:FireServer(attr, player:GetAttribute(attr) ~= false) end
+		end)
+		player:GetAttributeChangedSignal(attr):Connect(show)
+		table.insert(toggleRefreshers, show)
+		show()
+	end
+	toggleRow(4, "Camera shake", "Screen shake on big hits and bosses", "CameraShakeOn")
+	toggleRow(5, "Wave camera", "Camera sweep to the gates when a wave starts", "WaveCameraOn")
+	toggleRow(6, "Hit-stop", "Tiny freeze on boss hits and big kills", "HitStopOn")
+
+	-- photo mode
+	local photoRow = PanelKit.row(body, 60, 7)
+	PanelKit.text(photoRow, 0.03, 0.1, 0.6, 0.45, "Photo mode", UIKit.White, 20)
+	PanelKit.text(photoRow, 0.03, 0.55, 0.6, 0.38, "Hide the UI and fly the camera", UIKit.Muted, 14)
+	local photoBtn = UIKit.button(photoRow, {
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0.34, 0, 0, 44),
+		Text = "\u{1F4F7} PHOTO", BackgroundColor3 = UIKit.Purple, Max = 20,
+		Tooltip = "Hide the UI and take screenshots with a free camera",
+	})
+	photoBtn.Activated:Connect(function()
+		local ok, Photo = pcall(require, script.Parent.PhotoModeController)
+		if ok and Photo.Open then
+			PanelKit.close(frame)
+			task.delay(0.2, Photo.Open)
+		end
+	end)
+
 	local function refresh()
 		refreshMusic()
 		refreshSfx()
 		refreshSkip()
+		for _, f in ipairs(toggleRefreshers) do
+			f()
+		end
 	end
 	refresh()
 	return { Frame = frame, Refresh = refresh }

@@ -33,6 +33,16 @@
 -- Still played by their own controllers: RollWhoosh (RollController), AugmentPick (AugmentController),
 --   SpinTick / SpinWin (SpinPanel), EnemyDeath (PolishFxController), Multiplier / Auto Roll reveal pops.
 --
+-- Luxury pass 6 (small details):
+--   * World ambience: a quiet looping bed per world + lobby (Audio.WorldAmbience: Bed, optional Layer and
+--     Night bed) on an AmbFader under the SFX bus, ducked to Audio.AmbienceWeatherDuck while a weather loop
+--     plays, plus random quiet one-shots (Sfx "Amb_<World>_<n>") every OneShotEvery seconds.
+--   * Music intensity (Audio.MusicIntensity): music bus = MusicFader -> MusicEQ (AudioEqualizer) -> MusicDuck
+--     -> MusicIntensity (AudioFader) -> Output. Lobby / Intermission / Wave / Busy (EnemiesAlive) / Boss
+--     each set the intensity volume, EQ gains and a pitch lift (multiplied with SetMusicPitch).
+--     Boss spawn plays BossStinger (drum boom). Optional percussion loop on busy / boss waves.
+--   * Footsteps: FootstepController plays Sfx "Step_<Surface>" with Play (local) / PlayAt (others).
+--
 -- Volume settings live in local player attributes MusicVolume / SfxVolume (0..1) and MusicOn / SfxOn.
 -- SetVolume also sends Remotes.SettingsRequest("MusicVolume"/"SfxVolume", v) so the server can save it in
 -- profile.Settings once RollService accepts those keys (and sets the attributes on load).
@@ -50,6 +60,8 @@ local player = Players.LocalPlayer
 local rng = Random.new()
 local root -- Folder in SoundService holding the client audio graph
 local sfxFader, musicFader, duckFader
+local musicEq, intensityFader, ambFader
+local intensityPitch = 1
 local pools2D = {} -- name -> { list, i }
 local pools3D = {} -- name -> { list of { Player, Part }, i }
 local lastPlayed = {} -- name -> os.clock()
@@ -83,9 +95,29 @@ local function init()
 	duckFader = Instance.new("AudioFader")
 	duckFader.Name = "MusicDuck"
 	duckFader.Parent = root
+	intensityFader = Instance.new("AudioFader")
+	intensityFader.Name = "MusicIntensity"
+	intensityFader.Parent = root
+	ambFader = Instance.new("AudioFader")
+	ambFader.Name = "AmbFader"
+	ambFader.Parent = root
+	local okEq, eq = pcall(function()
+		local e = Instance.new("AudioEqualizer")
+		e.Name = "MusicEQ"
+		e.Parent = root
+		return e
+	end)
+	musicEq = okEq and eq or nil
 	wire(sfxFader, out)
-	wire(musicFader, duckFader)
-	wire(duckFader, out)
+	wire(ambFader, sfxFader)
+	if musicEq then
+		wire(musicFader, musicEq)
+		wire(musicEq, duckFader)
+	else
+		wire(musicFader, duckFader)
+	end
+	wire(duckFader, intensityFader)
+	wire(intensityFader, out)
 	if player:GetAttribute("MusicOn") == nil then player:SetAttribute("MusicOn", true) end
 	if player:GetAttribute("SfxOn") == nil then player:SetAttribute("SfxOn", true) end
 	if player:GetAttribute("MusicVolume") == nil then player:SetAttribute("MusicVolume", DEFAULT_VOL.Music) end
@@ -368,7 +400,7 @@ local pitchTweens = {}
 local function applyPitch(seconds)
 	for name, p in pairs(musicPlayers) do
 		local info = Audio.Music[name]
-		local target = ((info and info.Speed) or 1) * musicPitch
+		local target = ((info and info.Speed) or 1) * musicPitch * intensityPitch
 		if pitchTweens[p] then
 			pitchTweens[p]:Cancel()
 			pitchTweens[p] = nil
@@ -469,6 +501,116 @@ local function refreshMusic(runState)
 	local w = runState:GetAttribute("Weather")
 	local amb = (state == "Wave" or state == "Intermission") and w and Audio.Weather[w] or nil
 	currentAmb = setLoop(ambPlayers, Audio.Ambience, currentAmb, amb, sfxFader)
+	AudioController._refreshWorldAmbience(runState, amb ~= nil)
+	AudioController._refreshIntensity(runState)
+end
+
+------------------------------------------------------------------ world ambience (Luxury 6)
+-- Flat table of loop infos keyed "<World>|Bed" / "<World>|Layer" / "<World>|Night" for setLoop.
+local ambInfo = {}
+for world, w in pairs(Audio.WorldAmbience or {}) do
+	for _, slot in ipairs({ "Bed", "Layer", "Night" }) do
+		if w[slot] then
+			ambInfo[world .. "|" .. slot] = w[slot]
+		end
+	end
+end
+local bedPlayers, layerPlayers = {}, {}
+local currentBed, currentLayer
+local currentAmbWorld -- world key whose one-shots may play (nil = none)
+
+local function ambienceWorld(runState)
+	local state = runState:GetAttribute("State")
+	if runState:GetAttribute("Mode") == "Lobby" or state == "Idle" or state == nil then
+		return "Lobby"
+	end
+	if state == "GameOver" then
+		return nil
+	end
+	return worldTrack(runState)
+end
+
+function AudioController._refreshWorldAmbience(runState, weatherOn)
+	init()
+	local world = ambienceWorld(runState)
+	local w = world and (Audio.WorldAmbience or {})[world]
+	local bedKey, layerKey
+	if w then
+		if runState:GetAttribute("IsNight") and w.Night then
+			bedKey = world .. "|Night"
+		elseif w.Bed then
+			bedKey = world .. "|Bed"
+		end
+		layerKey = w.Layer and (world .. "|Layer") or nil
+	end
+	currentAmbWorld = w and world or nil
+	currentBed = setLoop(bedPlayers, ambInfo, currentBed, bedKey, ambFader)
+	currentLayer = setLoop(layerPlayers, ambInfo, currentLayer, layerKey, ambFader)
+	local target = weatherOn and (Audio.AmbienceWeatherDuck or 0.45) or 1
+	TweenService:Create(ambFader, TweenInfo.new(Audio.AmbienceFade or 2.5), { Volume = target }):Play()
+end
+
+-- Random quiet one-shots for the current world (birds, crows, waves...).
+local function oneShotLoop()
+	while true do
+		local w = currentAmbWorld and Audio.WorldAmbience[currentAmbWorld]
+		local every = (w and w.OneShotEvery) or { 15, 30 }
+		task.wait(rng:NextNumber(every[1], every[2]))
+		w = currentAmbWorld and Audio.WorldAmbience[currentAmbWorld]
+		local n = w and w.OneShots and #w.OneShots or 0
+		if n > 0 then
+			AudioController.Play("Amb_" .. currentAmbWorld .. "_" .. rng:NextInteger(1, n), { Volume = rng:NextNumber(0.6, 1) })
+		end
+	end
+end
+
+------------------------------------------------------------------ music intensity (Luxury 6)
+local percPlayers = {}
+local currentPerc
+local intensityLevel
+
+function AudioController._refreshIntensity(runState)
+	init()
+	local MI = Audio.MusicIntensity
+	if not MI then
+		return
+	end
+	local state = runState:GetAttribute("State")
+	local level
+	if runState:GetAttribute("Mode") == "Lobby" or state == "Idle" or state == nil then
+		level = "Lobby"
+	elseif (runState:GetAttribute("BossName") or "") ~= "" then
+		level = "Boss"
+	elseif state == "Wave" then
+		local alive = tonumber(runState:GetAttribute("EnemiesAlive")) or 0
+		level = alive >= (MI.BusyEnemies or 18) and "Busy" or "Wave"
+	else
+		level = "Intermission"
+	end
+	if level == intensityLevel then
+		return
+	end
+	intensityLevel = level
+	local cfg = MI[level] or {}
+	local ti = TweenInfo.new(MI.TweenSeconds or 2, Enum.EasingStyle.Sine)
+	TweenService:Create(intensityFader, ti, { Volume = cfg.Volume or 1 }):Play()
+	if musicEq then
+		pcall(function()
+			TweenService:Create(musicEq, ti, { HighGain = cfg.HighGain or 0, MidGain = cfg.MidGain or 0 }):Play()
+		end)
+	end
+	local pitch = cfg.Pitch or 1
+	if pitch ~= intensityPitch then
+		intensityPitch = pitch
+		applyPitch(MI.TweenSeconds or 2)
+	end
+	local perc = MI.Percussion
+	local wantPerc = perc and perc.Enabled and (level == "Busy" or level == "Boss") and "Percussion" or nil
+	currentPerc = setLoop(percPlayers, { Percussion = perc }, currentPerc, wantPerc, musicFader)
+end
+
+function AudioController.GetIntensity()
+	return intensityLevel
 end
 
 local function refreshAlarm(runState)
@@ -642,12 +784,16 @@ function AudioController:Start()
 	local GameConfig = require(RS.Shared.Data.GameConfig)
 	local revealCfg = GameConfig.Reveal or {}
 
-	for _, a in ipairs({ "Mode", "State", "WorldOrder", "WorldName", "BossName", "Weather" }) do
+	for _, a in ipairs({ "Mode", "State", "WorldOrder", "WorldName", "BossName", "Weather", "IsNight" }) do
 		runState:GetAttributeChangedSignal(a):Connect(function()
 			refreshMusic(runState)
 		end)
 	end
+	runState:GetAttributeChangedSignal("EnemiesAlive"):Connect(function()
+		AudioController._refreshIntensity(runState)
+	end)
 	refreshMusic(runState)
+	task.spawn(oneShotLoop)
 	for _, a in ipairs({ "CoreHealth", "CoreMaxHealth", "State" }) do
 		runState:GetAttributeChangedSignal(a):Connect(function()
 			refreshAlarm(runState)
@@ -715,7 +861,10 @@ function AudioController:Start()
 		if kind == "WaveStart" then
 			AudioController.Play(payload.IsBoss and "BossWaveHorn" or "WaveHorn")
 		elseif kind == "BossSpawn" then
-			AudioController.Play("BossRoar")
+			AudioController.Play("BossStinger")
+			task.delay(0.35, function()
+				AudioController.Play("BossRoar")
+			end)
 		elseif kind == "GameOver" then
 			AudioController.Duck(0.8, 4)
 			AudioController.Play("GameOver")

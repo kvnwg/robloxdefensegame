@@ -244,4 +244,17 @@ Fx.BossCard = {
 	},
 }
 
+-- Build mode camera (BuildController, Luxury pass 6): when build mode opens (tray or placing) the Custom
+-- camera eases up and back to a higher 3/4 view; when it closes it eases back to where it was. The player
+-- keeps camera control the whole time (zoom is forced only during the short transition).
+Fx.BuildCamera = {
+	Enabled = true,
+	Zoom = 42,          -- camera distance during build mode (never zooms in if already farther)
+	TouchZoom = 48,     -- phones / tablets get a slightly wider view
+	Pitch = -48,        -- degrees (negative = looking down); only tilts down if the view is flatter than this
+	Seconds = 0.55,     -- ease in
+	ReturnSeconds = 0.45, -- ease back on close
+	Restore = true,     -- return to the zoom and tilt from before build mode
+}
+
 return Fx

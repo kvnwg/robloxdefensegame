@@ -1,5 +1,7 @@
 -- Left menu rail (top-left, under the Roblox top bar): Cash pill, then a 2-column grid of icon tiles
--- (DICE / UPGRADES / INDEX / SPIN / SHOP / REBIRTH / SETTINGS) that open one panel at a time.
+-- (DICE / UPGRADES / INDEX / SPIN / DAILY / QUESTS / SHOP / REBIRTH / SETTINGS) that open one panel at a time.
+-- Tiles with a Dot attribute show a red dot while that player attribute is true / above 0.
+-- ProgressMenuController.Open(name) opens a panel from other controllers (daily popup).
 -- The rail scales down on small screens (UIKit.hudScale); PotionController adds its button below.
 local Players = game:GetService("Players")
 
@@ -53,6 +55,7 @@ function ProgressMenuController:Start()
 	local panels = {}
 	local function open(name)
 		local target = panels[name]
+		if not target then return end
 		local wasOpen = target.Frame.Visible
 		for _, p in pairs(panels) do
 			p.Frame.Visible = false
@@ -72,6 +75,10 @@ function ProgressMenuController:Start()
 			Tip = "Item Index: everything you have rolled. Complete sections for Luck boosts" },
 		{ Name = "Spin", Text = "SPIN", Module = "SpinPanel", Color = UIKit.Pink, Icon = "Spin",
 			Tip = "Lucky Spin: one free spin every day" },
+		{ Name = "Daily", Text = "DAILY", Module = "DailyPanel", Color = UIKit.Green, Icon = "Gift", Dot = "DailyClaimable",
+			Tip = "Daily rewards: log in every day for a bigger reward streak" },
+		{ Name = "Quests", Text = "QUESTS", Module = "QuestsPanel", Color = UIKit.Blue, Icon = "Trophy", Dot = "ProgressClaimable",
+			Tip = "Quests, achievements, titles and roll skins" },
 		{ Name = "Shop", Text = "SHOP", Module = "ShopPanel", Color = UIKit.Orange, Icon = "Shop",
 			Tip = "Shop: game passes and items" },
 		{ Name = "Rebirth", Text = "REBIRTH", Module = "RebirthPanel", Color = UIKit.Purple, Icon = "Rebirth",
@@ -99,6 +106,25 @@ function ProgressMenuController:Start()
 		b.Activated:Connect(function()
 			if panels[d.Name] then open(d.Name) end
 		end)
+		if d.Dot then
+			local dot = UIKit.new("Frame", {
+				Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6),
+				Size = UDim2.fromOffset(16, 16), BackgroundColor3 = UIKit.Red, ZIndex = b.ZIndex + 3, Visible = false,
+			}, b)
+			UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
+			UIKit.stroke(dot, 2, Color3.new(1, 1, 1))
+			local function refreshDot()
+				local v = Players.LocalPlayer:GetAttribute(d.Dot)
+				local on = v == true or (type(v) == "number" and v > 0)
+				if on and not dot.Visible then UIKit.punch(dot, 1.6, 0.3) end
+				dot.Visible = on
+			end
+			Players.LocalPlayer:GetAttributeChangedSignal(d.Dot):Connect(refreshDot)
+			refreshDot()
+		end
+	end
+	ProgressMenuController.Open = function(name)
+		if panels[name] and not panels[name].Frame.Visible then open(name) end
 	end
 
 	Players.LocalPlayer:GetAttributeChangedSignal("Cash"):Connect(refreshCash)

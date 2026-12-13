@@ -81,6 +81,8 @@ function GameOverController:Start()
 			title.TextColor3 = Color3.fromRGB(255, 90, 90)
 			sub.Text = "You reached wave " .. wave
 			overlay.Visible = true
+		elseif state == "Cleared" and Players.LocalPlayer:GetAttribute("CeremonyActive") then
+			overlay.Visible = false -- the world clear ceremony (ClearCeremonyController) plays first
 		elseif state == "Cleared" then
 			bigIcon.Image = UIKit.iconImage("Trophy")
 			title.Text = "WORLD CLEARED!"
@@ -108,7 +110,11 @@ function GameOverController:Start()
 	end)
 	ProfileController.Changed:Connect(refreshContinue)
 
-	runState:GetAttributeChangedSignal("State"):Connect(refresh)
+	-- Cleared: wait a frame so the ceremony can claim the screen first (it sets CeremonyActive)
+	runState:GetAttributeChangedSignal("State"):Connect(function()
+		if runState:GetAttribute("State") == "Cleared" then task.defer(refresh) else refresh() end
+	end)
+	Players.LocalPlayer:GetAttributeChangedSignal("CeremonyActive"):Connect(refresh)
 	runState:GetAttributeChangedSignal("Wave"):Connect(refresh)
 	refresh()
 end

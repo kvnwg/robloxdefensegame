@@ -145,6 +145,10 @@ function PlacementService:Place(player, uid, spec)
 	if #removed == 0 then return false, "Item not in your inventory" end
 
 	spawnPlaced(player, entry, item, result, host, host and spec.Slot or nil)
+	-- quest progress (items picked up and placed again don't count twice)
+	if not entry.WasPlaced then
+		require(script.Parent.Stats).Add(player, item.Category == "Turret" and "TurretsPlaced" or "StructuresPlaced", 1)
+	end
 	return true, "Placed " .. item.Name
 end
 
@@ -161,7 +165,7 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 	obj.Model:Destroy()
 	if returnToOwner and obj.Owner and RunPlayerService:Get(obj.Owner) then
 		local e = obj.Entry
-		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue,
+		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
 			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil })
 	end
 	emit(removedListeners, obj)

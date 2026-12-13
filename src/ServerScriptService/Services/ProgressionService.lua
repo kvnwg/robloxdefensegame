@@ -27,6 +27,7 @@ local RunPlayerService = require(script.Parent.RunPlayerService)
 local PlacementService = require(script.Parent.PlacementService)
 local WeaponService = require(script.Parent.WeaponService)
 local AugmentService = require(script.Parent.AugmentService)
+local Stats = require(script.Parent.Stats) -- quest / achievement progress (ProgressService)
 
 local Remotes = RS:WaitForChild("Remotes")
 local RunState = RS:WaitForChild("RunState")
@@ -68,19 +69,22 @@ function ProgressionService:AddCash(player, amount: number)
 	player:SetAttribute("Cash", d.Cash)
 end
 
--- Pays every player for the waves since the last payout.
+-- Pays every player for the waves since the last payout. Returns { [player] = amount }.
 function ProgressionService:PayOut(uptoWave: number, reason: string)
+	local paid = {}
 	local waves = uptoWave - lastPaidWave
-	if waves <= 0 then return end
+	if waves <= 0 then return paid end
 	lastPaidWave = uptoWave
 	for _, p in ipairs(Players:GetPlayers()) do
 		local amount = self:CashFor(p, waves)
 		if amount > 0 then
 			self:AddCash(p, amount)
+			paid[p] = amount
 			notify(p, ("+%d Cash (%s)"):format(amount, reason), "success")
 			self:Send(p)
 		end
 	end
+	return paid
 end
 
 -- Shop ------------------------------------------------------------------------------------
@@ -102,6 +106,7 @@ function ProgressionService:Shop(player, action, id)
 		d.OwnedDice = { Wooden = true }
 		d.EquippedDie = "Wooden"
 		for k in pairs(d.Upgrades) do d.Upgrades[k] = 0 end
+		Stats.Add(player, "Rebirth", 1)
 		DataService:SaveNow(player)
 		self:Send(player)
 		notify(player, ("Rebirth %d! Luck and Cash x%s"):format(d.Rebirths, tostring(1 + cfg.LuckPerRebirth * d.Rebirths)), "success")
@@ -229,6 +234,7 @@ function ProgressionService:WavePassed(wave: number, isCoop: boolean)
 	for _, p in ipairs(Players:GetPlayers()) do
 		local d = DataService:GetData(p)
 		if d and wave > (d.Stats.HighestWave or 0) then d.Stats.HighestWave = wave end
+		Stats.Add(p, "Wave", wave)
 	end
 	local every = GameConfig.Run.CheckpointEvery
 	if wave % every == 0 and wave < GameConfig.Run.WavesToClear then
@@ -240,12 +246,19 @@ function ProgressionService:WavePassed(wave: number, isCoop: boolean)
 end
 
 function ProgressionService:RunEnded(state: string, wave: number)
-	self:PayOut(wave, state == "Cleared" and "world cleared" or "run over")
+	local paid = self:PayOut(wave, state == "Cleared" and "world cleared" or "run over")
 	if state ~= "Cleared" then return end
 	local order = RunState:GetAttribute("WorldOrder") or 1
 	for _, p in ipairs(Players:GetPlayers()) do
 		local d = DataService:GetData(p)
 		if d then
+			local wasUnlocked = d.HighestUnlockedWorld
+			local nextW = Worlds.List[order + 1]
+			-- world clear ceremony (ClearCeremonyController): Cash from this payout + the unlock line
+			Remotes.WorldCleared:FireClient(p, {
+				WorldOrder = order, WorldName = (Worlds.List[order] or {}).Name, Cash = paid[p] or 0, Wave = wave,
+				NextWorldName = nextW and nextW.Name or nil, NewUnlock = nextW ~= nil and wasUnlocked < order + 1,
+			})
 			d.HighestClearedWorld = math.max(d.HighestClearedWorld, order)
 			if order >= GameConfig.Rebirth.RequiredWorldCleared then d.RebirthReady = true end
 			d.HighestUnlockedWorld = math.clamp(math.max(d.HighestUnlockedWorld, order + 1), 1, #Worlds.List)
@@ -254,6 +267,7 @@ function ProgressionService:RunEnded(state: string, wave: number)
 			notify(p, nextWorld and ("World cleared! %s unlocked"):format(nextWorld.Name) or "You cleared the final world!", "success")
 			DataService:SaveNow(p)
 			self:Send(p)
+			Stats.Add(p, "WorldCleared", order)
 		end
 	end
 end

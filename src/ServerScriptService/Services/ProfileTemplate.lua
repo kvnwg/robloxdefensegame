@@ -36,6 +36,19 @@ return {
 	Stats = { TotalRolls = 0, RunsPlayed = 0, HighestWave = 0, Kills = 0, PlaytimeSeconds = 0, FirstJoin = 0,
 		RarestPullN = 0, RarestPullId = "" }, -- rarest item ever rolled (its "1 in N"); lobby leaderboard
 
+	-- Luxury pass 5 (ProgressService): login streak, daily quests, achievements, titles, roll skins, badges
+	Progress = {
+		Version = 0, -- 0 = not initialised yet (old profiles get their stats carried over once)
+		Daily = { Streak = 0, BestStreak = 0, LastClaimDay = -1, Claims = 0 }, -- LastClaimDay = UTC day number
+		Quests = { Day = -1, List = {} },  -- List = { { Id, Progress, Claimed } }
+		Achievements = {},                 -- Id -> "Done" | "Claimed"
+		Lifetime = { Kills = 0, BossKills = 0, Rolls = 0, RarestTier = 0, TurretsPlaced = 0, StructuresPlaced = 0, Coins = 0 },
+		Titles = {}, Title = "",          -- owned title ids -> true, equipped id ("" = none)
+		Skins = { Default = true }, Skin = "Default",
+		Badges = {},                       -- Data.Badges key -> true once awarded
+		SeenUnlockedWorld = 1,             -- lobby portal unlock animation played up to this world
+	},
+
 	-- Receipt ids already granted (for ProcessReceipt), newest last, capped
 	ProcessedReceipts = {},
 }

@@ -12,6 +12,7 @@ local GameConfig = require(Data:WaitForChild("GameConfig"))
 local EnemyService = require(script.Parent.EnemyService)
 local LuckService = require(script.Parent.LuckService)
 local AugmentService = require(script.Parent.AugmentService)
+local Stats = require(script.Parent.Stats) -- quest / achievement progress (ProgressService)
 
 local RunState = RS:WaitForChild("RunState")
 local Remotes = RS:WaitForChild("Remotes")
@@ -95,7 +96,12 @@ end
 function RunPlayerService:AddCoins(player, amount: number)
 	local s = states[player]
 	if not s or amount <= 0 then return end
-	if coopPile then setPile(coopPile + amount) return end
+	if coopPile then
+		setPile(coopPile + amount)
+		for p in pairs(states) do Stats.Add(p, "Coins", amount) end
+		return
+	end
+	Stats.Add(player, "Coins", amount)
 	s.Coins += amount
 	player:SetAttribute("Coins", math.floor(s.Coins))
 end
@@ -167,6 +173,8 @@ function RunPlayerService:Init()
 	-- Kill rewards (each player gets the full reward; co-op shared pile comes in Phase 8).
 	EnemyService.Died.Event:Connect(function(enemyState, killed, source)
 		if not killed then return end
+		if source and source.Player then Stats.Add(source.Player, "Kills", 1) end
+		if enemyState.Data.IsBoss then forEachRunPlayer(function(p) Stats.Add(p, "BossKills", 1) end) end
 		local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
 		local reward = math.floor(enemyState.Data.CoinReward * GameConfig.Coins.KillGrowthPerWave ^ (wave - 1))
 		forEachRunPlayer(function(p)

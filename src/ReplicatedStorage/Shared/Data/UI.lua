@@ -103,4 +103,32 @@ UI.Tips = {
 	"Auto Roll shows up once every 15 minutes of play. Lucky you!",
 }
 
+-- Photo mode (PhotoModeController, Luxury pass 6): a PHOTO button shows after a Legendary or rarer pull
+-- (and in Settings). Photo mode hides all UI, freezes the character and gives a free orbit camera.
+UI.PhotoMode = {
+	MinTierOrder = 5,      -- Rarities Order: 5 = Legendary and rarer show the PHOTO button
+	ButtonSeconds = 8,     -- how long the button stays after the reveal
+	ButtonDelay = 0.6,     -- extra wait after the reveal build-up ends
+	MoveSpeed = 28,        -- studs/s (WASD / left stick / two-finger drag)
+	FastMultiplier = 2.5,  -- holding Shift
+	VerticalSpeed = 18,    -- Q / E (down / up)
+	LookSensitivity = 0.3, -- degrees per pixel (mouse drag / one-finger drag)
+	GamepadLook = 140,     -- degrees per second at full right stick
+	StartDistance = 14,    -- camera distance from the focus point when photo mode opens
+	MinDistance = 3, MaxDistance = 70,
+	WheelStep = 3,         -- studs per mouse wheel notch
+	PinchSpeed = 30,       -- studs per unit of pinch scale
+	MaxRange = 220,        -- the focus point stays within this many studs of the character
+	MinPitch = -85, MaxPitch = 60,
+	-- ColorCorrection presets (cycled with the FILTER button / F / gamepad X)
+	Filters = {
+		{ Name = "Natural" },
+		{ Name = "Vivid", Saturation = 0.35, Contrast = 0.12, Brightness = 0.02 },
+		{ Name = "Warm", Saturation = 0.1, Contrast = 0.05, TintColor = Color3.fromRGB(255, 232, 205) },
+		{ Name = "Cool", Saturation = 0.05, Contrast = 0.08, TintColor = Color3.fromRGB(205, 225, 255) },
+		{ Name = "Dream", Saturation = 0.2, Brightness = 0.06, Contrast = -0.05, TintColor = Color3.fromRGB(255, 215, 245) },
+		{ Name = "Noir", Saturation = -1, Contrast = 0.25 },
+	},
+}
+
 return UI

@@ -110,6 +110,9 @@ Audio.Sfx = {
 	AugmentPick  = { Id = id(3406813517), Volume = 0.6, Speed = 1.15 },                      -- Power_Up
 	Revive       = { Id = id(9116394545), Volume = 0.8, Speed = 0.85 },                      -- Magic Glows (PSE), lower
 	Gust         = { Id = id(137418155440140), Volume = 0.6 },                               -- WX_Wind_Gust_Strong_02
+	BossStinger  = { Id = id(9125484526), Volume = 0.75, Gap = 1, Layer = "BossStingerHit" },  -- Deep Hits Big Reverberant Booms Rumbling Tail 1 (PSE)
+	BossStingerHit = { Id = id(1837830640), Volume = 0.55, Gap = 1 },                         -- BOOM-Mid Boom 04 (APM)
+	PhotoShutter = { Id = id(15675032796), Volume = 0.5, Speed = 0.8, Gap = 0.2 },            -- Roblox_UI_Small_Click, lower (photo mode)
 }
 
 -- Reveal sound per rarity tier (Rarities ids).
@@ -169,6 +172,130 @@ Audio.Music = {
 	Boss          = { Id = id(139997523791273), Volume = 0.35 }, -- Boss Battle Burnout (DistroKid, 2:52)
 }
 
+-------------------------------------------------------------- Luxury pass 6: small details
+-- All ids below verified free/public with MarketplaceService:GetProductInfo (2026-12-13).
+
+-- Footsteps by surface (Controllers.FootstepController). Each surface is a list of variants (one plays at
+-- random with Pitch spread). Registered below as Sfx "Step_<Surface>" so AudioController plays them.
+Audio.Footsteps = {
+	Enabled = true,
+	Volume = 0.32,          -- base volume of the local player's steps (2D)
+	Pitch = 0.08,           -- random pitch spread
+	StepStuds = 5.2,        -- studs travelled per step at walk speed
+	SprintStride = 1.25,    -- stride multiplier when running faster than SprintAbove (fewer, heavier steps)
+	SprintAbove = 20,       -- horizontal speed (studs/s) that counts as sprinting
+	SprintVolume = 1.2,     -- volume multiplier while sprinting
+	MinSpeed = 3,           -- slower than this = no steps
+	MinInterval = 0.2,      -- never faster than this (seconds between steps)
+	Others = true,          -- also play nearby players' steps (3D)
+	OthersRadius = 45,      -- studs from the camera
+	OthersVolume = 0.7,     -- multiplier for other players' 3D steps
+	MuteDefaultRunning = true, -- set the default Roblox "Running" sound to volume 0 (avoids doubled steps)
+	Default = "Stone",      -- surface for materials not listed in Materials
+	Surfaces = {
+		Grass    = { Volume = 0.9, Ids = { id(129956418693357), id(78534941650081), id(110522236020035), id(135037154891351), id(85194033965547) } }, -- footstep grass 1-4 (Robloxmastermanyay), Venture Footstep Grass
+		Sand     = { Volume = 0.9, Ids = { id(98912102275037), id(133165325559671) } },  -- Sand Footstep, Venture Footstep Sand
+		Snow     = { Volume = 0.85, Ids = { id(96692894596329), id(128551000876862), id(104023118530628), id(123155171379155), id(81113579770044) } }, -- Snow Footstep - 1/2/3/5 (prodaikawa), Venture Footstep Snow
+		Stone    = { Volume = 0.8, Ids = { id(133325104274958), id(93803555891980), id(85682518019906), id(80346333847986) } }, -- Stone Footstep 1-4 (SFX) (YuvoNet)
+		Gravel   = { Volume = 0.8, Ids = { id(97191716418261), id(85682518019906) } },  -- Venture Footstep Gravel, Stone Footstep 3
+		Concrete = { Volume = 0.8, Ids = { id(87061775498714), id(107199811484184), id(73271661447977) } }, -- Concrete Footstep, Venture Footstep Concrete / Tile
+		Wood     = { Volume = 0.85, Ids = { id(116028889166618), id(75982487060381), id(92705710431057), id(76286399907074), id(111727675061014) } }, -- footstep wood 1-4 (Robloxmastermanyay), Venture Footstep Wood
+		Ice      = { Volume = 0.8, Ids = { id(107494638156040), id(109539706772312) } }, -- Ice Footstep, Venture Footstep Ice
+		Mud      = { Volume = 0.8, Ids = { id(17763013466), id(129537457463566), id(133930842570037) } }, -- Footstep in Mud, Footsteps On Mud, Venture Footstep Mud
+		Metal    = { Volume = 0.7, Ids = { id(89370658606132) } },                       -- Venture Footstep Metal
+		Water    = { Volume = 0.8, Ids = { id(127348026432663) } },                      -- Venture Footstep Water
+	},
+	-- Enum.Material name -> surface (terrain and part materials; Humanoid.FloorMaterial)
+	Materials = {
+		Grass = "Grass", LeafyGrass = "Grass", Fabric = "Grass", Carpet = "Grass",
+		Sand = "Sand", Salt = "Sand",
+		Snow = "Snow",
+		Ice = "Ice", Glacier = "Ice", Glass = "Ice",
+		Wood = "Wood", WoodPlanks = "Wood",
+		Mud = "Mud", Ground = "Mud",
+		Rock = "Stone", Slate = "Stone", Basalt = "Stone", Granite = "Stone", CrackedLava = "Stone",
+		Limestone = "Stone", Sandstone = "Stone",
+		Pebble = "Gravel",
+		Concrete = "Concrete", Marble = "Concrete", Cobblestone = "Concrete", Brick = "Concrete",
+		Asphalt = "Concrete", Pavement = "Concrete", SmoothPlastic = "Concrete", Plastic = "Concrete", Neon = "Concrete",
+		Metal = "Metal", DiamondPlate = "Metal", CorrodedMetal = "Metal", Foil = "Metal",
+		Water = "Water",
+	},
+}
+
+-- Quiet looping bed per world (+ lobby), layered under the weather ambience, plus random one-shots.
+--   Bed / Layer = { Id, Volume, Speed? }   Night = optional bed while RunState.IsNight
+--   OneShots = { { Id, Volume, Pitch? }, ... }  OneShotEvery = { min, max } seconds between one-shots
+Audio.WorldAmbience = {
+	Lobby = {
+		Bed = { Id = id(9120557412), Volume = 0.22 },                 -- Water Fountain 1 (PSE; splashing + birds)
+		Layer = { Id = id(9116971178), Volume = 0.1 },                -- Morning Forest Birds 3 (PSE)
+		OneShots = { { Id = id(107341232723506), Volume = 0.18 }, { Id = id(105187159766272), Volume = 0.16 } }, -- Carolina wren song, Bird call 1
+		OneShotEvery = { 12, 26 },
+	},
+	Grasslands = {
+		Bed = { Id = id(9116971178), Volume = 0.16 },                 -- Morning Forest Birds 3 (PSE; chirps + light breeze)
+		Night = { Id = id(9112809528), Volume = 0.14 },               -- Jungle Frogs 4 (PSE; night chirps)
+		OneShots = { { Id = id(107341232723506), Volume = 0.16 }, { Id = id(105187159766272), Volume = 0.14 } },
+		OneShotEvery = { 14, 30 },
+	},
+	Desert = {
+		Bed = { Id = id(9114057104), Volume = 0.2 },                  -- Desert Wind Whistley Light Gusts 1 (PSE)
+		OneShots = { { Id = id(137418155440140), Volume = 0.12, Pitch = 0.1 } }, -- WX_Wind_Gust_Strong_02 (quiet)
+		OneShotEvery = { 18, 36 },
+	},
+	Snow = {
+		Bed = { Id = id(5799870105), Volume = 0.2 },                  -- Ambient wind (Mukar)
+		Layer = { Id = id(9114057128), Volume = 0.08, Speed = 0.85 }, -- Desert Wind Whistley Light Gusts 2 (PSE), lower and colder
+		OneShots = { { Id = id(140692325552736), Volume = 0.1, Pitch = 0.15 } }, -- WX_Ice_Crack_02 (distant ice creak)
+		OneShotEvery = { 20, 40 },
+	},
+	Swamp = {
+		Bed = { Id = id(9112809528), Volume = 0.2 },                  -- Jungle Frogs 4 (PSE; frogs, insects, wind in foliage)
+		OneShots = { { Id = id(73626983091367), Volume = 0.18 }, { Id = id(105446346126478), Volume = 0.18 }, { Id = id(9117181540), Volume = 0.12 } }, -- Frog Croak 1/2 (Zelgraz), Owl Hooting (PSE)
+		OneShotEvery = { 10, 22 },
+	},
+	Volcano = {
+		Bed = { Id = id(9112795571), Volume = 0.22 },                 -- Hollow Rumble 2 (PSE; deep steady drone)
+		OneShots = { { Id = id(103148587203698), Volume = 0.18, Pitch = 0.1 }, { Id = id(109420497143027), Volume = 0.18, Pitch = 0.1 } }, -- Lava_Bubbles_Clip_2/3 (AirBubble Studio)
+		OneShotEvery = { 9, 20 },
+	},
+	OceanIslands = {
+		Bed = { Id = id(9112751378), Volume = 0.2 },                  -- British Surf Birds 1 (PSE; waves on rocks + seagulls)
+		OneShots = { { Id = id(9118858259), Volume = 0.14 }, { Id = id(9120614596), Volume = 0.16 }, { Id = id(9120617557), Volume = 0.14 } }, -- Seagull Squawks 3, Wave Single Medium Roll In 2, Waves Med To Large 6 (PSE)
+		OneShotEvery = { 10, 22 },
+	},
+	HauntedForest = {
+		Bed = { Id = id(9114625552), Volume = 0.16 },                 -- Gods Wind Spooky Eerie 3 (PSE)
+		OneShots = { { Id = id(9118066673), Volume = 0.16 }, { Id = id(5829815715), Volume = 0.14 }, { Id = id(89659350030351), Volume = 0.14 }, { Id = id(9117181540), Volume = 0.14 } }, -- Raven 8 (PSE), crow caw, Crow Craw sound, Owl Hooting (PSE)
+		OneShotEvery = { 9, 20 },
+	},
+	SkyRealm = {
+		Bed = { Id = id(9112832297), Volume = 0.18 },                 -- Mountain Birds 2 (PSE; distant birds, heavy air)
+		Layer = { Id = id(9114057104), Volume = 0.1, Speed = 1.1 },   -- Desert Wind Whistley Light Gusts 1 (PSE), high wind
+		OneShots = { { Id = id(137418155440140), Volume = 0.1, Pitch = 0.12 } }, -- WX_Wind_Gust_Strong_02 (quiet)
+		OneShotEvery = { 16, 32 },
+	},
+}
+Audio.AmbienceWeatherDuck = 0.45 -- world beds play at this level while a weather loop (sandstorm, blizzard, fog) runs
+Audio.AmbienceFade = 2.5         -- seconds to fade beds in / out
+
+-- Music intensity (AudioController): intermission is calmer (quieter + high frequencies cut by an
+-- AudioEqualizer on the music bus), busy waves louder, boss waves loudest with a slight pitch lift and a
+-- drum-hit stinger at the boss spawn.
+Audio.MusicIntensity = {
+	TweenSeconds = 2,
+	Intermission = { Volume = 0.72, HighGain = -14, MidGain = -3 },  -- dB on the music EQ
+	Lobby        = { Volume = 0.9, HighGain = -4, MidGain = 0 },
+	Wave         = { Volume = 1, HighGain = 0, MidGain = 0 },
+	Busy         = { Volume = 1.12, HighGain = 1, MidGain = 0, Pitch = 1.01 }, -- EnemiesAlive >= BusyEnemies
+	Boss         = { Volume = 1.18, HighGain = 2, MidGain = 1, Pitch = 1.03 },
+	BusyEnemies = 18,
+	-- Optional drum loop layered on busy and boss waves. Off by default: it's a full track and its tempo
+	-- won't match every world's music. Turn on to try it.
+	Percussion = { Enabled = false, Id = id(110184030258486), Volume = 0.18 }, -- Battlefront Echoes (Action Movie Drum Sounds) (DistroKid)
+}
+
 Audio.CrossfadeSeconds = 1.5
 Audio.MaxSfxDistance = 220   -- 3D sounds farther than this from the camera are skipped
 Audio.Max3D = 12             -- at most this many 3D one-shots at the same time
@@ -177,5 +304,22 @@ Audio.Pool2D = 3             -- AudioPlayers per 2D sound name
 Audio.CoreAlarmAt = 0.25     -- Core health fraction that starts the heartbeat loop during a wave
 -- Volume settings (0..1). The fader level is Volume / Default, so the defaults sound like the mix above.
 Audio.DefaultVolume = { Music = 0.5, Sfx = 0.7 }
+
+-- Register footstep surfaces and world one-shots as Sfx entries (Step_<Surface>, Amb_<World>_<n>).
+do
+	local F = Audio.Footsteps
+	for name, s in pairs(F.Surfaces) do
+		local variants = {}
+		for i = 2, #s.Ids do
+			variants[#variants + 1] = s.Ids[i]
+		end
+		Audio.Sfx["Step_" .. name] = { Id = s.Ids[1], Variants = variants, Volume = F.Volume * (s.Volume or 1), Pitch = F.Pitch, Gap = 0.06 }
+	end
+	for world, w in pairs(Audio.WorldAmbience) do
+		for i, o in ipairs(w.OneShots or {}) do
+			Audio.Sfx["Amb_" .. world .. "_" .. i] = { Id = o.Id, Volume = o.Volume or 0.15, Pitch = o.Pitch or 0.06, Gap = 2 }
+		end
+	end
+end
 
 return Audio

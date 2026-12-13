@@ -203,6 +203,14 @@ local function cameraPunch(hold, zoom, zoomTime)
 	end
 end
 
+-- Long gentle slow motion (world clear ceremony): visuals run at `scale` for `seconds`, no camera
+-- hold, flash or sound. Replaces a running hit-stop.
+function HitStopController.SlowMo(scale: number, seconds: number)
+	local now = os.clock()
+	finish(now)
+	active = { Start = now, Dur = math.max(0, seconds or 1), Scale = math.clamp(scale or 0.4, 0.02, 1) }
+end
+
 ------------------------------------------------------------------ trigger
 local function enabled()
 	return player:GetAttribute("HitStopOn") ~= false
