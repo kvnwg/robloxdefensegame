@@ -46,7 +46,7 @@ function ProgressionService:Send(player)
 	player:SetAttribute("HighestUnlockedWorld", d.HighestUnlockedWorld)
 	Remotes.ProfileUpdate:FireClient(player, {
 		Cash = d.Cash, OwnedDice = d.OwnedDice, EquippedDie = d.EquippedDie, Upgrades = d.Upgrades,
-		Rebirths = d.Rebirths, HighestUnlockedWorld = d.HighestUnlockedWorld, HighestClearedWorld = d.HighestClearedWorld,
+		Rebirths = d.Rebirths, RebirthReady = d.RebirthReady == true, HighestUnlockedWorld = d.HighestUnlockedWorld, HighestClearedWorld = d.HighestClearedWorld,
 		Index = d.Index, IndexLuckMult = d.IndexLuckMult or 1, Checkpoints = cps,
 	})
 	RunPlayerService:Sync(player)
@@ -90,11 +90,12 @@ function ProgressionService:Shop(player, action, id)
 		-- Phase 19: unlocks after clearing the last world. Resets Cash, dice and the upgrade tree;
 		-- keeps unlocked worlds, the Item Index and checkpoints (D6). +Luck/+Cash per rebirth (GameConfig.Rebirth).
 		local cfg = GameConfig.Rebirth
-		if (d.HighestClearedWorld or 0) < cfg.RequiredWorldCleared then
+		if not d.RebirthReady then
 			return false, ("Clear world %d to rebirth"):format(cfg.RequiredWorldCleared)
 		end
 		local st = RunState:GetAttribute("State")
 		if st == "Wave" or st == "Intermission" or st == "AugmentPick" then return false, "Finish your run first" end
+		d.RebirthReady = false
 		d.Rebirths = (d.Rebirths or 0) + 1
 		d.Cash = 0
 		d.OwnedDice = { Wooden = true }
@@ -245,6 +246,7 @@ function ProgressionService:RunEnded(state: string, wave: number)
 		local d = DataService:GetData(p)
 		if d then
 			d.HighestClearedWorld = math.max(d.HighestClearedWorld, order)
+			if order >= GameConfig.Rebirth.RequiredWorldCleared then d.RebirthReady = true end
 			d.HighestUnlockedWorld = math.clamp(math.max(d.HighestUnlockedWorld, order + 1), 1, #Worlds.List)
 			d.Checkpoints[tostring(order)] = nil
 			local nextWorld = Worlds.List[order + 1]
@@ -256,12 +258,23 @@ function ProgressionService:RunEnded(state: string, wave: number)
 end
 
 function ProgressionService:Init()
+	local RateLimit = require(script.Parent.RateLimit)
 	Remotes.ShopRequest.OnServerInvoke = function(player, action, id)
+		if not RateLimit(player, "Shop", 0.2) then return false, "Slow down" end
 		local ok, a, b = pcall(self.Shop, self, player, action, id)
 		if not ok then warn("[ProgressionService] " .. tostring(a)) return false, "Error" end
 		return a, b
 	end
-	Remotes.ProfileRequest.OnServerEvent:Connect(function(player) self:Send(player) end)
+	-- Pay Cash for unpaid waves to a player who leaves (or when the server closes) mid-run.
+	table.insert(DataService.BeforeRelease, function(p)
+		local st = RunState:GetAttribute("State")
+		if st ~= "Wave" and st ~= "Intermission" and st ~= "AugmentPick" then return end
+		local w = RunState:GetAttribute("Wave") or 0
+		local passed = (st == "Wave") and w - 1 or w
+		local waves = passed - lastPaidWave
+		if waves > 0 then self:AddCash(p, self:CashFor(p, waves)) end
+	end)
+	Remotes.ProfileRequest.OnServerEvent:Connect(function(player) if RateLimit(player, "Profile", 1) then self:Send(player) end end)
 	local function onLoaded(player)
 		self:CheckIndex(player)
 		self:Send(player)

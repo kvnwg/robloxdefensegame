@@ -106,8 +106,8 @@ local function processReceipt(info)
 	table.insert(d.ProcessedReceipts, info.PurchaseId)
 	while #d.ProcessedReceipts > Monetization.MaxStoredReceipts do table.remove(d.ProcessedReceipts, 1) end
 	if not DataService:SaveNow(player) then
-		-- not saved: undoing is not possible for every grant, so keep the receipt id (granted) and let autosave retry
-		warn("[MonetizationService] Save after purchase failed; will retry on autosave")
+		warn("[MonetizationService] Save after purchase failed; Roblox will retry the receipt")
+		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
@@ -147,6 +147,7 @@ function MonetizationService:Init()
 		if purchased and key then setPass(player, key) end
 	end)
 	Remotes.MonetizationRequest.OnServerInvoke = function(player, action, arg)
+		if not require(script.Parent.RateLimit)(player, "Monetization", 0.3) then return false, "Slow down" end
 		local ok, a, b = pcall(self.Request, self, player, action, arg)
 		if not ok then warn("[MonetizationService] " .. tostring(a)) return false, "Error" end
 		return a, b

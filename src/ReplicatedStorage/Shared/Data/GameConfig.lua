@@ -9,7 +9,7 @@ return {
 	-- Roll cost in Coins = floor(Base * Growth ^ (wave - 1)).
 	RollCost = {
 		Base = 25,
-		Growth = 1.04,
+		Growth = 1.025,
 	},
 
 	-- Coins earned when selling an item = floor(SellBase * Chance ^ SellExponent).
@@ -19,19 +19,19 @@ return {
 	},
 
 	Run = {
-		StartingCoins = 100,
+		StartingCoins = 300,
 		WavesPerBoss = 10,
 		WavesToClear = 100,
 		CheckpointEvery = 25, -- solo only
 		BaseInventorySlots = 30,
-		FirstWaveDelay = 15,          -- seconds before wave 1
+		FirstWaveDelay = 40,          -- seconds before wave 1
 		AutoStartOutsideStudio = false, -- until the lobby exists (Phase 8), live servers start a run on first join
 	},
 
 	-- Cash payout = floor(PerWave * waves * WorldMultiplier ^ (world - 1)), for waves since the last payout.
 	Cash = {
-		PerWave = 10,
-		WorldMultiplier = 3,
+		PerWave = 25,
+		WorldMultiplier = 4,
 	},
 
 	-- Player movement (big maps). Sprint: hold Shift / gamepad L3 / on-screen button.

@@ -119,7 +119,7 @@ local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 function WeaponService:Attack(player, uid, aim)
 	local list = equipped[player]
 	local w = list and list[uid]
-	if not w or typeof(aim) ~= "Vector3" or aim ~= aim then return end
+	if not w or typeof(aim) ~= "Vector3" or aim ~= aim or aim.Magnitude > 1e5 then return end
 	local ch = player.Character
 	local root = ch and ch:FindFirstChild("HumanoidRootPart")
 	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -193,8 +193,9 @@ function WeaponService:Attack(player, uid, aim)
 end
 
 function WeaponService:Init()
-	Remotes.EquipRequest.OnServerEvent:Connect(function(p, uid) self:Equip(p, uid) end)
-	Remotes.UnequipRequest.OnServerEvent:Connect(function(p, uid) self:Unequip(p, uid) end)
+	local RateLimit = require(script.Parent.RateLimit)
+	Remotes.EquipRequest.OnServerEvent:Connect(function(p, uid) if RateLimit(p, "Equip", 0.3) then self:Equip(p, uid) end end)
+	Remotes.UnequipRequest.OnServerEvent:Connect(function(p, uid) if RateLimit(p, "Equip", 0.3) then self:Unequip(p, uid) end end)
 	Remotes.AttackRequest.OnServerEvent:Connect(function(p, uid, aim)
 		local ok, err = pcall(self.Attack, self, p, uid, aim)
 		if not ok then warn("[WeaponService] " .. tostring(err)) end

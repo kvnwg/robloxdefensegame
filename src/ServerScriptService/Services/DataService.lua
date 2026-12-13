@@ -126,8 +126,10 @@ end
 -- "lost" (another server owns the lock; nothing was written).
 local function saveProfile(profile, release)
 	if profile.Released then return "ok" end
+	if release then profile.Releasing = true elseif profile.Releasing then return "ok" end
 	local lostLock = false
 	local ok = update(profile.Key, profile.UserId, function(old)
+		if profile.Releasing and not release then return nil end -- a release is in flight: cancel this write
 		old = old or {}
 		if old.Lock and old.Lock.JobId ~= jobId then
 			lostLock = true
@@ -167,6 +169,7 @@ end
 local function onPlayerRemoving(player)
 	local profile = DataService.Profiles[player]
 	if not profile then return end
+	for _, fn in ipairs(DataService.BeforeRelease) do pcall(fn, player, profile.Data) end
 	DataService.Profiles[player] = nil
 	profile.Data.Stats.PlaytimeSeconds += math.floor(os.clock() - profile.JoinedAt)
 	saveProfile(profile, true)
@@ -175,6 +178,9 @@ end
 -- Public API ------------------------------------------------------------
 
 -- Returns the live data table for a player, or nil if not loaded yet.
+-- Functions(player, data) run just before a profile is released (player leaving or server closing).
+DataService.BeforeRelease = {}
+
 function DataService:GetData(player)
 	local profile = self.Profiles[player]
 	return profile and profile.Data
@@ -234,6 +240,7 @@ function DataService:Init()
 	game:BindToClose(function()
 		local pending = 0
 		for player, profile in pairs(self.Profiles) do
+			for _, fn in ipairs(DataService.BeforeRelease) do pcall(fn, player, profile.Data) end
 			pending += 1
 			self.Profiles[player] = nil
 			task.spawn(function()

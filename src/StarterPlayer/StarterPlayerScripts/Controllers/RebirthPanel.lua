@@ -36,16 +36,16 @@ function RebirthPanel.Build(gui)
 		info.Text = ("Luck x%s   Cash x%s"):format(tostring(bonus(n)), tostring(1 + cfg.CashPerRebirth * n))
 		nextLine.Text = ("Next rebirth: Luck x%s   Cash x%s"):format(tostring(bonus(n + 1)), tostring(1 + cfg.CashPerRebirth * (n + 1)))
 		confirmArmed = false
-		if (p.HighestClearedWorld or 0) >= cfg.RequiredWorldCleared then
+		if p.RebirthReady then
 			PanelKit.setButton(btn, "REBIRTH", Color3.fromRGB(200, 120, 255))
 		else
-			PanelKit.setButton(btn, ("Clear world %d first"):format(cfg.RequiredWorldCleared), UIKit.Grey)
+			PanelKit.setButton(btn, ("Clear world %d again to rebirth"):format(cfg.RequiredWorldCleared), UIKit.Grey)
 		end
 	end
 
 	btn.Activated:Connect(function()
 		local p = ProfileController.Get()
-		if (p.HighestClearedWorld or 0) < cfg.RequiredWorldCleared then return end
+		if not p.RebirthReady then return end
 		if not confirmArmed then
 			confirmArmed = true
 			PanelKit.setButton(btn, "TAP AGAIN TO CONFIRM", UIKit.Red)

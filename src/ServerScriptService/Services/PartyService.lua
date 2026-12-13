@@ -182,7 +182,7 @@ local function startInPlace(st)
 	setMode("Run")
 	local spawnPart = mapSpawn()
 	for _, p in ipairs(Players:GetPlayers()) do moveTo(p, spawnPart) end
-	RunManager:StartRun({ World = st.World, Continue = st.Continue })
+	RunManager:StartRun({ World = st.World, Continue = st.Continue, PartySize = #st.Members, Leader = st.Members[1] and st.Members[1].UserId or nil })
 end
 
 local function teleportParty(pad, st)
@@ -209,7 +209,7 @@ local function launch(pad)
 	st.StartAt = 0
 	if #st.Members == 0 then publish(pad) return end
 	if IS_STUDIO then
-		local snapshot = { World = st.World, Continue = st.Continue }
+		local snapshot = { World = st.World, Continue = st.Continue, Members = table.clone(st.Members) }
 		for _, p in ipairs(table.clone(st.Members)) do leave(p) end
 		startInPlace(snapshot)
 	else
@@ -287,7 +287,8 @@ local function runServerMain()
 	end
 	while #Players:GetPlayers() == 0 do task.wait(0.5) end
 	info = info or {}
-	RunManager:StartRun({ World = info.World, Continue = info.Continue == true })
+	local leaderId = type(info.Party) == "table" and tonumber(info.Party[1]) or nil
+	RunManager:StartRun({ World = info.World, Continue = info.Continue == true, PartySize = expected or 1, Leader = leaderId })
 end
 
 function PartyService:Init()

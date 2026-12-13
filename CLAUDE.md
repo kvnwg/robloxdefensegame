@@ -296,7 +296,49 @@ StarterGui                      — UI
 - [x] Phase 17: Polish (animations, particles, SFX, music)
 - [x] Phase 18: Monetization and shop UI
 - [x] Phase 19: Rebirth
-- [ ] Phase 20: Full QA and report
+- [x] Phase 20: Full QA and report
+
+## Phase 20: QA report (2026-12-13)
+
+How it was tested: MCP playtests of every phase (lobby → pad → run in each of the 8 worlds), Output checked for errors after each, plus two read-only reviews of the exported code: a server exploit audit and a numeric balance model (Python, real data and formulas). Two-player co-op could not be driven from the MCP (one client only), so co-op was tested with a forced co-op flag and by code review.
+
+### Bugs and exploits found and fixed
+1. **Rebirth spam (critical):** after one world-8 clear, Rebirth could be called again and again for unlimited Luck/Cash. Now each rebirth needs a fresh last-world clear (`data.RebirthReady`, set on clear, used up by the rebirth).
+2. **Pick up + place healed items:** picking up a damaged wall/turret and placing it again restored full health. Items now keep their damage (`HealthFrac` on the bag entry and in checkpoints).
+3. **Save race on leave:** a late autosave/checkpoint save could re-lock a profile after the release write, locking the player out for 5 min. Non-release saves are now cancelled once a release starts.
+4. **Unpaid Cash on leave / shutdown:** leaving mid-run (or a server closing) lost Cash for the waves since the last payout. `DataService.BeforeRelease` hooks now pay it (matches D5 for co-op leavers).
+5. **Late arrivals turned co-op into solo:** a party member arriving after the run started made the run solo (personal boosts, solo checkpoints, 1x difficulty). The party size from the teleport data now counts.
+6. **Co-op shared pile could go negative** (late joiner with a stale Coins value) — spending now checks the pile; joiners mirror it.
+7. **Co-op Coins were multiplied by the player count** (each kill/wave reward was added to the shared pile once per player). Now added once.
+8. **Auto Roll drained the co-op pile from anywhere:** in co-op every roll, auto included, needs the base shop.
+9. **Mounting on a teammate's room** locked it in place for its owner; you can now only mount on your own rooms.
+10. **Any co-op member could restart / pick the world** after game over; now only the party leader (others when the leader is gone).
+11. **Infinite aim vector** made weapons broadcast NaN positions; capped.
+12. **No rate limits** on Shop, Profile, Equip/Unequip, Pickup, Meta, RunUpgrade, Monetization requests: shared `Services.RateLimit` added.
+13. **ProcessReceipt** returned PurchaseGranted even when the save failed; now returns NotProcessedYet so Roblox retries (no double grant: the receipt id is remembered).
+14. **AudioController** tried to set `SoundService.DefaultListenerLocation` from the client (not allowed) and failed to start: set once in Studio instead.
+15. **PartyService** crashed starting an in-place run after the party-size change (snapshot had no member list): fixed.
+
+### Balance changes (data only)
+The model showed the Core died on the first boss (wave 10) in every world, enemy HP outgrew turret damage from wave ~30, world 5–8 wave 1 killed an undefended Core in 15–35 s, a full run took 3.5 h, and the top 12 dice were unaffordable.
+- `Worlds.<w>.Waves.BossHealthMult` 10 → 2.5; `HealthGrowthPerWave` 1.108–1.136 → 1.03–1.044; `BreakSeconds` 20 → 10; `MaxWaveSeconds` 150 → 90; `CoreHealth` ×3.
+- `GameConfig`: `Run.StartingCoins` 100 → 300, `Run.FirstWaveDelay` 15 → 40, `RollCost.Growth` 1.04 → 1.025, `Cash.PerWave` 10 → 25, `Cash.WorldMultiplier` 3 → 4.
+- Enemies of worlds 5–8: Health ×0.7/0.6/0.5/0.4, CoinReward ×0.3; Damage ×0.8 (Swamp), ×0.5/0.35/0.25/0.2 (worlds 5–8).
+- Dice: Stone 150 → 100, Iron 400 → 250, Moonstone…Infinity prices ×0.02.
+- Removed the unused `Worlds.<w>.CashMultiplier` keys (the code never read them).
+- Model result after the changes: median run reaches wave ~60–70 with bare turrets only (no augments, walls, mines or run upgrades, which add roughly 1.5–3x), so wave 100 should be reachable; this needs real playtesting.
+
+### Verified in playtests
+Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core over the bridges); Haunted Forest ghosts walk past walls without damaging them; darkness: no shots without a lantern, full 30-stud range with one; monetization test grants (slots 50, reveal 0.6 s, Auto Roll toggle rolls, banked revive restores the Core once per run, revive offer + purchase); rebirth (refused before a clear, resets Cash/dice/upgrades, Luck x1.5 in the next run, refused again until the next clear).
+
+### Known issues / left for the user to decide
+- **Checkpoint Continue can be repeated** after every game over with the same saved Coins and bag (the design allows continuing; consider using the checkpoint up, or restoring fewer Coins).
+- **Range checks trust the character position** (weapon range, base shop range, pads, placement anywhere within the buildable radius). A teleport exploiter can bypass them; Roblox's Server Authority mode (Workspace.AuthorityMode = Server) would fix this but needs the user to turn it on and a movement rework.
+- **Divine+ items (N ≥ 1e15)** remain practically unobtainable without rebirths stacking Luck; intended as long-term chase items.
+- Placed items that stream in may replay the place sound/dust on clients; enemies reaching the Core show a death puff.
+- Sky Realm flyers cross gaps at Y≈0. Placing over a sky gap should be refused by PlacementRules (no ground found) but was not playtested.
+- Two-player co-op (shared pile, base shop, leader restart) still needs a real multi-client test (Test > Clients and Servers, 2 players).
+- Sky Realm check after tuning: Luck 75 (well below a typical world-8 player), 3 turrets from the starting Coins and no further rolls: wave 3 reached with the Core at 73%.
 
 ## Needs the user
 
@@ -432,3 +474,9 @@ StarterGui                      — UI
 1. Open **REBIRTH**: the button says "Clear world 8 first".
 2. DEBUG > **Unlock worlds** (also marks all worlds cleared and gives 100K Cash). Buy a die and an upgrade, then REBIRTH (tap twice): Cash goes to 0, dice and upgrades reset, worlds stay unlocked.
 3. Start a run: Luck shows x1.5 (x2 after two rebirths). Cash payouts are x1.5 too.
+
+### Phase 20: QA fixes
+1. DEBUG > **Unlock worlds**, REBIRTH once: works. REBIRTH again: "Clear world 8 to rebirth" (needs a new clear).
+2. Place a wall, let enemies damage it, pick it up and place it again: it keeps its damage.
+3. A new run starts with 300 Coins and 40 s before wave 1; the Core has 3x the health it had before; boss waves are beatable with a few turrets.
+4. Haunted Forest: a turret without a lantern near it doesn't fire at enemies 15+ studs away; with a lantern it uses its full range.

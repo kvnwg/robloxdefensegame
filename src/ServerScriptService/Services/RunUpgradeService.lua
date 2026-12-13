@@ -58,6 +58,7 @@ end
 
 function RunUpgradeService:Init()
 	Remotes.RunUpgradeRequest.OnServerInvoke = function(player, id)
+		if not require(script.Parent.RateLimit)(player, "RunUpgrade", 0.2) then return false, "Slow down" end
 		local ok, a, b = pcall(self.Buy, self, player, id)
 		if not ok then warn("[RunUpgradeService] " .. tostring(a)) return false, "Error" end
 		return a, b

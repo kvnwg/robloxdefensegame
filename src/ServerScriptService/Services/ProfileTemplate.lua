@@ -12,6 +12,7 @@ return {
 	EquippedDie = "Wooden",
 	Upgrades = { Luck = 0, Money = 0, RollSpeed = 0, Storage = 0, StartingCoins = 0 },
 	Rebirths = 0,
+	RebirthReady = false, -- set by clearing the last world; used up by a rebirth
 	HighestUnlockedWorld = 1,
 	HighestClearedWorld = 0,
 

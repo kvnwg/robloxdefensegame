@@ -76,6 +76,7 @@ end
 
 function RunPlayerService:Reset(player)
 	states[player] = newState(player)
+	if coopPile then states[player].Coins = coopPile end
 	self:Sync(player)
 	self:SendInventory(player)
 end
@@ -101,8 +102,13 @@ end
 
 function RunPlayerService:SpendCoins(player, amount: number): boolean
 	local s = states[player]
-	if not s or s.Coins < amount then return false end
-	if coopPile then setPile(coopPile - amount) return true end
+	if not s or type(amount) ~= "number" or amount ~= amount or amount < 0 then return false end
+	if coopPile then
+		if coopPile < amount then return false end
+		setPile(coopPile - amount)
+		return true
+	end
+	if s.Coins < amount then return false end
 	s.Coins -= amount
 	player:SetAttribute("Coins", math.floor(s.Coins))
 	return true
@@ -140,6 +146,10 @@ function RunPlayerService:RemoveItems(player, uids)
 	return removed
 end
 
+local function firstRunPlayer()
+	for _, p in ipairs(Players:GetPlayers()) do if states[p] then return p end end
+end
+
 local function forEachRunPlayer(fn)
 	for _, p in ipairs(Players:GetPlayers()) do
 		if states[p] then fn(p, states[p]) end
@@ -150,7 +160,7 @@ end
 function RunPlayerService:WaveCleared(wave: number)
 	local c = GameConfig.Coins
 	local bonus = math.floor(c.WaveClearBonus * c.WaveClearGrowthPerWave ^ (wave - 1))
-	forEachRunPlayer(function(p) self:AddCoins(p, math.floor(bonus * (1 + runUpgrade("CoinGain")))) end)
+	forEachRunPlayer(function(p) if coopPile and p ~= firstRunPlayer() then return end self:AddCoins(p, math.floor(bonus * (1 + runUpgrade("CoinGain")))) end)
 end
 
 function RunPlayerService:Init()
@@ -160,6 +170,7 @@ function RunPlayerService:Init()
 		local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
 		local reward = math.floor(enemyState.Data.CoinReward * GameConfig.Coins.KillGrowthPerWave ^ (wave - 1))
 		forEachRunPlayer(function(p)
+			if coopPile and p ~= firstRunPlayer() then return end -- shared pile: add the reward once
 			local mult = AugmentService:Mult(p, "CoinMult") * (enemyState.Data.IsBoss and AugmentService:Mult(p, "BossCoinMult") or 1)
 			self:AddCoins(p, math.floor(reward * mult * (1 + runUpgrade("CoinGain"))))
 		end)

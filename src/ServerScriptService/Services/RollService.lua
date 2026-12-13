@@ -112,7 +112,8 @@ function RollService:Roll(player, auto: boolean)
 	if not s or not runActive() then return false end
 	local reveal = LuckService:RevealSeconds(player)
 	if os.clock() - s.LastRoll < reveal * 0.95 then return false end
-	if not auto and not require(script.Parent.CoopService):CanUseTerminal(player) then
+	if not require(script.Parent.CoopService):CanUseTerminal(player) then
+		if auto then return false end
 		notify(player, "Co-op: roll at the BASE SHOP near the Core", "error")
 		return false
 	end

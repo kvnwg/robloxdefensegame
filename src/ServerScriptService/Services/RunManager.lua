@@ -22,6 +22,8 @@ local ProgressionService = require(script.Parent.ProgressionService)
 local AugmentService = require(script.Parent.AugmentService)
 local coreRevivesUsed = 0
 local reviveUsed = false -- purchased revive, once per run
+local partySize = 1      -- size of the party that started this run server (set by PartyService)
+local runLeader = nil    -- UserId of the party leader (only they may restart)
 local DataService = require(script.Parent.DataService)
 
 local RunState = RS:WaitForChild("RunState")
@@ -181,7 +183,9 @@ function RunManager:StartRun(opts)
 	local id = runId
 	wave = 0
 	skipTo = nil
-	playerCount = math.max(1, #Players:GetPlayers())
+	if opts.PartySize then partySize = math.clamp(math.floor(tonumber(opts.PartySize) or 1), 1, 4) end
+	if opts.Leader ~= nil then runLeader = opts.Leader end
+	playerCount = math.max(1, #Players:GetPlayers(), partySize)
 	-- world choice: must be enabled and unlocked by every player
 	local wanted = type(opts.World) == "string" and Worlds.ById[opts.World]
 	if wanted and wanted.Enabled then
@@ -308,6 +312,7 @@ local DEBUG = {
 			if d then
 				d.HighestUnlockedWorld = #Worlds.List
 				d.HighestClearedWorld = math.max(d.HighestClearedWorld or 0, #Worlds.List) -- lets Rebirth be tested
+				d.RebirthReady = true
 				d.Cash += 100000
 				ProgressionService:Send(p)
 			end
@@ -371,7 +376,10 @@ function RunManager:Init()
 		if action == "StartSolo" and state == "Idle" and IS_STUDIO then
 			self:StartRun(opts)
 		elseif action == "Restart" and (state == "GameOver" or state == "Cleared") then
-			self:StartRun(opts)
+			local leader = runLeader and Players:GetPlayerByUserId(runLeader)
+			if leader and leader ~= player then return end
+			opts = type(opts) == "table" and opts or {}
+			self:StartRun({ World = opts.World, Continue = opts.Continue == true })
 		elseif action == "ReturnToLobby" then
 			require(script.Parent.PartyService):ReturnToLobby({ player })
 		end

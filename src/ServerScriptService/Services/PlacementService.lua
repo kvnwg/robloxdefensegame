@@ -72,6 +72,7 @@ end
 local function spawnPlaced(player, entry, item, result, host, slot)
 	local stats = ItemStats.Compute(item, entry.Mutation, entry.Trait)
 	local model = ItemModels.Build(item, entry.Mutation)
+	local startHp = (stats.Health or 1) * math.clamp(tonumber(entry.HealthFrac) or 1, 0.01, 1) -- picked-up items keep their damage
 	model:PivotTo(result.CFrame)
 	addFoundation(model, result)
 	local id = HttpService:GenerateGUID(false)
@@ -79,13 +80,13 @@ local function spawnPlaced(player, entry, item, result, host, slot)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	for k, v in pairs({
 		PlacedId = id, Owner = player.UserId, ItemId = item.Id, Category = item.Category,
-		Kind = item.Kind or "Turret", Health = stats.Health or 1, MaxHealth = stats.Health or 1,
+		Kind = item.Kind or "Turret", Health = startHp, MaxHealth = stats.Health or 1,
 		Mutation = entry.Mutation or "", Trait = entry.Trait or "",
 	}) do model:SetAttribute(k, v) end
 
 	local obj = {
 		Id = id, Model = model, Item = item, Entry = entry, Owner = player, Stats = stats,
-		Health = stats.Health or 1, MaxHealth = stats.Health or 1,
+		Health = startHp, MaxHealth = stats.Health or 1,
 		Category = item.Category, Kind = item.Kind or "Turret",
 		CFrame = result.CFrame, Size = result.Size, Children = {},
 		Host = host, Slot = slot,
@@ -126,6 +127,7 @@ function PlacementService:Place(player, uid, spec)
 	if spec.HostId ~= nil then
 		host = placed[spec.HostId]
 		if not host then return false, "That spot is gone" end
+		if host.Owner ~= player then return false, "You can only mount on your own rooms" end
 		result, reason = PlacementRules.SlotPlacement(item, host.Model, spec.Slot)
 	else
 		local x, z, rot = tonumber(spec.X), tonumber(spec.Z), tonumber(spec.Rotation) or 0
@@ -154,7 +156,8 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 	obj.Model:Destroy()
 	if returnToOwner and obj.Owner and RunPlayerService:Get(obj.Owner) then
 		local e = obj.Entry
-		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue })
+		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue,
+			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil })
 	end
 	emit(removedListeners, obj)
 end
@@ -203,6 +206,7 @@ function PlacementService:Serialize(player)
 		local _, ry = cf:ToEulerAnglesYXZ()
 		table.insert(list, {
 			ItemId = obj.Entry.ItemId, Mutation = obj.Entry.Mutation, Trait = obj.Entry.Trait, SellValue = obj.Entry.SellValue,
+			HealthFrac = math.clamp(obj.Health / obj.MaxHealth, 0.01, 1),
 			X = cf.X, Z = cf.Z, Rotation = math.deg(ry), Host = obj.Host and keyOf[obj.Host] or nil, Slot = obj.Slot,
 		})
 		keyOf[obj] = #list
@@ -217,7 +221,7 @@ function PlacementService:Restore(player, list)
 	for i, e in ipairs(list) do
 		local item = ItemCatalog.Get(e.ItemId)
 		if item then
-			local entry = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, Uid = HttpService:GenerateGUID(false) }
+			local entry = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac), Uid = HttpService:GenerateGUID(false) }
 			local host = e.Host and made[e.Host]
 			local result
 			if e.Host then
@@ -301,6 +305,7 @@ function PlacementService:Init()
 		return a, b
 	end
 	Remotes.PickupRequest.OnServerEvent:Connect(function(player, id)
+		if not require(script.Parent.RateLimit)(player, "Pickup", 0.25) then return end
 		self:Pickup(player, id)
 	end)
 

@@ -4,7 +4,7 @@
 --   Enemies.Health * HealthGrowthPerWave^(wave-1); bosses also x BossHealthMult. SpawnInterval/BreakSeconds in seconds.
 -- Roster: { EnemyId, FirstWave, Weight }. Bosses: { EnemyId, Waves = {...} }.
 -- CoopPreset: fixed start for co-op (Luck multiplier, DieId, UpgradeLevels).
--- Cash payout per GameConfig: 10 * waves * 3^(world-1) * CashMultiplier.
+-- Cash payout per GameConfig.Cash: PerWave * waves * WorldMultiplier^(world-1).
 local Worlds = {}
 
 Worlds.List = {
@@ -22,12 +22,12 @@ Worlds.List = {
 		},
 		Waves = {
 			BaseEnemyCount = 5, CountPerWave = 0.9, MaxEnemyCount = 90,
-			HealthGrowthPerWave = 1.108, -- 1.108^99 ~ 2.5e4 -> wave-100 regular enemies ~1e6 HP
-			SpawnInterval = 1.2, BreakSeconds = 20,
+			HealthGrowthPerWave = 1.03,
+			SpawnInterval = 1.2, BreakSeconds = 10,
 			EnemySpeedMult = 1.6,       -- all enemy speeds x this (big map pacing)
-			BossEvery = 10, BossHealthMult = 10,
+			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.025, -- enemy damage to Core/structures x1.025 per wave (~11x by wave 100)
-			MaxWaveSeconds = 150,        -- next wave starts anyway after this long
+			MaxWaveSeconds = 90,        -- next wave starts anyway after this long
 		},
 		Roster = {
 			{ EnemyId = "ThistleWalker", FirstWave = 1,  Weight = 10 },
@@ -42,7 +42,7 @@ Worlds.List = {
 			{ EnemyId = "ThornbackTitan",  Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "VerdantColossus", Waves = { 100 } },
 		},
-		CoreHealth = 1000,
+		CoreHealth = 3000,
 		-- Map: built by ServerStorage.MapTools.TerrainGenerator (see "Map rules" in CLAUDE.md)
 		Map = {
 			Width = 1200, Length = 1200,           -- studs (3x the Phase 2 400 x 400)
@@ -59,7 +59,6 @@ Worlds.List = {
 			Materials = { Main = "Grass", Alt = "LeafyGrass", Steep = "Rock", High = "Slate", Low = "Mud", Path = "Ground" },
 			CoopShopStyle = "Grasslands",          -- ServerStorage.CoopShops.<style>
 		},
-		CashMultiplier = 1,
 		CoopPreset = { Luck = 3, DieId = "Stone", UpgradeLevels = { Luck = 2, Money = 2, RollSpeed = 1, Storage = 2, StartingCoins = 2 } },
 	},
 	{
@@ -78,12 +77,12 @@ Worlds.List = {
 		},
 		Waves = {
 			BaseEnemyCount = 6, CountPerWave = 1, MaxEnemyCount = 95,
-			HealthGrowthPerWave = 1.112,
-			SpawnInterval = 1.15, BreakSeconds = 20,
+			HealthGrowthPerWave = 1.032,
+			SpawnInterval = 1.15, BreakSeconds = 10,
 			EnemySpeedMult = 1.62,
-			BossEvery = 10, BossHealthMult = 10,
+			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.026,
-			MaxWaveSeconds = 150,
+			MaxWaveSeconds = 90,
 		},
 		Roster = {
 			{ EnemyId = "DuneScuttler", FirstWave = 1, Weight = 10 },
@@ -98,7 +97,7 @@ Worlds.List = {
 			{ EnemyId = "PharaohSentinel", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "SunscorchedSphinx", Waves = { 100 } },
 		},
-		CoreHealth = 1500,
+		CoreHealth = 4500,
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 11,
@@ -114,7 +113,6 @@ Worlds.List = {
 			Materials = { Main = "Sand", Alt = "Sandstone", Steep = "Rock", High = "Limestone", Low = "Salt", Path = "Ground" },
 			CoopShopStyle = "Desert",
 		},
-		CashMultiplier = 1.2,
 		CoopPreset = { Luck = 8, DieId = "Iron", UpgradeLevels = { Luck = 4, Money = 4, RollSpeed = 2, Storage = 3, StartingCoins = 4 } },
 	},
 	{
@@ -133,12 +131,12 @@ Worlds.List = {
 		},
 		Waves = {
 			BaseEnemyCount = 7, CountPerWave = 1.05, MaxEnemyCount = 100,
-			HealthGrowthPerWave = 1.116,
-			SpawnInterval = 1.1, BreakSeconds = 20,
+			HealthGrowthPerWave = 1.034,
+			SpawnInterval = 1.1, BreakSeconds = 10,
 			EnemySpeedMult = 1.64,
-			BossEvery = 10, BossHealthMult = 10,
+			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.026,
-			MaxWaveSeconds = 150,
+			MaxWaveSeconds = 90,
 		},
 		Roster = {
 			{ EnemyId = "FrostCrawler", FirstWave = 1, Weight = 10 },
@@ -153,7 +151,7 @@ Worlds.List = {
 			{ EnemyId = "BlizzardWarden", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "GlacialLeviathan", Waves = { 100 } },
 		},
-		CoreHealth = 2200,
+		CoreHealth = 6600,
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 23,
@@ -169,7 +167,6 @@ Worlds.List = {
 			Materials = { Main = "Snow", Alt = "Glacier", Steep = "Rock", High = "Ice", Low = "Glacier", Path = "Slate" },
 			CoopShopStyle = "Snow",
 		},
-		CashMultiplier = 1.4,
 		CoopPreset = { Luck = 15, DieId = "Gold", UpgradeLevels = { Luck = 6, Money = 6, RollSpeed = 3, Storage = 4, StartingCoins = 6 } },
 	},
 	{
@@ -188,12 +185,12 @@ Worlds.List = {
 		},
 		Waves = {
 			BaseEnemyCount = 8, CountPerWave = 1.1, MaxEnemyCount = 105,
-			HealthGrowthPerWave = 1.12,
-			SpawnInterval = 1.05, BreakSeconds = 20,
+			HealthGrowthPerWave = 1.036,
+			SpawnInterval = 1.05, BreakSeconds = 10,
 			EnemySpeedMult = 1.66,
-			BossEvery = 10, BossHealthMult = 10,
+			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.027,
-			MaxWaveSeconds = 150,
+			MaxWaveSeconds = 90,
 		},
 		Roster = {
 			{ EnemyId = "BogLurker", FirstWave = 1, Weight = 10 },
@@ -208,7 +205,7 @@ Worlds.List = {
 			{ EnemyId = "FenHydra", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "HeartOfTheBog", Waves = { 100 } },
 		},
-		CoreHealth = 3200,
+		CoreHealth = 9600,
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 37,
@@ -224,7 +221,6 @@ Worlds.List = {
 			Materials = { Main = "Mud", Alt = "LeafyGrass", Steep = "Rock", High = "Ground", Low = "Mud", Path = "Ground" },
 			CoopShopStyle = "Swamp",
 		},
-		CashMultiplier = 1.6,
 		CoopPreset = { Luck = 40, DieId = "Emerald", UpgradeLevels = { Luck = 8, Money = 8, RollSpeed = 3, Storage = 6, StartingCoins = 8 } },
 	},
 	{
@@ -243,12 +239,12 @@ Worlds.List = {
 		},
 		Waves = {
 			BaseEnemyCount = 9, CountPerWave = 1.15, MaxEnemyCount = 110,
-			HealthGrowthPerWave = 1.124,
-			SpawnInterval = 1, BreakSeconds = 20,
+			HealthGrowthPerWave = 1.038,
+			SpawnInterval = 1, BreakSeconds = 10,
 			EnemySpeedMult = 1.68,
-			BossEvery = 10, BossHealthMult = 10,
+			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.027,
-			MaxWaveSeconds = 150,
+			MaxWaveSeconds = 90,
 		},
 		Roster = {
 			{ EnemyId = "CinderImp", FirstWave = 1, Weight = 10 },
@@ -263,7 +259,7 @@ Worlds.List = {
 			{ EnemyId = "CalderaTyrant", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "InfernoTitan", Waves = { 100 } },
 		},
-		CoreHealth = 4500,
+		CoreHealth = 13500,
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 41,
@@ -279,7 +275,6 @@ Worlds.List = {
 			Materials = { Main = "Basalt", Alt = "Slate", Steep = "Rock", High = "Basalt", Low = "CrackedLava", Path = "Asphalt" },
 			CoopShopStyle = "Volcano",
 		},
-		CashMultiplier = 1.8,
 		CoopPreset = { Luck = 100, DieId = "Sapphire", UpgradeLevels = { Luck = 10, Money = 10, RollSpeed = 4, Storage = 8, StartingCoins = 10 } },
 	},
 	{
@@ -297,12 +292,12 @@ Worlds.List = {
 		},
 		Waves = {
 			BaseEnemyCount = 10, CountPerWave = 1.2, MaxEnemyCount = 115,
-			HealthGrowthPerWave = 1.128,
-			SpawnInterval = 0.95, BreakSeconds = 20,
+			HealthGrowthPerWave = 1.04,
+			SpawnInterval = 0.95, BreakSeconds = 10,
 			EnemySpeedMult = 1.7,
-			BossEvery = 10, BossHealthMult = 10,
+			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.028,
-			MaxWaveSeconds = 150,
+			MaxWaveSeconds = 90,
 		},
 		Roster = {
 			{ EnemyId = "TideCrab", FirstWave = 1, Weight = 10 },
@@ -317,7 +312,7 @@ Worlds.List = {
 			{ EnemyId = "CoralColossus", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "TideLeviathan", Waves = { 100 } },
 		},
-		CoreHealth = 6500,
+		CoreHealth = 19500,
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 53,
@@ -333,7 +328,6 @@ Worlds.List = {
 			Materials = { Main = "Sand", Alt = "Grass", Steep = "Rock", High = "Limestone", Low = "Sand", Path = "Ground" },
 			CoopShopStyle = "OceanIslands",
 		},
-		CashMultiplier = 2,
 		CoopPreset = { Luck = 300, DieId = "Ruby", UpgradeLevels = { Luck = 12, Money = 12, RollSpeed = 4, Storage = 10, StartingCoins = 12 } },
 	},
 	{
@@ -352,12 +346,12 @@ Worlds.List = {
 		},
 		Waves = {
 			BaseEnemyCount = 11, CountPerWave = 1.25, MaxEnemyCount = 120,
-			HealthGrowthPerWave = 1.132,
-			SpawnInterval = 0.9, BreakSeconds = 20,
+			HealthGrowthPerWave = 1.042,
+			SpawnInterval = 0.9, BreakSeconds = 10,
 			EnemySpeedMult = 1.72,
-			BossEvery = 10, BossHealthMult = 10,
+			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.028,
-			MaxWaveSeconds = 150,
+			MaxWaveSeconds = 90,
 		},
 		Roster = {
 			{ EnemyId = "WispWanderer", FirstWave = 1, Weight = 10 },
@@ -372,7 +366,7 @@ Worlds.List = {
 			{ EnemyId = "BlackwoodWitch", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "CryptSovereign", Waves = { 100 } },
 		},
-		CoreHealth = 9000,
+		CoreHealth = 27000,
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 67,
@@ -388,7 +382,6 @@ Worlds.List = {
 			Materials = { Main = "Ground", Alt = "Slate", Steep = "Rock", High = "Basalt", Low = "Mud", Path = "Mud" },
 			CoopShopStyle = "HauntedForest",
 		},
-		CashMultiplier = 2.3,
 		CoopPreset = { Luck = 800, DieId = "Amethyst", UpgradeLevels = { Luck = 15, Money = 15, RollSpeed = 5, Storage = 12, StartingCoins = 15 } },
 	},
 	{
@@ -408,12 +401,12 @@ Worlds.List = {
 		},
 		Waves = {
 			BaseEnemyCount = 12, CountPerWave = 1.3, MaxEnemyCount = 125,
-			HealthGrowthPerWave = 1.136,
-			SpawnInterval = 0.85, BreakSeconds = 20,
+			HealthGrowthPerWave = 1.044,
+			SpawnInterval = 0.85, BreakSeconds = 10,
 			EnemySpeedMult = 1.75,
-			BossEvery = 10, BossHealthMult = 10,
+			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.029,
-			MaxWaveSeconds = 150,
+			MaxWaveSeconds = 90,
 		},
 		Roster = {
 			{ EnemyId = "CloudstepRunner", FirstWave = 1, Weight = 10 },
@@ -428,7 +421,7 @@ Worlds.List = {
 			{ EnemyId = "ThunderTitan", Waves = { 60, 70, 80, 90 } },
 			{ EnemyId = "CelestialWarden", Waves = { 100 } },
 		},
-		CoreHealth = 12500,
+		CoreHealth = 37500,
 		Map = {
 			Width = 1200, Length = 1200,
 			Seed = 79,
@@ -444,7 +437,6 @@ Worlds.List = {
 			Materials = { Main = "Limestone", Alt = "Salt", Steep = "Slate", High = "Salt", Low = "Limestone", Path = "Pavement" },
 			CoopShopStyle = "SkyRealm",
 		},
-		CashMultiplier = 2.6,
 		CoopPreset = { Luck = 2500, DieId = "Obsidian", UpgradeLevels = { Luck = 20, Money = 20, RollSpeed = 6, Storage = 15, StartingCoins = 20 } },
 	},
 }

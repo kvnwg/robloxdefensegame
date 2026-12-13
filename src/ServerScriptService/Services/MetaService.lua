@@ -104,6 +104,7 @@ end
 
 function MetaService:Init()
 	Remotes.MetaRequest.OnServerInvoke = function(player, action, arg)
+		if not require(script.Parent.RateLimit)(player, "Meta", 0.3) then return false, "Slow down" end
 		local ok, a, b, c = pcall(self.Request, self, player, action, arg)
 		if not ok then warn("[MetaService] " .. tostring(a)) return false, "Error" end
 		return a, b, c
