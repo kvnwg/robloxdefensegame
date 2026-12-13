@@ -107,7 +107,7 @@ function DailyPanel.Build(gui)
 	}), 2.5)
 	local close = UIKit.new("TextButton", {
 		Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), Size = UDim2.fromOffset(HH - 2, HH - 6),
-		BackgroundColor3 = Color3.fromRGB(235, 40, 40), Text = "X", Font = UIKit.Font, TextScaled = true,
+		BackgroundColor3 = Color3.fromRGB(235, 40, 40), Text = "X", FontFace = UIKit.Fonts.Display, TextScaled = true,
 		TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = true, ZIndex = 5,
 	}, bar)
 	UIKit.corner(close, 6)

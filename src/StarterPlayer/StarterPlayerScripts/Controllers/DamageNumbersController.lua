@@ -36,7 +36,7 @@ function DamageNumbersController:Start()
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
 		label.Size = UDim2.fromScale(1, 1)
-		label.Font = Enum.Font.FredokaOne
+		label.FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
 		label.TextScaled = true
 		label.TextStrokeColor3 = Color3.fromRGB(30, 22, 40)
 		label.TextStrokeTransparency = 0

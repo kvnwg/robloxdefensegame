@@ -174,16 +174,16 @@ local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 UI.Hud = {
 	-- bottom-left Cash block (moves to the top-left above the left tiles on touch, clear of the thumbstick)
 	Cash = {
-		TextSize = 50, Color = rgb(124, 242, 70), Stroke = rgb(16, 46, 8), StrokeThickness = 3.5,
-		SubSize = 18, SubColor = rgb(255, 255, 255), Width = 260, Height = 58, SubHeight = 22,
+		TextSize = 44, Color = Color3.fromHex("58CC6A"), Stroke = Color3.fromHex("0E1016"), StrokeThickness = 1.5,
+		SubSize = 15, SubColor = Color3.fromHex("B4ADA2"), Width = 260, Height = 52, SubHeight = 20,
 		CoinsColor = rgb(255, 214, 70), -- run Coins line (only when the roll bar shows no Coin chip)
 	},
 	-- left column of glossy tiles
 	Tiles = {
-		Size = 66, Gap = 8, Columns = 2, TouchColumns = 3,
+		Size = 60, Gap = 8, Columns = 2, TouchColumns = 3,
 		CenterY = 0.46, -- PC: rail centred at this height
 		ShineEvery = { 4, 7 }, ShineSeconds = 0.7, -- idle shine sweep (random gap per tile)
-		BounceScale = 1.28, BounceSeconds = 0.45, -- when a red ! dot appears
+		BounceScale = 1.12, BounceSeconds = 0.35, -- when a red ! dot appears
 		Colors = { -- top / bottom gradient per tile
 			Shop = { rgb(255, 120, 196), rgb(150, 70, 255) },
 			Rebirth = { rgb(255, 110, 110), rgb(196, 30, 60) },

@@ -105,7 +105,7 @@ function SettingsPanel.Build(gui)
 	}), 2.5)
 	local close = UIKit.new("TextButton", {
 		Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), Size = UDim2.fromOffset(HH - 2, HH - 6),
-		BackgroundColor3 = Color3.fromRGB(235, 40, 40), Text = "X", Font = UIKit.Font, TextScaled = true,
+		BackgroundColor3 = Color3.fromRGB(235, 40, 40), Text = "X", FontFace = UIKit.Fonts.Display, TextScaled = true,
 		TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = true, ZIndex = 5,
 	}, bar)
 	UIKit.corner(close, 6)
@@ -267,7 +267,7 @@ function SettingsPanel.Build(gui)
 		local b = UIKit.new("TextButton", {
 			Name = "Value", Text = "", AutoButtonColor = true, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
 			Size = UDim2.fromOffset(C.ToggleWidth, C.ToggleHeight + 4), BackgroundColor3 = Color3.fromRGB(16, 16, 20),
-			Font = UIKit.Font, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), ZIndex = 4,
+			FontFace = UIKit.Fonts.Display, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), ZIndex = 4,
 		}, r)
 		UIKit.corner(b, 8)
 		UIKit.stroke(b, 2, Color3.fromRGB(70, 70, 78))

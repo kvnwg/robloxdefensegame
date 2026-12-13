@@ -92,11 +92,9 @@ local function gradientSeq(colors)
 	return ColorSequence.new(kps)
 end
 
-local function fontOf(name)
-	local ok, f = pcall(function()
-		return Enum.Font[name]
-	end)
-	return ok and f or UIKit.Font
+-- Every reveal font maps to the design-system display face (the old per-tier font names in Data.RollPresentation are ignored).
+local function fontOf(_name)
+	return UIKit.Fonts.Display
 end
 
 local function tierStyle(tierId)
@@ -574,7 +572,7 @@ function RevealController.Banner(scene, tierId, pos, opts)
 	local function mkText(c, zz, ox, oy)
 		local l = UIKit.new("TextLabel", {
 			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, ox or 0, 0.5, oy or 0), Size = UDim2.new(1, 0, 1, 0),
-			BackgroundTransparency = 1, Text = text, Font = font, TextScaled = true, TextColor3 = c, ZIndex = zz,
+			BackgroundTransparency = 1, Text = text, FontFace = font, TextScaled = true, TextColor3 = c, ZIndex = zz,
 		}, holder)
 		UIKit.new("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 8 }, l)
 		return l
@@ -1136,7 +1134,7 @@ function RevealController.Clover(parent, color, text, size, simple)
 	}, cg))
 	local l = UIKit.new("TextLabel", {
 		Name = "Value", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.78, 0.46),
-		BackgroundTransparency = 1, Text = text or "", Font = fontOf("LuckiestGuy"), TextScaled = true,
+		BackgroundTransparency = 1, Text = text or "", FontFace = fontOf("LuckiestGuy"), TextScaled = true,
 		TextColor3 = WHITE, ZIndex = 4,
 	}, h)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = BD.TextSize or 34, MinTextSize = 6 }, l)
@@ -1311,14 +1309,14 @@ function RevealController:Start()
 	local oddsLabel = UIKit.new("TextLabel", {
 		Name = "Odds", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, S.OddsOffset or -6),
 		Size = UDim2.new(1.7, 0, 0, S.OddsHeight or 30), Rotation = S.OddsRotation or -10, BackgroundTransparency = 1,
-		Font = fontOf(S.OddsFont or "LuckiestGuy"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
+		FontFace = fontOf(S.OddsFont or "LuckiestGuy"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
 	}, content)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = S.OddsTextSize or 30, MinTextSize = 8 }, oddsLabel)
 	UIKit.new("UIStroke", { Thickness = S.OddsStroke or 3, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, oddsLabel)
 	local nameLabel = UIKit.new("TextLabel", {
 		Name = "ItemName", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, S.NameOffset or 2),
 		Size = UDim2.new(2.4, 0, 0, S.NameHeight or 26), BackgroundTransparency = 1, RichText = true,
-		Font = fontOf(S.NameFont or "FredokaOne"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
+		FontFace = fontOf(S.NameFont or "FredokaOne"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
 	}, content)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = S.NameTextSize or 24, MinTextSize = 8 }, nameLabel)
 	UIKit.new("UIStroke", { Thickness = S.NameStroke or 2.5, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, nameLabel)

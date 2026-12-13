@@ -194,15 +194,15 @@ RP.Bar = {
 	BottomOffset = 6,
 	ChipHeight = 34, ChipWidth = 100, ChipGap = 6, CenterGap = 92,  -- chips sit left / right of the ROLL hex
 	SlotWidth = 84, SlotHeight = 40,     -- LeftSlot (AUTO) / RightSlot (UPGRADES) at the ends of the chip row
-	BandHeight = 86, BandColor = rgb(12, 9, 26), BandTransparency = 0.3,
+	BandHeight = 86, BandColor = Color3.fromHex("0E1016"), BandTransparency = 0.35,
 	ButtonSize = 70, ButtonX = 0.27,     -- BAG at ButtonX, BUILD at 1 - ButtonX
 	SmallSize = 50, SmallX = 0.075,      -- ODDS / FOCUS at the band ends
-	LabelSize = 20,
+	LabelSize = 13,
 	RollSize = 78, RollY = 30,           -- ROLL hexagon size and centre (px from the band top)
-	RollRim = rgb(150, 26, 40), RollBody = rgb(30, 24, 40), RollRimOff = rgb(80, 76, 98),
-	RollGlow = rgb(255, 60, 70), GlowPulse = 2.2, GlowMin = 0.62, GlowMax = 0.82,
-	AutoGlow = rgb(84, 230, 110),
-	BadgeColor = rgb(232, 52, 64), FreeColor = rgb(70, 200, 90),
+	RollRim = Color3.fromHex("FFC53D"), RollBody = Color3.fromHex("1B1E27"), RollRimOff = Color3.fromHex("343947"),
+	RollGlow = Color3.fromHex("FFC53D"), GlowPulse = 2.2, GlowMin = 0.7, GlowMax = 0.88,
+	AutoGlow = Color3.fromHex("58CC6A"),
+	BadgeColor = Color3.fromHex("EF4E4E"), FreeColor = Color3.fromHex("58CC6A"),
 	PressGap = 0.3,                      -- seconds between roll requests from the button
 	FocusGlyph = "\u{1F441}",
 }

@@ -19,7 +19,7 @@ local BannerController = {}
 
 local YELLOW = Color3.fromRGB(255, 214, 90)
 local RED = Color3.fromRGB(255, 80, 80)
-local FONT = Enum.Font.FredokaOne
+local FONT_FACE = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
 
 local function make(class, props, parent)
 	local o = Instance.new(class)
@@ -32,7 +32,7 @@ end
 
 local function text(parent, props)
 	local l = make("TextLabel", {
-		BackgroundTransparency = 1, Font = FONT, TextScaled = true, TextColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1, FontFace = FONT_FACE, TextScaled = true, TextColor3 = Color3.new(1, 1, 1),
 		TextStrokeTransparency = 0.1, TextStrokeColor3 = Color3.fromRGB(20, 14, 40),
 	}, parent)
 	for k, v in pairs(props) do
@@ -270,7 +270,7 @@ local function bossEntrance(name)
 	text(holder, {
 		Text = epithet, TextColor3 = bossColor:Lerp(Color3.new(1, 1, 1), 0.55), Position = UDim2.fromOffset(160, 90),
 		Size = UDim2.new(1, -176, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
-		Font = Enum.Font.FredokaOne, TextStrokeTransparency = 0.4,
+		FontFace = FONT_FACE, TextStrokeTransparency = 0.4,
 	})
 	-- health preview: bar fills up, number counts up
 	local barBack = make("Frame", {

@@ -87,7 +87,7 @@ end
 local function text(parent, props)
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = UIKit.Font
+	l.FontFace = UIKit.Fonts.Display
 	l.TextColor3 = Color3.new(1, 1, 1)
 	l.TextScaled = true
 	l.AnchorPoint = Vector2.new(0.5, 0.5)

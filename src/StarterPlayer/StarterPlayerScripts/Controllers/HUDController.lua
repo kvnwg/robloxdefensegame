@@ -27,8 +27,8 @@ local HUDController = {}
 
 local HUD = UIData.Hud
 local WC = HUD.WaveCard
-local BLACK = Color3.new(0, 0, 0)
-local DARK = Color3.fromRGB(18, 18, 26)
+local BLACK = UIKit.T.Color.Ink
+local DARK = UIKit.T.Color.Panel
 local player = Players.LocalPlayer
 
 local function healthColor(f)
@@ -40,7 +40,7 @@ end
 
 local function blackStroke(label, t)
 	local st = label:FindFirstChild("TextStroke")
-	if st then st.Color = BLACK; st.Thickness = t or 2 end
+	if st then st.Color = BLACK; st.Thickness = math.min(t or 1.5, 1.5) end
 	return label
 end
 
@@ -92,7 +92,7 @@ local function rayBurst(parent, size, count, color, z)
 	end
 	local glow = UIKit.new("Frame", {
 		Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.55, 0.55),
-		BackgroundColor3 = color, BackgroundTransparency = 0.55, ZIndex = z, Active = false,
+		BackgroundColor3 = color, BackgroundTransparency = 0.88, ZIndex = z, Active = false,
 	}, parent)
 	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, glow)
 	return holder, glow
@@ -137,11 +137,10 @@ function HUDController:Start()
 	top.Position = UDim2.new()
 	top.Size = UDim2.fromOffset(WC.Width, WC.Height)
 	top.BackgroundColor3 = DARK
-	top.BackgroundTransparency = 0.18
+	top.BackgroundTransparency = 0.08
 	top.BorderSizePixel = 0
-	UIKit.corner(top, 16)
-	local topStroke = UIKit.stroke(top, 3, BLACK)
-	UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(70, 70, 92), Color3.fromRGB(255, 255, 255)) }, top)
+	UIKit.corner(top, UIKit.T.Radius.L)
+	local topStroke = UIKit.stroke(top, UIKit.T.Stroke.Outline, BLACK)
 
 	local worldLabel = blackStroke(UIKit.label(top, {
 		Name = "WorldLabel", Position = UDim2.new(0, 12, 0, 4), Size = UDim2.new(0.5, -12, 0, 16),
@@ -187,7 +186,7 @@ function HUDController:Start()
 	local barBack, barFill, barText = UIKit.bar(top, {
 		Name = "BarBack", Position = UDim2.new(0, 32, 0, 50), Size = UDim2.new(1, -110, 0, 18),
 	}, UIKit.Green)
-	barBack.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+	barBack.BackgroundColor3 = UIKit.T.Color.Well
 	local healthTip = "Your health. Enemies hunt you; the run ends when every player is down."
 	UIKit.tooltip(coreIcon, healthTip)
 	UIKit.tooltip(barBack, healthTip)
@@ -287,23 +286,20 @@ function HUDController:Start()
 	local busyPad = false
 	for i, d in ipairs(P.List) do
 		local b = UIKit.new("TextButton", {
-			Name = "Pill_" .. d.Name, Text = "", AutoButtonColor = false, BackgroundColor3 = d.Color, BorderSizePixel = 0,
-			Size = UDim2.fromOffset(P.Width, P.Height), LayoutOrder = i,
+			Name = "Pill_" .. d.Name, Text = "", AutoButtonColor = false, BackgroundColor3 = DARK, BackgroundTransparency = 0.08,
+			BorderSizePixel = 0, Size = UDim2.fromOffset(P.Width, P.Height), LayoutOrder = i,
 		}, pills)
-		UIKit.corner(b, 10)
-		UIKit.stroke(b, 3, BLACK)
-		UIKit.gradient(b, Color3.fromRGB(175, 175, 190))
-		local gl = UIKit.new("Frame", {
-			BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.6, BorderSizePixel = 0, Position = UDim2.fromOffset(3, 3),
-			Size = UDim2.new(1, -6, 0.42, 0), Active = false,
-		}, b)
-		UIKit.corner(gl, 8)
+		UIKit.corner(b, UIKit.T.Radius.M)
+		local pst = UIKit.stroke(b, UIKit.T.Stroke.Outline, BLACK)
+		b.MouseEnter:Connect(function() pst.Color = UIKit.T.Color.Line end)
+		b.MouseLeave:Connect(function() pst.Color = BLACK end)
 		UIKit.icon(b, d.Icon, {
 			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = UDim2.fromOffset(P.Height - 8, P.Height - 8), ZIndex = 2,
 		})
-		blackStroke(UIKit.label(b, {
-			Text = d.Text, Position = UDim2.new(0, P.Height - 2, 0, 4), Size = UDim2.new(1, -P.Height - 4, 1, -8), Max = 26, ZIndex = 3,
-		}), 2.5)
+		UIKit.label(b, {
+			Text = d.Text, Position = UDim2.new(0, P.Height - 2, 0, 10), Size = UDim2.new(1, -P.Height - 8, 1, -20), Max = 18, ZIndex = 3,
+			NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left,
+		})
 		UIKit.pressFx(b)
 		if d.Tip then UIKit.tooltip(b, d.Tip) end
 		b.Activated:Connect(function()
@@ -339,19 +335,20 @@ function HUDController:Start()
 	local trScale = UIKit.new("UIScale", { Name = "HudScale" }, topRight)
 	local claim = UIKit.new("TextButton", {
 		Name = "Claim", Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(TR.ClaimWidth, TR.Height),
-		BackgroundColor3 = DARK, BackgroundTransparency = 0.2, BorderSizePixel = 0,
+		BackgroundColor3 = DARK, BackgroundTransparency = 0.08, BorderSizePixel = 0,
 	}, topRight)
-	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, claim)
-	UIKit.label(claim, {
-		Text = "\u{1F4C5}", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(TR.Height - 14, TR.Height - 14),
-		Max = 28, NoStroke = true,
+	UIKit.corner(claim, UIKit.T.Radius.M)
+	UIKit.stroke(claim, UIKit.T.Stroke.Outline, BLACK)
+	UIKit.icon(claim, "Free", {
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(TR.Height - 16, TR.Height - 16),
 	})
 	UIKit.label(claim, {
-		Text = "Claim", Position = UDim2.new(0, TR.Height - 2, 0, 6), Size = UDim2.new(1, -TR.Height - 8, 1, -12), Max = 30, NoStroke = true,
+		Text = "Claim", Position = UDim2.new(0, TR.Height - 2, 0, 11), Size = UDim2.new(1, -TR.Height - 8, 1, -22), Max = 20, NoStroke = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local badge = UIKit.new("TextLabel", {
 		Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(TR.BadgeSize, TR.BadgeSize),
-		BackgroundColor3 = Color3.new(1, 1, 1), Text = "1", Font = UIKit.Font, TextScaled = true, TextColor3 = BLACK, Visible = false, ZIndex = 3,
+		BackgroundColor3 = UIKit.T.Color.Red, Text = "1", FontFace = UIKit.Fonts.Display, TextScaled = true, TextColor3 = UIKit.T.Color.Text, Visible = false, ZIndex = 3,
 	}, claim)
 	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
 	UIKit.stroke(badge, 2, BLACK)
@@ -370,14 +367,15 @@ function HUDController:Start()
 		end
 	end)
 	local gear = UIKit.new("TextButton", {
-		Name = "Gear", Text = "\u{2699}\u{FE0F}", Font = UIKit.Font, TextScaled = true, TextColor3 = Color3.new(1, 1, 1),
+		Name = "Gear", Text = "",
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(TR.Gear, TR.Gear),
-		BackgroundColor3 = DARK, BackgroundTransparency = 0.2, AutoButtonColor = false, BorderSizePixel = 0,
+		BackgroundColor3 = DARK, BackgroundTransparency = 0.08, AutoButtonColor = false, BorderSizePixel = 0,
 	}, topRight)
-	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, gear)
-	UIKit.new("UIPadding", {
-		PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 9), PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9),
-	}, gear)
+	UIKit.corner(gear, UIKit.T.Radius.M)
+	UIKit.stroke(gear, UIKit.T.Stroke.Outline, BLACK)
+	UIKit.icon(gear, "Settings", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.66, 0.66),
+	})
 	UIKit.pressFx(gear)
 	UIKit.tooltip(gear, "Settings")
 	gear.Activated:Connect(function() openPanel("Settings", true) end)
@@ -420,6 +418,7 @@ function HUDController:Start()
 			Size = UDim2.fromOffset(size, size), Active = false,
 		}, b)
 		local rays = rayBurst(art, size * 1.55, O.Rays, rayColor, 1)
+		rays.Visible = false -- design reset: no spinning rays (too busy)
 		table.insert(spinners, rays)
 		local icon = UIKit.new("ImageLabel", {
 			Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
@@ -442,8 +441,8 @@ function HUDController:Start()
 	local offerBtn, offerIcon, offerPop, offerTitle, offerSub, offerArt = burstButton("FeaturedOffer", O.Size, 1, Color3.new(1, 1, 1))
 	local tag = blackStroke(UIKit.label(offerArt, {
 		Name = "Tag", Text = O.TagText, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.82, 0, 0.12, 0),
-		Size = UDim2.fromOffset(52, 30), TextColor3 = O.TagColor, Max = 28, ZIndex = 5, Rotation = 14,
-	}), 2.5)
+		Size = UDim2.fromOffset(52, 30), TextColor3 = O.TagColor, Max = 28, ZIndex = 5, Rotation = 14, Visible = false,
+	}), 1.5)
 	local isStudio = function() return runState:GetAttribute("IsStudio") == true end
 	local offerIndex = 0
 	local current = nil

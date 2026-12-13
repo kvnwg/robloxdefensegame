@@ -54,57 +54,46 @@ local DEFS = {
 	{ Name = "Settings", Module = "SettingsPanel", NoTile = true },
 }
 
--- Glossy square tile: own-colour gradient, thick outline, big icon over a short stroked label, red ! badge.
+-- Menu slot (design tokens): dark flat square, 2 px ink outline, illustrated icon, quiet label, small red badge.
 local function makeTile(parent, d, order)
-	local colors = TC.Colors[d.Name] or { UIKit.Blue, UIKit.shade(UIKit.Blue, 0.3) }
+	local T = UIKit.T
 	local b = UIKit.new("TextButton", {
-		Name = "Tile_" .. d.Name, Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1),
-		BorderSizePixel = 0, LayoutOrder = order, ZIndex = 2,
+		Name = "Tile_" .. d.Name, Text = "", AutoButtonColor = false, BackgroundColor3 = T.Color.Panel,
+		BackgroundTransparency = 0.08, BorderSizePixel = 0, LayoutOrder = order, ZIndex = 2,
 	}, parent)
-	UIKit.new("UIGradient", { Name = "Fill", Rotation = 90, Color = ColorSequence.new(colors[1], colors[2]) }, b)
-	UIKit.corner(b, 14)
-	UIKit.stroke(b, 3.5, Color3.fromRGB(14, 12, 24))
-	-- top gloss
-	local gloss = UIKit.new("Frame", {
-		Name = "Gloss", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55, BorderSizePixel = 0,
-		Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 0.45, 0), ZIndex = 3, Active = false,
+	UIKit.corner(b, T.Radius.M)
+	UIKit.stroke(b, T.Stroke.Outline, T.Color.Ink)
+	-- 1 px inner highlight along the top edge (subtle bevel)
+	local hi = UIKit.new("Frame", {
+		Name = "Highlight", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.9, BorderSizePixel = 0,
+		Position = UDim2.fromOffset(4, 1), Size = UDim2.new(1, -8, 0, 1), ZIndex = 3, Active = false,
 	}, b)
-	UIKit.corner(gloss, 11)
-	UIKit.new("UIGradient", {
-		Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
-	}, gloss)
 	UIKit.icon(b, d.Icon, {
-		Name = "TileIcon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2),
-		Size = UDim2.new(0.8, 0, 0.66, 0), ZIndex = 4,
+		Name = "TileIcon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5),
+		Size = UDim2.new(0.62, 0, 0.58, 0), ZIndex = 4,
 	})
-	local l = UIKit.label(b, {
-		Name = "TileLabel", Text = d.Text, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2),
-		Size = UDim2.new(1, -4, 0.32, 0), Max = 17, ZIndex = 5,
+	UIKit.label(b, {
+		Name = "TileLabel", Text = d.Text, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4),
+		Size = UDim2.new(1, -8, 0.24, 0), Max = 13, ZIndex = 5, Body = true, NoStroke = true, TextColor3 = T.Color.TextDim,
 	})
-	local ts = l:FindFirstChild("TextStroke")
-	if ts then ts.Color = Color3.new(0, 0, 0); ts.Thickness = 2.2 end
-	-- idle shine (gradient band swept across a white overlay)
+	-- shine kept as an invisible gradient (the idle sweep is retired: too busy)
 	local shine = UIKit.new("Frame", {
-		Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0, BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1), ZIndex = 6, Active = false,
+		Name = "Shine", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 6, Active = false,
 	}, b)
-	UIKit.corner(shine, 14)
-	local shineGrad = UIKit.new("UIGradient", {
-		Rotation = 25, Offset = Vector2.new(-1.2, 0),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.42, 1), NumberSequenceKeypoint.new(0.5, 0.45),
-			NumberSequenceKeypoint.new(0.58, 1), NumberSequenceKeypoint.new(1, 1),
-		}),
-	}, shine)
-	-- red ! badge
+	local shineGrad = UIKit.new("UIGradient", { Offset = Vector2.new(-1.2, 0) }, shine)
+	-- hover: lift the outline to the line colour
+	local st = b:FindFirstChildOfClass("UIStroke")
+	b.MouseEnter:Connect(function() if st then st.Color = T.Color.Line end end)
+	b.MouseLeave:Connect(function() if st then st.Color = T.Color.Ink end end)
+	-- red badge
 	local dot = UIKit.new("TextLabel", {
-		Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(24, 24),
-		BackgroundColor3 = Color3.fromRGB(235, 30, 40), Text = "!", Font = UIKit.Font, TextScaled = true,
-		TextColor3 = Color3.new(1, 1, 1), ZIndex = 8, Visible = false,
+		Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(18, 18),
+		BackgroundColor3 = T.Color.Red, Text = "!", FontFace = UIKit.Fonts.Display, TextScaled = true,
+		TextColor3 = T.Color.Text, ZIndex = 8, Visible = false,
 	}, b)
 	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
-	UIKit.stroke(dot, 2, Color3.new(1, 1, 1))
-	UIKit.new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2) }, dot)
+	UIKit.stroke(dot, 2, T.Color.Ink)
+	UIKit.new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, dot)
 	UIKit.pressFx(b)
 	if d.Tip then UIKit.tooltip(b, d.Tip) end
 	return b, dot, shineGrad
@@ -131,9 +120,7 @@ function ProgressMenuController:Start()
 	})
 	local cs = cashLabel:FindFirstChild("TextStroke")
 	if cs then cs.Color = CC.Stroke; cs.Thickness = CC.StrokeThickness end
-	local cashGrad = UIKit.new("UIGradient", {
-		Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 235, 190)),
-	}, cashLabel)
+	local cashGrad = UIKit.new("UIGradient", { Rotation = 90 }, cashLabel)
 	local subLabel = UIKit.label(cashBlock, {
 		Name = "Sub", Position = UDim2.fromOffset(2, CC.Height - 4), Size = UDim2.fromOffset(CC.Width, CC.SubHeight),
 		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = CC.SubColor, Max = CC.SubSize,
@@ -309,7 +296,7 @@ function ProgressMenuController:Start()
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		for _, t in ipairs(tiles) do
-			if now >= t.NextShine then
+			if false and now >= t.NextShine then
 				local lo, hi = TC.ShineEvery[1], TC.ShineEvery[2]
 				t.NextShine = now + lo + math.random() * (hi - lo)
 				t.Shine.Offset = Vector2.new(-1.2, 0)

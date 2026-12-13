@@ -122,7 +122,7 @@ showFace(6)
 -- logo
 local title = new("TextLabel", {
 	Name = "Title", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.86, 0.13),
-	BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, Text = CFG.Title, TextColor3 = WHITE, TextScaled = true,
+	BackgroundTransparency = 1, FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy), Text = CFG.Title, TextColor3 = WHITE, TextScaled = true,
 }, root)
 new("UITextSizeConstraint", { MaxTextSize = 96, MinTextSize = 20 }, title)
 new("UIGradient", {
@@ -137,7 +137,7 @@ stroke(title, 4)
 local titleScale = new("UIScale", {}, title)
 local subtitle = new("TextLabel", {
 	Name = "Subtitle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.615), Size = UDim2.fromScale(0.7, 0.05),
-	BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, Text = CFG.Subtitle, TextColor3 = MUTED, TextScaled = true,
+	BackgroundTransparency = 1, FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy), Text = CFG.Subtitle, TextColor3 = MUTED, TextScaled = true,
 }, root)
 new("UITextSizeConstraint", { MaxTextSize = 30, MinTextSize = 12 }, subtitle)
 stroke(subtitle, 2)
@@ -161,14 +161,14 @@ local fillGrad = new("UIGradient", {
 }, barFill)
 local status = new("TextLabel", {
 	Name = "Status", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 6), Size = UDim2.new(1, 0, 0, 20),
-	BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, Text = "Loading...", TextColor3 = MUTED, TextScaled = true,
+	BackgroundTransparency = 1, FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy), Text = "Loading...", TextColor3 = MUTED, TextScaled = true,
 }, barBack)
 new("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 10 }, status)
 
 -- tips
 local tip = new("TextLabel", {
 	Name = "Tip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.87), Size = UDim2.fromScale(0.8, 0.08),
-	BackgroundTransparency = 1, Font = Enum.Font.BuilderSansBold, Text = "", TextColor3 = WHITE, TextScaled = true, TextWrapped = true,
+	BackgroundTransparency = 1, FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold), Text = "", TextColor3 = WHITE, TextScaled = true, TextWrapped = true,
 }, root)
 new("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 11 }, tip)
 new("UISizeConstraint", { MaxSize = Vector2.new(760, 9999) }, tip)

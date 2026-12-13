@@ -262,7 +262,7 @@ local function refreshTag(player)
 		name.Name = "PlayerName"
 		name.BackgroundTransparency = 1
 		name.Size = UDim2.fromScale(1, 0.55)
-		name.Font = Enum.Font.FredokaOne
+		name.FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
 		name.TextScaled = true
 		name.TextColor3 = cfg.NameColor
 		name.Text = player.DisplayName
@@ -276,7 +276,7 @@ local function refreshTag(player)
 		title.BackgroundTransparency = 1
 		title.Position = UDim2.fromScale(0, 0.55)
 		title.Size = UDim2.fromScale(1, 0.45)
-		title.Font = Enum.Font.FredokaOne
+		title.FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold)
 		title.TextScaled = true
 		local ts = Instance.new("UIStroke")
 		ts.Parent = title

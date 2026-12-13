@@ -1,7 +1,9 @@
 -- UIKit: shared UI theme + helpers for every UI controller (no Start needed).
--- Theme: deep navy/purple panels with a vertical gradient, chunky dark outlines, FredokaOne for
--- titles/buttons and Builder Sans Bold for small body text, rarity colors from Data.Rarities,
--- icons from Data.Icons. Helpers: label/button/panel, icon, tooltip (hover or long-press),
+-- Design tokens (UIKit.T, see docs/design-review/ui-system/NOTE.md): quiet dark flat panels, 2 px ink outlines,
+-- tactile buttons with a darker bottom lip, warm off-white text, Montserrat Heavy for titles/numbers and
+-- Montserrat SemiBold for labels (docs/design-review/typography), colour only where it means something
+-- (gold = main action / Coins, green = Cash / confirm, red = health / danger, teal = Luck, blue = selection),
+-- rarity colors from Data.Rarities, icons from Data.Icons. Helpers: label/button/panel, icon, tooltip (hover or long-press),
 -- pressFx (squash + hover lift), popIn/popOut (window open/close), shadow, listIn (list fade-in).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,28 +21,79 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local UIKit = {}
 
 ---------------------------------------------------------------- theme
-UIKit.Font = Enum.Font.FredokaOne
-UIKit.TitleFont = Font.fromEnum(Enum.Font.FredokaOne)
-UIKit.BodyFont = Font.fromEnum(Enum.Font.BuilderSansBold)
+local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
+UIKit.Fonts = {
+	Display = Font.new(MONTSERRAT, Enum.FontWeight.Heavy), -- titles, numbers, buttons
+	Bold = Font.new(MONTSERRAT, Enum.FontWeight.Bold), -- small emphasised labels
+	Body = Font.new(MONTSERRAT, Enum.FontWeight.SemiBold), -- labels, descriptions, toasts
+}
+UIKit.Font = Enum.Font.MontserratBlack -- legacy Enum (prefer FontFace = UIKit.Fonts.Display)
+UIKit.TitleFont = UIKit.Fonts.Display
+UIKit.BodyFont = UIKit.Fonts.Body
 
-UIKit.Panel = Color3.fromRGB(52, 40, 104) -- panel top
-UIKit.PanelBottom = Color3.fromRGB(30, 23, 66) -- panel bottom (gradient)
-UIKit.Dark = Color3.fromRGB(26, 20, 54) -- rows, wells, bar backs
-UIKit.Stroke = Color3.fromRGB(12, 8, 30) -- outlines
-UIKit.Muted = Color3.fromRGB(196, 188, 228) -- secondary text
-UIKit.Yellow = Color3.fromRGB(255, 204, 64)
-UIKit.Green = Color3.fromRGB(84, 210, 102)
-UIKit.Blue = Color3.fromRGB(74, 150, 255)
-UIKit.Purple = Color3.fromRGB(162, 104, 246)
-UIKit.Pink = Color3.fromRGB(244, 108, 186)
-UIKit.Orange = Color3.fromRGB(255, 148, 56)
-UIKit.Cyan = Color3.fromRGB(70, 206, 232)
-UIKit.Grey = Color3.fromRGB(98, 94, 128)
-UIKit.Red = Color3.fromRGB(238, 78, 92)
-UIKit.White = Color3.new(1, 1, 1)
+local hex = Color3.fromHex
+-- Design tokens: every screen uses only these.
+UIKit.T = {
+	Color = {
+		Ink = hex("0E1016"), Panel = hex("1B1E27"), Raised = hex("252935"), Well = hex("12151C"), Line = hex("343947"),
+		Text = hex("F5F0E6"), TextDim = hex("B4ADA2"), TextFaint = hex("7A756D"),
+		Gold = hex("FFC53D"), GoldDeep = hex("B9780F"),
+		Green = hex("58CC6A"), GreenDeep = hex("2E8A3E"),
+		Red = hex("EF4E4E"), RedDeep = hex("A42A2A"),
+		Blue = hex("4DA3FF"), BlueDeep = hex("2463B8"),
+		Teal = hex("4FD8C4"), TealDeep = hex("1F8C7E"),
+		Violet = hex("A879FF"), VioletDeep = hex("6A3FC2"),
+	},
+	Radius = { XS = 4, S = 6, M = 10, L = 14 },
+	Stroke = { Outline = 2, Row = 1, Selected = 2, Text = 1.5 },
+	Space = { XS = 4, S = 8, M = 16, L = 24, XL = 32 }, -- 8 px grid
+	Touch = 44, -- minimum touch target
+	Shadow = { Transparency = 0.5, Offset = 4 },
+	Lip = 0.12, -- bottom share of a button drawn darker (3D lip)
+	Motion = {
+		Press = TweenInfo.new(0.06, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		Release = TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		Hover = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		Open = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		Close = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		Stagger = 0.025,
+		Number = 0.35,
+	},
+}
+local C = UIKit.T.Color
+
+-- Legacy colour names, mapped onto the token palette.
+UIKit.Panel = C.Panel
+UIKit.PanelBottom = C.Panel
+UIKit.Dark = C.Well -- rows, wells, bar backs
+UIKit.Raised = C.Raised
+UIKit.Line = C.Line
+UIKit.Stroke = C.Ink -- outlines
+UIKit.Muted = C.TextDim -- secondary text
+UIKit.Faint = C.TextFaint
+UIKit.Yellow = C.Gold
+UIKit.Green = C.Green
+UIKit.Blue = C.Blue
+UIKit.Purple = C.Violet
+UIKit.Pink = hex("E9689A")
+UIKit.Orange = hex("F2994A")
+UIKit.Cyan = C.Teal
+UIKit.Teal = C.Teal
+UIKit.Grey = C.Raised -- neutral / secondary button fill
+UIKit.Red = C.Red
+UIKit.White = C.Text
 
 -- consistent max text sizes
-UIKit.Size = { Title = 30, Header = 22, Body = 18, Small = 14 }
+UIKit.Size = { Title = 28, Header = 20, Body = 16, Small = 13 }
+
+-- Darker partner of a fill colour (button lips, outlines).
+function UIKit.deep(c)
+	for k, v in pairs(C) do
+		if v == c and C[k .. "Deep"] then return C[k .. "Deep"] end
+	end
+	local h, sat, val = c:ToHSV()
+	return Color3.fromHSV(h, math.min(1, sat * 1.1), val * 0.62)
+end
 
 UIKit.Icons = Icons
 
@@ -59,12 +112,12 @@ function UIKit.new(class, props, parent)
 end
 
 function UIKit.corner(parent, r)
-	return UIKit.new("UICorner", { CornerRadius = UDim.new(0, r or 12) }, parent)
+	return UIKit.new("UICorner", { CornerRadius = UDim.new(0, r or UIKit.T.Radius.M) }, parent)
 end
 
 function UIKit.stroke(parent, thickness, color)
 	return UIKit.new("UIStroke", {
-		Thickness = thickness or 3,
+		Thickness = math.min(thickness or 2, 2),
 		Color = color or UIKit.Stroke,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		LineJoinMode = Enum.LineJoinMode.Round,
@@ -88,11 +141,12 @@ local function textStroke(l, max)
 	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	st.Color = UIKit.Stroke
 	st.LineJoinMode = Enum.LineJoinMode.Round
-	st.Thickness = max >= 26 and 2.5 or (max >= 16 and 2 or 1.5)
-	st.Transparency = l.TextTransparency
+	st.Thickness = max >= 26 and 1.5 or 1
+	st.Transparency = 0.15
+	st.Transparency = math.max(0.15, l.TextTransparency)
 	st.Parent = l
 	l:GetPropertyChangedSignal("TextTransparency"):Connect(function()
-		st.Transparency = l.TextTransparency
+		st.Transparency = math.max(0.15, l.TextTransparency)
 	end)
 	return st
 end
@@ -105,17 +159,13 @@ function UIKit.label(parent, props)
 	props.Max, props.Body, props.NoStroke = nil, nil, nil
 	local base = {
 		BackgroundTransparency = 1,
-		Font = UIKit.Font,
+		FontFace = body and UIKit.Fonts.Body or UIKit.Fonts.Display,
 		TextColor3 = UIKit.White,
 		TextScaled = true,
 		TextStrokeColor3 = UIKit.Stroke,
 		TextStrokeTransparency = 1,
 		Text = "",
 	}
-	if body then
-		base.Font = nil
-		base.FontFace = UIKit.BodyFont
-	end
 	for k, v in pairs(props) do
 		base[k] = v
 	end
@@ -141,7 +191,7 @@ function UIKit.icon(parent, key, props)
 		o.Name = "Icon"
 		o.BackgroundTransparency = 1
 		o.TextScaled = true
-		o.Font = UIKit.Font
+		o.FontFace = UIKit.Fonts.Display
 		o.TextColor3 = UIKit.White
 		o.Text = (Icons.Emoji and Icons.Emoji[key]) or "?"
 	end
@@ -339,7 +389,7 @@ function UIKit.tooltip(obj, text)
 end
 
 ---------------------------------------------------------------- motion
-local BACK = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local BACK = UIKit.T.Motion.Open
 
 -- Press feedback: squash-and-bounce on Activated, slight lift while hovered with a mouse.
 -- (Skipped if the button already has its own UIScale.)
@@ -356,24 +406,30 @@ function UIKit.pressFx(button)
 		end
 		return sc
 	end
+	local M = UIKit.T.Motion
+	button.MouseButton1Down:Connect(function()
+		local sc = scale()
+		if not sc then return end
+		TweenService:Create(sc, M.Press, { Scale = 0.94 }):Play()
+	end)
 	button.Activated:Connect(function()
 		local sc = scale()
 		if not sc then return end
-		sc.Scale = 0.9
-		TweenService:Create(sc, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = hovering and 1.05 or 1 }):Play()
+		sc.Scale = math.min(sc.Scale, 0.94)
+		TweenService:Create(sc, M.Release, { Scale = hovering and 1.03 or 1 }):Play()
 	end)
 	button.MouseEnter:Connect(function()
 		if UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then return end
 		local sc = scale()
 		if not sc then return end
 		hovering = true
-		TweenService:Create(sc, TweenInfo.new(0.12), { Scale = 1.05 }):Play()
+		TweenService:Create(sc, M.Hover, { Scale = 1.03 }):Play()
 	end)
 	button.MouseLeave:Connect(function()
 		hovering = false
 		local sc = button:FindFirstChild("PressScale")
 		if sc then
-			TweenService:Create(sc, TweenInfo.new(0.12), { Scale = 1 }):Play()
+			TweenService:Create(sc, M.Hover, { Scale = 1 }):Play()
 		end
 	end)
 end
@@ -381,7 +437,7 @@ end
 -- Window open: scale 0.85 -> 1 with Back easing.
 function UIKit.popIn(frame)
 	local sc = frame:FindFirstChild("OpenScale") or UIKit.new("UIScale", { Name = "OpenScale" }, frame)
-	sc.Scale = 0.85
+	sc.Scale = 0.92
 	TweenService:Create(sc, BACK, { Scale = 1 }):Play()
 end
 
@@ -392,7 +448,7 @@ function UIKit.popOut(frame, done)
 		done()
 		return
 	end
-	local tw = TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.88 })
+	local tw = TweenService:Create(sc, UIKit.T.Motion.Close, { Scale = 0.92 })
 	tw.Completed:Once(function()
 		done()
 		sc.Scale = 1
@@ -447,6 +503,20 @@ function UIKit.listIn(obj, i)
 end
 
 ---------------------------------------------------------------- widgets
+-- Tactile lip: the bottom UIKit.T.Lip of the object is drawn darker (3D button feel).
+function UIKit.lip(obj, share)
+	share = share or UIKit.T.Lip
+	local g = obj:FindFirstChild("Lip") or UIKit.new("UIGradient", { Name = "Lip", Rotation = 90 }, obj)
+	local dark = Color3.fromRGB(150, 150, 158)
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(1 - share - 0.001, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(1 - share, dark),
+		ColorSequenceKeypoint.new(1, dark),
+	})
+	return g
+end
+
 -- Themed button: shaded fill, outline in a darker shade of its color, rounded, press/hover fx.
 -- props.Max = max text size, props.Icon = Data.Icons key, props.Tooltip = text.
 function UIKit.button(parent, props)
@@ -455,14 +525,14 @@ function UIKit.button(parent, props)
 	local icon, tip = props.Icon, props.Tooltip
 	props.Max, props.Icon, props.Tooltip = nil, nil, nil
 	local base = {
-		Font = UIKit.Font,
+		FontFace = UIKit.Fonts.Display,
 		TextColor3 = UIKit.White,
 		TextScaled = true,
 		TextStrokeColor3 = UIKit.Stroke,
-		TextStrokeTransparency = 0,
+		TextStrokeTransparency = 1,
 		BackgroundColor3 = UIKit.Green,
 		BorderSizePixel = 0,
-		AutoButtonColor = true,
+		AutoButtonColor = false,
 		Text = "",
 	}
 	for k, v in pairs(props) do
@@ -470,12 +540,19 @@ function UIKit.button(parent, props)
 	end
 	local b = UIKit.new("TextButton", base, parent)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = max, MinTextSize = 6 }, b)
-	UIKit.corner(b, 10)
-	local st = UIKit.stroke(b, 2.5, shade(b.BackgroundColor3, 0.6))
-	b:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
-		st.Color = shade(b.BackgroundColor3, 0.6)
-	end)
-	UIKit.gradient(b, Color3.fromRGB(196, 196, 210))
+	UIKit.corner(b, UIKit.T.Radius.M)
+	UIKit.stroke(b, UIKit.T.Stroke.Outline, UIKit.Stroke)
+	UIKit.lip(b)
+	-- dark text on light fills (gold, green, teal), light text on dark ones
+	local function ink()
+		local _, _, v = b.BackgroundColor3:ToHSV()
+		local light = v > 0.75 and b.BackgroundColor3 ~= UIKit.Red
+		b.TextColor3 = light and C.Ink or C.Text
+	end
+	if props.TextColor3 == nil then
+		ink()
+		b:GetPropertyChangedSignal("BackgroundColor3"):Connect(ink)
+	end
 	UIKit.pressFx(b)
 	if icon then
 		UIKit.setIcon(b, icon)
@@ -514,9 +591,8 @@ function UIKit.panel(parent, props)
 		base[k] = v
 	end
 	local p = UIKit.new("Frame", base, parent)
-	UIKit.corner(p, 14)
-	UIKit.stroke(p, 3)
-	UIKit.gradient(p, Color3.fromRGB(150, 145, 175))
+	UIKit.corner(p, UIKit.T.Radius.L)
+	UIKit.stroke(p, UIKit.T.Stroke.Outline)
 	return p
 end
 
@@ -528,25 +604,25 @@ function UIKit.bar(parent, props, fillColor)
 	for k, v in pairs(props or {}) do
 		back[k] = v
 	end
-	UIKit.corner(back, 8)
-	UIKit.stroke(back, 2)
+	UIKit.corner(back, UIKit.T.Radius.S)
+	UIKit.stroke(back, UIKit.T.Stroke.Outline)
 	local fill = UIKit.new("Frame", {
 		Name = "Fill", BackgroundColor3 = fillColor or UIKit.Green, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1),
 	}, back)
-	UIKit.corner(fill, 8)
-	UIKit.gradient(fill, Color3.fromRGB(170, 170, 185))
+	UIKit.corner(fill, UIKit.T.Radius.S)
+	UIKit.gradient(fill, Color3.fromRGB(205, 205, 210))
 	local text = UIKit.label(back, { Name = "Text", Size = UDim2.fromScale(1, 1), Max = 16, ZIndex = back.ZIndex + 2 })
 	return back, fill, text
 end
 
 -- Small rounded chip (icon + value), e.g. HUD stats. Returns frame, valueLabel.
 function UIKit.chip(parent, iconKey, props, color)
-	local f = UIKit.new("Frame", { BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.15, BorderSizePixel = 0 }, parent)
+	local f = UIKit.new("Frame", { BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.1, BorderSizePixel = 0 }, parent)
 	for k, v in pairs(props or {}) do
 		f[k] = v
 	end
-	UIKit.corner(f, 10)
-	UIKit.stroke(f, 2)
+	UIKit.corner(f, UIKit.T.Radius.M)
+	UIKit.stroke(f, UIKit.T.Stroke.Outline)
 	UIKit.icon(f, iconKey, {
 		Name = "ChipIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0),
 		Size = UDim2.new(1, 0, 1, -4), SizeConstraint = Enum.SizeConstraint.RelativeYY,

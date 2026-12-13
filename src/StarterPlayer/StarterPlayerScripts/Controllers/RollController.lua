@@ -132,15 +132,18 @@ function RollController:Start()
 	local function bigButton(name, iconKey, label, x, tip)
 		local b = UIKit.new("TextButton", {
 			Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0.5, 0),
-			Size = UDim2.fromOffset(B.ButtonSize, B.ButtonSize), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 3,
+			Size = UDim2.fromOffset(B.ButtonSize - 6, B.ButtonSize - 6), BackgroundColor3 = UIKit.T.Color.Panel, BackgroundTransparency = 0.08,
+			Text = "", AutoButtonColor = false, ZIndex = 3,
 		}, band)
+		UIKit.corner(b, UIKit.T.Radius.M)
+		UIKit.stroke(b, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
 		UIKit.pressFx(b)
 		UIKit.icon(b, iconKey, {
-			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromScale(0.74, 0.66), ZIndex = 4,
+			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5), Size = UDim2.fromScale(0.62, 0.56), ZIndex = 4,
 		})
 		UIKit.label(b, {
-			Name = "Label", Text = label, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 2),
-			Size = UDim2.new(1.4, 0, 0.34, 0), Max = B.LabelSize or 20, ZIndex = 5,
+			Name = "Label", Text = label, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4),
+			Size = UDim2.new(1, -6, 0.24, 0), Max = B.LabelSize or 13, ZIndex = 5, Body = true, NoStroke = true, TextColor3 = UIKit.T.Color.TextDim,
 		})
 		UIKit.tooltip(b, tip)
 		return b, countBadge(b)
@@ -151,8 +154,8 @@ function RollController:Start()
 			Size = UDim2.fromOffset(B.SmallSize, B.SmallSize), BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.15,
 			Text = "", AutoButtonColor = false, ZIndex = 3,
 		}, band)
-		UIKit.corner(b, 14)
-		local st = UIKit.stroke(b, 2)
+		UIKit.corner(b, UIKit.T.Radius.M)
+		local st = UIKit.stroke(b, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
 		UIKit.pressFx(b)
 		if iconKey then
 			UIKit.icon(b, iconKey, {
@@ -166,7 +169,7 @@ function RollController:Start()
 		end
 		UIKit.label(b, {
 			Name = "Label", Text = label, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2),
-			Size = UDim2.new(1, -2, 0.34, 0), Max = 13, ZIndex = 5,
+			Size = UDim2.new(1, -4, 0.26, 0), Max = 11, ZIndex = 5, Body = true, NoStroke = true, TextColor3 = UIKit.T.Color.TextDim,
 		})
 		UIKit.tooltip(b, tip)
 		return b, st
@@ -176,7 +179,7 @@ function RollController:Start()
 	local buildBtn, setBuildCount = bigButton("BuildButton", "Build", "BUILD", 1 - (B.ButtonX or 0.27),
 		"Build: place turrets and structures from your bag (B)")
 	local oddsBtn = smallButton("OddsButton", "Odds", nil, "ODDS", B.SmallX or 0.075, "Odds: every item's chance at your current Luck")
-	local focusBtn, focusStroke = smallButton("FocusButton", nil, B.FocusGlyph, "FOCUS", 1 - (B.SmallX or 0.075),
+	local focusBtn, focusStroke = smallButton("FocusButton", "Range", nil, "FOCUS", 1 - (B.SmallX or 0.075),
 		"Focus: hide the HUD and watch your rolls big in the centre")
 
 	-- ROLL: dark hexagon with a dice icon and a soft pulsing glow

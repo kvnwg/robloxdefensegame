@@ -182,7 +182,7 @@ local function coinPop(pos, amount)
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Size = UDim2.fromScale(1, 1)
-	l.Font = Enum.Font.FredokaOne
+	l.FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
 	l.TextScaled = true
 	l.TextColor3 = Color3.fromRGB(255, 214, 90)
 	l.TextStrokeTransparency = 0.2
