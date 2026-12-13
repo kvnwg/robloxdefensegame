@@ -58,7 +58,11 @@ function MonetizationController:Start()
 		local state = runState:GetAttribute("State")
 		local active = state == "Intermission" or state == "Wave"
 		local rollBar = player.PlayerGui:FindFirstChild("RollUI") and player.PlayerGui.RollUI:FindFirstChild("Bar")
-		local show = active and rollBar ~= nil and rollBar.Visible
+		-- hidden while the bag is open (ShopUI draws above InventoryUI)
+		local inv = player.PlayerGui:FindFirstChild("InventoryUI")
+		local invPanel = inv and inv:FindFirstChild("Panel")
+		local bagOpen = inv ~= nil and inv.Enabled and invPanel ~= nil and invPanel.Visible
+		local show = active and rollBar ~= nil and rollBar.Visible and not bagOpen
 		autoBtn.Visible = show
 		if show then
 			local on = player:GetAttribute("AutoRollOn") == true

@@ -159,11 +159,11 @@ UpgradeTree.UI = {
 		NextFill = { Color3.fromRGB(72, 76, 86), Color3.fromRGB(40, 43, 50) },
 		LockedRim = Color3.fromRGB(70, 72, 82),
 		LockedFill = { Color3.fromRGB(46, 48, 56), Color3.fromRGB(26, 27, 32) },
-		StartRim = { Color3.fromRGB(235, 255, 235), Color3.fromRGB(140, 240, 150) },
-		StartFill = { Color3.fromRGB(112, 230, 110), Color3.fromRGB(30, 160, 60) },
+		StartRim = { Color3.fromRGB(255, 236, 170), Color3.fromHex("FFC53D") },
+		StartFill = { Color3.fromHex("FFC53D"), Color3.fromHex("B9780F") },
 		PriceOk = Color3.fromRGB(110, 240, 120),
 		PriceNo = Color3.fromRGB(255, 92, 92),
-		Close = Color3.fromRGB(232, 52, 60),
+		Close = Color3.fromHex("252935"),
 	},
 }
 

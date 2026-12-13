@@ -173,7 +173,7 @@ local function makeHexView(map, key, x, y, branch, level)
 		v.PriceScale = ps
 		v.Question = text(c, {
 			Name = "Question", Text = "?", Size = UDim2.fromOffset(S, S), Position = UDim2.fromScale(0.5, 0.5),
-			ZIndex = 6, Max = math.floor(S * 0.95), Stroke = 3,
+			ZIndex = 6, Max = math.floor(S * 0.6), Stroke = 0, TextColor3 = UIKit.T.Color.TextFaint,
 		})
 	else
 		v.Icon = UIKit.icon(c, "Upgrades", {
@@ -303,8 +303,9 @@ function UpgradesPanel.Build(_gui)
 	closeScale.Name = "FitScale"
 	closeScale.Parent = closeHolder
 	local close = UIKit.button(closeHolder, {
-		Name = "Close", Text = "Close", BackgroundColor3 = COL.Close, Size = UDim2.fromScale(1, 1), Max = 32, ZIndex = 5,
+		Name = "Close", Text = "CLOSE", BackgroundColor3 = COL.Close, Size = UDim2.fromScale(1, 1), Max = 18, ZIndex = 5,
 	})
+	close.TextColor3 = UIKit.T.Color.Text
 
 	-- gamepad reticle
 	local reticle = Instance.new("Frame")
@@ -913,6 +914,18 @@ function UpgradesPanel.Build(_gui)
 		elseif hidByUs then
 			hidByUs = false
 			lp:SetAttribute("HudHidden", false)
+		end
+		-- the roll bar and roll slot stay on in HUD-hidden mode; the full-screen tree hides them too
+		local pg = lp:FindFirstChildOfClass("PlayerGui")
+		for _, n in ipairs({ "RollUI", "RevealUI" }) do
+			local g = pg and pg:FindFirstChild(n)
+			if g then
+				if root.Visible then
+					if g.Enabled then g:SetAttribute("HiddenByTree", true); g.Enabled = false end
+				elseif g:GetAttribute("HiddenByTree") then
+					g:SetAttribute("HiddenByTree", nil); g.Enabled = true
+				end
+			end
 		end
 		if root.Visible then
 			fit()

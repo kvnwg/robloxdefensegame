@@ -23,6 +23,9 @@ function InventoryController:Start()
 	local inventoryUpdate = remotes:WaitForChild("InventoryUpdate")
 	local sellRequest = remotes:WaitForChild("SellRequest")
 	local gui = UIKit.gui("InventoryUI")
+	gui.DisplayOrder = 24 -- above the roll slot (RevealUI 20), below CoinFly (26)
+	local PanelKit = require(script.Parent.PanelKit)
+	local TK = UIKit.T
 
 	local items = {}
 	local selected = {}
@@ -31,23 +34,48 @@ function InventoryController:Start()
 
 	-- Panel
 	local panel = UIKit.panel(gui, {
-		Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
-		Size = UDim2.new(0.82, 0, 0.8, 0),
+		Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.47, 0),
+		Size = UDim2.new(0.82, 0, 0.72, 0),
 	})
-	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 220), MaxSize = Vector2.new(680, 480) }, panel)
+	local sizeLimit = UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 220), MaxSize = Vector2.new(680, 440) }, panel)
+	-- short (phone landscape) screens: the bag takes almost the whole screen so the grid gets 2+ rows
+	-- (no extra UIScale here: OpenScale is the panel's one UIScale)
+	local function fitPanel()
+		local vp = workspace.CurrentCamera.ViewportSize
+		if vp.Y < 500 then
+			panel.Position = UDim2.new(0.5, 0, 0.5, 0)
+			panel.Size = UDim2.new(0.9, 0, 0.96, 0)
+			sizeLimit.MaxSize = Vector2.new(760, 1000)
+		else
+			panel.Position = UDim2.new(0.5, 0, 0.47, 0)
+			panel.Size = UDim2.new(0.82, 0, 0.72, 0)
+			sizeLimit.MaxSize = Vector2.new(680, 440)
+		end
+	end
+	fitPanel()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitPanel)
 	panel.Active = true
-	UIKit.shadow(panel, 7, 16)
+	UIKit.shadow(panel, 6, 14)
 	UIKit.autoPop(panel, gui)
 
-	UIKit.icon(panel, "Bag", { Position = UDim2.new(0, 10, 0, 5), Size = UDim2.fromOffset(36, 36) })
+	local well = UIKit.new("Frame", {
+		Name = "IconWell", BackgroundColor3 = TK.Color.Raised, BorderSizePixel = 0, Position = UDim2.fromOffset(TK.Space.M, 8),
+		Size = UDim2.fromOffset(36, 36),
+	}, panel)
+	UIKit.corner(well, TK.Radius.S)
+	UIKit.icon(well, "Bag", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.78) })
 	local title = UIKit.label(panel, {
-		Text = "Inventory", Position = UDim2.new(0, 52, 0, 6), Size = UDim2.new(1, -268, 0, 36),
-		TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left, Max = 30,
+		Text = "BAG", Position = UDim2.new(0, TK.Space.M + 36 + 12, 0, 14), Size = UDim2.new(1, -300, 0, 24),
+		TextColor3 = TK.Color.Text, TextXAlignment = Enum.TextXAlignment.Left, Max = 22, NoStroke = true,
 	})
+	UIKit.new("Frame", {
+		Name = "Divider", BackgroundColor3 = TK.Color.Line, BorderSizePixel = 0, Position = UDim2.fromOffset(TK.Space.M, 52),
+		Size = UDim2.new(1, -TK.Space.M * 2, 0, 1),
+	}, panel)
 	-- Trait Reroll count (also shows the reroll result for a few seconds)
 	local rerollLabel = UIKit.label(panel, {
-		Name = "Rerolls", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -62, 0, 6), Size = UDim2.new(0, 160, 0, 36),
-		TextColor3 = Color3.fromRGB(200, 150, 255), TextXAlignment = Enum.TextXAlignment.Right, Max = 20,
+		Name = "Rerolls", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 16), Size = UDim2.new(0, 170, 0, 20),
+		TextColor3 = TK.Color.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Max = 14, Body = true, NoStroke = true,
 	})
 	UIKit.tooltip(rerollLabel, "Trait Rerolls: give an item a new random trait (button on each card)")
 	local rerollToken = 0
@@ -56,7 +84,7 @@ function InventoryController:Start()
 	end
 	local function refreshRerolls()
 		rerollToken += 1
-		rerollLabel.TextColor3 = Color3.fromRGB(200, 150, 255)
+		rerollLabel.TextColor3 = TK.Color.TextDim
 		rerollLabel.Text = "Trait Rerolls: " .. NumberFormat.Commas(rerollCount())
 	end
 	local function flashReroll(text, ok)
@@ -71,14 +99,20 @@ function InventoryController:Start()
 		end)
 	end
 	local rerollBusy = false
-	local close = UIKit.button(panel, {
-		Name = "Close", Text = "\u{2715}", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
-		Size = UDim2.new(0, 44, 0, 44), BackgroundColor3 = UIKit.Red, Max = 24, Tooltip = "Close",
-	})
+	local close = UIKit.new("TextButton", {
+		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
+		Size = UDim2.new(0, TK.Touch, 0, TK.Touch), BackgroundColor3 = TK.Color.Raised, BackgroundTransparency = 1,
+		FontFace = UIKit.Fonts.Display, TextSize = 20, TextColor3 = TK.Color.TextDim, AutoButtonColor = false,
+	}, panel)
+	UIKit.corner(close, TK.Radius.M)
+	close.MouseEnter:Connect(function() close.BackgroundTransparency = 0; close.TextColor3 = TK.Color.Red end)
+	close.MouseLeave:Connect(function() close.BackgroundTransparency = 1; close.TextColor3 = TK.Color.TextDim end)
+	UIKit.pressFx(close)
+	UIKit.tooltip(close, "Close")
 
 	-- Tabs
 	local tabs = UIKit.new("Frame", {
-		Name = "Tabs", Position = UDim2.new(0, 10, 0, 46), Size = UDim2.new(1, -20, 0, 40), BackgroundTransparency = 1,
+		Name = "Tabs", Position = UDim2.new(0, TK.Space.M, 0, 60), Size = UDim2.new(1, -TK.Space.M * 2, 0, 40), BackgroundTransparency = 1,
 	}, panel)
 	UIKit.new("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
@@ -87,9 +121,9 @@ function InventoryController:Start()
 
 	-- Grid
 	local scroll = UIKit.new("ScrollingFrame", {
-		Name = "Grid", Position = UDim2.new(0, 10, 0, 92), Size = UDim2.new(1, -20, 1, -156),
-		BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.5, BorderSizePixel = 0,
-		ScrollBarThickness = 8, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Name = "Grid", Position = UDim2.new(0, TK.Space.M, 0, 108), Size = UDim2.new(1, -TK.Space.M * 2, 1, -176),
+		BackgroundColor3 = TK.Color.Well, BackgroundTransparency = 0, BorderSizePixel = 0,
+		ScrollBarThickness = 4, ScrollBarImageColor3 = TK.Color.Line, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, panel)
 	UIKit.corner(scroll, 10)
@@ -106,12 +140,12 @@ function InventoryController:Start()
 
 	-- Bottom bar
 	local sellSel = UIKit.button(panel, {
-		Name = "SellSelected", Position = UDim2.new(0, 10, 1, -58), Size = UDim2.new(0.58, -14, 0, 48), Max = 22,
+		Name = "SellSelected", Position = UDim2.new(0, TK.Space.M, 1, -60), Size = UDim2.new(0.58, -TK.Space.M - 4, 0, 46), Max = 18,
 		Icon = "Sell", Tooltip = "Tap item cards to select them, then sell them for Coins",
 	})
 	local sellCommon = UIKit.button(panel, {
-		Name = "SellCommon", Text = "Sell all Common", Position = UDim2.new(0.58, 4, 1, -58), Size = UDim2.new(0.42, -14, 0, 48),
-		BackgroundColor3 = UIKit.Orange, Max = 20, Icon = "Coin", Tooltip = "Sell every Common item in your bag",
+		Name = "SellCommon", Text = "Sell all Common", Position = UDim2.new(0.58, 4, 1, -60), Size = UDim2.new(0.42, -TK.Space.M - 4, 0, 46),
+		BackgroundColor3 = TK.Color.Raised, Max = 16, Icon = "Coin", Tooltip = "Sell every Common item in your bag",
 	}, panel)
 
 	local function catalogItem(entry)
@@ -132,8 +166,8 @@ function InventoryController:Start()
 	local function refreshBottom()
 		local total, count = selectedTotal()
 		sellSel.Text = count > 0 and ("Sell " .. count .. " (+" .. NumberFormat.Short(total) .. ")") or "Select items to sell"
-		sellSel.BackgroundColor3 = count > 0 and UIKit.Green or UIKit.Grey
-		title.Text = "Inventory " .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryCount")) or #items)
+		sellSel.BackgroundColor3 = count > 0 and TK.Color.Gold or TK.Color.Raised
+		title.Text = "BAG  " .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryCount")) or #items)
 			.. "/" .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryMax")) or 0)
 	end
 
@@ -180,13 +214,12 @@ function InventoryController:Start()
 			local tierColor = UIKit.tierColor(it.Rarity)
 			local card = UIKit.new("TextButton", {
 				Name = "Item", Text = "", AutoButtonColor = false, LayoutOrder = i,
-				BackgroundColor3 = UIKit.Dark:Lerp(tierColor, 0.25),
+				BackgroundColor3 = TK.Color.Raised:Lerp(tierColor, 0.07),
 			}, scroll)
-			UIKit.corner(card, 10)
+			UIKit.corner(card, TK.Radius.M)
 			local rst = UIKit.new("UIStroke", { Thickness = 2, Color = tierColor, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
 			UIKit.rarityFrame(card, it.Rarity, { Stroke = rst })
 			rst:SetAttribute("TierThickness", rst.Thickness)
-			UIKit.gradient(card, Color3.fromRGB(170, 165, 195))
 			UIKit.listIn(card, i)
 			local traitTip = UIKit.traitDescription(e.Trait)
 			UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", 1 in " .. NumberFormat.Short(it.Chance or 0) .. ")"
@@ -198,7 +231,7 @@ function InventoryController:Start()
 			if rerollCount() > 0 then
 				local rr = UIKit.button(card, {
 					Name = "Reroll", Text = "Trait", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -28, 0, 3),
-					Size = UDim2.new(0, 62, 0, 28), BackgroundColor3 = UIKit.Purple, Max = 13, ZIndex = 3,
+					Size = UDim2.new(0, 62, 0, 28), BackgroundColor3 = TK.Color.Panel, Max = 12, ZIndex = 3,
 					Icon = "Reroll", Tooltip = "Use a Trait Reroll on this item",
 				})
 				rr.Activated:Connect(function()
@@ -231,7 +264,7 @@ function InventoryController:Start()
 				table.insert(tags, { mutText, mutColor })
 			end
 			if traitText then
-				table.insert(tags, { traitText, UIKit.Yellow })
+				table.insert(tags, { traitText, TK.Color.Text })
 			end
 			for ti, tag in ipairs(tags) do
 				UIKit.label(card, {
@@ -258,11 +291,13 @@ function InventoryController:Start()
 					BuildController.Begin(e)
 				end)
 			end
-			UIKit.label(card, {
-				Name = "Check", Text = "✔", TextColor3 = UIKit.Green, Visible = false,
-				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 2), Size = UDim2.new(0, 22, 0, 22), Max = 20,
-				ZIndex = 3,
-			})
+			-- selected marker: a green dot top-right (the check glyph isn't in Montserrat)
+			local chk = UIKit.new("Frame", {
+				Name = "Check", BackgroundColor3 = TK.Color.Green, Visible = false, BorderSizePixel = 0,
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.new(0, 16, 0, 16), ZIndex = 4,
+			}, card)
+			UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, chk)
+			UIKit.stroke(chk, 2, TK.Color.Ink)
 			styleCard(card, e.Uid, tierColor)
 			card.Activated:Connect(function()
 				selected[e.Uid] = (not selected[e.Uid]) or nil
@@ -275,7 +310,7 @@ function InventoryController:Start()
 
 	local function refreshTabs()
 		for _, tb in ipairs(tabButtons) do
-			tb.Button.BackgroundColor3 = tb.Category == filter and UIKit.Yellow or UIKit.Grey
+			PanelKit.tabStyle(tb.Button, tb.Category == filter)
 		end
 	end
 

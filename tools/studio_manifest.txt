@@ -26,7 +26,7 @@ ReplicatedStorage/Shared/Data/Traits.lua 3192 1802473996
 ReplicatedStorage/Shared/Data/TurretRoles.lua 3144 493924650
 ReplicatedStorage/Shared/Data/Turrets.lua 26671 1666517847
 ReplicatedStorage/Shared/Data/UI.lua 13020 2720892611
-ReplicatedStorage/Shared/Data/UpgradeTree.lua 12581 3653820419
+ReplicatedStorage/Shared/Data/UpgradeTree.lua 12565 314433322
 ReplicatedStorage/Shared/Data/Worlds.lua 23863 1537332907
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 2810 3187320692
 ReplicatedStorage/Shared/Util/ItemModels.lua 52886 190484090
@@ -118,14 +118,14 @@ StarterPlayer/StarterPlayerScripts/Controllers/GameOverController.lua 4672 87366
 StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 33203 760382753
 StarterPlayer/StarterPlayerScripts/Controllers/HitStopController.lua 12216 2656119207
 StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 35449 3143359335
-StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 13045 2747180028
+StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 15072 1849764982
 StarterPlayer/StarterPlayerScripts/Controllers/LeaderboardController.lua 5383 2333453253
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyCard.lua 6196 3866805806
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyController.lua 2678 288319899
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyDiceShop.lua 7797 1086822417
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyMuseum.lua 10565 272010872
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyPortals.lua 17532 3746666023
-StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 4651 4158777011
+StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 4936 595281719
 StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 8720 1517022934
 StarterPlayer/StarterPlayerScripts/Controllers/OddsController.lua 6390 341882272
 StarterPlayer/StarterPlayerScripts/Controllers/PanelKit.lua 7675 1218600276
@@ -151,6 +151,6 @@ StarterPlayer/StarterPlayerScripts/Controllers/StartScreenController.lua 4186 31
 StarterPlayer/StarterPlayerScripts/Controllers/TierVfxController.lua 31289 33287624
 StarterPlayer/StarterPlayerScripts/Controllers/TurretAimController.lua 11869 585090541
 StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 31041 2781456825
-StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 31924 4038213559
+StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 32486 3680694506
 StarterPlayer/StarterPlayerScripts/Controllers/WaveCameraController.lua 11512 1325695124
 StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 5599 3568041165
