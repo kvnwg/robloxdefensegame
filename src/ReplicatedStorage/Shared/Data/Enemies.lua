@@ -1,6 +1,9 @@
 -- Enemies: keyed by Id (and List). Stats are for wave 1; the world's Waves.HealthGrowthPerWave scales Health.
 -- Id, Name, World, IsBoss, Health, Speed (studs/sec), Damage (per hit to Core/structures),
--- AttackRate (hits/sec), CoinReward, Size (scale), Color, FirstWave, Flying, Abilities (optional strings).
+-- AttackRate (hits/sec), CoinReward, Size (scale), Color, FirstWave, Flying, Abilities (optional strings),
+-- Look (optional: model archetype for EnemyModels; defaults come from Enemies.Looks below).
+-- Looks: Thistle, Hare, Swarm, Toad, Beetle, Golem, Stump, Thornback, Colossus, Slime, Bug, Crab, Biped,
+-- Caster, Witch, Quad, Knight, Turtle, Serpent, Hydra, Ghost, Elemental, Flyer, Bat, Cactus, Mushroom.
 local Enemies = {}
 
 Enemies.List = {
@@ -94,7 +97,38 @@ Enemies.List = {
 
 }
 
+-- Model archetype per enemy (EnemyModels). An entry's own Look field wins over this table.
+Enemies.Looks = {
+	-- Grasslands
+	ThistleWalker = "Thistle", DashHare = "Hare", GnatSwarm = "Swarm", SpitterToad = "Toad", ShieldBeetle = "Beetle",
+	BoulderBrute = "Golem", HollowStump = "Stump", ThornbackTitan = "Thornback", VerdantColossus = "Colossus",
+	-- Desert
+	DuneScuttler = "Bug", SandJackal = "Quad", ScarabCloud = "Swarm", CactusSpitter = "Cactus", SandstoneGuard = "Knight",
+	TombBehemoth = "Golem", BurrowingWyrm = "Serpent", PharaohSentinel = "Knight", SunscorchedSphinx = "Quad",
+	-- Snow
+	FrostCrawler = "Bug", IcicleDasher = "Hare", FlurrySprites = "Swarm", SleetSlinger = "Caster", GlacierShell = "Turtle",
+	RimeOgre = "Golem", FrostmawAlpha = "Quad", BlizzardWarden = "Elemental", GlacialLeviathan = "Serpent",
+	-- Swamp
+	BogLurker = "Slime", MireLeech = "Serpent", MarshMidges = "Swarm", SporeSprayer = "Mushroom", PeatTurtle = "Turtle",
+	MudHulk = "Golem", RottingWillow = "Stump", FenHydra = "Hydra", HeartOfTheBog = "Slime",
+	-- Volcano
+	CinderImp = "Biped", MagmaHound = "Quad", AshWisps = "Swarm", EmberHurler = "Elemental", ObsidianPlate = "Beetle",
+	BasaltJuggernaut = "Golem", MagmaSerpent = "Serpent", CalderaTyrant = "Thornback", InfernoTitan = "Golem",
+	-- OceanIslands
+	TideCrab = "Crab", ReefDarter = "Toad", StormPetrels = "Swarm", InkSpitter = "Slime", BarnacleBulwark = "Turtle",
+	SeaBrute = "Golem", DeepwaterMaw = "Serpent", CoralColossus = "Golem", TideLeviathan = "Serpent",
+	-- HauntedForest
+	WispWanderer = "Ghost", HollowHound = "Quad", GloomBats = "Bat", BansheeCaller = "Ghost", CursedArmor = "Knight",
+	GraveHulk = "Golem", HollowHorseman = "Knight", BlackwoodWitch = "Witch", CryptSovereign = "Ghost",
+	-- SkyRealm
+	CloudstepRunner = "Biped", GaleHawk = "Flyer", WispSwarm = "Swarm", LightningCaster = "Caster", AegisDrone = "Elemental",
+	StoneGargoyle = "Golem", StormcallerRoc = "Flyer", ThunderTitan = "Golem", CelestialWarden = "Elemental",
+}
+
 Enemies.ById = {}
-for _, e in ipairs(Enemies.List) do Enemies.ById[e.Id] = e end
+for _, e in ipairs(Enemies.List) do
+	e.Look = e.Look or Enemies.Looks[e.Id]
+	Enemies.ById[e.Id] = e
+end
 
 return Enemies

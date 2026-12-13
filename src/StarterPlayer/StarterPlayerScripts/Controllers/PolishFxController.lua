@@ -1,6 +1,5 @@
 -- PolishFxController: cheap client-only juice.
---  * Enemy walk bob + sway (enemies within BOB_RADIUS): the Body is re-jointed to Root with a client
---    Weld whose C0 is animated; the other enemy parts are welded to the Body so they follow.
+--  (Enemy walk animation lives in EnemyAnimController.)
 --  * Enemy death puff (one part + ParticleEmitter:Emit burst in the enemy's color) + 3D death sound.
 --  * "+N" coin pop above the latest nearby kill when your Coins go up.
 --  * Dust puff when a turret or structure is placed.
@@ -14,13 +13,12 @@ local AudioController = require(script.Parent.AudioController)
 
 local PolishFxController = {}
 
-local BOB_RADIUS = 150
 local FX_RADIUS = 150
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
 local player = Players.LocalPlayer
 local fxFolder
-local enemies = {} -- model -> { Root, Weld, Base, Phase, Size, Color, Animated }
+local enemies = {} -- model -> { Root, Color, Size } (for the death puff)
 local lastKill -- { Pos, Time }
 
 local function getFolder()
@@ -105,32 +103,7 @@ local function setupEnemy(model)
 	if not root or not body or not model.Parent then
 		return
 	end
-	local entry = { Root = root, Color = body.Color, Phase = math.random() * 6.28, Size = root.Size.X / 2 }
-	enemies[model] = entry
-	-- Re-joint: Body -> Root with an animatable Weld; everything else follows the Body.
-	local ok = pcall(function()
-		for _, wc in ipairs(body:GetChildren()) do
-			if wc:IsA("WeldConstraint") then
-				wc:Destroy()
-			end
-		end
-		local w = Instance.new("Weld")
-		w.Name = "BobWeld"
-		w.Part0 = root
-		w.Part1 = body
-		w.C0 = root.CFrame:ToObjectSpace(body.CFrame)
-		w.Parent = body
-		entry.Weld = w
-		entry.Base = w.C0
-		for _, d in ipairs(model:GetDescendants()) do
-			if d:IsA("WeldConstraint") and d.Part0 == root and d.Part1 ~= body then
-				d.Part0 = body
-			end
-		end
-	end)
-	if not ok then
-		entry.Weld = nil
-	end
+	enemies[model] = { Root = root, Color = body.Color, Size = root.Size.X / 2 }
 end
 
 local function onEnemyRemoved(model)
@@ -146,35 +119,6 @@ local function onEnemyRemoved(model)
 	puff(pos, entry.Color, 14, 1.4 * math.max(entry.Size, 0.6), 10)
 	AudioController.PlayAt("EnemyDeath", pos)
 	lastKill = { Pos = pos, Time = os.clock() }
-end
-
-local acc = 0
-local function animate(dt)
-	acc += dt
-	if acc < 1 / 30 then
-		return
-	end
-	acc = 0
-	local cam = workspace.CurrentCamera
-	if not cam then
-		return
-	end
-	local camPos = cam.CFrame.Position
-	local t = os.clock()
-	for _, e in pairs(enemies) do
-		local w = e.Weld
-		if w and w.Parent then
-			if (e.Root.Position - camPos).Magnitude <= BOB_RADIUS then
-				local a = t * 9 + e.Phase
-				local s = math.max(e.Size, 0.5)
-				w.C0 = e.Base * CFrame.new(0, math.abs(math.sin(a)) * 0.35 * s, 0) * CFrame.Angles(0, 0, math.sin(a) * 0.08)
-				e.Animated = true
-			elseif e.Animated then
-				w.C0 = e.Base
-				e.Animated = false
-			end
-		end
-	end
 end
 
 ------------------------------------------------------------------ core gem
@@ -242,7 +186,6 @@ function PolishFxController:Start()
 	-- Core gem spin + bob
 	local gemAcc = 2
 	RunService.Heartbeat:Connect(function(dt)
-		animate(dt)
 		gemAcc += dt
 		if gemAcc >= 2 then
 			gemAcc = 0

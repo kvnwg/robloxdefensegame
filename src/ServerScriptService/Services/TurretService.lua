@@ -48,6 +48,32 @@ local function pick(list, mode, pos)
 	return best
 end
 
+-- Aim: the server never moves turret heads (clients animate them in TurretAimController). It
+-- replicates the aim point (model attributes AimAt, AimTime = server time, both throttled) and
+-- returns the muzzle position the head would have when turned toward aimAt (rest-pose Muzzle
+-- attachment on Head.YawPivot rotated by the yaw angle).
+local AIM_RESEND_DIST = 1.5
+local AIM_TIME_STEP = 0.5
+local function aimTurret(obj, aimAt)
+	local model = obj.Model
+	local last = model:GetAttribute("AimAt")
+	if typeof(last) ~= "Vector3" or (last - aimAt).Magnitude > AIM_RESEND_DIST then
+		model:SetAttribute("AimAt", aimAt)
+	end
+	local now = workspace:GetServerTimeNow()
+	if now - (model:GetAttribute("AimTime") or 0) > AIM_TIME_STEP then
+		model:SetAttribute("AimTime", now)
+	end
+	local head = model:FindFirstChild("Head")
+	local yawPart = head and head.PrimaryPart
+	local muzzle = yawPart and yawPart:FindFirstChild("Muzzle")
+	if not muzzle then return nil end
+	local rest = yawPart.CFrame
+	local lp = rest:PointToObjectSpace(aimAt)
+	local yaw = math.atan2(-lp.X, -lp.Z)
+	return (rest * CFrame.Angles(0, yaw, 0) * muzzle.CFrame).Position
+end
+
 local function fire(obj, t, target)
 	local item, stats = obj.Item, obj.Stats
 	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus }
@@ -56,15 +82,7 @@ local function fire(obj, t, target)
 	local bossMult = AugmentService:Mult(obj.Owner, "BossDamage")
 	local splash = stats.Splash or 0
 	local aimAt = target.Position
-	-- turn the head toward the target (yaw only)
-	local head = obj.Model:FindFirstChild("Head")
-	if head and head.PrimaryPart then
-		local hp = head.PrimaryPart.Position
-		local look = Vector3.new(aimAt.X, hp.Y, aimAt.Z)
-		if (look - hp).Magnitude > 0.1 then head:PivotTo(CFrame.lookAt(hp, look)) end
-	end
-	local muzzle = head and head.PrimaryPart and head.PrimaryPart:FindFirstChild("Muzzle")
-	local from = muzzle and muzzle.WorldPosition or t.Pos
+	local from = aimTurret(obj, aimAt) or t.Pos
 
 	if splash > 0 then
 		for _, s in pairs(EnemyService:GetEnemies()) do
