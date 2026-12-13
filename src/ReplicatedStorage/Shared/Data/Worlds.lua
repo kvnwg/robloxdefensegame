@@ -228,7 +228,7 @@ Worlds.List = {
 		CoopPreset = { Luck = 40, DieId = "Emerald", UpgradeLevels = { Luck = 8, Money = 8, RollSpeed = 3, Storage = 6, StartingCoins = 8 } },
 	},
 	{
-		Id = "Volcano", Name = "Volcano", Order = 5, Enabled = false,
+		Id = "Volcano", Name = "Volcano", Order = 5, Enabled = true,
 		Difficulty = "Hard",
 		Palette = {
 			Ground = Color3.fromRGB(80, 40, 35),

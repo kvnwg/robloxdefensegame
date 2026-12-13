@@ -1,6 +1,6 @@
 -- Tides (Ocean Islands): the sea sits at LowY. Every RiseEveryWaves waves, at the wave start, a warning
 -- is shown, then the water rises to HighY for HighSeconds. Placed things whose base is below the
--- high-tide water are destroyed (build high: on raised ground or platforms).
+-- high-tide water are destroyed (build high: on raised ground, or on/inside platforms, which stand above the water).
 local TweenService = game:GetService("TweenService")
 local RS = game:GetService("ReplicatedStorage")
 local RunState = RS:WaitForChild("RunState")
@@ -16,7 +16,8 @@ local function flood()
 	local PlacementService = require(script.Parent.Parent.PlacementService)
 	for _, obj in pairs(PlacementService:GetAll()) do
 		local base = obj.Host and obj.Host.CFrame.Position.Y - obj.Host.Size.Y / 2 or obj.CFrame.Position.Y - obj.Size.Y / 2
-		if base < cfg.HighY and not obj.Dead then PlacementService:Damage(obj, math.huge) end
+		local raised = obj.Kind == "Platform" or (obj.Host and obj.Host.Kind == "Platform")
+		if base < cfg.HighY and not raised and not obj.Dead then PlacementService:Damage(obj, math.huge) end
 	end
 end
 

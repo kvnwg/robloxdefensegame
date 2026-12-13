@@ -257,6 +257,7 @@ StarterGui                      — UI
 - Phase 9 (Desert): `WorldMaps.Desert` (dunes, cacti, mesas, ruins, oases, 12 shade canopies with `Shade = true`), `CoopShops.Desert`. `ShelterService` (inside a placed Room, or under a part with attribute Shade). `WeatherService` runs `Services.Mechanics.<Name>` modules from the world's Mechanics (Start/Stop/Tick/TurretRangeMult; `:Cycle()` random storms set RunState Weather/WeatherUntil/WeatherFog; player attribute Sheltered; environment damage blocks regen via EnvHurtAt). Mechanics: `Sandstorm` (turret range x0.6 during storms), `Heat` (player attribute HeatExposed, damage in the sun). Client `WeatherController` (fog + particles, hazard pill) and weather banners. DEBUG > **Unlock worlds**.
 - Phase 10 (Snow): `WorldMaps.Snow` (tall peaks, pines, frozen ponds, cabins, 7 log lean-to shelters with `Shade = true`), `CoopShops.Snow`. Mechanics `Blizzard` (storm cycle) and `Frost` (player attribute Frost 0–1 builds outside, faster in blizzards, thaws in shelter; SpeedMult slow at SlowAt, damage at DamageAt). `SprintController` multiplies WalkSpeed by the player attribute SpeedMult. All later world mechanics are written too (Services.Mechanics: PoisonFog, Sinking, Impacts helper, Eruption, LavaRivers, Tides, Darkness, LowGravity, WindGusts, Meteors); ghosts with the "Phase" ability ignore structures; Lantern structures get a lamp + light.
 - Phase 11 (Swamp): `WorldMaps.Swamp` (flat bog, 26 ponds + channels off-route, cypress/mangroves, mushrooms, stilt huts, 8 shelters with `Shade = true`), `CoopShops.Swamp`. Mechanics `PoisonFog` (fog banks hurt players outside shelter, attribute Poisoned) and `Sinking` (ground structures sink up to MaxSink and lose health; platforms and anything mounted are safe). `TerrainGenerator.Generate` now fills the whole map (the last chunk row is cut to fit; `FillArea` patched the +X/+Z edge strips of the stored Grasslands/Desert/Snow maps).
+- Phase 12 (Volcano): `WorldMaps.Volcano` (rugged basalt, caldera on the east edge, decorative lava only on the outer slopes, 8 rock shelters with `Shade = true`), `CoopShops.Volcano`. Mechanics `Eruption` (lava rocks via the `Impacts` helper: warning ring, falling rock, damage to placed things and players in Radius; about half aimed at placed things) and `LavaRivers` (Neon strips in `workspace.Hazards`, 180–380 studs out, moved every wave; burn players and placed things standing on them). Stored Snow gates were re-placed at the standard offset (spawn CFrame * (0, 11.5, 6)). Map builders must require fresh clones of MapTools modules (cached requires are stale).
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, CoreHealth/Max, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, DamageCore f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -280,7 +281,7 @@ StarterGui                      — UI
 - [x] Phase 9: World 2 — Desert
 - [x] Phase 10: World 3 — Snow
 - [x] Phase 11: World 4 — Swamp
-- [ ] Phase 12: World 5 — Volcano
+- [x] Phase 12: World 5 — Volcano
 - [ ] Phase 13: World 6 — Ocean islands
 - [ ] Phase 14: World 7 — Haunted forest
 - [ ] Phase 15: World 8 — Sky realm
@@ -381,3 +382,9 @@ StarterGui                      — UI
 1. DEBUG > **Unlock worlds**, pick world 4 (Swamp) and START: a flat murky bog with ponds, mossy trees, mushrooms, stilt huts and green gate portals.
 2. Place a wall or fence on the ground: it slowly sinks and its health bar drops. Place a Stilt Platform (or Cypress Raft): it doesn't sink, and things mounted on it are safe.
 3. During POISON FOG (banner, green fog) standing outside hurts you ("☠ Poison fog" pill); step under a stilt hut porch or mushroom cap (e.g. 151 studs west of the Core) or into a placed room to stop it.
+
+### Phase 12: World 5 — Volcano
+1. DEBUG > **Unlock worlds**, pick world 5 (Volcano) and START: dark basalt land, smoky orange sky, a glowing caldera on the east edge.
+2. Glowing lava strips cross the land outside the plaza; they move to new places every wave. Standing on one burns you fast; structures on them lose health.
+3. Every 35–70 s an ERUPTION (banner): red warning rings appear, then lava rocks fall. About half aim at your placed things (a Stone Keep loses a quarter of its health per hit); players in a ring take damage.
+4. Volcano enemies hit hard; build defenses quickly (DEBUG > +1K coins helps).

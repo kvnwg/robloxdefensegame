@@ -12,7 +12,7 @@ ReplicatedStorage/Shared/Data/Traits.lua 3292 2908270382
 ReplicatedStorage/Shared/Data/Turrets.lua 7268 962559117
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 1751 476192803
 ReplicatedStorage/Shared/Data/Weapons.lua 5930 3602109065
-ReplicatedStorage/Shared/Data/Worlds.lua 20004 1314802205
+ReplicatedStorage/Shared/Data/Worlds.lua 20003 3018803666
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 1363 1623838146
 ReplicatedStorage/Shared/Util/ItemModels.lua 15097 3424239157
 ReplicatedStorage/Shared/Util/ItemStats.lua 1178 2206305969
@@ -43,7 +43,7 @@ ServerScriptService/Services/Mechanics/Meteors.lua 535 1188278614
 ServerScriptService/Services/Mechanics/PoisonFog.lua 766 724829065
 ServerScriptService/Services/Mechanics/Sandstorm.lua 414 1490980974
 ServerScriptService/Services/Mechanics/Sinking.lua 1043 2464963330
-ServerScriptService/Services/Mechanics/Tides.lua 2192 2862601273
+ServerScriptService/Services/Mechanics/Tides.lua 2333 1249182522
 ServerScriptService/Services/Mechanics/WindGusts.lua 862 2004491737
 ServerScriptService/Services/MetaService.lua 5291 4058300755
 ServerScriptService/Services/MovementService.lua 1123 4211902332
