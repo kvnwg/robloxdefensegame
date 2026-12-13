@@ -1,7 +1,7 @@
 -- TurretService: aims and fires every placed turret and triggers mines.
 -- Damage is instant on the server; clients draw the shot from Remotes.TurretFx.
 -- Targeting: First (furthest along its route), Closest, Strongest (most health).
--- Extras from data: Splash (radius), Slow {Factor, Duration}, Chains (lightning jumps).
+-- Extras from the turret's role (Data.TurretRoles via ItemCatalog): Splash (radius; Slow applies to everything splashed), Slow {Factor, Duration}, Chains (lightning jumps).
 
 local RS = game:GetService("ReplicatedStorage")
 local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
@@ -97,7 +97,10 @@ local function fire(obj, t, target)
 
 	if splash > 0 then
 		for _, s in pairs(EnemyService:GetEnemies()) do
-			if (s.Position - aimAt).Magnitude <= splash then hit(obj, s, dmg * (s.Data.IsBoss and bossMult or 1), source) end
+			if (s.Position - aimAt).Magnitude <= splash then
+				hit(obj, s, dmg * (s.Data.IsBoss and bossMult or 1), source)
+				if item.Slow and s ~= target then EnemyService:Slow(s, item.Slow.Factor, item.Slow.Duration) end
+			end
 		end
 	else
 		hit(obj, target, dmg * (target.Data.IsBoss and bossMult or 1), source)

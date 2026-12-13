@@ -296,7 +296,7 @@ function SelectController:Start()
 		UIKit.rarityFrame(panel, item.Rarity, { Thickness = math.max(3, (require(RS.Shared.Data.UI).RarityFrame.Thickness[(UIKit.rarity(item.Rarity) or {}).Order or 1] or 3)) })
 		local r = UIKit.rarity(item.Rarity)
 		local tierName = string.upper((r and (r.Name or r.Id)) or tostring(item.Rarity))
-		local catText = item.Category == "Turret" and (kind == "Mine" and "MINE" or "TURRET") or string.upper(tostring(kind))
+		local catText = item.Category == "Turret" and (kind == "Mine" and "MINE" or string.upper(item.RoleLabel or "TURRET")) or string.upper(tostring(kind))
 		tierLabel.Text = tierName .. " " .. catText .. "  ·  1 in " .. fmt(item.Chance or 0)
 		if UIKit.isRainbow(item.Rarity) then
 			rainbowConn = RunService.RenderStepped:Connect(function()

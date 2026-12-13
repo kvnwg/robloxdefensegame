@@ -221,7 +221,7 @@ function InventoryController:Start()
 				end)
 			end
 			UIKit.label(card, {
-				Text = tostring(it.Rarity) .. " · " .. tostring(it.Category), Position = UDim2.new(0, 6, 0, 31),
+				Text = tostring(it.Rarity) .. " · " .. tostring(it.RoleLabel or it.Category), Position = UDim2.new(0, 6, 0, 31),
 				Size = UDim2.new(1, -12, 0, 16), Max = 13, TextColor3 = UIKit.Muted, Body = true,
 			})
 			local mutText, mutColor = UIKit.mutationInfo(e.Mutation)

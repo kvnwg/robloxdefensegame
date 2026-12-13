@@ -599,10 +599,13 @@ function IndexPanel.Build(gui)
 		if have then
 			local st = ItemStats.Compute(item, state.Tab.Id)
 			if item.Category == "Turret" then
+				if item.RoleLabel then table.insert(lines, item.RoleLabel .. ": " .. (item.RoleBlurb or "")) end
 				if st.Damage then table.insert(lines, "Damage  " .. NumberFormat.Short(st.Damage)) end
 				if st.FireRate then table.insert(lines, string.format("Fire rate  %.1f/s", st.FireRate)) end
 				if st.Range then table.insert(lines, "Range  " .. NumberFormat.Short(st.Range)) end
 				if (st.Splash or 0) > 0 then table.insert(lines, "Splash  " .. NumberFormat.Short(st.Splash)) end
+				if item.Chains then table.insert(lines, "Chains  " .. item.Chains) end
+				if item.Slow then table.insert(lines, "Slow  " .. math.floor((1 - item.Slow.Factor) * 100 + 0.5) .. "%") end
 			else
 				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
 				if st.Damage then table.insert(lines, "Damage  " .. NumberFormat.Short(st.Damage)) end
