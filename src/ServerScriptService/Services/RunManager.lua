@@ -19,6 +19,8 @@ local RunPlayerService = require(script.Parent.RunPlayerService)
 local PlacementService = require(script.Parent.PlacementService)
 local WeaponService = require(script.Parent.WeaponService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local AugmentService = require(script.Parent.AugmentService)
+local coreRevivesUsed = 0
 local DataService = require(script.Parent.DataService)
 
 local RunState = RS:WaitForChild("RunState")
@@ -132,9 +134,27 @@ local function runLoop(id)
 		end
 		wave += 1
 		set("Wave", wave)
+		-- Wave Gift augment: free rolls at the start of every wave
+		for _, p in ipairs(Players:GetPlayers()) do
+			local st = RunPlayerService:Get(p)
+			local n = AugmentService:Sum(p, "FreeRollPerWave", "Rolls")
+			if st and n > 0 then
+				st.FreeRolls = (st.FreeRolls or 0) + n
+				p:SetAttribute("FreeRolls", st.FreeRolls)
+			end
+		end
 		local cleared = runWave(id)
 		if not current(id) then return end
 		ProgressionService:WavePassed(wave, playerCount >= 2)
+		-- after every boss wave the run pauses while everyone picks an augment
+		if WaveMath.IsBossWave(world, wave) and wave < GameConfig.Run.WavesToClear and not skipTo then
+			set("State", "Intermission")
+			set("NextWaveAt", 0)
+			set("AugmentPick", true)
+			AugmentService:OfferAll(function() return current(id) end)
+			set("AugmentPick", false)
+			if not current(id) then return end
+		end
 		if cleared and EnemyService:Count() == 0 then RunPlayerService:WaveCleared(wave) end
 		if cleared and wave >= GameConfig.Run.WavesToClear and EnemyService:Count() == 0 then
 			endRun("Cleared")
@@ -179,6 +199,9 @@ function RunManager:StartRun(opts)
 	set("IsCoop", playerCount >= 2)
 	PlacementService:ClearAll()
 	WeaponService:ClearAll()
+	AugmentService:Reset()
+	coreRevivesUsed = 0
+	set("AugmentPick", false)
 	RunPlayerService:ResetAll()
 	local soloPlayer = playerCount == 1 and Players:GetPlayers()[1]
 	if opts.Continue and soloPlayer and ProgressionService:GetCheckpoint(soloPlayer, world.Order) then
@@ -240,6 +263,15 @@ local DEBUG = {
 			RunPlayerService:AddItem(p, { ItemId = item.Id, Mutation = type(mutation) == "string" and mutation or nil, Trait = "Sturdy", SellValue = 1 })
 		end
 	end,
+	-- 3 Trait Rerolls + 1 Luck Potion + 5K Cash (for testing Phase 6/7 screens)
+	GiveMeta = function()
+		local MetaService = require(script.Parent.MetaService)
+		for _, p in ipairs(Players:GetPlayers()) do
+			MetaService:Grant(p, { Kind = "TraitRerolls", Amount = 3 })
+			MetaService:Grant(p, { Kind = "Potion", PotionId = "Luck2x", Amount = 1 })
+			MetaService:Grant(p, { Kind = "Cash", Amount = 5000 })
+		end
+	end,
 	AddCoins = function(amount)
 		for _, p in ipairs(Players:GetPlayers()) do RunPlayerService:AddCoins(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
 	end,
@@ -260,6 +292,14 @@ function RunManager:Init()
 	set("State", "Idle")
 
 	CoreService.Destroyed.Event:Connect(function()
+		-- Second Wind augment: the Core fully restores once per run
+		local revive = AugmentService:AnyHas("CoreRevive")
+		if revive and coreRevivesUsed < (revive.Params.Uses or 1) then
+			coreRevivesUsed += 1
+			CoreService:Reset(world.CoreHealth)
+			Announce:FireAllClients("CoreRevive", { Wave = wave })
+			return
+		end
 		endRun("GameOver")
 	end)
 

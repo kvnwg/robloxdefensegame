@@ -7,6 +7,7 @@ local RS = game:GetService("ReplicatedStorage")
 
 local GameConfig = require(RS:WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("GameConfig"))
 local EnemyService = require(script.Parent.EnemyService)
+local AugmentService = require(script.Parent.AugmentService)
 
 local RunState = RS:WaitForChild("RunState")
 local C = GameConfig.Combat
@@ -29,7 +30,7 @@ end
 local function applyMaxHealth(player)
 	local hum = humanoidOf(player)
 	if not hum then return end
-	local newMax = maxHealthFor(RunState:GetAttribute("Wave") or 1)
+	local newMax = math.floor(maxHealthFor(RunState:GetAttribute("Wave") or 1) * AugmentService:ParamMult(player, "PlayerBoost", "HealthMult"))
 	if hum.MaxHealth ~= newMax then
 		local frac = hum.Health / hum.MaxHealth
 		hum.MaxHealth = newMax
@@ -94,6 +95,7 @@ function CombatService:Init()
 	for _, p in ipairs(Players:GetPlayers()) do onPlayer(p) end
 	Players.PlayerRemoving:Connect(function(p) lastHit[p] = nil end)
 
+	AugmentService:OnPicked(function(p) applyMaxHealth(p) end)
 	RunState:GetAttributeChangedSignal("Wave"):Connect(function()
 		for _, p in ipairs(Players:GetPlayers()) do applyMaxHealth(p) end
 	end)

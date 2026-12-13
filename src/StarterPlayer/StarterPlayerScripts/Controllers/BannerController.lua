@@ -58,6 +58,8 @@ function BannerController:Start()
 			else
 				show("Wave " .. tostring(payload.Wave), YELLOW, false)
 			end
+		elseif kind == "CoreRevive" then
+			show("SECOND WIND! The Core is restored", Color3.fromRGB(120, 230, 110), true)
 		elseif kind == "Night" then
 			if payload.IsNight then
 				show("Night falls... enemies grow stronger", Color3.fromRGB(150, 170, 255), false)

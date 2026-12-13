@@ -54,7 +54,8 @@ end
 
 function CoreService:Damage(amount: number)
 	if not alive or amount <= 0 then return end
-	health = math.max(0, health - amount)
+	local reduction = math.min(0.8, require(script.Parent.AugmentService):AnySum("CoreDamageReduction", "Reduction"))
+	health = math.max(0, health - amount * (1 - reduction))
 	RunState:SetAttribute("CoreHealth", math.ceil(health))
 	flash()
 	if health <= 0 then

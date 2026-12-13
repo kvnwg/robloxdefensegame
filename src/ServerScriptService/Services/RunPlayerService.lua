@@ -11,6 +11,7 @@ local GameConfig = require(Data:WaitForChild("GameConfig"))
 
 local EnemyService = require(script.Parent.EnemyService)
 local LuckService = require(script.Parent.LuckService)
+local AugmentService = require(script.Parent.AugmentService)
 
 local RunState = RS:WaitForChild("RunState")
 local Remotes = RS:WaitForChild("Remotes")
@@ -25,6 +26,7 @@ local function newState(player)
 		Chain = 1,
 		LuckMult = 1,          -- run-only Luck bonuses (augments, run upgrades)
 		AutoRollUntil = 0,
+		FreeRolls = 0,          -- from the Wave Gift augment
 		LastRoll = 0,
 	}
 end
@@ -36,7 +38,7 @@ end
 function RunPlayerService:RollCost(player): number
 	local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
 	local c = GameConfig.RollCost
-	return math.floor(c.Base * c.Growth ^ (wave - 1))
+	return math.floor(c.Base * c.Growth ^ (wave - 1) * AugmentService:Mult(player, "RollCostMult"))
 end
 
 function RunPlayerService:Sync(player)
@@ -133,11 +135,21 @@ function RunPlayerService:Init()
 		if not killed then return end
 		local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
 		local reward = math.floor(enemyState.Data.CoinReward * GameConfig.Coins.KillGrowthPerWave ^ (wave - 1))
-		forEachRunPlayer(function(p) self:AddCoins(p, reward) end)
+		forEachRunPlayer(function(p)
+			local mult = AugmentService:Mult(p, "CoinMult") * (enemyState.Data.IsBoss and AugmentService:Mult(p, "BossCoinMult") or 1)
+			self:AddCoins(p, math.floor(reward * mult))
+		end)
 		-- Lucky / Prosperous traits: the killer's item earns extra for its owner
 		if source and source.Player and (source.CoinBonus or 1) > 1 then
 			self:AddCoins(source.Player, math.floor(reward * (source.CoinBonus - 1)))
 		end
+	end)
+	-- Augments: Luck bonus applies to the run Luck multiplier
+	AugmentService:OnPicked(function(p, id)
+		local s = states[p]
+		local a = require(RS.Shared.Data.Augments).ById[id]
+		if s and a and a.Effect == "LuckMult" then s.LuckMult *= a.Params.Mult end
+		self:Sync(p)
 	end)
 	-- Roll cost follows the wave.
 	RunState:GetAttributeChangedSignal("Wave"):Connect(function()

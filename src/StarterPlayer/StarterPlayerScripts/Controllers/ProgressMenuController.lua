@@ -1,4 +1,4 @@
--- Phase 6 menu: always-visible Cash pill plus DICE / UPGRADES / INDEX buttons that open one panel at a time.
+-- Phase 6/7 menu: always-visible Cash pill plus DICE / UPGRADES / INDEX / SPIN buttons that open one panel at a time.
 local Players = game:GetService("Players")
 
 local UIKit = require(script.Parent.UIKit)
@@ -29,7 +29,7 @@ function ProgressMenuController:Start()
 		Name = "Menu",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 8, 0, 46),
-		Size = UDim2.fromOffset(100, 124),
+		Size = UDim2.fromOffset(100, 166),
 	}, gui)
 	UIKit.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, column)
 
@@ -50,6 +50,7 @@ function ProgressMenuController:Start()
 		{ Name = "Dice", Text = "DICE", Module = "DicePanel", Color = UIKit.Yellow },
 		{ Name = "Upgrades", Text = "UPGRADES", Module = "UpgradesPanel", Color = UIKit.Green },
 		{ Name = "Index", Text = "INDEX", Module = "IndexPanel", Color = Color3.fromRGB(110, 190, 255) },
+		{ Name = "Spin", Text = "SPIN", Module = "SpinPanel", Color = Color3.fromRGB(235, 130, 200) },
 	}
 	for i, d in ipairs(defs) do
 		local ok, built = pcall(function()

@@ -18,6 +18,7 @@ local ItemStats = require(Util:WaitForChild("ItemStats"))
 
 local EnemyService = require(script.Parent.EnemyService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
+local AugmentService = require(script.Parent.AugmentService)
 
 local Remotes = RS:WaitForChild("Remotes")
 local W = GameConfig.Weapons
@@ -133,7 +134,7 @@ function WeaponService:Attack(player, uid, aim)
 	local source = { Player = player, CoinBonus = stats.CoinBonus }
 	local origin = root.Position
 	local range = (stats.Range or 6) + W.ServerRangeSlack * (item.Kind == "Melee" and 0.3 or 1)
-	local dmg = stats.Damage or 1
+	local dmg = (stats.Damage or 1) * AugmentService:ParamMult(player, "PlayerBoost", "WeaponMult")
 	local dir = flat(aim - origin)
 	if dir.Magnitude < 0.01 then dir = flat(root.CFrame.LookVector) end
 	dir = dir.Unit

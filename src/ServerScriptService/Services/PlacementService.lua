@@ -18,6 +18,7 @@ local PlacementRules = require(Util:WaitForChild("PlacementRules"))
 
 local EnemyService = require(script.Parent.EnemyService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
+local AugmentService = require(script.Parent.AugmentService)
 
 local RunState = RS:WaitForChild("RunState")
 local Remotes = RS:WaitForChild("Remotes")
@@ -308,6 +309,7 @@ function PlacementService:Init()
 			task.wait(1)
 			for _, obj in pairs(placed) do
 				local regen = obj.Stats.Regen or 0
+				if obj.Category == "Structure" then regen += obj.MaxHealth * AugmentService:Sum(obj.Owner, "StructureRegen", "PctPerSecond") end
 				if regen > 0 and obj.Health < obj.MaxHealth then
 					obj.Health = math.min(obj.MaxHealth, obj.Health + regen)
 					obj.Model:SetAttribute("Health", obj.Health)

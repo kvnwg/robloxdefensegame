@@ -9,6 +9,7 @@ local GameConfig = require(Data:WaitForChild("GameConfig"))
 
 local EnemyService = require(script.Parent.EnemyService)
 local PlacementService = require(script.Parent.PlacementService)
+local AugmentService = require(script.Parent.AugmentService)
 
 local Remotes = RS:WaitForChild("Remotes")
 local P = GameConfig.Placement
@@ -51,7 +52,8 @@ local function fire(obj, t, target)
 	local item, stats = obj.Item, obj.Stats
 	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus }
 	local hits = { target.Position }
-	local dmg = stats.Damage or 0
+	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage")
+	local bossMult = AugmentService:Mult(obj.Owner, "BossDamage")
 	local splash = stats.Splash or 0
 	local aimAt = target.Position
 	-- turn the head toward the target (yaw only)
@@ -66,10 +68,10 @@ local function fire(obj, t, target)
 
 	if splash > 0 then
 		for _, s in pairs(EnemyService:GetEnemies()) do
-			if (s.Position - aimAt).Magnitude <= splash then EnemyService:Damage(s, dmg, source) end
+			if (s.Position - aimAt).Magnitude <= splash then EnemyService:Damage(s, dmg * (s.Data.IsBoss and bossMult or 1), source) end
 		end
 	else
-		EnemyService:Damage(target, dmg, source)
+		EnemyService:Damage(target, dmg * (target.Data.IsBoss and bossMult or 1), source)
 		local hitSet = { [target] = true }
 		local last = target
 		for k = 1, (item.Chains or 0) do
@@ -96,11 +98,45 @@ end
 local function tickTurrets(now)
 	for obj, t in pairs(turrets) do
 		if now >= t.NextFire then
-			local list = inRange(t.Pos, obj.Stats.Range or 30)
+			local range = obj.Stats.Range or 30
+			local syn = AugmentService:Has(obj.Owner, "TurretRangePerNeighbor")
+			if syn then
+				local n = 0
+				for other, ot in pairs(turrets) do
+					if other ~= obj and (ot.Pos - t.Pos).Magnitude <= syn.Params.Radius then n += 1 end
+				end
+				range *= 1 + math.min(syn.Params.MaxPct, n * syn.Params.RangePctPerTurret)
+			end
+			local list = inRange(t.Pos, range)
 			local target = #list > 0 and pick(list, obj.Item.Targeting, t.Pos)
 			if target then
-				t.NextFire = now + 1 / math.max(0.05, obj.Stats.FireRate or 1)
+				t.NextFire = now + 1 / math.max(0.05, (obj.Stats.FireRate or 1) * AugmentService:Mult(obj.Owner, "TurretFireRate"))
 				fire(obj, t, target)
+			end
+		end
+	end
+end
+
+local function explodeMine(obj, mult)
+	if not mines[obj] then return end
+	mines[obj] = nil
+	local stats = obj.Stats
+	local blast = stats.BlastRadius or 6
+	local pos = obj.CFrame.Position
+	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus }
+	for _, s in pairs(EnemyService:GetEnemies()) do
+		if not s.Data.Flying and (s.Ground - pos).Magnitude <= blast then
+			EnemyService:Damage(s, (stats.Damage or 0) * mult, source)
+		end
+	end
+	Remotes.TurretFx:FireAllClients(pos, { pos }, "Mine", obj.Item.Color, blast)
+	PlacementService:Remove(obj, false)
+	-- Chain Reaction augment: set off the owner's... and anyone's mines nearby
+	local chain = AugmentService:Has(obj.Owner, "MinesChainExplode")
+	if chain then
+		for other in pairs(mines) do
+			if (other.CFrame.Position - pos).Magnitude <= chain.Params.ChainRadius then
+				task.delay(0.15, explodeMine, other, mult * chain.Params.ChainDamageMult)
 			end
 		end
 	end
@@ -108,26 +144,13 @@ end
 
 local function tickMines()
 	for obj in pairs(mines) do
-		local stats = obj.Stats
-		local blast = stats.BlastRadius or 6
+		local blast = obj.Stats.BlastRadius or 6
 		local pos = obj.CFrame.Position
-		local triggered = false
 		for _, s in pairs(EnemyService:GetEnemies()) do
 			if not s.Data.Flying and (Vector3.new(s.Ground.X - pos.X, 0, s.Ground.Z - pos.Z)).Magnitude <= blast * P.MineTriggerFraction then
-				triggered = true
+				explodeMine(obj, 1)
 				break
 			end
-		end
-		if triggered then
-			mines[obj] = nil
-			local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus }
-			for _, s in pairs(EnemyService:GetEnemies()) do
-				if not s.Data.Flying and (s.Ground - pos).Magnitude <= blast then
-					EnemyService:Damage(s, stats.Damage or 0, source)
-				end
-			end
-			Remotes.TurretFx:FireAllClients(pos, { pos }, "Mine", obj.Item.Color, blast)
-			PlacementService:Remove(obj, false)
 		end
 	end
 end

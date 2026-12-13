@@ -19,6 +19,7 @@ function DebugController:Start()
 		["Toggle night"] = { "ToggleNight" },
 		["+1K coins"] = { "AddCoins", 1000 },
 		["Luck x1M"] = { "LuckBoost", 1e6 },
+		["Give meta"] = { "GiveMeta" },
 	}
 	for label, args in pairs(actions) do
 		local b = list:WaitForChild("Btn_" .. label)

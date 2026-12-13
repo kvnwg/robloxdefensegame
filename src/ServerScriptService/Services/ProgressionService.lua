@@ -26,6 +26,7 @@ local LuckService = require(script.Parent.LuckService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
 local PlacementService = require(script.Parent.PlacementService)
 local WeaponService = require(script.Parent.WeaponService)
+local AugmentService = require(script.Parent.AugmentService)
 
 local Remotes = RS:WaitForChild("Remotes")
 local RunState = RS:WaitForChild("RunState")
@@ -165,6 +166,7 @@ function ProgressionService:SaveCheckpoint(player, wave: number)
 	d.Checkpoints[worldKey()] = {
 		Wave = wave, Coins = math.floor(st.Coins), Inventory = inv,
 		Placed = PlacementService:Serialize(player), Weapons = WeaponService:Serialize(player),
+		Augments = AugmentService:Serialize(player),
 		SavedAt = os.time(),
 	}
 	DataService:SaveNow(player)
@@ -186,6 +188,7 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 	for _, e in ipairs(cp.Inventory or {}) do RunPlayerService:AddItem(player, table.clone(e)) end
 	PlacementService:Restore(player, cp.Placed or {})
 	WeaponService:Restore(player, cp.Weapons or {})
+	AugmentService:Restore(player, cp.Augments or {})
 	RunPlayerService:Sync(player)
 	lastPaidWave = cp.Wave
 	return cp.Wave

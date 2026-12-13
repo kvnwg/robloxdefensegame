@@ -102,7 +102,7 @@ function RollController:Start()
 	end
 
 	local function canRoll()
-		return num("Coins") >= num("RollCost", 1) and not revealing()
+		return (num("FreeRolls") > 0 or num("Coins") >= num("RollCost", 1)) and not revealing()
 	end
 
 	local function refresh()
@@ -111,7 +111,11 @@ function RollController:Start()
 
 		coinsLabel.Text = "💰 " .. NumberFormat.Short(num("Coins"))
 		luckLabel.Text = "🍀 x" .. NumberFormat.Short(num("Luck", 1))
-		costLabel.Text = "💰 " .. NumberFormat.Short(num("RollCost", 1))
+		if num("FreeRolls") > 0 then
+			costLabel.Text = "FREE (" .. NumberFormat.Commas(num("FreeRolls")) .. ")"
+		else
+			costLabel.Text = "💰 " .. NumberFormat.Short(num("RollCost", 1))
+		end
 		bagCount.Text = NumberFormat.Commas(num("InventoryCount")) .. "/" .. NumberFormat.Commas(num("InventoryMax"))
 
 		local chain = num("LuckChain", 1)
@@ -131,7 +135,7 @@ function RollController:Start()
 		end
 	end
 
-	for _, name in ipairs({ "Coins", "Luck", "LuckChain", "RollCost", "InventoryCount", "InventoryMax", "AutoRollUntil" }) do
+	for _, name in ipairs({ "Coins", "Luck", "LuckChain", "RollCost", "InventoryCount", "InventoryMax", "AutoRollUntil", "FreeRolls" }) do
 		player:GetAttributeChangedSignal(name):Connect(tick)
 	end
 	runState:GetAttributeChangedSignal("State"):Connect(tick)

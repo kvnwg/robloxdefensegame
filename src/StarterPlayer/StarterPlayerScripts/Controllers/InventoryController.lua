@@ -38,9 +38,35 @@ function InventoryController:Start()
 	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 220), MaxSize = Vector2.new(680, 480) }, panel)
 
 	local title = UIKit.label(panel, {
-		Text = "Inventory", Position = UDim2.new(0, 14, 0, 6), Size = UDim2.new(1, -80, 0, 36),
+		Text = "Inventory", Position = UDim2.new(0, 14, 0, 6), Size = UDim2.new(1, -230, 0, 36),
 		TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left, Max = 30,
 	})
+	-- Trait Reroll count (also shows the reroll result for a few seconds)
+	local rerollLabel = UIKit.label(panel, {
+		Name = "Rerolls", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -62, 0, 6), Size = UDim2.new(0, 160, 0, 36),
+		TextColor3 = Color3.fromRGB(200, 150, 255), TextXAlignment = Enum.TextXAlignment.Right, Max = 20,
+	})
+	local rerollToken = 0
+	local function rerollCount()
+		return tonumber(player:GetAttribute("TraitRerolls")) or 0
+	end
+	local function refreshRerolls()
+		rerollToken += 1
+		rerollLabel.TextColor3 = Color3.fromRGB(200, 150, 255)
+		rerollLabel.Text = "\u{1F3B2} Rerolls: " .. NumberFormat.Commas(rerollCount())
+	end
+	local function flashReroll(text, ok)
+		rerollToken += 1
+		local my = rerollToken
+		rerollLabel.TextColor3 = ok and UIKit.Green or UIKit.Red
+		rerollLabel.Text = tostring(text)
+		task.delay(3, function()
+			if my == rerollToken then
+				refreshRerolls()
+			end
+		end)
+	end
+	local rerollBusy = false
 	local close = UIKit.button(panel, {
 		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4),
 		Size = UDim2.new(0, 48, 0, 40), BackgroundColor3 = UIKit.Red, Max = 26,
@@ -220,8 +246,33 @@ function InventoryController:Start()
 			UIKit.corner(card, 10)
 			UIKit.new("UIStroke", { Thickness = 2, Color = tierColor, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
 			UIKit.label(card, {
-				Text = it.Name, TextColor3 = tierColor, Position = UDim2.new(0, 6, 0, 3), Size = UDim2.new(1, -12, 0, 26), Max = 20,
+				Text = it.Name, TextColor3 = tierColor, Position = UDim2.new(0, 6, 0, 3),
+				Size = UDim2.new(1, rerollCount() > 0 and -70 or -12, 0, 26), Max = 20,
 			})
+			if rerollCount() > 0 then
+				local rr = UIKit.button(card, {
+					Name = "Reroll", Text = "\u{1F3B2} Trait", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -28, 0, 3),
+					Size = UDim2.new(0, 56, 0, 24), BackgroundColor3 = Color3.fromRGB(160, 95, 220), Max = 13, ZIndex = 3,
+				})
+				rr.Activated:Connect(function()
+					if rerollBusy then
+						return
+					end
+					rerollBusy = true
+					task.spawn(function()
+						local s, ok, msg, newTrait = pcall(function()
+							return remotes:WaitForChild("MetaRequest"):InvokeServer("RerollTrait", e.Uid)
+						end)
+						rerollBusy = false
+						if s and ok then
+							local tn = UIKit.traitName(newTrait)
+							flashReroll(tn and ("New trait: " .. tn) or tostring(msg or "Trait rerolled"), true)
+						else
+							flashReroll(s and tostring(msg or "Cannot reroll") or "Reroll failed", false)
+						end
+					end)
+				end)
+			end
 			UIKit.label(card, {
 				Text = tostring(it.Rarity) .. " · " .. tostring(it.Category), Position = UDim2.new(0, 6, 0, 29),
 				Size = UDim2.new(1, -12, 0, 16), Max = 13, TextColor3 = Color3.fromRGB(220, 212, 240),
@@ -359,6 +410,14 @@ function InventoryController:Start()
 	for _, name in ipairs({ "InventoryCount", "InventoryMax" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshBottom)
 	end
+	player:GetAttributeChangedSignal("TraitRerolls"):Connect(function()
+		refreshRerolls()
+		dirty = true
+		if gui.Enabled then
+			rebuild()
+		end
+	end)
+	refreshRerolls()
 
 	refreshBottom()
 end

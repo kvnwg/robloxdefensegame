@@ -19,6 +19,7 @@ local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 local DataService = require(script.Parent.DataService)
 local LuckService = require(script.Parent.LuckService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
+local AugmentService = require(script.Parent.AugmentService)
 
 local RunState = RS:WaitForChild("RunState")
 local Remotes = RS:WaitForChild("Remotes")
@@ -112,6 +113,8 @@ function RollService:Roll(player, auto: boolean)
 	local reveal = LuckService:RevealSeconds(player)
 	if os.clock() - s.LastRoll < reveal * 0.95 then return false end
 	local cost = RunPlayerService:RollCost(player)
+	local free = (s.FreeRolls or 0) > 0
+	if free then cost = 0 end
 	if s.Coins < cost then
 		if not auto then notify(player, "Not enough Coins", "error") end
 		return false
@@ -120,7 +123,12 @@ function RollService:Roll(player, auto: boolean)
 		if not auto then notify(player, "Inventory full: sell some items", "error") end
 		return false
 	end
-	RunPlayerService:SpendCoins(player, cost)
+	if free then
+		s.FreeRolls -= 1
+		player:SetAttribute("FreeRolls", s.FreeRolls)
+	else
+		RunPlayerService:SpendCoins(player, cost)
+	end
 	s.LastRoll = os.clock()
 
 	-- D3 Auto Roll
@@ -149,7 +157,7 @@ function RollService:Roll(player, auto: boolean)
 	player:SetAttribute("LuckChain", 1)
 	local pool = ItemCatalog.PoolForWorld(RunState:GetAttribute("WorldOrder") or 1)
 	local item = RollMath.RollItem(pool, luck, rng)
-	local mutation = RollMath.RollMutation(rng)
+	local mutation = RollMath.RollMutation(rng, AugmentService:Mult(player, "MutationChanceMult"))
 	local trait = RollMath.RollTrait(item.Category, rng)
 	local entry = RunPlayerService:AddItem(player, {
 		ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,
@@ -177,6 +185,7 @@ function RollService:Sell(player, uids)
 	local removed = RunPlayerService:RemoveItems(player, clean)
 	local total = 0
 	for _, e in ipairs(removed) do total += e.SellValue end
+	total = math.floor(total * AugmentService:Mult(player, "SellValueMult"))
 	if total > 0 then
 		RunPlayerService:AddCoins(player, total)
 		notify(player, ("Sold %d item%s for %d Coins"):format(#removed, #removed == 1 and "" or "s", total), "success")

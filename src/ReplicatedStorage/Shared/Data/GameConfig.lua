@@ -69,7 +69,26 @@ return {
 
 	LuckySpin = {
 		CooldownSeconds = 24 * 60 * 60,
+		-- Prize wheel slices (in wheel order). Kind: Cash | Potion (PotionId) | TraitRerolls. Weight = pick weight.
+		Prizes = {
+			{ Kind = "Cash", Amount = 250, Weight = 30, Label = "250 Cash" },
+			{ Kind = "TraitRerolls", Amount = 2, Weight = 22, Label = "2 Trait Rerolls" },
+			{ Kind = "Potion", PotionId = "Luck2x", Amount = 1, Weight = 20, Label = "Luck Potion" },
+			{ Kind = "Cash", Amount = 1000, Weight = 14, Label = "1K Cash" },
+			{ Kind = "TraitRerolls", Amount = 5, Weight = 8, Label = "5 Trait Rerolls" },
+			{ Kind = "Potion", PotionId = "Luck2x", Amount = 3, Weight = 4, Label = "3 Luck Potions" },
+			{ Kind = "Cash", Amount = 10000, Weight = 2, Label = "10K Cash" },
+		},
 	},
+
+	-- Potions: Luck2x doubles Luck while active; timers only run while the player is online.
+	Potions = {
+		Luck2x = { Name = "Luck Potion", LuckMult = 2, Seconds = 15 * 60 },
+	},
+
+	-- Augments (Phase 7): offered after every boss wave.
+	AugmentChoices = 3,
+	AugmentPickSeconds = 30, -- a random pick is made for players who don't choose in time
 
 	-- Placing turrets and structures (Phase 4)
 	Placement = {

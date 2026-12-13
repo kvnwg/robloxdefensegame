@@ -56,9 +56,9 @@ function RollMath.RollMultiplier(rng: Random)
 end
 
 -- Mutation for a rolled item (rarest first). Returns the entry or nil.
-function RollMath.RollMutation(rng: Random)
+function RollMath.RollMutation(rng: Random, chanceMult: number?)
 	for _, m in ipairs(Mutations.List) do
-		if RollMath.Chance(1 / m.Chance, rng) then return m end
+		if RollMath.Chance((chanceMult or 1) / m.Chance, rng) then return m end
 	end
 	return nil
 end
