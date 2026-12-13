@@ -253,6 +253,12 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Game over** when every player in the run is dead at the same time (solo: dying ends the run). Then, in order: the Second Wind augment (once per run) revives everyone; a banked Revive (developer product) is used automatically (once per run); otherwise the "You were defeated!" revive offer shows for `Monetization.ReviveOfferSeconds` (respawns are held meanwhile), then GameOver. Revived players come back at the spawn with a ForceField for `Combat.ReviveShieldSeconds`.
 - HUD: the wave card's bar shows your own health (and "N/M alive" in co-op, RunState `PlayersAlive`/`PlayersInRun`); the red screen edge and the heartbeat alarm follow your health.
 
+### D8. Turret roles: different play styles, DPS by rarity (user decision 2026-12-13)
+- Every turret has a `Role` in `Data.Turrets`; `Data.TurretRoles` defines each role's Range, FireRate, Targeting and effect. `ItemCatalog` fills them into the item at load (server, client and UI all read the same numbers).
+- Roles: Gatling (28 studs, 5/s), Blaster (36, 2/s), Archer (52, 1.2/s), Ballista (70, 0.6/s, strongest), Sniper (95, 0.3/s, strongest), Laser (60, 3/s), Beam (26, 4/s, highest DPS), Cannon (40, splash 7), Rocket (58, splash 6), Mortar (75, 0.35/s, splash 11), Tesla (36, lightning chains 3+), Frost (32, splash 6 that slows 45%).
+- **DPS comes from rarity:** DPS = `Balance.BaseDps` (11) × Chance^`Balance.Exponent` (0.45) × role `DpsMult`; damage per shot = DPS / FireRate. Area, chain and slow roles have a lower DpsMult because they hit many enemies. Rarer tiers widen splash (`SplashPerTier`) and add chain jumps (one per `ChainEvery` tiers) without raising DPS.
+- Optional per-item `RangeMult` / `FireRateMult` (DPS kept). Per-item Damage/FireRate/Range/Splash/Chains/Slow/Targeting no longer exist in `Data.Turrets`.
+
 ## Map rules (all worlds)
 
 - **Size:** every world map is **3x the original Phase 2 map in width and length** (9x area): Phase 2 was 400 x 400 studs, so maps are **1200 x 1200 studs**, centered on the origin. Sizes live in `Worlds.MapRules` and each world's `Map.Width` / `Map.Length`.
@@ -337,10 +343,11 @@ StarterGui                      — UI
   - **Index** (`IndexPanel`, `Data.UI.Index`): 4-column grid of lazily built ViewportFrame models that sway/bob out of phase, rarity frames, "1 in N" (toggle to your Luck), silhouettes for missing items, mutation tabs (profile `Index.ItemMutations`), All/Turrets/Structures/Rewards filters, tooltip card; stacks vertically on portrait screens.
   - **Tier VFX** (`TierVfxController`, `Data.Fx.TierVfx`): client-only effects on placed turrets/structures within 200 studs, growing per tier (rim glow → motes → base ring → gold column and orbs → flame, runes, crystals → light pillar and halo → starfield → galaxy disc and planets → rainbow glitch); mutation ring; place flash; barrel glints on Legendary+; gate portals surge at wave start; `LowFx` trims it.
 - No Core (D7): `CoreService`, `workspace.Map.Core` and `CoreHealthBarController` removed. `EnemyService` hunts players (`SetHuntProvider`, `GameConfig.Hunt`; providers with `SkipFlying` are ignored by flyers), `CombatService` owns respawning (`CharacterAutoLoads` off, `SetHold`, `ReviveAll`, `ResetRun`, `HurtAll`, `RefreshMaxHealth`, event `AllDead`; RunState `PlayersAlive`/`PlayersInRun`), `RunManager` turns AllDead into Second Wind → banked/bought revive → GameOver (Announce `SecondWind`). Data: `Worlds.<w>.PlayerHealthMult` replaces `CoreHealth`; Combat `BossDamageTakenMult`, `MaxDamageReduction`, `ReachHeight`, `ReviveShieldSeconds`; `Fx.PlayerHit`/`Fx.LowHealth` (Core cracks gone); `Audio` `PlayerHurt`, `LowHealthAlarm`/`LowHealthAlarmAt`. DEBUG: Hurt me 25% / Kill me (`HurtPlayers`).
+- Art direction: Grasslands arena (hand-crafted, `docs/design-review/grasslands-arena/`): asset kit `ServerStorage.ArtKit.Grasslands` (44 models built by `MapTools.ArtKit.Grasslands`: oak/pine/birch/blossom trees, bushes, faceted rocks, cliff, mountain, fence, low wall, planter, lantern post, gate pillar, ground details, props, cottages, windmill, ruined tower; PrimaryPart at the ground centre, `Kit` attribute) and hand-placement helper `MapTools.ArtKit.Place` (lane-relative placement, lane and flat-radius clearance, fence settling; its route data `ServerStorage._ArtRoutes` was deleted after capture, so recompute routes before using it again). `workspace.Map.Decor` = kit clones only (~10.7K parts, vignette Models inside `Cell_x_z`): base rim, gate pillars, N farm road (farmstead, windmill hill, flower field), E forest road (rest stop, birch grove, ridge, dell), S meadow road (orchard, thatched cottage, pond), W ruins road (watchtower hill, campsite, pine wood), near tree line + far snow-capped mountain ring. Lanterns every ~38 studs along the roads (warm, no shadows). `LightingService` applies per-world `TerrainColors`; Grasslands `Lighting`/`Night` retuned (Haze 0.9). `Terrain.GrassLength` 0.45. Stored with `WorldMapCapture.Capture("Grasslands")`.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
-- Item stat scaling ≈ 10 × N^0.45 damage. Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
+- Turret DPS = 11 × N^0.45 × role DpsMult (D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
 ### Notes
 - DataStores only work once the place is **published** and **Game Settings > Security > Enable Studio Access to API Services** is on. Until then DataService uses in-memory saves (warning in Output) and data resets each playtest. Session locking can only be truly tested on a published place.
@@ -407,6 +414,19 @@ The user sent a phone recording of a popular roll game and asked to match its fe
 - [x] **Upgrades:** full-screen pannable hex tree (one hex per level, branches from Start, bought / buyable / ? states).
 - [x] **Index:** 4-column grid of animated 3D items with rarity borders and "1 in N", mutation tabs, filters, tooltip card.
 - [x] **Turret tier VFX:** particles, auras and light that grow with rarity on placed turrets and structures; extra eye candy.
+
+## Art direction pass (requested 2026-12-13)
+
+Hand-crafted world art to `docs/art-direction.md` and the Design quality bar: an asset kit per world, composed vignettes per lane, edge framing, lighting day + night, phone check, review screenshots in `docs/design-review/<world>-arena/`.
+
+- [x] World 1: Grasslands
+- [ ] World 2: Desert
+- [ ] World 3: Snow
+- [ ] World 4: Swamp
+- [ ] World 5: Volcano
+- [ ] World 6: Ocean islands
+- [ ] World 7: Haunted forest
+- [ ] World 8: Sky realm
 
 ## Phase 20: QA report (2026-12-13)
 
@@ -656,3 +676,18 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 6. SHOP > TEST **Revive**, restart, **Kill me**: you are revived at once with a ForceField ("REVIVED" banner). **Kill me** again: game over (one revive per run).
 7. With the Second Wind augment (pick it after a boss wave), dying once revives everyone ("SECOND WIND!" banner).
 8. Co-op (2 players): the bar shows "N/2 alive"; a dead player respawns after 5 s; the run ends only when both are dead at the same time.
+
+### Turret roles (D8)
+1. Press Play, start a run, DEBUG > +1K coins, roll a few turrets. Bag cards show the role ("Common · Cannon", "Rare · Tesla").
+2. Place a Gatling (e.g. Rivet Gun), a Sniper/Ballista and a Cannon. Tap each: the card header says "RARE GATLING" etc.; ranges differ (Gatling ring small, Sniper ring huge), fire rates differ (Gatling sprays, Sniper fires every ~3 s at the toughest enemy).
+3. Cannon/Rocket/Mortar shots hit groups (splash ring); Tesla lightning jumps between enemies (chains in its card); Frost slows everything in its splash.
+4. INDEX: tap an owned turret: the tooltip shows its role and blurb, damage, fire rate, range, splash/chains/slow.
+5. Command bar: `local C=require(game.ReplicatedStorage.Shared:Clone().Util.ItemCatalog) local a,b=C.Get("PebbleShooter"),C.Get("RivetGun") print(a.Stats.Damage*a.Stats.FireRate, b.Stats.Damage*b.Stats.FireRate)`: DPS grows with rarity, not with role.
+
+### Art direction: Grasslands
+1. Set Lighting > Technology = Future. Press Play and start a Grasslands run (`RunRequest("StartSolo",{World=1})` or a pad).
+2. From the plaza, each road has its own look: North a farm road (farmstead, windmill on the hill, flower field), East a forest road (birch grove, rest stop with a campfire), South a meadow road (blossom orchard, thatched cottage, a pond with reeds south-east), West a ruins road (watchtower on the north-west hill, campsite, pine wood). Stone gate pillars with lanterns mark each road at the plaza edge.
+3. Roads stay clear (nothing collidable on them); lanterns line both sides; the edge of the map is a tree line, then rock mountains, then snow-capped peaks.
+4. DEBUG > **Toggle night**: warm lantern pools along the roads, blue moonlit surroundings.
+5. Enemies from all 4 gates walk in along the roads to the centre.
+6. Test > Device > a phone: the ground and enemies are visible above the grass.

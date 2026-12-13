@@ -23,11 +23,12 @@ ReplicatedStorage/Shared/Data/RunUpgrades.lua 1524 4144026857
 ReplicatedStorage/Shared/Data/Structures.lua 28858 2595846545
 ReplicatedStorage/Shared/Data/Titles.lua 4721 3383317724
 ReplicatedStorage/Shared/Data/Traits.lua 3192 1802473996
-ReplicatedStorage/Shared/Data/Turrets.lua 32328 316821387
+ReplicatedStorage/Shared/Data/TurretRoles.lua 3144 493924650
+ReplicatedStorage/Shared/Data/Turrets.lua 26671 1666517847
 ReplicatedStorage/Shared/Data/UI.lua 12698 3669951087
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 12581 3653820419
-ReplicatedStorage/Shared/Data/Worlds.lua 23390 1517507027
-ReplicatedStorage/Shared/Util/ItemCatalog.lua 1343 507430700
+ReplicatedStorage/Shared/Data/Worlds.lua 23863 1537332907
+ReplicatedStorage/Shared/Util/ItemCatalog.lua 2810 3187320692
 ReplicatedStorage/Shared/Util/ItemModels.lua 52886 190484090
 ReplicatedStorage/Shared/Util/ItemStats.lua 1178 2206305969
 ReplicatedStorage/Shared/Util/NumberFormat.lua 2439 2090854624
@@ -43,7 +44,7 @@ ServerScriptService/Services/DayNightService.lua 2964 1460005786
 ServerScriptService/Services/EnemyModels.lua 45506 3485971885
 ServerScriptService/Services/EnemyService.lua 18388 3358164611
 ServerScriptService/Services/LeaderboardService.lua 7141 3468041514
-ServerScriptService/Services/LightingService.lua 6373 2840864045
+ServerScriptService/Services/LightingService.lua 7314 2282706945
 ServerScriptService/Services/LobbyService.lua 1284 2114499827
 ServerScriptService/Services/LuckService.lua 4833 2206364203
 ServerScriptService/Services/MapService.lua 2179 4170965820
@@ -76,9 +77,10 @@ ServerScriptService/Services/RunPlayerService.lua 7571 2242845325
 ServerScriptService/Services/RunUpgradeService.lua 2728 3960181977
 ServerScriptService/Services/ShelterService.lua 1828 168716478
 ServerScriptService/Services/Stats.lua 1046 1853579249
-ServerScriptService/Services/TurretService.lua 8815 2467708293
+ServerScriptService/Services/TurretService.lua 9008 2311487269
 ServerScriptService/Services/WeatherService.lua 3549 3597113077
-ServerStorage/MapTools/ArtKit/Grasslands.lua 35785 1318061417
+ServerStorage/MapTools/ArtKit/Grasslands.lua 37121 2945155787
+ServerStorage/MapTools/ArtKit/Place.lua 6202 3987764219
 ServerStorage/MapTools/ExportScripts.lua 1627 3717203108
 ServerStorage/MapTools/GrasslandsDecor.lua 9144 3524897297
 ServerStorage/MapTools/GrasslandsProps.lua 14595 3158989990
@@ -115,8 +117,8 @@ StarterPlayer/StarterPlayerScripts/Controllers/FxController.lua 19543 1479655675
 StarterPlayer/StarterPlayerScripts/Controllers/GameOverController.lua 4672 873663646
 StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 32948 1648102354
 StarterPlayer/StarterPlayerScripts/Controllers/HitStopController.lua 12216 2656119207
-StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 33306 2827035452
-StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 13029 3319307870
+StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 33595 3237444328
+StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 13045 2747180028
 StarterPlayer/StarterPlayerScripts/Controllers/LeaderboardController.lua 5383 2333453253
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyCard.lua 6196 3866805806
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyController.lua 2678 288319899
@@ -140,7 +142,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 11910 1693556653
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthStatsPanel.lua 9686 3030240935
 StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 79045 2160633546
 StarterPlayer/StarterPlayerScripts/Controllers/RollController.lua 17229 2816598088
-StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 16634 617893274
+StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 16666 106322252
 StarterPlayer/StarterPlayerScripts/Controllers/SettingsPanel.lua 14638 1364978981
 StarterPlayer/StarterPlayerScripts/Controllers/ShopPanel.lua 6049 3704576917
 StarterPlayer/StarterPlayerScripts/Controllers/SpinPanel.lua 6460 2546642416

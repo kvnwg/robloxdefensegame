@@ -43,7 +43,24 @@ local NEUTRAL = {
 }
 
 -- keys of a Lighting table that are not Lighting properties
-local SKIP = { Night = true, DayClock = true, ClockTime = true }
+local SKIP = { Night = true, DayClock = true, ClockTime = true, TerrainColors = true }
+
+-- Terrain material colours: Lighting.TerrainColors = { Grass = Color3, ... } per world; materials a world
+-- doesn't list go back to these Roblox defaults (so one world's colours never leak into another).
+local TERRAIN_DEFAULTS = {
+	Grass = Color3.fromRGB(111, 126, 62), LeafyGrass = Color3.fromRGB(106, 134, 64), Ground = Color3.fromRGB(140, 130, 104),
+	Mud = Color3.fromRGB(121, 112, 98), Rock = Color3.fromRGB(99, 100, 102), Slate = Color3.fromRGB(88, 89, 86),
+}
+local function applyTerrainColors(colors)
+	local terrain = workspace:FindFirstChildOfClass("Terrain")
+	if not terrain then return end
+	for mat, def in pairs(TERRAIN_DEFAULTS) do
+		terrain:SetMaterialColor(Enum.Material[mat], (colors and colors[mat]) or def)
+	end
+	for mat, col in pairs(colors or {}) do
+		if not TERRAIN_DEFAULTS[mat] then terrain:SetMaterialColor(Enum.Material[mat], col) end
+	end
+end
 
 local function effect(key)
 	local def = EFFECTS[key]
@@ -120,6 +137,7 @@ end
 function LightingService:ApplyWorld(world, storedCfg)
 	cancelTweens()
 	local look = world and world.Lighting
+	applyTerrainColors(look and look.TerrainColors)
 	if look then
 		applyLook(look)
 		Lighting.ClockTime = look.ClockTime or 14

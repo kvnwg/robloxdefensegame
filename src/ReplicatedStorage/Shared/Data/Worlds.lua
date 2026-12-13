@@ -64,27 +64,27 @@ Worlds.List = {
 			CoopShopStyle = "Grasslands",          -- ServerStorage.CoopShops.<style>
 		},
 		CoopPreset = { Luck = 3, DieId = "Stone", UpgradeLevels = { Luck = 2, Money = 2, RollSpeed = 1, Storage = 2, StartingCoins = 2 } },
-		-- Bright, saturated, cartoony: warm golden sun, rich greens, soft blue sky, gentle haze.
-		-- Technology note: needs Lighting.Technology = Future (set by hand in Properties; scripts can't write it).
+		-- Art direction: Grasslands (docs/art-direction.md). Day: bright storybook meadow, warm sun, soft blue haze.
+		-- Night: blue moonlight, warm lantern pools carry the scene. Needs Lighting.Technology = Future (set by hand).
 		Lighting = {
 			ClockTime = 14.5,                     -- used when the day/night cycle isn't running (lobby, Edit)
 			DayClock = { 7.2, 17.4 },             -- ClockTime from morning to dusk during the run's day
-			GeographicLatitude = 28,
-			Brightness = 2.8,
-			ExposureCompensation = 0,
-			Ambient = Color3.fromRGB(118, 112, 128),
-			OutdoorAmbient = Color3.fromRGB(150, 140, 125),
-			ColorShift_Top = Color3.fromRGB(255, 234, 190),   -- warm golden sunlight
-			ColorShift_Bottom = Color3.fromRGB(0, 0, 0),
-			EnvironmentDiffuseScale = 0.55,
-			EnvironmentSpecularScale = 0.35,
+			GeographicLatitude = 32,
+			Brightness = 2.3,
+			ExposureCompensation = -0.05,
+			Ambient = Color3.fromRGB(104, 100, 116),
+			OutdoorAmbient = Color3.fromRGB(132, 126, 120),
+			ColorShift_Top = Color3.fromRGB(255, 230, 186),   -- warm golden sunlight
+			ColorShift_Bottom = Color3.fromRGB(40, 48, 70),
+			EnvironmentDiffuseScale = 0.45,
+			EnvironmentSpecularScale = 0.3,
 			GlobalShadows = true,
-			ShadowSoftness = 0.3,
+			ShadowSoftness = 0.25,
 			FogEnd = 100000,
-			FogColor = Color3.fromRGB(200, 225, 255),
+			FogColor = Color3.fromRGB(205, 228, 255),
 			Atmosphere = {
-				Density = 0.26, Offset = 0.2, Haze = 0.6, Glare = 0.2,
-				Color = Color3.fromRGB(205, 228, 255), Decay = Color3.fromRGB(110, 160, 220),
+				Density = 0.32, Offset = 0.1, Haze = 0.9, Glare = 0.15,
+				Color = Color3.fromRGB(205, 228, 255), Decay = Color3.fromRGB(150, 186, 230),
 			},
 			Sky = {
 				-- "Cartoon Skybox" by Ribbedshark, Creator Store model 9352074733 (puffy cartoon clouds)
@@ -92,24 +92,31 @@ Worlds.List = {
 				SkyboxLf = "rbxassetid://5333954202", SkyboxRt = "rbxassetid://5333954202",
 				SkyboxUp = "rbxassetid://5333943668", SkyboxDn = "rbxassetid://5333944933",
 				SunTextureId = "rbxassetid://6196665106", MoonTextureId = "rbxassetid://6444320592",
-				SunAngularSize = 16, MoonAngularSize = 12, StarCount = 3000, CelestialBodiesShown = true,
+				SunAngularSize = 16, MoonAngularSize = 14, StarCount = 3000, CelestialBodiesShown = true,
 			},
-			Bloom = { Enabled = true, Intensity = 0.4, Size = 26, Threshold = 2.1 },
-			ColorCorrection = { Enabled = true, Saturation = 0.28, Contrast = 0.1, Brightness = 0.02, TintColor = Color3.fromRGB(255, 249, 238) },
-			SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.55 },
-			-- far blur only: everything closer than FocusDistance + InFocusRadius (650 studs) stays sharp
-			DepthOfField = { Enabled = true, FarIntensity = 0.12, NearIntensity = 0, FocusDistance = 200, InFocusRadius = 450 },
+			Bloom = { Enabled = true, Intensity = 0.45, Size = 24, Threshold = 1.9 },
+			ColorCorrection = { Enabled = true, Saturation = 0.22, Contrast = 0.14, Brightness = 0, TintColor = Color3.fromRGB(255, 248, 236) },
+			SunRays = { Enabled = true, Intensity = 0.04, Spread = 0.5 },
+			-- far blur only: everything closer than FocusDistance + InFocusRadius (600 studs) stays sharp
+			DepthOfField = { Enabled = true, FarIntensity = 0.15, NearIntensity = 0, FocusDistance = 200, InFocusRadius = 400 },
+			-- terrain colours in the Grasslands palette (LightingService resets them for other worlds)
+			TerrainColors = {
+				Grass = Color3.fromRGB(96, 164, 84), LeafyGrass = Color3.fromRGB(80, 148, 82),
+				Ground = Color3.fromRGB(178, 146, 104), Mud = Color3.fromRGB(122, 98, 76),
+				Rock = Color3.fromRGB(128, 124, 136), Slate = Color3.fromRGB(116, 112, 124),
+			},
 			Night = {
 				ClockTime = 0,                    -- used when the cycle isn't running
-				Brightness = 2,
-				ExposureCompensation = 0.6,
-				Ambient = Color3.fromRGB(92, 102, 150),
-				OutdoorAmbient = Color3.fromRGB(122, 138, 192),
-				ColorShift_Top = Color3.fromRGB(150, 170, 230),
-				EnvironmentDiffuseScale = 0.35,
-				Atmosphere = { Density = 0.27, Haze = 0.2, Glare = 0, Color = Color3.fromRGB(52, 66, 115), Decay = Color3.fromRGB(32, 40, 82) },
-				Bloom = { Intensity = 0.8, Threshold = 1.5 },
-				ColorCorrection = { Saturation = 0.16, Contrast = 0.1, Brightness = 0.05, TintColor = Color3.fromRGB(205, 218, 255) },
+				Brightness = 1.2,
+				ExposureCompensation = 0.25,
+				Ambient = Color3.fromRGB(60, 74, 130),          -- #3C4A82
+				OutdoorAmbient = Color3.fromRGB(86, 102, 164),
+				ColorShift_Top = Color3.fromRGB(140, 160, 230),
+				ColorShift_Bottom = Color3.fromRGB(20, 24, 50),
+				EnvironmentDiffuseScale = 0.3,
+				Atmosphere = { Density = 0.36, Haze = 1, Glare = 0, Color = Color3.fromRGB(52, 66, 122), Decay = Color3.fromRGB(30, 36, 76) },
+				Bloom = { Intensity = 0.9, Threshold = 1.4, Size = 28 },
+				ColorCorrection = { Saturation = 0.1, Contrast = 0.16, Brightness = 0, TintColor = Color3.fromRGB(206, 216, 255) },
 				SunRays = { Intensity = 0 },
 			},
 		},
