@@ -78,7 +78,7 @@ ServerScriptService/Services/ShelterService.lua 1828 168716478
 ServerScriptService/Services/Stats.lua 1046 1853579249
 ServerScriptService/Services/TurretService.lua 8815 2467708293
 ServerScriptService/Services/WeatherService.lua 3549 3597113077
-ServerStorage/MapTools/ArtKit/Grasslands.lua 22543 3033150586
+ServerStorage/MapTools/ArtKit/Grasslands.lua 35785 1318061417
 ServerStorage/MapTools/ExportScripts.lua 1627 3717203108
 ServerStorage/MapTools/GrasslandsDecor.lua 9144 3524897297
 ServerStorage/MapTools/GrasslandsProps.lua 14595 3158989990
@@ -90,7 +90,7 @@ ServerStorage/MapTools/LobbyPremium/Kit.lua 2486 2195727021
 ServerStorage/MapTools/LobbyPremium/Lamps.lua 4341 4010212825
 ServerStorage/MapTools/LobbyPremium/Nature.lua 9903 826235357
 ServerStorage/MapTools/LobbyPremium/Portals.lua 17333 3241411654
-ServerStorage/MapTools/LobbyPremium/Vignettes.lua 9644 3325157662
+ServerStorage/MapTools/LobbyPremium/Vignettes.lua 16312 1397827929
 ServerStorage/MapTools/TerrainGenerator.lua 5985 2531346369
 ServerStorage/MapTools/WorldMapCapture.lua 2788 555722049
 StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
