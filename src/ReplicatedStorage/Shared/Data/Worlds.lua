@@ -25,6 +25,8 @@ Worlds.List = {
 			HealthGrowthPerWave = 1.108, -- 1.108^99 ~ 2.5e4 -> wave-100 regular enemies ~1e6 HP
 			SpawnInterval = 1.2, BreakSeconds = 15,
 			BossEvery = 10, BossHealthMult = 10,
+			DamageGrowthPerWave = 1.025, -- enemy damage to Core/structures x1.025 per wave (~11x by wave 100)
+			MaxWaveSeconds = 90,         -- next wave starts anyway after this long
 		},
 		Roster = {
 			{ EnemyId = "ThistleWalker", FirstWave = 1,  Weight = 10 },

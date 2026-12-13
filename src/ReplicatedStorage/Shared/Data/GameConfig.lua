@@ -24,6 +24,8 @@ return {
 		WavesToClear = 100,
 		CheckpointEvery = 25, -- solo only
 		BaseInventorySlots = 30,
+		FirstWaveDelay = 10,          -- seconds before wave 1
+		AutoStartOutsideStudio = true, -- until the lobby exists (Phase 8), live servers start a run on first join
 	},
 
 	-- Cash payout = floor(PerWave * waves * WorldMultiplier ^ (world - 1)), for waves since the last payout.

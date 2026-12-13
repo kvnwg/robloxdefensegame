@@ -233,6 +233,10 @@ StarterGui                      — UI
 - `ReplicatedStorage.Shared.Util`: `NumberFormat` (Short / Commas / Odds / Multiplier; K…Sp, Oc/No/De, then scientific), `ItemCatalog` (merges item modules, adds Rarity from Chance, `PoolForWorld(n)` rarest first).
 - `ReplicatedStorage.Shared.Data`: `Rarities`, `GameConfig` (difficulty 0.75, roll cost, selling, Cash payout, reveal thresholds, run/rebirth/spin numbers), `Turrets`, `Structures`, `Weapons` (10 each, one World=1 exclusive each), `Mutations`, `Traits` (15), `Dice` (25, Wooden 1x → Infinity 1e18), `UpgradeTree`, `Augments` (16), `RollMultipliers`, `RunUpgrades`, `Enemies` (Grasslands roster + 3 bosses), `Worlds` (8; only Grasslands enabled).
 - `ServerScriptService.Main` (bootstraps services in order), `Services.DataService` (session-locked profiles, key `User_<UserId>`, retries, 60 s autosave, BindToClose), `Services.ProfileTemplate`.
+- Phase 2: `Workspace.Map` (Ground, Core with `Hitbox` PrimaryPart at origin, Plaza, `EnemySpawns` Spawn1–4 ~160 studs out, Gates, PlayerSpawn, Decor, Boundary; ~1150 parts). `Workspace.Enemies` holds live enemies. Shared `Util.WaveMath` (count/health/damage/boss/pick formulas). Services: `CoreService`, `EnemyModels` (procedural low-poly enemies + health bar), `EnemyService` (cached PathfindingService route per spawn, anchored models moved with BulkMoveTo, attack Core; `InvalidatePaths()` for Phase 4), `DayNightService`, `RunManager` (Idle → Intermission ↔ Wave → GameOver/Cleared; boss every 10; Studio debug commands).
+- Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, CoreHealth/Max, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, DamageCore f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared).
+- UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
+- Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
 - Item stat scaling ≈ 10 × N^0.45 damage. Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
 ### Notes
@@ -243,7 +247,7 @@ StarterGui                      — UI
 
 - [x] Setup: Studio folder structure created
 - [x] Phase 1: Foundation (number formatting, all data modules with starter content, DataStore player profile)
-- [ ] Phase 2: World 1 map and combat basics (Grasslands map, Core, pathfinding enemy, waves, boss every 10 waves, base health, game over)
+- [x] Phase 2: World 1 map and combat basics (Grasslands map, Core, pathfinding enemy, waves, boss every 10 waves, base health, game over)
 - [ ] Phase 3: Rolling (Coins, roll formula D1, multiplier chain D2, inventory, luck-scaled reveal, Auto Roll pity D3, selling)
 - [ ] Phase 4: Turrets and structures (placing turrets with one-per-type rule D4, attracting walls, snapping fortress rooms, room-mounted turrets)
 - [ ] Phase 5: Weapons (melee and ranged, player health, respawning)

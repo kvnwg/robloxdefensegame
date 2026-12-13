@@ -1,0 +1,39 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local DebugController = {}
+
+function DebugController:Start()
+	local runState = ReplicatedStorage:WaitForChild("RunState")
+	local request = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("DebugRequest")
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("DebugPanel")
+	local toggle = gui:WaitForChild("ToggleButton")
+	local list = gui:WaitForChild("Buttons")
+
+	local actions = {
+		["Kill all"] = { "KillAll" },
+		["+1 wave"] = { "SkipWaves", 1 },
+		["+5 waves"] = { "SkipWaves", 5 },
+		["Next boss"] = { "SkipToBoss" },
+		["Core -25%"] = { "DamageCore", 0.25 },
+		["Toggle night"] = { "ToggleNight" },
+	}
+	for label, args in pairs(actions) do
+		local b = list:WaitForChild("Btn_" .. label)
+		b.Activated:Connect(function()
+			request:FireServer(table.unpack(args))
+		end)
+	end
+
+	toggle.Activated:Connect(function()
+		list.Visible = not list.Visible
+	end)
+
+	local function refresh()
+		gui.Enabled = runState:GetAttribute("IsStudio") == true
+	end
+	runState:GetAttributeChangedSignal("IsStudio"):Connect(refresh)
+	refresh()
+end
+
+return DebugController
