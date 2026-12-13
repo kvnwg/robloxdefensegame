@@ -35,38 +35,52 @@ function RollController:Start()
 		VerticalAlignment = Enum.VerticalAlignment.Bottom,
 	}, bar)
 
-	-- Row 1: coins + luck
-	local stats = UIKit.panel(bar, { Name = "Stats", Size = UDim2.new(1, 0, 0, 34), LayoutOrder = 1 })
-	local coinsLabel = UIKit.label(stats, {
-		Name = "Coins", Position = UDim2.new(0, 8, 0, 3), Size = UDim2.new(0.5, -12, 1, -6),
-		TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left, Max = 22,
-	})
-	local luckLabel = UIKit.label(stats, {
-		Name = "Luck", Position = UDim2.new(0.5, 4, 0, 3), Size = UDim2.new(0.5, -12, 1, -6),
-		TextColor3 = UIKit.Green, TextXAlignment = Enum.TextXAlignment.Right, Max = 22,
-	})
+	-- Row 1: coins + luck chips
+	local stats = UIKit.new("Frame", { Name = "Stats", Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 1, BackgroundTransparency = 1 }, bar)
+	local coinChip, coinsLabel = UIKit.chip(stats, "Coin", {
+		Name = "Coins", Size = UDim2.new(0.5, -3, 1, 0), BackgroundColor3 = UIKit.Panel, BackgroundTransparency = 0,
+	}, UIKit.Yellow)
+	local luckChip, luckLabel = UIKit.chip(stats, "Luck", {
+		Name = "Luck", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.5, -3, 1, 0),
+		BackgroundColor3 = UIKit.Panel, BackgroundTransparency = 0,
+	}, UIKit.Green)
+	UIKit.tooltip(coinChip, "Coins: earned from kills and waves this run. Spend them on rolls. Reset every run.")
+	UIKit.tooltip(luckChip, function()
+		local chain = num("LuckChain", 1)
+		return "Total Luck: dice x upgrades x rebirths x Index x potions."
+			.. (chain > 1 and (" Chain x" .. NumberFormat.Short(chain) .. " applies to your next roll.") or "")
+	end)
 
 	-- Row 2: chain badge
 	local badge = UIKit.new("Frame", {
-		Name = "ChainBadge", Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 2,
-		BackgroundColor3 = Color3.fromRGB(90, 60, 10), Visible = false,
+		Name = "ChainBadge", Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 2,
+		BackgroundColor3 = Color3.fromRGB(120, 64, 12), Visible = false,
 	}, bar)
 	UIKit.corner(badge, 10)
 	local badgeStroke = UIKit.stroke(badge, 3, UIKit.Yellow)
+	UIKit.gradient(badge, Color3.fromRGB(170, 140, 120))
+	local chainIcon = UIKit.icon(badge, "Chain", {
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(28, 28),
+	})
 	local badgeText = UIKit.label(badge, {
-		Size = UDim2.new(1, -10, 1, -4), Position = UDim2.new(0, 5, 0, 2),
+		Size = UDim2.new(1, -44, 1, -4), Position = UDim2.new(0, 36, 0, 2),
 		TextColor3 = UIKit.Yellow, Max = 20,
 	})
+	UIKit.tooltip(badge, "Luck chain: multipliers stack and apply to your next roll. Landing an item resets it.")
 
 	-- Row 3: auto roll indicator
 	local auto = UIKit.new("Frame", {
-		Name = "AutoBar", Size = UDim2.new(1, 0, 0, 26), LayoutOrder = 3,
-		BackgroundColor3 = Color3.fromRGB(40, 90, 70), Visible = false,
+		Name = "AutoBar", Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 3,
+		BackgroundColor3 = Color3.fromRGB(34, 120, 88), Visible = false,
 	}, bar)
 	UIKit.corner(auto, 10)
 	UIKit.stroke(auto, 3)
+	UIKit.gradient(auto, Color3.fromRGB(170, 175, 185))
+	UIKit.icon(auto, "Auto", {
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(26, 26),
+	})
 	local autoText = UIKit.label(auto, {
-		Size = UDim2.new(1, -10, 1, -4), Position = UDim2.new(0, 5, 0, 2), Max = 18,
+		Size = UDim2.new(1, -44, 1, -4), Position = UDim2.new(0, 34, 0, 2), Max = 18,
 	})
 
 	-- Row 4: roll / bag / build / odds
@@ -75,35 +89,37 @@ function RollController:Start()
 	}, bar)
 	local rollBtn = UIKit.button(main, {
 		Name = "RollButton", Size = UDim2.new(0.4, 0, 1, 0), Position = UDim2.new(0, 0, 0, 0),
+		Tooltip = "Roll for a random turret, structure or weapon (or a Luck multiplier)",
+	})
+	UIKit.icon(rollBtn, "Roll", {
+		Name = "RollIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0),
+		Size = UDim2.new(0.72, 0, 0.72, 0), SizeConstraint = Enum.SizeConstraint.RelativeYY,
 	})
 	UIKit.label(rollBtn, {
-		Name = "Title", Text = "ROLL", Position = UDim2.new(0, 6, 0, 3), Size = UDim2.new(1, -12, 0.58, 0), Max = 34,
+		Name = "Title", Text = "ROLL", Position = UDim2.new(0.3, 0, 0, 3), Size = UDim2.new(0.7, -6, 0.58, 0), Max = 34,
 	})
 	local costLabel = UIKit.label(rollBtn, {
-		Name = "Cost", Position = UDim2.new(0, 6, 0.6, 0), Size = UDim2.new(1, -12, 0.34, 0), Max = 20,
+		Name = "Cost", Position = UDim2.new(0.3, 0, 0.6, 0), Size = UDim2.new(0.7, -6, 0.34, 0), Max = 20,
 	})
 
-	local bagBtn = UIKit.button(main, {
+	local bagBtn, bagCount = UIKit.tile(main, {
 		Name = "BagButton", Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.42, 0, 0, 0),
-		BackgroundColor3 = Color3.fromRGB(95, 140, 235),
+		BackgroundColor3 = UIKit.Blue, Icon = "Bag", Label = "0/0",
+		Tooltip = "Bag: your rolled items. Sell, place or equip them.",
 	})
-	UIKit.label(bagBtn, { Text = "🎒", Position = UDim2.new(0, 4, 0, 3), Size = UDim2.new(1, -8, 0.5, 0), Max = 26 })
-	local bagCount = UIKit.label(bagBtn, { Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.new(1, -8, 0.42, 0), Max = 16 })
 
-	local oddsBtn = UIKit.button(main, {
+	local oddsBtn = UIKit.tile(main, {
 		Name = "OddsButton", Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.82, 0, 0, 0),
-		BackgroundColor3 = Color3.fromRGB(170, 110, 235),
+		BackgroundColor3 = UIKit.Purple, Icon = "Odds", Label = "ODDS",
+		Tooltip = "Odds: every item's chance at your current Luck",
 	})
-	UIKit.label(oddsBtn, { Text = "🎲", Position = UDim2.new(0, 4, 0, 3), Size = UDim2.new(1, -8, 0.5, 0), Max = 26 })
-	UIKit.label(oddsBtn, { Text = "Odds", Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.new(1, -8, 0.42, 0), Max = 16 })
 
 	-- BUILD: opens the build tray (BuildController; hotkey B)
-	local buildBtn = UIKit.button(main, {
+	local buildBtn = UIKit.tile(main, {
 		Name = "BuildButton", Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.62, 0, 0, 0),
-		BackgroundColor3 = Color3.fromRGB(235, 160, 70),
+		BackgroundColor3 = UIKit.Orange, Icon = "Build", Label = "BUILD",
+		Tooltip = "Build: place turrets and structures from your bag (B)",
 	})
-	UIKit.label(buildBtn, { Text = "🔨", Position = UDim2.new(0, 4, 0, 3), Size = UDim2.new(1, -8, 0.5, 0), Max = 26 })
-	UIKit.label(buildBtn, { Text = "Build", Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.new(1, -8, 0.42, 0), Max = 16 })
 	buildBtn.Activated:Connect(function()
 		require(script.Parent.BuildController).ToggleTray()
 	end)
@@ -122,18 +138,19 @@ function RollController:Start()
 		-- controllers pin to the bar (UPGRADES, AUTO) follow bar.Visible.
 		bar.Visible = (state == "Intermission" or state == "Wave") and runState:GetAttribute("Mode") ~= "Lobby" and gui.Enabled
 
-		coinsLabel.Text = "💰 " .. NumberFormat.Short(num("Coins"))
-		luckLabel.Text = "🍀 x" .. NumberFormat.Short(num("Luck", 1))
+		coinsLabel.Text = NumberFormat.Short(num("Coins"))
+		luckLabel.Text = "x" .. NumberFormat.Short(num("Luck", 1))
 		if num("FreeRolls") > 0 then
 			costLabel.Text = "FREE (" .. NumberFormat.Commas(num("FreeRolls")) .. ")"
 		else
-			costLabel.Text = "💰 " .. NumberFormat.Short(num("RollCost", 1))
+			costLabel.Text = NumberFormat.Short(num("RollCost", 1)) .. " Coins"
 		end
 		bagCount.Text = NumberFormat.Commas(num("InventoryCount")) .. "/" .. NumberFormat.Commas(num("InventoryMax"))
 
 		local chain = num("LuckChain", 1)
 		badge.Visible = chain > 1
-		badgeText.Text = "🔥 Chain x" .. NumberFormat.Short(chain) .. " → next roll"
+		badgeText.Text = "CHAIN x" .. NumberFormat.Short(chain) .. "  next roll"
+		chainIcon.Image = UIKit.iconImage(chain >= 100 and "ChainHot" or "Chain")
 
 		local ok = canRoll()
 		rollBtn.BackgroundColor3 = ok and UIKit.Green or UIKit.Grey
@@ -158,7 +175,11 @@ function RollController:Start()
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
-		badgeStroke.Transparency = 0.15 + 0.35 * (0.5 + 0.5 * math.sin(os.clock() * 6))
+		if badge.Visible then
+			local p = 0.5 + 0.5 * math.sin(os.clock() * 6)
+			badgeStroke.Transparency = 0.15 + 0.35 * p
+			chainIcon.Rotation = 8 * math.sin(os.clock() * 9)
+		end
 		if acc >= 0.2 then
 			acc = 0
 			tick()

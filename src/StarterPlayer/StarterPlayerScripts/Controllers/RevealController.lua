@@ -7,8 +7,149 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
 local UIKit = require(script.Parent.UIKit)
 local AudioController = require(script.Parent.AudioController)
+local CameraShake = require(script.Parent.CameraShakeController)
+local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
+local Fx = require(ReplicatedStorage.Shared.Data.Fx)
 
 local RevealController = {}
+
+-- Rarity-colored effects behind a reveal card: glow rings, radial burst rays and sparkles,
+-- stronger for rarer tiers (strength = (tier Order - 1) / 9) and for bigger reveal modes.
+--   tierId: Data.Rarities Id; scene: GuiObject to draw into (cleared with the reveal);
+--   center: UDim2; opts = { Scale = number, Mode = "pop" | "glow" | "cutscene", AddAnim = fn(t) -> () }
+-- Everything is drawn at ZIndex 0 so the card stays on top. Kept separate so later passes can extend it.
+function RevealController.PlayTierFx(tierId, scene, center, opts)
+	opts = opts or {}
+	local tier = Rarities.ById[tierId]
+	if not tier or not scene then
+		return
+	end
+	local cfg = Fx.Reveal
+	local mode = opts.Mode or "pop"
+	local s = opts.Scale or 1
+	local k = math.clamp((tier.Order - 1) / 9, 0, 1)
+	local boost = mode == "cutscene" and 1.5 or (mode == "glow" and 1.15 or 0.7)
+	local color = tier.Color
+	local rainbow = tier.Rainbow == true
+	local addAnim = opts.AddAnim or function() end
+	local z = opts.ZIndex or 0
+	local colored = {} -- GuiObjects recolored for rainbow tiers
+
+	local function circle(size, transp)
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = center
+		f.Size = UDim2.fromOffset(size, size)
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = transp
+		f.BorderSizePixel = 0
+		f.ZIndex = z
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = f
+		f.Parent = scene
+		table.insert(colored, f)
+		return f
+	end
+
+	-- Glow: soft concentric discs that pulse.
+	if tier.Order >= cfg.GlowFromOrder or mode ~= "pop" then
+		local rings = mode == "pop" and 1 or cfg.GlowRings
+		for i = 1, rings do
+			local size = (220 + 120 * i) * (0.6 + k * 0.6) * boost * s
+			local f = circle(size, 0.82 + i * 0.04)
+			local sc = Instance.new("UIScale")
+			sc.Scale = 0.3
+			sc.Parent = f
+			TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			local phase = i * 0.7
+			addAnim(function(t)
+				if sc.Parent and t then
+					f.Size = UDim2.fromOffset(size * (1 + 0.06 * math.sin(t * 4 + phase)), size * (1 + 0.06 * math.sin(t * 4 + phase)))
+				end
+			end)
+		end
+	end
+
+	-- Rays: thin bars through the center with faded ends, slowly rotating.
+	if tier.Order >= cfg.RaysFromOrder and mode ~= "pop" then
+		local count = math.floor(cfg.RaysMin + (cfg.RaysMax - cfg.RaysMin) * k + 0.5)
+		local len = (420 + 700 * k) * boost * s
+		local holder = Instance.new("Frame")
+		holder.AnchorPoint = Vector2.new(0.5, 0.5)
+		holder.Position = center
+		holder.Size = UDim2.fromOffset(len, len)
+		holder.BackgroundTransparency = 1
+		holder.ZIndex = z
+		holder.Parent = scene
+		local hs = Instance.new("UIScale")
+		hs.Scale = 0.1
+		hs.Parent = holder
+		for i = 0, count - 1 do
+			local r = Instance.new("Frame")
+			r.AnchorPoint = Vector2.new(0.5, 0.5)
+			r.Position = UDim2.fromScale(0.5, 0.5)
+			r.Size = UDim2.new(0, (i % 2 == 0 and 16 or 8) * (0.8 + k), 1, 0)
+			r.Rotation = i * 180 / count
+			r.BackgroundColor3 = color
+			r.BackgroundTransparency = 0.35
+			r.BorderSizePixel = 0
+			r.ZIndex = z
+			local g = Instance.new("UIGradient")
+			g.Rotation = 90
+			g.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.42, 0.2),
+				NumberSequenceKeypoint.new(0.58, 0.2), NumberSequenceKeypoint.new(1, 1),
+			})
+			g.Parent = r
+			r.Parent = holder
+			table.insert(colored, r)
+		end
+		TweenService:Create(hs, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		local speed = 25 + 50 * k
+		local t0 = os.clock()
+		addAnim(function(t)
+			if t then
+				holder.Rotation = (t - t0) * speed
+			end
+		end)
+	end
+
+	-- Sparkles: small diamonds that burst outward, twinkle and fade.
+	local nSpark = math.floor((cfg.SparklesMin + (cfg.SparklesMax - cfg.SparklesMin) * k) * boost + 0.5)
+	for _ = 1, nSpark do
+		local d = Instance.new("Frame")
+		local size = (6 + math.random() * 10) * s * (0.8 + k * 0.6)
+		d.AnchorPoint = Vector2.new(0.5, 0.5)
+		d.Position = center
+		d.Size = UDim2.fromOffset(size, size)
+		d.Rotation = 45
+		d.BackgroundColor3 = math.random() < 0.35 and Color3.new(1, 1, 1) or color:Lerp(Color3.new(1, 1, 1), 0.3)
+		d.BorderSizePixel = 0
+		d.ZIndex = z
+		d.Parent = scene
+		local ang = math.random() * math.pi * 2
+		local dist = (140 + math.random() * 260) * (0.7 + k * 0.6) * boost * s
+		local dur = 0.6 + math.random() * 0.7
+		local target = center + UDim2.fromOffset(math.cos(ang) * dist, math.sin(ang) * dist)
+		TweenService:Create(d, TweenInfo.new(dur, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Position = target, Rotation = 45 + math.random(-180, 180),
+		}):Play()
+		TweenService:Create(d, TweenInfo.new(dur * 0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, dur * 0.5), {
+			BackgroundTransparency = 1, Size = UDim2.fromOffset(size * 0.3, size * 0.3),
+		}):Play()
+	end
+
+	if rainbow then
+		addAnim(function(t)
+			if t then
+				for i, f in ipairs(colored) do
+					f.BackgroundColor3 = Color3.fromHSV((t * 0.6 + i * 0.07) % 1, 0.65, 1)
+				end
+			end
+		end)
+	end
+end
 
 local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
@@ -99,16 +240,19 @@ function RevealController:Start()
 	end
 
 	local function shake(dur, mag)
-		local cam = workspace.CurrentCamera
-		local t0 = os.clock()
-		RunService:BindToRenderStep("RevealShake", Enum.RenderPriority.Camera.Value + 1, function()
-			local a = 1 - (os.clock() - t0) / dur
-			if a <= 0 then
-				RunService:UnbindFromRenderStep("RevealShake")
-				return
-			end
-			cam.CFrame = cam.CFrame * CFrame.new((math.random() - 0.5) * mag * a, (math.random() - 0.5) * mag * a, 0)
-		end)
+		CameraShake.Shake(mag, dur)
+	end
+
+	local function tierFx(result, scene, center, scale, mode, z)
+		local ok, err = pcall(RevealController.PlayTierFx, result.Rarity, scene, center, {
+			Scale = scale, Mode = mode, ZIndex = z,
+			AddAnim = function(fn)
+				table.insert(anims, fn)
+			end,
+		})
+		if not ok then
+			warn("[RevealController] tier fx: " .. tostring(err))
+		end
 	end
 
 	local function ring(scene, center, color, rainbow, size)
@@ -285,13 +429,15 @@ function RevealController:Start()
 		if mode == "pop" then
 			local dur = revealSeconds()
 			local scene, token = begin(dur)
+			tierFx(result, scene, UDim2.new(0.5, 0, 0.4, 0), s, "pop")
 			local _, ui = makeCard(scene, result, UDim2.new(0.5, 0, 0.4, 0))
 			popIn(ui, s, dur, token)
-			sfx("RevealPop")
+			-- tier sound: played by AudioController from RollResult
 		elseif mode == "glow" then
 			local dur = math.clamp(revealSeconds() + 0.6, 1.4, 2.5)
 			local scene, token = begin(dur)
 			local center = UDim2.new(0.5, 0, 0.4, 0)
+			tierFx(result, scene, center, s, "glow")
 			local disc, r = ring(scene, center, tierColor, rainbow, 420)
 			local _, ui = makeCard(scene, result, center)
 			local rs = UIKit.new("UIScale", { Scale = 0 }, r)
@@ -300,7 +446,7 @@ function RevealController:Start()
 				popIn(u, s * 1.1, dur, token)
 			end
 			popIn(ui, s * 1.2, dur, token)
-			sfx("RareChime")
+			-- tier sound: played by AudioController from RollResult
 		else
 			local dur = 2.5
 			local scene, token = begin(dur)
@@ -311,6 +457,7 @@ function RevealController:Start()
 			}, scene)
 			TweenService:Create(overlay, TweenInfo.new(0.25), { BackgroundTransparency = 0.3 }):Play()
 			rays(scene, center, tierColor)
+			tierFx(result, scene, center, s, "cutscene", 1)
 			local disc, r = ring(scene, center, tierColor, rainbow, 460)
 			local _, ui = makeCard(scene, result, center)
 			local title = UIKit.label(scene, {
@@ -333,7 +480,7 @@ function RevealController:Start()
 				popIn(u, s * 1.5, dur, token)
 			end
 			popIn(ui, s * 1.6, dur, token)
-			sfx("EpicStinger")
+			-- tier sound: played by AudioController from RollResult
 			shake(0.6, 1.2)
 			overlay.Activated:Connect(function()
 				if active and active.token == token then

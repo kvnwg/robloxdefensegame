@@ -40,13 +40,23 @@ function DicePanel.Build(gui)
 
 	for _, d in ipairs(Dice.List) do
 		local row = PanelKit.row(body, 64, d.Order)
-		PanelKit.text(row, 0.03, 0.08, 0.42, 0.5, d.Name, UIKit.tierColor(d.Rarity), 24)
-		PanelKit.text(row, 0.03, 0.56, 0.42, 0.34, "x" .. NumberFormat.Short(d.Luck) .. " Luck", UIKit.White, 16)
-		PanelKit.text(row, 0.46, 0.2, 0.26, 0.6, d.Price == 0 and "FREE" or ("\u{1F4B5} " .. NumberFormat.Short(d.Price)), UIKit.Yellow, 20)
+		local tier = UIKit.tierColor(d.Rarity)
+		row:FindFirstChildOfClass("UIStroke").Color = tier:Lerp(UIKit.Dark, 0.35)
+		UIKit.icon(row, "Dice", {
+			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = UDim2.fromOffset(44, 44), ZIndex = 3,
+		})
+		PanelKit.text(row, 0.03, 0.08, 0.42, 0.5, d.Name, tier, 24).Position = UDim2.new(0.03, 46, 0.08, 0)
+		PanelKit.text(row, 0.03, 0.56, 0.42, 0.34, "x" .. NumberFormat.Short(d.Luck) .. " Luck", UIKit.Green, 16).Position = UDim2.new(0.03, 46, 0.56, 0)
+		UIKit.icon(row, "Cash", {
+			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.46, 0, 0.5, 0), Size = UDim2.fromOffset(26, 26), ZIndex = 3,
+			Visible = d.Price ~= 0,
+		})
+		PanelKit.text(row, 0.46, 0.2, 0.26, 0.6, d.Price == 0 and "FREE" or NumberFormat.Short(d.Price), UIKit.Yellow, 20).Position = UDim2.new(0.46, d.Price == 0 and 0 or 30, 0.2, 0)
 		local btn = UIKit.button(row, {
 			Position = UDim2.fromScale(0.72, 0.15),
 			Size = UDim2.fromScale(0.26, 0.7),
 			Max = 20,
+			Tooltip = d.Name .. ": x" .. NumberFormat.Short(d.Luck) .. " Luck",
 		})
 		btn.Activated:Connect(function()
 			act(d)
@@ -66,14 +76,14 @@ function DicePanel.Build(gui)
 			local owned = (p.OwnedDice and p.OwnedDice[d.Id]) or d.Price == 0
 			btn.AutoButtonColor = true
 			if d.Id == equipped then
-				PanelKit.setButton(btn, "EQUIPPED", UIKit.Grey)
+				PanelKit.setButton(btn, "EQUIPPED", UIKit.Grey, false)
 				btn.AutoButtonColor = false
 			elseif owned then
-				PanelKit.setButton(btn, "EQUIP", UIKit.Yellow)
+				PanelKit.setButton(btn, "EQUIP", UIKit.Yellow, "Equip")
 			elseif cash >= d.Price then
-				PanelKit.setButton(btn, "BUY", UIKit.Green)
+				PanelKit.setButton(btn, "BUY", UIKit.Green, "Cash")
 			else
-				PanelKit.setButton(btn, "BUY", UIKit.Grey)
+				PanelKit.setButton(btn, "BUY", UIKit.Grey, "Lock")
 			end
 		end
 	end

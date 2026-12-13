@@ -32,6 +32,18 @@ local RING_COLORS = {
 
 local SelectController = {}
 
+-- stat key -> Data.Icons key and tooltip text
+local STAT_ICONS = {
+	Damage = "Damage", FireRate = "FireRate", Range = "Range", Blast = "Range", Splash = "Damage",
+	Chains = "FireRate", Slow = "Frost", Regen = "Heart", Attract = "Range", Kills = "Kills",
+}
+local STAT_TIPS = {
+	Damage = "Damage per hit", FireRate = "Shots per second", Range = "Targeting range (studs)",
+	Blast = "Explosion radius (studs)", Splash = "Splash damage radius", Chains = "Lightning jumps to this many enemies",
+	Slow = "Slows enemies it hits", Regen = "Health regenerated per second",
+	Attract = "Enemies within this radius attack it instead of the Core", Kills = "Enemies this turret has killed",
+}
+
 local function fmt(n)
 	return NumberFormat.Short(tonumber(n) or 0)
 end
@@ -96,6 +108,7 @@ function SelectController:Start()
 		Size = UDim2.new(0, CARD_W, 0, 230), Visible = false,
 	})
 	local uiScale = UIKit.new("UIScale", { Name = "FitScale" }, panel)
+	UIKit.shadow(panel, 6, 16)
 	local function fit()
 		local vp = workspace.CurrentCamera.ViewportSize
 		uiScale.Scale = math.clamp(math.min(vp.Y / 520, vp.X / 700), 0.62, 1)
@@ -108,8 +121,8 @@ function SelectController:Start()
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local close = UIKit.button(panel, {
-		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8),
-		Size = UDim2.new(0, 40, 0, 34), BackgroundColor3 = UIKit.Red, Max = 20,
+		Name = "Close", Text = "\u{2715}", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.new(0, 44, 0, 40), BackgroundColor3 = UIKit.Red, Max = 20, Tooltip = "Close",
 	})
 	local tierLabel = UIKit.label(panel, {
 		Name = "Tier", Position = UDim2.new(0, 12, 0, 36), Size = UDim2.new(1, -66, 0, 18), Max = 15,
@@ -159,11 +172,12 @@ function SelectController:Start()
 	}, panel)
 	local sell = UIKit.button(buttons, {
 		Name = "Sell", Text = "SELL", Size = UDim2.new(0.5, -4, 1, 0),
-		BackgroundColor3 = Color3.fromRGB(240, 190, 60), Max = 20,
+		BackgroundColor3 = UIKit.Orange, Max = 20, Icon = "Sell", Tooltip = "Sell for Coins (tap twice to confirm)",
 	})
 	local pickup = UIKit.button(buttons, {
 		Name = "Pickup", Text = "PICK UP", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.new(0.5, -4, 1, 0), BackgroundColor3 = Color3.fromRGB(90, 170, 240), Max = 20,
+		Size = UDim2.new(0.5, -4, 1, 0), BackgroundColor3 = UIKit.Blue, Max = 20, Icon = "Bag",
+		Tooltip = "Put it back in your bag",
 	})
 
 	local highlight = Instance.new("Highlight")
@@ -191,6 +205,17 @@ function SelectController:Start()
 		local l = UIKit.label(grid, {
 			Name = key, LayoutOrder = order, Max = 15, TextXAlignment = Enum.TextXAlignment.Left,
 		})
+		if STAT_ICONS[key] then
+			UIKit.icon(l, STAT_ICONS[key], {
+				AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -22, 0.5, 0), Size = UDim2.fromOffset(18, 18),
+			})
+			-- children sit inside the padding, so the icon uses a negative offset
+			UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 22) }, l)
+			icon = ""
+		end
+		if STAT_TIPS[key] then
+			UIKit.tooltip(l, STAT_TIPS[key])
+		end
 		l:SetAttribute("Icon", icon)
 		statLabels[key] = l
 		return l
@@ -199,7 +224,8 @@ function SelectController:Start()
 	local function setStat(key, text)
 		local l = statLabels[key]
 		if l then
-			l.Text = (l:GetAttribute("Icon") or "") .. " " .. text
+			local icon = l:GetAttribute("Icon") or ""
+			l.Text = icon ~= "" and (icon .. " " .. text) or text
 		end
 	end
 
@@ -223,9 +249,9 @@ function SelectController:Start()
 	local function sellText()
 		local v = selected and tonumber(selected:GetAttribute("SellValue")) or 0
 		if os.clock() < sellArmedUntil then
-			return "SURE? 💰" .. fmt(v)
+			return "SURE? +" .. fmt(v)
 		end
-		return "SELL 💰" .. fmt(v)
+		return "SELL +" .. fmt(v)
 	end
 
 	local function refresh()
@@ -238,7 +264,7 @@ function SelectController:Start()
 			local f = math.clamp(hp / max, 0, 1)
 			hpFill.Size = UDim2.fromScale(math.max(f, 0.02), 1)
 			hpFill.BackgroundColor3 = Color3.fromRGB(235, 80, 70):Lerp(Color3.fromRGB(110, 230, 100), f)
-			hpText.Text = "❤ " .. fmt(math.ceil(hp)) .. " / " .. fmt(max)
+			hpText.Text = fmt(math.ceil(hp)) .. " / " .. fmt(max)
 			hpBack.Visible = true
 		else
 			hpBack.Visible = false

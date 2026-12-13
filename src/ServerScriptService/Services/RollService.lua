@@ -214,6 +214,13 @@ function RollService:Init()
 		self:Sell(player, uids)
 	end)
 	Remotes.SettingsRequest.OnServerEvent:Connect(function(player, key, value)
+		if (key == "MusicVolume" or key == "SfxVolume") and type(value) == "number" and value == value then
+			value = math.clamp(value, 0, 1)
+			local data = DataService:GetData(player)
+			if data then data.Settings[key] = value end
+			player:SetAttribute(key, value)
+			return
+		end
 		if key == "SkipRevealBelow" and type(value) == "number" and table.find(GameConfig.Reveal.SkipOptions, value) then
 			local data = DataService:GetData(player)
 			if data then data.Settings.SkipRevealBelow = value end
@@ -224,9 +231,13 @@ function RollService:Init()
 	-- Settings attribute on load
 	DataService.ProfileLoaded.Event:Connect(function(player, profile)
 		player:SetAttribute("SkipRevealBelow", profile.Data.Settings.SkipRevealBelow or 0)
+		player:SetAttribute("MusicVolume", profile.Data.Settings.MusicVolume or 0.5)
+		player:SetAttribute("SfxVolume", profile.Data.Settings.SfxVolume or 0.7)
 	end)
 	for player, profile in pairs(DataService.Profiles) do
 		player:SetAttribute("SkipRevealBelow", profile.Data.Settings.SkipRevealBelow or 0)
+		player:SetAttribute("MusicVolume", profile.Data.Settings.MusicVolume or 0.5)
+		player:SetAttribute("SfxVolume", profile.Data.Settings.SfxVolume or 0.7)
 	end
 
 	Players.PlayerRemoving:Connect(function(p)

@@ -1,0 +1,87 @@
+-- Icons: every UI icon image in one place so they can be swapped without touching UI code.
+-- Source: free Creator Store model "[Premium] Game UI Icon Pack - 400+ Icons" (asset 109088114704442,
+-- creator srperxxit). Values are image ids (rbxassetid). Keys without an image fall back to Emoji[key].
+-- UIKit.icon(parent, key) / UIKit.button{ Icon = key } read this table.
+local function img(id)
+	return "rbxassetid://" .. id
+end
+
+local Icons = {
+	-- currencies / stats
+	Coin = img(137646297325867), -- gold crown coin (Coins, per run)
+	Cash = img(95130729662436), -- green bills (Cash, permanent)
+	Luck = img(96567712927916), -- clover bag
+	Chain = img(113856927759108), -- flame (Luck chain multiplier)
+	ChainHot = img(83515257798338), -- rainbow flame (big chains)
+	Wave = img(78388020726346), -- sword
+	Boss = img(90794513937909), -- skull crown
+	Core = img(73602844101757), -- heart shield
+	Heart = img(104809202697928), -- red heart (health)
+	Enemies = img(84930470927538), -- purple skull
+	Sun = img(102825976771515),
+	Moon = img(109936921929301),
+	Timer = img(140225791016280), -- sparkle
+
+	-- roll bar
+	Roll = img(139543386523174), -- rainbow gem
+	Bag = img(109137267982455), -- backpack
+	Build = img(74791436740003), -- stone wall shield
+	Odds = img(82684873953318), -- scroll
+	Auto = img(122539273874610), -- infinity bolt
+	Free = img(91413833529688), -- gift
+
+	-- menu
+	Dice = img(115128146233557), -- rainbow star
+	Upgrades = img(84677047010769), -- star with up arrow
+	Index = img(84646638134740), -- medal scroll
+	Spin = img(90201185853372), -- rainbow orb
+	Shop = img(118219727069170), -- VIP gift
+	Rebirth = img(97233257644457), -- winged halo orb
+	Settings = "", -- no gear in the pack: emoji fallback
+	Augment = img(140225791016280), -- sparkle
+	Potion = img(119626681941092), -- clover potion (Luck potion)
+	Revive = img(96550423654932), -- winged heart
+	Pass = img(110023012332971), -- VIP crown
+	Crown = img(132699131148891), -- party leader
+	Trophy = img(80743552647520),
+	Play = img(70790383196325), -- fire sword (start)
+	Lock = img(118256402078728), -- locked chest
+	Lobby = img(132699131148891),
+
+	-- items / actions
+	Sell = img(88692586873960), -- coin bag
+	Place = img(74791436740003),
+	Equip = img(78388020726346),
+	Trait = img(96828877743652), -- bolt scroll
+	Reroll = img(93182917198996), -- tornado
+	Rotate = img(93182917198996),
+	Mutation = img(137396896528609), -- void gem
+	Turret = img(84102231281632), -- star shield
+	Structure = img(74791436740003),
+	Weapon = img(78388020726346),
+	Damage = img(70790383196325),
+	FireRate = img(110607300446835), -- lightning
+	Range = img(140225791016280),
+	Kills = img(84930470927538),
+	Warning = img(137256859694938),
+
+	-- weather hazards
+	Heat = img(102825976771515),
+	Frost = img(128499653645976), -- snowflake
+	Poison = img(84930470927538),
+	Wind = img(80953420331404),
+}
+
+-- Fallbacks (used when an image id above is empty)
+Icons.Emoji = {
+	Settings = "\u{2699}\u{FE0F}",
+	Close = "\u{2715}",
+	Music = "\u{1F3B5}",
+	Sfx = "\u{1F50A}",
+}
+
+-- aliases used by panels/toasts
+Icons.Gift = Icons.Gift or Icons.Shop
+Icons.Star = Icons.Star or Icons.Trophy
+
+return Icons

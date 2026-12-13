@@ -23,6 +23,14 @@ function PartyController:Start()
 		Visible = false,
 	})
 	UIKit.new("UISizeConstraint", { MaxSize = Vector2.new(440, 300) }, panel)
+	-- phones: shrink the whole panel so it fits above the bottom edge
+	local fitScale = UIKit.new("UIScale", { Name = "FitScale" }, panel)
+	local function fit()
+		local vp = workspace.CurrentCamera.ViewportSize
+		fitScale.Scale = math.clamp((vp.Y - 70) / 320, 0.7, 1)
+	end
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	fit()
 	UIKit.new("UIPadding", {
 		PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
 		PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
@@ -35,8 +43,11 @@ function PartyController:Start()
 		}, panel)
 	end
 
-	local title = UIKit.label(rowFrame(30, 1), {
-		Size = UDim2.fromScale(1, 1), TextColor3 = UIKit.Yellow, Max = 26, TextXAlignment = Enum.TextXAlignment.Left,
+	local titleRow = rowFrame(30, 1)
+	UIKit.icon(titleRow, "Crown", { Size = UDim2.fromOffset(30, 30) })
+	local title = UIKit.label(titleRow, {
+		Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -36, 1, 0), TextColor3 = UIKit.Yellow, Max = 26,
+		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local members = UIKit.label(rowFrame(70, 2), {
 		Size = UDim2.fromScale(1, 1), Max = 18, RichText = true,
@@ -51,7 +62,10 @@ function PartyController:Start()
 	UIKit.label(sizeRow, { Size = UDim2.new(0.28, 0, 1, 0), Text = "Max size", Max = 18, LayoutOrder = 0, TextXAlignment = Enum.TextXAlignment.Left })
 	local sizeButtons = {}
 	for n = 1, 4 do
-		local b = UIKit.button(sizeRow, { Size = UDim2.new(0.16, 0, 1, 0), Text = tostring(n), LayoutOrder = n, Max = 22 })
+		local b = UIKit.button(sizeRow, {
+			Size = UDim2.new(0.16, 0, 1, 0), Text = tostring(n), LayoutOrder = n, Max = 22,
+			Tooltip = "Party size: up to " .. n .. " player" .. (n > 1 and "s" or ""),
+		})
 		b.Activated:Connect(function() request:FireServer("SetSize", n) end)
 		sizeButtons[n] = b
 	end
@@ -62,7 +76,10 @@ function PartyController:Start()
 	}, worldRow)
 	local worldButtons = {}
 	for i, w in ipairs(Worlds.List) do
-		local b = UIKit.button(worldRow, { Size = UDim2.new(1 / #Worlds.List, -3, 1, 0), Text = tostring(w.Order), LayoutOrder = i, Max = 20 })
+		local b = UIKit.button(worldRow, {
+			Size = UDim2.new(1 / #Worlds.List, -3, 1, 0), Text = tostring(w.Order), LayoutOrder = i, Max = 20,
+			Tooltip = "World " .. w.Order .. ": " .. tostring(w.Name),
+		})
 		b.Activated:Connect(function() request:FireServer("SetWorld", w.Id) end)
 		worldButtons[i] = b
 	end
@@ -70,14 +87,17 @@ function PartyController:Start()
 	local worldRowLbl = rowFrame(26, 5)
 	local worldLabel = UIKit.label(worldRowLbl, { Size = UDim2.fromScale(1, 1), Max = 20, TextColor3 = UIKit.Green })
 	-- solo parties can continue from their last checkpoint (pad attribute Continue)
-	local continueBtn = UIKit.button(worldRowLbl, { Size = UDim2.new(0.4, 0, 1, 0), Position = UDim2.fromScale(0.6, 0), Text = "Fresh start", Max = 16 })
+	local continueBtn = UIKit.button(worldRowLbl, {
+		Size = UDim2.new(0.4, 0, 1, 0), Position = UDim2.fromScale(0.6, 0), Text = "Fresh start", Max = 16,
+		Tooltip = "Solo only: start fresh or continue from your last checkpoint",
+	})
 	continueBtn.Activated:Connect(function()
 		local p = player:GetAttribute("PartyPad") and workspace.Lobby.Pads:FindFirstChild(player:GetAttribute("PartyPad"))
 		if p then request:FireServer("SetContinue", not p:GetAttribute("Continue")) end
 	end)
 
 	local actionRow = rowFrame(48, 6)
-	local startBtn = UIKit.button(actionRow, { Size = UDim2.fromScale(1, 1), Text = "START", Max = 28 })
+	local startBtn = UIKit.button(actionRow, { Size = UDim2.fromScale(1, 1), Text = "START", Max = 28, Icon = "Play" })
 	local waitLabel = UIKit.label(actionRow, { Size = UDim2.fromScale(1, 1), Text = "Waiting for the leader...", Max = 22, TextColor3 = UIKit.Yellow })
 
 	local function pad()
@@ -109,7 +129,7 @@ function PartyController:Start()
 		for _, uid in ipairs(ids) do
 			local pl = Players:GetPlayerByUserId(uid)
 			local nm = pl and pl.DisplayName or "Player"
-			table.insert(lines, (uid == leader and "👑 " or "• ") .. nm)
+			table.insert(lines, (uid == leader and '<font color="#FFCC40">★</font> ' or "• ") .. nm)
 		end
 		members.Text = table.concat(lines, "\n")
 

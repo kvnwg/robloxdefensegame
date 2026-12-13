@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ProfileController = require(script.Parent.ProfileController)
+local UIKit = require(script.Parent.UIKit)
 local Worlds = require(ReplicatedStorage.Shared.Data.Worlds)
 
 local GameOverController = {}
@@ -31,6 +32,22 @@ function GameOverController:Start()
 	lobbyButton.Activated:Connect(function()
 		runRequest:FireServer("ReturnToLobby")
 	end)
+	-- theme: icons + press/hover feedback, big icon over the title
+	UIKit.setIcon(button, "Play")
+	UIKit.setIcon(continueButton, "Trophy")
+	UIKit.setIcon(lobbyButton, "Lobby")
+	for _, b in ipairs({ button, continueButton, lobbyButton }) do
+		UIKit.pressFx(b)
+	end
+	local bigIcon = UIKit.icon(overlay, "Core", {
+		Name = "BigIcon", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.3, -title.AbsoluteSize.Y * 0.5),
+		Size = UDim2.fromScale(0.12, 0.12), SizeConstraint = Enum.SizeConstraint.RelativeYY,
+	})
+	local function placeIcon()
+		bigIcon.Position = UDim2.new(0.5, 0, title.Position.Y.Scale, -title.AbsoluteSize.Y * title.AnchorPoint.Y - 4)
+	end
+	title:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeIcon)
+	placeIcon()
 
 	local function currentWorld()
 		local order = tonumber(runState:GetAttribute("WorldOrder")) or 1
@@ -59,11 +76,13 @@ function GameOverController:Start()
 		local state = runState:GetAttribute("State")
 		local wave = tostring(runState:GetAttribute("Wave") or 0)
 		if state == "GameOver" then
+			bigIcon.Image = UIKit.iconImage("Core")
 			title.Text = "CORE DESTROYED"
 			title.TextColor3 = Color3.fromRGB(255, 90, 90)
 			sub.Text = "You reached wave " .. wave
 			overlay.Visible = true
 		elseif state == "Cleared" then
+			bigIcon.Image = UIKit.iconImage("Trophy")
 			title.Text = "WORLD CLEARED!"
 			title.TextColor3 = Color3.fromRGB(255, 214, 90)
 			sub.Text = "You survived all " .. wave .. " waves"

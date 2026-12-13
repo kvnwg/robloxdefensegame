@@ -84,9 +84,7 @@ function BuildUI.Create(callbacks)
 	end
 
 	local function popIn(frame)
-		local sc = frame:FindFirstChild("OpenScale") or UIKit.new("UIScale", { Name = "OpenScale" }, frame)
-		sc.Scale = 0.85
-		TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		UIKit.popIn(frame)
 	end
 
 	---------------------------------------------------------------- tray
@@ -95,8 +93,9 @@ function BuildUI.Create(callbacks)
 		Size = UDim2.new(0.46, 0, 0, 150), Visible = false,
 	})
 	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 150), MaxSize = Vector2.new(460, 150) }, tray)
+	UIKit.icon(tray, "Build", { Position = UDim2.new(0, 8, 0, 4), Size = UDim2.fromOffset(28, 28) })
 	UIKit.label(tray, {
-		Name = "Title", Text = "🔨 BUILD", Position = UDim2.new(0, 10, 0, 4), Size = UDim2.new(0, 110, 0, 26),
+		Name = "Title", Text = "BUILD", Position = UDim2.new(0, 40, 0, 4), Size = UDim2.new(0, 80, 0, 26),
 		TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left, Max = 24,
 	})
 	local trayHint = UIKit.label(tray, {
@@ -105,7 +104,7 @@ function BuildUI.Create(callbacks)
 	})
 	local trayClose = UIKit.button(tray, {
 		Name = "Close", Text = "✕", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
-		Size = UDim2.new(0, 44, 0, 32), BackgroundColor3 = UIKit.Red, Max = 22,
+		Size = UDim2.new(0, 44, 0, 34), BackgroundColor3 = UIKit.Red, Max = 22, Tooltip = "Close the build tray (B)",
 	})
 	local list = UIKit.new("ScrollingFrame", {
 		Name = "Items", Position = UDim2.new(0, 8, 0, 40), Size = UDim2.new(1, -16, 1, -48),
@@ -147,7 +146,8 @@ function BuildUI.Create(callbacks)
 	})
 	local grid = UIKit.button(bar, {
 		Name = "Grid", Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 22),
-		Size = UDim2.new(0, 66, 0, 54), BackgroundColor3 = Color3.fromRGB(95, 85, 130),
+		Size = UDim2.new(0, 66, 0, 54), BackgroundColor3 = UIKit.Grey,
+		Tooltip = "Snap to grid on/off (G)",
 	})
 	UIKit.label(grid, { Text = "#", Position = UDim2.new(0, 2, 0, 3), Size = UDim2.new(1, -4, 0.5, -2), Max = 22 })
 	local gridText = UIKit.label(grid, { Position = UDim2.new(0, 2, 0.5, 0), Size = UDim2.new(1, -4, 0.45, -2), Max = 14 })
@@ -157,15 +157,16 @@ function BuildUI.Create(callbacks)
 		Name = "Buttons", Position = UDim2.new(0, 0, 0, 82), Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1,
 	}, bar)
 	local rotate = UIKit.button(row, {
-		Name = "Rotate", Text = "⟳ ROTATE", Size = UDim2.new(0.27, 0, 1, 0), Position = UDim2.new(0, 0, 0, 0),
-		BackgroundColor3 = Color3.fromRGB(95, 140, 235), Max = 20,
+		Name = "Rotate", Text = "ROTATE", Size = UDim2.new(0.27, 0, 1, 0), Position = UDim2.new(0, 0, 0, 0),
+		BackgroundColor3 = UIKit.Blue, Max = 20, Icon = "Rotate", Tooltip = "Rotate 90° (R)",
 	})
 	local place = UIKit.button(row, {
-		Name = "Place", Text = "✓ PLACE", Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0.29, 0, 0, 0), Max = 32,
+		Name = "Place", Text = "PLACE", Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0.29, 0, 0, 0), Max = 32,
+		Icon = "Place", Tooltip = "Place here (click)",
 	})
 	local cancel = UIKit.button(row, {
 		Name = "Cancel", Text = "✕ CANCEL", Size = UDim2.new(0.27, 0, 1, 0), Position = UDim2.new(0.73, 0, 0, 0),
-		BackgroundColor3 = UIKit.Red, Max = 20,
+		BackgroundColor3 = UIKit.Red, Max = 20, Tooltip = "Leave build mode (Q)",
 	})
 
 	rotate.Activated:Connect(callbacks.OnRotate)
@@ -193,7 +194,7 @@ function BuildUI.Create(callbacks)
 	refreshHint()
 
 	local function refreshPlace()
-		place.Text = busy and "..." or ("✓ PLACE" .. countText)
+		place.Text = busy and "..." or ("PLACE" .. countText)
 		place.BackgroundColor3 = (valid and not busy) and UIKit.Green or UIKit.Grey
 	end
 
@@ -217,7 +218,12 @@ function BuildUI.Create(callbacks)
 			}, list)
 			UIKit.corner(card, 10)
 			UIKit.new("UIStroke", { Thickness = 2, Color = color, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
+			UIKit.gradient(card, Color3.fromRGB(175, 170, 200))
 			UIKit.pressFx(card)
+			local mutTip = UIKit.mutationInfo(g.Entry.Mutation)
+			UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ")" .. (mutTip and ("\n" .. mutTip) or "")
+				.. (g.Count > 1 and ("\nx" .. g.Count .. " in your bag") or "")
+				.. (g.Placed and "\nAlready placed (one per turret type)" or "\nTap to place"))
 			itemIcon(card, it, g.Entry.Mutation)
 			UIKit.label(card, {
 				Name = "ItemName", Text = it.Name, TextColor3 = color, AnchorPoint = Vector2.new(0, 1),
@@ -308,7 +314,7 @@ function BuildUI.Create(callbacks)
 
 	function api.SetGrid(on: boolean, gridSize: number)
 		gridText.Text = on and ("GRID " .. tostring(gridSize)) or "FREE"
-		grid.BackgroundColor3 = on and Color3.fromRGB(95, 140, 235) or Color3.fromRGB(95, 85, 130)
+		grid.BackgroundColor3 = on and UIKit.Blue or UIKit.Grey
 	end
 
 	function api.SetStatus(isValid: boolean, text: string)

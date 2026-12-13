@@ -74,28 +74,53 @@ function WeatherController:Start()
 		holder.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, 25, 0))
 	end)
 
-	-- hazard warning pill (top center, under the HUD)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "WeatherUI"
-	gui.ResetOnSpawn = false
-	gui.Parent = player:WaitForChild("PlayerGui")
-	local pill = UIKit.label(gui, {
-		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 96), Size = UDim2.fromOffset(330, 30),
-		BackgroundTransparency = 0.25, BackgroundColor3 = Color3.fromRGB(150, 40, 30), Text = "", Max = 18,
+	-- hazard warning pill (top center, in the HUD stack under the wave card / boss bar)
+	local pg = player:WaitForChild("PlayerGui")
+	local hud = pg:FindFirstChild("HUD")
+	local stack = hud and hud:WaitForChild("TopStack", 10)
+	local gui
+	if not stack then
+		gui = Instance.new("ScreenGui")
+		gui.Name = "WeatherUI"
+		gui.ResetOnSpawn = false
+		gui.Parent = pg
+	end
+	local pill = UIKit.new("Frame", {
+		Name = "HazardPill", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 96),
+		Size = UDim2.fromOffset(340, 36), BackgroundColor3 = Color3.fromRGB(160, 40, 34), BorderSizePixel = 0,
+		LayoutOrder = 3, Visible = false,
+	}, stack or gui)
+	UIKit.corner(pill, 18)
+	local pillStroke = UIKit.stroke(pill, 3, Color3.fromRGB(60, 10, 8))
+	UIKit.gradient(pill, Color3.fromRGB(170, 160, 170))
+	local pillIcon = UIKit.icon(pill, "Heat", {
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(30, 30),
 	})
-	pill.Visible = false
+	local pillText = UIKit.label(pill, {
+		Position = UDim2.new(0, 38, 0, 3), Size = UDim2.new(1, -46, 1, -6), Text = "", Max = 18,
+	})
+	local LOOKS = {
+		Heat = { Color = Color3.fromRGB(190, 70, 20), Stroke = Color3.fromRGB(70, 20, 4) },
+		Frost = { Color = Color3.fromRGB(40, 110, 190), Stroke = Color3.fromRGB(10, 30, 70) },
+		Poison = { Color = Color3.fromRGB(70, 130, 40), Stroke = Color3.fromRGB(20, 45, 10) },
+	}
 	local function refresh()
 		local frost = player:GetAttribute("Frost") or 0
-		local text
+		local text, kind
 		if player:GetAttribute("HeatExposed") then
-			text = "☀ Scorching sun! Find shade or a room"
+			text, kind = "Scorching sun! Find shade or a room", "Heat"
 		elseif frost > 0.05 then
-			text = ("❄ Frost %d%%  Get inside a room"):format(math.floor(frost * 100))
+			text, kind = ("Frost %d%%  Get inside a room"):format(math.floor(frost * 100)), "Frost"
 		elseif player:GetAttribute("Poisoned") then
-			text = "☠ Poison fog! Take shelter"
+			text, kind = "Poison fog! Take shelter", "Poison"
 		end
 		pill.Visible = text ~= nil
-		if text then pill.Text = text end
+		if text then
+			pillText.Text = text
+			pillIcon.Image = UIKit.iconImage(kind)
+			pill.BackgroundColor3 = LOOKS[kind].Color
+			pillStroke.Color = LOOKS[kind].Stroke
+		end
 	end
 	for _, a in ipairs({ "HeatExposed", "Frost", "Poisoned" }) do
 		player:GetAttributeChangedSignal(a):Connect(refresh)

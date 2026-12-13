@@ -20,8 +20,9 @@ function MonetizationController:Start()
 
 	-- Auto Roll toggle
 	local autoBtn = UIKit.button(gui, {
-		AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(120, 34), Text = "AUTO: OFF",
-		BackgroundColor3 = UIKit.Grey, Visible = false, Max = 18,
+		AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(124, 44), Text = "AUTO: OFF",
+		BackgroundColor3 = UIKit.Grey, Visible = false, Max = 18, Icon = "Auto",
+		Tooltip = "Auto Roll pass: roll automatically whenever you have enough Coins",
 	})
 	autoBtn.Activated:Connect(function()
 		task.spawn(function()
@@ -35,10 +36,16 @@ function MonetizationController:Start()
 		Name = "ReviveOffer", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45),
 		Size = UDim2.fromOffset(340, 200), Visible = false,
 	})
-	UIKit.label(overlay, { Position = UDim2.fromScale(0.05, 0.05), Size = UDim2.fromScale(0.9, 0.25), Text = "The Core has fallen!", TextColor3 = UIKit.Red, Max = 30 })
-	local countdown = UIKit.label(overlay, { Position = UDim2.fromScale(0.05, 0.32), Size = UDim2.fromScale(0.9, 0.18), Text = "", Max = 20 })
+	UIKit.shadow(overlay, 7, 16)
+	UIKit.autoPop(overlay)
+	UIKit.icon(overlay, "Revive", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(64, 64),
+	})
+	UIKit.label(overlay, { Position = UDim2.fromScale(0.05, 0.12), Size = UDim2.fromScale(0.9, 0.2), Text = "The Core has fallen!", TextColor3 = UIKit.Red, Max = 30 })
+	local countdown = UIKit.label(overlay, { Position = UDim2.fromScale(0.05, 0.34), Size = UDim2.fromScale(0.9, 0.17), Text = "", Max = 20 })
 	local reviveBtn = UIKit.button(overlay, {
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.56), Size = UDim2.fromScale(0.8, 0.32), Max = 24,
+		Icon = "Revive", Tooltip = "Restore the Core and keep going",
 	})
 	local revive = Monetization.Products.Revive
 

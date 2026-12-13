@@ -10,6 +10,8 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 
 local UpgradesPanel = {}
 
+local NODE_ICONS = { Luck = "Luck", Money = "Cash", RollSpeed = "FireRate", Storage = "Bag", StartingCoins = "Coin" }
+
 function UpgradesPanel.Build(gui)
 	local frame, header, body = PanelKit.make(gui, "UPGRADES")
 	PanelKit.list(body)
@@ -46,14 +48,20 @@ function UpgradesPanel.Build(gui)
 
 	for i, n in ipairs(UpgradeTree.List) do
 		local row = PanelKit.row(body, 72, i)
-		PanelKit.text(row, 0.03, 0.06, 0.48, 0.42, n.Name, UIKit.Yellow, 22)
-		PanelKit.text(row, 0.03, 0.5, 0.48, 0.38, n.Description or "", UIKit.White, 15)
+		UIKit.icon(row, NODE_ICONS[n.Id] or "Upgrades", {
+			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = UDim2.fromOffset(48, 48), ZIndex = 3,
+		})
+		PanelKit.text(row, 0.03, 0.06, 0.48, 0.42, n.Name, UIKit.Yellow, 22).Position = UDim2.new(0, 60, 0.06, 0)
+		local desc = PanelKit.text(row, 0.03, 0.5, 0.48, 0.38, n.Description or "", UIKit.Muted, 15)
+		desc.Position = UDim2.new(0, 60, 0.5, 0)
+		desc.Size = UDim2.new(0.52, -60, 0.38, 0)
 		local lvl = PanelKit.text(row, 0.52, 0.08, 0.2, 0.4, "", UIKit.White, 18, Enum.TextXAlignment.Center)
 		local cost = PanelKit.text(row, 0.52, 0.52, 0.2, 0.38, "", UIKit.Yellow, 16, Enum.TextXAlignment.Center)
 		local btn = UIKit.button(row, {
 			Position = UDim2.fromScale(0.74, 0.15),
 			Size = UDim2.fromScale(0.24, 0.7),
 			Max = 20,
+			Tooltip = n.Name .. ": " .. tostring(n.Description or ""),
 		})
 		btn.Activated:Connect(function()
 			act(n)
@@ -65,18 +73,18 @@ function UpgradesPanel.Build(gui)
 		local p = ProfileController.Get()
 		local cash = ProfileController.Cash()
 		header.TextColor3 = UIKit.White
-		header.Text = "Cash: \u{1F4B5} " .. NumberFormat.Short(cash)
+		header.Text = "Cash: " .. NumberFormat.Short(cash)
 		for id, r in pairs(rows) do
 			local n = r.node
 			local level = (p.Upgrades or {})[id] or 0
 			r.lvl.Text = string.format("Lv %d / %d", level, n.MaxLevel)
 			if level >= n.MaxLevel then
 				r.cost.Text = "MAX"
-				PanelKit.setButton(r.btn, "MAXED", UIKit.Grey)
+				PanelKit.setButton(r.btn, "MAXED", UIKit.Grey, false)
 			else
 				local c = nextCost(n, level)
-				r.cost.Text = c and ("\u{1F4B5} " .. NumberFormat.Short(c)) or "?"
-				PanelKit.setButton(r.btn, "BUY", (c and cash >= c) and UIKit.Green or UIKit.Grey)
+				r.cost.Text = c and (NumberFormat.Short(c) .. " Cash") or "?"
+				PanelKit.setButton(r.btn, "BUY", (c and cash >= c) and UIKit.Green or UIKit.Grey, "Upgrades")
 			end
 		end
 	end

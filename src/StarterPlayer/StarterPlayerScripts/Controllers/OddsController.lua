@@ -21,14 +21,18 @@ function OddsController:Start()
 		Size = UDim2.new(0.82, 0, 0.8, 0),
 	})
 	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 220), MaxSize = Vector2.new(620, 480) }, panel)
+	panel.Active = true
+	UIKit.shadow(panel, 7, 16)
+	UIKit.autoPop(panel, gui)
 
+	UIKit.icon(panel, "Odds", { Position = UDim2.new(0, 10, 0, 5), Size = UDim2.fromOffset(36, 36) })
 	UIKit.label(panel, {
-		Text = "Odds", Position = UDim2.new(0, 14, 0, 6), Size = UDim2.new(1, -80, 0, 36),
+		Text = "ODDS", Position = UDim2.new(0, 52, 0, 6), Size = UDim2.new(1, -118, 0, 36),
 		TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left, Max = 30,
 	})
 	local close = UIKit.button(panel, {
-		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4),
-		Size = UDim2.new(0, 48, 0, 40), BackgroundColor3 = UIKit.Red, Max = 26,
+		Name = "Close", Text = "\u{2715}", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
+		Size = UDim2.new(0, 44, 0, 44), BackgroundColor3 = UIKit.Red, Max = 24, Tooltip = "Close",
 	})
 
 	-- Settings row
@@ -40,7 +44,8 @@ function OddsController:Start()
 	})
 	local skipBtn = UIKit.button(settings, {
 		Name = "SkipButton", Position = UDim2.new(0.5, 4, 0, 0), Size = UDim2.new(0.5, -4, 1, 0),
-		BackgroundColor3 = Color3.fromRGB(170, 110, 235), Max = 22,
+		BackgroundColor3 = UIKit.Purple, Max = 22, Icon = "Odds",
+		Tooltip = "Pulls easier than these odds (for your Luck) skip the reveal animation",
 	})
 
 	local list = UIKit.new("ScrollingFrame", {
@@ -125,9 +130,13 @@ function OddsController:Start()
 				BackgroundColor3 = UIKit.Dark:Lerp(color, 0.18),
 			}, list)
 			UIKit.corner(row, 8)
+			UIKit.new("UIStroke", { Thickness = 1.5, Color = color:Lerp(UIKit.Dark, 0.4), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, row)
+			UIKit.icon(row, it.Category == "Turret" and "Turret" or (it.Category == "Weapon" and "Weapon" or "Structure"), {
+				AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(24, 24),
+			})
 			UIKit.label(row, {
 				Text = it.Name, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left,
-				Position = UDim2.new(0, 8, 0, 3), Size = UDim2.new(0.42, -8, 1, -6), Max = 18,
+				Position = UDim2.new(0, 32, 0, 3), Size = UDim2.new(0.42, -32, 1, -6), Max = 18,
 			})
 			UIKit.label(row, {
 				Text = tostring(it.Rarity), TextColor3 = color,
@@ -149,7 +158,9 @@ function OddsController:Start()
 	end)
 
 	close.Activated:Connect(function()
-		gui.Enabled = false
+		UIKit.popOut(panel, function()
+			gui.Enabled = false
+		end)
 	end)
 
 	for _, name in ipairs({ "Luck", "LuckChain" }) do

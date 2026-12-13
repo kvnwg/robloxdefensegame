@@ -57,13 +57,10 @@ function AugmentController:Start()
 		Name = "Title", Text = "CHOOSE AN AUGMENT", TextColor3 = UIKit.Yellow,
 		Size = UDim2.new(1, 0, 0, 32), Max = 30,
 	})
-	local barBg = UIKit.new("Frame", {
-		Name = "BarBg", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = UIKit.Dark,
-	}, box)
-	UIKit.corner(barBg, 8)
-	local barFill = UIKit.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.Green }, barBg)
-	UIKit.corner(barFill, 8)
-	local barText = UIKit.label(barBg, { Size = UDim2.fromScale(1, 1), Max = 14, ZIndex = 2 })
+	local barBg, barFill, barText = UIKit.bar(box, {
+		Name = "BarBg", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 16),
+	}, UIKit.Green)
+	barText.Name = "Text"
 	local cards = UIKit.new("Frame", { Name = "Cards", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 58) }, box)
 	local cardLayout = UIKit.new("UIListLayout", {
 		SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8),
@@ -120,13 +117,24 @@ function AugmentController:Start()
 			}, cards)
 			UIKit.corner(card, 14)
 			UIKit.stroke(card, 4, UIKit.Yellow)
-			UIKit.label(card, {
+			UIKit.gradient(card, Color3.fromRGB(150, 145, 175))
+			UIKit.pressFx(card)
+			UIKit.listIn(card, i * 3)
+			UIKit.icon(card, "Augment", {
+				AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 6, 0, 4), Size = UDim2.new(0.26, 0, 0.26, 0),
+				SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			})
+			local nameL = UIKit.label(card, {
 				Text = def.Name, TextColor3 = UIKit.Yellow, Position = UDim2.new(0, 8, 0, 4),
 				Size = UDim2.new(1, -16, 0.28, 0), Max = 26,
 			})
+			local npad = UIKit.new("UIPadding", {}, nameL)
+			card:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				npad.PaddingLeft = UDim.new(0, card.AbsoluteSize.Y * 0.26)
+			end)
 			UIKit.label(card, {
 				Text = def.Description or "", TextWrapped = true, Position = UDim2.new(0.0, 8, 0.31, 0),
-				Size = UDim2.new(1, -16, 0.4, 0), Max = 18, TextColor3 = Color3.fromRGB(230, 224, 245),
+				Size = UDim2.new(1, -16, 0.4, 0), Max = 18, TextColor3 = Color3.fromRGB(230, 224, 245), Body = true,
 			})
 			local tag = {}
 			if def.Stackable then
@@ -172,13 +180,15 @@ function AugmentController:Start()
 
 	---------------------------------------------------------------- HUD pill
 	local pill = UIKit.button(gui, {
-		Name = "AugmentPill", Position = UDim2.fromOffset(156, 6), Size = UDim2.fromOffset(150, 34),
-		BackgroundColor3 = Color3.fromRGB(150, 90, 220), Max = 18, Visible = false,
+		Name = "AugmentPill", Position = UDim2.fromOffset(136, 6), Size = UDim2.fromOffset(160, 40),
+		BackgroundColor3 = UIKit.Purple, Max = 18, Visible = false, Icon = "Augment",
+		Tooltip = "Augments you picked this run (tap to list them)",
 	})
 	local list = UIKit.panel(gui, {
-		Name = "AugmentList", Position = UDim2.fromOffset(156, 44), Size = UDim2.fromOffset(230, 0),
+		Name = "AugmentList", Position = UDim2.fromOffset(136, 50), Size = UDim2.fromOffset(230, 0),
 		AutomaticSize = Enum.AutomaticSize.Y, Visible = false,
 	})
+	UIKit.autoPop(list)
 	UIKit.new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, list)
 	UIKit.new("UIPadding", {
 		PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8),
@@ -190,7 +200,7 @@ function AugmentController:Start()
 		if #entries == 0 then
 			list.Visible = false
 		end
-		pill.Text = "\u{2728} Augments (" .. #entries .. ")"
+		pill.Text = "Augments (" .. #entries .. ")"
 		for _, c in ipairs(list:GetChildren()) do
 			if c:IsA("TextLabel") then
 				c:Destroy()

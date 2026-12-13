@@ -1,22 +1,50 @@
--- Shared UI helpers for the rolling UI controllers (no Start needed).
+-- UIKit: shared UI theme + helpers for every UI controller (no Start needed).
+-- Theme: deep navy/purple panels with a vertical gradient, chunky dark outlines, FredokaOne for
+-- titles/buttons and Builder Sans Bold for small body text, rarity colors from Data.Rarities,
+-- icons from Data.Icons. Helpers: label/button/panel, icon, tooltip (hover or long-press),
+-- pressFx (squash + hover lift), popIn/popOut (window open/close), shadow, listIn (list fade-in).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local Mutations = require(ReplicatedStorage.Shared.Data.Mutations)
 local Traits = require(ReplicatedStorage.Shared.Data.Traits)
+local Icons = require(ReplicatedStorage.Shared.Data.Icons)
 
 local UIKit = {}
 
+---------------------------------------------------------------- theme
 UIKit.Font = Enum.Font.FredokaOne
-UIKit.Panel = Color3.fromRGB(58, 44, 88)
-UIKit.Dark = Color3.fromRGB(40, 30, 60)
-UIKit.Yellow = Color3.fromRGB(255, 214, 90)
-UIKit.Green = Color3.fromRGB(120, 230, 110)
-UIKit.Grey = Color3.fromRGB(105, 100, 125)
-UIKit.Red = Color3.fromRGB(235, 90, 90)
+UIKit.TitleFont = Font.fromEnum(Enum.Font.FredokaOne)
+UIKit.BodyFont = Font.fromEnum(Enum.Font.BuilderSansBold)
+
+UIKit.Panel = Color3.fromRGB(52, 40, 104) -- panel top
+UIKit.PanelBottom = Color3.fromRGB(30, 23, 66) -- panel bottom (gradient)
+UIKit.Dark = Color3.fromRGB(26, 20, 54) -- rows, wells, bar backs
+UIKit.Stroke = Color3.fromRGB(12, 8, 30) -- outlines
+UIKit.Muted = Color3.fromRGB(196, 188, 228) -- secondary text
+UIKit.Yellow = Color3.fromRGB(255, 204, 64)
+UIKit.Green = Color3.fromRGB(84, 210, 102)
+UIKit.Blue = Color3.fromRGB(74, 150, 255)
+UIKit.Purple = Color3.fromRGB(162, 104, 246)
+UIKit.Pink = Color3.fromRGB(244, 108, 186)
+UIKit.Orange = Color3.fromRGB(255, 148, 56)
+UIKit.Cyan = Color3.fromRGB(70, 206, 232)
+UIKit.Grey = Color3.fromRGB(98, 94, 128)
+UIKit.Red = Color3.fromRGB(238, 78, 92)
 UIKit.White = Color3.new(1, 1, 1)
+
+-- consistent max text sizes
+UIKit.Size = { Title = 30, Header = 22, Body = 18, Small = 14 }
+
+UIKit.Icons = Icons
+
+local function shade(c, f)
+	return c:Lerp(Color3.new(0, 0, 0), f)
+end
+UIKit.shade = shade
 
 function UIKit.new(class, props, parent)
 	local o = Instance.new(class)
@@ -34,44 +62,378 @@ end
 function UIKit.stroke(parent, thickness, color)
 	return UIKit.new("UIStroke", {
 		Thickness = thickness or 3,
-		Color = color or UIKit.Dark,
+		Color = color or UIKit.Stroke,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		LineJoinMode = Enum.LineJoinMode.Round,
 	}, parent)
 end
 
--- White FredokaOne text with dark outline. props.Max = max text size.
+-- Vertical shading: multiplies the object's own color (top = full, bottom = `bottom`).
+function UIKit.gradient(parent, bottom)
+	bottom = bottom or Color3.fromRGB(190, 190, 205)
+	return UIKit.new("UIGradient", {
+		Name = "Shade",
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.new(1, 1, 1), bottom),
+	}, parent)
+end
+
+-- Outlined text stroke (UIStroke Contextual) that fades with TextTransparency.
+local function textStroke(l, max)
+	local st = Instance.new("UIStroke")
+	st.Name = "TextStroke"
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	st.Color = UIKit.Stroke
+	st.LineJoinMode = Enum.LineJoinMode.Round
+	st.Thickness = max >= 26 and 2.5 or (max >= 16 and 2 or 1.5)
+	st.Transparency = l.TextTransparency
+	st.Parent = l
+	l:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+		st.Transparency = l.TextTransparency
+	end)
+	return st
+end
+
+-- Themed text. props.Max = max text size; props.Body = small Builder Sans text; props.NoStroke.
 function UIKit.label(parent, props)
 	props = props or {}
 	local max = props.Max or 22
-	props.Max = nil
+	local body, noStroke = props.Body, props.NoStroke
+	props.Max, props.Body, props.NoStroke = nil, nil, nil
 	local base = {
 		BackgroundTransparency = 1,
 		Font = UIKit.Font,
 		TextColor3 = UIKit.White,
 		TextScaled = true,
-		TextStrokeColor3 = UIKit.Dark,
-		TextStrokeTransparency = 0.2,
+		TextStrokeColor3 = UIKit.Stroke,
+		TextStrokeTransparency = 1,
 		Text = "",
 	}
+	if body then
+		base.Font = nil
+		base.FontFace = UIKit.BodyFont
+	end
 	for k, v in pairs(props) do
 		base[k] = v
 	end
 	local l = UIKit.new("TextLabel", base, parent)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = max, MinTextSize = 6 }, l)
+	if not noStroke then
+		textStroke(l, max)
+	end
 	return l
 end
 
+---------------------------------------------------------------- icons
+-- Image icon (or emoji fallback) for a key in Data.Icons.
+function UIKit.icon(parent, key, props)
+	local id = Icons[key]
+	local o
+	if type(id) == "string" and id ~= "" then
+		o = UIKit.new("ImageLabel", {
+			Name = "Icon", BackgroundTransparency = 1, Image = id, ScaleType = Enum.ScaleType.Fit,
+		}, nil)
+	else
+		o = Instance.new("TextLabel")
+		o.Name = "Icon"
+		o.BackgroundTransparency = 1
+		o.TextScaled = true
+		o.Font = UIKit.Font
+		o.TextColor3 = UIKit.White
+		o.Text = (Icons.Emoji and Icons.Emoji[key]) or "?"
+	end
+	for k, v in pairs(props or {}) do
+		o[k] = v
+	end
+	o.Parent = parent
+	return o
+end
+
+function UIKit.iconImage(key)
+	return Icons[key] or ""
+end
+
+-- Icon at the left of a button's text (or centered when the button has no text). key=nil removes it.
+function UIKit.setIcon(button, key)
+	local holder = button:FindFirstChild("BtnIcon")
+	local pad = button:FindFirstChild("IconPad")
+	if not key then
+		if holder then holder:Destroy() end
+		if pad then pad:Destroy() end
+		return
+	end
+	if holder and holder:GetAttribute("Key") == key then
+		return
+	end
+	if holder then
+		holder:Destroy()
+	end
+	holder = UIKit.icon(button, key, { Name = "BtnIcon", ZIndex = button.ZIndex + 1 })
+	holder:SetAttribute("Key", key)
+	if not pad then
+		pad = UIKit.new("UIPadding", { Name = "IconPad" }, button)
+	end
+	local function fit()
+		if not holder.Parent then return end
+		local h = button.AbsoluteSize.Y
+		local s = math.max(14, math.floor(math.min(h * 0.74, button.AbsoluteSize.X * 0.6)))
+		holder.Size = UDim2.fromOffset(s, s)
+		if button.Text == "" then
+			holder.AnchorPoint = Vector2.new(0.5, 0.5)
+			holder.Position = UDim2.fromScale(0.5, 0.5)
+			pad.PaddingLeft = UDim.new(0, 0)
+		else
+			holder.AnchorPoint = Vector2.new(1, 0.5)
+			holder.Position = UDim2.new(0, -3, 0.5, 0)
+			pad.PaddingLeft = UDim.new(0, s + 9)
+			pad.PaddingRight = UDim.new(0, 6)
+		end
+	end
+	if not button:GetAttribute("IconFitHooked") then
+		button:SetAttribute("IconFitHooked", true)
+		button:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			local f = button:FindFirstChild("BtnIcon")
+			if f then UIKit._fitIcon(button) end
+		end)
+		button:GetPropertyChangedSignal("Text"):Connect(function()
+			if button:FindFirstChild("BtnIcon") then UIKit._fitIcon(button) end
+		end)
+	end
+	UIKit._fitters = UIKit._fitters or setmetatable({}, { __mode = "k" })
+	UIKit._fitters[button] = fit
+	fit()
+end
+
+function UIKit._fitIcon(button)
+	local f = UIKit._fitters and UIKit._fitters[button]
+	if f then f() end
+end
+
+---------------------------------------------------------------- tooltips
+local tipGui, tipFrame, tipLabel
+local tipOwner = nil
+local function ensureTip()
+	if tipGui and tipGui.Parent then return end
+	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
+	tipGui = UIKit.new("ScreenGui", {
+		Name = "TooltipUI", ResetOnSpawn = false, DisplayOrder = 100, IgnoreGuiInset = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}, pg)
+	tipFrame = UIKit.new("Frame", {
+		Name = "Tip", BackgroundColor3 = Color3.fromRGB(20, 15, 44), BackgroundTransparency = 0.05,
+		AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), Visible = false,
+	}, tipGui)
+	UIKit.corner(tipFrame, 8)
+	UIKit.stroke(tipFrame, 2, UIKit.Yellow)
+	UIKit.new("UIPadding", {
+		PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8),
+	}, tipFrame)
+	tipLabel = UIKit.new("TextLabel", {
+		BackgroundTransparency = 1, FontFace = UIKit.BodyFont, TextSize = 15, TextColor3 = UIKit.White,
+		AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, Text = "",
+	}, tipFrame)
+	UIKit.new("UISizeConstraint", { MaxSize = Vector2.new(240, 400) }, tipLabel)
+end
+
+local function showTip(owner, text, at)
+	if type(text) == "function" then
+		local ok, t = pcall(text)
+		text = ok and t or nil
+	end
+	if not text or text == "" then return end
+	ensureTip()
+	tipOwner = owner
+	tipLabel.Text = tostring(text)
+	tipFrame.Visible = true
+	task.defer(function()
+		if tipOwner ~= owner then return end
+		local vp = tipGui.AbsoluteSize
+		local sz = tipFrame.AbsoluteSize
+		local x = math.clamp(at.X + 14, 4, math.max(4, vp.X - sz.X - 4))
+		local y = at.Y + 20
+		if y + sz.Y > vp.Y - 4 then
+			y = at.Y - sz.Y - 12
+		end
+		tipFrame.Position = UDim2.fromOffset(x, math.max(4, y))
+	end)
+end
+
+local function hideTip(owner)
+	if tipFrame and (owner == nil or tipOwner == owner) then
+		tipFrame.Visible = false
+		tipOwner = nil
+	end
+end
+UIKit.hideTooltip = hideTip
+
+-- Hover (mouse, 0.3 s) or long-press (touch, 0.5 s) shows a small description. text may be a function.
+function UIKit.tooltip(obj, text)
+	obj:SetAttribute("Tooltip", type(text) == "string" and text or "")
+	local hoverToken, pressToken = 0, 0
+	obj.MouseEnter:Connect(function(x, y)
+		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then return end
+		hoverToken += 1
+		local my = hoverToken
+		task.delay(0.3, function()
+			if my == hoverToken and obj.Visible then
+				local m = UserInputService:GetMouseLocation()
+				showTip(obj, text, m)
+			end
+		end)
+	end)
+	obj.MouseLeave:Connect(function()
+		hoverToken += 1
+		hideTip(obj)
+	end)
+	obj.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch then return end
+		pressToken += 1
+		local my = pressToken
+		task.delay(0.5, function()
+			if my == pressToken then
+				local p = obj.AbsolutePosition
+				local guiInset = tipGui and tipGui.IgnoreGuiInset and game:GetService("GuiService"):GetGuiInset() or Vector2.zero
+				showTip(obj, text, Vector2.new(p.X, p.Y + guiInset.Y - 70))
+			end
+		end)
+	end)
+	obj.InputEnded:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch then return end
+		pressToken += 1
+		task.delay(1.4, function()
+			hideTip(obj)
+		end)
+	end)
+	obj:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not obj.Visible then hideTip(obj) end
+	end)
+end
+
+---------------------------------------------------------------- motion
+local BACK = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+-- Press feedback: squash-and-bounce on Activated, slight lift while hovered with a mouse.
+-- (Skipped if the button already has its own UIScale.)
+function UIKit.pressFx(button)
+	local hovering = false
+	local function scale()
+		local sc = button:FindFirstChildOfClass("UIScale")
+		if not sc then
+			sc = Instance.new("UIScale")
+			sc.Name = "PressScale"
+			sc.Parent = button
+		elseif sc.Name ~= "PressScale" then
+			return nil
+		end
+		return sc
+	end
+	button.Activated:Connect(function()
+		local sc = scale()
+		if not sc then return end
+		sc.Scale = 0.9
+		TweenService:Create(sc, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = hovering and 1.05 or 1 }):Play()
+	end)
+	button.MouseEnter:Connect(function()
+		if UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then return end
+		local sc = scale()
+		if not sc then return end
+		hovering = true
+		TweenService:Create(sc, TweenInfo.new(0.12), { Scale = 1.05 }):Play()
+	end)
+	button.MouseLeave:Connect(function()
+		hovering = false
+		local sc = button:FindFirstChild("PressScale")
+		if sc then
+			TweenService:Create(sc, TweenInfo.new(0.12), { Scale = 1 }):Play()
+		end
+	end)
+end
+
+-- Window open: scale 0.85 -> 1 with Back easing.
+function UIKit.popIn(frame)
+	local sc = frame:FindFirstChild("OpenScale") or UIKit.new("UIScale", { Name = "OpenScale" }, frame)
+	sc.Scale = 0.85
+	TweenService:Create(sc, BACK, { Scale = 1 }):Play()
+end
+
+-- Window close: quick shrink, then done() (which should hide it).
+function UIKit.popOut(frame, done)
+	local sc = frame:FindFirstChild("OpenScale")
+	if not sc or not frame.Visible then
+		done()
+		return
+	end
+	local tw = TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.88 })
+	tw.Completed:Once(function()
+		done()
+		sc.Scale = 1
+	end)
+	tw:Play()
+end
+
+-- Pop frame in whenever it becomes visible (and/or whenever watchGui gets Enabled).
+function UIKit.autoPop(frame, watchGui)
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		if frame.Visible then UIKit.popIn(frame) end
+	end)
+	if watchGui then
+		watchGui:GetPropertyChangedSignal("Enabled"):Connect(function()
+			if watchGui.Enabled and frame.Visible then UIKit.popIn(frame) end
+		end)
+	end
+end
+
+-- Drop shadow: a dark sibling that follows the frame's absolute rect (incl. UIScale) and visibility.
+function UIKit.shadow(frame, offset, radius)
+	offset = offset or 6
+	local parent = frame.Parent
+	local s = UIKit.new("Frame", {
+		Name = frame.Name .. "_Shadow", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55,
+		BorderSizePixel = 0, ZIndex = frame.ZIndex - 1, Visible = frame.Visible, Active = false,
+	}, parent)
+	UIKit.corner(s, radius or 16)
+	local function sync()
+		if not s.Parent then return end
+		local pa = parent:IsA("GuiBase2d") and parent.AbsolutePosition or Vector2.zero
+		local p, z = frame.AbsolutePosition, frame.AbsoluteSize
+		s.Position = UDim2.fromOffset(p.X - pa.X, p.Y - pa.Y + offset)
+		s.Size = UDim2.fromOffset(z.X, z.Y)
+		s.Visible = frame.Visible
+	end
+	frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(sync)
+	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(sync)
+	frame:GetPropertyChangedSignal("Visible"):Connect(sync)
+	frame.Destroying:Connect(function() s:Destroy() end)
+	task.defer(sync)
+	return s
+end
+
+-- List item entrance: small scale-up with a short stagger (i = position in the list).
+function UIKit.listIn(obj, i)
+	local sc = obj:FindFirstChild("ListScale") or UIKit.new("UIScale", { Name = "ListScale" }, obj)
+	sc.Scale = 0.8
+	task.delay(math.min((i or 0) * 0.02, 0.3), function()
+		TweenService:Create(sc, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end)
+end
+
+---------------------------------------------------------------- widgets
+-- Themed button: shaded fill, outline in a darker shade of its color, rounded, press/hover fx.
+-- props.Max = max text size, props.Icon = Data.Icons key, props.Tooltip = text.
 function UIKit.button(parent, props)
 	props = props or {}
 	local max = props.Max or 22
-	props.Max = nil
+	local icon, tip = props.Icon, props.Tooltip
+	props.Max, props.Icon, props.Tooltip = nil, nil, nil
 	local base = {
 		Font = UIKit.Font,
 		TextColor3 = UIKit.White,
 		TextScaled = true,
-		TextStrokeColor3 = UIKit.Dark,
-		TextStrokeTransparency = 0.2,
+		TextStrokeColor3 = UIKit.Stroke,
+		TextStrokeTransparency = 0,
 		BackgroundColor3 = UIKit.Green,
+		BorderSizePixel = 0,
 		AutoButtonColor = true,
 		Text = "",
 	}
@@ -80,28 +442,44 @@ function UIKit.button(parent, props)
 	end
 	local b = UIKit.new("TextButton", base, parent)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = max, MinTextSize = 6 }, b)
-	UIKit.corner(b, 12)
-	UIKit.stroke(b, 3)
+	UIKit.corner(b, 10)
+	local st = UIKit.stroke(b, 2.5, shade(b.BackgroundColor3, 0.6))
+	b:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+		st.Color = shade(b.BackgroundColor3, 0.6)
+	end)
+	UIKit.gradient(b, Color3.fromRGB(196, 196, 210))
 	UIKit.pressFx(b)
+	if icon then
+		UIKit.setIcon(b, icon)
+	end
+	if tip then
+		UIKit.tooltip(b, tip)
+	end
 	return b
 end
 
--- Press feedback: a quick squash-and-bounce on Activated (skipped if the button already has its own UIScale).
-function UIKit.pressFx(button)
-	button.Activated:Connect(function()
-		local sc = button:FindFirstChildOfClass("UIScale")
-		if not sc then
-			sc = Instance.new("UIScale")
-			sc.Name = "PressScale"
-			sc.Parent = button
-		elseif sc.Name ~= "PressScale" then
-			return
-		end
-		sc.Scale = 0.9
-		TweenService:Create(sc, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	end)
+-- Square tile: icon on top, short label underneath (menu / roll bar tiles).
+function UIKit.tile(parent, props)
+	props = props or {}
+	local icon, label, tip = props.Icon, props.Label or "", props.Tooltip
+	props.Icon, props.Label, props.Tooltip = nil, nil, nil
+	props.Text = ""
+	local b = UIKit.button(parent, props)
+	UIKit.icon(b, icon, {
+		Name = "TileIcon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3),
+		Size = UDim2.new(0.8, 0, 0.62, -3), ZIndex = b.ZIndex + 1,
+	})
+	local l = UIKit.label(b, {
+		Name = "TileLabel", Text = label, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2),
+		Size = UDim2.new(1, -4, 0.34, 0), Max = 15, ZIndex = b.ZIndex + 1,
+	})
+	if tip then
+		UIKit.tooltip(b, tip)
+	end
+	return b, l
 end
 
+-- Themed panel: navy/purple fill with a vertical gradient, thick dark outline, rounded corners.
 function UIKit.panel(parent, props)
 	local base = { BackgroundColor3 = UIKit.Panel, BorderSizePixel = 0 }
 	for k, v in pairs(props or {}) do
@@ -109,14 +487,67 @@ function UIKit.panel(parent, props)
 	end
 	local p = UIKit.new("Frame", base, parent)
 	UIKit.corner(p, 14)
-	UIKit.stroke(p, 4)
+	UIKit.stroke(p, 3)
+	UIKit.gradient(p, Color3.fromRGB(150, 145, 175))
 	return p
+end
+
+-- Rounded progress bar: returns back, fill, text label.
+function UIKit.bar(parent, props, fillColor)
+	local back = UIKit.new("Frame", {
+		BackgroundColor3 = UIKit.Dark, BorderSizePixel = 0,
+	}, parent)
+	for k, v in pairs(props or {}) do
+		back[k] = v
+	end
+	UIKit.corner(back, 8)
+	UIKit.stroke(back, 2)
+	local fill = UIKit.new("Frame", {
+		Name = "Fill", BackgroundColor3 = fillColor or UIKit.Green, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1),
+	}, back)
+	UIKit.corner(fill, 8)
+	UIKit.gradient(fill, Color3.fromRGB(170, 170, 185))
+	local text = UIKit.label(back, { Name = "Text", Size = UDim2.fromScale(1, 1), Max = 16, ZIndex = back.ZIndex + 2 })
+	return back, fill, text
+end
+
+-- Small rounded chip (icon + value), e.g. HUD stats. Returns frame, valueLabel.
+function UIKit.chip(parent, iconKey, props, color)
+	local f = UIKit.new("Frame", { BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.15, BorderSizePixel = 0 }, parent)
+	for k, v in pairs(props or {}) do
+		f[k] = v
+	end
+	UIKit.corner(f, 10)
+	UIKit.stroke(f, 2)
+	UIKit.icon(f, iconKey, {
+		Name = "ChipIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0),
+		Size = UDim2.new(1, 0, 1, -4), SizeConstraint = Enum.SizeConstraint.RelativeYY,
+	})
+	local l = UIKit.label(f, {
+		Name = "Value", Position = UDim2.new(0, 0, 0, 2), Size = UDim2.new(1, -6, 1, -4),
+		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or UIKit.White, Max = 20,
+	})
+	-- keep text clear of the icon
+	local pad = UIKit.new("UIPadding", {}, l)
+	local function fit()
+		pad.PaddingLeft = UDim.new(0, f.AbsoluteSize.Y + 4)
+	end
+	f:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+	return f, l
 end
 
 function UIKit.gui(name)
 	return Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild(name)
 end
 
+-- Scale for corner HUD rails so they fit phone landscape (~390 px tall) and tablets.
+function UIKit.hudScale(viewport)
+	viewport = viewport or workspace.CurrentCamera.ViewportSize
+	return math.clamp(math.min(viewport.Y / 640, viewport.X / 1000), 0.72, 1)
+end
+
+---------------------------------------------------------------- rarity / item helpers
 function UIKit.rarity(tier)
 	return Rarities.ById[tier]
 end
@@ -146,6 +577,11 @@ end
 function UIKit.traitName(id)
 	local t = id and Traits.ById[id]
 	return t and t.Name or (id and tostring(id)) or nil
+end
+
+function UIKit.traitDescription(id)
+	local t = id and Traits.ById[id]
+	return t and t.Description or nil
 end
 
 function UIKit.mutationMult(id)

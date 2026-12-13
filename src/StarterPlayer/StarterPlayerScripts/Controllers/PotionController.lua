@@ -1,4 +1,4 @@
--- Phase 7: Luck potion button (under the left menu) showing the count, and an active-boost timer.
+-- Phase 7: Luck potion button (in the left menu rail, under the tiles) showing the count, and an active-boost timer.
 -- Server owns everything: this only calls MetaRequest("UsePotion", "Luck2x").
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,17 +17,25 @@ function PotionController:Start()
 	local def = GameConfig.Potions and GameConfig.Potions.Luck2x or {}
 	local potionName = def.Name or "2x Luck"
 
-	local btn = UIKit.button(gui, {
-		Name = "PotionButton", Position = UDim2.fromOffset(8, 216), Size = UDim2.fromOffset(100, 40),
-		BackgroundColor3 = Color3.fromRGB(110, 200, 255), Max = 20, Visible = false,
+	-- lives in the left menu rail (ProgressMenuController); falls back to its own spot if the rail is missing
+	local rail = UIKit.gui("ProgressUI"):WaitForChild("LeftRail", 10)
+	local btn = UIKit.button(rail or gui, {
+		Name = "PotionButton", Position = UDim2.fromOffset(8, 300), Size = rail and UDim2.new(1, 0, 0, 44) or UDim2.fromOffset(120, 44),
+		BackgroundColor3 = UIKit.Cyan, Max = 20, Visible = false, LayoutOrder = 10, Icon = "Potion",
+		Tooltip = "Drink a Luck potion: " .. potionName .. " for a while (online time only)",
 	})
-	local timer = UIKit.panel(gui, {
-		Name = "BoostTimer", Position = UDim2.fromOffset(8, 262), Size = UDim2.fromOffset(132, 30), Visible = false,
-		BackgroundColor3 = Color3.fromRGB(30, 80, 70),
+	local timer = UIKit.panel(rail or gui, {
+		Name = "BoostTimer", Position = UDim2.fromOffset(8, 350), Size = rail and UDim2.new(1, 0, 0, 30) or UDim2.fromOffset(120, 30),
+		Visible = false, BackgroundColor3 = Color3.fromRGB(34, 110, 90), LayoutOrder = 11,
+	})
+	UIKit.icon(timer, "Luck", {
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.new(1, -4, 1, -4),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
 	})
 	local timerText = UIKit.label(timer, {
-		Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 1, -4), TextColor3 = UIKit.Green, Max = 17,
+		Position = UDim2.new(0, 28, 0, 2), Size = UDim2.new(1, -32, 1, -4), TextColor3 = UIKit.Green, Max = 17,
 	})
+	UIKit.tooltip(timer, "Luck potion active")
 
 	-- Small toast for the result message
 	local toast = UIKit.label(gui, {
@@ -54,7 +62,7 @@ function PotionController:Start()
 	end
 	local function refresh()
 		btn.Visible = count() > 0
-		btn.Text = "\u{1F9EA} x" .. count()
+		btn.Text = "x" .. count()
 		local left = endAt - os.clock()
 		timer.Visible = left > 0
 		if left > 0 then

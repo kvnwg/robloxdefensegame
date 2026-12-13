@@ -36,6 +36,13 @@ function StartScreenController:Start()
 	continueButton.Visible = false
 	continueButton.BackgroundColor3 = UIKit.Yellow
 	continueButton.Parent = panel
+	-- theme: icons + press/hover feedback (static objects are pre-styled in StarterGui)
+	UIKit.setIcon(button, "Play")
+	UIKit.pressFx(button)
+	UIKit.setIcon(continueButton, "Trophy")
+	UIKit.pressFx(continueButton)
+	UIKit.autoPop(panel)
+	UIKit.popIn(panel)
 	local worldButtons = {}
 
 	local function unlocked(w)
@@ -71,6 +78,7 @@ function StartScreenController:Start()
 			Text = tostring(w.Order),
 			LayoutOrder = i,
 			Max = 22,
+			Tooltip = "World " .. w.Order .. ": " .. tostring(w.Name),
 		})
 		wb.Activated:Connect(function()
 			if unlocked(w) then

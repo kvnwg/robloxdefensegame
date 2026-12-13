@@ -11,6 +11,12 @@ local PanelKit = require(script.Parent.PanelKit)
 local ShopPanel = {}
 local player = Players.LocalPlayer
 
+local ENTRY_ICONS = {
+	QuickRoll = "FireRate", DoubleCash = "Cash", ExtraSlots = "Bag", AutoRoll = "Auto",
+	TraitRerolls5 = "Reroll", TraitRerolls20 = "Reroll", Revive = "Revive", LuckPotion = "Potion", LuckPotion3 = "Potion",
+	AutoRoll10 = "Auto",
+}
+
 local function sorted(map)
 	local list = {}
 	for key, e in pairs(map) do
@@ -61,14 +67,18 @@ function ShopPanel.Build(gui)
 	local tabButtons = {}
 	for i, name in ipairs({ "Passes", "Items" }) do
 		local b = UIKit.button(frame, {
-			Position = UDim2.new(0.04 + (i - 1) * 0.3, 0, 0.115, 0),
-			Size = UDim2.fromScale(0.28, 0.075),
+			Position = UDim2.new(0.04 + (i - 1) * 0.3, 0, 0.125, 0),
+			Size = UDim2.new(0.28, 0, 0, 38),
 			Text = string.upper(name),
 			Max = 18,
+			Icon = name == "Passes" and "Pass" or "Gift",
+			Tooltip = name == "Passes" and "Game passes: permanent perks" or "Items: potions, rerolls, revives",
 		})
 		tabButtons[name] = b
 	end
 	header.Visible = false
+	body.Position = UDim2.new(0.03, 0, 0.125, 46)
+	body.Size = UDim2.new(0.94, 0, 0.855, -48)
 	PanelKit.list(body)
 
 	local cards = {}
@@ -76,8 +86,13 @@ function ShopPanel.Build(gui)
 	local function addCard(kind, item, order)
 		local e = item.Entry
 		local r = PanelKit.row(body, 84, order)
-		PanelKit.text(r, 0.03, 0.05, 0.6, 0.32, e.Name, UIKit.Yellow, 22)
-		PanelKit.text(r, 0.03, 0.38, 0.62, 0.34, e.Description or "", Color3.fromRGB(190, 185, 215), 14)
+		UIKit.icon(r, ENTRY_ICONS[item.Key] or (kind == "Pass" and "Pass" or "Gift"), {
+			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = UDim2.fromOffset(56, 56), ZIndex = 3,
+		})
+		PanelKit.text(r, 0.03, 0.05, 0.6, 0.32, e.Name, UIKit.Yellow, 22).Position = UDim2.new(0, 68, 0.05, 0)
+		local desc = PanelKit.text(r, 0.03, 0.38, 0.62, 0.34, e.Description or "", UIKit.Muted, 14)
+		desc.Position = UDim2.new(0, 68, 0.38, 0)
+		desc.Size = UDim2.new(0.7, -68, 0.34, 0)
 		local btn = UIKit.button(r, {
 			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0),
 			Size = UDim2.new(0.27, 0, 0.7, 0), Max = 18,
@@ -85,7 +100,9 @@ function ShopPanel.Build(gui)
 		local note
 		if item.Key == "Revive" then
 			note = PanelKit.text(r, 0.03, 0.72, 0.6, 0.24, "", UIKit.Green, 14)
+			note.Position = UDim2.new(0, 68, 0.72, 0)
 		end
+		UIKit.tooltip(btn, e.Name .. ": " .. tostring(e.Description or ""))
 		btn.Activated:Connect(function()
 			local text, _, enabled = ShopPanel.ButtonState(kind, item.Key, e)
 			if not enabled then return end

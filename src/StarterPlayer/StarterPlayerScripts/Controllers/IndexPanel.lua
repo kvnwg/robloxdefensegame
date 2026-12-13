@@ -13,12 +13,12 @@ local IndexRewards = require(Shared.Data.IndexRewards)
 local IndexPanel = {}
 
 local TABS = {
-	{ Id = "Turret", Label = "Turrets", Kind = "Items" },
-	{ Id = "Structure", Label = "Structures", Kind = "Items" },
-	{ Id = "Weapon", Label = "Weapons", Kind = "Items" },
-	{ Id = "Mutations", Label = "Mutations", Kind = "Mutations" },
-	{ Id = "Traits", Label = "Traits", Kind = "Traits" },
-	{ Id = "Rewards", Label = "Rewards", Kind = "Rewards" },
+	{ Id = "Turret", Label = "Turrets", Kind = "Items", Icon = "Turret" },
+	{ Id = "Structure", Label = "Structures", Kind = "Items", Icon = "Structure" },
+	{ Id = "Weapon", Label = "Weapons", Kind = "Items", Icon = "Weapon" },
+	{ Id = "Mutations", Label = "Mutations", Kind = "Mutations", Icon = "Mutation" },
+	{ Id = "Traits", Label = "Traits", Kind = "Traits", Icon = "Trait" },
+	{ Id = "Rewards", Label = "Rewards", Kind = "Rewards", Icon = "Trophy" },
 }
 
 local function itemsOf(category)
@@ -76,15 +76,15 @@ function IndexPanel.Build(gui)
 	local bar = UIKit.new("Frame", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromScale(0.03, 0.19),
-		Size = UDim2.fromScale(0.94, 0.07),
+		Size = UDim2.new(0.94, 0, 0, 40),
 	}, frame)
 	UIKit.new("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		Padding = UDim.new(0, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, bar)
-	body.Position = UDim2.fromScale(0.03, 0.28)
-	body.Size = UDim2.fromScale(0.94, 0.69)
+	body.Position = UDim2.new(0.03, 0, 0.19, 46)
+	body.Size = UDim2.new(0.94, 0, 0.78, -46)
 
 	local grid = UIKit.new("UIGridLayout", {
 		CellSize = UDim2.new(0.325, 0, 0, 56),
@@ -93,10 +93,15 @@ function IndexPanel.Build(gui)
 	}, body)
 	UIKit.new("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 2) }, body)
 
-	local function cell(text, sub, color, order)
-		local c = UIKit.new("Frame", { BackgroundColor3 = UIKit.Dark, BorderSizePixel = 0, LayoutOrder = order }, body)
+	local function cell(text, sub, color, order, tip)
+		local c = UIKit.new("Frame", { BackgroundColor3 = UIKit.Dark:Lerp(color, 0.12), BorderSizePixel = 0, LayoutOrder = order }, body)
 		UIKit.corner(c, 10)
 		UIKit.stroke(c, 2, color)
+		UIKit.gradient(c, Color3.fromRGB(170, 165, 195))
+		UIKit.listIn(c, order)
+		if tip then
+			UIKit.tooltip(c, tip)
+		end
 		PanelKit.text(c, 0.05, 0.06, 0.9, 0.55, text, color, 18, Enum.TextXAlignment.Center)
 		PanelKit.text(c, 0.05, 0.6, 0.9, 0.34, sub, UIKit.White, 13, Enum.TextXAlignment.Center)
 	end
@@ -133,9 +138,9 @@ function IndexPanel.Build(gui)
 				local color = UIKit.tierColor(it.Rarity)
 				if n and n > 0 then
 					found += 1
-					cell(it.Name, "x" .. n, color, i)
+					cell(it.Name, "x" .. n, color, i, it.Name .. " (" .. tostring(it.Rarity) .. "): rolled " .. n .. " times")
 				else
-					cell("???", it.Rarity, dim(color), i)
+					cell("???", it.Rarity, dim(color), i, "Not found yet (" .. tostring(it.Rarity) .. ")")
 				end
 			end
 			header.Text = string.format("Index Luck x%.2f    %s: %d / %d", p.IndexLuckMult or 1, current.Label, found, #list2)
@@ -166,19 +171,24 @@ function IndexPanel.Build(gui)
 		current = tab
 		for id, b in pairs(tabButtons) do
 			b.BackgroundColor3 = (id == tab.Id) and UIKit.Yellow or UIKit.Grey
+			b.Text = (id == tab.Id) and b:GetAttribute("Label") or ""
 		end
 		body.CanvasPosition = Vector2.zero
 		render()
 	end
 
 	for i, t in ipairs(TABS) do
+		-- the selected tab shows icon + label, the others icon only (fits phones)
 		local b = UIKit.button(bar, {
 			Size = UDim2.new(1 / #TABS, -4, 1, 0),
 			Text = t.Label,
 			LayoutOrder = i,
 			BackgroundColor3 = UIKit.Grey,
 			Max = 16,
+			Icon = t.Icon,
+			Tooltip = t.Label,
 		})
+		b:SetAttribute("Label", t.Label)
 		b.Activated:Connect(function()
 			select(t)
 		end)

@@ -1,155 +1,558 @@
--- FxController: draws turret shots sent by the server on the TurretFx unreliable remote:
+-- FxController: draws turret / weapon shots sent by the server on the TurretFx unreliable remote:
 --   (fromPos, toPositions, projectile, color, splash)
--- Cheap, short-lived, client-only parts in workspace.ClientFx (max MAX_PARTS alive):
--- tracers for Bullet/Arrow/Cannonball/Rocket/Frost, fading neon lines for Laser/Beam,
--- zig-zag chains for Lightning, and an expanding sphere for splash damage and Mine blasts.
+-- Everything is client-only, pooled and capped (tunables in Shared.Data.Fx):
+--  * travelling projectiles (bullets with short trails, wooden arrows with trails, arcing
+--    cannonballs with smoke, rockets with fire + smoke, frost shards with sparkle trails),
+--    moved together with workspace:BulkMoveTo; flight time 0.08-0.25 s so they land about
+--    when the server's instant damage shows,
+--  * lasers / beams as fading Beam objects, lightning as jagged Beam chains that re-jag once,
+--  * hit sparks in the shot color, splash / mine explosions (flash, ground ring, debris, smoke),
+--  * muzzle flash (pop ball + brief PointLight + sparks) and head recoil,
+--  * melee slash arcs.
+-- Effects whose start and end are farther than Fx.CullDistance from the camera are skipped.
+-- Camera shakes for explosions near the camera go through CameraShakeController.
 
 local RS = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 
-local MAX_PARTS = 150
-local TRACER_SPEED = 260 -- studs per second (flight time is clamped to 0.12-0.25 s)
-
-local TRACERS = {
-	Bullet = { Size = Vector3.new(0.3, 0.3, 1.4), Shape = Enum.PartType.Block },
-	Arrow = { Size = Vector3.new(0.2, 0.2, 2.2), Shape = Enum.PartType.Block, Material = Enum.Material.Wood },
-	Cannonball = { Size = Vector3.new(1.3, 1.3, 1.3), Shape = Enum.PartType.Ball, Material = Enum.Material.Metal },
-	Rocket = { Size = Vector3.new(0.55, 0.55, 1.8), Shape = Enum.PartType.Block },
-	Frost = { Size = Vector3.new(0.9, 0.9, 0.9), Shape = Enum.PartType.Ball, Material = Enum.Material.Ice },
-}
+local Fx = require(RS.Shared.Data.Fx)
+local CameraShake = require(script.Parent.CameraShakeController)
 
 local FxController = {}
-local folder
-local live = 0
 
-local function newPart(size: Vector3, color: Color3, material, shape)
-	if live >= MAX_PARTS then
-		return nil
-	end
-	live += 1
+local FAR = CFrame.new(0, -10000, 0)
+local WHITE = Color3.new(1, 1, 1)
+local FIRE = Color3.fromRGB(255, 140, 40)
+local SPARK_TEX = "rbxasset://textures/particles/sparkles_main.dds"
+local SMOKE_TEX = "rbxasset://textures/particles/smoke_main.dds"
+local FIRE_TEX = "rbxasset://textures/particles/fire_main.dds"
+
+local folder
+
+------------------------------------------------------------------ helpers
+local function basePart(size: Vector3, color: Color3?, material, shape)
 	local p = Instance.new("Part")
 	p.Size = size
-	p.Color = color
+	p.Color = color or WHITE
 	p.Material = material or Enum.Material.Neon
 	if shape then
 		p.Shape = shape
 	end
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.Destroying:Connect(function()
-		live -= 1
-	end)
+	p.CFrame = FAR
+	p.Parent = folder
 	return p
 end
 
-local function fadeOut(p, time: number, props)
-	props = props or {}
-	props.Transparency = 1
-	local tw = TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
-	tw.Completed:Connect(function()
-		p:Destroy()
-	end)
-	tw:Play()
+local function emitter(parent, props)
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled = false
+	for k, v in pairs(props) do
+		e[k] = v
+	end
+	e.Parent = parent
+	return e
 end
 
-local function blast(pos: Vector3, radius: number, color: Color3)
-	local p = newPart(Vector3.new(1, 1, 1), color, Enum.Material.Neon, Enum.PartType.Ball)
-	if not p then
-		return
+local function emitAt(e, pos: Vector3, n: number)
+	if e and n > 0 then
+		e.Parent.CFrame = CFrame.new(pos)
+		e:Emit(n)
 	end
-	p.Transparency = 0.35
-	p.CFrame = CFrame.new(pos)
-	p.Parent = folder
-	local d = math.max(radius, 1) * 2
-	fadeOut(p, 0.3, { Size = Vector3.new(d, d, d) })
 end
 
--- A straight neon bar from a to b (used for lasers, beams and lightning segments).
-local function line(a: Vector3, b: Vector3, width: number, color: Color3, time: number)
-	local len = (b - a).Magnitude
-	if len < 0.05 then
-		return
-	end
-	local p = newPart(Vector3.new(width, width, len), color)
-	if not p then
-		return
-	end
-	p.CFrame = CFrame.lookAt((a + b) / 2, b)
-	p.Parent = folder
-	fadeOut(p, time, { Size = Vector3.new(width * 0.2, width * 0.2, len) })
+local function randVec()
+	return Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2
 end
 
-local function tracer(from: Vector3, to: Vector3, kind: string, color: Color3, splash: number)
-	local style = TRACERS[kind] or TRACERS.Bullet
-	local p = newPart(style.Size, color, style.Material, style.Shape)
-	if not p then
-		return
+local function visible(a: Vector3, b: Vector3?)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return false
 	end
-	local dist = (to - from).Magnitude
-	local time = math.clamp(dist / TRACER_SPEED, 0.12, 0.25)
-	local look = dist > 0.05 and CFrame.lookAt(from, to) or CFrame.new(from)
-	p.CFrame = look
-	p.Parent = folder
-	local tw = TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Linear), { CFrame = look.Rotation + to })
-	tw.Completed:Connect(function()
-		p:Destroy()
-		if splash > 0 then
-			blast(to, splash, color)
-		elseif kind == "Frost" then
-			blast(to, 1.5, color)
+	local c = cam.CFrame.Position
+	local r = Fx.CullDistance
+	return (c - a).Magnitude <= r or (b ~= nil and (c - b).Magnitude <= r)
+end
+
+------------------------------------------------------------------ animations
+-- { T0, Dur, Step(alpha, elapsed), Done() }
+local anims = {}
+local function animate(dur: number, step, done)
+	table.insert(anims, { T0 = os.clock(), Dur = dur, Step = step, Done = done })
+end
+
+------------------------------------------------------------------ shared emitters
+local smokeEmitter, debrisEmitter, frostEmitter
+local function buildSharedEmitters()
+	local function holder()
+		local p = basePart(Vector3.new(0.2, 0.2, 0.2))
+		p.Transparency = 1
+		return p
+	end
+	smokeEmitter = emitter(holder(), {
+		Texture = SMOKE_TEX, Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(4, 9),
+		SpreadAngle = Vector2.new(180, 180), Drag = 5, Rotation = NumberRange.new(0, 360),
+		Size = NumberSequence.new(1.5, 4), Transparency = NumberSequence.new(0.35, 1),
+		Color = ColorSequence.new(Color3.fromRGB(170, 165, 160)), LightInfluence = 0.6,
+	})
+	debrisEmitter = emitter(holder(), {
+		Lifetime = NumberRange.new(0.5, 0.8), Speed = NumberRange.new(14, 26),
+		SpreadAngle = Vector2.new(60, 60), EmissionDirection = Enum.NormalId.Top,
+		Acceleration = Vector3.new(0, -70, 0), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-300, 300),
+		Size = NumberSequence.new(0.45, 0.3), Transparency = NumberSequence.new(0, 0.6),
+		Color = ColorSequence.new(Fx.Splash.DebrisColor), LightInfluence = 1,
+		Texture = "rbxasset://textures/particles/explosion01_core_main.dds",
+	})
+	frostEmitter = emitter(holder(), {
+		Texture = SPARK_TEX, Lifetime = NumberRange.new(0.25, 0.5), Speed = NumberRange.new(8, 16),
+		SpreadAngle = Vector2.new(180, 180), Drag = 4, Acceleration = Vector3.new(0, -20, 0),
+		Size = NumberSequence.new(0.6, 0), Color = ColorSequence.new(Color3.fromRGB(200, 240, 255)),
+		LightEmission = 1, LightInfluence = 0,
+	})
+end
+
+-- One spark emitter per shot color (LRU, capped): particles read the emitter's current Color,
+-- so different colors need different emitters.
+local sparkCache, sparkOrder = {}, {}
+local function sparkEmitter(color: Color3)
+	local key = color:ToHex()
+	local e = sparkCache[key]
+	if e then
+		return e
+	end
+	if #sparkOrder >= Fx.MaxEmitterColors then
+		local oldKey = table.remove(sparkOrder, 1)
+		e = sparkCache[oldKey]
+		sparkCache[oldKey] = nil
+	else
+		local p = basePart(Vector3.new(0.2, 0.2, 0.2))
+		p.Transparency = 1
+		local h = Fx.Hit
+		e = emitter(p, {
+			Texture = SPARK_TEX, Lifetime = h.SparkLifetime, Speed = h.SparkSpeed,
+			SpreadAngle = Vector2.new(180, 180), Drag = 6, Acceleration = Vector3.new(0, -25, 0),
+			Size = NumberSequence.new(h.SparkSize, 0), LightEmission = 1, LightInfluence = 0,
+		})
+	end
+	e.Color = ColorSequence.new(WHITE:Lerp(color, 0.35), color)
+	sparkCache[key] = e
+	table.insert(sparkOrder, key)
+	return e
+end
+
+------------------------------------------------------------------ beams
+local beamPool, beamLive = {}, 0
+local function acquireBeam()
+	if beamLive >= Fx.MaxBeams then
+		return nil
+	end
+	beamLive += 1
+	local b = table.remove(beamPool)
+	if not b then
+		local a0 = Instance.new("Attachment")
+		a0.Name = "FxBeam0"
+		a0.Parent = workspace.Terrain
+		local a1 = Instance.new("Attachment")
+		a1.Name = "FxBeam1"
+		a1.Parent = workspace.Terrain
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = a0, a1
+		beam.FaceCamera = true
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Segments = 1
+		beam.Enabled = false
+		beam.Parent = folder
+		b = { Beam = beam, A0 = a0, A1 = a1 }
+	end
+	return b
+end
+
+local function releaseBeam(b)
+	b.Beam.Enabled = false
+	beamLive -= 1
+	table.insert(beamPool, b)
+end
+
+local function setBeam(b, p0: Vector3, p1: Vector3, width: number, color: Color3, transp: number)
+	b.A0.WorldPosition = p0
+	b.A1.WorldPosition = p1
+	b.Beam.Width0 = width
+	b.Beam.Width1 = width
+	b.Beam.Color = ColorSequence.new(color)
+	b.Beam.Transparency = NumberSequence.new(transp)
+	b.Beam.Enabled = true
+end
+
+-- Fades a set of beams out over dur, then frees them.
+local function fadeBeams(list, dur: number, width: number, t0: number)
+	animate(dur, function(a)
+		local tr = NumberSequence.new(t0 + (1 - t0) * a)
+		local w = width * (1 - 0.7 * a)
+		for _, b in ipairs(list) do
+			b.Beam.Transparency = tr
+			b.Beam.Width0 = w
+			b.Beam.Width1 = w
+		end
+	end, function()
+		for _, b in ipairs(list) do
+			releaseBeam(b)
 		end
 	end)
-	tw:Play()
+end
+
+------------------------------------------------------------------ splash / impacts
+local splashLive = 0
+local ringPool, ballPool = {}, {}
+local function splash(pos: Vector3, radius: number, color: Color3)
+	local c = Fx.Splash
+	radius = math.max(radius, 1)
+	emitAt(sparkEmitter(color), pos, 12)
+	if splashLive >= Fx.MaxSplashes then
+		return
+	end
+	splashLive += 1
+	local ball = table.remove(ballPool) or basePart(Vector3.one, WHITE, nil, Enum.PartType.Ball)
+	local ring = table.remove(ringPool) or basePart(Vector3.one, WHITE, nil, Enum.PartType.Cylinder)
+	ball.Color = color:Lerp(WHITE, 0.35)
+	ring.Color = color
+	local d = radius * 2
+	ball.Size = Vector3.one
+	ball.CFrame = CFrame.new(pos)
+	ring.Size = Vector3.new(c.RingThickness, 2, 2)
+	ring.CFrame = CFrame.new(pos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	emitAt(debrisEmitter, pos, c.Debris)
+	emitAt(smokeEmitter, pos, c.Smoke)
+	animate(math.max(c.FlashTime, c.RingTime), function(_, el)
+		local fa = math.min(el / c.FlashTime, 1)
+		local s = 1 + (d - 1) * (1 - (1 - fa) ^ 3)
+		ball.Size = Vector3.new(s, s, s)
+		ball.Transparency = 0.3 + 0.7 * fa
+		local ra = math.min(el / c.RingTime, 1)
+		local rs = 2 + (d * 1.15 - 2) * (1 - (1 - ra) ^ 2)
+		ring.Size = Vector3.new(c.RingThickness, rs, rs)
+		ring.Transparency = 0.15 + 0.85 * ra
+	end, function()
+		ball.CFrame = FAR
+		ring.CFrame = FAR
+		table.insert(ballPool, ball)
+		table.insert(ringPool, ring)
+		splashLive -= 1
+	end)
+	CameraShake.ShakeAt(pos, c.ShakeIntensity * math.clamp(radius / 10, 0.5, 2), c.ShakeDuration, c.ShakeRadius)
+end
+
+local function impact(kind: string, pos: Vector3, color: Color3, splashR: number)
+	if splashR > 0 then
+		splash(pos, splashR, kind == "Rocket" and FIRE:Lerp(color, 0.4) or color)
+		return
+	end
+	local st = Fx.Projectiles[kind]
+	emitAt(sparkEmitter(kind == "Arrow" and WHITE or color), pos, st and st.Spark or 6)
+	if kind == "Frost" then
+		emitAt(frostEmitter, pos, 10)
+	elseif kind == "Cannonball" or kind == "Rocket" then
+		emitAt(smokeEmitter, pos, 4)
+		CameraShake.ShakeAt(pos, 0.25, 0.2, 40)
+	end
+end
+
+------------------------------------------------------------------ projectiles
+local projPool = {} -- kind -> { rec }
+local projectiles = {}
+
+local function buildProjectile(kind: string)
+	local st = Fx.Projectiles[kind]
+	local p = basePart(st.Size, st.Color or WHITE, Enum.Material[st.Material], Enum.PartType[st.Shape])
+	local rec = { Part = p, Kind = kind }
+	if st.Trail then
+		local w = st.Trail.Width
+		local a0 = Instance.new("Attachment")
+		a0.Position = Vector3.new(0, w / 2, 0)
+		a0.Parent = p
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(0, -w / 2, 0)
+		a1.Parent = p
+		local t = Instance.new("Trail")
+		t.Attachment0, t.Attachment1 = a0, a1
+		t.Lifetime = st.Trail.Lifetime
+		t.LightEmission = 1
+		t.LightInfluence = 0
+		t.FaceCamera = true
+		t.Transparency = NumberSequence.new(0.15, 1)
+		t.WidthScale = NumberSequence.new(1, 0.2)
+		t.Enabled = false
+		t.Parent = p
+		rec.Trail = t
+	end
+	if st.Smoke then
+		rec.Smoke = emitter(p, {
+			Texture = SMOKE_TEX, Rate = st.Smoke, Lifetime = NumberRange.new(0.25, 0.45), Speed = NumberRange.new(0.5, 1.5),
+			SpreadAngle = Vector2.new(20, 20), Size = NumberSequence.new(0.6, 1.8), Transparency = NumberSequence.new(0.4, 1),
+			Color = ColorSequence.new(Color3.fromRGB(200, 200, 200)), EmissionDirection = Enum.NormalId.Back, LightInfluence = 0.5,
+		})
+	end
+	if st.Fire then
+		rec.Fire = emitter(p, {
+			Texture = FIRE_TEX, Rate = st.Fire, Lifetime = NumberRange.new(0.08, 0.16), Speed = NumberRange.new(2, 4),
+			SpreadAngle = Vector2.new(10, 10), Size = NumberSequence.new(0.8, 0.1), Transparency = NumberSequence.new(0.1, 1),
+			Color = ColorSequence.new(Color3.fromRGB(255, 230, 130), Color3.fromRGB(255, 90, 30)),
+			EmissionDirection = Enum.NormalId.Back, LightEmission = 1, LightInfluence = 0,
+		})
+	end
+	if st.Frosty then
+		rec.Frost = emitter(p, {
+			Texture = SPARK_TEX, Rate = 40, Lifetime = NumberRange.new(0.2, 0.35), Speed = NumberRange.new(0.5, 2),
+			SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.4, 0),
+			Color = ColorSequence.new(Color3.fromRGB(215, 245, 255)), LightEmission = 1, LightInfluence = 0,
+		})
+	end
+	return rec
+end
+
+local function setEmitting(rec, on: boolean)
+	if rec.Smoke then rec.Smoke.Enabled = on end
+	if rec.Fire then rec.Fire.Enabled = on end
+	if rec.Frost then rec.Frost.Enabled = on end
+end
+
+local function releaseProjectile(rec)
+	if rec.Trail then
+		rec.Trail.Enabled = false
+	end
+	setEmitting(rec, false)
+	rec.Part.CFrame = FAR
+	local pool = projPool[rec.Kind]
+	if not pool then
+		pool = {}
+		projPool[rec.Kind] = pool
+	end
+	table.insert(pool, rec)
+end
+
+local function launch(from: Vector3, to: Vector3, kind: string, color: Color3, splashR: number)
+	if not Fx.Projectiles[kind] then
+		kind = "Bullet"
+	end
+	if #projectiles >= Fx.MaxProjectiles then
+		impact(kind, to, color, splashR)
+		return
+	end
+	local st = Fx.Projectiles[kind]
+	local pool = projPool[kind]
+	local rec = (pool and table.remove(pool)) or buildProjectile(kind)
+	local p = rec.Part
+	if not st.Color then
+		p.Color = kind == "Frost" and color:Lerp(WHITE, 0.4) or color
+	end
+	local dist = (to - from).Magnitude
+	local dur = math.clamp(dist / st.Speed, st.MinTime, st.MaxTime)
+	p.CFrame = dist > 0.05 and CFrame.lookAt(from, to) or CFrame.new(from)
+	if rec.Trail then
+		rec.Trail.Color = ColorSequence.new(st.Trail.White and WHITE or color)
+		rec.Trail:Clear()
+		rec.Trail.Enabled = true
+	end
+	setEmitting(rec, true)
+	table.insert(projectiles, {
+		Rec = rec, From = from, To = to, T0 = os.clock(), Dur = dur,
+		ArcH = (st.Arc or 0) * dist, Kind = kind, Color = color, Splash = splashR,
+	})
+end
+
+local bulkParts, bulkCFs = {}, {}
+local function arcPos(s, a: number)
+	return s.From:Lerp(s.To, a) + Vector3.new(0, s.ArcH * 4 * a * (1 - a), 0)
+end
+
+local function updateProjectiles(now: number)
+	table.clear(bulkParts)
+	table.clear(bulkCFs)
+	local i = 1
+	while i <= #projectiles do
+		local s = projectiles[i]
+		local a = (now - s.T0) / s.Dur
+		if a >= 1 then
+			projectiles[i] = projectiles[#projectiles]
+			projectiles[#projectiles] = nil
+			releaseProjectile(s.Rec)
+			impact(s.Kind, s.To, s.Color, s.Splash)
+		else
+			local pos = arcPos(s, a)
+			local ahead = arcPos(s, math.min(a + 0.05, 1))
+			local cf = (ahead - pos).Magnitude > 1e-3 and CFrame.lookAt(pos, ahead) or CFrame.new(pos)
+			table.insert(bulkParts, s.Rec.Part)
+			table.insert(bulkCFs, cf)
+			i += 1
+		end
+	end
+	if #bulkParts > 0 then
+		workspace:BulkMoveTo(bulkParts, bulkCFs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+------------------------------------------------------------------ lasers, lightning, slash
+local function laser(from: Vector3, targets, kind: string, color: Color3, splashR: number)
+	local cfg = Fx.Beams[kind] or Fx.Beams.Laser
+	local list = {}
+	for _, to in ipairs(targets) do
+		if typeof(to) == "Vector3" then
+			local outer = acquireBeam()
+			if outer then
+				setBeam(outer, from, to, cfg.Width, color, 0.25)
+				table.insert(list, outer)
+			end
+			local core = acquireBeam()
+			if core then
+				setBeam(core, from, to, cfg.Width * 0.35, WHITE, 0.05)
+				table.insert(list, core)
+			end
+			impact(kind, to, color, splashR)
+		end
+	end
+	if #list > 0 then
+		fadeBeams(list, cfg.Time, cfg.Width, 0.1)
+	end
 end
 
 local function lightning(from: Vector3, targets, color: Color3)
+	local cfg = Fx.Beams.Lightning
+	local chain = {}
 	local prev = from
 	for _, to in ipairs(targets) do
-		local last = prev
-		for i = 1, 4 do
-			local pt = prev:Lerp(to, i / 4)
-			if i < 4 then
-				pt += Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2.4
-			end
-			line(last, pt, 0.3, color, 0.18)
-			last = pt
+		if typeof(to) == "Vector3" then
+			table.insert(chain, { prev, to })
+			prev = to
 		end
-		prev = to
 	end
+	if #chain == 0 then
+		return
+	end
+	local beams = {}
+	local glow = color:Lerp(WHITE, 0.45)
+	local function jag()
+		local k = 0
+		for _, seg in ipairs(chain) do
+			local a, b = seg[1], seg[2]
+			local last = a
+			for i = 1, cfg.Segments do
+				local pt = a:Lerp(b, i / cfg.Segments)
+				if i < cfg.Segments then
+					pt += randVec() * cfg.Jitter
+				end
+				k += 1
+				if beams[k] == nil then
+					beams[k] = acquireBeam() or false
+				end
+				local bm = beams[k]
+				if bm then
+					setBeam(bm, last, pt, cfg.Width, glow, 0)
+				end
+				last = pt
+			end
+		end
+	end
+	jag()
+	for _, seg in ipairs(chain) do
+		emitAt(sparkEmitter(color), seg[2], 6)
+	end
+	local live = {}
+	for _, b in ipairs(beams) do
+		if b then
+			table.insert(live, b)
+		end
+	end
+	local rejagged = false
+	animate(cfg.Time, function(a, el)
+		if not rejagged and el >= cfg.Rejag then
+			rejagged = true
+			jag()
+		end
+		local tr = NumberSequence.new(a * a)
+		for _, b in ipairs(live) do
+			b.Beam.Transparency = tr
+		end
+	end, function()
+		for _, b in ipairs(live) do
+			releaseBeam(b)
+		end
+	end)
 end
 
--- Melee swing: a curved arc of short neon bars in front of the attacker, fading in ~0.15 s.
+-- Melee swing: a curved arc of beams in front of the attacker.
 local function slash(from: Vector3, to: Vector3, color: Color3)
 	local dir = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
 	if dir.Magnitude < 0.1 then
 		return
 	end
+	local cfg = Fx.Slash
 	local reach = math.clamp(dir.Magnitude, 3, 9)
 	dir = dir.Unit
 	local center = from + Vector3.new(0, 0.5, 0)
 	local prev
+	local list = {}
 	for a = -60, 60, 20 do
 		local r = CFrame.Angles(0, math.rad(a), 0) * dir
 		local pt = center + r * (reach * (1 - math.abs(a) / 400))
 		if prev then
-			line(prev, pt, 0.5, color, 0.15)
+			local b = acquireBeam()
+			if b then
+				setBeam(b, prev, pt, cfg.Width, color:Lerp(WHITE, 0.3), 0.1)
+				table.insert(list, b)
+			end
 		end
 		prev = pt
 	end
-end
-
--- Muzzle flash: a tiny neon ball that pops and fades in 0.08 s.
-local function muzzleFlash(pos: Vector3, color: Color3)
-	local p = newPart(Vector3.new(0.6, 0.6, 0.6), color:Lerp(Color3.new(1, 1, 1), 0.5), Enum.Material.Neon, Enum.PartType.Ball)
-	if not p then
-		return
+	if #list > 0 then
+		fadeBeams(list, cfg.Time, cfg.Width, 0.1)
 	end
-	p.CFrame = CFrame.new(pos)
-	p.Parent = folder
-	fadeOut(p, 0.08, { Size = Vector3.new(1.6, 1.6, 1.6) })
 end
 
--- Recoil: nudge the firing turret's Head back along its facing and snap it home (client-only; the
--- server's next aim pivot replicates over it anyway). Heads are found near the shot origin.
+------------------------------------------------------------------ muzzle flash + recoil
+local flashPool = {}
+local lightsLive = 0
+local function muzzleFlash(pos: Vector3, color: Color3)
+	local c = Fx.Muzzle
+	local rec = table.remove(flashPool)
+	if not rec then
+		local p = basePart(Vector3.one * c.Size, WHITE, nil, Enum.PartType.Ball)
+		local l = Instance.new("PointLight")
+		l.Enabled = false
+		l.Shadows = false
+		l.Parent = p
+		rec = { Part = p, Light = l }
+	end
+	local p = rec.Part
+	p.Color = color:Lerp(WHITE, 0.5)
+	p.Transparency = 0
+	p.Size = Vector3.one * c.Size
+	p.CFrame = CFrame.new(pos)
+	local lit = false
+	if lightsLive < Fx.MaxLights then
+		lightsLive += 1
+		lit = true
+		rec.Light.Color = color
+		rec.Light.Range = c.LightRange
+		rec.Light.Brightness = c.LightBrightness
+		rec.Light.Enabled = true
+	end
+	emitAt(sparkEmitter(color), pos, c.Sparks)
+	animate(c.Time, function(a)
+		local s = c.Size + (c.GrowTo - c.Size) * a
+		p.Size = Vector3.new(s, s, s)
+		p.Transparency = a
+	end, function()
+		p.CFrame = FAR
+		if lit then
+			rec.Light.Enabled = false
+			lightsLive -= 1
+		end
+		table.insert(flashPool, rec)
+	end)
+end
+
+-- Recoil: nudge the firing turret's Head back along its facing and snap it home (client-only).
 local lastRecoil = setmetatable({}, { __mode = "k" })
 local function recoil(from: Vector3)
 	local placed = workspace:FindFirstChild("Placed")
@@ -181,44 +584,61 @@ local function recoil(from: Vector3)
 	end
 end
 
-local function onFx(from, targets, projectile, color, splash)
+------------------------------------------------------------------ remote handler
+local function onFx(from, targets, projectile, color, splashR)
 	if typeof(from) ~= "Vector3" or type(targets) ~= "table" then
 		return
 	end
 	color = typeof(color) == "Color3" and color or Color3.new(1, 1, 0.6)
-	splash = tonumber(splash) or 0
+	splashR = tonumber(splashR) or 0
 	projectile = tostring(projectile)
+	local first = typeof(targets[1]) == "Vector3" and targets[1] or nil
+	if not visible(from, first) then
+		return
+	end
 
 	if projectile == "Slash" then
-		if typeof(targets[1]) == "Vector3" then
-			slash(from, targets[1], color)
+		if first then
+			slash(from, first, color)
 		end
+		return
 	elseif projectile == "Mine" then
-		if typeof(targets[1]) == "Vector3" then
-			blast(targets[1], splash > 0 and splash or 6, color)
+		if first then
+			splash(first, splashR > 0 and splashR or 6, color)
 		end
+		return
 	elseif projectile == "Lightning" then
 		lightning(from, targets, color)
 	elseif projectile == "Laser" or projectile == "Beam" then
-		local width = projectile == "Beam" and 0.7 or 0.25
-		for _, to in ipairs(targets) do
-			if typeof(to) == "Vector3" then
-				line(from, to, width, color, projectile == "Beam" and 0.25 or 0.15)
-				if splash > 0 then
-					blast(to, splash, color)
-				end
-			end
-		end
+		laser(from, targets, projectile, color, splashR)
 	else
 		for _, to in ipairs(targets) do
 			if typeof(to) == "Vector3" then
-				tracer(from, to, projectile, color, splash)
+				launch(from, to, projectile, color, splashR)
 			end
 		end
 	end
-	if projectile ~= "Slash" and projectile ~= "Mine" then
+	if visible(from) then
 		muzzleFlash(from, color)
 		recoil(from)
+	end
+end
+
+------------------------------------------------------------------ public API (other controllers)
+-- FxController.Play(from, targets, projectile, color, splash): same as a TurretFx packet.
+FxController.Play = function(...)
+	if folder then
+		onFx(...)
+	end
+end
+FxController.Splash = function(pos, radius, color)
+	if folder and typeof(pos) == "Vector3" then
+		splash(pos, radius or 6, color or FIRE)
+	end
+end
+FxController.Sparks = function(pos, color, n)
+	if folder and typeof(pos) == "Vector3" then
+		emitAt(sparkEmitter(color or WHITE), pos, n or 8)
 	end
 end
 
@@ -229,6 +649,34 @@ function FxController:Start()
 		folder.Name = "ClientFx"
 		folder.Parent = workspace
 	end
+	buildSharedEmitters()
+	RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		updateProjectiles(now)
+		local i = 1
+		while i <= #anims do
+			local an = anims[i]
+			local el = now - an.T0
+			if el >= an.Dur then
+				anims[i] = anims[#anims]
+				anims[#anims] = nil
+				pcall(an.Step, 1, an.Dur)
+				if an.Done then
+					local ok, err = pcall(an.Done)
+					if not ok then
+						warn("[FxController] " .. tostring(err))
+					end
+				end
+			else
+				local ok, err = pcall(an.Step, el / an.Dur, el)
+				if not ok then
+					warn("[FxController] " .. tostring(err))
+					an.T0 = -math.huge -- finish it next frame
+				end
+				i += 1
+			end
+		end
+	end)
 	RS:WaitForChild("Remotes"):WaitForChild("TurretFx").OnClientEvent:Connect(onFx)
 end
 

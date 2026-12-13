@@ -20,9 +20,12 @@ function RebirthPanel.Build(gui)
 	local btn = UIKit.button(body, {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.74),
-		Size = UDim2.fromScale(0.5, 0.2),
+		Size = UDim2.fromScale(0.6, 0.2),
 		Max = 26,
+		Icon = "Rebirth",
+		Tooltip = "Each rebirth: +50% Luck and +50% Cash forever. Resets Cash, dice and upgrades.",
 	})
+	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(0, 44) }, btn)
 	local confirmArmed = false
 	local refresh
 

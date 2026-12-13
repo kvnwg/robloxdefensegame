@@ -97,11 +97,13 @@ function SpinPanel.Build(gui)
 	end
 
 	-- Right column
-	local info = PanelKit.text(frame, 0.62, 0.22, 0.35, 0.26, "Spin the wheel for Cash, Luck potions or Trait Rerolls!", UIKit.White, 18)
+	local info = PanelKit.text(frame, 0.62, 0.22, 0.35, 0.26, "Spin the wheel for Cash, Luck potions or Trait Rerolls!", UIKit.Muted, 18)
 	info.TextWrapped = true
 	local spinBtn = UIKit.button(frame, {
 		Name = "SpinButton", Position = UDim2.fromScale(0.62, 0.55), Size = UDim2.fromScale(0.35, 0.22), Max = 24,
+		Icon = "Spin", Tooltip = "Free daily spin: Cash, Luck potions or Trait Rerolls",
 	})
+	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(0, 44) }, spinBtn)
 
 	local busy = false
 	local function nextSpin()

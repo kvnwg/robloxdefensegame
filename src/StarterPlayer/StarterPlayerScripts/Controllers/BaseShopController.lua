@@ -36,7 +36,14 @@ function BaseShopController:Start()
 		local rollBtn, rollCost
 		if withRoll then
 			local r = PanelKit.row(body, 76, order)
-			rollBtn = UIKit.button(r, { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), Text = "ROLL" })
+			rollBtn = UIKit.button(r, {
+				Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), Text = "",
+				Tooltip = "Roll with the shared Coins pile",
+			})
+			UIKit.icon(rollBtn, "Roll", {
+				AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.new(0.8, 0, 0.8, 0),
+				SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			})
 			UIKit.label(rollBtn, { Name = "Title", Text = "ROLL", Position = UDim2.new(0, 6, 0, 2), Size = UDim2.new(1, -12, 0.6, 0), Max = 34 })
 			rollCost = UIKit.label(rollBtn, { Position = UDim2.new(0, 6, 0.6, 0), Size = UDim2.new(1, -12, 0.36, 0), Max = 20 })
 			rollBtn.Activated:Connect(function() rollRequest:FireServer() end)
@@ -46,14 +53,17 @@ function BaseShopController:Start()
 			local r = PanelKit.row(body, 66, i)
 			PanelKit.text(r, 0.03, 0.04, 0.55, 0.34, u.Name, UIKit.Yellow, 20)
 			local lv = PanelKit.text(r, 0.03, 0.4, 0.55, 0.26, "", UIKit.White, 16)
-			PanelKit.text(r, 0.03, 0.68, 0.6, 0.26, u.Description, Color3.fromRGB(190, 185, 215), 14)
-			local buy = UIKit.button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0.3, 0, 0.8, 0), Max = 20 })
+			PanelKit.text(r, 0.03, 0.68, 0.6, 0.26, u.Description, UIKit.Muted, 14)
+			local buy = UIKit.button(r, {
+				AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0.3, 0, 0.8, 0), Max = 20,
+				Icon = "Coin", Tooltip = u.Name .. ": " .. tostring(u.Description or ""),
+			})
 			buy.Activated:Connect(function()
 				task.spawn(function()
 					local ok, success, msg = pcall(function() return upgradeRequest:InvokeServer(u.Id) end)
 					if not ok then success, msg = false, "Error" end
 					if msg and msg ~= "" then
-						PanelKit.flash(header, msg, success, function() header.Text = "💰 " .. NumberFormat.Short(coins()) end)
+						PanelKit.flash(header, msg, success, function() header.Text = "Coins: " .. NumberFormat.Short(coins()) end)
 					end
 				end)
 			end)
@@ -62,21 +72,21 @@ function BaseShopController:Start()
 		local function update()
 			if not frame.Visible then return end
 			local c = coins()
-			if header.TextColor3 == UIKit.White then header.Text = "💰 " .. (isCoop() and "Shared Coins: " or "Coins: ") .. NumberFormat.Short(c) end
+			if header.TextColor3 == UIKit.White then header.Text = (isCoop() and "Shared Coins: " or "Coins: ") .. NumberFormat.Short(c) end
 			if rollBtn then
 				local free = (tonumber(player:GetAttribute("FreeRolls")) or 0) > 0
 				local cost = tonumber(player:GetAttribute("RollCost")) or 1
-				rollCost.Text = free and "FREE" or ("💰 " .. NumberFormat.Short(cost))
+				rollCost.Text = free and "FREE" or (NumberFormat.Short(cost) .. " Coins")
 				rollBtn.BackgroundColor3 = (free or c >= cost) and UIKit.Green or UIKit.Grey
 			end
 			for _, r in ipairs(rows) do
 				local level = tonumber(runState:GetAttribute("RunUpgrade_" .. r.u.Id)) or 0
 				r.lv.Text = "Lv " .. level .. "/" .. r.u.MaxLevel
 				if level >= r.u.MaxLevel then
-					PanelKit.setButton(r.buy, "MAX", UIKit.Grey)
+					PanelKit.setButton(r.buy, "MAX", UIKit.Grey, false)
 				else
 					local cost = RunUpgrades.CostFor(r.u.Id, level + 1)
-					PanelKit.setButton(r.buy, "💰 " .. NumberFormat.Short(cost), c >= cost and UIKit.Green or UIKit.Grey)
+					PanelKit.setButton(r.buy, NumberFormat.Short(cost), c >= cost and UIKit.Green or UIKit.Grey, "Coin")
 				end
 			end
 		end
@@ -87,14 +97,14 @@ function BaseShopController:Start()
 	local upgFrame, updateUpg = buildPanel("RUN UPGRADES", false)
 
 	-- Slot above the roll bar: BASE SHOP button / UPGRADES button / hint label.
-	local function slotButton(text, color)
+	local function slotButton(text, color, icon, tip)
 		return UIKit.button(gui, {
-			AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(170, 38),
-			Text = text, BackgroundColor3 = color, Visible = false, Max = 20,
+			AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(180, 42),
+			Text = text, BackgroundColor3 = color, Visible = false, Max = 20, Icon = icon, Tooltip = tip,
 		})
 	end
-	local shopBtn = slotButton("🏪 BASE SHOP", UIKit.Yellow)
-	local upgBtn = slotButton("⬆ UPGRADES", Color3.fromRGB(95, 140, 235))
+	local shopBtn = slotButton("BASE SHOP", UIKit.Yellow, "Shop", "Shared rolls and run upgrades")
+	local upgBtn = slotButton("UPGRADES", UIKit.Blue, "Upgrades", "Run upgrades: Luck, Core health, turret damage and more (this run only)")
 	local hint = UIKit.label(gui, {
 		AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(240, 28),
 		Text = "Roll at the BASE SHOP", TextColor3 = UIKit.Yellow, Visible = false, Max = 18,

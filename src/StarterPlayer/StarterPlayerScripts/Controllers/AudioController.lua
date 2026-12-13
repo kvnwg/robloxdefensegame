@@ -1,26 +1,51 @@
 -- AudioController: all game audio on the client with the Audio API.
---   2D (UI, music, ambience): AudioPlayer -> Wire -> AudioFader (Sfx / Music) -> Wire -> AudioDeviceOutput
---   3D (turret shots, deaths): AudioPlayer -> Wire -> AudioEmitter on a small part in the camera;
-	-- SoundService.DefaultListenerLocation = Camera is set in Studio (clients may not write it)
--- Asset ids and volumes come from Shared.Data.Audio. Other controllers call AudioController.Play(name)
--- or AudioController.PlayAt(name, position). Music follows RunState (Mode, WorldOrder, BossName) with a
--- volume crossfade. MUSIC / SFX toggles (bottom-right) are kept in local player attributes MusicOn / SfxOn.
+--   2D (UI, music, ambience): AudioPlayer -> Wire -> AudioFader (Sfx / Music -> MusicDuck) -> Wire -> AudioDeviceOutput
+--   3D (shots, hits, deaths): AudioPlayer -> Wire -> AudioEmitter on a small pooled part under the camera
+--   (SoundService.DefaultListenerLocation = Camera is set in Studio; clients can't write it).
+-- Asset ids, volumes, pitch spread, variants and rate limits come from Shared.Data.Audio.
+--
+-- PUBLIC API (other controllers / the Settings panel):
+--   AudioController.Play(name, opts?)          2D one-shot. opts = { Speed, Volume (multiplier), NoLayer }
+--   AudioController.PlayAt(name, pos, opts?)   3D one-shot at a world position (falloff, max Audio.Max3D at once)
+--   AudioController.PlayTier(rarityId, opts?)  reveal sound for a rarity tier (+ music duck for the big tiers)
+--   AudioController.PlayShot(projectile, pos)  shot sound for a TurretFx projectile (Bullet, Arrow, Rocket, ...)
+--   AudioController.Duck(amount, seconds)      lower the music by amount (0..1) for seconds, then fade back
+--   AudioController.SetVolume("Music"|"Sfx", 0..1) / AudioController.GetVolume(kind)
+--   AudioController.SetToggleButtonsVisible(bool)   show/hide the bottom-right MUSIC / SFX buttons
+--
+-- SOUNDS THIS CONTROLLER ALREADY PLAYS FROM ITS OWN HOOKS (other controllers must NOT play these too):
+--   * item reveal tier sounds + reveal duck   (Remotes.RollResult; RevealController's old Play("RevealPop") /
+--     Play("RareChime") / Play("EpicStinger") calls without opts are swallowed for item results)
+--   * turret / mine / slash shots, splash explosions (Remotes.TurretFx) and enemy hit thuds (Remotes.DamageFx)
+--   * Core hit + low-health heartbeat, Coins going up, Sell (Notify "Sold ..."), Checkpoint, errors (Notify)
+--   * wave horn, boss wave horn, boss roar, game over, world cleared, Core revive, weather (Remotes.Announce)
+--   * augment offer, upgrade / die bought, rebirth (ProfileUpdate), place / pickup / break of your own items
+--   * build mode open / close (Inputs.BuildContext.Enabled), every GuiButton click + hover tick
+-- Still played by their own controllers: RollWhoosh (RollController), AugmentPick (AugmentController),
+--   SpinTick / SpinWin (SpinPanel), EnemyDeath (PolishFxController), Multiplier / Auto Roll reveal pops.
+--
+-- Volume settings live in local player attributes MusicVolume / SfxVolume (0..1) and MusicOn / SfxOn.
+-- SetVolume also sends Remotes.SettingsRequest("MusicVolume"/"SfxVolume", v) so the server can save it in
+-- profile.Settings once RollService accepts those keys (and sets the attributes on load).
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Audio = require(RS.Shared.Data.Audio)
 
 local AudioController = {}
 
 local player = Players.LocalPlayer
+local rng = Random.new()
 local root -- Folder in SoundService holding the client audio graph
-local sfxFader, musicFader
-local pools2D = {} -- name -> { players, i }
-local pools3D = {} -- name -> { { Player, Part }, i }
+local sfxFader, musicFader, duckFader
+local pools2D = {} -- name -> { list, i }
+local pools3D = {} -- name -> { list of { Player, Part }, i }
 local lastPlayed = {} -- name -> os.clock()
-local POOL_2D, POOL_3D = 3, 4
+local active3D = {} -- end times of 3D sounds still playing
+local DEFAULT_VOL = Audio.DefaultVolume or { Music = 0.5, Sfx = 0.7 }
 
 local function wire(src, dst)
 	local w = Instance.new("Wire")
@@ -46,24 +71,52 @@ local function init()
 	musicFader = Instance.new("AudioFader")
 	musicFader.Name = "MusicFader"
 	musicFader.Parent = root
+	duckFader = Instance.new("AudioFader")
+	duckFader.Name = "MusicDuck"
+	duckFader.Parent = root
 	wire(sfxFader, out)
-	wire(musicFader, out)
+	wire(musicFader, duckFader)
+	wire(duckFader, out)
 	if player:GetAttribute("MusicOn") == nil then player:SetAttribute("MusicOn", true) end
 	if player:GetAttribute("SfxOn") == nil then player:SetAttribute("SfxOn", true) end
+	if player:GetAttribute("MusicVolume") == nil then player:SetAttribute("MusicVolume", DEFAULT_VOL.Music) end
+	if player:GetAttribute("SfxVolume") == nil then player:SetAttribute("SfxVolume", DEFAULT_VOL.Sfx) end
+end
+
+local function volumeOf(kind)
+	local v = tonumber(player:GetAttribute(kind .. "Volume"))
+	return math.clamp(v or DEFAULT_VOL[kind] or 0.5, 0, 1)
 end
 
 local function sfxOn()
-	return player:GetAttribute("SfxOn") ~= false
+	return player:GetAttribute("SfxOn") ~= false and volumeOf("Sfx") > 0
 end
 
-local function newPlayer(info, parent, looping)
+local function assetsOf(info)
+	local list = { info.Id }
+	for _, v in ipairs(info.Variants or {}) do
+		table.insert(list, v)
+	end
+	return list
+end
+
+local function newPlayer(asset, info, parent, looping)
 	local p = Instance.new("AudioPlayer")
-	p.Asset = info.Id
+	p.Asset = asset
 	p.Volume = info.Volume or 0.5
 	p.PlaybackSpeed = info.Speed or 1
 	p.Looping = looping == true
 	p.Parent = parent
 	return p
+end
+
+local function speedFor(info, opts)
+	local s = (opts and opts.Speed) or info.Speed or 1
+	local spread = info.Pitch or 0
+	if spread > 0 then
+		s *= 1 + rng:NextNumber(-spread, spread)
+	end
+	return s
 end
 
 local function gapOk(name, info)
@@ -75,46 +128,102 @@ local function gapOk(name, info)
 	return true
 end
 
--- 2D one-shot (UI and global events). opts.Speed overrides the PlaybackSpeed.
-function AudioController.Play(name, opts)
-	local info = Audio.Sfx[name]
-	if not info or not sfxOn() or not gapOk(name, info) then
-		return
+local function nextIndex(pool)
+	local n = #pool.list
+	if pool.variants > 1 then
+		-- random variant, never the same player twice in a row
+		local i = rng:NextInteger(1, n)
+		if i == pool.i then
+			i = i % n + 1
+		end
+		pool.i = i
+	else
+		pool.i = pool.i % n + 1
 	end
+	return pool.list[pool.i]
+end
+
+------------------------------------------------------------------ 2D one-shots
+-- RevealController still calls these for item reveals; the tier sound from the RollResult hook replaces them.
+local LEGACY_REVEAL = { RevealPop = true, RareChime = true, EpicStinger = true }
+local lastItemResultAt = -1
+
+local function play2D(name, info, opts)
 	init()
 	local pool = pools2D[name]
 	if not pool then
-		pool = { list = {}, i = 0 }
-		for _ = 1, POOL_2D do
-			local p = newPlayer(info, root)
+		local assets = assetsOf(info)
+		pool = { list = {}, i = 0, variants = #assets }
+		for k = 1, math.max(Audio.Pool2D or 3, #assets) do
+			local p = newPlayer(assets[(k - 1) % #assets + 1], info, root)
 			p.Name = name
 			wire(p, sfxFader)
 			table.insert(pool.list, p)
 		end
 		pools2D[name] = pool
 	end
-	pool.i = pool.i % #pool.list + 1
-	local p = pool.list[pool.i]
-	p.PlaybackSpeed = (opts and opts.Speed) or info.Speed or 1
+	local p = nextIndex(pool)
+	p.Volume = (info.Volume or 0.5) * ((opts and opts.Volume) or 1)
+	p.PlaybackSpeed = speedFor(info, opts)
 	p.TimePosition = 0
 	p:Play()
+	if info.Layer and not (opts and opts.NoLayer) then
+		AudioController.Play(info.Layer, { Volume = opts and opts.Volume, NoLayer = true })
+	end
 end
 
--- 3D one-shot at a world position (skipped when far from the camera).
-function AudioController.PlayAt(name, pos)
+function AudioController.Play(name, opts)
+	local info = Audio.Sfx[name]
+	if not info or not sfxOn() then
+		return
+	end
+	if LEGACY_REVEAL[name] and opts == nil then
+		-- deferred: lets the RollResult hook mark an item result first, whatever the connection order
+		task.defer(function()
+			if os.clock() - lastItemResultAt < 0.6 then
+				return
+			end
+			if gapOk(name, info) then
+				play2D(name, info, nil)
+			end
+		end)
+		return
+	end
+	if not gapOk(name, info) then
+		return
+	end
+	play2D(name, info, opts)
+end
+
+------------------------------------------------------------------ 3D one-shots
+local function free3DSlots()
+	local now = os.clock()
+	for i = #active3D, 1, -1 do
+		if active3D[i] <= now then
+			table.remove(active3D, i)
+		end
+	end
+	return (Audio.Max3D or 12) - #active3D
+end
+
+function AudioController.PlayAt(name, pos, opts)
 	local info = Audio.Sfx[name]
 	local cam = workspace.CurrentCamera
 	if not info or typeof(pos) ~= "Vector3" or not cam or not sfxOn() then
 		return
 	end
-	if (cam.CFrame.Position - pos).Magnitude > (Audio.MaxSfxDistance or 220) or not gapOk(name, info) then
+	if (cam.CFrame.Position - pos).Magnitude > (Audio.MaxSfxDistance or 220) then
+		return
+	end
+	if free3DSlots() <= 0 or not gapOk(name, info) then
 		return
 	end
 	init()
 	local pool = pools3D[name]
 	if not pool then
-		pool = { list = {}, i = 0 }
-		for _ = 1, POOL_3D do
+		local assets = assetsOf(info)
+		pool = { list = {}, i = 0, variants = #assets }
+		for k = 1, math.max(Audio.Pool3D or 4, #assets) do
 			local part = Instance.new("Part")
 			part.Name = "Sfx3D_" .. name
 			part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
@@ -123,33 +232,86 @@ function AudioController.PlayAt(name, pos)
 			local emitter = Instance.new("AudioEmitter")
 			emitter.Parent = part
 			pcall(function()
-				emitter:SetDistanceAttenuation({ [0] = 1, [40] = 0.6, [120] = 0.2, [220] = 0 })
+				emitter:SetDistanceAttenuation({ [0] = 1, [30] = 0.7, [90] = 0.3, [160] = 0.1, [220] = 0 })
 			end)
-			local p = newPlayer(info, part)
+			local p = newPlayer(assets[(k - 1) % #assets + 1], info, part)
 			wire(p, emitter)
-			part.Parent = workspace.CurrentCamera
+			part.Parent = cam
 			table.insert(pool.list, { Player = p, Part = part })
 		end
 		pools3D[name] = pool
 	end
-	pool.i = pool.i % #pool.list + 1
-	local e = pool.list[pool.i]
-	if e.Part.Parent ~= workspace.CurrentCamera then
-		e.Part.Parent = workspace.CurrentCamera
+	local e = nextIndex(pool)
+	if e.Part.Parent ~= cam then
+		e.Part.Parent = cam
 	end
 	e.Part.CFrame = CFrame.new(pos)
+	local speed = speedFor(info, opts)
+	e.Player.Volume = (info.Volume or 0.5) * ((opts and opts.Volume) or 1)
+	e.Player.PlaybackSpeed = speed
 	e.Player.TimePosition = 0
 	e.Player:Play()
+	local len = e.Player.TimeLength
+	table.insert(active3D, os.clock() + math.min(len > 0 and len / speed or 1.5, 3))
 end
 
------------------------------------------------------------------- music / ambience
+function AudioController.PlayShot(projectile, pos)
+	local name = (Audio.Shots or {})[tostring(projectile)] or "Shot_Retro"
+	AudioController.PlayAt(name, pos)
+end
+
+------------------------------------------------------------------ music duck
+local duckToken = 0
+local duckTarget = 1
+function AudioController.Duck(amount, seconds)
+	init()
+	amount = math.clamp(tonumber(amount) or 0.5, 0, 0.95)
+	seconds = math.max(tonumber(seconds) or 1.5, 0.1)
+	local target = 1 - amount
+	if target > duckTarget then
+		-- a stronger duck is already running: only extend it if this one lasts longer
+		target = duckTarget
+	end
+	duckTarget = target
+	duckToken += 1
+	local my = duckToken
+	TweenService:Create(duckFader, TweenInfo.new(0.15), { Volume = target }):Play()
+	task.delay(seconds, function()
+		if my ~= duckToken then
+			return
+		end
+		duckTarget = 1
+		TweenService:Create(duckFader, TweenInfo.new(0.9, Enum.EasingStyle.Sine), { Volume = 1 }):Play()
+	end)
+end
+
+------------------------------------------------------------------ tier reveals
+local lastTier, lastTierAt = nil, -1
+function AudioController.PlayTier(tierId, opts)
+	tierId = tostring(tierId)
+	local name = (Audio.Tiers or {})[tierId] or "Tier_Common"
+	local now = os.clock()
+	if lastTier == tierId and now - lastTierAt < 0.4 then
+		return -- already played for this reveal (hook + a second caller)
+	end
+	lastTier, lastTierAt = tierId, now
+	AudioController.Play(name, opts)
+	local d = (Audio.TierDuck or {})[tierId]
+	if d and not (opts and opts.NoDuck) then
+		AudioController.Duck(d[1], d[2])
+	end
+end
+
+------------------------------------------------------------------ music / ambience loops
 local musicPlayers = {} -- trackName -> AudioPlayer
 local currentTrack
 local ambPlayers = {}
 local currentAmb
+local alarmPlayers = {}
+local currentAlarm
 
-local function fadeTo(p, vol, stopAfter)
-	local tw = TweenService:Create(p, TweenInfo.new(Audio.CrossfadeSeconds or 1.5), { Volume = vol })
+local function fadeTo(p, vol, stopAfter, seconds)
+	local tw = TweenService:Create(p, TweenInfo.new(seconds or Audio.CrossfadeSeconds or 1.5), { Volume = vol })
 	if stopAfter then
 		tw.Completed:Connect(function(state)
 			if state == Enum.TweenStatus.Completed then
@@ -173,7 +335,7 @@ local function setLoop(cache, tableData, current, name, fader)
 	end
 	local p = cache[name]
 	if not p then
-		p = newPlayer(info, root, true)
+		p = newPlayer(info.Id, info, root, true)
 		p.Name = "Loop_" .. name
 		wire(p, fader)
 		cache[name] = p
@@ -220,11 +382,62 @@ local function refreshMusic(runState)
 	currentAmb = setLoop(ambPlayers, Audio.Ambience, currentAmb, amb, sfxFader)
 end
 
------------------------------------------------------------------- settings toggles
-local function applyToggles()
+local function refreshAlarm(runState)
 	init()
-	musicFader.Volume = player:GetAttribute("MusicOn") == false and 0 or 1
-	sfxFader.Volume = sfxOn() and 1 or 0
+	local h = tonumber(runState:GetAttribute("CoreHealth")) or 0
+	local max = tonumber(runState:GetAttribute("CoreMaxHealth")) or 0
+	local want = runState:GetAttribute("State") == "Wave" and max > 0 and h > 0 and h / max < (Audio.CoreAlarmAt or 0.25)
+	currentAlarm = setLoop(alarmPlayers, Audio.Ambience, currentAlarm, want and "CoreAlarm" or nil, sfxFader)
+end
+
+------------------------------------------------------------------ volume settings
+local function applyVolumes()
+	init()
+	local m = player:GetAttribute("MusicOn") == false and 0 or volumeOf("Music") / math.max(DEFAULT_VOL.Music, 0.05)
+	local s = player:GetAttribute("SfxOn") == false and 0 or volumeOf("Sfx") / math.max(DEFAULT_VOL.Sfx, 0.05)
+	musicFader.Volume = math.clamp(m, 0, 2)
+	sfxFader.Volume = math.clamp(s, 0, 2)
+end
+
+local saveTokens = {}
+function AudioController.SetVolume(kind, value)
+	if kind ~= "Music" and kind ~= "Sfx" then
+		return
+	end
+	init()
+	value = math.clamp(tonumber(value) or 0, 0, 1)
+	player:SetAttribute(kind .. "Volume", value)
+	applyVolumes()
+	-- debounce: a slider drag sends one request when it settles
+	saveTokens[kind] = (saveTokens[kind] or 0) + 1
+	local my = saveTokens[kind]
+	task.delay(0.6, function()
+		if saveTokens[kind] ~= my then
+			return
+		end
+		local remotes = RS:FindFirstChild("Remotes")
+		local req = remotes and remotes:FindFirstChild("SettingsRequest")
+		if req then
+			req:FireServer(kind .. "Volume", value)
+		end
+	end)
+end
+
+function AudioController.GetVolume(kind)
+	if kind ~= "Music" and kind ~= "Sfx" then
+		return 0
+	end
+	return volumeOf(kind)
+end
+
+------------------------------------------------------------------ MUSIC / SFX toggle buttons
+local toggleGui
+local togglesVisible = true
+function AudioController.SetToggleButtonsVisible(visible)
+	togglesVisible = visible ~= false
+	if toggleGui then
+		toggleGui.Enabled = togglesVisible
+	end
 end
 
 local function buildToggles()
@@ -233,7 +446,9 @@ local function buildToggles()
 	gui.Name = "AudioToggles"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 5
+	gui.Enabled = togglesVisible
 	gui.Parent = player:WaitForChild("PlayerGui")
+	toggleGui = gui
 	local holder = UIKit.new("Frame", {
 		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8), Size = UDim2.fromOffset(150, 30),
 		BackgroundTransparency = 1,
@@ -249,10 +464,7 @@ local function buildToggles()
 		b.Activated:Connect(function()
 			player:SetAttribute(attr, player:GetAttribute(attr) == false)
 		end)
-		player:GetAttributeChangedSignal(attr):Connect(function()
-			refresh()
-			applyToggles()
-		end)
+		player:GetAttributeChangedSignal(attr):Connect(refresh)
 		refresh()
 	end
 	toggle("MusicOn", "MUSIC")
@@ -260,27 +472,66 @@ local function buildToggles()
 end
 
 ------------------------------------------------------------------ event hooks
-local TURRET_SFX = {
-	Bullet = "TurretShot", Arrow = "TurretShot", Frost = "TurretShot",
-	Laser = "Laser", Beam = "Laser",
-	Cannonball = "Cannon", Rocket = "Cannon",
-	Lightning = "Zap", Mine = "Explosion", Slash = "Swing",
-}
+local function mouseUser()
+	local ok, pref = pcall(function()
+		return UserInputService.PreferredInput
+	end)
+	if ok and pref ~= nil then
+		return pref == Enum.PreferredInput.KeyboardAndMouse
+	end
+	return UserInputService.MouseEnabled and not UserInputService.TouchEnabled
+end
+
+local STING_TIERS = { Divine = true, Celestial = true, Cosmic = true, Infinite = true }
+local LOW_TIERS = { Common = true, Uncommon = true, Rare = true }
+
+local function countKeys(t)
+	local n = 0
+	if type(t) == "table" then
+		for _, v in pairs(t) do
+			if v then
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+local function sumLevels(t)
+	local n = 0
+	if type(t) == "table" then
+		for _, v in pairs(t) do
+			n += tonumber(v) or 0
+		end
+	end
+	return n
+end
 
 function AudioController:Start()
 	init()
-	-- (DefaultListenerLocation = Camera is set on SoundService in Studio)
-	applyToggles()
+	applyVolumes()
+	for _, a in ipairs({ "MusicOn", "SfxOn", "MusicVolume", "SfxVolume" }) do
+		player:GetAttributeChangedSignal(a):Connect(applyVolumes)
+	end
 	task.spawn(buildToggles)
 
 	local runState = RS:WaitForChild("RunState")
 	local remotes = RS:WaitForChild("Remotes")
+	local GameConfig = require(RS.Shared.Data.GameConfig)
+	local revealCfg = GameConfig.Reveal or {}
+
 	for _, a in ipairs({ "Mode", "State", "WorldOrder", "WorldName", "BossName", "Weather" }) do
 		runState:GetAttributeChangedSignal(a):Connect(function()
 			refreshMusic(runState)
 		end)
 	end
 	refreshMusic(runState)
+	for _, a in ipairs({ "CoreHealth", "CoreMaxHealth", "State" }) do
+		runState:GetAttributeChangedSignal(a):Connect(function()
+			refreshAlarm(runState)
+		end)
+	end
+	refreshAlarm(runState)
 
 	-- Core damage
 	local lastCore = runState:GetAttribute("CoreHealth") or 0
@@ -292,34 +543,75 @@ function AudioController:Start()
 		lastCore = h
 	end)
 
-	-- Coins going up (kills, wave bonus)
+	-- Coins going up (kills, wave bonus); a sale plays the register instead
+	local coinMuteUntil = 0
 	local lastCoins = player:GetAttribute("Coins") or 0
 	player:GetAttributeChangedSignal("Coins"):Connect(function()
 		local c = player:GetAttribute("Coins") or 0
-		if c > lastCoins then
+		if c > lastCoins and os.clock() > coinMuteUntil then
 			AudioController.Play("Coin")
 		end
 		lastCoins = c
 	end)
 
-	remotes:WaitForChild("Notify").OnClientEvent:Connect(function(_, kind)
+	remotes:WaitForChild("Notify").OnClientEvent:Connect(function(text, kind)
+		text = tostring(text or "")
 		if kind == "error" or kind == "bad" or kind == "warn" then
 			AudioController.Play("Error")
+		elseif text:sub(1, 4) == "Sold" then
+			coinMuteUntil = os.clock() + 0.6
+			AudioController.Play("Sell")
+		elseif text:find("^Checkpoint saved") then
+			AudioController.Play("Checkpoint")
+		end
+	end)
+
+	-- Item reveals: one sound per rarity tier, music duck scaled by how rare the pull was for this player
+	remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(result)
+		if type(result) ~= "table" or result.Kind == "Multiplier" or result.Kind == "AutoRoll" then
+			return
+		end
+		lastItemResultAt = os.clock()
+		local odds = tonumber(result.EffectiveOdds or result.Chance) or 1
+		local skipBelow = tonumber(player:GetAttribute("SkipRevealBelow")) or 0
+		local glowAt = revealCfg.GlowAt or 1e3
+		local cutAt = revealCfg.CutsceneAt or 1e6
+		local skipped = odds < skipBelow or (result.Auto and odds < glowAt)
+		local tier = tostring(result.Rarity or "Common")
+		if skipped then
+			if tier ~= "Common" and tier ~= "Uncommon" then
+				AudioController.PlayTier(tier, { Volume = 0.5, NoDuck = true })
+			end
+			return
+		end
+		AudioController.PlayTier(tier)
+		-- a pull that was rare for this player's Luck gets an extra accent when its tier sound is a small one
+		if odds >= cutAt and not STING_TIERS[tier] then
+			AudioController.Play("EpicStinger", { Volume = 0.85 })
+		elseif odds >= glowAt and odds < cutAt and LOW_TIERS[tier] then
+			AudioController.Play("RareChime", { Volume = 0.7 })
+		end
+		local rd = Audio.RevealDuck or {}
+		local d = (odds >= cutAt and rd.Cutscene) or (odds >= glowAt and rd.Glow) or nil
+		if d then
+			AudioController.Duck(d[1], d[2])
 		end
 	end)
 
 	remotes:WaitForChild("Announce").OnClientEvent:Connect(function(kind, payload)
 		payload = type(payload) == "table" and payload or {}
 		if kind == "WaveStart" then
-			AudioController.Play("WaveHorn")
+			AudioController.Play(payload.IsBoss and "BossWaveHorn" or "WaveHorn")
 		elseif kind == "BossSpawn" then
 			AudioController.Play("BossRoar")
 		elseif kind == "GameOver" then
+			AudioController.Duck(0.8, 4)
 			AudioController.Play("GameOver")
 		elseif kind == "Cleared" then
+			AudioController.Duck(0.85, 8)
 			AudioController.Play("Cleared")
 		elseif kind == "CoreRevive" then
-			AudioController.Play("RareChime")
+			AudioController.Play("Revive")
 		elseif kind == "Weather" then
 			local s = Audio.WeatherEvents[payload.Name]
 			if s then AudioController.Play(s) end
@@ -331,30 +623,93 @@ function AudioController:Start()
 			return
 		end
 		projectile = tostring(projectile)
-		local at = from
-		if projectile == "Mine" and type(targets) == "table" and typeof(targets[1]) == "Vector3" then
-			at = targets[1]
-		end
-		AudioController.PlayAt(TURRET_SFX[projectile] or "TurretShot", at)
-		if type(targets) == "table" and typeof(targets[1]) == "Vector3" then
+		local first = type(targets) == "table" and typeof(targets[1]) == "Vector3" and targets[1] or nil
+		AudioController.PlayShot(projectile, (projectile == "Mine" and first) or from)
+		if first then
 			if (tonumber(splash) or 0) > 0 and projectile ~= "Mine" then
-				AudioController.PlayAt("Explosion", targets[1])
+				AudioController.PlayAt("Explosion", first)
 			elseif projectile == "Slash" then
-				AudioController.PlayAt("EnemyHit", targets[1])
+				AudioController.PlayAt("EnemyHit", first)
 			end
 		end
 	end)
 
+	-- Enemy hit thuds: the nearest hit of each damage batch (rate-limited by EnemyHit.Gap)
+	local dmg = remotes:FindFirstChild("DamageFx")
+	if dmg then
+		dmg.OnClientEvent:Connect(function(batch)
+			local cam = workspace.CurrentCamera
+			if type(batch) ~= "table" or not cam then
+				return
+			end
+			local camPos = cam.CFrame.Position
+			local best, bestD
+			for _, e in ipairs(batch) do
+				local pos = type(e) == "table" and e[1]
+				if typeof(pos) == "Vector3" then
+					local d = (pos - camPos).Magnitude
+					if not bestD or d < bestD then
+						best, bestD = e, d
+					end
+				end
+			end
+			if best then
+				local big = (math.floor(tonumber(best[3]) or 0) // 8) % 2 == 1
+				AudioController.PlayAt("EnemyHit", best[1], big and { Volume = 1.4, Speed = 0.85 } or nil)
+			end
+		end)
+	end
+
 	remotes:WaitForChild("AugmentOffer").OnClientEvent:Connect(function()
-		AudioController.Play("RareChime")
+		AudioController.Play("AugmentOffer")
 	end)
 
-	-- Click sound on every button in the player's UI
+	-- Upgrades / dice / rebirth from profile snapshots
+	local prof
+	remotes:WaitForChild("ProfileUpdate").OnClientEvent:Connect(function(p)
+		if type(p) ~= "table" then
+			return
+		end
+		if prof then
+			if (tonumber(p.Rebirths) or 0) > (tonumber(prof.Rebirths) or 0) then
+				AudioController.Duck(0.8, 6)
+				AudioController.Play("Rebirth")
+			elseif countKeys(p.OwnedDice) > countKeys(prof.OwnedDice) then
+				AudioController.Play("BuyDie")
+			elseif sumLevels(p.Upgrades) > sumLevels(prof.Upgrades) then
+				AudioController.Play("Upgrade")
+			end
+		end
+		prof = { Rebirths = p.Rebirths, OwnedDice = table.clone(p.OwnedDice or {}), Upgrades = table.clone(p.Upgrades or {}) }
+	end)
+
+	-- Build mode open / close (BuildController enables the BuildContext while placing or the tray is up)
+	task.spawn(function()
+		local inputs = RS:WaitForChild("Inputs", 30)
+		local ctx = inputs and inputs:WaitForChild("BuildContext", 30)
+		if not ctx then
+			return
+		end
+		local was = ctx.Enabled
+		ctx:GetPropertyChangedSignal("Enabled"):Connect(function()
+			if ctx.Enabled ~= was then
+				was = ctx.Enabled
+				AudioController.Play(was and "BuildOpen" or "BuildClose")
+			end
+		end)
+	end)
+
+	-- Click + hover tick on every button in the player's UI
 	local pg = player:WaitForChild("PlayerGui")
 	local function hook(d)
 		if d:IsA("GuiButton") then
 			d.Activated:Connect(function()
 				AudioController.Play("UIClick")
+			end)
+			d.MouseEnter:Connect(function()
+				if mouseUser() and d.Active and d.Visible then
+					AudioController.Play("UIHover")
+				end
 			end)
 		end
 	end
@@ -398,7 +753,12 @@ function AudioController:Start()
 			if (tonumber(m:GetAttribute("Health")) or 1) <= 0 then
 				AudioController.Play("Break")
 			else
-				AudioController.Play("Pickup")
+				-- a sold item also leaves workspace.Placed: the register plays instead of the pickup
+				task.delay(0.3, function()
+					if os.clock() >= coinMuteUntil then
+						AudioController.Play("Pickup")
+					end
+				end)
 			end
 		end)
 	end)

@@ -12,10 +12,10 @@ local BuildController = require(script.Parent.BuildController)
 local InventoryController = {}
 
 local TABS = {
-	{ Label = "All", Category = nil },
-	{ Label = "Turrets", Category = "Turret" },
-	{ Label = "Structures", Category = "Structure" },
-	{ Label = "Weapons", Category = "Weapon" },
+	{ Label = "All", Category = nil, Icon = "Bag" },
+	{ Label = "Turrets", Category = "Turret", Icon = "Turret" },
+	{ Label = "Structures", Category = "Structure", Icon = "Structure" },
+	{ Label = "Weapons", Category = "Weapon", Icon = "Weapon" },
 }
 
 function InventoryController:Start()
@@ -36,9 +36,13 @@ function InventoryController:Start()
 		Size = UDim2.new(0.82, 0, 0.8, 0),
 	})
 	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 220), MaxSize = Vector2.new(680, 480) }, panel)
+	panel.Active = true
+	UIKit.shadow(panel, 7, 16)
+	UIKit.autoPop(panel, gui)
 
+	UIKit.icon(panel, "Bag", { Position = UDim2.new(0, 10, 0, 5), Size = UDim2.fromOffset(36, 36) })
 	local title = UIKit.label(panel, {
-		Text = "Inventory", Position = UDim2.new(0, 14, 0, 6), Size = UDim2.new(1, -230, 0, 36),
+		Text = "Inventory", Position = UDim2.new(0, 52, 0, 6), Size = UDim2.new(1, -268, 0, 36),
 		TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left, Max = 30,
 	})
 	-- Trait Reroll count (also shows the reroll result for a few seconds)
@@ -46,6 +50,7 @@ function InventoryController:Start()
 		Name = "Rerolls", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -62, 0, 6), Size = UDim2.new(0, 160, 0, 36),
 		TextColor3 = Color3.fromRGB(200, 150, 255), TextXAlignment = Enum.TextXAlignment.Right, Max = 20,
 	})
+	UIKit.tooltip(rerollLabel, "Trait Rerolls: give an item a new random trait (button on each card)")
 	local rerollToken = 0
 	local function rerollCount()
 		return tonumber(player:GetAttribute("TraitRerolls")) or 0
@@ -53,7 +58,7 @@ function InventoryController:Start()
 	local function refreshRerolls()
 		rerollToken += 1
 		rerollLabel.TextColor3 = Color3.fromRGB(200, 150, 255)
-		rerollLabel.Text = "\u{1F3B2} Rerolls: " .. NumberFormat.Commas(rerollCount())
+		rerollLabel.Text = "Trait Rerolls: " .. NumberFormat.Commas(rerollCount())
 	end
 	local function flashReroll(text, ok)
 		rerollToken += 1
@@ -68,8 +73,8 @@ function InventoryController:Start()
 	end
 	local rerollBusy = false
 	local close = UIKit.button(panel, {
-		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4),
-		Size = UDim2.new(0, 48, 0, 40), BackgroundColor3 = UIKit.Red, Max = 26,
+		Name = "Close", Text = "\u{2715}", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
+		Size = UDim2.new(0, 44, 0, 44), BackgroundColor3 = UIKit.Red, Max = 24, Tooltip = "Close",
 	})
 
 	-- Tabs
@@ -93,7 +98,7 @@ function InventoryController:Start()
 		PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6),
 	}, scroll)
 	UIKit.new("UIGridLayout", {
-		CellSize = UDim2.new(0, 140, 0, 92), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
+		CellSize = UDim2.new(0, 150, 0, 104), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
 	}, scroll)
 	-- Equipped weapons strip (Tools with a Uid attribute in Backpack/Character) with UNEQUIP buttons
 	local equipStrip = UIKit.new("Frame", {
@@ -125,13 +130,17 @@ function InventoryController:Start()
 				Name = "Chip", LayoutOrder = i, Size = UDim2.new(0.333, -4, 1, 0), BackgroundColor3 = UIKit.Dark:Lerp(color, 0.3),
 			}, equipStrip)
 			UIKit.corner(chip, 8)
+			UIKit.stroke(chip, 2, color)
+			UIKit.icon(chip, "Equip", {
+				AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(24, 24),
+			})
 			UIKit.label(chip, {
-				Text = it and it.Name or "Weapon", TextColor3 = color, Position = UDim2.new(0, 6, 0, 0),
-				Size = UDim2.new(1, -44, 1, 0), Max = 15,
+				Text = it and it.Name or "Weapon", TextColor3 = color, Position = UDim2.new(0, 30, 0, 0),
+				Size = UDim2.new(1, -70, 1, 0), Max = 15, TextXAlignment = Enum.TextXAlignment.Left,
 			})
 			local un = UIKit.button(chip, {
-				Name = "Unequip", Text = "X", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0),
-				Size = UDim2.new(0, 34, 0, 28), BackgroundColor3 = UIKit.Red, Max = 16,
+				Name = "Unequip", Text = "\u{2715}", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0),
+				Size = UDim2.new(0, 36, 1, -4), BackgroundColor3 = UIKit.Red, Max = 16, Tooltip = "Unequip (back to the bag)",
 			})
 			un.Activated:Connect(function()
 				remotes:WaitForChild("UnequipRequest"):FireServer(t:GetAttribute("Uid"))
@@ -168,10 +177,11 @@ function InventoryController:Start()
 	-- Bottom bar
 	local sellSel = UIKit.button(panel, {
 		Name = "SellSelected", Position = UDim2.new(0, 10, 1, -58), Size = UDim2.new(0.58, -14, 0, 48), Max = 22,
+		Icon = "Sell", Tooltip = "Tap item cards to select them, then sell them for Coins",
 	})
 	local sellCommon = UIKit.button(panel, {
 		Name = "SellCommon", Text = "Sell all Common", Position = UDim2.new(0.58, 4, 1, -58), Size = UDim2.new(0.42, -14, 0, 48),
-		BackgroundColor3 = Color3.fromRGB(235, 160, 70), Max = 20,
+		BackgroundColor3 = UIKit.Orange, Max = 20, Icon = "Coin", Tooltip = "Sell every Common item in your bag",
 	}, panel)
 
 	local function catalogItem(entry)
@@ -191,7 +201,7 @@ function InventoryController:Start()
 
 	local function refreshBottom()
 		local total, count = selectedTotal()
-		sellSel.Text = count > 0 and ("Sell selected (💰 " .. NumberFormat.Short(total) .. ")") or "Select items to sell"
+		sellSel.Text = count > 0 and ("Sell " .. count .. " (+" .. NumberFormat.Short(total) .. ")") or "Select items to sell"
 		sellSel.BackgroundColor3 = count > 0 and UIKit.Green or UIKit.Grey
 		title.Text = "Inventory " .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryCount")) or #items)
 			.. "/" .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryMax")) or 0)
@@ -245,14 +255,20 @@ function InventoryController:Start()
 			}, scroll)
 			UIKit.corner(card, 10)
 			UIKit.new("UIStroke", { Thickness = 2, Color = tierColor, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
+			UIKit.gradient(card, Color3.fromRGB(170, 165, 195))
+			UIKit.listIn(card, i)
+			local traitTip = UIKit.traitDescription(e.Trait)
+			UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", 1 in " .. NumberFormat.Short(it.Chance or 0) .. ")"
+				.. (traitTip and ("\nTrait: " .. traitTip) or "") .. "\nTap to select for selling")
 			UIKit.label(card, {
 				Text = it.Name, TextColor3 = tierColor, Position = UDim2.new(0, 6, 0, 3),
-				Size = UDim2.new(1, rerollCount() > 0 and -70 or -12, 0, 26), Max = 20,
+				Size = UDim2.new(1, rerollCount() > 0 and -74 or -12, 0, 26), Max = 20,
 			})
 			if rerollCount() > 0 then
 				local rr = UIKit.button(card, {
-					Name = "Reroll", Text = "\u{1F3B2} Trait", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -28, 0, 3),
-					Size = UDim2.new(0, 56, 0, 24), BackgroundColor3 = Color3.fromRGB(160, 95, 220), Max = 13, ZIndex = 3,
+					Name = "Reroll", Text = "Trait", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -28, 0, 3),
+					Size = UDim2.new(0, 62, 0, 28), BackgroundColor3 = UIKit.Purple, Max = 13, ZIndex = 3,
+					Icon = "Reroll", Tooltip = "Use a Trait Reroll on this item",
 				})
 				rr.Activated:Connect(function()
 					if rerollBusy then
@@ -274,8 +290,8 @@ function InventoryController:Start()
 				end)
 			end
 			UIKit.label(card, {
-				Text = tostring(it.Rarity) .. " · " .. tostring(it.Category), Position = UDim2.new(0, 6, 0, 29),
-				Size = UDim2.new(1, -12, 0, 16), Max = 13, TextColor3 = Color3.fromRGB(220, 212, 240),
+				Text = tostring(it.Rarity) .. " · " .. tostring(it.Category), Position = UDim2.new(0, 6, 0, 31),
+				Size = UDim2.new(1, -12, 0, 16), Max = 13, TextColor3 = UIKit.Muted, Body = true,
 			})
 			local mutText, mutColor = UIKit.mutationInfo(e.Mutation)
 			local traitText = UIKit.traitName(e.Trait)
@@ -293,14 +309,18 @@ function InventoryController:Start()
 				})
 			end
 			local placeable = it.Category == "Turret" or it.Category == "Structure"
+			UIKit.icon(card, "Coin", {
+				AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 5, 1, -8), Size = UDim2.fromOffset(20, 20),
+			})
 			UIKit.label(card, {
-				Text = "💰 " .. NumberFormat.Short(tonumber(e.SellValue) or 0), TextColor3 = UIKit.Yellow,
-				Position = UDim2.new(0, 6, 0, 68), Size = UDim2.new(1, (placeable or it.Category == "Weapon") and -70 or -12, 0, 20), Max = 16,
+				Text = NumberFormat.Short(tonumber(e.SellValue) or 0), TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left,
+				AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -8), Size = UDim2.new(1, (placeable or it.Category == "Weapon") and -104 or -34, 0, 20), Max = 16,
 			})
 			if it.Category == "Weapon" then
 				local eqBtn = UIKit.button(card, {
 					Name = "Equip", Text = "EQUIP", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),
-					Size = UDim2.new(0, 60, 0, 24), Max = 14, ZIndex = 3,
+					Size = UDim2.new(0, 72, 0, 32), Max = 14, ZIndex = 3, Icon = "Equip",
+					Tooltip = "Equip to your hotbar",
 				})
 				eqBtn.Activated:Connect(function()
 					remotes:WaitForChild("EquipRequest"):FireServer(e.Uid)
@@ -309,7 +329,8 @@ function InventoryController:Start()
 			if placeable then
 				local placeBtn = UIKit.button(card, {
 					Name = "Place", Text = "PLACE", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),
-					Size = UDim2.new(0, 60, 0, 24), Max = 14, ZIndex = 3,
+					Size = UDim2.new(0, 72, 0, 32), Max = 14, ZIndex = 3, Icon = "Place",
+					Tooltip = "Place it on the map (build mode)",
 				})
 				placeBtn.Activated:Connect(function()
 					gui.Enabled = false
@@ -333,14 +354,14 @@ function InventoryController:Start()
 
 	local function refreshTabs()
 		for _, tb in ipairs(tabButtons) do
-			tb.Button.BackgroundColor3 = tb.Category == filter and UIKit.Yellow or Color3.fromRGB(95, 85, 130)
+			tb.Button.BackgroundColor3 = tb.Category == filter and UIKit.Yellow or UIKit.Grey
 		end
 	end
 
 	for i, tab in ipairs(TABS) do
 		local b = UIKit.button(tabs, {
 			Name = "Tab_" .. tab.Label, Text = tab.Label, LayoutOrder = i, Size = UDim2.new(0.25, -5, 1, 0), Max = 18,
-			BackgroundColor3 = Color3.fromRGB(95, 85, 130),
+			BackgroundColor3 = UIKit.Grey, Icon = tab.Icon,
 		})
 		table.insert(tabButtons, { Button = b, Category = tab.Category })
 		b.Activated:Connect(function()
@@ -380,7 +401,9 @@ function InventoryController:Start()
 	end)
 
 	close.Activated:Connect(function()
-		gui.Enabled = false
+		UIKit.popOut(panel, function()
+			gui.Enabled = false
+		end)
 	end)
 
 	inventoryUpdate.OnClientEvent:Connect(function(list)
