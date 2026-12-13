@@ -18,6 +18,20 @@ local Remotes = RS:WaitForChild("Remotes")
 
 local RunPlayerService = {}
 local states = {} -- [Player] = state
+local coopPile = nil -- co-op runs: one shared Coins pile (D5); every player's Coins mirror it
+
+local function runUpgrade(id)
+	return require(script.Parent.RunUpgradeService):Value(id)
+end
+
+local function setPile(amount)
+	coopPile = amount
+	RunState:SetAttribute("SharedCoins", math.floor(amount))
+	for p, s in pairs(states) do
+		s.Coins = amount
+		p:SetAttribute("Coins", math.floor(amount))
+	end
+end
 
 local function newState(player)
 	return {
@@ -38,7 +52,8 @@ end
 function RunPlayerService:RollCost(player): number
 	local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
 	local c = GameConfig.RollCost
-	return math.floor(c.Base * c.Growth ^ (wave - 1) * AugmentService:Mult(player, "RollCostMult"))
+	local discount = math.min(0.5, runUpgrade("RollDiscount"))
+	return math.floor(c.Base * c.Growth ^ (wave - 1) * AugmentService:Mult(player, "RollCostMult") * (1 - discount))
 end
 
 function RunPlayerService:Sync(player)
@@ -66,12 +81,20 @@ function RunPlayerService:Reset(player)
 end
 
 function RunPlayerService:ResetAll()
+	coopPile = nil
+	RunState:SetAttribute("SharedCoins", nil)
 	for _, p in ipairs(Players:GetPlayers()) do self:Reset(p) end
+	if RunState:GetAttribute("IsCoop") then
+		local total = 0
+		for _, s in pairs(states) do total += s.Coins end
+		setPile(total)
+	end
 end
 
 function RunPlayerService:AddCoins(player, amount: number)
 	local s = states[player]
 	if not s or amount <= 0 then return end
+	if coopPile then setPile(coopPile + amount) return end
 	s.Coins += amount
 	player:SetAttribute("Coins", math.floor(s.Coins))
 end
@@ -79,6 +102,7 @@ end
 function RunPlayerService:SpendCoins(player, amount: number): boolean
 	local s = states[player]
 	if not s or s.Coins < amount then return false end
+	if coopPile then setPile(coopPile - amount) return true end
 	s.Coins -= amount
 	player:SetAttribute("Coins", math.floor(s.Coins))
 	return true
@@ -126,7 +150,7 @@ end
 function RunPlayerService:WaveCleared(wave: number)
 	local c = GameConfig.Coins
 	local bonus = math.floor(c.WaveClearBonus * c.WaveClearGrowthPerWave ^ (wave - 1))
-	forEachRunPlayer(function(p) self:AddCoins(p, bonus) end)
+	forEachRunPlayer(function(p) self:AddCoins(p, math.floor(bonus * (1 + runUpgrade("CoinGain")))) end)
 end
 
 function RunPlayerService:Init()
@@ -137,7 +161,7 @@ function RunPlayerService:Init()
 		local reward = math.floor(enemyState.Data.CoinReward * GameConfig.Coins.KillGrowthPerWave ^ (wave - 1))
 		forEachRunPlayer(function(p)
 			local mult = AugmentService:Mult(p, "CoinMult") * (enemyState.Data.IsBoss and AugmentService:Mult(p, "BossCoinMult") or 1)
-			self:AddCoins(p, math.floor(reward * mult))
+			self:AddCoins(p, math.floor(reward * mult * (1 + runUpgrade("CoinGain"))))
 		end)
 		-- Lucky / Prosperous traits: the killer's item earns extra for its owner
 		if source and source.Player and (source.CoinBonus or 1) > 1 then

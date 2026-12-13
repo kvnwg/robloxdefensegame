@@ -104,6 +104,8 @@ local function placeCoopShop()
 		warn("[RunManager] Co-op shop model or spot missing for " .. tostring(style))
 		return
 	end
+	local old = map:FindFirstChild("CoopShop")
+	if old then old:Destroy() end
 	local shop = template:Clone()
 	shop.Name = "CoopShop"
 	local base = shop.PrimaryPart
@@ -200,6 +202,7 @@ function RunManager:StartRun(opts)
 	PlacementService:ClearAll()
 	WeaponService:ClearAll()
 	AugmentService:Reset()
+	require(script.Parent.RunUpgradeService):Reset()
 	coreRevivesUsed = 0
 	set("AugmentPick", false)
 	RunPlayerService:ResetAll()
@@ -213,6 +216,24 @@ function RunManager:StartRun(opts)
 	print(("[RunManager] Run started: %s, %d player(s)"):format(world.Name, playerCount))
 	starting = false
 	task.spawn(runLoop, id)
+end
+
+-- Ends the run without a result (back to the lobby in Studio in-place runs).
+function RunManager:StopToIdle()
+	runId += 1
+	DayNightService:Stop()
+	EnemyService:ClearAll()
+	PlacementService:ClearAll()
+	WeaponService:ClearAll()
+	AugmentService:Reset()
+	RunPlayerService:ResetAll()
+	local map = workspace:FindFirstChild("Map")
+	local shop = map and map:FindFirstChild("CoopShop")
+	if shop then shop:Destroy() end
+	set("IsCoop", false)
+	set("Wave", 0)
+	set("NextWaveAt", 0)
+	set("State", "Idle")
 end
 
 -- Debug helpers ------------------------------------------------------------
@@ -297,6 +318,7 @@ function RunManager:Init()
 		if revive and coreRevivesUsed < (revive.Params.Uses or 1) then
 			coreRevivesUsed += 1
 			CoreService:Reset(world.CoreHealth)
+			CoreService:SetMaxMult(1 + require(script.Parent.RunUpgradeService):Value("CoreHealth"))
 			Announce:FireAllClients("CoreRevive", { Wave = wave })
 			return
 		end
@@ -310,6 +332,8 @@ function RunManager:Init()
 			self:StartRun(opts)
 		elseif action == "Restart" and (state == "GameOver" or state == "Cleared") then
 			self:StartRun(opts)
+		elseif action == "ReturnToLobby" then
+			require(script.Parent.PartyService):ReturnToLobby({ player })
 		end
 	end)
 

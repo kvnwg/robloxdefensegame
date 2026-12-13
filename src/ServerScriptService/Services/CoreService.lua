@@ -9,6 +9,7 @@ local CoreService = {}
 CoreService.Destroyed = Instance.new("BindableEvent")
 
 local health, maxHealth = 0, 0
+local baseMax = nil -- max health before run upgrades
 local alive = false
 local core, hitbox
 local lastFlash = 0
@@ -30,6 +31,7 @@ end
 function CoreService:Reset(newMax: number)
 	maxHealth = newMax
 	health = newMax
+	baseMax = newMax
 	alive = true
 	RunState:SetAttribute("CoreMaxHealth", maxHealth)
 	RunState:SetAttribute("CoreHealth", health)
@@ -62,6 +64,16 @@ function CoreService:Damage(amount: number)
 		alive = false
 		self.Destroyed:Fire()
 	end
+end
+
+-- Run upgrade "Core Plating": scales max health and keeps the current fraction.
+function CoreService:SetMaxMult(mult)
+	if not baseMax then baseMax = maxHealth end
+	local frac = health / maxHealth
+	maxHealth = baseMax * mult
+	health = maxHealth * frac
+	RunState:SetAttribute("CoreMaxHealth", math.ceil(maxHealth))
+	RunState:SetAttribute("CoreHealth", math.ceil(health))
 end
 
 return CoreService

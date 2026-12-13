@@ -21,6 +21,17 @@ function GameOverController:Start()
 	continueButton.BackgroundColor3 = Color3.fromRGB(255, 214, 90)
 	continueButton.Parent = overlay
 
+	local lobbyButton = button:Clone()
+	lobbyButton.Name = "LobbyButton"
+	lobbyButton.Text = "LOBBY"
+	lobbyButton.BackgroundColor3 = Color3.fromRGB(95, 140, 235)
+	lobbyButton.Position = UDim2.fromScale(0.5, 0.8)
+	lobbyButton.Size = UDim2.fromScale(0.4, 0.1)
+	lobbyButton.Parent = overlay
+	lobbyButton.Activated:Connect(function()
+		runRequest:FireServer("ReturnToLobby")
+	end)
+
 	local function currentWorld()
 		local order = tonumber(runState:GetAttribute("WorldOrder")) or 1
 		for _, w in ipairs(Worlds.List) do

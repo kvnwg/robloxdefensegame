@@ -25,7 +25,7 @@ return {
 		CheckpointEvery = 25, -- solo only
 		BaseInventorySlots = 30,
 		FirstWaveDelay = 15,          -- seconds before wave 1
-		AutoStartOutsideStudio = true, -- until the lobby exists (Phase 8), live servers start a run on first join
+		AutoStartOutsideStudio = false, -- until the lobby exists (Phase 8), live servers start a run on first join
 	},
 
 	-- Cash payout = floor(PerWave * waves * WorldMultiplier ^ (world - 1)), for waves since the last payout.
@@ -125,5 +125,16 @@ return {
 		RegenDelaySeconds = 6,    -- out-of-combat time before health regenerates
 		RegenPerSecond = 0.04,    -- fraction of max health per second
 		RespawnSeconds = 5,
+	},
+
+	-- Lobby and parties (Phase 8)
+	Lobby = {
+		MaxPartySize = 4,
+		StartCountdown = 5,       -- seconds after the leader presses Start
+		ArrivalTimeout = 25,      -- run servers start once the whole party arrived, or after this many seconds
+		PadHeight = 10,           -- how far above a pad still counts as standing on it
+	},
+	Coop = {
+		TerminalRange = 18,       -- studs from the base shop terminal to roll / buy run upgrades
 	},
 }

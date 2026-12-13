@@ -107,7 +107,7 @@ function RollController:Start()
 
 	local function refresh()
 		local state = runState:GetAttribute("State")
-		bar.Visible = state == "Intermission" or state == "Wave"
+		bar.Visible = (state == "Intermission" or state == "Wave") and runState:GetAttribute("Mode") ~= "Lobby"
 
 		coinsLabel.Text = "💰 " .. NumberFormat.Short(num("Coins"))
 		luckLabel.Text = "🍀 x" .. NumberFormat.Short(num("Luck", 1))

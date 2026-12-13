@@ -26,8 +26,9 @@ function HUDController:Start()
 
 	local function refresh()
 		local state = runState:GetAttribute("State") or "Idle"
-		local active = state == "Intermission" or state == "Wave"
-		top.Visible = active or state == "GameOver" or state == "Cleared"
+		local lobby = runState:GetAttribute("Mode") == "Lobby" and state == "Idle"
+		local active = (state == "Intermission" or state == "Wave") and not lobby
+		top.Visible = not lobby and (active or state == "GameOver" or state == "Cleared")
 
 		top.WorldLabel.Text = tostring(runState:GetAttribute("WorldName") or "")
 		top.WaveLabel.Text = "Wave " .. NumberFormat.Commas(num("Wave"))
@@ -61,7 +62,7 @@ function HUDController:Start()
 		end
 	end
 
-	for _, name in ipairs({ "State", "Wave", "WorldName", "CoreHealth", "CoreMaxHealth", "EnemiesAlive", "IsNight", "BossName", "BossHealth", "BossMaxHealth" }) do
+	for _, name in ipairs({ "Mode", "State", "Wave", "WorldName", "CoreHealth", "CoreMaxHealth", "EnemiesAlive", "IsNight", "BossName", "BossHealth", "BossMaxHealth" }) do
 		runState:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 

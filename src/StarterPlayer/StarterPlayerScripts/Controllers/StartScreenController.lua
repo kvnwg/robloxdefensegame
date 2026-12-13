@@ -86,8 +86,9 @@ function StartScreenController:Start()
 	local function refresh()
 		local idle = runState:GetAttribute("State") == "Idle"
 		local studio = runState:GetAttribute("IsStudio") == true
-		overlay.Visible = idle and studio
-		waiting.Visible = idle and not studio
+		local lobby = runState:GetAttribute("Mode") == "Lobby"
+		overlay.Visible = idle and studio and not lobby
+		waiting.Visible = idle and not studio and not lobby
 	end
 
 	local debounce = false
@@ -106,6 +107,7 @@ function StartScreenController:Start()
 
 	runState:GetAttributeChangedSignal("State"):Connect(refresh)
 	runState:GetAttributeChangedSignal("IsStudio"):Connect(refresh)
+	runState:GetAttributeChangedSignal("Mode"):Connect(refresh)
 	refresh()
 end
 

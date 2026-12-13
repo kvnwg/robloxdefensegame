@@ -52,7 +52,7 @@ local function fire(obj, t, target)
 	local item, stats = obj.Item, obj.Stats
 	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus }
 	local hits = { target.Position }
-	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage")
+	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage") * (1 + require(script.Parent.RunUpgradeService):Value("TurretDamage"))
 	local bossMult = AugmentService:Mult(obj.Owner, "BossDamage")
 	local splash = stats.Splash or 0
 	local aimAt = target.Position
