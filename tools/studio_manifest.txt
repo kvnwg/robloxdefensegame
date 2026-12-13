@@ -17,7 +17,7 @@ ReplicatedStorage/Shared/Data/Quests.lua 8705 3021863770
 ReplicatedStorage/Shared/Data/Rarities.lua 1793 3693020828
 ReplicatedStorage/Shared/Data/RebirthStats.lua 4180 2817718046
 ReplicatedStorage/Shared/Data/RollMultipliers.lua 1109 3340518921
-ReplicatedStorage/Shared/Data/RollPresentation.lua 13860 558060889
+ReplicatedStorage/Shared/Data/RollPresentation.lua 13989 2001220
 ReplicatedStorage/Shared/Data/RollSkins.lua 2383 2807811022
 ReplicatedStorage/Shared/Data/RunUpgrades.lua 1524 4144026857
 ReplicatedStorage/Shared/Data/Structures.lua 28858 2595846545
@@ -125,12 +125,12 @@ StarterPlayer/StarterPlayerScripts/Controllers/LobbyController.lua 2678 28831989
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyDiceShop.lua 7797 1086822417
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyMuseum.lua 10565 272010872
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyPortals.lua 17532 3746666023
-StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 4936 595281719
+StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 4789 3639610807
 StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 8720 1517022934
 StarterPlayer/StarterPlayerScripts/Controllers/OddsController.lua 6390 341882272
 StarterPlayer/StarterPlayerScripts/Controllers/PanelKit.lua 7675 1218600276
 StarterPlayer/StarterPlayerScripts/Controllers/PartyController.lua 7848 862245651
-StarterPlayer/StarterPlayerScripts/Controllers/PhotoModeController.lua 17324 2576979259
+StarterPlayer/StarterPlayerScripts/Controllers/PhotoModeController.lua 17435 1664072270
 StarterPlayer/StarterPlayerScripts/Controllers/PlacedHealthController.lua 4186 1948126231
 StarterPlayer/StarterPlayerScripts/Controllers/PolishFxController.lua 16528 2824604584
 StarterPlayer/StarterPlayerScripts/Controllers/PotionController.lua 3730 438280293
@@ -140,7 +140,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/ProgressMenuController.lua 14171 
 StarterPlayer/StarterPlayerScripts/Controllers/QuestsPanel.lua 15353 2038142083
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 12458 2872395244
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthStatsPanel.lua 10343 1813360412
-StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 79124 1985201669
+StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 79950 202038008
 StarterPlayer/StarterPlayerScripts/Controllers/RollController.lua 17561 121719463
 StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 16666 106322252
 StarterPlayer/StarterPlayerScripts/Controllers/SettingsPanel.lua 14889 3811991090

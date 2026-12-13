@@ -118,13 +118,14 @@ local function buildGui()
 	-- PHOTO button after a big pull
 	photoBtn = UIKit.button(gui, {
 		Name = "PhotoButton", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.62, 0),
-		Size = UDim2.fromOffset(170, 56), Text = "\u{1F4F7} PHOTO", BackgroundColor3 = UIKit.Purple, Max = 24,
+		Size = UDim2.fromOffset(148, 48), Text = "PHOTO", BackgroundColor3 = UIKit.T.Color.Panel, Max = 18, Icon = "Range",
 		Visible = false, Tooltip = "Photo mode: hide the UI and fly the camera",
 	})
 	btnTimer = UIKit.new("Frame", {
 		Name = "Timer", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -5), Size = UDim2.new(1, -16, 0, 4),
-		BackgroundColor3 = UIKit.Yellow, BorderSizePixel = 0, ZIndex = 5,
+		BackgroundColor3 = UIKit.T.Color.Gold, BorderSizePixel = 0, ZIndex = 5,
 	}, photoBtn)
+	photoBtn.TextColor3 = UIKit.T.Color.Text
 	photoBtn.Activated:Connect(function()
 		PhotoModeController.Open()
 	end)
@@ -140,13 +141,13 @@ local function buildGui()
 		FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder,
 	}, bar)
-	filterBtn = UIKit.button(bar, { Size = UDim2.new(0.42, 0, 0, 52), BackgroundColor3 = UIKit.Purple, Max = 20, LayoutOrder = 1, Tooltip = "Change the color filter" })
+	filterBtn = UIKit.button(bar, { Size = UDim2.new(0.42, 0, 0, 52), BackgroundColor3 = UIKit.T.Color.Raised, Max = 18, LayoutOrder = 1, Tooltip = "Change the color filter" })
 	filterBtn.Activated:Connect(nextFilter)
-	hideBtn = UIKit.button(bar, { Size = UDim2.new(0.24, 0, 0, 52), Text = "\u{1F441} HIDE", Max = 20, LayoutOrder = 2, Tooltip = "Hide these buttons (tap to show)" })
+	hideBtn = UIKit.button(bar, { Size = UDim2.new(0.24, 0, 0, 52), Text = "HIDE", BackgroundColor3 = UIKit.T.Color.Raised, Max = 18, LayoutOrder = 2, Tooltip = "Hide these buttons (tap to show)" })
 	hideBtn.Activated:Connect(function()
 		setBarHidden(true)
 	end)
-	local exitBtn = UIKit.button(bar, { Size = UDim2.new(0.24, 0, 0, 52), Text = "EXIT", BackgroundColor3 = UIKit.Red, Max = 20, LayoutOrder = 3, Tooltip = "Leave photo mode" })
+	local exitBtn = UIKit.button(bar, { Size = UDim2.new(0.24, 0, 0, 52), Text = "EXIT", BackgroundColor3 = UIKit.T.Color.Raised, Max = 18, LayoutOrder = 3, Tooltip = "Leave photo mode" })
 	exitBtn.Activated:Connect(function()
 		PhotoModeController.Close()
 	end)

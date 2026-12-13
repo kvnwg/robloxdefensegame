@@ -127,11 +127,11 @@ RP.Slot = {
 	GemTable = 0.5,           -- lighter centre facet
 	RimLighten = 0.55, TableLighten = 0.3, FacetTransparency = 0.6,
 	-- labels
-	OddsHeight = 30, OddsTextSize = 30, OddsRotation = -10, OddsFont = "LuckiestGuy", OddsStroke = 3,
+	OddsHeight = 28, OddsTextSize = 26, OddsRotation = -6, OddsFont = "LuckiestGuy", OddsStroke = 2,
 	OddsOffset = -6,          -- px above the gem top (label centre)
-	NameHeight = 26, NameTextSize = 24, NameFont = "FredokaOne", NameStroke = 2.5,
+	NameHeight = 24, NameTextSize = 20, NameFont = "FredokaOne", NameStroke = 1.5,
 	NameOffset = 2,           -- px below the gem bottom
-	TextStrokeColor = rgb(10, 8, 18),
+	TextStrokeColor = Color3.fromHex("0E1016"),
 	-- pop: PopFrom -> PopOvershoot -> 1 over PopTime, then hold, linger and fade
 	PopFrom = 0.7, PopOvershoot = 1.15, PopTime = 0.2, PopUpFraction = 0.55,
 	Hold = 0.5,               -- seconds at full size (x RevealSeconds / GameConfig.Reveal.BaseSeconds)
@@ -157,14 +157,14 @@ RP.Slot = {
 	ShakeBase = 0.25, ShakePerOrder = 0.12, ShakeTime = 0.45,
 	GlowModeBoost = 1.5,      -- 1 in 1K+ for the player: more sparkles + rings
 	-- rare pulls (1 in 1M+ for the player): the slot zooms to the centre with the build-up, then settles back
-	CutsceneY = 0.44, CutsceneScale = 2.3, ZoomTime = 0.35, SettleTime = 0.4,
+	CutsceneY = 0.48, CutsceneScale = 1.9,  -- title clears the top HUD card, tier banner clears the roll bar ZoomTime = 0.35, SettleTime = 0.4,
 	CutsceneDim = 0.35,
 }
 
 -- Luck multiplier badges (D2): pop large in the slot, burst, then slide into a row left of the slot.
 RP.Badges = {
 	PopSize = 112,            -- badge size when it pops in the slot (px at slot scale 1)
-	RowSize = 80,             -- size in the row
+	RowSize = 64,             -- size in the row
 	RowGap = 6, RowGapToSlot = 16, RowYOffset = 0,
 	RowMax = 6,               -- more badges merge the two oldest into one (their product)
 	PopTime = 0.22, PopOvershoot = 1.18,
@@ -177,12 +177,12 @@ RP.Badges = {
 	BurstCount = 12, BurstSize = 26, BurstDistance = 420, BurstTime = 0.9,
 	ReconcileAfter = 1.0,     -- row rebuilt from the LuckChain attribute if it stays out of step this long
 	Colors = {                -- by multiplier (last one whose At <= value); Rainbow cycles hues
-		{ At = 1, Color = rgb(88, 214, 92) },     -- x2 green
-		{ At = 3, Color = rgb(74, 150, 255) },    -- x3 blue
-		{ At = 5, Color = rgb(168, 92, 255) },    -- x5 purple
-		{ At = 10, Color = rgb(255, 196, 46) },   -- x10 gold
-		{ At = 25, Color = rgb(255, 110, 196) },  -- x25 pink
-		{ At = 100, Color = rgb(255, 70, 80) },   -- x100 red
+		{ At = 1, Color = Color3.fromHex("58CC6A") },   -- x2 green   (UIKit tokens)
+		{ At = 3, Color = Color3.fromHex("4DA3FF") },   -- x3 blue
+		{ At = 5, Color = Color3.fromHex("A879FF") },   -- x5 violet
+		{ At = 10, Color = Color3.fromHex("FFC53D") },  -- x10 gold
+		{ At = 25, Color = Color3.fromHex("4FD8C4") },  -- x25 teal
+		{ At = 100, Color = Color3.fromHex("EF4E4E") }, -- x100 red
 		{ At = 1000, Color = rgb(255, 255, 255), Rainbow = true },
 	},
 }

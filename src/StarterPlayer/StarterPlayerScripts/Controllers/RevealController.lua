@@ -1106,47 +1106,45 @@ function RevealController.Clover(parent, color, text, size, simple)
 		}, par)))
 		return list
 	end
+	local _ = lobes
 	if simple then
-		local list = lobes(h, color, 0, 1)
+		-- burst particle: a small diamond
+		local d = frame({
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.5),
+			Rotation = 45, BackgroundColor3 = color, ZIndex = 1,
+		}, h)
+		UIKit.new("UICorner", { CornerRadius = UDim.new(0.18, 0) }, d)
+		local list = { d }
 		return h, function(c) paint(list, c) end, list
 	end
-	local o = (BD.Outline or 0.06) * 2
-	lobes(h, Color3.fromRGB(14, 10, 24), o, 1)
-	local cg = UIKit.new("CanvasGroup", {
-		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2,
+	-- design reset: a dark rounded chip (UIKit Panel) with a coloured rim, a faint colour wash and "x2" in colour
+	local chip = frame({
+		Name = "Chip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.72),
+		BackgroundColor3 = UIKit.T.Color.Panel, ZIndex = 1,
 	}, h)
-	local fill = lobes(cg, color, 0, 1)
-	local inner = round(frame({
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.5),
-		BackgroundColor3 = color, ZIndex = 2,
-	}, cg))
-	UIKit.new("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(220, 220, 220)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 120, 130)),
-		}),
-	}, cg)
-	round(frame({
-		Name = "Shine", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.34, 0.27), Size = UDim2.fromScale(0.22, 0.13),
-		Rotation = -35, BackgroundColor3 = WHITE, BackgroundTransparency = 0.35, ZIndex = 3,
-	}, cg))
+	UIKit.new("UICorner", { CornerRadius = UDim.new(0.22, 0) }, chip)
+	local rim = UIKit.new("UIStroke", { Thickness = 3, Color = color, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, chip)
+	local wash = frame({
+		Name = "Wash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BackgroundTransparency = 0.82, ZIndex = 2,
+	}, chip)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(0.22, 0) }, wash)
+	UIKit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 0.8) }, wash)
 	local l = UIKit.new("TextLabel", {
-		Name = "Value", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.78, 0.46),
-		BackgroundTransparency = 1, Text = text or "", FontFace = fontOf("LuckiestGuy"), TextScaled = true,
-		TextColor3 = WHITE, ZIndex = 4,
+		Name = "Value", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.4),
+		BackgroundTransparency = 1, Text = string.lower(text or ""), FontFace = UIKit.Fonts.Display, TextScaled = true,
+		TextColor3 = color, ZIndex = 4,
 	}, h)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = BD.TextSize or 34, MinTextSize = 6 }, l)
-	local ls = UIKit.new("UIStroke", { Thickness = 3, Color = Color3.fromRGB(14, 10, 24), LineJoinMode = Enum.LineJoinMode.Round }, l)
+	local ls = UIKit.new("UIStroke", { Thickness = 1.5, Color = UIKit.T.Color.Ink, LineJoinMode = Enum.LineJoinMode.Round }, l)
 	local function setColor(c)
-		paint(fill, c)
-		inner.BackgroundColor3 = c:Lerp(BLACK, 0.12)
-		l.TextColor3 = c:Lerp(WHITE, 0.78)
+		rim.Color = c
+		wash.BackgroundColor3 = c
+		l.TextColor3 = c:Lerp(WHITE, 0.15)
 	end
 	setColor(color)
 	h:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		ls.Thickness = math.clamp(h.AbsoluteSize.X / 26, 1.5, 6)
+		rim.Thickness = math.clamp(h.AbsoluteSize.X / 30, 2, 4)
+		ls.Thickness = math.clamp(h.AbsoluteSize.X / 60, 1, 2)
 	end)
 	return h, setColor
 end
@@ -1287,6 +1285,17 @@ function RevealController:Start()
 		UIKit.new("UIGradient", { Rotation = 90, Transparency = FADED_ENDS }, r)
 		rayFrames[i + 1] = r
 	end
+	-- soft dark disc behind the gem so the pale crystal reads on a bright sky (design reset)
+	local backing = frame({
+		Name = "Backing", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.22, 1.22),
+		BackgroundColor3 = UIKit.T.Color.Ink, BackgroundTransparency = 0, ZIndex = 1,
+	}, floatHolder)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, backing)
+	UIKit.new("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.55, 0.55), NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, backing)
 	local gem = RevealController.Gem(floatHolder, WHITE)
 	local vp = UIKit.new("ViewportFrame", {
 		Name = "Model", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
@@ -1933,7 +1942,7 @@ function RevealController:Start()
 			local title = UIKit.label(scene, {
 				Text = odds >= (cfg.GlobalAnnounceAt or 1e9) and "GODLY PULL!" or "INCREDIBLE PULL!",
 				AnchorPoint = Vector2.new(0.5, 1), Position = center - UDim2.fromOffset(0, cardTop + 10 * s),
-				Size = UDim2.new(0.9, 0, 0, 60 * s), Max = math.floor(56 * s), TextColor3 = UIKit.Yellow, TextTransparency = 1, ZIndex = 5,
+				Size = UDim2.new(0.9, 0, 0, 52 * s), Max = math.floor(44 * s), TextColor3 = UIKit.T.Color.Gold, TextTransparency = 1, ZIndex = 5,
 			})
 			tween(title, 0.3, { TextTransparency = 0 })
 			if rainbow then

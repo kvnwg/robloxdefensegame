@@ -58,11 +58,7 @@ function MonetizationController:Start()
 		local state = runState:GetAttribute("State")
 		local active = state == "Intermission" or state == "Wave"
 		local rollBar = player.PlayerGui:FindFirstChild("RollUI") and player.PlayerGui.RollUI:FindFirstChild("Bar")
-		-- hidden while the bag is open (ShopUI draws above InventoryUI)
-		local inv = player.PlayerGui:FindFirstChild("InventoryUI")
-		local invPanel = inv and inv:FindFirstChild("Panel")
-		local bagOpen = inv ~= nil and inv.Enabled and invPanel ~= nil and invPanel.Visible
-		local show = active and rollBar ~= nil and rollBar.Visible and not bagOpen
+		local show = active and rollBar ~= nil and rollBar.Visible
 		autoBtn.Visible = show
 		if show then
 			local on = player:GetAttribute("AutoRollOn") == true
@@ -72,10 +68,14 @@ function MonetizationController:Start()
 			-- AUTO sits in the roll bar's LeftSlot (RollController, Reference pass)
 			local slot = rollBar:FindFirstChild("LeftSlot", true)
 			if slot then
+				-- lives inside the roll bar's slot so it layers with the roll bar (under the bag, the upgrade tree and reveal cutscenes)
+				if autoBtn.Parent ~= slot then autoBtn.Parent = slot end
 				autoBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-				autoBtn.Position = UDim2.fromOffset(slot.AbsolutePosition.X + slot.AbsoluteSize.X / 2, slot.AbsolutePosition.Y + slot.AbsoluteSize.Y / 2)
-				autoBtn.Size = UDim2.fromOffset(math.max(slot.AbsoluteSize.X, 44), math.max(slot.AbsoluteSize.Y, 30))
+				autoBtn.Position = UDim2.fromScale(0.5, 0.5)
+				autoBtn.Size = UDim2.new(1, 0, 1, 0)
+				autoBtn.ZIndex = math.max(slot.ZIndex + 1, 2)
 			else
+				if autoBtn.Parent ~= gui then autoBtn.Parent = gui end
 				autoBtn.Position = UDim2.fromOffset(rollBar.AbsolutePosition.X - 6, rollBar.AbsolutePosition.Y + rollBar.AbsoluteSize.Y)
 			end
 		end
