@@ -66,22 +66,30 @@ function RebirthPanel.Build(gui)
 			Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(240, 62), BackgroundColor3 = UI.BoxColor,
 			BorderSizePixel = 0, ZIndex = 4,
 		}, body)
-		UIKit.corner(box, 6)
-		UIKit.stroke(box, 2, UI.BoxStroke)
+		UIKit.corner(box, UIKit.T.Radius.M)
+		UIKit.stroke(box, 1, UI.BoxStroke)
 		UIKit.icon(box, iconKey, {
 			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(42, 42), ZIndex = 5,
 		})
 		local l = UIKit.label(box, {
-			Position = UDim2.new(0, 62, 0, 10), Size = UDim2.new(1, -72, 1, -20), TextXAlignment = Enum.TextXAlignment.Left,
-			Max = 30, ZIndex = 5,
+			Position = UDim2.new(0, 62, 0, 14), Size = UDim2.new(1, -72, 1, -28), TextXAlignment = Enum.TextXAlignment.Left,
+			Max = 26, NoStroke = true, ZIndex = 5,
 		})
 		return l, box
 	end
+	-- chevron drawn from two bars (the arrow glyph isn't in Montserrat)
 	local function arrow(y)
-		UIKit.label(body, {
-			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(W / 2, y), Size = UDim2.fromOffset(70, 62),
-			Text = "\u{279C}", Max = 56, ZIndex = 4,
-		})
+		local hold = UIKit.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, y + 31), Size = UDim2.fromOffset(20, 28),
+			BackgroundTransparency = 1, ZIndex = 4,
+		}, body)
+		for i, rot in ipairs({ 45, -45 }) do
+			local bar = UIKit.new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, (i == 1 and -7 or 7)),
+				Size = UDim2.fromOffset(18, 5), Rotation = rot, BackgroundColor3 = UIKit.T.Color.TextDim, BorderSizePixel = 0, ZIndex = 4,
+			}, hold)
+			UIKit.corner(bar, 2)
+		end
 	end
 	local luckNow, luckNowBox = valueBox(30, 20, "Luck")
 	local luckNext, luckNextBox = valueBox(W - 270, 20, "Luck")
@@ -95,38 +103,39 @@ function RebirthPanel.Build(gui)
 		Position = UDim2.fromOffset(20, 174), Size = UDim2.new(1, -40, 0, 92), BackgroundColor3 = UI.BoxColor,
 		BorderSizePixel = 0, ZIndex = 4,
 	}, body)
-	UIKit.corner(req, 6)
-	UIKit.stroke(req, 2, UI.BoxStroke)
+	UIKit.corner(req, UIKit.T.Radius.M)
+	UIKit.stroke(req, 1, UI.BoxStroke)
 	UIKit.label(req, {
-		Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 0, 28), Text = "Rebirthing resets your Cash, dice and upgrades!",
-		Max = 22, ZIndex = 5,
+		Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 24), Text = "Rebirthing resets your Cash, dice and upgrades.",
+		TextColor3 = UIKit.T.Color.TextDim, Max = 16, Body = true, NoStroke = true, ZIndex = 5,
 	})
 	local barBack = UIKit.new("Frame", {
-		Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 36), BackgroundColor3 = Color3.fromRGB(20, 20, 24),
+		Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 32), BackgroundColor3 = UIKit.T.Color.Well,
 		BorderSizePixel = 0, ZIndex = 5,
 	}, req)
-	UIKit.corner(barBack, 4)
-	UIKit.stroke(barBack, 2, UI.BoxStroke)
+	UIKit.corner(barBack, UIKit.T.Radius.S)
 	local barFill = UIKit.new("Frame", {
 		Size = UDim2.fromScale(0, 1), BackgroundColor3 = UI.Green, BorderSizePixel = 0, ZIndex = 6,
 	}, barBack)
 	UIKit.corner(barFill, 4)
-	UIKit.new("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 190, 150)), Rotation = 90 }, barFill)
 	local barText = UIKit.label(barBack, {
-		Size = UDim2.fromScale(1, 1), Max = 22, ZIndex = 7, Text = "",
+		Size = UDim2.fromScale(1, 1), Max = 17, ZIndex = 7, Text = "",
 	})
 
 	-- buttons
 	local btn = UIKit.button(body, {
 		Name = "RebirthButton", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(W / 2 - 20, 284),
-		Size = UDim2.fromOffset(220, 64), Text = "Rebirth", BackgroundColor3 = UI.Green, Max = 32, ZIndex = 5,
+		Size = UDim2.fromOffset(220, 56), Text = "REBIRTH", BackgroundColor3 = UI.Yellow, Max = 24, ZIndex = 5,
 		Tooltip = ("Each rebirth: +%d%% Luck, +%d%% Cash and %d Rebirth Point. Resets Cash, dice and upgrades; keeps worlds and the Index.")
 			:format(cfg.LuckPerRebirth * 100, cfg.CashPerRebirth * 100, RebirthStats.PointsPerRebirth),
 	})
 	local statsBtn = UIKit.button(body, {
 		Name = "StatsButton", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromOffset(W / 2 + 102, 284),
-		Size = UDim2.fromOffset(64, 64), Text = "\u{2B06}", BackgroundColor3 = UI.Green, Max = 36, ZIndex = 5,
+		Size = UDim2.fromOffset(56, 56), Text = "", BackgroundColor3 = UI.BoxColor, Max = 36, ZIndex = 5,
 		Tooltip = "Rebirth Stats: spend Rebirth Points on permanent boosts",
+	})
+	UIKit.icon(statsBtn, "Upgrades", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62), ZIndex = 6,
 	})
 	local badge = UIKit.new("Frame", {
 		Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(28, 28),
@@ -228,7 +237,7 @@ function RebirthPanel.Build(gui)
 		local need = cfg.RequiredWorldCleared
 		if p.RebirthReady then
 			barFill.Size = UDim2.fromScale(1, 1)
-			barText.Text = ("World %d cleared \u{2713}"):format(need)
+			barText.Text = ("World %d cleared"):format(need)
 		elseif cleared >= need then
 			barFill.Size = UDim2.fromScale(0, 1)
 			barText.Text = ("Clear world %d again (0/1)"):format(need)
@@ -242,11 +251,11 @@ function RebirthPanel.Build(gui)
 		if os.clock() < armedUntil and p.RebirthReady then return end
 		armedUntil = 0
 		if not p.RebirthReady then
-			setButton("Rebirth", UI.Disabled)
+			setButton("REBIRTH", UI.Disabled)
 		elseif runActive() then
 			setButton("Finish run", UI.Disabled)
 		else
-			setButton("Rebirth", UI.Green)
+			setButton("REBIRTH", UI.Yellow)
 		end
 	end
 
@@ -264,7 +273,7 @@ function RebirthPanel.Build(gui)
 		end
 		if os.clock() > armedUntil then
 			armedUntil = os.clock() + UI.ConfirmSeconds
-			setButton("Confirm?", UI.Yellow)
+			setButton("CONFIRM?", UIKit.T.Color.Red)
 			task.delay(UI.ConfirmSeconds, function()
 				if os.clock() >= armedUntil then refresh() end
 			end)

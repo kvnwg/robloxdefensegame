@@ -68,16 +68,17 @@ end
 
 -- UI tuning (RebirthPanel / RebirthStatsPanel)
 RebirthStats.UI = {
-	HeaderColor = C(226, 226, 232),      -- light grey header bar
-	HeaderTextColor = C(40, 40, 48),
-	PanelColor = C(40, 38, 44),          -- dark body
-	BoxColor = C(28, 27, 32),            -- value boxes
-	BoxStroke = C(70, 68, 78),
-	Green = C(60, 220, 80),
-	GreenDark = C(30, 140, 50),
-	Disabled = C(150, 150, 156),
-	Yellow = C(255, 206, 40),
-	BadgeRed = C(230, 50, 50),
+	-- design reset: UIKit tokens (Panel / Raised / Line / Text, gold = primary action)
+	HeaderColor = Color3.fromHex("1B1E27"),
+	HeaderTextColor = Color3.fromHex("F5F0E6"),
+	PanelColor = Color3.fromHex("1B1E27"),
+	BoxColor = Color3.fromHex("252935"),
+	BoxStroke = Color3.fromHex("343947"),
+	Green = Color3.fromHex("58CC6A"),
+	GreenDark = Color3.fromHex("2E8A3E"),
+	Disabled = Color3.fromHex("252935"),
+	Yellow = Color3.fromHex("FFC53D"),
+	BadgeRed = Color3.fromHex("EF4E4E"),
 	SuccessSeconds = 3,                  -- "Rebirth successful!" line
 	ConfirmSeconds = 3,                  -- tap-twice confirm window
 	TickSeconds = 0.9,                   -- multiplier tick-up after a rebirth

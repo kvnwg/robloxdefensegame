@@ -77,12 +77,13 @@ end
 
 function QuestsPanel.Build(gui)
 	local frame, header, body = PanelKit.make(gui, "QUESTS", "Trophy")
-	body.Position = UDim2.fromScale(0.03, 0.29)
-	body.Size = UDim2.fromScale(0.94, 0.68)
+	body.Position = UDim2.new(0, UIKit.T.Space.M, 0, PanelKit.BodyBelowTabs + 22)
+	body.Size = UDim2.new(1, -UIKit.T.Space.M * 2 + 8, 1, -PanelKit.BodyBelowTabs - 22 - UIKit.T.Space.M)
+	header.Position = UDim2.new(0, UIKit.T.Space.M, 0, PanelKit.BodyBelowTabs - 4)
 	PanelKit.list(body)
 
 	local tabsBar = UIKit.new("Frame", {
-		Name = "Tabs", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.195), Size = UDim2.fromScale(0.94, 0.08), ZIndex = 2,
+		Name = "Tabs", BackgroundTransparency = 1, Position = UDim2.new(0, UIKit.T.Space.M, 0, PanelKit.TabsY), Size = UDim2.new(1, -UIKit.T.Space.M * 2, 0, PanelKit.TabsH), ZIndex = 2,
 	}, frame)
 	UIKit.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0.015, 0), SortOrder = Enum.SortOrder.LayoutOrder }, tabsBar)
 	local TABS = {
@@ -152,13 +153,18 @@ function QuestsPanel.Build(gui)
 
 	local function actionButton(parent, text, color, iconKey, enabled, onClick)
 		local b = UIKit.button(parent, {
-			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.98, 0, 0.5, 0), Size = UDim2.fromScale(0.3, 0.62), Text = text,
-			BackgroundColor3 = color, Max = 18, Icon = iconKey, ZIndex = 3,
+			AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.98, 0, 1, -8), Size = UDim2.new(0.3, 0, 0, 40), Text = text,
+			BackgroundColor3 = color, Max = 15, Icon = iconKey, ZIndex = 3,
 		})
 		if enabled then
 			b.Activated:Connect(onClick)
 		else
+			-- not actionable: a quiet status label, no button chrome
 			b.AutoButtonColor = false
+			b.BackgroundTransparency = 1
+			b.TextColor3 = UIKit.T.Color.TextFaint
+			local st = b:FindFirstChildOfClass("UIStroke"); if st then st.Enabled = false end
+			local lip = b:FindFirstChild("Lip"); if lip then lip.Enabled = false end
 		end
 		return b
 	end
@@ -172,10 +178,11 @@ function QuestsPanel.Build(gui)
 		end
 		for i, q in ipairs(list) do
 			local r = PanelKit.row(body, 84, i)
-			PanelKit.text(r, 0.03, 0.08, 0.62, 0.36, q.Desc, q.Claimed and UIKit.Muted or UIKit.White, 20)
+			PanelKit.text(r, 0.03, 0.1, 0.62, 0.3, q.Desc, q.Claimed and UIKit.T.Color.TextFaint or UIKit.T.Color.Text, 18)
 			progressBar(r, q.Progress or 0, q.Goal or 1, NumberFormat.Short(q.Progress or 0) .. " / " .. NumberFormat.Short(q.Goal or 1),
 				q.Done and UIKit.Green or UIKit.Blue)
-			PanelKit.text(r, 0.65, 0.06, 0.33, 0.26, ProgressController.RewardText(q.Reward, mult), UIKit.Yellow, 14, Enum.TextXAlignment.Right)
+			local rw = PanelKit.text(r, 0.66, 0.1, 0.32, 0.28, ProgressController.RewardText(q.Reward, mult), UIKit.T.Color.Gold, 15, Enum.TextXAlignment.Right)
+			rw.ZIndex = 6
 			if q.Claimed then
 				actionButton(r, "CLAIMED", UIKit.Grey, nil, false)
 			elseif q.Done then
@@ -208,7 +215,7 @@ function QuestsPanel.Build(gui)
 		for i, e in ipairs(list) do
 			local a = e.A
 			local r = PanelKit.row(body, 92, i)
-			PanelKit.text(r, 0.03, 0.06, 0.62, 0.26, a.Name, e.State == "Claimed" and UIKit.Muted or UIKit.Yellow, 20)
+			PanelKit.text(r, 0.03, 0.06, 0.62, 0.26, a.Name, e.State == "Claimed" and UIKit.T.Color.TextFaint or UIKit.T.Color.Text, 18)
 			local extra = unlocksOf[a.Id] and ("  \u{2022}  " .. table.concat(unlocksOf[a.Id], ", ")) or ""
 			local d = PanelKit.text(r, 0.03, 0.32, 0.62, 0.22, achievementDesc(a) .. extra, UIKit.Muted, 14)
 			d.TextWrapped = true
@@ -220,19 +227,18 @@ function QuestsPanel.Build(gui)
 				shown = math.min(e.Value, a.Goal)
 				goalText = NumberFormat.Short(math.floor(shown)) .. " / " .. NumberFormat.Short(a.Goal)
 			end
-			local bar = progressBar(r, shown, a.Goal, goalText, e.State ~= "" and UIKit.Green or UIKit.Purple)
+			local bar = progressBar(r, shown, a.Goal, goalText, e.State ~= "" and UIKit.Green or UIKit.T.Color.Blue)
 			bar.Position = UDim2.fromScale(0.03, 0.6)
 			bar.Size = UDim2.fromScale(0.6, 0.28)
-			PanelKit.text(r, 0.65, 0.06, 0.33, 0.24, ProgressController.RewardText(a.Reward, mult), UIKit.Yellow, 14, Enum.TextXAlignment.Right)
+			local rw = PanelKit.text(r, 0.66, 0.08, 0.32, 0.24, ProgressController.RewardText(a.Reward, mult), UIKit.T.Color.Gold, 15, Enum.TextXAlignment.Right)
+			rw.ZIndex = 6
 			if e.State == "Claimed" then
-				actionButton(r, "DONE", UIKit.Grey, "Trophy", false).Position = UDim2.new(0.98, 0, 0.62, 0)
+				actionButton(r, "DONE", UIKit.Grey, "Trophy", false)
 			elseif e.State == "Done" then
 				local b = actionButton(r, "CLAIM", UIKit.Green, "Gift", true, function() act("ClaimAchievement", a.Id, "LevelUp") end)
-				b.Position = UDim2.new(0.98, 0, 0.62, 0)
 				tint(r, "Legendary")
 			else
-				local b = actionButton(r, "LOCKED", UIKit.Grey, "Lock", false)
-				b.Position = UDim2.new(0.98, 0, 0.62, 0)
+				actionButton(r, "LOCKED", UIKit.Grey, "Lock", false)
 			end
 			listIn(r, i)
 		end
@@ -334,7 +340,7 @@ function QuestsPanel.Build(gui)
 			if st.State == "Done" then achClaim += 1 end
 		end
 		for id, t in pairs(tabButtons) do
-			t.Button.BackgroundColor3 = id == current and UIKit.Purple or UIKit.Grey
+			PanelKit.tabStyle(t.Button, id == current)
 			t.Dot.Visible = (id == "Daily" and dailyClaim > 0) or (id == "Achieve" and achClaim > 0)
 		end
 		clearRows()

@@ -28,8 +28,9 @@ function RebirthStatsPanel.makeWindow(parent, name, title, w, h)
 		Size = UDim2.fromOffset(w, h), BackgroundColor3 = UI.PanelColor, BorderSizePixel = 0, Active = true,
 		ZIndex = 3,
 	}, parent)
-	UIKit.corner(win, 12)
-	UIKit.stroke(win, 3, Color3.fromRGB(14, 14, 18))
+	UIKit.corner(win, UIKit.T.Radius.L)
+	UIKit.stroke(win, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
+	UIKit.shadow(win, 6, 14)
 	local sc = UIKit.new("UIScale", { Name = "FitScale" }, win)
 	local function fit()
 		local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
@@ -42,26 +43,32 @@ function RebirthStatsPanel.makeWindow(parent, name, title, w, h)
 		Name = "Header", BackgroundColor3 = UI.HeaderColor, BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 56), ZIndex = 4,
 	}, win)
-	UIKit.corner(header, 12)
-	UIKit.new("UIGradient", {
-		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 208)), Rotation = 90,
-	}, header)
-	-- square off the header's bottom corners
+	header.BackgroundTransparency = 1
 	UIKit.new("Frame", {
-		Name = "Square", BackgroundColor3 = Color3.fromRGB(205, 205, 212), BorderSizePixel = 0,
-		Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12), ZIndex = 4,
+		Name = "Divider", BackgroundColor3 = UIKit.T.Color.Line, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, 0), Size = UDim2.new(1, -32, 0, 1), ZIndex = 4,
 	}, header)
-	UIKit.icon(header, "Rebirth", {
-		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(44, 44), ZIndex = 5,
+	local well = UIKit.new("Frame", {
+		Name = "IconWell", BackgroundColor3 = UIKit.T.Color.Raised, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(36, 36), ZIndex = 5,
+	}, header)
+	UIKit.corner(well, UIKit.T.Radius.S)
+	UIKit.icon(well, "Rebirth", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.78), ZIndex = 6,
 	})
 	UIKit.label(header, {
-		Name = "Title", Position = UDim2.new(0, 62, 0, 8), Size = UDim2.new(1, -140, 1, -16), Text = title,
-		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.HeaderTextColor, Max = 30, NoStroke = true, ZIndex = 5,
+		Name = "Title", Position = UDim2.new(0, 64, 0, 14), Size = UDim2.new(1, -140, 0, 28), Text = string.upper(title),
+		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.HeaderTextColor, Max = 24, NoStroke = true, ZIndex = 5,
 	})
-	local close = UIKit.button(win, {
-		Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(60, 56),
-		Text = "X", BackgroundColor3 = UIKit.Red, Max = 34, ZIndex = 6,
-	})
+	local close = UIKit.new("TextButton", {
+		Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0, 28), Size = UDim2.fromOffset(44, 44),
+		Text = "X", FontFace = UIKit.Fonts.Display, TextSize = 20, TextColor3 = UIKit.T.Color.TextDim,
+		BackgroundColor3 = UIKit.T.Color.Raised, BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 6,
+	}, win)
+	UIKit.corner(close, UIKit.T.Radius.M)
+	close.MouseEnter:Connect(function() close.BackgroundTransparency = 0; close.TextColor3 = UIKit.T.Color.Red end)
+	close.MouseLeave:Connect(function() close.BackgroundTransparency = 1; close.TextColor3 = UIKit.T.Color.TextDim end)
+	UIKit.pressFx(close)
 	local body = UIKit.new("Frame", {
 		Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 1, -56), ZIndex = 3,
 	}, win)

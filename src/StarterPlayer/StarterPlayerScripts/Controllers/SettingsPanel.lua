@@ -78,8 +78,9 @@ function SettingsPanel.Build(gui)
 	local win = UIKit.new("Frame", {
 		Name = "Window", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.PanelColor, BorderSizePixel = 0, ZIndex = 2, Active = true,
 	}, outer)
-	UIKit.corner(win, 10)
-	UIKit.stroke(win, 3, BLACK)
+	UIKit.corner(win, UIKit.T.Radius.L)
+	UIKit.stroke(win, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
+	UIKit.shadow(win, 6, 14)
 	outer:GetPropertyChangedSignal("Visible"):Connect(function()
 		if outer.Visible then UIKit.popIn(win) end
 	end)
@@ -88,30 +89,31 @@ function SettingsPanel.Build(gui)
 	local bar = UIKit.new("Frame", {
 		Name = "Header", BackgroundColor3 = C.HeaderColor, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, HH), ZIndex = 3,
 	}, win)
-	UIKit.corner(bar, 10)
-	local fill = UIKit.new("Frame", {
-		Name = "Fill", BackgroundColor3 = C.HeaderColor, BorderSizePixel = 0, Position = UDim2.new(0, 0, 1, -10),
-		Size = UDim2.new(1, 0, 0, 10), ZIndex = 3,
+	bar.BackgroundTransparency = 1
+	UIKit.new("Frame", {
+		Name = "Divider", BackgroundColor3 = UIKit.T.Color.Line, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 10, 1, 0), Size = UDim2.new(1, -20, 0, 1), ZIndex = 3,
 	}, bar)
-	for _, f in ipairs({ bar, fill }) do
-		UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 155)) }, f)
-	end
-	UIKit.label(bar, {
-		Name = "Gear", Text = "\u{2699}\u{FE0F}", Position = UDim2.fromOffset(8, 5), Size = UDim2.fromOffset(HH - 10, HH - 10), Max = 32, ZIndex = 4,
+	local well = UIKit.new("Frame", {
+		Name = "IconWell", BackgroundColor3 = UIKit.T.Color.Raised, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(HH - 14, HH - 14), ZIndex = 4,
+	}, bar)
+	UIKit.corner(well, UIKit.T.Radius.S)
+	UIKit.icon(well, "Settings", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.74, 0.74), ZIndex = 5,
 	})
-	blackStroke(UIKit.label(bar, {
-		Name = "Title", Text = "Settings", Position = UDim2.fromOffset(HH + 2, 6), Size = UDim2.new(1, -HH * 2 - 10, 1, -12),
-		TextXAlignment = Enum.TextXAlignment.Left, Max = 28, ZIndex = 4,
-	}), 2.5)
+	UIKit.label(bar, {
+		Name = "Title", Text = "SETTINGS", Position = UDim2.fromOffset(HH + 4, 12), Size = UDim2.new(1, -HH * 2 - 10, 1, -24),
+		TextXAlignment = Enum.TextXAlignment.Left, Max = 22, NoStroke = true, ZIndex = 4,
+	})
 	local close = UIKit.new("TextButton", {
-		Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), Size = UDim2.fromOffset(HH - 2, HH - 6),
-		BackgroundColor3 = Color3.fromRGB(235, 40, 40), Text = "X", FontFace = UIKit.Fonts.Display, TextScaled = true,
-		TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = true, ZIndex = 5,
+		Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(UIKit.T.Touch, UIKit.T.Touch),
+		BackgroundColor3 = UIKit.T.Color.Raised, BackgroundTransparency = 1, Text = "X", FontFace = UIKit.Fonts.Display, TextSize = 20,
+		TextColor3 = UIKit.T.Color.TextDim, AutoButtonColor = false, ZIndex = 5,
 	}, bar)
-	UIKit.corner(close, 6)
-	UIKit.stroke(close, 2, Color3.fromRGB(110, 10, 10))
-	UIKit.new("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }, close)
-	UIKit.new("UIStroke", { Thickness = 2, Color = BLACK, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, close)
+	UIKit.corner(close, UIKit.T.Radius.M)
+	close.MouseEnter:Connect(function() close.BackgroundTransparency = 0; close.TextColor3 = UIKit.T.Color.Red end)
+	close.MouseLeave:Connect(function() close.BackgroundTransparency = 1; close.TextColor3 = UIKit.T.Color.TextDim end)
 	UIKit.pressFx(close)
 	local function hide()
 		local done = false
@@ -129,7 +131,7 @@ function SettingsPanel.Build(gui)
 	local body = UIKit.new("ScrollingFrame", {
 		Name = "Body", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(8, HH + 8),
 		Size = UDim2.new(1, -16, 1, -HH - 16), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = 6, ScrollBarImageColor3 = C.SliderColor, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 3,
+		ScrollBarThickness = 4, ScrollBarImageColor3 = UIKit.T.Color.Line, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 3,
 	}, win)
 	UIKit.new("UIListLayout", { Padding = UDim.new(0, C.RowGap), SortOrder = Enum.SortOrder.LayoutOrder }, body)
 	UIKit.new("UIPadding", { PaddingRight = UDim.new(0, 8) }, body)
@@ -139,12 +141,12 @@ function SettingsPanel.Build(gui)
 			Name = "Row" .. order, BackgroundColor3 = C.RowColor, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, C.RowHeight),
 			LayoutOrder = order, ZIndex = 3,
 		}, body)
-		UIKit.corner(r, 8)
-		UIKit.stroke(r, 2, Color3.fromRGB(18, 18, 22))
-		local l = blackStroke(UIKit.label(r, {
-			Name = "Label", Text = title, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.55, -14, 1, -16),
-			TextXAlignment = Enum.TextXAlignment.Left, Max = 22, ZIndex = 4,
-		}))
+		UIKit.corner(r, UIKit.T.Radius.M)
+		UIKit.stroke(r, 1, UIKit.T.Color.Line)
+		local l = UIKit.label(r, {
+			Name = "Label", Text = title, Position = UDim2.fromOffset(14, 16), Size = UDim2.new(0.55, -14, 1, -32),
+			TextXAlignment = Enum.TextXAlignment.Left, Max = 17, NoStroke = true, ZIndex = 4,
+		})
 		if tip then UIKit.tooltip(l, tip) end
 		return r, l
 	end
@@ -155,25 +157,25 @@ function SettingsPanel.Build(gui)
 		local r = row(order, title, tip)
 		local track = UIKit.new("TextButton", {
 			Name = "Toggle", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
-			Size = UDim2.fromOffset(C.ToggleWidth, C.ToggleHeight), BackgroundColor3 = Color3.fromRGB(16, 16, 20), ZIndex = 4,
+			Size = UDim2.fromOffset(C.ToggleWidth, C.ToggleHeight), BackgroundColor3 = UIKit.T.Color.Well, ZIndex = 4,
 		}, r)
-		UIKit.corner(track, 8)
-		UIKit.stroke(track, 2, Color3.fromRGB(70, 70, 78))
+		UIKit.corner(track, UIKit.T.Radius.M)
+		UIKit.stroke(track, 1, UIKit.T.Color.Line)
 		-- bigger invisible hit area (44 px)
 		UIKit.new("UISizeConstraint", { MinSize = Vector2.new(C.ToggleWidth, C.ToggleHeight) }, track)
 		local knob = UIKit.new("Frame", {
 			Name = "Knob", Size = UDim2.new(0.55, 0, 1, 0), BackgroundColor3 = C.OnColor, BorderSizePixel = 0, ZIndex = 5,
 		}, track)
-		UIKit.corner(knob, 8)
-		UIKit.stroke(knob, 2, Color3.fromRGB(10, 10, 12))
-		UIKit.gradient(knob, Color3.fromRGB(190, 190, 200))
-		local kl = blackStroke(UIKit.label(knob, {
-			Name = "Text", Size = UDim2.fromScale(1, 1), Max = 18, ZIndex = 6, Text = "ON",
-		}), 1.8)
+		UIKit.corner(knob, UIKit.T.Radius.M)
+		UIKit.stroke(knob, 2, UIKit.T.Color.Ink)
+		local kl = UIKit.label(knob, {
+			Name = "Text", Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 1, -20), Max = 15, ZIndex = 6, Text = "ON", NoStroke = true,
+		})
 		local function show(instant)
 			local on = get()
 			kl.Text = on and "ON" or "OFF"
 			knob.BackgroundColor3 = on and C.OnColor or C.OffColor
+			kl.TextColor3 = on and UIKit.T.Color.Ink or UIKit.T.Color.TextDim
 			local pos = on and UDim2.fromScale(0.45, 0) or UDim2.fromScale(0, 0)
 			if instant then
 				knob.Position = pos
@@ -200,22 +202,20 @@ function SettingsPanel.Build(gui)
 			Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0.46, 0, 0, 44), ZIndex = 4,
 		}, r)
 		local track = UIKit.new("Frame", {
-			Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.new(1, -18, 0, 28),
-			BackgroundColor3 = Color3.fromRGB(16, 16, 20), BorderSizePixel = 0, ZIndex = 4,
+			Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.new(1, -24, 0, 8),
+			BackgroundColor3 = UIKit.T.Color.Well, BorderSizePixel = 0, ZIndex = 4,
 		}, hit)
-		UIKit.corner(track, 6)
-		UIKit.stroke(track, 2, Color3.fromRGB(70, 70, 78))
+		UIKit.corner(track, 4)
 		local fillBar = UIKit.new("Frame", {
 			Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.SliderColor, BorderSizePixel = 0, ZIndex = 5,
 		}, track)
-		UIKit.corner(fillBar, 6)
-		UIKit.gradient(fillBar, Color3.fromRGB(225, 215, 170))
+		UIKit.corner(fillBar, 4)
 		local knob = UIKit.new("Frame", {
-			Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(28, 34),
-			BackgroundColor3 = Color3.fromRGB(255, 205, 60), BorderSizePixel = 0, ZIndex = 6,
+			Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(22, 22),
+			BackgroundColor3 = UIKit.T.Color.Text, BorderSizePixel = 0, ZIndex = 6,
 		}, track)
-		UIKit.corner(knob, 6)
-		UIKit.stroke(knob, 2, Color3.fromRGB(120, 80, 10))
+		UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, knob)
+		UIKit.stroke(knob, 2, UIKit.T.Color.Ink)
 		local function show(v)
 			fillBar.Size = UDim2.fromScale(v, 1)
 			fillBar.Visible = v > 0.001

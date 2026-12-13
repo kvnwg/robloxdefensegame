@@ -12,9 +12,9 @@ local PanelKit = require(script.Parent.PanelKit)
 local SpinPanel = {}
 
 local KIND_COLORS = {
-	Cash = Color3.fromRGB(235, 190, 60),
-	Potion = Color3.fromRGB(70, 190, 110),
-	TraitReroll = Color3.fromRGB(160, 95, 220),
+	Cash = Color3.fromHex("FFC53D"),
+	Potion = Color3.fromHex("58CC6A"),
+	TraitReroll = Color3.fromHex("A879FF"),
 }
 local FALLBACK = { Color3.fromRGB(95, 140, 235), Color3.fromRGB(235, 110, 110) }
 
@@ -43,19 +43,23 @@ function SpinPanel.Build(gui)
 	UIKit.new("UIAspectRatioConstraint", { AspectRatio = 1, AspectType = Enum.AspectType.FitWithinMaxSize }, holder)
 	local wheel = UIKit.new("Frame", {
 		Name = "Wheel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.94, 0.94), BackgroundColor3 = UIKit.Dark,
+		Size = UDim2.fromScale(0.94, 0.94), BackgroundColor3 = UIKit.T.Color.Well,
 	}, holder)
 	UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, wheel)
-	UIKit.stroke(wheel, 5, UIKit.Yellow)
-	UIKit.label(holder, {
-		Name = "Pointer", Text = "\u{25BC}", TextColor3 = UIKit.Red, AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, -0.02), Size = UDim2.fromScale(0.16, 0.14), ZIndex = 5, Max = 40,
-	})
+	UIKit.stroke(wheel, 3, UIKit.T.Color.Gold)
+	-- pointer: a gold wedge (rotated square) sitting on the rim at the top
+	local pointer = UIKit.new("Frame", {
+		Name = "Pointer", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.03), Size = UDim2.fromScale(0.07, 0.07),
+		Rotation = 45, BackgroundColor3 = UIKit.T.Color.Gold, BorderSizePixel = 0, ZIndex = 5,
+	}, holder)
+	UIKit.corner(pointer, 3)
+	UIKit.stroke(pointer, 2, UIKit.T.Color.Ink)
 	local hub = UIKit.new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.1, 0.1),
-		BackgroundColor3 = UIKit.Yellow, ZIndex = 4,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.12, 0.12),
+		BackgroundColor3 = UIKit.T.Color.Raised, ZIndex = 4,
 	}, holder)
 	UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, hub)
+	UIKit.stroke(hub, 3, UIKit.T.Color.Gold)
 
 	local builtCount = -1
 	local function buildWheel()
@@ -76,31 +80,39 @@ function SpinPanel.Build(gui)
 			local b = math.rad((i - 1) * step)
 			UIKit.new("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + 0.25 * math.sin(b), 0.5 - 0.25 * math.cos(b)),
-				Size = UDim2.new(0, 3, 0.5, 0), Rotation = (i - 1) * step, BackgroundColor3 = UIKit.White,
-				BackgroundTransparency = 0.5, BorderSizePixel = 0,
+				Size = UDim2.new(0, 2, 0.5, 0), Rotation = (i - 1) * step, BackgroundColor3 = UIKit.T.Color.Line,
+				BackgroundTransparency = 0, BorderSizePixel = 0,
 			}, wheel)
 			-- prize chip at the slice center, text along the radius
 			local a = (i - 0.5) * step
 			local ar = math.rad(a)
 			local p = list[i]
-			local chip = UIKit.new("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + 0.3 * math.sin(ar), 0.5 - 0.3 * math.cos(ar)),
-				Size = UDim2.fromScale(0.34, math.min(0.16, 0.9 * (2 * math.pi * 0.3 / n))),
-				Rotation = a <= 180 and (a - 90) or (a + 90),
-				BackgroundColor3 = KIND_COLORS[p.Kind] or FALLBACK[(i % 2) + 1],
+			local col = KIND_COLORS[p.Kind] or FALLBACK[(i % 2) + 1]
+			-- colour tick on the rim + prize text along the radius in the prize colour (no sticker boxes)
+			local tick = UIKit.new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + 0.455 * math.sin(ar), 0.5 - 0.455 * math.cos(ar)),
+				Size = UDim2.fromScale(0.035, 0.035), BackgroundColor3 = col, BorderSizePixel = 0, ZIndex = 3,
 			}, wheel)
-			UIKit.corner(chip, 8)
+			UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, tick)
+			local chip = UIKit.new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + 0.28 * math.sin(ar), 0.5 - 0.28 * math.cos(ar)),
+				Size = UDim2.fromScale(0.3, math.min(0.13, 0.8 * (2 * math.pi * 0.28 / n))),
+				Rotation = a <= 180 and (a - 90) or (a + 90),
+				BackgroundTransparency = 1,
+			}, wheel)
 			UIKit.label(chip, {
-				Text = tostring(p.Label or p.Kind or "?"), Position = UDim2.fromOffset(3, 1), Size = UDim2.new(1, -6, 1, -2), Max = 16,
+				Text = tostring(p.Label or p.Kind or "?"), Size = UDim2.fromScale(1, 1), Max = 15, TextColor3 = col:Lerp(Color3.new(1, 1, 1), 0.25),
+				NoStroke = true,
 			})
 		end
 	end
 
 	-- Right column
-	local info = PanelKit.text(frame, 0.62, 0.22, 0.35, 0.26, "Spin the wheel for Cash, Luck potions or Trait Rerolls!", UIKit.Muted, 18)
+	local info = PanelKit.text(frame, 0.62, 0.24, 0.35, 0.22, "Spin the wheel for Cash, Luck potions or Trait Rerolls!", UIKit.T.Color.TextDim, 16)
+	info.FontFace = UIKit.Fonts.Body
 	info.TextWrapped = true
 	local spinBtn = UIKit.button(frame, {
-		Name = "SpinButton", Position = UDim2.fromScale(0.62, 0.55), Size = UDim2.fromScale(0.35, 0.22), Max = 24,
+		Name = "SpinButton", Position = UDim2.fromScale(0.62, 0.55), Size = UDim2.new(0.35, 0, 0, 56), Max = 22,
 		Icon = "Spin", Tooltip = "Free daily spin: Cash, Luck potions or Trait Rerolls",
 	})
 	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(0, 44) }, spinBtn)
@@ -119,7 +131,7 @@ function SpinPanel.Build(gui)
 		elseif left > 0 then
 			PanelKit.setButton(spinBtn, "Next spin in " .. hms(left), UIKit.Grey)
 		else
-			PanelKit.setButton(spinBtn, "SPIN!", UIKit.Green)
+			PanelKit.setButton(spinBtn, "SPIN!", UIKit.T.Color.Gold)
 		end
 	end
 

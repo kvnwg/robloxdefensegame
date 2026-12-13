@@ -141,14 +141,14 @@ UI.Index = {
 	TileGap = 8,
 	Padding = 10,
 	SectionHeaderHeight = 26,
-	TileBorder = 4, -- rarity border thickness (px)
-	TileColor = Color3.fromRGB(30, 32, 48),
-	PanelColor = Color3.fromRGB(22, 23, 36),
-	HeaderColor = Color3.fromRGB(56, 140, 255),
-	CloseColor = Color3.fromRGB(232, 64, 64),
+	TileBorder = 3, -- rarity border thickness (px)
+	TileColor = Color3.fromHex("252935"),
+	PanelColor = Color3.fromHex("1B1E27"),
+	HeaderColor = Color3.fromHex("1B1E27"),
+	CloseColor = Color3.fromHex("252935"),
 	SideGap = 10, -- between the panel and the tab / filter columns
 	TabWidth = 112, TabHeight = 40, TabGap = 8,
-	NoneTabColor = Color3.fromRGB(205, 205, 215),
+	NoneTabColor = Color3.fromHex("B4ADA2"),
 	FilterSize = 54, FilterGap = 8,
 	MinScale = 0.6, MaxScale = 1,
 	ScreenFill = 0.94, -- fraction of the screen the whole layout may use
@@ -160,7 +160,7 @@ UI.Index = {
 	BreatheFraction = 0.03, BreatheSpeed = 0.9, -- slow zoom in/out
 	Fov = 35, FitPadding = 0.9, -- camera distance factor on the sphere fit (lower = bigger model)
 	BuildsPerFrame = 2, -- lazy model builds per frame as tiles scroll into view
-	SilhouetteColor = Color3.fromRGB(10, 10, 18),
+	SilhouetteColor = Color3.fromHex("12151C"),
 	Ambient = Color3.fromRGB(150, 150, 165),
 	LightDirection = Vector3.new(-1, -1.6, -0.8),
 	MutationTint = 0.28, -- tile background lerp toward the mutation color
@@ -238,9 +238,11 @@ UI.Hud = {
 -- Daily Rewards panel (DailyPanel)
 UI.Daily = {
 	Width = 520, Height = 300, HeaderHeight = 46, Tile = 96, TileGap = 8, BigWidth = 138,
-	HeaderColor = rgb(214, 30, 40), PanelColor = rgb(28, 28, 34), TileColor = rgb(18, 18, 24),
-	FutureColors = { rgb(70, 120, 255), rgb(150, 70, 240), rgb(70, 120, 255), rgb(150, 70, 240), rgb(70, 120, 255), rgb(150, 70, 240) },
-	BigColor = rgb(230, 120, 255), TodayColor = rgb(255, 200, 40), ReadyColor = rgb(120, 230, 60),
+	-- design reset: UIKit tokens; day tiles share one quiet outline, today = gold, Day 7 = violet
+	HeaderColor = Color3.fromHex("1B1E27"), PanelColor = Color3.fromHex("1B1E27"), TileColor = Color3.fromHex("252935"),
+	FutureColors = { Color3.fromHex("343947"), Color3.fromHex("343947"), Color3.fromHex("343947"), Color3.fromHex("343947"),
+		Color3.fromHex("343947"), Color3.fromHex("343947") },
+	BigColor = Color3.fromHex("A879FF"), TodayColor = Color3.fromHex("FFC53D"), ReadyColor = Color3.fromHex("58CC6A"),
 	ShimmerSpeed = 160, PulseScale = 0.04, PulseSpeed = 4,
 	BurstCount = 16, BurstRadius = { 70, 150 }, BurstSeconds = 0.7,
 }
@@ -248,8 +250,8 @@ UI.Daily = {
 -- Settings panel (SettingsPanel)
 UI.Settings = {
 	Width = 440, Height = 380, HeaderHeight = 46, RowHeight = 54, RowGap = 6,
-	HeaderColor = rgb(170, 170, 178), PanelColor = rgb(30, 30, 34), RowColor = rgb(42, 42, 48),
-	OnColor = rgb(80, 220, 70), OffColor = rgb(235, 60, 60), SliderColor = rgb(250, 230, 110),
+	HeaderColor = Color3.fromHex("1B1E27"), PanelColor = Color3.fromHex("1B1E27"), RowColor = Color3.fromHex("252935"),
+	OnColor = Color3.fromHex("58CC6A"), OffColor = Color3.fromHex("343947"), SliderColor = Color3.fromHex("FFC53D"),
 	ToggleWidth = 112, ToggleHeight = 40, SlideSeconds = 0.15,
 }
 

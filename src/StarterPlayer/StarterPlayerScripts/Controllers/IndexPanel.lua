@@ -170,44 +170,52 @@ function IndexPanel.Build(gui)
 	local panel = UIKit.new("Frame", {
 		Name = "Panel", BackgroundColor3 = CFG.PanelColor, Size = UDim2.fromOffset(PW, PH), Active = true, ZIndex = 2,
 	}, body)
-	UIKit.corner(panel, 14)
-	UIKit.stroke(panel, 3, UIKit.Stroke)
+	UIKit.corner(panel, UIKit.T.Radius.L)
+	UIKit.stroke(panel, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
+	UIKit.shadow(panel, 6, 14)
 
 	-- blue header bar
 	local header = UIKit.new("Frame", {
 		Name = "Header", BackgroundColor3 = CFG.HeaderColor, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, HH), ZIndex = 3,
 	}, panel)
-	UIKit.corner(header, 12)
-	UIKit.gradient(header, Color3.fromRGB(175, 195, 235))
-	UIKit.new("Frame", { -- squares off the header's bottom corners
-		Name = "Square", BackgroundColor3 = CFG.HeaderColor:Lerp(Color3.new(0, 0, 0), 0.22), BorderSizePixel = 0,
-		Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(1, 0, 0, 3), ZIndex = 3,
+	header.BackgroundTransparency = 1
+	UIKit.new("Frame", {
+		Name = "Divider", BackgroundColor3 = UIKit.T.Color.Line, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, PAD, 1, 0), Size = UDim2.new(1, -PAD * 2, 0, 1), ZIndex = 3,
 	}, header)
-	UIKit.icon(header, "Index", {
-		Name = "BookIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0),
-		Size = UDim2.fromOffset(HH - 10, HH - 10), ZIndex = 4,
+	local well = UIKit.new("Frame", {
+		Name = "IconWell", BackgroundColor3 = UIKit.T.Color.Raised, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, PAD, 0.5, 0), Size = UDim2.fromOffset(HH - 14, HH - 14), ZIndex = 4,
+	}, header)
+	UIKit.corner(well, UIKit.T.Radius.S)
+	UIKit.icon(well, "Index", {
+		Name = "BookIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.78, 0.78), ZIndex = 5,
 	})
 	UIKit.label(header, {
-		Name = "Title", Text = "Index", Position = UDim2.fromOffset(HH + 2, 4), Size = UDim2.new(0, 120, 1, -8),
-		TextXAlignment = Enum.TextXAlignment.Left, Max = 30, ZIndex = 4,
+		Name = "Title", Text = "INDEX", Position = UDim2.fromOffset(PAD + HH - 14 + 10, 12), Size = UDim2.new(0, 120, 1, -24),
+		TextXAlignment = Enum.TextXAlignment.Left, Max = 22, NoStroke = true, ZIndex = 4,
 	})
 	local progressLabel = UIKit.label(header, {
-		Name = "Progress", Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(HH + 8), 0, 10),
-		Size = UDim2.new(1, -(HH + 140 + HH + 8), 1, -20), TextXAlignment = Enum.TextXAlignment.Right,
-		TextColor3 = Color3.fromRGB(255, 240, 170), Max = 22, ZIndex = 4,
+		Name = "Progress", Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(HH + 8), 0, 14),
+		Size = UDim2.new(1, -(HH + 140 + HH + 8), 1, -28), TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = UIKit.T.Color.TextDim, Max = 16, NoStroke = true, ZIndex = 4,
 	})
-	local closeBtn = UIKit.button(header, {
+	local closeBtn = UIKit.new("TextButton", {
 		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0),
-		Size = UDim2.fromOffset(HH - 6, HH - 6), BackgroundColor3 = CFG.CloseColor, Max = 28, ZIndex = 5,
-	})
-	local cc = closeBtn:FindFirstChildOfClass("UICorner")
-	if cc then cc.CornerRadius = UDim.new(0, 6) end
+		Size = UDim2.fromOffset(UIKit.T.Touch, UIKit.T.Touch), BackgroundColor3 = UIKit.T.Color.Raised, BackgroundTransparency = 1,
+		FontFace = UIKit.Fonts.Display, TextSize = 20, TextColor3 = UIKit.T.Color.TextDim, AutoButtonColor = false, ZIndex = 5,
+	}, header)
+	UIKit.corner(closeBtn, UIKit.T.Radius.M)
+	closeBtn.MouseEnter:Connect(function() closeBtn.BackgroundTransparency = 0; closeBtn.TextColor3 = UIKit.T.Color.Red end)
+	closeBtn.MouseLeave:Connect(function() closeBtn.BackgroundTransparency = 1; closeBtn.TextColor3 = UIKit.T.Color.TextDim end)
+	UIKit.pressFx(closeBtn)
 
 	-- scrolling grid
 	local scroll = UIKit.new("ScrollingFrame", {
 		Name = "Grid", BackgroundTransparency = 1, BorderSizePixel = 0,
 		Position = UDim2.fromOffset(PAD, HH + 6), Size = UDim2.fromOffset(PW - PAD * 2, PH - HH - 6 - PAD),
-		ScrollBarThickness = 6, ScrollBarImageColor3 = Color3.fromRGB(130, 140, 175),
+		ScrollBarThickness = 4, ScrollBarImageColor3 = UIKit.T.Color.Line,
 		ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.new(), ZIndex = 3,
 		ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
 	}, panel)
@@ -438,7 +446,10 @@ function IndexPanel.Build(gui)
 		local m = state.Tab.Mutation
 		tile.Button.BackgroundColor3 = m and CFG.TileColor:Lerp(m.Color, CFG.MutationTint) or CFG.TileColor
 		tile.Odds.Text = NumberFormat.Odds(oddsFor(item))
-		tile.Odds.TextColor3 = have and UIKit.White or Color3.fromRGB(170, 172, 195)
+		tile.Odds.TextColor3 = have and UIKit.T.Color.Text or UIKit.T.Color.TextFaint
+		-- uncollected: the rarity border is only a faint hint, so collected items stand out
+		local st = tile.Button:FindFirstChildOfClass("UIStroke")
+		if st then st.Transparency = have and 0 or 0.72 end
 	end
 
 	local function rewardRow(r, idx, order)
@@ -659,26 +670,28 @@ function IndexPanel.Build(gui)
 	local function styleTabs()
 		for _, e in ipairs(tabButtons) do
 			local on = e.Tab == state.Tab
+			e.Button.BackgroundColor3 = on and UIKit.T.Color.Raised or UIKit.T.Color.Panel
+			e.Button.TextColor3 = on and UIKit.T.Color.Text or UIKit.T.Color.TextDim
 			if e.Stroke then
-				e.Stroke.Color = on and UIKit.White or UIKit.Stroke
-				e.Stroke.Thickness = on and 3.5 or 2.5
+				e.Stroke.Color = on and UIKit.T.Color.Line or UIKit.T.Color.Ink
+				e.Stroke.Thickness = 2
 			end
-			e.Scale.Scale = on and 1.04 or 0.94
-			e.Button.TextTransparency = on and 0 or 0.2
+			if e.Bar then e.Bar.Visible = on end
+			e.Scale.Scale = 1
 		end
 	end
 
 	local function styleFilters()
 		for _, e in ipairs(filterButtons) do
 			local on = (e.Id == "Luck") and state.LuckOdds or (e.Id == state.Filter)
+			e.Button.BackgroundColor3 = on and UIKit.T.Color.Raised or UIKit.T.Color.Panel
 			if e.Stroke then
-				e.Stroke.Color = on and UIKit.White or UIKit.Stroke
-				e.Stroke.Thickness = on and 3.5 or 2.5
+				e.Stroke.Color = on and UIKit.T.Color.Gold or UIKit.T.Color.Ink
+				e.Stroke.Thickness = 2
 			end
-			-- dim via the button's Shade gradient (changing BackgroundColor3 would re-colour the stroke)
-			if e.Shade then
-				e.Shade.Color = on and ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 196, 210))
-					or ColorSequence.new(Color3.fromRGB(150, 150, 165), Color3.fromRGB(110, 110, 125))
+			for _, d in ipairs(e.Button:GetDescendants()) do
+				if d:IsA("ImageLabel") then d.ImageTransparency = on and 0 or 0.4 end
+				if d:IsA("TextLabel") then d.TextColor3 = on and UIKit.T.Color.Text or UIKit.T.Color.TextDim end
 			end
 		end
 	end
@@ -711,24 +724,33 @@ function IndexPanel.Build(gui)
 
 	for i, tab in ipairs(TABS) do
 		local b = UIKit.button(body, {
-			Name = "Tab_" .. tab.Label, Text = tab.Label, BackgroundColor3 = tab.Color, Max = 22, ZIndex = 3,
+			Name = "Tab_" .. tab.Label, Text = tab.Label, BackgroundColor3 = UIKit.T.Color.Panel, Max = 16, ZIndex = 3,
 			Size = UDim2.fromOffset(CFG.TabWidth, CFG.TabHeight), LayoutOrder = i,
-			TextColor3 = UIKit.White,
+			TextColor3 = UIKit.T.Color.TextDim,
 		})
-		local corner = b:FindFirstChildOfClass("UICorner")
-		if corner then corner.CornerRadius = UDim.new(0, 10) end
+		local lip = b:FindFirstChild("Lip"); if lip then lip:Destroy() end
+		local shade = b:FindFirstChild("Shade"); if shade then shade:Destroy() end
+		local tpad = UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 14) }, b)
+		-- mutation swatch: a colour bar on the left edge (rainbow gradient for Rainbow)
+		local bar = UIKit.new("Frame", {
+			Name = "Swatch", BackgroundColor3 = tab.Color, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, -8, 0.5, 0), Size = UDim2.new(0, 4, 0.56, 0), ZIndex = 4,
+		}, b)
+		UIKit.corner(bar, 2)
 		if tab.Id == "Rainbow" then
-			local g = b:FindFirstChild("Shade")
-			if g then
-				local keys = {}
-				for k = 0, 6 do
-					table.insert(keys, ColorSequenceKeypoint.new(k / 6, Color3.fromHSV((k / 6) % 1, 0.55, 1)))
-				end
-				g.Rotation = 0
-				g.Color = ColorSequence.new(keys)
-				b.BackgroundColor3 = Color3.new(1, 1, 1)
+			local keys = {}
+			for k = 0, 6 do
+				table.insert(keys, ColorSequenceKeypoint.new(k / 6, Color3.fromHSV((k / 6) % 1, 0.6, 1)))
 			end
+			bar.BackgroundColor3 = Color3.new(1, 1, 1)
+			UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(keys) }, bar)
 		end
+		local under = UIKit.new("Frame", {
+			Name = "Underline", BackgroundColor3 = UIKit.T.Color.Gold, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(0, 3, 0.5, 0), Visible = false, ZIndex = 4,
+		}, b)
+		UIKit.corner(under, 2)
+		local _ = tpad
 		local st
 		for _, c in ipairs(b:GetChildren()) do
 			if c:IsA("UIStroke") then st = c break end
@@ -738,16 +760,17 @@ function IndexPanel.Build(gui)
 			tab.Label, tab.Mutation.Multiplier, NumberFormat.Short(tab.Mutation.Chance)) or "Items you rolled (any mutation)"
 		UIKit.tooltip(b, tipText)
 		b.Activated:Connect(function() setTab(tab) end)
-		table.insert(tabButtons, { Tab = tab, Button = b, Stroke = st, Scale = sc })
+		table.insert(tabButtons, { Tab = tab, Button = b, Stroke = st, Scale = sc, Bar = under })
 	end
 
 	local filterDefs = table.clone(FILTERS)
 	table.insert(filterDefs, { Id = "Luck", Icon = "Luck", Color = UIKit.Purple, Tip = "Show odds at your current Luck" })
 	for i, f in ipairs(filterDefs) do
 		local b = UIKit.button(body, {
-			Name = "Filter_" .. f.Id, BackgroundColor3 = f.Color, Size = UDim2.fromOffset(CFG.FilterSize, CFG.FilterSize),
+			Name = "Filter_" .. f.Id, BackgroundColor3 = UIKit.T.Color.Panel, Size = UDim2.fromOffset(CFG.FilterSize, CFG.FilterSize),
 			Icon = f.Icon, Tooltip = f.Tip, ZIndex = 3, LayoutOrder = i,
 		})
+		local flip = b:FindFirstChild("Lip"); if flip then flip:Destroy() end
 		local st
 		for _, c in ipairs(b:GetChildren()) do
 			if c:IsA("UIStroke") then st = c break end

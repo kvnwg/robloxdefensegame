@@ -51,7 +51,7 @@ function BaseShopController:Start()
 		local rows = {}
 		for i, u in ipairs(RunUpgrades.List) do
 			local r = PanelKit.row(body, 66, i)
-			PanelKit.text(r, 0.03, 0.04, 0.55, 0.34, u.Name, UIKit.Yellow, 20)
+			PanelKit.text(r, 0.03, 0.04, 0.55, 0.34, u.Name, UIKit.T.Color.Text, 18)
 			local lv = PanelKit.text(r, 0.03, 0.4, 0.55, 0.26, "", UIKit.White, 16)
 			PanelKit.text(r, 0.03, 0.68, 0.6, 0.26, u.Description, UIKit.Muted, 14)
 			local buy = UIKit.button(r, {

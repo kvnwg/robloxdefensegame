@@ -49,15 +49,15 @@ end
 -- Button text/colour for an entry: BUY / OWNED / TEST / Coming soon.
 function ShopPanel.ButtonState(kind, key, entry)
 	if kind == "Pass" and player:GetAttribute("Pass_" .. key) then
-		return "OWNED", UIKit.Grey, false
+		return "OWNED", UIKit.T.Color.Raised, false
 	end
 	if entry.Id and entry.Id ~= 0 then
-		return "BUY " .. (entry.PriceLabel or ""), UIKit.Green, true
+		return "BUY " .. (entry.PriceLabel or ""), UIKit.T.Color.Gold, true
 	end
 	if isStudio() then
-		return "TEST", UIKit.Yellow, true
+		return "TEST", UIKit.T.Color.Raised, true
 	end
-	return "Coming soon", UIKit.Grey, false
+	return "Coming soon", UIKit.T.Color.Raised, false
 end
 
 function ShopPanel.Build(gui)
@@ -66,8 +66,8 @@ function ShopPanel.Build(gui)
 	local tabButtons = {}
 	for i, name in ipairs({ "Passes", "Items" }) do
 		local b = UIKit.button(frame, {
-			Position = UDim2.new(0.04 + (i - 1) * 0.3, 0, 0.125, 0),
-			Size = UDim2.new(0.28, 0, 0, 38),
+			Position = UDim2.new(0, UIKit.T.Space.M + (i - 1) * 148, 0, PanelKit.TabsY),
+			Size = UDim2.fromOffset(140, PanelKit.TabsH),
 			Text = string.upper(name),
 			Max = 18,
 			Icon = name == "Passes" and "Pass" or "Gift",
@@ -76,8 +76,8 @@ function ShopPanel.Build(gui)
 		tabButtons[name] = b
 	end
 	header.Visible = false
-	body.Position = UDim2.new(0.03, 0, 0.125, 46)
-	body.Size = UDim2.new(0.94, 0, 0.855, -48)
+	body.Position = UDim2.new(0, UIKit.T.Space.M, 0, PanelKit.BodyBelowTabs)
+	body.Size = UDim2.new(1, -UIKit.T.Space.M * 2 + 8, 1, -PanelKit.BodyBelowTabs - UIKit.T.Space.M)
 	PanelKit.list(body)
 
 	local cards = {}
@@ -88,13 +88,16 @@ function ShopPanel.Build(gui)
 		UIKit.icon(r, ENTRY_ICONS[item.Key] or (kind == "Pass" and "Pass" or "Gift"), {
 			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = UDim2.fromOffset(56, 56), ZIndex = 3,
 		})
-		PanelKit.text(r, 0.03, 0.05, 0.6, 0.32, e.Name, UIKit.Yellow, 22).Position = UDim2.new(0, 68, 0.05, 0)
-		local desc = PanelKit.text(r, 0.03, 0.38, 0.62, 0.34, e.Description or "", UIKit.Muted, 14)
-		desc.Position = UDim2.new(0, 68, 0.38, 0)
-		desc.Size = UDim2.new(0.7, -68, 0.34, 0)
+		local nm = PanelKit.text(r, 0.03, 0.1, 0.6, 0.3, e.Name, UIKit.T.Color.Text, 20)
+		nm.Position = UDim2.new(0, 72, 0.12, 0)
+		local desc = PanelKit.text(r, 0.03, 0.44, 0.62, 0.3, e.Description or "", UIKit.T.Color.TextDim, 14)
+		desc.FontFace = UIKit.Fonts.Body
+		local ds = desc:FindFirstChildOfClass("UIStroke"); if ds then ds.Enabled = false end
+		desc.Position = UDim2.new(0, 72, 0.46, 0)
+		desc.Size = UDim2.new(0.7, -72, 0.36, 0)
 		local btn = UIKit.button(r, {
 			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0),
-			Size = UDim2.new(0.27, 0, 0.7, 0), Max = 18,
+			Size = UDim2.new(0.25, 0, 0, 44), Max = 16,
 		})
 		local note
 		if item.Key == "Revive" then
@@ -121,7 +124,7 @@ function ShopPanel.Build(gui)
 
 	local function refresh()
 		for name, b in pairs(tabButtons) do
-			b.BackgroundColor3 = name == tab and UIKit.Yellow or UIKit.Grey
+			PanelKit.tabStyle(b, name == tab)
 		end
 		for _, c in ipairs(cards) do
 			c.Row.Visible = (c.Kind == "Pass") == (tab == "Passes")

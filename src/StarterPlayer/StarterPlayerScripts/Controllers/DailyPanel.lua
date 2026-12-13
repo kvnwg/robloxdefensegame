@@ -75,8 +75,9 @@ function DailyPanel.Build(gui)
 	local win = UIKit.new("Frame", {
 		Name = "Window", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.PanelColor, BorderSizePixel = 0, ZIndex = 2, Active = true,
 	}, outer)
-	UIKit.corner(win, 10)
-	UIKit.stroke(win, 3, BLACK)
+	UIKit.corner(win, UIKit.T.Radius.L)
+	UIKit.stroke(win, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
+	UIKit.shadow(win, 6, 14)
 	outer:GetPropertyChangedSignal("Visible"):Connect(function()
 		if outer.Visible then UIKit.popIn(win) end
 	end)
@@ -85,35 +86,31 @@ function DailyPanel.Build(gui)
 	local bar = UIKit.new("Frame", {
 		Name = "Header", BackgroundColor3 = C.HeaderColor, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, HH), ZIndex = 3,
 	}, win)
-	UIKit.corner(bar, 10)
-	UIKit.new("Frame", { -- square off the bottom corners
-		Name = "Fill", BackgroundColor3 = C.HeaderColor, BorderSizePixel = 0, Position = UDim2.new(0, 0, 1, -10),
-		Size = UDim2.new(1, 0, 0, 10), ZIndex = 3,
+	bar.BackgroundTransparency = 1
+	UIKit.new("Frame", {
+		Name = "Divider", BackgroundColor3 = UIKit.T.Color.Line, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 10, 1, 0), Size = UDim2.new(1, -20, 0, 1), ZIndex = 3,
 	}, bar)
-	for _, f in ipairs({ bar, bar.Fill }) do
-		UIKit.new("UIGradient", {
-			Rotation = 0, Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 200, 200)), ColorSequenceKeypoint.new(0.6, Color3.new(1, 1, 1)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
-			}),
-		}, f)
-	end
-	UIKit.label(bar, {
-		Name = "Calendar", Text = "\u{1F4C5}", Position = UDim2.fromOffset(8, 5), Size = UDim2.fromOffset(HH - 10, HH - 10), Max = 32, ZIndex = 4,
+	local well = UIKit.new("Frame", {
+		Name = "IconWell", BackgroundColor3 = UIKit.T.Color.Raised, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(HH - 14, HH - 14), ZIndex = 4,
+	}, bar)
+	UIKit.corner(well, UIKit.T.Radius.S)
+	UIKit.icon(well, "Free", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.78), ZIndex = 5,
 	})
-	blackStroke(UIKit.label(bar, {
-		Name = "Title", Text = "Daily Rewards", Position = UDim2.fromOffset(HH + 2, 6), Size = UDim2.new(1, -HH * 2 - 10, 1, -12),
-		TextXAlignment = Enum.TextXAlignment.Left, Max = 28, ZIndex = 4,
-	}), 2.5)
+	UIKit.label(bar, {
+		Name = "Title", Text = "DAILY REWARDS", Position = UDim2.fromOffset(HH + 4, 12), Size = UDim2.new(1, -HH * 2 - 10, 1, -24),
+		TextXAlignment = Enum.TextXAlignment.Left, Max = 22, NoStroke = true, ZIndex = 4,
+	})
 	local close = UIKit.new("TextButton", {
-		Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), Size = UDim2.fromOffset(HH - 2, HH - 6),
-		BackgroundColor3 = Color3.fromRGB(235, 40, 40), Text = "X", FontFace = UIKit.Fonts.Display, TextScaled = true,
-		TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = true, ZIndex = 5,
+		Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(UIKit.T.Touch, UIKit.T.Touch),
+		BackgroundColor3 = UIKit.T.Color.Raised, BackgroundTransparency = 1, Text = "X", FontFace = UIKit.Fonts.Display, TextSize = 20,
+		TextColor3 = UIKit.T.Color.TextDim, AutoButtonColor = false, ZIndex = 5,
 	}, bar)
-	UIKit.corner(close, 6)
-	UIKit.stroke(close, 2, Color3.fromRGB(110, 10, 10))
-	UIKit.new("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }, close)
-	UIKit.new("UIStroke", { Thickness = 2, Color = BLACK, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, close)
+	UIKit.corner(close, UIKit.T.Radius.M)
+	close.MouseEnter:Connect(function() close.BackgroundTransparency = 0; close.TextColor3 = UIKit.T.Color.Red end)
+	close.MouseLeave:Connect(function() close.BackgroundTransparency = 1; close.TextColor3 = UIKit.T.Color.TextDim end)
 	UIKit.pressFx(close)
 	local function hide()
 		local done = false
@@ -145,8 +142,8 @@ function DailyPanel.Build(gui)
 			Name = "Day" .. i, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
 			BackgroundColor3 = C.TileColor, BorderSizePixel = 0, ZIndex = 3,
 		}, win)
-		UIKit.corner(t, 8)
-		local stroke = UIKit.stroke(t, 3, border)
+		UIKit.corner(t, UIKit.T.Radius.M)
+		local stroke = UIKit.stroke(t, 2, border)
 		local shimmer = UIKit.new("UIGradient", {
 			Enabled = false, Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, C.TodayColor), ColorSequenceKeypoint.new(0.45, C.TodayColor),
@@ -155,8 +152,7 @@ function DailyPanel.Build(gui)
 			}),
 		}, stroke)
 		local pulse = UIKit.new("UIScale", { Name = "Pulse" }, t)
-		-- subtle inner gradient
-		UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 170)) }, t)
+
 		blackStroke(UIKit.label(t, {
 			Name = "DayLabel", Text = "Day " .. i, Position = UDim2.new(0, 2, 0, big and 8 or 4), Size = UDim2.new(1, -4, 0, big and 28 or 22),
 			Max = big and 26 or 20, ZIndex = 4,
@@ -201,11 +197,22 @@ function DailyPanel.Build(gui)
 			Name = "Cover", BackgroundColor3 = BLACK, BackgroundTransparency = 0.45, Size = UDim2.fromScale(1, 1), ZIndex = 7, Visible = false,
 		}, t)
 		UIKit.corner(cover, 8)
-		local check = UIKit.label(cover, {
-			Name = "Check", Text = "\u{2714}", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(0.8, 0, 0, math.min(w, h) * 0.7), TextColor3 = Color3.fromRGB(70, 220, 60), Max = 90, ZIndex = 8,
-		})
-		blackStroke(check, 3)
+		-- check mark drawn from two bars (the glyph isn't in Montserrat)
+		local cs = math.min(w, h) * 0.42
+		local check = UIKit.new("Frame", {
+			Name = "Check", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(cs, cs), BackgroundTransparency = 1, ZIndex = 8,
+		}, cover)
+		for _, d in ipairs({
+			{ Pos = UDim2.fromScale(0.3, 0.62), Size = UDim2.new(0.42, 0, 0, 7), Rot = 45 },
+			{ Pos = UDim2.fromScale(0.6, 0.47), Size = UDim2.new(0.78, 0, 0, 7), Rot = -50 },
+		}) do
+			local bar2 = UIKit.new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = d.Pos, Size = d.Size, Rotation = d.Rot,
+				BackgroundColor3 = UIKit.T.Color.Green, BorderSizePixel = 0, ZIndex = 8,
+			}, check)
+			UIKit.corner(bar2, 3)
+		end
 		local checkScale = UIKit.new("UIScale", { Name = "Stamp" }, check)
 		UIKit.tooltip(t, function()
 			return "Day " .. i .. ": " .. ProgressController.RewardText(day.Rewards, (ProgressController.Get().Daily or {}).CashMult, "  ")
@@ -219,16 +226,26 @@ function DailyPanel.Build(gui)
 
 	-- footer under the panel
 	local footer = UIKit.new("TextButton", {
-		Name = "Footer", Text = "", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 6), Size = UDim2.new(1, 0, 0, 32),
-		BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 3,
+		Name = "Footer", Text = "", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 10), Size = UDim2.fromOffset(240, 48),
+		BackgroundColor3 = C.TodayColor, BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 3,
 	}, outer)
-	local footerText = blackStroke(UIKit.label(footer, {
-		Name = "Text", Size = UDim2.fromScale(1, 1), Max = 28, TextColor3 = C.ReadyColor, ZIndex = 4,
-	}), 2.5)
-	local streakText = blackStroke(UIKit.label(outer, {
-		Name = "Streak", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 38), Size = UDim2.new(1, 0, 0, 20),
-		Max = 17, TextColor3 = Color3.fromRGB(230, 230, 240), ZIndex = 3,
-	}), 1.8)
+	UIKit.corner(footer, UIKit.T.Radius.M)
+	local footerStroke = UIKit.stroke(footer, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
+	UIKit.pressFx(footer)
+	local footerText = UIKit.label(footer, {
+		Name = "Text", Position = UDim2.fromOffset(10, 12), Size = UDim2.new(1, -20, 1, -24), Max = 20, TextColor3 = C.ReadyColor, ZIndex = 4,
+	})
+	local footerTextStroke = footerText:FindFirstChildOfClass("UIStroke")
+	local streakText = UIKit.label(outer, {
+		Name = "Streak", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 64), Size = UDim2.new(1, 0, 0, 18),
+		Max = 14, TextColor3 = UIKit.T.Color.TextDim, Body = true, ZIndex = 3,
+	})
+	-- footer is a gold CLAIM button when a reward is waiting, plain text otherwise
+	local function footerMode(claimable)
+		footer.BackgroundTransparency = claimable and 0 or 1
+		footerStroke.Enabled = claimable
+		if footerTextStroke then footerTextStroke.Enabled = not claimable end
+	end
 
 	local busy = false
 	local todayIndex = 1
@@ -249,21 +266,24 @@ function DailyPanel.Build(gui)
 			local isToday = i == cycle and canClaim
 			tile.Cover.Visible = claimed
 			tile.Shimmer.Enabled = isToday
-			tile.Stroke.Color = isToday and Color3.new(1, 1, 1) or tile.Border
-			tile.Stroke.Thickness = isToday and 4 or 3
+			tile.Stroke.Color = isToday and C.TodayColor or tile.Border
+			tile.Stroke.Thickness = isToday and 3 or 2
 			if not isToday then tile.Pulse.Scale = 1 end
 		end
 		local streak = tonumber(dsnap.Streak) or 0
 		local bits = {}
 		if busy then
 			footerText.Text = "Claiming..."
-			footerText.TextColor3 = Color3.fromRGB(230, 230, 240)
+			footerText.TextColor3 = UIKit.T.Color.Ink
+			footerMode(true)
 		elseif canClaim then
-			footerText.Text = "Reward Ready!"
-			footerText.TextColor3 = C.ReadyColor
+			footerText.Text = "CLAIM DAY " .. todayIndex
+			footerText.TextColor3 = UIKit.T.Color.Ink
+			footerMode(true)
 		else
 			footerText.Text = "Next reward in " .. hms(ProgressController.ResetIn())
-			footerText.TextColor3 = Color3.fromRGB(240, 240, 250)
+			footerText.TextColor3 = UIKit.T.Color.Text
+			footerMode(false)
 		end
 		if canClaim and dsnap.Missed then
 			table.insert(bits, "Streak lost! Back to Day 1")
@@ -337,10 +357,8 @@ function DailyPanel.Build(gui)
 					UIKit.punch(tile.Frame, 1.2, 0.35)
 					tile.Cover.Visible = true
 					tile.CheckScale.Scale = 2.6
-					tile.Check.TextTransparency = 1
 					TweenService:Create(tile.CheckScale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-					TweenService:Create(tile.Check, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
-					task.delay(0.35, function() tile.Check.TextTransparency = 0; tile.CheckScale.Scale = 1 end)
+					task.delay(0.35, function() tile.CheckScale.Scale = 1 end)
 					burst(tile)
 				end
 				local okN, Notify = pcall(require, script.Parent.NotifyController)

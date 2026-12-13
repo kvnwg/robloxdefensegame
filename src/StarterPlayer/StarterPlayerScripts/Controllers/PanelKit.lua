@@ -38,56 +38,62 @@ function PanelKit.make(gui, title, iconKey)
 	})
 	UIKit.new("UISizeConstraint", { MaxSize = Vector2.new(640, 480) }, frame)
 
-	-- title bar: accent strip with icon + title
+	-- title bar (design reset): flat, icon on a raised well, title in Text colour, 1 px divider under it
+	local T = UIKit.T
 	local bar = UIKit.new("Frame", {
-		Name = "TitleBar", BackgroundColor3 = UIKit.Purple, BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0.11, 6), ZIndex = 2,
+		Name = "TitleBar", BackgroundTransparency = 1, BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 56), ZIndex = 2,
 	}, frame)
-	UIKit.corner(bar, 14)
-	UIKit.gradient(bar, Color3.fromRGB(150, 130, 200))
-	local icon = UIKit.icon(bar, iconKey or TITLE_ICONS[title] or "Star", {
-		Name = "TitleIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.new(1, -4, 1, -4), SizeConstraint = Enum.SizeConstraint.RelativeYY, ZIndex = 3,
+	UIKit.new("Frame", {
+		Name = "Divider", BackgroundColor3 = T.Color.Line, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, T.Space.M, 1, 0), Size = UDim2.new(1, -T.Space.M * 2, 0, 1), ZIndex = 2,
+	}, bar)
+	local well = UIKit.new("Frame", {
+		Name = "IconWell", BackgroundColor3 = T.Color.Raised, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, T.Space.M, 0.5, 0), Size = UDim2.fromOffset(36, 36), ZIndex = 3,
+	}, bar)
+	UIKit.corner(well, T.Radius.S)
+	local icon = UIKit.icon(well, iconKey or TITLE_ICONS[title] or "Star", {
+		Name = "TitleIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.78, 0.78), ZIndex = 4,
 	})
-	icon.ZIndex = 3
+	icon.ZIndex = 4
 	local titleLabel = UIKit.label(bar, {
 		Name = "Title",
-		Position = UDim2.new(0, 0, 0, 4),
-		Size = UDim2.new(1, -60, 1, -8),
+		Position = UDim2.new(0, T.Space.M + 36 + T.Space.S + 4, 0, 14),
+		Size = UDim2.new(1, -(T.Space.M + 36 + T.Space.S + 4) - 64, 0, 28),
 		Text = string.upper(title),
-		TextColor3 = UIKit.Yellow,
+		TextColor3 = T.Color.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Max = UIKit.Size.Title,
+		Max = 24,
+		NoStroke = true,
 		ZIndex = 3,
 	})
-	local tpad = UIKit.new("UIPadding", {}, titleLabel)
-	local function fitTitle()
-		tpad.PaddingLeft = UDim.new(0, bar.AbsoluteSize.Y + 12)
-	end
-	bar:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitTitle)
-	fitTitle()
 
-	local close = UIKit.button(frame, {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -6, 0, 4),
-		Size = UDim2.fromOffset(44, 44),
-		Text = "X",
-		BackgroundColor3 = UIKit.Red,
-		Max = 24,
-		ZIndex = 4,
-		Tooltip = "Close",
-	})
+	local close = UIKit.new("TextButton", {
+		Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -T.Space.S - 2, 0, 28),
+		Size = UDim2.fromOffset(T.Touch, T.Touch), BackgroundColor3 = T.Color.Raised, BackgroundTransparency = 1,
+		Text = "X", FontFace = UIKit.Fonts.Display, TextSize = 20, TextColor3 = T.Color.TextDim,
+		AutoButtonColor = false, ZIndex = 4,
+	}, frame)
+	UIKit.corner(close, T.Radius.M)
+	close.MouseEnter:Connect(function() close.BackgroundTransparency = 0; close.TextColor3 = T.Color.Red end)
+	close.MouseLeave:Connect(function() close.BackgroundTransparency = 1; close.TextColor3 = T.Color.TextDim end)
+	UIKit.pressFx(close)
+	UIKit.tooltip(close, "Close")
 	close.Activated:Connect(function()
 		PanelKit.close(frame)
 	end)
 
 	local header = UIKit.label(frame, {
 		Name = "Header",
-		Position = UDim2.fromScale(0.04, 0.125),
-		Size = UDim2.fromScale(0.92, 0.065),
+		Position = UDim2.new(0, T.Space.M, 0, 56 + T.Space.S),
+		Size = UDim2.new(1, -T.Space.M * 2, 0, 22),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Max = 20,
+		TextColor3 = T.Color.TextDim,
+		Max = 16,
+		Body = true,
+		NoStroke = true,
 		ZIndex = 2,
 	})
 
@@ -95,40 +101,69 @@ function PanelKit.make(gui, title, iconKey)
 		Name = "Body",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromScale(0.03, 0.2),
-		Size = UDim2.fromScale(0.94, 0.77),
+		Position = UDim2.new(0, T.Space.M, 0, 56 + T.Space.S + 22 + T.Space.S),
+		Size = UDim2.new(1, -T.Space.M * 2 + 8, 1, -(56 + T.Space.S + 22 + T.Space.S) - T.Space.M),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = 8,
-		ScrollBarImageColor3 = UIKit.Yellow,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = T.Color.Line,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ZIndex = 2,
 	}, frame)
 
-	UIKit.shadow(frame, 7, 16)
+	UIKit.shadow(frame, 6, 14)
 	UIKit.autoPop(frame)
 	return frame, header, body
 end
 
+-- Layout constants (px): title bar height, top of a tab strip, top of the body under tabs.
+PanelKit.TitleH = 56
+PanelKit.TabsY = 56 + 8
+PanelKit.TabsH = 40
+PanelKit.BodyBelowTabs = 56 + 8 + 40 + 8
+
+-- Tab button look: active = raised slot in Text colour with a gold underline, inactive = flat, dim.
+function PanelKit.tabStyle(btn, active)
+	local T = UIKit.T
+	btn.BackgroundColor3 = T.Color.Raised
+	btn.BackgroundTransparency = active and 0 or 1
+	btn.TextColor3 = active and T.Color.Text or T.Color.TextDim
+	local st = btn:FindFirstChildOfClass("UIStroke")
+	if st then st.Color = active and T.Color.Line or T.Color.Ink; st.Transparency = active and 0 or 1 end
+	local lip = btn:FindFirstChild("Lip")
+	if lip then lip.Enabled = false end
+	local u = btn:FindFirstChild("Underline")
+	if not u then
+		u = UIKit.new("Frame", {
+			Name = "Underline", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.new(0.6, 0, 0, 3),
+			BackgroundColor3 = T.Color.Gold, BorderSizePixel = 0, ZIndex = btn.ZIndex + 1,
+		}, btn)
+		UIKit.corner(u, 2)
+	end
+	u.Visible = active
+	for _, d in ipairs(btn:GetDescendants()) do
+		if d:IsA("ImageLabel") then d.ImageTransparency = active and 0 or 0.35 end
+	end
+end
+
 -- Vertical list layout for rows.
 function PanelKit.list(body)
-	UIKit.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, body)
-	UIKit.new("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2) }, body)
+	UIKit.new("UIListLayout", { Padding = UDim.new(0, UIKit.T.Space.S), SortOrder = Enum.SortOrder.LayoutOrder }, body)
+	UIKit.new("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4) }, body)
 end
 
 function PanelKit.row(body, height, order)
 	local r = UIKit.new("Frame", {
-		BackgroundColor3 = UIKit.Dark,
+		BackgroundColor3 = UIKit.T.Color.Raised,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, height),
 		LayoutOrder = order or 0,
 		ZIndex = 2,
 	}, body)
-	UIKit.corner(r, 10)
+	UIKit.corner(r, UIKit.T.Radius.M)
 	UIKit.new("UIStroke", {
-		Thickness = 1.5, Color = Color3.fromRGB(78, 64, 140), ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Thickness = 1, Color = UIKit.T.Color.Line, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	}, r)
-	UIKit.gradient(r, Color3.fromRGB(175, 170, 200))
 	return r
 end
 
@@ -169,7 +204,7 @@ function PanelKit.flash(header, msg, ok, restoreFn)
 	header.TextColor3 = ok and UIKit.Green or UIKit.Red
 	task.delay(2.2, function()
 		if tokens[header] == t then
-			header.TextColor3 = UIKit.White
+			header.TextColor3 = UIKit.T.Color.TextDim
 			restoreFn()
 		end
 	end)
