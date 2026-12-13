@@ -1,0 +1,88 @@
+-- MonetizationController (Phase 18): AUTO ON/OFF toggle next to the roll bar (Auto Roll pass) and
+-- the "Core has fallen" revive offer overlay (countdown + REVIVE button).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Monetization = require(ReplicatedStorage.Shared.Data.Monetization)
+local UIKit = require(script.Parent.UIKit)
+local ShopPanel = require(script.Parent.ShopPanel)
+
+local MonetizationController = {}
+
+function MonetizationController:Start()
+	local player = Players.LocalPlayer
+	local runState = ReplicatedStorage:WaitForChild("RunState")
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local request = remotes:WaitForChild("MonetizationRequest")
+	local announce = remotes:WaitForChild("Announce")
+	local gui = UIKit.gui("ShopUI")
+
+	-- Auto Roll toggle
+	local autoBtn = UIKit.button(gui, {
+		AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(120, 34), Text = "AUTO: OFF",
+		BackgroundColor3 = UIKit.Grey, Visible = false, Max = 18,
+	})
+	autoBtn.Activated:Connect(function()
+		task.spawn(function()
+			local ok, success, msg = pcall(function() return request:InvokeServer("ToggleAutoRoll") end)
+			if ok and not success and msg then warn("[Shop] " .. tostring(msg)) end
+		end)
+	end)
+
+	-- Revive overlay
+	local overlay = UIKit.panel(gui, {
+		Name = "ReviveOffer", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.fromOffset(340, 200), Visible = false,
+	})
+	UIKit.label(overlay, { Position = UDim2.fromScale(0.05, 0.05), Size = UDim2.fromScale(0.9, 0.25), Text = "The Core has fallen!", TextColor3 = UIKit.Red, Max = 30 })
+	local countdown = UIKit.label(overlay, { Position = UDim2.fromScale(0.05, 0.32), Size = UDim2.fromScale(0.9, 0.18), Text = "", Max = 20 })
+	local reviveBtn = UIKit.button(overlay, {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.56), Size = UDim2.fromScale(0.8, 0.32), Max = 24,
+	})
+	local revive = Monetization.Products.Revive
+
+	reviveBtn.Activated:Connect(function()
+		local _, _, enabled = ShopPanel.ButtonState("Product", "Revive", revive)
+		if not enabled then return end
+		task.spawn(function() ShopPanel.Buy("Product", "Revive", revive) end)
+	end)
+
+	local function tick()
+		local state = runState:GetAttribute("State")
+		local active = state == "Intermission" or state == "Wave"
+		local pass = player:GetAttribute("Pass_AutoRoll") == true
+		local rollBar = player.PlayerGui:FindFirstChild("RollUI") and player.PlayerGui.RollUI:FindFirstChild("Bar")
+		local show = pass and active and rollBar ~= nil and rollBar.Visible
+		autoBtn.Visible = show
+		if show then
+			local on = player:GetAttribute("AutoRollOn") == true
+			autoBtn.Text = on and "AUTO: ON" or "AUTO: OFF"
+			autoBtn.BackgroundColor3 = on and UIKit.Green or UIKit.Grey
+			autoBtn.Position = UDim2.fromOffset(rollBar.AbsolutePosition.X - 6, rollBar.AbsolutePosition.Y + rollBar.AbsoluteSize.Y)
+		end
+
+		local untilT = tonumber(runState:GetAttribute("ReviveOfferUntil")) or 0
+		local left = untilT - workspace:GetServerTimeNow()
+		overlay.Visible = left > 0
+		if left > 0 then
+			countdown.Text = "Revive in time: " .. math.ceil(left) .. "s"
+			local text, color = ShopPanel.ButtonState("Product", "Revive", revive)
+			reviveBtn.Text = text == "TEST" and "REVIVE (TEST)" or ("REVIVE " .. (revive.PriceLabel or ""))
+			if text == "Coming soon" then reviveBtn.Text = "Coming soon" end
+			reviveBtn.BackgroundColor3 = color == UIKit.Grey and UIKit.Grey or UIKit.Green
+		end
+	end
+
+	announce.OnClientEvent:Connect(function(kind)
+		if kind == "Revived" then overlay.Visible = false end
+	end)
+
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc >= 0.1 then acc = 0; tick() end
+	end)
+end
+
+return MonetizationController

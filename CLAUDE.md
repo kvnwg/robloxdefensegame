@@ -263,6 +263,8 @@ StarterGui                      — UI
 - Phase 15 (Sky Realm): `WorldMaps.SkyRealm` (hand-written floating islands: Core island r≈215, spawn and route islands joined by 50-stud bridges with manual `Route` nodes, open sky gaps, cloud layer at Y −120, edge spires, marble railings, temples, 8 shelters), `CoopShops.SkyRealm`. Mechanics `LowGravity` (workspace.Gravity 80 during the run), `WindGusts` (Announce "Weather" Wind with Dir/Force/Duration; each client pushes its own character with a VectorForce), `Meteors` (Impacts helper strikes). Players who fall into a gap die and respawn.
 - Phase 16: item pool expanded to 155 items (52 turrets, 50 structures, 53 weapons) across all 10 tiers, 2 world exclusives per category per world. Room slot counts are capped at Roof 4 / Wall 6 (what `ItemModels` builds).
 - Phase 17: `Data.Audio` (all asset ids: Sfx with Volume/Gap, weather Ambience, Music per world + Lobby + Boss), `AudioController` (Audio API: AudioPlayer → Wire → faders → AudioDeviceOutput for 2D, AudioEmitter for 3D; `SoundService.DefaultListenerLocation = Camera` is set in Studio because clients can't write it; music by Mode/World/Boss with crossfade; SFX hooked to rolls, reveals, coins, placement, TurretFx, Announce, augments, spin, UI clicks; MUSIC/SFX toggles bottom-right), `PolishFxController` (enemy bob, death puffs, "+N" coin pops, placement dust, Core gem spin), muzzle flash + recoil in `FxController`, `UIKit.pressFx` on buttons.
+- Phase 18: `Data.Monetization` (**placeholder ids = 0**; game passes DoubleCash, AutoRoll, QuickRoll, ExtraSlots; products LuckPotion(3), TraitRerolls5/20, AutoRoll10, Revive). `MonetizationService`: idempotent `ProcessReceipt` (receipt ids in `data.ProcessedReceipts`, saved before granting), pass ownership in `data.OwnedPasses` (checked with `UserOwnsGamePassAsync` on load and on `PromptGamePassPurchaseFinished`), `MonetizationRequest` ("ToggleAutoRoll" with the pass, "TestGrant" Studio-only for Id 0 items). Effects: 2x Cash in `LuckService:CashMultiplier`, Quick Roll halves reveal time (stacks with Roll Speed), +20 slots, Auto Roll pass = toggle (`AutoRollOn`), bought Auto Roll time banked in `data.AutoRollSeconds` and used at the next run start, Revive: banked revives (`data.Revives`) restore the Core once per run; otherwise RunState `ReviveOfferUntil` gives `Monetization.ReviveOfferSeconds` to buy one. Client: `ShopPanel` (SHOP menu, Passes/Items tabs, BUY / OWNED / TEST), `MonetizationController` (AUTO toggle by the roll bar, revive overlay), "REVIVED by X" banner.
+- Phase 19: `ShopRequest("Rebirth")` in ProgressionService: needs `HighestClearedWorld >= GameConfig.Rebirth.RequiredWorldCleared` and no run in progress; resets Cash, dice (Wooden) and upgrades, keeps worlds, Index and checkpoints; each rebirth +50% Luck and +50% Cash (already in LuckService). Client `RebirthPanel` (REBIRTH menu, tap twice to confirm). DEBUG > Unlock worlds also marks every world cleared and adds 100K Cash (Studio only) for testing.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, CoreHealth/Max, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, DamageCore f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -292,14 +294,15 @@ StarterGui                      — UI
 - [x] Phase 15: World 8 — Sky realm
 - [x] Phase 16: Item expansion to 150+ items
 - [x] Phase 17: Polish (animations, particles, SFX, music)
-- [ ] Phase 18: Monetization and shop UI
-- [ ] Phase 19: Rebirth
+- [x] Phase 18: Monetization and shop UI
+- [x] Phase 19: Rebirth
 - [ ] Phase 20: Full QA and report
 
 ## Needs the user
 
 - **Save the place** in Studio (File > Save to File) regularly. The map and UI are not in the `src/` backup.
 - **Real saving:** publish the place and turn on Game Settings > Security > Enable Studio Access to API Services. Until then DataService uses in-memory saves.
+- **Monetization ids:** create the game passes and developer products on the Creator Dashboard after publishing and put their ids in `ReplicatedStorage.Shared.Data.Monetization` (all are 0 now; the shop shows TEST buttons in Studio and "Coming soon" live until then).
 - **Teleporting to run servers** only works in a published game (Studio playtests start the run in place). Test co-op teleports in a live server with friends after publishing.
 - **Character Controller Library (recommended by Roblox for movement):** after saving, select it in Avatar Settings > Movement. Until then walking/sprint speed uses Humanoid.WalkSpeed with values from `GameConfig.Player`.
 
@@ -418,3 +421,14 @@ StarterGui                      — UI
 2. Sounds: roll whoosh and reveal pop/chime/stinger, coin pickups, placing/picking up, turret shots (pew, cannon, zap), mine explosions, wave horn, boss roar, game over / cleared stingers, weather loops (sandstorm wind, blizzard, swamp ambience).
 3. Visuals: enemies bob as they walk, enemy deaths puff in their color with a "+N" coin pop, turrets flash and recoil when firing, buttons squash when pressed, the Core gem spins slowly, placing makes a dust puff.
 4. Bottom-right MUSIC / SFX buttons turn each on or off.
+
+### Phase 18: Monetization and shop UI
+1. Press Play, open **SHOP** (left menu): Passes and Items tabs. In Studio every item shows **TEST** (ids are placeholders) and grants it for free.
+2. TEST **+20 Slots** → bag max goes up by 20; **Quick Roll** → reveals are twice as fast; **2x Cash** → Cash payouts double (solo); **Auto Roll** → an AUTO: ON/OFF button appears by the roll bar and rolls automatically while ON.
+3. TEST **Luck Potion** / **Trait Rerolls** → counts go up (potion button, bag reroll button).
+4. TEST **Revive**, start a run, DEBUG > **Core -25%** x4: the Core is restored once ("REVIVED" banner). Let it fall again: game over. Without a banked revive, a "The Core has fallen!" card with a countdown and a REVIVE button shows for 12 s before game over.
+
+### Phase 19: Rebirth
+1. Open **REBIRTH**: the button says "Clear world 8 first".
+2. DEBUG > **Unlock worlds** (also marks all worlds cleared and gives 100K Cash). Buy a die and an upgrade, then REBIRTH (tap twice): Cash goes to 0, dice and upgrades reset, worlds stay unlocked.
+3. Start a run: Luck shows x1.5 (x2 after two rebirths). Cash payouts are x1.5 too.

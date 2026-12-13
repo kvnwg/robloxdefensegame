@@ -85,7 +85,27 @@ end
 -- Shop ------------------------------------------------------------------------------------
 function ProgressionService:Shop(player, action, id)
 	local d = DataService:GetData(player)
-	if not d or type(action) ~= "string" or type(id) ~= "string" then return false, "Bad request" end
+	if not d or type(action) ~= "string" then return false, "Bad request" end
+	if action == "Rebirth" then
+		-- Phase 19: unlocks after clearing the last world. Resets Cash, dice and the upgrade tree;
+		-- keeps unlocked worlds, the Item Index and checkpoints (D6). +Luck/+Cash per rebirth (GameConfig.Rebirth).
+		local cfg = GameConfig.Rebirth
+		if (d.HighestClearedWorld or 0) < cfg.RequiredWorldCleared then
+			return false, ("Clear world %d to rebirth"):format(cfg.RequiredWorldCleared)
+		end
+		local st = RunState:GetAttribute("State")
+		if st == "Wave" or st == "Intermission" or st == "AugmentPick" then return false, "Finish your run first" end
+		d.Rebirths = (d.Rebirths or 0) + 1
+		d.Cash = 0
+		d.OwnedDice = { Wooden = true }
+		d.EquippedDie = "Wooden"
+		for k in pairs(d.Upgrades) do d.Upgrades[k] = 0 end
+		DataService:SaveNow(player)
+		self:Send(player)
+		notify(player, ("Rebirth %d! Luck and Cash x%s"):format(d.Rebirths, tostring(1 + cfg.LuckPerRebirth * d.Rebirths)), "success")
+		return true
+	end
+	if type(id) ~= "string" then return false, "Bad request" end
 	if action == "BuyDie" then
 		local die = Dice.ById[id]
 		if not die then return false, "Unknown die" end

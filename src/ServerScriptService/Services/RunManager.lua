@@ -307,6 +307,8 @@ local DEBUG = {
 			local d = DataService:GetData(p)
 			if d then
 				d.HighestUnlockedWorld = #Worlds.List
+				d.HighestClearedWorld = math.max(d.HighestClearedWorld or 0, #Worlds.List) -- lets Rebirth be tested
+				d.Cash += 100000
 				ProgressionService:Send(p)
 			end
 		end

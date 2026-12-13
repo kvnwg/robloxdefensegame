@@ -1,0 +1,129 @@
+-- ShopPanel (Phase 18): SHOP menu panel with "Passes" and "Items" tabs. Also exposes ShopPanel.Buy for other UI.
+-- Build(gui) -> { Frame, Refresh } like the other menu panels.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local Monetization = require(ReplicatedStorage.Shared.Data.Monetization)
+local UIKit = require(script.Parent.UIKit)
+local PanelKit = require(script.Parent.PanelKit)
+
+local ShopPanel = {}
+local player = Players.LocalPlayer
+
+local function sorted(map)
+	local list = {}
+	for key, e in pairs(map) do
+		list[#list + 1] = { Key = key, Entry = e }
+	end
+	table.sort(list, function(a, b) return (a.Entry.Order or 99) < (b.Entry.Order or 99) end)
+	return list
+end
+
+local function isStudio()
+	local rs = ReplicatedStorage:FindFirstChild("RunState")
+	return rs ~= nil and rs:GetAttribute("IsStudio") == true
+end
+
+-- kind = "Pass" | "Product". Returns ok, message (message only for TEST grants).
+function ShopPanel.Buy(kind, key, entry)
+	if entry.Id and entry.Id ~= 0 then
+		if kind == "Pass" then
+			MarketplaceService:PromptGamePassPurchase(player, entry.Id)
+		else
+			MarketplaceService:PromptProductPurchase(player, entry.Id)
+		end
+		return true
+	end
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MonetizationRequest")
+	local ok, success, msg = pcall(function() return remote:InvokeServer("TestGrant", key) end)
+	if not ok then return false, "Error" end
+	return success, msg
+end
+
+-- Button text/colour for an entry: BUY / OWNED / TEST / Coming soon.
+function ShopPanel.ButtonState(kind, key, entry)
+	if kind == "Pass" and player:GetAttribute("Pass_" .. key) then
+		return "OWNED", UIKit.Grey, false
+	end
+	if entry.Id and entry.Id ~= 0 then
+		return "BUY " .. (entry.PriceLabel or ""), UIKit.Green, true
+	end
+	if isStudio() then
+		return "TEST", UIKit.Yellow, true
+	end
+	return "Coming soon", UIKit.Grey, false
+end
+
+function ShopPanel.Build(gui)
+	local frame, header, body = PanelKit.make(gui, "SHOP")
+	local tab = "Passes"
+	local tabButtons = {}
+	for i, name in ipairs({ "Passes", "Items" }) do
+		local b = UIKit.button(frame, {
+			Position = UDim2.new(0.04 + (i - 1) * 0.3, 0, 0.115, 0),
+			Size = UDim2.fromScale(0.28, 0.075),
+			Text = string.upper(name),
+			Max = 18,
+		})
+		tabButtons[name] = b
+	end
+	header.Visible = false
+	PanelKit.list(body)
+
+	local cards = {}
+	local revivesLabel
+	local function addCard(kind, item, order)
+		local e = item.Entry
+		local r = PanelKit.row(body, 84, order)
+		PanelKit.text(r, 0.03, 0.05, 0.6, 0.32, e.Name, UIKit.Yellow, 22)
+		PanelKit.text(r, 0.03, 0.38, 0.62, 0.34, e.Description or "", Color3.fromRGB(190, 185, 215), 14)
+		local btn = UIKit.button(r, {
+			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0),
+			Size = UDim2.new(0.27, 0, 0.7, 0), Max = 18,
+		})
+		local note
+		if item.Key == "Revive" then
+			note = PanelKit.text(r, 0.03, 0.72, 0.6, 0.24, "", UIKit.Green, 14)
+		end
+		btn.Activated:Connect(function()
+			local text, _, enabled = ShopPanel.ButtonState(kind, item.Key, e)
+			if not enabled then return end
+			task.spawn(function()
+				local ok, msg = ShopPanel.Buy(kind, item.Key, e)
+				if msg and msg ~= "" then
+					PanelKit.flash(header, msg, ok, function() end)
+				end
+			end)
+		end)
+		cards[#cards + 1] = { Kind = kind, Key = item.Key, Entry = e, Button = btn, Row = r, Note = note }
+	end
+
+	local order = 0
+	for _, it in ipairs(sorted(Monetization.GamePasses)) do order += 1; addCard("Pass", it, order) end
+	for _, it in ipairs(sorted(Monetization.Products)) do order += 1; addCard("Product", it, 100 + order) end
+
+	local function refresh()
+		for name, b in pairs(tabButtons) do
+			b.BackgroundColor3 = name == tab and UIKit.Yellow or UIKit.Grey
+		end
+		for _, c in ipairs(cards) do
+			c.Row.Visible = (c.Kind == "Pass") == (tab == "Passes")
+			local text, color = ShopPanel.ButtonState(c.Kind, c.Key, c.Entry)
+			PanelKit.setButton(c.Button, text, color)
+			if c.Note then
+				c.Note.Text = "You have " .. tostring(tonumber(player:GetAttribute("Revives")) or 0)
+			end
+		end
+	end
+	for name, b in pairs(tabButtons) do
+		b.Activated:Connect(function() tab = name; refresh() end)
+	end
+	player.AttributeChanged:Connect(function()
+		if frame.Visible then refresh() end
+	end)
+	refresh()
+	return { Frame = frame, Refresh = refresh }
+end
+
+return ShopPanel

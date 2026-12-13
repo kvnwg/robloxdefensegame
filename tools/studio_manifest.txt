@@ -53,9 +53,9 @@ ServerScriptService/Services/MovementService.lua 1123 4211902332
 ServerScriptService/Services/PartyService.lua 11802 1654660804
 ServerScriptService/Services/PlacementService.lua 12439 632304726
 ServerScriptService/Services/ProfileTemplate.lua 1366 3349066958
-ServerScriptService/Services/ProgressionService.lua 10258 1836339318
+ServerScriptService/Services/ProgressionService.lua 11234 4219768207
 ServerScriptService/Services/RollService.lua 9451 2724683758
-ServerScriptService/Services/RunManager.lua 14700 3744337580
+ServerScriptService/Services/RunManager.lua 14826 704394705
 ServerScriptService/Services/RunPlayerService.lua 6705 2468082550
 ServerScriptService/Services/RunUpgradeService.lua 2650 1075935976
 ServerScriptService/Services/ShelterService.lua 1828 168716478
@@ -67,7 +67,7 @@ ServerStorage/MapTools/WorldMapCapture.lua 2766 971935247
 StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
 StarterPlayer/StarterPlayerScripts/Controllers/AudioController.lua 11925 2303788935
 StarterPlayer/StarterPlayerScripts/Controllers/AugmentController.lua 8250 825414519
-StarterPlayer/StarterPlayerScripts/Controllers/BannerController.lua 2967 1641905345
+StarterPlayer/StarterPlayerScripts/Controllers/BannerController.lua 3104 411018240
 StarterPlayer/StarterPlayerScripts/Controllers/BaseShopController.lua 7569 3332929905
 StarterPlayer/StarterPlayerScripts/Controllers/BuildController.lua 9927 1059444251
 StarterPlayer/StarterPlayerScripts/Controllers/BuildGhost.lua 2605 2895733173
@@ -79,6 +79,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/GameOverController.lua 3343 33555
 StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 3212 3444048871
 StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 6515 496168877
 StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 14460 911034093
+StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 3841 2648171111
 StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 2888 3222046814
 StarterPlayer/StarterPlayerScripts/Controllers/OddsController.lua 5671 1135597135
 StarterPlayer/StarterPlayerScripts/Controllers/PanelKit.lua 3150 4051491737
@@ -87,10 +88,12 @@ StarterPlayer/StarterPlayerScripts/Controllers/PlacedHealthController.lua 2519 1
 StarterPlayer/StarterPlayerScripts/Controllers/PolishFxController.lua 7749 3258678876
 StarterPlayer/StarterPlayerScripts/Controllers/PotionController.lua 3045 1968752348
 StarterPlayer/StarterPlayerScripts/Controllers/ProfileController.lua 1128 2275184481
-StarterPlayer/StarterPlayerScripts/Controllers/ProgressMenuController.lua 2485 1919419954
+StarterPlayer/StarterPlayerScripts/Controllers/ProgressMenuController.lua 2687 3709288082
+StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 2732 1279031688
 StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 13829 2512154416
 StarterPlayer/StarterPlayerScripts/Controllers/RollController.lua 6482 1006222833
 StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 5397 3064649816
+StarterPlayer/StarterPlayerScripts/Controllers/ShopPanel.lua 4400 2827449203
 StarterPlayer/StarterPlayerScripts/Controllers/SpinPanel.lua 6303 528448439
 StarterPlayer/StarterPlayerScripts/Controllers/SprintController.lua 1647 2058959968
 StarterPlayer/StarterPlayerScripts/Controllers/StartScreenController.lua 3870 3003907847

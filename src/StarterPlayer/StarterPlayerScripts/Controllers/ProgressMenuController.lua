@@ -29,7 +29,7 @@ function ProgressMenuController:Start()
 		Name = "Menu",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 8, 0, 46),
-		Size = UDim2.fromOffset(100, 166),
+		Size = UDim2.fromOffset(100, 250),
 	}, gui)
 	UIKit.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, column)
 
@@ -51,6 +51,8 @@ function ProgressMenuController:Start()
 		{ Name = "Upgrades", Text = "UPGRADES", Module = "UpgradesPanel", Color = UIKit.Green },
 		{ Name = "Index", Text = "INDEX", Module = "IndexPanel", Color = Color3.fromRGB(110, 190, 255) },
 		{ Name = "Spin", Text = "SPIN", Module = "SpinPanel", Color = Color3.fromRGB(235, 130, 200) },
+		{ Name = "Shop", Text = "SHOP", Module = "ShopPanel", Color = Color3.fromRGB(255, 150, 70) },
+		{ Name = "Rebirth", Text = "REBIRTH", Module = "RebirthPanel", Color = Color3.fromRGB(200, 120, 255) },
 	}
 	for i, d in ipairs(defs) do
 		local ok, built = pcall(function()
