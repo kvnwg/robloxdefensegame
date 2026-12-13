@@ -12,6 +12,15 @@
 --   AudioController.Duck(amount, seconds)      lower the music by amount (0..1) for seconds, then fade back
 --   AudioController.SetVolume("Music"|"Sfx", 0..1) / AudioController.GetVolume(kind)
 --   AudioController.SetToggleButtonsVisible(bool)   show/hide the bottom-right MUSIC / SFX buttons
+--   Roll presentation (Luxury pass 1):
+--   AudioController.PlayReveal(result, opts?)  tier sound + accent + duck for an item RollResult (opts.Skipped = quiet)
+--   AudioController.SetRevealDriven(bool)      true = RevealController calls PlayReveal itself (at the burst);
+--                                              the RollResult hook then stays silent for items
+--   AudioController.PlayHeartbeat(speed?, volume?)   one heartbeat (build-up)
+--   AudioController.PlayBuildUp(seconds)       noise riser whose hard stop lands `seconds` from now
+--   AudioController.StopBuildUp()              cut the riser (reveal replaced / cleared)
+--   AudioController.PlayBurst(tierId, big?)    burst impact at the end of a build-up (+ glitch for Infinite)
+--   AudioController.SetMusicPitch(pitch, seconds?)   music PlaybackSpeed multiplier (chain), eased over seconds
 --
 -- SOUNDS THIS CONTROLLER ALREADY PLAYS FROM ITS OWN HOOKS (other controllers must NOT play these too):
 --   * item reveal tier sounds + reveal duck   (Remotes.RollResult; RevealController's old Play("RevealPop") /
@@ -165,7 +174,7 @@ local function play2D(name, info, opts)
 	local p = nextIndex(pool)
 	p.Volume = (info.Volume or 0.5) * ((opts and opts.Volume) or 1)
 	p.PlaybackSpeed = speedFor(info, opts)
-	p.TimePosition = 0
+	p.TimePosition = (opts and tonumber(opts.StartAt)) or 0
 	p:Play()
 	if info.Layer and not (opts and opts.NoLayer) then
 		AudioController.Play(info.Layer, { Volume = opts and opts.Volume, NoLayer = true })
@@ -302,9 +311,80 @@ function AudioController.PlayTier(tierId, opts)
 	end
 end
 
+------------------------------------------------------------------ roll presentation
+local revealDriven = false
+function AudioController.SetRevealDriven(on)
+	revealDriven = on == true
+end
+
+function AudioController.PlayHeartbeat(speed, volume)
+	AudioController.Play("Heartbeat", { Speed = speed or 1, Volume = volume or 1 })
+end
+
+function AudioController.PlayBuildUp(seconds)
+	local info = Audio.Sfx.BuildUp
+	if not info then
+		return
+	end
+	seconds = math.max(tonumber(seconds) or 1, 0.2)
+	local len = info.Length or 4
+	-- start late so the riser's hard stop lands on the burst; short build-ups play a quieter tail
+	AudioController.Play("BuildUp", { StartAt = math.max(0, len - seconds), Volume = math.clamp(seconds / 1.5, 0.5, 1) })
+end
+
+function AudioController.StopBuildUp()
+	local pool = pools2D.BuildUp
+	if pool then
+		for _, p in ipairs(pool.list) do
+			if p.IsPlaying then
+				p:Stop()
+			end
+		end
+	end
+end
+
+function AudioController.PlayBurst(tierId, big)
+	AudioController.Play("RevealBurst")
+	if big then
+		AudioController.Play("RevealBurstBig")
+	end
+	if tostring(tierId) == "Infinite" then
+		AudioController.Play("Glitch")
+	end
+end
+
 ------------------------------------------------------------------ music / ambience loops
 local musicPlayers = {} -- trackName -> AudioPlayer
 local currentTrack
+local musicPitch = 1
+local pitchTweens = {}
+
+local function applyPitch(seconds)
+	for name, p in pairs(musicPlayers) do
+		local info = Audio.Music[name]
+		local target = ((info and info.Speed) or 1) * musicPitch
+		if pitchTweens[p] then
+			pitchTweens[p]:Cancel()
+			pitchTweens[p] = nil
+		end
+		if seconds and seconds > 0 and p.IsPlaying then
+			local tw = TweenService:Create(p, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { PlaybackSpeed = target })
+			pitchTweens[p] = tw
+			tw:Play()
+		else
+			p.PlaybackSpeed = target
+		end
+	end
+end
+
+function AudioController.SetMusicPitch(pitch, seconds)
+	musicPitch = math.clamp(tonumber(pitch) or 1, 0.5, 2)
+	applyPitch(tonumber(seconds) or 0.4)
+end
+
+function AudioController.GetMusicPitch()
+	return musicPitch
+end
 local ambPlayers = {}
 local currentAmb
 local alarmPlayers = {}
@@ -377,6 +457,9 @@ local function refreshMusic(runState)
 		want = worldTrack(runState)
 	end
 	currentTrack = setLoop(musicPlayers, Audio.Music, currentTrack, want, musicFader)
+	if musicPitch ~= 1 then
+		applyPitch(0)
+	end
 	local w = runState:GetAttribute("Weather")
 	local amb = (state == "Wave" or state == "Intermission") and w and Audio.Weather[w] or nil
 	currentAmb = setLoop(ambPlayers, Audio.Ambience, currentAmb, amb, sfxFader)
@@ -507,6 +590,39 @@ local function sumLevels(t)
 	return n
 end
 
+local function RevealCfg()
+	return require(RS.Shared.Data.GameConfig).Reveal or {}
+end
+
+function AudioController.PlayReveal(result, opts)
+	if type(result) ~= "table" then
+		return
+	end
+	lastItemResultAt = os.clock()
+	local odds = tonumber(result.EffectiveOdds or result.Chance) or 1
+	local glowAt = RevealCfg().GlowAt or 1e3
+	local cutAt = RevealCfg().CutsceneAt or 1e6
+	local tier = tostring(result.Rarity or "Common")
+	if opts and opts.Skipped then
+		if tier ~= "Common" and tier ~= "Uncommon" then
+			AudioController.PlayTier(tier, { Volume = 0.5, NoDuck = true })
+		end
+		return
+	end
+	AudioController.PlayTier(tier)
+	-- a pull that was rare for this player's Luck gets an extra accent when its tier sound is a small one
+	if odds >= cutAt and not STING_TIERS[tier] then
+		AudioController.Play("EpicStinger", { Volume = 0.85 })
+	elseif odds >= glowAt and odds < cutAt and LOW_TIERS[tier] then
+		AudioController.Play("RareChime", { Volume = 0.7 })
+	end
+	local rd = Audio.RevealDuck or {}
+	local d = (odds >= cutAt and rd.Cutscene) or (odds >= glowAt and rd.Glow) or nil
+	if d then
+		AudioController.Duck(d[1], d[2])
+	end
+end
+
 function AudioController:Start()
 	init()
 	applyVolumes()
@@ -566,36 +682,20 @@ function AudioController:Start()
 		end
 	end)
 
-	-- Item reveals: one sound per rarity tier, music duck scaled by how rare the pull was for this player
+	-- Item reveals: one sound per rarity tier, music duck scaled by how rare the pull was for this player.
+	-- RevealController drives this itself (SetRevealDriven) so the tier sound lands on the burst after a build-up.
 	remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(result)
 		if type(result) ~= "table" or result.Kind == "Multiplier" or result.Kind == "AutoRoll" then
 			return
 		end
 		lastItemResultAt = os.clock()
-		local odds = tonumber(result.EffectiveOdds or result.Chance) or 1
-		local skipBelow = tonumber(player:GetAttribute("SkipRevealBelow")) or 0
-		local glowAt = revealCfg.GlowAt or 1e3
-		local cutAt = revealCfg.CutsceneAt or 1e6
-		local skipped = odds < skipBelow or (result.Auto and odds < glowAt)
-		local tier = tostring(result.Rarity or "Common")
-		if skipped then
-			if tier ~= "Common" and tier ~= "Uncommon" then
-				AudioController.PlayTier(tier, { Volume = 0.5, NoDuck = true })
-			end
+		if revealDriven then
 			return
 		end
-		AudioController.PlayTier(tier)
-		-- a pull that was rare for this player's Luck gets an extra accent when its tier sound is a small one
-		if odds >= cutAt and not STING_TIERS[tier] then
-			AudioController.Play("EpicStinger", { Volume = 0.85 })
-		elseif odds >= glowAt and odds < cutAt and LOW_TIERS[tier] then
-			AudioController.Play("RareChime", { Volume = 0.7 })
-		end
-		local rd = Audio.RevealDuck or {}
-		local d = (odds >= cutAt and rd.Cutscene) or (odds >= glowAt and rd.Glow) or nil
-		if d then
-			AudioController.Duck(d[1], d[2])
-		end
+		local odds = tonumber(result.EffectiveOdds or result.Chance) or 1
+		local skipBelow = tonumber(player:GetAttribute("SkipRevealBelow")) or 0
+		local skipped = odds < skipBelow or (result.Auto and odds < (revealCfg.GlowAt or 1e3))
+		AudioController.PlayReveal(result, { Skipped = skipped })
 	end)
 
 	remotes:WaitForChild("Announce").OnClientEvent:Connect(function(kind, payload)

@@ -51,6 +51,17 @@ Audio.Sfx = {
 	Tier_Infinite   = { Id = id(1836077264), Volume = 0.85, Layer = "Tier_InfiniteBell" },   -- Epic And Ceremonial (APM)
 	Tier_InfiniteBell = { Id = id(81975878080511), Volume = 0.8, Speed = 0.8 },              -- VC spin chime 5, lower
 
+	-- Roll presentation (Luxury pass 1; verified free/public 2026-12-13). Length = seconds, used to line
+	-- the riser's hard stop up with the burst.
+	Heartbeat    = { Id = id(114700932959965), Variants = { id(78450512221142) }, Volume = 0.8, Gap = 0.1 }, -- Heartbeat Single / Single Heartbeat 1
+	BuildUp      = { Id = id(1837834264), Volume = 0.45, Length = 4, Gap = 0.2 },             -- REVERSE HARD STOP-Noise Build 03 (APM, 4 s)
+	RevealBurst  = { Id = id(9119872797), Volume = 0.7, Gap = 0.15 },                         -- Synth Whomps 8 (PSE, low thud impact)
+	RevealBurstBig = { Id = id(98613621656686), Volume = 0.6, Gap = 0.3 },                    -- big hit (1-in-1M+ pulls)
+	Glitch       = { Id = id(140043289814504), Variants = { id(131507757356742) }, Volume = 0.55, Gap = 0.12 }, -- white-noise-glitch-gfx / radio error glitchy vibration
+	TeaseTick    = { Id = id(15675032796), Volume = 0.35, Speed = 1.4, Gap = 0.05 },          -- Roblox_UI_Small_Click (near-miss flicker)
+	ChainStep    = { Id = id(81200237742121), Volume = 0.5, Gap = 0.05 },                     -- VC spin chime 1 (pitched up per chain step)
+	ChainShatter = { Id = id(118987440163311), Volume = 0.45, Gap = 0.2 },                    -- glass_shatter_01 (chain resets)
+
 	-------------------------------------------------------------- economy
 	Coin         = { Id = id(135483737426662), Volume = 0.3, Pitch = 0.08, Gap = 0.12 },     -- Coin Collect
 	Sell         = { Id = id(90531793028786), Volume = 0.5, Gap = 0.25 },                    -- Cash Register (Kaching)

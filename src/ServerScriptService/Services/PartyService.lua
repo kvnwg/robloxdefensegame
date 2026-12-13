@@ -242,6 +242,28 @@ function PartyService:Request(player, action, arg)
 	publish(pad)
 end
 
+-- Lobby portals (LobbyService): put the player on an empty pad as its leader with that world picked.
+-- Returns ok, message.
+function PartyService:JoinFreePad(player, worldId)
+	if RunState:GetAttribute("Mode") ~= "Lobby" then return false, "Not in the lobby" end
+	local w = type(worldId) == "string" and Worlds.ById[worldId]
+	if not w or not w.Enabled then return false, "Unknown world" end
+	if w.Order > highestWorld(player) then return false, "World locked" end
+	if padOf[player] then leave(player) end
+	local best, bestName
+	for pad, st in pairs(pads) do
+		if #st.Members == 0 and st.StartAt == 0 and (not bestName or pad.Name < bestName) then
+			best, bestName = pad, pad.Name
+		end
+	end
+	if not best then return false, "All party pads are busy" end
+	moveTo(player, best)
+	if not join(player, best) then return false, "Pad is busy" end
+	pads[best].World = w.Id
+	publish(best)
+	return true, "Party pad ready: press START"
+end
+
 -- Return to the lobby after a run
 function PartyService:ReturnToLobby(players)
 	local state = RunState:GetAttribute("State")

@@ -48,6 +48,7 @@ function ProgressionService:Send(player)
 		Cash = d.Cash, OwnedDice = d.OwnedDice, EquippedDie = d.EquippedDie, Upgrades = d.Upgrades,
 		Rebirths = d.Rebirths, RebirthReady = d.RebirthReady == true, HighestUnlockedWorld = d.HighestUnlockedWorld, HighestClearedWorld = d.HighestClearedWorld,
 		Index = d.Index, IndexLuckMult = d.IndexLuckMult or 1, Checkpoints = cps,
+		Stats = { HighestWave = d.Stats.HighestWave or 0, TotalRolls = d.Stats.TotalRolls or 0, RarestPullN = d.Stats.RarestPullN or 0, RarestPullId = d.Stats.RarestPullId or "" },
 	})
 	RunPlayerService:Sync(player)
 end

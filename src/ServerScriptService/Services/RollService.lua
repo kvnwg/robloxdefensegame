@@ -104,6 +104,11 @@ local function recordIndex(player, item, mutation, trait)
 	if mutation then data.Index.Mutations[mutation.Id] = (data.Index.Mutations[mutation.Id] or 0) + 1 end
 	data.Index.Traits[trait.Id] = (data.Index.Traits[trait.Id] or 0) + 1
 	data.Stats.TotalRolls += 1
+	-- rarest pull ever (lobby leaderboard, LeaderboardService reads it)
+	if item.Chance > (data.Stats.RarestPullN or 0) then
+		data.Stats.RarestPullN = item.Chance
+		data.Stats.RarestPullId = item.Id
+	end
 end
 
 -- Performs one roll. Returns true if a roll happened.

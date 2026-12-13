@@ -33,7 +33,8 @@ return {
 
 	Settings = { SkipRevealBelow = 0, MusicVolume = 0.5, SfxVolume = 0.7 },
 
-	Stats = { TotalRolls = 0, RunsPlayed = 0, HighestWave = 0, Kills = 0, PlaytimeSeconds = 0, FirstJoin = 0 },
+	Stats = { TotalRolls = 0, RunsPlayed = 0, HighestWave = 0, Kills = 0, PlaytimeSeconds = 0, FirstJoin = 0,
+		RarestPullN = 0, RarestPullId = "" }, -- rarest item ever rolled (its "1 in N"); lobby leaderboard
 
 	-- Receipt ids already granted (for ProcessReceipt), newest last, capped
 	ProcessedReceipts = {},

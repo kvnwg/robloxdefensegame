@@ -1,0 +1,76 @@
+-- Lobby: tunables for the premium lobby hub (Luxury pass 2).
+-- Layout numbers are shared by the edit-time builder (ServerStorage.MapTools.LobbyBuilder) and the
+-- client controllers (LobbyController, LobbyDiceShop, LobbyMuseum, LobbyPortals, LeaderboardController).
+-- Angles are in degrees around the plaza centre: 0 = +Z (spawn side), 90 = +X (museum), 180 = -Z
+-- (leaderboards), 270 = -X (dice shop).
+
+return {
+	Layout = {
+		Center = Vector3.new(0, 60, 1700), -- top of the plaza (ground level) at the fountain
+		IslandRadius = 180,
+		PlazaRadius = 79,
+		SpawnRadius = 92,
+		PadRadius = 44,
+		-- Pad1..Pad6 (PartyService keeps the names); cardinal lines stay clear for walking
+		PadAngles = { 330, 30, 300, 60, 240, 120 },
+		ShopAngle = 270, ShopRadius = 98,
+		MuseumAngle = 90, MuseumRadius = 98,
+		BoardRadius = 118,
+		PortalRadius = 150,
+		PortalAngles = { 30, 60, 120, 150, 210, 240, 300, 330 }, -- world order 1..8
+	},
+
+	Interact = {
+		CheckInterval = 0.15, -- seconds between proximity checks
+		DiceRange = 7,        -- studs from a pedestal
+		PortalRange = 22,     -- studs from the portal front
+		StandRange = 4.5,     -- studs from a museum stand
+	},
+
+	Dice = {
+		SpinSpeed = 0.8,     -- radians per second
+		BobHeight = 0.35,
+		SpinRange = 140,     -- only dice this close to the camera spin
+		PreviewEvery = 2.6,  -- seconds between roll-effect previews on the card
+		PreviewSoundVolume = 0.5,
+	},
+
+	Museum = {
+		Width = 86,          -- usable row width (studs)
+		FirstRowZ = 10,      -- depth of the Common row from the entrance
+		RowSpacing = 5.8,
+		StepHeight = 0.5,    -- each tier row is one step higher (rarest at the back, highest)
+		MaxSpacing = 7,
+		StandSize = 2.6,
+		BigStandSize = 3.4,
+		BigFromOrder = 8,    -- Celestial and up get bigger stands
+		StandHeight = 2.2,
+		SparkleFromOrder = 8,
+		SilhouetteColor = Color3.fromRGB(20, 20, 28),
+	},
+
+	Leaderboards = {
+		RefreshSeconds = 60, -- read the top list this often
+		WriteSeconds = 60,   -- write changed player values this often
+		Top = 10,
+		StorePrefix = "LB_",
+		StoreVersion = "_v1",
+		Boards = {
+			{ Id = "HighestWave", Title = "HIGHEST WAVE", Icon = "Wave", Color = Color3.fromRGB(70, 206, 232), Angle = 200 },
+			{ Id = "RarestPull", Title = "RAREST PULL", Icon = "Luck", Color = Color3.fromRGB(190, 110, 255), Angle = 180 },
+			{ Id = "Rebirths", Title = "REBIRTHS", Icon = "Rebirth", Color = Color3.fromRGB(255, 204, 64), Angle = 160 },
+		},
+	},
+
+	-- World portal art (client SurfaceGui). Colours come from Worlds.<id>.Palette.
+	Portals = {
+		Grasslands = { Motif = "Trees", Sun = true },
+		Desert = { Motif = "Cactus", Sun = true },
+		Snow = { Motif = "Pines", Sun = true, Snow = true },
+		Swamp = { Motif = "Mushrooms", Sun = false },
+		Volcano = { Motif = "Volcano", Sun = false, Glow = Color3.fromRGB(255, 110, 40) },
+		OceanIslands = { Motif = "Islands", Sun = true },
+		HauntedForest = { Motif = "DeadTrees", Sun = false, Moon = true },
+		SkyRealm = { Motif = "Clouds", Sun = true },
+	},
+}
