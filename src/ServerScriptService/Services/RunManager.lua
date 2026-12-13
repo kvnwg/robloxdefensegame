@@ -381,7 +381,7 @@ function RunManager:Init()
 		if rateLimited(player) or type(action) ~= "string" then return end
 		local state = RunState:GetAttribute("State")
 		if action == "StartSolo" and state == "Idle" and IS_STUDIO then
-			self:StartRun(opts)
+			require(script.Parent.PartyService):StartSoloInPlace(player, opts)
 		elseif action == "Restart" and (state == "GameOver" or state == "Cleared") then
 			local leader = runLeader and Players:GetPlayerByUserId(runLeader)
 			if leader and leader ~= player then return end

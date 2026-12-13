@@ -118,7 +118,7 @@ RP.Slot = {
 	ScaleRef = { X = 1100, Y = 620 }, ScaleMin = 0.62, ScaleMax = 1.15,
 	-- vertical home: just under the top HUD card (HudAnchors, searched in PlayerGui.HUD), clamped
 	HudAnchors = { "TopStack", "TopPills", "TopBar" },
-	TopGap = 8,               -- px between the HUD card and the "1 in N" label
+	TopGap = 16,              -- px between the HUD card and the slot (the tilted "1 in N" label sits in this gap)
 	DefaultTopFrac = 0.11,    -- top of the slot when no HUD card is found (fraction of screen height)
 	MinTopFrac = 0.08, MaxTopFrac = 0.26,
 	-- gem crystal (hexagon of 3 bars inside a CanvasGroup)
@@ -166,7 +166,7 @@ RP.Slot = {
 -- Luck multiplier badges (D2): pop large in the slot, burst, then slide into a row left of the slot.
 RP.Badges = {
 	PopSize = 112,            -- badge size when it pops in the slot (px at slot scale 1)
-	RowSize = 58,             -- size in the row
+	RowSize = 80,             -- size in the row
 	RowGap = 6, RowGapToSlot = 16, RowYOffset = 0,
 	RowMax = 6,               -- more badges merge the two oldest into one (their product)
 	PopTime = 0.22, PopOvershoot = 1.18,

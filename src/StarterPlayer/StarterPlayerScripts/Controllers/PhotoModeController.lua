@@ -117,7 +117,7 @@ local function buildGui()
 
 	-- PHOTO button after a big pull
 	photoBtn = UIKit.button(gui, {
-		Name = "PhotoButton", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.42, 0),
+		Name = "PhotoButton", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.62, 0),
 		Size = UDim2.fromOffset(170, 56), Text = "\u{1F4F7} PHOTO", BackgroundColor3 = UIKit.Purple, Max = 24,
 		Visible = false, Tooltip = "Photo mode: hide the UI and fly the camera",
 	})

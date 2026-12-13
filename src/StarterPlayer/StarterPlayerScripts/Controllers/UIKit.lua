@@ -260,6 +260,31 @@ local function showTip(owner, text, at)
 		end
 		tipFrame.Position = UDim2.fromOffset(x, math.max(4, y))
 	end)
+	-- watchdog: MouseLeave doesn't always fire (panels opening on top, instant cursor jumps), so close the
+	-- tip once its owner is hidden or (hover tips) the mouse is no longer over it
+	task.spawn(function()
+		while tipOwner == owner do
+			task.wait(0.2)
+			if tipOwner ~= owner then return end
+			local shown = owner.Parent ~= nil and owner.AbsoluteSize.X > 0
+			local a = owner
+			while shown and a and not a:IsA("LayerCollector") do
+				if a:IsA("GuiObject") and not a.Visible then shown = false end
+				a = a.Parent
+			end
+			if shown and a and a:IsA("ScreenGui") and not a.Enabled then shown = false end
+			if shown and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
+				local m = UserInputService:GetMouseLocation() - game:GetService("GuiService"):GetGuiInset()
+				local p, s = owner.AbsolutePosition, owner.AbsoluteSize
+				if a and a:IsA("ScreenGui") and a.IgnoreGuiInset then m += game:GetService("GuiService"):GetGuiInset() end
+				if m.X < p.X - 4 or m.Y < p.Y - 4 or m.X > p.X + s.X + 4 or m.Y > p.Y + s.Y + 4 then shown = false end
+			end
+			if not shown then
+				if tipFrame and tipOwner == owner then tipFrame.Visible = false tipOwner = nil end
+				return
+			end
+		end
+	end)
 end
 
 local function hideTip(owner)

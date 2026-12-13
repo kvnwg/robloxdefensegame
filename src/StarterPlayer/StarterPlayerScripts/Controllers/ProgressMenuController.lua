@@ -214,6 +214,14 @@ function ProgressMenuController:Start()
 			rail.Position = UDim2.new(0, 8, TC.CenterY, 0)
 		end
 	end
+	local function applyHidden()
+		local hidden = player:GetAttribute("HudHidden") == true
+		rail.Visible = not hidden
+		cashBlock.Visible = not hidden
+		if hidden then UIKit.hideTooltip() end
+	end
+	player:GetAttributeChangedSignal("HudHidden"):Connect(applyHidden)
+	task.defer(applyHidden)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
 	layout()

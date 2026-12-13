@@ -905,7 +905,15 @@ function UpgradesPanel.Build(_gui)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
 
 	local everOpened = false
+	local hidByUs = false
 	root:GetPropertyChangedSignal("Visible"):Connect(function()
+		local lp = game:GetService("Players").LocalPlayer
+		if root.Visible then
+			if lp:GetAttribute("HudHidden") ~= true then lp:SetAttribute("HudHidden", true) hidByUs = true end
+		elseif hidByUs then
+			hidByUs = false
+			lp:SetAttribute("HudHidden", false)
+		end
 		if root.Visible then
 			fit()
 			if not everOpened then

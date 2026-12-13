@@ -72,7 +72,7 @@ function PanelKit.make(gui, title, iconKey)
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -6, 0, 4),
 		Size = UDim2.fromOffset(44, 44),
-		Text = "\u{2715}",
+		Text = "X",
 		BackgroundColor3 = UIKit.Red,
 		Max = 24,
 		ZIndex = 4,

@@ -1404,7 +1404,9 @@ function RevealController:Start()
 		if not (hud and hud:IsA("ScreenGui") and hud.Enabled) then
 			return nil
 		end
-		local inset = hud.IgnoreGuiInset and 0 or GuiService:GetGuiInset().Y
+		-- AbsolutePosition is measured below the top bar even in IgnoreGuiInset guis; the slot lives in a
+		-- full-screen gui, so always add the inset back
+		local inset = GuiService:GetGuiInset().Y
 		for _, name in ipairs(S.HudAnchors or { "TopStack" }) do
 			local a = hud:FindFirstChild(name, true)
 			if a and a:IsA("GuiObject") and a.Visible and a.AbsoluteSize.Y > 4 then

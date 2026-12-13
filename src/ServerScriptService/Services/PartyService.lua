@@ -185,6 +185,12 @@ local function startInPlace(st)
 	RunManager:StartRun({ World = st.World, Continue = st.Continue, PartySize = #st.Members, Leader = st.Members[1] and st.Members[1].UserId or nil })
 end
 
+-- Studio "Start Solo" shortcut: same in-place start as a pad (Mode Run, players moved to the map).
+function PartyService:StartSoloInPlace(player, opts)
+	opts = type(opts) == "table" and opts or {}
+	startInPlace({ World = opts.World, Continue = opts.Continue, Members = { player } })
+end
+
 local function teleportParty(pad, st)
 	local members = table.clone(st.Members)
 	local ok, err = pcall(function()
