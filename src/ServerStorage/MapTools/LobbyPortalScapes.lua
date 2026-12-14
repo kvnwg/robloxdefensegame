@@ -153,6 +153,47 @@ local function tunnelPortal(folder, at, rng, o)
 end
 
 ---------------------------------------------------------------- Grasslands: train hill
+-- highest terrain surface on a ring of the given radius around pos (the loop sits level on its highest point)
+local function groundY(pos, radius)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local best = -math.huge
+	for i = 0, 23 do
+		local a = i / 24 * math.pi * 2
+		local p = pos + Vector3.new(math.cos(a) * radius, 0, math.sin(a) * radius)
+		local hit = workspace:Raycast(p + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0), params)
+		if hit then best = math.max(best, hit.Position.Y) end
+	end
+	return best > -math.huge and best or pos.Y
+end
+
+-- terrain under a track loop turned to path material (Salt, the walkways' gravel) so no grass blades poke through
+-- the ballast: every solid voxel whose centre lies within the band keeps its occupancy and changes material
+local function trackBed(centerCf, radius, width)
+	local terrain = workspace.Terrain
+	local c = centerCf.Position
+	local function snap(v, up) return (up and math.ceil(v / 4) or math.floor(v / 4)) * 4 end
+	local r = radius + width
+	local lo = Vector3.new(snap(c.X - r), snap(c.Y - 14), snap(c.Z - r))
+	local hi = Vector3.new(snap(c.X + r, true), snap(c.Y + 6, true), snap(c.Z + r, true))
+	local region = Region3.new(lo, hi)
+	local mats, occs = terrain:ReadVoxels(region, 4)
+	local size = mats.Size
+	for x = 1, size.X do
+		for z = 1, size.Z do
+			local px, pz = lo.X + (x - 0.5) * 4, lo.Z + (z - 0.5) * 4
+			local d = math.abs(Vector2.new(px - c.X, pz - c.Z).Magnitude - radius)
+			if d <= width / 2 then
+				for y = 1, size.Y do
+					if mats[x][y][z] ~= Enum.Material.Air and occs[x][y][z] > 0 then mats[x][y][z] = Enum.Material.Salt end
+				end
+			end
+		end
+	end
+	terrain:WriteVoxels(region, 4, mats, occs)
+end
+
 local function railTrack(folder, centerCf, radius, a0, a1, colors)
 	local steps = math.max(6, math.floor((a1 - a0) * radius / 2.2))
 	for i = 0, steps do
@@ -347,6 +388,11 @@ BUILD.Grasslands = function(folder, at, F, rng)
 	local radius = 16
 	local hideFrom, hideTo = math.rad(218), math.rad(322) -- inside the hill
 	clearArea(F, Vector3.new(-38, 0, -16), radius + 7)
+	-- the lobby floor is terrain now (meadow surface ~2.4 above the old part floor): set the loop on the terrain,
+	-- and give it a gravel bed of path material so the meadow grass doesn't grow through the track
+	local lift = groundY(center.Position, radius) - center.Y
+	if lift > 0 then center += Vector3.new(0, lift, 0) end
+	trackBed(center, radius, 8)
 	local rail = Instance.new("Folder", folder)
 	rail.Name = "Railway"
 	railTrack(rail, center, radius, hideTo - math.pi * 2 + math.rad(1), hideFrom + math.rad(1), { Tie = hex("6b4a2f"), Rail = hex("8a8f96"), Ballast = hex("8c8577") })
