@@ -7,7 +7,7 @@ ReplicatedStorage/Shared/Data/DailyRewards.lua 1894 3306050263
 ReplicatedStorage/Shared/Data/Dice.lua 3887 3631511465
 ReplicatedStorage/Shared/Data/Enemies.lua 22154 399492176
 ReplicatedStorage/Shared/Data/Fx.lua 18509 3506714359
-ReplicatedStorage/Shared/Data/GameConfig.lua 7972 4048272767
+ReplicatedStorage/Shared/Data/GameConfig.lua 8564 1798274485
 ReplicatedStorage/Shared/Data/Icons.lua 3110 1092773583
 ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
 ReplicatedStorage/Shared/Data/Lobby.lua 4642 3695541901
@@ -32,7 +32,7 @@ ReplicatedStorage/Shared/Util/ItemCatalog.lua 2810 3187320692
 ReplicatedStorage/Shared/Util/ItemModels.lua 52886 190484090
 ReplicatedStorage/Shared/Util/ItemStats.lua 1178 2206305969
 ReplicatedStorage/Shared/Util/NumberFormat.lua 2439 2090854624
-ReplicatedStorage/Shared/Util/PlacementRules.lua 5903 1502383719
+ReplicatedStorage/Shared/Util/PlacementRules.lua 10032 2603595564
 ReplicatedStorage/Shared/Util/RollMath.lua 2596 1891523050
 ReplicatedStorage/Shared/Util/WaveMath.lua 2063 215005157
 ServerScriptService/Main.server.lua 706 883159510
@@ -66,7 +66,7 @@ ServerScriptService/Services/MetaService.lua 5389 759161331
 ServerScriptService/Services/MonetizationService.lua 5731 3256862555
 ServerScriptService/Services/MovementService.lua 1436 1830286144
 ServerScriptService/Services/PartyService.lua 13325 3388350963
-ServerScriptService/Services/PlacementService.lua 15938 2636430153
+ServerScriptService/Services/PlacementService.lua 20497 2970452201
 ServerScriptService/Services/ProfileTemplate.lua 2887 2290520350
 ServerScriptService/Services/ProgressService.lua 21909 1253350561
 ServerScriptService/Services/ProgressionService.lua 15740 336289271
@@ -100,7 +100,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/AudioController.lua 35140 2859898
 StarterPlayer/StarterPlayerScripts/Controllers/AugmentController.lua 8597 1331838232
 StarterPlayer/StarterPlayerScripts/Controllers/BannerController.lua 18544 3665010893
 StarterPlayer/StarterPlayerScripts/Controllers/BaseShopController.lua 8803 811922240
-StarterPlayer/StarterPlayerScripts/Controllers/BuildController.lua 24711 3312656058
+StarterPlayer/StarterPlayerScripts/Controllers/BuildController.lua 24844 582048505
 StarterPlayer/StarterPlayerScripts/Controllers/BuildGhost.lua 5218 2088413842
 StarterPlayer/StarterPlayerScripts/Controllers/BuildUI.lua 13345 923394999
 StarterPlayer/StarterPlayerScripts/Controllers/CameraShakeController.lua 2869 1590602641

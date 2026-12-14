@@ -293,7 +293,8 @@ local function freeSlots(item)
 		if hb then
 			for _, a in ipairs(hb:GetChildren()) do
 				local slotType = a:IsA("Attachment") and string.match(a.Name, "^Slot_(%a+)_")
-				if slotType and table.find(item.Mounts or {}, slotType) and not host:GetAttribute("Used_" .. a.Name) then
+				if slotType and table.find(item.Mounts or {}, slotType) and not host:GetAttribute("Used_" .. a.Name)
+					and PlacementRules.SlotPlacement(item, host, a.Name) then -- skips slots a connected neighbour blocks
 					table.insert(list, { Host = host, Name = a.Name, Pos = a.WorldPosition, CF = a.WorldCFrame })
 				end
 			end
@@ -316,11 +317,16 @@ local function refreshMarkers(s)
 			table.insert(wanted, { Kind = "Slot", Slot = slot })
 			table.insert(keyParts, tostring(slot.Host:GetAttribute("PlacedId")) .. slot.Name)
 		end
-	elseif s.Item.Kind == "Room" then
+	elseif PlacementRules.Connects(s.Item) then
+		-- every connectable structure nearby shows its sides (universal connections)
 		s.Slots = {}
 		local placed = placedFolder()
+		local kinds, radius = P.Connect.Kinds, P.Connect.MarkerRadius
+		local tgt = s.Target or Vector3.zero
 		for _, m in ipairs(placed and placed:GetChildren() or {}) do
-			if m:GetAttribute("Kind") == "Room" and m.PrimaryPart and #wanted < MAX_MARKERS then
+			local hb = m:IsA("Model") and m.PrimaryPart
+			if hb and kinds[m:GetAttribute("Kind")] and #wanted < MAX_MARKERS * 2
+				and Vector2.new(hb.Position.X - tgt.X, hb.Position.Z - tgt.Z).Magnitude <= radius then
 				for si, side in ipairs(SIDES) do
 					table.insert(wanted, { Kind = "Edge", Host = m, Side = side })
 					table.insert(keyParts, tostring(m:GetAttribute("PlacedId")) .. si)
@@ -414,27 +420,19 @@ local function evaluate(s)
 		if gridOn then
 			x, z = snapGrid(x), snapGrid(z)
 		end
-		if item.Kind == "Room" then
-			local sx, sz, srot = PlacementRules.SnapRoom(item, x, z, rot)
-			if sx ~= x or sz ~= z then
-				-- find the edge marker nearest to the snapped room center
-				local bestEdge, bestEdgeD = nil, math.huge
-				for _, m in ipairs(s.Markers) do
-					if m.Edge then
-						local d = (Vector2.new(m.Edge.Position.X, m.Edge.Position.Z) - Vector2.new(sx, sz)).Magnitude
-						if d < bestEdgeD then
-							bestEdge, bestEdgeD = m, d
-						end
-					end
-				end
-				s.ActiveMarker = bestEdge and bestEdge.Id or nil
+		local baseY
+		if PlacementRules.Connects(item) then
+			local sx, sz, srot, info = PlacementRules.Snap(item, x, z, rot)
+			if info then
+				s.ActiveMarker = tostring(info.HostId) .. info.Side[1] .. "," .. info.Side[2]
+				baseY = info.BaseY
 			end
 			x, z, rot = sx, sz, srot
 		end
 		if item.Category == "Turret" and not table.find(item.Mounts or {}, "Ground") then
 			reason = "Point at a glowing slot on a room or platform"
 		else
-			result, reason = PlacementRules.GroundPlacement(item, x, z, rot, nil)
+			result, reason = PlacementRules.GroundPlacement(item, x, z, rot, nil, baseY)
 		end
 		spec = { X = x, Z = z, Rotation = rot }
 		cf = result and result.CFrame or (CFrame.new(x, target.Y + size.Y / 2, z) * CFrame.Angles(0, math.rad(rot), 0))

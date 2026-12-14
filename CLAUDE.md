@@ -259,6 +259,11 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **DPS comes from rarity:** DPS = `Balance.BaseDps` (11) × Chance^`Balance.Exponent` (0.45) × role `DpsMult`; damage per shot = DPS / FireRate. Area, chain and slow roles have a lower DpsMult because they hit many enemies. Rarer tiers widen splash (`SplashPerTier`) and add chain jumps (one per `ChainEvery` tiers) without raising DPS.
 - Optional per-item `RangeMult` / `FireRateMult` (DPS kept). Per-item Damage/FireRate/Range/Splash/Chains/Slow/Targeting no longer exist in `Data.Turrets`.
 
+### D9. Universal structure connections (user decision 2026-12-13)
+- Every structure of `GameConfig.Placement.Connect.Kinds` (Wall, Barricade, Room, Platform, Lantern; not Mine) snaps flush against a side of any placed one (`PlacementRules.Snap`, used by the build preview and re-run by the server): straight or a quarter turn (closest to the player's rotation), magnets at the flush corners and the side's centre (`Connect.Magnet`), else grid steps; within `Connect.Distance` of a side. Among close spots the one touching the most structures wins (`Connect.ContactBonus`), blocked spots are skipped. Connected pieces share the neighbour's floor height (`GroundPlacement` `baseY`, kept in checkpoints as `BaseY`).
+- Placed things block placement only with their hitbox (PrimaryPart). Seams (`PlacementService` refreshSeams): decoration parts inside a neighbour's footprint are hidden (attributes `SeamT`/`SeamC`) and restored when it goes; the later of two pieces drops a post that doubles its neighbour's (`obj.Order`). Wall slots blocked by a neighbour refuse turrets.
+- This replaces the old room-only `SnapRoom` and `Placement.RoomSnapDistance`; the `Snap` field in `Data.Structures` is unused.
+
 ## Map rules (all worlds)
 
 - **Size:** every world map is **3x the original Phase 2 map in width and length** (9x area): Phase 2 was 400 x 400 studs, so maps are **1200 x 1200 studs**, centered on the origin. Sizes live in `Worlds.MapRules` and each world's `Map.Width` / `Map.Length`.
@@ -347,6 +352,7 @@ StarterGui                      — UI
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
+- Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult (D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
 ### Notes
@@ -683,6 +689,14 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 3. Cannon/Rocket/Mortar shots hit groups (splash ring); Tesla lightning jumps between enemies (chains in its card); Frost slows everything in its splash.
 4. INDEX: tap an owned turret: the tooltip shows its role and blurb, damage, fire rate, range, splash/chains/slow.
 5. Command bar: `local C=require(game.ReplicatedStorage.Shared:Clone().Util.ItemCatalog) local a,b=C.Get("PebbleShooter"),C.Get("RivetGun") print(a.Stats.Damage*a.Stats.FireRate, b.Stats.Damage*b.Stats.FireRate)`: DPS grows with rarity, not with role.
+
+### Structure connections (D9)
+1. Press Play, start a run, DEBUG > +1K coins and roll (or `DebugRequest("GiveItem", id)`) a few walls, rooms, a platform and a lantern.
+2. Place a room, then hold a wall near one of its sides: the room's sides glow; the wall slides along the side and clicks to both corners and the centre; press R to turn it across the side (a wall sticking out of the corner).
+3. Place walls end to end: a straight line with one post at each joint; turn one with R at the end of a line: an L corner.
+4. Place a second room next to the first: flush, same floor height, one post where they meet; the first room's wall-slot ledge on that side disappears (and that slot no longer glows for turrets).
+5. Pick up the second room: the ledge and post come back.
+6. Leave a one-room gap between two rooms and place a room near it: it fills the gap flush with both.
 
 ### Art direction: Grasslands
 1. Set Lighting > Technology = Future. Press Play and start a Grasslands run (`RunRequest("StartSolo",{World=1})` or a pad).

@@ -127,7 +127,15 @@ return {
 		FoundationMaterial = Enum.Material.Cobblestone,
 		FoundationColor = Color3.fromRGB(130, 125, 120),
 		TurretSize = Vector3.new(4, 5, 4), -- hitbox of every turret
-		RoomSnapDistance = 4,     -- rooms within this gap snap edge to edge
+		-- Universal connections (PlacementRules.Snap): every structure of these kinds snaps flush
+		-- against a side of any placed one (wall lines, L/T corners, walls off rooms, room rows).
+		Connect = {
+			Kinds = { Wall = true, Barricade = true, Room = true, Platform = true, Lantern = true },
+			Distance = 4,         -- snaps when the piece is within this gap of a side (studs)
+			ContactBonus = 2,     -- a spot touching more structures wins by this much per contact (studs)
+			Magnet = 1.5,         -- pulls to a flush corner or the centre of the side within this (studs)
+			MarkerRadius = 90,    -- build mode shows connectable sides within this distance
+		},
 		RotateStep = 45,          -- degrees per rotate press (rooms use 90)
 		GridSize = 2,             -- build mode snaps ground spots to this grid (studs)
 		GridSnapDefault = true,   -- grid snap on when build mode opens (G / GRID button toggles)

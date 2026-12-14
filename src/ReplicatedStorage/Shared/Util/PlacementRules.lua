@@ -4,7 +4,12 @@
 --   GroundPlacement(item, x, z, rotationDeg, ignore) -> result | nil, reason
 --     result = { CFrame (hitbox center), Size, Top, MinGround, FoundationHeight }
 --   SlotPlacement(item, hostModel, slotName) -> result | nil, reason
---   SnapRoom(item, x, z, rotationDeg) -> x, z, rotationDeg
+--   Connects(item) -> true if the item joins other structures (GameConfig.Placement.Connect.Kinds)
+--   Snap(item, x, z, rotationDeg) -> x, z, rotationDeg, info | nil
+--     Universal connections: any connectable structure snaps flush against a side of any placed
+--     connectable structure (straight or a quarter turn, whichever is closer to the player's
+--     rotation), magnet to the corners and the centre of that side, else slides along it in grid
+--     steps. info = { HostId, Host, Side = {sx, sz}, BaseY } (BaseY: the host's floor height).
 
 local RS = game:GetService("ReplicatedStorage")
 local Data = script.Parent.Parent:WaitForChild("Data")
@@ -51,16 +56,25 @@ local function overlapParams()
 	return op
 end
 
--- True if the box overlaps another placed thing, a gate or the co-op shop.
+-- True if the box overlaps another placed thing, a gate or the co-op shop. Placed things block only
+-- with their hitbox (footprint): decorations that stick out (ledges, braces, steps) never block, so
+-- connected structures can sit flush (their hidden seams: PlacementService refreshSeams).
 function PlacementRules.Overlaps(cf: CFrame, size: Vector3, ignore): boolean
 	local parts = workspace:GetPartBoundsInBox(cf, size - Vector3.new(0.3, 0.3, 0.3), overlapParams())
+	local placedFolder = workspace:FindFirstChild("Placed")
 	for _, p in ipairs(parts) do
-		if not (ignore and p:IsDescendantOf(ignore)) then return true end
+		if not (ignore and p:IsDescendantOf(ignore)) then
+			if not (placedFolder and p:IsDescendantOf(placedFolder)) then return true end
+			local m = p.Parent
+			if m and m:IsA("Model") and m.PrimaryPart == p then return true end
+		end
 	end
 	return false
 end
 
-function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number, ignore)
+-- baseY (optional): floor height to match (a connected neighbour's floor). Used when the ground under
+-- the footprint is not above it and the foundation stays within MaxFoundation.
+function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number, ignore, baseY: number?)
 	if item.Category == "Turret" and not table.find(item.Mounts or {}, "Ground") then
 		return nil, "This turret must go on a room or platform"
 	end
@@ -80,6 +94,9 @@ function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number,
 		top = math.max(top, gy)
 		low = math.min(low, gy)
 	end
+	if type(baseY) == "number" and baseY == baseY and baseY >= top - 0.5 and baseY - low <= P.MaxFoundation then
+		top = baseY
+	end
 	if top - low > P.MaxFoundation then return nil, "Too steep here" end
 	local cf = CFrame.new(x, top + size.Y / 2, z) * rotCF
 	if PlacementRules.Overlaps(cf, size, ignore) then return nil, "Something is in the way" end
@@ -97,37 +114,106 @@ function PlacementRules.SlotPlacement(item, host, slotName: string)
 	if not table.find(item.Mounts or {}, slotType) then return nil, item.Name .. " can't be mounted on a " .. string.lower(slotType or "?") end
 	if host:GetAttribute("Used_" .. slotName) then return nil, "That slot is taken" end
 	local size = ItemModels.Size(item)
-	return { CFrame = a.WorldCFrame * CFrame.new(0, size.Y / 2, 0), Size = size, FoundationHeight = 0 }
+	local cf = a.WorldCFrame * CFrame.new(0, size.Y / 2, 0)
+	if slotType == "Wall" and PlacementRules.Overlaps(cf, size, host) then
+		return nil, "A connected structure blocks that slot"
+	end
+	return { CFrame = cf, Size = size, FoundationHeight = 0 }
 end
 
--- Snaps a room edge to edge next to the nearest placed room (same rotation) when close.
-function PlacementRules.SnapRoom(item, x: number, z: number, rot: number)
+local C = P.Connect
+local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+
+function PlacementRules.Connects(item): boolean
+	return item ~= nil and item.Category == "Structure" and C.Kinds[item.Kind] == true
+end
+
+-- Position along a host side of length L for a piece of length n: magnets at both flush ends
+-- and the centre, otherwise grid steps; c is the wanted position (host space).
+local function slide(c: number, L: number, n: number): number
+	local half = math.abs(L - n) / 2
+	local v = math.clamp(c, -half, half)
+	for _, m in ipairs({ -half, 0, half }) do
+		if math.abs(v - m) <= C.Magnet then return m end
+	end
+	local g = P.GridSize or 2
+	return math.clamp(math.round(v / g) * g, -half, half)
+end
+
+-- Number of connectable placed structures whose footprint touches the box (contacts).
+local function contacts(cf: CFrame, size: Vector3): number
 	local placed = workspace:FindFirstChild("Placed")
-	if not placed or item.Kind ~= "Room" then return x, z, rot end
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Include
+	op.FilterDescendantsInstances = { placed }
+	local n, seen = 0, {}
+	for _, p in ipairs(workspace:GetPartBoundsInBox(cf, size + Vector3.new(0.4, -0.4, 0.4), op)) do
+		local m = p.Parent
+		if m and not seen[m] and m:IsA("Model") and m.PrimaryPart == p and C.Kinds[m:GetAttribute("Kind")] then
+			seen[m] = true
+			n += 1
+		end
+	end
+	return n
+end
+
+function PlacementRules.Snap(item, x: number, z: number, rot: number)
+	local placed = workspace:FindFirstChild("Placed")
+	if not placed or not PlacementRules.Connects(item) then return x, z, rot, nil end
 	local size = ItemModels.Size(item)
-	local bestPos, bestRot, bestD = nil, nil, math.huge
+	local cands = {}
 	for _, m in ipairs(placed:GetChildren()) do
-		if m:GetAttribute("Kind") == "Room" and m.PrimaryPart then
-			local hcf = m.PrimaryPart.CFrame
-			local hs = m.PrimaryPart.Size
-			local lp = hcf:PointToObjectSpace(Vector3.new(x, hcf.Y, z))
-			for _, side in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
-				local off = Vector3.new(side[1] * (hs.X + size.X) / 2, 0, side[2] * (hs.Z + size.Z) / 2)
-				local d = (Vector3.new(lp.X, 0, lp.Z) - off).Magnitude
-				if d < bestD then
-					bestD = d
-					-- keep the new room's floor level with the host's floor
-					bestPos = hcf:PointToWorldSpace(off - Vector3.new(0, hs.Y / 2 - size.Y / 2, 0))
-					local _, ry = hcf:ToEulerAnglesYXZ()
-					bestRot = math.deg(ry)
+		local hb = m:IsA("Model") and m.PrimaryPart
+		if hb and C.Kinds[m:GetAttribute("Kind")] then
+			local hcf, hs = hb.CFrame, hb.Size
+			local reach = (Vector2.new(hs.X, hs.Z).Magnitude + Vector2.new(size.X, size.Z).Magnitude) / 2 + C.Distance
+			if Vector2.new(hcf.X - x, hcf.Z - z).Magnitude <= reach then
+				local _, hry = hcf:ToEulerAnglesYXZ()
+				local hostRot = math.deg(hry)
+				local rel = (rot - hostRot) % 180
+				local quarter = (rel >= 45 and rel < 135) and 90 or 0
+				local w = quarter == 90 and size.Z or size.X -- extent along host X
+				local d = quarter == 90 and size.X or size.Z -- extent along host Z
+				local lp = hcf:PointToObjectSpace(Vector3.new(x, hcf.Y, z))
+				for _, side in ipairs(SIDES) do
+					local sx, sz = side[1], side[2]
+					local ox, oz, perpErr, perpHalf, alongErr
+					if sx ~= 0 then
+						ox = sx * (hs.X + w) / 2
+						oz = slide(lp.Z, hs.Z, d)
+						perpErr, perpHalf, alongErr = math.abs(lp.X - ox), w / 2, math.abs(lp.Z - oz)
+					else
+						ox = slide(lp.X, hs.X, w)
+						oz = sz * (hs.Z + d) / 2
+						perpErr, perpHalf, alongErr = math.abs(lp.Z - oz), d / 2, math.abs(lp.X - ox)
+					end
+					if perpErr <= perpHalf + C.Distance and alongErr <= C.Distance + 0.01 then
+						local wp = hcf:PointToWorldSpace(Vector3.new(ox, 0, oz))
+						local baseY = hcf.Y - hs.Y / 2
+						table.insert(cands, {
+							Score = perpErr + alongErr, X = wp.X, Z = wp.Z, Rot = (hostRot + quarter) % 360,
+							CF = CFrame.new(wp.X, baseY + size.Y / 2, wp.Z) * CFrame.Angles(0, math.rad(hostRot + quarter), 0),
+							Info = { HostId = m:GetAttribute("PlacedId"), Host = m, Side = side, BaseY = baseY },
+						})
+					end
 				end
 			end
 		end
 	end
-	if bestPos and bestD < math.max(size.X, size.Z) / 2 + P.RoomSnapDistance then
-		return bestPos.X, bestPos.Z, bestRot
+	if #cands == 0 then return x, z, rot, nil end
+	table.sort(cands, function(a, b) return a.Score < b.Score end)
+	-- among the close candidates, the spot that touches the most neighbours wins (fills gaps flush)
+	local best, bestValue = nil, math.huge
+	for _, c in ipairs(cands) do
+		if c.Score > cands[1].Score + C.Distance then break end
+		-- spots blocked by something else are skipped (unless every spot is blocked)
+		local value = c.Score - C.ContactBonus * contacts(c.CF, size)
+		if PlacementRules.Overlaps(c.CF, size) then value += 1000 end
+		if value < bestValue then
+			best, bestValue = c, value
+		end
 	end
-	return x, z, rot
+	return best.X, best.Z, best.Rot, best.Info
 end
 
 return PlacementRules

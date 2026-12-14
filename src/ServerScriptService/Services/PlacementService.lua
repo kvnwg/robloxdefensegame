@@ -72,6 +72,106 @@ local function addFoundation(model, result)
 	f.Parent = model
 end
 
+-- Seamless connections: decoration parts of a ground structure that end up inside a connected
+-- neighbour's footprint (wall-slot ledges and braces, ladder steps, tier crystals) are hidden, and
+-- shown again when that neighbour goes. Hitboxes, foundations and mounted turrets are untouched.
+local SEAM_PAD = 0.2
+local placeOrder = 0
+local function connectable(obj)
+	return obj and not obj.Host and obj.Category == "Structure" and P.Connect.Kinds[obj.Kind] == true and obj.Model.Parent ~= nil
+end
+
+local function insideBox(pos: Vector3, cf: CFrame, size: Vector3): boolean
+	local l = cf:PointToObjectSpace(pos)
+	return math.abs(l.X) < size.X / 2 + SEAM_PAD and math.abs(l.Z) < size.Z / 2 + SEAM_PAD
+		and math.abs(l.Y) < size.Y / 2 + SEAM_PAD
+end
+
+local function setSeamHidden(part: BasePart, hidden: boolean)
+	local was = part:GetAttribute("SeamT")
+	if hidden and was == nil then
+		part:SetAttribute("SeamT", part.Transparency)
+		part:SetAttribute("SeamC", part.CanCollide)
+		part.Transparency, part.CanCollide = 1, false
+		for _, d in ipairs(part:GetDescendants()) do
+			if (d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Beam") or d:IsA("Decal") or d:IsA("Texture")) then
+				d:SetAttribute("SeamE", true)
+				if d:IsA("Decal") or d:IsA("Texture") then d.Transparency = 1 else d.Enabled = false end
+			end
+		end
+	elseif not hidden and was ~= nil then
+		part.Transparency, part.CanCollide = was, part:GetAttribute("SeamC") ~= false
+		part:SetAttribute("SeamT", nil)
+		part:SetAttribute("SeamC", nil)
+		for _, d in ipairs(part:GetDescendants()) do
+			if d:GetAttribute("SeamE") then
+				d:SetAttribute("SeamE", nil)
+				if d:IsA("Decal") or d:IsA("Texture") then d.Transparency = 0 else d.Enabled = true end
+			end
+		end
+	end
+end
+
+-- Upright post (corner/end post): tall and thin.
+local function isPost(part: BasePart): boolean
+	local sz = part.Size
+	return sz.Y >= 2 and sz.Y >= 2 * math.max(sz.X, sz.Z) and part.CFrame.UpVector.Y > 0.9
+end
+
+local function postNear(other, part: BasePart): boolean
+	local r1 = math.max(part.Size.X, part.Size.Z) / 2
+	for _, q in ipairs(other.Model:GetDescendants()) do
+		if q:IsA("BasePart") and q:GetAttribute("SeamT") == nil and q ~= other.Model.PrimaryPart and isPost(q) then
+			local d = Vector2.new(q.Position.X - part.Position.X, q.Position.Z - part.Position.Z).Magnitude
+			if d < r1 + math.max(q.Size.X, q.Size.Z) / 2 + 0.6 then return true end
+		end
+	end
+	return false
+end
+
+local function refreshSeams(obj)
+	if not connectable(obj) then return end
+	local hb = obj.Model.PrimaryPart
+	if not hb then return end
+	local reach = Vector2.new(obj.Size.X, obj.Size.Z).Magnitude / 2 + 4
+	local near = {}
+	for _, o in pairs(placed) do
+		if o ~= obj and connectable(o) then
+			local r = reach + Vector2.new(o.Size.X, o.Size.Z).Magnitude / 2
+			if Vector2.new(o.CFrame.X - obj.CFrame.X, o.CFrame.Z - obj.CFrame.Z).Magnitude <= r then
+				table.insert(near, o)
+			end
+		end
+	end
+	for _, part in ipairs(obj.Model:GetDescendants()) do
+		if part:IsA("BasePart") and part ~= hb and part.Name ~= "Foundation" then
+			local hide = false
+			for _, o in ipairs(near) do
+				if insideBox(part.Position, o.CFrame, o.Size) then hide = true break end
+			end
+			-- a joint shows one post: the later piece drops a post that doubles its neighbour's
+			if not hide and isPost(part) then
+				for _, o in ipairs(near) do
+					if (o.Order or 0) < (obj.Order or 0) and postNear(o, part) then hide = true break end
+				end
+			end
+			setSeamHidden(part, hide)
+		end
+	end
+end
+
+-- Refreshes obj and every connectable neighbour around it (or around a removed obj's spot).
+local function refreshSeamsAround(obj)
+	refreshSeams(obj)
+	local reach = Vector2.new(obj.Size.X, obj.Size.Z).Magnitude / 2 + 4
+	for _, o in pairs(placed) do
+		if o ~= obj and connectable(o)
+			and Vector2.new(o.CFrame.X - obj.CFrame.X, o.CFrame.Z - obj.CFrame.Z).Magnitude <= reach + Vector2.new(o.Size.X, o.Size.Z).Magnitude / 2 then
+			refreshSeams(o)
+		end
+	end
+end
+
 -- Creates the model and registers it (no checks; callers validate).
 local function spawnPlaced(player, entry, item, result, host, slot)
 	local stats = ItemStats.Compute(item, entry.Mutation, entry.Trait)
@@ -96,6 +196,8 @@ local function spawnPlaced(player, entry, item, result, host, slot)
 		CFrame = result.CFrame, Size = result.Size, Children = {},
 		Host = host, Slot = slot, Kills = 0,
 	}
+	placeOrder += 1
+	obj.Order = placeOrder -- seams: the later of two connected pieces gives up its doubled posts
 	-- Mounted turrets and mines never block enemies; everything else on the ground does.
 	obj.Blocker = host == nil and obj.Kind ~= "Mine"
 	obj.Attract = (stats.AttractRadius or 0) > 0 and stats.AttractRadius or nil
@@ -105,6 +207,7 @@ local function spawnPlaced(player, entry, item, result, host, slot)
 	end
 	model.Parent = folder
 	placed[id] = obj
+	if not host then refreshSeamsAround(obj) end
 	emit(addedListeners, obj)
 	return obj
 end
@@ -137,7 +240,11 @@ function PlacementService:Place(player, uid, spec)
 	else
 		local x, z, rot = tonumber(spec.X), tonumber(spec.Z), tonumber(spec.Rotation) or 0
 		if not x or not z then return false, "Bad position" end
-		result, reason = PlacementRules.GroundPlacement(item, x, z, rot % 360)
+		-- universal connections: the server snaps the same way the build preview does
+		local info
+		x, z, rot, info = PlacementRules.Snap(item, x, z, rot % 360)
+		result, reason = PlacementRules.GroundPlacement(item, x, z, rot % 360, nil, info and info.BaseY)
+		if result and info then result.ConnectedTo = info.HostId end
 	end
 	if not result then return false, reason end
 
@@ -163,6 +270,7 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 	end
 	obj.Dead = true
 	obj.Model:Destroy()
+	if not obj.Host and obj.Category == "Structure" then refreshSeamsAround(obj) end
 	if returnToOwner and obj.Owner and RunPlayerService:Get(obj.Owner) then
 		local e = obj.Entry
 		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
@@ -267,6 +375,7 @@ function PlacementService:Serialize(player)
 			ItemId = obj.Entry.ItemId, Mutation = obj.Entry.Mutation, Trait = obj.Entry.Trait, SellValue = obj.Entry.SellValue,
 			HealthFrac = math.clamp(obj.Health / obj.MaxHealth, 0.01, 1),
 			X = cf.X, Z = cf.Z, Rotation = math.deg(ry), Host = obj.Host and keyOf[obj.Host] or nil, Slot = obj.Slot,
+			BaseY = (not obj.Host) and (cf.Y - obj.Size.Y / 2) or nil, -- keeps connected floors level
 		})
 		keyOf[obj] = #list
 	end
@@ -286,7 +395,7 @@ function PlacementService:Restore(player, list)
 			if e.Host then
 				result = host and PlacementRules.SlotPlacement(item, host.Model, e.Slot)
 			else
-				result = PlacementRules.GroundPlacement(item, e.X, e.Z, e.Rotation or 0)
+				result = PlacementRules.GroundPlacement(item, e.X, e.Z, e.Rotation or 0, nil, tonumber(e.BaseY))
 			end
 			if result then
 				made[i] = spawnPlaced(player, entry, item, result, host, host and e.Slot or nil)
