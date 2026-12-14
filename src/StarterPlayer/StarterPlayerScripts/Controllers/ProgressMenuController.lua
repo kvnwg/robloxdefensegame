@@ -342,6 +342,9 @@ function ProgressMenuController:Start()
 	ProgressMenuController.Toggle = function(name)
 		open(name)
 	end
+	ProgressMenuController.Close = function(name)
+		if panels[name] and panels[name].Frame.Visible then open(name) end
+	end
 	ProgressMenuController.IsOpen = function(name)
 		return panels[name] ~= nil and panels[name].Frame.Visible
 	end

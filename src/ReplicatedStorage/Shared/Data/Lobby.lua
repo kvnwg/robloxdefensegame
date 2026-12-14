@@ -37,14 +37,16 @@ return {
 
 	-- The Index hall is a showpiece: the rarest turrets on pedestals; walking in opens the Index menu.
 	Museum = {
-		ShowcaseCount = 2,        -- how many of the rarest items are on display
+		-- the hall (MapTools.LobbyPremium.Museum) has a centrepiece and one vitrine per top tier; LobbyMuseum fills them:
+		-- the centrepiece shows the rarest ShowcaseCategory item, each vitrine the rarest item of its tier not shown yet
 		ShowcaseCategory = "Turret",
-		ShowcaseSpacing = 42,     -- studs between the pedestals
-		ShowcaseDepth = 12,       -- studs into the hall from the entrance
-		ShowcaseScale = 2.4,      -- model scale on the pedestal
-		PedestalHeight = 8,
 		SpinSpeed = 0.35,         -- radians per second
-		OpenZone = { HalfWidth = 30, From = -6, To = 60, Height = 14 }, -- hall area (origin space) that opens the menu
+		Bob = 0.25,               -- studs up and down
+		AnimateWithin = 160,      -- studs from the hall: farther away the items stop turning
+		PaintingLight = 0.45,     -- LightInfluence of the world paintings (0 = glowing screen, 1 = only lit by the picture lights)
+		PaintingBrightness = 1.0,
+		-- the Index menu opens a few steps inside the door and closes again once you walk back out (origin space)
+		OpenZone = { HalfWidth = 28, From = 6, To = 47, Height = 14, LeaveZ = 2 },
 		FirstRowZ = 10, RowSpacing = 5.8, StepHeight = 0.5, -- hall floor steps (MapTools.LobbyBuilder only)
 	},
 

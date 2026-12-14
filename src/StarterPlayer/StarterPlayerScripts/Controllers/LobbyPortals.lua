@@ -261,6 +261,10 @@ local function cardFn(world, accent)
 	end
 end
 
+-- the museum's world paintings use the same art (LobbyMuseum)
+LobbyPortals.DrawArt = drawArt
+LobbyPortals.ArtSize = Vector2.new(W, H)
+
 function LobbyPortals.Setup(ctx)
 	local folder = ctx.Lobby:WaitForChild("Portals", 30)
 	if not folder then return end

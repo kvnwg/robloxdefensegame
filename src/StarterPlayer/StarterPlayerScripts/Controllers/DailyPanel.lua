@@ -47,26 +47,36 @@ local function amountText(r, mult)
 	return "x" .. n
 end
 
--- the green check (drawn from two bars with a dark outline; the glyph isn't in Montserrat)
+-- the green check: one smooth shape (user request 2026-12-14: the old one showed a ridge where its two bars
+-- crossed, because each bar had its own outline and shading). Both arms share one elbow point with round caps;
+-- a dark outline layer sits behind, the fill layer is a CanvasGroup so a single gradient shades the whole check.
 local function checkMark(parent, size, z)
 	local check = UIKit.new("Frame", {
 		Name = "Check", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = z,
 	}, parent)
 	local thick = math.max(7, math.floor(size * 0.17))
-	for _, d in ipairs({
-		{ Pos = UDim2.fromScale(0.3, 0.62), Size = UDim2.new(0.46, 0, 0, thick), Rot = 45 },
-		{ Pos = UDim2.fromScale(0.6, 0.46), Size = UDim2.new(0.84, 0, 0, thick), Rot = -50 },
-	}) do
+	local outline = math.max(3, math.floor(thick * 0.32))
+	local s, e, l = Vector2.new(0.15, 0.53) * size, Vector2.new(0.4, 0.77) * size, Vector2.new(0.87, 0.24) * size
+	local function arm(layer, a, b, w, color, zi)
+		local d = b - a
 		local bar = UIKit.new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = d.Pos, Size = d.Size, Rotation = d.Rot,
-			BackgroundColor3 = C.CheckColor, BorderSizePixel = 0, ZIndex = z,
-		}, check)
-		UIKit.corner(bar, thick)
-		local st = UIKit.stroke(bar, 2, Color3.fromHex("0F2A14"))
-		st.Thickness = 3
-		UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 200, 170)) }, bar)
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2),
+			Size = UDim2.fromOffset(d.Magnitude + w, w), Rotation = math.deg(math.atan2(d.Y, d.X)),
+			BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = zi,
+		}, layer)
+		UIKit.corner(bar, w)
+		return bar
 	end
+	local dark = Color3.fromHex("0F2A14")
+	arm(check, s, e, thick + outline * 2, dark, z)
+	arm(check, e, l, thick + outline * 2, dark, z)
+	local fill = UIKit.new("CanvasGroup", {
+		Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = z + 1,
+	}, check)
+	arm(fill, s, e, thick, C.CheckColor, z + 1)
+	arm(fill, e, l, thick, C.CheckColor, z + 1)
+	UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 200, 170)) }, fill)
 	return check
 end
 

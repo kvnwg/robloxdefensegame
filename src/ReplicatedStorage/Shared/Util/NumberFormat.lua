@@ -69,8 +69,31 @@ function NumberFormat.Commas(n: number): string
 end
 
 -- "1 in 2.5M". Odds below 1 are shown as "1 in 1".
+-- Always whole numbers (user decision 2026-12-14: no "1 in 4.24"): under 100K with commas ("1 in 4",
+-- "1 in 42,400"), then a whole number with a suffix ("1 in 424K", "1 in 12M"), past the suffixes "1 in 3e27".
 function NumberFormat.Odds(n: number): string
-	return "1 in " .. NumberFormat.Short(math.max(1, n))
+	if n ~= n then return "1 in ?" end
+	n = math.max(1, n)
+	if n == math.huge then return "1 in inf" end
+	if n < 1e5 then
+		return "1 in " .. NumberFormat.Commas(math.floor(n + 0.5))
+	end
+	local tier = math.floor(math.log10(n) / 3)
+	local m = math.floor(n / 10 ^ (tier * 3) + 0.5)
+	if m >= 1000 then
+		tier += 1
+		m = math.floor(n / 10 ^ (tier * 3) + 0.5)
+	end
+	if tier >= #SUFFIXES then
+		local e = math.floor(math.log10(n))
+		local mm = math.floor(n / 10 ^ e + 0.5)
+		if mm >= 10 then
+			mm = 1
+			e += 1
+		end
+		return "1 in " .. mm .. "e" .. e
+	end
+	return "1 in " .. m .. SUFFIXES[tier + 1]
 end
 
 -- "x1.5K" style multiplier.
