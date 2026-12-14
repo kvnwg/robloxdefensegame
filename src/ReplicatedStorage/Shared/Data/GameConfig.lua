@@ -144,6 +144,7 @@ return {
 			Distance = 4,         -- snaps when the piece is within this gap of a side (studs)
 			ContactBonus = 2,     -- a spot touching more structures wins by this much per contact (studs)
 			Magnet = 1.5,         -- pulls to a flush corner or the centre of the side within this (studs)
+			MaxStackHeight = 40,  -- stacking: a stack's top may be at most this many studs above the ground
 			MarkerRadius = 90,    -- build mode shows connectable sides within this distance
 		},
 		RotateStep = 45,          -- degrees per rotate press (rooms use 90)

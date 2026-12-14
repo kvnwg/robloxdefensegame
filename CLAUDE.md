@@ -269,6 +269,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 ### D9. Universal structure connections (user decision 2026-12-13)
 - Every structure of `GameConfig.Placement.Connect.Kinds` (Wall, Barricade, Room, Platform, Lantern; not Mine) snaps flush against a side of any placed one (`PlacementRules.Snap`, used by the build preview and re-run by the server): straight or a quarter turn (closest to the player's rotation), magnets at the flush corners and the side's centre (`Connect.Magnet`), else grid steps; within `Connect.Distance` of a side. Among close spots the one touching the most structures wins (`Connect.ContactBonus`), blocked spots are skipped. Connected pieces share the neighbour's floor height (`GroundPlacement` `baseY`, kept in checkpoints as `BaseY`).
 - Placed things block placement only with their hitbox (PrimaryPart). Seams (`PlacementService` refreshSeams): decoration parts inside a neighbour's footprint are hidden (attributes `SeamT`/`SeamC`) and restored when it goes; the later of two pieces drops a post that doubles its neighbour's (`obj.Order`). Wall slots blocked by a neighbour refuse turrets.
+- **Stacking** (user request 2026-12-13): pointing inside a placed structure's footprint puts the piece on top of it (`Snap` Info.Stack, `GroundPlacement(..., baseY, stacked)`: no foundation, top of the stack at most `Connect.MaxStackHeight` above the ground). Stacked pieces don't block enemies on the ground; picking up or losing the piece underneath returns everything stacked on it to the owner's bag; roof slots covered by a stacked piece refuse turrets. Checkpoints keep `Stacked`.
 - This replaces the old room-only `SnapRoom` and `Placement.RoomSnapDistance`; the `Snap` field in `Data.Structures` is unused.
 
 ## Map rules (all worlds)
@@ -704,6 +705,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 4. Bag and Index have no "All" tab. Damage numbers have no "!". Enemies take ~10x longer to kill.
 
 ### Structure connections (D9)
+0. Stacking: place a Timber Shack, then hold another structure over it: the ghost sits on its roof; place it (a two-storey shack). Pick up the bottom one: both return to the bag.
 1. Press Play, start a run, DEBUG > +1K coins and roll (or `DebugRequest("GiveItem", id)`) a few walls, rooms, a platform and a lantern.
 2. Place a room, then hold a wall near one of its sides: the room's sides glow; the wall slides along the side and clicks to both corners and the centre; press R to turn it across the side (a wall sticking out of the corner).
 3. Place walls end to end: a straight line with one post at each joint; turn one with R at the end of a line: an L corner.

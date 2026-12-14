@@ -218,12 +218,12 @@ local function spawnPlaced(player, entry, item, result, host, slot)
 		Health = startHp, MaxHealth = stats.Health or 1,
 		Category = item.Category, Kind = item.Kind or "Turret",
 		CFrame = result.CFrame, Size = result.Size, Children = {},
-		Host = host, Slot = slot, Kills = 0,
+		Host = host, Slot = slot, Kills = 0, StackedOn = result.StackedOn,
 	}
 	placeOrder += 1
 	obj.Order = placeOrder -- seams: the later of two connected pieces gives up its doubled posts
 	-- Mounted turrets and mines never block enemies; everything else on the ground does.
-	obj.Blocker = host == nil and obj.Kind ~= "Mine"
+	obj.Blocker = host == nil and obj.Kind ~= "Mine" and result.StackedOn == nil -- stacked pieces sit up high
 	obj.Attract = (stats.AttractRadius or 0) > 0 and stats.AttractRadius or nil
 	if host then
 		host.Children[id] = obj
@@ -269,8 +269,11 @@ function PlacementService:Place(player, uid, spec)
 		-- universal connections: the server snaps the same way the build preview does
 		local info
 		x, z, rot, info = PlacementRules.Snap(item, x, z, rot % 360)
-		result, reason = PlacementRules.GroundPlacement(item, x, z, rot % 360, nil, info and info.BaseY)
-		if result and info then result.ConnectedTo = info.HostId end
+		result, reason = PlacementRules.GroundPlacement(item, x, z, rot % 360, nil, info and info.BaseY, info and info.Stack)
+		if result and info then
+			result.ConnectedTo = info.HostId
+			if info.Stack then result.StackedOn = placed[info.HostId] end
+		end
 	end
 	if not result then return false, reason end
 
@@ -291,6 +294,10 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 	if not placed[obj.Id] then return end
 	for _, child in pairs(obj.Children) do self:Remove(child, returnToOwner) end
 	placed[obj.Id] = nil
+	-- anything stacked on top goes back to its owner's bag (it would float otherwise)
+	for _, o in pairs(placed) do
+		if o.StackedOn == obj then self:Remove(o, true) end
+	end
 	if obj.Host then
 		obj.Host.Children[obj.Id] = nil
 		if obj.Host.Model.Parent then obj.Host.Model:SetAttribute("Used_" .. obj.Slot, nil) end
@@ -420,6 +427,9 @@ end
 local function countTree(obj)
 	local n = 1
 	for _, c in pairs(obj.Children) do n += countTree(c) end
+	for _, o in pairs(placed) do
+		if o.StackedOn == obj then n += countTree(o) end -- stacked pieces come back too
+	end
 	return n
 end
 
@@ -514,6 +524,7 @@ function PlacementService:Serialize(player)
 			HealthFrac = math.clamp(obj.Health / obj.MaxHealth, 0.01, 1),
 			X = cf.X, Z = cf.Z, Rotation = math.deg(ry), Host = obj.Host and keyOf[obj.Host] or nil, Slot = obj.Slot,
 			BaseY = (not obj.Host) and (cf.Y - obj.Size.Y / 2) or nil, -- keeps connected floors level
+			Stacked = obj.StackedOn ~= nil or nil,
 		})
 		keyOf[obj] = #list
 	end
@@ -533,7 +544,7 @@ function PlacementService:Restore(player, list)
 			if e.Host then
 				result = host and PlacementRules.SlotPlacement(item, host.Model, e.Slot)
 			else
-				result = PlacementRules.GroundPlacement(item, e.X, e.Z, e.Rotation or 0, nil, tonumber(e.BaseY))
+				result = PlacementRules.GroundPlacement(item, e.X, e.Z, e.Rotation or 0, nil, tonumber(e.BaseY), e.Stacked == true)
 			end
 			if result then
 				made[i] = spawnPlaced(player, entry, item, result, host, host and e.Slot or nil)

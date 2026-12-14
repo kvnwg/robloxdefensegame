@@ -420,19 +420,20 @@ local function evaluate(s)
 		if gridOn then
 			x, z = snapGrid(x), snapGrid(z)
 		end
-		local baseY
+		local baseY, stacked
 		if PlacementRules.Connects(item) then
 			local sx, sz, srot, info = PlacementRules.Snap(item, x, z, rot)
 			if info then
 				s.ActiveMarker = tostring(info.HostId) .. info.Side[1] .. "," .. info.Side[2]
 				baseY = info.BaseY
+				stacked = info.Stack
 			end
 			x, z, rot = sx, sz, srot
 		end
 		if item.Category == "Turret" and not table.find(item.Mounts or {}, "Ground") then
 			reason = "Point at a glowing slot on a room or platform"
 		else
-			result, reason = PlacementRules.GroundPlacement(item, x, z, rot, nil, baseY)
+			result, reason = PlacementRules.GroundPlacement(item, x, z, rot, nil, baseY, stacked)
 		end
 		spec = { X = x, Z = z, Rotation = rot }
 		cf = result and result.CFrame or (CFrame.new(x, target.Y + size.Y / 2, z) * CFrame.Angles(0, math.rad(rot), 0))

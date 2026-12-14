@@ -18,6 +18,7 @@ local ItemModels = require(script.Parent:WaitForChild("ItemModels"))
 
 local P = GameConfig.Placement
 local PlacementRules = {}
+local C = P.Connect
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
@@ -74,7 +75,9 @@ end
 
 -- baseY (optional): floor height to match (a connected neighbour's floor). Used when the ground under
 -- the footprint is not above it and the foundation stays within MaxFoundation.
-function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number, ignore, baseY: number?)
+-- stacked = true: baseY is the top of the structure underneath (stacking, user request 2026-12-13):
+-- no foundation and no ground checks, the piece stands on the one below.
+function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number, ignore, baseY: number?, stacked: boolean?)
 	if item.Category == "Turret" and not table.find(item.Mounts or {}, "Ground") then
 		return nil, "This turret must go on a room or platform"
 	end
@@ -85,6 +88,13 @@ function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number,
 		if Vector2.new(x - sp.X, z - sp.Z).Magnitude < P.SpawnClearance then return nil, "Too close to an enemy gate" end
 	end
 	local rotCF = CFrame.Angles(0, math.rad(rot), 0)
+	if stacked and type(baseY) == "number" and baseY == baseY then
+		local gy = PlacementRules.GroundHeight(x, z) or 0
+		if baseY + size.Y - gy > (C.MaxStackHeight or 40) then return nil, "Too high to stack" end
+		local cf = CFrame.new(x, baseY + size.Y / 2, z) * rotCF
+		if PlacementRules.Overlaps(cf, size, ignore) then return nil, "Something is in the way" end
+		return { CFrame = cf, Size = size, Top = baseY, MinGround = baseY, FoundationHeight = 0, Stacked = true }
+	end
 	local hx, hz = size.X / 2, size.Z / 2
 	local top, low = -math.huge, math.huge
 	for _, o in ipairs({ { 0, 0 }, { -hx, -hz }, { hx, -hz }, { -hx, hz }, { hx, hz }, { 0, -hz }, { 0, hz }, { -hx, 0 }, { hx, 0 } }) do
@@ -115,13 +125,12 @@ function PlacementRules.SlotPlacement(item, host, slotName: string)
 	if host:GetAttribute("Used_" .. slotName) then return nil, "That slot is taken" end
 	local size = ItemModels.Size(item)
 	local cf = a.WorldCFrame * CFrame.new(0, size.Y / 2, 0)
-	if slotType == "Wall" and PlacementRules.Overlaps(cf, size, host) then
+	if PlacementRules.Overlaps(cf, size, host) then
 		return nil, "A connected structure blocks that slot"
 	end
 	return { CFrame = cf, Size = size, FoundationHeight = 0 }
 end
 
-local C = P.Connect
 local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 
 function PlacementRules.Connects(item): boolean
@@ -175,6 +184,17 @@ function PlacementRules.Snap(item, x: number, z: number, rot: number)
 				local w = quarter == 90 and size.Z or size.X -- extent along host X
 				local d = quarter == 90 and size.X or size.Z -- extent along host Z
 				local lp = hcf:PointToObjectSpace(Vector3.new(x, hcf.Y, z))
+				-- stacking: pointing inside the host's footprint puts the piece on top of it
+				if math.abs(lp.X) <= hs.X / 2 and math.abs(lp.Z) <= hs.Z / 2 then
+					local ox, oz = slide(lp.X, hs.X, w), slide(lp.Z, hs.Z, d)
+					local wp = hcf:PointToWorldSpace(Vector3.new(ox, 0, oz))
+					local topY = hcf.Y + hs.Y / 2
+					table.insert(cands, {
+						Score = -10, X = wp.X, Z = wp.Z, Rot = (hostRot + quarter) % 360,
+						CF = CFrame.new(wp.X, topY + size.Y / 2, wp.Z) * CFrame.Angles(0, math.rad(hostRot + quarter), 0),
+						Info = { HostId = m:GetAttribute("PlacedId"), Host = m, Side = { 0, 1 }, BaseY = topY, Stack = true },
+					})
+				end
 				for _, side in ipairs(SIDES) do
 					local sx, sz = side[1], side[2]
 					local ox, oz, perpErr, perpHalf, alongErr
