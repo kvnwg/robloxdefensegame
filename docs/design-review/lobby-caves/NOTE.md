@@ -13,3 +13,13 @@ The building roofs, signs and awnings moved to `ServerStorage.LobbyShellBackup`.
 - Final, lobby dusk lighting: `final_dice_dusk.jpg`, `final_index_dusk.jpg`.
 
 Open: per-portal integration with the map (user's newer video, pending), phone check.
+
+## Themes per area (user request 2026-12-14)
+"Each area should have its own theme; the Index is a museum, showing only one or two extreme items; going there opens the menu on the HUD."
+
+- `LobbyCaves` THEMES: Ice (default), **Museum** (Item Index) and **Dice** (Dice Shop). The snowy cliff around them stays shared, so both still sit inside the wall.
+- Museum: marble voussoir arch with a gold keystone medallion and gold inner trim, columns with gold bands, a marble wall between them, entablature + cornice + pediment with a gold medallion, red banners with gold emblems, "ITEM INDEX" in gold serif letters on the entablature, warm marble vault, deep red drapes at the back.
+- Dice: an arch of giant tumbled dice (mostly white, red accents, real pip layouts toward the plaza), gold marquee bulbs, a smooth purple velvet vault, tumbled dice at the foot.
+- Hall contents: the rows of item stands are gone. `LobbyMuseum` shows the `Lobby.Museum.ShowcaseCount` (2) rarest turrets (The Last Shot, Singularity Prism) turning slowly on marble pedestals with tier rings and "1 in N" plaques. Walking into the hall (`OpenZone`) opens the Index panel (`museum_opens_index.jpg`).
+- r1 critique: the dice rim looked like candy-cane stripes and the rock face showed through the temple front; dice were made bigger and rarer, and rock is cleared behind the temple. Museum r1 (`museum_r1_overexposed.jpg`) was blown out with small turrets: the hall lights were lowered, the lining darkened, the pedestals moved forward and apart (clear of the path lamps), and neon on the showcase models became lit colour.
+- Finals: `theme_final_overview.jpg`, `theme_final_index_front.jpg`, `theme_final_dice.jpg`, `museum_final_showcase.jpg`.

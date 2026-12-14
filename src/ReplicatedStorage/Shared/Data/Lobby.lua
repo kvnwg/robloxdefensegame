@@ -35,18 +35,17 @@ return {
 		PreviewSoundVolume = 0.5,
 	},
 
+	-- The Index hall is a showpiece: the rarest turrets on pedestals; walking in opens the Index menu.
 	Museum = {
-		Width = 86,          -- usable row width (studs)
-		FirstRowZ = 10,      -- depth of the Common row from the entrance
-		RowSpacing = 5.8,
-		StepHeight = 0.5,    -- each tier row is one step higher (rarest at the back, highest)
-		MaxSpacing = 7,
-		StandSize = 2.6,
-		BigStandSize = 3.4,
-		BigFromOrder = 8,    -- Celestial and up get bigger stands
-		StandHeight = 2.2,
-		SparkleFromOrder = 8,
-		SilhouetteColor = Color3.fromRGB(20, 20, 28),
+		ShowcaseCount = 2,        -- how many of the rarest items are on display
+		ShowcaseCategory = "Turret",
+		ShowcaseSpacing = 42,     -- studs between the pedestals
+		ShowcaseDepth = 12,       -- studs into the hall from the entrance
+		ShowcaseScale = 2.4,      -- model scale on the pedestal
+		PedestalHeight = 8,
+		SpinSpeed = 0.35,         -- radians per second
+		OpenZone = { HalfWidth = 30, From = -6, To = 60, Height = 14 }, -- hall area (origin space) that opens the menu
+		FirstRowZ = 10, RowSpacing = 5.8, StepHeight = 0.5, -- hall floor steps (MapTools.LobbyBuilder only)
 	},
 
 	Leaderboards = {

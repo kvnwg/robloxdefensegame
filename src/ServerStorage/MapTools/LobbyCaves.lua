@@ -17,11 +17,42 @@ local ICE = { Color3.fromHex("bfe0ff"), Color3.fromHex("a9d4ff"), Color3.fromHex
 local ICICLE = { Color3.fromHex("e3f1ff"), Color3.fromHex("cfe6ff"), Color3.fromHex("f2f8ff") }
 local SNOW = Color3.fromHex("f5f9ff")
 local GLOW = Color3.fromRGB(130, 200, 255)
+local hex = Color3.fromHex
+
+-- Each area has its own theme (user request 2026-12-14); the snowy cliff around them stays the same so
+-- every door still reads as part of the wall.
+local THEMES = {
+	Ice = {
+		Rim = RIM, RimMat = Enum.Material.Slate, RimTilt = 7, RimFacet = 0.2, RimSnow = true,
+		Lining = ICE, LiningMat = Enum.Material.Glacier, Glow = GLOW, Fringe = "Icicles", Foot = "Crystals",
+		Font = Enum.Font.LuckiestGuy, TitleTop = Color3.new(1, 1, 1), TitleBottom = Color3.fromRGB(150, 210, 255),
+		TitleStroke = Color3.fromRGB(40, 120, 230), SubColor = Color3.fromRGB(215, 236, 255), SubStroke = Color3.fromRGB(30, 80, 160),
+	},
+	-- Item Index: a classical museum front set into the cliff (marble arch, gold keystone and trim,
+	-- columns, entablature and pediment, red banners, warm gallery light)
+	Museum = {
+		Rim = { hex("f1ece2"), hex("e7e0d2"), hex("ddd5c4") }, RimMat = Enum.Material.Marble, RimTilt = 0, RimFacet = 0, RimSnow = false,
+		Uniform = true, Keystone = true, GoldTrim = true,
+		Lining = { hex("c9b99a"), hex("bfae8e"), hex("d2c3a6") }, LiningMat = Enum.Material.Marble, Glow = Color3.fromRGB(255, 214, 160), GlowScale = 0.35,
+		Fringe = "None", Foot = "None", Decor = "Temple",
+		Font = Enum.Font.Merriweather, TitleTop = hex("fff6d8"), TitleBottom = hex("e0b04a"), TitleStroke = hex("4a2c0c"),
+		SubColor = hex("f6ead0"), SubStroke = hex("3a2410"),
+	},
+	-- Dice Shop: a lucky-dice vault (an arch of giant dice, gold marquee bulbs, purple velvet glow)
+	Dice = {
+		Rim = RIM, RimMat = Enum.Material.Slate, RimTilt = 0, RimFacet = 0, RimSnow = false, DiceRim = true,
+		Lining = { hex("4a2a6e"), hex("52307a"), hex("462868") }, LiningMat = Enum.Material.Fabric, SmoothLining = true, Glow = Color3.fromRGB(205, 150, 255),
+		Fringe = "Bulbs", Foot = "Dice",
+		Font = Enum.Font.LuckiestGuy, TitleTop = hex("fff3b0"), TitleBottom = hex("ffb52e"), TitleStroke = hex("3a1a5c"),
+		SubColor = hex("ffe9b8"), SubStroke = hex("2a1240"),
+	},
+}
+local GOLD = hex("d9ad3c")
 
 -- shell parts hidden per building (they would stick out of the rock)
 local SHELL = {
 	DiceShop = { "Roof", "Ridge", "Gable", "Awning", "SignFrame", "Sign", "RoofDie", "Beam" },
-	Museum = { "Roof", "Skylight", "Pediment", "Medallion", "Frieze", "FriezeTrim" },
+	Museum = { "Roof", "Skylight", "Pediment", "Medallion", "Frieze", "FriezeTrim", "Terrace", "TierTrim", "TierPlaque" },
 }
 
 -- caves: Base = centre of the mouth at floor level on the face plane, Out = direction toward the plaza
@@ -29,12 +60,12 @@ local CAVES = {
 	{
 		Name = "DiceShopCave", Building = "DiceShop", Base = Vector3.new(-90, 60, 1700), Out = Vector3.new(1, 0, 0),
 		A = 44, B = 50, Top = 76, Depth = 84, Seed = 11,
-		Title = "DICE SHOP", Sub = "More Luck for every roll",
+		Title = "DICE SHOP", Sub = "More Luck for every roll", Theme = "Dice",
 	},
 	{
 		Name = "IndexCave", Building = "Museum", Base = Vector3.new(91, 60, 1700), Out = Vector3.new(-1, 0, 0),
 		A = 48, B = 52, Top = 78, Depth = 84, Seed = 23,
-		Title = "ITEM INDEX", Sub = "Every item you have rolled",
+		Title = "ITEM INDEX", Sub = "The rarest finds in the realm", Theme = "Museum",
 	},
 }
 
@@ -105,6 +136,7 @@ end
 
 local function buildCave(root, c)
 	local rng = Random.new(c.Seed)
+	local th = THEMES[c.Theme or "Ice"]
 	local model = Instance.new("Model")
 	model.Name = c.Name
 	model.Parent = root
@@ -135,7 +167,8 @@ local function buildCave(root, c)
 			local v = -3 + (pass == 2 and rng:NextNumber(0, 6) or 0)
 			while v <= top do
 				local uu, vv = u + rng:NextNumber(-4, 4), v + rng:NextNumber(-3, 3)
-				if not insideMouth(c, uu, vv, pass == 1 and 10 or 6) and (pass == 1 or rng:NextNumber() < 0.55) then
+				local templeHole = th.Decor == "Temple" and math.abs(uu) < c.A + 26 and vv < c.B + 26
+				if not templeHole and not insideMouth(c, uu, vv, pass == 1 and 10 or 6) and (pass == 1 or rng:NextNumber() < 0.55) then
 					local s = pass == 1 and Vector3.new(rng:NextNumber(15, 22), rng:NextNumber(13, 20), rng:NextNumber(10, 14))
 						or Vector3.new(rng:NextNumber(6, 11), rng:NextNumber(5, 10), rng:NextNumber(5, 8))
 					local isTop = v + step > top
@@ -211,18 +244,53 @@ local function buildCave(root, c)
 		local tangent = Vector3.new(-radial.Y, radial.X, 0)
 		local arc = math.pi * (c.A + c.B) / 2 / n
 		local localCf = CFrame.fromMatrix(pos, tangent, radial)
-		local s = Vector3.new(arc * rng:NextNumber(1.15, 1.5), rng:NextNumber(6, 9), rng:NextNumber(9, 12))
-		local p = rock(rim, rng, frame * CFrame.new(0, 0, -rng:NextNumber(1, 2.5)) * localCf * tilt(rng, 7), s, RIM, ey > 0.8, 0.2)
-		p.Name = "RimStone"
+		if th.DiceRim then
+			-- a giant die every other stone: mostly white, some red, tumbled; pips on the face toward the plaza
+			if i % 2 == 1 then continue end
+			local red = i % 8 == 4
+			local d = rng:NextNumber(8.4, 9.6)
+			local cf = frame * CFrame.new(0, 0, -2.5) * CFrame.fromMatrix(Vector3.new(ex * (c.A + 5), ey * (c.B + 5), 0), tangent, radial)
+				* CFrame.Angles(math.rad(rng:NextNumber(-14, 14)), math.rad(rng:NextNumber(-14, 14)), math.rad(rng:NextNumber(-20, 20)))
+			part(rim, { Name = "Die", CFrame = cf, Size = Vector3.new(d, d, d), Material = Enum.Material.SmoothPlastic, Color = red and hex("d8343b") or hex("f4f1ea") })
+			local pips = ({ { { 0, 0 } }, { { -1, -1 }, { 1, 1 } }, { { -1, -1 }, { 0, 0 }, { 1, 1 } }, { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } },
+				{ { -1, -1 }, { 1, -1 }, { 0, 0 }, { -1, 1 }, { 1, 1 } }, { { -1, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 1, 1 } } })[i % 6 + 1]
+			for _, pp in ipairs(pips) do
+				part(rim, {
+					Name = "Pip", CFrame = cf * CFrame.new(pp[1] * d * 0.27, pp[2] * d * 0.27, d / 2) * CFrame.Angles(0, math.rad(90), 0),
+					Size = Vector3.new(0.4, d * 0.18, d * 0.18), Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic,
+					Color = red and hex("ffffff") or hex("1c1a22"), CanCollide = false, CastShadow = false,
+				})
+			end
+		else
+			local s = th.Uniform and Vector3.new(arc * 1.04, 7, 10) or Vector3.new(arc * rng:NextNumber(1.15, 1.5), rng:NextNumber(6, 9), rng:NextNumber(9, 12))
+			local isKey = th.Keystone and i == n / 2
+			if isKey then s = Vector3.new(arc * 1.5, 10, 11) end
+			local p = rock(rim, rng, frame * CFrame.new(0, 0, th.Uniform and -1.5 or -rng:NextNumber(1, 2.5)) * localCf * tilt(rng, th.RimTilt),
+				s, th.Rim, th.RimSnow and ey > 0.8, th.RimFacet)
+			p.Name = "RimStone"
+			p.Material = th.RimMat
+			if isKey then
+				part(rim, {
+					Name = "KeyMedallion", CFrame = frame * CFrame.new(0, 0, -7.2) * localCf * CFrame.new(0, 1, 0) * CFrame.Angles(0, math.rad(90), 0),
+					Size = Vector3.new(0.6, 5, 5), Shape = Enum.PartType.Cylinder, Material = Enum.Material.Foil, Color = GOLD, CastShadow = false,
+				})
+			end
+			if th.GoldTrim then
+				part(rim, {
+					Name = "GoldTrim", CFrame = frame * CFrame.new(0, 0, -1) * CFrame.fromMatrix(Vector3.new(ex * (c.A - 0.3), ey * (c.B - 0.3), 0), tangent, radial),
+					Size = Vector3.new(arc * 1.08, 0.7, 1.4), Material = Enum.Material.Foil, Color = GOLD, CastShadow = false,
+				})
+			end
+		end
 		-- 4) glowing ice lining just inside the rim, going into the cave
 		for d, w in ipairs({ 5, 13, 21, 29, 37, 45, 53 }) do
 			local shrink = 1 - 0.035 * (d - 1)
 			local lpos = Vector3.new(ex * (c.A - 1) * shrink, ey * (c.B - 1) * shrink, w)
 			local lcf = CFrame.fromMatrix(lpos, tangent, radial)
 			local l = part(lining, {
-				Name = "Ice", CFrame = frame * lcf * tilt(rng, 5),
-				Size = Vector3.new(arc * rng:NextNumber(1.1, 1.3), rng:NextNumber(4, 7), 9),
-				Material = Enum.Material.Glacier, Color = pick(rng, ICE), CastShadow = false,
+				Name = "Lining", CFrame = frame * lcf * tilt(rng, (th.Uniform or th.SmoothLining) and 0 or 5),
+				Size = Vector3.new(arc * rng:NextNumber(1.1, 1.3), (th.Uniform or th.SmoothLining) and 5 or rng:NextNumber(4, 7), 9),
+				Material = th.LiningMat, Color = pick(rng, th.Lining), CastShadow = false,
 			})
 			l.Reflectance = 0.05
 		end
@@ -233,14 +301,14 @@ local function buildCave(root, c)
 		local uu = rng:NextNumber(-c.A * 0.8, c.A * 0.8)
 		local vv = rng:NextNumber(c.B * 0.45, c.B * 0.85)
 		part(lining, {
-			Name = "IceBack", CFrame = frame * CFrame.new(uu, vv, 56 + rng:NextNumber(0, 4)) * tilt(rng, 20),
-			Size = Vector3.new(rng:NextNumber(10, 16), rng:NextNumber(8, 14), 6), Material = Enum.Material.Glacier,
-			Color = pick(rng, ICE), CastShadow = false,
+			Name = "LiningBack", CFrame = frame * CFrame.new(uu, vv, 56 + rng:NextNumber(0, 4)) * tilt(rng, (th.Uniform or th.SmoothLining) and 0 or 20),
+			Size = Vector3.new(rng:NextNumber(10, 16), rng:NextNumber(8, 14), 6), Material = th.LiningMat,
+			Color = pick(rng, th.Lining), CastShadow = false,
 		})
 	end
 
 	-- 5) icicle fringe hanging under the arch (chunky tapered stacks, rotated 45 degrees)
-	local m = 22
+	local m = th.Fringe == "Icicles" and 22 or 0
 	for i = 1, m - 1 do
 		local t = i / m * math.pi
 		local ex, ey = math.cos(t), math.sin(t)
@@ -262,13 +330,101 @@ local function buildCave(root, c)
 		end
 	end
 
+	-- gold marquee bulbs along the inside of the arch (Dice)
+	if th.Fringe == "Bulbs" then
+		local nb = 46
+		for i = 0, nb do
+			local t = i / nb * math.pi
+			local ex, ey = math.cos(t), math.sin(t)
+			local b = part(icicles, {
+				Name = "Bulb", CFrame = frame * CFrame.new(ex * (c.A - 0.2), ey * (c.B - 0.2), -1.2), Size = Vector3.new(1.3, 1.3, 1.3),
+				Shape = Enum.PartType.Ball, Material = Enum.Material.Neon, Color = hex("ffd36b"), CanCollide = false, CastShadow = false,
+			})
+			if i % 8 == 0 then
+				local l = Instance.new("PointLight")
+				l.Color, l.Range, l.Brightness, l.Shadows = hex("ffcf70"), 10, 0.9, false
+				l.Parent = b
+			end
+		end
+	end
+
+	-- classical temple front around the arch (Museum)
+	if th.Decor == "Temple" then
+		local deco = Instance.new("Folder", model)
+		deco.Name = "Temple"
+		local H = c.B + 10
+		local colU = c.A + 10
+		local marble = { hex("f1ece2"), hex("e7e0d2") }
+		for _, sgn in ipairs({ -1, 1 }) do
+			local u = sgn * colU
+			part(deco, { Name = "Plinth", CFrame = at(u, 1.2, 4), Size = Vector3.new(8, 2.4, 8), Material = Enum.Material.Marble, Color = marble[1] })
+			part(deco, {
+				Name = "Column", CFrame = at(u, 2.4 + (H - 5) / 2, 4) * CFrame.Angles(0, 0, math.rad(90)), Size = Vector3.new(H - 5, 5.4, 5.4),
+				Shape = Enum.PartType.Cylinder, Material = Enum.Material.Marble, Color = marble[2],
+			})
+			part(deco, { Name = "GoldBand", CFrame = at(u, 4, 4) * CFrame.Angles(0, 0, math.rad(90)), Size = Vector3.new(0.8, 5.8, 5.8),
+				Shape = Enum.PartType.Cylinder, Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
+			part(deco, { Name = "Capital", CFrame = at(u, H - 1.3, 4), Size = Vector3.new(8, 2.6, 8), Material = Enum.Material.Marble, Color = marble[1] })
+			-- red banner with a gold edge, hanging beside the arch
+			local bu = sgn * (colU + 9)
+			part(deco, { Name = "Banner", CFrame = at(bu, H - 13, 3.2), Size = Vector3.new(6, 22, 0.3), Material = Enum.Material.Fabric, Color = hex("8c1c24") })
+			part(deco, { Name = "BannerTrim", CFrame = at(bu, H - 24.3, 3.25), Size = Vector3.new(6.2, 0.7, 0.35), Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
+			part(deco, { Name = "BannerRod", CFrame = at(bu, H - 1.6, 3.3) * CFrame.Angles(0, 0, 0), Size = Vector3.new(7.4, 0.5, 0.5), Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
+			part(deco, { Name = "BannerEmblem", CFrame = at(bu, H - 11, 3.0) * CFrame.Angles(0, 0, math.rad(45)), Size = Vector3.new(2.6, 2.6, 0.2),
+				Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
+		end
+		local W = 2 * (colU + 15)
+		part(deco, { Name = "Entablature", CFrame = at(0, H + 4, 4), Size = Vector3.new(W, 8, 9), Material = Enum.Material.Marble, Color = marble[1] })
+		part(deco, { Name = "Architrave", CFrame = at(0, H + 0.4, 8.6), Size = Vector3.new(W - 2, 0.8, 0.4), Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
+		part(deco, { Name = "Cornice", CFrame = at(0, H + 8.6, 4.5), Size = Vector3.new(W + 3, 1.2, 10), Material = Enum.Material.Marble, Color = marble[2] })
+		-- pediment (two wedges meeting at the top)
+		local ph = 15
+		for _, sgn in ipairs({ -1, 1 }) do
+			local w = Instance.new("WedgePart")
+			w.Anchored = true
+			w.Name = "Pediment"
+			w.Size = Vector3.new(6, ph, W / 2 + 1.5)
+			w.CFrame = at(sgn * (W / 4 + 0.75), H + 9.2 + ph / 2, 4) * CFrame.Angles(0, math.rad(sgn < 0 and 90 or -90), 0)
+			w.Material = Enum.Material.Marble
+			w.Color = marble[1]
+			w.Parent = deco
+		end
+		-- marble wall between the columns around the arch (spandrels), row by row
+		local v = 0
+		while v < H do
+			local rowH = 3
+			local vc = v + rowH / 2
+			local edge = vc < c.B + 7 and (c.A + 7) * math.sqrt(math.max(0, 1 - (vc / (c.B + 7)) ^ 2)) or 0
+			local from, to = edge, colU - 2.5
+			if to > from + 0.5 then
+				for _, sgn in ipairs({ -1, 1 }) do
+					part(deco, {
+						Name = "Spandrel", CFrame = at(sgn * (from + to) / 2, vc, 0.5), Size = Vector3.new(to - from, rowH + 0.02, 3),
+						Material = Enum.Material.Marble, Color = (math.floor(v / rowH) % 2 == 0) and marble[1] or marble[2],
+					})
+				end
+			end
+			v += rowH
+		end
+		part(deco, { Name = "PedimentMedallion", CFrame = at(0, H + 14, 7.2) * CFrame.Angles(0, math.rad(90), 0), Size = Vector3.new(0.6, 6.5, 6.5),
+			Shape = Enum.PartType.Cylinder, Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
+		for _, sgn in ipairs({ -1, 1 }) do
+			local l = Instance.new("SpotLight")
+			local a = part(deco, { Name = "FacadeLight", CFrame = at(sgn * colU, 0.5, 9) * CFrame.Angles(math.rad(80), 0, 0), Size = Vector3.new(1, 1, 1),
+				Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+			l.Color, l.Range, l.Brightness, l.Angle, l.Shadows = hex("ffd9a0"), 45, 0.9, 40, false
+			l.Face = Enum.NormalId.Front
+			l.Parent = a
+		end
+	end
+
 	-- 6) glow inside the mouth
 	local glowAnchor = part(model, {
 		Name = "Glow", CFrame = frame * CFrame.new(0, c.B * 0.55, 10), Size = Vector3.new(1, 1, 1),
 		Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false,
 	})
 	local pl = Instance.new("PointLight")
-	pl.Color, pl.Range, pl.Brightness, pl.Shadows = GLOW, 46, 2.2, false
+	pl.Color, pl.Range, pl.Brightness, pl.Shadows = th.Glow, 46, 2.2 * (th.GlowScale or 1), false
 	pl.Parent = glowAnchor
 	for _, s in ipairs({ -1, 1 }) do
 		local a = part(model, {
@@ -276,13 +432,16 @@ local function buildCave(root, c)
 			Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false,
 		})
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness, l.Shadows = GLOW, 28, 1.4, false
+		l.Color, l.Range, l.Brightness, l.Shadows = th.Glow, 28, 1.4 * (th.GlowScale or 1), false
 		l.Parent = a
 	end
 
 	-- 7) floating glowing label in the mouth (fixed in the world, like the reference)
+	local inscribed = th.Decor == "Temple" -- museum: gold letters on the entablature, no subtitle
 	local board = part(model, {
-		Name = "Label", CFrame = frame * CFrame.new(0, c.B * 0.7, -6), Size = Vector3.new(c.A * 1.25, 11, 0.2),
+		Name = "Label",
+		CFrame = inscribed and at(0, c.B + 14.2, 8.75) or frame * CFrame.new(0, c.B * 0.7, -6),
+		Size = inscribed and Vector3.new(2 * (c.A + 25) - 8, 6.6, 0.2) or Vector3.new(c.A * 1.25, 11, 0.2),
 		Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false,
 	})
 	local sg = Instance.new("SurfaceGui")
@@ -296,18 +455,18 @@ local function buildCave(root, c)
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(1, 0.66)
-	title.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
+	title.Size = inscribed and UDim2.fromScale(1, 1) or UDim2.fromScale(1, 0.66)
+	title.FontFace = Font.fromEnum(th.Font)
 	title.Text = c.Title
 	title.TextScaled = true
 	title.TextColor3 = Color3.fromRGB(235, 247, 255)
 	title.Parent = sg
 	local tg = Instance.new("UIGradient")
 	tg.Rotation = 90
-	tg.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 210, 255))
+	tg.Color = ColorSequence.new(th.TitleTop, th.TitleBottom)
 	tg.Parent = title
 	local ts = Instance.new("UIStroke")
-	ts.Color, ts.Thickness, ts.Transparency = Color3.fromRGB(40, 120, 230), 6, 0.15
+	ts.Color, ts.Thickness, ts.Transparency = th.TitleStroke, inscribed and 2 or 6, inscribed and 0.4 or 0.15
 	ts.Parent = title
 	local sub = Instance.new("TextLabel")
 	sub.Name = "Sub"
@@ -316,11 +475,12 @@ local function buildCave(root, c)
 	sub.Size = UDim2.fromScale(0.8, 0.3)
 	sub.FontFace = Font.fromEnum(Enum.Font.GothamBold)
 	sub.Text = c.Sub
+	sub.Visible = not inscribed
 	sub.TextScaled = true
-	sub.TextColor3 = Color3.fromRGB(215, 236, 255)
+	sub.TextColor3 = th.SubColor
 	sub.Parent = sg
 	local ss = Instance.new("UIStroke")
-	ss.Color, ss.Thickness, ss.Transparency = Color3.fromRGB(30, 80, 160), 3, 0.3
+	ss.Color, ss.Thickness, ss.Transparency = th.SubStroke, 3, 0.3
 	ss.Parent = sub
 
 	-- small rubble and crystals at the foot of the face
@@ -330,7 +490,7 @@ local function buildCave(root, c)
 			rock(face, rng, at(u, 0.5, rng:NextNumber(4, 9)) * tilt(rng, 25), Vector3.new(rng:NextNumber(2, 4), rng:NextNumber(1.5, 3), rng:NextNumber(2, 4)))
 		end
 	end
-	for i = 1, 8 do
+	for i = 1, (th.Foot == "Crystals" and 8 or 0) do
 		local s = i % 2 == 0 and 1 or -1
 		local u = s * rng:NextNumber(c.A + 3, c.A + 9)
 		local h = rng:NextNumber(4, 9)
@@ -339,6 +499,18 @@ local function buildCave(root, c)
 			Size = Vector3.new(h * 0.22, h, h * 0.22), Material = Enum.Material.Glass, Color = Color3.fromHex("8fc8ff"), Transparency = 0.2,
 			CanCollide = false, CastShadow = false,
 		})
+	end
+	-- tumbled giant dice at the foot (Dice)
+	if th.Foot == "Dice" then
+		for i = 1, 6 do
+			local sgn = i % 2 == 0 and 1 or -1
+			local d = rng:NextNumber(3.5, 5.5)
+			part(face, {
+				Name = "FootDie", CFrame = at(sgn * rng:NextNumber(c.A + 2, c.A + 9), d / 2 - 0.3, rng:NextNumber(3, 8))
+					* CFrame.Angles(math.rad(rng:NextNumber(0, 40)), math.rad(rng:NextNumber(0, 90)), 0),
+				Size = Vector3.new(d, d, d), Material = Enum.Material.SmoothPlastic, Color = i % 3 == 0 and hex("d8343b") or hex("f4f1ea"),
+			})
+		end
 	end
 	return model
 end
