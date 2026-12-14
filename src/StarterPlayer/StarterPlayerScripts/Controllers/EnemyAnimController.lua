@@ -9,6 +9,11 @@
 --   Wiggle  serpent segments            Snap     crab claws
 -- Walk speed comes from comparing Root positions between updates. Only enemies within RADIUS of the
 -- camera are animated (30 Hz within NEAR, 15 Hz beyond); joints snap back to rest when out of range.
+-- Monster-kit enemies with model attribute Clips (EnemyModels buildKit) play real animation clips instead:
+-- Anim_Walk / Anim_Run / Anim_Idle on an Animator, the walk sped up or slowed to match how fast the monster
+-- moves (WalkRef studs/s = speed 1), and Anim_Attack / Anim_Attack2 each time the server stamps HitAt. Only the
+-- MAX_CLIPS nearest play clips; the others use the procedural joints like every other enemy.
+-- Every enemy lunges forward on its body joint when it lands a hit (HitAt).
 local RunService = game:GetService("RunService")
 
 -- Hit-stop: animation time comes from HitStopController's visual clock (runs slow during a hit-stop).
@@ -16,6 +21,11 @@ local HitStop = require(script.Parent.HitStopController)
 local timeScale = 1
 
 local RADIUS = 150
+local MAX_CLIPS = 60          -- R15 monsters playing clips at once (nearest first)
+local RUN_AT = 1.35           -- switch walk -> run clip above this many times WalkRef
+local LUNGE_TIME = 0.32       -- seconds of the hit lunge
+local LUNGE_PITCH = 0.32      -- radians forward at the peak
+local animCache = {}          -- asset id -> Animation
 local NEAR = 70
 local TICK = 1 / 30
 local TAU = math.pi * 2
@@ -74,10 +84,27 @@ local function setup(model)
 	if r.Squash then
 		r.BodySize = body.Size
 	end
+	if model:GetAttribute("Clips") == true then
+		r.R15 = true
+		r.Animator = model:FindFirstChildWhichIsA("Animator", true)
+		r.WalkRef = model:GetAttribute("WalkRef") or 10
+		r.Tracks = {}
+	end
 	rigs[model] = r
 end
 
+local function stopClips(r)
+	for _, t in pairs(r.Tracks) do
+		if t and t.IsPlaying then t:Stop(0.2) end
+	end
+	r.Cur = nil
+	r.Mode = nil
+end
+
 local function reset(r)
+	if r.R15 then
+		stopClips(r)
+	end
 	for _, j in ipairs(r.Joints) do
 		j.M.C0 = j.C0
 	end
@@ -131,6 +158,83 @@ local function bodyPose(r, j, w, tt, move)
 	return nil
 end
 
+local function track(r, key)
+	local t = r.Tracks[key]
+	if t == nil then
+		t = false
+		local id = r.Model:GetAttribute("Anim_" .. key)
+		if id and r.Animator then
+			local a = animCache[id]
+			if not a then
+				a = Instance.new("Animation")
+				a.AnimationId = id
+				animCache[id] = a
+			end
+			local ok, tr = pcall(function()
+				return r.Animator:LoadAnimation(a)
+			end)
+			if ok and tr then
+				t = tr
+				if key == "Attack" or key == "Attack2" then
+					t.Priority = Enum.AnimationPriority.Action
+					t.Looped = false
+				elseif key == "Idle" then
+					t.Priority = Enum.AnimationPriority.Idle
+				else
+					t.Priority = Enum.AnimationPriority.Movement
+				end
+			end
+		end
+		r.Tracks[key] = t
+	end
+	return t or nil
+end
+
+-- R15 monster: pick walk / run / idle by ground speed, match the clip speed, attack on HitAt.
+local function animR15(r)
+	local f = r.Speed / math.max(r.WalkRef, 0.1)
+	local moving = r.Speed > 0.6
+	local runT = track(r, "Run")
+	local walkT = track(r, "Walk")
+	local idleT = track(r, "Idle")
+	local want
+	if moving then
+		want = (runT and f > RUN_AT) and runT or walkT
+	else
+		want = idleT or walkT
+	end
+	if want ~= r.Cur then
+		if r.Cur then r.Cur:Stop(0.3) end
+		if want then want:Play(0.3) end
+		r.Cur = want
+	end
+	if want then
+		local sp
+		if want == idleT then
+			sp = 1
+		elseif moving then
+			sp = math.clamp(f / (want == runT and RUN_AT or 1), 0.5, 2.2)
+		else
+			sp = 0
+		end
+		want:AdjustSpeed(sp * timeScale)
+	end
+	local hit = r.Model:GetAttribute("HitAt")
+	if hit and hit ~= r.LastHit then
+		r.LastHit = hit
+		if workspace:GetServerTimeNow() - hit < 1 then
+			local alt = r.AltHit and track(r, "Attack2")
+			local at = alt or track(r, "Attack")
+			r.AltHit = not r.AltHit
+			if at then
+				at:Play(0.08)
+				at:AdjustSpeed(timeScale)
+			end
+		end
+	end
+	r.Active = true
+end
+
 local function animate(r, dt, t, pos)
 	local delta = pos - r.Last
 	r.Last = pos
@@ -139,6 +243,30 @@ local function animate(r, dt, t, pos)
 		hs = 0 -- teleported (spawn / pivot), not walking
 	end
 	r.Speed += (hs - r.Speed) * math.min(1, dt * 8)
+	if r.R15 then
+		if r.ClipOK then
+			if r.Mode ~= "clip" then
+				for _, j in ipairs(r.Joints) do
+					j.M.C0 = j.C0 -- clips drive Motor6D.Transform; the procedural offsets go back to rest
+				end
+				r.Mode = "clip"
+			end
+			return animR15(r)
+		elseif r.Mode == "clip" then
+			stopClips(r)
+		end
+	end
+	-- hit lunge (procedural): a quick forward dip each time the server stamps HitAt
+	local hit = r.Model:GetAttribute("HitAt")
+	if hit ~= r.LastHit then
+		r.LastHit = hit
+		if hit and workspace:GetServerTimeNow() - hit < 1 then r.LungeAt = t end
+	end
+	local lunge = 0
+	if r.LungeAt then
+		local u = (t - r.LungeAt) / LUNGE_TIME
+		if u >= 1 then r.LungeAt = nil else lunge = math.sin(u * math.pi) end
+	end
 	local s = r.S
 	local move = math.clamp(r.Speed / (2.5 * math.max(s, 0.6)), 0, 1)
 	local stride = r.Stride * math.max(s, 0.5) ^ 0.75
@@ -167,6 +295,9 @@ local function animate(r, dt, t, pos)
 			x = CFrame.Angles(-math.abs(math.sin(tt * 4 + j.Ph)) * j.Amp, 0, 0)
 		elseif a == "Body" then
 			x = bodyPose(r, j, w, tt, move)
+			if lunge > 0 then
+				x = (x or CFrame.identity) * CFrame.new(0, 0, -0.35 * s * lunge) * CFrame.Angles(-LUNGE_PITCH * lunge, 0, 0)
+			end
 		end
 		if x then
 			j.M.C0 = j.C0 * x
@@ -207,6 +338,7 @@ function EnemyAnimController:Start()
 		local camPos = cam.CFrame.Position
 		local t = HitStop.Clock()
 		timeScale = HitStop.TimeScale()
+		local clips = {} -- R15 monsters in range: only the nearest MAX_CLIPS play clips
 		for model, r in pairs(rigs) do
 			if not model.Parent or not r.Root.Parent then
 				rigs[model] = nil
@@ -219,12 +351,27 @@ function EnemyAnimController:Start()
 					end
 					r.Last = pos
 					r.Pending = 0
+				elseif r.R15 then
+					table.insert(clips, { r, dist, pos })
 				elseif dist > NEAR and (tick + r.Slot) % 2 == 1 then
 					r.Pending += step -- half rate when farther away
 				else
 					animate(r, step + r.Pending, t, pos)
 					r.Pending = 0
 				end
+			end
+		end
+		if #clips > MAX_CLIPS then
+			table.sort(clips, function(a, b) return a[2] < b[2] end)
+		end
+		for i, c in ipairs(clips) do
+			local r = c[1]
+			r.ClipOK = i <= MAX_CLIPS
+			if not r.ClipOK and c[2] > NEAR and (tick + r.Slot) % 2 == 1 then
+				r.Pending += step
+			else
+				animate(r, step + r.Pending, t, c[3])
+				r.Pending = 0
 			end
 		end
 	end)

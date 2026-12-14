@@ -3,6 +3,7 @@ TurretRoles: what makes each turret play differently. Every turret in Data.Turre
 The role decides Range, FireRate, Targeting and the special effect (Splash, Chains, Slow).
 Damage comes from rarity: DPS = Balance.BaseDps * Chance ^ Balance.Exponent * role DpsMult,
 Damage per shot = DPS / FireRate. Area / chain / slow roles get a lower DpsMult because they hit many enemies.
+Balance.FireRateMult then multiplies every fire rate and Balance.DamageMult every shot (DPS x both).
 Rarer tiers widen splash (SplashPerTier studs per tier above Common) and add chain jumps (one per ChainEvery tiers),
 but DPS for a given rarity stays the same. ItemCatalog fills these into each item at load, so balancing is data only.
 Optional per-item tweaks in Data.Turrets: RangeMult, FireRateMult (DPS is kept; damage per shot adjusts).
@@ -11,6 +12,10 @@ return {
 	Balance = {
 		BaseDps = 11,     -- DPS of a 1-in-1 item with DpsMult 1
 		Exponent = 0.45,  -- how fast DPS grows with rarity (Chance ^ Exponent)
+		-- Global turret buff (user request 2026-12-14: "make the turrets shoot 2x faster and hit 1.5x stronger"):
+		-- every role's FireRate x FireRateMult, every shot's damage x DamageMult, so DPS x 3.
+		FireRateMult = 2,
+		DamageMult = 1.5,
 	},
 
 	-- Projectile -> role, used only when an item has no Role.

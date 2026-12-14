@@ -130,34 +130,26 @@ RP.Slot = {
 	OddsHeight = 28, OddsTextSize = 26, OddsRotation = -6, OddsFont = "Display",     OddsStroke = 2,
 	OddsOffset = -6,          -- px above the gem top (label centre)
 	NameHeight = 24, NameTextSize = 20, NameFont = "Display",    NameStroke = 1.5,
-	NameOffset = 10,          -- px below the gem bottom (clears the stand)
+	NameOffset = 6,           -- px below the gem bottom
 	TextStrokeColor = Color3.fromHex("0E1016"),
-	-- drop (replaces the old pop): the result falls Height x gem size from above in Time (easing in),
-	-- lands on the stand at ImpactScale, settles with a HopPx hop over Settle seconds
-	Drop = { Height = 0.42, Time = 0.16, FromScale = 0.85, ImpactScale = 1.12, Settle = 0.22, HopPx = 6 },
-	-- reel: Count rarer items (up to TierSpread tiers above the result, rarest last) scroll down past the
-	-- slot at Spacing x gem, easing out over RevealSeconds x TimeFrac (clamped), then the result lands.
-	-- Window: Above / Below x gem around the gem (faded edges), WinWidth x gem wide.
-	Reel = {
-		Enabled = true, Count = 7, TierSpread = 3, Spacing = 1.25,
-		TimeFrac = 0.62, MinTime = 0.45, MaxTime = 2,   -- reel seconds = RevealSeconds x TimeFrac (clamped)
-		StartGap = 0.25, LandAt = 0.82, Above = 1.3, Below = 0.45, WinWidth = 2.2, TickSound = true,
-		-- casino sounds (user request 2026-12-14): a prize-wheel tick per card (pitch creeps up as the reel slows),
-		-- a slot-machine stop on landing; Luck multipliers add a jackpot ping (higher for bigger ones), casino bells
-		-- from BellsAt and the full jackpot jingle from JackpotAt (Data.Audio ReelTick/ReelStop/LuckLand/...)
-		TickRise = 0.03, BellsAt = 5, JackpotAt = 10, LuckPitchPerDouble = 0.05, LuckMaxPitch = 1.35,
-		RimTransparency = 0.1, BodyTransparency = 0.3,  -- passing cards: translucent crystal like the gem
+	-- bloom pop (user request 2026-12-14, from the reference recording; replaces the reel): the result appears
+	-- in place at From x size, blooms past full size (Overshoot) and settles over Time while the crystal lights
+	-- up (FlashFrom) and a soft glow in its tier colour (Glow: Rings stacked discs, Rest x gem, swelling from
+	-- From to Peak, then resting at RestAlpha) blooms behind it. The landing ding (Audio ReelStop) plays.
+	Bloom = {
+		From = 0.7, Overshoot = 1.08, Time = 0.2, FlashFrom = 0.4,
+		Glow = { Rings = 6, Rest = 1.55, From = 0.8, Peak = 2.1, Alpha = 0.83, RestAlpha = 0.9, Time = 0.35 },
 	},
+	BackingDarken = 0.35,     -- the soft disc right behind the gem: the tier colour this much darker
 
 	-- the stand it lands on: a white streak (Width x gem, Thickness px) at Y (fraction of the gem) with a
 	-- tier-coloured glow pool; flashes and stretches on landing, Dust motes skid out along it
 	Stand = {
+		Enabled = false,      -- off since the bloom pop (nothing drops onto it any more)
 		Y = 0.97, Width = 2.4, Thickness = 6, Transparency = 0.05, LandStretch = 1.2, FlashTime = 0.3,
 		GlowWidth = 1.25, GlowHeight = 0.3, GlowTransparency = 0.25, Dust = 10, DustTime = 0.45,
 	},
-	-- (legacy pop numbers, unused since the drop)
-	-- pop: PopFrom -> PopOvershoot -> 1 over PopTime, then hold, linger and fade
-	PopFrom = 0.7, PopOvershoot = 1.15, PopTime = 0.2, PopUpFraction = 0.55,
+	-- after the pop: hold, linger and fade
 	Hold = 0.5,               -- seconds at full size (x RevealSeconds / GameConfig.Reveal.BaseSeconds)
 	Linger = 1.8,             -- then stays this long before fading (focus mode keeps it)
 	FadeOut = 0.25,
@@ -185,28 +177,41 @@ RP.Slot = {
 	CutsceneDim = 0.35,
 }
 
--- Luck multiplier badges (D2): pop large in the slot, burst, then slide into a row left of the slot.
+-- Luck multiplier badges (D2), as in the reference recording (user request 2026-12-14): a scalloped clover
+-- (8 round bumps around a four-leaf clover, thick dark outline, drop shadow) in the multiplier's colour, with
+-- "X2" in a light shade and a heavy dark stroke (RevealController.Clover).
+--   * The first badge of a chain bursts in: a big soft glow with faint rays and a big "X2" (Intro) shrinks for
+--     Intro.Time, then the badge snaps in. Later badges land LandScale x big where the item was and shrink to
+--     Size over LandTime. Every landing scatters little clovers across the screen (Scatter, Distance x the
+--     screen diagonal) and plays the casino payout (LuckLand pitched up per doubling, bells from BellsAt, the
+--     jackpot jingle from JackpotAt).
+--   * The newest badge sits in the slot; with the next result it moves left into the row, and the row plus
+--     the slot stay centred on screen together (Spacing centre to centre). RowMax+ badges merge the two oldest.
+--   * An item uses the chain: it blooms in beside the badges, then (UseDelay) they fly into it, it flashes and
+--     the slot slides back to the centre. A rare-pull cutscene pops them away before it zooms in.
 RP.Badges = {
-	PopSize = 112,            -- badge size when it pops in the slot (px at slot scale 1)
-	RowSize = 64,             -- size in the row
-	RowGap = 6, RowGapToSlot = 16, RowYOffset = 0,
-	RowMax = 6,               -- more badges merge the two oldest into one (their product)
-	PopTime = 0.22, PopOvershoot = 1.18,
-	PopHold = 0.32,           -- seconds big in the slot (x RevealSeconds / BaseSeconds)
-	SlideTime = 0.28, BumpScale = 1.15,
-	FlyTime = 0.26, FlyStagger = 0.05,  -- badges fly into the item that used them
+	Size = 92,                -- badge size in the row and the slot (px at slot scale 1)
+	Spacing = 104,            -- centre to centre in the row, and from the newest badge to the slot
+	RowYOffset = 0,
+	RowMax = 5,
+	LandScale = 1.45, LandTime = 0.25,
+	Intro = { Glow = 2.9, Rings = 7, GlowAlpha = 0.8, Rays = 10, TextScale = 1.35, Time = 0.17, PopFrom = 1.15, PopTime = 0.12 },
+	SlideTime = 0.2,
+	UseDelay = 0.4,           -- an item lands beside the badges, then they fly into it after this long
+	FlyTime = 0.26, FlyStagger = 0.05, RecentreTime = 0.25,
 	FlashTime = 0.35,
-	Outline = 0.06,           -- dark outline (fraction of the badge size)
-	TextSize = 34,
-	BurstCount = 12, BurstSize = 26, BurstDistance = 420, BurstTime = 0.9,
+	Outline = 0.09,           -- dark outline (extra diameter, fraction of the badge size)
+	TextSize = 44,
+	Scatter = { Count = 16, Size = 30, Distance = 0.55, Time = 1.15, Spin = 160 },
+	LuckPitchPerDouble = 0.05, LuckMaxPitch = 1.35, BellsAt = 5, JackpotAt = 10,
 	ReconcileAfter = 1.0,     -- row rebuilt from the LuckChain attribute if it stays out of step this long
 	Colors = {                -- by multiplier (last one whose At <= value); Rainbow cycles hues
-		{ At = 1, Color = Color3.fromHex("58CC6A") },   -- x2 green   (UIKit tokens)
-		{ At = 3, Color = Color3.fromHex("4DA3FF") },   -- x3 blue
-		{ At = 5, Color = Color3.fromHex("A879FF") },   -- x5 violet
-		{ At = 10, Color = Color3.fromHex("FFC53D") },  -- x10 gold
-		{ At = 25, Color = Color3.fromHex("4FD8C4") },  -- x25 teal
-		{ At = 100, Color = Color3.fromHex("EF4E4E") }, -- x100 red
+		{ At = 1, Color = Color3.fromHex("4CC23A") },    -- x2 green (reference)
+		{ At = 3, Color = Color3.fromHex("4A84DD") },    -- x3 / x4 blue (reference)
+		{ At = 5, Color = Color3.fromHex("9B5CF0") },    -- x5 violet
+		{ At = 10, Color = Color3.fromHex("F2B21B") },   -- x10 gold
+		{ At = 25, Color = Color3.fromHex("2FC4B0") },   -- x25 teal
+		{ At = 100, Color = Color3.fromHex("E8453C") },  -- x100 red
 		{ At = 1000, Color = rgb(255, 255, 255), Rainbow = true },
 	},
 }

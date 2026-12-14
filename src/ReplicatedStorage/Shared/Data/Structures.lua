@@ -226,7 +226,7 @@ return {
 	},
 	{
 		Id = "LanternPost", Name = "Lantern Post", Category = "Structure", Chance = 250, World = nil,
-		Description = "A sturdy post with a warm light for turrets to see by.",
+		Description = "A sturdy post with a warm light. Turrets in its light shoot farther and faster.",
 		Color = Color3.fromRGB(255, 210, 120),
 		Kind = "Lantern", Stats = { Health = 1200, AttractRadius = 0, Regen = 0 },
 		Footprint = Vector3.new(3, 8, 3), Shelter = false, Snap = false,

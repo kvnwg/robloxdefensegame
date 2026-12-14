@@ -31,7 +31,7 @@ Worlds.List = {
 			EnemySpeedMult = 1.6,       -- all enemy speeds x this (big map pacing)
 			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.025, -- enemy damage to Core/structures x1.025 per wave (~11x by wave 100)
-			MaxWaveSeconds = 60,        -- next wave starts anyway after this long (was 90; shorter downtime, user request 2026-12-14)
+			MaxWaveSeconds = 60,        -- spawning stops after this long (the wave still ends only when every enemy is dead) (was 90; shorter downtime, user request 2026-12-14)
 		},
 		Roster = {
 			{ EnemyId = "ThistleWalker", FirstWave = 1,  Weight = 10 },

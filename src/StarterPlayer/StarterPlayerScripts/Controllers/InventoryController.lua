@@ -236,7 +236,8 @@ function InventoryController:Start()
 				end)
 			end
 			UIKit.label(card, {
-				Text = tostring(it.Rarity) .. " · " .. tostring(it.Trap and "Trap" or it.RoleLabel or it.Category), Position = UDim2.new(0, 6, 0, 31),
+				Text = tostring(it.Rarity) .. " · " .. (it.LanternBoost and ("Lantern +" .. math.floor(it.LanternBoost * 100 + 0.5) .. "% turrets")
+					or tostring(it.Trap and "Trap" or it.RoleLabel or it.Category)), Position = UDim2.new(0, 6, 0, 31),
 				Size = UDim2.new(1, -12, 0, 16), Max = 13, TextColor3 = UIKit.Muted, Body = true,
 			})
 			local mutText, mutColor = UIKit.mutationInfo(e.Mutation)

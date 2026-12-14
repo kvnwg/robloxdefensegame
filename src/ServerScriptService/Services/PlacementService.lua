@@ -810,6 +810,74 @@ function PlacementService:Pickup(player, id)
 	notify(player, "Picked up " .. obj.Item.Name, "success")
 end
 
+-- Moves one of the player's placed things to a new spot (MOVE on the select card, user request 2026-12-14).
+-- spec is a PlaceRequest spec ({ X, Z, Rotation } or { HostId, Slot }). It keeps its health and kills, turrets
+-- mounted on a moved room move with it, and it never passes through the bag (no cap or bag-space checks).
+-- Pieces stacked on top of it have to be moved first. Returns ok, message.
+function PlacementService:Move(player, id, spec)
+	if not runActive() then return false, "No run in progress" end
+	local obj = type(id) == "string" and placed[id]
+	if not obj or obj.Dead then return false, "That's gone" end
+	if obj.Owner ~= player then return false, "You can only move your own things" end
+	if type(spec) ~= "table" then return false, "Bad request" end
+	for _, o in pairs(placed) do
+		if o.StackedOn == obj then return false, "Move the piece on top of it first" end
+	end
+	for _, c in pairs(obj.Children) do
+		if c.Owner ~= player then return false, "Someone else's turret is mounted on it" end
+	end
+	local item = obj.Item
+	local ignore = { obj.Model }
+	for _, c in pairs(obj.Children) do table.insert(ignore, c.Model) end
+
+	local result, reason, host
+	if spec.HostId ~= nil then
+		host = placed[spec.HostId]
+		if not host then return false, "That spot is gone" end
+		if host == obj or host.Owner ~= player then return false, "You can only mount on your own rooms" end
+		result, reason = PlacementRules.SlotPlacement(item, host.Model, spec.Slot, ignore)
+	else
+		local x, z, rot = tonumber(spec.X), tonumber(spec.Z), tonumber(spec.Rotation) or 0
+		if not x or not z then return false, "Bad position" end
+		local info
+		x, z, rot, info = PlacementRules.Snap(item, x, z, rot % 360, ignore)
+		result, reason = PlacementRules.GroundPlacement(item, x, z, rot % 360, ignore, info and info.BaseY, info and info.Stack)
+		if result and info then
+			result.ConnectedTo = info.HostId
+			if info.Stack then result.StackedOn = placed[info.HostId] end
+		end
+	end
+	if not result then return false, reason end
+
+	local function keep(o)
+		local e = table.clone(o.Entry)
+		e.HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil
+		return e
+	end
+	local kids = {}
+	for _, c in pairs(obj.Children) do
+		table.insert(kids, { Entry = keep(c), Item = c.Item, Slot = c.Slot, Kills = c.Kills })
+	end
+	local entry, kills = keep(obj), obj.Kills
+	self:Remove(obj, false) -- off the map, nothing to the bag (everything is placed again below)
+
+	local new = spawnPlaced(player, entry, item, result, host, host and spec.Slot or nil)
+	new.Kills = kills or 0
+	new.Model:SetAttribute("Kills", new.Kills)
+	for _, k in ipairs(kids) do
+		local r = PlacementRules.SlotPlacement(k.Item, new.Model, k.Slot)
+		if r then
+			local c = spawnPlaced(player, k.Entry, k.Item, r, new, k.Slot)
+			c.Kills = k.Kills or 0
+			c.Model:SetAttribute("Kills", c.Kills)
+		else
+			RunPlayerService:AddItem(player, k.Entry) -- (can't happen: same room, same slot) back to the bag
+		end
+	end
+	self:SyncLimits(player)
+	return true, "Moved " .. item.Name
+end
+
 local function treeValue(obj)
 	local v = tonumber(obj.Entry.SellValue) or 0
 	for _, c in pairs(obj.Children) do v += treeValue(c) end
@@ -1000,8 +1068,13 @@ function PlacementService:Init()
 		local t = os.clock()
 		if last[player] and t - last[player] < 0.25 then return false, "Slow down" end
 		last[player] = t
-		local fn = (type(spec) == "table" and spec.SwapId ~= nil) and self.Swap or self.Place
-		local ok, a, b = pcall(fn, self, player, uid, type(spec) == "table" and spec.SwapId ~= nil and spec.SwapId or spec)
+		local ok, a, b
+		if type(spec) == "table" and spec.MoveId ~= nil then
+			ok, a, b = pcall(self.Move, self, player, spec.MoveId, spec) -- MOVE (uid unused)
+		else
+			local fn = (type(spec) == "table" and spec.SwapId ~= nil) and self.Swap or self.Place
+			ok, a, b = pcall(fn, self, player, uid, type(spec) == "table" and spec.SwapId ~= nil and spec.SwapId or spec)
+		end
 		if not ok then warn("[PlacementService] " .. tostring(a)) return false, "Couldn't place that" end
 		return a, b
 	end

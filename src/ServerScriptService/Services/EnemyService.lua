@@ -415,6 +415,18 @@ function EnemyService:ClearAll()
 	end
 end
 
+-- Removes every non-boss enemy without rewards (stuck stragglers that kept a wave from ending).
+function EnemyService:ClearStragglers(): number
+	local n = 0
+	for _, s in pairs(enemies) do
+		if not (s.Model and s.Model:GetAttribute("IsBoss")) then
+			remove(s, false)
+			n += 1
+		end
+	end
+	return n
+end
+
 -- Hunting: pick the nearest living player and decide how to reach them (straight or a new path).
 local function reevaluateHunt(s)
 	s.NextRepath = os.clock() + H.RepathSeconds + rng:NextNumber(0, H.RepathJitter)
@@ -476,6 +488,8 @@ local function step(dt)
 				if now >= s.NextAttack then
 					s.NextAttack = now + 1 / s.AttackRate
 					s.TP.Damage(s.Target, s.Damage, s)
+					-- clients play the monster's attack clip when this changes (EnemyAnimController)
+					if s.Model then s.Model:SetAttribute("HitAt", workspace:GetServerTimeNow()) end
 				end
 			end
 		end

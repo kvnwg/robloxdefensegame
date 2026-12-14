@@ -1088,68 +1088,110 @@ end
 
 -- Four-lobed Luck badge with a thick dark outline, an inner gradient and "X2" text.
 -- simple = true: lobes only (burst particles). Returns holder, setColor(c) (+ lobe list when simple).
+-- Luck badge, as in the reference recording (user request 2026-12-14): a scalloped clover. Back to front:
+-- a soft drop shadow, the dark outline (the silhouette grown by Badges.Outline), the body (8 round bumps
+-- around a centre disc), a darker inner scallop band, four leaves meeting in the middle (their thin dark
+-- strokes draw the veins), a gloss, then "X2" in a light shade with a heavy dark stroke.
+-- simple = a little four-leaf clover for the scatter (no text). Returns holder, setColor(c), frames.
+-- the badge text colour: a bright, slightly lighter version of the badge colour (lime on green)
+function RevealController.BadgeText(c)
+	local h, sat, _ = c:ToHSV()
+	return Color3.fromHSV(h, math.min(sat, 0.8) * 0.85, 1)
+end
 function RevealController.Clover(parent, color, text, size, simple)
 	local BD = RP.Badges
+	local INK = UIKit.T.Color.Ink
 	local h = frame({
-		Name = "LuckBadge", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1,
+		Name = simple and "Clover" or "LuckBadge", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
 	}, parent)
-	local function lobes(par, col, grow, z)
-		local list = {}
-		local d = 0.56 + grow
-		for i = 0, 3 do
-			local a = math.rad(45 + i * 90)
-			table.insert(list, round(frame({
-				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + math.cos(a) * 0.21, 0.5 + math.sin(a) * 0.21),
-				Size = UDim2.fromScale(d, d), BackgroundColor3 = col, ZIndex = z,
-			}, par)))
-		end
-		table.insert(list, round(frame({
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62 + grow, 0.62 + grow),
+	local all, painters = {}, {}
+	local function disc(x, y, d, col, z)
+		local f = round(frame({
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(d, d),
 			BackgroundColor3 = col, ZIndex = z,
-		}, par)))
+		}, h))
+		table.insert(all, f)
+		return f
+	end
+	local function paintable(list, fn)
+		table.insert(painters, { list = list, fn = fn })
+	end
+	local o = BD.Outline or 0.09
+	if simple then
+		-- four leaves (up / right / down / left) with one shared dark outline
+		local function leaves(grow, col, z)
+			local list = {}
+			for i = 0, 3 do
+				local a = math.rad(i * 90)
+				table.insert(list, disc(0.5 + math.cos(a) * 0.2, 0.5 + math.sin(a) * 0.2, 0.5 + grow, col, z))
+			end
+			return list
+		end
+		leaves(o * 1.6, INK, 1)
+		local body = leaves(0, color, 2)
+		paintable(body, function(c) return c end)
+		local function setColor(c)
+			for _, p in ipairs(painters) do
+				for _, f in ipairs(p.list) do f.BackgroundColor3 = p.fn(c) end
+			end
+		end
+		return h, setColor, all
+	end
+	-- silhouette: 8 bumps on a ring + a centre disc, k = overall scale, grow = extra diameter
+	local function silhouette(k, grow, col, z, dy)
+		local list = {}
+		for i = 0, 7 do
+			local a = math.rad(i * 45 + 22.5)
+			table.insert(list, disc(0.5 + math.cos(a) * 0.33 * k, 0.5 + (dy or 0) + math.sin(a) * 0.33 * k, 0.32 * k + grow, col, z))
+		end
+		table.insert(list, disc(0.5, 0.5 + (dy or 0), 0.72 * k + grow, col, z))
 		return list
 	end
-	local _ = lobes
-	if simple then
-		-- burst particle: a small diamond
-		local d = frame({
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.5),
-			Rotation = 45, BackgroundColor3 = color, ZIndex = 1,
-		}, h)
-		UIKit.new("UICorner", { CornerRadius = UDim.new(0.18, 0) }, d)
-		local list = { d }
-		return h, function(c) paint(list, c) end, list
+	local shadow = silhouette(1, o, INK, 1, 0.045)
+	for _, f in ipairs(shadow) do f.BackgroundTransparency = 0.55 end
+	silhouette(1, o, INK, 2)
+	paintable(silhouette(1, 0, color, 3), function(c) return c end)
+	paintable(silhouette(0.8, 0, color, 4), function(c) return c:Lerp(BLACK, 0.3) end)
+	paintable(silhouette(0.7, 0, color, 5), function(c) return c:Lerp(BLACK, 0.08) end)
+	-- the four leaves sit on the diagonals, so their seams draw an X (as in the reference)
+	local leaves = {}
+	for i = 0, 3 do
+		local a = math.rad(i * 90 + 45)
+		local leaf = disc(0.5 + math.cos(a) * 0.15, 0.5 + math.sin(a) * 0.15, 0.33, color, 6)
+		UIKit.new("UIStroke", { Thickness = 1.5, Color = BLACK, Transparency = 0.55 }, leaf)
+		table.insert(leaves, leaf)
 	end
-	-- design reset: a dark rounded chip (UIKit Panel) with a coloured rim, a faint colour wash and "x2" in colour
-	local chip = frame({
-		Name = "Chip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.72),
-		BackgroundColor3 = UIKit.T.Color.Panel, ZIndex = 1,
-	}, h)
-	UIKit.new("UICorner", { CornerRadius = UDim.new(0.22, 0) }, chip)
-	local rim = UIKit.new("UIStroke", { Thickness = 3, Color = color, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, chip)
-	local wash = frame({
-		Name = "Wash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BackgroundTransparency = 0.82, ZIndex = 2,
-	}, chip)
-	UIKit.new("UICorner", { CornerRadius = UDim.new(0.22, 0) }, wash)
-	UIKit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 0.8) }, wash)
+	paintable(leaves, function(c) return c:Lerp(WHITE, 0.08) end)
+	local gloss = disc(0.38, 0.3, 0.3, WHITE, 7)
+	gloss.BackgroundTransparency = 0.82
+	gloss.Size = UDim2.fromScale(0.34, 0.18)
+	gloss.Rotation = -30
 	local l = UIKit.new("TextLabel", {
-		Name = "Value", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.4),
-		BackgroundTransparency = 1, Text = string.lower(text or ""), FontFace = UIKit.Fonts.Display, TextScaled = true,
-		TextColor3 = color, ZIndex = 4,
+		Name = "Value", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.66, 0.38),
+		BackgroundTransparency = 1, Text = string.upper(text or ""), FontFace = UIKit.Fonts.Display, TextScaled = true,
+		TextColor3 = color, ZIndex = 8,
 	}, h)
-	UIKit.new("UITextSizeConstraint", { MaxTextSize = BD.TextSize or 34, MinTextSize = 6 }, l)
-	local ls = UIKit.new("UIStroke", { Thickness = 1.5, Color = UIKit.T.Color.Ink, LineJoinMode = Enum.LineJoinMode.Round }, l)
+	UIKit.new("UITextSizeConstraint", { MaxTextSize = BD.TextSize or 40, MinTextSize = 6 }, l)
+	local ls = UIKit.new("UIStroke", { Thickness = 3, Color = INK, LineJoinMode = Enum.LineJoinMode.Round }, l)
 	local function setColor(c)
-		rim.Color = c
-		wash.BackgroundColor3 = c
-		l.TextColor3 = c:Lerp(WHITE, 0.15)
+		for _, p in ipairs(painters) do
+			for _, f in ipairs(p.list) do f.BackgroundColor3 = p.fn(c) end
+		end
+		l.TextColor3 = RevealController.BadgeText(c)
 	end
 	setColor(color)
-	h:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		rim.Thickness = math.clamp(h.AbsoluteSize.X / 30, 2, 4)
-		ls.Thickness = math.clamp(h.AbsoluteSize.X / 60, 1, 2)
-	end)
-	return h, setColor
+	local function strokes()
+		local px = h.AbsoluteSize.X
+		ls.Thickness = math.clamp(px / 26, 1.5, 4.5)
+		for _, leaf in ipairs(leaves) do
+			local st = leaf:FindFirstChildOfClass("UIStroke")
+			if st then st.Thickness = math.clamp(px / 70, 1, 2) end
+		end
+	end
+	h:GetPropertyChangedSignal("AbsoluteSize"):Connect(strokes)
+	strokes()
+	return h, setColor, all
 end
 
 local function hexOf(c)
@@ -1356,17 +1398,21 @@ function RevealController:Start()
 		UIKit.new("UIGradient", { Rotation = 90, Transparency = FADED_ENDS }, r)
 		rayFrames[i + 1] = r
 	end
-	-- soft dark disc behind the gem so the pale crystal reads on a bright sky (design reset)
+	-- soft disc in a deep shade of the tier colour behind the gem, so a pale crystal still reads on a bright
+	-- sky (the reference has a coloured glow there, not a dark one; painted by fillItem)
 	local backing = frame({
-		Name = "Backing", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.22, 1.22),
+		Name = "Backing", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.18, 1.18),
 		BackgroundColor3 = UIKit.T.Color.Ink, BackgroundTransparency = 0, ZIndex = 1,
 	}, floatHolder)
 	UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, backing)
 	UIKit.new("UIGradient", {
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.55, 0.55), NumberSequenceKeypoint.new(1, 1),
+			NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.6, 0.62), NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, backing)
+	local function backingColor(c)
+		backing.BackgroundColor3 = c:Lerp(BLACK, S.BackingDarken or 0.35)
+	end
 	local gem = RevealController.Gem(floatHolder, WHITE)
 	local vp = UIKit.new("ViewportFrame", {
 		Name = "Model", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
@@ -1461,6 +1507,7 @@ function RevealController:Start()
 		return true
 	end
 	local contentRainbow = false
+	local bloomPaint -- the glow behind the gem (set in the bloom section below)
 	table.insert(persistent, function(t)
 		if not content.Visible then
 			return
@@ -1474,7 +1521,10 @@ function RevealController:Start()
 			cam.CFrame = CFrame.lookAt(shown.center + dir * dist, shown.center)
 		end
 		if contentRainbow then
-			gem.SetColor(UIKit.hue(t, 0.8)) -- the odds text cycles on its own (RarityText)
+			local c = UIKit.hue(t, 0.8)
+			gem.SetColor(c) -- the odds text cycles on its own (RarityText)
+			bloomPaint(c)
+			backingColor(c)
 		end
 	end)
 
@@ -1499,6 +1549,11 @@ function RevealController:Start()
 		end
 		return nil
 	end
+	-- Luck badges to the left of the slot: the row and the slot are centred together (reference recording)
+	local groupN = 0
+	local function groupShift(s)
+		return groupN * (BD.Spacing or 100) * 0.5 * s
+	end
 	local function homeTarget()
 		local vs = workspace.CurrentCamera.ViewportSize
 		local s = slotScale()
@@ -1506,12 +1561,13 @@ function RevealController:Start()
 			return UDim2.fromScale(0.5, S.CutsceneY or 0.44), s * (S.CutsceneScale or 2.3)
 		end
 		if focusOn then
-			return UDim2.fromScale(0.5, FO.Y or 0.42), s * (FO.Scale or 2)
+			local fs = s * (FO.Scale or 2)
+			return UDim2.new(0.5, groupShift(fs), FO.Y or 0.42, 0), fs
 		end
 		local top = hudBottom() or vs.Y * (S.DefaultTopFrac or 0.11)
 		top = math.clamp(top + (S.TopGap or 8), vs.Y * (S.MinTopFrac or 0.08), vs.Y * (S.MaxTopFrac or 0.26))
 		local y = top + (S.Size * 0.5 + (S.OddsHeight or 30) * 0.7) * s
-		return UDim2.new(0.5, 0, 0, y), s
+		return UDim2.new(0.5, groupShift(s), 0, y), s
 	end
 	local function applyHome(t)
 		local pos, sc = homeTarget()
@@ -1527,263 +1583,77 @@ function RevealController:Start()
 	applyHome(0)
 
 	---------------------------------------------------------------- slot content
-	---------------------------------------------------------------- reel (user request 2026-12-13)
-	-- "roll past other items of higher rarity and land on the one it was supposed to land on": a short
-	-- vertical strip of rarer items scrolls down through the slot, slows, and the real result lands on
-	-- the stand last. Purely visual: the server already decided the result. Tuning: RP.Slot.Reel.
-	local RL = S.Reel or {}
-	local reelAbove, reelBelow = RL.Above or 1.6, RL.Below or 0.45
-	local reelTotal = 1 + reelAbove + reelBelow
-	local reelWin = frame({
-		Name = "Reel", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, -reelAbove),
-		Size = UDim2.fromScale(RL.WinWidth or 2.2, reelTotal), BackgroundTransparency = 1, ZIndex = 2, Visible = false,
-		ClipsDescendants = true,
-	}, anchor)
-	local strip = frame({ Name = "Strip", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, reelWin)
-	local reelCards = {}
-	local cardW, cardH = 1 / (RL.WinWidth or 2.2), 1 / reelTotal
-	local homeY = (reelAbove + 0.5) / reelTotal -- final card centre (the gem centre)
-	for i = 1, (RL.Count or 7) + 1 do
-		local c = frame({
-			Name = "Card" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(cardW, cardH),
-			BackgroundTransparency = 1, ZIndex = 2,
-		}, strip)
-		local _, rim = RevealController.Hexagon(c, WHITE, 1, 2)
-		local _, body = RevealController.Hexagon(c, WHITE, S.GemBody or 0.86, 3)
-		local cvp = UIKit.new("ViewportFrame", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(S.ModelSize or 0.92, S.ModelSize or 0.92), BackgroundTransparency = 1, ZIndex = 4,
-			Ambient = S.Ambient, LightColor = S.LightColor, LightDirection = Vector3.new(-0.6, -1, -0.8),
-		}, c)
-		local ccam = Instance.new("Camera")
-		ccam.FieldOfView = S.CameraFov or 30
-		ccam.Parent = cvp
-		cvp.CurrentCamera = ccam
-		-- rarity of the item rolling past: tilted "1 in N" above, tier name below (user request)
-		local odds = UIKit.new("TextLabel", {
-			Name = "Odds", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -2),
-			Size = UDim2.new(1.6, 0, 0, (S.OddsHeight or 28) * 0.8), Rotation = S.OddsRotation or -6, BackgroundTransparency = 1,
-			FontFace = fontOf("Odds"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
-		}, c)
-		UIKit.new("UITextSizeConstraint", { MaxTextSize = (S.OddsTextSize or 26) * 0.8, MinTextSize = 8 }, odds)
-		local oddsStroke = UIKit.new("UIStroke", { Thickness = S.OddsStroke or 2, Color = S.TextStrokeColor }, odds)
-		local tier = UIKit.new("TextLabel", {
-			Name = "Tier", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2),
-			Size = UDim2.new(1.6, 0, 0, (S.NameHeight or 24) * 0.75), BackgroundTransparency = 1,
-			FontFace = fontOf("Name"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
-		}, c)
-		UIKit.new("UITextSizeConstraint", { MaxTextSize = (S.NameTextSize or 20) * 0.8, MinTextSize = 7 }, tier)
-		local tierStroke = UIKit.new("UIStroke", { Thickness = S.NameStroke or 1.5, Color = S.TextStrokeColor }, tier)
-		local luckIcon = UIKit.icon(c, "Luck", {
-			Name = "LuckIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.62, 0.62), ZIndex = 5, Visible = false,
-		})
-		reelCards[i] = {
-			f = c, rim = rim, body = body, vp = cvp, cam = ccam, odds = odds, tier = tier, luck = luckIcon,
-			oddsStroke = oddsStroke, tierStroke = tierStroke,
-		}
+	---------------------------------------------------------------- bloom pop (user request 2026-12-14)
+	-- From the reference recording: no reel. Each result appears in place, small, and blooms out past full
+	-- size while a soft glow in its tier colour swells behind the gem, then rests (RP.Slot.Bloom).
+	local BL = S.Bloom or {}
+	local GL = BL.Glow or {}
+	local bloom = frame({
+		Name = "Bloom", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(GL.Rest or 1.55, GL.Rest or 1.55), BackgroundTransparency = 1, ZIndex = 0,
+	}, floatHolder)
+	local bloomScale = UIKit.new("UIScale", { Scale = 1 }, bloom)
+	local bloomDiscs = {}
+	for i = 1, GL.Rings or 6 do
+		local k = i / (GL.Rings or 6)
+		bloomDiscs[i] = round(frame({
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(k, k),
+			BackgroundColor3 = WHITE, BackgroundTransparency = 1, ZIndex = 0,
+		}, bloom))
 	end
-	-- cards fade in at the top of the window and out under the stand (alpha from the card's position)
-	local function setCardAlpha(card, a)
-		local t = 1 - a
-		for _, b in ipairs(card.rim) do
-			b.BackgroundTransparency = 1 - a * (1 - (RL.RimTransparency or 0.1))
+	bloomPaint = function(color, alpha)
+		for _, d in ipairs(bloomDiscs) do
+			d.BackgroundColor3 = color
+			if alpha then d.BackgroundTransparency = alpha end
 		end
-		for _, b in ipairs(card.body) do
-			b.BackgroundTransparency = 1 - a * (1 - (RL.BodyTransparency or 0.3))
-		end
-		card.vp.ImageTransparency = t
-		if card.luck:IsA("ImageLabel") then card.luck.ImageTransparency = t end
-		card.odds.TextTransparency, card.oddsStroke.Transparency = t, t
-		card.tier.TextTransparency, card.tierStroke.Transparency = t, t
 	end
-	local reelActive = false
-	table.insert(persistent, function()
-		if not reelActive then
-			return
+	local function bloomFade(alpha, t)
+		for _, d in ipairs(bloomDiscs) do
+			tween(d, t, { BackgroundTransparency = alpha }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		end
-		local so = strip.Position.Y.Scale
-		local fadeTop, fadeBot = reelAbove * 0.7 / reelTotal, (reelAbove + 1) / reelTotal
-		for i, card in ipairs(reelCards) do
-			if card.f.Visible then
-				local y = card.f.Position.Y.Scale + so -- centre, as a fraction of the window
-				local a
-				if y < fadeTop then
-					a = math.clamp((y - cardH * 0.2) / math.max(fadeTop - cardH * 0.2, 0.01), 0, 1)
-				elseif y > homeY + 0.01 then
-					a = math.clamp(1 - (y - homeY) / math.max(fadeBot - homeY + cardH * 0.5, 0.01), 0, 1)
-				else
-					a = 1
-				end
-				setCardAlpha(card, i == 1 and math.max(a, y >= homeY - 0.02 and 1 or a) or a)
-			end
-		end
-	end)
-	local function fillCard(card, itemId, mutationId, color, oddsN, tierId)
-		paint(card.rim, color:Lerp(WHITE, S.RimLighten or 0.55))
-		paint(card.body, color)
-		card.odds.TextColor3 = color
-		card.odds.Text = oddsN and NumberFormat.Odds(oddsN) or ""
-		card.tier.TextColor3 = color
-		card.luck.Visible = false
-		card.tier.Text = tierId and string.upper(tierStyle(tierId) and tierStyle(tierId).Name or tierId) or ""
-		-- each tier's own colour ramp (and its shine / drift / rainbow) on the cards rolling past
-		RarityText.Apply(card.odds, tierId)
-		RarityText.Apply(card.tier, tierId)
-		for _, m in ipairs(card.vp:GetChildren()) do
-			if m:IsA("Model") then
-				m:Destroy()
-			end
-		end
-		local t = itemId and template(itemId, mutationId)
-		if not t then
-			return
-		end
-		local m = t:Clone()
-		local cf, size = m:GetBoundingBox()
-		m.Parent = card.vp
-		local radius = math.max(size.Magnitude * 0.5, 0.5)
-		local yaw, pitch = math.rad(S.CameraYaw or 28), math.rad(S.CameraPitch or 18)
-		local dist = radius / math.tan(math.rad(card.cam.FieldOfView / 2)) * (S.CameraPad or 1.05)
-		local dir = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch))
-		card.cam.CFrame = CFrame.lookAt(cf.Position + dir * dist, cf.Position)
 	end
-	-- rarer items to scroll past: a few tiers above the result, rarest last (the near miss)
-	local function teasers(result, n)
-		local chance = tonumber(result.Chance) or 2
-		local order = tierOrder(tostring(result.Rarity or "Common"))
-		local near, any = {}, {}
-		for _, it in ipairs(ItemCatalog.All) do
-			if it.World == nil and (it.Category == "Turret" or it.Category == "Structure") and (it.Chance or 0) > chance then
-				table.insert(any, it)
-				local o = tierOrder(tostring(it.Rarity or "Common"))
-				if o > order and o <= order + (RL.TierSpread or 3) then
-					table.insert(near, it)
-				end
-			end
-		end
-		local src = #near >= n and near or (#any > 0 and any or ItemCatalog.All)
-		local picked, used = {}, {}
-		for _ = 1, n do
-			local it
-			for _ = 1, 8 do
-				it = src[math.random(1, #src)]
-				if not used[it.Id] then
-					break
-				end
-			end
-			used[it.Id] = true
-			table.insert(picked, it)
-		end
-		table.sort(picked, function(a, b) return (a.Chance or 0) < (b.Chance or 0) end)
-		return picked -- picked[n] is the rarest: it passes right before the result lands
-	end
-	local reelResult -- the result the next pop() reels to (set by fillItem)
-
 	local popToken, hideToken = 0, 0
-	local gemColor = WHITE -- tier colour of the shown result (stand glow, landing dust)
+	local gemColor = WHITE -- tier colour of the shown result (bloom glow, stand)
 	local function pop(instant)
 		popToken += 1
 		local my = popToken
 		hideToken += 1
 		content.Visible = true
+		content.Position = UDim2.fromOffset(0, 0)
+		stand.Visible = ST.Enabled ~= false
+		bloomPaint(gemColor or WHITE)
 		if instant then
 			popScale.Scale = 1
-			content.Position = UDim2.fromOffset(0, 0)
-			stand.Visible = true
+			bloomScale.Scale = 1
+			bloomPaint(gemColor or WHITE, GL.RestAlpha or 0.9)
 			return
 		end
-		-- reel: rarer items scroll down past the slot, the strip slows, the result lands on the stand
-		local D = S.Drop or {}
-		stand.Visible = true
-		content.Position = UDim2.fromOffset(0, 0)
-		local function land()
-			if my ~= popToken then
-				return
+		local t = BL.Time or 0.2
+		popScale.Scale = BL.From or 0.7
+		tween(popScale, t * 0.6, { Scale = BL.Overshoot or 1.08 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(t * 0.6, function()
+			if my == popToken then
+				tween(popScale, t * 0.4, { Scale = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			end
-			-- casino landing: the reel stops with a ding; a Luck multiplier pays out with a jackpot ping (pitched up
-			-- for bigger ones), bells and, for the biggest, the full jackpot jingle (RP.Slot.Reel tuning)
-			if reelWin.Visible and reelResult then
-				AudioController.Play("ReelStop")
-				local v = tonumber(reelResult.Multiplier)
-				if v then
-					local up = math.min(1 + (RL.LuckPitchPerDouble or 0.05) * math.log(math.max(v, 1), 2), RL.LuckMaxPitch or 1.35)
-					AudioController.Play("LuckLand", { Speed = up })
-					if v >= (RL.BellsAt or 5) then AudioController.Play("LuckBells") end
-					if v >= (RL.JackpotAt or 10) then AudioController.Play("LuckJackpot") end
-				end
-			end
-			reelWin.Visible = false
-			content.Visible = true
-			standLand(gemColor or WHITE)
-			popScale.Scale = D.ImpactScale or 1.12
-			tween(popScale, D.Settle or 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			local hop = D.HopPx or 6
-			tween(content, (D.Settle or 0.22) * 0.45, { Position = UDim2.fromOffset(0, -hop) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			task.delay((D.Settle or 0.22) * 0.45, function()
-				if my == popToken then
-					tween(content, (D.Settle or 0.22) * 0.55, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-				end
-			end)
-		end
-		local result = reelResult
-		if not result or RL.Enabled == false then
-			land()
-			return
-		end
-		local n = RL.Count or 7
-		local list = teasers(result, n)
-		local spacing = (RL.Spacing or 1.25) / reelTotal
-		local luck = math.max(tonumber(result.LuckUsed) or tonumber(player:GetAttribute("Luck")) or 1, 1)
-		-- the result (card 1) sits on top; the cards under it pass the stand first
-		fillCard(reelCards[1], result.ItemId, result.Mutation, gemColor or WHITE, nil, nil)
-		if result.LuckLabel then
-			-- a Luck multiplier rolls in like an item: its card carries the "xN LUCK" text
-			reelCards[1].odds.Text = result.LuckLabel
-			reelCards[1].odds.TextColor3 = WHITE
-			reelCards[1].luck.Visible = true
-		end
-		reelCards[1].f.Position = UDim2.fromScale(0.5, homeY)
-		for k = 1, #reelCards - 1 do
-			local card = reelCards[k + 1]
-			local it = list[n + 1 - k] -- k = 1 (right under the result) is the rarest: the near miss
-			card.f.Visible = it ~= nil
-			if it then
-				local tid = tostring(it.Rarity or "Common")
-				fillCard(card, it.Id, nil, UIKit.tierColor(tid), (it.Chance or 2) / luck, tid)
-				card.f.Position = UDim2.fromScale(0.5, homeY + k * spacing)
-			end
-		end
-		for _, card in ipairs(reelCards) do
-			setCardAlpha(card, 0)
-		end
-		content.Visible = false
-		reelWin.Visible = true
-		reelActive = true
-		local travel = (n + 1) * spacing + (RL.StartGap or 0.25) / reelTotal
-		strip.Position = UDim2.fromScale(0, -travel)
-		-- reel length follows the roll speed (Roll Speed upgrades / Quick Roll make it faster)
-		local dur = math.clamp(revealSeconds() * (RL.TimeFrac or 0.62), RL.MinTime or 0.45, RL.MaxTime or 2)
-		tween(strip, dur, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
-		-- a tick as each card crosses the stand (Quart out: progress p = 1 - (1 - t)^4)
-		for k = n, 1, -1 do
-			local p = ((n + 1 - k) * spacing + (RL.StartGap or 0.25) / reelTotal) / travel
-			local tt = 1 - (1 - math.clamp(p, 0, 0.999)) ^ (1 / 3)
-			task.delay(dur * tt, function()
-				if my == popToken and RL.TickSound ~= false then
-					AudioController.Play("ReelTick", { Speed = 1 + (RL.TickRise or 0.03) * (n - k) })
-				end
-			end)
-		end
-		-- land once the strip is visually home (the cubic tail is only a pixel or two of motion)
-		task.delay(dur * (RL.LandAt or 0.82), function()
-			if my ~= popToken then
-				return
-			end
-			strip.Position = UDim2.fromScale(0, 0)
-			reelActive = false
-			land()
 		end)
+		-- the glow swells past the gem and settles softer
+		local rest = GL.Rest or 1.55
+		bloomScale.Scale = (GL.From or 0.8) / rest
+		bloomPaint(gemColor or WHITE, GL.Alpha or 0.83)
+		tween(bloomScale, t * 0.7, { Scale = (GL.Peak or 2.1) / rest }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(t * 0.7, function()
+			if my == popToken then
+				tween(bloomScale, GL.Time or 0.35, { Scale = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+				bloomFade(GL.RestAlpha or 0.9, GL.Time or 0.35)
+			end
+		end)
+		-- the crystal lights up as it opens
+		flashGroup.GroupTransparency = BL.FlashFrom or 0.4
+		tween(flashGroup, t * 1.4, { GroupTransparency = 1 })
+		AudioController.Play("ReelStop") -- the landing ding (casino sounds)
+		if ST.Enabled ~= false then
+			standLand(gemColor or WHITE)
+		end
 	end
 	local function clearFx()
 		for _, c in ipairs(fx:GetChildren()) do
@@ -1808,7 +1678,6 @@ function RevealController:Start()
 			if my == hideToken then
 				content.Visible = false
 				stand.Visible = false
-				reelWin.Visible = false
 				clearFx()
 			end
 		end)
@@ -1839,7 +1708,7 @@ function RevealController:Start()
 		gem.SetColor(color)
 		gemColor = color
 		standColor(color)
-		reelResult = result
+		backingColor(color)
 		oddsLabel.Text = NumberFormat.Odds(result.EffectiveOdds or result.Chance or 1)
 		RarityText.Apply(oddsLabel, tierId, { Full = true })
 		nameLabel.Text = RevealController.RichName(result.Name, result.Mutation)
@@ -1917,7 +1786,8 @@ function RevealController:Start()
 	local pendingBadge = nil
 	local chainSteps = 0
 	local lastResultAt = 0
-	local rowScale = (BD.RowSize or 58) / (BD.PopSize or 112)
+	local drawScale = BD.LandScale or 1.45                     -- badges are drawn at their biggest size...
+	local rowScale = 1 / drawScale                              -- ...and shown at this scale in the row and the slot
 
 	local function badgeStyle(v)
 		local pick = BD.Colors[1]
@@ -1930,7 +1800,7 @@ function RevealController:Start()
 	end
 	local function makeBadge(v)
 		local st = badgeStyle(v)
-		local h, setColor = RevealController.Clover(anchor, st.Color, "X" .. NumberFormat.Short(v), BD.PopSize or 112)
+		local h, setColor = RevealController.Clover(anchor, st.Color, "X" .. NumberFormat.Short(v), (BD.Size or 92) * drawScale)
 		h.ZIndex = 4
 		local sc = UIKit.new("UIScale", { Scale = 0 }, h)
 		return { frame = h, value = v, scale = sc, setColor = setColor, rainbow = st.Rainbow == true }
@@ -1945,28 +1815,33 @@ function RevealController:Start()
 			pendingBadge.setColor(Color3.fromHSV((t * 0.5) % 1, 0.6, 1))
 		end
 	end)
+	-- badge i of n (oldest first): the newest sits one Spacing left of the slot
 	local function rowPos(i, n)
-		local spacing = ((BD.RowSize or 58) + (BD.RowGap or 6))
-		local x = -(BD.RowGapToSlot or 16) - (n - i) * spacing - (BD.RowSize or 58) / 2
-		return UDim2.new(0, x, 0.5, BD.RowYOffset or 0)
+		return UDim2.new(0.5, -(n - i + 1) * (BD.Spacing or 100), 0.5, BD.RowYOffset or 0)
 	end
 	local function rowProduct()
 		local p = 1
 		for _, b in ipairs(row) do
 			p *= b.value
 		end
+		if pendingBadge then
+			p *= pendingBadge.value
+		end
 		return math.min(p, RollMultipliers.MaxChainMultiplier or math.huge)
 	end
-	local function layoutRow(t, bumpAll)
+	local function setGroup(n, t)
+		groupN = n
+		if not zoomed then
+			applyHome(t or 0)
+		end
+	end
+	local function layoutRow(t)
 		local n = #row
 		for i, b in ipairs(row) do
 			local pos = rowPos(i, n)
 			if t and t > 0 then
-				tween(b.frame, t, { Position = pos }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-				if bumpAll and b.scale.Scale > 0 then
-					b.scale.Scale = rowScale * (BD.BumpScale or 1.15)
-				end
-				tween(b.scale, t, { Scale = rowScale }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				tween(b.frame, t, { Position = pos }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+				tween(b.scale, t, { Scale = rowScale }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 			else
 				b.frame.Position = pos
 				b.scale.Scale = rowScale
@@ -1974,7 +1849,7 @@ function RevealController:Start()
 		end
 	end
 	local function mergeRow()
-		while #row > (BD.RowMax or 6) do
+		while #row > (BD.RowMax or 5) do
 			local a, b = table.remove(row, 1), table.remove(row, 1)
 			local merged = makeBadge(math.min(a.value * b.value, RollMultipliers.MaxChainMultiplier or math.huge))
 			merged.frame.Position = a.frame.Position
@@ -1992,50 +1867,114 @@ function RevealController:Start()
 			AudioController.SetMusicPitch(1, C.PitchBackSeconds or 1.2)
 		end
 	end
+	-- a badge joins the row; the row and the slot slide to stay centred
 	local function slideIn(b, t)
 		if pendingBadge == b then
 			pendingBadge = nil
 		end
 		table.insert(row, b)
 		mergeRow()
-		layoutRow(t, true)
+		layoutRow(t)
+		setGroup(#row, t)
 	end
 	local function finishPending()
 		if pendingBadge then
-			slideIn(pendingBadge, 0.12)
+			slideIn(pendingBadge, BD.SlideTime or 0.2)
 		end
 	end
-	local function badgeBurst(color, rainbow)
+	-- little clovers scatter across the whole screen from the slot (reference recording)
+	local function scatter(color, rainbow)
+		local SC = BD.Scatter or {}
 		local abs = anchor.AbsolutePosition + anchor.AbsoluteSize / 2
 		local vs = workspace.CurrentCamera.ViewportSize
 		local k = math.clamp(math.min(vs.X / 1100, vs.Y / 620), 0.6, 1.3)
-		for _ = 1, BD.BurstCount or 12 do
-			local size = (BD.BurstSize or 26) * rng:NextNumber(0.55, 1.15) * k
-			local c = rainbow and Color3.fromHSV(rng:NextNumber(), 0.6, 1) or color:Lerp(WHITE, rng:NextNumber(0, 0.25))
-			local h, _, lobeList = RevealController.Clover(burstLayer, c, nil, size, true)
+		local count = SC.Count or 16
+		for i = 1, count do
+			local size = (SC.Size or 30) * rng:NextNumber(0.7, 1.25) * k
+			local c = rainbow and Color3.fromHSV(rng:NextNumber(), 0.6, 1) or color:Lerp(WHITE, rng:NextNumber(0, 0.15))
+			local h, _, parts = RevealController.Clover(burstLayer, c, nil, size, true)
 			h.Position = UDim2.fromOffset(abs.X, abs.Y)
-			h.Rotation = rng:NextInteger(0, 90)
-			local ang = rng:NextNumber(0, math.pi * 2)
-			local dist = (BD.BurstDistance or 420) * rng:NextNumber(0.35, 1) * k
-			local dur = (BD.BurstTime or 0.9) * rng:NextNumber(0.75, 1.2)
+			h.Rotation = rng:NextInteger(-40, 40)
+			local sc = UIKit.new("UIScale", { Scale = 0.3 }, h)
+			local ang = (i / count) * math.pi * 2 + rng:NextNumber(-0.35, 0.35)
+			local dist = (SC.Distance or 0.55) * vs.Magnitude * rng:NextNumber(0.45, 1)
+			local dur = (SC.Time or 1.15) * rng:NextNumber(0.8, 1.15)
+			tween(sc, 0.18, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			tween(h, dur, {
-				Position = UDim2.fromOffset(abs.X + math.cos(ang) * dist, abs.Y + math.sin(ang) * dist * 0.75),
-				Rotation = h.Rotation + rng:NextNumber(-200, 200),
-			}, Enum.EasingStyle.Quart)
-			for _, l in ipairs(lobeList) do
-				tween(l, dur * 0.4, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, dur * 0.6)
+				Position = UDim2.fromOffset(abs.X + math.cos(ang) * dist, abs.Y + math.sin(ang) * dist * 0.8 + dist * 0.15),
+				Rotation = h.Rotation + rng:NextNumber(-(SC.Spin or 160), SC.Spin or 160),
+			}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+			for _, f in ipairs(parts) do
+				tween(f, dur * 0.35, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, dur * 0.65)
 			end
 			destroyLater(h, dur + 0.05)
 		end
 	end
-	-- A multiplier landed: big badge in the slot + burst, then it slides into the row.
+	-- the first badge of a chain bursts in: a big soft glow with a big "X2" that shrinks, then the badge snaps in
+	local function intro(b, st, v)
+		local I = BD.Intro or {}
+		local size = BD.Size or 92
+		local glow = frame({
+			Name = "LuckGlow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(size * (I.Glow or 2.9), size * (I.Glow or 2.9)), BackgroundTransparency = 1, ZIndex = 3,
+		}, anchor)
+		local gs = UIKit.new("UIScale", { Scale = 0.55 }, glow)
+		local rings = I.Rings or 7
+		local discs = {}
+		for i = 1, rings do
+			local k = i / rings
+			discs[i] = round(frame({
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(k, k),
+				BackgroundColor3 = st.Color, BackgroundTransparency = I.GlowAlpha or 0.8, ZIndex = 3,
+			}, glow))
+		end
+		for r = 0, (I.Rays or 10) - 1 do
+			local ray = frame({
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 4, 0.92, 0),
+				Rotation = r * 180 / (I.Rays or 10), BackgroundColor3 = st.Color:Lerp(WHITE, 0.6), BackgroundTransparency = 0.55, ZIndex = 3,
+			}, glow)
+			UIKit.new("UIGradient", { Rotation = 90, Transparency = FADED_ENDS }, ray)
+			table.insert(discs, ray)
+		end
+		local txt = UIKit.new("TextLabel", {
+			Name = "LuckText", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(size * 1.1, size * 0.62), BackgroundTransparency = 1, Text = "X" .. NumberFormat.Short(v),
+			FontFace = UIKit.Fonts.Display, TextScaled = true, TextColor3 = RevealController.BadgeText(st.Color), ZIndex = 9,
+		}, anchor)
+		UIKit.new("UIStroke", { Thickness = 4, Color = UIKit.T.Color.Ink, LineJoinMode = Enum.LineJoinMode.Round }, txt)
+		local ts = UIKit.new("UIScale", { Scale = (I.TextScale or 1.35) * 1.1 }, txt)
+		local t = I.Time or 0.17
+		tween(gs, 0.08, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tween(ts, t, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(t, function()
+			txt:Destroy()
+			for _, d in ipairs(discs) do
+				tween(d, 0.2, { BackgroundTransparency = 1 })
+			end
+			tween(gs, 0.2, { Scale = 0.7 })
+			destroyLater(glow, 0.22)
+			if b.frame.Parent then
+				b.scale.Scale = rowScale * (I.PopFrom or 1.15)
+				tween(b.scale, I.PopTime or 0.12, { Scale = rowScale }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			end
+		end)
+	end
+	-- A multiplier landed. The previous badge moves into the row; this one takes the slot: the first of a
+	-- chain bursts in (intro), later ones land LandScale x big and shrink to size. Clovers scatter.
 	local function pushBadge(v, big)
+		local first = #row == 0 and pendingBadge == nil
 		finishPending()
 		chainSteps += 1
 		local C = RP.Chain
 		AudioController.Play("ChainStep", { Speed = math.min(1 + (C.StepSoundSpeed or 0.08) * (chainSteps - 1), 1.8) })
+		-- casino payout: a jackpot ping (higher for bigger multipliers), bells, the jackpot jingle
+		local up = math.min(1 + (BD.LuckPitchPerDouble or 0.05) * math.log(math.max(v, 1), 2), BD.LuckMaxPitch or 1.35)
+		AudioController.Play("LuckLand", { Speed = up })
+		if v >= (BD.BellsAt or 5) then AudioController.Play("LuckBells") end
+		if v >= (BD.JackpotAt or 10) then AudioController.Play("LuckJackpot") end
 		setPitch()
 		local b = makeBadge(v)
+		local st = badgeStyle(v)
 		if not big then
 			b.frame.Position = rowPos(#row + 1, #row + 1)
 			slideIn(b, 0.25)
@@ -2043,52 +1982,72 @@ function RevealController:Start()
 		end
 		pendingBadge = b
 		b.frame.Position = UDim2.fromScale(0.5, 0.5)
-		local pt = BD.PopTime or 0.22
-		tween(b.scale, pt * 0.6, { Scale = BD.PopOvershoot or 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		task.delay(pt * 0.6, function()
-			if pendingBadge == b then
-				tween(b.scale, pt * 0.4, { Scale = 1 })
-			end
-		end)
-		local st = badgeStyle(v)
-		badgeBurst(st.Color, st.Rainbow == true)
-		task.delay(pt + (BD.PopHold or 0.32) * speedK(), function()
-			if pendingBadge == b then
-				slideIn(b, BD.SlideTime or 0.28)
-			end
-		end)
+		if first then
+			b.scale.Scale = 0
+			intro(b, st, v)
+		else
+			b.scale.Scale = 1 -- drawn at LandScale: lands big...
+			tween(b.scale, BD.LandTime or 0.25, { Scale = rowScale }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out) -- ...and shrinks
+		end
+		scatter(st.Color, st.Rainbow == true)
 	end
-	-- An item used the chain: the badges fly into it, it flashes, the row clears.
-	local function consumeRow()
-		finishPending()
-		if chainSteps > 0 or #row > 0 then
+	-- An item used the chain. As in the reference, the badge in the slot first moves left into the row and the
+	-- item blooms in beside it; after UseDelay the badges fly into the item, it flashes and the slot slides back
+	-- to the centre. quick = they just pop away in place (a rare-pull cutscene is about to zoom the slot).
+	local function consumeRow(quick)
+		if chainSteps > 0 or #row > 0 or pendingBadge then
 			chainSteps = 0
 			setPitch()
 		end
-		if #row == 0 then
-			return false
+		if quick then
+			if pendingBadge then
+				table.insert(row, pendingBadge)
+				pendingBadge = nil
+			end
+		else
+			finishPending()
 		end
 		local list = row
 		row = {}
-		local n = #list
-		for i = n, 1, -1 do
-			local b = list[i]
-			local delay = (n - i) * (BD.FlyStagger or 0.05)
-			task.delay(delay, function()
-				tween(b.frame, BD.FlyTime or 0.26, { Position = UDim2.fromScale(0.5, 0.5) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-				tween(b.scale, BD.FlyTime or 0.26, { Scale = rowScale * 0.25 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			end)
-			destroyLater(b.frame, delay + (BD.FlyTime or 0.26) + 0.03)
+		if #list == 0 then
+			if groupN ~= 0 and not pendingBadge then setGroup(0, BD.RecentreTime or 0.25) end
+			return false
 		end
-		task.delay((n - 1) * (BD.FlyStagger or 0.05) + (BD.FlyTime or 0.26), function()
-			flashGem()
-			AudioController.Play("ChainShatter")
+		if quick then
+			for _, b in ipairs(list) do
+				tween(b.scale, 0.15, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+				destroyLater(b.frame, 0.17)
+			end
+			setGroup(0, 0)
+			return true
+		end
+		local n = #list
+		task.delay(BD.UseDelay or 0.4, function()
+			for i = n, 1, -1 do
+				local b = list[i]
+				local delay = (n - i) * (BD.FlyStagger or 0.05)
+				task.delay(delay, function()
+					tween(b.frame, BD.FlyTime or 0.26, { Position = UDim2.fromScale(0.5, 0.5) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+					tween(b.scale, BD.FlyTime or 0.26, { Scale = rowScale * 0.25 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				end)
+				destroyLater(b.frame, delay + (BD.FlyTime or 0.26) + 0.03)
+			end
+			task.delay((n - 1) * (BD.FlyStagger or 0.05) + (BD.FlyTime or 0.26), function()
+				flashGem()
+				AudioController.Play("ChainShatter")
+				if #row == 0 and not pendingBadge then
+					setGroup(0, BD.RecentreTime or 0.25)
+				end
+			end)
 		end)
 		return true
 	end
 	-- Rebuild the row from the LuckChain attribute (respawn, rejoin, missed events).
 	local function rebuildRow(chain)
-		pendingBadge = nil
+		if pendingBadge then
+			pendingBadge.frame:Destroy()
+			pendingBadge = nil
+		end
 		for _, b in ipairs(row) do
 			b.frame:Destroy()
 		end
@@ -2112,6 +2071,7 @@ function RevealController:Start()
 		end
 		mergeRow()
 		layoutRow(0)
+		setGroup(#row, 0)
 		chainSteps = #row
 		setPitch()
 	end
@@ -2189,6 +2149,7 @@ function RevealController:Start()
 		end
 
 		hideContent(0)
+		consumeRow(true) -- the chain is used by this pull: the badges pop away before the zoom
 		zoomed = true
 		applyHome(S.ZoomTime or 0.35)
 
@@ -2338,44 +2299,17 @@ function RevealController:Start()
 		scheduleHide((S.Hold or 0.5) * speedK() + (S.Linger or 1.8))
 	end
 
-	-- Luck multipliers roll into the slot like items (user request 2026-12-13): the reel lands on a
-	-- Luck card in the multiplier's colour, then the badge joins the row beside the slot.
+	-- Luck multipliers (D2), as in the reference recording: the item makes way and the badge takes the slot.
 	local function showMultiplier(result)
 		lastResultAt = os.clock()
 		local v = result.Multiplier or 2
 		if protected() then
-			pushBadge(v, false)
+			pushBadge(v, false) -- a big reveal is showing: straight into the row
 			return
 		end
 		begin(revealSeconds(), 1)
-		local def
-		for _, m in ipairs(RollMultipliers.List) do
-			if m.Multiplier == v then def = m break end
-		end
-		local color = def and def.Color or UIKit.Green
-		contentRainbow = false
-		gem.SetColor(color)
-		gemColor = color
-		standColor(color)
-		local label = "x" .. NumberFormat.Short(v) .. " LUCK"
-		reelResult = { LuckLabel = label, Chance = def and def.Chance or 2, Rarity = "Common", Multiplier = v }
-		RarityText.Apply(oddsLabel, nil)
-		oddsLabel.TextColor3 = color
-		oddsLabel.Text = def and NumberFormat.Odds(def.Chance) or ""
-		nameLabel.Text = label
-		tierLine.Visible = false
-		vp.Visible = false
-		bigIcon.Visible = true
-		if bigIcon:IsA("ImageLabel") then
-			bigIcon.Image = UIKit.iconImage("Luck")
-		end
-		pop(false)
-		local RL = S.Reel or {}
-		local landAfter = math.clamp(revealSeconds() * (RL.TimeFrac or 0.62), RL.MinTime or 0.45, RL.MaxTime or 2) * (RL.LandAt or 0.82)
-		task.delay(landAfter + 0.35 * speedK(), function()
-			pushBadge(v, false)
-		end)
-		scheduleHide((S.Hold or 0.5) * speedK() + (S.Linger or 1.8))
+		hideContent(0)
+		pushBadge(v, true)
 	end
 
 	rollResult.OnClientEvent:Connect(function(result)
@@ -2447,7 +2381,7 @@ function RevealController:Start()
 		end
 		-- the badge row follows the server chain (after a respawn / rejoin / missed event)
 		local want = tonumber(player:GetAttribute("LuckChain")) or 1
-		if pendingBadge or os.clock() - lastResultAt < (BD.ReconcileAfter or 1) then
+		if os.clock() - lastResultAt < (BD.ReconcileAfter or 1) then
 			mismatchSince = nil
 		elseif math.abs(want - rowProduct()) > 0.5 then
 			mismatchSince = mismatchSince or os.clock()

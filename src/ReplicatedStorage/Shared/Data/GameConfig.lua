@@ -47,7 +47,13 @@ return {
 		WavesToClear = 100,
 		CheckpointEvery = 25, -- solo only
 		BaseInventorySlots = 30,
-		FirstWaveDelay = 40,          -- seconds before wave 1
+		FirstWaveDelay = 40,          -- seconds before wave 1 when AUTO WAVE is on (otherwise: press START WAVE)
+		-- Wave flow (user request 2026-12-14): a wave ends only when every enemy is dead; then everyone presses
+		-- START WAVE (co-op: all players, READY n/m) unless they tick AUTO WAVE (profile Settings.AutoWaveOn), which
+		-- starts the next wave after the world's BreakSeconds. A wave whose last enemies stop dying for
+		-- StuckSeconds after spawning ended loses its non-boss stragglers (no rewards).
+		AutoWaveDefault = false,
+		StuckSeconds = 90,
 		AutoStartOutsideStudio = false, -- until the lobby exists (Phase 8), live servers start a run on first join
 	},
 
@@ -95,7 +101,7 @@ return {
 
 	-- Reveal size by effective odds (N / Luck).
 	Reveal = {
-		BaseSeconds = 2.4,     -- roll + reveal time at Roll Speed level 0 (also the min time between rolls); the reel uses ~60%
+		BaseSeconds = 1.2,     -- roll + reveal time at Roll Speed level 0 (also the min time between rolls); back to 1.2 since the bloom pop replaced the reel
 		SkipOptions = { 0, 1e2, 1e3, 1e6 }, -- choices for "skip animations below 1 in X"
 		GlowAt = 1e3,
 		CutsceneAt = 1e6,     -- plus server announcement
@@ -201,6 +207,15 @@ return {
 		ChainRange = 18,          -- lightning jump distance
 		ChainFalloff = 0.7,       -- damage multiplier per jump
 		MineTriggerFraction = 0.5, -- mine goes off when an enemy is within BlastRadius x this
+	},
+
+	-- Lanterns are support pieces (user question 2026-12-14 "what does it even do"): every turret within a
+	-- lantern's LightRadius gets +Boost range and +Boost fire rate. Rarer lanterns boost more; only the best
+	-- lantern on a turret counts (no stacking). In the Haunted Forest the light also lifts the Darkness.
+	Lantern = {
+		Boost = { Common = 0.08, Uncommon = 0.10, Rare = 0.12, Epic = 0.15, Legendary = 0.18,
+			Mythic = 0.22, Divine = 0.26, Celestial = 0.30, Cosmic = 0.35, Infinite = 0.40 },
+		RefreshSeconds = 0.5,  -- how often turrets look for the lanterns around them
 	},
 
 	-- Player combat (Phase 5)

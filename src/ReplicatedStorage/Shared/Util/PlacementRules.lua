@@ -60,11 +60,22 @@ end
 -- True if the box overlaps another placed thing, a gate or the co-op shop. Placed things block only
 -- with their hitbox (footprint): decorations that stick out (ledges, braces, steps) never block, so
 -- connected structures can sit flush (their hidden seams: PlacementService refreshSeams).
+-- ignore: an Instance, or a list of Instances (e.g. a thing being moved and what's mounted on it).
+local function ignored(p, ignore)
+	if not ignore then return false end
+	if typeof(ignore) == "Instance" then return p:IsDescendantOf(ignore) end
+	for _, i in ipairs(ignore) do
+		if p:IsDescendantOf(i) then return true end
+	end
+	return false
+end
+PlacementRules.Ignored = ignored
+
 function PlacementRules.Overlaps(cf: CFrame, size: Vector3, ignore): boolean
 	local parts = workspace:GetPartBoundsInBox(cf, size - Vector3.new(0.3, 0.3, 0.3), overlapParams())
 	local placedFolder = workspace:FindFirstChild("Placed")
 	for _, p in ipairs(parts) do
-		if not (ignore and p:IsDescendantOf(ignore)) then
+		if not ignored(p, ignore) then
 			if not (placedFolder and p:IsDescendantOf(placedFolder)) then return true end
 			local m = p.Parent
 			if m and m:IsA("Model") and m.PrimaryPart == p then return true end
@@ -114,7 +125,8 @@ function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number,
 end
 
 -- Slot attachment on a placed room/platform; slot type from the name (Slot_Roof_1 / Slot_Wall_2).
-function PlacementRules.SlotPlacement(item, host, slotName: string)
+-- ignore (optional): more things to leave out of the overlap check (a turret being moved).
+function PlacementRules.SlotPlacement(item, host, slotName: string, ignore)
 	if item.Category ~= "Turret" then return nil, "Only turrets go in slots" end
 	if typeof(host) ~= "Instance" or type(slotName) ~= "string" then return nil, "No slot there" end
 	local hb = host.PrimaryPart
@@ -125,7 +137,10 @@ function PlacementRules.SlotPlacement(item, host, slotName: string)
 	if host:GetAttribute("Used_" .. slotName) then return nil, "That slot is taken" end
 	local size = ItemModels.Size(item)
 	local cf = a.WorldCFrame * CFrame.new(0, size.Y / 2, 0)
-	if PlacementRules.Overlaps(cf, size, host) then
+	local skip = { host }
+	if typeof(ignore) == "Instance" then table.insert(skip, ignore)
+	elseif type(ignore) == "table" then for _, i in ipairs(ignore) do table.insert(skip, i) end end
+	if PlacementRules.Overlaps(cf, size, skip) then
 		return nil, "A connected structure blocks that slot"
 	end
 	return { CFrame = cf, Size = size, FoundationHeight = 0 }
@@ -150,7 +165,7 @@ local function slide(c: number, L: number, n: number): number
 end
 
 -- Number of connectable placed structures whose footprint touches the box (contacts).
-local function contacts(cf: CFrame, size: Vector3): number
+local function contacts(cf: CFrame, size: Vector3, ignore): number
 	local placed = workspace:FindFirstChild("Placed")
 	local op = OverlapParams.new()
 	op.FilterType = Enum.RaycastFilterType.Include
@@ -158,7 +173,7 @@ local function contacts(cf: CFrame, size: Vector3): number
 	local n, seen = 0, {}
 	for _, p in ipairs(workspace:GetPartBoundsInBox(cf, size + Vector3.new(0.4, -0.4, 0.4), op)) do
 		local m = p.Parent
-		if m and not seen[m] and m:IsA("Model") and m.PrimaryPart == p and C.Kinds[m:GetAttribute("Kind")] then
+		if m and not seen[m] and m:IsA("Model") and m.PrimaryPart == p and C.Kinds[m:GetAttribute("Kind")] and not ignored(p, ignore) then
 			seen[m] = true
 			n += 1
 		end
@@ -166,14 +181,15 @@ local function contacts(cf: CFrame, size: Vector3): number
 	return n
 end
 
-function PlacementRules.Snap(item, x: number, z: number, rot: number)
+-- ignore (optional): an Instance or list of Instances that are not snap hosts (a structure being moved).
+function PlacementRules.Snap(item, x: number, z: number, rot: number, ignore)
 	local placed = workspace:FindFirstChild("Placed")
 	if not placed or not PlacementRules.Connects(item) then return x, z, rot, nil end
 	local size = ItemModels.Size(item)
 	local cands = {}
 	for _, m in ipairs(placed:GetChildren()) do
 		local hb = m:IsA("Model") and m.PrimaryPart
-		if hb and C.Kinds[m:GetAttribute("Kind")] then
+		if hb and C.Kinds[m:GetAttribute("Kind")] and not ignored(hb, ignore) then
 			local hcf, hs = hb.CFrame, hb.Size
 			local reach = (Vector2.new(hs.X, hs.Z).Magnitude + Vector2.new(size.X, size.Z).Magnitude) / 2 + C.Distance
 			if Vector2.new(hcf.X - x, hcf.Z - z).Magnitude <= reach then
@@ -227,8 +243,8 @@ function PlacementRules.Snap(item, x: number, z: number, rot: number)
 	for _, c in ipairs(cands) do
 		if c.Score > cands[1].Score + C.Distance then break end
 		-- spots blocked by something else are skipped (unless every spot is blocked)
-		local value = c.Score - C.ContactBonus * contacts(c.CF, size)
-		if PlacementRules.Overlaps(c.CF, size) then value += 1000 end
+		local value = c.Score - C.ContactBonus * contacts(c.CF, size, ignore)
+		if PlacementRules.Overlaps(c.CF, size, ignore) then value += 1000 end
 		if value < bestValue then
 			best, bestValue = c, value
 		end

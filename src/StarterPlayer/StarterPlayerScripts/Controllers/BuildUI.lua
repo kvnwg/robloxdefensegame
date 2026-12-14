@@ -166,7 +166,7 @@ function BuildUI.Create(callbacks)
 		Icon = "Place", Tooltip = "Place here (click)",
 	})
 	local cancel = UIKit.button(row, {
-		Name = "Cancel", Text = "✕ CANCEL", Size = UDim2.new(0.27, 0, 1, 0), Position = UDim2.new(0.73, 0, 0, 0),
+		Name = "Cancel", Text = "CANCEL", Size = UDim2.new(0.27, 0, 1, 0), Position = UDim2.new(0.73, 0, 0, 0), -- (no ✕: the display font has no such glyph)
 		BackgroundColor3 = UIKit.Red, Max = 20, Tooltip = "Leave build mode (Q)",
 	})
 
@@ -227,7 +227,7 @@ function BuildUI.Create(callbacks)
 			local mutTip = UIKit.mutationInfo(g.Entry.Mutation)
 			UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ")" .. (mutTip and ("\n" .. mutTip) or "")
 				.. (g.Count > 1 and ("\nx" .. g.Count .. " in your bag") or "")
-				.. (g.Placed and "\nAlready placed (one per turret type)" or "\nTap to place"))
+				.. "\nTap to place")
 			itemIcon(card, it, g.Entry.Mutation)
 			UIKit.label(card, {
 				Name = "ItemName", Text = it.Name, TextColor3 = color, AnchorPoint = Vector2.new(0, 1),
@@ -254,15 +254,6 @@ function BuildUI.Create(callbacks)
 					Name = "Mutation", Text = mutText, Position = UDim2.new(0, 3, 0, 3), Size = UDim2.new(1, -36, 0, 14),
 					Max = 11, TextColor3 = mutColor, TextXAlignment = Enum.TextXAlignment.Left,
 				})
-			end
-			if g.Placed then
-				card.BackgroundColor3 = UIKit.Dark
-				local tag = UIKit.label(card, {
-					Name = "Placed", Text = "PLACED", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.42, 0),
-					Size = UDim2.new(1, -10, 0, 20), Max = 14, Rotation = -12, TextColor3 = UIKit.Red,
-					BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.25,
-				})
-				UIKit.corner(tag, 6)
 			end
 			card.Activated:Connect(function()
 				onPick(g)

@@ -249,7 +249,7 @@ function RollService:Init()
 		self:Sell(player, uids)
 	end)
 	Remotes.SettingsRequest.OnServerEvent:Connect(function(player, key, value)
-		if (key == "CameraShakeOn" or key == "WaveCameraOn" or key == "HitStopOn" or key == "VibrationOn" or key == "AutoRollOn") and type(value) == "boolean" then
+		if (key == "CameraShakeOn" or key == "WaveCameraOn" or key == "HitStopOn" or key == "VibrationOn" or key == "AutoRollOn" or key == "AutoWaveOn") and type(value) == "boolean" then
 			local data = DataService:GetData(player)
 			if data then data.Settings[key] = value end
 			player:SetAttribute(key, value)
@@ -292,6 +292,10 @@ function RollService:Init()
 		local v = profile.Data.Settings.AutoRollOn
 		if type(v) ~= "boolean" then v = GameConfig.AutoRoll.DefaultOn ~= false end
 		player:SetAttribute("AutoRollOn", v)
+		-- AUTO WAVE check box by the START WAVE button (RunManager intermission)
+		local w = profile.Data.Settings.AutoWaveOn
+		if type(w) ~= "boolean" then w = GameConfig.Run.AutoWaveDefault == true end
+		player:SetAttribute("AutoWaveOn", w)
 	end
 	DataService.ProfileLoaded.Event:Connect(applyAutoPref)
 	for player, profile in pairs(DataService.Profiles) do applyAutoPref(player, profile) end

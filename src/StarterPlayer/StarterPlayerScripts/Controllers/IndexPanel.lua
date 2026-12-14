@@ -607,6 +607,10 @@ function IndexPanel.Build(gui)
 				if st.Damage then table.insert(lines, "Damage  " .. NumberFormat.Short(st.Damage)) end
 				if (st.Regen or 0) > 0 then table.insert(lines, "Regen  " .. NumberFormat.Short(st.Regen) .. "/s") end
 				if (st.AttractRadius or 0) > 0 then table.insert(lines, "Attract  " .. NumberFormat.Short(st.AttractRadius)) end
+				if item.Kind == "Lantern" then
+					table.insert(lines, "Light radius  " .. NumberFormat.Short(item.LightRadius or 35))
+					table.insert(lines, "Turrets in its light  +" .. math.floor((item.LanternBoost or 0) * 100 + 0.5) .. "% range & fire rate")
+				end
 			end
 		else
 			table.insert(lines, "Not collected yet")

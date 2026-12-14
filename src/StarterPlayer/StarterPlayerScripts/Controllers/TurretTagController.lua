@@ -112,6 +112,7 @@ local function make(model)
 	else
 		-- what it is: WALL, ROOM, PLATFORM, LANTERN, BARRICADE or TRAP
 		local what = item.Trap and "TRAP" or string.upper(tostring(item.Kind or item.Category))
+		if item.LanternBoost then what = what .. "  +" .. math.floor(item.LanternBoost * 100 + 0.5) .. "% TURRETS" end
 		dpsLabel.Size = UDim2.new(1, 0, 0, CFG.UnitSize + 3)
 		dpsLabel.TextSize = CFG.UnitSize + 1
 		dpsLabel.TextColor3 = CFG.UnitColor

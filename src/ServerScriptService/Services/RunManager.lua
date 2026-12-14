@@ -88,22 +88,65 @@ local function runWave(id)
 		end
 		task.wait(world.Waves.SpawnInterval * group / mult)
 	end
-	-- Wait for the wave to be cleared (or time out, except on the final wave).
+	-- The wave ends only when every enemy is dead (user request 2026-12-14). Enemies whose count stops
+	-- dropping for Run.StuckSeconds are stuck somewhere: the non-boss ones are removed (no rewards).
+	local lastCount, lastChange = EnemyService:Count(), os.clock()
 	while EnemyService:Count() > 0 do
 		if not current(id) or skipTo then return false end
-		if not isFinal and os.clock() - started > (world.Waves.MaxWaveSeconds or 90) then break end
+		local c = EnemyService:Count()
+		if c ~= lastCount then
+			lastCount, lastChange = c, os.clock()
+		elseif os.clock() - lastChange > (GameConfig.Run.StuckSeconds or 90) then
+			EnemyService:ClearStragglers()
+			lastChange = os.clock()
+		end
 		task.wait(0.25)
 	end
 	return current(id)
 end
 
+-- Between waves (user request 2026-12-14): the next wave waits until every player pressed START WAVE
+-- (RunRequest "NextWave"; READY n/m in co-op). Players with AUTO WAVE ticked count as ready; when all of
+-- them are auto, the wave starts after `seconds` (NextWaveAt), and any press starts it at once.
+-- RunState: WaveWaiting (waiting for presses), WaveReady / WaveReadyNeed, NextWaveAt (auto countdown).
+local waveReady = {}
 local function intermission(id, seconds)
 	set("State", "Intermission")
-	set("NextWaveAt", now() + seconds)
-	while now() < RunState:GetAttribute("NextWaveAt") do
-		if not current(id) or skipTo then return end
-		task.wait(0.2)
+	table.clear(waveReady)
+	for _, p in ipairs(Players:GetPlayers()) do p:SetAttribute("WaveReady", nil) end
+	local autoSince = nil
+	while current(id) and not skipTo do
+		local list = Players:GetPlayers()
+		local nReady, anyPressed = 0, false
+		for _, p in ipairs(list) do
+			if waveReady[p] then
+				nReady += 1
+				anyPressed = true
+			elseif p:GetAttribute("AutoWaveOn") == true then
+				nReady += 1
+			end
+		end
+		set("WaveReady", nReady)
+		set("WaveReadyNeed", #list)
+		local allReady = #list > 0 and nReady >= #list
+		if allReady and anyPressed then
+			break
+		elseif allReady then
+			autoSince = autoSince or now()
+			set("NextWaveAt", autoSince + seconds)
+			set("WaveWaiting", false)
+			if now() >= autoSince + seconds then break end
+		else
+			autoSince = nil
+			set("NextWaveAt", 0)
+			set("WaveWaiting", true)
+		end
+		task.wait(0.15)
 	end
+	set("WaveWaiting", false)
+	set("NextWaveAt", 0)
+	table.clear(waveReady)
+	for _, p in ipairs(Players:GetPlayers()) do p:SetAttribute("WaveReady", nil) end
 end
 
 -- Co-op base shop (D5): only in runs with 2+ players. Model: ServerStorage.CoopShops.<style>.
@@ -427,6 +470,9 @@ function RunManager:Init()
 			if leader and leader ~= player then return end
 			opts = type(opts) == "table" and opts or {}
 			self:StartRun({ World = opts.World, Continue = opts.Continue == true })
+		elseif action == "NextWave" and state == "Intermission" and RunState:GetAttribute("AugmentPick") ~= true then
+			waveReady[player] = true
+			player:SetAttribute("WaveReady", true)
 		elseif action == "ReturnToLobby" then
 			require(script.Parent.PartyService):ReturnToLobby({ player })
 		end
@@ -446,6 +492,7 @@ function RunManager:Init()
 	end)
 	Players.PlayerRemoving:Connect(function(p)
 		lastRequest[p] = nil
+		waveReady[p] = nil
 		task.defer(function() set("Players", #Players:GetPlayers()) end)
 	end)
 end

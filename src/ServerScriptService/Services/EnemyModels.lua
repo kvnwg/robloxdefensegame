@@ -881,7 +881,153 @@ local function healthBar(c, top)
 	gui.Parent = c.root
 end
 
+------------------------------------------------------------------ monster kit (user request 2026-12-14)
+-- enemy.Kit names a prepared model in ServerStorage.MonsterKit (Creator Store "cube3D" family, see
+-- docs/design-review/monsters). A kit is stored at enemy Size 1, feet at y = 0, facing -Z, scripts stripped.
+-- Kits are made by MapTools.MonsterKitPrep. Kit attributes:
+--   Rig = "R15": bones joined by R15-named Motor6Ds under a HumanoidRootPart (no Humanoid). Every joint has the
+--         procedural Anim attributes; with Clips = true (and an AnimationController > Animator) clients near the
+--         camera play Anim_Walk / Anim_Run / Anim_Idle / Anim_Attack / Anim_Attack2 instead.
+--   Rig = "Parts": one "Body" part with the rest welded to it; the whole monster moves with the body pose.
+--   RigKind = Walk / Hop / Fly / Float / Slither (procedural body pose), Bob, Stride (studs per step at Size 1),
+--   WalkRef (studs/s at which the walk clip plays at speed 1, at Size 1), Puff (death poof colour),
+--   Glow (boss light colour), Crown + CrownOn (boss crown position).
+local KitFolder = game:GetService("ServerStorage"):FindFirstChild("MonsterKit")
+
+local function kitOf(enemy)
+	local id = enemy.Kit
+	return id and KitFolder and KitFolder:FindFirstChild(id) or nil
+end
+
+local function quiet(p)
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Massless = true
+end
+
+local function buildKit(enemy, kit)
+	local c = setmetatable({}, Ctx)
+	c.e = enemy
+	c.s = enemy.Size or 1
+	c.boss = enemy.IsBoss == true
+	c.base = vivid(enemy.Color or Color3.fromRGB(200, 200, 200))
+	c.eyeGlow = kit:GetAttribute("Glow") or Color3.fromRGB(255, 80, 60)
+	c.model = Instance.new("Model")
+	c.model.Name = enemy.Id
+	c.model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local s = c.s
+	local rig = kit:GetAttribute("Rig") or "Parts"
+
+	local inner = kit:Clone()
+	inner.Name = "Monster"
+	for _, d in ipairs(inner:GetDescendants()) do
+		if d:IsA("BaseScript") or d:IsA("Humanoid") then
+			d:Destroy()
+		end
+	end
+	if s ~= 1 then
+		inner:ScaleTo(inner:GetScale() * s)
+	end
+	local bcf, size = inner:GetBoundingBox()
+	local flying = enemy.Flying == true
+	local rootH = flying and (8 + 2 * s) or size.Y / 2
+	-- centre the monster on the Root; ground monsters stand with their feet at y = 0
+	inner:PivotTo(CFrame.new(-bcf.X, rootH - bcf.Y, -bcf.Z) * inner:GetPivot())
+	for _, d in ipairs(inner:GetDescendants()) do
+		if d:IsA("BasePart") then
+			quiet(d)
+			d.CastShadow = size.Y > 3
+		end
+	end
+
+	-- Root (anchored, moved by EnemyService) and Body (aim target + death poof colour)
+	c.root = Instance.new("Part")
+	local root = c.root
+	root.Name = "Root"
+	root.Size = V(2, 2, 2) * s
+	root.CFrame = CFrame.new(0, rootH, 0)
+	root.Transparency = 1
+	root.Anchored = true
+	root.CanCollide, root.CanTouch, root.CanQuery, root.CastShadow = false, false, false, false
+	root.Parent = c.model
+	c.model.PrimaryPart = root
+
+	local body
+	if rig == "R15" then
+		body = Instance.new("Part")
+		body.Name = "Body"
+		body.Size = V(size.X * 0.7, size.Y * 0.85, size.Z * 0.7)
+		body.CFrame = CFrame.new(0, rootH, 0)
+		body.Transparency = 1
+		body.Color = kit:GetAttribute("Puff") or c.base
+		quiet(body)
+		body.CanQuery = true
+		body.Parent = c.model
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1 = root, body
+		w.Parent = body
+		local hrp = inner:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			hrp.Transparency = 1
+			local w2 = Instance.new("WeldConstraint")
+			w2.Part0, w2.Part1 = root, hrp
+			w2.Parent = hrp
+		end
+		c.rig = kit:GetAttribute("RigKind") or (flying and "Fly" or "Walk")
+	else
+		body = inner:FindFirstChild("Body")
+		assert(body, "MonsterKit " .. kit.Name .. " has no Body part")
+		body.CanQuery = true
+		body.CastShadow = true
+		c.body = body
+		c:motor(root, body, CFrame.new(0, (flying and rootH or 0), 0), "Body", kit:GetAttribute("Bob") or 0.18)
+		c.rig = kit:GetAttribute("RigKind") or (flying and "Fly" or "Walk")
+	end
+	c.body = body
+	inner.Parent = c.model
+	c.radius = math.max(size.X, size.Z) / 2 / s
+
+	if c.boss then
+		c:bossFx()
+		local crown = kit:GetAttribute("Crown")
+		if crown and kit:GetAttribute("CrownOn") then
+			c:crown(crown.X, crown.Y + rootH / s, crown.Z, kit:GetAttribute("CrownSize") or 1)
+		end
+	end
+
+	local model = c.model
+	local mcf, msize = model:GetBoundingBox()
+	healthBar(c, mcf.Position.Y + msize.Y / 2 - rootH)
+	model:SetAttribute("EnemyId", enemy.Id)
+	model:SetAttribute("IsBoss", c.boss)
+	model:SetAttribute("Look", "Kit:" .. kit.Name)
+	model:SetAttribute("Rig", c.rig)
+	model:SetAttribute("Clips", rig == "R15" and kit:GetAttribute("Clips") == true)
+	model:SetAttribute("Heavy", c.boss)
+	model:SetAttribute("Squash", kit:GetAttribute("Squash") == true)
+	model:SetAttribute("Stride", (kit:GetAttribute("Stride") or 5))
+	model:SetAttribute("PartCount", #model:GetDescendants())
+	model:SetAttribute("Scale", s)
+	model:SetAttribute("RootHeight", rootH)
+	model:SetAttribute("Radius", c.radius * s)
+	-- R15 clips for the client (EnemyAnimController); WalkRef grows with size so big monsters take big steps
+	for _, k in ipairs({ "Walk", "Run", "Idle", "Attack", "Attack2" }) do
+		local id = kit:GetAttribute("Anim_" .. k)
+		if id then model:SetAttribute("Anim_" .. k, id) end
+	end
+	model:SetAttribute("WalkRef", (kit:GetAttribute("WalkRef") or 10) * s)
+	return model
+end
+
 local function build(enemy)
+	local kit = kitOf(enemy)
+	if kit then
+		local ok, res = pcall(buildKit, enemy, kit)
+		if ok then return res end
+		warn("[EnemyModels] kit " .. kit.Name .. " for " .. enemy.Id .. " failed, using the built model: " .. tostring(res))
+	end
 	local c = setmetatable({}, Ctx)
 	c.e = enemy
 	c.s = enemy.Size or 1
@@ -942,6 +1088,8 @@ function EnemyModels.Radius(enemy)
 end
 
 function EnemyModels.LookOf(enemy)
+	local kit = kitOf(enemy)
+	if kit then return "Kit:" .. kit.Name end
 	return pickLook(enemy)
 end
 

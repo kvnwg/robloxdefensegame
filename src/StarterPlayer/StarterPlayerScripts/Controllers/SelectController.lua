@@ -1,7 +1,8 @@
 -- SelectController: outside build mode, a short click / tap on a placed turret or structure selects
 -- it (Highlight), draws its range ring on the ground and shows an info card: name in its rarity
 -- color, tier, mutation, trait, Damage / Fire rate / Range / Health / Kills (live from attributes).
--- Your own things get SELL (tap twice to confirm; SellPlacedRequest) and PICK UP (PickupRequest);
+-- Your own things get MOVE (BuildController.BeginMove -> PlaceRequest { MoveId }), SELL (tap twice to confirm;
+-- SellPlacedRequest) and PICK UP (PickupRequest);
 -- other players' things show the card read-only. Tapping empty ground or X closes it.
 -- Only short taps count, so camera dragging on mobile is untouched.
 
@@ -29,6 +30,7 @@ local RING_COLORS = {
 	Range = Color3.fromRGB(110, 200, 255),
 	Attract = Color3.fromRGB(255, 205, 80),
 	Blast = Color3.fromRGB(255, 120, 70),
+	Light = Color3.fromRGB(255, 196, 92),
 }
 
 local SelectController = {}
@@ -167,17 +169,24 @@ function SelectController:Start()
 		Name = "Owner", Position = UDim2.new(0, 12, 1, -28), Size = UDim2.new(1, -24, 0, 20), Max = 15,
 		TextColor3 = UIKit.T.Color.TextDim, Visible = false,
 	})
+	-- your own things: MOVE (full width, user request 2026-12-14) over SELL / PICK UP
 	local buttons = UIKit.new("Frame", {
 		Name = "Buttons", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10),
-		Size = UDim2.new(1, -20, 0, 46), BackgroundTransparency = 1,
+		Size = UDim2.new(1, -20, 0, 98), BackgroundTransparency = 1,
 	}, panel)
+	local move = UIKit.button(buttons, {
+		Name = "Move", Text = "MOVE", Size = UDim2.new(1, 0, 0, 46),
+		BackgroundColor3 = UIKit.Green, Max = 20, Icon = "Place",
+		Tooltip = "Pick a new spot for it (keeps its health and kills)",
+	})
 	local sell = UIKit.button(buttons, {
-		Name = "Sell", Text = "SELL", Size = UDim2.new(0.5, -4, 1, 0),
+		Name = "Sell", Text = "SELL", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(0.5, -4, 0, 46),
 		BackgroundColor3 = UIKit.Orange, Max = 20, Icon = "Sell", Tooltip = "Sell for Coins (tap twice to confirm)",
 	})
 	local pickup = UIKit.button(buttons, {
-		Name = "Pickup", Text = "PICK UP", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.new(0.5, -4, 1, 0), BackgroundColor3 = UIKit.Blue, Max = 20, Icon = "Bag",
+		Name = "Pickup", Text = "PICK UP", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 1, 0),
+		Size = UDim2.new(0.5, -4, 0, 46), BackgroundColor3 = UIKit.Blue, Max = 20, Icon = "Bag",
 		Tooltip = "Put it back in your bag",
 	})
 
@@ -335,6 +344,15 @@ function SelectController:Start()
 				stat("Slow", "❄", math.floor((1 - (item.Slow.Factor or 1)) * 100 + 0.5) .. "% slow")
 			end
 			ringRadius, ringColor = stats.Range or 30, RING_COLORS.Range
+			local lit = model:GetAttribute("LanternBoost")
+			if lit then
+				stat("Lit", "▲", "+" .. math.floor(lit * 100 + 0.5) .. "% lit")
+			end
+		elseif kind == "Lantern" then
+			-- support piece: turrets in its light shoot farther and faster (GameConfig.Lantern)
+			stat("Light", "◎", fmt(item.LightRadius or 35) .. " light")
+			stat("Boost", "▲", "+" .. math.floor((item.LanternBoost or 0) * 100 + 0.5) .. "% turrets")
+			ringRadius, ringColor = item.LightRadius or 35, RING_COLORS.Light
 		else
 			if (stats.Regen or 0) > 0 then
 				stat("Regen", "✚", fmt(stats.Regen) .. "/s regen")
@@ -357,7 +375,7 @@ function SelectController:Start()
 			local owner = Players:GetPlayerByUserId(model:GetAttribute("Owner") or 0)
 			ownerLabel.Text = "Placed by " .. (owner and owner.DisplayName or "another player")
 		end
-		local bottom = 126 + rows * 22 + (mine and 64 or 36)
+		local bottom = 126 + rows * 22 + (mine and 116 or 36)
 		panel.Size = UDim2.new(0, CARD_W, 0, bottom)
 
 		-- highlight + ring
@@ -448,6 +466,13 @@ function SelectController:Start()
 		end
 	end)
 
+	move.Activated:Connect(function()
+		local model = selected
+		deselect()
+		if model and model.Parent then
+			BuildController.BeginMove(model)
+		end
+	end)
 	pickup.Activated:Connect(function()
 		local id = selected and selected:GetAttribute("PlacedId")
 		if id then

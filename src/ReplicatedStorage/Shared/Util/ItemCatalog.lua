@@ -33,11 +33,12 @@ local function applyRole(item, rarity)
 	item.Role = roleId
 	item.RoleLabel, item.RoleBlurb = r.Label, r.Blurb
 	item.Stats = item.Stats or {}
-	local fireRate = r.FireRate * (item.FireRateMult or 1)
+	local baseRate = r.FireRate * (item.FireRateMult or 1)
 	local dps = B.BaseDps * item.Chance ^ B.Exponent * r.DpsMult
-	item.Stats.FireRate = fireRate
+	-- global buff: FireRateMult more shots, each DamageMult stronger
+	item.Stats.FireRate = baseRate * (B.FireRateMult or 1)
 	item.Stats.Range = math.floor(r.Range * (item.RangeMult or 1) + 0.5)
-	item.Stats.Damage = sig3(dps / fireRate)
+	item.Stats.Damage = sig3(dps / baseRate * (B.DamageMult or 1))
 	item.Targeting = r.Targeting
 	item.Splash = r.Splash and math.floor((r.Splash + (r.SplashPerTier or 0) * tier) * 10 + 0.5) / 10 or 0
 	item.Chains = r.Chains and (r.Chains + math.floor(tier / (r.ChainEvery or math.huge))) or nil
@@ -64,6 +65,10 @@ for _, moduleName in ipairs(CATEGORY_MODULES) do
 		if item.Category == "Turret" then applyRole(item, rarity) end
 		item.Trap = item.Category == "Structure" and table.find(TRAP_KINDS, item.Kind) ~= nil or nil
 		item.Group = item.Trap and "Trap" or item.Category
+		if item.Kind == "Lantern" then
+			-- turrets in its light get +LanternBoost range and fire rate (GameConfig.Lantern)
+			item.LanternBoost = (GameConfig.Lantern and GameConfig.Lantern.Boost[rarity.Id]) or 0.1
+		end
 		ItemCatalog.ById[item.Id] = item
 		table.insert(ItemCatalog.All, item)
 	end

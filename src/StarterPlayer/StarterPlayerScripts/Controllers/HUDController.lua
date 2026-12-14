@@ -226,6 +226,106 @@ function HUDController:Start()
 	}, Color3.fromRGB(235, 60, 70))
 	boss.Visible = false
 
+	-- wave flow (user request 2026-12-14): under the wave card, START WAVE (the next wave waits for it; READY n/m
+	-- in co-op) and the AUTO WAVE check box beside it (ticked: waves flow by themselves after a short break).
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local waveCtl = UIKit.new("Frame", {
+		Name = "WaveCtl", LayoutOrder = 3, Size = UDim2.fromOffset(WC.Width, 44), BackgroundTransparency = 1, Visible = false,
+	}, stack)
+	local startBtn = UIKit.button(waveCtl, {
+		Name = "StartWave", Text = "START WAVE", Size = UDim2.new(1, -138, 1, 0), BackgroundColor3 = UIKit.Green, Max = 22,
+		Tooltip = "Start the next wave when you're ready",
+	})
+	local startPulse = UIKit.new("UIScale", { Name = "Pulse" }, startBtn)
+	local autoBtn = UIKit.new("TextButton", {
+		Name = "AutoWave", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 130, 1, 0),
+		BackgroundColor3 = DARK, BackgroundTransparency = 0.04, BorderSizePixel = 0, AutoButtonColor = false, Text = "",
+	}, waveCtl)
+	UIKit.corner(autoBtn, UIKit.T.Radius.M)
+	UIKit.stroke(autoBtn, 3, BLACK)
+	local box = UIKit.new("Frame", {
+		Name = "Box", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 9, 0.5, 0), Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = UIKit.T.Color.Well, BorderSizePixel = 0,
+	}, autoBtn)
+	UIKit.corner(box, 7)
+	local boxStroke = UIKit.stroke(box, 2.5, Color3.fromRGB(235, 235, 245))
+	-- the check: two round-capped bars sharing an elbow
+	local tick = UIKit.new("Frame", { Name = "Tick", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, box)
+	local function arm(a, b, w)
+		local d = b - a
+		local bar = UIKit.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2),
+			Size = UDim2.fromOffset(d.Magnitude + w, w), Rotation = math.deg(math.atan2(d.Y, d.X)),
+			BackgroundColor3 = UIKit.White, BorderSizePixel = 0,
+		}, tick)
+		UIKit.corner(bar, w)
+	end
+	arm(Vector2.new(6.5, 14.5), Vector2.new(11.5, 20), 4.5)
+	arm(Vector2.new(11.5, 20), Vector2.new(21.5, 8), 4.5)
+	blackStroke(UIKit.label(autoBtn, {
+		Name = "Label", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 43, 0.5, 0), Size = UDim2.new(1, -49, 0, 34),
+		Text = "AUTO\nWAVE", TextXAlignment = Enum.TextXAlignment.Left, LineHeight = 0.9, Max = 16,
+	}), 1.5)
+	UIKit.tooltip(autoBtn, function()
+		return player:GetAttribute("AutoWaveOn") == true and "AUTO WAVE is on: the next wave starts by itself after a short break"
+			or "Tick to let waves start by themselves (otherwise press START WAVE)"
+	end)
+	UIKit.pressFx(autoBtn)
+	local function paintAuto()
+		local on = player:GetAttribute("AutoWaveOn") == true
+		tick.Visible = on
+		box.BackgroundColor3 = on and UIKit.Green or UIKit.T.Color.Well
+		boxStroke.Color = on and Color3.fromRGB(20, 90, 35) or Color3.fromRGB(235, 235, 245)
+	end
+	autoBtn.Activated:Connect(function()
+		local on = player:GetAttribute("AutoWaveOn") ~= true
+		player:SetAttribute("AutoWaveOn", on) -- shown at once; the server saves and confirms it
+		remotes:WaitForChild("SettingsRequest"):FireServer("AutoWaveOn", on)
+		paintAuto()
+	end)
+	startBtn.Activated:Connect(function()
+		if runState:GetAttribute("State") == "Intermission" and player:GetAttribute("WaveReady") ~= true then
+			remotes:WaitForChild("RunRequest"):FireServer("NextWave")
+		end
+	end)
+	local function refreshWaveCtl()
+		local state = runState:GetAttribute("State")
+		local inRun = runState:GetAttribute("Mode") ~= "Lobby" and (state == "Wave" or state == "Intermission")
+		waveCtl.Visible = inRun
+		paintAuto()
+		local between = state == "Intermission" and runState:GetAttribute("AugmentPick") ~= true
+		startBtn.Visible = between
+		if not between then
+			startPulse.Scale = 1
+			return
+		end
+		local nextWave = (tonumber(runState:GetAttribute("Wave")) or 0) + 1
+		local at = tonumber(runState:GetAttribute("NextWaveAt")) or 0
+		local need = tonumber(runState:GetAttribute("WaveReadyNeed")) or 1
+		local ready = tonumber(runState:GetAttribute("WaveReady")) or 0
+		local pressed = player:GetAttribute("WaveReady") == true
+		local waiting = runState:GetAttribute("WaveWaiting") == true
+		if pressed and waiting then
+			startBtn.Text = "READY " .. ready .. "/" .. need
+			startBtn.BackgroundColor3 = Color3.fromRGB(120, 124, 138)
+			startPulse.Scale = 1
+		elseif at > 0 then
+			startBtn.Text = "WAVE " .. nextWave .. " IN " .. math.max(0, math.ceil(at - workspace:GetServerTimeNow())) .. "s"
+			startBtn.BackgroundColor3 = UIKit.Green
+			startPulse.Scale = 1
+		else
+			startBtn.Text = need >= 2 and ready > 0 and ("START WAVE " .. nextWave .. "  " .. ready .. "/" .. need)
+				or ("START WAVE " .. nextWave)
+			startBtn.BackgroundColor3 = UIKit.Green
+			startPulse.Scale = 1 + 0.04 * (0.5 + 0.5 * math.sin(os.clock() * 5)) -- breathes while it waits for you
+		end
+	end
+	player:GetAttributeChangedSignal("AutoWaveOn"):Connect(refreshWaveCtl)
+	player:GetAttributeChangedSignal("WaveReady"):Connect(refreshWaveCtl)
+	for _, name in ipairs({ "WaveWaiting", "WaveReady", "WaveReadyNeed", "NextWaveAt", "AugmentPick" }) do
+		runState:GetAttributeChangedSignal(name):Connect(refreshWaveCtl)
+	end
+
 	---------------------------------------------------------------- TOP-CENTRE: lobby pills
 	local P = HUD.Pills
 	local pillsW = #P.List * P.Width + (#P.List - 1) * P.Gap
@@ -679,6 +779,7 @@ function HUDController:Start()
 			TweenService:Create(sc, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		end
 		lastBossWave = bossWave
+		refreshWaveCtl()
 
 		-- your health (D7: no Core), plus players alive in co-op
 		local ch = player.Character
@@ -708,7 +809,7 @@ function HUDController:Start()
 
 	local function updateCountdown()
 		local at = num("NextWaveAt")
-		if runState:GetAttribute("State") == "Intermission" and at > 0 then
+		if runState:GetAttribute("State") == "Intermission" and at > 0 and not waveCtl.Visible then -- the START WAVE button shows it
 			countdown.Text = "Next wave " .. math.max(0, math.ceil(at - workspace:GetServerTimeNow())) .. "s"
 		else
 			countdown.Text = ""
@@ -751,6 +852,9 @@ function HUDController:Start()
 		acc += dt
 		offerAcc += dt
 		layoutAcc += dt
+		if waveCtl.Visible and startBtn.Visible then
+			refreshWaveCtl() -- countdown text and the waiting pulse
+		end
 		if acc >= 0.2 then
 			acc = 0
 			updateCountdown()

@@ -199,29 +199,25 @@ end
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
-local function castRay(ray: Ray)
+local function castRay(ray: Ray, ignore)
 	local list = { workspace.Terrain }
 	local placed = placedFolder()
 	if placed then
 		table.insert(list, placed)
 	end
 	rayParams.FilterDescendantsInstances = list
-	return workspace:Raycast(ray.Origin, ray.Direction * 1000, rayParams)
+	local origin, dir = ray.Origin, ray.Direction.Unit * 1000
+	for _ = 1, 4 do
+		local hit = workspace:Raycast(origin, dir, rayParams)
+		-- MOVE: look through the thing being moved (and what's mounted on it)
+		if not (hit and ignore and PlacementRules.Ignored(hit.Instance, ignore)) then
+			return hit
+		end
+		origin = hit.Position + dir.Unit * 0.05
+	end
+	return nil
 end
 
--- ItemIds of turrets this player already has on the map (D4: one per type).
-local function myPlacedTurrets()
-	local set = {}
-	local placed = placedFolder()
-	if placed then
-		for _, m in ipairs(placed:GetChildren()) do
-			if m:GetAttribute("Owner") == player.UserId and m:GetAttribute("Category") == "Turret" then
-				set[m:GetAttribute("ItemId")] = true
-			end
-		end
-	end
-	return set
-end
 
 local function ringFor(item, entry)
 	local st = ItemStats.Compute(item, entry.Mutation, entry.Trait)
@@ -287,7 +283,7 @@ local function clearMarkers(s)
 end
 
 -- Free slots on placed rooms/platforms that this turret can mount on: { {Host, Name, Pos, CF} }
-local function freeSlots(item)
+local function freeSlots(item, ignore)
 	local list = {}
 	local placed = placedFolder()
 	if not placed or item.Category ~= "Turret" then
@@ -299,7 +295,8 @@ local function freeSlots(item)
 			for _, a in ipairs(hb:GetChildren()) do
 				local slotType = a:IsA("Attachment") and string.match(a.Name, "^Slot_(%a+)_")
 				if slotType and table.find(item.Mounts or {}, slotType) and not host:GetAttribute("Used_" .. a.Name)
-					and PlacementRules.SlotPlacement(item, host, a.Name) then -- skips slots a connected neighbour blocks
+					and not (ignore and PlacementRules.Ignored(hb, ignore))
+					and PlacementRules.SlotPlacement(item, host, a.Name, ignore) then -- skips slots a connected neighbour blocks
 					table.insert(list, { Host = host, Name = a.Name, Pos = a.WorldPosition, CF = a.WorldCFrame })
 				end
 			end
@@ -311,10 +308,9 @@ end
 local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 
 local function refreshMarkers(s)
-	s.AlreadyPlaced = s.Item.Category == "Turret" and myPlacedTurrets()[s.Item.Id] == true
 	local wanted, keyParts = {}, {}
 	if s.Item.Category == "Turret" then
-		s.Slots = freeSlots(s.Item)
+		s.Slots = freeSlots(s.Item, s.Ignore)
 		for i, slot in ipairs(s.Slots) do
 			if i > MAX_MARKERS then
 				break
@@ -331,6 +327,7 @@ local function refreshMarkers(s)
 		for _, m in ipairs(placed and placed:GetChildren() or {}) do
 			local hb = m:IsA("Model") and m.PrimaryPart
 			if hb and kinds[m:GetAttribute("Kind")] and #wanted < MAX_MARKERS * 2
+				and not (s.Ignore and PlacementRules.Ignored(hb, s.Ignore))
 				and Vector2.new(hb.Position.X - tgt.X, hb.Position.Z - tgt.Z).Magnitude <= radius then
 				for si, side in ipairs(SIDES) do
 					table.insert(wanted, { Kind = "Edge", Host = m, Side = side })
@@ -409,7 +406,7 @@ local function evaluate(s)
 
 	-- pointing at one of your own placed turrets: swap them
 	local hm = s.HitModel
-	if item.Category == "Turret" and hm and hm.Parent and hm:GetAttribute("Owner") == player.UserId
+	if item.Category == "Turret" and not s.Move and hm and hm.Parent and hm:GetAttribute("Owner") == player.UserId
 		and hm:GetAttribute("Category") == "Turret" and hm.PrimaryPart then
 		local hb = hm.PrimaryPart
 		local gh = s.Ghost.Model.PrimaryPart
@@ -445,7 +442,7 @@ local function evaluate(s)
 	end
 
 	if best then
-		result, reason = PlacementRules.SlotPlacement(item, best.Host, best.Name)
+		result, reason = PlacementRules.SlotPlacement(item, best.Host, best.Name, s.Ignore)
 		spec = { HostId = best.Host:GetAttribute("PlacedId"), Slot = best.Name }
 		cf = result and result.CFrame or CFrame.new(best.Pos + Vector3.new(0, size.Y / 2, 0))
 		s.ActiveMarker = tostring(spec.HostId) .. best.Name
@@ -456,7 +453,7 @@ local function evaluate(s)
 		end
 		local baseY, stacked
 		if PlacementRules.Connects(item) then
-			local sx, sz, srot, info = PlacementRules.Snap(item, x, z, rot)
+			local sx, sz, srot, info = PlacementRules.Snap(item, x, z, rot, s.Ignore)
 			if info then
 				s.ActiveMarker = tostring(info.HostId) .. info.Side[1] .. "," .. info.Side[2]
 				baseY = info.BaseY
@@ -467,14 +464,10 @@ local function evaluate(s)
 		if item.Category == "Turret" and not table.find(item.Mounts or {}, "Ground") then
 			reason = "Point at a glowing slot on a room or platform"
 		else
-			result, reason = PlacementRules.GroundPlacement(item, x, z, rot, nil, baseY, stacked)
+			result, reason = PlacementRules.GroundPlacement(item, x, z, rot, s.Ignore, baseY, stacked)
 		end
 		spec = { X = x, Z = z, Rotation = rot }
 		cf = result and result.CFrame or (CFrame.new(x, target.Y + size.Y / 2, z) * CFrame.Angles(0, math.rad(rot), 0))
-	end
-
-	if result and s.AlreadyPlaced then
-		result, reason = nil, "You already placed a " .. tostring(item.Name) .. ". Pick it up first."
 	end
 
 	s.Valid = result ~= nil
@@ -515,7 +508,7 @@ local function step(dt)
 	end
 	animateMarkers(s)
 	s.Ghost:Update(dt)
-	local hit = castRay(targetRay(s))
+	local hit = castRay(targetRay(s), s.Ignore)
 	if not hit then
 		ui.SetStatus(false, "Point at the ground")
 		s.Valid, s.Spec = false, nil
@@ -576,6 +569,11 @@ function BuildController.Stop()
 	end
 	current = nil
 	RunService:UnbindFromRenderStep("BuildPreview")
+	if s.Dimmed then
+		for part, v in pairs(s.Dimmed) do
+			if part.Parent then part.LocalTransparencyModifier = v end
+		end
+	end
 	clearMarkers(s)
 	s.Ghost:Destroy()
 	if s.SwapHL then
@@ -594,20 +592,67 @@ function BuildController.Begin(entry, opts)
 		BuildController.Stop()
 	end
 	local drag = opts ~= nil and opts.Drag == true
+	local move = opts ~= nil and opts.Move or nil
 	local s = {
 		Entry = entry, Item = item, Rot = 0, Markers = {}, Slots = {}, Used = {},
 		LastCheck = 0, LastMarkers = 0, Valid = false, Busy = false,
 		Target = Vector3.zero, Drag = drag, DragPos = drag and opts.Point or nil,
+		Move = move, Ignore = move and move.Ignore or nil,
 	}
+	if move then
+		-- the original stays where it is, faded, until the server moves it
+		s.Dimmed = {}
+		for _, m in ipairs(move.Ignore) do
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") then
+					s.Dimmed[d] = d.LocalTransparencyModifier
+					d.LocalTransparencyModifier = math.max(d.LocalTransparencyModifier, 0.65)
+				end
+			end
+		end
+		local _, ry = move.Model:GetPivot():ToEulerAnglesYXZ()
+		s.Rot = (math.floor(math.deg(ry) / 15 + 0.5) * 15) % 360
+	end
 	newGhost(s)
 	current = s
 	if not drag then
 		ui.Show(item, entry.Mutation)
 		ui.SetGrid(gridOn, GRID)
-		ui.SetCount(#sameItemEntries(s))
+		ui.SetCount(move and 1 or #sameItemEntries(s))
 	end
 	setContext()
 	RunService:BindToRenderStep("BuildPreview", Enum.RenderPriority.Camera.Value + 1, step)
+end
+
+-- MOVE on the select card (user request 2026-12-14): place one of your placed things somewhere else. The
+-- preview looks through the thing itself and the turrets mounted on it; PlacementService:Move keeps its health
+-- and kills and moves mounted turrets along.
+function BuildController.BeginMove(model)
+	local id = model and model:GetAttribute("PlacedId")
+	local item = id and ItemCatalog.ById[model:GetAttribute("ItemId") or ""]
+	if not item or model:GetAttribute("Owner") ~= player.UserId or not canBuild() then
+		return
+	end
+	local mut = model:GetAttribute("Mutation")
+	local entry = {
+		Uid = "move:" .. id, ItemId = item.Id, Mutation = (mut ~= "" and mut) or nil,
+		Trait = model:GetAttribute("Trait"),
+	}
+	local ignore = { model }
+	local hb = model.PrimaryPart
+	local placed = placedFolder()
+	if hb and placed and item.Category == "Structure" then
+		for _, m in ipairs(placed:GetChildren()) do
+			local p = m ~= model and m:IsA("Model") and m:GetAttribute("Category") == "Turret" and m.PrimaryPart
+			if p then
+				local lp = hb.CFrame:PointToObjectSpace(p.Position)
+				if math.abs(lp.X) <= hb.Size.X / 2 + 3 and math.abs(lp.Z) <= hb.Size.Z / 2 + 3 and lp.Y > -hb.Size.Y / 2 then
+					table.insert(ignore, m) -- mounted on it: moves with it
+				end
+			end
+		end
+	end
+	BuildController.Begin(entry, { Move = { Id = id, Model = model, Ignore = ignore } })
 end
 
 -- Groups of placeable bag items for the tray (one card per item + mutation).
@@ -626,14 +671,8 @@ local function trayGroups()
 			g.Count += 1
 		end
 	end
-	local mine = myPlacedTurrets()
-	for _, g in ipairs(groups) do
-		g.Placed = g.Item.Category == "Turret" and mine[g.Item.Id] == true
-	end
+	-- any number of the same turret may be placed, up to the turret cap (D4)
 	table.sort(groups, function(a, b)
-		if a.Placed ~= b.Placed then
-			return not a.Placed
-		end
 		if a.Item.Category ~= b.Item.Category then
 			return a.Item.Category == "Turret"
 		end
@@ -702,11 +741,26 @@ function BuildController.Confirm()
 	s.Busy = true
 	ui.SetBusy(true)
 	local uid = s.Entry.Uid
-	local okCall, ok, message = pcall(placeRequest.InvokeServer, placeRequest, uid, s.Spec)
+	local spec = s.Spec
+	if s.Move then
+		spec = table.clone(s.Spec)
+		spec.MoveId = s.Move.Id
+		uid = ""
+	end
+	local okCall, ok, message = pcall(placeRequest.InvokeServer, placeRequest, uid, spec)
 	s.Busy = false
 	ui.SetBusy(false)
 	if current ~= s then
 		return -- cancelled while waiting
+	end
+	if s.Move then
+		if okCall and ok then
+			require(script.Parent.NotifyController).Toast(tostring(message or "Moved"), "success")
+			BuildController.Stop()
+		else
+			ui.Flash(okCall and tostring(message or "Can't move it here") or "Moving failed, try again")
+		end
+		return
 	end
 	if s.Drag then
 		if not (okCall and ok) then
@@ -850,7 +904,7 @@ function BuildController:Start()
 			ui.ShowTray(trayGroups(), pickFromTray)
 		end
 		local s = current
-		if not s then
+		if not s or s.Move then
 			return
 		end
 		for _, e in ipairs(inventory) do
