@@ -552,6 +552,74 @@ local function wedge(folder, cf, size, color, mat, name)
 	return w
 end
 
+-- one flat triangle through world points a, b, c: two WedgeParts split at the foot of the altitude onto the
+-- longest edge; th = thickness, centred on the plane (neighbouring facets overlap a little, so no cracks)
+local function tri(folder, a, b, c, color, name, th)
+	th = th or 1
+	local ab, ac, bc = b - a, c - a, c - b
+	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	if abd > acd and abd > bcd then
+		c, a = a, c
+	elseif acd > bcd and acd > abd then
+		a, b = b, a
+	end
+	ab, ac, bc = b - a, c - a, c - b
+	local n = ac:Cross(ab)
+	if n.Magnitude < 1e-3 then return end
+	local right = n.Unit
+	local up = bc:Cross(right).Unit
+	local back = bc.Unit
+	local height = math.abs(ab:Dot(up))
+	local w1, w2 = math.abs(ab:Dot(back)), math.abs(ac:Dot(back))
+	if height < 0.03 then return end
+	for k = 1, 2 do
+		local w = k == 1 and w1 or w2
+		if w > 0.03 then
+			local p = Instance.new("WedgePart")
+			p.Name = name or "Facet"
+			p.Anchored = true
+			p.Size = Vector3.new(th, height, w)
+			p.CFrame = k == 1 and CFrame.fromMatrix((a + b) / 2, right, up, back) or CFrame.fromMatrix((a + c) / 2, -right, up, -back)
+			p.Color = color
+			p.Material = MAT.SmoothPlastic
+			p.TopSurface = Enum.SurfaceType.Smooth
+			p.BottomSurface = Enum.SurfaceType.Smooth
+			p.Parent = folder
+		end
+	end
+end
+
+-- low-poly boulder: a jittered pentagonal bipyramid (8-10 big facets), base at cf
+local function facetRock(folder, cf, size, color, rng)
+	local sx, sy, sz = size.X / 2, size.Y / 2, size.Z / 2
+	local function j(v) return v * rng:NextNumber(0.82, 1.15) end
+	local mid = cf * CFrame.new(0, sy * 0.8, 0)
+	local top = mid:PointToWorldSpace(Vector3.new(rng:NextNumber(-0.25, 0.25) * sx, j(sy), rng:NextNumber(-0.25, 0.25) * sz))
+	local bot = mid:PointToWorldSpace(Vector3.new(0, -sy * 1.1, 0))
+	local ring = {}
+	local off = rng:NextNumber(0, 6.28)
+	for i = 0, 4 do
+		local t = off + i / 5 * math.pi * 2
+		ring[i] = mid:PointToWorldSpace(Vector3.new(math.cos(t) * j(sx), rng:NextNumber(-0.25, 0.3) * sy, math.sin(t) * j(sz)))
+	end
+	for i = 0, 4 do
+		local a, b = ring[i], ring[(i + 1) % 5]
+		tri(folder, a, b, top, color:Lerp(Color3.new(1, 1, 1), rng:NextNumber(0, 0.07)), "Rock", 0.6)
+		tri(folder, a, b, bot, color:Lerp(Color3.new(0, 0, 0), 0.2), "Rock", 0.6)
+	end
+end
+
+-- flat strip from world point p to q, lying on a surface with normal n (glowing seams, entry rings)
+local function strip(folder, p, q, n, width, thick, color, mat, transparency, name)
+	local len = (q - p).Magnitude
+	if len < 0.05 then return end
+	local s = part(folder, {
+		Name = name or "Strip", CFrame = CFrame.lookAt((p + q) / 2, q, n), Size = Vector3.new(width, thick, len + width * 0.5),
+		Material = mat or MAT.Neon, Color = color, Transparency = transparency or 0, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
+	})
+	return s
+end
+
 ---------------------------------------------------------------- Desert: gate carved into a sandstone mesa
 BUILD.Desert = function(folder, at, F, rng)
 	local SAND = { hex("e2b97a"), hex("d9ad6c"), hex("e8c48a") }
@@ -731,46 +799,219 @@ BUILD.Swamp = function(folder, at, F, rng)
 	title(folder, at(0, 50, -14), "SWAMP", "World 4", hex("b7f06a"), hex("223a12"))
 end
 
----------------------------------------------------------------- Volcano: basalt arch with lava cracks and a lava fall
+---------------------------------------------------------------- Volcano: faceted cone with a glowing crater, door carved into its foot
+-- (lobby-luxury r2: the old mouth was a pile of tilted cubes with a sunburst of lava sticks. Now one clear low-poly
+-- silhouette in the cove mountains' facet style. The front is one mesh: rings of facets from the door rim out to the
+-- volcano outline (concave sides, crater on top), so the niche, rim and slopes join without seams. Dark warm basalt
+-- brightening toward the lit crater, lava seams down the flanks, stone-segment rim with a glowing entry ring.)
 BUILD.Volcano = function(folder, at, F, rng)
-	local BASALT = { hex("3a3438"), hex("443d41"), hex("312c30"), hex("4d4549") }
-	local LAVA = hex("ff7a1a")
-	local topAt = massif(folder, at, rng, {
-		HalfWidth = 30, Height = 48, Depth = 44, Material = MAT.Basalt, Colors = BASALT, Block = 8, Tilt = 14, Throat = hex("1a0a06"),
-	})
-	archRing(folder, at, rng, { Thick = 3.6, Depth = 4, Material = MAT.Basalt, Colors = { hex("2a2528"), hex("332d30") }, Count = 15, Name = "BasaltRim" })
-	for i = 0, 15 do
-		local t = i / 15 * math.pi
-		local ex, ey = math.cos(t), math.sin(t)
-		part(folder, { Name = "Crack", CFrame = at(ex * 15.6, 19.5 + ey * 15.6, -2.3) * CFrame.Angles(0, 0, t + rng:NextNumber(-0.5, 0.5)), Size = Vector3.new(rng:NextNumber(3, 7), 0.45, 0.3), Material = MAT.Neon, Color = LAVA, CanCollide = false })
+	local V3 = Vector3.new
+	local function W(v) return F:PointToWorldSpace(v) end
+	local LAVA, LAVA_HOT, LAVA_GLOW = hex("ff6a10"), hex("ffc46a"), hex("ff8a3a")
+	local R, SPRING = 12, 19.5 -- door opening (matches the portal screen)
+	local CZ, TOP, CRATER_R = 30, 76, 14
+	local SIL = { { -2, 60 }, { 18, 44 }, { 38, 31 }, { 58, 21 }, { 76, 14 } } -- { y, half width }, foot to crater
+	-- elliptical cross-section: wide, shallow foothills (the door is not at the end of a deep notch), rounder up top
+	local function depthScale(y) return 0.55 + 0.3 * math.clamp(y / TOP, 0, 1) end
+	local function vary(c, k) return c:Lerp(k > 0 and Color3.new(1, 1, 1) or Color3.new(0, 0, 0), math.abs(k)) end
+	local function halfWidth(y)
+		if y <= SIL[1][1] then return SIL[1][2] end
+		for i = 1, #SIL - 1 do
+			local a, b = SIL[i], SIL[i + 1]
+			if y <= b[1] then return a[2] + (b[2] - a[2]) * (y - a[1]) / (b[1] - a[1]) end
+		end
+		return SIL[#SIL][2]
 	end
-	for i = 1, 8 do
-		local x = (rng:NextNumber() < 0.5 and -1 or 1) * rng:NextNumber(17, 28)
-		part(folder, { Name = "Crack", CFrame = at(x, rng:NextNumber(4, topAt(x) - 6), -1.2) * CFrame.Angles(0, 0, rng:NextNumber(0, 3)), Size = Vector3.new(rng:NextNumber(4, 9), 0.5, 0.3), Material = MAT.Neon, Color = LAVA, CanCollide = false })
+	local function frontZ(x, y) -- the cone's front surface (axis at z = CZ)
+		local r = halfWidth(y)
+		local ax = math.min(math.abs(x), r)
+		return CZ - depthScale(y) * math.sqrt(r * r - ax * ax)
 	end
-	local glow = part(folder, { Name = "Glow", CFrame = at(0, 16, -4), Size = Vector3.one, Transparency = 1, CanCollide = false, CanQuery = false })
-	light(glow, hex("ff8a3a"), 34, 2)
-	local x = -24
-	local top = topAt(x) - 3
-	part(folder, { Name = "LavaFall", CFrame = at(x, top / 2, -3.2), Size = Vector3.new(5, top, 0.6), Material = MAT.Neon, Color = hex("ff6a10"), CanCollide = false })
-	part(folder, { Name = "LavaFallEdge", CFrame = at(x, top / 2, -3.4), Size = Vector3.new(6.4, top, 0.3), Material = MAT.Neon, Color = hex("ffb347"), Transparency = 0.5, CanCollide = false })
-	local pool = part(folder, { Name = "LavaPool", Shape = Enum.PartType.Cylinder, CFrame = at(x, 0.2, -8) * CFrame.Angles(0, 0, math.rad(90)), Size = Vector3.new(0.4, 14, 14), Material = MAT.Neon, Color = hex("ff6a10") })
-	light(pool, hex("ff7a2a"), 26, 2)
-	for i = 0, 9 do
-		local a = i / 10 * math.pi * 2
-		part(folder, { Name = "PoolRim", CFrame = at(x + math.cos(a) * 7.6, 0.8, -8 + math.sin(a) * 7.6) * tilt(rng, 15), Size = Vector3.new(3.6, 2, 3), Material = MAT.Basalt, Color = pick(rng, BASALT) })
+	local function onCircle(theta, r, y) return V3(math.sin(theta) * r, y, CZ - math.cos(theta) * r * depthScale(y)) end
+
+	-- crater rim loop (shared by the slopes, the crater wall and the back): front -90..90, then the back
+	local RIM_DEG = { -90, -30, 0, 30, 90, 130, 180, 230 }
+	local rim = {}
+	for i, d in ipairs(RIM_DEG) do rim[i] = onCircle(math.rad(d), CRATER_R * rng:NextNumber(0.94, 1.06), TOP + rng:NextNumber(-0.5, 0.6)) end
+	rim[1] = V3(-CRATER_R, TOP, CZ)
+	rim[5] = V3(CRATER_R, TOP, CZ)
+
+	-- door outline samples (pos, outward normal) and the matching outline points of the volcano
+	local door = {}
+	for _, y in ipairs({ -2, 4, 10, 16 }) do table.insert(door, { Vector2.new(-R, y), Vector2.new(-1, 0) }) end
+	for k = 0, 12 do
+		local phi = math.pi - k / 12 * math.pi
+		local n = Vector2.new(math.cos(phi), math.sin(phi))
+		table.insert(door, { Vector2.new(0, SPRING) + n * R, n })
 	end
-	emitter(pool, { Color = ColorSequence.new(hex("ffb347"), hex("ff3a0a")), LightEmission = 1, Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) }), Lifetime = NumberRange.new(1.5, 3), Rate = 8, Speed = NumberRange.new(4, 8), SpreadAngle = Vector2.new(30, 30), Acceleration = Vector3.new(0, -2, 0), EmissionDirection = Enum.NormalId.Right })
-	local smoke = part(folder, { Name = "Smoke", CFrame = at(4, topAt(4) + 2, 12), Size = Vector3.new(12, 1, 12), Transparency = 1, CanCollide = false, CanQuery = false })
-	emitter(smoke, { Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(hex("5a4a48")), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) }), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 4), NumberSequenceKeypoint.new(1, 12) }), Lifetime = NumberRange.new(5, 8), Rate = 3, Speed = NumberRange.new(2, 4), EmissionDirection = Enum.NormalId.Top })
-	for i = 1, 8 do
-		local xx = (rng:NextNumber() < 0.5 and -1 or 1) * rng:NextNumber(14, 36)
-		if math.abs(xx - x) > 9 then
-			local r = part(folder, { Name = "Rock", CFrame = at(xx, 1.2, rng:NextNumber(-16, -2)) * tilt(rng, 30), Size = Vector3.new(rng:NextNumber(2, 4.5), rng:NextNumber(1.8, 3.5), rng:NextNumber(2, 4)), Material = MAT.Basalt, Color = pick(rng, BASALT) })
-			if i % 3 == 0 then part(folder, { Name = "RockGlow", CFrame = r.CFrame * CFrame.new(0, r.Size.Y / 2, 0), Size = Vector3.new(r.Size.X * 0.6, 0.2, r.Size.Z * 0.6), Material = MAT.Neon, Color = LAVA, CanCollide = false }) end
+	for _, y in ipairs({ 16, 10, 4, -2 }) do table.insert(door, { Vector2.new(R, y), Vector2.new(1, 0) }) end
+	local outline = {} -- 21 points: left flank (vertices + midpoints), crater front rim, right flank
+	for i = 1, #SIL do
+		table.insert(outline, { -SIL[i][2], SIL[i][1] })
+		if i < #SIL then table.insert(outline, { -(SIL[i][2] + SIL[i + 1][2]) / 2, (SIL[i][1] + SIL[i + 1][1]) / 2 }) end
+	end
+	local sideCount = #outline -- 9
+	local O = {}
+	for i = 1, sideCount do
+		local x, y = outline[i][1], outline[i][2]
+		O[i] = (i == sideCount) and rim[1] or V3(x, y, CZ)
+	end
+	O[10], O[11], O[12] = rim[2], rim[3], rim[4]
+	for i = 1, sideCount do
+		local src = O[sideCount + 1 - i]
+		O[12 + i] = (i == 1) and rim[5] or V3(-src.X, src.Y, CZ)
+	end
+	local NS = #door -- 21
+	assert(#O == NS, "outline/door sample mismatch")
+
+	-- rings: reveal (behind the screen), reveal front, rim face, rim bevel, then out to the outline
+	local P = {}
+	local function addRing(fn) table.insert(P, {}) for s = 1, NS do P[#P][s] = fn(s) end end
+	local function doorPt(s, d) local v = door[s][1] + door[s][2] * d return v end
+	addRing(function(s) local v = doorPt(s, 0) return V3(v.X, v.Y, 1.4) end)
+	addRing(function(s) local v = doorPt(s, 0) return V3(v.X, v.Y, -1.4) end)
+	addRing(function(s) local v = doorPt(s, 3.6) return V3(v.X, v.Y, -1.8) end)
+	addRing(function(s) local v = doorPt(s, 4.6) return V3(v.X, v.Y, -1.0) end)
+	local RIM_RING = 4
+	for _, t in ipairs({ 0.12, 0.27, 0.45, 0.65, 0.83, 1 }) do
+		addRing(function(s)
+			if t == 1 then return O[s] end
+			local a = P[RIM_RING][s]
+			local xy = Vector2.new(a.X, a.Y):Lerp(Vector2.new(O[s].X, O[s].Y), t)
+			local j = 1.3 * (1 - math.abs(2 * t - 1) * 0.5)
+			local x = xy.X + rng:NextNumber(-j, j)
+			local y = (door[s][1].Y < 0) and -2 or (xy.Y + rng:NextNumber(-j, j))
+			local k = math.min(1, t / 0.27)
+			k = k * k * (3 - 2 * k)
+			local z = a.Z + (frontZ(x, y) - a.Z) * k + rng:NextNumber(-0.6, 0.6)
+			return V3(x, y, z)
+		end)
+	end
+
+	local cone = Instance.new("Model", folder)
+	cone.Name = "Cone"
+	local RIM_A, RIM_B, RIM_KEY = hex("4d3846"), hex("41303c"), hex("6e4448")
+	local REVEAL, BEVEL = hex("5c2e28"), hex("3a2b37")
+	local FOOT, CREST = hex("261d29"), hex("5a3a42")
+	local mid = (NS + 1) / 2
+	local function quad(a, b, c, d, col, name, th, vary2)
+		tri(cone, W(a), W(b), W(c), col, name, th)
+		tri(cone, W(a), W(c), W(d), vary2 and vary(col, rng:NextNumber(-0.05, 0.05)) or col, name, th)
+	end
+	for k = 1, #P - 1 do
+		for s = 1, NS - 1 do
+			local a, b, c, d = P[k][s], P[k][s + 1], P[k + 1][s + 1], P[k + 1][s]
+			local col, name, th = nil, "Slope", 1
+			if k == 1 then
+				col, name, th = REVEAL, "Reveal", 0.6
+			elseif k == 2 then
+				col, name, th = (math.abs(s + 0.5 - mid) < 1) and RIM_KEY or ((s % 2 == 0) and RIM_A or RIM_B), "Rim", 0.8
+			elseif k == 3 then
+				col, name, th = BEVEL, "Bevel", 0.8
+			else
+				local y = (a.Y + b.Y + c.Y + d.Y) / 4
+				col = FOOT:Lerp(CREST, math.clamp(y / TOP, 0, 1) ^ 1.3)
+				if k == 4 then col = col:Lerp(hex("6a3a34"), 0.35) end -- the niche walls catch the door glow
+				col = vary(col, rng:NextNumber(-0.08, 0.06))
+			end
+			quad(a, b, c, d, col, name, th, k > 3)
 		end
 	end
-	title(folder, at(0, 54, -10), "VOLCANO", "World 5", hex("ffa04a"), hex("4a1606"))
+	-- the flanks turn the corner toward the cliffs, so side views see a closed shape
+	local function back(o, sign)
+		if o.Y >= TOP - 0.01 then return sign < 0 and rim[8] or rim[6] end
+		return onCircle(math.rad(sign < 0 and 230 or 130), halfWidth(o.Y), o.Y)
+	end
+	local SIDE = hex("221a26")
+	for s = 1, sideCount - 1 do
+		quad(O[s], O[s + 1], back(O[s + 1], -1), back(O[s], -1), vary(SIDE, rng:NextNumber(-0.05, 0.05)), "Flank", 1, true)
+		local r1, r2 = NS + 1 - s, NS - s
+		quad(O[r1], O[r2], back(O[r2], 1), back(O[r1], 1), vary(SIDE, rng:NextNumber(-0.05, 0.05)), "Flank", 1, true)
+	end
+	-- back of the crest: rim 130..230 down to the flanks' top-back ring
+	local yb = SIL[#SIL - 1][1]
+	local backLow = { back(V3(1, yb, 0), 1), onCircle(math.pi, halfWidth(yb), yb), back(V3(-1, yb, 0), -1) }
+	quad(rim[6], rim[7], backLow[2], backLow[1], hex("3e2c36"), "BackRim", 1)
+	quad(rim[7], rim[8], backLow[3], backLow[2], hex("3e2c36"), "BackRim", 1)
+	-- crater: inner wall down to the lava
+	local lip = {}
+	for i, d in ipairs(RIM_DEG) do lip[i] = onCircle(math.rad(d), 9.5, TOP - 3) end
+	for i = 1, #rim do
+		local i1 = i % #rim + 1
+		quad(rim[i], rim[i1], lip[i1], lip[i], vary(hex("8a3a26"), rng:NextNumber(-0.08, 0.08)), "CraterWall", 0.8)
+	end
+	local crater = part(folder, { Name = "CraterLava", Shape = Enum.PartType.Cylinder, CFrame = at(0, TOP - 2.8, CZ) * CFrame.Angles(0, 0, math.rad(90)), Size = V3(0.6, 21, 21), Material = MAT.Neon, Color = LAVA, CanCollide = false })
+	part(folder, { Name = "CraterCore", Shape = Enum.PartType.Cylinder, CFrame = at(0, TOP - 2.55, CZ) * CFrame.Angles(0, 0, math.rad(90)), Size = V3(0.4, 10, 10), Material = MAT.Neon, Color = LAVA_HOT, CanCollide = false })
+	light(crater, hex("ff7a2a"), 30, 1.6) -- brighter washed the whole cone flat red; the seams need dark rock around them
+	local smoke = part(folder, { Name = "Smoke", CFrame = at(0, TOP + 1, CZ), Size = V3(9, 1, 9), Transparency = 1, CanCollide = false, CanQuery = false })
+	emitter(smoke, { Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(hex("6a4a52"), hex("3a3040")), LightInfluence = 0.5, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(0.6, 0.75), NumberSequenceKeypoint.new(1, 1) }), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 22) }), Lifetime = NumberRange.new(8, 12), Rate = 2.5, Speed = NumberRange.new(3, 5), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-10, 10), EmissionDirection = Enum.NormalId.Top, Acceleration = V3(1.5, 0.4, 0) })
+	emitter(smoke, { Color = ColorSequence.new(LAVA_HOT, LAVA), LightEmission = 1, Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) }), Lifetime = NumberRange.new(2, 3.5), Rate = 9, Speed = NumberRange.new(7, 12), SpreadAngle = Vector2.new(22, 22), EmissionDirection = Enum.NormalId.Top, Acceleration = V3(0, -4, 0) })
+
+	-- lava seams down the flanks, along the facet edges of one ring (so they lie on the surface)
+	local seams = Instance.new("Model", folder)
+	seams.Name = "LavaSeams"
+	local function normalAt(k, s)
+		local along = P[k][math.min(NS, s + 1)] - P[k][math.max(1, s - 1)]
+		local out = P[math.min(#P, k + 1)][s] - P[math.max(1, k - 1)][s]
+		local n = along:Cross(out).Unit
+		if n.Z > 0 then n = -n end -- face the plaza
+		return n
+	end
+	-- a seam follows facet edges only: along a ring, along a sample line, or a quad's own diagonal
+	local function seam(path, w0, w1)
+		for i = 1, #path - 1 do
+			local ka, sa, kb, sb = path[i][1], path[i][2], path[i + 1][1], path[i + 1][2]
+			local a, b = P[ka][sa], P[kb][sb]
+			local n = (normalAt(ka, sa) + normalAt(kb, sb)).Unit
+			local wn = F:VectorToWorldSpace(n)
+			local pa, pb = W(a) + wn * 0.55, W(b) + wn * 0.55
+			local width = w0 + (w1 - w0) * (i - 1) / math.max(1, #path - 2)
+			strip(seams, pa, pb, wn, width, 0.3, LAVA, MAT.Neon, 0, "Seam")
+			strip(seams, pa - wn * 0.1, pb - wn * 0.1, wn, width * 2.4, 0.2, LAVA_GLOW, MAT.Neon, 0.6, "SeamGlow")
+		end
+	end
+	-- lava pours over the front lip of the crater and splits into two meandering flows down the face
+	local FLOW_OCEAN = { { 10, 12 }, { 9, 12 }, { 8, 12 }, { 8, 13 }, { 8, 14 }, { 7, 14 }, { 7, 15 }, { 7, 16 }, { 8, 17 }, { 8, 18 }, { 8, 19 } }
+	local FLOW_BOARDS = { { 10, 10 }, { 9, 10 }, { 8, 10 }, { 8, 9 }, { 7, 8 }, { 7, 7 }, { 8, 7 }, { 8, 6 }, { 7, 5 }, { 7, 4 } }
+	seam(FLOW_OCEAN, 2, 0.8)
+	seam(FLOW_BOARDS, 1.7, 0.6)
+	local K80, SEAM_END = 8, 19
+
+	-- dark backing behind the screen (a shadow gap between the screen and the reveal)
+	part(folder, { Name = "Throat", CFrame = at(0, (SPRING + R) / 2, 2.2), Size = V3(2 * R + 3, SPRING + R + 4, 1.2), Material = MAT.SmoothPlastic, Color = hex("140a08") })
+	-- glowing entry ring on the rim face
+	local ring = Instance.new("Model", folder)
+	ring.Name = "EntryRing"
+	local nF = F:VectorToWorldSpace(V3(0, 0, -1))
+	for s = 1, NS - 1 do
+		local a, b = doorPt(s, 0.45), doorPt(s + 1, 0.45)
+		local pa, pb = W(V3(a.X, math.max(a.Y, 0), -1.85)), W(V3(b.X, math.max(b.Y, 0), -1.85))
+		strip(ring, pa, pb, nF, 0.55, 0.3, LAVA, MAT.Neon, 0, "Ring")
+		strip(ring, pa + nF * 0.05, pb + nF * 0.05, nF, 1.6, 0.15, LAVA_GLOW, MAT.Neon, 0.6, "RingGlow")
+	end
+	local glow = part(folder, { Name = "Glow", CFrame = at(0, 14, -7), Size = Vector3.one, Transparency = 1, CanCollide = false, CanQuery = false })
+	light(glow, LAVA_GLOW, 18, 1.2)
+
+	-- foot: low-poly boulders, a lava pool where the long seam ends
+	local BASALT = hex("2e2430")
+	local foot = Instance.new("Model", folder)
+	foot.Name = "Foot"
+	for _, b in ipairs({ { -24, -6, 5.5 }, { -32, -2, 4 }, { -19, -10, 3 }, { 22, -7, 4.2 }, { 30, -11, 2.6 }, { 54, 3, 4.5 } }) do
+		facetRock(foot, at(b[1], 2.2, b[2]) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), V3(b[3] * 1.4, b[3], b[3] * 1.2), vary(BASALT, rng:NextNumber(-0.05, 0.08)), rng)
+	end
+	local endPt = P[K80][SEAM_END]
+	local px, pz = endPt.X + 3, frontZ(endPt.X + 3, 0) - 6
+	local pool = part(folder, { Name = "LavaPool", Shape = Enum.PartType.Cylinder, CFrame = at(px, 2.55, pz) * CFrame.Angles(0, 0, math.rad(90)), Size = V3(0.4, 10, 10), Material = MAT.Neon, Color = LAVA, CanCollide = false })
+	part(folder, { Name = "LavaPoolCore", Shape = Enum.PartType.Cylinder, CFrame = at(px, 2.7, pz) * CFrame.Angles(0, 0, math.rad(90)), Size = V3(0.3, 5, 5), Material = MAT.Neon, Color = LAVA_HOT, CanCollide = false })
+	light(pool, LAVA_GLOW, 20, 1.6)
+	emitter(pool, { Color = ColorSequence.new(LAVA_HOT, LAVA), LightEmission = 1, Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) }), Lifetime = NumberRange.new(1.5, 2.5), Rate = 5, Speed = NumberRange.new(3, 6), SpreadAngle = Vector2.new(25, 25), Acceleration = V3(0, -3, 0), EmissionDirection = Enum.NormalId.Right })
+	for i = 0, 6 do
+		local a = i / 7 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		facetRock(foot, at(px + math.cos(a) * 5.8, 2.2, pz + math.sin(a) * 5.8) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), V3(2.6, 1.6, 2.2), vary(BASALT, rng:NextNumber(-0.04, 0.06)), rng)
+	end
+	-- the lava runs from the seam's end down into the pool
+	strip(seams, W(endPt) + F:VectorToWorldSpace(normalAt(K80, SEAM_END)) * 0.55, at(px - 2, 2.7, pz + 3).Position, F:VectorToWorldSpace(V3(0, 1, -0.3).Unit), 0.9, 0.3, LAVA, MAT.Neon, 0, "Seam")
+	title(folder, at(0, 44, -3), "VOLCANO", "World 5", hex("ffa04a"), hex("4a1606"))
 end
 
 ---------------------------------------------------------------- Ocean Islands: giant seashell over a lagoon, palms
@@ -927,11 +1168,9 @@ local function portalFrame(pm)
 	if not screen then return nil end
 	local s = screen.CFrame
 	local look = Vector3.new(s.LookVector.X, 0, s.LookVector.Z).Unit
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { workspace.Lobby.Portals, workspace.Lobby:FindFirstChild("PortalScapes") }
-	local hit = workspace:Raycast(s.Position + look * 8 + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), params)
-	local y = hit and hit.Position.Y or (s.Position.Y - screen.Size.Y / 2 - 1.5)
+	-- base = the old floor line under the screen (lobby-luxury: the floor is terrain with mounds now, so a raycast
+	-- would lift a rebuilt landmark off its door; every landmark was built on this line)
+	local y = s.Position.Y - screen.Size.Y / 2 - 1.5
 	local base = Vector3.new(s.Position.X, y, s.Position.Z)
 	return CFrame.lookAt(base, base + look)
 end

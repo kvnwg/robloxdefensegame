@@ -372,6 +372,13 @@ StarterGui                      — UI
   - **Portal doors:** each door is a glowing window into its world (`LobbyPortals.drawArt`, colours `Data.Lobby.Portals.<id>` Top/Horizon/Sil, inside a clipping frame). Locked doors show a dark "LOCKED / Clear World N" pill. The Grasslands/Haunted arch mortar was moved behind the door.
   - **Look:** `Data.Lobby.Lighting` sets softer bloom, cooler ambient, `GrassLength` 0.5 and `TerrainColors` (Grass/Salt/Ground). `LightingService` applies `GrassLength` per mode (default 0.45) and has Salt/Snow terrain defaults.
   - **Terrain safety:** `MapService` no longer clears all terrain at run start. It only pastes the stored map region, so the lobby terrain survives runs. The lobby geometry and terrain live only in the place file.
+  - **Volcano door** (`LobbyPortalScapes` `BUILD.Volcano`, review `docs/design-review/lobby-volcano-trees/`): one faceted low-poly cone (triangle fan from the door outline to the silhouette, elliptical cross-section) with a glowing crater, smoke and embers. Two lava seams run down the facet edges, with an entry ring, foot boulders and a lava pool. It replaces the cube pile. `portalFrame` now takes its floor height from the screen, not a raycast (the floor is terrain with mounds).
+  - **Grove** (`MapTools.LobbyPremium.Grove` → `workspace.Lobby.Grove`): hand-placed tall trees (GrandTree with a tapering bent trunk and a high dark-teal crown, SpirePine with 7 tiers), leaf-blade clumps, bulb strings and fireflies, in three groups:
+    - Backdrop: behind the leaderboards.
+    - Frame: either side of the spawn walk, crown only, so the shop signs stay readable.
+    - Spawn: behind the spawn point.
+
+    The old small trees are in `ServerStorage.LobbyNatureTreesBackup`. `require(clone)({DryRun=true})` lists problems: trunks near walkways, canopies across portal sightlines, trunks inside other objects. `{Restore=true}` undoes it.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -758,3 +765,9 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 3. Portal doors glow like windows into their worlds (sky, horizon glow, biome silhouettes, path of light). The Grasslands door is not covered by its stone arch. Locked doors show a dark "LOCKED / Clear World N" pill behind the chains, with nothing bleeding past the door frame.
 4. The back mountains are night-blue, so the doors and signs stand out. Frost-capped boulders and glowing crystals sit on both sides of the spawn walk.
 5. PLAY SOLO, then DEBUG > Kill me, then LOBBY: the run map loads with green grass, and back in the lobby the frosted meadow, walkways and grass length are all restored.
+
+### Lobby volcano and trees
+1. Press Play. From the spawn, two tall dark-teal trees frame the walk to the fountain. Their crowns overhang the top of the view, and the DICE SHOP sign and the ITEM INDEX inscription are both readable.
+2. Behind the leaderboards, tall trees and pines stand in the middle distance with a string of coloured bulbs between them. Behind the spawn there is a small forest.
+3. The Volcano portal is a faceted dark cone with a glowing crater, smoke, two lava seams running down its sides and a glowing ring around the door. It is not covered by the Ocean shell.
+4. No tree stands on a walkway, and none hides a portal door from the plaza.

@@ -86,11 +86,12 @@ ServerStorage/MapTools/GrasslandsDecor.lua 9144 3524897297
 ServerStorage/MapTools/GrasslandsProps.lua 14595 3158989990
 ServerStorage/MapTools/LobbyBuilder.lua 37652 3464555508
 ServerStorage/MapTools/LobbyCaves.lua 26408 3118579007
-ServerStorage/MapTools/LobbyPortalScapes.lua 53229 1042143520
+ServerStorage/MapTools/LobbyPortalScapes.lua 65153 1346674014
 ServerStorage/MapTools/LobbyPremium/Cove.lua 8462 3792631754
 ServerStorage/MapTools/LobbyPremium/Floor.lua 5716 3145886126
 ServerStorage/MapTools/LobbyPremium/Fountain.lua 6961 3368623439
 ServerStorage/MapTools/LobbyPremium/Ground.lua 10038 3360011469
+ServerStorage/MapTools/LobbyPremium/Grove.lua 14659 2080655040
 ServerStorage/MapTools/LobbyPremium/Kit.lua 2486 2195727021
 ServerStorage/MapTools/LobbyPremium/Lamps.lua 4341 4010212825
 ServerStorage/MapTools/LobbyPremium/Lights.lua 4613 2292021855

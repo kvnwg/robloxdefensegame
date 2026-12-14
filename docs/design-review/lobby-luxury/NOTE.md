@@ -51,7 +51,7 @@ Final comparison, same kind of view (reference on top): `compare_final_arrival.j
 `final_arrival.jpg`, `final_desert_grasslands_doors.jpg`, `final_ocean_volcano_doors.jpg`, `final_phone_arrival.jpg`, `final_lobby_after_run.jpg`, `compare_final_arrival.jpg`.
 
 ## Still open
-- The Volcano mouth is still a pile of dark cubes, and the Dice Shop's dice wall is bright and busy in the foreground. These facades would need reshaping, not just recolouring.
-- The reference has tall dark trees in the midground that frame each view. Ours relies on the cove pines far away.
+- ~~The Volcano mouth is still a pile of dark cubes~~ (done: a faceted cone, see `../lobby-volcano-trees/`). The Dice Shop's dice wall is still bright and busy in the foreground; it would need reshaping, not just recolouring.
+- ~~The reference has tall dark trees in the midground that frame each view~~ (done: `LobbyPremium.Grove`, see `../lobby-volcano-trees/`).
 - There's no one-line description under each portal title yet, and no entry rings at the doors.
 - No NPCs.
