@@ -1,6 +1,5 @@
 -- LobbyService: requests from the lobby hub (Remotes.LobbyRequest, RemoteFunction).
---   "GoToPad", worldId -> ok, message: a world portal's GO button puts the player on a free party pad
---   as leader with that world picked (PartyService:JoinFreePad checks the world is unlocked).
+--   (no actions right now: portals open the client PLAY menu, parties go through Remotes.PartyRequest)
 -- Everything else in the lobby (dice shop cards, museum, portal art, leaderboard screens) is client-side
 -- and uses the existing remotes (ShopRequest for dice).
 
@@ -13,9 +12,6 @@ local LobbyService = {}
 function LobbyService:Request(player, action, arg)
 	if type(action) ~= "string" then return false, "Bad request" end
 	if not RateLimit(player, "LobbyRequest", 0.5) then return false, "Slow down" end
-	if action == "GoToPad" then
-		return require(script.Parent.PartyService):JoinFreePad(player, arg)
-	end
 	return false, "Unknown action"
 end
 

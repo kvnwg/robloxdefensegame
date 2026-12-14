@@ -1,13 +1,17 @@
--- PartyService: lobby party pads and run servers (Phase 8).
+-- PartyService: lobby PLAY menu parties and run servers (Phase 8; pads replaced by the PLAY menu).
 -- Two modes (RunState.Mode):
---   "Lobby": public servers and Studio. Players gather on workspace.Lobby.Pads. The first player on a
---            pad is the leader: picks party size (1-4), the world (only worlds every member unlocked)
---            and starts. Public servers reserve a server and teleport the party; Studio playtests
---            can't teleport, so the run starts in place (Mode switches to "Run" until ReturnToLobby).
+--   "Lobby": public servers and Studio. From the PLAY menu a player starts a solo run, or creates a
+--            party (leader picks size 2-4 and the world: only worlds every member unlocked) that other
+--            players in the server join from the menu's list. Public servers reserve a server and
+--            teleport the party; Studio playtests can't teleport, so the run starts in place (Mode
+--            switches to "Run" until ReturnToLobby).
 --   "Run":   reserved servers. The party arrives with TeleportData {World, Party, Continue}; the run
 --            starts when everyone arrived (or after GameConfig.Lobby.ArrivalTimeout).
--- Pad attributes (read by the client): Leader, Members, MaxSize, World, AllowedMaxWorld, StartAt.
--- Player attributes: PartyPad, InLobby.
+-- Remotes.PartyRequest (RemoteEvent) actions: "Solo" {World, Continue}, "Create" {World, MaxSize},
+-- "Join" partyId, "Leave"; leader only: "SetSize" n, "SetWorld" id, "Start", "Cancel".
+-- Parties are replicated as ReplicatedStorage.Parties.<id> (Configuration) with attributes
+-- Leader, Members ("uid,uid"), MaxSize, World, AllowedMaxWorld, StartAt.
+-- Player attributes: PartyId, InLobby.
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -19,6 +23,7 @@ local Worlds = require(Data:WaitForChild("Worlds"))
 
 local DataService = require(script.Parent.DataService)
 local RunManager = require(script.Parent.RunManager)
+local RateLimit = require(script.Parent.RateLimit)
 
 local RunState = RS:WaitForChild("RunState")
 local Remotes = RS:WaitForChild("Remotes")
@@ -26,8 +31,10 @@ local L = GameConfig.Lobby
 local IS_STUDIO = RunService:IsStudio()
 
 local PartyService = {}
-local pads = {}      -- [Part] = { Members = {Player}, MaxSize, World, StartAt, Continue }
-local padOf = {}     -- [Player] = Part
+local parties = {}   -- [id] = { Id, Members = {Player}, MaxSize, World, StartAt, Obj }
+local partyOf = {}   -- [Player] = id
+local nextId = 0
+local folder        -- ReplicatedStorage.Parties
 local inPlaceRun = false
 
 local function isRunServer()
@@ -72,107 +79,92 @@ local function setMode(mode)
 	setSpawns(mode == "Lobby")
 end
 
--- Pads -----------------------------------------------------------------------
+-- Parties -------------------------------------------------------------------
 
-local function publish(pad)
-	local st = pads[pad]
-	local ids, allowed = {}, math.huge
+local function allowedFor(members)
+	local allowed = math.huge
+	for _, p in ipairs(members) do allowed = math.min(allowed, highestWorld(p)) end
+	return allowed == math.huge and 1 or allowed
+end
+
+-- clamp a world id to the highest enabled world <= allowed
+local function clampWorld(worldId, allowed)
+	local w = Worlds.ById[worldId]
+	if w and w.Enabled and w.Order <= allowed then return w.Id end
+	local best = Worlds.List[1]
+	for _, cand in ipairs(Worlds.List) do
+		if cand.Enabled and cand.Order <= allowed and cand.Order > best.Order then best = cand end
+	end
+	return best.Id
+end
+
+local function publish(st)
+	local ids = {}
+	for _, p in ipairs(st.Members) do table.insert(ids, tostring(p.UserId)) end
+	local allowed = allowedFor(st.Members)
+	st.World = clampWorld(st.World, allowed)
+	local o = st.Obj
+	o:SetAttribute("Leader", st.Members[1] and st.Members[1].UserId or 0)
+	o:SetAttribute("Members", table.concat(ids, ","))
+	o:SetAttribute("MaxSize", st.MaxSize)
+	o:SetAttribute("World", st.World)
+	o:SetAttribute("AllowedMaxWorld", allowed)
+	o:SetAttribute("StartAt", st.StartAt)
+end
+
+local function disband(st)
+	parties[st.Id] = nil
 	for _, p in ipairs(st.Members) do
-		table.insert(ids, tostring(p.UserId))
-		allowed = math.min(allowed, highestWorld(p))
+		partyOf[p] = nil
+		p:SetAttribute("PartyId", nil)
 	end
-	if allowed == math.huge then allowed = 1 end
-	-- clamp the world to what everyone has unlocked
-	local w = Worlds.ById[st.World]
-	if not w or w.Order > allowed or not w.Enabled then
-		local best = Worlds.List[1]
-		for _, cand in ipairs(Worlds.List) do
-			if cand.Enabled and cand.Order <= allowed and cand.Order > best.Order then best = cand end
-		end
-		st.World = best.Id
-	end
-	pad:SetAttribute("Leader", st.Members[1] and st.Members[1].UserId or 0)
-	pad:SetAttribute("Members", table.concat(ids, ","))
-	pad:SetAttribute("MaxSize", st.MaxSize)
-	pad:SetAttribute("World", st.World)
-	pad:SetAttribute("AllowedMaxWorld", allowed)
-	pad:SetAttribute("StartAt", st.StartAt)
-	pad:SetAttribute("Continue", st.Continue)
-	-- billboard
-	local label = pad:FindFirstChild("Label")
-	local gui = label and label:FindFirstChild("PadGui")
-	if gui then
-		local leader = st.Members[1]
-		local text = leader and ("%s's party  %d/%d\n%s"):format(leader.DisplayName, #st.Members, st.MaxSize, Worlds.ById[st.World].Name)
-			or "PARTY PAD\nStep on to lead a run"
-		if st.StartAt > 0 then text ..= ("\nStarting in %d"):format(math.max(0, math.ceil(st.StartAt - workspace:GetServerTimeNow()))) end
-		gui.Text.Text = text
-	end
-end
-
-local function makeBillboard(pad)
-	local label = pad:FindFirstChild("Label")
-	if not label or label:FindFirstChild("PadGui") then return end
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "PadGui"
-	gui.Size = UDim2.fromOffset(240, 90)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 140
-	local t = Instance.new("TextLabel")
-	t.Name = "Text"
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
-	t.TextScaled = true
-	t.TextColor3 = Color3.new(1, 1, 1)
-	t.TextStrokeTransparency = 0.2
-	t.Parent = gui
-	gui.Parent = label
-end
-
-local function cancelStart(pad)
-	local st = pads[pad]
-	if st.StartAt > 0 then st.StartAt = 0 end
+	st.Obj:Destroy()
 end
 
 local function leave(player)
-	local pad = padOf[player]
-	if not pad then return end
-	padOf[player] = nil
-	player:SetAttribute("PartyPad", nil)
-	local st = pads[pad]
+	local id = partyOf[player]
+	if not id then return end
+	local st = parties[id]
+	partyOf[player] = nil
+	player:SetAttribute("PartyId", nil)
+	if not st then return end
 	local i = table.find(st.Members, player)
 	if i then table.remove(st.Members, i) end
-	cancelStart(pad)
-	if #st.Members == 0 then
-		st.MaxSize, st.Continue = 1, false
-	end
-	publish(pad)
+	st.StartAt = 0
+	if #st.Members == 0 then disband(st) else publish(st) end
 end
 
-local function join(player, pad)
-	local st = pads[pad]
-	if #st.Members >= st.MaxSize or st.StartAt > 0 then return false end
+local function create(player, worldId, maxSize)
+	leave(player)
+	nextId += 1
+	local id = tostring(nextId)
+	local obj = Instance.new("Configuration")
+	obj.Name = id
+	local st = {
+		Id = id, Members = { player }, StartAt = 0, Obj = obj,
+		MaxSize = math.clamp(math.floor(tonumber(maxSize) or 2), 2, L.MaxPartySize),
+		World = clampWorld(worldId, highestWorld(player)),
+	}
+	parties[id] = st
+	partyOf[player] = id
+	player:SetAttribute("PartyId", id)
+	publish(st)
+	obj.Parent = folder
+	return st
+end
+
+local function join(player, id)
+	local st = parties[id]
+	if not st then return false, "That party is gone" end
+	if partyOf[player] == id then return true end
+	if #st.Members >= st.MaxSize then return false, "That party is full" end
+	if st.StartAt > 0 then return false, "That party is starting" end
+	leave(player)
 	table.insert(st.Members, player)
-	padOf[player] = pad
-	player:SetAttribute("PartyPad", pad.Name)
-	if #st.Members == 1 then st.MaxSize = 1 end
-	publish(pad)
+	partyOf[player] = id
+	player:SetAttribute("PartyId", id)
+	publish(st)
 	return true
-end
-
-local function standingOn(player)
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if not root or not hum or hum.Health <= 0 then return nil end
-	for pad in pairs(pads) do
-		local rel = pad.CFrame:PointToObjectSpace(root.Position)
-		if math.abs(rel.X) <= pad.Size.X / 2 and math.abs(rel.Z) <= pad.Size.Z / 2
-			and rel.Y >= 0 and rel.Y <= L.PadHeight then
-			return pad
-		end
-	end
-	return nil
 end
 
 -- Starting a run -------------------------------------------------------------
@@ -185,89 +177,95 @@ local function startInPlace(st)
 	RunManager:StartRun({ World = st.World, Continue = st.Continue, PartySize = #st.Members, Leader = st.Members[1] and st.Members[1].UserId or nil })
 end
 
--- Studio "Start Solo" shortcut: same in-place start as a pad (Mode Run, players moved to the map).
+-- Studio "Start Solo" shortcut: same in-place start as the PLAY menu (Mode Run, players moved to the map).
 function PartyService:StartSoloInPlace(player, opts)
 	opts = type(opts) == "table" and opts or {}
 	startInPlace({ World = opts.World, Continue = opts.Continue, Members = { player } })
 end
 
-local function teleportParty(pad, st)
-	local members = table.clone(st.Members)
+-- returns ok
+local function teleport(members, world, continue)
 	local ok, err = pcall(function()
 		local code = TeleportService:ReserveServer(game.PlaceId)
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerAccessCode = code
 		local ids = {}
 		for _, p in ipairs(members) do table.insert(ids, p.UserId) end
-		options:SetTeleportData({ World = st.World, Party = ids, Continue = st.Continue == true })
+		options:SetTeleportData({ World = world, Party = ids, Continue = continue == true })
 		TeleportService:TeleportAsync(game.PlaceId, members, options)
 	end)
 	if not ok then
 		warn("[PartyService] Teleport failed: " .. tostring(err))
 		for _, p in ipairs(members) do notify(p, "Teleport failed, try again", "error") end
-		st.StartAt = 0
-		publish(pad)
+	end
+	return ok
+end
+
+local function launchParty(st)
+	st.StartAt = 0
+	if #st.Members == 0 then disband(st) return end
+	local snapshot = { World = st.World, Continue = false, Members = table.clone(st.Members) }
+	if IS_STUDIO then
+		disband(st)
+		startInPlace(snapshot)
+	else
+		publish(st)
+		if teleport(snapshot.Members, snapshot.World, false) then
+			st.Launched = true
+		end
 	end
 end
 
-local function launch(pad)
-	local st = pads[pad]
-	st.StartAt = 0
-	if #st.Members == 0 then publish(pad) return end
+local soloBusy = {}
+local function startSolo(player, arg)
+	arg = type(arg) == "table" and arg or {}
+	if soloBusy[player] then return end
+	local w = type(arg.World) == "string" and Worlds.ById[arg.World]
+	if not w or not w.Enabled then notify(player, "Pick a world", "error") return end
+	if w.Order > highestWorld(player) then notify(player, "That world is locked", "error") return end
+	leave(player)
+	local cont = arg.Continue == true
 	if IS_STUDIO then
-		local snapshot = { World = st.World, Continue = st.Continue, Members = table.clone(st.Members) }
-		for _, p in ipairs(table.clone(st.Members)) do leave(p) end
-		startInPlace(snapshot)
+		startInPlace({ World = w.Id, Continue = cont, Members = { player } })
 	else
-		publish(pad)
-		teleportParty(pad, st)
+		soloBusy[player] = true
+		teleport({ player }, w.Id, cont)
+		task.delay(10, function() soloBusy[player] = nil end)
 	end
 end
 
 function PartyService:Request(player, action, arg)
-	local pad = padOf[player]
-	if not pad then return end
-	local st = pads[pad]
-	if st.Members[1] ~= player then return end -- leader only
+	if RunState:GetAttribute("Mode") ~= "Lobby" then return end
+	if action == "Solo" then return startSolo(player, arg) end
+	if action == "Create" then
+		arg = type(arg) == "table" and arg or {}
+		create(player, arg.World, arg.MaxSize)
+		return
+	end
+	if action == "Join" then
+		local ok, msg = join(player, tostring(arg))
+		if not ok and msg then notify(player, msg, "error") end
+		return
+	end
+	if action == "Leave" then leave(player) return end
+	local st = parties[partyOf[player] or ""]
+	if not st or st.Members[1] ~= player then return end -- leader only
 	if action == "SetSize" then
-		local n = math.clamp(math.floor(tonumber(arg) or 1), 1, L.MaxPartySize)
+		local n = math.clamp(math.floor(tonumber(arg) or 2), 2, L.MaxPartySize)
 		if n < #st.Members then return end
 		st.MaxSize = n
 	elseif action == "SetWorld" then
 		local w = type(arg) == "string" and Worlds.ById[arg]
 		if not w or not w.Enabled then return end
 		st.World = w.Id
-	elseif action == "SetContinue" then
-		st.Continue = arg == true
 	elseif action == "Start" then
 		if st.StartAt > 0 then return end
+		if #st.Members < 2 then notify(player, "Wait for another player, or play solo", "error") return end
 		st.StartAt = workspace:GetServerTimeNow() + L.StartCountdown
 	elseif action == "Cancel" then
-		cancelStart(pad)
+		st.StartAt = 0
 	end
-	publish(pad)
-end
-
--- Lobby portals (LobbyService): put the player on an empty pad as its leader with that world picked.
--- Returns ok, message.
-function PartyService:JoinFreePad(player, worldId)
-	if RunState:GetAttribute("Mode") ~= "Lobby" then return false, "Not in the lobby" end
-	local w = type(worldId) == "string" and Worlds.ById[worldId]
-	if not w or not w.Enabled then return false, "Unknown world" end
-	if w.Order > highestWorld(player) then return false, "World locked" end
-	if padOf[player] then leave(player) end
-	local best, bestName
-	for pad, st in pairs(pads) do
-		if #st.Members == 0 and st.StartAt == 0 and (not bestName or pad.Name < bestName) then
-			best, bestName = pad, pad.Name
-		end
-	end
-	if not best then return false, "All party pads are busy" end
-	moveTo(player, best)
-	if not join(player, best) then return false, "Pad is busy" end
-	pads[best].World = w.Id
-	publish(best)
-	return true, "Party pad ready: press START"
+	publish(st)
 end
 
 -- Return to the lobby after a run
@@ -323,9 +321,10 @@ function PartyService:Init()
 	RunState:SetAttribute("Mode", "Lobby")
 	Remotes.PartyRequest.OnServerEvent:Connect(function(player, action, arg)
 		if type(action) ~= "string" then return end
+		if not RateLimit(player, "PartyRequest", 0.25) then return end
 		self:Request(player, action, arg)
 	end)
-	Players.PlayerRemoving:Connect(leave)
+	Players.PlayerRemoving:Connect(function(p) leave(p); soloBusy[p] = nil end)
 	Players.PlayerAdded:Connect(function(p)
 		p:SetAttribute("InLobby", RunState:GetAttribute("Mode") == "Lobby" or nil)
 	end)
@@ -337,33 +336,20 @@ function PartyService:Init()
 	end
 
 	setMode("Lobby")
-	local folder = workspace:WaitForChild("Lobby", 10)
-	folder = folder and folder:FindFirstChild("Pads")
-	if not folder then warn("[PartyService] workspace.Lobby.Pads missing") return end
-	for _, pad in ipairs(folder:GetChildren()) do
-		if pad:IsA("BasePart") and pad.Name:match("^Pad%d+$") then
-			pads[pad] = { Members = {}, MaxSize = 1, World = Worlds.List[1].Id, StartAt = 0, Continue = false }
-			makeBillboard(pad)
-			publish(pad)
-		end
-	end
+	folder = RS:FindFirstChild("Parties") or Instance.new("Folder")
+	folder.Name = "Parties"
+	folder.Parent = RS
 	DataService.ProfileLoaded.Event:Connect(function(p)
-		if padOf[p] then publish(padOf[p]) end
+		local st = parties[partyOf[p] or ""]
+		if st then publish(st) end
 	end)
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
 			if RunState:GetAttribute("Mode") == "Lobby" then
-				for _, p in ipairs(Players:GetPlayers()) do
-					local on = standingOn(p)
-					if padOf[p] and on ~= padOf[p] then leave(p) end
-					if on and not padOf[p] then join(p, on) end
-				end
 				local now = workspace:GetServerTimeNow()
-				for pad, st in pairs(pads) do
-					if st.StartAt > 0 then
-						if now >= st.StartAt then launch(pad) else publish(pad) end
-					end
+				for _, st in pairs(parties) do
+					if st.StartAt > 0 and now >= st.StartAt then launchParty(st) end
 				end
 			end
 		end

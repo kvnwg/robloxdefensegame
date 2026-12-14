@@ -201,14 +201,21 @@ UI.Hud = {
 	Pills = {
 		Height = 44, Width = 118, Gap = 8, Y = 8,
 		List = {
-			{ Name = "Pads", Text = "Pads", Icon = "Crown", Color = rgb(255, 196, 40), Action = "GoToPad",
-				Tip = "Jump onto a free party pad" },
 			{ Name = "Dice", Text = "Dice", Icon = "Dice", Color = rgb(170, 110, 255), Action = "Guide", Target = "DiceShop",
 				Tip = "Show the way to the Dice Shop" },
 			{ Name = "Index", Text = "Index", Icon = "Index", Color = rgb(70, 160, 255), Action = "Guide", Target = "Museum",
 				Tip = "Show the way to the Index museum" },
 			{ Name = "Shop", Text = "Shop", Icon = "Shop", Color = rgb(80, 210, 90), Action = "Panel", Panel = "Shop",
 				Tip = "Game passes and items" },
+		},
+	},
+	-- lobby PLAY button (bottom centre) and the PLAY menu (PlayMenuController)
+	PlayMenu = {
+		Button = { Width = 230, Height = 70, Bottom = 20, ShineEvery = 3.5 },
+		TileHeight = 64,
+		WorldColors = {
+			Grasslands = rgb(125, 220, 90), Desert = rgb(255, 211, 107), Snow = rgb(150, 210, 255), Swamp = rgb(183, 240, 106),
+			Volcano = rgb(255, 140, 60), OceanIslands = rgb(127, 240, 236), HauntedForest = rgb(201, 166, 255), SkyRealm = rgb(255, 240, 176),
 		},
 	},
 	-- path guide shown by the Dice / Index pills (client-only beam)

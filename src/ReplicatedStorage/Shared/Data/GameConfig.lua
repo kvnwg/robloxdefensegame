@@ -191,7 +191,6 @@ return {
 		MaxPartySize = 4,
 		StartCountdown = 5,       -- seconds after the leader presses Start
 		ArrivalTimeout = 25,      -- run servers start once the whole party arrived, or after this many seconds
-		PadHeight = 10,           -- how far above a pad still counts as standing on it
 	},
 	Coop = {
 		TerminalRange = 18,       -- studs from the base shop terminal to roll / buy run upgrades

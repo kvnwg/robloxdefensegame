@@ -1,6 +1,6 @@
 -- HUD (reference pass). Everything here lives in the HUD ScreenGui (IgnoreGuiInset, so the top row shares
 -- the Roblox top bar):
---   * top-centre: lobby pill buttons (Pads / Dice / Index / Shop) in the lobby; in runs the TopStack with the
+--   * top-centre: lobby pill buttons (Dice / Index / Shop) in the lobby; in runs the TopStack with the
 --     wave card (world, WAVE N + boss tag, your health bar (+ players alive in co-op), enemies, next-wave countdown), the boss bar and
 --     WeatherController's hazard pill
 --   * top-right: dark "Claim" pill (calendar + count badge = DailyClaimable + ProgressClaimable) that opens
@@ -283,7 +283,6 @@ function HUDController:Start()
 		guide = my
 	end
 
-	local busyPad = false
 	for i, d in ipairs(P.List) do
 		local b = UIKit.new("TextButton", {
 			Name = "Pill_" .. d.Name, Text = "", AutoButtonColor = false, BackgroundColor3 = DARK, BackgroundTransparency = 0.08,
@@ -307,20 +306,6 @@ function HUDController:Start()
 				openPanel(d.Panel, true)
 			elseif d.Action == "Guide" then
 				showGuide(d.Target, d.Text)
-			elseif d.Action == "GoToPad" then
-				if busyPad then return end
-				busyPad = true
-				task.spawn(function()
-					local hw = math.clamp(tonumber(player:GetAttribute("HighestUnlockedWorld")) or 1, 1, #Worlds.List)
-					local w = Worlds.List[hw]
-					while w and not w.Enabled and hw > 1 do hw -= 1; w = Worlds.List[hw] end
-					local remote = ReplicatedStorage:WaitForChild("Remotes"):FindFirstChild("LobbyRequest")
-					if remote and w then
-						local okCall, ok, msg = pcall(remote.InvokeServer, remote, "GoToPad", w.Id)
-						if okCall and msg then toast(msg, ok and "success" or "error") end
-					end
-					busyPad = false
-				end)
 			end
 		end)
 	end

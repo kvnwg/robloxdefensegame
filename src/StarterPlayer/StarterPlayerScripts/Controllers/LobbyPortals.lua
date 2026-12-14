@@ -3,7 +3,7 @@
 --     with a slowly turning swirl ring
 --   * per player: worlds above HighestUnlockedWorld stay sealed (chains, lock, dark veil, no sparkles)
 --   * walk up: card with the world, difficulty, mechanic, your status, checkpoint, best wave; unlocked
---     worlds get GO TO PAD (Remotes.LobbyRequest "GoToPad": the server puts you on a free party pad).
+--     worlds get PLAY (opens the PLAY menu with that world picked).
 --   * a world unlocked since the last visit (above the player attribute SeenUnlockedWorld) stays sealed
 --     until its unlock animation plays: the seal trembles, shatters and bursts in light (Data.Ceremony.
 --     PortalUnlock); then ProgressRequest("SeenWorld", order) so it only plays once.
@@ -181,7 +181,6 @@ local function statusOf(world)
 end
 
 local function cardFn(world, accent)
-	local busy = false
 	return function()
 		local unlocked, cleared, p = statusOf(world)
 		local status
@@ -201,20 +200,9 @@ local function cardFn(world, accent)
 		local button
 		if unlocked then
 			button = {
-				Text = "GO TO PAD", Color = UIKit.Green, Icon = "Play",
+				Text = "PLAY", Color = UIKit.Green, Icon = "Play",
 				Callback = function()
-					if busy then return end
-					busy = true
-					task.spawn(function()
-						local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("LobbyRequest")
-						local okCall, ok, msg = pcall(function() return remote:InvokeServer("GoToPad", world.Id) end)
-						busy = false
-						if not okCall then
-							LobbyCard.Flash("Something went wrong", false)
-						elseif not ok then
-							LobbyCard.Flash(msg or "Can't do that", false)
-						end
-					end)
+					require(script.Parent.PlayMenuController).Open(world.Id)
 				end,
 			}
 		else

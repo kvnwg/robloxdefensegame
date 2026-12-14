@@ -757,10 +757,7 @@ function LobbyBuilder.Build()
 		task.wait()
 	end
 
-	local pads = Instance.new("Folder")
-	pads.Name = "Pads"
-	buildPads(pads, plaza)
-	pads.Parent = root
+	-- party pads were replaced by the PLAY menu (PlayMenuController); buildPads is kept unused
 
 	local L = Lobby.Layout
 	local sp = spawnTemplate and spawnTemplate:Clone() or Instance.new("SpawnLocation")

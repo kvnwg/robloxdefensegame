@@ -780,12 +780,12 @@ BUILD.OceanIslands = function(folder, at, F, rng)
 	shell.Name = "Shell"
 	local hinge = Vector3.new(0, -6, 8)
 	for i = 0, 18 do
-		local t = math.rad(8 + i * (164 / 18))
+		local t = math.rad(28 + i * (124 / 18))
 		local dir = Vector3.new(math.cos(t), math.sin(t), 0)
-		local len = 52
+		local len = 42
 		local mid = hinge + dir * len / 2
 		local even = i % 2 == 0
-		local w = 10 -- wide enough to overlap the next rib: one continuous fan, no gaps
+		local w = 8.5 -- wide enough to overlap the next rib: one continuous fan, no gaps
 		local cf = CFrame.fromMatrix(mid, Vector3.new(-dir.Y, dir.X, 0), dir)
 		local color = even and pick(rng, SHELL) or pick(rng, RIB)
 		part(shell, { Name = "Rib", CFrame = at(0, 0, 0) * cf * CFrame.new(0, 0, even and -0.8 or 0.4), Size = Vector3.new(w, len, 3), Material = MAT.SmoothPlastic, Color = color })
@@ -794,16 +794,16 @@ BUILD.OceanIslands = function(folder, at, F, rng)
 		part(shell, { Name = "Scallop", Shape = Enum.PartType.Cylinder, CFrame = at(tip.X, tip.Y, tip.Z + (even and -0.8 or 0.4)) * CFrame.Angles(0, math.rad(90), 0), Size = Vector3.new(3, w, w), Material = MAT.SmoothPlastic, Color = color })
 	end
 	archRing(shell, at, rng, { Thick = 3.4, Depth = 3, Material = MAT.SmoothPlastic, Colors = { hex("ff8f7a"), hex("ff9e8a") }, Count = 15, Name = "ShellRim", Z = -2.8 })
-	local pearl = ball(shell, at(0, 54, 6), 6, hex("fff8f0"), MAT.SmoothPlastic, { Reflectance = 0.25 })
+	local pearl = ball(shell, at(0, 44, 6), 6, hex("fff8f0"), MAT.SmoothPlastic, { Reflectance = 0.25 })
 	light(pearl, hex("fff2e6"), 16, 0.8)
 	for i = 1, 8 do
-		local x = rng:NextNumber(-36, 36)
+		local x = rng:NextNumber(-24, 24)
 		if math.abs(x) > 12 then part(folder, { Name = "Sand", Shape = Enum.PartType.Ball, CFrame = at(x, -3.6, rng:NextNumber(-12, -2)), Size = Vector3.one * rng:NextNumber(9, 13), Material = MAT.Sand, Color = pick(rng, { hex("f3e0b0"), hex("ecd7a2") }) }) end
 	end
-	part(folder, { Name = "Lagoon", Shape = Enum.PartType.Cylinder, CFrame = at(-30, 0.12, -12) * CFrame.Angles(0, 0, math.rad(90)), Size = Vector3.new(0.3, 16, 16), Material = MAT.Glass, Color = hex("3fd0d8"), Transparency = 0.25 })
+	part(folder, { Name = "Lagoon", Shape = Enum.PartType.Cylinder, CFrame = at(-18, 0.12, -14) * CFrame.Angles(0, 0, math.rad(90)), Size = Vector3.new(0.3, 12, 12), Material = MAT.Glass, Color = hex("3fd0d8"), Transparency = 0.25 })
 	local CORAL = { hex("ff6f91"), hex("ff9f5a"), hex("b88cff"), hex("ffd36b") }
 	for i = 1, 10 do
-		local x = (rng:NextNumber() < 0.5 and -1 or 1) * rng:NextNumber(14, 26)
+		local x = (rng:NextNumber() < 0.5 and -1 or 1) * rng:NextNumber(13, 20)
 		local z = rng:NextNumber(-8, 0)
 		local c = pick(rng, CORAL)
 		for k = 1, 3 do
@@ -819,7 +819,7 @@ BUILD.OceanIslands = function(folder, at, F, rng)
 			end
 		end
 	end
-	for _, s in ipairs({ { 34, -6, 10 }, { -38, 0, -8 }, { 42, 6, -14 } }) do
+	for _, s in ipairs({ { 24, -6, 10 }, { -24, -2, -8 } }) do
 		local top = bentTrunk(folder, at(s[1], 0, s[2]) * CFrame.Angles(0, math.rad(s[3] * 9), 0), 6, 3.4, 2, 1.4, s[3], hex("a8865c"), MAT.Wood)
 		for k = 0, 6 do
 			local leaf = top * CFrame.Angles(0, k / 7 * math.pi * 2, 0) * CFrame.Angles(math.rad(-25), 0, 0) * CFrame.new(0, 0, -4.2)
@@ -827,7 +827,7 @@ BUILD.OceanIslands = function(folder, at, F, rng)
 		end
 		ball(folder, top * CFrame.new(0, -0.6, 0), 1.6, hex("6b4a2f"))
 	end
-	title(folder, at(0, 60, -10), "OCEAN ISLANDS", "World 6", hex("7ff0ec"), hex("0e3f52"), 44)
+	title(folder, at(0, 52, -10), "OCEAN ISLANDS", "World 6", hex("7ff0ec"), hex("0e3f52"), 44)
 end
 
 ---------------------------------------------------------------- Haunted Forest: crypt gate in a mound of dead trees
