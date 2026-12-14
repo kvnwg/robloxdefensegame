@@ -38,11 +38,20 @@ local THEMES = {
 		Font = Enum.Font.Merriweather, TitleTop = hex("fff6d8"), TitleBottom = hex("e0b04a"), TitleStroke = hex("4a2c0c"),
 		SubColor = hex("f6ead0"), SubStroke = hex("3a2410"),
 	},
-	-- Dice Shop: a lucky-dice vault (an arch of giant dice, gold marquee bulbs, purple velvet glow)
+	-- Dice Shop: a lucky-dice theatre (lobby-luxury r3): a deep plum velvet marquee arch with gold piping and one ring
+	-- of warm bulbs, crowned by a single pair of big rounded dice showing a lucky seven, a small dice cluster at one
+	-- foot, a dark velvet vault. (It was an arch of 16 tumbled white and red dice: the loudest thing in the lobby.)
 	Dice = {
-		Rim = RIM, RimMat = Enum.Material.Slate, RimTilt = 0, RimFacet = 0, RimSnow = false, DiceRim = true,
-		Lining = { hex("4a2a6e"), hex("52307a"), hex("462868") }, LiningMat = Enum.Material.Fabric, SmoothLining = true, Glow = Color3.fromRGB(205, 150, 255),
-		Fringe = "Bulbs", Foot = "Dice",
+		Rim = { hex("3d2254"), hex("40245a"), hex("3a2150") }, RimMat = Enum.Material.SmoothPlastic, RimTilt = 0, RimFacet = 0, RimSnow = false,
+		Uniform = true, Keystone = true, Marquee = true, Crest = "Dice",
+		Lining = { hex("2f1a47"), hex("311b4a"), hex("2d1944") }, LiningMat = Enum.Material.Fabric, SmoothLining = true,
+		Glow = Color3.fromRGB(196, 128, 255), GlowScale = 0.6,
+		Fringe = "Bulbs", Foot = "DiceCluster",
+		Interior = {
+			BackWall = hex("3b2454"), SideWall = hex("3b2454"), Wainscot = hex("281634"), Pillar = hex("2a1838"),
+			Ceiling = hex("1f1229"), Floor = hex("3c1d3e"), Step = hex("2e1a3c"), Step2 = hex("33203f"), Step3 = hex("33203f"),
+			Mat = hex("b8283a"),
+		},
 		Font = Enum.Font.LuckiestGuy, TitleTop = hex("fff3b0"), TitleBottom = hex("ffb52e"), TitleStroke = hex("3a1a5c"),
 		SubColor = hex("ffe9b8"), SubStroke = hex("2a1240"),
 	},
@@ -132,6 +141,126 @@ end
 local function insideMouth(c, u, v, pad)
 	local a, b = c.A + pad, c.B + pad
 	return v < 0 and math.abs(u) < a or (u / a) ^ 2 + (v / b) ^ 2 < 1
+end
+
+-- dice (Dice theme): rounded toy dice (core slabs + edge cylinders + corner balls) with pips on the named faces
+-- (Front = toward the plaza (-Z), Top = +Y, Left = -X, Right = +X)
+local IVORY, DIE_RED = hex("f3eee2"), hex("c8303b")
+local PIP_DARK, PIP_LIGHT = hex("2b1838"), hex("fff8ec")
+local PIPS = {
+	{ { 0, 0 } }, { { -1, -1 }, { 1, 1 } }, { { -1, -1 }, { 0, 0 }, { 1, 1 } }, { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } },
+	{ { -1, -1 }, { 1, -1 }, { 0, 0 }, { -1, 1 }, { 1, 1 } }, { { -1, -1 }, { -1, 0 }, { -1, 1 }, { 1, -1 }, { 1, 0 }, { 1, 1 } },
+}
+local function bigDie(parent, cf, d, color, pipColor, faces)
+	local m = Instance.new("Model")
+	m.Name = "Die"
+	m.Parent = parent
+	local r = d * 0.13
+	local core, h = d - 2 * r, d / 2 - r
+	for _, size in ipairs({ Vector3.new(d, core, core), Vector3.new(core, d, core), Vector3.new(core, core, d) }) do
+		part(m, { Name = "Body", CFrame = cf, Size = size, Material = Enum.Material.SmoothPlastic, Color = color })
+	end
+	for _, a in ipairs({ -1, 1 }) do
+		for _, b in ipairs({ -1, 1 }) do
+			for _, e in ipairs({
+				cf * CFrame.new(0, a * h, b * h),
+				cf * CFrame.new(a * h, 0, b * h) * CFrame.Angles(0, 0, math.rad(90)),
+				cf * CFrame.new(a * h, b * h, 0) * CFrame.Angles(0, math.rad(90), 0),
+			}) do
+				part(m, { Name = "Edge", CFrame = e, Size = Vector3.new(core, 2 * r, 2 * r), Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, Color = color })
+			end
+			for _, k in ipairs({ -1, 1 }) do
+				part(m, { Name = "Corner", CFrame = cf * CFrame.new(a * h, b * h, k * h), Size = Vector3.one * 2 * r, Shape = Enum.PartType.Ball, Material = Enum.Material.SmoothPlastic, Color = color })
+			end
+		end
+	end
+	local sp = d * 0.26
+	local FACE = {
+		Front = function(x, y) return cf * CFrame.new(x, y, -(d / 2 - 0.1)) * CFrame.Angles(0, math.rad(90), 0) end,
+		Top = function(x, y) return cf * CFrame.new(x, d / 2 - 0.1, y) * CFrame.Angles(0, 0, math.rad(90)) end,
+		Left = function(x, y) return cf * CFrame.new(-(d / 2 - 0.1), y, x) end,
+		Right = function(x, y) return cf * CFrame.new(d / 2 - 0.1, y, x) end,
+	}
+	for faceName, count in pairs(faces) do
+		local dia = count == 1 and d * 0.27 or d * 0.17
+		for _, pp in ipairs(PIPS[count]) do
+			part(m, {
+				Name = "Pip", CFrame = FACE[faceName](pp[1] * sp, pp[2] * sp), Size = Vector3.new(0.3, dia, dia), Shape = Enum.PartType.Cylinder,
+				Material = Enum.Material.SmoothPlastic, Color = pipColor, CanCollide = false, CastShadow = false,
+			})
+		end
+	end
+	return m
+end
+
+-- height of the meadow (terrain) in front of a cave mouth, relative to the cave's Base
+local function groundV(c)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local p = c.Base + c.Out * 8
+	local hit = workspace:Raycast(p + Vector3.new(0, 40, 0), Vector3.new(0, -80, 0), params)
+	return hit and hit.Position.Y - c.Base.Y or 0
+end
+
+-- the lobby floor is terrain (lobby-luxury): carve it out of a building's floor (Floor and Step footprint) so the
+-- meadow and its grass don't fill the shop; the carved columns end just under the floor part, in path material
+local function carveFloor(building)
+	local b = workspace.Lobby:FindFirstChild(building)
+	if not b then return 0 end
+	local parts = {}
+	for _, n in ipairs({ "Floor", "Step" }) do
+		local p = b:FindFirstChild(n)
+		if p and p:IsA("BasePart") then table.insert(parts, p) end
+	end
+	if #parts == 0 then return 0 end
+	local lo, hi = Vector3.new(math.huge, 0, math.huge), Vector3.new(-math.huge, 0, -math.huge)
+	for _, p in ipairs(parts) do
+		lo = Vector3.new(math.min(lo.X, p.Position.X - p.Size.Magnitude / 2), 0, math.min(lo.Z, p.Position.Z - p.Size.Magnitude / 2))
+		hi = Vector3.new(math.max(hi.X, p.Position.X + p.Size.Magnitude / 2), 0, math.max(hi.Z, p.Position.Z + p.Size.Magnitude / 2))
+	end
+	-- smooth terrain draws its surface about 2 studs above the filled voxel height (measured: filled to 60 -> 62.0),
+	-- so fill to 2.5 under the floor bottom: the surface ends up just under the floor part
+	local top = parts[1].Position.Y - parts[1].Size.Y / 2 - 2.5
+	local y0 = math.floor((top - 8) / 4) * 4
+	local region = Region3.new(Vector3.new(math.floor(lo.X / 4) * 4, y0, math.floor(lo.Z / 4) * 4), Vector3.new(math.ceil(hi.X / 4) * 4, y0 + 24, math.ceil(hi.Z / 4) * 4))
+	local terrain = workspace.Terrain
+	local mats, occs = terrain:ReadVoxels(region, 4)
+	local n = 0
+	for x = 1, mats.Size.X do
+		for z = 1, mats.Size.Z do
+			local px, pz = region.CFrame.X - region.Size.X / 2 + (x - 0.5) * 4, region.CFrame.Z - region.Size.Z / 2 + (z - 0.5) * 4
+			local inside = false
+			for _, p in ipairs(parts) do
+				local l = p.CFrame:PointToObjectSpace(Vector3.new(px, p.Position.Y, pz))
+				if math.abs(l.X) <= p.Size.X / 2 and math.abs(l.Z) <= p.Size.Z / 2 then inside = true end
+			end
+			if inside then
+				for y = 1, mats.Size.Y do
+					local vy0 = y0 + (y - 1) * 4
+					local fill = math.clamp((top - vy0) / 4, 0, 1)
+					occs[x][y][z] = fill
+					mats[x][y][z] = fill > 0 and Enum.Material.Salt or Enum.Material.Air
+				end
+				n += 1
+			end
+		end
+	end
+	terrain:WriteVoxels(region, 4, mats, occs)
+	return n
+end
+
+-- the building inside a cave takes the cave theme's colours (old colour kept in CaveOrigColor)
+local function paintInterior(building, colors)
+	local b = workspace.Lobby:FindFirstChild(building)
+	if not (b and colors) then return end
+	for _, ch in ipairs(b:GetChildren()) do
+		local col = ch:IsA("BasePart") and colors[ch.Name]
+		if col then
+			if ch:GetAttribute("CaveOrigColor") == nil then ch:SetAttribute("CaveOrigColor", ch.Color) end
+			ch.Color = col
+		end
+	end
 end
 
 local function buildCave(root, c)
@@ -244,24 +373,7 @@ local function buildCave(root, c)
 		local tangent = Vector3.new(-radial.Y, radial.X, 0)
 		local arc = math.pi * (c.A + c.B) / 2 / n
 		local localCf = CFrame.fromMatrix(pos, tangent, radial)
-		if th.DiceRim then
-			-- a giant die every other stone: mostly white, some red, tumbled; pips on the face toward the plaza
-			if i % 2 == 1 then continue end
-			local red = i % 8 == 4
-			local d = rng:NextNumber(8.4, 9.6)
-			local cf = frame * CFrame.new(0, 0, -2.5) * CFrame.fromMatrix(Vector3.new(ex * (c.A + 5), ey * (c.B + 5), 0), tangent, radial)
-				* CFrame.Angles(math.rad(rng:NextNumber(-14, 14)), math.rad(rng:NextNumber(-14, 14)), math.rad(rng:NextNumber(-20, 20)))
-			part(rim, { Name = "Die", CFrame = cf, Size = Vector3.new(d, d, d), Material = Enum.Material.SmoothPlastic, Color = red and hex("d8343b") or hex("f4f1ea") })
-			local pips = ({ { { 0, 0 } }, { { -1, -1 }, { 1, 1 } }, { { -1, -1 }, { 0, 0 }, { 1, 1 } }, { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } },
-				{ { -1, -1 }, { 1, -1 }, { 0, 0 }, { -1, 1 }, { 1, 1 } }, { { -1, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 1, 1 } } })[i % 6 + 1]
-			for _, pp in ipairs(pips) do
-				part(rim, {
-					Name = "Pip", CFrame = cf * CFrame.new(pp[1] * d * 0.27, pp[2] * d * 0.27, d / 2) * CFrame.Angles(0, math.rad(90), 0),
-					Size = Vector3.new(0.4, d * 0.18, d * 0.18), Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic,
-					Color = red and hex("ffffff") or hex("1c1a22"), CanCollide = false, CastShadow = false,
-				})
-			end
-		else
+		do
 			local s = th.Uniform and Vector3.new(arc * 1.04, 7, 10) or Vector3.new(arc * rng:NextNumber(1.15, 1.5), rng:NextNumber(6, 9), rng:NextNumber(9, 12))
 			local isKey = th.Keystone and i == n / 2
 			if isKey then s = Vector3.new(arc * 1.5, 10, 11) end
@@ -269,11 +381,20 @@ local function buildCave(root, c)
 				s, th.Rim, th.RimSnow and ey > 0.8, th.RimFacet)
 			p.Name = "RimStone"
 			p.Material = th.RimMat
-			if isKey then
+			if isKey and not th.Crest then
 				part(rim, {
 					Name = "KeyMedallion", CFrame = frame * CFrame.new(0, 0, -7.2) * localCf * CFrame.new(0, 1, 0) * CFrame.Angles(0, math.rad(90), 0),
 					Size = Vector3.new(0.6, 5, 5), Shape = Enum.PartType.Cylinder, Material = Enum.Material.Foil, Color = GOLD, CastShadow = false,
 				})
+			end
+			if th.Marquee then
+				-- gold piping along the inner and outer edge of the band's front face
+				for _, off in ipairs({ -0.35, 6.35 }) do
+					part(rim, {
+						Name = "Piping", CFrame = frame * CFrame.new(0, 0, -6.75) * CFrame.fromMatrix(Vector3.new(ex * (c.A + off), ey * (c.B + off), 0), tangent, radial),
+						Size = Vector3.new(arc * (1 + off / c.A) * 1.06, 0.7, 0.5), Material = Enum.Material.Foil, Color = GOLD, CastShadow = false,
+					})
+				end
 			end
 			if th.GoldTrim then
 				part(rim, {
@@ -332,20 +453,27 @@ local function buildCave(root, c)
 
 	-- gold marquee bulbs along the inside of the arch (Dice)
 	if th.Fringe == "Bulbs" then
-		local nb = 46
+		local nb = 34
 		for i = 0, nb do
 			local t = i / nb * math.pi
 			local ex, ey = math.cos(t), math.sin(t)
 			local b = part(icicles, {
-				Name = "Bulb", CFrame = frame * CFrame.new(ex * (c.A - 0.2), ey * (c.B - 0.2), -1.2), Size = Vector3.new(1.3, 1.3, 1.3),
-				Shape = Enum.PartType.Ball, Material = Enum.Material.Neon, Color = hex("ffd36b"), CanCollide = false, CastShadow = false,
+				Name = "Bulb", CFrame = frame * CFrame.new(ex * (c.A + 3), ey * (c.B + 3), -6.95), Size = Vector3.new(1.15, 1.15, 1.15),
+				Shape = Enum.PartType.Ball, Material = Enum.Material.Neon, Color = hex("ffc45a"), CanCollide = false, CastShadow = false,
 			})
-			if i % 8 == 0 then
+			if i % 6 == 0 then
 				local l = Instance.new("PointLight")
-				l.Color, l.Range, l.Brightness, l.Shadows = hex("ffcf70"), 10, 0.9, false
+				l.Color, l.Range, l.Brightness, l.Shadows = hex("ffbf5e"), 12, 0.8, false
 				l.Parent = b
 			end
 		end
+	end
+
+	-- crest over the keystone: one pair of big rounded dice, a lucky seven (6 + 1) toward the plaza
+	if th.Crest == "Dice" then
+		local top = c.B + 6.5
+		bigDie(rim, at(-4.4, top + 3.9, 4.2) * CFrame.Angles(0, math.rad(16), math.rad(14)), 8.6, IVORY, PIP_DARK, { Front = 6, Top = 5, Left = 3 })
+		bigDie(rim, at(4.9, top + 3.1, 3.4) * CFrame.Angles(0, math.rad(-20), math.rad(-11)), 7.6, DIE_RED, PIP_LIGHT, { Front = 1, Top = 4, Right = 2 })
 	end
 
 	-- classical temple front around the arch (Museum)
@@ -500,17 +628,13 @@ local function buildCave(root, c)
 			CanCollide = false, CastShadow = false,
 		})
 	end
-	-- tumbled giant dice at the foot (Dice)
-	if th.Foot == "Dice" then
-		for i = 1, 6 do
-			local sgn = i % 2 == 0 and 1 or -1
-			local d = rng:NextNumber(3.5, 5.5)
-			part(face, {
-				Name = "FootDie", CFrame = at(sgn * rng:NextNumber(c.A - 8, c.A - 2), d / 2 - 0.3, rng:NextNumber(-4, 1))
-					* CFrame.Angles(math.rad(rng:NextNumber(0, 40)), math.rad(rng:NextNumber(0, 90)), 0),
-				Size = Vector3.new(d, d, d), Material = Enum.Material.SmoothPlastic, Color = i % 3 == 0 and hex("d8343b") or hex("f4f1ea"),
-			})
-		end
+	-- a small cluster of rounded dice at one foot of the arch, sitting on the meadow (Dice)
+	if th.Foot == "DiceCluster" then
+		local g = groundV(c)
+		-- big enough to stand clear of the meadow grass (about 1.5 studs of each die is hidden in it)
+		bigDie(face, at(-(c.A + 3.5), g + 3.6, 5.5) * CFrame.Angles(0, math.rad(28), 0), 7, IVORY, PIP_DARK, { Front = 4, Top = 2, Left = 5 })
+		bigDie(face, at(-(c.A - 3.4), g + 2.4, 9.5) * CFrame.Angles(math.rad(-6), math.rad(-34), math.rad(10)), 4.6, DIE_RED, PIP_LIGHT, { Front = 5, Top = 3, Right = 6 })
+		bigDie(face, at(c.A + 4, g + 2.3, 6) * CFrame.Angles(0, math.rad(-22), 0), 4.4, IVORY, PIP_DARK, { Front = 3, Top = 1, Right = 2 })
 	end
 	return model
 end
@@ -547,6 +671,16 @@ function LobbyCaves.Restore()
 	end
 	local old = workspace.Lobby:FindFirstChild("Caves")
 	if old then old:Destroy() end
+	for _, c in ipairs(CAVES) do
+		local b = workspace.Lobby:FindFirstChild(c.Building)
+		for _, ch in ipairs(b and b:GetChildren() or {}) do
+			local col = ch:GetAttribute("CaveOrigColor")
+			if col then
+				ch.Color = col
+				ch:SetAttribute("CaveOrigColor", nil)
+			end
+		end
+	end
 end
 
 function LobbyCaves.Build()
@@ -560,6 +694,8 @@ function LobbyCaves.Build()
 	for _, c in ipairs(CAVES) do
 		local m = buildCave(root, c)
 		n += #m:GetDescendants()
+		carveFloor(c.Building)
+		paintInterior(c.Building, THEMES[c.Theme].Interior)
 	end
 	return n
 end
