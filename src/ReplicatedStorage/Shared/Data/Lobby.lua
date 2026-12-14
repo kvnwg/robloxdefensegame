@@ -66,7 +66,8 @@ return {
 	Lighting = {
 		ClockTime = 20.5, GeographicLatitude = 30, Brightness = 3, ExposureCompensation = 0.35,
 		-- design reset: neutral blue dusk (was violet) so warm lamp pools and the portals carry the colour
-		Ambient = Color3.fromRGB(92, 98, 122), OutdoorAmbient = Color3.fromRGB(128, 136, 166),
+		-- lobby-luxury: brighter cool fill so shadows read lavender, not black (the reference's soft moonlit look)
+		Ambient = Color3.fromRGB(118, 122, 160), OutdoorAmbient = Color3.fromRGB(150, 156, 204),
 		ColorShift_Top = Color3.fromRGB(220, 220, 240), ColorShift_Bottom = Color3.fromRGB(28, 30, 48),
 		EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.5, GlobalShadows = true, ShadowSoftness = 0.35,
 		FogEnd = 100000, FogColor = Color3.fromRGB(58, 68, 104),
@@ -78,19 +79,26 @@ return {
 			SunTextureId = "rbxassetid://6196665106", MoonTextureId = "rbxassetid://6444320592",
 			SunAngularSize = 11, MoonAngularSize = 14, StarCount = 4000, CelestialBodiesShown = true,
 		},
-		Bloom = { Enabled = true, Intensity = 0.9, Size = 30, Threshold = 1.4 },
-		ColorCorrection = { Enabled = true, Saturation = 0.0, Contrast = 0.16, Brightness = 0.02, TintColor = Color3.fromRGB(255, 249, 240) },
+		Bloom = { Enabled = true, Intensity = 0.55, Size = 24, Threshold = 1.9 }, -- soft glow only on bright neon, no blown-out lamps
+		ColorCorrection = { Enabled = true, Saturation = 0.05, Contrast = 0.1, Brightness = 0.03, TintColor = Color3.fromRGB(242, 238, 255) },
 		SunRays = { Enabled = true, Intensity = 0.02, Spread = 0.5 },
 		DepthOfField = { Enabled = false },
+		-- lobby floor is Terrain (MapTools.LobbyPremium.Ground): tall frosted grass (near white, the moonlight makes it
+		-- lavender), smooth lavender-grey Salt paths; Ground is the deep fill (same colour in case it shows)
+		GrassLength = 0.5,
+		TerrainColors = { Grass = Color3.fromRGB(232, 242, 238), Salt = Color3.fromRGB(186, 184, 200), Ground = Color3.fromRGB(182, 182, 202) },
 	},
+	-- Portal doorways (LobbyPortals): a glowing window into each world. Top = deep sky at the top of the door,
+	-- Horizon = the light the world glows with, Sil = darkest silhouette tone; the biome motif is drawn as layered
+	-- silhouettes between them (far ridge lighter, near ground darkest) with a path of light leading in.
 	Portals = {
-		Grasslands = { Motif = "Trees", Sun = true },
-		Desert = { Motif = "Cactus", Sun = true },
-		Snow = { Motif = "Pines", Sun = true, Snow = true },
-		Swamp = { Motif = "Mushrooms", Sun = false },
-		Volcano = { Motif = "Volcano", Sun = false, Glow = Color3.fromRGB(255, 110, 40) },
-		OceanIslands = { Motif = "Islands", Sun = true },
-		HauntedForest = { Motif = "DeadTrees", Sun = false, Moon = true },
-		SkyRealm = { Motif = "Clouds", Sun = true },
+		Grasslands = { Motif = "Trees", Sun = true, Top = Color3.fromRGB(44, 86, 156), Horizon = Color3.fromRGB(255, 226, 150), Sil = Color3.fromRGB(30, 66, 64) },
+		Desert = { Motif = "Cactus", Sun = true, Top = Color3.fromRGB(116, 58, 84), Horizon = Color3.fromRGB(255, 196, 110), Sil = Color3.fromRGB(104, 56, 52) },
+		Snow = { Motif = "Pines", Sun = true, Snow = true, Top = Color3.fromRGB(56, 86, 160), Horizon = Color3.fromRGB(206, 238, 255), Sil = Color3.fromRGB(58, 86, 142) },
+		Swamp = { Motif = "Mushrooms", Sun = false, Top = Color3.fromRGB(26, 58, 50), Horizon = Color3.fromRGB(170, 240, 150), Sil = Color3.fromRGB(20, 46, 38) },
+		Volcano = { Motif = "Volcano", Sun = false, Top = Color3.fromRGB(50, 16, 22), Horizon = Color3.fromRGB(255, 122, 44), Sil = Color3.fromRGB(38, 14, 16) },
+		OceanIslands = { Motif = "Islands", Sun = true, Top = Color3.fromRGB(20, 78, 140), Horizon = Color3.fromRGB(150, 242, 236), Sil = Color3.fromRGB(14, 56, 88) },
+		HauntedForest = { Motif = "DeadTrees", Sun = false, Moon = true, Top = Color3.fromRGB(28, 16, 58), Horizon = Color3.fromRGB(196, 146, 255), Sil = Color3.fromRGB(24, 14, 44) },
+		SkyRealm = { Motif = "Clouds", Sun = true, Top = Color3.fromRGB(86, 116, 206), Horizon = Color3.fromRGB(255, 236, 196), Sil = Color3.fromRGB(116, 136, 206) },
 	},
 }

@@ -43,17 +43,20 @@ local NEUTRAL = {
 }
 
 -- keys of a Lighting table that are not Lighting properties
-local SKIP = { Night = true, DayClock = true, ClockTime = true, TerrainColors = true }
+local SKIP = { Night = true, DayClock = true, ClockTime = true, TerrainColors = true, GrassLength = true }
 
 -- Terrain material colours: Lighting.TerrainColors = { Grass = Color3, ... } per world; materials a world
 -- doesn't list go back to these Roblox defaults (so one world's colours never leak into another).
 local TERRAIN_DEFAULTS = {
 	Grass = Color3.fromRGB(111, 126, 62), LeafyGrass = Color3.fromRGB(106, 134, 64), Ground = Color3.fromRGB(140, 130, 104),
 	Mud = Color3.fromRGB(121, 112, 98), Rock = Color3.fromRGB(99, 100, 102), Slate = Color3.fromRGB(88, 89, 86),
+	Snow = Color3.fromRGB(235, 253, 255), Salt = Color3.fromRGB(255, 255, 254),
 }
-local function applyTerrainColors(colors)
+local DEFAULT_GRASS_LENGTH = 0.45 -- Terrain.GrassLength unless a look sets GrassLength (the lobby's grass is taller)
+local function applyTerrainColors(colors, grassLength)
 	local terrain = workspace:FindFirstChildOfClass("Terrain")
 	if not terrain then return end
+	pcall(function() terrain.GrassLength = grassLength or DEFAULT_GRASS_LENGTH end)
 	for mat, def in pairs(TERRAIN_DEFAULTS) do
 		terrain:SetMaterialColor(Enum.Material[mat], (colors and colors[mat]) or def)
 	end
@@ -137,7 +140,7 @@ end
 function LightingService:ApplyWorld(world, storedCfg)
 	cancelTweens()
 	local look = world and world.Lighting
-	applyTerrainColors(look and look.TerrainColors)
+	applyTerrainColors(look and look.TerrainColors, look and look.GrassLength)
 	if look then
 		applyLook(look)
 		Lighting.ClockTime = look.ClockTime or 14

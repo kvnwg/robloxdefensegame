@@ -1,6 +1,6 @@
 -- LobbyPortals: the eight world portals of the lobby.
---   * draws each world's biome inside its gate (SurfaceGui art in the world's palette, Data.Lobby.Portals motif)
---     with a slowly turning swirl ring
+--   * draws each world's doorway as a glowing window into it (SurfaceGui: sky to horizon glow, biome motif as
+--     layered silhouettes, path of light, vignette; colours in Data.Lobby.Portals) with a slowly turning swirl ring
 --   * per player: worlds above HighestUnlockedWorld stay sealed (chains, lock, dark veil, no sparkles)
 --   * walk up: card with the world, difficulty, mechanic, your status, checkpoint, best wave; unlocked
 --     worlds get PLAY (opens the PLAY menu with that world picked).
@@ -53,122 +53,168 @@ local function diamond(parent, color, cx, cy, s, z)
 	return box(parent, color, cx - s / 2, cy - s / 2, s, s, z, { Rotation = 45 })
 end
 
--- Biome picture for one world. Returns the swirl ring stroke (animated) .
-local function drawArt(canvas, world, look)
-	local pal = world.Palette or {}
-	local sky = pal.Sky or rgb(140, 200, 255)
-	local ground = pal.Ground or rgb(110, 190, 80)
-	local path = pal.Path or rgb(190, 160, 110)
-	local motif = look.Motif or "Trees"
-	local top, bottom = sky:Lerp(Color3.new(1, 1, 1), 0.3), sky
-	if look.Moon then top, bottom = rgb(30, 22, 60), rgb(90, 70, 130) end
-	if motif == "Volcano" then top, bottom = rgb(60, 22, 22), rgb(210, 90, 40) end
-	if motif == "Mushrooms" then top, bottom = rgb(70, 92, 70), rgb(150, 176, 128) end
-	local bg = box(canvas, Color3.new(1, 1, 1), 0, 0, W, H, 1)
+local function CK(t, c) return ColorSequenceKeypoint.new(t, c) end
+local function NK(t, v) return NumberSequenceKeypoint.new(t, v) end
+local function gradient(f, rot, colors, transp)
 	local g = Instance.new("UIGradient")
-	g.Rotation = 90
-	g.Color = ColorSequence.new(top, bottom)
-	g.Parent = bg
+	g.Rotation = rot or 0
+	if colors then g.Color = colors end
+	if transp then g.Transparency = transp end
+	g.Parent = f
+	return g
+end
+local WHITE = Color3.new(1, 1, 1)
 
-	if look.Sun then circle(canvas, rgb(255, 232, 130), 236, 96, 74, 2) end
-	if look.Moon then circle(canvas, rgb(232, 232, 255), 236, 96, 70, 2) circle(canvas, top, 254, 84, 58, 3) end
+-- Doorway for one world (lobby-luxury): a glowing window into the world instead of a flat poster. Deep sky fading
+-- into a bright horizon glow, the biome motif as layered silhouettes (far ridge lightest, near ground darkest),
+-- a path of light leading in, soft vignette edges. Colours: Data.Lobby.Portals.<id> Top / Horizon / Sil.
+-- Returns the swirl ring and its gradient (animated while unlocked).
+local function drawArt(canvas, world, look)
+	local top = look.Top or rgb(40, 60, 120)
+	local hor = look.Horizon or rgb(255, 230, 170)
+	local sil = look.Sil or rgb(30, 40, 60)
+	local far, mid, near = sil:Lerp(hor, 0.42), sil:Lerp(hor, 0.2), sil
+	local glow = hor:Lerp(WHITE, 0.45)
+	local motif = look.Motif or "Trees"
+	local HY = 300 -- horizon line
+	-- everything is drawn inside a clipping frame: shapes may run past the canvas edge, and a SurfaceGui would
+	-- otherwise draw them onto the stone around the doorway
+	canvas = box(canvas, WHITE, 0, 0, W, H, 1, { Name = "Art", BackgroundTransparency = 1, ClipsDescendants = true })
 
-	local groundY = 340
-	if motif ~= "Clouds" then
-		circle(canvas, ground:Lerp(Color3.new(0, 0, 0), 0.12), 70, groundY + 70, 280, 3)
-		circle(canvas, ground:Lerp(Color3.new(1, 1, 1), 0.08), 270, groundY + 90, 300, 3)
-		box(canvas, ground, 0, groundY + 20, W, H - groundY, 4)
-		box(canvas, path, W / 2 - 26, groundY + 40, 52, H - groundY, 5)
+	local sky = box(canvas, WHITE, 0, 0, W, H, 1)
+	gradient(sky, 90, ColorSequence.new({ CK(0, top), CK(0.4, top:Lerp(hor, 0.4)), CK(HY / H, hor), CK(1, hor) }))
+	for i, d in ipairs({ 330, 240, 160, 90 }) do -- horizon glow
+		round(box(canvas, glow, W / 2 - d / 2, HY - d * 0.34, d, d * 0.68, 2, { BackgroundTransparency = 0.86 - i * 0.13 }))
+	end
+	if top.R + top.G + top.B < 1.2 then -- stars in dark skies
+		for i = 1, 18 do
+			circle(canvas, WHITE, (i * 71) % W, 14 + (i * 43) % 150, (i % 3 == 0) and 4 or 2.5, 2).BackgroundTransparency = 0.25 + (i % 4) * 0.15
+		end
+	end
+	if look.Sun then
+		circle(canvas, glow, W / 2 + 64, HY - 74, 120, 3).BackgroundTransparency = 0.78
+		circle(canvas, hor:Lerp(WHITE, 0.75), W / 2 + 64, HY - 74, 58, 3)
+	end
+	if look.Moon then
+		circle(canvas, rgb(236, 230, 255), 236, 92, 58, 3)
+		circle(canvas, top:Lerp(hor, 0.15), 252, 80, 50, 3)
 	end
 
-	local z = 6
+	local z = 4
 	if motif == "Trees" then
-		for _, x in ipairs({ 46, 112, 214, 280 }) do
-			box(canvas, rgb(115, 80, 50), x - 7, groundY - 30, 14, 60, z)
-			circle(canvas, ground:Lerp(Color3.new(0, 0, 0), 0.25), x, groundY - 48, 64, z + 1)
-			circle(canvas, ground:Lerp(Color3.new(1, 1, 1), 0.1), x - 8, groundY - 58, 30, z + 2)
+		for _, h in ipairs({ { 40, 330, 260 }, { 210, 340, 300 } }) do circle(canvas, far, h[1], h[2], h[3], z) end
+		for _, t in ipairs({ { 52, 0.9 }, { 118, 0.7 }, { 206, 0.8 }, { 274, 1 } }) do
+			local x, s = t[1], t[2]
+			box(canvas, mid, x - 5 * s, HY - 40 * s, 10 * s, 60 * s, z + 2)
+			circle(canvas, mid, x, HY - 58 * s, 70 * s, z + 2)
+			circle(canvas, mid, x - 22 * s, HY - 40 * s, 44 * s, z + 2)
+			circle(canvas, mid, x + 22 * s, HY - 42 * s, 48 * s, z + 2)
 		end
 	elseif motif == "Cactus" then
-		for _, x in ipairs({ 60, 250 }) do
-			local c = rgb(70, 150, 80)
-			round(box(canvas, c, x - 12, groundY - 90, 24, 120, z), UDim.new(0, 10))
-			round(box(canvas, c, x - 36, groundY - 70, 14, 40, z), UDim.new(0, 7))
-			box(canvas, c, x - 36, groundY - 36, 26, 12, z)
-			round(box(canvas, c, x + 22, groundY - 80, 14, 34, z), UDim.new(0, 7))
-			box(canvas, c, x + 10, groundY - 52, 26, 12, z)
+		round(box(canvas, far, 18, HY - 62, 96, 80, z), UDim.new(0, 8))
+		round(box(canvas, far, 210, HY - 44, 120, 60, z), UDim.new(0, 8))
+		for _, x in ipairs({ 74, 246 }) do
+			round(box(canvas, mid, x - 11, HY - 96, 22, 126, z + 2), UDim.new(0, 10))
+			round(box(canvas, mid, x - 34, HY - 76, 13, 42, z + 2), UDim.new(0, 6))
+			box(canvas, mid, x - 34, HY - 42, 26, 11, z + 2)
+			round(box(canvas, mid, x + 21, HY - 86, 13, 36, z + 2), UDim.new(0, 6))
+			box(canvas, mid, x + 9, HY - 58, 25, 11, z + 2)
 		end
-		box(canvas, rgb(200, 150, 90), 130, groundY - 40, 70, 60, z, { Rotation = 0 })
-		box(canvas, rgb(220, 170, 110), 140, groundY - 60, 50, 20, z)
 	elseif motif == "Pines" then
-		for _, x in ipairs({ 50, 120, 210, 278 }) do
-			local c = rgb(40, 100, 72)
-			diamond(canvas, c, x, groundY - 10, 70, z)
-			diamond(canvas, c, x, groundY - 46, 54, z + 1)
-			diamond(canvas, rgb(240, 248, 255), x, groundY - 78, 30, z + 2)
+		for _, m in ipairs({ { 70, 210 }, { 220, 250 }, { 150, 170 } }) do
+			diamond(canvas, far, m[1], HY + 10, m[2] * 0.72, z)
+			diamond(canvas, hor:Lerp(WHITE, 0.55), m[1], HY + 10 - m[2] * 0.36, m[2] * 0.2, z + 1)
+		end
+		for _, x in ipairs({ 40, 104, 196, 282 }) do
+			diamond(canvas, mid, x, HY - 6, 58, z + 2)
+			diamond(canvas, mid, x, HY - 38, 44, z + 2)
+			diamond(canvas, mid, x, HY - 64, 28, z + 2)
 		end
 	elseif motif == "Mushrooms" then
-		for _, m in ipairs({ { 70, 1.2, rgb(200, 70, 90) }, { 170, 0.8, rgb(160, 90, 220) }, { 260, 1.0, rgb(230, 120, 60) } }) do
-			local x, s, c = m[1], m[2], m[3]
-			box(canvas, rgb(240, 228, 200), x - 8 * s, groundY - 40 * s, 16 * s, 60 * s, z)
-			round(box(canvas, c, x - 40 * s, groundY - 66 * s, 80 * s, 40 * s, z + 1), UDim.new(0.5, 0))
-			circle(canvas, rgb(255, 255, 255), x - 14 * s, groundY - 54 * s, 10 * s, z + 2)
-			circle(canvas, rgb(255, 255, 255), x + 12 * s, groundY - 50 * s, 8 * s, z + 2)
-		end
-		for i = 1, 8 do circle(canvas, rgb(170, 255, 120), 20 + i * 36, 200 + (i % 3) * 40, 8, z) end
-	elseif motif == "Volcano" then
-		diamond(canvas, rgb(70, 32, 26), W / 2, groundY + 60, 300, 3)
-		circle(canvas, look.Glow or rgb(255, 110, 40), W / 2, groundY - 140, 70, 4)
-		box(canvas, rgb(255, 130, 40), W / 2 - 6, groundY - 120, 12, 120, 5, { Rotation = 8 })
-		box(canvas, rgb(255, 170, 60), W / 2 + 30, groundY - 80, 10, 90, 5, { Rotation = -14 })
-		for i = 1, 6 do circle(canvas, rgb(255, 200, 90), 40 + i * 44, 160 - (i % 2) * 50, 7, z) end
-	elseif motif == "Islands" then
-		box(canvas, rgb(40, 150, 205), 0, groundY - 10, W, H - groundY + 10, z)
-		for _, m in ipairs({ { 80, 1 }, { 240, 0.8 } }) do
+		for i = 0, 7 do circle(canvas, far, 20 + i * 42, HY - 10 + (i % 2) * 14, 80, z) end
+		for _, m in ipairs({ { 66, 1.15 }, { 168, 0.8 }, { 258, 1 } }) do
 			local x, s = m[1], m[2]
-			round(box(canvas, rgb(240, 222, 160), x - 60 * s, groundY - 24 * s, 120 * s, 40 * s, z + 1), UDim.new(0.5, 0))
-			box(canvas, rgb(130, 90, 50), x - 5 * s, groundY - 100 * s, 10 * s, 84 * s, z + 2, { Rotation = 8 })
-			for _, a in ipairs({ -35, 0, 35 }) do
-				box(canvas, rgb(60, 170, 80), x - 34 * s + 6, groundY - 106 * s, 56 * s, 14 * s, z + 3, { Rotation = a })
-			end
+			box(canvas, mid, x - 7 * s, HY - 44 * s, 14 * s, 64 * s, z + 2)
+			round(box(canvas, mid, x - 40 * s, HY - 68 * s, 80 * s, 38 * s, z + 2), UDim.new(0.5, 0))
+			circle(canvas, glow, x - 14 * s, HY - 56 * s, 9 * s, z + 3)
+			circle(canvas, glow, x + 14 * s, HY - 52 * s, 7 * s, z + 3)
 		end
-		for i = 1, 5 do box(canvas, rgb(200, 240, 255), 20 + i * 52, groundY + 40 + (i % 2) * 30, 30, 4, z + 1) end
+		for i = 1, 10 do circle(canvas, glow, 18 + i * 29, 150 + (i * 37) % 120, 5, z + 3).BackgroundTransparency = 0.2 end
+	elseif motif == "Volcano" then
+		diamond(canvas, far, W / 2, HY + 70, 290, z)
+		circle(canvas, glow, W / 2, HY - 132, 64, z + 1).BackgroundTransparency = 0.15
+		circle(canvas, hor, W / 2, HY - 132, 120, z).BackgroundTransparency = 0.7
+		box(canvas, hor, W / 2 - 5, HY - 120, 10, 110, z + 1, { Rotation = 8 })
+		box(canvas, hor, W / 2 + 26, HY - 84, 8, 84, z + 1, { Rotation = -14 })
+		for _, r in ipairs({ { 50, 64 }, { 270, 54 } }) do round(box(canvas, mid, r[1] - r[2] / 2, HY - r[2] * 0.6, r[2], r[2], z + 2), UDim.new(0.3, 0)) end
+		for i = 1, 9 do circle(canvas, glow, 24 + i * 32, 70 + (i * 53) % 150, 5, z + 3) end
+	elseif motif == "Islands" then
+		box(canvas, top:Lerp(hor, 0.55), 0, HY - 6, W, H - HY + 6, z)
+		for i = 1, 7 do box(canvas, glow, 20 + (i * 47) % 260, HY + 12 + i * 22, 30 + (i % 3) * 14, 3, z + 1).BackgroundTransparency = 0.25 end
+		for _, m in ipairs({ { 80, 1 }, { 236, 0.8 } }) do
+			local x, s = m[1], m[2]
+			round(box(canvas, mid, x - 62 * s, HY - 22 * s, 124 * s, 36 * s, z + 2), UDim.new(0.5, 0))
+			box(canvas, mid, x - 4 * s, HY - 104 * s, 8 * s, 90 * s, z + 2, { Rotation = 8 })
+			for _, a in ipairs({ -38, 0, 38 }) do box(canvas, mid, x - 26 * s, HY - 108 * s, 56 * s, 12 * s, z + 2, { Rotation = a }) end
+		end
 	elseif motif == "DeadTrees" then
-		for _, x in ipairs({ 60, 250 }) do
-			local c = rgb(40, 30, 50)
-			box(canvas, c, x - 6, groundY - 120, 12, 150, z)
-			box(canvas, c, x - 30, groundY - 110, 6, 60, z, { Rotation = -40 })
-			box(canvas, c, x + 20, groundY - 96, 6, 54, z, { Rotation = 38 })
+		for i = 0, 9 do diamond(canvas, far, 16 + i * 34, HY + 4, 46 + (i % 3) * 12, z) end
+		for _, x in ipairs({ 56, 262 }) do
+			box(canvas, mid, x - 6, HY - 128, 12, 150, z + 2)
+			box(canvas, mid, x - 30, HY - 116, 6, 62, z + 2, { Rotation = -40 })
+			box(canvas, mid, x + 18, HY - 100, 6, 54, z + 2, { Rotation = 38 })
 		end
-		for _, x in ipairs({ 120, 160, 200 }) do
-			round(box(canvas, rgb(130, 126, 140), x - 12, groundY - 30, 24, 40, z), UDim.new(0, 10))
-		end
-		for i = 1, 6 do circle(canvas, rgb(170, 140, 255), 30 + i * 46, 180 + (i % 3) * 36, 9, z + 1) end
+		for _, x in ipairs({ 128, 162, 196 }) do round(box(canvas, mid, x - 11, HY - 30, 22, 38, z + 2), UDim.new(0, 9)) end
+		for i = 1, 7 do circle(canvas, glow, 30 + i * 38, 150 + (i % 3) * 40, 8, z + 3).BackgroundTransparency = 0.1 end
 	elseif motif == "Clouds" then
-		for _, c in ipairs({ { 60, 380, 1.2 }, { 250, 420, 1 }, { 160, 470, 1.4 }, { 70, 180, 0.6 }, { 250, 240, 0.7 } }) do
+		local lit = hor:Lerp(WHITE, 0.6)
+		round(box(canvas, mid, 100, HY - 70, 120, 22, z + 2), UDim.new(0.5, 0))
+		for _, x in ipairs({ 112, 140, 168, 196 }) do box(canvas, mid, x, HY - 128, 9, 60, z + 2) end
+		box(canvas, mid, 102, HY - 140, 116, 14, z + 2)
+		diamond(canvas, mid, W / 2, HY - 140, 60, z + 1)
+		for _, c in ipairs({ { 50, HY + 40, 1.3 }, { 260, HY + 30, 1.1 }, { 160, HY + 110, 1.6 }, { 60, 150, 0.6 }, { 262, 190, 0.7 } }) do
 			local x, y, s = c[1], c[2], c[3]
-			circle(canvas, Color3.new(1, 1, 1), x, y, 70 * s, z)
-			circle(canvas, Color3.new(1, 1, 1), x - 34 * s, y + 10 * s, 50 * s, z)
-			circle(canvas, Color3.new(1, 1, 1), x + 36 * s, y + 8 * s, 54 * s, z)
+			circle(canvas, lit, x, y, 70 * s, z + 3)
+			circle(canvas, lit, x - 34 * s, y + 10 * s, 50 * s, z + 3)
+			circle(canvas, lit, x + 36 * s, y + 8 * s, 54 * s, z + 3)
 		end
-		round(box(canvas, rgb(230, 236, 250), 90, 300, 140, 26, z + 1), UDim.new(0.5, 0))
-		for _, x in ipairs({ 110, 140, 170, 200 }) do box(canvas, rgb(250, 250, 255), x, 240, 10, 60, z + 2) end
-		box(canvas, rgb(250, 250, 255), 100, 228, 120, 14, z + 2)
 	end
 	if look.Snow then
-		for i = 1, 14 do circle(canvas, Color3.new(1, 1, 1), (i * 53) % W, 30 + (i * 37) % 300, 6, 20) end
+		for i = 1, 16 do circle(canvas, WHITE, (i * 53) % W, 30 + (i * 37) % 300, 5, 12).BackgroundTransparency = 0.2 end
 	end
 
-	-- portal swirl ring
-	local ring = round(box(canvas, Color3.new(1, 1, 1), W / 2 - 140, H / 2 - 180, 280, 360, 30, { BackgroundTransparency = 1 }), UDim.new(0.5, 0))
+	-- near ground and a path of light leading into the world (clouds and sea have their own floor)
+	if motif ~= "Clouds" and motif ~= "Islands" then
+		local g = box(canvas, near, 0, HY + 14, W, H - HY - 14, 8)
+		gradient(g, 90, nil, NumberSequence.new({ NK(0, 0.15), NK(0.25, 0), NK(1, 0) }))
+		circle(canvas, near, 30, HY + 40, 170, 8)
+		circle(canvas, near, 290, HY + 46, 180, 8)
+		local n = 12
+		for i = 0, n - 1 do
+			local t = i / n
+			local y = HY + 18 + (H - HY - 18) * t
+			local w = 8 + 170 * t * t
+			box(canvas, hor, W / 2 - w / 2, y, w, (H - HY) / n + 1, 9, { BackgroundTransparency = 0.05 + 0.55 * t })
+		end
+	end
+
+	-- vignette: darker edges make the door read as a deep opening
+	local vig = top:Lerp(Color3.new(0, 0, 0), 0.5)
+	local l = box(canvas, vig, 0, 0, 70, H, 20)
+	gradient(l, 0, nil, NumberSequence.new({ NK(0, 0.1), NK(1, 1) }))
+	local r = box(canvas, vig, W - 70, 0, 70, H, 20)
+	gradient(r, 180, nil, NumberSequence.new({ NK(0, 0.1), NK(1, 1) }))
+	local tp = box(canvas, vig, 0, 0, W, 110, 20)
+	gradient(tp, 90, nil, NumberSequence.new({ NK(0, 0.15), NK(1, 1) }))
+
+	-- swirl ring
+	local ring = round(box(canvas, WHITE, W / 2 - 140, H / 2 - 180, 280, 360, 30, { BackgroundTransparency = 1 }), UDim.new(0.5, 0))
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 10
-	stroke.Color = ground:Lerp(Color3.new(1, 1, 1), 0.5)
+	stroke.Thickness = 5
+	stroke.Color = glow
+	stroke.Transparency = 0.5
 	stroke.Parent = ring
-	local sg = Instance.new("UIGradient")
-	sg.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.9), NumberSequenceKeypoint.new(1, 0),
-	})
-	sg.Parent = stroke
+	local sg = gradient(stroke, 0, nil, NumberSequence.new({ NK(0, 0), NK(0.5, 0.95), NK(1, 0) }))
 	return ring, sg
 end
 
@@ -231,12 +277,20 @@ function LobbyPortals.Setup(ctx)
 			gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 			gui.CanvasSize = Vector2.new(W, H)
 			gui.LightInfluence = 0
-			gui.Brightness = 1.3
+			gui.Brightness = 1.6 -- the horizon glow catches a little bloom
 			gui.MaxDistance = 400
 			local ring, ringGrad = drawArt(gui, w, look)
-			local locked = UIKit.label(gui, {
-				Name = "LockedText", Size = UDim2.fromOffset(W, 70), Position = UDim2.fromOffset(0, 360), Max = 60,
-				Text = "LOCKED", TextColor3 = UIKit.Red, ZIndex = 40, Visible = false,
+			-- locked: a quiet dark pill under the padlock instead of big red text
+			local locked = round(box(gui, rgb(14, 12, 28), W / 2 - 124, 300, 248, 74, 40, {
+				Name = "LockedText", BackgroundTransparency = 0.22, Visible = false,
+			}), UDim.new(0.5, 0))
+			UIKit.label(locked, {
+				Name = "Small", Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 9), Max = 20, Body = true,
+				Text = "LOCKED", TextColor3 = rgb(190, 184, 220), ZIndex = 41, NoStroke = true,
+			})
+			local lockedLabel = UIKit.label(locked, {
+				Name = "Req", Size = UDim2.new(1, -24, 0, 32), Position = UDim2.fromOffset(12, 32), Max = 30,
+				Text = "", ZIndex = 41, NoStroke = true,
 			})
 			gui.Parent = screen
 			local seal = pm:FindFirstChild("Seal")
@@ -247,7 +301,7 @@ function LobbyPortals.Setup(ctx)
 				end
 			end
 			table.insert(portals, {
-				World = w, Ring = ring, RingGrad = ringGrad, Locked = locked, Seal = sealParts, Screen = screen,
+				World = w, Ring = ring, RingGrad = ringGrad, Locked = locked, LockedLabel = lockedLabel, Seal = sealParts, Screen = screen,
 				Sparkles = screen:FindFirstChild("Sparkles"), State = nil,
 			})
 			ctx.Register({
@@ -277,7 +331,7 @@ function LobbyPortals.Setup(ctx)
 					part.Transparency = unlocked and 1 or (part:GetAttribute("BaseTransparency") or 0)
 				end
 				if p.Sparkles then p.Sparkles.Enabled = unlocked end
-				p.Locked.Text = "LOCKED\nclear world " .. tostring(p.World.Order - 1)
+				p.LockedLabel.Text = "Clear World " .. tostring(p.World.Order - 1)
 				p.Locked.Visible = not unlocked
 				p.Ring.Visible = unlocked
 			end

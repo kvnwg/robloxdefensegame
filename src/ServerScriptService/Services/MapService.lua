@@ -25,10 +25,9 @@ function MapService:Load(world)
 		return false
 	end
 	if self:Loaded() ~= world.Id then
-		local terrain = workspace.Terrain
-		terrain:Clear()
-		task.wait()
-		terrain:PasteRegion(stored.Terrain, self.CORNER, true)
+		-- every stored map covers the same region and pastes its empty cells too, so this replaces the old map
+		-- without touching terrain elsewhere (the lobby floor is terrain at z ~1700)
+		workspace.Terrain:PasteRegion(stored.Terrain, self.CORNER, true)
 		local map = workspace.Map
 		for _, name in ipairs(PARTS) do
 			local old = map:FindFirstChild(name)

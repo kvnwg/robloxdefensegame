@@ -114,8 +114,9 @@ local function tunnelPortal(folder, at, rng, o)
 		y += h
 		row += 1
 	end
-	-- mortar backing so gaps read as joints, not holes
-	part(folder, { Name = "Mortar", CFrame = at(0, (Hh - (o.Round or 0) * 0.5) / 2, 0.6), Size = Vector3.new(2 * W - 1, Hh - (o.Round or 0) * 0.5, D - 0.6), Material = MAT.Concrete, Color = o.Mortar })
+	-- mortar backing so gaps read as joints, not holes (set back behind the portal screen: at 0.6 its front face
+	-- covered the doorway art)
+	part(folder, { Name = "Mortar", CFrame = at(0, (Hh - (o.Round or 0) * 0.5) / 2, 1.6), Size = Vector3.new(2 * W - 1, Hh - (o.Round or 0) * 0.5, D - 0.6), Material = MAT.Concrete, Color = o.Mortar })
 	-- voussoirs
 	local n = o.Voussoirs or 15
 	for i = 0, n do

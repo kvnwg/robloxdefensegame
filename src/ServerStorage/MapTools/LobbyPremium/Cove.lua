@@ -1,5 +1,6 @@
 -- LobbyPremium.Cove: encloses the lobby in a ring of tall chunky cliffs (inner ring + taller outer ring for depth),
 -- with pines on the ledges, glowing crystal clusters, two waterfalls with pools, and an invisible boundary.
+-- (lobby-luxury: smooth plastic everywhere; the realistic Slate/Snow textures looked dated next to the stylized props)
 local Kit = require(script.Parent.Kit)
 local rgb, part, SM = Kit.rgb, Kit.part, Kit.SM
 local ROCK = { rgb(86, 82, 118), rgb(100, 96, 134), rgb(116, 110, 150), rgb(72, 68, 100) }
@@ -11,7 +12,8 @@ local function rockCol(rng, dark)
 end
 
 -- one mountain: 2-3 overlapping faceted pyramids (rotated so facets differ), snow cap, a cliff slab at the foot
-local SNOW = rgb(232, 236, 255)
+-- night-toned peaks (lobby-luxury): bright white caps competed with the attractions; dark backdrop = depth
+local SNOW = rgb(150, 160, 214)
 local function column(parent, deg, r, height, width, rng, treeFn)
 	local a = math.rad(deg)
 	local base = Kit.CENTER + Vector3.new(math.cos(a) * r, GROUND - 4, math.sin(a) * r)
@@ -22,18 +24,18 @@ local function column(parent, deg, r, height, width, rng, treeFn)
 		local w = width * rng:NextNumber(0.7, 1.15)
 		local h = height * rng:NextNumber(0.6, 1)
 		local cf = face * CFrame.new(rng:NextNumber(-width * 0.35, width * 0.35), 0, rng:NextNumber(0, width * 0.3)) * CFrame.Angles(0, math.rad(rng:NextNumber(0, 90)), 0)
-		local col = rockCol(rng, 0.05)
-		Kit.pyramid(parent, "Mountain", cf, w, h, col, Enum.Material.Slate)
+		local col = rockCol(rng, 0.05):Lerp(rgb(40, 40, 76), 0.55)
+		Kit.pyramid(parent, "Mountain", cf, w, h, col, SM)
 		-- snow cap: same apex, top 28%
 		local k = rng:NextNumber(0.24, 0.32)
-		Kit.pyramid(parent, "SnowCap", cf * CFrame.new(0, h * (1 - k) + 0.3, 0), w * k + 0.6, h * k, SNOW, Enum.Material.Snow)
+		Kit.pyramid(parent, "SnowCap", cf * CFrame.new(0, h * (1 - k) + 0.3, 0), w * k + 0.6, h * k, SNOW, SM)
 		top = math.max(top, h)
 	end
 	-- cliff slab + moss at the foot facing the plaza
 	local slab = face * CFrame.new(rng:NextNumber(-4, 4), 7, -width * 0.25) * CFrame.Angles(math.rad(rng:NextNumber(-6, 6)), math.rad(rng:NextNumber(-25, 25)), 0)
 	local col = rockCol(rng, 0.2)
-	part(parent, "Cliff", slab, Vector3.new(width * 0.7, 16, 10), col, Enum.Material.Slate)
-	part(parent, "CliffCap", slab * CFrame.new(0, 8.25, 0), Vector3.new(width * 0.7 - 1.6, 0.5, 8.4), col:Lerp(rgb(170, 165, 210), 0.25), Enum.Material.Slate)
+	part(parent, "Cliff", slab, Vector3.new(width * 0.7, 16, 10), col, SM)
+	part(parent, "CliffCap", slab * CFrame.new(0, 8.25, 0), Vector3.new(width * 0.7 - 1.6, 0.5, 8.4), col:Lerp(rgb(170, 165, 210), 0.25), SM)
 	Kit.blob(parent, "MossCap", slab * CFrame.new(0, 8.6, 0), Vector3.new(width * 0.5, 2.4, 7), MOSS, SM)
 	if treeFn and rng:NextNumber() < 0.6 then
 		treeFn((slab * CFrame.new(rng:NextNumber(-width * 0.2, width * 0.2), 8.5, 0)).Position)
@@ -88,7 +90,7 @@ return function()
 		local p = Kit.CENTER + Vector3.new(math.cos(a) * r, GROUND, math.sin(a) * r)
 		local k = rng:NextNumber(4, 10)
 		Kit.blob(rubble, "Boulder", CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 6.28), math.rad(rng:NextNumber(-10, 10))),
-			Vector3.new(k * 1.3, k * 0.8, k), rockCol(rng, 0.1), Enum.Material.Slate)
+			Vector3.new(k * 1.3, k * 0.8, k), rockCol(rng, 0.1), SM)
 		if rng:NextNumber() < 0.4 then
 			Kit.blob(rubble, "Moss", CFrame.new(p + Vector3.new(0, k * 0.35, 0)), Vector3.new(k, k * 0.3, k * 0.8), MOSS, SM)
 		end
