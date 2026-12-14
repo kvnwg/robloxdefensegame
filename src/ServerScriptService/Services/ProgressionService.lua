@@ -91,6 +91,21 @@ function ProgressionService:PayOut(uptoWave: number, reason: string)
 	return paid
 end
 
+-- Free rebirth (daily reward, feel pass): +n rebirths with all their bonuses (Luck, Cash, placement caps) and
+-- Rebirth Points, without the reset and without needing a world clear. Returns the new rebirth count.
+function ProgressionService:FreeRebirth(player, n)
+	local d = DataService:GetData(player)
+	if not d then return 0 end
+	n = math.max(1, math.floor(tonumber(n) or 1))
+	d.Rebirths = (d.Rebirths or 0) + n
+	d.FreeRebirths = (d.FreeRebirths or 0) + n
+	d.RebirthPoints = (d.RebirthPoints or 0) + RebirthStats.PointsPerRebirth * n
+	Stats.Add(player, "Rebirth", n)
+	RunPlayerService:Sync(player)
+	self:Send(player)
+	return d.Rebirths
+end
+
 -- Shop ------------------------------------------------------------------------------------
 function ProgressionService:Shop(player, action, id)
 	local d = DataService:GetData(player)

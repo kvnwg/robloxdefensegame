@@ -121,22 +121,28 @@ function SpinPanel.Build(gui)
 	local function nextSpin()
 		return tonumber(player:GetAttribute("NextSpinAt")) or 0
 	end
+	local function tickets()
+		return tonumber(player:GetAttribute("SpinTickets")) or 0
+	end
 	local function refresh()
 		buildWheel()
 		local left = nextSpin() - os.time()
+		if left > 0 and tickets() > 0 then left = 0 end -- an extra spin (daily rewards) is waiting
 		if #prizes() == 0 then
 			PanelKit.setButton(spinBtn, "Unavailable", UIKit.Grey)
 		elseif busy then
 			PanelKit.setButton(spinBtn, "Spinning...", UIKit.Grey)
 		elseif left > 0 then
 			PanelKit.setButton(spinBtn, "Next spin in " .. hms(left), UIKit.Grey)
+		elseif nextSpin() - os.time() > 0 then
+			PanelKit.setButton(spinBtn, "SPIN! (" .. tickets() .. " left)", UIKit.T.Color.Gold)
 		else
 			PanelKit.setButton(spinBtn, "SPIN!", UIKit.T.Color.Gold)
 		end
 	end
 
 	spinBtn.Activated:Connect(function()
-		if busy or #prizes() == 0 or nextSpin() - os.time() > 0 then
+		if busy or #prizes() == 0 or (nextSpin() - os.time() > 0 and tickets() <= 0) then
 			return
 		end
 		busy = true

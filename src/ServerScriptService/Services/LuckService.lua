@@ -69,6 +69,19 @@ function LuckService:PlaceLimits(player)
 	return L.BaseTurrets + L.TurretsPerRebirth * rebirths, L.BaseStructures + math.floor(rebirths / L.StructureRebirthStep)
 end
 
+-- Product of one boost field (GameConfig.Potions: LuckMult, CashMult, RevealMult, MutationMult) over the
+-- player's active potions. Solo only: co-op ignores personal boosts (D5).
+function LuckService:BoostMult(player, field: string): number
+	if isCoop() then return 1 end
+	local data = DataService:GetData(player)
+	if not data then return 1 end
+	local mult = 1
+	for id, def in pairs(GameConfig.Potions) do
+		if def[field] and (data.Boosts[id] or 0) > 0 then mult *= def[field] end
+	end
+	return mult
+end
+
 -- Luck before the roll chain. runMult = run-only bonuses (augments, run upgrades).
 function LuckService:GetLuck(player, runMult: number?): number
 	runMult = runMult or 1
@@ -84,7 +97,7 @@ function LuckService:GetLuck(player, runMult: number?): number
 	luck *= 1 + GameConfig.Rebirth.LuckPerRebirth * (data.Rebirths or 0)
 	luck *= data.IndexLuckMult or 1                 -- Phase 6 Index rewards
 	luck *= 1 + self:RebirthStat(player, "Luck")      -- Rebirth Stats
-	if (data.Boosts.Luck2x or 0) > 0 then luck *= 2 end -- potions
+	luck *= self:BoostMult(player, "LuckMult") -- Luck / Super Luck potions
 	return luck * runMult
 end
 
@@ -94,6 +107,7 @@ function LuckService:RevealSeconds(player): number
 	local mult = math.max(node.MinMultiplier or 0.3, 1 - upgradeValue(player, "RollSpeed"))
 	local data = DataService:GetData(player)
 	if data and data.OwnedPasses and data.OwnedPasses.QuickRoll then mult *= 0.5 end -- Quick Roll pass (stacks)
+	mult *= self:BoostMult(player, "RevealMult") -- Speed potion (solo)
 	return GameConfig.Reveal.BaseSeconds * mult
 end
 
@@ -118,6 +132,7 @@ function LuckService:CashMultiplier(player): number
 	mult *= 1 + GameConfig.Rebirth.CashPerRebirth * (data.Rebirths or 0)
 	mult *= 1 + self:RebirthStat(player, "Cash") -- Rebirth Stats
 	if data.OwnedPasses and data.OwnedPasses.DoubleCash then mult *= 2 end -- Phase 18
+	mult *= self:BoostMult(player, "CashMult") -- Cash potion
 	return mult
 end
 

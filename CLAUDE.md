@@ -379,6 +379,13 @@ StarterGui                      — UI
     - Spawn: behind the spawn point.
 
     The old small trees are in `ServerStorage.LobbyNatureTreesBackup`. `require(clone)({DryRun=true})` lists problems: trunks near walkways, canopies across portal sightlines, trunks inside other objects. `{Restore=true}` undoes it.
+- Feel pass (reference recording study in `docs/design-review/feel-pass/STUDY.md`; the recording has no sound, the phone was on silent):
+  - **Daily rewards never give only Cash:** `Data.DailyRewards` Days 1–6 give one boost or item each (Luck / Cash / Speed / Mutation potions, Trait Rerolls, Lucky Spins) and Day 7 gives a **FREE REBIRTH** + 2 Super Luck potions + 5 Trait Rerolls. Reward kinds Potion, TraitRerolls, SpinTicket, FreeRebirth, Cash (side only), granted by `MetaService.GrantOne`. `ProgressionService:FreeRebirth` adds a rebirth and its points without resetting anything and without a world clear.
+  - **Boosts:** `GameConfig.Potions` has 5 potions (Luck2x, SuperLuck x3, Cash2x, Speed2x, Mutation2x), each with Name/Short/Seconds/Icon/Color and an effect field read by `LuckService:BoostMult(player, field)` (LuckMult, CashMult, RevealMult; RollService MutationMult). It returns 1 in co-op. Timers only count down during a solo run (`GameConfig.BoostTimersOnlyInSoloRuns`, player attribute `BoostsTicking`). Profile `Potions.<id>`, `Boosts.<id>`, `SpinTickets`, `FreeRebirths`. Spin tickets give extra Lucky Spins once the free one is used.
+  - **Client:** the `BoostsPanel` Boosts tile lists every potion with its count, USE and a timer bar; it replaces `PotionController`. The HUD tray shows one timer per active boost, dimmed with a pause mark when not ticking. `DailyPanel` is in the reference format: a red checkered header with a red square X, near-black checkered tiles with per-day borders, big glossy icons (`UIKit.glossIcon`, `UIKit.sparkle`, `UIKit.checker` with free checker image 385956923), a green check on claimed days, and a lime "Reward Ready!" footer.
+  - **Menu motion:** `UIKit.popIn` springs a window from 55% scale and 36 px low, past full size by 3%, settled by ~0.33 s. `UIKit.trackMenu` registers menus (PanelKit, every rail panel, bag, odds); while one is open, player attribute `MenuOpen` is set, a `MenuBlur` blurs the view, the camera FOV eases in 5° (left alone if another system changed it), the lobby pills and PLAY button hide and the roll bar slides off. `ProgressUI`/`OddsUI`/`BaseShopUI` DisplayOrder is 23 (above the roll slot); rare-pull cutscenes raise `RevealUI` to 30.
+  - **HUD look:** rail tiles are saturated and glossy per function (`Data.UI.Hud.Tiles.Colors`, the Shop tile a turning rainbow) with a thick dark outline, faint checker and big icons that break out of the top; red badges have a pulsing halo. The lobby pills are bevelled gold/blue/green (`UIKit.bevelFill`). The featured offer has turning rays, a rocking icon and an "OP!" tag. The Luck line under Cash turns into a sliding rainbow (`UIKit.rainbowSequence`) while a chain or a boost runs. The Index icon is now a scroll (the old id was a teddy bear).
+  - DEBUG **Daily day 7** (`DailyDay` n) makes Day n the next claimable day.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -463,6 +470,16 @@ Hand-crafted world art to `docs/art-direction.md` and the Design quality bar: an
 - [ ] World 6: Ocean islands
 - [ ] World 7: Haunted forest
 - [ ] World 8: Sky realm
+
+## Feel pass (requested 2026-12-14)
+
+The user sent a new recording of the reference roll game. Study its UI, fonts, icons, small animations, sounds and haptics, and make the daily rewards give more than Cash (boosts and a free rebirth on Day 7). Study notes: `docs/design-review/feel-pass/STUDY.md`.
+
+- [x] **F1 Daily rewards:** boosts, rerolls, spins and a Day 7 free rebirth; reference-format calendar.
+- [x] **F2 Boosts:** 5 potions, Boosts menu, a HUD timer per boost, timers only in solo runs, spin tickets.
+- [x] **F3 Menu motion:** spring open, background blur and camera ease-in, top pills hide, bottom bar slides away.
+- [ ] **F4 HUD look:** saturated glossy tiles, bevelled pills, rocking offer and a rainbow Luck line are done. Still to do: restyle the other panels' headers to the reference.
+- [ ] **F5 Sound and haptics:** every action has a sound; `HapticEffect` feedback on supported devices; a Vibration setting.
 
 ## Phase 20: QA report (2026-12-13)
 
@@ -772,3 +789,13 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 2. Behind the leaderboards, tall trees and pines stand in the middle distance with a string of coloured bulbs between them. Behind the spawn there is a small forest.
 3. The Volcano portal is a faceted dark cone with a glowing crater, smoke, two lava seams running down its sides and a glowing ring around the door. It is not covered by the Ocean shell.
 4. No tree stands on a walkway, and none hides a portal door from the plaza.
+
+### Feel pass: daily rewards, boosts, menu motion, HUD look
+1. Press Play. After ~4 s the Daily Rewards calendar opens with a red checkered header. Day 1 has 2 Luck Potions, Day 2 Trait Rerolls, Day 3 Cash Potions, Day 4 Speed Potions, Day 5 Lucky Spins, Day 6 Mutation Potions, and Day 7 a FREE REBIRTH with Super Luck potions and rerolls. No day gives only Cash.
+2. Behind the open calendar the world is blurred and the camera has leaned in a little. The top pills and the PLAY button are gone, and the side tiles stay. Close it: the blur fades and everything comes back.
+3. Tap Day 1 (or "Reward Ready!"): a green check stamps in and a "+2 Luck Potions" toast shows. The Boosts tile gets a red dot.
+4. Boosts tile: 5 potion rows. USE on Luck Potion: the row lights green with a timer bar that reads "(paused)" in the lobby. The HUD bottom-right shows the potion timer with a pause mark.
+5. PLAY SOLO: in the run the timer counts down and Luck shows x2. The Luck line under Cash slides through rainbow colours.
+6. DEBUG > **Daily day 7**, then claim Day 7: "Rebirths 1" shows under Cash and nothing is reset (Cash, dice and upgrades stay).
+7. Open any rail tile: the window pops up from small and low, slightly overshoots and settles; switching tiles swaps the menu at once. In a run the roll bar slides down while a menu is open, and the roll result slot never sits on top of a menu.
+8. The rail tiles are saturated colours (the Shop tile is a slowly turning rainbow), red badges pulse, and the Dice/Index/Shop pills at the top are gold, blue and green.

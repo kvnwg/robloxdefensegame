@@ -5,7 +5,7 @@
 -- ProgressMenuController.Open(name) / .Toggle(name) / .IsOpen(name) open panels from other controllers.
 -- Tiles with a Dot show a red "!" badge (player attribute true / above 0, or a function) and bounce when it
 -- appears; an idle shine sweeps across the tiles every few seconds. Tunables: Data.UI.Hud.Cash / .Tiles.
--- PotionController adds its potion button to LeftRail (LayoutOrder 10).
+-- Potions are drunk from the Boosts tile (BoostsPanel).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,8 +29,19 @@ local function isTouch()
 end
 
 local function spinReady()
+	if (tonumber(player:GetAttribute("SpinTickets")) or 0) > 0 then return true end -- extra spins (daily rewards)
 	local at = tonumber(player:GetAttribute("NextSpinAt"))
 	return at ~= nil and workspace:GetServerTimeNow() >= at
+end
+
+-- Boosts tile dot: a potion is waiting in the bag and none of its kind is running
+local function boostWaiting()
+	for id in pairs(require(game:GetService("ReplicatedStorage").Shared.Data.GameConfig).Potions) do
+		if (tonumber(player:GetAttribute("Potion_" .. id)) or 0) > 0 and (tonumber(player:GetAttribute("Boost_" .. id)) or 0) <= 0 then
+			return true
+		end
+	end
+	return false
 end
 
 local DEFS = {
@@ -48,43 +59,66 @@ local DEFS = {
 		Tip = "Upgrade tree: permanent Luck, Cash, damage, health, speed and more" },
 	{ Name = "Quests", Text = "Quests", Module = "QuestsPanel", Icon = "Trophy", Dot = "ProgressClaimable",
 		Tip = "Quests, achievements, titles and roll skins" },
-	{ Name = "Spin", Text = "Spin", Module = "SpinPanel", Icon = "Spin", Dot = spinReady, Tip = "Lucky Spin: one free spin every day" },
+	{ Name = "Spin", Text = "Spin", Module = "SpinPanel", Icon = "Spin", Dot = spinReady, DotAttrs = { "SpinTickets" }, Tip = "Lucky Spin: one free spin every day" },
+	{ Name = "Boosts", Text = "Boosts", Module = "BoostsPanel", Icon = "Boosts", Dot = boostWaiting,
+		Tip = "Boosts: drink Luck, Cash, Speed and Mutation potions" },
 	-- no tile: opened by the HUD's Claim pill / gear
 	{ Name = "Daily", Module = "DailyPanel", NoTile = true },
 	{ Name = "Settings", Module = "SettingsPanel", NoTile = true },
 }
 
--- Menu slot (design tokens): dark flat square, 2 px ink outline, illustrated icon, quiet label, small red badge.
+-- Menu tile (feel pass, reference): saturated glossy square per function (Data.UI.Hud.Tiles.Colors; Shop is an
+-- animated rainbow), thick dark outline, faint checker, gloss band on the top half, big icon breaking out of the
+-- top edge, bold white label with a dark outline, red ! badge with a pulsing halo.
+local rainbowTiles = {}
 local function makeTile(parent, d, order)
 	local T = UIKit.T
+	local cols = TC.Colors[d.Name]
 	local b = UIKit.new("TextButton", {
-		Name = "Tile_" .. d.Name, Text = "", AutoButtonColor = false, BackgroundColor3 = T.Color.Panel,
-		BackgroundTransparency = 0.08, BorderSizePixel = 0, LayoutOrder = order, ZIndex = 2,
+		Name = "Tile_" .. d.Name, Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0, LayoutOrder = order, ZIndex = 2,
 	}, parent)
-	UIKit.corner(b, T.Radius.M)
-	UIKit.stroke(b, T.Stroke.Outline, T.Color.Ink)
-	-- 1 px inner highlight along the top edge (subtle bevel)
-	local hi = UIKit.new("Frame", {
-		Name = "Highlight", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.9, BorderSizePixel = 0,
-		Position = UDim2.fromOffset(4, 1), Size = UDim2.new(1, -8, 0, 1), ZIndex = 3, Active = false,
+	UIKit.corner(b, TC.Radius)
+	local outline = UIKit.stroke(b, 2, TC.Outline)
+	outline.Thickness = TC.OutlineThickness
+	if cols == "Rainbow" then
+		local keys = {}
+		for i, c in ipairs(TC.Rainbow) do
+			keys[i] = ColorSequenceKeypoint.new((i - 1) / (#TC.Rainbow - 1), c)
+		end
+		local g = UIKit.new("UIGradient", { Name = "Fill", Rotation = 35, Color = ColorSequence.new(keys) }, b)
+		table.insert(rainbowTiles, g)
+	else
+		cols = type(cols) == "table" and cols or { T.Color.Raised, T.Color.Panel }
+		UIKit.new("UIGradient", { Name = "Fill", Rotation = 90, Color = ColorSequence.new(cols[1], cols[2]) }, b)
+	end
+	UIKit.checker(b, { Cell = 8, Color = Color3.new(1, 1, 1), Transparency = TC.Checker, Radius = TC.Radius, ZIndex = 3 })
+	-- gloss: soft white band over the top half
+	local gloss = UIKit.new("Frame", {
+		Name = "Gloss", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = TC.Gloss, BorderSizePixel = 0,
+		Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 0.46, 0), ZIndex = 3, Active = false,
 	}, b)
-	UIKit.icon(b, d.Icon, {
-		Name = "TileIcon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5),
-		Size = UDim2.new(0.62, 0, 0.58, 0), ZIndex = 4,
+	UIKit.corner(gloss, TC.Radius - 3)
+	UIKit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 0.7) }, gloss)
+	-- big icon over a dark ghost, breaking out of the top edge
+	UIKit.glossIcon(b, d.Icon, {
+		Name = "TileIcon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -7),
+		Size = UDim2.new(0.86, 0, 0.74, 0), ZIndex = 4, Sparkles = false, GhostTransparency = 0.55,
 	})
-	UIKit.label(b, {
-		Name = "TileLabel", Text = d.Text, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4),
-		Size = UDim2.new(1, -8, 0.24, 0), Max = 13, ZIndex = 5, Body = true, NoStroke = true, TextColor3 = T.Color.TextDim,
+	local lbl = UIKit.label(b, {
+		Name = "TileLabel", Text = d.Text, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2),
+		Size = UDim2.new(1, -4, 0.27, 0), Max = 14, ZIndex = 6, TextColor3 = Color3.new(1, 1, 1),
 	})
+	local lst = lbl:FindFirstChild("TextStroke")
+	if lst then lst.Color = TC.Outline; lst.Thickness = 1.8; lst.Transparency = 0 end
 	-- shine kept as an invisible gradient (the idle sweep is retired: too busy)
 	local shine = UIKit.new("Frame", {
 		Name = "Shine", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 6, Active = false,
 	}, b)
 	local shineGrad = UIKit.new("UIGradient", { Offset = Vector2.new(-1.2, 0) }, shine)
-	-- hover: lift the outline to the line colour
-	local st = b:FindFirstChildOfClass("UIStroke")
-	b.MouseEnter:Connect(function() if st then st.Color = T.Color.Line end end)
-	b.MouseLeave:Connect(function() if st then st.Color = T.Color.Ink end end)
+	-- hover: brighten the gloss a touch
+	b.MouseEnter:Connect(function() gloss.BackgroundTransparency = TC.Gloss - 0.12 end)
+	b.MouseLeave:Connect(function() gloss.BackgroundTransparency = TC.Gloss end)
 	-- red badge
 	local dot = UIKit.new("TextLabel", {
 		Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(18, 18),
@@ -92,8 +126,15 @@ local function makeTile(parent, d, order)
 		TextColor3 = T.Color.Text, ZIndex = 8, Visible = false,
 	}, b)
 	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
-	UIKit.stroke(dot, 2, T.Color.Ink)
+	UIKit.stroke(dot, 2, Color3.new(1, 1, 1))
 	UIKit.new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, dot)
+	-- pulsing halo behind the badge (animated in the ticker)
+	local halo = UIKit.new("Frame", {
+		Name = "Halo", AnchorPoint = dot.AnchorPoint, Position = dot.Position, Size = dot.Size,
+		BackgroundColor3 = T.Color.Red, BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 7, Visible = false,
+	}, b)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, halo)
+	UIKit.new("UIScale", { Name = "HaloScale" }, halo)
 	UIKit.pressFx(b)
 	if d.Tip then UIKit.tooltip(b, d.Tip) end
 	return b, dot, shineGrad
@@ -139,8 +180,16 @@ function ProgressMenuController:Start()
 		UIKit.numberTo(cashLabel, ProfileController.Cash(), cashText, { Punch = cashLabel })
 	end
 
+	-- sliding rainbow on the Luck line while a chain or a boost is running (reference: "999x luck")
+	local subRainbow = UIKit.new("UIGradient", { Name = "Rainbow", Enabled = false }, subLabel)
 	local function refreshSub()
-		local boost = tonumber(player:GetAttribute("Boost_Luck2x")) or 0
+		local boost, boostName = 0, nil
+		for id, def in pairs(require(game:GetService("ReplicatedStorage").Shared.Data.GameConfig).Potions) do
+			if (tonumber(player:GetAttribute("Boost_" .. id)) or 0) > 0 then
+				boost += 1
+				boostName = def.Short
+			end
+		end
 		local state = runState:GetAttribute("State") or "Idle"
 		local inRun = runState:GetAttribute("Mode") == "Run" or state ~= "Idle"
 		local luck = tonumber(player:GetAttribute("Luck"))
@@ -153,9 +202,15 @@ function ProgressMenuController:Start()
 			local reb = tonumber(ProfileController.Get().Rebirths) or 0
 			table.insert(parts, reb > 0 and ("Rebirths " .. reb) or "Luck x1")
 		end
-		if boost > 0 then table.insert(parts, "2x Luck active!") end
+		if boost == 1 then
+			table.insert(parts, boostName .. " active!")
+		elseif boost > 1 then
+			table.insert(parts, boost .. " boosts active!")
+		end
 		subLabel.Text = table.concat(parts, "  \u{2022}  ")
-		subLabel.TextColor3 = boost > 0 and CC.Color or CC.SubColor
+		local fancy = boost > 0 or (inRun and chain > 1)
+		subRainbow.Enabled = fancy
+		subLabel.TextColor3 = fancy and Color3.new(1, 1, 1) or CC.SubColor
 		-- Coins line: only when the roll bar has no Coin chip of its own
 		local rollUI = player.PlayerGui:FindFirstChild("RollUI")
 		local hasChip = rollUI ~= nil and rollUI:FindFirstChild("Coins", true) ~= nil
@@ -236,6 +291,7 @@ function ProgressMenuController:Start()
 		end)
 		if ok and type(built) == "table" and built.Frame then
 			panels[d.Name] = built
+			UIKit.trackMenu(built.Frame, built.Frame:FindFirstAncestorOfClass("ScreenGui") ~= gui and built.Frame:FindFirstAncestorOfClass("ScreenGui") or nil)
 		else
 			warn("[ProgressMenu] failed to build " .. d.Module .. ": " .. tostring(built))
 		end
@@ -295,7 +351,22 @@ function ProgressMenuController:Start()
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
+		if subRainbow.Enabled then subRainbow.Color = UIKit.rainbowSequence(now * 0.3, 0.7, 0.6) end
+		-- rainbow Shop tile: the gradient turns slowly
+		for _, g in ipairs(rainbowTiles) do
+			g.Rotation = (35 + now * TC.RainbowSpin) % 360
+		end
 		for _, t in ipairs(tiles) do
+			-- badge halo: swells and fades on a loop while the ! is up
+			local halo = t.Button:FindFirstChild("Halo")
+			if halo then
+				halo.Visible = t.Dot.Visible
+				if t.Dot.Visible then
+					local f = (now / TC.BadgeHalo.Seconds) % 1
+					halo.HaloScale.Scale = 1 + TC.BadgeHalo.Grow * f
+					halo.BackgroundTransparency = 0.35 + 0.65 * f
+				end
+			end
 			if false and now >= t.NextShine then
 				local lo, hi = TC.ShineEvery[1], TC.ShineEvery[2]
 				t.NextShine = now + lo + math.random() * (hi - lo)
@@ -316,7 +387,7 @@ function ProgressMenuController:Start()
 	for _, a in ipairs({ "Cash" }) do
 		player:GetAttributeChangedSignal(a):Connect(refreshCash)
 	end
-	for _, a in ipairs({ "Luck", "LuckChain", "Boost_Luck2x", "Coins" }) do
+	for _, a in ipairs({ "Luck", "LuckChain", "Boost_Luck2x", "Boost_SuperLuck", "Boost_Cash2x", "Boost_Speed2x", "Boost_Mutation2x", "Coins" }) do
 		player:GetAttributeChangedSignal(a):Connect(refreshSub)
 	end
 	for _, a in ipairs({ "State", "Mode" }) do

@@ -113,6 +113,7 @@ function PanelKit.make(gui, title, iconKey)
 
 	UIKit.shadow(frame, 6, 14)
 	UIKit.autoPop(frame)
+	UIKit.trackMenu(frame)
 	return frame, header, body
 end
 

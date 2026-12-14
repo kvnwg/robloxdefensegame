@@ -23,6 +23,7 @@ function DebugController:Start()
 		["Give meta"] = { "GiveMeta" },
 		["Unlock worlds"] = { "UnlockWorlds" },
 		["+5 rebirth pts"] = { "GiveRebirthPoints", 5 },
+		["Daily day 7"] = { "DailyDay", 7 },
 	}
 	for label, args in pairs(actions) do
 		local b = list:WaitForChild("Btn_" .. label)

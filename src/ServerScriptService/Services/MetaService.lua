@@ -1,10 +1,11 @@
 -- MetaService: the daily Lucky Spin, potions and Trait Rerolls (permanent profile items).
 -- Remotes.MetaRequest (RemoteFunction):
---   ("Spin")              -> ok, message, prizeIndex     once per GameConfig.LuckySpin.CooldownSeconds
+--   ("Spin")              -> ok, message, prizeIndex     once per GameConfig.LuckySpin.CooldownSeconds, or with a
+--                                                         Spin Ticket (data.SpinTickets) while it cools down
 --   ("UsePotion", id)     -> ok, message                 adds the potion's time to data.Boosts[id]
 --   ("RerollTrait", uid)  -> ok, message, newTraitId     uses 1 Trait Reroll on an item in the bag
--- Potion timers tick down only while the player is online. Player attributes: TraitRerolls,
--- Potion_<id> (count), Boost_<id> (seconds left), NextSpinAt (os.time).
+-- Potion timers tick down only during a solo run (GameConfig.BoostTimersOnlyInSoloRuns). Player attributes:
+-- TraitRerolls, SpinTickets, Potion_<id> (count), Boost_<id> (seconds left), BoostsTicking (bool), NextSpinAt.
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -13,6 +14,7 @@ local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Util = RS.Shared:WaitForChild("Util")
 local RollMath = require(Util:WaitForChild("RollMath"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
+local NumberFormat = require(Util:WaitForChild("NumberFormat"))
 
 local DataService = require(script.Parent.DataService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
@@ -26,6 +28,7 @@ function MetaService:Sync(player)
 	local d = DataService:GetData(player)
 	if not d then return end
 	player:SetAttribute("TraitRerolls", d.TraitRerolls or 0)
+	player:SetAttribute("SpinTickets", d.SpinTickets or 0)
 	for id in pairs(GameConfig.Potions) do
 		player:SetAttribute("Potion_" .. id, d.Potions[id] or 0)
 		player:SetAttribute("Boost_" .. id, math.floor(d.Boosts[id] or 0))
@@ -33,14 +36,33 @@ function MetaService:Sync(player)
 	player:SetAttribute("NextSpinAt", (d.LuckySpin.LastSpinAt or 0) + GameConfig.LuckySpin.CooldownSeconds)
 end
 
-local function grant(player, d, prize)
+-- Grants one reward { Kind, Amount, PotionId } and returns its text ("+2 Speed Potions"). Cash is multiplied by
+-- cashMult (daily / quest scaling). Kinds: Cash, TraitRerolls, Potion, SpinTicket, FreeRebirth.
+local function plural(n, word) return ("%d %s%s"):format(n, word, n == 1 and "" or "s") end
+local function grant(player, d, prize, cashMult)
+	local amount = math.max(0, math.floor(tonumber(prize.Amount) or 0))
 	if prize.Kind == "Cash" then
-		ProgressionService:AddCash(player, prize.Amount)
+		amount = math.floor(amount * (cashMult or 1))
+		ProgressionService:AddCash(player, amount)
+		return "+" .. NumberFormat.Short(amount) .. " Cash"
 	elseif prize.Kind == "TraitRerolls" then
-		d.TraitRerolls = (d.TraitRerolls or 0) + prize.Amount
-	elseif prize.Kind == "Potion" then
-		d.Potions[prize.PotionId] = (d.Potions[prize.PotionId] or 0) + prize.Amount
+		d.TraitRerolls = (d.TraitRerolls or 0) + amount
+		return "+" .. plural(amount, "Trait Reroll")
+	elseif prize.Kind == "Potion" and GameConfig.Potions[prize.PotionId] then
+		d.Potions[prize.PotionId] = (d.Potions[prize.PotionId] or 0) + amount
+		return "+" .. plural(amount, GameConfig.Potions[prize.PotionId].Name)
+	elseif prize.Kind == "SpinTicket" then
+		d.SpinTickets = (d.SpinTickets or 0) + amount
+		return "+" .. plural(amount, "Lucky Spin")
+	elseif prize.Kind == "FreeRebirth" then
+		local total = ProgressionService:FreeRebirth(player, amount)
+		return ("FREE REBIRTH (Rebirth %d)"):format(total)
 	end
+	return ""
+end
+MetaService.GrantOne = function(_, player, prize, cashMult)
+	local d = DataService:GetData(player)
+	return d and grant(player, d, prize, cashMult) or ""
 end
 
 -- Also used by MonetizationService (Phase 18) for purchased items.
@@ -58,7 +80,8 @@ function MetaService:Request(player, action, arg)
 	if action == "Spin" then
 		local cfg = GameConfig.LuckySpin
 		local now = os.time()
-		if now - (d.LuckySpin.LastSpinAt or 0) < cfg.CooldownSeconds then return false, "Come back later for your next spin" end
+		local free = now - (d.LuckySpin.LastSpinAt or 0) >= cfg.CooldownSeconds
+		if not free and (d.SpinTickets or 0) <= 0 then return false, "Come back later for your next spin" end
 		local total = 0
 		for _, p in ipairs(cfg.Prizes) do total += p.Weight end
 		local r, index = rng:NextNumber() * total, #cfg.Prizes
@@ -66,7 +89,7 @@ function MetaService:Request(player, action, arg)
 			r -= p.Weight
 			if r <= 0 then index = i break end
 		end
-		d.LuckySpin.LastSpinAt = now
+		if free then d.LuckySpin.LastSpinAt = now else d.SpinTickets -= 1 end
 		grant(player, d, cfg.Prizes[index])
 		self:Sync(player)
 		ProgressionService:Send(player)
@@ -111,12 +134,21 @@ function MetaService:Init()
 	end
 	DataService.ProfileLoaded.Event:Connect(function(player) self:Sync(player) end)
 	for player in pairs(DataService.Profiles) do task.spawn(self.Sync, self, player) end
-	-- boost timers (online time only)
+	-- boost timers: online time only, and (GameConfig.BoostTimersOnlyInSoloRuns) only during a solo run
+	local RunState = RS:WaitForChild("RunState")
+	local RUNNING = { Intermission = true, Wave = true, AugmentPick = true }
+	local function ticking()
+		if not GameConfig.BoostTimersOnlyInSoloRuns then return true end
+		return RunState:GetAttribute("Mode") ~= "Lobby" and RUNNING[RunState:GetAttribute("State")] == true
+			and RunState:GetAttribute("IsCoop") ~= true
+	end
 	task.spawn(function()
 		while true do
 			task.wait(1)
+			local tick = ticking()
 			for _, p in ipairs(Players:GetPlayers()) do
-				local d = DataService:GetData(p)
+				if p:GetAttribute("BoostsTicking") ~= tick then p:SetAttribute("BoostsTicking", tick) end
+				local d = tick and DataService:GetData(p)
 				if d then
 					local changed = false
 					for id, secs in pairs(d.Boosts) do

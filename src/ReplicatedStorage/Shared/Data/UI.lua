@@ -48,6 +48,8 @@ UI.Toasts = {
 		checkpoint = { Color = Color3.fromRGB(110, 230, 200), Icon = "Trophy" },
 		trophy = { Color = Color3.fromRGB(255, 204, 64), Icon = "Trophy" },
 		rebirth = { Color = Color3.fromRGB(200, 140, 255), Icon = "Rebirth" },
+		gift = { Color = Color3.fromRGB(255, 120, 130), Icon = "Daily" },
+		boost = { Color = Color3.fromRGB(120, 230, 110), Icon = "PotionLuck" },
 		gold = { Color = Color3.fromRGB(255, 204, 64), Icon = "Trophy", Gold = true },
 	},
 	-- Server Notify texts -> kind (Lua patterns, first match wins; otherwise the Notify kind is used)
@@ -185,27 +187,34 @@ UI.Hud = {
 		CenterY = 0.46, -- PC: rail centred at this height
 		ShineEvery = { 4, 7 }, ShineSeconds = 0.7, -- idle shine sweep (random gap per tile)
 		BounceScale = 1.12, BounceSeconds = 0.35, -- when a red ! dot appears
-		Colors = { -- top / bottom gradient per tile
-			Shop = { rgb(255, 120, 196), rgb(150, 70, 255) },
-			Rebirth = { rgb(255, 110, 110), rgb(196, 30, 60) },
-			Index = { rgb(110, 190, 255), rgb(40, 90, 230) },
-			Dice = { rgb(255, 220, 90), rgb(240, 140, 30) },
-			Upgrades = { rgb(130, 240, 110), rgb(40, 160, 60) },
-			Quests = { rgb(120, 240, 230), rgb(30, 150, 170) },
-			Spin = { rgb(220, 150, 255), rgb(120, 60, 220) },
+		-- feel pass (reference): saturated glossy tile per function, thick dark outline, faint checker, a gloss
+		-- band on the top half, a big icon breaking out of the top edge; Shop is an animated rainbow.
+		Colors = { -- top / bottom gradient per tile (picked so each tile's icon pops)
+			Shop = "Rainbow",
+			Rebirth = { rgb(255, 92, 102), rgb(200, 24, 52) },
+			Index = { rgb(92, 178, 255), rgb(30, 92, 225) },
+			Dice = { rgb(190, 120, 255), rgb(110, 46, 220) },
+			Upgrades = { rgb(120, 230, 96), rgb(32, 150, 60) },
+			Quests = { rgb(70, 220, 220), rgb(16, 136, 168) },
+			Spin = { rgb(255, 176, 64), rgb(234, 96, 20) },
+			Boosts = { rgb(255, 128, 196), rgb(214, 46, 132) },
 		},
+		Rainbow = { rgb(255, 70, 90), rgb(255, 170, 40), rgb(250, 235, 60), rgb(60, 220, 110), rgb(50, 170, 255), rgb(170, 90, 255), rgb(255, 70, 160) },
+		RainbowSpin = 50, -- rainbow gradient turns this many degrees per second (a slide would show a seam)
+		Outline = rgb(14, 16, 26), OutlineThickness = 2.5, Radius = 10, Checker = 0.9, Gloss = 0.8,
+		BadgeHalo = { Seconds = 1.3, Grow = 0.9 }, -- red ! badge: a halo ring that swells and fades
 	},
 	-- top-right Claim pill + gear (in the top-bar row)
 	TopRight = { ClaimWidth = 150, Height = 46, Gear = 46, Gap = 8, Margin = 10, Y = 8, BadgeSize = 24 },
 	-- top-centre lobby pills
 	Pills = {
-		Height = 44, Width = 118, Gap = 8, Y = 8,
+		Height = 46, Width = 128, Gap = 10, Y = 8,
 		List = {
-			{ Name = "Dice", Text = "Dice", Icon = "Dice", Color = rgb(170, 110, 255), Action = "Guide", Target = "DiceShop",
+			{ Name = "Dice", Text = "Dice", Icon = "Dice", Color = rgb(255, 178, 28), Action = "Guide", Target = "DiceShop",
 				Tip = "Show the way to the Dice Shop" },
-			{ Name = "Index", Text = "Index", Icon = "Index", Color = rgb(70, 160, 255), Action = "Guide", Target = "Museum",
+			{ Name = "Index", Text = "Index", Icon = "Index", Color = rgb(56, 172, 246), Action = "Guide", Target = "Museum",
 				Tip = "Show the way to the Index museum" },
-			{ Name = "Shop", Text = "Shop", Icon = "Shop", Color = rgb(80, 210, 90), Action = "Panel", Panel = "Shop",
+			{ Name = "Shop", Text = "Shop", Icon = "Shop", Color = rgb(70, 206, 84), Action = "Panel", Panel = "Shop",
 				Tip = "Game passes and items" },
 		},
 	},
@@ -225,6 +234,8 @@ UI.Hud = {
 	-- right side: featured offer + Lucky Spin buttons with spinning ray bursts
 	Offer = {
 		Size = 60, CycleSeconds = 4, RaySpeed = 45, Rays = 9, Top = 70,
+		-- feel pass (reference): rays turn behind the art again, the icon rocks gently, the "OP!" tag shows
+		Rock = { Degrees = 6, Seconds = 2.1 }, ArtColor = rgb(255, 178, 28), SpinArtColor = rgb(150, 90, 255),
 		TagText = "OP!", TagColor = rgb(240, 40, 50),
 		-- rotation through Data.Monetization (Kind = Pass | Product); owned passes are skipped
 		Items = {
@@ -244,12 +255,21 @@ UI.Hud = {
 
 -- Daily Rewards panel (DailyPanel)
 UI.Daily = {
-	Width = 520, Height = 300, HeaderHeight = 46, Tile = 96, TileGap = 8, BigWidth = 138,
-	-- design reset: UIKit tokens; day tiles share one quiet outline, today = gold, Day 7 = violet
-	HeaderColor = Color3.fromHex("1B1E27"), PanelColor = Color3.fromHex("1B1E27"), TileColor = Color3.fromHex("252935"),
-	FutureColors = { Color3.fromHex("343947"), Color3.fromHex("343947"), Color3.fromHex("343947"), Color3.fromHex("343947"),
-		Color3.fromHex("343947"), Color3.fromHex("343947") },
-	BigColor = Color3.fromHex("A879FF"), TodayColor = Color3.fromHex("FFC53D"), ReadyColor = Color3.fromHex("58CC6A"),
+	Width = 560, Height = 340, HeaderHeight = 52, Tile = 108, TileGap = 9, BigWidth = 160,
+	-- feel pass (reference recording): saturated red checkered header with a red square X, charcoal body with a
+	-- thick dark outline, near-black checkered tiles with borders coloured per day, gold border on today's tile,
+	-- a white-pink-violet gradient border on Day 7, big glossy icons, lime "Reward Ready!" under the panel.
+	HeaderColor = Color3.fromHex("E3242B"), HeaderTop = Color3.fromHex("FF5A5F"), HeaderStroke = Color3.fromHex("5E080C"),
+	HeaderChecker = 0.84, -- checker transparency on the header (higher = fainter)
+	PanelColor = Color3.fromHex("2B2B30"), PanelStroke = Color3.fromHex("0C0C0E"), PanelRadius = 10,
+	TileColor = Color3.fromHex("131316"), TileChecker = 0.93, TileRadius = 9, TileStroke = 3,
+	CloseColor = Color3.fromHex("E3242B"), CloseStroke = Color3.fromHex("5E080C"),
+	FutureColors = { Color3.fromHex("3D7BFF"), Color3.fromHex("8A4DFF"), Color3.fromHex("3D7BFF"), Color3.fromHex("8A4DFF"),
+		Color3.fromHex("3D7BFF"), Color3.fromHex("E04FD0") },
+	BigColors = { Color3.fromHex("FFFFFF"), Color3.fromHex("FF7AD9"), Color3.fromHex("A46BFF") },
+	BigColor = Color3.fromHex("FF7AD9"), TodayColor = Color3.fromHex("FFC53D"), ClaimedColor = Color3.fromHex("1D4A28"),
+	CheckColor = Color3.fromHex("49D65B"), ReadyColor = Color3.fromHex("A6EA2C"), ReadyStroke = Color3.fromHex("23400A"),
+	IconShare = 0.56, BigIconShare = 0.62, -- icon size as a share of the tile width
 	ShimmerSpeed = 160, PulseScale = 0.04, PulseSpeed = 4,
 	BurstCount = 16, BurstRadius = { 70, 150 }, BurstSeconds = 0.7,
 }

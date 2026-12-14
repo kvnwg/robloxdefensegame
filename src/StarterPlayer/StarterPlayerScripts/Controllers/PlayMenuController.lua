@@ -287,7 +287,7 @@ function PlayMenuController:Start()
 		local state = runState:GetAttribute("State") or "Idle"
 		local lobby = runState:GetAttribute("Mode") == "Lobby" and state == "Idle"
 		if not lobby and frame.Visible then frame.Visible = false end
-		holder.Visible = lobby and not frame.Visible and player:GetAttribute("HudHidden") ~= true
+		holder.Visible = lobby and not frame.Visible and player:GetAttribute("HudHidden") ~= true and player:GetAttribute("MenuOpen") ~= true
 		hScale.Scale = UIKit.hudScale()
 
 		local party = myParty()
@@ -520,6 +520,7 @@ function PlayMenuController:Start()
 		refresh()
 	end)
 	player:GetAttributeChangedSignal("PartyId"):Connect(refresh)
+	player:GetAttributeChangedSignal("MenuOpen"):Connect(refresh)
 	ProfileController.Changed:Connect(function() refresh() end)
 	frame:GetPropertyChangedSignal("Visible"):Connect(refresh)
 	refresh()

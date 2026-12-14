@@ -4,25 +4,30 @@
 --   * missing more than GraceDays days resets the streak to day 1
 --   * the 7 days repeat; every finished week adds WeekBonus to the Cash rewards (up to MaxWeekBonus)
 --   * Cash rewards also scale with the player's highest unlocked world: x CashWorldScale^(world - 1)
--- Reward kinds: Cash { Amount }, TraitRerolls { Amount }, Potion { PotionId, Amount } (GameConfig.Potions).
+-- Reward kinds: Potion { PotionId, Amount } (GameConfig.Potions: Luck, Super Luck, Cash, Speed, Mutation boosts),
+-- TraitRerolls { Amount }, SpinTicket { Amount } (extra Lucky Spins), FreeRebirth { Amount } (+1 rebirth with all its
+-- bonuses and a Rebirth Point, and nothing is reset), Cash { Amount } (only ever a side reward).
+-- The first reward of a day is its headline: the big icon on its calendar tile (DailyPanel). Like the reference,
+-- Days 1-6 give one reward each; Day 7 is a bundle.
+-- User request 2026-12-14: a day never gives just Cash; boosts every day and a free rebirth at the end of the week.
 local DailyRewards = {}
 
 DailyRewards.GraceDays = 0          -- 0 = must claim every day; 1 = one missed day is forgiven
-DailyRewards.WeekBonus = 0.25       -- +25% Cash per finished 7-day cycle
+DailyRewards.WeekBonus = 0.25       -- +25% Cash (side rewards) per finished 7-day cycle
 DailyRewards.MaxWeekBonus = 2       -- at most +200%
 DailyRewards.CashWorldScale = 2.5   -- Cash x2.5 per world unlocked beyond the first
 DailyRewards.AutoPopup = true       -- open the calendar on join (lobby only) when a reward is waiting
 DailyRewards.AutoPopupDelay = 4     -- seconds after joining
 
 DailyRewards.Days = {
-	{ Day = 1, Rewards = { { Kind = "Cash", Amount = 150 } } },
-	{ Day = 2, Rewards = { { Kind = "Cash", Amount = 250 }, { Kind = "TraitRerolls", Amount = 1 } } },
-	{ Day = 3, Rewards = { { Kind = "Cash", Amount = 400 } } },
-	{ Day = 4, Rewards = { { Kind = "Cash", Amount = 500 }, { Kind = "Potion", PotionId = "Luck2x", Amount = 1 } } },
-	{ Day = 5, Rewards = { { Kind = "Cash", Amount = 700 }, { Kind = "TraitRerolls", Amount = 2 } } },
-	{ Day = 6, Rewards = { { Kind = "Cash", Amount = 900 }, { Kind = "Potion", PotionId = "Luck2x", Amount = 1 } } },
+	{ Day = 1, Rewards = { { Kind = "Potion", PotionId = "Luck2x", Amount = 2 } } },
+	{ Day = 2, Rewards = { { Kind = "TraitRerolls", Amount = 3 } } },
+	{ Day = 3, Rewards = { { Kind = "Potion", PotionId = "Cash2x", Amount = 2 } } },
+	{ Day = 4, Rewards = { { Kind = "Potion", PotionId = "Speed2x", Amount = 2 } } },
+	{ Day = 5, Rewards = { { Kind = "SpinTicket", Amount = 2 } } },
+	{ Day = 6, Rewards = { { Kind = "Potion", PotionId = "Mutation2x", Amount = 2 } } },
 	{ Day = 7, Big = true, Rewards = {
-		{ Kind = "Cash", Amount = 2500 }, { Kind = "TraitRerolls", Amount = 5 }, { Kind = "Potion", PotionId = "Luck2x", Amount = 3 },
+		{ Kind = "FreeRebirth", Amount = 1 }, { Kind = "Potion", PotionId = "SuperLuck", Amount = 2 }, { Kind = "TraitRerolls", Amount = 5 },
 	} },
 }
 

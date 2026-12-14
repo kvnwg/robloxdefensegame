@@ -86,18 +86,8 @@ end
 local function grantRewards(player, d, rewards, cashMult)
 	local parts = {}
 	for _, r in ipairs(rewards or {}) do
-		local amount = math.max(0, math.floor(tonumber(r.Amount) or 0))
-		if r.Kind == "Cash" then
-			amount = math.floor(amount * (cashMult or 1))
-			ProgressionService:AddCash(player, amount)
-			table.insert(parts, "+" .. NumberFormat.Short(amount) .. " Cash")
-		elseif r.Kind == "TraitRerolls" then
-			d.TraitRerolls = (d.TraitRerolls or 0) + amount
-			table.insert(parts, ("+%d Trait Reroll%s"):format(amount, amount == 1 and "" or "s"))
-		elseif r.Kind == "Potion" and GameConfig.Potions[r.PotionId] then
-			d.Potions[r.PotionId] = (d.Potions[r.PotionId] or 0) + amount
-			table.insert(parts, ("+%d %s%s"):format(amount, GameConfig.Potions[r.PotionId].Name, amount == 1 and "" or "s"))
-		end
+		local text = MetaService:GrantOne(player, r, cashMult) -- Cash, TraitRerolls, Potion, SpinTicket, FreeRebirth
+		if text ~= "" then table.insert(parts, text) end
 	end
 	MetaService:Sync(player)
 	ProgressionService:Send(player)

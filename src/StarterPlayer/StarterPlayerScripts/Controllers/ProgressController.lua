@@ -62,6 +62,10 @@ function ProgressController.RewardText(rewards, cashMult, sep)
 		elseif r.Kind == "Potion" then
 			local p = GameConfig.Potions and GameConfig.Potions[r.PotionId]
 			table.insert(parts, "+" .. n .. " " .. (p and p.Name or "Potion") .. (n == 1 and "" or "s"))
+		elseif r.Kind == "SpinTicket" then
+			table.insert(parts, "+" .. n .. (n == 1 and " Lucky Spin" or " Lucky Spins"))
+		elseif r.Kind == "FreeRebirth" then
+			table.insert(parts, n > 1 and (n .. " FREE REBIRTHS") or "FREE REBIRTH")
 		end
 	end
 	return table.concat(parts, sep or "  ")
@@ -70,7 +74,22 @@ end
 -- Data.Icons key for a reward.
 function ProgressController.RewardIcon(r)
 	if not r then return "Gift" end
-	return (r.Kind == "Cash" and "Cash") or (r.Kind == "TraitRerolls" and "Reroll") or (r.Kind == "Potion" and "Potion") or "Gift"
+	if r.Kind == "Potion" then
+		local p = GameConfig.Potions and GameConfig.Potions[r.PotionId]
+		return p and p.Icon or "Potion"
+	end
+	return (r.Kind == "Cash" and "Cash") or (r.Kind == "TraitRerolls" and "Reroll") or (r.Kind == "SpinTicket" and "SpinTicket")
+		or (r.Kind == "FreeRebirth" and "FreeRebirth") or "Gift"
+end
+
+-- Short name of one reward ("Speed Potion", "Lucky Spins", "Free Rebirth")
+function ProgressController.RewardName(r)
+	if not r then return "" end
+	if r.Kind == "Potion" then
+		local p = GameConfig.Potions and GameConfig.Potions[r.PotionId]
+		return p and p.Name or "Potion"
+	end
+	return ({ Cash = "Cash", TraitRerolls = "Trait Rerolls", SpinTicket = "Lucky Spins", FreeRebirth = "Free Rebirth" })[r.Kind] or "Reward"
 end
 
 local RAINBOW = ColorSequence.new({

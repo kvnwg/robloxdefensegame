@@ -56,6 +56,7 @@ function InventoryController:Start()
 	panel.Active = true
 	UIKit.shadow(panel, 6, 14)
 	UIKit.autoPop(panel, gui)
+	UIKit.trackMenu(panel, gui)
 
 	local well = UIKit.new("Frame", {
 		Name = "IconWell", BackgroundColor3 = TK.Color.Raised, BorderSizePixel = 0, Position = UDim2.fromOffset(TK.Space.M, 8),

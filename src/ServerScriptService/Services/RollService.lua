@@ -147,7 +147,8 @@ function RollService:Roll(player, auto: boolean)
 	local item = RollMath.RollItem(pool, luck, rng)
 	local mutation = RollMath.RollMutation(rng, AugmentService:Mult(player, "MutationChanceMult")
 		* (1 + LuckService:RebirthStat(player, "MutationLuck")) -- Rebirth Stats (solo)
-		* (1 + LuckService:UpgradeValue(player, "Fortune"))) -- upgrade tree Fortune branch (solo)
+		* (1 + LuckService:UpgradeValue(player, "Fortune")) -- upgrade tree Fortune branch (solo)
+		* LuckService:BoostMult(player, "MutationMult")) -- Mutation potion (solo)
 	local trait = RollMath.RollTrait(item.Category, rng)
 	local entry = RunPlayerService:AddItem(player, {
 		ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,

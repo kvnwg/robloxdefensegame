@@ -568,7 +568,7 @@ function RevealController.Banner(scene, tierId, pos, opts)
 	}, ribbon)
 
 	local text = string.upper(tierId)
-	local font = fontOf(st.Font or "FredokaOne")
+	local font = fontOf(st.Font or "Display")
 	local function mkText(c, zz, ox, oy)
 		local l = UIKit.new("TextLabel", {
 			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, ox or 0, 0.5, oy or 0), Size = UDim2.new(1, 0, 1, 0),
@@ -1173,6 +1173,7 @@ function RevealController:Start()
 	local rollResult = remotes:WaitForChild("RollResult")
 	local runState = ReplicatedStorage:WaitForChild("RunState")
 	local gui = UIKit.gui("RevealUI")
+	local guiOrder = gui.DisplayOrder
 	gui.IgnoreGuiInset = true -- dim / flashes cover the whole screen
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local cfg = GameConfig.Reveal or {}
@@ -1385,14 +1386,14 @@ function RevealController:Start()
 	local oddsLabel = UIKit.new("TextLabel", {
 		Name = "Odds", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, S.OddsOffset or -6),
 		Size = UDim2.new(1.7, 0, 0, S.OddsHeight or 30), Rotation = S.OddsRotation or -10, BackgroundTransparency = 1,
-		FontFace = fontOf(S.OddsFont or "LuckiestGuy"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
+		FontFace = fontOf(S.OddsFont or "Display"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
 	}, content)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = S.OddsTextSize or 30, MinTextSize = 8 }, oddsLabel)
 	UIKit.new("UIStroke", { Thickness = S.OddsStroke or 3, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, oddsLabel)
 	local nameLabel = UIKit.new("TextLabel", {
 		Name = "ItemName", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, S.NameOffset or 2),
 		Size = UDim2.new(2.4, 0, 0, S.NameHeight or 26), BackgroundTransparency = 1, RichText = true,
-		FontFace = fontOf(S.NameFont or "FredokaOne"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
+		FontFace = fontOf(S.NameFont or "Display"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
 	}, content)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = S.NameTextSize or 24, MinTextSize = 8 }, nameLabel)
 	UIKit.new("UIStroke", { Thickness = S.NameStroke or 2.5, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, nameLabel)
@@ -2148,6 +2149,9 @@ function RevealController:Start()
 		local token = begin(block, 3)
 		local scene = frame({ Name = "Scene", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, gui)
 		active.scene = scene
+		-- the big moment plays above any open menu (ProgressUI and the bag sit above the roll slot)
+		gui.DisplayOrder = math.max(guiOrder, 30)
+		scene.Destroying:Connect(function() gui.DisplayOrder = guiOrder end)
 		active.cutscene = true
 		active.protectUntil = os.clock() + plan.Seconds + ((BC.Protect or {}).cutscene or 1.6)
 		local s = slotScale()

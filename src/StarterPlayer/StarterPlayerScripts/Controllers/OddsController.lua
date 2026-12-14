@@ -24,6 +24,7 @@ function OddsController:Start()
 	panel.Active = true
 	UIKit.shadow(panel, 7, 16)
 	UIKit.autoPop(panel, gui)
+	UIKit.trackMenu(panel, gui)
 
 	UIKit.icon(panel, "Odds", { Position = UDim2.new(0, 10, 0, 5), Size = UDim2.fromOffset(36, 36) })
 	UIKit.label(panel, {

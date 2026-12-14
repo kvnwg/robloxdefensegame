@@ -333,6 +333,18 @@ local DEBUG = {
 			end
 		end
 	end,
+	-- Daily Rewards: make Day n the next claimable day (testing the calendar and the Day 7 free rebirth)
+	DailyDay = function(n)
+		n = math.clamp(math.floor(tonumber(n) or 7), 1, 7)
+		for _, p in ipairs(Players:GetPlayers()) do
+			local d = DataService:GetData(p)
+			if d and d.Progress and d.Progress.Daily then
+				d.Progress.Daily.Streak = n - 1
+				d.Progress.Daily.LastClaimDay = n > 1 and (os.time() // 86400 - 1) or -1
+				require(script.Parent.ProgressService):Send(p)
+			end
+		end
+	end,
 	AddCoins = function(amount)
 		for _, p in ipairs(Players:GetPlayers()) do RunPlayerService:AddCoins(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
 	end,

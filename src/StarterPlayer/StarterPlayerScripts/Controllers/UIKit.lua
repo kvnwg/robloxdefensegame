@@ -55,7 +55,13 @@ UIKit.T = {
 		Release = TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 		Hover = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		Open = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		Close = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		Close = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		-- menu open (feel pass, measured on the reference at 60 fps): the window starts at 55% scale and a little
+		-- low, springs up past full size by ~3% in 0.2 s and settles by ~0.33 s.
+		OpenFrom = 0.55, OpenOvershoot = 1.03, OpenUp = 0.2, OpenSettle = 0.13, OpenRise = 36, OpenRiseMinHeight = 200,
+		CloseTo = 0.9,
+		-- while any menu is open: the 3D view blurs and the camera eases in a little (FOV degrees)
+		MenuBlur = 14, MenuBlurIn = 0.12, MenuBlurOut = 0.18, MenuFov = 5, MenuFovSeconds = 0.25,
 		Stagger = 0.025,
 		Number = 0.35,
 	},
@@ -434,11 +440,35 @@ function UIKit.pressFx(button)
 	end)
 end
 
--- Window open: scale 0.85 -> 1 with Back easing.
+-- Window open (feel pass): scale OpenFrom -> OpenOvershoot -> 1 and, for menu-sized windows not in a layout,
+-- a short rise from OpenRise px lower.
+local popTokens = setmetatable({}, { __mode = "k" })
+local popBase = setmetatable({}, { __mode = "k" })
 function UIKit.popIn(frame)
+	local M = UIKit.T.Motion
 	local sc = frame:FindFirstChild("OpenScale") or UIKit.new("UIScale", { Name = "OpenScale" }, frame)
-	sc.Scale = 0.92
-	TweenService:Create(sc, BACK, { Scale = 1 }):Play()
+	local token = (popTokens[frame] or 0) + 1
+	popTokens[frame] = token
+	sc.Scale = M.OpenFrom
+	local up = TweenService:Create(sc, TweenInfo.new(M.OpenUp, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = M.OpenOvershoot })
+	up.Completed:Once(function()
+		if popTokens[frame] ~= token then return end
+		TweenService:Create(sc, TweenInfo.new(M.OpenSettle, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Scale = 1 }):Play()
+	end)
+	up:Play()
+	local parent = frame.Parent
+	local inLayout = parent and (parent:FindFirstChildWhichIsA("UIGridStyleLayout") ~= nil)
+	if not inLayout and frame.AbsoluteSize.Y >= M.OpenRiseMinHeight then
+		-- mid-rise reopen: keep the original resting position as the base
+		local base = (popBase[frame] and popBase[frame].Active) and popBase[frame].Pos or frame.Position
+		popBase[frame] = { Pos = base, Active = true }
+		frame.Position = base + UDim2.fromOffset(0, M.OpenRise)
+		local tw = TweenService:Create(frame, TweenInfo.new(M.OpenUp + M.OpenSettle, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = base })
+		tw.Completed:Once(function()
+			if popTokens[frame] == token and popBase[frame] then popBase[frame].Active = false end
+		end)
+		tw:Play()
+	end
 end
 
 -- Window close: quick shrink, then done() (which should hide it).
@@ -448,12 +478,95 @@ function UIKit.popOut(frame, done)
 		done()
 		return
 	end
-	local tw = TweenService:Create(sc, UIKit.T.Motion.Close, { Scale = 0.92 })
+	local token = (popTokens[frame] or 0) + 1
+	popTokens[frame] = token
+	local pb = popBase[frame]
+	if pb and pb.Active then
+		frame.Position = pb.Pos
+		pb.Active = false
+	end
+	local tw = TweenService:Create(sc, UIKit.T.Motion.Close, { Scale = UIKit.T.Motion.CloseTo })
 	tw.Completed:Once(function()
 		done()
-		sc.Scale = 1
+		if popTokens[frame] == token then sc.Scale = 1 end
 	end)
 	tw:Play()
+end
+
+---------------------------------------------------------------- menu state (feel pass)
+-- Menus register with UIKit.trackMenu(frame [, screenGui]). While any of them is shown, the player attribute
+-- MenuOpen is true (the HUD hides its top pills and slides the bottom bar away), the 3D view blurs and the camera
+-- eases in a little. Switching straight from one menu to another keeps the blur (updates are coalesced).
+local menus = setmetatable({}, { __mode = "k" })
+local menuOpen = false
+local menuQueued = false
+local fovZoom -- { Base = fov, Target = fov } while the menu zoom is applied
+local function menuShown(f, g)
+	return f.Parent ~= nil and f.Visible and (not g or g.Enabled)
+end
+local function applyMenuFx(on)
+	local M = UIKit.T.Motion
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local blur = cam:FindFirstChild("MenuBlur")
+	if not blur then
+		blur = Instance.new("BlurEffect")
+		blur.Name = "MenuBlur"
+		blur.Size = 0
+		blur.Parent = cam
+	end
+	TweenService:Create(blur, TweenInfo.new(on and M.MenuBlurIn or M.MenuBlurOut, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = on and M.MenuBlur or 0,
+	}):Play()
+	-- camera ease-in: only on the normal follow camera, and never fight another system that changed the FOV meanwhile
+	if on then
+		if not fovZoom and cam.CameraType == Enum.CameraType.Custom then
+			fovZoom = { Base = cam.FieldOfView, Target = cam.FieldOfView - M.MenuFov }
+			TweenService:Create(cam, TweenInfo.new(M.MenuFovSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				FieldOfView = fovZoom.Target,
+			}):Play()
+		end
+	elseif fovZoom then
+		local z = fovZoom
+		fovZoom = nil
+		task.delay(0, function()
+			if math.abs(cam.FieldOfView - z.Target) < 0.6 and cam.CameraType == Enum.CameraType.Custom then
+				TweenService:Create(cam, TweenInfo.new(M.MenuFovSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					FieldOfView = z.Base,
+				}):Play()
+			end
+		end)
+	end
+end
+local function updateMenus()
+	menuQueued = false
+	local any = false
+	for f, g in pairs(menus) do
+		if menuShown(f, g) then
+			any = true
+			break
+		end
+	end
+	if any == menuOpen then return end
+	menuOpen = any
+	Players.LocalPlayer:SetAttribute("MenuOpen", any)
+	applyMenuFx(any)
+end
+local function queueMenus()
+	if menuQueued then return end
+	menuQueued = true
+	task.defer(updateMenus)
+end
+function UIKit.trackMenu(frame, screenGui)
+	if menus[frame] ~= nil then return end
+	menus[frame] = screenGui or false
+	frame:GetPropertyChangedSignal("Visible"):Connect(queueMenus)
+	frame.AncestryChanged:Connect(queueMenus)
+	if screenGui then screenGui:GetPropertyChangedSignal("Enabled"):Connect(queueMenus) end
+	queueMenus()
+end
+function UIKit.menuOpen()
+	return menuOpen
 end
 
 -- Pop frame in whenever it becomes visible (and/or whenever watchGui gets Enabled).
@@ -915,6 +1028,130 @@ function UIKit.rarityFrameOverride(st, color, thickness)
 		end
 	end
 	if thickness then st.Thickness = thickness end
+end
+
+
+---------------------------------------------------------------- reference surfaces (feel pass 2026-12-14)
+-- Translucent black checker (free Creator Store decal 385956924 "Checkerboard Pattern (Transcluent)").
+UIKit.CHECKER = "rbxassetid://385956923"
+
+-- Faint checker pattern over a frame (the reference's header bars and tiles). props: Cell (px), Color,
+-- Transparency (0..1, higher = fainter), Radius (match the parent's corner), ZIndex.
+function UIKit.checker(parent, props)
+	props = props or {}
+	local cell = props.Cell or 14
+	local c = UIKit.new("ImageLabel", {
+		Name = "Checker", BackgroundTransparency = 1, Image = UIKit.CHECKER, ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(cell * 2, cell * 2), ImageColor3 = props.Color or Color3.new(0, 0, 0),
+		ImageTransparency = props.Transparency or 0.7, Size = UDim2.fromScale(1, 1), Active = false,
+		ZIndex = props.ZIndex or parent.ZIndex,
+	}, parent)
+	if props.Radius then UIKit.corner(c, props.Radius) end
+	return c
+end
+
+-- Four-point twinkle star: two crossing bars with tapered (transparent) tips; twinkles gently on its own.
+-- props: Position, Size (px), Color, ZIndex, Rotation, Static (no twinkle).
+local sparkles = setmetatable({}, { __mode = "k" })
+local sparkleConn
+function UIKit.sparkle(parent, props)
+	props = props or {}
+	local s = props.Size or 14
+	local f = UIKit.new("Frame", {
+		Name = "Sparkle", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = props.Position or UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(s, s), Rotation = props.Rotation or 0, ZIndex = props.ZIndex or 5,
+	}, parent)
+	local taper = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.38, 0.25), NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(0.62, 0.25), NumberSequenceKeypoint.new(1, 1),
+	})
+	for _, r in ipairs({ 0, 90 }) do
+		local b = UIKit.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0.26, 0), Rotation = r,
+			BackgroundColor3 = props.Color or Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = f.ZIndex,
+		}, f)
+		UIKit.corner(b, s)
+		UIKit.new("UIGradient", { Transparency = taper }, b)
+	end
+	if not props.Static then
+		local sc = UIKit.new("UIScale", { Name = "Twinkle" }, f)
+		sparkles[sc] = math.random() * 6.28
+		if not sparkleConn then
+			sparkleConn = game:GetService("RunService").RenderStepped:Connect(function()
+				local t = os.clock()
+				for k, phase in pairs(sparkles) do
+					if k.Parent then
+						k.Scale = 0.72 + 0.38 * (0.5 + 0.5 * math.sin(t * 3.2 + phase))
+					end
+				end
+			end)
+		end
+	end
+	return f
+end
+
+-- Reference-style glossy icon: the icon over a dark, slightly larger copy of itself (depth), plus two sparkles.
+-- props: Name, Position, Size (UDim2), AnchorPoint, ZIndex, GhostColor, GhostTransparency, Sparkles (default true).
+-- Returns holder, icon.
+function UIKit.glossIcon(parent, key, props)
+	props = props or {}
+	local holder = UIKit.new("Frame", {
+		Name = props.Name or "GlossIcon", BackgroundTransparency = 1, AnchorPoint = props.AnchorPoint or Vector2.new(0.5, 0.5),
+		Position = props.Position or UDim2.fromScale(0.5, 0.5), Size = props.Size or UDim2.fromOffset(48, 48), ZIndex = props.ZIndex or 4,
+		SizeConstraint = props.SizeConstraint or Enum.SizeConstraint.RelativeXY,
+	}, parent)
+	local z = holder.ZIndex
+	UIKit.icon(holder, key, {
+		Name = "Ghost", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 2, 0.54, 0), Size = UDim2.fromScale(1.16, 1.16),
+		ImageColor3 = props.GhostColor or Color3.new(0, 0, 0), ImageTransparency = props.GhostTransparency or 0.5, ZIndex = z,
+	})
+	local icon = UIKit.icon(holder, key, {
+		Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = z + 1,
+	})
+	if props.Sparkles ~= false then
+		task.defer(function()
+			local px = math.max(10, math.floor(holder.AbsoluteSize.X * 0.2))
+			UIKit.sparkle(holder, { Position = UDim2.fromScale(0.12, 0.16), Size = px, ZIndex = z + 2 })
+			UIKit.sparkle(holder, { Position = UDim2.fromScale(0.9, 0.84), Size = math.floor(px * 0.7), ZIndex = z + 2 })
+		end)
+	end
+	return holder, icon
+end
+
+
+-- Reference-style bevelled fill: saturated colour, lighter top, a darker lip along the bottom, faint checker and
+-- a thick dark outline (top pills, chunky buttons). props: Lip (share of the height), Outline, Radius, Checker.
+function UIKit.bevelFill(obj, color, props)
+	props = props or {}
+	local lip = props.Lip or 0.16
+	obj.BackgroundColor3 = Color3.new(1, 1, 1)
+	obj.BackgroundTransparency = 0
+	local g = obj:FindFirstChild("Bevel") or UIKit.new("UIGradient", { Name = "Bevel", Rotation = 90 }, obj)
+	local top, mid, dark = color:Lerp(Color3.new(1, 1, 1), 0.22), color, color:Lerp(Color3.new(0, 0, 0), 0.32)
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(0.45, mid), ColorSequenceKeypoint.new(1 - lip - 0.001, mid),
+		ColorSequenceKeypoint.new(1 - lip, dark), ColorSequenceKeypoint.new(1, dark),
+	})
+	if props.Radius then UIKit.corner(obj, props.Radius) end
+	local st = obj:FindFirstChild("BevelStroke") or UIKit.stroke(obj, 2, props.Outline or Color3.fromRGB(14, 16, 26))
+	st.Name = "BevelStroke"
+	st.Thickness = props.Thickness or 2.5
+	if props.Checker ~= false and not obj:FindFirstChild("Checker") then
+		UIKit.checker(obj, { Cell = props.Cell or 9, Color = Color3.new(1, 1, 1), Transparency = props.Checker or 0.9, Radius = props.Radius, ZIndex = obj.ZIndex })
+	end
+	return g
+end
+
+
+-- Seamless sliding rainbow for text and fills: hues shifted by `phase` (0..1, wraps), `span` = share of the hue
+-- wheel shown across the object (1 = full rainbow). Set it on a UIGradient every frame to make it slide.
+function UIKit.rainbowSequence(phase, span, sat, val)
+	span, sat, val = span or 0.8, sat or 0.75, val or 1
+	local keys = {}
+	for i = 0, 6 do
+		keys[i + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV((phase + span * i / 6) % 1, sat, val))
+	end
+	return ColorSequence.new(keys)
 end
 
 return UIKit

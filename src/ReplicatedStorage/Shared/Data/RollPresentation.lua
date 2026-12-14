@@ -67,26 +67,26 @@ RP.Chain = {
 }
 
 -- Per-tier style (Data.Rarities ids). Particle styles: Dots, Sparkles, Stars, Flames, Glitter, Snow,
--- Comets, CosmicDust, Glitch. Font = Enum.Font name. Gradient = banner text colors (left -> right).
+-- Comets, CosmicDust, Glitch. Font: unused (all UI text is Montserrat, UIKit.Fonts). Gradient = banner text colors (left -> right).
 -- Shine = light sweep over the banner; Animated = the banner gradient and card border flow (Mythic+).
 RP.Tiers = {
-	Common    = { Particle = "Dots",       Count = 8,  Front = false, Font = "FredokaOne",  BannerSize = 30, Stroke = 2, CardStroke = 4,
+	Common    = { Particle = "Dots",       Count = 8,  Front = false, Font = "Display",     BannerSize = 30, Stroke = 2, CardStroke = 4,
 		Gradient = { rgb(255, 255, 255), rgb(170, 170, 180) } },
-	Uncommon  = { Particle = "Sparkles",   Count = 12, Front = false, Font = "FredokaOne",  BannerSize = 34, Stroke = 2, CardStroke = 4,
+	Uncommon  = { Particle = "Sparkles",   Count = 12, Front = false, Font = "Display",     BannerSize = 34, Stroke = 2, CardStroke = 4,
 		Gradient = { rgb(190, 255, 170), rgb(60, 200, 90) } },
-	Rare      = { Particle = "Sparkles",   Count = 18, Front = true,  Font = "FredokaOne",  BannerSize = 38, Stroke = 3, CardStroke = 5, Shine = true,
+	Rare      = { Particle = "Sparkles",   Count = 18, Front = true,  Font = "Display",     BannerSize = 38, Stroke = 3, CardStroke = 5, Shine = true,
 		Gradient = { rgb(160, 220, 255), rgb(50, 120, 255) } },
-	Epic      = { Particle = "Stars",      Count = 22, Front = true,  Font = "FredokaOne",  BannerSize = 44, Stroke = 3, CardStroke = 5, Shine = true,
+	Epic      = { Particle = "Stars",      Count = 22, Front = true,  Font = "Display",     BannerSize = 44, Stroke = 3, CardStroke = 5, Shine = true,
 		Gradient = { rgb(240, 170, 255), rgb(150, 60, 255) } },
-	Legendary = { Particle = "Flames",     Count = 30, Front = false, Font = "LuckiestGuy", BannerSize = 50, Stroke = 4, CardStroke = 6, Shine = true,
+	Legendary = { Particle = "Flames",     Count = 30, Front = false, Font = "Display",     BannerSize = 50, Stroke = 4, CardStroke = 6, Shine = true,
 		Gradient = { rgb(255, 245, 150), rgb(255, 170, 30), rgb(255, 90, 20) } },
-	Mythic    = { Particle = "Glitter",    Count = 40, Front = true,  Font = "LuckiestGuy", BannerSize = 54, Stroke = 4, CardStroke = 6, Shine = true, Animated = true,
+	Mythic    = { Particle = "Glitter",    Count = 40, Front = true,  Font = "Display",     BannerSize = 54, Stroke = 4, CardStroke = 6, Shine = true, Animated = true,
 		Gradient = { rgb(255, 150, 170), rgb(255, 50, 90), rgb(255, 150, 60), rgb(255, 50, 90) } },
-	Divine    = { Particle = "Snow",       Count = 46, Front = true,  Font = "LuckiestGuy", BannerSize = 58, Stroke = 4, CardStroke = 7, Shine = true, Animated = true,
+	Divine    = { Particle = "Snow",       Count = 46, Front = true,  Font = "Display",     BannerSize = 58, Stroke = 4, CardStroke = 7, Shine = true, Animated = true,
 		Gradient = { rgb(255, 255, 230), rgb(255, 230, 120), rgb(255, 255, 255), rgb(255, 210, 90) } },
-	Celestial = { Particle = "Comets",     Count = 26, Front = true,  Font = "LuckiestGuy", BannerSize = 60, Stroke = 5, CardStroke = 7, Shine = true, Animated = true,
+	Celestial = { Particle = "Comets",     Count = 26, Front = true,  Font = "Display",     BannerSize = 60, Stroke = 5, CardStroke = 7, Shine = true, Animated = true,
 		Gradient = { rgb(200, 250, 255), rgb(110, 220, 255), rgb(170, 140, 255), rgb(110, 220, 255) } },
-	Cosmic    = { Particle = "CosmicDust", Count = 60, Front = false, Font = "LuckiestGuy", BannerSize = 62, Stroke = 5, CardStroke = 8, Shine = true, Animated = true,
+	Cosmic    = { Particle = "CosmicDust", Count = 60, Front = false, Font = "Display",     BannerSize = 62, Stroke = 5, CardStroke = 8, Shine = true, Animated = true,
 		Gradient = { rgb(80, 40, 180), rgb(220, 90, 255), rgb(90, 200, 255), rgb(80, 40, 180) } },
 	Infinite  = { Particle = "Glitch",     Count = 34, Front = true,  Font = "Arcade",      BannerSize = 66, Stroke = 5, CardStroke = 8, Shine = true, Animated = true,
 		Rainbow = true, Tear = true },
@@ -127,9 +127,9 @@ RP.Slot = {
 	GemTable = 0.5,           -- lighter centre facet
 	RimLighten = 0.55, TableLighten = 0.3, FacetTransparency = 0.6,
 	-- labels
-	OddsHeight = 28, OddsTextSize = 26, OddsRotation = -6, OddsFont = "LuckiestGuy", OddsStroke = 2,
+	OddsHeight = 28, OddsTextSize = 26, OddsRotation = -6, OddsFont = "Display",     OddsStroke = 2,
 	OddsOffset = -6,          -- px above the gem top (label centre)
-	NameHeight = 24, NameTextSize = 20, NameFont = "FredokaOne", NameStroke = 1.5,
+	NameHeight = 24, NameTextSize = 20, NameFont = "Display",    NameStroke = 1.5,
 	NameOffset = 10,          -- px below the gem bottom (clears the stand)
 	TextStrokeColor = Color3.fromHex("0E1016"),
 	-- drop (replaces the old pop): the result falls Height x gem size from above in Time (easing in),

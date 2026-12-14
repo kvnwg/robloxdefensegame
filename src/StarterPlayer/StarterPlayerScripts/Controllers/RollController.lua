@@ -14,6 +14,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
@@ -53,6 +54,16 @@ function RollController:Start()
 	end
 	fit()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	-- feel pass: the bar slides off the bottom while a menu is open (player attribute MenuOpen, UIKit.trackMenu)
+	local barHome = bar.Position
+	local function slideBar()
+		local away = player:GetAttribute("MenuOpen") == true
+		local h = (B.ChipHeight + 8 + B.BandHeight) * barScale.Scale + 24
+		TweenService:Create(bar, TweenInfo.new(away and 0.12 or 0.2, Enum.EasingStyle.Quad, away and Enum.EasingDirection.In or Enum.EasingDirection.Out), {
+			Position = away and (barHome + UDim2.fromOffset(0, h)) or barHome,
+		}):Play()
+	end
+	player:GetAttributeChangedSignal("MenuOpen"):Connect(slideBar)
 
 	-- chip row
 	local chips = UIKit.new("Frame", {

@@ -100,21 +100,32 @@ return {
 	LuckySpin = {
 		CooldownSeconds = 24 * 60 * 60,
 		-- Prize wheel slices (in wheel order). Kind: Cash | Potion (PotionId) | TraitRerolls. Weight = pick weight.
+		-- Spin tickets (data.SpinTickets, from daily rewards) give an extra spin while the free one is cooling down.
 		Prizes = {
-			{ Kind = "Cash", Amount = 250, Weight = 30, Label = "250 Cash" },
+			{ Kind = "Cash", Amount = 250, Weight = 28, Label = "250 Cash" },
 			{ Kind = "TraitRerolls", Amount = 2, Weight = 22, Label = "2 Trait Rerolls" },
 			{ Kind = "Potion", PotionId = "Luck2x", Amount = 1, Weight = 20, Label = "Luck Potion" },
-			{ Kind = "Cash", Amount = 1000, Weight = 14, Label = "1K Cash" },
-			{ Kind = "TraitRerolls", Amount = 5, Weight = 8, Label = "5 Trait Rerolls" },
-			{ Kind = "Potion", PotionId = "Luck2x", Amount = 3, Weight = 4, Label = "3 Luck Potions" },
+			{ Kind = "Potion", PotionId = "Speed2x", Amount = 1, Weight = 12, Label = "Speed Potion" },
+			{ Kind = "Potion", PotionId = "Cash2x", Amount = 1, Weight = 10, Label = "Cash Potion" },
+			{ Kind = "TraitRerolls", Amount = 5, Weight = 6, Label = "5 Trait Rerolls" },
+			{ Kind = "Potion", PotionId = "SuperLuck", Amount = 1, Weight = 4, Label = "Super Luck Potion" },
 			{ Kind = "Cash", Amount = 10000, Weight = 2, Label = "10K Cash" },
 		},
 	},
 
-	-- Potions: Luck2x doubles Luck while active; timers only run while the player is online.
+	-- Potions (boosts, feel pass 2026-12-14): drunk from the Boosts menu (MetaRequest "UsePotion"); each adds its
+	-- Seconds to data.Boosts[id]. Effects multiply while the timer runs (solo only, D5): LuckMult (Luck),
+	-- CashMult (Cash earned), RevealMult (seconds per roll: 0.5 = rolls twice as fast), MutationMult (mutation chance).
+	-- Order = menu order; Icon = Data.Icons key; Color = accent in the Boosts menu and the boost tray.
 	Potions = {
-		Luck2x = { Name = "Luck Potion", LuckMult = 2, Seconds = 15 * 60 },
+		Luck2x = { Name = "Luck Potion", Short = "2x Luck", LuckMult = 2, Seconds = 15 * 60, Order = 1, Icon = "PotionLuck", Color = Color3.fromRGB(88, 220, 92) },
+		SuperLuck = { Name = "Super Luck Potion", Short = "3x Luck", LuckMult = 3, Seconds = 10 * 60, Order = 2, Icon = "PotionSuperLuck", Color = Color3.fromRGB(255, 120, 220) },
+		Cash2x = { Name = "Cash Potion", Short = "2x Cash", CashMult = 2, Seconds = 15 * 60, Order = 3, Icon = "PotionCash", Color = Color3.fromRGB(255, 200, 60) },
+		Speed2x = { Name = "Speed Potion", Short = "2x Roll Speed", RevealMult = 0.5, Seconds = 15 * 60, Order = 4, Icon = "PotionSpeed", Color = Color3.fromRGB(80, 180, 255) },
+		Mutation2x = { Name = "Mutation Potion", Short = "2x Mutations", MutationMult = 2, Seconds = 15 * 60, Order = 5, Icon = "PotionMutation", Color = Color3.fromRGB(190, 120, 255) },
 	},
+	-- Boost timers run only while they can help: during a solo run (not in the lobby, not in co-op, D5).
+	BoostTimersOnlyInSoloRuns = true,
 
 	-- Augments (Phase 7): offered after every boss wave.
 	AugmentChoices = 3,

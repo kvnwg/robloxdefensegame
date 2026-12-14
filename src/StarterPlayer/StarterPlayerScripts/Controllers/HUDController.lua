@@ -7,7 +7,7 @@
 --     Daily Rewards (or Quests when only quests are waiting), and a round gear for Settings
 --   * right side: featured offer (spinning ray burst, tilted "OP!" tag, price / TEST) cycling through
 --     Data.UI.Hud.Offer.Items -> opens ShopPanel at that item; under it the Lucky Spin button with a timer
---   * bottom-right: active boosts (Luck potion time, Luck chain), above the touch jump
+--   * bottom-right: active boosts (one timer per potion boost, Luck chain), above the touch jump
 --     button on phones
 -- Player attribute HudHidden = true hides all of it (roll focus mode). Tunables: Data.UI.Hud.
 local Players = game:GetService("Players")
@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
 local Monetization = require(ReplicatedStorage.Shared.Data.Monetization)
 local Worlds = require(ReplicatedStorage.Shared.Data.Worlds)
@@ -288,17 +289,21 @@ function HUDController:Start()
 			Name = "Pill_" .. d.Name, Text = "", AutoButtonColor = false, BackgroundColor3 = DARK, BackgroundTransparency = 0.08,
 			BorderSizePixel = 0, Size = UDim2.fromOffset(P.Width, P.Height), LayoutOrder = i,
 		}, pills)
-		UIKit.corner(b, UIKit.T.Radius.M)
-		local pst = UIKit.stroke(b, UIKit.T.Stroke.Outline, BLACK)
-		b.MouseEnter:Connect(function() pst.Color = UIKit.T.Color.Line end)
-		b.MouseLeave:Connect(function() pst.Color = BLACK end)
-		UIKit.icon(b, d.Icon, {
-			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = UDim2.fromOffset(P.Height - 8, P.Height - 8), ZIndex = 2,
+		-- feel pass (reference): saturated bevelled pill, faint checker, thick dark outline, big outlined text
+		UIKit.bevelFill(b, d.Color or UIKit.T.Color.Blue, { Radius = 10, Lip = 0.14 })
+		local pst = b:FindFirstChild("BevelStroke")
+		b.MouseEnter:Connect(function() pst.Color = d.Color:Lerp(BLACK, 0.55) end)
+		b.MouseLeave:Connect(function() pst.Color = Color3.fromRGB(14, 16, 26) end)
+		UIKit.glossIcon(b, d.Icon, {
+			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, -2), Size = UDim2.fromOffset(P.Height + 2, P.Height + 2),
+			ZIndex = 3, Sparkles = false, GhostTransparency = 0.6,
 		})
-		UIKit.label(b, {
-			Text = d.Text, Position = UDim2.new(0, P.Height - 2, 0, 10), Size = UDim2.new(1, -P.Height - 8, 1, -20), Max = 18, ZIndex = 3,
-			NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left,
+		local pl = UIKit.label(b, {
+			Text = d.Text, Position = UDim2.new(0, P.Height + 4, 0, 6), Size = UDim2.new(1, -P.Height - 10, 1, -16), Max = 24, ZIndex = 4,
+			TextXAlignment = Enum.TextXAlignment.Left,
 		})
+		local plst = pl:FindFirstChild("TextStroke")
+		if plst then plst.Color = Color3.fromRGB(14, 16, 26); plst.Thickness = 2.2; plst.Transparency = 0 end
 		UIKit.pressFx(b)
 		if d.Tip then UIKit.tooltip(b, d.Tip) end
 		b.Activated:Connect(function()
@@ -393,24 +398,24 @@ function HUDController:Start()
 	local rightScale = UIKit.new("UIScale", { Name = "HudScale" }, right)
 	local spinners = {}
 
+	local rockers = {}
 	local function burstButton(name, size, order, rayColor)
 		local b = UIKit.new("TextButton", {
 			Name = name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(size + 24, size + 34),
 			LayoutOrder = order,
 		}, right)
 		local art = UIKit.new("Frame", {
-			Name = "Art", BackgroundColor3 = DARK, BackgroundTransparency = 0.08, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0),
+			Name = "Art", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0),
 			Size = UDim2.fromOffset(size, size), Active = false,
 		}, b)
-		UIKit.corner(art, UIKit.T.Radius.M)
-		UIKit.stroke(art, UIKit.T.Stroke.Outline, BLACK)
+		UIKit.bevelFill(art, order == 1 and O.ArtColor or O.SpinArtColor, { Radius = 10, Lip = 0.12 })
 		local rays = rayBurst(art, size * 1.55, O.Rays, rayColor, 1)
-		rays.Visible = false -- design reset: no spinning rays (too busy)
 		table.insert(spinners, rays)
 		local icon = UIKit.new("ImageLabel", {
-			Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.66, 0.66), ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
+			Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.45, 0),
+			Size = UDim2.fromScale(0.92, 0.92), ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
 		}, art)
+		table.insert(rockers, icon)
 		local pop = UIKit.new("UIScale", { Name = "Pop" }, art)
 		local title = blackStroke(UIKit.label(b, {
 			Name = "Title", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + 4), Size = UDim2.new(1, 16, 0, 16),
@@ -428,7 +433,7 @@ function HUDController:Start()
 	local offerBtn, offerIcon, offerPop, offerTitle, offerSub, offerArt = burstButton("FeaturedOffer", O.Size, 1, Color3.new(1, 1, 1))
 	local tag = blackStroke(UIKit.label(offerArt, {
 		Name = "Tag", Text = O.TagText, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.82, 0, 0.12, 0),
-		Size = UDim2.fromOffset(52, 30), TextColor3 = O.TagColor, Max = 28, ZIndex = 5, Rotation = 14, Visible = false,
+		Size = UDim2.fromOffset(52, 30), TextColor3 = O.TagColor, Max = 28, ZIndex = 5, Rotation = 14,
 	}), 1.5)
 	local isStudio = function() return runState:GetAttribute("IsStudio") == true end
 	local offerIndex = 0
@@ -501,7 +506,12 @@ function HUDController:Start()
 			return
 		end
 		local left = at - workspace:GetServerTimeNow()
-		if left <= 0 then
+		local tickets = tonumber(player:GetAttribute("SpinTickets")) or 0
+		if left > 0 and tickets > 0 then
+			spinSub.Text = "x" .. tickets .. " SPINS"
+			spinSub.TextColor3 = Color3.fromRGB(120, 240, 80)
+			spinPop.Scale = 1 + 0.06 * math.sin(os.clock() * 5)
+		elseif left <= 0 then
 			spinSub.Text = SB.ReadyText
 			spinSub.TextColor3 = Color3.fromRGB(120, 240, 80)
 			spinPop.Scale = 1 + 0.06 * math.sin(os.clock() * 5)
@@ -536,20 +546,36 @@ function HUDController:Start()
 		UIKit.tooltip(f, tip)
 		return f, l, icon
 	end
-	local potionF, potionL = boostIcon(1, "Potion", "Luck potion: 2x Luck while the timer runs")
-	local autoF, autoL = boostIcon(2, "Auto", "Auto Roll is rolling for you")
-	local chainF, chainL, chainIcon = boostIcon(3, "Chain", "Luck chain: multiplies the Luck of your next roll")
-	local potionEnd = 0
-	local function onBoost()
-		potionEnd = os.clock() + (tonumber(player:GetAttribute("Boost_Luck2x")) or 0)
+	-- one timer per potion boost (feel pass: Luck, Super Luck, Cash, Speed, Mutation) + the Luck chain.
+	-- Boost_<id> is the seconds left; the server only counts down during a solo run (BoostsTicking), so a
+	-- paused boost shows dimmed with a pause tag.
+	local potionIds = {}
+	for id in pairs(GameConfig.Potions) do table.insert(potionIds, id) end
+	table.sort(potionIds, function(a, b) return (GameConfig.Potions[a].Order or 99) < (GameConfig.Potions[b].Order or 99) end)
+	local boostSlots = {}
+	for i, id in ipairs(potionIds) do
+		local def = GameConfig.Potions[id]
+		local f, l, icon = boostIcon(i, def.Icon or "Potion", def.Name .. ": " .. (def.Short or "") .. " while the timer runs (counts down during solo runs)")
+		local paused = blackStroke(UIKit.label(f, {
+			Name = "Paused", Text = "II", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -2, 0, 0), Size = UDim2.fromOffset(18, 18),
+			Max = 15, Visible = false, ZIndex = icon.ZIndex + 2,
+		}), 1.8)
+		boostSlots[id] = { Frame = f, Label = l, Icon = icon, Paused = paused, Color = def.Color }
 	end
-	player:GetAttributeChangedSignal("Boost_Luck2x"):Connect(onBoost)
-	onBoost()
+	local chainF, chainL, chainIcon = boostIcon(#potionIds + 1, "Chain", "Luck chain: multiplies the Luck of your next roll")
+	tray.Size = UDim2.fromOffset((BC.Icon + 16) * (#potionIds + 1) + BC.Gap * #potionIds, BC.Icon + 20)
 	local function refreshBoosts()
-		local pl = potionEnd - os.clock()
-		potionF.Visible = pl > 0
-		if pl > 0 then potionL.Text = mmss(pl) end
-		autoF.Visible = false -- Auto Roll is free and on by default; its toggle sits in the roll bar
+		local ticking = player:GetAttribute("BoostsTicking") == true
+		for id, slot in pairs(boostSlots) do
+			local left = tonumber(player:GetAttribute("Boost_" .. id)) or 0
+			slot.Frame.Visible = left > 0
+			if left > 0 then
+				slot.Label.Text = mmss(left)
+				slot.Label.TextColor3 = ticking and Color3.new(1, 1, 1) or Color3.fromRGB(175, 180, 190)
+				slot.Icon.ImageTransparency = ticking and 0 or 0.35
+				slot.Paused.Visible = not ticking
+			end
+		end
 		local chain = tonumber(player:GetAttribute("LuckChain")) or 1
 		chainF.Visible = chain > 1
 		if chain > 1 then
@@ -629,7 +655,7 @@ function HUDController:Start()
 		local hidden = player:GetAttribute("HudHidden") == true
 		top.Visible = not lobby and (active or state == "GameOver" or state == "Cleared")
 		stack.Visible = not hidden
-		pills.Visible = lobby and not hidden
+		pills.Visible = lobby and not hidden and player:GetAttribute("MenuOpen") ~= true -- pills vanish at once under a menu
 		topRight.Visible = not hidden
 		right.Visible = not hidden
 		tray.Visible = not hidden
@@ -690,6 +716,7 @@ function HUDController:Start()
 		runState:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	player:GetAttributeChangedSignal("HudHidden"):Connect(refresh)
+	player:GetAttributeChangedSignal("MenuOpen"):Connect(refresh)
 	local function watchHumanoid(ch)
 		local hum = ch:WaitForChild("Humanoid", 10)
 		if not hum then return end
@@ -706,6 +733,10 @@ function HUDController:Start()
 		local rot = (os.clock() * O.RaySpeed) % 360
 		for i, r in ipairs(spinners) do
 			r.Rotation = i % 2 == 0 and -rot or rot
+		end
+		-- the offer / spin art rocks gently (out of phase)
+		for i, ic in ipairs(rockers) do
+			ic.Rotation = O.Rock.Degrees * math.sin(os.clock() * math.pi * 2 / O.Rock.Seconds + i * 1.7)
 		end
 		if guide then
 			local char = player.Character

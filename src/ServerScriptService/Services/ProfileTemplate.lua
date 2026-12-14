@@ -25,7 +25,9 @@ return {
 
 	-- Consumables and boosts
 	TraitRerolls = 0,
-	Potions = { Luck2x = 0 },
+	Potions = { Luck2x = 0, SuperLuck = 0, Cash2x = 0, Speed2x = 0, Mutation2x = 0 }, -- GameConfig.Potions ids
+	SpinTickets = 0,      -- extra Lucky Spins (daily rewards)
+	FreeRebirths = 0,     -- free rebirths received (daily rewards), for stats
 	Boosts = {},          -- BoostId -> seconds remaining
 	Revives = 0,          -- purchased revives (one used per run, when the whole team is down)
 	OwnedPasses = {},     -- game pass key -> true (Data.Monetization)
