@@ -223,6 +223,53 @@ function RollController:Start()
 		TextColor3 = UIKit.Yellow, Max = 15, ZIndex = 7,
 	})
 	local setFree = countBadge(rollBtn, B.FreeColor)
+	-- rolls are free and automatic (user decision 2026-12-13): no ROLL button, AUTO pauses/resumes
+	rollBtn.Visible = B.ShowRollButton == true
+
+	-- EQUIP BEST (user request 2026-12-13): big gold button where ROLL used to be. The server swaps
+	-- weaker placed turrets for better bag ones and fills free turret slots near you.
+	local EB = B.EquipBest or {}
+	local equipBtn = UIKit.button(band, {
+		Name = "EquipBestButton", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, B.RollY or 30),
+		Size = UDim2.fromOffset(EB.Width or 128, EB.Height or 54), BackgroundColor3 = UIKit.Yellow, Text = "", ZIndex = 4,
+		Tooltip = "Equip best: put your strongest turrets down (swaps weaker placed ones, fills free slots near you)",
+	})
+	UIKit.label(equipBtn, {
+		Name = "Title", Text = "EQUIP BEST", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5),
+		Size = UDim2.new(1, -10, 0.52, 0), Max = 22, ZIndex = 6, TextColor3 = UIKit.T.Color.Ink, NoStroke = true,
+	})
+	local limitLabel = UIKit.label(equipBtn, {
+		Name = "Limits", Text = "", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5),
+		Size = UDim2.new(1, -10, 0.3, 0), Max = 13, ZIndex = 6, Body = true, TextColor3 = UIKit.T.Color.Ink, NoStroke = true,
+	})
+	local equipGlow = UIKit.new("UIStroke", { Thickness = 0, Color = UIKit.Yellow, Transparency = 0.3 }, equipBtn)
+	equipGlow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	local function refreshLimits()
+		local t, tl = player:GetAttribute("TurretsPlaced") or 0, player:GetAttribute("TurretLimit") or 3
+		local st, sl = player:GetAttribute("StructuresPlaced") or 0, player:GetAttribute("StructureLimit") or 3
+		limitLabel.Text = ("Turrets %d/%d  ·  Walls %d/%d"):format(t, tl, st, sl)
+	end
+	for _, k in ipairs({ "TurretsPlaced", "TurretLimit", "StructuresPlaced", "StructureLimit" }) do
+		player:GetAttributeChangedSignal(k):Connect(refreshLimits)
+	end
+	refreshLimits()
+	task.spawn(function()
+		while equipBtn.Parent do
+			-- soft pulse so the button is always noticed
+			local a = 0.5 + 0.5 * math.sin(os.clock() * 3)
+			equipGlow.Thickness = 2 + 3 * a
+			equipGlow.Transparency = 0.2 + 0.5 * a
+			task.wait(1 / 30)
+		end
+	end)
+	local equipBusy = false
+	equipBtn.Activated:Connect(function()
+		if equipBusy then return end
+		equipBusy = true
+		local ok, msg = remotes:WaitForChild("EquipBestRequest"):InvokeServer()
+		equipBusy = false
+		require(script.Parent.NotifyController).Toast(msg or (ok and "Equipped" or "Nothing to equip"), ok and "success" or "error")
+	end)
 
 	buildBtn.Activated:Connect(function()
 		require(script.Parent.BuildController).ToggleTray()
@@ -287,6 +334,8 @@ function RollController:Start()
 		end
 	end
 	focusBtn.Activated:Connect(function()
+		-- the RollUI attribute is the truth (anything else that set it can't leave the button stuck)
+		focusOn = gui:GetAttribute("Focus") == true
 		setFocus(not focusOn)
 	end)
 
@@ -295,7 +344,7 @@ function RollController:Start()
 		return os.clock() < (tonumber(gui:GetAttribute("RevealUntil")) or 0)
 	end
 	local function affordable()
-		return num("FreeRolls") > 0 or num("Coins") >= num("RollCost", 1)
+		return num("FreeRolls") > 0 or num("RollCost", 0) <= 0 or num("Coins") >= num("RollCost", 0)
 	end
 	local autoOn = false
 
@@ -312,7 +361,7 @@ function RollController:Start()
 		UIKit.numberTo(luckLabel, num("Luck", 1), fmtLuck)
 		autoOn = player:GetAttribute("AutoRollOn") == true
 		costLabel.TextColor3 = UIKit.Yellow
-		costLabel.Text = num("FreeRolls") > 0 and "FREE" or (NumberFormat.Short(num("RollCost", 1)) .. " Coins")
+		costLabel.Text = (num("FreeRolls") > 0 or num("RollCost", 0) <= 0) and "FREE" or (NumberFormat.Short(num("RollCost", 0)) .. " Coins")
 		setFree(num("FreeRolls"), num("FreeRolls") > 0 and ("FREE " .. NumberFormat.Short(num("FreeRolls"))) or nil)
 		setBagCount(num("InventoryCount"))
 		local ok = affordable()

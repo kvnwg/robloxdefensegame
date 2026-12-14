@@ -7,8 +7,9 @@ return {
 	},
 
 	-- Roll cost in Coins = floor(Base * Growth ^ (wave - 1)).
+	-- Rolls are free (user decision 2026-12-13): Base 0. Auto Roll is paced by the reveal and the bag.
 	RollCost = {
-		Base = 25,
+		Base = 0,
 		Growth = 1.025,
 	},
 
@@ -83,7 +84,7 @@ return {
 
 	-- Reveal size by effective odds (N / Luck).
 	Reveal = {
-		BaseSeconds = 1.2,     -- roll + reveal time at Roll Speed level 0 (also the min time between rolls)
+		BaseSeconds = 2.4,     -- roll + reveal time at Roll Speed level 0 (also the min time between rolls); the reel uses ~60%
 		SkipOptions = { 0, 1e2, 1e3, 1e6 }, -- choices for "skip animations below 1 in X"
 		GlowAt = 1e3,
 		CutsceneAt = 1e6,     -- plus server announcement
@@ -120,7 +121,16 @@ return {
 	AugmentPickSeconds = 30, -- a random pick is made for players who don't choose in time
 
 	-- Placing turrets and structures (Phase 4)
+	EnemyHealthMult = 10, -- every enemy's health x this (user request 2026-12-13: "mobs 10 times stronger")
+
 	Placement = {
+		-- How many turrets / structures a player may have placed at once (user decision 2026-12-13):
+		-- turrets = BaseTurrets + TurretsPerRebirth x rebirths; structures = BaseStructures + 1 per
+		-- StructureRebirthStep rebirths. Co-op uses the world's CoopPreset.Rebirths (default 0).
+		-- Destroyed turrets/structures are gone for good (they never return to the bag).
+		Limits = { BaseTurrets = 3, TurretsPerRebirth = 1, BaseStructures = 3, StructureRebirthStep = 2 },
+		-- EQUIP BEST: free spots are searched in rings around the player (Start..Max studs, Step apart)
+		EquipBest = { RingStart = 8, RingStep = 6, RingMax = 50, PerRing = 12 },
 		MaxRadius = 420,          -- studs from the map centre where players may build
 		SpawnClearance = 55,      -- no building this close to an enemy spawn
 		MaxFoundation = 14,       -- max height difference under a footprint (studs)

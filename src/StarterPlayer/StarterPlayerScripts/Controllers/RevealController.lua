@@ -1269,6 +1269,73 @@ function RevealController:Start()
 		wings[i] = { f = w, dir = dir }
 	end
 
+	-- the stand every result drops onto (user request: "roll downwards and land on a thing"): a white
+	-- streak across the lower gem with a soft tier-coloured glow pool under it (RP.Slot.Stand)
+	local ST = S.Stand or {}
+	local stand = frame({
+		Name = "Stand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, ST.Y or 0.84),
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1, Visible = false,
+	}, anchor)
+	-- soft glow pool: three stacked pills (taller = fainter) so the edge has no hard line
+	local glowLayers = {}
+	for i, k in ipairs({ 1, 0.62, 0.3 }) do
+		local g = frame({
+			Name = "Glow" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new((ST.GlowWidth or 1.5) * (0.7 + 0.3 * k), 0, (ST.GlowHeight or 0.34) * k, 0), BackgroundColor3 = WHITE,
+			BackgroundTransparency = 1, ZIndex = 1,
+		}, stand)
+		UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, g)
+		UIKit.new("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.3, 0.3 }, { 0.5, 0 }, { 0.7, 0.3 }, { 1, 1 } }) }, g)
+		glowLayers[i] = g
+	end
+	local function glowAlpha(mult)
+		local base = ST.GlowTransparency or 0.5
+		for i, g in ipairs(glowLayers) do
+			-- outer layer faintest; together they reach about (1 - base) opacity in the middle
+			g.BackgroundTransparency = 1 - (1 - base) * (i == 1 and 0.35 or i == 2 and 0.45 or 0.6) * (mult or 1)
+		end
+	end
+	glowAlpha(1)
+	local standGlow = glowLayers[1]
+	local standBar = round(frame({
+		Name = "Bar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(ST.Width or 2.6, 0, 0, ST.Thickness or 5), BackgroundColor3 = WHITE,
+		BackgroundTransparency = ST.Transparency or 0.15, ZIndex = 1,
+	}, stand))
+	UIKit.new("UIGradient", {
+		Transparency = nseq({ { 0, 1 }, { 0.12, 0.6 }, { 0.32, 0 }, { 0.5, 0.35 }, { 0.68, 0 }, { 0.88, 0.6 }, { 1, 1 } }),
+	}, standBar)
+	local function standColor(color)
+		for _, g in ipairs(glowLayers) do
+			g.BackgroundColor3 = color
+		end
+	end
+	local function standLand(color)
+		stand.Visible = true
+		standBar.BackgroundTransparency = 0
+		standBar.Size = UDim2.new((ST.Width or 2.6) * (ST.LandStretch or 1.18), 0, 0, (ST.Thickness or 5) * 1.6)
+		tween(standBar, ST.FlashTime or 0.3, {
+			BackgroundTransparency = ST.Transparency or 0.15, Size = UDim2.new(ST.Width or 2.6, 0, 0, ST.Thickness or 5),
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		glowAlpha(1.6)
+		task.delay((ST.FlashTime or 0.3) * 1.2, function() glowAlpha(1) end)
+		-- dust: small motes skid out along the stand both ways
+		for i = 1, ST.Dust or 8 do
+			local dir = i % 2 == 0 and 1 or -1
+			local d = UIKit.new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + dir * 0.08, ST.Y or 0.84),
+				Size = UDim2.fromOffset(6, 6), BackgroundColor3 = i % 3 == 0 and color or WHITE, BackgroundTransparency = 0.1,
+				Rotation = 45, ZIndex = 2, BorderSizePixel = 0,
+			}, fx)
+			local far = 0.35 + math.random() * 0.75
+			tween(d, ST.DustTime or 0.45, {
+				Position = UDim2.fromScale(0.5 + dir * far, (ST.Y or 0.84) - math.random() * 0.22),
+				Size = UDim2.fromOffset(2, 2), BackgroundTransparency = 1, Rotation = 45 + dir * 180,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			task.delay(ST.DustTime or 0.45, function() d:Destroy() end)
+		end
+	end
+
 	local content = frame({ Name = "Content", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Visible = false }, anchor)
 	local popScale = UIKit.new("UIScale", { Scale = 1 }, content)
 	local floatHolder = frame({ Name = "Float", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, content)
@@ -1450,7 +1517,158 @@ function RevealController:Start()
 	applyHome(0)
 
 	---------------------------------------------------------------- slot content
+	---------------------------------------------------------------- reel (user request 2026-12-13)
+	-- "roll past other items of higher rarity and land on the one it was supposed to land on": a short
+	-- vertical strip of rarer items scrolls down through the slot, slows, and the real result lands on
+	-- the stand last. Purely visual: the server already decided the result. Tuning: RP.Slot.Reel.
+	local RL = S.Reel or {}
+	local reelAbove, reelBelow = RL.Above or 1.6, RL.Below or 0.45
+	local reelTotal = 1 + reelAbove + reelBelow
+	local reelWin = frame({
+		Name = "Reel", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, -reelAbove),
+		Size = UDim2.fromScale(RL.WinWidth or 2.2, reelTotal), BackgroundTransparency = 1, ZIndex = 2, Visible = false,
+		ClipsDescendants = true,
+	}, anchor)
+	local strip = frame({ Name = "Strip", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, reelWin)
+	local reelCards = {}
+	local cardW, cardH = 1 / (RL.WinWidth or 2.2), 1 / reelTotal
+	local homeY = (reelAbove + 0.5) / reelTotal -- final card centre (the gem centre)
+	for i = 1, (RL.Count or 7) + 1 do
+		local c = frame({
+			Name = "Card" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(cardW, cardH),
+			BackgroundTransparency = 1, ZIndex = 2,
+		}, strip)
+		local _, rim = RevealController.Hexagon(c, WHITE, 1, 2)
+		local _, body = RevealController.Hexagon(c, WHITE, S.GemBody or 0.86, 3)
+		local cvp = UIKit.new("ViewportFrame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(S.ModelSize or 0.92, S.ModelSize or 0.92), BackgroundTransparency = 1, ZIndex = 4,
+			Ambient = S.Ambient, LightColor = S.LightColor, LightDirection = Vector3.new(-0.6, -1, -0.8),
+		}, c)
+		local ccam = Instance.new("Camera")
+		ccam.FieldOfView = S.CameraFov or 30
+		ccam.Parent = cvp
+		cvp.CurrentCamera = ccam
+		-- rarity of the item rolling past: tilted "1 in N" above, tier name below (user request)
+		local odds = UIKit.new("TextLabel", {
+			Name = "Odds", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -2),
+			Size = UDim2.new(1.6, 0, 0, (S.OddsHeight or 28) * 0.8), Rotation = S.OddsRotation or -6, BackgroundTransparency = 1,
+			FontFace = fontOf("Odds"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
+		}, c)
+		UIKit.new("UITextSizeConstraint", { MaxTextSize = (S.OddsTextSize or 26) * 0.8, MinTextSize = 8 }, odds)
+		local oddsStroke = UIKit.new("UIStroke", { Thickness = S.OddsStroke or 2, Color = S.TextStrokeColor }, odds)
+		local tier = UIKit.new("TextLabel", {
+			Name = "Tier", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2),
+			Size = UDim2.new(1.6, 0, 0, (S.NameHeight or 24) * 0.75), BackgroundTransparency = 1,
+			FontFace = fontOf("Name"), TextScaled = true, Text = "", TextColor3 = WHITE, ZIndex = 6,
+		}, c)
+		UIKit.new("UITextSizeConstraint", { MaxTextSize = (S.NameTextSize or 20) * 0.8, MinTextSize = 7 }, tier)
+		local tierStroke = UIKit.new("UIStroke", { Thickness = S.NameStroke or 1.5, Color = S.TextStrokeColor }, tier)
+		local luckIcon = UIKit.icon(c, "Luck", {
+			Name = "LuckIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.62, 0.62), ZIndex = 5, Visible = false,
+		})
+		reelCards[i] = {
+			f = c, rim = rim, body = body, vp = cvp, cam = ccam, odds = odds, tier = tier, luck = luckIcon,
+			oddsStroke = oddsStroke, tierStroke = tierStroke,
+		}
+	end
+	-- cards fade in at the top of the window and out under the stand (alpha from the card's position)
+	local function setCardAlpha(card, a)
+		local t = 1 - a
+		for _, b in ipairs(card.rim) do
+			b.BackgroundTransparency = 1 - a * (1 - (RL.RimTransparency or 0.1))
+		end
+		for _, b in ipairs(card.body) do
+			b.BackgroundTransparency = 1 - a * (1 - (RL.BodyTransparency or 0.3))
+		end
+		card.vp.ImageTransparency = t
+		if card.luck:IsA("ImageLabel") then card.luck.ImageTransparency = t end
+		card.odds.TextTransparency, card.oddsStroke.Transparency = t, t
+		card.tier.TextTransparency, card.tierStroke.Transparency = t, t
+	end
+	local reelActive = false
+	table.insert(persistent, function()
+		if not reelActive then
+			return
+		end
+		local so = strip.Position.Y.Scale
+		local fadeTop, fadeBot = reelAbove * 0.7 / reelTotal, (reelAbove + 1) / reelTotal
+		for i, card in ipairs(reelCards) do
+			if card.f.Visible then
+				local y = card.f.Position.Y.Scale + so -- centre, as a fraction of the window
+				local a
+				if y < fadeTop then
+					a = math.clamp((y - cardH * 0.2) / math.max(fadeTop - cardH * 0.2, 0.01), 0, 1)
+				elseif y > homeY + 0.01 then
+					a = math.clamp(1 - (y - homeY) / math.max(fadeBot - homeY + cardH * 0.5, 0.01), 0, 1)
+				else
+					a = 1
+				end
+				setCardAlpha(card, i == 1 and math.max(a, y >= homeY - 0.02 and 1 or a) or a)
+			end
+		end
+	end)
+	local function fillCard(card, itemId, mutationId, color, oddsN, tierId)
+		paint(card.rim, color:Lerp(WHITE, S.RimLighten or 0.55))
+		paint(card.body, color)
+		card.odds.TextColor3 = color
+		card.odds.Text = oddsN and NumberFormat.Odds(oddsN) or ""
+		card.tier.TextColor3 = color
+		card.luck.Visible = false
+		card.tier.Text = tierId and string.upper(tierStyle(tierId) and tierStyle(tierId).Name or tierId) or ""
+		for _, m in ipairs(card.vp:GetChildren()) do
+			if m:IsA("Model") then
+				m:Destroy()
+			end
+		end
+		local t = itemId and template(itemId, mutationId)
+		if not t then
+			return
+		end
+		local m = t:Clone()
+		local cf, size = m:GetBoundingBox()
+		m.Parent = card.vp
+		local radius = math.max(size.Magnitude * 0.5, 0.5)
+		local yaw, pitch = math.rad(S.CameraYaw or 28), math.rad(S.CameraPitch or 18)
+		local dist = radius / math.tan(math.rad(card.cam.FieldOfView / 2)) * (S.CameraPad or 1.05)
+		local dir = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch))
+		card.cam.CFrame = CFrame.lookAt(cf.Position + dir * dist, cf.Position)
+	end
+	-- rarer items to scroll past: a few tiers above the result, rarest last (the near miss)
+	local function teasers(result, n)
+		local chance = tonumber(result.Chance) or 2
+		local order = tierOrder(tostring(result.Rarity or "Common"))
+		local near, any = {}, {}
+		for _, it in ipairs(ItemCatalog.All) do
+			if it.World == nil and (it.Category == "Turret" or it.Category == "Structure") and (it.Chance or 0) > chance then
+				table.insert(any, it)
+				local o = tierOrder(tostring(it.Rarity or "Common"))
+				if o > order and o <= order + (RL.TierSpread or 3) then
+					table.insert(near, it)
+				end
+			end
+		end
+		local src = #near >= n and near or (#any > 0 and any or ItemCatalog.All)
+		local picked, used = {}, {}
+		for _ = 1, n do
+			local it
+			for _ = 1, 8 do
+				it = src[math.random(1, #src)]
+				if not used[it.Id] then
+					break
+				end
+			end
+			used[it.Id] = true
+			table.insert(picked, it)
+		end
+		table.sort(picked, function(a, b) return (a.Chance or 0) < (b.Chance or 0) end)
+		return picked -- picked[n] is the rarest: it passes right before the result lands
+	end
+	local reelResult -- the result the next pop() reels to (set by fillItem)
+
 	local popToken, hideToken = 0, 0
+	local gemColor = WHITE -- tier colour of the shown result (stand glow, landing dust)
 	local function pop(instant)
 		popToken += 1
 		local my = popToken
@@ -1458,15 +1676,88 @@ function RevealController:Start()
 		content.Visible = true
 		if instant then
 			popScale.Scale = 1
+			content.Position = UDim2.fromOffset(0, 0)
+			stand.Visible = true
 			return
 		end
-		popScale.Scale = S.PopFrom or 0.7
-		local up = (S.PopTime or 0.2) * (S.PopUpFraction or 0.55)
-		tween(popScale, up, { Scale = S.PopOvershoot or 1.15 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		task.delay(up, function()
-			if my == popToken then
-				tween(popScale, (S.PopTime or 0.2) - up, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+		-- reel: rarer items scroll down past the slot, the strip slows, the result lands on the stand
+		local D = S.Drop or {}
+		stand.Visible = true
+		content.Position = UDim2.fromOffset(0, 0)
+		local function land()
+			if my ~= popToken then
+				return
 			end
+			reelWin.Visible = false
+			content.Visible = true
+			standLand(gemColor or WHITE)
+			popScale.Scale = D.ImpactScale or 1.12
+			tween(popScale, D.Settle or 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			local hop = D.HopPx or 6
+			tween(content, (D.Settle or 0.22) * 0.45, { Position = UDim2.fromOffset(0, -hop) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			task.delay((D.Settle or 0.22) * 0.45, function()
+				if my == popToken then
+					tween(content, (D.Settle or 0.22) * 0.55, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				end
+			end)
+		end
+		local result = reelResult
+		if not result or RL.Enabled == false then
+			land()
+			return
+		end
+		local n = RL.Count or 7
+		local list = teasers(result, n)
+		local spacing = (RL.Spacing or 1.25) / reelTotal
+		local luck = math.max(tonumber(result.LuckUsed) or tonumber(player:GetAttribute("Luck")) or 1, 1)
+		-- the result (card 1) sits on top; the cards under it pass the stand first
+		fillCard(reelCards[1], result.ItemId, result.Mutation, gemColor or WHITE, nil, nil)
+		if result.LuckLabel then
+			-- a Luck multiplier rolls in like an item: its card carries the "xN LUCK" text
+			reelCards[1].odds.Text = result.LuckLabel
+			reelCards[1].odds.TextColor3 = WHITE
+			reelCards[1].luck.Visible = true
+		end
+		reelCards[1].f.Position = UDim2.fromScale(0.5, homeY)
+		for k = 1, #reelCards - 1 do
+			local card = reelCards[k + 1]
+			local it = list[n + 1 - k] -- k = 1 (right under the result) is the rarest: the near miss
+			card.f.Visible = it ~= nil
+			if it then
+				local tid = tostring(it.Rarity or "Common")
+				fillCard(card, it.Id, nil, UIKit.tierColor(tid), (it.Chance or 2) / luck, tid)
+				card.f.Position = UDim2.fromScale(0.5, homeY + k * spacing)
+			end
+		end
+		for _, card in ipairs(reelCards) do
+			setCardAlpha(card, 0)
+		end
+		content.Visible = false
+		reelWin.Visible = true
+		reelActive = true
+		local travel = (n + 1) * spacing + (RL.StartGap or 0.25) / reelTotal
+		strip.Position = UDim2.fromScale(0, -travel)
+		-- reel length follows the roll speed (Roll Speed upgrades / Quick Roll make it faster)
+		local dur = math.clamp(revealSeconds() * (RL.TimeFrac or 0.62), RL.MinTime or 0.45, RL.MaxTime or 2)
+		tween(strip, dur, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+		-- a tick as each card crosses the stand (Quart out: progress p = 1 - (1 - t)^4)
+		for k = n, 1, -1 do
+			local p = ((n + 1 - k) * spacing + (RL.StartGap or 0.25) / reelTotal) / travel
+			local tt = 1 - (1 - math.clamp(p, 0, 0.999)) ^ (1 / 3)
+			task.delay(dur * tt, function()
+				if my == popToken and RL.TickSound ~= false then
+					AudioController.Play("UIHover")
+				end
+			end)
+		end
+		-- land once the strip is visually home (the cubic tail is only a pixel or two of motion)
+		task.delay(dur * (RL.LandAt or 0.82), function()
+			if my ~= popToken then
+				return
+			end
+			strip.Position = UDim2.fromScale(0, 0)
+			reelActive = false
+			land()
 		end)
 	end
 	local function clearFx()
@@ -1484,12 +1775,15 @@ function RevealController:Start()
 		end
 		if not t or t <= 0 then
 			content.Visible = false
+			stand.Visible = false
 			return
 		end
 		tween(popScale, t, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 		task.delay(t, function()
 			if my == hideToken then
 				content.Visible = false
+				stand.Visible = false
+				reelWin.Visible = false
 				clearFx()
 			end
 		end)
@@ -1518,6 +1812,9 @@ function RevealController:Start()
 		local color = UIKit.tierColor(tierId)
 		contentRainbow = UIKit.isRainbow(tierId)
 		gem.SetColor(color)
+		gemColor = color
+		standColor(color)
+		reelResult = result
 		oddsLabel.TextColor3 = color
 		oddsLabel.Text = NumberFormat.Odds(result.EffectiveOdds or result.Chance or 1)
 		nameLabel.Text = RevealController.RichName(result.Name, result.Mutation)
@@ -2009,6 +2306,8 @@ function RevealController:Start()
 		scheduleHide((S.Hold or 0.5) * speedK() + (S.Linger or 1.8))
 	end
 
+	-- Luck multipliers roll into the slot like items (user request 2026-12-13): the reel lands on a
+	-- Luck card in the multiplier's colour, then the badge joins the row beside the slot.
 	local function showMultiplier(result)
 		lastResultAt = os.clock()
 		local v = result.Multiplier or 2
@@ -2017,8 +2316,32 @@ function RevealController:Start()
 			return
 		end
 		begin(revealSeconds(), 1)
-		hideContent((S.FadeOut or 0.25) * 0.5)
-		pushBadge(v, true)
+		local def
+		for _, m in ipairs(RollMultipliers.List) do
+			if m.Multiplier == v then def = m break end
+		end
+		local color = def and def.Color or UIKit.Green
+		contentRainbow = false
+		gem.SetColor(color)
+		gemColor = color
+		standColor(color)
+		local label = "x" .. NumberFormat.Short(v) .. " LUCK"
+		reelResult = { LuckLabel = label, Chance = def and def.Chance or 2, Rarity = "Common" }
+		oddsLabel.TextColor3 = color
+		oddsLabel.Text = def and NumberFormat.Odds(def.Chance) or ""
+		nameLabel.Text = label
+		vp.Visible = false
+		bigIcon.Visible = true
+		if bigIcon:IsA("ImageLabel") then
+			bigIcon.Image = UIKit.iconImage("Luck")
+		end
+		pop(false)
+		local RL = S.Reel or {}
+		local landAfter = math.clamp(revealSeconds() * (RL.TimeFrac or 0.62), RL.MinTime or 0.45, RL.MaxTime or 2) * (RL.LandAt or 0.82)
+		task.delay(landAfter + 0.35 * speedK(), function()
+			pushBadge(v, false)
+		end)
+		scheduleHide((S.Hold or 0.5) * speedK() + (S.Linger or 1.8))
 	end
 
 	rollResult.OnClientEvent:Connect(function(result)
@@ -2048,7 +2371,7 @@ function RevealController:Start()
 		focusDim.Visible = true
 		tween(focusDim, FO.MoveTime or 0.35, { BackgroundTransparency = on and (1 - (FO.Dim or 0.45)) or 1 })
 		for _, w in ipairs(wings) do
-			w.f.Visible = on
+			w.f.Visible = false -- the stand replaces the old focus wings
 		end
 		if not zoomed then
 			applyHome(FO.MoveTime or 0.35)

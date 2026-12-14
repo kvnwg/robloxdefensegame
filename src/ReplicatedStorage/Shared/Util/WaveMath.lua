@@ -33,6 +33,7 @@ end
 function WaveMath.Health(world, enemy, wave: number, players: number, nightMult: number): number
 	local h = enemy.Health * world.Waves.HealthGrowthPerWave ^ (wave - 1) * WaveMath.DifficultyMult(players) * (nightMult or 1)
 	if enemy.IsBoss then h *= world.Waves.BossHealthMult end
+	h *= GameConfig.EnemyHealthMult or 1
 	return math.max(1, math.floor(h))
 end
 

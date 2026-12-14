@@ -12,7 +12,6 @@ local BuildController = require(script.Parent.BuildController)
 local InventoryController = {}
 
 local TABS = {
-	{ Label = "All", Category = nil, Icon = "Bag" },
 	{ Label = "Turrets", Category = "Turret", Icon = "Turret" },
 	{ Label = "Structures", Category = "Structure", Icon = "Structure" },
 }
@@ -29,7 +28,7 @@ function InventoryController:Start()
 
 	local items = {}
 	local selected = {}
-	local filter = nil
+	local filter = "Turret" -- no "All" tab (user request 2026-12-13)
 	local dirty = true
 
 	-- Panel

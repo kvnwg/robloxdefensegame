@@ -214,17 +214,24 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - The chain resets as soon as the player lands on an item, which is rolled at the full chained Luck. This is how players hit really rare items.
 - Each roll in the chain costs a normal roll. The current chain multiplier is always visible in the roll UI. The reveal threshold (D1 odds / Luck) uses the chained Luck.
 
+### D3a. Free rolls and the reel (user decision 2026-12-13)
+- **Rolls are free** (`GameConfig.RollCost.Base = 0`); there is no ROLL button (Auto Roll rolls, AUTO pauses). Coins are spent on run upgrades; the Wave Gift / Clearance Sale augments and the RollDiscount run upgrade are retired.
+- **Reel:** every result (items and Luck multipliers) scrolls in: a strip of rarer items, each with its tier and "1 in N" for your Luck, rolls down past the slot, slows and the real result lands on the stand (`RollPresentation.Slot.Reel`). Reel time = RevealSeconds × TimeFrac, so Roll Speed upgrades / Quick Roll speed it up; `Reveal.BaseSeconds` is 2.4.
+- Enemies have 10x health (`GameConfig.EnemyHealthMult`).
+
 ### D3. Auto Roll
 - **Auto Roll is free: on by default, pausable, server-paced; no Auto Roll result, pass or product (user decision 2026-12-13).**
 - During a run the server rolls for each player whenever they can afford a roll, one roll per reveal (`RevealSeconds` + `GameConfig.AutoRoll.GapSeconds`, so Roll Speed and Quick Roll speed it up). The AUTO button in the roll bar pauses/resumes it (profile `Settings.AutoRollOn`, player attribute `AutoRollOn`). Manual ROLL still works.
 - Rare pulls still get their moment: after a pull of 1 in 1K+ (glow) or 1 in 1M+ (cutscene) for the player, the auto roller pauses `GameConfig.AutoRoll.RarePauseSeconds` and the client plays the full build-up. A full bag pauses auto rolling with a "Bag full" toast every `FullWarnSeconds`.
 - Co-op: auto rolls only happen while the player is within the base shop range (same as manual rolls); otherwise the bar shows "Auto Roll paused: go to the BASE SHOP".
 
-### D4. Turrets
-- **One turret per type per player.** A player cannot place two of the same turret. In co-op, 3 friends can each place one of the same turret (3 total).
-- No other turret cap. The one-per-type rule is what keeps the map from filling up.
+### D4. Turrets (revised 2026-12-13)
+- **No per-type rule:** any number of the same turret, up to the player's cap.
+- **Placement caps** (`GameConfig.Placement.Limits`, `LuckService:PlaceLimits`): turrets = 3 + 1 per rebirth; structures = 3 + 1 every 2 rebirths. Co-op uses `Worlds.<w>.CoopPreset.Rebirths` (default 0). Player attributes `TurretsPlaced/TurretLimit`, `StructuresPlaced/StructureLimit`.
+- Placed items leave the bag; picking up returns them. **Destroyed turrets/structures are gone for good.**
+- **EQUIP BEST** (big gold button in the roll bar centre, `EquipBestRequest`): swaps weaker placed turrets for stronger bag ones on the same spot and fills free turret slots near the player.
 - Turret stats are fixed and scale with rarity. As players roll rarer turrets, the older ones become useless and get one-shot by late enemies, so players replace them.
-- Walls and fortress rooms can be placed multiple times (no per-type limit).
+- Walls and fortress rooms count toward the structure cap.
 
 ### D5. Co-op
 - Every player starts with a preset Luck (and other preset values) set by the world in the world data module. **All personal boosts are ignored in co-op**: dice, upgrade tree, rebirth, Index boosts and potions.
@@ -278,7 +285,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 ### Where these land in the build phases
 - Phase 1: data modules also include `RollMultipliers` and `RunUpgrades`; world data includes co-op Luck presets.
 - Phase 3: D1 roll algorithm, D2 multiplier chain, D3 free Auto Roll.
-- Phase 4: D4 one-turret-per-type rule.
+- Phase 4: D4 placement rules (now caps by rebirth, see D4).
 - Phase 8: D5 shared Coins pile and base terminal.
 
 ## Studio folder structure (status)
@@ -689,6 +696,12 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 3. Cannon/Rocket/Mortar shots hit groups (splash ring); Tesla lightning jumps between enemies (chains in its card); Frost slows everything in its splash.
 4. INDEX: tap an owned turret: the tooltip shows its role and blurb, damage, fire rate, range, splash/chains/slow.
 5. Command bar: `local C=require(game.ReplicatedStorage.Shared:Clone().Util.ItemCatalog) local a,b=C.Get("PebbleShooter"),C.Get("RivetGun") print(a.Stats.Damage*a.Stats.FireRate, b.Stats.Damage*b.Stats.FireRate)`: DPS grows with rarity, not with role.
+
+### Free rolls, reel, placement caps (2026-12-13)
+1. Start a run: no ROLL button; Auto Roll rolls by itself (AUTO pauses). Each result: a strip of rarer items (tier + "1 in N" on each) rolls down past the slot, slows and the result lands on the stand. Luck multipliers roll in the same way and land on a Luck card, then join the badge row.
+2. The gold EQUIP BEST button shows "Turrets 0/3 · Walls 0/3". DEBUG GiveItem 4x the same turret, press EQUIP BEST: 3 placed near you, the 4th stays in the bag ("Turret limit reached" if placed by hand). Pick one up: it returns to the bag.
+3. Let enemies destroy a wall: "gone for good", it never comes back.
+4. Bag and Index have no "All" tab. Damage numbers have no "!". Enemies take ~10x longer to kill.
 
 ### Structure connections (D9)
 1. Press Play, start a run, DEBUG > +1K coins and roll (or `DebugRequest("GiveItem", id)`) a few walls, rooms, a platform and a lantern.

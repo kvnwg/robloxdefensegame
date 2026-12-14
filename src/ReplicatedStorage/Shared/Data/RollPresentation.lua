@@ -130,8 +130,28 @@ RP.Slot = {
 	OddsHeight = 28, OddsTextSize = 26, OddsRotation = -6, OddsFont = "LuckiestGuy", OddsStroke = 2,
 	OddsOffset = -6,          -- px above the gem top (label centre)
 	NameHeight = 24, NameTextSize = 20, NameFont = "FredokaOne", NameStroke = 1.5,
-	NameOffset = 2,           -- px below the gem bottom
+	NameOffset = 10,          -- px below the gem bottom (clears the stand)
 	TextStrokeColor = Color3.fromHex("0E1016"),
+	-- drop (replaces the old pop): the result falls Height x gem size from above in Time (easing in),
+	-- lands on the stand at ImpactScale, settles with a HopPx hop over Settle seconds
+	Drop = { Height = 0.42, Time = 0.16, FromScale = 0.85, ImpactScale = 1.12, Settle = 0.22, HopPx = 6 },
+	-- reel: Count rarer items (up to TierSpread tiers above the result, rarest last) scroll down past the
+	-- slot at Spacing x gem, easing out over RevealSeconds x TimeFrac (clamped), then the result lands.
+	-- Window: Above / Below x gem around the gem (faded edges), WinWidth x gem wide.
+	Reel = {
+		Enabled = true, Count = 7, TierSpread = 3, Spacing = 1.25,
+		TimeFrac = 0.62, MinTime = 0.45, MaxTime = 2,   -- reel seconds = RevealSeconds x TimeFrac (clamped)
+		StartGap = 0.25, LandAt = 0.82, Above = 1.3, Below = 0.45, WinWidth = 2.2, TickSound = true,
+		RimTransparency = 0.1, BodyTransparency = 0.3,  -- passing cards: translucent crystal like the gem
+	},
+
+	-- the stand it lands on: a white streak (Width x gem, Thickness px) at Y (fraction of the gem) with a
+	-- tier-coloured glow pool; flashes and stretches on landing, Dust motes skid out along it
+	Stand = {
+		Y = 0.97, Width = 2.4, Thickness = 6, Transparency = 0.05, LandStretch = 1.2, FlashTime = 0.3,
+		GlowWidth = 1.25, GlowHeight = 0.3, GlowTransparency = 0.25, Dust = 10, DustTime = 0.45,
+	},
+	-- (legacy pop numbers, unused since the drop)
 	-- pop: PopFrom -> PopOvershoot -> 1 over PopTime, then hold, linger and fade
 	PopFrom = 0.7, PopOvershoot = 1.15, PopTime = 0.2, PopUpFraction = 0.55,
 	Hold = 0.5,               -- seconds at full size (x RevealSeconds / GameConfig.Reveal.BaseSeconds)
@@ -192,10 +212,12 @@ RP.Badges = {
 RP.Bar = {
 	Width = 460, MaxWidthFraction = 0.5,  -- never wider than this fraction of the screen
 	BottomOffset = 6,
-	ChipHeight = 34, ChipWidth = 100, ChipGap = 6, CenterGap = 92,  -- chips sit left / right of the ROLL hex
+	ChipHeight = 34, ChipWidth = 100, ChipGap = 6, CenterGap = 12,  -- gap between the Coins and Luck chips
 	SlotWidth = 84, SlotHeight = 40,     -- LeftSlot (AUTO) / RightSlot (UPGRADES) at the ends of the chip row
 	BandHeight = 86, BandColor = Color3.fromHex("0E1016"), BandTransparency = 0.35,
-	ButtonSize = 70, ButtonX = 0.27,     -- BAG at ButtonX, BUILD at 1 - ButtonX
+	ButtonSize = 70, ButtonX = 0.23,     -- BAG at ButtonX, BUILD at 1 - ButtonX
+	EquipBest = { Width = 124, Height = 54 },  -- EQUIP BEST button in the band centre
+	ShowRollButton = false,              -- rolls are free and automatic: no ROLL button (2026-12-13)
 	SmallSize = 50, SmallX = 0.075,      -- ODDS / FOCUS at the band ends
 	LabelSize = 13,
 	RollSize = 78, RollY = 30,           -- ROLL hexagon size and centre (px from the band top)

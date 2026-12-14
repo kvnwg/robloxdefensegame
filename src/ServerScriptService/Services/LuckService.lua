@@ -55,6 +55,20 @@ local function upgradeValue(player, nodeId)
 	return LuckService:UpgradeValue(player, nodeId)
 end
 
+-- Placement limits (GameConfig.Placement.Limits): returns maxTurrets, maxStructures.
+function LuckService:PlaceLimits(player)
+	local L = GameConfig.Placement.Limits
+	local rebirths
+	if isCoop() then
+		local preset = world().CoopPreset
+		rebirths = preset and preset.Rebirths or 0
+	else
+		local data = DataService:GetData(player)
+		rebirths = data and data.Rebirths or 0
+	end
+	return L.BaseTurrets + L.TurretsPerRebirth * rebirths, L.BaseStructures + math.floor(rebirths / L.StructureRebirthStep)
+end
+
 -- Luck before the roll chain. runMult = run-only bonuses (augments, run upgrades).
 function LuckService:GetLuck(player, runMult: number?): number
 	runMult = runMult or 1

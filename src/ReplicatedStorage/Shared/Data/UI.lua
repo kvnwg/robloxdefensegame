@@ -100,7 +100,7 @@ UI.Tips = {
 	"Each world has its own weather. Shelter in fortress rooms when storms hit.",
 	"Better dice multiply your Luck permanently. Buy them with Cash in the Dice Shop.",
 	"Mutations multiply stats: Golden x2, Rainbow x3, Shadow x5, Void x10.",
-	"Sell unwanted items for Coins to roll even more.",
+	"Rolls are free: sell unwanted items for Coins and spend them on run upgrades.",
 	"Auto Roll is free: tap AUTO by the roll bar to pause or resume it.",
 }
 

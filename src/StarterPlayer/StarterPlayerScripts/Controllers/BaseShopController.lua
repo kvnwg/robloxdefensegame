@@ -77,8 +77,8 @@ function BaseShopController:Start()
 				UIKit.numberTo(header, c, function(v) return prefix .. NumberFormat.Short(v) end)
 			end
 			if rollBtn then
-				local free = (tonumber(player:GetAttribute("FreeRolls")) or 0) > 0
-				local cost = tonumber(player:GetAttribute("RollCost")) or 1
+				local cost = tonumber(player:GetAttribute("RollCost")) or 0
+				local free = (tonumber(player:GetAttribute("FreeRolls")) or 0) > 0 or cost <= 0
 				rollCost.Text = free and "FREE" or (NumberFormat.Short(cost) .. " Coins")
 				rollBtn.BackgroundColor3 = (free or c >= cost) and UIKit.Green or UIKit.Grey
 			end
@@ -98,7 +98,7 @@ function BaseShopController:Start()
 		return frame, update
 	end
 
-	local shopFrame, updateShop = buildPanel("BASE SHOP", true)
+	local shopFrame, updateShop = buildPanel("BASE SHOP", false) -- no ROLL button: rolls are free and automatic
 	local upgFrame, updateUpg = buildPanel("RUN UPGRADES", false)
 
 	-- Slot above the roll bar: BASE SHOP button / UPGRADES button / hint label.
@@ -162,7 +162,7 @@ function BaseShopController:Start()
 		local rollBar = player.PlayerGui:FindFirstChild("RollUI") and player.PlayerGui.RollUI:FindFirstChild("Bar")
 		local show = active and rollBar ~= nil and rollBar.Visible
 		shopBtn.Visible = show and coop and near
-		upgBtn.Visible = show and not coop
+		upgBtn.Visible = false -- removed from the roll bar (user request 2026-12-13); upgrades live on the left rail
 		hint.Visible = show and coop and not near
 		if hint.Visible then
 			hint.Text = player:GetAttribute("AutoRollOn") == true and "Auto Roll paused: go to the BASE SHOP" or "Roll at the BASE SHOP"

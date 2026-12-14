@@ -1,7 +1,9 @@
 -- PlacementService: places, tracks, damages and removes the turrets and structures players
 -- put down. The server re-checks everything with PlacementRules (shared with the client
--- preview). D4: one turret of each type per player; walls and rooms have no per-type limit.
--- Placed items leave the inventory and come back when picked up; destroyed items are lost.
+-- preview). No per-type limit (D4 retired 2026-12-13): any mix of turrets up to the placement cap.
+-- Placement.Limits caps placed turrets/structures by rebirths (LuckService:PlaceLimits).
+-- Placed items leave the inventory and come back when picked up; destroyed items are gone for good.
+-- EquipBestRequest: swap weaker placed turrets for better bag ones and fill free turret slots.
 -- Also tells EnemyService which structures enemies should attack (blocking or attracting).
 -- Sell (SellPlacedRequest): the owner sells a placed thing for its sell value (x PlacedSellFrac x
 -- SellValueMult augments); the owner's items mounted on it go back to the bag (sold too if the bag
@@ -56,6 +58,28 @@ function PlacementService:CountFor(player)
 	local n = 0
 	for _, o in pairs(placed) do if o.Owner == player then n += 1 end end
 	return n
+end
+
+-- placed turrets / structures of one player (Placement.Limits)
+function PlacementService:CountKinds(player)
+	local t, s = 0, 0
+	for _, o in pairs(placed) do
+		if o.Owner == player then
+			if o.Category == "Turret" then t += 1 elseif o.Category == "Structure" then s += 1 end
+		end
+	end
+	return t, s
+end
+
+-- player attributes for the HUD: TurretsPlaced/TurretLimit, StructuresPlaced/StructureLimit
+function PlacementService:SyncLimits(player)
+	if not player or not player.Parent then return end
+	local maxT, maxS = require(script.Parent.LuckService):PlaceLimits(player)
+	local t, s = self:CountKinds(player)
+	player:SetAttribute("TurretLimit", maxT)
+	player:SetAttribute("StructureLimit", maxS)
+	player:SetAttribute("TurretsPlaced", t)
+	player:SetAttribute("StructuresPlaced", s)
 end
 
 local function addFoundation(model, result)
@@ -223,11 +247,13 @@ function PlacementService:Place(player, uid, spec)
 	local item = ItemCatalog.Get(entry.ItemId)
 	if not item or (item.Category ~= "Turret" and item.Category ~= "Structure") then return false, "That item can't be placed" end
 	if self:CountFor(player) >= P.MaxPlacedPerPlayer then return false, "You have placed too many things" end
-	if item.Category == "Turret" then
-		for _, o in pairs(placed) do
-			if o.Owner == player and o.Item.Id == item.Id then
-				return false, "You already placed a " .. item.Name .. ". Pick it up first."
-			end
+	do
+		local maxT, maxS = require(script.Parent.LuckService):PlaceLimits(player)
+		local t, s = self:CountKinds(player)
+		if item.Category == "Turret" and t >= maxT then
+			return false, ("Turret limit reached (%d/%d). Rebirth for more, or pick one up."):format(t, maxT)
+		elseif item.Category == "Structure" and s >= maxS then
+			return false, ("Structure limit reached (%d/%d). Rebirth for more, or pick one up."):format(s, maxS)
 		end
 	end
 
@@ -252,6 +278,7 @@ function PlacementService:Place(player, uid, spec)
 	if #removed == 0 then return false, "Item not in your inventory" end
 
 	spawnPlaced(player, entry, item, result, host, host and spec.Slot or nil)
+	self:SyncLimits(player)
 	-- quest progress (items picked up and placed again don't count twice)
 	if not entry.WasPlaced then
 		require(script.Parent.Stats).Add(player, item.Category == "Turret" and "TurretsPlaced" or "StructuresPlaced", 1)
@@ -277,6 +304,117 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil })
 	end
 	emit(removedListeners, obj)
+	if obj.Owner then task.defer(function() self:SyncLimits(obj.Owner) end) end
+end
+
+---------------------------------------------------------------- EQUIP BEST
+local function turretScore(entry, item)
+	local st = ItemStats.Compute(item, entry.Mutation, entry.Trait)
+	return (st.Damage or 0) * (st.FireRate or 0) * (1 + 0.15 * (st.Splash or 0))
+end
+
+local function freeSpot(player, item)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local origin = root and root.Position or Vector3.zero
+	local E = P.EquipBest
+	for r = E.RingStart, E.RingMax, E.RingStep do
+		local n = math.max(6, math.floor(E.PerRing * r / E.RingStart / 2))
+		local off = math.random() * math.pi * 2
+		for i = 0, n - 1 do
+			local a = off + i / n * math.pi * 2
+			local x = math.round(origin.X + math.cos(a) * r)
+			local z = math.round(origin.Z + math.sin(a) * r)
+			local result = PlacementRules.GroundPlacement(item, x, z, 0)
+			if result then return { X = x, Z = z, Rotation = 0 } end
+		end
+	end
+	return nil
+end
+
+-- Swaps weaker placed turrets for stronger ones from the bag (same spot) and fills free turret
+-- slots near the player with the best remaining bag turrets. Returns ok, message.
+function PlacementService:EquipBest(player)
+	if not runActive() then return false, "No run in progress" end
+	local st = RunPlayerService:Get(player)
+	if not st then return false, "No run in progress" end
+	local maxT = require(script.Parent.LuckService):PlaceLimits(player)
+	-- bag turrets, best first
+	local bag = {}
+	for _, e in ipairs(st.Inventory) do
+		local it = ItemCatalog.Get(e.ItemId)
+		if it and it.Category == "Turret" then table.insert(bag, { e = e, it = it, s = turretScore(e, it) }) end
+	end
+	table.sort(bag, function(a, b) return a.s > b.s end)
+	local mine = {}
+	for _, o in pairs(placed) do
+		if o.Owner == player and o.Category == "Turret" then
+			table.insert(mine, { o = o, s = turretScore(o.Entry, o.Item) })
+		end
+	end
+	table.sort(mine, function(a, b) return a.s < b.s end) -- weakest first
+	local placedIds = {}
+	for _, m in ipairs(mine) do placedIds[m.o.Item.Id] = true end
+	local swaps, adds = 0, 0
+	local used = {}
+	local function nextBetter(minScore, freedId)
+		for i, b in ipairs(bag) do
+			if not used[i] and b.s > minScore then
+				return i, b
+			end
+		end
+	end
+	-- 1) swaps in place
+	for _, m in ipairs(mine) do
+		local o = m.o
+		local i, b = nextBetter(m.s, o.Item.Id)
+		if not i then break end
+		local spec
+		if o.Host then
+			spec = { HostId = o.Host.Id, Slot = o.Slot }
+		else
+			local _, ry = o.CFrame:ToEulerAnglesYXZ()
+			spec = { X = o.CFrame.X, Z = o.CFrame.Z, Rotation = math.deg(ry) }
+		end
+		local free = player:GetAttribute("InventoryMax") - #st.Inventory
+		if free < 1 or next(o.Children) ~= nil then continue end
+		local oldId = o.Item.Id
+		self:Remove(o, true)
+		placedIds[oldId] = nil
+		local ok = self:Place(player, b.e.Uid, spec)
+		if ok then
+			used[i] = true
+			placedIds[b.it.Id] = true
+			swaps += 1
+		else
+			-- put the old one back where it was
+			for _, e in ipairs(st.Inventory) do
+				if e.ItemId == oldId then self:Place(player, e.Uid, spec) break end
+			end
+			placedIds[oldId] = true
+		end
+	end
+	-- 2) fill free turret slots near the player
+	local t = self:CountKinds(player)
+	while t < maxT do
+		local i, b = nextBetter(-1, nil)
+		if not i then break end
+		used[i] = true
+		local spec = freeSpot(player, b.it)
+		if spec and self:Place(player, b.e.Uid, spec) then
+			placedIds[b.it.Id] = true
+			adds += 1
+			t += 1
+		end
+	end
+	self:SyncLimits(player)
+	if swaps + adds == 0 then
+		return false, "Your best turrets are already placed"
+	end
+	local parts = {}
+	if swaps > 0 then table.insert(parts, swaps .. " upgraded") end
+	if adds > 0 then table.insert(parts, adds .. " placed") end
+	return true, "Equipped best turrets: " .. table.concat(parts, ", ")
 end
 
 local function countTree(obj)
@@ -355,7 +493,7 @@ function PlacementService:Damage(obj, amount: number)
 	if obj.Dead or amount <= 0 then return end
 	obj.Health -= amount
 	if obj.Health <= 0 then
-		notify(obj.Owner, "Your " .. obj.Item.Name .. " was destroyed!", "error")
+		notify(obj.Owner, "Your " .. obj.Item.Name .. " was destroyed! It is gone for good.", "error")
 		self:Remove(obj, false)
 		return
 	end
@@ -473,6 +611,17 @@ function PlacementService:Init()
 		if not ok then warn("[PlacementService] " .. tostring(a)) return false, "Couldn't place that" end
 		return a, b
 	end
+	local eqb = Remotes:FindFirstChild("EquipBestRequest") or Instance.new("RemoteFunction")
+	eqb.Name = "EquipBestRequest"
+	eqb.Parent = Remotes
+	eqb.OnServerInvoke = function(player)
+		if not require(script.Parent.RateLimit)(player, "EquipBest", 1) then return false, "Slow down" end
+		local ok, a, b = pcall(self.EquipBest, self, player)
+		if not ok then warn("[PlacementService] EquipBest: " .. tostring(a)) return false, "Couldn't equip" end
+		return a, b
+	end
+	Players.PlayerAdded:Connect(function(p) task.delay(3, function() self:SyncLimits(p) end) end)
+	for _, p in ipairs(Players:GetPlayers()) do task.defer(function() self:SyncLimits(p) end) end
 	Remotes.PickupRequest.OnServerEvent:Connect(function(player, id)
 		if not require(script.Parent.RateLimit)(player, "Pickup", 0.25) then return end
 		self:Pickup(player, id)

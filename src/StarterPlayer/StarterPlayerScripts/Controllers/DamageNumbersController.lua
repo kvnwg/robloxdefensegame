@@ -66,7 +66,7 @@ function DamageNumbersController:Start()
 		n.Born = os.clock()
 		n.Life = CFG.Lifetime * (big and 1.3 or 1)
 		n.Drift = Vector3.new((math.random() - 0.5) * 3, 0, (math.random() - 0.5) * 3)
-		n.Label.Text = (big and "!" or "") .. NumberFormat.Short(math.max(1, math.floor(amount + 0.5)))
+		n.Label.Text = NumberFormat.Short(math.max(1, math.floor(amount + 0.5)))
 		n.Label.TextColor3 = big and CFG.Colors.Big or (CFG.Colors[kind] or CFG.Colors.Other)
 		n.Label.TextTransparency = 0
 		n.Label.TextStrokeTransparency = 0

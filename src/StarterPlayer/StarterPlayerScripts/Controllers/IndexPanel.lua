@@ -38,7 +38,6 @@ local CATEGORIES = {
 local SHOWN = { Turret = true, Structure = true }
 
 local FILTERS = {
-	{ Id = "All", Icon = "Index", Color = UIKit.Blue, Tip = "All items" },
 	{ Id = "Turret", Icon = "Turret", Color = UIKit.Orange, Tip = "Turrets" },
 	{ Id = "Structure", Icon = "Structure", Color = UIKit.Green, Tip = "Structures" },
 	{ Id = "Rewards", Icon = "Trophy", Color = UIKit.Yellow, Tip = "Index rewards: complete sections for permanent Luck" },
@@ -149,7 +148,7 @@ function IndexPanel.Build(gui)
 
 	local state = {
 		Tab = TABS[1],
-		Filter = "All",
+		Filter = "Turret", -- no "All" filter (user request 2026-12-13)
 		LuckOdds = false,
 		Selected = nil,
 		Pinned = false,

@@ -88,7 +88,7 @@ end
 local function rollOffer(player)
 	local pool, total = {}, 0
 	for _, a in ipairs(Augments.List) do
-		if a.Stackable or AugmentService:Count(player, a.Id) == 0 then
+		if (a.Weight or 0) > 0 and (a.Stackable or AugmentService:Count(player, a.Id) == 0) then -- Weight 0 = retired
 			table.insert(pool, a)
 			total += a.Weight
 		end
