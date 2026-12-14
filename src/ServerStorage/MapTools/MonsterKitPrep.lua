@@ -16,7 +16,9 @@
 --   Yaw       degrees to turn it so it faces -Z (default 0)
 --   Clips     true: play R15 animation clips (Anims) near the camera
 --   Anims     { Walk = id, Run = id, Idle = id, Attack = id, Attack2 = id }
---   WalkRef   studs/s at which the walk clip plays at speed 1 (at Size 1; default 0.9 x Height)
+--   WalkRef   studs/s at which the walk clip plays at speed 1 (at Size 1; default 1.25 x Height)
+--   RunRef    studs/s at which the run clip plays at speed 1 (at Size 1; default 3 x Height: Roblox's R15 run
+--             is made for 16 studs/s on a ~5.3-stud character)
 --   Stride    studs per procedural step cycle at Size 1 (default 0.9 x Height)
 --   RigKind   procedural body pose: Walk (default) / Hop / Fly / Float / Slither
 --   Bob       body bob amount for the procedural pose (default 0.12)
@@ -117,6 +119,9 @@ local function bake(source)
 			c:Clone().Parent = m
 		end
 	end
+	-- a new Model takes its pivot (and so its bounding-box axes) from the first part put into it, which can be
+	-- turned: keep the pivot upright so heights are measured along Y
+	m.WorldPivot = CFrame.new(m.WorldPivot.Position)
 	return m
 end
 
@@ -297,7 +302,8 @@ return function(source, opts)
 	m:SetAttribute("Clips", opts.Clips == true and rig == "R15")
 	m:SetAttribute("Height", height)
 	m:SetAttribute("Stride", opts.Stride or 0.9 * height)
-	m:SetAttribute("WalkRef", opts.WalkRef or 0.9 * height)
+	m:SetAttribute("WalkRef", opts.WalkRef or 1.25 * height)
+	m:SetAttribute("RunRef", opts.RunRef or 3 * height)
 	m:SetAttribute("Puff", opts.Puff or mainColor(m))
 	if opts.Glow then m:SetAttribute("Glow", opts.Glow) end
 	if opts.Anims then

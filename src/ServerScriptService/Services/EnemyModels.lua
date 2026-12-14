@@ -890,7 +890,7 @@ end
 --         camera play Anim_Walk / Anim_Run / Anim_Idle / Anim_Attack / Anim_Attack2 instead.
 --   Rig = "Parts": one "Body" part with the rest welded to it; the whole monster moves with the body pose.
 --   RigKind = Walk / Hop / Fly / Float / Slither (procedural body pose), Bob, Stride (studs per step at Size 1),
---   WalkRef (studs/s at which the walk clip plays at speed 1, at Size 1), Puff (death poof colour),
+--   WalkRef / RunRef (studs/s at which the walk / run clip plays at speed 1, at Size 1), Puff (death poof colour),
 --   Glow (boss light colour), Crown + CrownOn (boss crown position).
 local KitFolder = game:GetService("ServerStorage"):FindFirstChild("MonsterKit")
 
@@ -935,10 +935,13 @@ local function buildKit(enemy, kit)
 	local rootH = flying and (8 + 2 * s) or size.Y / 2
 	-- centre the monster on the Root; ground monsters stand with their feet at y = 0
 	inner:PivotTo(CFrame.new(-bcf.X, rootH - bcf.Y, -bcf.Z) * inner:GetPivot())
+	-- a horde is up to 300 monsters of ~55 parts: only parts at least a fifth of the monster's height cast a
+	-- shadow (7-20 per monster instead of 55), bosses keep them all
+	local shadowMin = 0.2 * size.Y
 	for _, d in ipairs(inner:GetDescendants()) do
 		if d:IsA("BasePart") then
 			quiet(d)
-			d.CastShadow = size.Y > 3
+			d.CastShadow = size.Y > 3 and (c.boss or math.max(d.Size.X, d.Size.Y, d.Size.Z) >= shadowMin)
 		end
 	end
 
@@ -1018,6 +1021,7 @@ local function buildKit(enemy, kit)
 		if id then model:SetAttribute("Anim_" .. k, id) end
 	end
 	model:SetAttribute("WalkRef", (kit:GetAttribute("WalkRef") or 10) * s)
+	model:SetAttribute("RunRef", (kit:GetAttribute("RunRef") or (kit:GetAttribute("WalkRef") or 10) * 2.4) * s)
 	return model
 end
 

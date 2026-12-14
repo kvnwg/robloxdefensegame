@@ -5,7 +5,7 @@ ReplicatedStorage/Shared/Data/Badges.lua 1469 2100279419
 ReplicatedStorage/Shared/Data/Ceremony.lua 1422 656780782
 ReplicatedStorage/Shared/Data/DailyRewards.lua 2336 3457085515
 ReplicatedStorage/Shared/Data/Dice.lua 3887 3631511465
-ReplicatedStorage/Shared/Data/Enemies.lua 22154 399492176
+ReplicatedStorage/Shared/Data/Enemies.lua 22485 3617533750
 ReplicatedStorage/Shared/Data/Fx.lua 20954 2115183826
 ReplicatedStorage/Shared/Data/GameConfig.lua 15040 2742525103
 ReplicatedStorage/Shared/Data/Haptics.lua 1139 2884851656
@@ -44,8 +44,8 @@ ServerScriptService/Services/CombatService.lua 10762 1486163265
 ServerScriptService/Services/CoopService.lua 1229 2704713855
 ServerScriptService/Services/DataService.lua 8664 3387697844
 ServerScriptService/Services/DayNightService.lua 2964 1460005786
-ServerScriptService/Services/EnemyModels.lua 51160 3036330883
-ServerScriptService/Services/EnemyService.lua 20335 224529477
+ServerScriptService/Services/EnemyModels.lua 51557 3318102773
+ServerScriptService/Services/EnemyService.lua 20460 1857566380
 ServerScriptService/Services/LeaderboardService.lua 7141 3468041514
 ServerScriptService/Services/LightingService.lua 7650 3453010976
 ServerScriptService/Services/LobbyService.lua 1086 3203429106
@@ -75,7 +75,7 @@ ServerScriptService/Services/ProgressService.lua 21381 4248172403
 ServerScriptService/Services/ProgressionService.lua 19648 1276408906
 ServerScriptService/Services/RateLimit.lua 443 2449184274
 ServerScriptService/Services/RollService.lua 14434 2680090577
-ServerScriptService/Services/RunManager.lua 19186 372621995
+ServerScriptService/Services/RunManager.lua 19926 1813623866
 ServerScriptService/Services/RunPlayerService.lua 7708 845367028
 ServerScriptService/Services/RunUpgradeService.lua 4838 1163220786
 ServerScriptService/Services/ShelterService.lua 1828 168716478
@@ -105,7 +105,7 @@ ServerStorage/MapTools/LobbyPremium/Nature.lua 9903 826235357
 ServerStorage/MapTools/LobbyPremium/Portals.lua 17333 3241411654
 ServerStorage/MapTools/LobbyPremium/Smooth.lua 3270 3406829657
 ServerStorage/MapTools/LobbyPremium/Vignettes.lua 16312 1397827929
-ServerStorage/MapTools/MonsterKitPrep.lua 11413 281807359
+ServerStorage/MapTools/MonsterKitPrep.lua 11869 972267403
 ServerStorage/MapTools/TerrainGenerator.lua 5985 2531346369
 ServerStorage/MapTools/WorldMapCapture.lua 2788 555722049
 StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
@@ -124,7 +124,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/DailyPanel.lua 21030 31810717
 StarterPlayer/StarterPlayerScripts/Controllers/DamageNumbersController.lua 4343 3074506632
 StarterPlayer/StarterPlayerScripts/Controllers/DebugController.lua 1470 3701659566
 StarterPlayer/StarterPlayerScripts/Controllers/DicePanel.lua 3954 701880892
-StarterPlayer/StarterPlayerScripts/Controllers/EnemyAnimController.lua 11714 1972744344
+StarterPlayer/StarterPlayerScripts/Controllers/EnemyAnimController.lua 11828 2971325800
 StarterPlayer/StarterPlayerScripts/Controllers/EnemyHealthBarController.lua 3106 757455689
 StarterPlayer/StarterPlayerScripts/Controllers/FootstepController.lua 5176 1803201939
 StarterPlayer/StarterPlayerScripts/Controllers/FxController.lua 19543 1479655675

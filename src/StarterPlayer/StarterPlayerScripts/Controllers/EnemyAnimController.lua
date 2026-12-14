@@ -11,7 +11,7 @@
 -- camera are animated (30 Hz within NEAR, 15 Hz beyond); joints snap back to rest when out of range.
 -- Monster-kit enemies with model attribute Clips (EnemyModels buildKit) play real animation clips instead:
 -- Anim_Walk / Anim_Run / Anim_Idle on an Animator, the walk sped up or slowed to match how fast the monster
--- moves (WalkRef studs/s = speed 1), and Anim_Attack / Anim_Attack2 each time the server stamps HitAt. Only the
+-- moves (WalkRef / RunRef studs/s = speed 1 of the walk / run clip), and Anim_Attack / Anim_Attack2 each time the server stamps HitAt. Only the
 -- MAX_CLIPS nearest play clips; the others use the procedural joints like every other enemy.
 -- Every enemy lunges forward on its body joint when it lands a hit (HitAt).
 local RunService = game:GetService("RunService")
@@ -88,6 +88,7 @@ local function setup(model)
 		r.R15 = true
 		r.Animator = model:FindFirstChildWhichIsA("Animator", true)
 		r.WalkRef = model:GetAttribute("WalkRef") or 10
+		r.RunRef = model:GetAttribute("RunRef") or r.WalkRef * 2.4
 		r.Tracks = {}
 	end
 	rigs[model] = r
@@ -213,7 +214,7 @@ local function animR15(r)
 		if want == idleT then
 			sp = 1
 		elseif moving then
-			sp = math.clamp(f / (want == runT and RUN_AT or 1), 0.5, 2.2)
+			sp = math.clamp(want == runT and r.Speed / math.max(r.RunRef, 0.1) or f, 0.5, 2.2)
 		else
 			sp = 0
 		end

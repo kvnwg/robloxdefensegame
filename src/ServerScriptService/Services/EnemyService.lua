@@ -544,7 +544,8 @@ local function step(dt)
 			end
 		end
 		s.Bob += dt * (busy and 10 or 8)
-		local bobY = s.Data.Flying and math.sin(s.Bob * 0.4) * 0.8 or math.abs(math.sin(s.Bob)) * 0.4 * s.Data.Size
+		-- monster-kit enemies walk with their own clips / body pose on the client: no extra ground bob here
+		local bobY = s.Data.Flying and math.sin(s.Bob * 0.4) * 0.8 or (s.Data.Kit and 0 or math.abs(math.sin(s.Bob)) * 0.4 * s.Data.Size)
 		s.Ground = g
 		s.Position = g + Vector3.new(0, s.Height, 0)
 		local p = s.Position + Vector3.new(0, bobY, 0)

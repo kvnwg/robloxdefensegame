@@ -481,7 +481,13 @@ StarterGui                      — UI
     - The wave banner has no box: a GET READY / BOSS WAVE ribbon and a huge gold WAVE N at `Fx.WaveBanner.Y` 0.45, below the roll slot.
     - Review: `docs/design-review/ui-theme/NOTE.md`.
 - **Casino roll sounds** (user request 2026-12-14; the reference recording has no audio, so they were picked from the free library by measuring length, loudness envelope and brightness): `Data.Audio` `ReelStop` (slot-machine ding as each result pops in), `LuckLand` (jackpot ping on a Luck multiplier, higher for bigger ones), `LuckBells` (from x5), `LuckJackpot` (from x10); tuning in `RollPresentation.Badges` (LuckPitchPerDouble, BellsAt, JackpotAt). `ReelTick` (the prize-wheel tick per reel card) is unused since the reel went.
-- Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
+- **Monster kit** (user request 2026-12-14, plan and review `docs/design-review/monsters/`): the Grasslands monsters are real creature models from one Creator Store family ("cube3D"), animated with Roblox's R15 animation packs.
+  - **Source:** cube3D monsters are ProceduralModels that fail to regenerate in the place ("OOF!" placeholder). Loaded unparented with `game:GetObjects("rbxassetid://id")` in Edit they keep their saved geometry. Never parent the ProceduralModel, and never run its generator code.
+  - **Prep:** `require(ServerStorage.MapTools.MonsterKitPrep:Clone())(source, opts)` bakes one into `ServerStorage.MonsterKit.<Name>`: invisible bones at the body-part group pivots, R15-named Motor6Ds under a HumanoidRootPart, AnimationController + Animator when opts.Clips, scaled to `Height`, feet at y = 0, facing −Z. Kit attributes: Rig, RigKind (Walk/Hop/Fly), Clips, Height, Stride, WalkRef (1.25 × height), RunRef (3 × height; Roblox's run is made for 16 studs/s), Puff, Glow, Anim_Walk/Run/Idle/Attack/Attack2, SourceAsset. The kits live only in the place file.
+  - **Use:** `Enemies.<e>.Kit` names the kit (Grasslands: ThistleWalker "Goblin Raider" = Goblin, DashHare = Hare, GnatSwarm "Bat Swarm" = Bat, SpitterToad = Toad, ShieldBeetle = Beetle, BoulderBrute = Troll, bosses HollowStump = RootMonster, ThornbackTitan = OrcWarlord, VerdantColossus = Treant). `EnemyModels.buildKit` clones and scales it to `Size`, adds Root/Body, boss FX and the health bar; without a kit (or if it fails) the built archetype is used. Only parts at least 0.2 × the monster's height cast shadows (bosses keep all).
+  - **Animation:** `EnemyAnimController` plays the clips on the nearest 60 kit monsters within 150 studs: Walk/Run/Idle by speed (clip speed = speed / WalkRef or RunRef), Attack/Attack2 on the `HitAt` attribute. Hop/Fly kits (Toad, Bat) use the procedural joint animation. Kit monsters get no server ground bob (`EnemyService`).
+  - **Packs used:** Ninja (Goblin), Werewolf (Hare), Knight (Beetle, Orc), Default (Troll), Zombie (Root Monster), Robot (Treant); attacks toolslash 522635514 and toollunge 522638767.
+- Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight, SpawnEnemy "id [count] [spawnName]"), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
@@ -993,3 +999,19 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 5. Badge look: a thick black outline, a soft shadow, a darker inner band, four leaves meeting in an X, and bright text (lime on green, light blue on blue). x10 is gold, x1000 cycles rainbow.
 6. DEBUG > **Luck x1M**: a 1 in 1M+ pull after a chain clears the badges before the cutscene zooms in.
 7. Test > Device > iPhone: the slot, three badges and the item fit under the wave card.
+
+### Monsters (2026-12-14)
+1. Press Play, PLAY SOLO, START WAVE 1. Green goblins with spiky hair and daggers run in, leaning forward and pumping their arms; their feet keep pace with the ground.
+2. Spawn the rest from the command bar on the client, one line at a time: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "DashHare 5 Spawn1")`. Do the same with `GnatSwarm`, `SpitterToad`, `ShieldBeetle`, `BoulderBrute`, `HollowStump`, `ThornbackTitan` and `VerdantColossus`.
+   - Purple hares run hunched like beasts.
+   - Bats flap and bob in the air.
+   - Toads hop.
+   - Beetle warriors march with spear and shield.
+   - Trolls run heavily, carrying a club.
+3. Stand still near them: they stop and swing (slash or lunge) when they hit you.
+4. The bosses are giants of the same family:
+   - Root Monster: a shambling root creature with an amber glow.
+   - Thornback Titan: a spiked orc warlord.
+   - Verdant Colossus: a 33-stud treant with stiff giant steps.
+5. Within 150 studs of the camera the nearest 60 monsters play the full clips and the rest use the simpler joint animation; past 150 studs they glide in a rest pose (too far to see the difference).
+6. Test > Device > iPhone: every monster type is easy to tell apart by its silhouette.

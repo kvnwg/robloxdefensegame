@@ -349,6 +349,22 @@ local DEBUG = {
 			end
 		end
 	end,
+	-- SpawnEnemy "id [count] [spawnName]" -> count (default 1, max 30) of that enemy at one gate (or a random one)
+	SpawnEnemy = function(arg)
+		if type(arg) ~= "string" then return end
+		local enemyId, n, spawnName = table.unpack(string.split(arg, " "))
+		local Enemies = require(game:GetService("ReplicatedStorage").Shared.Data.Enemies)
+		local e
+		for _, x in ipairs(Enemies.List) do
+			if x.Id == enemyId then e = x break end
+		end
+		if not e or not world then return end
+		local spawns = workspace.Map.EnemySpawns:GetChildren()
+		local part = type(spawnName) == "string" and workspace.Map.EnemySpawns:FindFirstChild(spawnName)
+		for _ = 1, math.clamp(tonumber(n) or 1, 1, 30) do
+			spawnEnemy(e, part and { part } or spawns)
+		end
+	end,
 	GiveItem = function(itemId, mutation)
 		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
 		local item = type(itemId) == "string" and ItemCatalog.Get(itemId)
