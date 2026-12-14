@@ -5,6 +5,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
 local UIKit = require(script.Parent.UIKit)
+local RarityText = require(script.Parent.RarityText)
 
 local OddsController = {}
 
@@ -32,7 +33,7 @@ function OddsController:Start()
 		TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left, Max = 30,
 	})
 	local close = UIKit.button(panel, {
-		Name = "Close", Text = "\u{2715}", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
+		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
 		Size = UDim2.new(0, 44, 0, 44), BackgroundColor3 = UIKit.Red, Max = 24, Tooltip = "Close",
 	})
 
@@ -136,14 +137,14 @@ function OddsController:Start()
 			UIKit.icon(row, it.Category == "Turret" and "Turret" or "Structure", {
 				AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(24, 24),
 			})
-			UIKit.label(row, {
+			RarityText.Apply(UIKit.label(row, {
 				Text = it.Name, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left,
 				Position = UDim2.new(0, 32, 0, 3), Size = UDim2.new(0.42, -32, 1, -6), Max = 18,
-			})
-			UIKit.label(row, {
+			}), it.Rarity)
+			RarityText.Apply(UIKit.label(row, {
 				Text = tostring(it.Rarity), TextColor3 = color,
 				Position = UDim2.new(0.42, 0, 0, 3), Size = UDim2.new(0.22, 0, 1, -6), Max = 15,
-			})
+			}), it.Rarity)
 			local odds = UIKit.label(row, {
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Position = UDim2.new(0.64, 0, 0, 3), Size = UDim2.new(0.36, -8, 1, -6), Max = 18,

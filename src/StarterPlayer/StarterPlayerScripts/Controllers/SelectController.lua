@@ -15,6 +15,7 @@ local ItemStats = require(RS.Shared.Util.ItemStats)
 local NumberFormat = require(RS.Shared.Util.NumberFormat)
 local Traits = require(RS.Shared.Data.Traits)
 local UIKit = require(script.Parent.UIKit)
+local RarityText = require(script.Parent.RarityText)
 local BuildController = require(script.Parent.BuildController)
 local BuildGhost = require(script.Parent.BuildGhost)
 
@@ -121,7 +122,7 @@ function SelectController:Start()
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local close = UIKit.button(panel, {
-		Name = "Close", Text = "\u{2715}", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8),
+		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8),
 		Size = UDim2.new(0, 44, 0, 40), BackgroundColor3 = UIKit.Red, Max = 20, Tooltip = "Close",
 	})
 	local tierLabel = UIKit.label(panel, {
@@ -297,14 +298,10 @@ function SelectController:Start()
 		local r = UIKit.rarity(item.Rarity)
 		local tierName = string.upper((r and (r.Name or r.Id)) or tostring(item.Rarity))
 		local catText = item.Category == "Turret" and (kind == "Mine" and "MINE" or string.upper(item.RoleLabel or "TURRET")) or string.upper(tostring(kind))
-		tierLabel.Text = tierName .. " " .. catText .. "  ·  1 in " .. fmt(item.Chance or 0)
-		if UIKit.isRainbow(item.Rarity) then
-			rainbowConn = RunService.RenderStepped:Connect(function()
-				local c = UIKit.hue(os.clock())
-				nameLabel.TextColor3 = c
-				tierLabel.TextColor3 = c
-			end)
-		end
+		tierLabel.Text = tierName .. " " .. catText .. "  ·  " .. NumberFormat.Odds(item.Chance or 0)
+		-- the tier's own colour ramp; the name also glows / smokes from Epic up (Data.UI.RarityText)
+		RarityText.Apply(nameLabel, item.Rarity, { Full = true })
+		RarityText.Apply(tierLabel, item.Rarity)
 		local mutText, mutColor = UIKit.mutationInfo(mutationId)
 		mutLabel.Text = mutText and ("✨ " .. mutText .. " stats") or "No mutation"
 		mutLabel.TextColor3 = mutText and mutColor or Color3.fromRGB(160, 155, 180)

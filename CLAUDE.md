@@ -369,6 +369,21 @@ StarterGui                      — UI
     - **Exhibits:** a centrepiece under glass on a black marble drum, behind six gold stanchions with velvet rope, with a ceiling spotlight and a lectern label. Six lid-lit glass vitrines hold Legendary → Infinite, rarer the deeper you walk. Eight gold-framed paintings, one per world, use the door art via `LobbyPortals.DrawArt`, each with a picture light and a brass label. There is also a red drape, a two-row rarity-scale panel and two leather benches.
     - **Client `LobbyMuseum`:** fills it all. The centrepiece gets the rarest `Lobby.Museum.ShowcaseCategory` item. Each vitrine gets the rarest item of its tier not shown yet (turrets first), sized to the case's `Slot` `FitW`/`FitH`. Items turn and bob only within `AnimateWithin`, and rainbow tiers cycle their ring or pad colour.
     - **Index menu:** opens a few steps inside the door (`OpenZone.From`) and closes when you walk back out (`OpenZone.LeaveZ`, `ProgressMenuController.Close`).
+- **Rarity text** (user request 2026-12-14, review `docs/design-review/rarity-text/`): client `RarityText.Apply(label, tierId, opts)` styles any tier-coloured label from `Data.UI.RarityText`.
+  - **Every tier:** its own colour ramp.
+  - **From Epic up**, animation per tier:
+
+    | Tier | Animation |
+    |---|---|
+    | Legendary / Mythic / Divine | Shine band sweeping across |
+    | Celestial / Cosmic | Drifting ramp |
+    | Infinite | Turning rainbow |
+
+  - **`{ Full = true }`** also adds a breathing soft halo (stacked faint ellipses), a rim glow, stars (Legendary, Divine+), embers (Mythic), smoke (Cosmic, Infinite) and a glitch jolt (Infinite).
+  - **Full is used on:** the roll slot's "1 in N", the tier banner, the turret card's name and the museum plaques.
+  - **Ramp only:** reel cards, bag names, Odds rows, Index tooltip, rarity scale.
+  - **Implementation:** it measures in the label's own units (ancestor `UIScale`s divided out). The effects have a minimum size (`MinFxHalfHeight`) and fade with the label's `TextTransparency`. `Apply(label, nil)` restores the label.
+- Close buttons that used the "✕" glyph (missing from the display font) now say "X" (`Icons.Close`, select card, Odds, Build).
 - Odds are always whole numbers (user decision 2026-12-14): `NumberFormat.Odds` rounds ("1 in 4", "1 in 42,400", "1 in 424K", "1 in 12M", past the suffixes "1 in 3e36").
 - Lobby portals grown into the landscape (`MapTools.LobbyPortalScapes`, `Build(only)`/`Restore()`, into `workspace.Lobby.PortalScapes`): each world portal has its own landmark around its Screen and Seal (Grasslands tunnel hill with a looping toy train moved by client `LobbyTrain`, Desert sandstone mesa gate, Snow ice arch with crystals, Swamp hollow tree, Volcano basalt mouth with lava fall, Ocean seashell, Haunted crypt mound, Sky marble arch on clouds) and a floating title. Old Frames and cleared props live in `ServerStorage.LobbyPortalBackup`; the Desert/Snow/Ocean/Haunted portals were turned 10° away from the caves and moved 15 studs in, the Volcano portal 8° toward the Swamp (so the Ocean shell doesn't cover it), and the leaderboards scaled to 0.72 and set side by side (old layout in `ServerStorage.LobbyLayoutBackup`). Review: `docs/design-review/lobby-portals/`.
 - Lobby luxury pass (review: `docs/design-review/lobby-luxury/`, diagnosis `DIAGNOSIS.md`):
@@ -769,6 +784,22 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 2. Walk in. The room is dark: oxblood walls, a navy vault with gold arches, a dark checker floor. Light falls on the exhibits. You see the centrepiece turret turning in a glass cylinder (rainbow ring for Infinite) behind gold posts and red ropes, a lectern label "THE RAREST TURRET · name · INFINITE · 1 in N", and six glass cases (Legendary → Infinite) with black-and-gold labels.
 3. Eight gold-framed world paintings with picture lights and brass labels; a red drape behind the centrepiece; a rarity-scale panel above it with all 10 tiers; two leather benches.
 4. A few steps past the door the Index menu opens. Walk back out of the door: it closes by itself (and the background blur goes away).
+
+### Rarity text
+1. Press Play, PLAY SOLO, DEBUG > **Luck x1M**. Each roll result's "1 in N" above the slot is in its tier's colours:
+   - Common grey, Uncommon green, Rare blue.
+   - Epic purple with a soft glow.
+   - Legendary gold with a white shine sweeping through.
+   - Mythic red with embers rising.
+   - Divine white-gold with stars.
+   - Celestial ice-blue to violet with stars.
+   - Cosmic nebula colours with smoke curling up.
+   - Infinite rainbow with rainbow smoke and an occasional red/cyan glitch.
+2. The cards scrolling past in the reel show their tier name and odds in the same colours (no glow).
+3. Tap a placed turret: its name on the card has its tier's ramp (and shine from Legendary). The tier line under it matches.
+4. Bag and ODDS: item names and tier names are in their tier's colours. Infinite rows slowly cycle the rainbow.
+5. Lobby Item Index museum: the case plaques' tier names glow (stars on Celestial, smoke on Cosmic and Infinite).
+6. Close buttons on the turret card, Odds and Build show a plain "X" (no empty box).
 
 ### Lobby portals (landmarks, train)
 1. Press Play. From the plaza every portal sits inside its own landmark with a floating world title: tunnel hill (Grasslands), sandstone mesa (Desert), ice arch (Snow), hollow tree (Swamp), basalt + lava fall (Volcano), seashell (Ocean), crypt mound (Haunted), marble arch on clouds (Sky). None are hidden behind the Dice Shop or Item Index.

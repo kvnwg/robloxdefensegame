@@ -22,6 +22,44 @@ UI.RarityFrame = {
 	Highlight = 0.65, -- how far the moving highlight lerps the tier color to white
 }
 
+-- Rarity text (client RarityText, user request 2026-12-14: "different rarities should have different colours, at a
+-- certain point the rarity text should have some sort of glowing animation or a smoky animation"). Every tier has its
+-- own colour ramp; from Epic up the text comes alive, more with every tier:
+--   Colors   gradient across the text (Animate: "Shine" a white band sweeps through, "Drift" the ramp slides,
+--            "Rainbow" the full hue wheel turns)
+--   Glow     halo behind the text (0-1), Pulse = halo breathing (seconds per breath, 0 = steady)
+--   Sparkles twinkling stars around the text, Embers rising sparks, Smoke soft wisps rising behind it,
+--   Glitch   the text jolts sideways with a red/cyan split now and then
+-- "Full" effects (halo, stars, embers, smoke, glitch) are drawn only where a label asks for them (big headers, the
+-- roll reel, labels in the lobby); list rows get the colour ramp and its animation only.
+UI.RarityText = {
+	Stroke = Color3.fromRGB(14, 12, 22),
+	ShineSeconds = 2.4,     -- one sweep of the white band
+	DriftSeconds = 5,       -- one slide of a drifting ramp
+	RainbowSeconds = 4,     -- one turn of the hue wheel
+	SmokeTexture = "rbxasset://textures/particles/smoke_main.dds",
+	SparkTexture = "rbxasset://textures/particles/sparkles_main.dds",
+	GlitchEvery = { 2.2, 4.5 }, -- seconds between jolts
+	GlowLayers = { 0.06, 0.13 }, -- rim light hugging the letters: stroke widths as a fraction of the text height
+	GlowLayerAlpha = 0.4,  -- opacity of each rim layer at Glow = 1
+	HaloAlpha = 0.85,      -- the soft field of light behind the word at Glow = 1 (opacity where all its rings overlap)
+	HaloRings = 10,        -- stacked ellipses that make the soft falloff
+	SmokeAlpha = 0.6,      -- smoke wisps at their thickest
+	MinFxHalfHeight = 16,  -- halo, smoke and stars are sized for at least this half height (px), so small text glows too
+	Tiers = {
+		Common    = { Colors = { "d8d8d8", "aeb2b8" } },
+		Uncommon  = { Colors = { "7dff8a", "34c94a" } },
+		Rare      = { Colors = { "7cc2ff", "2f7df5" } },
+		Epic      = { Colors = { "e1a2ff", "a64dff", "7a2cf0" }, Glow = 0.5, Pulse = 2.4 },
+		Legendary = { Colors = { "fff0a0", "ffc531", "ff8a1c" }, Animate = "Shine", Glow = 0.75, Pulse = 2, Sparkles = 3 },
+		Mythic    = { Colors = { "ffb0c4", "ff3f6c", "c3123f" }, Animate = "Shine", Glow = 0.85, Pulse = 1.2, Embers = 10 },
+		Divine    = { Colors = { "ffffff", "fffbe6", "ffe58a" }, Animate = "Shine", Glow = 0.85, Pulse = 1.8, Sparkles = 7 },
+		Celestial = { Colors = { "e8fdff", "8ef0ff", "5a9dff", "b58bff" }, Animate = "Drift", Glow = 0.7, Pulse = 2.2, Sparkles = 7 },
+		Cosmic    = { Colors = { "ff7ad9", "9b5cff", "3d4bff", "39d5ff" }, Animate = "Drift", Glow = 0.8, Pulse = 1.6, Sparkles = 6, Smoke = 7 },
+		Infinite  = { Animate = "Rainbow", Glow = 0.9, Pulse = 1.1, Sparkles = 7, Smoke = 8, Glitch = true },
+	},
+}
+
 -- Toasts (NotifyController): stacked top-right, slide in from the right, tap to dismiss.
 UI.Toasts = {
 	Max = 4, -- on screen at once

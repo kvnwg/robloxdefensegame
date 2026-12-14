@@ -16,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local UIKit = require(script.Parent.UIKit)
+local RarityText = require(script.Parent.RarityText)
 local ProfileController = require(script.Parent.ProfileController)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemCatalog = require(Shared.Util.ItemCatalog)
@@ -599,6 +600,8 @@ function IndexPanel.Build(gui)
 		tipName.Text = have and item.Name or "???"
 		tipTier.Text = item.Rarity
 		tipTier.TextColor3 = color
+		RarityText.Apply(tipTier, item.Rarity, { Full = true })
+		if have then RarityText.Apply(tipName, item.Rarity) else RarityText.Apply(tipName, nil) end
 		local m = state.Tab.Mutation
 		tipMut.Visible = m ~= nil
 		if m then

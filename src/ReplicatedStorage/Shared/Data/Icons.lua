@@ -83,7 +83,7 @@ local Icons = {
 -- Fallbacks (used when an image id above is empty)
 Icons.Emoji = {
 	Settings = "\u{2699}\u{FE0F}",
-	Close = "\u{2715}",
+	Close = "X", -- the display font has no ✕ glyph (it drew an empty box)
 	Music = "\u{1F3B5}",
 	Sfx = "\u{1F50A}",
 }

@@ -103,7 +103,7 @@ function BuildUI.Create(callbacks)
 		TextColor3 = Color3.fromRGB(220, 212, 240), TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local trayClose = UIKit.button(tray, {
-		Name = "Close", Text = "✕", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
+		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
 		Size = UDim2.new(0, 44, 0, 34), BackgroundColor3 = UIKit.Red, Max = 22, Tooltip = "Close the build tray (B)",
 	})
 	local list = UIKit.new("ScrollingFrame", {

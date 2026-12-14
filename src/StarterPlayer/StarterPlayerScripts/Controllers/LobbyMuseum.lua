@@ -20,6 +20,7 @@ local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local ItemModels = require(ReplicatedStorage.Shared.Util.ItemModels)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local UIKit = require(script.Parent.UIKit)
+local RarityText = require(script.Parent.RarityText)
 
 local LobbyMuseum = {}
 local M = Lobby.Museum
@@ -90,13 +91,13 @@ local function exhibitLabel(plaque, item, center)
 	if center then
 		UIKit.label(g, { Size = UDim2.fromScale(0.9, 0.2), Position = UDim2.fromScale(0.05, 0.08), Max = 30, Body = true, NoStroke = true,
 			Text = "THE RAREST TURRET", TextColor3 = GOLD_TEXT })
-		UIKit.label(g, { Size = UDim2.fromScale(0.9, 0.34), Position = UDim2.fromScale(0.05, 0.3), Max = 60, Text = item.Name,
-			TextColor3 = tier.Color })
+		RarityText.Apply(UIKit.label(g, { Size = UDim2.fromScale(0.9, 0.34), Position = UDim2.fromScale(0.05, 0.3), Max = 60, Text = item.Name,
+			TextColor3 = tier.Color }), tier.Id, { Full = true })
 		UIKit.label(g, { Size = UDim2.fromScale(0.9, 0.22), Position = UDim2.fromScale(0.05, 0.68), Max = 36, Body = true, NoStroke = true,
 			Text = ("%s  ·  %s"):format(tierName(tier), NumberFormat.Odds(item.Chance)), TextColor3 = CREAM })
 	else
-		UIKit.label(g, { Size = UDim2.fromScale(0.9, 0.24), Position = UDim2.fromScale(0.05, 0.08), Max = 30, Text = tierName(tier),
-			TextColor3 = tier.Color })
+		RarityText.Apply(UIKit.label(g, { Size = UDim2.fromScale(0.9, 0.24), Position = UDim2.fromScale(0.05, 0.08), Max = 30, Text = tierName(tier),
+			TextColor3 = tier.Color }), tier.Id, { Full = true })
 		UIKit.label(g, { Size = UDim2.fromScale(0.9, 0.32), Position = UDim2.fromScale(0.05, 0.35), Max = 44, Body = true, NoStroke = true,
 			Text = item.Name, TextColor3 = CREAM })
 		UIKit.label(g, { Size = UDim2.fromScale(0.9, 0.22), Position = UDim2.fromScale(0.05, 0.7), Max = 30, Body = true, NoStroke = true,
@@ -125,8 +126,8 @@ local function rarityScale(panel)
 		s.Color, s.Thickness = GOLD_TEXT, 3
 		s.Parent = gem
 		-- one fixed text size for every tier (scaled text made the long names smaller than the short ones)
-		UIKit.label(g, { Size = UDim2.fromScale(0.15, 0.15), Position = UDim2.fromScale(cx + 0.065, cy + 0.02), TextScaled = false, TextSize = 22,
-			NoStroke = true, Text = tierName(t), TextColor3 = t.Color:Lerp(Color3.new(1, 1, 1), 0.2), TextXAlignment = Enum.TextXAlignment.Left })
+		RarityText.Apply(UIKit.label(g, { Size = UDim2.fromScale(0.15, 0.15), Position = UDim2.fromScale(cx + 0.065, cy + 0.02), TextScaled = false, TextSize = 22,
+			NoStroke = true, Text = tierName(t), TextColor3 = t.Color:Lerp(Color3.new(1, 1, 1), 0.2), TextXAlignment = Enum.TextXAlignment.Left }), t.Id)
 		UIKit.label(g, { Size = UDim2.fromScale(0.15, 0.11), Position = UDim2.fromScale(cx + 0.065, cy + 0.17), TextScaled = false, TextSize = 19,
 			Body = true, NoStroke = true, Text = NumberFormat.Odds(t.MinChance or 2), TextColor3 = CREAM, TextXAlignment = Enum.TextXAlignment.Left })
 	end

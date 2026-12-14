@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local UIKit = require(script.Parent.UIKit)
+local RarityText = require(script.Parent.RarityText)
 local BuildController = require(script.Parent.BuildController)
 
 -- Inventory panel: tabs, item cards (tap to select for selling), sell buttons, and a PLACE button
@@ -222,12 +223,13 @@ function InventoryController:Start()
 			rst:SetAttribute("TierThickness", rst.Thickness)
 			UIKit.listIn(card, i)
 			local traitTip = UIKit.traitDescription(e.Trait)
-			UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", 1 in " .. NumberFormat.Short(it.Chance or 0) .. ")"
+			UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", " .. NumberFormat.Odds(it.Chance or 0) .. ")"
 				.. (traitTip and ("\nTrait: " .. traitTip) or "") .. "\nTap to select for selling")
-			UIKit.label(card, {
+			local nameL = UIKit.label(card, {
 				Text = it.Name, TextColor3 = tierColor, Position = UDim2.new(0, 6, 0, 3),
 				Size = UDim2.new(1, rerollCount() > 0 and -74 or -12, 0, 26), Max = 20,
 			})
+			RarityText.Apply(nameL, it.Rarity)
 			if rerollCount() > 0 then
 				local rr = UIKit.button(card, {
 					Name = "Reroll", Text = "Trait", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -28, 0, 3),

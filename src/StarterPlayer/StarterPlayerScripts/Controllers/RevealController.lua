@@ -15,6 +15,7 @@ local Mutations = require(ReplicatedStorage.Shared.Data.Mutations)
 local RollMultipliers = require(ReplicatedStorage.Shared.Data.RollMultipliers)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local ItemModels = require(ReplicatedStorage.Shared.Util.ItemModels)
+local RarityText = require(script.Parent.RarityText)
 local GuiService = game:GetService("GuiService")
 
 -- RevealController: the roll presentation (Luxury pass 1, Reference pass).
@@ -590,6 +591,8 @@ function RevealController.Banner(scene, tierId, pos, opts)
 	local main = mkText(WHITE, z + 2)
 	UIKit.new("UIStroke", { Thickness = st.Stroke or 2, Color = UIKit.Stroke }, main)
 	local grad = UIKit.new("UIGradient", { Color = st.Rainbow and RAINBOW or gradientSeq(st.Gradient or { color }) }, main)
+	-- the tier's own ramp, halo, stars, embers and smoke on the banner word (Data.UI.RarityText)
+	RarityText.Apply(main, tierId, { Full = true, NoGlitch = st.Tear })
 
 	if st.Animated or st.Rainbow then
 		addAnim(function(t)
@@ -1463,9 +1466,7 @@ function RevealController:Start()
 			cam.CFrame = CFrame.lookAt(shown.center + dir * dist, shown.center)
 		end
 		if contentRainbow then
-			local c = UIKit.hue(t, 0.8)
-			gem.SetColor(c)
-			oddsLabel.TextColor3 = c
+			gem.SetColor(UIKit.hue(t, 0.8)) -- the odds text cycles on its own (RarityText)
 		end
 	end)
 
@@ -1618,6 +1619,9 @@ function RevealController:Start()
 		card.tier.TextColor3 = color
 		card.luck.Visible = false
 		card.tier.Text = tierId and string.upper(tierStyle(tierId) and tierStyle(tierId).Name or tierId) or ""
+		-- each tier's own colour ramp (and its shine / drift / rainbow) on the cards rolling past
+		RarityText.Apply(card.odds, tierId)
+		RarityText.Apply(card.tier, tierId)
 		for _, m in ipairs(card.vp:GetChildren()) do
 			if m:IsA("Model") then
 				m:Destroy()
@@ -1816,8 +1820,8 @@ function RevealController:Start()
 		gemColor = color
 		standColor(color)
 		reelResult = result
-		oddsLabel.TextColor3 = color
 		oddsLabel.Text = NumberFormat.Odds(result.EffectiveOdds or result.Chance or 1)
+		RarityText.Apply(oddsLabel, tierId, { Full = true })
 		nameLabel.Text = RevealController.RichName(result.Name, result.Mutation)
 		local ok = setModel(result.ItemId, result.Mutation)
 		vp.Visible = ok
@@ -2331,6 +2335,7 @@ function RevealController:Start()
 		standColor(color)
 		local label = "x" .. NumberFormat.Short(v) .. " LUCK"
 		reelResult = { LuckLabel = label, Chance = def and def.Chance or 2, Rarity = "Common" }
+		RarityText.Apply(oddsLabel, nil)
 		oddsLabel.TextColor3 = color
 		oddsLabel.Text = def and NumberFormat.Odds(def.Chance) or ""
 		nameLabel.Text = label
