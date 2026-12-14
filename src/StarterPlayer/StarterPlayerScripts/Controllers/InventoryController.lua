@@ -15,7 +15,6 @@ local InventoryController = {}
 local TABS = {
 	{ Label = "Turrets", Category = "Turret", Icon = "Turret" },
 	{ Label = "Structures", Category = "Structure", Icon = "Structure" },
-	{ Label = "Traps", Category = "Trap", Icon = "Damage" }, -- traps: own group, no placement cap (ItemCatalog item.Group)
 }
 
 function InventoryController:Start()
@@ -237,7 +236,7 @@ function InventoryController:Start()
 			end
 			UIKit.label(card, {
 				Text = tostring(it.Rarity) .. " · " .. (it.LanternBoost and ("Lantern +" .. math.floor(it.LanternBoost * 100 + 0.5) .. "% turrets")
-					or tostring(it.Trap and "Trap" or it.RoleLabel or it.Category)), Position = UDim2.new(0, 6, 0, 31),
+					or tostring(it.RoleLabel or it.Category)), Position = UDim2.new(0, 6, 0, 31),
 				Size = UDim2.new(1, -12, 0, 16), Max = 13, TextColor3 = UIKit.Muted, Body = true,
 			})
 			local mutText, mutColor = UIKit.mutationInfo(e.Mutation)

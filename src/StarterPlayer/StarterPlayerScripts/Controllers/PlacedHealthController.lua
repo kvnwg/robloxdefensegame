@@ -12,7 +12,7 @@ local GameConfig = require(RS.Shared.Data.GameConfig)
 
 local SHOW_DISTANCE = (GameConfig.HealthBars and GameConfig.HealthBars.PlacedShowDistance) or 120
 local UIData = require(RS.Shared.Data.UI)
--- every placed turret, structure and trap shows its health bar inside its rarity tag (TurretTagController)
+-- every placed turret and structure shows its health bar inside its rarity tag (TurretTagController)
 local TURRETS_TAGGED = UIData.TurretTag and UIData.TurretTag.Enabled ~= false
 local INTERVAL = 0.2
 local TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)

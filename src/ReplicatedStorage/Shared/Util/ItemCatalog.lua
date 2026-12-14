@@ -1,16 +1,13 @@
 -- ItemCatalog: one lookup over every item data module (Turrets, Structures).
 -- Adds each item's Rarity (from its Chance), turret role stats (Data.TurretRoles), turret size and design
 -- (Data.TurretDesigns: ModelScale, Design) and builds per-world roll pools.
--- Group: what the player sees the item as: "Turret", "Structure" or "Trap" (user request 2026-12-14: traps are their own
--- category and don't count toward the structure cap). Traps keep Category "Structure" for the structure systems
--- (health, models, Index sections); Trap = true marks them. Kinds that are traps: GameConfig.Placement.TrapKinds.
+-- Group: what the player sees the item as ("Turret" or "Structure"; traps were removed from the game 2026-12-14).
 
 local Data = script.Parent.Parent:WaitForChild("Data")
 local Rarities = require(Data:WaitForChild("Rarities"))
 local TurretRoles = require(Data:WaitForChild("TurretRoles"))
 local TurretDesigns = require(Data:WaitForChild("TurretDesigns"))
 local GameConfig = require(Data:WaitForChild("GameConfig"))
-local TRAP_KINDS = (GameConfig.Placement and GameConfig.Placement.TrapKinds) or { "Mine" }
 
 local CATEGORY_MODULES = { "Turrets", "Structures" }
 
@@ -63,8 +60,7 @@ for _, moduleName in ipairs(CATEGORY_MODULES) do
 		local rarity = Rarities.FromChance(item.Chance)
 		item.Rarity = rarity.Id
 		if item.Category == "Turret" then applyRole(item, rarity) end
-		item.Trap = item.Category == "Structure" and table.find(TRAP_KINDS, item.Kind) ~= nil or nil
-		item.Group = item.Trap and "Trap" or item.Category
+		item.Group = item.Category
 		if item.Kind == "Lantern" then
 			-- turrets in its light get +LanternBoost range and fire rate (GameConfig.Lantern)
 			item.LanternBoost = (GameConfig.Lantern and GameConfig.Lantern.Boost[rarity.Id]) or 0.1
@@ -91,8 +87,8 @@ function ItemCatalog.PoolForWorld(world: number)
 	return pool
 end
 
--- Display name of an item's group (bag tabs, cards): "Turret", "Structure", "Trap"
-ItemCatalog.GroupLabels = { Turret = "Turret", Structure = "Structure", Trap = "Trap" }
+-- Display name of an item's group (bag tabs, cards)
+ItemCatalog.GroupLabels = { Turret = "Turret", Structure = "Structure" }
 
 function ItemCatalog.Get(id: string)
 	return ItemCatalog.ById[id]

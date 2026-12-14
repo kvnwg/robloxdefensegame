@@ -1,8 +1,8 @@
 -- RebirthPanel (Reference pass format): light grey header "Rebirth" + red X;
 --   [icon] 1.5x Luck  ->  [icon] 2x Luck      (current vs. after the next rebirth, GameConfig.Rebirth)
 --   [icon] 1.5x Cash  ->  [icon] 2x Cash
--- a requirement box ("Rebirthing resets your Cash, dice and upgrades!") over a green progress bar
--- (worlds cleared "3/8", or "World 8 cleared" when RebirthReady), a big green Rebirth button
+-- a requirement box (the next rebirth's step from Util.RebirthRules: "Reach wave 50", "Clear World 2: Desert", ...)
+-- over a green progress bar ("Wave 31/50", "1/2 worlds cleared"), a big green Rebirth button
 -- (grey when not ready, tap twice to confirm) and a small green up-arrow button with a red badge
 -- for unspent Rebirth Points that opens RebirthStatsPanel.
 -- After a rebirth: "Rebirth successful!" under the panel, a flash + confetti and the values tick up.
@@ -17,6 +17,7 @@ local ProfileController = require(script.Parent.ProfileController)
 local RebirthStatsPanel = require(script.Parent.RebirthStatsPanel)
 local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
 local RebirthStats = require(ReplicatedStorage.Shared.Data.RebirthStats)
+local RebirthRules = require(ReplicatedStorage.Shared.Util.RebirthRules)
 
 local UI = RebirthStats.UI
 local RebirthPanel = {}
@@ -112,9 +113,9 @@ function RebirthPanel.Build(gui)
 	}, body)
 	UIKit.corner(req, UIKit.T.Radius.M)
 	UIKit.stroke(req, 1, UI.BoxStroke)
-	UIKit.label(req, {
-		Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 24), Text = "Rebirthing resets your Cash, dice and upgrades.",
-		TextColor3 = UIKit.T.Color.TextDim, Max = 16, Body = true, NoStroke = true, ZIndex = 5,
+	local reqLabel = UIKit.label(req, {
+		Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 24), Text = "",
+		TextColor3 = UIKit.T.Color.TextDim, Max = 16, Body = true, NoStroke = true, ZIndex = 5, RichText = true,
 	})
 	local barBack = UIKit.new("Frame", {
 		Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 32), BackgroundColor3 = UIKit.T.Color.Well,
@@ -240,18 +241,12 @@ function RebirthPanel.Build(gui)
 		local p = ProfileController.Get()
 		local n = tonumber(p.Rebirths) or 0
 		setValues(n, shownN ~= nil and n > shownN and holder.Visible)
-		local cleared = tonumber(p.HighestClearedWorld) or 0
-		local need = cfg.RequiredWorldCleared
-		if p.RebirthReady then
-			barFill.Size = UDim2.fromScale(1, 1)
-			barText.Text = ("World %d cleared"):format(need)
-		elseif cleared >= need then
-			barFill.Size = UDim2.fromScale(0, 1)
-			barText.Text = ("Clear world %d again (0/1)"):format(need)
-		else
-			barFill.Size = UDim2.fromScale(math.clamp(cleared / need, 0, 1), 1)
-			barText.Text = ("%d/%d worlds cleared"):format(math.min(cleared, need), need)
-		end
+		local rq = RebirthRules.Next(p)
+		reqLabel.Text = ('<font color="#FFD84A"><b>%s</b></font>  to rebirth. Resets Cash, dice and upgrades.'):format(rq.Text)
+		barFill.Size = UDim2.fromScale(math.clamp(rq.Have / math.max(rq.Goal, 1), 0, 1), 1)
+		barText.Text = rq.Progress
+		p = table.clone(p)
+		p.RebirthReady = rq.Met -- below: "ready" means this rebirth's step is met
 		local points = tonumber(p.RebirthPoints) or 0
 		badge.Visible = points > 0
 		badgeText.Text = points > 99 and "99+" or tostring(points)
@@ -268,8 +263,9 @@ function RebirthPanel.Build(gui)
 
 	btn.Activated:Connect(function()
 		local p = ProfileController.Get()
-		if not p.RebirthReady then
-			message(("Clear world %d to rebirth"):format(cfg.RequiredWorldCleared), false)
+		local rq = RebirthRules.Next(p)
+		if not rq.Met then
+			message(rq.Text .. " to rebirth", false)
 			RebirthStatsPanel.sound("Error")
 			return
 		end

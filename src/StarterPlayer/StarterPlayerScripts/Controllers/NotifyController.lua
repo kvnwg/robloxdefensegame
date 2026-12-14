@@ -166,6 +166,50 @@ function NotifyController:Start()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	fit()
 
+	-- Keep the stack clear of the roll result slot: on phones the slot is pushed right of the wave card and
+	-- shares the top right with the toasts, so the stack drops just below the slot's name and tier lines.
+	-- The slot's last home is remembered for SlotMemory seconds (it hides between results); while it is
+	-- zoomed to the middle for a rare pull the stack stays where it is.
+	local baseY, curY, lastSlotSeen = 8, 8, -math.huge
+	task.spawn(function()
+		while holder.Parent do
+			task.wait(0.25)
+			local rg = player.PlayerGui:FindFirstChild("RevealUI")
+			local a = rg and rg:FindFirstChild("RollSlot")
+			local vp = workspace.CurrentCamera.ViewportSize
+			local want = baseY
+			local hold = false
+			if a then
+				local w = a.AbsoluteSize.X
+				if a.Visible and a.AbsolutePosition.Y + w / 2 > vp.Y * 0.35 then
+					hold = true -- zoomed to the middle (rare pull)
+				elseif a.Visible then
+					lastSlotSeen = os.clock()
+				end
+				if not hold and os.clock() - lastSlotSeen < (T.SlotMemory or 4) then
+					local cx = a.AbsolutePosition.X + w / 2
+					local half = w * (T.SlotHalfWidth or 1.1)
+					local bottom = a.AbsolutePosition.Y + w
+					local tl = a:FindFirstChild("TierLine", true)
+					if tl and tl:IsA("GuiObject") then
+						bottom = math.max(bottom, tl.AbsolutePosition.Y + tl.AbsoluteSize.Y)
+					end
+					local hx0 = holder.AbsolutePosition.X
+					if cx - half < hx0 + holder.AbsoluteSize.X and cx + half > hx0 then
+						local origin = holder.AbsolutePosition.Y - holder.Position.Y.Offset
+						want = math.max(baseY, bottom + (T.SlotGap or 8) - origin)
+					end
+				end
+			end
+			if not hold and math.abs(want - curY) > 2 then
+				curY = want
+				TweenService:Create(holder, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Position = UDim2.new(1, -(T.RightClear or 10), 0, want),
+				}):Play()
+			end
+		end
+	end)
+
 	for _, p in ipairs(pending) do
 		NotifyController.Toast(p[1], p[2], p[3])
 	end

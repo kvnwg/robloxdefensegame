@@ -1,4 +1,4 @@
--- TurretService: aims and fires every placed turret and triggers mines.
+-- TurretService: aims and fires every placed turret (traps/mines were removed 2026-12-14).
 -- Damage is instant on the server; clients draw the shot from Remotes.TurretFx.
 -- Targeting: First (furthest along its route), Closest, Strongest (most health).
 -- Extras from the turret's role (Data.TurretRoles via ItemCatalog): Splash (radius; Slow applies to everything splashed), Slow {Factor, Duration}, Chains (lightning jumps).
@@ -15,11 +15,9 @@ local LuckService = require(script.Parent.LuckService) -- upgrade tree Damage br
 local Remotes = RS:WaitForChild("Remotes")
 local P = GameConfig.Placement
 local TICK = 1 / 30 -- turret checks; shots are scheduled on an exact clock (see tickTurrets)
-local MINE_EVERY = 3 -- mines are checked every 3rd tick (0.1 s)
 
 local TurretService = {}
 local turrets = {} -- [obj] = { NextFire, Pos, Lantern = boost from the best lantern lighting it }
-local mines = {}   -- [obj] = true
 
 local function inRange(pos, range)
 	local list = {}
@@ -76,7 +74,7 @@ local function aimTurret(obj, aimAt)
 	return (rest * CFrame.Angles(0, yaw, 0) * muzzle.CFrame).Position
 end
 
--- Damages an enemy for a placed turret/mine and counts the kill on it (obj.Kills + model attribute Kills).
+-- Damages an enemy for a placed turret and counts the kill on it (obj.Kills + model attribute Kills).
 local function hit(obj, s, amount, source)
 	if EnemyService:Damage(s, amount, source) then
 		obj.Kills = (obj.Kills or 0) + 1
@@ -160,44 +158,6 @@ local function tickTurrets(now)
 	end
 end
 
-local function explodeMine(obj, mult)
-	if not mines[obj] then return end
-	mines[obj] = nil
-	local stats = obj.Stats
-	local blast = stats.BlastRadius or 6
-	local pos = obj.CFrame.Position
-	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Mine" }
-	for _, s in pairs(EnemyService:GetEnemies()) do
-		if not s.Data.Flying and (s.Ground - pos).Magnitude <= blast then
-			hit(obj, s, (stats.Damage or 0) * mult * (1 + LuckService:UpgradeValue(obj.Owner, "TurretDamage")), source)
-		end
-	end
-	Remotes.TurretFx:FireAllClients(pos, { pos }, "Mine", obj.Item.Color, blast)
-	PlacementService:Remove(obj, false)
-	-- Chain Reaction augment: set off the owner's... and anyone's mines nearby
-	local chain = AugmentService:Has(obj.Owner, "MinesChainExplode")
-	if chain then
-		for other in pairs(mines) do
-			if (other.CFrame.Position - pos).Magnitude <= chain.Params.ChainRadius then
-				task.delay(0.15, explodeMine, other, mult * chain.Params.ChainDamageMult)
-			end
-		end
-	end
-end
-
-local function tickMines()
-	for obj in pairs(mines) do
-		local blast = obj.Stats.BlastRadius or 6
-		local pos = obj.CFrame.Position
-		for _, s in pairs(EnemyService:GetEnemies()) do
-			if not s.Data.Flying and (Vector3.new(s.Ground.X - pos.X, 0, s.Ground.Z - pos.Z)).Magnitude <= blast * P.MineTriggerFraction then
-				explodeMine(obj, 1)
-				break
-			end
-		end
-	end
-end
-
 -- Lanterns: each turret takes the boost of the best lantern whose LightRadius reaches it (flat distance, so
 -- lanterns on roofs count). Model attribute LanternBoost (fraction) for the turret card.
 local function syncLanterns()
@@ -253,13 +213,10 @@ function TurretService:Init()
 	PlacementService:OnAdded(function(obj)
 		if obj.Category == "Turret" then
 			turrets[obj] = { NextFire = 0, Pos = obj.CFrame.Position + Vector3.new(0, 1, 0) }
-		elseif obj.Kind == "Mine" then
-			mines[obj] = true
 		end
 	end)
 	PlacementService:OnRemoved(function(obj)
 		turrets[obj] = nil
-		mines[obj] = nil
 	end)
 	task.spawn(function()
 		while true do
@@ -271,15 +228,10 @@ function TurretService:Init()
 		end
 	end)
 	task.spawn(function()
-		local n = 0
 		while true do
 			task.wait(TICK)
 			local now = os.clock()
-			n += 1
-			local ok, err = pcall(function()
-				tickTurrets(now)
-				if n % MINE_EVERY == 0 then tickMines() end
-			end)
+			local ok, err = pcall(tickTurrets, now)
 			if not ok then warn("[TurretService] " .. tostring(err)) end
 		end
 	end)

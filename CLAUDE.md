@@ -115,13 +115,13 @@ Nodes, each with levels that get more expensive:
 All nodes go in a data module.
 
 ## Rebirth
-Unlocks only after clearing world 8. Resets Cash, dice and the upgrade tree. Each rebirth gives a permanent +50% Luck and +50% Cash multiplier that stacks.
+(Superseded by D14 below: the first rebirths come much sooner.) Unlocks only after clearing world 8. Resets Cash, dice and the upgrade tree. Each rebirth gives a permanent +50% Luck and +50% Cash multiplier that stacks.
 
 ## Lucky Spin
 One free spin per day on a prize wheel. Prizes: Cash, Luck potions, Trait Rerolls.
 
 ## Augments
-After every boss wave (every 10 waves), the run pauses and each player picks 1 of 3 random augments that last for the rest of the run. Examples: mines chain-explode, +1 free roll per wave, structures heal over time, turrets gain range for each nearby turret, +50% Luck for the rest of the run. All augments go in a data module.
+After every boss wave (every 10 waves), the run pauses and each player picks 1 of 3 random augments that last for the rest of the run. Examples: +1 free roll per wave, structures heal over time, turrets gain range for each nearby turret, +50% Luck for the rest of the run. All augments go in a data module.
 
 ## Worlds
 8 worlds, unlocked in order. Reaching wave 100 clears a world and unlocks the next. Each world has its own biome, enemies, a boss every 10 waves, and environmental mechanics that affect gameplay:
@@ -223,6 +223,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   - Every landing scatters little clovers across the screen.
   - The newest badge sits in the slot. With the next result it slides left into the row, and the row plus the slot stay centred on screen together.
   - An item blooms in beside the badges; after `UseDelay` they fly into it, it flashes, and the slot slides back to the centre. A rare-pull cutscene pops them away before it zooms in.
+- **Ticker** (user request 2026-12-14, "it should pop up the rolls that its rolling past... ticking sound"; `RollPresentation.Slot.Spin`, `RevealController` spinThen): before each result lands, 5–9 other items of this world flick through the slot with a crisp click each (`Audio.Sfx.RollTick`, steady pitch) and a light haptic tick (`Haptics.RollTick`), slowing down (`Growth`) over `Seconds` (0.7 × the reveal speed). Previews are weighted towards what your Luck can hit (`Flatten`), so rare ones sometimes tease. Then the real result blooms in. A Luck badge waiting in the slot slides into the row first, so the ticker plays beside it. No ticker for cutscene pulls or results below Skip reveal.
 - Enemies have 10x health (`GameConfig.EnemyHealthMult`).
 
 ### D3. Auto Roll
@@ -238,6 +239,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **EQUIP BEST** (big gold button in the roll bar centre): fills the **turret hotbar** above the roll bar (`TurretHotbarController`, `Data.UI.Hotbar`, 3–6 slots = turret cap) with your strongest bag turrets (rarity, DPS, mutation chip, green ▲ when better than your weakest placed one). Drag a card onto the map to place it (`BuildController.BeginDrag/Drop`); drop it on one of your placed turrets to **swap** them (`PlaceRequest` `SwapId` → `PlacementService:Swap`, the old one returns to the bag). Tap a card (or keys 1–6) for normal build mode. The old server `EquipBestRequest` is unused.
 - Turret stats are fixed and scale with rarity. As players roll rarer turrets, the older ones become useless and get one-shot by late enemies, so players replace them.
 - Walls and fortress rooms count toward the structure cap.
+- **Any turret on any platform** (user request 2026-12-14): every turret can go on a roof slot (`Roof` is in every turret's `Mounts`). Platforms have a grid of roof slots (`ItemModels` buildPlatform): 2 × 2 under 19 studs, 3 × 3 from 19, plus a centre slot when the grid is even (for one big turret). A slot next to turrets that are already mounted says "Too close to another turret".
 
 ### D5. Co-op
 - Every player starts with a preset Luck (and other preset values) set by the world in the world data module. **All personal boosts are ignored in co-op**: dice, upgrade tree, rebirth, Index boosts and potions.
@@ -274,7 +276,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - Optional per-item `RangeMult` / `FireRateMult` (DPS kept). Per-item Damage/FireRate/Range/Splash/Chains/Slow/Targeting no longer exist in `Data.Turrets`.
 
 ### D9. Universal structure connections (user decision 2026-12-13)
-- Every structure of `GameConfig.Placement.Connect.Kinds` (Wall, Barricade, Room, Platform, Lantern; not Mine) snaps flush against a side of any placed one (`PlacementRules.Snap`, used by the build preview and re-run by the server): straight or a quarter turn (closest to the player's rotation), magnets at the flush corners and the side's centre (`Connect.Magnet`), else grid steps; within `Connect.Distance` of a side. Among close spots the one touching the most structures wins (`Connect.ContactBonus`), blocked spots are skipped. Connected pieces share the neighbour's floor height (`GroundPlacement` `baseY`, kept in checkpoints as `BaseY`).
+- Every structure of `GameConfig.Placement.Connect.Kinds` (Wall, Barricade, Room, Platform, Lantern) snaps flush against a side of any placed one (`PlacementRules.Snap`, used by the build preview and re-run by the server): straight or a quarter turn (closest to the player's rotation), magnets at the flush corners and the side's centre (`Connect.Magnet`), else grid steps; within `Connect.Distance` of a side. Among close spots the one touching the most structures wins (`Connect.ContactBonus`), blocked spots are skipped. Connected pieces share the neighbour's floor height (`GroundPlacement` `baseY`, kept in checkpoints as `BaseY`).
 - Placed things block placement only with their hitbox (PrimaryPart). Seams (`PlacementService` refreshSeams): decoration parts inside a neighbour's footprint are hidden (attributes `SeamT`/`SeamC`) and restored when it goes; the later of two pieces drops a post that doubles its neighbour's (`obj.Order`). Wall slots blocked by a neighbour refuse turrets.
 - **Stacking** (user request 2026-12-13): pointing inside a placed structure's footprint puts the piece on top of it (`Snap` Info.Stack, `GroundPlacement(..., baseY, stacked)`: no foundation, top of the stack at most `Connect.MaxStackHeight` above the ground). Stacked pieces don't block enemies on the ground; picking up or losing the piece underneath returns everything stacked on it to the owner's bag; roof slots covered by a stacked piece refuse turrets. Checkpoints keep `Stacked`.
 - This replaces the old room-only `SnapRoom` and `Placement.RoomSnapDistance`; the `Snap` field in `Data.Structures` is unused.
@@ -287,9 +289,10 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Hordes:** 20x as many enemies, each 5x weaker (`GameConfig.Horde`: CountMult 20, Health/Damage/Reward ×0.2 for non-bosses, `WaveMath`); at most `MaxAlive` (300) alive, spawned `GroupSize` at a time with `Spread`; spawning stops after `MaxWaveSeconds` except on the last wave. Enemy damage ×3 (`GameConfig.EnemyDamageMult`).
 - **Shorter waves:** `BreakSeconds` 5, `MaxWaveSeconds` 60 in every world. Since D13, `MaxWaveSeconds` only stops spawning: the wave still ends when every enemy is dead, and `BreakSeconds` is the AUTO WAVE countdown.
 - **Closer spawns:** enemies appear at a glowing **rift** where their route first comes within `GameConfig.Hunt.SpawnDistance` (240) of the centre (`EnemyService` trimPath, `Services.SpawnRifts` in `workspace.SpawnRifts`, colours of the gate's portal, burst on each spawn; tuning `Hunt.Rift`). The gates at the map edge stay as scenery.
-- **Traps are their own group:** structures whose Kind is in `GameConfig.Placement.TrapKinds` (Mine) get `item.Trap` / `item.Group = "Trap"` (`ItemCatalog`), don't count toward the structure cap (player attribute `TrapsPlaced`) and have their own Traps tab in the bag.
+- **No traps** (user request 2026-12-14, "remove traps from the game"): the 9 mines (Kind "Mine"), the Chain Reaction augment, `Placement.TrapKinds`, the Traps bag tab, `TrapsPlaced` and the mine code in `TurretService` / `ItemModels` are gone. Items are now 81 turrets + 63 structures = 144. The "Mine" explosion FX stays: world `Impacts` (eruptions, meteors) use it.
+- **Monsters keep their own space** (user request 2026-12-14): `EnemyService` separate() pushes overlapping enemies apart every step (spatial grid, ground and flyers apart; `GameConfig.Horde.Separation`: radius = size × RadiusMult + Padding, Strength, MaxPushSpeed). Smaller enemies give way to bigger ones. A 60-enemy pack keeps ~4 studs between neighbours.
 - **Full bag:** rolling never stops; `RollService:AutoSellOverflow` sells the weakest item (rarity × mutation; the new one if it is the weakest) for Coins with a throttled toast (RollResult `AutoSold`).
-- **Rarity everywhere:** tags over every placed turret (tier + DPS), structure and trap (`TurretTagController`), tier names on bag cards, build tray cards, the build bar, Index tiles, the roll slot (tier line under the name) and the turret card.
+- **Rarity everywhere:** tags over every placed turret (tier + DPS) and structure (`TurretTagController`), tier names on bag cards, build tray cards, the build bar, Index tiles, the roll slot (tier line under the name) and the turret card.
 - **Attack slots:** at most `GameConfig.Horde.MaxAttackersPerPlayer` (5) enemies can hit one player within `AttackerWindow` (1.6 s); bosses always hit (`CombatService` takeSlot). Without it a horde killed an idle player in ~15 s.
 - **Ways between rooms:** rooms that touch get a way through (`PlacementService` refreshPassages, `GameConfig.Placement.Passages`): side-by-side rooms on the same floor get a doorway through both shared walls (lined up with a front door when one faces the other); a room stacked on a room gets a hatch through the roof and floor and a ladder (invisible TrussPart to climb, wooden rails and rungs). The original wall/roof/floor part is hidden (`PassT`/`PassC`) and rebuilt with gaps in the room's `Passages` folder; it comes back when the neighbour goes.
 
@@ -330,6 +333,25 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **The next wave waits for approval.** A green **START WAVE N** button sits under the wave card during the break (`HUDController` WaveCtl; `RunRequest("NextWave")`). In co-op the wave starts when every living player has pressed it or has AUTO WAVE on: the button shows "READY r/n" after you press.
 - **AUTO WAVE** check box beside it (profile `Settings.AutoWaveOn`, player attribute `AutoWaveOn`, default `Run.AutoWaveDefault` false, saved via `SettingsRequest`). When everyone is on auto, the button counts down "WAVE N IN Xs" over the world's `BreakSeconds`, and pressing it starts the wave at once.
 - RunState `WaveWaiting`, `WaveReady`/`WaveReadyNeed`, `NextWaveAt` (0 while waiting). Augment picks still pause the break.
+
+### D14. Rebirth steps (user request 2026-12-14)
+- "Rebirths should be much easier to achieve than to complete the entire 8": each rebirth has its own requirement, `GameConfig.Rebirth.Steps` (checked by shared `Util.RebirthRules.Next(profile)` on the server and in the Rebirth menu):
+
+  | Rebirth | Needs |
+  |---|---|
+  | 1st | reach wave 50 (`Stats.HighestWave`) |
+  | 2nd | clear world 1 (wave 100) |
+  | 3rd | clear world 2 |
+  | 4th | clear world 4 |
+  | 5th | clear world 8 |
+  | 6th and later | a fresh world 8 clear each time (`RebirthReady`, as before) |
+
+  "And so on" was read as doubling the worlds each step. When a step becomes met, a "Rebirth unlocked!" toast shows and the Rebirth tile gets a red dot (snapshot `RebirthCan`, player attribute `RebirthReady`). The Rebirth menu shows the requirement in gold and a progress bar (e.g. "Wave 0/50").
+
+### D15. HUD and roll slot placement (user requests 2026-12-14)
+- **Wave card top-left:** the wave card and the START WAVE / AUTO WAVE row sit just right of the Roblox menu buttons (`GuiService.TopbarInset.Min.X` + gap, `HUDController` layout), not under them.
+- **Roll slot at the very top centre** (`RollPresentation.Slot` TopY, HudAnchors TopPills, MaxTopFrac 0.26), so it covers less of the middle of the screen. It moves right when it would touch the wave card (`AvoidLeft`). On phones, toasts drop below the slot when they would overlap it (`UI.Toasts` SlotHalfWidth / SlotGap / SlotMemory).
+- **No name over your head in solo runs:** `ProgressService` hides the `TitleTag` while RunState Mode is "Run" with 1 player in it.
 
 ## Map rules (all worlds)
 
@@ -407,7 +429,7 @@ StarterGui                      — UI
 - Luxury 6 (small details): `FootstepController` (steps by FloorMaterial, sprint stride, nearby players in 3D, default Running sound muted; `Audio.Footsteps`), world ambience beds + random one-shots per world and lobby (`Audio.WorldAmbience`, ducked under weather), music intensity levels Lobby/Intermission/Wave/Busy/Boss with `MusicEQ` low-pass in intermission and a boss stinger (`Audio.MusicIntensity`), build-mode camera ease out/back (`Fx.BuildCamera`, in `BuildController`), `PhotoModeController` (PHOTO button for 8 s after Legendary+ pulls, hides UI, free camera on PC/touch/gamepad, filters; `UI.PhotoMode`), SettingsPanel toggles Camera shake / Wave camera / Hit-stop (saved via `SettingsRequest`) and Photo mode.
 - Reference pass (built and screenshot-checked in Studio: lobby, Daily, Index, hex Upgrades, Rebirth, Rebirth Stats, roll slot, luck badges, FOCUS, tier VFX). Fixes from that check: the roll slot measured the HUD card without the top-bar inset (positions in IgnoreGuiInset guis are reported below the top bar), DEBUG toggle moved top-left, PHOTO button lowered, PanelKit close shows "X", tooltips close themselves when their button hides or the mouse leaves, the upgrade tree hides the HUD (HudHidden also hides the left rail and Cash), Studio Start Solo uses `PartyService:StartSoloInPlace` (Mode Run, players moved to the map):
   - **Weapons removed:** `Data.Weapons`, `WeaponService`, `WeaponController`, Equip/Unequip/Attack remotes, the bag's Equipped strip, slash FX, weapon rigs. Augment Hero's Might → **Eagle Eye** (`TurretRange`, +15% turret range); trait Furious → **Ironclad** (structures); the weapons Index reward section is gone; old checkpoints with weapons/unknown ids restore safely. CombatService keeps player health/respawn (hazards and enemies still hurt players).
-  - **Items:** "Expansion 2" in `Turrets`/`Structures`: 81 turrets + 72 structures = 153; 3 exclusive turrets + 3 exclusive structures per world.
+  - **Items:** "Expansion 2" in `Turrets`/`Structures`: 81 turrets + 72 structures = 153; 3 exclusive turrets + 3 exclusive structures per world. (Since the traps went, 81 + 63 = 144.)
   - **Roll presentation** (`RevealController`, `RollController`, `Data.RollPresentation` Slot/Badges/Bar/Focus): results pop in a top-centre slot under `HUD.TopStack` (live 3D model in a tier-coloured hexagon gem, "1 in N" tilted −10°, name with tinted mutation); rarer tiers add rays, sparkles, edge tint, shake; ≥1M-for-the-player pulls zoom to centre with the build-up then settle back. D2 Luck multipliers pop as clover badges with a clover scatter, then stack in a row left of the slot and fly into the next item (since 2026-12-14 in the reference's exact look, see D3a). Bottom bar `RollUI.Bar`: Coins/Luck chips (AUTO on/off left, solo UPGRADES right), ODDS, BAG, ROLL hexagon (cost / FREE; green glow while Auto Roll is on), BUILD (placeable count), FOCUS (player attribute `HudHidden`; centred 2x slot with wings).
   - **HUD** (`HUDController`, `ProgressMenuController`, `Data.UI.Hud`): big Cash bottom-left (top-left on touch) with a Luck/chain line, glossy left tiles (Shop, Rebirth, Index, Dice, Upgrades, Quests, Spin) with badges and shine, lobby top pills (Dice/Index guide beam, Shop), Claim pill + gear top-right, featured offer with spinning rays cycling `Monetization` items (`ShopPanel.Focus`), Lucky Spin ray button, boost timers bottom-right. `DailyPanel` (red header, Day 1–6 grid + tall Day 7) and `SettingsPanel` (pill toggles, yellow sliders, client-only Performance toggle → player attribute `LowFx`) in the reference format.
   - **Rebirth** (`RebirthPanel`, `RebirthStatsPanel`, `Data.RebirthStats`): current ➜ next Luck/Cash, worlds-cleared bar, confirm tap; each rebirth gives `RebirthPoints` (profile `RebirthPoints`, `RebirthStats`), spent on Luck/Cash/Damage/Core Health/Mutation Luck/Starting Coins (solo only) via `ShopRequest` "RebirthStat"/"RebirthStatsReset"; kept through rebirths. DEBUG "+5 rebirth pts".
@@ -668,7 +690,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 4. Place a room (Timber Shack). Place a second room next to it: it snaps edge to edge. While placing a turret, yellow markers show free roof/wall slots on rooms; move onto one to mount the turret there.
 5. Place a second turret of the same type: it places too (any number of the same turret, up to your turret cap, D4). The build tray no longer stamps placed types "PLACED".
 6. Put a fence on an enemy path and a hay bale near it: enemies stop and attack the fence, and walk over to the hay bale when they pass within its attract range. Health bars show on damaged items; destroyed items are gone.
-7. Turrets turn and fire at enemies in range (lightning chains, frost slows, cannon splash); a Spike Mine on the path explodes when enemies step near it.
+7. Turrets turn and fire at enemies in range (lightning chains, frost slows, cannon splash).
 8. Click/tap one of your placed items: a panel shows its health and a **Pick up** button that returns it to your bag.
 
 ### Phase 5: Weapons
@@ -757,12 +779,12 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 4. TEST **Revive**, start a run, DEBUG > **Kill me**: you are revived at once ("REVIVED" banner). Kill me again: game over. Without a banked revive, a "You were defeated!" card with a countdown and a REVIVE button shows for 12 s before game over.
 
 ### Phase 19: Rebirth
-1. Open **REBIRTH**: the button says "Clear world 8 first".
+1. Open **REBIRTH** with a fresh profile: "Reach wave 50 to rebirth" and a "Wave 0/50" bar (steps since D14).
 2. DEBUG > **Unlock worlds** (also marks all worlds cleared and gives 100K Cash). Buy a die and an upgrade, then REBIRTH (tap twice): Cash goes to 0, dice and upgrades reset, worlds stay unlocked.
 3. Start a run: Luck shows x1.5 (x2 after two rebirths). Cash payouts are x1.5 too.
 
 ### Phase 20: QA fixes
-1. DEBUG > **Unlock worlds**, REBIRTH once: works. REBIRTH again: "Clear world 8 to rebirth" (needs a new clear).
+1. DEBUG > **Unlock worlds**, REBIRTH: works while a D14 step is met. Past the 5th rebirth, REBIRTH again needs a new world 8 clear.
 2. Place a wall, let enemies damage it, pick it up and place it again: it keeps its damage.
 3. A new run starts with 300 Coins and 40 s before wave 1; boss waves are beatable with a few turrets.
 4. Haunted Forest: a turret without a lantern near it doesn't fire at enemies 15+ studs away; with a lantern it uses its full range.
@@ -942,8 +964,8 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 
 ### Turret hotbar, swaps, traps, full bag, Cash per kill, hordes, rifts, room passages (2026-12-14)
 1. Press Play, PLAY SOLO, DEBUG > **Luck x1M** and let a few turrets roll. Press **EQUIP BEST**: up to 3 turret cards appear above the roll bar (tier name in its colours, a 3D model, DPS). Drag a card onto the ground: it places there. Drag another onto a placed turret: a gold outline shows "Swap with ..."; let go and they swap (the old one goes back to the bag). On PC, 1–3 start normal build mode for that card.
-2. Every placed turret has a tag with its tier and DPS; walls and traps have a smaller tag with their tier and what they are.
-3. Roll a Spike Mine (or `DebugRequest("GiveItem", ...)` a trap): the bag has a **Traps** tab, its card says "Trap", and placing it does not use up a wall slot ("Walls x/3" unchanged).
+2. Every placed turret has a tag with its tier and DPS; walls have a smaller tag with their tier and what they are.
+3. (Traps were removed on 2026-12-14: the bag has only Turrets and Structures tabs.)
 4. Fill the bag (30/30): rolling continues; a toast says the weakest items are sold automatically and Coins go up.
 5. Kill enemies: Cash (bottom-left) goes up a little with each kill, more for tougher enemies and later waves; nothing is paid at the wave end.
 6. Waves come fast (5 s breaks) with crowds of weak enemies (about 20x as many). They appear at glowing rifts about halfway between the map edge and the centre, never at the edge gates, and the rift bursts as each group comes out.
@@ -1015,3 +1037,13 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
    - Verdant Colossus: a 33-stud treant with stiff giant steps.
 5. Within 150 studs of the camera the nearest 60 monsters play the full clips and the rest use the simpler joint animation; past 150 studs they glide in a rest pose (too far to see the difference).
 6. Test > Device > iPhone: every monster type is easy to tell apart by its silhouette.
+
+### Platforms, no traps, rebirth steps, roll ticker, monster spacing, HUD layout (2026-12-14)
+1. Press Play, open REBIRTH in the lobby: "Reach wave 50 to rebirth" in gold and a "Wave 0/50" bar.
+2. PLAY SOLO. The wave card and START WAVE sit at the top left, just right of the Roblox menu buttons. The roll slot is at the very top centre, right of the wave card. No name floats over your character.
+3. Watch Auto Roll: before each result, 5–9 other items flick through the slot with a crisp click each (no whiny pitch slide), slowing down, then the result blooms in with its ding.
+4. Land a Luck multiplier: the badge sits in the slot; when the next roll starts it slides left first, and the flicking items play beside it, never behind it.
+5. Give yourself a Stilt Platform and a Dandelion Mortar (`DebugRequest("GiveItem", "StiltPlatform")`, `"DandelionMortar"`). Place the platform; in build mode the mortar shows 5 roof pads on it (4 corners + centre). Mount mortars on the corners. The centre pad then says "Too close to another turret".
+6. The bag has Turrets and Structures tabs only; no mines roll and the Odds list has none.
+7. `DebugRequest("SpawnEnemy", "ThistleWalker 25 Spawn1")`: the goblins walk in as a loose crowd with space between them, not stacked into one spot; small ones step aside for trolls.
+8. Test > Device > iPhone: the wave card, roll slot and Claim pill share the top row without overlapping; "+1 Index entry!" toasts appear below the roll slot, not on its item name.

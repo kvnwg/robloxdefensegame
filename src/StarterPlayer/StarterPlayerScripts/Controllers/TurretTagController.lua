@@ -5,8 +5,8 @@
 --   * the turret's health bar while it is damaged (PlacedHealthController leaves turrets to this tag)
 -- It sits just above the model's top and pops in when the placement assembly locks (PlaceAssemblyController).
 -- Only turrets within UI.TurretTag.MaxDistance of the camera get one. Tunables: Data.UI.TurretTag.
--- Structures and traps get a smaller tag too (user request 2026-12-14: "wherever an item is, always have its rarity
--- shown"): tier name + what it is (WALL, ROOM, TRAP...) and the health bar, within StructureMaxDistance.
+-- Structures get a smaller tag too (user request 2026-12-14: "wherever an item is, always have its rarity
+-- shown"): tier name + what it is (WALL, ROOM...) and the health bar, within StructureMaxDistance.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -110,8 +110,8 @@ local function make(model)
 		dpsLabel.Text = string.format('%s <font size="%d" color="%s">DPS</font>', NumberFormat.Short(math.floor(dps + 0.5)),
 			CFG.UnitSize, hex(CFG.UnitColor))
 	else
-		-- what it is: WALL, ROOM, PLATFORM, LANTERN, BARRICADE or TRAP
-		local what = item.Trap and "TRAP" or string.upper(tostring(item.Kind or item.Category))
+		-- what it is: WALL, ROOM, PLATFORM, LANTERN or BARRICADE
+		local what = string.upper(tostring(item.Kind or item.Category))
 		if item.LanternBoost then what = what .. "  +" .. math.floor(item.LanternBoost * 100 + 0.5) .. "% TURRETS" end
 		dpsLabel.Size = UDim2.new(1, 0, 0, CFG.UnitSize + 3)
 		dpsLabel.TextSize = CFG.UnitSize + 1

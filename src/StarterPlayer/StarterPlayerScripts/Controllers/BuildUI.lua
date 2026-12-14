@@ -16,7 +16,7 @@ local RarityText = require(script.Parent.RarityText)
 local ItemModels = require(RS.Shared.Util.ItemModels)
 
 local KIND_ICON = {
-	Turret = "🎯", Wall = "🧱", Room = "🏠", Platform = "🪵", Lantern = "🏮", Barricade = "🚧", Mine = "💣",
+	Turret = "🎯", Wall = "🧱", Room = "🏠", Platform = "🪵", Lantern = "🏮", Barricade = "🚧",
 }
 
 local BuildUI = {}
@@ -233,10 +233,10 @@ function BuildUI.Create(callbacks)
 				Name = "ItemName", Text = it.Name, TextColor3 = color, AnchorPoint = Vector2.new(0, 1),
 				Position = UDim2.new(0, 4, 1, -3), Size = UDim2.new(1, -8, 0, 26), Max = 13, TextWrapped = true,
 			})
-			-- the item's rarity is always shown (user request 2026-12-14); traps are their own group
+			-- the item's rarity is always shown (user request 2026-12-14)
 			local tierInfo = UIKit.rarity(it.Rarity)
 			local tierL = UIKit.label(card, {
-				Name = "Tier", Text = string.upper((tierInfo and tierInfo.Name) or tostring(it.Rarity)) .. (it.Trap and " TRAP" or ""),
+				Name = "Tier", Text = string.upper((tierInfo and tierInfo.Name) or tostring(it.Rarity)),
 				TextColor3 = color, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 4, 1, -30), Size = UDim2.new(1, -8, 0, 13), Max = 12,
 			})
 			RarityText.Apply(tierL, it.Rarity)

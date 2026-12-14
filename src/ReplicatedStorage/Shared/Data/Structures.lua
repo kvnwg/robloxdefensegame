@@ -2,7 +2,7 @@
 Structures data. Array ordered from most common to rarest.
 Tier is derived from Chance (1 in N) via Rarities.FromChance. Chance must be >= 2 to be rollable.
 Fields: Id, Name, Category, Chance, World (nil = every world, number = exclusive to that world), Description, Color (model main color),
-Kind (Wall|Barricade|Room|Mine|Platform|Lantern), Stats = { Health, AttractRadius, Regen, [Damage, BlastRadius for Mines] }, Footprint (Vector3 studs),
+Kind (Wall|Barricade|Room|Platform|Lantern; traps/mines were removed 2026-12-14), Stats = { Health, AttractRadius, Regen }, Footprint (Vector3 studs),
 Shelter (Room only, protects from weather), Snap (Room/Platform snap to neighbors), TurretSlots = { Roof, Wall } (Room only),
 Height (Platform, raised deck height), LightRadius (Lantern).
 Stats are fixed numbers (about base * Chance^0.45) so older items become obsolete.
@@ -23,13 +23,6 @@ return {
 		Kind = "Room", Stats = { Health = 370, AttractRadius = 0, Regen = 0 },
 		Footprint = Vector3.new(12, 8, 12), Shelter = true, Snap = true,
 		TurretSlots = { Roof = 1, Wall = 2 },
-	},
-	{
-		Id = "SpikeMine", Name = "Spike Mine", Category = "Structure", Chance = 9, World = nil,
-		Description = "Hidden spikes that pop when stepped on.",
-		Color = Color3.fromRGB(200, 60, 60),
-		Kind = "Mine", Stats = { Health = 1, AttractRadius = 0, Regen = 0, Damage = 54, BlastRadius = 8 },
-		Footprint = Vector3.new(3, 1, 3), Shelter = false, Snap = false,
 	},
 	{
 		Id = "HayBaleBarricade", Name = "Hay Bale Barricade", Category = "Structure", Chance = 35, World = 1,
@@ -164,20 +157,6 @@ return {
 		Footprint = Vector3.new(12, 8, 12), Shelter = true, Snap = true,
 		TurretSlots = { Roof = 1, Wall = 1 },
 	},
-	{
-		Id = "PitTrap", Name = "Pit Trap", Category = "Structure", Chance = 6, World = nil,
-		Description = "A covered pit with sharp surprises.",
-		Color = Color3.fromRGB(140, 100, 60),
-		Kind = "Mine", Stats = { Health = 1, AttractRadius = 0, Regen = 0, Damage = 44.8, BlastRadius = 6 },
-		Footprint = Vector3.new(3, 1, 3), Shelter = false, Snap = false,
-	},
-	{
-		Id = "TripwireMine", Name = "Tripwire Mine", Category = "Structure", Chance = 8, World = nil,
-		Description = "Snag the wire and boom.",
-		Color = Color3.fromRGB(210, 90, 70),
-		Kind = "Mine", Stats = { Health = 1, AttractRadius = 0, Regen = 0, Damage = 51, BlastRadius = 10 },
-		Footprint = Vector3.new(3, 1, 3), Shelter = false, Snap = false,
-	},
 	-- Uncommon
 	{
 		Id = "ClayBrickWall", Name = "Clay Brick Wall", Category = "Structure", Chance = 18, World = nil,
@@ -207,13 +186,6 @@ return {
 		Color = Color3.fromRGB(160, 110, 60),
 		Kind = "Barricade", Stats = { Health = 2030, AttractRadius = 30, Regen = 0 },
 		Footprint = Vector3.new(7, 4, 3), Shelter = false, Snap = false,
-	},
-	{
-		Id = "FirecrackerMine", Name = "Firecracker Mine", Category = "Structure", Chance = 95, World = nil,
-		Description = "Pops and crackles with a nasty blast.",
-		Color = Color3.fromRGB(255, 110, 70),
-		Kind = "Mine", Stats = { Health = 1, AttractRadius = 0, Regen = 0, Damage = 155, BlastRadius = 10 },
-		Footprint = Vector3.new(3, 1, 3), Shelter = false, Snap = false,
 	},
 	-- Rare
 	{
@@ -255,13 +227,6 @@ return {
 		Footprint = Vector3.new(8, 5, 3), Shelter = false, Snap = false,
 	},
 	-- Epic
-	{
-		Id = "BrimstoneMine", Name = "Brimstone Mine", Category = "Structure", Chance = 20000, World = nil,
-		Description = "Sulphurous charge with a huge bang.",
-		Color = Color3.fromRGB(240, 190, 40),
-		Kind = "Mine", Stats = { Health = 1, AttractRadius = 0, Regen = 0, Damage = 1720, BlastRadius = 14 },
-		Footprint = Vector3.new(3, 1, 3), Shelter = false, Snap = false,
-	},
 	{
 		Id = "BoardwalkPier", Name = "Boardwalk Pier", Category = "Structure", Chance = 60000, World = 4,
 		Description = "A long swamp deck set high above the muck.",
@@ -318,13 +283,6 @@ return {
 		LightRadius = 120,
 	},
 	-- Mythic
-	{
-		Id = "VoidMine", Name = "Void Mine", Category = "Structure", Chance = 3000000000, World = nil,
-		Description = "Collapses space for a moment and everything nearby with it.",
-		Color = Color3.fromRGB(80, 40, 140),
-		Kind = "Mine", Stats = { Health = 1, AttractRadius = 0, Regen = 0, Damage = 368000, BlastRadius = 18 },
-		Footprint = Vector3.new(3, 1, 3), Shelter = false, Snap = false,
-	},
 	{
 		Id = "MoonstoneHall", Name = "Moonstone Hall", Category = "Structure", Chance = 7e+10, World = nil,
 		Description = "A pale hall with a vast rooftop and lots of ledges.",
@@ -424,14 +382,6 @@ return {
 		Style = "Wood",
 	},
 	{
-		Id = "NailBoardTrap", Name = "Nail Board Trap", Category = "Structure", Chance = 55, World = nil,
-		Description = "A plank full of nails waiting for a boot.",
-		Color = Color3.fromRGB(150, 110, 70),
-		Kind = "Mine", Stats = { Health = 1, AttractRadius = 0, Regen = 0, Damage = 121, BlastRadius = 7 },
-		Footprint = Vector3.new(3, 1, 3), Shelter = false, Snap = false,
-		Style = "Wood",
-	},
-	{
 		Id = "WatchtowerPost", Name = "Watchtower Post", Category = "Structure", Chance = 1.5e+03, World = nil,
 		Description = "A tall wooden deck with a view.",
 		Color = Color3.fromRGB(185, 140, 90),
@@ -457,27 +407,12 @@ return {
 		Style = "Wood",
 	},
 	{
-		Id = "SporepodMine", Name = "Sporepod Mine", Category = "Structure", Chance = 5e+03, World = 4,
-		Description = "A swamp pod that bursts into a cloud of spores.",
-		Color = Color3.fromRGB(140, 170, 80),
-		Kind = "Mine", Stats = { Health = 1, AttractRadius = 0, Regen = 0, Damage = 924, BlastRadius = 10 },
-		Footprint = Vector3.new(3, 1, 3), Shelter = false, Snap = false,
-		Style = "Plant",
-	},
-	{
 		Id = "GraniteKeep", Name = "Granite Keep", Category = "Structure", Chance = 4e+04, World = nil,
 		Description = "A grey granite keep with a roomy roof.",
 		Color = Color3.fromRGB(130, 130, 140),
 		Kind = "Room", Stats = { Health = 4.42e+04, AttractRadius = 0, Regen = 0 },
 		Footprint = Vector3.new(18, 11, 18), Shelter = true, Snap = true,
 		TurretSlots = { Roof = 2, Wall = 4 },
-	},
-	{
-		Id = "ShockMine", Name = "Shock Mine", Category = "Structure", Chance = 2e+05, World = nil,
-		Description = "Discharges a crackling blast under your enemies.",
-		Color = Color3.fromRGB(90, 200, 255),
-		Kind = "Mine", Stats = { Health = 1, AttractRadius = 0, Regen = 0, Damage = 4.86e+03, BlastRadius = 14 },
-		Footprint = Vector3.new(3, 1, 3), Shelter = false, Snap = false,
 	},
 	{
 		Id = "SnowmanSentinel", Name = "Snowman Sentinel", Category = "Structure", Chance = 4e+05, World = 3,

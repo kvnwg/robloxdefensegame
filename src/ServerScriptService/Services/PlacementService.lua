@@ -61,25 +61,23 @@ function PlacementService:CountFor(player)
 end
 
 -- placed turrets / structures of one player (Placement.Limits)
--- turrets, structures (traps not included: no cap), traps
+-- turrets, structures
 function PlacementService:CountKinds(player)
-	local t, s, tr = 0, 0, 0
+	local t, s = 0, 0
 	for _, o in pairs(placed) do
 		if o.Owner == player then
 			if o.Category == "Turret" then t += 1
-			elseif o.Item and o.Item.Trap then tr += 1
 			elseif o.Category == "Structure" then s += 1 end
 		end
 	end
-	return t, s, tr
+	return t, s
 end
 
 -- player attributes for the HUD: TurretsPlaced/TurretLimit, StructuresPlaced/StructureLimit
 function PlacementService:SyncLimits(player)
 	if not player or not player.Parent then return end
 	local maxT, maxS = require(script.Parent.LuckService):PlaceLimits(player)
-	local t, s, tr = self:CountKinds(player)
-	player:SetAttribute("TrapsPlaced", tr)
+	local t, s = self:CountKinds(player)
 	player:SetAttribute("TurretLimit", maxT)
 	player:SetAttribute("StructureLimit", maxS)
 	player:SetAttribute("TurretsPlaced", t)
@@ -547,8 +545,8 @@ local function spawnPlaced(player, entry, item, result, host, slot)
 	}
 	placeOrder += 1
 	obj.Order = placeOrder -- seams: the later of two connected pieces gives up its doubled posts
-	-- Mounted turrets and mines never block enemies; everything else on the ground does.
-	obj.Blocker = host == nil and obj.Kind ~= "Mine" and result.StackedOn == nil -- stacked pieces sit up high
+	-- Mounted turrets never block enemies; everything else on the ground does.
+	obj.Blocker = host == nil and result.StackedOn == nil -- stacked pieces sit up high
 	obj.Attract = (stats.AttractRadius or 0) > 0 and stats.AttractRadius or nil
 	if host then
 		host.Children[id] = obj
@@ -577,7 +575,7 @@ function PlacementService:Place(player, uid, spec)
 		local t, s = self:CountKinds(player)
 		if item.Category == "Turret" and t >= maxT then
 			return false, ("Turret limit reached (%d/%d). Buy Extra Turret in the Run Shop, rebirth, or pick one up."):format(t, maxT)
-		elseif item.Category == "Structure" and not item.Trap and s >= maxS then
+		elseif item.Category == "Structure" and s >= maxS then
 			return false, ("Wall limit reached (%d/%d). Buy Extra Wall in the Run Shop, rebirth, or pick one up."):format(s, maxS)
 		end
 	end

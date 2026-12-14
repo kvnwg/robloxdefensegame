@@ -4,7 +4,6 @@
 local Augments = {}
 
 Augments.List = {
-	{ Id = "MineChain", Name = "Chain Reaction", Description = "Mines chain-explode: each detonation triggers mines in its blast radius.", Weight = 100, Effect = "MinesChainExplode", Params = { ChainDamageMult = 0.5, ChainRadius = 12 }, Stackable = false },
 	{ Id = "FreeRoll", Name = "Wave Gift", Description = "+1 free roll at the start of every wave.", Weight = 0, -- retired: rolls are free
 	 Effect = "FreeRollPerWave", Params = { Rolls = 1 }, Stackable = true },
 	{ Id = "StructureHeal", Name = "Living Walls", Description = "Structures heal 2% max health per second.", Weight = 100, Effect = "StructureRegen", Params = { PctPerSecond = 0.02 }, Stackable = true },

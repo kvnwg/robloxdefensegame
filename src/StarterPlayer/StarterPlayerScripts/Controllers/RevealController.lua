@@ -16,6 +16,7 @@ local RollMultipliers = require(ReplicatedStorage.Shared.Data.RollMultipliers)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local ItemModels = require(ReplicatedStorage.Shared.Util.ItemModels)
 local RarityText = require(script.Parent.RarityText)
+local Haptic = require(script.Parent.HapticController)
 local GuiService = game:GetService("GuiService")
 
 -- RevealController: the roll presentation (Luxury pass 1, Reference pass).
@@ -1549,6 +1550,20 @@ function RevealController:Start()
 		end
 		return nil
 	end
+	-- right edge of the HUD frames the slot keeps clear of (the top-left wave card), screen px
+	local function hudRight()
+		local pg = player:FindFirstChild("PlayerGui")
+		local hud = pg and pg:FindFirstChild("HUD")
+		if not (hud and hud:IsA("ScreenGui") and hud.Enabled) then return nil end
+		local right = nil
+		for _, name in ipairs(S.AvoidLeft or {}) do
+			local a = hud:FindFirstChild(name, true)
+			if a and a:IsA("GuiObject") and a.Visible and a.AbsoluteSize.X > 4 then
+				right = math.max(right or 0, a.AbsolutePosition.X + a.AbsoluteSize.X)
+			end
+		end
+		return right
+	end
 	-- Luck badges to the left of the slot: the row and the slot are centred together (reference recording)
 	local groupN = 0
 	local function groupShift(s)
@@ -1564,10 +1579,18 @@ function RevealController:Start()
 			local fs = s * (FO.Scale or 2)
 			return UDim2.new(0.5, groupShift(fs), FO.Y or 0.42, 0), fs
 		end
-		local top = hudBottom() or vs.Y * (S.DefaultTopFrac or 0.11)
-		top = math.clamp(top + (S.TopGap or 8), vs.Y * (S.MinTopFrac or 0.08), vs.Y * (S.MaxTopFrac or 0.26))
+		local anchorBottom = hudBottom()
+		local top = anchorBottom and math.min(anchorBottom + (S.TopGap or 8), vs.Y * (S.MaxTopFrac or 0.26)) or (S.TopY or 4)
 		local y = top + (S.Size * 0.5 + (S.OddsHeight or 30) * 0.7) * s
-		return UDim2.new(0.5, groupShift(s), 0, y), s
+		-- slide right just enough to clear the top-left wave card (badges extend left of the slot)
+		local shift = groupShift(s)
+		local cx = vs.X * 0.5 + shift
+		local left = cx - (groupN > 0 and (groupN + 0.45) * (BD.Spacing or 100) or (S.HalfWidth or 96)) * s
+		local limit = hudRight()
+		if limit and left < limit + (S.AvoidGap or 14) then
+			shift += limit + (S.AvoidGap or 14) - left
+		end
+		return UDim2.new(0.5, shift, 0, y), s
 	end
 	local function applyHome(t)
 		local pos, sc = homeTarget()
@@ -2270,6 +2293,117 @@ function RevealController:Start()
 		end
 	end
 
+	---------------------------------------------------------------- the ticker (RP.Slot.Spin)
+	local SP = S.Spin or {}
+	local spinPool, spinPoolWorld = nil, nil
+	local function pickPreview(luck, avoidId, lastId)
+		local w = runState:GetAttribute("WorldOrder") or 1
+		if spinPoolWorld ~= w then
+			spinPool, spinPoolWorld = ItemCatalog.PoolForWorld(w), w
+		end
+		local total, weights = 0, {}
+		for i, it in ipairs(spinPool) do
+			local wt = 0
+			if it.Id ~= avoidId and it.Id ~= lastId then
+				wt = math.min(1, luck / math.max(it.Chance or 1, 1)) ^ (SP.Flatten or 0.5)
+			end
+			weights[i] = wt
+			total += wt
+		end
+		if total <= 0 then return spinPool[1] end
+		local r = math.random() * total
+		for i, wt in ipairs(weights) do
+			r -= wt
+			if r <= 0 then return spinPool[i] end
+		end
+		return spinPool[#spinPool]
+	end
+	local function spinShow(it, luck, frac)
+		local tierId = tostring(it.Rarity or "Common")
+		local color = UIKit.tierColor(tierId)
+		contentRainbow = UIKit.isRainbow(tierId)
+		gem.SetColor(color)
+		gemColor = color
+		standColor(color)
+		backingColor(color)
+		bloomPaint(color, GL.RestAlpha or 0.9)
+		bloomScale.Scale = 1
+		oddsLabel.Text = NumberFormat.Odds(math.max(1, (it.Chance or 1) / luck))
+		RarityText.Apply(oddsLabel, tierId)
+		nameLabel.Text = it.Name
+		local tr = UIKit.rarity(tierId)
+		tierLine.Text = string.upper((tr and (tr.Name or tr.Id)) or tierId)
+		tierLine.Visible = true
+		RarityText.Apply(tierLine, tierId)
+		local ok = setModel(it.Id, nil)
+		vp.Visible = ok
+		bigIcon.Visible = not ok
+		popScale.Scale = SP.PopFrom or 0.82
+		tween(popScale, SP.PopTime or 0.09, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		local p0, p1 = SP.PitchFrom or 1.18, SP.PitchTo or 0.92
+		AudioController.Play(SP.Sound or "ReelTick", { Speed = p0 + (p1 - p0) * frac, Volume = SP.Volume })
+		if SP.Haptic then
+			pcall(Haptic.Play, SP.Haptic)
+		end
+	end
+	local spinToken, spinning = 0, nil
+	local function landSpin() -- a new result came in: the running ticker lands at once
+		if spinning then
+			local s = spinning
+			spinning = nil
+			spinToken += 1
+			s.land()
+		end
+	end
+	local function wantSpin(result)
+		if SP.Enabled == false or protected() then return false end
+		if result.Kind ~= "Multiplier" then
+			local odds = result.EffectiveOdds or result.Chance or 1
+			if odds >= cutsceneAt then return false end
+			if odds < (tonumber(player:GetAttribute("SkipRevealBelow")) or 0) then return false end
+		end
+		return true
+	end
+	local function spinThen(result, land)
+		landSpin()
+		spinToken += 1
+		local my = spinToken
+		spinning = { land = land }
+		lastResultAt = os.clock() -- the badge row waits for this result (no chain reconcile mid-spin)
+		local k = speedK()
+		local n = math.clamp(math.floor((SP.Ticks or 9) * math.sqrt(k) + 0.5), SP.MinTicks or 5, SP.Ticks or 9)
+		local g = SP.Growth or 1.2
+		local sum = 0
+		for i = 0, n - 1 do sum += g ^ i end
+		local d0 = (SP.Seconds or 0.7) * k / sum
+		-- a Luck badge waiting in the slot moves into the row first, so the ticker plays beside it, not under it
+		finishPending()
+		clear()
+		setRevealUntil(os.clock() + (SP.Seconds or 0.7) * k + revealSeconds())
+		hideToken += 1
+		popToken += 1
+		content.Visible = true
+		content.Position = UDim2.fromOffset(0, 0)
+		stand.Visible = ST.Enabled ~= false
+		local luck = math.max(1, tonumber(player:GetAttribute("Luck")) or 1)
+		local avoid = result.Kind ~= "Multiplier" and result.ItemId or nil
+		task.spawn(function()
+			local lastId = nil
+			for i = 0, n - 1 do
+				if my ~= spinToken then return end
+				local it = pickPreview(luck, avoid, lastId)
+				if it then
+					lastId = it.Id
+					local ok, err = pcall(spinShow, it, luck, i / math.max(n - 1, 1))
+					if not ok then warn("[RevealController] ticker: " .. tostring(err)) end
+				end
+				task.wait(d0 * g ^ i)
+			end
+			if my ~= spinToken then return end
+			landSpin()
+		end)
+	end
+
 	showItem = function(result)
 		lastResultAt = os.clock()
 		local odds = result.EffectiveOdds or result.Chance or 1
@@ -2316,16 +2450,24 @@ function RevealController:Start()
 		if type(result) ~= "table" then
 			return
 		end
-		local ok, err = pcall(function()
-			if result.Kind == "Multiplier" then
-				showMultiplier(result)
-			else
-				showItem(result)
+		local function dispatch()
+			local ok, err = pcall(function()
+				if result.Kind == "Multiplier" then
+					showMultiplier(result)
+				else
+					showItem(result)
+				end
+			end)
+			if not ok then
+				warn("[RevealController] " .. tostring(err))
+				clear()
 			end
-		end)
-		if not ok then
-			warn("[RevealController] " .. tostring(err))
-			clear()
+		end
+		if wantSpin(result) then
+			spinThen(result, dispatch) -- flick through other items with ticks, then land on this one
+		else
+			landSpin()
+			dispatch()
 		end
 	end)
 
@@ -2375,7 +2517,8 @@ function RevealController:Start()
 			local pos, sc = homeTarget()
 			local ap = anchor.Position
 			if math.abs(ap.Y.Offset - pos.Y.Offset) > 2 or math.abs(ap.Y.Scale - pos.Y.Scale) > 0.005
-				or math.abs(ap.X.Scale - pos.X.Scale) > 0.005 or math.abs(anchorScale.Scale - sc) > 0.01 then
+				or math.abs(ap.X.Scale - pos.X.Scale) > 0.005 or math.abs(ap.X.Offset - pos.X.Offset) > 2
+				or math.abs(anchorScale.Scale - sc) > 0.01 then
 				applyHome(0.15)
 			end
 		end

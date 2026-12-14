@@ -35,7 +35,10 @@ Audio.Sfx = {
 	RollClick    = { Id = id(15675032796), Volume = 0.4, Pitch = 0.06, Gap = 0.05 },         -- Roblox_UI_Small_Click (Roblox)
 	RevealPop    = { Id = id(72264591133889), Volume = 0.55, Pitch = 0.04 },                 -- ui-pop-sound (Luck multiplier reveal)
 	-- casino roll sounds (user request 2026-12-14; measured silently in Studio: length, loudness envelope, brightness)
-	ReelTick     = { Id = id(76648782400374), Volume = 0.42, Pitch = 0.03, Gap = 0.025 },     -- W18_Wheel_Tick (prize-wheel tick, 0.05 s)
+	ReelTick     = { Id = id(76648782400374), Volume = 0.42, Pitch = 0.03, Gap = 0.025 },     -- W18_Wheel_Tick (prize-wheel tick, 0.05 s; 90% of its energy under 800 Hz, a dull thup)
+	-- the roll ticker (RollPresentation.Slot.Spin): a crisp single click, energy spread low/mid/high 27/44/29%,
+	-- one transient and a short tail (measured with AudioAnalyzer); played at a steady pitch
+	RollTick     = { Id = id(137727855471828), Volume = 2.2, Pitch = 0.03, Gap = 0.03 },      -- "Tick"
 	ReelStop     = { Id = id(3299794881), Volume = 0.55, Pitch = 0.02, Gap = 0.15 },         -- Slot Machine Stop (reel stop ding, 0.6 s)
 	LuckLand     = { Id = id(9119220620), Volume = 2.2, Gap = 0.15 },                        -- Slot Machine 19 (PSE): jackpot pings, 0.8 s
 	LuckBells    = { Id = id(2415965014), Volume = 3, Gap = 0.3 },                           -- ding-ding stronger (casino bells, 0.7 s)

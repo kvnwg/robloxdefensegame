@@ -448,6 +448,81 @@ local function reevaluateHunt(s)
 	end
 end
 
+-- Personal space: push overlapping enemies apart (GameConfig.Horde.Separation). Spatial grid, one pass per frame;
+-- pushes are summed first and applied after, so the order doesn't matter. Ground height is kept (the next move
+-- step re-snaps it), so this costs no raycasts.
+local SEP = (GameConfig.Horde and GameConfig.Horde.Separation) or {}
+local function separate(dt)
+	if SEP.Enabled == false then return end
+	local cell = SEP.Cell or 8
+	local pad, rm = SEP.Padding or 0.8, SEP.RadiusMult or 1
+	local grids = { {}, {} }
+	local list = {}
+	local maxR = 0
+	for _, s in pairs(enemies) do
+		local r = (s.Radius or 1) * rm + pad
+		s.SepR = r
+		if r > maxR then maxR = r end
+		local g = s.Ground
+		local cx, cz = math.floor(g.X / cell), math.floor(g.Z / cell)
+		s.SepCX, s.SepCZ = cx, cz
+		local grid = grids[s.Data.Flying and 2 or 1]
+		local key = (cx + 2048) * 4096 + (cz + 2048)
+		local b = grid[key]
+		if not b then
+			b = {}
+			grid[key] = b
+		end
+		b[#b + 1] = s
+		list[#list + 1] = s
+	end
+	if #list < 2 then return end
+	local strength = SEP.Strength or 0.7
+	local maxStep = (SEP.MaxPushSpeed or 16) * dt
+	for _, s in ipairs(list) do
+		local g, r = s.Ground, s.SepR
+		local grid = grids[s.Data.Flying and 2 or 1]
+		local reach = math.ceil((r + maxR) / cell)
+		local px, pz = 0, 0
+		for dx = -reach, reach do
+			for dz = -reach, reach do
+				local b = grid[(s.SepCX + dx + 2048) * 4096 + (s.SepCZ + dz + 2048)]
+				if b then
+					for _, o in ipairs(b) do
+						if o ~= s then
+							local og = o.Ground
+							local ox, oz = g.X - og.X, g.Z - og.Z
+							local min = r + o.SepR
+							local d2 = ox * ox + oz * oz
+							if d2 < min * min then
+								local d = math.sqrt(d2)
+								if d < 1e-3 then
+									local a = rng:NextNumber(0, math.pi * 2)
+									ox, oz, d = math.cos(a), math.sin(a), 1
+								end
+								local k = (min - math.min(d, min)) * (o.SepR / min) / d -- the smaller one gives way more
+								px += ox * k
+								pz += oz * k
+							end
+						end
+					end
+				end
+			end
+		end
+		px, pz = px * strength, pz * strength
+		local m = math.sqrt(px * px + pz * pz)
+		if m > maxStep then
+			px, pz = px / m * maxStep, pz / m * maxStep
+		end
+		s.SepPX, s.SepPZ = px, pz
+	end
+	for _, s in ipairs(list) do
+		if s.SepPX ~= 0 or s.SepPZ ~= 0 then
+			s.Ground = s.Ground + Vector3.new(s.SepPX, 0, s.SepPZ)
+		end
+	end
+end
+
 local function step(dt)
 	local now = os.clock()
 	local budget = H.MaxRepathsPerFrame
@@ -545,10 +620,13 @@ local function step(dt)
 		end
 		s.Bob += dt * (busy and 10 or 8)
 		-- monster-kit enemies walk with their own clips / body pose on the client: no extra ground bob here
-		local bobY = s.Data.Flying and math.sin(s.Bob * 0.4) * 0.8 or (s.Data.Kit and 0 or math.abs(math.sin(s.Bob)) * 0.4 * s.Data.Size)
+		s.BobY = s.Data.Flying and math.sin(s.Bob * 0.4) * 0.8 or (s.Data.Kit and 0 or math.abs(math.sin(s.Bob)) * 0.4 * s.Data.Size)
 		s.Ground = g
-		s.Position = g + Vector3.new(0, s.Height, 0)
-		local p = s.Position + Vector3.new(0, bobY, 0)
+	end
+	separate(dt)
+	for _, s in pairs(enemies) do
+		s.Position = s.Ground + Vector3.new(0, s.Height, 0)
+		local p = s.Position + Vector3.new(0, s.BobY or 0, 0)
 		table.insert(parts, s.Root)
 		table.insert(cframes, CFrame.lookAt(p, p + (s.Facing or Vector3.new(0, 0, -1))))
 	end

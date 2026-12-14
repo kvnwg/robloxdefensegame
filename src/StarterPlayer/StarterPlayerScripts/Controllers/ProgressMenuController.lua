@@ -62,7 +62,7 @@ local DEFS = {
 	{ Name = "Rebirth", Text = "Rebirth", Module = "RebirthPanel", Icon = "Rebirth", Show = function() return not inRunNow() end,
 		Dot = function()
 			return (tonumber(player:GetAttribute("RebirthPoints")) or 0) > 0 or player:GetAttribute("RebirthReady") == true
-				or ProfileController.Get().RebirthReady == true
+				or ProfileController.Get().RebirthCan == true
 		end, DotAttrs = { "RebirthPoints", "RebirthReady" },
 		Tip = "Rebirth: reset Cash, dice and upgrades for a permanent Luck and Cash bonus" },
 	{ Name = "Index", Text = "Index", Module = "IndexPanel", Icon = "Index",

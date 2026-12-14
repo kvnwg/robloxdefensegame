@@ -3,7 +3,7 @@ Turrets data. Array ordered from most common to rarest.
 Tier is derived from Chance (1 in N) via Rarities.FromChance. Chance must be >= 2 to be rollable.
 Fields: Id, Name, Category, Chance, World (nil = every world, number = exclusive to that world), Description, Color (model main color),
 Stats = { Health }, Role (Data.TurretRoles: decides Range, FireRate, Targeting, Splash, Chains, Slow), Projectile (visual: Bullet|Arrow|Cannonball|Laser|Rocket|Lightning|Beam|Frost),
-Mounts (Ground|Roof|Wall). Damage comes from rarity (TurretRoles.Balance) and is filled in by ItemCatalog, so older items become obsolete.
+Mounts (Ground|Roof|Wall; every turret has Roof so it fits on any platform or room roof, user request 2026-12-14). Damage comes from rarity (TurretRoles.Balance) and is filled in by ItemCatalog, so older items become obsolete.
 ]]
 
 return {
@@ -19,7 +19,7 @@ return {
 		Description = "Lobs heavy acorns that burst on impact.",
 		Color = Color3.fromRGB(150, 100, 50),
 		Stats = { Health = 210 },
-		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground" },
+		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "TwigBow", Name = "Twig Bow", Category = "Turret", Chance = 8, World = nil,
@@ -61,7 +61,7 @@ return {
 		Description = "A hungry mortar that blasts huge craters.",
 		Color = Color3.fromRGB(110, 70, 160),
 		Stats = { Health = 350000 },
-		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground" },
+		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "StormSpire", Name = "Storm Spire", Category = "Turret", Chance = 33000000000, World = nil,
@@ -97,14 +97,14 @@ return {
 		Description = "Lobs globs of swamp gas that burst into sticky clouds.",
 		Color = Color3.fromRGB(100, 140, 70),
 		Stats = { Health = 7300 },
-		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground" },
+		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "MagmaMortar", Name = "Magma Mortar", Category = "Turret", Chance = 3.5e+6, World = 5,
 		Description = "Hurls blobs of molten rock that splash widely.",
 		Color = Color3.fromRGB(255, 110, 30),
 		Stats = { Health = 88000 },
-		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground" },
+		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "TidalHarpoon", Name = "Tidal Harpoon", Category = "Turret", Chance = 2e+9, World = 6,
@@ -141,7 +141,7 @@ return {
 		Description = "Hurls squelchy mud balls that splat on groups.",
 		Color = Color3.fromRGB(130, 95, 60),
 		Stats = { Health = 187 },
-		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground" },
+		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "ReedBlowgun", Name = "Reed Blowgun", Category = "Turret", Chance = 6, World = nil,
@@ -191,7 +191,7 @@ return {
 		Description = "A grassland mortar that lobs fluffy exploding seed heads.",
 		Color = Color3.fromRGB(255, 225, 90),
 		Stats = { Health = 581 },
-		Role = "Mortar", Projectile = "Cannonball", Mounts = { "Ground" },
+		Role = "Mortar", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "CopperZapper", Name = "Copper Zapper", Category = "Turret", Chance = 70, World = nil,
@@ -234,7 +234,7 @@ return {
 		Description = "A giant fan that launches gusty exploding rockets.",
 		Color = Color3.fromRGB(150, 220, 200),
 		Stats = { Health = 3670 },
-		Role = "Rocket", Projectile = "Rocket", Mounts = { "Ground" },
+		Role = "Rocket", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "ThornVineLauncher", Name = "Thorn Vine Launcher", Category = "Turret", Chance = 6000, World = nil,
@@ -256,7 +256,7 @@ return {
 		Description = "A swamp mortar that bursts into spore clouds.",
 		Color = Color3.fromRGB(150, 170, 90),
 		Stats = { Health = 14100 },
-		Role = "Mortar", Projectile = "Cannonball", Mounts = { "Ground" },
+		Role = "Mortar", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "GlacierCannon", Name = "Glacier Cannon", Category = "Turret", Chance = 250000, World = nil,
@@ -299,7 +299,7 @@ return {
 		Description = "A rack of rockets that carpet an area with blasts.",
 		Color = Color3.fromRGB(200, 200, 90),
 		Stats = { Health = 478000 },
-		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground" },
+		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "AuroraBeamTower", Name = "Aurora Beam Tower", Category = "Turret", Chance = 600000000, World = nil,
@@ -321,7 +321,7 @@ return {
 		Description = "A tentacled cannon that sinks whole crowds.",
 		Color = Color3.fromRGB(40, 120, 150),
 		Stats = { Health = 8910000 },
-		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground" },
+		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "FrozenTimeClock", Name = "Frozen Time Clock", Category = "Turret", Chance = 5e+11, World = nil,
@@ -365,7 +365,7 @@ return {
 		Description = "Fires rockets that burst into whole constellations.",
 		Color = Color3.fromRGB(255, 230, 150),
 		Stats = { Health = 7320000000 },
-		Role = "Rocket", Projectile = "Rocket", Mounts = { "Ground" },
+		Role = "Rocket", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
 	},
 	-- Cosmic
 	{
@@ -395,7 +395,7 @@ return {
 		Description = "A bucket on a stick that flings rubble.",
 		Color = Color3.fromRGB(160, 160, 170),
 		Stats = { Health = 224 },
-		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground" },
+		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "SlingshotSentry", Name = "Slingshot Sentry", Category = "Turret", Chance = 12, World = nil,
@@ -437,7 +437,7 @@ return {
 		Description = "Fires party poppers that go off with a bang.",
 		Color = Color3.fromRGB(255, 100, 120),
 		Stats = { Health = 5.54e+03 },
-		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground" },
+		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "SunflowerGatling", Name = "Sunflower Gatling", Category = "Turret", Chance = 3e+03, World = 1,
@@ -465,14 +465,14 @@ return {
 		Description = "Slams the ground and rockets burst around the target.",
 		Color = Color3.fromRGB(170, 130, 90),
 		Stats = { Health = 3.32e+04 },
-		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground" },
+		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "QuicksandMortar", Name = "Quicksand Mortar", Category = "Turret", Chance = 9e+04, World = 2,
 		Description = "A desert mortar lobbing heavy sand bombs.",
 		Color = Color3.fromRGB(225, 190, 120),
 		Stats = { Health = 1.7e+04 },
-		Role = "Mortar", Projectile = "Cannonball", Mounts = { "Ground" },
+		Role = "Mortar", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "HexboltArbalest", Name = "Hexbolt Arbalest", Category = "Turret", Chance = 2e+06, World = nil,
@@ -486,7 +486,7 @@ return {
 		Description = "Drops small meteors on groups of enemies.",
 		Color = Color3.fromRGB(255, 140, 60),
 		Stats = { Health = 2.32e+05 },
-		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground" },
+		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "PrismLancer", Name = "Prism Lancer", Category = "Turret", Chance = 4e+08, World = nil,
@@ -507,7 +507,7 @@ return {
 		Description = "Rockets that pull enemies into a crushing core.",
 		Color = Color3.fromRGB(110, 90, 200),
 		Stats = { Health = 3.16e+06 },
-		Role = "Rocket", Projectile = "Rocket", Mounts = { "Ground" },
+		Role = "Rocket", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "FrozenOrbitRing", Name = "Frozen Orbit Ring", Category = "Turret", Chance = 3e+11, World = nil,
@@ -528,7 +528,7 @@ return {
 		Description = "A volcano battery launching showers of burning rockets.",
 		Color = Color3.fromRGB(255, 90, 40),
 		Stats = { Health = 1.84e+07 },
-		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground" },
+		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "DawnChoirLance", Name = "Dawn Choir Lance", Category = "Turret", Chance = 6e+14, World = nil,
@@ -549,7 +549,7 @@ return {
 		Description = "Calls down rockets like falling stars.",
 		Color = Color3.fromRGB(255, 225, 140),
 		Stats = { Health = 4.47e+09 },
-		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground" },
+		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
 	},
 	{
 		Id = "WraithChimeTower", Name = "Wraith Chime Tower", Category = "Turret", Chance = 3e+17, World = 7,

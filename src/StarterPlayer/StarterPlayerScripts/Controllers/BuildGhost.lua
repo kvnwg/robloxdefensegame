@@ -2,7 +2,7 @@
 -- no Start). Green highlight = valid spot, red = invalid (pulsing). A ghost foundation fills the gap
 -- down to the lowest ground when the spot is on a slope. The ghost glides to its target spot
 -- (Update(dt) every frame). Optional ring = { Radius, Color }: a flat disc + glowing edge under the
--- ghost (turret range, wall attract radius, lantern light, mine blast).
+-- ghost (turret range, wall attract radius, lantern light).
 
 local RS = game:GetService("ReplicatedStorage")
 

@@ -116,11 +116,25 @@ RP.Slot = {
 	Size = 112,               -- gem size
 	ModelSize = 0.92,         -- 3D model viewport, fraction of the gem
 	ScaleRef = { X = 1100, Y = 620 }, ScaleMin = 0.62, ScaleMax = 1.15,
-	-- vertical home: just under the top HUD card (HudAnchors, searched in PlayerGui.HUD), clamped
-	HudAnchors = { "TopStack", "TopPills", "TopBar" },
-	TopGap = 16,              -- px between the HUD card and the slot (the tilted "1 in N" label sits in this gap)
-	DefaultTopFrac = 0.11,    -- top of the slot when no HUD card is found (fraction of screen height)
-	MinTopFrac = 0.08, MaxTopFrac = 0.26,
+	-- home: at the very top of the screen, centred (user request 2026-12-14 "move the roller up so it doesn't cover
+	-- so much of the middle"); the wave card sits top-left, so the slot only slides right when it would touch it
+	TopY = 4,                 -- px from the screen top to the top of the "1 in N" label
+	HudAnchors = { "TopPills" }, -- lobby pills (searched in PlayerGui.HUD): the slot goes under them if shown
+	TopGap = 16,              -- px between such an anchor and the slot
+	MaxTopFrac = 0.26,
+	AvoidLeft = { "TopStack" }, AvoidGap = 14, -- keep the slot group right of these HUD frames
+	-- the ticker (user request 2026-12-14 "pop up the rolls that it's rolling past instead of instantly arriving at
+	-- the item, ticking sound please"): before a result lands the slot flicks through Ticks other items, each
+	-- popping in with a tick (Sound) and a light haptic, slowing down (each gap Growth x the one before, Seconds in
+	-- all at normal roll speed; faster with Roll Speed / Quick Roll), then the result blooms in with the ding.
+	-- Items are drawn like real rolls at your Luck but flatter (chance ^ Flatten), so rarer ones flash by now and then.
+	-- No ticker before a cutscene pull (it has its own build-up) or a result below your skip setting.
+	Spin = {
+		Enabled = true, Ticks = 9, MinTicks = 5, Seconds = 0.7, Growth = 1.2, Flatten = 0.5,
+		PopFrom = 0.82, PopTime = 0.09, Sound = "RollTick", Volume = 1, PitchFrom = 1, PitchTo = 1, -- steady pitch: a falling one whines
+		Haptic = "RollTick",
+	},
+	HalfWidth = 96,           -- half the slot's width incl. its name line, at scale 1 (for AvoidLeft)
 	-- gem crystal (hexagon of 3 bars inside a CanvasGroup)
 	GemTransparency = 0.18,   -- whole crystal
 	GemBody = 0.86,           -- inner body hexagon (rim = the rest)

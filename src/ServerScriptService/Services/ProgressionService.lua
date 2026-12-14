@@ -21,6 +21,7 @@ local Traits = require(Data:WaitForChild("Traits"))
 local IndexRewards = require(Data:WaitForChild("IndexRewards"))
 local RebirthStats = require(Data:WaitForChild("RebirthStats"))
 local ItemCatalog = require(RS.Shared:WaitForChild("Util"):WaitForChild("ItemCatalog"))
+local RebirthRules = require(RS.Shared.Util:WaitForChild("RebirthRules")) -- what the next rebirth needs
 
 local DataService = require(script.Parent.DataService)
 local LuckService = require(script.Parent.LuckService)
@@ -47,10 +48,11 @@ function ProgressionService:Send(player)
 	player:SetAttribute("WalkBonus", LuckService:WalkBonus(player)) -- upgrade tree Walkspeed (also set by RunPlayerService:Sync)
 	player:SetAttribute("HighestUnlockedWorld", d.HighestUnlockedWorld)
 	player:SetAttribute("RebirthPoints", d.RebirthPoints or 0) -- rail badge / stats button
-	player:SetAttribute("RebirthReady", d.RebirthReady == true)
+	local canRebirth = RebirthRules.Next(d).Met
+	player:SetAttribute("RebirthReady", canRebirth) -- rail dot: the next rebirth's step is met
 	Remotes.ProfileUpdate:FireClient(player, {
 		Cash = d.Cash, OwnedDice = d.OwnedDice, EquippedDie = d.EquippedDie, Upgrades = d.Upgrades,
-		Rebirths = d.Rebirths, RebirthReady = d.RebirthReady == true,
+		Rebirths = d.Rebirths, RebirthReady = d.RebirthReady == true, RebirthCan = canRebirth,
 		RebirthPoints = d.RebirthPoints or 0, RebirthStats = d.RebirthStats or {}, HighestUnlockedWorld = d.HighestUnlockedWorld, HighestClearedWorld = d.HighestClearedWorld,
 		Index = d.Index, IndexLuckMult = d.IndexLuckMult or 1, Checkpoints = cps,
 		Stats = { HighestWave = d.Stats.HighestWave or 0, TotalRolls = d.Stats.TotalRolls or 0, RarestPullN = d.Stats.RarestPullN or 0, RarestPullId = d.Stats.RarestPullId or "" },
@@ -142,11 +144,13 @@ function ProgressionService:Shop(player, action, id)
 	local d = DataService:GetData(player)
 	if not d or type(action) ~= "string" then return false, "Bad request" end
 	if action == "Rebirth" then
-		-- Phase 19: unlocks after clearing the last world. Resets Cash, dice and the upgrade tree;
-		-- keeps unlocked worlds, the Item Index and checkpoints (D6). +Luck/+Cash per rebirth (GameConfig.Rebirth).
+		-- Each rebirth has its own step (GameConfig.Rebirth.Steps via Util.RebirthRules: wave 50, World 1, 2, 4, 8,
+		-- then a fresh World 8 clear each). Resets Cash, dice and the upgrade tree; keeps unlocked worlds, the
+		-- Item Index and checkpoints (D6). +Luck/+Cash per rebirth (GameConfig.Rebirth).
 		local cfg = GameConfig.Rebirth
-		if not d.RebirthReady then
-			return false, ("Clear world %d to rebirth"):format(cfg.RequiredWorldCleared)
+		local req = RebirthRules.Next(d)
+		if not req.Met then
+			return false, req.Text .. " to rebirth"
 		end
 		local st = RunState:GetAttribute("State")
 		if st == "Wave" or st == "Intermission" or st == "AugmentPick" then return false, "Finish your run first" end
@@ -337,7 +341,14 @@ end
 function ProgressionService:WavePassed(wave: number, isCoop: boolean)
 	for _, p in ipairs(Players:GetPlayers()) do
 		local d = DataService:GetData(p)
-		if d and wave > (d.Stats.HighestWave or 0) then d.Stats.HighestWave = wave end
+		if d and wave > (d.Stats.HighestWave or 0) then
+			local before = RebirthRules.Next(d).Met
+			d.Stats.HighestWave = wave
+			if not before and RebirthRules.Next(d).Met then
+				notify(p, "Rebirth unlocked! Open REBIRTH in the lobby", "success")
+				self:Send(p)
+			end
+		end
 		Stats.Add(p, "Wave", wave)
 	end
 	local every = GameConfig.Run.CheckpointEvery
@@ -375,8 +386,12 @@ function ProgressionService:RunEnded(state: string, wave: number)
 				WorldOrder = order, WorldName = (Worlds.List[order] or {}).Name, Cash = (paid[p] or 0) + (runCash[p] or 0), Wave = wave,
 				NextWorldName = nextW and nextW.Name or nil, NewUnlock = nextW ~= nil and wasUnlocked < order + 1,
 			})
+			local rebirthBefore = RebirthRules.Next(d).Met
 			d.HighestClearedWorld = math.max(d.HighestClearedWorld, order)
 			if order >= GameConfig.Rebirth.RequiredWorldCleared then d.RebirthReady = true end
+			if not rebirthBefore and RebirthRules.Next(d).Met then
+				task.delay(6, notify, p, "Rebirth unlocked! Open REBIRTH in the lobby", "success") -- after the ceremony
+			end
 			d.HighestUnlockedWorld = math.clamp(math.max(d.HighestUnlockedWorld, order + 1), 1, #Worlds.List)
 			d.Checkpoints[tostring(order)] = nil
 			local nextWorld = Worlds.List[order + 1]

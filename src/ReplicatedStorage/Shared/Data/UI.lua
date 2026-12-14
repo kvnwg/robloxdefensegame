@@ -67,6 +67,10 @@ UI.Toasts = {
 	SmallScreenHeight = 500,
 	Width = 280,
 	RightClear = 96, -- px kept free on the right for the HUD offer / Lucky Spin column
+	-- the stack drops below the roll result slot when they would overlap (phones)
+	SlotHalfWidth = 1.1, -- x the slot's width each side of its centre (room for the item name)
+	SlotGap = 8,
+	SlotMemory = 4, -- seconds the slot's spot stays reserved after it hides
 	Height = 44,
 	GoldHeight = 52,
 	Gap = 6,
@@ -347,7 +351,7 @@ UI.TurretTag = {
 	Health = { Width = 78, Height = 7 },
 	PopSeconds = 0.32,
 	Interval = 0.25,          -- seconds between range checks
-	StructureScale = 0.8,     -- structures and traps: smaller tag (tier + what it is)
+	StructureScale = 0.8,     -- structures: smaller tag (tier + what it is)
 	StructureMaxDistance = 90,
 }
 

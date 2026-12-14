@@ -13,7 +13,7 @@
 -- Kinds: "Pct" (+Value*100 %), "Slots", "Coins", "Studs", "Faster" (roll time -Value*100 %).
 -- Effects (solo only; co-op uses the world's CoopPreset, D5):
 --   Luck x(1+total), Money: Cash x(1+total), RollSpeed: reveal time x max(MinMultiplier, 1-total),
---   Storage: +slots, StartingCoins: +Coins per run, TurretDamage: turret/mine damage x(1+total),
+--   Storage: +slots, StartingCoins: +Coins per run, TurretDamage: turret damage x(1+total),
 --   CoreHealth: player max health x(1+total) (id kept for saves), SellValue: bag sell Coins x(1+total),
 --   WalkSpeed: +studs/s walk and sprint, Fortune: mutation chance x(1+total).
 local UpgradeTree = {}
@@ -113,7 +113,7 @@ UpgradeTree.List = {
 			{ Q = -3, R = 5, Value = 2, Cost = 1.6e6 },
 		} },
 	{ Id = "TurretDamage", Name = "Damage", Icon = "Damage", Kind = "Pct", Stat = "turret damage",
-		Description = "Your turrets and mines hit harder",
+		Description = "Your turrets hit harder",
 		Hexes = {
 			{ Q = 0, R = 1, Value = 0.10, Cost = 250 },
 			{ Q = 0, R = 2, Value = 0.10, Cost = 1500 },

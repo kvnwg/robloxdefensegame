@@ -231,6 +231,21 @@ local function styleTitle(label, title)
 	end
 end
 
+-- solo runs show no name over the head (user request 2026-12-14 "when solo playing, remove players username")
+local RunStateObj = game:GetService("ReplicatedStorage"):WaitForChild("RunState")
+local function soloRun()
+	return RunStateObj:GetAttribute("Mode") == "Run"
+		and (tonumber(RunStateObj:GetAttribute("PlayersInRun")) or #Players:GetPlayers()) <= 1
+end
+local function applySoloHide()
+	local hide = soloRun()
+	for _, p in ipairs(Players:GetPlayers()) do
+		local head = p.Character and p.Character:FindFirstChild("Head")
+		local tag = head and head:FindFirstChild("TitleTag")
+		if tag then tag.Enabled = not hide end
+	end
+end
+
 local function refreshTag(player)
 	local char = player.Character
 	local head = char and char:FindFirstChild("Head")
@@ -284,6 +299,7 @@ local function refreshTag(player)
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if hum then hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end
 	end
+	tag.Enabled = not soloRun()
 end
 
 local function checkUnlocks(player, d, quiet)
@@ -523,6 +539,8 @@ function ProgressService:Init()
 	end
 	Players.PlayerAdded:Connect(hookCharacter)
 	for _, p in ipairs(Players:GetPlayers()) do hookCharacter(p) end
+	RunStateObj:GetAttributeChangedSignal("Mode"):Connect(applySoloHide)
+	RunStateObj:GetAttributeChangedSignal("PlayersInRun"):Connect(applySoloHide)
 	Players.PlayerRemoving:Connect(function(p)
 		dirty[p] = nil
 		indexCache[p] = nil

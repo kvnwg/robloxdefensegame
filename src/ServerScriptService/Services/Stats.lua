@@ -1,7 +1,7 @@
 -- Stats: a tiny event hub with no dependencies, so any service can report progress without require
 -- cycles. ProgressService listens and turns the events into daily quest / achievement progress.
 --   Stats.Add(player, key, value?)   value defaults to 1. Keys (see Data.Quests):
---     Kills (by your turrets / mines), BossKills, Rolls, RolledTier (value = Rarities Order of an item roll),
+--     Kills (by your turrets), BossKills, Rolls, RolledTier (value = Rarities Order of an item roll),
 --     Wave (value = wave just passed), TurretsPlaced, StructuresPlaced, Coins (value = Coins earned),
 --     WorldCleared (value = world order), Rebirth.
 --   Stats.On(fn(player, key, value))

@@ -1,6 +1,7 @@
 -- HUD (reference pass). Everything here lives in the HUD ScreenGui (IgnoreGuiInset, so the top row shares
 -- the Roblox top bar):
---   * top-centre: lobby pill buttons (Dice / Index / Shop) in the lobby; in runs the TopStack with the
+--   * top-centre: lobby pill buttons (Dice / Index / Shop) in the lobby. Top-left, just right of Roblox's own
+--     chat / menu buttons (GuiService.TopbarInset, user request 2026-12-14): in runs the TopStack with the
 --     wave card (world, WAVE N + boss tag, your health bar (+ players alive in co-op), enemies, next-wave countdown), the boss bar and
 --     WeatherController's hazard pill
 --   * top-right: dark "Claim" pill (calendar + count badge = DailyClaimable + ProgressClaimable) that opens
@@ -123,11 +124,11 @@ function HUDController:Start()
 
 	---------------------------------------------------------------- TOP-CENTRE: wave stack
 	local stack = UIKit.new("Frame", {
-		Name = "TopStack", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, WC.Y),
+		Name = "TopStack", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 172, 0, WC.Y),
 		Size = UDim2.fromOffset(WC.Width, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
 	}, gui)
 	UIKit.new("UIListLayout", {
-		Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left,
 	}, stack)
 	local stackScale = UIKit.new("UIScale", { Name = "HudScale" }, stack)
 
@@ -711,6 +712,10 @@ function HUDController:Start()
 		pillScale.Scale = math.min(s, (vp.X * 0.5) / pillsW)
 		pills.Position = UDim2.new(0.5, 0, 0, topRowY(P.Height * pillScale.Scale))
 		stackScale.Scale = math.min(s, (vp.X * 0.42) / WC.Width)
+		-- top-left, just right of Roblox's own buttons (chat, menu); falls back to WC.Left without a top bar
+		local tbi = GuiService.TopbarInset
+		local left = (tbi and tbi.Height > 0 and tbi.Min.X > 0) and (tbi.Min.X + (WC.Gap or 8)) or (WC.Left or 172)
+		stack.Position = UDim2.new(0, left, 0, WC.Y)
 		-- bottom-right boosts: above the jump button on touch
 		trayScale.Scale = s
 		local trayBottom = vp.Y - BC.Margin
@@ -745,6 +750,7 @@ function HUDController:Start()
 	end
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layout)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function() task.delay(0.3, layout); showOffer(false) end)
 	layout()
 	task.delay(2, layout) -- TouchGui appears after the character loads

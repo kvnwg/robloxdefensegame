@@ -7,7 +7,7 @@
 --    Rooms snap edge to edge (glowing edges on placed rooms, the active one turns green). Turrets snap
 --    to free compatible room/platform slots within Placement.SlotSnap studs (glowing pads).
 --  * Range ring under the ghost: turret Range, wall/barricade AttractRadius, lantern LightRadius,
---    mine BlastRadius (ItemStats.Compute with the entry's mutation and trait).
+--    (ItemStats.Compute with the entry's mutation and trait).
 --  * Keys come from ReplicatedStorage.Inputs.BuildContext (R / gamepad Y rotate, Q / Backspace /
 --    gamepad B cancel, gamepad R2 place, G / gamepad X grid) and PlayContext.ToggleBuild (B / DPad up).
 --    Left click places on PC. ROTATE / PLACE / CANCEL buttons always show (touch).

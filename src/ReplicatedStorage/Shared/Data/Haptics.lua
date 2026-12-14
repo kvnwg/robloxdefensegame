@@ -14,6 +14,7 @@ Haptics.Effects = {
 	Notify = { Type = "UINotification", Gap = 0.3 },
 	-- placing a turret / structure (PlaceAssemblyController)
 	PlaceTick = { Type = "Custom", Keys = { { 0, 0.35 }, { 22, 0.12 }, { 40, 0 } }, Gap = 0.06 },
+	RollTick = { Type = "Custom", Keys = { { 0, 0.22 }, { 18, 0.06 }, { 30, 0 } }, Gap = 0.035 }, -- each item the roll ticker flicks past
 	PlaceLock = { Type = "Custom", Keys = { { 0, 1 }, { 45, 0.85 }, { 110, 0.35 }, { 200, 0 } }, Gap = 0.1 },
 	PlaceLockSmall = { Type = "Custom", Keys = { { 0, 0.6 }, { 40, 0.4 }, { 120, 0 } }, Gap = 0.08 },
 	BigPull = { Type = "GameplayExplosion", Gap = 0.5 },

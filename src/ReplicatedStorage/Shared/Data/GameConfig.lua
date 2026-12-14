@@ -109,6 +109,10 @@ return {
 	},
 
 	Rebirth = {
+		-- what each rebirth needs (Util.RebirthRules, user request 2026-12-14): rebirth 1 at wave 50, 2 at wave 100
+		-- (World 1 cleared), 3 at World 2 cleared, 4 at World 4, 5 at World 8; every rebirth after that needs a
+		-- fresh clear of RequiredWorldCleared.
+		Steps = { { Wave = 50 }, { World = 1 }, { World = 2 }, { World = 4 }, { World = 8 } },
 		RequiredWorldCleared = 8,
 		LuckPerRebirth = 0.5,
 		CashPerRebirth = 0.5,
@@ -157,7 +161,11 @@ return {
 	Horde = { CountMult = 20, HealthMult = 0.2, DamageMult = 0.2, RewardMult = 0.2, MaxAlive = 300, GroupSize = 4, Spread = 7,
 		-- attack slots: at most this many enemies can hurt one player at a time (the rest of the crowd jostles around);
 		-- an enemy keeps its slot while it keeps hitting within AttackerWindow seconds. Bosses always hit.
-		MaxAttackersPerPlayer = 5, AttackerWindow = 1.6 },
+		MaxAttackersPerPlayer = 5, AttackerWindow = 1.6,
+		-- personal space (user request 2026-12-14 "monsters shouldn't clump together"): every enemy keeps
+		-- Radius x RadiusMult + Padding studs around it; overlapping enemies are pushed apart (bigger ones move less)
+		-- at up to MaxPushSpeed studs/s. Flyers only push flyers. Cell = spatial grid size (studs).
+		Separation = { Enabled = true, RadiusMult = 1.1, Padding = 0.8, Strength = 0.7, MaxPushSpeed = 16, Cell = 8 } },
 
 	Placement = {
 		-- How many turrets / structures a player may have placed at once (user decision 2026-12-13):
@@ -200,13 +208,10 @@ return {
 		GridSnapDefault = true,   -- grid snap on when build mode opens (G / GRID button toggles)
 		SlotSnap = 4,             -- turrets snap to a free room/platform slot within this distance (studs)
 		MaxPlacedPerPlayer = 80,
-		-- trap kinds: their own category, never count toward the structure cap (user request 2026-12-14)
-		TrapKinds = { "Mine" },
 		EnemyAttackRange = 1.5,   -- gap at which enemies hit a structure
 		MendingRegenFraction = 0.01, -- base regen (fraction of max HP/s) for a Regen trait on an item with 0 regen
 		ChainRange = 18,          -- lightning jump distance
 		ChainFalloff = 0.7,       -- damage multiplier per jump
-		MineTriggerFraction = 0.5, -- mine goes off when an enemy is within BlastRadius x this
 	},
 
 	-- Lanterns are support pieces (user question 2026-12-14 "what does it even do"): every turret within a

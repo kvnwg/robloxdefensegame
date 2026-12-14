@@ -71,14 +71,14 @@ local function ignored(p, ignore)
 end
 PlacementRules.Ignored = ignored
 
-function PlacementRules.Overlaps(cf: CFrame, size: Vector3, ignore): boolean
+function PlacementRules.Overlaps(cf: CFrame, size: Vector3, ignore): (boolean, BasePart?)
 	local parts = workspace:GetPartBoundsInBox(cf, size - Vector3.new(0.3, 0.3, 0.3), overlapParams())
 	local placedFolder = workspace:FindFirstChild("Placed")
 	for _, p in ipairs(parts) do
 		if not ignored(p, ignore) then
-			if not (placedFolder and p:IsDescendantOf(placedFolder)) then return true end
+			if not (placedFolder and p:IsDescendantOf(placedFolder)) then return true, p end
 			local m = p.Parent
-			if m and m:IsA("Model") and m.PrimaryPart == p then return true end
+			if m and m:IsA("Model") and m.PrimaryPart == p then return true, p end
 		end
 	end
 	return false
@@ -140,7 +140,10 @@ function PlacementRules.SlotPlacement(item, host, slotName: string, ignore)
 	local skip = { host }
 	if typeof(ignore) == "Instance" then table.insert(skip, ignore)
 	elseif type(ignore) == "table" then for _, i in ipairs(ignore) do table.insert(skip, i) end end
-	if PlacementRules.Overlaps(cf, size, skip) then
+	local blocked, hit = PlacementRules.Overlaps(cf, size, skip)
+	if blocked then
+		local m = hit and hit.Parent
+		if m and m:IsA("Model") and m:GetAttribute("Category") == "Turret" then return nil, "Too close to another turret" end
 		return nil, "A connected structure blocks that slot"
 	end
 	return { CFrame = cf, Size = size, FoundationHeight = 0 }

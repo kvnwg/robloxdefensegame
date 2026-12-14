@@ -714,8 +714,20 @@ local function buildPlatform(item, model)
 	for i = 1, math.floor(h / 1.5) do
 		part(model, "Step", V3(3, 0.4, 0.6), CF(0, y0 + i * 1.5, -Z / 2 - 0.4), darker(L.Main, 0.85), legMat, SOLID)
 	end
-	slot(hb, "Slot_Roof_1", CF(-X / 4, size.Y / 2, 0))
-	slot(hb, "Slot_Roof_2", CF(X / 4, size.Y / 2, 0))
+	-- turret spots on the deck (user request 2026-12-14 "place a turret on any platform"): a grid sized to the
+	-- deck (2x2 up to 16 studs, 3x3 from 19) plus the centre on even grids. A big turret takes the centre and
+	-- blocks the spots it covers (PlacementRules.SlotPlacement checks overlaps), small ones fill the grid.
+	local nx, nz = X >= 19 and 3 or 2, Z >= 19 and 3 or 2
+	local k = 0
+	for ix = 1, nx do
+		for iz = 1, nz do
+			k += 1
+			slot(hb, "Slot_Roof_" .. k, CF((ix - 0.5) * X / nx - X / 2, size.Y / 2, (iz - 0.5) * Z / nz - Z / 2))
+		end
+	end
+	if nx % 2 == 0 or nz % 2 == 0 then
+		slot(hb, "Slot_Roof_" .. (k + 1), CF(0, size.Y / 2, 0))
+	end
 	if t.Order >= 3 then
 		part(model, "AccentStrip", V3(X + 0.3, 0.12, 0.12), CF(0, deckTop - 0.75, -Z / 2 - 0.12), L.Accent, L.AccentMat, SMALL)
 	end
@@ -961,56 +973,6 @@ local function buildBarricade(item, model)
 	if t.Crystals > 0 then crystalRing(model, L, t.Crystals, math.max(X, Z) * 0.35, Y / 2 + 1.5, 0.45) end
 end
 
----------------------------------------------------------------- mines
-
-local function buildMine(item, model)
-	local fp = item.Footprint
-	hitbox(model, fp)
-	local L = look(item)
-	local t = L.Tier
-	local c = item.Color
-	local X, Y = fp.X, fp.Y
-	local y0 = -Y / 2
-	local id = item.Id .. " " .. item.Name
-	if has(id, "Pit") then
-		part(model, "Pit", V3(X - 0.3, 0.1, X - 0.3), CF(0, y0 + 0.05, 0), BLACK, SP)
-		for _, b in ipairs({ { V3(X, 0.3, 0.35), CF(0, y0 + 0.15, X / 2 - 0.18) }, { V3(X, 0.3, 0.35), CF(0, y0 + 0.15, -X / 2 + 0.18) },
-			{ V3(0.35, 0.3, X), CF(X / 2 - 0.18, y0 + 0.15, 0) }, { V3(0.35, 0.3, X), CF(-X / 2 + 0.18, y0 + 0.15, 0) } }) do
-			part(model, "Frame", b[1], b[2], c, MAT.Wood)
-		end
-		for i = 0, 4 do
-			local a = RAD(i * 72)
-			part(model, "Stake", V3(0.22, 0.9, 0.22), CF(math.cos(a) * 0.7, y0 + 0.4, math.sin(a) * 0.7) * ANG(0, RAD(45), 0), Color3.fromRGB(225, 205, 160), MAT.Wood, SMALL)
-		end
-		part(model, "Cover", V3(X * 0.5, 0.08, 0.6), CF(0.4, y0 + 0.3, -0.5) * ANG(0, RAD(30), 0), Color3.fromRGB(110, 160, 70), MAT.Grass, SMALL)
-	else
-		cylY(model, "Plate", X - 0.2, 0.3, CF(0, y0 + 0.15, 0), IRON, MAT.Metal)
-		cylY(model, "PlateTrim", X - 0.5, 0.12, CF(0, y0 + 0.36, 0), L.Trim, L.TrimMat, SMALL)
-		if has(id, "Firecracker") then
-			for i = 0, 4 do
-				local a = RAD(i * 72)
-				local r = i == 0 and 0 or 0.5
-				cylY(model, "Stick", 0.42, 1.1, CF(math.cos(a) * r, y0 + 0.9, math.sin(a) * r), i % 2 == 0 and c or WHITE, SP, SMALL)
-			end
-			part(model, "Fuse", V3(0.08, 0.6, 0.08), CF(0, y0 + 1.7, 0) * ANG(0, 0, RAD(20)), BLACK, SP, SMALL)
-			ball(model, "Spark", 0.25, CF(0.1, y0 + 2.0, 0), Color3.fromRGB(255, 220, 90), MAT.Neon, SMALL)
-		elseif has(id, "Void") then
-			ball(model, "Orb", 1.4, CF(0, y0 + 1.0, 0), lighter(c, 0.2), MAT.Neon, SMALL)
-			cylY(model, "Ring", 2.0, 0.1, CF(0, y0 + 1.0, 0) * ANG(RAD(20), 0, 0), L.Trim, L.TrimMat, SMALL)
-		else
-			cylY(model, "Dome", 1.9, 0.45, CF(0, y0 + 0.55, 0), c, MAT.Metal)
-			ball(model, "Cap", 1.1, CF(0, y0 + 0.75, 0), c, MAT.Metal, SMALL)
-			ball(model, "Button", 0.42, CF(0, y0 + 1.3, 0), t.Order >= 3 and L.Accent or Color3.fromRGB(255, 70, 60), MAT.Neon, SMALL)
-			for i = 0, 3 do
-				local a = RAD(i * 90 + 45)
-				part(model, "Prong", V3(0.22, 0.7, 0.22), CF(math.cos(a) * 1.0, y0 + 0.7, math.sin(a) * 1.0) * ANG(0, -a, RAD(-25)), L.Trim, L.TrimMat, SMALL)
-			end
-		end
-	end
-	if t.Light then glowLight(model.PrimaryPart, L.Accent, 8) end
-	if t.Particles then sparkles(model.PrimaryPart, L, 3 + t.Order * 0.4, 0.3) end
-end
-
 ---------------------------------------------------------------- lanterns
 
 local function addLampLight(lamp, item, color)
@@ -1108,7 +1070,6 @@ function ItemModels.Build(item, mutationId: string?)
 		elseif k == "Platform" then buildPlatform(item, model)
 		elseif k == "Wall" then buildWall(item, model)
 		elseif k == "Barricade" then buildBarricade(item, model)
-		elseif k == "Mine" then buildMine(item, model)
 		elseif k == "Lantern" then buildLantern(item, model)
 		else
 			hitbox(model, item.Footprint)
