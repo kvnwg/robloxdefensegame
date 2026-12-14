@@ -33,7 +33,7 @@ function LobbyController:Start()
 		Register = LobbyController.Register,
 		Alive = function() return alive end,
 	}
-	for _, name in ipairs({ "LobbyDiceShop", "LobbyMuseum", "LobbyPortals" }) do
+	for _, name in ipairs({ "LobbyDiceShop", "LobbyMuseum", "LobbyPortals", "LobbyTrain" }) do
 		task.spawn(function()
 			local ok, err = pcall(function()
 				require(script.Parent:WaitForChild(name)).Setup(ctx)

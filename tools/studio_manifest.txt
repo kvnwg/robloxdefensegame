@@ -85,7 +85,8 @@ ServerStorage/MapTools/ExportScripts.lua 1627 3717203108
 ServerStorage/MapTools/GrasslandsDecor.lua 9144 3524897297
 ServerStorage/MapTools/GrasslandsProps.lua 14595 3158989990
 ServerStorage/MapTools/LobbyBuilder.lua 37660 3478055886
-ServerStorage/MapTools/LobbyCaves.lua 26306 72521526
+ServerStorage/MapTools/LobbyCaves.lua 26408 3118579007
+ServerStorage/MapTools/LobbyPortalScapes.lua 53155 4284923534
 ServerStorage/MapTools/LobbyPremium/Cove.lua 8290 2314190400
 ServerStorage/MapTools/LobbyPremium/Floor.lua 5716 3145886126
 ServerStorage/MapTools/LobbyPremium/Fountain.lua 6961 3368623439
@@ -122,10 +123,11 @@ StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 35425 4279948653
 StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 15069 3113692049
 StarterPlayer/StarterPlayerScripts/Controllers/LeaderboardController.lua 5383 2333453253
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyCard.lua 6196 3866805806
-StarterPlayer/StarterPlayerScripts/Controllers/LobbyController.lua 2678 288319899
+StarterPlayer/StarterPlayerScripts/Controllers/LobbyController.lua 2692 511077921
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyDiceShop.lua 7797 1086822417
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyMuseum.lua 7719 1254337972
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyPortals.lua 17532 3746666023
+StarterPlayer/StarterPlayerScripts/Controllers/LobbyTrain.lua 1517 804381334
 StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 4789 3639610807
 StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 8720 1517022934
 StarterPlayer/StarterPlayerScripts/Controllers/OddsController.lua 6390 341882272

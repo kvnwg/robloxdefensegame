@@ -353,7 +353,7 @@ local function buildCave(root, c)
 		local deco = Instance.new("Folder", model)
 		deco.Name = "Temple"
 		local H = c.B + 10
-		local colU = c.A + 10
+		local colU = c.A + 6 -- kept narrow: the side world portals must stay visible from the plaza
 		local marble = { hex("f1ece2"), hex("e7e0d2") }
 		for _, sgn in ipairs({ -1, 1 }) do
 			local u = sgn * colU
@@ -366,14 +366,14 @@ local function buildCave(root, c)
 				Shape = Enum.PartType.Cylinder, Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
 			part(deco, { Name = "Capital", CFrame = at(u, H - 1.3, 4), Size = Vector3.new(8, 2.6, 8), Material = Enum.Material.Marble, Color = marble[1] })
 			-- red banner with a gold edge, hanging beside the arch
-			local bu = sgn * (colU + 9)
-			part(deco, { Name = "Banner", CFrame = at(bu, H - 13, 3.2), Size = Vector3.new(6, 22, 0.3), Material = Enum.Material.Fabric, Color = hex("8c1c24") })
-			part(deco, { Name = "BannerTrim", CFrame = at(bu, H - 24.3, 3.25), Size = Vector3.new(6.2, 0.7, 0.35), Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
-			part(deco, { Name = "BannerRod", CFrame = at(bu, H - 1.6, 3.3) * CFrame.Angles(0, 0, 0), Size = Vector3.new(7.4, 0.5, 0.5), Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
-			part(deco, { Name = "BannerEmblem", CFrame = at(bu, H - 11, 3.0) * CFrame.Angles(0, 0, math.rad(45)), Size = Vector3.new(2.6, 2.6, 0.2),
+			local bu = sgn * colU -- banners hang on the column fronts
+			part(deco, { Name = "Banner", CFrame = at(bu, H - 13, 7.0), Size = Vector3.new(6, 22, 0.3), Material = Enum.Material.Fabric, Color = hex("8c1c24") })
+			part(deco, { Name = "BannerTrim", CFrame = at(bu, H - 24.3, 7.1), Size = Vector3.new(6.2, 0.7, 0.35), Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
+			part(deco, { Name = "BannerRod", CFrame = at(bu, H - 1.6, 7.2) * CFrame.Angles(0, 0, 0), Size = Vector3.new(7.4, 0.5, 0.5), Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
+			part(deco, { Name = "BannerEmblem", CFrame = at(bu, H - 11, 7.25) * CFrame.Angles(0, 0, math.rad(45)), Size = Vector3.new(2.6, 2.6, 0.2),
 				Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
 		end
-		local W = 2 * (colU + 15)
+		local W = 2 * (colU + 5)
 		part(deco, { Name = "Entablature", CFrame = at(0, H + 4, 4), Size = Vector3.new(W, 8, 9), Material = Enum.Material.Marble, Color = marble[1] })
 		part(deco, { Name = "Architrave", CFrame = at(0, H + 0.4, 8.6), Size = Vector3.new(W - 2, 0.8, 0.4), Material = Enum.Material.Foil, Color = GOLD, CastShadow = false })
 		part(deco, { Name = "Cornice", CFrame = at(0, H + 8.6, 4.5), Size = Vector3.new(W + 3, 1.2, 10), Material = Enum.Material.Marble, Color = marble[2] })
@@ -506,7 +506,7 @@ local function buildCave(root, c)
 			local sgn = i % 2 == 0 and 1 or -1
 			local d = rng:NextNumber(3.5, 5.5)
 			part(face, {
-				Name = "FootDie", CFrame = at(sgn * rng:NextNumber(c.A + 2, c.A + 9), d / 2 - 0.3, rng:NextNumber(3, 8))
+				Name = "FootDie", CFrame = at(sgn * rng:NextNumber(c.A - 8, c.A - 2), d / 2 - 0.3, rng:NextNumber(-4, 1))
 					* CFrame.Angles(math.rad(rng:NextNumber(0, 40)), math.rad(rng:NextNumber(0, 90)), 0),
 				Size = Vector3.new(d, d, d), Material = Enum.Material.SmoothPlastic, Color = i % 3 == 0 and hex("d8343b") or hex("f4f1ea"),
 			})
