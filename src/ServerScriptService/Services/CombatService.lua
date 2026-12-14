@@ -104,6 +104,31 @@ end
 
 -- Enemy target provider: players within AggroRadius (kept until LeashRadius).
 local function flatDist(a, b) return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude end
+
+-- Attack slots (GameConfig.Horde): only MaxAttackersPerPlayer enemies at a time can hurt a player, so a horde
+-- surrounding you doesn't multiply its damage by the crowd size. attackers[player][state] = last hit time.
+local HORDE = GameConfig.Horde or {}
+local attackers = {}
+local function takeSlot(player, state)
+	local max = HORDE.MaxAttackersPerPlayer
+	if not max or not state or (state.Data and state.Data.IsBoss) then return true end
+	local now, win = os.clock(), HORDE.AttackerWindow or 1.6
+	local list = attackers[player]
+	if not list then
+		list = setmetatable({}, { __mode = "k" })
+		attackers[player] = list
+	end
+	local n = 0
+	for st, t in pairs(list) do
+		if now - t > win or not (st.Model and st.Model.Parent) then list[st] = nil else n += 1 end
+	end
+	if list[state] or n < max then
+		list[state] = now
+		return true
+	end
+	return false
+end
+Players.PlayerRemoving:Connect(function(p) attackers[p] = nil end)
 local provider = {
 	Find = function(state)
 		local best, bestD = nil, C.AggroRadius
@@ -126,7 +151,7 @@ local provider = {
 	end,
 	Damage = function(player, amount, state)
 		local hum = humanoidOf(player)
-		if hum then
+		if hum and takeSlot(player, state) then
 			lastHit[player] = os.clock()
 			local reduction = 0
 			pcall(function()

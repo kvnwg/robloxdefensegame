@@ -49,15 +49,15 @@ end
 -- Button text/colour for an entry: BUY / OWNED / TEST / Coming soon.
 function ShopPanel.ButtonState(kind, key, entry)
 	if kind == "Pass" and player:GetAttribute("Pass_" .. key) then
-		return "OWNED", UIKit.T.Color.Raised, false
+		return "OWNED", UIKit.T.Color.Neutral, false
 	end
 	if entry.Id and entry.Id ~= 0 then
 		return "BUY " .. (entry.PriceLabel or ""), UIKit.T.Color.Gold, true
 	end
 	if isStudio() then
-		return "TEST", UIKit.T.Color.Raised, true
+		return "TEST", UIKit.T.Color.Blue, true
 	end
-	return "Coming soon", UIKit.T.Color.Raised, false
+	return "Coming soon", UIKit.T.Color.Neutral, false
 end
 
 function ShopPanel.Build(gui)

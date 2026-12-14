@@ -110,7 +110,7 @@ function BoostsPanel.Build(gui)
 			local left = tonumber(player:GetAttribute("Boost_" .. id)) or 0
 			r.Count.Text = "x" .. n
 			r.Count.TextColor3 = n > 0 and Color3.new(1, 1, 1) or Color3.fromRGB(130, 134, 145)
-			r.Use.BackgroundColor3 = n > 0 and UIKit.T.Color.Green or UIKit.T.Color.Raised
+			r.Use.BackgroundColor3 = n > 0 and UIKit.T.Color.Green or UIKit.T.Color.Neutral
 			r.Use.TextColor3 = n > 0 and Color3.new(1, 1, 1) or Color3.fromRGB(150, 154, 165)
 			local active = left > 0
 			r.Bar.Visible = active

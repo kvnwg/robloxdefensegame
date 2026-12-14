@@ -66,7 +66,13 @@ function LuckService:PlaceLimits(player)
 		local data = DataService:GetData(player)
 		rebirths = data and data.Rebirths or 0
 	end
-	return L.BaseTurrets + L.TurretsPerRebirth * rebirths, L.BaseStructures + math.floor(rebirths / L.StructureRebirthStep)
+	-- Run Shop Extra Turret / Extra Wall (Coins, this run only; shared levels in co-op)
+	local extraT, extraS = 0, 0
+	local okR, RunUpgradeService = pcall(require, script.Parent.RunUpgradeService)
+	if okR then
+		extraT, extraS = RunUpgradeService:Level("TurretSlot"), RunUpgradeService:Level("WallSlot")
+	end
+	return L.BaseTurrets + L.TurretsPerRebirth * rebirths + extraT, L.BaseStructures + math.floor(rebirths / L.StructureRebirthStep) + extraS
 end
 
 -- Product of one boost field (GameConfig.Potions: LuckMult, CashMult, RevealMult, MutationMult) over the

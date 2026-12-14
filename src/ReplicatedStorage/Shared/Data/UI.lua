@@ -131,7 +131,7 @@ UI.Tips = {
 	"Luck divides the odds: with x100 Luck, a 1 in 1K item is about 1 in 10.",
 	"Luck multipliers chain! x2 then x3 means x6 Luck on your next roll.",
 	"Keep chaining multipliers before you land an item to hit really rare pulls.",
-	"You can place only one turret of each type. Replace old ones with rarer rolls.",
+	"Place up to 3 turrets (more with rebirths or the Run Shop). Swap old ones for rarer rolls.",
 	"Walls and hay bales pull enemies away from you. Use them to buy time.",
 	"Mount turrets on fortress room roofs and walls for extra coverage.",
 	"Every 10th wave is a boss. Afterwards you pick 1 of 3 augments.",
@@ -140,7 +140,8 @@ UI.Tips = {
 	"Each world has its own weather. Shelter in fortress rooms when storms hit.",
 	"Better dice multiply your Luck permanently. Buy them with Cash in the Dice Shop.",
 	"Mutations multiply stats: Golden x2, Rainbow x3, Shadow x5, Void x10.",
-	"Rolls are free: sell unwanted items for Coins and spend them on run upgrades.",
+	"Coins are for this run: spend them in the Run Shop on turret power, health and extra turrets.",
+	"Cash is yours forever: every monster pays some and bosses pay a bounty. Spend it on Dice and Upgrades.",
 	"Auto Roll is free: tap AUTO by the roll bar to pause or resume it.",
 }
 
@@ -176,16 +177,16 @@ UI.PhotoMode = {
 -- live 3D item tiles that sway and bob, mutation tabs on the left, filter buttons on the right.
 UI.Index = {
 	PanelWidth = 520, PanelHeight = 410, -- px before fit scaling
-	HeaderHeight = 48,
+	HeaderHeight = 54,
 	Columns = 4,
 	TileGap = 8,
 	Padding = 10,
 	SectionHeaderHeight = 26,
 	TileBorder = 3, -- rarity border thickness (px)
-	TileColor = Color3.fromHex("252935"),
-	PanelColor = Color3.fromHex("1B1E27"),
-	HeaderColor = Color3.fromHex("1B1E27"),
-	CloseColor = Color3.fromHex("252935"),
+	TileColor = Color3.fromHex("1C1C21"),
+	PanelColor = Color3.fromHex("2B2B30"),
+	HeaderColor = Color3.fromHex("2E80F0"), -- drawn by PanelKit.header (Theme.Headers.Index)
+	CloseColor = Color3.fromHex("E3242B"),
 	SideGap = 10, -- between the panel and the tab / filter columns
 	TabWidth = 112, TabHeight = 40, TabGap = 8,
 	NoneTabColor = Color3.fromHex("B4ADA2"),
@@ -200,7 +201,7 @@ UI.Index = {
 	BreatheFraction = 0.03, BreatheSpeed = 0.9, -- slow zoom in/out
 	Fov = 35, FitPadding = 0.9, -- camera distance factor on the sphere fit (lower = bigger model)
 	BuildsPerFrame = 2, -- lazy model builds per frame as tiles scroll into view
-	SilhouetteColor = Color3.fromHex("12151C"),
+	SilhouetteColor = Color3.fromHex("141417"),
 	Ambient = Color3.fromRGB(150, 150, 165),
 	LightDirection = Vector3.new(-1, -1.6, -0.8),
 	MutationTint = 0.28, -- tile background lerp toward the mutation color
@@ -229,6 +230,7 @@ UI.Hud = {
 		-- band on the top half, a big icon breaking out of the top edge; Shop is an animated rainbow.
 		Colors = { -- top / bottom gradient per tile (picked so each tile's icon pops)
 			Shop = "Rainbow",
+			RunShop = { rgb(255, 214, 70), rgb(226, 138, 12) },
 			Rebirth = { rgb(255, 92, 102), rgb(200, 24, 52) },
 			Index = { rgb(92, 178, 255), rgb(30, 92, 225) },
 			Dice = { rgb(190, 120, 255), rgb(110, 46, 220) },
@@ -314,10 +316,79 @@ UI.Daily = {
 
 -- Settings panel (SettingsPanel)
 UI.Settings = {
-	Width = 440, Height = 380, HeaderHeight = 46, RowHeight = 54, RowGap = 6,
-	HeaderColor = Color3.fromHex("1B1E27"), PanelColor = Color3.fromHex("1B1E27"), RowColor = Color3.fromHex("252935"),
-	OnColor = Color3.fromHex("58CC6A"), OffColor = Color3.fromHex("343947"), SliderColor = Color3.fromHex("FFC53D"),
+	Width = 440, Height = 390, HeaderHeight = 54, RowHeight = 54, RowGap = 6,
+	-- UI theme: grey header (PanelKit.header), charcoal body, near-black rows, green ON / red OFF pills (reference)
+	HeaderColor = Color3.fromHex("787A86"), PanelColor = Color3.fromHex("2B2B30"), RowColor = Color3.fromHex("1C1C21"),
+	OnColor = Color3.fromHex("3FD154"), OffColor = Color3.fromHex("EE3A3F"), SliderColor = Color3.fromHex("FFC21A"),
 	ToggleWidth = 112, ToggleHeight = 40, SlideSeconds = 0.15,
+}
+
+-- Tag over every placed turret (TurretTagController, user request 2026-12-14: "when turrets are put down, the rarity
+-- and dps should be shown above it"): tier name in its rarity colours, DPS (damage x shots per second, with the
+-- item's mutation and trait), and the turret's health bar while it is damaged. Pops in when the placement assembly
+-- locks. Sizes in pixels plus a little in studs, so near tags are a bit bigger than far ones.
+-- Turret hotbar above the roll bar (TurretHotbarController): EQUIP BEST fills it, drag a card onto the map.
+UI.Hotbar = {
+	CardWidth = 74, CardHeight = 88, Gap = 8, Lift = 10,  -- px above the Coins/Luck chips
+	MinSlots = 3, MaxSlots = 6,                            -- one slot per turret you may place (TurretLimit)
+	DragStartPixels = 10,                                  -- pointer travel before a press becomes a drag
+	ChipLift = 78,                                         -- the floating card sits this far above a finger
+}
+
+UI.TurretTag = {
+	Enabled = true,
+	MaxDistance = 140,        -- studs from the camera
+	Width = 132, Height = 48, -- pixels
+	StudsW = 1.2, StudsH = 0.4, -- extra size per stud of billboard scale
+	Lift = 1.3,               -- studs above the top of the model
+	TierSize = 14, DpsSize = 20, UnitSize = 12,
+	UnitColor = Color3.fromHex("C9D1E2"),
+	Stroke = Color3.fromHex("14121C"),
+	Health = { Width = 78, Height = 7 },
+	PopSeconds = 0.32,
+	Interval = 0.25,          -- seconds between range checks
+	StructureScale = 0.8,     -- structures and traps: smaller tag (tier + what it is)
+	StructureMaxDistance = 90,
+}
+
+-- One window look for every menu (UI theme pass, user request 2026-12-14: "a consistent and nice looking theme"
+-- from the reference recording's menus; plan in docs/design-review/ui-theme/PLAN.md). Built by PanelKit.header /
+-- UIKit.panel / UIKit.button / PanelKit.row / PanelKit.tabStyle:
+--  * window: charcoal body inside a thick near-black outline, soft drop shadow;
+--  * header: a full-width bar in the colour of the tile that opens the window (lighter at the top), a faint checker,
+--    a dark lip, a big glossy icon breaking out of its left end, a white title with a stroke in the header's dark
+--    shade and a red square X;
+--  * rows / cards: near-black with a faint checker and a dark outline; buttons: glossy colour blocks with a darker
+--    lip, white labels with a stroke in the button's dark shade; tabs: dark pills, the active one in the header colour.
+UI.Theme = {
+	Window = { Color = rgb(43, 43, 48), Outline = rgb(12, 12, 14), OutlineThickness = 3, Radius = 12,
+		ShadowOffset = 8, ShadowTransparency = 0.45 },
+	Header = { Height = 56, Checker = 0.86, CheckerCell = 13, Lip = 4, IconSize = 66, IconLeft = 6, IconLift = -4,
+		TitleMax = 26, TitleStroke = 2.5, DeepShade = 0.58, TopLight = 0.28 },
+	Close = { Color = rgb(227, 36, 43), Stroke = rgb(94, 8, 12), Inset = 6, TextSize = 28 },
+	Row = { Color = rgb(28, 28, 33), Outline = rgb(14, 14, 17), Checker = 0.95, Radius = 10 },
+	Tab = { Idle = rgb(58, 58, 66), IdleText = rgb(200, 200, 210) },
+	Button = { Gloss = 0.86, Lip = 0.16, LipShade = 0.6, TextStroke = 2 },
+	-- header colour per window (base colour; the top is lightened by TopLight). Keys are PanelKit titles or ids.
+	Headers = {
+		Shop = rgb(46, 190, 80), Rebirth = rgb(228, 52, 74), Index = rgb(46, 128, 240), Dice = rgb(140, 72, 236),
+		Upgrades = rgb(58, 176, 74), Quests = rgb(22, 170, 190), Spin = rgb(244, 124, 32), Boosts = rgb(226, 70, 152),
+		Daily = rgb(227, 36, 43), Settings = rgb(120, 122, 134), Play = rgb(240, 168, 24), Bag = rgb(184, 112, 48),
+		Odds = rgb(36, 150, 214), Build = rgb(58, 130, 220), BaseShop = rgb(170, 104, 50), Turret = rgb(84, 92, 110),
+		Augments = rgb(150, 70, 230), Revive = rgb(228, 52, 74), RunShop = rgb(236, 160, 20), Default = rgb(90, 96, 112),
+	},
+}
+
+-- Lucky Spin wheel (UI theme pass 2026-12-14): saturated wedges in turn, a prize icon + amount per wedge,
+-- a dark rim with blinking bulbs, a gold hub and a red pointer.
+UI.Spin = {
+	Wedges = { rgb(236, 64, 72), rgb(255, 150, 40), rgb(255, 204, 40), rgb(70, 200, 90), rgb(38, 196, 200), rgb(60, 130, 240), rgb(150, 90, 245), rgb(236, 90, 190) },
+	Step = 1.5,                  -- degrees per fill spoke (wedges are drawn from thin spokes)
+	Rim = rgb(36, 26, 30), RimGold = rgb(255, 196, 40), RimWidth = 0.075,
+	Bulbs = 16, BulbOn = rgb(255, 246, 200), BulbOff = rgb(255, 170, 40), BlinkSeconds = 0.45,
+	Divider = rgb(255, 255, 255), DividerTransparency = 0.35,
+	IconRadius = 0.235, IconSize = 0.165, AmountRadius = 0.395,  -- icons mid-wedge, amounts along the rim (wide there)
+	Hub = rgb(255, 196, 40), Pointer = rgb(236, 50, 58),
 }
 
 return UI

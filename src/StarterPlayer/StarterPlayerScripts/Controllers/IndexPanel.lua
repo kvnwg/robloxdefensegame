@@ -170,46 +170,22 @@ function IndexPanel.Build(gui)
 	local panel = UIKit.new("Frame", {
 		Name = "Panel", BackgroundColor3 = CFG.PanelColor, Size = UDim2.fromOffset(PW, PH), Active = true, ZIndex = 2,
 	}, body)
-	UIKit.corner(panel, UIKit.T.Radius.L)
-	UIKit.stroke(panel, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
-	UIKit.shadow(panel, 6, 14)
+	local TW = require(game:GetService("ReplicatedStorage").Shared.Data.UI).Theme.Window
+	UIKit.corner(panel, TW.Radius)
+	UIKit.stroke(panel, TW.OutlineThickness, TW.Outline)
+	UIKit.shadow(panel, TW.ShadowOffset, TW.Radius + 2)
 
-	-- blue header bar
-	local header = UIKit.new("Frame", {
-		Name = "Header", BackgroundColor3 = CFG.HeaderColor, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, HH), ZIndex = 3,
-	}, panel)
-	header.BackgroundTransparency = 1
-	UIKit.new("Frame", {
-		Name = "Divider", BackgroundColor3 = UIKit.T.Color.Line, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, PAD, 1, 0), Size = UDim2.new(1, -PAD * 2, 0, 1), ZIndex = 3,
-	}, header)
-	local well = UIKit.new("Frame", {
-		Name = "IconWell", BackgroundColor3 = UIKit.T.Color.Raised, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, PAD, 0.5, 0), Size = UDim2.fromOffset(HH - 14, HH - 14), ZIndex = 4,
-	}, header)
-	UIKit.corner(well, UIKit.T.Radius.S)
-	UIKit.icon(well, "Index", {
-		Name = "BookIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.78, 0.78), ZIndex = 5,
-	})
-	UIKit.label(header, {
-		Name = "Title", Text = "INDEX", Position = UDim2.fromOffset(PAD + HH - 14 + 10, 12), Size = UDim2.new(0, 120, 1, -24),
-		TextXAlignment = Enum.TextXAlignment.Left, Max = 22, NoStroke = true, ZIndex = 4,
-	})
+	-- blue header bar (UI theme: PanelKit.header), progress count on the right before the X
+	local header, _, closeBtn = require(script.Parent.PanelKit).header(panel, { Title = "INDEX", Icon = "Index", Color = "Index", Height = HH, ZIndex = 3 })
 	local progressLabel = UIKit.label(header, {
 		Name = "Progress", Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(HH + 8), 0, 14),
-		Size = UDim2.new(1, -(HH + 140 + HH + 8), 1, -28), TextXAlignment = Enum.TextXAlignment.Right,
-		TextColor3 = UIKit.T.Color.TextDim, Max = 16, NoStroke = true, ZIndex = 4,
+		Size = UDim2.new(1, -(HH + 160 + HH + 8), 1, -28), TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = Color3.new(1, 1, 1), Max = 18, ZIndex = 7,
 	})
-	local closeBtn = UIKit.new("TextButton", {
-		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0),
-		Size = UDim2.fromOffset(UIKit.T.Touch, UIKit.T.Touch), BackgroundColor3 = UIKit.T.Color.Raised, BackgroundTransparency = 1,
-		FontFace = UIKit.Fonts.Display, TextSize = 20, TextColor3 = UIKit.T.Color.TextDim, AutoButtonColor = false, ZIndex = 5,
-	}, header)
-	UIKit.corner(closeBtn, UIKit.T.Radius.M)
-	closeBtn.MouseEnter:Connect(function() closeBtn.BackgroundTransparency = 0; closeBtn.TextColor3 = UIKit.T.Color.Red end)
-	closeBtn.MouseLeave:Connect(function() closeBtn.BackgroundTransparency = 1; closeBtn.TextColor3 = UIKit.T.Color.TextDim end)
-	UIKit.pressFx(closeBtn)
+	do
+		local st = progressLabel:FindFirstChild("TextStroke")
+		if st then st.Color = header:GetAttribute("ThemeColor"):Lerp(Color3.new(0, 0, 0), 0.58); st.Thickness = 2 end
+	end
 
 	-- scrolling grid
 	local scroll = UIKit.new("ScrollingFrame", {
@@ -224,7 +200,7 @@ function IndexPanel.Build(gui)
 
 	---------------------------------------------------------------- tooltip card
 	local tip = UIKit.new("Frame", {
-		Name = "Tooltip", BackgroundColor3 = Color3.fromRGB(16, 17, 28), Size = UDim2.fromOffset(CFG.TooltipWidth, 0),
+		Name = "Tooltip", BackgroundColor3 = Color3.fromRGB(28, 28, 33), Size = UDim2.fromOffset(CFG.TooltipWidth, 0),
 		AutomaticSize = Enum.AutomaticSize.Y, Visible = false, ZIndex = 20, Active = false,
 	}, body)
 	UIKit.corner(tip, 10)
@@ -316,6 +292,13 @@ function IndexPanel.Build(gui)
 			Name = "Odds", Text = "", Position = UDim2.new(0, 6, 1, -22), Size = UDim2.new(1, -10, 0, 18),
 			TextXAlignment = Enum.TextXAlignment.Left, Max = 16, ZIndex = 7,
 		})
+		-- the item's tier is always shown (user request 2026-12-14: "wherever an item is, always have its rarity shown")
+		local tr = UIKit.rarity(item.Rarity)
+		local tierTag = UIKit.label(btn, {
+			Name = "Tier", Text = string.upper((tr and (tr.Name or tr.Id)) or tostring(item.Rarity)), Position = UDim2.new(0, 6, 0, 4),
+			Size = UDim2.new(1, -10, 0, 14), TextXAlignment = Enum.TextXAlignment.Left, Max = 12, ZIndex = 7,
+		})
+		RarityText.Apply(tierTag, item.Rarity)
 		local tile = {
 			Item = item, Button = btn, Viewport = vp, Camera = cam, Scale = sc, Odds = odds, Unknown = q,
 			Phase = math.random() * math.pi * 2, Count = 0, NeedsModel = true,
@@ -466,7 +449,7 @@ function IndexPanel.Build(gui)
 			TextXAlignment = Enum.TextXAlignment.Left, Max = 20, ZIndex = 5,
 		})
 		local back = UIKit.new("Frame", {
-			BackgroundColor3 = Color3.fromRGB(14, 15, 24), Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -150, 0, 16), ZIndex = 5,
+			BackgroundColor3 = Color3.fromRGB(20, 20, 23), Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -150, 0, 16), ZIndex = 5,
 		}, row)
 		UIKit.corner(back, 8)
 		local frac = total > 0 and found / total or 0

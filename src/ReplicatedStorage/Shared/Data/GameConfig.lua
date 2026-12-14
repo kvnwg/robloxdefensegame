@@ -52,8 +52,17 @@ return {
 	},
 
 	-- Cash payout = floor(PerWave * waves * WorldMultiplier ^ (world - 1)), for waves since the last payout.
+	-- Cash comes from kills, by monster (user request 2026-12-14): Enemies.<e>.CashReward, else CoinReward x PerCoin,
+	-- x KillGrowthPerWave^(wave-1) x WorldMultiplier^(world-1) x the player's Cash multiplier (ProgressionService).
+	-- PerWave pays at checkpoints and the end of a run for the waves since the last payout (0 = off: kills only).
+	-- D12 Coins vs Cash: Cash is account money (kept forever, spent on Dice and the upgrade tree). Bosses pay
+	-- BossBounty x their kill Cash; clearing a world pays ClearBonusFrac x the Cash the run's kills paid.
 	Cash = {
-		PerWave = 25,
+		PerCoin = 0.4,
+		BossBounty = 3,
+		ClearBonusFrac = 0.5,
+		KillGrowthPerWave = 1.03,
+		PerWave = 0,
 		WorldMultiplier = 4,
 	},
 
@@ -72,10 +81,12 @@ return {
 		-- extra pause after a rare pull (odds for the player, GameConfig.Reveal.GlowAt / CutsceneAt) so its
 		-- full reveal plays before the next auto roll; those pulls also get the full build-up on the client
 		RarePauseSeconds = { Glow = 1.6, Cutscene = 5.2 },
-		FullWarnSeconds = 10, -- how often "Bag full: Auto Roll paused" is shown while the bag is full
+		FullWarnSeconds = 10, -- how often "Bag full: your weakest items are sold automatically" is shown (RollService:AutoSellOverflow)
 	},
 
-	-- Coins (per run). Kill reward = enemy CoinReward x KillGrowth^(wave-1); wave clear bonus likewise.
+	-- Coins (D12): run money, from every kill, wave clears and selling; spent in the RUN SHOP (Data.RunUpgrades)
+	-- on power for this run; gone when the run ends (solo checkpoints keep them).
+	-- Kill reward = enemy CoinReward x KillGrowth^(wave-1); wave clear bonus likewise.
 	Coins = {
 		KillGrowthPerWave = 1.04,
 		WaveClearBonus = 30,
@@ -133,6 +144,14 @@ return {
 
 	-- Placing turrets and structures (Phase 4)
 	EnemyHealthMult = 10, -- every enemy's health x this (user request 2026-12-13: "mobs 10 times stronger")
+	EnemyDamageMult = 3, -- every enemy's damage (to players and to placed things) x this (user request 2026-12-14: "triple")
+	-- Hordes (user request 2026-12-14: "20x the amount of mobs, make them 5x weaker"): every wave spawns CountMult times
+	-- the normal number of mobs in the same time, each with HealthMult / DamageMult and RewardMult Coins and Cash.
+	-- Bosses are unchanged. At most MaxAlive enemies at once (spawning waits); Spread = random start offset (studs).
+	Horde = { CountMult = 20, HealthMult = 0.2, DamageMult = 0.2, RewardMult = 0.2, MaxAlive = 300, GroupSize = 4, Spread = 7,
+		-- attack slots: at most this many enemies can hurt one player at a time (the rest of the crowd jostles around);
+		-- an enemy keeps its slot while it keeps hitting within AttackerWindow seconds. Bosses always hit.
+		MaxAttackersPerPlayer = 5, AttackerWindow = 1.6 },
 
 	Placement = {
 		-- How many turrets / structures a player may have placed at once (user decision 2026-12-13):
@@ -158,11 +177,25 @@ return {
 			MaxStackHeight = 40,  -- stacking: a stack's top may be at most this many studs above the ground
 			MarkerRadius = 90,    -- build mode shows connectable sides within this distance
 		},
+		-- ways between rooms that touch (user request 2026-12-14): doorways through shared walls, a hatch and ladder
+		-- between stacked rooms (PlacementService refreshPassages)
+		Passages = {
+			Enabled = true,
+			Width = 4, Height = 6,     -- doorway through two side-by-side rooms' shared walls (studs)
+			MinShared = 6,             -- the rooms must share at least this much wall
+			Touch = 0.6,               -- rooms this close count as touching
+			SameFloor = 0.75,          -- floor heights within this are the same floor
+			Hatch = 4,                 -- square hatch through the lower roof and the upper floor
+			LadderLift = 2.6,          -- the ladder sticks out this far above the upper floor
+			LadderColor = Color3.fromRGB(122, 84, 52), RungColor = Color3.fromRGB(150, 108, 70),
+		},
 		RotateStep = 45,          -- degrees per rotate press (rooms use 90)
 		GridSize = 2,             -- build mode snaps ground spots to this grid (studs)
 		GridSnapDefault = true,   -- grid snap on when build mode opens (G / GRID button toggles)
 		SlotSnap = 4,             -- turrets snap to a free room/platform slot within this distance (studs)
 		MaxPlacedPerPlayer = 80,
+		-- trap kinds: their own category, never count toward the structure cap (user request 2026-12-14)
+		TrapKinds = { "Mine" },
 		EnemyAttackRange = 1.5,   -- gap at which enemies hit a structure
 		MendingRegenFraction = 0.01, -- base regen (fraction of max HP/s) for a Regen trait on an item with 0 regen
 		ChainRange = 18,          -- lightning jump distance
@@ -195,6 +228,10 @@ return {
 		DirectRadius = 25,        -- within this (and line of sight) walk straight at the player
 		MaxRepathsPerFrame = 3,   -- hunt re-evaluations per frame (CPU cap)
 		MaxPathsInFlight = 6,     -- path requests running at once
+		-- enemies start this far from the map centre along each gate route, out of a glowing rift (user request
+		-- 2026-12-14: spawn closer, not at the map edges; the gates stand at 480). nil = at the gates.
+		SpawnDistance = 240,
+		Rift = { Radius = 6, Shards = 11, Rocks = 7, MoteRate = 12, BurstCount = 14, LightRange = 18, LightBrightness = 2 },
 	},
 
 	-- Lobby and parties (Phase 8)

@@ -73,6 +73,37 @@ function ProgressionService:AddCash(player, amount: number)
 	player:SetAttribute("Cash", d.Cash)
 end
 
+-- Cash from kills (user request 2026-12-14: "cash should be paid out depending on the monster"). Each kill pays every
+-- player in the run the monster's Cash: Enemies.<e>.CashReward, or its CoinReward x Cash.PerCoin, growing with the wave
+-- (Cash.KillGrowthPerWave) and the world (Cash.WorldMultiplier), times the player's Cash multiplier (Money upgrades,
+-- rebirths, 2x Cash pass, Cash potion; co-op: preset Money only). Fractions carry over to the next kill.
+local cashFrac, runCash, cashDirty = {}, {}, {}
+
+function ProgressionService:KillCashBase(enemy, wave: number): number
+	local c = GameConfig.Cash
+	local world = Worlds.List[RunState:GetAttribute("WorldOrder") or 1] or Worlds.List[1]
+	local base = enemy.CashReward or (enemy.CoinReward or 0) * (c.PerCoin or 0)
+	return base * (c.KillGrowthPerWave or 1) ^ (math.max(1, wave) - 1) * c.WorldMultiplier ^ (world.Order - 1)
+		* require(RS.Shared.Util.WaveMath).RewardMult(enemy) -- hordes: each mob is worth less
+end
+
+function ProgressionService:GiveCash(player, amount: number)
+	if amount <= 0 then return end
+	cashFrac[player] = (cashFrac[player] or 0) + amount
+	local whole = math.floor(cashFrac[player])
+	if whole >= 1 then
+		cashFrac[player] -= whole
+		self:AddCash(player, whole)
+		runCash[player] = (runCash[player] or 0) + whole
+		cashDirty[player] = true
+	end
+end
+
+-- Cash this player earned from kills in the current run (world clear ceremony)
+function ProgressionService:RunCash(player): number
+	return runCash[player] or 0
+end
+
 -- Pays every player for the waves since the last payout. Returns { [player] = amount }.
 function ProgressionService:PayOut(uptoWave: number, reason: string)
 	local paid = {}
@@ -262,6 +293,7 @@ function ProgressionService:SaveCheckpoint(player, wave: number)
 		Wave = wave, Coins = math.floor(st.Coins), Inventory = inv,
 		Placed = PlacementService:Serialize(player),
 		Augments = AugmentService:Serialize(player),
+		RunUpgrades = require(script.Parent.RunUpgradeService):Serialize(),
 		SavedAt = os.time(),
 	}
 	DataService:SaveNow(player)
@@ -284,6 +316,7 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 		-- items that no longer exist (e.g. weapons in old checkpoints) are skipped; an old cp.Weapons field is ignored
 		if type(e) == "table" and ItemCatalog.Get(e.ItemId) then RunPlayerService:AddItem(player, table.clone(e)) end
 	end
+	require(script.Parent.RunUpgradeService):Restore(cp.RunUpgrades) -- before Placed: Extra Turret/Wall raise the caps
 	PlacementService:Restore(player, cp.Placed or {})
 	AugmentService:Restore(player, cp.Augments or {})
 	RunPlayerService:Sync(player)
@@ -294,6 +327,7 @@ end
 -- Run hooks (called by RunManager) ----------------------------------------------------------
 function ProgressionService:RunStarted(fromWave: number)
 	lastPaidWave = fromWave or 0
+	table.clear(runCash)
 	for _, p in ipairs(Players:GetPlayers()) do
 		local d = DataService:GetData(p)
 		if d then d.Stats.RunsPlayed += 1 end
@@ -318,6 +352,18 @@ end
 function ProgressionService:RunEnded(state: string, wave: number)
 	local paid = self:PayOut(wave, state == "Cleared" and "world cleared" or "run over")
 	if state ~= "Cleared" then return end
+	-- D12: clearing a world pays a bonus on top of the run's kill Cash
+	local frac = GameConfig.Cash.ClearBonusFrac or 0
+	if frac > 0 then
+		for _, p in ipairs(Players:GetPlayers()) do
+			local bonus = math.floor((runCash[p] or 0) * frac)
+			if bonus > 0 then
+				self:AddCash(p, bonus)
+				paid[p] = (paid[p] or 0) + bonus
+				notify(p, ("World clear bonus! +$%s Cash"):format(require(RS.Shared.Util.NumberFormat).Short(bonus)), "cash")
+			end
+		end
+	end
 	local order = RunState:GetAttribute("WorldOrder") or 1
 	for _, p in ipairs(Players:GetPlayers()) do
 		local d = DataService:GetData(p)
@@ -326,7 +372,7 @@ function ProgressionService:RunEnded(state: string, wave: number)
 			local nextW = Worlds.List[order + 1]
 			-- world clear ceremony (ClearCeremonyController): Cash from this payout + the unlock line
 			Remotes.WorldCleared:FireClient(p, {
-				WorldOrder = order, WorldName = (Worlds.List[order] or {}).Name, Cash = paid[p] or 0, Wave = wave,
+				WorldOrder = order, WorldName = (Worlds.List[order] or {}).Name, Cash = (paid[p] or 0) + (runCash[p] or 0), Wave = wave,
 				NextWorldName = nextW and nextW.Name or nil, NewUnlock = nextW ~= nil and wasUnlocked < order + 1,
 			})
 			d.HighestClearedWorld = math.max(d.HighestClearedWorld, order)
@@ -360,6 +406,33 @@ function ProgressionService:Init()
 		if waves > 0 then self:AddCash(p, self:CashFor(p, waves)) end
 	end)
 	Remotes.ProfileRequest.OnServerEvent:Connect(function(player) if RateLimit(player, "Profile", 1) then self:Send(player) end end)
+	-- Cash per kill, by monster (see KillCashBase)
+	require(script.Parent.EnemyService).Died.Event:Connect(function(enemyState, killed)
+		if not killed then return end
+		local base = self:KillCashBase(enemyState.Data, RunState:GetAttribute("Wave") or 1)
+		local boss = enemyState.Data.IsBoss == true
+		local bounty = boss and (GameConfig.Cash.BossBounty or 1) or 1 -- D12: bosses pay a Cash bounty
+		for _, p in ipairs(Players:GetPlayers()) do
+			if RunPlayerService:Get(p) then
+				local amount = base * bounty * LuckService:CashMultiplier(p)
+				self:GiveCash(p, amount)
+				if boss and amount >= 1 then
+					notify(p, ("Boss bounty! +$%s Cash"):format(require(RS.Shared.Util.NumberFormat).Short(math.floor(amount))), "cash")
+				end
+			end
+		end
+	end)
+	-- profile snapshots for kill Cash at most once a second
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for p in pairs(cashDirty) do
+				cashDirty[p] = nil
+				if p.Parent then self:Send(p) end
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(p) cashFrac[p], runCash[p], cashDirty[p] = nil, nil, nil end)
 	local function onLoaded(player)
 		self:MigrateUpgrades(player)
 		self:CheckIndex(player)

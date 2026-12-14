@@ -16,38 +16,66 @@ function GameOverController:Start()
 	local sub = overlay:WaitForChild("SubTitle")
 	local button = overlay:WaitForChild("PlayAgainButton")
 
-	local continueButton = button:Clone()
-	continueButton.Name = "ContinueButton"
+	-- UI theme pass (2026-12-14): a themed card instead of the old loose title and buttons. The StarterGui
+	-- title/subtitle/button stay hidden; the card has a header (red DEFEATED / gold WORLD CLEARED), the wave
+	-- reached, and glossy PLAY AGAIN / CONTINUE / LOBBY buttons.
+	local PanelKit = require(script.Parent.PanelKit)
+	local TH = require(ReplicatedStorage.Shared.Data.UI).Theme
+	title.Visible, sub.Visible, button.Visible = false, false, false
+	button.Active = false
+	overlay.BackgroundColor3 = Color3.new(0, 0, 0)
+	overlay.BackgroundTransparency = 0.45
+	local CW, CH, HH = 420, 268, 60
+	local card = UIKit.panel(overlay, {
+		Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(CW, CH),
+		BackgroundColor3 = TH.Window.Color, ZIndex = 5,
+	})
+	UIKit.new("UISizeConstraint", { MaxSize = Vector2.new(CW, CH) }, card)
+	local shadow = UIKit.new("Frame", {
+		Name = "Shadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, TH.Window.ShadowOffset),
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = TH.Window.ShadowTransparency, ZIndex = 4,
+	}, card)
+	UIKit.corner(shadow, TH.Window.Radius)
+	local headerHolder = UIKit.new("Frame", { Name = "HeaderHolder", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, HH), ZIndex = 6 }, card)
+	local currentHeader
+	local function setHeader(text, iconKey, color)
+		if currentHeader then currentHeader:Destroy() end
+		currentHeader = PanelKit.header(headerHolder, { Title = text, Icon = iconKey, Color = color, Height = HH, ZIndex = 6, OnClose = false, TitleMax = 30 })
+	end
+	local waveLabel = UIKit.label(card, {
+		Name = "WaveLine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, HH + 16), Size = UDim2.new(1, -40, 0, 34),
+		Max = 30, ZIndex = 7, Text = "",
+	})
+	local subLabel = UIKit.label(card, {
+		Name = "SubLine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, HH + 52), Size = UDim2.new(1, -40, 0, 20),
+		Max = 16, ZIndex = 7, Body = true, TextColor3 = UIKit.T.Color.TextDim, Text = "",
+	})
+	local function themedButton(name, text, color, iconKey)
+		local b = UIKit.button(card, {
+			Name = name, Text = text, BackgroundColor3 = color, Max = 20, Icon = iconKey, ZIndex = 7,
+			AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(180, 52),
+		})
+		return b
+	end
+	button = themedButton("PlayAgainButton", "PLAY AGAIN", UIKit.T.Color.Green, "Play")
+	local continueButton = themedButton("ContinueButton", "CONTINUE", UIKit.T.Color.Gold, "Trophy")
 	continueButton.Visible = false
-	continueButton.BackgroundColor3 = Color3.fromRGB(255, 214, 90)
-	continueButton.Parent = overlay
-
-	local lobbyButton = button:Clone()
-	lobbyButton.Name = "LobbyButton"
-	lobbyButton.Text = "LOBBY"
-	lobbyButton.BackgroundColor3 = Color3.fromRGB(95, 140, 235)
-	lobbyButton.Position = UDim2.fromScale(0.5, 0.8)
-	lobbyButton.Size = UDim2.fromScale(0.4, 0.1)
-	lobbyButton.Parent = overlay
+	local lobbyButton = themedButton("LobbyButton", "LOBBY", UIKit.T.Color.Blue, "Lobby")
 	lobbyButton.Activated:Connect(function()
 		runRequest:FireServer("ReturnToLobby")
 	end)
-	-- theme: icons + press/hover feedback, big icon over the title
-	UIKit.setIcon(button, "Play")
-	UIKit.setIcon(continueButton, "Trophy")
-	UIKit.setIcon(lobbyButton, "Lobby")
-	for _, b in ipairs({ button, continueButton, lobbyButton }) do
-		UIKit.pressFx(b)
+	local function layoutButtons()
+		if continueButton.Visible then
+			button.Position = UDim2.new(0.5, -96, 1, -84)
+			continueButton.Position = UDim2.new(0.5, 96, 1, -84)
+			lobbyButton.Position = UDim2.new(0.5, 0, 1, -18)
+			card.Size = UDim2.fromOffset(CW, CH + 10)
+		else
+			button.Position = UDim2.new(0.5, -96, 1, -24)
+			lobbyButton.Position = UDim2.new(0.5, 96, 1, -24)
+			card.Size = UDim2.fromOffset(CW, CH - 50)
+		end
 	end
-	local bigIcon = UIKit.icon(overlay, "Heart", {
-		Name = "BigIcon", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.3, -title.AbsoluteSize.Y * 0.5),
-		Size = UDim2.fromScale(0.12, 0.12), SizeConstraint = Enum.SizeConstraint.RelativeYY,
-	})
-	local function placeIcon()
-		bigIcon.Position = UDim2.new(0.5, 0, title.Position.Y.Scale, -title.AbsoluteSize.Y * title.AnchorPoint.Y - 4)
-	end
-	title:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeIcon)
-	placeIcon()
 
 	local function currentWorld()
 		local order = tonumber(runState:GetAttribute("WorldOrder")) or 1
@@ -61,34 +89,34 @@ function GameOverController:Start()
 		local cp = ProfileController.Checkpoint(currentWorld().Order)
 		if cp and cp.Wave and overlay.Visible then
 			continueButton.Visible = true
-			continueButton.Text = "CONTINUE FROM WAVE " .. cp.Wave
-			button.Position = UDim2.fromScale(0.27, 0.65)
-			continueButton.Position = UDim2.fromScale(0.73, 0.65)
-			button.Size = UDim2.fromScale(0.4, 0.12)
-			continueButton.Size = UDim2.fromScale(0.4, 0.12)
+			continueButton.Text = "WAVE " .. cp.Wave
 		else
 			continueButton.Visible = false
-			button.Position = UDim2.fromScale(0.5, 0.65)
 		end
+		layoutButtons()
 	end
 
 	local function refresh()
 		local state = runState:GetAttribute("State")
 		local wave = tostring(runState:GetAttribute("Wave") or 0)
 		if state == "GameOver" then
-			bigIcon.Image = UIKit.iconImage("Heart")
-			title.Text = "DEFEATED"
-			title.TextColor3 = Color3.fromRGB(255, 90, 90)
-			sub.Text = "You reached wave " .. wave
-			overlay.Visible = true
+			if not overlay.Visible then
+				setHeader("DEFEATED", "Heart", "Revive")
+				waveLabel.Text = "You reached wave " .. wave
+				subLabel.Text = "Place turrets early and keep moving!"
+				overlay.Visible = true
+				UIKit.popIn(card)
+			end
 		elseif state == "Cleared" and Players.LocalPlayer:GetAttribute("CeremonyActive") then
 			overlay.Visible = false -- the world clear ceremony (ClearCeremonyController) plays first
 		elseif state == "Cleared" then
-			bigIcon.Image = UIKit.iconImage("Trophy")
-			title.Text = "WORLD CLEARED!"
-			title.TextColor3 = Color3.fromRGB(255, 214, 90)
-			sub.Text = "You survived all " .. wave .. " waves"
-			overlay.Visible = true
+			if not overlay.Visible then
+				setHeader("WORLD CLEARED!", "Trophy", "Play")
+				waveLabel.Text = "You survived all " .. wave .. " waves"
+				subLabel.Text = "The next world is open in the lobby"
+				overlay.Visible = true
+				UIKit.popIn(card)
+			end
 		else
 			overlay.Visible = false
 		end

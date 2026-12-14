@@ -15,6 +15,7 @@ local InventoryController = {}
 local TABS = {
 	{ Label = "Turrets", Category = "Turret", Icon = "Turret" },
 	{ Label = "Structures", Category = "Structure", Icon = "Structure" },
+	{ Label = "Traps", Category = "Trap", Icon = "Damage" }, -- traps: own group, no placement cap (ItemCatalog item.Group)
 }
 
 function InventoryController:Start()
@@ -55,28 +56,17 @@ function InventoryController:Start()
 	fitPanel()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitPanel)
 	panel.Active = true
-	UIKit.shadow(panel, 6, 14)
+	UIKit.shadow(panel, 8, 14)
 	UIKit.autoPop(panel, gui)
 	UIKit.trackMenu(panel, gui)
 
-	local well = UIKit.new("Frame", {
-		Name = "IconWell", BackgroundColor3 = TK.Color.Raised, BorderSizePixel = 0, Position = UDim2.fromOffset(TK.Space.M, 8),
-		Size = UDim2.fromOffset(36, 36),
-	}, panel)
-	UIKit.corner(well, TK.Radius.S)
-	UIKit.icon(well, "Bag", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.78) })
-	local title = UIKit.label(panel, {
-		Text = "BAG", Position = UDim2.new(0, TK.Space.M + 36 + 12, 0, 14), Size = UDim2.new(1, -300, 0, 24),
-		TextColor3 = TK.Color.Text, TextXAlignment = Enum.TextXAlignment.Left, Max = 22, NoStroke = true,
-	})
-	UIKit.new("Frame", {
-		Name = "Divider", BackgroundColor3 = TK.Color.Line, BorderSizePixel = 0, Position = UDim2.fromOffset(TK.Space.M, 52),
-		Size = UDim2.new(1, -TK.Space.M * 2, 0, 1),
-	}, panel)
+	-- header (UI theme: PanelKit.header in the bag's colour, glossy bag icon, red square X)
+	panel:SetAttribute("ThemeColor", require(script.Parent.PanelKit).headerColor("Bag"))
+	local headerBar, title, close = require(script.Parent.PanelKit).header(panel, { Title = "BAG", Icon = "Bag", Color = "Bag", Height = 52 })
 	-- Trait Reroll count (also shows the reroll result for a few seconds)
-	local rerollLabel = UIKit.label(panel, {
-		Name = "Rerolls", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 16), Size = UDim2.new(0, 170, 0, 20),
-		TextColor3 = TK.Color.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Max = 14, Body = true, NoStroke = true,
+	local rerollLabel = UIKit.label(headerBar, {
+		Name = "Rerolls", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 16), Size = UDim2.new(0, 190, 0, 20),
+		TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Right, Max = 15, ZIndex = 8,
 	})
 	UIKit.tooltip(rerollLabel, "Trait Rerolls: give an item a new random trait (button on each card)")
 	local rerollToken = 0
@@ -85,7 +75,7 @@ function InventoryController:Start()
 	end
 	local function refreshRerolls()
 		rerollToken += 1
-		rerollLabel.TextColor3 = TK.Color.TextDim
+		rerollLabel.TextColor3 = Color3.new(1, 1, 1)
 		rerollLabel.Text = "Trait Rerolls: " .. NumberFormat.Commas(rerollCount())
 	end
 	local function flashReroll(text, ok)
@@ -100,16 +90,6 @@ function InventoryController:Start()
 		end)
 	end
 	local rerollBusy = false
-	local close = UIKit.new("TextButton", {
-		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
-		Size = UDim2.new(0, TK.Touch, 0, TK.Touch), BackgroundColor3 = TK.Color.Raised, BackgroundTransparency = 1,
-		FontFace = UIKit.Fonts.Display, TextSize = 20, TextColor3 = TK.Color.TextDim, AutoButtonColor = false,
-	}, panel)
-	UIKit.corner(close, TK.Radius.M)
-	close.MouseEnter:Connect(function() close.BackgroundTransparency = 0; close.TextColor3 = TK.Color.Red end)
-	close.MouseLeave:Connect(function() close.BackgroundTransparency = 1; close.TextColor3 = TK.Color.TextDim end)
-	UIKit.pressFx(close)
-	UIKit.tooltip(close, "Close")
 
 	-- Tabs
 	local tabs = UIKit.new("Frame", {
@@ -146,7 +126,7 @@ function InventoryController:Start()
 	})
 	local sellCommon = UIKit.button(panel, {
 		Name = "SellCommon", Text = "Sell all Common", Position = UDim2.new(0.58, 4, 1, -60), Size = UDim2.new(0.42, -TK.Space.M - 4, 0, 46),
-		BackgroundColor3 = TK.Color.Raised, Max = 16, Icon = "Coin", Tooltip = "Sell every Common item in your bag",
+		BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Coin", Tooltip = "Sell every Common item in your bag",
 	}, panel)
 
 	local function catalogItem(entry)
@@ -167,7 +147,7 @@ function InventoryController:Start()
 	local function refreshBottom()
 		local total, count = selectedTotal()
 		sellSel.Text = count > 0 and ("Sell " .. count .. " (+" .. NumberFormat.Short(total) .. ")") or "Select items to sell"
-		sellSel.BackgroundColor3 = count > 0 and TK.Color.Gold or TK.Color.Raised
+		sellSel.BackgroundColor3 = count > 0 and TK.Color.Gold or TK.Color.Neutral
 		title.Text = "BAG  " .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryCount")) or #items)
 			.. "/" .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryMax")) or 0)
 	end
@@ -176,7 +156,7 @@ function InventoryController:Start()
 		local list = {}
 		for _, e in ipairs(items) do
 			local it = catalogItem(e)
-			if it and (filter == nil or it.Category == filter) then
+			if it and (filter == nil or (it.Group or it.Category) == filter) then
 				table.insert(list, e)
 			end
 		end
@@ -256,7 +236,7 @@ function InventoryController:Start()
 				end)
 			end
 			UIKit.label(card, {
-				Text = tostring(it.Rarity) .. " · " .. tostring(it.RoleLabel or it.Category), Position = UDim2.new(0, 6, 0, 31),
+				Text = tostring(it.Rarity) .. " · " .. tostring(it.Trap and "Trap" or it.RoleLabel or it.Category), Position = UDim2.new(0, 6, 0, 31),
 				Size = UDim2.new(1, -12, 0, 16), Max = 13, TextColor3 = UIKit.Muted, Body = true,
 			})
 			local mutText, mutColor = UIKit.mutationInfo(e.Mutation)

@@ -11,6 +11,9 @@ local TweenService = game:GetService("TweenService")
 local GameConfig = require(RS.Shared.Data.GameConfig)
 
 local SHOW_DISTANCE = (GameConfig.HealthBars and GameConfig.HealthBars.PlacedShowDistance) or 120
+local UIData = require(RS.Shared.Data.UI)
+-- every placed turret, structure and trap shows its health bar inside its rarity tag (TurretTagController)
+local TURRETS_TAGGED = UIData.TurretTag and UIData.TurretTag.Enabled ~= false
 local INTERVAL = 0.2
 local TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
@@ -86,6 +89,7 @@ function PlacedHealthController:Start()
 				local max = tonumber(model:GetAttribute("MaxHealth"))
 				local hb = model:IsA("Model") and model.PrimaryPart
 				if hb and hp and max and max > 0 and hp > 0 and hp < max
+					and not TURRETS_TAGGED
 					and (hb.Position - camPos).Magnitude <= SHOW_DISTANCE then
 					seen[model] = true
 					local bar = bars[model]

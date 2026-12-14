@@ -17,6 +17,11 @@
 --  * Camera (Luxury pass 6): opening build mode eases the Custom camera up and back to a higher 3/4 view
 --    (Data.Fx.BuildCamera); closing eases it back. Zoom is forced only during the short ease, so the
 --    player keeps full camera control (mouse, touch, gamepad) while building.
+--  * Drag mode (TurretHotbarController, user request 2026-12-14): BeginDrag(entry) starts a session without the
+--    build bar or camera ease; the hotbar feeds the pointer with SetDragPoint(viewport point) and calls Drop() on
+--    release (places when valid, else cancels) or Stop() when dropped back on the bar. DragStatus() -> valid, text.
+--  * Swapping: pointing a turret at one of your own placed turrets swaps them (spec { SwapId }): the new one goes
+--    on the same spot and the old one returns to your bag (PlacementService:Swap).
 -- The server decides: PlaceRequest:InvokeServer(uid, spec) -> ok, message.
 
 local Players = game:GetService("Players")
@@ -188,7 +193,7 @@ local function setContext()
 	if context then
 		context.Enabled = active
 	end
-	updateBuildCamera(active)
+	updateBuildCamera(active and not (current and current.Drag)) -- a drag keeps the camera still
 end
 
 local rayParams = RaycastParams.new()
@@ -402,6 +407,35 @@ local function evaluate(s)
 	local result, reason, spec, cf
 	s.ActiveMarker = nil
 
+	-- pointing at one of your own placed turrets: swap them
+	local hm = s.HitModel
+	if item.Category == "Turret" and hm and hm.Parent and hm:GetAttribute("Owner") == player.UserId
+		and hm:GetAttribute("Category") == "Turret" and hm.PrimaryPart then
+		local hb = hm.PrimaryPart
+		local gh = s.Ghost.Model.PrimaryPart
+		local h = gh and gh.Size.Y or size.Y
+		cf = CFrame.new(hb.Position.X, hb.Position.Y - hb.Size.Y / 2 + h / 2, hb.Position.Z) * hb.CFrame.Rotation
+		local old = ItemCatalog.ById[hm:GetAttribute("ItemId")]
+		s.Valid, s.Spec = true, { SwapId = hm:GetAttribute("PlacedId") }
+		s.Reason = "Swap with " .. tostring(old and old.Name or "this turret")
+		if not s.SwapHL then
+			s.SwapHL = Instance.new("Highlight")
+			s.SwapHL.FillColor = SLOT_COLOR
+			s.SwapHL.OutlineColor = SLOT_COLOR
+			s.SwapHL.FillTransparency = 0.7
+			s.SwapHL.DepthMode = Enum.HighlightDepthMode.Occluded
+			s.SwapHL.Parent = BuildGhost.Folder()
+		end
+		s.SwapHL.Adornee = hm
+		s.SwapHL.Enabled = true
+		s.Ghost:Show(cf, nil, true)
+		ui.SetStatus(true, s.Reason)
+		return
+	end
+	if s.SwapHL then
+		s.SwapHL.Enabled = false
+	end
+
 	local best, bestD = nil, SLOT_SNAP
 	for _, slot in ipairs(s.Slots) do
 		local d = (slot.Pos - target).Magnitude
@@ -452,6 +486,9 @@ end
 
 local function targetRay(s)
 	local cam = workspace.CurrentCamera
+	if s.DragPos then
+		return cam:ViewportPointToRay(s.DragPos.X, s.DragPos.Y)
+	end
 	local vp = cam.ViewportSize
 	local pref = preferred()
 	if pref == Enum.PreferredInput.Touch then
@@ -485,7 +522,17 @@ local function step(dt)
 		return
 	end
 	s.Target = hit.Position
-	local moved = not s.LastPos or (hit.Position - s.LastPos).Magnitude > MOVE_EPS or s.Rot ~= s.LastRot
+	local hm = nil
+	local pf = placedFolder()
+	if pf and hit.Instance:IsDescendantOf(pf) then
+		hm = hit.Instance
+		while hm.Parent ~= pf do
+			hm = hm.Parent
+		end
+	end
+	local hitChanged = hm ~= s.HitModel
+	s.HitModel = hm
+	local moved = hitChanged or not s.LastPos or (hit.Position - s.LastPos).Magnitude > MOVE_EPS or s.Rot ~= s.LastRot
 	local since = now - s.LastCheck
 	if (moved and since >= CHECK_INTERVAL) or since >= FORCE_INTERVAL then
 		s.LastPos, s.LastRot, s.LastCheck = hit.Position, s.Rot, now
@@ -531,11 +578,14 @@ function BuildController.Stop()
 	RunService:UnbindFromRenderStep("BuildPreview")
 	clearMarkers(s)
 	s.Ghost:Destroy()
+	if s.SwapHL then
+		s.SwapHL:Destroy()
+	end
 	setContext()
 	ui.Hide()
 end
 
-function BuildController.Begin(entry)
+function BuildController.Begin(entry, opts)
 	local item = entry and ItemCatalog.ById[entry.ItemId]
 	if not item or (item.Category ~= "Turret" and item.Category ~= "Structure") then
 		return
@@ -543,16 +593,19 @@ function BuildController.Begin(entry)
 	if current then
 		BuildController.Stop()
 	end
+	local drag = opts ~= nil and opts.Drag == true
 	local s = {
 		Entry = entry, Item = item, Rot = 0, Markers = {}, Slots = {}, Used = {},
 		LastCheck = 0, LastMarkers = 0, Valid = false, Busy = false,
-		Target = Vector3.zero,
+		Target = Vector3.zero, Drag = drag, DragPos = drag and opts.Point or nil,
 	}
 	newGhost(s)
 	current = s
-	ui.Show(item, entry.Mutation)
-	ui.SetGrid(gridOn, GRID)
-	ui.SetCount(#sameItemEntries(s))
+	if not drag then
+		ui.Show(item, entry.Mutation)
+		ui.SetGrid(gridOn, GRID)
+		ui.SetCount(#sameItemEntries(s))
+	end
 	setContext()
 	RunService:BindToRenderStep("BuildPreview", Enum.RenderPriority.Camera.Value + 1, step)
 end
@@ -655,6 +708,13 @@ function BuildController.Confirm()
 	if current ~= s then
 		return -- cancelled while waiting
 	end
+	if s.Drag then
+		if not (okCall and ok) then
+			require(script.Parent.NotifyController).Toast(okCall and tostring(message or "Can't place here") or "Placing failed, try again", "error")
+		end
+		BuildController.Stop()
+		return
+	end
 	if okCall and ok then
 		s.Used[uid] = true
 		if s.Item.Category == "Structure" then
@@ -668,6 +728,51 @@ function BuildController.Confirm()
 		BuildController.Stop()
 	else
 		ui.Flash(okCall and tostring(message or "Can't place here") or "Placing failed, try again")
+	end
+end
+
+---------------------------------------------------------------- drag (TurretHotbarController)
+
+-- Starts a drag session from a hotbar card. point = viewport point (UIS:GetMouseLocation() space).
+function BuildController.BeginDrag(entry, point: Vector2?)
+	if not canBuild() then
+		return false
+	end
+	BuildController.Begin(entry, { Drag = true, Point = point })
+	return current ~= nil and current.Drag
+end
+
+function BuildController.IsDragging(): boolean
+	return current ~= nil and current.Drag == true
+end
+
+function BuildController.SetDragPoint(point: Vector2)
+	if current and current.Drag then
+		current.DragPos = point
+	end
+end
+
+-- valid, status text, swapping (for the hotbar's floating chip)
+function BuildController.DragStatus()
+	local s = current
+	if not s or not s.Drag then
+		return false, "", false
+	end
+	local swapping = s.Spec ~= nil and s.Spec.SwapId ~= nil
+	return s.Valid, tostring(s.Valid and (s.Reason or "Drop to place") or (s.Reason or "Can't place here")), swapping
+end
+
+-- Release over the world: place when the spot is good, else cancel with the reason.
+function BuildController.Drop()
+	local s = current
+	if not s or not s.Drag then
+		return
+	end
+	if s.Valid and s.Spec then
+		task.spawn(BuildController.Confirm)
+	else
+		require(script.Parent.NotifyController).Toast(tostring(s.Reason or "Can't place here"), "error")
+		BuildController.Stop()
 	end
 end
 

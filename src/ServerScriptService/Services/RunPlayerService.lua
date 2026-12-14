@@ -175,7 +175,9 @@ function RunPlayerService:Init()
 		if source and source.Player then Stats.Add(source.Player, "Kills", 1) end
 		if enemyState.Data.IsBoss then forEachRunPlayer(function(p) Stats.Add(p, "BossKills", 1) end) end
 		local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
-		local reward = math.floor(enemyState.Data.CoinReward * GameConfig.Coins.KillGrowthPerWave ^ (wave - 1))
+		local reward = enemyState.Data.CoinReward * GameConfig.Coins.KillGrowthPerWave ^ (wave - 1)
+			* require(RS.Shared.Util.WaveMath).RewardMult(enemyState.Data) -- hordes: each mob is worth less
+		reward = math.max(1, math.floor(reward + 0.5))
 		forEachRunPlayer(function(p)
 			if coopPile and p ~= firstRunPlayer() then return end -- shared pile: add the reward once
 			local mult = AugmentService:Mult(p, "CoinMult") * (enemyState.Data.IsBoss and AugmentService:Mult(p, "BossCoinMult") or 1)

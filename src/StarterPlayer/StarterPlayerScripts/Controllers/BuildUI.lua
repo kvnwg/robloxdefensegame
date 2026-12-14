@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local RS = game:GetService("ReplicatedStorage")
 
 local UIKit = require(script.Parent.UIKit)
+local RarityText = require(script.Parent.RarityText)
 local ItemModels = require(RS.Shared.Util.ItemModels)
 
 local KIND_ICON = {
@@ -23,7 +24,7 @@ local BuildUI = {}
 -- 3D icon of the item in a ViewportFrame (falls back to an emoji if the model can't be built).
 local function itemIcon(parent, item, mutation)
 	local vf = UIKit.new("ViewportFrame", {
-		Name = "Icon", BackgroundTransparency = 1, Size = UDim2.new(1, -8, 1, -34), Position = UDim2.new(0, 4, 0, 4),
+		Name = "Icon", BackgroundTransparency = 1, Size = UDim2.new(1, -8, 1, -48), Position = UDim2.new(0, 4, 0, 4),
 		Ambient = Color3.fromRGB(170, 170, 185), LightColor = Color3.fromRGB(255, 250, 235),
 		LightDirection = Vector3.new(-1, -2, -1),
 	}, parent)
@@ -204,6 +205,8 @@ function BuildUI.Create(callbacks)
 	function api.ShowTray(groups, onPick)
 		for _, c in ipairs(list:GetChildren()) do
 			if c:IsA("GuiButton") then
+				local tl = c:FindFirstChild("Tier")
+				if tl then RarityText.Clear(tl) end
 				c:Destroy()
 			end
 		end
@@ -230,6 +233,13 @@ function BuildUI.Create(callbacks)
 				Name = "ItemName", Text = it.Name, TextColor3 = color, AnchorPoint = Vector2.new(0, 1),
 				Position = UDim2.new(0, 4, 1, -3), Size = UDim2.new(1, -8, 0, 26), Max = 13, TextWrapped = true,
 			})
+			-- the item's rarity is always shown (user request 2026-12-14); traps are their own group
+			local tierInfo = UIKit.rarity(it.Rarity)
+			local tierL = UIKit.label(card, {
+				Name = "Tier", Text = string.upper((tierInfo and tierInfo.Name) or tostring(it.Rarity)) .. (it.Trap and " TRAP" or ""),
+				TextColor3 = color, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 4, 1, -30), Size = UDim2.new(1, -8, 0, 13), Max = 12,
+			})
+			RarityText.Apply(tierL, it.Rarity)
 			if g.Count > 1 then
 				local badge = UIKit.label(card, {
 					Name = "Count", Text = "x" .. g.Count, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3),
@@ -286,8 +296,11 @@ function BuildUI.Create(callbacks)
 
 	function api.Show(item, mutation)
 		local mutText = UIKit.mutationInfo(mutation)
-		nameLabel.Text = (mutText and (mutText .. " ") or "") .. tostring(item.Name)
+		local tierInfo = UIKit.rarity(item.Rarity)
+		nameLabel.Text = (mutText and (mutText .. " ") or "") .. tostring(item.Name) .. "  ·  "
+			.. string.upper((tierInfo and tierInfo.Name) or tostring(item.Rarity))
 		nameLabel.TextColor3 = UIKit.tierColor(item.Rarity)
+		RarityText.Apply(nameLabel, item.Rarity)
 		valid, busy, flashUntil = false, false, 0
 		status.Text = ""
 		refreshHint()

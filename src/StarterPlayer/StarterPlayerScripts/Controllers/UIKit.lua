@@ -1,7 +1,8 @@
 -- UIKit: shared UI theme + helpers for every UI controller (no Start needed).
--- Design tokens (UIKit.T, see docs/design-review/ui-system/NOTE.md): quiet dark flat panels, 2 px ink outlines,
--- tactile buttons with a darker bottom lip, warm off-white text, Montserrat Heavy for titles/numbers and
--- Montserrat SemiBold for labels (docs/design-review/typography), colour only where it means something
+-- Design tokens (UIKit.T; UI theme pass 2026-12-14, docs/design-review/ui-theme/PLAN.md, after the reference
+-- recording's menus): charcoal windows in thick near-black outlines with a colour header per menu (PanelKit.header),
+-- near-black checkered rows, glossy colour buttons with a darker lip and white labels stroked in the button's dark
+-- shade, Montserrat Heavy / Bold everywhere (docs/design-review/typography), saturated colour coding
 -- (gold = main action / Coins, green = Cash / confirm, red = health / danger, teal = Luck, blue = selection),
 -- rarity colors from Data.Rarities, icons from Data.Icons. Helpers: label/button/panel, icon, tooltip (hover or long-press),
 -- pressFx (squash + hover lift), popIn/popOut (window open/close), shadow, listIn (list fade-in).
@@ -24,8 +25,8 @@ local UIKit = {}
 local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
 UIKit.Fonts = {
 	Display = Font.new(MONTSERRAT, Enum.FontWeight.Heavy), -- titles, numbers, buttons
-	Bold = Font.new(MONTSERRAT, Enum.FontWeight.Bold), -- small emphasised labels
-	Body = Font.new(MONTSERRAT, Enum.FontWeight.SemiBold), -- labels, descriptions, toasts
+	Bold = Font.new(MONTSERRAT, Enum.FontWeight.ExtraBold), -- small emphasised labels
+	Body = Font.new(MONTSERRAT, Enum.FontWeight.Bold), -- labels, descriptions, toasts (the reference is bold throughout)
 }
 UIKit.Font = Enum.Font.MontserratBlack -- legacy Enum (prefer FontFace = UIKit.Fonts.Display)
 UIKit.TitleFont = UIKit.Fonts.Display
@@ -35,14 +36,16 @@ local hex = Color3.fromHex
 -- Design tokens: every screen uses only these.
 UIKit.T = {
 	Color = {
-		Ink = hex("0E1016"), Panel = hex("1B1E27"), Raised = hex("252935"), Well = hex("12151C"), Line = hex("343947"),
-		Text = hex("F5F0E6"), TextDim = hex("B4ADA2"), TextFaint = hex("7A756D"),
-		Gold = hex("FFC53D"), GoldDeep = hex("B9780F"),
-		Green = hex("58CC6A"), GreenDeep = hex("2E8A3E"),
-		Red = hex("EF4E4E"), RedDeep = hex("A42A2A"),
-		Blue = hex("4DA3FF"), BlueDeep = hex("2463B8"),
-		Teal = hex("4FD8C4"), TealDeep = hex("1F8C7E"),
-		Violet = hex("A879FF"), VioletDeep = hex("6A3FC2"),
+		-- neutral charcoal family (reference windows), no blue cast
+		Ink = hex("0C0C0E"), Panel = hex("2B2B30"), Raised = hex("1C1C21"), Well = hex("141417"), Line = hex("3E3E46"),
+		Text = hex("FFFFFF"), TextDim = hex("C9C9D1"), TextFaint = hex("8C8C96"),
+		Gold = hex("FFC21A"), GoldDeep = hex("9C6400"),
+		Green = hex("3FD154"), GreenDeep = hex("16712A"),
+		Red = hex("EE3A3F"), RedDeep = hex("7E1014"),
+		Blue = hex("3B8CFF"), BlueDeep = hex("173F99"),
+		Teal = hex("26CDB8"), TealDeep = hex("0D6A5F"),
+		Violet = hex("9B5CFF"), VioletDeep = hex("4D22A6"),
+		Neutral = hex("5C5C68"), NeutralDeep = hex("26262C"), -- secondary buttons (glossy grey block)
 	},
 	Radius = { XS = 4, S = 6, M = 10, L = 14 },
 	Stroke = { Outline = 2, Row = 1, Selected = 2, Text = 1.5 },
@@ -85,7 +88,7 @@ UIKit.Pink = hex("E9689A")
 UIKit.Orange = hex("F2994A")
 UIKit.Cyan = C.Teal
 UIKit.Teal = C.Teal
-UIKit.Grey = C.Raised -- neutral / secondary button fill
+UIKit.Grey = C.Neutral -- neutral / secondary button fill
 UIKit.Red = C.Red
 UIKit.White = C.Text
 
@@ -123,7 +126,7 @@ end
 
 function UIKit.stroke(parent, thickness, color)
 	return UIKit.new("UIStroke", {
-		Thickness = math.min(thickness or 2, 2),
+		Thickness = math.min(thickness or 2, 3),
 		Color = color or UIKit.Stroke,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		LineJoinMode = Enum.LineJoinMode.Round,
@@ -147,12 +150,11 @@ local function textStroke(l, max)
 	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	st.Color = UIKit.Stroke
 	st.LineJoinMode = Enum.LineJoinMode.Round
-	st.Thickness = max >= 26 and 1.5 or 1
-	st.Transparency = 0.15
-	st.Transparency = math.max(0.15, l.TextTransparency)
+	st.Thickness = max >= 30 and 2.5 or max >= 18 and 2 or 1.5
+	st.Transparency = math.max(0.05, l.TextTransparency)
 	st.Parent = l
 	l:GetPropertyChangedSignal("TextTransparency"):Connect(function()
-		st.Transparency = math.max(0.15, l.TextTransparency)
+		st.Transparency = math.max(0.05, l.TextTransparency)
 	end)
 	return st
 end
@@ -201,8 +203,14 @@ function UIKit.icon(parent, key, props)
 		o.TextColor3 = UIKit.White
 		o.Text = (Icons.Emoji and Icons.Emoji[key]) or "?"
 	end
+	local isText = o:IsA("TextLabel")
 	for k, v in pairs(props or {}) do
-		o[k] = v
+		if isText and (k == "ImageColor3" or k == "ImageTransparency" or k == "ScaleType" or k == "Image") then
+			-- glyph fallback: map image props onto the text
+			if k == "ImageColor3" then o.TextColor3 = v elseif k == "ImageTransparency" then o.TextTransparency = v end
+		else
+			o[k] = v
+		end
 	end
 	o.Parent = parent
 	return o
@@ -279,11 +287,11 @@ local function ensureTip()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, pg)
 	tipFrame = UIKit.new("Frame", {
-		Name = "Tip", BackgroundColor3 = Color3.fromRGB(20, 15, 44), BackgroundTransparency = 0.05,
+		Name = "Tip", BackgroundColor3 = Color3.fromRGB(28, 28, 33), BackgroundTransparency = 0.02,
 		AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), Visible = false,
 	}, tipGui)
 	UIKit.corner(tipFrame, 8)
-	UIKit.stroke(tipFrame, 2, UIKit.Yellow)
+	UIKit.stroke(tipFrame, 2.5, UIKit.Stroke)
 	UIKit.new("UIPadding", {
 		PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8),
 	}, tipFrame)
@@ -616,14 +624,18 @@ function UIKit.listIn(obj, i)
 end
 
 ---------------------------------------------------------------- widgets
--- Tactile lip: the bottom UIKit.T.Lip of the object is drawn darker (3D button feel).
+-- Tactile lip (UI theme): a glossy top-lit face and a darker bottom lip, multiplied over the object's own colour,
+-- so any BackgroundColor3 a controller sets later keeps the look.
 function UIKit.lip(obj, share)
-	share = share or UIKit.T.Lip
+	local B = UIData.Theme and UIData.Theme.Button or {}
+	share = share or B.Lip or UIKit.T.Lip
 	local g = obj:FindFirstChild("Lip") or UIKit.new("UIGradient", { Name = "Lip", Rotation = 90 }, obj)
-	local dark = Color3.fromRGB(150, 150, 158)
+	local mid = Color3.new(1, 1, 1):Lerp(Color3.new(0, 0, 0), 1 - (B.Gloss or 0.86))
+	local dark = Color3.new(B.LipShade or 0.6, B.LipShade or 0.6, B.LipShade or 0.6)
 	g.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(1 - share - 0.001, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.42, Color3.new(1, 1, 1):Lerp(mid, 0.5)),
+		ColorSequenceKeypoint.new(1 - share - 0.001, mid),
 		ColorSequenceKeypoint.new(1 - share, dark),
 		ColorSequenceKeypoint.new(1, dark),
 	})
@@ -654,18 +666,21 @@ function UIKit.button(parent, props)
 	local b = UIKit.new("TextButton", base, parent)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = max, MinTextSize = 6 }, b)
 	UIKit.corner(b, UIKit.T.Radius.M)
-	UIKit.stroke(b, UIKit.T.Stroke.Outline, UIKit.Stroke)
+	UIKit.stroke(b, 2.5, UIKit.Stroke)
 	UIKit.lip(b)
-	-- dark text on light fills (gold, green, teal), light text on dark ones
+	-- reference look: white label with a stroke in the button's own dark shade (follows later colour changes)
+	local ts = UIKit.new("UIStroke", {
+		Name = "TextStroke", ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, LineJoinMode = Enum.LineJoinMode.Round,
+		Thickness = max >= 20 and 2 or 1.5,
+	}, b)
 	local function ink()
-		local _, _, v = b.BackgroundColor3:ToHSV()
-		local light = v > 0.75 and b.BackgroundColor3 ~= UIKit.Red
-		b.TextColor3 = light and C.Ink or C.Text
+		ts.Color = b.BackgroundColor3:Lerp(Color3.new(0, 0, 0), 0.62)
 	end
-	if props.TextColor3 == nil then
-		ink()
-		b:GetPropertyChangedSignal("BackgroundColor3"):Connect(ink)
-	end
+	ink()
+	b:GetPropertyChangedSignal("BackgroundColor3"):Connect(ink)
+	b:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+		ts.Transparency = b.TextTransparency
+	end)
 	UIKit.pressFx(b)
 	if icon then
 		UIKit.setIcon(b, icon)
@@ -697,15 +712,16 @@ function UIKit.tile(parent, props)
 	return b, l
 end
 
--- Themed panel: navy/purple fill with a vertical gradient, thick dark outline, rounded corners.
+-- Themed window shell (UI theme): charcoal body, thick near-black outline, rounded corners.
 function UIKit.panel(parent, props)
+	local W = UIData.Theme and UIData.Theme.Window or {}
 	local base = { BackgroundColor3 = UIKit.Panel, BorderSizePixel = 0 }
 	for k, v in pairs(props or {}) do
 		base[k] = v
 	end
 	local p = UIKit.new("Frame", base, parent)
-	UIKit.corner(p, UIKit.T.Radius.L)
-	UIKit.stroke(p, UIKit.T.Stroke.Outline)
+	UIKit.corner(p, W.Radius or UIKit.T.Radius.L)
+	UIKit.stroke(p, W.OutlineThickness or 3, W.Outline or UIKit.Stroke)
 	return p
 end
 
@@ -718,12 +734,12 @@ function UIKit.bar(parent, props, fillColor)
 		back[k] = v
 	end
 	UIKit.corner(back, UIKit.T.Radius.S)
-	UIKit.stroke(back, UIKit.T.Stroke.Outline)
+	UIKit.stroke(back, 2.5, UIKit.Stroke)
 	local fill = UIKit.new("Frame", {
 		Name = "Fill", BackgroundColor3 = fillColor or UIKit.Green, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1),
 	}, back)
 	UIKit.corner(fill, UIKit.T.Radius.S)
-	UIKit.gradient(fill, Color3.fromRGB(205, 205, 210))
+	UIKit.lip(fill, 0.22) -- glossy top, darker bottom lip (UI theme)
 	local text = UIKit.label(back, { Name = "Text", Size = UDim2.fromScale(1, 1), Max = 16, ZIndex = back.ZIndex + 2 })
 	return back, fill, text
 end

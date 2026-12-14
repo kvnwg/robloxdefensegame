@@ -4,8 +4,8 @@
 --                   read it to spawn fewer particles. Not saved.)
 --   * Music (N%) / Sound effects (N%)  (yellow sliders -> AudioController.SetVolume, saved by AudioController
 --                   through SettingsRequest MusicVolume / SfxVolume)
---   * Camera shake / Wave camera / Hit-stop  (toggles, player attributes CameraShakeOn / WaveCameraOn /
---                   HitStopOn, nil = on, saved via SettingsRequest)
+--   * Camera shake / Wave camera / Hit-stop / Vibration  (toggles, player attributes CameraShakeOn /
+--                   WaveCameraOn / HitStopOn / VibrationOn, nil = on, saved via SettingsRequest)
 --   * Skip reveals below  (value box cycling GameConfig.Reveal.SkipOptions, SettingsRequest SkipRevealBelow)
 --   * Photo mode  (OPEN -> PhotoModeController.Open)
 -- Look: Data.UI.Settings. Build(gui) -> { Frame, Refresh } (ProgressMenuController toggles Frame.Visible).
@@ -78,43 +78,16 @@ function SettingsPanel.Build(gui)
 	local win = UIKit.new("Frame", {
 		Name = "Window", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.PanelColor, BorderSizePixel = 0, ZIndex = 2, Active = true,
 	}, outer)
-	UIKit.corner(win, UIKit.T.Radius.L)
-	UIKit.stroke(win, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
-	UIKit.shadow(win, 6, 14)
+	local TW = require(game:GetService("ReplicatedStorage").Shared.Data.UI).Theme.Window
+	UIKit.corner(win, TW.Radius)
+	UIKit.stroke(win, TW.OutlineThickness, TW.Outline)
+	UIKit.shadow(win, TW.ShadowOffset, TW.Radius + 2)
 	outer:GetPropertyChangedSignal("Visible"):Connect(function()
 		if outer.Visible then UIKit.popIn(win) end
 	end)
 
-	-- header
-	local bar = UIKit.new("Frame", {
-		Name = "Header", BackgroundColor3 = C.HeaderColor, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, HH), ZIndex = 3,
-	}, win)
-	bar.BackgroundTransparency = 1
-	UIKit.new("Frame", {
-		Name = "Divider", BackgroundColor3 = UIKit.T.Color.Line, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 10, 1, 0), Size = UDim2.new(1, -20, 0, 1), ZIndex = 3,
-	}, bar)
-	local well = UIKit.new("Frame", {
-		Name = "IconWell", BackgroundColor3 = UIKit.T.Color.Raised, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(HH - 14, HH - 14), ZIndex = 4,
-	}, bar)
-	UIKit.corner(well, UIKit.T.Radius.S)
-	UIKit.icon(well, "Settings", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.74, 0.74), ZIndex = 5,
-	})
-	UIKit.label(bar, {
-		Name = "Title", Text = "SETTINGS", Position = UDim2.fromOffset(HH + 4, 12), Size = UDim2.new(1, -HH * 2 - 10, 1, -24),
-		TextXAlignment = Enum.TextXAlignment.Left, Max = 22, NoStroke = true, ZIndex = 4,
-	})
-	local close = UIKit.new("TextButton", {
-		Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(UIKit.T.Touch, UIKit.T.Touch),
-		BackgroundColor3 = UIKit.T.Color.Raised, BackgroundTransparency = 1, Text = "X", FontFace = UIKit.Fonts.Display, TextSize = 20,
-		TextColor3 = UIKit.T.Color.TextDim, AutoButtonColor = false, ZIndex = 5,
-	}, bar)
-	UIKit.corner(close, UIKit.T.Radius.M)
-	close.MouseEnter:Connect(function() close.BackgroundTransparency = 0; close.TextColor3 = UIKit.T.Color.Red end)
-	close.MouseLeave:Connect(function() close.BackgroundTransparency = 1; close.TextColor3 = UIKit.T.Color.TextDim end)
-	UIKit.pressFx(close)
+	-- header (UI theme: PanelKit.header, grey like the reference Settings window)
+	local _, _, close = require(script.Parent.PanelKit).header(win, { Title = "SETTINGS", Icon = "Settings", Color = "Settings", Height = HH, ZIndex = 3 })
 	local function hide()
 		local done = false
 		local function fin()
@@ -168,14 +141,17 @@ function SettingsPanel.Build(gui)
 		}, track)
 		UIKit.corner(knob, UIKit.T.Radius.M)
 		UIKit.stroke(knob, 2, UIKit.T.Color.Ink)
+		UIKit.lip(knob)
 		local kl = UIKit.label(knob, {
-			Name = "Text", Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 1, -20), Max = 15, ZIndex = 6, Text = "ON", NoStroke = true,
+			Name = "Text", Position = UDim2.fromOffset(0, 9), Size = UDim2.new(1, 0, 1, -18), Max = 16, ZIndex = 6, Text = "ON",
 		})
+		local kst = kl:FindFirstChild("TextStroke")
 		local function show(instant)
 			local on = get()
 			kl.Text = on and "ON" or "OFF"
 			knob.BackgroundColor3 = on and C.OnColor or C.OffColor
-			kl.TextColor3 = on and UIKit.T.Color.Ink or UIKit.T.Color.TextDim
+			kl.TextColor3 = Color3.new(1, 1, 1)
+			if kst then kst.Color = (on and C.OnColor or C.OffColor):Lerp(Color3.new(0, 0, 0), 0.6); kst.Thickness = 2 end
 			local pos = on and UDim2.fromScale(0.45, 0) or UDim2.fromScale(0, 0)
 			if instant then
 				knob.Position = pos
@@ -303,10 +279,11 @@ function SettingsPanel.Build(gui)
 	effectToggle(4, "Camera Shake", "Screen shake on big hits and bosses", "CameraShakeOn")
 	effectToggle(5, "Wave Camera", "Camera sweep to the gates when a wave starts", "WaveCameraOn")
 	effectToggle(6, "Hit-stop", "Tiny freeze on boss hits and big kills", "HitStopOn")
+	effectToggle(7, "Vibration", "Haptic feedback on phones and controllers (placing, big pulls)", "VibrationOn")
 
 	-- 7. skip reveals
 	local options = (GameConfig.Reveal and GameConfig.Reveal.SkipOptions) or { 0, 100, 1000, 1e6 }
-	local skipBtn = valueBox(7, "Skip Reveals", "Rolls easier than these odds (for your Luck) skip the reveal animation")
+	local skipBtn = valueBox(8, "Skip Reveals", "Rolls easier than these odds (for your Luck) skip the reveal animation")
 	local function skipText(value)
 		value = tonumber(value) or 0
 		return value <= 0 and "Off" or NumberFormat.Odds(value)
@@ -332,7 +309,7 @@ function SettingsPanel.Build(gui)
 	table.insert(refreshers, refreshSkip)
 
 	-- 8. photo mode
-	local photoBtn = valueBox(8, "Photo Mode", "Hide the UI and take screenshots with a free camera")
+	local photoBtn = valueBox(9, "Photo Mode", "Hide the UI and take screenshots with a free camera")
 	photoBtn.Text = "OPEN"
 	photoBtn.TextColor3 = C.SliderColor
 	photoBtn.Activated:Connect(function()

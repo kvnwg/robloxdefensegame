@@ -109,7 +109,7 @@ function SelectController:Start()
 		Size = UDim2.new(0, CARD_W, 0, 230), Visible = false,
 	})
 	local uiScale = UIKit.new("UIScale", { Name = "FitScale" }, panel)
-	UIKit.shadow(panel, 6, 16)
+	UIKit.shadow(panel, 8, 14)
 	local function fit()
 		local vp = workspace.CurrentCamera.ViewportSize
 		uiScale.Scale = math.clamp(math.min(vp.Y / 520, vp.X / 700), 0.62, 1)
@@ -141,10 +141,10 @@ function SelectController:Start()
 	-- health bar
 	local hpBack = UIKit.new("Frame", {
 		Name = "HealthBar", Position = UDim2.new(0, 12, 0, 100), Size = UDim2.new(1, -24, 0, 20),
-		BackgroundColor3 = Color3.fromRGB(28, 22, 42), BorderSizePixel = 0,
+		BackgroundColor3 = UIKit.T.Color.Well, BorderSizePixel = 0,
 	}, panel)
 	UIKit.corner(hpBack, 10)
-	UIKit.stroke(hpBack, 2, Color3.fromRGB(18, 14, 28))
+	UIKit.stroke(hpBack, 2, UIKit.T.Color.Ink)
 	local hpFill = UIKit.new("Frame", {
 		Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.Green, BorderSizePixel = 0,
 	}, hpBack)
@@ -165,7 +165,7 @@ function SelectController:Start()
 
 	local ownerLabel = UIKit.label(panel, {
 		Name = "Owner", Position = UDim2.new(0, 12, 1, -28), Size = UDim2.new(1, -24, 0, 20), Max = 15,
-		TextColor3 = Color3.fromRGB(190, 185, 210), Visible = false,
+		TextColor3 = UIKit.T.Color.TextDim, Visible = false,
 	})
 	local buttons = UIKit.new("Frame", {
 		Name = "Buttons", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10),
@@ -297,7 +297,8 @@ function SelectController:Start()
 		UIKit.rarityFrame(panel, item.Rarity, { Thickness = math.max(3, (require(RS.Shared.Data.UI).RarityFrame.Thickness[(UIKit.rarity(item.Rarity) or {}).Order or 1] or 3)) })
 		local r = UIKit.rarity(item.Rarity)
 		local tierName = string.upper((r and (r.Name or r.Id)) or tostring(item.Rarity))
-		local catText = item.Category == "Turret" and (kind == "Mine" and "MINE" or string.upper(item.RoleLabel or "TURRET")) or string.upper(tostring(kind))
+		local catText = item.Category == "Turret" and (kind == "Mine" and "MINE" or string.upper(item.RoleLabel or "TURRET"))
+			or (item.Trap and ("TRAP · " .. string.upper(tostring(kind)))) or string.upper(tostring(kind))
 		tierLabel.Text = tierName .. " " .. catText .. "  ·  " .. NumberFormat.Odds(item.Chance or 0)
 		-- the tier's own colour ramp; the name also glows / smokes from Epic up (Data.UI.RarityText)
 		RarityText.Apply(nameLabel, item.Rarity, { Full = true })

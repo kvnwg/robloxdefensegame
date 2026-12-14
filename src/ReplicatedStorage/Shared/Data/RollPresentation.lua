@@ -142,6 +142,10 @@ RP.Slot = {
 		Enabled = true, Count = 7, TierSpread = 3, Spacing = 1.25,
 		TimeFrac = 0.62, MinTime = 0.45, MaxTime = 2,   -- reel seconds = RevealSeconds x TimeFrac (clamped)
 		StartGap = 0.25, LandAt = 0.82, Above = 1.3, Below = 0.45, WinWidth = 2.2, TickSound = true,
+		-- casino sounds (user request 2026-12-14): a prize-wheel tick per card (pitch creeps up as the reel slows),
+		-- a slot-machine stop on landing; Luck multipliers add a jackpot ping (higher for bigger ones), casino bells
+		-- from BellsAt and the full jackpot jingle from JackpotAt (Data.Audio ReelTick/ReelStop/LuckLand/...)
+		TickRise = 0.03, BellsAt = 5, JackpotAt = 10, LuckPitchPerDouble = 0.05, LuckMaxPitch = 1.35,
 		RimTransparency = 0.1, BodyTransparency = 0.3,  -- passing cards: translucent crystal like the gem
 	},
 
@@ -214,17 +218,19 @@ RP.Bar = {
 	BottomOffset = 6,
 	ChipHeight = 34, ChipWidth = 100, ChipGap = 6, CenterGap = 12,  -- gap between the Coins and Luck chips
 	SlotWidth = 84, SlotHeight = 40,     -- LeftSlot (AUTO) / RightSlot (UPGRADES) at the ends of the chip row
-	BandHeight = 86, BandColor = Color3.fromHex("0E1016"), BandTransparency = 0.35,
+	BandHeight = 86, BandColor = Color3.fromHex("0C0C0E"), BandTransparency = 0.45,
+	-- UI theme: glossy colour blocks like the left tiles (icon breaking out of the top, stroked white label)
+	BagColor = Color3.fromRGB(200, 126, 52), BuildColor = Color3.fromRGB(58, 130, 220), SmallColor = Color3.fromRGB(104, 106, 120),
 	ButtonSize = 70, ButtonX = 0.23,     -- BAG at ButtonX, BUILD at 1 - ButtonX
 	EquipBest = { Width = 124, Height = 54 },  -- EQUIP BEST button in the band centre
 	ShowRollButton = false,              -- rolls are free and automatic: no ROLL button (2026-12-13)
 	SmallSize = 50, SmallX = 0.075,      -- ODDS / FOCUS at the band ends
 	LabelSize = 13,
 	RollSize = 78, RollY = 30,           -- ROLL hexagon size and centre (px from the band top)
-	RollRim = Color3.fromHex("FFC53D"), RollBody = Color3.fromHex("1B1E27"), RollRimOff = Color3.fromHex("343947"),
+	RollRim = Color3.fromHex("FFC53D"), RollBody = Color3.fromHex("1C1C21"), RollRimOff = Color3.fromHex("3E3E46"),
 	RollGlow = Color3.fromHex("FFC53D"), GlowPulse = 2.2, GlowMin = 0.7, GlowMax = 0.88,
 	AutoGlow = Color3.fromHex("58CC6A"),
-	BadgeColor = Color3.fromHex("EF4E4E"), FreeColor = Color3.fromHex("58CC6A"),
+	BadgeColor = Color3.fromHex("EE3A3F"), FreeColor = Color3.fromHex("3FD154"),
 	PressGap = 0.3,                      -- seconds between roll requests from the button
 	FocusGlyph = "\u{1F441}",
 }

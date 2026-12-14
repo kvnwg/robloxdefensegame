@@ -13,7 +13,14 @@ end
 
 function WaveMath.EnemyCount(world, wave: number): number
 	local w = world.Waves
-	return math.min(w.MaxEnemyCount, math.floor(w.BaseEnemyCount + w.CountPerWave * (wave - 1)))
+	local n = math.min(w.MaxEnemyCount, math.floor(w.BaseEnemyCount + w.CountPerWave * (wave - 1)))
+	return n * ((GameConfig.Horde and GameConfig.Horde.CountMult) or 1)
+end
+
+-- Coins / Cash a kill of this enemy is worth, as a multiplier (hordes: each mob is worth less)
+function WaveMath.RewardMult(enemy): number
+	if enemy.IsBoss or not GameConfig.Horde then return 1 end
+	return GameConfig.Horde.RewardMult or 1
 end
 
 function WaveMath.IsBossWave(world, wave: number): boolean
@@ -34,11 +41,14 @@ function WaveMath.Health(world, enemy, wave: number, players: number, nightMult:
 	local h = enemy.Health * world.Waves.HealthGrowthPerWave ^ (wave - 1) * WaveMath.DifficultyMult(players) * (nightMult or 1)
 	if enemy.IsBoss then h *= world.Waves.BossHealthMult end
 	h *= GameConfig.EnemyHealthMult or 1
+	if not enemy.IsBoss and GameConfig.Horde then h *= GameConfig.Horde.HealthMult or 1 end -- hordes of weaker mobs
 	return math.max(1, math.floor(h))
 end
 
 function WaveMath.Damage(world, enemy, wave: number): number
-	return enemy.Damage * (world.Waves.DamageGrowthPerWave or 1) ^ (wave - 1)
+	local d = enemy.Damage * (world.Waves.DamageGrowthPerWave or 1) ^ (wave - 1) * (GameConfig.EnemyDamageMult or 1)
+	if not enemy.IsBoss and GameConfig.Horde then d *= GameConfig.Horde.DamageMult or 1 end
+	return d
 end
 
 -- Weighted random regular enemy unlocked by this wave.

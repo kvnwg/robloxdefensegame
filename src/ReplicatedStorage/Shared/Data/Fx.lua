@@ -88,10 +88,12 @@ Fx.Boss = {
 Fx.WaveBanner = {
 	Color = Color3.fromRGB(255, 214, 90),
 	BossColor = Color3.fromRGB(255, 70, 70),
-	Panel = Color3.fromRGB(28, 24, 58),
+	Panel = Color3.fromRGB(43, 43, 48),     -- boss card body (UI theme charcoal)
 	Accent = Color3.fromRGB(140, 110, 255),
 	SlamTime = 0.28, Hold = 1.4, FadeTime = 0.45,
 	SlamFrom = 2.6,          -- starting scale
+	-- UI theme (2026-12-14): no box; big gold "WAVE N" + a glossy ribbon tag, centred at Y (below the roll slot)
+	Y = 0.45, TagColor = Color3.fromRGB(59, 140, 255), Ink = Color3.fromRGB(12, 12, 14),
 }
 
 -- Roll reveal tier effects: per-tier strength 0..1 is (Order - 1) / 9 from Data.Rarities.
@@ -356,6 +358,37 @@ Fx.TierVfx = {
 	},
 	-- enemy gates flare up when a wave starts (Announce WaveStart)
 	GateSurge = { Seconds = 3, RateMult = 5, LightMult = 2.5, Rings = 2, Segments = 12, Radius = { 3, 9 }, Spin = 5, BossColor = Color3.fromRGB(255, 70, 70) },
+}
+
+-- Placement assembly (PlaceAssemblyController, user request 2026-12-14): a newly placed turret or structure builds
+-- itself. Its pieces fly in from an exploded view bottom-up and snap home (ease-out-back), then a turret's head
+-- drops on spinning and locks in: clunk, haptic thump, small camera shake, dust and the tier flash. Distances in
+-- studs are multiplied by the model's size (hitbox width / 4). Times in seconds.
+Fx.Assemble = {
+	Enabled = true,
+	Radius = 170,            -- only animate placements this close to the camera (others just appear)
+	MaxConcurrent = 6,       -- more at once (e.g. a checkpoint restore) just appear
+	ReadyDelay = 1.5,        -- models already there when you join / stream in are never animated
+	Turret = {
+		Spread = 0.42, SpreadPerTier = 0.045,  -- time over which pieces start, bottom first (+ per tier above Common)
+		Jitter = 0.08, Flight = 0.3,           -- random start offset, seconds each piece flies
+		Explode = { 1.6, 3.6 }, Lift = { 2.2, 5 }, Spin = 1.3, -- start offset out / up, random start rotation (radians)
+		Overshoot = 1.55,                      -- ease-out-back strength of the snap
+		HeadDrop = 3.4, HeadSpin = 540, HeadTime = 0.34, HeadLead = 0.06, -- head falls from above while spinning
+		Settle = 0.26, SettleDip = 0.16,       -- the whole turret dips and springs back after the lock
+		Shake = { 0.2, 0.55 }, ShakeTime = 0.3, -- camera shake at the lock, Common .. Infinite (own placements)
+	},
+	Structure = {
+		Spread = 0.26, SpreadPerTier = 0.015, Jitter = 0.05, Flight = 0.24,
+		Explode = { 0.8, 1.8 }, Lift = { 1.6, 3.2 }, Spin = 0.9, Overshoot = 1.4,
+		Settle = 0.18, SettleDip = 0.08,
+		Shake = { 0.1, 0.22 }, ShakeTime = 0.2,
+	},
+	FadeIn = 0.35,           -- share of a piece's flight spent fading in
+	TickGap = 0.06,          -- at most one piece tick per this many seconds
+	TickSpeed = { 0.85, 1.45 }, -- tick pitch climbs as the build completes
+	MinTickVolume = 0.35,    -- pieces smaller than this (studs^3, before scaling) don't tick
+	OthersVolume = 0.6,      -- other players' placements: 3D sounds at this volume, no ticks/haptics/shake
 }
 
 return Fx

@@ -27,11 +27,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 5, CountPerWave = 0.9, MaxEnemyCount = 90,
 			HealthGrowthPerWave = 1.03,
-			SpawnInterval = 1.2, BreakSeconds = 10,
+			SpawnInterval = 1.2, BreakSeconds = 5,
 			EnemySpeedMult = 1.6,       -- all enemy speeds x this (big map pacing)
 			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.025, -- enemy damage to Core/structures x1.025 per wave (~11x by wave 100)
-			MaxWaveSeconds = 90,        -- next wave starts anyway after this long
+			MaxWaveSeconds = 60,        -- next wave starts anyway after this long (was 90; shorter downtime, user request 2026-12-14)
 		},
 		Roster = {
 			{ EnemyId = "ThistleWalker", FirstWave = 1,  Weight = 10 },
@@ -138,11 +138,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 6, CountPerWave = 1, MaxEnemyCount = 95,
 			HealthGrowthPerWave = 1.032,
-			SpawnInterval = 1.15, BreakSeconds = 10,
+			SpawnInterval = 1.15, BreakSeconds = 5,
 			EnemySpeedMult = 1.62,
 			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.026,
-			MaxWaveSeconds = 90,
+			MaxWaveSeconds = 60,
 		},
 		Roster = {
 			{ EnemyId = "DuneScuttler", FirstWave = 1, Weight = 10 },
@@ -192,11 +192,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 7, CountPerWave = 1.05, MaxEnemyCount = 100,
 			HealthGrowthPerWave = 1.034,
-			SpawnInterval = 1.1, BreakSeconds = 10,
+			SpawnInterval = 1.1, BreakSeconds = 5,
 			EnemySpeedMult = 1.64,
 			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.026,
-			MaxWaveSeconds = 90,
+			MaxWaveSeconds = 60,
 		},
 		Roster = {
 			{ EnemyId = "FrostCrawler", FirstWave = 1, Weight = 10 },
@@ -246,11 +246,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 8, CountPerWave = 1.1, MaxEnemyCount = 105,
 			HealthGrowthPerWave = 1.036,
-			SpawnInterval = 1.05, BreakSeconds = 10,
+			SpawnInterval = 1.05, BreakSeconds = 5,
 			EnemySpeedMult = 1.66,
 			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.027,
-			MaxWaveSeconds = 90,
+			MaxWaveSeconds = 60,
 		},
 		Roster = {
 			{ EnemyId = "BogLurker", FirstWave = 1, Weight = 10 },
@@ -300,11 +300,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 9, CountPerWave = 1.15, MaxEnemyCount = 110,
 			HealthGrowthPerWave = 1.038,
-			SpawnInterval = 1, BreakSeconds = 10,
+			SpawnInterval = 1, BreakSeconds = 5,
 			EnemySpeedMult = 1.68,
 			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.027,
-			MaxWaveSeconds = 90,
+			MaxWaveSeconds = 60,
 		},
 		Roster = {
 			{ EnemyId = "CinderImp", FirstWave = 1, Weight = 10 },
@@ -353,11 +353,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 10, CountPerWave = 1.2, MaxEnemyCount = 115,
 			HealthGrowthPerWave = 1.04,
-			SpawnInterval = 0.95, BreakSeconds = 10,
+			SpawnInterval = 0.95, BreakSeconds = 5,
 			EnemySpeedMult = 1.7,
 			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.028,
-			MaxWaveSeconds = 90,
+			MaxWaveSeconds = 60,
 		},
 		Roster = {
 			{ EnemyId = "TideCrab", FirstWave = 1, Weight = 10 },
@@ -407,11 +407,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 11, CountPerWave = 1.25, MaxEnemyCount = 120,
 			HealthGrowthPerWave = 1.042,
-			SpawnInterval = 0.9, BreakSeconds = 10,
+			SpawnInterval = 0.9, BreakSeconds = 5,
 			EnemySpeedMult = 1.72,
 			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.028,
-			MaxWaveSeconds = 90,
+			MaxWaveSeconds = 60,
 		},
 		Roster = {
 			{ EnemyId = "WispWanderer", FirstWave = 1, Weight = 10 },
@@ -462,11 +462,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 12, CountPerWave = 1.3, MaxEnemyCount = 125,
 			HealthGrowthPerWave = 1.044,
-			SpawnInterval = 0.85, BreakSeconds = 10,
+			SpawnInterval = 0.85, BreakSeconds = 5,
 			EnemySpeedMult = 1.75,
 			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.029,
-			MaxWaveSeconds = 90,
+			MaxWaveSeconds = 60,
 		},
 		Roster = {
 			{ EnemyId = "CloudstepRunner", FirstWave = 1, Weight = 10 },

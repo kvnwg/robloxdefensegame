@@ -70,13 +70,25 @@ local function runWave(id)
 		Announce:FireAllClients("BossSpawn", { BossName = boss.Name })
 	end
 	local started = os.clock()
-	for _ = 1, WaveMath.EnemyCount(world, wave) do
+	local isFinal = wave >= GameConfig.Run.WavesToClear
+	-- hordes (GameConfig.Horde): CountMult times the mobs in the same time, in small groups, at most MaxAlive at once
+	local H = GameConfig.Horde or {}
+	local mult = H.CountMult or 1
+	local group = math.max(1, math.min(H.GroupSize or 1, mult))
+	local total = WaveMath.EnemyCount(world, wave)
+	local spawned = 0
+	while spawned < total do
 		if not current(id) or skipTo then return false end
-		spawnEnemy(WaveMath.PickEnemy(world, wave, rng), spawns)
-		task.wait(world.Waves.SpawnInterval)
+		if not isFinal and os.clock() - started > (world.Waves.MaxWaveSeconds or 90) then break end
+		if EnemyService:Count() < (H.MaxAlive or math.huge) then
+			for _ = 1, math.min(group, total - spawned) do
+				spawnEnemy(WaveMath.PickEnemy(world, wave, rng), spawns)
+				spawned += 1
+			end
+		end
+		task.wait(world.Waves.SpawnInterval * group / mult)
 	end
 	-- Wait for the wave to be cleared (or time out, except on the final wave).
-	local isFinal = wave >= GameConfig.Run.WavesToClear
 	while EnemyService:Count() > 0 do
 		if not current(id) or skipTo then return false end
 		if not isFinal and os.clock() - started > (world.Waves.MaxWaveSeconds or 90) then break end
@@ -242,6 +254,7 @@ function RunManager:StopToIdle()
 	EnemyService:ClearAll()
 	PlacementService:ClearAll()
 	AugmentService:Reset()
+	require(script.Parent.RunUpgradeService):Reset()
 	RunPlayerService:ResetAll()
 	local map = workspace:FindFirstChild("Map")
 	local shop = map and map:FindFirstChild("CoopShop")

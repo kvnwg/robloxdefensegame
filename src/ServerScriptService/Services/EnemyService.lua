@@ -17,6 +17,7 @@ local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Sh
 local H = GameConfig.Hunt
 
 local RunState = RS:WaitForChild("RunState")
+local SpawnRifts = require(script.Parent.SpawnRifts)
 
 local PATH_PARAMS = { AgentRadius = 2.5, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 8 }
 local SPREAD = 3         -- random sideways offset so enemies don't walk single file
@@ -164,10 +165,36 @@ local function flyingPath(spawnPart): { Vector3 }
 	return pts
 end
 
+-- Enemies start GameConfig.Hunt.SpawnDistance studs from the map centre, partway along the gate route (user request
+-- 2026-12-14: spawn closer, not at the map edges). The route is cut where it first comes that close; a rift
+-- (SpawnRifts) marks the spot. Routes that start closer than that are kept whole.
+local function trimPath(points, flying)
+	local D = GameConfig.Hunt.SpawnDistance
+	if not D or #points < 2 then return points end
+	local function dist(p) return math.sqrt(p.X * p.X + p.Z * p.Z) end
+	if dist(points[1]) <= D then return points end
+	for i = 2, #points do
+		local db = dist(points[i])
+		if db <= D then
+			local a, b = points[i - 1], points[i]
+			local da = dist(a)
+			local p = a:Lerp(b, math.clamp((da - D) / math.max(da - db, 1e-3), 0, 1))
+			local out = { flying and p or ground(p.X, p.Z) }
+			for j = i, #points do table.insert(out, points[j]) end
+			return out
+		end
+	end
+	return points
+end
+
 local function getPath(spawnPart, flying)
 	local key = flying and ("fly:" .. spawnPart:GetFullName()) or spawnPart
 	if not pathCache[key] then
-		pathCache[key] = flying and flyingPath(spawnPart) or computePath(spawnPart)
+		local full = flying and flyingPath(spawnPart) or computePath(spawnPart)
+		pathCache[key] = trimPath(full, flying)
+	end
+	if not flying and GameConfig.Hunt.SpawnDistance then
+		SpawnRifts.Place(spawnPart, pathCache[key][1]) -- no-op when it is already there
 	end
 	return pathCache[key]
 end
@@ -177,6 +204,7 @@ function EnemyService:InvalidatePaths()
 end
 
 function EnemyService:PrecomputePaths()
+	SpawnRifts.Clear() -- a new run (maybe a new map): fresh rifts in this world's gate colours
 	for _, sp in ipairs(self:GetSpawns()) do
 		getPath(sp, false)
 		getPath(sp, true)
@@ -196,7 +224,8 @@ end
 function EnemyService:Spawn(enemy, spawnPart, stats)
 	local model = EnemyModels.Create(enemy)
 	local points = getPath(spawnPart, enemy.Flying)
-	local offset = Vector3.new(rng:NextNumber(-SPREAD, SPREAD), 0, rng:NextNumber(-SPREAD, SPREAD))
+	local sp = (GameConfig.Horde and GameConfig.Horde.Spread) or SPREAD
+	local offset = Vector3.new(rng:NextNumber(-sp, sp), 0, rng:NextNumber(-sp, sp))
 	local height = EnemyModels.RootHeight(enemy)
 	local g = points[1] + offset
 
@@ -212,6 +241,7 @@ function EnemyService:Spawn(enemy, spawnPart, stats)
 		Fill = model.PrimaryPart.HealthBar.Back.Fill,
 	}
 	model:PivotTo(CFrame.new(state.Position))
+	SpawnRifts.Burst(spawnPart)
 	model:SetAttribute("Health", state.Health)
 	model:SetAttribute("MaxHealth", state.MaxHealth)
 	model.Parent = folder
@@ -517,6 +547,9 @@ function EnemyService:Init()
 	folder.Name = "Enemies"
 	folder.Parent = workspace
 	RunService.Heartbeat:Connect(step)
+	RunState:GetAttributeChangedSignal("State"):Connect(function()
+		if RunState:GetAttribute("State") == "Idle" then SpawnRifts.Clear() end
+	end)
 
 	local fxRemote = RS:WaitForChild("Remotes"):WaitForChild("DamageFx")
 	task.spawn(function()

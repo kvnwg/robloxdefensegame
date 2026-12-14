@@ -61,21 +61,25 @@ function PlacementService:CountFor(player)
 end
 
 -- placed turrets / structures of one player (Placement.Limits)
+-- turrets, structures (traps not included: no cap), traps
 function PlacementService:CountKinds(player)
-	local t, s = 0, 0
+	local t, s, tr = 0, 0, 0
 	for _, o in pairs(placed) do
 		if o.Owner == player then
-			if o.Category == "Turret" then t += 1 elseif o.Category == "Structure" then s += 1 end
+			if o.Category == "Turret" then t += 1
+			elseif o.Item and o.Item.Trap then tr += 1
+			elseif o.Category == "Structure" then s += 1 end
 		end
 	end
-	return t, s
+	return t, s, tr
 end
 
 -- player attributes for the HUD: TurretsPlaced/TurretLimit, StructuresPlaced/StructureLimit
 function PlacementService:SyncLimits(player)
 	if not player or not player.Parent then return end
 	local maxT, maxS = require(script.Parent.LuckService):PlaceLimits(player)
-	local t, s = self:CountKinds(player)
+	local t, s, tr = self:CountKinds(player)
+	player:SetAttribute("TrapsPlaced", tr)
 	player:SetAttribute("TurretLimit", maxT)
 	player:SetAttribute("StructureLimit", maxS)
 	player:SetAttribute("TurretsPlaced", t)
@@ -153,6 +157,8 @@ local function postNear(other, part: BasePart): boolean
 	return false
 end
 
+local refreshPassages -- defined below (passages between rooms)
+
 local function refreshSeams(obj)
 	if not connectable(obj) then return end
 	local hb = obj.Model.PrimaryPart
@@ -167,8 +173,10 @@ local function refreshSeams(obj)
 			end
 		end
 	end
+	local passages = obj.Model:FindFirstChild("Passages")
 	for _, part in ipairs(obj.Model:GetDescendants()) do
-		if part:IsA("BasePart") and part ~= hb and part.Name ~= "Foundation" then
+		if part:IsA("BasePart") and part ~= hb and part.Name ~= "Foundation" and part:GetAttribute("PassT") == nil
+			and not (passages and part:IsDescendantOf(passages)) then
 			local hide = false
 			for _, o in ipairs(near) do
 				if insideBox(part.Position, o.CFrame, o.Size) then hide = true break end
@@ -180,6 +188,323 @@ local function refreshSeams(obj)
 				end
 			end
 			setSeamHidden(part, hide)
+		end
+	end
+	refreshPassages(obj)
+end
+
+---------------------------------------------------------------- passages between rooms
+-- Rooms that touch get a way through (user request 2026-12-14: "when structures are built on each other, create ways
+-- or doorways so that each room can get to the other room"):
+--  * side by side on the same floor: a doorway is cut through both shared walls (or, when one room's front door is on
+--    the shared side, the other room's wall is opened in line with that door);
+--  * a room stacked on a room: a hatch through the lower roof and the upper floor, and a ladder (an invisible
+--    TrussPart to climb, wooden rails and rungs to see).
+-- The original wall / roof / floor part is hidden (attributes PassT / PassC) and rebuilt with gaps from clones in the
+-- room model's "Passages" folder; it all comes back when the neighbour goes. Tunables: GameConfig.Placement.Passages.
+local PASS = P.Passages or {}
+
+local function isRoom(o)
+	return connectable(o) and o.Kind == "Room"
+end
+
+-- world-space footprint rect { x0, x1, z0, z1 } (rooms turn in quarter turns) and bottom / top heights
+local function rectOf(o)
+	local cf, s = o.CFrame, o.Size
+	local rx, lk = cf.RightVector, cf.LookVector
+	local hx = math.abs(rx.X) * s.X / 2 + math.abs(lk.X) * s.Z / 2
+	local hz = math.abs(rx.Z) * s.X / 2 + math.abs(lk.Z) * s.Z / 2
+	return { cf.X - hx, cf.X + hx, cf.Z - hz, cf.Z + hz }, cf.Y - s.Y / 2
+end
+
+local function shrink(r, d) return { r[1] + d, r[2] - d, r[3] + d, r[4] - d } end
+local function intersect(a, b) return { math.max(a[1], b[1]), math.min(a[2], b[2]), math.max(a[3], b[3]), math.min(a[4], b[4]) } end
+
+-- which wall of room o faces the world direction dir: WallR (+X), WallL (-X), WallBack (+Z), Front (-Z, the door)
+local function sideFacing(o, dir)
+	local v = o.CFrame:VectorToObjectSpace(dir)
+	if math.abs(v.X) > math.abs(v.Z) then return v.X > 0 and "WallR" or "WallL" end
+	return v.Z > 0 and "WallBack" or "Front"
+end
+
+local function doorOf(o) -- world centre, width, height of a room's front door (ItemModels buildRoom)
+	local X, Y = o.Size.X, o.Size.Y
+	local w = X >= 24 and 6 or 4
+	local h = math.min(X >= 24 and 8 or 6, Y - 1.2 - 1.5)
+	return o.CFrame:PointToWorldSpace(Vector3.new(0, 0, -o.Size.Z / 2)), w, h
+end
+
+local function passFolder(o)
+	local f = o.Model:FindFirstChild("Passages")
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = "Passages"
+		f.Parent = o.Model
+	end
+	return f
+end
+
+local function hidePart(part, hidden)
+	if hidden and part:GetAttribute("PassT") == nil then
+		part:SetAttribute("PassT", part.Transparency)
+		part:SetAttribute("PassC", part.CanCollide)
+		part.Transparency, part.CanCollide = 1, false
+	elseif not hidden and part:GetAttribute("PassT") ~= nil then
+		part.Transparency, part.CanCollide = part:GetAttribute("PassT"), part:GetAttribute("PassC") ~= false
+		part:SetAttribute("PassT", nil)
+		part:SetAttribute("PassC", nil)
+	end
+end
+
+local function piece(src, name, size, cf, parent)
+	local p = src:Clone()
+	for k in pairs(p:GetAttributes()) do p:SetAttribute(k, nil) end
+	p:ClearAllChildren()
+	p.Name = name
+	p.Size = size
+	p.CFrame = cf
+	p.Transparency = src:GetAttribute("PassT") or src.Transparency
+	p.CanCollide = src:GetAttribute("PassC") ~= false
+	p.Parent = parent
+	return p
+end
+
+-- Replaces box part src by pieces that leave out the given local XZ rects (holes in a roof / floor). Returns parts.
+local function boxWithHoles(src, holes, parent)
+	local hx, hz = src.Size.X / 2, src.Size.Z / 2
+	local xs, zs = { -hx, hx }, { -hz, hz }
+	for _, h in ipairs(holes) do
+		table.insert(xs, math.clamp(h[1], -hx, hx)) table.insert(xs, math.clamp(h[2], -hx, hx))
+		table.insert(zs, math.clamp(h[3], -hz, hz)) table.insert(zs, math.clamp(h[4], -hz, hz))
+	end
+	table.sort(xs) table.sort(zs)
+	local function inHole(x, z)
+		for _, h in ipairs(holes) do
+			if x > h[1] and x < h[2] and z > h[3] and z < h[4] then return true end
+		end
+		return false
+	end
+	local out = {}
+	for j = 1, #zs - 1 do
+		local z0, z1 = zs[j], zs[j + 1]
+		if z1 - z0 > 0.02 then
+			local runStart = nil
+			for i = 1, #xs do
+				local solid = i < #xs and xs[i + 1] - xs[i] > 0.02 and not inHole((xs[i] + xs[i + 1]) / 2, (z0 + z1) / 2)
+				if solid and not runStart then runStart = xs[i] end
+				local skip = i < #xs and xs[i + 1] - xs[i] <= 0.02
+				if runStart and not solid and not skip then
+					local x0, x1 = runStart, xs[i]
+					table.insert(out, piece(src, src.Name .. "Cut", Vector3.new(x1 - x0, src.Size.Y, z1 - z0),
+						src.CFrame * CFrame.new((x0 + x1) / 2, 0, (z0 + z1) / 2), parent))
+					runStart = nil
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Replaces wall part src by pieces with doorway gaps; gaps = { { u (along the long axis, local), w, h } }.
+local function wallWithGaps(src, gaps, parent)
+	local alongX = src.Size.X >= src.Size.Z
+	local L = alongX and src.Size.X or src.Size.Z
+	local H = src.Size.Y
+	local function at(u, y)
+		return src.CFrame * (alongX and CFrame.new(u, y, 0) or CFrame.new(0, y, u))
+	end
+	local function sz(len, h)
+		return alongX and Vector3.new(len, h, src.Size.Z) or Vector3.new(src.Size.X, h, len)
+	end
+	table.sort(gaps, function(a, b) return a[1] < b[1] end)
+	local out, cursor = {}, -L / 2
+	for _, g in ipairs(gaps) do
+		local a = math.clamp(g[1] - g[2] / 2, -L / 2 + 0.4, L / 2 - 0.4)
+		local b = math.clamp(g[1] + g[2] / 2, -L / 2 + 0.4, L / 2 - 0.4)
+		if b - a > 1 and a >= cursor then
+			if a - cursor > 0.02 then table.insert(out, piece(src, src.Name .. "Cut", sz(a - cursor, H), at((cursor + a) / 2, 0), parent)) end
+			local h = math.min(g[3], H - 0.6)
+			table.insert(out, piece(src, src.Name .. "Lintel", sz(b - a, H - h), at((a + b) / 2, -H / 2 + h + (H - h) / 2), parent))
+			cursor = b
+		end
+	end
+	if L / 2 - cursor > 0.02 then table.insert(out, piece(src, src.Name .. "Cut", sz(L / 2 - cursor, H), at((cursor + L / 2) / 2, 0), parent)) end
+	return out
+end
+
+-- hatch between a lower room lo and a room up stacked on it: world rect { x0, x1, z0, z1 } and the lower room's back
+-- direction (the ladder leans on that side), or nil if they don't overlap enough
+local function hatchFor(lo, up)
+	local inset = 0.3 + 1 + 0.2 -- wall inset + wall thickness + margin (buildRoom)
+	local q = intersect(shrink((rectOf(lo)), inset), shrink((rectOf(up)), inset))
+	local S = PASS.Hatch or 4
+	if q[2] - q[1] < S or q[4] - q[3] < S then return nil end
+	local back = -lo.CFrame.LookVector -- local +Z
+	local cx, cz = (q[1] + q[2]) / 2, (q[3] + q[4]) / 2
+	local r
+	if math.abs(back.X) > math.abs(back.Z) then
+		r = back.X > 0 and { q[2] - S, q[2], cz - S / 2, cz + S / 2 } or { q[1], q[1] + S, cz - S / 2, cz + S / 2 }
+		back = Vector3.new(back.X > 0 and 1 or -1, 0, 0)
+	else
+		r = back.Z > 0 and { cx - S / 2, cx + S / 2, q[4] - S, q[4] } or { cx - S / 2, cx + S / 2, q[3], q[3] + S }
+		back = Vector3.new(0, 0, back.Z > 0 and 1 or -1)
+	end
+	return r, back
+end
+
+-- world rect -> local XZ rect of a part
+local function localRect(part, r)
+	local a = part.CFrame:PointToObjectSpace(Vector3.new(r[1], part.Position.Y, r[3]))
+	local b = part.CFrame:PointToObjectSpace(Vector3.new(r[2], part.Position.Y, r[4]))
+	return { math.min(a.X, b.X), math.max(a.X, b.X), math.min(a.Z, b.Z), math.max(a.Z, b.Z) }
+end
+
+local function buildLadder(lo, up, r, back, parent)
+	local bottom = lo.CFrame.Y - lo.Size.Y / 2 + 0.6
+	local top = up.CFrame.Y - up.Size.Y / 2 + 0.6 + (PASS.LadderLift or 2.6)
+	local h = math.ceil((top - bottom) / 2) * 2
+	local cx, cz = (r[1] + r[2]) / 2, (r[3] + r[4]) / 2
+	local pos = Vector3.new(cx, bottom + h / 2, cz) + back * ((PASS.Hatch or 4) / 2 - 1)
+	local face = CFrame.lookAt(pos, pos - back) -- looks into the room
+	local t = Instance.new("TrussPart")
+	t.Name = "LadderTruss"
+	t.Style = Enum.Style.NoSupports
+	t.Size = Vector3.new(2, h, 2)
+	t.CFrame = face
+	t.Transparency = 1
+	t.Anchored, t.CanCollide, t.CanQuery, t.CanTouch = true, true, false, false
+	t.Parent = parent
+	local function deco(name, size, cf, color)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = Enum.Material.Wood
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Parent = parent
+		return p
+	end
+	local railH = top - 0.4 - bottom
+	for _, s in ipairs({ -1, 1 }) do
+		deco("LadderRail", Vector3.new(0.35, railH, 0.35), face * CFrame.new(s * 1.0, -h / 2 + railH / 2, 0.4), PASS.LadderColor or Color3.fromRGB(122, 84, 52))
+	end
+	local y = 0.9
+	while y < railH - 0.3 do
+		deco("LadderRung", Vector3.new(2.0, 0.22, 0.3), face * CFrame.new(0, -h / 2 + y, 0.4), PASS.RungColor or Color3.fromRGB(150, 108, 70))
+		y += 1.05
+	end
+end
+
+function refreshPassages(obj)
+	if PASS.Enabled == false or not isRoom(obj) then return end
+	obj.PassSig = obj.PassSig or {}
+	obj.PassParts = obj.PassParts or {}
+	local want = {} -- [key] = { sig = string, build = function(folder) -> parts }
+	local rect, bottom = rectOf(obj)
+	local touch, same = PASS.Touch or 0.6, PASS.SameFloor or 0.75
+	local gapsByWall = {}
+	local roofHoles, floorHoles, ladders = {}, {}, {}
+	for _, o in pairs(placed) do
+		if o ~= obj and isRoom(o) then
+			local r2, b2 = rectOf(o)
+			if math.abs(b2 - bottom) <= same and o.StackedOn ~= obj and obj.StackedOn ~= o then
+				-- side by side: find the touching side
+				local dir, axisZ, lo, hi
+				if math.abs(rect[2] - r2[1]) <= touch then dir, axisZ = Vector3.xAxis, true
+				elseif math.abs(rect[1] - r2[2]) <= touch then dir, axisZ = -Vector3.xAxis, true
+				elseif math.abs(rect[4] - r2[3]) <= touch then dir, axisZ = Vector3.zAxis, false
+				elseif math.abs(rect[3] - r2[4]) <= touch then dir, axisZ = -Vector3.zAxis, false end
+				if dir then
+					if axisZ then lo, hi = math.max(rect[3], r2[3]), math.min(rect[4], r2[4])
+					else lo, hi = math.max(rect[1], r2[1]), math.min(rect[2], r2[2]) end
+					if hi - lo >= (PASS.MinShared or 6) then
+						local mine, theirs = sideFacing(obj, dir), sideFacing(o, -dir)
+						local c, w, h = (lo + hi) / 2, PASS.Width or 4, math.min(PASS.Height or 6, obj.Size.Y - 2.7, o.Size.Y - 2.7)
+						local ok = true
+						if mine == "Front" or theirs == "Front" then
+							local door, dw, dh = doorOf(mine == "Front" and obj or o)
+							c, w, h = axisZ and door.Z or door.X, dw, dh
+							ok = c - w / 2 >= lo + 0.3 and c + w / 2 <= hi - 0.3 and not (mine == "Front" and theirs == "Front")
+						end
+						if ok and mine ~= "Front" then
+							gapsByWall[mine] = gapsByWall[mine] or {}
+							table.insert(gapsByWall[mine], { c = c, axisZ = axisZ, w = w, h = h })
+						end
+					end
+				end
+			elseif o.StackedOn == obj then
+				local r, back = hatchFor(obj, o)
+				if r then
+					table.insert(roofHoles, r)
+					table.insert(ladders, { up = o, r = r, back = back })
+				end
+			elseif obj.StackedOn == o then
+				local r = hatchFor(o, obj)
+				if r then table.insert(floorHoles, r) end
+			end
+		end
+	end
+	local function round(v) return math.floor(v * 10 + 0.5) end
+	for wallName, gaps in pairs(gapsByWall) do
+		local src = obj.Model:FindFirstChild(wallName)
+		if src and src:IsA("BasePart") then
+			local local_ = {}
+			local sig = {}
+			for _, g in ipairs(gaps) do
+				local wp = g.axisZ and Vector3.new(src.Position.X, src.Position.Y, g.c) or Vector3.new(g.c, src.Position.Y, src.Position.Z)
+				local lp = src.CFrame:PointToObjectSpace(wp)
+				local u = src.Size.X >= src.Size.Z and lp.X or lp.Z
+				table.insert(local_, { u, g.w, g.h })
+				table.insert(sig, round(u) .. ":" .. round(g.w) .. ":" .. round(g.h))
+			end
+			table.sort(sig)
+			want[wallName] = { sig = table.concat(sig, ","), src = src, build = function(f) return wallWithGaps(src, local_, f) end }
+		end
+	end
+	local function holesKey(name, holes)
+		local src = obj.Model:FindFirstChild(name)
+		if not src or not src:IsA("BasePart") or #holes == 0 then return end
+		local loc, sig = {}, {}
+		for _, r in ipairs(holes) do
+			local lr = localRect(src, r)
+			table.insert(loc, lr)
+			table.insert(sig, round(lr[1]) .. ":" .. round(lr[2]) .. ":" .. round(lr[3]) .. ":" .. round(lr[4]))
+		end
+		table.sort(sig)
+		want[name] = { sig = table.concat(sig, ","), src = src, build = function(f) return boxWithHoles(src, loc, f) end }
+	end
+	holesKey("Roof", roofHoles)
+	holesKey("Floor", floorHoles)
+	if #ladders > 0 then
+		local sig = {}
+		for _, l in ipairs(ladders) do table.insert(sig, l.up.Id .. "@" .. round(l.r[1]) .. ":" .. round(l.r[3])) end
+		table.sort(sig)
+		want.Ladder = { sig = table.concat(sig, ","), build = function(f)
+			for _, l in ipairs(ladders) do buildLadder(obj, l.up, l.r, l.back, f) end
+			return {}
+		end }
+	end
+	-- apply: rebuild what changed, restore what is gone
+	for key, old in pairs(obj.PassSig) do
+		if not want[key] or want[key].sig ~= old then
+			local f = obj.Model:FindFirstChild("Passages")
+			local sub = f and f:FindFirstChild(key)
+			if sub then sub:Destroy() end
+			local src = obj.Model:FindFirstChild(key)
+			if src and src:IsA("BasePart") then hidePart(src, false) end
+			obj.PassSig[key] = nil
+		end
+	end
+	for key, w in pairs(want) do
+		if obj.PassSig[key] ~= w.sig then
+			local sub = Instance.new("Folder")
+			sub.Name = key
+			sub.Parent = passFolder(obj)
+			if w.src then hidePart(w.src, true) end
+			w.build(sub)
+			obj.PassSig[key] = w.sig
 		end
 	end
 end
@@ -251,9 +576,9 @@ function PlacementService:Place(player, uid, spec)
 		local maxT, maxS = require(script.Parent.LuckService):PlaceLimits(player)
 		local t, s = self:CountKinds(player)
 		if item.Category == "Turret" and t >= maxT then
-			return false, ("Turret limit reached (%d/%d). Rebirth for more, or pick one up."):format(t, maxT)
-		elseif item.Category == "Structure" and s >= maxS then
-			return false, ("Structure limit reached (%d/%d). Rebirth for more, or pick one up."):format(s, maxS)
+			return false, ("Turret limit reached (%d/%d). Buy Extra Turret in the Run Shop, rebirth, or pick one up."):format(t, maxT)
+		elseif item.Category == "Structure" and not item.Trap and s >= maxS then
+			return false, ("Wall limit reached (%d/%d). Buy Extra Wall in the Run Shop, rebirth, or pick one up."):format(s, maxS)
 		end
 	end
 
@@ -424,6 +749,42 @@ function PlacementService:EquipBest(player)
 	return true, "Equipped best turrets: " .. table.concat(parts, ", ")
 end
 
+-- Swaps one of the player's placed turrets for a bag turret on the same spot (hotbar drag onto a turret,
+-- user request 2026-12-14). The old one goes back to the bag even when the bag is full (the new one just left it).
+-- If the new one doesn't fit there, the old one is put back. Returns ok, message.
+function PlacementService:Swap(player, uid, placedId)
+	if not runActive() then return false, "No run in progress" end
+	local o = type(placedId) == "string" and placed[placedId]
+	if not o or o.Dead then return false, "That turret is gone" end
+	if o.Owner ~= player then return false, "That turret isn't yours" end
+	if o.Category ~= "Turret" then return false, "Drop it on one of your turrets to swap" end
+	local st = RunPlayerService:Get(player)
+	if not st or type(uid) ~= "string" then return false, "Bad request" end
+	local entry
+	for _, e in ipairs(st.Inventory) do if e.Uid == uid then entry = e break end end
+	local item = entry and ItemCatalog.Get(entry.ItemId)
+	if not item or item.Category ~= "Turret" then return false, "Only turrets can be swapped" end
+	local spec
+	if o.Host then
+		spec = { HostId = o.Host.Id, Slot = o.Slot }
+	else
+		local _, ry = o.CFrame:ToEulerAnglesYXZ()
+		spec = { X = o.CFrame.X, Z = o.CFrame.Z, Rotation = math.deg(ry) }
+	end
+	local e = o.Entry
+	local back = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
+		HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil }
+	self:Remove(o, false)
+	local ok, msg = self:Place(player, uid, spec)
+	local returned = RunPlayerService:AddItem(player, back)
+	if not ok then
+		-- doesn't fit there: put the old one back where it was
+		if returned then self:Place(player, returned.Uid, spec) end
+		return false, msg or "It doesn't fit there"
+	end
+	return true, "Swapped"
+end
+
 local function countTree(obj)
 	local n = 1
 	for _, c in pairs(obj.Children) do n += countTree(c) end
@@ -497,6 +858,27 @@ function PlacementService:Sell(player, id)
 	if returned > 0 then msg ..= (" (%d mounted item%s back in your bag)"):format(returned, returned == 1 and "" or "s") end
 	if soldExtra > 0 then msg ..= (" (bag full: %d mounted item%s sold too)"):format(soldExtra, soldExtra == 1 and "" or "s") end
 	notify(player, msg, "success")
+end
+
+-- Run Shop "Field Repair" (Data.RunUpgrades): damaged things of `owner` (nil = everyone's), and fixing them.
+function PlacementService:DamagedCount(owner)
+	local n = 0
+	for _, obj in pairs(placed) do
+		if not obj.Dead and (owner == nil or obj.Owner == owner) and obj.Health < obj.MaxHealth then n += 1 end
+	end
+	return n
+end
+
+function PlacementService:RepairAll(owner)
+	local n = 0
+	for _, obj in pairs(placed) do
+		if not obj.Dead and (owner == nil or obj.Owner == owner) and obj.Health < obj.MaxHealth then
+			obj.Health = obj.MaxHealth
+			if obj.Model and obj.Model.Parent then obj.Model:SetAttribute("Health", obj.Health) end
+			n += 1
+		end
+	end
+	return n
 end
 
 function PlacementService:Damage(obj, amount: number)
@@ -618,7 +1000,8 @@ function PlacementService:Init()
 		local t = os.clock()
 		if last[player] and t - last[player] < 0.25 then return false, "Slow down" end
 		last[player] = t
-		local ok, a, b = pcall(self.Place, self, player, uid, spec)
+		local fn = (type(spec) == "table" and spec.SwapId ~= nil) and self.Swap or self.Place
+		local ok, a, b = pcall(fn, self, player, uid, type(spec) == "table" and spec.SwapId ~= nil and spec.SwapId or spec)
 		if not ok then warn("[PlacementService] " .. tostring(a)) return false, "Couldn't place that" end
 		return a, b
 	end

@@ -466,6 +466,11 @@ function PolishFxController:Start()
 			end
 			seenPlaced[id] = true
 			task.wait()
+			-- the dust kicks up when the assembly animation locks in (PlaceAssemblyController)
+			local lockIn = require(script.Parent.PlaceAssemblyController).LockDelay(m)
+			if lockIn > 0 then
+				task.wait(lockIn)
+			end
 			if not m:IsA("Model") or not m.Parent then
 				return
 			end

@@ -2,8 +2,8 @@
 -- (lobby-luxury). The meadow read as an empty field; the reference hub guides the eye with glowing chevrons on its
 -- paths and fills its flanks with low rounded forms. Everything here stays low (under ~5 studs) so the attractions
 -- stay visible from the spawn.
---   * Chevrons: glowing cyan V shapes on the spawn path, pointing to the fountain, plus a pair at the start of the
---     Dice Shop and Item Index paths.
+--   * Chevrons: a pair of glowing cyan V shapes at the start of the Dice Shop and Item Index paths. (The ones on the
+--     spawn path were removed at the user's request, 2026-12-14.)
 --   * Two vignettes on the flanks of the spawn path: mossy boulders, a cluster of glowing ice crystals, a flower bush.
 -- Edit-time: require(clone)() -> workspace.Lobby.Meadow (rebuilt each run). Needs the lobby terrain (Ground).
 local Kit = require(script.Parent.Kit)
@@ -95,17 +95,7 @@ return function()
 	local root = Kit.model(lobby, "Meadow")
 	local rng = Random.new(77)
 
-	-- spawn path chevrons (spawn at z 1792, plaza edge at z ~1729), following the path's gentle curve
 	local chev = Kit.model(root, "Chevrons")
-	local spawn, plaza = Vector3.new(0, 0, 1786), Vector3.new(0, 0, 1736)
-	local ctrl = Vector3.new(5, 0, 1760)
-	local n = 5
-	for i = 0, n - 1 do
-		local t = i / (n - 1)
-		local p = spawn:Lerp(ctrl, t):Lerp(ctrl:Lerp(plaza, t), t)
-		local ahead = spawn:Lerp(ctrl, t + 0.02):Lerp(ctrl:Lerp(plaza, t + 0.02), t + 0.02)
-		chevron(chev, p.X, p.Z, (ahead - p).Unit, 1.5)
-	end
 	-- Dice Shop (-X) and Item Index (+X) path starts
 	for _, sgn in ipairs({ -1, 1 }) do
 		for k = 0, 1 do

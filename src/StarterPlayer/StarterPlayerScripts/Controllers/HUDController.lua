@@ -137,11 +137,13 @@ function HUDController:Start()
 	top.AnchorPoint = Vector2.new(0, 0)
 	top.Position = UDim2.new()
 	top.Size = UDim2.fromOffset(WC.Width, WC.Height)
-	top.BackgroundColor3 = DARK
-	top.BackgroundTransparency = 0.08
+	-- UI theme: a charcoal card in a thick near-black outline with a faint checker (same family as the menus)
+	top.BackgroundColor3 = UIKit.T.Color.Panel
+	top.BackgroundTransparency = 0.04
 	top.BorderSizePixel = 0
 	UIKit.corner(top, UIKit.T.Radius.L)
-	local topStroke = UIKit.stroke(top, UIKit.T.Stroke.Outline, BLACK)
+	local topStroke = UIKit.stroke(top, 3, UIKit.T.Color.Ink)
+	UIKit.checker(top, { Cell = 10, Color = Color3.new(1, 1, 1), Transparency = 0.95, Radius = UIKit.T.Radius.L, ZIndex = top.ZIndex })
 
 	local worldLabel = blackStroke(UIKit.label(top, {
 		Name = "WorldLabel", Position = UDim2.new(0, 12, 0, 4), Size = UDim2.new(0.5, -12, 0, 16),
@@ -206,11 +208,12 @@ function HUDController:Start()
 	boss.AnchorPoint = Vector2.new(0, 0)
 	boss.Position = UDim2.new()
 	boss.Size = UDim2.fromOffset(WC.Width, WC.BossHeight)
-	boss.BackgroundColor3 = Color3.fromRGB(70, 14, 24)
-	boss.BackgroundTransparency = 0.1
+	boss.BackgroundColor3 = Color3.fromRGB(96, 16, 26)
+	boss.BackgroundTransparency = 0.04
 	boss.BorderSizePixel = 0
 	UIKit.corner(boss, 12)
-	UIKit.stroke(boss, 3, BLACK)
+	UIKit.stroke(boss, 3, UIKit.T.Color.Ink)
+	UIKit.checker(boss, { Cell = 10, Color = Color3.new(1, 1, 1), Transparency = 0.93, Radius = 12, ZIndex = boss.ZIndex })
 	UIKit.icon(boss, "Boss", {
 		Name = "BossIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(34, 34),
 	})

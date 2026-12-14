@@ -44,8 +44,8 @@ local function menuOpen()
 	for _, gui in ipairs(pg:GetChildren()) do
 		if gui:IsA("ScreenGui") and gui.Enabled then
 			for _, f in ipairs(gui:GetChildren()) do
-				-- PanelKit windows have a TitleBar child
-				if f:IsA("GuiObject") and f.Visible and f:FindFirstChild("TitleBar") then
+				-- PanelKit windows have a ThemeHeader (formerly TitleBar) child
+				if f:IsA("GuiObject") and f.Visible and (f:FindFirstChild("TitleBar") or f:FindFirstChild("ThemeHeader")) then
 					return true
 				end
 			end

@@ -16,11 +16,16 @@
 --   * Rooms/platforms: Attachments "Slot_Roof_<n>" / "Slot_Wall_<n>" on the Hitbox; WorldCFrame =
 --     where a mounted turret's bottom-center sits, upright, LookVector outward.
 --   * Lanterns: a Neon part "Lamp" with a PointLight (Range from LightRadius).
+--   * Turret size grows with rarity (item.ModelScale, Data.TurretDesigns): built at scale 1, then Model:ScaleTo.
+--     Epic+ turrets listed in Data.TurretDesigns are built by Util.TurretDesigns (steampunk / fantasy / sci-fi /
+--     cosmic signature designs). Models with attribute Spin (deg/s, SpinAxis) or Bob (studs) are animated by
+--     TurretAimController.
 
 local Data = script.Parent.Parent:WaitForChild("Data")
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Mutations = require(Data:WaitForChild("Mutations"))
 local Rarities = require(Data:WaitForChild("Rarities"))
+local TurretDesigns = require(script.Parent:WaitForChild("TurretDesigns"))
 
 local ItemModels = {}
 
@@ -400,25 +405,9 @@ end
 
 local PITCH_BIAS = { Cannonball = 8, Rocket = 6 }
 
-local function buildTurret(item, model)
-	local size = GameConfig.Placement.TurretSize
-	hitbox(model, size)
-	local L = look(item)
-	local t = L.Tier
-	local c = item.Color
-	local y0 = -size.Y / 2
-	-- static base
-	part(model, "BasePlate", V3(size.X, 0.5, size.Z), CF(0, y0 + 0.25, 0), darker(c, 0.42), SP, SOLID)
-	part(model, "BaseTop", V3(size.X - 0.7, 0.45, size.Z - 0.7), CF(0, y0 + 0.72, 0), L.Main, L.MainMat, SOLID)
-	for _, s in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
-		ball(model, "Bolt", 0.42, CF(s[1] * (size.X / 2 - 0.28), y0 + 0.52, s[2] * (size.Z / 2 - 0.28)), L.Trim, L.TrimMat, SMALL)
-	end
-	cylY(model, "Pedestal", 2.0, 1.2, CF(0, y0 + 1.5, 0), L.Frame, L.FrameMat, SOLID)
-	if t.Order >= 3 then cylY(model, "AccentRing", 2.12, 0.16, CF(0, y0 + 1.35, 0), L.Accent, L.AccentMat, SMALL) end
-	local turntable = cylY(model, "Turntable", 2.7, 0.3, CF(0, y0 + 2.15, 0), L.Trim, L.TrimMat)
-
-	-- head (yaw) + barrel (pitch)
-	local hy = y0 + 2.3
+-- Head (yaw) model with its YawPivot at height hy, its Barrel (pitch) model and pivotAt(y, z), which puts the
+-- Barrel's PitchPivot at (0, hy + y, z) and returns its CFrame.
+local function newHead(hy)
 	local head = Instance.new("Model")
 	head.Name = "Head"
 	local yaw = part(head, "YawPivot", V3(0.2, 0.2, 0.2), CF(0, hy, 0), WHITE, SP, { transp = 1, shadow = false })
@@ -431,6 +420,43 @@ local function buildTurret(item, model)
 		barrel.PrimaryPart = p
 		return p.CFrame
 	end
+	return head, barrel, pivotAt, yaw
+end
+
+-- helpers handed to Util.TurretDesigns (it can't require this module)
+local KIT = {
+	part = part, cylY = cylY, cylZ = cylZ, cylX = cylX, ball = ball, crystal = crystal, point = point,
+	darker = darker, lighter = lighter, sparkles = sparkles, glowLight = glowLight, rainbowSeq = rainbowSeq,
+	newHead = newHead,
+	C = { WHITE = WHITE, GOLD = GOLD, SILVER = SILVER, IRON = IRON, BLACK = BLACK, WOOD = WOOD, LEATHER = LEATHER, RAINBOW = RAINBOW },
+}
+
+local function buildTurret(item, model)
+	local size = GameConfig.Placement.TurretSize
+	hitbox(model, size)
+	local L = look(item)
+	local t = L.Tier
+	local c = item.Color
+	local y0 = -size.Y / 2
+	-- signature designs for rare turrets (Data.TurretDesigns)
+	local design = item.Design
+	if design and TurretDesigns.Builders[design.Design] then
+		TurretDesigns.Build(design, { Model = model, Item = item, L = L, Y0 = y0, Size = size, K = KIT })
+		return
+	end
+	-- static base
+	part(model, "BasePlate", V3(size.X, 0.5, size.Z), CF(0, y0 + 0.25, 0), darker(c, 0.42), SP, SOLID)
+	part(model, "BaseTop", V3(size.X - 0.7, 0.45, size.Z - 0.7), CF(0, y0 + 0.72, 0), L.Main, L.MainMat, SOLID)
+	for _, s in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+		ball(model, "Bolt", 0.42, CF(s[1] * (size.X / 2 - 0.28), y0 + 0.52, s[2] * (size.Z / 2 - 0.28)), L.Trim, L.TrimMat, SMALL)
+	end
+	cylY(model, "Pedestal", 2.0, 1.2, CF(0, y0 + 1.5, 0), L.Frame, L.FrameMat, SOLID)
+	if t.Order >= 3 then cylY(model, "AccentRing", 2.12, 0.16, CF(0, y0 + 1.35, 0), L.Accent, L.AccentMat, SMALL) end
+	local turntable = cylY(model, "Turntable", 2.7, 0.3, CF(0, y0 + 2.15, 0), L.Trim, L.TrimMat)
+
+	-- head (yaw) + barrel (pitch)
+	local hy = y0 + 2.3
+	local head, barrel, pivotAt, yaw = newHead(hy)
 	local build = TURRET[item.Projectile] or TURRET.Bullet
 	local tip = build(head, barrel, pivotAt, hy, L, item)
 	local muzzle = Instance.new("Attachment")
@@ -1093,12 +1119,19 @@ function ItemModels.Build(item, mutationId: string?)
 		return nil
 	end
 	addMutationEffect(model, mutationId)
+	local s = item.Category == "Turret" and item.ModelScale or 1
+	if s ~= 1 then
+		model:ScaleTo(s)
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("Light") then d.Range = math.min(d.Range * s, 60) end -- ScaleTo leaves light ranges alone
+		end
+	end
 	return model
 end
 
 -- Hitbox size an item will have when placed.
 function ItemModels.Size(item): Vector3
-	if item.Category == "Turret" then return GameConfig.Placement.TurretSize end
+	if item.Category == "Turret" then return GameConfig.Placement.TurretSize * (item.ModelScale or 1) end
 	if item.Kind == "Platform" then return Vector3.new(item.Footprint.X, (item.Height or 6) + 1, item.Footprint.Z) end
 	return item.Footprint
 end

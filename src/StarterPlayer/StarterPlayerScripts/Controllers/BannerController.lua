@@ -33,7 +33,7 @@ end
 local function text(parent, props)
 	local l = make("TextLabel", {
 		BackgroundTransparency = 1, FontFace = FONT_FACE, TextScaled = true, TextColor3 = Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.1, TextStrokeColor3 = Color3.fromRGB(20, 14, 40),
+		TextStrokeTransparency = 0.1, TextStrokeColor3 = Color3.fromRGB(12, 12, 14),
 	}, parent)
 	for k, v in pairs(props) do
 		l[k] = v
@@ -70,35 +70,43 @@ local function waveBanner(wave, isBoss)
 	if old then
 		old:Destroy()
 	end
+	-- UI theme (2026-12-14, reference style): no box. A big "WAVE N" in a gold (boss: red) ramp with a thick
+	-- near-black outline, and a glossy ribbon tag above it. Sits at c.Y, below the roll result slot.
 	local accent = isBoss and c.BossColor or c.Color
+	local y = c.Y or 0.4
 	local group = make("CanvasGroup", {
-		Name = "WaveBanner", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.26, 0),
-		Size = UDim2.fromOffset(420, 128), BackgroundTransparency = 1, GroupTransparency = 1,
+		Name = "WaveBanner", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, y, 0),
+		Size = UDim2.fromOffset(560, 150), BackgroundTransparency = 1, GroupTransparency = 1,
 	}, gui)
-	local panel = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -12, 1, -12),
-		BackgroundColor3 = c.Panel, BorderSizePixel = 0,
+	local ink = c.Ink or Color3.fromRGB(12, 12, 14)
+	-- ribbon tag
+	local tagCol = isBoss and c.BossColor or (c.TagColor or Color3.fromRGB(59, 140, 255))
+	local tag = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(210, 36),
+		BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Rotation = -3,
 	}, group)
-	make("UICorner", { CornerRadius = UDim.new(0, 22) }, panel)
-	make("UIStroke", { Thickness = 5, Color = accent, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, panel)
-	make("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(c.Panel:Lerp(isBoss and c.BossColor or c.Accent, 0.35), c.Panel),
-	}, panel)
-	-- accent stripe under the text
-	local stripe = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(0.6, 0, 0, 5),
-		BackgroundColor3 = accent, BorderSizePixel = 0,
-	}, panel)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, stripe)
-	text(panel, {
-		Text = isBoss and "BOSS WAVE" or "GET READY", TextColor3 = isBoss and c.BossColor or c.Accent:Lerp(Color3.new(1, 1, 1), 0.4),
-		Position = UDim2.new(0, 16, 0, 8), Size = UDim2.new(1, -32, 0, 24),
+	make("UICorner", { CornerRadius = UDim.new(0, 10) }, tag)
+	make("UIStroke", { Thickness = 3, Color = ink, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tag)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, tagCol:Lerp(Color3.new(1, 1, 1), 0.25)), ColorSequenceKeypoint.new(0.5, tagCol),
+		ColorSequenceKeypoint.new(0.8, tagCol), ColorSequenceKeypoint.new(0.801, tagCol:Lerp(Color3.new(0, 0, 0), 0.35)),
+		ColorSequenceKeypoint.new(1, tagCol:Lerp(Color3.new(0, 0, 0), 0.35)),
+	}) }, tag)
+	local tagText = text(tag, {
+		Text = isBoss and "BOSS WAVE" or "GET READY", Position = UDim2.new(0, 10, 0, 4), Size = UDim2.new(1, -20, 1, -10),
+		TextStrokeTransparency = 1,
 	})
-	text(panel, {
-		Text = "WAVE " .. tostring(wave), TextColor3 = accent,
-		Position = UDim2.new(0, 16, 0, 30), Size = UDim2.new(1, -32, 0, 66),
+	make("UIStroke", { Thickness = 2.5, Color = tagCol:Lerp(Color3.new(0, 0, 0), 0.6), LineJoinMode = Enum.LineJoinMode.Round }, tagText)
+	-- big number
+	local big = text(group, {
+		Text = "WAVE " .. tostring(wave), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6),
+		Size = UDim2.new(1, -20, 0, 100), TextStrokeTransparency = 1,
 	})
+	make("UIStroke", { Thickness = 6, Color = ink, LineJoinMode = Enum.LineJoinMode.Round }, big)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, accent:Lerp(Color3.new(1, 1, 1), 0.55)), ColorSequenceKeypoint.new(0.5, accent),
+		ColorSequenceKeypoint.new(1, accent:Lerp(Color3.new(0, 0, 0), 0.25)),
+	}) }, big)
 	local sc = make("UIScale", { Scale = c.SlamFrom * viewScale() }, group)
 	local base = viewScale()
 	TweenService:Create(sc, TweenInfo.new(c.SlamTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = base }):Play()
@@ -114,10 +122,10 @@ local function waveBanner(wave, isBoss)
 		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = base }):Play()
 		for _ = 1, 6 do
 			if my ~= waveToken or not group.Parent then return end
-			group.Position = UDim2.new(0.5, math.random(-6, 6), 0.26, math.random(-4, 4))
+			group.Position = UDim2.new(0.5, math.random(-6, 6), y, math.random(-4, 4))
 			task.wait(0.03)
 		end
-		group.Position = UDim2.new(0.5, 0, 0.26, 0)
+		group.Position = UDim2.new(0.5, 0, y, 0)
 		task.wait(c.Hold)
 		if my ~= waveToken or not group.Parent then return end
 		TweenService:Create(sc, TweenInfo.new(c.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = base * 1.15 }):Play()
@@ -274,7 +282,7 @@ local function bossEntrance(name)
 	})
 	-- health preview: bar fills up, number counts up
 	local barBack = make("Frame", {
-		Position = UDim2.fromOffset(160, 120), Size = UDim2.new(1, -176, 0, 20), BackgroundColor3 = Color3.fromRGB(20, 14, 34),
+		Position = UDim2.fromOffset(160, 120), Size = UDim2.new(1, -176, 0, 20), BackgroundColor3 = Color3.fromRGB(20, 20, 23),
 		BorderSizePixel = 0, ZIndex = 3,
 	}, holder)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, barBack)

@@ -109,15 +109,7 @@ function RollService:Roll(player, auto: boolean)
 		if not auto then notify(player, "Not enough Coins", "error") end
 		return false
 	end
-	if not RunPlayerService:HasRoom(player) then
-		if not auto then
-			notify(player, "Inventory full: sell some items", "error")
-		elseif os.clock() - (s.FullWarnAt or -1e9) >= (GameConfig.AutoRoll.FullWarnSeconds or 10) then
-			s.FullWarnAt = os.clock()
-			notify(player, "Bag full: Auto Roll paused. Sell or place items", "error")
-		end
-		return false
-	end
+	-- a full bag never stops rolling: after the roll the weakest item is sold (see autoSellOverflow)
 	if free then
 		s.FreeRolls -= 1
 		player:SetAttribute("FreeRolls", s.FreeRolls)
@@ -154,6 +146,7 @@ function RollService:Roll(player, auto: boolean)
 		ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,
 		SellValue = sellValue(item, mutation),
 	})
+	local autoSold = RollService:AutoSellOverflow(player, entry)
 	local newItem, newMut, newTrait = recordIndex(player, item, mutation, trait)
 	require(script.Parent.ProgressionService):CheckIndex(player)
 	local tierInfo = require(RS.Shared.Data.Rarities).ById[item.Rarity]
@@ -177,9 +170,52 @@ function RollService:Roll(player, auto: boolean)
 		Chance = item.Chance, EffectiveOdds = effective,
 		Mutation = entry.Mutation, Trait = entry.Trait,
 		New = newItem, NewMutation = newMut, NewTrait = newTrait,
+		AutoSold = autoSold, -- { Name, Rarity, Coins, IsNew } when the bag was full
 	})
 	announce(player, item, mutation, effective)
 	return true
+end
+
+-- Coins for selling these bag entries (augment and upgrade-tree sell bonuses included).
+local function sellTotal(player, entries)
+	local total = 0
+	for _, e in ipairs(entries) do total += e.SellValue or 0 end
+	return math.floor(total * AugmentService:Mult(player, "SellValueMult") * (1 + LuckService:UpgradeValue(player, "SellValue")))
+end
+
+-- How strong a bag entry is, for auto-selling: its rarity (1 in N) times its mutation multiplier.
+local function power(e)
+	local it = ItemCatalog.Get(e.ItemId)
+	local m = e.Mutation and require(RS.Shared.Data.Mutations).ById[e.Mutation]
+	return (it and it.Chance or 1) * (m and m.Multiplier or 1)
+end
+
+-- Bag over its limit after a roll (user request 2026-12-14: rolling never stops on a full bag): sell the weakest
+-- entries until it fits. The new roll counts too: if it is the weakest (ties included) it is the one sold.
+-- Returns { Name, Rarity, Coins, IsNew } for the last sale, or nil.
+function RollService:AutoSellOverflow(player, newEntry)
+	local s = RunPlayerService:Get(player)
+	local max = player:GetAttribute("InventoryMax") or math.huge
+	if not s or #s.Inventory <= max then return nil end
+	local info
+	while #s.Inventory > max do
+		local weakest, wp = nil, math.huge
+		for _, e in ipairs(s.Inventory) do
+			local p = power(e)
+			if p < wp or (p == wp and e == newEntry) then weakest, wp = e, p end
+		end
+		if not weakest then break end
+		local removed = RunPlayerService:RemoveItems(player, { weakest.Uid })
+		local coins = sellTotal(player, removed)
+		if coins > 0 then RunPlayerService:AddCoins(player, coins) end
+		local it = ItemCatalog.Get(weakest.ItemId)
+		info = { Name = it and it.Name or weakest.ItemId, Rarity = it and it.Rarity, Coins = coins, IsNew = weakest == newEntry }
+	end
+	if info and os.clock() - (s.FullWarnAt or -1e9) >= (GameConfig.AutoRoll.FullWarnSeconds or 10) then
+		s.FullWarnAt = os.clock()
+		notify(player, "Bag full: your weakest items are sold automatically", "info")
+	end
+	return info
 end
 
 function RollService:Sell(player, uids)
@@ -189,9 +225,7 @@ function RollService:Sell(player, uids)
 		if type(u) == "string" and #u < 64 then table.insert(clean, u) end
 	end
 	local removed = RunPlayerService:RemoveItems(player, clean)
-	local total = 0
-	for _, e in ipairs(removed) do total += e.SellValue end
-	total = math.floor(total * AugmentService:Mult(player, "SellValueMult") * (1 + LuckService:UpgradeValue(player, "SellValue"))) -- upgrade tree Sell branch
+	local total = sellTotal(player, removed) -- augment + upgrade tree Sell branch
 	if total > 0 then
 		RunPlayerService:AddCoins(player, total)
 		notify(player, ("Sold %d item%s for %d Coins"):format(#removed, #removed == 1 and "" or "s", total), "success")
@@ -215,7 +249,7 @@ function RollService:Init()
 		self:Sell(player, uids)
 	end)
 	Remotes.SettingsRequest.OnServerEvent:Connect(function(player, key, value)
-		if (key == "CameraShakeOn" or key == "WaveCameraOn" or key == "HitStopOn" or key == "AutoRollOn") and type(value) == "boolean" then
+		if (key == "CameraShakeOn" or key == "WaveCameraOn" or key == "HitStopOn" or key == "VibrationOn" or key == "AutoRollOn") and type(value) == "boolean" then
 			local data = DataService:GetData(player)
 			if data then data.Settings[key] = value end
 			player:SetAttribute(key, value)
@@ -240,7 +274,7 @@ function RollService:Init()
 		player:SetAttribute("SkipRevealBelow", profile.Data.Settings.SkipRevealBelow or 0)
 		player:SetAttribute("MusicVolume", profile.Data.Settings.MusicVolume or 0.5)
 		player:SetAttribute("SfxVolume", profile.Data.Settings.SfxVolume or 0.7)
-		for _, k in ipairs({ "CameraShakeOn", "WaveCameraOn", "HitStopOn" }) do
+		for _, k in ipairs({ "CameraShakeOn", "WaveCameraOn", "HitStopOn", "VibrationOn" }) do
 			if profile.Data.Settings[k] ~= nil then player:SetAttribute(k, profile.Data.Settings[k]) end
 		end
 	end)
@@ -248,7 +282,7 @@ function RollService:Init()
 		player:SetAttribute("SkipRevealBelow", profile.Data.Settings.SkipRevealBelow or 0)
 		player:SetAttribute("MusicVolume", profile.Data.Settings.MusicVolume or 0.5)
 		player:SetAttribute("SfxVolume", profile.Data.Settings.SfxVolume or 0.7)
-		for _, k in ipairs({ "CameraShakeOn", "WaveCameraOn", "HitStopOn" }) do
+		for _, k in ipairs({ "CameraShakeOn", "WaveCameraOn", "HitStopOn", "VibrationOn" }) do
 			if profile.Data.Settings[k] ~= nil then player:SetAttribute(k, profile.Data.Settings[k]) end
 		end
 	end

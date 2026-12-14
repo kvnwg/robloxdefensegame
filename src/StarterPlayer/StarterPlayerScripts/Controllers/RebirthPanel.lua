@@ -97,6 +97,13 @@ function RebirthPanel.Build(gui)
 	local cashNow, cashNowBox = valueBox(30, 96, "Cash")
 	local cashNext, cashNextBox = valueBox(W - 270, 96, "Cash")
 	arrow(96)
+	-- UI theme: the "after rebirth" side is the reward, so it reads green (green outline + green stroked text)
+	for _, pair in ipairs({ { luckNext, luckNextBox }, { cashNext, cashNextBox } }) do
+		local l, box = pair[1], pair[2]
+		l.TextColor3 = UI.Green
+		local st = box:FindFirstChildOfClass("UIStroke")
+		if st then st.Color = UI.Green; st.Thickness = 2.5 end
+	end
 
 	-- requirement box
 	local req = UIKit.new("Frame", {
@@ -131,7 +138,7 @@ function RebirthPanel.Build(gui)
 	})
 	local statsBtn = UIKit.button(body, {
 		Name = "StatsButton", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromOffset(W / 2 + 102, 284),
-		Size = UDim2.fromOffset(56, 56), Text = "", BackgroundColor3 = UI.BoxColor, Max = 36, ZIndex = 5,
+		Size = UDim2.fromOffset(56, 56), Text = "", BackgroundColor3 = UIKit.T.Color.Violet, Max = 36, ZIndex = 5,
 		Tooltip = "Rebirth Stats: spend Rebirth Points on permanent boosts",
 	})
 	UIKit.icon(statsBtn, "Upgrades", {

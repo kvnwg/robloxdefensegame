@@ -1,23 +1,68 @@
--- RunUpgrades: per-run upgrades bought with Coins (co-op: from the shared pile). Reset each run.
--- Id, Name, Description, PerLevel, MaxLevel, BaseCost, CostGrowth.
+-- RunUpgrades: the RUN SHOP (D12 Coins vs Cash, user request 2026-12-14).
+-- Coins are run money: everything here is bought with Coins and lasts for the current run only (kept in solo
+-- checkpoints, gone when the run ends). Cash is never spent here; permanent upgrades are the upgrade tree (Cash).
+-- Co-op: levels are shared by the whole run and bought from the shared pile at the base shop.
+--
+-- Fields: Id (kept stable for checkpoints), Name, Group (RunUpgrades.Groups), Icon (Data.Icons key), Description,
+-- Kind ("Pct" = +PerLevel x 100 %, "Count" = +PerLevel; Plural for counts above 1), PerLevel, MaxLevel, BaseCost, CostGrowth (per level).
+-- Instant = true: a one-off action with no levels; its cost grows with the wave (BaseCost x CostGrowth^(wave-1)).
 -- (RollDiscount was removed when rolls became free, 2026-12-13.)
 local RunUpgrades = {}
 
+RunUpgrades.Groups = {
+	{ Id = "Turrets", Name = "Turrets", Color = Color3.fromRGB(255, 120, 60) },
+	{ Id = "Defense", Name = "Defense", Color = Color3.fromRGB(236, 64, 80) },
+	{ Id = "Build", Name = "Build", Color = Color3.fromRGB(60, 140, 235) },
+	{ Id = "Fortune", Name = "Fortune", Color = Color3.fromRGB(70, 205, 90) },
+}
+
 RunUpgrades.List = {
-	{ Id = "RunLuck",        Name = "Fortune Boost",   Description = "+10% Luck per level",            PerLevel = 0.10, MaxLevel = 20, BaseCost = 500,  CostGrowth = 1.9 },
-	{ Id = "CoreHealth",     Name = "Vitality",        Description = "+20% max health per level (everyone)", PerLevel = 0.20, MaxLevel = 15, BaseCost = 400,  CostGrowth = 1.8 },
-	{ Id = "TurretDamage",   Name = "Hot Ammo",        Description = "+10% turret damage per level",   PerLevel = 0.10, MaxLevel = 25, BaseCost = 600,  CostGrowth = 1.8 },
-	{ Id = "CoinGain",       Name = "Coin Magnet",     Description = "+10% Coins earned per level",    PerLevel = 0.10, MaxLevel = 20, BaseCost = 450,  CostGrowth = 1.85 },
+	-- Turrets: more power from what you have placed
+	{ Id = "TurretDamage",   Name = "Hot Ammo",      Group = "Turrets", Icon = "Damage",   Kind = "Pct",   Description = "turret damage",
+		PerLevel = 0.10, MaxLevel = 25, BaseCost = 350,  CostGrowth = 1.75 },
+	{ Id = "TurretFireRate", Name = "Rapid Fire",    Group = "Turrets", Icon = "FireRate", Kind = "Pct",   Description = "turret fire rate",
+		PerLevel = 0.06, MaxLevel = 20, BaseCost = 450,  CostGrowth = 1.8 },
+	{ Id = "TurretRange",    Name = "Long Barrels",  Group = "Turrets", Icon = "Range",    Kind = "Pct",   Description = "turret range",
+		PerLevel = 0.05, MaxLevel = 10, BaseCost = 250,  CostGrowth = 1.9 },
+	-- Defense: stay alive
+	{ Id = "CoreHealth",     Name = "Vitality",      Group = "Defense", Icon = "Heart",    Kind = "Pct",   Description = "max health (everyone)",
+		PerLevel = 0.20, MaxLevel = 15, BaseCost = 250,  CostGrowth = 1.8 },
+	{ Id = "Repair",         Name = "Field Repair",  Group = "Defense", Icon = "Core",     Instant = true, Description = "Fix every placed turret, wall and trap to full health",
+		BaseCost = 150, CostGrowth = 1.045 },
+	-- Build: more things on the field this run (on top of the rebirth caps)
+	{ Id = "TurretSlot",     Name = "Extra Turret",  Group = "Build",   Icon = "Turret",   Kind = "Count", Description = "turret you can place", Plural = "turrets you can place",
+		PerLevel = 1, MaxLevel = 2, BaseCost = 2000, CostGrowth = 4 },
+	{ Id = "WallSlot",       Name = "Extra Wall",    Group = "Build",   Icon = "Build",    Kind = "Count", Description = "wall or room you can place", Plural = "walls or rooms you can place",
+		PerLevel = 1, MaxLevel = 3, BaseCost = 1000, CostGrowth = 3 },
+	-- Fortune: better rolls and more Coins
+	{ Id = "RunLuck",        Name = "Fortune Boost", Group = "Fortune", Icon = "Luck",     Kind = "Pct",   Description = "Luck",
+		PerLevel = 0.10, MaxLevel = 20, BaseCost = 300,  CostGrowth = 1.9 },
+	{ Id = "CoinGain",       Name = "Coin Magnet",   Group = "Fortune", Icon = "Coin",     Kind = "Pct",   Description = "Coins earned",
+		PerLevel = 0.10, MaxLevel = 20, BaseCost = 200,  CostGrowth = 1.85 },
 }
 
 RunUpgrades.ById = {}
 for _, u in ipairs(RunUpgrades.List) do RunUpgrades.ById[u.Id] = u end
 
--- Coin cost to buy `level` of an upgrade (level 1 = first purchase).
-function RunUpgrades.CostFor(id, level)
+-- Coin cost to buy `level` of an upgrade (level 1 = first purchase). Instant upgrades cost more each wave.
+function RunUpgrades.CostFor(id, level, wave)
 	local u = RunUpgrades.ById[id]
 	if not u then return math.huge end
+	if u.Instant then
+		return math.floor(u.BaseCost * u.CostGrowth ^ (math.max(1, tonumber(wave) or 1) - 1))
+	end
 	return math.floor(u.BaseCost * u.CostGrowth ^ (level - 1))
+end
+
+-- Effect text for a level: "+30% turret damage", "+2 turrets you can place".
+function RunUpgrades.EffectText(id, level)
+	local u = RunUpgrades.ById[id]
+	if not u or u.Instant then return u and u.Description or "" end
+	local v = (u.PerLevel or 0) * (level or 0)
+	if u.Kind == "Count" then
+		return ("+%d %s"):format(v, v == 1 and u.Description or (u.Plural or u.Description))
+	end
+	return ("+%d%% %s"):format(math.floor(v * 100 + 0.5), u.Description)
 end
 
 return RunUpgrades

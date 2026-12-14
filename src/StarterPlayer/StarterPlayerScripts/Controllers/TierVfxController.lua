@@ -24,6 +24,7 @@ local Fx = require(RS.Shared.Data.Fx)
 local Rarities = require(RS.Shared.Data.Rarities)
 local Mutations = require(RS.Shared.Data.Mutations)
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
+local PlaceAssembly = require(script.Parent.PlaceAssemblyController)
 
 local CFG = Fx.TierVfx
 local TEX = CFG.Textures
@@ -167,7 +168,7 @@ F.Aura = function(st, s, S, tc)
 	local a, b = colorsOf(s, tc)
 	emitter(st, st.Anchor, {
 		Texture = TEX.Smoke, Rate = s.Rate * st.RateMult, Lifetime = NumberRange.new(1.2, 1.8),
-		Speed = NumberRange.new(s.Height / 1.6 * 0.6, s.Height / 1.6), SpreadAngle = Vector2.new(6, 6),
+		Speed = NumberRange.new(s.Height * st.HS / 1.6 * 0.6, s.Height * st.HS / 1.6), SpreadAngle = Vector2.new(6, 6),
 		EmissionDirection = Enum.NormalId.Top, LightEmission = 0.9,
 		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6 * S), NumberSequenceKeypoint.new(1, s.Size * 1.6 * S) }),
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.55), NumberSequenceKeypoint.new(1, 1) }),
@@ -201,13 +202,13 @@ end
 
 F.Column = function(st, s, S, tc)
 	local c = colorsOf(s, tc)
-	beam(st, s.Height, s.Width * S, s.Width * 0.7 * S, c, s.Transparency)
+	beam(st, s.Height * st.HS, s.Width * S, s.Width * 0.7 * S, c, s.Transparency)
 end
 
 F.Pillar = function(st, s, S, tc)
 	local a, b = colorsOf(s, tc)
-	beam(st, s.Height, s.Width * S, s.Width * 0.35 * S, a, s.Transparency, b)
-	beam(st, s.Height * 0.8, s.Width * 0.35 * S, 0.1, WHITE, math.max(s.Transparency - 0.2, 0))
+	beam(st, s.Height * st.HS, s.Width * S, s.Width * 0.35 * S, a, s.Transparency, b)
+	beam(st, s.Height * st.HS * 0.8, s.Width * 0.35 * S, 0.1, WHITE, math.max(s.Transparency - 0.2, 0))
 end
 
 F.Orbs = function(st, s, S, tc)
@@ -215,7 +216,7 @@ F.Orbs = function(st, s, S, tc)
 	for i = 1, s.Count do
 		local ph = (i / s.Count) * TAU
 		local p = vpart(st, V3(s.Size, s.Size, s.Size), a:Lerp(b, (i - 1) / math.max(s.Count - 1, 1)), BALL)
-		anim(st, p, CF(s.Radius * S, s.Height, 0), { Spin = s.Spin, Phase = ph, Bob = s.Bob, BobSpeed = 2.2, Hue = i / s.Count })
+		anim(st, p, CF(s.Radius * S, s.Height * st.HS, 0), { Spin = s.Spin, Phase = ph, Bob = s.Bob, BobSpeed = 2.2, Hue = i / s.Count })
 	end
 end
 
@@ -263,14 +264,14 @@ F.CrystalRing = function(st, s, S, tc)
 	for i = 1, s.Count do
 		local ph = (i / s.Count) * TAU
 		local p = vpart(st, V3(s.Size, s.Size * 2.2, s.Size), a:Lerp(b, (i % 2)), nil)
-		anim(st, p, CF(s.Radius * S, s.Height + (i % 2) * 0.3, 0) * ANG(0, math.pi / 4, 0),
+		anim(st, p, CF(s.Radius * S, s.Height * st.HS + (i % 2) * 0.3, 0) * ANG(0, math.pi / 4, 0),
 			{ Spin = s.Spin, Phase = ph, Bob = s.Bob, BobSpeed = 1.7, SelfSpin = 2, Hue = i / s.Count })
 	end
 end
 
 F.Halo = function(st, s, S, tc)
 	local a, b = colorsOf(s, tc)
-	ring(st, s.Segments, s.Radius, s.Height, s.Width, a, b, s.Spin, { Fill = 0.85, Bob = s.Bob, Thick = 0.12 })
+	ring(st, s.Segments, s.Radius * st.HS, s.Height * st.HS, s.Width, a, b, s.Spin, { Fill = 0.85, Bob = s.Bob, Thick = 0.12 })
 end
 
 F.Feathers = function(st, s, S, tc)
@@ -333,7 +334,7 @@ end
 F.Planets = function(st, list, S, tc)
 	for i, s in ipairs(list) do
 		local p = vpart(st, V3(s.Size, s.Size, s.Size), s.Color or tc, BALL)
-		anim(st, p, CF(s.Radius * S, s.Height, 0), { Spin = s.Spin, Phase = i * 2.1, Bob = 0.15, BobSpeed = 1.5, Hue = i / #list })
+		anim(st, p, CF(s.Radius * S, s.Height * st.HS, 0), { Spin = s.Spin, Phase = i * 2.1, Bob = 0.15, BobSpeed = 1.5, Hue = i / #list })
 	end
 end
 
@@ -418,17 +419,20 @@ local function build(st)
 	st.Folder = folder
 	st.Rainbow = recipe.Rainbow ~= nil
 	local isTurret = st.IsTurret
-	local S = 1
-	if not isTurret then
+	local S
+	if isTurret then
+		S = math.max(1, hb.Size.X / 4) -- rarer turrets are bigger (Data.TurretDesigns.Scale)
+	else
 		S = math.clamp(math.max(hb.Size.X, hb.Size.Z) / 4, 1, CFG.StructureScaleMax)
 	end
 	st.Scale = S
-	-- ground rings hug a structure's outline; walls/barricades get none
-	st.RingScale = isTurret and 1 or math.max(1, (math.max(hb.Size.X, hb.Size.Z) / 2 + 0.8) / 2.6)
+	st.HS = isTurret and S or 1 -- heights above a turret's base grow with it
+	-- ground rings hug a structure's outline (and grow with a turret); walls/barricades get none
+	st.RingScale = isTurret and S or math.max(1, (math.max(hb.Size.X, hb.Size.Z) / 2 + 0.8) / 2.6)
 	local noRings = not isTurret and CFG.StructureNoRings[st.Model:GetAttribute("Kind") or ""]
 	st.RateMult = isTurret and 1 or CFG.StructureRate
 	-- emitters/beams/light hang off the Anchor: at the base of a turret, on top of a structure
-	local anchorSize = isTurret and V3(2.4, 0.3, 2.4) or V3(math.max(hb.Size.X * 0.8, 1), 0.3, math.max(hb.Size.Z * 0.8, 1))
+	local anchorSize = isTurret and V3(2.4 * S, 0.3, 2.4 * S) or V3(math.max(hb.Size.X * 0.8, 1), 0.3, math.max(hb.Size.Z * 0.8, 1))
 	local anchor = vpart(st, anchorSize, WHITE, nil, 1)
 	anchor.Name = "Anchor"
 	st.Anchor = anchor
@@ -771,7 +775,9 @@ function TierVfxController:Start()
 				local id = m:GetAttribute("PlacedId") or m
 				if ready and not seen[id] then
 					seen[id] = true
-					placeFlash(m)
+					-- the flash fires when the assembly animation locks in (PlaceAssemblyController)
+					local d = PlaceAssembly.LockDelay(m)
+					if d > 0 then task.delay(d, placeFlash, m) else placeFlash(m) end
 				end
 				seen[id] = true
 			end)
@@ -810,7 +816,7 @@ function TierVfxController:Start()
 			local hb = st.Hitbox
 			if hb.Parent then
 				local dist = (hb.Position - camPos).Magnitude
-				if not st.Built and dist <= CFG.Radius then
+				if not st.Built and dist <= CFG.Radius and not PlaceAssembly.Busy(m) then
 					build(st)
 				elseif st.Built and dist > CFG.DropRadius then
 					drop(st)

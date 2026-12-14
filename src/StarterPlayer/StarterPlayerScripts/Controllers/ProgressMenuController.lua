@@ -6,6 +6,8 @@
 -- Tiles with a Dot show a red "!" badge (player attribute true / above 0, or a function) and bounce when it
 -- appears; an idle shine sweeps across the tiles every few seconds. Tunables: Data.UI.Hud.Cash / .Tiles.
 -- Potions are drunk from the Boosts tile (BoostsPanel).
+-- D12 Coins vs Cash: during a run a gold Run Shop tile (RunShopPanel, Coins) takes the Rebirth tile's place
+-- (tiles with Show are hidden when it returns false); the first run of a session shows a one-line tip.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -34,6 +36,14 @@ local function spinReady()
 	return at ~= nil and workspace:GetServerTimeNow() >= at
 end
 
+-- in a run that can still be played (the Run Shop only makes sense here)
+local function inRunNow()
+	local rs = ReplicatedStorage:FindFirstChild("RunState")
+	if not rs or rs:GetAttribute("Mode") == "Lobby" then return false end
+	local s = rs:GetAttribute("State")
+	return s == "Intermission" or s == "Wave" or s == "AugmentPick"
+end
+
 -- Boosts tile dot: a potion is waiting in the bag and none of its kind is running
 local function boostWaiting()
 	for id in pairs(require(game:GetService("ReplicatedStorage").Shared.Data.GameConfig).Potions) do
@@ -45,8 +55,11 @@ local function boostWaiting()
 end
 
 local DEFS = {
+	{ Name = "RunShop", Text = "Run Shop", Module = "RunShopPanel", Icon = "Coin", Show = inRunNow,
+		Dot = function() return require(script.Parent.RunShopPanel).Affordable() end,
+		Tip = "Run Shop: spend Coins on power for this run (turret damage, health, extra turrets, Luck)" },
 	{ Name = "Shop", Text = "Shop", Module = "ShopPanel", Icon = "Shop", Tip = "Shop: game passes and items" },
-	{ Name = "Rebirth", Text = "Rebirth", Module = "RebirthPanel", Icon = "Rebirth",
+	{ Name = "Rebirth", Text = "Rebirth", Module = "RebirthPanel", Icon = "Rebirth", Show = function() return not inRunNow() end,
 		Dot = function()
 			return (tonumber(player:GetAttribute("RebirthPoints")) or 0) > 0 or player:GetAttribute("RebirthReady") == true
 				or ProfileController.Get().RebirthReady == true
@@ -170,7 +183,7 @@ function ProgressMenuController:Start()
 		Name = "Coins", Position = UDim2.fromOffset(2, CC.Height - 4 + CC.SubHeight), Size = UDim2.fromOffset(CC.Width, CC.SubHeight),
 		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = CC.CoinsColor, Max = CC.SubSize, Visible = false,
 	})
-	UIKit.tooltip(cashLabel, "Cash: permanent money from waves and checkpoints. Spend it on dice and upgrades.")
+	UIKit.tooltip(cashLabel, "Cash: yours forever. Every monster you defeat pays some (bigger monsters, later waves and harder worlds pay more), plus boss bounties and world clears. Spend it on Dice and Upgrades.")
 	cashGrad.Enabled = true
 
 	local function cashText(v)
@@ -306,6 +319,44 @@ function ProgressMenuController:Start()
 		end
 	end
 
+	-- tiles that only make sense sometimes (Run Shop in a run, Rebirth outside one); a hidden tile closes its menu
+	local function refreshTiles()
+		for _, t in ipairs(tiles) do
+			if t.Def.Show then
+				local ok, v = pcall(t.Def.Show)
+				local show = ok and v == true
+				if t.Button.Visible ~= show then
+					t.Button.Visible = show
+					local p = panels[t.Def.Name]
+					if not show and p and p.Frame.Visible then open(t.Def.Name) end
+				end
+			end
+		end
+	end
+	for _, a in ipairs({ "State", "Mode" }) do
+		runState:GetAttributeChangedSignal(a):Connect(refreshTiles)
+	end
+	refreshTiles()
+
+	-- first run of the session: say what Coins are for, and nudge the Run Shop tile
+	local tipShown = false
+	local function runTip()
+		if tipShown or not inRunNow() then return end
+		tipShown = true
+		task.delay(4, function()
+			if not inRunNow() then tipShown = false return end
+			local okN, Notify = pcall(require, script.Parent.NotifyController)
+			if okN and Notify.Toast then
+				pcall(Notify.Toast, "Coins are for this run: spend them in the RUN SHOP. Cash is kept for Dice and Upgrades.", "coins", { Seconds = 7 })
+			end
+			for _, t in ipairs(tiles) do
+				if t.Def.Name == "RunShop" and t.Button.Visible then bounce(t.Button) end
+			end
+		end)
+	end
+	runState:GetAttributeChangedSignal("State"):Connect(runTip)
+	task.defer(runTip)
+
 	local function dotOn(d)
 		if type(d.Dot) == "function" then
 			local ok, v = pcall(d.Dot)
@@ -382,6 +433,7 @@ function ProgressMenuController:Start()
 		acc += dt
 		if acc >= 1 then
 			acc = 0
+			refreshTiles()
 			refreshDots()
 			refreshSub()
 		end

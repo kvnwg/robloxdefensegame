@@ -163,7 +163,7 @@ UpgradeTree.UI = {
 		StartFill = { Color3.fromHex("FFC53D"), Color3.fromHex("B9780F") },
 		PriceOk = Color3.fromRGB(110, 240, 120),
 		PriceNo = Color3.fromRGB(255, 92, 92),
-		Close = Color3.fromHex("252935"),
+		Close = Color3.fromHex("E3242B"),
 	},
 }
 

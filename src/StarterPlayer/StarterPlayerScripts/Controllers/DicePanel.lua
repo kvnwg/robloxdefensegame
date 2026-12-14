@@ -79,7 +79,7 @@ function DicePanel.Build(gui)
 				PanelKit.setButton(btn, "EQUIPPED", UIKit.Grey, false)
 				btn.AutoButtonColor = false
 			elseif owned then
-				PanelKit.setButton(btn, "EQUIP", UIKit.T.Color.Raised, "Equip")
+				PanelKit.setButton(btn, "EQUIP", UIKit.T.Color.Blue, "Equip")
 			elseif cash >= d.Price then
 				PanelKit.setButton(btn, "BUY", UIKit.Green, "Cash")
 			else

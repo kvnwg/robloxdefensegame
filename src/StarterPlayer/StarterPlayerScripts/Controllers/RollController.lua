@@ -86,7 +86,15 @@ function RollController:Start()
 		Name = "RightSlot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, half + B.ChipWidth + (B.ChipGap or 6), 0.5, 0),
 		Size = UDim2.fromOffset(B.SlotWidth, B.SlotHeight), BackgroundTransparency = 1,
 	}, chips)
-	UIKit.tooltip(coinChip, "Coins: earned from kills and waves this run. Spend them on rolls. Reset every run.")
+	-- D12: Coins are run money. Tapping the chip opens the RUN SHOP (RunShopPanel) where they are spent.
+	local coinTap = UIKit.new("TextButton", {
+		Name = "OpenRunShop", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20,
+	}, coinChip)
+	coinTap.Activated:Connect(function()
+		local ok, PM = pcall(require, script.Parent.ProgressMenuController)
+		if ok and PM.Toggle then PM.Toggle("RunShop") end
+	end)
+	UIKit.tooltip(coinTap, "Coins: for this run only, from kills, wave clears and selling. Tap to spend them in the Run Shop.")
 	CoinFly.SetTarget(coinChip)
 	local function fmtLuck(v)
 		return "x" .. NumberFormat.Short(v)
@@ -140,37 +148,45 @@ function RollController:Start()
 		end
 	end
 
-	local function bigButton(name, iconKey, label, x, tip)
+	-- UI theme: glossy colour block (lighter top, dark lip, faint checker, thick outline) with the icon breaking out
+	-- of its top edge and a white label stroked in the block's dark shade over the bottom (like the left tiles)
+	local function blockLabel(b, label, color, max, h)
+		local l = UIKit.label(b, {
+			Name = "Label", Text = label, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3),
+			Size = UDim2.new(1, -4, h, 0), Max = max, ZIndex = 6, TextColor3 = Color3.new(1, 1, 1),
+		})
+		local st = l:FindFirstChild("TextStroke")
+		if st then st.Color = color:Lerp(Color3.new(0, 0, 0), 0.62); st.Thickness = 2; st.Transparency = 0 end
+		return l
+	end
+	local function bigButton(name, iconKey, label, x, tip, color)
 		local b = UIKit.new("TextButton", {
-			Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0.5, 0),
-			Size = UDim2.fromOffset(B.ButtonSize - 6, B.ButtonSize - 6), BackgroundColor3 = UIKit.T.Color.Panel, BackgroundTransparency = 0.08,
-			Text = "", AutoButtonColor = false, ZIndex = 3,
+			Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0.5, 4),
+			Size = UDim2.fromOffset(B.ButtonSize - 8, B.ButtonSize - 12), Text = "", AutoButtonColor = false, ZIndex = 3,
 		}, band)
-		UIKit.corner(b, UIKit.T.Radius.M)
-		UIKit.stroke(b, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
+		UIKit.bevelFill(b, color, { Radius = UIKit.T.Radius.M, Thickness = 2.5, Outline = UIKit.T.Color.Ink, Lip = 0.14, Checker = 0.9 })
 		UIKit.pressFx(b)
-		UIKit.icon(b, iconKey, {
-			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5), Size = UDim2.fromScale(0.62, 0.56), ZIndex = 4,
+		UIKit.glossIcon(b, iconKey, {
+			Name = "BlockIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.22, 0), Size = UDim2.fromScale(0.86, 0.86),
+			ZIndex = 5, Sparkles = false, GhostTransparency = 0.55,
 		})
-		UIKit.label(b, {
-			Name = "Label", Text = label, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4),
-			Size = UDim2.new(1, -6, 0.24, 0), Max = B.LabelSize or 13, ZIndex = 5, Body = true, NoStroke = true, TextColor3 = UIKit.T.Color.TextDim,
-		})
+		blockLabel(b, label, color, B.LabelSize or 14, 0.3)
 		UIKit.tooltip(b, tip)
 		return b, countBadge(b)
 	end
 	local function smallButton(name, iconKey, glyph, label, x, tip)
 		local b = UIKit.new("TextButton", {
-			Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0.5, 0),
-			Size = UDim2.fromOffset(B.SmallSize, B.SmallSize), BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.15,
-			Text = "", AutoButtonColor = false, ZIndex = 3,
+			Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0.5, 4),
+			Size = UDim2.fromOffset(B.SmallSize, B.SmallSize - 6), Text = "", AutoButtonColor = false, ZIndex = 3,
 		}, band)
-		UIKit.corner(b, UIKit.T.Radius.M)
-		local st = UIKit.stroke(b, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
+		local color = B.SmallColor or Color3.fromRGB(104, 106, 120)
+		UIKit.bevelFill(b, color, { Radius = UIKit.T.Radius.M, Thickness = 2.5, Outline = UIKit.T.Color.Ink, Lip = 0.14, Checker = 0.9 })
+		local st = b:FindFirstChild("BevelStroke")
 		UIKit.pressFx(b)
 		if iconKey then
-			UIKit.icon(b, iconKey, {
-				AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromScale(0.62, 0.56), ZIndex = 4,
+			UIKit.glossIcon(b, iconKey, {
+				Name = "BlockIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.fromScale(0.7, 0.7),
+				ZIndex = 5, Sparkles = false, GhostTransparency = 0.55,
 			})
 		else
 			UIKit.label(b, {
@@ -178,17 +194,15 @@ function RollController:Start()
 				Max = 30, ZIndex = 4, NoStroke = true,
 			})
 		end
-		UIKit.label(b, {
-			Name = "Label", Text = label, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2),
-			Size = UDim2.new(1, -4, 0.26, 0), Max = 11, ZIndex = 5, Body = true, NoStroke = true, TextColor3 = UIKit.T.Color.TextDim,
-		})
+		blockLabel(b, label, color, 11, 0.3)
 		UIKit.tooltip(b, tip)
 		return b, st
 	end
 
-	local bagBtn, setBagCount = bigButton("BagButton", "Bag", "BAG", B.ButtonX or 0.27, "Bag: your rolled items. Sell or place them.")
+	local bagBtn, setBagCount = bigButton("BagButton", "Bag", "BAG", B.ButtonX or 0.27, "Bag: your rolled items. Sell or place them.",
+		B.BagColor or Color3.fromRGB(200, 126, 52))
 	local buildBtn, setBuildCount = bigButton("BuildButton", "Build", "BUILD", 1 - (B.ButtonX or 0.27),
-		"Build: place turrets and structures from your bag (B)")
+		"Build: place turrets and structures from your bag (B)", B.BuildColor or Color3.fromRGB(58, 130, 220))
 	local oddsBtn = smallButton("OddsButton", "Odds", nil, "ODDS", B.SmallX or 0.075, "Odds: every item's chance at your current Luck")
 	local focusBtn, focusStroke = smallButton("FocusButton", "Range", nil, "FOCUS", 1 - (B.SmallX or 0.075),
 		"Focus: hide the HUD and watch your rolls big in the centre")
@@ -237,22 +251,26 @@ function RollController:Start()
 	-- rolls are free and automatic (user decision 2026-12-13): no ROLL button, AUTO pauses/resumes
 	rollBtn.Visible = B.ShowRollButton == true
 
-	-- EQUIP BEST (user request 2026-12-13): big gold button where ROLL used to be. The server swaps
-	-- weaker placed turrets for better bag ones and fills free turret slots near you.
+	-- EQUIP BEST (user request 2026-12-13): big gold button where ROLL used to be. Since 2026-12-14 it puts your best
+	-- bag turrets in the turret hotbar above the bar (TurretHotbarController); you drag them onto the map.
 	local EB = B.EquipBest or {}
 	local equipBtn = UIKit.button(band, {
 		Name = "EquipBestButton", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, B.RollY or 30),
 		Size = UDim2.fromOffset(EB.Width or 128, EB.Height or 54), BackgroundColor3 = UIKit.Yellow, Text = "", ZIndex = 4,
-		Tooltip = "Equip best: put your strongest turrets down (swaps weaker placed ones, fills free slots near you)",
+		Tooltip = "Equip best: put your strongest turrets in the hotbar, then drag them onto the map (drop on a turret to swap)",
 	})
-	UIKit.label(equipBtn, {
+	local equipTitle = UIKit.label(equipBtn, {
 		Name = "Title", Text = "EQUIP BEST", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5),
-		Size = UDim2.new(1, -10, 0.52, 0), Max = 22, ZIndex = 6, TextColor3 = UIKit.T.Color.Ink, NoStroke = true,
+		Size = UDim2.new(1, -10, 0.5, 0), Max = 22, ZIndex = 6, TextColor3 = Color3.new(1, 1, 1),
 	})
 	local limitLabel = UIKit.label(equipBtn, {
-		Name = "Limits", Text = "", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5),
-		Size = UDim2.new(1, -10, 0.3, 0), Max = 13, ZIndex = 6, Body = true, TextColor3 = UIKit.T.Color.Ink, NoStroke = true,
+		Name = "Limits", Text = "", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -7),
+		Size = UDim2.new(1, -10, 0.28, 0), Max = 13, ZIndex = 6, Body = true, TextColor3 = Color3.new(1, 1, 1),
 	})
+	for _, l in ipairs({ equipTitle, limitLabel }) do
+		local st = l:FindFirstChild("TextStroke")
+		if st then st.Color = UIKit.T.Color.GoldDeep:Lerp(Color3.new(0, 0, 0), 0.25); st.Thickness = l == equipTitle and 2.5 or 1.5; st.Transparency = 0 end
+	end
 	local equipGlow = UIKit.new("UIStroke", { Thickness = 0, Color = UIKit.Yellow, Transparency = 0.3 }, equipBtn)
 	equipGlow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	local function refreshLimits()
@@ -277,9 +295,8 @@ function RollController:Start()
 	equipBtn.Activated:Connect(function()
 		if equipBusy then return end
 		equipBusy = true
-		local ok, msg = remotes:WaitForChild("EquipBestRequest"):InvokeServer()
+		pcall(require(script.Parent.TurretHotbarController).EquipBest)
 		equipBusy = false
-		require(script.Parent.NotifyController).Toast(msg or (ok and "Equipped" or "Nothing to equip"), ok and "success" or "error")
 	end)
 
 	buildBtn.Activated:Connect(function()

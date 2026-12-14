@@ -1005,9 +1005,7 @@ function AudioController:Start()
 				return
 			end
 			seenPlaced[id] = true
-			if m:GetAttribute("Owner") == player.UserId then
-				AudioController.Play("Place")
-			end
+			-- the place sounds (assembly ticks, lock clunk + "Place") are played by PlaceAssemblyController
 		end)
 		placed.ChildRemoved:Connect(function(m)
 			if m:GetAttribute("Owner") ~= player.UserId or runState:GetAttribute("State") == "Idle" then

@@ -1400,6 +1400,14 @@ function RevealController:Start()
 	}, content)
 	UIKit.new("UITextSizeConstraint", { MaxTextSize = S.NameTextSize or 24, MinTextSize = 8 }, nameLabel)
 	UIKit.new("UIStroke", { Thickness = S.NameStroke or 2.5, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, nameLabel)
+	-- tier name under the item name, in the tier's colour ramp (user request 2026-12-14: rarity shown everywhere)
+	local tierLine = UIKit.new("TextLabel", {
+		Name = "TierLine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, (S.NameOffset or 2) + (S.NameHeight or 26) - 2),
+		Size = UDim2.new(2, 0, 0, 16), BackgroundTransparency = 1, FontFace = fontOf(S.NameFont or "Display"), TextScaled = true,
+		Text = "", TextColor3 = WHITE, ZIndex = 6,
+	}, content)
+	UIKit.new("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 7 }, tierLine)
+	UIKit.new("UIStroke", { Thickness = 2, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, tierLine)
 
 	---------------------------------------------------------------- 3D model in the gem
 	local cache, cacheOrder = {}, {}
@@ -1693,6 +1701,18 @@ function RevealController:Start()
 			if my ~= popToken then
 				return
 			end
+			-- casino landing: the reel stops with a ding; a Luck multiplier pays out with a jackpot ping (pitched up
+			-- for bigger ones), bells and, for the biggest, the full jackpot jingle (RP.Slot.Reel tuning)
+			if reelWin.Visible and reelResult then
+				AudioController.Play("ReelStop")
+				local v = tonumber(reelResult.Multiplier)
+				if v then
+					local up = math.min(1 + (RL.LuckPitchPerDouble or 0.05) * math.log(math.max(v, 1), 2), RL.LuckMaxPitch or 1.35)
+					AudioController.Play("LuckLand", { Speed = up })
+					if v >= (RL.BellsAt or 5) then AudioController.Play("LuckBells") end
+					if v >= (RL.JackpotAt or 10) then AudioController.Play("LuckJackpot") end
+				end
+			end
 			reelWin.Visible = false
 			content.Visible = true
 			standLand(gemColor or WHITE)
@@ -1751,7 +1771,7 @@ function RevealController:Start()
 			local tt = 1 - (1 - math.clamp(p, 0, 0.999)) ^ (1 / 3)
 			task.delay(dur * tt, function()
 				if my == popToken and RL.TickSound ~= false then
-					AudioController.Play("UIHover")
+					AudioController.Play("ReelTick", { Speed = 1 + (RL.TickRise or 0.03) * (n - k) })
 				end
 			end)
 		end
@@ -1823,6 +1843,10 @@ function RevealController:Start()
 		oddsLabel.Text = NumberFormat.Odds(result.EffectiveOdds or result.Chance or 1)
 		RarityText.Apply(oddsLabel, tierId, { Full = true })
 		nameLabel.Text = RevealController.RichName(result.Name, result.Mutation)
+		local tr = UIKit.rarity(tierId)
+		tierLine.Text = string.upper((tr and (tr.Name or tr.Id)) or tierId)
+		tierLine.Visible = true
+		RarityText.Apply(tierLine, tierId)
 		local ok = setModel(result.ItemId, result.Mutation)
 		vp.Visible = ok
 		bigIcon.Visible = not ok
@@ -2334,11 +2358,12 @@ function RevealController:Start()
 		gemColor = color
 		standColor(color)
 		local label = "x" .. NumberFormat.Short(v) .. " LUCK"
-		reelResult = { LuckLabel = label, Chance = def and def.Chance or 2, Rarity = "Common" }
+		reelResult = { LuckLabel = label, Chance = def and def.Chance or 2, Rarity = "Common", Multiplier = v }
 		RarityText.Apply(oddsLabel, nil)
 		oddsLabel.TextColor3 = color
 		oddsLabel.Text = def and NumberFormat.Odds(def.Chance) or ""
 		nameLabel.Text = label
+		tierLine.Visible = false
 		vp.Visible = false
 		bigIcon.Visible = true
 		if bigIcon:IsA("ImageLabel") then

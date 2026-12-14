@@ -131,6 +131,7 @@ local function tickTurrets(now)
 	for obj, t in pairs(turrets) do
 		if now >= t.NextFire then
 			local range = (obj.Stats.Range or 30) * require(script.Parent.WeatherService):TurretRangeMult(t.Pos) * AugmentService:Mult(obj.Owner, "TurretRange")
+				* (1 + require(script.Parent.RunUpgradeService):Value("TurretRange")) -- Run Shop Long Barrels
 			local syn = AugmentService:Has(obj.Owner, "TurretRangePerNeighbor")
 			if syn then
 				local n = 0
@@ -142,7 +143,8 @@ local function tickTurrets(now)
 			local list = inRange(t.Pos, range)
 			local target = #list > 0 and pick(list, obj.Item.Targeting, t.Pos)
 			if target then
-				t.NextFire = now + 1 / math.max(0.05, (obj.Stats.FireRate or 1) * AugmentService:Mult(obj.Owner, "TurretFireRate"))
+				t.NextFire = now + 1 / math.max(0.05, (obj.Stats.FireRate or 1) * AugmentService:Mult(obj.Owner, "TurretFireRate")
+					* (1 + require(script.Parent.RunUpgradeService):Value("TurretFireRate"))) -- Run Shop Rapid Fire
 				fire(obj, t, target)
 			end
 		end

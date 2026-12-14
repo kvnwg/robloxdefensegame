@@ -97,6 +97,7 @@ Like the Roblox game Anime Dice: after every roll, show the item name, tier, mut
 Players can choose to skip animations below a threshold they set. Auto Roll rolls automatically whenever the player has enough Coins.
 
 ## Currencies
+(Superseded by D12 below: Coins buy the RUN SHOP, Cash comes from kills, boss bounties and world clears.)
 - Coins: earned during a run from kills and waves. Spent on rolls. Reset at the end of every run.
 - Cash: earned at checkpoints and at the end of each run, based on waves survived and the world number. Permanent. Spent on dice and the upgrade tree.
 - Unwanted items can be sold for Coins during a run.
@@ -229,7 +230,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **No per-type rule:** any number of the same turret, up to the player's cap.
 - **Placement caps** (`GameConfig.Placement.Limits`, `LuckService:PlaceLimits`): turrets = 3 + 1 per rebirth; structures = 3 + 1 every 2 rebirths. Co-op uses `Worlds.<w>.CoopPreset.Rebirths` (default 0). Player attributes `TurretsPlaced/TurretLimit`, `StructuresPlaced/StructureLimit`.
 - Placed items leave the bag; picking up returns them. **Destroyed turrets/structures are gone for good.**
-- **EQUIP BEST** (big gold button in the roll bar centre, `EquipBestRequest`): swaps weaker placed turrets for stronger bag ones on the same spot and fills free turret slots near the player.
+- **EQUIP BEST** (big gold button in the roll bar centre): fills the **turret hotbar** above the roll bar (`TurretHotbarController`, `Data.UI.Hotbar`, 3–6 slots = turret cap) with your strongest bag turrets (rarity, DPS, mutation chip, green ▲ when better than your weakest placed one). Drag a card onto the map to place it (`BuildController.BeginDrag/Drop`); drop it on one of your placed turrets to **swap** them (`PlaceRequest` `SwapId` → `PlacementService:Swap`, the old one returns to the bag). Tap a card (or keys 1–6) for normal build mode. The old server `EquipBestRequest` is unused.
 - Turret stats are fixed and scale with rarity. As players roll rarer turrets, the older ones become useless and get one-shot by late enemies, so players replace them.
 - Walls and fortress rooms count toward the structure cap.
 
@@ -243,7 +244,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - Item Index Luck rewards are an extra multiplier in Total Luck (solo only).
 - Rebirth keeps unlocked worlds and the Item Index.
 - Solo checkpoints save the run state (wave, Coins, items, placed structures, augments). This is the only exception to "per run always starts empty".
-- Cash is paid out only for waves since the last payout, so checkpoint and end-of-run Cash never double-count.
+- **Cash comes from kills** (user decision 2026-12-14, "cash should be paid out depending on the monster"): every enemy killed gives every player in the run Cash = (`CashReward` or `CoinReward` × `GameConfig.Cash.PerCoin`) × `KillGrowthPerWave`^(wave−1) × `WorldMultiplier`^(world−1) × `WaveMath.RewardMult` × the player's Cash multiplier (`ProgressionService:KillCashBase/GiveCash`, fractional accumulator, profile snapshot pushed once a second). `Cash.PerWave` is 0, so checkpoint / end-of-run payouts add nothing; the world-clear card shows the run's kill Cash.
 - Roll cost in Coins lives in a data module and scales with the wave number.
 - Difficulty scaling applies to enemy health only (factor 0.75 in a data module).
 - Weather shelter: being inside a fortress room or under a world's shade parts. A single wall does not count.
@@ -276,13 +277,55 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - There are no party pads. In the lobby a big **PLAY** button sits bottom-centre and opens the PLAY menu (`PlayMenuController`): **SOLO** (pick a world, fresh start or continue the checkpoint, PLAY SOLO) or **WITH OTHERS** (list of open parties in this server with JOIN, or CREATE PARTY with 2–4 players). In a party the leader picks the world (only worlds every member unlocked) and size and presses START (needs 2+, countdown); members can INVITE friends (Roblox invite prompt) or LEAVE.
 - This replaces the pad rules under "Lobby and parties" above; the rest (world limits, reserved-server teleport, solo in place in Studio) is unchanged. World portals' PLAY button opens the menu with that world picked.
 
+### D11. Run tuning and building (user requests 2026-12-14)
+- **Hordes:** 20x as many enemies, each 5x weaker (`GameConfig.Horde`: CountMult 20, Health/Damage/Reward ×0.2 for non-bosses, `WaveMath`); at most `MaxAlive` (300) alive, spawned `GroupSize` at a time with `Spread`; spawning stops after `MaxWaveSeconds` except on the last wave. Enemy damage ×3 (`GameConfig.EnemyDamageMult`).
+- **Shorter waves:** `BreakSeconds` 5, `MaxWaveSeconds` 60 in every world.
+- **Closer spawns:** enemies appear at a glowing **rift** where their route first comes within `GameConfig.Hunt.SpawnDistance` (240) of the centre (`EnemyService` trimPath, `Services.SpawnRifts` in `workspace.SpawnRifts`, colours of the gate's portal, burst on each spawn; tuning `Hunt.Rift`). The gates at the map edge stay as scenery.
+- **Traps are their own group:** structures whose Kind is in `GameConfig.Placement.TrapKinds` (Mine) get `item.Trap` / `item.Group = "Trap"` (`ItemCatalog`), don't count toward the structure cap (player attribute `TrapsPlaced`) and have their own Traps tab in the bag.
+- **Full bag:** rolling never stops; `RollService:AutoSellOverflow` sells the weakest item (rarity × mutation; the new one if it is the weakest) for Coins with a throttled toast (RollResult `AutoSold`).
+- **Rarity everywhere:** tags over every placed turret (tier + DPS), structure and trap (`TurretTagController`), tier names on bag cards, build tray cards, the build bar, Index tiles, the roll slot (tier line under the name) and the turret card.
+- **Attack slots:** at most `GameConfig.Horde.MaxAttackersPerPlayer` (5) enemies can hit one player within `AttackerWindow` (1.6 s); bosses always hit (`CombatService` takeSlot). Without it a horde killed an idle player in ~15 s.
+- **Ways between rooms:** rooms that touch get a way through (`PlacementService` refreshPassages, `GameConfig.Placement.Passages`): side-by-side rooms on the same floor get a doorway through both shared walls (lined up with a front door when one faces the other); a room stacked on a room gets a hatch through the roof and floor and a ladder (invisible TrussPart to climb, wooden rails and rungs). The original wall/roof/floor part is hidden (`PassT`/`PassC`) and rebuilt with gaps in the room's `Passages` folder; it comes back when the neighbour goes.
+
+### D12. Coins vs Cash (user request 2026-12-14, review `docs/design-review/coins-cash/`)
+**Rule: does it last after the run? Cash. Only this run? Coins.**
+- **Coins (gold) = run money.**
+  - Earned from every kill, wave clears and selling items (manual and auto-sell).
+  - Spent in the **RUN SHOP** (`Data.RunUpgrades`, `RunUpgradeService`, client `RunShopPanel`).
+  - Gone when the run ends; solo checkpoints keep the Coins and the Run Shop levels (`RunUpgradeService:Serialize/Restore`).
+- **Cash (green $) = account money.**
+  - Kills pay by monster (D6).
+  - Bosses pay a bounty: `GameConfig.Cash.BossBounty` (3) × their kill Cash, with a "Boss bounty!" toast.
+  - Clearing a world pays `Cash.ClearBonusFrac` (0.5) × the run's kill Cash.
+  - Also from daily rewards and the Lucky Spin.
+  - Spent on Dice and the upgrade tree. Only Rebirth resets it.
+- **RUN SHOP groups (levels shared by the run, co-op from the shared pile at the terminal):**
+
+  | Group | Upgrades |
+  |---|---|
+  | Turrets | Hot Ammo (+10% damage), Rapid Fire (+6% fire rate), Long Barrels (+5% range) |
+  | Defense | Vitality (+20% max health), Field Repair (instant: fixes all placed things; cost grows with the wave; refused if nothing is damaged) |
+  | Build | Extra Turret (+1 turret cap, max 2), Extra Wall (+1 structure cap, max 3) (`LuckService:PlaceLimits` adds them) |
+  | Fortune | Fortune Boost (+10% Luck), Coin Magnet (+10% Coins) |
+
+  First levels cost 200–350, so the 300 starting Coins buy one at once.
+- **Where to open it:**
+  - A gold **Run Shop** tile tops the left rail during a run. It replaces the Rebirth tile (tiles with `Show` in `ProgressMenuController`) and has a red badge while something is affordable.
+  - Tapping the Coin chip on the roll bar opens it too.
+  - In co-op, the BASE SHOP button at the terminal opens the same menu (`BaseShopController`).
+- **Teaching:**
+  - Coin chip and Cash tooltips explain both currencies.
+  - The first run of a session shows a toast: "Coins are for this run: spend them in the RUN SHOP. Cash is kept for Dice and Upgrades."
+  - Two loading tips say the same.
+- **Overlap with the upgrade tree:** the tree also has Damage and Health branches. Those are small and permanent (Cash); the Run Shop ones are big and only last the run (Coins). The tree's Start Coins is the bridge from Cash to Coins.
+
 ## Map rules (all worlds)
 
 - **Size:** every world map is **3x the original Phase 2 map in width and length** (9x area): Phase 2 was 400 x 400 studs, so maps are **1200 x 1200 studs**, centered on the origin. Sizes live in `Worlds.MapRules` and each world's `Map.Width` / `Map.Length`.
 - **Terrain:** smooth Terrain with varied height (hills, peaks, valleys, dips) and impassable mountains (or the world's equivalent) at the edges, generated by `ServerStorage.MapTools.TerrainGenerator` from the world's `Map` settings. No tall spire in the middle (there is no Core since D7).
 - **Buildable flat area** around the map centre: terrain top exactly at Y = 0 within `Map.CoreFlatRadius` (110 studs), blending into hills by `Map.CoreBlendRadius`. Decor keeps collidable objects out of this area.
 - **Placement on slopes:** anything players place (Phase 4) sits level: it is aligned upright and raised onto a foundation that fills the gap down to the terrain, never tilted with the slope.
-- **Spawns at the edges:** `Map.SpawnDistance` (480) from the map centre at `Map.SpawnAngles`, each on a flat pad with a gate. Enemy routes use pathfinding split into ~160-stud legs (optional manual nodes in `<spawn>.Route`); the route from every spawn must be tested to reach the map centre after any map change.
+- **Spawns at the edges:** (since D11 enemies appear at rifts `Hunt.SpawnDistance` 240 out along these routes) `Map.SpawnDistance` (480) from the map centre at `Map.SpawnAngles`, each on a flat pad with a gate. Enemy routes use pathfinding split into ~160-stud legs (optional manual nodes in `<spawn>.Route`); the route from every spawn must be tested to reach the map centre after any map change.
 - **Co-op base shop** near the map centre, co-op runs only, styled per world (see D5).
 - **Performance:** `Workspace.StreamingEnabled` on (min radius 128, target 640); gates/enemies are Atomic, decor is grouped in Models by region. Aim for smooth mobile play.
 - **Pacing knobs (data):** `Waves.EnemySpeedMult`, `Waves.MaxWaveSeconds`, `Waves.BreakSeconds`, `GameConfig.Run.FirstWaveDelay`, `GameConfig.Player.WalkSpeed` / `SprintSpeed`.
@@ -323,7 +366,7 @@ StarterGui                      — UI
 - Phase 5: `ItemModels.BuildWeaponTool` (weapon Tools). Services: `WeaponService` (EquipRequest/UnequipRequest/AttackRequest; up to `GameConfig.Weapons.MaxEquipped` weapons in the hotbar, kept through respawns; the server checks cooldown, range and held tool; melee hits in an arc (Cleave = all, else nearest) with Knockback, ranged hits the first enemy along the aim ray (+Splash)), `CombatService` (player max health grows with the wave like enemy damage, out-of-combat regen, respawn time, enemies within `Combat.AggroRadius` attack players and give up past `LeashRadius`). EnemyService supports several target providers (`AddTargetProvider`): structures first, then players. Client: `WeaponController` (attack on Tool activation, mouse aim or auto-aim on touch/gamepad), EQUIP/UNEQUIP in the bag, "Slash" FX, respawn countdown.
 - Phase 6: `Data.IndexRewards` (Index sections → permanent Luck, multiplicative, solo only). `ProgressionService`: Cash payouts for waves since the last payout at every checkpoint and at run end (`floor(PerWave × waves × WorldMultiplier^(world−1) × CashMultiplier)`; `LuckService:CashMultiplier` = Money upgrade × rebirths × 2x Cash pass, co-op uses the preset Money level), Dice Shop / upgrade purchases (`ShopRequest` RemoteFunction: BuyDie, EquipDie, BuyUpgrade), Index reward claims (`data.IndexLuckMult`), world clear → next world unlocked for everyone in the run, solo checkpoints every 25 waves (`data.Checkpoints["<world order>"]` = wave, Coins, inventory, placed things via `PlacementService:Serialize/Restore`, weapons via `WeaponService:Serialize/Restore`). Profile snapshot to clients via `ProfileUpdate` (request with `ProfileRequest`). `RunRequest("StartSolo"/"Restart", {World, Continue})` picks an unlocked world and can continue from the checkpoint. Client: Cash readout, DICE / UPGRADES / INDEX panels, world picker and CONTINUE buttons on the start and game-over screens.
 - Phase 7: `AugmentService` (after every boss wave the run pauses — RunState `AugmentPick` — and each player picks 1 of `GameConfig.AugmentChoices`; random pick after `AugmentPickSeconds`; query helpers Mult/ParamMult/Sum/Has/AnySum/AnyHas used by RunPlayerService (Luck, roll cost, Coins, free rolls), RollService (sell value, mutation chance), TurretService (damage, fire rate, range synergy, boss damage, mine chains), PlacementService (structure regen), CombatService (Iron Skin player damage reduction, D7), WeaponService/CombatService (Hero's Might), RunManager (Second Wind revive of all players, D7); saved in checkpoints). `MetaService` (`MetaRequest` RemoteFunction: daily Lucky Spin from `GameConfig.LuckySpin.Prizes`, `UsePotion` (Luck2x for `GameConfig.Potions` seconds, online time only), `RerollTrait` on a bag item). Mutations (stat multiplier + particle look) and traits (stat modifiers) were already applied since Phases 3–4 via `ItemStats`. Client: augment picker cards + owned-augment pill, SPIN wheel panel, potion button with timer, Trait Reroll button on bag cards, FREE rolls on the ROLL button.
-- Phase 8: `workspace.Lobby` (floating island at (0, 60, 1700), Persistent; `LobbySpawn`; the party pads were removed by D10, kept in `ServerStorage.LobbyPadsBackup`). `PartyService`: RunState `Mode` = "Lobby" (public servers and Studio) or "Run" (reserved servers). Since D10: `PartyRequest` "Solo" {World, Continue} starts a solo run at once; parties ("Create" {World, MaxSize 2–4}, "Join" id, "Leave", leader "SetSize"/"SetWorld"/"Start"/"Cancel") are replicated as `ReplicatedStorage.Parties.<id>` attributes (Leader, Members, MaxSize, World, AllowedMaxWorld = highest world every member unlocked, StartAt), player attribute `PartyId`; START → countdown → `TeleportService:ReserveServer` + `TeleportAsync` with TeleportData {World, Party, Continue}; run servers wait for the party (or `ArrivalTimeout`) then start. In Studio the run starts in place (Mode "Run"), and `RunRequest("ReturnToLobby")` brings everyone back (`RunManager:StopToIdle`); outside Studio it teleports back to a lobby server. Spawns switch between LobbySpawn and `Map.PlayerSpawn`. `CoopService` (co-op = 2+ players: manual rolls and run upgrades only within `GameConfig.Coop.TerminalRange` of the base shop `Terminal`). `RunPlayerService` shared Coins pile in co-op (RunState `SharedCoins`, everyone's Coins mirror it). `RunUpgradeService` (`RunUpgradeRequest`; levels in RunState `RunUpgrade_<Id>`; RunLuck, CoreHealth ("Vitality": player max health via `CombatService:RefreshMaxHealth`, D7), TurretDamage, CoinGain, RollDiscount). Difficulty scaling (1 + 0.75 × extra players, enemy health) and co-op presets were in place since Phases 2–3. The pre-lobby auto start is off (`GameConfig.Run.AutoStartOutsideStudio = false`). Client: `PlayMenuController` (lobby PLAY button + PLAY menu, D10; replaced the pad panel `PartyController`), `BaseShopController` (co-op shop billboard + panel, solo UPGRADES button), LOBBY button on the game-over screen.
+- Phase 8: `workspace.Lobby` (floating island at (0, 60, 1700), Persistent; `LobbySpawn`; the party pads were removed by D10, kept in `ServerStorage.LobbyPadsBackup`). `PartyService`: RunState `Mode` = "Lobby" (public servers and Studio) or "Run" (reserved servers). Since D10: `PartyRequest` "Solo" {World, Continue} starts a solo run at once; parties ("Create" {World, MaxSize 2–4}, "Join" id, "Leave", leader "SetSize"/"SetWorld"/"Start"/"Cancel") are replicated as `ReplicatedStorage.Parties.<id>` attributes (Leader, Members, MaxSize, World, AllowedMaxWorld = highest world every member unlocked, StartAt), player attribute `PartyId`; START → countdown → `TeleportService:ReserveServer` + `TeleportAsync` with TeleportData {World, Party, Continue}; run servers wait for the party (or `ArrivalTimeout`) then start. In Studio the run starts in place (Mode "Run"), and `RunRequest("ReturnToLobby")` brings everyone back (`RunManager:StopToIdle`); outside Studio it teleports back to a lobby server. Spawns switch between LobbySpawn and `Map.PlayerSpawn`. `CoopService` (co-op = 2+ players: manual rolls and run upgrades only within `GameConfig.Coop.TerminalRange` of the base shop `Terminal`). `RunPlayerService` shared Coins pile in co-op (RunState `SharedCoins`, everyone's Coins mirror it). `RunUpgradeService` (`RunUpgradeRequest`; levels in RunState `RunUpgrade_<Id>`; RunLuck, CoreHealth ("Vitality": player max health via `CombatService:RefreshMaxHealth`, D7), TurretDamage, CoinGain, RollDiscount; since D12 the RUN SHOP list). Difficulty scaling (1 + 0.75 × extra players, enemy health) and co-op presets were in place since Phases 2–3. The pre-lobby auto start is off (`GameConfig.Run.AutoStartOutsideStudio = false`). Client: `PlayMenuController` (lobby PLAY button + PLAY menu, D10; replaced the pad panel `PartyController`), `BaseShopController` (co-op shop billboard + panel, solo UPGRADES button; since D12 both open the RUN SHOP menu), LOBBY button on the game-over screen.
 - Multi-world maps: `MapService` swaps the world-specific parts of `workspace.Map` at run start from `ServerStorage.WorldMaps.<WorldId>` (Terrain as a TerrainRegion pasted at voxel (-152,-16,-152), Decor, EnemySpawns, Gates, Lighting config); Plaza, PlayerSpawn, CoopShopSpot and Boundary are shared (the Core was removed, D7). Edit-time tool `ServerStorage.MapTools.WorldMapCapture` (Capture / Restore). The Edit-mode map is Grasslands (`workspace.Map` attribute World).
 - World data for worlds 2–8 is filled in (enemies, bosses, waves, map settings, Mechanics, co-op presets, 3 exclusive items each); each world is switched on (`Enabled = true`) when its phase is done.
 - Phase 9 (Desert): `WorldMaps.Desert` (dunes, cacti, mesas, ruins, oases, 12 shade canopies with `Shade = true`), `CoopShops.Desert`. `ShelterService` (inside a placed Room, or under a part with attribute Shade). `WeatherService` runs `Services.Mechanics.<Name>` modules from the world's Mechanics (Start/Stop/Tick/TurretRangeMult; `:Cycle()` random storms set RunState Weather/WeatherUntil/WeatherFog; player attribute Sheltered; environment damage blocks regen via EnvHurtAt). Mechanics: `Sandstorm` (turret range x0.6 during storms), `Heat` (player attribute HeatExposed, damage in the sun). Client `WeatherController` (fog + particles, hazard pill) and weather banners. DEBUG > **Unlock worlds**.
@@ -389,7 +432,7 @@ StarterGui                      — UI
 - Lobby luxury pass (review: `docs/design-review/lobby-luxury/`, diagnosis `DIAGNOSIS.md`):
   - **Ground:** the paved floor is now terrain, built by `MapTools.LobbyPremium.Ground`. It has a flat plaza ring and rolling mounds toward the cliffs, and Salt walkways from the plaza to the spawn, Dice Shop, Index, leaderboards and each portal pair. The surface material goes 5 voxel layers deep, or the layer below shows through. The old floor is in `ServerStorage.LobbyFloorBackup` and the part grass tufts in `LobbyTuftsBackup`.
   - **Lights:** the lamp posts and straight string lights are in `LobbyLampsBackup`. They are replaced by light gates at every path mouth: posts, amber lanterns and saturated bulb strings (`LobbyPremium.Lights`).
-  - **Meadow** (`LobbyPremium.Meadow`): glowing chevrons on the spawn, Dice and Index paths, and frost-capped boulders, crystal clusters and a flower bush on the meadow flanks.
+  - **Meadow** (`LobbyPremium.Meadow`): glowing chevrons at the start of the Dice and Index paths, and frost-capped boulders, crystal clusters and a flower bush on the meadow flanks. The spawn-path chevrons were removed (user request 2026-12-14).
   - **Materials:** `LobbyPremium.Smooth.Apply/Calm/Restore` turns realistic textures into SmoothPlastic (attribute `OrigMaterial`) and calms block colours (`OrigColor`). The Cove uses SmoothPlastic with night-blue peaks.
   - **Portal doors:** each door is a glowing window into its world (`LobbyPortals.drawArt`, colours `Data.Lobby.Portals.<id>` Top/Horizon/Sil, inside a clipping frame). Locked doors show a dark "LOCKED / Clear World N" pill. The Grasslands/Haunted arch mortar was moved behind the door.
   - **Look:** `Data.Lobby.Lighting` sets softer bloom, cooler ambient, `GrassLength` 0.5 and `TerrainColors` (Grass/Salt/Ground). `LightingService` applies `GrassLength` per mode (default 0.45) and has Salt/Snow terrain defaults.
@@ -408,6 +451,24 @@ StarterGui                      — UI
   - **Menu motion:** `UIKit.popIn` springs a window from 55% scale and 36 px low, past full size by 3%, settled by ~0.33 s. `UIKit.trackMenu` registers menus (PanelKit, every rail panel, bag, odds); while one is open, player attribute `MenuOpen` is set, a `MenuBlur` blurs the view, the camera FOV eases in 5° (left alone if another system changed it), the lobby pills and PLAY button hide and the roll bar slides off. `ProgressUI`/`OddsUI`/`BaseShopUI` DisplayOrder is 23 (above the roll slot); rare-pull cutscenes raise `RevealUI` to 30.
   - **HUD look:** rail tiles are saturated and glossy per function (`Data.UI.Hud.Tiles.Colors`, the Shop tile a turning rainbow) with a thick dark outline, faint checker and big icons that break out of the top; red badges have a pulsing halo. The lobby pills are bevelled gold/blue/green (`UIKit.bevelFill`). The featured offer has turning rays, a rocking icon and an "OP!" tag. The Luck line under Cash turns into a sliding rainbow (`UIKit.rainbowSequence`) while a chain or a boost runs. The Index icon is now a scroll (the old id was a teddy bear).
   - DEBUG **Daily day 7** (`DailyDay` n) makes Day n the next claimable day.
+- **Turret designs by rarity** (user request 2026-12-14, plan and review `docs/design-review/turret-designs/`):
+  - **Size:** rarer turrets are much bigger. `Data.TurretDesigns.Scale` goes from 1 (Common) to 2.6 (Infinite) and is applied with `Model:ScaleTo` (hitbox, pivots, muzzle and emitters scale too). `ItemCatalog` sets `ModelScale`/`Design` and drops the Wall mount above `WallMountMaxScale` (1.35). Tier VFX scale with the hitbox.
+  - **Designs:** every Epic+ turret (48) gets a hand-built design from `Util.TurretDesigns`, picked in `Data.TurretDesigns.ById` {Design, Variant}. Steampunk for Epic/Legendary (SteamGatling, BoilerMortar, ClockworkCannon), fantasy and arcane-tech for Mythic/Divine (TeslaTower, ArcaneBallista, CrystalSpire, TimeClock, BeastMaw, SpiritBrazier, AngelLance), cosmic sci-fi for Celestial+ (Railgun, PrismEmitter, MissileBattery, Singularity). Common–Rare keep the `ItemModels` archetypes.
+  - **Animation:** groups with a PrimaryPart and `Spin`/`Swing`/`Bob` attributes (+ `SpinAxis`) are animated by `TurretAimController`; heads can set `NoPitch` / `PitchBias`.
+- **Placement assembly** (user request 2026-12-14): `PlaceAssemblyController` builds every newly placed turret or structure in front of you.
+  - **How:** the real model is hidden for this client (LocalTransparencyModifier, emitters and lights off) while a local clone assembles. The pieces fly in from an exploded view bottom-up and snap home (ease-out-back). A turret's head then drops on spinning, and it locks in with a dip and bounce.
+  - **Your placements:** ratchet, a tick per piece with rising pitch, servo whir, metal clunk + the old wood thud, a haptic tick per piece and a thump at the lock, and a small camera shake (bigger for rarer turrets). **Others' placements:** quieter 3D sounds only.
+  - **Timing:** `LockDelay(model)` / `Busy(model)`. PolishFx dust and the TierVfx place flash wait for the lock, and TierVfx builds its effects only after the assembly.
+  - **Tuning:** `Data.Fx.Assemble`; sounds `Data.Audio.Sfx` AssembleStart/Tick/Whir/Lock; haptics `Data.Haptics` PlaceTick/PlaceLock/PlaceLockSmall.
+- **Haptics:** `HapticController.Play(name)` plays `Data.Haptics.Effects` (HapticEffect: built-in types or a Custom waveform) on phones and gamepads. Settings > **Vibration** toggles player attribute `VibrationOn` (saved via `SettingsRequest`).
+- **UI theme pass** (user request 2026-12-14, plan `docs/design-review/ui-theme/PLAN.md`): one window look from the reference recording, tokens in `Data.UI.Theme` and `UIKit.T` (charcoal `2B2B30` windows in thick near-black outlines, Montserrat Heavy/Bold, white text with strokes). `PanelKit.header(win, {Title, Icon, Color, Height, OnClose})` draws every window's header: a bar in the colour of the tile that opens it (`Theme.Headers`), checker, dark lip, glossy breakout icon, stroked title, red square X. Used by every PanelKit menu and by Settings, Rebirth / Rebirth Stats, Index, Bag and Odds. `UIKit.button` = glossy colour block with a lip and a white label stroked in its dark shade; `PanelKit.row` = near-black checkered card; `PanelKit.tabStyle` = grey pills, the active one in the header colour; roll bar BAG / BUILD / ODDS / FOCUS are glossy blocks with breakout icons; the wave card and boss bar are charcoal checkered cards.
+  - Later in the pass:
+    - Settings uses a real glossy gear (`Icons.Settings`, free decal 109355848827921). `UIKit.icon`'s emoji fallback now maps image properties onto text.
+    - The game-over screen is a themed card (DEFEATED / WORLD CLEARED header; PLAY AGAIN, CONTINUE WAVE N, LOBBY).
+    - The Lucky Spin is a casino wheel (`Data.UI.Spin`: saturated wedges, rim bulbs, prize icons and amounts, pointer, hub).
+    - The wave banner has no box: a GET READY / BOSS WAVE ribbon and a huge gold WAVE N at `Fx.WaveBanner.Y` 0.45, below the roll slot.
+    - Review: `docs/design-review/ui-theme/NOTE.md`.
+- **Casino roll sounds** (user request 2026-12-14; the reference recording has no audio, so they were picked from the free library by measuring length, loudness envelope and brightness): `Data.Audio` `ReelTick` (prize-wheel tick per reel card, pitch rising as the reel slows), `ReelStop` (slot-machine stop on landing), `LuckLand` (jackpot ping on a Luck multiplier, higher for bigger ones), `LuckBells` (from x5), `LuckJackpot` (from x10); tuning in `RollPresentation.Slot.Reel` (TickRise, BellsAt, JackpotAt).
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -501,7 +562,7 @@ The user sent a new recording of the reference roll game. Study its UI, fonts, i
 - [x] **F2 Boosts:** 5 potions, Boosts menu, a HUD timer per boost, timers only in solo runs, spin tickets.
 - [x] **F3 Menu motion:** spring open, background blur and camera ease-in, top pills hide, bottom bar slides away.
 - [ ] **F4 HUD look:** saturated glossy tiles, bevelled pills, rocking offer and a rainbow Luck line are done. Still to do: restyle the other panels' headers to the reference.
-- [ ] **F5 Sound and haptics:** every action has a sound; `HapticEffect` feedback on supported devices; a Vibration setting.
+- [ ] **F5 Sound and haptics:** every action has a sound; `HapticEffect` feedback on supported devices; a Vibration setting. Done: `HapticController` + `Data.Haptics`, Settings > Vibration, haptics and sounds for placing. Still to do: a sound audit of every action, haptics on other actions.
 
 ## Phase 20: QA report (2026-12-13)
 
@@ -619,9 +680,9 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 1. Press Play: you spawn on the lobby island; a gold **PLAY** button sits bottom-centre (no party pads). The roll bar is hidden.
 2. PLAY > **SOLO**: pick a world (locked worlds show a lock and "Clear world N"), **Fresh start / Continue · wave N**, **PLAY SOLO**. PLAY > **WITH OTHERS**: open parties in this server with JOIN, or pick 2/3/4 players and **CREATE PARTY**: your party view shows member slots (you with a crown), size, INVITE, LEAVE and START (needs 2+ players).
 3. Solo starts right away; a party's **START** runs a 5 s countdown ("CANCEL" stops it). In Studio the run starts on the map right away (a published game teleports the party to a reserved server).
-4. In a solo run, the **UPGRADES** button above the roll bar opens run upgrades (DEBUG > +1K coins, buy Vitality: your max health goes up).
+4. In a solo run, the gold **Run Shop** tile in the left rail (or a tap on the Coin chip) opens the RUN SHOP (buy Vitality: your max health goes up).
 5. Game over → **LOBBY** button: you are back on the lobby island.
-6. Co-op (Test > Clients and Servers, 2 players: one creates a party from PLAY > WITH OTHERS, the other JOINs it, the leader presses START): the BASE SHOP stall appears near the plaza with a billboard. Coins are one shared pile. ROLL only works near the shop ("Roll at the BASE SHOP" hint otherwise); the shop panel has ROLL and run upgrades. Enemies have 1.75x health.
+6. Co-op (Test > Clients and Servers, 2 players: one creates a party from PLAY > WITH OTHERS, the other JOINs it, the leader presses START): the BASE SHOP stall appears near the plaza with a billboard. Coins are one shared pile. ROLL only works near the shop ("Roll at the BASE SHOP" hint otherwise); the BASE SHOP button opens the RUN SHOP, paid from the shared pile. Enemies have 1.75x health.
 
 ### Phase 9: World 2 — Desert
 1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 2 (Desert) and PLAY SOLO. The map changes to sand dunes with cacti, mesas and sandstone gates; the sky is warm and hazy.
@@ -822,7 +883,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 6. Test > Device > a phone: the ground and enemies are visible above the grass.
 
 ### Lobby luxury pass
-1. Press Play. The lobby is a frosted night meadow: tall lavender-white grass, curving pale walkways, no paved floor and no lamp posts. Glowing cyan chevrons on the walk from the spawn point to the fountain.
+1. Press Play. The lobby is a frosted night meadow: tall lavender-white grass, curving pale walkways, no paved floor and no lamp posts. No arrows on the walk from the spawn point to the fountain.
 2. Every path mouth around the fountain plaza has a light gate: two posts with amber lanterns and a string of coloured bulbs.
 3. Portal doors glow like windows into their worlds (sky, horizon glow, biome silhouettes, path of light). The Grasslands door is not covered by its stone arch. Locked doors show a dark "LOCKED / Clear World N" pill behind the chains, with nothing bleeding past the door frame.
 4. The back mountains are night-blue, so the doors and signs stand out. Frost-capped boulders and glowing crystals sit on both sides of the spawn walk.
@@ -843,3 +904,52 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 6. DEBUG > **Daily day 7**, then claim Day 7: "Rebirths 1" shows under Cash and nothing is reset (Cash, dice and upgrades stay).
 7. Open any rail tile: the window pops up from small and low, slightly overshoots and settles; switching tiles swaps the menu at once. In a run the roll bar slides down while a menu is open, and the roll result slot never sits on top of a menu.
 8. The rail tiles are saturated colours (the Shop tile is a slowly turning rainbow), red badges pulse, and the Dice/Index/Shop pills at the top are gold, blue and green.
+
+### Turret designs by rarity
+1. Press Play, PLAY SOLO, DEBUG > **Luck x1M**, and let a few turrets roll (or `DebugRequest("GiveItem", "TheLastShot")`, `"KrakenCannon"`, `"DawnChoirLance"`).
+2. Place a Common and an Infinite turret side by side: the Infinite one is about 2.6 times as big.
+3. Each Epic+ turret has its own design:
+   - Epic and Legendary: brass steampunk gatlings, mortars and cog-wheel cannons.
+   - Mythic and Divine: tesla towers, a kraken cannon, angel-wing lances, crystal spires, a clock tower.
+   - Celestial and up: railguns with floating coils, missile batteries, black holes, a lying prism.
+4. Spinning barrels, rings and orbs move; heads aim at enemies.
+5. Place a room and try to mount a Legendary+ turret on its wall: there is no wall pad for it (roof pads still work).
+
+### Placement assembly
+1. Press Play, PLAY SOLO, give yourself a turret and a wall, and place the turret.
+2. Its pieces fly in from around it, bottom first, and snap into place with ticks that rise in pitch. Then the head drops on, spinning, and locks with a metal clunk, a small camera shake and a dust puff. Rarer turrets take a little longer and shake a little more.
+3. On a phone or with a gamepad you feel a light tick per piece and a thump at the lock. Settings > **Vibration** OFF stops it.
+4. Place a wall: a shorter, lighter version.
+5. After the lock the turret's tier effects (rings, pillars, particles) appear and it fires normally.
+
+### Turret hotbar, swaps, traps, full bag, Cash per kill, hordes, rifts, room passages (2026-12-14)
+1. Press Play, PLAY SOLO, DEBUG > **Luck x1M** and let a few turrets roll. Press **EQUIP BEST**: up to 3 turret cards appear above the roll bar (tier name in its colours, a 3D model, DPS). Drag a card onto the ground: it places there. Drag another onto a placed turret: a gold outline shows "Swap with ..."; let go and they swap (the old one goes back to the bag). On PC, 1–3 start normal build mode for that card.
+2. Every placed turret has a tag with its tier and DPS; walls and traps have a smaller tag with their tier and what they are.
+3. Roll a Spike Mine (or `DebugRequest("GiveItem", ...)` a trap): the bag has a **Traps** tab, its card says "Trap", and placing it does not use up a wall slot ("Walls x/3" unchanged).
+4. Fill the bag (30/30): rolling continues; a toast says the weakest items are sold automatically and Coins go up.
+5. Kill enemies: Cash (bottom-left) goes up a little with each kill, more for tougher enemies and later waves; nothing is paid at the wave end.
+6. Waves come fast (5 s breaks) with crowds of weak enemies (about 20x as many). They appear at glowing rifts about halfway between the map edge and the centre, never at the edge gates, and the rift bursts as each group comes out.
+7. Place two Timber Shacks side by side: a doorway is cut through both shared walls. Stack a shack on another: a square hatch in the floor above and a wooden ladder inside the lower room; climb it. Pick up the upper room: the roof closes again.
+
+### UI theme and casino roll sounds (2026-12-14)
+1. Open each menu (Shop, Dice, Upgrades, Index, Quests, Spin, Boosts, Settings, Rebirth, Bag, Odds, PLAY): each has a charcoal body, a coloured checkered header in its tile's colour with a big glossy icon and a white stroked title, and a red square X in the same spot. Tabs are grey pills, the active one in the header colour; buttons are glossy colour blocks with white stroked labels.
+2. In a run the wave card and boss bar are charcoal checkered cards; BAG (orange), BUILD (blue), ODDS and FOCUS (grey) are glossy blocks with their icons sticking out of the top.
+3. Each roll: the reel ticks like a prize wheel as cards pass (ticks get slightly higher as it slows), then a slot-machine ding on landing. Landing on a Luck multiplier plays a jackpot ping (higher for bigger multipliers); x5 and up adds casino bells, x10 and up the jackpot jingle.
+4. Open Settings: the gear in the header is a glossy 3D gear. Open the Lucky Spin: a colourful casino wheel with blinking rim bulbs, a prize icon on each wedge, the amounts along the rim and a red pointer at the top. On a phone (Test > Device > iPhone) the pointer stays clear of the "One free spin every day!" line.
+5. At each wave start a blue GET READY ribbon and a huge gold WAVE N slam in below the roll result (red BOSS WAVE on boss waves), with no box behind them.
+6. DEBUG > Kill me: a themed DEFEATED card with PLAY AGAIN, LOBBY (and CONTINUE WAVE N with a checkpoint).
+
+### Coins vs Cash: the Run Shop (D12)
+1. Press Play, PLAY SOLO. A gold **Run Shop** tile sits at the top of the left rail, where Rebirth was. After a few seconds a toast says Coins are for this run and Cash is kept for Dice and Upgrades.
+2. Tap the Run Shop tile, or the Coin chip on the roll bar. The RUN SHOP opens with your Coins in a pill in the header, then four sections:
+   - Turrets: Hot Ammo, Rapid Fire, Long Barrels.
+   - Defense: Vitality, Field Repair.
+   - Build: Extra Turret, Extra Wall.
+   - Fortune: Fortune Boost, Coin Magnet.
+
+   Each row shows its level and bar, "+10% turret damage   next +20%" and a coin price. With the 300 starting Coins, Vitality, Long Barrels or Coin Magnet is affordable at once (green).
+3. Buy Vitality: the wave card shows 120 / 120 health. Buy Extra Turret (DEBUG > +1K coins a few times): EQUIP BEST reads "Turrets 0/4" and the hotbar gets a 4th slot. Field Repair with nothing damaged says "Nothing needs repairs" and costs nothing; after enemies hit a wall it fixes it.
+4. Kill enemies: Coins and Cash both go up, Cash more slowly. DEBUG > Next boss, kill it: a "Boss bounty! +$N Cash" toast and a big Cash jump.
+5. While you can afford something, the Run Shop tile has a red badge. At game over or back in the lobby, the tile goes away and Rebirth returns.
+6. Hover the Cash number and the Coin chip: their tooltips say where each comes from and what it buys.
+7. With a checkpoint (wave 25), CONTINUE restores your Coins and your Run Shop levels.

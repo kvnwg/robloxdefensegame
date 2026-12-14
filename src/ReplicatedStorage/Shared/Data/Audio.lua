@@ -34,6 +34,12 @@ Audio.Sfx = {
 	RollWhoosh   = { Id = id(137081214744553), Variants = { id(15675024286) }, Volume = 0.4, Pitch = 0.06, Gap = 0.08 }, -- whoosh / Roblox_UI_Whoosh_01
 	RollClick    = { Id = id(15675032796), Volume = 0.4, Pitch = 0.06, Gap = 0.05 },         -- Roblox_UI_Small_Click (Roblox)
 	RevealPop    = { Id = id(72264591133889), Volume = 0.55, Pitch = 0.04 },                 -- ui-pop-sound (Luck multiplier reveal)
+	-- casino roll sounds (user request 2026-12-14; measured silently in Studio: length, loudness envelope, brightness)
+	ReelTick     = { Id = id(76648782400374), Volume = 0.42, Pitch = 0.03, Gap = 0.025 },     -- W18_Wheel_Tick (prize-wheel tick, 0.05 s)
+	ReelStop     = { Id = id(3299794881), Volume = 0.55, Pitch = 0.02, Gap = 0.15 },         -- Slot Machine Stop (reel stop ding, 0.6 s)
+	LuckLand     = { Id = id(9119220620), Volume = 2.2, Gap = 0.15 },                        -- Slot Machine 19 (PSE): jackpot pings, 0.8 s
+	LuckBells    = { Id = id(2415965014), Volume = 3, Gap = 0.3 },                           -- ding-ding stronger (casino bells, 0.7 s)
+	LuckJackpot  = { Id = id(9119220836), Volume = 2, Gap = 0.5 },                           -- Slot Machine 3 (PSE): jackpot 7 jingle, 2 s
 	RareChime    = { Id = id(9116394545), Volume = 0.7 },                                    -- Magic Glows Soft Clusters Of Chiming Hits 1 (PSE)
 	EpicStinger  = { Id = id(1842059783), Volume = 0.8 },                                    -- Heroic Arrival (sting a) (APM)
 	PowerUp      = { Id = id(3406813517), Volume = 0.6 },                                    -- Power_Up
@@ -77,6 +83,12 @@ Audio.Sfx = {
 	Place        = { Id = id(9119912427), Volume = 0.65, Pitch = 0.06, Gap = 0.08 },         -- Table Impact Drop Leg On Wood Table 1 (PSE)
 	Pickup       = { Id = id(4612375802), Volume = 0.5, Pitch = 0.04 },                      -- pickup_collect
 	Break        = { Id = id(9125869504), Volume = 0.6, Pitch = 0.06, Gap = 0.2 },           -- Rock Cracks Rock Hitting Rock Impact Debris (PSE)
+	-- placement assembly (PlaceAssemblyController): ratchet as the pieces fly in, a tick per piece (pitch rises),
+	-- a servo whir as a turret head drops, then a metal clunk + wood thud when it locks in
+	AssembleStart = { Id = id(9116785204), Volume = 0.42, Pitch = 0.05, Gap = 0.1 },         -- Metal Ratchet Small Ratchet Clicks 13 (PSE)
+	AssembleTick  = { Id = id(9120098454), Volume = 0.22, Gap = 0.055 },                     -- Toggle Switch Metal Industrial Equipment 66 (PSE)
+	AssembleWhir  = { Id = id(9118920576), Volume = 0.32, Speed = 1.15, Pitch = 0.05, Gap = 0.15 }, -- Servo Motor 13 (PSE)
+	AssembleLock  = { Id = id(9125819208), Volume = 0.62, Pitch = 0.04, Gap = 0.08, Layer = "Place" }, -- Robot Impact Metal Clangs Clunks 2 (PSE)
 
 	-------------------------------------------------------------- combat (3D)
 	Shot_Bullet    = { Id = id(9117399569), Volume = 0.28, Pitch = 0.08, Gap = 0.06 },       -- Pistol Single Shots 1, silenced 9mm (PSE)

@@ -10,6 +10,9 @@
 -- augment colour (Data.Fx.Powered). Rings/lights are client-only parts in workspace.ClientFx.
 -- Only turrets within RADIUS of the camera are animated; those past NEAR update at FAR_HZ.
 -- Head attributes from ItemModels: NoPitch (bool), PitchBias (degrees).
+-- Moving parts of the signature designs (Util.TurretDesigns): any Model in a turret with attribute Spin (deg/s),
+-- Swing (deg amplitude, SwingSpeed rad/s) or Bob (studs, BobSpeed rad/s) turns / swings about SpinAxis (its
+-- PrimaryPart's space, default Y) or floats up and down, carried by the base, head or barrel it sits in.
 
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -31,7 +34,85 @@ local rng = Random.new()
 local TurretAimController = {}
 
 local states = {} -- [model] = state
+local captureGroups -- defined below capture's helpers
 local placedFolder
+
+-- Animated groups (Spin / Swing / Bob). Their parts are taken out of the head/barrel lists and moved by
+-- their group instead, relative to the frame (base, head, barrel or an outer group) they sit in.
+local function isAnimated(g)
+	return g:IsA("Model") and g.PrimaryPart ~= nil
+		and (g:GetAttribute("Spin") ~= nil or g:GetAttribute("Swing") ~= nil or g:GetAttribute("Bob") ~= nil)
+end
+
+captureGroups = function(model, head, barrel, yawCF, pitchCF, inBarrel, st)
+	local list, byModel = {}, {}
+	for _, g in ipairs(model:GetDescendants()) do
+		if isAnimated(g) then
+			local depth, outer, a = 0, nil, g.Parent
+			while a and a ~= model do
+				if not outer and isAnimated(a) then outer = a end
+				depth += 1
+				a = a.Parent
+			end
+			local axis = g:GetAttribute("SpinAxis")
+			local e = {
+				Model = g, Depth = depth, OuterModel = outer, Parts = {}, Off = {},
+				Spin = g:GetAttribute("Spin"), Swing = g:GetAttribute("Swing"),
+				SwingSpeed = g:GetAttribute("SwingSpeed") or 2, Bob = g:GetAttribute("Bob"),
+				BobSpeed = g:GetAttribute("BobSpeed") or 1.6, Phase = math.random() * 10,
+				Axis = typeof(axis) == "Vector3" and axis.Magnitude > 0 and axis.Unit or Vector3.yAxis,
+			}
+			byModel[g] = e
+			table.insert(list, e)
+		end
+	end
+	if #list == 0 then return nil end
+	table.sort(list, function(a, b) return a.Depth < b.Depth end)
+	-- each part belongs to its innermost animated ancestor
+	local owner = {}
+	for _, e in ipairs(list) do
+		for _, d in ipairs(e.Model:GetDescendants()) do
+			if d:IsA("BasePart") then owner[d] = e end
+		end
+	end
+	local yawInv = yawCF:Inverse()
+	local hbInv = st.Hitbox.CFrame:Inverse()
+	for _, e in ipairs(list) do
+		local pv = e.Model.PrimaryPart.CFrame
+		e.Outer = e.OuterModel and byModel[e.OuterModel]
+		if e.Outer then
+			e.Frame = "group"
+			e.PivotRel = e.Outer.Model.PrimaryPart.CFrame:Inverse() * pv
+		elseif barrel and pitchCF and e.Model:IsDescendantOf(barrel) then
+			e.Frame = "pitch"
+			e.PivotRel = pitchCF:Inverse() * pv
+		elseif e.Model:IsDescendantOf(head) then
+			e.Frame = "yaw"
+			e.PivotRel = yawInv * pv
+		else
+			e.Frame = "base"
+			e.PivotRel = hbInv * pv
+		end
+		local inv = pv:Inverse()
+		for d, o in pairs(owner) do
+			if o == e then
+				table.insert(e.Parts, d)
+				table.insert(e.Off, inv * d.CFrame)
+			end
+		end
+	end
+	-- drop grouped parts from the plain head/barrel lists
+	for _, key in ipairs({ { "YawParts", "YawOff" }, { "PitchParts", "PitchOff" } }) do
+		local ps, os_ = st[key[1]], st[key[2]]
+		for i = #ps, 1, -1 do
+			if owner[ps[i]] then
+				table.remove(ps, i)
+				table.remove(os_, i)
+			end
+		end
+	end
+	return list
+end
 
 local function capture(model)
 	local hb = model.PrimaryPart
@@ -70,6 +151,7 @@ local function capture(model)
 	end
 	local muzzle = yawP:FindFirstChild("Muzzle")
 	st.MuzzleLocal = muzzle and muzzle.Position or Vector3.zero
+	st.Groups = captureGroups(model, head, barrel, yawCF, pitchP and pitchP.CFrame, inBarrel, st)
 	return st
 end
 
@@ -249,11 +331,28 @@ local function step(st, dt, now, serverNow)
 		table.insert(parts, p)
 		table.insert(cframes, yawCF * st.YawOff[i])
 	end
+	local pitchCF
 	if st.PitchRel then
-		local pitchCF = yawCF * st.PitchRel * CFrame.Angles(st.Pitch + r * LIFE.RecoilPitch, 0, 0) * CFrame.new(0, 0, r * LIFE.RecoilDist)
+		pitchCF = yawCF * st.PitchRel * CFrame.Angles(st.Pitch + r * LIFE.RecoilPitch, 0, 0) * CFrame.new(0, 0, r * LIFE.RecoilDist)
 		for i, p in ipairs(st.PitchParts) do
 			table.insert(parts, p)
 			table.insert(cframes, pitchCF * st.PitchOff[i])
+		end
+	end
+	if st.Groups then
+		for _, g in ipairs(st.Groups) do
+			local frame = g.Frame == "pitch" and pitchCF or g.Frame == "yaw" and yawCF
+				or g.Frame == "group" and g.Outer.CF or st.Hitbox.CFrame
+			local cf = frame * g.PivotRel
+			local tt = now + g.Phase
+			if g.Spin then cf *= CFrame.fromAxisAngle(g.Axis, math.rad(g.Spin) * tt) end
+			if g.Swing then cf *= CFrame.fromAxisAngle(g.Axis, math.rad(g.Swing) * math.sin(tt * g.SwingSpeed)) end
+			if g.Bob then cf *= CFrame.new(0, math.sin(tt * g.BobSpeed) * g.Bob, 0) end
+			g.CF = cf
+			for i, p in ipairs(g.Parts) do
+				table.insert(parts, p)
+				table.insert(cframes, cf * g.Off[i])
+			end
 		end
 	end
 end
@@ -268,7 +367,7 @@ local function onShot(from, targets, projectile)
 	if cam and (cam.CFrame.Position - from).Magnitude > RADIUS then return end
 	local best, bestD = nil, 1.5
 	for _, st in pairs(states) do
-		if st.Hitbox.Parent and (st.Hitbox.Position - from).Magnitude < 8 then
+		if st.Hitbox.Parent and (st.Hitbox.Position - from).Magnitude < 8 * math.max(1, st.Hitbox.Size.X / 4) then
 			local rest = st.Hitbox.CFrame * st.YawRel
 			local muzzle = (rest * CFrame.Angles(0, yawTo(rest, to), 0) * CFrame.new(st.MuzzleLocal)).Position
 			local d = (muzzle - from).Magnitude

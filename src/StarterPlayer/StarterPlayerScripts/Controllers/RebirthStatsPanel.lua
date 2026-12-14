@@ -22,15 +22,17 @@ RebirthStatsPanel.sound = sound
 
 -- Window with a light grey header bar (icon + title + red X). Design size w x h (offsets),
 -- scaled down to fit the screen. Returns window, body (Frame under the header), closeButton.
+local THEME = require(game:GetService("ReplicatedStorage").Shared.Data.UI).Theme
+
 function RebirthStatsPanel.makeWindow(parent, name, title, w, h)
 	local win = UIKit.new("Frame", {
 		Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(w, h), BackgroundColor3 = UI.PanelColor, BorderSizePixel = 0, Active = true,
+		Size = UDim2.fromOffset(w, h), BackgroundColor3 = THEME.Window.Color, BorderSizePixel = 0, Active = true,
 		ZIndex = 3,
 	}, parent)
-	UIKit.corner(win, UIKit.T.Radius.L)
-	UIKit.stroke(win, UIKit.T.Stroke.Outline, UIKit.T.Color.Ink)
-	UIKit.shadow(win, 6, 14)
+	UIKit.corner(win, THEME.Window.Radius)
+	UIKit.stroke(win, THEME.Window.OutlineThickness, THEME.Window.Outline)
+	UIKit.shadow(win, THEME.Window.ShadowOffset, THEME.Window.Radius + 2)
 	local sc = UIKit.new("UIScale", { Name = "FitScale" }, win)
 	local function fit()
 		local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
@@ -39,36 +41,8 @@ function RebirthStatsPanel.makeWindow(parent, name, title, w, h)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	fit()
 
-	local header = UIKit.new("Frame", {
-		Name = "Header", BackgroundColor3 = UI.HeaderColor, BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 56), ZIndex = 4,
-	}, win)
-	header.BackgroundTransparency = 1
-	UIKit.new("Frame", {
-		Name = "Divider", BackgroundColor3 = UIKit.T.Color.Line, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 16, 1, 0), Size = UDim2.new(1, -32, 0, 1), ZIndex = 4,
-	}, header)
-	local well = UIKit.new("Frame", {
-		Name = "IconWell", BackgroundColor3 = UIKit.T.Color.Raised, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(36, 36), ZIndex = 5,
-	}, header)
-	UIKit.corner(well, UIKit.T.Radius.S)
-	UIKit.icon(well, "Rebirth", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.78), ZIndex = 6,
-	})
-	UIKit.label(header, {
-		Name = "Title", Position = UDim2.new(0, 64, 0, 14), Size = UDim2.new(1, -140, 0, 28), Text = string.upper(title),
-		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.HeaderTextColor, Max = 24, NoStroke = true, ZIndex = 5,
-	})
-	local close = UIKit.new("TextButton", {
-		Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0, 28), Size = UDim2.fromOffset(44, 44),
-		Text = "X", FontFace = UIKit.Fonts.Display, TextSize = 20, TextColor3 = UIKit.T.Color.TextDim,
-		BackgroundColor3 = UIKit.T.Color.Raised, BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 6,
-	}, win)
-	UIKit.corner(close, UIKit.T.Radius.M)
-	close.MouseEnter:Connect(function() close.BackgroundTransparency = 0; close.TextColor3 = UIKit.T.Color.Red end)
-	close.MouseLeave:Connect(function() close.BackgroundTransparency = 1; close.TextColor3 = UIKit.T.Color.TextDim end)
-	UIKit.pressFx(close)
+	-- header (UI theme): red bar like the Rebirth tile, glossy icon, stroked title, red square X
+	local _, _, close = require(script.Parent.PanelKit).header(win, { Title = string.upper(title), Icon = "Rebirth", Color = "Rebirth", Height = 56, ZIndex = 4 })
 	local body = UIKit.new("Frame", {
 		Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 1, -56), ZIndex = 3,
 	}, win)

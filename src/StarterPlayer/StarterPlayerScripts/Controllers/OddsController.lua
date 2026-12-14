@@ -23,23 +23,17 @@ function OddsController:Start()
 	})
 	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 220), MaxSize = Vector2.new(620, 480) }, panel)
 	panel.Active = true
-	UIKit.shadow(panel, 7, 16)
+	UIKit.shadow(panel, 8, 14)
 	UIKit.autoPop(panel, gui)
 	UIKit.trackMenu(panel, gui)
 
-	UIKit.icon(panel, "Odds", { Position = UDim2.new(0, 10, 0, 5), Size = UDim2.fromOffset(36, 36) })
-	UIKit.label(panel, {
-		Text = "ODDS", Position = UDim2.new(0, 52, 0, 6), Size = UDim2.new(1, -118, 0, 36),
-		TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left, Max = 30,
-	})
-	local close = UIKit.button(panel, {
-		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
-		Size = UDim2.new(0, 44, 0, 44), BackgroundColor3 = UIKit.Red, Max = 24, Tooltip = "Close",
-	})
+	-- header (UI theme: PanelKit.header)
+	panel:SetAttribute("ThemeColor", require(script.Parent.PanelKit).headerColor("Odds"))
+	local _, _, close = require(script.Parent.PanelKit).header(panel, { Title = "ODDS", Icon = "Odds", Color = "Odds", Height = 50 })
 
 	-- Settings row
 	local settings = UIKit.new("Frame", {
-		Name = "Settings", Position = UDim2.new(0, 10, 0, 46), Size = UDim2.new(1, -20, 0, 48), BackgroundTransparency = 1,
+		Name = "Settings", Position = UDim2.new(0, 10, 0, 58), Size = UDim2.new(1, -20, 0, 44), BackgroundTransparency = 1,
 	}, panel)
 	UIKit.label(settings, {
 		Text = "Skip animations below:", Size = UDim2.new(0.5, -4, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Max = 20,
@@ -51,8 +45,8 @@ function OddsController:Start()
 	})
 
 	local list = UIKit.new("ScrollingFrame", {
-		Name = "List", Position = UDim2.new(0, 10, 0, 100), Size = UDim2.new(1, -20, 1, -110),
-		BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.5, BorderSizePixel = 0,
+		Name = "List", Position = UDim2.new(0, 10, 0, 110), Size = UDim2.new(1, -20, 1, -120),
+		BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0, BorderSizePixel = 0,
 		ScrollBarThickness = 8, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	}, panel)
 	UIKit.corner(list, 10)
