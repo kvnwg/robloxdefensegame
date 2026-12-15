@@ -1,9 +1,9 @@
-ReplicatedFirst/LoadingScreen.client.lua 30747 3449924683
+ReplicatedFirst/LoadingScreen.client.lua 29057 3592559039
 ReplicatedStorage/Shared/Data/Audio.lua 26499 2122631161
 ReplicatedStorage/Shared/Data/Augments.lua 4334 2840938614
 ReplicatedStorage/Shared/Data/Badges.lua 1469 2100279419
 ReplicatedStorage/Shared/Data/Ceremony.lua 1423 422096491
-ReplicatedStorage/Shared/Data/DailyRewards.lua 2340 4231983773
+ReplicatedStorage/Shared/Data/DailyRewards.lua 2360 2727999955
 ReplicatedStorage/Shared/Data/Dice.lua 3895 2864019904
 ReplicatedStorage/Shared/Data/Enemies.lua 23968 2810647095
 ReplicatedStorage/Shared/Data/Fx.lua 23979 1316336007
@@ -27,7 +27,7 @@ ReplicatedStorage/Shared/Data/Traits.lua 3192 1802473996
 ReplicatedStorage/Shared/Data/TurretDesigns.lua 4372 3269756393
 ReplicatedStorage/Shared/Data/TurretRoles.lua 7082 2015672352
 ReplicatedStorage/Shared/Data/Turrets.lua 26911 2170966586
-ReplicatedStorage/Shared/Data/UI.lua 30159 1638663812
+ReplicatedStorage/Shared/Data/UI.lua 31169 3729344497
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 12694 31918366
 ReplicatedStorage/Shared/Data/Worlds.lua 34617 3483967319
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 7662 352041136
@@ -222,7 +222,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/PlacedHealthController.lua 4436 1
 StarterPlayer/StarterPlayerScripts/Controllers/PlayMenuController.lua 36147 3603821727
 StarterPlayer/StarterPlayerScripts/Controllers/PolishFxController.lua 16744 1156666215
 StarterPlayer/StarterPlayerScripts/Controllers/ProfileController.lua 1244 877770706
-StarterPlayer/StarterPlayerScripts/Controllers/ProgressController.lua 6755 706912055
+StarterPlayer/StarterPlayerScripts/Controllers/ProgressController.lua 7012 3450401078
 StarterPlayer/StarterPlayerScripts/Controllers/ProgressMenuController.lua 20490 3724579661
 StarterPlayer/StarterPlayerScripts/Controllers/QuestsPanel.lua 15353 3853096087
 StarterPlayer/StarterPlayerScripts/Controllers/RarityText.lua 16782 3021827892

@@ -139,13 +139,29 @@ UI.Loading = {
 	SettleMaxSeconds = 5,
 	SteadyFrames = 20,
 	SteadyFrameMs = 40,
-	TipSeconds = 4,
-	FadeSeconds = 0.55,
-	-- revamp 2026-12-14 (docs/design-review/play-ui): two-line gold logo, a ribbon, and turrets on the hill
+	TipSeconds = 5,
+	-- redesign 2026-12-15 (docs/design-review/loading-screen): the lobby's night sky, a real 3D pair of dice over the
+	-- wordmark, a thin progress line; then the sky lifts off the real world and the camera glides into yours
 	TitleTop = "ROLL A",
 	TitleMain = "DEFENSE",
-	Ribbon = "ROLL  ·  BUILD  ·  DEFEND",
-	Showcase = { "PebbleShooter", "TempestChoir", "AuroraIceSpire" }, -- tall, colourful silhouettes; the biggest stands in the middle
+	Tagline = "ROLL  ·  BUILD  ·  DEFEND",
+	RollEvery = 2.8, -- seconds between dice rolls (each lands on a six)
+	RollSeconds = 0.8,
+	Reveal = {
+		Seconds = 2.4, -- the glide from the establishing shot into your own camera
+		HoldSeconds = 0.3, -- the establishing shot is drawn behind the sky this long before it lifts
+		SkyFade = 0.6,
+		LogoFade = 0.75,
+		Fov = 50, -- the establishing shot's field of view (eases to yours)
+		Lift = 4, -- studs the path bows upward mid-glide
+		SkipSeconds = 0.4, -- a tap, click or key cuts the glide to this
+		GuisAt = 0.9, -- the HUD and the other guis come back at this point of the glide
+		-- the lobby's establishing shot (spawn grove behind, fountain, Dice Shop, Item Index and portals in view);
+		-- used when your character is within Near studs of From and the server is not a run server
+		Lobby = { From = Vector3.new(0, 128, 1838), Look = Vector3.new(0, 74, 1675), Near = 320 },
+		-- elsewhere (run servers): a crane shot this far behind, above and beside your character, looking ahead of it
+		Behind = 60, Up = 44, Side = 12, Ahead = 30,
+	},
 }
 
 UI.Tips = {
