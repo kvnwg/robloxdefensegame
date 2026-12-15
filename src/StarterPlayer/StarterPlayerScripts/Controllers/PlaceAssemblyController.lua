@@ -12,12 +12,17 @@
 --   PlaceAssemblyController.LockDelay(model) = seconds until the lock-in (0 when not assembling);
 --   PlaceAssemblyController.Busy(model) = true until the real model shows again.
 -- Tunables: Data.Fx.Assemble; sounds Data.Audio Assemble*; haptics Data.Haptics PlaceTick / PlaceLock*.
+-- Falling stacks (2026-12-15): a piece the server rebuilt lower down after what held it up was lost carries FallDrop
+-- (studs) and FallAt (server time). Instead of assembling, a copy drops from where it was under gravity
+-- (GameConfig.Placement.Fall), lands with a thud, a dip and (yours) a haptic thump and a small shake; LockDelay is
+-- the landing, so the dust and the tier flash happen on impact.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Fx = require(RS.Shared.Data.Fx)
+local GameConfig = require(RS.Shared.Data.GameConfig)
 local Rarities = require(RS.Shared.Data.Rarities)
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local AudioController = require(script.Parent.AudioController)
@@ -25,6 +30,7 @@ local CameraShake = require(script.Parent.CameraShakeController)
 local Haptic = require(script.Parent.HapticController)
 
 local CFG = Fx.Assemble
+local FALL = (GameConfig.Placement and GameConfig.Placement.Fall) or {}
 local player = Players.LocalPlayer
 local rng = Random.new()
 local V3, CF = Vector3.new, CFrame.new
@@ -313,6 +319,72 @@ local function fallback(model, own)
 	end
 end
 
+---------------------------------------------------------------- falling stacks
+local function startFall(model, own, drop, at)
+	if not model.PrimaryPart then return false end
+	local clone = makeClone(model)
+	if not clone then return false end
+	local g = FALL.Gravity or 110
+	local tFall = math.sqrt(2 * drop / g)
+	-- catch up a little with the server (the copy appears a moment after the server moved it)
+	local late = math.clamp(workspace:GetServerTimeNow() - (at or 0), 0, tFall * 0.5)
+	local a = {
+		Kind = "Fall", Model = model, Clone = clone, Own = own, Center = model.PrimaryPart.Position, Saved = {},
+		Start = os.clock() - late, Drop = drop, G = g, TFall = tFall, Settle = FALL.SettleSeconds or 0.3,
+		Pivot = clone:GetPivot(), Order = tierOrder(model), IsTurret = model:GetAttribute("Category") == "Turret",
+		Foundation = {},
+	}
+	for _, p in ipairs(clone:GetDescendants()) do
+		if p:IsA("BasePart") and p.Name == "Foundation" then -- the foundation is poured where it lands
+			a.Foundation[p] = p.Transparency
+			p.Transparency = 1
+		end
+	end
+	clone:PivotTo(a.Pivot + V3(0, drop, 0))
+	setHidden(model, true, a.Saved)
+	clone.Parent = root()
+	lockAt[model] = a.Start + tFall
+	doneAt[model] = a.Start + tFall + a.Settle
+	table.insert(running, a)
+	return true
+end
+
+local function onFallLand(a)
+	a.Locked = true
+	for p, tr in pairs(a.Foundation) do p.Transparency = tr end
+	local heavy = math.clamp(a.Drop / 12, 0, 1)
+	local speed = lerp(1.1, 0.72, heavy)
+	if a.Own then
+		AudioController.Play("AssembleLock", { Speed = speed })
+		AudioController.Play("Place")
+		Haptic.Play(heavy > 0.4 and "PlaceLock" or "PlaceLockSmall")
+		local C = CFG.Structure
+		CameraShake.Shake(lerp(C.Shake[1], C.Shake[2], heavy), C.ShakeTime)
+	else
+		soundAt(a, "AssembleLock", { Speed = speed })
+		soundAt(a, "Place")
+	end
+end
+
+local function stepFall(a, now)
+	if not a.Model.Parent then
+		finish(a)
+		return
+	end
+	local t = now - a.Start
+	local y
+	if t < a.TFall then
+		y = a.Drop - 0.5 * a.G * t * t
+	else
+		if not a.Locked then onFallLand(a) end
+		local v = math.clamp((t - a.TFall) / a.Settle, 0, 1)
+		local dip = math.min(0.6, a.Drop * (FALL.Squash or 0.12))
+		y = -dip * math.sin(v * math.pi) * (1 - v)
+	end
+	a.Clone:PivotTo(a.Pivot + V3(0, y, 0))
+	if t >= a.TFall + a.Settle then finish(a) end
+end
+
 function PlaceAssemblyController:Start()
 	if not CFG or CFG.Enabled == false then
 		-- keep the plain place sound
@@ -346,6 +418,19 @@ function PlaceAssemblyController:Start()
 			local cam = workspace.CurrentCamera
 			local pv = m.PrimaryPart and m.PrimaryPart.Position
 			local near = cam and pv and (pv - cam.CFrame.Position).Magnitude <= CFG.Radius
+			local drop = m:GetAttribute("FallDrop")
+			if drop then
+				-- a stacked piece that lost its support, rebuilt where it lands: drop it instead of assembling it
+				if near and workspace:GetServerTimeNow() - (m:GetAttribute("FallAt") or 0) < 1.5 then
+					local ok, started = pcall(startFall, m, own, drop, m:GetAttribute("FallAt"))
+					if not ok or not started then
+						lockAt[m], doneAt[m] = nil, nil
+						if m.Parent then pcall(setHidden, m, false, {}) end
+						if not ok then warn("[PlaceAssembly] " .. tostring(started)) end
+					end
+				end
+				return
+			end
 			if not near or #running >= CFG.MaxConcurrent then
 				fallback(m, own)
 				return
@@ -369,7 +454,7 @@ function PlaceAssemblyController:Start()
 		local i = 1
 		while i <= #running do
 			local a = running[i]
-			local ok, err = pcall(step, a, now)
+			local ok, err = pcall(a.Kind == "Fall" and stepFall or step, a, now)
 			if not ok then
 				warn("[PlaceAssembly] " .. tostring(err))
 				pcall(finish, a)

@@ -176,6 +176,20 @@ return {
 		TurretSize = Vector3.new(4, 5, 4), -- hitbox of every turret
 		-- Universal connections (PlacementRules.Snap): every structure of these kinds snaps flush
 		-- against a side of any placed one (wall lines, L/T corners, walls off rooms, room rows).
+		-- falling stacks (user request 2026-12-15, PlacementService Fall/Settle): a stacked piece stands on everything under
+		-- its footprint whose top meets its floor, and drops only when the last of them is gone
+		Fall = {
+			Gravity = 110,          -- studs/s² of the drop (the client animates it; the server moves it at once)
+			Tolerance = 0.35,       -- a piece stands on another when its floor is this close to the other's top (studs)
+			MinOverlapArea = 1,     -- ...and their footprints share at least this much (square studs)
+			MinDrop = 0.5,          -- shorter drops just settle in place
+			DamagePerStud = 0.025,  -- the landing knocks off this fraction of max health per stud fallen...
+			MaxDamageFrac = 0.5,    -- ...at most this much (so only an already damaged piece breaks)
+			PlayerPad = 0.8,        -- players this close to the landing footprint are moved out of the way...
+			PushMargin = 2.5,       -- ...to this far outside its nearest free side (onto its roof if every side is blocked)
+			Squash = 0.12,          -- client: the landing dip (fraction of the drop, at most 0.6 studs)
+			SettleSeconds = 0.3,    -- client: dip and spring back after the landing
+		},
 		Connect = {
 			Kinds = { Wall = true, Barricade = true, Room = true, Platform = true, Lantern = true },
 			Distance = 4,         -- snaps when the piece is within this gap of a side (studs)

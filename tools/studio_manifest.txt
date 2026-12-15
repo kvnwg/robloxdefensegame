@@ -1,5 +1,5 @@
 ReplicatedFirst/LoadingScreen.client.lua 29513 2387023009
-ReplicatedStorage/Shared/Data/Audio.lua 26361 925080520
+ReplicatedStorage/Shared/Data/Audio.lua 26484 3430794235
 ReplicatedStorage/Shared/Data/Augments.lua 4334 2840938614
 ReplicatedStorage/Shared/Data/Badges.lua 1469 2100279419
 ReplicatedStorage/Shared/Data/Ceremony.lua 1423 422096491
@@ -7,7 +7,7 @@ ReplicatedStorage/Shared/Data/DailyRewards.lua 2340 4231983773
 ReplicatedStorage/Shared/Data/Dice.lua 3895 2864019904
 ReplicatedStorage/Shared/Data/Enemies.lua 23934 77792473
 ReplicatedStorage/Shared/Data/Fx.lua 21918 1225871274
-ReplicatedStorage/Shared/Data/GameConfig.lua 15918 537707917
+ReplicatedStorage/Shared/Data/GameConfig.lua 17105 3204333161
 ReplicatedStorage/Shared/Data/Haptics.lua 3441 1078853805
 ReplicatedStorage/Shared/Data/Icons.lua 3865 2596292611
 ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
@@ -70,7 +70,7 @@ ServerScriptService/Services/MetaService.lua 7471 3840642601
 ServerScriptService/Services/MonetizationService.lua 5731 3256862555
 ServerScriptService/Services/MovementService.lua 1436 1830286144
 ServerScriptService/Services/PartyService.lua 12704 1663921756
-ServerScriptService/Services/PlacementService.lua 46157 1050033123
+ServerScriptService/Services/PlacementService.lua 56487 2382309755
 ServerScriptService/Services/ProfileTemplate.lua 3199 1386279989
 ServerScriptService/Services/ProgressService.lua 22194 567610549
 ServerScriptService/Services/ProgressionService.lua 16359 3859952270
@@ -215,7 +215,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 12137 379415
 StarterPlayer/StarterPlayerScripts/Controllers/OddsController.lua 6253 1424531811
 StarterPlayer/StarterPlayerScripts/Controllers/PanelKit.lua 11186 1036959183
 StarterPlayer/StarterPlayerScripts/Controllers/PhotoModeController.lua 17438 3477453783
-StarterPlayer/StarterPlayerScripts/Controllers/PlaceAssemblyController.lua 13172 3734583026
+StarterPlayer/StarterPlayerScripts/Controllers/PlaceAssemblyController.lua 16595 2795138191
 StarterPlayer/StarterPlayerScripts/Controllers/PlacedHealthController.lua 4436 189816975
 StarterPlayer/StarterPlayerScripts/Controllers/PlayMenuController.lua 36147 3603821727
 StarterPlayer/StarterPlayerScripts/Controllers/PolishFxController.lua 16744 1156666215

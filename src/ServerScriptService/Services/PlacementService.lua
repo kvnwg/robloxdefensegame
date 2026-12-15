@@ -9,6 +9,11 @@
 -- SellValueMult augments); the owner's items mounted on it go back to the bag (sold too if the bag
 -- is full); other players' mounted items go back to their bags.
 -- Model attributes for the client info card: Kills (TurretService counts them), SellValue (base).
+-- Falling stacks (user request 2026-12-15, GameConfig.Placement.Fall): a stacked piece stands on everything under its
+-- footprint whose top meets its floor; once the last of those is gone (destroyed, sold, picked up, moved) it drops onto
+-- the highest thing below it or the ground, takes fall damage, and players where it lands are moved out of the way.
+-- The fallen piece is rebuilt at the landing spot with model attributes FallDrop (studs) and FallAt (server time) so
+-- clients animate the drop (PlaceAssemblyController).
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -519,8 +524,135 @@ local function refreshSeamsAround(obj)
 	end
 end
 
+local clearing = false -- ClearAll in progress: nothing falls
+local isSurface, restsOn, supportsOf
+
+-- an item entry that rebuilds o as it is now (keeps its damage)
+local function keepEntry(o)
+	local e = table.clone(o.Entry)
+	e.HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil
+	return e
+end
+
+---------------------------------------------------------------- FALLING STACKS (geometry)
+local FALL = P.Fall or {}
+local FALL_TOL = FALL.Tolerance or 0.35
+local FALL_MIN_AREA = FALL.MinOverlapArea or 1
+
+local function topOf(o) return o.CFrame.Y + o.Size.Y / 2 end
+local function bottomOf(o) return o.CFrame.Y - o.Size.Y / 2 end
+
+-- shared footprint of two placed things (square studs)
+local function overlapArea(a, b)
+	local r = intersect((rectOf(a)), (rectOf(b)))
+	local w, d = r[2] - r[1], r[4] - r[3]
+	if w <= 0.25 or d <= 0.25 then return 0 end
+	return w * d
+end
+
+-- something a stacked piece can stand on: any placed thing on the map that isn't mounted in a slot
+function isSurface(q)
+	return q ~= nil and not q.Host and not q.Dead and placed[q.Id] == q and q.Model.Parent ~= nil
+end
+
+-- does o stand on q (o's floor at q's top, footprints overlapping)?
+function restsOn(o, q)
+	return math.abs(topOf(q) - bottomOf(o)) <= FALL_TOL and overlapArea(o, q) >= FALL_MIN_AREA
+end
+
+-- everything still holding o up, best first: rooms (for the hatch and ladder), then the biggest shared footprint
+function supportsOf(o)
+	local list = {}
+	for _, q in pairs(placed) do
+		if q ~= o and isSurface(q) and restsOn(o, q) then table.insert(list, q) end
+	end
+	table.sort(list, function(a, b)
+		local ra, rb = a.Kind == "Room" and 1 or 0, b.Kind == "Room" and 1 or 0
+		if ra ~= rb then return ra > rb end
+		return overlapArea(o, a) > overlapArea(o, b)
+	end)
+	return list
+end
+
+-- where o comes to rest if it drops straight down: the highest top of a placed thing under its footprint, else the
+-- ground (sampled like PlacementRules.GroundPlacement). Returns landing height, the thing it lands on (nil = ground),
+-- and the ground's highest and lowest points under it (for the foundation).
+local function landingFor(o)
+	local cf, s = o.CFrame, o.Size
+	local rot = cf.Rotation
+	local hx, hz = s.X / 2, s.Z / 2
+	local gTop, gLow = -math.huge, math.huge
+	for _, d in ipairs({ { 0, 0 }, { -hx, -hz }, { hx, -hz }, { -hx, hz }, { hx, hz }, { 0, -hz }, { 0, hz }, { -hx, 0 }, { hx, 0 } }) do
+		local w = rot * Vector3.new(d[1], 0, d[2])
+		local gy = PlacementRules.GroundHeight(cf.X + w.X, cf.Z + w.Z)
+		if gy then gTop, gLow = math.max(gTop, gy), math.min(gLow, gy) end
+	end
+	if gTop == -math.huge then gTop, gLow = 0, 0 end
+	local bottom = bottomOf(o)
+	local land, on = gTop, nil
+	for _, q in pairs(placed) do
+		if q ~= o and isSurface(q) then
+			local t = topOf(q)
+			if t <= bottom + FALL_TOL and t > land + 0.05 and overlapArea(o, q) >= FALL_MIN_AREA then land, on = t, q end
+		end
+	end
+	return land, on, gTop, gLow
+end
+
+-- floor height at (x, z) under fromY, ignoring characters and enemies
+local floorParams = RaycastParams.new()
+floorParams.FilterType = Enum.RaycastFilterType.Exclude
+local function floorAt(x, z, fromY)
+	local ex = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then table.insert(ex, pl.Character) end
+	end
+	local en = workspace:FindFirstChild("Enemies")
+	if en then table.insert(ex, en) end
+	local dying = workspace:FindFirstChild("DyingEnemies")
+	if dying then table.insert(ex, dying) end
+	floorParams.FilterDescendantsInstances = ex
+	local hit = workspace:Raycast(Vector3.new(x, fromY, z), Vector3.new(0, -(fromY + 400), 0), floorParams)
+	return hit and hit.Position.Y
+end
+
+-- "doesn't trap the player": anyone standing where a falling piece lands (not riding inside it) is moved just
+-- outside its nearest free side, or onto its roof when every side is blocked
+local function movePlayersOut(cf: CFrame, size: Vector3, skip)
+	local pad, margin = FALL.PlayerPad or 0.8, FALL.PushMargin or 2.5
+	local hx, hz = size.X / 2, size.Z / 2
+	for _, pl in ipairs(Players:GetPlayers()) do
+		local ch = pl.Character
+		local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		if hrp and hum and hum.Health > 0 and not skip[ch] then
+			local l = cf:PointToObjectSpace(hrp.Position)
+			if math.abs(l.X) < hx + pad and math.abs(l.Z) < hz + pad and l.Y > -size.Y / 2 - 3 and l.Y < size.Y / 2 + 0.5 then
+				local zc, xc = math.clamp(l.Z, -hz, hz), math.clamp(l.X, -hx, hx)
+				local sides = {
+					{ hx - l.X, Vector3.new(hx + margin, 0, zc) }, { hx + l.X, Vector3.new(-hx - margin, 0, zc) },
+					{ hz - l.Z, Vector3.new(xc, 0, hz + margin) }, { hz + l.Z, Vector3.new(xc, 0, -hz - margin) },
+				}
+				table.sort(sides, function(a, b) return a[1] < b[1] end)
+				local lift = hum.HipHeight + hrp.Size.Y / 2 + 0.25
+				local dest
+				for _, sd in ipairs(sides) do
+					local w = cf:PointToWorldSpace(sd[2])
+					local fy = floorAt(w.X, w.Z, cf.Y + size.Y / 2 + 12)
+					if fy and not PlacementRules.Overlaps(CFrame.new(w.X, fy + 2.7, w.Z), Vector3.new(2.6, 5, 2.6)) then
+						dest = Vector3.new(w.X, fy + lift, w.Z)
+						break
+					end
+				end
+				dest = dest or Vector3.new(cf.X, cf.Y + size.Y / 2 + lift + 0.5, cf.Z)
+				ch:PivotTo(CFrame.new(dest) * hrp.CFrame.Rotation)
+			end
+		end
+	end
+end
+
 -- Creates the model and registers it (no checks; callers validate).
-local function spawnPlaced(player, entry, item, result, host, slot)
+local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	local stats = ItemStats.Compute(item, entry.Mutation, entry.Trait)
 	local model = ItemModels.Build(item, entry.Mutation)
 	local startHp = (stats.Health or 1) * math.clamp(tonumber(entry.HealthFrac) or 1, 0.01, 1) -- picked-up items keep their damage
@@ -535,6 +667,7 @@ local function spawnPlaced(player, entry, item, result, host, slot)
 		Mutation = entry.Mutation or "", Trait = entry.Trait or "", Kills = 0,
 		SellValue = math.floor((tonumber(entry.SellValue) or 0) * (GameConfig.Selling.PlacedSellFrac or 1)),
 	}) do model:SetAttribute(k, v) end
+	for k, v in pairs(extra or {}) do model:SetAttribute(k, v) end -- set before parenting, so clients see them at once
 
 	local obj = {
 		Id = id, Model = model, Item = item, Entry = entry, Owner = player, Stats = stats,
@@ -616,11 +749,14 @@ end
 function PlacementService:Remove(obj, returnToOwner: boolean)
 	if not placed[obj.Id] then return end
 	for _, child in pairs(obj.Children) do self:Remove(child, returnToOwner) end
-	placed[obj.Id] = nil
-	-- anything stacked on top goes back to its owner's bag (it would float otherwise)
-	for _, o in pairs(placed) do
-		if o.StackedOn == obj then self:Remove(o, true) end
+	-- pieces standing on it (found while it is still listed); each falls once nothing else holds it up
+	local riders = {}
+	if not obj.Host and not clearing then
+		for _, o in pairs(placed) do
+			if o ~= obj and o.StackedOn ~= nil and not o.Host and (o.StackedOn == obj or restsOn(o, obj)) then table.insert(riders, o) end
+		end
 	end
+	placed[obj.Id] = nil
 	if obj.Host then
 		obj.Host.Children[obj.Id] = nil
 		if obj.Host.Model.Parent then obj.Host.Model:SetAttribute("Used_" .. obj.Slot, nil) end
@@ -635,6 +771,102 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 	end
 	emit(removedListeners, obj)
 	if obj.Owner then task.defer(function() self:SyncLimits(obj.Owner) end) end
+	-- deferred: callers (tides, a leaving player, selling) loop over the placed list, and a fall adds a new entry
+	if #riders > 0 then
+		task.defer(function()
+			for _, o in ipairs(riders) do self:Settle(o) end
+		end)
+	end
+end
+
+---------------------------------------------------------------- FALLING STACKS
+-- o lost what held it up: it drops straight down onto the highest thing below it (or the ground). It is rebuilt
+-- there with its mounted turrets (FallDrop / FallAt for the client animation), takes fall damage, and whatever
+-- stood only on it falls after it (Remove settles them).
+function PlacementService:Fall(o)
+	if not isSurface(o) then return end
+	local land, on, _, gLow = landingFor(o)
+	local h = bottomOf(o) - land
+	if h <= (FALL.MinDrop or 0.5) then
+		o.StackedOn = on -- already resting there (nil: on the ground, it blocks enemies again)
+		o.Blocker = on == nil
+		return
+	end
+	local oldCF, size = o.CFrame, o.Size
+	local newCF = oldCF - Vector3.new(0, h, 0)
+	local result = {
+		CFrame = newCF, Size = size, StackedOn = on, Top = land, MinGround = math.min(gLow, land),
+		FoundationHeight = on == nil and math.max(0, land - gLow) or 0,
+	}
+	-- players inside the falling piece drop with it under gravity; anyone where it lands is moved out
+	local riding = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		local hrp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local l = oldCF:PointToObjectSpace(hrp.Position)
+			if math.abs(l.X) < size.X / 2 and math.abs(l.Z) < size.Z / 2 and math.abs(l.Y) <= size.Y / 2 + 0.5 then
+				riding[pl.Character] = true
+			end
+		end
+	end
+	local attrs = { FallDrop = h, FallAt = workspace:GetServerTimeNow() }
+	local kids, ignore = {}, { o.Model }
+	for _, c in pairs(o.Children) do
+		table.insert(kids, { Entry = keepEntry(c), Item = c.Item, Slot = c.Slot, Kills = c.Kills, Owner = c.Owner })
+		table.insert(ignore, c.Model)
+	end
+	local new = spawnPlaced(o.Owner, keepEntry(o), o.Item, result, nil, nil, attrs)
+	new.Kills = o.Kills or 0
+	new.Model:SetAttribute("Kills", new.Kills)
+	local fallen = { new }
+	for _, k in ipairs(kids) do
+		local r = PlacementRules.SlotPlacement(k.Item, new.Model, k.Slot, ignore)
+		if r then
+			local c = spawnPlaced(k.Owner, k.Entry, k.Item, r, new, k.Slot, attrs)
+			c.Kills = k.Kills or 0
+			c.Model:SetAttribute("Kills", c.Kills)
+			table.insert(fallen, c)
+		elseif RunPlayerService:Get(k.Owner) then
+			RunPlayerService:AddItem(k.Owner, k.Entry)
+		end
+	end
+	-- out of the whole model, ledges and trim included (the hitbox is smaller than the art)
+	local bcf, bsize = new.Model:GetBoundingBox()
+	movePlayersOut(bcf, bsize, riding)
+	self:Remove(o, false) -- the old copy goes; pieces that stood only on it fall onto the new one
+
+	-- the landing knocks off health; a piece it breaks goes when it hits the ground
+	local frac = math.clamp(h * (FALL.DamagePerStud or 0.025), 0, FALL.MaxDamageFrac or 0.5)
+	local tLand = math.sqrt(2 * h / (FALL.Gravity or 110))
+	for _, f in ipairs(fallen) do
+		local dmg = f.MaxHealth * frac
+		if dmg > 0 and f.Health - dmg <= 0 then
+			task.delay(tLand, function()
+				if f.Dead then return end
+				notify(f.Owner, "Your " .. f.Item.Name .. " fell and broke! It is gone for good.", "error")
+				self:Remove(f, false)
+			end)
+		elseif dmg > 0 then
+			f.Health -= dmg
+			f.Model:SetAttribute("Health", f.Health)
+		end
+	end
+	if new.Owner then task.defer(function() self:SyncLimits(new.Owner) end) end
+	return new
+end
+
+-- o's support (or one of them) went: it keeps standing while anything else holds it up, else it falls.
+function PlacementService:Settle(o)
+	if not isSurface(o) or o.StackedOn == nil then return end
+	local sup = supportsOf(o)
+	if sup[1] then
+		if not table.find(sup, o.StackedOn) then
+			o.StackedOn = sup[1]
+			refreshSeamsAround(o) -- the hatch and ladder follow the new support
+		end
+		return
+	end
+	self:Fall(o)
 end
 
 ---------------------------------------------------------------- EQUIP BEST
@@ -783,12 +1015,10 @@ function PlacementService:Swap(player, uid, placedId)
 	return true, "Swapped"
 end
 
+-- bag slots needed to take obj back: itself and the turrets mounted on it (pieces stacked on it fall instead)
 local function countTree(obj)
 	local n = 1
 	for _, c in pairs(obj.Children) do n += countTree(c) end
-	for _, o in pairs(placed) do
-		if o.StackedOn == obj then n += countTree(o) end -- stacked pieces come back too
-	end
 	return n
 end
 
@@ -847,16 +1077,11 @@ function PlacementService:Move(player, id, spec)
 	end
 	if not result then return false, reason end
 
-	local function keep(o)
-		local e = table.clone(o.Entry)
-		e.HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil
-		return e
-	end
 	local kids = {}
 	for _, c in pairs(obj.Children) do
-		table.insert(kids, { Entry = keep(c), Item = c.Item, Slot = c.Slot, Kills = c.Kills })
+		table.insert(kids, { Entry = keepEntry(c), Item = c.Item, Slot = c.Slot, Kills = c.Kills })
 	end
-	local entry, kills = keep(obj), obj.Kills
+	local entry, kills = keepEntry(obj), obj.Kills
 	self:Remove(obj, false) -- off the map, nothing to the bag (everything is placed again below)
 
 	local new = spawnPlaced(player, entry, item, result, host, host and spec.Slot or nil)
@@ -1001,13 +1226,28 @@ function PlacementService:Restore(player, list)
 			end
 		end
 	end
+	-- stacked pieces: find what holds them up now that everything is back (nothing left under one: it drops)
+	for i, e in ipairs(list) do
+		local o = made[i]
+		if o and e.Stacked == true and not e.Host and isSurface(o) then
+			local sup = supportsOf(o)
+			if sup[1] then
+				o.StackedOn, o.Blocker = sup[1], false
+				refreshSeamsAround(o) -- hatch and ladder between stacked rooms
+			else
+				self:Fall(o)
+			end
+		end
+	end
 end
 
 function PlacementService:ClearAll()
+	clearing = true -- nothing falls while the map is cleared
 	for _, obj in pairs(placed) do
 		if not obj.Host then self:Remove(obj, false) end
 	end
 	for _, obj in pairs(placed) do self:Remove(obj, false) end
+	clearing = false
 end
 
 -- Flat distance from a point to the object's footprint rectangle, and the closest point on it.

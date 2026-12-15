@@ -176,7 +176,7 @@ Audio.WeatherEvents = {
 }
 
 Audio.Music = {
-	Lobby         = { Id = id(139164113687966), Volume = 0.3 },  -- PEACE OF MIND (DistroKid, 3:34)
+	Lobby         = { Id = id(1839930857), Volume = 0.22 },      -- Sparkle Breeze (b) (APM, 4:12): carefree synth pop with sleigh bells (user 2026-12-15: "lobby music needs to be changed"; was PEACE OF MIND, slow ambient)
 	Grasslands    = { Id = id(1839153973), Volume = 0.3 },       -- Fun Mission (APM, 2:29) (was Feel Good Factors, 1:03 loop)
 	Desert        = { Id = id(103198544664262), Volume = 0.3 },  -- Arabian Sands Reverie (DistroKid, 4:27)
 	Snow          = { Id = id(102784728384361), Volume = 0.3 },  -- Frozen Winter Mountains (DistroKid, 3:33)
