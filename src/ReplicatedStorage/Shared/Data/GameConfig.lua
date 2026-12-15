@@ -95,9 +95,11 @@ return {
 	-- Reveal size by effective odds (N / Luck).
 	Reveal = {
 		BaseSeconds = 1.2,     -- roll + reveal time at Roll Speed level 0 (also the min time between rolls); back to 1.2 since the bloom pop replaced the reel
-		SkipOptions = { 0, 1e2, 1e3, 1e6 }, -- choices for "skip animations below 1 in X"
-		GlowAt = 1e3,
-		CutsceneAt = 1e6,     -- plus server announcement
+		SkipOptions = { 0, 1e2, 1e3, 1e4, 1e6 }, -- choices for "skip animations below 1 in X" (1 in 10K keeps only the big cutscene)
+		GlowAt = 1e3,         -- glow step; the cutscene wins from CutsceneAt, so with both at 1e3 there is no glow step any more
+		CutsceneAt = 1e3,     -- full-screen cutscene from 1 in 1K for the player (D18, user decision 2026-12-15; was 1e6)
+		MegaAt = 1e4,         -- the bigger cutscene from 1 in 10K (docs/design-review/roll-cutscene/BRIEF.md)
+		ServerAnnounceAt = 1e6, -- message to everyone in the server (stayed at 1M when the cutscene moved to 1K)
 		GlobalAnnounceAt = 1e9, -- MessagingService
 	},
 

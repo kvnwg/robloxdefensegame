@@ -11,7 +11,7 @@ local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 
 -- Build-up before the burst (screen dims, roll bar glows in the tier color, music ducks, heartbeats).
 RP.Buildup = {
-	From = 1e6,             -- no build-up below these odds (GameConfig.Reveal.CutsceneAt): smaller pulls stay in the slot
+	From = 1e3,             -- no build-up below these odds (GameConfig.Reveal.CutsceneAt): smaller pulls stay in the slot
 	MaxAt = 1e9,            -- odds where the build-up reaches full length
 	MinSeconds = 0.6,       -- length at From ...
 	MaxSeconds = 2.5,       -- ... up to this at MaxAt (log-scaled in between)

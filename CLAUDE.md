@@ -235,7 +235,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 ### D3. Auto Roll
 - **Auto Roll is free: on by default, pausable, server-paced; no Auto Roll result, pass or product (user decision 2026-12-13).**
 - During a run the server rolls for each player whenever they can afford a roll, one roll per reveal (`RevealSeconds` + `GameConfig.AutoRoll.GapSeconds`, so Roll Speed and Quick Roll speed it up). The AUTO button in the roll bar pauses/resumes it (profile `Settings.AutoRollOn`, player attribute `AutoRollOn`). Manual ROLL still works.
-- Rare pulls still get their moment: after a pull of 1 in 1K+ (glow) or 1 in 1M+ (cutscene) for the player, the auto roller pauses `GameConfig.AutoRoll.RarePauseSeconds` and the client plays the full build-up. A full bag pauses auto rolling with a "Bag full" toast every `FullWarnSeconds`.
+- Rare pulls still get their moment: after a pull of 1 in 1K+ for the player (the cutscene since D18; there is no glow step any more), the auto roller pauses `GameConfig.AutoRoll.RarePauseSeconds` and the client plays the full build-up. A full bag pauses auto rolling with a "Bag full" toast every `FullWarnSeconds`.
 - Co-op: auto rolls only happen while the player is within the base shop range (same as manual rolls); otherwise the bar shows "Auto Roll paused: go to the BASE SHOP".
 
 ### D4. Turrets (revised 2026-12-13)
@@ -413,6 +413,21 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **HUD:** the bottom-left block is a gold coin and a gold number, shown outside runs only, with your lobby Luck and rebirths under it. In a run the roll bar's Coin chip is the only Coins number. Every menu shows coin icons and "Coins" (no "$").
 - **Checkpoints** no longer save or restore Coins, so CONTINUE can't be repeated for free Coins.
 
+### D18. Rare-pull cutscenes from 1 in 1K (user decision 2026-12-15)
+- "make it 1 in 1000", then "the most dramatic animation u can think of 1 in 1000, and then a even crazier one for 1 in 10 000".
+- **Thresholds** (`GameConfig.Reveal`; odds for the player = N / Luck on that roll, chain included):
+
+  | From | What plays |
+  |---|---|
+  | `CutsceneAt` 1e3 (was 1e6) | the full-screen cutscene (SURGE) |
+  | `MegaAt` 1e4 | the bigger one (CATACLYSM) |
+  | `ServerAnnounceAt` 1e6 | the message to everyone in the server (where it was) |
+  | `GlobalAnnounceAt` 1e9 | the message in every server |
+
+  `GlowAt` equals `CutsceneAt`, so there is no glow step any more. `SkipOptions` gained "1 in 10K" (skip the SURGE, keep the CATACLYSM). `RollPresentation.Buildup.From` matches `CutsceneAt`.
+- **Why:** at 1 in 1M the cutscene played about once every 9–20 days of nonstop Auto Roll (estimate from the item pool), so nobody saw it. Now the SURGE plays about every 7–35 minutes and the CATACLYSM about every 1–5 hours.
+- **The two cutscenes** are specified beat by beat in `docs/design-review/roll-cutscene/BRIEF.md`, to be built in Studio. Until then the old cutscene plays from 1 in 1K.
+
 ## Map rules (all worlds)
 
 - **Size:** every world map is **3x the original Phase 2 map in width and length** (9x area): Phase 2 was 400 x 400 studs, so maps are **1200 x 1200 studs**, centered on the origin. Sizes live in `Worlds.MapRules` and each world's `Map.Width` / `Map.Length`.
@@ -491,7 +506,7 @@ StarterGui                      — UI
 - Reference pass (built and screenshot-checked in Studio: lobby, Daily, Index, hex Upgrades, Rebirth, Rebirth Stats, roll slot, luck badges, FOCUS, tier VFX). Fixes from that check: the roll slot measured the HUD card without the top-bar inset (positions in IgnoreGuiInset guis are reported below the top bar), DEBUG toggle moved top-left, PHOTO button lowered, PanelKit close shows "X", tooltips close themselves when their button hides or the mouse leaves, the upgrade tree hides the HUD (HudHidden also hides the left rail and Cash), Studio Start Solo uses `PartyService:StartSoloInPlace` (Mode Run, players moved to the map):
   - **Weapons removed:** `Data.Weapons`, `WeaponService`, `WeaponController`, Equip/Unequip/Attack remotes, the bag's Equipped strip, slash FX, weapon rigs. Augment Hero's Might → **Eagle Eye** (`TurretRange`, +15% turret range); trait Furious → **Ironclad** (structures); the weapons Index reward section is gone; old checkpoints with weapons/unknown ids restore safely. CombatService keeps player health/respawn (hazards and enemies still hurt players).
   - **Items:** "Expansion 2" in `Turrets`/`Structures`: 81 turrets + 72 structures = 153; 3 exclusive turrets + 3 exclusive structures per world. (Since the traps went, 81 + 63 = 144; since Expansion 3, 81 + 70 = 151.)
-  - **Roll presentation** (`RevealController`, `RollController`, `Data.RollPresentation` Slot/Badges/Bar/Focus): results pop in a top-centre slot under `HUD.TopStack` (live 3D model in a tier-coloured hexagon gem, "1 in N" tilted −10°, name with tinted mutation); rarer tiers add rays, sparkles, edge tint, shake; ≥1M-for-the-player pulls zoom to centre with the build-up then settle back. D2 Luck multipliers pop as clover badges with a clover scatter, then stack in a row left of the slot and fly into the next item (since 2026-12-14 in the reference's exact look, see D3a). Bottom bar `RollUI.Bar`: Coins/Luck chips (AUTO on/off left, solo UPGRADES right), ODDS, TURRETS (was BAG, D16), ROLL hexagon (cost / FREE; green glow while Auto Roll is on), STRUCTURES (was BUILD, D16), FOCUS (player attribute `HudHidden`; centred 2x slot with wings).
+  - **Roll presentation** (`RevealController`, `RollController`, `Data.RollPresentation` Slot/Badges/Bar/Focus): results pop in a top-centre slot under `HUD.TopStack` (live 3D model in a tier-coloured hexagon gem, "1 in N" tilted −10°, name with tinted mutation); rarer tiers add rays, sparkles, edge tint, shake; ≥1K-for-the-player pulls (D18; was ≥1M) zoom to centre with the build-up then settle back. D2 Luck multipliers pop as clover badges with a clover scatter, then stack in a row left of the slot and fly into the next item (since 2026-12-14 in the reference's exact look, see D3a). Bottom bar `RollUI.Bar`: Coins/Luck chips (AUTO on/off left, solo UPGRADES right), ODDS, TURRETS (was BAG, D16), ROLL hexagon (cost / FREE; green glow while Auto Roll is on), STRUCTURES (was BUILD, D16), FOCUS (player attribute `HudHidden`; centred 2x slot with wings).
   - **HUD** (`HUDController`, `ProgressMenuController`, `Data.UI.Hud`): big Cash bottom-left (top-left on touch) with a Luck/chain line, glossy left tiles (Shop, Rebirth, Index, Dice, Upgrades, Quests, Spin) with badges and shine, lobby top pills (Dice/Index guide beam, Shop), Claim pill + gear top-right, featured offer with spinning rays cycling `Monetization` items (`ShopPanel.Focus`), Lucky Spin ray button, boost timers bottom-right. `DailyPanel` (red header, Day 1–6 grid + tall Day 7) and `SettingsPanel` (pill toggles, yellow sliders, client-only Performance toggle → player attribute `LowFx`) in the reference format.
   - **Rebirth** (`RebirthPanel`, `RebirthStatsPanel`, `Data.RebirthStats`): current ➜ next Luck/Cash, worlds-cleared bar, confirm tap; each rebirth gives `RebirthPoints` (profile `RebirthPoints`, `RebirthStats`), spent on Luck/Cash/Damage/Core Health/Mutation Luck/Starting Coins (solo only) via `ShopRequest` "RebirthStat"/"RebirthStatsReset"; kept through rebirths. DEBUG "+5 rebirth pts".
   - **Upgrade tree** (`Data.UpgradeTree` branches of hexes with axial Q/R, validator; `UpgradesPanel` → own ScreenGui `UpgradeTreeUI`): 10 branches / 72 hexes (Luck, Roll Speed, Money, Storage, Walkspeed, Damage, Start Coins, Sell, Health, Fortune capstone); `BuyUpgrade` buys a branch's next hex; old level saves converted once (`UpgradeTreeVersion`); new effects in TurretService (damage), CombatService (player health, D7), RollService + PlacementService (sell), RollService (Fortune mutation chance), Movement/Sprint (`WalkBonus`). Solo only; co-op presets converted.
@@ -920,7 +935,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 1. Start a solo run. The roll bar shows at the bottom: Coins, Luck, ROLL (cost), bag and Odds.
 2. Press ROLL: the item reveal pops up with name, tier, mutation, trait and "1 in N". Coins drop by the cost. With too few Coins a "Not enough Coins" toast shows.
 3. Some rolls land on "xN LUCK!": the chain badge shows the multiplier for the next roll; the next item resets it to x1.
-4. DEBUG > **+1K coins**, then **Luck x1M** and roll: rarer items with a glow; a "1 in 1M+" pull (for your Luck) plays the full-screen cutscene and a server announcement. Press Luck x1M again to turn it off.
+4. DEBUG > **+1K coins**, then **Luck x1M** and roll: a "1 in 1K+" pull (for your Luck) plays the full-screen cutscene; from "1 in 1M+" everyone in the server also gets a message. Press Luck x1M again to turn it off.
 5. Bag: select items and **Sell selected**, or **Sell all Common**: Coins go up, items disappear.
 6. Odds: lists every item's "1 in N" at your current Luck; the Skip setting at the top hides small reveals below the chosen odds.
 7. Auto Roll is free and on by default: in a run, Coins are spent and items arrive by themselves, one roll per reveal, whenever you can afford one. The AUTO button at the left of the roll bar (green ON / grey OFF) pauses and resumes it (remembered between sessions); manual ROLL still works while paused. No "Auto Roll" result ever appears and the SHOP has no Auto Roll items. In co-op it only rolls near the BASE SHOP ("Auto Roll paused: go to the BASE SHOP" otherwise).
@@ -1078,7 +1093,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 ### Reference pass (rolling, HUD, menus, weapons removed, turret effects)
 1. Press Play: big gold Coins bottom-left, glossy tiles on the left, coloured pills top-centre (Dice, Index, Shop), Claim pill + gear top-right, a featured offer with spinning rays on the right that changes every 4 s. No weapons or hotbar anywhere.
 2. Claim: Daily Rewards with a red header, Day 1–6 tiles and a tall Day 7; today's tile glows gold; "Reward Ready!" claims it (check stamps in). Gear: Settings with ON/OFF pills and yellow sliders.
-3. Start a run, DEBUG > +1K coins, roll: each result pops in a small slot top-centre (3D item on a tier-coloured gem, tilted "1 in N", name). Luck multipliers pop as big "X2"/"X3" badges with a scatter, then line up left of the slot and fly into the next item. DEBUG > Luck x1M: rare pulls add rays and sparkles; 1 in 1M+ for you zooms to the centre with the build-up. FOCUS hides the HUD and shows the roll big in the centre.
+3. Start a run, DEBUG > +1K coins, roll: each result pops in a small slot top-centre (3D item on a tier-coloured gem, tilted "1 in N", name). Luck multipliers pop as big "X2"/"X3" badges with a scatter, then line up left of the slot and fly into the next item. DEBUG > Luck x1M: rare pulls add rays and sparkles; 1 in 1K+ for you zooms to the centre with the build-up. FOCUS hides the HUD and shows the roll big in the centre.
 4. Bottom bar: BAG (count), ROLL hexagon (cost / FREE), AUTO on/off, BUILD (count of placeable items), ODDS, FOCUS; Coins and Luck chips above it.
 5. Place turrets of several tiers (DEBUG > Luck x1M): Epic has a spinning ring, Legendary a gold column and orbiting orbs, Mythic flames and runes, Divine a light pillar, Cosmic a galaxy disc, Infinite rainbow glitch. Placing flashes a ring; gates flare at wave start. Settings > Performance trims the effects.
 6. UPGRADE tile: full-screen hex map; drag/pinch; tap a grey hex for its tooltip, tap again to buy (turns blue, next hexes reveal from "?"). Health needs Damage I first.
@@ -1314,7 +1329,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 3. Another multiplier: the X2 badge slides left and the new badge (e.g. blue X3) lands big where the item was and shrinks. The row and the slot stay centred on screen together.
 4. The next item blooms in to the right of the badges. A moment later the badges fly into it, it flashes, and the slot slides back to the centre.
 5. Badge look: a thick black outline, a soft shadow, a darker inner band, four leaves meeting in an X, and bright text (lime on green, light blue on blue). x10 is gold, x1000 cycles rainbow.
-6. DEBUG > **Luck x1M**: a 1 in 1M+ pull after a chain clears the badges before the cutscene zooms in.
+6. DEBUG > **Luck x1M**: a 1 in 1K+ pull after a chain clears the badges before the cutscene zooms in.
 7. Test > Device > iPhone: the slot, three badges and the item fit under the wave card.
 
 ### Grasslands monsters (voxel since 2026-12-15)
@@ -1391,7 +1406,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
    - Turn Vibration OFF: all of it stops, and the sounds stay.
 3. PLAY SOLO, tick AUTO WAVE. The last 3 seconds of "WAVE 1 IN Xs" tick, each a little higher, then the wave horn plays with a long rumble (a stronger one on boss waves).
 4. In a wave, let an enemy hit you (or DEBUG > Hurt me 25%): a bump with each hit, at most twice a second.
-5. A Luck multiplier landing gives a quick double tick. A rare pull's build-up heartbeats each thump, and the burst kicks. A 1 in 1M+ pull rumbles hard.
+5. A Luck multiplier landing gives a quick double tick. A rare pull's build-up heartbeats each thump, and the burst kicks. A cutscene pull (1 in 1K+) rumbles hard.
 6. Lucky Spin: each wedge tick vibrates lightly and the prize gives a swell.
 7. Finish a daily quest: a "Quest complete" toast with a chime. Unlock an achievement: a gold toast with the level-up sound.
 8. Two clients in a party: when the leader presses START, the last 5 seconds tick, rising.
