@@ -15,7 +15,7 @@ local SM = M.SmoothPlastic
 local STONE = SM
 
 local P = {
-	basalt = rgb(50, 44, 48), basaltDark = rgb(32, 28, 32), basaltLight = rgb(78, 70, 74),
+	basalt = rgb(60, 53, 57), basaltDark = rgb(40, 35, 40), basaltLight = rgb(90, 80, 84),
 	ash = rgb(132, 122, 118), ashLight = rgb(166, 156, 150), ashDark = rgb(98, 90, 88),
 	obsidian = rgb(30, 24, 40), obsidianHi = rgb(92, 72, 128),
 	lava = rgb(255, 106, 30), lavaHot = rgb(255, 184, 80), lavaDeep = rgb(222, 60, 22), crust = rgb(58, 36, 32),
@@ -23,7 +23,7 @@ local P = {
 	sulphur = rgb(232, 202, 70), sulphurPale = rgb(246, 234, 150), sulphurDark = rgb(182, 144, 50),
 	acid = rgb(72, 214, 198), acidDeep = rgb(36, 156, 156), sinter = rgb(228, 216, 190), sinterDark = rgb(192, 174, 142),
 	mud = rgb(118, 112, 108),
-	char = rgb(40, 34, 34), charLight = rgb(66, 56, 54),
+	char = rgb(58, 48, 46), charLight = rgb(88, 74, 68),
 	iron = rgb(54, 52, 56), ironLight = rgb(92, 90, 96), bronze = rgb(180, 120, 60), gold = rgb(232, 182, 66),
 	red = rgb(166, 40, 32), redDark = rgb(112, 30, 28),
 	bone = rgb(226, 214, 190), boneDark = rgb(178, 164, 140),
@@ -232,15 +232,25 @@ local function smoke(m, pos, rate, col, size, life, speed)
 	})
 	return p
 end
--- a neon flame with a light; returns the light holder
+-- a diamond: a short downward point under a tall upward one, widest at cf
+local function diamond(m, name, cf, w, h, col)
+	pyr(m, name, cf * CFrame.Angles(math.pi, 0, 0), w, h * 0.3, col, M.Neon)
+	pyr(m, name, cf, w, h * 0.7, col, M.Neon)
+end
+-- a low-poly flame standing on cf: two twisted orange diamonds round a gold tongue, flicker sparks and a light;
+-- returns the light holder
 local function flame(m, cf, scale, lightRange, brightness)
-	scale = scale or 1
-	pyr(m, "Flame", cf * CFrame.Angles(0, 0.3, 0), 1.2 * scale, 2 * scale, P.fire, M.Neon)
-	pyr(m, "Flame", cf * CFrame.new(0.3 * scale, 0, 0.2 * scale) * CFrame.Angles(0, 1.1, 0), 0.7 * scale, 1.4 * scale, P.fire:Lerp(P.fireHot, 0.3), M.Neon)
-	pyr(m, "Flame", cf * CFrame.new(-0.05 * scale, 0.1 * scale, 0) * CFrame.Angles(0, 0.9, 0), 0.55 * scale, 1.1 * scale, P.fireHot, M.Neon)
-	local core = tiny(part(m, "FlameCore", cf * CFrame.new(0, 0.9 * scale, 0), Vector3.new(0.4, 0.4, 0.4), P.fireHot, M.Neon))
+	local s = scale or 1
+	diamond(m, "Flame", cf * CFrame.new(0, 0.34 * s, 0) * CFrame.Angles(0, 0.35, 0), 1.15 * s, 2.3 * s, P.fire)
+	diamond(m, "Flame", cf * CFrame.new(0.26 * s, 0.26 * s, 0.14 * s) * CFrame.Angles(0, 1.15, math.rad(-12)), 0.78 * s, 1.6 * s, P.fire:Lerp(P.fireHot, 0.3))
+	pyr(m, "Flame", cf * CFrame.new(-0.08 * s, 0.3 * s, -0.06 * s) * CFrame.Angles(0, 0.8, math.rad(6)), 0.62 * s, 1.9 * s, P.fireHot, M.Neon)
+	local core = tiny(part(m, "FlameCore", cf * CFrame.new(0, 1 * s, 0), Vector3.new(0.4, 0.4, 0.4), P.fireHot, M.Neon))
 	core.Transparency = 1
 	Kit.light(core, P.light, lightRange or 14, brightness or 1, false).Name = "FlameLight"
+	emitter(core, {
+		Name = "Sparks", Rate = 3 * s, Lifetime = NumberRange.new(0.6, 1.2), Speed = NumberRange.new(2 * s, 3.5 * s), Spread = Vector2.new(18, 18),
+		Color = P.fireHot, Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16 * s), NumberSequenceKeypoint.new(1, 0) }),
+	})
 	return core
 end
 -- caged iron lantern with a lava-orange glass (cf = the hook point)
@@ -347,7 +357,7 @@ function G.LavaPool(name, s, seed, light)
 	for i = 1, n do
 		local a = (i / n) * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
 		local sz = rng:NextNumber(1.2, 2.2) * math.sqrt(s)
-		chunk(m, rng, Vector3.new(math.cos(a) * 4.9 * s, 0.3, math.sin(a) * 4.15 * s), Vector3.new(sz * 1.4, sz * 0.7, sz), P.basaltDark:Lerp(P.crust, rng:NextNumber(0, 0.5)), i % 3 == 0)
+		chunk(m, rng, Vector3.new(math.cos(a) * 4.9 * s, 0.3, math.sin(a) * 4.15 * s), Vector3.new(sz * 1.4, sz * 0.7, sz), P.basaltDark:Lerp(P.crust, rng:NextNumber(0, 0.5)), false)
 	end
 	local src = source(m, Vector3.new(0, 1, 0), Vector3.new(6 * s, 0.4, 5 * s))
 	emitter(src, {
@@ -399,7 +409,10 @@ end
 function G.Crystals(name, s, seed, lit)
 	local rng = Random.new(seed)
 	local m = newModel(name, 2.4 * s, true)
-	chunk(m, rng, Vector3.new(0, 0.5, 0) * s, Vector3.new(3.4, 1.4, 3) * s, P.basaltDark, true)
+	for k = 1, 3 do
+		local a = k * 2.1 + rng:NextNumber(-0.4, 0.4)
+		chunk(m, rng, Vector3.new(math.cos(a) * 0.9, 0.35, math.sin(a) * 0.9) * s, Vector3.new(2.2, 1.1, 1.8) * s, P.basaltDark:Lerp(P.basalt, k / 4), k == 2)
+	end
 	local n = 5 + math.floor(s * 2)
 	for i = 1, n do
 		local a = (i / n) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
@@ -477,43 +490,57 @@ end
 function G.CharredTree(name, h, seed, lite)
 	local rng = Random.new(seed)
 	local m = newModel(name, h * 0.1 + 1, true)
-	local lean = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit * h * 0.06
-	local pts = { Vector3.new(0, -0.5, 0), Vector3.new(0, h * 0.3, 0) + lean * 0.4, Vector3.new(0, h * 0.62, 0) + lean, Vector3.new(0, h * 0.86, 0) + lean * 0.6 }
-	local d = h * 0.075
-	for i = 1, #pts - 1 do
-		limb(m, "Trunk", pts[i], pts[i + 1], d * (1 - (i - 1) * 0.24), P.char, SM)
+	-- a faceted beam from a to b (square section turned 45 degrees about its axis)
+	local function beam(nm, a, b, w, col)
+		local len = (b - a).Magnitude + w * 0.35
+		return part(m, nm, CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, 0, math.rad(45)), Vector3.new(w, w, len), col, SM)
 	end
-	-- buttress roots
-	for i = 1, 3 do
-		local a = i * 2.1 + rng:NextNumber(-0.3, 0.3)
-		limb(m, "Root", Vector3.new(0, h * 0.06, 0), Vector3.new(math.cos(a) * d * 1.8, -0.3, math.sin(a) * d * 1.8), d * 0.55, P.char, SM)
+	local lean = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit * h * 0.07
+	local d = h * 0.085
+	local pts = { Vector3.new(0, -0.6, 0) }
+	local ys = { 0.22, 0.46, 0.68, 0.88 }
+	for i, f in ipairs(ys) do
+		local jit = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * h * 0.02
+		pts[i + 1] = Vector3.new(0, h * f, 0) + lean * (f / 0.88) + jit
 	end
-	-- branches: fork twice
+	local widths = { d, d * 0.78, d * 0.58, d * 0.4 }
+	for i = 1, 4 do
+		beam("Trunk", pts[i], pts[i + 1], widths[i], i % 2 == 1 and P.char or P.char:Lerp(P.charLight, 0.35))
+	end
+	-- flared roots: wedges leaning on the trunk foot
+	for i = 1, 4 do
+		local a = i * math.pi / 2 + rng:NextNumber(-0.35, 0.35)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local rl = d * rng:NextNumber(1.4, 1.9)
+		local at = dir * (d * 0.35 + rl / 2) + Vector3.new(0, d * 0.45, 0)
+		wedge(m, "Root", CFrame.lookAt(at, at + dir), -- tall end (+Z) against the trunk
+			Vector3.new(d * 0.5, d * 1.1, rl), P.char, SM)
+	end
+	-- branches: tapered pairs of beams angled upward, forked at the tip
 	local nb = lite and 3 or 5
 	for i = 1, nb do
-		local from = pts[2]:Lerp(pts[4], (i - 1) / (nb - 1) * 0.9 + 0.1)
+		local seg = 2 + (i - 1) % 3
+		local from = pts[seg]:Lerp(pts[seg + 1], rng:NextNumber(0.3, 0.8))
 		local a = i * 2.4 + rng:NextNumber(-0.4, 0.4)
-		local len = h * rng:NextNumber(0.22, 0.32) * (1 - (i - 1) / nb * 0.4)
-		local to = from + Vector3.new(math.cos(a) * len, len * rng:NextNumber(0.45, 0.8), math.sin(a) * len)
-		limb(m, "Branch", from, to, d * 0.42, P.char, SM)
+		local len = h * rng:NextNumber(0.2, 0.3) * (1 - (seg - 2) * 0.18)
+		local mid = from + Vector3.new(math.cos(a) * len * 0.55, len * 0.35, math.sin(a) * len * 0.55)
+		local to = mid + Vector3.new(math.cos(a + 0.25) * len * 0.45, len * 0.5, math.sin(a + 0.25) * len * 0.45)
+		beam("Branch", from, mid, d * 0.34, P.char)
+		beam("Branch", mid, to, d * 0.22, P.char:Lerp(P.charLight, 0.4))
 		if not lite then
-			for k = -1, 1, 2 do
-				local b = a + k * 0.6
-				local tip = to + Vector3.new(math.cos(b) * len * 0.45, len * 0.4, math.sin(b) * len * 0.45)
-				tiny(limb(m, "Twig", to, tip, d * 0.2, P.charLight, SM))
-			end
+			local b = a - 0.7
+			tiny(beam("Twig", mid, mid + Vector3.new(math.cos(b) * len * 0.3, len * 0.42, math.sin(b) * len * 0.3), d * 0.13, P.charLight))
 		end
 	end
-	-- ember cracks: short neon strips on the trunk's front and back
+	-- ember cracks glowing through the bark, low on the trunk
 	for i = 1, (lite and 1 or 3) do
-		local y = h * (0.12 + 0.18 * i)
-		local c = pts[1]:Lerp(pts[3], y / (h * 0.62))
+		local seg = (i - 1) % 2 + 1
+		local c = pts[seg]:Lerp(pts[seg + 1], rng:NextNumber(0.25, 0.75))
 		local a = rng:NextNumber(0, 6.28)
-		local off = Vector3.new(math.cos(a), 0, math.sin(a)) * (d * 0.46)
-		tiny(part(m, "Crack", CFrame.lookAt(c + off, c + off * 2) * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-20, 20))), Vector3.new(0.22, h * 0.09, 0.1), P.lava, M.Neon))
+		local off = Vector3.new(math.cos(a), 0, math.sin(a)) * (widths[seg] * 0.6)
+		tiny(part(m, "Crack", CFrame.lookAt(c + off, c + off * 2) * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-25, 25))),
+			Vector3.new(0.24, h * 0.1, widths[seg] * 0.3), P.lava, M.Neon))
 	end
-	-- ash on the trunk crotch
-	blob(m, "Ash", CFrame.new(pts[2] + Vector3.new(0, d * 0.4, 0)), Vector3.new(d * 1.4, d * 0.4, d * 1.4), P.ash, SM)
 	return finish(m, { Trunk = true })
 end
 -- ember bloom: a fire-lily clump with glowing petal cups
@@ -1226,26 +1253,39 @@ function G.Crag(name, seed, variant)
 	blob(m, "Lava", CFrame.new(s0 + Vector3.new(0, -0.6, -2)), Vector3.new(7, 1, 4), P.lava, M.Neon)
 	return finish(m, { Column = true, Rock = true })
 end
--- far volcano (backdrop beyond the map edge): a faceted cone with ash bands, a glowing crater, lava streams down
--- two facets and a tall smoke plume
+-- far volcano (backdrop beyond the map edge): a concave faceted cone (a gentle skirt under a steep upper cone),
+-- a ragged crater rim round a glowing crater, lava streams down four sides and a tall smoke plume
 function G.FarVolcano(name, w, h, seed)
 	local rng = Random.new(seed)
 	local m = newModel(name, w / 2, false)
-	local t = w * 0.2
 	local rot = CFrame.Angles(0, math.rad(rng:NextNumber(0, 90)), 0)
-	frustum8(m, "Cone", rot, w, t, h, P.basalt, P.basaltDark)
-	frustum8(m, "Ash", rot * CFrame.new(0, h * 0.72, 0), w - (w - t) * 0.72 + 2, t + 2, h * 0.28 - 0.5, P.ashDark, P.ash)
-	hex(m, "Crater", rot * CFrame.new(0, h + 0.2, 0), t * 0.8, 0.4, P.lavaHot, M.Neon)
-	hex(m, "CraterRim", rot * CFrame.new(0, h + 0.4, 0), t * 1.02, 0.3, P.basaltDark)
-	-- lava streams: zig-zag slabs down two facets
-	for k = 0, 1 do
-		local f = rot * CFrame.Angles(0, math.rad(90 * k + rng:NextNumber(-20, 20)), 0)
-		local run = (w - t) / 2
-		local top = (f * CFrame.new(rng:NextNumber(-t * 0.2, t * 0.2), h - 1, -t / 2 - 1)).Position
-		local bot = (f * CFrame.new(rng:NextNumber(-w * 0.12, w * 0.12), 0, -t / 2 - run * 0.98)).Position
-		local mid = top:Lerp(bot, 0.5) + (f.RightVector * rng:NextNumber(-w * 0.06, w * 0.06))
-		slab(m, "Stream", top, mid, w * 0.035, 1.2, P.lava, M.Neon)
-		slab(m, "Stream", mid, bot, w * 0.04, 1.2, P.lavaDeep, M.Neon)
+	local skirtH, mid, t = h * 0.3, w * 0.5, w * 0.17
+	frustum8(m, "Cone", rot, w, mid, skirtH, P.basaltDark, P.basalt)
+	frustum8(m, "Cone", rot * CFrame.new(0, skirtH - 0.5, 0), mid + 1, t, h - skirtH + 0.5, P.basalt, P.basaltDark)
+	-- ash on the upper slopes
+	local ashY = h * 0.78
+	local ashW = mid + (t - mid) * ((ashY - skirtH) / (h - skirtH))
+	frustum8(m, "Ash", rot * CFrame.new(0, ashY, 0), ashW + 1.5, t + 1.5, h - ashY - 0.4, P.ashDark, P.ash)
+	hex(m, "Crater", rot * CFrame.new(0, h + 0.1, 0), t * 0.78, 0.4, P.lavaHot, M.Neon)
+	for k = 0, 5 do
+		local a = k / 6 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local r = t * 0.46
+		pyr(m, "CraterRim", rot * CFrame.new(math.cos(a) * r, h - 0.5, math.sin(a) * r) * CFrame.Angles(0, a, 0), t * 0.34, rng:NextNumber(t * 0.12, t * 0.26), P.basaltDark, SM)
+	end
+	-- lava streams: zig-zag slabs from the crater down four sides, wider and darker at the foot
+	for k = 0, 3 do
+		local f = rot * CFrame.Angles(0, math.rad(90 * k + 45 + rng:NextNumber(-15, 15)), 0)
+		local function onSlope(frac, side)
+			-- point at height frac*h on the front facet (local -Z), shifted sideways by side
+			local y = frac * h
+			local half = (y < skirtH) and (w / 2 + (mid / 2 - w / 2) * (y / skirtH)) or (mid / 2 + (t / 2 - mid / 2) * ((y - skirtH) / (h - skirtH)))
+			-- the corner ridge of the first frustum sticks out furthest (half x sqrt 2)
+			return (f * CFrame.new(side, y, -half * 1.414 - 0.8)).Position
+		end
+		local pts = { onSlope(0.97, 0), onSlope(0.7, w * rng:NextNumber(-0.012, 0.012)), onSlope(0.42, w * rng:NextNumber(-0.02, 0.02)), onSlope(0.12, w * rng:NextNumber(-0.03, 0.03)), onSlope(0.01, w * rng:NextNumber(-0.03, 0.03)) }
+		for i = 1, #pts - 1 do
+			slab(m, "Stream", pts[i], pts[i + 1], w * (0.024 + 0.008 * i), 1.4, i < 3 and P.lava or P.lavaDeep, M.Neon)
+		end
 	end
 	local src = source(m, (rot * CFrame.new(0, h + 2, 0)).Position)
 	emitter(src, {
@@ -1258,15 +1298,18 @@ function G.FarVolcano(name, w, h, seed)
 	Kit.light(src, LAVA_LIGHT, math.min(60, t * 1.2), 2, false).Name = "CraterLight"
 	return finish(m)
 end
--- far butte: a flat-topped basalt mass ringed by columns
+-- far plugs: three jagged volcanic necks of different heights on a talus skirt, ash on their shoulders
 function G.FarSpire(name, seed)
 	local rng = Random.new(seed)
-	local m = newModel(name, 30, false)
-	frustum8(m, "Rock", CFrame.Angles(0, rng:NextNumber(0, 1), 0), 64, 40, 110, P.basalt, P.basaltDark)
-	frustum8(m, "RockAsh", CFrame.new(0, 110, 0) * CFrame.Angles(0, rng:NextNumber(0, 1), 0), 40, 30, 3, P.ashDark, P.ash)
-	for i = 1, 9 do
-		local a = i / 9 * math.pi * 2
-		column(m, CFrame.new(math.cos(a) * 30, -1, math.sin(a) * 30), rng:NextNumber(10, 14), rng:NextNumber(30, 60), P.basaltDark)
+	local m = newModel(name, 40, false)
+	frustum8(m, "Talus", CFrame.Angles(0, rng:NextNumber(0, 1), 0), 96, 50, 18, P.basaltDark, P.basalt)
+	local necks = { { 0, 0, 44, 120 }, { 26, 10, 34, 82 }, { -24, 14, 30, 64 } }
+	for i, nk in ipairs(necks) do
+		local cf = CFrame.new(nk[1], 10, nk[2]) * CFrame.Angles(math.rad(rng:NextNumber(-4, 4)), rng:NextNumber(0, 1.5), math.rad(rng:NextNumber(-4, 4)))
+		cone8(m, "Rock", cf, nk[3], nk[4], i == 1 and P.basalt or P.basaltDark, i == 1 and P.basaltDark or P.basalt)
+		-- ash shoulders: a short pale band round each neck at 55-62% of its height
+		local f = 0.55
+		frustum8(m, "Ash", cf * CFrame.new(0, nk[4] * f, 0), nk[3] * (1 - f) + 1.2, nk[3] * (1 - f - 0.07) + 1.2, nk[4] * 0.07, P.ashDark, P.ash)
 	end
 	return finish(m)
 end
