@@ -29,7 +29,9 @@ local P = {
 	bark = rgb(78, 62, 48), barkLight = rgb(104, 86, 66), barkGrey = rgb(98, 92, 82),
 	wood = rgb(96, 74, 54), woodDark = rgb(62, 46, 34), woodLight = rgb(128, 100, 72), plank = rgb(112, 88, 62),
 	logEnd = rgb(176, 146, 104),
-	stone = rgb(90, 98, 82), stoneDark = rgb(64, 72, 58), stoneLight = rgb(120, 128, 106),
+	-- cool blue-grey slate, so moss caps and lime lights stand out against it (a green-grey stone turned lime
+	-- under the lime lights and the green ambient, and merged with the moss)
+	stone = rgb(98, 104, 110), stoneDark = rgb(68, 72, 80), stoneLight = rgb(134, 138, 142),
 	thatch = rgb(152, 128, 76), thatchDark = rgb(116, 96, 56),
 	tin = rgb(112, 118, 110), rust = rgb(146, 84, 54),
 	witch = rgb(76, 60, 74), witchRoof = rgb(66, 58, 82),
@@ -311,7 +313,7 @@ local CYPRESS_PADS = {
 	{ { 0, 20.5, 0, 16, 3.2 }, { 3.6, 24.4, -2, 12, 3 }, { -2.4, 27.8, 2.2, 9, 2.6 } },
 	{ { 0.5, 19.5, 0.5, 15, 3.2 }, { -3.8, 22.9, -1.4, 11.5, 2.8 }, { 2.4, 26.4, 2.5, 10, 2.8 }, { -0.4, 29.8, -0.4, 7, 2.4 } },
 }
-function G.Cypress(name, h, seed, padSet, knees)
+function G.Cypress(name, h, seed, padSet, knees, lite)
 	local rng = Random.new(seed)
 	local s = h / 30
 	local m = newModel(name, 3.5 * s + 1, true)
@@ -319,8 +321,9 @@ function G.Cypress(name, h, seed, padSet, knees)
 	cyl(m, "Trunk", CFrame.new(0, 6 * s, 0), 4.4 * s, 3.3 * s, P.bark, M.Wood)
 	cyl(m, "Trunk", CFrame.new(0, 10.2 * s, 0), 5 * s, 2.6 * s, P.bark:Lerp(P.barkLight, 0.5), M.Wood)
 	cyl(m, "Trunk", CFrame.new(0, 16.6 * s, 0), 9 * s, 2.05 * s, P.barkLight, M.Wood)
-	for i = 0, 4 do
-		local a = math.rad(72 * i + rng:NextNumber(-15, 15))
+	local roots = lite and 3 or 5
+	for i = 0, roots - 1 do
+		local a = math.rad(360 / roots * i + rng:NextNumber(-15, 15))
 		local L = rng:NextNumber(2.4, 3.4) * s
 		local H = rng:NextNumber(3.6, 5.2) * s
 		wedge(m, "Root", CFrame.Angles(0, a, 0) * CFrame.new(0, H / 2 - 0.5 * s, -(1.7 * s + L / 2)), Vector3.new(1.1 * s, H, L), P.bark, M.Wood)
@@ -334,12 +337,17 @@ function G.Cypress(name, h, seed, padSet, knees)
 	end
 	for i, p in ipairs(CYPRESS_PADS[padSet or 1]) do
 		local cf = CFrame.new(p[1] * s, p[2] * s, p[3] * s) * CFrame.Angles(0, rng:NextNumber(0, 1), 0)
-		pad(m, "Leaves", cf, p[4] * s, p[5] * s, P.leaf[math.min(i, #P.leaf)])
+		if lite then -- seen from ~450 studs: one slab per pad
+			hex(m, "Leaves", cf, p[4] * s, p[5] * s * 1.3, P.leaf[math.min(i, #P.leaf)])
+		else
+			pad(m, "Leaves", cf, p[4] * s, p[5] * s, P.leaf[math.min(i, #P.leaf)])
+		end
 		if p[1] ~= 0 or p[3] ~= 0 then
 			local from = Vector3.new(0, (p[2] - 3.2) * s, 0)
 			limb(m, "Branch", from, Vector3.new(p[1] * s * 0.8, (p[2] - 0.6) * s, p[3] * s * 0.8), 0.9 * s, P.bark)
 		end
-		strands(m, cf * CFrame.new(0, -p[5] * s / 2, 0), i == 1 and 7 or 3, 5.6 * s, p[4] * s * 0.36, seed * 10 + i)
+		local ns = lite and (i == 1 and 3 or 0) or (i == 1 and 5 or 2)
+		if ns > 0 then strands(m, cf * CFrame.new(0, -p[5] * s / 2, 0), ns, 5.6 * s, p[4] * s * 0.36, seed * 10 + i) end
 	end
 	return finish(m, { Trunk = true, Root = true })
 end
@@ -379,14 +387,14 @@ function G.Willow(name, seed)
 	pad(m, "Leaves", CFrame.new(-0.8, 15, 0) * yaw, 18, 3, P.willow[1])
 	pad(m, "Leaves", CFrame.new(-0.5, 17.6, 0.4) * yaw * CFrame.Angles(0, 0.5, 0), 11, 2.6, P.willow[2])
 	-- curtains of fronds: an outer ring to near the ground, an inner shorter ring
-	for ring, spec in ipairs({ { 22, 7.6, 8.4, 11.5 }, { 12, 4.6, 6, 8 } }) do
+	for ring, spec in ipairs({ { 15, 7.6, 8.4, 11.5 }, { 8, 4.6, 6, 8 } }) do
 		for i = 1, spec[1] do
 			local a = i * math.pi * 2 / spec[1] + rng:NextNumber(-0.08, 0.08)
 			local r = spec[2] + rng:NextNumber(-0.4, 0.4)
 			local l = rng:NextNumber(spec[3], spec[4])
 			local top = 14.2 - (ring - 1) * 0.4
 			local cf = CFrame.new(-0.8 + math.cos(a) * r, top - l / 2, math.sin(a) * r) * CFrame.Angles(0, -a + math.pi / 2, 0) * CFrame.Angles(math.rad(-5), 0, 0)
-			part(m, "Frond", cf, Vector3.new(rng:NextNumber(1.3, 1.9), l, 0.3), P.willow[(i + ring) % 3 + 1], SM)
+			part(m, "Frond", cf, Vector3.new(rng:NextNumber(1.9, 2.7), l, 0.3), P.willow[(i + ring) % 3 + 1], SM)
 		end
 	end
 	return finish(m, { Trunk = true })
@@ -416,9 +424,9 @@ end
 function G.Reeds(name, seed, cattails)
 	local rng = Random.new(seed)
 	local m = newModel(name, 1.6, false)
-	for i = 1, 7 do
+	for i = 1, 5 do
 		local x, z = rng:NextNumber(-1.3, 1.3), rng:NextNumber(-1.3, 1.3)
-		spike(m, "Reed", CFrame.new(x, -0.3, z) * CFrame.Angles(math.rad(rng:NextNumber(-10, 10)), rng:NextNumber(0, 6), math.rad(rng:NextNumber(-10, 10))), rng:NextNumber(0.3, 0.5), rng:NextNumber(3, 5.6), P.reed[i % 3 + 1])
+		spike(m, "Reed", CFrame.new(x, -0.3, z) * CFrame.Angles(math.rad(rng:NextNumber(-10, 10)), rng:NextNumber(0, 6), math.rad(rng:NextNumber(-10, 10))), rng:NextNumber(0.4, 0.6), rng:NextNumber(3, 5.6), P.reed[i % 3 + 1])
 	end
 	for i = 1, cattails or 3 do
 		local x, z = rng:NextNumber(-1, 1), rng:NextNumber(-1, 1)
@@ -1080,7 +1088,7 @@ end
 function G.FrogIdol(name, seed)
 	local m = newModel(name, 9, true)
 	bevel(m, "Plinth", CFrame.new(0, 1, 0), Vector3.new(17, 2, 15), P.stoneDark, STONE, P.stone)
-	local st, lt = P.stone:Lerp(P.mossDark, 0.2), P.stoneLight:Lerp(P.moss, 0.15)
+	local st, lt = P.stone:Lerp(P.mossDark, 0.08), P.stoneLight:Lerp(P.moss, 0.06)
 	-- body and its faceted back
 	part(m, "Body", CFrame.new(0, 3.9, 1), Vector3.new(12, 3.8, 11), st, STONE)
 	rpyr(m, "Body", CFrame.new(0, 5.8, 1.4), 12, 10, 3.4, lt, STONE)
@@ -1122,14 +1130,14 @@ G.Defs = {
 	{ "CypressSmall", function(n) return G.Cypress(n, 22, 3, 1) end, "Plant" },
 	{ "Cypress", function(n) return G.Cypress(n, 30, 5, 1) end, "Plant" },
 	{ "CypressTall", function(n) return G.Cypress(n, 40, 8, 2) end, "Plant" },
-	{ "CypressEdge", function(n) return G.Cypress(n, 46, 13, 2, false) end, "Plant" },
+	{ "CypressEdge", function(n) return G.Cypress(n, 46, 13, 2, false, true) end, "Plant" },
 	{ "Mangrove", function(n) return G.Mangrove(n, 4) end, "Plant" },
 	{ "Mangrove2", function(n) return G.Mangrove(n, 9) end, "Plant" },
 	{ "Willow", function(n) return G.Willow(n, 6) end, "Plant" },
 	{ "Snag", function(n) return G.Snag(n, 16, 4) end, "Plant" },
 	{ "SnagTall", function(n) return G.Snag(n, 24, 7) end, "Plant" },
-	{ "Reeds", function(n) return G.Reeds(n, 3, 3) end, "Plant" },
-	{ "ReedsTall", function(n) return G.Reeds(n, 8, 4) end, "Plant" },
+	{ "Reeds", function(n) return G.Reeds(n, 3, 2) end, "Plant" },
+	{ "ReedsTall", function(n) return G.Reeds(n, 8, 3) end, "Plant" },
 	{ "LilyPads", function(n) return G.LilyPads(n, 4) end, "Plant" },
 	{ "Fern", function(n) return G.Fern(n, 3, 1) end, "Plant" },
 	{ "FernLarge", function(n) return G.Fern(n, 7, 1.5) end, "Plant" },

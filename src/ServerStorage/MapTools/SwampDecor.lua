@@ -193,6 +193,62 @@ function D.Terrain()
 	mossPaint(L.X, L.Z, 100, 9, 0.3)
 end
 
+-- the open ground in three tones instead of one: deep moss (LeafyGrass) in patches round the base rim, olive sedge
+-- meadows (Grass, which grows blades) on the open flats, dark wet mud between; roads, ponds and scenes are left alone
+-- set of "x,z" keys (voxel column centres) within R of (cx, cz) that hold any water
+local function wetColumns(cx, cz, R)
+	local reg = Region3.new(Vector3.new(cx - R, -32, cz - R), Vector3.new(cx + R, 16, cz + R)):ExpandToGrid(4)
+	local mats = workspace.Terrain:ReadVoxels(reg, 4)
+	local size = mats.Size
+	local min = reg.CFrame.Position - reg.Size / 2
+	local wet = {}
+	for i = 1, size.X do
+		for k = 1, size.Z do
+			for j = 1, size.Y do
+				if mats[i][j][k] == MAT.Water then
+					wet[(min.X + (i - 0.5) * 4) .. "," .. (min.Z + (k - 0.5) * 4)] = true
+					break
+				end
+			end
+		end
+	end
+	return wet
+end
+
+function D.Ground()
+	local wet = wetColumns(0, 0, 560)
+	local function free(x, z, top, clear)
+		-- no water in or next to the column (a 4-stud margin keeps the banks muddy)
+		for dx = -4, 4, 4 do
+			for dz = -4, 4, 4 do
+				if wet[(x + dx) .. "," .. (z + dz)] then return false end
+			end
+		end
+		if P.routeDist(x, z) < clear then return false end
+		for _, sc in ipairs(D.SCENES) do
+			if (Vector2.new(x, z) - sc[1]).Magnitude < sc[2] * 0.8 then return false end
+		end
+		return true
+	end
+	-- moss from the plaza edge over the build area and the rim (r 70-230): densest by the plaza, thinning out
+	reshape(0, 0, 232, function(x, z, top, mat)
+		local d = math.sqrt(x * x + z * z)
+		if d < 70 or d > 230 or mat ~= MAT.Mud or not free(x, z, top, 12) then return nil end
+		local n = math.noise(x / 26 + 3.7, z / 26 + 9.1) + 0.45 * (1 - math.max(0, d - 112) / 118)
+		if n > 0.05 then return top, MAT.LeafyGrass end
+	end)
+	-- sedge meadows on the flats (r 200-480), in broad soft patches
+	for _, q in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+		local cx, cz = q[1] * 300, q[2] * 300
+		reshape(cx, cz, 300, function(x, z, top, mat)
+			local d = math.sqrt(x * x + z * z)
+			if d < 200 or d > 500 or (mat ~= MAT.Mud and mat ~= MAT.LeafyGrass) or not free(x, z, top, 16) then return nil end
+			local n = math.noise(x / 44 + 17.3, z / 44 + 4.2)
+			if n > 0.1 then return top, MAT.Grass end
+		end)
+	end
+end
+
 -- ------------------------------------------------------------------ base rim (r 118-160)
 -- reed-thatched stilt shelters at the four sector midpoints (poison fog can't reach you under them), lantern posts
 -- beside them, mossy low walls and fern planters between the roads, carved totems with lime flames at each road
@@ -492,11 +548,13 @@ function D.Hollow()
 	end
 	local px, pz = polar(200, 20, H.X, H.Z)
 	put("Boat", px, pz, { yaw = 40, y = W - 0.1, group = g })
-	-- willows and snags crowd the far banks, violet mushrooms glow among their roots
+	-- willows, snags and mangroves crowd the far banks in mixed sizes (one model in a row read as copy-paste),
+	-- violet mushrooms glow among their roots
+	local bank = { "Willow", "SnagTall", "Mangrove" }
 	for k = 0, 8 do
 		local a = 165 - 100 + k * 25 + rng:NextNumber(-6, 6)
 		local x, z = polar(a, H.R + rng:NextNumber(14, 26), H.X, H.Z)
-		put(k % 3 == 1 and "SnagTall" or "Willow", x, z, { s = rng:NextNumber(0.9, 1.15), group = g })
+		put(bank[k % 3 + 1], x, z, { s = rng:NextNumber(0.8, 1.35), group = g })
 		if k % 2 == 0 then
 			local x2, z2 = polar(a + 8, H.R + rng:NextNumber(6, 10), H.X, H.Z)
 			put("GlowShroomsViolet", x2, z2, { group = g })
@@ -643,12 +701,13 @@ function D.Edges()
 		while t < 520 do
 			local depth = rng:NextNumber(478, 514)
 			local x, z = at(sd[1], t, depth)
-			put(rng:NextNumber() < 0.7 and "CypressEdge" or "CypressTall", x, z, { s = rng:NextNumber(1.1, 1.5), group = "Edge_Trees" })
-			if rng:NextNumber() < 0.35 then
-				local x2, z2 = at(sd[1], t + rng:NextNumber(-8, 8), depth - rng:NextNumber(18, 28))
-				put(rng:NextNumber() < 0.5 and "Mangrove" or "Willow", x2, z2, { s = rng:NextNumber(0.9, 1.2), group = "Edge_Trees" })
+			-- seen from 450+ studs in the haze: fewer, bigger silhouettes (the light CypressEdge build)
+			put("CypressEdge", x, z, { s = rng:NextNumber(1.3, 1.8), group = "Edge_Trees" })
+			if rng:NextNumber() < 0.15 then -- a smaller one in front now and then, so the belt has depth
+				local x2, z2 = at(sd[1], t + rng:NextNumber(-10, 10), depth - rng:NextNumber(22, 34))
+				put("CypressEdge", x2, z2, { s = rng:NextNumber(0.9, 1.15), group = "Edge_Trees" })
 			end
-			t += rng:NextNumber(32, 48)
+			t += rng:NextNumber(52, 74)
 		end
 	end
 	for _, c in ipairs({ { 536, 536 }, { -536, 536 }, { 536, -536 }, { -536, -536 } }) do

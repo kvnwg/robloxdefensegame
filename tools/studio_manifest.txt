@@ -29,7 +29,7 @@ ReplicatedStorage/Shared/Data/TurretRoles.lua 3483 1768628281
 ReplicatedStorage/Shared/Data/Turrets.lua 26911 2170966586
 ReplicatedStorage/Shared/Data/UI.lua 28108 4137313650
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 12550 485743067
-ReplicatedStorage/Shared/Data/Worlds.lua 31613 2011147371
+ReplicatedStorage/Shared/Data/Worlds.lua 31766 3765167685
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 4000 366753146
 ReplicatedStorage/Shared/Util/ItemModels.lua 52587 1330831348
 ReplicatedStorage/Shared/Util/ItemStats.lua 1178 2206305969
@@ -89,7 +89,7 @@ ServerStorage/MapTools/ArtKit/Desert.lua 64575 3547407131
 ServerStorage/MapTools/ArtKit/Grasslands.lua 37121 2945155787
 ServerStorage/MapTools/ArtKit/Place.lua 6202 3987764219
 ServerStorage/MapTools/ArtKit/Snow.lua 66963 1639328003
-ServerStorage/MapTools/ArtKit/Swamp.lua 68013 1722767543
+ServerStorage/MapTools/ArtKit/Swamp.lua 68478 1317464685
 ServerStorage/MapTools/DesertDecor.lua 18834 135055740
 ServerStorage/MapTools/ExportScripts.lua 1627 3717203108
 ServerStorage/MapTools/GrasslandsDecor.lua 9144 3524897297
@@ -113,7 +113,7 @@ ServerStorage/MapTools/LobbyPremium/Smooth.lua 3270 3406829657
 ServerStorage/MapTools/LobbyPremium/Vignettes.lua 16312 1397827929
 ServerStorage/MapTools/MonsterKitPrep.lua 12816 2909916056
 ServerStorage/MapTools/SnowDecor.lua 25821 1367054538
-ServerStorage/MapTools/SwampDecor.lua 29947 4288834080
+ServerStorage/MapTools/SwampDecor.lua 32379 914113024
 ServerStorage/MapTools/TerrainGenerator.lua 5985 2531346369
 ServerStorage/MapTools/VoxelMonsterBuilder.lua 6951 1626399193
 ServerStorage/MapTools/VoxelMonsters/AntSoldier.lua 3546 4269483987
@@ -239,4 +239,4 @@ StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 8955 4230
 StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 48135 95564598
 StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 32486 3680694506
 StarterPlayer/StarterPlayerScripts/Controllers/WaveCameraController.lua 11572 5149985
-StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 10591 2931572974
+StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 11341 2116823696

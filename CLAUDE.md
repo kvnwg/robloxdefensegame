@@ -419,7 +419,7 @@ StarterGui                      — UI
 - World data for worlds 2–8 is filled in (enemies, bosses, waves, map settings, Mechanics, co-op presets, 3 exclusive items each); each world is switched on (`Enabled = true`) when its phase is done.
 - Phase 9 (Desert): `WorldMaps.Desert` (dunes, cacti, mesas, ruins, oases, 12 shade canopies with `Shade = true`), `CoopShops.Desert`. `ShelterService` (inside a placed Room, or under a part with attribute Shade). `WeatherService` runs `Services.Mechanics.<Name>` modules from the world's Mechanics (Start/Stop/Tick/TurretRangeMult; `:Cycle()` random storms set RunState Weather/WeatherUntil/WeatherFog; player attribute Sheltered; environment damage blocks regen via EnvHurtAt). Mechanics: `Sandstorm` (turret range x0.6 during storms), `Heat` (player attribute HeatExposed, damage in the sun). Client `WeatherController` (fog + particles, hazard pill) and weather banners. DEBUG > **Unlock worlds**.
 - Phase 10 (Snow): `WorldMaps.Snow` (tall peaks, pines, frozen ponds, cabins, 7 log lean-to shelters with `Shade = true`; replaced by the Snow arena pass below), `CoopShops.Snow`. Mechanics `Blizzard` (storm cycle) and `Frost` (player attribute Frost 0–1 builds outside, faster in blizzards, thaws in shelter; SpeedMult slow at SlowAt, damage at DamageAt). `SprintController` multiplies WalkSpeed by the player attribute SpeedMult. All later world mechanics are written too (Services.Mechanics: PoisonFog, Sinking, Impacts helper, Eruption, LavaRivers, Tides, Darkness, LowGravity, WindGusts, Meteors); ghosts with the "Phase" ability ignore structures; Lantern structures get a lamp + light.
-- Phase 11 (Swamp): `WorldMaps.Swamp` (flat bog, 26 ponds + channels off-route, cypress/mangroves, mushrooms, stilt huts, 8 shelters with `Shade = true`), `CoopShops.Swamp`. Mechanics `PoisonFog` (fog banks hurt players outside shelter, attribute Poisoned) and `Sinking` (ground structures sink up to MaxSink and lose health; platforms and anything mounted are safe). `TerrainGenerator.Generate` now fills the whole map (the last chunk row is cut to fit; `FillArea` patched the +X/+Z edge strips of the stored Grasslands/Desert/Snow maps).
+- Phase 11 (Swamp): `WorldMaps.Swamp` (flat bog, 26 ponds + channels off-route, cypress/mangroves, mushrooms, stilt huts, 8 shelters with `Shade = true`; replaced by the Swamp arena pass below), `CoopShops.Swamp`. Mechanics `PoisonFog` (fog banks hurt players outside shelter, attribute Poisoned) and `Sinking` (ground structures sink up to MaxSink and lose health; platforms and anything mounted are safe). `TerrainGenerator.Generate` now fills the whole map (the last chunk row is cut to fit; `FillArea` patched the +X/+Z edge strips of the stored Grasslands/Desert/Snow maps).
 - Phase 12 (Volcano): `WorldMaps.Volcano` (rugged basalt, caldera on the east edge, decorative lava only on the outer slopes, 8 rock shelters with `Shade = true`), `CoopShops.Volcano`. Mechanics `Eruption` (lava rocks via the `Impacts` helper: warning ring, falling rock, damage to placed things and players in Radius; about half aimed at placed things) and `LavaRivers` (Neon strips in `workspace.Hazards`, 180–380 studs out, moved every wave; burn players and placed things standing on them). Stored Snow gates were re-placed at the standard offset (spawn CFrame * (0, 11.5, 6)). Map builders must require fresh clones of MapTools modules (cached requires are stale).
 - Phase 13 (Ocean Islands): `WorldMaps.OceanIslands` (hand-written voxels, not reproducible by the generator: main island flat at Y 0, raised land at Y 4–30, low beaches at Y −10…−3 that flood, sea filled with terrain Water to Y −12, spawn islands joined by causeways with manual `Route` nodes, lighthouse, shipwreck, 6 thatch shelters), `CoopShops.OceanIslands`. Mechanic `Tides` (sea plane `Hazards.TideWater` at LowY; every RiseEveryWaves waves a warning, then high tide for HighSeconds destroys placed things whose base is below HighY; platforms and things mounted on them are safe).
 - Phase 14 (Haunted Forest): `WorldMaps.HauntedForest` (always night: `Mechanics.ClockTime = 0`; dead trees, graveyard, ruined chapel, glowing mushrooms, wisps, 29 lights, 8 shelters), `CoopShops.HauntedForest`. Mechanic `Darkness` (turrets see TurretRangeMult of their range unless a Lantern structure is within its LightRadius); ghost enemies with the "Phase" ability walk through structures.
@@ -611,6 +611,23 @@ StarterGui                      — UI
   - **Look:** `Worlds.Snow.Lighting`: clock 15.9, ice-blue haze, cool grade, `TerrainColors` (Snow, Glacier, Ice, Rock, Slate). `LightingService` `TERRAIN_DEFAULTS` reset Glacier and Ice too. The Snow plaza (`ArenaPlaza` STYLES) is blue-grey slate with warm yellow lamps.
   - **Blizzard** (`WeatherController` `LOOK.Blizzard`): an ice-blue whiteout `Atm`, a grey-white cloud `Cover` without a sky swap (a look without `Cover.Sky` keeps the world's sky), and 420 bigger flakes a second (`Size`).
   - **Backups:** `ServerStorage.SnowDecorBackup` (old decor) and `SnowTerrainBackup` (terrain before the reshape); delete after review.
+- Art direction: Swamp arena (review `docs/design-review/swamp-arena/`, plan `PLAN.md`, note `NOTE.md`):
+  - **Kit:** `ServerStorage.ArtKit.Swamp` (58 models built by `MapTools.ArtKit.Swamp`, `G.BuildOnly(names)` rebuilds some). One faceted family with moss caps and hanging moss strands:
+    - bald cypresses in four sizes with flat hexagonal pad crowns (`CypressEdge` is a light build for the far edge belt), mangroves on prop roots, a weeping willow, snags, giant far-edge trees;
+    - reeds with cattails, lily pads, ferns, glow-shrooms in lime, violet and teal (clusters and giants);
+    - blue-grey slate rocks, broken columns, low walls and planters (a green stone turned lime under the lime lights and merged with the moss);
+    - totems and crooked lantern posts with lime lights, braziers;
+    - stilt houses, boardwalks, a pirogue, net racks, the lantern tower, two reed-thatched stilt shelters (`Shade = true`);
+    - landmarks: sunken temple, frog idol, witch hut on a stump, giant mushroom.
+  - **Map:** placed by `MapTools.SwampDecor` (`Init`, `Backup`, `Clear`, `Terrain`, `Ground`, `Rim`, `Roads`, `Village`, `Grove`, `Hollow`, `Temple`, `Ponds`, `Clusters`, `Edges`, `Finish`; `ClearGroup(name)`) through `ArtKit.Place`. About 17.8K parts (the heaviest world; check on a real phone), stored with `WorldMapCapture.Capture("Swamp")`.
+    - **Terrain:** dug basins with water at `D.LEVEL` (−1.8) for the lagoon (E), the temple pond (N) and the lily pond (W). `D.Ground` paints the open ground in three tones: deep moss (LeafyGrass) round the plaza and rim, olive sedge meadows (Grass, which grows blades) on the flats, wet mud between; it skips columns that hold water (smooth terrain's filled height sits about 2 studs under the visible surface, so a height test catches flat ground too).
+    - **Base rim:** four thatched stilt shelters at r 146 on the sector mids (−15°, 75°, 165°, 255°) are the poison fog shelters, with low walls, planters, and totems at each road.
+    - **Roads:** crooked lime lantern posts, plus a roadside per road (cypress avenue NE, fishing SE, glow-shrooms SW, totems and columns NW).
+    - **Scenes:** stilt village on the lagoon with the lantern tower E, glow-shroom grove round the giant mushroom S, witch's hollow on the lily pond W, sunken temple in its pond with the frog idol N.
+    - **Edges:** mossy banks at the foot of the rock wall, a belt of giant cypresses, and colossal trees beyond the boundary (Persistent streaming).
+  - **Look:** `Worlds.Swamp.Lighting`: clock 16.2, an olive haze (a green band on the horizon, a warm glow toward the sun), lifted shadow fill, `TerrainColors` (Mud, LeafyGrass, Grass as olive sedge), murky teal `Water`.
+  - **Poison fog** (`WeatherController` `LOOK.PoisonFog`): a dense sickly olive-green `Atm`, a cloud deck without a sky swap, and slow glowing spores. Looks can now set the particle lifetime (`Life`, so slow particles reach eye level from 25 studs up) and `Glow` (LightEmission).
+  - **Backups:** `ServerStorage.SwampDecorBackup` (old decor) and `SwampTerrainBackup` (old terrain); delete after review.
 - `Mechanics.Heat.Stop` clears `HeatExposed`, so the Desert's "Scorching sun!" pill no longer stays up in the next world's run.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight, SpawnEnemy "id [count] [spawnName]"), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
@@ -691,7 +708,7 @@ Hand-crafted world art to `docs/art-direction.md` and the Design quality bar: an
 - [x] World 1: Grasslands
 - [x] World 2: Desert
 - [x] World 3: Snow
-- [ ] World 4: Swamp
+- [x] World 4: Swamp
 - [ ] World 5: Volcano
 - [ ] World 6: Ocean islands
 - [ ] World 7: Haunted forest
@@ -842,7 +859,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 ### Phase 11: World 4 — Swamp
 1. DEBUG > **Unlock worlds**, pick world 4 (Swamp) and START: a flat murky bog with ponds, mossy trees, mushrooms, stilt huts and green gate portals.
 2. Place a wall or fence on the ground: it slowly sinks and its health bar drops. Place a Stilt Platform (or Cypress Raft): it doesn't sink, and things mounted on it are safe.
-3. During POISON FOG (banner, green fog) standing outside hurts you ("☠ Poison fog" pill); step under a stilt hut porch or mushroom cap (e.g. 151 studs west of the centre) or into a placed room to stop it.
+3. During POISON FOG (banner, green fog) standing outside hurts you ("Poison fog" pill); step under one of the four thatched stilt shelters on the base rim (between the roads, 146 studs out) or into a placed room to stop it.
 
 ### Phase 12: World 5 — Volcano
 1. DEBUG > **Unlock worlds**, pick world 5 (Volcano) and START: dark basalt land, smoky orange sky, a glowing caldera on the east edge.
@@ -1050,6 +1067,18 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 5. Stand in the open: the Frost pill rises. Step into a warming hut: it drops to 0.
 6. Wait for a BLIZZARD (or set RunState `Weather` = "Blizzard" on the server): the distance goes to an ice-blue whiteout under a grey cloud deck, and thick snow streaks past. Frost rises fast. When it ends, the blue sky and normal haze come back.
 7. Test > Device > iPhone: the scenes read between the HUD pieces.
+
+### Art direction: Swamp
+1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO > Swamp. Around the plaza the ground is deep green moss with brown mud tracks, under a warm low sun and an olive haze; looking away from the sun a green band hangs on the horizon.
+2. Around the base rim stand four reed-thatched stilt shelters (red or purple banners) with low mossy walls, fern planters, and carved totems with lime flames at each road.
+3. From the plaza each sector has its own scene:
+   - East: a stilt village on a lagoon: stilt houses with glowing windows, boardwalks, a pirogue and a lantern watchtower with a red flag.
+   - South: a grove of giant glowing mushrooms in violet, teal and lime round one huge violet mushroom, with a fairy ring.
+   - West: a witch's hut on a stump in a lily pond, with a cauldron and two totems in front and willows, mangroves and dead snags round the far bank.
+   - North: a stepped slate temple half-sunk in a pond with lime runes and a flame on top, and a big stone frog idol with glowing eyes facing it.
+4. Roads are mud tracks lined with crooked lime lantern posts. Open flats between the scenes have olive sedge with grass blades. The map edge is a belt of giant flat-crowned cypresses with mossy banks, and colossal trees fading into the haze beyond.
+5. Wait for POISON FOG (or set RunState `Weather` = "PoisonFog" on the server): a sickly olive-green murk rolls in under a cloud deck, glowing spores drift down past you, and "Poison fog! Take shelter" shows under START WAVE. Step under a rim shelter: the pill goes away.
+6. Test > Device > iPhone: the scenes read between the HUD pieces, and the hazard pill fits under START WAVE.
 
 ### Lobby luxury pass
 1. Press Play. The lobby is a frosted night meadow: tall lavender-white grass, curving pale walkways, no paved floor and no lamp posts. No arrows on the walk from the spawn point to the fountain.
