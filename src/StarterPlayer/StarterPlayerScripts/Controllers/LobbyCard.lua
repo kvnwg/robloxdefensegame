@@ -5,13 +5,17 @@
 --   LobbyCard.Hide(key)          hides it if `key` is showing
 --   LobbyCard.Refresh()          rebuilds the current card from its specFn (profile changed, etc.)
 --   LobbyCard.Flash(msg, ok)     temporary message in the body
+-- Look (UI theme, F4): a charcoal window with a header bar in the card's TitleColor (the die's tier, the world's
+-- accent), a breakout icon (spec.Icon, else Dice / Play by key) and the red square X.
 local Players = game:GetService("Players")
 
 local UIKit = require(script.Parent.UIKit)
+local PanelKit = require(script.Parent.PanelKit)
 
 local LobbyCard = {}
 
-local gui, panel, title, body, preview, buttonRow, closeBtn, fitScale
+local HEAD = 46
+local gui, holder, panel, content, body, preview, buttonRow, fitScale
 local currentKey, currentFn, stopPreview
 local dismissed = {} -- [key] = true after the X: stays hidden until the player walks away
 local flashToken = 0
@@ -25,46 +29,68 @@ local function ensure()
 	gui.DisplayOrder = 4
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-	panel = UIKit.panel(gui, {
-		Name = "Card", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.44, 0),
-		Size = UDim2.fromOffset(300, 250), Visible = false,
-	})
-	fitScale = UIKit.new("UIScale", { Name = "FitScale" }, panel)
+	-- the holder carries the fit scale, the card inside it the open pop (one UIScale per object)
+	holder = UIKit.new("Frame", {
+		Name = "CardHolder", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.44, 0),
+		Size = UDim2.fromOffset(300, 250), BackgroundTransparency = 1,
+	}, gui)
+	panel = UIKit.panel(holder, { Name = "Card", Size = UDim2.fromScale(1, 1), Visible = false })
+	fitScale = UIKit.new("UIScale", { Name = "FitScale" }, holder)
 	local function fit()
 		local vp = workspace.CurrentCamera.ViewportSize
 		fitScale.Scale = math.clamp(math.min(vp.Y / 560, vp.X / 900), 0.62, 1)
 	end
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	fit()
-	UIKit.new("UIPadding", {
-		PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12),
+	content = UIKit.new("Frame", {
+		Name = "Content", Position = UDim2.fromOffset(0, HEAD), Size = UDim2.new(1, 0, 1, -HEAD), BackgroundTransparency = 1,
 	}, panel)
-	UIKit.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }, panel)
-	local titleRow = UIKit.new("Frame", { Name = "TitleRow", Size = UDim2.new(1, 0, 0, 34), LayoutOrder = 1, BackgroundTransparency = 1 }, panel)
-	title = UIKit.label(titleRow, { Name = "Title", Size = UDim2.new(1, -38, 1, 0), Max = 30, TextXAlignment = Enum.TextXAlignment.Left })
-	body = UIKit.label(panel, {
-		Name = "Body", Size = UDim2.new(1, 0, 0, 74), Max = 18, LayoutOrder = 2, RichText = true, Body = true,
-		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = UIKit.Muted,
+	UIKit.new("UIPadding", {
+		PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12),
+	}, content)
+	UIKit.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }, content)
+	body = UIKit.label(content, {
+		Name = "Body", Size = UDim2.new(1, 0, 0, 74), Max = 18, LayoutOrder = 2, RichText = true, Body = true, NoStroke = true,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = UIKit.T.Color.TextDim,
 	})
 	preview = UIKit.new("Frame", {
-		Name = "Preview", Size = UDim2.new(1, 0, 0, 86), LayoutOrder = 3, BackgroundColor3 = UIKit.Dark,
+		Name = "Preview", Size = UDim2.new(1, 0, 0, 86), LayoutOrder = 3, BackgroundColor3 = UIKit.T.Color.Well,
 		ClipsDescendants = true, Visible = false,
-	}, panel)
+	}, content)
 	UIKit.corner(preview, 10)
-	UIKit.stroke(preview, 2)
-	buttonRow = UIKit.new("Frame", { Name = "Buttons", Size = UDim2.new(1, 0, 0, 44), LayoutOrder = 4, BackgroundTransparency = 1 }, panel)
+	UIKit.new("UIStroke", { Thickness = 2, Color = UIKit.T.Color.Ink }, preview)
+	buttonRow = UIKit.new("Frame", { Name = "Buttons", Size = UDim2.new(1, 0, 0, 44), LayoutOrder = 4, BackgroundTransparency = 1 }, content)
 	UIKit.new("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, buttonRow)
-	closeBtn = UIKit.button(titleRow, {
-		Name = "Close", Text = "X", BackgroundColor3 = UIKit.Red, Size = UDim2.fromOffset(32, 32), AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, 2, 0.5, 0), Max = 18,
+end
+
+local function iconFor(key)
+	key = tostring(key or "")
+	if key:match("^Die_") then return "Dice" end
+	if key:match("^Portal_") then return "Play" end
+	return "Index"
+end
+
+-- (Re)build the header bar: its colour follows the card (a die's tier, a world's accent).
+local headerKey
+local function header(spec)
+	local color = spec.TitleColor or UIKit.T.Color.Neutral
+	local sig = tostring(spec.Title) .. "|" .. tostring(color) .. "|" .. tostring(spec.Icon or currentKey)
+	if headerKey == sig and panel:FindFirstChild("ThemeHeader") then return end
+	headerKey = sig
+	local old = panel:FindFirstChild("ThemeHeader")
+	if old then old:Destroy() end
+	local bar, title = PanelKit.header(panel, {
+		Title = spec.Title or "", Icon = spec.Icon or iconFor(currentKey), Color = color, Height = HEAD, TitleMax = 22,
+		OnClose = function()
+			if currentKey then dismissed[currentKey] = true end
+			LobbyCard.Hide(currentKey)
+		end,
 	})
-	closeBtn.Activated:Connect(function()
-		if currentKey then dismissed[currentKey] = true end
-		LobbyCard.Hide(currentKey)
-	end)
+	title.TextScaled = true
+	bar.Name = "ThemeHeader"
 end
 
 local function clearPreview()
@@ -83,8 +109,7 @@ local function render(rebuildPreview)
 		if not ok then warn("[LobbyCard] " .. tostring(spec)) end
 		return
 	end
-	title.Text = spec.Title or ""
-	title.TextColor3 = spec.TitleColor or UIKit.White
+	header(spec)
 	UIKit.rarityFrame(panel, spec.Rarity) -- nil = default outline
 	body.Text = spec.Body or ""
 	for _, c in ipairs(buttonRow:GetChildren()) do
@@ -109,8 +134,8 @@ local function render(rebuildPreview)
 			if okP and type(stop) == "function" then stopPreview = stop end
 		end
 	end
-	local h = 8 + 34 + 6 + 74 + 10 + (preview.Visible and (86 + 6) or 0) + (#list > 0 and (44 + 6) or 0)
-	panel.Size = UDim2.fromOffset(300, h)
+	local h = HEAD + 10 + 74 + 10 + (preview.Visible and (86 + 8) or 0) + (#list > 0 and (44 + 8) or 0)
+	holder.Size = UDim2.fromOffset(310, h)
 end
 
 function LobbyCard.Show(key, specFn)
@@ -139,6 +164,7 @@ end
 function LobbyCard.Hide(key)
 	if not panel or (key ~= nil and key ~= currentKey) then return end
 	currentKey, currentFn = nil, nil
+	headerKey = nil
 	clearPreview()
 	panel.Visible = false
 end

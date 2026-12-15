@@ -319,7 +319,7 @@ Audio.Pool3D = 4             -- AudioPlayers per 3D sound name
 Audio.Pool2D = 3             -- AudioPlayers per 2D sound name
 -- Countdown ticks (AudioController.CountdownTick): the last seconds before a wave (AUTO WAVE) or a party start tick,
 -- each a little higher than the one before.
-Audio.Countdown = { WaveLast = 3, PartyLast = 5, PitchStep = 0.07 }
+Audio.Countdown = { WaveLast = 3, PartyLast = 5, AugmentLast = 5, ReviveLast = 5, PitchStep = 0.07 }
 Audio.LowHealthAlarmAt = 0.25 -- your health fraction that starts the heartbeat loop during a run
 -- Volume settings (0..1). The fader level is Volume / Default, so the defaults sound like the mix above.
 Audio.DefaultVolume = { Music = 0.5, Sfx = 0.7 }

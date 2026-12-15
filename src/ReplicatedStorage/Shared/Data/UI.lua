@@ -395,6 +395,30 @@ UI.Theme = {
 	},
 }
 
+-- Augment picker after a boss wave (UI theme, F4 2026-12-14): a themed window with one card per offer. Each card has a
+-- band in its group's colour (Data.Augments.Groups) with a glossy icon breaking out of it, the name, the effect and a
+-- PICK button. The picked card gets a gold outline and a check, the others dim, and the window closes after HoldSeconds.
+-- The owned augments show as a strip of small icons under the wave card (HUD TopStack); tap it for the list.
+UI.Augments = {
+	Width = 860, Height = 400,          -- window size cap (px) on big screens
+	NameSize = { 22, 16 }, DescSize = { 16, 13 }, -- text px: normal, compact (the same on every card)
+	CompactBelow = 460,                 -- viewport height under this: slimmer header, no subtitle
+	CardGap = 12, BandShare = 0.4,      -- gap between cards; top band share of a card's height
+	IconShare = 0.95,                   -- icon size as a share of the band height (it breaks out of the band's top)
+	DimTransparency = 0.45,             -- the dark layer over the game
+	Stagger = 0.08,                     -- seconds between the cards' entrances
+	HoldSeconds = 0.55,                 -- the pick stays on screen this long before the window closes
+	WarnBelow = 5,                      -- the timer turns red and ticks over the last seconds
+	Strip = { Height = 34, Icon = 26, MaxIcons = 8, ListWidth = 280 },
+}
+
+-- Revive offer when every player is down (UI theme, F4 2026-12-14): themed window over a dark red dim.
+UI.Revive = {
+	Width = 440, Height = 280, DisplayOrder = 26, DimTransparency = 0.4,
+	BeatSeconds = 0.9,   -- the winged heart's lub-dub
+	WarnBelow = 5,       -- the seconds turn red and tick over the last ones
+}
+
 -- Lucky Spin wheel (UI theme pass 2026-12-14): saturated wedges in turn, a prize icon + amount per wedge,
 -- a dark rim with blinking bulbs, a gold hub and a red pointer.
 UI.Spin = {

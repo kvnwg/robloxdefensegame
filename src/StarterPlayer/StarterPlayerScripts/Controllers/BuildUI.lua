@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local RS = game:GetService("ReplicatedStorage")
 
 local UIKit = require(script.Parent.UIKit)
+local PanelKit = require(script.Parent.PanelKit)
 local RarityText = require(script.Parent.RarityText)
 local ItemModels = require(RS.Shared.Util.ItemModels)
 
@@ -89,27 +90,29 @@ function BuildUI.Create(callbacks)
 	end
 
 	---------------------------------------------------------------- tray
+	-- quick build tray (UI theme, F4): the BUILD header bar in the STRUCTURES blue with the hint beside the title
+	local TRAY_H, TRAY_HEAD = 160, 42
 	local tray = UIKit.panel(gui, {
 		Name = "BuildTray", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12),
-		Size = UDim2.new(0.46, 0, 0, 150), Visible = false,
+		Size = UDim2.new(0.46, 0, 0, TRAY_H), Visible = false,
 	})
-	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 150), MaxSize = Vector2.new(460, 150) }, tray)
-	UIKit.icon(tray, "Build", { Position = UDim2.new(0, 8, 0, 4), Size = UDim2.fromOffset(28, 28) })
-	UIKit.label(tray, {
-		Name = "Title", Text = "BUILD", Position = UDim2.new(0, 40, 0, 4), Size = UDim2.new(0, 80, 0, 26),
-		TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left, Max = 24,
+	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(300, TRAY_H), MaxSize = Vector2.new(480, TRAY_H) }, tray)
+	local trayHead, trayTitle, trayClose = PanelKit.header(tray, {
+		Title = "BUILD", Icon = "Build", Color = "Build", Height = TRAY_HEAD, TitleMax = 22,
+		OnClose = function() callbacks.OnTrayClose() end,
 	})
-	local trayHint = UIKit.label(tray, {
-		Name = "Hint", Position = UDim2.new(0, 120, 0, 6), Size = UDim2.new(1, -176, 0, 22), Max = 14,
-		TextColor3 = Color3.fromRGB(220, 212, 240), TextXAlignment = Enum.TextXAlignment.Left,
+	trayTitle.Size = UDim2.new(0, 70, trayTitle.Size.Y.Scale, trayTitle.Size.Y.Offset)
+	UIKit.tooltip(trayClose, "Close the build tray (B)")
+	local trayHint = UIKit.label(trayHead, {
+		Name = "Hint", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, trayTitle.Position.X.Offset + 76, 0.5, -1),
+		Size = UDim2.new(1, -(trayTitle.Position.X.Offset + 76) - TRAY_HEAD - 6, 0, 18), Max = 14, Body = true,
+		TextColor3 = Color3.fromRGB(232, 240, 255), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = trayTitle.ZIndex,
 	})
-	local trayClose = UIKit.button(tray, {
-		Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4),
-		Size = UDim2.new(0, 44, 0, 34), BackgroundColor3 = UIKit.Red, Max = 22, Tooltip = "Close the build tray (B)",
-	})
+	local hs = trayHint:FindFirstChild("TextStroke")
+	if hs then hs.Color = Color3.fromRGB(58, 130, 220):Lerp(Color3.new(0, 0, 0), 0.58); hs.Thickness = 1.5; hs.Transparency = 0 end
 	local list = UIKit.new("ScrollingFrame", {
-		Name = "Items", Position = UDim2.new(0, 8, 0, 40), Size = UDim2.new(1, -16, 1, -48),
-		BackgroundColor3 = UIKit.Dark, BackgroundTransparency = 0.4, BorderSizePixel = 0,
+		Name = "Items", Position = UDim2.new(0, 8, 0, TRAY_HEAD + 6), Size = UDim2.new(1, -16, 1, -(TRAY_HEAD + 14)),
+		BackgroundColor3 = UIKit.T.Color.Well, BackgroundTransparency = 0.2, BorderSizePixel = 0,
 		ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.X,
 		CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.X,
 		ElasticBehavior = Enum.ElasticBehavior.Always,
@@ -123,9 +126,8 @@ function BuildUI.Create(callbacks)
 	}, list)
 	local emptyLabel = UIKit.label(list, {
 		Name = "Empty", Text = "No turrets or structures in your bag. Roll for some!", Size = UDim2.new(0, 260, 1, 0),
-		Max = 16, TextColor3 = Color3.fromRGB(220, 212, 240), Visible = false, TextWrapped = true,
+		Max = 16, TextColor3 = UIKit.T.Color.TextDim, Visible = false, TextWrapped = true, Body = true,
 	})
-	trayClose.Activated:Connect(callbacks.OnTrayClose)
 
 	---------------------------------------------------------------- build bar
 	local bar = UIKit.new("Frame", {

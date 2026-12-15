@@ -554,6 +554,12 @@ StarterGui                      — UI
   - **Compact mode** (window under `CompactBelow` 420 px or screen under `CompactViewport` 460 px, i.e. phones): no subtitle, slimmer tabs (`CompactTabHeight`) and solo row (`CompactSoloRowHeight`), and the cards in one row you swipe sideways (vertical fill, one per column).
   - `PartyUI` DisplayOrder 24, above the left rail like the other menus.
   - **Start screen** (`StartScreenController`): the old Studio-only "Start Solo Run" panel is retired; the PLAY menu starts every run. The run server's wait for the party is a charcoal card with a tumbling icon, "WAITING FOR YOUR PARTY" and "n of m players are here".
+- **Last old-style windows** (feel pass F4, review `docs/design-review/feel-f4/`):
+  - **Augment picker** (`AugmentController`, `Data.UI.Augments`): a themed window ("CHOOSE AN AUGMENT", Augments header, countdown pill, gold timer bar that turns red and ticks over the last `Audio.Countdown.AugmentLast` seconds). One card per offer: a band in the augment's group colour (`Augments.Groups`: Turrets, Defense, Fortune, Coins, the Run Shop's families), its own glossy icon (`Augments.<id>.Icon`) breaking out of the band, a group tag, "OWNED xN", the name, the effect and a PICK button. Picking outlines the card in gold with a check and dims the others; the window closes `HoldSeconds` later. `AugmentUI` is full-bleed at DisplayOrder 24 and tracked as a menu (blur, roll bar away).
+  - **Owned augments:** a strip under START WAVE in `HUD.TopStack` (LayoutOrder 4): "AUGMENTS" and one coloured icon per augment; tap for a list (in the HUD gui) with icon, name and effect. Replaces the old "Augments (n)" pill that sat on the wave card.
+  - **Revive offer** (`MonetizationController`, `Data.UI.Revive`): its own `ReviveUI` ScreenGui (DisplayOrder 26, full bleed) with a dark red dim and blur; red "YOU WERE DEFEATED" header (skull crown), a beating winged heart, a red timer bar ticking over the last `ReviveLast` seconds and a glossy REVIVE with the price.
+  - **Lobby walk-up card** (`LobbyCard`): a header bar in the card's `TitleColor` (die tier, world accent) with a Dice / Play icon and the red X; the fit scale moved to a `CardHolder` so the open pop works too.
+  - **Build tray** (`BuildUI`): the blue BUILD header bar with the hint beside the title.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight, SpawnEnemy "id [count] [spawnName]"), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -646,7 +652,7 @@ The user sent a new recording of the reference roll game. Study its UI, fonts, i
 - [x] **F1 Daily rewards:** boosts, rerolls, spins and a Day 7 free rebirth; reference-format calendar.
 - [x] **F2 Boosts:** 5 potions, Boosts menu, a HUD timer per boost, timers only in solo runs, spin tickets.
 - [x] **F3 Menu motion:** spring open, background blur and camera ease-in, top pills hide, bottom bar slides away.
-- [ ] **F4 HUD look:** saturated glossy tiles, bevelled pills, rocking offer and a rainbow Luck line are done. Still to do: restyle the other panels' headers to the reference.
+- [x] **F4 HUD look:** saturated glossy tiles, bevelled pills, rocking offer and a rainbow Luck line; the last old-style windows (augment picker, owned-augments strip, revive offer, lobby walk-up card, build tray) restyled to the reference headers (`docs/design-review/feel-f4/`).
 - [x] **F5 Sound and haptics:** every action has a sound; `HapticEffect` feedback on supported devices; a Vibration setting. `HapticController` + `Data.Haptics`, Settings > Vibration, placing; then an audit of every action: vibration for every sound in `Haptics.BySound`, menu open/close sounds, reward toast chimes, countdown ticks.
 
 ## Phase 20: QA report (2026-12-13)
@@ -754,7 +760,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 6. Clearing wave 100 (DEBUG > +5 waves repeatedly, then Kill all at wave 100) shows WORLD CLEARED and unlocks world 2 (worlds 2–8 are built in Phases 9–15).
 
 ### Phase 7: Augments, mutations, traits, Trait Rerolls, Lucky Spin
-1. Start a solo run, DEBUG > **Next boss**, then **Kill all** (repeat until the wave ends) to clear wave 10: the run pauses and 3 augment cards appear with a countdown. Pick one; it shows in the augment pill. Not picking in time picks one at random.
+1. Start a solo run, DEBUG > **Next boss**, then **Kill all** (repeat until the wave ends) to clear wave 10: the run pauses and 3 augment cards appear with a countdown. Pick one; it shows in the AUGMENTS strip under START WAVE. Not picking in time picks one at random.
 2. Try a few: Fortune's Favor raises Luck in the roll bar; Wave Gift shows FREE (1) on ROLL at each wave start; Clearance Sale lowers the roll cost; Second Wind gets you back up once when you would be defeated ("SECOND WIND!" banner).
 3. Mutated items (Golden/Rainbow/Shadow/Void) show particles and tinted models when placed, and their stats are multiplied. Each item card shows its trait.
 4. DEBUG > **Rerolls+potion+Cash** gives 3 Trait Rerolls, 1 Luck Potion and 5K Cash for testing. **SPIN** (left menu): spin the wheel once; the prize is added (Cash, Trait Rerolls or Luck Potions). The button then shows the time until the next spin.
@@ -1126,3 +1132,14 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 7. Finish a daily quest: a "Quest complete" toast with a chime. Unlock an achievement: a gold toast with the level-up sound.
 8. Two clients in a party: when the leader presses START, the last 5 seconds tick, rising.
 9. Settings > SFX at 0: the vibrations above still play.
+
+### Augment picker, revive offer, lobby card, build tray (feel pass F4)
+1. Press Play, PLAY SOLO, DEBUG > **Next boss**, then **Kill all** until the boss wave ends. The world blurs, the roll bar slides away and a window opens: purple "CHOOSE AN AUGMENT" header with a seconds pill, "Boss defeated!" and a gold timer bar.
+2. Three cards, each with a coloured band for its group (orange Turrets, red Defense, green Fortune, gold Coins), a big glossy icon of its own bobbing above the band, a small group tag, the name, the effect in the same size on every card, and a PICK button in the band's colour.
+3. Wait until 5 seconds are left: the bar and the seconds turn red and tick, rising in pitch.
+4. Press PICK on one: it gets a gold outline, a gold check pops in and it reads PICKED; the other two dim and shrink. Half a second later the window closes and the blur goes.
+5. Under START WAVE a small "AUGMENTS" strip shows the picked augment's icon. Tap it: a list with its icon, name and effect drops down. Tap again to close.
+6. DEBUG > **Kill me**: the world goes dark red and blurred, and a "YOU WERE DEFEATED" window (red header with a skull) shows a beating winged heart, "Keep your run going!", a red timer bar and a big green REVIVE (TEST). The last 5 seconds tick.
+7. Back in the lobby, walk up to a die in the Dice Shop: its card has a header bar in the die's tier colour with the dice icon and a red X.
+8. In a run with turrets or structures in the bag, press B: the build tray has a blue BUILD header with "Pick an item · B to close".
+9. Test > Device > iPhone: the augment window fills the screen with all three cards readable; the strip fits under START WAVE; the revive window and the build tray fit.
