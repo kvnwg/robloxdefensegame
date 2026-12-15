@@ -2706,61 +2706,54 @@ function RevealController:Start()
 		pushBadge(v, true)
 	end
 
-	-- A full bag sold something for this roll (RollResult AutoSold, RollService:AutoSellOverflow; user request
-	-- 2026-12-15, "it doesnt auto sell and get converted into gold, it just deletes"): when it is the new item, it
-	-- turns into gold in the slot (gold flash, the item shrinks away) and its coins fly into the Coin chip; when an
-	-- older bag item went, its coins fly out of the slot with "Sold <name>". "+N Coins" rises either way.
-	local soldToken = 0
-	local function soldFx(result)
-		local info = result.AutoSold
+	-- A full bag deleted something for this roll (RollResult Discarded, RollService:DiscardOverflow; user decision
+	-- 2026-12-15, "not sell when ur inventory is full and it should be deleted"): no Coins. When it is the new item,
+	-- it shows for a moment, then crumbles away in grey under "BAG FULL · DELETED"; when an older bag item went, a
+	-- small "<name> deleted" line rises under the new one.
+	local discardToken = 0
+	local function discardFx(result)
+		local info = result.Discarded
 		if type(info) ~= "table" then return end
-		soldToken += 1
-		local my, at = soldToken, lastResultAt
-		task.delay(info.IsNew and (RP.Slot.SoldDelay or 0.55) * speedK() or 0.25, function()
-			if my ~= soldToken or not content.Parent then return end
-			local coins = tonumber(info.Coins) or 0
-			local gold = Color3.fromHex("FFD34D")
-			-- drawn inside the slot (it scales and moves with it)
+		discardToken += 1
+		local my, at = discardToken, lastResultAt
+		task.delay(info.IsNew and (RP.Slot.DiscardDelay or 0.55) * speedK() or 0.25, function()
+			if my ~= discardToken or not content.Parent then return end
+			local grey = Color3.fromHex("C9CDD6")
 			local itemGone = info.IsNew and at == lastResultAt and contentUp and not protected()
 			if itemGone then
-				-- the item itself goes: a gold flash where it sits, then it shrinks away
-				local flash = UIKit.new("Frame", {
-					Name = "SoldFlash", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.fromScale(0.5, 0.5), SizeConstraint = Enum.SizeConstraint.RelativeYY,
-					BackgroundColor3 = gold, BackgroundTransparency = 0.05, BorderSizePixel = 0, ZIndex = 40,
+				-- a grey puff swells over the item while it shrinks away
+				local puff = UIKit.new("Frame", {
+					Name = "DiscardPuff", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.fromScale(0.55, 0.55), SizeConstraint = Enum.SizeConstraint.RelativeYY,
+					BackgroundColor3 = Color3.fromHex("3A3D46"), BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 40,
 				}, anchor)
-				UIKit.corner(flash, 999)
-				local ring = UIKit.new("UIStroke", { Color = Color3.fromHex("FFF3B0"), Thickness = 6, Transparency = 0 }, flash)
-				-- swells over the item while it shrinks away (the gold stays strong), then fades
-				tween(flash, 0.28, { Size = UDim2.fromScale(1.05, 1.05), BackgroundTransparency = 0.2 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-				task.delay(0.28, function()
-					tween(flash, 0.35, { Size = UDim2.fromScale(1.35, 1.35), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-					tween(ring, 0.35, { Transparency = 1, Thickness = 1 })
+				UIKit.corner(puff, 999)
+				local ring = UIKit.new("UIStroke", { Color = grey, Thickness = 4, Transparency = 0.1 }, puff)
+				tween(puff, 0.22, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.45 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+				task.delay(0.22, function()
+					tween(puff, 0.3, { Size = UDim2.fromScale(1.25, 1.25), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+					tween(ring, 0.3, { Transparency = 1, Thickness = 1 })
 				end)
-				task.delay(0.7, function() flash:Destroy() end)
+				task.delay(0.6, function() puff:Destroy() end)
 				hideContent(0.2)
 			end
-			local text = (info.IsNew and "SOLD  +" or ("Sold " .. tostring(info.Name or "item") .. "  +"))
-				.. NumberFormat.Short(coins) .. " Coins"
-			-- where the item's name was (it shrank away with the item), or under the tier line when an older bag
-			-- item was sold; the coins burst from the gem above it
+			local text = info.IsNew and "BAG FULL  ·  DELETED" or (tostring(info.Name or "Item") .. " deleted (bag full)")
 			local y0 = itemGone and 1.05 or 1.5
 			local label = UIKit.label(anchor, {
-				Name = "SoldLabel", Text = text, AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, y0, 10), Size = UDim2.new(0, 260, 0, 26),
-				TextColor3 = gold, Max = 22, ZIndex = 41,
+				Name = "DiscardLabel", Text = text, AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, y0, 10), Size = UDim2.new(0, 280, 0, info.IsNew and 24 or 20),
+				TextColor3 = grey, Max = info.IsNew and 20 or 16, ZIndex = 41,
 			})
-			local st = label:FindFirstChildOfClass("UIStroke") or UIKit.new("UIStroke", { Thickness = 2, Color = Color3.fromHex("5A3A00") }, label)
-			st.Color = Color3.fromHex("5A3A00")
-			tween(label, 0.9, { Position = UDim2.new(0.5, 0, y0, -14) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			task.delay(0.6, function()
+			local st = label:FindFirstChildOfClass("UIStroke") or UIKit.new("UIStroke", { Thickness = 2 }, label)
+			st.Color = Color3.fromHex("14161C")
+			tween(label, 0.9, { Position = UDim2.new(0.5, 0, y0, -10) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			task.delay(0.7, function()
 				tween(label, 0.4, { TextTransparency = 1 })
 				tween(st, 0.4, { Transparency = 1 })
 			end)
-			task.delay(1.05, function() label:Destroy() end)
-			AudioController.Play("Sell", { Volume = info.IsNew and 0.45 or 0.3 })
-			if coins > 0 then
-				require(script.Parent.CoinFlyController).FlyFrom(content, coins)
+			task.delay(1.15, function() label:Destroy() end)
+			if info.IsNew then
+				AudioController.Play("EnemyDeath", { Volume = 0.6, Speed = 0.8 }) -- a soft poof
 			end
 		end)
 	end
@@ -2775,7 +2768,7 @@ function RevealController:Start()
 					showMultiplier(result)
 				else
 					showItem(result)
-					if result.AutoSold then soldFx(result) end
+					if result.Discarded then discardFx(result) end
 				end
 			end)
 			if not ok then

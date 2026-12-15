@@ -1,4 +1,12 @@
-# Full bag: rolls turn into Coins (2026-12-15)
+# Full bag: the weakest item is deleted (2026-12-15)
+
+**Current behaviour.** The user's message was a rule, not a bug report: "not sell when ur inventory is full and it should be deleted". On a full bag, `RollService:DiscardOverflow` deletes the weakest item (the new roll if it is the weakest). Nothing is sold and no Coins are paid. The slot shows the new roll for a moment, then a grey puff covers it, it shrinks away, and "BAG FULL · DELETED" rises in grey with a soft poof. When an older bag item goes, "<name> deleted (bag full)" rises under the new roll. Screenshot: `deleted-desktop.jpg` (4 Meteor Hammers in a 4-slot bag; every weaker roll is deleted, Coins stay at 300).
+
+The rest of this note is the earlier version, which misread the request and turned the item into Coins. It was taken out the same day.
+
+---
+
+## Earlier version: rolls turned into Coins (removed)
 
 User report: "if the bag is full and a worse item than all the ones in the bag comes up, it doesnt auto sell and get converted into gold, it just deletes".
 

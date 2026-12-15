@@ -7,7 +7,7 @@ ReplicatedStorage/Shared/Data/DailyRewards.lua 2340 4231983773
 ReplicatedStorage/Shared/Data/Dice.lua 3895 2864019904
 ReplicatedStorage/Shared/Data/Enemies.lua 23968 2810647095
 ReplicatedStorage/Shared/Data/Fx.lua 23979 1316336007
-ReplicatedStorage/Shared/Data/GameConfig.lua 21225 3865134062
+ReplicatedStorage/Shared/Data/GameConfig.lua 21210 685522350
 ReplicatedStorage/Shared/Data/Haptics.lua 3441 1078853805
 ReplicatedStorage/Shared/Data/Icons.lua 3865 2596292611
 ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
@@ -18,7 +18,7 @@ ReplicatedStorage/Shared/Data/Quests.lua 8749 1538854509
 ReplicatedStorage/Shared/Data/Rarities.lua 1793 3693020828
 ReplicatedStorage/Shared/Data/RebirthStats.lua 4319 1926899216
 ReplicatedStorage/Shared/Data/RollMultipliers.lua 1109 3340518921
-ReplicatedStorage/Shared/Data/RollPresentation.lua 19665 1737469763
+ReplicatedStorage/Shared/Data/RollPresentation.lua 19665 2876682253
 ReplicatedStorage/Shared/Data/RollSkins.lua 2383 2807811022
 ReplicatedStorage/Shared/Data/RunUpgrades.lua 4610 93952570
 ReplicatedStorage/Shared/Data/Structures.lua 28525 3672058655
@@ -75,7 +75,7 @@ ServerScriptService/Services/ProfileTemplate.lua 3199 1386279989
 ServerScriptService/Services/ProgressService.lua 22194 567610549
 ServerScriptService/Services/ProgressionService.lua 16359 3859952270
 ServerScriptService/Services/RateLimit.lua 443 2449184274
-ServerScriptService/Services/RollService.lua 14542 2450789600
+ServerScriptService/Services/RollService.lua 14600 147924644
 ServerScriptService/Services/RunManager.lua 21981 4110046350
 ServerScriptService/Services/RunPlayerService.lua 8535 1900239024
 ServerScriptService/Services/RunUpgradeService.lua 4905 642149651
@@ -228,7 +228,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/QuestsPanel.lua 15353 3853096087
 StarterPlayer/StarterPlayerScripts/Controllers/RarityText.lua 16782 3021827892
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 12768 1641459060
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthStatsPanel.lua 8939 1847790162
-StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 110885 4231237236
+StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 110420 407238404
 StarterPlayer/StarterPlayerScripts/Controllers/RollController.lua 23366 456885968
 StarterPlayer/StarterPlayerScripts/Controllers/RunShopPanel.lua 9354 2380614472
 StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 18027 585041463

@@ -71,7 +71,7 @@ return {
 		-- extra pause after a rare pull (odds for the player, GameConfig.Reveal.GlowAt / CutsceneAt) so its
 		-- full reveal plays before the next auto roll; those pulls also get the full build-up on the client
 		RarePauseSeconds = { Glow = 1.6, Cutscene = 5.2 },
-		FullWarnSeconds = 10, -- how often "Bag full: your weakest items are sold automatically" is shown (RollService:AutoSellOverflow)
+		FullWarnSeconds = 10, -- how often "Bag full: the weakest item is deleted" is shown (RollService:DiscardOverflow)
 	},
 
 	-- Coins (D17, user request 2026-12-15: one currency instead of Coins + Cash): kept in the profile between runs

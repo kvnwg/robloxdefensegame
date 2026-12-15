@@ -170,7 +170,7 @@ RP.Slot = {
 	-- after the pop: hold, linger and fade
 	Hold = 0.5,               -- seconds at full size (x RevealSeconds / GameConfig.Reveal.BaseSeconds)
 	Linger = 1.8,             -- then stays this long before fading (focus mode keeps it)
-	SoldDelay = 0.55,         -- a full bag sold the new roll: it shows this long (x reveal speed), then turns into coins
+	DiscardDelay = 0.55,      -- a full bag deleted the new roll: it shows this long (x reveal speed), then crumbles away
 	FadeOut = 0.25,
 	MinSpeed = 0.35,          -- hold multiplier floor (Roll Speed / Quick Roll)
 	-- 3D model camera (fixed: a moved camera waits its turn to draw); the model sways as a 2D tilt of its view

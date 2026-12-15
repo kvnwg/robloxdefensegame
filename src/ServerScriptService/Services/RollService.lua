@@ -109,7 +109,7 @@ function RollService:Roll(player, auto: boolean)
 		if not auto then notify(player, "Not enough Coins", "error") end
 		return false
 	end
-	-- a full bag never stops rolling: after the roll the weakest item is sold (see autoSellOverflow)
+	-- a full bag never stops rolling: after the roll the weakest item is deleted, for no Coins (see DiscardOverflow)
 	if free then
 		s.FreeRolls -= 1
 		player:SetAttribute("FreeRolls", s.FreeRolls)
@@ -146,7 +146,7 @@ function RollService:Roll(player, auto: boolean)
 		ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,
 		SellValue = sellValue(item, mutation),
 	})
-	local autoSold = RollService:AutoSellOverflow(player, entry)
+	local discarded = RollService:DiscardOverflow(player, entry)
 	local newItem, newMut, newTrait = recordIndex(player, item, mutation, trait)
 	require(script.Parent.ProgressionService):CheckIndex(player)
 	local tierInfo = require(RS.Shared.Data.Rarities).ById[item.Rarity]
@@ -170,7 +170,7 @@ function RollService:Roll(player, auto: boolean)
 		Chance = item.Chance, EffectiveOdds = effective,
 		Mutation = entry.Mutation, Trait = entry.Trait,
 		New = newItem, NewMutation = newMut, NewTrait = newTrait,
-		AutoSold = autoSold, -- { Name, Rarity, Coins, IsNew } when the bag was full
+		Discarded = discarded, -- { Name, Rarity, IsNew } when the bag was full (the weakest item was deleted)
 	})
 	announce(player, item, mutation, effective)
 	return true
@@ -183,17 +183,18 @@ local function sellTotal(player, entries)
 	return math.floor(total * AugmentService:Mult(player, "SellValueMult") * (1 + LuckService:UpgradeValue(player, "SellValue")))
 end
 
--- How strong a bag entry is, for auto-selling: its rarity (1 in N) times its mutation multiplier.
+-- How strong a bag entry is, for a full bag: its rarity (1 in N) times its mutation multiplier.
 local function power(e)
 	local it = ItemCatalog.Get(e.ItemId)
 	local m = e.Mutation and require(RS.Shared.Data.Mutations).ById[e.Mutation]
 	return (it and it.Chance or 1) * (m and m.Multiplier or 1)
 end
 
--- Bag over its limit after a roll (user request 2026-12-14: rolling never stops on a full bag): sell the weakest
--- entries until it fits. The new roll counts too: if it is the weakest (ties included) it is the one sold.
--- Returns { Name, Rarity, Coins, IsNew } for the last sale, or nil.
-function RollService:AutoSellOverflow(player, newEntry)
+-- Bag over its limit after a roll (user request 2026-12-14: rolling never stops on a full bag): delete the weakest
+-- entries until it fits. Nothing is sold and no Coins are paid (user decision 2026-12-15, "not sell when ur inventory
+-- is full and it should be deleted"). The new roll counts too: if it is the weakest (ties included) it is the one
+-- deleted. Returns { Name, Rarity, IsNew } for the last one deleted, or nil.
+function RollService:DiscardOverflow(player, newEntry)
 	local s = RunPlayerService:Get(player)
 	local max = player:GetAttribute("InventoryMax") or math.huge
 	if not s or #s.Inventory <= max then return nil end
@@ -205,15 +206,13 @@ function RollService:AutoSellOverflow(player, newEntry)
 			if p < wp or (p == wp and e == newEntry) then weakest, wp = e, p end
 		end
 		if not weakest then break end
-		local removed = RunPlayerService:RemoveItems(player, { weakest.Uid })
-		local coins = sellTotal(player, removed)
-		if coins > 0 then RunPlayerService:AddCoins(player, coins) end
+		RunPlayerService:RemoveItems(player, { weakest.Uid })
 		local it = ItemCatalog.Get(weakest.ItemId)
-		info = { Name = it and it.Name or weakest.ItemId, Rarity = it and it.Rarity, Coins = coins, IsNew = weakest == newEntry }
+		info = { Name = it and it.Name or weakest.ItemId, Rarity = it and it.Rarity, IsNew = weakest == newEntry }
 	end
 	if info and os.clock() - (s.FullWarnAt or -1e9) >= (GameConfig.AutoRoll.FullWarnSeconds or 10) then
 		s.FullWarnAt = os.clock()
-		notify(player, "Bag full: your weakest items are sold automatically", "info")
+		notify(player, "Bag full: the weakest item is deleted. Place or sell items to make room.", "info")
 	end
 	return info
 end
