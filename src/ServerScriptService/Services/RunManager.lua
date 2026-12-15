@@ -327,6 +327,21 @@ local DEBUG = {
 		CombatService:HurtAll(math.clamp(tonumber(fraction) or 0.25, 0, 1))
 	end,
 	ToggleNight = function() DayNightService:Toggle() end,
+	-- destroys each player's structure nearest to them (optionally only one with this ItemId), as if enemies broke it:
+	-- for testing falling stacks and turrets dropping off a destroyed structure
+	BreakStructure = function(itemId)
+		for _, p in ipairs(Players:GetPlayers()) do
+			local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+			local best, bestD
+			for _, o in pairs(PlacementService:GetAll()) do
+				if o.Owner == p and o.Category == "Structure" and not o.Dead and (type(itemId) ~= "string" or o.Item.Id == itemId) then
+					local d = hrp and (o.CFrame.Position - hrp.Position).Magnitude or 0
+					if not bestD or d < bestD then best, bestD = o, d end
+				end
+			end
+			if best then PlacementService:Damage(best, math.huge) end
+		end
+	end,
 	LuckBoost = function(mult)
 		-- toggles a run Luck multiplier (for testing big reveals)
 		for _, p in ipairs(Players:GetPlayers()) do

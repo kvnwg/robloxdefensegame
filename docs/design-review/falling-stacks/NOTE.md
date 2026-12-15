@@ -24,3 +24,11 @@ User request: "when the bottom of a base falls, the things on top fall down. fig
 - Round 1 (recording): the player was moved out of the hitbox only, which is smaller than the art. They ended up on the Keep's wall ledge. Fixed by pushing out of the model's bounding box.
 - Round 2: the player lands on the grass outside the Keep, and the drop reads as a fall (it hangs for a moment, then accelerates) rather than a slide. The landing dip is small and doesn't jitter.
 - Checked in code: a tide, a leaving player or a sale removes pieces while looping over the placed list, and a fall adds a new entry. The settle of the pieces above is deferred to the end of the frame, so it never happens inside those loops.
+
+## Turrets on a destroyed structure (2026-12-15)
+User: "if the structure that a turret is on dies, the turret just lands onto the next thing underneath it".
+Before, a destroyed structure took its mounted turrets with it. Now `PlacementService:DestroyAndDrop` records them before the structure goes and `DropTurret` puts each back where it lands: the nearest free roof slot of your structure under it, else the ground there (or the nearest free spot within 24 studs), else your bag. It uses the falling-stack drop animation and fall damage.
+
+- `10-turret-on-platform-on-shack.jpg`: a Pebble Shooter on a Stilt Platform stacked on a Timber Shack.
+- `11-platform-destroyed-turret-on-shack.jpg`: the platform is destroyed ("gone for good" toast); the turret landed on the shack's roof slot and lost 17% health (7 studs of drop).
+- `12-shack-destroyed-turret-on-ground.jpg`: the shack is destroyed too; the turret landed on the ground where it stood (130/208 health) and still counts as placed (Turrets 1/3).

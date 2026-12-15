@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
+local ItemStats = require(ReplicatedStorage.Shared.Util.ItemStats)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
 local BuildController = require(script.Parent.BuildController)
@@ -378,6 +379,45 @@ function InventoryController:Start()
 		return c
 	end
 
+	-- the sell price as a coin chip on the stage's top-right corner (the bottom-left shows the item's stat)
+	local function priceChip(stage, value)
+		local c = UIKit.new("Frame", {
+			Name = "PriceChip", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(0, 16),
+			AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = TK.Color.Ink, BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 4,
+		}, stage)
+		UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, c)
+		UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 6) }, c)
+		UIKit.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder,
+		}, c)
+		UIKit.icon(c, "Coin", { Size = UDim2.fromOffset(12, 12), LayoutOrder = 1, ZIndex = 5 })
+		local l = UIKit.label(c, {
+			Name = "Value", Text = NumberFormat.Short(value), TextColor3 = UIKit.Yellow, LayoutOrder = 2,
+			Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Max = 12, ZIndex = 5,
+		})
+		l.TextScaled = false
+		l.TextSize = 11
+		return c
+	end
+
+	-- the card's stat: turrets DPS (damage x shots a second with mutation and trait, the same number as the hotbar
+	-- and the tag over a placed turret), structures health
+	local STAT = BAG.Stat or {}
+	local function statOf(it, e)
+		local st = ItemStats.Compute(it, e.Mutation, e.Trait)
+		local n, unit
+		if it.Category == "Turret" then
+			n, unit = (st.Damage or 0) * (st.FireRate or 0), "DPS"
+		elseif st.Health then
+			n, unit = st.Health, "HEALTH"
+		else
+			return nil
+		end
+		n = n >= 10 and math.floor(n + 0.5) or math.floor(n * 10 + 0.5) / 10
+		return NumberFormat.Short(n), unit
+	end
+
 	-- cards by Uid: a card is kept while its item, mutation, trait, price and the reroll button stay the same,
 	-- so a roll only adds the new card instead of redrawing every picture
 	local cardsByUid = {}
@@ -405,6 +445,7 @@ function InventoryController:Start()
 			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. "\nTap to select for selling")
 
 		local stage = buildStage(card, it, e.Mutation, tierColor)
+		priceChip(stage, tonumber(e.SellValue) or 0)
 		local mutText, mutColor = UIKit.mutationInfo(e.Mutation)
 		if mutText then
 			chip(stage, mutText, mutColor, false)
@@ -445,21 +486,57 @@ function InventoryController:Start()
 			Size = UDim2.new(1, -12, 0, 22), Max = 18, ZIndex = 2,
 		})
 		RarityText.Apply(nameL, it.Rarity)
-		UIKit.label(card, {
-			Name = "TierLine",
-			Text = tostring(it.Rarity) .. " · " .. (it.LanternBoost and ("Lantern +" .. math.floor(it.LanternBoost * 100 + 0.5) .. "% turrets")
-				or tostring(it.RoleLabel or it.Category)), Position = UDim2.fromOffset(6, top + 22),
-			Size = UDim2.new(1, -12, 0, 15), Max = 12, TextColor3 = UIKit.Muted, Body = true, ZIndex = 2,
+		-- rarity line: the tier name in its own colours, then the role (or what a structure does)
+		local tierRow = UIKit.new("Frame", {
+			Name = "TierLine", BackgroundTransparency = 1, Position = UDim2.fromOffset(6, top + 22),
+			Size = UDim2.new(1, -12, 0, 16), ClipsDescendants = true, ZIndex = 2,
+		}, card)
+		UIKit.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
+		}, tierRow)
+		local tierL = UIKit.label(tierRow, {
+			Name = "Tier", Text = tostring(it.Rarity), TextColor3 = tierColor, LayoutOrder = 1,
+			Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Max = BAG.TierSize or 12, ZIndex = 2,
 		})
+		tierL.TextScaled = false
+		tierL.TextSize = BAG.TierSize or 12
+		RarityText.Apply(tierL, it.Rarity)
+		local roleL = UIKit.label(tierRow, {
+			Name = "Role", Text = "· " .. (it.LanternBoost and ("Lantern +" .. math.floor(it.LanternBoost * 100 + 0.5) .. "%")
+				or tostring(it.RoleLabel or (it.Category == "Structure" and it.Kind) or it.Category)), TextColor3 = UIKit.Muted, Body = true, LayoutOrder = 2,
+			Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Max = BAG.RoleSize or 11, ZIndex = 2,
+		})
+		roleL.TextScaled = false
+		roleL.TextSize = BAG.RoleSize or 11
 		local placeable = it.Category == "Turret" or it.Category == "Structure"
-		UIKit.icon(card, "Coin", {
-			AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, -9), Size = UDim2.fromOffset(18, 18), ZIndex = 2,
-		})
-		UIKit.label(card, {
-			Name = "Value", Text = NumberFormat.Short(tonumber(e.SellValue) or 0), TextColor3 = UIKit.Yellow,
-			TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 27, 1, -8),
-			Size = UDim2.new(1, placeable and -100 or -34, 0, 20), Max = 15, ZIndex = 2,
-		})
+		local stat, unit = statOf(it, e)
+		if stat then
+			-- a small caption (DPS / HEALTH) over a big number
+			local cap = UIKit.label(card, {
+				Name = "StatUnit", Text = unit, TextColor3 = STAT.UnitColor or UIKit.Muted, Body = true,
+				TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 7, 1, -26),
+				Size = UDim2.new(1, placeable and -84 or -14, 0, 11), Max = STAT.UnitSize or 10, ZIndex = 2,
+			})
+			cap.TextScaled = false
+			cap.TextSize = STAT.UnitSize or 10
+			local statL = UIKit.label(card, {
+				Name = "Stat", Text = stat, TextColor3 = UIKit.White,
+				TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, -5),
+				Size = UDim2.new(1, placeable and -82 or -12, 0, 22), Max = STAT.Size or 19, ZIndex = 2,
+			})
+			statL.TextScaled = false
+			statL.TextSize = STAT.Size or 19
+			-- shrink a long number until it fits beside PLACE
+			local function fit()
+				if not statL.TextFits and statL.TextSize > (STAT.MinSize or 12) then
+					statL.TextSize -= 1
+				end
+			end
+			statL:GetPropertyChangedSignal("TextFits"):Connect(fit)
+			statL:GetPropertyChangedSignal("TextSize"):Connect(function() task.defer(fit) end)
+			task.defer(fit)
+		end
 		if placeable then
 			local placeBtn = UIKit.button(card, {
 				Name = "Place", Text = "PLACE", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),

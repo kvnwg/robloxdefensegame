@@ -844,7 +844,7 @@ function PlacementService:Fall(o)
 			task.delay(tLand, function()
 				if f.Dead then return end
 				notify(f.Owner, "Your " .. f.Item.Name .. " fell and broke! It is gone for good.", "error")
-				self:Remove(f, false)
+				self:DestroyAndDrop(f)
 			end)
 		elseif dmg > 0 then
 			f.Health -= dmg
@@ -853,6 +853,110 @@ function PlacementService:Fall(o)
 	end
 	if new.Owner then task.defer(function() self:SyncLimits(new.Owner) end) end
 	return new
+end
+
+-- Turrets mounted on a structure that is being destroyed (user request 2026-12-15: "if the structure that a turret is
+-- on dies, the turret just lands onto the next thing underneath it"). TakeMounted records them before the structure
+-- goes; DropTurret puts one back where it lands: the nearest free roof slot of the owner's structure under it, else the
+-- ground there or just beside (Fall.TurretSearch), else its owner's bag. It drops with the falling-stack animation
+-- (FallDrop / FallAt) and takes the same fall damage.
+function PlacementService:TakeMounted(obj)
+	local list = {}
+	if clearing then return list end
+	for _, c in pairs(obj.Children) do
+		if c.Category == "Turret" and not c.Dead then
+			table.insert(list, { Entry = keepEntry(c), Item = c.Item, Kills = c.Kills, Owner = c.Owner, CFrame = c.CFrame, Size = c.Size })
+		end
+	end
+	return list
+end
+
+function PlacementService:DropTurret(d)
+	if not runActive() or not d.Owner or not RunPlayerService:Get(d.Owner) then return end
+	local x, z = d.CFrame.X, d.CFrame.Z
+	local bottom = d.CFrame.Y - d.Size.Y / 2
+	local _, ry = d.CFrame:ToEulerAnglesYXZ()
+	local rot = math.deg(ry) % 360
+	-- the highest structure under it
+	local below, belowTop
+	for _, q in pairs(placed) do
+		if isSurface(q) and q.Category == "Structure" then
+			local l = q.CFrame:PointToObjectSpace(Vector3.new(x, q.CFrame.Y, z))
+			local t = topOf(q)
+			if math.abs(l.X) <= q.Size.X / 2 and math.abs(l.Z) <= q.Size.Z / 2 and t <= bottom + FALL_TOL
+				and (not belowTop or t > belowTop) then
+				below, belowTop = q, t
+			end
+		end
+	end
+	local result, host, slot
+	if below and below.Owner == d.Owner and below.Model.PrimaryPart then
+		local slots = {}
+		for _, a in ipairs(below.Model.PrimaryPart:GetChildren()) do
+			if a:IsA("Attachment") and string.match(a.Name, "^Slot_Roof_") then table.insert(slots, a) end
+		end
+		local function dist(a)
+			local p = a.WorldPosition
+			return (p.X - x) ^ 2 + (p.Z - z) ^ 2
+		end
+		table.sort(slots, function(a, b) return dist(a) < dist(b) end)
+		for _, a in ipairs(slots) do
+			local r = PlacementRules.SlotPlacement(d.Item, below.Model, a.Name)
+			if r then result, host, slot = r, below, a.Name break end
+		end
+	end
+	if not result then
+		local maxR, step = FALL.TurretSearch or 24, FALL.TurretSearchStep or 3
+		for r = 0, maxR, step do
+			local n = r == 0 and 1 or math.max(8, math.floor(2 * math.pi * r / step))
+			local off = math.random() * math.pi * 2
+			for i = 0, n - 1 do
+				local a = off + i / n * math.pi * 2
+				local px, pz = x + math.cos(a) * r, z + math.sin(a) * r
+				local res = PlacementRules.GroundPlacement(d.Item, px, pz, rot)
+				if res then result = res break end
+			end
+			if result then break end
+		end
+	end
+	if not result then
+		RunPlayerService:AddItem(d.Owner, d.Entry)
+		notify(d.Owner, "Your " .. d.Item.Name .. " had nowhere to land: it is back in your bag", "info")
+		self:SyncLimits(d.Owner)
+		return
+	end
+	local h = bottom - (result.CFrame.Y - result.Size.Y / 2)
+	local attrs = h > (FALL.MinDrop or 0.5) and { FallDrop = h, FallAt = workspace:GetServerTimeNow() } or nil
+	local c = spawnPlaced(d.Owner, d.Entry, d.Item, result, host, slot, attrs)
+	c.Kills = d.Kills or 0
+	c.Model:SetAttribute("Kills", c.Kills)
+	local bcf, bsize = c.Model:GetBoundingBox()
+	movePlayersOut(bcf, bsize, {})
+	self:SyncLimits(d.Owner)
+	-- the same fall damage as a falling stack; a turret it breaks goes when it lands
+	local dmg = h > 0 and c.MaxHealth * math.clamp(h * (FALL.DamagePerStud or 0.025), 0, FALL.MaxDamageFrac or 0.5) or 0
+	if dmg > 0 and c.Health - dmg <= 0 then
+		task.delay(math.sqrt(2 * h / (FALL.Gravity or 110)), function()
+			if c.Dead then return end
+			notify(c.Owner, "Your " .. c.Item.Name .. " fell and broke! It is gone for good.", "error")
+			self:Remove(c, false)
+		end)
+	elseif dmg > 0 then
+		c.Health -= dmg
+		c.Model:SetAttribute("Health", c.Health)
+	end
+	return c
+end
+
+-- the structure is gone: its turrets drop (deferred, because callers loop over the placed list)
+function PlacementService:DestroyAndDrop(obj)
+	local drops = self:TakeMounted(obj)
+	self:Remove(obj, false)
+	if #drops > 0 then
+		task.defer(function()
+			for _, d in ipairs(drops) do self:DropTurret(d) end
+		end)
+	end
 end
 
 -- o's support (or one of them) went: it keeps standing while anything else holds it up, else it falls.
@@ -1177,7 +1281,7 @@ function PlacementService:Damage(obj, amount: number)
 	obj.Health -= amount
 	if obj.Health <= 0 then
 		notify(obj.Owner, "Your " .. obj.Item.Name .. " was destroyed! It is gone for good.", "error")
-		self:Remove(obj, false)
+		self:DestroyAndDrop(obj) -- turrets mounted on it drop onto what is under them
 		return
 	end
 	obj.Model:SetAttribute("Health", obj.Health)

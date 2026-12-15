@@ -362,7 +362,12 @@ UI.Hotbar = {
 -- tier colour at the top of every card, the name and tier under it. One model is built per item and mutation and
 -- reused (Bag.KeepModels), and cards that didn't change are kept when the bag updates, so rolls don't redraw it.
 UI.Bag = {
-	Card = Vector2.new(150, 168), Gap = 8,                 -- px
+	Card = Vector2.new(150, 176), Gap = 8,                 -- px
+	-- the card's stat (user request 2026-12-15, "show the dps and rarity of the turret"): turrets DPS, structures
+	-- health, a big number in the bottom-left under a small caption; it shrinks (down to MinSize) only when a very
+	-- long number doesn't fit beside PLACE
+	Stat = { Size = 19, MinSize = 13, UnitSize = 10, UnitColor = Color3.fromHex("C9D1E2") },
+	TierSize = 12, RoleSize = 11,                          -- the rarity line under the name: tier (its colours) · role
 	Stage = 92,                                            -- px, height of the picture area
 	StageTop = 0.38, StageBottom = 0.8,                    -- tier colour darkened this much at the stage's top / bottom
 	StageGlow = 0.55,                                      -- soft light behind the model (0 = none)

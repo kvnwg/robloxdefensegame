@@ -291,6 +291,12 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   - **What it takes along:** mounted turrets are mounted again on the landed piece (to the bag if their slot no longer fits).
   - **Damage:** `DamagePerStud` of max health per stud, at most `MaxDamageFrac`, so only a damaged piece breaks ("fell and broke" toast).
   - **No trapping:** players where it lands are moved just outside its nearest free side (`PlayerPad`, `PushMargin`; out of the whole model's bounds), or onto its roof if every side is blocked. Players inside it drop with it.
+  - **Turrets on a destroyed structure** (user request 2026-12-15, "the turret just lands onto the next thing underneath it", review `docs/design-review/falling-stacks/`): when a structure is destroyed (enemies, tides, eruptions, lava, a fall that breaks it), the turrets mounted on it don't die with it.
+    - Each drops onto the nearest free roof slot of your structure under it.
+    - With no free slot, it lands on the ground there, or the nearest free spot within `Fall.TurretSearch` (24) studs.
+    - With no spot at all, it goes back to your bag.
+    - It falls with the same drop animation and the same fall damage as a falling stack, and players where it lands are moved out (`PlacementService:DestroyAndDrop/DropTurret`).
+    - Selling, picking up or moving a structure still returns its turrets to the bag.
   - **How:** `PlacementService:Fall/Settle`. The server rebuilds the piece where it lands with `FallDrop`/`FallAt`. `PlaceAssemblyController` drops a copy from the old height under `Fall.Gravity` with a thud, a dip (`Squash`, `SettleSeconds`), and for your own pieces a haptic thump and a small shake. `Remove` defers the settle of the pieces above to the end of the frame, because callers loop over the placed list.
   - **Checkpoints:** on restore, stacked pieces find their supports again and drop if none is left.
 - This replaces the old room-only `SnapRoom` and `Placement.RoomSnapDistance`; the `Snap` field in `Data.Structures` is unused.
@@ -378,7 +384,11 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - The turret hotbar hides while a menu is open (it rides on the roll bar, which slides away).
 - **Item pictures** (user request 2026-12-14, "the items when u click into building or turret should show an image of that item"; review `docs/design-review/bag-images/`):
   - **Stage:** every card in the two panels shows the item's 3D model on a stage in its tier colour (darker towards the bottom, soft light behind). Divine has a gold stage and Infinite a dark rainbow one (`Bag.StageTint`).
-  - **Card:** the mutation chip sits top-left and the trait chip bottom-left on the stage, with the Trait reroll button bottom-right. The name, "Tier · Role", the sell value and PLACE are under the stage. Cards are 150 × 168 px.
+  - **Card:** the mutation chip sits top-left and the trait chip bottom-left on the stage, with the Trait reroll button bottom-right; the sell value is a coin chip top-right. Cards are 150 × 176 px.
+  - **Under the stage** (user request 2026-12-15, "show the dps and rarity of the turret", review `docs/design-review/bag-stats/`):
+    - The name.
+    - The tier in its colours (`RarityText`), then "· Role" for turrets, "· Wall" / "Room" / ... for structures, or "· Lantern +N%".
+    - Bottom-left, beside PLACE: a small DPS caption (structures: HEALTH) over a big number. The number counts the item's mutation and trait (`ItemStats.Compute`) and shrinks only if a very long one doesn't fit (`Bag.Stat`).
   - **Framing:** each model is fitted by its outline as the camera sees it (`Fit`, `DepthMargin`).
   - **Reuse:** one model per item and mutation is built and cloned (`KeepModels`). Unchanged cards are kept when the bag updates, so Auto Roll only adds the new card.
   - **Tuning:** `Data.UI.Bag`.
@@ -1360,6 +1370,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 7. Test > Device > iPhone: "TURRETS" and "STRUCTURES" are readable on the bar; the panel fits the screen.
 8. Every card shows a 3D picture of its item on a stage in its tier colour (gold for Divine, a dark rainbow for Infinite), with the mutation top-left and the trait bottom-left. Big turrets fill their stage like small ones.
 9. Leave the TURRETS panel open while Auto Roll runs: new items pop in as new cards, and the other cards and pictures stay put (no flicker).
+10. Every turret card shows its tier in the tier's colours (Infinite cycles the rainbow) with its role ("Infinite · Sniper"), and a big DPS number with a small "DPS" over it, bottom-left beside PLACE. Rarer turrets have bigger numbers (Common in the tens, Infinite in the trillions: "1.6T"). Structure cards say "HEALTH" and name the kind ("Rare · Platform", "Uncommon · Room"). The sell value is a coin chip in the stage's top-right corner.
 
 ### Loading screen and PLAY menu (2026-12-14)
 1. Press Play. The loading screen shows a sunny grassy hill with clouds, a big gold "ROLL A / DEFENSE" logo with a die tumbling onto a six, a red "ROLL · BUILD · DEFEND" ribbon and three turrets turning on the hill. The gold striped bar fills, tips change every few seconds, then the logo punches and everything fades into the lobby with a whoosh.
@@ -1414,6 +1425,9 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 6. Place a Stilt Platform on a shack and mount a turret on the platform's roof. Sell the shack: the platform drops with the turret still on it, and the TURRETS / STRUCTURES counts on EQUIP BEST don't change.
 7. Let enemies hit a shack stacked on another until it is under 20% health, then sell the bottom one: it falls 8 studs and breaks, with "Your Timber Shack fell and broke! It is gone for good."
 8. Test > Device > iPhone: the drop and the landing read clearly from the normal camera.
+9. Place a Timber Shack, a Stilt Platform on top of it and a turret on the platform's roof (build mode, roof pad). DEBUG > **Break structure** destroys your structure nearest to you; to pick one, run `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("BreakStructure", "StiltPlatform")`. The platform is destroyed ("gone for good"), and the turret drops onto the shack's roof with a thud and a little damage. It is still placed and still fires.
+10. Break the shack too: the turret drops to the ground where it stood. EQUIP BEST still reads "Turrets 1/3". Break a lone platform with a turret on it while standing under it: the turret lands next to you, not inside you.
+11. Sell a structure with a turret on it: the turret goes back to your bag, as before.
 
 ### New structures, lantern shapes, tag declutter (2026-12-15)
 1. Press Play, PLAY SOLO. Open ODDS: the list has 151 items, including Aurora Deck, Sunfall Beacon, Prismatic Rampart, Nova Lantern, Nebula Dais and Paradox Barrier. In a Swamp run it also has the Bogfire Lantern.

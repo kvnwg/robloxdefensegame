@@ -7,7 +7,7 @@ ReplicatedStorage/Shared/Data/DailyRewards.lua 2340 4231983773
 ReplicatedStorage/Shared/Data/Dice.lua 3895 2864019904
 ReplicatedStorage/Shared/Data/Enemies.lua 23968 2810647095
 ReplicatedStorage/Shared/Data/Fx.lua 22047 2319743519
-ReplicatedStorage/Shared/Data/GameConfig.lua 17483 195411316
+ReplicatedStorage/Shared/Data/GameConfig.lua 17754 740628492
 ReplicatedStorage/Shared/Data/Haptics.lua 3441 1078853805
 ReplicatedStorage/Shared/Data/Icons.lua 3865 2596292611
 ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
@@ -27,7 +27,7 @@ ReplicatedStorage/Shared/Data/Traits.lua 3192 1802473996
 ReplicatedStorage/Shared/Data/TurretDesigns.lua 4372 3269756393
 ReplicatedStorage/Shared/Data/TurretRoles.lua 3483 1768628281
 ReplicatedStorage/Shared/Data/Turrets.lua 26911 2170966586
-ReplicatedStorage/Shared/Data/UI.lua 29116 4253266143
+ReplicatedStorage/Shared/Data/UI.lua 29590 2367505896
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 12694 31918366
 ReplicatedStorage/Shared/Data/Worlds.lua 34617 3483967319
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 4000 366753146
@@ -70,13 +70,13 @@ ServerScriptService/Services/MetaService.lua 7471 3840642601
 ServerScriptService/Services/MonetizationService.lua 5731 3256862555
 ServerScriptService/Services/MovementService.lua 1436 1830286144
 ServerScriptService/Services/PartyService.lua 12704 1663921756
-ServerScriptService/Services/PlacementService.lua 56487 2382309755
+ServerScriptService/Services/PlacementService.lua 60751 1644527210
 ServerScriptService/Services/ProfileTemplate.lua 3199 1386279989
 ServerScriptService/Services/ProgressService.lua 22194 567610549
 ServerScriptService/Services/ProgressionService.lua 16359 3859952270
 ServerScriptService/Services/RateLimit.lua 443 2449184274
 ServerScriptService/Services/RollService.lua 14457 3457939643
-ServerScriptService/Services/RunManager.lua 19964 4131701352
+ServerScriptService/Services/RunManager.lua 20734 304201328
 ServerScriptService/Services/RunPlayerService.lua 8535 1900239024
 ServerScriptService/Services/RunUpgradeService.lua 4905 642149651
 ServerScriptService/Services/ShelterService.lua 1828 168716478
@@ -191,7 +191,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/ClearCeremonyController.lua 13009
 StarterPlayer/StarterPlayerScripts/Controllers/CoinFlyController.lua 6622 484320193
 StarterPlayer/StarterPlayerScripts/Controllers/DailyPanel.lua 21048 2689952709
 StarterPlayer/StarterPlayerScripts/Controllers/DamageNumbersController.lua 4343 3074506632
-StarterPlayer/StarterPlayerScripts/Controllers/DebugController.lua 1470 3701659566
+StarterPlayer/StarterPlayerScripts/Controllers/DebugController.lua 1516 4166051479
 StarterPlayer/StarterPlayerScripts/Controllers/DicePanel.lua 3959 3105938625
 StarterPlayer/StarterPlayerScripts/Controllers/EnemyAnimController.lua 17127 3302832601
 StarterPlayer/StarterPlayerScripts/Controllers/EnemyHealthBarController.lua 3106 757455689
@@ -203,7 +203,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 41170 214587372
 StarterPlayer/StarterPlayerScripts/Controllers/HapticController.lua 1961 1140034295
 StarterPlayer/StarterPlayerScripts/Controllers/HitStopController.lua 12216 2656119207
 StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 35381 3435456310
-StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 24474 2920727787
+StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 28176 306204439
 StarterPlayer/StarterPlayerScripts/Controllers/LeaderboardController.lua 5383 2333453253
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyCard.lua 7238 2320966768
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyController.lua 2693 1217031838

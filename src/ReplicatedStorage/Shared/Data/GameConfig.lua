@@ -193,6 +193,9 @@ return {
 			PushMargin = 2.5,       -- ...to this far outside its nearest free side (onto its roof if every side is blocked)
 			Squash = 0.12,          -- client: the landing dip (fraction of the drop, at most 0.6 studs)
 			SettleSeconds = 0.3,    -- client: dip and spring back after the landing
+			-- turrets mounted on a structure that is destroyed drop onto what is under them (user request 2026-12-15):
+			-- a free roof slot of your structure below, else the ground there or this close beside it (rings), else the bag
+			TurretSearch = 24, TurretSearchStep = 3,
 		},
 		Connect = {
 			Kinds = { Wall = true, Barricade = true, Room = true, Platform = true, Lantern = true },
