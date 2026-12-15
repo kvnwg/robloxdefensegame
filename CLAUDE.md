@@ -359,6 +359,12 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - The icon pack has no turret or structure picture, so both buttons and both headers show a live 3D model of a real item (`UIKit.modelIcon`: Pebble Shooter and Stone Keep, picked for contrast on their colours; `RollPresentation.Bar` TurretsModel / StructuresModel / ModelIcon). The model sways slowly and spins once on a press. The buttons are 80 px wide (`Bar.ButtonWidth`) so "STRUCTURES" reads on phones.
 - The B key / gamepad DPad up still open the quick build tray. EQUIP BEST reads "Turrets 0/3 · Structures 0/3".
 - The turret hotbar hides while a menu is open (it rides on the roll bar, which slides away).
+- **Item pictures** (user request 2026-12-14, "the items when u click into building or turret should show an image of that item"; review `docs/design-review/bag-images/`):
+  - **Stage:** every card in the two panels shows the item's 3D model on a stage in its tier colour (darker towards the bottom, soft light behind). Divine has a gold stage and Infinite a dark rainbow one (`Bag.StageTint`).
+  - **Card:** the mutation chip sits top-left and the trait chip bottom-left on the stage, with the Trait reroll button bottom-right. The name, "Tier · Role", the sell value and PLACE are under the stage. Cards are 150 × 168 px.
+  - **Framing:** each model is fitted by its outline as the camera sees it (`Fit`, `DepthMargin`).
+  - **Reuse:** one model per item and mutation is built and cloned (`KeepModels`). Unchanged cards are kept when the bag updates, so Auto Roll only adds the new card.
+  - **Tuning:** `Data.UI.Bag`.
 
 ## Map rules (all worlds)
 
@@ -1131,6 +1137,8 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 5. Press EQUIP BEST, then open either panel: the turret hotbar disappears with the roll bar and comes back when the panel closes.
 6. Press B: the quick build tray still opens.
 7. Test > Device > iPhone: "TURRETS" and "STRUCTURES" are readable on the bar; the panel fits the screen.
+8. Every card shows a 3D picture of its item on a stage in its tier colour (gold for Divine, a dark rainbow for Infinite), with the mutation top-left and the trait bottom-left. Big turrets fill their stage like small ones.
+9. Leave the TURRETS panel open while Auto Roll runs: new items pop in as new cards, and the other cards and pictures stay put (no flicker).
 
 ### Loading screen and PLAY menu (2026-12-14)
 1. Press Play. The loading screen shows a sunny grassy hill with clouds, a big gold "ROLL A / DEFENSE" logo with a die tumbling onto a six, a red "ROLL · BUILD · DEFEND" ribbon and three turrets turning on the hill. The gold striped bar fills, tips change every few seconds, then the logo punches and everything fades into the lobby with a whoosh.
