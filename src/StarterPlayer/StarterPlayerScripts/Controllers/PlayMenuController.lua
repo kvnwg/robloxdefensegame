@@ -16,6 +16,8 @@ local PanelKit = require(script.Parent.PanelKit)
 local ProfileController = require(script.Parent.ProfileController)
 local Worlds = require(ReplicatedStorage.Shared.Data.Worlds)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
+local LobbyData = require(ReplicatedStorage.Shared.Data.Lobby)
+local LobbyPortals = require(script.Parent.LobbyPortals)
 
 local T = UIKit.T
 local C = T.Color
@@ -26,6 +28,16 @@ local openFn
 
 function PlayMenuController.Open(worldId)
 	if openFn then openFn(worldId) end
+end
+
+-- sounds and vibration (required lazily: both are optional)
+local function sfx(name, opts)
+	local ok, A = pcall(require, script.Parent.AudioController)
+	if ok and type(A) == "table" and A.Play then A.Play(name, opts) end
+end
+local function buzz(name)
+	local ok, H = pcall(require, script.Parent.HapticController)
+	if ok and type(H) == "table" and H.Play then H.Play(name) end
 end
 
 local function worldColor(w)
@@ -39,6 +51,7 @@ function PlayMenuController:Start()
 	local partiesFolder = ReplicatedStorage:WaitForChild("Parties", 30)
 	local gui = UIKit.gui("PartyUI")
 	gui.ResetOnSpawn = false
+	gui.DisplayOrder = math.max(gui.DisplayOrder, CFG.DisplayOrder or 24) -- above the left rail, like the other menus
 
 	local selectedWorld -- world id
 	local tab = "Solo"
@@ -70,24 +83,41 @@ function PlayMenuController:Start()
 	end
 
 	---------------------------------------------------------------- PLAY button (bottom centre)
+	-- revamp 2026-12-14 (docs/design-review/play-ui): a glossy green block that breathes, a fire-sword icon breaking
+	-- out of its left end, a white label stroked in the button's dark shade and a shine sweep; teal "PARTY n/m" in a party.
 	local B = CFG.Button
 	local holder = UIKit.new("Frame", {
 		Name = "PlayButtonHolder", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -B.Bottom),
 		Size = UDim2.fromOffset(B.Width, B.Height), BackgroundTransparency = 1, Visible = false,
 	}, gui)
 	local hScale = UIKit.new("UIScale", {}, holder)
-	local playBtn = UIKit.button(holder, {
-		Name = "PlayButton", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Gold, Text = "",
+	local breathe = UIKit.new("Frame", { Name = "Breathe", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, holder)
+	local breatheScale = UIKit.new("UIScale", { Name = "BreatheScale" }, breathe)
+	local playBtn = UIKit.button(breathe, {
+		Name = "PlayButton", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Green, Text = "",
 	})
 	playBtn:FindFirstChildOfClass("UIStroke").Thickness = 3
-	local playText = UIKit.label(playBtn, {
-		Text = "PLAY", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3),
-		Size = UDim2.new(1, -24, 0, B.Height * 0.5), Max = 40, TextColor3 = C.Ink, NoStroke = true, ZIndex = 3,
+	local playIcon = UIKit.glossIcon(breathe, "Play", {
+		Name = "PlayIcon", Position = UDim2.new(0, B.Height * 0.4, 0.5, -B.Height * 0.14),
+		Size = UDim2.fromOffset(B.Height * 1.08, B.Height * 1.08), ZIndex = 6,
 	})
+	local playText = UIKit.label(playBtn, {
+		Text = "PLAY", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, B.Height * 0.36, 0.5, -3),
+		Size = UDim2.new(1, -B.Height * 1.2, 0, B.Height * 0.56), Max = 46, ZIndex = 3,
+	})
+	local playInk = playText:FindFirstChild("TextStroke")
+	local function inkPlay()
+		if playInk then
+			playInk.Thickness = 3
+			playInk.Color = playBtn.BackgroundColor3:Lerp(Color3.new(0, 0, 0), 0.62)
+		end
+	end
+	playBtn:GetPropertyChangedSignal("BackgroundColor3"):Connect(inkPlay)
+	inkPlay()
 	-- shine sweep
 	local shine = UIKit.new("Frame", {
 		Name = "Shine", Size = UDim2.new(0.35, 0, 1, 0), Position = UDim2.fromScale(-0.4, 0), BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.7, BorderSizePixel = 0, Rotation = 0, ZIndex = 2,
+		BackgroundTransparency = 0.6, BorderSizePixel = 0, Rotation = 0, ZIndex = 2,
 	}, playBtn)
 	UIKit.new("UIGradient", {
 		Transparency = NumberSequence.new({
@@ -104,23 +134,32 @@ function PlayMenuController:Start()
 			end
 		end
 	end)
+	-- it breathes and the sword rocks while it waits
+	RunService.RenderStepped:Connect(function()
+		if not holder.Visible then return end
+		local t = os.clock()
+		breatheScale.Scale = 1 + (B.Breathe or 0.025) * math.sin(t * 2.4)
+		playIcon.Rotation = (B.Rock or 8) * math.sin(t * 1.7)
+	end)
+	playBtn.MouseButton1Down:Connect(function() buzz("UIClick") end)
 
 	---------------------------------------------------------------- PLAY menu panel
-	local frame, header, body = PanelKit.make(gui, "PLAY", "Lobby")
+	local frame, header, body = PanelKit.make(gui, "PLAY", "Play")
 	frame.Name = "PlayMenu"
-	frame:FindFirstChildOfClass("UISizeConstraint").MaxSize = Vector2.new(640, 500)
+	frame.Size = UDim2.fromScale(0.94, 0.92)
+	frame:FindFirstChildOfClass("UISizeConstraint").MaxSize = Vector2.new(CFG.MaxWidth or 720, CFG.MaxHeight or 540)
 	header.Text = "Pick a world, then play alone or team up with others"
 	PanelKit.list(body)
 
 	-- tabs
-	local tabRow = UIKit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, T.Touch), LayoutOrder = 1 }, body)
+	local tabRow = UIKit.new("Frame", { Name = "Tabs", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, T.Touch), LayoutOrder = 1 }, body)
 	UIKit.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, T.Space.S), SortOrder = Enum.SortOrder.LayoutOrder }, tabRow)
-	local tabSolo = UIKit.button(tabRow, { Size = UDim2.new(0.5, -4, 1, 0), Text = "SOLO", Max = 20, LayoutOrder = 1 })
-	local tabCoop = UIKit.button(tabRow, { Size = UDim2.new(0.5, -4, 1, 0), Text = "WITH OTHERS", Max = 20, LayoutOrder = 2 })
+	local tabSolo = UIKit.button(tabRow, { Name = "TabSolo", Size = UDim2.new(0.5, -4, 1, 0), Text = "SOLO", Max = 20, LayoutOrder = 1 })
+	local tabCoop = UIKit.button(tabRow, { Name = "TabCoop", Size = UDim2.new(0.5, -4, 1, 0), Text = "WITH OTHERS", Max = 20, LayoutOrder = 2 })
 
 	-- party title row (in a party)
 	local partyTitle = UIKit.label(body, {
-		Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 1, Text = "YOUR PARTY", Max = 24, NoStroke = true, TextColor3 = C.Text,
+		Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 1, Text = "YOUR PARTY", Max = 24, TextColor3 = C.Text,
 		TextXAlignment = Enum.TextXAlignment.Left, Visible = false,
 	})
 
@@ -133,71 +172,218 @@ function PlayMenuController:Start()
 			BackgroundColor3 = C.Raised, BorderSizePixel = 0, Size = UDim2.new(0.25, -6, 1, 0), LayoutOrder = i,
 		}, slotRow)
 		UIKit.corner(s, T.Radius.M)
-		local st = UIKit.stroke(s, T.Stroke.Row, C.Line)
+		local st = UIKit.new("UIStroke", { Thickness = 2, Color = C.Ink, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, s)
+		UIKit.checker(s, { Cell = 10, Color = Color3.new(1, 1, 1), Transparency = 0.94, Radius = T.Radius.M })
 		local face = UIKit.new("ImageLabel", {
 			BackgroundColor3 = C.Well, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6),
-			Size = UDim2.fromOffset(42, 42), Image = "",
+			Size = UDim2.fromOffset(42, 42), Image = "", ZIndex = 2,
 		}, s)
 		UIKit.corner(face, 21)
+		UIKit.new("UIStroke", { Thickness = 2, Color = C.Ink }, face)
 		local crown = UIKit.icon(s, "Crown", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 20, 0, 12), Size = UDim2.fromOffset(22, 22), ZIndex = 3,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 22, 0, 10), Size = UDim2.fromOffset(26, 26), ZIndex = 3, Rotation = 18,
 		})
 		local name = UIKit.label(s, {
 			AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -10, 0, 20), Max = 15,
-			NoStroke = true, TextColor3 = C.Text,
+			TextColor3 = C.Text, ZIndex = 2,
 		})
 		slots[i] = { Frame = s, Stroke = st, Face = face, Crown = crown, Name = name }
 	end
 
-	-- world grid
-	local gridHolder = UIKit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 2 * CFG.TileHeight + T.Space.S), LayoutOrder = 3 }, body)
-	UIKit.new("UIGridLayout", {
-		CellSize = UDim2.new(0.25, -6, 0, CFG.TileHeight), CellPadding = UDim2.fromOffset(T.Space.S, T.Space.S),
-		SortOrder = Enum.SortOrder.LayoutOrder,
+	-- world cards: each shows its lobby portal's art (LobbyPortals.DrawArt) cropped to a band around the horizon,
+	-- a number badge in the world's colour, the name and a status line; locked worlds are greyed with a lock chest
+	local CARD = CFG.Card or {}
+	local ART, HY = LobbyPortals.ArtSize or Vector2.new(320, 480), LobbyPortals.ArtHorizon or 300
+	-- a 4 x 2 grid; on short (phone) screens one row you swipe sideways (compact mode, see fitGrid)
+	local GPAD = 4 -- room for the picked card's gold outline and the hover lift
+	local gridHolder = UIKit.new("ScrollingFrame", {
+		Name = "Worlds", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 2 * CFG.TileHeight + T.Space.S + GPAD * 2),
+		LayoutOrder = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollingDirection = Enum.ScrollingDirection.X,
+		ScrollBarThickness = 0, ScrollBarImageColor3 = C.Line, ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+	}, body)
+	UIKit.new("UIPadding", {
+		PaddingLeft = UDim.new(0, GPAD), PaddingRight = UDim.new(0, GPAD), PaddingTop = UDim.new(0, GPAD), PaddingBottom = UDim.new(0, GPAD),
 	}, gridHolder)
+	local gridLayout = UIKit.new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(150, CFG.TileHeight), CellPadding = UDim2.fromOffset(T.Space.S, T.Space.S),
+		SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 4,
+	}, gridHolder)
+	local NK = NumberSequenceKeypoint.new
+	local function checkBadge(parent, size, z)
+		local badge = UIKit.new("Frame", {
+			Name = "Check", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundColor3 = C.Gold,
+			BorderSizePixel = 0, ZIndex = z, Visible = false,
+		}, parent)
+		UIKit.corner(badge, size)
+		UIKit.new("UIStroke", { Thickness = 2.5, Color = C.Ink }, badge)
+		UIKit.lip(badge, 0.22)
+		-- a check from two rounded bars meeting at the vertex (badge coordinates 0..1, the badge is square)
+		local thick = math.max(3, math.floor(size * 0.17))
+		local function arm(ax, ay, bx, by)
+			local dx, dy = (bx - ax) * size, (by - ay) * size
+			local f = UIKit.new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale((ax + bx) / 2, (ay + by) / 2),
+				Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy) + thick, thick), Rotation = math.deg(math.atan2(dy, dx)),
+				BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = z + 1,
+			}, badge)
+			UIKit.corner(f, thick)
+		end
+		arm(0.27, 0.52, 0.43, 0.68)
+		arm(0.43, 0.68, 0.74, 0.34)
+		local sc = UIKit.new("UIScale", {}, badge)
+		return badge, sc
+	end
 	local tiles = {}
 	for i, w in ipairs(Worlds.List) do
+		local wc = worldColor(w)
 		local b = UIKit.new("TextButton", {
-			Name = w.Id, BackgroundColor3 = C.Raised, BorderSizePixel = 0, AutoButtonColor = false, Text = "", LayoutOrder = i,
+			Name = w.Id, BackgroundColor3 = C.Ink, BorderSizePixel = 0, AutoButtonColor = false, Text = "", LayoutOrder = i, ZIndex = 2,
 		}, gridHolder)
+		UIKit.new("UIScale", { Name = "PressScale" }, b) -- first UIScale, so pressFx keeps working next to listIn's
 		UIKit.corner(b, T.Radius.M)
-		local st = UIKit.stroke(b, T.Stroke.Row, C.Line)
-		local strip = UIKit.new("Frame", {
-			BackgroundColor3 = worldColor(w), BorderSizePixel = 0, Size = UDim2.new(0, 6, 1, -12), Position = UDim2.fromOffset(6, 6),
+		local st = UIKit.new("UIStroke", {
+			Thickness = 3, Color = C.Ink, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = Enum.LineJoinMode.Round,
 		}, b)
-		UIKit.corner(strip, 3)
-		local num = UIKit.label(b, {
-			Text = tostring(w.Order), Position = UDim2.fromOffset(18, 6), Size = UDim2.new(0, 30, 1, -12), Max = 34,
-			TextColor3 = worldColor(w), NoStroke = true,
+		local pic = UIKit.new("CanvasGroup", {
+			Name = "Picture", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 2,
+		}, b)
+		UIKit.corner(pic, T.Radius.M)
+		local canvas = UIKit.new("Frame", { Name = "Canvas", BackgroundTransparency = 1, Size = UDim2.fromOffset(ART.X, ART.Y), ZIndex = 1 }, pic)
+		local canvasScale = UIKit.new("UIScale", {}, canvas)
+		local okArt, ring = pcall(LobbyPortals.DrawArt, canvas, w, LobbyData.Portals[w.Id] or {})
+		if okArt and typeof(ring) == "Instance" then ring.Visible = false end
+		local shade = UIKit.new("Frame", {
+			Name = "Shade", BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 3,
+		}, pic)
+		UIKit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NK(0, 0.86), NK(0.25, 1), NK(0.55, 0.9), NK(1, 0.15) }) }, shade)
+		local function fitArt()
+			local sz = b.AbsoluteSize
+			if sz.X < 2 then return end
+			local s = sz.X / ART.X
+			canvasScale.Scale = s
+			canvas.Position = UDim2.fromOffset(0, math.floor(sz.Y * (CARD.HorizonAt or 0.6) - HY * s))
+		end
+		b:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitArt)
+		fitArt()
+		-- number badge in the world's colour
+		local badge = UIKit.new("Frame", {
+			Name = "Number", Position = UDim2.fromOffset(7, 7), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = wc, BorderSizePixel = 0, ZIndex = 5,
+		}, b)
+		UIKit.corner(badge, 15)
+		UIKit.new("UIStroke", { Thickness = 2.5, Color = C.Ink }, badge)
+		UIKit.lip(badge, 0.2)
+		local num = UIKit.label(badge, {
+			Text = tostring(w.Order), Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, -1), Max = 20, ZIndex = 6,
 		})
 		local nm = UIKit.label(b, {
-			Text = string.upper(w.Name), Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -58, 0, 20), Max = 15,
-			TextXAlignment = Enum.TextXAlignment.Left, NoStroke = true, TextColor3 = C.Text,
+			Text = string.upper(w.Name), Position = UDim2.new(0, 10, 1, -44), Size = UDim2.new(1, -20, 0, 22), Max = 19,
+			TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text, ZIndex = 5,
 		})
 		local sub = UIKit.label(b, {
-			Text = "", Position = UDim2.new(0, 52, 1, -27), Size = UDim2.new(1, -58, 0, 16), Max = 13, Body = true,
-			TextXAlignment = Enum.TextXAlignment.Left, NoStroke = true, TextColor3 = C.TextDim,
+			Text = "", Position = UDim2.new(0, 10, 1, -22), Size = UDim2.new(1, -20, 0, 16), Max = 14, Body = true,
+			TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.TextDim, ZIndex = 5,
 		})
-		local lock = UIKit.icon(b, "Lock", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 33, 0.5, 0), Size = UDim2.fromOffset(26, 26), ZIndex = 3,
+		local lock = UIKit.glossIcon(b, "Lock", {
+			Name = "Lock", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -20, 0, 20), Size = UDim2.fromOffset(34, 34),
+			ZIndex = 6, Sparkles = false,
 		})
+		lock.Rotation = 10
+		local check, checkScale = checkBadge(b, 28, 7)
+		check.Position = UDim2.new(1, -18, 0, 18)
 		UIKit.pressFx(b)
-		tiles[i] = { Button = b, Stroke = st, Num = num, Name = nm, Sub = sub, Lock = lock, World = w, Strip = strip }
+		tiles[i] = {
+			Button = b, Stroke = st, Pic = pic, Badge = badge, Num = num, Name = nm, Sub = sub, Lock = lock, World = w,
+			Check = check, CheckScale = checkScale, Picked = false, Ok = false,
+		}
+	end
+	-- card height follows the space left by the rows that are showing (tabs, party slots, the section under the
+	-- cards): big on desktops, shorter on phones and in the party views, so the buttons below stay on screen
+	-- compact mode (short screens, phones in landscape): no subtitle, slimmer tabs and buttons, and the cards as one
+	-- row you swipe sideways, so the cards stay big and PLAY SOLO stays on screen
+	local bodyPos, bodySize = body.Position, body.Size
+	local compact
+	local soloSec -- built below
+	local function setCompact(on)
+		if compact == on then return end
+		compact = on
+		local lift = header.Size.Y.Offset + T.Space.S
+		header.Visible = not on
+		body.Position = on and (bodyPos - UDim2.fromOffset(0, lift)) or bodyPos
+		body.Size = on and (bodySize + UDim2.fromOffset(0, lift)) or bodySize
+		frame.Size = on and UDim2.fromScale(0.97, 0.98) or UDim2.fromScale(0.94, 0.92)
+		tabRow.Size = UDim2.new(1, 0, 0, on and (CFG.CompactTabHeight or 36) or T.Touch)
+		soloSec.Size = UDim2.new(1, 0, 0, on and (CFG.CompactSoloRowHeight or 50) or (CFG.SoloRowHeight or 56))
+		-- one row: fill top to bottom one card per column (a horizontal fill would wrap at the visible width)
+		gridLayout.FillDirection = on and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+		gridLayout.FillDirectionMaxCells = on and 1 or 4
+		gridHolder.ScrollBarThickness = on and 4 or 0
+	end
+	local lastFit
+	local function fitGrid()
+		setCompact(frame.AbsoluteSize.Y > 0 and frame.AbsoluteSize.Y < (CFG.CompactBelow or 420) or workspace.CurrentCamera.ViewportSize.Y < (CFG.CompactViewport or 460))
+		local h = body.AbsoluteSize.Y
+		if h < 10 then return end
+		local used, n = 0, 0
+		for _, ch in ipairs(body:GetChildren()) do
+			if ch:IsA("GuiObject") and ch.Visible and ch ~= gridHolder then
+				used += ch.Size.Y.Offset
+				n += 1
+			end
+		end
+		local free = h - used - n * T.Space.S - 8 - GPAD * 2
+		local w = gridHolder.AbsoluteSize.X - GPAD * 2
+		local cardW, cardH, gridH
+		if compact then
+			free -= 6 -- scroll bar
+			cardH = math.floor(math.clamp(free, CARD.MinHeight or 64, CARD.CompactMaxHeight or 130))
+			cardW = math.floor(cardH * (CARD.CompactAspect or 1.25))
+			gridH = cardH + GPAD * 2 + 6
+		else
+			cardW = math.floor((w - 3 * T.Space.S) / 4)
+			cardH = math.floor(math.clamp(math.min(free / 2 - T.Space.S / 2, cardW / (CARD.MinAspect or 1.45)), CARD.MinHeight or 64, CARD.MaxHeight or 112))
+			gridH = 2 * cardH + T.Space.S + GPAD * 2
+		end
+		local key = cardW .. "x" .. cardH .. "x" .. gridH
+		if key == lastFit then return end
+		lastFit = key
+		gridLayout.CellSize = UDim2.fromOffset(cardW, cardH)
+		gridHolder.Size = UDim2.new(1, 0, 0, gridH)
 	end
 
-	-- SOLO section
-	local soloSec = UIKit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 140), LayoutOrder = 4 }, body)
-	local soloInfo = UIKit.label(soloSec, {
-		Size = UDim2.new(1, 0, 0, 26), Max = 20, NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text, RichText = true,
-	})
-	local freshBtn = UIKit.button(soloSec, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(0.5, -4, 0, T.Touch), Text = "FRESH START", Max = 16 })
-	local contBtn = UIKit.button(soloSec, { Position = UDim2.new(0.5, 4, 0, 34), Size = UDim2.new(0.5, -4, 0, T.Touch), Text = "CONTINUE", Max = 16 })
+	-- SOLO section: a NEW RUN / CONTINUE switch and a big green PLAY SOLO naming the picked world
+	soloSec = UIKit.new("Frame", { Name = "Solo", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, CFG.SoloRowHeight or 56), LayoutOrder = 4 }, body)
+	local switch = UIKit.new("Frame", {
+		Name = "RunSwitch", BackgroundColor3 = C.Well, BorderSizePixel = 0, Size = UDim2.new(0.44, -4, 1, 0),
+	}, soloSec)
+	UIKit.corner(switch, T.Radius.M + 2)
+	UIKit.new("UIStroke", { Thickness = 2.5, Color = C.Ink }, switch)
+	local freshBtn = UIKit.button(switch, { Position = UDim2.fromOffset(5, 5), Size = UDim2.new(0.5, -7, 1, -10), Text = "NEW RUN", Max = 17 })
+	local contBtn = UIKit.button(switch, { Position = UDim2.new(0.5, 2, 0, 5), Size = UDim2.new(0.5, -7, 1, -10), Text = "CONTINUE", Max = 17 })
 	local soloPlay = UIKit.button(soloSec, {
-		Position = UDim2.fromOffset(0, 86), Size = UDim2.new(1, 0, 0, 54), Text = "PLAY SOLO", Max = 26, BackgroundColor3 = C.Gold,
+		Name = "PlaySolo", Position = UDim2.new(0.44, 4, 0, 0), Size = UDim2.new(0.56, -4, 1, 0), Text = "", BackgroundColor3 = C.Green,
 	})
+	soloPlay:FindFirstChildOfClass("UIStroke").Thickness = 3
+	UIKit.glossIcon(soloSec, "Play", {
+		Name = "PlaySoloIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.44, 34, 0.5, -6), Size = UDim2.fromOffset(66, 66), ZIndex = 6,
+	})
+	local soloMain = UIKit.label(soloPlay, {
+		Text = "PLAY SOLO", Position = UDim2.new(0, 70, 0, 4), Size = UDim2.new(1, -82, 0.58, -4), Max = 30, ZIndex = 3,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local soloWorld = UIKit.label(soloPlay, {
+		Text = "", Position = UDim2.new(0, 70, 0.58, -2), Size = UDim2.new(1, -82, 0.36, 0), Max = 15, Body = true, ZIndex = 3,
+		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(226, 255, 226),
+	})
+	for _, l in ipairs({ soloMain, soloWorld }) do
+		local s = l:FindFirstChild("TextStroke")
+		if s then s.Color = C.Green:Lerp(Color3.new(0, 0, 0), 0.62); s.Thickness = l == soloMain and 2.5 or 1.5 end
+	end
+	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitGrid)
+	gridHolder:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitGrid)
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitGrid)
 
 	-- WITH OTHERS section
-	local coopSec = UIKit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 170), LayoutOrder = 4, Visible = false }, body)
+	local coopSec = UIKit.new("Frame", { Name = "Coop", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 130), LayoutOrder = 4, Visible = false }, body)
 	UIKit.label(coopSec, {
 		Text = "OPEN PARTIES", Size = UDim2.new(0.58, -8, 0, 20), Max = 15, NoStroke = true, TextColor3 = C.TextDim,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -231,15 +417,13 @@ function PlayMenuController:Start()
 	end
 	local _, createSizeBtns = sizeRow(right, 26, function(n) createSize = n; PlayMenuController._refresh() end)
 	local createBtn = UIKit.button(right, {
-		Position = UDim2.new(0, 0, 1, -54), Size = UDim2.new(1, 0, 0, 54), Text = "CREATE PARTY", Max = 22, BackgroundColor3 = C.Teal, Icon = "Crown",
+		Name = "CreateParty", Position = UDim2.new(0, 0, 1, -52), Size = UDim2.new(1, 0, 0, 52), Text = "CREATE PARTY", Max = 22, BackgroundColor3 = C.Teal, Icon = "Crown",
 	})
-	local createNote = UIKit.label(right, {
-		Position = UDim2.fromOffset(0, 78), Size = UDim2.new(1, 0, 0, 30), Max = 13, Body = true, NoStroke = true, TextColor3 = C.TextFaint,
-		TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true,
-	})
+	-- what a party means now sits in the window's subtitle (it no longer fits under the size buttons)
+	local createNote = UIKit.label(right, { Visible = false })
 
 	-- PARTY section (in a party)
-	local partySec = UIKit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 112), LayoutOrder = 4, Visible = false }, body)
+	local partySec = UIKit.new("Frame", { Name = "Party", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 112), LayoutOrder = 4, Visible = false }, body)
 	local partySizeRow, partySizeBtns = sizeRow(partySec, 0, function(n) request:FireServer("SetSize", n) end)
 	partySizeRow.Size = UDim2.new(0.5, -4, 0, T.Touch)
 	local inviteBtn = UIKit.button(partySec, { Position = UDim2.new(0.5, 4, 0, 0), Size = UDim2.new(0.25, -6, 0, T.Touch), Text = "INVITE", Max = 16, BackgroundColor3 = C.Blue })
@@ -301,7 +485,7 @@ function PlayMenuController:Start()
 			playBtn.BackgroundColor3 = C.Teal
 		else
 			playText.Text = "PLAY"
-			playBtn.BackgroundColor3 = C.Gold
+			playBtn.BackgroundColor3 = C.Green
 		end
 		if not frame.Visible then return end
 
@@ -323,33 +507,45 @@ function PlayMenuController:Start()
 		partySec.Visible = party ~= nil
 		PanelKit.tabStyle(tabSolo, tab == "Solo")
 		PanelKit.tabStyle(tabCoop, tab == "Coop")
+		fitGrid()
 		header.Text = party and "Everyone in the party plays the same world together"
-			or (tab == "Solo" and "Pick a world and play on your own" or "Join an open party, or create one for others to join")
+			or (tab == "Solo" and "Pick a world and play on your own" or "Join a party or create one: shared Coins, the same start for everyone")
 
-		-- world tiles
+		-- world cards
 		local cl = cleared()
 		for _, t in ipairs(tiles) do
 			local w = t.World
 			local ok = w.Enabled == true and w.Order <= allowed
 			local picked = w.Id == worldShown
-			t.Button.BackgroundColor3 = picked and C.Line or (ok and C.Raised or C.Well)
-			t.Stroke.Color = picked and C.Gold or C.Line
-			t.Stroke.Thickness = picked and 3 or 1
+			t.Ok, t.Leader = ok, isLeader
+			t.Stroke.Color = picked and C.Gold or C.Ink
+			t.Stroke.Thickness = picked and 4 or 3
+			t.Pic.GroupColor3 = ok and Color3.new(1, 1, 1) or (CFG.Card and CFG.Card.LockedTint or Color3.fromRGB(105, 105, 118))
 			t.Lock.Visible = not ok
-			t.Num.Visible = ok
-			t.Strip.BackgroundTransparency = ok and 0 or 0.6
-			t.Name.TextColor3 = ok and C.Text or C.TextFaint
+			t.Badge.BackgroundColor3 = ok and worldColor(w) or C.Line
+			t.Name.TextColor3 = ok and C.Text or C.TextDim
+			if picked and not t.Picked then
+				t.Check.Visible = true
+				t.CheckScale.Scale = 0.2
+				TweenService:Create(t.CheckScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			elseif not picked then
+				t.Check.Visible = false
+			end
+			t.Picked = picked
 			local cp = ProfileController.Checkpoint(w.Order)
 			if not ok then
 				t.Sub.Text = w.Enabled and ("Clear world " .. (w.Order - 1)) or "Coming soon"
+				t.Sub.TextColor3 = Color3.fromRGB(255, 160, 150)
 			elseif cp and cp.Wave and not party then
 				t.Sub.Text = "Saved at wave " .. tostring(cp.Wave)
+				t.Sub.TextColor3 = C.Gold
 			elseif w.Order <= cl then
 				t.Sub.Text = "Cleared"
+				t.Sub.TextColor3 = C.Green:Lerp(Color3.new(1, 1, 1), 0.35)
 			else
 				t.Sub.Text = tostring(w.Difficulty or "")
+				t.Sub.TextColor3 = C.TextDim
 			end
-			t.Button.Active = ok and isLeader
 		end
 
 		if party then
@@ -405,12 +601,12 @@ function PlayMenuController:Start()
 		local cp = w and ProfileController.Checkpoint(w.Order)
 		local hasCp = cp and cp.Wave ~= nil
 		if not hasCp then continueRun = false end
-		soloInfo.Text = w and ('<font color="#%s">WORLD %d</font>  %s'):format(worldColor(w):ToHex(), w.Order, string.upper(w.Name)) or ""
-		freshBtn.BackgroundColor3 = not continueRun and C.Gold or C.Raised
-		contBtn.BackgroundColor3 = continueRun and C.Gold or C.Raised
-		contBtn.Text = hasCp and ("CONTINUE · WAVE " .. tostring(cp.Wave)) or "NO CHECKPOINT"
+		soloWorld.Text = w and (("World %d · %s"):format(w.Order, w.Name) .. (continueRun and hasCp and (" · wave " .. tostring(cp.Wave)) or "")) or ""
+		PanelKit.tabStyle(freshBtn, not continueRun)
+		PanelKit.tabStyle(contBtn, continueRun)
+		contBtn.Text = hasCp and ("CONTINUE · " .. tostring(cp.Wave)) or "NO SAVE"
 		contBtn.Active = hasCp
-		contBtn.TextTransparency = hasCp and 0 or 0.5
+		contBtn.TextTransparency = hasCp and 0 or 0.45
 
 		-- coop section
 		for n, b in pairs(createSizeBtns) do b.BackgroundColor3 = n == createSize and C.Gold or C.Raised end
@@ -451,7 +647,10 @@ function PlayMenuController:Start()
 		if worldId and Worlds.ById[worldId] then selectedWorld = worldId end
 		if not frame.Visible then
 			frame.Visible = true
+			sfx("PanelOpen")
+			for i, t in ipairs(tiles) do UIKit.listIn(t.Button, i + 2) end
 		end
+		fitGrid()
 		refresh()
 	end
 	openFn = open
@@ -459,21 +658,47 @@ function PlayMenuController:Start()
 	playBtn.Activated:Connect(function() open() end)
 	tabSolo.Activated:Connect(function() tab = "Solo"; refresh() end)
 	tabCoop.Activated:Connect(function() tab = "Coop"; refresh() end)
+	-- a refused card wiggles with the error buzz
+	local function wiggle(obj)
+		task.spawn(function()
+			for _, r in ipairs({ -5, 5, -3, 3, 0 }) do
+				TweenService:Create(obj, TweenInfo.new(0.05, Enum.EasingStyle.Sine), { Rotation = r }):Play()
+				task.wait(0.05)
+			end
+		end)
+	end
 	for _, t in ipairs(tiles) do
 		t.Button.Activated:Connect(function()
-			if not t.Button.Active then return end
 			local party = myParty()
+			if not t.Ok or (party and not t.Leader) then
+				sfx("Error")
+				buzz("Hit")
+				wiggle(t.Button)
+				return
+			end
 			if party then
 				request:FireServer("SetWorld", t.World.Id)
 			else
+				if selectedWorld ~= t.World.Id then
+					sfx("Tier_Common", { Speed = 0.9 + 0.05 * t.World.Order })
+				end
 				selectedWorld = t.World.Id
 				continueRun = false
 			end
+			buzz("UIClick")
 			refresh()
 		end)
 	end
-	freshBtn.Activated:Connect(function() continueRun = false; refresh() end)
-	contBtn.Activated:Connect(function() if contBtn.Active then continueRun = true; refresh() end end)
+	freshBtn.Activated:Connect(function() buzz("UIClick"); continueRun = false; refresh() end)
+	contBtn.Activated:Connect(function()
+		if contBtn.Active then
+			buzz("UIClick")
+			continueRun = true
+			refresh()
+		else
+			sfx("Error")
+		end
+	end)
 	local debounce = false
 	local function once(fn)
 		if debounce then return end
@@ -483,6 +708,9 @@ function PlayMenuController:Start()
 	end
 	soloPlay.Activated:Connect(function()
 		once(function()
+			sfx("BuildOpen")
+			sfx("PowerUp")
+			buzz("PlaceLockSmall")
 			request:FireServer("Solo", { World = selectedWorld, Continue = continueRun })
 			PanelKit.close(frame)
 		end)

@@ -125,10 +125,13 @@ UI.CoinFly = {
 UI.Loading = {
 	MaxSeconds = 15, -- never block longer than this
 	MinSeconds = 1.2, -- show at least this long (no flash)
-	TipSeconds = 3.5,
-	FadeSeconds = 0.6,
-	Title = "ROLL A DEFENSE",
-	Subtitle = "Roll. Build. Defend.",
+	TipSeconds = 4,
+	FadeSeconds = 0.55,
+	-- revamp 2026-12-14 (docs/design-review/play-ui): two-line gold logo, a ribbon, and turrets on the hill
+	TitleTop = "ROLL A",
+	TitleMain = "DEFENSE",
+	Ribbon = "ROLL  ·  BUILD  ·  DEFEND",
+	Showcase = { "PebbleShooter", "TempestChoir", "AuroraIceSpire" }, -- tall, colourful silhouettes; the biggest stands in the middle
 }
 
 UI.Tips = {
@@ -264,8 +267,16 @@ UI.Hud = {
 	},
 	-- lobby PLAY button (bottom centre) and the PLAY menu (PlayMenuController)
 	PlayMenu = {
-		Button = { Width = 230, Height = 70, Bottom = 20, ShineEvery = 3.5 },
-		TileHeight = 64,
+		-- revamp 2026-12-14 (docs/design-review/play-ui): green breathing button with a breakout sword icon
+		Button = { Width = 250, Height = 74, Bottom = 20, ShineEvery = 3.5, Breathe = 0.025, Rock = 8 },
+		TileHeight = 104, MaxWidth = 720, MaxHeight = 500, SoloRowHeight = 58,
+		-- world cards: the lobby portal art cropped around its horizon (HorizonAt = where the horizon sits on the card);
+		-- height follows the space (MinHeight on phones .. MaxHeight), no flatter than MinAspect (width / height)
+		Card = { HorizonAt = 0.7, MinAspect = 1.2, MinHeight = 64, MaxHeight = 140, LockedTint = rgb(105, 105, 118), CompactMaxHeight = 130, CompactAspect = 1.25 },
+		-- compact mode (phones): window under CompactBelow px or screen under CompactViewport px tall -> no subtitle,
+		-- slimmer rows, the cards in one row you swipe sideways
+		CompactBelow = 420, CompactViewport = 460, CompactTabHeight = 36, CompactSoloRowHeight = 50,
+		DisplayOrder = 24, -- PartyUI above the left rail, like the other menus
 		WorldColors = {
 			Grasslands = rgb(125, 220, 90), Desert = rgb(255, 211, 107), Snow = rgb(150, 210, 255), Swamp = rgb(183, 240, 106),
 			Volcano = rgb(255, 140, 60), OceanIslands = rgb(127, 240, 236), HauntedForest = rgb(201, 166, 255), SkyRealm = rgb(255, 240, 176),

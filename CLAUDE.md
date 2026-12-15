@@ -516,6 +516,25 @@ StarterGui                      — UI
   - **Use:** `Enemies.<e>.Kit` names the kit (Grasslands: ThistleWalker "Goblin Raider" = Goblin, DashHare = Hare, GnatSwarm "Bat Swarm" = Bat, SpitterToad = Toad, ShieldBeetle = Beetle, BoulderBrute = Troll, bosses HollowStump = RootMonster, ThornbackTitan = OrcWarlord, VerdantColossus = Treant). `EnemyModels.buildKit` clones and scales it to `Size`, adds Root/Body, boss FX and the health bar; without a kit (or if it fails) the built archetype is used. Only parts at least 0.2 × the monster's height cast shadows (bosses keep all).
   - **Animation:** `EnemyAnimController` plays the clips on the nearest 60 kit monsters within 150 studs: Walk/Run/Idle by speed (clip speed = speed / WalkRef or RunRef), Attack/Attack2 on the `HitAt` attribute. Hop/Fly kits (Toad, Bat) use the procedural joint animation. Kit monsters get no server ground bob (`EnemyService`).
   - **Packs used:** Ninja (Goblin), Werewolf (Hare), Knight (Beetle, Orc), Default (Troll), Zombie (Root Monster), Robot (Treant); attacks toolslash 522635514 and toollunge 522638767.
+- **Loading screen, PLAY button, PLAY menu and start screen** (user request 2026-12-14, plan and review `docs/design-review/play-ui/`):
+  - **Loading screen** (`ReplicatedFirst.LoadingScreen`, `Data.UI.Loading`):
+    - A painted Grasslands vista: sky, sun rings, drifting clouds, swaying hills, trees and sparkles.
+    - A two-line gold logo ("ROLL A / DEFENSE", `TitleTop`/`TitleMain`) with an extrusion and a tumbling die that lands on a six, plus a red `Ribbon`.
+    - Three real turrets (`Showcase` ids) turn on the hill in a ViewportFrame. They are placed by the bounds of their visible parts, because the hitbox is smaller than the art and a PrimaryPart ignores `WorldPivot`. Their shadows are opaque, because translucent parts draw over models in a ViewportFrame.
+    - A gold striped bar and a TIP pill, stacked in pixels so the status line clears the tip on phones.
+    - `ScreenInsets = None`, so it covers the notch area.
+    - Exit: a logo punch with the `BuildOpen` whoosh and a `UIClick` haptic.
+  - **PLAY button** (`PlayMenuController`, `UI.Hud.PlayMenu.Button`): glossy green, breathing (`Breathe`), with a fire-sword glossIcon breaking out of its left end (`Rock`), a stroked white label and a shine sweep. Teal "PARTY n/m" in a party.
+  - **PLAY menu world cards** (`UI.Hud.PlayMenu.Card`):
+    - Each card is its world's lobby portal art (`LobbyPortals.DrawArt`, horizon at `LobbyPortals.ArtHorizon`, placed at `HorizonAt` of the card) in a rounded CanvasGroup, with a number badge in the world colour, the name and a status line (difficulty / Saved at wave N / Cleared / Clear world N).
+    - Locked cards are tinted (`LockedTint`) with a lock chest in the corner. A tap on one plays `Error`, the `Hit` haptic and a wiggle.
+    - The picked card gets a gold outline and a check that pops in, with `Tier_Common` pitched per world and a `UIClick` haptic.
+    - Cards scale in (`UIKit.listIn`) with `PanelOpen` when the menu opens.
+    - The card height follows the rows that are showing, so the WITH OTHERS and party views fit too.
+  - **Under the cards:** a NEW RUN / CONTINUE · N switch and a green PLAY SOLO naming the world, which plays `BuildOpen` + `PowerUp` with the `PlaceLockSmall` haptic. The co-op note moved into the subtitle.
+  - **Compact mode** (window under `CompactBelow` 420 px or screen under `CompactViewport` 460 px, i.e. phones): no subtitle, slimmer tabs (`CompactTabHeight`) and solo row (`CompactSoloRowHeight`), and the cards in one row you swipe sideways (vertical fill, one per column).
+  - `PartyUI` DisplayOrder 24, above the left rail like the other menus.
+  - **Start screen** (`StartScreenController`): the old Studio-only "Start Solo Run" panel is retired; the PLAY menu starts every run. The run server's wait for the party is a charcoal card with a tumbling icon, "WAITING FOR YOUR PARTY" and "n of m players are here".
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight, SpawnEnemy "id [count] [spawnName]"), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -671,7 +690,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 3. Stop, then in the Command Bar: `local u=game.ReplicatedStorage.Shared.Util print(require(u.NumberFormat).Short(1234), require(u.NumberFormat).Odds(2.5e6), #require(u.ItemCatalog).All)` prints `1.23K 1 in 2.5M 30` (item count grows in later phases).
 
 ### Phase 2: World 1 map and combat basics
-1. Press Play, click **Start Solo Run**. The countdown runs, then wave 1: enemies leave the gates, walk in and hunt you; your health bar in the wave card drops when they hit you.
+1. Press Play, PLAY > PLAY SOLO. Press START WAVE 1. The countdown runs, then wave 1: enemies leave the gates, walk in and hunt you; your health bar in the wave card drops when they hit you.
 2. **DEBUG** panel (left edge): **Kill all** ends the wave and starts the break; **Next boss** jumps to wave 10 (boss banner + red boss bar); **Toggle night** darkens the sky and shows the moon; **Kill me** shows the game over screen (**Hurt me 25%** takes a quarter of your health); **Play Again** restarts.
 3. Test > Device: pick a phone; the HUD scales and stays readable.
 
@@ -724,7 +743,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 6. With Trait Rerolls, open the bag and tap 🎲 Trait on an item: it gets a new trait.
 
 ### Phase 8: Lobby and co-op
-1. Press Play: you spawn on the lobby island; a gold **PLAY** button sits bottom-centre (no party pads). The roll bar is hidden.
+1. Press Play: you spawn on the lobby island; a green **PLAY** button sits bottom-centre (no party pads). The roll bar is hidden.
 2. PLAY > **SOLO**: pick a world (locked worlds show a lock and "Clear world N"), **Fresh start / Continue · wave N**, **PLAY SOLO**. PLAY > **WITH OTHERS**: open parties in this server with JOIN, or pick 2/3/4 players and **CREATE PARTY**: your party view shows member slots (you with a crown), size, INVITE, LEAVE and START (needs 2+ players).
 3. Solo starts right away; a party's **START** runs a 5 s countdown ("CANCEL" stops it). In Studio the run starts on the map right away (a published game teleports the party to a reserved server).
 4. In a solo run, the gold **Run Shop** tile in the left rail (or a tap on the Coin chip) opens the RUN SHOP (buy Vitality: your max health goes up).
@@ -830,7 +849,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 6. LOBBY: the newly unlocked world's portal trembles, its chains shatter in a burst of light and a "World 2: Desert unlocked!" toast shows. It plays only once (SeenUnlockedWorld).
 
 ### Luxury pass 1–4 and 6
-1. Press Play: the loading screen (title, spinning die, tips, progress bar) fades into the lobby island: fountain, PLAY button bottom-centre, Dice Shop (west), Index museum (east), leaderboards (north), 8 world portals (locked ones sealed). Walk up to a die: a card with BUY / EQUIP and an effect preview. Walk up to a portal: info card with PLAY (opens the PLAY menu with that world picked).
+1. Press Play: the loading screen (gold logo over a grassy hill with turrets, gold bar, tips) fades into the lobby island: fountain, PLAY button bottom-centre, Dice Shop (west), Index museum (east), leaderboards (north), 8 world portals (locked ones sealed). Walk up to a die: a card with BUY / EQUIP and an effect preview. Walk up to a portal: info card with PLAY (opens the PLAY menu with that world picked).
 2. Start a run, DEBUG > **+1K coins**, **Luck x1M**, roll: rare pulls build up (screen dims, heartbeats, roll bar glows), burst in the tier color with its own sound and banner; some flicker through rarer tiers first. Land a few "xN LUCK" results: a big pulsing chain multiplier grows and the music pitch rises; it shatters when an item lands.
 3. Kill enemies: coins fly into the Coin counter, which counts up; "+1 Index entry!" toasts slide in for new items; item cards have rarity borders (animated for Mythic+).
 4. Wave start: the camera sweeps over the map to the gates (any key/tap skips), then the WAVE banner. Boss waves: a boss name card with silhouette, title and HP bar; boss hits freeze-frame briefly. DEBUG > **Hurt me 25%** x3: below 25% of your health the screen edge pulses red and a heartbeat alarm plays.
@@ -915,8 +934,8 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 3. Walk up to a locked portal: the seal and info card still show as before.
 
 ### PLAY menu (D10)
-1. Press Play: no party pads on the plaza; a gold PLAY button bottom-centre with a shine sweep.
-2. PLAY opens the menu (SOLO / WITH OTHERS, 4x2 world grid). PLAY SOLO starts a Grasslands run at once and the PLAY button hides during the run.
+1. Press Play: no party pads on the plaza; a green PLAY button bottom-centre with a shine sweep.
+2. PLAY opens the menu (SOLO / WITH OTHERS, 4x2 world picture cards). PLAY SOLO starts a Grasslands run at once and the PLAY button hides during the run.
 3. WITH OTHERS > CREATE PARTY: your party view (headshot + crown, "Waiting..." slot, 2/3/4, INVITE, LEAVE, START greyed until a second player joins); the PLAY button reads "PARTY 1/2" in teal. LEAVE: back to the tabs, the party is gone.
 4. Two clients (Test > Clients and Servers): player 2 sees the party under OPEN PARTIES and JOINs; the leader presses START, both see the countdown and the run starts with 2 players (BASE SHOP stall appears).
 5. Walk up to a world portal and press PLAY on its card: the menu opens with that world picked.
@@ -1063,3 +1082,13 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 5. Press EQUIP BEST, then open either panel: the turret hotbar disappears with the roll bar and comes back when the panel closes.
 6. Press B: the quick build tray still opens.
 7. Test > Device > iPhone: "TURRETS" and "STRUCTURES" are readable on the bar; the panel fits the screen.
+
+### Loading screen and PLAY menu (2026-12-14)
+1. Press Play. The loading screen shows a sunny grassy hill with clouds, a big gold "ROLL A / DEFENSE" logo with a die tumbling onto a six, a red "ROLL · BUILD · DEFEND" ribbon and three turrets turning on the hill. The gold striped bar fills, tips change every few seconds, then the logo punches and everything fades into the lobby with a whoosh.
+2. In the lobby: a green PLAY button breathes at the bottom centre, with a flaming sword sticking out of its left end that rocks gently. A shine sweeps across it every few seconds.
+3. Close the Daily popup and press PLAY. The cards scale in with a sweep sound. Each world is a picture card: Grasslands hills, Desert ruins and cacti, Snow pines, Swamp mushrooms, a volcano, palm islands, a haunted forest and sky clouds. Each has a number badge, its name and a status line.
+4. Locked worlds are greyed with a lock chest in the corner and "Clear world N" in red. Tap one: an error buzz and the card wiggles. Grasslands has a gold outline and a gold check.
+5. NEW RUN / CONTINUE switch (CONTINUE reads "NO SAVE" without a checkpoint), and a big green PLAY SOLO with "World 1 · Grasslands" under it. Press it: whoosh and power-up, the menu closes and the run starts.
+6. WITH OTHERS: the cards get shorter; OPEN PARTIES and 2/3/4 PLAYERS + CREATE PARTY fit under them, and the subtitle says Coins are shared.
+7. Test > Device > iPhone: the loading screen fills the whole screen, including behind the notch, and "Ready!" sits above the TIP pill. The PLAY menu covers the left rail, has no subtitle, and shows the worlds as one row you swipe sideways, with PLAY SOLO visible.
+8. No "Start Solo Run" box with world numbers appears anywhere, in Studio or live.

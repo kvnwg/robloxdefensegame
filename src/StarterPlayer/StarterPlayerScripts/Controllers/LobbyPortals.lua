@@ -264,6 +264,7 @@ end
 -- the museum's world paintings use the same art (LobbyMuseum)
 LobbyPortals.DrawArt = drawArt
 LobbyPortals.ArtSize = Vector2.new(W, H)
+LobbyPortals.ArtHorizon = 300 -- y of the horizon line in drawArt (the PLAY menu crops its world cards around it)
 
 function LobbyPortals.Setup(ctx)
 	local folder = ctx.Lobby:WaitForChild("Portals", 30)

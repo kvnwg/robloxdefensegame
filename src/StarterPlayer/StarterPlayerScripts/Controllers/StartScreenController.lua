@@ -1,121 +1,73 @@
+-- StartScreenController: the StarterGui StartScreen.
+-- 2026-12-14 revamp (docs/design-review/play-ui): the old pre-lobby "Start Solo Run" panel (world number buttons) is
+-- retired for good; the lobby's PLAY menu starts every run, in Studio too (PartyRequest "Solo"). What is left is the
+-- run server's wait for the party: a charcoal card with a tumbling die, "WAITING FOR YOUR PARTY" and the number of
+-- players that have arrived (RunState Players / PlayersInRun).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local UIKit = require(script.Parent.UIKit)
-local ProfileController = require(script.Parent.ProfileController)
-local Worlds = require(ReplicatedStorage.Shared.Data.Worlds)
 
 local StartScreenController = {}
 
 function StartScreenController:Start()
 	local runState = ReplicatedStorage:WaitForChild("RunState")
-	local runRequest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RunRequest")
 	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("StartScreen")
 	local overlay = gui:WaitForChild("Overlay")
 	local waiting = gui:WaitForChild("WaitingLabel")
-	local panel = overlay.Panel
-	local button = panel.StartButton
-	local subtitle = panel.Subtitle
+	overlay.Visible = false
+	overlay:GetPropertyChangedSignal("Visible"):Connect(function()
+		if overlay.Visible then overlay.Visible = false end
+	end)
 
-	-- World picker row + Continue button (built at runtime)
-	local selected = 1
-	local row = UIKit.new("Frame", {
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.62),
-		Size = UDim2.fromScale(0.9, 0.14),
-	}, panel)
-	UIKit.new("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		Padding = UDim.new(0, 4),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}, row)
-	local continueButton = button:Clone()
-	continueButton.Name = "ContinueButton"
-	continueButton.Visible = false
-	continueButton.BackgroundColor3 = UIKit.Yellow
-	continueButton.Parent = panel
-	-- theme: icons + press/hover feedback (static objects are pre-styled in StarterGui)
-	UIKit.setIcon(button, "Play")
-	UIKit.pressFx(button)
-	UIKit.setIcon(continueButton, "Trophy")
-	UIKit.pressFx(continueButton)
-	UIKit.autoPop(panel)
-	UIKit.popIn(panel)
-	local worldButtons = {}
-
-	local function unlocked(w)
-		local hi = tonumber(ProfileController.Get().HighestUnlockedWorld) or 1
-		return w.Enabled == true and w.Order <= hi
-	end
-
-	local function refreshPicker()
-		local w = Worlds.List[selected]
-		for i, wb in ipairs(worldButtons) do
-			local world = Worlds.List[i]
-			wb.BackgroundColor3 = (i == selected) and UIKit.Yellow or (unlocked(world) and UIKit.Green or UIKit.Grey)
-		end
-		subtitle.Text = "World " .. w.Order .. ": " .. w.Name
-		local cp = ProfileController.Checkpoint(w.Order)
-		if cp and cp.Wave then
-			continueButton.Visible = true
-			continueButton.Text = "CONTINUE (wave " .. cp.Wave .. ")"
-			button.Position = UDim2.fromScale(0.27, 0.84)
-			button.Size = UDim2.fromScale(0.44, 0.2)
-			continueButton.Position = UDim2.fromScale(0.74, 0.84)
-			continueButton.Size = UDim2.fromScale(0.44, 0.2)
-		else
-			continueButton.Visible = false
-			button.Position = UDim2.fromScale(0.5, 0.84)
-			button.Size = UDim2.fromScale(0.7, 0.2)
-		end
-	end
-
-	for i, w in ipairs(Worlds.List) do
-		local wb = UIKit.button(row, {
-			Size = UDim2.new(0.1, 0, 1, 0),
-			Text = tostring(w.Order),
-			LayoutOrder = i,
-			Max = 22,
-			Tooltip = "World " .. w.Order .. ": " .. tostring(w.Name),
-		})
-		wb.Activated:Connect(function()
-			if unlocked(w) then
-				selected = i
-			end
-			refreshPicker()
-		end)
-		worldButtons[i] = wb
-	end
-	ProfileController.Changed:Connect(refreshPicker)
-	refreshPicker()
+	-- the waiting card replaces the bare label
+	waiting.Visible = false
+	waiting.Text = ""
+	local card = UIKit.new("Frame", {
+		Name = "WaitingCard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(440, 108),
+		BackgroundColor3 = Color3.fromRGB(43, 43, 48), BorderSizePixel = 0, Visible = false,
+	}, gui)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(0, 14) }, card)
+	UIKit.new("UIStroke", { Thickness = 4, Color = Color3.fromRGB(12, 12, 14) }, card)
+	local cardScale = UIKit.new("UIScale", {}, card)
+	local function rescale() cardScale.Scale = UIKit.hudScale() end
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	rescale()
+	local die = UIKit.glossIcon(card, "Dice", { Position = UDim2.new(0, 58, 0.5, 0), Size = UDim2.fromOffset(80, 80), ZIndex = 3 })
+	UIKit.label(card, {
+		Text = "WAITING FOR YOUR PARTY", Position = UDim2.fromOffset(110, 20), Size = UDim2.new(1, -126, 0, 34), Max = 28,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local sub = UIKit.label(card, {
+		Text = "The run starts when everyone is here", Position = UDim2.fromOffset(110, 60), Size = UDim2.new(1, -126, 0, 24), Max = 18,
+		TextXAlignment = Enum.TextXAlignment.Left, Body = true, TextColor3 = Color3.fromRGB(189, 189, 198),
+	})
 
 	local function refresh()
 		local idle = runState:GetAttribute("State") == "Idle"
 		local studio = runState:GetAttribute("IsStudio") == true
 		local lobby = runState:GetAttribute("Mode") == "Lobby"
-		overlay.Visible = idle and studio and not lobby
-		waiting.Visible = idle and not studio and not lobby
+		local show = idle and not studio and not lobby
+		if show and not card.Visible then
+			card.Visible = true
+			UIKit.popIn(card)
+		elseif not show then
+			card.Visible = false
+		end
+		local here, need = tonumber(runState:GetAttribute("Players")) or 0, tonumber(runState:GetAttribute("PlayersInRun")) or 0
+		sub.Text = need > 1 and ("%d of %d players are here"):format(math.min(here, need), need) or "The run starts when everyone is here"
 	end
-
-	local debounce = false
-	button.Activated:Connect(function()
-		if debounce then return end
-		debounce = true
-		runRequest:FireServer("StartSolo", { World = Worlds.List[selected].Id, Continue = false })
-		task.delay(1, function() debounce = false end)
+	-- the die tumbles while you wait
+	RunService.RenderStepped:Connect(function()
+		if card.Visible and die then
+			local t = os.clock() % 1.6
+			die.Rotation = t < 0.8 and (1 - (1 - t / 0.8) ^ 2) * 360 or 0
+		end
 	end)
-	continueButton.Activated:Connect(function()
-		if debounce then return end
-		debounce = true
-		runRequest:FireServer("StartSolo", { World = Worlds.List[selected].Id, Continue = true })
-		task.delay(1, function() debounce = false end)
-	end)
-
-	runState:GetAttributeChangedSignal("State"):Connect(refresh)
-	runState:GetAttributeChangedSignal("IsStudio"):Connect(refresh)
-	runState:GetAttributeChangedSignal("Mode"):Connect(refresh)
+	for _, k in ipairs({ "State", "IsStudio", "Mode", "Players", "PlayersInRun" }) do
+		runState:GetAttributeChangedSignal(k):Connect(refresh)
+	end
 	refresh()
 end
 
