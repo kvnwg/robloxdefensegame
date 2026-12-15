@@ -366,6 +366,50 @@ Worlds.List = {
 			CoopShopStyle = "Swamp",
 		},
 		CoopPreset = { Luck = 40, DieId = "Emerald", UpgradeLevels = { Luck = 8, Money = 8, RollSpeed = 3, Storage = 6, StartingCoins = 8 } },
+		-- Art direction: Swamp (docs/art-direction.md, docs/design-review/swamp-arena/). Toxic murk, green haze: a low
+		-- warm sun breaking through a green haze over dark mud and murky teal water; lime glows (mushrooms, lanterns,
+		-- runes) and amber windows are the light pools. No day/night cycle here, so ClockTime is fixed.
+		Lighting = {
+			ClockTime = 16.8,
+			GeographicLatitude = 30,
+			Brightness = 2,
+			ExposureCompensation = -0.05,
+			Ambient = Color3.fromRGB(62, 74, 54),             -- #3E4A36
+			OutdoorAmbient = Color3.fromRGB(98, 114, 82),
+			ColorShift_Top = Color3.fromRGB(255, 222, 168),   -- warm low sun
+			ColorShift_Bottom = Color3.fromRGB(58, 82, 54),
+			EnvironmentDiffuseScale = 0.4,
+			EnvironmentSpecularScale = 0.25,
+			GlobalShadows = true,
+			ShadowSoftness = 0.25,
+			FogEnd = 100000,
+			FogColor = Color3.fromRGB(79, 106, 66),           -- #4F6A42
+			Atmosphere = {
+				Density = 0.4, Offset = 0.12, Haze = 2.2, Glare = 0.35,
+				Color = Color3.fromRGB(140, 166, 108), Decay = Color3.fromRGB(80, 106, 64),
+			},
+			Sky = {
+				-- same "Cartoon Skybox" family as the Grasslands (Creator Store model 9352074733)
+				SkyboxBk = "rbxassetid://5333954202", SkyboxFt = "rbxassetid://5333954202",
+				SkyboxLf = "rbxassetid://5333954202", SkyboxRt = "rbxassetid://5333954202",
+				SkyboxUp = "rbxassetid://5333943668", SkyboxDn = "rbxassetid://5333944933",
+				SunTextureId = "rbxassetid://6196665106", MoonTextureId = "rbxassetid://6444320592",
+				SunAngularSize = 16, MoonAngularSize = 14, StarCount = 3000, CelestialBodiesShown = true,
+			},
+			Bloom = { Enabled = true, Intensity = 0.55, Size = 26, Threshold = 1.6 },   -- the lime glows bloom
+			ColorCorrection = { Enabled = true, Saturation = 0.05, Contrast = 0.1, Brightness = -0.02, TintColor = Color3.fromRGB(238, 250, 224) },
+			SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.6 },
+			DepthOfField = { Enabled = true, FarIntensity = 0.18, NearIntensity = 0, FocusDistance = 180, InFocusRadius = 380 },
+			-- terrain in the Swamp palette: dark peat mud, deep moss, firmer mud tracks, green-grey rock
+			TerrainColors = {
+				Mud = Color3.fromRGB(74, 66, 50), LeafyGrass = Color3.fromRGB(92, 122, 58), Grass = Color3.fromRGB(88, 116, 56),
+				Ground = Color3.fromRGB(110, 98, 72), Rock = Color3.fromRGB(84, 92, 76), Slate = Color3.fromRGB(80, 88, 72),
+			},
+			-- murky teal water, barely see-through, nearly still
+			Water = {
+				WaterColor = Color3.fromRGB(47, 90, 72), WaterTransparency = 0.12, WaterWaveSize = 0.05, WaterWaveSpeed = 5, WaterReflectance = 0.6,
+			},
+		},
 	},
 	{
 		Id = "Volcano", Name = "Volcano", Order = 5, Enabled = true,

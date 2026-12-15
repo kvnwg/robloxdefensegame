@@ -43,7 +43,7 @@ local NEUTRAL = {
 }
 
 -- keys of a Lighting table that are not Lighting properties
-local SKIP = { Night = true, DayClock = true, ClockTime = true, TerrainColors = true, GrassLength = true }
+local SKIP = { Night = true, DayClock = true, ClockTime = true, TerrainColors = true, GrassLength = true, Water = true }
 
 -- Terrain material colours: Lighting.TerrainColors = { Grass = Color3, ... } per world; materials a world
 -- doesn't list go back to these Roblox defaults (so one world's colours never leak into another).
@@ -57,10 +57,19 @@ local TERRAIN_DEFAULTS = {
 	Glacier = Color3.fromRGB(221, 228, 229), Ice = Color3.fromRGB(204, 210, 223),
 }
 local DEFAULT_GRASS_LENGTH = 0.45 -- Terrain.GrassLength unless a look sets GrassLength (the lobby's grass is taller)
-local function applyTerrainColors(colors, grassLength)
+-- terrain water look: Lighting.Water = { WaterColor = Color3, WaterTransparency = n, ... } per world; props a world
+-- doesn't set go back to these (the place's own water, used by the Ocean Islands)
+local WATER_DEFAULTS = {
+	WaterColor = Color3.fromRGB(12, 84, 92), WaterTransparency = 0.3, WaterWaveSize = 0.15, WaterWaveSpeed = 10, WaterReflectance = 1,
+}
+local function applyTerrainColors(colors, grassLength, water)
 	local terrain = workspace:FindFirstChildOfClass("Terrain")
 	if not terrain then return end
 	pcall(function() terrain.GrassLength = grassLength or DEFAULT_GRASS_LENGTH end)
+	for prop, def in pairs(WATER_DEFAULTS) do
+		local v = (water and water[prop] ~= nil) and water[prop] or def
+		pcall(function() terrain[prop] = v end)
+	end
 	for mat, def in pairs(TERRAIN_DEFAULTS) do
 		terrain:SetMaterialColor(Enum.Material[mat], (colors and colors[mat]) or def)
 	end
@@ -144,7 +153,7 @@ end
 function LightingService:ApplyWorld(world, storedCfg)
 	cancelTweens()
 	local look = world and world.Lighting
-	applyTerrainColors(look and look.TerrainColors, look and look.GrassLength)
+	applyTerrainColors(look and look.TerrainColors, look and look.GrassLength, look and look.Water)
 	if look then
 		applyLook(look)
 		Lighting.ClockTime = look.ClockTime or 14
