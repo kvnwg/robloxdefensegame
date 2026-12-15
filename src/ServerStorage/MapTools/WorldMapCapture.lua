@@ -9,6 +9,7 @@ local Lighting = game:GetService("Lighting")
 local Capture = {}
 local CORNER = Vector3int16.new(-152, -16, -152)
 local PARTS = { "Decor", "EnemySpawns", "Gates" }
+local OPTIONAL = { "Plaza" } -- per-world look (MapTools.ArenaPlaza); kept only when present
 
 function Capture.Capture(worldId)
 	local root = ServerStorage:FindFirstChild("WorldMaps") or Instance.new("Folder")
@@ -27,6 +28,14 @@ function Capture.Capture(worldId)
 		if o then o:Destroy() end
 		workspace.Map[name]:Clone().Parent = f
 		task.wait()
+	end
+	for _, name in ipairs(OPTIONAL) do
+		local src = workspace.Map:FindFirstChild(name)
+		if src then
+			local o = f:FindFirstChild(name)
+			if o then o:Destroy() end
+			src:Clone().Parent = f
+		end
 	end
 	local cfg = f:FindFirstChild("Lighting") or Instance.new("Configuration")
 	cfg.Name = "Lighting"
@@ -55,6 +64,13 @@ function Capture.Restore(worldId)
 		if o then o:Destroy() end
 		f[name]:Clone().Parent = workspace.Map
 		task.wait()
+	end
+	for _, name in ipairs(OPTIONAL) do
+		if f:FindFirstChild(name) then
+			local o = workspace.Map:FindFirstChild(name)
+			if o then o:Destroy() end
+			f[name]:Clone().Parent = workspace.Map
+		end
 	end
 	-- lighting: Worlds.<w>.Lighting via LightingService (fresh clone so edits are picked up),
 	-- else the stored Configuration

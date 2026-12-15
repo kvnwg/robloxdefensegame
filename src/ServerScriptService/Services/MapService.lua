@@ -3,7 +3,8 @@
 --   Terrain (TerrainRegion copied from voxel (-152,-16,-152)), Decor, EnemySpawns, Gates (folders),
 --   Lighting (Configuration with Lighting/Atmosphere attributes; only used when Worlds.<w>.Lighting is nil).
 -- Lighting is applied by Services.LightingService (Worlds.<w>.Lighting, else the stored Configuration).
--- Shared parts (Plaza, PlayerSpawn, CoopShopSpot, Boundary) stay. workspace.Map attribute World
+-- The Plaza has a look per world (built by MapTools.ArenaPlaza, stored as WorldMaps.<WorldId>.Plaza); a world
+-- without a stored Plaza keeps the current one. Shared parts (PlayerSpawn, CoopShopSpot, Boundary) stay. workspace.Map attribute World
 -- says which world is loaded. ServerStorage.MapTools.WorldMapCapture saves the current map as a world.
 local ServerStorage = game:GetService("ServerStorage")
 local LightingService = require(script.Parent.LightingService)
@@ -35,6 +36,12 @@ function MapService:Load(world)
 			local src = stored:FindFirstChild(name)
 			if src then src:Clone().Parent = map end
 			task.wait()
+		end
+		local plaza = stored:FindFirstChild("Plaza")
+		if plaza then
+			local old = map:FindFirstChild("Plaza")
+			if old then old:Destroy() end
+			plaza:Clone().Parent = map
 		end
 		map:SetAttribute("World", world.Id)
 	end
