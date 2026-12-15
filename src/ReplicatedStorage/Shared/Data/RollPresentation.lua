@@ -230,7 +230,7 @@ RP.Badges = {
 	},
 }
 
--- Bottom bar (RollController): BAG / ROLL / BUILD on a dark band, Coins + Luck chips above it.
+-- Bottom bar (RollController): TURRETS / EQUIP BEST / STRUCTURES on a dark band, Coins + Luck chips above it.
 -- Sizes are px before UIKit.hudScale.
 RP.Bar = {
 	Width = 460, MaxWidthFraction = 0.5,  -- never wider than this fraction of the screen
@@ -239,8 +239,12 @@ RP.Bar = {
 	SlotWidth = 84, SlotHeight = 40,     -- LeftSlot (AUTO) / RightSlot (UPGRADES) at the ends of the chip row
 	BandHeight = 86, BandColor = Color3.fromHex("0C0C0E"), BandTransparency = 0.45,
 	-- UI theme: glossy colour blocks like the left tiles (icon breaking out of the top, stroked white label)
-	BagColor = Color3.fromRGB(200, 126, 52), BuildColor = Color3.fromRGB(58, 130, 220), SmallColor = Color3.fromRGB(104, 106, 120),
-	ButtonSize = 70, ButtonX = 0.23,     -- BAG at ButtonX, BUILD at 1 - ButtonX
+	-- TURRETS / STRUCTURES (user request 2026-12-14, replace BAG / BUILD): each opens the item panel for its kind and
+	-- shows a live 3D model of a real item breaking out of the top (UIKit.modelIcon), slowly swaying; a press spins it.
+	TurretsColor = Color3.fromRGB(200, 126, 52), StructuresColor = Color3.fromRGB(58, 130, 220), SmallColor = Color3.fromRGB(104, 106, 120),
+	TurretsModel = "PebbleShooter", StructuresModel = "StoneKeep", -- picked for contrast on their colour (review 2026-12-14)
+	ModelIcon = { Y = 0.1, Size = 1.3, Yaw = 215, Pitch = 22, Fit = 0.84, Sway = 14, SwaySpeed = 0.7, PressSpin = 360 },
+	ButtonSize = 70, ButtonWidth = 80, ButtonX = 0.23, -- TURRETS at ButtonX, STRUCTURES at 1 - ButtonX (80 wide: "STRUCTURES" stays readable on phones)
 	EquipBest = { Width = 124, Height = 54 },  -- EQUIP BEST button in the band centre
 	ShowRollButton = false,              -- rolls are free and automatic: no ROLL button (2026-12-13)
 	SmallSize = 50, SmallX = 0.075,      -- ODDS / FOCUS at the band ends

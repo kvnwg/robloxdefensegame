@@ -2,8 +2,10 @@
 --   RollUI.Bar (bottom-centre, within the middle ~50% of the screen, hidden in the lobby / build mode):
 --     chip row:  [LeftSlot] [Coins] (ROLL hex) [Luck] [RightSlot]   (LeftSlot = AUTO toggle from
 --                MonetizationController, RightSlot = solo UPGRADES from BaseShopController)
---     dark band: ODDS, BAG (count badge), ROLL (dark hexagon, dice icon, pulsing red glow, cost / FREE / AUTO
---                timer), BUILD (placeable count badge), FOCUS.
+--     dark band: ODDS, TURRETS (3D turret, count of bag turrets), ROLL (hidden), STRUCTURES (3D shack, count of
+--                bag structures), FOCUS. TURRETS / STRUCTURES open the item panel for that kind
+--                (InventoryController.Toggle; user request 2026-12-14 "instead of bag, just have turrets, and
+--                instead of build just have structures").
 --   FOCUS: hides the rest of the HUD (player attribute HudHidden + other ScreenGuis held off, restored after)
 --   and sets RollUI attribute Focus (RevealController dims the screen and shows the roll slot ~2x in the centre).
 --   ROLL is blocked while RollUI.RevealUntil (written by RevealController) is in the future. Not enough
@@ -159,17 +161,31 @@ function RollController:Start()
 		if st then st.Color = color:Lerp(Color3.new(0, 0, 0), 0.62); st.Thickness = 2; st.Transparency = 0 end
 		return l
 	end
-	local function bigButton(name, iconKey, label, x, tip, color)
+	local function bigButton(name, iconKey, label, x, tip, color, modelId)
 		local b = UIKit.new("TextButton", {
 			Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0.5, 4),
-			Size = UDim2.fromOffset(B.ButtonSize - 8, B.ButtonSize - 12), Text = "", AutoButtonColor = false, ZIndex = 3,
+			Size = UDim2.fromOffset(B.ButtonWidth or (B.ButtonSize - 8), B.ButtonSize - 12), Text = "", AutoButtonColor = false, ZIndex = 3,
 		}, band)
 		UIKit.bevelFill(b, color, { Radius = UIKit.T.Radius.M, Thickness = 2.5, Outline = UIKit.T.Color.Ink, Lip = 0.14, Checker = 0.9 })
 		UIKit.pressFx(b)
-		UIKit.glossIcon(b, iconKey, {
-			Name = "BlockIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.22, 0), Size = UDim2.fromScale(0.86, 0.86),
-			ZIndex = 5, Sparkles = false, GhostTransparency = 0.55,
-		})
+		local icon
+		if modelId then
+			-- a live 3D model breaking out of the top edge (the icon pack has no turret / structure picture)
+			local MI = B.ModelIcon or {}
+			icon = UIKit.modelIcon(b, modelId, {
+				Name = "BlockIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, MI.Y or 0.18, 0),
+				Size = UDim2.fromScale(MI.Size or 1.02, MI.Size or 1.02), ZIndex = 5, Ghost = true, Fallback = iconKey,
+				Yaw = MI.Yaw, Pitch = MI.Pitch, Fit = MI.Fit, Sway = MI.Sway or 14, SwaySpeed = MI.SwaySpeed,
+			})
+			b.Activated:Connect(function()
+				UIKit.spinModelIcon(icon, MI.PressSpin or 360)
+			end)
+		else
+			icon = UIKit.glossIcon(b, iconKey, {
+				Name = "BlockIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.22, 0), Size = UDim2.fromScale(0.86, 0.86),
+				ZIndex = 5, Sparkles = false, GhostTransparency = 0.55,
+			})
+		end
 		blockLabel(b, label, color, B.LabelSize or 14, 0.3)
 		UIKit.tooltip(b, tip)
 		return b, countBadge(b)
@@ -199,10 +215,11 @@ function RollController:Start()
 		return b, st
 	end
 
-	local bagBtn, setBagCount = bigButton("BagButton", "Bag", "BAG", B.ButtonX or 0.27, "Bag: your rolled items. Sell or place them.",
-		B.BagColor or Color3.fromRGB(200, 126, 52))
-	local buildBtn, setBuildCount = bigButton("BuildButton", "Build", "BUILD", 1 - (B.ButtonX or 0.27),
-		"Build: place turrets and structures from your bag (B)", B.BuildColor or Color3.fromRGB(58, 130, 220))
+	local turretsBtn, setTurretCount = bigButton("TurretsButton", "Turret", "TURRETS", B.ButtonX or 0.27,
+		"Turrets: the turrets in your bag. Place, sell or reroll them.", B.TurretsColor or Color3.fromRGB(200, 126, 52), B.TurretsModel)
+	local structuresBtn, setStructureCount = bigButton("StructuresButton", "Structure", "STRUCTURES", 1 - (B.ButtonX or 0.27),
+		"Structures: walls, rooms, platforms and lanterns in your bag. Place or sell them.",
+		B.StructuresColor or Color3.fromRGB(58, 130, 220), B.StructuresModel)
 	local oddsBtn = smallButton("OddsButton", "Odds", nil, "ODDS", B.SmallX or 0.075, "Odds: every item's chance at your current Luck")
 	local focusBtn, focusStroke = smallButton("FocusButton", "Range", nil, "FOCUS", 1 - (B.SmallX or 0.075),
 		"Focus: hide the HUD and watch your rolls big in the centre")
@@ -276,7 +293,7 @@ function RollController:Start()
 	local function refreshLimits()
 		local t, tl = player:GetAttribute("TurretsPlaced") or 0, player:GetAttribute("TurretLimit") or 3
 		local st, sl = player:GetAttribute("StructuresPlaced") or 0, player:GetAttribute("StructureLimit") or 3
-		limitLabel.Text = ("Turrets %d/%d  ·  Walls %d/%d"):format(t, tl, st, sl)
+		limitLabel.Text = ("Turrets %d/%d  ·  Structures %d/%d"):format(t, tl, st, sl)
 	end
 	for _, k in ipairs({ "TurretsPlaced", "TurretLimit", "StructuresPlaced", "StructureLimit" }) do
 		player:GetAttributeChangedSignal(k):Connect(refreshLimits)
@@ -299,23 +316,21 @@ function RollController:Start()
 		equipBusy = false
 	end)
 
-	buildBtn.Activated:Connect(function()
-		require(script.Parent.BuildController).ToggleTray()
-	end)
-
-	---------------------------------------------------------------- placeable count (bag turrets + structures)
-	local placeable = 0
+	---------------------------------------------------------------- bag counts per kind
 	remotes:WaitForChild("InventoryUpdate").OnClientEvent:Connect(function(list)
-		placeable = 0
+		local turrets, structures = 0, 0
 		if type(list) == "table" then
 			for _, e in ipairs(list) do
 				local it = type(e) == "table" and ItemCatalog.ById[e.ItemId]
-				if it and (it.Category == "Turret" or it.Category == "Structure") then
-					placeable += 1
+				if it and it.Category == "Turret" then
+					turrets += 1
+				elseif it and it.Category == "Structure" then
+					structures += 1
 				end
 			end
 		end
-		setBuildCount(placeable)
+		setTurretCount(turrets)
+		setStructureCount(structures)
 	end)
 
 	---------------------------------------------------------------- focus mode
@@ -352,8 +367,8 @@ function RollController:Start()
 			end
 			table.clear(heldOff)
 		end
-		bagBtn.Visible = not on
-		buildBtn.Visible = not on
+		turretsBtn.Visible = not on
+		structuresBtn.Visible = not on
 		oddsBtn.Visible = not on
 		focusStroke.Color = on and UIKit.Yellow or UIKit.Stroke
 		focusStroke.Thickness = on and 3 or 2
@@ -391,7 +406,6 @@ function RollController:Start()
 		costLabel.TextColor3 = UIKit.Yellow
 		costLabel.Text = (num("FreeRolls") > 0 or num("RollCost", 0) <= 0) and "FREE" or (NumberFormat.Short(num("RollCost", 0)) .. " Coins")
 		setFree(num("FreeRolls"), num("FreeRolls") > 0 and ("FREE " .. NumberFormat.Short(num("FreeRolls"))) or nil)
-		setBagCount(num("InventoryCount"))
 		local ok = affordable()
 		paint(rimBars, ok and B.RollRim or B.RollRimOff)
 		dice.ImageTransparency = ok and 0 or 0.35
@@ -484,8 +498,19 @@ function RollController:Start()
 			otherGui.Enabled = false
 		end
 	end
-	bagBtn.Activated:Connect(function()
-		toggle("InventoryUI", "OddsUI")
+	-- TURRETS / STRUCTURES: the item panel for that kind (tap the same button again to close it)
+	local function openKind(category)
+		local odds = pg:FindFirstChild("OddsUI")
+		if odds then
+			odds.Enabled = false
+		end
+		require(script.Parent.InventoryController).Toggle(category)
+	end
+	turretsBtn.Activated:Connect(function()
+		openKind("Turret")
+	end)
+	structuresBtn.Activated:Connect(function()
+		openKind("Structure")
 	end)
 	oddsBtn.Activated:Connect(function()
 		toggle("OddsUI", "InventoryUI")

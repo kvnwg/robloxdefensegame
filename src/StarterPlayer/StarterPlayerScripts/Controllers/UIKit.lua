@@ -826,7 +826,18 @@ end
 local numStates = setmetatable({}, { __mode = "k" }) -- label -> state
 local activeNums = {} -- label -> state (tweening)
 local rarityGrads = setmetatable({}, { __mode = "k" }) -- UIGradient -> speed (deg/s)
+local swayIcons = setmetatable({}, { __mode = "k" }) -- modelIcon holder -> state (gentle back-and-forth turn)
 local driver
+
+-- camera for a modelIcon state at a yaw offset (degrees)
+local function placeIconCams(s, offset)
+	local yaw, pitch = math.rad(s.Yaw + offset), math.rad(s.Pitch)
+	local dir = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch))
+	local cf = CFrame.lookAt(s.Center + dir * s.Dist, s.Center)
+	for _, cam in ipairs(s.Cams) do
+		cam.CFrame = cf
+	end
+end
 
 local function ensureDriver()
 	if driver then return end
@@ -862,6 +873,18 @@ local function ensureDriver()
 				g.Rotation = (now * speed) % 360
 			else
 				rarityGrads[g] = nil
+			end
+		end
+		for h, s in pairs(swayIcons) do
+			if not h.Parent then
+				swayIcons[h] = nil
+			elseif h.Visible then
+				placeIconCams(s, s.Sway * math.sin(now * s.Speed + s.Phase) + s.Spin)
+				if s.Spin ~= 0 then
+					-- a press spin eases back to rest
+					s.Spin *= 0.86
+					if math.abs(s.Spin) < 0.5 then s.Spin = 0 end
+				end
 			end
 		end
 	end)
@@ -1134,6 +1157,95 @@ function UIKit.glossIcon(parent, key, props)
 	return holder, icon
 end
 
+
+-- Live 3D icon of an item (turret, structure): its real model in a ViewportFrame, seen 3/4 from slightly above,
+-- with no particles, lights, sounds or scripts. Used where the icon pack has no fitting picture (the roll bar's
+-- TURRETS / STRUCTURES buttons and their panel headers).
+-- item: catalog item or item id. props: Name, Position, Size, AnchorPoint, ZIndex, SizeConstraint, Mutation,
+-- Yaw / Pitch (degrees, camera around the model; models face -Z), Fov, Fit (camera distance factor, lower =
+-- bigger), Sway (degrees of a slow back-and-forth turn, 0 = still), SwaySpeed (rad/s), Ghost (a dark offset copy
+-- behind it, like glossIcon), GhostTransparency, Fallback (Data.Icons key used when the model can't be built).
+-- Returns holder (Frame) or the glossIcon fallback; holder:GetAttribute("Model") is false for a fallback.
+function UIKit.modelIcon(parent, item, props)
+	props = props or {}
+	if type(item) == "string" then
+		item = require(ReplicatedStorage.Shared.Util.ItemCatalog).ById[item]
+	end
+	local holder = UIKit.new("Frame", {
+		Name = props.Name or "ModelIcon", BackgroundTransparency = 1, AnchorPoint = props.AnchorPoint or Vector2.new(0.5, 0.5),
+		Position = props.Position or UDim2.fromScale(0.5, 0.5), Size = props.Size or UDim2.fromOffset(48, 48), ZIndex = props.ZIndex or 4,
+		SizeConstraint = props.SizeConstraint or Enum.SizeConstraint.RelativeXY,
+	}, parent)
+	local function build()
+		if not item then return nil end
+		local ok, model = pcall(function()
+			return require(ReplicatedStorage.Shared.Util.ItemModels).Build(item, props.Mutation)
+		end)
+		if not ok or not model then return nil end
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BaseScript") or d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Beam") or d:IsA("Trail")
+				or d:IsA("BillboardGui") or d:IsA("Sound") or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles") then
+				d:Destroy()
+			end
+		end
+		model:PivotTo(CFrame.new())
+		return model
+	end
+	local z = holder.ZIndex
+	local layers = {}
+	if props.Ghost then
+		table.insert(layers, { Name = "Ghost", Pos = UDim2.new(0.5, 2, 0.54, 0), Size = UDim2.fromScale(1.1, 1.1), Z = z,
+			Color = Color3.new(0, 0, 0), T = props.GhostTransparency or 0.55 })
+	end
+	table.insert(layers, { Name = "Model", Pos = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Z = z + 1 })
+	local state = {
+		Cams = {}, Yaw = props.Yaw or 215, Pitch = props.Pitch or 22, Sway = props.Sway or 0,
+		Speed = props.SwaySpeed or 0.7, Phase = math.random() * math.pi * 2, Spin = 0,
+	}
+	for _, L in ipairs(layers) do
+		local model = build()
+		if not model then
+			holder:Destroy()
+			local fb = UIKit.glossIcon(parent, props.Fallback or "Star", {
+				Name = props.Name, Position = props.Position, Size = props.Size, AnchorPoint = props.AnchorPoint,
+				ZIndex = props.ZIndex, SizeConstraint = props.SizeConstraint, Sparkles = false, GhostTransparency = 0.55,
+			})
+			fb:SetAttribute("Model", false)
+			return fb
+		end
+		local vf = UIKit.new("ViewportFrame", {
+			Name = L.Name, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = L.Pos, Size = L.Size,
+			ZIndex = L.Z, Ambient = Color3.fromRGB(175, 175, 190), LightColor = Color3.fromRGB(255, 250, 235),
+			LightDirection = Vector3.new(-1, -2, -0.6), ImageColor3 = L.Color or Color3.new(1, 1, 1), ImageTransparency = L.T or 0,
+		}, holder)
+		model.Parent = vf
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = props.Fov or 34
+		cam.Parent = vf
+		vf.CurrentCamera = cam
+		table.insert(state.Cams, cam)
+		if not state.Center then
+			local cf, size = model:GetBoundingBox()
+			state.Center = cf.Position
+			state.Dist = (size.Magnitude * 0.5) / math.sin(math.rad(cam.FieldOfView * 0.5)) * (props.Fit or 0.92)
+		end
+	end
+	holder:SetAttribute("Model", true)
+	placeIconCams(state, 0)
+	if state.Sway ~= 0 then
+		swayIcons[holder] = state
+		ensureDriver()
+	end
+	return holder
+end
+
+-- Spin a modelIcon once (a press reaction); it eases back to its sway.
+function UIKit.spinModelIcon(holder, degrees)
+	local s = holder and swayIcons[holder]
+	if s then
+		s.Spin += degrees or 120
+	end
+end
 
 -- Reference-style bevelled fill: saturated colour, lighter top, a darker lip along the bottom, faint checker and
 -- a thick dark outline (top pills, chunky buttons). props: Lip (share of the height), Outline, Radius, Checker.

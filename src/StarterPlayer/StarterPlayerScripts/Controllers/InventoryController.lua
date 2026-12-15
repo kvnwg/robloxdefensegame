@@ -7,15 +7,26 @@ local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
 local BuildController = require(script.Parent.BuildController)
 
--- Inventory panel: tabs, item cards (tap to select for selling), sell buttons, and a PLACE button
--- on turret/structure cards that closes the panel and starts build mode (BuildController).
+-- Item panel: the bag's items of one kind, opened by the roll bar's TURRETS or STRUCTURES button
+-- (InventoryController.Toggle(kind); user request 2026-12-14 "instead of bag, just have turrets, and instead of
+-- build just have structures"). Each kind has its own header (colour and live 3D model of the roll bar button).
+-- Item cards (tap to select for selling), sell buttons, and a PLACE button that closes the panel and starts
+-- build mode (BuildController). The bag's capacity is shared by both kinds.
+
+local RP = require(ReplicatedStorage.Shared.Data.RollPresentation)
 
 local InventoryController = {}
 
-local TABS = {
-	{ Label = "Turrets", Category = "Turret", Icon = "Turret" },
-	{ Label = "Structures", Category = "Structure", Icon = "Structure" },
+local B = RP.Bar or {}
+local KINDS = {
+	Turret = { Title = "TURRETS", Color = "Turrets", Icon = "Turret", Model = B.TurretsModel, Noun = "turrets",
+		Empty = "No turrets yet. Your rolls bring them in!" },
+	Structure = { Title = "STRUCTURES", Color = "Structures", Icon = "Structure", Model = B.StructuresModel, Noun = "structures",
+		Empty = "No structures yet. Your rolls bring them in!" },
 }
+
+-- set by Start: open the panel on one kind, or close it when that kind is already showing
+function InventoryController.Toggle(_category) end
 
 function InventoryController:Start()
 	local player = Players.LocalPlayer
@@ -29,7 +40,7 @@ function InventoryController:Start()
 
 	local items = {}
 	local selected = {}
-	local filter = "Turret" -- no "All" tab (user request 2026-12-13)
+	local filter = "Turret" -- the kind on show (no "All", user request 2026-12-13)
 	local dirty = true
 
 	-- Panel
@@ -59,26 +70,47 @@ function InventoryController:Start()
 	UIKit.autoPop(panel, gui)
 	UIKit.trackMenu(panel, gui)
 
-	-- header (UI theme: PanelKit.header in the bag's colour, glossy bag icon, red square X)
-	panel:SetAttribute("ThemeColor", require(script.Parent.PanelKit).headerColor("Bag"))
-	local headerBar, title, close = require(script.Parent.PanelKit).header(panel, { Title = "BAG", Icon = "Bag", Color = "Bag", Height = 52 })
-	-- Trait Reroll count (also shows the reroll result for a few seconds)
+	-- one header per kind (UI theme: PanelKit.header in the roll bar button's colour, with that button's 3D model
+	-- breaking out of the top instead of a flat icon, red square X); only the shown kind's header is visible
+	local headers = {}
+	for cat, K in pairs(KINDS) do
+		local hb, tl, cl = PanelKit.header(panel, { Title = K.Title, Icon = K.Icon, Color = K.Color, Height = 52 })
+		local old = hb:FindFirstChild("HeaderIcon")
+		if old and K.Model then
+			local ap, pos, sz, z = old.AnchorPoint, old.Position, old.Size, old.ZIndex
+			old:Destroy()
+			UIKit.modelIcon(hb, K.Model, {
+				Name = "HeaderIcon", AnchorPoint = ap, Position = pos + UDim2.fromOffset(0, -4), Size = sz + UDim2.fromOffset(10, 10),
+				ZIndex = z, Ghost = true, Fallback = K.Icon, Yaw = (B.ModelIcon or {}).Yaw, Pitch = (B.ModelIcon or {}).Pitch,
+				Fit = (B.ModelIcon or {}).Fit, Sway = 10,
+			})
+		end
+		hb.Visible = cat == filter
+		headers[cat] = { Bar = hb, Title = tl, Close = cl, Color = PanelKit.headerColor(K.Color) }
+	end
+	local headerBar, title = headers[filter].Bar, headers[filter].Title
+	panel:SetAttribute("ThemeColor", headers[filter].Color)
+	-- Bag space (shared by both kinds) and Trait Rerolls (also shows the reroll result for a few seconds)
 	local rerollLabel = UIKit.label(headerBar, {
 		Name = "Rerolls", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 16), Size = UDim2.new(0, 190, 0, 20),
 		TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Right, Max = 15, ZIndex = 8,
 	})
 	UIKit.tooltip(rerollLabel, "Trait Rerolls: give an item a new random trait (button on each card)")
 	local rerollToken = 0
+	local flashUntil = 0 -- a reroll result stays on the label until then
 	local function rerollCount()
 		return tonumber(player:GetAttribute("TraitRerolls")) or 0
 	end
 	local function refreshRerolls()
 		rerollToken += 1
 		rerollLabel.TextColor3 = Color3.new(1, 1, 1)
-		rerollLabel.Text = "Trait Rerolls: " .. NumberFormat.Commas(rerollCount())
+		rerollLabel.Text = "Bag " .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryCount")) or #items)
+			.. "/" .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryMax")) or 0)
+			.. "  ·  Rerolls " .. NumberFormat.Commas(rerollCount())
 	end
 	local function flashReroll(text, ok)
 		rerollToken += 1
+		flashUntil = os.clock() + 3
 		local my = rerollToken
 		rerollLabel.TextColor3 = ok and UIKit.Green or UIKit.Red
 		rerollLabel.Text = tostring(text)
@@ -90,18 +122,9 @@ function InventoryController:Start()
 	end
 	local rerollBusy = false
 
-	-- Tabs
-	local tabs = UIKit.new("Frame", {
-		Name = "Tabs", Position = UDim2.new(0, TK.Space.M, 0, 60), Size = UDim2.new(1, -TK.Space.M * 2, 0, 40), BackgroundTransparency = 1,
-	}, panel)
-	UIKit.new("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
-	}, tabs)
-	local tabButtons = {}
-
-	-- Grid
+	-- Grid (no tab row: each kind has its own button on the roll bar)
 	local scroll = UIKit.new("ScrollingFrame", {
-		Name = "Grid", Position = UDim2.new(0, TK.Space.M, 0, 108), Size = UDim2.new(1, -TK.Space.M * 2, 1, -176),
+		Name = "Grid", Position = UDim2.new(0, TK.Space.M, 0, 62), Size = UDim2.new(1, -TK.Space.M * 2, 1, -130),
 		BackgroundColor3 = TK.Color.Well, BackgroundTransparency = 0, BorderSizePixel = 0,
 		ScrollBarThickness = 4, ScrollBarImageColor3 = TK.Color.Line, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -114,7 +137,7 @@ function InventoryController:Start()
 		CellSize = UDim2.new(0, 150, 0, 104), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
 	}, scroll)
 	local emptyLabel = UIKit.label(panel, {
-		Name = "Empty", Text = "Nothing here yet. Roll for items!", AnchorPoint = Vector2.new(0.5, 0.5),
+		Name = "Empty", Text = KINDS[filter].Empty, AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.8, 0, 0, 40), Visible = false, Max = 20, ZIndex = 2,
 	})
 
@@ -124,8 +147,8 @@ function InventoryController:Start()
 		Icon = "Sell", Tooltip = "Tap item cards to select them, then sell them for Coins",
 	})
 	local sellCommon = UIKit.button(panel, {
-		Name = "SellCommon", Text = "Sell all Common", Position = UDim2.new(0.58, 4, 1, -60), Size = UDim2.new(0.42, -TK.Space.M - 4, 0, 46),
-		BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Coin", Tooltip = "Sell every Common item in your bag",
+		Name = "SellCommon", Text = "Sell Common turrets", Position = UDim2.new(0.58, 4, 1, -60), Size = UDim2.new(0.42, -TK.Space.M - 4, 0, 46),
+		BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Coin", Tooltip = "Sell every Common item of this kind in your bag",
 	}, panel)
 
 	local function catalogItem(entry)
@@ -147,8 +170,18 @@ function InventoryController:Start()
 		local total, count = selectedTotal()
 		sellSel.Text = count > 0 and ("Sell " .. count .. " (+" .. NumberFormat.Short(total) .. ")") or "Select items to sell"
 		sellSel.BackgroundColor3 = count > 0 and TK.Color.Gold or TK.Color.Neutral
-		title.Text = "BAG  " .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryCount")) or #items)
-			.. "/" .. NumberFormat.Commas(tonumber(player:GetAttribute("InventoryMax")) or 0)
+		local n = 0
+		for _, e in ipairs(items) do
+			local it = ItemCatalog.ById[e.ItemId]
+			if it and it.Category == filter then
+				n += 1
+			end
+		end
+		title.Text = KINDS[filter].Title .. "  " .. NumberFormat.Commas(n)
+		sellCommon.Text = "Sell Common " .. KINDS[filter].Noun
+		if os.clock() >= flashUntil then
+			refreshRerolls()
+		end
 	end
 
 	local function sorted()
@@ -290,25 +323,41 @@ function InventoryController:Start()
 		refreshBottom()
 	end
 
-	local function refreshTabs()
-		for _, tb in ipairs(tabButtons) do
-			PanelKit.tabStyle(tb.Button, tb.Category == filter)
+	-- show one kind: its header, its cards; selections of the other kind are dropped (never sell hidden items)
+	local function setKind(category)
+		if not KINDS[category] then
+			return
 		end
+		if category ~= filter then
+			selected = {}
+		end
+		filter = category
+		for cat, h in pairs(headers) do
+			h.Bar.Visible = cat == filter
+		end
+		headerBar, title = headers[filter].Bar, headers[filter].Title
+		rerollLabel.Parent = headerBar
+		panel:SetAttribute("ThemeColor", headers[filter].Color)
+		emptyLabel.Text = KINDS[filter].Empty
+		rebuild()
 	end
 
-	for i, tab in ipairs(TABS) do
-		local b = UIKit.button(tabs, {
-			Name = "Tab_" .. tab.Label, Text = tab.Label, LayoutOrder = i, Size = UDim2.new(1 / #TABS, -5, 1, 0), Max = 18,
-			BackgroundColor3 = UIKit.Grey, Icon = tab.Icon,
-		})
-		table.insert(tabButtons, { Button = b, Category = tab.Category })
-		b.Activated:Connect(function()
-			filter = tab.Category
-			refreshTabs()
-			rebuild()
-		end)
+	InventoryController.Toggle = function(category)
+		if gui.Enabled and filter == category then
+			UIKit.popOut(panel, function()
+				gui.Enabled = false
+			end)
+			return
+		end
+		local wasOpen = gui.Enabled
+		setKind(category)
+		if wasOpen then
+			-- switching kinds while open: the new header's model bounces (the panel's one UIScale is OpenScale)
+			UIKit.punch(headerBar:FindFirstChild("HeaderIcon"), 1.18, 0.25)
+		else
+			gui.Enabled = true
+		end
 	end
-	refreshTabs()
 
 	sellSel.Activated:Connect(function()
 		local uids = {}
@@ -328,7 +377,7 @@ function InventoryController:Start()
 		local uids = {}
 		for _, e in ipairs(items) do
 			local it = catalogItem(e)
-			if it and it.Rarity == "Common" then
+			if it and it.Rarity == "Common" and it.Category == filter then
 				table.insert(uids, e.Uid)
 				selected[e.Uid] = nil
 			end
@@ -338,11 +387,13 @@ function InventoryController:Start()
 		end
 	end)
 
-	close.Activated:Connect(function()
-		UIKit.popOut(panel, function()
-			gui.Enabled = false
+	for _, h in pairs(headers) do
+		h.Close.Activated:Connect(function()
+			UIKit.popOut(panel, function()
+				gui.Enabled = false
+			end)
 		end)
-	end)
+	end
 
 	inventoryUpdate.OnClientEvent:Connect(function(list)
 		items = type(list) == "table" and list or {}

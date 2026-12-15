@@ -378,6 +378,7 @@ UI.Theme = {
 		Shop = rgb(46, 190, 80), Rebirth = rgb(228, 52, 74), Index = rgb(46, 128, 240), Dice = rgb(140, 72, 236),
 		Upgrades = rgb(58, 176, 74), Quests = rgb(22, 170, 190), Spin = rgb(244, 124, 32), Boosts = rgb(226, 70, 152),
 		Daily = rgb(227, 36, 43), Settings = rgb(120, 122, 134), Play = rgb(240, 168, 24), Bag = rgb(184, 112, 48),
+		Turrets = rgb(200, 126, 52), Structures = rgb(58, 130, 220), -- the roll bar's TURRETS / STRUCTURES panels
 		Odds = rgb(36, 150, 214), Build = rgb(58, 130, 220), BaseShop = rgb(170, 104, 50), Turret = rgb(84, 92, 110),
 		Augments = rgb(150, 70, 230), Revive = rgb(228, 52, 74), RunShop = rgb(236, 160, 20), Default = rgb(90, 96, 112),
 	},

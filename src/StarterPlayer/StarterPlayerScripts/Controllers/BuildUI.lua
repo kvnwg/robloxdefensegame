@@ -1,7 +1,7 @@
 -- BuildUI: build-mode UI (helper for BuildController, no Start). Both panels sit in the roll bar's
 -- footprint (bottom-center, 0.46 wide, 280-460 px, 150 px tall) and hide the roll bar while shown:
 --  * Tray: placeable bag items (3D icon, name in its rarity color, count, PLACED tag for turrets
---    already down). Tap one to place it. Opened by the BUILD button / B / gamepad DPad up.
+--    already down). Tap one to place it. Opened by B / gamepad DPad up (the roll bar has TURRETS / STRUCTURES since 2026-12-14).
 --  * Build bar: item name, status line (why a spot is invalid), GRID toggle, and big
 --    ROTATE / PLACE ✓ / CANCEL ✕ buttons that work on touch.
 
