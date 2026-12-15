@@ -22,3 +22,13 @@ def eye(m, x, y, w, h, white, pupil, px=None, py=None, pw=1, ph=1):
         px = x if px is None else px
         py = y if py is None else py
         m.face(px, py, px + pw - 1, py + ph - 1, pupil)
+
+
+def octo(m, cx, cz, y0, y1, r, c, part, rz=None):
+    """Chunky rounded slab: three overlapping boxes (cheap in parts compared to a true circle)."""
+    rz = rz or r
+    a, b = round(r * 0.45), round(r * 0.8)
+    az, bz = round(rz * 0.45), round(rz * 0.8)
+    m.box(cx - r, y0, cz - az, cx + r, y1, cz + az, c, part)
+    m.box(cx - b, y0, cz - bz, cx + b, y1, cz + bz, c, part)
+    m.box(cx - a, y0, cz - rz, cx + a, y1, cz + rz, c, part)

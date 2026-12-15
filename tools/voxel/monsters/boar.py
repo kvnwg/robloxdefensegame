@@ -8,7 +8,7 @@ L = 6  # leg height: body starts here
 
 def build():
     m = Monster("Boar", rig="Walk", height=4.5)
-    legs4(m, x0=2, x1=4, front_z=-5, back_z=3, depth=3, top=L, color=HIDE_D, paw=HOOF, paw_h=2, paw_fwd=1)
+    legs4(m, x0=2, x1=4, front_z=-5, back_z=3, depth=3, top=L, color=HIDE, paw=HOOF, paw_h=2, paw_fwd=1)
     # bulky barrel body
     m.box(-5, L, -7, 5, L + 7, 7, HIDE, "UpperTorso")
     m.box(-4, L + 8, -6, 4, L + 8, 6, HIDE, "UpperTorso")
@@ -30,8 +30,8 @@ def build():
     m.box(-2, L + 1, -15, -1, L + 2, -15, NOSTRIL, "Head")
     m.box(1, L + 1, -15, 2, L + 2, -15, NOSTRIL, "Head")
     # tusks curving up beside the snout
-    m.box(4, L, -14, 5, L + 2, -13, TUSK, "Head")
-    m.box(4, L + 3, -15, 4, L + 5, -15, TUSK, "Head")
+    m.box(4, L - 1, -15, 5, L + 2, -13, TUSK, "Head")
+    m.box(5, L + 3, -16, 6, L + 5, -15, TUSK, "Head")
     m.pivot("Head", 0.5, L + 4, -8)
     # ears
     m.box(3, L + 9, -10, 4, L + 10, -9, MANE, "RightEar")

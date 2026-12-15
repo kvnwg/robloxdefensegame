@@ -11,12 +11,12 @@ def build():
     m = Monster("DreadKnight", rig="Walk", height=15, boss=True,
                 notes="Neon: eyes, belt line, blade core, pommel (#7cf0a8)")
     k = biped(m, torso_w=12, torso_h=10, torso_d=7, leg_h=6, leg_w=4, leg_d=5, leg_gap=1, arm_w=3, arm_d=5, arm_h=9,
-              head_w=10, head_h=10, head_d=9, skin=ARMOR, shirt=ARMOR, pants=ARMOR_D, boots=BOOT, hands=ARMOR_D,
+              head_w=10, head_h=10, head_d=9, skin=ARMOR, shirt=ARMOR, pants=ARMOR, boots=BOOT, hands=ARMOR_D,
               head_c=ARMOR, hip_h=2)
     ty0, ty1, hy, hf, tf = k["torso_y0"], k["torso_y1"], k["head_y0"], k["head_front"], k["torso_front"]
     hy1 = k["head_y1"]
     # leg knee plates
-    m.paint(-9, 3, -9, 9, 3, 9, ARMOR)
+    m.paint(-9, 3, -9, 9, 3, 9, ARMOR_D)
     # chest band (darker lower torso) + glowing belt line all round
     m.paint(-6, ty0, -9, 6, ty0 + 3, 9, ARMOR_D)
     m.paint(-6, ty0 + 3, -9, 6, ty0 + 3, 9, GLOW)
@@ -59,7 +59,7 @@ def build():
     m.box(sx, hand - 2, sz0, sx, hand + 1, sz1, GRIP, "RightUpperArm")
     m.box(sx, hand - 3, sz0, sx, hand - 3, sz1, GLOW, "RightUpperArm")
     m.box(sx - 3, hand + 2, sz0, sx + 3, hand + 2, sz1, TRIM, "RightUpperArm")
-    m.box(sx - 1, hand + 3, sz0, sx + 1, hand + 21, sz1, BLADE, "RightUpperArm")
-    m.box(sx, hand + 4, sz0, sx, hand + 20, sz0, GLOW, "RightUpperArm")
-    m.box(sx, hand + 22, sz0, sx, hand + 23, sz1, BLADE, "RightUpperArm")
+    m.box(sx - 1, hand + 3, sz0, sx + 1, hand + 24, sz1, BLADE, "RightUpperArm")
+    m.box(sx, hand + 4, sz0, sx, hand + 23, sz0, GLOW, "RightUpperArm")
+    m.box(sx, hand + 25, sz0, sx, hand + 26, sz1, BLADE, "RightUpperArm")
     return m

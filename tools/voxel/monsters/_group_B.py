@@ -25,3 +25,31 @@ def eye(m, x0, y0, w, h, c="#1e1e2a", shine="#ffffff", shine_right=False):
         sx = x0 + w - 1 if shine_right else x0
         m.face(sx, y0 + h - 1, sx, y0 + h - 1, shine)
     return m
+
+
+PROFILE = (0.62, 0.86, 0.97, 1.0, 1.0, 0.95, 0.82, 0.6)
+
+
+def lump(m, cx, y0, cz, rx, rz, h, c, part="UpperTorso", profile=PROFILE, cut_f=0.4):
+    """Rounded blob made of `h` octagon slabs from y0 upward (radius follows `profile`). Cheap sphere stand-in."""
+    for i in range(h):
+        t = profile[min(len(profile) - 1, int(i * len(profile) / h))]
+        hx, hz = max(1, round(rx * t)), max(1, round(rz * t))
+        oct_slab(m, y0 + i, y0 + i, hx, hz, max(1, round(min(hx, hz) * cut_f)), c, part, cz, cx)
+    return m
+
+
+def round_slab(m, y0, y1, r, rz, c, part="UpperTorso", cx=0, cz=0):
+    """12-sided slab of radius r (x) / rz (z) from 3 overlapping rectangles."""
+    a, az = r, rz
+    m.box(cx - round(a * 0.45), y0, cz - az, cx + round(a * 0.45), y1, cz + az, c, part)
+    m.box(cx - round(a * 0.75), y0, cz - round(az * 0.75), cx + round(a * 0.75), y1, cz + round(az * 0.75), c, part)
+    m.box(cx - a, y0, cz - round(az * 0.45), cx + a, y1, cz + round(az * 0.45), c, part)
+    return m
+
+
+def round_blob(m, layers, c, part="UpperTorso", cx=0, cz=0):
+    """layers: list of (y0, y1, r, rz) round slabs."""
+    for (y0, y1, r, rz) in layers:
+        round_slab(m, y0, y1, r, rz, c, part, cx, cz)
+    return m
