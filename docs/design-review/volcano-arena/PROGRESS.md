@@ -15,3 +15,7 @@ Updated after every step, so the work can be picked up if a session stops.
 4. Lava rivers: crust, lights and an `Avoid` list. Add an Eruption look in `WeatherController`.
 5. Screenshots on desktop and phone, two critique rounds, then `WorldMapCapture.Capture("Volcano")`, restore the Grasslands in Edit and delete `_ArtRoutes`.
 6. NOTE.md, CLAUDE.md (Built so far, checklist, Testing), manifest, commit and push.
+
+## After the Volcano
+Pause world building (user decision 2026-12-15) and work through `docs/design-review/request-check.md`.
+Resume the Ocean Islands, Haunted Forest and Sky Realm after 2026-12-16, 1 PM EST.
