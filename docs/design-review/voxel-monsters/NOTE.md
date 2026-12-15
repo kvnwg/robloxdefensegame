@@ -18,7 +18,7 @@ Built in the cloud session (no Studio there). Every monster was checked against 
 | `monsters/*.py` | Each monster drawn in code on a 0.25-stud voxel grid. Body-part groups use R15 names (LowerTorso, UpperTorso, Head, arms, legs, wings, Tail, ears, Antenna), each with a pivot at its joint. |
 | `vox.py` | Voxel model, greedy merge into boxes per (part, colour), Luau export. |
 | `kits.py` | How each monster moves: MonsterKitPrep options (Height, Bob, Stride, Swing, Glow, per-joint Anim and Chop). |
-| `variants.py` | Colour variants: whole colour families moved to a new hue, keeping each colour's light and shade steps. `check()` fails the build if a base monster's colours change under a variant. |
+| `variants.py` | Colour variants: whole colour families moved to a new hue, keeping each colour's light and shade steps. `check()` fails the build if a base monster's colours change under a variant; `python variants.py` also prints `audit()`, the colours a variant may have missed. |
 | `build.py` | Writes the Luau data, previews, `contact-sheet.png` and `variants-sheet.png`. |
 | `compare.py` | The monster next to its crop of the sheet, same angle. |
 | `pose.py` | The game's procedural animation re-done in Python: rest, walk, wind-up and strike poses (`--worlds` writes the per-world sheets). |
@@ -42,6 +42,7 @@ Run from `tools/voxel`: `python build.py` (everything), `python build.py orc` (o
   - **Weapons held upright** (axes, staves, clubs, swords, spears, raised flame arms, the kraken's tentacles) now use a negative Chop. A forward arm swing flipped them out behind the monster. Now the weapon tips back on the wind-up and comes over and down in front on the strike. Bipeds also bend at the waist.
   - **Long and hopping bodies tip less** on the lunge (`LungePitch` in `kits.py`; the game's default is 0.32): hoppers 0.1, the dragon and the fire ant 0.08, beetles and serpents 0.12, scorpions 0.15, the boar 0.2, the rat 0.25. With the default, a long body drove its head and claws into the ground.
   - **Arms held out to the sides** (the scarecrow's) swing about Y instead (`ChopAxis`), so both come forward in a grab.
+  - **Limbs lying on the ground** (the octopus's tentacles) skip the wind-up (`ChopWind` 0), so they never draw back into the ground.
 - **Death:** the server parks the dead model in `workspace.DyingEnemies` for half a second, with `DeathFrom` (the turret's position). `EnemyRagdollController` copies its visible parts, bone by bone, into pieces joined with ball sockets, throws them away from the shot, and fades them out. Budget: 10 ragdolls and 400 parts at once; to make room, the oldest fade out in 0.15 s instead of vanishing (`Fx.Ragdoll.EvictFade`).
 - **Death puff colour:** the monster's most common visible colour (`Puff`). MonsterKitPrep's own guess counted hidden fill voxels.
 
@@ -73,9 +74,13 @@ Run from `tools/voxel`: `python build.py` (everything), `python build.py orc` (o
    - **Sun wisp** (GhostSun): recoloured for the reworked ghost. Its colour keys were stale, so `variants.check()` failed.
    - **Slime toppers wobble** as they hop. Their kits named an "Antenna" joint the slimes don't have; it is the Head now.
    - **Fire ant:** its head swings less on the strike (Chop −0.15), so the jaws stay above the ground.
-   - **Strike sheets per world** (`poses/<World>.png`, `python pose.py --worlds`): each enemy at rest, mid-stride, winding up and striking. Two attacks barely moved:
+   - **Strike sheets per world** (`poses/<World>.png`, `python pose.py --worlds`): each enemy at rest, mid-stride, winding up and striking. Four attacks read wrong:
      - The Blackwood Scarecrow boss holds its arms straight out on the cross-beam, so a chop about X only rolled them. Its arms now grab forward about Y (new joint option `ChopAxis`, read by `EnemyAnimController`), its head dips and it leans in.
      - The Stone Gargoyle only tipped a little. On a hit its wings now mantle forward and its head bites.
+     - The mimic's lid flung open on the strike (the Chop had the wrong sign). Now it gapes wider in the wind-up and snaps shut on the hit.
+     - The octopus only lifted the tips of its two front tentacles; the side tentacles rolled on the spot, and their back edges dipped under the ground. Now the arm pivots sit behind both arm tentacles, the front pair whips up on the hit, and they skip the wind-up (`ChopWind`).
+   - **Octopus** (Ink Spitter): its head was a straight-sided barrel with small eyes. Now it is an egg with a light cap, big goggle eyes either side of a nose ridge, and tentacles that arch, wave and curl up at the tips, as on the sheet (69 → 94 parts).
+   - **Ink octopus colours:** its tentacles kept two gold shades, because the variant's colour family missed them. A new audit lists, for every variant, the base colours it leaves alone that sit close in hue to one it recolours. The rest are meant to stay (bone, horns, teeth, wood, gold trim, eyes).
    - **Ragdoll budget:** the oldest ragdoll fades out in 0.15 s to make room, instead of vanishing.
    - **Boss titles** (`Fx.BossCard.Titles`) checked against the monsters they now are. Five changed with their new names: Sunscorched Minotaur "Bull of the Burning Sands", Glacier Giant "Walker of the Endless Ice", Mire Queen "Queen of the Mire Swarm", Dread Knight "Oathbreaker of the Hollow" and Blackwood Scarecrow "Watcher of the Dead Fields".
 

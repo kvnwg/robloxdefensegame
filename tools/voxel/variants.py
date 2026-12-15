@@ -157,7 +157,8 @@ V("BoarMagma", "boar",
   kit=dict(Height=5.0), neon=["#ff8a2a", "#ff6a1e"], note="basalt boar with a glowing snout (tank)")
 
 # ---- 6 Ocean Islands: sand #F0DCA8, water #2EC4D8, palm #3E9A5A, coral #FF7A8C
-V("OctopusInk", "octopus", family("#dca032", "#7a48b0", ["#dca032", "#f4b93a", "#f2c983"]), note="violet ink octopus")
+V("OctopusInk", "octopus", family("#dca032", "#7a48b0", ["#dca032", "#f4b93a", "#f2c983", "#e6ab36", "#f7c65a"]),
+  note="violet ink octopus (the tentacle mid and tip shades too)")
 V("MimicSunken", "mimic",
   M(family("#b5733a", "#4f7a78", ["#b5733a", "#8a5428"], sat=0.7), family("#5d646e", "#3f9a86", ["#5d646e", "#7d8590"])),
   note="sea-worn chest with verdigris bands")
@@ -243,6 +244,33 @@ def check():
     return out
 
 
+
+def audit():
+    """Colours a variant may have missed: base colours it leaves alone that are saturated and close in hue to one
+    it recolours (e.g. a lighter tentacle tip shade left gold on a violet octopus). Most hits are meant to stay
+    (bone, horns, teeth, wood, gold trim, eyes): look at the variant before changing it. Returns lines to print."""
+    from collections import Counter
+
+    def hls(c):
+        return colorsys.rgb_to_hls(*_rgb(c))
+    out = []
+    for name in sorted(VARIANTS):
+        v = VARIANTS[name]
+        base = importlib.import_module("monsters." + v["base"]).build()
+        seen = Counter(base.v[k][0].lower() for k in base.exposed())
+        mapped = [c for c in v["colors"] if hls(c)[2] >= 0.2]
+        hits = []
+        for c, n in seen.most_common():
+            h, l, sat = hls(c)
+            if c in v["colors"] or sat < 0.25 or not 0.12 <= l <= 0.92 or not mapped:
+                continue
+            dh, near = min((min(abs(h - hls(m)[0]), 1 - abs(h - hls(m)[0])), m) for m in mapped)
+            if dh < 0.07:
+                hits.append(f"{c} x{n} (near {near})")
+        if hits:
+            out.append(f"{name} ({v['base']}): " + "; ".join(hits))
+    return out
+
 def lua():
     """_Variants.lua: per variant Base, Colors, Neon, Kit."""
     import vox
@@ -263,3 +291,10 @@ def lua():
         lines.append(f"\t\tKit = {{ {kit} }} }},")
     lines.append("}")
     return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    # python3 variants.py: the build check, then the audit of colours a variant may have missed
+    problems = check()
+    print("\n".join(problems) if problems else "check: ok")
+    print("\n".join(audit()))

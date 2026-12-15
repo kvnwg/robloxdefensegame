@@ -89,6 +89,9 @@ local function setup(model)
 				-- swing about X on a hit (attack): arms chop forward unless the kit says otherwise
 				Chop = d:GetAttribute("Chop") or (d.Name:find("Shoulder") and ATTACK_ARM or nil),
 				ChopAxis = d:GetAttribute("ChopAxis"), -- "Y" / "Z": swing sideways instead (arms held out to the sides)
+				-- share of the wind-up the joint does (default 1; 0 = none: a tentacle lying on the ground can't
+				-- draw back into it)
+				ChopWind = d:GetAttribute("ChopWind"),
 			}
 			table.insert(r.Joints, j)
 			if j.Anim == "Body" then
@@ -351,7 +354,7 @@ local function animate(r, dt, t, pos)
 		if chop ~= 0 and j.Chop then
 			-- attack swing (positive X = an arm forward, a head up, a lid open). An arm held out to the side
 			-- swings about Y instead (ChopAxis "Y": negative on the left arm, positive on the right = both forward)
-			local c = j.Chop * chop
+			local c = j.Chop * (chop < 0 and chop * (j.ChopWind or 1) or chop)
 			local turn = j.ChopAxis == "Y" and CFrame.Angles(0, c, 0)
 				or j.ChopAxis == "Z" and CFrame.Angles(0, 0, c)
 				or CFrame.Angles(c, 0, 0)

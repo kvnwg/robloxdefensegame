@@ -245,7 +245,7 @@ class Rig:
         elif k == "Twist":
             x = R(0, -math.sin(w + a["Ph"]) * a["Amp"] * move, 0)
         if chop != 0 and a.get("Chop"):
-            c = a["Chop"] * chop
+            c = a["Chop"] * (chop * a.get("ChopWind", 1) if chop < 0 else chop)
             ax = a.get("ChopAxis")
             x = x * (R(0, c, 0) if ax == "Y" else R(0, 0, c) if ax == "Z" else R(c, 0, 0))
         return x

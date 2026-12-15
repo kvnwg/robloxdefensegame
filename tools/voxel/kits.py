@@ -13,8 +13,9 @@ EnemyAnimController animates (all procedural, no animation clips):
             -1 left), Axis (Sway: "X" / "Y" / "Z"), Chop (radians the joint swings about X when the monster lands a hit:
             positive = an arm forward / up, a head back, a lid open; negative = a head dipping, a tail stinging over),
             ChopAxis ("Y" / "Z": swing about that axis instead, for arms held out to the sides; about Y a negative left
-            and a positive right Chop swing both arms forward), and on "Root" (the body) Roll / Lean (walk waddle /
-            forward lean).
+            and a positive right Chop swing both arms forward), ChopWind (share of the wind-up the joint does, default
+            1; 0 for limbs lying on the ground, which would draw back into it), and on "Root" (the body) Roll / Lean
+            (walk waddle / forward lean).
   LungePitch  how far the whole body tips forward on a hit (radians, default 0.32), written onto Joints.Root. Long,
             low bodies tip about their middle, so their head or front legs would dip into the ground: they use less
             (checked with the ground test, every monster's strike keeps above its feet to about a voxel).
@@ -90,7 +91,9 @@ KITS = {
     "treant": dict(BOSS_BIPED, Height=BOSS_HEIGHT, Glow="#ffb627", Joints=arms(1.6)),
     "golem": dict(BOSS_BIPED, Height=BOSS_HEIGHT, Glow="#5fe0f5", Swing=0.32, Joints=arms(1.8)),
     "ghost": dict(Joints=arms(-1.0, -1.0, Anim="Sway", Axis="X", Amp=0.25, Freq=2.5)),     # raised "boo" arms swoop down
-    "mimic": dict(HOP, Joints={"Head": dict(Anim="Chomp", Amp=-0.7, Freq=6, Chop=0.6)}),  # modelled open: snaps shut
+    # the lid is modelled open, standing up behind the chest: a negative turn tips it forward (shut). It gapes a little
+    # wider in the wind-up and snaps shut on the hit
+    "mimic": dict(HOP, Joints={"Head": dict(Anim="Chomp", Amp=-0.7, Freq=6, Chop=-0.9)}),
     "slime_king": dict(HOP, Height=BOSS_HEIGHT, Bob=(0.22, H), Glow="#ff7fbf"),     # pink light for the pink king
     "dragon": dict(QUAD, Height=BOSS_HEIGHT, Glow="#ffcf2a", Swing=0.4, ArmSwing=0.4, LungePitch=0.08,
                    Joints=merge(QUAD_JOINTS, arms(0.6), wings(2.0, 0.2), {"Head": dict(Chop=-0.4)})),
@@ -119,8 +122,10 @@ KITS = {
     "fishfolk": dict(BIPED, Joints=arms(WEAPON, 0.5)),                            # trident right
     # ---- sheet 3 ----
     "jellyfish": dict(Joints={"Tail": dict(Anim="Sway", Axis="X", Amp=0.3, Freq=2.2, Chop=0.7)}),
-    "octopus": dict(BUG, LungePitch=0.12, Joints=merge(legs_skitter(0.25), arms(0.35, 0.35, Anim="Skitter", Amp=0.25),
-                                                       {"Root": dict(Roll=0.06, Lean=0.0)})),  # ground tentacles: small chop
+    # the two front tentacles whip up on a hit; they lie on the ground, so they skip the wind-up (ChopWind 0)
+    "octopus": dict(BUG, LungePitch=0.12, Joints=merge(legs_skitter(0.25),
+                                                       arms(0.75, 0.75, Anim="Skitter", Amp=0.25, ChopWind=0),
+                                                       {"Root": dict(Roll=0.06, Lean=0.0)})),
     "rhino_beetle": dict(BUG, LungePitch=0.12, Joints=merge(legs_skitter(), arms(0.5, 0.5, Anim="Skitter", Amp=0.3),
                                            {"Head": dict(Chop=-0.5), "Root": dict(Roll=0.02, Lean=0.0)})),
     "wasp": dict(Joints=merge(wings(30, 0.35), {"Tail": dict(Chop=0.6), "Antenna": dict(Amp=0.25)},
