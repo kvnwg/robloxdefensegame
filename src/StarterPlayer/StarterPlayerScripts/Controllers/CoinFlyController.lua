@@ -4,6 +4,8 @@
 --   CoinFly.SetTarget(guiObject)     the Coin chip (RollController)
 --   CoinFly.Fly(worldPos, amount)    called by PolishFxController when your Coins go up right after a nearby
 --                                    kill. Returns true if coins fly (target visible, kill on screen).
+--   CoinFly.FlyFrom(guiObject, amount) the same from the centre of a gui object (an auto-sold roll in the roll
+--                                    slot, RevealController).
 --   CoinFly.TakeClaim()              -> { Delay, Seconds } once per fly started in the last moment, so the
 --                                    counter (RollController) waits for the coins to land.
 --   AudioController's own "Coin on Coins up" sound is skipped while a fly is pending (SetCoinSoundFilter).
@@ -139,6 +141,8 @@ function CoinFly.SetTarget(obj)
 end
 
 -- Coins from a world position into the counter. Returns true if it started.
+local launch -- below
+
 function CoinFly.Fly(worldPos, amount)
 	local cam = workspace.CurrentCamera
 	local goal = targetPoint()
@@ -149,7 +153,20 @@ function CoinFly.Fly(worldPos, amount)
 	if not onScreen or sp.Z <= 0 then
 		return false
 	end
-	local start = Vector2.new(sp.X, sp.Y)
+	return launch(Vector2.new(sp.X, sp.Y), amount)
+end
+
+function CoinFly.FlyFrom(obj, amount)
+	if typeof(obj) ~= "Instance" or not obj:IsA("GuiObject") or not targetPoint() then
+		return false
+	end
+	-- AbsolutePosition is measured from below the top bar, also in IgnoreGuiInset guis; this gui's origin is the
+	-- screen's top-left
+	local pos = obj.AbsolutePosition + obj.AbsoluteSize / 2 + GuiService:GetGuiInset()
+	return launch(pos, amount)
+end
+
+function launch(start, amount)
 	local n = math.clamp(math.floor(C.Min + math.log10(math.max(tonumber(amount) or 1, 1)) * 1.5), C.Min, C.Max)
 	local now = os.clock()
 	local started = 0

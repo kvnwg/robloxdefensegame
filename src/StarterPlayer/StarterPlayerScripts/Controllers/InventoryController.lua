@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local ItemStats = require(ReplicatedStorage.Shared.Util.ItemStats)
+local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
 local BuildController = require(script.Parent.BuildController)
@@ -232,13 +233,65 @@ function InventoryController:Start()
 		Name = "SellSelected", Position = UDim2.new(0, TK.Space.M, 1, -60), Size = UDim2.new(0.58, -TK.Space.M - 4, 0, 46), Max = 18,
 		Icon = "Sell", Tooltip = "Tap item cards to select them, then sell them for Coins",
 	})
-	local sellCommon = UIKit.button(panel, {
-		Name = "SellCommon", Text = "Sell Common turrets", Position = UDim2.new(0.58, 4, 1, -60), Size = UDim2.new(0.42, -TK.Space.M - 4, 0, 46),
-		BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Coin", Tooltip = "Sell every Common item of this kind in your bag",
+	-- SELL UNUSED (user request 2026-12-15, "have an option to sell unused turrets and structures"): sells every bag
+	-- item of this kind that is outside your best N of it (N = your placement cap; placed ones count and are never
+	-- sold). Turrets rank by DPS (as the turret hotbar does), structures by rarity, then health. Tap twice.
+	local sellUnused = UIKit.button(panel, {
+		Name = "SellUnused", Text = "Sell unused", Position = UDim2.new(0.58, 4, 1, -60), Size = UDim2.new(0.42, -TK.Space.M - 4, 0, 46),
+		BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Coin",
+		Tooltip = "Sell everything you can't fit: all but your best of this kind, up to your placement limit (placed ones count). Tap twice",
 	}, panel)
+	local unusedArmed = 0 -- os.clock() until which the second tap sells
+	local doomed = {} -- [uid] = true while SELL UNUSED waits for its second tap: those cards show red
+	local cardsByUid = {} -- [uid] = { Card, Entry, Sig, TierColor } (filled by rebuild below)
+	local styleCard -- set below
 
 	local function catalogItem(entry)
 		return ItemCatalog.ById[entry.ItemId]
+	end
+
+	-- how good an item is, for SELL UNUSED: a number for turrets (DPS), { rarity order, health } for structures
+	local function strength(it, mutation, trait)
+		local st = ItemStats.Compute(it, mutation, trait)
+		if it.Category == "Turret" then
+			return { (st.Damage or 0) * (st.FireRate or 0) * (1 + 0.15 * (st.Splash or 0)), 0 }
+		end
+		local r = Rarities.ById[it.Rarity]
+		return { (r and r.Order) or 1, st.Health or 0 }
+	end
+
+	-- bag entries of this kind outside your best N (N = placement cap), and what they sell for
+	local function unusedOf(kind)
+		local limit = player:GetAttribute(kind == "Turret" and "TurretLimit" or "StructureLimit") or 3
+		local list = {}
+		local placedFolder = workspace:FindFirstChild("Placed")
+		if placedFolder then
+			for _, m in ipairs(placedFolder:GetChildren()) do
+				if m:GetAttribute("Owner") == player.UserId and m:GetAttribute("Category") == kind then
+					local it = ItemCatalog.Get(m:GetAttribute("ItemId") or "")
+					if it then table.insert(list, { S = strength(it, m:GetAttribute("Mutation"), m:GetAttribute("Trait")), Placed = true }) end
+				end
+			end
+		end
+		for _, e in ipairs(items) do
+			local it = catalogItem(e)
+			if it and it.Category == kind then
+				table.insert(list, { S = strength(it, e.Mutation, e.Trait), Entry = e })
+			end
+		end
+		table.sort(list, function(a, b)
+			if a.S[1] ~= b.S[1] then return a.S[1] > b.S[1] end
+			if a.S[2] ~= b.S[2] then return a.S[2] > b.S[2] end
+			return a.Placed == true and b.Placed ~= true -- on a tie, the placed one stays in the lineup
+		end)
+		local uids, total = {}, 0
+		for i, x in ipairs(list) do
+			if i > limit and x.Entry then
+				table.insert(uids, x.Entry.Uid)
+				total += tonumber(x.Entry.SellValue) or 0
+			end
+		end
+		return uids, total
 	end
 
 	local function selectedTotal()
@@ -264,7 +317,29 @@ function InventoryController:Start()
 			end
 		end
 		title.Text = KINDS[filter].Title .. "  " .. NumberFormat.Commas(n)
-		sellCommon.Text = "Sell Common " .. KINDS[filter].Noun
+		local unused, gain = unusedOf(filter)
+		local was = doomed
+		doomed = {}
+		if os.clock() < unusedArmed and #unused > 0 then
+			sellUnused.Text = "Confirm: +" .. NumberFormat.Short(gain) .. " Coins"
+			sellUnused.BackgroundColor3 = TK.Color.Gold
+			sellUnused.TextTransparency = 0
+			for _, uid in ipairs(unused) do doomed[uid] = true end
+		else
+			unusedArmed = 0
+			sellUnused.Text = #unused > 0 and ("Sell " .. #unused .. " unused") or "None unused"
+			sellUnused.BackgroundColor3 = TK.Color.Neutral
+			sellUnused.TextTransparency = #unused > 0 and 0 or 0.4
+		end
+		-- the cards it would sell show red while it waits for the second tap
+		for uid in pairs(was) do
+			local rec = not doomed[uid] and cardsByUid[uid]
+			if rec then styleCard(rec.Card, uid, rec.TierColor) end
+		end
+		for uid in pairs(doomed) do
+			local rec = cardsByUid[uid]
+			if rec then styleCard(rec.Card, uid, rec.TierColor) end
+		end
 		if os.clock() >= flashUntil then
 			refreshRerolls()
 		end
@@ -292,10 +367,12 @@ function InventoryController:Start()
 		return list
 	end
 
-	local function styleCard(card, uid, tierColor)
+	function styleCard(card, uid, tierColor)
 		local st = card:FindFirstChild("RarityStroke") or card:FindFirstChildOfClass("UIStroke")
 		local isSel = selected[uid] == true
-		UIKit.rarityFrameOverride(st, isSel and UIKit.White or nil, isSel and 5 or (st:GetAttribute("TierThickness") or 2))
+		local red = doomed[uid] == true
+		UIKit.rarityFrameOverride(st, red and Color3.fromHex("EF4E4E") or (isSel and UIKit.White or nil),
+			(isSel or red) and 5 or (st:GetAttribute("TierThickness") or 2))
 		card.Check.Visible = isSel
 	end
 
@@ -420,7 +497,6 @@ function InventoryController:Start()
 
 	-- cards by Uid: a card is kept while its item, mutation, trait, price and the reroll button stay the same,
 	-- so a roll only adds the new card instead of redrawing every picture
-	local cardsByUid = {}
 	local function signature(e)
 		return table.concat({ tostring(e.ItemId), tostring(e.Mutation), tostring(e.Trait), tostring(e.SellValue),
 			rerollCount() > 0 and "r" or "" }, "|")
@@ -645,19 +721,35 @@ function InventoryController:Start()
 		end
 	end)
 
-	sellCommon.Activated:Connect(function()
-		local uids = {}
-		for _, e in ipairs(items) do
-			local it = catalogItem(e)
-			if it and it.Rarity == "Common" and it.Category == filter then
-				table.insert(uids, e.Uid)
-				selected[e.Uid] = nil
-			end
+	sellUnused.Activated:Connect(function()
+		local uids = unusedOf(filter)
+		if #uids == 0 then
+			unusedArmed = 0
+			refreshBottom()
+			return
 		end
-		if #uids > 0 then
-			sellRequest:FireServer(uids)
+		if os.clock() >= unusedArmed then
+			-- first tap: outline what it sells in red and show what it pays; the second tap within 4 s sells
+			unusedArmed = os.clock() + 4
+			refreshBottom()
+			UIKit.punch(sellUnused, 1.06, 0.15)
+			task.delay(4.05, function()
+				if unusedArmed ~= 0 and os.clock() >= unusedArmed then refreshBottom() end
+			end)
+			return
 		end
+		unusedArmed = 0
+		for _, uid in ipairs(uids) do selected[uid] = nil end
+		-- the server re-checks every item and takes at most 200 a request (RollService:Sell)
+		if #uids > 200 then uids = table.move(uids, 1, 200, 1, {}) end
+		sellRequest:FireServer(uids)
+		refreshBottom()
 	end)
+	-- placing or picking up changes what's in use
+	player:GetAttributeChangedSignal("TurretsPlaced"):Connect(function() if gui.Enabled then refreshBottom() end end)
+	player:GetAttributeChangedSignal("StructuresPlaced"):Connect(function() if gui.Enabled then refreshBottom() end end)
+	player:GetAttributeChangedSignal("TurretLimit"):Connect(function() if gui.Enabled then refreshBottom() end end)
+	player:GetAttributeChangedSignal("StructureLimit"):Connect(function() if gui.Enabled then refreshBottom() end end)
 
 	for _, h in pairs(headers) do
 		h.Close.Activated:Connect(function()

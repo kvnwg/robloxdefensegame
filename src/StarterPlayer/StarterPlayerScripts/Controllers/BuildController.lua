@@ -294,7 +294,7 @@ local function freeSlots(item, ignore)
 		if hb then
 			for _, a in ipairs(hb:GetChildren()) do
 				local slotType = a:IsA("Attachment") and string.match(a.Name, "^Slot_(%a+)_")
-				if slotType and table.find(item.Mounts or {}, slotType) and not host:GetAttribute("Used_" .. a.Name)
+				if slotType and table.find(item.Mounts or {}, slotType) and not host:GetAttribute("Used_" .. a.Name) and not a:GetAttribute("Down")
 					and not (ignore and PlacementRules.Ignored(hb, ignore))
 					and PlacementRules.SlotPlacement(item, host, a.Name, ignore) then -- skips slots a connected neighbour blocks
 					table.insert(list, { Host = host, Name = a.Name, Pos = a.WorldPosition, CF = a.WorldCFrame })

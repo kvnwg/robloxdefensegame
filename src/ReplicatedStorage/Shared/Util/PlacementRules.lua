@@ -135,6 +135,7 @@ function PlacementRules.SlotPlacement(item, host, slotName: string, ignore)
 	local slotType = string.match(slotName, "^Slot_(%a+)_")
 	if not table.find(item.Mounts or {}, slotType) then return nil, item.Name .. " can't be mounted on a " .. string.lower(slotType or "?") end
 	if host:GetAttribute("Used_" .. slotName) then return nil, "That slot is taken" end
+	if a:GetAttribute("Down") then return nil, "That room has fallen" end -- a fortress room in rubble
 	local size = ItemModels.Size(item)
 	local cf = a.WorldCFrame * CFrame.new(0, size.Y / 2, 0)
 	local skip = { host }
@@ -203,8 +204,9 @@ function PlacementRules.Snap(item, x: number, z: number, rot: number, ignore)
 				local w = quarter == 90 and size.Z or size.X -- extent along host X
 				local d = quarter == 90 and size.X or size.Z -- extent along host Z
 				local lp = hcf:PointToObjectSpace(Vector3.new(x, hcf.Y, z))
-				-- stacking: pointing inside the host's footprint puts the piece on top of it
-				if math.abs(lp.X) <= hs.X / 2 and math.abs(lp.Z) <= hs.Z / 2 then
+				-- stacking: pointing inside the host's footprint puts the piece on top of it (not on or as a fortress:
+				-- its rooms have different heights and fall one by one)
+				if math.abs(lp.X) <= hs.X / 2 and math.abs(lp.Z) <= hs.Z / 2 and not m:GetAttribute("Fortress") and not item.Fortress then
 					local ox, oz = slide(lp.X, hs.X, w), slide(lp.Z, hs.Z, d)
 					local wp = hcf:PointToWorldSpace(Vector3.new(ox, 0, oz))
 					local topY = hcf.Y + hs.Y / 2

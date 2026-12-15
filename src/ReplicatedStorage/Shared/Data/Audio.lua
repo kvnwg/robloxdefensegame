@@ -40,7 +40,7 @@ Audio.Sfx = {
 	-- one transient and a short tail (measured with AudioAnalyzer); played at a steady pitch
 	RollTick     = { Id = id(137727855471828), Volume = 2.2, Pitch = 0.03, Gap = 0.03 },      -- "Tick"
 	ReelStop     = { Id = id(3299794881), Volume = 0.55, Pitch = 0.02, Gap = 0.15 },         -- Slot Machine Stop (reel stop ding, 0.6 s)
-	LuckLand     = { Id = id(9119220620), Volume = 2.2, Gap = 0.15 },                        -- Slot Machine 19 (PSE): jackpot pings, 0.8 s
+	LuckLand     = { Id = id(99563349329436), Volume = 1.6, Gap = 0.15 },                      -- "KACHING" (user's pick 2026-12-15), pitched up per stack
 	LuckBells    = { Id = id(2415965014), Volume = 3, Gap = 0.3 },                           -- ding-ding stronger (casino bells, 0.7 s)
 	LuckJackpot  = { Id = id(9119220836), Volume = 2, Gap = 0.5 },                           -- Slot Machine 3 (PSE): jackpot 7 jingle, 2 s
 	RareChime    = { Id = id(9116394545), Volume = 0.7 },                                    -- Magic Glows Soft Clusters Of Chiming Hits 1 (PSE)

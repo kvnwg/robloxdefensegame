@@ -419,6 +419,82 @@ local function laser(from: Vector3, targets, kind: string, color: Color3, splash
 	end
 end
 
+-- Pierce: targets = { target, end of the line, other enemies cut }. Lasers draw a thick line muzzle -> target -> end;
+-- bolts (Arrow) fly the whole line. The target blasts when splashR > 0 (Sniper).
+local function pierce(from: Vector3, targets, kind: string, color: Color3, splashR: number, width: number)
+	local cfg = Fx.Beams.Pierce
+	local tgt, stop = targets[1], targets[2]
+	if typeof(tgt) ~= "Vector3" or typeof(stop) ~= "Vector3" then return end
+	if kind == "Arrow" or Fx.Projectiles[kind] and kind ~= "Laser" and kind ~= "Beam" then
+		launch(from, stop, kind, color, 0)
+	else
+		local w = math.max(cfg.MinWidth, (width or 2) * cfg.WidthMult)
+		local list = {}
+		for _, seg in ipairs({ { from, tgt }, { tgt, stop } }) do
+			local outer = acquireBeam()
+			if outer then
+				setBeam(outer, seg[1], seg[2], w, color, 0.15)
+				table.insert(list, outer)
+			end
+			local core = acquireBeam()
+			if core then
+				setBeam(core, seg[1], seg[2], w * 0.4, WHITE, 0)
+				table.insert(list, core)
+			end
+		end
+		if #list > 0 then fadeBeams(list, cfg.Time, w, 0.05) end
+	end
+	if splashR > 0 then
+		splash(tgt, splashR, color)
+	else
+		emitAt(sparkEmitter(color), tgt, cfg.Sparks)
+	end
+	for i = 3, #targets do
+		if typeof(targets[i]) == "Vector3" then emitAt(sparkEmitter(color), targets[i], cfg.Sparks) end
+	end
+end
+
+-- Aura: short beams to the nearest few enemies every shot, and a ring sweeping out to the range now and then
+local pulseAt = {} -- [turret position key] = last pulse time
+local pulsePool = {}
+local function aura(from: Vector3, targets, color: Color3, radius: number)
+	local cfg = Fx.Beams.Aura
+	local list = {}
+	local low = from.Y
+	for i, to in ipairs(targets) do
+		if typeof(to) == "Vector3" then
+			low = math.min(low, to.Y)
+			if i <= cfg.Beams then
+				local b = acquireBeam()
+				if b then
+					setBeam(b, from, to, cfg.Width, color, 0.1)
+					table.insert(list, b)
+				end
+				emitAt(sparkEmitter(color), to, 3)
+			end
+		end
+	end
+	if #list > 0 then fadeBeams(list, cfg.Time, cfg.Width, 0.1) end
+	local key = math.floor(from.X) .. "," .. math.floor(from.Z)
+	local now = os.clock()
+	if radius > 1 and now - (pulseAt[key] or 0) >= cfg.PulseEvery then
+		pulseAt[key] = now
+		local ring = table.remove(pulsePool) or basePart(Vector3.one, WHITE, nil, Enum.PartType.Cylinder)
+		ring.Color = color
+		local center = Vector3.new(from.X, low - 1.2, from.Z)
+		ring.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2)
+		local d = radius * 2
+		animate(cfg.PulseTime, function(a)
+			local rs = 2 + (d - 2) * (1 - (1 - a) ^ 2)
+			ring.Size = Vector3.new(cfg.PulseThickness, rs, rs)
+			ring.Transparency = 0.35 + 0.65 * a
+		end, function()
+			ring.CFrame = FAR
+			table.insert(pulsePool, ring)
+		end)
+	end
+end
+
 local function lightning(from: Vector3, targets, color: Color3)
 	local cfg = Fx.Beams.Lightning
 	local chain = {}
@@ -527,7 +603,7 @@ local function muzzleFlash(pos: Vector3, color: Color3)
 end
 
 ------------------------------------------------------------------ remote handler
-local function onFx(from, targets, projectile, color, splashR)
+local function onFx(from, targets, projectile, color, splashR, mode, width)
 	if typeof(from) ~= "Vector3" or type(targets) ~= "table" then
 		return
 	end
@@ -544,6 +620,23 @@ local function onFx(from, targets, projectile, color, splashR)
 			splash(first, splashR > 0 and splashR or 6, color)
 		end
 		return
+	elseif mode == "Pierce" then
+		pierce(from, targets, projectile, color, splashR, tonumber(width))
+	elseif mode == "Aura" then
+		aura(from, targets, color, splashR)
+	elseif mode == "Spill" then
+		-- the shot ricochets: from the muzzle to the first, then from each enemy to the next
+		local prev = from
+		for _, to in ipairs(targets) do
+			if typeof(to) == "Vector3" then
+				if projectile == "Laser" or projectile == "Beam" or projectile == "Lightning" then
+					laser(prev, { to }, projectile == "Lightning" and "Laser" or projectile, color, 0)
+				else
+					launch(prev, to, projectile, color, 0)
+				end
+				prev = to
+			end
+		end
 	elseif projectile == "Lightning" then
 		lightning(from, targets, color)
 	elseif projectile == "Laser" or projectile == "Beam" then

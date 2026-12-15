@@ -170,6 +170,7 @@ RP.Slot = {
 	-- after the pop: hold, linger and fade
 	Hold = 0.5,               -- seconds at full size (x RevealSeconds / GameConfig.Reveal.BaseSeconds)
 	Linger = 1.8,             -- then stays this long before fading (focus mode keeps it)
+	SoldDelay = 0.55,         -- a full bag sold the new roll: it shows this long (x reveal speed), then turns into coins
 	FadeOut = 0.25,
 	MinSpeed = 0.35,          -- hold multiplier floor (Roll Speed / Quick Roll)
 	-- 3D model camera (fixed: a moved camera waits its turn to draw); the model sways as a 2D tilt of its view
@@ -207,8 +208,8 @@ RP.Slot = {
 --   * The first badge of a chain bursts in: a big soft glow with faint rays and a big "X2" (Intro) shrinks for
 --     Intro.Time, then the badge snaps in. Later badges land LandScale x big where the item was and shrink to
 --     Size over LandTime. Every landing scatters little clovers across the screen (Scatter, Distance x the
---     screen diagonal) and plays the casino payout (LuckLand pitched up per doubling, bells from BellsAt, the
---     jackpot jingle from JackpotAt).
+--     screen diagonal) and plays the casino payout (LuckLand, the KACHING, a step higher for every multiplier
+--     stacked in the chain: LuckPitchPerStack up to LuckMaxPitch; bells from BellsAt, the jackpot jingle from JackpotAt).
 --   * The newest badge sits in the slot; with the next result it moves left into the row, and the row plus
 --     the slot stay centred on screen together (Spacing centre to centre). RowMax+ badges merge the two oldest.
 --   * An item uses the chain: it blooms in beside the badges, then (UseDelay) they fly into it, it flashes and
@@ -227,7 +228,7 @@ RP.Badges = {
 	Outline = 0.09,           -- dark outline (extra diameter, fraction of the badge size)
 	TextSize = 44,
 	Scatter = { Count = 16, Size = 30, Distance = 0.55, Time = 1.15, Spin = 160 },
-	LuckPitchPerDouble = 0.05, LuckMaxPitch = 1.35, BellsAt = 5, JackpotAt = 10,
+	LuckPitchPerStack = 0.08, LuckMaxPitch = 1.6, BellsAt = 5, JackpotAt = 10,
 	ReconcileAfter = 1.0,     -- row rebuilt from the LuckChain attribute if it stays out of step this long
 	Colors = {                -- by multiplier (last one whose At <= value); Rainbow cycles hues
 		{ At = 1, Color = Color3.fromHex("4CC23A") },    -- x2 green (reference)

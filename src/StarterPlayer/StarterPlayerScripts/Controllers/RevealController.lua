@@ -2139,8 +2139,9 @@ function RevealController:Start()
 		chainSteps += 1
 		local C = RP.Chain
 		AudioController.Play("ChainStep", { Speed = math.min(1 + (C.StepSoundSpeed or 0.08) * (chainSteps - 1), 1.8) })
-		-- casino payout: a jackpot ping (higher for bigger multipliers), bells, the jackpot jingle
-		local up = math.min(1 + (BD.LuckPitchPerDouble or 0.05) * math.log(math.max(v, 1), 2), BD.LuckMaxPitch or 1.35)
+		-- casino payout: the KACHING, a step higher for every multiplier stacked (user request 2026-12-15), then
+		-- bells and the jackpot jingle for big ones
+		local up = math.min(1 + (BD.LuckPitchPerStack or 0.08) * (chainSteps - 1), BD.LuckMaxPitch or 1.6)
 		AudioController.Play("LuckLand", { Speed = up })
 		if v >= (BD.BellsAt or 5) then AudioController.Play("LuckBells") end
 		if v >= (BD.JackpotAt or 10) then AudioController.Play("LuckJackpot") end
@@ -2705,6 +2706,65 @@ function RevealController:Start()
 		pushBadge(v, true)
 	end
 
+	-- A full bag sold something for this roll (RollResult AutoSold, RollService:AutoSellOverflow; user request
+	-- 2026-12-15, "it doesnt auto sell and get converted into gold, it just deletes"): when it is the new item, it
+	-- turns into gold in the slot (gold flash, the item shrinks away) and its coins fly into the Coin chip; when an
+	-- older bag item went, its coins fly out of the slot with "Sold <name>". "+N Coins" rises either way.
+	local soldToken = 0
+	local function soldFx(result)
+		local info = result.AutoSold
+		if type(info) ~= "table" then return end
+		soldToken += 1
+		local my, at = soldToken, lastResultAt
+		task.delay(info.IsNew and (RP.Slot.SoldDelay or 0.55) * speedK() or 0.25, function()
+			if my ~= soldToken or not content.Parent then return end
+			local coins = tonumber(info.Coins) or 0
+			local gold = Color3.fromHex("FFD34D")
+			-- drawn inside the slot (it scales and moves with it)
+			local itemGone = info.IsNew and at == lastResultAt and contentUp and not protected()
+			if itemGone then
+				-- the item itself goes: a gold flash where it sits, then it shrinks away
+				local flash = UIKit.new("Frame", {
+					Name = "SoldFlash", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.fromScale(0.5, 0.5), SizeConstraint = Enum.SizeConstraint.RelativeYY,
+					BackgroundColor3 = gold, BackgroundTransparency = 0.05, BorderSizePixel = 0, ZIndex = 40,
+				}, anchor)
+				UIKit.corner(flash, 999)
+				local ring = UIKit.new("UIStroke", { Color = Color3.fromHex("FFF3B0"), Thickness = 6, Transparency = 0 }, flash)
+				-- swells over the item while it shrinks away (the gold stays strong), then fades
+				tween(flash, 0.28, { Size = UDim2.fromScale(1.05, 1.05), BackgroundTransparency = 0.2 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				task.delay(0.28, function()
+					tween(flash, 0.35, { Size = UDim2.fromScale(1.35, 1.35), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+					tween(ring, 0.35, { Transparency = 1, Thickness = 1 })
+				end)
+				task.delay(0.7, function() flash:Destroy() end)
+				hideContent(0.2)
+			end
+			local text = (info.IsNew and "SOLD  +" or ("Sold " .. tostring(info.Name or "item") .. "  +"))
+				.. NumberFormat.Short(coins) .. " Coins"
+			-- where the item's name was (it shrank away with the item), or under the tier line when an older bag
+			-- item was sold; the coins burst from the gem above it
+			local y0 = itemGone and 1.05 or 1.5
+			local label = UIKit.label(anchor, {
+				Name = "SoldLabel", Text = text, AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, y0, 10), Size = UDim2.new(0, 260, 0, 26),
+				TextColor3 = gold, Max = 22, ZIndex = 41,
+			})
+			local st = label:FindFirstChildOfClass("UIStroke") or UIKit.new("UIStroke", { Thickness = 2, Color = Color3.fromHex("5A3A00") }, label)
+			st.Color = Color3.fromHex("5A3A00")
+			tween(label, 0.9, { Position = UDim2.new(0.5, 0, y0, -14) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			task.delay(0.6, function()
+				tween(label, 0.4, { TextTransparency = 1 })
+				tween(st, 0.4, { Transparency = 1 })
+			end)
+			task.delay(1.05, function() label:Destroy() end)
+			AudioController.Play("Sell", { Volume = info.IsNew and 0.45 or 0.3 })
+			if coins > 0 then
+				require(script.Parent.CoinFlyController).FlyFrom(content, coins)
+			end
+		end)
+	end
+
 	rollResult.OnClientEvent:Connect(function(result)
 		if type(result) ~= "table" then
 			return
@@ -2715,6 +2775,7 @@ function RevealController:Start()
 					showMultiplier(result)
 				else
 					showItem(result)
+					if result.AutoSold then soldFx(result) end
 				end
 			end)
 			if not ok then

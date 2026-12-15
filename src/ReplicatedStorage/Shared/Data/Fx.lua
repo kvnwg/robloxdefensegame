@@ -29,6 +29,10 @@ Fx.Beams = {
 	Laser = { Width = 0.35, Time = 0.14 },
 	Beam = { Width = 0.9, Time = 0.22 },
 	Lightning = { Width = 0.35, Time = 0.2, Segments = 5, Jitter = 2.6, Rejag = 0.08 },
+	-- turret hit modes (Data.TurretRoles): Pierce = the cutting line (width = the item's PierceWidth x WidthMult),
+	-- Aura = beams to the nearest few enemies + a ground pulse at most every PulseEvery s per turret
+	Pierce = { WidthMult = 0.5, MinWidth = 0.6, Time = 0.28, Sparks = 5 },
+	Aura = { Width = 0.5, Time = 0.16, Beams = 4, PulseEvery = 0.45, PulseTime = 0.4, PulseThickness = 0.5 },
 }
 
 Fx.Muzzle = {
@@ -406,6 +410,23 @@ Fx.Assemble = {
 	TickSpeed = { 0.85, 1.45 }, -- tick pitch climbs as the build completes
 	MinTickVolume = 0.35,    -- pieces smaller than this (studs^3, before scaling) don't tick
 	OthersVolume = 0.6,      -- other players' placements: 3D sounds at this volume, no ticks/haptics/shake
+	-- Rarer turrets build louder (user request 2026-12-15, "the more rare it is, the more extreme the sound effect"):
+	-- layers on top of the normal assembly sounds, each from tier order At up. A {a, b} value goes from a at tier At to
+	-- b at Infinite. Tier = the tier's own reveal chime (Audio.Tiers). Structures = fortresses get it too. The sounds
+	-- also vibrate (Data.Haptics.BySound: the booms are a Burst / BigPull).
+	StartLayers = {
+		{ At = 4, Sound = "PowerUp", Speed = { 1.15, 0.8 }, Volume = { 0.45, 0.9 } },   -- Epic+: a power-up swell as it flies together
+		{ At = 7, Sound = "BuildUp", Speed = { 3.2, 2.4 }, Volume = { 0.35, 0.6 } },     -- Divine+: a short riser under it
+	},
+	LockLayers = {
+		{ At = 2, Tier = true, Volume = { 0.45, 1 }, Structures = true },                  -- Uncommon+: its tier's chime
+		{ At = 3, Sound = "RareChime", Volume = { 0.6, 1 } },                              -- Rare+: sparkles
+		{ At = 4, Sound = "Explosion", Speed = { 0.85, 0.5 }, Volume = { 0.5, 1.4 }, Structures = true }, -- Epic+: a low boom, deeper per tier
+		{ At = 5, Sound = "BossStingerHit", Volume = { 0.55, 1.1 } },                      -- Legendary+: a mid boom
+		{ At = 6, Sound = "BossStinger", Volume = { 0.55, 1 }, Delay = 0.04 },             -- Mythic+: a deep boom with a rumbling tail
+		{ At = 9, Sound = "RevealBurstBig", Volume = { 0.8, 1 } },                         -- Cosmic+: the big-pull hit
+		{ At = 10, Sound = "Glitch", Volume = 1, Delay = 0.12 },                           -- Infinite: reality glitches
+	},
 }
 
 return Fx

@@ -31,15 +31,25 @@ local function applyRole(item, rarity)
 	item.RoleLabel, item.RoleBlurb = r.Label, r.Blurb
 	item.Stats = item.Stats or {}
 	local baseRate = r.FireRate * (item.FireRateMult or 1)
-	local dps = B.BaseDps * item.Chance ^ B.Exponent * r.DpsMult
-	-- global buff: FireRateMult more shots, each DamageMult stronger
-	item.Stats.FireRate = baseRate * (B.FireRateMult or 1)
-	item.Stats.Range = math.floor(r.Range * (item.RangeMult or 1) + 0.5)
-	item.Stats.Damage = sig3(dps / baseRate * (B.DamageMult or 1))
+	local dps = B.BaseDps * item.Chance ^ B.Exponent * r.DpsMult * ((B.TierDpsMult or {})[rarity.Id] or 1)
+	-- global buff: FireRateMult more shots, each DamageMult stronger; nothing fires slower than MinFireRate
+	-- (the DPS stays: a faster turret's shots are smaller)
+	local rate = math.max(baseRate * (B.FireRateMult or 1), B.MinFireRate or 0, (B.TierMinFireRate or {})[rarity.Id] or 0)
+	item.Stats.FireRate = rate
+	item.Stats.Range = math.floor(r.Range * (1 + (r.RangePerTier or 0) * tier) * (item.RangeMult or 1) + 0.5)
+	item.Stats.Damage = sig3(dps * (B.FireRateMult or 1) * (B.DamageMult or 1) / rate)
 	item.Targeting = r.Targeting
 	item.Splash = r.Splash and math.floor((r.Splash + (r.SplashPerTier or 0) * tier) * 10 + 0.5) / 10 or 0
 	item.Chains = r.Chains and (r.Chains + math.floor(tier / (r.ChainEvery or math.huge))) or nil
 	item.Slow = r.Slow
+	-- how the shot spends its damage on a crowd (Data.TurretRoles header)
+	item.Hit = r.Hit or "Single"
+	item.PierceWidth = r.PierceWidth and math.floor((r.PierceWidth + (r.PierceWidthPerTier or 0) * tier) * 10 + 0.5) / 10 or nil
+	-- overkill carries on to the next enemies (every role that doesn't already hit everything in its line or range)
+	item.Spill = item.Hit == "Single" and math.floor(((B.Spill and B.Spill.PerTier) or 0) * tier) or 0
+	-- the aimed-at enemy of an area role takes the full single-target hit
+	local area = r.Splash or r.Chains or item.Hit ~= "Single"
+	item.PrimaryMult = area and math.min(1 / r.DpsMult, B.PrimaryMax or 3) or 1
 	-- size by rarity (Data.TurretDesigns): rarer turrets are bigger; big ones can't hang on walls
 	item.ModelScale = TurretDesigns.Scale[rarity.Id] or 1
 	item.Design = TurretDesigns.ById[item.Id]
@@ -51,6 +61,54 @@ local function applyRole(item, rarity)
 		item.Mounts = m
 	end
 end
+-- Fortresses (GameConfig.Placement.Fortress): rare walls, barricades and rooms are a grid of rooms. Sets item.Fortress
+-- { Nx, Nz, Cell, Cells = { { X, Z, H, Tower, Keep, Weight, Face } } } (X/Z: local centre, Face: door yaw in degrees) and
+-- the footprint that grid fills.
+local function applyFortress(item, rarity)
+	local F = GameConfig.Placement and GameConfig.Placement.Fortress
+	local order = rarity.Order or 1
+	if not F or order < (F.FromTier or 99) or not (F.Kinds or {})[item.Kind] then return end
+	local g = ((F.Grid or {})[item.Kind] or {})[order]
+	if not g then return end
+	local nx, nz, c = g[1], g[2], F.Cell[order] or 12
+	local h = math.floor(c * (item.Kind == "Barricade" and (F.BarricadeHeight or 0.6) or (F.HeightFrac or 0.72)) + 0.5)
+	local cells, hmax = {}, 0
+	local big = nx >= 3 or nz >= 3
+	for j = 1, nz do
+		for i = 1, nx do
+			local x, z = (i - (nx + 1) / 2) * c, (j - (nz + 1) / 2) * c
+			local corner = (i == 1 or i == nx) and (j == 1 or j == nz)
+			local inner = i > 1 and i < nx and j > 1 and j < nz
+			local tower = big and corner and not inner
+			local ch = math.floor(h * (inner and (F.KeepHeight or 1.6) or tower and (F.TowerHeight or 1.35) or 1) + 0.5)
+			-- doors face out: front row -Z (0), back row +Z (180), else the nearer side; the keep faces the front
+			local face = 0
+			if inner then face = 0
+			elseif j == 1 then face = 0
+			elseif j == nz then face = 180
+			elseif i == 1 then face = 90 -- (a quarter turn of +90 turns the -Z door to -X)
+			else face = -90 end
+			table.insert(cells, { X = x, Z = z, H = ch, Tower = tower, Keep = inner, Weight = inner and (F.InnerWeight or 2) or 1, Face = face })
+			hmax = math.max(hmax, ch)
+		end
+	end
+	-- lead rooms carry the banners and sparkles (the keep, else the towers, else the last room); one lights up
+	local lit
+	for _, k in ipairs(cells) do
+		if k.Keep then k.Lead, k.Light, lit = true, true, true end
+	end
+	for _, k in ipairs(cells) do
+		if k.Tower then
+			k.Lead = true
+			if not lit then k.Light, lit = true, true end
+		end
+	end
+	if not lit then cells[#cells].Lead, cells[#cells].Light = true, true end
+	item.Fortress = { Nx = nx, Nz = nz, Cell = c, Height = hmax, Cells = cells }
+	item.Footprint = Vector3.new(nx * c, hmax, nz * c)
+	item.TurretSlots = { Roof = #cells, Wall = 0 }
+end
+
 ItemCatalog.ById = {}
 ItemCatalog.All = {}
 
@@ -64,7 +122,15 @@ for _, moduleName in ipairs(CATEGORY_MODULES) do
 		if item.Kind == "Lantern" then
 			-- turrets in its light get +LanternBoost range and fire rate (GameConfig.Lantern)
 			item.LanternBoost = (GameConfig.Lantern and GameConfig.Lantern.Boost[rarity.Id]) or 0.1
+			-- rarer lanterns are bigger (model scaled in ItemModels.Build)
+			local s = ((GameConfig.Placement and GameConfig.Placement.LanternScale) or {})[rarity.Order or 1] or 1
+			if s ~= 1 and item.Footprint then
+				item.ModelScale = s
+				item.BaseFootprint = item.Footprint -- the model is built at this size, then scaled
+				item.Footprint = item.Footprint * s
+			end
 		end
+		if item.Category == "Structure" then applyFortress(item, rarity) end
 		ItemCatalog.ById[item.Id] = item
 		table.insert(ItemCatalog.All, item)
 	end

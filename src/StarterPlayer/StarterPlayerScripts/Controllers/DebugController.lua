@@ -19,6 +19,7 @@ function DebugController:Start()
 		["Kill me"] = { "HurtPlayers", 1 },
 		["Toggle night"] = { "ToggleNight" },
 		["Break structure"] = { "BreakStructure" },
+		["Hit structure 30%"] = { "HitStructure", 0.3 },
 		["+1K coins"] = { "AddCoins", 1000 },
 		["Luck x1M"] = { "LuckBoost", 1e6 },
 		["Give meta"] = { "GiveMeta" },

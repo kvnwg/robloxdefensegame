@@ -269,6 +269,8 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - There is no Core. `workspace.Map.Core`, `CoreService`, `CoreHealthBarController` and RunState `CoreHealth`/`CoreMaxHealth` are gone. The map centre is the plaza (`workspace.Map.Plaza`, origin).
 - Enemies spawn at the gates and walk in along the cached pathfinding route legs toward the map centre (`GameConfig.Hunt.RouteEndRadius`). Once a living player is within `Hunt.ChaseRadius`, or the route is done, they hunt the nearest living player: re-path every `Hunt.RepathSeconds` (+ random `RepathJitter`, at most `MaxRepathsPerFrame` re-evaluations per frame and `MaxPathsInFlight` path requests at once), or walk straight when within `Hunt.DirectRadius` with line of sight. Flyers and "Phase" ghosts always go straight. A dead target is dropped and the next nearest living player is picked.
 - Enemies still attack a placed structure that blocks their way, and decoy walls with an `AttractRadius` still pull them in (now away from the players). Flyers ignore structures. Players within `Combat.AggroRadius` (kept until `LeashRadius`, within `ReachHeight`) are attacked.
+- **Monsters can't get into rooms** (user request 2026-12-15, "make it so that monsters cant actually enter the rooms"): every placed blocker is a solid box to monsters (`PlacementService` solidProvider, rebuilt at most every 0.2 s; a fortress gives one box per standing room). `EnemyService` pushOut moves a monster that would step inside one back out along the shortest way, holds it there for 0.5 s and makes the blocker its target, so it attacks the room from outside. A player standing in a room is safe until the room is destroyed.
+  - Flyers are only blocked by rooms and fortresses (not walls), ghosts with "Phase" walk through everything, and ground turrets are solid too.
 - Player damage taken = enemy Damage × `Combat.DamageTakenMult` (bosses `BossDamageTakenMult`) × (1 − Iron Skin reduction, capped at `MaxDamageReduction`). Player max health = `Combat.PlayerMaxHealth` × `PlayerHealthGrowthPerWave`^(wave−1) × `Worlds.<w>.PlayerHealthMult` × the Health bonuses (upgrade tree "Health", Rebirth Stats "Health" (solo), run upgrade "Vitality"; their data ids stay `CoreHealth` for saves).
 - Respawning is done by `CombatService` (`Players.CharacterAutoLoads` off): a dead player respawns after `Combat.RespawnSeconds`.
 - **Game over** when every player in the run is dead at the same time (solo: dying ends the run). Then, in order: the Second Wind augment (once per run) revives everyone; a banked Revive (developer product) is used automatically (once per run); otherwise the "You were defeated!" revive offer shows for `Monetization.ReviveOfferSeconds` (respawns are held meanwhile), then GameOver. Revived players come back at the spawn with a ForceField for `Combat.ReviveShieldSeconds`.
@@ -276,8 +278,26 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
 ### D8. Turret roles: different play styles, DPS by rarity (user decision 2026-12-13)
 - Every turret has a `Role` in `Data.Turrets`; `Data.TurretRoles` defines each role's Range, FireRate, Targeting and effect. `ItemCatalog` fills them into the item at load (server, client and UI all read the same numbers).
-- Roles: Gatling (28 studs, 5/s), Blaster (36, 2/s), Archer (52, 1.2/s), Ballista (70, 0.6/s, strongest), Sniper (95, 0.3/s, strongest), Laser (60, 3/s), Beam (26, 4/s, highest DPS), Cannon (40, splash 7), Rocket (58, splash 6), Mortar (75, 0.35/s, splash 11), Tesla (36, lightning chains 3+), Frost (32, splash 6 that slows 45%).
-- **DPS comes from rarity:** DPS = `Balance.BaseDps` (11) × Chance^`Balance.Exponent` (0.45) × role `DpsMult`; damage per shot = DPS / FireRate. Area, chain and slow roles have a lower DpsMult because they hit many enemies.
+- **Roles** (base range, base fire rate before `FireRateMult`, how it hits):
+
+  | Role | Range | Rate | Hits |
+  |---|---|---|---|
+  | Gatling | 28 | 5/s | one enemy |
+  | Blaster | 36 | 2/s | one enemy |
+  | Archer | 52 | 1.5/s | one enemy |
+  | Ballista | 70 | 1/s | **Pierce**: everything in a line to the end of its range |
+  | Sniper | 95 | 1/s | **Pierce** + a blast (`Splash`) where the shot lands; "Pack" targeting (the biggest crowd) |
+  | Laser | 60 | 3/s | one enemy |
+  | Beam | 26 | 4/s | **Aura**: every enemy in range takes the full hit (short range, melts what walks in) |
+  | Cannon / Rocket / Mortar | 40 / 58 / 75 | 1.2 / 1.2 / 1/s | splash 7 / 6 / 11 (Mortar: "Pack" targeting) |
+  | Tesla | 36 | 1.2/s | lightning chains 3+ |
+  | Frost | 32 | 1.2/s | splash 6 that slows 45% |
+
+- **Range grows with rarity** (user request 2026-12-15, "make their ranges much much larger"): range × (1 + `RangePerTier` × tiers above Common), e.g. Sniper +30% a tier (Infinite TheLastShot 352 studs), Beam only +10% (Infinite 49). Pierce width (`PierceWidth` + `PierceWidthPerTier`) and splash grow too.
+- **DPS comes from rarity:** DPS = `Balance.BaseDps` (11) × Chance^`Balance.Exponent` (0.45) × role `DpsMult` × `Balance.TierDpsMult` (5 for Legendary and rarer); damage per shot = DPS / FireRate. Area, chain and slow roles have a lower DpsMult because they hit many enemies, but the enemy a shot is aimed at takes the full single-target hit (`PrimaryMult` = 1 / DpsMult, at most `PrimaryMax` 3), so they don't fall apart against a lone boss.
+- **Strong turrets never shoot slow** (user request 2026-12-15, "no turrets should shoot slow... it should be a laser that just cuts through things"): every turret fires at least `MinFireRate` (2/s), Legendary+ at least `TierMinFireRate` (3/s Legendary … 6/s Infinite); DPS is kept, so shots hit softer.
+- **Overkill carries on** (`Spill`, `Balance.Spill`): when a single-target, splash or chain shot kills its target, the leftover damage jumps to the nearest enemy within `HopRange` (22) of it, which may die and pass it on, up to 1.5 hops a tier above Common (Legendary 6, Infinite 13). Clients draw the hops as ricochets. Pierce and Aura already hit everything in their reach.
+- **Measured 2026-12-15** (Grasslands wave 99 + the wave-100 boss, one turret at the plaza): before the change the weakest Legendaries (Magma Mortar, Hexbolt Arbalest) never finished the wave, and the boss stood pinned at its rift. Since: see `docs/design-review/turret-hordes/NOTE.md`.
 - **Global turret buff** (user request 2026-12-14): `Balance.FireRateMult` 2 doubles every role's fire rate (the role rates above are the base rates) and `Balance.DamageMult` 1.5 raises every shot, so DPS ×3. `TurretService` checks turrets 30 times a second and schedules shots on an exact clock (the next shot is one period after the last was due), so fast turrets keep their full rate; idle turrets look for targets every 0.1 s, mines are checked every 0.1 s. Rarer tiers widen splash (`SplashPerTier`) and add chain jumps (one per `ChainEvery` tiers) without raising DPS.
 - Optional per-item `RangeMult` / `FireRateMult` (DPS kept). Per-item Damage/FireRate/Range/Splash/Chains/Slow/Targeting no longer exist in `Data.Turrets`.
 
@@ -307,11 +327,16 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
 ### D11. Run tuning and building (user requests 2026-12-14)
 - **Hordes:** 20x as many enemies, each 5x weaker (`GameConfig.Horde`: CountMult 20, Health/Damage/Reward ×0.2 for non-bosses, `WaveMath`); at most `MaxAlive` (300) alive, spawned `GroupSize` at a time with `Spread`; spawning stops after `MaxWaveSeconds` except on the last wave. Enemy damage ×3 (`GameConfig.EnemyDamageMult`).
+- **Strong defences get the wave sooner** (user request 2026-12-15, strong turrets "should all be able to clear any round ... incredibly fast"; `GameConfig.Horde.Rush`): while fewer than `Below` (30) monsters are within `Radius` (60 studs) of the map centre or a player (piling up at the base), groups spawn `IntervalMult` (0.2) as far apart (`MaxAlive` still caps them) and monsters farther than `FarDistance` (100) from every player walk `FarSpeedMult` (2) as fast (bosses don't). A struggling defence keeps the normal pace.
 - **Shorter waves:** `BreakSeconds` 5, `MaxWaveSeconds` 60 in every world. Since D13, `MaxWaveSeconds` only stops spawning: the wave still ends when every enemy is dead, and `BreakSeconds` is the AUTO WAVE countdown.
 - **Closer spawns:** enemies appear at a glowing **rift** where their route first comes within `GameConfig.Hunt.SpawnDistance` (240) of the centre (`EnemyService` trimPath, `Services.SpawnRifts` in `workspace.SpawnRifts`, colours of the gate's portal, burst on each spawn; tuning `Hunt.Rift`). The gates at the map edge stay as scenery.
 - **No traps** (user request 2026-12-14, "remove traps from the game"): the 9 mines (Kind "Mine"), the Chain Reaction augment, `Placement.TrapKinds`, the Traps bag tab, `TrapsPlaced` and the mine code in `TurretService` / `ItemModels` are gone. Items were then 81 turrets + 63 structures = 144 (151 since "Expansion 3", see Built so far). The "Mine" explosion FX stays: world `Impacts` (eruptions, meteors) use it.
-- **Monsters keep their own space** (user request 2026-12-14): `EnemyService` separate() pushes overlapping enemies apart every step (spatial grid, ground and flyers apart; `GameConfig.Horde.Separation`: radius = size × RadiusMult + Padding, Strength, MaxPushSpeed). Smaller enemies give way to bigger ones. A 60-enemy pack keeps ~4 studs between neighbours. Because of that push a monster can't always stand on its next waypoint (several bosses sharing one, or small monsters next to a boss), so a waypoint counts as reached within the monster's spacing radius, or once it has been pushed past it (closer to the next point than the waypoint is). Before this, a mixed group with bosses stalled at its rift for good.
+- **Monsters keep their own space** (user request 2026-12-14): `EnemyService` separate() pushes overlapping enemies apart every step (spatial grid, ground and flyers apart; `GameConfig.Horde.Separation`: radius = size × RadiusMult + Padding, Strength, MaxPushSpeed). Smaller enemies give way to bigger ones, and bosses are never pushed by non-bosses (a boss stood pinned at its rift by the crowd until 2026-12-15). A 60-enemy pack keeps ~4 studs between neighbours. Because of that push a monster can't always stand on its next waypoint (several bosses sharing one, or small monsters next to a boss), so a waypoint counts as reached within the monster's spacing radius, or once it has been pushed past it (closer to the next point than the waypoint is). Before this, a mixed group with bosses stalled at its rift for good.
 - **Full bag:** rolling never stops; `RollService:AutoSellOverflow` sells the weakest item (rarity × mutation; the new one if it is the weakest) for Coins with a throttled toast (RollResult `AutoSold`).
+  - **You see it turn into Coins** (user report 2026-12-15, "it doesnt auto sell and get converted into gold, it just deletes"; the server did sell it, for a few Coins, with a toast only every 10 s; review `docs/design-review/auto-sell/`). `RevealController` soldFx:
+    - **The new roll is sold:** it shows for `RollPresentation.Slot.SoldDelay` (0.55 s × reveal speed). Then a gold disc swells over the gem with a ring while the item shrinks away, and "SOLD +N Coins" rises where its name was.
+    - **An older bag item is sold:** the new one stays, and "Sold <name> +N Coins" rises under it.
+    - **Both:** the Coins fly from the slot into the Coin chip (`CoinFlyController.FlyFrom`) with the cash-register `Sell` sound.
 - **Rarity everywhere:** tags over every placed turret (tier + DPS) and structure (`TurretTagController`), tier names on bag cards, build tray cards, the build bar, Index tiles, the roll slot (tier line under the name) and the turret card.
   - **Tags don't pile up** (2026-12-15, review `docs/design-review/request-check/`): every frame the tags are ranked (damaged first, then rarer, then turrets before structures, then nearer). One that overlaps a shown tag on screen by more than `Declutter.Hide` fades out until the overlap drops under `Declutter.Show` (`UI.TurretTag.Declutter`). A tag's box is as wide as its widest text line. A platform or room carrying turrets hides its own tag while it is undamaged; when it is hit, its tag rises to its turrets' tag height and wins the spot. (A CanvasGroup doesn't draw inside an AlwaysOnTop billboard, so the tags can't use AlwaysOnTop.)
 - **Attack slots:** at most `GameConfig.Horde.MaxAttackersPerPlayer` (5) enemies can hit one player within `AttackerWindow` (1.6 s); bosses always hit (`CombatService` takeSlot). Without it a horde killed an idle player in ~15 s.
@@ -378,7 +403,12 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
 ### D16. TURRETS and STRUCTURES buttons (user request 2026-12-14, review `docs/design-review/turrets-structures/`)
 - "Instead of bag, just have turrets, and instead of build just have structures": the roll bar's BAG button is now **TURRETS** (orange) and BUILD is **STRUCTURES** (blue), each with a count badge of that kind in the bag.
-- Each opens the item panel for its kind only (`InventoryController.Toggle(kind)`; tap again or X to close). The panel has no tab row, a header per kind and its own "Sell Common turrets/structures". The bag's capacity is shared ("Bag 7/30 · Rerolls 0" in the header).
+- Each opens the item panel for its kind only (`InventoryController.Toggle(kind)`; tap again or X to close). The panel has no tab row and a header per kind. The bag's capacity is shared ("Bag 7/30 · Rerolls 0" in the header).
+- **Selling** (bottom bar): tap cards to select them, then "Sell N (+X)". Beside it, **SELL UNUSED** (user request 2026-12-15, "have an option to sell unused turrets and structures"; replaced "Sell Common"):
+  - **What it sells:** every bag item of the panel's kind outside your best N of that kind, N = your placement cap (`TurretLimit` / `StructureLimit`).
+  - **Ranking:** placed ones count and are never sold. Turrets rank by DPS with mutation, trait and splash (as the turret hotbar does), structures by rarity, then health.
+  - **Confirm:** the first tap outlines the cards it would sell in red and turns the button gold ("Confirm: +X Coins"). A second tap within 4 s sells them.
+  - **Nothing to sell:** the button reads "None unused", dimmed.
 - The icon pack has no turret or structure picture, so both buttons and both headers show a live 3D model of a real item (`UIKit.modelIcon`: Pebble Shooter and Stone Keep, picked for contrast on their colours; `RollPresentation.Bar` TurretsModel / StructuresModel / ModelIcon). The model sways slowly and spins once on a press. The buttons are 80 px wide (`Bar.ButtonWidth`) so "STRUCTURES" reads on phones.
 - The B key / gamepad DPad up still open the quick build tray. EQUIP BEST reads "Turrets 0/3 · Structures 0/3".
 - The turret hotbar hides while a menu is open (it rides on the roll bar, which slides away).
@@ -427,6 +457,31 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   `GlowAt` equals `CutsceneAt`, so there is no glow step any more. `SkipOptions` gained "1 in 10K" (skip the SURGE, keep the CATACLYSM). `RollPresentation.Buildup.From` matches `CutsceneAt`.
 - **Why:** at 1 in 1M the cutscene played about once every 9–20 days of nonstop Auto Roll (estimate from the item pool), so nobody saw it. Now the SURGE plays about every 7–35 minutes and the CATACLYSM about every 1–5 hours.
 - **The two cutscenes** are specified beat by beat in `docs/design-review/roll-cutscene/BRIEF.md`, to be built in Studio. Until then the old cutscene plays from 1 in 1K.
+
+### D19. Fortresses: rare structures are big, with rooms to break through (user request 2026-12-15)
+- "The more rare the structure, generally the bigger it is. No more tiny walls that are infinite tier. It should be a large structure with multiple rooms, and the monster need to get through each room to actually topple it."
+- **Which:** walls, barricades and rooms of Epic and rarer (`GameConfig.Placement.Fortress`) are built as a grid of rooms. `ItemCatalog` (applyFortress) sets `item.Fortress` and the footprint from the grid; the `Footprint` in `Data.Structures` only counts for Common–Rare.
+
+  | Tier | Wall | Barricade | Room | Room width |
+  |---|---|---|---|---|
+  | Epic | 2 × 1 | 2 × 1 | 2 × 2 | 11 |
+  | Legendary | 3 × 1 | 2 × 1 | 2 × 2 | 12 |
+  | Mythic | 3 × 1 | 2 × 2 | 3 × 2 | 13 |
+  | Divine | 4 × 1 | 2 × 2 | 3 × 3 | 14 |
+  | Celestial | 4 × 1 | 3 × 2 | 3 × 3 | 15 |
+  | Cosmic | 4 × 2 | 3 × 2 | 3 × 3 | 16 |
+  | Infinite | 5 × 2 | 3 × 3 | 3 × 3 | 17 |
+
+  (rooms across × deep). An Infinite room is a 51 × 51 stud fortress of 9 rooms.
+- **Look** (`ItemModels` buildFortress): every room is a `buildRoom` room in its own Folder `Cell_<n>`, doors facing out (inner rooms open into the front ones). In grids 3+ wide or deep the corner rooms are towers (`TowerHeight` 1.35 × taller) and a room boxed in on every side is the keep (`KeepHeight` 1.6 ×). Only the keep and towers (else the last room) carry banners, sparkles and halos, and one room carries the light.
+- **Health per room:** the structure's health is split over its rooms (the keep takes `InnerWeight` 2 shares); `obj.Health` is the sum of the standing ones, so health bars, tags, Field Repair and checkpoints work as before (`CellFracs` in bag entries and checkpoints keep each room's health).
+  - An enemy damages the standing room nearest to it; hazards with no position (eruptions, lava, sinking, falls) spread over all of them. A hit bigger than a room's health doesn't carry on into the next room.
+  - Enemies attacking a fortress walk to its nearest standing room (`PlacementService` closest), so they walk through the rubble of a fallen room to the next one.
+  - Regeneration heals standing rooms only; Field Repair raises fallen rooms again.
+- **A room falls** (`PlacementService:CollapseCell`): the model's `CellFell` attribute ("index|server time") makes clients crumble it (`FortressFxController`: copies of its blocks tip away from the room's centre, fall and sink as they fade, dust, a crash, for your own a thump and a shake; tuning `Fortress.Collapse`). After `HideDelay` (0.3 s) the server puts the room's parts away (kept on the cell for a repair) and leaves a mound of rubble on its floor slab (`Rubble_<n>`). A toast says "A room of your X fell! n of m left" (at most every 4 s). Turrets on that room drop onto the nearest standing room's roof (`DropTurret`; fallen rooms' roof slots carry `Down` and refuse turrets). The last room falling topples the structure ("was toppled! It is gone for good").
+- **Rules:** fortresses can't be stacked on and aren't stacked themselves (rooms of different heights); they get no wall slots (one roof slot per room); they shelter like rooms (`ShelterService`); `refreshPassages` leaves them alone.
+- **Lanterns** grow with rarity too: `Placement.LanternScale` (1 → 1.85), the model built at `item.BaseFootprint` and scaled (`ItemModels.Build`).
+- DEBUG **Hit structure 30%** (`HitStructure` frac) hits your nearest structure from where you stand. `SetWave` n jumps straight to wave n (for balance tests).
 
 ## Map rules (all worlds)
 
@@ -569,6 +624,20 @@ StarterGui                      — UI
   - **How:** the real model is hidden for this client (LocalTransparencyModifier, emitters and lights off) while a local clone assembles. The pieces fly in from an exploded view bottom-up and snap home (ease-out-back). A turret's head then drops on spinning, and it locks in with a dip and bounce.
   - **Your placements:** ratchet, a tick per piece with rising pitch, servo whir, metal clunk + the old wood thud, a haptic tick per piece and a thump at the lock, and a small camera shake (bigger for rarer turrets). **Others' placements:** quieter 3D sounds only.
   - **Timing:** `LockDelay(model)` / `Busy(model)`. PolishFx dust and the TierVfx place flash wait for the lock, and TierVfx builds its effects only after the assembly.
+  - **Rarer = more extreme** (user request 2026-12-15, "the more rare it is, the more extreme the sound effect"): `Fx.Assemble.StartLayers` / `LockLayers` add sounds by tier, louder and deeper further up:
+
+    | From | When | Sound |
+    |---|---|---|
+    | Uncommon | lock | the tier's own reveal chime (also fortresses) |
+    | Rare | lock | sparkle chime (`RareChime`) |
+    | Epic | start / lock | a power-up swell / a low boom that gets deeper (also fortresses) |
+    | Legendary | lock | a mid boom (`BossStingerHit`) |
+    | Mythic | lock | a deep boom with a rumbling tail (`BossStinger`) |
+    | Divine | start | a short riser (`BuildUp`) |
+    | Cosmic | lock | the big-pull hit (`RevealBurstBig`) |
+    | Infinite | lock | a glitch |
+
+    The booms also vibrate (`Haptics.BySound`). Other players hear them in 3D at `OthersVolume`.
   - **Tuning:** `Data.Fx.Assemble`; sounds `Data.Audio.Sfx` AssembleStart/Tick/Whir/Lock; haptics `Data.Haptics` PlaceTick/PlaceLock/PlaceLockSmall.
 - **Haptics:** `HapticController.Play(name)` plays `Data.Haptics.Effects` (HapticEffect: built-in types or a Custom waveform) on phones and gamepads. Settings > **Vibration** toggles player attribute `VibrationOn` (saved via `SettingsRequest`).
   - **Every sound can vibrate** (feel pass F5): `AudioController.Play(name)` also plays `Data.Haptics.BySound[name]`, even with SFX muted. The table pairs sounds with effects:
@@ -597,7 +666,7 @@ StarterGui                      — UI
     - The Lucky Spin is a casino wheel (`Data.UI.Spin`: saturated wedges, rim bulbs, prize icons and amounts, pointer, hub).
     - The wave banner has no box: a GET READY / BOSS WAVE ribbon and a huge gold WAVE N at `Fx.WaveBanner.Y` 0.45, below the roll slot.
     - Review: `docs/design-review/ui-theme/NOTE.md`.
-- **Casino roll sounds** (user request 2026-12-14; the reference recording has no audio, so they were picked from the free library by measuring length, loudness envelope and brightness): `Data.Audio` `ReelStop` (slot-machine ding as each result pops in), `LuckLand` (jackpot ping on a Luck multiplier, higher for bigger ones), `LuckBells` (from x5), `LuckJackpot` (from x10); tuning in `RollPresentation.Badges` (LuckPitchPerDouble, BellsAt, JackpotAt). `ReelTick` (the prize-wheel tick per reel card) is unused since the reel went.
+- **Casino roll sounds** (user request 2026-12-14; the reference recording has no audio, so they were picked from the free library by measuring length, loudness envelope and brightness): `Data.Audio` `ReelStop` (slot-machine ding as each result pops in), `LuckLand` (on a Luck multiplier; since 2026-12-15 the user's pick, the free Creator Store "KACHING" 99563349329436, a step higher for every multiplier stacked in the chain: `LuckPitchPerStack` 0.08 up to `LuckMaxPitch` 1.6), `LuckBells` (from x5), `LuckJackpot` (from x10); tuning in `RollPresentation.Badges` (LuckPitchPerStack, BellsAt, JackpotAt). `ReelTick` (the prize-wheel tick per reel card) is unused since the reel went.
 - **Monster kit** (user request 2026-12-14, plan and review `docs/design-review/monsters/`): the rig every monster model uses.
   - **Prep:** `require(ServerStorage.MapTools.MonsterKitPrep:Clone())(source, opts)` bakes one into `ServerStorage.MonsterKit.<Name>`: invisible bones at the body-part group pivots, R15-named Motor6Ds under a HumanoidRootPart, AnimationController + Animator when opts.Clips, scaled to `Height`, feet at y = 0, facing −Z. Kit attributes: Rig, RigKind (Walk/Hop/Fly), Clips, Height, Stride, WalkRef (1.25 × height), RunRef (3 × height; Roblox's run is made for 16 studs/s), Puff, Glow, Anim_Walk/Run/Idle/Attack/Attack2, SourceAsset. The kits live only in the place file. Bake a new kit afterwards (see "Performance pass" below).
   - **Use:** `Enemies.<e>.Kit` names the kit. `EnemyModels.buildKit` clones and scales it to `Size`, adds Root/Body, boss FX and the health bar. Only parts at least 0.2 × the monster's height cast shadows (bosses keep all). Without a kit (or if it fails) the old built archetype is used; all 72 enemies have a kit, so it doesn't run.
@@ -1378,8 +1447,8 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 ### TURRETS and STRUCTURES buttons (D16)
 1. Press Play, PLAY SOLO, DEBUG > Luck x1M or give yourself a few turrets and structures (`DebugRequest("GiveItem", "PebbleShooter")`, `"StoneKeep"`).
 2. The roll bar shows ODDS, an orange **TURRETS** button with a grey 3D gatling swaying on top, EQUIP BEST ("Turrets 0/3 · Structures 0/3"), a blue **STRUCTURES** button with a grey 3D castle, and FOCUS. Each red badge counts that kind in your bag.
-3. Tap TURRETS: the model spins once and the TURRETS panel opens: orange header with the 3D gatling, "TURRETS N", "Bag n/30 · Rerolls n", only turret cards, "Sell Common turrets". Tap X.
-4. Tap STRUCTURES: the blue STRUCTURES panel with only structures and "Sell Common structures". PLACE on a card starts build mode.
+3. Tap TURRETS: the model spins once and the TURRETS panel opens: orange header with the 3D gatling, "TURRETS N", "Bag n/30 · Rerolls n", only turret cards, "Select items to sell" and "Sell N unused". Tap X.
+4. Tap STRUCTURES: the blue STRUCTURES panel with only structures and its own "Sell N unused". PLACE on a card starts build mode.
 5. Press EQUIP BEST, then open either panel: the turret hotbar disappears with the roll bar and comes back when the panel closes.
 6. Press B: the quick build tray still opens.
 7. Test > Device > iPhone: "TURRETS" and "STRUCTURES" are readable on the bar; the panel fits the screen.
@@ -1465,3 +1534,54 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 4. Walk away from the crowd (150+ studs): the far monsters keep walking smoothly toward you.
 5. Lobby: the museum exhibits turn and bob in their cases, the dice in the Dice Shop spin, and the train circles through its tunnel, all in one piece.
 6. Test on a real phone after publishing (Studio on a PC can't show phone frame rates): a wave of 200+ monsters should stay playable.
+
+### Strong turrets, lasers, ranges (2026-12-15)
+1. Press Play, PLAY SOLO. From the client command bar, give yourself a Legendary turret (`game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "HexboltArbalest")`) and place it on the plaza.
+2. Tap it: the card shows a big range ring (132 studs), "pierces" and at least 3 shots a second.
+3. Start a wave: each shot is a thick laser that cuts down the line with the most enemies in it. Every goblin on that line dies.
+4. Give and place `TheLastShot` (Infinite Sniper): its laser reaches almost to the rifts (352 studs) and blasts the crowd where it lands.
+5. Give and place `LavaLance` (Legendary Beam): a short ring (36 studs). Beams reach into the crowd and a pulse ring rolls out on the ground; everything that walks in melts.
+6. Give and place `MeteorHammer` (Legendary Cannon): when a cannonball kills its target, little shots bounce on to the enemies near it.
+7. DEBUG > Next boss, or `DebugRequest("SetWave", 99)`: the wave-100 boss walks in through the horde (it no longer stands at its rift) and any Legendary turret kills it within about 10 s of reaching its range.
+8. With a strong turret (nothing gets near the plaza), the next groups spawn much faster, so the wave ends sooner.
+
+### Fortresses (D19)
+1. Press Play, PLAY SOLO. Give yourself `CrystalBastion` (Legendary room) and `WorldsmithFortress` (Infinite room) from the client command bar, about a second apart, and buy Extra Wall in the Run Shop if the structure cap stops you.
+2. Place them: the Crystal Bastion is 4 rooms in a 2 × 2 block. The Worldsmith Fortress is a 51-stud castle of 9 rooms: four tall corner towers with banners, four halls with doors facing out, and a taller keep in the middle.
+3. In build mode with a turret, each room's roof has a glowing pad. Mount a Pebble Shooter on a front room.
+4. Stand in front of the Crystal Bastion and press DEBUG > **Hit structure 30%**. The room nearest you crumbles: its blocks tip outward, fall and fade in a cloud of dust with a crash, and a low mound of rubble stays on its floor. A toast says "A room of your Crystal Bastion fell! 3 of 4 left". The turret on it drops onto the next room's roof.
+5. Press it three more times: one more room falls each time, and the last one topples the fortress ("was toppled!"). The turret lands on the ground.
+6. Place a fresh one and let a wave of goblins attack it: they chew through the nearest room, walk over its rubble and start on the next one.
+7. Field Repair (Run Shop) with a room down: the room stands up again.
+8. Rarer walls are long ramparts of rooms (Infinite: 5 × 2 rooms) and rarer lanterns are taller.
+
+### Rarer turrets build louder (2026-12-15)
+1. Press Play, PLAY SOLO, and place a Common, a Rare, an Epic, a Legendary, a Mythic and an Infinite turret one after another (`GiveItem` ids: PebbleShooter, any Rare, RivetGun..., MeteorHammer, KrakenCannon, TheLastShot).
+2. The Common only ratchets and clunks. Rare adds its tier chime and sparkles. Epic adds a power-up swell as it flies together and a low boom at the lock. Legendary adds a mid boom, Mythic a deep rumbling boom, and Infinite a huge hit and a glitch. On a phone each boom is also a strong vibration.
+
+### KACHING on Luck multipliers (2026-12-15)
+1. Press Play, PLAY SOLO, leave Auto Roll on. When a Luck multiplier lands, a cash-register "KACHING" plays.
+2. Land a second and a third in the same chain: each KACHING is a step higher.
+3. The next item resets the chain; the next multiplier's KACHING is back at the normal pitch.
+
+### Sell unused turrets and structures (2026-12-15)
+1. Press Play, PLAY SOLO. From the client command bar give yourself `MeteorHammer`, three `PebbleShooter`, a `RivetGun`, a `StoneKeep`, a `TimberShack` and two `WoodenFence`, about a second apart (`game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "PebbleShooter")`). Place the Meteor Hammer.
+2. Open TURRETS: the bottom-right button reads "Sell 2 unused". Your turret cap is 3: the placed Meteor Hammer, the Rivet Gun and one Pebble Shooter make your lineup, and the other two Pebble Shooters are unused.
+3. Tap it: those two cards get a red outline and the button turns gold, "Confirm: +2 Coins". Wait 4 s: it goes back to grey and the outlines go.
+4. Tap it twice: "Sold 2 items for 2 Coins", the two cards go, and the button reads "None unused", dimmed.
+5. Open STRUCTURES: "Sell 1 unused" (one Wooden Fence: the Stone Keep, the Timber Shack and the other fence are your best 3).
+6. Buy Extra Turret in the Run Shop: the counts drop by one, because your lineup is one bigger.
+
+### Full bag turns rolls into Coins (2026-12-15)
+1. Press Play, PLAY SOLO, pause Auto Roll (AUTO OFF). Give yourself four strong turrets from the client command bar, about a second apart: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "MeteorHammer")`.
+2. Make the bag tiny from the server command bar: `game.Players:GetPlayers()[1]:SetAttribute("InventoryMax", 4)`.
+3. Turn Auto Roll back on. Each roll still flicks through the slot and lands. Because every new roll is weaker than your Meteor Hammers, half a second later a gold disc swells over the gem, the item shrinks away, "SOLD +N Coins" rises where its name was, and a few coins fly into the Coin chip with a cash-register sound. The chip counts up.
+4. The first time, a "Bag full: your weakest items are sold automatically" toast shows too.
+5. Test > Device > iPhone: the gold disc, the coins and "SOLD +N Coins" all read at the top.
+
+### Monsters can't get into rooms (2026-12-15)
+1. Press Play, PLAY SOLO. Give yourself a Timber Shack (`GiveItem`, `TimberShack`) and place it on the plaza. Walk inside it.
+2. Spawn goblins and bats from the client command bar: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "ThistleWalker 20 Spawn1")`, then `"GnatSwarm 10 Spawn1"`.
+3. They crowd around the shack and hit it from outside; none walks or flies through its walls or door. The shack's health bar drops. Once it is destroyed, they come for you.
+4. Place a Wooden Fence across their path: goblins stop at it and chew through it, and bats fly over it.
+5. Haunted Forest: ghosts still walk straight through rooms.

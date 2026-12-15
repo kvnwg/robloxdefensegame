@@ -604,6 +604,9 @@ function IndexPanel.Build(gui)
 				if st.Range then table.insert(lines, "Range  " .. NumberFormat.Short(st.Range)) end
 				if (st.Splash or 0) > 0 then table.insert(lines, "Splash  " .. NumberFormat.Short(st.Splash)) end
 				if item.Chains then table.insert(lines, "Chains  " .. item.Chains) end
+				if item.Hit == "Pierce" then table.insert(lines, "Pierces its whole line")
+				elseif item.Hit == "Aura" then table.insert(lines, "Hits every enemy in range")
+				elseif (item.Spill or 0) > 0 then table.insert(lines, "Kills ricochet to " .. item.Spill .. " more") end
 				if item.Slow then table.insert(lines, "Slow  " .. math.floor((1 - item.Slow.Factor) * 100 + 0.5) .. "%") end
 			else
 				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end

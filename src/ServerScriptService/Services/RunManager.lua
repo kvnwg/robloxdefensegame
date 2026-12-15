@@ -86,7 +86,8 @@ local function runWave(id)
 				spawned += 1
 			end
 		end
-		task.wait(world.Waves.SpawnInterval * group / mult)
+		local rush = H.Rush and EnemyService:CountWithin(H.Rush.Radius or math.huge) < (H.Rush.Below or 0) and (H.Rush.IntervalMult or 1) or 1
+		task.wait(world.Waves.SpawnInterval * group / mult * rush)
 	end
 	-- The wave ends only when every enemy is dead (user request 2026-12-14). Enemies whose count stops
 	-- dropping for Run.StuckSeconds are stuck somewhere: the non-boss ones are removed (no rewards).
@@ -327,6 +328,12 @@ local DEBUG = {
 		CombatService:HurtAll(math.clamp(tonumber(fraction) or 0.25, 0, 1))
 	end,
 	ToggleNight = function() DayNightService:Toggle() end,
+	-- starts wave n at once (forward or back; for testing a wave again and again)
+	SetWave = function(n)
+		local st = RunState:GetAttribute("State")
+		if st ~= "Intermission" and st ~= "Wave" then return end
+		skipTo = math.clamp(math.floor(tonumber(n) or 1), 1, GameConfig.Run.WavesToClear)
+	end,
 	-- destroys each player's structure nearest to them (optionally only one with this ItemId), as if enemies broke it:
 	-- for testing falling stacks and turrets dropping off a destroyed structure
 	BreakStructure = function(itemId)
@@ -340,6 +347,22 @@ local DEBUG = {
 				end
 			end
 			if best then PlacementService:Damage(best, math.huge) end
+		end
+	end,
+	-- hits each player's structure nearest to them for a fraction of its max health, from where they stand (as an
+	-- enemy there would: a fortress loses the room nearest to them first)
+	HitStructure = function(frac)
+		frac = math.clamp(tonumber(frac) or 0.3, 0.01, 1)
+		for _, p in ipairs(Players:GetPlayers()) do
+			local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+			local best, bestD
+			for _, o in pairs(PlacementService:GetAll()) do
+				if o.Owner == p and o.Category == "Structure" and not o.Dead then
+					local d = hrp and (o.CFrame.Position - hrp.Position).Magnitude or 0
+					if not bestD or d < bestD then best, bestD = o, d end
+				end
+			end
+			if best then PlacementService:Damage(best, best.MaxHealth * frac, hrp and { Ground = hrp.Position } or nil) end
 		end
 	end,
 	LuckBoost = function(mult)

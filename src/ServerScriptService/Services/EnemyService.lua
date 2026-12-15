@@ -263,6 +263,7 @@ function EnemyService:Spawn(enemy, spawnPart, stats)
 		Points = points, Index = 2, Offset = offset, Height = height,
 		Ground = g, Position = g + Vector3.new(0, height, 0), NextAttack = 0,
 		Hunting = false, NextRepath = 0, Direct = (enemy.Flying or (enemy.Abilities and table.find(enemy.Abilities, "Phase"))) and true or false,
+		Phase = (enemy.Abilities and table.find(enemy.Abilities, "Phase")) and true or false,
 		Bob = rng:NextNumber(0, math.pi * 2),
 		Radius = EnemyModels.Radius(enemy), SlowUntil = 0, SlowFactor = 1, NextScan = 0,
 		Fill = model.PrimaryPart.HealthBar.Back.Fill,
@@ -397,6 +398,13 @@ local function findTarget(state)
 	return nil
 end
 
+-- Footprints monsters can't enter (PlacementService): { Solids() -> { { CF, X, Z, HX, HZ, Reach, Obj, Room } },
+-- TP = the structure target provider }. See pushOut.
+local solidProvider
+function EnemyService:SetSolidProvider(provider)
+	solidProvider = provider
+end
+
 -- Who the enemies hunt (CombatService): { Nearest(groundPos, maxDist?) -> rootPart?, Alive(rootPart) -> boolean }
 local huntProvider
 function EnemyService:SetHuntProvider(provider)
@@ -446,6 +454,27 @@ end
 
 function EnemyService:Count(): number
 	return count
+end
+
+-- live enemies within radius studs (flat) of the map centre or of a living player
+function EnemyService:CountWithin(radius: number): number
+	if radius == math.huge then return count end
+	local spots = { Vector3.zero }
+	for _, pl in ipairs(game:GetService("Players"):GetPlayers()) do
+		local hrp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+		if hrp then table.insert(spots, hrp.Position) end
+	end
+	local n, r2 = 0, radius * radius
+	for _, s in pairs(enemies) do
+		local g = s.Ground
+		if g then
+			for _, p in ipairs(spots) do
+				local dx, dz = g.X - p.X, g.Z - p.Z
+				if dx * dx + dz * dz <= r2 then n += 1 break end
+			end
+		end
+	end
+	return n
 end
 
 -- Kills every enemy (counts as kills).
@@ -537,7 +566,9 @@ local function separate(dt)
 				local b = grid[(s.SepCX + dx + 2048) * 4096 + (s.SepCZ + dz + 2048)]
 				if b then
 					for _, o in ipairs(b) do
-						if o ~= s then
+						-- bosses plough through the horde: only other bosses push them (a crowd spawning round a boss
+						-- at its rift pinned it there for minutes, 2026-12-15)
+						if o ~= s and not (s.Data.IsBoss and not o.Data.IsBoss) then
 							local og = o.Ground
 							local ox, oz = g.X - og.X, g.Z - og.Z
 							local min = r + o.SepR
@@ -571,25 +602,82 @@ local function separate(dt)
 	end
 end
 
+-- Monsters never stand inside a placed thing (user request 2026-12-15, "make it so that monsters cant actually enter
+-- the rooms"): one that overlaps a footprint (grown by its radius) is moved out the shortest way, and it attacks that
+-- thing instead of whatever it was after (a player inside, say). Flyers only collide with rooms; "Phase" ghosts with
+-- nothing. A few passes, for monsters between two footprints.
+local function pushOut(s, list, now)
+	if s.Phase then return end
+	local g = s.Ground
+	local gx, gz = g.X, g.Z
+	local r = s.Radius or 2
+	local flying = s.Data.Flying
+	local blocker
+	for _ = 1, 3 do
+		local moved = false
+		for _, b in ipairs(list) do
+			if b.Room or not flying then
+				local dx, dz = gx - b.X, gz - b.Z
+				local reach = b.Reach + r
+				if dx * dx + dz * dz < reach * reach then
+					local lp = b.CF:PointToObjectSpace(Vector3.new(gx, b.CF.Y, gz))
+					local ex, ez = b.HX + r, b.HZ + r
+					local ax, az = math.abs(lp.X), math.abs(lp.Z)
+					if ax < ex and az < ez then
+						local nl
+						if ex - ax < ez - az then
+							nl = Vector3.new(lp.X >= 0 and ex or -ex, 0, lp.Z)
+						else
+							nl = Vector3.new(lp.X, 0, lp.Z >= 0 and ez or -ez)
+						end
+						local w = b.CF:PointToWorldSpace(nl)
+						gx, gz = w.X, w.Z
+						moved, blocker = true, b.Obj
+					end
+				end
+			end
+		end
+		if not moved then break end
+	end
+	if blocker then
+		s.Ground = Vector3.new(gx, EnemyService:GroundY(gx, gz), gz)
+		s.BlockedUntil = now + 0.5
+		if s.TP ~= solidProvider.TP or not s.Target then
+			s.Target, s.TP = blocker, solidProvider.TP
+		end
+	end
+end
+
 local sepAcc = 0 -- separation runs at SEP.Rate (30/s) with the time since its last pass: same push, half the work
 local FAR = (GameConfig.Horde and GameConfig.Horde.FarMove) or { Distance = 150, Every = 2 }
 local frameNo = 0
 local playerSpots = {}
+-- while the defence is winning (Horde.Rush: few monsters near the base), monsters far from every player
+-- (Rush.FarDistance) walk Rush.FarSpeedMult as fast, so a wave isn't held up by its walk in from the rifts
+local RUSH = GameConfig.Horde and GameConfig.Horde.Rush
+local rushOn, rushCheck = false, 0
 
 local function step(dt)
 	local now = os.clock()
 	local budget = H.MaxRepathsPerFrame
 	local parts, cframes = {}, {}
+	if RUSH and RUSH.FarSpeedMult and now >= rushCheck then
+		rushCheck = now + 0.5
+		rushOn = EnemyService:CountWithin(RUSH.Radius or math.huge) < (RUSH.Below or 0)
+	end
+	local hurry = rushOn and RUSH.FarSpeedMult or 1
 	for _, s in pairs(enemies) do
 		local g = s.Ground
-		local speed = s.Speed * (now < s.SlowUntil and s.SlowFactor or 1)
+		local speed = s.Speed * (now < s.SlowUntil and s.SlowFactor or 1) * (s.Far and not s.Data.IsBoss and hurry or 1)
 		-- structures in the way (or attracting) and players in reach get attacked
 		if s.Target and not s.TP.Alive(s.Target, s) then s.Target = nil end
 		if now >= s.NextScan then
 			s.NextScan = now + 0.25
 			if #providers > 0 then
 				local t, tp = findTarget(s)
-				if t then s.Target, s.TP = t, tp end
+				-- a monster held outside a room keeps hitting the room, not the player inside it
+				local held = s.BlockedUntil and now < s.BlockedUntil and s.Target and solidProvider and s.TP == solidProvider.TP
+				if t and not (held and tp ~= solidProvider.TP) then s.Target, s.TP = t, tp end
 			end
 			-- leave the gate route once a player is close
 			if not s.Hunting and huntProvider and huntProvider.Nearest(g, H.ChaseRadius) then
@@ -703,16 +791,24 @@ local function step(dt)
 		if hrp then table.insert(playerSpots, hrp.Position) end
 	end
 	local farD2, every = FAR.Distance * FAR.Distance, math.max(1, FAR.Every or 1)
+	local hurryD = RUSH and RUSH.FarDistance or FAR.Distance
+	local hurryD2 = hurryD * hurryD
+	local solids = solidProvider and solidProvider.Solids()
+	if solids and #solids == 0 then solids = nil end
 	for _, s in pairs(enemies) do
+		if solids then pushOut(s, solids, now) end
 		s.Position = s.Ground + Vector3.new(0, s.Height, 0)
 		local move = true
-		if every > 1 and #playerSpots > 0 then
-			local far = true
+		s.Far = false
+		if #playerSpots > 0 then
+			local far, minD2 = true, math.huge
 			for _, pp in ipairs(playerSpots) do
 				local dx, dz = s.Position.X - pp.X, s.Position.Z - pp.Z
-				if dx * dx + dz * dz < farD2 then far = false break end
+				minD2 = math.min(minD2, dx * dx + dz * dz)
 			end
-			if far then
+			far = minD2 >= farD2
+			s.Far = minD2 >= hurryD2 -- walks faster while the defence is winning (Rush)
+			if far and every > 1 then
 				s.MoveSlot = s.MoveSlot or math.random(0, 11)
 				move = (frameNo + s.MoveSlot) % every == 0
 			end

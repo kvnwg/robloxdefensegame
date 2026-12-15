@@ -164,7 +164,14 @@ return {
 		Separation = { Enabled = true, RadiusMult = 1.1, Padding = 0.8, Strength = 0.7, MaxPushSpeed = 16, Cell = 8, Rate = 30 },
 		-- Monsters farther than Distance studs (flat) from every player have their model moved every Every-th frame
 		-- (they still walk every frame): moving a monster costs per part, and far ones are small on screen
-		FarMove = { Distance = 150, Every = 2 } },
+		FarMove = { Distance = 150, Every = 2 },
+		-- a defence that kills as fast as monsters arrive shouldn't wait on the spawn clock (user request 2026-12-15,
+		-- strong turrets "should all be able to clear any round ... incredibly fast"): while fewer than Below monsters
+		-- are within Radius studs (flat) of the map centre or of a player (piling up at the base), groups come
+		-- IntervalMult as far apart (MaxAlive still caps them; the ones still walking in don't count, so a defence
+		-- that kills everything it reaches gets the whole wave sooner, and a struggling one keeps the normal pace).
+		-- Meanwhile monsters farther than FarDistance from every player walk FarSpeedMult as fast (bosses don't)
+		Rush = { Below = 30, Radius = 60, IntervalMult = 0.2, FarSpeedMult = 2, FarDistance = 100 } },
 
 	Placement = {
 		-- How many turrets / structures a player may have placed at once (user decision 2026-12-13):
@@ -182,6 +189,32 @@ return {
 		TurretSize = Vector3.new(4, 5, 4), -- hitbox of every turret
 		-- Universal connections (PlacementRules.Snap): every structure of these kinds snaps flush
 		-- against a side of any placed one (wall lines, L/T corners, walls off rooms, room rows).
+		-- Fortresses (user request 2026-12-15, "no more tiny walls that are infinite tier... a large structure with multiple
+		-- rooms, and the monster need to get through each room to actually topple it"): walls, barricades and rooms of
+		-- FromTier and rarer are built as a grid of rooms (ItemCatalog sets item.Fortress and the footprint, ItemModels
+		-- buildFortress, PlacementService cells). The health is split over the rooms (rooms boxed in on every side take
+		-- InnerWeight shares); an enemy damages the room nearest to it, a room at 0 collapses into rubble (turrets on it drop
+		-- off) and the enemies walk on to the next one. The structure topples when its last room falls.
+		Fortress = {
+			FromTier = 4, -- Epic
+			Kinds = { Wall = true, Barricade = true, Room = true },
+			Grid = { -- rooms across (X) x deep (Z), by tier order
+				Wall      = { [4] = { 2, 1 }, [5] = { 3, 1 }, [6] = { 3, 1 }, [7] = { 4, 1 }, [8] = { 4, 1 }, [9] = { 4, 2 }, [10] = { 5, 2 } },
+				Barricade = { [4] = { 2, 1 }, [5] = { 2, 1 }, [6] = { 2, 2 }, [7] = { 2, 2 }, [8] = { 3, 2 }, [9] = { 3, 2 }, [10] = { 3, 3 } },
+				Room      = { [4] = { 2, 2 }, [5] = { 2, 2 }, [6] = { 3, 2 }, [7] = { 3, 3 }, [8] = { 3, 3 }, [9] = { 3, 3 }, [10] = { 3, 3 } },
+			},
+			Cell = { [4] = 11, [5] = 12, [6] = 13, [7] = 14, [8] = 15, [9] = 16, [10] = 17 }, -- room width (studs)
+			HeightFrac = 0.72,      -- room height = width x this (a little lower for barricades)
+			BarricadeHeight = 0.6,
+			TowerHeight = 1.35,     -- corner rooms of grids 3+ wide or deep are towers this much taller
+			KeepHeight = 1.6,       -- a room boxed in on every side is the keep
+			InnerWeight = 2,        -- health shares of a boxed-in room (outer rooms take 1)
+			Rubble = { Pieces = 7, Height = 0.18 }, -- server: a low mound of rubble where a room fell (height x room width)
+			HideDelay = 0.3,        -- clients copy a falling room for the crumble, then the server puts its parts away
+			Collapse = { Time = 1.1, Drop = 0.55, MaxParts = 45, Spin = 50, Shake = 0.35 }, -- client crumble (FortressFxController)
+		},
+		-- Lanterns grow with rarity too (model and footprint scaled; by tier order)
+		LanternScale = { [1] = 1, [2] = 1, [3] = 1.1, [4] = 1.2, [5] = 1.3, [6] = 1.4, [7] = 1.5, [8] = 1.6, [9] = 1.7, [10] = 1.85 },
 		-- falling stacks (user request 2026-12-15, PlacementService Fall/Settle): a stacked piece stands on everything under
 		-- its footprint whose top meets its floor, and drops only when the last of them is gone
 		Fall = {

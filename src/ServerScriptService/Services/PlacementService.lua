@@ -208,7 +208,7 @@ end
 local PASS = P.Passages or {}
 
 local function isRoom(o)
-	return connectable(o) and o.Kind == "Room"
+	return connectable(o) and o.Kind == "Room" and not o.Item.Fortress -- fortresses have their own inner doors
 end
 
 -- world-space footprint rect { x0, x1, z0, z1 } (rooms turn in quarter turns) and bottom / top heights
@@ -527,11 +527,164 @@ end
 local clearing = false -- ClearAll in progress: nothing falls
 local isSurface, restsOn, supportsOf
 
+---------------------------------------------------------------- FORTRESSES (GameConfig.Placement.Fortress)
+-- A fortress (item.Fortress) is a grid of rooms. o.Cells = { { Index, X, Z, Half, H, Max, Health, Dead } } (object-space
+-- centre, half width, height); o.Health is the sum of the standing rooms. An enemy damages the standing room nearest to
+-- it; hazards without a position spread their damage over every standing room. A room at 0 collapses: the model's
+-- "CellFell" attribute ("index|server time") tells clients to crumble it (FortressFxController), a moment later its parts
+-- are put away (kept on the cell, so Field Repair can bring them back) and a mound of rubble takes its place. Turrets on
+-- that room drop onto the nearest standing room (DropTurret). The structure is destroyed when its last room falls.
+-- Roof slots carry attribute Cell (their room); a fallen room's slots get Down = true and refuse turrets.
+local FORT = P.Fortress or {}
+
+-- per-room health fractions (0 = fallen), kept in bag entries and checkpoints
+local function cellFracs(o)
+	if not o.Cells then return nil end
+	local t = {}
+	for i, c in ipairs(o.Cells) do
+		t[i] = c.Dead and 0 or math.floor(math.clamp(c.Health / c.Max, 0, 1) * 1000 + 0.5) / 1000
+	end
+	return t
+end
+
+local function sumCells(o)
+	local s = 0
+	for _, c in ipairs(o.Cells) do
+		if not c.Dead then s += math.max(c.Health, 0) end
+	end
+	o.Health = s
+	if o.Model then o.Model:SetAttribute("Health", s) end
+end
+
+-- the standing room nearest to the object-space point lp, and its closest point (object space, y 0)
+local function nearestCell(o, lp)
+	local best, bp, bc
+	for _, c in ipairs(o.Cells) do
+		if not c.Dead then
+			local p = Vector3.new(math.clamp(lp.X, c.X - c.Half, c.X + c.Half), 0, math.clamp(lp.Z, c.Z - c.Half, c.Z + c.Half))
+			local d = (p.X - lp.X) ^ 2 + (p.Z - lp.Z) ^ 2
+			if not best or d < best then best, bp, bc = d, p, c end
+		end
+	end
+	return bc, bp
+end
+
+-- the lowest roof of the standing rooms (where a turret that drops off a fallen room can land)
+local function cellsTop(o)
+	local t
+	for _, c in ipairs(o.Cells) do
+		if not c.Dead then
+			local y = o.CFrame.Y - o.Size.Y / 2 + c.H
+			if not t or y < t then t = y end
+		end
+	end
+	return t or (o.CFrame.Y + o.Size.Y / 2)
+end
+
+local function markCells(o)
+	local down = {}
+	for _, c in ipairs(o.Cells) do
+		if c.Dead then table.insert(down, c.Index) end
+	end
+	o.Model:SetAttribute("CellsDown", table.concat(down, ","))
+	local hb = o.Model.PrimaryPart
+	if hb then
+		for _, a in ipairs(hb:GetChildren()) do
+			local ci = a:IsA("Attachment") and a:GetAttribute("Cell")
+			if ci and o.Cells[ci] then a:SetAttribute("Down", o.Cells[ci].Dead or nil) end
+		end
+	end
+end
+
+-- a fallen room's mound: its floor slab stays, broken blocks of its walls lie on it
+local function buildRubble(o, c)
+	local m = o.Model
+	if m:FindFirstChild("Rubble_" .. c.Index) then return end
+	local src = c.Stash or m:FindFirstChild("Cell_" .. c.Index)
+	local wall = src and (src:FindFirstChild("WallBack") or src:FindFirstChildWhichIsA("BasePart"))
+	local pillar = src and src:FindFirstChild("Pillar")
+	local floor = src and src:FindFirstChild("Floor")
+	local col = wall and wall.Color or Color3.fromRGB(150, 145, 140)
+	local mat = wall and wall.Material or Enum.Material.SmoothPlastic
+	local dark = pillar and pillar.Color or col:Lerp(Color3.new(0, 0, 0), 0.3)
+	local R = FORT.Rubble or {}
+	local f = Instance.new("Model")
+	f.Name = "Rubble_" .. c.Index
+	local w = c.Half * 2
+	local y0 = -o.Size.Y / 2
+	local base = o.CFrame * CFrame.new(c.X, y0, c.Z)
+	if floor then
+		local fl = floor:Clone()
+		fl.CFrame = base * CFrame.new(0, 0.3, 0)
+		fl.Size = Vector3.new(w - 0.2, 0.6, w - 0.2)
+		fl.Parent = f
+	end
+	local rng = Random.new(c.Index * 7919 + #o.Id)
+	for i = 1, R.Pieces or 7 do
+		local p = Instance.new(i % 3 == 0 and "WedgePart" or "Part")
+		local s = w * rng:NextNumber(0.16, 0.3)
+		p.Size = Vector3.new(s, w * (R.Height or 0.18) * rng:NextNumber(0.45, 1), s * rng:NextNumber(0.6, 1.3))
+		local lx, lz = rng:NextNumber(-0.3, 0.3) * w, rng:NextNumber(-0.3, 0.3) * w
+		p.CFrame = base * CFrame.new(lx, 0.6 + p.Size.Y * 0.38, lz)
+			* CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, math.pi * 2), rng:NextNumber(-0.3, 0.3))
+		p.Color = i % 4 == 0 and dark or col
+		p.Material = mat
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		p.CastShadow = s > w * 0.22
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Parent = f
+	end
+	for _, d in ipairs(f:GetDescendants()) do
+		if d:IsA("BasePart") then d.CanCollide, d.CanQuery, d.CanTouch = false, false, false end
+	end
+	f.Parent = m
+end
+
+-- put a fallen room's parts away (rubble in their place) or bring them back
+local function setCellShown(o, c, shown)
+	local m = o.Model
+	if shown then
+		if c.Stash then c.Stash.Parent = m c.Stash = nil end
+		local r = m:FindFirstChild("Rubble_" .. c.Index)
+		if r then r:Destroy() end
+	else
+		buildRubble(o, c)
+		local f = m:FindFirstChild("Cell_" .. c.Index)
+		if f then c.Stash = f f.Parent = nil end
+	end
+end
+
 -- an item entry that rebuilds o as it is now (keeps its damage)
 local function keepEntry(o)
 	local e = table.clone(o.Entry)
 	e.HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil
+	e.CellFracs = cellFracs(o)
 	return e
+end
+
+-- room health from the entry (CellFracs, else HealthFrac for every room); fallen rooms come back as rubble
+local function initCells(o, entry)
+	local F = o.Item.Fortress
+	local W = 0
+	for _, c in ipairs(F.Cells) do W += c.Weight or 1 end
+	local fr = type(entry.CellFracs) == "table" and #entry.CellFracs == #F.Cells and entry.CellFracs or nil
+	local even = math.clamp(tonumber(entry.HealthFrac) or 1, 0.01, 1)
+	o.Cells = {}
+	local standing = 0
+	for i, c in ipairs(F.Cells) do
+		local max = o.MaxHealth * (c.Weight or 1) / W
+		local f = fr and math.clamp(tonumber(fr[i]) or 1, 0, 1) or even
+		o.Cells[i] = { Index = i, X = c.X, Z = c.Z, Half = F.Cell / 2, H = c.H, Max = max, Health = max * f, Dead = f <= 0 }
+		if f > 0 then standing += 1 end
+	end
+	if standing == 0 then -- never a fortress of rubble
+		for _, c in ipairs(o.Cells) do c.Dead, c.Health = false, c.Max * 0.01 end
+	end
+	for _, c in ipairs(o.Cells) do
+		if c.Dead then c.Health = 0 setCellShown(o, c, false) end
+	end
+	markCells(o)
+	sumCells(o)
 end
 
 ---------------------------------------------------------------- FALLING STACKS (geometry)
@@ -676,6 +829,10 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 		CFrame = result.CFrame, Size = result.Size, Children = {},
 		Host = host, Slot = slot, Kills = 0, StackedOn = result.StackedOn,
 	}
+	if item.Fortress then
+		model:SetAttribute("Fortress", true)
+		initCells(obj, entry)
+	end
 	placeOrder += 1
 	obj.Order = placeOrder -- seams: the later of two connected pieces gives up its doubled posts
 	-- Mounted turrets never block enemies; everything else on the ground does.
@@ -767,7 +924,7 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 	if returnToOwner and obj.Owner and RunPlayerService:Get(obj.Owner) then
 		local e = obj.Entry
 		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
-			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil })
+			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(obj) })
 	end
 	emit(removedListeners, obj)
 	if obj.Owner then task.defer(function() self:SyncLimits(obj.Owner) end) end
@@ -846,6 +1003,8 @@ function PlacementService:Fall(o)
 				notify(f.Owner, "Your " .. f.Item.Name .. " fell and broke! It is gone for good.", "error")
 				self:DestroyAndDrop(f)
 			end)
+		elseif dmg > 0 and f.Cells then
+			self:Damage(f, dmg) -- spread over its rooms
 		elseif dmg > 0 then
 			f.Health -= dmg
 			f.Model:SetAttribute("Health", f.Health)
@@ -882,7 +1041,7 @@ function PlacementService:DropTurret(d)
 	for _, q in pairs(placed) do
 		if isSurface(q) and q.Category == "Structure" then
 			local l = q.CFrame:PointToObjectSpace(Vector3.new(x, q.CFrame.Y, z))
-			local t = topOf(q)
+			local t = q.Cells and cellsTop(q) or topOf(q)
 			if math.abs(l.X) <= q.Size.X / 2 and math.abs(l.Z) <= q.Size.Z / 2 and t <= bottom + FALL_TOL
 				and (not belowTop or t > belowTop) then
 				below, belowTop = q, t
@@ -1107,7 +1266,7 @@ function PlacementService:Swap(player, uid, placedId)
 	end
 	local e = o.Entry
 	local back = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
-		HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil }
+		HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(o) }
 	self:Remove(o, false)
 	local ok, msg = self:Place(player, uid, spec)
 	local returned = RunPlayerService:AddItem(player, back)
@@ -1269,6 +1428,14 @@ function PlacementService:RepairAll(owner)
 	for _, obj in pairs(placed) do
 		if not obj.Dead and (owner == nil or obj.Owner == owner) and obj.Health < obj.MaxHealth then
 			obj.Health = obj.MaxHealth
+			if obj.Cells then -- fallen rooms rise again
+				for _, c in ipairs(obj.Cells) do
+					c.Health = c.Max
+					if c.Dead then c.Dead = false setCellShown(obj, c, true) end
+				end
+				markCells(obj)
+				obj.Model:SetAttribute("CellFell", nil)
+			end
 			if obj.Model and obj.Model.Parent then obj.Model:SetAttribute("Health", obj.Health) end
 			n += 1
 		end
@@ -1276,8 +1443,73 @@ function PlacementService:RepairAll(owner)
 	return n
 end
 
-function PlacementService:Damage(obj, amount: number)
+-- a fortress room falls (see FORTRESSES): turrets on it drop, clients crumble it, rubble takes its place
+function PlacementService:CollapseCell(o, c)
+	if c.Dead or o.Dead then return end
+	c.Dead, c.Health = true, 0
+	local drops, gone = {}, {}
+	local hb = o.Model.PrimaryPart
+	for _, ch in pairs(o.Children) do
+		local a = ch.Slot and hb and hb:FindFirstChild(ch.Slot)
+		if a and a:GetAttribute("Cell") == c.Index and not ch.Dead then
+			if ch.Category == "Turret" then
+				table.insert(drops, { Entry = keepEntry(ch), Item = ch.Item, Kills = ch.Kills, Owner = ch.Owner, CFrame = ch.CFrame, Size = ch.Size })
+			end
+			table.insert(gone, ch)
+		end
+	end
+	for _, ch in ipairs(gone) do self:Remove(ch, false) end
+	markCells(o)
+	sumCells(o)
+	o.Model:SetAttribute("CellFell", c.Index .. "|" .. string.format("%.2f", workspace:GetServerTimeNow()))
+	-- clients copy the room for the crumble first, then its parts go
+	task.delay(FORT.HideDelay or 0.3, function()
+		if not o.Dead and c.Dead then setCellShown(o, c, false) end
+	end)
+	local standing = 0
+	for _, q in ipairs(o.Cells) do if not q.Dead then standing += 1 end end
+	if o.Owner and standing > 0 and os.clock() - (o.RoomToastAt or 0) > 4 then
+		o.RoomToastAt = os.clock()
+		notify(o.Owner, ("A room of your %s fell! %d of %d left"):format(o.Item.Name, standing, #o.Cells), "error")
+	end
+	if #drops > 0 then
+		task.delay((FORT.HideDelay or 0.3) + 0.05, function()
+			for _, d in ipairs(drops) do self:DropTurret(d) end
+		end)
+	end
+end
+
+function PlacementService:Damage(obj, amount: number, src)
 	if obj.Dead or amount <= 0 then return end
+	if obj.Cells then
+		if amount >= obj.Health then
+			for _, c in ipairs(obj.Cells) do c.Health = 0 end
+		elseif src and typeof(src.Ground) == "Vector3" then
+			-- an enemy hits the room nearest to it
+			local lp = obj.CFrame:PointToObjectSpace(Vector3.new(src.Ground.X, obj.CFrame.Y, src.Ground.Z))
+			local c = nearestCell(obj, lp)
+			if c then
+				c.Health -= amount
+				if c.Health <= 0 then self:CollapseCell(obj, c) end
+			end
+		else
+			-- hazards: spread over every standing room
+			local share = amount / obj.MaxHealth
+			for _, c in ipairs(obj.Cells) do
+				if not c.Dead then
+					c.Health -= c.Max * share
+					if c.Health <= 0 then self:CollapseCell(obj, c) end
+				end
+			end
+		end
+		if obj.Dead then return end
+		sumCells(obj)
+		if obj.Health <= 0 then
+			notify(obj.Owner, "Your " .. obj.Item.Name .. " was toppled! It is gone for good.", "error")
+			self:DestroyAndDrop(obj)
+		end
+		return
+	end
 	obj.Health -= amount
 	if obj.Health <= 0 then
 		notify(obj.Owner, "Your " .. obj.Item.Name .. " was destroyed! It is gone for good.", "error")
@@ -1298,7 +1530,7 @@ function PlacementService:Serialize(player)
 		local _, ry = cf:ToEulerAnglesYXZ()
 		table.insert(list, {
 			ItemId = obj.Entry.ItemId, Mutation = obj.Entry.Mutation, Trait = obj.Entry.Trait, SellValue = obj.Entry.SellValue,
-			HealthFrac = math.clamp(obj.Health / obj.MaxHealth, 0.01, 1),
+			HealthFrac = math.clamp(obj.Health / obj.MaxHealth, 0.01, 1), CellFracs = cellFracs(obj),
 			X = cf.X, Z = cf.Z, Rotation = math.deg(ry), Host = obj.Host and keyOf[obj.Host] or nil, Slot = obj.Slot,
 			BaseY = (not obj.Host) and (cf.Y - obj.Size.Y / 2) or nil, -- keeps connected floors level
 			Stacked = obj.StackedOn ~= nil or nil,
@@ -1315,7 +1547,8 @@ function PlacementService:Restore(player, list)
 	for i, e in ipairs(list) do
 		local item = ItemCatalog.Get(e.ItemId)
 		if item then
-			local entry = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac), Uid = HttpService:GenerateGUID(false) }
+			local entry = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac),
+				CellFracs = type(e.CellFracs) == "table" and e.CellFracs or nil, Uid = HttpService:GenerateGUID(false) }
 			local host = e.Host and made[e.Host]
 			local result
 			if e.Host then
@@ -1357,6 +1590,13 @@ end
 -- Flat distance from a point to the object's footprint rectangle, and the closest point on it.
 local function closest(obj, pos: Vector3)
 	local lp = obj.CFrame:PointToObjectSpace(Vector3.new(pos.X, obj.CFrame.Y, pos.Z))
+	if obj.Cells then -- a fortress: its nearest standing room (enemies walk through the rubble of fallen ones)
+		local c, p = nearestCell(obj, lp)
+		if c then
+			local wp = obj.CFrame:PointToWorldSpace(p)
+			return Vector3.new(wp.X, pos.Y, wp.Z)
+		end
+	end
 	local hx, hz = obj.Size.X / 2, obj.Size.Z / 2
 	local c = Vector3.new(math.clamp(lp.X, -hx, hx), 0, math.clamp(lp.Z, -hz, hz))
 	local wp = obj.CFrame:PointToWorldSpace(c)
@@ -1388,8 +1628,46 @@ local provider = {
 	end,
 	Distance = distance,
 	ClosestPoint = closest,
-	Damage = function(obj, amount) PlacementService:Damage(obj, amount) end,
+	Damage = function(obj, amount, s) PlacementService:Damage(obj, amount, s) end,
 	Alive = function(obj) return not obj.Dead end,
+}
+
+-- Monsters can't go inside placed things (user request 2026-12-15, "make it so that monsters cant actually enter
+-- the rooms"): EnemyService moves a monster that overlaps one of these footprints to just outside it, and it attacks
+-- that thing (EnemyService pushOut). Everything on the ground blocks walking monsters; flyers are only stopped by
+-- rooms and fortresses (they fly over walls and turrets); "Phase" ghosts pass through everything. A fortress gives
+-- one box per standing room, so monsters still walk over the rubble of a fallen room to the next one.
+-- Rebuilt at most every SOLID_EVERY seconds (structures rarely change).
+local SOLID_EVERY = 0.2
+local solidList, solidAt = {}, -math.huge
+local solidProvider = {
+	TP = provider,
+	Solids = function()
+		local now = os.clock()
+		if now - solidAt < SOLID_EVERY then return solidList end
+		solidAt = now
+		solidList = {}
+		for _, obj in pairs(placed) do
+			if obj.Blocker and not obj.Dead and obj.Model and obj.Model.Parent then
+				local cf = obj.CFrame
+				local room = obj.Kind == "Room" or obj.Cells ~= nil
+				local function add(bcf, hx, hz)
+					table.insert(solidList, {
+						CF = bcf, X = bcf.X, Z = bcf.Z, HX = hx, HZ = hz, Reach = math.sqrt(hx * hx + hz * hz),
+						Obj = obj, Room = room,
+					})
+				end
+				if obj.Cells then
+					for _, c in ipairs(obj.Cells) do
+						if not c.Dead then add(cf * CFrame.new(c.X, 0, c.Z), c.Half, c.Half) end
+					end
+				else
+					add(cf, obj.Size.X / 2, obj.Size.Z / 2)
+				end
+			end
+		end
+		return solidList
+	end,
 }
 
 function PlacementService:Init()
@@ -1404,6 +1682,7 @@ function PlacementService:Init()
 	end
 
 	EnemyService:AddTargetProvider(provider)
+	EnemyService:SetSolidProvider(solidProvider)
 
 	local last = {}
 	Remotes.PlaceRequest.OnServerInvoke = function(player, uid, spec)
@@ -1449,8 +1728,15 @@ function PlacementService:Init()
 				local regen = obj.Stats.Regen or 0
 				if obj.Category == "Structure" then regen += obj.MaxHealth * AugmentService:Sum(obj.Owner, "StructureRegen", "PctPerSecond") end
 				if regen > 0 and obj.Health < obj.MaxHealth then
-					obj.Health = math.min(obj.MaxHealth, obj.Health + regen)
-					obj.Model:SetAttribute("Health", obj.Health)
+					if obj.Cells then -- standing rooms heal; fallen ones need Field Repair
+						for _, c in ipairs(obj.Cells) do
+							if not c.Dead then c.Health = math.min(c.Max, c.Health + regen * c.Max / obj.MaxHealth) end
+						end
+						sumCells(obj)
+					else
+						obj.Health = math.min(obj.MaxHealth, obj.Health + regen)
+						obj.Model:SetAttribute("Health", obj.Health)
+					end
 				end
 			end
 		end

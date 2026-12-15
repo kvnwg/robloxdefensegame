@@ -17,6 +17,10 @@
 --     where a mounted turret's bottom-center sits, upright, LookVector outward.
 --   * Lanterns: a Neon part "Lamp" with a soft PointLight (GameConfig.Lantern Light*; the gameplay radius is the build
 --     ring). Families by name (lanternFamily): post, mushroom, stone shrine, firefly jar, obelisk, star cage, lighthouse.
+--   * Fortresses (item.Fortress, GameConfig.Placement.Fortress): rare walls, barricades and rooms are a grid of rooms,
+--     each built by buildRoom into a Folder "Cell_<n>" (attribute Cell); roof slots carry attribute Cell. Corner rooms of
+--     big grids are towers, a boxed-in room is the keep (taller). PlacementService knocks the rooms down one by one.
+--   * Lanterns grow with rarity too (item.ModelScale, built at item.BaseFootprint).
 --   * Turret size grows with rarity (item.ModelScale, Data.TurretDesigns): built at scale 1, then Model:ScaleTo.
 --     Epic+ turrets listed in Data.TurretDesigns are built by Util.TurretDesigns (steampunk / fantasy / sci-fi /
 --     cosmic signature designs). Models with attribute Spin (deg/s, SpinAxis) or Bob (studs) are animated by
@@ -109,6 +113,7 @@ local function slot(hb, name, cf)
 	a.Name = name
 	a.CFrame = cf
 	a.Parent = hb
+	return a
 end
 
 ---------------------------------------------------------------- look: tier + style
@@ -514,6 +519,8 @@ local function buildRoom(item, model)
 	local hb = hitbox(model, fp)
 	local L = look(item)
 	local t = L.Tier
+	local cell = item._Cell -- a room of a fortress: only its lead rooms carry the flag, light and sparkles
+	local lead = not cell or cell.Lead
 	local X, Y, Z = fp.X, fp.Y, fp.Z
 	local y0, top = -Y / 2, Y / 2
 	local e, th = 0.3, 1 -- wall inset from the footprint edge, wall thickness
@@ -627,11 +634,16 @@ local function buildRoom(item, model)
 	local emblem = point(model, "Emblem", 1.1, 0.2, CF(0, y0 + 0.6 + doorH + 1.4, -Z / 2 + 0.05), t.Order >= 2 and t.Color or L.Accent,
 		t.Order >= 3 and MAT.Neon or SP, SMALL)
 
-	-- flag on a back corner
-	local fx, fzz = -px, pz
-	local poleY = y0 + pillarH + (wood and 0 or 0.5)
-	cylY(model, "FlagPole", 0.25, 3.6, CF(fx, poleY + 1.8, fzz), SILVER, MAT.Metal, SMALL)
-	part(model, "Flag", V3(0.1, 1.3, 2.0), CF(fx, poleY + 2.9, fzz - 1.05), t.Order >= 2 and t.Color or lighter(L.Item, 0.3), MAT.Fabric, SMALL)
+	-- flag on a back corner (a fortress: tall banners on its towers and keep)
+	if lead then
+		local fx, fzz = -px, pz
+		local poleY = y0 + pillarH + (wood and 0 or 0.5)
+		local poleH = cell and (cell.Keep and 7 or 5) or 3.6
+		cylY(model, "FlagPole", cell and 0.35 or 0.25, poleH, CF(fx, poleY + poleH / 2, fzz), SILVER, MAT.Metal, SMALL)
+		local fw = cell and 3.2 or 2.0
+		part(model, "Flag", V3(0.1, cell and 2.0 or 1.3, fw), CF(fx, poleY + poleH - (cell and 1.1 or 0.7), fzz - fw / 2 - 0.05),
+			t.Order >= 2 and t.Color or lighter(L.Item, 0.3), MAT.Fabric, SMALL)
+	end
 
 	-- slots + ledges for wall-mounted turrets
 	local slots = item.TurretSlots or {}
@@ -644,8 +656,8 @@ local function buildRoom(item, model)
 	end
 
 	-- tier decoration
-	if t.Light then glowLight(emblem, L.Accent, 16) end
-	if t.Particles then sparkles(model:FindFirstChild("Roof"), L, 4 + t.Order * 0.5, 0.6) end
+	if t.Light and (not cell or cell.Light) then glowLight(emblem, L.Accent, 16) end
+	if t.Particles and lead then sparkles(model:FindFirstChild("Roof"), L, 4 + t.Order * 0.5, 0.6) end
 	if t.Crystals > 0 then
 		for i, cap in ipairs(caps) do
 			if i > t.Crystals then break end
@@ -653,8 +665,39 @@ local function buildRoom(item, model)
 			crystal(model, "TierCrystal", 0.6, 1.3, cap.CFrame * CF(0, 3.2, 0) * ANG(0, 0, RAD(12)), col, MAT.Neon, SMALL)
 		end
 	end
-	if t.Halo then
+	if t.Halo and lead then
 		part(model, "Halo", V3(X - 2, 0.12, 0.25), CF(0, topY + 0.1, 0), L.Accent, MAT.Neon, SMALL)
+	end
+end
+
+-- Fortress: one room per cell (item.Fortress from ItemCatalog), doors facing out, joined by a low curtain wall walk.
+local function buildFortress(item, model)
+	local F = item.Fortress
+	local fp = item.Footprint
+	local hb = hitbox(model, fp)
+	local c = F.Cell
+	local y0 = -fp.Y / 2
+	local roof = 0
+	for idx, cell in ipairs(F.Cells) do
+		local sub = Instance.new("Model")
+		local fake = setmetatable({ Footprint = V3(c, cell.H, c), TurretSlots = { Roof = 1, Wall = 0 }, _Cell = cell }, { __index = item })
+		buildRoom(fake, sub)
+		sub:PivotTo(CF(cell.X, y0 + cell.H / 2, cell.Z) * ANG(0, RAD(cell.Face or 0), 0))
+		local shb = sub.PrimaryPart
+		local folder = Instance.new("Folder")
+		folder.Name = "Cell_" .. idx
+		folder:SetAttribute("Cell", idx)
+		for _, a in ipairs(shb:GetChildren()) do
+			if a:IsA("Attachment") then
+				roof += 1
+				local s = slot(hb, "Slot_Roof_" .. roof, a.WorldCFrame)
+				s:SetAttribute("Cell", idx)
+			end
+		end
+		shb:Destroy()
+		for _, ch in ipairs(sub:GetChildren()) do ch.Parent = folder end
+		sub:Destroy()
+		folder.Parent = model
 	end
 end
 
@@ -1201,7 +1244,7 @@ LANTERN.Lighthouse = function(model, item, L, X, Y, y0, top)
 end
 
 local function buildLantern(item, model)
-	local fp = item.Footprint
+	local fp = item.BaseFootprint or item.Footprint -- scaled up after building (item.ModelScale)
 	hitbox(model, fp)
 	local L = look(item)
 	local t = L.Tier
@@ -1250,7 +1293,8 @@ function ItemModels.Build(item, mutationId: string?)
 		buildTurret(item, model)
 	elseif item.Category == "Structure" then
 		local k = item.Kind
-		if k == "Room" then buildRoom(item, model)
+		if item.Fortress then buildFortress(item, model)
+		elseif k == "Room" then buildRoom(item, model)
 		elseif k == "Platform" then buildPlatform(item, model)
 		elseif k == "Wall" then buildWall(item, model)
 		elseif k == "Barricade" then buildBarricade(item, model)
@@ -1264,7 +1308,7 @@ function ItemModels.Build(item, mutationId: string?)
 		return nil
 	end
 	addMutationEffect(model, mutationId)
-	local s = item.Category == "Turret" and item.ModelScale or 1
+	local s = (item.Category == "Turret" or item.Kind == "Lantern") and item.ModelScale or 1
 	if s ~= 1 then
 		model:ScaleTo(s)
 		for _, d in ipairs(model:GetDescendants()) do

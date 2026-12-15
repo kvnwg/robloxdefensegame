@@ -10,7 +10,7 @@ local function inRoom(pos)
 	local placed = workspace:FindFirstChild("Placed")
 	if not placed then return false end
 	for _, m in ipairs(placed:GetChildren()) do
-		if m:GetAttribute("Kind") == "Room" and m.PrimaryPart then
+		if (m:GetAttribute("Kind") == "Room" or m:GetAttribute("Fortress")) and m.PrimaryPart then
 			local hb = m.PrimaryPart
 			local rel = hb.CFrame:PointToObjectSpace(pos)
 			local s = hb.Size / 2 + Vector3.new(0.5, 2, 0.5)

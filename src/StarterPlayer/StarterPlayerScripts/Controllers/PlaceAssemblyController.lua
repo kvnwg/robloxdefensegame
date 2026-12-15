@@ -151,8 +151,36 @@ local function finish(a)
 	end)
 end
 
+-- the tier layers of Fx.Assemble StartLayers / LockLayers (rarer = more extreme)
+local function playLayers(a, layers)
+	local Audio = require(RS.Shared.Data.Audio)
+	for _, L in ipairs(layers or {}) do
+		if a.Order >= L.At and (a.IsTurret or L.Structures) then
+			local f2 = math.clamp((a.Order - L.At) / math.max(1, 10 - L.At), 0, 1)
+			local function val(v) return type(v) == "table" and lerp(v[1], v[2], f2) or v end
+			local opts = { Volume = val(L.Volume or 1), Speed = L.Speed and val(L.Speed) or nil }
+			local function go()
+				if a.Model.Parent == nil then return end
+				if L.Tier then
+					local r = Rarities.List[a.Order]
+					local name = r and (Audio.Tiers or {})[r.Id]
+					if a.Own and r then
+						AudioController.PlayTier(r.Id, { Volume = opts.Volume, NoDuck = a.Order < 7 })
+					elseif name then
+						soundAt(a, name, opts)
+					end
+				else
+					soundAt(a, L.Sound, opts)
+				end
+			end
+			if L.Delay then task.delay(L.Delay, go) else go() end
+		end
+	end
+end
+
 local function onLock(a)
 	a.Locked = true
+	playLayers(a, CFG.LockLayers)
 	local f = (a.Order - 1) / 9
 	if a.Own then
 		AudioController.Play("AssembleLock", { Speed = a.IsTurret and lerp(1.05, 0.78, f) or 1.12 })
@@ -237,6 +265,7 @@ local function start(model, own)
 	if own then
 		AudioController.Play("AssembleStart")
 	end
+	playLayers(a, CFG.StartLayers)
 	return true
 end
 

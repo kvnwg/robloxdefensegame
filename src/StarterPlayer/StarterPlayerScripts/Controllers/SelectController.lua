@@ -39,11 +39,14 @@ local SelectController = {}
 local STAT_ICONS = {
 	Damage = "Damage", FireRate = "FireRate", Range = "Range", Blast = "Range", Splash = "Damage",
 	Chains = "FireRate", Slow = "Frost", Regen = "Heart", Attract = "Range", Kills = "Kills",
+	Pierce = "Damage", Melt = "Damage", Spill = "Damage",
 }
 local STAT_TIPS = {
 	Damage = "Damage per hit", FireRate = "Shots per second", Range = "Targeting range (studs)",
 	Blast = "Explosion radius (studs)", Splash = "Splash damage radius", Chains = "Lightning jumps to this many enemies",
 	Slow = "Slows enemies it hits", Regen = "Health regenerated per second",
+	Pierce = "Every enemy in the shot's line takes the full hit", Melt = "Every enemy in range takes every hit",
+	Spill = "A kill passes its leftover damage on to this many more enemies",
 	Attract = "Enemies within this radius attack it instead of you", Kills = "Enemies this turret has killed",
 }
 
@@ -334,6 +337,13 @@ function SelectController:Start()
 			end
 			if item.Chains then
 				stat("Chains", "ϟ", tostring(item.Chains) .. " chains")
+			end
+			if item.Hit == "Pierce" then
+				stat("Pierce", "➤", "pierces")
+			elseif item.Hit == "Aura" then
+				stat("Melt", "✹", "hits all")
+			elseif (item.Spill or 0) > 0 then
+				stat("Spill", "↯", "+" .. item.Spill .. " ricochet")
 			end
 			if item.Slow then
 				stat("Slow", "❄", math.floor((1 - (item.Slow.Factor or 1)) * 100 + 0.5) .. "% slow")
