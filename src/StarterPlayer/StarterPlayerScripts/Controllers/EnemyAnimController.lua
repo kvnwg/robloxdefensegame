@@ -31,6 +31,7 @@ local MAX_CLIPS = 60          -- R15 monsters playing clips at once (nearest fir
 local RUN_AT = 1.35           -- switch walk -> run clip above this many times WalkRef
 local LUNGE_TIME = 0.4        -- seconds of the hit: wind-up, strike (peaks at 0.16 s), recovery
 local LUNGE_PITCH = 0.32      -- radians forward at the peak
+local FLOAT_LIFT = 0.2        -- studs (x size) a Float rig always hovers above its rest height
 local ATTACK_ARM = 1.9        -- radians the arms swing forward at the peak of a hit (joint attribute Chop overrides)
 local animCache = {}          -- asset id -> Animation
 local NEAR = 70
@@ -87,6 +88,7 @@ local function setup(model)
 				LungePitch = d:GetAttribute("LungePitch"),
 				-- swing about X on a hit (attack): arms chop forward unless the kit says otherwise
 				Chop = d:GetAttribute("Chop") or (d.Name:find("Shoulder") and ATTACK_ARM or nil),
+				ChopAxis = d:GetAttribute("ChopAxis"), -- "Y" / "Z": swing sideways instead (arms held out to the sides)
 			}
 			table.insert(r.Joints, j)
 			if j.Anim == "Body" then
@@ -181,8 +183,9 @@ local function bodyPose(r, j, w, tt, move)
 		return CFrame.new(0, math.sin(tt * 2.2) * 0.35 * s, 0)
 			* CFrame.Angles(math.sin(tt * 1.7) * 0.06 - 0.12 * move, 0, math.sin(tt * 1.3) * 0.08)
 	elseif kind == "Float" then
-		-- hovers 0..0.9 studs (x size) up: a ghost / lich / kraken walking the ground never sinks into it
-		return CFrame.new(0, (0.5 + 0.5 * math.sin(tt * 1.6)) * 0.45 * s, 0)
+		-- hovers 0.2..0.65 studs (x size) above its rest height: a ghost / lich / kraken floats clear of the ground
+		-- and never sinks into it
+		return CFrame.new(0, (FLOAT_LIFT + (0.5 + 0.5 * math.sin(tt * 1.6)) * 0.45) * s, 0)
 			* CFrame.Angles(-0.12 * move, 0, math.sin(tt * 1.1) * 0.1)
 	elseif kind == "Slither" then
 		return CFrame.new(0, math.abs(math.sin(tt * 5)) * j.Amp * s, 0)
@@ -346,8 +349,13 @@ local function animate(r, dt, t, pos)
 			end
 		end
 		if chop ~= 0 and j.Chop then
-			-- attack swing (positive X = an arm forward, a head up, a lid open)
-			x = (x or CFrame.identity) * CFrame.Angles(j.Chop * chop, 0, 0)
+			-- attack swing (positive X = an arm forward, a head up, a lid open). An arm held out to the side
+			-- swings about Y instead (ChopAxis "Y": negative on the left arm, positive on the right = both forward)
+			local c = j.Chop * chop
+			local turn = j.ChopAxis == "Y" and CFrame.Angles(0, c, 0)
+				or j.ChopAxis == "Z" and CFrame.Angles(0, 0, c)
+				or CFrame.Angles(c, 0, 0)
+			x = (x or CFrame.identity) * turn
 		end
 		if x then
 			j.M.C0 = j.C0 * x

@@ -3,35 +3,37 @@ from vox import Monster
 # icy little ghost: a soft round bell that bulges at the sides, a stepped dome, a wavy ragged hem, bluer toward the
 # bottom, big black slanted eyes with a cream shine, an open "boo" mouth, pink cheeks, one stubby arm raised
 TOPS = ("#dff2f7", "#e2f3f8", "#e5f5f9", "#e8f6fa", "#ebf7fb", "#eef9fc")   # dome terraces, lighter toward the top
-BODY, LOW, HEM = "#ddf0f7", "#c6e0ec", "#aacde2"
+BODY, HEM = "#ddf0f7", "#aacde2"
 EYE, SHINE, MOUTH, CHEEK = "#302a3a", "#fbf2e2", "#271f2f", "#ea9bbb"
 
 # round cross-sections as (half-width x, half-depth z) rectangles; depth runs z -hz..hz-1 (centre z -0.5)
-# hem: 16-sided, a voxel wider than the body, each facet hanging to its own depth (lowest y)
-HEM = HEM
-HEM_RECTS = ((4, 10, 0), (6, 9, 1), (8, 7, 0), (10, 4, 1))
-BODY_RECTS = ((4, 9), (6, 8), (8, 6), (9, 3))
+HEM_RECTS = ((4, 10), (6, 9), (8, 7), (10, 4))           # 16-sided hem band, a voxel wider than the body
+BODY_RECTS = ((4, 9), (6, 8), (8, 6), (9, 3))            # 16-sided body
 DOME = ((19, ((4, 8), (6, 7), (8, 4))), (20, ((4, 8), (6, 6), (7, 3))), (21, ((3, 7), (6, 4))),
         (22, ((3, 6), (5, 3))), (23, ((2, 5), (4, 2))))
-# notches cut into the hem's bottom edge (x0, x1, z0, z1, top y of the notch)
-NOTCHES = ((-1, 0, -10, -10, 0), (2, 2, -10, -10, 1), (-4, -4, -10, -10, 0), (7, 7, -7, -7, 1),
-           (-8, -8, -7, -7, 0), (1, 2, 9, 9, 0), (-3, -3, 9, 9, 1))
+
+# ragged teeth along the hem's edge: x0, x1, z0, z1, lowest y (0 = to the ground, 1 = a short one)
+TEETH = (
+    (-4, -3, -10, -9, 0), (-1, 0, -10, -9, 1), (1, 1, -10, -9, 0), (3, 4, -10, -9, 1),    # front
+    (5, 6, -9, -8, 0), (-6, -5, -9, -8, 1), (7, 8, -7, -6, 1), (-8, -7, -7, -6, 0),
+    (9, 10, -4, -3, 0), (9, 10, -1, 1, 1), (-10, -9, -4, -2, 1), (-10, -9, 0, 1, 0),      # sides
+    (7, 8, 5, 6, 0), (-6, -5, 7, 8, 0),
+    (-4, -2, 8, 9, 1), (0, 1, 8, 9, 0), (3, 4, 8, 9, 0),                                  # back
+)
 
 
 def build():
     m = Monster("Ghost", rig="Float", height=4.5, notes="Arms sway; the body floats as one piece (no head joint).")
-    # hem (root): blue, a voxel wider than the body, its edge wavy facet by facet and notched
-    for (hx, hz, y0) in HEM_RECTS:
-        m.box(-hx, y0, -hz, hx, 3, hz - 1, HEM, "LowerTorso")
-    for (x0, x1, z0, z1, y1) in NOTCHES:
-        m.carve(x0, 0, z0, x1, y1, z1)
+    # hem (root): a blue band a voxel wider than the body, with ragged teeth hanging to the ground
+    for (hx, hz) in HEM_RECTS:
+        m.box(-hx, 2, -hz, hx, 3, hz - 1, HEM, "LowerTorso")
+    for (x0, x1, z0, z1, y0) in TEETH:
+        m.box(x0, y0, z0, x1, 1, z1, HEM, "LowerTorso")
     m.pivot("LowerTorso", 0.5, 0, -10)   # sway and lunge pivot at the front of the hem: it never dips far into the ground
-    # body: a round bell that bulges at the sides, pale blue at the bottom, then a stepped dome with a flat top
+    # body: a round bell that bulges at the sides, then a stepped dome with a flat top
     for (hx, hz) in BODY_RECTS:
         m.box(-hx, 4, -hz, hx, 18, hz - 1, BODY)
-    m.box(-10, 6, -3, 10, 13, 2, BODY)
-    for (hx, hz) in BODY_RECTS:
-        m.box(-hx, 4, -hz, hx, 5, hz - 1, LOW)
+    m.box(-10, 4, -3, 10, 13, 2, BODY)
     for (y, rects), c in zip(DOME, TOPS):
         for (hx, hz) in rects:
             m.box(-hx, y, -hz, hx, y, hz - 1, c)

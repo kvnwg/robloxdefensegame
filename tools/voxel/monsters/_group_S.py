@@ -121,3 +121,46 @@ def belly(m, vox, c, only=None):
         if k in m.v and (k[0], k[1] - 1, k[2]) not in m.v and (only is None or m.v[k][0] == only):
             m.v[k] = (c, m.v[k][1])
     return m
+
+
+def chain(m, pts, ws, c, part, hs=None, ds=None, step=0.1):
+    """Like sweep, but the spline is snapped to whole voxels and every block is centred (sizes rounded to odd
+    numbers), so long runs merge into few boxes. ws/hs/ds = sizes per control point (x, y, z)."""
+    hs = hs or ws
+    ds = ds or ws
+    P = [pts[0]] + list(pts) + [pts[-1]]
+    got = set()
+    last = None
+
+    def odd(v):
+        return max(1, 2 * int(math.floor(v / 2.0)) + 1)
+
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        seg = max(abs(p2[k] - p1[k]) for k in range(3))
+        n = max(1, int(seg / step))
+        for j in range(n + (1 if i == len(P) - 3 else 0)):
+            t = j / n
+            t2, t3 = t * t, t * t * t
+            p = tuple(0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
+                             + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3) for k in range(3))
+            a = i - 1
+            q = tuple(int(math.floor(v + 0.5)) for v in p)
+            sz = (odd(ws[a] + (ws[a + 1] - ws[a]) * t + 0.5), odd(hs[a] + (hs[a + 1] - hs[a]) * t + 0.5),
+                  odd(ds[a] + (ds[a + 1] - ds[a]) * t + 0.5))
+            if (q, sz) == last:
+                continue
+            last = (q, sz)
+            h = [s // 2 for s in sz]
+            for x in range(q[0] - h[0], q[0] + h[0] + 1):
+                for y in range(q[1] - h[1], q[1] + h[1] + 1):
+                    for z in range(q[2] - h[2], q[2] + h[2] + 1):
+                        old = m.v.get((x, y, z))
+                        if old and old[1] not in (part, "LowerTorso") and (x, y, z) not in got:
+                            chain.clashes.append((part, old[1], (x, y, z)))
+                        m._set(x, y, z, c, part)
+                        got.add((x, y, z))
+    return got
+
+
+chain.clashes = []

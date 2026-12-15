@@ -53,8 +53,9 @@ def build():
     m.box(-1, e - 2, -7, 1, e - 2, -7, MOUTH, "UpperTorso")
     m._set(2, H0 + 9, -7, RED, "UpperTorso")           # forehead dot (right)
     m.box(-5, e - 1, -6, -5, e, -6, BLUSH, "UpperTorso")  # blush beside the left eye
-    m.pivot("RightUpperArm", 6, 1, -4)
-    m.pivot("LeftUpperArm", -5, 1, -4)
+    # arm pivots behind both arm tentacles (the side one reaches back to z = 0), so the hit lifts them all
+    m.pivot("RightUpperArm", 6, 1, -2)
+    m.pivot("LeftUpperArm", -5, 1, -2)
     m.pivot("RightUpperLeg", 6, 1, 5)
     m.pivot("LeftUpperLeg", -5, 1, 5)
     m.pivot("LowerTorso", 0.5, 1.5, 0.5)

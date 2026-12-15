@@ -186,7 +186,9 @@ V("ScarecrowHaunted", "scarecrow",
 # ---- 8 Sky Realm: marble #F2F0FA, gold #FFCC50, cloud #FFFFFF, sky #8EC8FF, grass #7FC87A
 BAT = ["#ad6c95", "#7a5384", "#46304f", "#5a3d66", "#c27aa3"]
 V("BatGale", "bat", family("#ad6c95", "#4a74b8", BAT), note="storm-blue gale bat")
-V("GhostSun", "ghost", {"#d8e6f2": "#ffc23a", "#aac4dc": "#e8902a"}, note="golden sun wisp")
+GHOST_BODY = ["#ddf0f7", "#dff2f7", "#e2f3f8", "#e5f5f9", "#e8f6fa", "#ebf7fb", "#eef9fc"]  # body, dome terraces
+V("GhostSun", "ghost", M(family("#ddf0f7", "#ffc23a", GHOST_BODY, light=3.0), {"#aacde2": "#e8902a", "#ea9bbb": "#f2785a"}),
+  note="golden sun wisp: gold body, lighter dome, orange hem, coral cheeks")
 V("DragonStorm", "dragon",
   M(family("#d8452a", "#4e5e8a", ["#d8452a", "#a8301f", "#9a2a22", "#7a1e1a"]), {"#f0d49a": "#dfe8ff", "#ffcf2a": "#9ff0ff"}),
   kit=dict(Glow="#9ff0ff"), note="storm drake")

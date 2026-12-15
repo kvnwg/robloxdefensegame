@@ -68,12 +68,13 @@ def build():
     m.box(0, 34, -3, 0, 35, 2, CREST, "Head")
     m.box(0, 36, 0, 0, 37, 2, CREST, "Head")
 
-    # ---- short sword in the right hand (+X), held upright beside the hip ----
+    # ---- sword in the right hand (+X), held upright beside the hip; the blade reaches the helmet brim as on the
+    # sheet, so the attack (a negative Chop, tools/voxel/kits.py) brings its tip over and down in front ----
     m.box(5, 11, -1, 8, 12, 0, BONE_D, "RightUpperArm")        # fist
     m.box(7, 9, -1, 8, 10, -1, GRIP, "RightUpperArm")
     m.box(7, 8, -2, 8, 8, 0, GOLD, "RightUpperArm")            # pommel
     m.box(5, 13, -2, 11, 13, -1, GOLD, "RightUpperArm")        # cross guard
-    m.box(7, 14, -2, 8, 22, -1, BLADE, "RightUpperArm")
+    m.box(7, 14, -2, 8, 27, -1, BLADE, "RightUpperArm")
 
     # ---- round wooden shield held out on the left (-X): iron rim, dark plank band, steel boss ----
     m.box(-5, 10, -2, -4, 12, -2, BONE_D, "LeftUpperArm")      # hand on the grip
@@ -81,8 +82,8 @@ def build():
     cross(m, cx, cy, -3, 5, 2, IRON, "LeftUpperArm")
     m.box(cx - 4, cy - 4, -3, cx + 4, cy + 4, -3, IRON, "LeftUpperArm")
     cross(m, cx, cy, -4, 4, 2, WOOD, "LeftUpperArm")
-    m.box(cx - 4, cy, -5, cx + 4, cy, -5, WOOD_D, "LeftUpperArm")
-    m.box(cx - 1, cy, -6, cx + 1, cy, -6, BLADE, "LeftUpperArm")
-    m.box(cx, cy - 1, -7, cx, cy + 1, -7, BLADE, "LeftUpperArm")
+    m.box(cx - 4, cy, -5, cx + 4, cy, -5, WOOD_D, "LeftUpperArm")         # plank band in front of the wood
+    m.box(cx - 1, cy - 1, -5, cx + 1, cy + 1, -5, BLADE, "LeftUpperArm")  # steel boss over the band
+    m.box(cx, cy, -6, cx, cy, -6, BLADE, "LeftUpperArm")                  # its domed centre
     m.neon = {GLINT}
     return m

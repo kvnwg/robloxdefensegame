@@ -1,73 +1,94 @@
+import math
 from vox import Monster
-from monsters._group_S import stack, sweep, belly
+from monsters._group_S import stack, chain
 
 # sheet palette (base colours; the renderer shades the sides darker)
 MANTLE, MANTLE_T, MANTLE_TT = "#7c5478", "#8e5f86", "#a46c90"     # mantle, lighter towards the crown
-SPOT = "#a0688e"
-BAND, COLLAR = "#2a1a2c", "#8a5c78"
-NECK = "#6f4a6c"
+SPOT = "#a3698f"
+BAND, NECK = "#2a1a2c", "#86587a"
 TENT, TENT_D = "#6a486c", "#5a3c5c"
 PINK = "#e8a8c6"
 RING, IRIS, PUPIL, GLINT = "#b8862c", "#f2c040", "#211c2c", "#fff4dc"
 
-Y_BAND = 15          # dark band under the mantle (Head starts here)
-MY = 23              # mantle rows are relative to its widest row (y = row + MY)
-MANTLE_ROWS = [(-7, -5, 11.5), (-4, 7, 12.75), (8, 10, 11.75), (11, 13, 10.75), (14, 15, 9.75), (16, 16, 8.75),
-               (17, 18, 7.75), (19, 19, 6.5), (20, 20, 5.25), (21, 21, 3.75)]
-MN = 2.8             # superellipse exponent: a little flatter than a circle (cheaper outlines, still round)
+MY = 26              # mantle rows are relative to this row (y = row + MY); row -3 is the dark band
+MANTLE_ROWS = [(-3, -3, 10.75), (-2, 7, 11.75), (8, 12, 10.75), (13, 15, 9.75), (16, 17, 8.75), (18, 19, 7.75),
+               (20, 20, 6.75), (21, 21, 5.75), (22, 22, 4.75), (23, 23, 3.5)]
+MN = 2.4             # superellipse exponent: a little flatter than a circle (cheaper outlines, still round)
+SPOTS = []
+
+
+def pink_under(m, vox, ymax=1):
+    """Pink suckers: tentacle voxels low on the ground with nothing under them."""
+    for k in vox:
+        if k[1] <= ymax and (k[0], k[1] - 1, k[2]) not in m.v:
+            m.v[k] = (PINK, m.v[k][1])
+
+
+def mantle_col(y):
+    o = y - MY
+    return BAND if o == -3 else MANTLE if o < 13 else MANTLE_T if o < 18 else MANTLE_TT
+
+
+# tentacles: (part, control points (voxel centres), widths, heights or None)
+ARCH_R = ([(6, 8, 0), (9, 5, 0), (13, 3, 0), (16, 3, 0), (19, 5, 0), (21, 10, 0), (21.5, 18, 0), (21, 27, 0),
+           (20, 34, 0), (18, 39, 0), (15.5, 41, 0), (14.5, 38.5, 0), (14.5, 34, 0)],
+          [7, 7, 7, 7, 7, 7, 5, 5, 5, 5, 3, 3, 3])
+ARCH_L = ([(-6, 8, 1), (-9, 5, 1), (-13, 3, 1), (-16, 3, 1), (-18.5, 5, 1), (-20, 10, 1), (-20.5, 18, 1),
+           (-20, 26, 1), (-18.5, 32, 1), (-16, 35, 1), (-14, 34, 1), (-14, 30.5, 1)],
+          [7, 7, 7, 7, 7, 7, 5, 5, 5, 3, 3, 3])
+LEG_R = ([(3, 7, -5), (6, 5, -9), (8, 3, -12), (8, 3, -16), (8, 4, -19.5), (8, 7, -22), (8, 11, -22), (8, 13, -19.5),
+          (8, 12, -17)],
+         [7, 7, 7, 5, 5, 5, 5, 3, 3])
+LEG_L = ([(-3, 7, -5), (-5, 5, -9), (-6, 3, -12), (-6, 3, -15), (-7, 4, -18.5), (-9.5, 6, -20), (-12, 9, -19.5),
+          (-13, 11, -17), (-12.5, 10, -14.5)],
+         [7, 7, 7, 5, 5, 5, 5, 3, 3])
+TAIL_R = ([(3, 7, 5), (6, 5, 9), (8, 3, 12), (8, 3, 15), (8, 4, 18.5), (8, 7, 21), (8, 10.5, 20.5), (8, 11, 18)],
+          [7, 7, 7, 5, 5, 5, 3, 3])
+TAIL_L = ([(-3, 7, 5), (-6, 5, 8), (-9, 3, 11), (-10, 3, 14), (-10, 4, 17.5), (-10, 7, 20), (-10, 10.5, 19.5),
+           (-10, 11, 17)],
+          [7, 7, 7, 5, 5, 5, 3, 3])
 
 
 def build():
     m = Monster("Kraken", rig="Float", height=14, boss=True,
-                notes="Boss. Head = mantle (nods), UpperTorso = neck + gold eyes, arms = front tentacles (rear up on "
-                      "hit), legs = side arches, Tail = back tentacles. Neon: iris gold (#f2c040).")
-    # ---- body base (LowerTorso): squat disk the tentacles grow from ----
-    stack(m, [(0, 5, 9.25)], TENT_D, "LowerTorso", n=MN)
-    m.pivot("LowerTorso", 0.5, 3, 0.5)
-    # ---- neck (UpperTorso) with a light collar under the band ----
-    stack(m, [(6, 12, 9.75), (13, 14, 10.75)], lambda y: COLLAR if y >= 13 else NECK, "UpperTorso", n=MN)
-    m.pivot("UpperTorso", 0.5, 6, 0.5)
-    # ---- mantle (Head): dark band, tall egg, lighter crown ----
-    stack(m, [(Y_BAND, Y_BAND, 10.75)], BAND, "Head", n=MN)
-    stack(m, [(a + MY, b + MY, r) for (a, b, r) in MANTLE_ROWS],
-          lambda y: MANTLE if y < MY + 14 else MANTLE_T if y < MY + 18 else MANTLE_TT, "Head", n=MN)
-    m.pivot("Head", 0.5, Y_BAND, 0.5)
+                notes="Boss. Head = mantle (nods), UpperTorso = neck + gold eyes, arms = the two arches beside the "
+                      "mantle (rock, slam forward on a hit), legs = front ground tentacles, Tail = back ones. "
+                      "Neon: iris gold (#f2c040).")
+    # ---- hub (LowerTorso): the core the tentacles grow from ----
+    stack(m, [(5, 11, 6.75)], TENT_D, "LowerTorso", n=4.0)
+    m.pivot("LowerTorso", 0.5, 8, 0.5)
+    # ---- neck (UpperTorso) under the mantle ----
+    stack(m, [(12, 22, 9.25)], NECK, "UpperTorso", n=4.0)
+    m.pivot("UpperTorso", 0.5, 12, 0.5)
+    # ---- mantle (Head): dark band, tall egg, lighter crown, pale spots ----
+    stack(m, [(a + MY, b + MY, r) for (a, b, r) in MANTLE_ROWS], mantle_col, "Head", n=MN)
+    for (sx, sy, sz, sr) in SPOTS:
+        for k, (c, p) in list(m.v.items()):
+            if p == "Head" and c == MANTLE and math.dist(k, (sx, sy, sz)) <= sr:
+                m.v[k] = (SPOT, p)
+    m.pivot("Head", 0.5, MY - 3, 0.5)
     # ---- eyes: octagonal gold rings, bulging bright iris, black slit, glint ----
-    for (y, a, b) in [(5, 3, 8), (6, 2, 9), (7, 1, 10), (11, 1, 10), (12, 2, 9), (13, 3, 8)]:
-        pass
-    rows = {5: (3, 8), 6: (2, 9), 13: (3, 8), 12: (2, 9)}
-    for y in range(5, 14):
-        a, b = rows.get(y, (1, 10))
+    E = 13   # eye bottom row
+    for y in range(E, E + 9):
+        a, b = {0: (3, 8), 1: (2, 9), 7: (2, 9), 8: (3, 8)}.get(y - E, (1, 10))
         m.box(a, y, -11, b, y, -5, RING, "UpperTorso")
-    for y in range(6, 13):
-        a, b = (3, 8) if y in (6, 12) else (2, 9)
+    for y in range(E + 1, E + 8):
+        a, b = (3, 8) if y in (E + 1, E + 7) else (2, 9)
         m.box(a, y, -12, b, y, -12, IRIS, "UpperTorso")
-    m.box(3, 8, -12, 8, 9, -12, PUPIL, "UpperTorso")
-    m._set(7, 11, -12, GLINT, "UpperTorso")
-    # ---- tentacles (right side, mirrored) ----
-    tents = []
-    # front tentacles (arms): forward along the ground, then out to the side; the tips curl up
-    tents.append(sweep(m, [(6, 2, -6), (6, 2, -12), (7, 2, -16), (10, 2, -19), (14, 2, -20), (17, 3, -19.5),
-                           (18.5, 6, -18), (18, 9, -16)],
-                       [6, 6, 5, 5, 4, 4, 3, 2], TENT, "RightUpperArm", hs=[5, 5, 5, 4, 4, 3, 3, 2]))
-    m.pivot("RightUpperArm", 6.5, 5, -6)
-    # side arches (legs): out, up beside the mantle, over the top and down
-    tents.append(sweep(m, [(8, 2.5, 0), (14, 2.5, 0), (19, 5, 0), (21, 11, 0), (21.5, 24, 0), (21, 32, 0),
-                           (19, 37, 0), (16, 39, 0), (13.5, 37.5, 0), (13, 34, 0)],
-                       [7, 7, 6, 6, 6, 5, 4, 4, 3, 2], TENT, "RightUpperLeg"))
-    m.pivot("RightUpperLeg", 9, 3, 0.5)
-    # back tentacles (Tail): a riser at each back corner and a ground hook behind
-    tents.append(sweep(m, [(7, 2.5, 6), (10, 2.5, 10), (12, 4, 14), (13, 10, 16), (13, 20, 16), (13, 26, 17),
-                           (13, 28, 20), (13, 26, 22)],
-                       [6, 6, 5, 5, 5, 4, 3, 2], TENT, "Tail"))
-    tents.append(sweep(m, [(5, 2, 7), (5, 2, 13), (6, 2, 17), (9, 2, 20), (13, 2, 21), (16, 3, 20.5), (17.5, 6, 19),
-                           (17, 9, 17)],
-                       [6, 6, 5, 5, 4, 4, 3, 2], TENT, "Tail", hs=[5, 5, 5, 4, 4, 3, 3, 2]))
-    m.pivot("Tail", 0.5, 3, 8)
-    for vox in tents:
-        belly(m, vox, PINK)
+    m.box(3, E + 3, -12, 8, E + 4, -12, PUPIL, "UpperTorso")
+    m._set(7, E + 6, -12, GLINT, "UpperTorso")
     m.mirror_x()
-    m.pivot("LeftUpperArm", 1 - 6.5, 5, -6)
-    m.pivot("LeftUpperLeg", 1 - 9, 3, 0.5)
+    # ---- tentacles: drawn one by one (not mirrored) so each side curls its own way ----
+    tents = []
+    for part, (pts, ws) in (("RightUpperArm", ARCH_R), ("LeftUpperArm", ARCH_L), ("RightUpperLeg", LEG_R),
+                            ("LeftUpperLeg", LEG_L), ("Tail", TAIL_R), ("Tail", TAIL_L)):
+        tents.append(chain(m, pts, ws, TENT, part))
+    m.pivot("RightUpperArm", 6.5, 8, 0.5)
+    m.pivot("LeftUpperArm", -5.5, 8, 1.5)
+    m.pivot("RightUpperLeg", 3.5, 7, -4.5)
+    m.pivot("LeftUpperLeg", -2.5, 7, -4.5)
+    m.pivot("Tail", 0.5, 7, 5.5)
+    for vox in tents:
+        pink_under(m, vox)
     m.neon = {IRIS}
     return m

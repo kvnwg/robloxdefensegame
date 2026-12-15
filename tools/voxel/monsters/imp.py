@@ -16,8 +16,8 @@ def build():
                 notes="Neon: fireball (#fbb95b body, #fff0c4 white-hot cap, #ffd35e flame).")
     # short dark legs and feet (right, mirrored)
     m.box(1, 0, -3, 3, 0, 1, FOOT, "RightUpperLeg")
-    m.box(1, 1, -1, 3, 3, 1, LEG, "RightUpperLeg")
-    m.pivot("RightUpperLeg", 2.5, 4, 0.5)
+    m.box(1, 1, -1, 3, 4, 1, LEG, "RightUpperLeg")
+    m.pivot("RightUpperLeg", 2.5, 5, 0.5)
 
     # bat wing (right), hinged behind the head and swept back: bony top edge, dark membrane, scalloped bottom
     m.box(3, 16, 5, 8, 17, 5, WING_B, "RightWing")
@@ -31,12 +31,12 @@ def build():
     m.pivot("RightWing", 3, 13, 5.5)
 
     m.mirror_x()
-    m.pivot("LeftUpperLeg", -1.5, 4, 0.5)
+    m.pivot("LeftUpperLeg", -1.5, 5, 0.5)
     m.pivot("LeftWing", -2, 13, 5.5)
 
     # body: red pelvis and chest, tan belly
-    m.box(-3, 4, -2, 3, 5, 2, RED, "LowerTorso")
-    m.pivot("LowerTorso", 0.5, 5, 0.5)
+    m.box(-3, 5, -2, 3, 5, 2, RED, "LowerTorso")
+    m.pivot("LowerTorso", 0.5, 5.5, 0.5)
     m.box(-3, 6, -2, 3, 8, 4, RED, "UpperTorso")
     m.box(-2, 5, -3, 2, 8, -3, BELLY, "UpperTorso")
     m.pivot("UpperTorso", 0.5, 6, 0.5)
@@ -54,11 +54,11 @@ def build():
     m.box(4, 14, -5, 4, 16, -5, DARK, "Head")                   # pupils both look to the imp's right
     m.box(-3, 14, -5, -3, 16, -5, DARK, "Head")
     m.box(-4, 11, -5, 4, 11, -5, DARK, "Head")
-    # tall curved tan horns: a foot lying on the head top, rising at the outer edge, a narrower tip
+    # tall tan horns stepping in from a broad foot on the head top to a narrow tip over the outer edge
     for s in (1, -1):
-        m.box(3 * s, 21, -3, 7 * s, 21, -2, HORN, "Head")
-        m.box(5 * s, 22, -3, 7 * s, 24, -2, HORN, "Head")
-        m.box(6 * s, 25, -3, 7 * s, 27, -2, HORN, "Head")
+        m.box(3 * s, 21, -3, 7 * s, 22, -2, HORN, "Head")
+        m.box(5 * s, 23, -3, 7 * s, 25, -2, HORN, "Head")
+        m.box(6 * s, 26, -3, 7 * s, 27, -2, HORN, "Head")
 
     # arms: the right one hangs stubby at the side; the left one reaches out to the fireball
     m.box(4, 5, -1, 5, 7, 0, RED, "RightUpperArm")

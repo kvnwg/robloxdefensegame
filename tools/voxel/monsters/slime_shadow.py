@@ -1,34 +1,44 @@
-from monsters._group_C import CMonster as Monster
-from monsters._group_C import octo
+"""Shadow slime (sheet 2, row 0, col 1): the slime family body in deep purple with a lighter terraced dome and a
+dark base ring. Dark eye frames with glowing green slits, a fanged mouth slot at the bottom of the face, two
+small tan horns bending outward and a green ghost flame hooking back toward -X.
 
-PURP, PURP_L, PURP_D = "#5a3a9c", "#6b4bb4", "#2c2142"
-EYE, GLOW, FANG = "#1a1424", "#7af0a6", "#f2ece0"
-HORN, HORN_D = "#cdb88c", "#a8946a"
+Neon (m.neon): GLOW (eye slits and flame)."""
+from vox import Monster
+from monsters._group_slime import TOP, body, px, sym
+
+PURP, PURP_L, PURP_D = "#6442a8", "#7a58b8", "#33284e"
+FRAME, GLOW, FANG = "#2a2134", "#98f8b0", "#ece2d2"
+HORN = "#cbb98d"
 
 
 def build():
-    m = Monster("SlimeShadow", rig="Hop", height=3.6,
-                notes="Neon: eye slits + flame (#7af0a6).")
-    # body: dark base, purple bulge, lighter stepped dome
-    octo(m, 0, 1, 6, 3, PURP_D)
-    octo(m, 2, 6, 7, 4, PURP)
-    octo(m, 7, 8, 6, 4, PURP)
-    octo(m, 9, 9, 5, 3, PURP_L)
-    octo(m, 10, 10, 3, 2, PURP_L)
-    # face: dark eye sockets with glowing green slits, fanged mouth
-    m.face(2, 3, 4, 6, EYE); m.face(-4, 3, -2, 6, EYE)
-    m.face(3, 4, 3, 5, GLOW); m.face(-3, 4, -3, 5, GLOW)
-    m.face(-1, 1, 1, 2, EYE)
-    m.face(-1, 2, -1, 2, FANG); m.face(1, 2, 1, 2, FANG)
-    # stubby horns (Head) at the dome edge, curving out and up
-    m.box(4, 10, 0, 5, 11, 1, HORN, "Head")
-    m.box(5, 12, 0, 6, 12, 1, HORN, "Head")
-    m.box(6, 13, 1, 6, 13, 1, HORN_D, "Head")
-    m.mirror_x(parts={"Head"})
-    # green ghost flame, flickering to one side
-    m.box(-1, 11, -1, 1, 13, 1, GLOW, "Head")
-    m.box(0, 14, -1, 1, 15, 0, GLOW, "Head")
-    m.box(1, 16, -1, 1, 16, -1, GLOW, "Head")
-    m.pivot("Head", 0.5, 11, 0.5)
-    m.pivot("UpperTorso", 0.5, 0, 0.5)
+    m = Monster("SlimeShadow", rig="Hop", height=3.6)
+    # dark base ring under the face (the bottom discs), purple body, lighter dome
+    body(m, lambda y: PURP_D if y <= 3 else PURP_L if y >= 12 else PURP)
+    # eyes: dark 3 x 4 frames with a glowing 1 x 2 slit, all flush with the face
+    for x in (3, 4, 5):
+        for y in range(6, 10):
+            px(m, x, y, FRAME)
+    for y in range(7, 9):
+        px(m, 4, y, GLOW)
+    # mouth: a 6-wide slot along the bottom of the face, just under the eyes (it only meets their corners),
+    # two fangs standing in its lower row
+    for x in range(0, 3):
+        px(m, x, 5, FRAME)
+    px(m, 0, 4, FRAME)
+    px(m, 2, 4, FRAME)
+    px(m, 1, 4, FANG)
+    # horns on the dome's shoulders: a 2 x 2 stub, its upper half stepping one voxel outward
+    for s in (1, -1):
+        xa, xb = (4, 5) if s > 0 else (sym(5), sym(4))
+        xc, xd = (5, 6) if s > 0 else (sym(6), sym(5))
+        m.box(xa, 15, -1, xb, 16, 0, HORN)
+        m.box(xc, 17, -1, xd, 18, 0, HORN)
+    # ghost flame (Head: it sways with the hop): a 3 x 3 base, then it narrows and hooks back toward -X
+    t = TOP
+    m.box(-2, t, -1, 0, t + 2, 1, GLOW, "Head")
+    m.box(-2, t + 3, 0, -1, t + 4, 1, GLOW, "Head")
+    m.box(-3, t + 5, 0, -2, t + 6, 1, GLOW, "Head")
+    m.pivot("Head", 0, t, 0)
+    m.neon = {GLOW}
     return m

@@ -22,7 +22,7 @@ Use the same paths as in `src/` (Rojo naming). Keep each script's class (`.lua` 
 | `ServerStorage/MapTools/VoxelMonsterBuilder.lua` | new ModuleScript in `ServerStorage.MapTools` | Builds and rigs the voxel monsters. |
 | `ServerStorage/MapTools/VoxelMonsters/*.lua` | new Folder `ServerStorage.MapTools.VoxelMonsters` with one ModuleScript per file, named like the file, `_Variants` included | The monster data (generated, never edit by hand). |
 | `ServerStorage/MapTools/MonsterKitPrep.lua` | replace | Per-joint options (`Joints`, `Chop`). |
-| `StarterPlayer/StarterPlayerScripts/Controllers/EnemyAnimController.lua` | replace | Attack chops, skitter / sway / chomp, waist twist, float hover. |
+| `StarterPlayer/StarterPlayerScripts/Controllers/EnemyAnimController.lua` | replace | Attack chops (`ChopAxis` for sideways arms), skitter / sway / chomp, waist twist, float hover. |
 | `StarterPlayer/StarterPlayerScripts/Controllers/EnemyRagdollController.lua` | new ModuleScript in `Controllers` | Death ragdolls (ClientMain starts it). |
 | `ServerScriptService/Services/EnemyService.lua` | replace | Killed enemies are parked in `workspace.DyingEnemies` with `Dead` and `DeathFrom`. |
 | `ServerScriptService/Services/TurretService.lua` | replace | Passes the turret position as the kill source. |
@@ -49,7 +49,7 @@ For each of worlds 2–8: DEBUG > **Unlock worlds**, PLAY > SOLO, pick the world
 - **It is the voxel model:** Output has no `[EnemyModels] kit … failed` warning, and each enemy model's `Look` attribute reads `Kit:Vox…`.
 - **Size and placement:** each monster matches its line-up picture. Ground monsters stand on the ground. Ghosts, elementals, the lich and the kraken hover just above it, never in it. Flyers fly.
 - **Walk:** legs swing, bugs skitter, wings flap, slimes, the mimic, the scarecrow and the gargoyle hop, serpents slither. If the feet skate badly, tune `Stride` for that monster in `tools/voxel/kits.py`.
-- **Attack:** stand next to them. On each hit the attacking arm swings and the body lunges. Axes, staves, clubs, swords and spears tip back on the wind-up and come down **in front** of the monster, never behind it.
+- **Attack:** stand next to them. On each hit the attacking arm swings and the body lunges. Axes, staves, clubs, swords and spears tip back on the wind-up and come down **in front** of the monster, never behind it. The Blackwood Scarecrow grabs forward with both arms; the Stone Gargoyle mantles its wings forward and bites. `docs/design-review/voxel-monsters/poses/<World>.png` shows what each strike should look like.
 - **Death:** kill them with turrets or DEBUG > Kill all. Each breaks into tumbling pieces that fade, with a puff in its main colour. Check bosses too. Output stays clean.
 - **Bosses:** aura colour, boss name card with its new title, health bar just above the head.
 - **Readability:** every monster reads against the ground from the normal camera, by day and by night, on desktop and in Test > Device > iPhone.

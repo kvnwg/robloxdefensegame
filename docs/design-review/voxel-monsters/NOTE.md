@@ -21,7 +21,7 @@ Built in the cloud session (no Studio there). Every monster was checked against 
 | `variants.py` | Colour variants: whole colour families moved to a new hue, keeping each colour's light and shade steps. `check()` fails the build if a base monster's colours change under a variant. |
 | `build.py` | Writes the Luau data, previews, `contact-sheet.png` and `variants-sheet.png`. |
 | `compare.py` | The monster next to its crop of the sheet, same angle. |
-| `pose.py` | The game's procedural animation re-done in Python: rest, walk, wind-up and strike poses. |
+| `pose.py` | The game's procedural animation re-done in Python: rest, walk, wind-up and strike poses (`--worlds` writes the per-world sheets). |
 | `lineup.py` | One picture per world: the 9 enemies at in-game size next to a 5-stud player, on the world's ground colour. |
 | `worlds.py` | Writes `Kit`, `Name` and `Color` into `Data.Enemies` for worlds 2–8. |
 
@@ -37,9 +37,11 @@ Run from `tools/voxel`: `python build.py` (everything), `python build.py orc` (o
 ## Animation (all procedural, no clips)
 
 - **Walk:** legs swing, arms counter-swing, bipeds twist at the waist, body bobs. Bugs, crabs and spiders skitter (legs sweep about Y); wings flap; tentacles and tails sway; slimes, the mimic, scarecrow and gargoyle hop; serpents slither; ghosts and elementals hover.
-- **Float rigs hover 0–0.9 studs up:** before, the hover bob went below zero and sank Size-6 bosses up to 2.7 studs into the ground (`EnemyAnimController` and `pose.py`).
+- **Float rigs hover 0.2–0.65 studs × Size up** (`FLOAT_LIFT`): before, the hover bob went below zero and sank Size-6 bosses up to 2.7 studs into the ground (`EnemyAnimController` and `pose.py`); now ghosts visibly float.
 - **Attack:** a 0.08 s wind-up, a strike at 0.16 s and a 0.24 s recovery (`hitCurve`). Every joint with a `Chop` swings on it, and the body lunges.
   - **Weapons held upright** (axes, staves, clubs, swords, spears, raised flame arms, the kraken's tentacles) now use a negative Chop. A forward arm swing flipped them out behind the monster. Now the weapon tips back on the wind-up and comes over and down in front on the strike. Bipeds also bend at the waist.
+  - **Long and hopping bodies tip less** on the lunge (`LungePitch` in `kits.py`; the game's default is 0.32): hoppers 0.1, the dragon and the fire ant 0.08, beetles and serpents 0.12, scorpions 0.15, the boar 0.2, the rat 0.25. With the default, a long body drove its head and claws into the ground.
+  - **Arms held out to the sides** (the scarecrow's) swing about Y instead (`ChopAxis`), so both come forward in a grab.
 - **Death:** the server parks the dead model in `workspace.DyingEnemies` for half a second, with `DeathFrom` (the turret's position). `EnemyRagdollController` copies its visible parts, bone by bone, into pieces joined with ball sockets, throws them away from the shot, and fades them out. Budget: 10 ragdolls and 400 parts at once; to make room, the oldest fade out in 0.15 s instead of vanishing (`Fx.Ragdoll.EvictFade`).
 - **Death puff colour:** the monster's most common visible colour (`Puff`). MonsterKitPrep's own guess counted hidden fill voxels.
 
@@ -63,6 +65,19 @@ Run from `tools/voxel`: `python build.py` (everything), `python build.py orc` (o
    - Gloom bats lighter violet, with yellow eyes.
    - Hollow dread knight armour lighter.
    - Frost and sea orcs added for the Snow and Ocean tanks.
+5. **Last check** (every monster again, at max effort):
+   - **Ground test:** every walk and strike pose measured against the feet at rest. No strike goes more than about one voxel (0.25 stud × Size) under the ground now. Before, long bodies dug in on the lunge: fire ant 7 voxels, dragon 3.7, rhino beetle 3.1, slime king 3.0, gargoyle 2.9, boar 2.4 (fixed with `LungePitch`, see Animation).
+   - **Skeleton warrior:** its upright sword swung out behind it (Chop 2.0). It uses the weapon chop now, and the blade reaches the helmet brim as on the sheet.
+   - **Spider:** the side legs step out diagonally, as on the sheet; they went straight down.
+   - **Gargoyle:** it was 12.8 studs, as tall as some bosses; now 10.4 (`Height` 6.5).
+   - **Sun wisp** (GhostSun): recoloured for the reworked ghost. Its colour keys were stale, so `variants.check()` failed.
+   - **Slime toppers wobble** as they hop. Their kits named an "Antenna" joint the slimes don't have; it is the Head now.
+   - **Fire ant:** its head swings less on the strike (Chop −0.15), so the jaws stay above the ground.
+   - **Strike sheets per world** (`poses/<World>.png`, `python pose.py --worlds`): each enemy at rest, mid-stride, winding up and striking. Two attacks barely moved:
+     - The Blackwood Scarecrow boss holds its arms straight out on the cross-beam, so a chop about X only rolled them. Its arms now grab forward about Y (new joint option `ChopAxis`, read by `EnemyAnimController`), its head dips and it leans in.
+     - The Stone Gargoyle only tipped a little. On a hit its wings now mantle forward and its head bites.
+   - **Ragdoll budget:** the oldest ragdoll fades out in 0.15 s to make room, instead of vanishing.
+   - **Boss titles** (`Fx.BossCard.Titles`) checked against the monsters they now are. Five changed with their new names: Sunscorched Minotaur "Bull of the Burning Sands", Glacier Giant "Walker of the Endless Ice", Mire Queen "Queen of the Mire Swarm", Dread Knight "Oathbreaker of the Hollow" and Blackwood Scarecrow "Watcher of the Dead Fields".
 
 ## Budgets
 
@@ -80,5 +95,5 @@ Run from `tools/voxel`: `python build.py` (everything), `python build.py orc` (o
 - `contact-sheet.png`: all 55 monsters.
 - `variants-sheet.png`: all 38 variants.
 - `worlds/<World>.png`: the 9 enemies of each world at game scale.
-- `poses/`: walk and strike poses.
+- `poses/<World>.png`: each world's enemies at rest, walking, winding up and striking (side and three-quarter views).
 - `previews/`: one picture per monster.

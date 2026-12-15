@@ -22,6 +22,7 @@ from render import camera, _rgb, BG  # noqa: E402
 TAU = math.pi * 2
 # EnemyAnimController / MonsterKitPrep constants
 LUNGE_PITCH = 0.32
+FLOAT_LIFT = 0.2  # studs a Float rig always hovers above its rest height
 ATTACK_ARM = 1.9
 EXTRA = [("Wing", "Flap", 0.55), ("Tail", "Sway", 0.35), ("Ear", "Sway", 0.12), ("Antenna", "Sway", 0.2)]
 R15 = {"UpperTorso", "LowerTorso", "Head", "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg"}
@@ -215,7 +216,7 @@ class Rig:
         elif kind == "Fly":
             cf = T(0, math.sin(tt * 2.2) * 0.35 * s, 0) * R(math.sin(tt * 1.7) * 0.06 - 0.12 * move, 0, math.sin(tt * 1.3) * 0.08)
         elif kind == "Float":
-            cf = T(0, (0.5 + 0.5 * math.sin(tt * 1.6)) * 0.45 * s, 0) * R(-0.12 * move, 0, math.sin(tt * 1.1) * 0.1)
+            cf = T(0, (FLOAT_LIFT + (0.5 + 0.5 * math.sin(tt * 1.6)) * 0.45) * s, 0) * R(-0.12 * move, 0, math.sin(tt * 1.1) * 0.1)
         elif kind == "Slither":
             cf = T(0, abs(math.sin(tt * 5)) * amp * s, 0) * R(0, math.sin(tt * 5 + 1.2) * 0.15 * (0.35 + 0.65 * move), 0)
         else:
@@ -244,7 +245,9 @@ class Rig:
         elif k == "Twist":
             x = R(0, -math.sin(w + a["Ph"]) * a["Amp"] * move, 0)
         if chop != 0 and a.get("Chop"):
-            x = x * R(a["Chop"] * chop, 0, 0)
+            c = a["Chop"] * chop
+            ax = a.get("ChopAxis")
+            x = x * (R(0, c, 0) if ax == "Y" else R(0, 0, c) if ax == "Z" else R(c, 0, 0))
         return x
 
     def pose(self, w=0.0, tt=0.0, move=1.0, hit=None, heavy=False, phase=0.0):
@@ -281,8 +284,9 @@ def _corners(x, y, z, n):
     return [(x, y, z), (x, y, z + 1), (x, y + 1, z + 1), (x, y + 1, z)]
 
 
-def draw_posed(m, tf, size=300, yaw=32, pitch=24, frame=None, bg=BG, ss=2):
-    """tf: group -> (CF, bone). frame: (x0,y0,z0,x1,y1,z1) world box used for scale/centre (keep poses comparable)."""
+def draw_posed(m, tf, size=300, yaw=32, pitch=24, frame=None, bg=BG, ss=2, floor=None):
+    """tf: group -> (CF, bone). frame: (x0,y0,z0,x1,y1,z1) world box used for scale/centre (keep poses comparable).
+    floor: draw the ground plane at this height (voxels) under the frame, a shade darker than bg."""
     fwd, right, up = camera(yaw, pitch)
     dot = lambda u, w: u[0] * w[0] + u[1] * w[1] + u[2] * w[2]
     V = m.v
@@ -315,7 +319,12 @@ def draw_posed(m, tf, size=300, yaw=32, pitch=24, frame=None, bg=BG, ss=2):
     mx, my = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
     img = Image.new("RGB", (W, W), bg)
     d = ImageDraw.Draw(img)
-    # ground line under the rest feet
+    proj = lambda pt: (W / 2 + (dot(pt, right) - mx) * s, W / 2 - (dot(pt, up) - my) * s)
+    if floor is not None and frame is not None:
+        # the ground under the monster: the frame's footprint at the rest feet, drawn first
+        x0, _, z0, x1, _, z1 = frame
+        quad = [(x0, floor, z0), (x1, floor, z0), (x1, floor, z1), (x0, floor, z1)]
+        d.polygon([proj(pt) for pt in quad], fill=tuple(int(v * 0.9) for v in bg))
     for depth, pts, col in sorted(faces, key=lambda f: -f[0]):
         d.polygon([(W / 2 + (dot(pt, right) - mx) * s, W / 2 - (dot(pt, up) - my) * s) for pt in pts], fill=col)
     if ss > 1:
@@ -366,7 +375,61 @@ def strip(m, size=260, gif=None):
     return out
 
 
+def world_sheet(world, size=190):
+    """One review sheet per world: each enemy (at its rig, not to scale) at rest, mid-stride, winding up and striking.
+    world: a dict from worlds.WORLDS. Shows that weapons come down in front and feet stay on the ground."""
+    import kits
+    import variants
+    poses = [
+        ("rest", dict(w=0, tt=0, move=0), 32, 20),
+        ("walk", dict(w=math.pi / 2, tt=0.4, move=1, phase=0.5), 32, 20),
+        ("walk, side", dict(w=math.pi / 2, tt=0.4, move=1, phase=0.5), 90, 6),
+        ("wind-up, side", dict(w=0, tt=0, move=0.3, hit=0.2), 90, 6),
+        ("strike, side", dict(w=0, tt=0, move=0.3, hit=0.4), 90, 6),
+        ("strike", dict(w=0, tt=0, move=0.3, hit=0.4), 32, 20),
+    ]
+    label_w = 150
+    rows = []
+    for eid, kit, scale, name in world["enemies"]:
+        m = variants.build(kit) if kit in variants.VARIANTS else kits.apply(importlib.import_module("monsters." + kit).build(), kit)
+        rig = Rig(m)
+        heavy = bool(m.boss)
+        x0, y0, z0, x1, y1, z1 = m.bounds()
+        pad = max(x1 - x0, y1 - y0, z1 - z0) * 0.25
+        frame = (x0 - pad, y0 - pad * 0.3, z0 - pad, x1 + 1 + pad, y1 + 1 + pad * 0.5, z1 + 1 + pad)
+        row = Image.new("RGB", (label_w + size * len(poses), size), (250, 240, 228))
+        d = ImageDraw.Draw(row)
+        d.text((8, size / 2 - 20), eid, fill=(60, 30, 30))
+        d.text((8, size / 2 - 4), (name or "") or m.name, fill=(110, 60, 60))
+        d.text((8, size / 2 + 12), f"{m.name} x{scale:g}", fill=(140, 100, 90))
+        for i, (lab, kw, yaw, pitch) in enumerate(poses):
+            img = draw_posed(m, rig.pose(heavy=heavy, **kw), size=size, yaw=yaw, pitch=pitch, frame=frame, floor=y0)
+            ImageDraw.Draw(img).text((5, 4), lab, fill=(110, 60, 60))
+            row.paste(img, (label_w + i * size, 0))
+        rows.append(row)
+    head = 26
+    sheet = Image.new("RGB", (rows[0].width, head + sum(r.height for r in rows)), (250, 240, 228))
+    ImageDraw.Draw(sheet).text((8, 7), f"{world['world']}: walk and strike (each enemy at its own scale)", fill=(60, 30, 30))
+    y = head
+    for r in rows:
+        sheet.paste(r, (0, y))
+        y += r.height
+    return sheet
+
+
 if __name__ == "__main__":
+    if "--worlds" in sys.argv:
+        # python3 pose.py --worlds [World ...]: one walk / strike sheet per world into poses/<World>.png
+        import worlds as W
+        want = [a for a in sys.argv[1:] if not a.startswith("--")]
+        out_dir = os.path.join(HERE, "..", "..", "docs", "design-review", "voxel-monsters", "poses")
+        os.makedirs(out_dir, exist_ok=True)
+        for w in W.WORLDS:
+            if want and w["world"] not in want:
+                continue
+            world_sheet(w).save(os.path.join(out_dir, w["world"] + ".png"), optimize=True)
+            print("ok", w["world"])
+        sys.exit(0)
     args = sys.argv[1:]
     out_dir = None
     if "--out" in args:

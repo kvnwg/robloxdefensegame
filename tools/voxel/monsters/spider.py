@@ -14,20 +14,21 @@ def oct_slab(m, y0, y1, hx, hz, cut, c, part, cz=0):
 
 
 # Right legs (+X), mirrored to the left: chains of 2-thick steps (x0, x1, y0, y1, z0, z1) from the side of the thorax
-# up to a high knee, then a long shin down to a splayed foot. Each pair shares its root block.
+# up to a high knee, then a long shin stepping down and out to a splayed foot (the side legs' shins lean out like the
+# sheet's, not straight down). Each pair shares its root block.
 # Front pair (RightUpperArm, swings about X): leg 1 reaches forward (its foot held a voxel up, so the swing doesn't
 # push it into the ground), leg 2 sideways.
 FRONT = (
     (6, 7, 7, 11, -11, -8),
     (8, 10, 10, 13, -12, -10), (11, 12, 7, 13, -13, -11), (11, 12, 3, 8, -16, -14), (12, 13, 1, 4, -18, -17),
-    (8, 10, 10, 14, -9, -8), (11, 13, 12, 15, -9, -8), (14, 15, 5, 14, -10, -9), (16, 17, 2, 6, -10, -9),
-    (18, 19, 0, 2, -10, -9),
+    (8, 10, 10, 14, -9, -8), (11, 13, 12, 15, -9, -8), (14, 15, 9, 13, -10, -9), (16, 17, 5, 9, -10, -9),
+    (18, 19, 0, 5, -10, -9),
 )
 # Back pair (RightUpperLeg, sweeps about Y): leg 3 sideways, leg 4 out then back along the abdomen.
 BACK = (
     (6, 7, 7, 11, -6, -3),
-    (8, 10, 10, 14, -6, -5), (11, 13, 12, 15, -6, -5), (14, 15, 5, 14, -5, -4), (16, 17, 2, 6, -5, -4),
-    (18, 19, 0, 2, -5, -4),
+    (8, 10, 10, 14, -6, -5), (11, 13, 12, 15, -6, -5), (14, 15, 9, 13, -5, -4), (16, 17, 5, 9, -5, -4),
+    (18, 19, 0, 5, -5, -4),
     (8, 10, 10, 13, -3, -1), (11, 12, 7, 13, -1, 1), (12, 13, 3, 8, 2, 4), (13, 14, 0, 4, 5, 7),
 )
 
