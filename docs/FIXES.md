@@ -16,6 +16,7 @@ The hooks in `.claude/settings.json` show the open lines with every user message
 6. **Both sessions use it.** The cloud session adds lines here too; treat them the same.
 
 ## Open
+- [ ] **2026-12-15** "it just fucking ignores or forgets prompts and fixes i tell it": this list, the hooks in `.claude/settings.json` and a CLAUDE.md cut from 226K to 70K characters (commit 43ad250). **Check:** on the PC, after the pull and a restart, every user message comes with "Open lines in docs/FIXES.md" and every reply ends with "Still open: ...".
 - [ ] **2026-12-15** "the most dramatic animation u can think of 1 in 1000, and then a even crazier one for 1 in 10 000": build the SURGE and CATACLYSM cutscenes from `docs/design-review/roll-cutscene/BRIEF.md` (its §0 thresholds are already in Studio, commit 421622a). **Check:** the brief's "Done when" list, with screenshots in that folder.
 
 ## Done
