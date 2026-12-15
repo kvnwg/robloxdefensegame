@@ -36,4 +36,5 @@ def build():
     m.face(-4, 4, -3, 5, FANG); m.face(3, 4, 4, 5, FANG)
     m.face(-5, 3, 5, 3, PINK_D)
     m.paint(-20, 18, -20, 20, 19, 20, PINK_L)
+    m.neon = {"#6fe0f0"}  # glowing details (Roblox Neon)
     return m

@@ -2,13 +2,44 @@ from vox import Monster
 from monsters._group_B import oct_slab, lump
 
 BARK, BARK_D, BARK_L = "#6e4526", "#4e2f18", "#85573a"
-LEAF, LEAF_D, LEAF_L = "#5fae3a", "#3f8a2a", "#7cc84a"
-EYE, SOCKET, MOUTH = "#ffb627", "#2a1a10", "#2a1a10"
+LEAF, LEAF_D, LEAF_L, LEAF_LL = "#5aa83a", "#3d8429", "#79c64a", "#94d95c"
+EYE, SOCKET, MOUTH = "#ffb627", "#1f1d33", "#1f1d33"
+BLOSSOM = "#f08ab0"
+
+# canopy lobes (cx, cy, cz, rx, ry, rz): a tall round crown of three big lobes over a low skirt, like the sheet
+LOBES = [
+    (0, 31, 0, 12, 5, 9),            # skirt that sits on the shoulders
+    (6, 37, -2, 8, 7.5, 8),          # right-front lobe (the blossom side)
+    (-7, 36, 1, 7.5, 7, 7.5),        # left lobe
+    (0, 44, 2, 7.5, 6.5, 7),         # crown, highest, slightly back
+    (1, 33, -6, 7, 5, 4.5),          # front bulge over the brow
+]
+DOME = (0.6, 0.85, 0.96, 1.0, 1.0, 0.97, 0.9, 0.78, 0.6, 0.35)   # lobe radius by height: round top
+
+
+def canopy(m):
+    # lobes as stacked octagon slabs: rounded, and ~150 boxes cheaper than true ellipsoids
+    caps = set()
+    for i, (cx, cy, cz, rx, ry, rz) in enumerate(LOBES):
+        tmp = Monster("tmp")
+        h = round(2 * ry)
+        lump(tmp, cx, round(cy - ry), cz, rx, rz, h, LEAF, "Head", profile=DOME)
+        for k in tmp.v:
+            m._set(*k, LEAF, "Head")
+            if i and k[1] >= cy + ry * 0.3:          # the top of each lobe catches the light
+                caps.add(k)
+    for k, (c, p) in list(m.v.items()):
+        if p != "Head":
+            continue
+        if k[1] <= 27:
+            m.v[k] = (LEAF_D, p)
+        elif k in caps:
+            m.v[k] = (LEAF_L, p)
 
 
 def build():
     m = Monster("Treant", rig="Walk", height=12, boss=True)
-    # root legs with toes
+    # root legs with splayed toes
     m.box(2, 0, -2, 5, 6, 2, BARK, "RightUpperLeg")
     m.box(2, 0, -4, 3, 0, -3, BARK_D, "RightUpperLeg")
     m.box(5, 0, -4, 5, 1, -3, BARK_D, "RightUpperLeg")
@@ -43,20 +74,21 @@ def build():
     m.face(-4, 13, 4, 15, MOUTH)
     for x in (-3, -1, 1, 3):
         m.face(x, 14, x, 14, BARK_L)
-    # leaf tuft on the right shoulder, red mushroom on the left side
+    # moss tufts on both shoulders (a short drip on the left one), red mushroom on the right side
     m.box(7, 26, -2, 10, 28, 2, LEAF, "RightUpperArm")
     m.box(8, 29, -1, 9, 29, 1, LEAF_L, "RightUpperArm")
-    m.box(-8, 15, 1, -7, 16, 2, "#d9442f", "UpperTorso")
-    m.box(-7, 14, 1, -7, 14, 2, "#efe1bd", "UpperTorso")
-    # canopy (Head): lumpy cluster of leaf blobs
-    for (cx, y0, cz, rx, rz, h) in [(0, 27, 0, 11, 8, 9), (-5, 31, -2, 7, 6, 12), (5, 30, 2, 7, 6, 12),
-                                    (0, 37, -3, 5, 5, 8), (9, 28, -3, 4, 4, 7), (-9, 28, 3, 4, 4, 7)]:
-        lump(m, cx, y0, cz, rx, rz, h, LEAF, "Head")
-    m.paint(-15, 27, -15, 15, 28, 15, LEAF_D)
-    for (cx, cy, cz) in [(-5, 42, -2), (0, 44, -3), (9, 34, -3)]:
-        m.paint(cx - 3, cy, cz - 3, cx + 3, cy + 3, cz + 3, LEAF_L)
-    m.box(-1, 27, -1, 1, 28, 1, BARK, "Head")                     # neck into the canopy
-    m.face(-6, 34, -5, 35, "#f08ab0")                              # blossom
-    m.face(4, 31, 4, 31, "#f08ab0")
+    m.box(-10, 26, -2, -7, 27, 1, LEAF, "LeftUpperArm")
+    m.box(-9, 28, -1, -8, 28, 0, LEAF_L, "LeftUpperArm")
+    m.box(-11, 23, -2, -11, 26, -1, LEAF_D, "LeftUpperArm")     # a short drip of moss over the shoulder
+    m.box(7, 15, 1, 8, 16, 2, "#d9442f", "UpperTorso")
+    m.box(7, 14, 1, 7, 14, 2, "#efe1bd", "UpperTorso")
+    # canopy (Head) on a short neck
+    m.box(-2, 26, -2, 2, 27, 2, BARK, "Head")
+    canopy(m)
+    # blossoms on the front lobes and the crown
+    m.face(6, 38, 7, 39, BLOSSOM)
+    m.face(-9, 35, -9, 35, BLOSSOM)
+    m.face(1, 46, 2, 46, BLOSSOM)
     m.pivot("Head", 0.5, 27, 0.5)
+    m.neon = {EYE}  # glowing details (Roblox Neon)
     return m

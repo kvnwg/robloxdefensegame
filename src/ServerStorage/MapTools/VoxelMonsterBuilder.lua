@@ -5,9 +5,14 @@
 -- wings, Head > ears / Antenna), each group's WorldPivot on its joint, so it can be rigged and animated:
 --   local Builder = require(game.ServerStorage.MapTools.VoxelMonsterBuilder:Clone())
 --   local model = Builder.Build("Goblin")                      -- returns an unparented Model
---   Builder.Kit("Goblin", { Height = 5, Clips = true, ... })   -- builds + runs MonsterKitPrep (opts as there)
---   Builder.KitAll()                                           -- every monster with its default kit options
--- Build options: { VoxelSize = 0.25, Material = Enum.Material.SmoothPlastic }
+--   Builder.Kit("Goblin", { Height = 5, ... })                 -- builds + runs MonsterKitPrep -> MonsterKit.VoxGoblin
+--   Builder.KitAll()                                           -- every monster and variant with its own kit options
+-- Kits are named "Vox" .. name (Builder.KitName), so they never replace the Grasslands kits (Goblin, Bat, Treant).
+-- Colour variants (VoxelMonsters._Variants, tools/voxel/variants.py): a base monster with colours swapped, its own
+-- Neon colours and Kit; Builder.Data / Build / Kit take a variant name like any monster ("WolfJackal").
+-- Build options: { VoxelSize = 0.25, Material = Enum.Material.SmoothPlastic }. Palette entries listed in the data's
+-- Neon (eyes, lava cracks, runes) are drawn in Neon. The data's Kit table (tools/voxel/kits.py) holds each monster's
+-- MonsterKitPrep options: Height (bosses are 5.5 at Size 1), Bob, Stride, Swing, ArmSwing, Glow and Joints.
 local ServerStorage = game:GetService("ServerStorage")
 
 local Builder = {}
@@ -24,19 +29,58 @@ local function dataFolder()
 	return script:FindFirstChild("VoxelMonsters") or ServerStorage.MapTools:FindFirstChild("VoxelMonsters")
 end
 
+Builder.Prefix = "Vox"
+
+function Builder.KitName(name)
+	return Builder.Prefix .. name
+end
+
+-- base monsters (one data module each)
 function Builder.List()
 	local names = {}
 	for _, m in ipairs(dataFolder():GetChildren()) do
-		if m:IsA("ModuleScript") then table.insert(names, m.Name) end
+		if m:IsA("ModuleScript") and m.Name:sub(1, 1) ~= "_" then table.insert(names, m.Name) end
 	end
+	table.sort(names)
+	return names
+end
+
+local function variantTable()
+	local mod = dataFolder():FindFirstChild("_Variants")
+	return mod and require(mod:Clone()) or {}
+end
+
+-- colour variants (VoxelMonsters._Variants)
+function Builder.Variants()
+	local names = {}
+	for n in pairs(variantTable()) do table.insert(names, n) end
 	table.sort(names)
 	return names
 end
 
 function Builder.Data(name)
 	local mod = dataFolder():FindFirstChild(name)
-	assert(mod, "no voxel monster " .. tostring(name))
-	return require(mod:Clone())
+	if mod and mod:IsA("ModuleScript") and name:sub(1, 1) ~= "_" then
+		return require(mod:Clone())
+	end
+	local v = variantTable()[name]
+	assert(v, "no voxel monster or variant " .. tostring(name))
+	local data = Builder.Data(v.Base)
+	local colors, neonSet = {}, {}
+	for old, new in pairs(v.Colors or {}) do colors[old:lower()] = new end
+	for _, hex in ipairs(v.Neon or {}) do neonSet[hex:lower()] = true end
+	local neon = {}
+	for i, hex in ipairs(data.Palette) do
+		local new = colors[hex:lower()] or hex
+		data.Palette[i] = new
+		if neonSet[new:lower()] then table.insert(neon, i) end
+	end
+	data.Neon = neon
+	data.Kit = v.Kit or data.Kit
+	data.Boss = v.Boss
+	data.Base = v.Base
+	data.Name = name
+	return data
 end
 
 function Builder.Build(name, opts)
@@ -77,6 +121,8 @@ function Builder.Build(name, opts)
 
 	local colors = {}
 	for i, hex in ipairs(data.Palette) do colors[i] = Color3.fromHex(hex) end
+	local neon = {}
+	for _, i in ipairs(data.Neon or {}) do neon[i] = true end
 	for _, box in ipairs(data.Boxes) do
 		local p, ci, x, y, z, sx, sy, sz = table.unpack(box)
 		local part = Instance.new("Part")
@@ -84,7 +130,7 @@ function Builder.Build(name, opts)
 		part.Size = Vector3.new(sx * vs, sy * vs, sz * vs)
 		part.CFrame = CFrame.new(world(x + sx / 2, y + sy / 2, z + sz / 2))
 		part.Color = colors[ci]
-		part.Material = material
+		part.Material = neon[ci] and Enum.Material.Neon or material
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		part.Anchored = true
@@ -104,28 +150,37 @@ function Builder.Build(name, opts)
 	return model, data
 end
 
--- Build and rig it with MonsterKitPrep (result lands in ServerStorage.MonsterKit.<Name>).
--- kitOpts override the data's Kit defaults; Name defaults to the monster name.
+-- Build and rig it with MonsterKitPrep (result lands in ServerStorage.MonsterKit.Vox<Name>).
+-- kitOpts override the data's Kit defaults.
 function Builder.Kit(name, kitOpts)
 	local model, data = Builder.Build(name)
 	local opts = {}
 	for k, v in pairs(data.Kit or {}) do opts[k] = v end
-	opts.Name = data.Name
-	opts.Height = data.Height
+	opts.Name = Builder.KitName(data.Name)
+	opts.Height = opts.Height or data.Height -- the Kit's Height wins (bosses: 5.5 at Size 1)
 	opts.RigKind = data.Rig
 	for k, v in pairs(kitOpts or {}) do opts[k] = v end
 	local prep = require(ServerStorage.MapTools.MonsterKitPrep:Clone())
 	local kit = prep(model, opts)
 	model:Destroy()
 	kit:SetAttribute("Voxel", true)
+	kit:SetAttribute("VoxelSource", data.Name)
+	if data.Base then kit:SetAttribute("VoxelBase", data.Base) end
 	return kit
 end
 
+-- every base monster and every variant; returns the kit names made
 function Builder.KitAll(kitOptsByName)
 	local made = {}
-	for _, n in ipairs(Builder.List()) do
+	local names = Builder.List()
+	for _, n in ipairs(Builder.Variants()) do table.insert(names, n) end
+	for _, n in ipairs(names) do
 		local ok, err = pcall(Builder.Kit, n, kitOptsByName and kitOptsByName[n])
-		if not ok then warn("[VoxelMonsterBuilder] " .. n .. ": " .. tostring(err)) else table.insert(made, n) end
+		if not ok then
+			warn("[VoxelMonsterBuilder] " .. n .. ": " .. tostring(err))
+		else
+			table.insert(made, Builder.KitName(n))
+		end
 	end
 	return made
 end

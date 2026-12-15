@@ -56,4 +56,6 @@ def build():
         px = 2 if s > 0 else -2
         m.face(px, 12, px, 13, "#1c1420")
         m.face(x0, 15, x1, 15, PURP_D)
+    # built against the old mirrored preview: flip so the game matches the sheet (held items in the right hands)
+    m.flip_x()
     return m

@@ -56,4 +56,6 @@ def build():
     m.box(-9, 25, -3, -8, 26, -2, GOLD, "LeftUpperArm")
     m.box(-7, 25, -3, -7, 28, -2, GOLD, "LeftUpperArm")
     m.box(-6, 25, -3, -5, 26, -2, GOLD, "LeftUpperArm")
+    # built against the old mirrored preview: flip so the game matches the sheet (held items in the right hands)
+    m.flip_x()
     return m

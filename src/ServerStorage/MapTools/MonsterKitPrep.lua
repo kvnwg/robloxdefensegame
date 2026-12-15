@@ -21,8 +21,12 @@
 --             is made for 16 studs/s on a ~5.3-stud character)
 --   Stride    studs per procedural step cycle at Size 1 (default 0.9 x Height)
 --   RigKind   procedural body pose: Walk (default) / Hop / Fly / Float / Slither
---   Bob       body bob amount for the procedural pose (default 0.12)
+--   Bob       body bob amount for the procedural pose (default 0.12; a Hop rig's hop height)
 --   Swing     leg swing in radians (default 0.5); ArmSwing (default 0.4)
+--   Chop      how far the upper arms swing forward on a hit, radians (default: EnemyAnimController's 1.9)
+--   Joints    per-joint overrides of the procedural attributes, keyed by group name ("Head", "Tail",
+--             "LeftUpperArm", ...) or "Root" for the body pose: { Anim, Amp, Ph, Freq, Dir, Axis, Chop, Roll, Lean }
+--             (Anim = "None" keeps a joint still). See EnemyAnimController for what each one does.
 --   Puff      Color3 of the death poof (default: the most common part colour)
 --   Glow      Color3 for a boss's light / aura
 --   Drop      list of name patterns: parts / groups whose name contains one are removed (e.g. a held weapon)
@@ -221,6 +225,14 @@ return function(source, opts)
 
 		local swing = opts.Swing or 0.5
 		local armSwing = opts.ArmSwing or 0.4
+		-- opts.Joints[name] overrides (never changes the shared PROC entries)
+		local function withOverride(anim, name)
+			local over = opts.Joints and opts.Joints[name]
+			if not over then return anim end
+			local a = table.clone(anim or {})
+			for k, v in pairs(over) do a[k] = v end
+			return a
+		end
 		local PROC = {
 			Head = { Anim = "Nod", Amp = 0.08 },
 			LeftUpperArm = { Anim = "Swing", Amp = armSwing, Ph = 0 },
@@ -231,7 +243,7 @@ return function(source, opts)
 		-- joints in R15 order (HRP -> LowerTorso -> UpperTorso); the rest hang off their group's parent group
 		for g, b in pairs(boneOf) do
 			if g == rootGroup then
-				motor("Root", hrp, b, { Anim = "Body", Amp = opts.Bob or 0.12 })
+				motor("Root", hrp, b, withOverride({ Anim = "Body", Amp = opts.Bob or 0.12 }, "Root"))
 			else
 				local parentGroup
 				if g == upper and lower then
@@ -253,7 +265,11 @@ return function(source, opts)
 						anim.Dir = (g.WorldPivot.Position.X < 0) and -1 or 1
 					end
 				end
-				motor(JOINT_NAME[g.Name] or (g.Name .. "Joint"), p0, b, anim)
+				if opts.Chop and (g.Name == "LeftUpperArm" or g.Name == "RightUpperArm") then
+					anim = table.clone(anim or {})
+					anim.Chop = opts.Chop
+				end
+				motor(JOINT_NAME[g.Name] or (g.Name .. "Joint"), p0, b, withOverride(anim, g.Name))
 			end
 		end
 		-- every visible part follows the bone of its group

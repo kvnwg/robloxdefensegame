@@ -72,4 +72,5 @@ def build():
     m.face(-3, 21, -2, 22, PUPIL); m.face(2, 21, 3, 22, PUPIL)
     m.face(-5, 24, -2, 24, RED_D); m.face(2, 24, 5, 24, RED_D)
     m.face(-3, 19, -3, 19, DARK); m.face(3, 19, 3, 19, DARK)
+    m.neon = {"#ffcf2a"}  # glowing details (Roblox Neon)
     return m

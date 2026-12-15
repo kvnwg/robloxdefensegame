@@ -14,6 +14,7 @@ local RS = game:GetService("ReplicatedStorage")
 
 local EnemyModels = require(script.Parent.EnemyModels)
 local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("GameConfig"))
+local Fx = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("Fx"))
 local H = GameConfig.Hunt
 
 local RunState = RS:WaitForChild("RunState")
@@ -32,6 +33,7 @@ local enemies = {}   -- [model] = state
 local count = 0
 local pathCache = {} -- [spawnPart] = { Vector3 } ground points
 local folder
+local dyingFolder -- workspace.DyingEnemies: killed enemies wait here (hidden by clients) until they are destroyed
 local rng = Random.new()
 local currentBoss -- state of the boss shown on the HUD
 
@@ -259,11 +261,27 @@ local function remove(state, killedByPlayer, source)
 	if not enemies[state.Model] then return end
 	enemies[state.Model] = nil
 	setCount(count - 1)
-	if killedByPlayer then
-		-- clients ragdoll a copy (EnemyRagdollController); the attribute replicates before the removal
-		state.Model:SetAttribute("Dead", true)
+	local model = state.Model
+	if killedByPlayer and dyingFolder then
+		-- Clients ragdoll a copy (EnemyRagdollController) and hide the original. The model leaves workspace.Enemies
+		-- now (so every "enemy removed" effect plays at once) but is destroyed only Fx.Ragdoll.ServerLinger seconds
+		-- later: client signal handlers can run after the change that fired them, and they need the Dead attribute
+		-- and the parts to still be there. DeathFrom = where the killing shot came from (the ragdoll flies away from it).
+		model:SetAttribute("Dead", true)
+		if source and typeof(source.From) == "Vector3" then
+			model:SetAttribute("DeathFrom", source.From)
+		end
+		local body = model:FindFirstChild("Body")
+		if body and body:IsA("BasePart") then
+			body.CanQuery = false
+		end
+		model.Parent = dyingFolder
+		task.delay((Fx.Ragdoll and Fx.Ragdoll.ServerLinger) or 0.5, function()
+			model:Destroy()
+		end)
+	else
+		model:Destroy()
 	end
-	state.Model:Destroy()
 	if state == currentBoss then
 		currentBoss = nil
 		for _, s in pairs(enemies) do
@@ -643,6 +661,9 @@ function EnemyService:Init()
 	folder = workspace:FindFirstChild("Enemies") or Instance.new("Folder")
 	folder.Name = "Enemies"
 	folder.Parent = workspace
+	dyingFolder = workspace:FindFirstChild("DyingEnemies") or Instance.new("Folder")
+	dyingFolder.Name = "DyingEnemies"
+	dyingFolder.Parent = workspace
 	RunService.Heartbeat:Connect(step)
 	RunState:GetAttributeChangedSignal("State"):Connect(function()
 		if RunState:GetAttribute("State") == "Idle" then SpawnRifts.Clear() end

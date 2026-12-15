@@ -47,4 +47,7 @@ def build():
     m.box(-3, 20, -2, 0, 20, 1, WRAP_A, "Head")
     # gold amulet with a turquoise gem
     m.face(-1, 8, 1, 9, GOLD); m.face(0, 9, 0, 9, GEM)
+    m.neon = {"#ffa53a", "#58e0f0"}  # glowing details (Roblox Neon)
+    # built against the old mirrored preview: flip so the game matches the sheet (held items in the right hands)
+    m.flip_x()
     return m

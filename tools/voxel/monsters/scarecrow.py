@@ -49,4 +49,6 @@ def build():
     m.pivot("Head", 0.5, 18, 0)
     m.pivot("UpperTorso", 0.5, 9, 0)
     m.pivot("LowerTorso", 0.5, 5, 0)
+    # built against the old mirrored preview: flip so the game matches the sheet (held items in the right hands)
+    m.flip_x()
     return m

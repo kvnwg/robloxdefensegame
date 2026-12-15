@@ -79,4 +79,5 @@ def build():
     m.box(9, 37, -7, 10, 41, -6, GEM, "RightUpperArm")
     m.box(9, 38, -8, 10, 40, -8, GEM, "RightUpperArm")
     m.box(9, 40, -8, 9, 41, -8, GEM_L, "RightUpperArm")
+    m.neon = {"#6fd8ee", "#c8f6ff"}  # glowing details (Roblox Neon)
     return m

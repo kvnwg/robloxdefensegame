@@ -53,4 +53,5 @@ def build():
     for (x0, y0, z0, x1, y1, z1) in [(-3, 22, -3, -1, 22, -1), (6, 14, -2, 7, 14, -1),
                                      (-5, 8, -4, -4, 8, -3), (-9, 2, -8, -8, 2, -7), (3, 8, -1, 4, 8, 0)]:
         m.paint(x0, y0, z0, x1, y1, z1, MOSS)
+    m.neon = {"#ffb020"}  # glowing details (Roblox Neon)
     return m

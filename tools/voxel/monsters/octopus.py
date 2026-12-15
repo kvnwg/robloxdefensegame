@@ -1,38 +1,62 @@
 from vox import Monster
-from monsters._group_E import rsq
+from monsters._group_S import stack
 
-GOLD, GOLD_D, TAN = "#f2b83a", "#d99a22", "#e6c27a"
-WHITE, EYE, LID = "#ffffff", "#1e1a24", "#6a4320"
-RED, PINK = "#d6402e", "#f08a9a"
+GOLD, GOLD_D, CAP = "#f4b93a", "#dca032", "#f2c983"      # head, body + tentacle roots, light cap
+T_MID, T_TIP = "#e6ab36", "#f7c65a"                       # tentacles get lighter towards the curled tips
+WHITE, EYE, MOUTH = "#fff8ee", "#231e2b", "#6e2a35"
+RED, BLUSH = "#cf4a24", "#f08ca0"
+H0 = 3   # head starts here (top of the body)
+# body: squat base the tentacles grow from (rows, radius, superellipse n: a rounded square has flat faces for the roots)
+BODY = [(0, 2, 7.8, 4.0)]
+# tall dome head: rows from H0 and radii (superellipse n=HN)
+HEAD = [(0, 10, 7.34), (11, 14, 6.96), (15, 15, 5.78), (16, 16, 4.83), (17, 17, 3.34), (18, 18, 1.6)]
+HN = 2.4
+CAP_FROM = 11
+EYE_Y = 4      # eye rows (from H0): white, black, black, white
+ROOT = 8       # tentacles start here (the body's flat faces are at 7)
 
 
 def build():
-    m = Monster("Octopus", rig="Walk", height=4.0, notes="Gold octopus, 8 tentacles sprawl on the ground (arms = front four, legs = back four)")
-    # body skirt (LowerTorso) and round head/mantle (UpperTorso)
-    rsq(m, 0, 2, 3, GOLD_D, "LowerTorso", ch=0)
-    rsq(m, 3, 3, 4, GOLD, "UpperTorso", ch=1)
-    rsq(m, 4, 5, 5, GOLD, "UpperTorso", ch=1)
-    rsq(m, 6, 10, 6, GOLD, "UpperTorso", ch=2)
-    rsq(m, 11, 12, 5, TAN, "UpperTorso", ch=2)
-    rsq(m, 13, 13, 4, TAN, "UpperTorso", ch=1)
-    rsq(m, 14, 14, 2, TAN, "UpperTorso", ch=0)
-    # face: big sleepy eyes (white, black pupil, heavy brown lid), red dot, cheeks, mouth
-    m.face(-4, 6, -1, 8, WHITE); m.face(1, 6, 4, 8, WHITE)
-    m.face(-2, 6, -1, 7, EYE); m.face(1, 6, 2, 7, EYE)
-    m.face(-4, 9, -1, 9, LID); m.face(1, 9, 4, 9, LID)
-    m.face(0, 10, 0, 10, RED)
-    m.face(-1, 4, 1, 4, RED)
+    m = Monster("Octopus", rig="Walk", height=4.0,
+                notes="Gold octopus: tall dome head with a light cap, 8 thick tentacles curling up at the tips. "
+                      "Front four = arms, back four = legs, pivots where they leave the body.")
+    # ---- body (LowerTorso) ----
+    for (y0, y1, r, n) in BODY:
+        stack(m, [(y0, y1, r)], GOLD_D, "LowerTorso", n=n)
+    # ---- head (UpperTorso): tall dome, light cap on the top ----
+    stack(m, [(H0 + a, H0 + b, r) for (a, b, r) in HEAD], lambda y: GOLD if y < H0 + CAP_FROM else CAP, "UpperTorso", n=HN)
 
-    # tentacles (right half, mirrored): root 2x2 out from the body, curl sideways, tip lifts up
-    def tent(part, root, curl, tip):
-        m.box(*root, GOLD, part); m.box(*curl, GOLD_D, part); m.box(*tip, GOLD_D, part)
-    tent("RightUpperArm", (1, 0, -10, 2, 1, -4), (3, 0, -12, 6, 1, -11), (6, 0, -13, 7, 2, -13))
-    tent("RightUpperArm", (4, 0, -3, 10, 1, -2), (10, 0, -7, 11, 1, -4), (12, 0, -8, 12, 2, -7))
-    tent("RightUpperLeg", (4, 0, 1, 10, 1, 2), (10, 0, 3, 11, 1, 6), (12, 0, 7, 12, 2, 8))
-    tent("RightUpperLeg", (1, 0, 4, 2, 1, 10), (3, 0, 11, 6, 1, 12), (6, 0, 13, 7, 2, 13))
+    # ---- tentacles (right half, mirrored): thick root, a sideways bend, the tip curls up and back ----
+    def tent(part, d, s, hook, b0=0):
+        """d = direction out of the body, s = the side it bends to; boxes in (along, side, y) ranges."""
+        R = ROOT
+        boxes = [(R, R + 3, b0, b0 + 3, 0, 2), (R + 4, R + 6, b0 + 1, b0 + 3, 0, 1), (R + 7, R + 8, b0 + 2, b0 + 3, 1, 4)]
+        if hook:
+            boxes.append((R + 6, R + 6, b0 + 2, b0 + 3, 4, 5))
+        for i, (a0, a1, b0, b1, y0, y1) in enumerate(boxes):
+            xs = [d[0] * a + s[0] * b for a in (a0, a1) for b in (b0, b1)]
+            zs = [d[1] * a + s[1] * b for a in (a0, a1) for b in (b0, b1)]
+            m.box(min(xs), y0, min(zs), max(xs), y1, max(zs), (GOLD_D, T_MID, GOLD, T_TIP)[i], part)
+    tent("RightUpperArm", (0, -1), (1, 0), True, 1)    # front, bends right (x >= 1: the left one is its mirror)
+    tent("RightUpperArm", (1, 0), (0, -1), True, 0)    # right, bends forward
+    tent("RightUpperLeg", (1, 0), (0, 1), True, 1)     # right, bends back
+    tent("RightUpperLeg", (0, 1), (1, 0), False, 1)    # back, bends right
     m.mirror_x()
-    m.pivot("RightUpperArm", 3.5, 2, -3.5); m.pivot("LeftUpperArm", -2.5, 2, -3.5)
-    m.pivot("RightUpperLeg", 3.5, 2, 3.5); m.pivot("LeftUpperLeg", -2.5, 2, 3.5)
+
+    # ---- face on the flattened front: goggle eyes (white / black bar / white), mouth, red dot, blush ----
+    m.carve(-3, H0, -7, 3, H0 + 10, -7)
+    e = H0 + EYE_Y
+    for (x0, x1) in ((1, 4), (-4, -1)):
+        m.box(x0, e, -7, x1, e, -7, WHITE, "UpperTorso")
+        m.box(x0, e + 1, -7, x1, e + 2, -7, EYE, "UpperTorso")
+        m.box(x0, e + 3, -7, x1, e + 3, -7, WHITE, "UpperTorso")
+    m.box(-1, e - 2, -7, 1, e - 2, -7, MOUTH, "UpperTorso")
+    m._set(2, H0 + 9, -7, RED, "UpperTorso")           # forehead dot (right)
+    m.box(-5, e - 1, -6, -5, e, -6, BLUSH, "UpperTorso")  # blush beside the left eye
+    m.pivot("RightUpperArm", 6, 1, -4)
+    m.pivot("LeftUpperArm", -5, 1, -4)
+    m.pivot("RightUpperLeg", 6, 1, 5)
+    m.pivot("LeftUpperLeg", -5, 1, 5)
     m.pivot("LowerTorso", 0.5, 1.5, 0.5)
-    m.pivot("UpperTorso", 0.5, 3, 0.5)
+    m.pivot("UpperTorso", 0.5, H0, 0.5)
     return m

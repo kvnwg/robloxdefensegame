@@ -5,15 +5,21 @@
 --   Body    per-rig pose: Walk (bob + waddle, heavier for bosses), Hop (arcs + squash & stretch),
 --           Fly / Float (hover + sway), Slither (small wave)
 --   Swing   legs / arms about X        Skitter  bug legs about Y      Nod   heads
---   Flap    wings about Z (Dir = side)  Sway     tails / ears          Orbit swarm members / shards
---   Wiggle  serpent segments            Snap     crab claws
+--   Flap    wings about Z (Dir = side)  Sway     tails / ears (about Y, or Axis "X" / "Z"; Freq, default 3)
+--   Orbit   swarm members / shards      Wiggle   serpent segments      Snap  crab claws
+--   Chomp   a lid / jaw opening and closing about X (0..Amp, Freq default 5)
+--   Twist   a biped's waist turning against its hips as it walks (about Y)
+-- Optional joint attributes: Chop (radians a joint swings about X on a hit; Shoulder joints default to ATTACK_ARM),
+-- and on the Body joint Roll / Lean (walk waddle and forward lean) and LungePitch (how far the whole body tips
+-- forward on a hit; a biped bends at the waist instead, with Chop on its Twist joint), all radians.
 -- Walk speed comes from comparing Root positions between updates. Only enemies within RADIUS of the
 -- camera are animated (30 Hz within NEAR, 15 Hz beyond); joints snap back to rest when out of range.
 -- Monster-kit enemies with model attribute Clips (EnemyModels buildKit) play real animation clips instead:
 -- Anim_Walk / Anim_Run / Anim_Idle on an Animator, the walk sped up or slowed to match how fast the monster
 -- moves (WalkRef / RunRef studs/s = speed 1 of the walk / run clip), and Anim_Attack / Anim_Attack2 each time the server stamps HitAt. Only the
 -- MAX_CLIPS nearest play clips; the others use the procedural joints like every other enemy.
--- Every enemy lunges forward on its body joint when it lands a hit (HitAt); arms (Shoulder joints) chop forward with it.
+-- Every enemy lunges forward on its body joint when it lands a hit (HitAt): a short wind-up, a fast strike and a slower
+-- recovery (hitCurve); arms (Shoulder joints) and any joint with a Chop attribute swing with it.
 local RunService = game:GetService("RunService")
 
 -- Hit-stop: animation time comes from HitStopController's visual clock (runs slow during a hit-stop).
@@ -23,9 +29,9 @@ local timeScale = 1
 local RADIUS = 150
 local MAX_CLIPS = 60          -- R15 monsters playing clips at once (nearest first)
 local RUN_AT = 1.35           -- switch walk -> run clip above this many times WalkRef
-local LUNGE_TIME = 0.32       -- seconds of the hit lunge
+local LUNGE_TIME = 0.4        -- seconds of the hit: wind-up, strike (peaks at 0.16 s), recovery
 local LUNGE_PITCH = 0.32      -- radians forward at the peak
-local ATTACK_ARM = 1.9        -- radians the arms swing forward at the peak of a hit
+local ATTACK_ARM = 1.9        -- radians the arms swing forward at the peak of a hit (joint attribute Chop overrides)
 local animCache = {}          -- asset id -> Animation
 local NEAR = 70
 local TICK = 1 / 30
@@ -74,8 +80,13 @@ local function setup(model)
 				Amp = d:GetAttribute("Amp") or 0.5,
 				Ph = d:GetAttribute("Ph") or 0,
 				Dir = d:GetAttribute("Dir") or 1,
-				Freq = d:GetAttribute("Freq") or 6,
-				Arm = d.Name:find("Shoulder") ~= nil, -- arms chop forward on a hit (attack swing)
+				Freq = d:GetAttribute("Freq"),
+				Axis = d:GetAttribute("Axis"),
+				Roll = d:GetAttribute("Roll"),
+				Lean = d:GetAttribute("Lean"),
+				LungePitch = d:GetAttribute("LungePitch"),
+				-- swing about X on a hit (attack): arms chop forward unless the kit says otherwise
+				Chop = d:GetAttribute("Chop") or (d.Name:find("Shoulder") and ATTACK_ARM or nil),
 			}
 			table.insert(r.Joints, j)
 			if j.Anim == "Body" then
@@ -127,6 +138,22 @@ local function squash(r, sy)
 	j.M.C1 = j.C1 + Vector3.new(0, base.Y * (1 - sy) / 2, 0)
 end
 
+-- Hit timing, u = 0..1 over LUNGE_TIME. Returns the body lunge (-0.15..1) and the joint swing (-0.3..1, times Chop):
+-- a wind-up (arms draw back, the body rocks back a little), a fast strike that peaks at u = 0.4, a slower recovery.
+local function hitCurve(u)
+	if u < 0.2 then
+		local k = math.sin(u / 0.2 * math.pi / 2)
+		return -0.15 * k, -0.3 * k
+	elseif u < 0.4 then
+		local k = (u - 0.2) / 0.2
+		k = 1 - (1 - k) * (1 - k)
+		return -0.15 + 1.15 * k, -0.3 + 1.3 * k
+	end
+	local k = (u - 0.4) / 0.6
+	k = 1 - k * k * (3 - 2 * k)
+	return k, k
+end
+
 local function bodyPose(r, j, w, tt, move)
 	local s = r.S
 	local kind = r.Kind
@@ -136,9 +163,11 @@ local function bodyPose(r, j, w, tt, move)
 		if r.Heavy then
 			-- heavy stomp: drops hard on each footfall, leans into the walk
 			local bob = (1 - (1 - step) ^ 2) * j.Amp * 1.6 * s * move
-			return CFrame.new(0, bob + breathe, 0) * CFrame.Angles(-0.06 * move, 0, math.sin(w) * 0.05 * move)
+			return CFrame.new(0, bob + breathe, 0)
+				* CFrame.Angles(-(j.Lean or 0.06) * move, 0, math.sin(w) * (j.Roll or 0.05) * move)
 		end
-		return CFrame.new(0, step * j.Amp * s * move + breathe, 0) * CFrame.Angles(-0.04 * move, 0, math.sin(w) * 0.09 * move)
+		return CFrame.new(0, step * j.Amp * s * move + breathe, 0)
+			* CFrame.Angles(-(j.Lean or 0.04) * move, 0, math.sin(w) * (j.Roll or 0.09) * move)
 	elseif kind == "Hop" then
 		local f = r.Phase -- 0..1 per hop
 		local air = math.sin(f * math.pi)
@@ -152,7 +181,8 @@ local function bodyPose(r, j, w, tt, move)
 		return CFrame.new(0, math.sin(tt * 2.2) * 0.35 * s, 0)
 			* CFrame.Angles(math.sin(tt * 1.7) * 0.06 - 0.12 * move, 0, math.sin(tt * 1.3) * 0.08)
 	elseif kind == "Float" then
-		return CFrame.new(0, math.sin(tt * 1.6) * 0.45 * s, 0)
+		-- hovers 0..0.9 studs (x size) up: a ghost / lich / kraken walking the ground never sinks into it
+		return CFrame.new(0, (0.5 + 0.5 * math.sin(tt * 1.6)) * 0.45 * s, 0)
 			* CFrame.Angles(-0.12 * move, 0, math.sin(tt * 1.1) * 0.1)
 	elseif kind == "Slither" then
 		return CFrame.new(0, math.abs(math.sin(tt * 5)) * j.Amp * s, 0)
@@ -265,10 +295,10 @@ local function animate(r, dt, t, pos)
 		r.LastHit = hit
 		if hit and workspace:GetServerTimeNow() - hit < 1 then r.LungeAt = t end
 	end
-	local lunge = 0
+	local lunge, chop = 0, 0
 	if r.LungeAt then
 		local u = (t - r.LungeAt) / LUNGE_TIME
-		if u >= 1 then r.LungeAt = nil else lunge = math.sin(u * math.pi) end
+		if u >= 1 then r.LungeAt = nil else lunge, chop = hitCurve(u) end
 	end
 	local s = r.S
 	local move = math.clamp(r.Speed / (2.5 * math.max(s, 0.6)), 0, 1)
@@ -282,18 +312,26 @@ local function animate(r, dt, t, pos)
 		local x
 		if a == "Swing" then
 			x = CFrame.Angles(math.sin(w + j.Ph) * j.Amp * move, 0, 0)
-			if j.Arm and lunge > 0 then
-				-- attack swing: both arms wind up and chop forward/down over the lunge (positive X = arm forward)
-				x = x * CFrame.Angles(ATTACK_ARM * lunge, 0, 0)
-			end
 		elseif a == "Skitter" then
 			x = CFrame.Angles(0, math.sin(w * 2 + j.Ph) * j.Amp * move, 0)
 		elseif a == "Nod" then
 			x = CFrame.Angles(math.sin(w * 2 + j.Ph) * j.Amp * move + math.sin(tt * 2) * 0.04, 0, 0)
 		elseif a == "Flap" then
-			x = CFrame.Angles(0, 0, math.sin(tt * j.Freq + j.Ph) * j.Amp * j.Dir)
+			x = CFrame.Angles(0, 0, math.sin(tt * (j.Freq or 6) + j.Ph) * j.Amp * j.Dir)
 		elseif a == "Sway" then
-			x = CFrame.Angles(0, math.sin(tt * 3 + j.Ph) * j.Amp * (0.4 + 0.6 * move), 0)
+			local v = math.sin(tt * (j.Freq or 3) + j.Ph) * j.Amp * (0.4 + 0.6 * move)
+			if j.Axis == "X" then
+				x = CFrame.Angles(v, 0, 0)
+			elseif j.Axis == "Z" then
+				x = CFrame.Angles(0, 0, v * j.Dir)
+			else
+				x = CFrame.Angles(0, v, 0)
+			end
+		elseif a == "Chomp" then
+			x = CFrame.Angles((0.5 - 0.5 * math.cos(tt * (j.Freq or 5) + j.Ph)) * j.Amp, 0, 0)
+		elseif a == "Twist" then
+			-- the shoulders turn against the hips: left shoulder forward while the right leg is forward
+			x = CFrame.Angles(0, -math.sin(w + j.Ph) * j.Amp * move, 0)
 		elseif a == "Orbit" then
 			x = CFrame.new(0, math.sin(tt * 3 + j.Ph) * 0.3 * s, 0) * CFrame.Angles(0, (tt * j.Amp + j.Ph) % TAU, 0)
 		elseif a == "Wiggle" then
@@ -302,9 +340,14 @@ local function animate(r, dt, t, pos)
 			x = CFrame.Angles(-math.abs(math.sin(tt * 4 + j.Ph)) * j.Amp, 0, 0)
 		elseif a == "Body" then
 			x = bodyPose(r, j, w, tt, move)
-			if lunge > 0 then
-				x = (x or CFrame.identity) * CFrame.new(0, 0, -0.35 * s * lunge) * CFrame.Angles(-LUNGE_PITCH * lunge, 0, 0)
+			if lunge ~= 0 then
+				x = (x or CFrame.identity) * CFrame.new(0, 0, -0.35 * s * lunge)
+					* CFrame.Angles(-(j.LungePitch or LUNGE_PITCH) * lunge, 0, 0)
 			end
+		end
+		if chop ~= 0 and j.Chop then
+			-- attack swing (positive X = an arm forward, a head up, a lid open)
+			x = (x or CFrame.identity) * CFrame.Angles(j.Chop * chop, 0, 0)
 		end
 		if x then
 			j.M.C0 = j.C0 * x

@@ -1,7 +1,7 @@
 """Voxel monster toolkit.
 
 Describe a monster with shapes in voxel units, then:
-  - render() a preview PNG (isometric, front-right view) to compare with the concept art
+  - render() a preview PNG (as Roblox shows it, from the sheets' front-left angle) to compare with the concept art
   - to_lua() compact Luau data (greedy-merged boxes per body part and colour) for
     ServerStorage.MapTools.VoxelMonsterBuilder, which makes a model MonsterKitPrep can rig.
 
@@ -10,8 +10,8 @@ Body-part groups (MonsterKitPrep names): UpperTorso, LowerTorso, Head, LeftUpper
 LeftUpperLeg, RightUpperLeg, LeftWing, RightWing, Tail, LeftEar, RightEar, Antenna.
 Hierarchy (in the built model): LowerTorso > (legs, Tail), UpperTorso > (Head, arms, wings), Head > (ears, Antenna).
 """
+import itertools
 import math
-from PIL import Image, ImageDraw
 
 PARENT = {
     "LowerTorso": None, "UpperTorso": "LowerTorso", "Head": "UpperTorso",
@@ -35,6 +35,25 @@ def shade(c, f):
     return "#%02x%02x%02x" % tuple(max(0, min(255, int(v * f))) for v in (r, g, b))
 
 
+def lua_value(v):
+    """Python value -> Luau literal for the Kit table (Color3 for '#rrggbb' strings and RGB tuples)."""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return f"{v:g}"
+    if isinstance(v, str):
+        if v.startswith("#") and len(v) == 7:
+            return f'Color3.fromHex("{v[1:]}")'
+        return '"' + v.replace('"', '\\"') + '"'
+    if isinstance(v, tuple) and len(v) == 3:
+        return "Color3.fromRGB(%d, %d, %d)" % v
+    if isinstance(v, (list, tuple)):
+        return "{ " + ", ".join(lua_value(x) for x in v) + " }"
+    if isinstance(v, dict):
+        return "{ " + ", ".join(f"{k} = {lua_value(x)}" for k, x in v.items()) + " }"
+    raise TypeError(v)
+
+
 def mirror_part(p):
     for a, b in MIRROR.items():
         if p.startswith(a):
@@ -48,6 +67,7 @@ class Monster:
         self.v = {}          # (x,y,z) -> (hex, part)
         self.pivots = {}     # part -> (x,y,z) in voxel units (corner coords)
         self.extra = {}      # extra kit options (Glow, Anims hint...)
+        self.neon = set()    # colours drawn in Material.Neon (glowing eyes, lava, crystals)
 
     # ---------- shapes (all ranges inclusive) ----------
     def _set(self, x, y, z, c, part):
@@ -150,55 +170,128 @@ class Monster:
         return self
 
     # ---------- export ----------
+    def main_color(self):
+        """Most common visible colour that isn't Neon or near-black (death poof, enemy Color)."""
+        import colorsys
+        from collections import Counter
+        neon = {c.lower() for c in (self.neon or ())}
+        cnt = Counter()
+        for k in self.exposed():
+            c = self.v[k][0].lower()
+            r, g, b = hexc(c)
+            if c in neon or colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[1] < 0.12:
+                continue
+            cnt[c] += 1
+        return cnt.most_common(1)[0][0] if cnt else "#c8c8c8"
+
     def bounds(self):
         xs = [k[0] for k in self.v]; ys = [k[1] for k in self.v]; zs = [k[2] for k in self.v]
         return min(xs), min(ys), min(zs), max(xs), max(ys), max(zs)
 
     def exposed(self):
+        """Voxels that can ever be seen: an empty neighbour, or a neighbour in another body part (parts move
+        apart when animated, so joint faces count as visible)."""
         V = self.v
-        return {k for k in V if any((k[0] + dx, k[1] + dy, k[2] + dz) not in V
-                for dx, dy, dz in ((1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)))}
+        out = set()
+        for k, (_, p) in V.items():
+            x, y, z = k
+            for q in ((x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1)):
+                w = V.get(q)
+                if w is None or w[1] != p:
+                    out.add(k)
+                    break
+        return out
 
-    def greedy(self):
-        """Merge voxels into boxes per (part, colour). Hidden voxels (no open face) are wildcards: they join any
-        box of the same part, and hidden voxels left over are dropped (nobody can see them).
-        Returns list of (part, colour, x, y, z, sx, sy, sz)."""
-        exp = self.exposed()
-        left = dict(self.v)
+    def _greedy_variant(self, exp, order, wild, best_box):
+        V = self.v
+        left = dict(V)
         hidden = {k for k in left if k not in exp}
 
         def ok(k, val):
             w = left.get(k)
             if w is None:
                 return False
-            return w == val or (k in hidden and w[1] == val[1])
+            return w == val or (wild and k in hidden and w[1] == val[1])
+
+        def grow(key, val, order):
+            a0, a1, a2 = order
+            start = list(key)
+            while True:  # slide back over hidden voxels along the first axis
+                q = list(start); q[a0] -= 1; q = tuple(q)
+                if q in hidden and ok(q, val):
+                    start = list(q)
+                else:
+                    break
+            def at(i, j, k):
+                p = list(start); p[a0] += i; p[a1] += j; p[a2] += k
+                return tuple(p)
+            n0 = 1
+            while ok(at(n0, 0, 0), val):
+                n0 += 1
+            n1 = 1
+            while all(ok(at(i, n1, 0), val) for i in range(n0)):
+                n1 += 1
+            n2 = 1
+            while all(ok(at(i, j, n2), val) for i in range(n0) for j in range(n1)):
+                n2 += 1
+            size = [0, 0, 0]
+            size[a0], size[a1], size[a2] = n0, n1, n2
+            return tuple(start), size
 
         boxes = []
-        # biggest-first seeds: try seeds in scan order, visible voxels only
-        for key in sorted(exp, key=lambda k: (k[1], k[2], k[0])):
-            if key not in left or key in hidden:
+        a0, a1, a2 = order
+        for key in sorted(exp, key=lambda k: (k[a2], k[a1], k[a0])):
+            if key not in left:
                 continue
             val = left[key]
-            x, y, z = key
-            # grow +x, then +z, then +y; also allow growing backwards in x/z first for better boxes
-            x0 = x
-            while ok((x0 - 1, y, z), val) and (x0 - 1, y, z) in hidden:
-                x0 -= 1
-            sx = x - x0 + 1
-            while ok((x0 + sx, y, z), val):
-                sx += 1
-            sz = 1
-            while all(ok((x0 + i, y, z + sz), val) for i in range(sx)):
-                sz += 1
-            sy = 1
-            while all(ok((x0 + i, y + sy, z + k), val) for i in range(sx) for k in range(sz)):
-                sy += 1
+            if best_box:
+                cands = [grow(key, val, o) for o in itertools.permutations((0, 1, 2))]
+                start, size = max(cands, key=lambda c: c[1][0] * c[1][1] * c[1][2])
+            else:
+                start, size = grow(key, val, order)
+            for i in range(size[0]):
+                for j in range(size[1]):
+                    for k in range(size[2]):
+                        left.pop((start[0] + i, start[1] + j, start[2] + k), None)
+            boxes.append((val[1], val[0], start[0], start[1], start[2], size[0], size[1], size[2]))
+        return boxes
+
+    def greedy(self):
+        """Merge voxels into as few boxes as possible, per (part, colour). Tries every growth order, with and
+        without letting boxes swallow hidden voxels of the same part (any colour: nobody can see them), and keeps
+        the smallest result. Hidden voxels left over are dropped.
+        Returns list of (part, colour, x, y, z, sx, sy, sz)."""
+        if getattr(self, "_greedy_cache", None) and self._greedy_cache[0] == len(self.v):
+            return self._greedy_cache[1]
+        exp = self.exposed()
+        best = None
+        variants = [(o, w, False) for o in itertools.permutations((0, 1, 2)) for w in (True, False)]
+        variants += [((0, 2, 1), True, True), ((1, 0, 2), True, True)]
+        for order, wild, bb in variants:
+            b = self._greedy_variant(exp, order, wild, bb)
+            if best is None or len(b) < len(best):
+                best = b
+        # safety: every visible voxel is covered exactly once by a box of its own colour and part
+        cov = {}
+        for (p, c, x, y, z, sx, sy, sz) in best:
             for i in range(sx):
                 for j in range(sy):
                     for k in range(sz):
-                        left.pop((x0 + i, y + j, z + k), None)
-            boxes.append((val[1], val[0], x0, y, z, sx, sy, sz))
-        return boxes
+                        q = (x + i, y + j, z + k)
+                        assert q not in cov and q in self.v and self.v[q][1] == p, (self.name, q)
+                        cov[q] = (c, p)
+        for q in exp:
+            assert cov.get(q) == self.v[q], (self.name, "uncovered", q)
+        self._greedy_cache = (len(self.v), best)
+        return best
+
+    def flip_x(self):
+        """Mirror the whole monster left <-> right about the same centre plane mirror_x uses (voxel column x ->
+        -x, corner coordinate px -> 1 - px), swapping Left/Right part names and pivots."""
+        self.v = {(-x, y, z): (c, mirror_part(p)) for (x, y, z), (c, p) in self.v.items()}
+        self.pivots = {mirror_part(p): (1 - px, py, pz) for p, (px, py, pz) in self.pivots.items()}
+        self._greedy_cache = None
+        return self
 
     def check(self):
         parts = {p for (_, p) in self.v.values()}
@@ -245,8 +338,11 @@ class Monster:
             px, py, pz = self.pivots[p]
             out.append(f"\t\t{p} = {{ {px:g}, {py:g}, {pz:g} }},")
         out.append("\t},")
+        neon = sorted(pal.index(c) + 1 for c in pal if c.lower() in {n.lower() for n in (getattr(self, "neon", None) or ())})
+        if neon:
+            out.append("\tNeon = { " + ", ".join(str(i) for i in neon) + " }, -- palette entries drawn in Neon")
         if self.extra:
-            out.append("\tKit = { " + ", ".join(f"{k} = {v}" for k, v in self.extra.items()) + " },")
+            out.append("\tKit = { " + ", ".join(f"{k} = {lua_value(v)}" for k, v in self.extra.items()) + " },")
         out.append("\t-- part, palette index, x, y, z, sizeX, sizeY, sizeZ (voxel corners)")
         out.append("\tBoxes = {")
         for (p, c, x, y, z, sx, sy, sz) in boxes:
@@ -256,48 +352,11 @@ class Monster:
         return "\n".join(out) + "\n", len(boxes)
 
     # ---------- preview ----------
-    def render(self, path=None, size=300, yaw=-25, pitch=25, bg=(245, 228, 205)):
-        """Preview from the front, turned by `yaw` degrees (negative = see the monster's left side, like the
-        concept sheets), looking down by `pitch` degrees."""
-        if not self.v:
-            raise ValueError("empty")
-        V = self.v
-        a, p = math.radians(yaw), math.radians(pitch)
-        # camera forward (from camera toward the model): front view looks toward +Z
-        fx, fz = math.sin(a), math.cos(a)
-        fwd = (fx * math.cos(p), -math.sin(p), fz * math.cos(p))
-        right = (math.cos(a), 0.0, -math.sin(a))
-        up = (right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0])
-        up = tuple(-u for u in up) if up[1] < 0 else up
-        dot = lambda u, w: u[0] * w[0] + u[1] * w[1] + u[2] * w[2]
-        x0, y0, z0, x1, y1, z1 = self.bounds()
-        span = max(x1 - x0, y1 - y0, z1 - z0) + 1
-        s = size * 0.62 / span
-        cx, cy, cz = (x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2, (z0 + z1 + 1) / 2
-        def P(x, y, z):
-            q = (x - cx, y - cy, z - cz)
-            return (size / 2 + dot(q, right) * s, size / 2 - dot(q, up) * s)
-        faces = []  # normal, light, corner fn
-        light = {(0, 1, 0): 1.0, (0, 0, -1): 0.88, (-1, 0, 0): 0.76, (1, 0, 0): 0.76, (0, 0, 1): 0.7, (0, -1, 0): 0.5}
-        vis = [n for n in light if dot(n, fwd) < -1e-6]
-        img = Image.new("RGB", (size, size), bg)
-        d = ImageDraw.Draw(img)
-        # ground shadow
-        sh = [P(x, y0, z) for x in (x0 - 1, x1 + 2) for z in (z0 - 1, z1 + 2)]
-        d.ellipse([min(q[0] for q in sh), min(q[1] for q in sh), max(q[0] for q in sh), max(q[1] for q in sh)], fill=(220, 200, 178))
-        for k in sorted(V, key=lambda k: -dot((k[0] + .5, k[1] + .5, k[2] + .5), fwd)):
-            x, y, z = k
-            c = V[k][0]
-            for n in vis:
-                if (x + n[0], y + n[1], z + n[2]) in V:
-                    continue
-                if n == (0, 1, 0): q = [(x, y+1, z), (x+1, y+1, z), (x+1, y+1, z+1), (x, y+1, z+1)]
-                elif n == (0, -1, 0): q = [(x, y, z), (x+1, y, z), (x+1, y, z+1), (x, y, z+1)]
-                elif n == (0, 0, -1): q = [(x, y, z), (x+1, y, z), (x+1, y+1, z), (x, y+1, z)]
-                elif n == (0, 0, 1): q = [(x, y, z+1), (x+1, y, z+1), (x+1, y+1, z+1), (x, y+1, z+1)]
-                elif n == (1, 0, 0): q = [(x+1, y, z), (x+1, y, z+1), (x+1, y+1, z+1), (x+1, y+1, z)]
-                else: q = [(x, y, z), (x, y, z+1), (x, y+1, z+1), (x, y+1, z)]
-                d.polygon([P(*t) for t in q], fill=shade(c, light[n]))
+    def render(self, path=None, size=300, yaw=32, pitch=24, **kw):
+        """Preview as Roblox shows it, from the concept sheets' angle (front-left: the monster's LEFT side, -X,
+        is the side face on the image's right). yaw=0 is straight front, yaw=180 from behind."""
+        from render import render_voxels
+        img = render_voxels(self.v, size=size, yaw=yaw, pitch=pitch, glow=getattr(self, "neon", None), **kw)
         if path:
             img.save(path)
         return img

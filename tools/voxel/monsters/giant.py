@@ -51,4 +51,6 @@ def build():
     m.box(hx + 1, ty1 + 7, -5, hx + 1, ty1 + 9, -5, WOOD_D, "LeftUpperArm")
     for (dx, dy, dz) in [(-2, 1, -4), (-2, 6, -3), (0, 4, -6), (0, 9, -6), (2, 2, -3), (-2, 10, -4), (2, 8, -3)]:
         m.box(hx + dx, ty1 + dy, dz, hx + dx, ty1 + dy, dz, SPIKE, "LeftUpperArm")
+    # built against the old mirrored preview: flip so the game matches the sheet (held items in the right hands)
+    m.flip_x()
     return m

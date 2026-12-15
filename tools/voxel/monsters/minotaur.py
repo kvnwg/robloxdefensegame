@@ -60,4 +60,5 @@ def build():
     m.box(10, ay + 1, -2, 12, ay + 4, -1, STEEL, "RightUpperArm")           # inner blade
     m.box(9, ay + 2, -2, 9, ay + 3, -1, STEEL_L, "RightUpperArm")
     m.box(13, hy1 + 6, -2, 14, hy1 + 7, -1, STEEL, "RightUpperArm")       # spike cap
+    m.neon = {"#d8402e"}  # glowing details (Roblox Neon)
     return m

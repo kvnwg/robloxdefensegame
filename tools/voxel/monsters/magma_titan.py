@@ -72,4 +72,5 @@ def build():
     m.box(-1, 35, 1, 0, 37, 2, LAVA_R, "Antenna")
     m.box(-1, 41, -3, -1, 41, -3, LAVA_O, "Antenna")
     m.pivot("Antenna", 0.5, 32, -1)
+    m.neon = {"#ffc83a", "#ff8a24"}  # glowing details (Roblox Neon)
     return m

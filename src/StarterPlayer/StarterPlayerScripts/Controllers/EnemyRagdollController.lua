@@ -1,12 +1,15 @@
 -- EnemyRagdollController: when an enemy is killed, a local copy of it falls apart at its joints and tumbles,
 -- then fades out. Client only (no server physics, nothing replicates).
 --
--- The server sets model attribute Dead = true just before it destroys a killed enemy (EnemyService.remove).
--- That attribute arrives before the removal, so the copy is made from the enemy exactly as it looks right then
--- (mid-walk pose included). Works for every enemy model:
---   * each animated bone (a Motor6D's Part1) becomes one rigid chunk holding the visible parts welded to it,
+-- When an enemy is killed the server (EnemyService.remove) sets model attribute Dead = true (and DeathFrom = where
+-- the killing shot came from), moves the model out of workspace.Enemies into workspace.DyingEnemies and destroys it
+-- Fx.Ragdoll.ServerLinger seconds later. So the copy is made from the enemy exactly as it looks right then (mid-walk
+-- pose included), and the original is hidden on this client at once. Works for every enemy model:
+--   * each animated bone (a Motor6D's Part1) becomes one rigid chunk holding the visible parts welded to it
+--     (the chunk's biggest part is its solid one, so it rests on the ground the way it looks),
 --   * chunks are joined with BallSocketConstraints at the joint positions,
---   * the whole thing gets a push back (away from where it was facing), a pop up and a random tumble.
+--   * the whole thing gets a push away from the turret that killed it (or back from its facing), a pop up and a
+--     random tumble.
 -- Limits and timings: Data.Fx.Ragdoll. With Settings > Performance (player attribute LowFx) it is skipped
 -- unless Fx.Ragdoll.LowFx is true.
 local Players = game:GetService("Players")
@@ -33,11 +36,26 @@ local function lowFx()
 	return p and p:GetAttribute("LowFx") == true and not cfg("LowFx", false)
 end
 
-local function clear(entry)
+-- takes a ragdoll out of the budget at once and removes it, fading it out over `fade` seconds (0 = at once)
+local function clear(entry, fade)
 	if entry.Gone then return end
 	entry.Gone = true
 	partsInUse -= entry.Parts
-	if entry.Model then entry.Model:Destroy() end
+	local m = entry.Model
+	if not m then return end
+	if not fade or fade <= 0 then
+		m:Destroy()
+		return
+	end
+	local info = TweenInfo.new(fade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") then
+			TweenService:Create(p, info, { Transparency = 1 }):Play()
+		end
+	end
+	task.delay(fade, function()
+		m:Destroy()
+	end)
 end
 
 local function visible(p)
@@ -56,6 +74,23 @@ local function ownerOf(p, isBone)
 		end
 	end
 	return nil
+end
+
+-- the original stays a moment on the server: hide it here (parts, health bar, effects), whether or not it ragdolls
+local function hideOriginal(model)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = 1
+		elseif d:IsA("LayerCollector") then
+			d.Enabled = false
+		elseif d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Beam") or d:IsA("Trail") then
+			d.Enabled = false
+		end
+	end
+end
+
+local function volume(p)
+	return p.Size.X * p.Size.Y * p.Size.Z
 end
 
 local function strip(clone)
@@ -96,21 +131,23 @@ local function ragdoll(model)
 	end
 	if count == 0 then return end
 
-	-- budget: clear the oldest ragdolls until this one fits
+	-- budget: the oldest ragdolls fade out fast until this one fits (in a horde they would otherwise pop away)
 	local maxActive, maxParts = cfg("MaxActive", 10), cfg("MaxParts", 400)
 	if count > maxParts then return end
 	while #active > 0 and (#active >= maxActive or partsInUse + count > maxParts) do
-		clear(table.remove(active, 1))
+		clear(table.remove(active, 1), cfg("EvictFade", 0.15))
 	end
 
 	local rag = Instance.new("Model")
 	rag.Name = "Ragdoll"
 	local chunkOf = {}
 	for bone, parts in pairs(pieces) do
+		table.sort(parts, function(a, b) return volume(a) > volume(b) end)
 		local main
 		for _, p in ipairs(parts) do
 			local c = p:Clone()
 			strip(c)
+			c.LocalTransparencyModifier = 0
 			c.Anchored = false
 			c.CanCollide = false
 			c.CanTouch = false
@@ -168,6 +205,12 @@ local function ragdoll(model)
 	local boss = model:GetAttribute("IsBoss") == true
 	local look = root.CFrame.LookVector
 	local back = Vector3.new(-look.X, 0, -look.Z)
+	local from = model:GetAttribute("DeathFrom")
+	if typeof(from) == "Vector3" then
+		local away = root.Position - from
+		away = Vector3.new(away.X, 0, away.Z)
+		if away.Magnitude > 0.5 then back = away end
+	end
 	if back.Magnitude < 0.1 then back = Vector3.new(0, 0, 1) end
 	back = back.Unit
 	local damp = 1 / math.sqrt(size)
@@ -201,18 +244,23 @@ local function ragdoll(model)
 	end)
 end
 
+local function die(model)
+	local ok, err = pcall(ragdoll, model)
+	if not ok then warn("[EnemyRagdollController] " .. tostring(err)) end
+	hideOriginal(model)
+end
+
 local function watch(model)
 	if not model:IsA("Model") then return end
 	if model:GetAttribute("Dead") then
-		ragdoll(model)
+		die(model)
 		return
 	end
 	local conn
 	conn = model:GetAttributeChangedSignal("Dead"):Connect(function()
 		if model:GetAttribute("Dead") then
 			conn:Disconnect()
-			local ok, err = pcall(ragdoll, model)
-			if not ok then warn("[EnemyRagdollController] " .. tostring(err)) end
+			die(model)
 		end
 	end)
 	model.AncestryChanged:Connect(function(_, parent)

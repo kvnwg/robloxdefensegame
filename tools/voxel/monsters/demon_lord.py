@@ -88,4 +88,5 @@ def build():
         m.box(px, cb + 2, -5, px + 1, cb + 6, -4, STEEL, "RightUpperArm")
         m.box(px, cb + 7, -5, px + 1, cb + 8, -4, FLAME_Y, "RightUpperArm")
         m.box(px, cb + 6, -5, px + 1, cb + 6, -4, FLAME_O, "RightUpperArm")
+    m.neon = {"#ffd84a", "#ff9a2a", "#ffd23a"}  # glowing details (Roblox Neon)
     return m

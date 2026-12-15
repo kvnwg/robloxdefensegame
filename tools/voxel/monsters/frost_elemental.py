@@ -50,4 +50,5 @@ def build():
     m.face(-1, 17, -1, 17, BLUE_DD); m.face(1, 17, 1, 17, BLUE_DD)
     m.face(-1, 16, 1, 16, BLUE_DD)
     m.face(-1, 10, 1, 12, ICE); m.face(0, 9, 0, 13, ICE); m.face(-2, 11, 2, 11, ICE)
+    m.neon = {"#7fe6ff", "#8ff0ff"}  # glowing details (Roblox Neon)
     return m

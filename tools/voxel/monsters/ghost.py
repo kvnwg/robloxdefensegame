@@ -1,33 +1,56 @@
 from vox import Monster
-from monsters._group_B import stack, oct_slab, eye
 
-BODY, BODY_D, BODY_L = "#d8e6f2", "#aac4dc", "#eef5fb"
-EYE, BLUSH = "#1e1e2a", "#f0a0b0"
+# icy little ghost: a soft round bell that bulges at the sides, a stepped dome, a wavy ragged hem, bluer toward the
+# bottom, big black slanted eyes with a cream shine, an open "boo" mouth, pink cheeks, one stubby arm raised
+TOPS = ("#dff2f7", "#e2f3f8", "#e5f5f9", "#e8f6fa", "#ebf7fb", "#eef9fc")   # dome terraces, lighter toward the top
+BODY, LOW, HEM = "#ddf0f7", "#c6e0ec", "#aacde2"
+EYE, SHINE, MOUTH, CHEEK = "#302a3a", "#fbf2e2", "#271f2f", "#ea9bbb"
+
+# round cross-sections as (half-width x, half-depth z) rectangles; depth runs z -hz..hz-1 (centre z -0.5)
+# hem: 16-sided, a voxel wider than the body, each facet hanging to its own depth (lowest y)
+HEM = HEM
+HEM_RECTS = ((4, 10, 0), (6, 9, 1), (8, 7, 0), (10, 4, 1))
+BODY_RECTS = ((4, 9), (6, 8), (8, 6), (9, 3))
+DOME = ((19, ((4, 8), (6, 7), (8, 4))), (20, ((4, 8), (6, 6), (7, 3))), (21, ((3, 7), (6, 4))),
+        (22, ((3, 6), (5, 3))), (23, ((2, 5), (4, 2))))
+# notches cut into the hem's bottom edge (x0, x1, z0, z1, top y of the notch)
+NOTCHES = ((-1, 0, -10, -10, 0), (2, 2, -10, -10, 1), (-4, -4, -10, -10, 0), (7, 7, -7, -7, 1),
+           (-8, -8, -7, -7, 0), (1, 2, 9, 9, 0), (-3, -3, 9, 9, 1))
 
 
 def build():
-    m = Monster("Ghost", rig="Float", height=4.5)
-    # wavy hem (LowerTorso): sheet with darker tendrils hanging below
-    oct_slab(m, 2, 3, 7, 6, 3, BODY, "LowerTorso")
-    for (x0, x1, z0, z1) in [(-6, -4, -6, -5), (-1, 1, -6, -5), (4, 6, -6, -5), (6, 7, -1, 2), (-7, -6, -1, 2),
-                             (-3, 3, 5, 6)]:
-        m.box(x0, 0, z0, x1, 1, z1, BODY_D, "LowerTorso")
-    m.pivot("LowerTorso", 0.5, 3, 0.5)
-    # body + tall domed head
-    oct_slab(m, 4, 9, 7, 6, 3, BODY, "UpperTorso")
-    m.pivot("UpperTorso", 0.5, 4, 0.5)
-    stack(m, [(10, 14, 6, 5, 2), (15, 16, 4, 4, 2), (17, 17, 2, 2, 1)], BODY, "Head")
-    m.pivot("Head", 0.5, 10, 0.5)
-    # stubby raised arms
-    m.box(7, 9, -1, 8, 11, 1, BODY, "RightUpperArm")
-    m.box(8, 12, -1, 9, 13, 1, BODY, "RightUpperArm")
-    m.pivot("RightUpperArm", 7.5, 10, 0.5)
-    m.pivot("LeftUpperArm", -6.5, 10, 0.5)
-    m.mirror_x()
-    # face: tall slanted eyes, big open mouth, blush
-    eye(m, -4, 10, 2, 4, EYE, "#ffffff")
-    eye(m, 2, 10, 2, 4, EYE, "#ffffff", shine_right=True)
-    m.face(-2, 12, -2, 13, EYE); m.face(1, 12, 1, 13, EYE)
-    m.face(-1, 5, 1, 8, EYE)
-    m.face(-5, 8, -4, 8, BLUSH); m.face(4, 8, 5, 8, BLUSH)
+    m = Monster("Ghost", rig="Float", height=4.5, notes="Arms sway; the body floats as one piece (no head joint).")
+    # hem (root): blue, a voxel wider than the body, its edge wavy facet by facet and notched
+    for (hx, hz, y0) in HEM_RECTS:
+        m.box(-hx, y0, -hz, hx, 3, hz - 1, HEM, "LowerTorso")
+    for (x0, x1, z0, z1, y1) in NOTCHES:
+        m.carve(x0, 0, z0, x1, y1, z1)
+    m.pivot("LowerTorso", 0.5, 0, -10)   # sway and lunge pivot at the front of the hem: it never dips far into the ground
+    # body: a round bell that bulges at the sides, pale blue at the bottom, then a stepped dome with a flat top
+    for (hx, hz) in BODY_RECTS:
+        m.box(-hx, 4, -hz, hx, 18, hz - 1, BODY)
+    m.box(-10, 6, -3, 10, 13, 2, BODY)
+    for (hx, hz) in BODY_RECTS:
+        m.box(-hx, 4, -hz, hx, 5, hz - 1, LOW)
+    for (y, rects), c in zip(DOME, TOPS):
+        for (hx, hz) in rects:
+            m.box(-hx, y, -hz, hx, y, hz - 1, c)
+    m.box(-2, 24, -2, 2, 24, 1, TOPS[5])
+    m.pivot("UpperTorso", 0.5, 4, 0)
+    # arms, chunky mittens: the right (+X) one raised beside the eyes, the left (-X) one held out, hand tipped up
+    m.box(11, 10, -3, 12, 12, 0, BODY, "RightUpperArm")
+    m.box(12, 13, -3, 14, 16, 0, BODY, "RightUpperArm")
+    m.pivot("RightUpperArm", 11, 11.5, -1)
+    m.box(-12, 10, -3, -11, 12, 0, BODY, "LeftUpperArm")
+    m.box(-14, 11, -3, -13, 14, 0, BODY, "LeftUpperArm")
+    m.pivot("LeftUpperArm", -10, 11.5, -1)
+    # face, a voxel proud of the front: tall slanted eyes (bottom-outer corner cut, shine in the top +X corner),
+    # open oval mouth, cheeks on the next facet
+    for s in (1, -1):
+        m.box(2 * s, 14, -10, 3 * s, 18, -10, EYE)
+        m.box(4 * s, 15, -10, 4 * s, 18, -10, EYE)
+    m.box(4, 18, -10, 4, 18, -10, SHINE); m.box(-2, 18, -10, -2, 18, -10, SHINE)
+    m.box(-2, 9, -10, 2, 11, -10, MOUTH)
+    m.box(-1, 8, -10, 1, 12, -10, MOUTH)
+    m.box(5, 10, -9, 6, 10, -9, CHEEK); m.box(-6, 10, -9, -5, 10, -9, CHEEK)
     return m

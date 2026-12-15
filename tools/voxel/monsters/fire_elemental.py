@@ -50,4 +50,5 @@ def build():
     m.pivot("RightUpperArm", 6, 13.5, 0.5)
     m.mirror_x(parts={"RightUpperArm"})
     m.pivot("LeftUpperArm", -5, 13.5, 0.5)
+    m.neon = {"#ff9d2e", "#ffd04a"}  # glowing details (Roblox Neon)
     return m

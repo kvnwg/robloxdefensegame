@@ -45,4 +45,5 @@ def build():
     # glowing yellow eyes with dark brows
     m.face(-5, L + 7, -2, L + 8, EYE); m.face(2, L + 7, 5, L + 8, EYE)
     m.face(-5, L + 9, -2, L + 9, HIDE_D); m.face(2, L + 9, 5, L + 9, HIDE_D)
+    m.neon = {"#fbc444", "#f5b830", "#f07a28"}  # glowing details (Roblox Neon)
     return m

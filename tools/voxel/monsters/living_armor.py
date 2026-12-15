@@ -47,4 +47,7 @@ def build():
     m.box(px - 5, hy + 5, pz, px - 5, hy + 7, pz, STEEL_L, A)                       # edge
     m.box(px + 1, hy + 6, pz, px + 2, hy + 6, pz, BLADE, A)                         # back spike
     m.box(px, hy + 11, pz, px, hy + 12, pz, BLADE, A)                               # top spike
+    m.neon = {"#5af07a"}  # glowing details (Roblox Neon)
+    # built against the old mirrored preview: flip so the game matches the sheet (held items in the right hands)
+    m.flip_x()
     return m

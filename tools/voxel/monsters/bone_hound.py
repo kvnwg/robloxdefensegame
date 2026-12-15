@@ -62,4 +62,5 @@ def build():
     m.box(-1, 20, 9, 1, 20, 10, TAN, "Tail")
     m.box(0, 21, 8, 0, 21, 9, BONE, "Tail")
     m.pivot("Tail", 0.5, 12, 8)
+    m.neon = {"#ffb22a"}  # glowing details (Roblox Neon)
     return m

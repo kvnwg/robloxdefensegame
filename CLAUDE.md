@@ -536,6 +536,12 @@ StarterGui                      — UI
   - **Use:** `Enemies.<e>.Kit` names the kit (Grasslands: ThistleWalker "Goblin Raider" = Goblin, DashHare = Hare, GnatSwarm "Bat Swarm" = Bat, SpitterToad = Toad, ShieldBeetle = Beetle, BoulderBrute = Troll, bosses HollowStump = RootMonster, ThornbackTitan = OrcWarlord, VerdantColossus = Treant). `EnemyModels.buildKit` clones and scales it to `Size`, adds Root/Body, boss FX and the health bar; without a kit (or if it fails) the built archetype is used. Only parts at least 0.2 × the monster's height cast shadows (bosses keep all).
   - **Animation:** `EnemyAnimController` plays the clips on the nearest 60 kit monsters within 150 studs: Walk/Run/Idle by speed (clip speed = speed / WalkRef or RunRef), Attack/Attack2 on the `HitAt` attribute. Hop/Fly kits (Toad, Bat) use the procedural joint animation. Kit monsters get no server ground bob (`EnemyService`).
   - **Packs used:** Ninja (Goblin), Werewolf (Hare), Knight (Beetle, Orc), Default (Troll), Zombie (Root Monster), Robot (Treant); attacks toolslash 522635514 and toollunge 522638767.
+- **Voxel monsters for worlds 2–8** (user request 2026-12-15, review `docs/design-review/voxel-monsters/`; built in the repo, to be checked in Studio):
+  - **Source:** 55 monsters from the user's three concept sheets (`docs/reference/voxel-monsters/`), drawn in code in `tools/voxel/monsters/*.py`, plus 38 colour variants in the worlds' palettes (`tools/voxel/variants.py`). `python tools/voxel/build.py` writes one data module per monster into `ServerStorage.MapTools.VoxelMonsters` (and `_Variants`); never edit those by hand.
+  - **Kits:** `require(ServerStorage.MapTools.VoxelMonsterBuilder:Clone()).KitAll()` builds every monster and variant and rigs it with MonsterKitPrep into `ServerStorage.MonsterKit.Vox<Name>`. The "Vox" prefix keeps the Grasslands kits (Goblin, Bat and Treant share names). Run it again after any data change; the kits live only in the place file.
+  - **Enemies:** every world 2–8 enemy has `Kit = "Vox<Name>"` and a matching `Color` in `Data.Enemies` (written by `tools/voxel/worlds.py`). Some got display names that match their monster, e.g. Burrowing Wyrm → Emperor Scorpion, Fen Hydra → Mire Queen, Hollow Horseman → Dread Knight; their `Fx.BossCard.Titles` were updated. Grasslands keeps its cube3D monsters.
+  - **Animation:** procedural (`EnemyAnimController`), from the per-joint `Anim` and `Chop` in `tools/voxel/kits.py`: legs swing or skitter, wings flap, tentacles sway, slimes hop, serpents slither, ghosts and elementals hover 0–0.9 studs (never below the ground). On a hit every joint with a Chop swings and the body lunges; upright weapons (axes, staves, clubs) have a negative Chop so they come down in front.
+  - **Death ragdoll** (all kit monsters): `EnemyService` parks a killed enemy in `workspace.DyingEnemies` for `Fx.Ragdoll.ServerLinger` with `DeathFrom`; client `EnemyRagdollController` breaks a local copy apart at its joints, throws it away from the shot and fades it (`Fx.Ragdoll`: within `Radius`, at most `MaxActive` and `MaxParts`).
 - **Loading screen, PLAY button, PLAY menu and start screen** (user request 2026-12-14, plan and review `docs/design-review/play-ui/`):
   - **Loading screen** (`ReplicatedFirst.LoadingScreen`, `Data.UI.Loading`):
     - A painted Grasslands vista: sky, sun rings, drifting clouds, swaying hills, trees and sparkles.
@@ -1095,6 +1101,17 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
    - Verdant Colossus: a 33-stud treant with stiff giant steps.
 5. Within 150 studs of the camera the nearest 60 monsters play the full clips and the rest use the simpler joint animation; past 150 studs they glide in a rest pose (too far to see the difference).
 6. Test > Device > iPhone: every monster type is easy to tell apart by its silhouette.
+
+### Voxel monsters, worlds 2–8 (2026-12-15)
+1. In Edit, run in the command bar: `print(#require(game.ServerStorage.MapTools.VoxelMonsterBuilder:Clone()).KitAll())`. It prints 93, and `ServerStorage.MonsterKit` holds the `Vox…` kits next to the untouched Grasslands kits. Do this again after any change to the VoxelMonsters data.
+2. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 2 (Desert), START WAVE 1: clay-red voxel scorpions skitter in.
+3. Spawn the rest of the world from the client command bar, one id at a time: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "SandJackal 5 Spawn1")`, then ScarabCloud, CactusSpitter, SandstoneGuard, TombBehemoth, BurrowingWyrm, PharaohSentinel, SunscorchedSphinx.
+   - Tawny jackals run on long legs; teal-and-gold scarab wasps fly.
+   - Tomb archers carry bows; the lapis tomb guard has a sword and shield; the grey mummy shambles with its arms out.
+   - Bosses: a black-and-gold emperor scorpion with a glowing stinger, a basalt-and-gold pharaoh golem, a tawny minotaur with a big axe.
+4. Stand next to them: on each hit the arm swings and the body lunges. Axes, staves, clubs and swords come down in front of the monster, never behind it.
+5. Kill them (turrets or DEBUG > Kill all): each falls apart into tumbling pieces that fade, with a puff in its main colour. Bosses too.
+6. Repeat for worlds 3–8 with their ids from `Data.Enemies`. Ground monsters stand on the ground, ghosts and elementals hover just above it and flyers fly. Every monster reads clearly against its world's ground from the normal camera and in Test > Device > iPhone.
 
 ### Platforms, no traps, rebirth steps, roll ticker, monster spacing, HUD layout (2026-12-14)
 1. Press Play, open REBIRTH in the lobby: "Reach wave 50 to rebirth" in gold and a "Wave 0/50" bar.

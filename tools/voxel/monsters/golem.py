@@ -68,4 +68,5 @@ def build():
     speckle(m, 22, 7, (-8, 10, 8, 20), STONE_D)
     speckle(m, 10, 8, (-14, 3, 14, 9), STONE_D)
     speckle(m, 8, 9, (-6, 0, 6, 6), STONE_L)
+    m.neon = {"#5fe0f5"}  # glowing details (Roblox Neon)
     return m

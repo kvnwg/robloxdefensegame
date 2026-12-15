@@ -46,4 +46,7 @@ def build():
     m.box(7, 4, -2, 7, 4, -2, HOOD_D, "RightUpperArm")
     m.box(6, 0, -3, 8, 2, -1, GLOW, "RightUpperArm")
     m.box(6, 3, -3, 8, 3, -1, HOOD_D, "RightUpperArm")
+    m.neon = {"#7cf0a8"}  # glowing details (Roblox Neon)
+    # built against the old mirrored preview: flip so the game matches the sheet (held items in the right hands)
+    m.flip_x()
     return m
