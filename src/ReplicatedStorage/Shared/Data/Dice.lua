@@ -1,5 +1,5 @@
--- Dice: permanent, bought with Cash. Equip the best one.
--- Id, Name, Order, Luck (multiplier), Price (Cash), Rarity (Rarities tier Id, for color), Description.
+-- Dice: permanent, bought with Coins (D17). Equip the best one.
+-- Id, Name, Order, Luck (multiplier), Price (Coins), Rarity (Rarities tier Id, for color), Description.
 local Dice = {}
 
 Dice.List = {

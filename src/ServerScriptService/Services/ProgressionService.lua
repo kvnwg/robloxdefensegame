@@ -1,7 +1,7 @@
 -- ProgressionService: permanent progression.
---   Cash: paid at checkpoints and at the end of a run for the waves since the last payout (D6):
---         floor(PerWave * waves * WorldMultiplier^(world-1) * CashMultiplier).
---   Shop: buy/equip dice and buy upgrade tree levels (Remotes.ShopRequest, RemoteFunction).
+--   Coins (D17): the one currency, kept in the profile (Wallet). Kills, wave clears and sells pay them during a run
+--         (RunPlayerService); clearing a world pays Coins.ClearBonusFrac x the run's kill Coins.
+--   Shop: buy/equip dice and buy upgrade tree levels with Coins (Remotes.ShopRequest, RemoteFunction).
 --   Index: claims IndexRewards sections when complete (data.IndexLuckMult, used by LuckService).
 --   Worlds: clearing wave 100 unlocks the next world (every player in the run).
 --   Checkpoints: solo runs save the run state every GameConfig.Run.CheckpointEvery waves;
@@ -29,12 +29,12 @@ local RunPlayerService = require(script.Parent.RunPlayerService)
 local PlacementService = require(script.Parent.PlacementService)
 local AugmentService = require(script.Parent.AugmentService)
 local Stats = require(script.Parent.Stats) -- quest / achievement progress (ProgressService)
+local Wallet = require(script.Parent.Wallet)
 
 local Remotes = RS:WaitForChild("Remotes")
 local RunState = RS:WaitForChild("RunState")
 
 local ProgressionService = {}
-local lastPaidWave = 0
 
 local function notify(player, text, kind) Remotes.Notify:FireClient(player, text, kind or "info") end
 
@@ -44,14 +44,14 @@ function ProgressionService:Send(player)
 	if not d then return end
 	local cps = {}
 	for worldKey, cp in pairs(d.Checkpoints) do cps[worldKey] = { Wave = cp.Wave } end
-	player:SetAttribute("Cash", d.Cash)
+	Wallet.Sync(player)
 	player:SetAttribute("WalkBonus", LuckService:WalkBonus(player)) -- upgrade tree Walkspeed (also set by RunPlayerService:Sync)
 	player:SetAttribute("HighestUnlockedWorld", d.HighestUnlockedWorld)
 	player:SetAttribute("RebirthPoints", d.RebirthPoints or 0) -- rail badge / stats button
 	local canRebirth = RebirthRules.Next(d).Met
 	player:SetAttribute("RebirthReady", canRebirth) -- rail dot: the next rebirth's step is met
 	Remotes.ProfileUpdate:FireClient(player, {
-		Cash = d.Cash, OwnedDice = d.OwnedDice, EquippedDie = d.EquippedDie, Upgrades = d.Upgrades,
+		Coins = math.floor(tonumber(d.Coins) or 0), OwnedDice = d.OwnedDice, EquippedDie = d.EquippedDie, Upgrades = d.Upgrades,
 		Rebirths = d.Rebirths, RebirthReady = d.RebirthReady == true, RebirthCan = canRebirth,
 		RebirthPoints = d.RebirthPoints or 0, RebirthStats = d.RebirthStats or {}, HighestUnlockedWorld = d.HighestUnlockedWorld, HighestClearedWorld = d.HighestClearedWorld,
 		Index = d.Index, IndexLuckMult = d.IndexLuckMult or 1, Checkpoints = cps,
@@ -60,71 +60,12 @@ function ProgressionService:Send(player)
 	RunPlayerService:Sync(player)
 end
 
--- Cash ------------------------------------------------------------------------------------
-function ProgressionService:CashFor(player, waves: number): number
-	local world = Worlds.List[RunState:GetAttribute("WorldOrder") or 1] or Worlds.List[1]
-	local c = GameConfig.Cash
-	return math.floor(c.PerWave * waves * c.WorldMultiplier ^ (world.Order - 1) * LuckService:CashMultiplier(player))
+-- Coins -----------------------------------------------------------------------------------
+function ProgressionService:AddCoins(player, amount: number)
+	Wallet.Add(player, amount)
 end
 
-function ProgressionService:AddCash(player, amount: number)
-	local d = DataService:GetData(player)
-	if not d or amount <= 0 then return end
-	d.Cash += amount
-	d.TotalCashEarned = (d.TotalCashEarned or 0) + amount
-	player:SetAttribute("Cash", d.Cash)
-end
-
--- Cash from kills (user request 2026-12-14: "cash should be paid out depending on the monster"). Each kill pays every
--- player in the run the monster's Cash: Enemies.<e>.CashReward, or its CoinReward x Cash.PerCoin, growing with the wave
--- (Cash.KillGrowthPerWave) and the world (Cash.WorldMultiplier), times the player's Cash multiplier (Money upgrades,
--- rebirths, 2x Cash pass, Cash potion; co-op: preset Money only). Fractions carry over to the next kill.
-local cashFrac, runCash, cashDirty = {}, {}, {}
-
-function ProgressionService:KillCashBase(enemy, wave: number): number
-	local c = GameConfig.Cash
-	local world = Worlds.List[RunState:GetAttribute("WorldOrder") or 1] or Worlds.List[1]
-	local base = enemy.CashReward or (enemy.CoinReward or 0) * (c.PerCoin or 0)
-	return base * (c.KillGrowthPerWave or 1) ^ (math.max(1, wave) - 1) * c.WorldMultiplier ^ (world.Order - 1)
-		* require(RS.Shared.Util.WaveMath).RewardMult(enemy) -- hordes: each mob is worth less
-end
-
-function ProgressionService:GiveCash(player, amount: number)
-	if amount <= 0 then return end
-	cashFrac[player] = (cashFrac[player] or 0) + amount
-	local whole = math.floor(cashFrac[player])
-	if whole >= 1 then
-		cashFrac[player] -= whole
-		self:AddCash(player, whole)
-		runCash[player] = (runCash[player] or 0) + whole
-		cashDirty[player] = true
-	end
-end
-
--- Cash this player earned from kills in the current run (world clear ceremony)
-function ProgressionService:RunCash(player): number
-	return runCash[player] or 0
-end
-
--- Pays every player for the waves since the last payout. Returns { [player] = amount }.
-function ProgressionService:PayOut(uptoWave: number, reason: string)
-	local paid = {}
-	local waves = uptoWave - lastPaidWave
-	if waves <= 0 then return paid end
-	lastPaidWave = uptoWave
-	for _, p in ipairs(Players:GetPlayers()) do
-		local amount = self:CashFor(p, waves)
-		if amount > 0 then
-			self:AddCash(p, amount)
-			paid[p] = amount
-			notify(p, ("+%d Cash (%s)"):format(amount, reason), "success")
-			self:Send(p)
-		end
-	end
-	return paid
-end
-
--- Free rebirth (daily reward, feel pass): +n rebirths with all their bonuses (Luck, Cash, placement caps) and
+-- Free rebirth (daily reward, feel pass): +n rebirths with all their bonuses (Luck, Coins, placement caps) and
 -- Rebirth Points, without the reset and without needing a world clear. Returns the new rebirth count.
 function ProgressionService:FreeRebirth(player, n)
 	local d = DataService:GetData(player)
@@ -145,8 +86,8 @@ function ProgressionService:Shop(player, action, id)
 	if not d or type(action) ~= "string" then return false, "Bad request" end
 	if action == "Rebirth" then
 		-- Each rebirth has its own step (GameConfig.Rebirth.Steps via Util.RebirthRules: wave 50, World 1, 2, 4, 8,
-		-- then a fresh World 8 clear each). Resets Cash, dice and the upgrade tree; keeps unlocked worlds, the
-		-- Item Index and checkpoints (D6). +Luck/+Cash per rebirth (GameConfig.Rebirth).
+		-- then a fresh World 8 clear each). Resets Coins, dice and the upgrade tree; keeps unlocked worlds, the
+		-- Item Index and checkpoints (D6). +Luck/+Coins per rebirth (GameConfig.Rebirth).
 		local cfg = GameConfig.Rebirth
 		local req = RebirthRules.Next(d)
 		if not req.Met then
@@ -157,18 +98,18 @@ function ProgressionService:Shop(player, action, id)
 		d.RebirthReady = false
 		d.Rebirths = (d.Rebirths or 0) + 1
 		d.RebirthPoints = (d.RebirthPoints or 0) + RebirthStats.PointsPerRebirth -- kept through rebirths
-		d.Cash = 0
+		Wallet.Set(player, 0)
 		d.OwnedDice = { Wooden = true }
 		d.EquippedDie = "Wooden"
 		for k in pairs(d.Upgrades) do d.Upgrades[k] = 0 end
 		Stats.Add(player, "Rebirth", 1)
 		DataService:SaveNow(player)
 		self:Send(player)
-		notify(player, ("Rebirth %d! Luck and Cash x%s"):format(d.Rebirths, tostring(1 + cfg.LuckPerRebirth * d.Rebirths)), "success")
+		notify(player, ("Rebirth %d! Luck and Coins x%s"):format(d.Rebirths, tostring(1 + cfg.LuckPerRebirth * d.Rebirths)), "success")
 		return true, "Rebirth successful!"
 	end
 	if action == "RebirthStatsReset" then
-		-- refunds every spent Rebirth Point (Data.RebirthStats.ResetCost Cash, 0 = free)
+		-- refunds every spent Rebirth Point (Data.RebirthStats.ResetCost Coins, 0 = free)
 		d.RebirthStats = type(d.RebirthStats) == "table" and d.RebirthStats or {}
 		local refund = 0
 		for _, s in ipairs(RebirthStats.List) do
@@ -177,8 +118,7 @@ function ProgressionService:Shop(player, action, id)
 		end
 		if refund <= 0 then return false, "Nothing to reset" end
 		local cost = RebirthStats.ResetCost or 0
-		if cost > 0 and d.Cash < cost then return false, "Not enough Cash" end
-		d.Cash -= cost
+		if cost > 0 and not Wallet.Spend(player, cost) then return false, "Not enough Coins" end
 		for _, s in ipairs(RebirthStats.List) do d.RebirthStats[s.Id] = 0 end
 		d.RebirthPoints = (d.RebirthPoints or 0) + refund
 		self:Send(player)
@@ -202,8 +142,7 @@ function ProgressionService:Shop(player, action, id)
 		local die = Dice.ById[id]
 		if not die then return false, "Unknown die" end
 		if d.OwnedDice[id] then return false, "You already own it" end
-		if d.Cash < die.Price then return false, "Not enough Cash" end
-		d.Cash -= die.Price
+		if not Wallet.Spend(player, die.Price) then return false, "Not enough Coins" end
 		d.OwnedDice[id] = true
 		d.EquippedDie = id
 	elseif action == "EquipDie" then
@@ -215,8 +154,7 @@ function ProgressionService:Shop(player, action, id)
 		if not okBuy then return false, why end
 		local level = d.Upgrades[id] or 0
 		local cost = UpgradeTree.CostFor(id, level + 1)
-		if d.Cash < cost then return false, "Not enough Cash" end
-		d.Cash -= cost
+		if not Wallet.Spend(player, cost) then return false, "Not enough Coins" end
 		d.Upgrades[id] = level + 1
 	else
 		return false, "Bad request"
@@ -294,7 +232,7 @@ function ProgressionService:SaveCheckpoint(player, wave: number)
 		table.insert(inv, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue })
 	end
 	d.Checkpoints[worldKey()] = {
-		Wave = wave, Coins = math.floor(st.Coins), Inventory = inv,
+		Wave = wave, Inventory = inv, -- Coins are in the wallet (D17), never restored from a checkpoint
 		Placed = PlacementService:Serialize(player),
 		Augments = AugmentService:Serialize(player),
 		RunUpgrades = require(script.Parent.RunUpgradeService):Serialize(),
@@ -315,7 +253,6 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 	local cp = self:GetCheckpoint(player, worldOrder)
 	local st = RunPlayerService:Get(player)
 	if not cp or not st then return 0 end
-	st.Coins = cp.Coins or st.Coins
 	for _, e in ipairs(cp.Inventory or {}) do
 		-- items that no longer exist (e.g. weapons in old checkpoints) are skipped; an old cp.Weapons field is ignored
 		if type(e) == "table" and ItemCatalog.Get(e.ItemId) then RunPlayerService:AddItem(player, table.clone(e)) end
@@ -324,14 +261,11 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 	PlacementService:Restore(player, cp.Placed or {})
 	AugmentService:Restore(player, cp.Augments or {})
 	RunPlayerService:Sync(player)
-	lastPaidWave = cp.Wave
 	return cp.Wave
 end
 
 -- Run hooks (called by RunManager) ----------------------------------------------------------
 function ProgressionService:RunStarted(fromWave: number)
-	lastPaidWave = fromWave or 0
-	table.clear(runCash)
 	for _, p in ipairs(Players:GetPlayers()) do
 		local d = DataService:GetData(p)
 		if d then d.Stats.RunsPlayed += 1 end
@@ -353,7 +287,6 @@ function ProgressionService:WavePassed(wave: number, isCoop: boolean)
 	end
 	local every = GameConfig.Run.CheckpointEvery
 	if wave % every == 0 and wave < GameConfig.Run.WavesToClear then
-		self:PayOut(wave, "checkpoint")
 		if not isCoop then
 			for _, p in ipairs(Players:GetPlayers()) do self:SaveCheckpoint(p, wave) end
 		end
@@ -361,18 +294,17 @@ function ProgressionService:WavePassed(wave: number, isCoop: boolean)
 end
 
 function ProgressionService:RunEnded(state: string, wave: number)
-	local paid = self:PayOut(wave, state == "Cleared" and "world cleared" or "run over")
 	if state ~= "Cleared" then return end
-	-- D12: clearing a world pays a bonus on top of the run's kill Cash
-	local frac = GameConfig.Cash.ClearBonusFrac or 0
-	if frac > 0 then
-		for _, p in ipairs(Players:GetPlayers()) do
-			local bonus = math.floor((runCash[p] or 0) * frac)
-			if bonus > 0 then
-				self:AddCash(p, bonus)
-				paid[p] = (paid[p] or 0) + bonus
-				notify(p, ("World clear bonus! +$%s Cash"):format(require(RS.Shared.Util.NumberFormat).Short(bonus)), "cash")
-			end
+	-- clearing a world pays a bonus on top of the run's kill Coins (Coins.ClearBonusFrac)
+	local frac = GameConfig.Coins.ClearBonusFrac or 0
+	local paid = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		local st = RunPlayerService:Get(p)
+		local bonus = st and math.floor((st.KillCoins or 0) * frac) or 0
+		if bonus > 0 then
+			Wallet.Add(p, bonus)
+			paid[p] = bonus
+			notify(p, ("World clear bonus! +%s Coins"):format(require(RS.Shared.Util.NumberFormat).Short(bonus)), "coins")
 		end
 	end
 	local order = RunState:GetAttribute("WorldOrder") or 1
@@ -381,9 +313,10 @@ function ProgressionService:RunEnded(state: string, wave: number)
 		if d then
 			local wasUnlocked = d.HighestUnlockedWorld
 			local nextW = Worlds.List[order + 1]
-			-- world clear ceremony (ClearCeremonyController): Cash from this payout + the unlock line
+			-- world clear ceremony (ClearCeremonyController): the Coins this run paid + the unlock line
+			local st = RunPlayerService:Get(p)
 			Remotes.WorldCleared:FireClient(p, {
-				WorldOrder = order, WorldName = (Worlds.List[order] or {}).Name, Cash = (paid[p] or 0) + (runCash[p] or 0), Wave = wave,
+				WorldOrder = order, WorldName = (Worlds.List[order] or {}).Name, Coins = (paid[p] or 0) + (st and st.Earned or 0), Wave = wave,
 				NextWorldName = nextW and nextW.Name or nil, NewUnlock = nextW ~= nil and wasUnlocked < order + 1,
 			})
 			local rebirthBefore = RebirthRules.Next(d).Met
@@ -411,44 +344,9 @@ function ProgressionService:Init()
 		if not ok then warn("[ProgressionService] " .. tostring(a)) return false, "Error" end
 		return a, b
 	end
-	-- Pay Cash for unpaid waves to a player who leaves (or when the server closes) mid-run.
-	table.insert(DataService.BeforeRelease, function(p)
-		local st = RunState:GetAttribute("State")
-		if st ~= "Wave" and st ~= "Intermission" and st ~= "AugmentPick" then return end
-		local w = RunState:GetAttribute("Wave") or 0
-		local passed = (st == "Wave") and w - 1 or w
-		local waves = passed - lastPaidWave
-		if waves > 0 then self:AddCash(p, self:CashFor(p, waves)) end
-	end)
 	Remotes.ProfileRequest.OnServerEvent:Connect(function(player) if RateLimit(player, "Profile", 1) then self:Send(player) end end)
-	-- Cash per kill, by monster (see KillCashBase)
-	require(script.Parent.EnemyService).Died.Event:Connect(function(enemyState, killed)
-		if not killed then return end
-		local base = self:KillCashBase(enemyState.Data, RunState:GetAttribute("Wave") or 1)
-		local boss = enemyState.Data.IsBoss == true
-		local bounty = boss and (GameConfig.Cash.BossBounty or 1) or 1 -- D12: bosses pay a Cash bounty
-		for _, p in ipairs(Players:GetPlayers()) do
-			if RunPlayerService:Get(p) then
-				local amount = base * bounty * LuckService:CashMultiplier(p)
-				self:GiveCash(p, amount)
-				if boss and amount >= 1 then
-					notify(p, ("Boss bounty! +$%s Cash"):format(require(RS.Shared.Util.NumberFormat).Short(math.floor(amount))), "cash")
-				end
-			end
-		end
-	end)
-	-- profile snapshots for kill Cash at most once a second
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			for p in pairs(cashDirty) do
-				cashDirty[p] = nil
-				if p.Parent then self:Send(p) end
-			end
-		end
-	end)
-	Players.PlayerRemoving:Connect(function(p) cashFrac[p], runCash[p], cashDirty[p] = nil, nil, nil end)
 	local function onLoaded(player)
+		Wallet.Migrate(player) -- old Cash -> Coins, once (D17)
 		self:MigrateUpgrades(player)
 		self:CheckIndex(player)
 		self:Send(player)

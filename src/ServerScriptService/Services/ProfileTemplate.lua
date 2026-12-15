@@ -6,8 +6,8 @@ return {
 	SchemaVersion = 1,
 
 	-- Currencies and permanent progression
-	Cash = 0,
-	TotalCashEarned = 0,
+	Coins = 300,          -- the one currency (D17), kept between runs; a new player starts with this many
+	TotalCoinsEarned = 0,
 	OwnedDice = { Wooden = true },
 	EquippedDie = "Wooden",
 	Upgrades = { Luck = 0, Money = 0, RollSpeed = 0, Storage = 0, StartingCoins = 0, -- hexes owned per branch (Data.UpgradeTree)

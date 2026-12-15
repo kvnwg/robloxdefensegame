@@ -1,6 +1,6 @@
 -- RebirthPanel (Reference pass format): light grey header "Rebirth" + red X;
 --   [icon] 1.5x Luck  ->  [icon] 2x Luck      (current vs. after the next rebirth, GameConfig.Rebirth)
---   [icon] 1.5x Cash  ->  [icon] 2x Cash
+--   [icon] 1.5x Coins  ->  [icon] 2x Coins
 -- a requirement box (the next rebirth's step from Util.RebirthRules: "Reach wave 50", "Clear World 2: Desert", ...)
 -- over a green progress bar ("Wave 31/50", "1/2 worlds cleared"), a big green Rebirth button
 -- (grey when not ready, tap twice to confirm) and a small green up-arrow button with a red badge
@@ -95,8 +95,8 @@ function RebirthPanel.Build(gui)
 	local luckNow, luckNowBox = valueBox(30, 20, "Luck")
 	local luckNext, luckNextBox = valueBox(W - 270, 20, "Luck")
 	arrow(20)
-	local cashNow, cashNowBox = valueBox(30, 96, "Cash")
-	local cashNext, cashNextBox = valueBox(W - 270, 96, "Cash")
+	local cashNow, cashNowBox = valueBox(30, 96, "Coin")
+	local cashNext, cashNextBox = valueBox(W - 270, 96, "Coin")
 	arrow(96)
 	-- UI theme: the "after rebirth" side is the reward, so it reads green (green outline + green stroked text)
 	for _, pair in ipairs({ { luckNext, luckNextBox }, { cashNext, cashNextBox } }) do
@@ -134,8 +134,8 @@ function RebirthPanel.Build(gui)
 	local btn = UIKit.button(body, {
 		Name = "RebirthButton", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(W / 2 - 20, 284),
 		Size = UDim2.fromOffset(220, 56), Text = "REBIRTH", BackgroundColor3 = UI.Yellow, Max = 24, ZIndex = 5,
-		Tooltip = ("Each rebirth: +%d%% Luck, +%d%% Cash and %d Rebirth Point. Resets Cash, dice and upgrades; keeps worlds and the Index.")
-			:format(cfg.LuckPerRebirth * 100, cfg.CashPerRebirth * 100, RebirthStats.PointsPerRebirth),
+		Tooltip = ("Each rebirth: +%d%% Luck, +%d%% Coins and %d Rebirth Point. Resets Coins, dice and upgrades; keeps worlds and the Index.")
+			:format(cfg.LuckPerRebirth * 100, cfg.CoinsPerRebirth * 100, RebirthStats.PointsPerRebirth),
 	})
 	local statsBtn = UIKit.button(body, {
 		Name = "StatsButton", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromOffset(W / 2 + 102, 284),
@@ -213,10 +213,10 @@ function RebirthPanel.Build(gui)
 
 	local function setValues(n, animate)
 		local function luck(k) return 1 + cfg.LuckPerRebirth * k end
-		local function cash(k) return 1 + cfg.CashPerRebirth * k end
+		local function cash(k) return 1 + cfg.CoinsPerRebirth * k end
 		local pairsList = {
 			{ luckNow, luck, 0, " Luck" }, { luckNext, luck, 1, " Luck" },
-			{ cashNow, cash, 0, " Cash" }, { cashNext, cash, 1, " Cash" },
+			{ cashNow, cash, 0, " Coins" }, { cashNext, cash, 1, " Coins" },
 		}
 		for _, e in ipairs(pairsList) do
 			local label, f, off, suffix = e[1], e[2], e[3], e[4]
@@ -242,7 +242,7 @@ function RebirthPanel.Build(gui)
 		local n = tonumber(p.Rebirths) or 0
 		setValues(n, shownN ~= nil and n > shownN and holder.Visible)
 		local rq = RebirthRules.Next(p)
-		reqLabel.Text = ('<font color="#FFD84A"><b>%s</b></font>  to rebirth. Resets Cash, dice and upgrades.'):format(rq.Text)
+		reqLabel.Text = ('<font color="#FFD84A"><b>%s</b></font>  to rebirth. Resets Coins, dice and upgrades.'):format(rq.Text)
 		barFill.Size = UDim2.fromScale(math.clamp(rq.Have / math.max(rq.Goal, 1), 0, 1), 1)
 		barText.Text = rq.Progress
 		p = table.clone(p)

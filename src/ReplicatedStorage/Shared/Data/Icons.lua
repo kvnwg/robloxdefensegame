@@ -9,7 +9,7 @@ end
 local Icons = {
 	-- currencies / stats
 	Coin = img(137646297325867), -- gold crown coin (Coins, per run)
-	Cash = img(95130729662436), -- green bills (Cash, permanent)
+	Cash = img(95130729662436), -- green bills (unused since Coins became the one currency, D17)
 	Luck = img(96567712927916), -- clover bag
 	Chain = img(113856927759108), -- flame (Luck chain multiplier)
 	ChainHot = img(83515257798338), -- rainbow flame (big chains)

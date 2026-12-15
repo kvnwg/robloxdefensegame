@@ -18,7 +18,7 @@ Ceremony.Clear = {
 		Color3.fromRGB(80, 200, 255), Color3.fromRGB(200, 110, 255), Color3.fromRGB(255, 140, 220),
 	},
 	CardDelay = 1.6,          -- title card slams in after this
-	CashWait = 2.5,           -- wait this long for the server's Cash total before showing the card anyway
+	CashWait = 2.5,           -- wait this long for the server's Coins total before showing the card anyway
 }
 
 Ceremony.PortalUnlock = {

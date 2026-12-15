@@ -1,6 +1,8 @@
--- RunPlayerService: each player's per-run state: Coins, inventory, roll chain.
+-- RunPlayerService: each player's per-run state: inventory, roll chain, run Luck, and the Coins earned in the run.
 -- Reset at the start of every run. Mirrors key numbers as Player attributes and sends the
 -- inventory with Remotes.InventoryUpdate.
+-- Coins (D17) live in the saved wallet (Wallet): kills, wave clears and sells pay into it, the Run Shop spends
+-- from it. In co-op every player earns their own Coins (no shared pile any more).
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -13,30 +15,23 @@ local EnemyService = require(script.Parent.EnemyService)
 local LuckService = require(script.Parent.LuckService)
 local AugmentService = require(script.Parent.AugmentService)
 local Stats = require(script.Parent.Stats) -- quest / achievement progress (ProgressService)
+local Wallet = require(script.Parent.Wallet)
+local Worlds = require(Data:WaitForChild("Worlds"))
 
 local RunState = RS:WaitForChild("RunState")
 local Remotes = RS:WaitForChild("Remotes")
 
 local RunPlayerService = {}
 local states = {} -- [Player] = state
-local coopPile = nil -- co-op runs: one shared Coins pile (D5); every player's Coins mirror it
 
 local function runUpgrade(id)
 	return require(script.Parent.RunUpgradeService):Value(id)
 end
 
-local function setPile(amount)
-	coopPile = amount
-	RunState:SetAttribute("SharedCoins", math.floor(amount))
-	for p, s in pairs(states) do
-		s.Coins = amount
-		p:SetAttribute("Coins", math.floor(amount))
-	end
-end
-
 local function newState(player)
 	return {
-		Coins = LuckService:StartingCoins(player),
+		Earned = 0,             -- Coins earned in this run (all sources)
+		KillCoins = 0,          -- Coins from kills in this run (the world clear bonus is a share of these)
 		Inventory = {},
 		Chain = 1,
 		LuckMult = 1,          -- run-only Luck bonuses (augments, run upgrades)
@@ -58,8 +53,12 @@ end
 
 function RunPlayerService:Sync(player)
 	local s = states[player]
-	if not s then return end
-	player:SetAttribute("Coins", math.floor(s.Coins))
+	Wallet.Sync(player)
+	if not s then
+		-- lobby: Luck from permanent progress only (shown under the HUD Coins and in the Dice Shop)
+		player:SetAttribute("Luck", LuckService:GetLuck(player, 1))
+		return
+	end
 	player:SetAttribute("Luck", LuckService:GetLuck(player, s.LuckMult))
 	player:SetAttribute("LuckChain", s.Chain)
 	player:SetAttribute("RollCost", self:RollCost(player))
@@ -76,47 +75,37 @@ end
 
 function RunPlayerService:Reset(player)
 	states[player] = newState(player)
-	if coopPile then states[player].Coins = coopPile end
 	self:Sync(player)
 	self:SendInventory(player)
 end
 
 function RunPlayerService:ResetAll()
-	coopPile = nil
-	RunState:SetAttribute("SharedCoins", nil)
 	for _, p in ipairs(Players:GetPlayers()) do self:Reset(p) end
-	if RunState:GetAttribute("IsCoop") then
-		local total = 0
-		for _, s in pairs(states) do total += s.Coins end
-		setPile(total)
-	end
 end
 
-function RunPlayerService:AddCoins(player, amount: number)
+-- Coins earned in a run go straight into the saved wallet. Counts toward "Earn N Coins" quests.
+function RunPlayerService:AddCoins(player, amount: number, fromKill: boolean?)
 	local s = states[player]
-	if not s or amount <= 0 then return end
-	if coopPile then
-		setPile(coopPile + amount)
-		for p in pairs(states) do Stats.Add(p, "Coins", amount) end
-		return
-	end
-	Stats.Add(player, "Coins", amount)
-	s.Coins += amount
-	player:SetAttribute("Coins", math.floor(s.Coins))
+	if not s or type(amount) ~= "number" or amount < 1 then return end
+	local added = Wallet.Add(player, amount)
+	if added <= 0 then return end
+	s.Earned += added
+	if fromKill then s.KillCoins += added end
+	Stats.Add(player, "Coins", added)
+end
+
+function RunPlayerService:Coins(player): number
+	return Wallet.Get(player)
 end
 
 function RunPlayerService:SpendCoins(player, amount: number): boolean
-	local s = states[player]
-	if not s or type(amount) ~= "number" or amount ~= amount or amount < 0 then return false end
-	if coopPile then
-		if coopPile < amount then return false end
-		setPile(coopPile - amount)
-		return true
-	end
-	if s.Coins < amount then return false end
-	s.Coins -= amount
-	player:SetAttribute("Coins", math.floor(s.Coins))
-	return true
+	return Wallet.Spend(player, amount)
+end
+
+-- Coins growth with the world: everything that pays or costs Coins in a run scales by this (GameConfig.Coins).
+function RunPlayerService:WorldScale(): number
+	local world = Worlds.List[RunState:GetAttribute("WorldOrder") or 1] or Worlds.List[1]
+	return (GameConfig.Coins.WorldMultiplier or 1) ^ (world.Order - 1)
 end
 
 function RunPlayerService:HasRoom(player): boolean
@@ -161,31 +150,43 @@ local function forEachRunPlayer(fn)
 	end
 end
 
--- Wave cleared bonus for everyone.
+-- Wave cleared bonus for everyone (x the Wave Bonus upgrades).
 function RunPlayerService:WaveCleared(wave: number)
 	local c = GameConfig.Coins
-	local bonus = math.floor(c.WaveClearBonus * c.WaveClearGrowthPerWave ^ (wave - 1))
-	forEachRunPlayer(function(p) if coopPile and p ~= firstRunPlayer() then return end self:AddCoins(p, math.floor(bonus * (1 + runUpgrade("CoinGain")))) end)
+	local bonus = c.WaveClearBonus * c.WaveClearGrowthPerWave ^ (wave - 1) * self:WorldScale()
+	forEachRunPlayer(function(p)
+		local mult = LuckService:CoinMultiplier(p) * LuckService:WaveBonusMult(p) * (1 + runUpgrade("CoinGain"))
+		self:AddCoins(p, math.floor(bonus * mult))
+	end)
 end
 
 function RunPlayerService:Init()
-	-- Kill rewards (each player gets the full reward; co-op shared pile comes in Phase 8).
+	-- Kill rewards: every player in the run gets the full reward, by monster (D17, was Cash per kill in D6):
+	-- CoinReward x KillGrowthPerWave^(wave-1) x WorldMultiplier^(world-1) x the horde share, then per player x their
+	-- Coin multiplier (upgrade tree, rebirths, 2x Coins pass, Coin potion; co-op: preset only), augments and the
+	-- Coin Magnet run upgrade. Bosses pay a bounty (Coins.BossBounty x) with a toast.
 	EnemyService.Died.Event:Connect(function(enemyState, killed, source)
 		if not killed then return end
 		if source and source.Player then Stats.Add(source.Player, "Kills", 1) end
-		if enemyState.Data.IsBoss then forEachRunPlayer(function(p) Stats.Add(p, "BossKills", 1) end) end
+		local boss = enemyState.Data.IsBoss == true
+		if boss then forEachRunPlayer(function(p) Stats.Add(p, "BossKills", 1) end) end
+		local c = GameConfig.Coins
 		local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
-		local reward = enemyState.Data.CoinReward * GameConfig.Coins.KillGrowthPerWave ^ (wave - 1)
+		local reward = (enemyState.Data.CoinReward or 0) * c.KillGrowthPerWave ^ (wave - 1) * self:WorldScale()
 			* require(RS.Shared.Util.WaveMath).RewardMult(enemyState.Data) -- hordes: each mob is worth less
-		reward = math.max(1, math.floor(reward + 0.5))
+			* (boss and (c.BossBounty or 1) or 1)
 		forEachRunPlayer(function(p)
-			if coopPile and p ~= firstRunPlayer() then return end -- shared pile: add the reward once
-			local mult = AugmentService:Mult(p, "CoinMult") * (enemyState.Data.IsBoss and AugmentService:Mult(p, "BossCoinMult") or 1)
-			self:AddCoins(p, math.floor(reward * mult * (1 + runUpgrade("CoinGain"))))
+			local mult = LuckService:CoinMultiplier(p) * AugmentService:Mult(p, "CoinMult")
+				* (boss and AugmentService:Mult(p, "BossCoinMult") or 1) * (1 + runUpgrade("CoinGain"))
+			local amount = math.max(1, math.floor(reward * mult + 0.5))
+			self:AddCoins(p, amount, true)
+			if boss then
+				Remotes.Notify:FireClient(p, ("Boss bounty! +%s Coins"):format(require(RS.Shared.Util.NumberFormat).Short(amount)), "coins")
+			end
 		end)
 		-- Lucky / Prosperous traits: the killer's item earns extra for its owner
 		if source and source.Player and (source.CoinBonus or 1) > 1 then
-			self:AddCoins(source.Player, math.floor(reward * (source.CoinBonus - 1)))
+			self:AddCoins(source.Player, math.floor(reward * LuckService:CoinMultiplier(source.Player) * (source.CoinBonus - 1)), true)
 		end
 	end)
 	-- Augments: Luck bonus applies to the run Luck multiplier

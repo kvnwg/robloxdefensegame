@@ -142,7 +142,7 @@ function RebirthStatsPanel.Build(parent, opts)
 	local reset = UIKit.button(footer, {
 		Name = "Reset", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(150, 46),
 		Text = "Reset", BackgroundColor3 = UI.Yellow, Max = 24, ZIndex = 5,
-		Tooltip = (RebirthStats.ResetCost or 0) > 0 and ("Refund all spent points for %d Cash"):format(RebirthStats.ResetCost)
+		Tooltip = (RebirthStats.ResetCost or 0) > 0 and ("Refund all spent points for %d Coins"):format(RebirthStats.ResetCost)
 			or "Refund all spent Rebirth Points (free)",
 	})
 	local armedUntil = 0

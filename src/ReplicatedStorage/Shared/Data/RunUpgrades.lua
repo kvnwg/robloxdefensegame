@@ -1,12 +1,15 @@
--- RunUpgrades: the RUN SHOP (D12 Coins vs Cash, user request 2026-12-14).
--- Coins are run money: everything here is bought with Coins and lasts for the current run only (kept in solo
--- checkpoints, gone when the run ends). Cash is never spent here; permanent upgrades are the upgrade tree (Cash).
--- Co-op: levels are shared by the whole run and bought from the shared pile at the base shop.
+-- RunUpgrades: the RUN SHOP (D12, user request 2026-12-14; one currency since D17).
+-- Everything here is bought with Coins and lasts for the current run only (kept in solo checkpoints, gone when the
+-- run ends); the upgrade tree is the permanent counterpart. Prices grow with the world
+-- (x GameConfig.Coins.WorldMultiplier^(world-1)), like Coin income.
+-- Co-op: levels are shared by the whole run; whoever buys at the base shop pays from their own Coins.
 --
 -- Fields: Id (kept stable for checkpoints), Name, Group (RunUpgrades.Groups), Icon (Data.Icons key), Description,
 -- Kind ("Pct" = +PerLevel x 100 %, "Count" = +PerLevel; Plural for counts above 1), PerLevel, MaxLevel, BaseCost, CostGrowth (per level).
 -- Instant = true: a one-off action with no levels; its cost grows with the wave (BaseCost x CostGrowth^(wave-1)).
 -- (RollDiscount was removed when rolls became free, 2026-12-13.)
+local GameConfig = require(script.Parent.GameConfig)
+
 local RunUpgrades = {}
 
 RunUpgrades.Groups = {
@@ -44,14 +47,16 @@ RunUpgrades.List = {
 RunUpgrades.ById = {}
 for _, u in ipairs(RunUpgrades.List) do RunUpgrades.ById[u.Id] = u end
 
--- Coin cost to buy `level` of an upgrade (level 1 = first purchase). Instant upgrades cost more each wave.
-function RunUpgrades.CostFor(id, level, wave)
+-- Coin cost to buy `level` of an upgrade (level 1 = first purchase) in world number `worldOrder`.
+-- Instant upgrades cost more each wave.
+function RunUpgrades.CostFor(id, level, wave, worldOrder)
 	local u = RunUpgrades.ById[id]
 	if not u then return math.huge end
+	local worldScale = (GameConfig.Coins.WorldMultiplier or 1) ^ (math.max(1, tonumber(worldOrder) or 1) - 1)
 	if u.Instant then
-		return math.floor(u.BaseCost * u.CostGrowth ^ (math.max(1, tonumber(wave) or 1) - 1))
+		return math.floor(u.BaseCost * u.CostGrowth ^ (math.max(1, tonumber(wave) or 1) - 1) * worldScale)
 	end
-	return math.floor(u.BaseCost * u.CostGrowth ^ (level - 1))
+	return math.floor(u.BaseCost * u.CostGrowth ^ (level - 1) * worldScale)
 end
 
 -- Effect text for a level: "+30% turret damage", "+2 turrets you can place".

@@ -1,13 +1,14 @@
--- Left HUD (reference pass): the big green Cash number bottom-left (top-left above the tiles on touch, clear
--- of the thumbstick) with a Luck / boost line under it, and a column of glossy menu tiles (Shop, Rebirth,
+-- Left HUD (reference pass): the big gold Coins number with a coin icon bottom-left (top-left above the tiles on
+-- touch, clear of the thumbstick) with a Luck / boost line under it, shown outside runs (in a run the roll bar's
+-- Coin chip shows Coins, D17), and a column of glossy menu tiles (Shop, Rebirth,
 -- Index, Dice, Upgrades, Quests, Spin) that open one panel at a time. Daily and Settings panels are built
 -- here too (no tile: the HUD's Claim pill and gear open them).
 -- ProgressMenuController.Open(name) / .Toggle(name) / .IsOpen(name) open panels from other controllers.
 -- Tiles with a Dot show a red "!" badge (player attribute true / above 0, or a function) and bounce when it
--- appears; an idle shine sweeps across the tiles every few seconds. Tunables: Data.UI.Hud.Cash / .Tiles.
+-- appears; an idle shine sweeps across the tiles every few seconds. Tunables: Data.UI.Hud.Coins / .Tiles.
 -- Potions are drunk from the Boosts tile (BoostsPanel).
--- D12 Coins vs Cash: during a run a gold Run Shop tile (RunShopPanel, Coins) takes the Rebirth tile's place
--- (tiles with Show are hidden when it returns false); the first run of a session shows a one-line tip.
+-- D12: during a run a gold Run Shop tile (RunShopPanel) takes the Rebirth tile's place (tiles with Show are hidden
+-- when it returns false); the first run of a session shows a one-line tip about spending Coins.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -23,7 +24,7 @@ local ProgressMenuController = {}
 
 local HUD = UIData.Hud
 local TC = HUD.Tiles
-local CC = HUD.Cash
+local CC = HUD.Coins
 local player = Players.LocalPlayer
 
 local function isTouch()
@@ -64,17 +65,17 @@ local DEFS = {
 			return (tonumber(player:GetAttribute("RebirthPoints")) or 0) > 0 or player:GetAttribute("RebirthReady") == true
 				or ProfileController.Get().RebirthCan == true
 		end, DotAttrs = { "RebirthPoints", "RebirthReady" },
-		Tip = "Rebirth: reset Cash, dice and upgrades for a permanent Luck and Cash bonus" },
+		Tip = "Rebirth: reset Coins, dice and upgrades for a permanent Luck and Coins bonus" },
 	{ Name = "Index", Text = "Index", Module = "IndexPanel", Icon = "Index",
 		Tip = "Item Index: everything you have rolled. Complete sections for Luck boosts" },
 	{ Name = "Dice", Text = "Dice", Module = "DicePanel", Icon = "Dice", Tip = "Dice Shop: buy and equip dice for more Luck" },
 	{ Name = "Upgrades", Text = "Upgrade", Module = "UpgradesPanel", Icon = "Upgrades",
-		Tip = "Upgrade tree: permanent Luck, Cash, damage, health, speed and more" },
+		Tip = "Upgrade tree: permanent Luck, Coins, damage, health, speed and more" },
 	{ Name = "Quests", Text = "Quests", Module = "QuestsPanel", Icon = "Trophy", Dot = "ProgressClaimable",
 		Tip = "Quests, achievements, titles and roll skins" },
 	{ Name = "Spin", Text = "Spin", Module = "SpinPanel", Icon = "Spin", Dot = spinReady, DotAttrs = { "SpinTickets" }, Tip = "Lucky Spin: one free spin every day" },
 	{ Name = "Boosts", Text = "Boosts", Module = "BoostsPanel", Icon = "Boosts", Dot = boostWaiting,
-		Tip = "Boosts: drink Luck, Cash, Speed and Mutation potions" },
+		Tip = "Boosts: drink Luck, Coin, Speed and Mutation potions" },
 	-- no tile: opened by the HUD's Claim pill / gear
 	{ Name = "Daily", Module = "DailyPanel", NoTile = true },
 	{ Name = "Settings", Module = "SettingsPanel", NoTile = true },
@@ -163,34 +164,36 @@ function ProgressMenuController:Start()
 	local gui = UIKit.gui("ProgressUI")
 	local runState = ReplicatedStorage:WaitForChild("RunState")
 
-	---------------------------------------------------------------- Cash block
+	---------------------------------------------------------------- Coins block
 	local cashBlock = UIKit.new("Frame", {
-		Name = "CashBlock", BackgroundTransparency = 1, Size = UDim2.fromOffset(CC.Width, CC.Height + CC.SubHeight * 2),
+		Name = "CoinsBlock", BackgroundTransparency = 1, Size = UDim2.fromOffset(CC.Width, CC.Height + CC.SubHeight),
 	}, gui)
 	local cashScale = UIKit.new("UIScale", { Name = "HudScale" }, cashBlock)
+	local textX = CC.IconSize + CC.IconGap
+	UIKit.icon(cashBlock, "Coin", {
+		Name = "CoinIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(0, CC.Height / 2),
+		Size = UDim2.fromOffset(CC.IconSize, CC.IconSize),
+	})
 	local cashLabel = UIKit.label(cashBlock, {
-		Name = "Cash", Text = "$0", Size = UDim2.fromOffset(CC.Width, CC.Height), TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = CC.Color, Max = CC.TextSize,
+		Name = "Coins", Text = "0", Position = UDim2.fromOffset(textX, 0), Size = UDim2.fromOffset(CC.Width - textX, CC.Height),
+		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = CC.Color, Max = CC.TextSize,
 	})
 	local cs = cashLabel:FindFirstChild("TextStroke")
 	if cs then cs.Color = CC.Stroke; cs.Thickness = CC.StrokeThickness end
 	local cashGrad = UIKit.new("UIGradient", { Rotation = 90 }, cashLabel)
 	local subLabel = UIKit.label(cashBlock, {
-		Name = "Sub", Position = UDim2.fromOffset(2, CC.Height - 4), Size = UDim2.fromOffset(CC.Width, CC.SubHeight),
+		Name = "Sub", Position = UDim2.fromOffset(textX + 2, CC.Height - 6), Size = UDim2.fromOffset(CC.Width - textX, CC.SubHeight),
 		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = CC.SubColor, Max = CC.SubSize,
 	})
-	local coinsLabel = UIKit.label(cashBlock, {
-		Name = "Coins", Position = UDim2.fromOffset(2, CC.Height - 4 + CC.SubHeight), Size = UDim2.fromOffset(CC.Width, CC.SubHeight),
-		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = CC.CoinsColor, Max = CC.SubSize, Visible = false,
-	})
-	UIKit.tooltip(cashLabel, "Cash: yours forever. Every monster you defeat pays some (bigger monsters, later waves and harder worlds pay more), plus boss bounties and world clears. Spend it on Dice and Upgrades.")
+	UIKit.tooltip(cashLabel, "Coins: yours to keep. Every monster you defeat pays some (bigger monsters, later waves and harder worlds pay more), plus wave clears, boss bounties and daily rewards. Spend them on Dice, Upgrades and the Run Shop.")
+	cashGrad.Color = ColorSequence.new(Color3.fromRGB(255, 244, 190), Color3.new(1, 1, 1))
 	cashGrad.Enabled = true
 
 	local function cashText(v)
-		return "$" .. NumberFormat.Short(v)
+		return NumberFormat.Short(v)
 	end
 	local function refreshCash()
-		UIKit.numberTo(cashLabel, ProfileController.Cash(), cashText, { Punch = cashLabel })
+		UIKit.numberTo(cashLabel, ProfileController.Coins(), cashText, { Punch = cashLabel })
 	end
 
 	-- sliding rainbow on the Luck line while a chain or a boost is running (reference: "999x luck")
@@ -212,8 +215,10 @@ function ProgressMenuController:Start()
 			table.insert(parts, "Luck x" .. NumberFormat.Short(luck))
 			if chain > 1 then table.insert(parts, "Chain x" .. NumberFormat.Short(chain)) end
 		else
+			-- lobby: your Luck from dice, upgrades, rebirths and the Index (set by the server), then rebirths
 			local reb = tonumber(ProfileController.Get().Rebirths) or 0
-			table.insert(parts, reb > 0 and ("Rebirths " .. reb) or "Luck x1")
+			table.insert(parts, "Luck x" .. NumberFormat.Short(luck or 1))
+			if reb > 0 then table.insert(parts, "Rebirths " .. reb) end
 		end
 		if boost == 1 then
 			table.insert(parts, boostName .. " active!")
@@ -224,15 +229,6 @@ function ProgressMenuController:Start()
 		local fancy = boost > 0 or (inRun and chain > 1)
 		subRainbow.Enabled = fancy
 		subLabel.TextColor3 = fancy and Color3.new(1, 1, 1) or CC.SubColor
-		-- Coins line: only when the roll bar has no Coin chip of its own
-		local rollUI = player.PlayerGui:FindFirstChild("RollUI")
-		local hasChip = rollUI ~= nil and rollUI:FindFirstChild("Coins", true) ~= nil
-		coinsLabel.Visible = inRun and state ~= "Idle" and not hasChip
-		if coinsLabel.Visible then
-			UIKit.numberTo(coinsLabel, tonumber(player:GetAttribute("Coins")) or 0, function(v)
-				return "Coins " .. NumberFormat.Short(v)
-			end)
-		end
 	end
 
 	---------------------------------------------------------------- tile rail
@@ -257,11 +253,11 @@ function ProgressMenuController:Start()
 		local cols = isTouch() and TC.TouchColumns or TC.Columns
 		rail.Size = UDim2.fromOffset(TC.Size * cols + TC.Gap * (cols - 1), 0)
 		if isTouch() then
-			-- top-left, stacked: Cash, then the tiles (clear of the thumbstick zone)
+			-- top-left, stacked: Coins (outside runs), then the tiles (clear of the thumbstick zone)
 			cashBlock.AnchorPoint = Vector2.new(0, 0)
 			cashBlock.Position = UDim2.fromOffset(10, 2)
 			rail.AnchorPoint = Vector2.new(0, 0)
-			rail.Position = UDim2.fromOffset(8, 2 + (CC.Height + CC.SubHeight) * s + 4)
+			rail.Position = UDim2.fromOffset(8, inRunNow() and 2 or 2 + (CC.Height + CC.SubHeight) * s + 4)
 		else
 			cashBlock.AnchorPoint = Vector2.new(0, 1)
 			cashBlock.Position = UDim2.new(0, 14, 1, -8)
@@ -272,10 +268,13 @@ function ProgressMenuController:Start()
 	local function applyHidden()
 		local hidden = player:GetAttribute("HudHidden") == true
 		rail.Visible = not hidden
-		cashBlock.Visible = not hidden
+		cashBlock.Visible = not hidden and not inRunNow() -- in a run the roll bar's Coin chip shows Coins (D17)
 		if hidden then UIKit.hideTooltip() end
+		if cashBlock.Visible then refreshCash() end
+		layout()
 	end
 	player:GetAttributeChangedSignal("HudHidden"):Connect(applyHidden)
+	for _, a in ipairs({ "State", "Mode" }) do runState:GetAttributeChangedSignal(a):Connect(applyHidden) end
 	task.defer(applyHidden)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
@@ -347,7 +346,7 @@ function ProgressMenuController:Start()
 			if not inRunNow() then tipShown = false return end
 			local okN, Notify = pcall(require, script.Parent.NotifyController)
 			if okN and Notify.Toast then
-				pcall(Notify.Toast, "Coins are for this run: spend them in the RUN SHOP. Cash is kept for Dice and Upgrades.", "coins", { Seconds = 7 })
+				pcall(Notify.Toast, "Spend Coins in the RUN SHOP for power this run. Your Coins are kept for Dice and Upgrades too.", "coins", { Seconds = 7 })
 			end
 			for _, t in ipairs(tiles) do
 				if t.Def.Name == "RunShop" and t.Button.Visible then bounce(t.Button) end
@@ -439,10 +438,10 @@ function ProgressMenuController:Start()
 		end
 	end)
 
-	for _, a in ipairs({ "Cash" }) do
-		player:GetAttributeChangedSignal(a):Connect(refreshCash)
-	end
-	for _, a in ipairs({ "Luck", "LuckChain", "Boost_Luck2x", "Boost_SuperLuck", "Boost_Cash2x", "Boost_Speed2x", "Boost_Mutation2x", "Coins" }) do
+	player:GetAttributeChangedSignal("Coins"):Connect(function()
+		if cashBlock.Visible then refreshCash() end
+	end)
+	for _, a in ipairs({ "Luck", "LuckChain", "Boost_Luck2x", "Boost_SuperLuck", "Boost_Cash2x", "Boost_Speed2x", "Boost_Mutation2x" }) do
 		player:GetAttributeChangedSignal(a):Connect(refreshSub)
 	end
 	for _, a in ipairs({ "State", "Mode" }) do

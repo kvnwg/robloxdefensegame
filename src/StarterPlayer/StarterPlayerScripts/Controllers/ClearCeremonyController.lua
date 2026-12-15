@@ -1,7 +1,7 @@
 -- ClearCeremonyController (Luxury pass 5): world clear ceremony at wave 100.
 -- When RunState State becomes "Cleared": slow motion (HitStopController.SlowMo), the camera orbits the
 -- map centre, fireworks burst over it, letterbox bars slide in and a "WORLD CLEARED" title card shows the world,
--- the Cash earned (Remotes.WorldCleared from ProgressionService) and "<next world> unlocked!".
+-- the Coins earned in the run (Remotes.WorldCleared from ProgressionService) and "<next world> unlocked!".
 -- While it runs the LocalPlayer attribute CeremonyActive = true (GameOverController waits for it).
 -- Tap anywhere to skip. Tunables: Data.Ceremony.Clear.
 local Players = game:GetService("Players")
@@ -152,8 +152,8 @@ local function buildCard(gui, info, cfg)
 		TextColor3 = UIKit.Yellow, TextTransparency = 1, ZIndex = 6,
 	})
 	local cash = UIKit.label(holder, {
-		Name = "Cash", Text = "", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.57), Size = UDim2.fromScale(0.6, 0.065),
-		Max = 40, TextColor3 = UIKit.Green, TextTransparency = 1, ZIndex = 6,
+		Name = "Coins", Text = "", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.57), Size = UDim2.fromScale(0.6, 0.065),
+		Max = 40, TextColor3 = Color3.fromRGB(255, 214, 70), TextTransparency = 1, ZIndex = 6, -- Coins gold
 	})
 	local unlock = UIKit.label(holder, {
 		Name = "Unlock", Text = "", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.655), Size = UDim2.fromScale(0.8, 0.06),
@@ -166,10 +166,10 @@ local function buildCard(gui, info, cfg)
 	end)
 	task.delay(0.9, function()
 		if not holder.Parent then return end
-		local amount = info and tonumber(info.Cash) or 0
+		local amount = info and tonumber(info.Coins or info.Cash) or 0
 		if amount > 0 then
 			tween(cash, 0.25, { TextTransparency = 0 })
-			UIKit.tweenNumber(cash, 0, amount, function(v) return "+" .. NumberFormat.Short(math.floor(v)) .. " Cash" end, 1.2)
+			UIKit.tweenNumber(cash, 0, amount, function(v) return "+" .. NumberFormat.Short(math.floor(v)) .. " Coins" end, 1.2)
 			audio("Coin")
 		end
 	end)
@@ -253,7 +253,7 @@ local function play()
 		end
 	end)
 
-	-- title card, with the Cash total if the server's message arrived (wait a little for it)
+	-- title card, with the Coins total if the server's message arrived (wait a little for it)
 	task.wait(cfg.CardDelay or 1.6)
 	local waited = 0
 	while not skip and (not lastInfo or os.clock() - lastInfoAt > 30) and waited < (cfg.CashWait or 2.5) do

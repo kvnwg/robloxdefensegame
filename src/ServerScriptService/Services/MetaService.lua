@@ -36,15 +36,15 @@ function MetaService:Sync(player)
 	player:SetAttribute("NextSpinAt", (d.LuckySpin.LastSpinAt or 0) + GameConfig.LuckySpin.CooldownSeconds)
 end
 
--- Grants one reward { Kind, Amount, PotionId } and returns its text ("+2 Speed Potions"). Cash is multiplied by
--- cashMult (daily / quest scaling). Kinds: Cash, TraitRerolls, Potion, SpinTicket, FreeRebirth.
+-- Grants one reward { Kind, Amount, PotionId } and returns its text ("+2 Speed Potions"). Coins are multiplied by
+-- coinMult (daily / quest scaling). Kinds: Coins (old data: Cash), TraitRerolls, Potion, SpinTicket, FreeRebirth.
 local function plural(n, word) return ("%d %s%s"):format(n, word, n == 1 and "" or "s") end
-local function grant(player, d, prize, cashMult)
+local function grant(player, d, prize, coinMult)
 	local amount = math.max(0, math.floor(tonumber(prize.Amount) or 0))
-	if prize.Kind == "Cash" then
-		amount = math.floor(amount * (cashMult or 1))
-		ProgressionService:AddCash(player, amount)
-		return "+" .. NumberFormat.Short(amount) .. " Cash"
+	if prize.Kind == "Coins" or prize.Kind == "Cash" then
+		amount = math.floor(amount * (coinMult or 1))
+		ProgressionService:AddCoins(player, amount)
+		return "+" .. NumberFormat.Short(amount) .. " Coins"
 	elseif prize.Kind == "TraitRerolls" then
 		d.TraitRerolls = (d.TraitRerolls or 0) + amount
 		return "+" .. plural(amount, "Trait Reroll")
@@ -60,9 +60,9 @@ local function grant(player, d, prize, cashMult)
 	end
 	return ""
 end
-MetaService.GrantOne = function(_, player, prize, cashMult)
+MetaService.GrantOne = function(_, player, prize, coinMult)
 	local d = DataService:GetData(player)
-	return d and grant(player, d, prize, cashMult) or ""
+	return d and grant(player, d, prize, coinMult) or ""
 end
 
 -- Also used by MonetizationService (Phase 18) for purchased items.

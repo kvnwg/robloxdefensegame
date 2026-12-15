@@ -1,5 +1,5 @@
 -- RunUpgradeService: the RUN SHOP (Data.RunUpgrades, D12): power for this run, bought with Coins. Levels are
--- shared by the whole run (in co-op they are bought from the shared pile at the base shop terminal), kept in
+-- shared by the whole run (in co-op they are bought at the base shop terminal, paid by the buyer), kept in
 -- solo checkpoints (:Serialize/:Restore) and reset when a run starts. Effects are read by other services through
 -- :Level(id) / :Value(id): TurretDamage/TurretFireRate/TurretRange (TurretService), CoreHealth (CombatService),
 -- TurretSlot/WallSlot (LuckService:PlaceLimits), RunLuck/CoinGain (RunPlayerService). Repair is instant.
@@ -39,7 +39,7 @@ function RunUpgradeService:Reset()
 	syncLimits()
 end
 
--- Solo checkpoints keep the levels bought with the Coins they also keep.
+-- Solo checkpoints keep the levels (Coins live in the wallet, D17).
 function RunUpgradeService:Serialize()
 	local out = {}
 	for id, lv in pairs(levels) do
@@ -76,10 +76,10 @@ function RunUpgradeService:Buy(player, id)
 	if st ~= "Intermission" and st ~= "Wave" then return false, "No run in progress" end
 	if not CoopService:CanUseTerminal(player) then return false, "Go to the base shop to buy upgrades" end
 	if u.Instant then
-		local cost = RunUpgrades.CostFor(id, 1, RunState:GetAttribute("Wave"))
+		local cost = RunUpgrades.CostFor(id, 1, RunState:GetAttribute("Wave"), RunState:GetAttribute("WorldOrder"))
 		local PlacementService = require(script.Parent.PlacementService)
 		if id == "Repair" then
-			local owner = (not CoopService:IsCoop()) and player or nil -- co-op: the shared pile fixes everyone's
+			local owner = (not CoopService:IsCoop()) and player or nil -- co-op: one repair fixes everyone's
 			if PlacementService:DamagedCount(owner) == 0 then return false, "Nothing needs repairs" end
 			if not RunPlayerService:SpendCoins(player, cost) then return false, "Not enough Coins" end
 			local n = PlacementService:RepairAll(owner)
@@ -89,7 +89,7 @@ function RunUpgradeService:Buy(player, id)
 	end
 	local lvl = self:Level(id)
 	if lvl >= u.MaxLevel then return false, "Max level" end
-	local cost = RunUpgrades.CostFor(id, lvl + 1)
+	local cost = RunUpgrades.CostFor(id, lvl + 1, nil, RunState:GetAttribute("WorldOrder"))
 	if not RunPlayerService:SpendCoins(player, cost) then return false, "Not enough Coins" end
 	levels[id] = lvl + 1
 	publish()

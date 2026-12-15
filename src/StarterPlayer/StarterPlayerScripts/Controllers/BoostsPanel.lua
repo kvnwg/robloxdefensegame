@@ -1,5 +1,5 @@
 -- BoostsPanel (feel pass 2026-12-14): the Boosts menu, opened by the Boosts tile in the left rail. One row per
--- potion in GameConfig.Potions (Luck, Super Luck, Cash, Speed, Mutation): a big glossy potion icon, its name and
+-- potion in GameConfig.Potions (Luck, Super Luck, Coin, Speed, Mutation): a big glossy potion icon, its name and
 -- effect, how many you own and a USE button; a running boost shows a timer bar in its colour instead of the
 -- duration. Potions come from daily rewards, quests, the Lucky Spin and the shop. Boost timers only run during
 -- a solo run (GameConfig.BoostTimersOnlyInSoloRuns, player attribute BoostsTicking), so drinking one in the

@@ -1,4 +1,4 @@
--- UpgradeTree: the permanent hex upgrade tree bought with Cash (Reference pass).
+-- UpgradeTree: the permanent hex upgrade tree bought with Coins (Reference pass; Coins since D17).
 -- The tree grows from a central "Start" hex. Each branch is one stat; each hex is one tier
 -- ("Luck I", "Luck II", ...) and adds its Value to the branch total.
 -- Profile: data.Upgrades[branchId] = number of hexes owned in that branch (hexes are bought in order).
@@ -12,8 +12,8 @@
 --   Start = 0, 0; neighbours differ by (1,0) (1,-1) (0,-1) (-1,0) (-1,1) (0,1)).
 -- Kinds: "Pct" (+Value*100 %), "Slots", "Coins", "Studs", "Faster" (roll time -Value*100 %).
 -- Effects (solo only; co-op uses the world's CoopPreset, D5):
---   Luck x(1+total), Money: Cash x(1+total), RollSpeed: reveal time x max(MinMultiplier, 1-total),
---   Storage: +slots, StartingCoins: +Coins per run, TurretDamage: turret damage x(1+total),
+--   Luck x(1+total), Money ("Coins"): Coins earned x(1+total), RollSpeed: reveal time x max(MinMultiplier, 1-total),
+--   Storage: +slots, StartingCoins ("Wave Bonus", D17): wave clear Coins x(1+total), TurretDamage: turret damage x(1+total),
 --   CoreHealth: player max health x(1+total) (id kept for saves), SellValue: bag sell Coins x(1+total),
 --   WalkSpeed: +studs/s walk and sprint, Fortune: mutation chance x(1+total).
 local UpgradeTree = {}
@@ -54,8 +54,8 @@ UpgradeTree.List = {
 			{ Q = 6, R = -11, Value = 0.15, Cost = 50e9 },
 			{ Q = 7, R = -12, Value = 0.20, Cost = 500e9 },
 		} },
-	{ Id = "Money", Name = "Money", Icon = "Cash", Kind = "Pct", Stat = "Cash",
-		Description = "More Cash from waves and checkpoints",
+	{ Id = "Money", Name = "Coins", Icon = "Coin", Kind = "Pct", Stat = "Coins earned",
+		Description = "More Coins from everything you defeat and clear",
 		Legacy = { PerLevel = 0.25 },
 		Hexes = {
 			{ Q = 0,  R = -1, Value = 0.25, Cost = 200 },
@@ -67,18 +67,18 @@ UpgradeTree.List = {
 			{ Q = -3, R = -4, Value = 1.00, Cost = 12e6 },
 			{ Q = -3, R = -5, Value = 1.50, Cost = 120e6 },
 		} },
-	{ Id = "StartingCoins", Name = "Start Coins", Icon = "Coin", Kind = "Coins", Stat = "starting Coins",
-		Description = "More Coins at the start of every run", From = { Branch = "Money", Index = 2 },
-		Legacy = { PerLevel = 100 },
+	-- id kept for saves: this was "Start Coins" until Coins became permanent (D17)
+	{ Id = "StartingCoins", Name = "Wave Bonus", Icon = "Coin", Kind = "Pct", Stat = "wave clear Coins",
+		Description = "More Coins for every wave you clear", From = { Branch = "Money", Index = 2 },
 		Hexes = {
-			{ Q = 1, R = -3,  Value = 100, Cost = 100 },
-			{ Q = 1, R = -4,  Value = 100, Cost = 600 },
-			{ Q = 1, R = -5,  Value = 200, Cost = 3000 },
-			{ Q = 1, R = -6,  Value = 200, Cost = 18000 },
-			{ Q = 1, R = -7,  Value = 300, Cost = 110000 },
-			{ Q = 1, R = -8,  Value = 400, Cost = 700000 },
-			{ Q = 1, R = -9,  Value = 500, Cost = 5e6 },
-			{ Q = 1, R = -10, Value = 700, Cost = 40e6 },
+			{ Q = 1, R = -3,  Value = 0.20, Cost = 100 },
+			{ Q = 1, R = -4,  Value = 0.20, Cost = 600 },
+			{ Q = 1, R = -5,  Value = 0.30, Cost = 3000 },
+			{ Q = 1, R = -6,  Value = 0.30, Cost = 18000 },
+			{ Q = 1, R = -7,  Value = 0.40, Cost = 110000 },
+			{ Q = 1, R = -8,  Value = 0.50, Cost = 700000 },
+			{ Q = 1, R = -9,  Value = 0.60, Cost = 5e6 },
+			{ Q = 1, R = -10, Value = 0.80, Cost = 40e6 },
 		} },
 	{ Id = "SellValue", Name = "Sell", Icon = "Sell", Kind = "Pct", Stat = "sell Coins",
 		Description = "More Coins when you sell items", From = { Branch = "Money", Index = 1 },
@@ -187,7 +187,7 @@ function UpgradeTree.Total(branchId, count)
 	return b.Totals[count]
 end
 
--- Cash cost of hex number `level` of a branch (level 1 = first hex).
+-- Coin cost of hex number `level` of a branch (level 1 = first hex).
 function UpgradeTree.CostFor(branchId, level)
 	local b = UpgradeTree.ById[branchId]
 	local h = b and b.Hexes[level]

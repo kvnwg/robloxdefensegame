@@ -1,9 +1,9 @@
--- RunShopPanel (D12 Coins vs Cash, user request 2026-12-14): the RUN SHOP, where Coins are spent.
+-- RunShopPanel (D12, user request 2026-12-14): the RUN SHOP, power for this run bought with Coins.
 -- Opened by the gold Run Shop tile in the left rail (shown only during a run), by tapping the Coin chip on the
 -- roll bar, and in co-op by the BASE SHOP button at the terminal. One section per Data.RunUpgrades group
 -- (Turrets, Defense, Build, Fortune); each row: glossy icon, name, level bar, "now -> next" effect and a BUY
--- button with its Coin price. Everything here lasts for this run only; Cash is never spent here.
--- Server: RunUpgradeRequest(id) -> ok, msg. Levels: RunState RunUpgrade_<Id>. Co-op: shared pile, terminal only.
+-- button with its Coin price (x the world's Coin scale). Everything here lasts for this run only.
+-- Server: RunUpgradeRequest(id) -> ok, msg. Levels: RunState RunUpgrade_<Id>. Co-op: terminal only, buyer pays.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -37,14 +37,13 @@ function RunShopPanel.Build(gui)
 	local frame, header, body = PanelKit.make(gui, "RUN SHOP", "Coin")
 	local function isCoop() return runState:GetAttribute("IsCoop") == true end
 	local function baseText()
-		return isCoop() and "Shared Coins for this run only. Buy at the BASE SHOP. Cash is kept for Dice and Upgrades."
-			or "Spend Coins on power for this run. They're gone when it ends; Cash is kept for Dice and Upgrades."
+		return isCoop() and "Power for this run, shared by the team. Buy at the BASE SHOP with your Coins."
+			or "Power for this run only. Your Coins are kept, so save some for Dice and Upgrades."
 	end
 	header.Text = baseText()
 	PanelKit.list(body)
 
 	local function coins()
-		if isCoop() then return tonumber(runState:GetAttribute("SharedCoins")) or 0 end
 		return tonumber(player:GetAttribute("Coins")) or 0
 	end
 
@@ -147,7 +146,7 @@ function RunShopPanel.Build(gui)
 			local u = r.U
 			local level = u.Instant and 0 or (tonumber(runState:GetAttribute("RunUpgrade_" .. id)) or 0)
 			local maxed = not u.Instant and level >= u.MaxLevel
-			local cost = RunUpgrades.CostFor(id, level + 1, wave)
+			local cost = RunUpgrades.CostFor(id, level + 1, wave, runState:GetAttribute("WorldOrder"))
 			if u.Instant then
 				r.Level.Text = ""
 				r.Effect.Text = u.Description
@@ -202,13 +201,12 @@ function RunShopPanel.Affordable()
 	local player = Players.LocalPlayer
 	local runState = ReplicatedStorage:FindFirstChild("RunState")
 	if not runState then return false end
-	local coop = runState:GetAttribute("IsCoop") == true
-	local c = coop and (tonumber(runState:GetAttribute("SharedCoins")) or 0) or (tonumber(player:GetAttribute("Coins")) or 0)
+	local c = tonumber(player:GetAttribute("Coins")) or 0
 	local wave = tonumber(runState:GetAttribute("Wave")) or 1
 	for _, u in ipairs(RunUpgrades.List) do
 		if not u.Instant then
 			local level = tonumber(runState:GetAttribute("RunUpgrade_" .. u.Id)) or 0
-			if level < u.MaxLevel and c >= RunUpgrades.CostFor(u.Id, level + 1, wave) then return true end
+			if level < u.MaxLevel and c >= RunUpgrades.CostFor(u.Id, level + 1, wave, runState:GetAttribute("WorldOrder")) then return true end
 		end
 	end
 	return false

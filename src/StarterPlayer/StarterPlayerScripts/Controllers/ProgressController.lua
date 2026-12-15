@@ -50,13 +50,13 @@ function ProgressController.Request(action, arg)
 	return ok, msg
 end
 
--- "+300 Cash  +1 Trait Reroll" for a reward list (Cash x cashMult, like the server).
-function ProgressController.RewardText(rewards, cashMult, sep)
+-- "+600 Coins  +1 Trait Reroll" for a reward list (Coins x coinMult, like the server).
+function ProgressController.RewardText(rewards, coinMult, sep)
 	local parts = {}
 	for _, r in ipairs(rewards or {}) do
 		local n = math.floor(tonumber(r.Amount) or 0)
-		if r.Kind == "Cash" then
-			table.insert(parts, "+" .. NumberFormat.Short(math.floor(n * (cashMult or 1))) .. " Cash")
+		if r.Kind == "Coins" or r.Kind == "Cash" then
+			table.insert(parts, "+" .. NumberFormat.Short(math.floor(n * (coinMult or 1))) .. " Coins")
 		elseif r.Kind == "TraitRerolls" then
 			table.insert(parts, "+" .. n .. (n == 1 and " Reroll" or " Rerolls"))
 		elseif r.Kind == "Potion" then
@@ -78,7 +78,7 @@ function ProgressController.RewardIcon(r)
 		local p = GameConfig.Potions and GameConfig.Potions[r.PotionId]
 		return p and p.Icon or "Potion"
 	end
-	return (r.Kind == "Cash" and "Cash") or (r.Kind == "TraitRerolls" and "Reroll") or (r.Kind == "SpinTicket" and "SpinTicket")
+	return ((r.Kind == "Coins" or r.Kind == "Cash") and "Coin") or (r.Kind == "TraitRerolls" and "Reroll") or (r.Kind == "SpinTicket" and "SpinTicket")
 		or (r.Kind == "FreeRebirth" and "FreeRebirth") or "Gift"
 end
 
@@ -89,7 +89,7 @@ function ProgressController.RewardName(r)
 		local p = GameConfig.Potions and GameConfig.Potions[r.PotionId]
 		return p and p.Name or "Potion"
 	end
-	return ({ Cash = "Cash", TraitRerolls = "Trait Rerolls", SpinTicket = "Lucky Spins", FreeRebirth = "Free Rebirth" })[r.Kind] or "Reward"
+	return ({ Coins = "Coins", Cash = "Coins", TraitRerolls = "Trait Rerolls", SpinTicket = "Lucky Spins", FreeRebirth = "Free Rebirth" })[r.Kind] or "Reward"
 end
 
 local RAINBOW = ColorSequence.new({

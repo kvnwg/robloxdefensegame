@@ -42,7 +42,6 @@ return {
 	},
 
 	Run = {
-		StartingCoins = 300,
 		WavesPerBoss = 10,
 		WavesToClear = 100,
 		CheckpointEvery = 25, -- solo only
@@ -55,21 +54,6 @@ return {
 		AutoWaveDefault = false,
 		StuckSeconds = 90,
 		AutoStartOutsideStudio = false, -- until the lobby exists (Phase 8), live servers start a run on first join
-	},
-
-	-- Cash payout = floor(PerWave * waves * WorldMultiplier ^ (world - 1)), for waves since the last payout.
-	-- Cash comes from kills, by monster (user request 2026-12-14): Enemies.<e>.CashReward, else CoinReward x PerCoin,
-	-- x KillGrowthPerWave^(wave-1) x WorldMultiplier^(world-1) x the player's Cash multiplier (ProgressionService).
-	-- PerWave pays at checkpoints and the end of a run for the waves since the last payout (0 = off: kills only).
-	-- D12 Coins vs Cash: Cash is account money (kept forever, spent on Dice and the upgrade tree). Bosses pay
-	-- BossBounty x their kill Cash; clearing a world pays ClearBonusFrac x the Cash the run's kills paid.
-	Cash = {
-		PerCoin = 0.4,
-		BossBounty = 3,
-		ClearBonusFrac = 0.5,
-		KillGrowthPerWave = 1.03,
-		PerWave = 0,
-		WorldMultiplier = 4,
 	},
 
 	-- Player movement (big maps). Sprint: hold Shift / gamepad L3 / on-screen button.
@@ -90,13 +74,22 @@ return {
 		FullWarnSeconds = 10, -- how often "Bag full: your weakest items are sold automatically" is shown (RollService:AutoSellOverflow)
 	},
 
-	-- Coins (D12): run money, from every kill, wave clears and selling; spent in the RUN SHOP (Data.RunUpgrades)
-	-- on power for this run; gone when the run ends (solo checkpoints keep them).
-	-- Kill reward = enemy CoinReward x KillGrowth^(wave-1); wave clear bonus likewise.
+	-- Coins (D17, user request 2026-12-15: one currency instead of Coins + Cash): kept in the profile between runs
+	-- (ServerScriptService.Services.Wallet; a new profile starts with ProfileTemplate.Coins). Earned from every kill
+	-- (each player in the run gets the full reward), wave clears, boss bounties, world clears, selling items, daily
+	-- rewards, quests and the Lucky Spin; spent on Dice, the upgrade tree and the RUN SHOP. Only a rebirth resets them.
+	-- Kill reward = enemy CoinReward x KillGrowthPerWave^(wave-1) x WorldMultiplier^(world-1) x horde share
+	--   x the player's Coin multiplier (LuckService:CoinMultiplier) x augments x Coin Magnet; bosses x BossBounty.
+	-- Wave clear = WaveClearBonus x WaveClearGrowthPerWave^(wave-1) x WorldMultiplier^(world-1) x Coin multiplier
+	--   x Wave Bonus (LuckService:WaveBonusMult). Clearing a world pays ClearBonusFrac x the run's kill Coins.
+	-- Run Shop prices grow with the world by the same WorldMultiplier (Data.RunUpgrades.CostFor).
 	Coins = {
 		KillGrowthPerWave = 1.04,
 		WaveClearBonus = 30,
 		WaveClearGrowthPerWave = 1.045,
+		WorldMultiplier = 4,
+		BossBounty = 3,
+		ClearBonusFrac = 0.5,
 	},
 
 	-- Reveal size by effective odds (N / Luck).
@@ -115,33 +108,33 @@ return {
 		Steps = { { Wave = 50 }, { World = 1 }, { World = 2 }, { World = 4 }, { World = 8 } },
 		RequiredWorldCleared = 8,
 		LuckPerRebirth = 0.5,
-		CashPerRebirth = 0.5,
+		CoinsPerRebirth = 0.5, -- +50% Coins earned per rebirth
 	},
 
 	LuckySpin = {
 		CooldownSeconds = 24 * 60 * 60,
-		-- Prize wheel slices (in wheel order). Kind: Cash | Potion (PotionId) | TraitRerolls. Weight = pick weight.
+		-- Prize wheel slices (in wheel order). Kind: Coins | Potion (PotionId) | TraitRerolls. Weight = pick weight.
 		-- Spin tickets (data.SpinTickets, from daily rewards) give an extra spin while the free one is cooling down.
 		Prizes = {
-			{ Kind = "Cash", Amount = 250, Weight = 28, Label = "250 Cash" },
+			{ Kind = "Coins", Amount = 500, Weight = 28, Label = "500 Coins" },
 			{ Kind = "TraitRerolls", Amount = 2, Weight = 22, Label = "2 Trait Rerolls" },
 			{ Kind = "Potion", PotionId = "Luck2x", Amount = 1, Weight = 20, Label = "Luck Potion" },
 			{ Kind = "Potion", PotionId = "Speed2x", Amount = 1, Weight = 12, Label = "Speed Potion" },
-			{ Kind = "Potion", PotionId = "Cash2x", Amount = 1, Weight = 10, Label = "Cash Potion" },
+			{ Kind = "Potion", PotionId = "Cash2x", Amount = 1, Weight = 10, Label = "Coin Potion" },
 			{ Kind = "TraitRerolls", Amount = 5, Weight = 6, Label = "5 Trait Rerolls" },
 			{ Kind = "Potion", PotionId = "SuperLuck", Amount = 1, Weight = 4, Label = "Super Luck Potion" },
-			{ Kind = "Cash", Amount = 10000, Weight = 2, Label = "10K Cash" },
+			{ Kind = "Coins", Amount = 20000, Weight = 2, Label = "20K Coins" },
 		},
 	},
 
 	-- Potions (boosts, feel pass 2026-12-14): drunk from the Boosts menu (MetaRequest "UsePotion"); each adds its
 	-- Seconds to data.Boosts[id]. Effects multiply while the timer runs (solo only, D5): LuckMult (Luck),
-	-- CashMult (Cash earned), RevealMult (seconds per roll: 0.5 = rolls twice as fast), MutationMult (mutation chance).
+	-- CoinMult (Coins earned; the Coin Potion keeps the id Cash2x for saves), RevealMult (seconds per roll: 0.5 = rolls twice as fast), MutationMult (mutation chance).
 	-- Order = menu order; Icon = Data.Icons key; Color = accent in the Boosts menu and the boost tray.
 	Potions = {
 		Luck2x = { Name = "Luck Potion", Short = "2x Luck", LuckMult = 2, Seconds = 15 * 60, Order = 1, Icon = "PotionLuck", Color = Color3.fromRGB(88, 220, 92) },
 		SuperLuck = { Name = "Super Luck Potion", Short = "3x Luck", LuckMult = 3, Seconds = 10 * 60, Order = 2, Icon = "PotionSuperLuck", Color = Color3.fromRGB(255, 120, 220) },
-		Cash2x = { Name = "Cash Potion", Short = "2x Cash", CashMult = 2, Seconds = 15 * 60, Order = 3, Icon = "PotionCash", Color = Color3.fromRGB(255, 200, 60) },
+		Cash2x = { Name = "Coin Potion", Short = "2x Coins", CoinMult = 2, Seconds = 15 * 60, Order = 3, Icon = "PotionCash", Color = Color3.fromRGB(255, 200, 60) },
 		Speed2x = { Name = "Speed Potion", Short = "2x Roll Speed", RevealMult = 0.5, Seconds = 15 * 60, Order = 4, Icon = "PotionSpeed", Color = Color3.fromRGB(80, 180, 255) },
 		Mutation2x = { Name = "Mutation Potion", Short = "2x Mutations", MutationMult = 2, Seconds = 15 * 60, Order = 5, Icon = "PotionMutation", Color = Color3.fromRGB(190, 120, 255) },
 	},
@@ -156,7 +149,7 @@ return {
 	EnemyHealthMult = 10, -- every enemy's health x this (user request 2026-12-13: "mobs 10 times stronger")
 	EnemyDamageMult = 3, -- every enemy's damage (to players and to placed things) x this (user request 2026-12-14: "triple")
 	-- Hordes (user request 2026-12-14: "20x the amount of mobs, make them 5x weaker"): every wave spawns CountMult times
-	-- the normal number of mobs in the same time, each with HealthMult / DamageMult and RewardMult Coins and Cash.
+	-- the normal number of mobs in the same time, each with HealthMult / DamageMult and RewardMult Coins.
 	-- Bosses are unchanged. At most MaxAlive enemies at once (spawning waits); Spread = random start offset (studs).
 	Horde = { CountMult = 20, HealthMult = 0.2, DamageMult = 0.2, RewardMult = 0.2, MaxAlive = 300, GroupSize = 4, Spread = 7,
 		-- attack slots: at most this many enemies can hurt one player at a time (the rest of the crowd jostles around);

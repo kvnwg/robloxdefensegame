@@ -97,15 +97,15 @@ Like the Roblox game Anime Dice: after every roll, show the item name, tier, mut
 Players can choose to skip animations below a threshold they set. Auto Roll rolls automatically whenever the player has enough Coins.
 
 ## Currencies
-(Superseded by D12 below: Coins buy the RUN SHOP, Cash comes from kills, boss bounties and world clears.)
+(Superseded by D17 below: there is one currency, Coins, kept forever; Cash is gone.)
 - Coins: earned during a run from kills and waves. Spent on rolls. Reset at the end of every run.
 - Cash: earned at checkpoints and at the end of each run, based on waves survived and the world number. Permanent. Spent on dice and the upgrade tree.
 - Unwanted items can be sold for Coins during a run.
 
-## Dice (permanent, bought with Cash in a Dice Shop)
+## Dice (permanent, bought with Coins in a Dice Shop since D17)
 The player equips their best die. Each die has a name, a rarity color, a Luck multiplier and a Cash price. About 25 dice, starting with Wooden (1x Luck, free), then Stone (2x), Iron (5x), Gold (12x), and climbing until the top dice reach around 1Qi Luck, so the highest rarity tiers are possible but extremely rare. Prices rise steeply. All dice go in a data module.
 
-## Upgrade tree (permanent, bought with Cash)
+## Upgrade tree (permanent, bought with Coins since D17)
 Nodes, each with levels that get more expensive:
 - Luck: +20% Luck per level
 - Money: +25% Cash earned per level
@@ -249,15 +249,15 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
 ### D5. Co-op
 - Every player starts with a preset Luck (and other preset values) set by the world in the world data module. **All personal boosts are ignored in co-op**: dice, upgrade tree, rebirth, Index boosts and potions.
-- **Shared Coins:** all Coins earned in co-op go into one shared pile at the central base. Players must physically walk to the base terminal to spend it: on rolls (each player has their own roller) and on run upgrades (e.g. run Luck, Core health; listed in a `RunUpgrades` data module). In solo, players roll from anywhere.
+- **Coins in co-op** (since D17): there is no shared pile any more. Every player has their own Coins (kept after the run) and earns the full kill and wave Coins. Run Shop levels are still shared by the run; the player who buys one pays for it at the base terminal. In solo, the Run Shop opens anywhere.
 - **Co-op base shop (the base terminal):** a small chunky wooden hut / market stall with a counter and a "BASE SHOP" sign, near the map centre (`Map.CoopShopSpot`, ~46 studs out, counter facing the centre). It exists **only in multiplayer runs (2+ players)**; solo runs never spawn it. Model: `ServerStorage.CoopShops.<style>` (style from the world's `Map.CoopShopStyle`, one variant per world, styled to fit it), with a `Terminal` attachment on the counter. `RunManager` spawns it at run start when the run has 2+ players. The shop's buttons (rolls from the shared pile, run upgrades) are wired up in Phase 8.
-- Co-op runs have no checkpoints. If a co-op run ends early (someone leaves, server shuts down), players keep the Cash and Index entries they earned so far; the run itself is lost.
+- Co-op runs have no checkpoints. If a co-op run ends early (someone leaves, server shuts down), players keep the Coins and Index entries they earned so far; the run itself is lost.
 
 ### D6. Other defaults
 - Item Index Luck rewards are an extra multiplier in Total Luck (solo only).
 - Rebirth keeps unlocked worlds and the Item Index.
-- Solo checkpoints save the run state (wave, Coins, items, placed structures, augments). This is the only exception to "per run always starts empty".
-- **Cash comes from kills** (user decision 2026-12-14, "cash should be paid out depending on the monster"): every enemy killed gives every player in the run Cash = (`CashReward` or `CoinReward` × `GameConfig.Cash.PerCoin`) × `KillGrowthPerWave`^(wave−1) × `WorldMultiplier`^(world−1) × `WaveMath.RewardMult` × the player's Cash multiplier (`ProgressionService:KillCashBase/GiveCash`, fractional accumulator, profile snapshot pushed once a second). `Cash.PerWave` is 0, so checkpoint / end-of-run payouts add nothing; the world-clear card shows the run's kill Cash.
+- Solo checkpoints save the run state (wave, items, placed structures, augments, Run Shop levels). This is the only exception to "per run always starts empty". Since D17 they don't save Coins (Coins live in the profile).
+- **(Superseded by D17: kills pay Coins, by the same idea.)** **Cash comes from kills** (user decision 2026-12-14, "cash should be paid out depending on the monster"): every enemy killed gave every player in the run Cash = (`CashReward` or `CoinReward` × `GameConfig.Cash.PerCoin`) × `KillGrowthPerWave`^(wave−1) × `WorldMultiplier`^(world−1) × `WaveMath.RewardMult` × the player's Cash multiplier (`ProgressionService:KillCashBase/GiveCash`, fractional accumulator, profile snapshot pushed once a second). `Cash.PerWave` is 0, so checkpoint / end-of-run payouts add nothing; the world-clear card shows the run's kill Cash.
 - Roll cost in Coins lives in a data module and scales with the wave number.
 - Difficulty scaling applies to enemy health only (factor 0.75 in a data module).
 - Weather shelter: being inside a fortress room or under a world's shade parts. A single wall does not count.
@@ -304,7 +304,9 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Ways between rooms:** rooms that touch get a way through (`PlacementService` refreshPassages, `GameConfig.Placement.Passages`): side-by-side rooms on the same floor get a doorway through both shared walls (lined up with a front door when one faces the other); a room stacked on a room gets a hatch through the roof and floor and a ladder (invisible TrussPart to climb, wooden rails and rungs). The original wall/roof/floor part is hidden (`PassT`/`PassC`) and rebuilt with gaps in the room's `Passages` folder; it comes back when the neighbour goes.
 
 ### D12. Coins vs Cash (user request 2026-12-14, review `docs/design-review/coins-cash/`)
-**Rule: does it last after the run? Cash. Only this run? Coins.**
+**Superseded by D17 (one currency).** The RUN SHOP groups, where it opens and the tile badge below still hold; the Coins/Cash split does not.
+
+**Old rule: does it last after the run? Cash. Only this run? Coins.**
 - **Coins (gold) = run money.**
   - Earned from every kill, wave clears and selling items (manual and auto-sell).
   - Spent in the **RUN SHOP** (`Data.RunUpgrades`, `RunUpgradeService`, client `RunShopPanel`).
@@ -372,6 +374,26 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   - **Framing:** each model is fitted by its outline as the camera sees it (`Fit`, `DepthMargin`).
   - **Reuse:** one model per item and mutation is built and cloned (`KeepModels`). Unchanged cards are kept when the bag updates, so Auto Roll only adds the new card.
   - **Tuning:** `Data.UI.Bag`.
+
+### D17. One currency: Coins (user decision 2026-12-15, review `docs/design-review/coins-merge/`)
+- "upgrades should be coins. not cash. theres not reliable source of cash", then "i dont even understand what coins and cash are used for that are different", and the user picked "Dice move to Coins too".
+- **Coins are the only money.** They live in the profile (`d.Coins`, `TotalCoinsEarned`) and are kept after every run. Only Rebirth resets them. A new profile starts with 300; runs no longer hand out starting Coins.
+- **One place for the balance:** `Services.Wallet` (`Get`, `Add`, `Spend`, `Set`, `Sync`, `Migrate`) mirrors it to the player attribute `Coins`. `Migrate` moves an old save's `Cash` (and `TotalCashEarned`) into Coins once, on load.
+- **Spent on:** Dice (Dice Shop and lobby pedestals), the Upgrade tree, the Run Shop, and rolls if `RollCost` is ever above 0.
+- **Earned from:**
+
+  | Source | Amount |
+  |---|---|
+  | Every kill (every player in the run gets it) | `CoinReward` × `Coins.KillGrowthPerWave` (1.04)^(wave−1) × `Coins.WorldMultiplier` (4)^(world−1) × horde `RewardMult` × the Coin multiplier |
+  | Boss kill | the same × `Coins.BossBounty` (3), "Boss bounty!" toast |
+  | Wave clear | `Coins.WaveClearBonus` (30) × 1.045^(wave−1) × world scale × Coin multiplier × Wave Bonus |
+  | World clear | `Coins.ClearBonusFrac` (0.5) × the run's kill Coins |
+  | Selling items, daily rewards, quests, Lucky Spin | as before, paid in Coins |
+
+- **Coin multiplier** (`LuckService:CoinMultiplier`): upgrade branch "Coins" (save id `Money`) × rebirths (`Rebirth.CoinsPerRebirth` 0.5 each) × Rebirth Stat "Coins" (save id `Cash`) × the 2x Coins pass (id `DoubleCash`) × Coin Potion (id `Cash2x`, field `CoinMult`), plus augments and the Run Shop's Coin Magnet. **Wave Bonus** (`LuckService:WaveBonusMult`): the upgrade branch and Rebirth Stat that used to give starting Coins (save id `StartingCoins`) now raise wave-clear Coins by a percentage.
+- **Run Shop prices** × `Coins.WorldMultiplier`^(world−1) (`RunUpgrades.CostFor(id, level, wave, worldOrder)`), so Coins from later worlds don't make the Run Shop trivial.
+- **HUD:** the bottom-left block is a gold coin and a gold number, shown outside runs only, with your lobby Luck and rebirths under it. In a run the roll bar's Coin chip is the only Coins number. Every menu shows coin icons and "Coins" (no "$").
+- **Checkpoints** no longer save or restore Coins, so CONTINUE can't be repeated for free Coins.
 
 ## Map rules (all worlds)
 
@@ -672,6 +694,7 @@ StarterGui                      — UI
     - Star: Everlight, Nova (crystal pillar with a caged star).
     - Lighthouse: Lighthouse Beacon (striped tower).
   - **Lamp light:** a soft pool, `LightRadius × GameConfig.Lantern.LightRangeFrac` clamped to `LightMin`–`LightMax`, at `LightBrightness`. The gameplay radius is the build ring; the old 60-stud lights flooded daylight grass.
+- **Coins merge (D17):** `Services.Wallet` holds the only currency; `ProgressionService` lost every Cash payout (CashFor, GiveCash, PayOut, BeforeRelease hook) and pays the world-clear bonus in Coins; `RunPlayerService` adds kill / wave Coins through the Wallet (no `SharedCoins` pile, no per-run Coins); `GameConfig.Coins` replaced `GameConfig.Cash` and `Run.StartingCoins`; client `ProfileController.Coins()`, the HUD `CoinsBlock` (`Data.UI.Hud.Coins`), and Coin icons in every menu. `RunPlayerService:Sync` also runs in the lobby (lobby Luck under the Coins).
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight, SpawnEnemy "id [count] [spawnName]"), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
 - Outside Studio a run auto-starts on first join (`GameConfig.Run.AutoStartOutsideStudio`) until the lobby exists.
@@ -811,7 +834,7 @@ The model showed the Core died on the first boss (wave 10) in every world, enemy
 Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core over the bridges); Haunted Forest ghosts walk past walls without damaging them; darkness: no shots without a lantern, full 30-stud range with one; monetization test grants (slots 50, reveal 0.6 s, Auto Roll toggle rolls, banked revive used once per run, revive offer + purchase); rebirth (refused before a clear, resets Cash/dice/upgrades, Luck x1.5 in the next run, refused again until the next clear).
 
 ### Known issues / left for the user to decide
-- **Checkpoint Continue can be repeated** after every game over with the same saved Coins and bag (the design allows continuing; consider using the checkpoint up, or restoring fewer Coins).
+- **Checkpoint Continue can be repeated** after every game over with the same saved bag (the design allows continuing). Since D17 it no longer restores Coins, so it can't be used to farm them.
 - **Range checks trust the character position** (weapon range, base shop range, pads, placement anywhere within the buildable radius). A teleport exploiter can bypass them; Roblox's Server Authority mode (Workspace.AuthorityMode = Server) would fix this but needs the user to turn it on and a movement rework.
 - **Divine+ items (N ≥ 1e15)** remain practically unobtainable without rebirths stacking Luck; intended as long-term chase items.
 - Placed items that stream in may replay the place sound/dust on clients; enemies reaching the Core show a death puff.
@@ -824,7 +847,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 - **Save the place** in Studio (File > Save to File) regularly. The map and UI are not in the `src/` backup.
 - **Real saving:** publish the place and turn on Game Settings > Security > Enable Studio Access to API Services. Until then DataService uses in-memory saves.
 - **Lighting technology:** select Lighting in the Explorer and set **Technology = Future** in Properties (scripts can't set it). The Quality-pass lighting is tuned for it.
-- **Monetization ids:** create the game passes (2x Cash, Quick Roll, +20 Slots) and developer products (Luck Potion, 3 Luck Potions, 5 / 20 Trait Rerolls, Revive) on the Creator Dashboard; there is no Auto Roll pass or product any more (Auto Roll is free). Do this after publishing and put their ids in `ReplicatedStorage.Shared.Data.Monetization` (all are 0 now; the shop shows TEST buttons in Studio and "Coming soon" live until then).
+- **Monetization ids:** create the game passes (2x Coins, Quick Roll, +20 Slots) and developer products (Luck Potion, 3 Luck Potions, 5 / 20 Trait Rerolls, Revive) on the Creator Dashboard; there is no Auto Roll pass or product any more (Auto Roll is free). Do this after publishing and put their ids in `ReplicatedStorage.Shared.Data.Monetization` (all are 0 now; the shop shows TEST buttons in Studio and "Coming soon" live until then).
 - **Teleporting to run servers** only works in a published game (Studio playtests start the run in place). Test co-op teleports in a live server with friends after publishing.
 - **Badges:** create these 13 badges on the Creator Dashboard after publishing and put their ids in `ReplicatedStorage.Shared.Data.Badges` (all 0 now = skipped; already-earned ones are awarded on the player's next join): Welcome ("Welcome, Defender": first join), FirstBlood (defeat 100 enemies), Slayer (defeat 10,000 enemies), Roller ("High Roller": roll 1,000 times), EpicPull (roll an Epic item), MythicPull (roll a Mythic item), CosmicPull (roll a Cosmic item), Survivor (reach wave 50), FirstClear ("World Breaker": clear world 1), AllClear ("Realm Conqueror": clear all 8 worlds), Reborn (first rebirth), Collector (complete 50% of the Item Index), Loyal ("Loyal Defender": 7-day login streak).
 - **Character Controller Library (recommended by Roblox for movement):** after saving, select it in Avatar Settings > Movement. Until then walking/sprint speed uses Humanoid.WalkSpeed with values from `GameConfig.Player`.
@@ -874,18 +897,18 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 5. Let enemies kill you: a "Respawning in 5" countdown shows, you respawn at the base and still have your equipped weapons.
 
 ### Phase 6: Permanent progression
-1. Press Play. The Cash readout shows 0 (in-memory saves start fresh each playtest until the place is published).
-2. Start a solo run, DEBUG > **+5 waves** until wave 25 starts, then **Kill all**: "+N Cash (checkpoint)" and "Checkpoint saved at wave 25" appear.
-3. Open **DICE**: buy Stone (150 Cash) → it equips, Luck in the roll bar goes to x2. Open **UPGRADES**: buy Lucky Charm → Luck goes up 20%.
+1. Press Play. The gold Coins readout bottom-left shows 300 (in-memory saves start fresh each playtest until the place is published).
+2. Start a solo run, DEBUG > **+5 waves** until wave 25 starts, then **Kill all**: "Checkpoint saved at wave 25" appears.
+3. Open **DICE**: buy Stone (100 Coins) → it equips and the line under the Coins reads "Luck x2". Open **UPGRADES**: buy Luck I → Luck goes up 20%.
 4. Open **INDEX**: rolled items show with their counts, unrolled ones are "???"; the Rewards tab shows section progress.
-5. DEBUG > **Kill me** for game over: Cash for the waves since the checkpoint is paid. The game-over screen shows **CONTINUE FROM WAVE 25**: it restores wave 25 with your Coins, bag, placed turrets/structures and weapons.
+5. DEBUG > **Kill me** for game over. The game-over screen shows **CONTINUE FROM WAVE 25**: it restores wave 25 with your bag, placed turrets/structures and Run Shop levels; your Coins are whatever you have now (they are not rolled back).
 6. Clearing wave 100 (DEBUG > +5 waves repeatedly, then Kill all at wave 100) shows WORLD CLEARED and unlocks world 2 (worlds 2–8 are built in Phases 9–15).
 
 ### Phase 7: Augments, mutations, traits, Trait Rerolls, Lucky Spin
 1. Start a solo run, DEBUG > **Next boss**, then **Kill all** (repeat until the wave ends) to clear wave 10: the run pauses and 3 augment cards appear with a countdown. Pick one; it shows in the AUGMENTS strip under START WAVE. Not picking in time picks one at random.
 2. Try a few: Fortune's Favor raises Luck in the roll bar; Wave Gift shows FREE (1) on ROLL at each wave start; Clearance Sale lowers the roll cost; Second Wind gets you back up once when you would be defeated ("SECOND WIND!" banner).
 3. Mutated items (Golden/Rainbow/Shadow/Void) show particles and tinted models when placed, and their stats are multiplied. Each item card shows its trait.
-4. DEBUG > **Rerolls+potion+Cash** gives 3 Trait Rerolls, 1 Luck Potion and 5K Cash for testing. **SPIN** (left menu): spin the wheel once; the prize is added (Cash, Trait Rerolls or Luck Potions). The button then shows the time until the next spin.
+4. DEBUG > **Rerolls+potion+Coins** gives 3 Trait Rerolls, 1 Luck Potion and 5K Coins for testing. **SPIN** (left menu): spin the wheel once; the prize is added (Coins, Trait Rerolls or potions). The button then shows the time until the next spin.
 5. With a Luck Potion, tap the potion button: "2x Luck" timer starts and Luck doubles.
 6. With Trait Rerolls, open the bag and tap 🎲 Trait on an item: it gets a new trait.
 
@@ -947,14 +970,14 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 
 ### Phase 18: Monetization and shop UI
 1. Press Play, open **SHOP** (left menu): Passes and Items tabs. In Studio every item shows **TEST** (ids are placeholders) and grants it for free.
-2. TEST **+20 Slots** → bag max goes up by 20; **Quick Roll** → reveals are twice as fast; **2x Cash** → Cash payouts double (solo). There is no Auto Roll pass or product (Auto Roll is free, see Phase 3 step 7).
+2. TEST **+20 Slots** → bag max goes up by 20; **Quick Roll** → reveals are twice as fast; **2x Coins** → Coins from kills and waves double (solo). There is no Auto Roll pass or product (Auto Roll is free, see Phase 3 step 7).
 3. TEST **Luck Potion** / **Trait Rerolls** → counts go up (potion button, bag reroll button).
 4. TEST **Revive**, start a run, DEBUG > **Kill me**: you are revived at once ("REVIVED" banner). Kill me again: game over. Without a banked revive, a "You were defeated!" card with a countdown and a REVIVE button shows for 12 s before game over.
 
 ### Phase 19: Rebirth
 1. Open **REBIRTH** with a fresh profile: "Reach wave 50 to rebirth" and a "Wave 0/50" bar (steps since D14).
-2. DEBUG > **Unlock worlds** (also marks all worlds cleared and gives 100K Cash). Buy a die and an upgrade, then REBIRTH (tap twice): Cash goes to 0, dice and upgrades reset, worlds stay unlocked.
-3. Start a run: Luck shows x1.5 (x2 after two rebirths). Cash payouts are x1.5 too.
+2. DEBUG > **Unlock worlds** (also marks all worlds cleared and gives 100K Coins). Buy a die and an upgrade, then REBIRTH (tap twice): Coins go to 0, dice and upgrades reset, worlds stay unlocked.
+3. Start a run: Luck shows x1.5 (x2 after two rebirths). Coins from kills are x1.5 too.
 
 ### Phase 20: QA fixes
 1. DEBUG > **Unlock worlds**, REBIRTH: works while a D14 step is met. Past the 5th rebirth, REBIRTH again needs a new world 8 clear.
@@ -979,7 +1002,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 
 ### Quality pass 5–7: UI, VFX, audio (Grasslands)
 1. Press Play: themed UI (navy/purple panels with outlines, icons on every button). Hover a menu tile (or long-press on a phone): a tooltip. Panels pop open and closed.
-2. The left rail: Cash on top, icon tiles for Dice, Upgrades, Index, Spin, Shop, Rebirth and Settings. Settings has Music and SFX volume sliders (saved) and the Skip reveal option.
+2. The left rail: Coins at the bottom left, icon tiles for Dice, Upgrades, Index, Spin, Shop, Rebirth and Settings. Settings has Music and SFX volume sliders (saved) and the Skip reveal option.
 3. In a run: the top card shows the world, wave (red BOSS tag on boss waves), your health bar and enemies left; the roll bar shows Coins, Luck and the CHAIN badge.
 4. Turret shots travel with trails (arrows, cannonballs arcing with smoke, rockets with fire, lightning bolts), sparks on hit, splash rings on explosions; enemies die in a colored poof with coins flying to the camera.
 5. Wave start: a big WAVE banner slams in. DEBUG > **Next boss**: the screen darkens, a boss name card slides in, the camera shakes, a shockwave at the boss.
@@ -988,7 +1011,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 8. Test > Device > a phone: everything fits without overlapping the jump button.
 
 ### Luxury pass 5: Progress you can feel
-1. Press Play: in the lobby the DAILY calendar opens by itself after ~4 s (the DAILY tile has a red dot). Day 1 glows gold; CLAIM DAY 1 gives the reward (toast, Cash goes up); the button then counts down to the next UTC day.
+1. Press Play: in the lobby the DAILY calendar opens by itself after ~4 s (the DAILY tile has a red dot). Day 1 glows gold; CLAIM DAY 1 gives the reward (toast); the button then counts down to the next UTC day.
 2. QUESTS tile > DAILY: 3 quests with progress bars. Start a run and kill enemies / roll / place turrets: the bars fill (pushed about once a second), a "Quest complete" toast shows, CLAIM gives the reward. Placing a picked-up turret again doesn't count.
 3. ACHIEVE tab: lifetime goals with progress; finished ones are first with CLAIM and a gold toast "Achievement unlocked". Badges with id 0 are skipped (see Needs the user).
 4. TITLES tab: unlocked titles (e.g. Rookie from First Blood) can be equipped; your name + title float over your head (Shimmer / Rainbow titles move). REMOVE clears it. SKINS tab: equip an unlocked roll skin (e.g. Ember after 1,000 kills); rolls then show an aura + motes around the build-up orb and extra particles in the skin colors (tier colors stay).
@@ -1007,14 +1030,14 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 9. Settings: Camera shake, Wave camera and Hit-stop toggles (saved), Photo mode button.
 
 ### Reference pass (rolling, HUD, menus, weapons removed, turret effects)
-1. Press Play: big green Cash bottom-left, glossy tiles on the left, coloured pills top-centre (Dice, Index, Shop), Claim pill + gear top-right, a featured offer with spinning rays on the right that changes every 4 s. No weapons or hotbar anywhere.
+1. Press Play: big gold Coins bottom-left, glossy tiles on the left, coloured pills top-centre (Dice, Index, Shop), Claim pill + gear top-right, a featured offer with spinning rays on the right that changes every 4 s. No weapons or hotbar anywhere.
 2. Claim: Daily Rewards with a red header, Day 1–6 tiles and a tall Day 7; today's tile glows gold; "Reward Ready!" claims it (check stamps in). Gear: Settings with ON/OFF pills and yellow sliders.
 3. Start a run, DEBUG > +1K coins, roll: each result pops in a small slot top-centre (3D item on a tier-coloured gem, tilted "1 in N", name). Luck multipliers pop as big "X2"/"X3" badges with a scatter, then line up left of the slot and fly into the next item. DEBUG > Luck x1M: rare pulls add rays and sparkles; 1 in 1M+ for you zooms to the centre with the build-up. FOCUS hides the HUD and shows the roll big in the centre.
 4. Bottom bar: BAG (count), ROLL hexagon (cost / FREE), AUTO on/off, BUILD (count of placeable items), ODDS, FOCUS; Coins and Luck chips above it.
 5. Place turrets of several tiers (DEBUG > Luck x1M): Epic has a spinning ring, Legendary a gold column and orbiting orbs, Mythic flames and runes, Divine a light pillar, Cosmic a galaxy disc, Infinite rainbow glitch. Placing flashes a ring; gates flare at wave start. Settings > Performance trims the effects.
 6. UPGRADE tile: full-screen hex map; drag/pinch; tap a grey hex for its tooltip, tap again to buy (turns blue, next hexes reveal from "?"). Health needs Damage I first.
 7. INDEX tile: 4-wide grid of slowly swaying 3D items with rarity borders and "1 in N"; mutation tabs left, filters right; tap a tile for its card.
-8. REBIRTH tile: "1x ➜ 1.5x Luck/Cash", worlds bar. DEBUG > Unlock worlds, tap Rebirth twice: "Rebirth successful!"; the ⬆ button shows 1 point; Rebirth Stats rows with yellow "+" and Reset.
+8. REBIRTH tile: "1x ➜ 1.5x Luck/Coins", worlds bar. DEBUG > Unlock worlds, tap Rebirth twice: "Rebirth successful!"; the ⬆ button shows 1 point; Rebirth Stats rows with yellow "+" and Reset.
 
 ### No Core (enemies hunt players)
 1. Press Play, start a solo Grasslands run. There is no Core in the plaza; the wave card's bar shows your health (e.g. "100 / 100").
@@ -1160,12 +1183,12 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 4. No tree stands on a walkway, and none hides a portal door from the plaza.
 
 ### Feel pass: daily rewards, boosts, menu motion, HUD look
-1. Press Play. After ~4 s the Daily Rewards calendar opens with a red checkered header. Day 1 has 2 Luck Potions, Day 2 Trait Rerolls, Day 3 Cash Potions, Day 4 Speed Potions, Day 5 Lucky Spins, Day 6 Mutation Potions, and Day 7 a FREE REBIRTH with Super Luck potions and rerolls. No day gives only Cash.
+1. Press Play. After ~4 s the Daily Rewards calendar opens with a red checkered header. Day 1 has 2 Luck Potions, Day 2 Trait Rerolls, Day 3 Coin Potions, Day 4 Speed Potions, Day 5 Lucky Spins, Day 6 Mutation Potions, and Day 7 a FREE REBIRTH with Super Luck potions and rerolls. No day gives only Cash.
 2. Behind the open calendar the world is blurred and the camera has leaned in a little. The top pills and the PLAY button are gone, and the side tiles stay. Close it: the blur fades and everything comes back.
 3. Tap Day 1 (or "Reward Ready!"): a green check stamps in and a "+2 Luck Potions" toast shows. The Boosts tile gets a red dot.
 4. Boosts tile: 5 potion rows. USE on Luck Potion: the row lights green with a timer bar that reads "(paused)" in the lobby. The HUD bottom-right shows the potion timer with a pause mark.
-5. PLAY SOLO: in the run the timer counts down and Luck shows x2. The Luck line under Cash slides through rainbow colours.
-6. DEBUG > **Daily day 7**, then claim Day 7: "Rebirths 1" shows under Cash and nothing is reset (Cash, dice and upgrades stay).
+5. PLAY SOLO: in the run the timer counts down and Luck shows x2. Coins are hidden in a run; the roll bar's Luck chip shows the boost.
+6. DEBUG > **Daily day 7**, then claim Day 7: "Rebirths 1" shows under the Coins and nothing is reset (Coins, dice and upgrades stay).
 7. Open any rail tile: the window pops up from small and low, slightly overshoots and settles; switching tiles swaps the menu at once. In a run the roll bar slides down while a menu is open, and the roll result slot never sits on top of a menu.
 8. The rail tiles are saturated colours (the Shop tile is a slowly turning rainbow), red badges pulse, and the Dice/Index/Shop pills at the top are gold, blue and green.
 
@@ -1186,12 +1209,12 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 4. Place a wall: a shorter, lighter version.
 5. After the lock the turret's tier effects (rings, pillars, particles) appear and it fires normally.
 
-### Turret hotbar, swaps, traps, full bag, Cash per kill, hordes, rifts, room passages (2026-12-14)
+### Turret hotbar, swaps, traps, full bag, Coins per kill, hordes, rifts, room passages (2026-12-14)
 1. Press Play, PLAY SOLO, DEBUG > **Luck x1M** and let a few turrets roll. Press **EQUIP BEST**: up to 3 turret cards appear above the roll bar (tier name in its colours, a 3D model, DPS). Drag a card onto the ground: it places there. Drag another onto a placed turret: a gold outline shows "Swap with ..."; let go and they swap (the old one goes back to the bag). On PC, 1–3 start normal build mode for that card.
 2. Every placed turret has a tag with its tier and DPS; walls have a smaller tag with their tier and what they are.
 3. (Traps were removed on 2026-12-14: the bag has only Turrets and Structures tabs.)
 4. Fill the bag (30/30): rolling continues; a toast says the weakest items are sold automatically and Coins go up.
-5. Kill enemies: Cash (bottom-left) goes up a little with each kill, more for tougher enemies and later waves; nothing is paid at the wave end.
+5. Kill enemies: Coins (roll bar chip) go up with each kill, more for tougher enemies and later waves, plus a wave-clear bonus.
 6. Waves come fast (5 s breaks) with crowds of weak enemies (about 20x as many). They appear at glowing rifts about halfway between the map edge and the centre, never at the edge gates, and the rift bursts as each group comes out.
 7. Place two Timber Shacks side by side: a doorway is cut through both shared walls. Stack a shack on another: a square hatch in the floor above and a wooden ladder inside the lower room; climb it. Pick up the upper room: the roof closes again.
 
@@ -1215,20 +1238,22 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 2. Tap each: the card shows twice the old fire rate (Gatling 10/s, Sniper 0.6/s) and 1.5x the old damage per shot; the tag DPS is 3x what it was.
 3. The Gatling visibly sprays about 10 shots a second at a crowd; waves still spawn the full horde (20x).
 
-### Coins vs Cash: the Run Shop (D12)
-1. Press Play, PLAY SOLO. A gold **Run Shop** tile sits at the top of the left rail, where Rebirth was. After a few seconds a toast says Coins are for this run and Cash is kept for Dice and Upgrades.
-2. Tap the Run Shop tile, or the Coin chip on the roll bar. The RUN SHOP opens with your Coins in a pill in the header, then four sections:
+### One currency: Coins and the Run Shop (D12, D17)
+1. Press Play. Bottom-left a gold coin and "300", with "Luck x1" under the number. Buy the Stone die in the Dice Shop (100 Coins): the number drops to 200 and the line reads "Luck x2".
+2. PLAY SOLO. The bottom-left Coins hide; the roll bar's Coin chip shows the same number. A gold **Run Shop** tile sits at the top of the left rail, where Rebirth was. After a few seconds a toast says to spend Coins in the RUN SHOP and that they are kept for Dice and Upgrades too.
+3. Tap the Run Shop tile, or the Coin chip. The RUN SHOP opens with your Coins in a pill in the header, then four sections:
    - Turrets: Hot Ammo, Rapid Fire, Long Barrels.
    - Defense: Vitality, Field Repair.
    - Build: Extra Turret, Extra Wall.
    - Fortune: Fortune Boost, Coin Magnet.
 
-   Each row shows its level and bar, "+10% turret damage   next +20%" and a coin price. With the 300 starting Coins, Vitality, Long Barrels or Coin Magnet is affordable at once (green).
-3. Buy Vitality: the wave card shows 120 / 120 health. Buy Extra Turret (DEBUG > +1K coins a few times): EQUIP BEST reads "Turrets 0/4" and the hotbar gets a 4th slot. Field Repair with nothing damaged says "Nothing needs repairs" and costs nothing; after enemies hit a wall it fixes it.
-4. Kill enemies: Coins and Cash both go up, Cash more slowly. DEBUG > Next boss, kill it: a "Boss bounty! +$N Cash" toast and a big Cash jump.
-5. While you can afford something, the Run Shop tile has a red badge. At game over or back in the lobby, the tile goes away and Rebirth returns.
-6. Hover the Cash number and the Coin chip: their tooltips say where each comes from and what it buys.
-7. With a checkpoint (wave 25), CONTINUE restores your Coins and your Run Shop levels.
+   Each row shows its level and bar, "+10% turret damage   next +20%" and a coin price. Prices are 4x higher in world 2, 16x in world 3 and so on.
+4. START WAVE 1 and let turrets kill: the chip counts up with each kill, then jumps with the wave-clear bonus. DEBUG > Next boss, kill it: a "Boss bounty! +N Coins" toast and a big jump.
+5. Buy Vitality: the wave card shows 120 / 120 health. Field Repair with nothing damaged says "Nothing needs repairs" and costs nothing.
+6. While you can afford something, the Run Shop tile has a red badge. At game over or back in the lobby the tile goes away, Rebirth returns and the bottom-left Coins show your new total (nothing was taken away at the end of the run).
+7. Open Dice, Upgrades, Rebirth, Shop, Spin, Daily and Quests: every price and prize is in Coins with a coin icon; no "$" or "Cash" anywhere. Rebirth reads "1x Coins > 1.5x Coins" and "Resets Coins, dice and upgrades".
+8. With a checkpoint (wave 25), CONTINUE restores the wave, bag, placed things and Run Shop levels; your Coins stay as they are now.
+9. Co-op (2 players): each player has their own Coins and both get the full kill Coins; a Run Shop level bought at the BASE SHOP is paid by the buyer and helps both.
 
 ### Waves wait for you: START WAVE and AUTO WAVE (D13)
 1. Press Play, PLAY SOLO. Under the wave card a green **START WAVE 1** button breathes, with an **AUTO WAVE** check box beside it. Nothing starts by itself.

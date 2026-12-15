@@ -1,4 +1,4 @@
--- Dice Shop panel: buy and equip dice with Cash (server decides via Remotes.ShopRequest).
+-- Dice Shop panel: buy and equip dice with Coins (server decides via Remotes.ShopRequest).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -22,8 +22,8 @@ function DicePanel.Build(gui)
 		local p = ProfileController.Get()
 		local owned = p.OwnedDice and p.OwnedDice[d.Id] or d.Price == 0
 		if busy then return end
-		if not owned and ProfileController.Cash() < d.Price then
-			PanelKit.flash(header, "Not enough Cash", false, refresh)
+		if not owned and ProfileController.Coins() < d.Price then
+			PanelKit.flash(header, "Not enough Coins", false, refresh)
 			return
 		end
 		busy = true
@@ -47,7 +47,7 @@ function DicePanel.Build(gui)
 		})
 		PanelKit.text(row, 0.03, 0.08, 0.42, 0.5, d.Name, tier, 24).Position = UDim2.new(0.03, 46, 0.08, 0)
 		PanelKit.text(row, 0.03, 0.56, 0.42, 0.34, "x" .. NumberFormat.Short(d.Luck) .. " Luck", UIKit.Green, 16).Position = UDim2.new(0.03, 46, 0.56, 0)
-		UIKit.icon(row, "Cash", {
+		UIKit.icon(row, "Coin", {
 			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.46, 0, 0.5, 0), Size = UDim2.fromOffset(26, 26), ZIndex = 3,
 			Visible = d.Price ~= 0,
 		})
@@ -66,7 +66,7 @@ function DicePanel.Build(gui)
 
 	refresh = function()
 		local p = ProfileController.Get()
-		local cash = ProfileController.Cash()
+		local cash = ProfileController.Coins()
 		local equipped = p.EquippedDie or "Wooden"
 		local die = Dice.ById[equipped]
 		header.TextColor3 = UIKit.White
@@ -81,7 +81,7 @@ function DicePanel.Build(gui)
 			elseif owned then
 				PanelKit.setButton(btn, "EQUIP", UIKit.T.Color.Blue, "Equip")
 			elseif cash >= d.Price then
-				PanelKit.setButton(btn, "BUY", UIKit.Green, "Cash")
+				PanelKit.setButton(btn, "BUY", UIKit.Green, "Coin")
 			else
 				PanelKit.setButton(btn, "BUY", UIKit.Grey, "Lock")
 			end
@@ -91,7 +91,7 @@ function DicePanel.Build(gui)
 	ProfileController.Changed:Connect(function()
 		if frame.Visible then refresh() end
 	end)
-	Players.LocalPlayer:GetAttributeChangedSignal("Cash"):Connect(function()
+	Players.LocalPlayer:GetAttributeChangedSignal("Coins"):Connect(function()
 		if frame.Visible then refresh() end
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("Luck"):Connect(function()

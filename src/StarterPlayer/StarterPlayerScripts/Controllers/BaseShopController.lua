@@ -1,5 +1,5 @@
 -- BaseShopController: the co-op base shop. A BASE SHOP billboard over the Terminal, a BASE SHOP button above the
--- roll bar when in range (opens the RUN SHOP menu, RunShopPanel, paid from the shared pile) and a hint when away.
+-- roll bar when in range (opens the RUN SHOP menu, RunShopPanel, paid from the buyer's Coins) and a hint when away.
 -- Solo players open the same RUN SHOP from the left rail's Run Shop tile or the Coin chip (D12).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,7 +28,7 @@ function BaseShopController:Start()
 	local shopBtn = UIKit.button(gui, {
 		AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(180, 42),
 		Text = "BASE SHOP", BackgroundColor3 = UIKit.Yellow, Visible = false, Max = 20, Icon = "Coin",
-		Tooltip = "Run Shop: spend the shared Coins on power for this run",
+		Tooltip = "Run Shop: spend Coins on power for the whole team this run",
 	})
 	local hint = UIKit.label(gui, {
 		AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(240, 28),

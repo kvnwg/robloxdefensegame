@@ -75,7 +75,7 @@ function LuckService:PlaceLimits(player)
 	return L.BaseTurrets + L.TurretsPerRebirth * rebirths + extraT, L.BaseStructures + math.floor(rebirths / L.StructureRebirthStep) + extraS
 end
 
--- Product of one boost field (GameConfig.Potions: LuckMult, CashMult, RevealMult, MutationMult) over the
+-- Product of one boost field (GameConfig.Potions: LuckMult, CoinMult, RevealMult, MutationMult) over the
 -- player's active potions. Solo only: co-op ignores personal boosts (D5).
 function LuckService:BoostMult(player, field: string): number
 	if isCoop() then return 1 end
@@ -124,21 +124,23 @@ function LuckService:InventorySlots(player): number
 	return slots + pass
 end
 
-function LuckService:StartingCoins(player): number
-	return GameConfig.Run.StartingCoins + upgradeValue(player, "StartingCoins")
-		+ math.floor(self:RebirthStat(player, "StartingCoins"))
+-- Wave Bonus (D17; was Starting Coins): extra Coins for every wave cleared, from the upgrade tree branch and the
+-- Rebirth Stat (both keep the id "StartingCoins" for saves). Solo only.
+function LuckService:WaveBonusMult(player): number
+	return (1 + upgradeValue(player, "StartingCoins")) * (1 + self:RebirthStat(player, "StartingCoins"))
 end
 
--- Cash earned multiplier: Money upgrade x rebirths x 2x Cash pass (solo); co-op uses the preset Money level only.
-function LuckService:CashMultiplier(player): number
+-- Coins earned multiplier (D17; was the Cash multiplier): Coins upgrade branch ("Money") x rebirths x Rebirth Stat
+-- (id "Cash") x 2x Coins pass (id DoubleCash) x Coin potion (solo); co-op uses the preset Money level only.
+function LuckService:CoinMultiplier(player): number
 	local mult = 1 + upgradeValue(player, "Money")
 	if isCoop() then return mult end
 	local data = DataService:GetData(player)
 	if not data then return mult end
-	mult *= 1 + GameConfig.Rebirth.CashPerRebirth * (data.Rebirths or 0)
-	mult *= 1 + self:RebirthStat(player, "Cash") -- Rebirth Stats
-	if data.OwnedPasses and data.OwnedPasses.DoubleCash then mult *= 2 end -- Phase 18
-	mult *= self:BoostMult(player, "CashMult") -- Cash potion
+	mult *= 1 + GameConfig.Rebirth.CoinsPerRebirth * (data.Rebirths or 0)
+	mult *= 1 + self:RebirthStat(player, "Cash") -- Rebirth Stats "Coins"
+	if data.OwnedPasses and data.OwnedPasses.DoubleCash then mult *= 2 end -- 2x Coins pass
+	mult *= self:BoostMult(player, "CoinMult") -- Coin potion
 	return mult
 end
 

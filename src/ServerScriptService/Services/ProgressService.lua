@@ -82,11 +82,11 @@ local function statValue(player, d, stat)
 	return pr.Lifetime[stat] or 0
 end
 
--- Grants a reward list. cashMult scales Cash. Returns a short text ("+300 Cash, +1 Trait Reroll").
-local function grantRewards(player, d, rewards, cashMult)
+-- Grants a reward list. coinMult scales Coins. Returns a short text ("+600 Coins, +1 Trait Reroll").
+local function grantRewards(player, d, rewards, coinMult)
 	local parts = {}
 	for _, r in ipairs(rewards or {}) do
-		local text = MetaService:GrantOne(player, r, cashMult) -- Cash, TraitRerolls, Potion, SpinTicket, FreeRebirth
+		local text = MetaService:GrantOne(player, r, coinMult) -- Coins, TraitRerolls, Potion, SpinTicket, FreeRebirth
 		if text ~= "" then table.insert(parts, text) end
 	end
 	MetaService:Sync(player)
@@ -112,8 +112,8 @@ local function dailyState(d)
 	return can, streak, ((streak - 1) % n) + 1, (streak - 1) // n
 end
 
-local function dailyCashMult(d, week)
-	return worldScale(d, DailyRewards.CashWorldScale) * (1 + math.min(DailyRewards.MaxWeekBonus or 0, (DailyRewards.WeekBonus or 0) * week))
+local function dailyCoinMult(d, week)
+	return worldScale(d, DailyRewards.CoinWorldScale) * (1 + math.min(DailyRewards.MaxWeekBonus or 0, (DailyRewards.WeekBonus or 0) * week))
 end
 
 ---------------------------------------------------------------- daily quests
@@ -369,10 +369,10 @@ function ProgressService:Snapshot(player)
 		Daily = {
 			CanClaim = can, Streak = streak, CycleDay = cycleDay, Week = week, BestStreak = pr.Daily.BestStreak,
 			Missed = can and streak == 1 and (pr.Daily.Streak or 0) > 1,
-			CashMult = dailyCashMult(d, can and week or ((math.max(1, pr.Daily.Streak) - 1) // #DailyRewards.Days)),
+			CoinMult = dailyCoinMult(d, can and week or ((math.max(1, pr.Daily.Streak) - 1) // #DailyRewards.Days)),
 		},
 		Quests = quests,
-		QuestCashMult = worldScale(d, Quests.CashWorldScale),
+		QuestCoinMult = worldScale(d, Quests.CoinWorldScale),
 		ResetIn = (t + 1) * 86400 - os.time(),
 		Achievements = ach,
 		Titles = pr.Titles, Title = pr.Title, Skins = pr.Skins, Skin = pr.Skin,
@@ -451,7 +451,7 @@ function ProgressService:Request(player, action, arg)
 		pr.Daily.BestStreak = math.max(pr.Daily.BestStreak or 0, streak)
 		pr.Daily.LastClaimDay = today()
 		pr.Daily.Claims = (pr.Daily.Claims or 0) + 1
-		local text = grantRewards(player, d, day and day.Rewards, dailyCashMult(d, week))
+		local text = grantRewards(player, d, day and day.Rewards, dailyCoinMult(d, week))
 		checkAchievements(player, d)
 		DataService:SaveNow(player)
 		return true, ("Day %d reward: %s"):format(cycleDay, text)
@@ -462,14 +462,14 @@ function ProgressService:Request(player, action, arg)
 		if e.Claimed then return false, "Already claimed" end
 		if e.Progress < q.Goal then return false, "Not finished yet" end
 		e.Claimed = true
-		return true, "Quest reward: " .. grantRewards(player, d, q.Reward, worldScale(d, Quests.CashWorldScale))
+		return true, "Quest reward: " .. grantRewards(player, d, q.Reward, worldScale(d, Quests.CoinWorldScale))
 	elseif action == "ClaimAchievement" then
 		local a = type(arg) == "string" and Quests.AchievementById[arg]
 		if not a then return false, "Unknown achievement" end
 		if pr.Achievements[a.Id] == "Claimed" then return false, "Already claimed" end
 		if pr.Achievements[a.Id] ~= "Done" then return false, "Not finished yet" end
 		pr.Achievements[a.Id] = "Claimed"
-		return true, a.Name .. ": " .. grantRewards(player, d, a.Reward, worldScale(d, Quests.CashWorldScale))
+		return true, a.Name .. ": " .. grantRewards(player, d, a.Reward, worldScale(d, Quests.CoinWorldScale))
 	elseif action == "EquipTitle" then
 		if arg == "" then
 			pr.Title = ""

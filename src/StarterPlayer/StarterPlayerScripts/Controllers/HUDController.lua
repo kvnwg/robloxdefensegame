@@ -658,7 +658,7 @@ function HUDController:Start()
 		UIKit.tooltip(f, tip)
 		return f, l, icon
 	end
-	-- one timer per potion boost (feel pass: Luck, Super Luck, Cash, Speed, Mutation) + the Luck chain.
+	-- one timer per potion boost (feel pass: Luck, Super Luck, Coin, Speed, Mutation) + the Luck chain.
 	-- Boost_<id> is the seconds left; the server only counts down during a solo run (BoostsTicking), so a
 	-- paused boost shows dimmed with a pause tag.
 	local potionIds = {}

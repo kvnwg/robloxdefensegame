@@ -90,7 +90,6 @@ UI.Toasts = {
 		info = { Color = Color3.fromRGB(150, 170, 255), Icon = "Star" },
 		success = { Color = Color3.fromRGB(120, 230, 110), Icon = "Star" },
 		error = { Color = Color3.fromRGB(238, 78, 92), Icon = "Warning" },
-		cash = { Color = Color3.fromRGB(120, 230, 110), Icon = "Cash" },
 		coins = { Color = Color3.fromRGB(255, 204, 64), Icon = "Coin" },
 		index = { Color = Color3.fromRGB(110, 200, 255), Icon = "Index" },
 		checkpoint = { Color = Color3.fromRGB(110, 230, 200), Icon = "Trophy" },
@@ -102,7 +101,7 @@ UI.Toasts = {
 	},
 	-- Server Notify texts -> kind (Lua patterns, first match wins; otherwise the Notify kind is used)
 	Patterns = {
-		{ "^%+.-Cash", "cash" },
+		{ "^%+.-Coins", "coins" },
 		{ "^Checkpoint saved", "checkpoint" },
 		{ "^Sold ", "coins" },
 		{ "^Index complete", "index" },
@@ -151,10 +150,10 @@ UI.Tips = {
 	"Solo runs save a checkpoint every 25 waves. Continue later from the lobby.",
 	"Clear wave 100 to unlock the next world. There are 8 worlds to conquer.",
 	"Each world has its own weather. Shelter in fortress rooms when storms hit.",
-	"Better dice multiply your Luck permanently. Buy them with Cash in the Dice Shop.",
+	"Better dice multiply your Luck permanently. Buy them with Coins in the Dice Shop.",
 	"Mutations multiply stats: Golden x2, Rainbow x3, Shadow x5, Void x10.",
-	"Coins are for this run: spend them in the Run Shop on turret power, health and extra turrets.",
-	"Cash is yours forever: every monster pays some and bosses pay a bounty. Spend it on Dice and Upgrades.",
+	"Coins are yours to keep: every monster pays some, bosses pay a bounty. Spend them on Dice, Upgrades and the Run Shop.",
+	"The Run Shop gives power for one run. Dice and Upgrades last forever. Spend your Coins wisely.",
 	"Auto Roll is free: tap AUTO by the roll bar to pause or resume it.",
 }
 
@@ -228,11 +227,12 @@ UI.Index = {
 -- hudScale 1 (UIKit.hudScale scales them down on phones).
 local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 UI.Hud = {
-	-- bottom-left Cash block (moves to the top-left above the left tiles on touch, clear of the thumbstick)
-	Cash = {
-		TextSize = 44, Color = Color3.fromHex("58CC6A"), Stroke = Color3.fromHex("0E1016"), StrokeThickness = 1.5,
+	-- bottom-left Coins block (D17; was Cash): big gold Coins with a coin icon and a Luck line, outside runs only (in a
+	-- run the roll bar's Coin chip shows them). Moves to the top-left above the left tiles on touch.
+	Coins = {
+		TextSize = 44, Color = rgb(255, 214, 70), Stroke = Color3.fromHex("1A1206"), StrokeThickness = 2,
+		IconSize = 46, IconGap = 6,
 		SubSize = 15, SubColor = Color3.fromHex("B4ADA2"), Width = 260, Height = 52, SubHeight = 20,
-		CoinsColor = rgb(255, 214, 70), -- run Coins line (only when the roll bar shows no Coin chip)
 	},
 	-- left column of glossy tiles
 	Tiles = {
@@ -302,7 +302,7 @@ UI.Hud = {
 		-- rotation through Data.Monetization (Kind = Pass | Product); owned passes are skipped
 		Items = {
 			{ Kind = "Product", Key = "LuckPotion", Icon = "Potion", Label = "2x Luck" },
-			{ Kind = "Pass", Key = "DoubleCash", Icon = "Cash", Label = "2x Cash" },
+			{ Kind = "Pass", Key = "DoubleCash", Icon = "Coin", Label = "2x Coins" },
 			{ Kind = "Pass", Key = "QuickRoll", Icon = "FireRate", Label = "Quick Roll" },
 			{ Kind = "Pass", Key = "ExtraSlots", Icon = "Bag", Label = "+20 Slots" },
 			{ Kind = "Product", Key = "TraitRerolls5", Icon = "Reroll", Label = "Rerolls" },

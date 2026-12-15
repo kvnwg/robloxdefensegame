@@ -1,5 +1,5 @@
 -- CoopService: co-op helpers (D5). In co-op runs (RunState.IsCoop) players must be at the base
--- shop terminal (Map.CoopShop > Terminal attachment) to roll from the shared Coins pile and to
+-- shop terminal (Map.CoopShop > Terminal attachment) to roll and to
 -- buy run upgrades. Solo players can do both from anywhere.
 local RS = game:GetService("ReplicatedStorage")
 local GameConfig = require(RS:WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("GameConfig"))

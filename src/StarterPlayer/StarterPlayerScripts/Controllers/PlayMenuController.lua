@@ -511,7 +511,7 @@ function PlayMenuController:Start()
 		PanelKit.tabStyle(tabCoop, tab == "Coop")
 		fitGrid()
 		header.Text = party and "Everyone in the party plays the same world together"
-			or (tab == "Solo" and "Pick a world and play on your own" or "Join a party or create one: shared Coins, the same start for everyone")
+			or (tab == "Solo" and "Pick a world and play on your own" or "Join a party or create one: the same start for everyone, Coins for each")
 
 		-- world cards
 		local cl = cleared()
@@ -617,7 +617,7 @@ function PlayMenuController:Start()
 
 		-- coop section
 		for n, b in pairs(createSizeBtns) do b.BackgroundColor3 = n == createSize and C.Gold or C.Raised end
-		createNote.Text = w and ("World %d: %s. Shared Coins, same start for everyone."):format(w.Order, w.Name) or ""
+		createNote.Text = w and ("World %d: %s. Same start for everyone."):format(w.Order, w.Name) or ""
 		local seen, open = {}, 0
 		if partiesFolder then
 			for _, p in ipairs(partiesFolder:GetChildren()) do

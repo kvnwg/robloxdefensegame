@@ -6,7 +6,7 @@
 local Monetization = {}
 
 Monetization.GamePasses = {
-	DoubleCash = { Id = 0, Name = "2x Cash", Description = "Earn double Cash from every run (solo).", PriceLabel = "R$ 399", Order = 1 },
+	DoubleCash = { Id = 0, Name = "2x Coins", Description = "Earn double Coins from everything (solo).", PriceLabel = "R$ 399", Order = 1 },
 	QuickRoll  = { Id = 0, Name = "Quick Roll", Description = "Roll reveals play twice as fast (stacks with Roll Speed).", PriceLabel = "R$ 149", Order = 3, RevealMult = 0.5 },
 	ExtraSlots = { Id = 0, Name = "+20 Slots", Description = "+20 inventory slots in every run.", PriceLabel = "R$ 199", Order = 4, Slots = 20 },
 }

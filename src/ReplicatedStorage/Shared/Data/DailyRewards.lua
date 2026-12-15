@@ -2,20 +2,20 @@
 -- via Remotes.ProgressRequest("ClaimDaily"); ProgressService checks the UTC day on the server.
 --   * one claim per UTC day (os.time() // 86400)
 --   * missing more than GraceDays days resets the streak to day 1
---   * the 7 days repeat; every finished week adds WeekBonus to the Cash rewards (up to MaxWeekBonus)
---   * Cash rewards also scale with the player's highest unlocked world: x CashWorldScale^(world - 1)
--- Reward kinds: Potion { PotionId, Amount } (GameConfig.Potions: Luck, Super Luck, Cash, Speed, Mutation boosts),
+--   * the 7 days repeat; every finished week adds WeekBonus to the Coin rewards (up to MaxWeekBonus)
+--   * Coin rewards also scale with the player's highest unlocked world: x CoinWorldScale^(world - 1)
+-- Reward kinds: Potion { PotionId, Amount } (GameConfig.Potions: Luck, Super Luck, Coin, Speed, Mutation boosts),
 -- TraitRerolls { Amount }, SpinTicket { Amount } (extra Lucky Spins), FreeRebirth { Amount } (+1 rebirth with all its
--- bonuses and a Rebirth Point, and nothing is reset), Cash { Amount } (only ever a side reward).
+-- bonuses and a Rebirth Point, and nothing is reset), Coins { Amount } (only ever a side reward).
 -- The first reward of a day is its headline: the big icon on its calendar tile (DailyPanel). Like the reference,
 -- Days 1-6 give one reward each; Day 7 is a bundle.
--- User request 2026-12-14: a day never gives just Cash; boosts every day and a free rebirth at the end of the week.
+-- User request 2026-12-14: a day never gives just money; boosts every day and a free rebirth at the end of the week.
 local DailyRewards = {}
 
 DailyRewards.GraceDays = 0          -- 0 = must claim every day; 1 = one missed day is forgiven
-DailyRewards.WeekBonus = 0.25       -- +25% Cash (side rewards) per finished 7-day cycle
+DailyRewards.WeekBonus = 0.25       -- +25% Coins (side rewards) per finished 7-day cycle
 DailyRewards.MaxWeekBonus = 2       -- at most +200%
-DailyRewards.CashWorldScale = 2.5   -- Cash x2.5 per world unlocked beyond the first
+DailyRewards.CoinWorldScale = 2.5   -- Coins x2.5 per world unlocked beyond the first
 DailyRewards.AutoPopup = true       -- open the calendar on join (lobby only) when a reward is waiting
 DailyRewards.AutoPopupDelay = 4     -- seconds after joining
 

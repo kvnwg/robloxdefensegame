@@ -14,8 +14,9 @@ function ProfileController.Get()
 	return profile
 end
 
-function ProfileController.Cash()
-	return tonumber(player:GetAttribute("Cash")) or tonumber(profile.Cash) or 0
+-- Coins (D17: the one currency, kept between runs). The player attribute is live; the snapshot is the fallback.
+function ProfileController.Coins()
+	return tonumber(player:GetAttribute("Coins")) or tonumber(profile.Coins) or 0
 end
 
 function ProfileController.Checkpoint(worldOrder)

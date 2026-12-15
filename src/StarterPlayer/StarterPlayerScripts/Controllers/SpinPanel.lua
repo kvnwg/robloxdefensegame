@@ -86,13 +86,13 @@ function SpinPanel.Build(gui)
 	UIKit.glossIcon(hub, "Spin", { Size = UDim2.fromScale(0.78, 0.78), ZIndex = 9, Sparkles = false, GhostTransparency = 0.6 })
 
 	local function amountText(p)
-		if p.Kind == "Cash" then
-			return "$" .. NumberFormat.Short(p.Amount or 0)
+		if p.Kind == "Coins" then
+			return NumberFormat.Short(p.Amount or 0)
 		end
 		return "x" .. tostring(p.Amount or 1)
 	end
 	local function iconKey(p)
-		if p.Kind == "Cash" then return "Cash" end
+		if p.Kind == "Coins" then return "Coin" end
 		if p.Kind == "Potion" then
 			local def = GameConfig.Potions and GameConfig.Potions[p.PotionId]
 			return def and def.Icon or "Potion"
@@ -163,12 +163,12 @@ function SpinPanel.Build(gui)
 	local blinkAt, blinkOn = 0, false
 
 	-- Right column
-	local info = PanelKit.text(frame, 0.62, 0.24, 0.35, 0.22, "Spin the wheel for Cash, Luck potions or Trait Rerolls!", UIKit.T.Color.TextDim, 16)
+	local info = PanelKit.text(frame, 0.62, 0.24, 0.35, 0.22, "Spin the wheel for Coins, Luck potions or Trait Rerolls!", UIKit.T.Color.TextDim, 16)
 	info.FontFace = UIKit.Fonts.Body
 	info.TextWrapped = true
 	local spinBtn = UIKit.button(frame, {
 		Name = "SpinButton", Position = UDim2.fromScale(0.62, 0.55), Size = UDim2.new(0.35, 0, 0, 56), Max = 22,
-		Icon = "Spin", Tooltip = "Free daily spin: Cash, Luck potions or Trait Rerolls",
+		Icon = "Spin", Tooltip = "Free daily spin: Coins, Luck potions or Trait Rerolls",
 	})
 	UIKit.new("UISizeConstraint", { MinSize = Vector2.new(0, 44) }, spinBtn)
 

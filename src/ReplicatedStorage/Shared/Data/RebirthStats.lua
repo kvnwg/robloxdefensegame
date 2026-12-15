@@ -1,28 +1,29 @@
 -- RebirthStats: Rebirth Points and the stats they buy (Reference pass).
 -- Each rebirth grants PointsPerRebirth points. Points buy levels in the stats below.
 -- Points and stat levels are kept through rebirths. RebirthStatsReset refunds every spent point
--- (costs ResetCost Cash; 0 = free).
+-- (costs ResetCost Coins; 0 = free).
 -- Effect of a stat = PerLevel * level. Kind "Percent" = +X% (multiplier 1 + PerLevel * level),
 -- Kind "Flat" = +N.
 -- Solo only (personal boost, D5): Luck, Damage, CoreHealth, MutationLuck, StartingCoins, Cash.
--- Where each applies: Luck -> LuckService:GetLuck, Cash -> LuckService:CashMultiplier,
+-- Ids are save keys: "Cash" is shown as Coins and "StartingCoins" as Wave Bonus since D17.
+-- Where each applies: Luck -> LuckService:GetLuck, Cash (Coins) -> LuckService:CoinMultiplier,
 -- Damage -> TurretService (turret shots), CoreHealth (player max health; id kept for saves) -> CombatService (solo),
--- MutationLuck -> RollService (mutation chance multiplier), StartingCoins -> LuckService:StartingCoins.
+-- MutationLuck -> RollService (mutation chance multiplier), StartingCoins (Wave Bonus) -> LuckService:WaveBonusMult.
 local function C(r, g, b) return Color3.fromRGB(r, g, b) end
 
 local RebirthStats = {}
 
 RebirthStats.PointsPerRebirth = 1
-RebirthStats.ResetCost = 0 -- Cash; 0 = free
+RebirthStats.ResetCost = 0 -- Coins; 0 = free
 
 -- Cost in points of level `nextLevel` = BaseCost + CostStep * (nextLevel - 1).
 RebirthStats.List = {
 	{ Id = "Luck", Name = "Luck", Kind = "Percent", PerLevel = 0.10, MaxLevel = 25, BaseCost = 1, CostStep = 0,
 		Icon = "Luck", Colors = { C(70, 190, 80), C(30, 110, 45) },
 		Description = "+10% Luck per level (solo)" },
-	{ Id = "Cash", Name = "Cash", Kind = "Percent", PerLevel = 0.15, MaxLevel = 25, BaseCost = 1, CostStep = 0,
-		Icon = "Cash", Colors = { C(214, 168, 40), C(130, 96, 20) },
-		Description = "+15% Cash earned per level (solo)" },
+	{ Id = "Cash", Name = "Coins", Kind = "Percent", PerLevel = 0.15, MaxLevel = 25, BaseCost = 1, CostStep = 0,
+		Icon = "Coin", Colors = { C(214, 168, 40), C(130, 96, 20) },
+		Description = "+15% Coins earned per level (solo)" },
 	{ Id = "Damage", Name = "Damage", Kind = "Percent", PerLevel = 0.10, MaxLevel = 25, BaseCost = 1, CostStep = 0,
 		Icon = "Damage", Colors = { C(214, 70, 64), C(120, 30, 34) },
 		Description = "+10% turret damage per level (solo)" },
@@ -32,9 +33,9 @@ RebirthStats.List = {
 	{ Id = "MutationLuck", Name = "Mutation Luck", Kind = "Percent", PerLevel = 0.10, MaxLevel = 20, BaseCost = 1, CostStep = 0,
 		Icon = "Mutation", Colors = { C(150, 84, 230), C(80, 36, 140) },
 		Description = "+10% mutation chance per level (solo)" },
-	{ Id = "StartingCoins", Name = "Starting Coins", Kind = "Flat", PerLevel = 100, MaxLevel = 20, BaseCost = 1, CostStep = 0,
+	{ Id = "StartingCoins", Name = "Wave Bonus", Kind = "Percent", PerLevel = 0.10, MaxLevel = 20, BaseCost = 1, CostStep = 0,
 		Icon = "Coin", Colors = { C(40, 186, 176), C(18, 100, 104) },
-		Description = "+100 starting Coins per run per level (solo)" },
+		Description = "+10% Coins for every wave you clear per level (solo)" },
 }
 
 RebirthStats.ById = {}

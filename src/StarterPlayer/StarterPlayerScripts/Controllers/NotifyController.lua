@@ -4,7 +4,7 @@
 --     (info, success, error, cash, coins, index, checkpoint, trophy, rebirth, gold).
 --     opts = { Seconds, Sound = true (error buzz for local errors; server Notify errors are already
 --     voiced by AudioController) }
--- Server Notify texts are mapped to kinds by Data.UI.Toasts.Patterns ("+N Cash" -> cash, ...).
+-- Server Notify texts are mapped to kinds by Data.UI.Toasts.Patterns ("+N Coins" -> coins, ...).
 -- "+1 Index entry!" shows after the reveal when a RollResult has New = true (first time that item).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

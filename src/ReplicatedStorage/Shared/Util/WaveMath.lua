@@ -17,7 +17,7 @@ function WaveMath.EnemyCount(world, wave: number): number
 	return n * ((GameConfig.Horde and GameConfig.Horde.CountMult) or 1)
 end
 
--- Coins / Cash a kill of this enemy is worth, as a multiplier (hordes: each mob is worth less)
+-- Coins a kill of this enemy is worth, as a multiplier (hordes: each mob is worth less)
 function WaveMath.RewardMult(enemy): number
 	if enemy.IsBoss or not GameConfig.Horde then return 1 end
 	return GameConfig.Horde.RewardMult or 1

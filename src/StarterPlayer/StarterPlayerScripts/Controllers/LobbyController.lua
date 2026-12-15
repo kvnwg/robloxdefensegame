@@ -43,7 +43,7 @@ function LobbyController:Start()
 	end
 
 	ProfileController.Changed:Connect(function() LobbyCard.Refresh() end)
-	player:GetAttributeChangedSignal("Cash"):Connect(function() LobbyCard.Refresh() end)
+	player:GetAttributeChangedSignal("Coins"):Connect(function() LobbyCard.Refresh() end)
 
 	local cfg = Lobby.Interact
 	local nearKey

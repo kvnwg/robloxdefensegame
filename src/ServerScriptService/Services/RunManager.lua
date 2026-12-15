@@ -373,13 +373,13 @@ local DEBUG = {
 			RunPlayerService:AddItem(p, { ItemId = item.Id, Mutation = type(mutation) == "string" and mutation or nil, Trait = "Sturdy", SellValue = 1 })
 		end
 	end,
-	-- 3 Trait Rerolls + 1 Luck Potion + 5K Cash (for testing Phase 6/7 screens)
+	-- 3 Trait Rerolls + 1 Luck Potion + 5K Coins (for testing Phase 6/7 screens)
 	GiveMeta = function()
 		local MetaService = require(script.Parent.MetaService)
 		for _, p in ipairs(Players:GetPlayers()) do
 			MetaService:Grant(p, { Kind = "TraitRerolls", Amount = 3 })
 			MetaService:Grant(p, { Kind = "Potion", PotionId = "Luck2x", Amount = 1 })
-			MetaService:Grant(p, { Kind = "Cash", Amount = 5000 })
+			MetaService:Grant(p, { Kind = "Coins", Amount = 5000 })
 		end
 	end,
 	-- unlock every enabled world for testing
@@ -390,7 +390,7 @@ local DEBUG = {
 				d.HighestUnlockedWorld = #Worlds.List
 				d.HighestClearedWorld = math.max(d.HighestClearedWorld or 0, #Worlds.List) -- lets Rebirth be tested
 				d.RebirthReady = true
-				d.Cash += 100000
+				require(script.Parent.Wallet).Add(p, 100000)
 				ProgressionService:Send(p)
 			end
 		end
@@ -418,7 +418,7 @@ local DEBUG = {
 		end
 	end,
 	AddCoins = function(amount)
-		for _, p in ipairs(Players:GetPlayers()) do RunPlayerService:AddCoins(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
+		for _, p in ipairs(Players:GetPlayers()) do require(script.Parent.Wallet).Add(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
 	end,
 }
 

@@ -3,7 +3,7 @@
 -- recording's menus): charcoal windows in thick near-black outlines with a colour header per menu (PanelKit.header),
 -- near-black checkered rows, glossy colour buttons with a darker lip and white labels stroked in the button's dark
 -- shade, Montserrat Heavy / Bold everywhere (docs/design-review/typography), saturated colour coding
--- (gold = main action / Coins, green = Cash / confirm, red = health / danger, teal = Luck, blue = selection),
+-- (gold = main action / Coins, green = confirm, red = health / danger, teal = Luck, blue = selection),
 -- rarity colors from Data.Rarities, icons from Data.Icons. Helpers: label/button/panel, icon, tooltip (hover or long-press),
 -- pressFx (squash + hover lift), popIn/popOut (window open/close), shadow, listIn (list fade-in).
 local Players = game:GetService("Players")

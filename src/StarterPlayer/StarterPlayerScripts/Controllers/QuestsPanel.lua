@@ -170,7 +170,7 @@ function QuestsPanel.Build(gui)
 	end
 
 	local function buildDaily(snap)
-		local mult = tonumber(snap.QuestCashMult) or 1
+		local mult = tonumber(snap.QuestCoinMult) or 1
 		local list = snap.Quests or {}
 		if #list == 0 then
 			PanelKit.text(PanelKit.row(body, 60, 1), 0.03, 0.2, 0.94, 0.6, "Loading quests...", UIKit.Muted, 18)
@@ -199,7 +199,7 @@ function QuestsPanel.Build(gui)
 	end
 
 	local function buildAchievements(snap)
-		local mult = tonumber(snap.QuestCashMult) or 1
+		local mult = tonumber(snap.QuestCoinMult) or 1
 		local states = snap.Achievements or {}
 		local list = {}
 		for _, a in ipairs(Quests.Achievements) do

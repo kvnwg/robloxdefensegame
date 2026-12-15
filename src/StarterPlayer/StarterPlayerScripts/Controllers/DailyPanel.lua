@@ -6,7 +6,7 @@
 -- is gold with a shimmer and a gentle pulse, Day 7 has a white-pink-violet gradient. Claimed days dim with a big
 -- green check. Under the panel: a lime "Reward Ready!" (tap it or today's tile to claim) or a countdown + streak.
 -- Data: Data.DailyRewards (rewards: boosts, rerolls, spins, a free rebirth on Day 7) and the server snapshot
--- (ProgressController, Daily = { CanClaim, CycleDay, Streak, BestStreak, CashMult, Missed });
+-- (ProgressController, Daily = { CanClaim, CycleDay, Streak, BestStreak, CoinMult, Missed });
 -- claims with ProgressRequest "ClaimDaily". Look: Data.UI.Daily.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,11 +38,11 @@ local function stroked(label, t, color)
 	return label
 end
 
--- short amount for one reward ("+$1.2K", "x2")
+-- short amount for one reward ("1.2K" Coins, "x2")
 local function amountText(r, mult)
 	local n = math.floor(tonumber(r.Amount) or 0)
-	if r.Kind == "Cash" then
-		return "$" .. NumberFormat.Short(math.floor(n * (mult or 1)))
+	if r.Kind == "Coins" or r.Kind == "Cash" then
+		return NumberFormat.Short(math.floor(n * (mult or 1)))
 	end
 	return "x" .. n
 end
@@ -273,7 +273,7 @@ function DailyPanel.Build(gui)
 		check.Visible = false
 		local checkScale = UIKit.new("UIScale", { Name = "Stamp" }, check)
 		UIKit.tooltip(t, function()
-			return "Day " .. i .. ": " .. ProgressController.RewardText(day.Rewards, (ProgressController.Get().Daily or {}).CashMult, "  ")
+			return "Day " .. i .. ": " .. ProgressController.RewardText(day.Rewards, (ProgressController.Get().Daily or {}).CoinMult, "  ")
 		end)
 		tiles[i] = {
 			Frame = t, Stroke = stroke, Shimmer = shimmer, BigGrad = bigGrad, Pulse = pulse, Amount = amount, Extras = extras,
@@ -306,7 +306,7 @@ function DailyPanel.Build(gui)
 		canClaim = dsnap.CanClaim == true
 		local cycle = math.clamp(tonumber(dsnap.CycleDay) or 1, 1, n)
 		todayIndex = cycle
-		local mult = tonumber(dsnap.CashMult) or 1
+		local mult = tonumber(dsnap.CoinMult) or 1
 		for i, tile in ipairs(tiles) do
 			tile.Amount.Text = amountText(tile.Day.Rewards[1], mult)
 			for _, ex in pairs(tile.Extras) do

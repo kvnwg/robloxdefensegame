@@ -88,7 +88,7 @@ function RollController:Start()
 		Name = "RightSlot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, half + B.ChipWidth + (B.ChipGap or 6), 0.5, 0),
 		Size = UDim2.fromOffset(B.SlotWidth, B.SlotHeight), BackgroundTransparency = 1,
 	}, chips)
-	-- D12: Coins are run money. Tapping the chip opens the RUN SHOP (RunShopPanel) where they are spent.
+	-- The Coin chip shows your Coins during a run (D17). Tapping it opens the RUN SHOP (RunShopPanel).
 	local coinTap = UIKit.new("TextButton", {
 		Name = "OpenRunShop", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20,
 	}, coinChip)
@@ -96,7 +96,7 @@ function RollController:Start()
 		local ok, PM = pcall(require, script.Parent.ProgressMenuController)
 		if ok and PM.Toggle then PM.Toggle("RunShop") end
 	end)
-	UIKit.tooltip(coinTap, "Coins: for this run only, from kills, wave clears and selling. Tap to spend them in the Run Shop.")
+	UIKit.tooltip(coinTap, "Coins: yours to keep, from kills, wave clears and selling. Tap to open the Run Shop; save some for Dice and Upgrades.")
 	CoinFly.SetTarget(coinChip)
 	local function fmtLuck(v)
 		return "x" .. NumberFormat.Short(v)

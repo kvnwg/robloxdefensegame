@@ -84,8 +84,8 @@ local busy = false
 
 local function act(die, owned)
 	if busy then return end
-	if not owned and ProfileController.Cash() < die.Price then
-		LobbyCard.Flash("Not enough Cash", false)
+	if not owned and ProfileController.Coins() < die.Price then
+		LobbyCard.Flash("Not enough Coins", false)
 		local audio = optional("AudioController")
 		if audio then pcall(audio.Play, "Error") end
 		return
@@ -159,7 +159,7 @@ local function cardFn(die)
 		local p = ProfileController.Get()
 		local owned = (p.OwnedDice and p.OwnedDice[die.Id]) or die.Price == 0
 		local equipped = (p.EquippedDie or "Wooden") == die.Id
-		local cash = ProfileController.Cash()
+		local cash = ProfileController.Coins()
 		local tierCol = tier and tier.Color or UIKit.White
 		local status
 		if equipped then
@@ -167,7 +167,7 @@ local function cardFn(die)
 		elseif owned then
 			status = ('<font color="#%s">Owned</font>'):format(hex(UIKit.Green))
 		else
-			status = ('Price: <font color="#%s">%s Cash</font>  (you have %s)'):format(hex(UIKit.Yellow), NumberFormat.Short(die.Price), NumberFormat.Short(cash))
+			status = ('Price: <font color="#%s">%s Coins</font>  (you have %s)'):format(hex(UIKit.Yellow), NumberFormat.Short(die.Price), NumberFormat.Short(cash))
 		end
 		local body = ('<font color="#%s">%s die</font>   <font color="#%s">x%s Luck</font>\n%s\n%s'):format(
 			hex(tierCol), tier and tier.Name or die.Rarity, hex(UIKit.Green), NumberFormat.Short(die.Luck), die.Description or "", status)
@@ -177,7 +177,7 @@ local function cardFn(die)
 		elseif owned then
 			button = { Text = "EQUIP", Color = UIKit.Yellow, Icon = "Equip", Callback = function() act(die, true) end }
 		else
-			button = { Text = "BUY " .. NumberFormat.Short(die.Price), Color = cash >= die.Price and UIKit.Green or UIKit.Grey, Icon = "Cash", Callback = function() act(die, false) end }
+			button = { Text = "BUY " .. NumberFormat.Short(die.Price), Color = cash >= die.Price and UIKit.Green or UIKit.Grey, Icon = "Coin", Callback = function() act(die, false) end }
 		end
 		return {
 			Title = string.upper(die.Name) .. " DIE", TitleColor = tierCol, Body = body, Preview = preview, Buttons = { button },

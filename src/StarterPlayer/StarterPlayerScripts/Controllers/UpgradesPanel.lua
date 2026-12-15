@@ -160,8 +160,8 @@ local function makeHexView(map, key, x, y, branch, level)
 		local ps = Instance.new("UIScale")
 		ps.Name = "Pulse"
 		ps.Parent = row
-		UIKit.icon(row, "Cash", {
-			Name = "CashIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
+		UIKit.icon(row, "Coin", {
+			Name = "CoinIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
 			Size = UDim2.fromOffset(S * 0.27, S * 0.27), ZIndex = 8,
 		})
 		v.PriceText = text(row, {
@@ -269,7 +269,7 @@ function UpgradesPanel.Build(_gui)
 	fx.ZIndex = 2
 	fx.Parent = root
 
-	-- top: Cash readout + hint
+	-- top: Coins readout + hint
 	local hud = Instance.new("Frame")
 	hud.Name = "Top"
 	hud.BackgroundTransparency = 1
@@ -280,9 +280,9 @@ function UpgradesPanel.Build(_gui)
 	hud.Parent = root
 	local hudScale = Instance.new("UIScale")
 	hudScale.Parent = hud
-	local cashChip, cashLabel = UIKit.chip(hud, "Cash", {
-		Name = "Cash", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(200, 42),
-	}, COL.PriceOk)
+	local cashChip, cashLabel = UIKit.chip(hud, "Coin", {
+		Name = "Coins", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(200, 42),
+	}, UIKit.Yellow)
 	cashChip.ZIndex = 3
 	text(hud, {
 		Name = "Hint", Text = "Drag to move  •  Zoom with wheel / pinch  •  Tap a hex",
@@ -553,7 +553,7 @@ function UpgradesPanel.Build(_gui)
 					tipFoot.TextColor3 = COL.PriceOk
 					tipBuy.Visible = false
 				else
-					local cash = ProfileController.Cash()
+					local cash = ProfileController.Coins()
 					local afford = cash >= hex.Cost
 					tipFoot.Text = NumberFormat.Short(hex.Cost)
 					tipFoot.TextColor3 = afford and COL.PriceOk or COL.PriceNo
@@ -619,7 +619,7 @@ function UpgradesPanel.Build(_gui)
 	local function refresh()
 		local p = ProfileController.Get()
 		local ups = p.Upgrades or {}
-		local cash = ProfileController.Cash()
+		local cash = ProfileController.Coins()
 		UIKit.numberTo(cashLabel, cash, NumberFormat.Short)
 		if not startView then
 			startView = makeHexView(map, "Start", 0, 0, nil, nil)
@@ -693,8 +693,8 @@ function UpgradesPanel.Build(_gui)
 		end
 		local ok, why = UpgradeTree.CanBuy(ups, b.Id)
 		if not ok then fail(v, why) return end
-		if ProfileController.Cash() < b.Hexes[v.Level].Cost then
-			fail(v, "Not enough Cash")
+		if ProfileController.Coins() < b.Hexes[v.Level].Cost then
+			fail(v, "Not enough Coins")
 			return
 		end
 		busy = true
@@ -978,7 +978,7 @@ function UpgradesPanel.Build(_gui)
 	ProfileController.Changed:Connect(function()
 		if root.Visible then refresh() end
 	end)
-	player:GetAttributeChangedSignal("Cash"):Connect(function()
+	player:GetAttributeChangedSignal("Coins"):Connect(function()
 		if root.Visible then refresh() end
 	end)
 

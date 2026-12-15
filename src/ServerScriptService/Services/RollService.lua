@@ -105,7 +105,7 @@ function RollService:Roll(player, auto: boolean)
 	local cost = RunPlayerService:RollCost(player)
 	local free = (s.FreeRolls or 0) > 0
 	if free then cost = 0 end
-	if s.Coins < cost then
+	if RunPlayerService:Coins(player) < cost then
 		if not auto then notify(player, "Not enough Coins", "error") end
 		return false
 	end
