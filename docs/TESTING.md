@@ -1,0 +1,607 @@
+# Roll a Defense: testing
+
+How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add new test steps here.
+
+## Testing
+
+### Phase 1: Foundation
+1. Press Play. Output shows the in-memory save warning, then `[Main] Server started`, no red errors.
+2. Explorer > Players > your player > Attributes: `DataLoaded` is checked.
+3. Stop, then in the Command Bar: `local u=game.ReplicatedStorage.Shared.Util print(require(u.NumberFormat).Short(1234), require(u.NumberFormat).Odds(2.5e6), #require(u.ItemCatalog).All)` prints `1.23K 1 in 2.5M 30` (item count grows in later phases).
+
+### Phase 2: World 1 map and combat basics
+1. Press Play, PLAY > PLAY SOLO. Press START WAVE 1. The countdown runs, then wave 1: enemies leave the gates, walk in and hunt you; your health bar in the wave card drops when they hit you.
+2. **DEBUG** panel (left edge): **Kill all** ends the wave and starts the break; **Next boss** jumps to wave 10 (boss banner + red boss bar); **Toggle night** darkens the sky and shows the moon; **Kill me** shows the game over screen (**Hurt me 25%** takes a quarter of your health); **Play Again** restarts.
+3. Test > Device: pick a phone; the HUD scales and stays readable.
+
+### Map rework (all-worlds Map rules)
+1. Press Play, start a run, fly the camera around: hills, peaks, valleys and edge mountains; the area around the map centre is flat with a stone plaza; dirt paths lead to 4 gates at the edges.
+2. Enemies walk on the ground (not floating or buried) along the paths toward the centre and then chase you.
+3. Hold Shift (or the RUN button on a phone in Test > Device) to sprint.
+4. Solo runs have no BASE SHOP stall near the plaza. To see it: Test > Clients and Servers, 2 players, start a run; the wooden stall appears ~46 studs from the map centre, facing it.
+
+### Phase 3: Rolling
+1. Start a solo run. The roll bar shows at the bottom: Coins, Luck, ROLL (cost), bag and Odds.
+2. Press ROLL: the item reveal pops up with name, tier, mutation, trait and "1 in N". Coins drop by the cost. With too few Coins a "Not enough Coins" toast shows.
+3. Some rolls land on "xN LUCK!": the chain badge shows the multiplier for the next roll; the next item resets it to x1.
+4. DEBUG > **+1K coins**, then **Luck x1M** and roll: a "1 in 1K+" pull (for your Luck) plays the full-screen cutscene; from "1 in 1M+" everyone in the server also gets a message. Press Luck x1M again to turn it off.
+5. Bag: select items and **Sell selected**, or **Sell all Common**: Coins go up, items disappear.
+6. Odds: lists every item's "1 in N" at your current Luck; the Skip setting at the top hides small reveals below the chosen odds.
+7. Auto Roll is free and on by default: in a run, Coins are spent and items arrive by themselves, one roll per reveal, whenever you can afford one. The AUTO button at the left of the roll bar (green ON / grey OFF) pauses and resumes it (remembered between sessions); manual ROLL still works while paused. No "Auto Roll" result ever appears and the SHOP has no Auto Roll items. In co-op it only rolls near the BASE SHOP ("Auto Roll paused: go to the BASE SHOP" otherwise).
+
+### Phase 4: Turrets and structures
+1. Start a solo run, roll until you have a turret and a structure (DEBUG > +1K coins helps). Open the bag: turret/structure cards have a **PLACE** button.
+2. PLACE starts build mode: a see-through ghost follows the mouse (on a phone, tap/drag the ground). Green = OK, red = not allowed, with the reason shown (too far, too steep, in the way, too close to a gate). Press **ROTATE** (or R), then **PLACE** (or click). **CANCEL** (or Q) leaves build mode.
+3. On a slope the item stays level and stands on a stone foundation.
+4. Place a room (Timber Shack). Place a second room next to it: it snaps edge to edge. While placing a turret, yellow markers show free roof/wall slots on rooms; move onto one to mount the turret there.
+5. Place a second turret of the same type: it places too (any number of the same turret, up to your turret cap, D4). The build tray no longer stamps placed types "PLACED".
+6. Put a fence on an enemy path and a hay bale near it: enemies stop and attack the fence, and walk over to the hay bale when they pass within its attract range. Health bars show on damaged items; destroyed items are gone.
+7. Turrets turn and fire at enemies in range (lightning chains, frost slows, cannon splash).
+8. Click/tap one of your placed items: a panel shows its health and a **Pick up** button that returns it to your bag.
+
+### Phase 5: Weapons
+1. Start a solo run and roll until you get a weapon (bag shows an **EQUIP** button on weapon cards). Equip it: it appears in the hotbar (up to 3). The bag's Equipped strip has **UNEQUIP** to put it back.
+2. Select the weapon in the hotbar and click (PC) or tap (phone) near enemies: melee swings hit enemies in front of you; ranged weapons shoot the enemy under the cursor, or auto-aim on touch.
+3. Kills give Coins like turret kills.
+4. Stand next to enemies: they attack you (your health bar drops); walk away and they go back to their path. Out of combat your health regenerates after a few seconds.
+5. Let enemies kill you: a "Respawning in 5" countdown shows, you respawn at the base and still have your equipped weapons.
+
+### Phase 6: Permanent progression
+1. Press Play. The gold Coins readout bottom-left shows 300 (in-memory saves start fresh each playtest until the place is published).
+2. Start a solo run, DEBUG > **+5 waves** until wave 25 starts, then **Kill all**: "Checkpoint saved at wave 25" appears.
+3. Open **DICE**: buy Stone (100 Coins) → it equips and the line under the Coins reads "Luck x2". Open **UPGRADES**: buy Luck I → Luck goes up 20%.
+4. Open **INDEX**: rolled items show with their counts, unrolled ones are "???"; the Rewards tab shows section progress.
+5. DEBUG > **Kill me** for game over. The game-over screen shows **CONTINUE FROM WAVE 25**: it restores wave 25 with your bag, placed turrets/structures and Run Shop levels; your Coins are whatever you have now (they are not rolled back).
+6. Clearing wave 100 (DEBUG > +5 waves repeatedly, then Kill all at wave 100) shows WORLD CLEARED and unlocks world 2 (worlds 2–8 are built in Phases 9–15).
+
+### Phase 7: Augments, mutations, traits, Trait Rerolls, Lucky Spin
+1. Start a solo run, DEBUG > **Next boss**, then **Kill all** (repeat until the wave ends) to clear wave 10: the run pauses and 3 augment cards appear with a countdown. Pick one; it shows in the AUGMENTS strip under START WAVE. Not picking in time picks one at random.
+2. Try a few: Fortune's Favor raises Luck in the roll bar; Wave Gift shows FREE (1) on ROLL at each wave start; Clearance Sale lowers the roll cost; Second Wind gets you back up once when you would be defeated ("SECOND WIND!" banner).
+3. Mutated items (Golden/Rainbow/Shadow/Void) show particles and tinted models when placed, and their stats are multiplied. Each item card shows its trait.
+4. DEBUG > **Rerolls+potion+Coins** gives 3 Trait Rerolls, 1 Luck Potion and 5K Coins for testing. **SPIN** (left menu): spin the wheel once; the prize is added (Coins, Trait Rerolls or potions). The button then shows the time until the next spin.
+5. With a Luck Potion, tap the potion button: "2x Luck" timer starts and Luck doubles.
+6. With Trait Rerolls, open the bag and tap 🎲 Trait on an item: it gets a new trait.
+
+### Phase 8: Lobby and co-op
+1. Press Play: you spawn on the lobby island; a green **PLAY** button sits bottom-centre (no party pads). The roll bar is hidden.
+2. PLAY > **SOLO**: pick a world (locked worlds show a lock and "Clear world N"), **Fresh start / Continue · wave N**, **PLAY SOLO**. PLAY > **WITH OTHERS**: open parties in this server with JOIN, or pick 2/3/4 players and **CREATE PARTY**: your party view shows member slots (you with a crown), size, INVITE, LEAVE and START (needs 2+ players).
+3. Solo starts right away; a party's **START** runs a 5 s countdown ("CANCEL" stops it). In Studio the run starts on the map right away (a published game teleports the party to a reserved server).
+4. In a solo run, the gold **Run Shop** tile in the left rail (or a tap on the Coin chip) opens the RUN SHOP (buy Vitality: your max health goes up).
+5. Game over → **LOBBY** button: you are back on the lobby island.
+6. Co-op (Test > Clients and Servers, 2 players: one creates a party from PLAY > WITH OTHERS, the other JOINs it, the leader presses START): the BASE SHOP stall appears near the plaza with a billboard. Coins are one shared pile. ROLL only works near the shop ("Roll at the BASE SHOP" hint otherwise); the BASE SHOP button opens the RUN SHOP, paid from the shared pile. Enemies have 1.75x health.
+
+### Phase 9: World 2 — Desert
+1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 2 (Desert) and PLAY SOLO. The map changes to sand dunes with cacti, mesas and sandstone gates; the sky is warm and hazy.
+2. Stand in the open during a run: the red "Scorching sun!" pill shows and health slowly drops (no regen while it burns). Walk under one of the four shade pavilions on the base rim (e.g. 146 studs north of the centre) or into a placed fortress room: the pill disappears and damage stops.
+3. Every 70–130 s a SANDSTORM blows (banner, sandy fog and particles for 25 s): turrets shoot only at 60% range.
+4. Desert enemies (Dune Scuttler, ...) walk in from all 4 gates and hunt you; bosses every 10 waves. Desert-only items (Scorpion Stinger, Sandstone Bulwark, Dune Scimitar) show in Odds.
+5. Lobby/Game over → a Grasslands run loads the Grasslands map again.
+
+### Phase 10: World 3 — Snow
+1. DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 3 (Snow) and PLAY SOLO: snowy peaks, pines, frozen ponds, icy gates with blue portals.
+2. Stay outside: the "❄ Frost N%" pill rises slowly; during a BLIZZARD (banner, white fog, snow) it rises fast. At 40% you walk slower, at 80% you take damage.
+3. Step under one of the four warming huts on the base rim (between the roads, 146 studs out) or into a placed fortress room: Frost drops back to 0 and the slow ends.
+
+### Phase 11: World 4 — Swamp
+1. DEBUG > **Unlock worlds**, pick world 4 (Swamp) and START: a flat murky bog with ponds, mossy trees, mushrooms, stilt huts and green gate portals.
+2. Place a wall or fence on the ground: it slowly sinks and its health bar drops. Place a Stilt Platform (or Cypress Raft): it doesn't sink, and things mounted on it are safe.
+3. During POISON FOG (banner, green fog) standing outside hurts you ("Poison fog" pill); step under one of the four thatched stilt shelters on the base rim (between the roads, 146 studs out) or into a placed room to stop it.
+
+### Phase 12: World 5 — Volcano
+1. DEBUG > **Unlock worlds**, pick world 5 (Volcano) and START: dark basalt land, smoky orange sky, a glowing caldera on the east edge.
+2. Three glowing lava rivers with dark crust banks cross the low ground between the plaza and the edge, never through the four scenes; they move to new places every wave. Standing on one burns you fast; structures on them lose health.
+3. Every 35–70 s an ERUPTION (banner, a grey-brown ash haze and glowing embers drifting down): red warning rings appear, then lava rocks fall. About half aim at your placed things (a Stone Keep loses a quarter of its health per hit); players in a ring take damage.
+4. Volcano enemies hit hard; build defenses quickly (DEBUG > +1K coins helps).
+
+### Phase 13: World 6 — Ocean islands
+1. DEBUG > **Unlock worlds**, pick world 6 (Ocean Islands) and START: a main island in a tropical sea, spawn islands joined by causeways, low sandy beaches, a lighthouse and a shipwreck.
+2. Place a wall on a low beach (e.g. 220 studs west, 120 north of the centre), one on the main island, and a Stilt Platform on a beach.
+3. DEBUG > **+5 waves** to reach wave 5: "HIGH TIDE in 10 s!" banner, then the sea rises. The beach wall is destroyed; the island wall and the platform survive. The water goes back down after ~40 s.
+
+### Phase 14: World 7 — Haunted forest
+1. DEBUG > **Unlock worlds**, pick world 7 (Haunted Forest) and START: it is night, with dead purple trees, gravestones, glowing mushrooms, wisps and purple crypt gates.
+2. Turrets shoot only at half range. Roll/give a lantern (Glowshroom Lantern or Spirit Lantern) and place it near your turrets: turrets within its light radius get their full range back.
+3. Ghost enemies (Wisp Wanderer, Banshee Caller, the Crypt Sovereign boss) walk straight through walls instead of attacking them.
+
+### Phase 15: World 8 — Sky realm
+1. DEBUG > **Unlock worlds**, pick world 8 (Sky Realm) and START: floating marble islands above a sea of clouds, joined by wide bridges.
+2. Jump: gravity is low (you jump much higher). WIND GUST banners push you sideways for a few seconds; careful near island edges (falling into a gap respawns you).
+3. METEOR SHOWER: warning rings, then meteors hit; about half aim at your placed things.
+
+### Phase 16: Item expansion
+1. Open **Odds** in a run: 150+ items are listed, in all 10 tiers (Common to Infinite), with this world's exclusives included and other worlds' exclusives left out.
+2. DEBUG > **Luck x1M** and roll a few times: high-tier items with the bigger reveal animations.
+
+### Phase 17: Polish
+1. Press Play: the lobby plays an upbeat synth-pop track with sleigh bells ("Sparkle Breeze"). Start a run: the world's track plays (crossfade); boss waves switch to the boss track.
+2. Sounds: roll whoosh and reveal pop/chime/stinger, coin pickups, placing/picking up, turret shots (pew, cannon, zap), mine explosions, wave horn, boss roar, game over / cleared stingers, weather loops (sandstorm wind, blizzard, swamp ambience).
+3. Visuals: enemies bob as they walk, enemy deaths puff in their color with a "+N" coin pop, turrets flash and recoil when firing, buttons squash when pressed, placing makes a dust puff.
+4. Bottom-right MUSIC / SFX buttons turn each on or off.
+
+### Phase 18: Monetization and shop UI
+1. Press Play, open **SHOP** (left menu): Passes and Items tabs. In Studio every item shows **TEST** (ids are placeholders) and grants it for free.
+2. TEST **+20 Slots** → bag max goes up by 20; **Quick Roll** → reveals are twice as fast; **2x Coins** → Coins from kills and waves double (solo). There is no Auto Roll pass or product (Auto Roll is free, see Phase 3 step 7).
+3. TEST **Luck Potion** / **Trait Rerolls** → counts go up (potion button, bag reroll button).
+4. TEST **Revive**, start a run, DEBUG > **Kill me**: you are revived at once ("REVIVED" banner). Kill me again: game over. Without a banked revive, a "You were defeated!" card with a countdown and a REVIVE button shows for 12 s before game over.
+
+### Phase 19: Rebirth
+1. Open **REBIRTH** with a fresh profile: "Reach wave 50 to rebirth" and a "Wave 0/50" bar (steps since D14).
+2. DEBUG > **Unlock worlds** (also marks all worlds cleared and gives 100K Coins). Buy a die and an upgrade, then REBIRTH (tap twice): Coins go to 0, dice and upgrades reset, worlds stay unlocked.
+3. Start a run: Luck shows x1.5 (x2 after two rebirths). Coins from kills are x1.5 too.
+
+### Phase 20: QA fixes
+1. DEBUG > **Unlock worlds**, REBIRTH: works while a D14 step is met. Past the 5th rebirth, REBIRTH again needs a new world 8 clear.
+2. Place a wall, let enemies damage it, pick it up and place it again: it keeps its damage.
+3. A new run starts with 300 Coins and 40 s before wave 1; boss waves are beatable with a few turrets.
+4. Haunted Forest: a turret without a lantern near it doesn't fire at enemies 15+ studs away; with a lantern it uses its full range.
+
+### Quality pass 1: Lighting (Grasslands)
+1. Set Lighting > Technology = Future (Properties). Press Play: the lobby has the bright Grasslands look with a cartoon cloud sky.
+2. Start a Grasslands run: saturated greens, soft shadows, blue haze on distant hills, gentle bloom; nothing near the plaza is blurred.
+3. DEBUG > **Toggle night**: lighting fades over ~2 s to a moonlit blue night that stays readable; toggle again for day.
+4. Start a Desert run: the Desert's own look loads (no Grasslands effects left over).
+
+### Quality pass 2–4: Models, build mode, range and info (Grasslands)
+1. Start a Grasslands run: sandstone plaza (no Core since D7), stone-arch gates with purple portals, varied trees, rocks, flowers, fences and windmills.
+2. Enemies have distinct cartoon models and walk/hop/fly animations; DEBUG > **Next boss** shows a big boss with a crown/aura.
+3. Press **B** (or the 🔨 Build button): the build tray lists placeable items with 3D icons. Pick a turret: the ghost glides with the cursor (drag on touch), snaps to a 2-stud grid (G toggles), shows a blue range ring, turns red with a reason where it can't go. ROTATE / R, PLACE / click, CANCEL / Q. Placing walls keeps you in build mode while you have more.
+4. With a room placed, placing a turret shows glowing slot pads on its roof/walls; placing a second room shows glowing snap edges.
+5. Placed turrets turn and aim their barrels at enemies, recoil when firing and slowly scan when idle.
+6. Tap a placed turret: range ring + stats card (rarity-colored name, mutation, trait, damage, fire rate, range, kills counting up). SELL (tap twice) gives Coins; PICK UP returns it to the bag.
+7. Enemies show health bars once hit (bosses always), damage numbers pop up when turrets hit.
+
+### Quality pass 5–7: UI, VFX, audio (Grasslands)
+1. Press Play: themed UI (navy/purple panels with outlines, icons on every button). Hover a menu tile (or long-press on a phone): a tooltip. Panels pop open and closed.
+2. The left rail: Coins at the bottom left, icon tiles for Dice, Upgrades, Index, Spin, Shop, Rebirth and Settings. Settings has Music and SFX volume sliders (saved) and the Skip reveal option.
+3. In a run: the top card shows the world, wave (red BOSS tag on boss waves), your health bar and enemies left; the roll bar shows Coins, Luck and the CHAIN badge.
+4. Turret shots travel with trails (arrows, cannonballs arcing with smoke, rockets with fire, lightning bolts), sparks on hit, splash rings on explosions; enemies die in a colored poof with coins flying to the camera.
+5. Wave start: a big WAVE banner slams in. DEBUG > **Next boss**: the screen darkens, a boss name card slides in, the camera shakes, a shockwave at the boss.
+6. Enemy hits on you pulse a red screen edge.
+7. Roll a few times: each rarity tier has its own reveal sound and color burst; rarer pulls duck the music.
+8. Test > Device > a phone: everything fits without overlapping the jump button.
+
+### Luxury pass 5: Progress you can feel
+1. Press Play: in the lobby the DAILY calendar opens by itself after ~4 s (the DAILY tile has a red dot). Day 1 glows gold; CLAIM DAY 1 gives the reward (toast); the button then counts down to the next UTC day.
+2. QUESTS tile > DAILY: 3 quests with progress bars. Start a run and kill enemies / roll / place turrets: the bars fill (pushed about once a second), a "Quest complete" toast shows, CLAIM gives the reward. Placing a picked-up turret again doesn't count.
+3. ACHIEVE tab: lifetime goals with progress; finished ones are first with CLAIM and a gold toast "Achievement unlocked". Badges with id 0 are skipped (see Needs the user).
+4. TITLES tab: unlocked titles (e.g. Rookie from First Blood) can be equipped; your name + title float over your head (Shimmer / Rainbow titles move). REMOVE clears it. SKINS tab: equip an unlocked roll skin (e.g. Ember after 1,000 kills); rolls then show an aura + motes around the build-up orb and extra particles in the skin colors (tier colors stay).
+5. DEBUG > **Unlock worlds** is not a clear; to see the ceremony start a run, DEBUG > **+5 waves** up to wave 100 and **Kill all**: slow motion, the camera circles the map centre, fireworks, black bars and a WORLD CLEARED card with the world name, "+N Cash" and "World 2: Desert unlocked!"; tap to skip. The usual WORLD CLEARED screen follows.
+6. LOBBY: the newly unlocked world's portal trembles, its chains shatter in a burst of light and a "World 2: Desert unlocked!" toast shows. It plays only once (SeenUnlockedWorld).
+
+### Luxury pass 1–4 and 6
+1. Press Play: the loading screen (gold logo over a grassy hill with turrets, gold bar, tips) fades into the lobby island: fountain, PLAY button bottom-centre, Dice Shop (west), Index museum (east), leaderboards (north), 8 world portals (locked ones sealed). Walk up to a die: a card with BUY / EQUIP and an effect preview. Walk up to a portal: info card with PLAY (opens the PLAY menu with that world picked).
+2. Start a run, DEBUG > **+1K coins**, **Luck x1M**, roll: rare pulls build up (screen dims, heartbeats, roll bar glows), burst in the tier color with its own sound and banner; some flicker through rarer tiers first. Land a few "xN LUCK" results: a big pulsing chain multiplier grows and the music pitch rises; it shatters when an item lands.
+3. Kill enemies: coins fly into the Coin counter, which counts up; "+1 Index entry!" toasts slide in for new items; item cards have rarity borders (animated for Mythic+).
+4. Wave start: the camera sweeps over the map to the gates (any key/tap skips), then the WAVE banner. Boss waves: a boss name card with silhouette, title and HP bar; boss hits freeze-frame briefly. DEBUG > **Hurt me 25%** x3: below 25% of your health the screen edge pulses red and a heartbeat alarm plays.
+5. With a turret augment (e.g. after wave 10), turrets glow at the base; idle turrets scan and pause.
+6. Footsteps change with the ground (grass, stone plaza, wood); each world has its ambient sounds; music is calmer between waves and louder on busy and boss waves.
+7. Press B: the camera eases out to a higher view, and back when you leave build mode.
+8. After a Legendary or rarer pull, tap PHOTO: UI hides, free camera (WASD/QE + drag, or touch drag/pinch), FILTER and EXIT.
+9. Settings: Camera shake, Wave camera and Hit-stop toggles (saved), Photo mode button.
+
+### Reference pass (rolling, HUD, menus, weapons removed, turret effects)
+1. Press Play: big gold Coins bottom-left, glossy tiles on the left, coloured pills top-centre (Dice, Index, Shop), Claim pill + gear top-right, a featured offer with spinning rays on the right that changes every 4 s. No weapons or hotbar anywhere.
+2. Claim: Daily Rewards with a red header, Day 1–6 tiles and a tall Day 7; today's tile glows gold; "Reward Ready!" claims it (check stamps in). Gear: Settings with ON/OFF pills and yellow sliders.
+3. Start a run, DEBUG > +1K coins, roll: each result pops in a small slot top-centre (3D item on a tier-coloured gem, tilted "1 in N", name). Luck multipliers pop as big "X2"/"X3" badges with a scatter, then line up left of the slot and fly into the next item. DEBUG > Luck x1M: rare pulls add rays and sparkles; 1 in 1K+ for you zooms to the centre with the build-up. FOCUS hides the HUD and shows the roll big in the centre.
+4. Bottom bar: BAG (count), ROLL hexagon (cost / FREE), AUTO on/off, BUILD (count of placeable items), ODDS, FOCUS; Coins and Luck chips above it.
+5. Place turrets of several tiers (DEBUG > Luck x1M): Epic has a spinning ring, Legendary a gold column and orbiting orbs, Mythic flames and runes, Divine a light pillar, Cosmic a galaxy disc, Infinite rainbow glitch. Placing flashes a ring; gates flare at wave start. Settings > Performance trims the effects.
+6. UPGRADE tile: full-screen hex map; drag/pinch; tap a grey hex for its tooltip, tap again to buy (turns blue, next hexes reveal from "?"). Health needs Damage I first.
+7. INDEX tile: 4-wide grid of slowly swaying 3D items with rarity borders and "1 in N"; mutation tabs left, filters right; tap a tile for its card.
+8. REBIRTH tile: "1x ➜ 1.5x Luck/Coins", worlds bar. DEBUG > Unlock worlds, tap Rebirth twice: "Rebirth successful!"; the ⬆ button shows 1 point; Rebirth Stats rows with yellow "+" and Reset.
+
+### No Core (enemies hunt players)
+1. Press Play, start a solo Grasslands run. There is no Core in the plaza; the wave card's bar shows your health (e.g. "100 / 100").
+2. Wave 1: enemies walk in from the gates toward the centre, then chase you. Run somewhere else on the map: they follow (re-pathing around things), and hit you when they reach you (red screen edge, hurt sound, bar drops). Out of combat your health regenerates.
+3. Place a turret: it kills enemies as before. Put a Wooden Fence on an enemy route ~200 studs out: enemies passing within its attract radius stop and attack it. Wall yourself in with structures: enemies attack the structure in their way.
+4. Wave 8+: Gnat Swarm flyers fly straight at you and attack. In Haunted Forest ghosts walk straight through walls toward you.
+5. DEBUG > **Hurt me 25%** x3: below 25% health the screen edge pulses and a heartbeat plays. **Kill me** in solo: "You were defeated!" revive card for 12 s, then DEFEATED game over (respawn after it).
+6. SHOP > TEST **Revive**, restart, **Kill me**: you are revived at once with a ForceField ("REVIVED" banner). **Kill me** again: game over (one revive per run).
+7. With the Second Wind augment (pick it after a boss wave), dying once revives everyone ("SECOND WIND!" banner).
+8. Co-op (2 players): the bar shows "N/2 alive"; a dead player respawns after 5 s; the run ends only when both are dead at the same time.
+
+### Turret roles (D8)
+1. Press Play, start a run, DEBUG > +1K coins, roll a few turrets. Bag cards show the role ("Common · Cannon", "Rare · Tesla").
+2. Place a Gatling (e.g. Rivet Gun), a Sniper/Ballista and a Cannon. Tap each: the card header says "RARE GATLING" etc.; ranges differ (Gatling ring small, Sniper ring huge), fire rates differ (Gatling sprays, Sniper fires every ~3 s at the toughest enemy).
+3. Cannon/Rocket/Mortar shots hit groups (splash ring); Tesla lightning jumps between enemies (chains in its card); Frost slows everything in its splash.
+4. INDEX: tap an owned turret: the tooltip shows its role and blurb, damage, fire rate, range, splash/chains/slow.
+5. Command bar: `local C=require(game.ReplicatedStorage.Shared:Clone().Util.ItemCatalog) local a,b=C.Get("PebbleShooter"),C.Get("RivetGun") print(a.Stats.Damage*a.Stats.FireRate, b.Stats.Damage*b.Stats.FireRate)`: DPS grows with rarity, not with role.
+
+### Free rolls, placement caps (2026-12-13)
+1. Start a run: no ROLL button; Auto Roll rolls by itself (AUTO pauses). Each result blooms in at the top centre (see "Roll pop and Luck badges" below).
+2. The gold EQUIP BEST button shows "Turrets 0/3 · Walls 0/3". DEBUG GiveItem 4x the same turret, press EQUIP BEST: 3 placed near you, the 4th stays in the bag ("Turret limit reached" if placed by hand). Pick one up: it returns to the bag.
+3. Let enemies destroy a wall: "gone for good", it never comes back.
+4. Bag and Index have no "All" tab. Damage numbers have no "!". Enemies take ~10x longer to kill.
+
+### Structure connections (D9)
+0. Stacking: place a Timber Shack, then hold another structure over it: the ghost sits on its roof; place it (a two-storey shack). Pick up the bottom one: the top one drops to the ground (see "Falling stacks" below).
+1. Press Play, start a run, DEBUG > +1K coins and roll (or `DebugRequest("GiveItem", id)`) a few walls, rooms, a platform and a lantern.
+2. Place a room, then hold a wall near one of its sides: the room's sides glow; the wall slides along the side and clicks to both corners and the centre; press R to turn it across the side (a wall sticking out of the corner).
+3. Place walls end to end: a straight line with one post at each joint; turn one with R at the end of a line: an L corner.
+4. Place a second room next to the first: flush, same floor height, one post where they meet; the first room's wall-slot ledge on that side disappears (and that slot no longer glows for turrets).
+5. Pick up the second room: the ledge and post come back.
+6. Leave a one-room gap between two rooms and place a room near it: it fills the gap flush with both.
+
+### Lobby areas (themes, museum)
+1. Press Play. Left of the fountain: a marble museum front with "ITEM INDEX" in gold, red banners and columns. Right: the "DICE SHOP", a dark plum marquee arch with gold piping, one ring of warm bulbs, a pair of big rounded dice on top (6 and 1) and a few dice at its feet. It is calm next to the Item Index, not a wall of white dice.
+2. Walk into the Index hall: the Index menu opens on the HUD. Inside, two Infinite turrets turn on marble pedestals with name / "1 in N" plaques. Walk out and back in: it opens again.
+3. Neither hall has meadow grass growing over its floor; the Dice Shop inside is dark plum with the glowing dice on their pedestals.
+
+### Item Index museum
+1. Press Play and look at the Item Index from the plaza. Behind the marble arch and its columns is a darker stone wall with a white marble doorway, a glowing amber fanlight, "HALL OF RARITIES" over the door, two red banners and two warm sconces. Through the door: a red runner leading to a glowing glass case.
+2. Walk in. The room is dark: oxblood walls, a navy vault with gold arches, a dark checker floor. Light falls on the exhibits. You see the centrepiece turret turning in a glass cylinder (rainbow ring for Infinite) behind gold posts and red ropes, a lectern label "THE RAREST TURRET · name · INFINITE · 1 in N", and six glass cases (Legendary → Infinite) with black-and-gold labels.
+3. Eight gold-framed world paintings with picture lights and brass labels; a red drape behind the centrepiece; a rarity-scale panel above it with all 10 tiers; two leather benches.
+4. A few steps past the door the Index menu opens. Walk back out of the door: it closes by itself (and the background blur goes away).
+
+### Rarity text
+1. Press Play, PLAY SOLO, DEBUG > **Luck x1M**. Each roll result's "1 in N" above the slot is in its tier's colours:
+   - Common grey, Uncommon green, Rare blue.
+   - Epic purple with a soft glow.
+   - Legendary gold with a white shine sweeping through.
+   - Mythic red with embers rising.
+   - Divine white-gold with stars.
+   - Celestial ice-blue to violet with stars.
+   - Cosmic nebula colours with smoke curling up.
+   - Infinite rainbow with rainbow smoke and an occasional red/cyan glitch.
+2. (The reel cards are gone since the bloom pop.)
+3. Tap a placed turret: its name on the card has its tier's ramp (and shine from Legendary). The tier line under it matches.
+4. Bag and ODDS: item names and tier names are in their tier's colours. Infinite rows slowly cycle the rainbow.
+5. Lobby Item Index museum: the case plaques' tier names glow (stars on Celestial, smoke on Cosmic and Infinite).
+6. Close buttons on the turret card, Odds and Build show a plain "X" (no empty box).
+
+### Lobby portals (landmarks, train)
+1. Press Play. From the plaza every portal sits inside its own landmark with a floating world title: tunnel hill (Grasslands), sandstone mesa (Desert), ice arch (Snow), hollow tree (Swamp), basalt + lava fall (Volcano), seashell (Ocean), crypt mound (Haunted), marble arch on clouds (Sky). None are hidden behind the Dice Shop or Item Index.
+2. On the lawn next to the Grasslands tunnel a little train circles and disappears through two tunnel mouths.
+3. Walk up to a locked portal: the seal and info card still show as before.
+
+### PLAY menu (D10)
+1. Press Play: no party pads on the plaza; a green PLAY button bottom-centre with a shine sweep.
+2. PLAY opens the menu (SOLO / WITH OTHERS, 4x2 world picture cards). PLAY SOLO starts a Grasslands run at once and the PLAY button hides during the run.
+3. WITH OTHERS > CREATE PARTY: your party view (headshot + crown, "Waiting..." slot, 2/3/4, INVITE, LEAVE, START greyed until a second player joins); the PLAY button reads "PARTY 1/2" in teal. LEAVE: back to the tabs, the party is gone.
+4. Two clients (Test > Clients and Servers): player 2 sees the party under OPEN PARTIES and JOINs; the leader presses START, both see the countdown and the run starts with 2 players (BASE SHOP stall appears).
+5. Walk up to a world portal and press PLAY on its card: the menu opens with that world picked.
+
+### Art direction: Grasslands
+1. Set Lighting > Technology = Future. Press Play and start a Grasslands run (`RunRequest("StartSolo",{World=1})` or PLAY > SOLO).
+2. From the plaza, each road has its own look: North a farm road (farmstead, windmill on the hill, flower field), East a forest road (birch grove, rest stop with a campfire), South a meadow road (blossom orchard, thatched cottage, a pond with reeds south-east), West a ruins road (watchtower on the north-west hill, campsite, pine wood). Stone gate pillars with lanterns mark each road at the plaza edge.
+3. Roads stay clear (nothing collidable on them); lanterns line both sides; the edge of the map is a tree line, then rock mountains, then snow-capped peaks.
+4. DEBUG > **Toggle night**: warm lantern pools along the roads, blue moonlit surroundings.
+5. Enemies from all 4 gates walk in along the roads to the centre.
+6. Test > Device > a phone: the ground and enemies are visible above the grass.
+
+### Art direction: Desert
+1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO > Desert. You spawn on a sandstone plaza. Around the base rim are four striped shade pavilions (red and teal) with braziers, low sandstone walls, agave planters and gate pillars at each road.
+2. From the plaza each sector has its own scene:
+   - East: an oasis with a pond, palms, reeds, a pergola, a well and tents.
+   - South: a caravan camp with tents round a fire, market stalls, a tall windcatcher and a corral.
+   - West: temple ruins on the ridge, with an avenue of obelisks and giant stone feet.
+   - North: a canyon with a great rock arch, mesas, hoodoos and a fossil ribcage.
+3. The roads are packed earth lined with torch posts. Each has its own roadside: hoodoos NE, palms SE, obelisk milestones SW, bones NW. Enemies from all 4 gates walk in along them.
+4. The map edge is banded sandstone cliffs of different shapes, with spires, and big buttes faded in the haze beyond. Nothing looks grey or snowy, and there is no grass.
+5. Stand in the sun: "Scorching sun!" shows under START WAVE (not over the roll result). Step under a pavilion: it goes away.
+6. Wait for a SANDSTORM (or set RunState `Weather` = "Sandstorm" on the server): dust rolls in, the sky goes dusty amber and the distance fades into one even amber. The first storm of a session may show a pale blue rim for a few seconds. When it ends, the blue sky and the normal haze come back.
+7. Test > Device > iPhone: the scenes read behind the HUD, and the hazard pill fits under START WAVE.
+
+### Art direction: Snow
+1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO > Snow. You spawn on a blue-grey slate plaza with warm yellow lamps at the road gaps.
+2. Around the base rim stand four warming huts (two red, two blue) with a fire inside, braziers, low snow-capped walls that follow the ground, and rune gate pillars at each road.
+3. From the plaza each sector has its own scene:
+   - North-east: a frozen lake with red and blue fishing huts, a jetty and a frozen waterfall between two snowy peaks.
+   - South-east: a hamlet in a hollow: a long lodge with banners, log cabins with glowing windows and smoking chimneys, a well and woodpiles.
+   - South-west: a crystal grove of glowing cyan crystals round a giant ice spire.
+   - North-west: a frost shrine on a snowy dome: a tall rune monolith in a ring of rune stones, with braziers.
+4. Roads are trampled snow lined with lantern posts, and each has its own roadside (pines, fences, crystals, cairns). The map edge is a belt of tall pines, then jagged snowy crags, then far peaks in a pale blue haze. Nothing is green and the lit snow is white, not pink.
+5. Stand in the open: the Frost pill rises. Step into a warming hut: it drops to 0.
+6. Wait for a BLIZZARD (or set RunState `Weather` = "Blizzard" on the server): the distance goes to an ice-blue whiteout under a grey cloud deck, and thick snow streaks past. Frost rises fast. When it ends, the blue sky and normal haze come back.
+7. Test > Device > iPhone: the scenes read between the HUD pieces.
+
+### Art direction: Swamp
+1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO > Swamp. Around the plaza the ground is deep green moss with brown mud tracks, under a warm low sun and an olive haze; looking away from the sun a green band hangs on the horizon.
+2. Around the base rim stand four reed-thatched stilt shelters (red or purple banners) with low mossy walls, fern planters, and carved totems with lime flames at each road.
+3. From the plaza each sector has its own scene:
+   - East: a stilt village on a lagoon: stilt houses with glowing windows, boardwalks, a pirogue and a lantern watchtower with a red flag.
+   - South: a grove of giant glowing mushrooms in violet, teal and lime round one huge violet mushroom, with a fairy ring.
+   - West: a witch's hut on a stump in a lily pond, with a cauldron and two totems in front and willows, mangroves and dead snags round the far bank.
+   - North: a stepped slate temple half-sunk in a pond with lime runes and a flame on top, and a big stone frog idol with glowing eyes facing it.
+4. Roads are mud tracks lined with crooked lime lantern posts. Open flats between the scenes have olive sedge with grass blades. The map edge is a belt of giant flat-crowned cypresses with mossy banks, and colossal trees fading into the haze beyond.
+5. Wait for POISON FOG (or set RunState `Weather` = "PoisonFog" on the server): a sickly olive-green murk rolls in under a cloud deck, glowing spores drift down past you, and "Poison fog! Take shelter" shows under START WAVE. Step under a rim shelter: the pill goes away.
+6. Test > Device > iPhone: the scenes read between the HUD pieces, and the hazard pill fits under START WAVE.
+
+### Art direction: Volcano
+1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO > Volcano. A dusk sky of smoky orange clouds hangs over black basalt and pale ash flats. The plaza is basalt with a glowing lava star.
+2. Around the base rim stand four basalt-column shelters with braziers, low walls and planters, and fire pillars mark each road mouth. The roads are ash tracks lined with caged lava lanterns.
+3. From the plaza each sector has its own scene:
+   - East: the Great Forge with a glowing furnace mouth and smoking chimneys, above a lava lake with drifting dark crust and a ring of basalt chunks on its shore.
+   - South: a steaming turquoise pool in a cream sinter bowl, with yellow sulphur mounds, steam vents, fire crystals and a geyser behind.
+   - West: a red-roofed fire temple on a plateau, at the end of an avenue of rune obelisks and red banners.
+   - North: a giant horned dragon skull in profile at the foot of a hill, with ribs and vertebrae arching out of an ash hollow.
+4. The map edge is a dark mountain wall with obsidian spires. With graphics quality turned up, far volcano cones with glowing lava streams stand beyond it; on low settings the horizon glows red instead.
+5. START WAVE 1: enemies from all four gates walk in along the ash roads. The lava rivers wind over the low ground with dark crust banks and embers, and move each wave.
+6. Wait for an ERUPTION (or set RunState `Weather` = "Eruption" on the server): a grey-brown ash haze and glowing embers drift down, and the sky stays.
+7. Test > Device > iPhone: the scenes read between the HUD pieces.
+
+### Lobby luxury pass
+1. Press Play. The lobby is a frosted night meadow: tall lavender-white grass, curving pale walkways, no paved floor and no lamp posts. No arrows on the walk from the spawn point to the fountain.
+2. Every path mouth around the fountain plaza has a light gate (two posts with amber lanterns and a string of coloured bulbs), except the walk from the spawn: from where you spawn you walk straight to the fountain with nothing in the way.
+3. Portal doors glow like windows into their worlds (sky, horizon glow, biome silhouettes, path of light). The Grasslands door is not covered by its stone arch. Locked doors show a dark "LOCKED / Clear World N" pill behind the chains, with nothing bleeding past the door frame.
+4. The back mountains are night-blue, so the doors and signs stand out. Frost-capped boulders and glowing crystals sit on both sides of the spawn walk.
+5. PLAY SOLO, then DEBUG > Kill me, then LOBBY: the run map loads with green grass, and back in the lobby the frosted meadow, walkways and grass length are all restored.
+
+### Lobby volcano and trees
+1. Press Play. From the spawn, two tall dark-teal trees frame the walk to the fountain. Their crowns overhang the top of the view, and the DICE SHOP sign and the ITEM INDEX inscription are both readable.
+2. Behind the leaderboards, tall trees and pines stand in the middle distance with a string of coloured bulbs between them. Behind the spawn there is a small forest.
+3. The Volcano portal is a faceted dark cone with a glowing crater, smoke, two lava seams running down its sides and a glowing ring around the door. It is not covered by the Ocean shell.
+4. No tree stands on a walkway, and none hides a portal door from the plaza.
+
+### Feel pass: daily rewards, boosts, menu motion, HUD look
+1. Press Play. After ~4 s the Daily Rewards calendar opens with a red checkered header. Day 1 has 2 Luck Potions, Day 2 Trait Rerolls, Day 3 Coin Potions, Day 4 Speed Potions, Day 5 Lucky Spins, Day 6 Mutation Potions, and Day 7 a FREE REBIRTH with Super Luck potions and rerolls. No day gives only Cash.
+2. Behind the open calendar the world is blurred and the camera has leaned in a little. The top pills and the PLAY button are gone, and the side tiles stay. Close it: the blur fades and everything comes back.
+3. Tap Day 1 (or "Reward Ready!"): a green check stamps in and a "+2 Luck Potions" toast shows. The Boosts tile gets a red dot.
+4. Boosts tile: 5 potion rows. USE on Luck Potion: the row lights green with a timer bar that reads "(paused)" in the lobby. The HUD bottom-right shows the potion timer with a pause mark.
+5. PLAY SOLO: in the run the timer counts down and Luck shows x2. Coins are hidden in a run; the roll bar's Luck chip shows the boost.
+6. DEBUG > **Daily day 7**, then claim Day 7: "Rebirths 1" shows under the Coins and nothing is reset (Coins, dice and upgrades stay).
+7. Open any rail tile: the window pops up from small and low, slightly overshoots and settles; switching tiles swaps the menu at once. In a run the roll bar slides down while a menu is open, and the roll result slot never sits on top of a menu.
+8. The rail tiles are saturated colours (the Shop tile is a slowly turning rainbow), red badges pulse, and the Dice/Index/Shop pills at the top are gold, blue and green.
+
+### Turret designs by rarity
+1. Press Play, PLAY SOLO, DEBUG > **Luck x1M**, and let a few turrets roll (or `DebugRequest("GiveItem", "TheLastShot")`, `"KrakenCannon"`, `"DawnChoirLance"`).
+2. Place a Common and an Infinite turret side by side: the Infinite one is about 2.6 times as big.
+3. Each Epic+ turret has its own design:
+   - Epic and Legendary: brass steampunk gatlings, mortars and cog-wheel cannons.
+   - Mythic and Divine: tesla towers, a kraken cannon, angel-wing lances, crystal spires, a clock tower.
+   - Celestial and up: railguns with floating coils, missile batteries, black holes, a lying prism.
+4. Spinning barrels, rings and orbs move; heads aim at enemies.
+5. Place a room and try to mount a Legendary+ turret on its wall: there is no wall pad for it (roof pads still work).
+
+### Placement assembly
+1. Press Play, PLAY SOLO, give yourself a turret and a wall, and place the turret.
+2. Its pieces fly in from around it, bottom first, and snap into place with ticks that rise in pitch. Then the head drops on, spinning, and locks with a metal clunk, a small camera shake and a dust puff. Rarer turrets take a little longer and shake a little more.
+3. On a phone or with a gamepad you feel a light tick per piece and a thump at the lock. Settings > **Vibration** OFF stops it.
+4. Place a wall: a shorter, lighter version.
+5. After the lock the turret's tier effects (rings, pillars, particles) appear and it fires normally.
+
+### Turret hotbar, swaps, traps, full bag, Coins per kill, hordes, rifts, room passages (2026-12-14)
+1. Press Play, PLAY SOLO, DEBUG > **Luck x1M** and let a few turrets roll. Press **EQUIP BEST**: up to 3 turret cards appear above the roll bar (tier name in its colours, a 3D model, DPS). Drag a card onto the ground: it places there. Drag another onto a placed turret: a gold outline shows "Swap with ..."; let go and they swap (the old one goes back to the bag). On PC, 1–3 start normal build mode for that card.
+2. Every placed turret has a tag with its tier and DPS; walls have a smaller tag with their tier and what they are.
+3. (Traps were removed on 2026-12-14: the bag has only Turrets and Structures tabs.)
+4. Fill the bag (30/30): rolling continues; a toast says the weakest items are sold automatically and Coins go up.
+5. Kill enemies: Coins (roll bar chip) go up with each kill, more for tougher enemies and later waves, plus a wave-clear bonus.
+6. Waves come fast (5 s breaks) with crowds of weak enemies (about 20x as many). They appear at glowing rifts about halfway between the map edge and the centre, never at the edge gates, and the rift bursts as each group comes out.
+7. Place two Timber Shacks side by side: a doorway is cut through both shared walls. Stack a shack on another: a square hatch in the floor above and a wooden ladder inside the lower room; climb it. Pick up the upper room: the roof closes again.
+
+### UI theme and casino roll sounds (2026-12-14)
+1. Open each menu (Shop, Dice, Upgrades, Index, Quests, Spin, Boosts, Settings, Rebirth, Bag, Odds, PLAY): each has a charcoal body, a coloured checkered header in its tile's colour with a big glossy icon and a white stroked title, and a red square X in the same spot. Tabs are grey pills, the active one in the header colour; buttons are glossy colour blocks with white stroked labels.
+2. In a run the wave card and boss bar are charcoal checkered cards; TURRETS (orange) and STRUCTURES (blue) are glossy blocks with a turning 3D model sticking out of the top (D16); ODDS and FOCUS (grey) have their icons.
+3. Each roll: a slot-machine ding as the result pops in. Landing on a Luck multiplier plays a jackpot ping (higher for bigger multipliers); x5 and up adds casino bells, x10 and up the jackpot jingle.
+4. Open Settings: the gear in the header is a glossy 3D gear. Open the Lucky Spin: a colourful casino wheel with blinking rim bulbs, a prize icon on each wedge, the amounts along the rim and a red pointer at the top. On a phone (Test > Device > iPhone) the pointer stays clear of the "One free spin every day!" line.
+5. At each wave start a blue GET READY ribbon and a huge gold WAVE N slam in below the roll result (red BOSS WAVE on boss waves), with no box behind them.
+6. DEBUG > Kill me: a themed DEFEATED card with PLAY AGAIN, LOBBY (and CONTINUE WAVE N with a checkpoint).
+
+### Move placed things (2026-12-14)
+1. Press Play, PLAY SOLO, place a turret and a Timber Shack with a turret mounted on its roof.
+2. Tap the turret: the card has a green MOVE button above SELL / PICK UP. Press it: the turret fades in place and a ghost follows your cursor (touch: drag). Place it somewhere else: it rebuilds there with the same health and kill count, and the turret cap is unchanged.
+3. MOVE the shack: the roof turret moves with it. Try to drop the shack overlapping its old spot: allowed (it doesn't block itself).
+4. Stack a second shack on the first and press MOVE on the bottom one: "Move the piece on top of it first".
+5. Place two of the same turret: both place (no "already placed" message), up to your turret cap.
+
+### Turrets 2x faster, 1.5x stronger (2026-12-14)
+1. Press Play, PLAY SOLO, give yourself a Gatling (e.g. `DebugRequest("GiveItem", "RivetGun")`) and a Sniper and place them.
+2. Tap each: the card shows twice the old fire rate (Gatling 10/s, Sniper 0.6/s) and 1.5x the old damage per shot; the tag DPS is 3x what it was.
+3. The Gatling visibly sprays about 10 shots a second at a crowd; waves still spawn the full horde (20x).
+
+### One currency: Coins and the Run Shop (D12, D17)
+1. Press Play. Bottom-left a gold coin and "300", with "Luck x1" under the number. Buy the Stone die in the Dice Shop (100 Coins): the number drops to 200 and the line reads "Luck x2".
+2. PLAY SOLO. The bottom-left Coins hide; the roll bar's Coin chip shows the same number. A gold **Run Shop** tile sits at the top of the left rail, where Rebirth was. After a few seconds a toast says to spend Coins in the RUN SHOP and that they are kept for Dice and Upgrades too.
+3. Tap the Run Shop tile, or the Coin chip. The RUN SHOP opens with your Coins in a pill in the header, then four sections:
+   - Turrets: Hot Ammo, Rapid Fire, Long Barrels.
+   - Defense: Vitality, Field Repair.
+   - Build: Extra Turret, Extra Wall.
+   - Fortune: Fortune Boost, Coin Magnet.
+
+   Each row shows its level and bar, "+10% turret damage   next +20%" and a coin price. Prices are 4x higher in world 2, 16x in world 3 and so on.
+4. START WAVE 1 and let turrets kill: the chip counts up with each kill, then jumps with the wave-clear bonus. DEBUG > Next boss, kill it: a "Boss bounty! +N Coins" toast and a big jump.
+5. Buy Vitality: the wave card shows 120 / 120 health. Field Repair with nothing damaged says "Nothing needs repairs" and costs nothing.
+6. While you can afford something, the Run Shop tile has a red badge. At game over or back in the lobby the tile goes away, Rebirth returns and the bottom-left Coins show your new total (nothing was taken away at the end of the run).
+7. Open Dice, Upgrades, Rebirth, Shop, Spin, Daily and Quests: every price and prize is in Coins with a coin icon; no "$" or "Cash" anywhere. Rebirth reads "1x Coins > 1.5x Coins" and "Resets Coins, dice and upgrades".
+8. With a checkpoint (wave 25), CONTINUE restores the wave, bag, placed things and Run Shop levels; your Coins stay as they are now.
+9. Co-op (2 players): each player has their own Coins and both get the full kill Coins; a Run Shop level bought at the BASE SHOP is paid by the buyer and helps both.
+
+### Waves wait for you: START WAVE and AUTO WAVE (D13)
+1. Press Play, PLAY SOLO. Under the wave card a green **START WAVE 1** button breathes, with an **AUTO WAVE** check box beside it. Nothing starts by itself.
+2. Press START WAVE 1: wave 1 starts. During the wave the button is hidden (the check box stays).
+3. Let the wave's spawning end with enemies still alive: the wave doesn't end until every enemy is dead. Then START WAVE 2 shows and waits.
+4. Tick AUTO WAVE (green check): the button reads "WAVE 2 IN 5s" and counts down; the wave starts at 0, or at once if you press it. Untick it: the next break waits again. The choice is remembered.
+5. Co-op (2 players): one presses START: the button reads "READY 1/2" until the other presses it or has AUTO WAVE on.
+
+### Roll pop and Luck badges (2026-12-14)
+1. Press Play, PLAY SOLO, leave Auto Roll on. Each result appears at the top centre: the item on its tier-coloured crystal blooms from small to full size with a soft glow in its tier colour behind it. No strip of items rolls down any more. The next result replaces it in place, about every 1.5 s.
+2. The first Luck multiplier of a chain (e.g. X2): the item disappears, a big soft green glow with faint rays and a big "X2" fills the slot and shrinks, then a green scalloped clover badge with "X2" pops in. Little green clovers scatter across the screen.
+3. Another multiplier: the X2 badge slides left and the new badge (e.g. blue X3) lands big where the item was and shrinks. The row and the slot stay centred on screen together.
+4. The next item blooms in to the right of the badges. A moment later the badges fly into it, it flashes, and the slot slides back to the centre.
+5. Badge look: a thick black outline, a soft shadow, a darker inner band, four leaves meeting in an X, and bright text (lime on green, light blue on blue). x10 is gold, x1000 cycles rainbow.
+6. DEBUG > **Luck x1M**: a 1 in 1K+ pull after a chain clears the badges before the cutscene zooms in.
+7. Test > Device > iPhone: the slot, three badges and the item fit under the wave card.
+
+### Grasslands monsters (voxel since 2026-12-15)
+1. Press Play, PLAY SOLO, START WAVE 1. Green voxel goblins with daggers walk in; their legs swing and their arms pump.
+2. Spawn the rest from the command bar on the client, one line at a time: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "DashHare 5 Spawn1")`. Do the same with `GnatSwarm`, `SpitterToad`, `ShieldBeetle`, `BoulderBrute`, `HollowStump`, `ThornbackTitan` and `VerdantColossus`.
+   - Brown wild boars charge in.
+   - Purple bats flap in the air.
+   - Pink slimes hop.
+   - Blue-shelled beetles skitter.
+   - A big brown bear lumbers in.
+3. Stand still near them: on each hit the arm swings and the body lunges.
+4. The bosses, each with its name on the boss bar and boss card:
+   - Elder Treant: a leafy tree creature with glowing eyes.
+   - Orc Warlord: a 22-stud orc with an axe and a red glow.
+   - Verdant Colossus: a 33-stud mossy stone golem with glowing cyan runes.
+5. Kill them (DEBUG > Kill all): each falls apart into tumbling pieces that fade.
+6. No goblin with spiky hair, hare, toad, troll or root monster appears anywhere: `ServerStorage.MonsterKit` holds only `Vox…` kits.
+7. Test > Device > iPhone: every monster type is easy to tell apart by its silhouette and colour on the grass.
+
+### Voxel monsters, worlds 2–8 (2026-12-15)
+1. In Edit, run in the command bar: `print(#require(game.ServerStorage.MapTools.VoxelMonsterBuilder:Clone()).KitAll())`. It prints 94, and `ServerStorage.MonsterKit` holds only `Vox…` kits. Then bake them: `print(require(game.ServerStorage.MapTools.MonsterKitBake:Clone()).BakeAll())`. Do both again after any change to the VoxelMonsters data.
+2. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 2 (Desert), START WAVE 1: clay-red voxel scorpions skitter in.
+3. Spawn the rest of the world from the client command bar, one id at a time: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "SandJackal 5 Spawn1")`, then ScarabCloud, CactusSpitter, SandstoneGuard, TombBehemoth, BurrowingWyrm, PharaohSentinel, SunscorchedSphinx.
+   - Tawny jackals run on long legs; teal-and-gold scarab wasps fly.
+   - Tomb archers carry bows; the lapis tomb guard has a sword and shield; the grey mummy shambles with its arms out.
+   - Bosses: a black-and-gold emperor scorpion with a glowing stinger, a basalt-and-gold pharaoh golem, a tawny minotaur with a big axe.
+4. Stand next to them: on each hit the arm swings and the body lunges. Axes, staves, clubs and swords come down in front of the monster, never behind it.
+5. Kill them (turrets or DEBUG > Kill all): each falls apart into tumbling pieces that fade, with a puff in its main colour. Bosses too.
+6. Repeat for worlds 3–8 with their ids from `Data.Enemies`. Ground monsters stand on the ground, ghosts and elementals hover just above it and flyers fly. Every monster reads clearly against its world's ground from the normal camera and in Test > Device > iPhone.
+7. Desert again: spawn 3 of each of DuneScuttler, SandJackal, CactusSpitter, SandstoneGuard, TombBehemoth and SunscorchedSphinx at `Spawn1`. Within about 40 s all 18 reach you, the three Minotaur bosses last. None stays standing at the rift.
+8. DEBUG > **Next boss**: the boss card's portrait shows the whole Emperor Scorpion (claws and raised tail) as a black silhouette on a light grey backdrop. In Test > Device > iPhone no toast covers the card while it is up.
+9. Test > Device > iPhone, open the Daily Rewards (or any menu) while toasts are showing: the toasts sit below the window's X, so a tap on the X closes the menu.
+
+### Platforms, no traps, rebirth steps, roll ticker, monster spacing, HUD layout (2026-12-14)
+1. Press Play, open REBIRTH in the lobby: "Reach wave 50 to rebirth" in gold and a "Wave 0/50" bar.
+2. PLAY SOLO. The wave card and START WAVE sit at the top left, just right of the Roblox menu buttons. The roll slot is at the very top centre, right of the wave card. No name floats over your character.
+3. Watch Auto Roll: before each result, 5–9 other items flick through the slot with a crisp click each (no whiny pitch slide), slowing down, then the result blooms in with its ding.
+   - Each flicking item shows its own model under its own name, never the previous item's model and never an empty crystal. That holds with the TURRETS panel open too.
+   - The TURRETS / STRUCTURES button models and the Index tiles sway smoothly, and a tap on TURRETS gives its model a springy wiggle.
+4. Land a Luck multiplier: the badge sits in the slot; when the next roll starts it slides left first, and the flicking items play beside it, never behind it.
+5. Give yourself a Stilt Platform and a Dandelion Mortar (`DebugRequest("GiveItem", "StiltPlatform")`, `"DandelionMortar"`). Place the platform; in build mode the mortar shows 5 roof pads on it (4 corners + centre). Mount mortars on the corners. The centre pad then says "Too close to another turret".
+6. No mines roll and the Odds list has none.
+7. `DebugRequest("SpawnEnemy", "ThistleWalker 25 Spawn1")`: the goblins walk in as a loose crowd with space between them, not stacked into one spot; small ones step aside for trolls.
+8. Test > Device > iPhone: the wave card, roll slot and Claim pill share the top row without overlapping; "+1 Index entry!" toasts appear below the roll slot, not on its item name.
+
+### TURRETS and STRUCTURES buttons (D16)
+1. Press Play, PLAY SOLO, DEBUG > Luck x1M or give yourself a few turrets and structures (`DebugRequest("GiveItem", "PebbleShooter")`, `"StoneKeep"`).
+2. The roll bar shows ODDS, an orange **TURRETS** button with a grey 3D gatling swaying on top, EQUIP BEST ("Turrets 0/3 · Structures 0/3"), a blue **STRUCTURES** button with a grey 3D castle, and FOCUS. Each red badge counts that kind in your bag.
+3. Tap TURRETS: the model spins once and the TURRETS panel opens: orange header with the 3D gatling, "TURRETS N", "Bag n/30 · Rerolls n", only turret cards, "Select items to sell" and "Sell N unused". Tap X.
+4. Tap STRUCTURES: the blue STRUCTURES panel with only structures and its own "Sell N unused". PLACE on a card starts build mode.
+5. Press EQUIP BEST, then open either panel: the turret hotbar disappears with the roll bar and comes back when the panel closes.
+6. Press B: the quick build tray still opens.
+7. Test > Device > iPhone: "TURRETS" and "STRUCTURES" are readable on the bar; the panel fits the screen.
+8. Every card shows a 3D picture of its item on a stage in its tier colour (gold for Divine, a dark rainbow for Infinite), with the mutation top-left and the trait bottom-left. Big turrets fill their stage like small ones.
+9. Leave the TURRETS panel open while Auto Roll runs: new items pop in as new cards, and the other cards and pictures stay put (no flicker).
+10. Every turret card shows its tier in the tier's colours (Infinite cycles the rainbow) with its role ("Infinite · Sniper"), and a big DPS number with a small "DPS" over it, bottom-left beside PLACE. Rarer turrets have bigger numbers (Common in the tens, Infinite in the trillions: "1.6T"). Structure cards say "HEALTH" and name the kind ("Rare · Platform", "Uncommon · Room"). The sell value is a coin chip in the stage's top-right corner.
+
+### Loading screen and PLAY menu (2026-12-14)
+1. Press Play. The loading screen shows a sunny grassy hill with clouds, a big gold "ROLL A / DEFENSE" logo with a die tumbling onto a six, a red "ROLL · BUILD · DEFEND" ribbon and three turrets turning on the hill. The gold striped bar fills, tips change every few seconds. The status line reads "Lighting up the world..." for a few seconds while the bar finishes. Then the logo punches and everything fades into the lobby with a whoosh. The lobby's lanterns, bulb strings and glows are already lit when it appears, and nothing switches on afterwards.
+2. In the lobby: a green PLAY button breathes at the bottom centre, with a flaming sword sticking out of its left end that rocks gently. A shine sweeps across it every few seconds.
+3. Close the Daily popup and press PLAY. The cards scale in with a sweep sound. Each world is a picture card: Grasslands hills, Desert ruins and cacti, Snow pines, Swamp mushrooms, a volcano, palm islands, a haunted forest and sky clouds. Each has a number badge, its name and a status line.
+4. Locked worlds are greyed with a lock chest in the corner and "Clear world N" in red. Tap one: an error buzz and the card wiggles. Grasslands has a gold outline and a gold check.
+5. NEW RUN / CONTINUE switch (CONTINUE reads "NO SAVE" without a checkpoint), and a big green PLAY SOLO with "World 1 · Grasslands" under it. Press it: whoosh and power-up, the menu closes and the run starts.
+6. WITH OTHERS: the cards get shorter; OPEN PARTIES and 2/3/4 PLAYERS + CREATE PARTY fit under them, and the subtitle says Coins are shared.
+7. Test > Device > iPhone: the loading screen fills the whole screen, including behind the notch, and "Ready!" sits above the TIP pill. The PLAY menu covers the left rail, has no subtitle, and shows the worlds as one row you swipe sideways, with PLAY SOLO visible.
+8. No "Start Solo Run" box with world numbers appears anywhere, in Studio or live.
+
+### Sound and haptics audit (feel pass F5)
+1. Press Play. When the Daily popup opens, a soft sweep plays. Close it: a light whoosh. Open the Shop tile, then the Dice tile straight from it: one sweep only (switching menus doesn't re-sweep).
+2. On a phone or with a gamepad (Settings > Vibration ON):
+   - Every button press gives a light click vibration.
+   - A locked world card gives two short buzzes.
+   - PLAY SOLO gives a rising swell.
+   - Turn Vibration OFF: all of it stops, and the sounds stay.
+3. PLAY SOLO, tick AUTO WAVE. The last 3 seconds of "WAVE 1 IN Xs" tick, each a little higher, then the wave horn plays with a long rumble (a stronger one on boss waves).
+4. In a wave, let an enemy hit you (or DEBUG > Hurt me 25%): a bump with each hit, at most twice a second.
+5. A Luck multiplier landing gives a quick double tick. A rare pull's build-up heartbeats each thump, and the burst kicks. A cutscene pull (1 in 1K+) rumbles hard.
+6. Lucky Spin: each wedge tick vibrates lightly and the prize gives a swell.
+7. Finish a daily quest: a "Quest complete" toast with a chime. Unlock an achievement: a gold toast with the level-up sound.
+8. Two clients in a party: when the leader presses START, the last 5 seconds tick, rising.
+9. Settings > SFX at 0: the vibrations above still play.
+
+### Augment picker, revive offer, lobby card, build tray (feel pass F4)
+1. Press Play, PLAY SOLO, DEBUG > **Next boss**, then **Kill all** until the boss wave ends. The world blurs, the roll bar slides away and a window opens: purple "CHOOSE AN AUGMENT" header with a seconds pill, "Boss defeated!" and a gold timer bar.
+2. Three cards, each with a coloured band for its group (orange Turrets, red Defense, green Fortune, gold Coins), a big glossy icon of its own bobbing above the band, a small group tag, the name, the effect in the same size on every card, and a PICK button in the band's colour.
+3. Wait until 5 seconds are left: the bar and the seconds turn red and tick, rising in pitch.
+4. Press PICK on one: it gets a gold outline, a gold check pops in and it reads PICKED; the other two dim and shrink. Half a second later the window closes and the blur goes.
+5. Under START WAVE a small "AUGMENTS" strip shows the picked augment's icon. Tap it: a list with its icon, name and effect drops down. Tap again to close.
+6. DEBUG > **Kill me**: the world goes dark red and blurred, and a "YOU WERE DEFEATED" window (red header with a skull) shows a beating winged heart, "Keep your run going!", a red timer bar and a big green REVIVE (TEST). The last 5 seconds tick.
+7. Back in the lobby, walk up to a die in the Dice Shop: its card has a header bar in the die's tier colour with the dice icon and a red X.
+8. In a run with turrets or structures in the bag, press B: the build tray has a blue BUILD header with "Pick an item · B to close".
+9. Test > Device > iPhone: the augment window fills the screen with all three cards readable; the strip fits under START WAVE; the revive window and the build tray fit.
+
+### Arena plaza (every world)
+1. Press Play, PLAY SOLO (Grasslands). You spawn on a round stone plaza: a gold compass in the middle pointing down the four roads, rings of warm grey flagstones with umber joints, a stone curb with a gap at each road, and a small stone lantern on either side of each gap. You stand on an inlaid spawn stone with a soft gold ring; there is no cyan pad.
+2. Walk around: no bumps on the paving; the curb and the lanterns block you. Place a turret on the paving and a wall across the curb: both place level. START WAVE 1: enemies walk onto the plaza and chase you.
+3. DEBUG > **Toggle night**: each road gap glows with two warm pools of lantern light, and the plaza centre is moonlit blue.
+4. DEBUG > **Unlock worlds**, then play each world: the plaza changes with it (sandstone and teal in the Desert, frosted slate in Snow, mossy slate with green lanterns in the Swamp, basalt with a lava star in the Volcano, limestone and turquoise on the Ocean Islands, violet slate lit warm in the Haunted Forest, white marble with gold joints in the Sky Realm). No grass grows through the stones in any world.
+5. Play the Desert (the "Scorching sun!" pill shows in the open), then die and pick another world: the pill is gone.
+6. Test > Device > iPhone: the plaza rings and the spawn stone read clearly behind the HUD.
+
+### Falling stacks (2026-12-15)
+1. Press Play, PLAY SOLO. From the client command bar, give yourself two Timber Shacks and a Stone Keep, one second apart: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "TimberShack")`, again, then `"StoneKeep"`. Buy Extra Wall in the Run Shop if the structure cap stops you.
+2. Place the two shacks side by side, touching. Place the Stone Keep over the seam: it sits on both roofs.
+3. Sell (or pick up) one shack: the Keep stays up on the other one.
+4. Stand next to the other shack, under the Keep's overhang, and sell it. The Keep drops to the ground with a thud, a small bounce and a camera shake (a haptic thump on a phone). You are moved just outside it, never inside its walls. Tap it: it lost 20% of its health (8 studs × 2.5%).
+5. Stack shack, shack and Keep in a tower and sell the bottom shack: the tower comes down one storey. The middle shack lands on the ground and the Keep lands on it.
+6. Place a Stilt Platform on a shack and mount a turret on the platform's roof. Sell the shack: the platform drops with the turret still on it, and the TURRETS / STRUCTURES counts on EQUIP BEST don't change.
+7. Let enemies hit a shack stacked on another until it is under 20% health, then sell the bottom one: it falls 8 studs and breaks, with "Your Timber Shack fell and broke! It is gone for good."
+8. Test > Device > iPhone: the drop and the landing read clearly from the normal camera.
+9. Place a Timber Shack, a Stilt Platform on top of it and a turret on the platform's roof (build mode, roof pad). DEBUG > **Break structure** destroys your structure nearest to you; to pick one, run `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("BreakStructure", "StiltPlatform")`. The platform is destroyed ("gone for good"), and the turret drops onto the shack's roof with a thud and a little damage. It is still placed and still fires.
+10. Break the shack too: the turret drops to the ground where it stood. EQUIP BEST still reads "Turrets 1/3". Break a lone platform with a turret on it while standing under it: the turret lands next to you, not inside you.
+11. Sell a structure with a turret on it: the turret goes back to your bag, as before.
+
+### New structures, lantern shapes, tag declutter (2026-12-15)
+1. Press Play, PLAY SOLO. Open ODDS: the list has 151 items, including Aurora Deck, Sunfall Beacon, Prismatic Rampart, Nova Lantern, Nebula Dais and Paradox Barrier. In a Swamp run it also has the Bogfire Lantern.
+2. Give yourself lanterns from the client command bar, one id at a time (about a second apart): `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "StoneLanternShrine")`, then `BogfireLantern`, `SunfallBeacon`, `NovaLantern`, `LighthouseBeacon`. Buy Extra Wall in the Run Shop to place more than 3.
+3. Place them in a row. Each has its own shape:
+   - Stone Lantern Shrine: a stone garden lantern with glowing windows.
+   - Bogfire Lantern: a crooked post with a lime jar of fireflies.
+   - Sunfall Beacon: a tall marble spire with an amber orb and sun rays.
+   - Nova Lantern: a crystal pillar with a spiky star in a gold cage.
+   - Lighthouse Beacon: a red and white striped tower with a lamp room.
+4. In daylight the grass around them keeps its colour (no yellow-green flood). DEBUG > **Toggle night**: each lantern lights a soft pool around itself.
+5. Place a Stilt Platform and mount two turrets side by side on its roof (build mode, roof pads). From the plaza only one tag shows where they overlap, and the platform's own tag is hidden. Move the camera until they separate: both turret tags fade in.
+6. Let enemies hit the platform: its tag and health bar appear above the turrets, clear of their models. Field Repair (Run Shop): it hides again and the turret tags come back.
+7. Test > Device > iPhone: place two lanterns next to each other; their "LANTERN +N% TURRETS" lines never run into each other (the rarer one stays).
+
+### Performance pass (2026-12-15)
+1. In Edit, command bar: `local n = 0 for _, k in ipairs(game.ServerStorage.MonsterKit:GetChildren()) do for _, d in ipairs(k:GetDescendants()) do if d:IsA("BasePart") then n += 1 end end end print(n)` prints about 860 (it was 9,659 before the bake, with the old Grasslands kits; `ServerStorage.MonsterKitBackup` holds the old kits).
+2. Press Play, PLAY SOLO, START WAVE 1. Spawn a crowd from the client command bar: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "ThistleWalker 45 Spawn1")`, the same for Spawn2–4, plus a few `BoulderBrute`, `SandstoneGuard`, `PharaohSentinel`. Every monster looks as before (no missing or loose limbs, glowing eyes and runes still glow) and walks, runs and swings as before.
+3. Place three turrets and let them kill: each monster breaks into a few pieces (body and head, arms, legs) that tumble apart and fade, and the pieces don't jitter into each other.
+4. Walk away from the crowd (150+ studs): the far monsters keep walking smoothly toward you.
+5. Lobby: the museum exhibits turn and bob in their cases, the dice in the Dice Shop spin, and the train circles through its tunnel, all in one piece.
+6. Test on a real phone after publishing (Studio on a PC can't show phone frame rates): a wave of 200+ monsters should stay playable.
+
+### Strong turrets, lasers, ranges (2026-12-15)
+1. Press Play, PLAY SOLO. From the client command bar, give yourself a Legendary turret (`game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "HexboltArbalest")`) and place it on the plaza.
+2. Tap it: the card shows a big range ring (132 studs), "pierces" and at least 3 shots a second.
+3. Start a wave: each shot is a thick laser that cuts down the line with the most enemies in it. Every goblin on that line dies.
+4. Give and place `TheLastShot` (Infinite Sniper): its laser reaches almost to the rifts (352 studs) and blasts the crowd where it lands.
+5. Give and place `LavaLance` (Legendary Beam): a short ring (36 studs). Beams reach into the crowd and a pulse ring rolls out on the ground; everything that walks in melts.
+6. Give and place `MeteorHammer` (Legendary Cannon): when a cannonball kills its target, little shots bounce on to the enemies near it.
+7. DEBUG > Next boss, or `DebugRequest("SetWave", 99)`: the wave-100 boss walks in through the horde (it no longer stands at its rift) and any Legendary turret kills it within about 10 s of reaching its range.
+8. With a strong turret (nothing gets near the plaza), the next groups spawn much faster, so the wave ends sooner.
+
+### Fortresses (D19)
+1. Press Play, PLAY SOLO. Give yourself `CrystalBastion` (Legendary room) and `WorldsmithFortress` (Infinite room) from the client command bar, about a second apart, and buy Extra Wall in the Run Shop if the structure cap stops you.
+2. Place them: the Crystal Bastion is 4 rooms in a 2 × 2 block. The Worldsmith Fortress is a 51-stud castle of 9 rooms: four tall corner towers with banners, four halls with doors facing out, and a taller keep in the middle.
+3. In build mode with a turret, each room's roof has a glowing pad. Mount a Pebble Shooter on a front room.
+4. Stand in front of the Crystal Bastion and press DEBUG > **Hit structure 30%**. The room nearest you crumbles: its blocks tip outward, fall and fade in a cloud of dust with a crash, and a low mound of rubble stays on its floor. A toast says "A room of your Crystal Bastion fell! 3 of 4 left". The turret on it drops onto the next room's roof.
+5. Press it three more times: one more room falls each time, and the last one topples the fortress ("was toppled!"). The turret lands on the ground.
+6. Place a fresh one and let a wave of goblins attack it: they chew through the nearest room, walk over its rubble and start on the next one.
+7. Field Repair (Run Shop) with a room down: the room stands up again.
+8. Rarer walls are long ramparts of rooms (Infinite: 5 × 2 rooms) and rarer lanterns are taller.
+
+### Rarer turrets build louder (2026-12-15)
+1. Press Play, PLAY SOLO, and place a Common, a Rare, an Epic, a Legendary, a Mythic and an Infinite turret one after another (`GiveItem` ids: PebbleShooter, any Rare, RivetGun..., MeteorHammer, KrakenCannon, TheLastShot).
+2. The Common only ratchets and clunks. Rare adds its tier chime and sparkles. Epic adds a power-up swell as it flies together and a low boom at the lock. Legendary adds a mid boom, Mythic a deep rumbling boom, and Infinite a huge hit and a glitch. On a phone each boom is also a strong vibration.
+
+### KACHING on Luck multipliers (2026-12-15)
+1. Press Play, PLAY SOLO, leave Auto Roll on. When a Luck multiplier lands, a cash-register "KACHING" plays.
+2. Land a second and a third in the same chain: each KACHING is a step higher.
+3. The next item resets the chain; the next multiplier's KACHING is back at the normal pitch.
+
+### Sell unused turrets and structures (2026-12-15)
+1. Press Play, PLAY SOLO. From the client command bar give yourself `MeteorHammer`, three `PebbleShooter`, a `RivetGun`, a `StoneKeep`, a `TimberShack` and two `WoodenFence`, about a second apart (`game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "PebbleShooter")`). Place the Meteor Hammer.
+2. Open TURRETS: the bottom-right button reads "Sell 2 unused". Your turret cap is 3: the placed Meteor Hammer, the Rivet Gun and one Pebble Shooter make your lineup, and the other two Pebble Shooters are unused.
+3. Tap it: those two cards get a red outline and the button turns gold, "Confirm: +2 Coins". Wait 4 s: it goes back to grey and the outlines go.
+4. Tap it twice: "Sold 2 items for 2 Coins", the two cards go, and the button reads "None unused", dimmed.
+5. Open STRUCTURES: "Sell 1 unused" (one Wooden Fence: the Stone Keep, the Timber Shack and the other fence are your best 3).
+6. Buy Extra Turret in the Run Shop: the counts drop by one, because your lineup is one bigger.
+
+### Full bag deletes the weakest item (2026-12-15)
+1. Press Play, PLAY SOLO, pause Auto Roll (AUTO OFF). Give yourself four strong turrets from the client command bar, about a second apart: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "MeteorHammer")`.
+2. Make the bag tiny from the server command bar: `game.Players:GetPlayers()[1]:SetAttribute("InventoryMax", 4)`.
+3. Turn Auto Roll back on. Each roll still flicks through the slot and lands. Because every new roll is weaker than your Meteor Hammers, half a second later a grey puff covers the gem, the item shrinks away and "BAG FULL · DELETED" rises in grey. The Coin chip does not change (no Coins, no coins flying, no cash-register sound), and the bag stays at 4.
+4. The first time, a "Bag full: the weakest item is deleted. Place or sell items to make room." toast shows too.
+5. Test > Device > iPhone: "BAG FULL · DELETED" reads at the top.
+
+### Monsters can't get into rooms (2026-12-15)
+1. Press Play, PLAY SOLO. Give yourself a Timber Shack (`GiveItem`, `TimberShack`) and place it on the plaza. Walk inside it.
+2. Spawn goblins and bats from the client command bar: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "ThistleWalker 20 Spawn1")`, then `"GnatSwarm 10 Spawn1"`.
+3. They crowd around the shack and hit it from outside; none walks or flies through its walls or door. The shack's health bar drops. Once it is destroyed, they come for you.
+4. Place a Wooden Fence across their path: goblins stop at it and chew through it, and bats fly over it.
+5. Haunted Forest: ghosts still walk straight through rooms.

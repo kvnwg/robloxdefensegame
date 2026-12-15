@@ -297,7 +297,7 @@ All times go in `RollPresentation.Cataclysm`.
    - dying or the run ending mid-cutscene: everything is restored, and the Output is clean.
 5. **Finish.**
    - Save the final screenshots and a `NOTE.md` (what changed each round) in `docs/design-review/roll-cutscene/`.
-   - Update D18 in CLAUDE.md with what was built, and add the Testing steps.
+   - Update D18 in CLAUDE.md with what was built, add the test steps to `docs/TESTING.md`, and move the cutscene line in `docs/FIXES.md` to Done with the proof.
    - Back up to `src/`, run `python tools/verify_export.py`, commit and push.
 
 ## Done when
