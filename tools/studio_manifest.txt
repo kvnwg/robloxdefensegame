@@ -1,4 +1,4 @@
-ReplicatedFirst/LoadingScreen.client.lua 29956 1846691341
+ReplicatedFirst/LoadingScreen.client.lua 31788 1021282491
 ReplicatedStorage/Shared/Data/Audio.lua 26499 2122631161
 ReplicatedStorage/Shared/Data/Augments.lua 4334 2840938614
 ReplicatedStorage/Shared/Data/Badges.lua 1469 2100279419

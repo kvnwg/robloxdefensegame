@@ -47,7 +47,7 @@ local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 local SKY_TOP, SKY_MID, SKY_LOW, HORIZON = rgb(4, 6, 16), rgb(11, 16, 42), rgb(28, 32, 82), rgb(78, 72, 150)
 local WARM, MIST, INK = rgb(255, 200, 120), rgb(200, 206, 240), rgb(14, 10, 20)
 local GOLD_TOP, GOLD, GOLD_DEEP, EXTRUDE = rgb(255, 246, 178), rgb(255, 200, 50), rgb(234, 122, 18), rgb(66, 28, 8)
-local FONT_DISPLAY = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
+local FONT_DISPLAY = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy) -- UIKit Display (type study in docs/design-review/loading-screen/)
 local FONT_UI = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Bold)
 local FONT_UI_HEAVY = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
 
@@ -62,6 +62,23 @@ end
 local function corner(p, r) return new("UICorner", { CornerRadius = r or UDim.new(1, 0) }, p) end
 local function CK(t, c) return ColorSequenceKeypoint.new(t, c) end
 local function NK(t, v) return NumberSequenceKeypoint.new(t, v) end
+-- a soft round glow with no edge and no image: a CanvasGroup with a horizontal bell-curve fade holds a frame with a
+-- vertical one. Two bell curves multiplied make a round one, so no ring or rim shows. peak = opacity at the centre.
+local function bellSeq(peak)
+	local kps = {}
+	for i = 0, 16 do
+		local x = (i / 16 - 0.5) * 2
+		kps[#kps + 1] = NK(i / 16, 1 - math.exp(-(x * 2.15) ^ 2) * peak)
+	end
+	return NumberSequence.new(kps)
+end
+local function softGlow(parent, name, color, peak, z)
+	local g = new("CanvasGroup", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = z or 1 }, parent)
+	new("UIGradient", { Transparency = bellSeq(1) }, g)
+	local f = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = z or 1 }, g)
+	new("UIGradient", { Rotation = 90, Transparency = bellSeq(peak) }, f)
+	return g
+end
 
 -- fades: every faded object remembers its own transparency (0 = as built, 1 = gone)
 local fades = { Logo = {}, Bottom = {} }
@@ -85,17 +102,15 @@ local gui = new("ScreenGui", {
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 
 ---------------------------------------------------------------- the night sky (one CanvasGroup, lifted off at the reveal)
-local sky = new("CanvasGroup", { Name = "Sky", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 1, Active = true }, gui)
+local sky = new("CanvasGroup", { Name = "Sky", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 0, Active = true }, gui)
 new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ CK(0, SKY_TOP), CK(0.5, SKY_MID), CK(0.8, SKY_LOW), CK(1, HORIZON) }) }, sky)
--- a soft lavender glow rising from the horizon (stacked faint ellipses)
-for i, s in ipairs({ { 1.9, 0.9, 0.9 }, { 1.4, 0.62, 0.86 }, { 0.95, 0.4, 0.84 } }) do
-	local h = new("Frame", {
-		Name = "Horizon" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1.02), Size = UDim2.fromScale(s[1], s[2]),
-		BackgroundColor3 = HORIZON:Lerp(MIST, 0.25), BackgroundTransparency = s[3], BorderSizePixel = 0,
-	}, sky)
-	corner(h)
-end
--- fine stars, denser and brighter overhead
+-- a soft lavender glow rising from the horizon
+local horizonGlow = softGlow(sky, "Horizon", HORIZON:Lerp(MIST, 0.2), 0.5)
+horizonGlow.Position, horizonGlow.Size = UDim2.fromScale(0.5, 1.04), UDim2.fromScale(1.7, 0.95)
+-- fine stars, denser and brighter overhead, and the motes: in a plain frame over the sky, because a CanvasGroup
+-- smooths 2 px dots away. They fade with the sky (starFade).
+local starLayer = new("Frame", { Name = "Stars", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1 }, gui)
+local starFade = 0
 local stars = {}
 local rng = Random.new(20261215)
 for i = 1, 70 do
@@ -103,15 +118,15 @@ for i = 1, 70 do
 	local big = rng:NextNumber() < 0.12
 	local s = new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(rng:NextNumber(), y), Size = UDim2.fromOffset(big and 3 or 2, big and 3 or 2),
-		BackgroundColor3 = rng:NextNumber() < 0.2 and rgb(255, 236, 200) or Color3.new(1, 1, 1), BorderSizePixel = 0,
-	}, sky)
+		BackgroundColor3 = rng:NextNumber() < 0.2 and rgb(255, 236, 200) or Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 1,
+	}, starLayer)
 	corner(s)
-	stars[i] = { Frame = s, Base = 0.25 + 0.55 * y + (big and -0.15 or 0), Speed = rng:NextNumber(0.6, 1.8), Phase = rng:NextNumber(0, 6.28), Big = big }
+	stars[i] = { Frame = s, Base = 0.08 + 0.55 * y + (big and -0.1 or 0), Speed = rng:NextNumber(0.6, 1.8), Phase = rng:NextNumber(0, 6.28), Big = big }
 end
 -- a few slow motes rising like the lobby's fireflies
 local motes = {}
 for i = 1, 12 do
-	local m = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = i % 3 == 0 and WARM or MIST, BorderSizePixel = 0 }, sky)
+	local m = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = i % 3 == 0 and WARM or MIST, BorderSizePixel = 0, ZIndex = 1 }, starLayer)
 	corner(m)
 	motes[i] = { Frame = m, X = rng:NextNumber(0.04, 0.96), Speed = rng:NextNumber(0.018, 0.04), Phase = rng:NextNumber(), Sway = rng:NextNumber(0.6, 1.4) }
 end
@@ -122,15 +137,11 @@ new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NK(0, 1),
 ---------------------------------------------------------------- logo lockup: the dice over the wordmark
 local logo = new("Frame", { Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 2 }, gui)
 local logoScale = new("UIScale", {}, logo)
--- warm glow behind the dice (stacked faint ellipses)
-local glows = {}
-for i, s in ipairs({ { 1.0, 0.93 }, { 0.72, 0.9 }, { 0.46, 0.86 } }) do
-	local g = new("Frame", { Name = "Glow" .. i, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = i == 1 and HORIZON:Lerp(WARM, 0.5) or WARM,
-		BackgroundTransparency = s[2], BorderSizePixel = 0, ZIndex = 2 }, logo)
-	corner(g)
-	track("Logo", g, "BackgroundTransparency")
-	glows[i] = { Frame = g, K = s[1] }
-end
+-- a cool halo lifts the lockup off the sky, and a warm light falls on the dice
+local glows = {
+	{ Frame = track("Logo", softGlow(logo, "Halo", HORIZON:Lerp(MIST, 0.15), 0.3, 2), "GroupTransparency"), X = 0, Y = -0.06, W = 1.6, H = 1.0, Speed = 0.7 },
+	{ Frame = track("Logo", softGlow(logo, "Glow", WARM, 0.26, 2), "GroupTransparency"), X = 0, Y = -0.25, W = 0.95, H = 0.55, Speed = 1.1 },
+}
 
 -- the wordmark: a face over a dark extrusion, both in a thick ink outline
 local words = {}
@@ -160,7 +171,7 @@ track("Logo", tagline, "TextTransparency")
 
 -- the dice: real 3D, the Dice Shop's ivory and red pair
 local diceView = new("ViewportFrame", { Name = "Dice", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 3,
-	Ambient = rgb(120, 116, 168), LightColor = rgb(255, 244, 228), LightDirection = Vector3.new(-0.55, -1, -0.75) }, logo)
+	Ambient = rgb(146, 136, 150), LightColor = rgb(255, 238, 214), LightDirection = Vector3.new(-0.55, -1, -0.75) }, logo)
 track("Logo", diceView, "ImageTransparency")
 local viewCam = new("Camera", { FieldOfView = 28 }, diceView)
 diceView.CurrentCamera = viewCam
@@ -238,30 +249,40 @@ corner(line)
 local fill = track("Bottom", new("Frame", { Name = "Fill", Size = UDim2.fromScale(0.02, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 7 }, line), "BackgroundTransparency")
 corner(fill)
 new("UIGradient", { Color = ColorSequence.new({ CK(0, GOLD_DEEP), CK(0.7, GOLD), CK(1, GOLD_TOP) }) }, fill)
-local head = track("Bottom", new("Frame", { Name = "Head", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5), BackgroundColor3 = GOLD_TOP,
-	BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 8 }, fill), "BackgroundTransparency")
+-- the head: a white-hot point on a soft gold glow
+local headGlow = track("Bottom", softGlow(fill, "HeadGlow", GOLD, 0.9, 8), "GroupTransparency")
+headGlow.Position = UDim2.fromScale(1, 0.5)
+local head = track("Bottom", new("Frame", { Name = "Head", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5), BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0, ZIndex = 9 }, fill), "BackgroundTransparency")
 corner(head)
 local tip = track("Bottom", new("TextLabel", { Name = "Tip", BackgroundTransparency = 1, FontFace = FONT_UI, Text = "", RichText = true,
 	TextColor3 = MIST, TextTransparency = 0.12, TextScaled = true, TextWrapped = true, ZIndex = 6 }, bottom), "TextTransparency")
 local tipMax = new("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 9 }, tip)
 
 ---------------------------------------------------------------- sizes that follow the screen
-local function lockupY(H) return H * (H < 480 and 0.4 or 0.42) end
+local function lockupY(H) return H * (H < 480 and 0.42 or 0.45) end
 local function layout()
 	local W, H = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
 	if W <= 0 or H <= 0 then return end
-	local L = math.min(H * 0.9, W * 0.6) -- the lockup's size unit
+	local L = math.min(H * 0.8, W * 0.55) -- the lockup's size unit
 	logo.Position = UDim2.fromOffset(W / 2, lockupY(H))
 	logo.Size = UDim2.fromOffset(L, L)
 	local function at(f, x, y, w, h)
 		f.Position = UDim2.fromOffset(L / 2 + x * L, L / 2 + y * L)
 		f.Size = UDim2.fromOffset(w * L, h * L)
 	end
-	at(diceView, 0, -0.29, 0.5, 0.32)
-	for _, g in ipairs(glows) do at(g.Frame, 0, -0.27, 0.78 * g.K, 0.5 * g.K) end
-	at(top.Face, 0, -0.065, 0.42, 0.105)
+	at(diceView, 0, -0.27, 0.48, 0.31)
+	for _, g in ipairs(glows) do at(g.Frame, g.X, g.Y, g.W, g.H) end
+	at(top.Face, 0, -0.055, 0.42, 0.105)
 	at(main.Face, 0, 0.085, 0.86, 0.2)
-	at(tagline, 0, 0.235, 0.6, 0.036)
+	at(tagline, 0, 0.198, 0.56, 0.034)
+	-- on phones the tagline would shrink past reading size: at least 14 px tall, nudged down to keep clear of DEFENSE
+	local tagH = math.max(0.034 * L, 14)
+	if tagH > 0.034 * L then
+		local k = tagH / (0.034 * L)
+		tagline.Size = UDim2.fromOffset(0.56 * L * k, tagH)
+		tagline.Position += UDim2.fromOffset(0, (tagH - 0.034 * L) / 2)
+	end
 	for _, w in pairs(words) do
 		local h = w.Face.Size.Y.Offset
 		w.Extrude.Size = w.Face.Size
@@ -273,7 +294,7 @@ local function layout()
 	local bw = math.clamp(W * 0.42, 260, 540)
 	local s = math.clamp(H / 772, 0.62, 1.4)
 	local lineH = math.max(4, math.floor(6 * s))
-	local labelH = math.floor(math.clamp(15 * s, 11, 19))
+	local labelH = math.floor(math.clamp(15 * s, 12, 19))
 	local tipW = math.min(W - 48, bw * 1.55)
 	local tipH = math.floor(math.clamp(36 * s, 26, 44))
 	local gap = math.floor(10 * s)
@@ -287,12 +308,13 @@ local function layout()
 	percent.Size = UDim2.fromOffset(bw * 0.4, labelH)
 	line.Position = UDim2.fromOffset(x0, labelH + gap * 0.6)
 	line.Size = UDim2.fromOffset(bw, lineH)
-	head.Size = UDim2.fromOffset(lineH * 3, lineH * 3)
+	head.Size = UDim2.fromOffset(math.floor(lineH * 1.5), math.floor(lineH * 1.5))
+	headGlow.Size = UDim2.fromOffset(lineH * 10, lineH * 6)
 	tip.Position = UDim2.fromOffset(0, labelH + gap * 0.6 + lineH + gap)
 	tip.Size = UDim2.fromOffset(tipW, tipH)
-	tipMax.MaxTextSize = math.floor(math.clamp(15 * s, 10, 18))
+	tipMax.MaxTextSize = math.floor(math.clamp(15 * s, 11, 18))
 	for _, st in ipairs(stars) do
-		local px = st.Big and math.max(2, math.floor(3 * s)) or math.max(1, math.floor(2 * s))
+		local px = st.Big and math.max(3, math.floor(3.5 * s + 0.5)) or math.max(2, math.floor(2 * s + 0.5))
 		st.Frame.Size = UDim2.fromOffset(px, px)
 	end
 	for _, m in ipairs(motes) do
@@ -447,18 +469,19 @@ local conn = RunService.RenderStepped:Connect(function(dt)
 	local el = now - t0
 	-- sky
 	for _, st in ipairs(stars) do
-		st.Frame.BackgroundTransparency = math.clamp(st.Base + 0.22 * math.sin(el * st.Speed + st.Phase), 0, 1)
+		local a = math.clamp(st.Base + 0.22 * math.sin(el * st.Speed + st.Phase), 0, 1)
+		st.Frame.BackgroundTransparency = 1 - (1 - a) * (1 - starFade)
 	end
 	for _, m in ipairs(motes) do
 		local t = (m.Phase + el * m.Speed) % 1
 		m.Frame.Position = UDim2.fromScale(m.X + 0.012 * math.sin(el * m.Sway + m.Phase * 6), 1.02 - t * 0.7)
-		m.Frame.BackgroundTransparency = 0.35 + 0.65 * math.abs(t * 2 - 1) ^ 1.5
+		m.Frame.BackgroundTransparency = 1 - (0.65 - 0.65 * math.abs(t * 2 - 1) ^ 1.5) * (1 - starFade)
 	end
-	-- the glow breathes
+	-- the glows breathe
 	local L = logo.Size.X.Offset
 	for i, g in ipairs(glows) do
-		local kk = g.K * (1 + 0.03 * math.sin(el * 1.1 + i))
-		g.Frame.Size = UDim2.fromOffset(0.78 * kk * L, 0.5 * kk * L)
+		local kk = 1 + 0.04 * math.sin(el * g.Speed + i)
+		g.Frame.Size = UDim2.fromOffset(g.W * kk * L, g.H * kk * L)
 	end
 	-- dice: a slow sway, and every RollEvery seconds a roll that lands on the six
 	if now >= nextRoll and not rollStart then
@@ -487,7 +510,9 @@ local conn = RunService.RenderStepped:Connect(function(dt)
 	-- progress
 	shown += (targetProgress() - shown) * math.min(1, dt * 6)
 	fill.Size = UDim2.fromScale(math.clamp(shown, 0.02, 1), 1)
-	head.BackgroundTransparency = 0.5 + 0.2 * math.sin(el * 5)
+	local lh = line.AbsoluteSize.Y
+	local pulse = 1 + 0.18 * math.sin(el * 4)
+	headGlow.Size = UDim2.fromOffset(lh * 10 * pulse, lh * 6 * pulse)
 	percent.Text = math.floor(shown * 100 + 0.5) .. "%"
 	status.Text = statusText()
 	if now - lastTip > (CFG.TipSeconds or 5) then
@@ -571,6 +596,7 @@ if not from or not cam then
 	local t = 0
 	while t < 0.6 do
 		t += task.wait()
+		starFade = math.clamp(t / 0.55, 0, 1)
 		setFade("Logo", math.clamp(t / 0.5, 0, 1))
 		setFade("Bottom", math.clamp(t / 0.3, 0, 1))
 	end
@@ -638,6 +664,7 @@ while true do
 	end
 	local t = now - startAt
 	sky.GroupTransparency = math.clamp(t / (R.SkyFade or 0.6), 0, 1)
+	starFade = sky.GroupTransparency
 	local lf = math.clamp(t / (R.LogoFade or 0.75), 0, 1)
 	setFade("Logo", lf)
 	logoScale.Scale = 1 - 0.1 * lf
