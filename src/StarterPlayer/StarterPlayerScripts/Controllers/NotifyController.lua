@@ -165,12 +165,34 @@ function NotifyController:Start()
 	end
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	fit()
+	-- the boss name card (BannerController) is a 3 s moment: the stack hides while it is up
+	local function bossCard()
+		holder.Visible = not player:GetAttribute("BossCardUp")
+	end
+	player:GetAttributeChangedSignal("BossCardUp"):Connect(bossCard)
+	bossCard()
 
 	-- Keep the stack clear of the roll result slot: on phones the slot is pushed right of the wave card and
 	-- shares the top right with the toasts, so the stack drops just below the slot's name and tier lines.
 	-- The slot's last home is remembered for SlotMemory seconds (it hides between results); while it is
 	-- zoomed to the middle for a rare pull the stack stays where it is.
 	local baseY, curY, lastSlotSeen = 8, 8, -math.huge
+	-- Menu close buttons (every themed window's X is a button named Close): while a menu is open the stack drops
+	-- below any X it would cover. On phones it sat on the windows' X, and a tap there dismissed a toast instead.
+	local closers = {}
+	local function track(d)
+		if d.Name == "Close" and d:IsA("GuiButton") then closers[d] = true end
+	end
+	for _, d in ipairs(player.PlayerGui:GetDescendants()) do track(d) end
+	player.PlayerGui.DescendantAdded:Connect(track)
+	local function shown(g)
+		local x = g
+		while x and x:IsA("GuiObject") do
+			if not x.Visible then return false end
+			x = x.Parent
+		end
+		return x ~= nil and x:IsA("LayerCollector") and x.Enabled
+	end
 	task.spawn(function()
 		while holder.Parent do
 			task.wait(0.25)
@@ -198,6 +220,20 @@ function NotifyController:Start()
 					if cx - half < hx0 + holder.AbsoluteSize.X and cx + half > hx0 then
 						local origin = holder.AbsolutePosition.Y - holder.Position.Y.Offset
 						want = math.max(baseY, bottom + (T.SlotGap or 8) - origin)
+					end
+				end
+			end
+			if player:GetAttribute("MenuOpen") then
+				local hx0, hx1 = holder.AbsolutePosition.X, holder.AbsolutePosition.X + holder.AbsoluteSize.X
+				local origin = holder.AbsolutePosition.Y - holder.Position.Y.Offset
+				for b in pairs(closers) do
+					if not b.Parent then
+						closers[b] = nil
+					elseif b:FindFirstAncestorOfClass("ScreenGui") ~= gui and shown(b) then
+						local bx0, bx1 = b.AbsolutePosition.X, b.AbsolutePosition.X + b.AbsoluteSize.X
+						if bx1 > hx0 and bx0 < hx1 then
+							want = math.max(want, b.AbsolutePosition.Y + b.AbsoluteSize.Y + (T.SlotGap or 8) - origin)
+						end
 					end
 				end
 			end

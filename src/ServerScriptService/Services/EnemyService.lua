@@ -604,6 +604,15 @@ local function step(dt)
 					s.Index += 1
 				else
 					g += delta.Unit * move
+					-- Crowds: separation keeps monsters apart, so two bosses heading for the same waypoint could never
+					-- both stand on it, and small ones can't reach a waypoint inside a boss's space; they stalled at
+					-- the rift. Near enough counts, and so does being pushed past it (closer to the next point than
+					-- the waypoint itself is).
+					local nxt = s.Points[s.Index + 1]
+					if flat(delta).Magnitude <= (s.SepR or 0)
+						or (nxt and flat(nxt + s.Offset - g).Magnitude < flat(nxt - s.Points[s.Index]).Magnitude) then
+						s.Index += 1
+					end
 				end
 				local fd = flat(delta)
 				if fd.Magnitude > 0.05 then s.Facing = fd.Unit end
@@ -634,6 +643,11 @@ local function step(dt)
 						s.ChaseIndex += 1
 					else
 						g += delta.Unit * move
+						local nxt = s.Chase[s.ChaseIndex + 1] -- crowded waypoint (see the gate route above)
+						if flat(delta).Magnitude <= (s.SepR or 0)
+							or (nxt and flat(nxt - g).Magnitude < flat(nxt - chasePt).Magnitude) then
+							s.ChaseIndex += 1
+						end
 					end
 					local fd = flat(delta)
 					if fd.Magnitude > 0.05 then s.Facing = fd.Unit end

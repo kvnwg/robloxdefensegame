@@ -188,14 +188,37 @@ local function fillPortrait(vp, model)
 	end
 	local pivot = model:GetPivot()
 	clone.Parent = vp
-	local cf, size = clone:GetBoundingBox()
+	-- Fit by the outline of the visible parts as this camera sees them: kit monsters carry invisible bones and
+	-- hitboxes, and long ones (scorpions, serpents) overflowed a frame sized from the bounding box.
+	local look = (CFrame.Angles(0, math.rad(30), 0) * pivot.Rotation).LookVector
+	local flatLook = Vector3.new(look.X, 0, look.Z)
+	flatLook = flatLook.Magnitude > 1e-3 and flatLook.Unit or Vector3.new(0, 0, -1)
+	local view = CFrame.lookAt(Vector3.zero, -flatLook + Vector3.new(0, -0.22, 0)) -- 3/4 front, slightly from above
+	local right, up, fwd = view.RightVector, view.UpVector, view.LookVector
+	local x0, x1, y0, y1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge, math.huge, -math.huge
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 0.95 then
+			local h = d.Size / 2
+			for _, c in ipairs({ Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, -1), Vector3.new(1, 1, -1),
+				Vector3.new(-1, -1, 1), Vector3.new(1, -1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, 1, 1) }) do
+				local w = d.CFrame:PointToWorldSpace(h * c)
+				local x, y, z = w:Dot(right), w:Dot(up), w:Dot(fwd)
+				x0, x1, y0, y1, z0, z1 = math.min(x0, x), math.max(x1, x), math.min(y0, y), math.max(y1, y), math.min(z0, z), math.max(z1, z)
+			end
+		end
+	end
+	if x0 == math.huge then
+		local cf, size = clone:GetBoundingBox()
+		x0, x1 = cf.Position:Dot(right) - size.Magnitude / 2, cf.Position:Dot(right) + size.Magnitude / 2
+		y0, y1 = cf.Position:Dot(up) - size.Magnitude / 2, cf.Position:Dot(up) + size.Magnitude / 2
+		z0, z1 = cf.Position:Dot(fwd) - size.Magnitude / 2, cf.Position:Dot(fwd) + size.Magnitude / 2
+	end
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 40
-	local ext = math.max(size.X, size.Y, size.Z)
-	local dist = ext / (2 * math.tan(math.rad(20))) * 0.95
-	local look = (CFrame.Angles(0, math.rad(30), 0) * pivot.Rotation).LookVector
-	local camPos = cf.Position + Vector3.new(look.X, 0, look.Z).Unit * dist + Vector3.new(0, size.Y * 0.12, 0)
-	cam.CFrame = CFrame.lookAt(camPos, cf.Position)
+	local half = math.max(x1 - x0, y1 - y0) / 2 * 1.08
+	local dist = half / math.tan(math.rad(20)) + (z1 - z0) / 2
+	local centre = right * ((x0 + x1) / 2) + up * ((y0 + y1) / 2) + fwd * ((z0 + z1) / 2)
+	cam.CFrame = CFrame.fromMatrix(centre - fwd * dist, right, up)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 	return true
@@ -208,6 +231,8 @@ local function bossEntrance(name)
 	local card = Fx.BossCard
 	bossToken += 1
 	local my = bossToken
+	-- NotifyController hides its toasts while this is set: they sit above the card and covered it on phones
+	Players.LocalPlayer:SetAttribute("BossCardUp", true)
 	local gui = getFxGui()
 	for _, n in ipairs({ "BossDarken", "BossBanner" }) do
 		local old = gui:FindFirstChild(n)
@@ -240,16 +265,19 @@ local function bossEntrance(name)
 	make("UIGradient", { Color = ColorSequence.new(wb.Panel:Lerp(wb.BossColor, 0.5), wb.Panel), Rotation = 0 }, holder)
 	local scale = make("UIScale", { Scale = viewScale() }, holder)
 
-	-- portrait: boss-coloured backdrop + silhouette of the boss model (skull until it streams in)
+	-- portrait: boss-coloured backdrop + silhouette of the boss model (skull until it streams in). The backdrop keeps
+	-- the boss's hue but never goes dark: a black-and-gold scorpion's silhouette vanished on a black backdrop.
+	local hue, sat, val = bossColor:ToHSV()
+	local backColor = Color3.fromHSV(hue, math.min(sat, 0.75), math.max(val, 0.8))
 	local portrait = make("Frame", {
 		Name = "Portrait", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(132, 132),
-		BackgroundColor3 = bossColor:Lerp(Color3.new(1, 1, 1), 0.35), BorderSizePixel = 0, ZIndex = 3, ClipsDescendants = true,
+		BackgroundColor3 = backColor:Lerp(Color3.new(1, 1, 1), 0.35), BorderSizePixel = 0, ZIndex = 3, ClipsDescendants = true,
 	}, holder)
 	make("UICorner", { CornerRadius = UDim.new(0, 18) }, portrait)
 	make("UIStroke", { Thickness = 4, Color = Color3.fromRGB(255, 214, 90), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, portrait)
 	make("UIGradient", {
 		Rotation = 90,
-		Color = ColorSequence.new(bossColor:Lerp(Color3.new(1, 1, 1), 0.55), bossColor:Lerp(Color3.new(0, 0, 0), 0.45)),
+		Color = ColorSequence.new(backColor:Lerp(Color3.new(1, 1, 1), 0.55), backColor:Lerp(Color3.new(0, 0, 0), 0.3)),
 	}, portrait)
 	local vp = make("ViewportFrame", {
 		Name = "Silhouette", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4,
@@ -350,7 +378,11 @@ local function bossEntrance(name)
 		local t0 = os.clock()
 		local hold = card.Hold or c.Hold
 		while os.clock() - t0 < hold do
-			if my ~= bossToken or not holder.Parent then return end
+			if my ~= bossToken then return end
+			if not holder.Parent then
+				Players.LocalPlayer:SetAttribute("BossCardUp", false)
+				return
+			end
 			local t = os.clock() - t0
 			skull.Rotation = math.sin(t * 12) * 8
 			if t > 0.65 then
@@ -359,6 +391,7 @@ local function bossEntrance(name)
 			task.wait()
 		end
 		if my ~= bossToken then return end
+		Players.LocalPlayer:SetAttribute("BossCardUp", false)
 		TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = viewScale() * 0.9 }):Play()
 		TweenService:Create(holder, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(1.6, 0, posY, 0) }):Play()
 		local t = TweenService:Create(dark, TweenInfo.new(0.5), { BackgroundTransparency = 1 })

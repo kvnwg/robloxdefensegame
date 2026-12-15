@@ -28,6 +28,9 @@ local timeScale = 1
 
 local RADIUS = 150
 local MAX_CLIPS = 60          -- R15 monsters playing clips at once (nearest first)
+local MAX_FULL = 48           -- procedural rigs animated every tick (nearest first); the next MAX_FULL every
+                              -- 2nd tick, the rest (and any past NEAR) every 2nd or 3rd tick: a 300 horde
+                              -- around the camera costs about half the joint updates
 local RUN_AT = 1.35           -- switch walk -> run clip above this many times WalkRef
 local LUNGE_TIME = 0.4        -- seconds of the hit: wind-up, strike (peaks at 0.16 s), recovery
 local LUNGE_PITCH = 0.32      -- radians forward at the peak
@@ -64,7 +67,7 @@ local function setup(model)
 		Stride = model:GetAttribute("Stride") or 5,
 		Phase = math.random(),
 		T0 = math.random() * 10,
-		Slot = slots % 2,
+		Slot = slots % 6,
 		Last = root.Position,
 		Speed = 0,
 		Pending = 0,
@@ -400,6 +403,7 @@ function EnemyAnimController:Start()
 		local t = HitStop.Clock()
 		timeScale = HitStop.TimeScale()
 		local clips = {} -- R15 monsters in range: only the nearest MAX_CLIPS play clips
+		local procs = {} -- procedural rigs in range: the nearest MAX_FULL every tick, the rest share ticks
 		for model, r in pairs(rigs) do
 			if not model.Parent or not r.Root.Parent then
 				rigs[model] = nil
@@ -414,12 +418,22 @@ function EnemyAnimController:Start()
 					r.Pending = 0
 				elseif r.R15 then
 					table.insert(clips, { r, dist, pos })
-				elseif dist > NEAR and (tick + r.Slot) % 2 == 1 then
-					r.Pending += step -- half rate when farther away
 				else
-					animate(r, step + r.Pending, t, pos)
-					r.Pending = 0
+					table.insert(procs, { r, dist, pos })
 				end
+			end
+		end
+		if #procs > MAX_FULL then
+			table.sort(procs, function(a, b) return a[2] < b[2] end)
+		end
+		for i, c in ipairs(procs) do
+			local r = c[1]
+			local div = i > MAX_FULL * 2 and 3 or ((i > MAX_FULL or c[2] > NEAR) and 2 or 1)
+			if div > 1 and (tick + r.Slot) % div ~= 0 then
+				r.Pending += step -- reduced rate: farther away or past the nearest MAX_FULL
+			else
+				animate(r, step + r.Pending, t, c[3])
+				r.Pending = 0
 			end
 		end
 		if #clips > MAX_CLIPS then
