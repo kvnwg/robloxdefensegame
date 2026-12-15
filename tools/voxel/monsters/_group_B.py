@@ -1,0 +1,27 @@
+"""Shared helpers for voxel-monster-builder B (shroomling, treant, golem, ghost, mimic, slime_king, dragon, lich,
+giant). Cheap rounded shapes: octagonal slabs merge into ~3 boxes per layer, far fewer parts than true spheres."""
+
+
+def oct_slab(m, y0, y1, hx, hz, cut, c, part="UpperTorso", cz=0, cx=0):
+    """Octagon prism centred on (cx, cz): x in cx-hx..cx+hx, z in cz-hz..cz+hz, corners cut by `cut`."""
+    cut = max(0, min(cut, hx, hz))
+    m.box(cx - hx + cut, y0, cz - hz, cx + hx - cut, y1, cz + hz, c, part)
+    if cut:
+        m.box(cx - hx, y0, cz - hz + cut, cx + hx, y1, cz + hz - cut, c, part)
+    return m
+
+
+def stack(m, layers, c, part="UpperTorso", cz=0, cx=0):
+    """layers: list of (y0, y1, hx, hz, cut) octagon slabs."""
+    for (y0, y1, hx, hz, cut) in layers:
+        oct_slab(m, y0, y1, hx, hz, cut, c, part, cz, cx)
+    return m
+
+
+def eye(m, x0, y0, w, h, c="#1e1e2a", shine="#ffffff", shine_right=False):
+    """Front-surface eye with a 1-voxel shine at its top corner."""
+    m.face(x0, y0, x0 + w - 1, y0 + h - 1, c)
+    if shine:
+        sx = x0 + w - 1 if shine_right else x0
+        m.face(sx, y0 + h - 1, sx, y0 + h - 1, shine)
+    return m
