@@ -281,4 +281,82 @@ RP.Focus = {
 	},
 }
 
+-- Rare-pull cutscenes (D18, docs/design-review/roll-cutscene/BRIEF.md and PLAN.md), played by
+-- Controllers.PullCutscene. Times are seconds from the Jam (the ticker stopping dead). Shared.Util.PullMoment
+-- turns these into one plan for the server (shield, freeze, knockback, pillar, Auto Roll pause) and the client.
+-- Fixed lengths: Roll Speed and Quick Roll never shorten them.
+RP.Surge = {
+	Jam = {
+		Ticks = 4, TickSeconds = 0.075,   -- the ticker before a cutscene pull: this many cards, then it jams
+		At = 0, Judder = 3, JudderTime = 0.2, -- px and seconds the stopped card shakes
+		SplitPx = 2, SplitTime = 0.1,     -- red / cyan copies of the gem and name
+		Saturation = -0.6, Brightness = -0.1, DrainTime = 0.3,
+		Sound = "Jam", Haptic = "Jam",
+		Muffle = 700, MusicVolume = 0.55, -- the game's music: low-pass Hz and volume
+	},
+	LiftAt = 0.35, LiftTime = 0.35, LiftScale = 2.2, LiftY = 0.46, LiftSound = "LiftWhoosh",
+	Letterbox = 0.08, Vignette = 0.55, Fov = -8, FovTime = 0.35,
+	ClimbAt = 0.70,
+	Beats = { 0.70, 1.25, 1.75, 2.20 }, -- heartbeats (gaps 0.55, 0.5, 0.45, then 0.4 to the held breath)
+	Counter = { "1 in 2", "1 in 40", "1 in 300", "1 in 1,000+" }, -- odds counter, one per beat
+	CounterScramble = 3,                -- last digits that scramble on the final step
+	OrbSize = 150, OrbPunch = 0.12, RingSize = 3.2, RingTime = 0.55, BeatDim = 0.18, BeatFovKick = 1.5,
+	ClimbDim = 0.45,                    -- screen darkness during the climb (0..1)
+	WorldVolume = 0.35,                 -- the game's own sounds during the climb
+	HeartSound = "CsHeartbeat", HeartVolumes = { 0.7, 0.85, 1, 1.2 }, Riser = "CsRiser",
+	HoldAt = 2.60, HoldTime = 0.3, HoldDim = 0.9,
+	BreakAt = 2.90,
+	Break = {
+		Shards = 60, BigShards = 5, Distance = 0.75, Time = 0.9, Rays = 12, RaySpeed = 18,
+		RingTime = 0.55, Shake = 1.4, ShakeTime = 0.45, FovKick = 6, FovBack = 0.6,
+		Saturation = 0.25, SatTime = 0.6,
+		Sounds = { "BigBoom", "ChoirSwell" }, Haptic = "Burst",
+	},
+	ShowAt = 3.15,
+	Show = {
+		ModelHeight = 0.38,             -- of the screen height
+		RiseTime = 0.35, SpinTime = 0.55, TurnSpeed = 25, -- one fast spin, then degrees a second
+		Ribbon = "HUGE PULL!", RibbonAt = 0.0, LetterGap = 0.025, LetterDrop = 26, LetterTime = 0.12,
+		NameAt = 0.12, TierAt = 0.45, OddsAt = 0.55, ChipsAt = 0.72, OddsRotation = -10,
+		ThudSound = "LetterThud", StampSound = "Stamp",
+		NameSize = 52, TierSize = 26, OddsSize = 40, RibbonSize = 46,
+	},
+	ReturnAt = 4.15, ReturnTime = 0.45, StarSound = "StarWhoosh", HudStagger = 0.05,
+	Length = 4.6,
+	SkipFrom = 1.0,                     -- tap to skip from here: straight to the Break, then a short Showcase
+	SkipShow = 0.9,
+	LowFx = 0.5,                        -- Performance on: counts x this
+}
+
+RP.Cataclysm = {
+	-- 0 .. FractureAt plays the SURGE's Jam, Lift-off and Climb unchanged (The Lie)
+	FractureAt = 2.60, FractureTime = 0.5, FreezeTime = 0.15,
+	Counter = "1 in 10,000+", CrackBranches = 7, Knocks = { 0, 0.12 },
+	TapeStop = 0.6,                     -- the music slides to nothing over this, then is silent
+	BlackoutAt = 3.10, BlackoutDim = 0.94,
+	RitualAt = 3.60,
+	Ritual = { MinSeconds = 2.4, MaxSeconds = 5, MinBeats = 5, MaxBeats = 8, BeatAccel = 0.82, MaxTeases = 3 },
+	MaxAt = 1e9,                        -- the CATACLYSM grows (log scale) from MegaAt up to these odds
+	Camera = { Back = 34, Up = 26, Orbit = 9, KickCloser = 0.06, WhipTime = 0.45, Fov = 62 }, -- studs, deg/s
+	Rings = { Radii = { 9, 15, 21 }, Segments = 22, Width = 0.9, Gap = 0.35, DrawTime = 0.35, Spin = { 18, -12, 8 } },
+	Pillar = { Width = 6, Height = 420, Glow = 14, FlareWidth = 1.5, LowFx = false },
+	ImplodeAt = -0.5,                   -- seconds before the Shatter
+	ShatterTime = 0.3,
+	Shatter = { Shards = 30, Shake = 2.2, ShakeTime = 0.7, FovKick = 10, Dome = 320, DomeTime = 1.4,
+		Sounds = { "BigBoom", "BigBoomMid", "GlassShatter", "ChoirSwell" }, Haptic = "BigPull" },
+	CoronationTime = 1.9,
+	Coronation = { Scale = 3, Height = 14, BuildTime = 0.8, Turn = 20, HaloParts = 28, Sparkles = 10,
+		CamRadius = 1.35, CamLow = -0.25, CamArc = 50, Confetti = 70 },
+	ReturnTime = 0.6, TapeStart = 0.8,
+	DimRitual = 0.25,                   -- screen darkness while the world shows (the ritual)
+}
+
+-- Ribbon over the item, by odds for the player (the last one whose At <= odds)
+RP.Banners = {
+	{ At = 1e3, Text = "HUGE PULL!" },
+	{ At = 1e4, Text = "INSANE PULL!" },
+	{ At = 1e6, Text = "UNREAL PULL!" },
+	{ At = 1e9, Text = "GODLY PULL!" },
+}
+
 return RP

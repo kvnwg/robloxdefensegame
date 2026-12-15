@@ -151,6 +151,9 @@ local provider = {
 	end,
 	Damage = function(player, amount, state)
 		local hum = humanoidOf(player)
+		if (tonumber(player:GetAttribute("PullShieldUntil")) or 0) > workspace:GetServerTimeNow() then
+			return -- a rare-pull cutscene is playing for them (CombatService:PullShield)
+		end
 		if hum and takeSlot(player, state) then
 			lastHit[player] = os.clock()
 			local reduction = 0
@@ -200,6 +203,37 @@ local function scheduleRespawn(player, character)
 	task.delay(C.RespawnSeconds, function()
 		while hold and player.Parent and player.Character == character do task.wait(0.25) end
 		if player.Parent and player.Character == character then loadCharacter(player) end
+	end)
+end
+
+-- Rare-pull cutscenes (Shared.Util.PullMoment): nobody should die blind. The player can't be hurt for `seconds`:
+-- player attribute PullShieldUntil (server time) for the monster hits above, and an invisible ForceField
+-- "PullShield" on the character for every other damage (Humanoid:TakeDamage respects it).
+local pullShieldToken = {}
+function CombatService:PullShield(player, seconds)
+	seconds = math.max(tonumber(seconds) or 0, 0)
+	local untilT = workspace:GetServerTimeNow() + seconds
+	player:SetAttribute("PullShieldUntil", math.max(tonumber(player:GetAttribute("PullShieldUntil")) or 0, untilT))
+	local char = player.Character
+	if not char then
+		return
+	end
+	local ff = char:FindFirstChild("PullShield")
+	if not ff then
+		ff = Instance.new("ForceField")
+		ff.Name = "PullShield"
+		ff.Visible = false
+		ff.Parent = char
+	end
+	local my = (pullShieldToken[player] or 0) + 1
+	pullShieldToken[player] = my
+	task.delay(seconds, function()
+		if pullShieldToken[player] == my then
+			pullShieldToken[player] = nil
+			if ff.Parent then
+				ff:Destroy()
+			end
+		end
 	end)
 end
 

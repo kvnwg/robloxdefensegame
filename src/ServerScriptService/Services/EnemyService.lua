@@ -384,6 +384,45 @@ end
 -- Providers are asked in the order they were added; the first one that finds a target wins.
 -- SkipFlying providers (structures) are ignored by flyers.
 local providers = {}
+-- Rare-pull CATACLYSM (Shared.Util.PullMoment, RollService): time stops for monsters within `radius` of `center`
+-- for `seconds`: they don't move or attack, and the model's Frozen attribute lets clients tint them.
+function EnemyService:Freeze(center: Vector3, radius: number, seconds: number): number
+	local now, n = os.clock(), 0
+	for model, s in pairs(enemies) do
+		local d = s.Ground - center
+		if Vector3.new(d.X, 0, d.Z).Magnitude <= radius then
+			s.HoldUntil = math.max(s.HoldUntil or 0, now + seconds)
+			s.Frozen = true
+			model:SetAttribute("Frozen", true)
+			n += 1
+		end
+	end
+	return n
+end
+
+-- ...then the Shatter blasts them `studs` away from `center` over `slide` seconds (bosses x bossMult) and stuns them
+-- for `stun` seconds. No damage.
+function EnemyService:Knockback(center: Vector3, radius: number, studs: number, stun: number, slide: number, bossMult: number?): number
+	local now, n = os.clock(), 0
+	for model, s in pairs(enemies) do
+		local d = s.Ground - center
+		local flatD = Vector3.new(d.X, 0, d.Z)
+		if flatD.Magnitude <= radius or s.Frozen then
+			local dir = flatD.Magnitude > 0.1 and flatD.Unit or Vector3.new(math.cos(n), 0, math.sin(n))
+			local dist = studs * (s.Data.IsBoss and (bossMult or 0.5) or 1)
+			local to = s.Ground + dir * dist
+			s.Knock = { From = s.Ground, To = to, T0 = now, Dur = math.max(slide or 0.35, 0.05) }
+			s.HoldUntil = now + (stun or 1.5)
+			if s.Frozen then
+				s.Frozen = false
+				model:SetAttribute("Frozen", nil)
+			end
+			n += 1
+		end
+	end
+	return n
+end
+
 function EnemyService:AddTargetProvider(provider)
 	table.insert(providers, provider)
 end
@@ -595,8 +634,9 @@ local function separate(dt)
 		end
 		s.SepPX, s.SepPZ = px, pz
 	end
+	local nowSep = os.clock()
 	for _, s in ipairs(list) do
-		if s.SepPX ~= 0 or s.SepPZ ~= 0 then
+		if (s.SepPX ~= 0 or s.SepPZ ~= 0) and not (s.HoldUntil and nowSep < s.HoldUntil) then
 			s.Ground = s.Ground + Vector3.new(s.SepPX, 0, s.SepPZ)
 		end
 	end
@@ -666,7 +706,25 @@ local function step(dt)
 		rushOn = EnemyService:CountWithin(RUSH.Radius or math.huge) < (RUSH.Below or 0)
 	end
 	local hurry = rushOn and RUSH.FarSpeedMult or 1
-	for _, s in pairs(enemies) do
+	for model, s in pairs(enemies) do
+		-- rare-pull CATACLYSM (EnemyService:Freeze / Knockback): pushed monsters slide out, held ones stand still
+		local kb = s.Knock
+		if kb then
+			local k = math.clamp((now - kb.T0) / kb.Dur, 0, 1)
+			local p = kb.From:Lerp(kb.To, 1 - (1 - k) ^ 3)
+			s.Ground = s.Data.Flying and p or Vector3.new(p.X, EnemyService:GroundY(p.X, p.Z), p.Z)
+			if k >= 1 then s.Knock = nil end
+		end
+		if s.HoldUntil then
+			if now < s.HoldUntil then
+				continue
+			end
+			s.HoldUntil = nil
+			if s.Frozen then
+				s.Frozen = false
+				model:SetAttribute("Frozen", nil)
+			end
+		end
 		local g = s.Ground
 		local speed = s.Speed * (now < s.SlowUntil and s.SlowFactor or 1) * (s.Far and not s.Data.IsBoss and hurry or 1)
 		-- structures in the way (or attracting) and players in reach get attacked

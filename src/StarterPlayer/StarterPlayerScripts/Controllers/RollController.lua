@@ -59,13 +59,15 @@ function RollController:Start()
 	-- feel pass: the bar slides off the bottom while a menu is open (player attribute MenuOpen, UIKit.trackMenu)
 	local barHome = bar.Position
 	local function slideBar()
-		local away = player:GetAttribute("MenuOpen") == true
+		-- also away during a rare-pull cutscene (PullCutscene sets CutsceneUp)
+		local away = player:GetAttribute("MenuOpen") == true or player:GetAttribute("CutsceneUp") == true
 		local h = (B.ChipHeight + 8 + B.BandHeight) * barScale.Scale + 24
 		TweenService:Create(bar, TweenInfo.new(away and 0.12 or 0.2, Enum.EasingStyle.Quad, away and Enum.EasingDirection.In or Enum.EasingDirection.Out), {
 			Position = away and (barHome + UDim2.fromOffset(0, h)) or barHome,
 		}):Play()
 	end
 	player:GetAttributeChangedSignal("MenuOpen"):Connect(slideBar)
+	player:GetAttributeChangedSignal("CutsceneUp"):Connect(slideBar)
 
 	-- chip row
 	local chips = UIKit.new("Frame", {

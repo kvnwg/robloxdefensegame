@@ -272,7 +272,8 @@ local function animR15(r)
 		else
 			sp = 0
 		end
-		want:AdjustSpeed(sp * timeScale)
+		-- a CATACLYSM's time stop (model attribute Frozen, EnemyService:Freeze) holds the clip mid-step
+		want:AdjustSpeed(r.Model:GetAttribute("Frozen") and 0 or sp * timeScale)
 	end
 	local hit = r.Model:GetAttribute("HitAt")
 	if hit and hit ~= r.LastHit then
@@ -330,7 +331,7 @@ local function animate(r, dt, t, pos)
 	local s = r.S
 	local move = math.clamp(r.Speed / (2.5 * math.max(s, 0.6)), 0, 1)
 	local stride = r.Stride * math.max(s, 0.5) ^ 0.75
-	r.Phase = (r.Phase + r.Speed * dt * timeScale / stride) % 1
+	r.Phase = (r.Phase + r.Speed * dt * (r.Model:GetAttribute("Frozen") and 0 or timeScale) / stride) % 1
 	local w = r.Phase * TAU
 	local tt = t + r.T0
 	r.Active = true

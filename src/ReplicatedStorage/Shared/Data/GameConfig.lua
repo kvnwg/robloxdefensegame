@@ -70,7 +70,7 @@ return {
 		GapSeconds = 0.25, -- extra pause after each reveal so the result can be read
 		-- extra pause after a rare pull (odds for the player, GameConfig.Reveal.GlowAt / CutsceneAt) so its
 		-- full reveal plays before the next auto roll; those pulls also get the full build-up on the client
-		RarePauseSeconds = { Glow = 1.6, Cutscene = 5.2 },
+		RarePauseSeconds = { Glow = 1.6, Cutscene = 5.2 }, -- (the cutscenes' own lengths come from Shared.Util.PullMoment)
 		FullWarnSeconds = 10, -- how often "Bag full: the weakest item is deleted" is shown (RollService:DiscardOverflow)
 	},
 
@@ -101,6 +101,16 @@ return {
 		MegaAt = 1e4,         -- the bigger cutscene from 1 in 10K (docs/design-review/roll-cutscene/BRIEF.md)
 		ServerAnnounceAt = 1e6, -- message to everyone in the server (stayed at 1M when the cutscene moved to 1K)
 		GlobalAnnounceAt = 1e9, -- MessagingService
+		-- the SURGE / CATACLYSM on the server (Shared.Util.PullMoment, RollService, EnemyService)
+		Moment = {
+			TickerLead = 0.35,  -- the short ticker before the Jam (RollPresentation.Surge.Jam)
+			ShieldPad = 0.6,    -- the player can't be hurt until the cutscene ends + this
+			PausePad = 0.6,     -- Auto Roll waits the cutscene length + this
+			FreezeRadius = 80,  -- CATACLYSM: monsters this close freeze from the Blackout to the Shatter
+			KnockbackStuds = 25, KnockbackTime = 0.35, BossKnockback = 0.5,
+			StunSeconds = 1.5,
+			PillarLinger = 4,   -- the light column stays this long after the cutscene, for everyone
+		},
 	},
 
 	Rebirth = {

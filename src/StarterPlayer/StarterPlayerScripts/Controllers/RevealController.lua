@@ -17,6 +17,7 @@ local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local ItemModels = require(ReplicatedStorage.Shared.Util.ItemModels)
 local RarityText = require(script.Parent.RarityText)
 local Haptic = require(script.Parent.HapticController)
+local PullCutscene = require(script.Parent.PullCutscene)
 local GuiService = game:GetService("GuiService")
 
 -- RevealController: the roll presentation (Luxury pass 1, Reference pass).
@@ -1679,6 +1680,7 @@ function RevealController:Start()
 	---------------------------------------------------------------- slot placement (top-centre / focus / zoomed)
 	local focusOn = false
 	local zoomed = false
+	local zoomY, zoomScale = nil, nil -- set by a rare-pull cutscene (PullCutscene ctx.Zoom)
 	local moveUntil = 0
 	local function hudBottom()
 		local pg = player:FindFirstChild("PlayerGui")
@@ -1720,7 +1722,7 @@ function RevealController:Start()
 		local vs = workspace.CurrentCamera.ViewportSize
 		local s = slotScale()
 		if zoomed then
-			return UDim2.fromScale(0.5, S.CutsceneY or 0.44), s * (S.CutsceneScale or 2.3)
+			return UDim2.fromScale(0.5, zoomY or S.CutsceneY or 0.44), s * (zoomScale or S.CutsceneScale or 2.3)
 		end
 		if focusOn then
 			local fs = s * (FO.Scale or 2)
@@ -2291,7 +2293,8 @@ function RevealController:Start()
 	end
 
 	local function protected()
-		return active ~= nil and active.cutscene == true and os.clock() < (active.protectUntil or 0)
+		return active ~= nil and active.cutscene == true
+			and (os.clock() < (active.protectUntil or 0) or PullCutscene.Running())
 	end
 
 	-- Rare pull (1 in CutsceneAt+ for the player): zoom the slot to the centre, build-up, burst, settle back.
@@ -2441,6 +2444,133 @@ function RevealController:Start()
 		else
 			burst()
 		end
+	end
+
+	---------------------------------------------------------------- SURGE / CATACLYSM (D18, Controllers.PullCutscene)
+	-- The slot hands the pull to the cutscene director: the ticker's last card jams, lifts to the centre, then the
+	-- director's orb takes over. While it plays the slot's model rack is paused (vp hidden), so the showcase
+	-- ViewportFrame is the only one drawing (CLAUDE.md Notes: ViewportFrames draw in turn).
+	local rackPaused = false
+	local function pauseRack()
+		rackPaused = true
+		vp.Visible = false
+	end
+	local function resumeRack()
+		if not rackPaused then
+			return
+		end
+		rackPaused = false
+		vp.Visible = true
+		for _, v in ipairs(rack) do
+			if v.since then
+				v.since = frameNo -- a hidden view draws again when it comes back
+			end
+		end
+	end
+	local function barTarget(category)
+		local name = category == "Structure" and "StructuresButton" or "TurretsButton"
+		local b = rollUI.Enabled and rollUI:FindFirstChild(name, true)
+		if b and b:IsA("GuiObject") and b.Visible and b.AbsoluteSize.X > 4 then
+			local p = b.AbsolutePosition + b.AbsoluteSize * 0.5
+			local vs = workspace.CurrentCamera.ViewportSize
+			if p.X > 0 and p.X < vs.X and p.Y > 0 and p.Y < vs.Y + 60 then
+				return p
+			end
+		end
+		return nil
+	end
+	-- returns true when the director took the pull
+	local function pullCutscene(result, plan)
+		local token = begin(plan.Length + 1, 3)
+		active.cutscene = true
+		active.protectUntil = os.clock() + plan.Length + 0.3
+		gui.DisplayOrder = math.max(guiOrder, 30) -- above any open menu
+		local function alive()
+			return active ~= nil and active.token == token
+		end
+		local ctx = {
+			Gui = gui, Scale = slotScale(), Anchor = anchor, Content = content, NameLabel = nameLabel, RC = RevealController,
+			-- the ticker's last card stops dead (a white rim flash on the gem)
+			JamCard = function()
+				popToken += 1
+				hideToken += 1
+				if not contentUp then
+					showContent()
+				end
+				popScale.Scale = 1.05
+				tween(popScale, 0.12, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			end,
+			FlashRim = function(from, t)
+				flashGroup.GroupTransparency = from
+				tween(flashGroup, t, { GroupTransparency = 1 })
+			end,
+			-- the card lifts to the centre; the chain's badges pop away (this pull used them)
+			Zoom = function(t, scale, y)
+				if not alive() then return end
+				consumeRow(true)
+				zoomY, zoomScale = y, scale
+				zoomed = true
+				applyHome(t)
+			end,
+			-- the orb takes over from the card
+			HideSlot = function(t)
+				if not alive() then return end
+				hideContent(t)
+				task.delay(t + 0.05, function()
+					if alive() then
+						pauseRack()
+					end
+				end)
+			end,
+			-- the Return: the slot goes home (empty) and the rack draws again
+			Settle = function()
+				if not alive() then return end
+				zoomed, zoomY, zoomScale = false, nil, nil
+				hideContent(0)
+				applyHome(0)
+				resumeRack()
+			end,
+			TargetFor = barTarget,
+			Done = function()
+				if not alive() then
+					if not (active and active.cutscene) then -- a newer cutscene keeps its own settings
+						gui.DisplayOrder = guiOrder
+						resumeRack()
+					end
+					return
+				end
+				gui.DisplayOrder = guiOrder
+				resumeRack()
+				zoomed, zoomY, zoomScale = false, nil, nil
+				hideContent(0)
+				applyHome(0)
+				active.cutscene = false
+				clear()
+				local p = pendingItem
+				pendingItem = nil
+				if p then
+					task.delay(0.15, function()
+						if active == nil or not active.cutscene then
+							showItem(p)
+						end
+					end)
+				end
+			end,
+		}
+		local ok, err = pcall(PullCutscene.Play, result, ctx, plan)
+		if not ok then
+			warn("[RevealController] pull cutscene: " .. tostring(err))
+			pcall(PullCutscene.Stop)
+			gui.DisplayOrder = guiOrder
+			resumeRack()
+			if alive() then
+				zoomed, zoomY, zoomScale = false, nil, nil
+				active.cutscene = false
+				clear()
+			end
+			return false
+		end
+		return true
 	end
 
 	---------------------------------------------------------------- the ticker (RP.Slot.Spin)
@@ -2599,7 +2729,7 @@ function RevealController:Start()
 		if SP.Enabled == false or protected() then return false end
 		if result.Kind ~= "Multiplier" then
 			local odds = result.EffectiveOdds or result.Chance or 1
-			if odds >= cutsceneAt then return false end
+			if odds >= cutsceneAt then return PullCutscene.PlanFor(odds) ~= nil end -- the SURGE / CATACLYSM's jam ticker
 			if odds < (tonumber(player:GetAttribute("SkipRevealBelow")) or 0) then return false end
 		end
 		return true
@@ -2616,10 +2746,17 @@ function RevealController:Start()
 		local sum = 0
 		for i = 0, n - 1 do sum += g ^ i end
 		local d0 = (SP.Seconds or 0.7) * k / sum
+		-- a rare pull: a few quick, even ticks (Surge.Jam), no waiting for the result's model (it isn't shown in the
+		-- slot); the cutscene starts on the last card, in step with the server (Reveal.Moment.TickerLead)
+		local jam = result.Kind ~= "Multiplier" and PullCutscene.PlanFor(result.EffectiveOdds or result.Chance or 1) ~= nil
+		if jam then
+			local J = RP.Surge.Jam
+			n, g, d0 = J.Ticks or 4, 1, J.TickSeconds or 0.075
+		end
 		-- a Luck badge waiting in the slot moves into the row first, so the ticker plays beside it, not under it
 		finishPending()
 		clear()
-		setRevealUntil(os.clock() + (SP.Seconds or 0.7) * k + revealSeconds())
+		setRevealUntil(os.clock() + (jam and n * d0 or (SP.Seconds or 0.7) * k) + revealSeconds())
 		hideToken += 1
 		popToken += 1
 		showContent()
@@ -2630,7 +2767,7 @@ function RevealController:Start()
 		if resultView then
 			resultView.keep = true
 		end
-		local extra = SP.MaxExtraTicks or 5
+		local extra = jam and 0 or (SP.MaxExtraTicks or 5)
 		local list = takePreviews(n + extra, avoid, luck)
 		task.spawn(function()
 			local i = 0
@@ -2678,9 +2815,15 @@ function RevealController:Start()
 			AudioController.PlayReveal(result, { Skipped = true })
 			return
 		end
-		if mode == "cutscene" and not quiet then
-			cutscene(result, odds, quiet)
-			return
+		if mode == "cutscene" then
+			local plan = PullCutscene.PlanFor(odds)
+			if plan and pullCutscene(result, plan) then
+				return
+			end
+			if not quiet then
+				cutscene(result, odds, quiet) -- the old cutscene, only if the director failed
+				return
+			end
 		end
 		begin(revealSeconds(), RANK[mode])
 		fillItem(result)

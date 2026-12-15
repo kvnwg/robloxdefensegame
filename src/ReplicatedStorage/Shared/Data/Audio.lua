@@ -128,6 +128,24 @@ Audio.Sfx = {
 	Gust         = { Id = id(137418155440140), Volume = 0.6 },                               -- WX_Wind_Gust_Strong_02
 	BossStinger  = { Id = id(9125484526), Volume = 0.75, Gap = 1, Layer = "BossStingerHit" },  -- Deep Hits Big Reverberant Booms Rumbling Tail 1 (PSE)
 	BossStingerHit = { Id = id(1837830640), Volume = 0.55, Gap = 1 },                         -- BOOM-Mid Boom 04 (APM)
+	-------------------------------------------------------------- rare-pull cutscenes (Controllers.PullCutscene)
+	-- Bus = "Moment": played on their own bus, so they keep playing while the game's own music and sounds are
+	-- muffled, tape-stopped or cut (AudioController.Moment). Free Roblox-licensed libraries (PSE / APM).
+	Jam          = { Id = id(9125626478), Volume = 0.9, Bus = "Moment", Gap = 0.3 },   -- Lever Mechanism Crank Clicks Big Metal Clunk 4 (PSE)
+	LiftWhoosh   = { Id = id(15675028888), Volume = 0.5, Speed = 0.9, Bus = "Moment", Gap = 0.3 }, -- Roblox_UI_Whoosh_02 (Roblox)
+	CsHeartbeat  = { Id = id(114700932959965), Volume = 0.9, Bus = "Moment", Gap = 0.1 }, -- Heartbeat Single
+	CsRiser      = { Id = id(1837834264), Volume = 0.5, Length = 4, Bus = "Moment", Gap = 0.3 }, -- REVERSE HARD STOP-Noise Build 03 (APM)
+	BigBoom      = { Id = id(9043342211), Volume = 1.1, Bus = "Moment", Gap = 0.2 },    -- SUB BOOM 01 (APM)
+	BigBoomMid   = { Id = id(1837830640), Volume = 0.8, Bus = "Moment", Gap = 0.2 },   -- BOOM-Mid Boom 04 (APM)
+	ChoirSwell   = { Id = id(1846902441), Volume = 0.75, Bus = "Moment", Gap = 0.5 },  -- Drama Sting 7, choir (APM)
+	GlassCrack   = { Id = id(9114858583), Volume = 1, Bus = "Moment", Gap = 0.3 },     -- Ice Crackle Large Block Cracks 1 (PSE)
+	GlassShatter = { Id = id(118987440163311), Volume = 0.9, Bus = "Moment", Gap = 0.3 }, -- glass_shatter_01
+	SubDrone     = { Id = id(9119806932), Volume = 0.8, Bus = "Moment", Gap = 0.5 },   -- Synth Drone Deep Pulsing Sub Rumble Fast 1 (PSE)
+	Ringing      = { Id = id(9125604415), Volume = 0.35, Bus = "Moment", Gap = 0.5 },  -- Heavenly Presence High Frequency Feedback Stings 10 (PSE)
+	Stamp        = { Id = id(9114026047), Volume = 0.9, Bus = "Moment", Gap = 0.1 },   -- Date Stamp Big Office Impact Good Squeak 2 (PSE)
+	LetterThud   = { Id = id(9119912427), Volume = 0.3, Speed = 1.45, Pitch = 0.08, Bus = "Moment", Gap = 0.05 }, -- Table Impact Drop (PSE), higher
+	StarWhoosh   = { Id = id(137081214744553), Volume = 0.55, Speed = 1.25, Bus = "Moment", Gap = 0.2 }, -- whoosh (roll)
+	CsTick       = { Id = id(137727855471828), Volume = 1.2, Speed = 1.3, Bus = "Moment", Gap = 0.03 }, -- "Tick", higher: the odds counter
 	PhotoShutter = { Id = id(15675032796), Volume = 0.5, Speed = 0.8, Gap = 0.2 },            -- Roblox_UI_Small_Click, lower (photo mode)
 }
 

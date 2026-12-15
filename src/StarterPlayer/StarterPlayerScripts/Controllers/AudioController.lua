@@ -63,6 +63,11 @@ local rng = Random.new()
 local root -- Folder in SoundService holding the client audio graph
 local sfxFader, musicFader, duckFader
 local musicEq, intensityFader, ambFader
+-- rare-pull cutscenes (AudioController.Moment): their sounds play on momentFader (Audio.Sfx Bus = "Moment"); the
+-- game's own sounds pass worldGate, its music musicFilter (low-pass) and musicGate, so a cutscene can muffle,
+-- tape-stop or cut them while its own sounds go on
+local momentFader, worldGate, musicGate, musicFilter
+local tapeMul = 1
 local intensityPitch = 1
 local pools2D = {} -- name -> { list, i }
 local pools3D = {} -- name -> { list of { Player, Part }, i }
@@ -110,7 +115,27 @@ local function init()
 		return e
 	end)
 	musicEq = okEq and eq or nil
-	wire(sfxFader, out)
+	momentFader = Instance.new("AudioFader")
+	momentFader.Name = "MomentSfx"
+	momentFader.Parent = root
+	worldGate = Instance.new("AudioFader")
+	worldGate.Name = "WorldGate"
+	worldGate.Parent = root
+	musicGate = Instance.new("AudioFader")
+	musicGate.Name = "MusicGate"
+	musicGate.Parent = root
+	local okF, flt = pcall(function()
+		local f = Instance.new("AudioFilter")
+		f.Name = "MusicMuffle"
+		f.FilterType = Enum.AudioFilterType.Lowpass12dB
+		f.Frequency = 20000
+		f.Parent = root
+		return f
+	end)
+	musicFilter = okF and flt or nil
+	wire(momentFader, out)
+	wire(worldGate, out)
+	wire(sfxFader, worldGate)
 	wire(ambFader, sfxFader)
 	if musicEq then
 		wire(musicFader, musicEq)
@@ -119,7 +144,13 @@ local function init()
 		wire(musicFader, duckFader)
 	end
 	wire(duckFader, intensityFader)
-	wire(intensityFader, out)
+	if musicFilter then
+		wire(intensityFader, musicFilter)
+		wire(musicFilter, musicGate)
+	else
+		wire(intensityFader, musicGate)
+	end
+	wire(musicGate, out)
 	if player:GetAttribute("MusicOn") == nil then player:SetAttribute("MusicOn", true) end
 	if player:GetAttribute("SfxOn") == nil then player:SetAttribute("SfxOn", true) end
 	if player:GetAttribute("MusicVolume") == nil then player:SetAttribute("MusicVolume", DEFAULT_VOL.Music) end
@@ -200,7 +231,7 @@ local function play2D(name, info, opts)
 		for k = 1, math.max(Audio.Pool2D or 3, #assets) do
 			local p = newPlayer(assets[(k - 1) % #assets + 1], info, root)
 			p.Name = name
-			wire(p, sfxFader)
+			wire(p, info.Bus == "Moment" and momentFader or sfxFader)
 			table.insert(pool.list, p)
 		end
 		pools2D[name] = pool
@@ -414,7 +445,7 @@ local pitchTweens = {}
 local function applyPitch(seconds)
 	for name, p in pairs(musicPlayers) do
 		local info = Audio.Music[name]
-		local target = ((info and info.Speed) or 1) * musicPitch * intensityPitch
+		local target = ((info and info.Speed) or 1) * musicPitch * intensityPitch * tapeMul
 		if pitchTweens[p] then
 			pitchTweens[p]:Cancel()
 			pitchTweens[p] = nil
@@ -436,6 +467,62 @@ end
 
 function AudioController.GetMusicPitch()
 	return musicPitch
+end
+
+-- Rare-pull cutscenes (Controllers.PullCutscene): shape the game's own sound while the cutscene plays its own.
+--   opts = { Music = volume 0..1, World = volume 0..1 (every other game sound), Muffle = low-pass Hz (false = open),
+--            Tape = music speed multiplier (0.05 = a tape stop), Seconds = how long the change takes }
+local momentTweens = {}
+local function momentTween(obj, seconds, props, style)
+	if not obj then
+		return
+	end
+	if momentTweens[obj] then
+		momentTweens[obj]:Cancel()
+	end
+	if seconds <= 0 then
+		for k, v in pairs(props) do
+			obj[k] = v
+		end
+		momentTweens[obj] = nil
+		return
+	end
+	local tw = TweenService:Create(obj, TweenInfo.new(seconds, style or Enum.EasingStyle.Sine, Enum.EasingDirection.Out), props)
+	momentTweens[obj] = tw
+	tw:Play()
+end
+function AudioController.Moment(opts)
+	init()
+	opts = opts or {}
+	local t = math.max(tonumber(opts.Seconds) or 0.3, 0)
+	if opts.Music ~= nil then
+		momentTween(musicGate, t, { Volume = math.clamp(opts.Music, 0, 1) })
+	end
+	if opts.World ~= nil then
+		momentTween(worldGate, t, { Volume = math.clamp(opts.World, 0, 1) })
+	end
+	if opts.Muffle ~= nil and musicFilter then
+		local hz = opts.Muffle == false and 20000 or math.clamp(tonumber(opts.Muffle) or 20000, 40, 20000)
+		pcall(momentTween, musicFilter, t, { Frequency = hz }, Enum.EasingStyle.Quad)
+	end
+	if opts.Tape ~= nil then
+		tapeMul = math.clamp(tonumber(opts.Tape) or 1, 0.01, 1)
+		applyPitch(t)
+	end
+end
+-- everything back to normal (end of a cutscene, or its cleanup)
+function AudioController.MomentReset(seconds)
+	AudioController.Moment({ Music = 1, World = 1, Muffle = false, Tape = 1, Seconds = tonumber(seconds) or 0.6 })
+end
+function AudioController.StopSound(name)
+	local pool = pools2D[name]
+	if pool then
+		for _, p in ipairs(pool.list) do
+			if p.IsPlaying then
+				p:Stop()
+			end
+		end
+	end
 end
 local ambPlayers = {}
 local currentAmb
@@ -646,6 +733,7 @@ local function applyVolumes()
 	local s = player:GetAttribute("SfxOn") == false and 0 or volumeOf("Sfx") / math.max(DEFAULT_VOL.Sfx, 0.05)
 	musicFader.Volume = math.clamp(m, 0, 2)
 	sfxFader.Volume = math.clamp(s, 0, 2)
+	momentFader.Volume = sfxFader.Volume
 end
 
 local saveTokens = {}

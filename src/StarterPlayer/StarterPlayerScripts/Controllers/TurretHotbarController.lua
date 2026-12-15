@@ -275,7 +275,7 @@ local function render(popAll)
 	end
 	-- hidden while a menu is open: the roll bar slides away then, and the hotbar above it would be left half off
 	-- the bottom of the screen
-	root.Visible = any and player:GetAttribute("MenuOpen") ~= true
+	root.Visible = any and player:GetAttribute("MenuOpen") ~= true and player:GetAttribute("CutsceneUp") ~= true
 	refreshUpgrades()
 end
 
@@ -451,9 +451,11 @@ function TurretHotbarController:Start()
 			if root.Visible then render(false) end
 		end)
 	end
-	player:GetAttributeChangedSignal("MenuOpen"):Connect(function()
-		if next(slots) then render(false) else root.Visible = false end
-	end)
+	for _, k in ipairs({ "MenuOpen", "CutsceneUp" }) do
+		player:GetAttributeChangedSignal(k):Connect(function()
+			if next(slots) then render(false) else root.Visible = false end
+		end)
+	end
 	-- new run / back to the lobby: empty hotbar
 	local runState = RS:WaitForChild("RunState")
 	runState:GetAttributeChangedSignal("State"):Connect(function()

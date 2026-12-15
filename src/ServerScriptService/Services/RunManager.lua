@@ -365,6 +365,13 @@ local DEBUG = {
 			if best then PlacementService:Damage(best, best.MaxHealth * frac, hrp and { Ground = hrp.Position } or nil) end
 		end
 	end,
+	-- a rare-pull cutscene for the player: arg = odds for the player, or { Odds, Rarity } (D18, PullMoment)
+	ForcePull = function(arg, player)
+		if not player then return end
+		local odds, rarity = arg, nil
+		if type(arg) == "table" then odds, rarity = arg.Odds, arg.Rarity end
+		require(script.Parent.RollService):ForcePull(player, tonumber(odds) or 1e3, rarity)
+	end,
 	LuckBoost = function(mult)
 		-- toggles a run Luck multiplier (for testing big reveals)
 		for _, p in ipairs(Players:GetPlayers()) do
@@ -535,7 +542,7 @@ function RunManager:Init()
 	Remotes.DebugRequest.OnServerEvent:Connect(function(player, action, arg)
 		if not IS_STUDIO or rateLimited(player) or type(action) ~= "string" then return end
 		local fn = DEBUG[action]
-		if fn then fn(arg) end
+		if fn then fn(arg, player) end
 	end)
 
 	Players.PlayerAdded:Connect(function()

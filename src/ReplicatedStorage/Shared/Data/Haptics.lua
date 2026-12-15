@@ -29,6 +29,10 @@ Haptics.Effects = {
 	Wave = { Type = "Custom", Keys = { { 0, 0.35 }, { 160, 0.6 }, { 320, 0 } }, Gap = 1 }, -- wave start horn
 	BossWave = { Type = "Custom", Keys = { { 0, 0.7 }, { 220, 0.95 }, { 480, 0 } }, Gap = 1 }, -- boss wave horn
 	Hurt = { Type = "GameplayCollision", Gap = 0.5 }, -- you take damage (at most twice a second in a horde)
+	-- rare-pull cutscenes (Controllers.PullCutscene)
+	Jam = { Type = "Custom", Keys = { { 0, 1 }, { 30, 0.7 }, { 140, 0 } }, Gap = 0.3 },    -- the ticker jams: one heavy thump
+	Knock = { Type = "Custom", Keys = { { 0, 1 }, { 25, 0 } }, Gap = 0.08 },                -- the orb cracks: two sharp knocks
+	BeatStrong = { Type = "Custom", Keys = { { 0, 1 }, { 45, 0.5 }, { 120, 0 } }, Gap = 0.1 }, -- late ritual heartbeats
 	Wind = { Type = "Custom", Keys = { { 0, 0.12 }, { 300, 0.35 }, { 900, 0 } }, Gap = 2 }, -- a wind gust pushes you
 }
 
@@ -47,6 +51,7 @@ Haptics.BySound = {
 	PlayerHurt = "Hurt", Break = "Hit",
 	WaveHorn = "Wave", BossWaveHorn = "BossWave",
 	Gust = "Wind",
+	-- (the rare-pull cutscenes play their haptics themselves, from RollPresentation.Surge / Cataclysm)
 }
 
 return Haptics

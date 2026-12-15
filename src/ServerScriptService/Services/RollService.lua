@@ -17,6 +17,7 @@ local RollMultipliers = require(Data:WaitForChild("RollMultipliers"))
 local Util = RS.Shared:WaitForChild("Util")
 local RollMath = require(Util:WaitForChild("RollMath"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
+local PullMoment = require(Util:WaitForChild("PullMoment"))
 
 local DataService = require(script.Parent.DataService)
 local LuckService = require(script.Parent.LuckService)
@@ -137,6 +138,46 @@ function RollService:Roll(player, auto: boolean)
 	player:SetAttribute("LuckChain", 1)
 	local pool = ItemCatalog.PoolForWorld(RunState:GetAttribute("WorldOrder") or 1)
 	local item = RollMath.RollItem(pool, luck, rng)
+	return RollService:GiveItem(player, s, item, luck, auto, nil)
+end
+
+-- A SURGE / CATACLYSM is starting for this player (Shared.Util.PullMoment, D18): they can't be hurt until it ends;
+-- a CATACLYSM also stops time for monsters near them from its Blackout to its Shatter, then blasts them back, and
+-- every client in the server draws its light column at their spot (Announce "PullPillar").
+local function pullMoment(player, plan, item, at)
+	local M = GameConfig.Reveal.Moment or {}
+	local lead = plan.Lead or 0
+	require(script.Parent.CombatService):PullShield(player, lead + plan.Length + (M.ShieldPad or 0.6))
+	if plan.Kind ~= "Cataclysm" then
+		return
+	end
+	local EnemyService = require(script.Parent.EnemyService)
+	local function spot()
+		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		return hrp and hrp.Position
+	end
+	local pos = spot()
+	task.delay(lead + plan.BlackoutAt, function()
+		pos = spot() or pos
+		if pos and player.Parent then
+			EnemyService:Freeze(pos, M.FreezeRadius or 80, plan.ShatterAt - plan.BlackoutAt + 0.1)
+		end
+	end)
+	task.delay(lead + plan.ShatterAt, function()
+		pos = spot() or pos
+		if pos then
+			EnemyService:Knockback(pos, M.FreezeRadius or 80, M.KnockbackStuds or 25, M.StunSeconds or 1.5,
+				M.KnockbackTime or 0.35, M.BossKnockback or 0.5)
+		end
+	end)
+	Remotes.Announce:FireAllClients("PullPillar", {
+		UserId = player.UserId, Rarity = item.Rarity, Odds = plan.Odds, At = at + lead, Position = pos,
+	})
+end
+
+-- The item part of a roll (D1): mutation, trait, bag, Index, the RollResult, a rare-pull moment and announcements.
+-- forcedOdds (Studio DEBUG "Pull 1K" ...) replaces the odds for the player.
+function RollService:GiveItem(player, s, item, luck, auto, forcedOdds)
 	local mutation = RollMath.RollMutation(rng, AugmentService:Mult(player, "MutationChanceMult")
 		* (1 + LuckService:RebirthStat(player, "MutationLuck")) -- Rebirth Stats (solo)
 		* (1 + LuckService:UpgradeValue(player, "Fortune")) -- upgrade tree Fortune branch (solo)
@@ -150,20 +191,20 @@ function RollService:Roll(player, auto: boolean)
 	local newItem, newMut, newTrait = recordIndex(player, item, mutation, trait)
 	require(script.Parent.ProgressionService):CheckIndex(player)
 	local tierInfo = require(RS.Shared.Data.Rarities).ById[item.Rarity]
-	Stats.Add(player, "RolledTier", tierInfo and tierInfo.Order or 1)
-	local effective = RollMath.EffectiveOdds(item.Chance, luck)
-	-- rare pulls: give the reveal room even while auto rolling (pause the auto roller, full build-up)
+	require(script.Parent.Stats).Add(player, "RolledTier", tierInfo and tierInfo.Order or 1)
+	local effective = forcedOdds or RollMath.EffectiveOdds(item.Chance, luck)
+	-- rare pulls: give the reveal room even while auto rolling. A SURGE / CATACLYSM holds the auto roller for its
+	-- whole length (fixed, Roll Speed doesn't shorten it), so the next roll never lands mid-cutscene.
+	local plan = PullMoment.PlanFor(effective, player:GetAttribute("SkipRevealBelow"))
 	local rareAuto = false
-	if auto then
-		local pause = GameConfig.AutoRoll.RarePauseSeconds or {}
-		if effective >= GameConfig.Reveal.CutsceneAt then
-			s.LastRoll = os.clock() + (pause.Cutscene or 0)
-			rareAuto = true
-		elseif effective >= GameConfig.Reveal.GlowAt then
-			s.LastRoll = os.clock() + (pause.Glow or 0)
-			rareAuto = true
-		end
+	if plan then
+		s.LastRoll = math.max(s.LastRoll, os.clock() + plan.Lead + plan.Length + ((GameConfig.Reveal.Moment or {}).PausePad or 0.6))
+		rareAuto = auto == true
+	elseif auto and effective >= GameConfig.Reveal.GlowAt then
+		s.LastRoll = os.clock() + ((GameConfig.AutoRoll.RarePauseSeconds or {}).Glow or 0)
+		rareAuto = true
 	end
+	local at = workspace:GetServerTimeNow()
 	Remotes.RollResult:FireClient(player, {
 		Kind = "Item", Auto = auto and not rareAuto, LuckUsed = luck, ChainAfter = 1,
 		Uid = entry.Uid, ItemId = item.Id, Name = item.Name, Category = item.Category, Rarity = item.Rarity,
@@ -171,9 +212,41 @@ function RollService:Roll(player, auto: boolean)
 		Mutation = entry.Mutation, Trait = entry.Trait,
 		New = newItem, NewMutation = newMut, NewTrait = newTrait,
 		Discarded = discarded, -- { Name, Rarity, IsNew } when the bag was full (the weakest item was deleted)
+		MomentAt = plan and at or nil, -- server time the rare-pull cutscene was planned from
 	})
+	if plan then
+		local ok, err = pcall(pullMoment, player, plan, item, at)
+		if not ok then warn("[RollService] pull moment: " .. tostring(err)) end
+	end
 	announce(player, item, mutation, effective)
 	return true
+end
+
+-- Studio DEBUG "Pull 1K / 10K / 1M / 1B": a real roll for the player (bag, Index, shield, freeze, pillar) whose odds
+-- for the player are `odds`. The item is one whose own odds at the player's Luck are closest to that (or of `rarity`).
+function RollService:ForcePull(player, odds, rarity)
+	local s = RunPlayerService:Get(player)
+	if not s or not runActive() then return false end
+	odds = math.max(tonumber(odds) or 1e3, 1)
+	local luck = LuckService:GetLuck(player, s.LuckMult) * s.Chain
+	s.Chain = 1
+	player:SetAttribute("LuckChain", 1)
+	local pool = ItemCatalog.PoolForWorld(RunState:GetAttribute("WorldOrder") or 1)
+	local best, bestD = nil, math.huge
+	local list = {}
+	for _, it in ipairs(pool) do
+		if type(rarity) ~= "string" or it.Rarity == rarity then
+			table.insert(list, it)
+		end
+	end
+	if #list == 0 then list = pool end
+	for _, it in ipairs(list) do
+		local d = math.abs(math.log10(math.max(it.Chance / luck, 1)) - math.log10(odds)) + rng:NextNumber(0, 0.3)
+		if d < bestD then best, bestD = it, d end
+	end
+	if not best then return false end
+	s.LastRoll = os.clock()
+	return RollService:GiveItem(player, s, best, luck, false, odds)
 end
 
 -- Coins for selling these bag entries (augment and upgrade-tree sell bonuses included).
