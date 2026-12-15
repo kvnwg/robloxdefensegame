@@ -55,6 +55,8 @@ local TERRAIN_DEFAULTS = {
 	Sand = Color3.fromRGB(207, 203, 167), Sandstone = Color3.fromRGB(148, 124, 95), Limestone = Color3.fromRGB(255, 243, 192),
 	-- and the Snow's ice
 	Glacier = Color3.fromRGB(221, 228, 229), Ice = Color3.fromRGB(204, 210, 223),
+	-- and the Volcano's basalt, cooled lava and roads (the place's own colours)
+	Basalt = Color3.fromRGB(75, 74, 74), CrackedLava = Color3.fromRGB(255, 24, 67), Asphalt = Color3.fromRGB(80, 84, 84),
 }
 local DEFAULT_GRASS_LENGTH = 0.45 -- Terrain.GrassLength unless a look sets GrassLength (the lobby's grass is taller)
 -- terrain water look: Lighting.Water = { WaterColor = Color3, WaterTransparency = n, ... } per world; props a world

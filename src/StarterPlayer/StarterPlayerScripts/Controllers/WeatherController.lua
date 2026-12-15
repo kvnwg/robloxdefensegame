@@ -32,6 +32,11 @@ local LOOK = {
 	PoisonFog = { Fog = Color3.fromRGB(120, 160, 80), Particle = Color3.fromRGB(196, 240, 112), Rate = 70, Speed = 8, Size = 0.45, Life = { 3, 4.5 }, Glow = 0.6,
 		Atm = { Density = 0.54, Offset = 0.5, Haze = 2.6, Glare = 0, Color = Color3.fromRGB(156, 176, 88), Decay = Color3.fromRGB(80, 104, 52) },
 		Cover = { Cover = 0.82, Density = 0.7, Color = Color3.fromRGB(156, 178, 112) } },
+	-- Eruption (volcano-arena pass): a short grey-brown ash haze and glowing embers drifting down (a red haze turned the
+	-- whole scene one orange); the world's
+	-- smoky sky stays (no cloud deck: it would hide the far volcanoes that are erupting)
+	Eruption = { Fog = Color3.fromRGB(150, 70, 46), Particle = Color3.fromRGB(255, 140, 60), Rate = 60, Speed = 12, Size = 0.32, Life = { 2, 3.2 }, Glow = 0.85,
+		Atm = { Density = 0.4, Offset = 0.1, Haze = 1.4, Glare = 0.1, Color = Color3.fromRGB(124, 92, 86), Decay = Color3.fromRGB(66, 46, 52) } },
 }
 
 function WeatherController:Start()

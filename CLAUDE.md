@@ -628,6 +628,24 @@ StarterGui                      — UI
   - **Look:** `Worlds.Swamp.Lighting`: clock 16.2, an olive haze (a green band on the horizon, a warm glow toward the sun), lifted shadow fill, `TerrainColors` (Mud, LeafyGrass, Grass as olive sedge), murky teal `Water`.
   - **Poison fog** (`WeatherController` `LOOK.PoisonFog`): a dense sickly olive-green `Atm`, a cloud deck without a sky swap, and slow glowing spores. Looks can now set the particle lifetime (`Life`, so slow particles reach eye level from 25 studs up) and `Glow` (LightEmission).
   - **Backups:** `ServerStorage.SwampDecorBackup` (old decor) and `SwampTerrainBackup` (old terrain); delete after review.
+- Art direction: Volcano arena (review `docs/design-review/volcano-arena/`, plan `PLAN.md`, note `NOTE.md`):
+  - **Kit:** `ServerStorage.ArtKit.Volcano` (64 models built by `MapTools.ArtKit.Volcano`, `G.BuildOnly(names)` rebuilds some). One faceted family:
+    - basalt column clusters with ash caps, faceted rocks with glowing seams, obsidian spires and shards, crags, volcanic plugs;
+    - lava pools, vents, cracked slabs, steam vents, a geyser cone, sulphur mounds, fire crystals growing out of rock;
+    - charred trees with ember cracks, ash shrubs, ember grass, ember-bloom planters;
+    - basalt low walls, braziers, caged lava lantern posts, fire pillars, basalt-column rim shelters (`Shade = true`);
+    - the Great Forge, smithy, anvils and casting trough; the fire temple, rune obelisks and banners; the dragon skull, ribs, vertebrae and bones;
+    - concave far volcanoes with lava streams down the ridges.
+  - **Map:** placed by `MapTools.VolcanoDecor` (`Init`, `Backup`, `Clear`, `Terrain`, `Ground`, `Rim`, `Roads`, `Forge` + `LavaLake`, `Springs` + `PoolSteam`, `Temple`, `Graveyard`, `Clusters`, `Edges`, `Finish`; `ClearGroup(name)`) through `ArtKit.Place`. About 12.4K parts, stored with `WorldMapCapture.Capture("Volcano")`.
+    - **Terrain:** a dug lava lake in front of the forge shelf (E), the springs' basin with turquoise water and the geyser terrace (S), the temple plateau (W) and an ash hollow (N). `D.Ground` paints ash flats, basalt slopes, rust on the hills, cooled lava in the low ground and sinter only round the springs. `basin` keeps underwater floors 3 studs under the surface (smooth terrain draws its surface about 2 studs above the fill), and `reshape` keeps water above a repainted surface.
+    - **Base rim:** four basalt-column shelters at r 146 on the sector mids (15°, 105°, 195°, 285°), braziers, low walls, planters, and fire pillars at each road mouth.
+    - **Roads:** ash tracks with caged lava lanterns on alternating sides.
+    - **Scenes:** the Great Forge above a lava lake of concentric glowing rings, crust rafts and a basalt shore (E); a turquoise spring pool in a sinter bowl with steam and a glow, sulphur mounds, steam vents and the geyser (S); the fire temple at the end of an obelisk avenue (W); the dragon graveyard with a 2.6× horned skull in profile (N).
+    - **Edges:** obsidian spires and a crag on the mountain wall, a charred belt in front, and five far volcanoes scaled to clear the ridge (Persistent streaming). At Automatic graphics quality the play client draws nothing past about 500 studs, so the wall and the far volcanoes only show at higher settings; lower settings show the red skybox horizon.
+  - **Look:** `Worlds.Volcano.Lighting`: dusk at 15.2 under a smoky orange skybox (free Creator Store model 84076764828389), a cool violet ambient, low environment light, near-black `TerrainColors` (Basalt, Rock, Slate, Ground, Asphalt, CrackedLava, Mud, Limestone, Sandstone) and turquoise `Water`. `LightingService` `TERRAIN_DEFAULTS` reset Basalt, CrackedLava and Asphalt too.
+  - **Lava rivers** (`Mechanics.LavaRivers`): a thick body sunk into the ground with a broken brighter seam, dark crust banks, tapered ends, lights and embers. Data `MinR`/`MaxR`, `MinLen`/`MaxLen`, `MaxRise` (never over a hill) and `Avoid` (the four scenes); rivers keep 50 studs apart.
+  - **Eruption** (`WeatherController` `LOOK.Eruption`, `Mechanics.Eruption` `Duration` 9 s): a grey-brown ash haze and glowing embers; the world's sky is kept.
+  - **Backups:** `ServerStorage.VolcanoDecorBackup` (old decor) and `VolcanoTerrainBackup` (old terrain); delete after review.
 - `Mechanics.Heat.Stop` clears `HeatExposed`, so the Desert's "Scorching sun!" pill no longer stays up in the next world's run.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight, SpawnEnemy "id [count] [spawnName]"), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
@@ -709,7 +727,7 @@ Hand-crafted world art to `docs/art-direction.md` and the Design quality bar: an
 - [x] World 2: Desert
 - [x] World 3: Snow
 - [x] World 4: Swamp
-- [ ] World 5: Volcano
+- [x] World 5: Volcano
 - [ ] World 6: Ocean islands
 - [ ] World 7: Haunted forest
 - [ ] World 8: Sky realm
@@ -863,8 +881,8 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 
 ### Phase 12: World 5 — Volcano
 1. DEBUG > **Unlock worlds**, pick world 5 (Volcano) and START: dark basalt land, smoky orange sky, a glowing caldera on the east edge.
-2. Glowing lava strips cross the land outside the plaza; they move to new places every wave. Standing on one burns you fast; structures on them lose health.
-3. Every 35–70 s an ERUPTION (banner): red warning rings appear, then lava rocks fall. About half aim at your placed things (a Stone Keep loses a quarter of its health per hit); players in a ring take damage.
+2. Three glowing lava rivers with dark crust banks cross the low ground between the plaza and the edge, never through the four scenes; they move to new places every wave. Standing on one burns you fast; structures on them lose health.
+3. Every 35–70 s an ERUPTION (banner, a grey-brown ash haze and glowing embers drifting down): red warning rings appear, then lava rocks fall. About half aim at your placed things (a Stone Keep loses a quarter of its health per hit); players in a ring take damage.
 4. Volcano enemies hit hard; build defenses quickly (DEBUG > +1K coins helps).
 
 ### Phase 13: World 6 — Ocean islands
@@ -1079,6 +1097,19 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 4. Roads are mud tracks lined with crooked lime lantern posts. Open flats between the scenes have olive sedge with grass blades. The map edge is a belt of giant flat-crowned cypresses with mossy banks, and colossal trees fading into the haze beyond.
 5. Wait for POISON FOG (or set RunState `Weather` = "PoisonFog" on the server): a sickly olive-green murk rolls in under a cloud deck, glowing spores drift down past you, and "Poison fog! Take shelter" shows under START WAVE. Step under a rim shelter: the pill goes away.
 6. Test > Device > iPhone: the scenes read between the HUD pieces, and the hazard pill fits under START WAVE.
+
+### Art direction: Volcano
+1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO > Volcano. A dusk sky of smoky orange clouds hangs over black basalt and pale ash flats. The plaza is basalt with a glowing lava star.
+2. Around the base rim stand four basalt-column shelters with braziers, low walls and planters, and fire pillars mark each road mouth. The roads are ash tracks lined with caged lava lanterns.
+3. From the plaza each sector has its own scene:
+   - East: the Great Forge with a glowing furnace mouth and smoking chimneys, above a lava lake with drifting dark crust and a ring of basalt chunks on its shore.
+   - South: a steaming turquoise pool in a cream sinter bowl, with yellow sulphur mounds, steam vents, fire crystals and a geyser behind.
+   - West: a red-roofed fire temple on a plateau, at the end of an avenue of rune obelisks and red banners.
+   - North: a giant horned dragon skull in profile at the foot of a hill, with ribs and vertebrae arching out of an ash hollow.
+4. The map edge is a dark mountain wall with obsidian spires. With graphics quality turned up, far volcano cones with glowing lava streams stand beyond it; on low settings the horizon glows red instead.
+5. START WAVE 1: enemies from all four gates walk in along the ash roads. The lava rivers wind over the low ground with dark crust banks and embers, and move each wave.
+6. Wait for an ERUPTION (or set RunState `Weather` = "Eruption" on the server): a grey-brown ash haze and glowing embers drift down, and the sky stays.
+7. Test > Device > iPhone: the scenes read between the HUD pieces.
 
 ### Lobby luxury pass
 1. Press Play. The lobby is a frosted night meadow: tall lavender-white grass, curving pale walkways, no paved floor and no lamp posts. No arrows on the walk from the spawn point to the fountain.

@@ -163,7 +163,9 @@ local function basin(cx, cz, rx, rz, deg, bottom, level, band, floorMat, shoreMa
 	band = band or 0.45
 	local e = ell(cx, cz, rx, rz, deg)
 	local R = math.max(rx, rz) * (1 + band) + 8
-	local shore = (level or bottom + 2) - 0.7
+	-- under water the floor stays 3 studs below the surface right up to the rim: smooth terrain draws its surface about
+	-- 2 studs above the filled height, so a floor just under the level showed as a dry flat round a small pool
+	local shore = level and (level - 3) or (bottom + 1.3)
 	reshape(cx, cz, R, function(x, z, top)
 		local k = e(x, z)
 		if k < 1 then
@@ -572,13 +574,9 @@ function D.Springs()
 	local g = "Springs"
 	local S = D.SPRING
 	put("Geyser", D.GEYSER.X, D.GEYSER.Y, { group = g })
-	-- rimstone terraces stepping down from the geyser to the pool
-	for _, c in ipairs({ { 99, 294, 1 }, { 111, 292, 0.95 }, { 105, 286, 0.8 }, { 93, 270, 0.85 }, { 118, 268, 0.8 } }) do
-		local x, z = polar(c[1], c[2])
-		put("Rimstone", x, z, { s = c[3], yaw = face(x, z, S.C.X, S.C.Y), group = g })
-	end
+	-- (the kit's rimstone terraces read as stacked plates and its mud pots as buttons, so the pool carries the scene)
+	D.PoolSteam()
 	for _, c in ipairs({ { 88, 306 }, { 123, 310 }, { 97, 232, 0.8 } }) do putP("SulphurMound", c[1], c[2], { s = c[3] or 1, group = g }) end
-	for _, c in ipairs({ { 95, 236 }, { 115, 238 }, { 126, 284 }, { 84, 284 } }) do putP("MudPot", c[1], c[2], { group = g }) end
 	for _, c in ipairs({ { 92, 320 }, { 118, 326 }, { 102, 340 }, { 86, 250 }, { 124, 252 }, { 110, 226 } }) do putP("SteamVent", c[1], c[2], { group = g }) end
 	putP("CrystalsLarge", 112, 340, { group = g })
 	putP("Crystals", 98, 336, { group = g })
@@ -587,6 +585,31 @@ function D.Springs()
 	putP("Columns", 86, 348, { group = g })
 	putP("RockMedium", 130, 300, { group = g })
 	putP("RockMedium", 80, 320, { s = 0.8, group = g })
+end
+
+-- steam drifting off the spring pool and a soft turquoise light from the water, so the pool reads as hot from the plaza
+function D.PoolSteam()
+	local S = D.SPRING
+	local g = groupAt(S.C.X, S.C.Y, "PoolSteam")
+	local cf = CFrame.new(S.C.X, S.Level + 0.4, S.C.Y) * CFrame.Angles(0, -math.rad(S.Deg), 0)
+	local holder = deco(g, "Steam", cf, Vector3.new(S.RX * 1.5, 0.4, S.RZ * 1.5), rgb(255, 255, 255), MAT.SmoothPlastic)
+	holder.Transparency = 1
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(rgb(240, 236, 232))
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.42), NumberSequenceKeypoint.new(1, 1) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 5), NumberSequenceKeypoint.new(1, 14) })
+	e.Lifetime = NumberRange.new(5, 7.5)
+	e.Rate = 9
+	e.Speed = NumberRange.new(1.5, 3)
+	e.RotSpeed = NumberRange.new(-12, 12)
+	e.Rotation = NumberRange.new(0, 360)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.LightInfluence = 1
+	e.Parent = holder
+	local l = Instance.new("PointLight")
+	l.Color, l.Range, l.Brightness, l.Shadows = rgb(90, 232, 212), 30, 0.9, false
+	l.Parent = holder
 end
 
 -- ------------------------------------------------------------------ West: the fire temple on its plateau
@@ -694,7 +717,8 @@ function D.Edges()
 		return -depth, t
 	end
 	for si, sd in ipairs(sides) do
-		-- near: crags behind the scenes and gates, column stacks and spires between
+		-- near: obsidian spires and the smaller crag on the mountain wall (tall column stacks read as towers and the big
+		-- crag as a stepped pyramid on the ridges; the terrain wall frames the map by itself)
 		local t = -520 + rng:NextNumber(0, 30)
 		local k = 0
 		while t < 520 do
@@ -705,7 +729,9 @@ function D.Edges()
 			local yaw = face(x, z, (sd == "N" or sd == "S") and x or 0, (sd == "E" or sd == "W") and z or 0)
 			local kind = (k % 4 == 1) and ((k + si) % 2 == 0 and "Crag" or "Crag2") or (k % 2 == 0 and "ColumnsTall" or "ObsidianSpire")
 			local s = (kind == "Crag" or kind == "Crag2") and rng:NextNumber(0.9, 1.2) or (kind == "ColumnsTall" and rng:NextNumber(2, 2.6) or rng:NextNumber(2.4, 3.4))
-			put(kind, x, z, { yaw = yaw + rng:NextNumber(-25, 25), s = s, force = true, sink = 3, group = "Edge_Near" })
+			if kind == "Crag2" or kind == "ObsidianSpire" then
+				put(kind, x, z, { yaw = yaw + rng:NextNumber(-25, 25), s = s, force = true, sink = 3, group = "Edge_Near" })
+			end
 			t += (kind == "Crag" or kind == "Crag2") and rng:NextNumber(95, 120) or rng:NextNumber(55, 75)
 		end
 		-- the charred belt
@@ -719,16 +745,16 @@ function D.Edges()
 			t += rng:NextNumber(34, 52)
 		end
 	end
-	-- far layer: always streamed (760+ studs out)
+	-- far layer: always streamed (900+ studs out), scaled so the cones clear the mountain wall (its ridge rises about
+	-- 0.3 studs per stud from the plaza); the far plugs read as pyramids beside the volcanoes and were left out
 	local far = {
-		{ "FarVolcanoGreat", 15, 1000, -40 },
-		{ "FarVolcano", 105, 920, -30 }, { "FarVolcano", 200, 940, -30 }, { "FarVolcano", 290, 900, -30 },
-		{ "FarSpire", -32, 780, -14 }, { "FarSpire", 58, 800, -14 }, { "FarSpire", 150, 790, -14 }, { "FarSpire", 242, 780, -14 },
-		{ "FarSpire", 330, 820, -14 }, { "FarSpire", 168, 860, -14 }, { "FarVolcano", 50, 1040, -30 },
+		{ "FarVolcanoGreat", 15, 1000, -40, 1.75 },
+		{ "FarVolcano", 105, 920, -30, 2.4 }, { "FarVolcano", 200, 940, -30, 2.4 }, { "FarVolcano", 290, 900, -30, 2.4 },
+		{ "FarVolcano", 50, 1040, -30, 2.4 },
 	}
 	for _, f in ipairs(far) do
 		local x, z = polar(f[2], f[3])
-		local b = put(f[1], x, z, { yaw = rng:NextNumber(0, 360), s = rng:NextNumber(0.9, 1.1), force = true, y = f[4], group = "Edge_Far" })
+		local b = put(f[1], x, z, { yaw = rng:NextNumber(0, 360), s = rng:NextNumber(0.9, 1.1) * f[5], force = true, y = f[4], group = "Edge_Far" })
 		if b then b.Parent.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end
 	end
 end

@@ -2,7 +2,7 @@
 local Impacts = require(script.Parent.Impacts)
 local Eruption = {}
 function Eruption.Start(cfg, ctx)
-	ctx.Weather:Cycle("Eruption", { MinGap = cfg.MinGap, MaxGap = cfg.MaxGap, Duration = 6 }, function()
+	ctx.Weather:Cycle("Eruption", { MinGap = cfg.MinGap, MaxGap = cfg.MaxGap, Duration = cfg.Duration or 9 }, function()
 		for i, pos in ipairs(Impacts.PickTargets(cfg.Rocks, 300)) do
 			task.delay(i * 0.35, Impacts.Strike, pos, cfg.Radius, cfg.StructureDamage, cfg.PlayerDamage, Color3.fromRGB(255, 110, 30))
 		end

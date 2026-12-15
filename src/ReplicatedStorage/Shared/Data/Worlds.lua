@@ -425,7 +425,12 @@ Worlds.List = {
 		Mechanic = "Eruptions launch lava rocks that damage structures; lava rivers shift between waves.",
 		Mechanics = {
 			Eruption = { MinGap = 35, MaxGap = 70, Rocks = 6, Radius = 10, StructureDamage = 0.25, PlayerDamage = 0.3 },
-			LavaRivers = { Count = 3, Width = 14, PlayerDamagePerSecond = 0.15, StructureDamagePerSecond = 0.05 },
+			LavaRivers = {
+				Count = 3, Width = 14, PlayerDamagePerSecond = 0.15, StructureDamagePerSecond = 0.05,
+				MinR = 180, MaxR = 380, MinLen = 90, MaxLen = 200, MaxRise = 16, -- MaxRise: lava doesn't run over hills
+				-- the map's scenes (forge and lava lake, springs, temple, graveyard): { degrees, distance, radius }
+				Avoid = { { 18, 290, 112 }, { 105, 288, 92 }, { 195, 300, 90 }, { 285, 292, 88 } },
+			},
 		},
 		Waves = {
 			BaseEnemyCount = 9, CountPerWave = 1.15, MaxEnemyCount = 110,
@@ -464,6 +469,49 @@ Worlds.List = {
 			EdgeMountains = { Start = 520, Full = 590, Height = 140, Variation = 70 },
 			Materials = { Main = "Basalt", Alt = "Slate", Steep = "Rock", High = "Basalt", Low = "CrackedLava", Path = "Asphalt" },
 			CoopShopStyle = "Volcano",
+		},
+		-- dusk under a smoky orange sky: dark violet-grey basalt, cool shadows, lava and fire as the hot accents
+		Lighting = {
+			ClockTime = 15.2,
+			GeographicLatitude = 24,
+			Brightness = 2.2,
+			ExposureCompensation = 0,
+			Ambient = Color3.fromRGB(84, 70, 96),            -- cool violet fill, so shadows don't go orange too
+			OutdoorAmbient = Color3.fromRGB(112, 96, 124),
+			ColorShift_Top = Color3.fromRGB(255, 214, 178),
+			ColorShift_Bottom = Color3.fromRGB(70, 46, 60),
+			EnvironmentDiffuseScale = 0.08,                  -- the orange sky would tint every surface
+			EnvironmentSpecularScale = 0.2,
+			GlobalShadows = true,
+			ShadowSoftness = 0.2,
+			FogEnd = 100000,
+			FogColor = Color3.fromRGB(96, 62, 50),
+			Atmosphere = {
+				Density = 0.3, Offset = 0.06, Haze = 1.2, Glare = 0.25,
+				Color = Color3.fromRGB(210, 116, 88), Decay = Color3.fromRGB(62, 44, 62),
+			},
+			Sky = {
+				-- free Creator Store "Sunset Skybox Orange Yellow Clouds" (model 84076764828389): smoky orange cloud cover
+				SkyboxBk = "rbxassetid://541743453", SkyboxFt = "rbxassetid://541743446",
+				SkyboxLf = "rbxassetid://541743436", SkyboxRt = "rbxassetid://541743435",
+				SkyboxUp = "rbxassetid://541743441", SkyboxDn = "rbxassetid://541743443",
+				SunTextureId = "rbxassetid://6196665106", MoonTextureId = "rbxassetid://6444320592",
+				SunAngularSize = 14, MoonAngularSize = 11, StarCount = 3000, CelestialBodiesShown = true,
+			},
+			Bloom = { Enabled = true, Intensity = 0.7, Size = 28, Threshold = 1.4 },
+			ColorCorrection = { Enabled = true, Saturation = 0.06, Contrast = 0.2, Brightness = 0, TintColor = Color3.fromRGB(246, 244, 255) },
+			SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.5 },
+			DepthOfField = { Enabled = false, FarIntensity = 0.1, NearIntensity = 0, FocusDistance = 200, InFocusRadius = 450 },
+			-- basalt, ash flats, rust and cooled lava in near-blacks; pale sinter and sulphur only round the springs
+			TerrainColors = {
+				Basalt = Color3.fromRGB(58, 50, 54), Rock = Color3.fromRGB(72, 62, 64), Slate = Color3.fromRGB(92, 82, 82),
+				Ground = Color3.fromRGB(74, 66, 68), Asphalt = Color3.fromRGB(70, 60, 60), CrackedLava = Color3.fromRGB(70, 44, 40),
+				Mud = Color3.fromRGB(84, 58, 52), Limestone = Color3.fromRGB(190, 170, 146), Sandstone = Color3.fromRGB(186, 150, 66),
+			},
+			-- turquoise acid springs
+			Water = {
+				WaterColor = Color3.fromRGB(48, 196, 184), WaterTransparency = 0.35, WaterWaveSize = 0.08, WaterWaveSpeed = 6, WaterReflectance = 0.5,
+			},
 		},
 		CoopPreset = { Luck = 100, DieId = "Sapphire", UpgradeLevels = { Luck = 10, Money = 10, RollSpeed = 4, Storage = 8, StartingCoins = 10 } },
 	},
