@@ -130,6 +130,15 @@ UI.CoinFly = {
 UI.Loading = {
 	MaxSeconds = 15, -- never block longer than this
 	MinSeconds = 1.2, -- show at least this long (no flash)
+	-- Once the profile and HUD are ready and your character stands in the world, the screen stays up while the
+	-- world renders behind it (user report 2026-12-15, "lobby light up is so delayed": the lobby's lights popped
+	-- on a few seconds after the screen left, while Roblox raised its automatic graphics quality and lit the scene).
+	-- It leaves after SettleSeconds once frames run steady (SteadyFrames in a row under SteadyFrameMs), and after
+	-- SettleMaxSeconds at the latest.
+	SettleSeconds = 2.5,
+	SettleMaxSeconds = 5,
+	SteadyFrames = 20,
+	SteadyFrameMs = 40,
 	TipSeconds = 4,
 	FadeSeconds = 0.55,
 	-- revamp 2026-12-14 (docs/design-review/play-ui): two-line gold logo, a ribbon, and turrets on the hill

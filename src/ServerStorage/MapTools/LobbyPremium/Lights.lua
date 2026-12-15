@@ -71,8 +71,10 @@ return function()
 	local folder = Instance.new("Model")
 	folder.Name = "Lights"
 
-	-- path mouths: spawn (+Z), Dice Shop (-X), Index (+X), boards (-Z), and the four portal-pair trunks
-	local dirs = { v2dir(90), v2dir(180), v2dir(0), v2dir(-90) }
+	-- path mouths: Dice Shop (-X), Index (+X), boards (-Z), and the four portal-pair trunks. The spawn walk (+Z)
+	-- has no gate (user request 2026-12-15: nothing in the way from the spawn to the fountain), so Gate1 is unused
+	-- and the names of the others stay the same.
+	local dirs = { false, v2dir(180), v2dir(0), v2dir(-90) }
 	local fronts = {}
 	for _, p in ipairs(lobby.Portals:GetChildren()) do
 		local pos = p:GetBoundingBox().Position
@@ -84,6 +86,7 @@ return function()
 	end
 
 	for i, d in ipairs(dirs) do
+		if not d then continue end
 		local gate = Instance.new("Model")
 		gate.Name = "Gate" .. i
 		local mouth = CENTER + d * GATE_R
@@ -95,5 +98,5 @@ return function()
 		gate.Parent = folder
 	end
 	folder.Parent = lobby
-	return #dirs .. " light gates"
+	return #folder:GetChildren() .. " light gates"
 end

@@ -18,6 +18,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 
 local CFG = {
 	MaxSeconds = 15, MinSeconds = 1.2, TipSeconds = 4, FadeSeconds = 0.55,
+	SettleSeconds = 2.5, SettleMaxSeconds = 5, SteadyFrames = 20, SteadyFrameMs = 40,
 	TitleTop = "ROLL A", TitleMain = "DEFENSE", Ribbon = "ROLL  ·  BUILD  ·  DEFEND",
 	Showcase = { "PebbleShooter", "TempestChoir", "AuroraIceSpire" },
 }
@@ -445,11 +446,32 @@ local function hudReady()
 	local hud = playerGui:FindFirstChild("HUD")
 	return roll ~= nil and roll:FindFirstChild("Bar") ~= nil and hud ~= nil and hud:FindFirstChild("TopStack", true) ~= nil
 end
+-- your character stands in the world (the lobby, or the run's map)
+local function worldReady()
+	local ch = player.Character
+	return ch ~= nil and ch:FindFirstChild("HumanoidRootPart") ~= nil
+end
+-- the settle step: the world renders behind the screen until frames run steady (see Data.UI.Loading)
+local settleAt -- when profile, HUD and character were all ready
+local steady = 0
+RunService.RenderStepped:Connect(function(dt)
+	if dt * 1000 <= (CFG.SteadyFrameMs or 40) then steady += 1 else steady = 0 end
+end)
+local function settleFrac()
+	if not settleAt then return 0 end
+	return math.clamp((os.clock() - settleAt) / (CFG.SettleSeconds or 2.5), 0, 1)
+end
+local function settled()
+	if not settleAt then return false end
+	local t = os.clock() - settleAt
+	return (t >= (CFG.SettleSeconds or 2.5) and steady >= (CFG.SteadyFrames or 20)) or t >= (CFG.SettleMaxSeconds or 5)
+end
 local function targetProgress()
-	local p = 0.6 * (preloadFinished and 1 or math.clamp(preloadDone / math.max(preloadTotal, 1), 0, 1))
-	if player:GetAttribute("DataLoaded") then p += 0.25 end
-	if hudReady() then p += 0.15 end
-	return p
+	local p = 0.55 * (preloadFinished and 1 or math.clamp(preloadDone / math.max(preloadTotal, 1), 0, 1))
+	if player:GetAttribute("DataLoaded") then p += 0.2 end
+	if hudReady() then p += 0.1 end
+	if worldReady() then p += 0.05 end
+	return p + 0.1 * settleFrac()
 end
 local function statusText()
 	if not preloadFinished then
@@ -458,6 +480,10 @@ local function statusText()
 		return "Loading your profile..."
 	elseif not hudReady() then
 		return "Building the HUD..."
+	elseif not worldReady() then
+		return "Stepping into the world..."
+	elseif not settled() then
+		return "Lighting up the world..."
 	end
 	return "Ready!"
 end
@@ -546,8 +572,9 @@ end)
 ---------------------------------------------------------------- finish
 while true do
 	local el = os.clock() - t0
-	local ready = player:GetAttribute("DataLoaded") == true and hudReady()
-	if (ready and el >= (CFG.MinSeconds or 1.2)) or el >= (CFG.MaxSeconds or 15) then
+	local ready = player:GetAttribute("DataLoaded") == true and hudReady() and worldReady()
+	if ready and not settleAt then settleAt = os.clock() end
+	if (ready and settled() and el >= (CFG.MinSeconds or 1.2)) or el >= (CFG.MaxSeconds or 15) then
 		break
 	end
 	task.wait(0.1)
