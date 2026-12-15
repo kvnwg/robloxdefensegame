@@ -28,11 +28,12 @@ local L = {
 	CurbIn = 35.7, CurbDepth = 2.6, CurbLen = 7.2,
 	RoadHalfWidth = 7.5, -- curb gap half-width at the curb
 	GroutTop = 0.2, StoneTop = 0.32, StoneH = 0.5, CapT = 0.1, CapInset = 0.32,
-	CurbTop = 0.56, CurbH = 0.8, CurbCapT = 0.12, PostTop = 0.95, PostSize = 2.3,
+	CurbTop = 0.56, CurbH = 0.8, CurbCapT = 0.12, PostTop = 1.25, PostSize = 2.3,
+	LampRange = 18, LampBrightness = 1.3, -- warm pool from each post's glass at night (no shadows)
 	ColliderTop = 0.42,
 	SpawnR = 3.9, -- radius of the spawn stone's inlay ring
 	CollarR = 4.8, -- dark dressed-stone collar around it (covers the flagstones it overlaps)
-	LooseStones = 7, LooseFrom = 40, LooseTo = 54,
+	LooseStones = 4, LooseFrom = 39.5, LooseTo = 47, -- a few broken slabs just outside each gap
 }
 P.Layout = L
 
@@ -40,51 +41,51 @@ P.Layout = L
 local STYLES = {
 	Grasslands = {
 		Stones = { rgb(176, 168, 154), rgb(166, 158, 146), rgb(186, 178, 164), rgb(160, 154, 148) },
-		Mat = M.Slate, Grout = rgb(104, 96, 88), Curb = rgb(134, 126, 120), CurbMat = M.Slate,
+		Mat = M.Slate, Under = M.Ground, Grout = rgb(94, 82, 68), Curb = rgb(134, 124, 114), CurbMat = M.Slate,
 		Field = rgb(214, 204, 184), Inlay = rgb(122, 98, 72), StarLight = rgb(232, 206, 140), StarDark = rgb(176, 134, 74),
-		Glow = rgb(255, 183, 102), Accent = rgb(118, 132, 96), AccentChance = 0.07, Tint = rgb(255, 248, 232),
+		Glow = rgb(255, 183, 102), Lamp = rgb(255, 183, 102), Accent = rgb(118, 132, 96), AccentChance = 0.07, Tint = rgb(255, 248, 232),
 	},
 	Desert = {
 		Stones = { rgb(226, 186, 128), rgb(214, 172, 116), rgb(232, 198, 142), rgb(206, 164, 110) },
-		Mat = M.Sandstone, Grout = rgb(150, 108, 70), Curb = rgb(190, 130, 80), CurbMat = M.Sandstone,
+		Mat = M.Sandstone, Under = M.Sandstone, Grout = rgb(150, 108, 70), Curb = rgb(190, 130, 80), CurbMat = M.Sandstone,
 		Field = rgb(240, 214, 164), Inlay = rgb(46, 139, 139), StarLight = rgb(236, 200, 120), StarDark = rgb(181, 102, 59),
-		Glow = rgb(255, 154, 60), Accent = rgb(240, 214, 160), AccentChance = 0.1, Tint = rgb(255, 244, 222),
+		Glow = rgb(255, 154, 60), Lamp = rgb(255, 154, 60), Accent = rgb(240, 214, 160), AccentChance = 0.1, Tint = rgb(255, 244, 222),
 	},
 	Snow = {
 		Stones = { rgb(132, 140, 168), rgb(122, 130, 158), rgb(144, 152, 178), rgb(116, 122, 150) },
-		Mat = M.Slate, Grout = rgb(70, 76, 100), Curb = rgb(94, 102, 132), CurbMat = M.Slate,
+		Mat = M.Slate, Under = M.Slate, Grout = rgb(70, 76, 100), Curb = rgb(94, 102, 132), CurbMat = M.Slate,
 		Field = rgb(220, 232, 250), Inlay = rgb(94, 102, 132), StarLight = rgb(200, 236, 255), StarDark = rgb(110, 170, 220),
-		Glow = rgb(127, 208, 255), Accent = rgb(232, 240, 255), AccentChance = 0.14, Tint = rgb(240, 246, 255),
+		Glow = rgb(127, 208, 255), Lamp = rgb(255, 138, 60), Accent = rgb(232, 240, 255), AccentChance = 0.14, Tint = rgb(240, 246, 255),
 	},
 	Swamp = {
 		Stones = { rgb(104, 100, 82), rgb(94, 92, 74), rgb(114, 110, 90), rgb(88, 86, 70) },
-		Mat = M.Slate, Grout = rgb(58, 54, 42), Curb = rgb(78, 74, 60), CurbMat = M.Slate,
+		Mat = M.Slate, Under = M.Mud, Grout = rgb(58, 54, 42), Curb = rgb(78, 74, 60), CurbMat = M.Slate,
 		Field = rgb(132, 126, 100), Inlay = rgb(78, 59, 44), StarLight = rgb(170, 220, 110), StarDark = rgb(92, 122, 58),
-		Glow = rgb(166, 255, 90), Accent = rgb(92, 122, 58), AccentChance = 0.22, Tint = rgb(236, 244, 220),
+		Glow = rgb(166, 255, 90), Lamp = rgb(166, 255, 90), Accent = rgb(92, 122, 58), AccentChance = 0.22, Tint = rgb(236, 244, 220),
 	},
 	Volcano = {
 		Stones = { rgb(70, 62, 64), rgb(60, 54, 56), rgb(80, 72, 72), rgb(54, 48, 52) },
-		Mat = M.Basalt, Grout = rgb(34, 26, 30), Curb = rgb(44, 38, 40), CurbMat = M.Basalt,
+		Mat = M.Basalt, Under = M.Basalt, Grout = rgb(34, 26, 30), Curb = rgb(44, 38, 40), CurbMat = M.Basalt,
 		Field = rgb(92, 80, 82), Inlay = rgb(26, 20, 32), StarLight = rgb(255, 176, 74), StarDark = rgb(255, 106, 30),
-		Glow = rgb(255, 106, 30), Accent = rgb(110, 56, 40), AccentChance = 0.1, Tint = rgb(255, 228, 210),
+		Glow = rgb(255, 106, 30), Lamp = rgb(255, 106, 30), Accent = rgb(110, 56, 40), AccentChance = 0.1, Tint = rgb(255, 228, 210),
 	},
 	OceanIslands = {
 		Stones = { rgb(236, 218, 176), rgb(226, 206, 164), rgb(242, 228, 192), rgb(218, 198, 158) },
-		Mat = M.Limestone, Grout = rgb(170, 150, 112), Curb = rgb(196, 170, 128), CurbMat = M.Limestone,
+		Mat = M.Limestone, Under = M.Sand, Grout = rgb(170, 150, 112), Curb = rgb(196, 170, 128), CurbMat = M.Limestone,
 		Field = rgb(246, 236, 210), Inlay = rgb(46, 196, 216), StarLight = rgb(255, 176, 156), StarDark = rgb(46, 160, 190),
-		Glow = rgb(255, 160, 74), Accent = rgb(210, 232, 226), AccentChance = 0.06, Tint = rgb(255, 250, 240),
+		Glow = rgb(255, 160, 74), Lamp = rgb(255, 160, 74), Accent = rgb(210, 232, 226), AccentChance = 0.06, Tint = rgb(255, 250, 240),
 	},
 	HauntedForest = {
 		Stones = { rgb(84, 80, 100), rgb(74, 70, 90), rgb(94, 90, 110), rgb(68, 64, 82) },
-		Mat = M.Slate, Grout = rgb(40, 36, 52), Curb = rgb(60, 56, 74), CurbMat = M.Slate,
+		Mat = M.Slate, Under = M.Ground, Grout = rgb(40, 36, 52), Curb = rgb(60, 56, 74), CurbMat = M.Slate,
 		Field = rgb(110, 104, 128), Inlay = rgb(40, 36, 52), StarLight = rgb(200, 170, 255), StarDark = rgb(130, 92, 200),
-		Glow = rgb(180, 140, 255), Accent = rgb(70, 90, 74), AccentChance = 0.14, Tint = rgb(236, 230, 255),
+		Glow = rgb(180, 140, 255), Lamp = rgb(255, 196, 106), Accent = rgb(70, 90, 74), AccentChance = 0.14, Tint = rgb(236, 230, 255),
 	},
 	SkyRealm = {
 		Stones = { rgb(240, 238, 248), rgb(230, 228, 240), rgb(246, 244, 252), rgb(222, 220, 234) },
-		Mat = M.Marble, Grout = rgb(200, 170, 96), Curb = rgb(214, 212, 228), CurbMat = M.Marble,
+		Mat = M.Marble, Under = M.Limestone, Grout = rgb(200, 170, 96), Curb = rgb(214, 212, 228), CurbMat = M.Marble,
 		Field = rgb(250, 248, 255), Inlay = rgb(255, 204, 80), StarLight = rgb(255, 226, 140), StarDark = rgb(214, 160, 60),
-		Glow = rgb(255, 230, 160), Accent = nil, AccentChance = 0, Tint = rgb(255, 252, 240),
+		Glow = rgb(255, 230, 160), Lamp = rgb(255, 230, 160), Accent = nil, AccentChance = 0, Tint = rgb(255, 252, 240),
 	},
 }
 P.Styles = STYLES
@@ -222,6 +223,10 @@ function P.Make(worldId, spawns, spawnPos)
 	f.Name = "Plaza"
 	f:SetAttribute("World", worldId)
 	f:SetAttribute("Builder", "ArenaPlaza")
+	-- grass terrain grows its blades up through the thin stones: MapService turns the Grass voxels within
+	-- UnderR of the centre into UnderMat when the world loads
+	f:SetAttribute("UnderMat", s.Under.Name)
+	f:SetAttribute("UnderR", L.CurbIn + L.CurbDepth + 1.5)
 
 	-- stone colour: one of the palette's shades, a little weathered towards the grout; a few carry the
 	-- world's accent (moss, sand, frost...) and a few are older, darker stones
@@ -332,13 +337,24 @@ function P.Make(worldId, spawns, spawnPos)
 				local c = r * rm
 				local ps = L.PostSize
 				local pcol = s.Curb:Lerp(s.Grout, 0.18)
-				local p = block(curb, "Post", CFrame.fromMatrix(Vector3.new(c.X, L.PostTop - 0.6, c.Z), t, UP), Vector3.new(ps, 1.2, ps), pcol, s.CurbMat)
+				local ph = L.PostTop + 0.25
+				local p = block(curb, "Post", CFrame.fromMatrix(Vector3.new(c.X, L.PostTop - ph / 2, c.Z), t, UP), Vector3.new(ps, ph, ps), pcol, s.CurbMat)
 				p.CanCollide = true
 				p.CanQuery = true
 				p.CastShadow = true
-				block(curb, "PostCap", CFrame.fromMatrix(Vector3.new(c.X, L.PostTop + 0.07, c.Z), t, UP), Vector3.new(ps - 0.5, 0.14, ps - 0.5), pcol:Lerp(s.Tint, 0.22), s.CurbMat)
-				-- a small inlay square in the stud colour on top of each post
-				block(curb, "PostInlay", CFrame.fromMatrix(Vector3.new(c.X, L.PostTop + 0.16, c.Z), t, UP) * CFrame.Angles(0, math.rad(45), 0), Vector3.new(0.7, 0.06, 0.7), s.StarDark, SM)
+				local top = L.PostTop
+				block(curb, "PostCap", CFrame.fromMatrix(Vector3.new(c.X, top + 0.07, c.Z), t, UP), Vector3.new(ps - 0.4, 0.14, ps - 0.4), pcol:Lerp(s.Tint, 0.22), s.CurbMat)
+				-- a low lamp: glowing glass in a dark frame under a small stone lid, lighting the plaza edge at night
+				local lampCol = s.Lamp or s.Glow
+				-- Neon blooms pale: the glass gets a more saturated copy of the light's colour
+				local lh, ls, lv = lampCol:ToHSV()
+				local glassCol = Color3.fromHSV(lh, math.min(1, ls * 1.35 + 0.1), lv * 0.95)
+				block(curb, "LampFrame", CFrame.fromMatrix(Vector3.new(c.X, top + 0.14 + 0.2, c.Z), t, UP), Vector3.new(1.25, 0.4, 1.25), s.Inlay:Lerp(rgb(30, 26, 24), 0.5), SM)
+				local glass = block(curb, "LampGlass", CFrame.fromMatrix(Vector3.new(c.X, top + 0.14 + 0.2, c.Z), t, UP), Vector3.new(1.32, 0.26, 0.9), glassCol, M.Neon)
+				block(curb, "LampGlass", CFrame.fromMatrix(Vector3.new(c.X, top + 0.14 + 0.2, c.Z), t, UP), Vector3.new(0.9, 0.26, 1.32), glassCol, M.Neon)
+				block(curb, "LampLid", CFrame.fromMatrix(Vector3.new(c.X, top + 0.54 + 0.08, c.Z), t, UP), Vector3.new(1.6, 0.16, 1.6), pcol:Lerp(s.Tint, 0.1), s.CurbMat)
+				block(curb, "LampLid", CFrame.fromMatrix(Vector3.new(c.X, top + 0.7 + 0.06, c.Z), t, UP), Vector3.new(0.9, 0.12, 0.9), pcol:Lerp(s.Tint, 0.25), s.CurbMat)
+				Kit.light(glass, lampCol, L.LampRange, L.LampBrightness, false)
 			end
 		end
 	end
@@ -353,16 +369,17 @@ function P.Make(worldId, spawns, spawnPos)
 		for j = 1, L.LooseStones do
 			local u = (j - 0.5) / L.LooseStones
 			local dist = L.LooseFrom + (L.LooseTo - L.LooseFrom) * u + rng:NextNumber(-1, 1)
-			if rng:NextNumber() > u * 0.65 then
+			if rng:NextNumber() > u * 0.75 then
 				local lat = rng:NextNumber(-1, 1) * (L.RoadHalfWidth - 2.5)
 				local c = r * dist + t * lat
-				local sz = 3.6 - 1.6 * u + rng:NextNumber(-0.4, 0.4)
+				local sz = 2.6 - 0.9 * u + rng:NextNumber(-0.3, 0.3)
 				local yaw = ra + rng:NextNumber(-0.5, 0.5)
-				local cf = CFrame.new(c.X, 0.02, c.Z) * CFrame.Angles(0, -yaw, 0)
+				-- sunk into the road: only a low lip shows, and the stones are dirtier the further out they lie
+				local cf = CFrame.new(c.X, -0.06, c.Z) * CFrame.Angles(0, -yaw, 0)
 				local w, d = sz * rng:NextNumber(0.8, 1.15), sz * rng:NextNumber(0.75, 1)
-				local cc = shade()
+				local cc = shade():Lerp(s.Grout, 0.35 + 0.2 * u)
 				block(loose, "Stone", cf, Vector3.new(w, 0.3, d), cc, s.Mat)
-				block(loose, "Cap", cf * CFrame.new(0, 0.2, 0), Vector3.new(w - 0.5, 0.1, d - 0.5), cc:Lerp(s.Tint, 0.18), s.Mat)
+				block(loose, "Cap", cf * CFrame.new(0, 0.19, 0), Vector3.new(w - 0.4, 0.08, d - 0.4), cc:Lerp(s.Tint, 0.12), s.Mat)
 			end
 		end
 	end
@@ -377,7 +394,7 @@ function P.Make(worldId, spawns, spawnPos)
 		disc(m, "Inlay", sp.X, sp.Z, d, 0.46, 0.5, s.Inlay, SM)
 		disc(m, "Field", sp.X, sp.Z, d - 0.8, 0.48, 0.5, s.Field, s.Mat)
 		local glow = disc(m, "GlowRing", sp.X, sp.Z, d - 2.2, 0.50, 0.5, s.Glow, M.Neon)
-		glow.Transparency = 0.15
+		glow.Transparency = 0.35
 		disc(m, "Centre", sp.X, sp.Z, d - 2.7, 0.51, 0.5, s.Field:Lerp(s.Tint, 0.15), s.Mat)
 		compass(m, sp, rot, 0.38, 0.55, s)
 	end

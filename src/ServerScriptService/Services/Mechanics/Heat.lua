@@ -6,7 +6,11 @@ local Heat = {}
 local cfg, weather
 
 function Heat.Start(c, ctx) cfg, weather = c, ctx.Weather end
-function Heat.Stop() cfg = nil end
+function Heat.Stop()
+	cfg = nil
+	-- clear the flag, or the "Scorching sun" pill stays up in the next world's run
+	for _, p in ipairs(Players:GetPlayers()) do p:SetAttribute("HeatExposed", nil) end
+end
 
 function Heat.Tick(dt)
 	if not cfg then return end

@@ -51,12 +51,12 @@ ServerScriptService/Services/LeaderboardService.lua 7141 3468041514
 ServerScriptService/Services/LightingService.lua 7650 3453010976
 ServerScriptService/Services/LobbyService.lua 1086 3203429106
 ServerScriptService/Services/LuckService.lua 6303 3196545105
-ServerScriptService/Services/MapService.lua 2632 1170701582
+ServerScriptService/Services/MapService.lua 3997 204287672
 ServerScriptService/Services/Mechanics/Blizzard.lua 242 1293767954
 ServerScriptService/Services/Mechanics/Darkness.lua 690 1410198794
 ServerScriptService/Services/Mechanics/Eruption.lua 545 541767181
 ServerScriptService/Services/Mechanics/Frost.lua 1376 3854944139
-ServerScriptService/Services/Mechanics/Heat.lua 831 2113280741
+ServerScriptService/Services/Mechanics/Heat.lua 997 4076294803
 ServerScriptService/Services/Mechanics/Impacts.lua 3616 2195890309
 ServerScriptService/Services/Mechanics/LavaRivers.lua 2974 3544363977
 ServerScriptService/Services/Mechanics/LowGravity.lua 257 3932248482
@@ -84,7 +84,7 @@ ServerScriptService/Services/SpawnRifts.lua 6738 3715659341
 ServerScriptService/Services/Stats.lua 1038 3385744742
 ServerScriptService/Services/TurretService.lua 9498 484580946
 ServerScriptService/Services/WeatherService.lua 3549 3597113077
-ServerStorage/MapTools/ArenaPlaza.lua 20237 3959186434
+ServerStorage/MapTools/ArenaPlaza.lua 22142 2588908186
 ServerStorage/MapTools/ArtKit/Grasslands.lua 37121 2945155787
 ServerStorage/MapTools/ArtKit/Place.lua 6202 3987764219
 ServerStorage/MapTools/ExportScripts.lua 1627 3717203108
