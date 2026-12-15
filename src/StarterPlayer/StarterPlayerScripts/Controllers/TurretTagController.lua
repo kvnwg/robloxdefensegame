@@ -7,7 +7,13 @@
 -- Only turrets within UI.TurretTag.MaxDistance of the camera get one. Tunables: Data.UI.TurretTag.
 -- Structures get a smaller tag too (user request 2026-12-14: "wherever an item is, always have its rarity
 -- shown"): tier name + what it is (WALL, ROOM...) and the health bar, within StructureMaxDistance.
+-- Tags that overlap on screen (turrets mounted side by side on a platform, a crowd seen from afar) don't pile up:
+-- the most important one stays (damaged first, then rarer, turrets before structures, then nearer) and the others fade out
+-- until they separate again (declutter, every frame; tuning UI.TurretTag.Declutter). A platform or room with
+-- turrets mounted on it hides its own tag while it is undamaged: its turrets' tags sit right there. When it is hit,
+-- its tag (with the health bar) rises to its turrets' tag height, so their models don't cover it, and wins there.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -67,7 +73,7 @@ local function make(model)
 	bb.AlwaysOnTop = false
 	bb.ResetOnSpawn = false
 
-	local root = Instance.new("Frame")
+	local root = Instance.new("CanvasGroup") -- one GroupTransparency fades the whole tag (declutter)
 	root.Name = "Root"
 	root.BackgroundTransparency = 1
 	root.Size = UDim2.fromScale(1, 1)
@@ -146,7 +152,11 @@ local function make(model)
 
 	bb.Parent = holder
 	RarityText.Apply(tierLabel, item.Rarity)
-	return { Gui = bb, Tier = tierLabel, Hp = hpBack, Fill = fill, Frac = 1, Scale = scale }
+	return {
+		Gui = bb, Root = root, Tier = tierLabel, Hp = hpBack, Fill = fill, Frac = 1, Scale = scale, Alpha = 1, Want = 1,
+		Lift = top + CFG.Lift, BaseLift = top + CFG.Lift, PxW = CFG.Width * SC, PxH = CFG.Height * SC, StW = CFG.StudsW * SC, StH = CFG.StudsH * SC,
+		Rank = ((tier and tier.Order) or 0) * 2 + (isTurret and 1 or 0),
+	}
 end
 
 local function drop(model)
@@ -204,6 +214,35 @@ local function update()
 			if t then
 				if t.Gui.Adornee ~= hb then t.Gui.Adornee = hb end
 				refreshHealth(model, t)
+				local carries = false
+				if cat == "Structure" then
+					for name, v in pairs(model:GetAttributes()) do
+						if v and string.sub(name, 1, 5) == "Used_" then
+							carries = true
+							break
+						end
+					end
+				end
+				-- a host's tag sits among its turrets: hidden while undamaged; when it is hit it rises above them
+				-- (not AlwaysOnTop: a CanvasGroup doesn't draw in an AlwaysOnTop billboard)
+				t.Mounted = carries and not t.Hp.Visible
+				local lift = t.BaseLift
+				if carries and t.Hp.Visible then
+					local half = hb.Size * 0.5
+					for other, o in pairs(tags) do
+						local ohb = o.Gui.Adornee
+						if o ~= t and ohb and other:GetAttribute("Category") == "Turret" then
+							local rel = hb.CFrame:PointToObjectSpace(ohb.Position)
+							if math.abs(rel.X) <= half.X and math.abs(rel.Z) <= half.Z and rel.Y > 0 then
+								lift = math.max(lift, (ohb.Position.Y + o.BaseLift) - hb.Position.Y)
+							end
+						end
+					end
+				end
+				if lift ~= t.Lift then
+					t.Lift = lift
+					t.Gui.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
+				end
 			end
 		end
 	end
@@ -215,11 +254,95 @@ local function update()
 	end
 end
 
+-- Declutter: every frame, tags are ranked and placed in turn; one whose screen box overlaps an already placed
+-- one by more than Hide of the smaller box fades out (it comes back below Show, so it doesn't flicker at the edge).
+local DC = CFG and CFG.Declutter or {}
+local order = {}
+local function declutter(dt)
+	local cam = workspace.CurrentCamera
+	if not cam or next(tags) == nil then return end
+	local vpH = cam.ViewportSize.Y
+	local k = 2 * math.tan(math.rad(cam.FieldOfView) / 2)
+	table.clear(order)
+	for model, t in pairs(tags) do
+		local hb = t.Gui.Adornee
+		t.Box = nil
+		if hb and hb.Parent then
+			local sp, onScreen = cam:WorldToViewportPoint(hb.Position + Vector3.new(0, t.Lift, 0))
+			if onScreen and sp.Z > 0 then
+				local pps = vpH / (k * sp.Z) -- pixels per stud at its depth
+				local s = t.Scale.Scale
+				-- width: the widest line as drawn (a lantern's "LANTERN +18% TURRETS" is wider than its tag), measured
+				-- as a share of the tag while it shows, so it holds at any distance
+				if t.Gui.Enabled then
+					local rw = t.Root.AbsoluteSize.X
+					if rw > 0 then
+						if not t.Labels then
+							t.Labels = {}
+							for _, l in ipairs(t.Root:GetChildren()) do
+								if l:IsA("TextLabel") then table.insert(t.Labels, l) end
+							end
+						end
+						local tw = 0
+						for _, l in ipairs(t.Labels) do
+							if l.Visible then tw = math.max(tw, l.TextBounds.X) end
+						end
+						t.TextFrac = math.max(tw / rw, DC.MinFill or 0.35)
+					end
+				end
+				local w = (t.PxW + t.StW * pps) * (t.TextFrac or DC.Fill or 0.7) * s
+				local h = (t.PxH + t.StH * pps) * (DC.FillH or 0.8) * s
+				t.Box = { sp.X - w / 2, sp.Y - h / 2, sp.X + w / 2, sp.Y + h / 2, w * h }
+				t.Depth = sp.Z
+				table.insert(order, t)
+			end
+		end
+	end
+	table.sort(order, function(a, b)
+		-- a damaged thing's health bar wins over undamaged neighbours
+		local ra, rb = a.Rank + (a.Hp.Visible and 100 or 0), b.Rank + (b.Hp.Visible and 100 or 0)
+		if ra ~= rb then return ra > rb end
+		return a.Depth < b.Depth
+	end)
+	local kept = {}
+	for _, t in ipairs(order) do
+		local b, worst = t.Box, 0
+		for _, o in ipairs(kept) do
+			local ix = math.min(b[3], o[3]) - math.max(b[1], o[1])
+			local iy = math.min(b[4], o[4]) - math.max(b[2], o[2])
+			if ix > 0 and iy > 0 then
+				worst = math.max(worst, ix * iy / math.max(math.min(b[5], o[5]), 1))
+			end
+		end
+		if t.Mounted then
+			t.Want = 0
+		elseif t.Want == 1 and worst > (DC.Hide or 0.2) then
+			t.Want = 0
+		elseif t.Want == 0 and worst < (DC.Show or 0.06) then
+			t.Want = 1
+		end
+		if t.Want == 1 then
+			table.insert(kept, b)
+		end
+	end
+	local step = math.min(dt * (DC.FadeSpeed or 9), 1)
+	for _, t in pairs(tags) do
+		t.Alpha += (t.Want - t.Alpha) * step
+		if math.abs(t.Want - t.Alpha) < 0.01 then t.Alpha = t.Want end
+		t.Root.GroupTransparency = 1 - t.Alpha
+		t.Gui.Enabled = t.Alpha > 0.01
+	end
+end
+
 function TurretTagController:Start()
 	if not CFG or CFG.Enabled == false then return end
 	holder = Instance.new("Folder")
 	holder.Name = "TurretTags"
 	holder.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	RunService.RenderStepped:Connect(function(dt)
+		local ok, err = pcall(declutter, dt)
+		if not ok then warn("[TurretTagController] declutter: " .. tostring(err)) end
+	end)
 	task.spawn(function()
 		while true do
 			local ok, err = pcall(update)

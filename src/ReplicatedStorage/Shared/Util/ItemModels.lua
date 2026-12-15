@@ -15,7 +15,8 @@
 --     rest-pose muzzle in math and sets AimAt/AimTime); TurretAimController animates it on clients.
 --   * Rooms/platforms: Attachments "Slot_Roof_<n>" / "Slot_Wall_<n>" on the Hitbox; WorldCFrame =
 --     where a mounted turret's bottom-center sits, upright, LookVector outward.
---   * Lanterns: a Neon part "Lamp" with a PointLight (Range from LightRadius).
+--   * Lanterns: a Neon part "Lamp" with a soft PointLight (GameConfig.Lantern Light*; the gameplay radius is the build
+--     ring). Families by name (lanternFamily): post, mushroom, stone shrine, firefly jar, obelisk, star cage, lighthouse.
 --   * Turret size grows with rarity (item.ModelScale, Data.TurretDesigns): built at scale 1, then Model:ScaleTo.
 --     Epic+ turrets listed in Data.TurretDesigns are built by Util.TurretDesigns (steampunk / fantasy / sci-fi /
 --     cosmic signature designs). Models with attribute Spin (deg/s, SpinAxis) or Bob (studs) are animated by
@@ -976,11 +977,227 @@ end
 ---------------------------------------------------------------- lanterns
 
 local function addLampLight(lamp, item, color)
+	-- a soft pool, not the gameplay radius: several big lights flooded daylight grass (2026-12-15)
+	local LC = GameConfig.Lantern or {}
 	local light = Instance.new("PointLight")
-	light.Range = math.min(60, item.LightRadius or 35)
-	light.Brightness = 2
+	light.Range = math.clamp((item.LightRadius or 35) * (LC.LightRangeFrac or 0.22), LC.LightMin or 14, LC.LightMax or 28)
+	light.Brightness = LC.LightBrightness or 1.3
+	light.Shadows = false
 	light.Color = color
 	light.Parent = lamp
+end
+
+local function lanternFamily(id)
+	if has(id, "shroom") then return "Shroom" end
+	if has(id, "Lighthouse") then return "Lighthouse" end
+	if has(id, "Shrine") then return "Shrine" end
+	if has(id, "Bog") or has(id, "Firefly") then return "Jar" end
+	if has(id, "Nova") or has(id, "Everlight") or has(id, "Star") then return "Star" end
+	if has(id, "Obelisk") or has(id, "Beacon") or has(id, "Sunfall") then return "Obelisk" end
+	return "Post"
+end
+
+local LANTERN = {}
+
+LANTERN.Shroom = function(model, item, L, X, Y, y0, top)
+	local c = item.Color
+	cylY(model, "Stem", 1.2, Y - 1.6, CF(0, y0 + (Y - 1.6) / 2, 0), Color3.fromRGB(240, 232, 210), SP, SOLID)
+	cylY(model, "Ring", 1.5, 0.3, CF(0, y0 + Y * 0.55, 0), Color3.fromRGB(225, 215, 190), SP, SMALL)
+	local cap = cylY(model, "Lamp", X + 1.2, 1.0, CF(0, top - 1.2, 0), c, MAT.Neon)
+	ball(model, "CapTop", X + 0.2, CF(0, top - 1.05, 0), darker(c, 0.85), SP)
+	for i = 0, 3 do
+		local a = RAD(i * 90 + 20)
+		ball(model, "Spot", 0.5, CF(math.cos(a) * 1.2, top - 0.4, math.sin(a) * 1.2), WHITE, SP, SMALL)
+	end
+	addLampLight(cap, item, c)
+end
+
+LANTERN.Post = function(model, item, L, X, Y, y0, top)
+	local c = item.Color
+	local spirit = L.Style == "Bone"
+	part(model, "Base", V3(X - 0.4, 0.6, X - 0.4), CF(0, y0 + 0.3, 0), L.Frame, L.Base, SOLID)
+	part(model, "BaseTrim", V3(X - 0.9, 0.3, X - 0.9), CF(0, y0 + 0.75, 0), L.Trim, L.TrimMat)
+	local postH = Y - 3.4
+	cylY(model, "Post", 0.6, postH, CF(0, y0 + 0.9 + postH / 2, 0), L.Frame, L.Style == "Wood" and MAT.Wood or MAT.Metal, SOLID)
+	local hy = y0 + 0.9 + postH
+	part(model, "LampBase", V3(1.8, 0.3, 1.8), CF(0, hy + 0.15, 0), L.Trim, L.TrimMat)
+	local lampColor = spirit and lighter(c, 0.3) or lighter(c:Lerp(Color3.fromRGB(255, 220, 140), 0.5), 0.2)
+	local lamp = ball(model, "Lamp", 1.2, CF(0, hy + 1.05, 0), lampColor, MAT.Neon, SMALL)
+	if not spirit then
+		for _, s in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+			part(model, "Cage", V3(0.16, 1.5, 0.16), CF(s[1] * 0.72, hy + 1.05, s[2] * 0.72), L.Trim, L.TrimMat, SMALL)
+		end
+		part(model, "LampGlass", V3(1.4, 1.4, 1.4), CF(0, hy + 1.05, 0), lighter(lampColor, 0.4), MAT.Glass, { transp = 0.6, shadow = false })
+	else
+		cylY(model, "Wisp", 1.7, 0.1, CF(0, hy + 1.05, 0) * ANG(RAD(25), 0, 0), lampColor, MAT.Neon, { transp = 0.4, shadow = false })
+	end
+	part(model, "LampRoof", V3(2.0, 0.35, 2.0), CF(0, hy + 1.95, 0), L.Frame, L.FrameMat)
+	point(model, "Finial", 0.6, 0.6, CF(0, hy + 2.35, 0), L.Trim, L.TrimMat, SMALL)
+	addLampLight(lamp, item, lampColor)
+end
+
+-- stone garden lantern: footing, pillar, firebox with glowing windows, a wide roof with turned-up corners
+LANTERN.Shrine = function(model, item, L, X, Y, y0, top)
+	local stone, dark = L.Main, darker(L.Main, 0.72)
+	local lampColor = Color3.fromRGB(255, 196, 110)
+	local y = y0
+	for _, r in ipairs({ 0, 45 }) do
+		part(model, "Footing", V3(X, 0.5, X), CF(0, y + 0.25, 0) * ANG(0, RAD(r), 0), dark, L.Base, r == 0 and SOLID or nil)
+	end
+	y += 0.5
+	cylY(model, "Pillar", 1.0, Y * 0.36, CF(0, y + Y * 0.18, 0), stone, L.MainMat, SOLID)
+	y += Y * 0.36
+	for _, r in ipairs({ 0, 45 }) do
+		part(model, "Ledge", V3(X * 0.82, 0.4, X * 0.82), CF(0, y + 0.2, 0) * ANG(0, RAD(r), 0), stone, L.MainMat)
+	end
+	y += 0.4
+	local fh = 1.5
+	part(model, "Firebox", V3(1.55, fh, 1.55), CF(0, y + fh / 2, 0), stone, L.MainMat)
+	for i = 0, 3 do
+		local a = RAD(i * 90)
+		local d = V3(math.sin(a), 0, math.cos(a))
+		part(model, "Window", V3(0.72, 0.72, 0.06), CFrame.lookAt(V3(0, y + fh / 2, 0) + d * 0.79, V3(0, y + fh / 2, 0) + d * 2), lampColor, MAT.Neon, SMALL)
+	end
+	local lamp = ball(model, "Lamp", 0.5, CF(0, y + fh / 2, 0), lampColor, MAT.Neon, SMALL)
+	y += fh
+	part(model, "Roof", V3(X + 0.9, 0.35, X + 0.9), CF(0, y + 0.18, 0), dark, L.MainMat)
+	part(model, "RoofTop", V3(X * 0.62, 0.35, X * 0.62), CF(0, y + 0.5, 0), stone, L.MainMat)
+	for _, s in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+		part(model, "RoofCurl", V3(0.42, 0.3, 0.42), CF(s[1] * (X + 0.6) / 2, y + 0.42, s[2] * (X + 0.6) / 2), dark, L.MainMat, SMALL)
+	end
+	ball(model, "Finial", 0.6, CF(0, y + 0.95, 0), stone, L.MainMat, SMALL)
+	ball(model, "FinialTip", 0.32, CF(0, y + 1.3, 0), L.Trim, L.TrimMat, SMALL)
+	addLampLight(lamp, item, lampColor)
+end
+
+-- crooked swamp post with a branch arm and a glass jar of fireflies
+LANTERN.Jar = function(model, item, L, X, Y, y0, top)
+	local wood, woodDark, moss = Color3.fromRGB(96, 70, 46), Color3.fromRGB(64, 46, 32), Color3.fromRGB(86, 120, 52)
+	local glow = item.Color
+	part(model, "Mound", V3(2.4, 0.5, 2.4), CF(0, y0 + 0.25, 0) * ANG(0, RAD(20), 0), woodDark, MAT.Mud, SOLID)
+	for i = 0, 2 do
+		local a = RAD(i * 120 + 15)
+		part(model, "Root", V3(0.32, 0.3, 1.3), CF(math.cos(a) * 0.8, y0 + 0.45, math.sin(a) * 0.8) * ANG(0, -a + math.pi / 2, RAD(18)), wood, MAT.Wood, SMALL)
+	end
+	local h1, h2 = Y * 0.5, Y * 0.42
+	cylY(model, "Post", 0.62, h1, CF(0.18, y0 + 0.4 + h1 / 2, 0) * ANG(0, 0, RAD(-4)), wood, MAT.Wood, SOLID)
+	cylY(model, "PostTop", 0.52, h2, CF(0.3, y0 + 0.3 + h1 + h2 / 2, 0) * ANG(0, 0, RAD(7)), wood, MAT.Wood)
+	part(model, "Moss", V3(0.75, 0.5, 0.75), CF(0.2, y0 + h1 * 0.55, 0) * ANG(0, RAD(30), 0), moss, MAT.LeafyGrass, SMALL)
+	local ay = y0 + 0.3 + h1 + h2 * 0.78
+	cylX(model, "Arm", 0.34, 2.3, CF(-0.75, ay, 0) * ANG(0, 0, RAD(-8)), woodDark, MAT.Wood, SMALL)
+	part(model, "Cord", V3(0.08, 0.8, 0.08), CF(-1.65, ay - 0.45, 0), woodDark, SP, SMALL)
+	local jy = ay - 1.5
+	cylY(model, "JarLid", 1.05, 0.22, CF(-1.65, jy + 0.72, 0), woodDark, MAT.Wood, SMALL)
+	cylY(model, "Jar", 1.0, 1.25, CF(-1.65, jy, 0), lighter(glow, 0.3), MAT.Glass, { transp = 0.5, shadow = false })
+	local lamp = ball(model, "Lamp", 0.62, CF(-1.65, jy - 0.05, 0), glow, MAT.Neon, SMALL)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = "Fireflies"
+	pe.Rate = 3
+	pe.Lifetime = NumberRange.new(2.5, 4)
+	pe.Speed = NumberRange.new(0.4, 0.9)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Acceleration = V3(0, 0.15, 0)
+	pe.LightEmission = 1
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.14), NumberSequenceKeypoint.new(0.8, 0.14), NumberSequenceKeypoint.new(1, 0) })
+	pe.Color = ColorSequence.new(lighter(glow, 0.2))
+	pe.Parent = lamp
+	addLampLight(lamp, item, glow)
+end
+
+-- stepped plinth, a tapering shaft with bands, and a fire bowl holding a glowing orb (Divine+ / Sunfall add sun rays)
+LANTERN.Obelisk = function(model, item, L, X, Y, y0, top)
+	local t = L.Tier
+	local c = item.Color
+	local lampColor = c:Lerp(Color3.fromRGB(255, 160, 40), 0.55) -- bright Neon renders white: keep the flame amber
+	part(model, "Plinth", V3(X, 0.5, X), CF(0, y0 + 0.25, 0), L.Frame, L.Base, SOLID)
+	part(model, "Plinth2", V3(X - 0.5, 0.5, X - 0.5), CF(0, y0 + 0.75, 0), L.Main, L.MainMat)
+	local orbD, bowlH = X * 0.62, 0.45
+	local shaftH = Y - 1.0 - 0.3 - bowlH - orbD * 0.75
+	local y = y0 + 1.0
+	local widths = { X * 0.56, X * 0.48, X * 0.4 }
+	local seg = shaftH / 3
+	for i, w in ipairs(widths) do
+		part(model, "Shaft" .. i, V3(w, seg, w), CF(0, y + seg / 2, 0), L.Main, L.MainMat, i == 1 and SOLID or nil)
+		if i == 2 and t.Glow then
+			for _, s in ipairs({ 1, -1 }) do
+				part(model, "Inlay", V3(0.14, seg * 0.7, 0.06), CF(0, y + seg / 2, s * (w / 2 + 0.02)), L.Accent, L.AccentMat, SMALL)
+			end
+		end
+		y += seg
+		part(model, "Band" .. i, V3(w + 0.14, 0.22, w + 0.14), CF(0, y, 0), L.Trim, L.TrimMat, SMALL)
+	end
+	local w = widths[3]
+	part(model, "Neck", V3(w * 0.7, 0.3, w * 0.7), CF(0, y + 0.15, 0), L.Main, L.MainMat)
+	y += 0.3
+	cylY(model, "Bowl", w + 0.9, bowlH, CF(0, y + bowlH / 2, 0), L.Trim, L.TrimMat)
+	cylY(model, "BowlRim", w + 1.15, 0.14, CF(0, y + bowlH, 0), L.Trim, L.TrimMat, SMALL)
+	local cy = y + bowlH + orbD * 0.32
+	local lamp = ball(model, "Lamp", orbD, CF(0, cy, 0), lampColor, MAT.Neon, SMALL)
+	if has(item.Id, "Sunfall") or t.Order >= 7 then
+		for i = 0, 7 do
+			local a = RAD(i * 45 + 22.5)
+			local d = V3(math.cos(a), 0.18, math.sin(a)).Unit
+			local len = (i % 2 == 0) and 1.5 or 1.0
+			part(model, "SunRay", V3(0.18, 0.18, len), CFrame.lookAt(V3(0, cy, 0) + d * (orbD / 2 + len / 2 + 0.2), V3(0, cy, 0) + d * 10), lampColor, MAT.Neon, SMALL)
+		end
+	end
+	addLampLight(lamp, item, lampColor)
+end
+
+-- round plinth, a slim crystal pillar and a spiky star held in a cage of bars
+LANTERN.Star = function(model, item, L, X, Y, y0, top)
+	local c = item.Color
+	local starColor = lighter(c, 0.15)
+	cylY(model, "Plinth", X, 0.5, CF(0, y0 + 0.25, 0), L.Frame, L.Base, SOLID)
+	cylY(model, "PlinthTrim", X * 0.78, 0.35, CF(0, y0 + 0.67, 0), L.Trim, L.TrimMat)
+	local r = X * 0.36
+	local cageH = r * 2.6
+	local stemH = Y - 0.85 - cageH - 1.0
+	crystal(model, "Stem", X * 0.22, stemH, CF(0, y0 + 0.85 + stemH / 2, 0), L.Main, SP)
+	local cy = y0 + 0.85 + stemH + cageH / 2
+	cylY(model, "Collar", r * 2.3, 0.25, CF(0, cy - cageH / 2, 0), L.Trim, L.TrimMat)
+	cylY(model, "CageTop", r * 2.3, 0.25, CF(0, cy + cageH / 2, 0), L.Trim, L.TrimMat)
+	for i = 0, 5 do
+		local a = RAD(i * 60)
+		part(model, "CageBar", V3(0.17, cageH, 0.17), CF(math.cos(a) * r * 1.05, cy, math.sin(a) * r * 1.05), L.Trim, L.TrimMat, SMALL)
+	end
+	local lamp = ball(model, "Lamp", r * 0.95, CF(0, cy, 0), starColor, MAT.Neon, SMALL)
+	for i, rot in ipairs({ ANG(0, 0, 0), ANG(0, 0, RAD(60)), ANG(0, 0, RAD(-60)), ANG(RAD(90), 0, 0) }) do
+		part(model, "StarSpike" .. i, V3(0.22, r * 1.85, 0.22), CF(0, cy, 0) * rot * ANG(0, RAD(45), 0), starColor, MAT.Neon, SMALL)
+	end
+	crystal(model, "Finial", 0.35, 0.9, CF(0, cy + cageH / 2 + 0.55, 0), L.Accent, MAT.Neon, SMALL)
+	addLampLight(lamp, item, starColor)
+end
+
+-- rocky footing, a striped tapering tower, iron gallery with railings, glass lamp room, red cap
+LANTERN.Lighthouse = function(model, item, L, X, Y, y0, top)
+	local white, red = lighter(item.Color, 0.2), Color3.fromRGB(205, 64, 58)
+	local iron = Color3.fromRGB(52, 56, 66)
+	local lampColor = Color3.fromRGB(255, 236, 170)
+	part(model, "Rock", V3(X, 0.8, X), CF(0, y0 + 0.4, 0) * ANG(0, RAD(15), 0), Color3.fromRGB(110, 108, 104), MAT.Slate, SOLID)
+	local y = y0 + 0.8
+	local n, total = 5, Y * 0.66
+	local seg = total / n
+	for i = 1, n do
+		local d = X * (0.8 - 0.22 * (i - 1) / (n - 1))
+		cylY(model, "Tower" .. i, d, seg, CF(0, y + seg / 2, 0), (i % 2 == 1) and white or red, SP, i == 1 and SOLID or nil)
+		y += seg
+	end
+	local dTop = X * 0.58
+	cylY(model, "Gallery", dTop + 0.7, 0.25, CF(0, y + 0.12, 0), iron, MAT.Metal)
+	for i = 0, 9 do
+		local a = RAD(i * 36)
+		part(model, "Rail", V3(0.1, 0.6, 0.1), CF(math.cos(a) * (dTop + 0.6) / 2, y + 0.55, math.sin(a) * (dTop + 0.6) / 2), iron, MAT.Metal, SMALL)
+	end
+	cylY(model, "RailTop", dTop + 0.7, 0.08, CF(0, y + 0.85, 0), iron, MAT.Metal, { shadow = false, transp = 0 })
+	local ly = y + 0.25 + 0.8
+	cylY(model, "LampRoom", dTop * 0.82, 1.4, CF(0, ly, 0), lighter(lampColor, 0.5), MAT.Glass, { transp = 0.5, shadow = false })
+	local lamp = ball(model, "Lamp", dTop * 0.5, CF(0, ly, 0), lampColor, MAT.Neon, SMALL)
+	cylY(model, "Roof", dTop * 0.98, 0.35, CF(0, ly + 0.88, 0), red, SP)
+	cylY(model, "Roof2", dTop * 0.62, 0.35, CF(0, ly + 1.2, 0), red, SP)
+	cylY(model, "Roof3", dTop * 0.3, 0.3, CF(0, ly + 1.5, 0), red, SP, SMALL)
+	ball(model, "Finial", 0.4, CF(0, ly + 1.82, 0), L.Trim, L.TrimMat, SMALL)
+	addLampLight(lamp, item, lampColor)
 end
 
 local function buildLantern(item, model)
@@ -988,44 +1205,11 @@ local function buildLantern(item, model)
 	hitbox(model, fp)
 	local L = look(item)
 	local t = L.Tier
-	local c = item.Color
 	local X, Y = fp.X, fp.Y
 	local y0, top = -Y / 2, Y / 2
-	local id = item.Id .. " " .. item.Name
-	if has(id, "shroom") then
-		cylY(model, "Stem", 1.2, Y - 1.6, CF(0, y0 + (Y - 1.6) / 2, 0), Color3.fromRGB(240, 232, 210), SP, SOLID)
-		cylY(model, "Ring", 1.5, 0.3, CF(0, y0 + Y * 0.55, 0), Color3.fromRGB(225, 215, 190), SP, SMALL)
-		local cap = cylY(model, "Lamp", X + 1.2, 1.0, CF(0, top - 1.2, 0), c, MAT.Neon)
-		ball(model, "CapTop", X + 0.2, CF(0, top - 1.05, 0), darker(c, 0.85), SP)
-		for i = 0, 3 do
-			local a = RAD(i * 90 + 20)
-			ball(model, "Spot", 0.5, CF(math.cos(a) * 1.2, top - 0.4, math.sin(a) * 1.2), WHITE, SP, SMALL)
-		end
-		addLampLight(cap, item, c)
-	else
-		local spirit = L.Style == "Bone"
-		part(model, "Base", V3(X - 0.4, 0.6, X - 0.4), CF(0, y0 + 0.3, 0), L.Frame, L.Base, SOLID)
-		part(model, "BaseTrim", V3(X - 0.9, 0.3, X - 0.9), CF(0, y0 + 0.75, 0), L.Trim, L.TrimMat)
-		local postH = Y - 3.4
-		cylY(model, "Post", 0.6, postH, CF(0, y0 + 0.9 + postH / 2, 0), L.Frame, L.Style == "Wood" and MAT.Wood or MAT.Metal, SOLID)
-		local hy = y0 + 0.9 + postH
-		part(model, "LampBase", V3(1.8, 0.3, 1.8), CF(0, hy + 0.15, 0), L.Trim, L.TrimMat)
-		local lampColor = spirit and lighter(c, 0.3) or lighter(c:Lerp(Color3.fromRGB(255, 220, 140), 0.5), 0.2)
-		local lamp = ball(model, "Lamp", 1.2, CF(0, hy + 1.05, 0), lampColor, MAT.Neon, SMALL)
-		if not spirit then
-			for _, s in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
-				part(model, "Cage", V3(0.16, 1.5, 0.16), CF(s[1] * 0.72, hy + 1.05, s[2] * 0.72), L.Trim, L.TrimMat, SMALL)
-			end
-			part(model, "LampGlass", V3(1.4, 1.4, 1.4), CF(0, hy + 1.05, 0), lighter(lampColor, 0.4), MAT.Glass, { transp = 0.6, shadow = false })
-		else
-			cylY(model, "Wisp", 1.7, 0.1, CF(0, hy + 1.05, 0) * ANG(RAD(25), 0, 0), lampColor, MAT.Neon, { transp = 0.4, shadow = false })
-		end
-		part(model, "LampRoof", V3(2.0, 0.35, 2.0), CF(0, hy + 1.95, 0), L.Frame, L.FrameMat)
-		point(model, "Finial", 0.6, 0.6, CF(0, hy + 2.35, 0), L.Trim, L.TrimMat, SMALL)
-		addLampLight(lamp, item, lampColor)
-	end
+	LANTERN[lanternFamily(item.Id .. " " .. item.Name)](model, item, L, X, Y, y0, top)
 	if t.Particles then sparkles(model.PrimaryPart, L, 3 + t.Order * 0.4, 0.35) end
-	if t.Crystals > 0 then crystalRing(model, L, t.Crystals, 1.8, top - 1, 0.35) end
+	if t.Crystals > 0 then crystalRing(model, L, t.Crystals, math.max(1.8, X * 0.62), top - 1, 0.35) end
 end
 
 ---------------------------------------------------------------- mutation look

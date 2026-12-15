@@ -221,6 +221,9 @@ return {
 		Boost = { Common = 0.08, Uncommon = 0.10, Rare = 0.12, Epic = 0.15, Legendary = 0.18,
 			Mythic = 0.22, Divine = 0.26, Celestial = 0.30, Cosmic = 0.35, Infinite = 0.40 },
 		RefreshSeconds = 0.5,  -- how often turrets look for the lanterns around them
+		-- the lamp's PointLight is only a soft pool (the build ring shows the real radius): LightRadius x LightRangeFrac,
+		-- clamped to LightMin..LightMax studs, so a few lanterns don't flood daylight grass
+		LightRangeFrac = 0.22, LightMin = 14, LightMax = 28, LightBrightness = 1.3,
 	},
 
 	-- Player combat (Phase 5)

@@ -27,7 +27,7 @@ RunUpgrades.List = {
 	-- Defense: stay alive
 	{ Id = "CoreHealth",     Name = "Vitality",      Group = "Defense", Icon = "Heart",    Kind = "Pct",   Description = "max health (everyone)",
 		PerLevel = 0.20, MaxLevel = 15, BaseCost = 250,  CostGrowth = 1.8 },
-	{ Id = "Repair",         Name = "Field Repair",  Group = "Defense", Icon = "Core",     Instant = true, Description = "Fix every placed turret, wall and trap to full health",
+	{ Id = "Repair",         Name = "Field Repair",  Group = "Defense", Icon = "Core",     Instant = true, Description = "Fix every placed turret and structure to full health",
 		BaseCost = 150, CostGrowth = 1.045 },
 	-- Build: more things on the field this run (on top of the rebirth caps)
 	{ Id = "TurretSlot",     Name = "Extra Turret",  Group = "Build",   Icon = "Turret",   Kind = "Count", Description = "turret you can place", Plural = "turrets you can place",

@@ -392,6 +392,10 @@ UI.TurretTag = {
 	Interval = 0.25,          -- seconds between range checks
 	StructureScale = 0.8,     -- structures: smaller tag (tier + what it is)
 	StructureMaxDistance = 90,
+	-- overlapping tags: the damaged (then rarer, then turret, then nearer) one stays, the other fades out. A tag's
+	-- box is as wide as its widest text line (at least MinFill of the billboard; Fill before it has drawn) and
+	-- FillH of its height; it hides past Hide overlap and comes back under Show.
+	Declutter = { Fill = 0.7, MinFill = 0.35, FillH = 0.8, Hide = 0.2, Show = 0.06, FadeSpeed = 9 },
 }
 
 -- One window look for every menu (UI theme pass, user request 2026-12-14: "a consistent and nice looking theme"
