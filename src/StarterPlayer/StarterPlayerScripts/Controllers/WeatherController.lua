@@ -11,7 +11,16 @@ local UIKit = require(script.Parent.UIKit)
 local WeatherController = {}
 
 local LOOK = {
-	Sandstorm = { Fog = Color3.fromRGB(225, 185, 120), Particle = Color3.fromRGB(230, 195, 130), Rate = 120, Speed = 60 },
+	-- Atm: the Atmosphere during the storm (Lighting.Fog* is ignored while an Atmosphere exists, and
+	-- LightingService always keeps one), restored to the world's own values when it ends.
+	-- Cover: a cloud deck in the dust colour, and under it the world's skybox is swapped on this client for
+	-- Cover.Sky, one dusty texture on all six faces (free Creator Store "Sandstorm Skybox", model 3427391600):
+	-- Atmosphere haze takes its colour from the skybox, so the blue cartoon sky turned the dust teal, and a bare
+	-- sky left a light-blue band where the far ground fades into the horizon.
+	-- (Art direction pass, docs/design-review/desert-arena/; other worlds keep the old fog-only look for now.)
+	Sandstorm = { Fog = Color3.fromRGB(225, 185, 120), Particle = Color3.fromRGB(230, 195, 130), Rate = 120, Speed = 60,
+		Atm = { Density = 0.62, Offset = 0.6, Haze = 2.6, Glare = 0, Color = Color3.fromRGB(226, 172, 112), Decay = Color3.fromRGB(190, 124, 74) },
+		Cover = { Cover = 0.95, Density = 0.9, Color = Color3.fromRGB(226, 176, 116), Sky = "rbxassetid://2938205444" } },
 	Blizzard  = { Fog = Color3.fromRGB(225, 235, 245), Particle = Color3.fromRGB(255, 255, 255), Rate = 160, Speed = 40 },
 	PoisonFog = { Fog = Color3.fromRGB(120, 160, 80),  Particle = Color3.fromRGB(150, 200, 90),  Rate = 40,  Speed = 6 },
 }
@@ -37,18 +46,109 @@ function WeatherController:Start()
 	emitter.Parent = holder
 	holder.Parent = workspace.CurrentCamera
 
+	local baseAtm, stormAtm -- the world's Atmosphere values, and the storm's, while a storm is showing
+	local hiddenSky, deck, gen = nil, nil, 0 -- the skybox taken away during a storm, the storm's cloud deck
+	local stormSkies = {} -- [texture] = a Sky with that texture on every face, built and preloaded up front
+	local shownStormSky -- the storm sky in Lighting right now
+	for _, l in pairs(LOOK) do
+		local tex = l.Cover and l.Cover.Sky
+		if tex and not stormSkies[tex] then
+			local s = Instance.new("Sky")
+			s.Name = "StormSky"
+			for _, f in ipairs({ "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp" }) do s[f] = tex end
+			s.CelestialBodiesShown = false
+			s.StarCount = 0
+			stormSkies[tex] = s
+		end
+	end
+	-- fetch each storm sky up front, so it shows at once (the first storm of a session still shows a pale blue
+	-- haze on the far rim for a few seconds while Roblox lights the scene from the new sky; later ones are clean)
+	task.spawn(function()
+		for _, s in pairs(stormSkies) do
+			pcall(function() game:GetService("ContentProvider"):PreloadAsync({ s }) end)
+		end
+	end)
+	local function coverSky(look, myGen)
+		local terrain = workspace.Terrain
+		if not deck then
+			deck = terrain:FindFirstChildOfClass("Clouds")
+			if deck then
+				deck = nil -- the world has its own clouds: leave them alone
+				return
+			end
+			deck = Instance.new("Clouds")
+			deck.Cover = 0
+			deck.Density = look.Cover.Density
+			deck.Color = look.Cover.Color
+			deck.Parent = terrain
+		end
+		TweenService:Create(deck, TweenInfo.new(2), { Cover = look.Cover.Cover }):Play()
+		-- the sky goes once the dust is thick enough to hide the swap
+		task.delay(1.6, function()
+			if gen ~= myGen then return end
+			local sky = Lighting:FindFirstChildOfClass("Sky")
+			if sky and sky ~= shownStormSky then
+				hiddenSky = sky
+				sky.Parent = nil
+			end
+			local storm = look.Cover.Sky and stormSkies[look.Cover.Sky]
+			if storm then
+				shownStormSky = storm
+				storm.Parent = Lighting
+			end
+		end)
+	end
+	local function uncoverSky()
+		local d = deck
+		deck = nil
+		if shownStormSky then
+			shownStormSky.Parent = nil
+			shownStormSky = nil
+		end
+		if hiddenSky then
+			if not Lighting:FindFirstChildOfClass("Sky") then hiddenSky.Parent = Lighting end
+			hiddenSky = nil
+		end
+		if d then
+			TweenService:Create(d, TweenInfo.new(2), { Cover = 0 }):Play()
+			task.delay(2.1, function() d:Destroy() end)
+		end
+	end
 	local function apply()
+		gen += 1
 		local w = RunState:GetAttribute("Weather")
 		local look = w and LOOK[w]
+		local atm = Lighting:FindFirstChildOfClass("Atmosphere")
 		if look then
 			baseFogEnd = Lighting.FogEnd > 5000 and Lighting.FogEnd or baseFogEnd
 			TweenService:Create(Lighting, TweenInfo.new(3), { FogEnd = RunState:GetAttribute("WeatherFog") or 150, FogColor = look.Fog }):Play()
+			if atm and look.Atm then
+				if not baseAtm then
+					baseAtm = {}
+					for k in pairs(look.Atm) do baseAtm[k] = atm[k] end
+				end
+				stormAtm = look.Atm
+				TweenService:Create(atm, TweenInfo.new(3), look.Atm):Play()
+			end
+			if look.Cover then coverSky(look, gen) end
 			emitter.Color = ColorSequence.new(look.Particle)
 			emitter.Rate = look.Rate
 			emitter.Speed = NumberRange.new(look.Speed * 0.7, look.Speed)
 			emitter.Enabled = true
 		else
 			TweenService:Create(Lighting, TweenInfo.new(3), { FogEnd = baseFogEnd, FogColor = baseFogColor }):Play()
+			-- restore only while the storm look is still showing (the server may already have applied another
+			-- world or the lobby); tween mid-run, snap when the run is ending so nothing overwrites the next look
+			if atm and baseAtm and stormAtm and math.abs(atm.Density - stormAtm.Density) < 0.03 then
+				local state = RunState:GetAttribute("State")
+				if state == "Wave" or state == "Intermission" then
+					TweenService:Create(atm, TweenInfo.new(3), baseAtm):Play()
+				else
+					for k, v in pairs(baseAtm) do atm[k] = v end
+				end
+			end
+			baseAtm, stormAtm = nil, nil
+			uncoverSky()
 			emitter.Enabled = false
 		end
 	end
@@ -74,22 +174,23 @@ function WeatherController:Start()
 		holder.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, 25, 0))
 	end)
 
-	-- hazard warning pill (top center, in the HUD stack under the wave card / boss bar)
+	-- hazard warning pill: in the HUD's top-left stack under the wave card, START WAVE row and augment strip
+	-- (never top centre: that is the roll slot, D15). The HUD may be built after this controller starts, so the
+	-- pill waits in its own gui until HUD.TopStack exists.
 	local pg = player:WaitForChild("PlayerGui")
-	local hud = pg:FindFirstChild("HUD")
-	local stack = hud and hud:WaitForChild("TopStack", 10)
-	local gui
-	if not stack then
-		gui = Instance.new("ScreenGui")
-		gui.Name = "WeatherUI"
-		gui.ResetOnSpawn = false
-		gui.Parent = pg
-	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "WeatherUI"
+	gui.ResetOnSpawn = false
+	gui.Parent = pg
 	local pill = UIKit.new("Frame", {
-		Name = "HazardPill", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 96),
+		Name = "HazardPill", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 172, 0, 140),
 		Size = UDim2.fromOffset(340, 36), BackgroundColor3 = Color3.fromRGB(160, 40, 34), BorderSizePixel = 0,
-		LayoutOrder = 3, Visible = false,
-	}, stack or gui)
+		LayoutOrder = 5, Visible = false,
+	}, gui)
+	task.spawn(function()
+		local stack = pg:WaitForChild("HUD"):WaitForChild("TopStack")
+		pill.Parent = stack
+	end)
 	UIKit.corner(pill, 18)
 	local pillStroke = UIKit.stroke(pill, 3, Color3.fromRGB(60, 10, 8))
 	UIKit.gradient(pill, Color3.fromRGB(170, 160, 170))

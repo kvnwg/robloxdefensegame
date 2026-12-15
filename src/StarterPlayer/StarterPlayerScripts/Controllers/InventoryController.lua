@@ -12,8 +12,91 @@ local BuildController = require(script.Parent.BuildController)
 -- build just have structures"). Each kind has its own header (colour and live 3D model of the roll bar button).
 -- Item cards (tap to select for selling), sell buttons, and a PLACE button that closes the panel and starts
 -- build mode (BuildController). The bag's capacity is shared by both kinds.
+-- Every card shows the item as a 3D picture on a stage in its tier colour (Data.UI.Bag; user request 2026-12-14).
 
 local RP = require(ReplicatedStorage.Shared.Data.RollPresentation)
+local UIData = require(ReplicatedStorage.Shared.Data.UI)
+local ItemModels = require(ReplicatedStorage.Shared.Util.ItemModels)
+
+local BAG = UIData.Bag or {}
+local STRIP = { "BaseScript", "ParticleEmitter", "Light", "Beam", "Trail", "BillboardGui", "SurfaceGui", "Sound", "Fire", "Smoke", "Sparkles" }
+
+-- Bounds of the parts you can see (the hitbox is invisible and smaller than the art)
+local function visualBounds(model)
+	local minV, maxV
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") and p.Transparency < 0.95 then
+			local cf, h = p.CFrame, p.Size * 0.5
+			local rx, ry, rz = cf.RightVector, cf.UpVector, cf.LookVector
+			local ext = Vector3.new(
+				math.abs(rx.X) * h.X + math.abs(ry.X) * h.Y + math.abs(rz.X) * h.Z,
+				math.abs(rx.Y) * h.X + math.abs(ry.Y) * h.Y + math.abs(rz.Y) * h.Z,
+				math.abs(rx.Z) * h.X + math.abs(ry.Z) * h.Y + math.abs(rz.Z) * h.Z
+			)
+			minV = minV and minV:Min(cf.Position - ext) or (cf.Position - ext)
+			maxV = maxV and maxV:Max(cf.Position + ext) or (cf.Position + ext)
+		end
+	end
+	if not minV then
+		local cf, size = model:GetBoundingBox()
+		return cf.Position, size
+	end
+	return (minV + maxV) * 0.5, maxV - minV
+end
+
+-- One stripped model per item and mutation, cloned into each card's picture (building one is the slow part)
+local templates, templateCount = {}, 0
+local function template(item, mutation)
+	local key = item.Id .. "|" .. tostring(mutation or "")
+	local t = templates[key]
+	if t ~= nil then
+		return t or nil
+	end
+	local ok, model = pcall(ItemModels.Build, item, mutation)
+	if not ok or typeof(model) ~= "Instance" then
+		templates[key] = false
+		return nil
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		for _, cls in ipairs(STRIP) do
+			if d:IsA(cls) then
+				d:Destroy()
+				break
+			end
+		end
+	end
+	model:PivotTo(CFrame.new())
+	-- frame it by its outline as the camera sees it (a bounding sphere leaves long or winged turrets tiny)
+	local center, size = visualBounds(model)
+	local yaw, pitch = math.rad(BAG.Yaw or 215), math.rad(BAG.Pitch or 20)
+	local dir = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch))
+	local view = CFrame.lookAt(dir, Vector3.zero)
+	local half, maxR, maxU, maxF = size * 0.5, 0.25, 0.25, 0
+	for sx = -1, 1, 2 do
+		for sy = -1, 1, 2 do
+			for sz = -1, 1, 2 do
+				local c = Vector3.new(sx * half.X, sy * half.Y, sz * half.Z)
+				maxR = math.max(maxR, math.abs(c:Dot(view.RightVector)))
+				maxU = math.max(maxU, math.abs(c:Dot(view.UpVector)))
+				maxF = math.max(maxF, math.abs(c:Dot(view.LookVector)))
+			end
+		end
+	end
+	local card = BAG.Card or Vector2.new(150, 168)
+	local tanV = math.tan(math.rad((BAG.Fov or 34) * 0.5))
+	local tanH = tanV * (card.X - 8) / (BAG.Stage or 92)
+	t = { Model = model, Center = center, Dir = dir, Dist = math.max(maxR / tanH, maxU / tanV) * (BAG.Fit or 1.12) + maxF * (BAG.DepthMargin or 0.3) }
+	if templateCount >= (BAG.KeepModels or 160) then
+		for k, v in pairs(templates) do
+			if v then v.Model:Destroy() end
+			templates[k] = nil
+		end
+		templateCount = 0
+	end
+	templates[key] = t
+	templateCount += 1
+	return t
+end
 
 local InventoryController = {}
 
@@ -48,7 +131,7 @@ function InventoryController:Start()
 		Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.47, 0),
 		Size = UDim2.new(0.82, 0, 0.72, 0),
 	})
-	local sizeLimit = UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 220), MaxSize = Vector2.new(680, 440) }, panel)
+	local sizeLimit = UIKit.new("UISizeConstraint", { MinSize = Vector2.new(280, 220), MaxSize = Vector2.new(680, 500) }, panel)
 	-- short (phone landscape) screens: the bag takes almost the whole screen so the grid gets 2+ rows
 	-- (no extra UIScale here: OpenScale is the panel's one UIScale)
 	local function fitPanel()
@@ -60,7 +143,7 @@ function InventoryController:Start()
 		else
 			panel.Position = UDim2.new(0.5, 0, 0.47, 0)
 			panel.Size = UDim2.new(0.82, 0, 0.72, 0)
-			sizeLimit.MaxSize = Vector2.new(680, 440)
+			sizeLimit.MaxSize = Vector2.new(680, 500) -- two full rows of item cards
 		end
 	end
 	fitPanel()
@@ -134,7 +217,9 @@ function InventoryController:Start()
 		PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6),
 	}, scroll)
 	UIKit.new("UIGridLayout", {
-		CellSize = UDim2.new(0, 150, 0, 104), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
+		CellSize = UDim2.fromOffset((BAG.Card or Vector2.new(150, 168)).X, (BAG.Card or Vector2.new(150, 168)).Y),
+		CellPadding = UDim2.fromOffset(BAG.Gap or 8, BAG.Gap or 8), SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, scroll)
 	local emptyLabel = UIKit.label(panel, {
 		Name = "Empty", Text = KINDS[filter].Empty, AnchorPoint = Vector2.new(0.5, 0.5),
@@ -213,112 +298,222 @@ function InventoryController:Start()
 		card.Check.Visible = isSel
 	end
 
-	local function rebuild()
-		dirty = false
-		for _, c in ipairs(scroll:GetChildren()) do
-			if c:IsA("GuiButton") then
-				c:Destroy()
+	-- the item's picture: a stage in the tier colour (darker towards the bottom), a soft light behind the model,
+	-- and the model in a ViewportFrame at a 3/4 angle
+	local function buildStage(card, it, mutation, tierColor)
+		local stage = UIKit.new("Frame", {
+			Name = "Stage", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 0, BAG.Stage or 92),
+			BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2,
+		}, card)
+		UIKit.corner(stage, math.max((TK.Radius.M or 10) - 3, 4))
+		local black = Color3.new(0, 0, 0)
+		local tint = (BAG.StageTint or {})[it.Rarity] or tierColor
+		if tint == "Rainbow" then
+			-- Infinite: a dark rainbow, shaded towards the bottom
+			UIKit.new("UIGradient", { Rotation = 20, Color = UIKit.rainbowSequence(0.02, 0.85, 0.75, 0.62) }, stage)
+			local shade = UIKit.new("Frame", {
+				Name = "Shade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = black, BorderSizePixel = 0, ZIndex = 2,
+			}, stage)
+			UIKit.new("UIGradient", {
+				Rotation = 90, Transparency = NumberSequence.new(0.85, BAG.RainbowShade or 0.3),
+			}, shade)
+		else
+			UIKit.new("UIGradient", {
+				Rotation = 90,
+				Color = ColorSequence.new(tint:Lerp(black, BAG.StageTop or 0.38), tint:Lerp(black, BAG.StageBottom or 0.8)),
+			}, stage)
+		end
+		local glowA = BAG.StageGlow or 0.55
+		if glowA > 0 then
+			for i, k in ipairs({ 1, 0.7, 0.42 }) do
+				local g = UIKit.new("Frame", {
+					Name = "Glow" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.fromScale(0.95 * k, 1.05 * k), BackgroundColor3 = tierColor:Lerp(Color3.new(1, 1, 1), 0.45),
+					BackgroundTransparency = 1 - glowA * (i == 1 and 0.22 or i == 2 and 0.28 or 0.36), BorderSizePixel = 0, ZIndex = 2,
+				}, stage)
+				UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, g)
+				UIKit.new("UIGradient", {
+					Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.4), NumberSequenceKeypoint.new(0.5, 0),
+						NumberSequenceKeypoint.new(0.65, 0.4), NumberSequenceKeypoint.new(1, 1),
+					}),
+				}, g)
 			end
 		end
+		local t = template(it, mutation)
+		if t then
+			local vf = UIKit.new("ViewportFrame", {
+				Name = "Picture", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3,
+				Ambient = BAG.Ambient or Color3.fromRGB(165, 165, 180), LightColor = BAG.LightColor or Color3.new(1, 1, 1),
+				LightDirection = BAG.LightDirection or Vector3.new(-1, -2, -0.6),
+			}, stage)
+			t.Model:Clone().Parent = vf
+			local cam = Instance.new("Camera")
+			cam.FieldOfView = BAG.Fov or 34
+			cam.CFrame = CFrame.lookAt(t.Center + t.Dir * t.Dist, t.Center)
+			cam.Parent = vf
+			vf.CurrentCamera = cam
+		else
+			UIKit.glossIcon(stage, it.Category == "Structure" and "Structure" or "Turret", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(56, 56), ZIndex = 3,
+			})
+		end
+		return stage
+	end
+
+	-- a small dark pill on the stage (mutation top-left, trait bottom-left)
+	local function chip(stage, text, color, bottom)
+		local c = UIKit.new("Frame", {
+			Name = bottom and "TraitChip" or "MutationChip", AnchorPoint = Vector2.new(0, bottom and 1 or 0),
+			Position = bottom and UDim2.new(0, 4, 1, -4) or UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(0, 16),
+			AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = TK.Color.Ink, BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 4,
+		}, stage)
+		UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, c)
+		UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, c)
+		local l = UIKit.label(c, {
+			Text = text, TextColor3 = color, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Max = 12, ZIndex = 5,
+		})
+		l.TextScaled = false
+		l.TextSize = 11
+		return c
+	end
+
+	-- cards by Uid: a card is kept while its item, mutation, trait, price and the reroll button stay the same,
+	-- so a roll only adds the new card instead of redrawing every picture
+	local cardsByUid = {}
+	local function signature(e)
+		return table.concat({ tostring(e.ItemId), tostring(e.Mutation), tostring(e.Trait), tostring(e.SellValue),
+			rerollCount() > 0 and "r" or "" }, "|")
+	end
+
+	local function makeCard(e, i)
+		local it = catalogItem(e)
+		local tierColor = UIKit.tierColor(it.Rarity)
+		local rec = { Entry = e, Sig = signature(e) }
+		local card = UIKit.new("TextButton", {
+			Name = "Item", Text = "", AutoButtonColor = false, LayoutOrder = i,
+			BackgroundColor3 = TK.Color.Raised:Lerp(tierColor, 0.07),
+		}, scroll)
+		rec.Card = card
+		UIKit.corner(card, TK.Radius.M)
+		local rst = UIKit.new("UIStroke", { Thickness = 2, Color = tierColor, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
+		UIKit.rarityFrame(card, it.Rarity, { Stroke = rst })
+		rst:SetAttribute("TierThickness", rst.Thickness)
+		UIKit.listIn(card, i)
+		local traitTip = UIKit.traitDescription(e.Trait)
+		UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", " .. NumberFormat.Odds(it.Chance or 0) .. ")"
+			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. "\nTap to select for selling")
+
+		local stage = buildStage(card, it, e.Mutation, tierColor)
+		local mutText, mutColor = UIKit.mutationInfo(e.Mutation)
+		if mutText then
+			chip(stage, mutText, mutColor, false)
+		end
+		local traitText = UIKit.traitName(e.Trait)
+		if traitText then
+			chip(stage, traitText, TK.Color.Text, true)
+		end
+		if rerollCount() > 0 then
+			local rr = UIKit.button(stage, {
+				Name = "Reroll", Text = "Trait", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),
+				Size = UDim2.new(0, 58, 0, 24), BackgroundColor3 = TK.Color.Panel, Max = 11, ZIndex = 5,
+				Icon = "Reroll", Tooltip = "Use a Trait Reroll on this item",
+			})
+			rr.Activated:Connect(function()
+				if rerollBusy then
+					return
+				end
+				rerollBusy = true
+				task.spawn(function()
+					local s, ok, msg, newTrait = pcall(function()
+						return remotes:WaitForChild("MetaRequest"):InvokeServer("RerollTrait", rec.Entry.Uid)
+					end)
+					rerollBusy = false
+					if s and ok then
+						local tn = UIKit.traitName(newTrait)
+						flashReroll(tn and ("New trait: " .. tn) or tostring(msg or "Trait rerolled"), true)
+					else
+						flashReroll(s and tostring(msg or "Cannot reroll") or "Reroll failed", false)
+					end
+				end)
+			end)
+		end
+
+		local top = (BAG.Stage or 92) + 6
+		local nameL = UIKit.label(card, {
+			Name = "ItemName", Text = it.Name, TextColor3 = tierColor, Position = UDim2.fromOffset(6, top),
+			Size = UDim2.new(1, -12, 0, 22), Max = 18, ZIndex = 2,
+		})
+		RarityText.Apply(nameL, it.Rarity)
+		UIKit.label(card, {
+			Name = "TierLine",
+			Text = tostring(it.Rarity) .. " · " .. (it.LanternBoost and ("Lantern +" .. math.floor(it.LanternBoost * 100 + 0.5) .. "% turrets")
+				or tostring(it.RoleLabel or it.Category)), Position = UDim2.fromOffset(6, top + 22),
+			Size = UDim2.new(1, -12, 0, 15), Max = 12, TextColor3 = UIKit.Muted, Body = true, ZIndex = 2,
+		})
+		local placeable = it.Category == "Turret" or it.Category == "Structure"
+		UIKit.icon(card, "Coin", {
+			AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, -9), Size = UDim2.fromOffset(18, 18), ZIndex = 2,
+		})
+		UIKit.label(card, {
+			Name = "Value", Text = NumberFormat.Short(tonumber(e.SellValue) or 0), TextColor3 = UIKit.Yellow,
+			TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 27, 1, -8),
+			Size = UDim2.new(1, placeable and -100 or -34, 0, 20), Max = 15, ZIndex = 2,
+		})
+		if placeable then
+			local placeBtn = UIKit.button(card, {
+				Name = "Place", Text = "PLACE", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),
+				Size = UDim2.new(0, 70, 0, 30), Max = 14, ZIndex = 3, Icon = "Place",
+				Tooltip = "Place it on the map (build mode)",
+			})
+			placeBtn.Activated:Connect(function()
+				gui.Enabled = false
+				BuildController.Begin(rec.Entry)
+			end)
+		end
+		-- selected marker: a green dot top-right (the check glyph isn't in Montserrat)
+		local chk = UIKit.new("Frame", {
+			Name = "Check", BackgroundColor3 = TK.Color.Green, Visible = false, BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.new(0, 16, 0, 16), ZIndex = 6,
+		}, card)
+		UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, chk)
+		UIKit.stroke(chk, 2, TK.Color.Ink)
+		styleCard(card, e.Uid, tierColor)
+		rec.TierColor = tierColor
+		card.Activated:Connect(function()
+			local uid = rec.Entry.Uid
+			selected[uid] = (not selected[uid]) or nil
+			styleCard(card, uid, tierColor)
+			refreshBottom()
+		end)
+		return rec
+	end
+
+	local function rebuild()
+		dirty = false
 		local list = sorted()
 		emptyLabel.Visible = #list == 0
+		local keep = {}
 		for i, e in ipairs(list) do
-			local it = catalogItem(e)
-			local tierColor = UIKit.tierColor(it.Rarity)
-			local card = UIKit.new("TextButton", {
-				Name = "Item", Text = "", AutoButtonColor = false, LayoutOrder = i,
-				BackgroundColor3 = TK.Color.Raised:Lerp(tierColor, 0.07),
-			}, scroll)
-			UIKit.corner(card, TK.Radius.M)
-			local rst = UIKit.new("UIStroke", { Thickness = 2, Color = tierColor, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
-			UIKit.rarityFrame(card, it.Rarity, { Stroke = rst })
-			rst:SetAttribute("TierThickness", rst.Thickness)
-			UIKit.listIn(card, i)
-			local traitTip = UIKit.traitDescription(e.Trait)
-			UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", " .. NumberFormat.Odds(it.Chance or 0) .. ")"
-				.. (traitTip and ("\nTrait: " .. traitTip) or "") .. "\nTap to select for selling")
-			local nameL = UIKit.label(card, {
-				Text = it.Name, TextColor3 = tierColor, Position = UDim2.new(0, 6, 0, 3),
-				Size = UDim2.new(1, rerollCount() > 0 and -74 or -12, 0, 26), Max = 20,
-			})
-			RarityText.Apply(nameL, it.Rarity)
-			if rerollCount() > 0 then
-				local rr = UIKit.button(card, {
-					Name = "Reroll", Text = "Trait", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -28, 0, 3),
-					Size = UDim2.new(0, 62, 0, 28), BackgroundColor3 = TK.Color.Panel, Max = 12, ZIndex = 3,
-					Icon = "Reroll", Tooltip = "Use a Trait Reroll on this item",
-				})
-				rr.Activated:Connect(function()
-					if rerollBusy then
-						return
-					end
-					rerollBusy = true
-					task.spawn(function()
-						local s, ok, msg, newTrait = pcall(function()
-							return remotes:WaitForChild("MetaRequest"):InvokeServer("RerollTrait", e.Uid)
-						end)
-						rerollBusy = false
-						if s and ok then
-							local tn = UIKit.traitName(newTrait)
-							flashReroll(tn and ("New trait: " .. tn) or tostring(msg or "Trait rerolled"), true)
-						else
-							flashReroll(s and tostring(msg or "Cannot reroll") or "Reroll failed", false)
-						end
-					end)
-				end)
+			local rec = cardsByUid[e.Uid]
+			if rec and rec.Sig == signature(e) and rec.Card.Parent then
+				rec.Entry = e
+				rec.Card.LayoutOrder = i
+				styleCard(rec.Card, e.Uid, rec.TierColor)
+			else
+				if rec then
+					rec.Card:Destroy()
+				end
+				rec = makeCard(e, i)
+				cardsByUid[e.Uid] = rec
 			end
-			UIKit.label(card, {
-				Text = tostring(it.Rarity) .. " · " .. (it.LanternBoost and ("Lantern +" .. math.floor(it.LanternBoost * 100 + 0.5) .. "% turrets")
-					or tostring(it.RoleLabel or it.Category)), Position = UDim2.new(0, 6, 0, 31),
-				Size = UDim2.new(1, -12, 0, 16), Max = 13, TextColor3 = UIKit.Muted, Body = true,
-			})
-			local mutText, mutColor = UIKit.mutationInfo(e.Mutation)
-			local traitText = UIKit.traitName(e.Trait)
-			local tags = {}
-			if mutText then
-				table.insert(tags, { mutText, mutColor })
+			keep[e.Uid] = true
+		end
+		for uid, rec in pairs(cardsByUid) do
+			if not keep[uid] then
+				rec.Card:Destroy()
+				cardsByUid[uid] = nil
 			end
-			if traitText then
-				table.insert(tags, { traitText, TK.Color.Text })
-			end
-			for ti, tag in ipairs(tags) do
-				UIKit.label(card, {
-					Text = tag[1], TextColor3 = tag[2], Position = UDim2.new((ti - 1) / #tags, 6, 0, 47),
-					Size = UDim2.new(1 / #tags, -8, 0, 18), Max = 14,
-				})
-			end
-			local placeable = it.Category == "Turret" or it.Category == "Structure"
-			UIKit.icon(card, "Coin", {
-				AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 5, 1, -8), Size = UDim2.fromOffset(20, 20),
-			})
-			UIKit.label(card, {
-				Text = NumberFormat.Short(tonumber(e.SellValue) or 0), TextColor3 = UIKit.Yellow, TextXAlignment = Enum.TextXAlignment.Left,
-				AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -8), Size = UDim2.new(1, placeable and -104 or -34, 0, 20), Max = 16,
-			})
-			if placeable then
-				local placeBtn = UIKit.button(card, {
-					Name = "Place", Text = "PLACE", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4),
-					Size = UDim2.new(0, 72, 0, 32), Max = 14, ZIndex = 3, Icon = "Place",
-					Tooltip = "Place it on the map (build mode)",
-				})
-				placeBtn.Activated:Connect(function()
-					gui.Enabled = false
-					BuildController.Begin(e)
-				end)
-			end
-			-- selected marker: a green dot top-right (the check glyph isn't in Montserrat)
-			local chk = UIKit.new("Frame", {
-				Name = "Check", BackgroundColor3 = TK.Color.Green, Visible = false, BorderSizePixel = 0,
-				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.new(0, 16, 0, 16), ZIndex = 4,
-			}, card)
-			UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, chk)
-			UIKit.stroke(chk, 2, TK.Color.Ink)
-			styleCard(card, e.Uid, tierColor)
-			card.Activated:Connect(function()
-				selected[e.Uid] = (not selected[e.Uid]) or nil
-				styleCard(card, e.Uid, tierColor)
-				refreshBottom()
-			end)
 		end
 		refreshBottom()
 	end

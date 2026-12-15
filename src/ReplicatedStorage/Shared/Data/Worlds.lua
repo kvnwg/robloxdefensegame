@@ -174,6 +174,49 @@ Worlds.List = {
 			CoopShopStyle = "Desert",
 		},
 		CoopPreset = { Luck = 8, DieId = "Iron", UpgradeLevels = { Luck = 4, Money = 4, RollSpeed = 2, Storage = 3, StartingCoins = 4 } },
+		-- Art direction: Desert (docs/art-direction.md, docs/design-review/desert-arena/). Bleached heat and long
+		-- late-afternoon shadows; warm sand haze turns the distance gold; sandstorms go amber (WeatherController).
+		-- No day/night cycle here, so ClockTime is fixed. Needs Lighting.Technology = Future (set by hand).
+		Lighting = {
+			ClockTime = 16.4,
+			GeographicLatitude = 24,
+			Brightness = 2.7,
+			ExposureCompensation = -0.12,
+			Ambient = Color3.fromRGB(168, 138, 106),          -- #A88A6A
+			OutdoorAmbient = Color3.fromRGB(176, 146, 118),
+			ColorShift_Top = Color3.fromRGB(255, 210, 152),   -- low golden sun
+			ColorShift_Bottom = Color3.fromRGB(96, 70, 52),
+			EnvironmentDiffuseScale = 0.4,
+			EnvironmentSpecularScale = 0.25,
+			GlobalShadows = true,
+			ShadowSoftness = 0.18,
+			FogEnd = 100000,
+			FogColor = Color3.fromRGB(232, 200, 154),
+			Atmosphere = {
+				Density = 0.34, Offset = 0.12, Haze = 1.7, Glare = 0.35,
+				Color = Color3.fromRGB(232, 200, 154), Decay = Color3.fromRGB(214, 156, 104),   -- #E8C89A
+			},
+			Sky = {
+				-- same "Cartoon Skybox" family as the Grasslands (Creator Store model 9352074733), tinted by the haze
+				SkyboxBk = "rbxassetid://5333954202", SkyboxFt = "rbxassetid://5333954202",
+				SkyboxLf = "rbxassetid://5333954202", SkyboxRt = "rbxassetid://5333954202",
+				SkyboxUp = "rbxassetid://5333943668", SkyboxDn = "rbxassetid://5333944933",
+				SunTextureId = "rbxassetid://6196665106", MoonTextureId = "rbxassetid://6444320592",
+				SunAngularSize = 20, MoonAngularSize = 14, StarCount = 3000, CelestialBodiesShown = true,
+			},
+			Bloom = { Enabled = true, Intensity = 0.4, Size = 24, Threshold = 1.9 },
+			ColorCorrection = { Enabled = true, Saturation = 0.12, Contrast = 0.13, Brightness = 0.01, TintColor = Color3.fromRGB(255, 240, 220) },
+			SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.6 },
+			DepthOfField = { Enabled = true, FarIntensity = 0.15, NearIntensity = 0, FocusDistance = 200, InFocusRadius = 400 },
+			-- terrain in the Desert palette: warm sand, banded sandstone, clay-red rock, no white tops
+			TerrainColors = {
+				Sand = Color3.fromRGB(230, 194, 136), Sandstone = Color3.fromRGB(220, 176, 120),
+				Rock = Color3.fromRGB(178, 110, 72), Limestone = Color3.fromRGB(214, 160, 108),
+				Salt = Color3.fromRGB(236, 214, 172), Ground = Color3.fromRGB(206, 160, 108),
+				Mud = Color3.fromRGB(150, 108, 74), Slate = Color3.fromRGB(150, 96, 66),
+				Grass = Color3.fromRGB(196, 170, 104),
+			},
+		},
 	},
 	{
 		Id = "Snow", Name = "Snow", Order = 3, Enabled = true,

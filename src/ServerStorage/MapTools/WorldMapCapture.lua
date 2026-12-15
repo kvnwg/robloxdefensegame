@@ -57,7 +57,8 @@ end
 
 function Capture.Restore(worldId)
 	local f = ServerStorage.WorldMaps[worldId]
-	workspace.Terrain:Clear()
+	-- no Terrain:Clear(): the lobby's terrain (z ~1700) lives only in the place file. Every stored map covers the
+	-- same region and pastes its empty cells too, so pasting replaces the old map and nothing else.
 	workspace.Terrain:PasteRegion(f.Terrain, CORNER, true)
 	for _, name in ipairs(PARTS) do
 		local o = workspace.Map:FindFirstChild(name)

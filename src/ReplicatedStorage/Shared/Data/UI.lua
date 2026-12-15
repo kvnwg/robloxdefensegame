@@ -350,6 +350,27 @@ UI.Hotbar = {
 	ChipLift = 78,                                         -- the floating card sits this far above a finger
 }
 
+-- Item cards in the TURRETS / STRUCTURES panels (InventoryController; user request 2026-12-14: "the items when u
+-- click into building or turret should show an image of that item"): a 3D picture of the item on a stage in its
+-- tier colour at the top of every card, the name and tier under it. One model is built per item and mutation and
+-- reused (Bag.KeepModels), and cards that didn't change are kept when the bag updates, so rolls don't redraw it.
+UI.Bag = {
+	Card = Vector2.new(150, 168), Gap = 8,                 -- px
+	Stage = 92,                                            -- px, height of the picture area
+	StageTop = 0.38, StageBottom = 0.8,                    -- tier colour darkened this much at the stage's top / bottom
+	StageGlow = 0.55,                                      -- soft light behind the model (0 = none)
+	StageTint = {                                          -- stage colours where the tier colour darkens badly
+		Divine = Color3.fromRGB(255, 190, 70),             -- pale gold went olive
+		Infinite = "Rainbow",                              -- a dark rainbow (its tier colour is white)
+	},
+	RainbowShade = 0.3,                                    -- Infinite stage: black overlay at the bottom (transparency)
+	Yaw = 215, Pitch = 20, Fov = 34, Fit = 1.02,           -- camera: 3/4 view; margin around the model's outline
+	DepthMargin = 0.3,                                     -- extra distance per stud of model depth (near parts look bigger)
+	Ambient = Color3.fromRGB(165, 165, 180), LightColor = Color3.fromRGB(255, 250, 235),
+	LightDirection = Vector3.new(-1, -2, -0.6),
+	KeepModels = 160,                                      -- built models kept for reuse
+}
+
 UI.TurretTag = {
 	Enabled = true,
 	MaxDistance = 140,        -- studs from the camera

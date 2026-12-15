@@ -359,6 +359,12 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - The icon pack has no turret or structure picture, so both buttons and both headers show a live 3D model of a real item (`UIKit.modelIcon`: Pebble Shooter and Stone Keep, picked for contrast on their colours; `RollPresentation.Bar` TurretsModel / StructuresModel / ModelIcon). The model sways slowly and spins once on a press. The buttons are 80 px wide (`Bar.ButtonWidth`) so "STRUCTURES" reads on phones.
 - The B key / gamepad DPad up still open the quick build tray. EQUIP BEST reads "Turrets 0/3 · Structures 0/3".
 - The turret hotbar hides while a menu is open (it rides on the roll bar, which slides away).
+- **Item pictures** (user request 2026-12-14, "the items when u click into building or turret should show an image of that item"; review `docs/design-review/bag-images/`):
+  - **Stage:** every card in the two panels shows the item's 3D model on a stage in its tier colour (darker towards the bottom, soft light behind). Divine has a gold stage and Infinite a dark rainbow one (`Bag.StageTint`).
+  - **Card:** the mutation chip sits top-left and the trait chip bottom-left on the stage, with the Trait reroll button bottom-right. The name, "Tier · Role", the sell value and PLACE are under the stage. Cards are 150 × 168 px.
+  - **Framing:** each model is fitted by its outline as the camera sees it (`Fit`, `DepthMargin`).
+  - **Reuse:** one model per item and mutation is built and cloned (`KeepModels`). Unchanged cards are kept when the bag updates, so Auto Roll only adds the new card.
+  - **Tuning:** `Data.UI.Bag`.
 
 ## Map rules (all worlds)
 
@@ -572,6 +578,17 @@ StarterGui                      — UI
   - **Physics:** decoration parts don't collide or query; one invisible collider disc (top 0.42) carries players and enemies (`EnemyService:GroundY` raycasts the Plaza), and the curb stones and lantern posts collide.
   - **Tools** (`require(ServerStorage.MapTools.ArenaPlaza:Clone())`): `.Build(worldId)` replaces `workspace.Map.Plaza` (the first time it backs the old one up to `ServerStorage.ArenaPlazaBackup`), `.Store(worldId)` writes `WorldMaps.<Id>.Plaza` from that world's stored spawns, `.StoreAll()` does every world and rebuilds the Edit map's, `.Restore()` brings the old plaza and spawn back. `WorldMapCapture` captures and restores the Plaza too.
   - **Runtime:** `MapService:Load` swaps the stored plaza in, then `MapService.ClearGrassUnder(plaza)` turns the Grass voxels within its `UnderR` into its `UnderMat`, because Roblox draws grass blades on Grass terrain even under thin parts (the Sky Realm plaza was buried).
+- Art direction: Desert arena (review `docs/design-review/desert-arena/`, plan `PLAN.md`, note `NOTE.md`):
+  - **Kit:** `ServerStorage.ArtKit.Desert` (built by `MapTools.ArtKit.Desert`, `G.BuildOnly(names)` rebuilds some). It has saguaros, palms, agave, sandstone rocks, hoodoos, mesas, three edge cliff shapes (`Cliff`, `Cliff2`, `Cliff3`), far buttes, low walls, gate pillars with braziers, torch posts, cloth tents / stalls / shade pavilions / pergola in one red-cream-teal weave, props, and landmarks (rock arch, temple, obelisks, stone feet, windcatcher, ribcage). Kit stone is SmoothPlastic, not the Sandstone material (realistic texture).
+  - **Map:** placed by `MapTools.DesertDecor` (`Init`, `Rim`, `Roads`, `Water`, `Oasis`, `Camp`, `Temple`, `Canyon`, `Clusters`, `Edges`, `Finish`; `ClearGroup(name)`) through `ArtKit.Place`. About 11.1K parts, stored with `WorldMapCapture.Capture("Desert")`.
+    - **Base rim:** four shade pavilions at r 146 (`Shade = true`, heat shelter), low walls, planters, and gate pillars at each road.
+    - **Roads:** torch posts every 45 studs and a roadside per road (NE canyon, SE palms, SW pilgrim obelisks, NW bones).
+    - **Scenes:** oasis E (dug basin at (220, −14, 60) with water), caravan camp S (windcatcher), temple ruins W on the ridge, mesa canyon N (rock arch).
+    - **Edges:** clusters between the scenes, a varied banded cliff edge with spires, and far buttes at r 760–860 (Persistent streaming).
+  - **Look:** `Worlds.Desert.Lighting` (clock 16.4, warm haze and grade, `TerrainColors`). `LightingService` `TERRAIN_DEFAULTS` now resets Sand, Sandstone and Limestone too.
+  - **Sandstorm** (`WeatherController` `LOOK.Sandstorm`): a dust `Atm`. Its `Cover` is a sandy Clouds deck, and under it this client swaps the skybox for one dusty texture on all faces (`Cover.Sky`, free "Sandstorm Skybox"). Atmosphere haze takes its colour from the skybox: the cartoon sky turned the dust teal, and a bare sky left a light-blue band on the horizon. The first storm of a session shows a pale blue rim haze for about 4 s while Roblox relights.
+  - **Hazard pill:** it lives in `HUD.TopStack` under START WAVE (LayoutOrder 5), not over the roll slot.
+  - **Backup:** `WorldMapCapture.Restore` no longer clears all terrain. `ServerStorage.DesertDecorBackup` holds the old decor; delete it after review.
 - `Mechanics.Heat.Stop` clears `HeatExposed`, so the Desert's "Scorching sun!" pill no longer stays up in the next world's run.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight, SpawnEnemy "id [count] [spawnName]"), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
@@ -650,7 +667,7 @@ The user sent a phone recording of a popular roll game and asked to match its fe
 Hand-crafted world art to `docs/art-direction.md` and the Design quality bar: an asset kit per world, composed vignettes per lane, edge framing, lighting day + night, phone check, review screenshots in `docs/design-review/<world>-arena/`.
 
 - [x] World 1: Grasslands
-- [ ] World 2: Desert
+- [x] World 2: Desert
 - [ ] World 3: Snow
 - [ ] World 4: Swamp
 - [ ] World 5: Volcano
@@ -790,7 +807,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 
 ### Phase 9: World 2 — Desert
 1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 2 (Desert) and PLAY SOLO. The map changes to sand dunes with cacti, mesas and sandstone gates; the sky is warm and hazy.
-2. Stand in the open during a run: the red "Scorching sun!" pill shows and health slowly drops (no regen while it burns). Walk under one of the canopies near the plaza (e.g. 132 studs north of the centre) or into a placed fortress room: the pill disappears and damage stops.
+2. Stand in the open during a run: the red "Scorching sun!" pill shows and health slowly drops (no regen while it burns). Walk under one of the four shade pavilions on the base rim (e.g. 146 studs north of the centre) or into a placed fortress room: the pill disappears and damage stops.
 3. Every 70–130 s a SANDSTORM blows (banner, sandy fog and particles for 25 s): turrets shoot only at 60% range.
 4. Desert enemies (Dune Scuttler, ...) walk in from all 4 gates and hunt you; bosses every 10 waves. Desert-only items (Scorpion Stinger, Sandstone Bulwark, Dune Scimitar) show in Odds.
 5. Lobby/Game over → a Grasslands run loads the Grasslands map again.
@@ -986,6 +1003,19 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 5. Enemies from all 4 gates walk in along the roads to the centre.
 6. Test > Device > a phone: the ground and enemies are visible above the grass.
 
+### Art direction: Desert
+1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO > Desert. You spawn on a sandstone plaza. Around the base rim are four striped shade pavilions (red and teal) with braziers, low sandstone walls, agave planters and gate pillars at each road.
+2. From the plaza each sector has its own scene:
+   - East: an oasis with a pond, palms, reeds, a pergola, a well and tents.
+   - South: a caravan camp with tents round a fire, market stalls, a tall windcatcher and a corral.
+   - West: temple ruins on the ridge, with an avenue of obelisks and giant stone feet.
+   - North: a canyon with a great rock arch, mesas, hoodoos and a fossil ribcage.
+3. The roads are packed earth lined with torch posts. Each has its own roadside: hoodoos NE, palms SE, obelisk milestones SW, bones NW. Enemies from all 4 gates walk in along them.
+4. The map edge is banded sandstone cliffs of different shapes, with spires, and big buttes faded in the haze beyond. Nothing looks grey or snowy, and there is no grass.
+5. Stand in the sun: "Scorching sun!" shows under START WAVE (not over the roll result). Step under a pavilion: it goes away.
+6. Wait for a SANDSTORM (or set RunState `Weather` = "Sandstorm" on the server): dust rolls in, the sky goes dusty amber and the distance fades into one even amber. The first storm of a session may show a pale blue rim for a few seconds. When it ends, the blue sky and the normal haze come back.
+7. Test > Device > iPhone: the scenes read behind the HUD, and the hazard pill fits under START WAVE.
+
 ### Lobby luxury pass
 1. Press Play. The lobby is a frosted night meadow: tall lavender-white grass, curving pale walkways, no paved floor and no lamp posts. No arrows on the walk from the spawn point to the fountain.
 2. Every path mouth around the fountain plaza has a light gate: two posts with amber lanterns and a string of coloured bulbs.
@@ -1131,6 +1161,8 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 5. Press EQUIP BEST, then open either panel: the turret hotbar disappears with the roll bar and comes back when the panel closes.
 6. Press B: the quick build tray still opens.
 7. Test > Device > iPhone: "TURRETS" and "STRUCTURES" are readable on the bar; the panel fits the screen.
+8. Every card shows a 3D picture of its item on a stage in its tier colour (gold for Divine, a dark rainbow for Infinite), with the mutation top-left and the trait bottom-left. Big turrets fill their stage like small ones.
+9. Leave the TURRETS panel open while Auto Roll runs: new items pop in as new cards, and the other cards and pictures stay put (no flicker).
 
 ### Loading screen and PLAY menu (2026-12-14)
 1. Press Play. The loading screen shows a sunny grassy hill with clouds, a big gold "ROLL A / DEFENSE" logo with a die tumbling onto a six, a red "ROLL · BUILD · DEFEND" ribbon and three turrets turning on the hill. The gold striped bar fills, tips change every few seconds, then the logo punches and everything fades into the lobby with a whoosh.
