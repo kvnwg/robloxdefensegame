@@ -37,8 +37,9 @@ def build():
     spec = [(9, 4, 8), (10, 4, 11), (11, 4, 13), (12, 4, 15), (13, 4, 16), (14, 5, 17), (15, 5, 17), (16, 5, 17),
             (17, 6, 17), (18, 6, 17), (19, 6, 17), (20, 7, 16), (21, 7, 16), (22, 7, 11), (22, 13, 16),
             (23, 7, 10), (23, 14, 16), (24, 7, 9), (24, 15, 16), (25, 7, 8), (25, 16, 16), (26, 7, 7)]
-    rows(m, "RightWing", 5, spec, WING)
-    rows(m, "RightWing", 5, [(y, 11, 11) for y in range(12, 22)], WING_D)
+    rows(m, "RightWing", 5, [(y + 2, a, b) for (y, a, b) in spec], WING)
+    rows(m, "RightWing", 5, [(9, 4, 6), (10, 4, 7)], WING)
+    m.box(4, 11, 5, 4, 20, 5, WING_D, "RightWing")
     m.pivot("RightWing", 4, 12, 5.5)
     m.mirror_x()
     m.pivot("LeftWing", -3, 12, 5.5)
@@ -46,11 +47,10 @@ def build():
     # face: dark sockets with glowing eyes, wide grin
     m.face(-4, 18, -2, 19, MOUTH); m.face(2, 18, 4, 19, MOUTH)
     m.face(-3, 18, -3, 18, EYE); m.face(3, 18, 3, 18, EYE)
-    m.face(-4, 15, 4, 16, MOUTH)
-    m.face(-4, 14, 4, 14, STONE_L)
-    m.face(-3, 16, -3, 16, STONE_L); m.face(3, 16, 3, 16, STONE_L)
+    m.face(-4, 16, 4, 16, MOUTH)
+    m.face(-4, 14, 4, 15, STONE_L)
     # moss
-    for (x0, y0, z0, x1, y1, z1) in [(-3, 22, -3, -1, 22, -1), (2, 22, 0, 3, 22, 1), (6, 14, -2, 7, 14, -1),
+    for (x0, y0, z0, x1, y1, z1) in [(-3, 22, -3, -1, 22, -1), (6, 14, -2, 7, 14, -1),
                                      (-5, 8, -4, -4, 8, -3), (-9, 2, -8, -8, 2, -7), (3, 8, -1, 4, 8, 0)]:
         m.paint(x0, y0, z0, x1, y1, z1, MOSS)
     return m

@@ -5,8 +5,8 @@ return {
 	Palette = { "e09ac6", "6c3a78", "55295f", "c8901a", "f0c02a", "2a1a22", "fff6d8", "2a1a2c", "a8669f" },
 	Pivots = {
 		Head = { 0.5, 18, 1 },
-		LeftUpperArm = { -11.5, 32, -2.5 },
-		LeftUpperLeg = { -4.5, 9, -9 },
+		LeftUpperArm = { -6.5, 12, -2.5 },
+		LeftUpperLeg = { -3.5, 7, -3.5 },
 		LowerTorso = { 0.5, 7, 0.5 },
 		RightUpperArm = { 7.5, 12, -2.5 },
 		RightUpperLeg = { 4.5, 7, -3.5 },

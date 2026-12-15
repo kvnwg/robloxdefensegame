@@ -44,6 +44,7 @@ def build():
     tube(m, "Tail", [(3, 5, 7), (3, 2, 10), (3, 2, 16), (5, 2, 18), (8, 2, 18), (8, 4, 18)], [4, 3, 3, 3, 2, 2], PURPLE)
     m.pivot("Tail", 0.5, 7, 6)
     m.mirror_x()
+    m.pivot("LeftUpperLeg", -3.5, 7, -3.5); m.pivot("LeftUpperArm", -6.5, 12, -2.5)
     underside(m, TENTACLES, PINK)
     # keep the pink only low down / on the hooks (fewer parts)
     for k, (c, p) in list(m.v.items()):

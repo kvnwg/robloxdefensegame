@@ -9,7 +9,8 @@ def build():
     m = Monster("Shroomling", rig="Walk", height=3.2)
     # stubby legs
     m.box(1, 0, -2, 3, 1, 1, STEM_D, "RightUpperLeg")
-    m.pivot("RightUpperLeg", 2, 2, 0)
+    m.pivot("RightUpperLeg", 2.5, 2, 0)
+    m.pivot("LeftUpperLeg", -1.5, 2, 0)
     # stem body
     oct_slab(m, 2, 2, 4, 3, 1, STEM_D, "LowerTorso")
     m.pivot("LowerTorso", 0.5, 2.5, 0.5)
@@ -17,7 +18,8 @@ def build():
     m.pivot("UpperTorso", 0.5, 3, 0.5)
     # stubby arms
     m.box(5, 4, -1, 6, 6, 0, STEM, "RightUpperArm")
-    m.pivot("RightUpperArm", 5.5, 7, 0)
+    m.pivot("RightUpperArm", 6, 7, 0)
+    m.pivot("LeftUpperArm", -5, 7, 0)
     # cap (Head): tall dome with a darker rim underneath
     stack(m, [(10, 10, 7, 7, 3), (11, 13, 8, 8, 3), (14, 15, 7, 7, 3), (16, 16, 6, 6, 3), (17, 17, 4, 4, 2)],
           RED, "Head", cz=1)

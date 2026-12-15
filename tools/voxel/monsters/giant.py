@@ -20,36 +20,35 @@ def build():
     m.paint(ax, ty1 - 6, -9, ax + 2, ty1 - 5, 9, HAIR_D); m.paint(-ax - 2, ty1 - 6, -9, -ax, ty1 - 5, 9, HAIR_D)
     m.box(ax, ty1 - 1, -2, ax + 2, ty1, 1, STRAP, "RightUpperArm")
     # tunic skirt (LowerTorso) with a dotted hem, belt and buckle
-    m.box(-7, k["leg_h"] - 2, -4, 7, k["leg_h"] + 1, 3, TUNIC, "LowerTorso")
-    m.box(-7, k["leg_h"] - 2, -4, 7, k["leg_h"] - 2, 3, TUNIC_D, "LowerTorso")
+    m.box(-7, k["leg_h"] - 1, -4, 7, k["leg_h"] + 1, 3, TUNIC, "LowerTorso")
+    m.box(-7, k["leg_h"] - 1, -4, 7, k["leg_h"] - 1, 3, TUNIC_D, "LowerTorso")
     for x in range(-6, 7, 3):
-        m.face(x, k["leg_h"] - 2, x, k["leg_h"] - 2, TUNIC_L)
+        m.face(x, k["leg_h"] - 1, x, k["leg_h"] - 1, TUNIC_L)
     m.box(-7, ty0, -4, 7, ty0 + 1, 3, BELT, "UpperTorso")
     m.face(-1, ty0, 1, ty0 + 1, BUCKLE)
     # diagonal strap from the right shoulder to the left hip
     for i in range(9):
         x = 5 - i * 11 // 8
         m.face(x, ty1 - i, x + 1, ty1 - i, STRAP)
-    # head: hair cap, heavy brows, small eyes, big nose, full beard with teeth
+    # head: hair cap with fringe, heavy brows, small eyes, big nose, full beard with teeth and moustache
     m.box(-6, hy1 - 1, hf - 1, 6, hy1 + 1, -hf, HAIR, "Head")
-    m.box(-6, hy1 - 3, -hf - 1, 6, hy1 - 2, -hf, HAIR, "Head")
-    m.face(-4, hy0 + 6, -2, hy0 + 6, HAIR_D); m.face(2, hy0 + 6, 4, hy0 + 6, HAIR_D)
-    m.face(-3, hy0 + 5, -3, hy0 + 5, EYE); m.face(3, hy0 + 5, 3, hy0 + 5, EYE)
-    m.face(-4, hy0 + 5, -4, hy0 + 5, "#ffffff"); m.face(4, hy0 + 5, 4, hy0 + 5, "#ffffff")
-    m.box(-1, hy0 + 3, hf - 2, 1, hy0 + 5, hf - 1, SKIN_D, "Head")
-    m.face(-6, hy0, 6, hy0 + 3, HAIR)
-    m.box(-4, hy0 - 2, hf - 1, 4, hy0 + 1, hf - 1, HAIR, "Head")
-    m.face(-6, hy0 + 4, -5, hy0 + 6, HAIR)
-    m.face(5, hy0 + 4, 6, hy0 + 6, HAIR)
+    m.box(-6, hy0, hf, 6, hy0 + 3, 0, HAIR, "Head")                   # beard wraps the jaw
+    m.box(-6, hy0 + 4, hf, -5, hy0 + 6, 0, HAIR, "Head")              # sideburns
+    m.box(5, hy0 + 4, hf, 6, hy0 + 6, 0, HAIR, "Head")
+    m.box(-4, hy0 - 2, hf - 1, 4, hy0 + 2, hf - 1, HAIR, "Head")      # chin beard hangs forward
+    m.box(-3, hy0 - 2, hf - 1, 3, hy0 - 2, hf - 1, HAIR_D, "Head")
     m.face(-2, hy0 + 1, 2, hy0 + 1, TEETH)
-    m.face(-3, hy0 + 2, 3, hy0 + 2, HAIR_D)
-    m.paint(-7, hy0, -hf + 2 - 20, 7, hy0 + 5, hf + 3, HAIR, only=SKIN)
-    m.paint(-7, hy0, 0, 7, hy0 + 5, 9, SKIN, only=HAIR)
+    m.box(-3, hy0 + 3, hf - 1, 3, hy0 + 3, hf - 1, HAIR_D, "Head")    # moustache
+    m.box(-1, hy0 + 4, hf - 1, 1, hy0 + 5, hf - 1, SKIN_D, "Head")    # nose
+    m.face(-3, hy0 + 5, -3, hy0 + 6, EYE); m.face(3, hy0 + 5, 3, hy0 + 6, EYE)
+    m.face(-4, hy0 + 7, -2, hy0 + 7, HAIR_D); m.face(2, hy0 + 7, 4, hy0 + 7, HAIR_D)
     # spiked wooden club in the left hand
     hx = -ax - 1
-    m.box(hx, ty1 - 11, -4, hx, ty1 + 6, -3, WOOD, "LeftUpperArm")
-    m.box(hx - 1, ty1 - 1, -5, hx + 1, ty1 + 9, -2, WOOD, "LeftUpperArm")
+    m.box(hx, ty1 - 11, -4, hx, ty1 + 4, -3, WOOD, "LeftUpperArm")
+    m.box(hx - 1, ty1 - 1, -5, hx + 1, ty1 + 12, -2, WOOD, "LeftUpperArm")
+    m.carve(hx - 1, ty1 + 12, -5, hx + 1, ty1 + 12, -5); m.carve(hx - 1, ty1 + 12, -2, hx + 1, ty1 + 12, -2)
     m.box(hx - 1, ty1 + 2, -5, hx - 1, ty1 + 3, -5, WOOD_D, "LeftUpperArm")
-    for (dx, dy, dz) in [(-2, 1, -4), (-2, 6, -3), (0, 4, -6), (0, 8, -6), (2, 2, -3), (-1, 10, -3)]:
+    m.box(hx + 1, ty1 + 7, -5, hx + 1, ty1 + 9, -5, WOOD_D, "LeftUpperArm")
+    for (dx, dy, dz) in [(-2, 1, -4), (-2, 6, -3), (0, 4, -6), (0, 9, -6), (2, 2, -3), (-2, 10, -4), (2, 8, -3)]:
         m.box(hx + dx, ty1 + dy, dz, hx + dx, ty1 + dy, dz, SPIKE, "LeftUpperArm")
     return m
