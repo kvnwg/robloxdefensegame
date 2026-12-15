@@ -26,13 +26,14 @@ local P = {
 	char = rgb(58, 48, 46), charLight = rgb(88, 74, 68),
 	iron = rgb(54, 52, 56), ironLight = rgb(92, 90, 96), bronze = rgb(180, 120, 60), gold = rgb(232, 182, 66),
 	red = rgb(166, 40, 32), redDark = rgb(112, 30, 28),
-	bone = rgb(226, 214, 190), boneDark = rgb(178, 164, 140),
+	bone = rgb(200, 186, 160), boneDark = rgb(156, 142, 120), -- toned down: pale bone glared white in the dusk light
 	wood = rgb(66, 48, 38), woodLight = rgb(98, 74, 56), leather = rgb(110, 66, 44),
 	fire = rgb(255, 104, 34), fireHot = rgb(255, 214, 120), light = rgb(255, 150, 72),
 	steam = rgb(238, 238, 236), crystal = rgb(255, 86, 40), crystalHot = rgb(255, 170, 90),
 	grass = rgb(126, 70, 46), grassTip = rgb(255, 140, 56),
 }
 local LAVA_LIGHT = rgb(255, 128, 52)
+local FAR_ASH, FAR_ASH_DARK = rgb(74, 66, 68), rgb(62, 55, 59) -- ash bands on the far volcanoes and plugs
 
 local G = {}
 G.Palette = P
@@ -1265,7 +1266,8 @@ function G.FarVolcano(name, w, h, seed)
 	-- ash on the upper slopes
 	local ashY = h * 0.78
 	local ashW = mid + (t - mid) * ((ashY - skirtH) / (h - skirtH))
-	frustum8(m, "Ash", rot * CFrame.new(0, ashY, 0), ashW + 1.5, t + 1.5, h - ashY - 0.4, P.ashDark, P.ash)
+	-- far silhouettes: the ash band is only a shade lighter than the basalt (pale ash read as tent stripes in the dusk light)
+	frustum8(m, "Ash", rot * CFrame.new(0, ashY, 0), ashW + 1.5, t + 1.5, h - ashY - 0.4, FAR_ASH_DARK, FAR_ASH)
 	hex(m, "Crater", rot * CFrame.new(0, h + 0.1, 0), t * 0.78, 0.4, P.lavaHot, M.Neon)
 	for k = 0, 5 do
 		local a = k / 6 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
@@ -1309,7 +1311,7 @@ function G.FarSpire(name, seed)
 		cone8(m, "Rock", cf, nk[3], nk[4], i == 1 and P.basalt or P.basaltDark, i == 1 and P.basaltDark or P.basalt)
 		-- ash shoulders: a short pale band round each neck at 55-62% of its height
 		local f = 0.55
-		frustum8(m, "Ash", cf * CFrame.new(0, nk[4] * f, 0), nk[3] * (1 - f) + 1.2, nk[3] * (1 - f - 0.07) + 1.2, nk[4] * 0.07, P.ashDark, P.ash)
+		frustum8(m, "Ash", cf * CFrame.new(0, nk[4] * f, 0), nk[3] * (1 - f) + 1.2, nk[3] * (1 - f - 0.07) + 1.2, nk[4] * 0.07, FAR_ASH_DARK, FAR_ASH)
 	end
 	return finish(m)
 end
