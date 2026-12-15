@@ -52,10 +52,11 @@ local STYLES = {
 		Glow = rgb(255, 154, 60), Lamp = rgb(255, 154, 60), Accent = rgb(240, 214, 160), AccentChance = 0.1, Tint = rgb(255, 244, 222),
 	},
 	Snow = {
-		Stones = { rgb(132, 140, 168), rgb(122, 130, 158), rgb(144, 152, 178), rgb(116, 122, 150) },
-		Mat = M.Slate, Under = M.Slate, Grout = rgb(70, 76, 100), Curb = rgb(94, 102, 132), CurbMat = M.Slate,
-		Field = rgb(220, 232, 250), Inlay = rgb(94, 102, 132), StarLight = rgb(200, 236, 255), StarDark = rgb(110, 170, 220),
-		Glow = rgb(127, 208, 255), Lamp = rgb(255, 138, 60), Accent = rgb(232, 240, 255), AccentChance = 0.14, Tint = rgb(240, 246, 255),
+		-- slate turned from lavender toward blue-grey, lamps yellower: the snow arena's light pools stay warm, not pink
+		Stones = { rgb(126, 138, 160), rgb(116, 128, 150), rgb(138, 150, 170), rgb(110, 120, 142) },
+		Mat = M.Slate, Under = M.Slate, Grout = rgb(66, 74, 94), Curb = rgb(92, 102, 126), CurbMat = M.Slate,
+		Field = rgb(220, 232, 250), Inlay = rgb(92, 102, 126), StarLight = rgb(200, 236, 255), StarDark = rgb(110, 170, 220),
+		Glow = rgb(127, 208, 255), Lamp = rgb(255, 184, 112), Accent = rgb(232, 240, 255), AccentChance = 0.14, Tint = rgb(240, 246, 255),
 	},
 	Swamp = {
 		Stones = { rgb(104, 100, 82), rgb(94, 92, 74), rgb(114, 110, 90), rgb(88, 86, 70) },

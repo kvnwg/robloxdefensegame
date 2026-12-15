@@ -271,6 +271,47 @@ Worlds.List = {
 			CoopShopStyle = "Snow",
 		},
 		CoopPreset = { Luck = 15, DieId = "Gold", UpgradeLevels = { Luck = 6, Money = 6, RollSpeed = 3, Storage = 4, StartingCoins = 6 } },
+		-- Art direction: Snow (docs/art-direction.md, docs/design-review/snow-arena/). Cold blue vs ember glow: a
+		-- low warm winter sun over blue shadows, a pale blue haze, warm braziers, lanterns and cabin windows.
+		-- No day/night cycle here, so ClockTime is fixed. Needs Lighting.Technology = Future (set by hand).
+		Lighting = {
+			ClockTime = 15.9,
+			GeographicLatitude = 48,
+			Brightness = 2.2,
+			ExposureCompensation = -0.35,                     -- snow is near white: keep its shading readable
+			Ambient = Color3.fromRGB(116, 132, 158),          -- #6A78A8 family, turned toward cyan: no lavender snow
+			OutdoorAmbient = Color3.fromRGB(126, 146, 170),
+			ColorShift_Top = Color3.fromRGB(255, 238, 220),   -- warm low sun, kept light so lit snow stays white
+			ColorShift_Bottom = Color3.fromRGB(88, 100, 136),
+			EnvironmentDiffuseScale = 0.45,
+			EnvironmentSpecularScale = 0.3,
+			GlobalShadows = true,
+			ShadowSoftness = 0.2,
+			FogEnd = 100000,
+			FogColor = Color3.fromRGB(184, 200, 238),
+			Atmosphere = {
+				Density = 0.33, Offset = 0.1, Haze = 1.6, Glare = 0.3,
+				Color = Color3.fromRGB(196, 212, 244), Decay = Color3.fromRGB(150, 170, 224),   -- #B8C8EE family
+			},
+			Sky = {
+				-- same "Cartoon Skybox" family as the Grasslands (Creator Store model 9352074733)
+				SkyboxBk = "rbxassetid://5333954202", SkyboxFt = "rbxassetid://5333954202",
+				SkyboxLf = "rbxassetid://5333954202", SkyboxRt = "rbxassetid://5333954202",
+				SkyboxUp = "rbxassetid://5333943668", SkyboxDn = "rbxassetid://5333944933",
+				SunTextureId = "rbxassetid://6196665106", MoonTextureId = "rbxassetid://6444320592",
+				SunAngularSize = 18, MoonAngularSize = 14, StarCount = 3000, CelestialBodiesShown = true,
+			},
+			Bloom = { Enabled = true, Intensity = 0.35, Size = 24, Threshold = 2.2 },   -- lights bloom, the snow doesn't
+			ColorCorrection = { Enabled = true, Saturation = 0, Contrast = 0.12, Brightness = 0, TintColor = Color3.fromRGB(236, 242, 255) },
+			SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.5 },
+			DepthOfField = { Enabled = true, FarIntensity = 0.15, NearIntensity = 0, FocusDistance = 200, InFocusRadius = 400 },
+			-- terrain in the Snow palette: blue-white snow, pale cyan ice, blue slate rock, trampled-snow roads
+			TerrainColors = {
+				Snow = Color3.fromRGB(236, 242, 255), Glacier = Color3.fromRGB(178, 214, 244), Ice = Color3.fromRGB(162, 212, 250),
+				Rock = Color3.fromRGB(98, 104, 126), Slate = Color3.fromRGB(176, 186, 210), Salt = Color3.fromRGB(232, 238, 252),
+				Ground = Color3.fromRGB(150, 156, 176), Mud = Color3.fromRGB(112, 110, 124),
+			},
+		},
 	},
 	{
 		Id = "Swamp", Name = "Swamp", Order = 4, Enabled = true,

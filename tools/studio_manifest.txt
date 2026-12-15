@@ -29,7 +29,7 @@ ReplicatedStorage/Shared/Data/TurretRoles.lua 3483 1768628281
 ReplicatedStorage/Shared/Data/Turrets.lua 26911 2170966586
 ReplicatedStorage/Shared/Data/UI.lua 28108 4137313650
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 12550 485743067
-ReplicatedStorage/Shared/Data/Worlds.lua 26438 2544878512
+ReplicatedStorage/Shared/Data/Worlds.lua 29043 3212688562
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 4000 366753146
 ReplicatedStorage/Shared/Util/ItemModels.lua 52587 1330831348
 ReplicatedStorage/Shared/Util/ItemStats.lua 1178 2206305969
@@ -48,7 +48,7 @@ ServerScriptService/Services/DayNightService.lua 2964 1460005786
 ServerScriptService/Services/EnemyModels.lua 51557 3318102773
 ServerScriptService/Services/EnemyService.lua 22857 3966363360
 ServerScriptService/Services/LeaderboardService.lua 7141 3468041514
-ServerScriptService/Services/LightingService.lua 7867 198248089
+ServerScriptService/Services/LightingService.lua 7969 3476365815
 ServerScriptService/Services/LobbyService.lua 1086 3203429106
 ServerScriptService/Services/LuckService.lua 6303 3196545105
 ServerScriptService/Services/MapService.lua 3997 204287672
@@ -84,10 +84,11 @@ ServerScriptService/Services/SpawnRifts.lua 6738 3715659341
 ServerScriptService/Services/Stats.lua 1038 3385744742
 ServerScriptService/Services/TurretService.lua 9498 484580946
 ServerScriptService/Services/WeatherService.lua 3549 3597113077
-ServerStorage/MapTools/ArenaPlaza.lua 22142 2588908186
+ServerStorage/MapTools/ArenaPlaza.lua 22257 2539176846
 ServerStorage/MapTools/ArtKit/Desert.lua 64575 3547407131
 ServerStorage/MapTools/ArtKit/Grasslands.lua 37121 2945155787
 ServerStorage/MapTools/ArtKit/Place.lua 6202 3987764219
+ServerStorage/MapTools/ArtKit/Snow.lua 66963 1639328003
 ServerStorage/MapTools/DesertDecor.lua 18834 135055740
 ServerStorage/MapTools/ExportScripts.lua 1627 3717203108
 ServerStorage/MapTools/GrasslandsDecor.lua 9144 3524897297
@@ -110,6 +111,7 @@ ServerStorage/MapTools/LobbyPremium/Portals.lua 17333 3241411654
 ServerStorage/MapTools/LobbyPremium/Smooth.lua 3270 3406829657
 ServerStorage/MapTools/LobbyPremium/Vignettes.lua 16312 1397827929
 ServerStorage/MapTools/MonsterKitPrep.lua 11869 972267403
+ServerStorage/MapTools/SnowDecor.lua 25821 1367054538
 ServerStorage/MapTools/TerrainGenerator.lua 5985 2531346369
 ServerStorage/MapTools/WorldMapCapture.lua 3464 2456321950
 StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
@@ -177,4 +179,4 @@ StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 8955 4230
 StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 48135 95564598
 StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 32486 3680694506
 StarterPlayer/StarterPlayerScripts/Controllers/WaveCameraController.lua 11572 5149985
-StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 10071 138584616
+StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 10591 2931572974

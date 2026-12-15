@@ -418,7 +418,7 @@ StarterGui                      — UI
 - Multi-world maps: `MapService` swaps the world-specific parts of `workspace.Map` at run start from `ServerStorage.WorldMaps.<WorldId>` (Terrain as a TerrainRegion pasted at voxel (-152,-16,-152), Decor, EnemySpawns, Gates, Lighting config, and since the arena plaza pass the Plaza); PlayerSpawn, CoopShopSpot and Boundary are shared (the Core was removed, D7). Edit-time tool `ServerStorage.MapTools.WorldMapCapture` (Capture / Restore). The Edit-mode map is Grasslands (`workspace.Map` attribute World).
 - World data for worlds 2–8 is filled in (enemies, bosses, waves, map settings, Mechanics, co-op presets, 3 exclusive items each); each world is switched on (`Enabled = true`) when its phase is done.
 - Phase 9 (Desert): `WorldMaps.Desert` (dunes, cacti, mesas, ruins, oases, 12 shade canopies with `Shade = true`), `CoopShops.Desert`. `ShelterService` (inside a placed Room, or under a part with attribute Shade). `WeatherService` runs `Services.Mechanics.<Name>` modules from the world's Mechanics (Start/Stop/Tick/TurretRangeMult; `:Cycle()` random storms set RunState Weather/WeatherUntil/WeatherFog; player attribute Sheltered; environment damage blocks regen via EnvHurtAt). Mechanics: `Sandstorm` (turret range x0.6 during storms), `Heat` (player attribute HeatExposed, damage in the sun). Client `WeatherController` (fog + particles, hazard pill) and weather banners. DEBUG > **Unlock worlds**.
-- Phase 10 (Snow): `WorldMaps.Snow` (tall peaks, pines, frozen ponds, cabins, 7 log lean-to shelters with `Shade = true`), `CoopShops.Snow`. Mechanics `Blizzard` (storm cycle) and `Frost` (player attribute Frost 0–1 builds outside, faster in blizzards, thaws in shelter; SpeedMult slow at SlowAt, damage at DamageAt). `SprintController` multiplies WalkSpeed by the player attribute SpeedMult. All later world mechanics are written too (Services.Mechanics: PoisonFog, Sinking, Impacts helper, Eruption, LavaRivers, Tides, Darkness, LowGravity, WindGusts, Meteors); ghosts with the "Phase" ability ignore structures; Lantern structures get a lamp + light.
+- Phase 10 (Snow): `WorldMaps.Snow` (tall peaks, pines, frozen ponds, cabins, 7 log lean-to shelters with `Shade = true`; replaced by the Snow arena pass below), `CoopShops.Snow`. Mechanics `Blizzard` (storm cycle) and `Frost` (player attribute Frost 0–1 builds outside, faster in blizzards, thaws in shelter; SpeedMult slow at SlowAt, damage at DamageAt). `SprintController` multiplies WalkSpeed by the player attribute SpeedMult. All later world mechanics are written too (Services.Mechanics: PoisonFog, Sinking, Impacts helper, Eruption, LavaRivers, Tides, Darkness, LowGravity, WindGusts, Meteors); ghosts with the "Phase" ability ignore structures; Lantern structures get a lamp + light.
 - Phase 11 (Swamp): `WorldMaps.Swamp` (flat bog, 26 ponds + channels off-route, cypress/mangroves, mushrooms, stilt huts, 8 shelters with `Shade = true`), `CoopShops.Swamp`. Mechanics `PoisonFog` (fog banks hurt players outside shelter, attribute Poisoned) and `Sinking` (ground structures sink up to MaxSink and lose health; platforms and anything mounted are safe). `TerrainGenerator.Generate` now fills the whole map (the last chunk row is cut to fit; `FillArea` patched the +X/+Z edge strips of the stored Grasslands/Desert/Snow maps).
 - Phase 12 (Volcano): `WorldMaps.Volcano` (rugged basalt, caldera on the east edge, decorative lava only on the outer slopes, 8 rock shelters with `Shade = true`), `CoopShops.Volcano`. Mechanics `Eruption` (lava rocks via the `Impacts` helper: warning ring, falling rock, damage to placed things and players in Radius; about half aimed at placed things) and `LavaRivers` (Neon strips in `workspace.Hazards`, 180–380 studs out, moved every wave; burn players and placed things standing on them). Stored Snow gates were re-placed at the standard offset (spawn CFrame * (0, 11.5, 6)). Map builders must require fresh clones of MapTools modules (cached requires are stale).
 - Phase 13 (Ocean Islands): `WorldMaps.OceanIslands` (hand-written voxels, not reproducible by the generator: main island flat at Y 0, raised land at Y 4–30, low beaches at Y −10…−3 that flood, sea filled with terrain Water to Y −12, spawn islands joined by causeways with manual `Route` nodes, lighthouse, shipwreck, 6 thatch shelters), `CoopShops.OceanIslands`. Mechanic `Tides` (sea plane `Hazards.TideWater` at LowY; every RiseEveryWaves waves a warning, then high tide for HighSeconds destroys placed things whose base is below HighY; platforms and things mounted on them are safe).
@@ -589,6 +589,24 @@ StarterGui                      — UI
   - **Sandstorm** (`WeatherController` `LOOK.Sandstorm`): a dust `Atm`. Its `Cover` is a sandy Clouds deck, and under it this client swaps the skybox for one dusty texture on all faces (`Cover.Sky`, free "Sandstorm Skybox"). Atmosphere haze takes its colour from the skybox: the cartoon sky turned the dust teal, and a bare sky left a light-blue band on the horizon. The first storm of a session shows a pale blue rim haze for about 4 s while Roblox relights.
   - **Hazard pill:** it lives in `HUD.TopStack` under START WAVE (LayoutOrder 5), not over the roll slot.
   - **Backup:** `WorldMapCapture.Restore` no longer clears all terrain. `ServerStorage.DesertDecorBackup` holds the old decor; delete it after review.
+- Art direction: Snow arena (review `docs/design-review/snow-arena/`, plan `PLAN.md`, note `NOTE.md`):
+  - **Kit:** `ServerStorage.ArtKit.Snow` (built by `MapTools.ArtKit.Snow`, `G.BuildOnly(names)` rebuilds some). One faceted family with thick snow caps on every top face:
+    - pines in five sizes (`PineFar` for the edge belt), snag, rime tree, juniper;
+    - slate rocks, ice blocks and shards, glowing crystal clusters, drifts;
+    - two edge crags (three steep snow-capped peaks; they replaced box cliffs that read as skyscrapers) and far peaks;
+    - low walls with icicles, gate pillars with runes, lantern posts, braziers;
+    - warming huts (`Shade = true`), log cabins with glowing windows and smoking chimneys, a lodge, fishing huts, a jetty, props;
+    - landmarks: frozen waterfall between two crag peaks, ice spire, rune stones, monolith, dolmen, cairns.
+  - **Warm lights** are yellow-orange, small and dim (`P.light` 255,184,112). Strong orange point lights stained the blue-white snow pink.
+  - **Map:** placed by `MapTools.SnowDecor` (`Init`, `Backup`, `Clear`, `Terrain`, `Rim`, `Roads`, `Lake`, `Hamlet`, `Grove`, `Shrine`, `PineHill`, `Clusters`, `Edges`, `Finish`; `ClearGroup(name)`) through `ArtKit.Place`. About 14.5K parts, stored with `WorldMapCapture.Capture("Snow")`.
+    - **Terrain** (`D.Terrain`, column rewrites with `reshape`/`pad`): grass to snow, an ice lake in the NE basin (`D.LAKE`), flat pads in the SE hollow (`D.HAMLET_PADS`), and a snow dome with a flat top at `D.SHRINE_Y` 72 for the shrine.
+    - **Base rim:** four warming huts at r 146 on the sector mids (−25°, 65°, 155°, 245°) are the Frost shelters. Low walls are tilted onto the slope (`settleWalls`). Gate pillars stand at each road.
+    - **Roads:** lantern posts on alternating sides, plus a roadside per road (pines N, fences E, crystals S, cairns and a hunters' camp W).
+    - **Scenes:** frozen lake with fishing huts and the frozen falls NE, woodcutters' hamlet with the lodge SE, crystal grove round the ice spire SW, frost shrine with the monolith on the dome NW, and a pine hill N.
+    - **Edges:** a tall pine belt, a crag wall, and 16 far peaks (Persistent streaming).
+  - **Look:** `Worlds.Snow.Lighting`: clock 15.9, ice-blue haze, cool grade, `TerrainColors` (Snow, Glacier, Ice, Rock, Slate). `LightingService` `TERRAIN_DEFAULTS` reset Glacier and Ice too. The Snow plaza (`ArenaPlaza` STYLES) is blue-grey slate with warm yellow lamps.
+  - **Blizzard** (`WeatherController` `LOOK.Blizzard`): an ice-blue whiteout `Atm`, a grey-white cloud `Cover` without a sky swap (a look without `Cover.Sky` keeps the world's sky), and 420 bigger flakes a second (`Size`).
+  - **Backups:** `ServerStorage.SnowDecorBackup` (old decor) and `SnowTerrainBackup` (terrain before the reshape); delete after review.
 - `Mechanics.Heat.Stop` clears `HeatExposed`, so the Desert's "Scorching sun!" pill no longer stays up in the next world's run.
 - Client contract: `ReplicatedStorage.RunState` attributes (State, Wave, WorldName, PlayersAlive/PlayersInRun, EnemiesAlive, NextWaveAt, IsNight, BossName/Health/Max, IsStudio, Players). `ReplicatedStorage.Remotes`: `RunRequest` ("StartSolo" Studio-only, "Restart"), `DebugRequest` (Studio-only: KillAll, SkipWaves n, SkipToBoss, HurtPlayers f, ToggleNight, SpawnEnemy "id [count] [spawnName]"), `Announce` (WaveStart, BossSpawn, Night, GameOver, Cleared, SecondWind, ReviveOffer, Revived).
 - UI: StarterGui `HUD`, `Banner`, `StartScreen`, `GameOverScreen`, `DebugPanel`; logic in `Controllers/*Controller` started by `StarterPlayerScripts.ClientMain`.
@@ -668,7 +686,7 @@ Hand-crafted world art to `docs/art-direction.md` and the Design quality bar: an
 
 - [x] World 1: Grasslands
 - [x] World 2: Desert
-- [ ] World 3: Snow
+- [x] World 3: Snow
 - [ ] World 4: Swamp
 - [ ] World 5: Volcano
 - [ ] World 6: Ocean islands
@@ -815,7 +833,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 ### Phase 10: World 3 — Snow
 1. DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 3 (Snow) and PLAY SOLO: snowy peaks, pines, frozen ponds, icy gates with blue portals.
 2. Stay outside: the "❄ Frost N%" pill rises slowly; during a BLIZZARD (banner, white fog, snow) it rises fast. At 40% you walk slower, at 80% you take damage.
-3. Step under a log lean-to (e.g. 148 studs east of the centre) or into a placed fortress room: Frost drops back to 0 and the slow ends.
+3. Step under one of the four warming huts on the base rim (between the roads, 146 studs out) or into a placed fortress room: Frost drops back to 0 and the slow ends.
 
 ### Phase 11: World 4 — Swamp
 1. DEBUG > **Unlock worlds**, pick world 4 (Swamp) and START: a flat murky bog with ponds, mossy trees, mushrooms, stilt huts and green gate portals.
@@ -1015,6 +1033,19 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 5. Stand in the sun: "Scorching sun!" shows under START WAVE (not over the roll result). Step under a pavilion: it goes away.
 6. Wait for a SANDSTORM (or set RunState `Weather` = "Sandstorm" on the server): dust rolls in, the sky goes dusty amber and the distance fades into one even amber. The first storm of a session may show a pale blue rim for a few seconds. When it ends, the blue sky and the normal haze come back.
 7. Test > Device > iPhone: the scenes read behind the HUD, and the hazard pill fits under START WAVE.
+
+### Art direction: Snow
+1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO > Snow. You spawn on a blue-grey slate plaza with warm yellow lamps at the road gaps.
+2. Around the base rim stand four warming huts (two red, two blue) with a fire inside, braziers, low snow-capped walls that follow the ground, and rune gate pillars at each road.
+3. From the plaza each sector has its own scene:
+   - North-east: a frozen lake with red and blue fishing huts, a jetty and a frozen waterfall between two snowy peaks.
+   - South-east: a hamlet in a hollow: a long lodge with banners, log cabins with glowing windows and smoking chimneys, a well and woodpiles.
+   - South-west: a crystal grove of glowing cyan crystals round a giant ice spire.
+   - North-west: a frost shrine on a snowy dome: a tall rune monolith in a ring of rune stones, with braziers.
+4. Roads are trampled snow lined with lantern posts, and each has its own roadside (pines, fences, crystals, cairns). The map edge is a belt of tall pines, then jagged snowy crags, then far peaks in a pale blue haze. Nothing is green and the lit snow is white, not pink.
+5. Stand in the open: the Frost pill rises. Step into a warming hut: it drops to 0.
+6. Wait for a BLIZZARD (or set RunState `Weather` = "Blizzard" on the server): the distance goes to an ice-blue whiteout under a grey cloud deck, and thick snow streaks past. Frost rises fast. When it ends, the blue sky and normal haze come back.
+7. Test > Device > iPhone: the scenes read between the HUD pieces.
 
 ### Lobby luxury pass
 1. Press Play. The lobby is a frosted night meadow: tall lavender-white grass, curving pale walkways, no paved floor and no lamp posts. No arrows on the walk from the spawn point to the fountain.

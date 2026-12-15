@@ -17,11 +17,15 @@ local LOOK = {
 	-- Cover.Sky, one dusty texture on all six faces (free Creator Store "Sandstorm Skybox", model 3427391600):
 	-- Atmosphere haze takes its colour from the skybox, so the blue cartoon sky turned the dust teal, and a bare
 	-- sky left a light-blue band where the far ground fades into the horizon.
-	-- (Art direction pass, docs/design-review/desert-arena/; other worlds keep the old fog-only look for now.)
+	-- (Art direction pass, docs/design-review/desert-arena/ and snow-arena/; other worlds keep the old fog-only look
+	-- for now.) The blizzard keeps the world's cartoon sky: its blue tints the haze ice-blue, which suits snow.
+	-- Size: snowflake size (default 0.6).
 	Sandstorm = { Fog = Color3.fromRGB(225, 185, 120), Particle = Color3.fromRGB(230, 195, 130), Rate = 120, Speed = 60,
 		Atm = { Density = 0.62, Offset = 0.6, Haze = 2.6, Glare = 0, Color = Color3.fromRGB(226, 172, 112), Decay = Color3.fromRGB(190, 124, 74) },
 		Cover = { Cover = 0.95, Density = 0.9, Color = Color3.fromRGB(226, 176, 116), Sky = "rbxassetid://2938205444" } },
-	Blizzard  = { Fog = Color3.fromRGB(225, 235, 245), Particle = Color3.fromRGB(255, 255, 255), Rate = 160, Speed = 40 },
+	Blizzard  = { Fog = Color3.fromRGB(225, 235, 245), Particle = Color3.fromRGB(255, 255, 255), Rate = 420, Speed = 46, Size = 0.9,
+		Atm = { Density = 0.58, Offset = 0.45, Haze = 2.4, Glare = 0, Color = Color3.fromRGB(222, 232, 248), Decay = Color3.fromRGB(176, 196, 232) },
+		Cover = { Cover = 0.88, Density = 0.75, Color = Color3.fromRGB(228, 236, 248) } },
 	PoisonFog = { Fog = Color3.fromRGB(120, 160, 80),  Particle = Color3.fromRGB(150, 200, 90),  Rate = 40,  Speed = 6 },
 }
 
@@ -85,7 +89,7 @@ function WeatherController:Start()
 		TweenService:Create(deck, TweenInfo.new(2), { Cover = look.Cover.Cover }):Play()
 		-- the sky goes once the dust is thick enough to hide the swap
 		task.delay(1.6, function()
-			if gen ~= myGen then return end
+			if gen ~= myGen or not look.Cover.Sky then return end -- a look without a storm sky keeps the world's
 			local sky = Lighting:FindFirstChildOfClass("Sky")
 			if sky and sky ~= shownStormSky then
 				hiddenSky = sky
@@ -133,6 +137,7 @@ function WeatherController:Start()
 			if look.Cover then coverSky(look, gen) end
 			emitter.Color = ColorSequence.new(look.Particle)
 			emitter.Rate = look.Rate
+			emitter.Size = NumberSequence.new(look.Size or 0.6)
 			emitter.Speed = NumberRange.new(look.Speed * 0.7, look.Speed)
 			emitter.Enabled = true
 		else
