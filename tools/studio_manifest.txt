@@ -5,8 +5,8 @@ ReplicatedStorage/Shared/Data/Badges.lua 1469 2100279419
 ReplicatedStorage/Shared/Data/Ceremony.lua 1423 422096491
 ReplicatedStorage/Shared/Data/DailyRewards.lua 2340 4231983773
 ReplicatedStorage/Shared/Data/Dice.lua 3895 2864019904
-ReplicatedStorage/Shared/Data/Enemies.lua 23934 77792473
-ReplicatedStorage/Shared/Data/Fx.lua 22036 3951457890
+ReplicatedStorage/Shared/Data/Enemies.lua 23968 2810647095
+ReplicatedStorage/Shared/Data/Fx.lua 22047 2319743519
 ReplicatedStorage/Shared/Data/GameConfig.lua 17483 195411316
 ReplicatedStorage/Shared/Data/Haptics.lua 3441 1078853805
 ReplicatedStorage/Shared/Data/Icons.lua 3865 2596292611
@@ -175,7 +175,7 @@ ServerStorage/MapTools/VoxelMonsters/Wasp.lua 3330 2574972276
 ServerStorage/MapTools/VoxelMonsters/Wolf.lua 3111 4156472888
 ServerStorage/MapTools/VoxelMonsters/Wraith.lua 3095 540918869
 ServerStorage/MapTools/VoxelMonsters/Zombie.lua 2867 465471263
-ServerStorage/MapTools/VoxelMonsters/_Variants.lua 19593 2604777509
+ServerStorage/MapTools/VoxelMonsters/_Variants.lua 19954 2304976666
 ServerStorage/MapTools/WorldMapCapture.lua 3464 2456321950
 StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
 StarterPlayer/StarterPlayerScripts/Controllers/AudioController.lua 36466 2618709752

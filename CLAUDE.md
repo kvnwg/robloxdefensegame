@@ -573,16 +573,30 @@ StarterGui                      — UI
     - The wave banner has no box: a GET READY / BOSS WAVE ribbon and a huge gold WAVE N at `Fx.WaveBanner.Y` 0.45, below the roll slot.
     - Review: `docs/design-review/ui-theme/NOTE.md`.
 - **Casino roll sounds** (user request 2026-12-14; the reference recording has no audio, so they were picked from the free library by measuring length, loudness envelope and brightness): `Data.Audio` `ReelStop` (slot-machine ding as each result pops in), `LuckLand` (jackpot ping on a Luck multiplier, higher for bigger ones), `LuckBells` (from x5), `LuckJackpot` (from x10); tuning in `RollPresentation.Badges` (LuckPitchPerDouble, BellsAt, JackpotAt). `ReelTick` (the prize-wheel tick per reel card) is unused since the reel went.
-- **Monster kit** (user request 2026-12-14, plan and review `docs/design-review/monsters/`): the Grasslands monsters are real creature models from one Creator Store family ("cube3D"), animated with Roblox's R15 animation packs.
-  - **Source:** cube3D monsters are ProceduralModels that fail to regenerate in the place ("OOF!" placeholder). Loaded unparented with `game:GetObjects("rbxassetid://id")` in Edit they keep their saved geometry. Never parent the ProceduralModel, and never run its generator code.
+- **Monster kit** (user request 2026-12-14, plan and review `docs/design-review/monsters/`): the rig every monster model uses.
   - **Prep:** `require(ServerStorage.MapTools.MonsterKitPrep:Clone())(source, opts)` bakes one into `ServerStorage.MonsterKit.<Name>`: invisible bones at the body-part group pivots, R15-named Motor6Ds under a HumanoidRootPart, AnimationController + Animator when opts.Clips, scaled to `Height`, feet at y = 0, facing −Z. Kit attributes: Rig, RigKind (Walk/Hop/Fly), Clips, Height, Stride, WalkRef (1.25 × height), RunRef (3 × height; Roblox's run is made for 16 studs/s), Puff, Glow, Anim_Walk/Run/Idle/Attack/Attack2, SourceAsset. The kits live only in the place file. Bake a new kit afterwards (see "Performance pass" below).
-  - **Use:** `Enemies.<e>.Kit` names the kit (Grasslands: ThistleWalker "Goblin Raider" = Goblin, DashHare = Hare, GnatSwarm "Bat Swarm" = Bat, SpitterToad = Toad, ShieldBeetle = Beetle, BoulderBrute = Troll, bosses HollowStump = RootMonster, ThornbackTitan = OrcWarlord, VerdantColossus = Treant). `EnemyModels.buildKit` clones and scales it to `Size`, adds Root/Body, boss FX and the health bar; without a kit (or if it fails) the built archetype is used. Only parts at least 0.2 × the monster's height cast shadows (bosses keep all).
-  - **Animation:** `EnemyAnimController` plays the clips on the nearest 36 kit monsters within 150 studs: Walk/Run/Idle by speed (clip speed = speed / WalkRef or RunRef), Attack/Attack2 on the `HitAt` attribute. Hop/Fly kits (Toad, Bat) use the procedural joint animation. Kit monsters get no server ground bob (`EnemyService`).
-  - **Packs used:** Ninja (Goblin), Werewolf (Hare), Knight (Beetle, Orc), Default (Troll), Zombie (Root Monster), Robot (Treant); attacks toolslash 522635514 and toollunge 522638767.
-- **Voxel monsters for worlds 2–8** (user request 2026-12-15, review `docs/design-review/voxel-monsters/`; checked in Studio, `studio/NOTE.md`):
-  - **Source:** 55 monsters from the user's three concept sheets (`docs/reference/voxel-monsters/`), drawn in code in `tools/voxel/monsters/*.py`, plus 38 colour variants in the worlds' palettes (`tools/voxel/variants.py`). `python tools/voxel/build.py` writes one data module per monster into `ServerStorage.MapTools.VoxelMonsters` (and `_Variants`); never edit those by hand.
-  - **Kits:** `require(ServerStorage.MapTools.VoxelMonsterBuilder:Clone()).KitAll()` builds every monster and variant and rigs it with MonsterKitPrep into `ServerStorage.MonsterKit.Vox<Name>`. The "Vox" prefix keeps the Grasslands kits (Goblin, Bat and Treant share names). Run it again after any data change, then bake the kits (`MonsterKitBake.BakeAll()`, see "Performance pass" below); the kits live only in the place file.
-  - **Enemies:** every world 2–8 enemy has `Kit = "Vox<Name>"` and a matching `Color` in `Data.Enemies` (written by `tools/voxel/worlds.py`). Some got display names that match their monster, e.g. Burrowing Wyrm → Emperor Scorpion, Fen Hydra → Mire Queen, Hollow Horseman → Dread Knight; their `Fx.BossCard.Titles` were updated. Grasslands keeps its cube3D monsters.
+  - **Use:** `Enemies.<e>.Kit` names the kit. `EnemyModels.buildKit` clones and scales it to `Size`, adds Root/Body, boss FX and the health bar. Only parts at least 0.2 × the monster's height cast shadows (bosses keep all). Without a kit (or if it fails) the old built archetype is used; all 72 enemies have a kit, so it doesn't run.
+  - **Animation:** voxel kits use the procedural joint animation (see Voxel monsters). `EnemyAnimController` can still play R15 clips on kits with `Clips` (Walk/Run/Idle by speed, Attack/Attack2 on the `HitAt` attribute; the nearest 36 within 150 studs), but no kit uses clips any more. Kit monsters get no server ground bob (`EnemyService`).
+  - **Retired:** Grasslands first used real Creator Store creatures ("cube3D" ProceduralModels: load them with `game:GetObjects("rbxassetid://id")` unparented in Edit; never parent one or run its generator code) with Roblox's R15 animation packs. The user wanted only the voxel monsters (2026-12-15), so those 9 kits were taken out of `MonsterKit`; unbaked copies stay in `ServerStorage.MonsterKitBackup` until it is deleted.
+- **Voxel monsters for every world** (user request 2026-12-15, review `docs/design-review/voxel-monsters/`; checked in Studio, `studio/NOTE.md`; Grasslands since the same day, `grasslands/NOTE.md`):
+  - **Source:** 55 monsters from the user's three concept sheets (`docs/reference/voxel-monsters/`), drawn in code in `tools/voxel/monsters/*.py`, plus 39 colour variants in the worlds' palettes (`tools/voxel/variants.py`). `python tools/voxel/build.py` writes one data module per monster into `ServerStorage.MapTools.VoxelMonsters` (and `_Variants`); never edit those by hand.
+  - **Kits:** `require(ServerStorage.MapTools.VoxelMonsterBuilder:Clone()).KitAll()` builds every monster and variant and rigs it with MonsterKitPrep into `ServerStorage.MonsterKit.Vox<Name>`. The "Vox" prefix kept them apart from the old Grasslands kits. Run it again after any data change, then bake the kits (`MonsterKitBake.BakeAll()`, see "Performance pass" below); the kits live only in the place file.
+  - **Enemies:** every world 2–8 enemy has `Kit = "Vox<Name>"` and a matching `Color` in `Data.Enemies` (written by `tools/voxel/worlds.py`). Some got display names that match their monster, e.g. Burrowing Wyrm → Emperor Scorpion, Fen Hydra → Mire Queen, Hollow Horseman → Dread Knight; their `Fx.BossCard.Titles` were updated.
+  - **Grasslands** (user request 2026-12-15, "only new voxel ones"): base monsters no other world uses as drawn, so world 1 looks like its own place:
+
+    | Enemy | Monster |
+    |---|---|
+    | Goblin Raider (basic) | goblin |
+    | Wild Boar (fast, was Dash Hare) | boar |
+    | Bat Swarm (flying swarm) | bat |
+    | Spitter Slime (ranged, was Spitter Toad) | slime_pink (the green one vanished in the grass) |
+    | Shield Beetle (shielded) | rhino_beetle |
+    | Grizzly Brute (tank, was Boulder Brute) | cave_bear |
+    | Elder Treant (boss wave 10, was Hollow Stump) | treant |
+    | Orc Warlord (boss wave 60, was Thornback Titan) | `OrcWarlord`: the orc at boss height with a red glow |
+    | Verdant Colossus (boss wave 100) | golem |
+
+    Data ids are unchanged.
   - **Animation:** procedural (`EnemyAnimController`), from the per-joint `Anim` and `Chop` in `tools/voxel/kits.py`: legs swing or skitter, wings flap, tentacles sway, slimes hop, serpents slither, ghosts and elementals hover 0.2–0.65 studs × Size above the ground (`FLOAT_LIFT`). On a hit every joint with a Chop swings and the body lunges; upright weapons (axes, staves, clubs) have a negative Chop so they come down in front, long or hopping bodies tip less (`LungePitch` in `kits.py`), so heads and claws stay above the ground, and arms held out to the sides (the scarecrow's) swing forward about Y (joint option `ChopAxis`); tentacles lying on the ground skip the wind-up (`ChopWind` 0).
   - **Death ragdoll** (all kit monsters): `EnemyService` parks a killed enemy in `workspace.DyingEnemies` for `Fx.Ragdoll.ServerLinger` with `DeathFrom`; client `EnemyRagdollController` breaks a local copy apart at its joints, throws it away from the shot and fades it (`Fx.Ragdoll`: within `Radius`, at most `MaxActive` and `MaxParts`). Each ragdoll has at most `MaxChunks` (6) loose pieces (smaller limbs stay on the piece above them), in the `Ragdoll` collision group, which doesn't collide with itself (registered by `EnemyService:Init`).
   - **Fixes from the Studio check:**
@@ -1293,24 +1307,25 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 6. DEBUG > **Luck x1M**: a 1 in 1M+ pull after a chain clears the badges before the cutscene zooms in.
 7. Test > Device > iPhone: the slot, three badges and the item fit under the wave card.
 
-### Monsters (2026-12-14)
-1. Press Play, PLAY SOLO, START WAVE 1. Green goblins with spiky hair and daggers run in, leaning forward and pumping their arms; their feet keep pace with the ground.
+### Grasslands monsters (voxel since 2026-12-15)
+1. Press Play, PLAY SOLO, START WAVE 1. Green voxel goblins with daggers walk in; their legs swing and their arms pump.
 2. Spawn the rest from the command bar on the client, one line at a time: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "DashHare 5 Spawn1")`. Do the same with `GnatSwarm`, `SpitterToad`, `ShieldBeetle`, `BoulderBrute`, `HollowStump`, `ThornbackTitan` and `VerdantColossus`.
-   - Purple hares run hunched like beasts.
-   - Bats flap and bob in the air.
-   - Toads hop.
-   - Beetle warriors march with spear and shield.
-   - Trolls run heavily, carrying a club.
-3. Stand still near them: they stop and swing (slash or lunge) when they hit you.
-4. The bosses are giants of the same family:
-   - Root Monster: a shambling root creature with an amber glow.
-   - Thornback Titan: a spiked orc warlord.
-   - Verdant Colossus: a 33-stud treant with stiff giant steps.
-5. Within 150 studs of the camera the nearest 36 monsters play the full clips and the rest use the simpler joint animation; past 150 studs they glide in a rest pose (too far to see the difference).
-6. Test > Device > iPhone: every monster type is easy to tell apart by its silhouette.
+   - Brown wild boars charge in.
+   - Purple bats flap in the air.
+   - Pink slimes hop.
+   - Blue-shelled beetles skitter.
+   - A big brown bear lumbers in.
+3. Stand still near them: on each hit the arm swings and the body lunges.
+4. The bosses, each with its name on the boss bar and boss card:
+   - Elder Treant: a leafy tree creature with glowing eyes.
+   - Orc Warlord: a 22-stud orc with an axe and a red glow.
+   - Verdant Colossus: a 33-stud mossy stone golem with glowing cyan runes.
+5. Kill them (DEBUG > Kill all): each falls apart into tumbling pieces that fade.
+6. No goblin with spiky hair, hare, toad, troll or root monster appears anywhere: `ServerStorage.MonsterKit` holds only `Vox…` kits.
+7. Test > Device > iPhone: every monster type is easy to tell apart by its silhouette and colour on the grass.
 
 ### Voxel monsters, worlds 2–8 (2026-12-15)
-1. In Edit, run in the command bar: `print(#require(game.ServerStorage.MapTools.VoxelMonsterBuilder:Clone()).KitAll())`. It prints 93, and `ServerStorage.MonsterKit` holds the `Vox…` kits next to the untouched Grasslands kits. Then bake them: `print(require(game.ServerStorage.MapTools.MonsterKitBake:Clone()).BakeAll())`. Do both again after any change to the VoxelMonsters data.
+1. In Edit, run in the command bar: `print(#require(game.ServerStorage.MapTools.VoxelMonsterBuilder:Clone()).KitAll())`. It prints 94, and `ServerStorage.MonsterKit` holds only `Vox…` kits. Then bake them: `print(require(game.ServerStorage.MapTools.MonsterKitBake:Clone()).BakeAll())`. Do both again after any change to the VoxelMonsters data.
 2. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 2 (Desert), START WAVE 1: clay-red voxel scorpions skitter in.
 3. Spawn the rest of the world from the client command bar, one id at a time: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "SandJackal 5 Spawn1")`, then ScarabCloud, CactusSpitter, SandstoneGuard, TombBehemoth, BurrowingWyrm, PharaohSentinel, SunscorchedSphinx.
    - Tawny jackals run on long legs; teal-and-gold scarab wasps fly.
@@ -1415,7 +1430,7 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 7. Test > Device > iPhone: place two lanterns next to each other; their "LANTERN +N% TURRETS" lines never run into each other (the rarer one stays).
 
 ### Performance pass (2026-12-15)
-1. In Edit, command bar: `local n = 0 for _, k in ipairs(game.ServerStorage.MonsterKit:GetChildren()) do for _, d in ipairs(k:GetDescendants()) do if d:IsA("BasePart") then n += 1 end end end print(n)` prints about 1,020 (it was 9,659; `ServerStorage.MonsterKitBackup` holds the old kits).
+1. In Edit, command bar: `local n = 0 for _, k in ipairs(game.ServerStorage.MonsterKit:GetChildren()) do for _, d in ipairs(k:GetDescendants()) do if d:IsA("BasePart") then n += 1 end end end print(n)` prints about 860 (it was 9,659 before the bake, with the old Grasslands kits; `ServerStorage.MonsterKitBackup` holds the old kits).
 2. Press Play, PLAY SOLO, START WAVE 1. Spawn a crowd from the client command bar: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "ThistleWalker 45 Spawn1")`, the same for Spawn2–4, plus a few `BoulderBrute`, `SandstoneGuard`, `PharaohSentinel`. Every monster looks as before (no missing or loose limbs, glowing eyes and runes still glow) and walks, runs and swings as before.
 3. Place three turrets and let them kill: each monster breaks into a few pieces (body and head, arms, legs) that tumble apart and fade, and the pieces don't jitter into each other.
 4. Walk away from the crowd (150+ studs): the far monsters keep walking smoothly toward you.

@@ -69,6 +69,10 @@ def V(name, base, colors=None, kit=None, neon=(), unneon=(), note=""):
                           unneon=[c.lower() for c in unneon], note=note)
 
 
+# ---- 1 Grasslands: grass #6FAE48, meadow flowers, farm wood. The roster uses the base monsters as drawn; only the
+# orc needs a boss kit (it is a regular tank elsewhere)
+V("OrcWarlord", "orc", kit=dict(BOSS, Glow="#ff5a3a"), note="orc warlord: the base orc at boss height with a red glow")
+
 # ---- 2 Desert: sand #E7C58A, sandstone #D29A5C, clay #B5663B, cloth #C6453A / #2E8B8B, cactus #5E8F4E
 SCORP = ["#a8692f", "#d9a35e", "#7f4c22", "#ecc98a"]
 V("ScorpionDune", "scorpion", M(family("#a8692f", "#8a3a24", SCORP), {"#cf3a33": "#2a1e2c"}),

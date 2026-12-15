@@ -1,4 +1,4 @@
-"""Which voxel monster plays each enemy of worlds 2-8 (Data.Enemies), in that world's colours.
+"""Which voxel monster plays each enemy of worlds 1-8 (Data.Enemies), in that world's colours.
 
 Each world lists its 9 enemies in the data's order: basic, fast, swarm (flying), ranged, shielded, tank, then the
 bosses of wave 10 (Size 3), wave 60 (Size 4) and wave 100 (Size 6). `kit` is a monster key (tools/voxel/monsters)
@@ -8,6 +8,17 @@ The kit in Studio is ServerStorage.MonsterKit.Vox<Name>; Data.Enemies.<Id>.Kit =
 """
 
 WORLDS = [
+    dict(world="Grasslands", ground="#6fae48", light=(1.03, 1.0, 0.95), enemies=[
+        ("ThistleWalker", "goblin", 1.0, None),
+        ("DashHare", "boar", 0.8, "Wild Boar"),
+        ("GnatSwarm", "bat", 0.5, None),
+        ("SpitterToad", "slime_pink", 1.0, "Spitter Slime"),  # the green slime vanished in the grass
+        ("ShieldBeetle", "rhino_beetle", 1.1, None),
+        ("BoulderBrute", "cave_bear", 1.6, "Grizzly Brute"),
+        ("HollowStump", "treant", 3, "Elder Treant"),
+        ("ThornbackTitan", "OrcWarlord", 4, "Orc Warlord"),
+        ("VerdantColossus", "golem", 6, None),
+    ]),
     dict(world="Desert", ground="#e7c58a", light=(1.04, 0.98, 0.9), enemies=[
         ("DuneScuttler", "ScorpionDune", 1.0, None),
         ("SandJackal", "WolfJackal", 0.8, None),
