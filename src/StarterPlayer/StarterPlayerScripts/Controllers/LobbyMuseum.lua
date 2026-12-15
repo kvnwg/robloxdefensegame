@@ -81,8 +81,21 @@ local function mount(folder, item, slot)
 	local box
 	box, size = model:GetBoundingBox()
 	local offset = model:GetPivot():ToObjectSpace(box) -- bounding box centre seen from the pivot
+	-- one anchored root carries the rest on welds, so turning it each frame moves one part, not every part
+	local root = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	if not root then return nil end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d ~= root then
+			d.Anchored = false
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = root, d
+			w.Parent = d
+		end
+	end
+	local rootOff = model:GetPivot():ToObjectSpace(root.CFrame)
 	model.Parent = folder
-	return { Model = model, Base = slot.CFrame * CFrame.new(0, size.Y / 2 + 0.05, 0), Offset = offset:Inverse() }
+	return { Model = model, Root = root, RootOff = rootOff,
+		Base = slot.CFrame * CFrame.new(0, size.Y / 2 + 0.05, 0), Offset = offset:Inverse() }
 end
 
 local function exhibitLabel(plaque, item, center)
@@ -238,6 +251,8 @@ function LobbyMuseum.Setup(ctx)
 	-- the exhibits turn slowly (only while someone is near enough to see them)
 	local t0 = os.clock()
 	local here = origin.Position
+	local roots, cframes = {}, {}
+	for i, s in ipairs(shows) do roots[i] = s.Root end
 	local conn
 	conn = RunService.RenderStepped:Connect(function()
 		if not ctx.Alive() or not museum.Parent then conn:Disconnect() return end
@@ -249,9 +264,12 @@ function LobbyMuseum.Setup(ctx)
 			r.Part.Color = c
 			if r.Light then r.Light.Color = c end
 		end
-		for _, s in ipairs(shows) do
-			s.Model:PivotTo(s.Base * CFrame.new(0, math.sin(t * 1.2 + s.Phase) * (M.Bob or 0.25), 0)
-				* CFrame.Angles(0, t * M.SpinSpeed + s.Phase, 0) * s.Offset)
+		for i, s in ipairs(shows) do
+			cframes[i] = s.Base * CFrame.new(0, math.sin(t * 1.2 + s.Phase) * (M.Bob or 0.25), 0)
+				* CFrame.Angles(0, t * M.SpinSpeed + s.Phase, 0) * s.Offset * s.RootOff
+		end
+		if #roots > 0 then
+			workspace:BulkMoveTo(roots, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	end)
 

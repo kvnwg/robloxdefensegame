@@ -158,7 +158,11 @@ return {
 		-- personal space (user request 2026-12-14 "monsters shouldn't clump together"): every enemy keeps
 		-- Radius x RadiusMult + Padding studs around it; overlapping enemies are pushed apart (bigger ones move less)
 		-- at up to MaxPushSpeed studs/s. Flyers only push flyers. Cell = spatial grid size (studs).
-		Separation = { Enabled = true, RadiusMult = 1.1, Padding = 0.8, Strength = 0.7, MaxPushSpeed = 16, Cell = 8 } },
+		-- Rate: passes a second (the server moves monsters every frame; pushes at 30/s look the same and cost half)
+		Separation = { Enabled = true, RadiusMult = 1.1, Padding = 0.8, Strength = 0.7, MaxPushSpeed = 16, Cell = 8, Rate = 30 },
+		-- Monsters farther than Distance studs (flat) from every player have their model moved every Every-th frame
+		-- (they still walk every frame): moving a monster costs per part, and far ones are small on screen
+		FarMove = { Distance = 150, Every = 2 } },
 
 	Placement = {
 		-- How many turrets / structures a player may have placed at once (user decision 2026-12-13):

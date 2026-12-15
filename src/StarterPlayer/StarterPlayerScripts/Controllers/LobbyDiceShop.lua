@@ -39,13 +39,20 @@ local function startSpinners(ctx)
 				Phase = math.random() * 6.28, Speed = CFG.SpinSpeed * (m.Name == "RoofDie" and 0.4 or 1) * (0.85 + math.random() * 0.3),
 				Rainbow = m:GetAttribute("Rainbow") == true,
 			}
+			-- weld the die to its core here on the client: each frame moves the core, the welds carry the rest
 			for _, p in ipairs(m:GetDescendants()) do
 				if p:IsA("BasePart") then
-					table.insert(s.Parts, p)
-					table.insert(s.Offsets, core.CFrame:ToObjectSpace(p.CFrame))
+					if p ~= core then
+						p.Anchored = false
+						local w = Instance.new("WeldConstraint")
+						w.Part0, w.Part1 = core, p
+						w.Parent = p
+					end
 					if p.Name == "Edge" then table.insert(s.Edges, p) end
 				end
 			end
+			core.Anchored = true
+			s.Parts[1], s.Offsets[1] = core, CFrame.identity
 			table.insert(spinners, s)
 		end
 	end

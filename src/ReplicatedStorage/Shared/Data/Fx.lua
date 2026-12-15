@@ -64,6 +64,7 @@ Fx.Ragdoll = {
 	Radius = 120,           -- only enemies this close to the camera ragdoll
 	MaxActive = 10,         -- ragdolls at once (the oldest is cleared early)
 	MaxParts = 400,         -- visible parts across all ragdolls at once
+	MaxChunks = 6,          -- loose pieces per ragdoll (smaller limbs stay on the piece above them); each costs physics
 	Life = 2.2,             -- seconds before it fades out
 	FadeTime = 0.45,
 	EvictFade = 0.15,       -- a ragdoll cleared early (over MaxActive / MaxParts) fades this fast instead of vanishing

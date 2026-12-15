@@ -1,7 +1,10 @@
 -- EnemyAnimController: cheap client-side walk animation for enemies.
 -- EnemyModels builds every enemy as an anchored, invisible Root (moved by the server) with Motor6D joints
--- tagged with attributes (Anim, Amp, Ph, Dir, Freq). Here those joints are animated by changing their C0
--- locally (the server never touches C0 after creation, so nothing fights replication):
+-- tagged with attributes (Anim, Amp, Ph, Dir, Freq). Here those joints are animated by setting Motor6D.Transform
+-- locally (the property animation clips drive; never replicated). Writing Transform costs about 0.4 µs against 13 µs
+-- for C0 (measured 2026-12-15: a C0 change re-solves the joint like an edit, and a 300 horde of procedural rigs spent
+-- ~23 ms a frame on C0 writes). An Animator only drives Transform on joints of tracks it is playing, so a kit monster
+-- that isn't playing clips keeps the values written here:
 --   Body    per-rig pose: Walk (bob + waddle, heavier for bosses), Hop (arcs + squash & stretch),
 --           Fly / Float (hover + sway), Slither (small wave)
 --   Swing   legs / arms about X        Skitter  bug legs about Y      Nod   heads
@@ -27,10 +30,13 @@ local HitStop = require(script.Parent.HitStopController)
 local timeScale = 1
 
 local RADIUS = 150
-local MAX_CLIPS = 60          -- R15 monsters playing clips at once (nearest first)
-local MAX_FULL = 48           -- procedural rigs animated every tick (nearest first); the next MAX_FULL every
-                              -- 2nd tick, the rest (and any past NEAR) every 2nd or 3rd tick: a 300 horde
-                              -- around the camera costs about half the joint updates
+-- Budget (2026-12-15 perf pass): every animated joint makes the physics step re-place the parts it carries, so a
+-- 250 horde spent ~6 ms a frame there. Clips play on the MAX_CLIPS nearest kit monsters; procedural rigs (and kit
+-- monsters past MAX_CLIPS) update every tick for the nearest MAX_FULL, every 2nd tick for the next 2 x MAX_FULL
+-- (or past NEAR), every 4th for the rest.
+local MAX_CLIPS = 36          -- R15 monsters playing clips at once (nearest first)
+local MAX_FULL = 32           -- procedural rigs animated every tick (nearest first)
+local MAX_SQUASH = 16         -- hop rigs that squash and stretch (resizing the Body rebuilds its geometry)
 local RUN_AT = 1.35           -- switch walk -> run clip above this many times WalkRef
 local LUNGE_TIME = 0.4        -- seconds of the hit: wind-up, strike (peaks at 0.16 s), recovery
 local LUNGE_PITCH = 0.32      -- radians forward at the peak
@@ -67,7 +73,7 @@ local function setup(model)
 		Stride = model:GetAttribute("Stride") or 5,
 		Phase = math.random(),
 		T0 = math.random() * 10,
-		Slot = slots % 6,
+		Slot = slots % 12, -- spreads reduced-rate rigs evenly over 2, 3 or 4 ticks
 		Last = root.Position,
 		Speed = 0,
 		Pending = 0,
@@ -128,11 +134,12 @@ local function reset(r)
 		stopClips(r)
 	end
 	for _, j in ipairs(r.Joints) do
-		j.M.C0 = j.C0
+		j.M.Transform = CFrame.identity
 	end
 	if r.Squash and r.BodyJoint then
 		r.Body.Size = r.BodySize
 		r.BodyJoint.M.C1 = r.BodyJoint.C1
+		r.Squashed = false
 	end
 	r.Active = false
 end
@@ -180,8 +187,14 @@ local function bodyPose(r, j, w, tt, move)
 		local f = r.Phase -- 0..1 per hop
 		local air = math.sin(f * math.pi)
 		if r.Squash then
-			local sy = 1 + (air - 0.3) * 0.3 * move + math.sin(tt * 3) * 0.04 * (1 - move)
-			squash(r, sy)
+			if r.SquashOK then
+				local sy = 1 + (air - 0.3) * 0.3 * move + math.sin(tt * 3) * 0.04 * (1 - move)
+				squash(r, sy)
+				r.Squashed = true
+			elseif r.Squashed then
+				squash(r, 1)
+				r.Squashed = false
+			end
 		end
 		local pitch = (f - 0.5) * 0.3 * move
 		return CFrame.new(0, air * j.Amp * s * move, 0) * CFrame.Angles(pitch, 0, 0)
@@ -289,13 +302,18 @@ local function animate(r, dt, t, pos)
 		if r.ClipOK then
 			if r.Mode ~= "clip" then
 				for _, j in ipairs(r.Joints) do
-					j.M.C0 = j.C0 -- clips drive Motor6D.Transform; the procedural offsets go back to rest
+					j.M.Transform = CFrame.identity -- clips drive the joints they animate; the others go back to rest
 				end
 				r.Mode = "clip"
 			end
 			return animR15(r)
 		elseif r.Mode == "clip" then
-			stopClips(r)
+			-- at once: a fading clip would keep driving Transform and hide the procedural pose for its fade
+			for _, tr in pairs(r.Tracks) do
+				if tr and tr.IsPlaying then tr:Stop(0) end
+			end
+			r.Cur = nil
+			r.Mode = nil
 		end
 	end
 	-- hit lunge (procedural): a quick forward dip each time the server stamps HitAt
@@ -364,7 +382,11 @@ local function animate(r, dt, t, pos)
 			x = (x or CFrame.identity) * turn
 		end
 		if x then
-			j.M.C0 = j.C0 * x
+			j.M.Transform = x
+			j.Moved = true
+		elseif j.Moved then
+			j.M.Transform = CFrame.identity
+			j.Moved = false
 		end
 	end
 end
@@ -428,7 +450,8 @@ function EnemyAnimController:Start()
 		end
 		for i, c in ipairs(procs) do
 			local r = c[1]
-			local div = i > MAX_FULL * 2 and 3 or ((i > MAX_FULL or c[2] > NEAR) and 2 or 1)
+			r.SquashOK = i <= MAX_SQUASH and c[2] <= NEAR
+			local div = i > MAX_FULL * 3 and 4 or ((i > MAX_FULL or c[2] > NEAR) and 2 or 1)
 			if div > 1 and (tick + r.Slot) % div ~= 0 then
 				r.Pending += step -- reduced rate: farther away or past the nearest MAX_FULL
 			else
@@ -442,7 +465,8 @@ function EnemyAnimController:Start()
 		for i, c in ipairs(clips) do
 			local r = c[1]
 			r.ClipOK = i <= MAX_CLIPS
-			if not r.ClipOK and c[2] > NEAR and (tick + r.Slot) % 2 == 1 then
+			local div = r.ClipOK and 1 or (i > MAX_CLIPS + MAX_FULL * 2 and 4 or ((i > MAX_CLIPS + MAX_FULL or c[2] > NEAR) and 2 or 1))
+			if div > 1 and (tick + r.Slot) % div ~= 0 then
 				r.Pending += step
 			else
 				animate(r, step + r.Pending, t, c[3])

@@ -6,8 +6,8 @@ ReplicatedStorage/Shared/Data/Ceremony.lua 1423 422096491
 ReplicatedStorage/Shared/Data/DailyRewards.lua 2340 4231983773
 ReplicatedStorage/Shared/Data/Dice.lua 3895 2864019904
 ReplicatedStorage/Shared/Data/Enemies.lua 23934 77792473
-ReplicatedStorage/Shared/Data/Fx.lua 21918 1225871274
-ReplicatedStorage/Shared/Data/GameConfig.lua 17105 3204333161
+ReplicatedStorage/Shared/Data/Fx.lua 22036 3951457890
+ReplicatedStorage/Shared/Data/GameConfig.lua 17483 195411316
 ReplicatedStorage/Shared/Data/Haptics.lua 3441 1078853805
 ReplicatedStorage/Shared/Data/Icons.lua 3865 2596292611
 ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
@@ -46,7 +46,7 @@ ServerScriptService/Services/CoopService.lua 1202 3726876365
 ServerScriptService/Services/DataService.lua 8664 3387697844
 ServerScriptService/Services/DayNightService.lua 2964 1460005786
 ServerScriptService/Services/EnemyModels.lua 51557 3318102773
-ServerScriptService/Services/EnemyService.lua 24962 1788123003
+ServerScriptService/Services/EnemyService.lua 27861 1175272088
 ServerScriptService/Services/LeaderboardService.lua 7141 3468041514
 ServerScriptService/Services/LightingService.lua 8723 1038816145
 ServerScriptService/Services/LobbyService.lua 1086 3203429106
@@ -113,6 +113,7 @@ ServerStorage/MapTools/LobbyPremium/Nature.lua 9903 826235357
 ServerStorage/MapTools/LobbyPremium/Portals.lua 17333 3241411654
 ServerStorage/MapTools/LobbyPremium/Smooth.lua 3270 3406829657
 ServerStorage/MapTools/LobbyPremium/Vignettes.lua 16312 1397827929
+ServerStorage/MapTools/MonsterKitBake.lua 11017 4089029101
 ServerStorage/MapTools/MonsterKitPrep.lua 12816 2909916056
 ServerStorage/MapTools/SnowDecor.lua 25821 1367054538
 ServerStorage/MapTools/SwampDecor.lua 32379 914113024
@@ -192,9 +193,9 @@ StarterPlayer/StarterPlayerScripts/Controllers/DailyPanel.lua 21048 2689952709
 StarterPlayer/StarterPlayerScripts/Controllers/DamageNumbersController.lua 4343 3074506632
 StarterPlayer/StarterPlayerScripts/Controllers/DebugController.lua 1470 3701659566
 StarterPlayer/StarterPlayerScripts/Controllers/DicePanel.lua 3959 3105938625
-StarterPlayer/StarterPlayerScripts/Controllers/EnemyAnimController.lua 15831 3171585322
+StarterPlayer/StarterPlayerScripts/Controllers/EnemyAnimController.lua 17127 3302832601
 StarterPlayer/StarterPlayerScripts/Controllers/EnemyHealthBarController.lua 3106 757455689
-StarterPlayer/StarterPlayerScripts/Controllers/EnemyRagdollController.lua 9377 3749303528
+StarterPlayer/StarterPlayerScripts/Controllers/EnemyRagdollController.lua 10773 1953733619
 StarterPlayer/StarterPlayerScripts/Controllers/FootstepController.lua 5176 1803201939
 StarterPlayer/StarterPlayerScripts/Controllers/FxController.lua 19543 1479655675
 StarterPlayer/StarterPlayerScripts/Controllers/GameOverController.lua 6407 137629680
@@ -206,10 +207,10 @@ StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 24474 292
 StarterPlayer/StarterPlayerScripts/Controllers/LeaderboardController.lua 5383 2333453253
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyCard.lua 7238 2320966768
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyController.lua 2693 1217031838
-StarterPlayer/StarterPlayerScripts/Controllers/LobbyDiceShop.lua 7801 448961039
-StarterPlayer/StarterPlayerScripts/Controllers/LobbyMuseum.lua 12688 4281977323
+StarterPlayer/StarterPlayerScripts/Controllers/LobbyDiceShop.lua 8040 3211714430
+StarterPlayer/StarterPlayerScripts/Controllers/LobbyMuseum.lua 13410 1405138687
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyPortals.lua 20357 3907443905
-StarterPlayer/StarterPlayerScripts/Controllers/LobbyTrain.lua 1517 804381334
+StarterPlayer/StarterPlayerScripts/Controllers/LobbyTrain.lua 2556 1285629000
 StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 9788 2961515634
 StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 12137 3794152410
 StarterPlayer/StarterPlayerScripts/Controllers/OddsController.lua 6253 1424531811
@@ -223,7 +224,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/ProfileController.lua 1244 877770
 StarterPlayer/StarterPlayerScripts/Controllers/ProgressController.lua 6755 706912055
 StarterPlayer/StarterPlayerScripts/Controllers/ProgressMenuController.lua 20490 3724579661
 StarterPlayer/StarterPlayerScripts/Controllers/QuestsPanel.lua 15353 3853096087
-StarterPlayer/StarterPlayerScripts/Controllers/RarityText.lua 16306 2382813801
+StarterPlayer/StarterPlayerScripts/Controllers/RarityText.lua 16782 3021827892
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 12768 1641459060
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthStatsPanel.lua 8939 1847790162
 StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 107418 588864113

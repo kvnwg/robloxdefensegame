@@ -62,11 +62,35 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
--- Height of the ground (terrain or plaza) at x, z.
-function EnemyService:GroundY(x: number, z: number): number
+-- Height of the ground (terrain or plaza) at x, z. The ground doesn't change during a run, so heights are cached on a
+-- GROUND_CELL grid and blended between the four corners (smooth on slopes): a horde of 300 cost ~50 ms of raycasts a
+-- second without it. PrecomputePaths (each run start, after the map is swapped in) clears the cache.
+local GROUND_CELL = 2
+local groundCache = {}
+local function rawGroundY(x, z)
 	rayParams.FilterDescendantsInstances = { workspace.Terrain, workspace.Map:FindFirstChild("Plaza") }
 	local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -1200, 0), rayParams)
 	return hit and hit.Position.Y or 0
+end
+local function groundCell(ix, iz)
+	local key = (ix + 32768) * 65536 + (iz + 32768)
+	local y = groundCache[key]
+	if y == nil then
+		y = rawGroundY(ix * GROUND_CELL, iz * GROUND_CELL)
+		groundCache[key] = y
+	end
+	return y
+end
+function EnemyService:GroundY(x: number, z: number): number
+	local fx, fz = x / GROUND_CELL, z / GROUND_CELL
+	local ix, iz = math.floor(fx), math.floor(fz)
+	local tx, tz = fx - ix, fz - iz
+	local a, b = groundCell(ix, iz), groundCell(ix + 1, iz)
+	local c, d = groundCell(ix, iz + 1), groundCell(ix + 1, iz + 1)
+	return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz
+end
+function EnemyService:ClearGroundCache()
+	table.clear(groundCache)
 end
 
 local function ground(x, z)
@@ -206,6 +230,7 @@ function EnemyService:InvalidatePaths()
 end
 
 function EnemyService:PrecomputePaths()
+	table.clear(groundCache) -- a new run (maybe a new map): heights are measured again
 	SpawnRifts.Clear() -- a new run (maybe a new map): fresh rifts in this world's gate colours
 	for _, sp in ipairs(self:GetSpawns()) do
 		getPath(sp, false)
@@ -499,7 +524,8 @@ local function separate(dt)
 		list[#list + 1] = s
 	end
 	if #list < 2 then return end
-	local strength = SEP.Strength or 0.7
+	-- Strength is the share of the overlap removed per 1/60 s; a pass covering dt removes as much as dt*60 of those
+	local strength = 1 - (1 - (SEP.Strength or 0.7)) ^ math.max(1, dt * 60)
 	local maxStep = (SEP.MaxPushSpeed or 16) * dt
 	for _, s in ipairs(list) do
 		local g, r = s.Ground, s.SepR
@@ -544,6 +570,11 @@ local function separate(dt)
 		end
 	end
 end
+
+local sepAcc = 0 -- separation runs at SEP.Rate (30/s) with the time since its last pass: same push, half the work
+local FAR = (GameConfig.Horde and GameConfig.Horde.FarMove) or { Distance = 150, Every = 2 }
+local frameNo = 0
+local playerSpots = {}
 
 local function step(dt)
 	local now = os.clock()
@@ -659,12 +690,38 @@ local function step(dt)
 		s.BobY = s.Data.Flying and math.sin(s.Bob * 0.4) * 0.8 or (s.Data.Kit and 0 or math.abs(math.sin(s.Bob)) * 0.4 * s.Data.Size)
 		s.Ground = g
 	end
-	separate(dt)
+	sepAcc += dt
+	if sepAcc >= 1 / (SEP.Rate or 30) then
+		separate(math.min(sepAcc, 0.1))
+		sepAcc = 0
+	end
+	-- far monsters' models move every FAR.Every frames, staggered (positions above still update every frame)
+	frameNo += 1
+	table.clear(playerSpots)
+	for _, pl in ipairs(game:GetService("Players"):GetPlayers()) do
+		local hrp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+		if hrp then table.insert(playerSpots, hrp.Position) end
+	end
+	local farD2, every = FAR.Distance * FAR.Distance, math.max(1, FAR.Every or 1)
 	for _, s in pairs(enemies) do
 		s.Position = s.Ground + Vector3.new(0, s.Height, 0)
-		local p = s.Position + Vector3.new(0, s.BobY or 0, 0)
-		table.insert(parts, s.Root)
-		table.insert(cframes, CFrame.lookAt(p, p + (s.Facing or Vector3.new(0, 0, -1))))
+		local move = true
+		if every > 1 and #playerSpots > 0 then
+			local far = true
+			for _, pp in ipairs(playerSpots) do
+				local dx, dz = s.Position.X - pp.X, s.Position.Z - pp.Z
+				if dx * dx + dz * dz < farD2 then far = false break end
+			end
+			if far then
+				s.MoveSlot = s.MoveSlot or math.random(0, 11)
+				move = (frameNo + s.MoveSlot) % every == 0
+			end
+		end
+		if move then
+			local p = s.Position + Vector3.new(0, s.BobY or 0, 0)
+			table.insert(parts, s.Root)
+			table.insert(cframes, CFrame.lookAt(p, p + (s.Facing or Vector3.new(0, 0, -1))))
+		end
 	end
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
@@ -672,6 +729,15 @@ local function step(dt)
 end
 
 function EnemyService:Init()
+	-- clients' death ragdolls (EnemyRagdollController) use this group: the pieces land on the ground and bump players,
+	-- but never collide with each other (pieces joined at a joint overlap; solving those contacts cost ~1 ms a ragdoll)
+	local PhysicsService = game:GetService("PhysicsService")
+	pcall(function()
+		if not PhysicsService:IsCollisionGroupRegistered("Ragdoll") then
+			PhysicsService:RegisterCollisionGroup("Ragdoll")
+		end
+		PhysicsService:CollisionGroupSetCollidable("Ragdoll", "Ragdoll", false)
+	end)
 	folder = workspace:FindFirstChild("Enemies") or Instance.new("Folder")
 	folder.Name = "Enemies"
 	folder.Parent = workspace

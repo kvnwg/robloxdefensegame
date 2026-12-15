@@ -13,6 +13,7 @@
 -- Limits and timings: Data.Fx.Ragdoll. With Settings > Performance (player attribute LowFx) it is skipped
 -- unless Fx.Ragdoll.LowFx is true.
 local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -123,13 +124,42 @@ local function ragdoll(model)
 	local count = 0
 	for _, d in ipairs(model:GetDescendants()) do
 		if visible(d) then
-			local o = ownerOf(d, isBone) or fallback
+			-- baked kits (MonsterKitBake) make a bone's biggest piece the bone itself
+			local o = isBone[d] and d or ownerOf(d, isBone) or fallback
 			pieces[o] = pieces[o] or {}
 			table.insert(pieces[o], d)
 			count += 1
 		end
 	end
 	if count == 0 then return end
+
+	-- at most MaxChunks pieces: the bones carrying the most get one each, the others ride on the nearest of those above
+	-- them (a goblin breaks into body, head and limbs instead of 18 bits; every piece costs physics on phones)
+	local parentOf = {}
+	for _, m in ipairs(motors) do parentOf[m.Part1] = m.Part0 end
+	local maxChunks = cfg("MaxChunks", 6)
+	local bones = {}
+	for bone, parts in pairs(pieces) do
+		local v = 0
+		for _, p in ipairs(parts) do v += volume(p) end
+		table.insert(bones, { Bone = bone, V = v })
+	end
+	if #bones > maxChunks then
+		table.sort(bones, function(a, b) return a.V > b.V end)
+		local keep = {}
+		for i = 1, maxChunks do keep[bones[i].Bone] = true end
+		for i = maxChunks + 1, #bones do
+			local b = bones[i].Bone
+			local up, guard = parentOf[b], 0
+			while up and not keep[up] and guard < 32 do
+				up = parentOf[up]
+				guard += 1
+			end
+			local into = (up and keep[up]) and up or bones[1].Bone
+			for _, p in ipairs(pieces[b]) do table.insert(pieces[into], p) end
+			pieces[b] = nil
+		end
+	end
 
 	-- budget: the oldest ragdolls fade out fast until this one fits (in a horde they would otherwise pop away)
 	local maxActive, maxParts = cfg("MaxActive", 10), cfg("MaxParts", 400)
@@ -141,6 +171,8 @@ local function ragdoll(model)
 	local rag = Instance.new("Model")
 	rag.Name = "Ragdoll"
 	local chunkOf = {}
+	-- pieces don't collide with each other (EnemyService registers the group on the server)
+	local group = PhysicsService:IsCollisionGroupRegistered("Ragdoll") and "Ragdoll" or nil
 	for bone, parts in pairs(pieces) do
 		table.sort(parts, function(a, b) return volume(a) > volume(b) end)
 		local main
@@ -154,6 +186,7 @@ local function ragdoll(model)
 			c.CanQuery = false
 			c.Massless = false
 			c.CFrame = p.CFrame
+			if group then c.CollisionGroup = group end
 			c.Parent = rag
 			if not main then
 				main = c
@@ -167,8 +200,6 @@ local function ragdoll(model)
 		chunkOf[bone] = main
 	end
 	-- joints: walk up from a motor's Part0 to the nearest bone that has a chunk
-	local parentOf = {}
-	for _, m in ipairs(motors) do parentOf[m.Part1] = m.Part0 end
 	local function chunkAbove(b)
 		local guard = 0
 		while b and guard < 32 do
@@ -182,7 +213,7 @@ local function ragdoll(model)
 		local a = chunkOf[m.Part1]
 		local b = chunkAbove(m.Part0)
 		if a and b and a ~= b then
-			local pos = m.Part1.Position
+			local pos = (m.Part0.CFrame * m.C0).Position -- the joint itself (a folded bone's centre isn't on it)
 			local a0 = Instance.new("Attachment")
 			a0.WorldPosition = pos
 			a0.Parent = a

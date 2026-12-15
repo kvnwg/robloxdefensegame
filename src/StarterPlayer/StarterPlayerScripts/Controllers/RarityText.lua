@@ -66,11 +66,25 @@ local function scaleAbove(obj)
 	return math.max(k, 0.01)
 end
 
+-- labels on a SurfaceGui / BillboardGui (the museum plaques) only animate within this many studs of the camera
+local WORLD_GUI_RANGE = 140
+
 local function onScreen(obj)
 	local o = obj
 	while o do
 		if o:IsA("GuiObject") and not o.Visible then return false end
-		if o:IsA("LayerCollector") then return o.Enabled end
+		if o:IsA("LayerCollector") then
+			if not o.Enabled then return false end
+			if o:IsA("SurfaceGui") or o:IsA("BillboardGui") then
+				local part = o.Adornee or o.Parent
+				local cam = workspace.CurrentCamera
+				if part and part:IsA("BasePart") and cam
+					and (part.Position - cam.CFrame.Position).Magnitude > WORLD_GUI_RANGE then
+					return false
+				end
+			end
+			return true
+		end
 		o = o.Parent
 	end
 	return false
