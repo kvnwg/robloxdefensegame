@@ -1,0 +1,235 @@
+-- EnemyRagdollController: when an enemy is killed, a local copy of it falls apart at its joints and tumbles,
+-- then fades out. Client only (no server physics, nothing replicates).
+--
+-- The server sets model attribute Dead = true just before it destroys a killed enemy (EnemyService.remove).
+-- That attribute arrives before the removal, so the copy is made from the enemy exactly as it looks right then
+-- (mid-walk pose included). Works for every enemy model:
+--   * each animated bone (a Motor6D's Part1) becomes one rigid chunk holding the visible parts welded to it,
+--   * chunks are joined with BallSocketConstraints at the joint positions,
+--   * the whole thing gets a push back (away from where it was facing), a pop up and a random tumble.
+-- Limits and timings: Data.Fx.Ragdoll. With Settings > Performance (player attribute LowFx) it is skipped
+-- unless Fx.Ragdoll.LowFx is true.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Fx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("Fx"))
+local CFG = Fx.Ragdoll or {}
+
+local EnemyRagdollController = {}
+
+local active = {}   -- list of { Model, Parts, Born }
+local partsInUse = 0
+local folder
+
+local function cfg(k, d)
+	local v = CFG[k]
+	if v == nil then return d end
+	return v
+end
+
+local function lowFx()
+	local p = Players.LocalPlayer
+	return p and p:GetAttribute("LowFx") == true and not cfg("LowFx", false)
+end
+
+local function clear(entry)
+	if entry.Gone then return end
+	entry.Gone = true
+	partsInUse -= entry.Parts
+	if entry.Model then entry.Model:Destroy() end
+end
+
+local function visible(p)
+	return p:IsA("BasePart") and p.Transparency < 1 and p.Name ~= "Root" and p.Name ~= "HumanoidRootPart"
+end
+
+-- the bone (or other part) a visible part is attached to
+local function ownerOf(p, isBone)
+	for _, c in ipairs(p:GetChildren()) do
+		if c:IsA("WeldConstraint") then
+			local o = c.Part0 == p and c.Part1 or c.Part0
+			if o and isBone[o] then return o end
+		elseif c:IsA("JointInstance") then
+			local o = c.Part0 == p and c.Part1 or c.Part0
+			if o and isBone[o] then return o end
+		end
+	end
+	return nil
+end
+
+local function strip(clone)
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") or d:IsA("Constraint") or d:IsA("LuaSourceContainer")
+			or d:IsA("BillboardGui") or d:IsA("Sound") or d:IsA("ParticleEmitter") or d:IsA("Light") then
+			d:Destroy()
+		end
+	end
+end
+
+local function ragdoll(model)
+	if not folder or lowFx() then return end
+	local root = model:FindFirstChild("Root") or model.PrimaryPart
+	local cam = workspace.CurrentCamera
+	if not root or not cam then return end
+	if (root.Position - cam.CFrame.Position).Magnitude > cfg("Radius", 120) then return end
+
+	-- bones: parts moved by Motor6Ds (plus the root they hang from)
+	local isBone, motors = {}, {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Motor6D") and d.Part0 and d.Part1 then
+			isBone[d.Part0] = true
+			isBone[d.Part1] = true
+			table.insert(motors, d)
+		end
+	end
+	local pieces = {}  -- bone -> list of visible parts
+	local fallback = root
+	local count = 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if visible(d) then
+			local o = ownerOf(d, isBone) or fallback
+			pieces[o] = pieces[o] or {}
+			table.insert(pieces[o], d)
+			count += 1
+		end
+	end
+	if count == 0 then return end
+
+	-- budget: clear the oldest ragdolls until this one fits
+	local maxActive, maxParts = cfg("MaxActive", 10), cfg("MaxParts", 400)
+	if count > maxParts then return end
+	while #active > 0 and (#active >= maxActive or partsInUse + count > maxParts) do
+		clear(table.remove(active, 1))
+	end
+
+	local rag = Instance.new("Model")
+	rag.Name = "Ragdoll"
+	local chunkOf = {}
+	for bone, parts in pairs(pieces) do
+		local main
+		for _, p in ipairs(parts) do
+			local c = p:Clone()
+			strip(c)
+			c.Anchored = false
+			c.CanCollide = false
+			c.CanTouch = false
+			c.CanQuery = false
+			c.Massless = false
+			c.CFrame = p.CFrame
+			c.Parent = rag
+			if not main then
+				main = c
+				main.CanCollide = true -- one solid part per chunk keeps it on the ground
+			else
+				local w = Instance.new("WeldConstraint")
+				w.Part0, w.Part1 = main, c
+				w.Parent = c
+			end
+		end
+		chunkOf[bone] = main
+	end
+	-- joints: walk up from a motor's Part0 to the nearest bone that has a chunk
+	local parentOf = {}
+	for _, m in ipairs(motors) do parentOf[m.Part1] = m.Part0 end
+	local function chunkAbove(b)
+		local guard = 0
+		while b and guard < 32 do
+			if chunkOf[b] then return chunkOf[b] end
+			b = parentOf[b]
+			guard += 1
+		end
+		return nil
+	end
+	for _, m in ipairs(motors) do
+		local a = chunkOf[m.Part1]
+		local b = chunkAbove(m.Part0)
+		if a and b and a ~= b then
+			local pos = m.Part1.Position
+			local a0 = Instance.new("Attachment")
+			a0.WorldPosition = pos
+			a0.Parent = a
+			local a1 = Instance.new("Attachment")
+			a1.WorldPosition = pos
+			a1.Parent = b
+			local bs = Instance.new("BallSocketConstraint")
+			bs.Attachment0, bs.Attachment1 = a0, a1
+			bs.LimitsEnabled = true
+			bs.UpperAngle = 70
+			bs.TwistLimitsEnabled = true
+			bs.TwistLowerAngle, bs.TwistUpperAngle = -40, 40
+			bs.Parent = a
+		end
+	end
+	rag.Parent = folder
+
+	-- push: back from its facing, up, and a tumble; big enemies move less
+	local size = math.max(1, root.Size.X / 2) -- same size measure PolishFxController uses
+	local boss = model:GetAttribute("IsBoss") == true
+	local look = root.CFrame.LookVector
+	local back = Vector3.new(-look.X, 0, -look.Z)
+	if back.Magnitude < 0.1 then back = Vector3.new(0, 0, 1) end
+	back = back.Unit
+	local damp = 1 / math.sqrt(size)
+	local vel = back * cfg("Knockback", 14) * damp + Vector3.new(0, cfg("Pop", 16) * damp, 0)
+	local spin = cfg("Spin", 6) * damp
+	for _, c in pairs(chunkOf) do
+		c.AssemblyLinearVelocity = vel + Vector3.new(math.random() - 0.5, math.random() * 0.5, math.random() - 0.5) * 6 * damp
+		c.AssemblyAngularVelocity = Vector3.new(math.random() * 2 - 1, math.random() * 2 - 1, math.random() * 2 - 1) * spin
+	end
+
+	local entry = { Model = rag, Parts = count, Born = os.clock() }
+	partsInUse += count
+	table.insert(active, entry)
+
+	local life = boss and cfg("BossLife", 3.5) or cfg("Life", 2.2)
+	task.delay(life, function()
+		if entry.Gone then return end
+		local fade = cfg("FadeTime", 0.45)
+		local info = TweenInfo.new(fade, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		for _, p in ipairs(rag:GetDescendants()) do
+			if p:IsA("BasePart") then
+				TweenService:Create(p, info, { Transparency = 1 }):Play()
+			end
+		end
+		task.delay(fade, function()
+			for i, e in ipairs(active) do
+				if e == entry then table.remove(active, i) break end
+			end
+			clear(entry)
+		end)
+	end)
+end
+
+local function watch(model)
+	if not model:IsA("Model") then return end
+	if model:GetAttribute("Dead") then
+		ragdoll(model)
+		return
+	end
+	local conn
+	conn = model:GetAttributeChangedSignal("Dead"):Connect(function()
+		if model:GetAttribute("Dead") then
+			conn:Disconnect()
+			local ok, err = pcall(ragdoll, model)
+			if not ok then warn("[EnemyRagdollController] " .. tostring(err)) end
+		end
+	end)
+	model.AncestryChanged:Connect(function(_, parent)
+		if not parent and conn.Connected then conn:Disconnect() end
+	end)
+end
+
+function EnemyRagdollController:Start()
+	folder = Instance.new("Folder")
+	folder.Name = "Ragdolls"
+	folder.Parent = workspace
+	task.spawn(function()
+		local enemies = workspace:WaitForChild("Enemies", 60)
+		if not enemies then return end
+		for _, m in ipairs(enemies:GetChildren()) do watch(m) end
+		enemies.ChildAdded:Connect(watch)
+	end)
+end
+
+return EnemyRagdollController

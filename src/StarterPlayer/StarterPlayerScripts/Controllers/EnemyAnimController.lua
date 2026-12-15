@@ -13,7 +13,7 @@
 -- Anim_Walk / Anim_Run / Anim_Idle on an Animator, the walk sped up or slowed to match how fast the monster
 -- moves (WalkRef / RunRef studs/s = speed 1 of the walk / run clip), and Anim_Attack / Anim_Attack2 each time the server stamps HitAt. Only the
 -- MAX_CLIPS nearest play clips; the others use the procedural joints like every other enemy.
--- Every enemy lunges forward on its body joint when it lands a hit (HitAt).
+-- Every enemy lunges forward on its body joint when it lands a hit (HitAt); arms (Shoulder joints) chop forward with it.
 local RunService = game:GetService("RunService")
 
 -- Hit-stop: animation time comes from HitStopController's visual clock (runs slow during a hit-stop).
@@ -25,6 +25,7 @@ local MAX_CLIPS = 60          -- R15 monsters playing clips at once (nearest fir
 local RUN_AT = 1.35           -- switch walk -> run clip above this many times WalkRef
 local LUNGE_TIME = 0.32       -- seconds of the hit lunge
 local LUNGE_PITCH = 0.32      -- radians forward at the peak
+local ATTACK_ARM = 1.9        -- radians the arms swing forward at the peak of a hit
 local animCache = {}          -- asset id -> Animation
 local NEAR = 70
 local TICK = 1 / 30
@@ -74,6 +75,7 @@ local function setup(model)
 				Ph = d:GetAttribute("Ph") or 0,
 				Dir = d:GetAttribute("Dir") or 1,
 				Freq = d:GetAttribute("Freq") or 6,
+				Arm = d.Name:find("Shoulder") ~= nil, -- arms chop forward on a hit (attack swing)
 			}
 			table.insert(r.Joints, j)
 			if j.Anim == "Body" then
@@ -280,6 +282,10 @@ local function animate(r, dt, t, pos)
 		local x
 		if a == "Swing" then
 			x = CFrame.Angles(math.sin(w + j.Ph) * j.Amp * move, 0, 0)
+			if j.Arm and lunge > 0 then
+				-- attack swing: both arms wind up and chop forward/down over the lunge (positive X = arm forward)
+				x = x * CFrame.Angles(ATTACK_ARM * lunge, 0, 0)
+			end
 		elseif a == "Skitter" then
 			x = CFrame.Angles(0, math.sin(w * 2 + j.Ph) * j.Amp * move, 0)
 		elseif a == "Nod" then

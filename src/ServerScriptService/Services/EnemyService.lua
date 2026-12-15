@@ -259,6 +259,10 @@ local function remove(state, killedByPlayer, source)
 	if not enemies[state.Model] then return end
 	enemies[state.Model] = nil
 	setCount(count - 1)
+	if killedByPlayer then
+		-- clients ragdoll a copy (EnemyRagdollController); the attribute replicates before the removal
+		state.Model:SetAttribute("Dead", true)
+	end
 	state.Model:Destroy()
 	if state == currentBoss then
 		currentBoss = nil

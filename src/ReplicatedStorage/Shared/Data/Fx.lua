@@ -59,6 +59,19 @@ Fx.Death = {
 	PopBalls = 5, PopTime = 0.35,          -- solid puffy balls that swell and fade
 	Radius = 150,
 }
+-- Death ragdoll (EnemyRagdollController, client only): a copy of the dead enemy falls apart at its joints.
+Fx.Ragdoll = {
+	Radius = 120,           -- only enemies this close to the camera ragdoll
+	MaxActive = 10,         -- ragdolls at once (the oldest is cleared early)
+	MaxParts = 400,         -- visible parts across all ragdolls at once
+	Life = 2.2,             -- seconds before it fades out
+	FadeTime = 0.45,
+	Knockback = 14,         -- studs/s pushed back (away from its facing), scaled down for big enemies
+	Pop = 16,               -- studs/s upward
+	Spin = 6,               -- rad/s random tumble
+	BossLife = 3.5,
+	LowFx = false,          -- ragdolls with Settings > Performance on (LowFx)
+}
 Fx.Coins = {
 	Min = 3, Max = 10,                     -- coins per burst (log-scaled by the Coin gain)
 	Pool = 40,
