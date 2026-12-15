@@ -20,8 +20,10 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXES = os.path.join(ROOT, "docs", "FIXES.md")
-MAX_LINES = 15     # open lines shown; the rest are counted
-MAX_CHARS = 400    # one open line is cut to this length (15 x 400 stays under the 10,000-character cap)
+MAX_CHARS = 400    # one open line is cut to this length
+FULL_BUDGET = 6000 # open lines are shown whole until the list reaches this many characters...
+STUB_CHARS = 90    # ...then each further line only by its start, so none is left out
+ALL_BUDGET = 9000  # past this, the rest are counted (hook context is capped at 10,000 characters)
 
 PROMPT_RULE = (
     "Fix list (docs/FIXES.md): if this message asks for any fix, change or addition, even a small one "
@@ -79,9 +81,17 @@ def open_block(lines):
     if not lines:
         return "Open lines in docs/FIXES.md: none."
     out = ["Open lines in docs/FIXES.md (%d):" % len(lines)]
-    out += ["- " + item for item in lines[:MAX_LINES]]
-    if len(lines) > MAX_LINES:
-        out.append("- ...and %d more in docs/FIXES.md" % (len(lines) - MAX_LINES))
+    used, shortened = len(out[0]), False
+    for n, item in enumerate(lines):
+        if used + len(item) > FULL_BUDGET and len(item) > STUB_CHARS:
+            item, shortened = item[: STUB_CHARS - 3].rstrip() + "...", True
+        if used + len(item) > ALL_BUDGET:
+            out.append("- ...and %d more: read docs/FIXES.md" % (len(lines) - n))
+            break
+        out.append("- " + item)
+        used += len(item) + 3
+    if shortened:
+        out.append("(Lines ending in ... are cut short: read them whole in docs/FIXES.md.)")
     return "\n".join(out)
 
 

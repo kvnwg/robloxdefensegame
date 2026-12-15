@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+# Private lists of the user's own messages (tools/collect_asks.py); the repository is public
+*.local.md

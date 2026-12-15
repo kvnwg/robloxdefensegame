@@ -16,8 +16,10 @@ The hooks in `.claude/settings.json` show the open lines with every user message
 6. **Both sessions use it.** The cloud session adds lines here too; treat them the same.
 
 ## Open
-- [ ] **2026-12-15** "it just fucking ignores or forgets prompts and fixes i tell it": this list, the hooks in `.claude/settings.json` and a CLAUDE.md cut from 226K to 70K characters (commit 43ad250). **Check:** on the PC, after the pull and a restart, every user message comes with "Open lines in docs/FIXES.md" and every reply ends with "Still open: ...".
+- [ ] **2026-12-15** "what about my previous prompts that it didnt fix, can we get it do to them?": find every earlier ask that isn't done and put it on this list, as `docs/RECOVER-ASKS.md` says. The cloud chat is checked (its open asks are on this list). **Check:** `python tools/collect_asks.py --check` says every message is accounted for.
+- [ ] **2026-12-15** "it just ... ignores or forgets prompts and fixes i tell it": this list, the hooks in `.claude/settings.json` and a CLAUDE.md cut from 226K to 70K characters (commit 43ad250). **Check:** on the PC, after the pull and a restart, every user message comes with "Open lines in docs/FIXES.md" and every reply ends with "Still open: ...".
 - [ ] **2026-12-15** "the most dramatic animation u can think of 1 in 1000, and then a even crazier one for 1 in 10 000": build the SURGE and CATACLYSM cutscenes from `docs/design-review/roll-cutscene/BRIEF.md` (its §0 thresholds are already in Studio, commit 421622a). **Check:** the brief's "Done when" list, with screenshots in that folder.
+- [ ] **2026-12-13** "this one is a example of how i want an arena to look in terms of consistency of assets and lighting and mood": the art direction pass for worlds 6-8 (Ocean Islands, Haunted Forest, Sky Realm); 1-5 are done. Paused by the user until 2026-12-16 1 PM EST. **Check:** review shots and a note in `docs/design-review/<world>-arena/` for each.
 
 ## Done
 - [x] **2026-12-15** "make it 1 in 1000": the rare-pull cutscene plays from 1 in 1K for the player (D18). Proof: commit c9a70eb, copied into Studio in commit 421622a.
