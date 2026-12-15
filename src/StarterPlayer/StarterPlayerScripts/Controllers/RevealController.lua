@@ -1383,7 +1383,16 @@ function RevealController:Start()
 		end
 	end
 
-	local content = frame({ Name = "Content", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Visible = false }, anchor)
+	-- Hidden content is moved off-screen, never made invisible: a hidden ViewportFrame drops its drawing and the
+	-- model views (setModel) would all have to draw again. contentUp says whether it is showing.
+	local CONTENT_OFF = UDim2.fromOffset(-100000, 0)
+	local content = frame({ Name = "Content", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Position = CONTENT_OFF }, anchor)
+	local contentUp = false
+	local function showContent()
+		contentUp = true
+		content.Visible = true
+		content.Position = UDim2.fromOffset(0, 0)
+	end
 	local popScale = UIKit.new("UIScale", { Scale = 1 }, content)
 	local floatHolder = frame({ Name = "Float", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, content)
 	local raysHolder = frame({
@@ -1415,15 +1424,11 @@ function RevealController:Start()
 		backing.BackgroundColor3 = c:Lerp(BLACK, S.BackingDarken or 0.35)
 	end
 	local gem = RevealController.Gem(floatHolder, WHITE)
-	local vp = UIKit.new("ViewportFrame", {
+	-- The model sits in a holder of ViewportFrames, one per item (see setModel below).
+	local vp = UIKit.new("Frame", {
 		Name = "Model", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(S.ModelSize or 0.92, S.ModelSize or 0.92), BackgroundTransparency = 1, ZIndex = 3,
-		Ambient = S.Ambient, LightColor = S.LightColor, LightDirection = Vector3.new(-0.6, -1, -0.8),
 	}, floatHolder)
-	local cam = Instance.new("Camera")
-	cam.FieldOfView = S.CameraFov or 30
-	cam.Parent = vp
-	vp.CurrentCamera = cam
 	local bigIcon = UIKit.icon(floatHolder, "Auto", {
 		Name = "BigIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.6),
 		ZIndex = 3, Visible = false,
@@ -1491,35 +1496,177 @@ function RevealController:Start()
 		end
 		return built
 	end
-	local shown -- { model, center, radius }
+	-- How Roblox draws ViewportFrames (measured 2026-12-15): about one a frame, in turn, over every ViewportFrame
+	-- in a shown ScreenGui, even transparent, off-screen or unchanged ones. A new model or a moved camera only shows
+	-- after every other viewport has had its turn (with 37 of them, 2 s at 15 fps), and a camera moved every frame
+	-- only updates once a round. A transparent ViewportFrame keeps its drawing, and turning it opaque shows it at
+	-- once. One outside any shown gui costs nothing, but has to draw again when it comes back.
+	-- So the slot keeps a small rack of views in the holder (S.ViewRack): the shown one, the result on its way
+	-- and the items the ticker can show, transparent until shown. A view counts as drawn after a round in the
+	-- rack (roundFrames: about one frame per shown ViewportFrame, counted below; an open bag or Index adds many).
+	-- Other built views are parked outside the gui (S.ViewCache of them kept). The
+	-- camera never moves after a view is built: the model's sway is a 2D tilt of its view.
+	local views = {} -- key -> { key, vp, cam, model, center, radius, used, since = frame it joined the rack }
+	local rack = {} -- views in the holder
+	local reserved = {} -- keys the running ticker will show (never put away)
+	local shown -- the view on display
+	local shownAt = 0 -- when it was put on display (its tilt eases in after that)
+	local frameNo = 0
+	local pgui = player:WaitForChild("PlayerGui")
+	local allViews = {}
+	local function trackView(d)
+		if d:IsA("ViewportFrame") then
+			allViews[d] = true
+		end
+	end
+	for _, d in ipairs(pgui:GetDescendants()) do
+		trackView(d)
+	end
+	pgui.DescendantAdded:Connect(trackView)
+	local function onScreen(o)
+		while o and o ~= pgui do
+			if o:IsA("GuiObject") then
+				if not o.Visible then
+					return false
+				end
+			elseif o:IsA("LayerCollector") and not o.Enabled then
+				return false
+			end
+			o = o.Parent
+		end
+		return o == pgui
+	end
+	local roundFrames = S.ReadyMinFrames or 12
+	task.spawn(function()
+		while true do
+			local n = 0
+			for d in pairs(allViews) do
+				if not d:IsDescendantOf(pgui) then
+					allViews[d] = nil -- parked or gone (a parked view is tracked again when it comes back)
+				elseif onScreen(d) then
+					n += 1
+				end
+			end
+			roundFrames = math.max(S.ReadyMinFrames or 12, math.ceil(n * (S.ReadyPerView or 1.1)) + (S.ReadyMargin or 6))
+			task.wait(0.5)
+		end
+	end)
+	local function aimView(v, yawDeg, pitchDeg)
+		local yaw, pitch = math.rad(yawDeg), math.rad(pitchDeg)
+		local dist = v.radius / math.tan(math.rad(v.cam.FieldOfView / 2)) * (S.CameraPad or 1.05)
+		local dir = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch))
+		v.cam.CFrame = CFrame.lookAt(v.center + dir * dist, v.center)
+	end
+	local function park(v)
+		v.vp.Parent = nil
+		v.vp.ImageTransparency = 1
+		v.vp.Rotation = 0
+		v.since = nil
+		local i = table.find(rack, v)
+		if i then
+			table.remove(rack, i)
+		end
+	end
+	local function toRack(v)
+		v.used = os.clock()
+		if v.since then
+			return v
+		end
+		while #rack >= (S.ViewRack or 10) do
+			local out -- the least recently used view nothing needs now
+			for _, r in ipairs(rack) do
+				if r ~= shown and not r.keep and not reserved[r.key] and (not out or r.used < out.used) then
+					out = r
+				end
+			end
+			if not out then
+				break
+			end
+			park(out)
+		end
+		v.vp.Parent = vp
+		v.since = frameNo
+		table.insert(rack, v)
+		return v
+	end
+	local function isDrawn(v)
+		return v ~= nil and v.since ~= nil and frameNo - v.since >= roundFrames
+	end
+	-- the view of an item (built or reused), put in the rack so it draws
+	local function prewarm(itemId, mutationId)
+		if not itemId then
+			return nil
+		end
+		local key = tostring(itemId) .. "|" .. tostring(mutationId or "")
+		local v = views[key]
+		if not v then
+			local t = template(itemId, mutationId)
+			if not t then
+				return nil
+			end
+			local f = UIKit.new("ViewportFrame", {
+				Name = "View", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ImageTransparency = 1, ZIndex = 3,
+				Ambient = S.Ambient, LightColor = S.LightColor, LightDirection = Vector3.new(-0.6, -1, -0.8),
+			})
+			local c = Instance.new("Camera")
+			c.FieldOfView = S.CameraFov or 30
+			c.Parent = f
+			f.CurrentCamera = c
+			local m = t:Clone()
+			local cf, size = m:GetBoundingBox()
+			m.Parent = f
+			v = { key = key, vp = f, cam = c, model = m, center = cf.Position, radius = math.max(size.Magnitude * 0.5, 0.5), used = os.clock() }
+			aimView(v, S.CameraYaw or 28, S.CameraPitch or 18)
+			views[key] = v
+			local count = 0
+			for _ in pairs(views) do
+				count += 1
+			end
+			while count > (S.ViewCache or 30) do
+				local out -- the least recently used parked view
+				for _, o in pairs(views) do
+					if not o.since and o ~= v and (not out or o.used < out.used) then
+						out = o
+					end
+				end
+				if not out then
+					break
+				end
+				out.vp:Destroy()
+				views[out.key] = nil
+				count -= 1
+			end
+		end
+		return toRack(v)
+	end
 	local function setModel(itemId, mutationId)
-		if shown then
-			shown.model:Destroy()
-			shown = nil
+		local v = prewarm(itemId, mutationId)
+		if shown and shown ~= v then
+			shown.vp.ImageTransparency = 1
+			shown.vp.Rotation = 0
 		end
-		local t = itemId and template(itemId, mutationId)
-		if not t then
-			return false
+		if shown ~= v then
+			shownAt = os.clock()
 		end
-		local m = t:Clone()
-		local cf, size = m:GetBoundingBox()
-		m.Parent = vp
-		shown = { model = m, center = cf.Position, radius = math.max(size.Magnitude * 0.5, 0.5) }
-		return true
+		shown = v
+		if v then
+			v.vp.ImageTransparency = 0
+		end
+		return v ~= nil
 	end
 	local contentRainbow = false
 	local bloomPaint -- the glow behind the gem (set in the bloom section below)
 	table.insert(persistent, function(t)
-		if not content.Visible then
+		frameNo += 1
+		if not contentUp then
 			return
 		end
 		floatHolder.Position = UDim2.fromOffset(0, math.sin(t * (S.FloatSpeed or 2.2)) * (S.FloatPx or 3))
+		-- the shown model sways as a 2D tilt of its view (a moved camera would wait its turn to draw, see above),
+		-- easing in a moment after it shows so ticker previews stay still
 		if shown then
-			local yaw = math.rad((S.CameraYaw or 28) + math.sin(t * (S.SwaySpeed or 1.1)) * (S.SwayDeg or 14))
-			local pitch = math.rad((S.CameraPitch or 18) + math.sin(t * (S.BobSpeed or 1.7)) * (S.BobDeg or 4))
-			local dist = shown.radius / math.tan(math.rad(cam.FieldOfView / 2)) * (S.CameraPad or 1.05)
-			local dir = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch))
-			cam.CFrame = CFrame.lookAt(shown.center + dir * dist, shown.center)
+			local amp = math.clamp((os.clock() - shownAt - (S.SwayDelay or 0.3)) / (S.SwayRamp or 0.6), 0, 1)
+			shown.vp.Rotation = math.sin(t * (S.SwaySpeed or 1.1)) * (S.TiltDeg or 5) * amp
 		end
 		if contentRainbow then
 			local c = UIKit.hue(t, 0.8)
@@ -1641,8 +1788,7 @@ function RevealController:Start()
 		popToken += 1
 		local my = popToken
 		hideToken += 1
-		content.Visible = true
-		content.Position = UDim2.fromOffset(0, 0)
+		showContent()
 		stand.Visible = ST.Enabled ~= false
 		bloomPaint(gemColor or WHITE)
 		if instant then
@@ -1688,18 +1834,21 @@ function RevealController:Start()
 		hideToken += 1
 		popToken += 1
 		local my = hideToken
-		if not content.Visible then
+		if not contentUp then
 			return
 		end
 		if not t or t <= 0 then
-			content.Visible = false
+			contentUp = false
+			content.Position = CONTENT_OFF
 			stand.Visible = false
 			return
 		end
 		tween(popScale, t, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 		task.delay(t, function()
 			if my == hideToken then
-				content.Visible = false
+				contentUp = false
+				content.Position = CONTENT_OFF
+				popScale.Scale = 1 -- full size again off-screen, so the views keep a drawing at their real size
 				stand.Visible = false
 				clearFx()
 			end
@@ -2346,6 +2495,96 @@ function RevealController:Start()
 			pcall(Haptic.Play, SP.Haptic)
 		end
 	end
+	-- The ticker's previews come from views in the rack that have drawn (see the views above), weighted like
+	-- pickPreview; after each spin a couple of new picks join the rack (one per frame) so the mix keeps changing.
+	local function reserve(id, d)
+		local k = tostring(id) .. "|"
+		local n = (reserved[k] or 0) + d
+		reserved[k] = n > 0 and n or nil
+	end
+	local function readyPreview(luck, avoidId, lastId)
+		local w = runState:GetAttribute("WorldOrder") or 1
+		if spinPoolWorld ~= w then
+			spinPool, spinPoolWorld = ItemCatalog.PoolForWorld(w), w
+		end
+		local total, cands, weights = 0, {}, {}
+		for _, it in ipairs(spinPool) do
+			local v = views[tostring(it.Id) .. "|"]
+			if isDrawn(v) and it.Id ~= avoidId and it.Id ~= lastId then
+				local wt = math.min(1, luck / math.max(it.Chance or 1, 1)) ^ (SP.Flatten or 0.5)
+				table.insert(cands, it)
+				table.insert(weights, wt)
+				total += wt
+			end
+		end
+		if total <= 0 then
+			return nil
+		end
+		local r = math.random() * total
+		for i, wt in ipairs(weights) do
+			r -= wt
+			if r <= 0 then
+				return cands[i]
+			end
+		end
+		return cands[#cands]
+	end
+	local prepping, seededWorld = false, nil
+	local function prepPreviews()
+		if prepping or SP.Enabled == false then
+			return
+		end
+		prepping = true
+		task.spawn(function()
+			local ok, err = pcall(function()
+				local w = runState:GetAttribute("WorldOrder") or 1
+				local count = SP.FreshPerSpin or 2
+				if seededWorld ~= w then -- a new world: fill the rack (room left for the shown item and a result)
+					seededWorld = w
+					count = math.max((S.ViewRack or 10) - 2, 1)
+				end
+				local luck = math.max(1, tonumber(player:GetAttribute("Luck")) or 1)
+				local tries = 0
+				while count > 0 and tries < count * 6 do
+					tries += 1
+					local it = pickPreview(luck, nil, nil)
+					if not it then
+						break
+					end
+					local v = views[tostring(it.Id) .. "|"]
+					if not (v and v.since) then
+						prewarm(it.Id, nil)
+						count -= 1
+						task.wait() -- one build per frame
+					end
+				end
+			end)
+			if not ok then
+				warn("[RevealController] previews: " .. tostring(err))
+			end
+			prepping = false
+		end)
+	end
+	task.delay(2, prepPreviews)
+	runState:GetAttributeChangedSignal("WorldOrder"):Connect(function()
+		task.defer(prepPreviews)
+	end)
+	-- n previews for a ticker, from drawn views (other picks only if none has drawn: those may show late);
+	-- reserved until the ticker ends
+	local function takePreviews(n, avoidId, luck)
+		local list, lastId = {}, nil
+		for _ = 1, n do
+			local it = readyPreview(luck, avoidId, lastId) or pickPreview(luck, avoidId, lastId)
+			if not it then
+				break
+			end
+			reserve(it.Id, 1)
+			table.insert(list, it)
+			lastId = it.Id
+		end
+		return list
+	end
+
 	local spinToken, spinning = 0, nil
 	local function landSpin() -- a new result came in: the running ticker lands at once
 		if spinning then
@@ -2382,30 +2621,50 @@ function RevealController:Start()
 		setRevealUntil(os.clock() + (SP.Seconds or 0.7) * k + revealSeconds())
 		hideToken += 1
 		popToken += 1
-		content.Visible = true
-		content.Position = UDim2.fromOffset(0, 0)
+		showContent()
 		stand.Visible = ST.Enabled ~= false
 		local luck = math.max(1, tonumber(player:GetAttribute("Luck")) or 1)
 		local avoid = result.Kind ~= "Multiplier" and result.ItemId or nil
+		local resultView = avoid and prewarm(result.ItemId, result.Mutation) -- drawn while the ticker runs
+		if resultView then
+			resultView.keep = true
+		end
+		local extra = SP.MaxExtraTicks or 5
+		local list = takePreviews(n + extra, avoid, luck)
 		task.spawn(function()
-			local lastId = nil
-			for i = 0, n - 1 do
-				if my ~= spinToken then return end
-				local it = pickPreview(luck, avoid, lastId)
+			local i = 0
+			while i < n + extra do
+				if my ~= spinToken then
+					break
+				end
+				-- a result whose model hasn't drawn yet: tick on (slower) for a moment
+				if i >= n and (not resultView or isDrawn(resultView)) then
+					break
+				end
+				local it = list[i + 1]
 				if it then
-					lastId = it.Id
-					local ok, err = pcall(spinShow, it, luck, i / math.max(n - 1, 1))
+					local ok, err = pcall(spinShow, it, luck, math.min(i / math.max(n - 1, 1), 1))
 					if not ok then warn("[RevealController] ticker: " .. tostring(err)) end
 				end
 				task.wait(d0 * g ^ i)
+				i += 1
 			end
-			if my ~= spinToken then return end
-			landSpin()
+			for _, it in ipairs(list) do
+				reserve(it.Id, -1)
+			end
+			if resultView then
+				resultView.keep = nil
+			end
+			if my == spinToken then
+				landSpin()
+			end
+			prepPreviews()
 		end)
 	end
 
 	showItem = function(result)
 		lastResultAt = os.clock()
+		prewarm(result.ItemId, result.Mutation) -- a build-up gives it time to draw (see setModel)
 		local odds = result.EffectiveOdds or result.Chance or 1
 		local skipBelow = tonumber(player:GetAttribute("SkipRevealBelow")) or 0
 		local mode = odds >= cutsceneAt and "cutscene" or (odds >= glowAt and "glow" or "pop")
@@ -2486,7 +2745,7 @@ function RevealController:Start()
 		if not zoomed then
 			applyHome(FO.MoveTime or 0.35)
 		end
-		if not on and content.Visible and not zoomed then
+		if not on and contentUp and not zoomed then
 			scheduleHide(S.Linger or 1.8)
 		end
 	end

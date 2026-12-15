@@ -284,6 +284,7 @@ function IndexPanel.Build(gui)
 		cam.FieldOfView = CFG.Fov
 		cam.Parent = vp
 		vp.CurrentCamera = cam
+		local breathe = UIKit.new("UIScale", { Name = "Breathe" }, vp)
 		local q = UIKit.label(btn, {
 			Name = "Unknown", Text = "?", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42),
 			Size = UDim2.fromScale(0.4, 0.4), TextColor3 = Color3.fromRGB(85, 88, 115), Max = 44, ZIndex = 6, Visible = false,
@@ -300,7 +301,7 @@ function IndexPanel.Build(gui)
 		})
 		RarityText.Apply(tierTag, item.Rarity)
 		local tile = {
-			Item = item, Button = btn, Viewport = vp, Camera = cam, Scale = sc, Odds = odds, Unknown = q,
+			Item = item, Button = btn, Viewport = vp, Camera = cam, Breathe = breathe, Scale = sc, Odds = odds, Unknown = q,
 			Phase = math.random() * math.pi * 2, Count = 0, NeedsModel = true,
 		}
 		btn.MouseEnter:Connect(function()
@@ -371,18 +372,20 @@ function IndexPanel.Build(gui)
 		tile.ModelKey = mutId or "None"
 		model.Parent = tile.Viewport
 		tile.Model = model
+		-- the camera stays at rest: Roblox draws about one ViewportFrame a frame, in turn, so cameras moved every
+		-- frame only update once a round (choppy with a screen of tiles); the tile moves in 2D instead (animate)
+		local yaw, p = math.rad(CFG.BaseYaw), math.rad(CFG.Pitch)
+		local offset = Vector3.new(math.sin(yaw) * math.cos(p), math.sin(p), -math.cos(yaw) * math.cos(p)) * tile.Dist
+		tile.Camera.CFrame = CFrame.lookAt(tile.Center + offset, tile.Center)
 	end
 
 	local clock = 0
-	local function animate(tile)
-		local ph = tile.Phase
-		local yaw = math.rad(CFG.BaseYaw + CFG.SwayDegrees * math.sin(clock * CFG.SwaySpeed + ph))
-		local p = math.rad(CFG.Pitch)
-		local bob = math.sin(clock * CFG.BobSpeed + ph * 1.7) * CFG.BobFraction * tile.Radius * 2
-		local dist = tile.Dist * (1 + CFG.BreatheFraction * math.sin(clock * CFG.BreatheSpeed + ph * 0.6))
-		local look = tile.Center - Vector3.new(0, bob, 0)
-		local offset = Vector3.new(math.sin(yaw) * math.cos(p), math.sin(p), -math.cos(yaw) * math.cos(p)) * dist
-		tile.Camera.CFrame = CFrame.lookAt(look + offset, look)
+	local function animate(tile) -- a 2D sway, bob and breathe of the tile's view
+		local ph, vp = tile.Phase, tile.Viewport
+		vp.Rotation = CFG.SwayDegrees * (CFG.TiltPerSway or 0.3) * math.sin(clock * CFG.SwaySpeed + ph)
+		local bob = math.sin(clock * CFG.BobSpeed + ph * 1.7) * CFG.BobFraction * 2 * vp.AbsoluteSize.Y
+		vp.Position = UDim2.fromOffset(3, 3 + bob)
+		tile.Breathe.Scale = 1 + CFG.BreatheFraction * math.sin(clock * CFG.BreatheSpeed + ph * 0.6)
 	end
 
 	local function updateVisible()

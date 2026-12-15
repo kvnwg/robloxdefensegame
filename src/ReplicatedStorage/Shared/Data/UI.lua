@@ -2,6 +2,12 @@
 -- NotifyController, CoinFlyController, RollController and the ReplicatedFirst LoadingScreen.
 local UI = {}
 
+-- 3D model icons (UIKit.modelIcon: roll bar TURRETS / STRUCTURES, headers). Roblox draws about one
+-- ViewportFrame a frame, in turn over all shown ones (2026-12-15), so a camera that turns every frame only updates
+-- once a round. The icons' cameras stay put: the sway is a 2D tilt (Sway x TiltPerSway degrees) and a press is a
+-- springy wiggle.
+UI.ModelIcon = { TiltPerSway = 0.3, KickDeg = 16, KickSpeed = 30, KickDamp = 5, KickSeconds = 0.7 }
+
 -- Number tweens (UIKit.tweenNumber / UIKit.numberTo): counters ease to new values instead of jumping.
 UI.NumberTween = {
 	Seconds = 0.45, -- normal change
@@ -201,10 +207,11 @@ UI.Index = {
 	MinScale = 0.6, MaxScale = 1,
 	ScreenFill = 0.94, -- fraction of the screen the whole layout may use
 	StackBelowAspect = 1.25, -- viewport width/height below this: tabs + filters go above the panel
-	-- 3D tile animation (one shared RenderStepped loop, visible tiles only)
+	-- 3D tile animation (one shared RenderStepped loop, visible tiles only). The camera stays at rest (a moved
+	-- camera waits its turn to draw, see UI.ModelIcon): the view tilts SwayDegrees x TiltPerSway, bobs and breathes in 2D.
 	BaseYaw = 28, Pitch = 16, -- degrees: 3/4 view from slightly above
-	SwayDegrees = 15, SwaySpeed = 0.55, -- radians/s of the sway sine
-	BobFraction = 0.035, BobSpeed = 1.3, -- bob height as a fraction of the model size
+	SwayDegrees = 15, TiltPerSway = 0.3, SwaySpeed = 0.55, -- radians/s of the sway sine
+	BobFraction = 0.035, BobSpeed = 1.3, -- bob height as a fraction of the tile
 	BreatheFraction = 0.03, BreatheSpeed = 0.9, -- slow zoom in/out
 	Fov = 35, FitPadding = 0.9, -- camera distance factor on the sphere fit (lower = bigger model)
 	BuildsPerFrame = 2, -- lazy model builds per frame as tiles scroll into view

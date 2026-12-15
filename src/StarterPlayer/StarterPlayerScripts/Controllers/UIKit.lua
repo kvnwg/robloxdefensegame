@@ -839,6 +839,7 @@ local function placeIconCams(s, offset)
 	end
 end
 
+local MI = UIData.ModelIcon or {}
 local function ensureDriver()
 	if driver then return end
 	driver = RunService.RenderStepped:Connect(function()
@@ -879,11 +880,18 @@ local function ensureDriver()
 			if not h.Parent then
 				swayIcons[h] = nil
 			elseif h.Visible then
-				placeIconCams(s, s.Sway * math.sin(now * s.Speed + s.Phase) + s.Spin)
-				if s.Spin ~= 0 then
-					-- a press spin eases back to rest
-					s.Spin *= 0.86
-					if math.abs(s.Spin) < 0.5 then s.Spin = 0 end
+				-- a 2D tilt of the views: their cameras stay put (see UI.ModelIcon)
+				local rot = s.Sway * (MI.TiltPerSway or 0.3) * math.sin(now * s.Speed + s.Phase)
+				if s.KickAt then
+					local dt = now - s.KickAt
+					if dt > (MI.KickSeconds or 0.7) then
+						s.KickAt = nil
+					else
+						rot += (MI.KickDeg or 16) * math.sin(dt * (MI.KickSpeed or 30)) * math.exp(-dt * (MI.KickDamp or 5))
+					end
+				end
+				for _, vf in ipairs(s.Frames) do
+					vf.Rotation = rot
 				end
 			end
 		end
@@ -1199,8 +1207,8 @@ function UIKit.modelIcon(parent, item, props)
 	end
 	table.insert(layers, { Name = "Model", Pos = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Z = z + 1 })
 	local state = {
-		Cams = {}, Yaw = props.Yaw or 215, Pitch = props.Pitch or 22, Sway = props.Sway or 0,
-		Speed = props.SwaySpeed or 0.7, Phase = math.random() * math.pi * 2, Spin = 0,
+		Cams = {}, Frames = {}, Yaw = props.Yaw or 215, Pitch = props.Pitch or 22, Sway = props.Sway or 0,
+		Speed = props.SwaySpeed or 0.7, Phase = math.random() * math.pi * 2,
 	}
 	for _, L in ipairs(layers) do
 		local model = build()
@@ -1224,6 +1232,7 @@ function UIKit.modelIcon(parent, item, props)
 		cam.Parent = vf
 		vf.CurrentCamera = cam
 		table.insert(state.Cams, cam)
+		table.insert(state.Frames, vf)
 		if not state.Center then
 			local cf, size = model:GetBoundingBox()
 			state.Center = cf.Position
@@ -1239,11 +1248,12 @@ function UIKit.modelIcon(parent, item, props)
 	return holder
 end
 
--- Spin a modelIcon once (a press reaction); it eases back to its sway.
+-- A press reaction on a modelIcon: a springy wiggle (2D, so it shows at once; a turning camera would wait for
+-- its turn to draw, see UI.ModelIcon). degrees is kept for callers; the wiggle size is UI.ModelIcon.KickDeg.
 function UIKit.spinModelIcon(holder, degrees)
 	local s = holder and swayIcons[holder]
 	if s then
-		s.Spin += degrees or 120
+		s.KickAt = os.clock()
 	end
 end
 

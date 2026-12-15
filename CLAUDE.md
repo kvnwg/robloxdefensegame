@@ -224,6 +224,12 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   - The newest badge sits in the slot. With the next result it slides left into the row, and the row plus the slot stay centred on screen together.
   - An item blooms in beside the badges; after `UseDelay` they fly into it, it flashes, and the slot slides back to the centre. A rare-pull cutscene pops them away before it zooms in.
 - **Ticker** (user request 2026-12-14, "it should pop up the rolls that its rolling past... ticking sound"; `RollPresentation.Slot.Spin`, `RevealController` spinThen): before each result lands, 5–9 other items of this world flick through the slot with a crisp click each (`Audio.Sfx.RollTick`, steady pitch) and a light haptic tick (`Haptics.RollTick`), slowing down (`Growth`) over `Seconds` (0.7 × the reveal speed). Previews are weighted towards what your Luck can hit (`Flatten`), so rare ones sometimes tease. Then the real result blooms in. A Luck badge waiting in the slot slides into the row first, so the ticker plays beside it. No ticker for cutscene pulls or results below Skip reveal.
+  - **Model always matches its name** (fixed 2026-12-15; the model used to trail the name by a few frames, then showed blank):
+    - **Rack:** the slot keeps a rack of `Slot.ViewRack` (10) item views, transparent until shown (`RevealController` views).
+    - **Previews:** the ticker only shows items whose view has drawn, i.e. has been in the rack for a round (see Notes).
+    - **Result:** its view joins the rack when the result arrives. At low frame rates the ticker ticks on (up to `Spin.MaxExtraTicks`) until it has drawn.
+    - **Other views:** kept outside the gui (`ViewCache`).
+    - **Sway:** the shown model sways as a 2D tilt (`Slot.TiltDeg`).
 - Enemies have 10x health (`GameConfig.EnemyHealthMult`).
 
 ### D3. Auto Roll
@@ -656,6 +662,16 @@ StarterGui                      — UI
 ### Notes
 - DataStores only work once the place is **published** and **Game Settings > Security > Enable Studio Access to API Services** is on. Until then DataService uses in-memory saves (warning in Output) and data resets each playtest. Session locking can only be truly tested on a published place.
 - When testing modules from the MCP/command bar, `require` returns a separate copy from the one the game runs. Check live state via attributes (e.g. `Player.DataLoaded`).
+- **ViewportFrames draw in turn** (measured in Studio 2026-12-15):
+  - **What draws:** Roblox redraws about one ViewportFrame per frame, in turn, over every ViewportFrame in a shown ScreenGui. That includes transparent, off-screen and unchanged ones; it doesn't skip those that haven't changed.
+  - **The cost:** each shown ViewportFrame slows every other one. A new model or a moved camera shows only after a full round, and a camera moved every frame only updates once a round (choppy).
+  - **What keeps a drawing:** ImageTransparency 1 → 0 shows a drawn view at once, and so does reparenting a drawn view within shown guis.
+  - **What doesn't:** `Visible = false`, a disabled ScreenGui and parent nil cost nothing, but the view has to draw again when it comes back.
+  - **Rules:**
+    - Keep few ViewportFrames shown.
+    - Hide off-screen ones (`Visible = false`).
+    - Animate 3D icons with 2D Rotation, Position and UIScale, never by moving the camera every frame.
+    - The roll slot, `UIKit.modelIcon` (TURRETS / STRUCTURES; a press is a 2D wiggle, `UI.ModelIcon`) and the Index tiles follow these rules.
 
 ## Progress
 
@@ -1245,6 +1261,8 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 1. Press Play, open REBIRTH in the lobby: "Reach wave 50 to rebirth" in gold and a "Wave 0/50" bar.
 2. PLAY SOLO. The wave card and START WAVE sit at the top left, just right of the Roblox menu buttons. The roll slot is at the very top centre, right of the wave card. No name floats over your character.
 3. Watch Auto Roll: before each result, 5–9 other items flick through the slot with a crisp click each (no whiny pitch slide), slowing down, then the result blooms in with its ding.
+   - Each flicking item shows its own model under its own name, never the previous item's model and never an empty crystal. That holds with the TURRETS panel open too.
+   - The TURRETS / STRUCTURES button models and the Index tiles sway smoothly, and a tap on TURRETS gives its model a springy wiggle.
 4. Land a Luck multiplier: the badge sits in the slot; when the next roll starts it slides left first, and the flicking items play beside it, never behind it.
 5. Give yourself a Stilt Platform and a Dandelion Mortar (`DebugRequest("GiveItem", "StiltPlatform")`, `"DandelionMortar"`). Place the platform; in build mode the mortar shows 5 roof pads on it (4 corners + centre). Mount mortars on the corners. The centre pad then says "Too close to another turret".
 6. No mines roll and the Odds list has none.

@@ -133,6 +133,10 @@ RP.Slot = {
 		Enabled = true, Ticks = 9, MinTicks = 5, Seconds = 0.7, Growth = 1.2, Flatten = 0.5,
 		PopFrom = 0.82, PopTime = 0.09, Sound = "RollTick", Volume = 1, PitchFrom = 1, PitchTo = 1, -- steady pitch: a falling one whines
 		Haptic = "RollTick",
+		-- previews come from the slot's rack of drawn views (Slot ViewRack, see RevealController views);
+		-- FreshPerSpin new items join it after each spin
+		FreshPerSpin = 2,
+		MaxExtraTicks = 5, -- extra (slower) ticks while the result's model draws (only at low frame rates)
 	},
 	HalfWidth = 96,           -- half the slot's width incl. its name line, at scale 1 (for AvoidLeft)
 	-- gem crystal (hexagon of 3 bars inside a CanvasGroup)
@@ -168,11 +172,17 @@ RP.Slot = {
 	Linger = 1.8,             -- then stays this long before fading (focus mode keeps it)
 	FadeOut = 0.25,
 	MinSpeed = 0.35,          -- hold multiplier floor (Roll Speed / Quick Roll)
-	-- 3D model camera (orbits gently: idle sway)
+	-- 3D model camera (fixed: a moved camera waits its turn to draw); the model sways as a 2D tilt of its view
 	CameraFov = 30, CameraYaw = 28, CameraPitch = 18, CameraPad = 1.05,
-	SwayDeg = 14, SwaySpeed = 1.1, BobDeg = 4, BobSpeed = 1.7,
+	TiltDeg = 5, SwaySpeed = 1.1,
+	SwayDelay = 0.3, SwayRamp = 0.6, -- the tilt eases in this long after a model shows
 	FloatPx = 3, FloatSpeed = 2.2,  -- gem + model float
 	ModelCache = 30,          -- built models kept for reuse
+	-- Roblox draws about one ViewportFrame a frame, in turn over all shown ones (RevealController views):
+	ViewRack = 10,            -- views kept in the slot, drawn and ready to show (each one slows every other's turn)
+	-- frames in the rack before a view counts as drawn: shown ViewportFrames x ReadyPerView + ReadyMargin
+	ReadyPerView = 1.1, ReadyMargin = 6, ReadyMinFrames = 12,
+	ViewCache = 30,           -- built views kept outside the gui for reuse (cost nothing, draw again when back)
 	Ambient = rgb(170, 170, 185), LightColor = rgb(255, 250, 240),
 	-- eye candy per tier Order (1 Common .. 10 Infinite)
 	SparklesFromOrder = 2,    -- tier particle style (RP.Tiers) around the slot

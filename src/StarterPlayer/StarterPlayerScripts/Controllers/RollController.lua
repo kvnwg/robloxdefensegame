@@ -1,7 +1,7 @@
 -- RollController: the bottom roll bar (Reference pass).
 --   RollUI.Bar (bottom-centre, within the middle ~50% of the screen, hidden in the lobby / build mode):
 --     chip row:  [LeftSlot] [Coins] (ROLL hex) [Luck] [RightSlot]   (LeftSlot = AUTO toggle from
---                MonetizationController, RightSlot = solo UPGRADES from BaseShopController)
+--                MonetizationController; RightSlot is empty since the RUN SHOP moved to the left rail, D12)
 --     dark band: ODDS, TURRETS (3D turret, count of bag turrets), ROLL (hidden), STRUCTURES (3D shack, count of
 --                bag structures), FOCUS. TURRETS / STRUCTURES open the item panel for that kind
 --                (InventoryController.Toggle; user request 2026-12-14 "instead of bag, just have turrets, and
