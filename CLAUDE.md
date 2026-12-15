@@ -547,6 +547,7 @@ StarterGui                      — UI
     - Hide off-screen ones (`Visible = false`).
     - Animate 3D icons with 2D Rotation, Position and UIScale, never by moving the camera every frame.
     - The roll slot, `UIKit.modelIcon` (TURRETS / STRUCTURES; a press is a 2D wiggle, `UI.ModelIcon`) and the Index tiles follow these rules.
+- **Lights present at join draw late** (measured in Studio 2026-12-15, `docs/design-review/lobby-lights/NOTE.md`): the lights already in the world when a player joins only start to light it ~18 s later (no property changes), while a light switched on afterwards draws at once. The loading screen switches every Light off for one frame and on again before it shows the world. Anything else that shows the world right after joining must do the same.
 - **Performance rules** (measured in Studio 2026-12-15, `docs/design-review/perf-pass/`):
   - **Pose joints with `Motor6D.Transform`, never `C0`:** a C0 write costs ~13 µs, a Transform write ~0.4 µs. An Animator overwrites Transform only on joints of tracks that are playing.
   - **Parts cost every frame:** moving an anchored assembly costs about 1 µs per part on the server, plus physics and drawing on every client. Keep moving models (monsters, animated props) to few parts: merge with unions, weld to one root and move only the root (`BulkMoveTo`), never `PivotTo` a many-part model every frame.

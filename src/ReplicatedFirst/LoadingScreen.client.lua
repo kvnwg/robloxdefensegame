@@ -387,6 +387,24 @@ local function settled()
 	local t = os.clock() - settleAt
 	return (t >= (CFG.SettleSeconds or 2.5) and steady >= (CFG.SteadyFrames or 20)) or t >= (CFG.SettleMaxSeconds or 5)
 end
+-- Light kick (measured in Studio 2026-12-15, docs/design-review/lobby-lights/NOTE.md): the lights that are already in
+-- the world when you join only start to light it about 18 s later. Nothing about them changes when they do (an engine
+-- delay), and a light switched on after joining lights the world at once. So every light is switched off for one
+-- frame and on again behind this screen: once your character stands in the world, and again just before the reveal.
+local function kickLights()
+	local off = {}
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("Light") and d.Enabled then
+			d.Enabled = false
+			table.insert(off, d)
+		end
+	end
+	if #off == 0 then return end
+	task.wait()
+	for _, l in ipairs(off) do
+		if l.Parent and not l.Enabled then l.Enabled = true end
+	end
+end
 local function targetProgress()
 	local p = 0.55 * (preloadFinished and 1 or math.clamp(preloadDone / math.max(preloadTotal, 1), 0, 1))
 	if player:GetAttribute("DataLoaded") then p += 0.2 end
@@ -501,7 +519,10 @@ local ready = false
 while true do
 	local el = os.clock() - t0
 	ready = player:GetAttribute("DataLoaded") == true and hudReady() and worldReady()
-	if ready and not settleAt then settleAt = os.clock() end
+	if ready and not settleAt then
+		settleAt = os.clock()
+		task.spawn(kickLights)
+	end
 	local held = STUDIO and script:GetAttribute("LoadingHold") == true
 	if not held and ((ready and settled() and el >= (CFG.MinSeconds or 1.2)) or el >= (CFG.MaxSeconds or 15)) then
 		break
@@ -509,6 +530,7 @@ while true do
 	task.wait(0.1)
 end
 shown = math.max(shown, 0.98)
+kickLights() -- again, for lights that streamed in during the settle step
 task.wait(0.2)
 
 -- the establishing shot: the lobby's own, or a crane shot over your character
