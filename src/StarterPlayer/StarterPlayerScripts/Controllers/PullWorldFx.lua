@@ -101,7 +101,7 @@ function PullWorldFx.Pillar(pos, color, opts)
 		local arc = 2 * math.pi * r / n * (1 - (R.Gap or 0.35))
 		for j = 1, n do
 			ring.Parts[j] = part({
-				Name = "Seg", Size = Vector3.new(arc, 0.18, R.Width or 0.9), Color = color, Transparency = 1,
+				Name = "Seg", Size = Vector3.new(arc, R.Height or 0.18, R.Width or 0.9), Color = color, Transparency = 1,
 			}, root)
 		end
 		rings[i] = ring
@@ -116,7 +116,7 @@ function PullWorldFx.Pillar(pos, color, opts)
 	lightPart.CFrame = CFrame.new(base + Vector3.new(0, 4, 0))
 	local light = Instance.new("PointLight")
 	light.Color = color
-	light.Range = 40
+	light.Range = 32
 	light.Brightness = 0
 	light.Shadows = false
 	light.Parent = lightPart
@@ -164,6 +164,18 @@ function PullWorldFx.Pillar(pos, color, opts)
 		return x
 	end
 
+	-- one width tween at a time (the next beat takes over from the last)
+	local widthTw
+	local function widthTo(from, to, t, style, dir)
+		if widthTw then
+			widthTw:Cancel()
+		end
+		widthTw = numberTween(from, to, t, function(v)
+			width = v
+			place()
+		end, style, dir)
+	end
+
 	function o:SetColor(c)
 		if not o.Alive then return end
 		o.Color = c
@@ -185,7 +197,7 @@ function PullWorldFx.Pillar(pos, color, opts)
 			for j, p in ipairs(ring.Parts) do
 				task.delay((i - 1) * R.DrawTime + (j - 1) / n * R.DrawTime, function()
 					if o.Alive and p.Parent then
-						p.Transparency = 0.15
+						p.Transparency = 0
 					end
 				end)
 			end
@@ -194,22 +206,19 @@ function PullWorldFx.Pillar(pos, color, opts)
 			height = v
 			place()
 		end, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-		tw(light, 0.5, { Brightness = 4 })
+		tw(light, 0.5, { Brightness = 2.5 })
 	end
 
 	-- a heartbeat: the column flares, the rings flash and a flat shock runs out over the ground
 	function o:Beat(strength)
 		if not o.Alive then return end
 		strength = strength or 1
-		numberTween(1 + (P.FlareWidth - 1) * strength, 1, 0.35, function(v)
-			width = v
-			place()
-		end)
+		widthTo(1 + (P.FlareWidth - 1) * strength, 1, 0.35)
 		for _, ring in ipairs(rings) do
 			for _, p in ipairs(ring.Parts) do
 				if p.Transparency < 0.9 then
 					p.Transparency = 0
-					tw(p, 0.35, { Transparency = 0.15 })
+					tw(p, 0.35, { Transparency = 0.05 })
 				end
 			end
 		end
@@ -218,17 +227,14 @@ function PullWorldFx.Pillar(pos, color, opts)
 		local r = (R.Radii[#R.Radii] or 20) * 2.6
 		tw(disc, 0.5, { Size = Vector3.new(0.15, r, r), Transparency = 1 })
 		task.delay(0.55, function() disc:Destroy() end)
-		light.Brightness = 8
-		tw(light, 0.4, { Brightness = 4 })
+		light.Brightness = 6
+		tw(light, 0.4, { Brightness = 2.5 })
 	end
 
 	-- the column sucks to a thread and the rings collapse into the player
 	function o:Implode(t)
 		if not o.Alive then return end
-		numberTween(width, 0.05, t, function(v)
-			width = v
-			place()
-		end, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		widthTo(width, 0.05, t, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		for _, ring in ipairs(rings) do
 			local x = Instance.new("NumberValue")
 			x.Value = 1
@@ -257,14 +263,19 @@ function PullWorldFx.Pillar(pos, color, opts)
 				tw(p, 0.25, { Transparency = 1 })
 			end
 		end
-		numberTween(4, 0.6, 0.6, function(v)
-			width = v
-			place()
-		end)
+		widthTo(4, 0.6, 0.6)
 		core.Transparency = 0.25
 		if glow then glow.Transparency = 0.8 end
 		light.Brightness = 14
 		tw(light, 1.2, { Brightness = 3 })
+	end
+
+	-- the column thins to `w` (x its width) over `t`; `alpha` = the core's transparency after (default 0.25)
+	function o:Thin(w, t, alpha)
+		if not o.Alive then return end
+		widthTo(width, w, t)
+		tw(core, t, { Transparency = alpha or 0.25 })
+		if glow then tw(glow, t, { Transparency = 1 }) end
 	end
 
 	-- stays `seconds`, then fades out and is gone

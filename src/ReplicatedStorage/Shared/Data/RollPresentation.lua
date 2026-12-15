@@ -302,12 +302,18 @@ RP.Surge = {
 	CounterScramble = 3,                -- last digits that scramble on the final step
 	OrbSize = 150, OrbPunch = 0.12, RingSize = 3.2, RingTime = 0.55, BeatDim = 0.18, BeatFovKick = 1.5,
 	ClimbDim = 0.45,                    -- screen darkness during the climb (0..1)
+	BeatDimStep = 0.07,                 -- each beat leaves the screen this much darker
+	OrbGrow = 0.08,                     -- each beat leaves the orb this much bigger (x its size)
+	GlowGrow = 0.45,                    -- and its glow (x the orb size)
+	Charge = { Rate = { 10, 16, 26, 40 }, Radius = 1.8, Time = 0.38, Size = 9 }, -- sparks a second streaming into the orb, by beat
 	WorldVolume = 0.35,                 -- the game's own sounds during the climb
 	HeartSound = "CsHeartbeat", HeartVolumes = { 0.7, 0.85, 1, 1.2 }, Riser = "CsRiser",
 	HoldAt = 2.60, HoldTime = 0.3, HoldDim = 0.9,
 	BreakAt = 2.90,
 	Break = {
 		Shards = 60, BigShards = 5, Distance = 0.75, Time = 0.9, Rays = 12, RaySpeed = 18,
+		Tint = 0.5,                     -- the tier-colour flash starts this transparent (under the shards)
+		ShowDim = 0.62,                 -- screen darkness behind the Showcase
 		RingTime = 0.55, Shake = 1.4, ShakeTime = 0.45, FovKick = 6, FovBack = 0.6,
 		Saturation = 0.25, SatTime = 0.6,
 		Sounds = { "BigBoom", "ChoirSwell" }, Haptic = "Burst",
@@ -324,7 +330,7 @@ RP.Surge = {
 	ReturnAt = 4.15, ReturnTime = 0.45, StarSound = "StarWhoosh", HudStagger = 0.05,
 	Length = 4.6,
 	SkipFrom = 1.0,                     -- tap to skip from here: straight to the Break, then a short Showcase
-	SkipShow = 0.9,
+	SkipShow = 0.6,                     -- the short Showcase after a skip (Break + this + Return ~ 1.2 s)
 	LowFx = 0.5,                        -- Performance on: counts x this
 }
 
@@ -338,17 +344,23 @@ RP.Cataclysm = {
 	Ritual = { MinSeconds = 2.4, MaxSeconds = 5, MinBeats = 5, MaxBeats = 8, BeatAccel = 0.82, MaxTeases = 3 },
 	MaxAt = 1e9,                        -- the CATACLYSM grows (log scale) from MegaAt up to these odds
 	Camera = { Back = 34, Up = 26, Orbit = 9, KickCloser = 0.06, WhipTime = 0.45, Fov = 62 }, -- studs, deg/s
-	Rings = { Radii = { 9, 15, 21 }, Segments = 22, Width = 0.9, Gap = 0.35, DrawTime = 0.35, Spin = { 18, -12, 8 } },
+	Rings = { Radii = { 9, 15, 21 }, Segments = 36, Width = 1.2, Gap = 0.12, Height = 0.35, DrawTime = 0.35, Spin = { 18, -12, 8 } },
 	Pillar = { Width = 6, Height = 420, Glow = 14, FlareWidth = 1.5, LowFx = false },
 	ImplodeAt = -0.5,                   -- seconds before the Shatter
 	ShatterTime = 0.3,
 	Shatter = { Shards = 30, Shake = 2.2, ShakeTime = 0.7, FovKick = 10, Dome = 320, DomeTime = 1.4,
+		Cells = { 6, 5 }, Tint = 0.5,     -- the dark screen breaks into cols x rows panes, each split in two along a random cut
 		Sounds = { "BigBoom", "BigBoomMid", "GlassShatter", "ChoirSwell" }, Haptic = "BigPull" },
 	CoronationTime = 1.9,
 	Coronation = { Scale = 3, Height = 14, BuildTime = 0.8, Turn = 20, HaloParts = 28, Sparkles = 10,
-		CamRadius = 1.35, CamLow = -0.25, CamArc = 50, Confetti = 70 },
+		CamRadius = 1.35, CamLow = -0.25, CamArc = 50, Confetti = 70,
+		Band = 0.42, BandDim = 0.55,     -- dark band behind the text at the bottom (of the screen height, darkness)
+		PillarWidth = 0.12 },            -- the light column thins to this behind the giant (x its width)
 	ReturnTime = 0.6, TapeStart = 0.8,
-	DimRitual = 0.25,                   -- screen darkness while the world shows (the ritual)
+	DimRitual = 0.42,                   -- screen darkness while the world shows (the ritual)
+	RitualOrbScale = 0.72,              -- the orb shrinks to this up top while the world shows
+	RitualCracks = 0.6,                 -- the screen cracks fade by this much when the world shows
+	RitualSaturation = -0.1,            -- colour comes back for the ritual, so the light reads
 }
 
 -- Ribbon over the item, by odds for the player (the last one whose At <= odds)

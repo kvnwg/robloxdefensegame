@@ -8,7 +8,8 @@
 -- come from Shared.Util.PullMoment, which the server uses too (shield, freeze, knockback, pillar, Auto Roll pause).
 -- One cleanup runs on every way out (finish, skip, death, the run ending, the character going, a watchdog) and puts
 -- back the camera, FOV, colour, sound, HUD, held ScreenGuis, controls and world parts.
--- Studio only: LocalPlayer attributes CutsceneTimeScale (0.1 = 10x slower) and CutsceneHoldAt (seconds: stop there)
+-- Studio only: LocalPlayer attributes CutsceneTimeScale (0.1 = 10x slower) and CutsceneHoldAt (seconds: stop there);
+-- setting CutsceneSkip does what a tap does (for tests: the MCP mouse tool takes over the play camera)
 -- for screenshots.
 
 local Players = game:GetService("Players")
@@ -51,12 +52,33 @@ local CYAN_SPLIT = Color3.fromRGB(40, 230, 255)
 -- ScreenGuis that stay on while a cutscene plays (every other one is held off, as focus mode does)
 local KEEP = {
 	TouchGui = true, Freecam = true, BubbleChat = true, DebugPanel = true, LoadingScreen = true, GameOverScreen = true,
-	AugmentUI = true, CeremonyUI = true, PhotoUI = true, Controls = true, TooltipUI = false,
+	AugmentUI = true, CeremonyUI = true, PhotoUI = true, Controls = true, TooltipUI = false, PullCutsceneProbe = true,
 }
 
 local current = nil -- the running director
 
 ---------------------------------------------------------------- small helpers
+-- a gui with no safe-area insets, to measure the whole screen in gui coordinates (phones keep guis out of the
+-- notch and the rounded corners; the cutscene's dim and letterbox should still reach the screen's edges)
+local probe
+local function screenRect()
+	if not (probe and probe.Parent) then
+		local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if not pg then return nil end
+		probe = Instance.new("ScreenGui")
+		probe.Name = "PullCutsceneProbe"
+		probe.IgnoreGuiInset = true
+		probe.ScreenInsets = Enum.ScreenInsets.None
+		probe.ResetOnSpawn = false
+		probe.Parent = pg
+	end
+	local size = probe.AbsoluteSize
+	if size.X < 10 or size.Y < 10 then return nil end
+	return probe.AbsolutePosition, size
+end
+task.defer(screenRect)
+local clipSaved = {} -- gui -> its ClipToDeviceSafeArea before the first cutscene changed it
+
 local function frame(props, parent)
 	local f = Instance.new("Frame")
 	f.BorderSizePixel = 0
@@ -285,8 +307,8 @@ function D:Step(dt)
 		if not self.held then
 			self.held = true
 			for _, x in ipairs(self.tweens) do
-				if x.PlaybackState == Enum.PlaybackState.Playing then
-					x:Pause()
+				if x.PlaybackState == Enum.PlaybackState.Playing or x.PlaybackState == Enum.PlaybackState.Delayed then
+					x:Pause() -- a tween still waiting on its delay would otherwise run on during the hold
 				end
 			end
 		end
@@ -367,6 +389,18 @@ function D:Build()
 	local gui = self.ctx.Gui
 	local s = self.s
 	self.scene = frame({ Name = "PullCutscene", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4 }, gui)
+	local pos, size = screenRect()
+	if pos and gui:IsA("ScreenGui") then
+		local off = pos - gui.AbsolutePosition
+		if off.Magnitude > 0.5 or (size - gui.AbsoluteSize).Magnitude > 0.5 then
+			if clipSaved[gui] == nil then
+				clipSaved[gui] = gui.ClipToDeviceSafeArea
+			end
+			gui.ClipToDeviceSafeArea = false
+			self.scene.Position = UDim2.fromOffset(off.X, off.Y)
+			self.scene.Size = UDim2.fromOffset(size.X, size.Y)
+		end
+	end
 	self.dim = frame({ Name = "Dim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLACK, BackgroundTransparency = 1, ZIndex = 1 }, self.scene)
 	self.back = frame({ Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, self.scene)
 	-- vignette: dark edges from two soft edge gradients (left/right and top/bottom)
@@ -397,8 +431,10 @@ function D:Build()
 	_ = s
 end
 
-function D:Flash(color, from, fade, delay)
-	local f = frame({ Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BackgroundTransparency = from or 0, ZIndex = 1 }, self.flash)
+-- under = true: behind the stage, rings and shards (a tint), else over everything (a white pop)
+function D:Flash(color, from, fade, delay, under)
+	local f = frame({ Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BackgroundTransparency = from or 0, ZIndex = 1 },
+		under and self.back or self.flash)
 	self:Tw(f, fade or 0.35, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, delay)
 	self:After((delay or 0) + (fade or 0.35) + 0.05, function() f:Destroy() end)
 	return f
@@ -442,11 +478,17 @@ function D:ReleaseHud(stagger)
 	local first, rest = {}, {}
 	for g in pairs(self.heldGuis) do
 		if g.Parent then
-			table.insert(g.Name == "RollUI" and first or rest, g)
+			local now = g.Name == "RollUI" or g.Name == "TouchGui" or g.Name == "Controls" -- with movement, not after
+			table.insert(now and first or rest, g)
 		end
 	end
 	table.clear(self.heldGuis)
 	for _, g in ipairs(first) do g.Enabled = true end
+	if self.controlsOff then -- movement comes back with the HUD
+		local c = self.controlsOff
+		self.controlsOff = nil
+		pcall(function() c:Enable() end)
+	end
 	player:SetAttribute("CutsceneUp", nil)
 	if stagger <= 0 then
 		player:SetAttribute("HudHidden", self.saved.Hud)
@@ -472,8 +514,8 @@ function D:MakeOrb()
 	sc.Scale = 0.55
 	sc.Parent = holder
 	local glowHolder = frame({ Name = "GlowHolder", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(3.4, 3.4), BackgroundTransparency = 1, ZIndex = 1 }, holder)
-	local _, glowFill = softGlow(glowHolder, self.color, 0.75, 1)
+		Size = UDim2.fromScale(2.6, 2.6), BackgroundTransparency = 1, ZIndex = 1 }, holder)
+	local _, glowFill = softGlow(glowHolder, self.color, 0.95, 1)
 	local outline = circle(frame({ Name = "Outline", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, 10 * s, 1, 10 * s), BackgroundColor3 = INK, ZIndex = 2 }, holder))
 	local body = circle(frame({ Name = "Body", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
@@ -607,9 +649,11 @@ function D:Climb()
 	self.ladder = self:Ladder()
 	orb.SetColor(tierColorOf(math.max(1, self.ladder[1] - 1)))
 	self:Tw(orb.Scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+	local biggest = 1 + SU.OrbGrow * (#SU.Beats - 1)
 	self.counter = label(self.climb, { Name = "Counter", Text = "", AnchorPoint = Vector2.new(0.5, 0),
-		Position = self.center + UDim2.fromOffset(0, orb.Size * 0.5 + 22 * s), Size = UDim2.fromOffset(420 * s, 40 * s),
+		Position = self.center + UDim2.fromOffset(0, orb.Size * 0.5 * biggest * (1 + SU.OrbPunch) + 16 * s), Size = UDim2.fromOffset(420 * s, 40 * s),
 		ZIndex = 6, Stroke = 3 * s })
+	self:Charge()
 	self.counterScale = Instance.new("UIScale")
 	self.counterScale.Parent = self.counter
 	self:Tw(self.dim, 0.4, { BackgroundTransparency = 1 - SU.ClimbDim })
@@ -635,23 +679,62 @@ function D:Climb()
 	end
 end
 
+function D:OrbCenter()
+	local orb = self.orb
+	return orb.Holder.AbsolutePosition + orb.Holder.AbsoluteSize * 0.5 - self.scene.AbsolutePosition
+end
+
 function D:Beat(i, color, strength)
 	local orb, s = self.orb, self.s
 	if not orb or not orb.Holder.Parent then return end
 	strength = strength or 1
+	self.beatN = i
 	orb.SetColor(color)
-	orb.Scale.Scale = 1 + SU.OrbPunch * (1 + 0.25 * (i - 1)) * strength
-	self:Tw(orb.Scale, 0.24, { Scale = 1 }, Enum.EasingStyle.Quad)
-	local pos = orb.Holder.AbsolutePosition + orb.Holder.AbsoluteSize * 0.5 - self.scene.AbsolutePosition
-	self:Ring(self.stage, pos, color, orb.Size, orb.Size * SU.RingSize * (0.8 + 0.2 * strength), SU.RingTime, 7 * s, 4)
-	local rest = self.dim.BackgroundTransparency
-	self.dim.BackgroundTransparency = math.max(0, rest - SU.BeatDim)
-	self:Tw(self.dim, 0.3, { BackgroundTransparency = rest })
-	self:FovKick(SU.Fov - SU.BeatFovKick * strength, 0.3, SU.Fov)
+	local rest = self.orbRest or 1
+	orb.Scale.Scale = rest * (1 + SU.OrbPunch * math.min(1 + 0.25 * (i - 1), 2) * strength)
+	self:Tw(orb.Scale, 0.24, { Scale = rest }, Enum.EasingStyle.Quad)
+	local pos = self:OrbCenter()
+	self:Ring(self.stage, pos, color, orb.Size * rest, orb.Size * rest * SU.RingSize * (0.8 + 0.2 * strength), SU.RingTime, 7 * s, 4)
+	local dimRest = self.dimRest or self.dim.BackgroundTransparency
+	self.dim.BackgroundTransparency = math.max(0, dimRest - SU.BeatDim)
+	self:Tw(self.dim, 0.3, { BackgroundTransparency = dimRest })
+	self:FovKick((self.fovRest or SU.Fov) - SU.BeatFovKick * strength, 0.3, self.fovRest or SU.Fov)
+end
+
+-- sparks streaming into the orb, faster each beat (the charge-up)
+function D:Charge()
+	local C = SU.Charge
+	local acc = 0
+	self.charging = true
+	self:Every(function(_, d)
+		local orb = self.orb
+		if not self.charging or not orb or not orb.Holder.Parent or (self.beatN or 0) < 1 then return end
+		acc += d * (C.Rate[math.min(self.beatN, #C.Rate)] or 10) * (self.low and SU.LowFx or 1)
+		while acc >= 1 do
+			acc -= 1
+			local c = self:OrbCenter()
+			local r = orb.Size * (self.orbRest or 1) * 0.5 * C.Radius * (0.8 + math.random() * 0.5)
+			local a = math.random() * math.pi * 2
+			local size = C.Size * self.s * (0.7 + math.random() * 0.7)
+			local f = circle(frame({ Name = "Charge", AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset(c.X + math.cos(a) * r, c.Y + math.sin(a) * r), Size = UDim2.fromOffset(size, size),
+				BackgroundColor3 = orb.Color:Lerp(WHITE, 0.55), BackgroundTransparency = 0.1, ZIndex = 4 }, self.climb or self.stage))
+			local t = C.Time * (0.8 + math.random() * 0.4)
+			self:Tw(f, t, { Position = UDim2.fromOffset(c.X, c.Y), Size = UDim2.fromOffset(size * 0.3, size * 0.3) },
+				Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			self:After(t, function() f:Destroy() end)
+		end
+	end)
 end
 
 function D:ClimbBeat(i)
 	local color = tierColorOf(self.ladder[i])
+	self.orbRest = 1 + SU.OrbGrow * (i - 1)
+	self.dimRest = 1 - (SU.ClimbDim + SU.BeatDimStep * (i - 1))
+	if self.orb then
+		local g = 2.6 + SU.GlowGrow * i
+		self:Tw(self.orb.GlowHolder, 0.3, { Size = UDim2.fromScale(g, g) })
+	end
 	self:Beat(i, color, 1)
 	self.counter.Text = SU.Counter[i]
 	self.counter.TextColor3 = WHITE
@@ -667,6 +750,7 @@ end
 function D:Hold()
 	local orb, s = self.orb, self.s
 	self.scramble = false
+	self.charging = false
 	AudioController.Moment({ Music = 0, World = 0, Seconds = 0.06 })
 	AudioController.StopSound(SU.Riser)
 	if orb then
@@ -705,8 +789,8 @@ function D:Burst(c, count, big, color, distance)
 	for i = 1, count do
 		local a = math.random() * math.pi * 2
 		local spark = i % 3 == 0
-		local w = spark and 5 * s or (3 + math.random() * 4) * s
-		local h = spark and 5 * s or (14 + math.random() * 26) * s
+		local w = spark and 6 * s or (4 + math.random() * 5) * s
+		local h = spark and 6 * s or (18 + math.random() * 34) * s
 		local f = frame({ Name = "Shard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(c.X, c.Y),
 			Size = UDim2.fromOffset(w, h), Rotation = math.deg(a) + 90, BackgroundColor3 = (i % 4 == 0) and WHITE or color:Lerp(WHITE, math.random() * 0.5),
 			ZIndex = 2 }, self.fx)
@@ -748,7 +832,7 @@ function D:Rays(color)
 	for i = 0, n - 1 do
 		local r = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.new(0, (i % 2 == 0 and 70 or 38) * s, 1, 0), Rotation = i * 180 / n,
-			BackgroundColor3 = color, BackgroundTransparency = 0.55, ZIndex = 1 }, holder)
+			BackgroundColor3 = color, BackgroundTransparency = 0.74, ZIndex = 1 }, holder)
 		local g = Instance.new("UIGradient")
 		g.Rotation = 90
 		g.Transparency = nseq({ { 0, 1 }, { 0.3, 0.55 }, { 0.47, 0.1 }, { 0.5, 0.05 }, { 0.53, 0.1 }, { 0.7, 0.55 }, { 1, 1 } })
@@ -776,7 +860,7 @@ function D:Break()
 	end
 	self.orb = nil
 	self:Flash(WHITE, 0, 0.12)
-	self:Flash(self.color, 0.25, 0.6, 0.06)
+	self:Flash(self.color, B.Tint or 0.5, 0.6, 0.06, true)
 	local c = self.cpx
 	self:Ring(self.fx, c, self.color, 40 * s, self.vp.Magnitude * 1.3, B.RingTime, 26 * s, 4)
 	self:Burst(c, math.floor(B.Shards * (self.low and SU.LowFx or 1)), self.low and 2 or B.BigShards, self.color)
@@ -786,7 +870,10 @@ function D:Break()
 	self.cc.Saturation = B.Saturation
 	self.cc.Brightness = 0.05
 	self:Tw(self.cc, B.SatTime, { Saturation = 0, Brightness = 0 })
-	self:Tw(self.dim, 0.35, { BackgroundTransparency = 0.45 })
+	self:Tw(self.dim, 0.35, { BackgroundTransparency = 1 - (B.ShowDim or 0.55) })
+	for _, v in ipairs(self.vig) do
+		self:Tw(v, 0.35, { BackgroundTransparency = 1 - math.min(1, SU.Vignette * 1.35) })
+	end
 	for _, name in ipairs(B.Sounds) do
 		self:Sound(name)
 	end
@@ -1172,12 +1259,20 @@ function D:Star(from, seconds)
 	local s = self.s
 	local to = self.target and (self.target - self.scene.AbsolutePosition) or Vector2.new(self.vp.X * 0.5, self.vp.Y * 0.95)
 	local star = frame({ Name = "Star", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(from.X, from.Y),
-		Size = UDim2.fromOffset(60 * s, 60 * s), BackgroundTransparency = 1, ZIndex = 6 }, self.fx)
-	softGlow(star, self.color:Lerp(WHITE, 0.5), 1, 6)
-	for i = 0, 1 do
-		frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1.6, 0, 0, 4 * s),
-			Rotation = i * 90 + 45, BackgroundColor3 = WHITE, ZIndex = 7 }, star)
+		Size = UDim2.fromOffset(70 * s, 70 * s), BackgroundTransparency = 1, ZIndex = 6 }, self.fx)
+	local glowH = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.5, 1.5),
+		BackgroundTransparency = 1, ZIndex = 6 }, star)
+	softGlow(glowH, self.color:Lerp(WHITE, 0.35), 1, 6)
+	local taper = nseq({ { 0, 1 }, { 0.3, 0.55 }, { 0.46, 0 }, { 0.54, 0 }, { 0.7, 0.55 }, { 1, 1 } })
+	for i, spec in ipairs({ { 0, 1, 7 }, { 90, 1, 7 }, { 45, 0.55, 4 }, { 135, 0.55, 4 } }) do
+		local bar = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(spec[2] * 1.3, 0, 0, spec[3] * s),
+			Rotation = spec[1], BackgroundColor3 = WHITE, BackgroundTransparency = i > 2 and 0.25 or 0, ZIndex = 7 }, star)
+		local g = Instance.new("UIGradient")
+		g.Transparency = taper
+		g.Parent = bar
 	end
+	circle(frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.22, 0.22),
+		BackgroundColor3 = WHITE, ZIndex = 8 }, star))
 	self:Sound(SU.StarSound)
 	local t0 = self.t
 	local last = 0
@@ -1188,7 +1283,7 @@ function D:Star(from, seconds)
 		local e = u * u
 		local p = from:Lerp(ctrl, e):Lerp(ctrl:Lerp(to, e), e)
 		star.Position = UDim2.fromOffset(p.X, p.Y)
-		star.Rotation = u * 360
+		star.Rotation = u * 90
 		if t - last > 0.016 then -- the comet trail
 			last = t
 			local d = circle(frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(p.X, p.Y),
@@ -1208,6 +1303,8 @@ function D:Star(from, seconds)
 end
 
 function D:ReturnCommon(seconds)
+	-- the choir's long tail ends with the moment instead of singing on over the game
+	AudioController.FadeSound("ChoirSwell", (seconds or 0.6) + 0.4)
 	self:Tw(self.boxTop, seconds, { Position = UDim2.fromScale(0, -SU.Letterbox) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	self:Tw(self.boxBottom, seconds, { Position = UDim2.fromScale(0, 1 + SU.Letterbox) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	for _, v in ipairs(self.vig) do
@@ -1345,16 +1442,38 @@ function D:Fracture()
 		controls:Disable()
 		self.controlsOff = controls
 	end
+	-- the touch thumbstick, jump and sprint buttons go too: they do nothing until the Return
+	local pg = player:FindFirstChild("PlayerGui")
+	if pg then
+		for _, n in ipairs({ "TouchGui", "Controls" }) do
+			local g = pg:FindFirstChild(n)
+			if g and g:IsA("ScreenGui") and g.Enabled then
+				g.Enabled = false
+				self.heldGuis[g] = true
+			end
+		end
+	end
 	if orb then
 		orb.Scale.Scale = 1.28
 		self:Tw(orb.Scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Quad)
 		orb.Glow.BackgroundColor3 = WHITE
 		self:Tw(orb.Glow, 0.4, { BackgroundColor3 = orb.Color })
-		-- cracks on the orb itself
+		-- cracks on the orb itself: jagged lines from an impact point, kept inside the ball
+		local R = orb.Size * 0.5
+		local hit = Vector2.new(R + (math.random() - 0.5) * R * 0.5, R + (math.random() - 0.5) * R * 0.5)
 		for i = 1, 5 do
-			local a = math.random() * 360
-			frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + math.cos(math.rad(a)) * 0.2, 0.5 + math.sin(math.rad(a)) * 0.2),
-				Size = UDim2.new(0.38 + i * 0.03, 0, 0, 2.5 * s), Rotation = a, BackgroundColor3 = WHITE, ZIndex = 6 }, orb.Cracks)
+			local a = (i - 1) / 5 * math.pi * 2 + (math.random() - 0.5) * 0.8
+			local p = hit
+			for _ = 1, 4 do
+				a += (math.random() - 0.5) * 1.1
+				local q = p + Vector2.new(math.cos(a), math.sin(a)) * R * (0.18 + math.random() * 0.14)
+				if (q - Vector2.new(R, R)).Magnitude > R * 0.94 then break end
+				local d = q - p
+				frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((p.X + q.X) * 0.5, (p.Y + q.Y) * 0.5),
+					Size = UDim2.fromOffset(d.Magnitude + 2, 2.5 * s), Rotation = math.deg(math.atan2(d.Y, d.X)),
+					BackgroundColor3 = WHITE, ZIndex = 6 }, orb.Cracks)
+				p = q
+			end
 		end
 	end
 	local c = orb and (orb.Holder.AbsolutePosition + orb.Holder.AbsoluteSize * 0.5 - self.scene.AbsolutePosition) or self.cpx
@@ -1483,18 +1602,36 @@ function D:Ritual()
 	local s = self.s
 	local orb = self.orb
 	self:RitualCamera()
-	self:Tw(self.dim, 0.45, { BackgroundTransparency = 1 - CA.DimRitual })
+	self.dimRest = 1 - CA.DimRitual
+	self:Tw(self.dim, 0.45, { BackgroundTransparency = self.dimRest })
+	self:Tw(self.cc, 0.5, { Saturation = CA.RitualSaturation or 0, Brightness = 0 })
+	local orbScale = CA.RitualOrbScale or 0.72
+	self.orbRest = orbScale
+	self.fovRest = CA.Camera.Fov - self.saved.Fov
 	if orb then
 		self:Tw(orb.Holder, 0.5, { Position = UDim2.fromScale(0.5, 0.24) }, Enum.EasingStyle.Quart)
-		self:Tw(orb.Scale, 0.5, { Scale = 0.72 }, Enum.EasingStyle.Quart)
-		self:Fov(CA.Camera.Fov - self.saved.Fov, 0.45)
+		self:Tw(orb.Scale, 0.5, { Scale = orbScale }, Enum.EasingStyle.Quart)
+		self:Tw(orb.GlowHolder, 0.5, { Size = UDim2.fromScale(3.6, 3.6) })
+		self:Fov(self.fovRest, 0.45)
 	end
 	if self.counter then
-		self:Tw(self.counter, 0.4, { Position = UDim2.new(0.5, 0, 0.24, SU.OrbSize * s * 0.72 * 0.5 + 14 * s), TextTransparency = 0.1 }, Enum.EasingStyle.Quart)
+		local below = SU.OrbSize * s * orbScale * 0.5 * (1 + SU.OrbPunch * 2) + 12 * s
+		local target = UDim2.new(0.5, 0, 0.24, below)
+		self:Tw(self.counter, 0.4, { Position = target, TextTransparency = 0 }, Enum.EasingStyle.Quart)
+		local b = self.counter.TextBounds
+		local pill = frame({ Name = "CounterPill", AnchorPoint = Vector2.new(0.5, 0), Position = self.counter.Position,
+			Size = UDim2.fromOffset(b.X + 28 * s, self.counter.AbsoluteSize.Y + 6 * s), BackgroundColor3 = INK, BackgroundTransparency = 1,
+			ZIndex = 5 }, self.counter.Parent)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0.5, 0)
+		c.Parent = pill
+		pill.Position = self.counter.Position - UDim2.fromOffset(0, 3 * s)
+		self:Tw(pill, 0.4, { Position = target - UDim2.fromOffset(0, 3 * s), BackgroundTransparency = 0.3 }, Enum.EasingStyle.Quart)
+		self.counterPill = pill
 	end
 	if self.crackHolder then
 		for _, f in ipairs(self.crackHolder:GetChildren()) do
-			self:Tw(f, 0.4, { BackgroundTransparency = math.min(1, (f:GetAttribute("Alpha") or 0) + 0.35) })
+			self:Tw(f, 0.4, { BackgroundTransparency = math.min(1, (f:GetAttribute("Alpha") or 0) + (CA.RitualCracks or 0.6)) })
 		end
 	end
 	local root = rootOf()
@@ -1553,6 +1690,7 @@ end
 
 function D:Implode()
 	local orb = self.orb
+	self.charging = false
 	AudioController.StopSound("SubDrone")
 	AudioController.StopSound("ChoirSwell")
 	AudioController.StopSound(SU.Riser)
@@ -1574,6 +1712,9 @@ function D:Implode()
 		local st = self.counter:FindFirstChildOfClass("UIStroke")
 		if st then self:Tw(st, 0.2, { Transparency = 1 }) end
 	end
+	if self.counterPill then
+		self:Tw(self.counterPill, 0.2, { BackgroundTransparency = 1 })
+	end
 	if self.crackHolder then
 		for _, f in ipairs(self.crackHolder:GetChildren()) do
 			self:Tw(f, 0.3, { BackgroundTransparency = 1 })
@@ -1583,55 +1724,78 @@ function D:Implode()
 	self.camKick = 0.8
 end
 
--- the dark screen breaks into glass shards that fly out and fall, showing the world in full colour
+-- the dark screen breaks into glass that flies out and falls, showing the world in full colour. Each pane of a
+-- cols x rows grid is two shards split along a random cut (a hard step in a UIGradient's transparency; the two use
+-- the same cut, one keeps each side), so on the first frame they tile the screen exactly, then come apart.
 function D:Shards()
 	local s = self.s
 	local vp = self.vp
-	local cols, rows = 6, 5
-	if self.low then cols, rows = 4, 4 end
+	local cells = (CA.Shatter.Cells or { 6, 5 })
+	local cols, rows = cells[1], cells[2]
+	if self.low then cols, rows = math.max(3, cols - 2), math.max(3, rows - 1) end
 	local cw, ch = vp.X / cols, vp.Y / rows
-	local glass = BLACK:Lerp(self.color, 0.08)
+	local dark = BLACK:Lerp(self.color, 0.05)
+	local light = BLACK:Lerp(self.color, 0.32)
 	local shards = {}
 	for i = 0, cols - 1 do
 		for j = 0, rows - 1 do
-			local cx = (i + 0.5) * cw + (math.random() - 0.5) * cw * 0.2
-			local cy = (j + 0.5) * ch + (math.random() - 0.5) * ch * 0.2
-			local f = frame({ Name = "Glass", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy),
-				Size = UDim2.fromOffset(cw * 1.12, ch * 1.12), Rotation = (math.random() - 0.5) * 10, BackgroundColor3 = glass,
-				BackgroundTransparency = 0.03, ZIndex = 1 }, self.fx)
-			local st = Instance.new("UIStroke")
-			st.Color = WHITE
-			st.Thickness = 2 * s
-			st.Transparency = 0.1
-			st.Parent = f
-			local dir = Vector2.new(cx, cy) - self.cpx
-			if dir.Magnitude < 1 then dir = Vector2.new(0, -1) end
-			local v = dir.Unit * (500 + math.random() * 700) * s + Vector2.new(0, -150 * s)
-			table.insert(shards, { F = f, S = st, P = Vector2.new(cx, cy), V = v, R = (math.random() - 0.5) * 400, W = Vector2.new(cw * 1.12, ch * 1.12) })
+			local cx, cy = (i + 0.5) * cw, (j + 0.5) * ch
+			local rot = math.random() * 360
+			local cut = 0.4 + math.random() * 0.2
+			local out = Vector2.new(cx, cy) - self.cpx
+			if out.Magnitude < 1 then out = Vector2.new(0, -1) end
+			local axis = Vector2.new(math.cos(math.rad(rot)), math.sin(math.rad(rot)))
+			for side = 0, 1 do
+				local f = frame({ Name = "Glass", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy),
+					Size = UDim2.fromOffset(cw + 2, ch + 2), BackgroundColor3 = WHITE, BackgroundTransparency = 0.03, ZIndex = 1 }, self.fx)
+				local g = Instance.new("UIGradient")
+				g.Rotation = rot
+				g.Color = ColorSequence.new(side == 0 and light or dark, side == 0 and dark or light)
+				g.Transparency = side == 0 and nseq({ { 0, 0 }, { cut, 0 }, { cut + 0.002, 1 }, { 1, 1 } })
+					or nseq({ { 0, 1 }, { cut, 1 }, { cut + 0.002, 0 }, { 1, 0 } })
+				g.Parent = f
+				-- outward from the centre of the screen, and apart along the cut
+				local apart = axis * (side == 0 and -1 or 1) * (120 + math.random() * 120) * s
+				local v = out.Unit * (450 + math.random() * 650) * s + apart + Vector2.new(0, -160 * s)
+				table.insert(shards, { F = f, P = Vector2.new(cx, cy), V = v, R = (math.random() - 0.5) * 420, Rot = 0, W = Vector2.new(cw + 2, ch + 2) })
+			end
 		end
 	end
+	-- a bright crack line flashes along each pane's edges for a frame or two
 	local t0 = self.t
 	local fn
 	fn = self:Every(function(t, dt)
 		local u = t - t0
 		for _, sh in ipairs(shards) do
 			if sh.F.Parent then
-				sh.V += Vector2.new(0, 1400 * s) * dt
+				sh.V += Vector2.new(0, 1500 * s) * dt
 				sh.P += sh.V * dt
 				sh.F.Position = UDim2.fromOffset(sh.P.X, sh.P.Y)
-				sh.F.Rotation += sh.R * dt
-				local k = 1 + u * 0.6
+				sh.Rot += sh.R * dt
+				sh.F.Rotation = sh.Rot
+				local k = 1 + u * 0.7 -- towards the camera
 				sh.F.Size = UDim2.fromOffset(sh.W.X * k, sh.W.Y * k)
-				local a = math.clamp((u - 0.25) / 0.45, 0, 1)
-				sh.F.BackgroundTransparency = 0.03 + 0.97 * a
-				sh.S.Transparency = 0.1 + 0.9 * a
+				sh.F.BackgroundTransparency = 0.03 + 0.97 * math.clamp((u - 0.3) / 0.45, 0, 1)
 			end
 		end
-		if u > 0.8 then
+		if u > 0.85 then
 			for _, sh in ipairs(shards) do sh.F:Destroy() end
 			table.remove(self.every, table.find(self.every, fn))
 		end
 	end)
+	-- the grid lines glow white for an instant before the panes fly
+	for i = 1, cols - 1 do
+		local l = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(i * cw, 0), Size = UDim2.new(0, 2 * s, 1, 0),
+			BackgroundColor3 = self.color:Lerp(WHITE, 0.6), BackgroundTransparency = 0.4, ZIndex = 2 }, self.fx)
+		self:Tw(l, 0.15, { BackgroundTransparency = 1 })
+		self:After(0.16, function() l:Destroy() end)
+	end
+	for j = 1, rows - 1 do
+		local l = frame({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(0, j * ch), Size = UDim2.new(1, 0, 0, 2 * s),
+			BackgroundColor3 = self.color:Lerp(WHITE, 0.6), BackgroundTransparency = 0.4, ZIndex = 2 }, self.fx)
+		self:Tw(l, 0.15, { BackgroundTransparency = 1 })
+		self:After(0.16, function() l:Destroy() end)
+	end
 end
 
 function D:Shatter()
@@ -1648,7 +1812,7 @@ function D:Shatter()
 	self.dim.BackgroundTransparency = 1
 	self:Shards()
 	self:Flash(WHITE, 0, 0.14)
-	self:Flash(self.color, 0.2, 0.6, 0.09)
+	self:Flash(self.color, S.Tint or 0.5, 0.6, 0.09, true)
 	self:Ring(self.fx, self.cpx, self.color, 40 * s, self.vp.Magnitude * 1.4, 0.6, 30 * s, 4)
 	self:Burst(self.cpx, math.floor(SU.Break.Shards * (self.low and SU.LowFx or 1)), self.low and 2 or 6, self.color, 0.9)
 	self:Shake(S.Shake, S.ShakeTime)
@@ -1674,6 +1838,9 @@ end
 
 function D:Coronation()
 	local G, s, vp = CA.Coronation, self.s, self.vp
+	if self.pillar then
+		self.pillar:Thin(G.PillarWidth or 0.12, 0.4)
+	end
 	local root = rootOf()
 	if root and self.item then
 		self.giant = PullWorldFx.Giant(self.item, self.result.Mutation, root.Position, self.color)
@@ -1701,6 +1868,13 @@ function D:Coronation()
 	-- the text: ribbon up top, name / tier / odds / Luck along the bottom
 	local textHolder = frame({ Name = "CardText", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1 }, self.text)
 	self.cardText = textHolder
+	local band = frame({ Name = "Band", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1 - SU.Letterbox, 1),
+		Size = UDim2.new(1, 0, G.Band or 0.4, 0), BackgroundColor3 = BLACK, BackgroundTransparency = 1, ZIndex = 1 }, textHolder)
+	local bg = Instance.new("UIGradient")
+	bg.Rotation = 90
+	bg.Transparency = nseq({ { 0, 1 }, { 0.45, 0.45 }, { 1, 0 } })
+	bg.Parent = band
+	self:Tw(band, 0.4, { BackgroundTransparency = 1 - (G.BandDim or 0.55) })
 	local W = SU.Show
 	local rh = W.RibbonSize * s * 1.1
 	self:Ribbon(textHolder, self.plan.Banner, UDim2.fromOffset(vp.X * 0.5, vp.Y * SU.Letterbox + rh * 0.9), rh)
@@ -1806,6 +1980,7 @@ function D:CataclysmReturn()
 	AudioController.Moment({ Tape = 1, Muffle = false, Seconds = CA.TapeStart })
 	self:ReturnCommon(seconds)
 	if self.pillar then
+		self.pillar:Thin(0.06, 0.4, 0.6)
 		self.pillar:Linger((GameConfig.Reveal.Moment or {}).PillarLinger or 4)
 		self.pillar = nil
 	end
@@ -1913,7 +2088,15 @@ function D:Cleanup(abrupt)
 	end
 	if self.scene then
 		local sc = self.scene
-		task.delay(abrupt and 0 or 1.1, function() sc:Destroy() end) -- leftover sparkles drift down
+		local gui = self.ctx.Gui
+		task.delay(abrupt and 0 or 1.1, function()
+			sc:Destroy() -- leftover sparkles drift down
+			-- give the safe-area clip back unless a newer cutscene has the gui now
+			if gui and clipSaved[gui] ~= nil and not (current and current.scene and current.scene.Parent == gui) then
+				gui.ClipToDeviceSafeArea = clipSaved[gui]
+				clipSaved[gui] = nil
+			end
+		end)
 	end
 	if self.ctx.Done then
 		pcall(self.ctx.Done, abrupt)
@@ -1952,9 +2135,17 @@ function PullCutscene.Play(result, ctx, plan)
 	end
 	self:At(self.length, function() self:Finish() end)
 	table.insert(self.conns, RunService.RenderStepped:Connect(function(dt)
-		self:Step(math.min(dt, 0.1))
+		self:Step(math.min(dt, 0.5)) -- the timeline keeps real time (its tweens do), only a long hitch is cut
 	end))
 	-- tap / click anywhere to skip (where allowed); input the game used (the thumbstick) doesn't count
+	if isStudio() then
+		player:SetAttribute("CutsceneSkip", nil)
+		table.insert(self.conns, player:GetAttributeChangedSignal("CutsceneSkip"):Connect(function()
+			if player:GetAttribute("CutsceneSkip") and self.skip and self.t >= self.skipFrom then
+				self.skip()
+			end
+		end))
+	end
 	table.insert(self.conns, UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then return end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -1983,7 +2174,9 @@ function PullCutscene.Play(result, ctx, plan)
 		local waited = 0
 		while not self.dead do
 			local dt = task.wait(0.25)
-			waited += dt * self:scale()
+			if not self.held then -- a screenshot hold (CutsceneHoldAt) doesn't count
+				waited += dt * self:scale()
+			end
 			if not self.held and waited > self.length + 2 then
 				warn("[PullCutscene] watchdog: cleaned up a cutscene that ran too long")
 				abort()

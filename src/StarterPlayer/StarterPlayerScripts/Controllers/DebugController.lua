@@ -32,9 +32,15 @@ function DebugController:Start()
 		["Daily day 7"] = { "DailyDay", 7 },
 	}
 	for label, args in pairs(actions) do
-		local b = list:WaitForChild("Btn_" .. label)
-		b.Activated:Connect(function()
-			request:FireServer(table.unpack(args))
+		task.spawn(function() -- one missing button must not hold up the others
+			local b = list:WaitForChild("Btn_" .. label, 10)
+			if not b then
+				warn("[DebugController] no button Btn_" .. label .. " in StarterGui.DebugPanel")
+				return
+			end
+			b.Activated:Connect(function()
+				request:FireServer(table.unpack(args))
+			end)
 		end)
 	end
 

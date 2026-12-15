@@ -222,6 +222,8 @@ end
 local LEGACY_REVEAL = { RevealPop = true, RareChime = true, EpicStinger = true }
 local lastItemResultAt = -1
 
+local fading2D = {} -- pooled player -> its fade-out tween (FadeSound); a new play on it cancels the fade
+
 local function play2D(name, info, opts)
 	init()
 	local pool = pools2D[name]
@@ -237,6 +239,10 @@ local function play2D(name, info, opts)
 		pools2D[name] = pool
 	end
 	local p = nextIndex(pool)
+	if fading2D[p] then
+		fading2D[p]:Cancel()
+		fading2D[p] = nil
+	end
 	p.Volume = (info.Volume or 0.5) * ((opts and opts.Volume) or 1)
 	p.PlaybackSpeed = speedFor(info, opts)
 	p.TimePosition = (opts and tonumber(opts.StartAt)) or 0
@@ -524,6 +530,24 @@ function AudioController.StopSound(name)
 		end
 	end
 end
+-- fades the playing copies of a 2D sound out over `seconds`, then stops them (a long tail ending with its moment)
+function AudioController.FadeSound(name, seconds)
+	local pool = pools2D[name]
+	if not pool then return end
+	for _, p in ipairs(pool.list) do
+		if p.IsPlaying then
+			if fading2D[p] then fading2D[p]:Cancel() end
+			local tw = TweenService:Create(p, TweenInfo.new(seconds or 0.6, Enum.EasingStyle.Quad), { Volume = 0 })
+			fading2D[p] = tw
+			tw.Completed:Connect(function(state)
+				if fading2D[p] == tw then fading2D[p] = nil end
+				if state == Enum.TweenStatus.Completed then p:Stop() end
+			end)
+			tw:Play()
+		end
+	end
+end
+
 local ambPlayers = {}
 local currentAmb
 local alarmPlayers = {}
