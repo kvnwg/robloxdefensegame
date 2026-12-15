@@ -11,7 +11,7 @@ return {
 		UpperTorso = { 0.5, 13, 0.5 },
 	},
 	Neon = { 7 }, -- palette entries drawn in Neon
-	Kit = { Joints = { Tail = { Anim = "Sway", Axis = "X", Amp = 0.3, Freq = 2.2, Chop = 0.7 } }, Swing = 0.22 },
+	Kit = { Joints = { Tail = { Anim = "Sway", Axis = "X", Amp = 0.3, Freq = 2.2, Chop = 0.7 } }, Swing = 0.22, Puff = Color3.fromHex("e0679a") },
 	-- part, palette index, x, y, z, sizeX, sizeY, sizeZ (voxel corners)
 	Boxes = {
 		{ "LeftUpperLeg", 1, -3, 1, -5, 2, 3, 2 },

@@ -7,7 +7,7 @@ return {
 		Head = { 0, 16, 0 },
 		UpperTorso = { 0, 0, 0 },
 	},
-	Kit = { Bob = 0.98, Stride = 6.3, Joints = { Antenna = { Amp = 0.3 }, Root = { LungePitch = 0.1 } }, Puff = Color3.fromHex("72c454") },
+	Kit = { Bob = 0.98, Stride = 6.3, Joints = { Head = { Anim = "Sway", Axis = "Z", Amp = 0.2, Freq = 5 }, Root = { LungePitch = 0.1 } }, Puff = Color3.fromHex("72c454") },
 	-- part, palette index, x, y, z, sizeX, sizeY, sizeZ (voxel corners)
 	Boxes = {
 		{ "UpperTorso", 1, -10, 4, -3, 20, 8, 6 },

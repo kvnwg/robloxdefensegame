@@ -14,7 +14,7 @@ return {
 		RightUpperLeg = { 2.5, 4, 0.5 },
 		UpperTorso = { 0.5, 6, 0.5 },
 	},
-	Kit = { Bob = 0.158, Joints = { UpperTorso = { Anim = "Twist", Amp = 0.08, Chop = -0.38 }, Root = { LungePitch = 0.1 }, RightUpperArm = { Chop = 1.6 }, LeftUpperArm = { Chop = 1.6 } } },
+	Kit = { Bob = 0.158, Joints = { UpperTorso = { Anim = "Twist", Amp = 0.08, Chop = -0.38 }, Root = { LungePitch = 0.1 }, RightUpperArm = { Chop = 1.6 }, LeftUpperArm = { Chop = 1.6 } }, Puff = Color3.fromHex("a2c054") },
 	-- part, palette index, x, y, z, sizeX, sizeY, sizeZ (voxel corners)
 	Boxes = {
 		{ "LeftEar", 1, -14, 19, -1, 2, 2, 2 },

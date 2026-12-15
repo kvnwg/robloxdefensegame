@@ -12,6 +12,8 @@ return {
 		RightUpperLeg = { 2.5, 6, -0.5 },
 		UpperTorso = { 0.5, 8, 0.5 },
 	},
+	Neon = { 5, 8 }, -- palette entries drawn in Neon
+	Kit = { Bob = 0.193, Joints = { UpperTorso = { Anim = "Twist", Amp = 0.08, Chop = -0.38 }, Root = { LungePitch = 0.1 }, RightUpperArm = { Chop = 1.7 }, LeftUpperArm = { Chop = 1.7 } }, Puff = Color3.fromHex("5f9ee2") },
 	-- part, palette index, x, y, z, sizeX, sizeY, sizeZ (voxel corners)
 	Boxes = {
 		{ "LeftUpperLeg", 1, -3, 0, -3, 3, 2, 5 },

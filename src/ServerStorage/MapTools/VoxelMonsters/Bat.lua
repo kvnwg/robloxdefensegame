@@ -12,7 +12,7 @@ return {
 		RightWing = { 6, 11, 3 },
 		UpperTorso = { 0.5, 2, 0.5 },
 	},
-	Kit = { Joints = { LeftWing = { Anim = "Flap", Freq = 12, Amp = 0.8, Dir = -1 }, RightWing = { Anim = "Flap", Freq = 12, Amp = 0.8, Dir = 1 }, LeftEar = { Amp = 0.2 }, RightEar = { Amp = 0.2 } } },
+	Kit = { Joints = { LeftWing = { Anim = "Flap", Freq = 12, Amp = 0.8, Dir = -1 }, RightWing = { Anim = "Flap", Freq = 12, Amp = 0.8, Dir = 1 }, LeftEar = { Amp = 0.2 }, RightEar = { Amp = 0.2 } }, Puff = Color3.fromHex("ad6c95") },
 	-- part, palette index, x, y, z, sizeX, sizeY, sizeZ (voxel corners)
 	Boxes = {
 		{ "UpperTorso", 1, -4, 7, -5, 2, 3, 1 },

@@ -8,7 +8,7 @@ return {
 		UpperTorso = { 0, 0, 0 },
 	},
 	Neon = { 6 }, -- palette entries drawn in Neon
-	Kit = { Bob = 1.008, Stride = 6.48, Joints = { Antenna = { Amp = 0.25 }, Root = { LungePitch = 0.1 } }, Puff = Color3.fromHex("6442a8") },
+	Kit = { Bob = 1.008, Stride = 6.48, Joints = { Head = { Anim = "Sway", Axis = "Z", Amp = 0.2, Freq = 6 }, Root = { LungePitch = 0.1 } }, Puff = Color3.fromHex("6442a8") },
 	-- part, palette index, x, y, z, sizeX, sizeY, sizeZ (voxel corners)
 	Boxes = {
 		{ "UpperTorso", 1, -10, 4, -3, 20, 8, 6 },

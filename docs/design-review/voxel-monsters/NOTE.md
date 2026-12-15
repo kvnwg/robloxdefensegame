@@ -81,12 +81,14 @@ Run from `tools/voxel`: `python build.py` (everything), `python build.py orc` (o
      - The octopus only lifted the tips of its two front tentacles; the side tentacles rolled on the spot, and their back edges dipped under the ground. Now the arm pivots sit behind both arm tentacles, the front pair whips up on the hit, and they skip the wind-up (`ChopWind`).
    - **Octopus** (Ink Spitter): its head was a straight-sided barrel with small eyes. Now it is an egg with a light cap, big goggle eyes either side of a nose ridge, and tentacles that arch, wave and curl up at the tips, as on the sheet (69 → 94 parts).
    - **Ink octopus colours:** its tentacles kept two gold shades, because the variant's colour family missed them. A new audit lists, for every variant, the base colours it leaves alone that sit close in hue to one it recolours. The rest are meant to stay (bone, horns, teeth, wood, gold trim, eyes).
+   - **Kraken** (Tide Leviathan, the Ocean's last boss): rebuilt from its blocky first pass. It has a tall egg mantle with a dark band and pale spots, big gold-ringed eyes low on the front, and two thick tentacle arches beside the mantle with round tops. The ground tentacles curl up at the tips, with pink undersides. It is now 245 parts (314 during the rework). On a hit the arches slam forward and down. The ground tentacles sway about Y, so their tips never go into the ground. Still short of the sheet: the base reads as a mat of square tentacles, not long round ones splaying out, and the sheet's diagonal centre hook is missing (diagonal tentacles cost too many parts).
    - **Ragdoll budget:** the oldest ragdoll fades out in 0.15 s to make room, instead of vanishing.
+   - **Rebuilt everything** at the end. The data modules in git dated from before the kit export (some had no `Kit` or `Neon`), and `Data.Enemies` had no `Kit` fields yet. Both are current now, and every one of the 63 enemies names one of the 93 kits.
    - **Boss titles** (`Fx.BossCard.Titles`) checked against the monsters they now are. Five changed with their new names: Sunscorched Minotaur "Bull of the Burning Sands", Glacier Giant "Walker of the Endless Ice", Mire Queen "Queen of the Mire Swarm", Dread Knight "Oathbreaker of the Hollow" and Blackwood Scarecrow "Watcher of the Dead Fields".
 
 ## Budgets
 
-- **Parts:** regulars 46–104 (most 55–85; the cube3D Grasslands monsters are ~55); bosses up to ~240.
+- **Parts:** regulars 46–104 (most 55–85; the cube3D Grasslands monsters are ~55; the octopus is 94); bosses up to 245 (the kraken).
 - **Shadows:** at most 300 enemies are alive. Only parts at least a fifth of the monster's height cast a shadow (`EnemyModels`, bosses keep all), so a horde keeps its shadow cost.
 
 ## Known limits
