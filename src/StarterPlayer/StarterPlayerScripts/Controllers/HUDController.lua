@@ -289,6 +289,8 @@ function HUDController:Start()
 			remotes:WaitForChild("RunRequest"):FireServer("NextWave")
 		end
 	end)
+	local WAVE_TICKS = (require(ReplicatedStorage.Shared.Data.Audio).Countdown or {}).WaveLast or 3
+	local lastWaveLeft
 	local function refreshWaveCtl()
 		local state = runState:GetAttribute("State")
 		local inRun = runState:GetAttribute("Mode") ~= "Lobby" and (state == "Wave" or state == "Intermission")
@@ -311,7 +313,13 @@ function HUDController:Start()
 			startBtn.BackgroundColor3 = Color3.fromRGB(120, 124, 138)
 			startPulse.Scale = 1
 		elseif at > 0 then
-			startBtn.Text = "WAVE " .. nextWave .. " IN " .. math.max(0, math.ceil(at - workspace:GetServerTimeNow())) .. "s"
+			local left = math.max(0, math.ceil(at - workspace:GetServerTimeNow()))
+			startBtn.Text = "WAVE " .. nextWave .. " IN " .. left .. "s"
+			if left ~= lastWaveLeft and left >= 1 and left <= WAVE_TICKS then -- the last seconds tick, rising
+				local okA, A = pcall(require, script.Parent.AudioController)
+				if okA and A.CountdownTick then A.CountdownTick(left, WAVE_TICKS) end
+			end
+			lastWaveLeft = left
 			startBtn.BackgroundColor3 = UIKit.Green
 			startPulse.Scale = 1
 		else

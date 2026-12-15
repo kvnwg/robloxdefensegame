@@ -502,6 +502,25 @@ StarterGui                      — UI
   - **Timing:** `LockDelay(model)` / `Busy(model)`. PolishFx dust and the TierVfx place flash wait for the lock, and TierVfx builds its effects only after the assembly.
   - **Tuning:** `Data.Fx.Assemble`; sounds `Data.Audio.Sfx` AssembleStart/Tick/Whir/Lock; haptics `Data.Haptics` PlaceTick/PlaceLock/PlaceLockSmall.
 - **Haptics:** `HapticController.Play(name)` plays `Data.Haptics.Effects` (HapticEffect: built-in types or a Custom waveform) on phones and gamepads. Settings > **Vibration** toggles player attribute `VibrationOn` (saved via `SettingsRequest`).
+  - **Every sound can vibrate** (feel pass F5): `AudioController.Play(name)` also plays `Data.Haptics.BySound[name]`, even with SFX muted. The table pairs sounds with effects:
+
+    | Effect | Sounds |
+    |---|---|
+    | UIClick | every button press (`UIClick`), photo shutter |
+    | Error (two short buzzes) | `Error` |
+    | Light | sell, pick up, countdown ticks |
+    | RollTick | Lucky Spin wheel ticks |
+    | Reward (a swell) | power-up (boost, Run Shop, PLAY SOLO), spin win, upgrade, die, level up, augment pick, revive, Luck jackpot |
+    | Notify | checkpoint, augment offer |
+    | Lucky (double tick) | a Luck multiplier lands |
+    | Burst / BigPull | a rare pull bursts / a cutscene pull; also rebirth, world cleared, game over, boss entrance |
+    | Heartbeat | each heartbeat of a rare-pull build-up |
+    | Hurt (at most twice a second) / Hit | you take damage / your structure breaks |
+    | Wave / BossWave | wave horns |
+    | Wind | a wind gust |
+
+    Placing (`PlaceAssemblyController`) and the roll ticker (`RevealController`) call `HapticController` themselves.
+  - **Sound gaps filled by the audit:** a soft sweep when a menu opens and a light whoosh when the last one closes (`AudioController` on the `MenuOpen` attribute: `PanelOpen` / `PanelClose`); server reward toasts chime (`gold` and "Rebirth unlocked" play `LevelUp`, `trophy` (quest complete, new title or skin) plays `Checkpoint`); countdown ticks that rise in pitch over the last `Audio.Countdown.WaveLast` (3) seconds of the AUTO WAVE countdown (`HUDController`) and the last `PartyLast` (5) of a party start (`PlayMenuController`), via `AudioController.CountdownTick` and the `CountTick` sound.
 - **UI theme pass** (user request 2026-12-14, plan `docs/design-review/ui-theme/PLAN.md`): one window look from the reference recording, tokens in `Data.UI.Theme` and `UIKit.T` (charcoal `2B2B30` windows in thick near-black outlines, Montserrat Heavy/Bold, white text with strokes). `PanelKit.header(win, {Title, Icon, Color, Height, OnClose})` draws every window's header: a bar in the colour of the tile that opens it (`Theme.Headers`), checker, dark lip, glossy breakout icon, stroked title, red square X. Used by every PanelKit menu and by Settings, Rebirth / Rebirth Stats, Index, Bag and Odds. `UIKit.button` = glossy colour block with a lip and a white label stroked in its dark shade; `PanelKit.row` = near-black checkered card; `PanelKit.tabStyle` = grey pills, the active one in the header colour; roll bar BAG / BUILD / ODDS / FOCUS are glossy blocks with breakout icons; the wave card and boss bar are charcoal checkered cards.
   - Later in the pass:
     - Settings uses a real glossy gear (`Icons.Settings`, free decal 109355848827921). `UIKit.icon`'s emoji fallback now maps image properties onto text.
@@ -527,11 +546,11 @@ StarterGui                      — UI
   - **PLAY button** (`PlayMenuController`, `UI.Hud.PlayMenu.Button`): glossy green, breathing (`Breathe`), with a fire-sword glossIcon breaking out of its left end (`Rock`), a stroked white label and a shine sweep. Teal "PARTY n/m" in a party.
   - **PLAY menu world cards** (`UI.Hud.PlayMenu.Card`):
     - Each card is its world's lobby portal art (`LobbyPortals.DrawArt`, horizon at `LobbyPortals.ArtHorizon`, placed at `HorizonAt` of the card) in a rounded CanvasGroup, with a number badge in the world colour, the name and a status line (difficulty / Saved at wave N / Cleared / Clear world N).
-    - Locked cards are tinted (`LockedTint`) with a lock chest in the corner. A tap on one plays `Error`, the `Hit` haptic and a wiggle.
+    - Locked cards are tinted (`LockedTint`) with a lock chest in the corner. A tap on one plays `Error` (with its vibration) and a wiggle.
     - The picked card gets a gold outline and a check that pops in, with `Tier_Common` pitched per world and a `UIClick` haptic.
     - Cards scale in (`UIKit.listIn`) with `PanelOpen` when the menu opens.
     - The card height follows the rows that are showing, so the WITH OTHERS and party views fit too.
-  - **Under the cards:** a NEW RUN / CONTINUE · N switch and a green PLAY SOLO naming the world, which plays `BuildOpen` + `PowerUp` with the `PlaceLockSmall` haptic. The co-op note moved into the subtitle.
+  - **Under the cards:** a NEW RUN / CONTINUE · N switch and a green PLAY SOLO naming the world, which plays `BuildOpen` + `PowerUp` (with the Reward vibration). The co-op note moved into the subtitle.
   - **Compact mode** (window under `CompactBelow` 420 px or screen under `CompactViewport` 460 px, i.e. phones): no subtitle, slimmer tabs (`CompactTabHeight`) and solo row (`CompactSoloRowHeight`), and the cards in one row you swipe sideways (vertical fill, one per column).
   - `PartyUI` DisplayOrder 24, above the left rail like the other menus.
   - **Start screen** (`StartScreenController`): the old Studio-only "Start Solo Run" panel is retired; the PLAY menu starts every run. The run server's wait for the party is a charcoal card with a tumbling icon, "WAITING FOR YOUR PARTY" and "n of m players are here".
@@ -628,7 +647,7 @@ The user sent a new recording of the reference roll game. Study its UI, fonts, i
 - [x] **F2 Boosts:** 5 potions, Boosts menu, a HUD timer per boost, timers only in solo runs, spin tickets.
 - [x] **F3 Menu motion:** spring open, background blur and camera ease-in, top pills hide, bottom bar slides away.
 - [ ] **F4 HUD look:** saturated glossy tiles, bevelled pills, rocking offer and a rainbow Luck line are done. Still to do: restyle the other panels' headers to the reference.
-- [ ] **F5 Sound and haptics:** every action has a sound; `HapticEffect` feedback on supported devices; a Vibration setting. Done: `HapticController` + `Data.Haptics`, Settings > Vibration, haptics and sounds for placing. Still to do: a sound audit of every action, haptics on other actions.
+- [x] **F5 Sound and haptics:** every action has a sound; `HapticEffect` feedback on supported devices; a Vibration setting. `HapticController` + `Data.Haptics`, Settings > Vibration, placing; then an audit of every action: vibration for every sound in `Haptics.BySound`, menu open/close sounds, reward toast chimes, countdown ticks.
 
 ## Phase 20: QA report (2026-12-13)
 
@@ -1092,3 +1111,18 @@ Lobby music and world music; Sky Realm (low gravity 80, enemies reach the Core o
 6. WITH OTHERS: the cards get shorter; OPEN PARTIES and 2/3/4 PLAYERS + CREATE PARTY fit under them, and the subtitle says Coins are shared.
 7. Test > Device > iPhone: the loading screen fills the whole screen, including behind the notch, and "Ready!" sits above the TIP pill. The PLAY menu covers the left rail, has no subtitle, and shows the worlds as one row you swipe sideways, with PLAY SOLO visible.
 8. No "Start Solo Run" box with world numbers appears anywhere, in Studio or live.
+
+### Sound and haptics audit (feel pass F5)
+1. Press Play. When the Daily popup opens, a soft sweep plays. Close it: a light whoosh. Open the Shop tile, then the Dice tile straight from it: one sweep only (switching menus doesn't re-sweep).
+2. On a phone or with a gamepad (Settings > Vibration ON):
+   - Every button press gives a light click vibration.
+   - A locked world card gives two short buzzes.
+   - PLAY SOLO gives a rising swell.
+   - Turn Vibration OFF: all of it stops, and the sounds stay.
+3. PLAY SOLO, tick AUTO WAVE. The last 3 seconds of "WAVE 1 IN Xs" tick, each a little higher, then the wave horn plays with a long rumble (a stronger one on boss waves).
+4. In a wave, let an enemy hit you (or DEBUG > Hurt me 25%): a bump with each hit, at most twice a second.
+5. A Luck multiplier landing gives a quick double tick. A rare pull's build-up heartbeats each thump, and the burst kicks. A 1 in 1M+ pull rumbles hard.
+6. Lucky Spin: each wedge tick vibrates lightly and the prize gives a swell.
+7. Finish a daily quest: a "Quest complete" toast with a chime. Unlock an achievement: a gold toast with the level-up sound.
+8. Two clients in a party: when the leader presses START, the last 5 seconds tick, rising.
+9. Settings > SFX at 0: the vibrations above still play.

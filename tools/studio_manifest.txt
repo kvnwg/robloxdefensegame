@@ -1,5 +1,5 @@
 ReplicatedFirst/LoadingScreen.client.lua 29513 2387023009
-ReplicatedStorage/Shared/Data/Audio.lua 25805 1482420989
+ReplicatedStorage/Shared/Data/Audio.lua 26328 3064631650
 ReplicatedStorage/Shared/Data/Augments.lua 3311 609752177
 ReplicatedStorage/Shared/Data/Badges.lua 1469 2100279419
 ReplicatedStorage/Shared/Data/Ceremony.lua 1422 656780782
@@ -8,7 +8,7 @@ ReplicatedStorage/Shared/Data/Dice.lua 3887 3631511465
 ReplicatedStorage/Shared/Data/Enemies.lua 22485 3617533750
 ReplicatedStorage/Shared/Data/Fx.lua 20954 2115183826
 ReplicatedStorage/Shared/Data/GameConfig.lua 15596 1438993260
-ReplicatedStorage/Shared/Data/Haptics.lua 1275 2824175186
+ReplicatedStorage/Shared/Data/Haptics.lua 3441 1078853805
 ReplicatedStorage/Shared/Data/Icons.lua 3833 333724915
 ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
 ReplicatedStorage/Shared/Data/Lobby.lua 6911 2463581505
@@ -110,7 +110,7 @@ ServerStorage/MapTools/MonsterKitPrep.lua 11869 972267403
 ServerStorage/MapTools/TerrainGenerator.lua 5985 2531346369
 ServerStorage/MapTools/WorldMapCapture.lua 2788 555722049
 StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
-StarterPlayer/StarterPlayerScripts/Controllers/AudioController.lua 35147 3052903326
+StarterPlayer/StarterPlayerScripts/Controllers/AudioController.lua 36466 2618709752
 StarterPlayer/StarterPlayerScripts/Controllers/AugmentController.lua 8597 1331838232
 StarterPlayer/StarterPlayerScripts/Controllers/BannerController.lua 19392 3945181142
 StarterPlayer/StarterPlayerScripts/Controllers/BaseShopController.lua 4132 2853455231
@@ -130,7 +130,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/EnemyHealthBarController.lua 3106
 StarterPlayer/StarterPlayerScripts/Controllers/FootstepController.lua 5176 1803201939
 StarterPlayer/StarterPlayerScripts/Controllers/FxController.lua 19543 1479655675
 StarterPlayer/StarterPlayerScripts/Controllers/GameOverController.lua 6407 137629680
-StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 40761 2456736490
+StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 41170 2142918626
 StarterPlayer/StarterPlayerScripts/Controllers/HapticController.lua 1961 1140034295
 StarterPlayer/StarterPlayerScripts/Controllers/HitStopController.lua 12216 2656119207
 StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 34967 1462459490
@@ -149,7 +149,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/PanelKit.lua 11186 1036959183
 StarterPlayer/StarterPlayerScripts/Controllers/PhotoModeController.lua 17438 3477453783
 StarterPlayer/StarterPlayerScripts/Controllers/PlaceAssemblyController.lua 13172 3734583026
 StarterPlayer/StarterPlayerScripts/Controllers/PlacedHealthController.lua 4436 189816975
-StarterPlayer/StarterPlayerScripts/Controllers/PlayMenuController.lua 35677 3285405138
+StarterPlayer/StarterPlayerScripts/Controllers/PlayMenuController.lua 36159 3404265725
 StarterPlayer/StarterPlayerScripts/Controllers/PolishFxController.lua 16744 1156666215
 StarterPlayer/StarterPlayerScripts/Controllers/ProfileController.lua 1128 2275184481
 StarterPlayer/StarterPlayerScripts/Controllers/ProgressController.lua 6690 2531887936

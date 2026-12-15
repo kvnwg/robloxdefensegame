@@ -30,15 +30,17 @@ function PlayMenuController.Open(worldId)
 	if openFn then openFn(worldId) end
 end
 
--- sounds and vibration (required lazily: both are optional)
+-- sounds (required lazily: optional). Sounds listed in Data.Haptics.BySound also vibrate, and every button press
+-- clicks and vibrates already (AudioController), so this menu only adds the sounds that are its own.
 local function sfx(name, opts)
 	local ok, A = pcall(require, script.Parent.AudioController)
 	if ok and type(A) == "table" and A.Play then A.Play(name, opts) end
 end
-local function buzz(name)
-	local ok, H = pcall(require, script.Parent.HapticController)
-	if ok and type(H) == "table" and H.Play then H.Play(name) end
+local function countdownTick(left, last)
+	local ok, A = pcall(require, script.Parent.AudioController)
+	if ok and type(A) == "table" and A.CountdownTick then A.CountdownTick(left, last) end
 end
+local PARTY_TICKS = (require(ReplicatedStorage.Shared.Data.Audio).Countdown or {}).PartyLast or 5
 
 local function worldColor(w)
 	return CFG.WorldColors[w.Id] or C.Gold
@@ -141,7 +143,6 @@ function PlayMenuController:Start()
 		breatheScale.Scale = 1 + (B.Breathe or 0.025) * math.sin(t * 2.4)
 		playIcon.Rotation = (B.Rock or 8) * math.sin(t * 1.7)
 	end)
-	playBtn.MouseButton1Down:Connect(function() buzz("UIClick") end)
 
 	---------------------------------------------------------------- PLAY menu panel
 	local frame, header, body = PanelKit.make(gui, "PLAY", "Play")
@@ -467,6 +468,7 @@ function PlayMenuController:Start()
 	end
 
 	---------------------------------------------------------------- refresh
+	local lastPartyLeft -- the party countdown's last shown second (one tick per second)
 	local function refresh()
 		local state = runState:GetAttribute("State") or "Idle"
 		local lobby = runState:GetAttribute("Mode") == "Lobby" and state == "Idle"
@@ -585,10 +587,15 @@ function PlayMenuController:Start()
 			waitLbl.Visible = not isLeader
 			if startAt > 0 then
 				local left = math.max(0, math.ceil(startAt - workspace:GetServerTimeNow()))
+				if left ~= lastPartyLeft and left >= 1 and left <= PARTY_TICKS then
+					countdownTick(left, PARTY_TICKS)
+				end
+				lastPartyLeft = left
 				startBtn.Text = ("CANCEL (%d)"):format(left)
 				startBtn.BackgroundColor3 = C.Red
 				waitLbl.Text = ("Starting in %d..."):format(left)
 			else
+				lastPartyLeft = nil
 				startBtn.Text = #ids >= 2 and "START" or "WAITING FOR PLAYERS"
 				startBtn.BackgroundColor3 = #ids >= 2 and C.Gold or C.Raised
 				waitLbl.Text = "Waiting for the leader to start..."
@@ -646,8 +653,7 @@ function PlayMenuController:Start()
 	local function open(worldId)
 		if worldId and Worlds.ById[worldId] then selectedWorld = worldId end
 		if not frame.Visible then
-			frame.Visible = true
-			sfx("PanelOpen")
+			frame.Visible = true -- the menu-open sweep plays for every menu (AudioController, MenuOpen)
 			for i, t in ipairs(tiles) do UIKit.listIn(t.Button, i + 2) end
 		end
 		fitGrid()
@@ -672,7 +678,6 @@ function PlayMenuController:Start()
 			local party = myParty()
 			if not t.Ok or (party and not t.Leader) then
 				sfx("Error")
-				buzz("Hit")
 				wiggle(t.Button)
 				return
 			end
@@ -685,14 +690,12 @@ function PlayMenuController:Start()
 				selectedWorld = t.World.Id
 				continueRun = false
 			end
-			buzz("UIClick")
 			refresh()
 		end)
 	end
-	freshBtn.Activated:Connect(function() buzz("UIClick"); continueRun = false; refresh() end)
+	freshBtn.Activated:Connect(function() continueRun = false; refresh() end)
 	contBtn.Activated:Connect(function()
 		if contBtn.Active then
-			buzz("UIClick")
 			continueRun = true
 			refresh()
 		else
@@ -709,8 +712,7 @@ function PlayMenuController:Start()
 	soloPlay.Activated:Connect(function()
 		once(function()
 			sfx("BuildOpen")
-			sfx("PowerUp")
-			buzz("PlaceLockSmall")
+			sfx("PowerUp") -- + the Reward vibration (Data.Haptics.BySound)
 			request:FireServer("Solo", { World = selectedWorld, Continue = continueRun })
 			PanelKit.close(frame)
 		end)

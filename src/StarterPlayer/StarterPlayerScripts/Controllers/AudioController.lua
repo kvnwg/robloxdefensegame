@@ -53,6 +53,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Audio = require(RS.Shared.Data.Audio)
+local Haptics = require(RS.Shared.Data.Haptics)
+local Haptic = require(script.Parent.HapticController)
 
 local AudioController = {}
 
@@ -214,6 +216,11 @@ local function play2D(name, info, opts)
 end
 
 function AudioController.Play(name, opts)
+	-- feel pass F5: sounds listed in Data.Haptics.BySound also vibrate (phones, gamepads), even with SFX muted
+	local hap = Haptics.BySound and Haptics.BySound[name]
+	if hap then
+		Haptic.Play(hap)
+	end
 	local info = Audio.Sfx[name]
 	if not info or not sfxOn() then
 		return
@@ -353,6 +360,13 @@ end
 local coinSoundFilter = nil
 function AudioController.SetCoinSoundFilter(fn)
 	coinSoundFilter = fn
+end
+
+-- A countdown second: secondsLeft of `last` ticks, each a little higher (Audio.Countdown).
+function AudioController.CountdownTick(secondsLeft, last)
+	local cd = Audio.Countdown or {}
+	local step = (last or 3) - (secondsLeft or 1)
+	AudioController.Play("CountTick", { Speed = (Audio.Sfx.CountTick and Audio.Sfx.CountTick.Speed or 1) * (1 + (cd.PitchStep or 0.07) * step) })
 end
 
 function AudioController.PlayHeartbeat(speed, volume)
@@ -848,6 +862,20 @@ function AudioController:Start()
 			AudioController.Play("Sell")
 		elseif text:find("^Checkpoint saved") then
 			AudioController.Play("Checkpoint")
+		elseif kind == "gold" or text:find("^Rebirth unlocked") then -- achievement, rebirth step
+			AudioController.Play("LevelUp")
+		elseif kind == "trophy" then -- quest complete, new title or roll skin
+			AudioController.Play("Checkpoint")
+		end
+	end)
+
+	-- a soft sweep when a menu opens, a light whoosh when the last one closes (UIKit.trackMenu -> MenuOpen)
+	local menuWas = player:GetAttribute("MenuOpen") == true
+	player:GetAttributeChangedSignal("MenuOpen"):Connect(function()
+		local now = player:GetAttribute("MenuOpen") == true
+		if now ~= menuWas then
+			menuWas = now
+			AudioController.Play(now and "PanelOpen" or "PanelClose")
 		end
 	end)
 

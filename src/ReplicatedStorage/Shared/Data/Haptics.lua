@@ -19,6 +19,34 @@ Haptics.Effects = {
 	PlaceLockSmall = { Type = "Custom", Keys = { { 0, 0.6 }, { 40, 0.4 }, { 120, 0 } }, Gap = 0.08 },
 	BigPull = { Type = "GameplayExplosion", Gap = 0.5 },
 	Hit = { Type = "GameplayCollision", Gap = 0.25 },
+	-- feel pass F5: one effect per kind of moment
+	Light = { Type = "Custom", Keys = { { 0, 0.3 }, { 25, 0 } }, Gap = 0.05 }, -- small confirmations (sell, pick up, countdown tick)
+	Error = { Type = "Custom", Keys = { { 0, 0.55 }, { 40, 0.08 }, { 70, 0.55 }, { 110, 0 } }, Gap = 0.3 }, -- two short buzzes: refused
+	Reward = { Type = "Custom", Keys = { { 0, 0.2 }, { 90, 0.7 }, { 160, 0.35 }, { 240, 0 } }, Gap = 0.25 }, -- a swell: bought, claimed, won
+	Lucky = { Type = "Custom", Keys = { { 0, 0.45 }, { 30, 0.08 }, { 60, 0.5 }, { 95, 0 } }, Gap = 0.1 }, -- a Luck multiplier lands
+	Burst = { Type = "Custom", Keys = { { 0, 0.9 }, { 60, 0.5 }, { 180, 0 } }, Gap = 0.3 }, -- a rare pull bursts open
+	Heartbeat = { Type = "Custom", Keys = { { 0, 0.8 }, { 35, 0.25 }, { 80, 0 } }, Gap = 0.1 }, -- each heartbeat of a rare-pull build-up
+	Wave = { Type = "Custom", Keys = { { 0, 0.35 }, { 160, 0.6 }, { 320, 0 } }, Gap = 1 }, -- wave start horn
+	BossWave = { Type = "Custom", Keys = { { 0, 0.7 }, { 220, 0.95 }, { 480, 0 } }, Gap = 1 }, -- boss wave horn
+	Hurt = { Type = "GameplayCollision", Gap = 0.5 }, -- you take damage (at most twice a second in a horde)
+	Wind = { Type = "Custom", Keys = { { 0, 0.12 }, { 300, 0.35 }, { 900, 0 } }, Gap = 2 }, -- a wind gust pushes you
+}
+
+-- Sounds that vibrate: AudioController.Play(name) also plays Effects[BySound[name]], even with SFX muted.
+-- (Placing, the roll ticker and the PLAY menu's refusals call HapticController themselves.)
+Haptics.BySound = {
+	UIClick = "UIClick", PhotoShutter = "UIClick", -- every button press
+	Error = "Error",
+	Sell = "Light", Pickup = "Light", CountTick = "Light", SpinTick = "RollTick",
+	PowerUp = "Reward", SpinWin = "Reward", Upgrade = "Reward", BuyDie = "Reward", LevelUp = "Reward",
+	AugmentPick = "Reward", Revive = "Reward", LuckJackpot = "Reward",
+	Checkpoint = "Notify", AugmentOffer = "Notify",
+	LuckLand = "Lucky",
+	RevealBurst = "Burst", RevealBurstBig = "BigPull", Heartbeat = "Heartbeat",
+	Rebirth = "BigPull", Cleared = "BigPull", GameOver = "BigPull", BossStinger = "BigPull",
+	PlayerHurt = "Hurt", Break = "Hit",
+	WaveHorn = "Wave", BossWaveHorn = "BossWave",
+	Gust = "Wind",
 }
 
 return Haptics
