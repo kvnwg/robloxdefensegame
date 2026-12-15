@@ -20,7 +20,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXES = os.path.join(ROOT, "docs", "FIXES.md")
-MAX_CHARS = 400    # one open line is cut to this length
+MAX_CHARS = 700    # one open line is cut to this length (its Check: comes last, so keep this generous)
 FULL_BUDGET = 6000 # open lines are shown whole until the list reaches this many characters...
 STUB_CHARS = 90    # ...then each further line only by its start, so none is left out
 ALL_BUDGET = 9000  # past this, the rest are counted (hook context is capped at 10,000 characters)
@@ -70,10 +70,7 @@ def open_lines():
             continue
         item = line.strip()
         if inside and item.startswith("- [ ]"):
-            item = item[5:].strip()
-            if len(item) > MAX_CHARS:
-                item = item[: MAX_CHARS - 3].rstrip() + "..."
-            lines.append(item)
+            lines.append(item[5:].strip())
     return lines
 
 
@@ -83,6 +80,8 @@ def open_block(lines):
     out = ["Open lines in docs/FIXES.md (%d):" % len(lines)]
     used, shortened = len(out[0]), False
     for n, item in enumerate(lines):
+        if len(item) > MAX_CHARS:
+            item, shortened = item[: MAX_CHARS - 3].rstrip() + "...", True
         if used + len(item) > FULL_BUDGET and len(item) > STUB_CHARS:
             item, shortened = item[: STUB_CHARS - 3].rstrip() + "...", True
         if used + len(item) > ALL_BUDGET:
