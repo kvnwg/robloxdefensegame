@@ -17,7 +17,7 @@ DailyRewards.WeekBonus = 0.25       -- +25% Coins (side rewards) per finished 7-
 DailyRewards.MaxWeekBonus = 2       -- at most +200%
 DailyRewards.CoinWorldScale = 2.5   -- Coins x2.5 per world unlocked beyond the first
 DailyRewards.AutoPopup = true       -- open the calendar on join (lobby only) when a reward is waiting
-DailyRewards.AutoPopupDelay = 4     -- seconds after joining
+DailyRewards.AutoPopupDelay = 1.5   -- seconds after the loading screen has gone
 
 DailyRewards.Days = {
 	{ Day = 1, Rewards = { { Kind = "Potion", PotionId = "Luck2x", Amount = 2 } } },

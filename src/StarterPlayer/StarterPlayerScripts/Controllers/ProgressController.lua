@@ -156,7 +156,13 @@ function ProgressController:Start()
 
 	-- daily calendar popup on join (lobby only)
 	if DailyRewards.AutoPopup then
-		task.delay(DailyRewards.AutoPopupDelay or 4, function()
+		task.spawn(function()
+			-- not under the loading screen (its reveal glides over the lobby): count from when it is gone
+			local waitUntil = os.clock() + 25
+			while player:GetAttribute("LoadingDone") ~= true and os.clock() < waitUntil do
+				task.wait(0.25)
+			end
+			task.wait(DailyRewards.AutoPopupDelay or 4)
 			for _ = 1, 20 do
 				if player:GetAttribute("DailyClaimable") ~= nil then break end
 				task.wait(0.5)
