@@ -41,6 +41,7 @@ local STAT_ICONS = {
 	Chains = "FireRate", Slow = "Frost", Regen = "Heart", Attract = "Range", Kills = "Kills",
 	Pierce = "Damage", Melt = "Damage", Spill = "Damage", SpikeDps = "Damage", SpikeTargets = "Damage",
 	SquadDps = "Damage", Soldiers = "Turret", Train = "Timer", -- a barracks (Data.Barracks)
+	Lure = "Range", Ring = "Timer", Stop = "Warning", Landing = "Damage", Reach = "Range", -- war bells, launch pads
 }
 local STAT_TIPS = {
 	Damage = "Damage per hit", FireRate = "Shots per second", Range = "Targeting range (studs)",
@@ -52,6 +53,9 @@ local STAT_TIPS = {
 	SpikeDps = "Damage a second to every monster touching it", SpikeTargets = "How many monsters it hurts at once",
 	SquadDps = "Damage a second of its whole squad", Soldiers = "Soldiers it keeps fighting in front of it",
 	Train = "Seconds to train a fallen soldier again",
+	Lure = "Ground monsters this close turn on it when it rings", Ring = "Seconds between rings",
+	Stop = "Its ring stops the monsters it calls for this long (no damage)",
+	Landing = "Damage a thrown monster takes when it lands", Reach = "How far it throws you onto a roof (studs)",
 }
 
 local function fmt(n)
@@ -369,6 +373,7 @@ function SelectController:Start()
 			if kind == "Bell" and item.Bell then -- war bell (Data.Gadgets): monsters in reach turn on it when it rings
 				stat("Lure", "◎", fmt(stats.LureRadius or 0) .. " lure")
 				stat("Ring", "⚡", "rings every " .. tostring(item.Bell.Every) .. "s")
+				if (item.Bell.Stop or 0) > 0 then stat("Stop", "!", "stops them " .. tostring(item.Bell.Stop) .. "s") end
 				ringRadius, ringColor = stats.LureRadius, RING_COLORS.Attract
 			elseif kind == "LaunchPad" and item.Pad then -- launch pad: throws you onto roofs, monsters back
 				stat("Landing", "💥", fmt(stats.Damage or 0) .. " landing hit")

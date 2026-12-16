@@ -462,12 +462,19 @@ function EnemyService:SetSolidProvider(provider)
 end
 
 -- War bells (StructureEffectService, Data.Gadgets.Bell): a ringing bell makes a ground monster turn on it until untilTime
--- (os.clock()). Ranked in the target scan (lureStep): a structure it is hitting (in reach) or pushed against comes first
--- (it smashes that), then a soldier it is fighting (Barracks: any target that is neither a structure nor a player), then
--- the bell, then decoy walls and players. When the lure runs out it lets go of the bell unless the bell is in reach.
+-- (os.clock()): state.LureObj / LureUntil, read by PlacementService's target provider, which ranks the bell as a lure
+-- (with the decoys' AttractRadius): after a structure the monster touches and a soldier next to it (the soldiers'
+-- provider is first in the list), before a player in reach. When the lure runs out the monster lets go of the bell
+-- unless the bell is in reach. It looks for its target again at once (NextScan). While it answers one bell, another
+-- bell's call only takes it if that bell is nearer (two bells can't walk a monster back and forth between them).
 -- stop (seconds, optional): the shockwave also stops it (no damage), at most once per stopImmune seconds.
 function EnemyService:Lure(state, obj, untilTime: number, stop: number?, stopImmune: number?): boolean
 	if not enemies[state.Model] or not solidProvider or state.Data.Flying then return false end
+	local cur, tp = state.LureObj, solidProvider.TP
+	if cur and cur ~= obj and not cur.Dead and os.clock() < (state.LureUntil or 0)
+		and tp.Distance(cur, state.Ground) <= tp.Distance(obj, state.Ground) then
+		return false
+	end
 	state.LureObj, state.LureUntil = obj, untilTime
 	state.NextScan = 0 -- turn at once
 	if stop and stop > 0 then
@@ -762,28 +769,6 @@ local function pushOut(s, list, now)
 	end
 end
 
--- a lured monster's target (EnemyService:Lure): the bell, unless a structure it is hitting (in reach) or is pushed
--- against, or a soldier it fights, comes first; lets go of the bell when the lure runs out (unless the bell is in reach)
-local function lureStep(s, now, held)
-	local obj = s.LureObj
-	local tp = solidProvider and solidProvider.TP
-	if not tp or obj.Dead then
-		s.LureObj = nil
-		return
-	end
-	local reach = s.Radius + GameConfig.Placement.EnemyAttackRange -- (the reach it hits structures from)
-	if now >= (s.LureUntil or 0) then
-		s.LureObj = nil
-		if s.Target == obj and tp.Distance(obj, s.Ground) > reach then s.Target = nil end
-		return
-	end
-	local cur = s.Target
-	if cur == obj or held then return end
-	if cur and s.TP == tp and tp.Distance(cur, s.Ground) <= reach then return end -- chewing on something in its way
-	if cur and s.TP ~= tp and typeof(cur) ~= "Instance" then return end -- fighting a soldier (Barracks)
-	s.Target, s.TP = obj, tp
-end
-
 local sepAcc = 0 -- separation runs at SEP.Rate (30/s) with the time since its last pass: same push, half the work
 local FAR = (GameConfig.Horde and GameConfig.Horde.FarMove) or { Distance = 150, Every = 2 }
 local frameNo = 0
@@ -842,8 +827,6 @@ local function step(dt)
 				-- a monster held outside a room keeps hitting the room, not the player inside it
 				local held = s.BlockedUntil and now < s.BlockedUntil and s.Target and solidProvider and s.TP == solidProvider.TP
 				if t and not (held and tp ~= solidProvider.TP) then s.Target, s.TP = t, tp end
-				-- a war bell rang for it (EnemyService:Lure)
-				if s.LureObj then lureStep(s, now, held) end
 			end
 			-- leave the gate route once a player is close
 			if not s.Hunting and huntProvider and huntProvider.Nearest(g, H.ChaseRadius) then

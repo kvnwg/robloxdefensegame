@@ -1871,6 +1871,15 @@ local function distance(obj, pos)
 	return (Vector3.new(cp.X - pos.X, 0, cp.Z - pos.Z)).Magnitude
 end
 
+-- the war bell that rang for this monster (EnemyService:Lure, Data.Gadgets.Bell), while its lure lasts
+local function luredBy(state)
+	local bell = state.LureObj
+	if bell and (bell.Dead or os.clock() >= (state.LureUntil or 0)) then
+		state.LureObj, bell = nil, nil
+	end
+	return bell
+end
+
 local provider = {
 	SkipFlying = true, -- flyers pass over structures
 	Find = function(state)
@@ -1887,13 +1896,23 @@ local provider = {
 				end
 			end
 		end
+		-- a war bell that rang for it is a lure too, and the latest call: it beats a decoy, not a structure it touches
+		local bell = state.LureObj and luredBy(state)
+		if bell and not (best and bestScore <= state.Radius + 0.75) then return bell end
 		return best
 	end,
 	Distance = distance,
 	ClosestPoint = closest,
 	-- a monster hits placed things for its StructureDamage (WaveMath.StructureDamage), not its hit on players
 	Damage = function(obj, amount, s) PlacementService:Damage(obj, (s and s.StructureDamage) or amount, s) end,
-	Alive = function(obj) return not obj.Dead end,
+	Alive = function(obj, state)
+		if obj.Dead then return false end
+		-- a bell's lure ran out: let go of it, unless it is in reach (then it goes on hitting it)
+		if state and state.LureObj == obj and not luredBy(state) then
+			return distance(obj, state.Ground) <= state.Radius + GameConfig.Placement.EnemyAttackRange
+		end
+		return true
+	end,
 }
 
 -- Monsters can't go inside placed things (user request 2026-12-15, "make it so that monsters cant actually enter
