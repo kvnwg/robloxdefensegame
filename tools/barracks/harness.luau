@@ -6,6 +6,8 @@
 --   lune run tools/barracks/harness.luau soldiers [Mutation] > parts.json
 --   lune run tools/barracks/harness.luau items <Id,Id,...> [Mutation] > parts.json   (any structures, for scale)
 --   lune run tools/barracks/harness.luau poses [Mutation] [frame,frame] > parts.json (Util.SoldierPoses key poses)
+--   lune run tools/barracks/harness.luau scene <Id,Id,...> [Mutation] > parts.json   (a barracks with its full squad
+--                                                  standing guard at the rally line, as BarracksService lines them up)
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local serde = require("@lune/serde")
@@ -157,6 +159,44 @@ local function dumpModel(model, extra)
 	return out
 end
 
+-- poses a model the way Roblox does: a Motor6D's Part1 sits at Part0 * C0 * Transform * C1:Inverse(), welded parts
+-- keep their offset to the part they are welded to. Returns how many parts no joint or weld reached.
+local function applyPose(model, joints)
+	local rest, motors, welds = {}, {}, {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then rest[d] = d.CFrame end
+		if d:IsA("Motor6D") then table.insert(motors, d) end
+		if d:IsA("WeldConstraint") then table.insert(welds, d) end
+	end
+	local new = { [model.PrimaryPart] = rest[model.PrimaryPart] }
+	local changed = true
+	while changed do
+		changed = false
+		for _, m in ipairs(motors) do
+			if new[m.Part0] and not new[m.Part1] then
+				new[m.Part1] = new[m.Part0] * m.C0 * (joints[m.Name] or roblox.CFrame.new()) * m.C1:Inverse()
+				changed = true
+			end
+		end
+		for _, w in ipairs(welds) do
+			local a, b = w.Part0, w.Part1
+			if a and b then
+				if new[a] and not new[b] then
+					new[b] = new[a] * rest[a]:ToObjectSpace(rest[b])
+					changed = true
+				elseif new[b] and not new[a] then
+					new[a] = new[b] * rest[b]:ToObjectSpace(rest[a])
+					changed = true
+				end
+			end
+		end
+	end
+	for part, cf in pairs(new) do part.CFrame = cf end
+	local missing = 0
+	for part in pairs(rest) do if not new[part] then missing += 1 end end
+	return missing
+end
+
 local mode = process.args[1] or "barracks"
 local ItemCatalog = requireInst(shared.Util.ItemCatalog)
 local ItemModels = requireInst(shared.Util.ItemModels)
@@ -207,41 +247,6 @@ elseif mode == "poses" then
 	if mutation == "" or mutation == "None" then mutation = nil end
 	local SoldierModels = requireInst(services.SoldierModels)
 	local Poses = requireInst(shared.Util.SoldierPoses)
-	local function applyPose(model, joints)
-		local rest, motors, welds = {}, {}, {}
-		for _, d in ipairs(model:GetDescendants()) do
-			if d:IsA("BasePart") then rest[d] = d.CFrame end
-			if d:IsA("Motor6D") then table.insert(motors, d) end
-			if d:IsA("WeldConstraint") then table.insert(welds, d) end
-		end
-		local new = { [model.PrimaryPart] = rest[model.PrimaryPart] }
-		local changed = true
-		while changed do
-			changed = false
-			for _, m in ipairs(motors) do
-				if new[m.Part0] and not new[m.Part1] then
-					new[m.Part1] = new[m.Part0] * m.C0 * (joints[m.Name] or roblox.CFrame.new()) * m.C1:Inverse()
-					changed = true
-				end
-			end
-			for _, w in ipairs(welds) do
-				local a, b = w.Part0, w.Part1
-				if a and b then
-					if new[a] and not new[b] then
-						new[b] = new[a] * rest[a]:ToObjectSpace(rest[b])
-						changed = true
-					elseif new[b] and not new[a] then
-						new[a] = new[b] * rest[b]:ToObjectSpace(rest[a])
-						changed = true
-					end
-				end
-			end
-		end
-		for part, cf in pairs(new) do part.CFrame = cf end
-		local missing = 0
-		for part in pairs(rest) do if not new[part] then missing += 1 end end
-		return missing
-	end
 	local looks = {}
 	for _, item in ipairs(ItemCatalog.All) do
 		if item.Kind == "Barracks" and not item.World and not looks[item.Barracks.Look] then
@@ -271,6 +276,49 @@ elseif mode == "poses" then
 					rarity = model:GetAttribute("Attack"), partCount = 0 }))
 			end
 		end
+	end
+elseif mode == "scene" then
+	-- the barracks at the origin (front = -Z) and its squad at the rally line in front of it, slot by slot as
+	-- BarracksService slotPos places them (Data.Barracks Rally), in the guard pose with a little idle each
+	local mutation = process.args[3]
+	if mutation == "" or mutation == "None" then mutation = nil end
+	local SoldierModels = requireInst(services.SoldierModels)
+	local Poses = requireInst(shared.Util.SoldierPoses)
+	local R = requireInst(shared.Data.Barracks).Rally
+	for id in string.gmatch(process.args[2] or "", "[^,]+") do
+		local item = ItemCatalog.ById[id] or error("no item " .. id)
+		local building = ItemModels.Build(item, mutation)
+		local fp = item.Footprint
+		local groundY = -fp.Y / 2
+		local n = item.Barracks.Soldiers
+		local perRank = math.max(1, R.RankMax)
+		local scene = roblox.Instance.new("Model")
+		for _, d in ipairs(building:GetDescendants()) do
+			if d:IsA("BasePart") then d.Parent = scene end
+		end
+		for i = 1, n do
+			local rank = math.floor((i - 1) / perRank)
+			local inRank = math.min(perRank, n - rank * perRank)
+			local j = (i - 1) % perRank + 1
+			local x = (j - (inRank + 1) / 2) * R.RankGap
+			local z = -fp.Z / 2 - R.Out - rank * R.RowGap
+			local soldier = SoldierModels.Create(item, mutation)
+			local p = {}
+			Poses.Add(p, Poses.Guard, 1)
+			Poses.Idle(p, i * 0.37, i)
+			applyPose(soldier, Poses.Joints(p, soldier:GetAttribute("Scale") or 1))
+			local move = roblox.CFrame.new(x, groundY, z)
+			for _, d in ipairs(soldier:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.CFrame = move * d.CFrame
+					d.Parent = scene
+				end
+			end
+		end
+		local count = 0
+		for _, d in ipairs(scene:GetChildren()) do if d:IsA("BasePart") then count += 1 end end
+		table.insert(result, dumpModel(scene, { id = item.Id, name = item.Name .. " and its squad", rarity = item.Rarity,
+			kind = item.Kind, partCount = count, footprint = { fp.X, fp.Y, fp.Z } }))
 	end
 end
 

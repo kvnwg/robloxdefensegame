@@ -205,8 +205,9 @@ LOOK.Militia = function(c, r, cloth)
 	local head = c:part("Head", V3(1.2, 1.1, 1.1), c:cf(0, HIP + 1.3 + 0.55, 0), SKIN)
 	face(c, head, HIP + 1.85)
 	local helmCol = Color3.fromRGB(150, 156, 168)
-	c:part("HelmBrim", V3(1.58, 0.14, 1.48), c:cf(0, HIP + 2.2, 0), shade(helmCol, 0.12), { to = head, mat = METAL })
-	c:part("Helm", V3(1.3, 0.44, 1.24), c:cf(0, HIP + 2.42, 0), helmCol, { to = head, mat = METAL })
+	-- a round steel dome on a wide brim (a kettle helm); the brim sits on the top edge of the head and hides its corners
+	c:part("HelmBrim", V3(1.66, 0.12, 1.56), c:cf(0, HIP + 2.36, 0), shade(helmCol, 0.12), { to = head, mat = METAL })
+	c:part("Helm", V3(1.36, 1.36, 1.36), c:cf(0, HIP + 2.36, 0), helmCol, { to = head, mat = METAL, shape = "Ball" })
 	-- spear: upright in the right fist, its butt near the ground, the head well above the helm
 	local arm = arms[2]
 	local base = c:cf(1.01, HAND_Y, -0.06, 78, 0, 0)
@@ -290,6 +291,8 @@ LOOK.Champion = function(c, r, cloth)
 	local dark = rainbow and Color3.fromRGB(40, 40, 52) or shade(cloth, 0.62)
 	local o = { Legs = dark, LegMat = METAL, Body = dark, BodyMat = METAL, Arms = dark, ArmMat = METAL }
 	local _, body, _, arms = skeleton(c, o)
+	-- Infinite (rainbow tier): a cool cyan and violet glow with one gold band, mirrored left and right, so it reads as
+	-- one prismatic suit rather than parts in random colours
 	c:part("ChestGem", V3(0.5, 0.5, 0.12), c:cf(0, HIP + 0.85, -0.5) * ANG(0, 0, RAD(45)), rainbow and RAINBOW[4] or glowCol, { mat = NEON })
 	c:part("Belt", V3(1.56, 0.24, 1.02), c:cf(0, HIP + 0.3, 0), rainbow and RAINBOW[2] or glowCol, { mat = NEON })
 	local helm = c:part("Helm", V3(1.3, 1.22, 1.22), c:cf(0, HIP + 1.91, 0), dark, { mat = METAL })
@@ -300,11 +303,11 @@ LOOK.Champion = function(c, r, cloth)
 		local pd = c:part(sx < 0 and "PauldronL" or "PauldronR", V3(0.86, 0.5, 0.88), c:cf(sx * 1.06, HIP + 1.36, 0, 0, 0, -sx * 14), shade(dark, 0.2),
 			{ to = arms[i], mat = METAL })
 		c:part(sx < 0 and "CrystalL" or "CrystalR", V3(0.3, 0.8, 0.3), pd.CFrame * CF(sx * 0.12 * c.s, 0.5 * c.s, 0) * ANG(0, RAD(45), RAD(-sx * 18)),
-			rainbow and RAINBOW[i * 2] or glowCol, { to = arms[i], mat = NEON })
+			rainbow and RAINBOW[5] or glowCol, { to = arms[i], mat = NEON })
 	end
 	-- greatsword over the shoulder: a wide dark blade with a glowing core that shows on both faces
 	local blade = sword(c, arms[2], 3.4, tint(dark, 0.22), { guard = glowCol, guardW = 1.45, bladeW = 0.64, bladeT = 0.2, tilt = 60 })
-	c:part("Edge", V3(0.22, 0.26, 3.3), blade.CFrame, rainbow and RAINBOW[1] or glowCol, { to = blade, mat = NEON })
+	c:part("Edge", V3(0.22, 0.26, 3.3), blade.CFrame, rainbow and RAINBOW[4] or glowCol, { to = blade, mat = NEON })
 	return { Attack = "Sweep", Radius = 1.2 }
 end
 

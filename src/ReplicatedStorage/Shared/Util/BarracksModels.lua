@@ -40,7 +40,10 @@ local function roofLook(L, K)
 	if t.Rainbow then return Color3.fromRGB(232, 232, 244), MAT.Marble end
 	if t.Order == 7 then return K.GOLD, MAT.Metal end
 	local h, s, v = t.Color:ToHSV()
-	return Color3.fromHSV(h, math.min(1, s * 0.95), v * 0.62), mat
+	-- darker than the tier colour so the walls and the emblem lead; warm hues (orange, yellow) keep more of their
+	-- brightness, else a Legendary roof turns brown
+	local warm = h > 0.04 and h < 0.18
+	return Color3.fromHSV(h, math.min(1, s * (warm and 0.9 or 0.95)), v * (warm and 0.82 or 0.62)), mat
 end
 
 local function wedge(model, name, size, cf, color, material, solid)
@@ -260,8 +263,9 @@ function BarracksModels.Build(item, model, K)
 	end
 
 	---------------------------------------------------------------- porch: weapon rack (left) and training dummy (right)
+	-- at the front edge of the porch, a small training yard clear of the banners on the wall behind them
 	do
-		local zr = zF - math.min(0.75, P * 0.3)
+		local zr = -D / 2 + 0.8
 		local x0 = -(doorW / 2 + 0.7)
 		local rw = math.clamp(sideW - pw - 0.6, 1.6, 3.4)
 		local rx = x0 - rw / 2
@@ -274,14 +278,14 @@ function BarracksModels.Build(item, model, K)
 		local nSpear = rw >= 2.4 and 3 or 2
 		for i = 1, nSpear do
 			local x = rx + (i - (nSpear + 1) / 2) * (rw / (nSpear + 0.4))
-			local scf = CF(x, floorY + 1.7, zr + 0.2) * ANG(RAD(-9), 0, 0)
-			K.cylY(model, "Spear", 0.22, 3.4, scf, Color3.fromRGB(150, 110, 70), MAT.Wood, SMALL)
-			K.point(model, "SpearTip", 0.5, 0.14, scf * CF(0, 1.85, 0) * ANG(0, RAD(90), 0), metal, MAT.Metal, SMALL)
+			local scf = CF(x, floorY + 1.55, zr + 0.2) * ANG(RAD(-12), 0, 0)
+			K.cylY(model, "Spear", 0.22, 3.1, scf, Color3.fromRGB(150, 110, 70), MAT.Wood, SMALL)
+			K.point(model, "SpearTip", 0.5, 0.14, scf * CF(0, 1.7, 0) * ANG(0, RAD(90), 0), metal, MAT.Metal, SMALL)
 		end
 
 		-- training dummy: post, straw body and head, arm bar, a painted target
 		local dx = doorW / 2 + 0.7 + math.clamp(sideW - pw - 0.6, 1.6, 3.4) / 2
-		local dz = zF - math.min(1.05, P * 0.45)
+		local dz = -D / 2 + 1.0
 		local dcf = CF(dx, floorY, dz) * ANG(0, RAD(-14), 0)
 		K.cylY(model, "DummyPost", 0.34, 3.3, dcf * CF(0, 1.65, 0), woodCol, MAT.Wood, SMALL)
 		part(model, "DummyBody", V3(1.3, 1.5, 0.95), dcf * CF(0, 2.2, 0), STRAW, MAT.Fabric)
