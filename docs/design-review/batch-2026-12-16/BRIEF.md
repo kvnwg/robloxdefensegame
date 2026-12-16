@@ -51,7 +51,19 @@ potion that auto applies" and "it should flash in the user's face that that's be
   `src/` (copy Main too). `HUDController`'s bottom-right tray changed: check the tray at desktop and phone size with
   both drop buffs, a bought potion and the Luck chain badge showing at once.
 
+## Part F: rolling only during waves, First Round Buff, Nonstop Rolling (merge of commit 9711767)
+FIXES lines: "also it should only roll when a wave is ongoing. except for the first round", "for the first round you
+can roll up to 20 times without starting the round - called the first round buff", "and it ticks down on ur screen
+from 20 down to zero, put it somewhere not important, like to the left of the claim button", and "add a purchasable,
+this should be the most important purchasable that costs 1000 robux, and the upgrade is taht it continues rolling
+even between rounds".
+- Everything (new scripts, changed scripts, 3 new DEBUG buttons `Btn_Nonstop pass`, `Btn_Roll log`, `Btn_Buff 3`,
+  checks 3a-3g with the review rounds) is in `docs/design-review/roll-gating/BRIEF.md`.
+- `RunManager` and `DebugController` also carry Parts D and E: copy the merged `src/` files, or apply each part's
+  diff in order.
+- Tell the user the choices in that brief's section 7 (Double Roll ribbon now "VIP", the buff again on a checkpoint
+  continue, Jackpots wait in breaks, the pass works in co-op, the counter under the Claim row on phones).
+
 ## Still coming in this batch
-Builders are still working on: fortress stacking, upgrades screen + Magnet, turret manning, roll
-gating + pass, Run Shop removal + Run Stats, lanterns out + spiked rings, the Creator Store structure scout and the
+Builders are still working on: fortress stacking, upgrades screen + Magnet, turret manning, Run Shop removal + Run Stats, lanterns out + spiked rings, the Creator Store structure scout and the
 Barracks. Their parts get added here when they are merged.

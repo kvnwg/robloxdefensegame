@@ -727,3 +727,16 @@ Full checks: `docs/design-review/potion-drops/BRIEF.md`.
 4. Drop one right after **Pull 1K**: the flash waits for the cutscene. Game over or the lobby clears the buffs.
 5. Co-op: drops work in co-op too, only on the screen of the player who got it.
 6. Desktop and phone screenshots of the flash and of the tray with both buffs, saved in `docs/design-review/potion-drops/`.
+
+### Rolling only during waves, First Round Buff, Nonstop Rolling (2026-12-16)
+Full checks: `docs/design-review/roll-gating/BRIEF.md`.
+1. DEBUG > **Roll log** (Output "[RollLog] on"). Press Play, PLAY SOLO, keep Auto Roll on and don't press START WAVE 1. Top right, left of the Claim pill (on a phone: under the top row), a small FIRST ROUND BUFF counter reads 20 and ticks down with each roll. The Output shows roll #1 to #20 with via=Buff, then no more rolls.
+2. At 0 the number turns grey. Above the roll bar a dark pill says "Rolling resumes at wave 1" with a gold KEEP ROLLING tag.
+3. Press START WAVE 1: the counter and the pill pop away, the Output shows "wave 1 STARTED (rolling)", and rolls go on (via=Wave).
+4. When wave 1 ends ("wave 1 OVER (break: rolling waits)") nothing rolls until START WAVE 2. The pill says "Rolling resumes next wave" (with AUTO WAVE: "Rolling resumes in 5s", counting down).
+5. Tap the pill: the SHOP opens at NONSTOP ROLLING, the first and biggest card (rainbow frame, 1,000 Robux), outlined in gold. Press its price button (TEST grant in Studio): OWNED. Back in the run, rolling goes on in breaks (via=Nonstop) and the pill is gone. DEBUG > **Nonstop pass** takes it away and gives it back.
+6. DEBUG > **Buff 3** in a break: the counter shows 3, three rolls follow, then rolling waits.
+7. Jackpots: USE 1 in a break says "Jackpots roll during waves: start the next wave". During the buff a Jackpot uses 2 buff rolls; with 1 left it says "Not enough First Round Buff rolls left".
+8. CONTINUE from a checkpoint: the counter starts at 20 again before the first wave.
+9. Co-op (2 players): each player has their own counter; rolls only happen at the BASE SHOP; the pass helps only its owner.
+10. Test > Device > iPhone: the counter sits under the top row and touches nothing; the pill sits above the turret hotbar.
