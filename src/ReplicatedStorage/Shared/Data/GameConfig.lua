@@ -63,7 +63,8 @@ return {
 	},
 
 	-- Auto Roll (D3, free since 2026-12-13): on by default, players can pause it (profile Settings.AutoRollOn).
-	-- During a run the server rolls for each player who can afford it, once per RevealSeconds + GapSeconds.
+	-- During a wave (see FirstRoundRolls below) the server rolls for each player who can afford it, once per
+	-- RevealSeconds + GapSeconds.
 	AutoRoll = {
 		DefaultOn = true,
 		TickSeconds = 0.2, -- how often the server checks
@@ -72,6 +73,12 @@ return {
 		-- full reveal plays before the next auto roll; those pulls also get the full build-up on the client
 		RarePauseSeconds = { Glow = 1.6, Cutscene = 5.2 }, -- (the cutscenes' own lengths come from Shared.Util.PullMoment)
 		FullWarnSeconds = 10, -- how often "Bag full: the weakest item is deleted" is shown (RollService:DiscardOverflow)
+		-- Rolling only during waves (user request 2026-12-16, Shared.Util.RollGate): rolls happen from the moment a
+		-- wave starts until its last monster dies; in the break they wait. Before the first wave of a run (also a run
+		-- continued from a checkpoint) every player gets FirstRoundRolls rolls, the First Round Buff; unused ones are
+		-- gone when the first wave starts. The Nonstop Rolling pass (Data.Monetization, KeepRolling) rolls in breaks.
+		FirstRoundRolls = 20,
+		BreakNoteSeconds = 4, -- how often a refused roll request says why (a tap, a Jackpot), per player
 	},
 
 	-- Coins (D17, user request 2026-12-15: one currency instead of Coins + Cash): kept in the profile between runs

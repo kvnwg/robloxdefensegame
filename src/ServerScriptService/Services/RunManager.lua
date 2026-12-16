@@ -2,6 +2,9 @@
 -- Spawns each wave (boss every 10 waves), ends the run when every player is dead at once (D7: no
 -- Core; Second Wind / banked or bought revives bring the players back), handles run requests and
 -- the Studio-only debug commands. All state is mirrored on ReplicatedStorage.RunState.
+-- RunState WaveLive (user request 2026-12-16, rolling only during waves): true from the moment a wave starts until its
+-- last monster dies; RollService rolls only then, plus the First Round Buff before the first wave (opened in StartRun,
+-- closed when the first wave starts) and for Nonstop Rolling pass owners (Shared.Util.RollGate).
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -61,6 +64,8 @@ end
 local function runWave(id)
 	set("State", "Wave")
 	set("NextWaveAt", 0)
+	set("WaveLive", true)
+	require(script.Parent.RollService):CloseFirstRoundBuff() -- the first wave ends the First Round Buff
 	local isBoss = WaveMath.IsBossWave(world, wave)
 	local bossId = isBoss and WaveMath.BossFor(world, wave) or nil
 	local boss = bossId and Enemies.ById[bossId]
@@ -184,6 +189,8 @@ local function endRun(state)
 	require(script.Parent.WeatherService):Stop()
 	set("State", state)
 	set("NextWaveAt", 0)
+	set("WaveLive", false)
+	require(script.Parent.RollService):CloseFirstRoundBuff()
 	Announce:FireAllClients(state, { Wave = wave })
 	ProgressionService:RunEnded(state, wave, playerCount >= 2) -- co-op clears don't count for rebirth steps
 	task.delay(2, function()
@@ -211,6 +218,7 @@ local function runLoop(id)
 			end
 		end
 		local cleared = runWave(id)
+		if current(id) then set("WaveLive", false) end -- the last monster is dead (or a debug skip): rolling waits
 		if not current(id) then return end
 		ProgressionService:WavePassed(wave, playerCount >= 2)
 		-- after every boss wave the run pauses while everyone picks an augment
@@ -276,7 +284,9 @@ function RunManager:StartRun(opts)
 	defeatPending = false
 	set("ReviveOfferUntil", 0)
 	set("AugmentPick", false)
+	set("WaveLive", false)
 	RunPlayerService:ResetAll()
+	require(script.Parent.RollService):OpenFirstRoundBuff() -- every run (a continued one too) starts with it
 	local soloPlayer = playerCount == 1 and Players:GetPlayers()[1]
 	if opts.Continue and soloPlayer and ProgressionService:GetCheckpoint(soloPlayer, world.Order) then
 		wave = ProgressionService:RestoreCheckpoint(soloPlayer, world.Order)
@@ -302,12 +312,14 @@ function RunManager:StopToIdle()
 	AugmentService:Reset()
 	require(script.Parent.RunUpgradeService):Reset()
 	RunPlayerService:ResetAll()
+	require(script.Parent.RollService):CloseFirstRoundBuff()
 	local map = workspace:FindFirstChild("Map")
 	local shop = map and map:FindFirstChild("CoopShop")
 	if shop then shop:Destroy() end
 	set("IsCoop", false)
 	set("Wave", 0)
 	set("NextWaveAt", 0)
+	set("WaveLive", false)
 	set("State", "Idle")
 end
 
@@ -469,6 +481,34 @@ local DEBUG = {
 	end,
 	AddCoins = function(amount)
 		for _, p in ipairs(Players:GetPlayers()) do require(script.Parent.Wallet).Add(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
+	end,
+	-- gives or takes away a game pass for the player who pressed it (default Nonstop Rolling): the shop's TEST button
+	-- only grants, this also removes it, for testing rolling with and without it
+	TogglePass = function(key, player)
+		key = type(key) == "string" and key or "NonstopRolling"
+		local Monetization = require(game:GetService("ReplicatedStorage").Shared.Data.Monetization)
+		if not Monetization.GamePasses[key] then return end
+		for _, p in ipairs(player and { player } or Players:GetPlayers()) do
+			local d = DataService:GetData(p)
+			if d then
+				d.OwnedPasses = d.OwnedPasses or {}
+				d.OwnedPasses[key] = (not d.OwnedPasses[key]) or nil
+				require(script.Parent.MonetizationService).Sync(p)
+				RunPlayerService:Sync(p)
+				print(("[RunManager] DEBUG pass %s %s for %s"):format(key, d.OwnedPasses[key] and "ON" or "OFF", p.Name))
+			end
+		end
+	end,
+	-- one Output line per roll with the wave state, plus wave starts and ends ("[RollLog] ..."); press again for off
+	RollLog = function()
+		require(script.Parent.RollService):SetLog()
+	end,
+	-- sets the First Round Buff to n rolls (default the full buff) for every player, to test its counter; like the
+	-- real one it ends when the next wave starts
+	FirstRoundBuff = function(n)
+		local st = RunState:GetAttribute("State")
+		if st ~= "Intermission" and st ~= "Wave" then return end
+		require(script.Parent.RollService):SetFirstRoundRolls(tonumber(n))
 	end,
 }
 

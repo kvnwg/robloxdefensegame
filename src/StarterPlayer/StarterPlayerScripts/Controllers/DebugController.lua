@@ -30,6 +30,10 @@ function DebugController:Start()
 		["Unlock worlds"] = { "UnlockWorlds" },
 		["+5 rebirth pts"] = { "GiveRebirthPoints", 5 },
 		["Daily day 7"] = { "DailyDay", 7 },
+		-- rolling only during waves (2026-12-16): Nonstop Rolling on / off, one Output line per roll, buff at 3 rolls
+		["Nonstop pass"] = { "TogglePass", "NonstopRolling" },
+		["Roll log"] = { "RollLog" },
+		["Buff 3"] = { "FirstRoundBuff", 3 },
 	}
 	for label, args in pairs(actions) do
 		task.spawn(function() -- one missing button must not hold up the others

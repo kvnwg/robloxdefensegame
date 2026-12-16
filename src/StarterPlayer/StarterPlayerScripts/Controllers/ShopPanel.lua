@@ -1,6 +1,7 @@
 -- ShopPanel: the SHOP window. Rebuilt 2026-12-15 after the user's shop recording ("use that as the format and theme
 -- for the shop, look at the animations, how frequent they are, the splash of colours"; docs/design-review/shop-restyle/).
--- Layout: sections of big colour cards with divider pills (Featured: Double Roll + VIP; Jackpot and Mega Jackpot spins;
+-- Layout: sections of big colour cards with divider pills (Featured: Nonstop Rolling, the biggest card in a rainbow
+-- frame, then Double Roll + VIP; Jackpot and Mega Jackpot spins;
 -- Passes; Extras), a tab rail outside the window's right edge that scrolls to a section and follows the scroll, green
 -- price buttons with the Robux mark. Products and prices: Data.Monetization; look and motion: Data.UI.Shop.
 -- Also exposes ShopPanel.Buy / ButtonState / Focus for other UI (HUD offer, revive offer).
@@ -274,8 +275,82 @@ function ShopPanel.Build(gui)
 		return r, w
 	end
 
-	---------------------------------------------------------------- Featured: Double Roll + VIP
+	---------------------------------------------------------------- Featured: Nonstop Rolling, Double Roll + VIP
 	divider("Featured", "Featured")
+	-- Nonstop Rolling (user request 2026-12-16, "this should be the most important purchasable that costs 1000 robux"):
+	-- the first and biggest card, in a sliding rainbow frame (SH.Nonstop)
+	do
+		local key, e, N = "NonstopRolling", Monetization.GamePasses.NonstopRolling, SH.Nonstop
+		if e and N then
+			local halo = N.Halo or 0
+			local wrap = UIKit.new("Frame", {
+				Name = "NonstopHero", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = halo > 0 and 0 or 1,
+				BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, N.Height), LayoutOrder = nextOrder(), ZIndex = 2,
+			}, body)
+			UIKit.corner(wrap, 12 + halo)
+			if halo > 0 then
+				UIKit.new("UIStroke", { Thickness = 2.5, Color = INK, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, wrap)
+				table.insert(rainbows, UIKit.new("UIGradient", { Name = "Rainbow", Color = UIKit.rainbowSequence(0, 0.9, 0.6, 1) }, wrap))
+			end
+			table.insert(popIns, wrap)
+			local c = card(wrap, N.Top, N.Bottom, { Name = "Hero", Size = UDim2.new(1, -2 * halo, 1, -2 * halo) })
+			c.Position = UDim2.fromOffset(halo, halo)
+			local artS = N.Height - 2 * halo - 24
+			local art = UIKit.new("Frame", {
+				Name = "Art", BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 12), Size = UDim2.fromOffset(artS, artS), ZIndex = 4,
+			}, c)
+			table.insert(rayHolders, rays(art, artS + 10, 10, N.Rays, 4))
+			local inf = UIKit.glossIcon(art, "Auto", {
+				Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.7, 0.7),
+				ZIndex = 6, Sparkles = false,
+			})
+			local gem1 = UIKit.glossIcon(art, "Roll", {
+				Name = "Gem1", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.84, 0.18), Size = UDim2.fromScale(0.3, 0.3),
+				ZIndex = 7, Sparkles = false,
+			})
+			gem1.Rotation = 14
+			local gem2 = UIKit.glossIcon(art, "Roll", {
+				Name = "Gem2", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.15, 0.82), Size = UDim2.fromScale(0.24, 0.24),
+				ZIndex = 7, Sparkles = false,
+			})
+			gem2.Rotation = -12
+			bob(inf, 1); bob(gem1, 3); bob(gem2, 5)
+			local pw = N.Price.X
+			local textX = artS + 18
+			local col = UDim2.new(1, -textX - pw - 26, 0, 0) -- the text column's width
+			stroked(UIKit.label(c, {
+				Name = "Title", Text = N.Title, TextXAlignment = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(textX, 14), Size = col + UDim2.fromOffset(0, 42), Max = 40, ZIndex = 6,
+			}), 3)
+			stroked(UIKit.label(c, {
+				Name = "Sub", Text = N.Sub, TextXAlignment = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(textX, 58), Size = col + UDim2.fromOffset(0, 24), Max = 21,
+				TextColor3 = Color3.fromRGB(255, 220, 70), ZIndex = 6,
+			}), 2)
+			stroked(UIKit.label(c, {
+				Name = "Line", Text = N.Line, TextXAlignment = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(textX, 88), Size = col + UDim2.fromOffset(0, 18), Max = 15, ZIndex = 6,
+			}), 1.6)
+			local perks = UIKit.new("Frame", {
+				Name = "Perks", BackgroundTransparency = 1, Position = UDim2.fromOffset(textX, 112), Size = col + UDim2.fromOffset(0, 52),
+				ZIndex = 6,
+			}, c)
+			UIKit.new("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 24), CellPadding = UDim2.fromOffset(6, 4),
+				SortOrder = Enum.SortOrder.LayoutOrder }, perks)
+			for i, txt in ipairs(N.Perks) do
+				local p = pill(perks, txt, Color3.fromRGB(255, 186, 40), { AnchorPoint = Vector2.new(0, 0), Max = 13, ZIndex = 7 })
+				p.LayoutOrder = i
+			end
+			priceButton(c, "Pass", key, e, {
+				AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 8), Size = UDim2.fromOffset(pw, N.Price.Y), Max = 28,
+			})
+			local rib = pill(c, N.Ribbon, N.RibbonColor, {
+				Name = "Ribbon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(-10, 4), Size = UDim2.fromOffset(104, 28),
+				Rotation = -10, Max = 16, ZIndex = 10,
+			})
+			bob(rib, 6)
+		end
+	end
 	do
 		local key, e = "DoubleRoll", Monetization.GamePasses.DoubleRoll
 		local H = SH.Hero

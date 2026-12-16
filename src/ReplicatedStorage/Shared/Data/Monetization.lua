@@ -12,6 +12,14 @@
 local Monetization = {}
 
 Monetization.GamePasses = {
+	-- user request 2026-12-16: "this should be the most important purchasable that costs 1000 robux, and the upgrade is
+	-- taht it continues rolling even between rounds". Rolls normally happen only while a wave is fought (plus the First
+	-- Round Buff before wave 1, Shared.Util.RollGate); with this pass Auto Roll keeps going between waves too. Shown
+	-- first and biggest in the SHOP (ShopPanel hero, Data.UI.Shop.Nonstop). Counts in solo and co-op, like 2x Roll
+	-- Speed. Not a paid random item: it doesn't change any odds, only when rolls happen.
+	NonstopRolling = { Id = 0, Name = "Nonstop Rolling", Price = 1000, Order = 0, Section = "Featured",
+		Description = "Auto Roll keeps rolling between waves too, not only while you fight. Every run, forever.",
+		KeepRolling = true },
 	-- user request 2026-12-15: "double roll is 799 and unlocks permanently, vip ads chat tag, trail, 1.5x money 1.5x luck"
 	DoubleRoll = { Id = 0, Name = "Double Roll", Price = 799, Order = 1, Section = "Featured",
 		Description = "Every roll gives you two items. Also unlocks VIP: a VIP chat tag, a VIP trail, 1.5x Coins and 1.5x Luck.",
@@ -64,10 +72,14 @@ Monetization.Products = {
 		Description = "Gets everyone back up once when the whole team is down (one revive per run).", Grant = { Kind = "Revive" } },
 }
 
--- "R$ 499" style label for the UI (old callers read PriceLabel)
+-- "R$ 499" / "R$ 1,000" style label for the UI (old callers read PriceLabel)
+local function commas(n)
+	local s = tostring(math.floor(tonumber(n) or 0)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (s:gsub("^,", ""))
+end
 for _, map in ipairs({ Monetization.GamePasses, Monetization.Products }) do
 	for _, e in pairs(map) do
-		e.PriceLabel = e.PriceLabel or ("R$ " .. tostring(e.Price or 0))
+		e.PriceLabel = e.PriceLabel or ("R$ " .. commas(e.Price))
 	end
 end
 
@@ -79,6 +91,15 @@ function Monetization.PassMult(owned, field)
 		if owned[key] and type(p[field]) == "number" then m *= p[field] end
 	end
 	return m
+end
+
+-- true if any pass in `owned` (OwnedPasses table) has `field` set to true (e.g. KeepRolling).
+function Monetization.PassHas(owned, field)
+	if type(owned) ~= "table" then return false end
+	for key, p in pairs(Monetization.GamePasses) do
+		if owned[key] and p[field] == true then return true end
+	end
+	return false
 end
 
 -- the pass or product with this key, and whether it is a pass

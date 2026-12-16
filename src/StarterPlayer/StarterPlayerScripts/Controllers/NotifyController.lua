@@ -9,6 +9,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
 
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
@@ -238,6 +239,17 @@ function NotifyController:Start()
 					if hit then
 						local origin = holder.AbsolutePosition.Y - holder.Position.Y.Offset
 						want = math.max(baseY, bottom + (T.SlotGap or 8) - origin)
+					end
+				end
+			end
+			-- HUD pieces tagged "ToastAvoid" (the First Round Buff counter, RollGateController): the stack drops below the
+			-- ones it would cover
+			for _, g in ipairs(CollectionService:GetTagged("ToastAvoid")) do
+				if g:IsA("GuiObject") and g:IsDescendantOf(player.PlayerGui) and shown(g) then
+					local hx0, hx1 = holder.AbsolutePosition.X, holder.AbsolutePosition.X + holder.AbsoluteSize.X
+					if g.AbsolutePosition.X + g.AbsoluteSize.X > hx0 and g.AbsolutePosition.X < hx1 then
+						local origin = holder.AbsolutePosition.Y - holder.Position.Y.Offset
+						want = math.max(want, g.AbsolutePosition.Y + g.AbsoluteSize.Y + (T.SlotGap or 8) - origin)
 					end
 				end
 			end
