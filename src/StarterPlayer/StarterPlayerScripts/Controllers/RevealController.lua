@@ -1386,15 +1386,37 @@ function RevealController:Start()
 
 	-- Hidden content is moved off-screen, never made invisible: a hidden ViewportFrame drops its drawing and the
 	-- model views (setModel) would all have to draw again. contentUp says whether it is showing.
-	local CONTENT_OFF = UDim2.fromOffset(-100000, 0)
-	local content = frame({ Name = "Content", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Position = CONTENT_OFF }, anchor)
+	-- The content is anchored on its centre (the gem centre), so its UIScale (popScale) blooms and shrinks around the
+	-- gem. It used to be anchored top-left, so every pop, ticker step and shrink pulled the item, its odds and its name
+	-- up and to the left (user report 2026-12-16, "the rolled it apepars top left of the centre and is cut off by the
+	-- top of the screen").
+	local CONTENT_ON = UDim2.fromScale(0.5, 0.5)
+	local CONTENT_OFF = UDim2.new(0.5, -100000, 0.5, 0)
+	local content = frame({
+		Name = "Content", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+		ZIndex = 2, Position = CONTENT_OFF,
+	}, anchor)
 	local contentUp = false
 	local function showContent()
 		contentUp = true
 		content.Visible = true
-		content.Position = UDim2.fromOffset(0, 0)
+		content.Position = CONTENT_ON
 	end
 	local popScale = UIKit.new("UIScale", { Scale = 1 }, content)
+	-- Every change of popScale goes through popTo: it cancels the running tween first. A tween keeps writing its
+	-- property after a direct set, so an instant pop during a shrink used to keep shrinking the new item to nothing.
+	local popTween
+	local function popTo(scale, t, style, dir)
+		if popTween then
+			popTween:Cancel()
+			popTween = nil
+		end
+		if not t or t <= 0 then
+			popScale.Scale = scale
+			return
+		end
+		popTween = tween(popScale, t, { Scale = scale }, style, dir)
+	end
 	local floatHolder = frame({ Name = "Float", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, content)
 	local raysHolder = frame({
 		Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
@@ -1741,13 +1763,22 @@ function RevealController:Start()
 		end
 		return UDim2.new(0.5, shift, 0, y), s
 	end
+	-- running slot moves are cancelled before a new one: a tween keeps writing after a direct set, so an instant
+	-- move (applyHome(0)) during a slide used to be pulled back to the old target (the zoomed centre or the old row
+	-- width) until the next re-home check
+	local homeTweens = {}
 	local function applyHome(t)
 		local pos, sc = homeTarget()
+		for _, tw in ipairs(homeTweens) do
+			tw:Cancel()
+		end
+		table.clear(homeTweens)
 		if t and t > 0 then
 			moveUntil = os.clock() + t
-			tween(anchor, t, { Position = pos }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			tween(anchorScale, t, { Scale = sc }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			homeTweens[1] = tween(anchor, t, { Position = pos }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			homeTweens[2] = tween(anchorScale, t, { Scale = sc }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		else
+			moveUntil = 0
 			anchor.Position = pos
 			anchorScale.Scale = sc
 		end
@@ -1794,17 +1825,17 @@ function RevealController:Start()
 		stand.Visible = ST.Enabled ~= false
 		bloomPaint(gemColor or WHITE)
 		if instant then
-			popScale.Scale = 1
+			popTo(1)
 			bloomScale.Scale = 1
 			bloomPaint(gemColor or WHITE, GL.RestAlpha or 0.9)
 			return
 		end
 		local t = BL.Time or 0.2
-		popScale.Scale = BL.From or 0.7
-		tween(popScale, t * 0.6, { Scale = BL.Overshoot or 1.08 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		popTo(BL.From or 0.7)
+		popTo(BL.Overshoot or 1.08, t * 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		task.delay(t * 0.6, function()
 			if my == popToken then
-				tween(popScale, t * 0.4, { Scale = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+				popTo(1, t * 0.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			end
 		end)
 		-- the glow swells past the gem and settles softer
@@ -1847,12 +1878,12 @@ function RevealController:Start()
 			stand.Visible = false
 			return
 		end
-		tween(popScale, t, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		popTo(0, t, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 		task.delay(t, function()
 			if my == hideToken then
 				contentUp = false
 				content.Position = CONTENT_OFF
-				popScale.Scale = 1 -- full size again off-screen, so the views keep a drawing at their real size
+				popTo(1) -- full size again off-screen, so the views keep a drawing at their real size
 				stand.Visible = false
 				clearFx()
 			end
@@ -2501,8 +2532,8 @@ function RevealController:Start()
 				if not contentUp then
 					showContent()
 				end
-				popScale.Scale = 1.05
-				tween(popScale, 0.12, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+				popTo(1.05)
+				popTo(1, 0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 			end,
 			FlashRim = function(from, t)
 				flashGroup.GroupTransparency = from
@@ -2622,8 +2653,8 @@ function RevealController:Start()
 		local ok = setModel(it.Id, nil)
 		vp.Visible = ok
 		bigIcon.Visible = not ok
-		popScale.Scale = SP.PopFrom or 0.82
-		tween(popScale, SP.PopTime or 0.09, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		popTo(SP.PopFrom or 0.82)
+		popTo(1, SP.PopTime or 0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		local p0, p1 = SP.PitchFrom or 1.18, SP.PitchTo or 0.92
 		AudioController.Play(SP.Sound or "ReelTick", { Speed = p0 + (p1 - p0) * frac, Volume = SP.Volume })
 		if SP.Haptic then

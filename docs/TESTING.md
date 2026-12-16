@@ -584,6 +584,20 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 2. Land a second and a third in the same chain: each KACHING is a step higher.
 3. The next item resets the chain; the next multiplier's KACHING is back at the normal pitch.
 
+### Roll slot stays centred (2026-12-16)
+Screenshot each step at desktop size and on Test > Device > iPhone into `docs/design-review/roll-slot/`.
+1. Press Play, PLAY SOLO, Auto Roll on for 2 minutes: every result blooms around the gem's centre (no diagonal slide
+   up-left), and the odds, name and tier line stay fully on screen under the top edge.
+2. Settings (ODDS) > "Skip animations below" 1 in 100: quick results arriving while the previous one shrinks away show
+   at full size in the slot's centre (they used to keep shrinking into the top-left corner).
+3. A Luck chain of 1 to 4 badges, then an item: the item blooms right of the badges, then the slot slides back to the
+   centre. Rejoin mid-chain: the row is rebuilt and the slot sits centred with it.
+4. A rare pull (DEBUG Luck so a 1 in 1K+ pull comes quickly): after the cutscene the next result lands at the top
+   centre, full size.
+5. A full bag (BAG FULL · DELETED): the item shrinks into the gem's centre.
+6. A Double Roll: the twin card sits right of the slot and stays clear of the top-right HUD.
+7. Any step that still shows the result off-centre or cut off: write down exactly what was on screen just before.
+
 ### Rolls show base odds, never Luck-adjusted (2026-12-16)
 1. Press Play, PLAY SOLO. Raise your Luck a lot (DEBUG Luck, a Luck potion, or a long Luck chain).
 2. Every item that lands in the roll slot shows its own "1 in N", the same number its Index tile shows with the Index
