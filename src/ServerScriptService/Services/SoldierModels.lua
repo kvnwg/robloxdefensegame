@@ -13,7 +13,9 @@
 --    server moves it with BulkMoveTo (front = -Z). Every other part is unanchored, massless, CanCollide / CanTouch /
 --    CanQuery off, and hangs off the Root through Motor6D joints and WeldConstraints.
 --  * Motor6D joints (SoldierController animates their Transform, never C0): HipL, HipR (Root -> legs), Waist
---    (Root -> Body), ShoulderL, ShoulderR (Body -> arms). The weapon is welded to ArmR, the shield to ArmL.
+--    (Root -> Body), ShoulderL, ShoulderR (Body -> arms), Wrist (ArmR -> the weapon's grip, shaft or haft: the
+--    weapon's other parts are welded to that one, so a swing can turn the weapon in the fist). The shield is welded
+--    to ArmL. Every pivot is lined up with the model's axes (Util.SoldierPoses: + about X swings forward / tips back).
 --  * "Body" is the main part (death puff reads Body.Color).
 --  * Model attributes: Look, Scale, RootHeight, Radius, Attack ("Thrust" | "Chop" | "Smash" | "Sweep").
 -- Builders work in ground space: ground at y = 0, front = -Z, units x Scale.
@@ -166,15 +168,21 @@ end
 ------------------------------------------------------------------ weapons
 local HAND_Y = HIP + 0.22 -- the fist, at the bottom of the arm
 
+-- the weapon's first part hangs off the right arm through the Wrist joint at the fist (the other parts weld to it)
+local function wrist(c, arm, part)
+	c:motor("Wrist", arm, part, c:cf(1.01, HAND_Y, -0.08))
+end
+
 -- a sword in the right fist, held up and a little forward (standing guard); returns the blade
 local function sword(c, arm, len, bladeCol, opt)
 	opt = opt or {}
 	local tilt = opt.tilt or 64
 	local base = c:cf(1.01, HAND_Y, -0.08, tilt, 0, 0)
-	c:part("Grip", V3(0.3, 0.3, 0.7), base * CF(0, 0, 0.14 * c.s), opt.grip or LEATHER, { to = arm })
-	c:part("Guard", V3(opt.guardW or 1.1, 0.3, 0.3), base * CF(0, 0, -0.3 * c.s), opt.guard or GOLD, { to = arm, mat = METAL })
+	local grip = c:part("Grip", V3(0.3, 0.3, 0.7), base * CF(0, 0, 0.14 * c.s), opt.grip or LEATHER, { free = true })
+	wrist(c, arm, grip)
+	c:part("Guard", V3(opt.guardW or 1.1, 0.3, 0.3), base * CF(0, 0, -0.3 * c.s), opt.guard or GOLD, { to = grip, mat = METAL })
 	local blade = c:part("Blade", V3(opt.bladeW or 0.44, opt.bladeT or 0.2, len), base * CF(0, 0, (-0.44 - len / 2) * c.s), bladeCol,
-		{ to = arm, mat = opt.bladeMat or METAL })
+		{ to = grip, mat = opt.bladeMat or METAL })
 	return blade
 end
 
@@ -202,8 +210,9 @@ LOOK.Militia = function(c, r, cloth)
 	-- spear: upright in the right fist, its butt near the ground, the head well above the helm
 	local arm = arms[2]
 	local base = c:cf(1.01, HAND_Y, -0.06, 78, 0, 0)
-	c:part("Shaft", V3(0.26, 0.26, 5.4), base * CF(0, 0, -1.5 * c.s), WOODC, { to = arm })
-	c:part("Tip", V3(0.5, 0.2, 0.95), base * CF(0, 0, -4.55 * c.s), STEEL, { to = arm, mat = METAL })
+	local shaft = c:part("Shaft", V3(0.26, 0.26, 5.4), base * CF(0, 0, -1.5 * c.s), WOODC, { free = true })
+	wrist(c, arm, shaft)
+	c:part("Tip", V3(0.5, 0.2, 0.95), base * CF(0, 0, -4.55 * c.s), STEEL, { to = shaft, mat = METAL })
 	return { Attack = "Thrust", Radius = 1.0 }
 end
 
@@ -267,9 +276,10 @@ LOOK.Paladin = function(c, r, cloth)
 	-- warhammer: upright, a long haft, a big gold head across the top, a band in the tier colour round it
 	local arm = arms[2]
 	local base = c:cf(1.01, HAND_Y, -0.06, 74, 0, 0)
-	c:part("Haft", V3(0.26, 0.26, 3.6), base * CF(0, 0, -1.0 * c.s), shade(WOODC, 0.2), { to = arm })
-	local headPart = c:part("HammerHead", V3(0.86, 1.45, 0.86), base * CF(0, 0, -2.75 * c.s), GOLD, { to = arm, mat = METAL })
-	c:part("HammerBand", V3(0.92, 0.34, 0.92), headPart.CFrame, glow and tint(cloth, 0.2) or cloth, { to = arm, mat = glow and NEON or SP })
+	local haft = c:part("Haft", V3(0.26, 0.26, 3.6), base * CF(0, 0, -1.0 * c.s), shade(WOODC, 0.2), { free = true })
+	wrist(c, arm, haft)
+	local headPart = c:part("HammerHead", V3(0.86, 1.45, 0.86), base * CF(0, 0, -2.75 * c.s), GOLD, { to = haft, mat = METAL })
+	c:part("HammerBand", V3(0.92, 0.34, 0.92), headPart.CFrame, glow and tint(cloth, 0.2) or cloth, { to = haft, mat = glow and NEON or SP })
 	return { Attack = "Smash", Radius = 1.15 }
 end
 
@@ -294,7 +304,7 @@ LOOK.Champion = function(c, r, cloth)
 	end
 	-- greatsword over the shoulder: a wide dark blade with a glowing core that shows on both faces
 	local blade = sword(c, arms[2], 3.4, tint(dark, 0.22), { guard = glowCol, guardW = 1.45, bladeW = 0.64, bladeT = 0.2, tilt = 60 })
-	c:part("Edge", V3(0.22, 0.26, 3.3), blade.CFrame, rainbow and RAINBOW[1] or glowCol, { to = arms[2], mat = NEON })
+	c:part("Edge", V3(0.22, 0.26, 3.3), blade.CFrame, rainbow and RAINBOW[1] or glowCol, { to = blade, mat = NEON })
 	return { Attack = "Sweep", Radius = 1.2 }
 end
 

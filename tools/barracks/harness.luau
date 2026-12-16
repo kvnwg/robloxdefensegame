@@ -5,6 +5,7 @@
 --   lune run tools/barracks/harness.luau barracks [Mutation] > parts.json
 --   lune run tools/barracks/harness.luau soldiers [Mutation] > parts.json
 --   lune run tools/barracks/harness.luau items <Id,Id,...> [Mutation] > parts.json   (any structures, for scale)
+--   lune run tools/barracks/harness.luau poses [Mutation] [frame,frame] > parts.json (Util.SoldierPoses key poses)
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local serde = require("@lune/serde")
@@ -198,6 +199,78 @@ elseif mode == "soldiers" then
 		for _, d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") then count += 1 end end
 		table.insert(result, dumpModel(model, { id = item.Id, name = item.Name, rarity = item.Rarity, partCount = count,
 			look = item.Barracks.Look }))
+	end
+elseif mode == "poses" then
+	-- every look in its key poses (Util.SoldierPoses), posed here the way Roblox does it: a Motor6D's Part1 sits at
+	-- Part0 * C0 * Transform * C1:Inverse(), welded parts keep their offset to the part they are welded to
+	local mutation = process.args[2]
+	if mutation == "" or mutation == "None" then mutation = nil end
+	local SoldierModels = requireInst(services.SoldierModels)
+	local Poses = requireInst(shared.Util.SoldierPoses)
+	local function applyPose(model, joints)
+		local rest, motors, welds = {}, {}, {}
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then rest[d] = d.CFrame end
+			if d:IsA("Motor6D") then table.insert(motors, d) end
+			if d:IsA("WeldConstraint") then table.insert(welds, d) end
+		end
+		local new = { [model.PrimaryPart] = rest[model.PrimaryPart] }
+		local changed = true
+		while changed do
+			changed = false
+			for _, m in ipairs(motors) do
+				if new[m.Part0] and not new[m.Part1] then
+					new[m.Part1] = new[m.Part0] * m.C0 * (joints[m.Name] or roblox.CFrame.new()) * m.C1:Inverse()
+					changed = true
+				end
+			end
+			for _, w in ipairs(welds) do
+				local a, b = w.Part0, w.Part1
+				if a and b then
+					if new[a] and not new[b] then
+						new[b] = new[a] * rest[a]:ToObjectSpace(rest[b])
+						changed = true
+					elseif new[b] and not new[a] then
+						new[a] = new[b] * rest[b]:ToObjectSpace(rest[a])
+						changed = true
+					end
+				end
+			end
+		end
+		for part, cf in pairs(new) do part.CFrame = cf end
+		local missing = 0
+		for part in pairs(rest) do if not new[part] then missing += 1 end end
+		return missing
+	end
+	local looks = {}
+	for _, item in ipairs(ItemCatalog.All) do
+		if item.Kind == "Barracks" and not item.World and not looks[item.Barracks.Look] then
+			looks[item.Barracks.Look] = item
+			table.insert(looks, item)
+		end
+	end
+	table.sort(looks, function(a, b) return a.Chance < b.Chance end)
+	local frames = {
+		{ "rest", function(p) end },
+		{ "walk", function(p) Poses.WalkPose(p, math.pi / 2, 1) end },
+		{ "guard", function(p) Poses.Add(p, Poses.Guard, 1) end },
+		{ "wind-up", function(p, kind) Poses.Attack(p, kind, Poses.Timing.Wind) end },
+		{ "blow", function(p, kind) Poses.Attack(p, kind, Poses.Timing.Wind + Poses.Timing.Strike + 0.01) end },
+		{ "hit taken", function(p) Poses.Add(p, Poses.Guard, 1) Poses.Add(p, Poses.Flinch.Pose, 1) end },
+	}
+	local only = process.args[3]
+	for _, item in ipairs(looks) do
+		for _, f in ipairs(frames) do
+			if not only or only == "" or string.find(only, f[1], 1, true) then
+				local model = SoldierModels.Create(item, mutation)
+				local p = {}
+				f[2](p, model:GetAttribute("Attack"))
+				local missing = applyPose(model, Poses.Joints(p, model:GetAttribute("Scale") or 1))
+				if missing > 0 then io.stderr:write(("%s %s: %d parts not reached by a joint or weld\n"):format(item.Id, f[1], missing)) end
+				table.insert(result, dumpModel(model, { id = item.Id .. "_" .. f[1], name = item.Barracks.Look .. ": " .. f[1],
+					rarity = model:GetAttribute("Attack"), partCount = 0 }))
+			end
+		end
 	end
 end
 
