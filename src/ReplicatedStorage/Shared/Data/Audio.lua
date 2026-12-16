@@ -123,6 +123,12 @@ Audio.Sfx = {
 	SoldierReady = { Id = id(9125819208), Volume = 0.26, Speed = 1.25, Pitch = 0.05, Gap = 0.4 },  -- Metal Clangs (PSE), higher: a trained soldier steps out
 	EnemyDeath   = { Id = id(9125640290), Volume = 0.35, Pitch = 0.08, Gap = 0.1 },          -- Magic Poofs Short Breathy Bursts (PSE)
 	PlayerHurt   = { Id = id(130233922989465), Volume = 0.5, Pitch = 0.05, Gap = 0.4 },      -- StackyAssets RN - Crystal Hit1
+	-- axe arches, lightning fences, flame braziers (StructureFxController): ids already used above, tuned for them
+	AxeSwing     = { Id = id(137081214744553), Volume = 0.22, Speed = 0.62, Pitch = 0.08, Gap = 0.3 },  -- whoosh, slowed: a heavy blade swings through
+	AxeChop      = { Id = id(9113225986), Volume = 0.34, Speed = 0.82, Pitch = 0.1, Gap = 0.1 },      -- the axe hit, lower: the blade bites
+	FenceZap     = { Id = id(9114277757), Volume = 0.32, Speed = 1.1, Pitch = 0.1, Gap = 0.12 },      -- Electric Zaps 12 (PSE), a little higher
+	BrazierBurst = { Id = id(12222065), Volume = 0.42, Speed = 0.55, Pitch = 0.06, Gap = 0.2 },       -- Launching rocket, slowed: a roar of fire
+	BrazierThump = { Id = id(9119872797), Volume = 0.3, Speed = 1.2, Pitch = 0.05, Gap = 0.2 },       -- Synth Whomps 8 (PSE): the burst's thump
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

@@ -11,6 +11,8 @@
 -- War bells and launch pads (Data.Gadgets, user request 2026-12-16 "i just need u to come up with more creative ideas
 -- thatn just blocks of buildings u know?"): the bell swings, tolls and sends a shockwave; the pad springs. See their
 -- section below.
+-- Axe arches, lightning fences and flame braziers (Data.Traps, the same request): blades swing on the server clock,
+-- arcs crackle between pylons, rings of fire run out. See the Traps section below.
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -564,6 +566,303 @@ Handlers.LaunchPad = function(model, text, item)
 	end
 end
 
+---------------------------------------------------------------- Traps (axe arches, lightning fences, flame braziers)
+-- User request 2026-12-16, "i just need u to come up with more creative ideas thatn just blocks of buildings". Shapes and
+-- clocks: Util.TrapRules; parts and colours: Util.TrapModels; damage: StructureEffectService (server).
+--   AxeArch: each blade ("BladeRoot<n>", the rest of the blade welded to it) is moved to its angle on the server-time
+--     clock, the same clock the server chops on: every arch within AXE_DIST in one BulkMoveTo a frame (beyond AXE_NEAR at
+--     AXE_FAR_HZ), with a whoosh at the bottom of a swing near the camera during a wave. A chop (text "b:x:wx,wy,wz|...")
+--     throws sparks and plays a chop when the blade gets to the monster.
+--   ShockFence: two Beams per wire (a white-hot core and a glow) between "ArcA_<i>" / "ArcB_<i>", bent up and down at
+--     random a few times a second; off beyond FENCE_DIST and while the fence is being put together. A zap (text
+--     "x,y,z>x,y,z>...|...") is FxController lightning from the wire through the chain, and a zap sound.
+--   Brazier: a burst (text = its server time) emits BurstFx, flares the FireLight, roars and thumps, and runs a ring
+--     (two from Mythic) of flame tongues out along the ground to the brazier's reach on the server's ring clock
+--     (TrapRules.RingRadius), which then sinks. Tongues are pooled WedgeParts in workspace.TrapFx, moved with BulkMoveTo.
+-- Settings > Performance (player attribute LowFx): slower crackle, fewer tongues and rings, fewer sparks.
+
+local TweenService = game:GetService("TweenService")
+local TrapRules = require(RS.Shared.Util.TrapRules)
+local TrapModels = require(RS.Shared.Util.TrapModels)
+local FxController = require(script.Parent.FxController)
+local PlaceAssembly = require(script.Parent.PlaceAssemblyController)
+
+local AXE_DIST, AXE_NEAR, AXE_FAR_HZ = 220, 90, 12 -- studs from the camera; swing rate beyond AXE_NEAR
+local WHOOSH_DIST = 70
+local FENCE_DIST = 200
+local MAX_RINGS, MAX_RINGS_LOW = 6, 3
+local axes = setmetatable({}, { __mode = "k" })   -- [model] = { A, Phase, Roots, Next, Sign }
+local fences = setmetatable({}, { __mode = "k" }) -- [model] = { Beams, Amp, JagAt, CheckAt, On }
+local rings = {}                                  -- live rings of fire: { T0, B, Base, Center, Parts, H }
+local tongues = {}                                -- free tongue parts
+local trapFolder
+local Added = {}
+local looping = false
+
+local function camPos()
+	local cam = workspace.CurrentCamera
+	return cam and cam.CFrame.Position or Vector3.zero
+end
+local function waveLive()
+	local rs = RS:FindFirstChild("RunState")
+	return rs ~= nil and rs:GetAttribute("WaveLive") == true
+end
+
+local function axeRoots(model, rec)
+	for b in ipairs(rec.A.Blades) do
+		local r = rec.Roots[b]
+		if not (r and r.Parent == model) then rec.Roots[b] = model:FindFirstChild("BladeRoot" .. b) end
+	end
+end
+
+local function fenceBeams(model, rec)
+	local hb = model.PrimaryPart
+	if not hb or #rec.Beams > 0 then return end
+	local item = ItemCatalog.Get(model:GetAttribute("ItemId"))
+	local arc = TrapModels.ArcColor(item)
+	local rainbow = item and item.Rarity == "Infinite"
+	for i = 1, #rec.Wires do
+		local a0, a1 = hb:FindFirstChild("ArcA_" .. i), hb:FindFirstChild("ArcB_" .. i)
+		if a0 and a1 then
+			local c = rainbow and TrapModels.RAINBOW[(i - 1) % #TrapModels.RAINBOW + 1] or arc
+			for k, spec in ipairs({ { 0.16, Color3.new(1, 1, 1):Lerp(c, 0.25), 0.05 }, { 0.75, c, 0.55 } }) do
+				local bm = Instance.new("Beam")
+				bm.Name = k == 1 and "ArcCore" or "ArcGlow"
+				bm.Attachment0, bm.Attachment1 = a0, a1
+				bm.Width0, bm.Width1 = spec[1], spec[1]
+				bm.Color = ColorSequence.new(spec[2])
+				bm.Transparency = NumberSequence.new(spec[3])
+				bm.LightEmission = 1
+				bm.LightInfluence = 0
+				bm.FaceCamera = true
+				bm.Segments = 12
+				bm.Parent = hb
+				table.insert(rec.Beams, bm)
+			end
+		end
+	end
+end
+
+Added.AxeArch = function(model)
+	local item = ItemCatalog.Get(model:GetAttribute("ItemId"))
+	if not (item and item.Axe) then return end
+	axes[model] = { A = item.Axe, Phase = TrapRules.Phase(model:GetAttribute("PlacedId")), Roots = {}, Next = 0, Sign = {} }
+end
+
+Added.ShockFence = function(model)
+	local item = ItemCatalog.Get(model:GetAttribute("ItemId"))
+	if not (item and item.Fence) then return end
+	fences[model] = { Beams = {}, Wires = item.Fence.Wires, Amp = math.clamp(item.Fence.Span * 0.06, 0.4, 1.6), JagAt = 0, CheckAt = 0, On = false }
+end
+
+local function tongue()
+	local p = table.remove(tongues)
+	if p and p.Parent then return p end
+	if not (trapFolder and trapFolder.Parent) then
+		trapFolder = Instance.new("Folder")
+		trapFolder.Name = "TrapFx"
+		trapFolder.Parent = workspace
+	end
+	p = Instance.new("WedgePart")
+	p.Name = "FireTongue"
+	p.Material = Enum.Material.Neon
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Parent = trapFolder
+	return p
+end
+
+local FAR = CFrame.new(0, -10000, 0)
+local function releaseRing(ring)
+	for _, p in ipairs(ring.Parts) do
+		p.CFrame = FAR
+		table.insert(tongues, p)
+	end
+	table.clear(ring.Parts)
+end
+
+-- a ring of flame tongues for the burst at server time t0 (its fire's colours from TrapModels.FlameColors)
+local function addRing(model, item, t0, frac)
+	if #rings >= (lowFx() and MAX_RINGS_LOW or MAX_RINGS) then return end
+	local hb = model.PrimaryPart
+	local B = item.Brazier
+	local core, outer = TrapModels.FlameColors(item)
+	local n = math.clamp(math.floor(2 * math.pi * B.Radius / 2.6), 12, 30)
+	if lowFx() then n = math.max(8, math.floor(n / 2)) end
+	local h = (1.4 + 0.12 * B.Radius) * frac
+	local rainbow = item.Rarity == "Infinite"
+	local ring = { T0 = t0, B = B, Center = hb.Position, Base = hb.Position.Y - hb.Size.Y / 2, Parts = {}, H = h, N = n }
+	for i = 1, n do
+		local p = tongue()
+		local w = 2 * math.pi * B.Radius / n -- the gap between tongues once the ring has run out
+		p.Size = Vector3.new(math.max(0.6, w * 0.7), h, 0.9)
+		p.Color = rainbow and TrapModels.RAINBOW[(i - 1) % #TrapModels.RAINBOW + 1] or (i % 3 == 0 and core or outer)
+		p.Transparency = 0.1
+		table.insert(ring.Parts, p)
+	end
+	table.insert(rings, ring)
+end
+
+local function step()
+	local t = workspace:GetServerTimeNow()
+	local now = os.clock()
+	local cam = camPos()
+	local parts, cfs = {}, {}
+	-- axes
+	local live = waveLive()
+	for model, rec in pairs(axes) do
+		local hb = model.Parent and model.PrimaryPart
+		if not hb then
+			axes[model] = nil
+		else
+			local d = (hb.Position - cam).Magnitude
+			if d <= AXE_DIST and (d <= AXE_NEAR or now >= rec.Next) and not PlaceAssembly.Busy(model) then
+				rec.Next = now + 1 / AXE_FAR_HZ
+				axeRoots(model, rec)
+				local A = rec.A
+				local base = hb.CFrame * CFrame.new(0, -hb.Size.Y / 2 + A.Pivot, 0)
+				for b, bz in ipairs(A.Blades) do
+					local root = rec.Roots[b]
+					if root then
+						local a = TrapRules.AxeAngle(A, t, rec.Phase, b)
+						table.insert(parts, root)
+						table.insert(cfs, base * CFrame.new(0, 0, bz) * CFrame.Angles(0, 0, a))
+						local sign = a >= 0 and 1 or -1
+						if rec.Sign[b] and rec.Sign[b] ~= sign and live and d <= WHOOSH_DIST then
+							AudioController.PlayAt("AxeSwing", (base * CFrame.new(0, -A.Arm, bz)).Position)
+						end
+						rec.Sign[b] = sign
+					end
+				end
+			end
+		end
+	end
+	-- fences: crackle (re-bend the arcs), on only near the camera and once built
+	local jag = lowFx() and 0.14 or 0.07
+	for model, rec in pairs(fences) do
+		local hb = model.Parent and model.PrimaryPart
+		if not hb then
+			fences[model] = nil
+		else
+			if now >= rec.CheckAt then
+				rec.CheckAt = now + 0.5
+				local on = (hb.Position - cam).Magnitude <= FENCE_DIST and not PlaceAssembly.Busy(model)
+				if on then fenceBeams(model, rec) end
+				for _, bm in ipairs(rec.Beams) do bm.Enabled = on end
+				rec.On = on
+			end
+			if rec.On and now >= rec.JagAt then
+				rec.JagAt = now + jag * (0.7 + 0.6 * math.random())
+				for i = 1, #rec.Beams, 2 do
+					local c0, c1 = (math.random() * 2 - 1) * rec.Amp, (math.random() * 2 - 1) * rec.Amp
+					for k = i, math.min(i + 1, #rec.Beams) do
+						rec.Beams[k].CurveSize0, rec.Beams[k].CurveSize1 = c0, c1
+					end
+				end
+			end
+		end
+	end
+	-- rings of fire: out along the ground, then down into it
+	for i = #rings, 1, -1 do
+		local ring = rings[i]
+		local B = ring.B
+		local a = (t - ring.T0) / B.Travel
+		if a > 1.6 then
+			releaseRing(ring)
+			table.remove(rings, i)
+		elseif a >= 0 then
+			local r = TrapRules.RingRadius(B, a)
+			local sink = a > 1 and math.min((a - 1) / 0.6, 1) or 0
+			local y = ring.Base + ring.H / 2 - ring.H * sink - 0.05
+			for k, p in ipairs(ring.Parts) do
+				local ang = (k - 0.5) / ring.N * 2 * math.pi
+				local u = Vector3.new(math.cos(ang), 0, math.sin(ang))
+				table.insert(parts, p)
+				table.insert(cfs, CFrame.fromMatrix(Vector3.new(ring.Center.X + u.X * r, y, ring.Center.Z + u.Z * r),
+					Vector3.new(math.sin(ang), 0, -math.cos(ang)), Vector3.yAxis))
+			end
+		end
+	end
+	if #parts > 0 then workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged) end
+end
+
+local function startLoop()
+	if looping then return end
+	looping = true
+	RunService.RenderStepped:Connect(function()
+		local ok, err = pcall(step)
+		if not ok then warn("[StructureFxController] traps: " .. tostring(err)) end
+	end)
+end
+
+-- a chop: sparks and a chop sound when the blade gets to the monster (the server chops on the same clock)
+Handlers.AxeArch = function(model, text, item)
+	local hb = model.PrimaryPart
+	if not (hb and item and item.Axe) or not near(hb.Position) then return end
+	local A = item.Axe
+	local phase = TrapRules.Phase(model:GetAttribute("PlacedId"))
+	local color = TrapModels.SparkColor(item)
+	local n = lowFx() and 5 or 10
+	local played = false
+	local i = 0
+	for b, x, wx, wy, wz in string.gmatch(text, "(%d+):(-?[%d%.]+):(-?[%d%.]+),(-?[%d%.]+),(-?[%d%.]+)") do
+		i += 1
+		if i > MAX_POINTS then break end
+		local pos = Vector3.new(tonumber(wx), tonumber(wy), tonumber(wz))
+		local wait = TrapRules.AxeTimeTo(A, workspace:GetServerTimeNow(), phase, tonumber(b) or 1, tonumber(x) or 0)
+		if wait > 0.3 then wait = 0 end -- it already went by: show it now
+		local sound = not played
+		played = true
+		task.delay(wait, function()
+			FxController.Sparks(pos, color, n)
+			if sound then AudioController.PlayAt("AxeChop", pos) end
+		end)
+	end
+end
+
+-- a zap: lightning from the wire through each monster of the chain
+Handlers.ShockFence = function(model, text, item)
+	local hb = model.PrimaryPart
+	if not hb or not near(hb.Position) then return end
+	local color = TrapModels.ArcColor(item)
+	local first
+	local i = 0
+	for group in string.gmatch(text, "[^|]+") do
+		i += 1
+		if i > MAX_POINTS then break end
+		local pts = {}
+		for x, y, z in string.gmatch(group, "(-?[%d%.]+),(-?[%d%.]+),(-?[%d%.]+)") do
+			table.insert(pts, Vector3.new(tonumber(x), tonumber(y), tonumber(z)))
+		end
+		if #pts >= 2 then
+			local from = table.remove(pts, 1)
+			FxController.Play(from, pts, "Lightning", color)
+			first = first or from
+		end
+	end
+	if first then AudioController.PlayAt("FenceZap", first) end
+end
+
+-- a burst: the bowl erupts, the light flares, rings of fire run out
+Handlers.Brazier = function(model, text, item)
+	local hb = model.PrimaryPart
+	local t0 = tonumber(text)
+	if not (hb and t0 and item and item.Brazier) or not near(hb.Position) then return end
+	local at = hb:FindFirstChild("FlameAt")
+	local burst = at and at:FindFirstChild("BurstFx")
+	if burst then burst:Emit(lowFx() and 10 or 22) end
+	local light = at and at:FindFirstChild("FireLight")
+	if light then
+		light.Brightness = 5
+		TweenService:Create(light, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 1.5 }):Play()
+	end
+	AudioController.PlayAt("BrazierBurst", hb.Position)
+	AudioController.PlayAt("BrazierThump", hb.Position)
+	local B = item.Brazier
+	addRing(model, item, t0, 1)
+	if B.Rings >= 2 then addRing(model, item, t0 + B.Delay, 0.7) end
+	startLoop()
+end
+
 ---------------------------------------------------------------- watch placed structures
 
 local function onFx(model)
@@ -579,6 +878,8 @@ end
 local function watch(model)
 	if not model:IsA("Model") or watched[model] or not Handlers[model:GetAttribute("Kind")] then return end
 	watched[model] = true
+	local add = Added[model:GetAttribute("Kind")] -- traps that move or crackle all the time (axes, fences)
+	if add then add(model) startLoop() end
 	model:GetAttributeChangedSignal("StructureFx"):Connect(function() onFx(model) end)
 end
 

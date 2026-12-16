@@ -327,8 +327,9 @@ end
 
 -- Damage numbers: damage is summed per enemy and sent every DamageNumbers.BatchSeconds on the
 -- DamageFx unreliable remote as a list of { position, amount, flags }.
--- flags = kind (1 Turret, 2 Mine, 4 Other) + 8 if big hit + 16 if boss. Spiked rings use the Mine colour (orange).
-local FX_KIND = { Turret = 1, Mine = 2, Spikes = 2, LaunchPad = 2, Other = 4 }
+-- flags = kind (1 Turret, 2 Mine, 4 Other) + 8 if big hit + 16 if boss. Spiked rings, launch pads, axe arches,
+-- lightning fences and flame braziers use the Mine colour (orange).
+local FX_KIND = { Turret = 1, Mine = 2, Spikes = 2, LaunchPad = 2, AxeArch = 2, ShockFence = 2, Brazier = 2, Other = 4 }
 local pendingFx = {} -- [state] = { Amount, Kind, Pos }
 local function queueFx(state, amount, source)
 	if amount <= 0 or amount ~= amount or amount == math.huge then return end

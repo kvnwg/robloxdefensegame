@@ -20,6 +20,8 @@
 --   * Spiked rings (Kind "Spikes", GameConfig.Spikes; lanterns were removed 2026-12-16): spikes leaning out all round a
 --     low base ring, a gap at the front (-Z) for players; the hitbox is the square round the ring (item.Round: the server
 --     treats it as a disc). Spike points are pyramids of four CornerWedgeParts (buildSpikes).
+--   * Axe arches, lightning fences and flame braziers (Data.Traps): Util.TrapModels (axe blades welded to an anchored
+--     "BladeRoot<n>" that clients swing; fence arc Attachments "ArcA_<i>" / "ArcB_<i>"; a brazier's "FlameAt").
 --   * Fortresses (item.Fortress, GameConfig.Placement.Fortress): rare walls, barricades and rooms are a grid of rooms,
 --     each built by buildRoom into a Folder "Cell_<n>" (attribute Cell); roof slots carry attribute Cell. Corner rooms of
 --     big grids are towers, a boxed-in room is the keep (taller). PlacementService knocks the rooms down one by one.
@@ -1370,6 +1372,15 @@ local GADGET_KIT = {
 	SOLID = SOLID, SMALL = SMALL,
 }
 
+-- Axe arches, lightning fences and flame braziers (Data.Traps) are built by Util.TrapModels with these helpers
+local TrapModels = require(script.Parent:WaitForChild("TrapModels"))
+local TRAP_KIT = {
+	part = part, cylX = cylX, cylY = cylY, cylZ = cylZ, ball = ball, crystal = crystal, point = point,
+	cornerWedge = cornerWedge, pyramid = pyramid, hitbox = hitbox, look = look, darker = darker, lighter = lighter,
+	lum = lum, sparkles = sparkles, glowLight = glowLight, crystalRing = crystalRing, rainbowSeq = rainbowSeq,
+	C = { WHITE = WHITE, GOLD = GOLD, SILVER = SILVER, IRON = IRON, BLACK = BLACK, WOOD = WOOD, RAINBOW = RAINBOW },
+}
+
 ---------------------------------------------------------------- mutation look
 
 -- the mutation's colour wash over the visible parts of container (Golden turns them to polished metal)
@@ -1435,6 +1446,7 @@ function ItemModels.Build(item, mutationId: string?)
 		elseif k == "Barricade" then buildBarricade(item, model)
 		elseif k == "Spikes" then buildSpikes(item, model)
 		elseif k == "Bell" or k == "LaunchPad" then require(script.Parent:WaitForChild("GadgetModels")).Build(item, model, GADGET_KIT)
+		elseif TrapModels.Kinds[k] then TrapModels.Build(item, model, TRAP_KIT)
 		else
 			hitbox(model, item.Footprint)
 			part(model, "Block", item.Footprint, CFrame.new(), item.Color, SP, SOLID)

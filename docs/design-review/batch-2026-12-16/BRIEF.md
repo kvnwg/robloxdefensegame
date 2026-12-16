@@ -186,6 +186,19 @@ blocks of buildings u know?" (its bell and pad half).
   Epic and Legendary fortresses, platform decks) are still in reach of ground monsters, so a launch pad onto them is a
   shortcut, not safety; the balance model doesn't count bells or pads yet.
 
+## Part P: axe arches, lightning fences, flame braziers (merge of commit 42f47e7)
+FIXES line: the same "more creative ideas" line (its other half).
+- Everything (3 new modules, the changed scripts, 9 checks with the Output lines to look for, desktop and phone
+  screenshots) is in `docs/design-review/creative-structures/BRIEF-traps.md`. No new service and no change to `ORDER`.
+- It shares `StructureEffectService`, `StructureFxController`, `SelectController`, `IndexPanel`, `BuildController`,
+  `ItemCatalog`, `ItemModels` and `EnemyService` with Part O: copy the merged files from `src/` (they hold both).
+- Test with `GiveItem` (ChoppingArch, CopperCoilFence, IronFireBowl and the rarer ids in that brief). Check that the
+  blade swings smoothly at 60 fps with several arches near, and read the frame time with a Starcurrent Fence in a
+  300-monster horde (its jump search was the costliest offline: about 1.4 ms a check in Lune).
+- Tell the user: the fence zaps fliers too (the set's answer to them); the brazier doesn't pull monsters in; each kind's
+  strength is a guess (`GameConfig.Traps` `DpsFrac` arch 0.8, fence 0.6, brazier 0.3) and the balance model doesn't
+  count them yet; the 5 sounds are stand-ins re-pitched from the game's own.
+
 ## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
@@ -197,5 +210,5 @@ FIXES line: "also use roblox assets for really nice structures that we can use".
 - If no kit beats the code-built look, say so with the screenshots and keep ours.
 
 ## Still coming in this batch
-The pendulum axe arch, lightning fence and flame brazier are being merged next; then the balance is re-tuned for the
-bigger item pool. Their parts get added here when they are merged.
+The balance gets re-tuned for the bigger item pool (206 items: the new structures take some of the rolls that used to
+be turrets). That part gets added here when it is done.

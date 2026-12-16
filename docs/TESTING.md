@@ -526,7 +526,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 11. Sell a structure with a turret on it: the turret goes back to your bag, as before.
 
 ### New structures, tag declutter (2026-12-15; lanterns removed 2026-12-16)
-1. Press Play, PLAY SOLO. Open ODDS: the list includes Aurora Deck, Prismatic Rampart, Nebula Dais and Paradox Barrier, and no lantern (191 items in the game since D29).
+1. Press Play, PLAY SOLO. Open ODDS: the list includes Aurora Deck, Prismatic Rampart, Nebula Dais and Paradox Barrier, and no lantern (206 items in the game since D30).
 2. Place a Stilt Platform and mount two turrets side by side on its roof (build mode, roof pads). From the plaza only one tag shows where they overlap, and the platform's own tag is hidden. Move the camera until they separate: both turret tags fade in.
 3. Let enemies hit the platform: its tag and health bar appear above the turrets, clear of their models.
 4. Test > Device > iPhone: place two spiked rings next to each other; their tags never run into each other (the rarer one stays).
@@ -756,7 +756,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
    / 30 studs) and which ring piles were picked up (none / 10–16 / 10–28 studs).
 
 ### Spiked rings, no lanterns (2026-12-16)
-1. Press Play, PLAY SOLO. ODDS lists no lantern (Grasslands: 141 items); the Index (191 items) has no lantern tiles; a long Auto Roll never gives one.
+1. Press Play, PLAY SOLO. ODDS lists no lantern (Grasslands: 153 items); the Index (206 items) has no lantern tiles; a long Auto Roll never gives one.
 2. DEBUG SetWave 20, START WAVE. From the client command bar give a ring: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "ThornRing")` (then `RazorHalo`, `EndlessThornwheel`). Place it on a road about 60 studs out.
 3. Monsters near it turn to it and crowd round it (never inside), take orange damage numbers and die; bursts fly off the spikes next to them with a soft stab. Every 5 s the Output prints `[StructureEffectService] <ring> (<tier>) of <you>: X damage/s to N monsters, K kills in 5 s`. Fliers pass over it unhurt.
 4. Walk in through the ring's gap: ground monsters can't reach you while it stands. DEBUG Hit structure 30% next to it: the tag's health bar drops.
@@ -795,3 +795,11 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 4. Place the Stone Keep, then the Spring Board about 20 studs in front of it, turned (R) until the dotted arc ends on the roof. Near the pad a dotted arc and a gold ring show the landing. Step on: you fly onto the roof and land standing; the Output prints `... threw <you> onto a roof, N studs away, +M studs up`. Facing no roof, you land on the ground ahead (white ring). No launch while placing, manning a turret or sitting.
 5. A pad on a road in a horde throws up to 3 monsters (Spring Board) at a time back towards their rift with a backflip; they take a hit when they land, never inside a structure. Bosses and flyers walk over it. The Output prints `... threw N monsters back in 5 s, D landing damage, K kills` every 5 s.
 6. Bag: pads show LANDING HIT. Tags: WAR BELL / LAUNCH PAD. Select card: bell Lure, Rings every, Stops them (Mythic+); pad Landing hit, Reach, Kills.
+
+### Axe arches, lightning fences, flame braziers (2026-12-16)
+1. Press Play, PLAY SOLO. ODDS in Grasslands lists 153 items; the Index has 206 (with the war bells and launch pads).
+2. DEBUG SetWave 20, START WAVE. From the client command bar: `for _, id in ipairs({ "ChoppingArch", "CopperCoilFence", "IronFireBowl" }) do game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", id) task.wait(0.35) end` (rarer ones: IronPendulumGate, StormPylons, CinderCleaverArch, AuroraPylons, DragonfireBrazier, TwinMoonArch, StarcurrentFence, EternalPendulum, EverflameBrazier).
+3. Axe arch: place it across a road so the road runs through the opening. The blade swings side to side; monsters walking under it are chopped as the head passes (sparks, a chop, orange numbers). Every 5 s the Output prints `[StructureEffectService] Chopping Arch (Uncommon) of <you>: X damage/s to N monsters, K kills in 5 s`. Monsters walk through the opening and only attack a leg they walk into. Twin Moon Arch and Eternal Pendulum have two blades a quarter swing apart.
+4. Lightning fence: place it across a road. Arcs crackle between the pylons; a monster crossing gets a bolt that jumps on to a monster near it. Starcurrent Fence: 3 jumps, and fliers crossing at arc height are zapped.
+5. Flame brazier: place it beside a road (the preview shows its reach). When a monster comes in reach it erupts and a ring of fire runs out over the ground, burning each monster it reaches once. Dragonfire Brazier and rarer send a second, weaker ring. No monster in reach, no burst.
+6. Bag card: PER CHOP / PER ZAP / PER BURST; the tag shows tier, the hit and health; the select card lists the hit, how often and the rest; the Index tooltip says what it does.

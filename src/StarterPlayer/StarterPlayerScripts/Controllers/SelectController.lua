@@ -42,6 +42,8 @@ local STAT_ICONS = {
 	Pierce = "Damage", Melt = "Damage", Spill = "Damage", SpikeDps = "Damage", SpikeTargets = "Damage",
 	SquadDps = "Damage", Soldiers = "Turret", Train = "Timer", -- a barracks (Data.Barracks)
 	Lure = "Range", Ring = "Timer", Stop = "Warning", Landing = "Damage", Reach = "Range", -- war bells, launch pads
+	TrapHit = "Damage", TrapEvery = "FireRate", TrapTargets = "Damage", TrapBlades = "Damage", -- axe arches, fences,
+	TrapChains = "FireRate", TrapAir = "Range", TrapReach = "Range", TrapRings = "Range",      -- braziers (TrapRules.Rows)
 }
 local STAT_TIPS = {
 	Damage = "Damage per hit", FireRate = "Shots per second", Range = "Targeting range (studs)",
@@ -56,6 +58,10 @@ local STAT_TIPS = {
 	Lure = "Ground monsters this close turn on it when it rings", Ring = "Seconds between rings",
 	Stop = "Its ring stops the monsters it calls for this long (no damage)",
 	Landing = "Damage a thrown monster takes when it lands", Reach = "How far it throws you onto a roof (studs)",
+	TrapHit = "Damage of one hit", TrapEvery = "How often it hits", TrapTargets = "Monsters one swing can chop",
+	TrapBlades = "Two blades, swinging in turn", TrapChains = "Each zap jumps on to this many more monsters",
+	TrapAir = "Zaps flying monsters too", TrapReach = "How far its ring of fire runs (studs)",
+	TrapRings = "A second, weaker ring follows the first",
 }
 
 local function fmt(n)
@@ -379,6 +385,11 @@ function SelectController:Start()
 				stat("Landing", "💥", fmt(stats.Damage or 0) .. " landing hit")
 				stat("Reach", "➤", fmt(item.Pad.Range) .. " reach")
 			end
+			if item.TrapUnit then
+				-- axe arch, lightning fence, flame brazier (Util.TrapRules, StructureEffectService)
+				for _, row in ipairs(require(RS.Shared.Util.TrapRules).Rows(item, stats)) do stat(row[1], "", row[2]) end
+				if item.Brazier then ringRadius, ringColor = item.Brazier.Radius, RING_COLORS.Blast end
+			end
 			if (stats.Regen or 0) > 0 then
 				stat("Regen", "✚", fmt(stats.Regen) .. "/s regen")
 			end
@@ -387,7 +398,7 @@ function SelectController:Start()
 				ringRadius, ringColor = stats.AttractRadius, RING_COLORS.Attract
 			end
 		end
-		if item.Category == "Turret" or kind == "Spikes" or kind == "LaunchPad" or kind == "Barracks" then
+		if item.Category == "Turret" or kind == "Spikes" or kind == "LaunchPad" or kind == "Barracks" or item.TrapUnit then
 			stat("Kills", "☠", "0 kills")
 		end
 		local rows = math.ceil(order / 2)

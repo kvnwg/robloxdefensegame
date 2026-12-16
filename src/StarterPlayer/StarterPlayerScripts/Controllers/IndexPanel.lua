@@ -651,6 +651,12 @@ function IndexPanel.Build(gui)
 				table.insert(lines, "Throws monsters back " .. tostring(item.Pad.Fling) .. " studs")
 				table.insert(lines, NumberFormat.Short(st.Damage or 0) .. " damage when they land")
 				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
+			elseif item.TrapUnit then
+				-- axe arch, lightning fence, flame brazier (Util.TrapRules): health, then what it does in three lines
+				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
+				for _, l in ipairs(require(game:GetService("ReplicatedStorage").Shared.Util.TrapRules).Lines(item, st)) do
+					table.insert(lines, l)
+				end
 			else
 				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
 				if st.Damage then table.insert(lines, "Damage  " .. NumberFormat.Short(st.Damage)) end

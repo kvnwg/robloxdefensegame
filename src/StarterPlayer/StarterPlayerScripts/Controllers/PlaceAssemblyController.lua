@@ -45,8 +45,9 @@ local doneAt = {} -- [real model] = os.clock() when the real model shows again
 local running = {} -- list of assemblies
 local fxRoot
 
+-- (WeldConstraint: the copy's parts are all anchored and fly in one by one; an axe arch's blade is welded to its root)
 local STRIP = { "ParticleEmitter", "Light", "Fire", "Smoke", "Sparkles", "Beam", "Trail", "BillboardGui", "SurfaceGui",
-	"Highlight", "Sound", "LuaSourceContainer", "ProximityPrompt", "ClickDetector" }
+	"Highlight", "Sound", "LuaSourceContainer", "ProximityPrompt", "ClickDetector", "WeldConstraint" }
 local TOGGLE = { "ParticleEmitter", "Light", "Fire", "Smoke", "Sparkles", "Beam", "Trail" }
 
 local function isAny(inst, list)

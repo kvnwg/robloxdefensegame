@@ -56,6 +56,7 @@ function TurretTagController.DpsOf(model)
 	if not item then return nil, nil end
 	local st = ItemStats.Compute(item, model:GetAttribute("Mutation"), model:GetAttribute("Trait"))
 	if item.Kind == "Spikes" then return st.Damage or 0, item end -- per monster touching it, every second
+	if item.TrapUnit then return st.Damage or 0, item end -- an axe arch, lightning fence or brazier: per CHOP, ZAP or BURST
 	if item.Kind == "Barracks" then -- the whole squad's
 		local dps = model:GetAttribute("SquadDps")
 		if type(dps) == "number" then return dps, item end
@@ -124,13 +125,14 @@ local function make(model)
 	dpsLabel.FontFace = UIKit.Fonts.Display
 	dpsLabel.TextColor3 = Color3.new(1, 1, 1)
 	dpsLabel.RichText = true
-	if isTurret or item.Kind == "Spikes" or isBarracks then
-		-- a spiked ring's number is the damage a second to each monster touching it, drawn at the structure tag's scale
+	if isTurret or item.Kind == "Spikes" or isBarracks or item.TrapUnit then
+		-- a spiked ring's number is the damage a second to each monster touching it, drawn at the structure tag's scale;
+		-- a trap's is the damage of one hit: "1.3K PER CHOP"
 		local size = math.floor(CFG.DpsSize * SC + 0.5)
 		dpsLabel.Size = UDim2.new(1, 0, 0, size + 2)
 		dpsLabel.TextSize = size
-		dpsLabel.Text = string.format('%s <font size="%d" color="%s">DPS</font>', NumberFormat.Short(math.floor(dps + 0.5)),
-			math.floor(CFG.UnitSize * SC + 0.5), hex(CFG.UnitColor))
+		dpsLabel.Text = string.format('%s <font size="%d" color="%s">%s</font>', NumberFormat.Short(math.floor(dps + 0.5)),
+			math.floor(CFG.UnitSize * SC + 0.5), hex(CFG.UnitColor), item.TrapUnit and ("PER " .. item.TrapUnit) or "DPS")
 	else
 		-- what it is: WALL, ROOM, PLATFORM or BARRICADE
 		local what = string.upper(tostring(item.RoleLabel or item.Kind or item.Category)) -- (war bells, launch pads: RoleLabel)
