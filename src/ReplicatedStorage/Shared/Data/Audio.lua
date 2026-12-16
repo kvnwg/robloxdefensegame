@@ -117,6 +117,10 @@ Audio.Sfx = {
 	PadSpring    = { Id = id(9125819208), Volume = 0.45, Speed = 1.35, Pitch = 0.06, Gap = 0.1 },      -- Robot Impact Metal Clangs (PSE), higher: the spring
 	PadLaunch    = { Id = id(137081214744553), Volume = 0.55, Speed = 0.8, Pitch = 0.05, Gap = 0.15 }, -- whoosh, lower: up you go
 	PadLand      = { Id = id(9119912427), Volume = 0.5, Speed = 0.9, Pitch = 0.06, Gap = 0.15 },       -- Table Impact Drop (PSE): you land
+	-- Barracks soldiers (SoldierController): ids already used above, tuned for little soldiers
+	SoldierHit   = { Id = id(9113225986), Volume = 0.16, Speed = 1.2, Pitch = 0.12, Gap = 0.12 },  -- the axe hit, lighter: a soldier's swing lands
+	SoldierFall  = { Id = id(9125640290), Volume = 0.28, Speed = 0.8, Pitch = 0.08, Gap = 0.25 },  -- Magic Poofs (PSE), lower: a soldier falls
+	SoldierReady = { Id = id(9125819208), Volume = 0.26, Speed = 1.25, Pitch = 0.05, Gap = 0.4 },  -- Metal Clangs (PSE), higher: a trained soldier steps out
 	EnemyDeath   = { Id = id(9125640290), Volume = 0.35, Pitch = 0.08, Gap = 0.1 },          -- Magic Poofs Short Breathy Bursts (PSE)
 	PlayerHurt   = { Id = id(130233922989465), Volume = 0.5, Pitch = 0.05, Gap = 0.4 },      -- StackyAssets RN - Crystal Hit1
 

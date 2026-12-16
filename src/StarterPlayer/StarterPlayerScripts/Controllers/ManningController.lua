@@ -1,0 +1,910 @@
+-- ManningController: manning your own turrets (user request 2026-12-16: "u should be able to press e on a turret to
+-- man that turret. and press e to dismount. when manning -ur automatically and only in first person, u shoot 1.5x
+-- faster and do 1.5x more damage. make sure taht's written as a buffer somewhere on the screen that makes sense").
+-- Tuning: Data.Manning. Server: Services.ManningService decides everything; this only asks and shows.
+--
+-- Getting on: next to one of your own placed turrets (or the structure it is mounted on) a MAN TURRET prompt shows:
+--   E on a keyboard, X on a gamepad, tap it on a phone. It is a ProximityPrompt drawn in the game's own style
+--   (Style Custom), enabled only when the server would agree (ManningAim.CanReach, a run on, no menu open, not
+--   building, not in photo mode, nobody on that turret).
+-- On the gun: the camera eases into the gunner's eye and locks in first person (CameraMode LockFirstPerson: no
+--   zooming out). Hold left click (gamepad R2, the FIRE button on a phone) and the turret fires where the crosshair
+--   is. Every frame the gun turns straight to your aim (TurretAimController.SetManned / PoseNow, after the camera)
+--   and your body turns around the gun's axis with it, so you always stand behind the barrel. Parts of the turret
+--   right in front of your eye turn see-through. The aim goes to the server ~15 times a second (ManAim); after each
+--   manned shot the server answers (ManShot: hits, kills) for the crosshair kick and the hitmarker. The crosshair
+--   turns gold while a monster is on your aim (the server's aim assist, ManningAim.Pick) and dims with OUT OF RANGE
+--   when your aim is past the turret's range.
+--   The buff shows twice: the caption under the crosshair ("MANNING", "1.5x FIRE RATE · 1.5x DAMAGE", the keys),
+--   where your eyes are in first person, and a slot in the HUD's buff tray (Controllers.BuffTray, next to the
+--   potions; it is skipped if that module isn't there). Phones: FIRE bottom left (drag on it to aim as well),
+--   GET OFF where the jump button is (jumping is off while you man a turret, which hides the jump button).
+--   The crosshair, caption, phone buttons and the prompt's card are drawn by Controllers.ManningHud.
+-- Menus while manning (e.g. the augment pick after a boss): you stay on the gun; the mouse is freed (a Modal button)
+--   and it doesn't fire until the menu closes.
+-- Breaks between waves: the mouse is locked in first person, so the HUD's START WAVE can't be clicked; Space (gamepad
+--   Y) starts the wave instead (jumping is off while manning), and the keys under the caption say so while it waits
+--   for you. Phones tap the HUD's button as usual.
+-- Getting off: E (gamepad X, GET OFF on a phone), or by itself when you open build mode or photo mode, die, the
+--   turret goes or the run ends (the server). The camera eases back out to your own zoom.
+-- Other players on their guns: their bodies turn around the gun with it; on big guns, where the eye is high, every
+--   gunner stands on a step (a plate on a post, client-side parts in workspace.ClientFx).
+-- PUBLIC: ManningController.IsManning()
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local CAS = game:GetService("ContextActionService")
+local TweenService = game:GetService("TweenService")
+local PPS = game:GetService("ProximityPromptService")
+
+local M = require(RS.Shared.Data.Manning)
+local ManningAim = require(RS.Shared.Util.ManningAim)
+local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
+local UIKit = require(script.Parent.UIKit)
+local TurretAimController = require(script.Parent.TurretAimController)
+local ManningHud = require(script.Parent.ManningHud)
+
+local ManningController = {}
+
+local player = Players.LocalPlayer
+local C = UIKit.T.Color
+local A, CAM = M.Aim, M.Camera
+local RATE, DMG = ManningAim.Mult(M.FireRateMult), ManningAim.Mult(M.DamageMult)
+local BEGIN, END_, CANCEL = Enum.UserInputState.Begin, Enum.UserInputState.End, Enum.UserInputState.Cancel
+local SINK, PASS = Enum.ContextActionResult.Sink, Enum.ContextActionResult.Pass
+local AXES = { "X", "Y", "Z" }
+
+---------------------------------------------------------------- other controllers (loaded when first needed)
+local function lazy(name)
+	local tried, mod = false, nil
+	return function()
+		if not tried then
+			tried = true
+			local ok, m = pcall(function() return require(script.Parent:FindFirstChild(name)) end)
+			mod = ok and m or nil
+		end
+		return mod
+	end
+end
+local audioMod = lazy("AudioController")
+local hapticMod = lazy("HapticController")
+local buildMod = lazy("BuildController")
+local photoMod = lazy("PhotoModeController")
+local buffTray = nil -- Controllers.BuffTray, loaded in Start (it may not be there)
+
+local function play(name, volume)
+	local a = audioMod()
+	if a and a.Play then pcall(a.Play, name, volume and { Volume = volume } or nil) end
+end
+local function buzz(name)
+	local h = hapticMod()
+	if h and h.Play then pcall(h.Play, name) end
+end
+local function buff(fn, ...)
+	if buffTray and type(buffTray[fn]) == "function" then pcall(buffTray[fn], ...) end
+end
+
+---------------------------------------------------------------- state
+local runState
+local remotes = {} -- ManRequest, ManAim, ManShot (made by the server's ManningService)
+local placedFolder
+local byId = {} -- PlacedId -> model
+local prompts = {} -- own turret model -> ProximityPrompt
+local cur = nil -- the turret you man (see enter)
+local entering = 0 -- bumps to cancel an enter that is still waiting
+local pendingAt = -10 -- when we last asked to get on (the prompts stay off for a moment)
+local wantFire = false -- the trigger is held (mouse, R2, FIRE)
+local touchFire = nil -- { Input, Last } the touch holding FIRE
+local riders = {} -- manned turret model -> its gunner (for the body turn and the step)
+local enemySet = {} -- monster models in workspace.Enemies
+local enemyInfo = setmetatable({}, { __mode = "k" }) -- monster model -> { R, Position }
+local enemyList = {}
+local enter, leave -- below
+
+local function runActive()
+	local st = runState and runState:GetAttribute("State")
+	return st == "Wave" or st == "Intermission"
+end
+local function menuOpen() return player:GetAttribute("MenuOpen") == true end
+local function cutsceneUp() return player:GetAttribute("CutsceneUp") == true end
+-- the break between waves is waiting for your START WAVE (RunManager: RunRequest "NextWave")
+local function breakWaiting()
+	return runState ~= nil and runState:GetAttribute("State") == "Intermission" and runState:GetAttribute("AugmentPick") ~= true
+		and player:GetAttribute("WaveReady") ~= true
+end
+local function building()
+	local inputs = RS:FindFirstChild("Inputs")
+	local ctx = inputs and inputs:FindFirstChild("BuildContext")
+	if ctx and ctx.Enabled then return true end -- placing, or the build tray is open
+	local b = buildMod()
+	return b ~= nil and type(b.IsBuilding) == "function" and b.IsBuilding() == true
+end
+local function photoOpen()
+	local p = photoMod()
+	return p ~= nil and type(p.IsOpen) == "function" and p.IsOpen() == true
+end
+local function charParts()
+	local ch = player.Character
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if hum and root and hum.Health > 0 then return ch, hum, root end
+	return nil
+end
+local function fxFolder()
+	local f = workspace:FindFirstChild("ClientFx")
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = "ClientFx"
+		f.Parent = workspace
+	end
+	return f
+end
+
+function ManningController.IsManning(): boolean
+	return cur ~= nil
+end
+
+---------------------------------------------------------------- raycasts
+local groundParams = RaycastParams.new() -- the ground the aim meets (as the server)
+groundParams.FilterType = Enum.RaycastFilterType.Include
+groundParams.RespectCanCollide = true
+local collideParams = RaycastParams.new() -- a wall behind the gunner brings the eye in
+collideParams.FilterType = Enum.RaycastFilterType.Exclude
+collideParams.RespectCanCollide = true
+local stepParams = RaycastParams.new() -- what a gunner's step stands on
+stepParams.FilterType = Enum.RaycastFilterType.Exclude
+stepParams.RespectCanCollide = true
+
+local function peopleAndFx()
+	local ex = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then table.insert(ex, pl.Character) end
+	end
+	for _, n in ipairs({ "Enemies", "DyingEnemies", "ClientFx" }) do
+		local f = workspace:FindFirstChild(n)
+		if f then table.insert(ex, f) end
+	end
+	return ex
+end
+
+---------------------------------------------------------------- camera (the zoom ease follows BuildController's)
+local zoomBase = nil -- { Min, Max, Dist }: the player's own zoom while we hold it
+local camToken = 0
+
+local function camDistance(cam)
+	return (cam.CFrame.Position - cam.Focus.Position).Magnitude
+end
+local function holdZoom(dist)
+	if not zoomBase then
+		zoomBase = { Min = player.CameraMinZoomDistance, Max = player.CameraMaxZoomDistance, Dist = dist }
+	end
+	return zoomBase
+end
+local function forceZoom(d)
+	if d >= player.CameraMinZoomDistance then
+		player.CameraMaxZoomDistance = d
+		player.CameraMinZoomDistance = d
+	else
+		player.CameraMinZoomDistance = d
+		player.CameraMaxZoomDistance = d
+	end
+end
+local function releaseZoom()
+	local b = zoomBase
+	zoomBase = nil
+	if b then
+		player.CameraMaxZoomDistance = math.max(b.Max, player.CameraMaxZoomDistance)
+		player.CameraMinZoomDistance = b.Min
+		player.CameraMaxZoomDistance = b.Max
+	end
+end
+
+-- Eases the normal camera's zoom (and its look, when given) over `seconds`, then calls done. Ends early (done) when
+-- another script takes the camera.
+local function easeCamera(fromDist, toDist, fromLook, toLook, seconds, done)
+	camToken += 1
+	local my = camToken
+	local cam = workspace.CurrentCamera
+	local t0 = os.clock()
+	RunService:UnbindFromRenderStep("ManCamera")
+	local function finish()
+		RunService:UnbindFromRenderStep("ManCamera")
+		if done then done() end
+	end
+	RunService:BindToRenderStep("ManCamera", Enum.RenderPriority.Camera.Value + 2, function()
+		if my ~= camToken then return end
+		if cam.CameraType ~= Enum.CameraType.Custom then
+			finish()
+			return
+		end
+		local a = math.clamp((os.clock() - t0) / math.max(seconds, 0.05), 0, 1)
+		local e = TweenService:GetValue(a, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		local d = math.max(fromDist + (toDist - fromDist) * e, 0.5)
+		forceZoom(d)
+		if fromLook and toLook then
+			local look = fromLook:Lerp(toLook, e)
+			if look.Magnitude > 1e-3 then
+				local focus = cam.Focus.Position
+				cam.CFrame = CFrame.lookAt(focus - look.Unit * d, focus)
+			end
+		end
+		if a >= 1 then finish() end
+	end)
+end
+
+---------------------------------------------------------------- monsters near the turret (for the gold crosshair)
+local function enemyRadius(e) return e.R end
+
+local function gatherEnemies(axis, range)
+	table.clear(enemyList)
+	local r = range + 12
+	local r2 = r * r
+	for m in pairs(enemySet) do
+		local pp = m.PrimaryPart
+		if pp then
+			local p = pp.Position
+			local dx, dz = p.X - axis.X, p.Z - axis.Z
+			if dx * dx + dz * dz <= r2 then
+				local e = enemyInfo[m]
+				if not e then
+					local ok, ext = pcall(m.GetExtentsSize, m)
+					local h = ok and ext.Y or 4
+					e = { R = math.max(tonumber(m:GetAttribute("Radius")) or 2, h * 0.4) * (A.HitboxScale or 1) }
+					enemyInfo[m] = e
+				end
+				e.Position = p
+				table.insert(enemyList, e)
+			end
+		end
+	end
+	return enemyList
+end
+
+---------------------------------------------------------------- see-through: turret parts right in front of the eye
+local function updateFade(c, camCF)
+	local depth = CAM.FadeDepth * c.Scale
+	local grow = math.tan(math.rad(CAM.FadeDegrees)) * depth
+	local origin, dir = camCF.Position, camCF.LookVector
+	local want = c.FadeWant
+	table.clear(want)
+	for _, p in ipairs(c.Parts) do
+		if p.Parent and p.Transparency < 1 then
+			-- does the view ray (grown into a thin cone) go through the part's box within `depth` studs?
+			local cf, half = p.CFrame, p.Size * 0.5
+			local lo, ld = cf:PointToObjectSpace(origin), cf:VectorToObjectSpace(dir)
+			local tmin, tmax, ok = 0, depth, true
+			for _, ax in ipairs(AXES) do
+				local o, d, hh = lo[ax], ld[ax], half[ax] + grow
+				if math.abs(d) < 1e-6 then
+					if math.abs(o) > hh then
+						ok = false
+						break
+					end
+				else
+					local t1, t2 = (-hh - o) / d, (hh - o) / d
+					if t1 > t2 then t1, t2 = t2, t1 end
+					if t1 > tmin then tmin = t1 end
+					if t2 < tmax then tmax = t2 end
+					if tmin > tmax then
+						ok = false
+						break
+					end
+				end
+			end
+			if ok then want[p] = true end
+		end
+	end
+	for p in pairs(c.Faded) do
+		if not want[p] then
+			c.Faded[p] = nil
+			if p.Parent then p.LocalTransparencyModifier = 0 end
+		end
+	end
+	for p in pairs(want) do
+		if not c.Faded[p] then
+			c.Faded[p] = true
+			p.LocalTransparencyModifier = CAM.FadeTo
+		end
+	end
+end
+
+---------------------------------------------------------------- input
+local function onFireAction(_, state)
+	if not cur then return PASS end
+	if state == BEGIN then
+		if menuOpen() or not cur.Ready then return PASS end
+		wantFire = true
+		return SINK
+	end
+	if state == END_ or state == CANCEL then
+		wantFire = touchFire ~= nil
+	end
+	return SINK
+end
+
+local function onGetOffAction(_, state)
+	if not cur then return PASS end
+	if state == BEGIN and os.clock() - cur.Started >= M.Dismount.Settle then
+		leave(true)
+	end
+	return SINK
+end
+
+-- Space (gamepad Y) during a break: START WAVE (the HUD button can't be clicked with the mouse locked in first person)
+local function onStartWave(_, state)
+	if not cur or state ~= BEGIN or not cur.Ready or menuOpen() or not breakWaiting() then return PASS end
+	local rr = RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("RunRequest")
+	if not rr then return PASS end
+	rr:FireServer("NextWave")
+	play("UIClick")
+	return SINK
+end
+
+local function bindInput()
+	CAS:BindActionAtPriority("ManFire", onFireAction, false, Enum.ContextActionPriority.High.Value,
+		Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
+	CAS:BindActionAtPriority("ManGetOff", onGetOffAction, false, Enum.ContextActionPriority.High.Value,
+		Enum.KeyCode.E, Enum.KeyCode.ButtonX)
+	CAS:BindActionAtPriority("ManStartWave", onStartWave, false, Enum.ContextActionPriority.High.Value,
+		Enum.KeyCode.Space, Enum.KeyCode.ButtonY)
+end
+
+local function unbindInput()
+	CAS:UnbindAction("ManFire")
+	CAS:UnbindAction("ManGetOff")
+	CAS:UnbindAction("ManStartWave")
+end
+
+---------------------------------------------------------------- every frame while manning
+-- before the camera: phone drags on FIRE turn the view; your body turns around the gun's axis with your look
+local function orbitStep()
+	local c = cur
+	if not c then return end
+	local cam = workspace.CurrentCamera
+	local normal = cam.CameraType == Enum.CameraType.Custom and not cutsceneUp()
+	if (c.DragX ~= 0 or c.DragY ~= 0) and normal and c.Ready then
+		local lv = cam.CFrame.LookVector
+		local yaw = math.atan2(-lv.X, -lv.Z) - math.rad(c.DragX * M.Touch.DragYaw)
+		local pitch = math.clamp(math.asin(math.clamp(lv.Y, -1, 1)) - math.rad(c.DragY * M.Touch.DragPitch), math.rad(-80), math.rad(80))
+		cam.CFrame = CFrame.new(cam.CFrame.Position) * CFrame.fromOrientation(pitch, yaw, 0)
+	end
+	c.DragX, c.DragY = 0, 0
+	local root, hb = c.Root, c.Hitbox
+	if c.Released or not (root.Parent and root.Anchored and hb.Parent) then return end
+	if c.LastWrite and (root.Position - c.LastWrite.Position).Magnitude > 0.05 then
+		c.Released = true -- the server moved us (pushed out by a falling stack...): leave it be, it gets us off
+		return
+	end
+	local rest = hb.CFrame * CFrame.new(c.Pivot)
+	if c.Ready and normal then
+		local lv = rest:VectorToObjectSpace(cam.CFrame.LookVector)
+		if math.abs(lv.X) + math.abs(lv.Z) > 1e-3 then c.Yaw = math.atan2(-lv.X, -lv.Z) end
+	end
+	local turn = rest * CFrame.Angles(0, c.Yaw, 0)
+	local back = c.Seat.Z
+	local eyeAxis = turn * Vector3.new(0, c.Seat.Y + c.HeadUp, 0)
+	local hit = workspace:Raycast(eyeAxis, turn.ZVector * (back + CAM.CollideMargin), collideParams)
+	if hit then back = math.max(c.MinBack, hit.Distance - CAM.CollideMargin) end
+	local cf = turn * CFrame.new(0, c.Seat.Y, back)
+	root.CFrame = cf
+	c.LastWrite = cf
+end
+
+-- after the camera: the gun points at your aim, the trigger and aim go to the server, the crosshair updates
+local function aimStep(dt)
+	local c = cur
+	if not c then return end
+	local cam = workspace.CurrentCamera
+	local usable = c.Ready and cam.CameraType == Enum.CameraType.Custom and not cutsceneUp() and c.Hitbox.Parent ~= nil
+	if usable then
+		local camCF = cam.CFrame
+		local origin, dir = camCF.Position, camCF.LookVector
+		local axis = (c.Hitbox.CFrame * CFrame.new(c.Pivot)).Position
+		local g = workspace:Raycast(origin, dir * A.MaxStuds, groundParams)
+		local groundT = g and g.Distance or nil
+		local range = tonumber(player:GetAttribute("ManningRange")) or 30
+		local target = ManningAim.Pick(gatherEnemies(axis, range), origin, dir, groundT, A.AssistDegrees, A.AssistMinStuds, enemyRadius)
+		local point = target and target.Position or ManningAim.Ahead(ManningAim.Point(origin, dir, groundT, 250), axis, dir, 3)
+		c.Locked = target ~= nil
+		c.OutOfRange = not target and ManningAim.FlatDistance(ManningAim.Point(origin, dir, groundT, A.MaxStuds), axis) > range
+		c.Origin, c.Dir = origin, dir
+		TurretAimController.SetManned(c.Model, point)
+		TurretAimController.PoseNow(c.Model, dt)
+		local now = os.clock()
+		if now - c.FadeAt >= 0.1 then
+			c.FadeAt = now
+			updateFade(c, camCF)
+		end
+	else
+		c.Locked, c.OutOfRange = false, false
+	end
+	-- the trigger: the server fires; we only say where and whether
+	local firing = wantFire and usable and not menuOpen()
+	local now = os.clock()
+	if c.Origin and remotes.ManAim and (firing ~= c.SentFiring or now - c.SentAt >= 1 / A.SendHz) then
+		remotes.ManAim:FireServer(c.Origin, c.Dir, firing)
+		c.SentFiring, c.SentAt = firing, now
+	end
+	if c.Ready then ManningHud.Crosshair(c.Locked, c.OutOfRange, dt) end
+end
+
+-- a manned shot was dealt (server): kick the crosshair, show a hitmarker for hits
+local function onShot(hits, kills)
+	if not cur then return end
+	ManningHud.Shot(hits, kills)
+	hits, kills = tonumber(hits) or 0, tonumber(kills) or 0
+	if hits > 0 then
+		if kills > 0 then
+			play("AssembleTick", 1.3)
+		else
+			play("TeaseTick", 0.55)
+		end
+	end
+end
+
+---------------------------------------------------------------- getting on and off
+enter = function(id)
+	entering += 1
+	local token = entering
+	local model, pivot, seat
+	local t0 = os.clock()
+	while true do -- the model's seat attributes can arrive a moment after ours
+		model = byId[id]
+		pivot = model and model:GetAttribute("ManPivot")
+		seat = model and model:GetAttribute("ManSeat")
+		if model and model.PrimaryPart and typeof(pivot) == "Vector3" and typeof(seat) == "Vector3" then break end
+		if os.clock() - t0 > 2 then break end
+		task.wait()
+	end
+	if token ~= entering or cur or player:GetAttribute("Manning") ~= id then return end
+	local ch, hum, root = charParts()
+	if not (ch and model and model.PrimaryPart and typeof(pivot) == "Vector3" and typeof(seat) == "Vector3")
+		or building() or photoOpen() then
+		if remotes.ManRequest then remotes.ManRequest:FireServer("Dismount") end
+		return
+	end
+	local hb = model.PrimaryPart
+	local cam = workspace.CurrentCamera
+	local custom = cam.CameraType == Enum.CameraType.Custom
+	local base = holdZoom(custom and camDistance(cam) or 12)
+	local c = {
+		Id = id, Model = model, Hitbox = hb, Pivot = pivot, Seat = seat, Scale = math.max(0.5, hb.Size.X / 4),
+		Char = ch, Hum = hum, Root = root, HeadUp = ManningAim.HeadOffset(hum, root),
+		MinBack = hb.Size.Z / 2 * M.Seat.MinBack, Started = os.clock(), Ready = false,
+		Yaw = TurretAimController.YawOf(model) or 0, DragX = 0, DragY = 0,
+		SentAt = 0, SentFiring = false, FadeAt = 0, Faded = {}, FadeWant = {}, Parts = {},
+		Dist = base.Dist or 12, Mode = player.CameraMode, Jump = hum:GetStateEnabled(Enum.HumanoidStateType.Jumping),
+	}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d ~= hb then table.insert(c.Parts, d) end
+	end
+	c.JumpRect = ManningHud.JumpRect() -- read before jumping goes off (that hides the button)
+	cur = c
+	wantFire, touchFire = false, nil
+	-- no jumping off the gun; on phones GET OFF takes the jump button's place
+	pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false) end)
+	c.DiedConn = hum.Died:Connect(function()
+		if cur == c then leave(false) end
+	end)
+	local ex = peopleAndFx()
+	table.insert(ex, model)
+	collideParams.FilterDescendantsInstances = ex
+	for _, p in pairs(prompts) do p.Enabled = false end
+	buff("Hold", "Manning", 3) -- its slot waits hidden and pops in with a punch when the camera locks in (lockIn)
+	buff("Set", "Manning", {
+		Icon = M.Buff.Icon, Color = C[M.Buff.Color] or C.Gold, Order = 3, Text = RATE .. "x", -- after the potions (1-2)
+		Title = ("Manning: %sx fire rate, %sx damage"):format(RATE, DMG),
+	})
+	play("AssembleWhir")
+	RunService:BindToRenderStep("ManOrbit", Enum.RenderPriority.Camera.Value - 1, orbitStep)
+	RunService:BindToRenderStep("ManAim", Enum.RenderPriority.Camera.Value + 3, aimStep)
+
+	-- the camera eases into the gunner's eye, looking along the gun, then locks in first person
+	local function lockIn()
+		if cur ~= c then return end
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+		releaseZoom()
+		c.Ready = true
+		c.Started = os.clock()
+		bindInput()
+		ManningHud.Show(c.JumpRect)
+		play("AssembleLock")
+		buzz("PlaceLock")
+		buff("Reveal", "Manning", true)
+	end
+	if custom then
+		local rest = hb.CFrame * CFrame.new(pivot)
+		local toLook = (rest * CFrame.Angles(0, c.Yaw, 0) * CFrame.Angles(math.rad(CAM.StartPitch), 0, 0)).LookVector
+		easeCamera(camDistance(cam), 0.5, cam.CFrame.LookVector, toLook, CAM.EnterSeconds, lockIn)
+	else
+		lockIn()
+	end
+end
+
+-- ask: tell the server (false when it is the server that got us off)
+leave = function(ask)
+	local c = cur
+	if not c then return end
+	cur = nil
+	entering += 1
+	wantFire, touchFire = false, nil
+	if ask and remotes.ManRequest then remotes.ManRequest:FireServer("Dismount") end
+	RunService:UnbindFromRenderStep("ManOrbit")
+	RunService:UnbindFromRenderStep("ManAim")
+	unbindInput()
+	if c.DiedConn then c.DiedConn:Disconnect() end
+	pcall(TurretAimController.SetManned, c.Model, nil)
+	for p in pairs(c.Faded) do
+		if p.Parent then p.LocalTransparencyModifier = 0 end
+	end
+	if c.Hum and c.Hum.Parent then
+		pcall(function() c.Hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, c.Jump ~= false) end)
+	end
+	buff("Clear", "Manning")
+	ManningHud.Hide()
+	play("BuildClose")
+	pendingAt = os.clock() -- the prompt comes back a moment later, not under the key you just pressed
+
+	-- the camera: your own mode back, first person held until the server has put you down, then eased out
+	camToken += 1
+	local my = camToken
+	RunService:UnbindFromRenderStep("ManCamera")
+	player.CameraMode = c.Mode
+	local base = holdZoom(c.Dist)
+	if (base.Dist or 0) < 2 then
+		releaseZoom() -- you played in first person before: stay there
+		return
+	end
+	forceZoom(0.5)
+	task.spawn(function()
+		local t0 = os.clock()
+		while my == camToken and os.clock() - t0 < 0.8 and c.Root.Parent and c.Root.Anchored do task.wait() end
+		local cam = workspace.CurrentCamera
+		local t1 = os.clock()
+		while my == camToken and cam.CameraType ~= Enum.CameraType.Custom and os.clock() - t1 < 120 do task.wait(0.1) end
+		if my ~= camToken then return end
+		if cam.CameraType ~= Enum.CameraType.Custom then
+			releaseZoom()
+			return
+		end
+		easeCamera(0.5, base.Dist, nil, nil, CAM.LeaveSeconds, releaseZoom)
+	end)
+end
+
+local function onManningChanged()
+	local id = player:GetAttribute("Manning")
+	if id == nil then
+		entering += 1
+		if cur then leave(false) end
+		return
+	end
+	if cur and cur.Id == id then return end
+	if cur then leave(false) end
+	task.spawn(enter, id)
+end
+
+---------------------------------------------------------------- the MAN TURRET prompt
+local function requestMount(model)
+	if cur or os.clock() - pendingAt < 0.6 or not remotes.ManRequest then return end
+	local id = model:GetAttribute("PlacedId")
+	if type(id) ~= "string" then return end
+	pendingAt = os.clock()
+	for _, p in pairs(prompts) do p.Enabled = false end
+	play("UIClick")
+	remotes.ManRequest:FireServer("Mount", id)
+end
+
+local function addPrompt(m)
+	if prompts[m] or not m:IsA("Model") or not m.Parent then return end
+	if m:GetAttribute("Category") ~= "Turret" or m:GetAttribute("Owner") ~= player.UserId then return end
+	local hb = m.PrimaryPart
+	if not hb then return end
+	local p = Instance.new("ProximityPrompt")
+	p.Name = "ManPrompt"
+	p.ActionText = "Man turret"
+	p.ObjectText = ""
+	p.KeyboardKeyCode = Enum.KeyCode.E
+	p.GamepadKeyCode = Enum.KeyCode.ButtonX -- the usual prompt button on gamepads (see Data.Manning)
+	p.HoldDuration = 0
+	p.RequiresLineOfSight = false
+	p.MaxActivationDistance = 60 -- the real reach is checked in refreshPrompts, as the server checks it
+	p.Style = Enum.ProximityPromptStyle.Custom
+	p.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
+	p.Enabled = false
+	p.Parent = hb
+	p.Triggered:Connect(function() requestMount(m) end)
+	prompts[m] = p
+end
+
+-- 5 times a second: each prompt is on only where the server would let you get on
+local function refreshPrompts()
+	local ch, hum, root = charParts()
+	local can = ch ~= nil and cur == nil and os.clock() - pendingAt > 0.6 and runActive() and not menuOpen()
+		and not cutsceneUp() and not building() and not photoOpen()
+	local feet = can and (root.Position.Y - ManningAim.RootAbove(hum, root)) or 0
+	for m, p in pairs(prompts) do
+		if not m.Parent or not p.Parent then
+			prompts[m] = nil
+			ManningHud.HidePrompt(p, true)
+		else
+			local on = false
+			local hb = m.PrimaryPart
+			if can and hb and m:GetAttribute("MannedBy") == nil then
+				local host = byId[m:GetAttribute("ManHost") or ""]
+				local hhb = host and host.Parent and host.PrimaryPart
+				on = ManningAim.CanReach(root.Position, feet, hb.CFrame, hb.Size, hhb and hhb.CFrame, hhb and hhb.Size,
+					M.Reach, M.ReachBelow, M.ReachAbove, 0)
+			end
+			if p.Enabled ~= on then p.Enabled = on end
+		end
+	end
+end
+
+---------------------------------------------------------------- other gunners (and you): body turn and step
+local function dropStep(r)
+	if r.Step then
+		r.Step.Folder:Destroy()
+		r.Step, r.StepAt = nil, nil
+	end
+end
+
+local function cylinder(name, color, folder)
+	return UIKit.new("Part", {
+		Name = name, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Shape = Enum.PartType.Cylinder,
+		Material = Enum.Material.SmoothPlastic, Color = color, TopSurface = Enum.SurfaceType.Smooth,
+		BottomSurface = Enum.SurfaceType.Smooth, Size = Vector3.new(1, 1, 1),
+	}, folder)
+end
+
+local function updateStep(r, hb, rootCF)
+	local ST = M.Step
+	local feetAbove = r.Pivot.Y + r.Seat.Y - r.RootUp + hb.Size.Y / 2 -- the gunner's feet above the turret's floor
+	if not rootCF or feetAbove <= M.Seat.StepFrom then
+		dropStep(r)
+		return
+	end
+	if not r.Step then
+		local folder = UIKit.new("Folder", { Name = "GunnerStep" }, fxFolder())
+		r.Step = {
+			Folder = folder, Post = cylinder("Post", ST.Color, folder), Plate = cylinder("Plate", ST.Color, folder),
+			Rim = cylinder("Rim", r.Color or C.Gold, folder),
+		}
+		r.Step.Plate.Size = Vector3.new(ST.Thick, ST.Plate, ST.Plate)
+		r.Step.Rim.Size = Vector3.new(ST.Thick * 0.6, ST.Plate + ST.Rim * 2, ST.Plate + ST.Rim * 2)
+	end
+	local feet = rootCF.Position - Vector3.new(0, r.RootUp, 0)
+	if r.StepAt and (feet - r.StepAt).Magnitude < 0.02 then return end
+	r.StepAt = feet
+	local up = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder's length runs along X: stand it up
+	local plateC = feet - Vector3.new(0, ST.Thick / 2, 0)
+	local under = plateC - Vector3.new(0, ST.Thick / 2, 0)
+	local hit = workspace:Raycast(under, Vector3.new(0, -ST.MaxPost, 0), stepParams)
+	local len = math.max(0.1, hit and hit.Distance or math.min(feetAbove, ST.MaxPost))
+	r.Step.Post.Size = Vector3.new(len, ST.Post, ST.Post)
+	workspace:BulkMoveTo(
+		{ r.Step.Plate, r.Step.Rim, r.Step.Post },
+		{ CFrame.new(plateC) * up, CFrame.new(plateC) * up, CFrame.new(under - Vector3.new(0, len / 2, 0)) * up },
+		Enum.BulkMoveMode.FireCFrameChanged
+	)
+end
+
+-- after the camera: other gunners turn around their gun's axis with it (as you see the gun); steps follow everyone
+local function ridersStep()
+	for m, r in pairs(riders) do
+		local hb = m.PrimaryPart
+		if hb and hb.Parent and typeof(r.Pivot) == "Vector3" and typeof(r.Seat) == "Vector3" then
+			local root = r.Root
+			local cf = nil
+			if r.Mine then
+				local c = cur
+				cf = c and c.Model == m and c.LastWrite or nil
+			elseif root and root.Parent and root.Anchored and not r.Released then
+				if r.LastWrite and (root.Position - r.LastWrite.Position).Magnitude > 0.05 then
+					r.Released = true -- the server moved them: stop turning them
+				else
+					local yaw = TurretAimController.YawOf(m) or 0
+					cf = hb.CFrame * CFrame.new(r.Pivot) * CFrame.Angles(0, yaw, 0) * CFrame.new(r.Seat)
+					root.CFrame = cf
+					r.LastWrite = cf
+				end
+			end
+			if r.RootUp then
+				updateStep(r, hb, cf or (root and root.Parent and root.Anchored and root.CFrame) or nil)
+			end
+		end
+	end
+end
+
+local function scanRiders()
+	if not placedFolder then return end
+	local seen = {}
+	for _, m in ipairs(placedFolder:GetChildren()) do
+		local uid = m:GetAttribute("MannedBy")
+		if type(uid) == "number" then
+			seen[m] = true
+			local r = riders[m]
+			if not r or r.UserId ~= uid then
+				if r then dropStep(r) end
+				r = { UserId = uid, Mine = uid == player.UserId }
+				riders[m] = r
+			end
+			r.Pivot, r.Seat = m:GetAttribute("ManPivot"), m:GetAttribute("ManSeat")
+			local pl = Players:GetPlayerByUserId(uid)
+			local ch = pl and pl.Character
+			local root = ch and ch:FindFirstChild("HumanoidRootPart")
+			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+			if root ~= r.Root then
+				r.Root, r.LastWrite, r.Released = root, nil, false
+			end
+			r.RootUp = (hum and root) and ManningAim.RootAbove(hum, root) or nil
+			if not r.Color then
+				local item = ItemCatalog.Get(m:GetAttribute("ItemId") or "")
+				r.Color = item and item.Color or C.Gold
+			end
+		end
+	end
+	for m, r in pairs(riders) do
+		if not seen[m] then
+			dropStep(r)
+			riders[m] = nil
+		end
+	end
+	if next(riders) then stepParams.FilterDescendantsInstances = peopleAndFx() end
+end
+
+---------------------------------------------------------------- start
+function ManningController:Start()
+	runState = RS:WaitForChild("RunState")
+	task.spawn(function()
+		local ok, mod = pcall(function() return require(script.Parent:WaitForChild("BuffTray", 5)) end)
+		if ok and type(mod) == "table" then buffTray = mod end
+	end)
+
+	local function refreshGround()
+		local list = { workspace.Terrain }
+		local map = workspace:FindFirstChild("Map")
+		if map then table.insert(list, map) end
+		groundParams.FilterDescendantsInstances = list
+	end
+	refreshGround()
+	workspace.ChildAdded:Connect(function(ch)
+		if ch.Name == "Map" then refreshGround() end
+	end)
+
+	-- the on-screen parts; FIRE on phones: hold to fire, dragging on it aims too (the left thumb can do both)
+	ManningHud.Build({
+		FireBegan = function(input)
+			if cur and cur.Ready and not touchFire then
+				touchFire = { Input = input, Last = input.Position }
+				wantFire = true
+			end
+		end,
+		GetOff = function()
+			if cur and os.clock() - cur.Started >= M.Dismount.Settle then leave(true) end
+		end,
+		BreakWaiting = breakWaiting,
+	})
+	UIS.InputChanged:Connect(function(input)
+		local t = touchFire
+		if t and input == t.Input and cur then
+			local delta = input.Position - t.Last
+			t.Last = input.Position
+			cur.DragX += delta.X
+			cur.DragY += delta.Y
+		end
+	end)
+	UIS.InputEnded:Connect(function(input)
+		local t = touchFire
+		if t and input == t.Input then
+			touchFire = nil
+			wantFire = false
+		end
+	end)
+
+	-- remotes (made by the server's ManningService)
+	task.spawn(function()
+		local r = RS:WaitForChild("Remotes")
+		remotes.ManRequest = r:WaitForChild("ManRequest", math.huge)
+		remotes.ManAim = r:WaitForChild("ManAim", math.huge)
+		local shot = r:WaitForChild("ManShot", math.huge)
+		remotes.ManShot = shot
+		shot.OnClientEvent:Connect(onShot)
+	end)
+
+	-- placed things: ids, and a prompt on each of your turrets
+	task.spawn(function()
+		placedFolder = workspace:WaitForChild("Placed", math.huge)
+		local function added(m)
+			local id = m:GetAttribute("PlacedId")
+			if type(id) == "string" then byId[id] = m end
+			task.defer(addPrompt, m)
+		end
+		placedFolder.ChildAdded:Connect(added)
+		placedFolder.ChildRemoved:Connect(function(m)
+			local id = m:GetAttribute("PlacedId")
+			if id and byId[id] == m then byId[id] = nil end
+			local p = prompts[m]
+			if p then
+				prompts[m] = nil
+				ManningHud.HidePrompt(p, true)
+				p:Destroy()
+			end
+			local r = riders[m]
+			if r then
+				dropStep(r)
+				riders[m] = nil
+			end
+		end)
+		for _, m in ipairs(placedFolder:GetChildren()) do added(m) end
+		while true do -- streaming can bring a turret's parts in late: try the ones without a prompt again
+			task.wait(2)
+			for _, m in ipairs(placedFolder:GetChildren()) do
+				if not prompts[m] then addPrompt(m) end
+			end
+		end
+	end)
+
+	-- monsters
+	task.spawn(function()
+		local folder = workspace:WaitForChild("Enemies", math.huge)
+		for _, m in ipairs(folder:GetChildren()) do enemySet[m] = true end
+		folder.ChildAdded:Connect(function(m) enemySet[m] = true end)
+		folder.ChildRemoved:Connect(function(m) enemySet[m] = nil end)
+	end)
+
+	-- the prompt's look
+	PPS.PromptShown:Connect(function(prompt, inputType)
+		if prompt.Name == "ManPrompt" then ManningHud.ShowPrompt(prompt, inputType) end
+	end)
+	PPS.PromptHidden:Connect(function(prompt)
+		if prompt.Name == "ManPrompt" then ManningHud.HidePrompt(prompt, false) end
+	end)
+
+	-- on and off the gun
+	player:GetAttributeChangedSignal("Manning"):Connect(onManningChanged)
+	onManningChanged()
+	player.CharacterRemoving:Connect(function()
+		if cur then leave(false) end
+	end)
+	for _, name in ipairs({ "MenuOpen", "CutsceneUp" }) do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			if menuOpen() or cutsceneUp() then
+				wantFire, touchFire = false, nil -- no firing behind a menu; let go of the trigger
+			end
+		end)
+	end
+	-- the keys under the caption follow the break (SPACE START WAVE while it waits for you)
+	local function breakChanged()
+		local c = cur
+		if c and c.Ready then ManningHud.Hints() end
+	end
+	runState:GetAttributeChangedSignal("State"):Connect(breakChanged)
+	runState:GetAttributeChangedSignal("AugmentPick"):Connect(breakChanged)
+	player:GetAttributeChangedSignal("WaveReady"):Connect(breakChanged)
+	RunService:BindToRenderStep("ManRiders", Enum.RenderPriority.Camera.Value + 4, ridersStep)
+
+	-- the watchdog: building or photo mode gets you off; prompts and other gunners are refreshed
+	task.spawn(function()
+		local n = 0
+		while true do
+			task.wait(0.1)
+			n += 1
+			local c = cur
+			if c then
+				if building() or photoOpen() then
+					leave(true)
+				elseif not c.Model.Parent or player:GetAttribute("Manning") ~= c.Id then
+					leave(false)
+				elseif c.Ready and n % 4 == 0 then
+					ManningHud.PlaceCaption() -- the roll bar can move
+				end
+			end
+			if n % 2 == 0 then refreshPrompts() end
+			if n % 3 == 0 then scanRiders() end
+		end
+	end)
+end
+
+return ManningController

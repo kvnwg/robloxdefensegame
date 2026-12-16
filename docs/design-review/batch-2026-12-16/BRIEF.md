@@ -1,14 +1,25 @@
 # Batch 2026-12-16: brief for the PC session
 
-Built in the cloud session; nothing here has been seen in Studio yet. Work through the parts in order. For each:
-put it into Studio, playtest, fix any Output errors, take the screenshots, then update `docs/FIXES.md` (move a line to
+Built in the cloud session; nothing here has been seen in Studio yet. After the sync below, work through the parts
+in order. For each: playtest, fix any Output errors, take the screenshots, then update `docs/FIXES.md` (move a line to
 Done only with the proof), `docs/TESTING.md` is already updated, back up Studio to `src/`, run
 `python tools/verify_export.py`, commit and push.
 
-**How to put a changed script into Studio:** Studio is the source of truth. For every file listed, compare the
-Studio script with `src/` at the commit before the change (`git show <commit>~1:<path>`). If they match, paste the
-new `src/` file. If they don't (Studio has edits that never reached `src/`), apply only the diff
-(`git show <commit> -- <path>`) by hand.
+**Order (updated 2026-12-16 evening):** sync everything first, then check part by part.
+1. Do sections 1 and 2 of `docs/design-review/balance/BRIEF.md`: back up Studio to `src/` and commit, pull, then put
+   every script `python tools/verify_export.py` lists into Studio at once, with the new modules and the `Main` ORDER
+   line (`"StructureEffectService"` after `"TurretService"`, `"ManningService"` after `"CombatService"`). The parts
+   below build on each other (`RunManager`, `TurretService`, `PlacementService`, `ItemModels` and `WaveMath` carry
+   several of them), so a part copied on its own can leave Studio half-way, with errors from functions another part
+   adds.
+2. Then go through the parts in order for their non-script steps (DEBUG buttons, attributes), checks and screenshots.
+   Part L is the balance brief's checks.
+3. The Creator Store kits come last.
+
+**Studio edits that never reached `src/`:** the backup in step 1 commits them before the pull, so git merges them
+with these changes (resolve any conflict keeping both). If you skipped the backup, compare each Studio script with
+`src/` at the commit before a part's change (`git show <commit>~1:<path>`): if they match, paste the new `src/` file;
+if not, apply only that part's diff (`git show <commit> -- <path>`) by hand.
 
 ## Part A: items land silently (commit d27638e)
 FIXES line: "the sound needs to be removed when u roll a regular item. the ticking should still be there, but the
@@ -116,6 +127,52 @@ though, like a large spiked ring".
   exclusive. Each of these is one number or one line in `GameConfig.Spikes` / `Data.Structures` if they want it
   different.
 
+## Part K: small follow-ups (after Part J)
+- `ProgressionService` and `UpgradesPanel`: an upgrade buy now carries the level it means to buy. The server refuses a
+  level already owned ("Already bought", nothing spent) or one ahead of the save ("Try again"). Copy both merged files.
+  Check: Part I's double-click test still gives 10 buys with `-> ok`, and the Coins drop exactly by the 10 prices.
+- `RollService`: one comment reworded (no behaviour change).
+
+## Part L: balance re-tuned for today's changes (commit 69f66f6)
+FIXES lines: the balance system ("i need a system thats genuinely smart to balance ...") and "alongside of course,
+additional turets and structures as they start doing better and better".
+- The Run Shop removal, rolls only during waves, potion drops and the hit stop changed the game the model plays, so it
+  was tuned again: `Data.Dice` (cheaper dice in groups 2, 4 and 5), `Data.Worlds` (monster strength from Desert on)
+  and `Data.GameConfig` (`Combat.StructureDamageMult` 0.048). Copy the three merged `src/` files.
+- `docs/design-review/balance/BRIEF.md` has every number for them. If you already did that brief before this commit,
+  redo its checks 3b, 3c, 3d and 3g with the new tables (the first run now ends around wave 79, the rebirth-1 run in
+  Desert around wave 86, and the rebirth-3 run clears Volcano). If you haven't, do the whole brief now.
+
+## Part M: turret manning (merge of commit 905dc4c)
+FIXES lines: "u should be able to press e on a turret to man that turret. and press e to dismount", "when manning -ur
+automatically and only in first person, u shoot 1.5x faster and do 1.5x more damage" and "make sure taht's written as
+a buffer somewhere on the screen that makes sense".
+- Everything (5 new modules, 7 changed scripts, the 2 DEBUG buttons, 15 checks with screenshot names, two review
+  rounds) is in `docs/design-review/turret-manning/BRIEF.md`.
+- The merged `src/.../Main.server.lua` already has `"ManningService"` right after `"CombatService"` in `ORDER`: copy
+  that line too.
+- `TurretService` was changed by earlier parts too (Run Shop removal, lanterns out): copy the merged `src/` file, don't
+  apply this part's diff on its own. Same for `RunManager` and `DebugController`.
+- Things the builder couldn't confirm without Studio (its BRIEF, "Not done, or not sure"): that turning off jumping
+  hides the phone jump button, that the custom prompt card draws, that the camera stays locked while the client turns
+  the anchored gunner, and that the phone thumbstick ring doesn't show under FIRE. Check each and fix it in place.
+- Tell the user: while manning, gold only comes to you within your pickup radius of the gun (piles further away
+  vanish 90 s after their last drop), and a turret whose fortress room is cut down or grows back gets you off.
+
+## Part N: the Barracks (merge of commit e3b1ae6)
+FIXES line: "Add the Barracks".
+- Everything (7 new modules, the changed scripts, 4 DEBUG buttons, checks 1–10 with the horde test at wave 45, the
+  frame-time readings with 15 and then 40 soldiers, and desktop and phone screenshots) is in
+  `docs/design-review/barracks/BRIEF.md`.
+- The merged `src/.../Main.server.lua` already has `"BarracksService"` right after `"StructureEffectService"` in
+  `ORDER`.
+- The offline renders in that folder only approximate Roblox: judge the look in Studio and do the review rounds there
+  (the builder's open points: the dark Champions may read poorly among dark monsters, soldiers may read small on a
+  phone, and the 4 world exclusives share one silhouette).
+- Tell the user: a squad's strength is a guess (`Data.Barracks` `DpsFrac` 0.6, `SquadHealthFrac` 1), turret buffs
+  (upgrades, Rebirth Stats, augments, manning) don't reach soldiers but mutations and traits do, and late in a world a
+  squad slows a horde rather than stopping it.
+
 ## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
@@ -127,5 +184,6 @@ FIXES line: "also use roblox assets for really nice structures that we can use".
 - If no kit beats the code-built look, say so with the screenshots and keep ours.
 
 ## Still coming in this batch
-Builders are still working on: turret manning and the Barracks; then the balance re-tune. Their parts get added here when
+Builders are still working on the creative structures (pendulum axe arch, lightning fence, flame brazier, war bell,
+launch pad); then the balance is re-tuned for the bigger item pool. Their parts get added here when
 they are merged.

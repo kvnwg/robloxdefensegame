@@ -61,5 +61,6 @@ local out = {
 	turretRoles = clean(req(Data.TurretRoles)),
 	augments = clean(req(Data.Augments)),
 	monetization = clean(req(Data.Monetization)),
+	potionDrops = clean(req(Data.PotionDrops)),
 }
 print(serde.encode("json", out, false))

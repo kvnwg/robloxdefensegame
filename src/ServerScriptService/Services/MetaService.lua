@@ -110,7 +110,7 @@ function MetaService:Request(player, action, arg)
 		for _, e in ipairs(st.Inventory) do
 			if e.Uid == arg then
 				local item = ItemCatalog.Get(e.ItemId)
-				local trait = RollMath.RollTrait(item.Category, rng)
+				local trait = RollMath.RollTrait(item.TraitGroup or item.Category, rng)
 				e.Trait = trait.Id
 				d.TraitRerolls -= 1
 				d.Index.Traits[trait.Id] = (d.Index.Traits[trait.Id] or 0) + 1

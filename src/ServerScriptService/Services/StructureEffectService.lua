@@ -264,7 +264,7 @@ end
 -- the solids monsters can't land in, with the height of their tops (the structure's top)
 local function landingSolids()
 	local out = {}
-	for _, b in ipairs(EnemyService:Solids()) do
+	for _, b in ipairs(EnemyService:Solids() or {}) do -- (nil before PlacementService starts)
 		local o = b.Obj
 		local top = o and o.CFrame and o.Size and (o.CFrame.Y + o.Size.Y / 2) or math.huge
 		table.insert(out, { CF = b.CF, X = b.X, Z = b.Z, HX = b.HX, HZ = b.HZ, Reach = b.Reach, Round = b.Round, Top = top })

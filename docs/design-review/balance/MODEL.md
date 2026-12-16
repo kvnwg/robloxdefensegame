@@ -16,6 +16,7 @@ The user's ask: "a system thats genuinely smart to balance the strength of monst
 | `report.py` | Writes `REPORT.md` and `progress.svg` from the tuned numbers, next to the game as it is now (the data in `out/data.json`). Also works out the Roll Speed prices, the structure damage scale, the last boss's hit on you and the co-op presets (`out/report_extra.json`). |
 | `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult` and `Combat.FinalBossDamageTakenMult`. |
 | `spot_check.luau` | Runs the game's own `WaveMath` on the data in `src/` and prints the monster health and hits a Studio playtest should show. |
+| `roll_share.py` | What share of rolls lands on turrets and on each structure Kind at a given Luck. Run it before adding items: every new structure dilutes turret rolls. |
 | `calibration.json` (optional) | Replaces the model's guessed constants with numbers measured in Studio. |
 
 To run everything again after a data change, from the repo root:
@@ -53,6 +54,8 @@ A roll works as `RollMath` does it:
 - Items with N at or below your Luck are skipped (D1).
 - Luck multiplier badges chain (D2).
 - Mutations and traits multiply the stats.
+- **When rolls happen (D3, since 2026-12-16):** a run starts with the First Round Buff (`AutoRoll.FirstRoundRolls`, 20 rolls, or fewer if the first wave starts sooner). After that, rolls happen only while a wave is live: the wave's time minus the break. The Nonstop Rolling pass (a report variant) rolls in the breaks too.
+- **Potion drops (D23):** each kill gives each player a `PotionDrops` chance (0.1%) of a 60 s potion, half 2x Luck and half 2x roll speed, stacking up to 5 minutes. The model works out the expected time each one is running in every wave (more kills, more of it; the time left carries into the next wave) and scales that wave's rolls and Luck by it.
 
 From that the model knows, for any Luck, the chance of every item on one roll. Over a run of R rolls, your best turret is about the rarest one you hit, which is about rarity Luck x R.
 
@@ -82,11 +85,14 @@ For every world and wave, the model works out, as `WaveMath` and `RunManager` do
 
 **A wave holds** when your turrets kill the wave's monster health within the spawn window plus 20 seconds of slack, and the boss within 25 seconds.
 
+**Hit stop (D22):** every hit stops a monster for 0.2 s, and then it can't be stopped again for 0.4 s (bosses 1.2 s). Under steady fire a monster walks and swings at least 2/3 as fast (a boss 6/7). Slower monsters reach your base later, so the model gives the defence 20% more slack (`HitStopSlack` 1.2) and a boss 15% more time under fire (`HitStopBoss` 1.15).
+
 ## 4. The reference player
 
 The simulated player is a steady, average player:
 - **Plays:** solo, with Auto Roll and AUTO WAVE on.
-- **Between runs:** buys the best value die or upgrade hex.
+- **Between runs:** buys the best value die or upgrade hex. The branches it buys are Damage, Luck, Roll Speed, Coins, Wave Bonus, Fortune and Health (`sim.py` VALUE). It never buys Magnet (it already picks up 85% of the gold), Walkspeed, Sell or Storage.
+- **Its defence is turrets only:** it doesn't count the damage of spiked rings (D26) or other structures that fight, and it doesn't man turrets. A real player who uses them is a little ahead of the model's hours.
 - **In a run:** sells half of what they roll and picks up 85% of the gold that kills drop (D21; calibration `PickupShare`).
 - **After a loss:** continues from the checkpoint.
 - **Rebirths:** as soon as they can.
@@ -156,7 +162,9 @@ A few constants can't be read from the data, so they are first guesses:
 - the 20 seconds of slack;
 - the 25 seconds a boss is under fire;
 - how much each world's weather or darkness cuts your defence;
-- how much of the gold on the ground a player picks up (85%).
+- how much of the gold on the ground a player picks up (85%);
+- how much the hit stop slows a wave down (`HitStopSlack` 1.2, `HitStopBoss` 1.15);
+- the potions: the model counts their expected time running, while a real player gets them in lucky streaks.
 
 The PC session can measure them in Studio with a probe script (see `BRIEF.md`) and write `tools/balance/calibration.json`. Then the tuner runs again with real numbers.
 

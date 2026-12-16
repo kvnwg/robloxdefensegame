@@ -461,11 +461,6 @@ function EnemyService:SetSolidProvider(provider)
 	solidProvider = provider
 end
 
--- the footprints monsters can't enter right now (see pushOut); an empty list before PlacementService starts
-function EnemyService:Solids()
-	return solidProvider and solidProvider.Solids() or {}
-end
-
 -- War bells (StructureEffectService, Data.Gadgets.Bell): a ringing bell makes a ground monster turn on it until untilTime
 -- (os.clock()). Ranked in the target scan (lureStep): a structure it is hitting (in reach) or pushed against comes first
 -- (it smashes that), then a soldier it is fighting (Barracks: any target that is neither a structure nor a player), then
@@ -503,6 +498,22 @@ local huntProvider
 function EnemyService:SetHuntProvider(provider)
 	huntProvider = provider
 end
+
+---------------------------------------------------------------- Barracks soldiers (Services.BarracksService)
+-- Everything EnemyService does for the Barracks' soldiers is in this block. Their target provider goes first in the
+-- list and gives way by itself to a structure the monster touches, so a monster picks, in order: a structure in its
+-- way (touching it) > a soldier next to it (Data.Barracks Fight: within MonsterAggro, at most MaxEngaged on one
+-- soldier, bosses always) > a structure that lures it (AttractRadius) > a player in reach; with none of those it
+-- hunts the nearest player. Soldiers keep out of placed things like monsters do (Solids), and their hits show in
+-- the turret colour (damage numbers).
+function EnemyService:AddTargetProviderFirst(provider)
+	table.insert(providers, 1, provider)
+end
+function EnemyService:Solids()
+	return solidProvider and solidProvider.Solids() or nil
+end
+FX_KIND.Soldier = FX_KIND.Turret
+---------------------------------------------------------------- end of the Barracks block
 
 local losParams = RaycastParams.new()
 losParams.FilterType = Enum.RaycastFilterType.Include

@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemCatalog = require(Shared.Util.ItemCatalog)
 local ItemModels = require(Shared.Util.ItemModels)
 local ItemStats = require(Shared.Util.ItemStats)
+local BarracksMath = require(Shared.Util.BarracksMath)
 local NumberFormat = require(Shared.Util.NumberFormat)
 local Rarities = require(Shared.Data.Rarities)
 local Mutations = require(Shared.Data.Mutations)
@@ -625,6 +626,14 @@ function IndexPanel.Build(gui)
 				elseif item.Hit == "Aura" then table.insert(lines, "Hits every enemy in range")
 				elseif (item.Spill or 0) > 0 then table.insert(lines, "Kills ricochet to " .. item.Spill .. " more") end
 				if item.Slow then table.insert(lines, "Slow  " .. math.floor((1 - item.Slow.Factor) * 100 + 0.5) .. "%") end
+			elseif item.Kind == "Barracks" and item.Barracks then
+				-- barracks (Data.Barracks): the building's health and the squad it keeps
+				local sq = BarracksMath.Squad(item, state.Tab.Id)
+				local many = { Militia = "militia", Footman = "footmen", Knight = "knights", Paladin = "paladins", Champion = "champions" }
+				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
+				table.insert(lines, "Trains " .. sq.Count .. " " .. (many[sq.Look] or "soldiers"))
+				table.insert(lines, "Squad  " .. NumberFormat.Short(sq.SquadDps) .. " damage/s")
+				table.insert(lines, "A fallen one returns in " .. NumberFormat.Short(sq.Train) .. "s")
 			elseif item.Kind == "Spikes" then
 				-- spiked ring (GameConfig.Spikes): the line is split in two so it stays readable in the narrow card
 				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end

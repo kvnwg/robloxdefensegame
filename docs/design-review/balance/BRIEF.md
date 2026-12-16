@@ -4,6 +4,8 @@
 >
 > **Re-tuned the same day for your changes:** the half-size, twice-as-strong hordes (`Horde.CountMult` 10, x0.4) and the gold on the ground (D21; the model guesses you pick up 85% of it, see section 4). Every number below is for the data in `src/` now. Worlds 6–8 are COMING SOON, so the 3-rebirth check of 3g runs in Volcano.
 >
+> **Re-tuned a third time the same day (evening)**, for the changes that came after: the Run Shop is gone (its boosts helped the model's player a lot), Auto Roll rolls only during waves (with the First Round Buff of 20 rolls), monsters drop 60 s potions, and a hit stops a monster for 0.2 s. Without a re-tune the model's player got stuck at Desert 99 with 2 rebirths. Now: monsters from Desert on are weaker (Desert climbs 10% a wave instead of 12%; Snow has about 5.7x less health, the worlds after it 7 to 10x less), the dice of groups 2, 4 and 5 are cheaper (Diamond 27M, Moonstone 210M, Pulsar 100B, Infinity 45T), and monsters hit walls and rooms harder (`StructureDamageMult` 0.048, so a structure at your frontier still lasts about as long). Grasslands, the last boss's 2 hits, Roll Speed prices and the new items are unchanged. The rebirths land at 0.3, 0.8, 6.4, 13.9 and 28.5 h again. Every table below is for these numbers.
+>
 > **Two more asks the same day**, both built in `src/` (checks 3h and 3i): "make the last boss take 2 hits and count only solo rebirths". The wave-100 boss of every world now needs 2 hits to kill a player with no Health upgrades (it killed in one), and the rebirth steps count solo runs only (a co-op clear still unlocks the next world for the whole party).
 
 For the Claude Code session on the PC. The user, word for word:
@@ -44,7 +46,7 @@ Replace each script's source with the file from `src/` (same paths, Rojo naming)
 | `ReplicatedStorage/Shared/Data/Dice.lua` | Every die has `Rebirths` (0 up to Ruby, 1 Amethyst–Platinum, 2 Diamond–Sunfire, 3 Aurora–Quasar, 4 Pulsar–Astral, 5 Omniverse, Infinity) and a new price. |
 | `ReplicatedStorage/Shared/Data/Worlds.lua` | Each world's `Waves`: `HealthMult` and `FinalBossMult` (new), `HealthGrowthPerWave`, `BossHealthMult`; each `CoopPreset.Luck`. Grasslands keeps today's values (`HealthMult` 1, growth 1.03, `BossHealthMult` 2.5, `FinalBossMult` 1, co-op Luck 3). |
 | `ReplicatedStorage/Shared/Data/UpgradeTree.lua` | Roll Speed hex prices: 80, 600, 3K, 20K, 120K, 800K. |
-| `ReplicatedStorage/Shared/Data/GameConfig.lua` | `Combat.StructureDamageMult` = 0.005; `Combat.FinalBossDamageTakenMult` = 0.097 (3h); the Rebirth comment says solo. |
+| `ReplicatedStorage/Shared/Data/GameConfig.lua` | `Combat.StructureDamageMult` = 0.048; `Combat.FinalBossDamageTakenMult` = 0.097 (3h); the Rebirth comment says solo. |
 | `ReplicatedStorage/Shared/Data/Turrets.lua` | 7 new turrets ("Expansion 4" at the end). |
 | `ReplicatedStorage/Shared/Data/Structures.lua` | 5 new structures ("Expansion 4" at the end). |
 | `ReplicatedStorage/Shared/Data/TurretDesigns.lua` | The design and variant of each new turret. |
@@ -79,18 +81,18 @@ The numbers below are the game's own `WaveMath` on the new data (`lune run tools
 | World | Monster | Wave 1 | Wave 25 | Wave 50 | Wave 99 | Boss wave 10 | Boss wave 50 | Last boss (wave 100) |
 |---|---|---|---|---|---|---|---|---|
 | Grasslands | Goblin Raider | 160 | 325 | 680 | 2.9K | Elder Treant 19.6K | Elder Treant 63.8K | Verdant Colossus 1.17M |
-| Desert | Dune Scuttler | 8.32K | 129K | 2.24M | 605M | Emperor Scorpion 188K | Emperor Scorpion 18.2M | Sunscorched Minotaur 3.82B |
-| Snow | Frost Crawler | 34.7M | 112M | 379M | 4.14B | Frostmaw Alpha 347M | Frostmaw Alpha 2.44B | Glacier Giant 138B |
-| Swamp | Bog Lurker | 206M | 665M | 2.25B | 24.6B | Rotting Willow 1.55B | Rotting Willow 10.9B | Heart of the Bog 1.01T |
-| Volcano | Cinder Imp | 1.23B | 3.97B | 13.5B | 147B | Magma Drake 3.96B | Magma Drake 27.9B | Inferno Titan 4.03T |
-| Ocean Islands | Tide Crab | 7.45B | 24B | 81.4B | 889B | Deepwater Maw 99.2B | Deepwater Maw 699B | Tide Leviathan 9.71T |
-| Haunted Forest | Wisp Wanderer | 88.7B | 286B | 968B | 10.6T | Dread Knight 369B | Dread Knight 2.6T | Crypt Sovereign 390T |
-| Sky Realm | Cloud Slime | 1.06T | 3.43T | 11.6T | 127T | Stormcaller Drake 3.07T | Stormcaller Drake 21.6T | Celestial Warden 1.08Qa |
+| Desert | Dune Scuttler | 9.12K | 84.9K | 867K | 82.4M | Emperor Scorpion 92.4K | Emperor Scorpion 3.8M | Sunscorched Minotaur 630M |
+| Snow | Frost Crawler | 6.06M | 19.5M | 66.2M | 723M | Frostmaw Alpha 62.1M | Frostmaw Alpha 437M | Glacier Giant 35.3B |
+| Swamp | Bog Lurker | 29.9M | 96.4M | 327M | 3.57B | Rotting Willow 313M | Rotting Willow 2.2B | Heart of the Bog 147B |
+| Volcano | Cinder Imp | 149M | 481M | 1.63B | 17.8B | Magma Drake 526M | Magma Drake 3.7B | Inferno Titan 543B |
+| Ocean Islands | Tide Crab | 755M | 2.43B | 8.24B | 90B | Deepwater Maw 14B | Deepwater Maw 98.6B | Tide Leviathan 1.16T |
+| Haunted Forest | Wisp Wanderer | 9.13B | 29.4B | 99.7B | 1.09T | Dread Knight 48.6B | Dread Knight 342B | Crypt Sovereign 37.3T |
+| Sky Realm | Cloud Slime | 111B | 357B | 1.21T | 13.2T | Stormcaller Drake 484B | Stormcaller Drake 3.41T | Celestial Warden 120T |
 
 - **Grasslands** must show exactly today's numbers. Check waves 1, 25 and 50, the wave-10 boss and the wave-100 boss.
 - **Desert** is where the change starts. Check waves 1 and 50 and the wave-10 boss.
 
-**Outside Grasslands, bosses are relatively weaker now and hordes tougher.** At Desert wave 10 the boss has about 8x a regular monster's health (today about 94x, as Grasslands still has). The model found the hordes are what stop a player, so it sets boss health to take about as much Luck as the waves around it. Watch whether a Desert boss still reads as a boss in play, and say so in STUDIO.md either way.
+**Outside Grasslands, bosses are relatively weaker now and hordes tougher.** At Desert wave 10 the boss has about 4x a regular monster's health (92.4K against 21K; Grasslands keeps about 94x). The model found the hordes are what stop a player, so it sets boss health to take about as much Luck as the waves around it. Watch whether a Desert boss still reads as a boss in play, and say so in STUDIO.md either way.
 
 ### 3c. Monsters hit walls and rooms harder as they grow
 
@@ -99,16 +101,17 @@ Read a structure's `Health` attribute before and after one monster's hit (or wat
 | Where | A regular monster's hit on a structure | The last boss's hit |
 |---|---|---|
 | Grasslands wave 1 / 50 / 99 | 6 / 20.12 / 67.47 (today's hits) | 6.92K (today's) |
-| Desert wave 1 / 50 / 99 | 10.2 / 357.45 / 96.4K | 10.8M |
+| Snow wave 1 / 50 / 99 | 7.64K / 83.4K / 911K | 99.1M |
+| Desert wave 1 / 50 / 99 | 13.95 / 1.33K / 126K | 13.8M |
 
 The hit on a player is unchanged for every monster but the last boss (Grasslands wave 50: 8.05 per hit). The last boss takes 2 hits now: see 3h.
 
 ### 3d. A fresh profile's first run
 
 - **The run:** a fresh profile, solo Grasslands, Auto Roll and AUTO WAVE on, no DEBUG help.
-- **Expected:** Grasslands plays as today, so the model has no game over in the first run: wave 50 (the 1st rebirth step) in about 15 minutes, and all 100 waves in about 39 minutes if you play on. Write the wave you reach and the minutes.
+- **Expected:** Grasslands keeps its monster numbers, but the Run Shop's boosts are gone and Auto Roll waits for the waves, so the first run is shorter than before: the model reaches wave 50 (the 1st rebirth step) in about 16 minutes, and if you play on, its run ends around wave 79 after about 31 minutes (before today's changes it cleared all 100 waves). Grasslands is cleared on a later run, about 45 minutes into the game. Write the wave you reach and the minutes.
 - **Upgrades:** Roll Speed hex 1 now costs 80 Coins. Note whether it is affordable after the first run.
-- **Dice:** the first dice after Iron cost more than today (Gold 56K, Emerald 97K, Sapphire 170K, Ruby 300K), and Amethyst and up need a rebirth. The model has about 140K Coins by wave 50 (picking up 85% of the gold), so Emerald but not Sapphire. Write your Coins at wave 50.
+- **Dice:** the first dice after Iron cost more than today (Gold 56K, Emerald 97K, Sapphire 170K, Ruby 300K), and Amethyst and up need a rebirth. The model has about 144K Coins by wave 50 (picking up 85% of the gold), so Emerald but not Sapphire. Write your Coins at wave 50.
 
 ### 3e. The new turrets and structures
 
@@ -167,18 +170,19 @@ The open fix-list line: "please test all of the strong turrets. they should all 
 
 ### 3g. Walls at rebirth 1 and rebirth 3
 
-The fix-list check for the balance line: Studio playtests at 3 points (a fresh profile, rebirth 1, rebirth 3) end within 5 waves of the model's prediction. 3d is the fresh profile; these are the other two.
+The fix-list check for the balance line: Studio playtests at 3 points (a fresh profile, rebirth 1, rebirth 3) end within 5 waves of the model's prediction. 3d is the fresh profile; these are the other two. The 2-rebirth run in Snow is optional: besides Desert it is the only wall you can reach while worlds 6–8 are COMING SOON.
 
-Set up a profile as the model's player has it when they hit their wall, then play **one fresh run** of the world (wave 1, Auto Roll and AUTO WAVE on), placing your best turrets with EQUIP BEST as they come. **Don't open the Run Shop** in this run (the prediction is without it) and use a profile with an empty Index.
+Set up a profile as the model's player has it when they hit their wall, then play **one fresh run** of the world (wave 1, Auto Roll and AUTO WAVE on), placing your best turrets with EQUIP BEST as they come. Use a profile with an empty Index.
 
 | Player | Rebirths | Die | Upgrade tree (Luck, Damage, Roll Speed, Coins, Wave Bonus, Health, Fortune) | Rebirth Stats | World | Game over after (model) |
 |---|---|---|---|---|---|---|
-| Rebirth 1 | 1 | Platinum | 9, 9, 6, 8, 8, 8, 0 | Damage 1 | Desert | wave 67, about 31 min |
-| Rebirth 3 | 3 | Quasar | 10, 10, 6, 8, 8, 8, 3 | Damage 3 | Volcano | wave 88, about 54 min |
+| Rebirth 1 | 1 | Platinum | 9, 8, 6, 8, 8, 8, 0 | Damage 1 | Desert | wave 86, about 42 min |
+| Rebirth 2 (optional) | 2 | Sunfire | 10, 10, 6, 8, 8, 8, 1 | Damage 2 | Snow | wave 89, about 48 min |
+| Rebirth 3 | 3 | Quasar | 10, 10, 6, 8, 8, 8, 3 | Damage 3 | Volcano | no game over: all 100 waves in about 40 min |
 
 - **Set up:** DEBUG `UnlockWorlds` lets you rebirth; `AddCoins` gives at most 1B a call, so for Quasar (53B) set the wallet from the command bar (`Wallet.Set`). The tree's data ids are `Luck`, `TurretDamage`, `RollSpeed`, `Money`, `StartingCoins`, `CoreHealth`, `Fortune` (`ShopRequest("BuyUpgrade", id)` buys the next hex). Spend each rebirth's Rebirth Stat point on Damage.
-- **Why these runs end earlier than the report's player** (stuck at Desert 89; clears Volcano and is stuck at Ocean Islands 89): the model's player also spends 30% of each run's Coins in the Run Shop, and that matters a lot (Extra Turret, Hot Ammo levels). Leaving it out makes the run easy to repeat.
-- **Why Volcano:** the report's wall for 3 rebirths is in Ocean Islands, which is COMING SOON. Volcano is the last world you can play.
+- **Why an empty Index:** it is easy to set up and to repeat. The report's player has Index boosts by then (about x1.15 Luck at rebirth 1); with them the Desert run ends one wave later (87), the Snow run at the same wave.
+- **Why Volcano:** the report's wall for 3 rebirths is in Ocean Islands (89), which is COMING SOON. Volcano is the last world you can play, and the model's 3-rebirth player clears it, so this run checks the other side: a game over before wave 95 disagrees with the model.
 - **Proof:** the wave and minutes of each run in STUDIO.md, next to the prediction. If a run ends more than 5 waves away, note what stopped it (the horde, a boss, the weather) and tell the user: the model's guessed constants (section 4) need measuring, then a re-run.
 
 ### 3h. The last boss takes 2 hits
