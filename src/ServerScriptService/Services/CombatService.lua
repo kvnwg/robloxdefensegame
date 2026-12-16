@@ -161,7 +161,9 @@ local provider = {
 				reduction = require(script.Parent.AugmentService):Sum(player, "CoreDamageReduction", "Reduction")
 			end)
 			reduction = math.clamp(reduction, 0, C.MaxDamageReduction)
-			local mult = (state and state.Data and state.Data.IsBoss) and C.BossDamageTakenMult or C.DamageTakenMult
+			-- WaveMath.PlayerHitMult, set at spawn (the last boss of a world has its own: 2 hits to kill you)
+			local mult = (state and state.HitMult)
+				or ((state and state.Data and state.Data.IsBoss) and C.BossDamageTakenMult or C.DamageTakenMult)
 			hum:TakeDamage(amount * mult * (1 - reduction))
 		end
 	end,

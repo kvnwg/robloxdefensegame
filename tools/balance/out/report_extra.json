@@ -8,6 +8,8 @@
   120000.0,
   800000.0
  ],
+ "FinalBossDamageTakenMult": 0.097,
+ "FinalBossHits": 2,
  "CoopPresetLuck": {
   "Grasslands": 3,
   "Desert": 600000000.0,

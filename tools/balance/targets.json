@@ -40,6 +40,8 @@
   "_BossSpike": "A boss wave needs this many times the Luck of the wave before it; the last boss of a world (wave 100) needs FinalBossSpike times. The player who earns the 5th rebirth has just enough Luck for Sky Realm's last boss.",
   "BossSpike": 2.5,
   "FinalBossSpike": 6,
+  "_FinalBossHits": "Hits of the last boss (wave 100) that kill a player with no Health upgrades, in every world (user, 2026-12-16: 'make the last boss take 2 hits'). report.py picks Combat.FinalBossDamageTakenMult for it (read from this file, not from out/tuned.json, so no re-tune is needed); the other bosses keep BossDamageTakenMult.",
+  "FinalBossHits": 2,
   "_PriceSlope": "Within a group, die price grows as (Luck ratio)^PriceSlope.",
   "PriceSlope": 0.6,
   "_WallHoursFactor": "How long the 'no rebirth' branch keeps playing, as a multiple of the next cycle's length, to find the wall.",

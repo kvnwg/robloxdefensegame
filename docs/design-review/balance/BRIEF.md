@@ -3,6 +3,8 @@
 > **Ready to start (2026-12-16).** The first tuning made late Grasslands far tougher, which clashed with the open "strong turrets" line in `docs/FIXES.md`. The cloud session re-tuned it so both asks hold: **Grasslands keeps exactly the numbers it has today** (monster health, bosses, hits), and the climb that needs rebirths starts in Desert. The user can still ask for the first wall in Grasslands; then the model is re-run, not edited by hand.
 >
 > **Re-tuned the same day for your changes:** the half-size, twice-as-strong hordes (`Horde.CountMult` 10, x0.4) and the gold on the ground (D21; the model guesses you pick up 85% of it, see section 4). Every number below is for the data in `src/` now. Worlds 6–8 are COMING SOON, so the 3-rebirth check of 3g runs in Volcano.
+>
+> **Two more asks the same day**, both built in `src/` (checks 3h and 3i): "make the last boss take 2 hits and count only solo rebirths". The wave-100 boss of every world now needs 2 hits to kill a player with no Health upgrades (it killed in one), and the rebirth steps count solo runs only (a co-op clear still unlocks the next world for the whole party).
 
 For the Claude Code session on the PC. The user, word for word:
 > i need a system thats genuinely smart to balance the strength of monsters against the strenght of turrets and how to still make it a challenge where u need to rebirth in order to stay in teh game. need to balance things like roll speed upgrades, cost of that against how much monsters give and how much damage tehy do so on so forth. are u able to make a complex system taht takes in all those things?
@@ -28,17 +30,21 @@ Replace each script's source with the file from `src/` (same paths, Rojo naming)
 
 | From `src/` | What changed |
 |---|---|
-| `ReplicatedStorage/Shared/Util/WaveMath.lua` | Monster health x the world's `HealthMult` (new), the last boss x `FinalBossMult` (new). New `StructureDamage`: a monster's hit on placed things grows with the world's monster strength, never less than today's hit. |
-| `ServerScriptService/Services/RunManager.lua` | `spawnEnemy` gives each monster its `StructureDamage`. |
-| `ServerScriptService/Services/EnemyService.lua` | The monster's state keeps `StructureDamage`. |
+| `ReplicatedStorage/Shared/Util/WaveMath.lua` | Monster health x the world's `HealthMult` (new), the last boss x `FinalBossMult` (new). New `StructureDamage`: a monster's hit on placed things grows with the world's monster strength, never less than today's hit. New `PlayerHitMult`: the share of a hit a player takes (the wave-100 boss has its own, 3h). |
+| `ServerScriptService/Services/RunManager.lua` | `spawnEnemy` gives each monster its `StructureDamage` and `HitMult`. `endRun` tells `RunEnded` whether the run was co-op. DEBUG `UnlockWorlds` also sets the solo records and wave 100 (3i). |
+| `ServerScriptService/Services/EnemyService.lua` | The monster's state keeps `StructureDamage` and `HitMult`. |
+| `ServerScriptService/Services/CombatService.lua` | A hit on a player uses the monster's `HitMult` (3h). |
 | `ServerScriptService/Services/PlacementService.lua` | Hits on structures and turrets use `StructureDamage`. |
-| `ServerScriptService/Services/ProgressionService.lua` | `BuyDie` refuses a die whose `Rebirths` is above yours: "Unlocks at N rebirths". |
+| `ServerScriptService/Services/ProgressionService.lua` | `BuyDie` refuses a die whose `Rebirths` is above yours: "Unlocks at N rebirths". Solo records (3i): `WavePassed` and `RunEnded` raise `Stats.HighestSoloWave`, `HighestSoloClearedWorld` and `RebirthReady` in solo runs only, an older save's records are copied into them once, and a co-op run that would have met the step says "Rebirth steps count solo runs only". |
+| `ServerScriptService/Services/ProfileTemplate.lua` | New `HighestSoloClearedWorld`, `SoloRecordsVersion`, `Stats.HighestSoloWave`. |
+| `ReplicatedStorage/Shared/Util/RebirthRules.lua` | The steps read the solo records; texts say "solo" ("Reach wave 50 solo", "Solo: wave 31/50"). |
+| `StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua` | Header comment only. |
 | `StarterPlayer/StarterPlayerScripts/Controllers/DicePanel.lua` | Dice you can't buy yet show a grey **REBIRTH N** button with the lock icon; tapping it says "Unlocks at N rebirths". |
 | `StarterPlayer/StarterPlayerScripts/Controllers/LobbyDiceShop.lua` | The same on the lobby pedestals: "Unlocks at Rebirth N (price then: X Coins)" and a REBIRTH N button. |
 | `ReplicatedStorage/Shared/Data/Dice.lua` | Every die has `Rebirths` (0 up to Ruby, 1 Amethyst–Platinum, 2 Diamond–Sunfire, 3 Aurora–Quasar, 4 Pulsar–Astral, 5 Omniverse, Infinity) and a new price. |
 | `ReplicatedStorage/Shared/Data/Worlds.lua` | Each world's `Waves`: `HealthMult` and `FinalBossMult` (new), `HealthGrowthPerWave`, `BossHealthMult`; each `CoopPreset.Luck`. Grasslands keeps today's values (`HealthMult` 1, growth 1.03, `BossHealthMult` 2.5, `FinalBossMult` 1, co-op Luck 3). |
 | `ReplicatedStorage/Shared/Data/UpgradeTree.lua` | Roll Speed hex prices: 80, 600, 3K, 20K, 120K, 800K. |
-| `ReplicatedStorage/Shared/Data/GameConfig.lua` | `Combat.StructureDamageMult` = 0.005. |
+| `ReplicatedStorage/Shared/Data/GameConfig.lua` | `Combat.StructureDamageMult` = 0.005; `Combat.FinalBossDamageTakenMult` = 0.097 (3h); the Rebirth comment says solo. |
 | `ReplicatedStorage/Shared/Data/Turrets.lua` | 7 new turrets ("Expansion 4" at the end). |
 | `ReplicatedStorage/Shared/Data/Structures.lua` | 5 new structures ("Expansion 4" at the end). |
 | `ReplicatedStorage/Shared/Data/TurretDesigns.lua` | The design and variant of each new turret. |
@@ -95,7 +101,7 @@ Read a structure's `Health` attribute before and after one monster's hit (or wat
 | Grasslands wave 1 / 50 / 99 | 6 / 20.12 / 67.47 (today's hits) | 6.92K (today's) |
 | Desert wave 1 / 50 / 99 | 10.2 / 357.45 / 96.4K | 10.8M |
 
-The hit on a player is unchanged (Grasslands wave 50: 8.05 per hit; the last boss 1.73K against your 1.15K health, so it kills in one hit. That's an open question for the user, don't change it).
+The hit on a player is unchanged for every monster but the last boss (Grasslands wave 50: 8.05 per hit). The last boss takes 2 hits now: see 3h.
 
 ### 3d. A fresh profile's first run
 
@@ -175,6 +181,35 @@ Set up a profile as the model's player has it when they hit their wall, then pla
 - **Why Volcano:** the report's wall for 3 rebirths is in Ocean Islands, which is COMING SOON. Volcano is the last world you can play.
 - **Proof:** the wave and minutes of each run in STUDIO.md, next to the prediction. If a run ends more than 5 waves away, note what stopped it (the horde, a boss, the weather) and tell the user: the model's guessed constants (section 4) need measuring, then a re-run.
 
+### 3h. The last boss takes 2 hits
+
+The user: "make the last boss take 2 hits". A player with no Health upgrades (tree, Rebirth Stats, Vitality) and no Iron Skin must live through the wave-100 boss's first hit and die on the second, in every world. Only the wave-100 boss changed (`Combat.FinalBossDamageTakenMult` 0.097, picked by the balance model from targets `FinalBossHits`); the other bosses keep `BossDamageTakenMult` 0.25.
+
+| World | Last boss's hit on you | Your max health, wave 100 | Share a hit |
+|---|---|---|---|
+| Grasslands | 670.79 | 1.15K | 58% |
+| Desert | 1.26K | 1.96K | 64% |
+| Snow | 2.14K | 3.23K | 66% |
+| Swamp | 3.19K | 4.38K | 73% |
+| Volcano | 3.46K | 4.84K | 71% |
+| Ocean Islands | 4.39K | 5.53K | 79% |
+| Haunted Forest | 5.38K | 6.92K | 78% |
+| Sky Realm | 7.89K | 9.22K | 86% |
+
+- **How:** a fresh profile, solo Grasslands run, DEBUG `SetWave 100`, then `KillAll` and `SpawnEnemy VerdantColossus 1` so only the boss is there. Stand by it and read your Humanoid's `Health` before and after each of its hits.
+- **Expected:** the first hit takes 670.79 (1,153 → about 482), the second kills you. Then check one more world the same way (Desert: `SpawnEnemy SunscorchedSphinx 1`, the Sunscorched Minotaur: 1.26K of your 1.96K).
+- **Other bosses unchanged:** Grasslands, DEBUG `SetWave 90`, `KillAll`, `SpawnEnemy ThornbackTitan 1` (the Orc Warlord): its hit is 540 of your 900 health, as before.
+- **Proof:** the health readings in STUDIO.md.
+
+### 3i. Rebirth steps count solo runs only
+
+The user: "count only solo rebirths". The rebirth steps (wave 50, clear Grasslands, Desert, Swamp, Sky Realm) read solo records now. A co-op clear still unlocks the next world for every member.
+- **Fresh profile:** the Rebirth menu shows "**Reach wave 50 solo** to rebirth" and the bar "Solo: wave 0/50".
+- **Solo:** a solo run past wave 50 (DEBUG `SetWave 49`, finish it): "Rebirth unlocked!", the bar reads "Wave 50 reached solo".
+- **Co-op:** Test > Local Server with 2 players, a co-op run to wave 50: both get the toast "Rebirth steps count solo runs only" at wave 50 and the Rebirth menu still says "Solo: wave 0/50". If you can, clear a world in co-op too: the next world unlocks for both, and the Rebirth menu's World step stays unmet.
+- **Looks:** the texts are longer now. Screenshot the Rebirth menu at desktop and phone size with the longest one: 5 rebirths and no fresh clear ("Clear World 8: Sky Realm solo again", from DEBUG `UnlockWorlds` and 5 rebirths). Do at least 2 critique rounds; the requirement text must fit on a phone. Save them in `docs/design-review/balance/rebirth-solo/` with a NOTE.md.
+- **Proof:** the toasts and the menu texts in STUDIO.md, plus the screenshots.
+
 ## 4. Optional: measure the model's guesses
 
 `MODEL.md` section 8 lists the constants the model had to guess:
@@ -191,6 +226,6 @@ If you have time after the checks:
 
 ## 5. Done
 
-- **Move to Done:** the two fix-list lines (the balance system and the extra turrets and structures), and the strong-turrets line (3f). Each needs the proof from 3a–3g and the commit.
+- **Move to Done:** the two fix-list lines (the balance system and the extra turrets and structures), the strong-turrets line (3f), "make the last boss take 2 hits" (3h) and "count only solo rebirths" (3i). Each needs the proof from 3a–3i and the commit.
 - **Back up and push:** copy every changed script back to `src/`, run `python tools/verify_export.py`, commit and push.
-- **Tell the user** the first-run wave (3d), whether Desert bosses still read as bosses (3b), the slowest strong turret on Grasslands (3f), the two wall runs against the model (3g), and anything that disagreed with this brief.
+- **Tell the user** the first-run wave (3d), whether Desert bosses still read as bosses (3b), the slowest strong turret on Grasslands (3f), the two wall runs against the model (3g), the last boss's hits (3h), and anything that disagreed with this brief.

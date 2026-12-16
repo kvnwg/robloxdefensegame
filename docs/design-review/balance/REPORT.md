@@ -14,7 +14,9 @@ Written by `tools/balance/report.py` from the tuned numbers in `tools/balance/ou
 
 - **What changes:** dice need rebirths (each rebirth unlocks the next group) and get new prices; every world after Grasslands gets a monster strength (HealthMult, growth a wave, boss health); monsters hit walls and rooms harder as they get stronger (`StructureDamageMult` 0.005); Roll Speed gets cheaper; co-op presets get the Luck a party needs; 12 new items fill the flat stretches of the item ladder.
 
-- **To decide:** whether co-op clears count for the rebirth steps (section 8), and whether the last boss should kill in one hit (section 5); and if you'd rather have the first wall in Grasslands after all (then one Legendary turret alone needs minutes to hours for late Grasslands).
+- **Decided 2026-12-16:** the last boss takes 2 hits to kill you (section 5); the rebirth steps count your solo records only, and co-op clears still unlock worlds (section 8).
+
+- **To decide:** if you'd rather have the first wall in Grasslands after all (then one Legendary turret alone needs minutes to hours for late Grasslands).
 
 
 ## 1. The journey: rebirths and walls
@@ -167,20 +169,20 @@ Every upgrade hex is cheap next to the dice, so the whole tree is bought again w
 
 **To you.** A hit on a player = the monster's Damage x DamageGrowthPerWave^(wave - 1) x EnemyDamageMult (3) x horde 0.4 x DamageTakenMult (0.4). Your health = 100 x 1.025^(wave - 1) x the world's PlayerHealthMult. At most 5 monsters can hit you in 1.6 s. Seconds to die = standing in the middle of the horde, no upgrades, no regeneration.
 
-| World | Wave 1 | Wave 50 | Wave 99 | Last boss: hits to kill you |
-| --- | --: | --: | --: | --: |
-| Grasslands | 13 s | 11 s | 11 s | 1 (150% a hit) |
-| Desert | 13 s | 11 s | 10 s | 1 (165% a hit) |
-| Snow | 13 s | 11 s | 10 s | 1 (171% a hit) |
-| Swamp | 13 s | 10 s | 9 s | 1 (188% a hit) |
-| Volcano | 13 s | 10 s | 9 s | 1 (184% a hit) |
-| Ocean Islands | 13 s | 10 s | 9 s | 1 (204% a hit) |
-| Haunted Forest | 13 s | 10 s | 9 s | 1 (200% a hit) |
-| Sky Realm | 13 s | 9 s | 8 s | 1 (221% a hit) |
+| World | Wave 1 | Wave 50 | Wave 99 | Last boss now: hits to kill you | Last boss, tuned |
+| --- | --: | --: | --: | --: | --: |
+| Grasslands | 13 s | 11 s | 11 s | 1 (150% a hit) | 2 (58% a hit) |
+| Desert | 13 s | 11 s | 10 s | 1 (165% a hit) | 2 (64% a hit) |
+| Snow | 13 s | 11 s | 10 s | 1 (171% a hit) | 2 (66% a hit) |
+| Swamp | 13 s | 10 s | 9 s | 1 (188% a hit) | 2 (73% a hit) |
+| Volcano | 13 s | 10 s | 9 s | 1 (184% a hit) | 2 (71% a hit) |
+| Ocean Islands | 13 s | 10 s | 9 s | 1 (204% a hit) | 2 (79% a hit) |
+| Haunted Forest | 13 s | 10 s | 9 s | 1 (200% a hit) | 2 (78% a hit) |
+| Sky Realm | 13 s | 9 s | 8 s | 1 (221% a hit) | 2 (86% a hit) |
 
 That already scales with the waves and stays about the same through the game, so it isn't changed: the turrets decide how many monsters reach you, the walls and rooms how long you can hide.
 
-**The last boss kills you in one hit** in 8 of 8 worlds (its hit is more than your health). That can be on purpose (keep away from it, let the turrets work). If not: `Combat.BossDamageTakenMult` 0.25 -> 0.083 lets you take about 2 hits.
+**The last boss takes 2 hits** to kill you (your ask of 2026-12-16; targets `FinalBossHits`): its hit is 58–86% of your health in every world with no Health upgrades, so a player at full health lives through one hit. `Combat.FinalBossDamageTakenMult` 0.097 for the boss of wave 100 only; the other bosses keep `BossDamageTakenMult` 0.25. Health upgrades (the tree, Rebirth Stats, Vitality) give more hits, and so does Iron Skin.
 
 **To your walls and rooms.** Today a monster hits a structure for its raw damage (no growth with your progress), while structures grow with their rarity. A frontier structure is soon out of reach: nothing can break an Epic room after the first worlds. The proposal: a monster hits structures for its damage x the same HealthMult x growth^(wave - 1) its health gets, x `Combat.StructureDamageMult`, and never less than today's hit (so the first waves of Grasslands stay as they are). Then a structure at your frontier lasts about the same time all game:
 
@@ -260,4 +262,4 @@ In co-op your own dice, upgrades, rebirths and passes don't count: everyone play
 | Haunted Forest | 800 | 1.46Qi | 1.27Qi | 1.5Qi | 41T | 14.1Qa |
 | Sky Realm | 2.5K | 37.2Qi | 30.3Qi | 40Qi | 292Qa | 292Qa |
 
-**A shortcut to check with you:** a co-op clear counts for every player in the party, and the rebirth steps (wave 50, clear Grasslands, Desert, Swamp, Sky Realm) read those records. With presets strong enough to clear a world, a new player could be carried through all 8 worlds in co-op and then rebirth 5 times in a row, skipping every wall. The suggestion: co-op clears still unlock worlds, but the rebirth steps count your solo records only.
+**Decided 2026-12-16:** the rebirth steps (wave 50, clear Grasslands, Desert, Swamp, Sky Realm) count your solo records only (profile `Stats.HighestSoloWave` and `HighestSoloClearedWorld`), so a party with these presets can't carry a new player through all 8 worlds and 5 rebirths in a row, skipping every wall. A co-op clear still unlocks the next world for every member.

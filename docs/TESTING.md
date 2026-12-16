@@ -125,7 +125,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 4. TEST **Revive**, start a run, DEBUG > **Kill me**: you are revived at once ("REVIVED" banner). Kill me again: game over. Without a banked revive, a "You were defeated!" card with a countdown and a REVIVE button shows for 12 s before game over.
 
 ### Phase 19: Rebirth
-1. Open **REBIRTH** with a fresh profile: "Reach wave 50 to rebirth" and a "Wave 0/50" bar (steps since D14).
+1. Open **REBIRTH** with a fresh profile: "Reach wave 50 solo to rebirth" and a "Solo: wave 0/50" bar (steps since D14, solo only since 2026-12-16).
 2. DEBUG > **Unlock worlds** (also marks all worlds cleared and gives 100K Coins). Buy a die and an upgrade, then REBIRTH (tap twice): Coins go to 0, dice and upgrades reset, worlds stay unlocked.
 3. Start a run: Luck shows x1.5 (x2 after two rebirths). Coins from kills are x1.5 too.
 
@@ -668,3 +668,11 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 2. Open the Shop: "DOUBLE ROLL", section titles, tab names and perk chips take turns. Coloured words (the green badge numbers, "Reward Ready!") get a white light instead of a gold one.
 3. Open any menu so the roll bar slides away: its numbers no longer get a turn.
 4. Device emulator (a phone): the Daily window's day names and counts glint the same way.
+
+### Last boss takes 2 hits; rebirth steps count solo runs (2026-12-16)
+1. Solo Grasslands run, no Health upgrades, Rebirth Stats or Iron Skin. DEBUG `SetWave 100`, `KillAll`, `SpawnEnemy VerdantColossus 1`, stand by it: its first hit takes about 58% of your health (670 of 1,153) and leaves you alive, the second kills you. In the other worlds the last boss takes 64–86% a hit: 2 hits everywhere.
+2. DEBUG `SetWave 90`: the wave-90 boss hits as before (`BossDamageTakenMult`).
+3. Fresh profile: REBIRTH shows "Reach wave 50 solo" and "Solo: wave 0/50"; check that the longest text ("Clear World 8: Sky Realm solo again") fits on a phone (Device emulator).
+4. Solo run past wave 50: "Rebirth unlocked!" and the bar reads "Wave 50 reached solo".
+5. Two players (Test > Local Server, 2 players): a co-op run past wave 50 toasts "Rebirth steps count solo runs only" and the Rebirth menu still says "Solo: wave 0/50". A co-op clear still unlocks the next world for both.
+6. DEBUG Unlock worlds: every rebirth step is met (it sets the solo records too).

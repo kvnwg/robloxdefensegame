@@ -51,6 +51,7 @@ local function spawnEnemy(enemy, spawns)
 	EnemyService:Spawn(enemy, spawnPart, {
 		Health = WaveMath.Health(world, enemy, wave, playerCount, DayNightService:HealthMult()),
 		Damage = WaveMath.Damage(world, enemy, wave),
+		HitMult = WaveMath.PlayerHitMult(enemy, wave), -- share of Damage a player takes (the last boss: 2 hits)
 		StructureDamage = WaveMath.StructureDamage(world, enemy, wave),
 		Speed = enemy.Speed * (world.Waves.EnemySpeedMult or 1) * DayNightService:SpeedMult(),
 	})
@@ -184,7 +185,7 @@ local function endRun(state)
 	set("State", state)
 	set("NextWaveAt", 0)
 	Announce:FireAllClients(state, { Wave = wave })
-	ProgressionService:RunEnded(state, wave)
+	ProgressionService:RunEnded(state, wave, playerCount >= 2) -- co-op clears don't count for rebirth steps
 	task.delay(2, function()
 		if RunState:GetAttribute("State") == state then EnemyService:ClearAll() end
 	end)
@@ -435,6 +436,9 @@ local DEBUG = {
 			if d then
 				d.HighestUnlockedWorld = #Worlds.List
 				d.HighestClearedWorld = math.max(d.HighestClearedWorld or 0, #Worlds.List) -- lets Rebirth be tested
+				d.HighestSoloClearedWorld = math.max(d.HighestSoloClearedWorld or 0, #Worlds.List) -- (rebirth steps read solo records)
+				d.Stats.HighestSoloWave = math.max(d.Stats.HighestSoloWave or 0, GameConfig.Run.WavesToClear)
+				d.Stats.HighestWave = math.max(d.Stats.HighestWave or 0, GameConfig.Run.WavesToClear)
 				d.RebirthReady = true
 				require(script.Parent.Wallet).Add(p, 100000)
 				ProgressionService:Send(p)

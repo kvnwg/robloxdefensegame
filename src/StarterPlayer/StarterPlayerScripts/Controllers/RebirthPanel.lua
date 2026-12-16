@@ -1,8 +1,8 @@
 -- RebirthPanel (Reference pass format): light grey header "Rebirth" + red X;
 --   [icon] 1.5x Luck  ->  [icon] 2x Luck      (current vs. after the next rebirth, GameConfig.Rebirth)
 --   [icon] 1.5x Coins  ->  [icon] 2x Coins
--- a requirement box (the next rebirth's step from Util.RebirthRules: "Reach wave 50", "Clear World 2: Desert", ...)
--- over a green progress bar ("Wave 31/50", "1/2 worlds cleared"), a big green Rebirth button
+-- a requirement box (the next rebirth's step from Util.RebirthRules: "Reach wave 50 solo", "Clear World 2: Desert solo",
+-- ...; only solo runs count) over a green progress bar ("Solo: wave 31/50", "Solo: 1/2 worlds cleared"), a big green Rebirth button
 -- (grey when not ready, tap twice to confirm) and a small green up-arrow button with a red badge
 -- for unspent Rebirth Points that opens RebirthStatsPanel.
 -- After a rebirth: "Rebirth successful!" under the panel, a flash + confetti and the values tick up.

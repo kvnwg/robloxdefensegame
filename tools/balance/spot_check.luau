@@ -26,8 +26,8 @@ local function first(world)
 	return Enemies.ById[best.EnemyId]
 end
 local function boss(world, wave) return Enemies.ById[WaveMath.BossFor(world, wave)] end
-local function playerMax(world, wave)
-	return C.PlayerMaxHealth * C.PlayerHealthGrowthPerWave ^ (wave - 1) * (world.PlayerHealthMult or 1)
+local function playerMax(world, wave) -- as CombatService sets it, no Health upgrades
+	return math.max(1, math.floor(C.PlayerMaxHealth * C.PlayerHealthGrowthPerWave ^ (wave - 1) * (world.PlayerHealthMult or 1)))
 end
 
 print("### Monster health (solo, daytime)\n")
@@ -41,13 +41,15 @@ for _, w in ipairs(worlds) do
 end
 
 print("\n### Hits (solo)\n")
-print("| World | Monster hit on a structure, wave 1 / 50 / 99 | Last boss hit on a structure | Monster hit on you, wave 50 | Last boss hit on you | Your max health, wave 100 |")
+print("| World | Monster hit on a structure, wave 1 / 50 / 99 | Last boss hit on a structure | Monster hit on you, wave 50 | Last boss hit on you (hits to kill you) | Your max health, wave 100 |")
 print("|---|---|---|---|---|---|")
 for _, w in ipairs(worlds) do
 	local e, last = first(w), boss(w, 100)
 	local sd = function(n) return fmt(WaveMath.StructureDamage(w, e, n)) end
-	local hitYou = WaveMath.Damage(w, e, 50) * C.DamageTakenMult
-	local bossYou = WaveMath.Damage(w, last, 100) * C.BossDamageTakenMult
-	print(("| %s | %s / %s / %s | %s | %s | %s | %s |"):format(w.Name or w.Id, sd(1), sd(50), sd(99),
-		fmt(WaveMath.StructureDamage(w, last, 100)), fmt(hitYou), fmt(bossYou), fmt(playerMax(w, 100))))
+	local hitYou = WaveMath.Damage(w, e, 50) * WaveMath.PlayerHitMult(e, 50)
+	local bossYou = WaveMath.Damage(w, last, 100) * WaveMath.PlayerHitMult(last, 100)
+	local hits = math.ceil(playerMax(w, 100) / bossYou)
+	print(("| %s | %s / %s / %s | %s | %s | %s (%d hit%s) | %s |"):format(w.Name or w.Id, sd(1), sd(50), sd(99),
+		fmt(WaveMath.StructureDamage(w, last, 100)), fmt(hitYou), fmt(bossYou), hits, hits == 1 and "" or "s",
+		fmt(playerMax(w, 100))))
 end

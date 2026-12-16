@@ -54,8 +54,9 @@ function ProgressionService:Send(player)
 		Coins = math.floor(tonumber(d.Coins) or 0), OwnedDice = d.OwnedDice, EquippedDie = d.EquippedDie, Upgrades = d.Upgrades,
 		Rebirths = d.Rebirths, RebirthReady = d.RebirthReady == true, RebirthCan = canRebirth,
 		RebirthPoints = d.RebirthPoints or 0, RebirthStats = d.RebirthStats or {}, HighestUnlockedWorld = d.HighestUnlockedWorld, HighestClearedWorld = d.HighestClearedWorld,
+		HighestSoloClearedWorld = d.HighestSoloClearedWorld or 0, -- the rebirth steps count solo records (RebirthRules)
 		Index = d.Index, IndexLuckMult = d.IndexLuckMult or 1, Checkpoints = cps,
-		Stats = { HighestWave = d.Stats.HighestWave or 0, TotalRolls = d.Stats.TotalRolls or 0, RarestPullN = d.Stats.RarestPullN or 0, RarestPullId = d.Stats.RarestPullId or "" },
+		Stats = { HighestWave = d.Stats.HighestWave or 0, HighestSoloWave = d.Stats.HighestSoloWave or 0, TotalRolls = d.Stats.TotalRolls or 0, RarestPullN = d.Stats.RarestPullN or 0, RarestPullId = d.Stats.RarestPullId or "" },
 	})
 	RunPlayerService:Sync(player)
 end
@@ -277,15 +278,30 @@ function ProgressionService:RunStarted(fromWave: number)
 	end
 end
 
+-- A co-op run just did what the player's next rebirth step needs, but the steps count solo runs only (user decision
+-- 2026-12-16): say so once, when it happens. wave: the wave just passed; cleared: the world just cleared (or nil).
+local function soloOnlyNote(p, d, wave: number, cleared: number?, delay: number?)
+	local req = RebirthRules.Next(d)
+	if req.Met then return end
+	local would = (req.Kind == "Wave" and wave == req.Goal)
+		or (cleared ~= nil and req.Kind == "World" and cleared >= req.Goal)
+		or (cleared ~= nil and req.Kind == "Again" and cleared >= GameConfig.Rebirth.RequiredWorldCleared)
+	if would then task.delay(delay or 0, notify, p, "Rebirth steps count solo runs only", "info") end
+end
+
 function ProgressionService:WavePassed(wave: number, isCoop: boolean)
 	for _, p in ipairs(Players:GetPlayers()) do
 		local d = DataService:GetData(p)
-		if d and wave > (d.Stats.HighestWave or 0) then
+		if d then
 			local before = RebirthRules.Next(d).Met
-			d.Stats.HighestWave = wave
+			if wave > (d.Stats.HighestWave or 0) then d.Stats.HighestWave = wave end
+			-- the rebirth steps count solo records only (user decision 2026-12-16): a party can't carry you to a rebirth
+			if not isCoop and wave > (d.Stats.HighestSoloWave or 0) then d.Stats.HighestSoloWave = wave end
 			if not before and RebirthRules.Next(d).Met then
 				notify(p, "Rebirth unlocked! Open REBIRTH in the lobby", "success")
 				self:Send(p)
+			elseif isCoop then
+				soloOnlyNote(p, d, wave, nil)
 			end
 		end
 		Stats.Add(p, "Wave", wave)
@@ -298,8 +314,11 @@ function ProgressionService:WavePassed(wave: number, isCoop: boolean)
 	end
 end
 
-function ProgressionService:RunEnded(state: string, wave: number)
+-- isCoop: the run had 2+ players (RunManager); a co-op clear unlocks the next world for everyone but doesn't count
+-- for the rebirth steps (HighestSoloClearedWorld, RebirthReady; user decision 2026-12-16).
+function ProgressionService:RunEnded(state: string, wave: number, isCoop: boolean?)
 	if state ~= "Cleared" then return end
+	if isCoop == nil then isCoop = RunState:GetAttribute("IsCoop") == true end
 	-- clearing a world pays a bonus on top of the run's kill Coins (Coins.ClearBonusFrac)
 	local frac = GameConfig.Coins.ClearBonusFrac or 0
 	local paid = {}
@@ -326,9 +345,14 @@ function ProgressionService:RunEnded(state: string, wave: number)
 			})
 			local rebirthBefore = RebirthRules.Next(d).Met
 			d.HighestClearedWorld = math.max(d.HighestClearedWorld, order)
-			if order >= GameConfig.Rebirth.RequiredWorldCleared then d.RebirthReady = true end
+			if not isCoop then
+				d.HighestSoloClearedWorld = math.max(d.HighestSoloClearedWorld or 0, order)
+				if order >= GameConfig.Rebirth.RequiredWorldCleared then d.RebirthReady = true end
+			end
 			if not rebirthBefore and RebirthRules.Next(d).Met then
 				task.delay(6, notify, p, "Rebirth unlocked! Open REBIRTH in the lobby", "success") -- after the ceremony
+			elseif isCoop then
+				soloOnlyNote(p, d, wave, order, 6)
 			end
 			d.HighestUnlockedWorld = math.clamp(math.max(d.HighestUnlockedWorld, order + 1), 1, #Worlds.List)
 			d.Checkpoints[tostring(order)] = nil
@@ -339,6 +363,16 @@ function ProgressionService:RunEnded(state: string, wave: number)
 			Stats.Add(p, "WorldCleared", order)
 		end
 	end
+end
+
+-- The rebirth steps count solo records only since 2026-12-16. Older saves can't tell solo from co-op, so their records
+-- are copied into the solo ones once (SoloRecordsVersion), keeping what they had earned.
+function ProgressionService:MigrateSoloRecords(player)
+	local d = DataService:GetData(player)
+	if not d or (tonumber(d.SoloRecordsVersion) or 0) >= 1 then return end
+	d.Stats.HighestSoloWave = math.max(tonumber(d.Stats.HighestSoloWave) or 0, tonumber(d.Stats.HighestWave) or 0)
+	d.HighestSoloClearedWorld = math.max(tonumber(d.HighestSoloClearedWorld) or 0, tonumber(d.HighestClearedWorld) or 0)
+	d.SoloRecordsVersion = 1
 end
 
 function ProgressionService:Init()
@@ -352,6 +386,7 @@ function ProgressionService:Init()
 	Remotes.ProfileRequest.OnServerEvent:Connect(function(player) if RateLimit(player, "Profile", 1) then self:Send(player) end end)
 	local function onLoaded(player)
 		Wallet.Migrate(player) -- old Cash -> Coins, once (D17)
+		self:MigrateSoloRecords(player)
 		self:MigrateUpgrades(player)
 		self:CheckIndex(player)
 		self:Send(player)

@@ -106,14 +106,26 @@ def roll_speed(s, costs):
     return s[:a] + block + s[b:]
 
 
-def structure_mult(s, x):
-    s = re.sub(r"\n\t\tStructureDamageMult = [^\n]*", "", s)
-    anchor = "\t\tBossDamageTakenMult = 0.25, -- bosses deal this fraction of their Damage to players\n"
+def combat_line(s, key, x, comment):
+    """Set GameConfig.Combat.<key> = x: in place when the line is there, else right after BossDamageTakenMult."""
+    line = f"\t\t{key} = {num(x)}, -- {comment}"
+    pat = re.compile(r"^\t\t" + key + r" = [^\n]*$", re.M)
+    if pat.search(s):
+        return pat.sub(lambda m: line, s, count=1)
     i = s.index("\t\tBossDamageTakenMult")
     j = s.index("\n", i) + 1
-    line = (f"\t\tStructureDamageMult = {num(x)}, -- a monster's hit on placed things = its Damage x the world's monster "
-            "strength x this (WaveMath.StructureDamage; balance model)\n")
-    return s[:j] + line + s[j:]
+    return s[:j] + line + "\n" + s[j:]
+
+
+def structure_mult(s, x):
+    return combat_line(s, "StructureDamageMult", x, "a monster's hit on placed things = its Damage x the world's monster "
+                       "strength x this (WaveMath.StructureDamage; balance model)")
+
+
+def final_boss_mult(s, x, hits):
+    return combat_line(s, "FinalBossDamageTakenMult", x, "the last boss (wave WavesToClear) deals this fraction of its "
+                       f"Damage to players instead: {hits} hits kill you with no Health upgrades, in every world "
+                       "(WaveMath.PlayerHitMult; balance model, targets FinalBossHits)")
 
 
 def main():
@@ -131,6 +143,10 @@ def main():
     if extra.get("StructureDamageMult") and edit(os.path.join(DATA, "GameConfig.lua"),
                                                  lambda s: structure_mult(s, extra["StructureDamageMult"])):
         changed.append("GameConfig")
+    if extra.get("FinalBossDamageTakenMult") and edit(os.path.join(DATA, "GameConfig.lua"),
+                                                      lambda s: final_boss_mult(s, extra["FinalBossDamageTakenMult"],
+                                                                                extra.get("FinalBossHits", 2))):
+        changed.append("GameConfig (last boss)")
     print("updated:", ", ".join(changed) or "nothing")
 
 

@@ -69,6 +69,7 @@ class CoopSim(Sim):
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT_DIR = os.path.join(ROOT, "docs", "design-review", "balance")
 TUNED_JSON = os.path.join(HERE, "out", "tuned.json")
+TARGETS_JSON = os.path.join(HERE, "targets.json")  # report-only targets (FinalBossHits) are read from here
 SUFFIX = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]
 
 
@@ -112,12 +113,40 @@ def where(P):
     return f"{names[k - 1]} {w}"
 
 
+def hits_text(frac):
+    """A hit of `frac` x your health -> '2 (58% a hit)'."""
+    return f"{math.ceil(1 / frac - 1e-9)} ({frac * 100:.0f}% a hit)"
+
+
+def up2(x):
+    """Round up to 2 significant figures."""
+    e = math.floor(math.log10(x)) - 1
+    return math.ceil(x / 10 ** e - 1e-9) * 10 ** e
+
+
+def final_boss_mult(ratios, n):
+    """The one DamageTakenMult that makes every world's last boss kill in exactly n hits: n - 1 < 1 / (mult x ratio) <= n
+    for every ratio (the boss's hit / your health before the mult). Returns (mult, fits): the geometric middle of the
+    range in 2 digits (more if 2 fall outside it), or (the smallest mult giving at least n hits everywhere, False)."""
+    lo = 1 / (n * min(ratios))
+    hi = 1 / ((n - 1) * max(ratios)) if n > 1 else 4 * lo
+    if lo >= hi:
+        return up2(lo), False
+    mid = math.sqrt(lo * hi)
+    for sig in (2, 3, 4):
+        m = float(f"{mid:.{sig}g}")
+        if lo <= m < hi:
+            return m, True
+    return mid, True
+
+
 class Report:
     def __init__(self):
         self.gd = GameData()
         self.cal = load_calibration()
         tuned = load_json(TUNED_JSON)
         self.targets = tuned["targets"]
+        self.final_hits = load_json(TARGETS_JSON).get("FinalBossHits")  # not a tuning target: no re-tune needed
         self.last_hours = max(x for x in self.targets["RebirthHours"] if x is not None)
         self.pinned = {int(k) for k in (self.targets.get("Pinned") or {})}
         self.knobs = tuned["knobs"]
@@ -521,7 +550,7 @@ class Report:
                f"= {C['PlayerMaxHealth']} x {C['PlayerHealthGrowthPerWave']}^(wave - 1) x the world's PlayerHealthMult. At most "
                f"{H['MaxAttackersPerPlayer']} monsters can hit you in {H['AttackerWindow']} s. Seconds to die = standing in "
                "the middle of the horde, no upgrades, no regeneration.")
-        rows = []
+        rows, ratios = [], []  # ratios: the last boss's hit / your health, before DamageTakenMult
         from model import Threat
         for k in range(1, 9):
             w = self.gd.world(k)
@@ -535,20 +564,36 @@ class Report:
                 rate = H["MaxAttackersPerPlayer"] / H["AttackerWindow"]
                 cells.append(f"{hp / (hit * rate):.0f} s")
             b = th.boss(100)
-            hit = b["Damage"] * W["DamageGrowthPerWave"] ** 99 * gc["EnemyDamageMult"] * C["BossDamageTakenMult"]
+            raw = b["Damage"] * W["DamageGrowthPerWave"] ** 99 * gc["EnemyDamageMult"]  # before DamageTakenMult
             hp = C["PlayerMaxHealth"] * C["PlayerHealthGrowthPerWave"] ** 99 * w.get("PlayerHealthMult", 1)
-            hits = math.ceil(hp / hit)
-            cells.append(f"{hits} ({hit / hp * 100:.0f}% a hit)")
+            ratios.append(raw / hp)
             rows.append(cells)
-            self.boss_one_hit = getattr(self, "boss_one_hit", 0) + (hits == 1)
-        self.table(["World", "Wave 1", "Wave 50", "Wave 99", "Last boss: hits to kill you"], rows)
+        now_mult = C.get("FinalBossDamageTakenMult") or C["BossDamageTakenMult"]
+        if self.final_hits:
+            self.final_mult, fits = final_boss_mult(ratios, self.final_hits)
+        for cells, r in zip(rows, ratios):
+            cells.append(hits_text(r * now_mult))
+            if self.final_hits:
+                cells.append(hits_text(r * self.final_mult))
+        heads = ["World", "Wave 1", "Wave 50", "Wave 99", "Last boss now: hits to kill you"]
+        self.table(heads + (["Last boss, tuned"] if self.final_hits else []), rows)
         self.p("That already scales with the waves and stays about the same through the game, so it isn't changed: "
                "the turrets decide how many monsters reach you, the walls and rooms how long you can hide.")
-        if getattr(self, "boss_one_hit", 0):
-            self.p(f"**The last boss kills you in one hit** in {self.boss_one_hit} of 8 worlds (its hit is more than your "
-                   "health). That can be on purpose (keep away from it, let the turrets work). If not: "
-                   f"`Combat.BossDamageTakenMult` {C['BossDamageTakenMult']} -> {C['BossDamageTakenMult'] / 3:.2g} lets "
-                   "you take about 2 hits.")
+        if self.final_hits:
+            pct = [r * self.final_mult * 100 for r in ratios]
+            self.p(f"**The last boss takes {self.final_hits} hits** to kill you (your ask of 2026-12-16; targets "
+                   f"`FinalBossHits`): its hit is {min(pct):.0f}–{max(pct):.0f}% of your health in every world with no "
+                   "Health upgrades, so a player at full health lives through one hit. `Combat.FinalBossDamageTakenMult` "
+                   f"{self.final_mult:g} for the boss of wave {gc['Run']['WavesToClear']} only; the other bosses keep "
+                   f"`BossDamageTakenMult` {C['BossDamageTakenMult']}. Health upgrades (the tree, Rebirth Stats, "
+                   "Vitality) give more hits, and so does Iron Skin."
+                   + ("" if fits else f" No single number gives exactly {self.final_hits} hits everywhere (the hit "
+                      f"differs too much between worlds), so this one gives at least {self.final_hits}."))
+        else:
+            one = sum(r * now_mult >= 1 for r in ratios)
+            if one:
+                self.p(f"**The last boss kills you in one hit** in {one} of 8 worlds (its hit is more than your "
+                       "health). Set targets `FinalBossHits` to pick the number of hits.")
         self.section_structures()
 
     def best_structure(self, k, luck, rolls):
@@ -781,11 +826,10 @@ class Report:
                          num(first) if first else "", num(clear) if clear else ""])
         self.table(["World", "Preset now", "Needed, 2 players", "Needed, 4 players", "Proposed preset",
                     "Solo, first run", "Solo, at the clear"], rows)
-        self.p("**A shortcut to check with you:** a co-op clear counts for every player in the party, and the rebirth "
-               "steps (wave 50, clear Grasslands, Desert, Swamp, Sky Realm) read those records. With presets strong "
-               "enough to clear a world, a new player could be carried through all 8 worlds in co-op and then rebirth "
-               "5 times in a row, skipping every wall. The suggestion: co-op clears still unlock worlds, but the "
-               "rebirth steps count your solo records only.")
+        self.p("**Decided 2026-12-16:** the rebirth steps (wave 50, clear Grasslands, Desert, Swamp, Sky Realm) count "
+               "your solo records only (profile `Stats.HighestSoloWave` and `HighestSoloClearedWorld`), so a party "
+               "with these presets can't carry a new player through all 8 worlds and 5 rebirths in a row, skipping "
+               "every wall. A co-op clear still unlocks the next world for every member.")
 
     # --- summary ------------------------------------------------------------------------------------------------------
     def summary(self):
@@ -819,10 +863,12 @@ class Report:
                    f"{getattr(self, 'struct_mult', 1):g}); Roll Speed gets cheaper; co-op presets get the Luck a "
                    f"party needs; {len([i for i in NEW_ITEMS if any(x.id == i for x in self.gd.items)])} new items "
                    "fill the flat stretches of the item ladder.\n")
-        out.append("- **To decide:** whether co-op clears count for the rebirth steps (section 8), and whether the "
-                   "last boss should kill in one hit (section 5)"
-                   + ("; and if you'd rather have the first wall in Grasslands after all (then one Legendary turret "
-                      "alone needs minutes to hours for late Grasslands)" if 1 in self.pinned else "") + ".\n")
+        out.append("- **Decided 2026-12-16:** "
+                   + (f"the last boss takes {self.final_hits} hits to kill you (section 5); " if self.final_hits else "")
+                   + "the rebirth steps count your solo records only, and co-op clears still unlock worlds (section 8).\n")
+        if 1 in self.pinned:
+            out.append("- **To decide:** if you'd rather have the first wall in Grasslands after all (then one Legendary "
+                       "turret alone needs minutes to hours for late Grasslands).\n")
         out.append("")
         return out
 
@@ -846,6 +892,7 @@ class Report:
         with open(os.path.join(OUT_DIR, "REPORT.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(self.md))
         extra = {"StructureDamageMult": getattr(self, "struct_mult", None), "RollSpeedCosts": getattr(self, "rs_new", None),
+                 "FinalBossDamageTakenMult": getattr(self, "final_mult", None), "FinalBossHits": self.final_hits,
                  "CoopPresetLuck": getattr(self, "coop_new", None),
                  "Gaps": [(k, a.id, b.id, r) for k, a, b, r in getattr(self, "gaps", [])]}
         with open(os.path.join(HERE, "out", "report_extra.json"), "w", encoding="utf-8") as f:

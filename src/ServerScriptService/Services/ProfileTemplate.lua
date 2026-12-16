@@ -18,7 +18,9 @@ return {
 	RebirthPoints = 0,    -- unspent Rebirth Points (Data.RebirthStats); kept through rebirths
 	RebirthStats = { Luck = 0, Cash = 0, Damage = 0, CoreHealth = 0, MutationLuck = 0, StartingCoins = 0 }, -- levels
 	HighestUnlockedWorld = 1,
-	HighestClearedWorld = 0,
+	HighestClearedWorld = 0,     -- any run, co-op too (unlocks the next world)
+	HighestSoloClearedWorld = 0, -- solo runs only: the rebirth steps read this (user decision 2026-12-16, RebirthRules)
+	SoloRecordsVersion = 0,      -- 1 once an older save's records were copied into the solo ones (ProgressionService)
 
 	-- Item Index: Id -> times rolled
 	Index = { Items = {}, Mutations = {}, Traits = {}, ClaimedRewards = {}, ItemMutations = {} }, -- ItemMutations[mutId][itemId] = count
@@ -39,7 +41,8 @@ return {
 	Settings = { SkipRevealBelow = 0, MusicVolume = 0.5, SfxVolume = 0.7 },
 
 	Stats = { TotalRolls = 0, RunsPlayed = 0, HighestWave = 0, Kills = 0, PlaytimeSeconds = 0, FirstJoin = 0,
-		RarestPullN = 0, RarestPullId = "" }, -- rarest item ever rolled (its "1 in N"); lobby leaderboard
+		RarestPullN = 0, RarestPullId = "", -- rarest item ever rolled (its "1 in N"); lobby leaderboard
+		HighestSoloWave = 0 }, -- HighestWave counts co-op runs too; the rebirth steps read this solo one
 
 	-- Luxury pass 5 (ProgressService): login streak, daily quests, achievements, titles, roll skins, badges
 	Progress = {

@@ -13,8 +13,8 @@ The user's ask: "a system thats genuinely smart to balance the strength of monst
 | `model.py` | Turns data into numbers: what a roll gives, how strong your best turrets are, how strong a wave is. |
 | `sim.py` | The reference player: plays runs, buys dice and upgrades, rebirths. |
 | `tune.py` | Changes the tunable numbers until the reference player hits the targets in `targets.json`. Writes `out/tuned.json`. |
-| `report.py` | Writes `REPORT.md` and `progress.svg` from the tuned numbers, next to the game as it is now (the data in `out/data.json`). Also works out the Roll Speed prices, the structure damage scale and the co-op presets (`out/report_extra.json`). |
-| `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult`. |
+| `report.py` | Writes `REPORT.md` and `progress.svg` from the tuned numbers, next to the game as it is now (the data in `out/data.json`). Also works out the Roll Speed prices, the structure damage scale, the last boss's hit on you and the co-op presets (`out/report_extra.json`). |
+| `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult` and `Combat.FinalBossDamageTakenMult`. |
 | `spot_check.luau` | Runs the game's own `WaveMath` on the data in `src/` and prints the monster health and hits a Studio playtest should show. |
 | `calibration.json` (optional) | Replaces the model's guessed constants with numbers measured in Studio. |
 
@@ -113,6 +113,7 @@ You can edit these. Then run the tuner and the report again.
 | `DiceGates` | Ruby, Platinum, Sunfire, Quasar, Astral, Infinity | The best die you can buy with 0, 1, 2, 3, 4 and 5 rebirths. |
 | `BossSpike`, `FinalBossSpike` | 2.5, 6 | How much harder a boss is than the waves around it, and the last boss of a world. |
 | `Growth` | 1.05 | How much stronger monsters get each wave, from Snow on (Desert's growth is fitted, see `StepBack`). |
+| `FinalBossHits` | 2 | Hits of the last boss (wave 100) that kill a player with no Health upgrades, in every world (the user's ask of 2026-12-16). Not a tuning target: `report.py` reads it from `targets.json` and picks `Combat.FinalBossDamageTakenMult`, so changing it needs only the report and `apply.py`, no re-tune. |
 
 ## 6. What the tuner changes
 

@@ -247,7 +247,7 @@ function EnemyService:GetSpawns()
 	return workspace.Map.EnemySpawns:GetChildren()
 end
 
--- stats = { Health, Damage, Speed }
+-- stats = { Health, Damage, HitMult (share of Damage a player takes), StructureDamage, Speed }
 function EnemyService:Spawn(enemy, spawnPart, stats)
 	local model = EnemyModels.Create(enemy)
 	local points = getPath(spawnPart, enemy.Flying)
@@ -259,7 +259,7 @@ function EnemyService:Spawn(enemy, spawnPart, stats)
 	local state = {
 		Model = model, Root = model.PrimaryPart, Data = enemy,
 		Health = stats.Health, MaxHealth = stats.Health,
-		Damage = stats.Damage, StructureDamage = stats.StructureDamage, Speed = stats.Speed, AttackRate = enemy.AttackRate,
+		Damage = stats.Damage, HitMult = stats.HitMult, StructureDamage = stats.StructureDamage, Speed = stats.Speed, AttackRate = enemy.AttackRate,
 		Points = points, Index = 2, Offset = offset, Height = height,
 		Ground = g, Position = g + Vector3.new(0, height, 0), NextAttack = 0,
 		Hunting = false, NextRepath = 0, Direct = (enemy.Flying or (enemy.Abilities and table.find(enemy.Abilities, "Phase"))) and true or false,

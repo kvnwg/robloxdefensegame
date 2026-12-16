@@ -116,7 +116,8 @@ return {
 	Rebirth = {
 		-- what each rebirth needs (Util.RebirthRules, user request 2026-12-14): rebirth 1 at wave 50, 2 at wave 100
 		-- (World 1 cleared), 3 at World 2 cleared, 4 at World 4, 5 at World 8; every rebirth after that needs a
-		-- fresh clear of RequiredWorldCleared.
+		-- fresh clear of RequiredWorldCleared. Only solo runs count (user decision 2026-12-16); co-op clears still
+		-- unlock worlds.
 		Steps = { { Wave = 50 }, { World = 1 }, { World = 2 }, { World = 4 }, { World = 8 } },
 		RequiredWorldCleared = 8,
 		LuckPerRebirth = 0.5,
@@ -293,6 +294,7 @@ return {
 		PlayerHealthGrowthPerWave = 1.025, -- matches enemy damage growth so late waves stay fair
 		DamageTakenMult = 0.4,    -- enemies deal this fraction of their Damage to players
 		BossDamageTakenMult = 0.25, -- bosses deal this fraction of their Damage to players
+		FinalBossDamageTakenMult = 0.097, -- the last boss (wave WavesToClear) deals this fraction of its Damage to players instead: 2 hits kill you with no Health upgrades, in every world (WaveMath.PlayerHitMult; balance model, targets FinalBossHits)
 		StructureDamageMult = 0.005, -- a monster's hit on placed things = its Damage x the world's monster strength x this (WaveMath.StructureDamage; balance model)
 		MaxDamageReduction = 0.8, -- cap for damage reduction augments (Iron Skin)
 		ReachHeight = 12,         -- enemies reach players within this height difference

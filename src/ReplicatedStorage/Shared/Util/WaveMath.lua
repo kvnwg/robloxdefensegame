@@ -57,11 +57,21 @@ function WaveMath.Health(world, enemy, wave: number, players: number, nightMult:
 	return math.max(1, math.floor(h))
 end
 
--- A monster's hit on a player (CombatService then applies DamageTakenMult / BossDamageTakenMult).
+-- A monster's hit on a player (CombatService then applies WaveMath.PlayerHitMult).
 function WaveMath.Damage(world, enemy, wave: number): number
 	local d = enemy.Damage * (world.Waves.DamageGrowthPerWave or 1) ^ (wave - 1) * (GameConfig.EnemyDamageMult or 1)
 	if not enemy.IsBoss and GameConfig.Horde then d *= GameConfig.Horde.DamageMult or 1 end
 	return d
+end
+
+-- The share of WaveMath.Damage a player takes (before Iron Skin): monsters DamageTakenMult, bosses BossDamageTakenMult,
+-- and the last boss of a world (wave WavesToClear) FinalBossDamageTakenMult, so it takes 2 hits to kill a player with
+-- no Health upgrades in every world (user request 2026-12-16; picked by the balance model, targets FinalBossHits).
+function WaveMath.PlayerHitMult(enemy, wave: number): number
+	local C = GameConfig.Combat
+	if not enemy.IsBoss then return C.DamageTakenMult end
+	if wave >= GameConfig.Run.WavesToClear and C.FinalBossDamageTakenMult then return C.FinalBossDamageTakenMult end
+	return C.BossDamageTakenMult
 end
 
 -- A monster's hit on a placed structure or turret: it grows with the world's monster strength (as health does), so
