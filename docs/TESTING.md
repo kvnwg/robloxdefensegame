@@ -605,3 +605,12 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 3. They crowd around the shack and hit it from outside; none walks or flies through its walls or door. The shack's health bar drops. Once it is destroyed, they come for you.
 4. Place a Wooden Fence across their path: goblins stop at it and chew through it, and bats fly over it.
 5. Haunted Forest: ghosts still walk straight through rooms.
+
+### Rare-pull cutscenes (2026-12-15)
+1. Press Play, PLAY SOLO, turn Auto Roll off (AUTO OFF). Open DEBUG and press **Pull 1K**: the ticker stops dead on a Common and judders, then the SURGE plays (about 4.6 s): the card lifts, the orb climbs 1 in 10, 100 ... with four heartbeats, the screen goes still, the orb bursts and the item shows with its odds stamp, then a star flies into the TURRETS or STRUCTURES button and the HUD comes back.
+2. **Pull 10K**: it starts the same, then the orb cracks, the music tape-stops, the camera swings up over you, a light column and ground rings rise, the counter climbs, everything implodes to a point, the screen shatters like glass, and the item stands giant in the world (about 9.3 s). Your column stays faint and thin for a few seconds after.
+3. Tap during the SURGE after a second: it jumps to the burst and is over in about a second. Tap during the CATACLYSM after the shatter: it goes straight back to your camera.
+4. Start a wave and wait until monsters reach you, then **Pull 10K**: they freeze when the screen goes dark, get thrown back at the shatter, and you take no damage until it is over.
+5. ODDS > "Skip animations below:" tap until it reads "1 in 10K": **Pull 1K** shows no cutscene; **Pull 10K** still plays. Set it back to Off.
+6. Test > Device > iPhone: both cutscenes fill the whole screen (no gaps at the sides), and the thumbstick and jump button disappear for the CATACLYSM and come back after.
+7. To freeze a beat for a screenshot: in the client command bar `game.Players.LocalPlayer:SetAttribute("CutsceneHoldAt", 2.8)` (seconds from the Jam; clear it with nil). `CutsceneTimeScale` 0.25 slows it down.

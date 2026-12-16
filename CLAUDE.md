@@ -470,7 +470,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
   `GlowAt` equals `CutsceneAt`, so there is no glow step any more. `SkipOptions` gained "1 in 10K" (skip the SURGE, keep the CATACLYSM). `RollPresentation.Buildup.From` matches `CutsceneAt`.
 - **Why:** at 1 in 1M the cutscene played about once every 9–20 days of nonstop Auto Roll (estimate from the item pool), so nobody saw it. Now the SURGE plays about every 7–35 minutes and the CATACLYSM about every 1–5 hours.
-- **The two cutscenes** are specified beat by beat in `docs/design-review/roll-cutscene/BRIEF.md`, to be built in Studio. Until then the old cutscene plays from 1 in 1K.
+- **The two cutscenes** (built 2026-12-15, specified in `docs/design-review/roll-cutscene/BRIEF.md`, review in `NOTE.md` there, systems in `docs/BUILT.md`): the SURGE (about 4.6 s) and the CATACLYSM (about 9.3 s at 1 in 10K, longer for rarer pulls: world camera, light column, frozen and knocked-back monsters, glass shatter, the giant item in the world). You can't be hurt during either. Tap to skip.
 
 ### D19. Fortresses: rare structures are big, with rooms to break through (user request 2026-12-15)
 - "The more rare the structure, generally the bigger it is. No more tiny walls that are infinite tier. It should be a large structure with multiple rooms, and the monster need to get through each room to actually topple it."
