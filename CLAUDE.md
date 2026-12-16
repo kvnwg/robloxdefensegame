@@ -473,8 +473,8 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **The model** (`tools/balance/`, how it works in `MODEL.md`) runs the game's own data with Lune, plays a reference player from a fresh profile, and tunes the numbers to `tools/balance/targets.json` (rebirths 3, 4 and 5 at 7, 14 and 28 h of play; a wall if you skip one). `apply.py` writes the results into `src/`, `REPORT.md` explains them. Don't hand-edit tuned numbers: change a target and re-run.
 - **Grasslands keeps its numbers** (`Pinned` in `targets.json`), so every Legendary or rarer turret still clears any Grasslands round fast (the 2026-12-15 ask). The first two rebirths (wave 50, a Grasslands clear) come within the first hour; the climb that needs rebirths starts in Desert.
 - **Dice need rebirths** (`Data.Dice` `Rebirths`, checked by `ProgressionService` BuyDie; DicePanel and LobbyDiceShop show a grey REBIRTH N): none up to Ruby, 1 Amethyst–Platinum, 2 Diamond–Sunfire, 3 Aurora–Quasar, 4 Pulsar–Astral, 5 Omniverse and Infinity. Without a rebirth your Luck stops growing while monsters keep growing.
-- **Monster strength per world** (`WaveMath.Health`): `Waves.HealthMult` and `FinalBossMult` (new), `HealthGrowthPerWave` (Desert 12% a wave, Snow and later 5%), `BossHealthMult`.
-- **Hits on structures grow with the monsters** (`WaveMath.StructureDamage`): Damage x the world's monster strength x `Combat.StructureDamageMult` (0.005), never less than the old hit (so Grasslands hits are as before).
+- **Monster strength per world** (`WaveMath.Health`): `Waves.HealthMult` and `FinalBossMult` (new), `HealthGrowthPerWave` (Desert 10% a wave, Snow and later 5%), `BossHealthMult`.
+- **Hits on structures grow with the monsters** (`WaveMath.StructureDamage`): Damage x the world's monster strength x `Combat.StructureDamageMult` (0.048), never less than the old hit (so Grasslands hits are as before).
 - Roll Speed hexes cost 80 to 800K; each world's `CoopPreset.Luck` is what a pair needs to clear it, never lower than before; 7 turrets and 5 structures ("Expansion 4") fill the gaps of the item ladder.
 
 ### D21. Gold on the ground (user request 2026-12-16, review `docs/design-review/gold-drops/`)
@@ -513,6 +513,14 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   - Every 0.25 s it hurts up to `SpikeTargets` ground monsters touching it for `Stats.Damage` a second each = `DpsFrac` (0.35) x the DPS of a turret of the same Chance (`FireRateMult` included); mutations and traits count, turret buffs don't; flyers fly over. Kills pay and count like turret kills (source: the owner, Kind "Spikes", the ring), so D22's stop applies.
   - `StructureEffectService` runs structure effects with handlers keyed by Kind (shared Near / Hurt / Fx); `StructureFxController` draws them (bursts from the spikes, `Audio.Sfx.SpikeHit`). New effect structures plug in as handlers.
   - Rings don't snap, stack, carry turrets or shelter (a falling stack can come to rest on one); they count toward the structure cap.
+
+### D27. Manning a turret (user requests 2026-12-16, review `docs/design-review/turret-manning/`)
+- "u should be able to press e on a turret to man that turret. and press e to dismount", "when manning -ur automatically and only in first person, u shoot 1.5x faster and do 1.5x more damage", "make sure taht's written as a buffer somewhere on the screen that makes sense".
+- **Getting on:** next to one of your own placed turrets (a roof turret from the ground beside its room) a MAN TURRET card shows: E, gamepad X, tap on phones. Only your own turrets, one gunner per turret, only during a run (`Services.ManningService`, `Controllers.ManningController`, tuning `Data.Manning`).
+- **On the gun:** first person, locked, behind the barrel; no jumping. The turret fires only while you hold left click / R2 / FIRE, at what you aim at (aim assist 3.5°), `FireRateMult` (1.5) as often and `DamageMult` (1.5) as hard; it never picks its own targets. Blasts land where you aim, pierce lines run along your aim, Beam still hits everything in range. Solo and co-op alike. The server checks the aim and picks what is hit.
+- **The buff on screen:** the MANNING caption under the crosshair ("1.5x FIRE RATE · 1.5x DAMAGE" and the keys) and a Manning slot in the buff tray (D23).
+- **Menus** keep you on the gun with the mouse freed and no firing; in a break Space (gamepad Y) starts the wave.
+- **Getting off:** E / X / GET OFF, or by itself: death, the turret going (also when its fortress room is cut down or grows back, D19, which mounts it again), the run ending, build or photo mode, being moved off the gun. You are put down beside the turret. Gold only comes to you within your pickup radius of the gun (D21).
 
 ## Map rules (all worlds)
 

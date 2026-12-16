@@ -12,7 +12,7 @@ import math
 import os
 import re
 
-from model import HERE, Defence, GameData, Loadout, load_calibration, load_json
+from model import HERE, Defence, GameData, Loadout, boss_seconds, load_calibration, load_json, slack_seconds
 from sim import Policy, Profile, Sim, hours
 from svgchart import BLUES, INK2, SERIES, Chart
 import tune_lib
@@ -47,9 +47,10 @@ class CoopSim(Sim):
         L = self.gc["Placement"]["Limits"]
         return L["BaseTurrets"]
 
-    def roll_seconds(self, p):
+    def roll_seconds(self, p, reveal_mult=1.0):
         lo = self.gd.tree["RollSpeed"].get("MinMultiplier", 0.3)
-        return self.gc["Reveal"]["BaseSeconds"] * max(lo, 1 - self.rs_total) + self.gc["AutoRoll"]["GapSeconds"]
+        return (self.gc["Reveal"]["BaseSeconds"] * max(lo, 1 - self.rs_total) * reveal_mult
+                + self.gc["AutoRoll"]["GapSeconds"])
 
     def wave_check(self, p, world, wave, item_rolls, bosses=True):
         th = self.threat[world].wave(wave, self.players)
@@ -59,8 +60,8 @@ class CoopSim(Sim):
         horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None)
         cut = self.cal["MechanicCut"].get(str(world), 1.0)
         horde, boss = horde * cut, boss * cut
-        need_horde = th["hp_total"] / (th["seconds"] + self.cal["Slack"])
-        need_boss = th["boss_hp"] / self.cal["BossSeconds"] if th["boss_hp"] and bosses else 0.0
+        need_horde = th["hp_total"] / (th["seconds"] + slack_seconds(self.cal))
+        need_boss = th["boss_hp"] / boss_seconds(self.cal) if th["boss_hp"] and bosses else 0.0
         load = need_horde / max(horde, 1e-9) + (need_boss / max(boss, 1e-9) if need_boss else 0.0)
         return load <= 1.0, load, th, horde, boss, luck
 
@@ -714,12 +715,14 @@ class Report:
         self.p("The same reference player with each pass. Hours to each rebirth (tuned numbers).")
         mon = self.gd.raw.get("monetization", {})
         cases = [("No passes", {}),
+                 ("Nonstop Rolling (R$ 1,000)", {"Nonstop": True}),
                  ("1.5x Luck (R$ 199)", {"LuckMult": 1.5}),
                  ("3x Luck (R$ 499)", {"LuckMult": 3}),
                  ("2x Coins (R$ 199)", {"CoinMult": 2}),
                  ("2x Roll Speed (R$ 249)", {"RevealMult": 0.5}),
                  ("Double Roll + VIP (R$ 799)", {"Rolls": 2, "LuckMult": 1.5, "CoinMult": 1.5}),
-                 ("All of them", {"Rolls": 2, "LuckMult": 1.5 * 1.5 * 3, "CoinMult": 2 * 1.5, "RevealMult": 0.5})]
+                 ("All of them", {"Rolls": 2, "LuckMult": 1.5 * 1.5 * 3, "CoinMult": 2 * 1.5, "RevealMult": 0.5,
+                                  "Nonstop": True})]
         rows, fives = [], {}
         for name, passes in cases:
             s, _, t, _ = self.journey(self.tuned, self.last_hours * 1.5, branch_factor=0, passes=passes)
@@ -837,10 +840,16 @@ class Report:
         clear_old, clear_new = ev_old.get("clear W8"), ev_new.get("clear W8")
         walls = ", ".join(f"{reb(b['cycle'])}: {where(b['P'])}" for b in self.br_new)
         out = ["## In short\n"]
-        out.append("- **The game now:** the reference player clears all 8 worlds in "
-                   + (f"{clear_old:.1f} h" if clear_old else "(never)") + " and nothing ever stops them. Monster "
-                   "health climbs a fixed few % a wave, but turret DPS climbs with Luck, which multiplies with every "
-                   "die, so the player outgrows every world.\n")
+        if clear_old:
+            out.append(f"- **The game now** (the data in `src/`): the reference player clears all 8 worlds in "
+                       f"{clear_old:.1f} h.\n")
+        else:
+            best = max((y for _, y in self.line_old), default=0)
+            rebs = sum(1 for e in self.s_old.events if e["event"].startswith("rebirth"))
+            out.append(f"- **The game now** (the data in `src/`): the reference player gets stuck at {where(best)} "
+                       f"with {reb(rebs)} and never clears all 8 worlds. The data was tuned before the game changed "
+                       "(the Run Shop's boosts are gone, rolls happen only during waves); the tuned numbers below fix "
+                       "that.\n")
         out.append("- **Tuned:** rebirths at " + ", ".join(f"{t:.1f}" for t in self.t_new[:5]) + " h (targets "
                    + ", ".join("-" if t is None else f"{t:g}" for t in self.targets["RebirthHours"]) + "), all 8 worlds in "
                    + (f"{clear_new:.0f} h" if clear_new else "more than the run") + ". Skip a rebirth and you hit "

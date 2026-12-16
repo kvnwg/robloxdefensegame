@@ -43,6 +43,11 @@ DEFAULT_CALIBRATION = {
     "Slack": 20,
     # seconds a boss is under fire before it would win (time in range + what you survive)
     "BossSeconds": 25,
+    # D22 hit stop: a monster hit by a turret stands 0.2 s, then can't be stopped for 0.4 s (bosses 1.2 s), so under
+    # fire it walks and swings at most 1/3 slower (bosses 1/7). Slack and BossSeconds stretch by these factors.
+    # Guesses: the front of the horde is under heavy fire (1.5 at most), the boss is everyone's target (7/6 at most).
+    "HitStopSlack": 1.2,
+    "HitStopBoss": 1.15,
     # seconds after spawning ends until the last monsters are dead, and the break between waves
     "WaveTail": 15,
     "Break": 5,
@@ -60,6 +65,16 @@ def load_calibration():
     if os.path.exists(CALIBRATION_JSON):
         cal.update(load_json(CALIBRATION_JSON))
     return cal
+
+
+def slack_seconds(cal):
+    """Seconds of slack after the spawn window (monsters still walking in, what walls and you soak), hit stop included."""
+    return cal["Slack"] * cal.get("HitStopSlack", 1.0)
+
+
+def boss_seconds(cal):
+    """Seconds a boss is under fire before it would win, hit stop included."""
+    return cal["BossSeconds"] * cal.get("HitStopBoss", 1.0)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -129,6 +144,7 @@ class GameData:
         self.dice = sorted(d["dice"], key=lambda x: x["Order"])
         self.tree = {b["Id"]: b for b in d["upgradeTree"]}
         self.rebirth_stats = {s["Id"]: s for s in d["rebirthStats"]["List"]}
+        self.potions = d.get("potionDrops") or {}  # Data.PotionDrops (D23), {} in an older dump
         self.index_rewards = d["indexRewards"]
 
     # items you can roll in a world (global items + that world's exclusives), rarest first

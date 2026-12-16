@@ -446,6 +446,14 @@ local DEBUG = {
 			spawnEnemy(e, part and { part } or spawns)
 		end
 	end,
+	-- manning (ManningService): get on your nearest turret from wherever you stand; ManLog toggles a log of every
+	-- turret's shots per second and damage per shot, on its own and manned (arg = seconds to record)
+	ManNearest = function(_, player)
+		if player then require(script.Parent.ManningService):DebugMountNearest(player) end
+	end,
+	ManLog = function(seconds, player)
+		if player then require(script.Parent.ManningService):DebugLog(player, tonumber(seconds) or 30) end
+	end,
 	GiveItem = function(itemId, mutation)
 		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
 		local item = type(itemId) == "string" and ItemCatalog.Get(itemId)
