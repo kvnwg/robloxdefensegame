@@ -404,8 +404,13 @@ class Threat:
         coin_per_kill = sum(e["CoinReward"] * f for e, f in ros) * self.H.get("RewardMult", 1) * kg * world_scale
         boss_coins = (b["CoinReward"] * self.coins["BossBounty"] * kg * world_scale) if b else 0.0
         clear = self.coins["WaveClearBonus"] * self.coins["WaveClearGrowthPerWave"] ** (wave - 1) * world_scale
-        seconds = min(W.get("MaxWaveSeconds", 90), n * interval)  # spawn window at the normal pace
-        spawned = min(n * self.H.get("CountMult", 1), per_sec * seconds) if wave < 100 else n * self.H.get("CountMult", 1)
+        total = n * self.H.get("CountMult", 1)
+        if wave < 100:
+            seconds = min(W.get("MaxWaveSeconds", 90), n * interval)  # spawning stops at MaxWaveSeconds
+            spawned = min(total, per_sec * seconds)
+        else:
+            seconds = total / per_sec  # the last wave spawns everything, at the normal pace
+            spawned = total
         return {
             "seconds": seconds, "spawned": spawned, "hp_total": spawned * avg_hp,
             "avg_hp": avg_hp, "hp_rate": hp_rate, "n": n, "per_sec": per_sec, "interval": interval,

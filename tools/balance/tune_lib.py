@@ -3,7 +3,8 @@ import math
 from model import Loadout
 
 
-def hold(sim, world, wave, luck, turrets, rolls=None, dmg_mult=1.0, rate_mult=1.0, mut=1.0, scale=None):
+def hold(sim, world, wave, luck, turrets, rolls=None, dmg_mult=1.0, rate_mult=1.0, mut=1.0, scale=None,
+         roll_s=1.45, regular_only=False):
     th_model = sim.threat[world]
     if scale is not None:
         old = th_model.scale
@@ -12,13 +13,13 @@ def hold(sim, world, wave, luck, turrets, rolls=None, dmg_mult=1.0, rate_mult=1.
     if scale is not None:
         th_model.scale = old
     if rolls is None:
-        rolls = (sim.gc["Run"]["FirstWaveDelay"] + wave * 65) / 1.45 / sim.defence[world].rm.rolls_per_item
+        rolls = (sim.gc["Run"]["FirstWaveDelay"] + wave * 65) / roll_s / sim.defence[world].rm.rolls_per_item
     lo = Loadout(luck=luck, rolls=rolls, turrets=turrets, dmg_mult=dmg_mult, rate_mult=rate_mult, mutation_mult=mut)
     horde, boss = sim.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None)
     cut = sim.cal["MechanicCut"].get(str(world), 1.0)
     horde, boss = horde * cut, boss * cut
     need_h = th["hp_total"] / (th["seconds"] + sim.cal["Slack"])
-    need_b = th["boss_hp"] / sim.cal["BossSeconds"] if th["boss_hp"] else 0.0
+    need_b = th["boss_hp"] / sim.cal["BossSeconds"] if th["boss_hp"] and not regular_only else 0.0
     return need_h / max(horde, 1e-9) + (need_b / max(boss, 1e-9) if need_b else 0.0)
 
 

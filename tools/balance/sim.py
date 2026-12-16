@@ -39,10 +39,12 @@ class Profile:
     cleared_since_rebirth: set = field(default_factory=set)
     checkpoints: dict = field(default_factory=dict)  # world -> (wave, item_rolls, luck_at_save, shop levels)
     total_item_rolls: float = 0.0
+    frontier: int = 0  # furthest (world - 1) x 100 + wave cleared
 
 
 class Sim:
-    def __init__(self, gd: GameData | None = None, cal=None, policy: Policy | None = None, scales=None, knobs=None):
+    def __init__(self, gd: GameData | None = None, cal=None, policy: Policy | None = None, scales=None, knobs=None,
+                 defence=None):
         self.gd = gd or GameData()
         self.knobs = knobs or {}
         if self.knobs:
@@ -65,11 +67,12 @@ class Sim:
         self.cal = cal or load_calibration()
         self.pol = policy or Policy()
         self.scales = scales or {}
-        self.defence = {k: Defence(self.gd, k, self.cal) for k in range(1, 9)}
+        self.defence = defence or {k: Defence(self.gd, k, self.cal) for k in range(1, 9)}
         self.threat = {k: Threat(self.gd, k, self.scales.get(k)) for k in range(1, 9)}
         self.gc = self.gd.gc
         self.events = []
         self.samples = []
+        self.snapshots = []  # (t, profile) just before each rebirth, to branch "what if they don't rebirth"
         self.t = 0.0
 
     # --- profile maths (LuckService) -------------------------------------------------------------------------
@@ -236,12 +239,13 @@ class Sim:
         sell_tree = 1 + self.tree_value(p, "SellValue")
         kill_coins = 0.0
         run_coins = 0.0
+        run_spent = 0.0
         wave = start_wave
         if True:
             # the first wave (also after CONTINUE) waits FirstWaveDelay (AUTO WAVE on): rolls happen meanwhile
             first = self.gc["Run"]["FirstWaveDelay"]
             self.t += first
-            item_rolls += first / roll_s / rm.rolls_per_item
+            item_rolls += first / roll_s / rm.rolls_per_item * self.pol.passes.get("Rolls", 1)
         last_ok = start_wave - 1
         while wave <= 100:
             ok, load, th, horde, boss, luck = self.wave_check(p, world, wave, item_rolls, shop)
@@ -257,7 +261,7 @@ class Sim:
             coins = (spawned * th["coin_per_kill"] * (1 + 0.10 * shop.get("CoinGain", 0)) + th["boss_coins"]) * cm
             kill_coins += coins
             coins += th["clear_coins"] * cm * wb
-            new_rolls = dur / roll_s / rm.rolls_per_item
+            new_rolls = dur / roll_s / rm.rolls_per_item * self.pol.passes.get("Rolls", 1)
             _, sell, _ = self.defence[world].outcomes(luck, self.mutation_mult(p))
             coins += new_rolls * sell * self.pol.sell_share * sell_tree
             item_rolls += new_rolls
@@ -266,12 +270,12 @@ class Sim:
             p.coins += coins
             run_coins += coins
             last_ok = wave
-            if world == 1 or True:
-                p.highest_wave = max(p.highest_wave, wave)
+            p.highest_wave = max(p.highest_wave, wave)
+            p.frontier = max(p.frontier, (world - 1) * 100 + wave)
             if wave % self.gc["Run"]["CheckpointEvery"] == 0 and wave < 100:
                 p.checkpoints[world] = (wave, item_rolls, luck, dict(shop))
-            # Run Shop between waves
-            self.shop_run(p, shop, run_coins * self.pol.run_shop_share - 0, wave, world)
+            # Run Shop between waves: up to run_shop_share of this run's Coins in all
+            run_spent += self.shop_run(p, shop, run_coins * self.pol.run_shop_share - run_spent, wave, world)
             wave += 1
         if last_ok >= 100:
             bonus = self.gc["Coins"]["ClearBonusFrac"] * kill_coins
@@ -299,7 +303,7 @@ class Sim:
         p.coins = 0.0
         p.die = 0
         p.tree = {}
-        p.checkpoints = {}
+        # checkpoints are kept, as ProgressionService does: you can continue a run with the turrets you rolled
         p.cleared_since_rebirth = set()
         # 1 Rebirth Stat point: Damage until maxed, then Luck, then Coins
         for sid in ("Damage", "Luck", "Cash"):
@@ -315,7 +319,7 @@ class Sim:
         rpi = self.defence[world].rm.rolls_per_item
         cm = self.coin_mult(p)
         coins, secs = 0.0, self.gc["Run"]["FirstWaveDelay"]
-        rolls += secs / roll_s / rpi
+        rolls += secs / roll_s / rpi * self.pol.passes.get("Rolls", 1)
         last = start_wave - 1
         for w in range(start_wave, 101, 4):
             ok, load, th, *_ = self.wave_check(p, world, w, rolls, shop or {})
@@ -325,7 +329,7 @@ class Sim:
             step = min(4, 101 - w)
             coins += step * (th["spawned"] * th["coin_per_kill"] + th["boss_coins"] / 4 + th["clear_coins"]) * cm
             secs += step * dur
-            rolls += step * dur / roll_s / rpi
+            rolls += step * dur / roll_s / rpi * self.pol.passes.get("Rolls", 1)
             last = w + step - 1
         return last, coins, secs
 
@@ -355,13 +359,19 @@ class Sim:
                     best, best_score = (world, cp), score
         return best
 
-    def run(self, verbose=False):
-        p = Profile()
+    def run(self, p: Profile | None = None, t0: float = 0.0, until_hours: float | None = None, stop_rebirths=None):
+        fresh = p is None
+        p = p or Profile()
         self.p = p
-        self.shop_permanent(p)
+        self.t = t0
+        limit = (until_hours if until_hours is not None else self.pol.max_hours) * 3600
+        if fresh:
+            self.shop_permanent(p)
         stall = 0
         last_progress = (0, 0)
-        while self.t < self.pol.max_hours * 3600 and p.rebirths < self.pol.max_rebirths:
+        while self.t < limit and p.rebirths < self.pol.max_rebirths:
+            if stop_rebirths is not None and p.rebirths >= stop_rebirths:
+                break
             world, cp = self.choose_world(p)
             if cp:
                 wave0, rolls0, luck0, shop0 = cp
@@ -370,11 +380,13 @@ class Sim:
             else:
                 reached, _ = self.play_run(p, world, 1, 0.0, {})
             self.samples.append({"t": self.t, "world": world, "wave": reached, "luck": self.luck(p), "coins": p.coins,
-                                 "die": self.gd.dice[p.die]["Id"], "rebirths": p.rebirths})
+                                 "die": self.gd.dice[p.die]["Id"], "rebirths": p.rebirths,
+                                 "P": progress(p), "run_P": (world - 1) * 100 + reached})
             if reached >= 100:
                 self.events.append({"t": self.t, "event": f"clear W{world}", "rebirths": p.rebirths, "luck": self.luck(p)})
             bought = self.shop_permanent(p)
             if self.pol.rebirth and self.rebirth_ready(p):
+                self.snapshots.append((self.t, copy.deepcopy(p)))
                 self.events.append({"t": self.t, "event": f"rebirth {p.rebirths + 1}", "rebirths": p.rebirths,
                                     "luck": self.luck(p), "world": world, "wave": reached, "die": self.gd.dice[p.die]["Id"]})
                 self.do_rebirth(p)
@@ -393,6 +405,12 @@ class Sim:
 
 def hours(t):
     return t / 3600
+
+
+def progress(p: Profile) -> int:
+    """Furthest point reached: (world - 1) x 100 + wave, from cleared worlds and the record wave of the frontier."""
+    best = max([w * 100 for w in p.cleared] + [0])
+    return max(best, getattr(p, "frontier", 0))
 
 
 def main():

@@ -174,5 +174,6 @@ local out = {
 	rarities = clean(req(Data.Rarities).List),
 	turretRoles = clean(req(Data.TurretRoles)),
 	augments = clean(req(Data.Augments)),
+	monetization = clean(req(Data.Monetization)),
 }
 print(serde.encode("json", out, false))

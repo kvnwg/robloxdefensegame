@@ -1,0 +1,42 @@
+{
+  "_about": "Design targets the tuner (tune.py) aims for. Edit these and run: python3 tools/balance/tune.py. Hours are for the reference player (solo, Auto Roll and AUTO WAVE on, no purchases). Progress points: (world - 1) x 100 + wave, so 145 = Desert wave 45.",
+  "_DiceGates": "Highest die you can buy at each number of rebirths. Every rebirth unlocks the next group of dice: that is the ceiling that makes a rebirth necessary.",
+  "DiceGates": {
+    "0": "Ruby",
+    "1": "Platinum",
+    "2": "Sunfire",
+    "3": "Quasar",
+    "4": "Astral",
+    "5": "Infinity"
+  },
+  "_RebirthHours": "Hours from a fresh profile to the 1st, 2nd, 3rd, 4th and 5th rebirth (the 5th needs a clear of world 8).",
+  "RebirthHours": [
+    1.0,
+    3.0,
+    7.0,
+    14.0,
+    28.0
+  ],
+  "_Walls": "Where the reference player gets stuck without a rebirth, per cycle (0 = before the 1st rebirth): Grasslands 88, Desert 50, Snow 90, Ocean Islands 90. Each sits between two rebirth steps, so a cycle can meet the next step but not the one after it. The 5th cycle must clear Sky Realm.",
+  "Walls": [
+    88,
+    150,
+    290,
+    590
+  ],
+  "_FinalClearLoad": "The 5th cycle at its best holds Sky Realm wave 100 at this load (1 = only just; 0.6 = with room to spare).",
+  "FinalClearLoad": 0.6,
+  "_FirstLossTarget": "A fresh profile's first run should end around this wave of Grasslands (lose, buy a die, continue from the wave-25 checkpoint).",
+  "FirstLossTarget": 25,
+  "_BossSpike": "A boss wave needs this many times the Luck of the wave before it; the last boss of a world (wave 100) needs FinalBossSpike times.",
+  "BossSpike": 2.5,
+  "FinalBossSpike": 6,
+  "_PriceSlope": "Within a group, die price grows as (Luck ratio)^PriceSlope.",
+  "PriceSlope": 0.6,
+  "_WallHoursFactor": "How long the 'no rebirth' branch keeps playing, as a multiple of the next cycle's length, to find the wall.",
+  "WallHoursFactor": 2.0,
+  "_Growth": "Monster growth per wave: 'default' for every world but Grasslands (whose growth is fitted), or by world number. Steady growth gives every run a climb: early waves are easy, and your Luck decides how far you get.",
+  "Growth": {
+    "default": 1.05
+  }
+}
