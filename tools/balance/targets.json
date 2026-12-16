@@ -24,11 +24,9 @@
     290,
     590
   ],
-  "_FinalClearLoad": "The 5th cycle at its best holds Sky Realm wave 100 at this load (1 = only just; 0.6 = with room to spare).",
-  "FinalClearLoad": 0.6,
   "_FirstLossTarget": "A fresh profile's first run should end around this wave of Grasslands (lose, buy a die, continue from the wave-25 checkpoint).",
   "FirstLossTarget": 25,
-  "_BossSpike": "A boss wave needs this many times the Luck of the wave before it; the last boss of a world (wave 100) needs FinalBossSpike times.",
+  "_BossSpike": "A boss wave needs this many times the Luck of the wave before it; the last boss of a world (wave 100) needs FinalBossSpike times. The player who earns the 5th rebirth has just enough Luck for Sky Realm's last boss.",
   "BossSpike": 2.5,
   "FinalBossSpike": 6,
   "_PriceSlope": "Within a group, die price grows as (Luck ratio)^PriceSlope.",
@@ -38,5 +36,7 @@
   "_Growth": "Monster growth per wave: 'default' for every world but Grasslands (whose growth is fitted), or by world number. Steady growth gives every run a climb: early waves are easy, and your Luck decides how far you get.",
   "Growth": {
     "default": 1.05
-  }
+  },
+  "_StartCoins": "Coins a new profile starts with. The dice they can buy with them keep their prices from the data.",
+  "StartCoins": 300
 }

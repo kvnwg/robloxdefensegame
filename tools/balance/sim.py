@@ -74,6 +74,8 @@ class Sim:
         self.samples = []
         self.snapshots = []  # (t, profile) just before each rebirth, to branch "what if they don't rebirth"
         self.t = 0.0
+        self.extra_luck = 1.0  # the tuner's correction for its anchor players (1 in a normal simulation)
+        self.purchases = []  # (t, kind, what, cost, rebirths): every die and upgrade hex bought
 
     # --- profile maths (LuckService) -------------------------------------------------------------------------
     def tree_value(self, p: Profile, branch: str) -> float:
@@ -102,7 +104,7 @@ class Sim:
         L *= 1 + self.rs_value(p, "Luck")
         L *= self.pol.passes.get("LuckMult", 1)
         L *= 1 + 0.10 * run_luck_lvl
-        return L
+        return L * self.extra_luck
 
     def coin_mult(self, p: Profile) -> float:
         m = 1 + self.tree_value(p, "Money")
@@ -176,6 +178,8 @@ class Sim:
                 p.tree[what] = p.tree.get(what, 0) + 1
             p.coins -= cost
             bought.append((kind, what))
+            self.purchases.append((self.t, kind, what if kind == "tree" else self.gd.dice[what]["Id"], cost, p.rebirths,
+                                   p.tree.get(what, 0) if kind == "tree" else 0))
         return bought
 
     def run_shop_cost(self, uid, level, wave, world):
@@ -215,7 +219,7 @@ class Sim:
         return spent
 
     # --- a wave ------------------------------------------------------------------------------------------------
-    def wave_check(self, p, world, wave, item_rolls, shop):
+    def wave_check(self, p, world, wave, item_rolls, shop, bosses=True):
         th = self.threat[world].wave(wave)
         luck = self.luck(p, shop.get("RunLuck", 0))
         lo = Loadout(luck=luck, rolls=item_rolls, turrets=self.turret_cap(p, shop), dmg_mult=self.dmg_mult(p, shop),
@@ -225,12 +229,15 @@ class Sim:
         horde, boss = horde * cut, boss * cut
         slack = self.cal["Slack"]
         need_horde = th["hp_total"] / (th["seconds"] + slack)
-        need_boss = th["boss_hp"] / self.cal["BossSeconds"] if th["boss_hp"] else 0.0
+        need_boss = th["boss_hp"] / self.cal["BossSeconds"] if th["boss_hp"] and bosses else 0.0
         load = need_horde / max(horde, 1e-9) + (need_boss / max(boss, 1e-9) if need_boss else 0.0)
         return load <= 1.0, load, th, horde, boss, luck
 
-    def play_run(self, p: Profile, world: int, start_wave: int = 1, item_rolls: float = 0.0, shop=None):
-        """Plays waves until a game over or the world clear. Returns (last wave cleared, kill Coins)."""
+    def play_run(self, p: Profile, world: int, start_wave: int = 1, item_rolls: float = 0.0, shop=None, trace=None,
+                 bosses=True, keep_going=False, upto=100):
+        """Plays waves until a game over or the world clear. Returns (last wave cleared, kill Coins).
+        For the tuner: `trace` (a list) gets each wave's loadout and load; bosses=False ignores the boss part of a
+        wave; keep_going plays on through lost waves (to see the loadout later in the run); upto stops early."""
         shop = dict(shop or {})
         roll_s = self.roll_seconds(p)
         rm = self.defence[world].rm
@@ -247,12 +254,16 @@ class Sim:
             self.t += first
             item_rolls += first / roll_s / rm.rolls_per_item * self.pol.passes.get("Rolls", 1)
         last_ok = start_wave - 1
-        while wave <= 100:
-            ok, load, th, horde, boss, luck = self.wave_check(p, world, wave, item_rolls, shop)
-            if not ok:
+        lost = False
+        while wave <= upto:
+            ok, load, th, horde, boss, luck = self.wave_check(p, world, wave, item_rolls, shop, bosses)
+            if trace is not None:
+                trace.append({"wave": wave, "rolls": item_rolls, "shop": dict(shop), "load": load, "luck": luck})
+            if not ok and not keep_going:
                 # the wave is lost: about half of it was played
                 self.t += th["seconds"] * 0.6 + 10
                 break
+            lost = lost or not ok
             rush = min(5.0, max(1.0, 1 / max(load, 1e-9)))  # a strong defence gets the wave sooner (Rush)
             spawn_s = th["total"] / th["per_sec"] / rush
             spawned = th["total"] if rush >= th["total"] / max(th["per_sec"] * th["max_seconds"], 1) or wave >= 100 else th["per_sec"] * th["max_seconds"]
@@ -269,7 +280,8 @@ class Sim:
             self.t += dur
             p.coins += coins
             run_coins += coins
-            last_ok = wave
+            if not lost:
+                last_ok = wave
             p.highest_wave = max(p.highest_wave, wave)
             p.frontier = max(p.frontier, (world - 1) * 100 + wave)
             if wave % self.gc["Run"]["CheckpointEvery"] == 0 and wave < 100:
@@ -334,14 +346,13 @@ class Sim:
         return last, coins, secs
 
     def choose_world(self, p: Profile):
-        """The unlocked world (fresh start or its checkpoint) with the most Coins per hour; a world you can clear or
-        that pushes your record counts double (progress beats farming)."""
-        best, best_score = (1, None), -1.0
+        """Push the frontier when a run there (fresh, or from its checkpoint) would beat your record; otherwise farm
+        the unlocked world with the most Coins per hour (a world you can clear and haven't since your last rebirth
+        counts double)."""
+        options = []
         for world in range(1, p.unlocked + 1):
-            options = [None]
-            if world in p.checkpoints:
-                options.append(p.checkpoints[world])
-            for cp in options:
+            starts = [None] + ([p.checkpoints[world]] if world in p.checkpoints else [])
+            for cp in starts:
                 if cp:
                     wave0, rolls0, luck0, shop0 = cp
                     rolls = rolls0 * luck0 / self.luck(p, shop0.get("RunLuck", 0))
@@ -352,11 +363,19 @@ class Sim:
                     last, coins, secs = self.quick_run(p, world)
                     if last < 1:
                         continue
-                score = coins / max(secs, 1)
-                if world == p.unlocked or (last >= 100 and world not in p.cleared_since_rebirth):
-                    score *= 2
-                if score > best_score:
-                    best, best_score = (world, cp), score
+                options.append((world, cp, last, coins / max(secs, 1)))
+        front = p.unlocked
+        base = (front - 1) * 100
+        record = p.frontier - base if p.frontier > base else 0
+        push = [o for o in options if o[0] == front and front not in p.cleared and o[2] > record]
+        if push:
+            o = max(push, key=lambda o: (o[2], o[3]))
+            return o[0], o[1]
+        best, best_score = (1, None), -1.0
+        for world, cp, last, rate in options:
+            score = rate * (2 if last >= 100 and world not in p.cleared_since_rebirth else 1)
+            if score > best_score:
+                best, best_score = (world, cp), score
         return best
 
     def run(self, p: Profile | None = None, t0: float = 0.0, until_hours: float | None = None, stop_rebirths=None):

@@ -67,10 +67,12 @@ class Knobs:
 
     def prices(self):
         """Price of every die: the starter dice keep their price from the data (what a new profile's Coins buy); in
-        each group the price grows as (Luck / Luck of the group's first die) ^ PriceSlope from the group's level."""
+        each group the price grows as (Luck / Luck of the group's first die) ^ PriceSlope from the group's level.
+        Prices only climb within a group: a new group may start below the last group's top die, because a rebirth
+        sets you back to the Wooden die and 0 Coins, and the new dice are the climb of the next cycle."""
         out = [0.0] * len(self.gd.dice)
-        prev = 0.0
         for r in sorted(self.groups):
+            prev = 0.0
             idx = [i for i in self.groups[r] if i not in self.starter]
             for i in self.starter & set(self.groups[r]):
                 out[i] = float(self.gd.dice[i]["Price"])
@@ -132,7 +134,8 @@ class Tuner:
         self.defence = Sim(self.gd, self.cal).defence  # shared: roll and defence caches don't depend on the knobs
         self.correction = [1.0] * (len(self.t["Walls"]) + 2)  # per anchor: simulated strength / assumed strength
         self.snaps = {}  # cycle -> the simulated player's profile just before the rebirth that ends the cycle
-        self._traces, self._secs = {}, {}
+        self.anchor_prof = {}  # cycle -> the strongest simulated player of the cycle (see profile)
+        self._traces = {}
         self.probe = self.sim()
 
     def sim(self, policy=None):
@@ -141,84 +144,59 @@ class Tuner:
 
     # --- anchors ---------------------------------------------------------------------------------------------------
     def profile(self, r):
-        """r = -1: a fresh profile with the best die its starting Coins buy. Else the strongest player of cycle r
-        (between rebirth r and r + 1): their profile from the last simulation if there is one (or a guess), with the
-        top die of the cycle."""
+        """The anchor player of a cycle. r = -1: a fresh profile after spending its starting Coins (as the simulated
+        player does). Else the strongest player of cycle r (between rebirth r and r + 1) as the last simulation had
+        them: the player who skipped the rebirth, at the end of their branch (the last cycle: the player who clears
+        Sky Realm, or the furthest one). Before the first simulation: a guess with the top die of the cycle."""
         gd = self.gd
-        prices = self.k.prices()
         if r < 0:
-            p = Profile()
-            p.die = max(i for i, d in enumerate(gd.dice) if self.k.gates[i] == 0 and prices[i] <= p.coins)
+            p = Profile(coins=self.k.start_coins)
+            self.probe.shop_permanent(p)
             return p
-        if r in self.snaps:
-            p = copy.deepcopy(self.snaps[r])
-        else:
-            p = Profile(rebirths=r)
-            full = r >= 2
-            for bid, b in gd.tree.items():
-                n = len(b["Hexes"])
-                p.tree[bid] = n if full else min(n, [4, 7][r])
-            p.rs = {"Damage": r}
-            p.total_item_rolls = 2e5 if r >= 1 else 2e4
-        top = max(self.k.groups[r]) if r in self.k.groups else len(gd.dice) - 1
-        p.die = top
-        p.rebirths = r
+        if r in self.anchor_prof:
+            return copy.deepcopy(self.anchor_prof[r])
+        p = Profile(rebirths=r)
+        full = r >= 2
+        for bid, b in gd.tree.items():
+            n = len(b["Hexes"])
+            p.tree[bid] = n if full else min(n, [4, 7][r])
+        p.rs = {"Damage": r}
+        p.total_item_rolls = 2e5 if r >= 1 else 2e4
+        p.die = max(self.k.groups[r]) if r in self.k.groups else len(gd.dice) - 1
         return p
 
-    def shop_trace(self, world, r):
-        """Run Shop levels in effect at each wave of a run from wave 1 (the reference player's buying rules)."""
-        key = (world, r, round(math.log10(self.probe.coin_mult(self.profile(r))), 2))
-        if key in self._traces:
-            return self._traces[key]
+    def dry_run(self, world, r, scale, upto=100, bosses=False, keep_going=False):
+        """A run from wave 1 by the anchor player of cycle r, played as Sim.play_run plays it (Run Shop, faster waves
+        when strong, sold items) on a copy of the profile. Returns (last wave held, per-wave trace)."""
         sim = self.probe
         p = self.profile(r)
-        p.coins = 0.0
-        cm, wb = sim.coin_mult(p), sim.wave_bonus(p)
-        shop, run_coins, spent, trace = {}, 0.0, 0.0, []
-        for w in range(1, 101):
-            trace.append(dict(shop))
-            th = sim.threat[world].wave(w)
-            c = (th["spawned"] * th["coin_per_kill"] * (1 + 0.10 * shop.get("CoinGain", 0)) + th["boss_coins"]) * cm
-            c += th["clear_coins"] * cm * wb
-            p.coins += c
-            run_coins += c
-            spent += sim.shop_run(p, shop, run_coins * sim.pol.run_shop_share - spent, w, world)
-        self._traces[key] = trace
-        return trace
-
-    def run_seconds(self, world, wave):
-        """Seconds from the start of a run to wave `wave`, at the normal pace."""
-        key = (world, wave)
-        if key not in self._secs:
-            t = self.gd.gc["Run"]["FirstWaveDelay"]
-            for w in range(1, wave):
-                th = self.probe.threat[world].wave(w)
-                t += th["seconds"] + self.cal["WaveTail"] + self.cal["Break"]
-            self._secs[key] = t
-        return self._secs[key]
+        th = sim.threat[world]
+        old, t_old, x_old = th.scale, sim.t, sim.extra_luck
+        th.scale, sim.extra_luck = scale, self.correction[r + 1]
+        trace = []
+        try:
+            last, _ = sim.play_run(p, world, 1, 0.0, {}, trace=trace, bosses=bosses, keep_going=keep_going, upto=upto)
+        finally:
+            th.scale, sim.t, sim.extra_luck = old, t_old, x_old
+        return last, trace
 
     def loadout(self, r, world, wave):
-        """Defence of the anchor player at a wave of a run: rolls so far, Run Shop bought so far."""
-        sim = self.probe
-        p = self.profile(r)
-        shop = self.shop_trace(world, r)[wave - 1]
-        roll_s = sim.roll_seconds(p)
-        rolls = self.run_seconds(world, wave) / roll_s / sim.defence[world].rm.rolls_per_item
-        return dict(luck=sim.luck(p, shop.get("RunLuck", 0)) * self.correction[r + 1], turrets=sim.turret_cap(p, shop),
-                    dmg_mult=sim.dmg_mult(p, shop), rate_mult=1 + 0.06 * shop.get("TurretFireRate", 0),
-                    mut=sim.mutation_mult(p), rolls=rolls)
+        """Defence of the anchor player of cycle r at a wave of a run from wave 1 (at the world's current numbers)."""
+        key = (world, r, tuple(sorted(self.k.world[world].items())))
+        if key not in self._traces:
+            self._traces[key] = self.dry_run(world, r, self.k.world[world], keep_going=True)[1]
+        e = self._traces[key][wave - 1]
+        sim, p, shop = self.probe, self.profile(r), e["shop"]
+        return dict(luck=e["luck"], turrets=sim.turret_cap(p, shop), dmg_mult=sim.dmg_mult(p, shop),
+                    rate_mult=1 + 0.06 * shop.get("TurretFireRate", 0), mut=sim.mutation_mult(p), rolls=e["rolls"])
 
     def hold(self, world, wave, lo, scale=None, regular=True):
         return tune_lib.hold(self.probe, world, wave, scale=scale or self.k.world[world], regular_only=regular, **lo)
 
     def first_fail(self, world, r, scale, upto=100, regular=True):
-        """First wave (1..upto) the anchor player of cycle r can't hold in a run from wave 1; upto + 1 if none."""
-        for w in range(1, upto + 1):
-            if regular and w % 10 == 0:
-                continue
-            if self.hold(world, w, self.loadout(r, world, w), scale, regular) > 1:
-                return w
-        return upto + 1
+        """First wave (1..upto) the anchor player of cycle r loses in a run from wave 1 (regular: the boss part of
+        boss waves left out); upto + 1 if none."""
+        return self.dry_run(world, r, scale, upto=upto, bosses=not regular)[0] + 1
 
     def need(self, world, wave, scale=None):
         """Monster health a second the defence must kill on a regular wave (the curve's measure of difficulty)."""
@@ -232,7 +210,7 @@ class Tuner:
     def fit_M(self, world, wave, r, g):
         """HealthMult that makes `wave` the first regular wave the cycle-r anchor can't hold, at growth g."""
         base = dict(self.k.world[world], HealthGrowth=g)
-        lm = bisect(lambda m: self.first_fail(world, r, dict(base, HealthMult=10 ** m), upto=wave) >= wave, -8, 40)
+        lm = bisect(lambda m: self.first_fail(world, r, dict(base, HealthMult=10 ** m), upto=wave) >= wave, -8, 40, n=22)
         return 10 ** lm
 
     def fit_M_to_need(self, world, wave, need, g):
@@ -263,12 +241,14 @@ class Tuner:
             g = self.growth(world)
             self.k.world[world].update(HealthGrowth=g, HealthMult=self.fit_M(world, wave, r, g))
             anchors[world] = self.need(world, 1)
-        # Sky Realm: the last cycle holds every regular wave at FinalClearLoad
+        # Sky Realm: the last cycle's player has FinalBossSpike x the Luck wave 99 needs (so they just beat the last boss)
         last, g8 = len(W), self.growth(8)
+        lo99 = self.loadout(last, 8, 99)
+        lo99 = dict(lo99, luck=lo99["luck"] / self.t["FinalBossSpike"])
 
         def ok8(lm):
             sc = dict(self.k.world[8], HealthMult=10 ** lm, HealthGrowth=g8)
-            return all(self.hold(8, w, self.loadout(last, 8, w), sc) <= self.t["FinalClearLoad"] for w in (50, 80, 95, 99))
+            return self.hold(8, 99, lo99, sc) <= 1
 
         self.k.world[8].update(HealthGrowth=g8, HealthMult=10 ** bisect(ok8, -8, 40))
         anchors[8] = self.need(8, 1)
@@ -300,11 +280,14 @@ class Tuner:
     WHO = {1: 0, 2: 1, 3: 2, 4: 3, 5: 3, 6: 3, 7: 4, 8: 4}
 
     def fit_bosses(self):
-        """Boss health per world so a boss wave needs BossSpike x the Luck of the wave before it, and the last boss of
-        the world FinalBossSpike x (for the anchor player of the cycle that plays that world)."""
+        """Boss health per world: the first boss of the world (wave 10, where the boss is biggest next to the horde)
+        needs BossSpike x the Luck of wave 9, for the player who meets it first (Grasslands: a new profile); the
+        last boss (wave 100) needs FinalBossSpike x the Luck of wave 99, for the anchor player of the cycle that
+        plays that world."""
         for k in range(1, 9):
-            r = self.WHO[k]
-            for wave, spike, key in ((50, self.t["BossSpike"], "BossHealthMult"), (100, self.t["FinalBossSpike"], "FinalBossMult")):
+            first = -1 if k == 1 else self.WHO[k]
+            for wave, spike, key, r in ((10, self.t["BossSpike"], "BossHealthMult", first),
+                                        (100, self.t["FinalBossSpike"], "FinalBossMult", self.WHO[k])):
                 lo = self.loadout(r, k, wave)
                 kw = {x: v for x, v in lo.items() if x != "luck"}
                 L = tune_lib.luck_needed(self.probe, k, wave - 1, scale=self.k.world[k], **kw) * spike
@@ -314,7 +297,7 @@ class Tuner:
                     sc = dict(self.k.world[k], **{key: 10 ** lm})
                     return tune_lib.hold(self.probe, k, wave, scale=sc, **lo2) <= 1
 
-                self.k.world[k][key] = 10 ** bisect(ok, -6, 12)
+                self.k.world[k][key] = 10 ** bisect(ok, -6, 12, n=30)
 
     # --- 2. prices for the target hours ----------------------------------------------------------------------------
     def cycle_time(self, r, start, cap_hours):
@@ -343,7 +326,7 @@ class Tuner:
                 break
             best = None
             center = math.log10(self.k.scale[r])
-            lo_s, hi_s = max(0.0, center - 4), center + 4
+            lo_s, hi_s = max(2.0, center - 5), center + 5
             for _ in range(13):
                 mid = (lo_s + hi_s) / 2
                 self.k.scale[r] = 10 ** mid
@@ -365,7 +348,8 @@ class Tuner:
 
     # --- 3. walls -----------------------------------------------------------------------------------------------------
     def measure(self):
-        """The reference player; then from each rebirth point, the same player who doesn't rebirth."""
+        """The reference player; then from each rebirth point, the same player who doesn't rebirth. Their profiles
+        become the anchors of the next difficulty fit."""
         n = len(self.t["RebirthHours"])
         s = self.sim(Policy(max_hours=max(self.t["RebirthHours"]) * 3, max_rebirths=n))
         s.run()
@@ -378,9 +362,20 @@ class Tuner:
             span = max(1.0, (nxt - hours(t0)) * self.t["WallHoursFactor"])
             b = self.sim(Policy(rebirth=False, max_hours=999, max_rebirths=99))
             b.run(p=copy.deepcopy(prof), t0=t0, until_hours=hours(t0) + span)
-            walls.append({"cycle": r, "from_h": hours(t0), "hours": span, "P": b.p.frontier, "P_at_rebirth": prof.frontier})
+            self.anchor_prof[r] = copy.deepcopy(b.p)
+            walls.append({"cycle": r, "from_h": hours(t0), "hours": span, "P": b.p.frontier, "P_at_rebirth": prof.frontier,
+                          "die": self.gd.dice[b.p.die]["Id"], "luck": b.luck(b.p)})
+        last = len(self.t["Walls"])
+        if len(s.snapshots) > last:
+            self.anchor_prof[last] = copy.deepcopy(s.snapshots[last][1])
+            end = {"cycle": last, "cleared": True, "P": s.snapshots[last][1].frontier}
+        else:
+            if s.p.rebirths == last:
+                self.anchor_prof[last] = copy.deepcopy(s.p)
+            end = {"cycle": last, "cleared": False, "P": s.p.frontier, "rebirths": s.p.rebirths,
+                   "die": self.gd.dice[s.p.die]["Id"], "luck": s.luck(s.p)}
         first_loss = next((x["run_P"] for x in s.samples if x["run_P"] < 100), None)
-        return s, times, walls, first_loss
+        return s, times, walls, first_loss, end
 
     def correct(self, walls, first_loss):
         """How much stronger the simulated player was than the anchor assumed, from where they really got stuck:
@@ -410,12 +405,25 @@ class Tuner:
             self.correction[0] *= f ** 0.8
         self._traces.clear()
 
+    def damp(self, before, keep=0.4):
+        """Move each world's numbers only part of the way to the new fit (in log space), so rounds don't swing."""
+        if not before:
+            return
+        for k in range(1, 9):
+            for key, old in before[k].items():
+                new = self.k.world[k][key]
+                if old > 0 and new > 0:
+                    self.k.world[k][key] = 10 ** (keep * math.log10(old) + (1 - keep) * math.log10(new))
+
     def run(self, rounds=4):
         t0 = time.time()
         history = []
+        before = None
         for rnd in range(rounds):
             log(f"round {rnd + 1}: difficulty curve")
             self.fit_curve()
+            self.damp(before)
+            before = self.k.scales()
             self.probe = self.sim()
             for k in range(1, 9):
                 v = self.k.world[k]
@@ -424,23 +432,45 @@ class Tuner:
             log(f"round {rnd + 1}: dice prices")
             self.tune_prices()
             log(f"round {rnd + 1}: walls")
-            s, times, walls, first_loss = self.measure()
+            s, times, walls, first_loss, end = self.measure()
+            log(f"  rebirths at hours: {', '.join(f'{x:.2f}' for x in times)}")
             log(f"  first game over of a fresh profile: P={first_loss} (target {self.t['FirstLossTarget']})")
             for w in walls:
                 log(f"  cycle {w['cycle']}: P={w['P_at_rebirth']} at the rebirth; without it, {w['hours']:.1f} h later: "
-                    f"P={w['P']} (target {self.t['Walls'][w['cycle']]})")
+                    f"P={w['P']} with {w['die']}, Luck {w['luck']:.3g} (target {self.t['Walls'][w['cycle']]})")
+            log(f"  last cycle: {end}")
             history.append({"round": rnd + 1, "rebirth_hours": times, "walls": walls, "first_loss": first_loss,
-                            "correction": list(self.correction), "knobs": self.k.dump()})
+                            "last_cycle": end, "correction": list(self.correction), "knobs": self.k.dump()})
+            self.save(history, t0)
             off = max([abs(w["P"] - self.t["Walls"][w["cycle"]]) for w in walls] + [0])
-            if off <= 6 and rnd > 0:
+            if off <= 6 and rnd > 0 and len(times) >= len(self.t["RebirthHours"]):
                 break
             self.correct(walls, first_loss)
-        out = {"targets": self.t, "knobs": self.k.dump(), "history": history, "seconds": time.time() - t0}
+        out = self.save(history, t0)
+        log(f"wrote {TUNED_JSON} in {time.time() - t0:.0f} s")
+        return out
+
+    def save(self, history, t0):
+        """Writes the knobs of the last round (and every round's results) to out/tuned.json."""
+        best = min(history, key=lambda h: self.miss(h)) if history else None
+        out = {"targets": self.t, "knobs": best["knobs"] if best else self.k.dump(), "best_round": best and best["round"],
+               "history": history, "seconds": time.time() - t0}
         os.makedirs(os.path.dirname(TUNED_JSON), exist_ok=True)
         with open(TUNED_JSON, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=1)
-        log(f"wrote {TUNED_JSON} in {time.time() - t0:.0f} s")
         return out
+
+    def miss(self, h):
+        """How far a round's results are from the targets (rebirth hours in log units + walls in waves / 25)."""
+        m = 0.0
+        for i, target in enumerate(self.t["RebirthHours"]):
+            got = h["rebirth_hours"][i] if i < len(h["rebirth_hours"]) else target * 4
+            m += abs(math.log(got / target))
+        for w in h["walls"]:
+            m += abs(w["P"] - self.t["Walls"][w["cycle"]]) / 25
+        if h["first_loss"]:
+            m += abs(h["first_loss"] - self.t["FirstLossTarget"]) / 25
+        return m
 
 
 if __name__ == "__main__":
