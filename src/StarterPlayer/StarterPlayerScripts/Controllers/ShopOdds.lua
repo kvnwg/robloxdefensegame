@@ -54,16 +54,19 @@ local function textRow(text, opts)
 	opts = opts or {}
 	local l = stroked(UIKit.label(list, {
 		Name = "Note", Text = text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, 0, 0, opts.Height or 34), Max = opts.Max or 14, Body = opts.Body ~= false,
+		Size = UDim2.new(1, 0, 0, 0), Max = opts.Max or 14, Body = opts.Body ~= false,
 		TextColor3 = opts.Color or Color3.fromRGB(220, 220, 230), LayoutOrder = nextOrder(), ZIndex = 54,
 	}), 1.4)
 	l.TextScaled = false
 	l.TextSize = opts.Max or 14
+	l.AutomaticSize = Enum.AutomaticSize.Y -- as tall as its text, on any screen
+	UIKit.new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, l)
 	return l
 end
 
 -- one line: a name (tier colours for a tier) and one or two percentages
-local function oddsRow(name, tierId, a, b, headerRow)
+local UP, DOWN, SAME = Color3.fromRGB(120, 230, 120), Color3.fromRGB(255, 130, 120), Color3.fromRGB(170, 170, 186)
+local function oddsRow(name, tierId, a, b, headerRow, bColor)
 	local row = UIKit.new("Frame", {
 		Name = "Row", Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = Color3.fromRGB(44, 44, 54),
 		BackgroundTransparency = headerRow and 1 or (layoutOrder % 2 == 0 and 0.2 or 0.55), LayoutOrder = nextOrder(), ZIndex = 53,
@@ -82,7 +85,7 @@ local function oddsRow(name, tierId, a, b, headerRow)
 		local c = stroked(UIKit.label(row, {
 			Name = "P" .. i, Text = text, TextXAlignment = Enum.TextXAlignment.Right,
 			Position = UDim2.new(nameW + w * (i - 1), 0, 0, 0), Size = UDim2.new(w, -8, 1, 0), Max = 15, ZIndex = 54,
-			TextColor3 = headerRow and Color3.fromRGB(170, 170, 186) or (i == 2 and Color3.fromRGB(120, 230, 120) or Color3.new(1, 1, 1)),
+			TextColor3 = headerRow and SAME or (i == 2 and (bColor or UP) or Color3.new(1, 1, 1)),
 		}), 1.6)
 		return c
 	end
@@ -102,17 +105,23 @@ end
 local function normalTable(pool, luckA, luckB, headA, headB)
 	local A = RollOdds.NormalRoll(pool, luckA)
 	local B = luckB and RollOdds.NormalRoll(pool, luckB) or nil
-	textRow("A Luck badge gives no item: it multiplies the Luck of your next roll, and badges in a row multiply together.", { Height = 34, Max = 13 })
+	textRow("A Luck badge gives no item: it multiplies your next roll's Luck (badges in a row multiply).", { Max = 13 })
 	oddsRow("Result", nil, headA, headB, true)
 	for i, o in ipairs(A) do
 		-- a Luck badge multiplies the Luck of your next roll (D2); the rest are item tiers
 		local label = o.Kind == "Badge" and ("Luck badge x" .. NumberFormat.Commas(o.Multiplier)) or o.Id
-		oddsRow(label, o.Kind ~= "Badge" and o.Id or nil, RollOdds.Percent(o.P), B and RollOdds.Percent(B[i].P) or nil)
+		-- "With it": green where the chance goes up, red where it goes down, grey where it stays
+		local bColor = nil
+		if B then
+			local pb = B[i].P
+			bColor = pb > o.P * (1 + 1e-6) and UP or (pb < o.P * (1 - 1e-6) and DOWN or SAME)
+		end
+		oddsRow(label, o.Kind ~= "Badge" and o.Id or nil, RollOdds.Percent(o.P), B and RollOdds.Percent(B[i].P) or nil, false, bColor)
 	end
 end
 
 local function mutationTable()
-	textRow("Every item also gets a mutation, or none:", { Height = 22, Max = 13 })
+	textRow("Every item also gets a mutation, or none:", { Max = 13 })
 	for _, m in ipairs(RollOdds.MutationProbs()) do
 		oddsRow(m.Name, nil, RollOdds.Percent(m.P))
 	end
@@ -132,7 +141,7 @@ local function fill(key, entry)
 		local mult = J and J.Mult or 1000
 		local jl = luck * mult
 		textRow(("One spin = one roll that always gives an item (never a Luck badge), with your Luck x%s: Luck %s becomes x%s. The chance of each tier, in %s:")
-			:format(NumberFormat.Commas(mult), luckText, NumberFormat.Short(jl), worldName), { Height = 52 })
+			:format(NumberFormat.Commas(mult), luckText, NumberFormat.Short(jl), worldName))
 		oddsRow("Tier", nil, "Chance", nil, true)
 		for _, t in ipairs(RollOdds.TierProbs(pool, jl)) do
 			oddsRow(t.Id, t.Id, RollOdds.Percent(t.P))
@@ -141,22 +150,19 @@ local function fill(key, entry)
 	elseif kind == "Luck" or kind == "Double" then
 		local owned = player:GetAttribute("Pass_" .. key) == true
 		local f = entry.OddsLuck or 1
-		if kind == "Double" then
-			textRow("Double Roll: every roll that lands an item gives you two items, each rolled with these odds. VIP adds x1.5 Luck (solo runs).", { Height = 40 })
-		else
-			textRow(("This boost multiplies your Luck by %s%s (solo runs). Luck makes rarer items likelier on every roll."):format(
-				tostring(f), entry.Grant and entry.Grant.Kind == "Potion" and " for 15 minutes" or ""), { Height = 40 })
-		end
+		local what = kind == "Double"
+			and "Every roll that lands an item gives two items, each with these odds; VIP adds x1.5 Luck (solo runs)."
+			or ("Multiplies your Luck by %s%s (solo runs)."):format(tostring(f), entry.Grant and entry.Grant.Kind == "Potion" and " for 15 minutes" or "")
 		if owned then
-			textRow(("You own this: it's already in your Luck (%s). Your odds on one roll in %s:"):format(luckText, worldName), { Height = 36 })
+			textRow(("%s You own it: it's in your Luck (%s). One roll in %s:"):format(what, luckText, worldName))
 			normalTable(pool, luck, nil, "Now")
 		else
-			textRow(("Your odds on one roll in %s, now (Luck %s) and with this (Luck x%s):"):format(worldName, luckText, NumberFormat.Short(luck * f)), { Height = 36 })
+			textRow(("%s One roll in %s, now (Luck %s) and with it (Luck x%s):"):format(what, worldName, luckText, NumberFormat.Short(luck * f)))
 			normalTable(pool, luck, luck * f, "Now", "With it")
 		end
 		mutationTable()
 	elseif kind == "Trait" then
-		textRow("A Trait Reroll gives the item a new random trait from its list (it can land the same one again):", { Height = 36 })
+		textRow("A Trait Reroll gives the item a new random trait from its list (it can land the same one again):")
 		for _, cat in ipairs({ "Turret", "Structure" }) do
 			oddsRow(cat .. "s", nil, "Chance", nil, true)
 			for _, t in ipairs(RollOdds.TraitProbs(cat)) do
@@ -164,7 +170,7 @@ local function fill(key, entry)
 			end
 		end
 	end
-	textRow(DISCLAIMER, { Height = 30, Max = 12, Color = Color3.fromRGB(160, 160, 176) })
+	textRow(DISCLAIMER, { Max = 12, Color = Color3.fromRGB(160, 160, 176) })
 end
 
 local function build(gui)
@@ -173,7 +179,7 @@ local function build(gui)
 		BackgroundTransparency = 0.45, Visible = false, ZIndex = 50,
 	}, gui)
 	window = UIKit.new("Frame", {
-		Name = "OddsWindow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.new(0.86, 0, 0.84, 0),
+		Name = "OddsWindow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.86, 0, 0.94, 0),
 		BackgroundColor3 = UIKit.T.Color.Panel or Color3.fromRGB(34, 34, 42), ZIndex = 51, Active = true,
 	}, overlay)
 	UIKit.new("UISizeConstraint", { MaxSize = Vector2.new(520, 470) }, window)

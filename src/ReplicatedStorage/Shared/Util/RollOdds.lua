@@ -108,10 +108,19 @@ function RollOdds.Percent(p: number): string
 	local pct = p * 100
 	if pct >= 100 - 1e-9 then return "100%" end
 	if pct <= 0 then return "0%" end
-	if pct >= 1 then return string.format("%.2f%%", pct) end
-	if pct < 1e-6 then return string.format("%.3e%%", pct) end -- tiny odds: 8.610e-12% rather than a row of zeros
-	local digits = math.clamp(-math.floor(math.log10(pct)) + 3, 2, 16)
-	return string.format("%." .. digits .. "f%%", pct)
+	local text
+	if pct >= 1 then
+		text = string.format("%.2f", pct)
+	elseif pct < 1e-6 then -- tiny odds: 8.61e-12% rather than a row of zeros
+		local m, e = string.match(string.format("%.3e", pct), "^([%d%.]+)e([-+]%d+)$")
+		m = string.gsub(string.gsub(m, "0+$", ""), "%.$", "")
+		return m .. "e" .. tostring(tonumber(e)) .. "%"
+	else
+		local digits = math.clamp(-math.floor(math.log10(pct)) + 3, 2, 16)
+		text = string.format("%." .. digits .. "f", pct)
+	end
+	text = string.gsub(string.gsub(text, "0+$", ""), "%.$", "") -- 0.10000 -> 0.1
+	return text .. "%"
 end
 
 return RollOdds
