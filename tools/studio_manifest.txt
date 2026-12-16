@@ -28,7 +28,7 @@ ReplicatedStorage/Shared/Data/Traits.lua 3192 1802473996
 ReplicatedStorage/Shared/Data/TurretDesigns.lua 4372 3269756393
 ReplicatedStorage/Shared/Data/TurretRoles.lua 7082 2015672352
 ReplicatedStorage/Shared/Data/Turrets.lua 26911 2170966586
-ReplicatedStorage/Shared/Data/UI.lua 40435 3811129303
+ReplicatedStorage/Shared/Data/UI.lua 41349 3010618532
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 12694 31918366
 ReplicatedStorage/Shared/Data/Worlds.lua 34617 3483967319
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 7662 352041136
@@ -251,7 +251,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/TileIconMotion.lua 11275 27938519
 StarterPlayer/StarterPlayerScripts/Controllers/TurretAimController.lua 15647 326593414
 StarterPlayer/StarterPlayerScripts/Controllers/TurretHotbarController.lua 19570 1548772077
 StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 13992 2106937968
-StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 61417 674297452
+StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 69135 2011873170
 StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 32541 2863662168
 StarterPlayer/StarterPlayerScripts/Controllers/WaveCameraController.lua 11572 5149985
 StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 11887 2610745187
