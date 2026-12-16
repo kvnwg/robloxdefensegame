@@ -5,6 +5,8 @@
 -- Hit (Data.TurretRoles header): "Single" spills a kill's leftover damage on to nearby enemies (item.Spill of them),
 -- "Pierce" cuts a line through the target to the end of the range (+ a blast at the target with Splash), "Aura" hits
 -- everything in range. Targeting "Pack" aims at the biggest crowd.
+-- A turret a player mans (ManningService, Data.Manning) fires only while they hold the trigger, at what they aim at,
+-- faster and harder; its shot may then have no monster (a blast on the ground, a line in the aimed direction, a miss).
 
 local RS = game:GetService("ReplicatedStorage")
 local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
@@ -25,6 +27,14 @@ local TICK = 1 / 30 -- turret checks; shots are scheduled on an exact clock (see
 
 local TurretService = {}
 local turrets = {} -- [obj] = { NextFire, Pos, Lantern = boost from the best lantern lighting it }
+
+-- Manned turrets (ManningService, TurretService:SetManned): [obj] = { Firing, FireRateMult, DamageMult,
+-- Pick(obj, pos, range, list) -> target?, aimAt?, OnShot(obj, tally) }. A manned turret fires only while Firing, at
+-- what its gunner aims at, FireRateMult as often and DamageMult as hard. turrets[obj].Range: its range at its last
+-- check (TurretService:RangeOf).
+local manned = {}
+local tally = nil -- the hits and kills of the manned shot being dealt (the gunner's hitmarker)
+local shotWatch = nil -- DEBUG: fn(obj, damagePerShot, isManned, now) after every shot (ManningService log)
 
 local function inRange(pos, range)
 	local list = {}
@@ -148,6 +158,18 @@ local function hit(obj, s, amount, source)
 	end
 end
 
+-- While a manned shot is dealt (tally set), its hits and kills are counted for the gunner's hitmarker (ManningService).
+local hitOnly = hit
+hit = function(obj, s, amount, source)
+	if not tally then return hitOnly(obj, s, amount, source) end
+	local live = amount > 0 and EnemyService:GetEnemies()[s.Model] == s
+	hitOnly(obj, s, amount, source)
+	if live then
+		tally.Hits += 1
+		if s.Health <= 0 then tally.Kills += 1 end
+	end
+end
+
 local function alive(s) return EnemyService:GetEnemies()[s.Model] == s end
 
 -- overkill: an enemy a shot killed passes the leftover damage to the nearest live enemy near it (not in skip), which
@@ -179,19 +201,22 @@ local function spillOn(obj, from, budget, hops, list, skip, bossMult, source)
 	return out
 end
 
-local function fire(obj, t, target, list, range)
+-- aim (manned turrets): where the gunner aims; target may then be nil (a shot at the ground or into the air). man: the
+-- manned state (DamageMult). Returns the damage per shot (for the DEBUG shot log).
+local function fire(obj, t, target, list, range, aim, man)
 	local item, stats = obj.Item, obj.Stats
 	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Turret", From = t.Pos }
-	local hits = { target.Position }
+	local hits = { aim or target.Position }
 	local mode, width = nil, nil
 	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage") * (1 + require(script.Parent.RunUpgradeService):Value("TurretDamage"))
 		* (1 + LuckService:UpgradeValue(obj.Owner, "TurretDamage"))
 		* (1 + (obj.Owner and require(script.Parent.LuckService):RebirthStat(obj.Owner, "Damage") or 0)) -- Rebirth Stats (solo)
 	local bossMult = AugmentService:Mult(obj.Owner, "BossDamage")
+	if man then dmg *= man.DamageMult end -- manned: Data.Manning.DamageMult as hard
 	local primary = item.PrimaryMult or 1 -- the aimed-at enemy takes the full single-target hit
 	local function shotOn(s) return dmg * (s.Data.IsBoss and bossMult or 1) * (s == target and primary or 1) end
 	local splash = stats.Splash or 0
-	local aimAt = target.Position
+	local aimAt = aim or target.Position
 	local from = aimTurret(obj, aimAt) or t.Pos
 
 	local spillHits = nil -- ricochets of a splash or chain shot's overkill (own FX event)
@@ -207,7 +232,7 @@ local function fire(obj, t, target, list, range)
 				hit(obj, s, shotOn(s), source)
 			end
 		end
-		if #hits == 0 then hits = { target.Position } end
+		if #hits == 0 then hits = { aimAt } end
 		splash = range
 	elseif hitMode == "Pierce" then
 		-- a line from the turret through the target to the end of the range; everything near it takes the full shot
@@ -241,7 +266,7 @@ local function fire(obj, t, target, list, range)
 			if alive(s) then hit(obj, s, shotOn(s), source) end
 		end
 	elseif splash > 0 then
-		local hp0, hitSet = target.Health, {}
+		local hp0, hitSet = target and target.Health or 0, {}
 		for _, s in pairs(EnemyService:GetEnemies()) do
 			if (s.Position - aimAt).Magnitude <= splash then
 				hitSet[s] = true
@@ -250,10 +275,12 @@ local function fire(obj, t, target, list, range)
 			end
 		end
 		-- the blast's overkill on its main target carries on (strong turrets)
-		local left = (shotOn(target) - hp0) / (target.Data.IsBoss and bossMult or 1)
+		local left = target and (shotOn(target) - hp0) / (target.Data.IsBoss and bossMult or 1) or 0
 		if (item.Spill or 0) > 0 and left > 0 and not alive(target) then
 			spillHits = spillOn(obj, target, left, item.Spill, list, hitSet, bossMult, source)
 		end
+	elseif not target then
+		-- a manned turret's shot with no monster on the aim: only the tracer to where it was aimed
 	elseif (item.Spill or 0) > 0 then
 		-- overkill: a kill passes the leftover damage on to the nearest enemy near it, which may die and pass it on
 		mode = "Spill"
@@ -305,18 +332,24 @@ local function fire(obj, t, target, list, range)
 			spillHits = spillOn(obj, target, left, item.Spill, list, hitSet, bossMult, source)
 		end
 	end
-	if item.Slow then
+	if item.Slow and target then
 		EnemyService:Slow(target, item.Slow.Factor, item.Slow.Duration)
 	end
 	Remotes.TurretFx:FireAllClients(from, hits, item.Projectile or "Bullet", item.Color, splash, mode, width)
 	if spillHits and #spillHits > 0 then
 		Remotes.TurretFx:FireAllClients(target.Position, spillHits, item.Projectile or "Bullet", item.Color, 0, "Spill")
 	end
+	return dmg
 end
 
 local function tickTurrets(now)
+	tally = nil
 	for obj, t in pairs(turrets) do
-		if now >= t.NextFire and now >= (t.NextScan or 0) then
+		local man = manned[obj]
+		if man and not man.Firing then
+			continue -- manned: it only fires while its gunner holds the trigger
+		end
+		if now >= t.NextFire and (man ~= nil or now >= (t.NextScan or 0)) then
 			local range = (obj.Stats.Range or 30) * require(script.Parent.WeatherService):TurretRangeMult(t.Pos) * AugmentService:Mult(obj.Owner, "TurretRange")
 				* (1 + require(script.Parent.RunUpgradeService):Value("TurretRange")) -- Run Shop Long Barrels
 			range *= 1 + (t.Lantern or 0) -- in a lantern's light (GameConfig.Lantern)
@@ -328,17 +361,32 @@ local function tickTurrets(now)
 				end
 				range *= 1 + math.min(syn.Params.MaxPct, n * syn.Params.RangePctPerTurret)
 			end
+			t.Range = range
 			local list = inRange(t.Pos, range)
-			local target = #list > 0 and pick(list, obj.Item.Targeting, t.Pos, obj.Item)
+			local enemy, aimAt -- manned: the monster on the gunner's aim (or none) and the point aimed at (ManningService)
+			if man then
+				enemy, aimAt = man.Pick(obj, t.Pos, range, list)
+			else
+				enemy = #list > 0 and pick(list, obj.Item.Targeting, t.Pos, obj.Item) or nil
+			end
+			local target = enemy or aimAt -- a manned turret fires at its aim even with no monster on it
 			if target then
 				local period = 1 / math.max(0.05, (obj.Stats.FireRate or 1) * AugmentService:Mult(obj.Owner, "TurretFireRate")
 					* (1 + require(script.Parent.RunUpgradeService):Value("TurretFireRate")) -- Run Shop Rapid Fire
 					* (1 + (t.Lantern or 0))) -- lantern light
 				-- exact rate: the next shot is one period after the last one was due, not after this tick, so
 				-- fast turrets aren't rounded down to the tick length; after an idle spell the clock restarts now
+				if man then period /= man.FireRateMult end -- manned: Data.Manning.FireRateMult as often
 				if now - t.NextFire > period then t.NextFire = now end
 				t.NextFire += period
-				fire(obj, t, target, list, range)
+				if man then tally = { Hits = 0, Kills = 0 } end
+				local dmg = fire(obj, t, enemy, list, range, aimAt, man)
+				if man then
+					local shot = tally
+					tally = nil
+					if man.OnShot then man.OnShot(obj, shot) end
+				end
+				if shotWatch then shotWatch(obj, dmg, man ~= nil, now) end
 			else
 				t.NextScan = now + 0.1 -- nothing in range: look again in 0.1 s, not every tick
 			end
@@ -397,6 +445,28 @@ local function syncPowered()
 	end
 end
 
+-- Manning (ManningService): state = { Firing, FireRateMult, DamageMult, Pick, OnShot } while a player mans obj, nil after.
+function TurretService:SetManned(obj, state)
+	manned[obj] = state
+end
+
+-- Turns the turret toward a point for every client (AimAt / AimTime attributes); returns its muzzle position.
+function TurretService:Aim(obj, point)
+	if obj.Model and obj.Model.Parent then return aimTurret(obj, point) end
+	return nil
+end
+
+-- The turret's range right now (weather, augments, lanterns...), from its last check.
+function TurretService:RangeOf(obj)
+	local t = turrets[obj]
+	return (t and t.Range) or (obj.Stats and obj.Stats.Range) or 30
+end
+
+-- DEBUG: fn(obj, damagePerShot, isManned, now) after every turret shot; nil stops it.
+function TurretService:WatchShots(fn)
+	shotWatch = fn
+end
+
 function TurretService:Init()
 	PlacementService:OnAdded(function(obj)
 		if obj.Category == "Turret" then
@@ -405,6 +475,7 @@ function TurretService:Init()
 	end)
 	PlacementService:OnRemoved(function(obj)
 		turrets[obj] = nil
+		manned[obj] = nil
 	end)
 	task.spawn(function()
 		while true do

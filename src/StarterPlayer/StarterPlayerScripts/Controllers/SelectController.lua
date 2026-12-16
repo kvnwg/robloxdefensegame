@@ -425,8 +425,8 @@ function SelectController:Start()
 	rayParams.FilterType = Enum.RaycastFilterType.Include
 
 	local function trySelect(ray: Ray)
-		if BuildController.IsBuilding() then
-			return
+		if BuildController.IsBuilding() or player:GetAttribute("Manning") ~= nil then
+			return -- building, or manning a turret (clicks fire it: ManningController)
 		end
 		local placed = workspace:FindFirstChild("Placed")
 		if not placed then

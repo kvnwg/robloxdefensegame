@@ -18,6 +18,8 @@ function DebugController:Start()
 		["Hurt me 25%"] = { "HurtPlayers", 0.25 },
 		["Kill me"] = { "HurtPlayers", 1 },
 		["Toggle night"] = { "ToggleNight" },
+		["Man nearest turret"] = { "ManNearest" }, -- manning: get on your nearest turret
+		["Man log"] = { "ManLog", 30 }, -- manning: shots/s and damage/shot, on its own vs manned (press again to print now)
 		["Break structure"] = { "BreakStructure" },
 		["Hit structure 30%"] = { "HitStructure", 0.3 },
 		["+1K coins"] = { "AddCoins", 1000 },
