@@ -83,8 +83,8 @@ Barracks.Log = true                 -- server Output: soldier deaths, retrains, 
 -- Clients (SoldierController).
 Barracks.Client = {
 	AnimRadius = 140,        -- soldiers farther from the camera than this aren't animated
-	BarDistance = 90,        -- health bars (only while hurt) and the training ring show within this
-	WalkStride = 3.2,        -- studs per walk cycle (x look scale)
+	BarDistance = 90,        -- a hurt soldier's health bar shows within this (training shows on the barracks' tag)
+	WalkStride = 4.2,        -- studs per walk cycle (two steps; x look scale)
 }
 
 Barracks.Items = {
