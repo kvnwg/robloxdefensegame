@@ -584,6 +584,14 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 2. Land a second and a third in the same chain: each KACHING is a step higher.
 3. The next item resets the chain; the next multiplier's KACHING is back at the normal pitch.
 
+### Every item landing is heard (2026-12-15)
+1. Press Play, PLAY SOLO, leave Auto Roll on. After the ticker's clicks, every item that lands (Common turrets and structures too) plays a reel-stop ding plus its tier sound: a pop for Common, a chime for Uncommon, a brighter chime for Rare.
+2. A Luck multiplier still plays the KACHING, and it is louder than any item landing.
+3. Settings (ODDS) > "Skip animations below" set above an item's odds: that item lands quietly.
+
+### Sword icon (2026-12-15)
+1. Press Play: the lobby PLAY button, the PLAY menu header and PLAY SOLO show a flat cartoon steel sword (gold guard, brown grip, thick outline), not the fire sword. The Run Shop's Hot Ammo row shows the same sword.
+
 ### Sell unused turrets and structures (2026-12-15)
 1. Press Play, PLAY SOLO. From the client command bar give yourself `MeteorHammer`, three `PebbleShooter`, a `RivetGun`, a `StoneKeep`, a `TimberShack` and two `WoodenFence`, about a second apart (`game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "PebbleShooter")`). Place the Meteor Hammer.
 2. Open TURRETS: the bottom-right button reads "Sell 2 unused". Your turret cap is 3: the placed Meteor Hammer, the Rivet Gun and one Pebble Shooter make your lineup, and the other two Pebble Shooters are unused.

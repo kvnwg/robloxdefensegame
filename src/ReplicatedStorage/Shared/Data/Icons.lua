@@ -53,7 +53,9 @@ local Icons = {
 	Pass = img(110023012332971), -- VIP crown
 	Crown = img(132699131148891), -- party leader
 	Trophy = img(80743552647520),
-	Play = img(70790383196325), -- fire sword (start)
+	-- cartoon steel sword (free Creator Store decal 72415864157265, "Cartoon Steel Sword Icon (512px)", original art,
+	-- free for commercial use; picked 2026-12-15 over the pack's fire sword, which looked AI-made: docs/design-review/sword-icon)
+	Play = img(113064025143055),
 	Lock = img(118256402078728), -- locked chest
 	Lobby = img(132699131148891),
 
@@ -67,7 +69,7 @@ local Icons = {
 	Mutation = img(137396896528609), -- void gem
 	Turret = img(84102231281632), -- star shield
 	Structure = img(74791436740003),
-	Damage = img(70790383196325),
+	Damage = img(113064025143055), -- the same cartoon sword as Play
 	FireRate = img(110607300446835), -- lightning
 	Range = img(140225791016280),
 	Kills = img(84930470927538),

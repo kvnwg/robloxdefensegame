@@ -39,3 +39,25 @@ Infinite (The Last Shot): every layer, loudest and deepest.
      + Explosion (0.77, speed 0.49) + BossStingerHit (0.61) + BossStinger (0.75) + RevealBurstBig (0.60)
 1.63 Glitch (0.55)
 ```
+
+## Item landings (fix 2026-12-15)
+User: "no sound when it lands on a regular turret or structure though. still ticking yes, but no sound unless its luck".
+
+**Why:** an Auto Roll item landing skipped its tier sound for Common and Uncommon, and the only sound left was the
+`ReelStop` ding at volume 0.55. Measured in the sfx mix (`AudioAnalyzer` on `SfxFader`), that ding was as loud as one
+tick (RMS 0.11), against the KACHING's 0.68.
+
+**Now:** every landing plays the `ReelStop` ding (volume 1.4) plus its tier sound at `Audio.Landing` volume (Common
+x1.8, Uncommon and Rare x2.3), Auto Roll included. Results under your "Skip animations below" setting stay quiet.
+Seconds from each result:
+
+```
+LogHut Common            ReelStop 0.80 (1.40) + Tier_Common 0.80 (0.90)    landing RMS 0.361
+BoomerangThrower Uncommon ReelStop 0.80 (1.40) + Tier_Uncommon 0.80 (1.26) landing RMS 0.347
+HarpoonCrossbow Rare     ReelStop 0.80 (1.40) + Tier_Rare 0.80 (1.38)      landing RMS 0.348
+LUCK x2                  ChainStep 0.80 + LuckLand 0.80 (1.60)             landing RMS 0.480
+ticker clicks (all)      RollTick (2.20)                                   RMS ~0.105
+```
+Every item in the 24 s log landed with both sounds. Landings are about 3x louder than a tick, and the KACHING
+stays the loudest.
+
