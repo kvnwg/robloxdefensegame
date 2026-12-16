@@ -41,6 +41,8 @@ local STAT_ICONS = {
 	Chains = "FireRate", Slow = "Frost", Regen = "Heart", Attract = "Range", Kills = "Kills",
 	Pierce = "Damage", Melt = "Damage", Spill = "Damage", SpikeDps = "Damage", SpikeTargets = "Damage",
 	SquadDps = "Damage", Soldiers = "Turret", Train = "Timer", -- a barracks (Data.Barracks)
+	TrapHit = "Damage", TrapEvery = "FireRate", TrapTargets = "Damage", TrapBlades = "Damage", -- axe arches, fences,
+	TrapChains = "FireRate", TrapAir = "Range", TrapReach = "Range", TrapRings = "Range",      -- braziers (TrapRules.Rows)
 }
 local STAT_TIPS = {
 	Damage = "Damage per hit", FireRate = "Shots per second", Range = "Targeting range (studs)",
@@ -52,6 +54,10 @@ local STAT_TIPS = {
 	SpikeDps = "Damage a second to every monster touching it", SpikeTargets = "How many monsters it hurts at once",
 	SquadDps = "Damage a second of its whole squad", Soldiers = "Soldiers it keeps fighting in front of it",
 	Train = "Seconds to train a fallen soldier again",
+	TrapHit = "Damage of one hit", TrapEvery = "How often it hits", TrapTargets = "Monsters one swing can chop",
+	TrapBlades = "Two blades, swinging in turn", TrapChains = "Each zap jumps on to this many more monsters",
+	TrapAir = "Zaps flying monsters too", TrapReach = "How far its ring of fire runs (studs)",
+	TrapRings = "A second, weaker ring follows the first",
 }
 
 local function fmt(n)
@@ -313,7 +319,7 @@ function SelectController:Start()
 		UIKit.rarityFrame(panel, item.Rarity, { Thickness = math.max(3, (require(RS.Shared.Data.UI).RarityFrame.Thickness[(UIKit.rarity(item.Rarity) or {}).Order or 1] or 3)) })
 		local r = UIKit.rarity(item.Rarity)
 		local tierName = string.upper((r and (r.Name or r.Id)) or tostring(item.Rarity))
-		local catText = item.Category == "Turret" and string.upper(item.RoleLabel or "TURRET") or string.upper(tostring(kind))
+		local catText = (item.Category == "Turret" or item.TrapUnit) and string.upper(item.RoleLabel or "TURRET") or string.upper(tostring(kind))
 		tierLabel.Text = tierName .. " " .. catText .. "  ·  " .. NumberFormat.Odds(item.Chance or 0)
 		-- the tier's own colour ramp; the name also glows / smokes from Epic up (Data.UI.RarityText)
 		RarityText.Apply(nameLabel, item.Rarity, { Full = true })
@@ -366,6 +372,11 @@ function SelectController:Start()
 				stat("SpikeDps", "💥", fmt(stats.Damage or 0) .. "/s each")
 				stat("SpikeTargets", "✹", "hits " .. tostring(item.SpikeTargets or 1) .. " at once")
 			end
+			if item.TrapUnit then
+				-- axe arch, lightning fence, flame brazier (Util.TrapRules, StructureEffectService)
+				for _, row in ipairs(require(RS.Shared.Util.TrapRules).Rows(item, stats)) do stat(row[1], "", row[2]) end
+				if item.Brazier then ringRadius, ringColor = item.Brazier.Radius, RING_COLORS.Blast end
+			end
 			if (stats.Regen or 0) > 0 then
 				stat("Regen", "✚", fmt(stats.Regen) .. "/s regen")
 			end
@@ -374,7 +385,7 @@ function SelectController:Start()
 				ringRadius, ringColor = stats.AttractRadius, RING_COLORS.Attract
 			end
 		end
-		if item.Category == "Turret" or kind == "Spikes" or kind == "Barracks" then
+		if item.Category == "Turret" or kind == "Spikes" or kind == "Barracks" or item.TrapUnit then
 			stat("Kills", "☠", "0 kills")
 		end
 		local rows = math.ceil(order / 2)

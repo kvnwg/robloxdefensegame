@@ -195,7 +195,6 @@ local function buildBlade(K, model, L, k, A, b, bz, y0)
 end
 
 local function buildAxe(item, model, K)
-	local C = K.C
 	local fp, A = item.Footprint, item.Axe
 	K.hitbox(model, fp)
 	local hb = model.PrimaryPart
@@ -445,7 +444,6 @@ local function legBetween(K, model, name, a, b, d, color, mat)
 end
 
 local function buildBrazier(item, model, K)
-	local C = K.C
 	local fp, B = item.Footprint, item.Brazier
 	K.hitbox(model, fp)
 	local hb = model.PrimaryPart

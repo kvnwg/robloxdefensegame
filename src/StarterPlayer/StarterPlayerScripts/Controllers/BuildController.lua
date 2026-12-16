@@ -6,7 +6,7 @@
 --  * Ground spots snap to GameConfig.Placement.GridSize (G / gamepad X / GRID button toggles it).
 --    Rooms snap edge to edge (glowing edges on placed rooms, the active one turns green). Turrets snap
 --    to free compatible room/platform slots within Placement.SlotSnap studs (glowing pads).
---  * Range ring under the ghost: turret Range, wall / barricade / spiked ring AttractRadius
+--  * Range ring under the ghost: turret Range, wall / barricade / spiked ring AttractRadius, a brazier's reach
 --    (ItemStats.Compute with the entry's mutation and trait).
 --  * Keys come from ReplicatedStorage.Inputs.BuildContext (R / gamepad Y rotate, Q / Backspace /
 --    gamepad B cancel, gamepad R2 place, G / gamepad X grid) and PlayContext.ToggleBuild (B / DPad up).
@@ -232,6 +232,9 @@ local function ringFor(item, entry)
 	end
 	if (st.BlastRadius or 0) > 0 then
 		return { Radius = st.BlastRadius, Color = RING_COLOR.Blast }
+	end
+	if item.Brazier then -- how far a flame brazier's ring of fire runs (Util.TrapRules)
+		return { Radius = item.Brazier.Radius, Color = RING_COLOR.Blast }
 	end
 	return nil
 end

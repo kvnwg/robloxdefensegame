@@ -640,6 +640,12 @@ function IndexPanel.Build(gui)
 				table.insert(lines, "Hurts every monster touching it:")
 				table.insert(lines, NumberFormat.Short(st.Damage or 0) .. " damage/s (up to " .. tostring(item.SpikeTargets or 1) .. " at once)")
 				if (st.AttractRadius or 0) > 0 then table.insert(lines, "Attract  " .. NumberFormat.Short(st.AttractRadius)) end
+			elseif item.TrapUnit then
+				-- axe arch, lightning fence, flame brazier (Util.TrapRules): health, then what it does in three lines
+				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
+				for _, l in ipairs(require(game:GetService("ReplicatedStorage").Shared.Util.TrapRules).Lines(item, st)) do
+					table.insert(lines, l)
+				end
 			else
 				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
 				if st.Damage then table.insert(lines, "Damage  " .. NumberFormat.Short(st.Damage)) end

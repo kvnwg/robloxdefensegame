@@ -10,6 +10,7 @@
 --   Phase(placedId), AxeAngle(A, t, phase, blade), AxeSweep(A, t0, t1, phase, blade): an axe swings on a fixed clock
 --       of server time (workspace:GetServerTimeNow()), the same on the server and on every client, so nothing is
 --       sent while it swings. Each placed arch has its own phase, from its PlacedId. Blade 2 is a quarter swing behind.
+--       AxePass counts the passes (one way across), AxeTimeTo says when the tip next passes a point.
 --   RingRadius(B, a): how far a brazier's ring of fire has run at a (0..1 of its RingSeconds), server and clients.
 --   Lines(item, stats) / Rows(item, stats): what the Index tooltip and the select card say about one.
 -- Only numbers and Vector3.new here: the balance tools load this module outside Studio.
@@ -153,6 +154,24 @@ function TrapRules.AxeSweep(A, t0, t1, phase, blade)
 	if math.floor(u1 - 0.25) > math.floor(u0 - 0.25) then hi = 1 end -- the +X end (sin = 1 at a quarter swing)
 	if math.floor(u1 - 0.75) > math.floor(u0 - 0.75) then lo = -1 end -- the -X end
 	return A.Arm * math.sin(A.Theta * lo), A.Arm * math.sin(A.Theta * hi)
+end
+
+-- which pass blade b is on at t: one pass is one way across, the count goes up at each end of the swing
+function TrapRules.AxePass(A, t, phase, blade)
+	return math.floor((swingAt(A, t, phase, blade) + 0.25) * 2)
+end
+
+-- seconds from t until the arm's tip next passes x along the arch (clients time an axe's sparks with it)
+function TrapRules.AxeTimeTo(A, t, phase, blade, x)
+	local k = math.asin(math.clamp(x / A.Arm, -1, 1)) / A.Theta
+	k = math.asin(math.clamp(k, -1, 1))
+	local u0 = swingAt(A, t, phase, blade) % 1
+	local best = 1
+	for _, a in ipairs({ k, math.pi - k }) do
+		local du = (a / TAU - u0) % 1
+		if du < best then best = du end
+	end
+	return best * 2 * A.Swing
 end
 
 -- the height above the ground of the arm's tip when the tip is at x along the arch (the bottom of its arc)
