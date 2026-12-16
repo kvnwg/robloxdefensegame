@@ -189,8 +189,10 @@ return {
 		-- are within Radius studs (flat) of the map centre or of a player (piling up at the base), groups come
 		-- IntervalMult as far apart (MaxAlive still caps them; the ones still walking in don't count, so a defence
 		-- that kills everything it reaches gets the whole wave sooner, and a struggling one keeps the normal pace).
-		-- Meanwhile monsters farther than FarDistance from every player walk FarSpeedMult as fast (bosses don't)
-		Rush = { Below = 30, Radius = 60, IntervalMult = 0.2, FarSpeedMult = 2, FarDistance = 100 } },
+		-- Meanwhile monsters farther than FarDistance from every player walk FarSpeedMult as fast (bosses don't).
+		-- Linger: only monsters that stayed within Radius this many seconds count as piling up (walking in to a short-range
+		-- turret and dying there doesn't; EnemyService:CountWithin)
+		Rush = { Below = 30, Radius = 60, Linger = 4, IntervalMult = 0.2, FarSpeedMult = 2, FarDistance = 100 } },
 
 	Placement = {
 		-- How many turrets / structures a player may have placed at once (user decision 2026-12-13):
