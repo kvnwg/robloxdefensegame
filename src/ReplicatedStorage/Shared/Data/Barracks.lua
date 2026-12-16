@@ -65,8 +65,8 @@ Barracks.Fight = {
 	Radius = 1.1,            -- a soldier's radius for monsters (studs, x its look scale)
 }
 
--- Rally point and formation: RallyOut studs in front of the door, soldiers side by side RankGap apart; a second rank
--- forms behind once a rank holds RankMax.
+-- Rally point and formation: Out studs in front of the barracks' front edge, soldiers side by side RankGap apart; a
+-- second rank forms RowGap further out once a rank holds RankMax (squads hold at most 5, so only in Soldier stress).
 Barracks.Rally = { Out = 6, RankGap = 3.3, RankMax = 5, RowGap = 3 }
 
 -- Training and caps (performance: every soldier is a moving model). A barracks trains one soldier at a time. A new
