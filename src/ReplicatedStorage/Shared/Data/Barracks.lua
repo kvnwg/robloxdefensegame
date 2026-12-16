@@ -101,10 +101,10 @@ Barracks.Items = {
 		Kind = "Barracks", Stats = { Health = 1390 }, Shelter = false, Snap = false,
 	},
 	{
-		Id = "FootmanHall", Name = "Footman Hall", Category = "Structure", Chance = 2500, World = nil,
+		Id = "FootmanHall", Name = "Footman Hall", Category = "Structure", Chance = 2200, World = nil,
 		Description = "A stone hall of three footmen with swords and round shields.",
 		Color = Color3.fromRGB(170, 166, 160), Style = "Stone",
-		Kind = "Barracks", Stats = { Health = 7440 }, Shelter = false, Snap = false,
+		Kind = "Barracks", Stats = { Health = 7020 }, Shelter = false, Snap = false,
 	},
 	{
 		Id = "ShieldbearerGarrison", Name = "Shieldbearer Garrison", Category = "Structure", Chance = 1e5, World = nil,
@@ -137,10 +137,10 @@ Barracks.Items = {
 		Kind = "Barracks", Stats = { Health = 9500000 }, Shelter = false, Snap = false,
 	},
 	{
-		Id = "FrostwatchBarracks", Name = "Frostwatch Barracks", Category = "Structure", Chance = 1.5e11, World = 3,
+		Id = "FrostwatchBarracks", Name = "Frostwatch Barracks", Category = "Structure", Chance = 1.2e11, World = 3,
 		Description = "An ice-walled hall of the frost guard. Only found in the Snow.",
 		Color = Color3.fromRGB(176, 220, 245), Style = "Ice",
-		Kind = "Barracks", Stats = { Health = 23500000 }, Shelter = false, Snap = false,
+		Kind = "Barracks", Stats = { Health = 21300000 }, Shelter = false, Snap = false,
 	},
 	{
 		Id = "EmberguardGarrison", Name = "Emberguard Garrison", Category = "Structure", Chance = 1e13, World = 5,
