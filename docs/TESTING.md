@@ -18,7 +18,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 1. Press Play, start a run, fly the camera around: hills, peaks, valleys and edge mountains; the area around the map centre is flat with a stone plaza; dirt paths lead to 4 gates at the edges.
 2. Enemies walk on the ground (not floating or buried) along the paths toward the centre and then chase you.
 3. Hold Shift (or the RUN button on a phone in Test > Device) to sprint.
-4. Solo runs have no BASE SHOP stall near the plaza. To see it: Test > Clients and Servers, 2 players, start a run; the wooden stall appears ~46 studs from the map centre, facing it.
+4. Solo runs have no ROLL STATION stall near the plaza. To see it: Test > Clients and Servers, 2 players, start a run; the wooden stall appears ~46 studs from the map centre, facing it.
 
 ### Phase 3: Rolling
 1. Start a solo run. The roll bar shows at the bottom: Coins, Luck, ROLL (cost), bag and Odds.
@@ -27,7 +27,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 4. DEBUG > **+1K coins**, then **Luck x1M** and roll: a "1 in 1K+" pull (for your Luck) plays the full-screen cutscene; from "1 in 1M+" everyone in the server also gets a message. Press Luck x1M again to turn it off.
 5. Bag: select items and **Sell selected**, or **Sell all Common**: Coins go up, items disappear.
 6. Odds: lists every item's "1 in N" at your current Luck; the Skip setting at the top hides small reveals below the chosen odds.
-7. Auto Roll is free and on by default: in a run, Coins are spent and items arrive by themselves, one roll per reveal, whenever you can afford one. The AUTO button at the left of the roll bar (green ON / grey OFF) pauses and resumes it (remembered between sessions); manual ROLL still works while paused. No "Auto Roll" result ever appears and the SHOP has no Auto Roll items. In co-op it only rolls near the BASE SHOP ("Auto Roll paused: go to the BASE SHOP" otherwise).
+7. Auto Roll is free and on by default: in a run, Coins are spent and items arrive by themselves, one roll per reveal, whenever you can afford one. The AUTO button at the left of the roll bar (green ON / grey OFF) pauses and resumes it (remembered between sessions); manual ROLL still works while paused. No "Auto Roll" result ever appears and the SHOP has no Auto Roll items. In co-op it only rolls near the ROLL STATION ("Auto Roll paused: go to the ROLL STATION" otherwise).
 
 ### Phase 4: Turrets and structures
 1. Start a solo run, roll until you have a turret and a structure (DEBUG > +1K coins helps). Open the bag: turret/structure cards have a **PLACE** button.
@@ -51,7 +51,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 2. Start a solo run, DEBUG > **+5 waves** until wave 25 starts, then **Kill all**: "Checkpoint saved at wave 25" appears.
 3. Open **DICE**: buy Stone (100 Coins) → it equips and the line under the Coins reads "Luck x2". Open **UPGRADES**: buy Luck I → Luck goes up 20%.
 4. Open **INDEX**: rolled items show with their counts, unrolled ones are "???"; the Rewards tab shows section progress.
-5. DEBUG > **Kill me** for game over. The game-over screen shows **CONTINUE FROM WAVE 25**: it restores wave 25 with your bag, placed turrets/structures and Run Shop levels; your Coins are whatever you have now (they are not rolled back).
+5. DEBUG > **Kill me** for game over. The game-over screen shows **CONTINUE FROM WAVE 25**: it restores wave 25 with your bag, placed turrets/structures; your Coins are whatever you have now (they are not rolled back).
 6. Clearing wave 100 (DEBUG > +5 waves repeatedly, then Kill all at wave 100) shows WORLD CLEARED and unlocks world 2 (worlds 2–8 are built in Phases 9–15).
 
 ### Phase 7: Augments, mutations, traits, Trait Rerolls, Lucky Spin
@@ -66,9 +66,9 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 1. Press Play: you spawn on the lobby island; a green **PLAY** button sits bottom-centre (no party pads). The roll bar is hidden.
 2. PLAY > **SOLO**: pick a world (locked worlds show a lock and "Clear world N"), **Fresh start / Continue · wave N**, **PLAY SOLO**. PLAY > **WITH OTHERS**: open parties in this server with JOIN, or pick 2/3/4 players and **CREATE PARTY**: your party view shows member slots (you with a crown), size, INVITE, LEAVE and START (needs 2+ players).
 3. Solo starts right away; a party's **START** runs a 5 s countdown ("CANCEL" stops it). In Studio the run starts on the map right away (a published game teleports the party to a reserved server).
-4. In a solo run, the gold **Run Shop** tile in the left rail (or a tap on the Coin chip) opens the RUN SHOP (buy Vitality: your max health goes up).
+4. In a run, the gold **Stats** tile in the left rail (or a tap on the Coin chip) opens RUN STATS.
 5. Game over → **LOBBY** button: you are back on the lobby island.
-6. Co-op (Test > Clients and Servers, 2 players: one creates a party from PLAY > WITH OTHERS, the other JOINs it, the leader presses START): the BASE SHOP stall appears near the plaza with a billboard. Coins are one shared pile. ROLL only works near the shop ("Roll at the BASE SHOP" hint otherwise); the BASE SHOP button opens the RUN SHOP, paid from the shared pile. Enemies have 1.75x health.
+6. Co-op (Test > Clients and Servers, 2 players: one creates a party from PLAY > WITH OTHERS, the other JOINs it, the leader presses START): the ROLL STATION stall appears near the plaza with a billboard. Each player has their own Coins. Rolls only happen near the stall ("Roll at the ROLL STATION" hint otherwise); the RUN STATS button at the ROLL STATION opens Run Stats. Enemies have 1.75x health.
 
 ### Phase 9: World 2 — Desert
 1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 2 (Desert) and PLAY SOLO. The map changes to sand dunes with cacti, mesas and sandstone gates; the sky is warm and hazy.
@@ -257,7 +257,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 1. Press Play: no party pads on the plaza; a green PLAY button bottom-centre with a shine sweep.
 2. PLAY opens the menu (SOLO / WITH OTHERS, 4x2 world picture cards). PLAY SOLO starts a Grasslands run at once and the PLAY button hides during the run.
 3. WITH OTHERS > CREATE PARTY: your party view (headshot + crown, "Waiting..." slot, 2/3/4, INVITE, LEAVE, START greyed until a second player joins); the PLAY button reads "PARTY 1/2" in teal. LEAVE: back to the tabs, the party is gone.
-4. Two clients (Test > Clients and Servers): player 2 sees the party under OPEN PARTIES and JOINs; the leader presses START, both see the countdown and the run starts with 2 players (BASE SHOP stall appears).
+4. Two clients (Test > Clients and Servers): player 2 sees the party under OPEN PARTIES and JOINs; the leader presses START, both see the countdown and the run starts with 2 players (ROLL STATION stall appears).
 5. Walk up to a world portal and press PLAY on its card: the menu opens with that world picked.
 
 ### Art direction: Grasslands
@@ -388,22 +388,14 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 2. Tap each: the card shows twice the old fire rate (Gatling 10/s, Sniper 0.6/s) and 1.5x the old damage per shot; the tag DPS is 3x what it was.
 3. The Gatling visibly sprays about 10 shots a second at a crowd; waves still spawn the full horde (20x).
 
-### One currency: Coins and the Run Shop (D12, D17)
+### One currency: Coins (D17)
 1. Press Play. Bottom-left a gold coin and "300", with "Luck x1" under the number. Buy the Stone die in the Dice Shop (100 Coins): the number drops to 200 and the line reads "Luck x2".
-2. PLAY SOLO. The bottom-left Coins hide; the roll bar's Coin chip shows the same number. A gold **Run Shop** tile sits at the top of the left rail, where Rebirth was. After a few seconds a toast says to spend Coins in the RUN SHOP and that they are kept for Dice and Upgrades too.
-3. Tap the Run Shop tile, or the Coin chip. The RUN SHOP opens with your Coins in a pill in the header, then four sections:
-   - Turrets: Hot Ammo, Rapid Fire, Long Barrels.
-   - Defense: Vitality, Field Repair.
-   - Build: Extra Turret, Extra Wall.
-   - Fortune: Fortune Boost, Coin Magnet.
-
-   Each row shows its level and bar, "+10% turret damage   next +20%" and a coin price. Prices are 4x higher in world 2, 16x in world 3 and so on.
-4. START WAVE 1 and let turrets kill: the chip counts up with each kill, then jumps with the wave-clear bonus. DEBUG > Next boss, kill it: a "Boss bounty! +N Coins" toast and a big jump.
-5. Buy Vitality: the wave card shows 120 / 120 health. Field Repair with nothing damaged says "Nothing needs repairs" and costs nothing.
-6. While you can afford something, the Run Shop tile has a red badge. At game over or back in the lobby the tile goes away, Rebirth returns and the bottom-left Coins show your new total (nothing was taken away at the end of the run).
-7. Open Dice, Upgrades, Rebirth, Shop, Spin, Daily and Quests: every price and prize is in Coins with a coin icon; no "$" or "Cash" anywhere. Rebirth reads "1x Coins > 1.5x Coins" and "Resets Coins, dice and upgrades".
-8. With a checkpoint (wave 25), CONTINUE restores the wave, bag, placed things and Run Shop levels; your Coins stay as they are now.
-9. Co-op (2 players): each player has their own Coins and both get the full kill Coins; a Run Shop level bought at the BASE SHOP is paid by the buyer and helps both.
+2. PLAY SOLO. The bottom-left Coins hide; the roll bar's Coin chip shows the same number. A gold **Stats** tile sits at the top of the left rail, where Rebirth was. After a few seconds a toast says Coins are kept for Dice and Upgrades.
+3. START WAVE 1 and let turrets kill: the chip counts up with each kill, then jumps with the wave-clear bonus. DEBUG > Next boss, kill it: a "Boss bounty! +N Coins" toast and a big jump.
+4. At game over or back in the lobby the Stats tile goes away, Rebirth returns and the bottom-left Coins show your new total (nothing was taken away at the end of the run).
+5. Open Dice, Upgrades, Rebirth, Shop, Spin, Daily and Quests: every price and prize is in Coins with a coin icon; no "$" or "Cash" anywhere. Rebirth reads "1x Coins > 1.5x Coins" and "Resets Coins, dice and upgrades".
+6. With a checkpoint (wave 25), CONTINUE restores the wave, bag and placed things; your Coins stay as they are now.
+7. Co-op (2 players): each player has their own Coins and both get the full kill Coins.
 
 ### Waves wait for you: START WAVE and AUTO WAVE (D13)
 1. Press Play, PLAY SOLO. Under the wave card a green **START WAVE 1** button breathes, with an **AUTO WAVE** check box beside it. Nothing starts by itself.
@@ -521,7 +513,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 6. Test > Device > iPhone: the plaza rings and the spawn stone read clearly behind the HUD.
 
 ### Falling stacks (2026-12-15)
-1. Press Play, PLAY SOLO. From the client command bar, give yourself two Timber Shacks and a Stone Keep, one second apart: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "TimberShack")`, again, then `"StoneKeep"`. Buy Extra Wall in the Run Shop if the structure cap stops you.
+1. Press Play, PLAY SOLO. From the client command bar, give yourself two Timber Shacks and a Stone Keep, one second apart: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "TimberShack")`, again, then `"StoneKeep"`.
 2. Place the two shacks side by side, touching. Place the Stone Keep over the seam: it sits on both roofs.
 3. Sell (or pick up) one shack: the Keep stays up on the other one.
 4. Stand next to the other shack, under the Keep's overhang, and sell it. The Keep drops to the ground with a thud, a small bounce and a camera shake (a haptic thump on a phone). You are moved just outside it, never inside its walls. Tap it: it lost 20% of its health (8 studs × 2.5%).
@@ -535,7 +527,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 
 ### New structures, lantern shapes, tag declutter (2026-12-15)
 1. Press Play, PLAY SOLO. Open ODDS: the list has 151 items, including Aurora Deck, Sunfall Beacon, Prismatic Rampart, Nova Lantern, Nebula Dais and Paradox Barrier. In a Swamp run it also has the Bogfire Lantern.
-2. Give yourself lanterns from the client command bar, one id at a time (about a second apart): `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "StoneLanternShrine")`, then `BogfireLantern`, `SunfallBeacon`, `NovaLantern`, `LighthouseBeacon`. Buy Extra Wall in the Run Shop to place more than 3.
+2. Give yourself lanterns from the client command bar, one id at a time (about a second apart): `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "StoneLanternShrine")`, then `BogfireLantern`, `SunfallBeacon`, `NovaLantern`, `LighthouseBeacon`. You can place 3 at a time: pick one up to place the next.
 3. Place them in a row. Each has its own shape:
    - Stone Lantern Shrine: a stone garden lantern with glowing windows.
    - Bogfire Lantern: a crooked post with a lime jar of fireflies.
@@ -544,7 +536,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
    - Lighthouse Beacon: a red and white striped tower with a lamp room.
 4. In daylight the grass around them keeps its colour (no yellow-green flood). DEBUG > **Toggle night**: each lantern lights a soft pool around itself.
 5. Place a Stilt Platform and mount two turrets side by side on its roof (build mode, roof pads). From the plaza only one tag shows where they overlap, and the platform's own tag is hidden. Move the camera until they separate: both turret tags fade in.
-6. Let enemies hit the platform: its tag and health bar appear above the turrets, clear of their models. Field Repair (Run Shop): it hides again and the turret tags come back.
+6. Let enemies hit the platform: its tag and health bar appear above the turrets, clear of their models.
 7. Test > Device > iPhone: place two lanterns next to each other; their "LANTERN +N% TURRETS" lines never run into each other (the rarer one stays).
 
 ### Performance pass (2026-12-15)
@@ -566,14 +558,13 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 8. With a strong turret (nothing gets near the plaza), the next groups spawn much faster, so the wave ends sooner.
 
 ### Fortresses (D19)
-1. Press Play, PLAY SOLO. Give yourself `CrystalBastion` (Legendary room) and `WorldsmithFortress` (Infinite room) from the client command bar, about a second apart, and buy Extra Wall in the Run Shop if the structure cap stops you.
+1. Press Play, PLAY SOLO. Give yourself `CrystalBastion` (Legendary room) and `WorldsmithFortress` (Infinite room) from the client command bar, about a second apart (place at most 3 structures, or pick one up first).
 2. Place them: the Crystal Bastion is 4 rooms in a 2 × 2 block. The Worldsmith Fortress is a 51-stud castle of 9 rooms: four tall corner towers with banners, four halls with doors facing out, and a taller keep in the middle.
 3. In build mode with a turret, each room's roof has a glowing pad. Mount a Pebble Shooter on a front room.
 4. Stand in front of the Crystal Bastion and press DEBUG > **Hit structure 30%**. The room nearest you crumbles: its blocks tip outward, fall and fade in a cloud of dust with a crash, and a low mound of rubble stays on its floor. A toast says "A room of your Crystal Bastion fell! 3 of 4 left". The turret on it drops onto the next room's roof.
 5. Press it three more times: one more room falls each time, and the last one topples the fortress ("was toppled!"). The turret lands on the ground.
 6. Place a fresh one and let a wave of goblins attack it: they chew through the nearest room, walk over its rubble and start on the next one.
-7. Field Repair (Run Shop) with a room down: the room stands up again.
-8. Rarer walls are long ramparts of rooms (Infinite: 5 × 2 rooms) and rarer lanterns are taller.
+7. Rarer walls are long ramparts of rooms (Infinite: 5 × 2 rooms) and rarer lanterns are taller.
 
 ### Rarer turrets build louder (2026-12-15)
 1. Press Play, PLAY SOLO, and place a Common, a Rare, an Epic, a Legendary, a Mythic and an Infinite turret one after another (`GiveItem` ids: PebbleShooter, RivetGun (Rare), PlasmaPinwheel (Epic), MeteorHammer, KrakenCannon, TheLastShot). The bag must have room to pick one back up; a full turret cap needs one sold or picked up first.
@@ -617,7 +608,7 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
    `os.clock()`; over 30 rolls the only sounds between ticks are badge sounds and cutscenes.
 
 ### Sword icon (2026-12-15)
-1. Press Play: the lobby PLAY button, the PLAY menu header and PLAY SOLO show a flat cartoon steel sword (gold guard, brown grip, thick outline), not the fire sword. The Run Shop's Hot Ammo row shows the same sword.
+1. Press Play: the lobby PLAY button, the PLAY menu header and PLAY SOLO show a flat cartoon steel sword (gold guard, brown grip, thick outline), not the fire sword.
 
 ### Sell unused turrets and structures (2026-12-15)
 1. Press Play, PLAY SOLO. From the client command bar give yourself `MeteorHammer`, three `PebbleShooter`, a `RivetGun`, a `StoneKeep`, a `TimberShack` and two `WoodenFence`, about a second apart (`game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "PebbleShooter")`). Place the Meteor Hammer.
@@ -625,7 +616,6 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 3. Tap it: those two cards get a red outline and the button turns gold, "Confirm: +2 Coins". Wait 4 s: it goes back to grey and the outlines go.
 4. Tap it twice: "Sold 2 items for 2 Coins", the two cards go, and the button reads "None unused", dimmed.
 5. Open STRUCTURES: "Sell 1 unused" (one Wooden Fence: the Stone Keep, the Timber Shack and the other fence are your best 3).
-6. Buy Extra Turret in the Run Shop: the counts drop by one, because your lineup is one bigger.
 
 ### Full bag deletes the weakest item (2026-12-15)
 1. Press Play, PLAY SOLO, pause Auto Roll (AUTO OFF). Give yourself four strong turrets from the client command bar, about a second apart: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "MeteorHammer")`.
@@ -669,7 +659,7 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 6. In the Device emulator (a phone), open any menu: the left tiles and the Coins slide off the left edge and the START WAVE row hides; close it and they come back. On desktop they stay.
 
 ### Left menu icon motion, grow from centre, label motion (2026-12-16)
-1. Play. Watch the left menu for 10 s: the Upgrade arrow bobs, Spin throws out little bursts of stars past its edge, a double shine sweeps across the Quests cup every 2-3 s, the Boosts potion fizzes inside the bottle, and Shop / Dice / Boosts / Run Shop take turns (wiggle, twirl, slosh, hop). No bubble or star stays on another tile's label.
+1. Play. Watch the left menu for 10 s: the Upgrade arrow bobs, Spin throws out little bursts of stars past its edge, a double shine sweeps across the Quests cup every 2-3 s, the Boosts potion fizzes inside the bottle, and Shop / Dice / Boosts / Stats take turns (wiggle, twirl, slosh, hop). No bubble or star stays on another tile's label.
 2. Daily Rewards: the Day 1 tile pulses around its own centre (its middle doesn't move) and draws over the other days while big.
 3. Window titles, the left menu names, stud buttons and the wave title get a gold light sweeping across their words now and then, one at a time per group.
 4. Open PLAY: the world names type in one after another; picking a world punches its name.
@@ -738,5 +728,17 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 6. DEBUG > **Buff 3** in a break: the counter shows 3, three rolls follow, then rolling waits.
 7. Jackpots: USE 1 in a break says "Jackpots roll during waves: start the next wave". During the buff a Jackpot uses 2 buff rolls; with 1 left it says "Not enough First Round Buff rolls left".
 8. CONTINUE from a checkpoint: the counter starts at 20 again before the first wave.
-9. Co-op (2 players): each player has their own counter; rolls only happen at the BASE SHOP; the pass helps only its owner.
+9. Co-op (2 players): each player has their own counter; rolls only happen at the ROLL STATION; the pass helps only its owner.
 10. Test > Device > iPhone: the counter sits under the top row and touches nothing; the pill sits above the turret hotbar.
+
+### Run Stats (2026-12-16)
+1. Press Play. The Output has no error and no "Infinite yield" on `RunStats` or `RunUpgradeRequest`. The lobby's left rail has no Run Shop tile.
+2. PLAY SOLO. A gold **Stats** tile tops the left rail (Rebirth is hidden). After a few seconds a toast: "Your Coins are kept after the run for Dice and Upgrades. Tap STATS to see this run's numbers." The Stats tile bounces.
+3. Open it with the Stats tile, then with the Coin chip on the roll bar (each tap toggles it). Before wave 1: Luck equals the roll bar's Luck chip, Coins 0, "No damage yet", tiles 0. Auto Roll runs: ROLLS counts up and BEST PULL shows the rarest item with the same "1 in N" as its Index entry at x1 Luck.
+4. Place a turret, START WAVE 1, keep the panel open. KILLS and DAMAGE climb about once a second; the strongest turret card shows its model, name in tier colours, damage and kills. Leave gold on the ground: COINS MADE shows "+N on the ground"; walk over it: the number moves into COINS MADE.
+5. Place three turrets: #2 and #3 appear under NEXT STRONGEST. Pick one up: "in bag" (or IN BAG on the big card). Sell it: "gone", its damage stays.
+6. When a Luck badge (x2 ...) waits in the roll slot, the Luck card shows "x2 CHAIN". Hover the Luck card: the tooltip lists die, upgrades, rebirths, Index, potions, augments and "your next roll is at xN Luck".
+7. Press DEBUG **Run stats** (or from the client command bar `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("RunStats")`). The Output prints `[RunStats] ...` lines: the run, then per player Luck and its parts, Coins made and gold on the ground, kills, rolls, deaths, turret damage, best pull and the top turrets. Every number matches the panel (the panel rounds: 12,345 shows as 12.3K).
+8. DEBUG Kill me. The Output stays clean; the Stats tile hides with the run. DEBUG Run stats still prints the ended run ("ended: GameOver", time frozen). PLAY AGAIN: every number starts from zero.
+9. Without the Run Shop: the cap reads Turrets 0/3 · Structures 0/3 with no rebirths; a 4th turret says "Turret limit reached (3/3). Rebirth for more, or pick one up." In Grasslands the wave card shows 100 max health at wave 1 with no Health upgrades.
+10. Co-op (Test > Clients and Servers, 2 players, a party from PLAY > WITH OTHERS): the hut's billboard says ROLL STATION; away from it the hint says "Roll at the ROLL STATION"; near it a RUN STATS button above the roll bar opens the panel. The header ends "Co-op, 2 players"; the KILLS and DAMAGE captions show the team's totals; the Luck card shows "Co-op start xN".

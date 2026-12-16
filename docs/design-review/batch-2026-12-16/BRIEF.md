@@ -64,6 +64,22 @@ even between rounds".
 - Tell the user the choices in that brief's section 7 (Double Roll ribbon now "VIP", the buff again on a checkpoint
   continue, Jackpots wait in breaks, the pass works in co-op, the counter under the Claim row on phones).
 
+## Part G: Run Shop removed, Run Stats in its place (merge of commit 03182ec)
+FIXES lines: "the run shop is ridiculously broken. that needs to be removed asap" and "replace runshjop with current
+stats, like how much ur luck is currently at, how much uve made. ur strongest turret so far in terms of amage done, how
+many mobs u killed. stuff like that".
+- Everything (deleted and new scripts, changed scripts, the new DEBUG button `Btn_Run stats`, checks 1-13 with the
+  review rounds) is in `docs/design-review/run-stats/BRIEF.md`.
+- Delete in Studio: `ReplicatedStorage.Remotes.RunUpgradeRequest`, `Shared.Data.RunUpgrades`,
+  `Services.RunUpgradeService` and `Controllers.RunShopPanel`. `Main`'s ORDER in `src/` already lists
+  `RunStatsService` where `RunUpgradeService` was: copy it.
+- If the co-op hut models in `ServerStorage.CoopShops` carry a "BASE SHOP" sign, change its text to ROLL STATION.
+- `RunManager`, `DebugController`, `RollService`, `TurretService` and others also carry Parts D-F: copy the merged
+  `src/` files, or apply each part's diff in order.
+- **Warn the user:** the Run Shop was a big part of a player's power. Without it the balance model's player never
+  clears Desert, so Desert and later worlds need a re-tune (coming from the cloud session). Grasslands is unchanged.
+
 ## Still coming in this batch
-Builders are still working on: fortress stacking, upgrades screen + Magnet, turret manning, Run Shop removal + Run Stats, lanterns out + spiked rings, the Creator Store structure scout and the
-Barracks. Their parts get added here when they are merged.
+Builders are still working on: fortress stacking, upgrades screen + Magnet, turret manning, lanterns out + spiked
+rings, the Creator Store structure scout and the Barracks; then the balance re-tune. Their parts get added here when
+they are merged.

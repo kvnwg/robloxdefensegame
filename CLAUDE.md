@@ -231,7 +231,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - Each roll in the chain costs a normal roll. The current chain multiplier is always visible in the roll UI. The reveal threshold (D1 odds / Luck) uses the chained Luck.
 
 ### D3a. Free rolls and the bloom pop (user decisions 2026-12-13, 2026-12-14)
-- **Rolls are free** (`GameConfig.RollCost.Base = 0`); there is no ROLL button (Auto Roll rolls, AUTO pauses). Coins are spent on run upgrades; the Wave Gift / Clearance Sale augments and the RollDiscount run upgrade are retired. While rolling waits for a wave, a dark pill above the roll bar says when it resumes ("Rolling resumes next wave" / "in Ns" / "at wave 1"); its gold KEEP ROLLING tag opens the SHOP at Nonstop Rolling (`RollGateController`, `Data.UI.RollGate`).
+- **Rolls are free** (`GameConfig.RollCost.Base = 0`); there is no ROLL button (Auto Roll rolls, AUTO pauses). Coins are spent on Dice and the upgrade tree; the Wave Gift / Clearance Sale augments are retired. While rolling waits for a wave, a dark pill above the roll bar says when it resumes ("Rolling resumes next wave" / "in Ns" / "at wave 1"); its gold KEEP ROLLING tag opens the SHOP at Nonstop Rolling (`RollGateController`, `Data.UI.RollGate`).
 - **Bloom pop** (replaced the reel on 2026-12-14, "use that sort of blooming pop up one"; review `docs/design-review/roll-pop/`): each result appears in place in the top-centre slot, blooms from 0.7 past full size and settles, while a soft glow in its tier colour swells behind the gem (`RollPresentation.Slot.Bloom`). The next result replaces it in place. There is no reel and no stand any more. `Reveal.BaseSeconds` is back to 1.2. Items land **silently** (user request 2026-12-16, "the ding needs to be removed. keep it for the luck rolls though"; `Audio.Landing.Sound` false): no ding, no tier sound, also for skipped results, the Double Roll twin and the bag-full poof; the ticker's clicks, the Luck badge sounds and the cutscenes stay.
 - **Luck badges as in the reference recording** (`RollPresentation.Badges`, `RevealController.Clover`): a scalloped clover in the multiplier's colour (x2 green, x3 blue, x5 violet, x10 gold, x25 teal, x100 red, x1000 rainbow) with leaves whose seams draw an X, and "X2" in a bright shade with a heavy dark stroke.
   - The first badge of a chain bursts in: a big glow with faint rays and a big "X2" that shrinks, then the badge snaps in. Later ones land 1.45x big where the item was and shrink to size.
@@ -254,7 +254,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   - **Nonstop Rolling** (game pass, R$ 1,000, the first and biggest card in the SHOP): Auto Roll keeps rolling between waves too, in solo and co-op.
 - The AUTO button in the roll bar pauses/resumes it (profile `Settings.AutoRollOn`, player attribute `AutoRollOn`).
 - Rare pulls still get their moment: after a pull of 1 in 1K+ for the player (the cutscene since D18; there is no glow step any more), the auto roller pauses `GameConfig.AutoRoll.RarePauseSeconds` and the client plays the full build-up. A full bag pauses auto rolling with a "Bag full" toast every `FullWarnSeconds`.
-- Co-op: auto rolls only happen while the player is within the base shop range (same as manual rolls); otherwise the bar shows "Auto Roll paused: go to the BASE SHOP".
+- Co-op: auto rolls only happen while the player is within the roll station's range (same as manual rolls); otherwise the bar shows "Auto Roll paused: go to the ROLL STATION".
 
 ### D4. Turrets (revised 2026-12-13)
 - **No per-type rule:** any number of the same turret, up to the player's cap.
@@ -267,14 +267,14 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
 ### D5. Co-op
 - Every player starts with a preset Luck (and other preset values) set by the world in the world data module. **All personal boosts are ignored in co-op**: dice, upgrade tree, rebirth, Index boosts and potions.
-- **Coins in co-op** (since D17): there is no shared pile any more. Every player has their own Coins (kept after the run) and earns the full kill and wave Coins. Run Shop levels are still shared by the run; the player who buys one pays for it at the base terminal. In solo, the Run Shop opens anywhere.
-- **Co-op base shop (the base terminal):** a small chunky wooden hut / market stall with a counter and a "BASE SHOP" sign, near the map centre (`Map.CoopShopSpot`, ~46 studs out, counter facing the centre). It exists **only in multiplayer runs (2+ players)**; solo runs never spawn it. Model: `ServerStorage.CoopShops.<style>` (style from the world's `Map.CoopShopStyle`, one variant per world, styled to fit it), with a `Terminal` attachment on the counter. `RunManager` spawns it at run start when the run has 2+ players. The shop's buttons (rolls from the shared pile, run upgrades) are wired up in Phase 8.
+- **Coins in co-op** (since D17): there is no shared pile any more. Every player has their own Coins (kept after the run) and earns the full kill and wave Coins.
+- **Co-op roll station (the base terminal, was the base shop):** a small chunky wooden hut / market stall with a counter and a "ROLL STATION" sign, near the map centre (`Map.CoopShopSpot`, ~46 studs out, counter facing the centre). It exists **only in multiplayer runs (2+ players)**; solo runs never spawn it. Model: `ServerStorage.CoopShops.<style>` (style from the world's `Map.CoopShopStyle`, one variant per world, styled to fit it), with a `Terminal` attachment on the counter. `RunManager` spawns it at run start when the run has 2+ players. Co-op players roll only near it (D3). A ROLL STATION billboard sits over its counter; near it a RUN STATS button above the roll bar opens Run Stats (`BaseShopController`).
 - Co-op runs have no checkpoints. If a co-op run ends early (someone leaves, server shuts down), players keep the Coins and Index entries they earned so far; the run itself is lost.
 
 ### D6. Other defaults
 - Item Index Luck rewards are an extra multiplier in Total Luck (solo only).
 - Rebirth keeps unlocked worlds and the Item Index.
-- Solo checkpoints save the run state (wave, items, placed structures, augments, Run Shop levels). This is the only exception to "per run always starts empty". Since D17 they don't save Coins (Coins live in the profile).
+- Solo checkpoints save the run state (wave, items, placed structures, augments). This is the only exception to "per run always starts empty". Since D17 they don't save Coins (Coins live in the profile).
 - **(Superseded by D17: kills pay Coins, by the same idea.)** **Cash comes from kills** (user decision 2026-12-14, "cash should be paid out depending on the monster"): every enemy killed gave every player in the run Cash = (`CashReward` or `CoinReward` × `GameConfig.Cash.PerCoin`) × `KillGrowthPerWave`^(wave−1) × `WorldMultiplier`^(world−1) × `WaveMath.RewardMult` × the player's Cash multiplier (`ProgressionService:KillCashBase/GiveCash`, fractional accumulator, profile snapshot pushed once a second). `Cash.PerWave` is 0, so checkpoint / end-of-run payouts add nothing; the world-clear card shows the run's kill Cash.
 - Roll cost in Coins lives in a data module and scales with the wave number.
 - Difficulty scaling applies to enemy health only (factor 0.75 in a data module).
@@ -289,7 +289,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - Enemies still attack a placed structure that blocks their way, and decoy walls with an `AttractRadius` still pull them in (now away from the players). Flyers ignore structures. Players within `Combat.AggroRadius` (kept until `LeashRadius`, within `ReachHeight`) are attacked.
 - **Monsters can't get into rooms** (user request 2026-12-15, "make it so that monsters cant actually enter the rooms"): every placed blocker is a solid box to monsters (`PlacementService` solidProvider, rebuilt at most every 0.2 s; a fortress gives one box per standing room). `EnemyService` pushOut moves a monster that would step inside one back out along the shortest way, holds it there for 0.5 s and makes the blocker its target, so it attacks the room from outside. A player standing in a room is safe until the room is destroyed.
   - Flyers are only blocked by rooms and fortresses (not walls), ghosts with "Phase" walk through everything, and ground turrets are solid too.
-- Player damage taken = enemy Damage × `WaveMath.PlayerHitMult` (`Combat.DamageTakenMult`; bosses `BossDamageTakenMult`; the wave-100 boss `FinalBossDamageTakenMult`, so it takes 2 hits to kill a player with no Health upgrades in every world: user request 2026-12-16, value from the balance model, targets `FinalBossHits`) × (1 − Iron Skin reduction, capped at `MaxDamageReduction`). Player max health = `Combat.PlayerMaxHealth` × `PlayerHealthGrowthPerWave`^(wave−1) × `Worlds.<w>.PlayerHealthMult` × the Health bonuses (upgrade tree "Health", Rebirth Stats "Health" (solo), run upgrade "Vitality"; their data ids stay `CoreHealth` for saves).
+- Player damage taken = enemy Damage × `WaveMath.PlayerHitMult` (`Combat.DamageTakenMult`; bosses `BossDamageTakenMult`; the wave-100 boss `FinalBossDamageTakenMult`, so it takes 2 hits to kill a player with no Health upgrades in every world: user request 2026-12-16, value from the balance model, targets `FinalBossHits`) × (1 − Iron Skin reduction, capped at `MaxDamageReduction`). Player max health = `Combat.PlayerMaxHealth` × `PlayerHealthGrowthPerWave`^(wave−1) × `Worlds.<w>.PlayerHealthMult` × the Health bonuses (upgrade tree "Health", Rebirth Stats "Health" (solo); their data ids stay `CoreHealth` for saves).
 - Respawning is done by `CombatService` (`Players.CharacterAutoLoads` off): a dead player respawns after `Combat.RespawnSeconds`.
 - **Game over** when every player in the run is dead at the same time (solo: dying ends the run). Then, in order: the Second Wind augment (once per run) revives everyone; a banked Revive (developer product) is used automatically (once per run); otherwise the "You were defeated!" revive offer shows for `Monetization.ReviveOfferSeconds` (respawns are held meanwhile), then GameOver. Revived players come back at the spawn with a ForceField for `Combat.ReviveShieldSeconds`.
 - HUD: the wave card's bar shows your own health (and "N/M alive" in co-op, RunState `PlayersAlive`/`PlayersInRun`); the red screen edge and the heartbeat alarm follow your health.
@@ -359,39 +359,8 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Attack slots:** at most `GameConfig.Horde.MaxAttackersPerPlayer` (5) enemies can hit one player within `AttackerWindow` (1.6 s); bosses always hit (`CombatService` takeSlot). Without it a horde killed an idle player in ~15 s.
 - **Ways between rooms:** rooms that touch get a way through (`PlacementService` refreshPassages, `GameConfig.Placement.Passages`): side-by-side rooms on the same floor get a doorway through both shared walls (lined up with a front door when one faces the other); a room stacked on a room gets a hatch through the roof and floor and a ladder (invisible TrussPart to climb, wooden rails and rungs). The original wall/roof/floor part is hidden (`PassT`/`PassC`) and rebuilt with gaps in the room's `Passages` folder; it comes back when the neighbour goes.
 
-### D12. Coins vs Cash (user request 2026-12-14, review `docs/design-review/coins-cash/`)
-**Superseded by D17 (one currency).** The RUN SHOP groups, where it opens and the tile badge below still hold; the Coins/Cash split does not.
-
-**Old rule: does it last after the run? Cash. Only this run? Coins.**
-- **Coins (gold) = run money.**
-  - Earned from every kill, wave clears and selling items (manual and auto-sell).
-  - Spent in the **RUN SHOP** (`Data.RunUpgrades`, `RunUpgradeService`, client `RunShopPanel`).
-  - Gone when the run ends; solo checkpoints keep the Coins and the Run Shop levels (`RunUpgradeService:Serialize/Restore`).
-- **Cash (green $) = account money.**
-  - Kills pay by monster (D6).
-  - Bosses pay a bounty: `GameConfig.Cash.BossBounty` (3) × their kill Cash, with a "Boss bounty!" toast.
-  - Clearing a world pays `Cash.ClearBonusFrac` (0.5) × the run's kill Cash.
-  - Also from daily rewards and the Lucky Spin.
-  - Spent on Dice and the upgrade tree. Only Rebirth resets it.
-- **RUN SHOP groups (levels shared by the run, co-op from the shared pile at the terminal):**
-
-  | Group | Upgrades |
-  |---|---|
-  | Turrets | Hot Ammo (+10% damage), Rapid Fire (+6% fire rate), Long Barrels (+5% range) |
-  | Defense | Vitality (+20% max health), Field Repair (instant: fixes all placed things; cost grows with the wave; refused if nothing is damaged) |
-  | Build | Extra Turret (+1 turret cap, max 2), Extra Wall (+1 structure cap, max 3) (`LuckService:PlaceLimits` adds them) |
-  | Fortune | Fortune Boost (+10% Luck), Coin Magnet (+10% Coins) |
-
-  First levels cost 200–350, so the 300 starting Coins buy one at once.
-- **Where to open it:**
-  - A gold **Run Shop** tile tops the left rail during a run. It replaces the Rebirth tile (tiles with `Show` in `ProgressMenuController`) and has a red badge while something is affordable.
-  - Tapping the Coin chip on the roll bar opens it too.
-  - In co-op, the BASE SHOP button at the terminal opens the same menu (`BaseShopController`).
-- **Teaching:**
-  - Coin chip and Cash tooltips explain both currencies.
-  - The first run of a session shows a toast: "Coins are for this run: spend them in the RUN SHOP. Cash is kept for Dice and Upgrades."
-  - Two loading tips say the same.
-- **Overlap with the upgrade tree:** the tree also has Damage and Health branches. Those are small and permanent (Cash); the Run Shop ones are big and only last the run (Coins). The tree's Start Coins is the bridge from Cash to Coins.
+### D12. Coins vs Cash and the Run Shop (user request 2026-12-14, review `docs/design-review/coins-cash/`; removed)
+**Removed 2026-12-16** (user: "the run shop is ridiculously broken. that needs to be removed asap"). The Coins/Cash split had already gone with D17 (one currency). The Run Shop, its tile, the Coin-chip shortcut, the co-op terminal button, all its upgrades (Hot Ammo, Rapid Fire, Long Barrels, Vitality, Field Repair, Extra Turret, Extra Wall, Fortune Boost, Coin Magnet, the roll discount) and their saves are gone. Old checkpoints still hold `RunUpgrades`; it is ignored. Its place in the left rail and on the Coin chip is Run Stats (D24).
 
 ### D13. Waves wait for you (user request 2026-12-14)
 - **A wave ends only when every enemy is dead.** There is no time-out. If the enemy count doesn't change for `GameConfig.Run.StuckSeconds` (90), `EnemyService:ClearStragglers()` removes the stuck non-boss enemies without rewards.
@@ -445,7 +414,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - "upgrades should be coins. not cash. theres not reliable source of cash", then "i dont even understand what coins and cash are used for that are different", and the user picked "Dice move to Coins too".
 - **Coins are the only money.** They live in the profile (`d.Coins`, `TotalCoinsEarned`) and are kept after every run. Only Rebirth resets them. A new profile starts with 300; runs no longer hand out starting Coins.
 - **One place for the balance:** `Services.Wallet` (`Get`, `Add`, `Spend`, `Set`, `Sync`, `Migrate`) mirrors it to the player attribute `Coins`. `Migrate` moves an old save's `Cash` (and `TotalCashEarned`) into Coins once, on load.
-- **Spent on:** Dice (Dice Shop and lobby pedestals), the Upgrade tree, the Run Shop, and rolls if `RollCost` is ever above 0.
+- **Spent on:** Dice (Dice Shop and lobby pedestals), the Upgrade tree, and rolls if `RollCost` is ever above 0.
 - **Earned from:**
 
   | Source | Amount |
@@ -456,8 +425,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   | World clear | `Coins.ClearBonusFrac` (0.5) × the run's kill Coins |
   | Selling items, daily rewards, quests, Lucky Spin | as before, paid in Coins |
 
-- **Coin multiplier** (`LuckService:CoinMultiplier`): upgrade branch "Coins" (save id `Money`) × rebirths (`Rebirth.CoinsPerRebirth` 0.5 each) × Rebirth Stat "Coins" (save id `Cash`) × the 2x Coins pass (id `DoubleCash`) × Coin Potion (id `Cash2x`, field `CoinMult`), plus augments and the Run Shop's Coin Magnet. **Wave Bonus** (`LuckService:WaveBonusMult`): the upgrade branch and Rebirth Stat that used to give starting Coins (save id `StartingCoins`) now raise wave-clear Coins by a percentage.
-- **Run Shop prices** × `Coins.WorldMultiplier`^(world−1) (`RunUpgrades.CostFor(id, level, wave, worldOrder)`), so Coins from later worlds don't make the Run Shop trivial.
+- **Coin multiplier** (`LuckService:CoinMultiplier`): upgrade branch "Coins" (save id `Money`) × rebirths (`Rebirth.CoinsPerRebirth` 0.5 each) × Rebirth Stat "Coins" (save id `Cash`) × the 2x Coins pass (id `DoubleCash`) × Coin Potion (id `Cash2x`, field `CoinMult`), plus augments. **Wave Bonus** (`LuckService:WaveBonusMult`): the upgrade branch and Rebirth Stat that used to give starting Coins (save id `StartingCoins`) now raise wave-clear Coins by a percentage.
 - **HUD:** the bottom-left block is a gold coin and a gold number, shown outside runs only, with your lobby Luck and rebirths under it. In a run the roll bar's Coin chip is the only Coins number. Every menu shows coin icons and "Coins" (no "$").
 - **Checkpoints** no longer save or restore Coins, so CONTINUE can't be repeated for free Coins.
 
@@ -492,10 +460,10 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
   (rooms across × deep). An Infinite room is a 51 × 51 stud fortress of 9 rooms.
 - **Look** (`ItemModels` buildFortress): every room is a `buildRoom` room in its own Folder `Cell_<n>`, doors facing out (inner rooms open into the front ones). In grids 3+ wide or deep the corner rooms are towers (`TowerHeight` 1.35 × taller) and a room boxed in on every side is the keep (`KeepHeight` 1.6 ×). Only the keep and towers (else the last room) carry flags and sparkles, and one room carries the light. Since the fortress review (2026-12-16, `docs/design-review/fortresses/`): towers and the keep get an overhanging gold parapet on corbels and hanging banners in the bright tier colour on a dark backing (Infinite: rainbow stripes), the lit room a crown of crystals from Celestial up, the whole grid one stepped skirt; fortress rooms carry no pillar crystals.
-- **Health per room:** the structure's health is split over its rooms (the keep takes `InnerWeight` 2 shares); `obj.Health` is the sum of the standing ones, so health bars, tags, Field Repair and checkpoints work as before (`CellFracs` in bag entries and checkpoints keep each room's health).
+- **Health per room:** the structure's health is split over its rooms (the keep takes `InnerWeight` 2 shares); `obj.Health` is the sum of the standing ones, so health bars, tags and checkpoints work as before (`CellFracs` in bag entries and checkpoints keep each room's health).
   - An enemy damages the standing room nearest to it; hazards with no position (eruptions, lava, sinking, falls) spread over all of them. A hit bigger than a room's health doesn't carry on into the next room.
   - Enemies attacking a fortress walk to its nearest standing room (`PlacementService` closest), so they walk through the rubble of a fallen room to the next one.
-  - Regeneration heals standing rooms only; Field Repair raises fallen rooms again.
+  - Regeneration heals standing rooms only; fallen rooms stay down for the rest of the run (Field Repair went with the Run Shop).
 - **A room falls** (`PlacementService:CollapseCell`): the model's `CellFell` attribute ("index|server time") makes clients crumble it (`FortressFxController`: copies of its blocks tip away from the room's centre, fall and sink as they fade, dust, a crash, for your own a thump and a shake; tuning `Fortress.Collapse`). After `HideDelay` (0.3 s) the server puts the room's parts away (kept on the cell for a repair) and leaves a mound of rubble on its floor slab (`Rubble_<n>`). A toast says "A room of your X fell! n of m left" (at most every 4 s). Turrets on that room drop onto the nearest standing room's roof (`DropTurret`; fallen rooms' roof slots carry `Down` and refuse turrets). The last room falling topples the structure ("was toppled! It is gone for good").
 - **Rules:** fortresses can't be stacked on and aren't stacked themselves (rooms of different heights); they get no wall slots (one roof slot per room); they shelter like rooms (`ShelterService`); `refreshPassages` leaves them alone.
 - **Lanterns** grow with rarity too: `Placement.LanternScale` (1 → 1.85), the model built at `item.BaseFootprint` and scaled (`ItemModels.Build`).
@@ -528,6 +496,12 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **The moment, on that player's screen only:** the bottle pops out of the monster, flies into you, flashes in your face (name, "2x Luck · 60s", a sound and a buzz) and shrinks into its slot in the buff tray. It waits for a rare-pull cutscene.
 - **Buff tray:** run buffs (dropped potions, manning a turret) show in the bottom-right tray through `Controllers.BuffTray` (`Set(id, spec)` / `Clear(id)`), with a countdown when they have one.
 
+### D24. Run Stats (user request 2026-12-16, review `docs/design-review/run-stats/`)
+- "replace runshjop with current stats, like how much ur luck is currently at, how much uve made. ur strongest turret so far in terms of amage done, how many mobs u killed. stuff like that".
+- The RUN STATS window shows this run's numbers, live while it is open: your Luck right now (its parts in the tooltip, and the chain of Luck badges waiting), Coins made (and gold still on the ground), your strongest turret by damage done (3D model, tier, mutation, damage, kills, and the next two), kills (co-op: and the team's), bosses, total turret damage, rolls, deaths, wave reached, time, and your best pull with its own "1 in N".
+- The server counts everything (`RunStatsService`; turret damage is the damage that landed, no overkill, and a turret keeps its numbers when moved, picked up, sold or destroyed). Numbers start from zero when a run starts.
+- Opened by the gold Stats tile at the top of the left rail during a run, the Coin chip, and the co-op ROLL STATION. DEBUG `RunStats` prints them to the Output. Tuning: `Data.RunStats`.
+
 ## Map rules (all worlds)
 
 - **Size:** every world map is **3x the original Phase 2 map in width and length** (9x area): Phase 2 was 400 x 400 studs, so maps are **1200 x 1200 studs**, centered on the origin. Sizes live in `Worlds.MapRules` and each world's `Map.Width` / `Map.Length`.
@@ -536,15 +510,15 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Placement on slopes:** anything players place (Phase 4) sits level: it is aligned upright and raised onto a foundation that fills the gap down to the terrain, never tilted with the slope.
 - **Spawns at the edges:** (since D11 enemies appear at rifts `Hunt.SpawnDistance` 240 out along these routes) `Map.SpawnDistance` (480) from the map centre at `Map.SpawnAngles`, each on a flat pad with a gate. Enemy routes use pathfinding split into ~160-stud legs (optional manual nodes in `<spawn>.Route`); the route from every spawn must be tested to reach the map centre after any map change.
 - **Plaza per world** at the map centre (`MapTools.ArenaPlaza`, stored in `WorldMaps.<Id>.Plaza`, see `docs/BUILT.md`): flat and low (tops under 0.7 studs), because placing raycasts only terrain. `workspace.Map.Plaza` must stay a Folder: enemies and the cameras use the origin as the map centre when it isn't a Model or BasePart.
-- **Co-op base shop** near the map centre, co-op runs only, styled per world (see D5).
+- **Co-op roll station** near the map centre, co-op runs only, styled per world (see D5).
 - **Performance:** `Workspace.StreamingEnabled` on (min radius 128, target 640); gates/enemies are Atomic, decor is grouped in Models by region. Aim for smooth mobile play.
 - **Pacing knobs (data):** `Waves.EnemySpeedMult`, `Waves.MaxWaveSeconds`, `Waves.BreakSeconds`, `GameConfig.Run.FirstWaveDelay`, `GameConfig.Player.WalkSpeed` / `SprintSpeed`.
 
 ### Where these land in the build phases
-- Phase 1: data modules also include `RollMultipliers` and `RunUpgrades`; world data includes co-op Luck presets.
+- Phase 1: data modules also include `RollMultipliers`; world data includes co-op Luck presets.
 - Phase 3: D1 roll algorithm, D2 multiplier chain, D3 free Auto Roll.
 - Phase 4: D4 placement rules (now caps by rebirth, see D4).
-- Phase 8: D5 shared Coins pile and base terminal.
+- Phase 8: D5 co-op roll station (the base terminal).
 
 ## Studio folder structure (status)
 
