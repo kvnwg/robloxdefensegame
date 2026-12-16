@@ -558,7 +558,9 @@ function HUDController:Start()
 		local list = {}
 		for _, it in ipairs(O.Items) do
 			local e = entryOf(it)
-			if e and not (it.Kind == "Pass" and player:GetAttribute("Pass_" .. it.Key)) then table.insert(list, it) end
+			-- paid random items (jackpots, luck boosts) aren't advertised where the rules restrict them
+			local restricted = e and e.Random and player:GetAttribute("PaidRandomRestricted") ~= false
+			if e and not restricted and not (it.Kind == "Pass" and player:GetAttribute("Pass_" .. it.Key)) then table.insert(list, it) end
 		end
 		return list
 	end
@@ -601,7 +603,7 @@ function HUDController:Start()
 		end
 	end)
 	player.AttributeChanged:Connect(function(name)
-		if string.sub(name, 1, 5) == "Pass_" then showOffer(false) end
+		if string.sub(name, 1, 5) == "Pass_" or name == "PaidRandomRestricted" then showOffer(false) end
 	end)
 	showOffer(true)
 

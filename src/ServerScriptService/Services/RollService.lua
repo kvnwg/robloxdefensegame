@@ -126,27 +126,38 @@ function RollService:Roll(player, auto: boolean)
 	local Stats = require(script.Parent.Stats)
 	Stats.Add(player, "Rolls", 1)
 
-	-- a queued Jackpot spin lands as this roll's Luck badge (the charge is used only when it lands)
-	local jackpot = s.PendingJackpot
-	if jackpot then
+	-- A queued Jackpot spin (QueueJackpot): this roll slams its Luck badge into the slot, and the next roll is an
+	-- item (never a Luck badge) at the Luck x the chain x the jackpot. The charge is used by that item roll.
+	local queued = s.PendingJackpot
+	if queued then
 		s.PendingJackpot = nil
-		local J = Monetization.Jackpots[jackpot]
+		local J = Monetization.Jackpots[queued]
 		local d = DataService:GetData(player)
-		if J and d and d.Jackpots and (d.Jackpots[jackpot] or 0) > 0 then
-			d.Jackpots[jackpot] -= 1
-			player:SetAttribute(J.Attr, d.Jackpots[jackpot])
-			s.Chain = math.min(s.Chain * J.Mult, RollMultipliers.MaxChainMultiplier)
-			player:SetAttribute("LuckChain", s.Chain)
+		if J and d and d.Jackpots and (d.Jackpots[queued] or 0) > 0 then
+			s.JackpotRoll = queued
+			player:SetAttribute("LuckChain", s.Chain * J.Mult) -- shown in the roll UI; the item roll applies it
 			Remotes.RollResult:FireClient(player, {
-				Kind = "Multiplier", Auto = auto, Multiplier = J.Mult, ChainAfter = s.Chain, Jackpot = jackpot,
+				Kind = "Multiplier", Auto = auto, Multiplier = J.Mult, ChainAfter = s.Chain * J.Mult, Jackpot = queued,
 			})
-			notify(player, ("%s! x%s Luck on your next roll"):format(J.Name, J.Mult >= 10000 and "10,000" or "1,000"), "success")
+			notify(player, ("%s! x%s Luck on this roll"):format(J.Name, J.Mult >= 10000 and "10,000" or "1,000"), "success")
 			return true
 		end
 	end
+	local jackpotTier = s.JackpotRoll
+	local jp = jackpotTier and Monetization.Jackpots[jackpotTier] or nil
+	if jackpotTier then
+		s.JackpotRoll = nil
+		local d = DataService:GetData(player)
+		if jp and d and d.Jackpots and (d.Jackpots[jackpotTier] or 0) > 0 then
+			d.Jackpots[jackpotTier] -= 1
+			player:SetAttribute(jp.Attr, d.Jackpots[jackpotTier])
+		else
+			jp = nil
+		end
+	end
 
-	-- D2 multiplier chain
-	local mult = RollMath.RollMultiplier(rng)
+	-- D2 multiplier chain (not on a jackpot's item roll)
+	local mult = not jp and RollMath.RollMultiplier(rng) or nil
 	if mult then
 		s.Chain = math.min(s.Chain * mult.Multiplier, RollMultipliers.MaxChainMultiplier)
 		player:SetAttribute("LuckChain", s.Chain)
@@ -156,8 +167,10 @@ function RollService:Roll(player, auto: boolean)
 		return true
 	end
 
-	-- D1 item at the full chained Luck
-	local luck = LuckService:GetLuck(player, s.LuckMult) * s.Chain
+	-- D1 item at the full chained Luck (x the jackpot). A jackpot pull is judged for the reveal and the announcements
+	-- at the Luck without the jackpot, so a great hit still gets its SURGE / CATACLYSM.
+	local base = LuckService:GetLuck(player, s.LuckMult) * s.Chain
+	local luck = base * (jp and jp.Mult or 1)
 	s.Chain = 1
 	player:SetAttribute("LuckChain", 1)
 	local pool = ItemCatalog.PoolForWorld(RunState:GetAttribute("WorldOrder") or 1)
@@ -169,7 +182,8 @@ function RollService:Roll(player, auto: boolean)
 		twin = RollMath.RollItem(pool, luck, rng)
 		if twin.Chance > item.Chance then item, twin = twin, item end
 	end
-	return RollService:GiveItem(player, s, item, luck, auto, nil, twin)
+	local forced = jp and RollMath.EffectiveOdds(item.Chance, base) or nil
+	return RollService:GiveItem(player, s, item, luck, auto, forced, twin, jp and { JudgeLuck = base, Jackpot = jackpotTier } or nil)
 end
 
 -- Queue a Jackpot spin (Monetization.Jackpots tier) for the player's next roll. Rolls at once when the pacing allows,
@@ -180,23 +194,28 @@ function RollService:QueueJackpot(player, tier)
 	local d = DataService:GetData(player)
 	if not J or not d then return false, "Bad request" end
 	if not s or not runActive() then return false, "Use it during a run" end
+	-- co-op ignores personal boosts (D5): the spins stay saved for a solo run
+	if RunState:GetAttribute("IsCoop") == true then return false, "Jackpots work in solo runs (kept for later)" end
 	if ((d.Jackpots or {})[tier] or 0) <= 0 then return false, "No " .. J.Name .. " spins left" end
-	if s.PendingJackpot then return false, "A Jackpot is already on its way" end
-	if not require(script.Parent.CoopService):CanUseTerminal(player) then return false, "Co-op: use it at the BASE SHOP" end
+	if s.PendingJackpot or s.JackpotRoll then return false, "A Jackpot is already on its way" end
 	s.PendingJackpot = tier
 	task.spawn(function()
-		-- wait for the roll pacing (a rare-pull cutscene can hold it for ~10 s), then roll once
+		-- two rolls as soon as the pacing allows (a rare-pull cutscene can hold it for ~10 s): the badge, then the
+		-- item; Auto Roll may make either of them first
 		local t0 = os.clock()
-		while s.PendingJackpot == tier and player.Parent and os.clock() - t0 < 20 do
+		while (s.PendingJackpot == tier or s.JackpotRoll == tier) and player.Parent and runActive() and os.clock() - t0 < 25 do
 			if os.clock() - s.LastRoll >= LuckService:RevealSeconds(player) * 0.95 then
-				if not self:Roll(player, false) then break end
+				if not self:Roll(player, false) then task.wait(0.1) end
 			else
 				task.wait(0.05)
 			end
 		end
-		if s.PendingJackpot == tier then
-			s.PendingJackpot = nil -- not landed (run over, co-op range): the spin is kept
-			notify(player, J.Name .. " kept for later", "info")
+		if s.PendingJackpot == tier or s.JackpotRoll == tier then
+			s.PendingJackpot, s.JackpotRoll = nil, nil -- not rolled (the run ended): the spin is kept
+			if player.Parent then
+				player:SetAttribute("LuckChain", s.Chain)
+				notify(player, J.Name .. " kept for later", "info")
+			end
 		end
 	end)
 	return true, J.Name .. " ready!"
@@ -257,7 +276,9 @@ local function stash(player, item)
 	return entry, mutation, discarded, newItem, newMut, newTrait
 end
 
-function RollService:GiveItem(player, s, item, luck, auto, forcedOdds, twinItem)
+-- opts (optional): JudgeLuck = the Luck the twin is judged at (a jackpot's Luck without the jackpot),
+-- Jackpot = the jackpot tier this item was rolled with (sent to the client).
+function RollService:GiveItem(player, s, item, luck, auto, forcedOdds, twinItem, opts)
 	local entry, mutation, discarded, newItem, newMut, newTrait = stash(player, item)
 	local effective = forcedOdds or RollMath.EffectiveOdds(item.Chance, luck)
 	local twin = nil
@@ -265,7 +286,7 @@ function RollService:GiveItem(player, s, item, luck, auto, forcedOdds, twinItem)
 		local e2, m2, disc2, n2, nm2, nt2 = stash(player, twinItem)
 		twin = {
 			Uid = e2.Uid, ItemId = twinItem.Id, Name = twinItem.Name, Category = twinItem.Category, Rarity = twinItem.Rarity,
-			Chance = twinItem.Chance, EffectiveOdds = RollMath.EffectiveOdds(twinItem.Chance, luck),
+			Chance = twinItem.Chance, EffectiveOdds = RollMath.EffectiveOdds(twinItem.Chance, (opts and opts.JudgeLuck) or luck),
 			Mutation = e2.Mutation, Trait = e2.Trait, New = n2, NewMutation = nm2, NewTrait = nt2, Discarded = disc2,
 		}
 		announce(player, twinItem, m2, twin.EffectiveOdds)
@@ -291,6 +312,7 @@ function RollService:GiveItem(player, s, item, luck, auto, forcedOdds, twinItem)
 		Discarded = discarded, -- { Name, Rarity, IsNew } when the bag was full (the weakest item was deleted)
 		MomentAt = plan and at or nil, -- server time the rare-pull cutscene was planned from
 		Twin = twin, -- the Double Roll pass's second item (same fields, no cutscene of its own)
+		Jackpot = opts and opts.Jackpot or nil, -- rolled with a Jackpot / Mega Jackpot spin
 	})
 	if plan then
 		local ok, err = pcall(pullMoment, player, plan, item, at)
