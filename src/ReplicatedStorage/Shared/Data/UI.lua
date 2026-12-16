@@ -326,11 +326,11 @@ UI.Hud = {
 		TagText = "OP!", TagColor = rgb(240, 40, 50),
 		-- rotation through Data.Monetization (Kind = Pass | Product); owned passes are skipped
 		Items = {
-			{ Kind = "Product", Key = "LuckPotion", Icon = "Potion", Label = "2x Luck" },
+			{ Kind = "Product", Key = "Jackpot1", Icon = "Luck", Label = "x1000 Luck" },
+			{ Kind = "Pass", Key = "DoubleRoll", Icon = "Dice", Label = "Double Roll" },
+			{ Kind = "Pass", Key = "Luck3x", Icon = "Luck", Label = "3x Luck" },
 			{ Kind = "Pass", Key = "DoubleCash", Icon = "Coin", Label = "2x Coins" },
-			{ Kind = "Pass", Key = "QuickRoll", Icon = "FireRate", Label = "Quick Roll" },
-			{ Kind = "Pass", Key = "ExtraSlots", Icon = "Bag", Label = "+20 Slots" },
-			{ Kind = "Product", Key = "TraitRerolls5", Icon = "Reroll", Label = "Rerolls" },
+			{ Kind = "Pass", Key = "QuickRoll", Icon = "FireRate", Label = "2x Speed" },
 		},
 	},
 	SpinButton = { Size = 60, Gap = 16, ReadyText = "SPIN!" },
@@ -437,18 +437,66 @@ UI.TurretTag = {
 --    shade and a red square X;
 --  * rows / cards: near-black with a faint checker and a dark outline; buttons: glossy colour blocks with a darker
 --    lip, white labels with a stroke in the button's dark shade; tabs: dark pills, the active one in the header colour.
+-- SHOP window (user request 2026-12-15, a shop recording; docs/design-review/shop-restyle/): sections of big colour
+-- cards with divider pills, a tab rail outside the window's right edge that scrolls to a section, green price buttons
+-- with the Robux mark, value pills, a ribbon on the featured card. Motion: rays turn behind the featured art, card
+-- icons bob gently, one price button at a time catches a shine (every ShineEvery s), rainbow pills slide.
+UI.Shop = {
+	MaxSize = Vector2.new(660, 500), RailWidth = 72, RailGap = 6,
+	Sections = { -- Id = Data.Monetization Section
+		{ Id = "Featured", Label = "Featured", Icon = "Crown" },
+		{ Id = "Jackpot", Label = "Jackpot", Icon = "Luck" },
+		{ Id = "Mega", Label = "Mega", Icon = "Roll" },
+		{ Id = "Passes", Label = "Passes", Icon = "Pass" },
+		{ Id = "Extras", Label = "Extras", Icon = "Potion" },
+	},
+	Hero = { Height = 168, Top = rgb(168, 84, 255), Bottom = rgb(86, 26, 196), Rays = rgb(255, 216, 92), RaySpeed = 16,
+		Perks = { "VIP chat tag", "VIP trail", "1.5x Coins", "1.5x Luck" }, Ribbon = "BEST" },
+	Jackpot = { Band = { rgb(255, 200, 46), rgb(236, 124, 14) }, Card = { rgb(255, 212, 70), rgb(242, 146, 20) },
+		Icon = "Luck", Mult = "x1000", Line = "x1000 Luck on your next roll" },
+	Mega = { Band = { rgb(150, 76, 255), rgb(58, 18, 150) }, Card = { rgb(122, 60, 240), rgb(52, 18, 138) },
+		Icon = "Roll", Mult = "x10,000", Line = "x10,000 Luck on your next roll", Rainbow = true },
+	CardHeight = 150, PassHeight = 128, ExtraHeight = 120, Gap = 8,
+	PassColors = {
+		Luck3x = { rgb(196, 86, 255), rgb(112, 32, 214) }, Luck15x = { rgb(86, 216, 100), rgb(26, 138, 50) },
+		DoubleCash = { rgb(255, 208, 56), rgb(226, 138, 12) }, QuickRoll = { rgb(76, 164, 255), rgb(30, 82, 212) },
+		ExtraSlots = { rgb(214, 140, 70), rgb(140, 80, 30) },
+	},
+	PassIcons = { DoubleRoll = "Dice", Luck3x = "ChainHot", Luck15x = "Chain", DoubleCash = "Coin", QuickRoll = "FireRate", ExtraSlots = "Bag" },
+	PassBig = { Luck3x = "x3 LUCK", Luck15x = "x1.5 LUCK", DoubleCash = "x2 COINS", QuickRoll = "x2 SPEED", ExtraSlots = "+20 SLOTS" },
+	Extras = { rgb(98, 102, 120), rgb(50, 52, 62) },
+	ExtraIcons = { LuckPotion = "PotionLuck", LuckPotion3 = "PotionLuck", TraitRerolls5 = "Reroll", TraitRerolls20 = "Reroll",
+		Revive = "Revive", ExtraSlots = "Bag" },
+	Price = { Color = rgb(63, 209, 84), Owned = rgb(92, 94, 106), Height = 36 },
+	Tags = { ["Best Value"] = rgb(40, 140, 255), ["Most Spins"] = "Rainbow" },
+	Divider = { Height = 34, Pill = rgb(28, 28, 33), Line = rgb(86, 86, 98) },
+	Motion = { Bob = 3, BobSeconds = 2.4, ShineEvery = 2.6, ShineTime = 0.6, RainbowSpeed = 0.15, Stagger = 0.035 },
+}
+
+-- HUD restyle (user request 2026-12-15, a reference recording; docs/design-review/hud-restyle/PLAN.md): the header is
+-- a banner wider than the window with its own outline, every pattern is studs instead of a checker, titles are in
+-- Title Case with a near-black stroke, all text is heavy, and big icons get a solid near-black outline.
 UI.Theme = {
 	Window = { Color = rgb(43, 43, 48), Outline = rgb(12, 12, 14), OutlineThickness = 3, Radius = 12,
 		ShadowOffset = 8, ShadowTransparency = 0.45 },
-	Header = { Height = 56, Checker = 0.86, CheckerCell = 13, Lip = 4, IconSize = 66, IconLeft = 6, IconLift = -4,
-		TitleMax = 26, TitleStroke = 2.5, DeepShade = 0.58, TopLight = 0.28 },
+	-- the pattern on headers, rows, tiles and cards (UIKit.checker): a tiled raised stud (free Creator Store decal
+	-- 93562271136097), Cell px a stud; Strength scales the callers' checker opacity (a stud covers its whole cell)
+	Pattern = { Image = "rbxassetid://72597805072566", Strength = 2, CellScale = 0.8 },
+	-- the header banner: Overhang px past the window on each side, its own Outline, light top (TopLight) to a deeper
+	-- bottom (BottomShade); TitleCase turns "RUN SHOP" into "Run Shop" (KeepCaps words stay in capitals)
+	Header = { Height = 56, Checker = 0.86, CheckerCell = 13, Lip = 0, IconSize = 66, IconLeft = 6, IconLift = -4,
+		TitleMax = 23, TitleStroke = 2.5, DeepShade = 0.58, TopLight = 0.3, BottomShade = 0.14,
+		Overhang = 10, Outline = 3, OutlineColor = rgb(12, 12, 14), Radius = 10, TitleStrokeColor = rgb(12, 12, 14),
+		TitleCase = true, KeepCaps = { VIP = true, XP = true, OK = true }, IconTilt = -6 },
+	-- big icons (UIKit.glossIcon): a solid outline of Px (share of the icon size, clamped) under the icon
+	IconOutline = { Color = rgb(12, 12, 14), Share = 0.035, Min = 1.5, Max = 3.5, ShadowTransparency = 0.6 },
 	Close = { Color = rgb(227, 36, 43), Stroke = rgb(94, 8, 12), Inset = 6, TextSize = 28 },
 	Row = { Color = rgb(28, 28, 33), Outline = rgb(14, 14, 17), Checker = 0.95, Radius = 10 },
-	Tab = { Idle = rgb(58, 58, 66), IdleText = rgb(200, 200, 210) },
+	Tab = { Idle = rgb(86, 88, 100), IdleText = rgb(214, 214, 224) }, -- idle pills mid-grey (reference), active = header colour
 	Button = { Gloss = 0.86, Lip = 0.16, LipShade = 0.6, TextStroke = 2 },
 	-- header colour per window (base colour; the top is lightened by TopLight). Keys are PanelKit titles or ids.
 	Headers = {
-		Shop = rgb(46, 190, 80), Rebirth = rgb(228, 52, 74), Index = rgb(46, 128, 240), Dice = rgb(140, 72, 236),
+		Shop = rgb(246, 150, 28), Rebirth = rgb(228, 52, 74), Index = rgb(46, 128, 240), Dice = rgb(140, 72, 236),
 		Upgrades = rgb(58, 176, 74), Quests = rgb(22, 170, 190), Spin = rgb(244, 124, 32), Boosts = rgb(226, 70, 152),
 		Daily = rgb(227, 36, 43), Settings = rgb(120, 122, 134), Play = rgb(240, 168, 24), Bag = rgb(184, 112, 48),
 		Turrets = rgb(200, 126, 52), Structures = rgb(58, 130, 220), -- the roll bar's TURRETS / STRUCTURES panels

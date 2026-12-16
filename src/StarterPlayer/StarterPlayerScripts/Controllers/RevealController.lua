@@ -2725,6 +2725,86 @@ function RevealController:Start()
 			s.land()
 		end
 	end
+	-- Double Roll pass (user request 2026-12-15): the roll's second item (RollResult.Twin) pops in on a smaller gem to
+	-- the right of the slot, a beat after the main one lands, and goes with it. One own ViewportFrame (built at once).
+	local twinHolder = nil
+	local function clearTwin()
+		if twinHolder then
+			twinHolder:Destroy()
+			twinHolder = nil
+		end
+	end
+	local function twinCard(t)
+		clearTwin()
+		if type(t) ~= "table" then
+			return
+		end
+		local TW = S.Twin or {}
+		local tierId = tostring(t.Rarity or "Common")
+		local color = UIKit.tierColor(tierId)
+		local h = frame({
+			Name = "Twin", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, TW.Gap or 26, 0.5, TW.Y or 6),
+			Size = UDim2.fromScale(TW.Size or 0.64, TW.Size or 0.64), BackgroundTransparency = 1, ZIndex = 3,
+		}, content)
+		twinHolder = h
+		local sc = UIKit.new("UIScale", { Scale = 0 }, h)
+		local back = frame({
+			Name = "Backing", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.16, 1.16),
+			BackgroundColor3 = color:Lerp(BLACK, S.BackingDarken or 0.35), ZIndex = 1,
+		}, h)
+		UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, back)
+		UIKit.new("UIGradient", { Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.6, 0.62), NumberSequenceKeypoint.new(1, 1),
+		}) }, back)
+		RevealController.Gem(h, color)
+		local tmpl = template(t.ItemId, t.Mutation)
+		if tmpl then
+			local f = UIKit.new("ViewportFrame", {
+				Name = "View", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(S.ModelSize or 0.92, S.ModelSize or 0.92), BackgroundTransparency = 1, ZIndex = 3,
+				Ambient = S.Ambient, LightColor = S.LightColor, LightDirection = Vector3.new(-0.6, -1, -0.8),
+			}, h)
+			local c = Instance.new("Camera")
+			c.FieldOfView = S.CameraFov or 30
+			c.Parent = f
+			f.CurrentCamera = c
+			local m = tmpl:Clone()
+			local cf, size = m:GetBoundingBox()
+			m.Parent = f
+			aimView({ cam = c, center = cf.Position, radius = math.max(size.Magnitude * 0.5, 0.5) }, S.CameraYaw or 28, S.CameraPitch or 18)
+		end
+		local tag = UIKit.new("TextLabel", {
+			Name = "Tag", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -4), Size = UDim2.new(1.5, 0, 0, 20),
+			Rotation = -8, BackgroundTransparency = 1, FontFace = fontOf("Display"), TextScaled = true, Text = TW.Text or "DOUBLE ROLL",
+			TextColor3 = Color3.fromRGB(255, 214, 64), ZIndex = 6,
+		}, h)
+		UIKit.new("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 7 }, tag)
+		UIKit.new("UIStroke", { Thickness = 2.5, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, tag)
+		local nm = UIKit.new("TextLabel", {
+			Name = "ItemName", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.new(2.2, 0, 0, 20),
+			BackgroundTransparency = 1, RichText = true, FontFace = fontOf(S.NameFont or "Display"), TextScaled = true,
+			Text = RevealController.RichName(t.Name, t.Mutation), TextColor3 = WHITE, ZIndex = 6,
+		}, h)
+		UIKit.new("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 7 }, nm)
+		UIKit.new("UIStroke", { Thickness = 2.2, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, nm)
+		local tl = UIKit.new("TextLabel", {
+			Name = "TierLine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 21), Size = UDim2.new(2, 0, 0, 14),
+			BackgroundTransparency = 1, FontFace = fontOf(S.NameFont or "Display"), TextScaled = true, TextColor3 = WHITE, ZIndex = 6,
+		}, h)
+		local tr = UIKit.rarity(tierId)
+		tl.Text = string.upper((tr and (tr.Name or tr.Id)) or tierId)
+		UIKit.new("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 7 }, tl)
+		UIKit.new("UIStroke", { Thickness = 2, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, tl)
+		RarityText.Apply(tl, tierId)
+		task.delay((TW.Delay or 0.22) * speedK(), function()
+			if twinHolder ~= h then
+				return
+			end
+			tween(sc, 0.26, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			AudioController.PlayTier(tierId, { Volume = 0.9 })
+		end)
+	end
+
 	local function wantSpin(result)
 		if SP.Enabled == false or protected() then return false end
 		if result.Kind ~= "Multiplier" then
@@ -2736,6 +2816,7 @@ function RevealController:Start()
 	end
 	local function spinThen(result, land)
 		landSpin()
+		clearTwin() -- the last roll's Double Roll item goes when the next one starts
 		spinToken += 1
 		local my = spinToken
 		spinning = { land = land }
@@ -2818,6 +2899,13 @@ function RevealController:Start()
 		if mode == "cutscene" then
 			local plan = PullCutscene.PlanFor(odds)
 			if plan and pullCutscene(result, plan) then
+				local tw = result.Twin
+				if type(tw) == "table" then -- the Double Roll item is told after the cutscene
+					task.delay((plan.Length or 6) + 0.6, function()
+						local okN, NC = pcall(require, script.Parent.NotifyController)
+						if okN and NC.Toast then NC.Toast("Double Roll: " .. tostring(tw.Name) .. " (" .. tostring(tw.Rarity) .. ")", "success") end
+					end)
+				end
 				return
 			end
 			if not quiet then
@@ -2829,6 +2917,7 @@ function RevealController:Start()
 		fillItem(result)
 		pop(quiet)
 		consumeRow()
+		twinCard(result.Twin)
 		if not quiet then
 			slotFx(tostring(result.Rarity or "Common"), mode)
 		end
@@ -2841,6 +2930,7 @@ function RevealController:Start()
 	-- Luck multipliers (D2), as in the reference recording: the item makes way and the badge takes the slot.
 	local function showMultiplier(result)
 		lastResultAt = os.clock()
+		clearTwin()
 		local v = result.Multiplier or 2
 		if protected() then
 			pushBadge(v, false) -- a big reveal is showing: straight into the row

@@ -90,6 +90,47 @@ function RollController:Start()
 		Name = "RightSlot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, half + B.ChipWidth + (B.ChipGap or 6), 0.5, 0),
 		Size = UDim2.fromOffset(B.SlotWidth, B.SlotHeight), BackgroundTransparency = 1,
 	}, chips)
+	-- Jackpot spins (shop, user request 2026-12-15): a gold x1K / violet x10K button in the RightSlot while you have
+	-- spins of that kind; a tap lands one as a Luck badge on your next roll (RollService:QueueJackpot).
+	do
+		local rightSlot = chips:FindFirstChild("RightSlot")
+		local row = UIKit.new("Frame", { Name = "Jackpots", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, rightSlot)
+		UIKit.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+			VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, row)
+		for i, def in ipairs({
+			{ Tier = "Jackpot", Attr = "Jackpots", Text = "x1K", Color = Color3.fromRGB(246, 168, 24), Tip = "Jackpot: x1000 Luck on your next roll" },
+			{ Tier = "Mega", Attr = "MegaJackpots", Text = "x10K", Color = Color3.fromRGB(140, 70, 240), Tip = "Mega Jackpot: x10,000 Luck on your next roll" },
+		}) do
+			local btn = UIKit.button(row, {
+				Name = "Use" .. def.Tier, Text = def.Text, Size = UDim2.fromOffset(B.SlotWidth, B.SlotHeight), BackgroundColor3 = def.Color,
+				Max = 20, LayoutOrder = i, Visible = false, Tooltip = def.Tip,
+			})
+			local dot = UIKit.new("TextLabel", {
+				Name = "Count", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -3, 0, 3), Size = UDim2.fromOffset(22, 22),
+				BackgroundColor3 = UIKit.T.Color.Red, FontFace = UIKit.Fonts.Display, TextScaled = true, TextColor3 = Color3.new(1, 1, 1),
+				Text = "", ZIndex = btn.ZIndex + 3,
+			}, btn)
+			UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
+			UIKit.stroke(dot, 2, UIKit.T.Color.Ink)
+			local function sync()
+				local n = tonumber(player:GetAttribute(def.Attr)) or 0
+				btn.Visible = n > 0
+				dot.Text = n > 99 and "99+" or tostring(n)
+			end
+			player:GetAttributeChangedSignal(def.Attr):Connect(sync)
+			sync()
+			btn.Activated:Connect(function()
+				local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MonetizationRequest")
+				task.spawn(function()
+					local ok, okUse, msg = pcall(function() return remote:InvokeServer("UseJackpot", def.Tier) end)
+					if not (ok and okUse) then
+						local okN, NC = pcall(require, script.Parent.NotifyController)
+						if okN and NC.Toast then NC.Toast(tostring(ok and msg or "Error"), "error") end
+					end
+				end)
+			end)
+		end
+	end
 	-- The Coin chip shows your Coins during a run (D17). Tapping it opens the RUN SHOP (RunShopPanel).
 	local coinTap = UIKit.new("TextButton", {
 		Name = "OpenRunShop", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20,

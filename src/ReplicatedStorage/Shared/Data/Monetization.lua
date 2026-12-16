@@ -1,24 +1,80 @@
--- Monetization config (Phase 18).
+-- Monetization config (Phase 18; shop rebuilt 2026-12-15 after the user's product list).
 -- !!! PLACEHOLDER IDS !!! Replace every Id = 0 with the real Game Pass / Developer Product id from the
 -- Creator Dashboard after publishing. While an Id is 0 the item can't be bought; in Studio the shop
 -- shows a "TEST" button that grants it for free so the effects can be tested.
--- PriceLabel is only shown in the UI (the real price is set on the dashboard).
+-- Price is only shown in the UI (the real price is set on the dashboard): set the same number there.
+-- Section = the SHOP section it shows in (Data.UI.Shop.Sections). Luck / Coins passes count in solo runs only,
+-- like every personal boost (D5); Double Roll and the VIP chat tag and trail count everywhere.
 local Monetization = {}
 
 Monetization.GamePasses = {
-	DoubleCash = { Id = 0, Name = "2x Coins", Description = "Earn double Coins from everything (solo).", PriceLabel = "R$ 399", Order = 1 },
-	QuickRoll  = { Id = 0, Name = "Quick Roll", Description = "Roll reveals play twice as fast (stacks with Roll Speed).", PriceLabel = "R$ 149", Order = 3, RevealMult = 0.5 },
-	ExtraSlots = { Id = 0, Name = "+20 Slots", Description = "+20 inventory slots in every run.", PriceLabel = "R$ 199", Order = 4, Slots = 20 },
+	-- user request 2026-12-15: "double roll is 799 and unlocks permanently, vip ads chat tag, trail, 1.5x money 1.5x luck"
+	DoubleRoll = { Id = 0, Name = "Double Roll", Price = 799, Order = 1, Section = "Featured",
+		Description = "Every roll gives you two items. Also unlocks VIP: a VIP chat tag, a VIP trail, 1.5x Coins and 1.5x Luck.",
+		Rolls = 2, Vip = true, LuckMult = 1.5, CoinMult = 1.5 },
+	Luck3x = { Id = 0, Name = "3x Luck", Price = 499, Order = 2, Section = "Passes",
+		Description = "Triple Luck on every roll, forever (solo).", LuckMult = 3 },
+	Luck15x = { Id = 0, Name = "1.5x Luck", Price = 199, Order = 3, Section = "Passes",
+		Description = "1.5x Luck on every roll, forever (solo).", LuckMult = 1.5 },
+	DoubleCash = { Id = 0, Name = "2x Coins", Price = 199, Order = 4, Section = "Passes",
+		Description = "Earn double Coins from everything (solo).", CoinMult = 2 },
+	QuickRoll = { Id = 0, Name = "2x Roll Speed", Price = 249, Order = 5, Section = "Passes",
+		Description = "Rolls come twice as fast (stacks with Roll Speed).", RevealMult = 0.5 },
+	ExtraSlots = { Id = 0, Name = "+20 Slots", Price = 199, Order = 6, Section = "Extras",
+		Description = "+20 bag slots in every run.", Slots = 20 },
 }
 
--- Grant: what the server gives. Kind = Potion | TraitRerolls | Revive. (Auto Roll is free: no pass or product.)
-Monetization.Products = {
-	LuckPotion    = { Id = 0, Name = "Luck Potion", Description = "2x Luck for 15 minutes.", PriceLabel = "R$ 49", Order = 1, Grant = { Kind = "Potion", PotionId = "Luck2x", Amount = 1 } },
-	LuckPotion3   = { Id = 0, Name = "3 Luck Potions", Description = "Three 2x Luck potions.", PriceLabel = "R$ 129", Order = 2, Grant = { Kind = "Potion", PotionId = "Luck2x", Amount = 3 } },
-	TraitRerolls5 = { Id = 0, Name = "5 Trait Rerolls", Description = "Reroll item traits.", PriceLabel = "R$ 49", Order = 3, Grant = { Kind = "TraitRerolls", Amount = 5 } },
-	TraitRerolls20 = { Id = 0, Name = "20 Trait Rerolls", Description = "A big stack of Trait Rerolls.", PriceLabel = "R$ 149", Order = 4, Grant = { Kind = "TraitRerolls", Amount = 20 } },
-	Revive        = { Id = 0, Name = "Revive", Description = "Gets everyone back up once when the whole team is down (one revive per run).", PriceLabel = "R$ 99", Order = 6, Grant = { Kind = "Revive" } },
+-- Jackpot spins (user request 2026-12-15, "x1000 luck on ur next roll"): a stored charge. Using one lands a x1000
+-- (Mega: x10,000) Luck badge in your roll chain at once, so your next item is rolled with it (the chain rules, D2).
+Monetization.Jackpots = {
+	Jackpot = { Name = "Jackpot", Mult = 1000, Attr = "Jackpots" },
+	Mega = { Name = "Mega Jackpot", Mult = 10000, Attr = "MegaJackpots" },
 }
+
+-- Grant: what the server gives. Kind = Jackpot | Potion | TraitRerolls | Revive. (Auto Roll is free: no pass or product.)
+-- Mega Jackpot prices are the Jackpot prices x 9.5, rounded (user: "multiply the price by 9.5").
+Monetization.Products = {
+	Jackpot1 = { Id = 0, Name = "Jackpot Spin", Price = 49, Order = 1, Section = "Jackpot", Count = 1,
+		Description = "x1000 Luck on your next roll.", Grant = { Kind = "Jackpot", Tier = "Jackpot", Amount = 1 } },
+	Jackpot5 = { Id = 0, Name = "5 Jackpot Spins", Price = 239, Order = 2, Section = "Jackpot", Count = 5, Tag = "Best Value",
+		Description = "Five x1000 Luck rolls.", Grant = { Kind = "Jackpot", Tier = "Jackpot", Amount = 5 } },
+	Jackpot10 = { Id = 0, Name = "10 Jackpot Spins", Price = 499, Order = 3, Section = "Jackpot", Count = 10, Tag = "Most Spins",
+		Description = "Ten x1000 Luck rolls.", Grant = { Kind = "Jackpot", Tier = "Jackpot", Amount = 10 } },
+	Mega1 = { Id = 0, Name = "Mega Jackpot", Price = 466, Order = 4, Section = "Mega", Count = 1,
+		Description = "x10,000 Luck on your next roll.", Grant = { Kind = "Jackpot", Tier = "Mega", Amount = 1 } },
+	Mega5 = { Id = 0, Name = "5 Mega Jackpots", Price = 2271, Order = 5, Section = "Mega", Count = 5, Tag = "Best Value",
+		Description = "Five x10,000 Luck rolls.", Grant = { Kind = "Jackpot", Tier = "Mega", Amount = 5 } },
+	Mega10 = { Id = 0, Name = "10 Mega Jackpots", Price = 4741, Order = 6, Section = "Mega", Count = 10, Tag = "Most Spins",
+		Description = "Ten x10,000 Luck rolls.", Grant = { Kind = "Jackpot", Tier = "Mega", Amount = 10 } },
+	-- extras kept from Phase 18 (the revive offer sells Revive when the whole team is down)
+	LuckPotion = { Id = 0, Name = "Luck Potion", Price = 49, Order = 11, Section = "Extras",
+		Description = "2x Luck for 15 minutes.", Grant = { Kind = "Potion", PotionId = "Luck2x", Amount = 1 } },
+	LuckPotion3 = { Id = 0, Name = "3 Luck Potions", Price = 129, Order = 12, Section = "Extras",
+		Description = "Three 2x Luck potions.", Grant = { Kind = "Potion", PotionId = "Luck2x", Amount = 3 } },
+	TraitRerolls5 = { Id = 0, Name = "5 Trait Rerolls", Price = 49, Order = 13, Section = "Extras",
+		Description = "Reroll item traits.", Grant = { Kind = "TraitRerolls", Amount = 5 } },
+	TraitRerolls20 = { Id = 0, Name = "20 Trait Rerolls", Price = 149, Order = 14, Section = "Extras",
+		Description = "A big stack of Trait Rerolls.", Grant = { Kind = "TraitRerolls", Amount = 20 } },
+	Revive = { Id = 0, Name = "Revive", Price = 99, Order = 15, Section = "Extras",
+		Description = "Gets everyone back up once when the whole team is down (one revive per run).", Grant = { Kind = "Revive" } },
+}
+
+-- "R$ 499" style label for the UI (old callers read PriceLabel)
+for _, map in ipairs({ Monetization.GamePasses, Monetization.Products }) do
+	for _, e in pairs(map) do
+		e.PriceLabel = e.PriceLabel or ("R$ " .. tostring(e.Price or 0))
+	end
+end
+
+-- Product of a pass field (LuckMult, CoinMult, RevealMult, Rolls) over the passes in `owned` (OwnedPasses table).
+function Monetization.PassMult(owned, field)
+	local m = 1
+	if type(owned) ~= "table" then return m end
+	for key, p in pairs(Monetization.GamePasses) do
+		if owned[key] and type(p[field]) == "number" then m *= p[field] end
+	end
+	return m
+end
 
 Monetization.ReviveOfferSeconds = 12
 Monetization.MaxStoredReceipts = 100

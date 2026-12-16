@@ -26,7 +26,8 @@ local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
 UIKit.Fonts = {
 	Display = Font.new(MONTSERRAT, Enum.FontWeight.Heavy), -- titles, numbers, buttons
 	Bold = Font.new(MONTSERRAT, Enum.FontWeight.ExtraBold), -- small emphasised labels
-	Body = Font.new(MONTSERRAT, Enum.FontWeight.Bold), -- labels, descriptions, toasts (the reference is bold throughout)
+	-- labels, descriptions, toasts: ExtraBold since the HUD restyle (2026-12-15): the reference is heavy throughout
+	Body = Font.new(MONTSERRAT, Enum.FontWeight.ExtraBold),
 }
 UIKit.Font = Enum.Font.MontserratBlack -- legacy Enum (prefer FontFace = UIKit.Fonts.Display)
 UIKit.TitleFont = UIKit.Fonts.Display
@@ -1084,13 +1085,22 @@ UIKit.CHECKER = "rbxassetid://385956923"
 
 -- Faint checker pattern over a frame (the reference's header bars and tiles). props: Cell (px), Color,
 -- Transparency (0..1, higher = fainter), Radius (match the parent's corner), ZIndex.
+-- Since the HUD restyle (2026-12-15) this draws raised studs (UI.Theme.Pattern) instead of a checker: same callers,
+-- one stud per Cell x CellScale px, the callers' opacity times Pattern.Strength (a stud covers its whole cell).
 function UIKit.checker(parent, props)
 	props = props or {}
-	local cell = props.Cell or 14
+	local P = (UIData.Theme and UIData.Theme.Pattern) or {}
+	local image, cell, alpha = UIKit.CHECKER, (props.Cell or 14) * 2, props.Transparency or 0.7
+	if P.Image and not props.Checker then
+		image = P.Image
+		cell = math.max(4, math.floor((props.Cell or 14) * (P.CellScale or 1) + 0.5))
+		alpha = 1 - math.min(1, (1 - alpha) * (P.Strength or 1))
+		props.Color = Color3.new(1, 1, 1) -- the stud image carries its own light and shade
+	end
 	local c = UIKit.new("ImageLabel", {
-		Name = "Checker", BackgroundTransparency = 1, Image = UIKit.CHECKER, ScaleType = Enum.ScaleType.Tile,
-		TileSize = UDim2.fromOffset(cell * 2, cell * 2), ImageColor3 = props.Color or Color3.new(0, 0, 0),
-		ImageTransparency = props.Transparency or 0.7, Size = UDim2.fromScale(1, 1), Active = false,
+		Name = "Checker", BackgroundTransparency = 1, Image = image, ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(cell, cell), ImageColor3 = props.Color or Color3.new(0, 0, 0),
+		ImageTransparency = alpha, Size = UDim2.fromScale(1, 1), Active = false,
 		ZIndex = props.ZIndex or parent.ZIndex,
 	}, parent)
 	if props.Radius then UIKit.corner(c, props.Radius) end
@@ -1148,13 +1158,49 @@ function UIKit.glossIcon(parent, key, props)
 		SizeConstraint = props.SizeConstraint or Enum.SizeConstraint.RelativeXY,
 	}, parent)
 	local z = holder.ZIndex
-	UIKit.icon(holder, key, {
-		Name = "Ghost", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 2, 0.54, 0), Size = UDim2.fromScale(1.16, 1.16),
-		ImageColor3 = props.GhostColor or Color3.new(0, 0, 0), ImageTransparency = props.GhostTransparency or 0.5, ZIndex = z,
-	})
+	local O = UIData.Theme and UIData.Theme.IconOutline
+	local outlined = O and props.Outline ~= false and Icons[key] ~= nil
+	if outlined then
+		-- HUD restyle (2026-12-15): a soft drop shadow, then a solid near-black outline (the icon drawn 8 times around
+		-- itself, Px from the holder's size), like the reference's outlined cartoon icons
+		UIKit.icon(holder, key, {
+			Name = "Ghost", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 1, 0.5, 4), Size = UDim2.fromScale(1.04, 1.04),
+			ImageColor3 = Color3.new(0, 0, 0), ImageTransparency = O.ShadowTransparency or 0.6, ZIndex = z,
+		})
+	else
+		UIKit.icon(holder, key, {
+			Name = "Ghost", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 2, 0.54, 0), Size = UDim2.fromScale(1.16, 1.16),
+			ImageColor3 = props.GhostColor or Color3.new(0, 0, 0), ImageTransparency = props.GhostTransparency or 0.5, ZIndex = z,
+		})
+	end
 	local icon = UIKit.icon(holder, key, {
 		Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = z + 1,
 	})
+	if outlined and icon:IsA("ImageLabel") then
+		local ring = {}
+		for i = 0, 7 do
+			local a = i * math.pi / 4
+			ring[i + 1] = { UIKit.new("ImageLabel", {
+				Name = "Outline", BackgroundTransparency = 1, Image = icon.Image, ScaleType = Enum.ScaleType.Fit,
+				AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1, 1), ImageColor3 = O.Color or Color3.new(0, 0, 0), ZIndex = z,
+			}, holder), math.cos(a), math.sin(a) }
+		end
+		local function place()
+			local px = math.clamp(math.min(holder.AbsoluteSize.X, holder.AbsoluteSize.Y) * (O.Share or 0.035), O.Min or 1.5, O.Max or 3.5)
+			for _, r in ipairs(ring) do
+				r[1].Position = UDim2.new(0.5, r[2] * px, 0.5, r[3] * px)
+			end
+		end
+		place()
+		holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+		-- the outline follows the icon's picture and fades with it
+		icon:GetPropertyChangedSignal("Image"):Connect(function()
+			for _, r in ipairs(ring) do r[1].Image = icon.Image end
+		end)
+		icon:GetPropertyChangedSignal("ImageTransparency"):Connect(function()
+			for _, r in ipairs(ring) do r[1].ImageTransparency = icon.ImageTransparency end
+		end)
+	end
 	if props.Sparkles ~= false then
 		task.defer(function()
 			local px = math.max(10, math.floor(holder.AbsoluteSize.X * 0.2))

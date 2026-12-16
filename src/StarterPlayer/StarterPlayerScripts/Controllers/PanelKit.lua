@@ -3,6 +3,8 @@
 -- line, scrolling body, drop shadow and open/close tweens. No Start needed.
 -- UI theme pass (2026-12-14, Data.UI.Theme): PanelKit.header builds the reference-style header used by every
 -- window (colour bar per menu, checker, lip, glossy breakout icon, stroked white title, red square X).
+-- HUD restyle (user request 2026-12-15, docs/design-review/hud-restyle/PLAN.md): the header is a banner plate wider
+-- than the window (Header.Overhang) with its own near-black outline and studs, titles in Title Case.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UIKit = require(script.Parent.UIKit)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
@@ -27,6 +29,16 @@ end
 
 local function deepOf(c) return c:Lerp(Color3.new(0, 0, 0), TH.Header.DeepShade) end
 
+-- "RUN SHOP" -> "Run Shop" (Header.KeepCaps words, e.g. VIP, stay in capitals).
+function PanelKit.titleCase(s)
+	local keep = TH.Header.KeepCaps or {}
+	return (string.gsub(tostring(s), "(%a)([%w']*)", function(a, rest)
+		local w = a .. rest
+		if keep[string.upper(w)] then return string.upper(w) end
+		return string.upper(a) .. string.lower(rest)
+	end))
+end
+
 -- Reference-style header across the top of `win` (a Frame with rounded corners).
 -- opts: Title, Icon (Data.Icons key), Color (Theme.Headers key, title or Color3), Height, Radius, ZIndex,
 -- OnClose (function; the X is left out when OnClose is false). Returns bar, titleLabel, closeButton.
@@ -38,43 +50,65 @@ function PanelKit.header(win, opts)
 	local base = PanelKit.headerColor(opts.Color or opts.Title)
 	local top, deep = base:Lerp(Color3.new(1, 1, 1), HD.TopLight), deepOf(base)
 	local Z = opts.ZIndex or (win.ZIndex + 1)
+	-- a banner plate: Overhang px past the window on each side, its own outline, full rounded corners
+	local over = opts.Overhang or HD.Overhang or 0
+	local banner = over > 0 or HD.Outline
+	if banner then R = HD.Radius or R end
 	local bar = UIKit.new("Frame", {
-		Name = "ThemeHeader", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, HH),
+		Name = "ThemeHeader", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
+		Position = UDim2.fromOffset(-over, 0), Size = UDim2.new(1, over * 2, 0, HH),
 		ZIndex = Z, Active = false,
 	}, win)
 	bar:SetAttribute("ThemeColor", base)
 	UIKit.corner(bar, R)
+	local bottom = base:Lerp(Color3.new(0, 0, 0), HD.BottomShade or 0)
 	UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(0.55, base), ColorSequenceKeypoint.new(1, base),
+		ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(0.5, base), ColorSequenceKeypoint.new(1, bottom),
 	}) }, bar)
-	-- square off the bottom corners (the body continues below)
-	UIKit.new("Frame", {
-		Name = "Square", BackgroundColor3 = base, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, R), ZIndex = Z,
-	}, bar)
+	if banner then
+		UIKit.new("UIStroke", { Name = "Outline", Thickness = HD.Outline or 3, Color = HD.OutlineColor or UIKit.Stroke,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = Enum.LineJoinMode.Round }, bar)
+	else
+		-- square off the bottom corners (the body continues below)
+		UIKit.new("Frame", {
+			Name = "Square", BackgroundColor3 = bottom, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, R), ZIndex = Z,
+		}, bar)
+	end
 	UIKit.checker(bar, { Cell = HD.CheckerCell, Color = Color3.new(1, 1, 1), Transparency = HD.Checker, Radius = R, ZIndex = Z + 1 })
-	UIKit.new("Frame", {
-		Name = "Lip", BackgroundColor3 = deep, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, HD.Lip), ZIndex = Z + 2,
-	}, bar)
+	if (HD.Lip or 0) > 0 then
+		UIKit.new("Frame", {
+			Name = "Lip", BackgroundColor3 = deep, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, HD.Lip), ZIndex = Z + 2,
+		}, bar)
+	end
 	local iconW = 0
 	if opts.Icon ~= false then
 		local isz = math.floor(HD.IconSize * HH / HD.Height)
-		UIKit.glossIcon(bar, opts.Icon or "Star", {
+		local hi = UIKit.glossIcon(bar, opts.Icon or "Star", {
 			Name = "HeaderIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, HD.IconLeft, 0.5, HD.IconLift),
 			Size = UDim2.fromOffset(isz, isz), ZIndex = Z + 3, Sparkles = false, GhostTransparency = 0.55,
 		})
+		if hi and HD.IconTilt then hi.Rotation = HD.IconTilt end
 		iconW = HD.IconLeft + isz + 6
 	else
 		iconW = 16
 	end
 	local closeW = opts.OnClose == false and 12 or (HH - CL.Inset * 2 + 16)
+	local function cased(s) return HD.TitleCase and PanelKit.titleCase(s) or s end
 	local title = UIKit.label(bar, {
-		Name = "Title", Text = opts.Title or "", Position = UDim2.new(0, iconW, 0, 9), Size = UDim2.new(1, -iconW - closeW, 1, -18),
+		Name = "Title", Text = cased(opts.Title or ""), Position = UDim2.new(0, iconW, 0, 9), Size = UDim2.new(1, -iconW - closeW, 1, -18),
 		TextXAlignment = Enum.TextXAlignment.Left, Max = opts.TitleMax or HD.TitleMax, ZIndex = Z + 3,
 	})
 	local ts = title:FindFirstChild("TextStroke")
-	if ts then ts.Color = deep; ts.Thickness = HD.TitleStroke; ts.Transparency = 0 end
+	if ts then ts.Color = HD.TitleStrokeColor or deep; ts.Thickness = HD.TitleStroke; ts.Transparency = 0 end
+	if HD.TitleCase then
+		-- callers that retitle the window later (e.g. the bag's kind) get Title Case too
+		title:GetPropertyChangedSignal("Text"):Connect(function()
+			local c = PanelKit.titleCase(title.Text)
+			if c ~= title.Text then title.Text = c end
+		end)
+	end
 	local close
 	if opts.OnClose ~= false then
 		local cs = HH - CL.Inset * 2
