@@ -236,6 +236,10 @@ function PanelKit.tabStyle(btn, active)
 	for _, d in ipairs(btn:GetDescendants()) do
 		if d:IsA("ImageLabel") then d.ImageTransparency = active and 0 or 0.3 end
 	end
+	if TB.IconBreakout and btn:FindFirstChild("BtnIcon") and btn:GetAttribute("IconBreakout") ~= TB.IconBreakout then
+		btn:SetAttribute("IconBreakout", TB.IconBreakout)
+		UIKit._fitIcon(btn)
+	end
 end
 
 -- Vertical list layout for rows.

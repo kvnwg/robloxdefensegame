@@ -235,7 +235,7 @@ function HUDController:Start()
 	}, stack)
 	local startBtn = UIKit.button(waveCtl, {
 		Name = "StartWave", Text = "START WAVE", Size = UDim2.new(1, -138, 1, 0), BackgroundColor3 = UIKit.Green, Max = 22,
-		Tooltip = "Start the next wave when you're ready",
+		Tooltip = "Start the next wave when you're ready", Studs = true,
 	})
 	local startPulse = UIKit.new("UIScale", { Name = "Pulse" }, startBtn)
 	local autoBtn = UIKit.new("TextButton", {
@@ -294,7 +294,10 @@ function HUDController:Start()
 	local function refreshWaveCtl()
 		local state = runState:GetAttribute("State")
 		local inRun = runState:GetAttribute("Mode") ~= "Lobby" and (state == "Wave" or state == "Intermission")
-		waveCtl.Visible = inRun
+		-- on touch a menu reaches up over this row (HUD restyle round 3: "STA" peeked out beside the Settings header),
+		-- so it steps aside while one is open; the wave card above it (your health) stays
+		local underMenu = player:GetAttribute("MenuOpen") == true and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		waveCtl.Visible = inRun and not underMenu
 		paintAuto()
 		local between = state == "Intermission" and runState:GetAttribute("AugmentPick") ~= true
 		startBtn.Visible = between

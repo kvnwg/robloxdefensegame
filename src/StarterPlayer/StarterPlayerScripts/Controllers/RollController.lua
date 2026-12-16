@@ -321,6 +321,7 @@ function RollController:Start()
 		Size = UDim2.fromOffset(EB.Width or 128, EB.Height or 54), BackgroundColor3 = UIKit.Yellow, Text = "", ZIndex = 4,
 		Tooltip = "Equip best: put your strongest turrets in the hotbar, then drag them onto the map (drop on a turret to swap)",
 	})
+	UIKit.studs(equipBtn) -- big button studs (HUD restyle round 2), under the labels (ZIndex 6)
 	local equipTitle = UIKit.label(equipBtn, {
 		Name = "Title", Text = "EQUIP BEST", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5),
 		Size = UDim2.new(1, -10, 0.5, 0), Max = 22, ZIndex = 6, TextColor3 = Color3.new(1, 1, 1),
