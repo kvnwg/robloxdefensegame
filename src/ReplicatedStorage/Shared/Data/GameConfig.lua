@@ -163,7 +163,9 @@ return {
 	-- Hordes (user request 2026-12-14: "20x the amount of mobs, make them 5x weaker"): every wave spawns CountMult times
 	-- the normal number of mobs in the same time, each with HealthMult / DamageMult and RewardMult Coins.
 	-- Bosses are unchanged. At most MaxAlive enemies at once (spawning waits); Spread = random start offset (studs).
-	Horde = { CountMult = 20, HealthMult = 0.2, DamageMult = 0.2, RewardMult = 0.2, MaxAlive = 300, GroupSize = 4, Spread = 7,
+	-- half as many monsters a wave, each twice as strong and worth twice the Coins (user 2026-12-16, "waves should be
+	-- half the but twice as strong"; was 20x as many at 0.2 each): a wave's total health and Coins stay the same
+	Horde = { CountMult = 10, HealthMult = 0.4, DamageMult = 0.4, RewardMult = 0.4, MaxAlive = 300, GroupSize = 4, Spread = 7,
 		-- attack slots: at most this many enemies can hurt one player at a time (the rest of the crowd jostles around);
 		-- an enemy keeps its slot while it keeps hitting within AttackerWindow seconds. Bosses always hit.
 		MaxAttackersPerPlayer = 5, AttackerWindow = 1.6,
