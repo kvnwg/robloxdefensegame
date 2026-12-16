@@ -631,6 +631,17 @@ function IndexPanel.Build(gui)
 				table.insert(lines, "Hurts every monster touching it:")
 				table.insert(lines, NumberFormat.Short(st.Damage or 0) .. " damage/s (up to " .. tostring(item.SpikeTargets or 1) .. " at once)")
 				if (st.AttractRadius or 0) > 0 then table.insert(lines, "Attract  " .. NumberFormat.Short(st.AttractRadius)) end
+			elseif item.Kind == "Bell" and item.Bell then -- war bell (Data.Gadgets)
+				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
+				table.insert(lines, "Monsters in " .. NumberFormat.Short(st.LureRadius or 0) .. " studs turn on it")
+				table.insert(lines, "Rings every " .. tostring(item.Bell.Every) .. "s"
+					.. ((item.Bell.Stop or 0) > 0 and (", stops them " .. tostring(item.Bell.Stop) .. "s") or ""))
+				if (st.Regen or 0) > 0 then table.insert(lines, "Regen  " .. NumberFormat.Short(st.Regen) .. "/s") end
+			elseif item.Kind == "LaunchPad" and item.Pad then -- launch pad (Data.Gadgets)
+				table.insert(lines, "Throws you onto roofs " .. tostring(item.Pad.Range) .. " studs out")
+				table.insert(lines, "Throws monsters back " .. tostring(item.Pad.Fling) .. " studs")
+				table.insert(lines, NumberFormat.Short(st.Damage or 0) .. " damage when they land")
+				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
 			else
 				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
 				if st.Damage then table.insert(lines, "Damage  " .. NumberFormat.Short(st.Damage)) end

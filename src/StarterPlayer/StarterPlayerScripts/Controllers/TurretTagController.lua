@@ -123,7 +123,7 @@ local function make(model)
 			math.floor(CFG.UnitSize * SC + 0.5), hex(CFG.UnitColor))
 	else
 		-- what it is: WALL, ROOM, PLATFORM or BARRICADE
-		local what = string.upper(tostring(item.Kind or item.Category))
+		local what = string.upper(tostring(item.RoleLabel or item.Kind or item.Category)) -- (war bells, launch pads: RoleLabel)
 		dpsLabel.Size = UDim2.new(1, 0, 0, CFG.UnitSize + 3)
 		dpsLabel.TextSize = CFG.UnitSize + 1
 		dpsLabel.TextColor3 = CFG.UnitColor

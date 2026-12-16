@@ -9,6 +9,8 @@
 -- Enemies are anchored models moved together each frame with BulkMoveTo.
 -- Hit stop (Data.HitReact, Util.HitReactRules): a turret or player hit stops a monster for a moment (no walk, no new
 -- swing; its attack timer waits), then it can't be stopped again for a while, so a horde under fire still moves.
+-- War bells (Lure) make ground monsters near them turn on the bell for a while; launch pads (Fling) throw monsters back
+-- in an arc (Data.Gadgets, StructureEffectService).
 
 local PathfindingService = game:GetService("PathfindingService")
 local RunService = game:GetService("RunService")
@@ -326,7 +328,7 @@ end
 -- Damage numbers: damage is summed per enemy and sent every DamageNumbers.BatchSeconds on the
 -- DamageFx unreliable remote as a list of { position, amount, flags }.
 -- flags = kind (1 Turret, 2 Mine, 4 Other) + 8 if big hit + 16 if boss. Spiked rings use the Mine colour (orange).
-local FX_KIND = { Turret = 1, Mine = 2, Spikes = 2, Other = 4 }
+local FX_KIND = { Turret = 1, Mine = 2, Spikes = 2, LaunchPad = 2, Other = 4 }
 local pendingFx = {} -- [state] = { Amount, Kind, Pos }
 local function queueFx(state, amount, source)
 	if amount <= 0 or amount ~= amount or amount == math.huge then return end
@@ -457,6 +459,43 @@ end
 local solidProvider
 function EnemyService:SetSolidProvider(provider)
 	solidProvider = provider
+end
+
+-- the footprints monsters can't enter right now (see pushOut); an empty list before PlacementService starts
+function EnemyService:Solids()
+	return solidProvider and solidProvider.Solids() or {}
+end
+
+-- War bells (StructureEffectService, Data.Gadgets.Bell): a ringing bell makes a ground monster turn on it until untilTime
+-- (os.clock()). Ranked in the target scan (lureStep): a structure it is hitting (in reach) or pushed against comes first
+-- (it smashes that), then a soldier it is fighting (Barracks: any target that is neither a structure nor a player), then
+-- the bell, then decoy walls and players. When the lure runs out it lets go of the bell unless the bell is in reach.
+-- stop (seconds, optional): the shockwave also stops it (no damage), at most once per stopImmune seconds.
+function EnemyService:Lure(state, obj, untilTime: number, stop: number?, stopImmune: number?): boolean
+	if not enemies[state.Model] or not solidProvider or state.Data.Flying then return false end
+	state.LureObj, state.LureUntil = obj, untilTime
+	state.NextScan = 0 -- turn at once
+	if stop and stop > 0 then
+		local now = os.clock()
+		if now >= (state.LureStopImmune or 0) then
+			state.HoldUntil = math.max(state.HoldUntil or 0, now + stop)
+			state.LureStopImmune = now + stop + (stopImmune or 2.5)
+		end
+	end
+	return true
+end
+
+-- Launch pads (StructureEffectService, Data.Gadgets.LaunchPad): throws a monster from where it stands to `to` (on the
+-- ground) in `dur` seconds, arc studs high at the top, turning a backflip. It can't move or attack until it has landed
+-- and lain still for `stun` seconds; pushOut leaves it alone in the air. Hunters look for their way again on landing.
+function EnemyService:Fling(state, to: Vector3, arc: number, dur: number, stun: number?): boolean
+	if not enemies[state.Model] or state.Knock then return false end
+	local now = os.clock()
+	dur = math.max(dur, 0.1)
+	state.Knock = { From = state.Ground, To = to, T0 = now, Dur = dur, Arc = arc, Flip = true }
+	state.HoldUntil = math.max(state.HoldUntil or 0, now + dur + (stun or 0))
+	state.NextRepath = now + dur
+	return true
 end
 
 -- Who the enemies hunt (CombatService): { Nearest(groundPos, maxDist?) -> rootPart?, Alive(rootPart) -> boolean }
@@ -593,6 +632,7 @@ local function separate(dt)
 		local r = (s.Radius or 1) * rm + pad
 		s.SepR = r
 		if r > maxR then maxR = r end
+		if s.Knock and s.Knock.Arc then continue end -- thrown by a launch pad: in the air, out of the crowd
 		local g = s.Ground
 		local cx, cz = math.floor(g.X / cell), math.floor(g.Z / cell)
 		s.SepCX, s.SepCZ = cx, cz
@@ -711,6 +751,28 @@ local function pushOut(s, list, now)
 	end
 end
 
+-- a lured monster's target (EnemyService:Lure): the bell, unless a structure it is hitting (in reach) or is pushed
+-- against, or a soldier it fights, comes first; lets go of the bell when the lure runs out (unless the bell is in reach)
+local function lureStep(s, now, held)
+	local obj = s.LureObj
+	local tp = solidProvider and solidProvider.TP
+	if not tp or obj.Dead then
+		s.LureObj = nil
+		return
+	end
+	local reach = s.Radius + GameConfig.Placement.EnemyAttackRange -- (the reach it hits structures from)
+	if now >= (s.LureUntil or 0) then
+		s.LureObj = nil
+		if s.Target == obj and tp.Distance(obj, s.Ground) > reach then s.Target = nil end
+		return
+	end
+	local cur = s.Target
+	if cur == obj or held then return end
+	if cur and s.TP == tp and tp.Distance(cur, s.Ground) <= reach then return end -- chewing on something in its way
+	if cur and s.TP ~= tp and typeof(cur) ~= "Instance" then return end -- fighting a soldier (Barracks)
+	s.Target, s.TP = obj, tp
+end
+
 local sepAcc = 0 -- separation runs at SEP.Rate (30/s) with the time since its last pass: same push, half the work
 local FAR = (GameConfig.Horde and GameConfig.Horde.FarMove) or { Distance = 150, Every = 2 }
 local frameNo = 0
@@ -734,9 +796,15 @@ local function step(dt)
 		local kb = s.Knock
 		if kb then
 			local k = math.clamp((now - kb.T0) / kb.Dur, 0, 1)
-			local p = kb.From:Lerp(kb.To, 1 - (1 - k) ^ 3)
+			local p = kb.From:Lerp(kb.To, kb.Arc and k or 1 - (1 - k) ^ 3)
 			s.Ground = s.Data.Flying and p or Vector3.new(p.X, EnemyService:GroundY(p.X, p.Z), p.Z)
-			if k >= 1 then s.Knock = nil end
+			if kb.Arc then -- a launch pad's throw (EnemyService:Fling): up and over, a backflip on the way
+				local y = kb.From.Y + (kb.To.Y - kb.From.Y) * k + 4 * kb.Arc * k * (1 - k)
+				s.Lift, s.Flip = math.max(0, y - s.Ground.Y), kb.Flip and -2 * math.pi * k or nil
+			end
+			if k >= 1 then
+				s.Knock, s.Lift, s.Flip = nil, nil, nil
+			end
 		end
 		if s.HoldUntil then
 			if now < s.HoldUntil then
@@ -763,6 +831,8 @@ local function step(dt)
 				-- a monster held outside a room keeps hitting the room, not the player inside it
 				local held = s.BlockedUntil and now < s.BlockedUntil and s.Target and solidProvider and s.TP == solidProvider.TP
 				if t and not (held and tp ~= solidProvider.TP) then s.Target, s.TP = t, tp end
+				-- a war bell rang for it (EnemyService:Lure)
+				if s.LureObj then lureStep(s, now, held) end
 			end
 			-- leave the gate route once a player is close
 			if not s.Hunting and huntProvider and huntProvider.Nearest(g, H.ChaseRadius) then
@@ -881,8 +951,8 @@ local function step(dt)
 	local solids = solidProvider and solidProvider.Solids()
 	if solids and #solids == 0 then solids = nil end
 	for _, s in pairs(enemies) do
-		if solids then pushOut(s, solids, now) end
-		s.Position = s.Ground + Vector3.new(0, s.Height, 0)
+		if solids and not (s.Knock and s.Knock.Arc) then pushOut(s, solids, now) end
+		s.Position = s.Ground + Vector3.new(0, s.Height + (s.Lift or 0), 0)
 		local move = true
 		s.Far = false
 		if #playerSpots > 0 then
@@ -901,7 +971,8 @@ local function step(dt)
 		if move then
 			local p = s.Position + Vector3.new(0, s.BobY or 0, 0)
 			table.insert(parts, s.Root)
-			table.insert(cframes, CFrame.lookAt(p, p + (s.Facing or Vector3.new(0, 0, -1))))
+			local cf = CFrame.lookAt(p, p + (s.Facing or Vector3.new(0, 0, -1)))
+			table.insert(cframes, s.Flip and cf * CFrame.Angles(s.Flip, 0, 0) or cf)
 		end
 	end
 	if #parts > 0 then

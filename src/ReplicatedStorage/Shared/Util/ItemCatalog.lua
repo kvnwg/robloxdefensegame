@@ -1,4 +1,4 @@
--- ItemCatalog: one lookup over every item data module (Turrets, Structures).
+-- ItemCatalog: one lookup over every item data module (Turrets, Structures, Gadgets).
 -- Adds each item's Rarity (from its Chance), turret role stats (Data.TurretRoles), turret size and design
 -- (Data.TurretDesigns: ModelScale, Design), fortress grids and spiked-ring stats (GameConfig.Placement.Fortress /
 -- GameConfig.Spikes) and builds per-world roll pools.
@@ -13,6 +13,7 @@ local GameConfig = require(Data:WaitForChild("GameConfig"))
 local CATEGORY_MODULES = { "Turrets", "Structures" }
 
 local ItemCatalog = {}
+table.insert(CATEGORY_MODULES, "Gadgets") -- Data.Gadgets.Items: war bells and launch pads (Util.GadgetMath)
 
 -- Rounds big numbers to 3 significant figures (whole numbers below 1000).
 local function sig3(x)
@@ -133,7 +134,8 @@ ItemCatalog.ById = {}
 ItemCatalog.All = {}
 
 for _, moduleName in ipairs(CATEGORY_MODULES) do
-	for _, item in ipairs(require(Data:WaitForChild(moduleName))) do
+	local list = require(Data:WaitForChild(moduleName))
+	for _, item in ipairs(list.Items or list) do
 		assert(not ItemCatalog.ById[item.Id], "Duplicate item Id: " .. tostring(item.Id))
 		local rarity = Rarities.FromChance(item.Chance)
 		item.Rarity = rarity.Id
@@ -142,6 +144,7 @@ for _, moduleName in ipairs(CATEGORY_MODULES) do
 		if item.Category == "Structure" then
 			applyFortress(item, rarity)
 			applySpikes(item, rarity)
+			if item.Kind == "Bell" or item.Kind == "LaunchPad" then require(script.Parent:WaitForChild("GadgetMath")).Apply(item, rarity) end
 		end
 		ItemCatalog.ById[item.Id] = item
 		table.insert(ItemCatalog.All, item)

@@ -983,6 +983,7 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	obj.Order = placeOrder -- seams: the later of two connected pieces gives up its doubled posts
 	-- Mounted turrets never block enemies; everything else on the ground does.
 	obj.Blocker = host == nil and result.StackedOn == nil -- stacked pieces sit up high
+		and not item.WalkOver -- launch pads (Data.Gadgets): monsters walk over them and never attack them
 	obj.Attract = (stats.AttractRadius or 0) > 0 and stats.AttractRadius or nil
 	if host then
 		host.Children[id] = obj

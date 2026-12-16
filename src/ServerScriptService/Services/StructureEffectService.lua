@@ -167,4 +167,201 @@ function StructureEffectService:Init()
 	end)
 end
 
+---------------------------------------------------------------- Gadgets: war bells and launch pads (Data.Gadgets)
+-- (Kept together here so the handlers above stay as they were.)
+--
+-- Bell: every TickSeconds it looks for ground monsters within Stats.LureRadius; when there are some and its ring is due
+-- (item.Bell.Every) it rings: every ground monster in the radius (nearest first, MaxLured at most; flyers and "Phase"
+-- ghosts don't hear it) turns on it for item.Bell.Lure seconds (EnemyService:Lure; bosses BossLure of that and never
+-- stopped), and from Mythic up the shockwave stops them for item.Bell.Stop seconds (no damage). Clients get "R<n>" (n
+-- monsters lured): the bell swings, the shockwave runs out, a toll sounds and "!" pops over the nearest monsters.
+-- LaunchPad: every TickSeconds, when it is charged, it throws up to item.Pad.Batch ground monsters standing on it (not
+-- bosses or flyers) back towards their rift (else the way they came), item.Pad.Fling studs (shorter or turned if that
+-- spot is unsafe: Util.LaunchPadMath.FlingLanding), and each takes Stats.Damage when it lands; then it recharges for
+-- item.Pad.Recharge seconds. Clients get "M<n>" (the plate springs, a thud). Players are thrown by their own client
+-- (Controllers.LaunchPadController); it tells the server through Remotes.LaunchPad (pad id, where to), which checks the
+-- player stands by the pad and isn't launching faster than Cooldown, and sends "P<UserId>" to every client.
+-- Studio: each bell and pad prints what it did every LogSeconds (bells: rings and monsters lured; pads: monsters thrown,
+-- their landing damage and kills), and every player launch.
+
+local Gadgets = require(Data:WaitForChild("Gadgets"))
+local LaunchPadMath = require(RS:WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("LaunchPadMath"))
+local BELL, PAD = Gadgets.Bell, Gadgets.LaunchPad
+local gadgetState = setmetatable({}, { __mode = "k" }) -- [obj] = per-bell / per-pad counters
+
+local function gstate(obj, now)
+	local g = gadgetState[obj]
+	if not g then
+		g = { Next = now, LogAt = now, Rings = 0, Lured = 0, Bosses = 0, Stopped = 0, Thrown = 0, Damage = 0, Kills = 0, Launches = 0 }
+		gadgetState[obj] = g
+	end
+	return g
+end
+
+local function ownerName(obj)
+	return obj.Owner and obj.Owner.Name or "?"
+end
+
+local function isPhase(s)
+	local ab = s.Data.Abilities
+	return ab ~= nil and table.find(ab, "Phase") ~= nil
+end
+
+Handlers.Bell = {
+	Every = BELL.TickSeconds or 0.25,
+	Config = { LogSeconds = 0 }, -- (its own log line)
+	Run = function(obj, now, enemies)
+		local g = gstate(obj, now)
+		local spec = obj.Item.Bell
+		if spec and now >= g.Next then
+			local c = obj.CFrame.Position
+			local list = StructureEffectService.Near(enemies, c, obj.Stats.LureRadius or 30, nil, nil, false)
+			local n = 0
+			for _, e in ipairs(list) do
+				if n >= (BELL.MaxLured or 150) then break end
+				local s = e.S
+				if not isPhase(s) then
+					local boss = s.Data.IsBoss
+					local stop = (not boss) and spec.Stop or 0
+					if EnemyService:Lure(s, obj, now + spec.Lure * (boss and BELL.BossLure or 1), stop, BELL.StopImmune) then
+						n += 1
+						if boss then g.Bosses += 1 end
+						if stop > 0 then g.Stopped += 1 end
+					end
+				end
+			end
+			if n > 0 then
+				g.Next = now + spec.Every
+				g.Rings += 1
+				g.Lured += n
+				StructureEffectService.Fx(obj, "R" .. n)
+			end
+		end
+		if IS_STUDIO and now - g.LogAt >= (BELL.LogSeconds or 5) then
+			if g.Rings > 0 then
+				print(("[StructureEffectService] %s (%s) of %s: rang %d times in %.0f s, lured %d monsters (%d bosses briefly), stopped %d"):format(
+					obj.Item.Name, tostring(obj.Item.Rarity), ownerName(obj), g.Rings, now - g.LogAt, g.Lured, g.Bosses, g.Stopped))
+			end
+			g.LogAt, g.Rings, g.Lured, g.Bosses, g.Stopped = now, 0, 0, 0, 0
+		end
+	end,
+}
+
+-- which way a monster is thrown: back towards its rift (the first point of its route), else against its facing,
+-- else away from the map centre
+local function throwDir(s, from)
+	local rift = s.Points and s.Points[1]
+	if rift then
+		local d = Vector3.new(rift.X - from.X, 0, rift.Z - from.Z)
+		if d.Magnitude > 4 then return d.Unit end
+	end
+	local f = s.Facing
+	if f and Vector3.new(f.X, 0, f.Z).Magnitude > 0.1 then return -Vector3.new(f.X, 0, f.Z).Unit end
+	local o = Vector3.new(from.X, 0, from.Z)
+	return o.Magnitude > 1 and o.Unit or Vector3.new(0, 0, 1)
+end
+
+-- the solids monsters can't land in, with the height of their tops (the structure's top)
+local function landingSolids()
+	local out = {}
+	for _, b in ipairs(EnemyService:Solids()) do
+		local o = b.Obj
+		local top = o and o.CFrame and o.Size and (o.CFrame.Y + o.Size.Y / 2) or math.huge
+		table.insert(out, { CF = b.CF, X = b.X, Z = b.Z, HX = b.HX, HZ = b.HZ, Reach = b.Reach, Round = b.Round, Top = top })
+	end
+	return out
+end
+
+local function groundY(x, z) return EnemyService:GroundY(x, z) end
+
+Handlers.LaunchPad = {
+	Every = PAD.TickSeconds or 0.25,
+	Config = { LogSeconds = 0 }, -- (its own log line)
+	Run = function(obj, now, enemies)
+		local g = gstate(obj, now)
+		local spec = obj.Item.Pad
+		if spec and now >= g.Next then
+			local cf, size = obj.CFrame, obj.Size
+			local c = cf.Position
+			local bottom, top = c.Y - size.Y / 2, c.Y + size.Y / 2
+			-- ground monsters whose middle is over the pad
+			local list = StructureEffectService.Near(enemies, c, size.X * 0.75, bottom - 3, top + 2, false)
+			local solids, thrown = nil, 0
+			for _, e in ipairs(list) do
+				if thrown >= spec.Batch then break end
+				local s = e.S
+				local lp = cf:PointToObjectSpace(Vector3.new(s.Ground.X, c.Y, s.Ground.Z))
+				if not s.Data.IsBoss and not s.Knock and now >= (s.FlingImmune or 0)
+					and math.abs(lp.X) <= size.X / 2 + 0.5 and math.abs(lp.Z) <= size.Z / 2 + 0.5 then
+					solids = solids or landingSolids()
+					local to, dist, arc = LaunchPadMath.FlingLanding(s.Ground, throwDir(s, s.Ground), spec.Fling, {
+						MinDist = PAD.MinFling, Radius = s.Radius, MaxRadius = PAD.FlingMaxRadius, MaxClimb = PAD.FlingMaxClimb,
+						Solids = solids, GroundY = groundY,
+						ArcFrac = PAD.FlingArc.Frac, ArcMin = PAD.FlingArc.Min, ArcMax = PAD.FlingArc.Max,
+					})
+					if to then
+						local dur = PAD.FlingTime.Base + PAD.FlingTime.PerStud * dist
+						if EnemyService:Fling(s, to, arc, dur, PAD.LandStun) then
+							thrown += 1
+							s.FlingImmune = now + dur + (PAD.FlingImmune or 1)
+							local dmg = obj.Stats.Damage or 0
+							task.delay(dur, function()
+								local before = s.Health
+								if EnemyService:GetEnemies()[s.Model] == s and before and before > 0 then
+									local killed = StructureEffectService.Hurt(obj, s, dmg, "LaunchPad", to)
+									g.Damage += math.min(dmg, before)
+									if killed then g.Kills += 1 end
+								end
+							end)
+						end
+					end
+				end
+			end
+			if thrown > 0 then
+				g.Next = now + spec.Recharge
+				g.Thrown += thrown
+				StructureEffectService.Fx(obj, "M" .. thrown)
+			end
+		end
+		if IS_STUDIO and now - g.LogAt >= (PAD.LogSeconds or 5) then
+			if g.Thrown > 0 then
+				print(("[StructureEffectService] %s (%s) of %s: threw %d monsters back in %.0f s, %.4g landing damage, %d kills"):format(
+					obj.Item.Name, tostring(obj.Item.Rarity), ownerName(obj), g.Thrown, now - g.LogAt, g.Damage, g.Kills))
+			end
+			g.LogAt, g.Thrown, g.Damage, g.Kills = now, 0, 0, 0
+		end
+	end,
+}
+
+-- players: the client says it launched from a pad (Remotes.LaunchPad: pad id, "Roof" | "Ground", flat distance, rise)
+do
+	local Remotes = RS:WaitForChild("Remotes")
+	local remote = Remotes:FindFirstChild("LaunchPad")
+	if not remote then
+		remote = Instance.new("RemoteEvent")
+		remote.Name = "LaunchPad"
+		remote.Parent = Remotes
+	end
+	local last = setmetatable({}, { __mode = "k" })
+	remote.OnServerEvent:Connect(function(player, padId, kind, dist, rise)
+		if type(padId) ~= "string" then return end
+		local now = os.clock()
+		if now - (last[player] or -math.huge) < (PAD.Cooldown or 0.9) * 0.8 then return end
+		local obj = PlacementService:Get(padId)
+		if not obj or obj.Kind ~= "LaunchPad" or obj.Dead or not tracked[obj] then return end
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not hrp then return end
+		local c = obj.CFrame.Position
+		if Vector3.new(hrp.Position.X - c.X, 0, hrp.Position.Z - c.Z).Magnitude > obj.Size.X / 2 + (PAD.MaxPadDistance or 14) then return end
+		last[player] = now
+		StructureEffectService.Fx(obj, "P" .. player.UserId) -- (that player's own client already played it)
+		if IS_STUDIO then
+			print(("[StructureEffectService] %s (%s) of %s threw %s onto %s, %.0f studs away, %+.0f studs up"):format(
+				obj.Item.Name, tostring(obj.Item.Rarity), ownerName(obj), player.Name, kind == "Roof" and "a roof" or "the ground",
+				tonumber(dist) or 0, tonumber(rise) or 0))
+		end
+	end)
+end
+
 return StructureEffectService

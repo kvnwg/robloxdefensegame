@@ -489,6 +489,8 @@ function InventoryController:Start()
 			n, unit = (st.Damage or 0) * (st.FireRate or 0), "DPS"
 		elseif it.Kind == "Spikes" and st.Damage then
 			n, unit = st.Damage, "SPIKE DPS"
+		elseif it.Kind == "LaunchPad" and st.Damage then -- (Data.Gadgets: the hit a thrown monster takes on landing)
+			n, unit = st.Damage, "LANDING HIT"
 		elseif st.Health then
 			n, unit = st.Health, "HEALTH"
 		else
