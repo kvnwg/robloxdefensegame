@@ -584,9 +584,9 @@ Worlds.List = {
 			Accent = Color3.fromRGB(138, 132, 156),
 			Sky    = Color3.fromRGB(177, 173, 189),
 		},
-		Mechanic = "Darkness limits turret vision unless lanterns are nearby; ghosts pass through walls.",
+		Mechanic = "Darkness cuts turret range unless a room or fortress stands nearby; ghosts pass through walls.",
 		Mechanics = {
-			Darkness = { TurretRangeMult = 0.5, LanternRadius = 35 },
+			Darkness = { TurretRangeMult = 0.5, LightRadius = 35 }, -- full range within LightRadius of a room or fortress (lanterns removed 2026-12-16)
 			ClockTime = 0,
 		},
 		Waves = {

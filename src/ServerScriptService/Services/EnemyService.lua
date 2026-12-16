@@ -325,8 +325,8 @@ end
 
 -- Damage numbers: damage is summed per enemy and sent every DamageNumbers.BatchSeconds on the
 -- DamageFx unreliable remote as a list of { position, amount, flags }.
--- flags = kind (1 Turret, 2 Mine, 4 Other) + 8 if big hit + 16 if boss.
-local FX_KIND = { Turret = 1, Mine = 2, Other = 4 }
+-- flags = kind (1 Turret, 2 Mine, 4 Other) + 8 if big hit + 16 if boss. Spiked rings use the Mine colour (orange).
+local FX_KIND = { Turret = 1, Mine = 2, Spikes = 2, Other = 4 }
 local pendingFx = {} -- [state] = { Amount, Kind, Pos }
 local function queueFx(state, amount, source)
 	if amount <= 0 or amount ~= amount or amount == math.huge then return end
@@ -662,7 +662,8 @@ end
 -- Monsters never stand inside a placed thing (user request 2026-12-15, "make it so that monsters cant actually enter
 -- the rooms"): one that overlaps a footprint (grown by its radius) is moved out the shortest way, and it attacks that
 -- thing instead of whatever it was after (a player inside, say). Flyers only collide with rooms; "Phase" ghosts with
--- nothing. A few passes, for monsters between two footprints.
+-- nothing. A few passes, for monsters between two footprints. Spiked rings (Round) are discs: pushed straight out
+-- from their middle.
 local function pushOut(s, list, now)
 	if s.Phase then return end
 	local g = s.Ground
@@ -676,7 +677,12 @@ local function pushOut(s, list, now)
 			if b.Room or not flying then
 				local dx, dz = gx - b.X, gz - b.Z
 				local reach = b.Reach + r
-				if dx * dx + dz * dz < reach * reach then
+				if b.Round and dx * dx + dz * dz < reach * reach then
+					local d = math.sqrt(dx * dx + dz * dz)
+					if d < 1e-3 then dx, dz, d = 0, -1, 1 end
+					gx, gz = b.X + dx / d * reach, b.Z + dz / d * reach
+					moved, blocker = true, b.Obj
+				elseif dx * dx + dz * dz < reach * reach then
 					local lp = b.CF:PointToObjectSpace(Vector3.new(gx, b.CF.Y, gz))
 					local ex, ez = b.HX + r, b.HZ + r
 					local ax, az = math.abs(lp.X), math.abs(lp.Z)

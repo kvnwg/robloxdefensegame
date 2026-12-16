@@ -1505,46 +1505,15 @@ Builders.BeastMaw = function(b)
 	return (pv * CF(0, -0.12, -1.5)).Position, head
 end
 
--- SpiritBrazier: Brazier (iron bowl with skulls on three clawed legs, a flickering ghost flame) or Lantern (an
--- ornate ghost lantern hung from a bracket, spout in front).
+-- SpiritBrazier: an iron bowl with skulls on three clawed legs and a flickering ghost flame (Variant "Brazier"; the
+-- hanging ghost-lantern variant was removed with the lanterns on 2026-12-16).
 Builders.SpiritBrazier = function(b)
-	local m, y0, c, v = b.m, b.y0, b.c, b.v
+	local m, y0, c = b.m, b.y0, b.c
 	local ghost = neon(c)
 	local iron = rgb(44, 42, 54)
 	K.cylY(m, "Slab", 3.4, 0.35, CF(0, y0 + 0.175, 0), rgb(70, 66, 86), MAT.Slate, SOLID)
 	tierBand(b, 3.44, y0 + 0.3)
 	smoke(anchor(m, CF(0, y0 + 0.4, 0), V3(2.6, 0.1, 2.6)), K.lighter(c, 0.2), 2.5, 0.5)
-
-	if v == "Lantern" then
-		P(m, "Plinth", V3(2.2, 0.9, 2.2), CF(0, y0 + 0.8, 0), rgb(86, 82, 100), MAT.Slate, SOLID)
-		P(m, "PlinthCap", V3(2.4, 0.16, 2.4), CF(0, y0 + 1.3, 0), rgb(110, 106, 126), MAT.Slate, SOLID)
-		for i = 0, 7 do
-			local a = i / 8 * TAU
-			K.cylY(m, "Fence", 0.1, 0.6, CF(math.cos(a) * 1.55, y0 + 0.65, math.sin(a) * 1.55), iron, METAL, SMALL)
-			pyramid(m, "FenceSpike", 0.16, 0.28, CF(math.cos(a) * 1.55, y0 + 0.95, math.sin(a) * 1.55), iron, METAL)
-		end
-		local hy = y0 + 1.38
-		local head, barrel, pivotAt = K.newHead(hy)
-		K.cylY(head, "Post", 0.3, 1.8, CF(0, hy + 0.9, 0.65), iron, METAL)
-		bar(head, "Arm", V3(0, hy + 1.75, 0.65), V3(0, hy + 1.95, -0.1), 0.16, 0.16, iron)
-		ring(head, "Scroll", 0.18, 0.06, 0.06, CF(0, hy + 1.55, 0.45) * ANG(0, 0, RAD(90)), iron, METAL, 8)
-		local pv = pivotAt(1.15, -0.2)
-		P(barrel, "LanternTop", V3(1.15, 0.16, 1.15), pv * CF(0, 0.75, 0), iron, METAL)
-		P(barrel, "LanternBottom", V3(1.15, 0.16, 1.15), pv * CF(0, -0.75, 0), iron, METAL)
-		for _, s in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
-			P(barrel, "LanternPost", V3(0.1, 1.5, 0.1), pv * CF(s[1] * 0.52, 0, s[2] * 0.52), b.tr, b.trm, SMALL)
-		end
-		P(barrel, "Glass", V3(1.0, 1.36, 1.0), pv, GLASS, MAT.Glass, { transp = 0.6, shadow = false })
-		local fl = group(barrel, "Flame", pv, { Bob = 0.06, BobSpeed = 6 })
-		blob(fl, "Flame", V3(0.6, 0.95, 0.6), pv * CF(0, -0.1, 0), ghost, NEON, SMALL)
-		blob(fl, "FlameCore", V3(0.3, 0.55, 0.3), pv * CF(0, -0.15, 0), WHITE:Lerp(ghost, 0.3), NEON, SMALL)
-		pyramid(barrel, "Roof", 1.0, 0.55, pv * CF(0, 0.83, 0), iron, METAL)
-		ring(barrel, "Handle", 0.2, 0.06, 0.06, pv * CF(0, 1.55, 0) * ANG(0, 0, RAD(90)), b.tr, b.trm, 8)
-		K.cylZ(barrel, "Spout", 0.42, 0.55, pv * CF(0, -0.1, -0.8), iron, METAL, SMALL)
-		K.cylZ(barrel, "SpoutBell", 0.7, 0.16, pv * CF(0, -0.1, -1.08), b.tr, b.trm, SMALL)
-		K.cylZ(barrel, "SpoutGlow", 0.48, 0.04, pv * CF(0, -0.1, -1.17), ghost, NEON, SMALL)
-		return (pv * CF(0, -0.1, -1.2)).Position, head
-	end
 
 	for i = 0, 2 do
 		local a = i / 3 * TAU + RAD(90)

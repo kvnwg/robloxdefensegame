@@ -235,8 +235,6 @@ return {
 			-- up on clients for Time seconds, past its height by Overshoot, with dust (x room width) and a clunk
 			DeckFx = { Time = 0.3, Overshoot = 1.4, Dust = 0.55, Volume = 0.7, MaxAge = 1.5 },
 		},
-		-- Lanterns grow with rarity too (model and footprint scaled; by tier order)
-		LanternScale = { [1] = 1, [2] = 1, [3] = 1.1, [4] = 1.2, [5] = 1.3, [6] = 1.4, [7] = 1.5, [8] = 1.6, [9] = 1.7, [10] = 1.85 },
 		-- falling stacks (user request 2026-12-15, PlacementService Fall/Settle): a stacked piece stands on everything under
 		-- its footprint whose top meets its floor, and drops only when the last of them is gone
 		Fall = {
@@ -255,7 +253,7 @@ return {
 			TurretSearch = 24, TurretSearchStep = 3,
 		},
 		Connect = {
-			Kinds = { Wall = true, Barricade = true, Room = true, Platform = true, Lantern = true },
+			Kinds = { Wall = true, Barricade = true, Room = true, Platform = true },
 			Distance = 4,         -- snaps when the piece is within this gap of a side (studs)
 			ContactBonus = 2,     -- a spot touching more structures wins by this much per contact (studs)
 			Magnet = 1.5,         -- pulls to a flush corner or the centre of the side within this (studs)
@@ -286,16 +284,28 @@ return {
 		ChainFalloff = 0.7,       -- damage multiplier per jump
 	},
 
-	-- Lanterns are support pieces (user question 2026-12-14 "what does it even do"): every turret within a
-	-- lantern's LightRadius gets +Boost range and +Boost fire rate. Rarer lanterns boost more; only the best
-	-- lantern on a turret counts (no stacking). In the Haunted Forest the light also lifts the Darkness.
-	Lantern = {
-		Boost = { Common = 0.08, Uncommon = 0.10, Rare = 0.12, Epic = 0.15, Legendary = 0.18,
-			Mythic = 0.22, Divine = 0.26, Celestial = 0.30, Cosmic = 0.35, Infinite = 0.40 },
-		RefreshSeconds = 0.5,  -- how often turrets look for the lanterns around them
-		-- the lamp's PointLight is only a soft pool (the build ring shows the real radius): LightRadius x LightRangeFrac,
-		-- clamped to LightMin..LightMax studs, so a few lanterns don't flood daylight grass
-		LightRangeFrac = 0.22, LightMin = 14, LightMax = 28, LightBrightness = 1.3,
+	-- Spiked rings (structure Kind "Spikes", user request 2026-12-16, "u can add some structures that might damage them
+	-- though, like a large spiked ring"; lanterns were removed the same day). A round ring of spikes with a gap at its
+	-- front for players; monsters can't walk into it (a round solid, EnemyService pushOut) and those within AttractRadius
+	-- go for it. Every TickSeconds each ring hurts up to MaxTargets (+ MaxTargetsPerTier per tier above Common) ground
+	-- monsters whose edge is within Reach studs of it and whose height overlaps its spikes (flyers fly over; bosses are
+	-- hurt). Damage per second to each = DpsFrac x the DPS a turret of the same Chance fires with (Data.TurretRoles
+	-- Balance: BaseDps x Chance^Exponent x TierDpsMult x FireRateMult x DamageMult, role x1); ItemCatalog stores it as
+	-- item.Stats.Damage, so mutations and traits apply and the bag / Index / tag show it. Turret buffs don't apply.
+	-- Kills pay like turret kills (EnemyService:Damage with the ring's owner as the source). StructureEffectService;
+	-- clients draw the stabs (StructureFxController, sound Audio.Sfx.SpikeHit).
+	Spikes = {
+		TickSeconds = 0.25,
+		DpsFrac = 0.35,
+		MaxTargets = 6, MaxTargetsPerTier = 1,
+		Reach = 1.5,          -- studs between a monster's edge and the ring's edge that still count as touching
+		-- by tier order (Common .. Infinite): ring diameter and spike height (studs), attract radius
+		Diameter = { 12, 14, 16, 18, 21, 24, 27, 30, 33, 36 },
+		Height = { 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 10 },
+		Attract = { 18, 20, 22, 25, 28, 30, 33, 35, 38, 40 },
+		DoorWidth = 4.5,      -- the gap at the ring's front (model -Z) players walk in through (studs; ItemModels)
+		FxPoints = 3,         -- clients get up to this many stab points per tick (sparks + a soft hit sound)
+		LogSeconds = 5,       -- Studio only: each ring prints its damage per second and kills this often (0 = off)
 	},
 
 	-- Player combat (Phase 5)

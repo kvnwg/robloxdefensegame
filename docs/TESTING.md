@@ -100,7 +100,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 
 ### Phase 14: World 7 — Haunted forest
 1. DEBUG > **Unlock worlds**, pick world 7 (Haunted Forest) and START: it is night, with dead purple trees, gravestones, glowing mushrooms, wisps and purple crypt gates.
-2. Turrets shoot only at half range. Roll/give a lantern (Glowshroom Lantern or Spirit Lantern) and place it near your turrets: turrets within its light radius get their full range back.
+2. Turrets shoot only at half range. Place a room (or a fortress) near your turrets: turrets within 35 studs of it get their full range back (there are no lanterns since D26).
 3. Ghost enemies (Wisp Wanderer, Banshee Caller, the Crypt Sovereign boss) walk straight through walls instead of attacking them.
 
 ### Phase 15: World 8 — Sky realm
@@ -133,7 +133,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 1. DEBUG > **Unlock worlds**, REBIRTH: works while a D14 step is met. Past the 5th rebirth, REBIRTH again needs a new world 8 clear.
 2. Place a wall, let enemies damage it, pick it up and place it again: it keeps its damage.
 3. A new run starts with 300 Coins and 40 s before wave 1; boss waves are beatable with a few turrets.
-4. Haunted Forest: a turret without a lantern near it doesn't fire at enemies 15+ studs away; with a lantern it uses its full range.
+4. Haunted Forest: a turret with no room within 35 studs doesn't fire at enemies past half its range; with a room within 35 studs it uses its full range.
 
 ### Quality pass 1: Lighting (Grasslands)
 1. Set Lighting > Technology = Future (Properties). Press Play: the lobby has the bright Grasslands look with a cartoon cloud sky.
@@ -214,7 +214,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 
 ### Structure connections (D9)
 0. Stacking: place a Timber Shack, then hold another structure over it: the ghost sits on its roof; place it (a two-storey shack). Pick up the bottom one: the top one drops to the ground (see "Falling stacks" below).
-1. Press Play, start a run, DEBUG > +1K coins and roll (or `DebugRequest("GiveItem", id)`) a few walls, rooms, a platform and a lantern.
+1. Press Play, start a run, DEBUG > +1K coins and roll (or `DebugRequest("GiveItem", id)`) a few walls, rooms and a platform.
 2. Place a room, then hold a wall near one of its sides: the room's sides glow; the wall slides along the side and clicks to both corners and the centre; press R to turn it across the side (a wall sticking out of the corner).
 3. Place walls end to end: a straight line with one post at each joint; turn one with R at the end of a line: an L corner.
 4. Place a second room next to the first: flush, same floor height, one post where they meet; the first room's wall-slot ledge on that side disappears (and that slot no longer glows for turrets).
@@ -525,19 +525,11 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 10. Break the shack too: the turret drops to the ground where it stood. EQUIP BEST still reads "Turrets 1/3". Break a lone platform with a turret on it while standing under it: the turret lands next to you, not inside you.
 11. Sell a structure with a turret on it: the turret goes back to your bag, as before.
 
-### New structures, lantern shapes, tag declutter (2026-12-15)
-1. Press Play, PLAY SOLO. Open ODDS: the list has 151 items, including Aurora Deck, Sunfall Beacon, Prismatic Rampart, Nova Lantern, Nebula Dais and Paradox Barrier. In a Swamp run it also has the Bogfire Lantern.
-2. Give yourself lanterns from the client command bar, one id at a time (about a second apart): `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "StoneLanternShrine")`, then `BogfireLantern`, `SunfallBeacon`, `NovaLantern`, `LighthouseBeacon`. You can place 3 at a time: pick one up to place the next.
-3. Place them in a row. Each has its own shape:
-   - Stone Lantern Shrine: a stone garden lantern with glowing windows.
-   - Bogfire Lantern: a crooked post with a lime jar of fireflies.
-   - Sunfall Beacon: a tall marble spire with an amber orb and sun rays.
-   - Nova Lantern: a crystal pillar with a spiky star in a gold cage.
-   - Lighthouse Beacon: a red and white striped tower with a lamp room.
-4. In daylight the grass around them keeps its colour (no yellow-green flood). DEBUG > **Toggle night**: each lantern lights a soft pool around itself.
-5. Place a Stilt Platform and mount two turrets side by side on its roof (build mode, roof pads). From the plaza only one tag shows where they overlap, and the platform's own tag is hidden. Move the camera until they separate: both turret tags fade in.
-6. Let enemies hit the platform: its tag and health bar appear above the turrets, clear of their models.
-7. Test > Device > iPhone: place two lanterns next to each other; their "LANTERN +N% TURRETS" lines never run into each other (the rarer one stays).
+### New structures, tag declutter (2026-12-15; lanterns removed 2026-12-16)
+1. Press Play, PLAY SOLO. Open ODDS: the list includes Aurora Deck, Prismatic Rampart, Nebula Dais and Paradox Barrier, and no lantern (167 items in the game since D26).
+2. Place a Stilt Platform and mount two turrets side by side on its roof (build mode, roof pads). From the plaza only one tag shows where they overlap, and the platform's own tag is hidden. Move the camera until they separate: both turret tags fade in.
+3. Let enemies hit the platform: its tag and health bar appear above the turrets, clear of their models.
+4. Test > Device > iPhone: place two spiked rings next to each other; their tags never run into each other (the rarer one stays).
 
 ### Performance pass (2026-12-15)
 1. In Edit, command bar: `local n = 0 for _, k in ipairs(game.ServerStorage.MonsterKit:GetChildren()) do for _, d in ipairs(k:GetDescendants()) do if d:IsA("BasePart") then n += 1 end end end print(n)` prints about 860 (it was 9,659 before the bake, with the old Grasslands kits; `ServerStorage.MonsterKitBackup` holds the old kits).
@@ -564,7 +556,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 4. Stand in front of the Crystal Bastion and press DEBUG > **Hit structure 30%**. The room nearest you crumbles: its blocks tip outward, fall and fade in a cloud of dust with a crash, and a low mound of rubble stays on its floor. A toast says "A room of your Crystal Bastion fell! 3 of 4 left". The turret on it drops onto the next room's roof.
 5. Press it three more times: one more room falls each time, and the last one topples the fortress ("was toppled!"). The turret lands on the ground.
 6. Place a fresh one and let a wave of goblins attack it: they chew through the nearest room, walk over its rubble and start on the next one.
-7. Rarer walls are long ramparts of rooms (Infinite: 5 × 2 rooms) and rarer lanterns are taller.
+7. Rarer walls are long ramparts of rooms (Infinite: 5 × 2 rooms).
 
 ### Rarer turrets build louder (2026-12-15)
 1. Press Play, PLAY SOLO, and place a Common, a Rare, an Epic, a Legendary, a Mythic and an Infinite turret one after another (`GiveItem` ids: PebbleShooter, RivetGun (Rare), PlasmaPinwheel (Epic), MeteorHammer, KrakenCannon, TheLastShot). The bag must have room to pick one back up; a full turret cap needs one sold or picked up first.
@@ -762,3 +754,13 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 3. Double-click 10 hexes in a row: 10 buys, each with `-> ok`.
 4. Magnet: DEBUG `Magnet 0/3/6` then `Gold ring` in a solo run, standing still: the Output shows the radius (9 / 18
    / 30 studs) and which ring piles were picked up (none / 10–16 / 10–28 studs).
+
+### Spiked rings, no lanterns (2026-12-16)
+1. Press Play, PLAY SOLO. ODDS lists no lantern (Grasslands: 123 items); the Index (167 items) has no lantern tiles; a long Auto Roll never gives one.
+2. DEBUG SetWave 20, START WAVE. From the client command bar give a ring: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "ThornRing")` (then `RazorHalo`, `EndlessThornwheel`). Place it on a road about 60 studs out.
+3. Monsters near it turn to it and crowd round it (never inside), take orange damage numbers and die; bursts fly off the spikes next to them with a soft stab. Every 5 s the Output prints `[StructureEffectService] <ring> (<tier>) of <you>: X damage/s to N monsters, K kills in 5 s`. Fliers pass over it unhurt.
+4. Walk in through the ring's gap: ground monsters can't reach you while it stands. DEBUG Hit structure 30% next to it: the tag's health bar drops.
+5. Rarer rings are wider and taller, with more spikes, metal bands (Epic+), glowing tips (Legendary+), shards (Mythic+) and a crystal crown (Divine+); Infinite tips are rainbow.
+6. Bag card: SPIKE DPS; tag: tier, N DPS and health; select card: "/s each" and "hits N at once"; Index tooltip: "Hurts every monster touching it".
+7. A ring can't be stacked on anything and nothing stacks on it; holding a wall over it shows "Something is in the way".
+8. Old save: edit `ProfileTemplate` for one Play as in `docs/design-review/spike-rings/BRIEF.md` (Checks 3: lanterns in the Index, the rarest pull and a checkpoint's bag and placed list). The Output prints `[ProgressionService] <you>: removed items cleared from the save (3 entries)`, the Index shows no lantern, and CONTINUE restores the checkpoint without them. Undo the edit.

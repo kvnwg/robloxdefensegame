@@ -2,9 +2,10 @@
 Structures data. Array ordered from most common to rarest.
 Tier is derived from Chance (1 in N) via Rarities.FromChance. Chance must be >= 2 to be rollable.
 Fields: Id, Name, Category, Chance, World (nil = every world, number = exclusive to that world), Description, Color (model main color),
-Kind (Wall|Barricade|Room|Platform|Lantern; traps/mines were removed 2026-12-14), Stats = { Health, AttractRadius, Regen }, Footprint (Vector3 studs),
+Kind (Wall|Barricade|Room|Platform|Spikes; traps/mines were removed 2026-12-14, lanterns 2026-12-16), Stats = { Health, AttractRadius, Regen }, Footprint (Vector3 studs),
 Shelter (Room only, protects from weather), Snap (Room/Platform snap to neighbors), TurretSlots = { Roof, Wall } (Room only),
-Height (Platform, raised deck height), LightRadius (Lantern).
+Height (Platform, raised deck height).
+Spikes (spiked rings) get their footprint, AttractRadius and damage from GameConfig.Spikes by tier (ItemCatalog).
 Stats are fixed numbers (about base * Chance^0.45) so older items become obsolete.
 ]]
 
@@ -46,14 +47,6 @@ return {
 		Kind = "Platform", Stats = { Health = 7600, AttractRadius = 0, Regen = 0 },
 		Footprint = Vector3.new(12, 1, 12), Shelter = false, Snap = true,
 		Height = 6,
-	},
-	{
-		Id = "GlowshroomLantern", Name = "Glowshroom Lantern", Category = "Structure", Chance = 880000, World = nil,
-		Description = "A giant mushroom lamp that lights up the dark.",
-		Color = Color3.fromRGB(120, 255, 200),
-		Kind = "Lantern", Stats = { Health = 47000, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(3, 8, 3), Shelter = false, Snap = false,
-		LightRadius = 70,
 	},
 	{
 		Id = "CrystalBastion", Name = "Crystal Bastion", Category = "Structure", Chance = 220000000, World = nil,
@@ -116,14 +109,6 @@ return {
 		Kind = "Room", Stats = { Health = 790000, AttractRadius = 0, Regen = 0 },
 		Footprint = Vector3.new(20, 12, 20), Shelter = true, Snap = true,
 		TurretSlots = { Roof = 3, Wall = 6 },
-	},
-	{
-		Id = "SpiritLantern", Name = "Spirit Lantern", Category = "Structure", Chance = 500000000, World = 7,
-		Description = "A ghostly lantern whose glow keeps your turrets seeing in the dark.",
-		Color = Color3.fromRGB(190, 160, 255),
-		Kind = "Lantern", Stats = { Health = 1200000, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(3, 8, 3), Shelter = false, Snap = false,
-		LightRadius = 35,
 	},
 	{
 		Id = "ThunderheadBarricade", Name = "Thunderhead Barricade", Category = "Structure", Chance = 500000000000000, World = 8,
@@ -197,14 +182,6 @@ return {
 		Height = 6,
 	},
 	{
-		Id = "LanternPost", Name = "Lantern Post", Category = "Structure", Chance = 250, World = nil,
-		Description = "A sturdy post with a warm light. Turrets in its light shoot farther and faster.",
-		Color = Color3.fromRGB(255, 210, 120),
-		Kind = "Lantern", Stats = { Health = 1200, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(3, 8, 3), Shelter = false, Snap = false,
-		LightRadius = 45,
-	},
-	{
 		Id = "CactusThornWall", Name = "Cactus Thorn Wall", Category = "Structure", Chance = 700, World = 2,
 		Description = "A desert wall of prickly cactus that pricks the curious.",
 		Color = Color3.fromRGB(80, 170, 90),
@@ -244,14 +221,6 @@ return {
 		TurretSlots = { Roof = 2, Wall = 4 },
 	},
 	{
-		Id = "BeaconLantern", Name = "Beacon Lantern", Category = "Structure", Chance = 400000, World = nil,
-		Description = "A tall beacon that floods the area with light.",
-		Color = Color3.fromRGB(255, 240, 160),
-		Kind = "Lantern", Stats = { Health = 33200, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(3, 10, 3), Shelter = false, Snap = false,
-		LightRadius = 90,
-	},
-	{
 		Id = "ThornwoodWall", Name = "Thornwood Wall", Category = "Structure", Chance = 700000, World = nil,
 		Description = "A living wall of thorns that slowly knits itself.",
 		Color = Color3.fromRGB(90, 130, 60),
@@ -273,14 +242,6 @@ return {
 		Color = Color3.fromRGB(255, 100, 40),
 		Kind = "Wall", Stats = { Health = 579000, AttractRadius = 55, Regen = 5790 },
 		Footprint = Vector3.new(14, 7, 2), Shelter = false, Snap = false,
-	},
-	{
-		Id = "EverlightLantern", Name = "Everlight Lantern", Category = "Structure", Chance = 800000000, World = nil,
-		Description = "A star in a jar that never dims.",
-		Color = Color3.fromRGB(255, 255, 200),
-		Kind = "Lantern", Stats = { Health = 1010000, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(3, 10, 3), Shelter = false, Snap = false,
-		LightRadius = 120,
 	},
 	-- Mythic
 	{
@@ -390,14 +351,6 @@ return {
 		Height = 8,
 	},
 	{
-		Id = "StoneLanternShrine", Name = "Stone Lantern Shrine", Category = "Structure", Chance = 900, World = nil,
-		Description = "A calm stone lantern that lights wide.",
-		Color = Color3.fromRGB(190, 190, 170),
-		Kind = "Lantern", Stats = { Health = 5.34e+03, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(3, 8, 3), Shelter = false, Snap = false,
-		LightRadius = 55,
-	},
-	{
 		Id = "BarnFortress", Name = "Barn Fortress", Category = "Structure", Chance = 7e+03, World = 1,
 		Description = "A big red grassland barn with roof room for turrets.",
 		Color = Color3.fromRGB(200, 70, 60),
@@ -437,23 +390,6 @@ return {
 		Kind = "Barricade", Stats = { Health = 4.15e+05, AttractRadius = 89, Regen = 1.25e+03 },
 		Footprint = Vector3.new(9, 5, 3), Shelter = false, Snap = false,
 		Style = "Stone",
-	},
-	{
-		Id = "LighthouseBeacon", Name = "Lighthouse Beacon", Category = "Structure", Chance = 3e+08, World = nil,
-		Description = "A great lighthouse that floods the land with light.",
-		Color = Color3.fromRGB(250, 250, 240),
-		Kind = "Lantern", Stats = { Health = 1.63e+06, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(4, 14, 4), Shelter = false, Snap = false,
-		LightRadius = 140,
-	},
-	{
-		Id = "ObeliskLantern", Name = "Obelisk Lantern", Category = "Structure", Chance = 2e+06, World = 2,
-		Description = "A desert obelisk glowing with sun-gold light.",
-		Color = Color3.fromRGB(235, 200, 110),
-		Kind = "Lantern", Stats = { Health = 1.71e+05, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(3, 10, 3), Shelter = false, Snap = false,
-		LightRadius = 100,
-		Style = "Marble",
 	},
 	{
 		Id = "IronColossusWall", Name = "Iron Colossus Wall", Category = "Structure", Chance = 8e+09, World = nil,
@@ -516,17 +452,8 @@ return {
 		TurretSlots = { Roof = 4, Wall = 6 },
 		Style = "Crystal",
 	},
-	-- Expansion 3 (2026-12-15): back above 150 after the traps went; a third Swamp exclusive, Mythic+ lanterns and
-	-- platforms, a Celestial wall and an Infinite barricade.
-	{
-		Id = "BogfireLantern", Name = "Bogfire Lantern", Category = "Structure", Chance = 2e+7, World = 4,
-		Description = "A jar of swamp fireflies on a crooked post. Turrets in its glow shoot farther and faster.",
-		Color = Color3.fromRGB(170, 230, 90),
-		Kind = "Lantern", Stats = { Health = 193000, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(3, 10, 3), Shelter = false, Snap = false,
-		LightRadius = 105,
-		Style = "Wood",
-	},
+	-- Expansion 3 (2026-12-15): back above 150 after the traps went; Mythic+ platforms, a Celestial wall and an Infinite
+	-- barricade (its lanterns were removed with the rest on 2026-12-16).
 	{
 		Id = "AuroraDeck", Name = "Aurora Deck", Category = "Structure", Chance = 4e+10, World = nil,
 		Description = "A crystal deck lit by shifting northern lights, far above any flood.",
@@ -536,27 +463,11 @@ return {
 		Height = 14,
 	},
 	{
-		Id = "SunfallBeacon", Name = "Sunfall Beacon", Category = "Structure", Chance = 3e+13, World = nil,
-		Description = "A marble spire crowned with a piece of the sun.",
-		Color = Color3.fromRGB(255, 215, 120),
-		Kind = "Lantern", Stats = { Health = 1.16e+8, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(4, 14, 4), Shelter = false, Snap = false,
-		LightRadius = 150,
-	},
-	{
 		Id = "PrismaticRampart", Name = "Prismatic Rampart", Category = "Structure", Chance = 2e+16, World = nil,
 		Description = "A crystal wall that splits light into rainbows and mends its own cracks.",
 		Color = Color3.fromRGB(190, 140, 255),
 		Kind = "Wall", Stats = { Health = 6.5e+9, AttractRadius = 100, Regen = 1.3e+8 },
 		Footprint = Vector3.new(16, 9, 2), Shelter = false, Snap = false,
-	},
-	{
-		Id = "NovaLantern", Name = "Nova Lantern", Category = "Structure", Chance = 3e+19, World = nil,
-		Description = "A newborn star caged in crystal. Its light reaches across the battlefield.",
-		Color = Color3.fromRGB(130, 200, 255),
-		Kind = "Lantern", Stats = { Health = 5.82e+10, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(4, 14, 4), Shelter = false, Snap = false,
-		LightRadius = 170,
 	},
 	{
 		Id = "NebulaDais", Name = "Nebula Dais", Category = "Structure", Chance = 5e+20, World = nil,
@@ -616,5 +527,114 @@ return {
 		Kind = "Room", Stats = { Health = 1.46e+11, AttractRadius = 0, Regen = 0 },
 		Footprint = Vector3.new(32, 18, 32), Shelter = true, Snap = true,
 		TurretSlots = { Roof = 4, Wall = 6 },
+	},
+	-- Spiked rings (user request 2026-12-16, "u can add some structures that might damage them though, like a large spiked
+	-- ring"): Kind "Spikes", a round ring of spikes monsters can't walk into. Every monster touching it is hurt
+	-- (StructureEffectService). Size, AttractRadius and the damage per second come from GameConfig.Spikes by tier
+	-- (ItemCatalog); Health is 0.7x a wall of the same Chance. The world ones fill the places the lanterns left.
+	{
+		Id = "ThornRing", Name = "Thorn Ring", Category = "Structure", Chance = 6, World = nil,
+		Description = "A ring of sharpened stakes. Monsters that push against it get stabbed.",
+		Color = Color3.fromRGB(176, 128, 78),
+		Kind = "Spikes", Stats = { Health = 390, Regen = 0 }, Shelter = false, Snap = false,
+		Style = "Wood",
+	},
+	{
+		Id = "StakeCircle", Name = "Stake Circle", Category = "Structure", Chance = 45, World = nil,
+		Description = "Taller stakes lashed into a circle, freshly sharpened.",
+		Color = Color3.fromRGB(150, 104, 62),
+		Kind = "Spikes", Stats = { Health = 975, Regen = 0 }, Shelter = false, Snap = false,
+		Style = "Wood",
+	},
+	{
+		Id = "IronSpikeRing", Name = "Iron Spike Ring", Category = "Structure", Chance = 2500, World = nil,
+		Description = "Iron spikes set in a ring of stone. Crowds that pile onto it get skewered.",
+		Color = Color3.fromRGB(116, 122, 138),
+		Kind = "Spikes", Stats = { Health = 6050, Regen = 0 }, Shelter = false, Snap = false,
+		Style = "Metal",
+	},
+	{
+		Id = "IcicleRing", Name = "Icicle Ring", Category = "Structure", Chance = 9e+4, World = 3,
+		Description = "Icicles as long as spears, frozen into a ring.",
+		Color = Color3.fromRGB(150, 210, 255),
+		Kind = "Spikes", Stats = { Health = 30800, Regen = 92 }, Shelter = false, Snap = false,
+		Style = "Ice",
+	},
+	{
+		Id = "BladedRing", Name = "Bladed Ring", Category = "Structure", Chance = 2.5e+5, World = nil,
+		Description = "Steel blades in a circle. Every monster that crowds it regrets it.",
+		Color = Color3.fromRGB(170, 178, 200),
+		Kind = "Spikes", Stats = { Health = 49000, Regen = 147 }, Shelter = false, Snap = false,
+		Style = "Metal",
+	},
+	{
+		Id = "BoneSpikeRing", Name = "Bone Spike Ring", Category = "Structure", Chance = 2e+6, World = 2,
+		Description = "Bleached bones from the dunes, ground to points.",
+		Color = Color3.fromRGB(232, 218, 188),
+		Kind = "Spikes", Stats = { Health = 126000, Regen = 756 }, Shelter = false, Snap = false,
+		Style = "Bone",
+	},
+	{
+		Id = "BriarRing", Name = "Briar Ring", Category = "Structure", Chance = 2e+7, World = 4,
+		Description = "A knot of swamp briars that never stops growing thorns.",
+		Color = Color3.fromRGB(104, 138, 58),
+		Kind = "Spikes", Stats = { Health = 359000, Regen = 2150 }, Shelter = false, Snap = false,
+		Style = "Plant",
+	},
+	{
+		Id = "RazorHalo", Name = "Razor Halo", Category = "Structure", Chance = 1.2e+8, World = nil,
+		Description = "A crown of razor spikes with glowing edges.",
+		Color = Color3.fromRGB(206, 196, 176),
+		Kind = "Spikes", Stats = { Health = 811000, Regen = 4870 }, Shelter = false, Snap = false,
+		Style = "Metal",
+	},
+	{
+		Id = "GravethornRing", Name = "Gravethorn Ring", Category = "Structure", Chance = 5e+8, World = 7,
+		Description = "Thorns grown from old graves. Ghost light drips from the points.",
+		Color = Color3.fromRGB(150, 116, 220),
+		Kind = "Spikes", Stats = { Health = 1.55e+6, Regen = 9300 }, Shelter = false, Snap = false,
+		Style = "Bone",
+	},
+	{
+		Id = "CinderspikeRing", Name = "Cinderspike Ring", Category = "Structure", Chance = 6e+9, World = 5,
+		Description = "Obsidian spikes with lava still glowing inside them.",
+		Color = Color3.fromRGB(255, 112, 40),
+		Kind = "Spikes", Stats = { Health = 4.8e+6, Regen = 48000 }, Shelter = false, Snap = false,
+		Style = "Magma",
+	},
+	{
+		Id = "DragontoothRing", Name = "Dragontooth Ring", Category = "Structure", Chance = 1.5e+11, World = nil,
+		Description = "Teeth of an ancient dragon, set in scorched stone.",
+		Color = Color3.fromRGB(238, 222, 196),
+		Kind = "Spikes", Stats = { Health = 2.07e+7, Regen = 2.07e+5 }, Shelter = false, Snap = false,
+		Style = "Bone",
+	},
+	{
+		Id = "SunspikeRing", Name = "Sunspike Ring", Category = "Structure", Chance = 8e+13, World = nil,
+		Description = "Marble spikes tipped with sunlight. Monsters burn where they touch.",
+		Color = Color3.fromRGB(255, 232, 170),
+		Kind = "Spikes", Stats = { Health = 3.59e+8, Regen = 5.38e+6 }, Shelter = false, Snap = false,
+		Style = "Marble",
+	},
+	{
+		Id = "StarthornRing", Name = "Starthorn Ring", Category = "Structure", Chance = 9e+16, World = nil,
+		Description = "Thorns of starlight grown in a perfect circle.",
+		Color = Color3.fromRGB(130, 220, 255),
+		Kind = "Spikes", Stats = { Health = 8.75e+9, Regen = 1.75e+8 }, Shelter = false, Snap = false,
+		Style = "Crystal",
+	},
+	{
+		Id = "VoidfangRing", Name = "Voidfang Ring", Category = "Structure", Chance = 1e+20, World = nil,
+		Description = "Black fangs from between the stars. They bite anything that comes near.",
+		Color = Color3.fromRGB(84, 54, 170),
+		Kind = "Spikes", Stats = { Health = 2.12e+11, Regen = 4.24e+9 }, Shelter = false, Snap = false,
+		Style = "Crystal",
+	},
+	{
+		Id = "EndlessThornwheel", Name = "Endless Thornwheel", Category = "Structure", Chance = 1e+23, World = nil,
+		Description = "A wheel of spikes with no beginning and no end.",
+		Color = Color3.fromRGB(236, 236, 255),
+		Kind = "Spikes", Stats = { Health = 4.89e+12, Regen = 9.78e+10 }, Shelter = false, Snap = false,
+		Style = "Crystal",
 	},
 }

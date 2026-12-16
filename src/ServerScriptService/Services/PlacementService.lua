@@ -1846,6 +1846,12 @@ end
 -- Flat distance from a point to the object's footprint rectangle, and the closest point on it.
 local function closest(obj, pos: Vector3)
 	local lp = obj.CFrame:PointToObjectSpace(Vector3.new(pos.X, obj.CFrame.Y, pos.Z))
+	if obj.Item.Round then -- a spiked ring: a disc
+		local r, d = obj.Size.X / 2, math.sqrt(lp.X * lp.X + lp.Z * lp.Z)
+		local p = d > r and Vector3.new(lp.X / d * r, 0, lp.Z / d * r) or Vector3.new(lp.X, 0, lp.Z)
+		local wp = obj.CFrame:PointToWorldSpace(p)
+		return Vector3.new(wp.X, pos.Y, wp.Z)
+	end
 	if obj.Cells then -- a fortress: its nearest standing room (enemies walk through the rubble of fallen ones)
 		local c, p = nearestCell(obj, lp)
 		if c then
@@ -1893,7 +1899,8 @@ local provider = {
 -- the rooms"): EnemyService moves a monster that overlaps one of these footprints to just outside it, and it attacks
 -- that thing (EnemyService pushOut). Everything on the ground blocks walking monsters; flyers are only stopped by
 -- rooms and fortresses (they fly over walls and turrets); "Phase" ghosts pass through everything. A fortress gives
--- one box per standing room, so monsters still walk over the rubble of a fallen room to the next one.
+-- one box per standing room, so monsters still walk over the rubble of a fallen room to the next one. A spiked ring
+-- (item.Round) is a disc of its footprint's width (Round = true, Reach = its radius).
 -- Rebuilt at most every SOLID_EVERY seconds (structures rarely change).
 local SOLID_EVERY = 0.2
 local solidList, solidAt = {}, -math.huge
@@ -1918,6 +1925,9 @@ local solidProvider = {
 					for _, c in ipairs(obj.Cells) do
 						if not c.Dead then add(cf * CFrame.new(c.X, 0, c.Z), c.Half, c.Half) end
 					end
+				elseif obj.Item.Round then
+					local r = obj.Size.X / 2
+					table.insert(solidList, { CF = cf, X = cf.X, Z = cf.Z, HX = r, HZ = r, Reach = r, Round = true, Obj = obj, Room = false })
 				else
 					add(cf, obj.Size.X / 2, obj.Size.Z / 2)
 				end

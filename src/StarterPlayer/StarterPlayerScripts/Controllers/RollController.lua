@@ -263,7 +263,7 @@ function RollController:Start()
 	local turretsBtn, setTurretCount = bigButton("TurretsButton", "Turret", "TURRETS", B.ButtonX or 0.27,
 		"Turrets: the turrets in your bag. Place, sell or reroll them.", B.TurretsColor or Color3.fromRGB(200, 126, 52), B.TurretsModel)
 	local structuresBtn, setStructureCount = bigButton("StructuresButton", "Structure", "STRUCTURES", 1 - (B.ButtonX or 0.27),
-		"Structures: walls, rooms, platforms and lanterns in your bag. Place or sell them.",
+		"Structures: walls, rooms, platforms and spiked rings in your bag. Place or sell them.",
 		B.StructuresColor or Color3.fromRGB(58, 130, 220), B.StructuresModel)
 	local oddsBtn = smallButton("OddsButton", "Odds", nil, "ODDS", B.SmallX or 0.075, "Odds: every item's chance at your current Luck")
 	local focusBtn, focusStroke = smallButton("FocusButton", "Range", nil, "FOCUS", 1 - (B.SmallX or 0.075),

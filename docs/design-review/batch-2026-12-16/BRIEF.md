@@ -99,6 +99,23 @@ not aligned".
 - Tell the user which way the pointer check (3b) came out: it says whether `UIKit` tooltips or `CoinFlyController`
   measure positions the wrong way (a small fix for later).
 
+## Part J: lanterns out, spiked rings in (merge of commit c82aa72)
+FIXES lines: "remove the fucking lanterns. genuinely wtf" and "u can add some structures that might damage them
+though, like a large spiked ring".
+- Everything (the 24 changed scripts, 2 new modules, the checks with the old-save template edit, the screenshot list
+  and two review rounds) is in `docs/design-review/spike-rings/BRIEF.md`.
+- New ModuleScripts: `ServerScriptService.Services.StructureEffectService` and
+  `StarterPlayer.StarterPlayerScripts.Controllers.StructureFxController`. The merged `src/.../Main.server.lua` already
+  has `"StructureEffectService"` right after `"TurretService"` in `ORDER`: copy that line too.
+- `ItemModels` and `TurretService` were changed by earlier parts as well (fortress stacking, Run Shop removal): copy
+  the merged `src/` files, don't apply this part's diff on its own.
+- Check the spike tips from the side and above (each is 4 CornerWedges); if one looks split or hollow, the `QUAD`
+  table in `ItemModels` (spiked rings section) is the thing to fix.
+- Tell the user: rings deal 0.35 x a same-odds turret's DPS to each monster touching them (about 6 at once for a
+  Common), a player inside a ring is safe until it breaks, and Snow and Volcano each got an extra ring as a world
+  exclusive. Each of these is one number or one line in `GameConfig.Spikes` / `Data.Structures` if they want it
+  different.
+
 ## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
@@ -110,6 +127,5 @@ FIXES line: "also use roblox assets for really nice structures that we can use".
 - If no kit beats the code-built look, say so with the screenshots and keep ours.
 
 ## Still coming in this batch
-Builders are still working on: turret manning, lanterns out + spiked rings and the Barracks; then the balance
-re-tune. Their parts get added here when
+Builders are still working on: turret manning and the Barracks; then the balance re-tune. Their parts get added here when
 they are merged.
