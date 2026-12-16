@@ -470,6 +470,25 @@ local DEBUG = {
 	AddCoins = function(amount)
 		for _, p in ipairs(Players:GetPlayers()) do require(script.Parent.Wallet).Add(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
 	end,
+	-- upgrade tree: "Magnet 3" = own the first 3 hexes of that branch, "All 0" = every branch back to 0 (testing)
+	SetUpgrade = function(arg)
+		local id, n = string.match(tostring(arg), "^(%S+)%s+(%d+)$")
+		local UpgradeTree = require(Data:WaitForChild("UpgradeTree"))
+		if not id or (id ~= "All" and not UpgradeTree.ById[id]) then return end
+		for _, p in ipairs(Players:GetPlayers()) do
+			local d = DataService:GetData(p)
+			if d and type(d.Upgrades) == "table" then
+				for _, b in ipairs(UpgradeTree.List) do
+					if id == "All" or b.Id == id then d.Upgrades[b.Id] = math.clamp(tonumber(n), 0, #b.Hexes) end
+				end
+				ProgressionService:Send(p)
+			end
+		end
+	end,
+	-- gold pickup radius (Magnet): single Coins on the ground around you, 10 to 31 studs out (CoinDropService)
+	GoldRing = function(_, player)
+		require(script.Parent.CoinDropService):DebugRing(player)
+	end,
 }
 
 -- Requests -------------------------------------------------------------------

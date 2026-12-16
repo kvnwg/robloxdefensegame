@@ -4,7 +4,7 @@
 -- Profile: data.Upgrades[branchId] = number of hexes owned in that branch (hexes are bought in order).
 --
 -- Branch fields:
---   Id, Name (hex label prefix), Icon (Data.Icons key) or Emoji, Kind (how Value is shown and used),
+--   Id, Name (shown on the hex; the card adds the tier: "Luck III"), Icon (Data.Icons key), Kind (how Value is shown and used),
 --   Stat (short word for the tooltip), From = { Branch, Index } (the hex it grows out of; nil = Start),
 --   Legacy = { PerLevel, Cap } (old 50-level tree: used once to convert old saves and to read
 --   Worlds.<w>.CoopPreset.UpgradeLevels, which are still written in old levels),
@@ -15,7 +15,8 @@
 --   Luck x(1+total), Money ("Coins"): Coins earned x(1+total), RollSpeed: reveal time x max(MinMultiplier, 1-total),
 --   Storage: +slots, StartingCoins ("Wave Bonus", D17): wave clear Coins x(1+total), TurretDamage: turret damage x(1+total),
 --   CoreHealth: player max health x(1+total) (id kept for saves), SellValue: bag sell Coins x(1+total),
---   WalkSpeed: +studs/s walk and sprint, Fortune: mutation chance x(1+total).
+--   WalkSpeed: +studs/s walk and sprint, Fortune: mutation chance x(1+total),
+--   Magnet: +studs to the radius that picks up your gold on the ground (Data.CoinDrops.PickupRadius + total; D21).
 local UpgradeTree = {}
 
 UpgradeTree.Version = 2 -- profile data.UpgradeTreeVersion after the one-time conversion of old levels
@@ -90,6 +91,18 @@ UpgradeTree.List = {
 			{ Q = -5, R = 1,  Value = 0.20, Cost = 300000 },
 			{ Q = -6, R = 2,  Value = 0.30, Cost = 2.5e6 },
 		} },
+	-- Magnet (user 2026-12-16: "add upgrade for magnet - which is the pick up area for coins"): each hex widens the
+	-- radius that picks up your gold (CoinDropService). From 9 studs to 12, 15, 18, 22, 26 and 30. Solo only (D5).
+	{ Id = "Magnet", Name = "Magnet", Icon = "Magnet", Kind = "Studs", Stat = "studs pickup range",
+		Description = "Pick up gold from farther away", From = { Branch = "SellValue", Index = 1 },
+		Hexes = {
+			{ Q = -2, R = -1, Value = 3, Cost = 150 },
+			{ Q = -3, R = -1, Value = 3, Cost = 1000 },
+			{ Q = -4, R = -1, Value = 3, Cost = 7000 },
+			{ Q = -5, R = -1, Value = 4, Cost = 45000 },
+			{ Q = -6, R = -1, Value = 4, Cost = 300000 },
+			{ Q = -7, R = -1, Value = 4, Cost = 2e6 },
+		} },
 	{ Id = "Storage", Name = "Storage", Icon = "Bag", Kind = "Slots", Stat = "bag slots",
 		Description = "More bag slots",
 		Legacy = { PerLevel = 5 },
@@ -103,7 +116,7 @@ UpgradeTree.List = {
 			{ Q = -4, R = 6, Value = 15, Cost = 12e6 },
 			{ Q = -5, R = 7, Value = 20, Cost = 100e6 },
 		} },
-	{ Id = "WalkSpeed", Name = "Walkspeed", Emoji = "👟", Kind = "Studs", Stat = "walk speed",
+	{ Id = "WalkSpeed", Name = "Walkspeed", Icon = "Speed", Kind = "Studs", Stat = "walk speed",
 		Description = "Walk and sprint faster",
 		Hexes = {
 			{ Q = -1, R = 1, Value = 1, Cost = 300 },
@@ -140,21 +153,55 @@ UpgradeTree.List = {
 		} },
 }
 
--- Panel look and controls (UpgradesPanel).
+-- Panel look and controls (UpgradesPanel). Sizes are px at zoom 1 (the tree) or at HUD scale 1 (bar, card, CLOSE).
 UpgradeTree.UI = {
 	HexSize = 64,          -- circumradius in px at zoom 1
 	HexGap = 3,            -- px between neighbouring hexes
-	ZoomMin = 0.45, ZoomMax = 1.6, ZoomStart = 0.85, WheelStep = 0.12,
-	Inertia = 0.9,         -- velocity kept per 1/60 s after a drag
-	PanMargin = 140,       -- px the map may be dragged past its edge
+	ZoomMin = 0.45, ZoomMax = 1.6, WheelStep = 0.12,
+	-- the view on opening: the tree is fitted into the free area (between the Coins bar and CLOSE, Margin px in from
+	-- every side) and centred. Zoom stays within Min..Max (TouchMin on phones and tablets) so hex text stays readable;
+	-- when the whole tree doesn't fit, the hexes you can buy next are centred instead (drag to see the rest).
+	Fit = { Min = 0.8, TouchMin = 0.85, Max = 1.15, Margin = 16 },
+	-- dragging (user 2026-12-16: "i should be able to drag the upgrade screen to move it"): a press that moves less
+	-- than TapSlop px is a tap. A fling glides on (Inertia = speed kept per 1/60 s, at most GlideMax px/s, stops under
+	-- GlideStop px/s). The tree can't be dragged more than PanSlack px past the free area's edges.
+	TapSlop = { Mouse = 6, Touch = 12 },
+	Inertia = 0.92, GlideMax = 2600, GlideStop = 12,
+	PanSlack = 80,
+	StickSpeed = 900,      -- gamepad sticks pan this many px a second at full tilt
+	TriggerZoom = 1.4,     -- gamepad triggers zoom this much a second
+	PanEase = 14,          -- how fast the tree slides when it makes room for the card (higher = faster)
+	RoomDelay = 0.4,       -- s after a tap before the tree slides out from under the card (never mid double click)
+	-- buying: one request at a time, BuyGap s apart (the server takes one shop request per 0.2 s); a "Slow down"
+	-- answer is tried again up to BuyRetries times. A tap on a hex shows it; a tap on the shown hex buys it.
+	BuyGap = 0.25, BuyRetries = 3,
 	LockedPreview = 2,     -- "?" hexes shown past the next buyable hex of each branch
 	BlurSize = 14, DimTransparency = 0.45,
 	PulseSeconds = 1.1,    -- affordable price pulse
+	-- hex face (px from the hex centre at zoom 1): icon, branch name, and a bottom line (price on the next hex, the
+	-- hex's value on bought ones). Every name has the same text size: the biggest from NameMax down to NameMin at
+	-- which the longest name fits NameWidth.
+	Face = {
+		IconY = -19, IconSize = 30,
+		NameY = 7, NameWidth = 92, NameMax = 15, NameMin = 10,
+		BottomY = 25, BottomSize = 14, CoinSize = 15,
+		StartIconY = -10, StartIconSize = 36, StartNameY = 20, StartNameSize = 15,
+		QuestionSize = 30,
+		HoverScale = 1.05,
+	},
+	-- top bar (Coins and the hint), CLOSE, and the card of the hex you tapped (docked bottom-left or bottom-right, on
+	-- the side away from the hex). On touch the HUD scale never drops under TouchMinScale, so BUY and CLOSE stay 44 px.
+	Bar = { Top = 10, ChipWidth = 200, ChipHeight = 42, HintGap = 6, HintHeight = 18, HintWidth = 560 },
+	CloseSize = { 176, 54 }, CloseBottom = 16,
+	Card = { Width = 312, Pad = 14, IconSize = 56, ButtonHeight = 54, Margin = 16 },
+	TouchMinScale = 0.82,
 	Colors = {
 		Outline = Color3.fromRGB(8, 12, 28),
+		Selected = Color3.fromRGB(255, 205, 64), -- outline of the hex whose card is open
 		BoughtRim = { Color3.fromRGB(240, 253, 255), Color3.fromRGB(120, 222, 255) },
 		BoughtFill = { Color3.fromRGB(70, 196, 255), Color3.fromRGB(12, 118, 236) },
 		BoughtInner = { Color3.fromRGB(120, 218, 255), Color3.fromRGB(36, 152, 246) },
+		BoughtValue = Color3.fromRGB(226, 248, 255),
 		NextRim = Color3.fromRGB(112, 116, 128),
 		NextFill = { Color3.fromRGB(72, 76, 86), Color3.fromRGB(40, 43, 50) },
 		LockedRim = Color3.fromRGB(70, 72, 82),
