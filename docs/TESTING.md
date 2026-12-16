@@ -641,3 +641,24 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 5. PLAY SOLO and START WAVE have studs under their text, and so does EQUIP BEST on the roll bar.
 6. In the Device emulator (a phone), open any menu: the left tiles and the Coins slide off the left edge and the START WAVE row hides; close it and they come back. On desktop they stay.
 
+### Left menu icon motion, grow from centre, label motion (2026-12-16)
+1. Play. Watch the left menu for 10 s: the Upgrade arrow bobs, Spin throws out little bursts of stars past its edge, a double shine sweeps across the Quests cup every 2-3 s, the Boosts potion fizzes inside the bottle, and Shop / Dice / Boosts / Run Shop take turns (wiggle, twirl, slosh, hop). No bubble or star stays on another tile's label.
+2. Daily Rewards: the Day 1 tile pulses around its own centre (its middle doesn't move) and draws over the other days while big.
+3. Window titles, the left menu names, stud buttons and the wave title get a gold light sweeping across their words now and then, one at a time per group.
+4. Open PLAY: the world names type in one after another; picking a world punches its name.
+5. Device emulator (a phone): close any window and repeat 1.
+
+### COMING SOON worlds 6-8 (2026-12-16)
+1. Open PLAY: Ocean Islands, Haunted Forest and Sky Realm carry a gold COMING SOON tag and "New world on the way"; tapping one buzzes and keeps the current pick.
+2. Walk to their lobby portals: sealed, "NEW WORLD / COMING SOON"; the walk-up card's button is a grey COMING SOON.
+3. Command bar (client, Play): `game.ReplicatedStorage.Remotes.PartyRequest:FireServer("Solo", {World = "OceanIslands"})` shows "Ocean Islands is coming soon" and nothing starts.
+
+### Gold on the ground (2026-12-16)
+1. Start a solo run and wave 1, let monsters come close, DEBUG Kill all.
+2. Gold piles (spinning crown coins over a small stack) lie where they died; your Coins don't rise for piles you aren't standing on.
+3. Walk over a pile: the coins fly into you, "+N" pops, the Coin chip counts up. Piles farther than 45 studs show a coin marker.
+4. Leave a pile alone: it blinks after 82 s and is gone at 90 s. Game over: the piles fade and are lost. World clear: they are paid.
+
+### Waves and Living Walls (2026-12-16)
+1. Wave 1 of Grasslands spawns 50 monsters (was 100); a Thistle Walker has 160 health at wave 1 (was 80).
+2. DEBUG Skip to boss until Living Walls is offered: its card says "Structures heal 0.5% max health per second". Pick it, stand by a damaged wall: a 234-health Wooden Fence heals about 1.2 a second.

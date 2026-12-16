@@ -1,0 +1,27 @@
+-- CoinDrops: Coins from kills land on the ground as gold that you walk over to collect (user 2026-12-16: "money
+-- shouldn't go directly into ur pocket. u should have to go collect the gold on the ground.").
+-- Server: CoinDropService (piles, pickups, life). Client: CoinDropController (the gold, the pull into you).
+return {
+	Enabled = true,
+
+	-- server
+	PickupRadius = 9, -- studs (flat) from your character: every pile this close is yours (the gold flies into you)
+	PickupHeight = 14, -- and at most this far above or below you
+	MergeRadius = 7, -- a drop this close to one of your piles joins it (the pile grows)
+	MaxPiles = 80, -- per player; past it a drop joins your nearest pile
+	LifeSeconds = 90, -- a pile vanishes this long after its last drop (gold not picked up is lost)
+	CheckRate = 10, -- pickup checks a second
+	ClearCollects = true, -- a world clear pays the gold still on the ground; any other run end loses it
+
+	-- client look: a small stack of coins lying flat with one upright coin spinning and bobbing over it
+	Coin = { Diameter = 1.5, Thickness = 0.3, Color = Color3.fromRGB(255, 205, 60), Rim = Color3.fromRGB(214, 140, 18) },
+	TopCoin = { Diameter = 2.1, Hover = 2.2, Bob = 0.4, BobSeconds = 1.7, SpinSpeed = 3.2 },
+	-- coins in the stack: 1 + log2(amount / the average drop), at most StackMax (a merged pile looks bigger)
+	StackMax = 9,
+	BlinkSeconds = 8, -- the last seconds of a pile's life it blinks
+	Sparkle = { Rate = 1.2, Color = Color3.fromRGB(255, 236, 150) }, -- a few sparkles rise from every pile
+	Marker = { Beyond = 45, Size = 26 }, -- a coin marker over piles farther than Beyond studs, so you can find them
+	-- collecting: the coins hop up and fly into you, then the Coin chip counts up (CoinFlyController)
+	Fly = { Seconds = 0.32, Hop = 3.5 },
+	Pop = { Rise = 4, Seconds = 0.9 }, -- the "+N" over the spot
+}

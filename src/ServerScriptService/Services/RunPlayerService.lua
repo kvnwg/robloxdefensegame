@@ -16,6 +16,7 @@ local LuckService = require(script.Parent.LuckService)
 local AugmentService = require(script.Parent.AugmentService)
 local Stats = require(script.Parent.Stats) -- quest / achievement progress (ProgressService)
 local Wallet = require(script.Parent.Wallet)
+local CoinDropService = require(script.Parent.CoinDropService) -- kill Coins land on the ground (user 2026-12-16)
 local Worlds = require(Data:WaitForChild("Worlds"))
 
 local RunState = RS:WaitForChild("RunState")
@@ -74,6 +75,7 @@ function RunPlayerService:SendInventory(player)
 end
 
 function RunPlayerService:Reset(player)
+	CoinDropService:ClearPlayer(player)
 	states[player] = newState(player)
 	self:Sync(player)
 	self:SendInventory(player)
@@ -83,7 +85,8 @@ function RunPlayerService:ResetAll()
 	for _, p in ipairs(Players:GetPlayers()) do self:Reset(p) end
 end
 
--- Coins earned in a run go straight into the saved wallet. Counts toward "Earn N Coins" quests.
+-- Coins earned in a run go into the saved wallet (kill Coins once their gold is picked up, CoinDropService).
+-- Counts toward "Earn N Coins" quests.
 function RunPlayerService:AddCoins(player, amount: number, fromKill: boolean?)
 	local s = states[player]
 	if not s or type(amount) ~= "number" or amount < 1 then return end
@@ -175,18 +178,21 @@ function RunPlayerService:Init()
 		local reward = (enemyState.Data.CoinReward or 0) * c.KillGrowthPerWave ^ (wave - 1) * self:WorldScale()
 			* require(RS.Shared.Util.WaveMath).RewardMult(enemyState.Data) -- hordes: each mob is worth less
 			* (boss and (c.BossBounty or 1) or 1)
+		-- the gold drops where the monster fell (on the ground under flyers); walk over it to collect it
+		local g = enemyState.Ground or enemyState.Position
+		local dropAt = g and Vector3.new(g.X, EnemyService:GroundY(g.X, g.Z), g.Z)
 		forEachRunPlayer(function(p)
 			local mult = LuckService:CoinMultiplier(p) * AugmentService:Mult(p, "CoinMult")
 				* (boss and AugmentService:Mult(p, "BossCoinMult") or 1) * (1 + runUpgrade("CoinGain"))
 			local amount = math.max(1, math.floor(reward * mult + 0.5))
-			self:AddCoins(p, amount, true)
+			CoinDropService:Drop(p, dropAt, amount, true)
 			if boss then
-				Remotes.Notify:FireClient(p, ("Boss bounty! +%s Coins"):format(require(RS.Shared.Util.NumberFormat).Short(amount)), "coins")
+				Remotes.Notify:FireClient(p, ("Boss bounty! +%s Coins on the ground"):format(require(RS.Shared.Util.NumberFormat).Short(amount)), "coins")
 			end
 		end)
-		-- Lucky / Prosperous traits: the killer's item earns extra for its owner
-		if source and source.Player and (source.CoinBonus or 1) > 1 then
-			self:AddCoins(source.Player, math.floor(reward * LuckService:CoinMultiplier(source.Player) * (source.CoinBonus - 1)), true)
+		-- Lucky / Prosperous traits: the killer's item earns extra for its owner (into the same pile)
+		if source and source.Player and states[source.Player] and (source.CoinBonus or 1) > 1 then
+			CoinDropService:Drop(source.Player, dropAt, math.floor(reward * LuckService:CoinMultiplier(source.Player) * (source.CoinBonus - 1)), true)
 		end
 	end)
 	-- Augments: Luck bonus applies to the run Luck multiplier

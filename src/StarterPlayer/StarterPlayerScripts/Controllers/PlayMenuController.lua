@@ -22,6 +22,7 @@ local LobbyPortals = require(script.Parent.LobbyPortals)
 local T = UIKit.T
 local C = T.Color
 local CFG = UIData.Hud.PlayMenu
+local LM = UIData.LabelMotion or {}
 
 local PlayMenuController = {}
 local openFn
@@ -67,10 +68,14 @@ function PlayMenuController:Start()
 	local function cleared()
 		return tonumber(ProfileController.Get().HighestClearedWorld) or 0
 	end
+	-- COMING SOON worlds (Data.Lobby.ComingSoon, user 2026-12-16): shown, but can't be picked or started
+	local function soon(w)
+		return LobbyData.ComingSoon ~= nil and LobbyData.ComingSoon[w.Id] == true
+	end
 	local function defaultWorld()
 		local best = Worlds.List[1]
 		for _, w in ipairs(Worlds.List) do
-			if w.Enabled and w.Order <= highest() and w.Order > best.Order then best = w end
+			if w.Enabled and not soon(w) and w.Order <= highest() and w.Order > best.Order then best = w end
 		end
 		return best.Id
 	end
@@ -95,6 +100,7 @@ function PlayMenuController:Start()
 	local hScale = UIKit.new("UIScale", {}, holder)
 	local breathe = UIKit.new("Frame", { Name = "Breathe", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, holder)
 	local breatheScale = UIKit.new("UIScale", { Name = "BreatheScale" }, breathe)
+	UIKit.growFx(breathe, breatheScale)
 	local playBtn = UIKit.button(breathe, {
 		Name = "PlayButton", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Green, Text = "",
 	})
@@ -233,9 +239,11 @@ function PlayMenuController:Start()
 		arm(0.27, 0.52, 0.43, 0.68)
 		arm(0.43, 0.68, 0.74, 0.34)
 		local sc = UIKit.new("UIScale", {}, badge)
+		UIKit.growFx(badge, sc)
 		return badge, sc
 	end
 	local tiles = {}
+	local typeIn -- defined below (menu open)
 	for i, w in ipairs(Worlds.List) do
 		local wc = worldColor(w)
 		local b = UIKit.new("TextButton", {
@@ -292,10 +300,29 @@ function PlayMenuController:Start()
 		lock.Rotation = 10
 		local check, checkScale = checkBadge(b, 28, 7)
 		check.Position = UDim2.new(1, -18, 0, 18)
+		-- the words move (user 2026-12-16: "when u click play to select the worlds, the words should be animated"):
+		-- a sheen in the world's colour sweeps across the names in turn, they type in when the menu opens, and the
+		-- picked one bounces
+		UIKit.labelFx(nm, { Group = "Worlds", Tint = wc:Lerp(Color3.new(1, 1, 1), 0.3) })
+		-- COMING SOON tag (worlds whose art pass is paused)
+		local soonTag = UIKit.new("Frame", {
+			Name = "ComingSoon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.new(0.84, 0, 0, 30),
+			BackgroundColor3 = C.Gold, BorderSizePixel = 0, ZIndex = 7, Rotation = -6, Visible = false,
+		}, b)
+		UIKit.corner(soonTag, 15)
+		UIKit.new("UIStroke", { Thickness = 2.5, Color = C.Ink }, soonTag)
+		UIKit.lip(soonTag, 0.22)
+		local soonText = UIKit.label(soonTag, {
+			Name = "Text", Text = "COMING SOON", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -1),
+			Size = UDim2.new(1, -14, 1, -6), Max = 17, ZIndex = 8, TextColor3 = Color3.new(1, 1, 1),
+		})
+		local sts = soonText:FindFirstChild("TextStroke")
+		if sts then sts.Color = C.Ink; sts.Thickness = 2; sts.Transparency = 0 end
+		UIKit.labelFx(soonText, { Group = "Worlds", Tint = Color3.fromRGB(255, 246, 200) })
 		UIKit.pressFx(b)
 		tiles[i] = {
 			Button = b, Stroke = st, Pic = pic, Badge = badge, Num = num, Name = nm, Sub = sub, Lock = lock, World = w,
-			Check = check, CheckScale = checkScale, Picked = false, Ok = false,
+			Check = check, CheckScale = checkScale, Picked = false, Ok = false, Soon = soonTag, Phase = i * 0.9,
 		}
 	end
 	-- card height follows the space left by the rows that are showing (tabs, party slots, the section under the
@@ -519,16 +546,19 @@ function PlayMenuController:Start()
 		local cl = cleared()
 		for _, t in ipairs(tiles) do
 			local w = t.World
-			local ok = w.Enabled == true and w.Order <= allowed
+			local isSoon = soon(w)
+			local ok = w.Enabled == true and not isSoon and w.Order <= allowed
 			local picked = w.Id == worldShown
 			t.Ok, t.Leader = ok, isLeader
 			t.Stroke.Color = picked and C.Gold or C.Ink
 			t.Stroke.Thickness = picked and 4 or 3
 			t.Pic.GroupColor3 = ok and Color3.new(1, 1, 1) or (CFG.Card and CFG.Card.LockedTint or Color3.fromRGB(105, 105, 118))
-			t.Lock.Visible = not ok
+			t.Lock.Visible = not ok and not isSoon
+			t.Soon.Visible = isSoon
 			t.Badge.BackgroundColor3 = ok and worldColor(w) or C.Line
 			t.Name.TextColor3 = ok and C.Text or C.TextDim
 			if picked and not t.Picked then
+				if frame.Visible then UIKit.punch(t.Name, 1.14, 0.35) end
 				t.Check.Visible = true
 				t.CheckScale.Scale = 0.2
 				TweenService:Create(t.CheckScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -537,7 +567,10 @@ function PlayMenuController:Start()
 			end
 			t.Picked = picked
 			local cp = ProfileController.Checkpoint(w.Order)
-			if not ok then
+			if isSoon then
+				t.Sub.Text = "New world on the way"
+				t.Sub.TextColor3 = C.Gold
+			elseif not ok then
 				t.Sub.Text = w.Enabled and ("Clear world " .. (w.Order - 1)) or "Coming soon"
 				t.Sub.TextColor3 = Color3.fromRGB(255, 160, 150)
 			elseif cp and cp.Wave and not party then
@@ -651,12 +684,46 @@ function PlayMenuController:Start()
 	end
 	PlayMenuController._refresh = refresh
 
+	-- a world name types in letter by letter, then its line under it fades in (menu open)
+	local typing = {}
+	typeIn = function(t, delay)
+		local lbl, sub = t.Name, t.Sub
+		local n = utf8.len(lbl.Text) or #lbl.Text
+		local token = (typing[t] or 0) + 1
+		typing[t] = token
+		lbl.MaxVisibleGraphemes = 0
+		sub.TextTransparency = 1
+		task.delay(delay, function()
+			for k = 1, n do
+				if typing[t] ~= token or not frame.Visible then break end
+				lbl.MaxVisibleGraphemes = k
+				task.wait(LM.TypeSeconds or 0.028)
+			end
+			if typing[t] ~= token then return end
+			lbl.MaxVisibleGraphemes = -1
+			TweenService:Create(sub, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 0 }):Play()
+		end)
+	end
+	-- the COMING SOON tags sway a little, out of step with each other
+	RunService.Heartbeat:Connect(function()
+		if not frame.Visible then return end
+		local now = os.clock()
+		for _, t in ipairs(tiles) do
+			if t.Soon.Visible then
+				t.Soon.Rotation = -6 + 2.2 * math.sin(now * 1.7 + t.Phase)
+			end
+		end
+	end)
+
 	---------------------------------------------------------------- input
 	local function open(worldId)
-		if worldId and Worlds.ById[worldId] then selectedWorld = worldId end
+		if worldId and Worlds.ById[worldId] and not soon(Worlds.ById[worldId]) then selectedWorld = worldId end
 		if not frame.Visible then
 			frame.Visible = true -- the menu-open sweep plays for every menu (AudioController, MenuOpen)
-			for i, t in ipairs(tiles) do UIKit.listIn(t.Button, i + 2) end
+			for i, t in ipairs(tiles) do
+				UIKit.listIn(t.Button, i + 2)
+				typeIn(t, 0.1 + i * (LM.TypeStagger or 0.05))
+			end
 		end
 		fitGrid()
 		refresh()

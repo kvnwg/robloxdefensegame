@@ -204,6 +204,7 @@ function DailyPanel.Build(gui)
 			}),
 		}, stroke)
 		local pulse = UIKit.new("UIScale", { Name = "Pulse" }, t)
+		UIKit.growFx(t, pulse) -- pulses from its centre, over its neighbours (user 2026-12-16)
 
 		-- contents (dimmed together once the day is claimed)
 		local content = UIKit.new("CanvasGroup", {

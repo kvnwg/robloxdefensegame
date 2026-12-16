@@ -279,6 +279,7 @@ function IndexPanel.Build(gui)
 		local st = UIKit.stroke(btn, BORDER, UIKit.Stroke)
 		UIKit.rarityFrame(btn, item.Rarity, { Stroke = st, Thickness = BORDER })
 		local sc = UIKit.new("UIScale", {}, btn)
+		UIKit.growFx(btn, sc)
 		local vp = UIKit.new("ViewportFrame", {
 			Name = "View", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6),
 			Ambient = CFG.Ambient, LightColor = Color3.new(1, 1, 1), LightDirection = CFG.LightDirection, ZIndex = 5,
@@ -289,6 +290,7 @@ function IndexPanel.Build(gui)
 		cam.Parent = vp
 		vp.CurrentCamera = cam
 		local breathe = UIKit.new("UIScale", { Name = "Breathe" }, vp)
+		UIKit.centerPivot(vp)
 		local q = UIKit.label(btn, {
 			Name = "Unknown", Text = "?", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42),
 			Size = UDim2.fromScale(0.4, 0.4), TextColor3 = Color3.fromRGB(85, 88, 115), Max = 44, ZIndex = 6, Visible = false,
@@ -770,6 +772,7 @@ function IndexPanel.Build(gui)
 			if c:IsA("UIStroke") then st = c break end
 		end
 		local sc = UIKit.new("UIScale", {}, b)
+		UIKit.growFx(b, sc)
 		local tipText = tab.Mutation and string.format("%s (x%d stats, 1 in %s): items you rolled with this mutation",
 			tab.Label, tab.Mutation.Multiplier, NumberFormat.Short(tab.Mutation.Chance)) or "Items you rolled (any mutation)"
 		UIKit.tooltip(b, tipText)

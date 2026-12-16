@@ -20,6 +20,7 @@ local TeleportService = game:GetService("TeleportService")
 local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Worlds = require(Data:WaitForChild("Worlds"))
+local LobbyData = require(Data:WaitForChild("Lobby"))
 
 local DataService = require(script.Parent.DataService)
 local RunManager = require(script.Parent.RunManager)
@@ -87,13 +88,18 @@ local function allowedFor(members)
 	return allowed == math.huge and 1 or allowed
 end
 
--- clamp a world id to the highest enabled world <= allowed
+-- a world can be started: enabled and not COMING SOON (Data.Lobby.ComingSoon)
+local function playable(w)
+	return w ~= nil and w.Enabled == true and not (LobbyData.ComingSoon and LobbyData.ComingSoon[w.Id])
+end
+
+-- clamp a world id to the highest playable world <= allowed
 local function clampWorld(worldId, allowed)
 	local w = Worlds.ById[worldId]
-	if w and w.Enabled and w.Order <= allowed then return w.Id end
+	if playable(w) and w.Order <= allowed then return w.Id end
 	local best = Worlds.List[1]
 	for _, cand in ipairs(Worlds.List) do
-		if cand.Enabled and cand.Order <= allowed and cand.Order > best.Order then best = cand end
+		if playable(cand) and cand.Order <= allowed and cand.Order > best.Order then best = cand end
 	end
 	return best.Id
 end
@@ -180,6 +186,8 @@ end
 -- Studio "Start Solo" shortcut: same in-place start as the PLAY menu (Mode Run, players moved to the map).
 function PartyService:StartSoloInPlace(player, opts)
 	opts = type(opts) == "table" and opts or {}
+	local w = type(opts.World) == "string" and Worlds.ById[opts.World]
+	if w and not playable(w) then notify(player, w.Name .. " is coming soon", "error") return end
 	startInPlace({ World = opts.World, Continue = opts.Continue, Members = { player } })
 end
 
@@ -222,6 +230,7 @@ local function startSolo(player, arg)
 	if soloBusy[player] then return end
 	local w = type(arg.World) == "string" and Worlds.ById[arg.World]
 	if not w or not w.Enabled then notify(player, "Pick a world", "error") return end
+	if not playable(w) then notify(player, w.Name .. " is coming soon", "error") return end
 	if w.Order > highestWorld(player) then notify(player, "That world is locked", "error") return end
 	leave(player)
 	local cont = arg.Continue == true
@@ -256,7 +265,7 @@ function PartyService:Request(player, action, arg)
 		st.MaxSize = n
 	elseif action == "SetWorld" then
 		local w = type(arg) == "string" and Worlds.ById[arg]
-		if not w or not w.Enabled then return end
+		if not playable(w) then return end
 		st.World = w.Id
 	elseif action == "Start" then
 		if st.StartAt > 0 then return end

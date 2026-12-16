@@ -205,6 +205,7 @@ function ShopOdds.Show(gui, key, entry)
 	list.CanvasPosition = Vector2.zero
 	overlay.Visible = true
 	local sc = window:FindFirstChildOfClass("UIScale") or UIKit.new("UIScale", {}, window)
+	UIKit.centerPivot(window)
 	sc.Scale = 0.85
 	TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end

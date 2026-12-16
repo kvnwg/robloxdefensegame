@@ -16,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local UIKit = require(script.Parent.UIKit)
+local TileIconMotion = require(script.Parent.TileIconMotion)
 local ProfileController = require(script.Parent.ProfileController)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
@@ -115,7 +116,7 @@ local function makeTile(parent, d, order)
 	UIKit.corner(gloss, TC.Radius - 3)
 	UIKit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 0.7) }, gloss)
 	-- big icon over a dark ghost, breaking out of the top edge
-	UIKit.glossIcon(b, d.Icon, {
+	local iconHolder = UIKit.glossIcon(b, d.Icon, {
 		Name = "TileIcon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -7),
 		Size = UDim2.new(0.86, 0, 0.74, 0), ZIndex = 4, Sparkles = false, GhostTransparency = 0.55,
 	})
@@ -125,6 +126,7 @@ local function makeTile(parent, d, order)
 	})
 	local lst = lbl:FindFirstChild("TextStroke")
 	if lst then lst.Color = TC.Outline; lst.Thickness = 1.8; lst.Transparency = 0 end
+	UIKit.labelFx(lbl, { Group = "Rail" }) -- label motion (user 2026-12-16)
 	-- shine kept as an invisible gradient (the idle sweep is retired: too busy)
 	local shine = UIKit.new("Frame", {
 		Name = "Shine", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 6, Active = false,
@@ -151,6 +153,7 @@ local function makeTile(parent, d, order)
 	UIKit.new("UIScale", { Name = "HaloScale" }, halo)
 	UIKit.pressFx(b)
 	if d.Tip then UIKit.tooltip(b, d.Tip) end
+	TileIconMotion.Attach(b, d.Name, iconHolder)
 	return b, dot, shineGrad
 end
 
@@ -430,6 +433,7 @@ function ProgressMenuController:Start()
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
+		TileIconMotion.Step(now, rail.Visible)
 		if subRainbow.Enabled then subRainbow.Color = UIKit.rainbowSequence(now * 0.3, 0.7, 0.6) end
 		-- rainbow Shop tile: the gradient turns slowly
 		for _, g in ipairs(rainbowTiles) do

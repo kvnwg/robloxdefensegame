@@ -341,7 +341,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - This replaces the pad rules under "Lobby and parties" above; the rest (world limits, reserved-server teleport, solo in place in Studio) is unchanged. World portals' PLAY button opens the menu with that world picked.
 
 ### D11. Run tuning and building (user requests 2026-12-14)
-- **Hordes:** 20x as many enemies, each 5x weaker (`GameConfig.Horde`: CountMult 20, Health/Damage/Reward ×0.2 for non-bosses, `WaveMath`); at most `MaxAlive` (300) alive, spawned `GroupSize` at a time with `Spread`; spawning stops after `MaxWaveSeconds` except on the last wave. Enemy damage ×3 (`GameConfig.EnemyDamageMult`).
+- **Hordes:** 10x as many enemies, each 2.5x weaker (`GameConfig.Horde`: CountMult 10, Health/Damage/Reward ×0.4 for non-bosses, `WaveMath`; was 20x at ×0.2 until 2026-12-16, "waves should be half the but twice as strong"); at most `MaxAlive` (300) alive, spawned `GroupSize` at a time with `Spread`; spawning stops after `MaxWaveSeconds` except on the last wave. Enemy damage ×3 (`GameConfig.EnemyDamageMult`).
 - **Strong defences get the wave sooner** (user request 2026-12-15, strong turrets "should all be able to clear any round ... incredibly fast"; `GameConfig.Horde.Rush`): while fewer than `Below` (30) monsters are within `Radius` (60 studs) of the map centre or a player (piling up at the base), groups spawn `IntervalMult` (0.2) as far apart (`MaxAlive` still caps them) and monsters farther than `FarDistance` (100) from every player walk `FarSpeedMult` (2) as fast (bosses don't). A struggling defence keeps the normal pace.
 - **Shorter waves:** `BreakSeconds` 5, `MaxWaveSeconds` 60 in every world. Since D13, `MaxWaveSeconds` only stops spawning: the wave still ends when every enemy is dead, and `BreakSeconds` is the AUTO WAVE countdown.
 - **Closer spawns:** enemies appear at a glowing **rift** where their route first comes within `GameConfig.Hunt.SpawnDistance` (240) of the centre (`EnemyService` trimPath, `Services.SpawnRifts` in `workspace.SpawnRifts`, colours of the gate's portal, burst on each spawn; tuning `Hunt.Rift`). The gates at the map edge stay as scenery.
@@ -446,7 +446,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
   | Source | Amount |
   |---|---|
-  | Every kill (every player in the run gets it) | `CoinReward` × `Coins.KillGrowthPerWave` (1.04)^(wave−1) × `Coins.WorldMultiplier` (4)^(world−1) × horde `RewardMult` × the Coin multiplier |
+  | Every kill (every player in the run gets it; dropped as gold to pick up, D21) | `CoinReward` × `Coins.KillGrowthPerWave` (1.04)^(wave−1) × `Coins.WorldMultiplier` (4)^(world−1) × horde `RewardMult` × the Coin multiplier |
   | Boss kill | the same × `Coins.BossBounty` (3), "Boss bounty!" toast |
   | Wave clear | `Coins.WaveClearBonus` (30) × 1.045^(wave−1) × world scale × Coin multiplier × Wave Bonus |
   | World clear | `Coins.ClearBonusFrac` (0.5) × the run's kill Coins |
@@ -505,6 +505,11 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Monster strength per world** (`WaveMath.Health`): `Waves.HealthMult` and `FinalBossMult` (new), `HealthGrowthPerWave` (Desert 12% a wave, Snow and later 5%), `BossHealthMult`.
 - **Hits on structures grow with the monsters** (`WaveMath.StructureDamage`): Damage x the world's monster strength x `Combat.StructureDamageMult` (0.0079), never less than the old hit (so Grasslands hits are as before).
 - Roll Speed hexes cost 80 to 800K; each world's `CoopPreset.Luck` is what a pair needs to clear it, never lower than before; 7 turrets and 5 structures ("Expansion 4") fill the gaps of the item ladder.
+
+### D21. Gold on the ground (user request 2026-12-16, review `docs/design-review/gold-drops/`)
+- "money shouldn't go directly into ur pocket. u should have to go collect the gold on the ground."
+- Kill Coins (and the Lucky trait bonus) drop as a pile of gold where the monster fell, one pile per player (each sees only theirs). Close drops merge (`Data.CoinDrops.MergeRadius`). Walking within `PickupRadius` pays it (the gold flies into you). Piles last `LifeSeconds` after their last drop. A world clear pays what is left; any other end of a run loses it.
+- Everything else (wave clear, world clear, selling, daily, quests, spins) still pays at once. D17's table is otherwise unchanged.
 
 ## Map rules (all worlds)
 
@@ -577,7 +582,7 @@ Hand-crafted world art to `docs/art-direction.md` and the Design quality bar: an
 - [x] World 3: Snow
 - [x] World 4: Swamp
 - [x] World 5: Volcano
-- [ ] World 6: Ocean islands
+- [ ] World 6: Ocean islands (worlds 6-8 paused by the user 2026-12-16; they show COMING SOON in game, `Data.Lobby.ComingSoon`)
 - [ ] World 7: Haunted forest
 - [ ] World 8: Sky realm
 

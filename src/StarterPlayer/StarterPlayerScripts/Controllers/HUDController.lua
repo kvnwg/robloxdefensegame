@@ -171,6 +171,7 @@ function HUDController:Start()
 		Name = "WaveLabel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(0, 124, 1, 0), Max = 30, Text = "WAVE 0",
 	}), 2.5)
+	UIKit.labelFx(waveLabel, { Group = "Hud" }) -- a gold sheen now and then (label motion, user 2026-12-16)
 	local bossTag = UIKit.label(waveRow, {
 		Name = "BossTag", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 66, 0.5, 0),
 		Size = UDim2.fromOffset(54, 22), Text = "BOSS", TextColor3 = UIKit.White, Max = 16,
@@ -238,6 +239,7 @@ function HUDController:Start()
 		Tooltip = "Start the next wave when you're ready", Studs = true,
 	})
 	local startPulse = UIKit.new("UIScale", { Name = "Pulse" }, startBtn)
+	UIKit.growFx(startBtn, startPulse)
 	local autoBtn = UIKit.new("TextButton", {
 		Name = "AutoWave", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 130, 1, 0),
 		BackgroundColor3 = DARK, BackgroundTransparency = 0.04, BorderSizePixel = 0, AutoButtonColor = false, Text = "",
@@ -532,6 +534,7 @@ function HUDController:Start()
 		}, art)
 		table.insert(rockers, icon)
 		local pop = UIKit.new("UIScale", { Name = "Pop" }, art)
+		UIKit.growFx(art, pop)
 		local title = blackStroke(UIKit.label(b, {
 			Name = "Title", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + 4), Size = UDim2.new(1, 16, 0, 16),
 			Max = 14, ZIndex = 4,
@@ -794,6 +797,7 @@ function HUDController:Start()
 		topStroke.Color = bossWave and Color3.fromRGB(150, 10, 20) or BLACK
 		if bossWave and not lastBossWave then
 			local sc = waveRow:FindFirstChild("Pulse") or UIKit.new("UIScale", { Name = "Pulse" }, waveRow)
+			UIKit.growFx(waveRow, sc)
 			sc.Scale = 1.25
 			TweenService:Create(sc, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		end

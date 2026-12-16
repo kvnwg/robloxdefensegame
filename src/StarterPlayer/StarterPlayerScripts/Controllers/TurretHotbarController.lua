@@ -134,6 +134,7 @@ local function clearCard(i, animate)
 	if c.Name then RarityText.Clear(c.Name) end
 	if animate and c.Frame.Parent then
 		local sc = c.Frame:FindFirstChildOfClass("UIScale") or UIKit.new("UIScale", {}, c.Frame)
+		UIKit.centerPivot(c.Frame)
 		local t = TweenService:Create(sc, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 })
 		t.Completed:Once(function() c.Frame:Destroy() end)
 		t:Play()

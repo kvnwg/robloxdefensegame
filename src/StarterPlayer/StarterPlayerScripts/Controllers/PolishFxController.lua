@@ -387,12 +387,14 @@ function PolishFxController:Start()
 	end)
 
 	-- Coin burst + pop above the latest nearby kill
+	local DROPS = require(RS.Shared.Data.CoinDrops).Enabled == true
 	local lastCoins = player:GetAttribute("Coins") or 0
 	player:GetAttributeChangedSignal("Coins"):Connect(function()
 		local c = player:GetAttribute("Coins") or 0
 		local gain = c - lastCoins
 		lastCoins = c
-		if gain > 0 and lastKill and os.clock() - lastKill.Time < 0.4 then
+		-- kills pay nothing at once when their gold drops on the ground (CoinDropController shows the pickup)
+		if gain > 0 and lastKill and os.clock() - lastKill.Time < 0.4 and not DROPS then
 			coinPop(lastKill.Pos, gain)
 			local ok, flew = pcall(function()
 				return require(script.Parent.CoinFlyController).Fly(lastKill.Pos, gain)
