@@ -290,6 +290,32 @@ UI.Hud = {
 		RainbowSpin = 50, -- rainbow gradient turns this many degrees per second (a slide would show a seam)
 		Outline = rgb(14, 16, 26), OutlineThickness = 2.5, Radius = 10, Checker = 0.9, Gloss = 0.8,
 		BadgeHalo = { Seconds = 1.3, Grow = 0.9 }, -- red ! badge: a halo ring that swells and fades
+		-- icon motion (user 2026-12-16: "the spin icon for the menu should have the sparkles popping out. the quests
+		-- should have a shine on the gold. the upgrades section should have the up pointer moving up and down"):
+		-- each icon has its own motion (TileIconMotion). Loop: Bob (rises Px and back), Float (Px up and down + Tilt
+		-- degrees), Sway (Deg back and forth). Spawn: sparkles or bubbles popping out every Every seconds. Accent
+		-- (Wiggle / Twirl / Hop / Slosh): the tiles take turns, one starts every AccentEvery seconds. Shine: a white
+		-- band over Region (centre and size as fractions of the square picture) every Every seconds.
+		IconMotion = {
+			AccentEvery = 1.4,
+			Tiles = {
+				Upgrades = { Loop = "Bob", Px = 5, Seconds = 1.1 },
+				Rebirth = { Loop = "Float", Px = 2.5, Seconds = 2.6, Tilt = 4 },
+				Index = { Loop = "Sway", Deg = 6, Seconds = 3.4 },
+				Spin = { Loop = "Sway", Deg = 5, Seconds = 4.2,
+					Spawn = { Kind = "Sparkle", Every = { 0.22, 0.55 }, Size = { 8, 15 }, From = 0.7, Dist = { 10, 22 }, Seconds = 0.6,
+						Colors = { rgb(255, 255, 255), rgb(255, 240, 150), rgb(255, 150, 220), rgb(140, 230, 255) } } },
+				Quests = { Shine = { Every = { 2.4, 3.2 }, Seconds = 0.55, Pop = 1.06, Width = 0.34, Angle = 22, Alpha = 0.2,
+					Region = { X = 0.5, Y = 0.34, W = 0.52, H = 0.44, Radius = 0.45 },
+					Glint = { Angle = -40, From = 0.55, Dist = { 3, 7 }, Size = { 12, 16 }, Seconds = 0.5, Colors = { rgb(255, 255, 255) } } } },
+				Shop = { Accent = "Wiggle", AccentSeconds = 0.65, Deg = 10, Hop = 5 },
+				Dice = { Accent = "Twirl", AccentSeconds = 0.75, Pop = 1.14 },
+				Boosts = { Accent = "Slosh", AccentSeconds = 0.8, Deg = 9,
+					Spawn = { Kind = "Bubble", Every = { 0.45, 1 }, Size = { 4, 8 }, X = 0.04, Y = -0.36, Jitter = 0.12, Rise = { 10, 18 },
+						Seconds = 0.9, Color = rgb(190, 255, 190), Stroke = rgb(255, 255, 255) } },
+				RunShop = { Accent = "Hop", AccentSeconds = 0.6, Px = 6 },
+			},
+		},
 	},
 	-- top-right Claim pill + gear (in the top-bar row)
 	TopRight = { ClaimWidth = 150, Height = 46, Gear = 46, Gap = 8, Margin = 10, Y = 8, BadgeSize = 24 },
@@ -555,6 +581,24 @@ UI.Spin = {
 	Divider = rgb(255, 255, 255), DividerTransparency = 0.35,
 	IconRadius = 0.235, IconSize = 0.165, AmountRadius = 0.395,  -- icons mid-wedge, amounts along the rim (wide there)
 	Hub = rgb(255, 196, 40), Pointer = rgb(236, 50, 58),
+}
+
+-- Label motion (user 2026-12-16: "i need every labela dn everything to have a slight animation like the videos i
+-- sent u"; study in docs/design-review/label-motion/). UIKit.labelFx: now and then a band of Tint sweeps across a
+-- label's words (white words: a UIGradient multiplies, so white x Tint = Tint), one label of a Group at a time,
+-- like the reference shop where one price button at a time gets a light sweep. Every = seconds between two sweeps
+-- in a group. Tilt labels (big titles) also sway TiltDeg back and forth over TiltSeconds.
+UI.LabelMotion = {
+	Seconds = 0.7, Width = 0.14, Rotation = 16, Tint = rgb(255, 222, 110),
+	Groups = {
+		Header = { Every = 2.6 }, -- menu titles
+		Rail = { Every = 1.6 }, -- left menu tile names
+		Hud = { Every = 2.2 }, -- wave card, pills
+		Buttons = { Every = 1.9 }, -- big button captions
+		Worlds = { Every = 0.85 }, -- PLAY menu world names
+	},
+	TiltDeg = 1.6, TiltSeconds = 3.8,
+	TypeSeconds = 0.028, TypeStagger = 0.05, -- PLAY menu: world names type in, one letter every TypeSeconds, cards TypeStagger apart
 }
 
 return UI

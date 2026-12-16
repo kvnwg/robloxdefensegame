@@ -420,6 +420,173 @@ end
 ---------------------------------------------------------------- motion
 local BACK = UIKit.T.Motion.Open
 
+-- Grow from the centre (user 2026-12-16: the Day 1 tile "extends outwards from the top left corner. i want ut to
+-- expand outwards from the centre instead"). A UIScale grows its object around the object's AnchorPoint (measured
+-- in Studio: a (0,0)-anchored frame at 2x grows right and down; a cell of a UIGridLayout / UIListLayout grows from
+-- its centre). centerPivot moves the AnchorPoint to the centre and shifts Position so nothing moves. A later
+-- Position write by other code is taken as meant for the old anchor and shifted the same way, so layout code keeps
+-- working. Left alone: layout cells (already centred), and objects whose drawn size isn't their Size property
+-- (AutomaticSize, aspect / size constraints, a SizeConstraint other than RelativeXY).
+local pivots = setmetatable({}, { __mode = "k" })
+function UIKit.centerPivot(obj)
+	if not obj or pivots[obj] ~= nil or not obj:IsA("GuiObject") then return end
+	pivots[obj] = false
+	local parent = obj.Parent
+	if parent and parent:FindFirstChildWhichIsA("UIGridStyleLayout") then return end
+	local ap = obj.AnchorPoint
+	if math.abs(ap.X - 0.5) < 1e-3 and math.abs(ap.Y - 0.5) < 1e-3 then return end
+	if obj.AutomaticSize ~= Enum.AutomaticSize.None or obj.SizeConstraint ~= Enum.SizeConstraint.RelativeXY
+		or obj:FindFirstChildWhichIsA("UIAspectRatioConstraint") or obj:FindFirstChildWhichIsA("UISizeConstraint") then
+		return
+	end
+	local d = Vector2.new(0.5, 0.5) - ap
+	local st = { Logical = obj.Position }
+	local function shift()
+		local sz = obj.Size
+		return UDim2.new(sz.X.Scale * d.X, sz.X.Offset * d.X, sz.Y.Scale * d.Y, sz.Y.Offset * d.Y)
+	end
+	local function apply()
+		obj.Position = st.Logical + shift()
+		st.Written = obj.Position -- read back: Scale is stored as float32, so compare against what was stored
+	end
+	pivots[obj] = st
+	obj.AnchorPoint = Vector2.new(0.5, 0.5)
+	apply()
+	obj:GetPropertyChangedSignal("Position"):Connect(function()
+		local p = obj.Position
+		if p == st.Written then return end -- our own write (signals can arrive deferred)
+		if st.Drawn then
+			-- UIKit's own moves (popIn's rise) are in drawn terms
+			st.Logical = p - shift()
+			st.Written = p
+			return
+		end
+		st.Logical = p
+		apply()
+	end)
+	obj:GetPropertyChangedSignal("Size"):Connect(apply)
+end
+
+-- While sc grows obj past 1, obj draws over its neighbours (user 2026-12-16: a growing tile "should tuck over the
+-- squares around it instead of under"): its ZIndex goes up by one (siblings with the same ZIndex draw in child
+-- order, so a later neighbour used to cover it); in a Global ZIndex gui its descendants go up with it.
+local raised = setmetatable({}, { __mode = "k" })
+function UIKit.raiseOnGrow(obj, sc)
+	if not obj or not sc or raised[sc] then return end
+	raised[sc] = true
+	local up = false
+	local function set(on)
+		if on == up or not obj.Parent then return end
+		up = on
+		local dz = on and 1 or -1
+		obj.ZIndex += dz
+		local gui = obj:FindFirstAncestorWhichIsA("ScreenGui")
+		if gui and gui.ZIndexBehavior == Enum.ZIndexBehavior.Global then
+			for _, x in ipairs(obj:GetDescendants()) do
+				if x:IsA("GuiObject") then x.ZIndex += dz end
+			end
+		end
+	end
+	sc:GetPropertyChangedSignal("Scale"):Connect(function()
+		set(sc.Scale > 1.002)
+	end)
+	set(sc.Scale > 1.002)
+end
+
+-- Both at once: the usual setup for anything that pulses, punches or pops.
+function UIKit.growFx(obj, sc)
+	UIKit.centerPivot(obj)
+	UIKit.raiseOnGrow(obj, sc)
+end
+
+-- Label motion (user 2026-12-16, Data.UI.LabelMotion): labelFx(label, opts) gives a label a sheen that sweeps
+-- across its words now and then, one label of opts.Group at a time (only labels on screen take a turn), and with
+-- opts.Tilt a slow sway. opts: Group (default "Buttons"), Tint (Color3, the band), Tilt (true / degrees).
+-- The band multiplies the text colour, so it shows on white words; labels with their own UIGradient are skipped.
+local LM = UIData.LabelMotion or {}
+local lmGroups = {} -- name -> { List = {labels}, Turn = 0, Next = 0 }
+local lmTilts = setmetatable({}, { __mode = "k" }) -- label -> { Deg, Phase }
+local lmConn
+local function shownOnScreen(obj)
+	local o = obj
+	while o and o:IsA("GuiObject") do
+		if not o.Visible then return false end
+		o = o.Parent
+	end
+	if o and o:IsA("LayerCollector") and not o.Enabled then return false end
+	return obj.AbsoluteSize.X > 1 and obj:IsDescendantOf(Players.LocalPlayer)
+end
+local function sheenSequence(tint)
+	local w = LM.Width or 0.14
+	local white = Color3.new(1, 1, 1)
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, white), ColorSequenceKeypoint.new(0.5 - w, white), ColorSequenceKeypoint.new(0.5, tint),
+		ColorSequenceKeypoint.new(0.5 + w, white), ColorSequenceKeypoint.new(1, white),
+	})
+end
+local function sweepLabel(label)
+	local g = label:FindFirstChild("Sheen")
+	if not g then return end
+	g.Offset = Vector2.new(-1, 0)
+	g.Enabled = true
+	local tw = TweenService:Create(g, TweenInfo.new(LM.Seconds or 0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Offset = Vector2.new(1, 0) })
+	tw.Completed:Once(function() g.Enabled = false end)
+	tw:Play()
+end
+local function lmStep()
+	local now = os.clock()
+	for name, grp in pairs(lmGroups) do
+		if now >= grp.Next then
+			grp.Next = now + ((LM.Groups and LM.Groups[name] and LM.Groups[name].Every) or 2)
+			local n = #grp.List
+			for _ = 1, n do -- the next label of the group that is on screen
+				grp.Turn = grp.Turn % n + 1
+				local l = grp.List[grp.Turn]
+				if l and l.Parent and shownOnScreen(l) then
+					sweepLabel(l)
+					break
+				end
+			end
+		end
+	end
+	local period = LM.TiltSeconds or 3.8
+	for l, t in pairs(lmTilts) do
+		if l.Parent and l.Visible then
+			l.Rotation = t.Deg * math.sin(math.pi * 2 * now / period + t.Phase)
+		end
+	end
+end
+function UIKit.labelFx(label, opts)
+	if not label or not (label:IsA("TextLabel") or label:IsA("TextButton")) then return end
+	opts = opts or {}
+	if opts.Tilt then
+		lmTilts[label] = { Deg = type(opts.Tilt) == "number" and opts.Tilt or (LM.TiltDeg or 1.6), Phase = math.random() * 6.28 }
+	end
+	if not label:FindFirstChild("Sheen") and not label:FindFirstChildOfClass("UIGradient") then
+		UIKit.new("UIGradient", {
+			Name = "Sheen", Enabled = false, Rotation = LM.Rotation or 16, Offset = Vector2.new(-1, 0),
+			Color = sheenSequence(opts.Tint or LM.Tint or Color3.fromRGB(255, 222, 110)),
+		}, label)
+		local name = opts.Group or "Buttons"
+		local grp = lmGroups[name]
+		if not grp then
+			grp = { List = {}, Turn = 0, Next = os.clock() + 1 }
+			lmGroups[name] = grp
+		end
+		-- dead labels drop out of the turn order
+		for i = #grp.List, 1, -1 do
+			if not grp.List[i].Parent then table.remove(grp.List, i) end
+		end
+		table.insert(grp.List, label)
+	end
+	if not lmConn then lmConn = RunService.Heartbeat:Connect(lmStep) end
+end
+-- change a label's sheen colour (e.g. a world's colour)
+function UIKit.labelTint(label, tint)
+	local g = label and label:FindFirstChild("Sheen")
+	if g then g.Color = sheenSequence(tint) end
+end
+
 -- Press feedback: squash-and-bounce on Activated, slight lift while hovered with a mouse.
 -- (Skipped if the button already has its own UIScale.)
 function UIKit.pressFx(button)
@@ -430,6 +597,7 @@ function UIKit.pressFx(button)
 			sc = Instance.new("UIScale")
 			sc.Name = "PressScale"
 			sc.Parent = button
+			UIKit.growFx(button, sc)
 		elseif sc.Name ~= "PressScale" then
 			return nil
 		end
@@ -470,6 +638,7 @@ local popBase = setmetatable({}, { __mode = "k" })
 function UIKit.popIn(frame)
 	local M = UIKit.T.Motion
 	local sc = frame:FindFirstChild("OpenScale") or UIKit.new("UIScale", { Name = "OpenScale" }, frame)
+	UIKit.centerPivot(frame)
 	local token = (popTokens[frame] or 0) + 1
 	popTokens[frame] = token
 	sc.Scale = M.OpenFrom
@@ -485,10 +654,16 @@ function UIKit.popIn(frame)
 		-- mid-rise reopen: keep the original resting position as the base
 		local base = (popBase[frame] and popBase[frame].Active) and popBase[frame].Pos or frame.Position
 		popBase[frame] = { Pos = base, Active = true }
+		local pv = pivots[frame]
+		if pv then pv.Drawn = true end -- the rise is in drawn terms (centerPivot)
 		frame.Position = base + UDim2.fromOffset(0, M.OpenRise)
 		local tw = TweenService:Create(frame, TweenInfo.new(M.OpenUp + M.OpenSettle, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = base })
 		tw.Completed:Once(function()
 			if popTokens[frame] == token and popBase[frame] then popBase[frame].Active = false end
+			-- the last write of the tween reaches the Position signal deferred: drop Drawn after it
+			task.defer(function()
+				if pv and popTokens[frame] == token then pv.Drawn = false end
+			end)
 		end)
 		tw:Play()
 	end
@@ -505,8 +680,13 @@ function UIKit.popOut(frame, done)
 	popTokens[frame] = token
 	local pb = popBase[frame]
 	if pb and pb.Active then
+		local pv = pivots[frame]
+		if pv then pv.Drawn = true end
 		frame.Position = pb.Pos
 		pb.Active = false
+		task.defer(function()
+			if pv then pv.Drawn = false end
+		end)
 	end
 	local tw = TweenService:Create(sc, UIKit.T.Motion.Close, { Scale = UIKit.T.Motion.CloseTo })
 	tw.Completed:Once(function()
@@ -632,6 +812,7 @@ end
 -- List item entrance: small scale-up with a short stagger (i = position in the list).
 function UIKit.listIn(obj, i)
 	local sc = obj:FindFirstChild("ListScale") or UIKit.new("UIScale", { Name = "ListScale" }, obj)
+	UIKit.centerPivot(obj)
 	sc.Scale = 0.8
 	task.delay(math.min((i or 0) * 0.02, 0.3), function()
 		TweenService:Create(sc, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -752,6 +933,7 @@ function UIKit.studs(button, opts)
 			end)
 		end
 		button.MaxVisibleGraphemes = 0
+		UIKit.labelFx(cap, { Group = "Buttons" }) -- label motion (user 2026-12-16)
 	end
 	return s
 end
@@ -967,6 +1149,7 @@ end
 function UIKit.punch(obj, scale, seconds)
 	if not obj or not obj.Parent then return end
 	local sc = obj:FindFirstChild("PunchScale") or UIKit.new("UIScale", { Name = "PunchScale" }, obj)
+	UIKit.growFx(obj, sc)
 	sc.Scale = scale or UIData.NumberTween.PunchScale
 	TweenService:Create(sc, TweenInfo.new(seconds or UIData.NumberTween.PunchSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end

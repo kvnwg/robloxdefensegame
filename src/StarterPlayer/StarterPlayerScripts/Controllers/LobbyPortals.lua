@@ -223,14 +223,18 @@ local function statusOf(world)
 	local lp = Players.LocalPlayer
 	local highest = tonumber(p.HighestUnlockedWorld) or (lp and tonumber(lp:GetAttribute("HighestUnlockedWorld"))) or 1
 	local cleared = tonumber(p.HighestClearedWorld) or 0
-	return world.Order <= highest, world.Order <= cleared, p
+	-- COMING SOON worlds (Data.Lobby.ComingSoon, user 2026-12-16) stay sealed whatever is unlocked
+	local soon = Lobby.ComingSoon ~= nil and Lobby.ComingSoon[world.Id] == true
+	return world.Order <= highest and not soon, world.Order <= cleared, p, soon
 end
 
 local function cardFn(world, accent)
 	return function()
-		local unlocked, cleared, p = statusOf(world)
+		local unlocked, cleared, p, soon = statusOf(world)
 		local status
-		if cleared then
+		if soon then
+			status = ('<font color="#%s">COMING SOON</font>: a new world on the way'):format(UIKit.Yellow:ToHex())
+		elseif cleared then
 			status = ('<font color="#%s">CLEARED</font>'):format(UIKit.Green:ToHex())
 		elseif unlocked then
 			status = ('<font color="#%s">Unlocked</font>'):format(UIKit.Yellow:ToHex())
@@ -251,6 +255,8 @@ local function cardFn(world, accent)
 					require(script.Parent.PlayMenuController).Open(world.Id)
 				end,
 			}
+		elseif soon then
+			button = { Text = "COMING SOON", Color = UIKit.Grey, Icon = "Lock" }
 		else
 			button = { Text = "LOCKED", Color = UIKit.Grey, Icon = "Lock" }
 		end
@@ -289,7 +295,7 @@ function LobbyPortals.Setup(ctx)
 			local locked = round(box(gui, rgb(14, 12, 28), W / 2 - 124, 300, 248, 74, 40, {
 				Name = "LockedText", BackgroundTransparency = 0.22, Visible = false,
 			}), UDim.new(0.5, 0))
-			UIKit.label(locked, {
+			local lockedSmall = UIKit.label(locked, {
 				Name = "Small", Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 9), Max = 20, Body = true,
 				Text = "LOCKED", TextColor3 = rgb(190, 184, 220), ZIndex = 41, NoStroke = true,
 			})
@@ -306,7 +312,7 @@ function LobbyPortals.Setup(ctx)
 				end
 			end
 			table.insert(portals, {
-				World = w, Ring = ring, RingGrad = ringGrad, Locked = locked, LockedLabel = lockedLabel, Seal = sealParts, Screen = screen,
+				World = w, Ring = ring, RingGrad = ringGrad, Locked = locked, LockedLabel = lockedLabel, LockedSmall = lockedSmall, Seal = sealParts, Screen = screen,
 				Sparkles = screen:FindFirstChild("Sparkles"), State = nil,
 			})
 			ctx.Register({
@@ -336,7 +342,10 @@ function LobbyPortals.Setup(ctx)
 					part.Transparency = unlocked and 1 or (part:GetAttribute("BaseTransparency") or 0)
 				end
 				if p.Sparkles then p.Sparkles.Enabled = unlocked end
-				p.LockedLabel.Text = "Clear World " .. tostring(p.World.Order - 1)
+				local _, _, _, soon = statusOf(p.World)
+				p.LockedSmall.Text = soon and "NEW WORLD" or "LOCKED"
+				p.LockedLabel.Text = soon and "COMING SOON" or ("Clear World " .. tostring(p.World.Order - 1))
+				p.LockedLabel.TextColor3 = soon and UIKit.Yellow or Color3.new(1, 1, 1)
 				p.Locked.Visible = not unlocked
 				p.Ring.Visible = unlocked
 			end

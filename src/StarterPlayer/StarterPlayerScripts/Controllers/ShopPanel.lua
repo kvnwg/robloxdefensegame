@@ -531,6 +531,7 @@ function ShopPanel.Build(gui)
 			LayoutOrder = i, ZIndex = 5,
 		}, railFrame)
 		local scale = UIKit.new("UIScale", {}, b)
+		UIKit.growFx(b, scale)
 		-- the active tab sits on a gold pill (the only cue when the labels hide on phones)
 		local glow = UIKit.new("Frame", {
 			Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -8, 1, 0),

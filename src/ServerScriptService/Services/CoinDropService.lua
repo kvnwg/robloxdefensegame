@@ -1,0 +1,177 @@
+-- CoinDropService: Coins from kills drop on the ground as gold and are only paid when you walk over it (user
+-- 2026-12-16: "money shouldn't go directly into ur pocket. u should have to go collect the gold on the ground.").
+-- Every player in the run gets their own pile where the monster fell (each client only sees its own). A drop
+-- within MergeRadius of one of your piles joins it; past MaxPiles a drop joins your nearest pile. Every pile within
+-- PickupRadius of your character is paid to you (the client flies it into you). A pile lasts LifeSeconds after its
+-- last drop. When the run ends the gold left on the ground is lost, except a world clear pays it all.
+-- Remote CoinDrops (server -> client): ("Add", { {id, x, y, z, amount}, ... }), ("Grow", { {id, amount}, ... }),
+-- ("Take", { ids }, total), ("Expire", { ids }), ("Clear"). Tuning: Data.CoinDrops.
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local CFG = require(RS.Shared.Data.CoinDrops)
+local RunState = RS:WaitForChild("RunState")
+local Remotes = RS:WaitForChild("Remotes")
+
+local CoinDropService = {}
+
+local remote
+local piles = {} -- player -> array of { Id, Pos, Amount, Born, Kill }
+local outbox = {} -- player -> { Add = {...}, Grow = { [id] = amount } }
+local nextId = 0
+
+local function payout()
+	return require(script.Parent.RunPlayerService) -- lazy: RunPlayerService requires this module
+end
+
+local function out(player)
+	local o = outbox[player]
+	if not o then
+		o = { Add = {}, Grow = {} }
+		outbox[player] = o
+	end
+	return o
+end
+
+local function flat(a: Vector3, b: Vector3): number
+	local dx, dz = a.X - b.X, a.Z - b.Z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- Drop `amount` Coins for `player` at `pos` (on the ground). fromKill: counts as kill Coins when collected.
+function CoinDropService:Drop(player, pos: Vector3?, amount: number, fromKill: boolean?)
+	amount = math.floor(amount or 0)
+	if amount < 1 then return end
+	if not CFG.Enabled or not pos then
+		payout():AddCoins(player, amount, fromKill)
+		return
+	end
+	local list = piles[player]
+	if not list then
+		list = {}
+		piles[player] = list
+	end
+	local best, bestD
+	for _, pl in ipairs(list) do
+		local d = flat(pl.Pos, pos)
+		if not bestD or d < bestD then best, bestD = pl, d end
+	end
+	if best and (bestD <= CFG.MergeRadius or #list >= CFG.MaxPiles) then
+		best.Amount += amount
+		best.Kill = best.Kill or fromKill == true
+		best.Born = os.clock()
+		out(player).Grow[best.Id] = best.Amount
+		return
+	end
+	nextId += 1
+	local pl = { Id = nextId, Pos = pos, Amount = amount, Born = os.clock(), Kill = fromKill == true }
+	table.insert(list, pl)
+	table.insert(out(player).Add, { pl.Id, pos.X, pos.Y, pos.Z, amount })
+end
+
+-- Pay a player's piles (all of them, or those `pick` accepts) and tell the client.
+local function take(player, pick)
+	local list = piles[player]
+	if not list or #list == 0 then return end
+	local ids, kill, other = {}, 0, 0
+	for i = #list, 1, -1 do
+		local pl = list[i]
+		if not pick or pick(pl) then
+			table.remove(list, i)
+			table.insert(ids, pl.Id)
+			if pl.Kill then kill += pl.Amount else other += pl.Amount end
+		end
+	end
+	if #ids == 0 then return end
+	local rps = payout()
+	if kill > 0 then rps:AddCoins(player, kill, true) end
+	if other > 0 then rps:AddCoins(player, other, false) end
+	if remote then remote:FireClient(player, "Take", ids, kill + other) end
+end
+
+-- Forget a player's piles (their gold is lost).
+function CoinDropService:ClearPlayer(player)
+	if piles[player] and #piles[player] > 0 and remote and player.Parent then
+		remote:FireClient(player, "Clear")
+	end
+	piles[player] = nil
+	outbox[player] = nil
+end
+
+function CoinDropService:ClearAll()
+	for _, p in ipairs(Players:GetPlayers()) do self:ClearPlayer(p) end
+end
+
+-- Pay every pile on the ground (a world clear).
+function CoinDropService:CollectAll()
+	for _, p in ipairs(Players:GetPlayers()) do take(p) end
+end
+
+local function flush()
+	for p, o in pairs(outbox) do
+		if #o.Add > 0 then
+			remote:FireClient(p, "Add", o.Add)
+			o.Add = {}
+		end
+		if next(o.Grow) then
+			local grows = {}
+			for id, amount in pairs(o.Grow) do table.insert(grows, { id, amount }) end
+			remote:FireClient(p, "Grow", grows)
+			o.Grow = {}
+		end
+	end
+end
+
+function CoinDropService:Init()
+	remote = Remotes:FindFirstChild("CoinDrops")
+	if not remote then
+		remote = Instance.new("RemoteEvent")
+		remote.Name = "CoinDrops"
+		remote.Parent = Remotes
+	end
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		flush()
+		acc += dt
+		if acc < 1 / CFG.CheckRate then return end
+		acc = 0
+		local now = os.clock()
+		for p, list in pairs(piles) do
+			if #list > 0 then
+				local char = p.Character
+				local hrp = char and char:FindFirstChild("HumanoidRootPart")
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				if hrp and hum and hum.Health > 0 then
+					local at = hrp.Position
+					take(p, function(pl)
+						return flat(pl.Pos, at) <= CFG.PickupRadius and math.abs(pl.Pos.Y - at.Y) <= CFG.PickupHeight
+					end)
+				end
+				local gone = {}
+				for i = #list, 1, -1 do
+					if now - list[i].Born > CFG.LifeSeconds then
+						table.insert(gone, list[i].Id)
+						table.remove(list, i)
+					end
+				end
+				if #gone > 0 then remote:FireClient(p, "Expire", gone) end
+			end
+		end
+	end)
+	-- a world clear pays the gold left on the ground; any other end of a run loses it
+	RunState:GetAttributeChangedSignal("State"):Connect(function()
+		local st = RunState:GetAttribute("State")
+		if st == "Cleared" and CFG.ClearCollects then
+			self:CollectAll()
+		elseif st == "GameOver" or st == "Idle" or st == "Cleared" then
+			self:ClearAll()
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(p)
+		piles[p] = nil
+		outbox[p] = nil
+	end)
+end
+
+return CoinDropService

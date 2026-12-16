@@ -85,6 +85,7 @@ function RebirthStatsPanel.Build(parent, opts)
 		UIKit.stroke(row, 2.5, Color3.fromRGB(20, 20, 24))
 		UIKit.new("UIGradient", { Color = ColorSequence.new(s.Colors[1], s.Colors[2]), Rotation = 0 }, row)
 		local pop = UIKit.new("UIScale", { Name = "Pop" }, row)
+		UIKit.growFx(row, pop)
 		UIKit.icon(row, s.Icon, {
 			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(42, 42), ZIndex = 6,
 		})

@@ -100,6 +100,7 @@ function MonetizationController:Start()
 		Size = UDim2.fromOffset(48, 26), TextScaled = false, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3,
 	})
 	local cdScale = UIKit.new("UIScale", {}, countdown)
+	UIKit.growFx(countdown, cdScale)
 	local reviveBtn = UIKit.button(win, {
 		Name = "Revive", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -34), Size = UDim2.new(1, -32, 0, 52),
 		Max = 24, BackgroundColor3 = C.Green, Icon = "Revive", Tooltip = "Get everyone back up and keep going", ZIndex = 3,

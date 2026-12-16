@@ -73,6 +73,7 @@ local function checkBadge(parent, size, z)
 	arm(0.27, 0.52, 0.43, 0.68)
 	arm(0.43, 0.68, 0.74, 0.34)
 	local sc = UIKit.new("UIScale", {}, badge)
+	UIKit.growFx(badge, sc)
 	return badge, sc
 end
 
@@ -138,6 +139,7 @@ function AugmentController:Start()
 		Name = "Text", Text = "30s", Size = UDim2.fromScale(1, 1), Max = 22, ZIndex = timerPill.ZIndex + 1,
 	})
 	local timerScale = UIKit.new("UIScale", {}, timerPill)
+	UIKit.growFx(timerPill, timerScale)
 	headerTitle.Size = UDim2.new(headerTitle.Size.X.Scale, headerTitle.Size.X.Offset - 90, headerTitle.Size.Y.Scale, headerTitle.Size.Y.Offset)
 
 	local sub = UIKit.label(box, {

@@ -102,6 +102,7 @@ function PanelKit.header(win, opts)
 	})
 	local ts = title:FindFirstChild("TextStroke")
 	if ts then ts.Color = HD.TitleStrokeColor or deep; ts.Thickness = HD.TitleStroke; ts.Transparency = 0 end
+	UIKit.labelFx(title, { Group = "Header" }) -- label motion (user 2026-12-16)
 	if HD.TitleCase then
 		-- callers that retitle the window later (e.g. the bag's kind) get Title Case too
 		title:GetPropertyChangedSignal("Text"):Connect(function()

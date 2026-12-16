@@ -131,6 +131,7 @@ local function makeHexView(map, key, x, y, branch, level)
 	local pop = Instance.new("UIScale")
 	pop.Name = "Pop"
 	pop.Parent = c
+	UIKit.growFx(c, pop)
 
 	local v = { Container = c, Pop = pop, Key = key, X = x, Y = y, Branch = branch, Level = level }
 	v.Outline = hexLayer(c, S, 1, "Outline")
@@ -160,6 +161,7 @@ local function makeHexView(map, key, x, y, branch, level)
 		local ps = Instance.new("UIScale")
 		ps.Name = "Pulse"
 		ps.Parent = row
+		UIKit.centerPivot(row)
 		UIKit.icon(row, "Coin", {
 			Name = "CoinIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
 			Size = UDim2.fromOffset(S * 0.27, S * 0.27), ZIndex = 8,

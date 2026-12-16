@@ -90,6 +90,10 @@ return {
 		GrassLength = 0.5,
 		TerrainColors = { Grass = Color3.fromRGB(232, 242, 238), Salt = Color3.fromRGB(186, 184, 200), Ground = Color3.fromRGB(182, 182, 202) },
 	},
+	-- Worlds that show COMING SOON (PLAY menu cards, lobby portals) and can't be started, whatever is unlocked (user
+	-- 2026-12-16: "in terms of the other worlds, puase on them, label them as coming soon"; their art pass is paused).
+	-- PartyService refuses them on the server.
+	ComingSoon = { OceanIslands = true, HauntedForest = true, SkyRealm = true },
 	-- Portal doorways (LobbyPortals): a glowing window into each world. Top = deep sky at the top of the door,
 	-- Horizon = the light the world glows with, Sil = darkest silhouette tone; the biome motif is drawn as layered
 	-- silhouettes between them (far ridge lighter, near ground darkest) with a path of light leading in.
