@@ -1,6 +1,7 @@
 -- LuckService: Total Luck and other per-player numbers that depend on permanent progress.
 -- Solo: die x upgrade tree x rebirths x Index bonus x potions x run bonuses.
 -- Co-op (RunState.IsCoop): the world's CoopPreset replaces all personal boosts (D5).
+-- Potions that monsters drop (RunBuffService) count in solo and in co-op: they are run bonuses, not personal boosts.
 
 local RS = game:GetService("ReplicatedStorage")
 local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
@@ -12,6 +13,7 @@ local RebirthStats = require(Data:WaitForChild("RebirthStats"))
 local Monetization = require(Data:WaitForChild("Monetization"))
 
 local DataService = require(script.Parent.DataService)
+local RunBuffService = require(script.Parent.RunBuffService) -- dropped potions (solo and co-op)
 
 local RunState = RS:WaitForChild("RunState")
 
@@ -91,7 +93,7 @@ end
 
 -- Luck before the roll chain. runMult = run-only bonuses (augments, run upgrades).
 function LuckService:GetLuck(player, runMult: number?): number
-	runMult = runMult or 1
+	runMult = (runMult or 1) * RunBuffService:Mult(player, "LuckMult") -- x a dropped Luck potion (co-op too)
 	if isCoop() then
 		local preset = world().CoopPreset
 		return (preset and preset.Luck or 1) * runMult
@@ -116,6 +118,7 @@ function LuckService:RevealSeconds(player): number
 	local data = DataService:GetData(player)
 	if data then mult *= Monetization.PassMult(data.OwnedPasses, "RevealMult") end -- 2x Roll Speed pass (stacks)
 	mult *= self:BoostMult(player, "RevealMult") -- Speed potion (solo)
+	mult *= RunBuffService:Mult(player, "RevealMult") -- a dropped Roll Speed potion (solo and co-op)
 	return GameConfig.Reveal.BaseSeconds * mult
 end
 

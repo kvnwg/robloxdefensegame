@@ -378,6 +378,14 @@ UI.Hud = {
 	SpinButton = { Size = 60, Gap = 16, ReadyText = "SPIN!" },
 	-- bottom-right active boosts (above the jump button on touch)
 	Boosts = { Icon = 44, Gap = 8, Margin = 12 },
+	-- run buffs in that tray (Controllers.BuffTray: dropped potions, manning a turret): a ring in the buff's colour,
+	-- a badge with its short text, m:ss that blinks in the last BlinkSeconds. The tray wraps upward when a row would
+	-- reach the roll bar / turret hotbar (MinPerRow..MaxPerRow slots a row, RowGap px between rows).
+	BuffTray = {
+		RingPad = 4, RingThickness = 2.5, DiscTransparency = 0.4, IconInset = 4, BadgeWidth = 28, BadgeHeight = 17,
+		BlinkSeconds = 10, WarnColor = rgb(255, 120, 110), LandPunch = 1.45,
+		RowGap = 6, MinPerRow = 2, MaxPerRow = 8,
+	},
 	-- touch jump button fallback geometry when TouchGui can't be read (px from the bottom-right corner)
 	JumpFallback = { Small = { Size = 70, Right = 95, Bottom = 90 }, Large = { Size = 120, Right = 170, Bottom = 210 } },
 }
