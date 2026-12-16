@@ -141,8 +141,19 @@ local function aimTurret(obj, aimAt)
 end
 
 -- Damages an enemy for a placed turret and counts the kill on it (obj.Kills + model attribute Kills).
+-- obj.RunStat is the turret's record for the Run Stats panel (RunStatsService): it gets the damage that landed (never
+-- more than the health the enemy had left, so no overkill) and the kill.
 local function hit(obj, s, amount, source)
-	if EnemyService:Damage(s, amount, source) then
+	local hp = s.Health
+	local killed = EnemyService:Damage(s, amount, source)
+	local rec = obj.RunStat
+	if rec then
+		local landed = hp - s.Health
+		if landed > hp then landed = hp end
+		if landed > 0 then rec.Damage += landed end
+		if killed then rec.Kills += 1 end
+	end
+	if killed then
 		obj.Kills = (obj.Kills or 0) + 1
 		if obj.Model and obj.Model.Parent then obj.Model:SetAttribute("Kills", obj.Kills) end
 	end
@@ -184,7 +195,7 @@ local function fire(obj, t, target, list, range)
 	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Turret", From = t.Pos }
 	local hits = { target.Position }
 	local mode, width = nil, nil
-	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage") * (1 + require(script.Parent.RunUpgradeService):Value("TurretDamage"))
+	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage")
 		* (1 + LuckService:UpgradeValue(obj.Owner, "TurretDamage"))
 		* (1 + (obj.Owner and require(script.Parent.LuckService):RebirthStat(obj.Owner, "Damage") or 0)) -- Rebirth Stats (solo)
 	local bossMult = AugmentService:Mult(obj.Owner, "BossDamage")
@@ -318,7 +329,6 @@ local function tickTurrets(now)
 	for obj, t in pairs(turrets) do
 		if now >= t.NextFire and now >= (t.NextScan or 0) then
 			local range = (obj.Stats.Range or 30) * require(script.Parent.WeatherService):TurretRangeMult(t.Pos) * AugmentService:Mult(obj.Owner, "TurretRange")
-				* (1 + require(script.Parent.RunUpgradeService):Value("TurretRange")) -- Run Shop Long Barrels
 			range *= 1 + (t.Lantern or 0) -- in a lantern's light (GameConfig.Lantern)
 			local syn = AugmentService:Has(obj.Owner, "TurretRangePerNeighbor")
 			if syn then
@@ -332,7 +342,6 @@ local function tickTurrets(now)
 			local target = #list > 0 and pick(list, obj.Item.Targeting, t.Pos, obj.Item)
 			if target then
 				local period = 1 / math.max(0.05, (obj.Stats.FireRate or 1) * AugmentService:Mult(obj.Owner, "TurretFireRate")
-					* (1 + require(script.Parent.RunUpgradeService):Value("TurretFireRate")) -- Run Shop Rapid Fire
 					* (1 + (t.Lantern or 0))) -- lantern light
 				-- exact rate: the next shot is one period after the last one was due, not after this tick, so
 				-- fast turrets aren't rounded down to the tick length; after an idle spell the clock restarts now

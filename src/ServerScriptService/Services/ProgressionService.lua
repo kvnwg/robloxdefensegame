@@ -241,7 +241,6 @@ function ProgressionService:SaveCheckpoint(player, wave: number)
 		Wave = wave, Inventory = inv, -- Coins are in the wallet (D17), never restored from a checkpoint
 		Placed = PlacementService:Serialize(player),
 		Augments = AugmentService:Serialize(player),
-		RunUpgrades = require(script.Parent.RunUpgradeService):Serialize(),
 		SavedAt = os.time(),
 	}
 	DataService:SaveNow(player)
@@ -263,7 +262,7 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 		-- items that no longer exist (e.g. weapons in old checkpoints) are skipped; an old cp.Weapons field is ignored
 		if type(e) == "table" and ItemCatalog.Get(e.ItemId) then RunPlayerService:AddItem(player, table.clone(e)) end
 	end
-	require(script.Parent.RunUpgradeService):Restore(cp.RunUpgrades) -- before Placed: Extra Turret/Wall raise the caps
+	-- (older checkpoints also hold RunUpgrades, the levels of the removed Run Shop: ignored)
 	PlacementService:Restore(player, cp.Placed or {})
 	AugmentService:Restore(player, cp.Augments or {})
 	RunPlayerService:Sync(player)
@@ -327,6 +326,7 @@ function ProgressionService:RunEnded(state: string, wave: number, isCoop: boolea
 		local bonus = st and math.floor((st.KillCoins or 0) * frac) or 0
 		if bonus > 0 then
 			Wallet.Add(p, bonus)
+			require(script.Parent.RunStatsService):AddCoins(p, bonus) -- counts in Run Stats' Coins made this run
 			paid[p] = bonus
 			notify(p, ("World clear bonus! +%s Coins"):format(require(RS.Shared.Util.NumberFormat).Short(bonus)), "coins")
 		end

@@ -28,8 +28,8 @@ class CoopSim(Sim):
         self.preset_luck = 1.0
         self.rs_total = sum(h["Value"] for h in self.gd.tree["RollSpeed"]["Hexes"][:rs_hexes])
 
-    def luck(self, p, run_luck_lvl=0):
-        return self.preset_luck * (1 + 0.10 * run_luck_lvl)
+    def luck(self, p):
+        return self.preset_luck
 
     def coin_mult(self, p):
         return 1.0
@@ -37,26 +37,25 @@ class CoopSim(Sim):
     def wave_bonus(self, p):
         return 1.0
 
-    def dmg_mult(self, p, shop):
-        return 1 + 0.10 * shop.get("TurretDamage", 0)
+    def dmg_mult(self, p):
+        return 1.0
 
     def mutation_mult(self, p):
         return 1.0
 
-    def turret_cap(self, p, shop):
+    def turret_cap(self, p):
         L = self.gc["Placement"]["Limits"]
-        return L["BaseTurrets"] + shop.get("TurretSlot", 0)
+        return L["BaseTurrets"]
 
     def roll_seconds(self, p):
         lo = self.gd.tree["RollSpeed"].get("MinMultiplier", 0.3)
         return self.gc["Reveal"]["BaseSeconds"] * max(lo, 1 - self.rs_total) + self.gc["AutoRoll"]["GapSeconds"]
 
-    def wave_check(self, p, world, wave, item_rolls, shop, bosses=True):
+    def wave_check(self, p, world, wave, item_rolls, bosses=True):
         th = self.threat[world].wave(wave, self.players)
-        luck = self.luck(p, shop.get("RunLuck", 0))
-        lo = Loadout(luck=luck, rolls=item_rolls * self.players, turrets=self.turret_cap(p, shop) * self.players,
-                     dmg_mult=self.dmg_mult(p, shop), rate_mult=1 + 0.06 * shop.get("TurretFireRate", 0),
-                     mutation_mult=1.0)
+        luck = self.luck(p)
+        lo = Loadout(luck=luck, rolls=item_rolls * self.players, turrets=self.turret_cap(p) * self.players,
+                     dmg_mult=self.dmg_mult(p), mutation_mult=1.0)
         horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None)
         cut = self.cal["MechanicCut"].get(str(world), 1.0)
         horde, boss = horde * cut, boss * cut
@@ -238,8 +237,8 @@ class Report:
 
         self.h(2, "1. The journey: rebirths and walls")
         self.p("The reference player plays solo with Auto Roll and AUTO WAVE on, buys the best value die or upgrade "
-               "after each run, spends 30% of a run's Coins in the Run Shop, sells half of what they roll, continues "
-               "from checkpoints, and rebirths as soon as they can. They buy nothing with Robux.")
+               "after each run, sells half of what they roll, continues from checkpoints, and rebirths as soon as "
+               "they can. They buy nothing with Robux.")
         rows = []
         for i, step in enumerate(steps):
             rows.append([f"Rebirth {i + 1}", step, f"{self.t_old[i]:.1f} h" if i < len(self.t_old) else "never",
@@ -585,8 +584,8 @@ class Report:
                    f"`FinalBossHits`): its hit is {min(pct):.0f}–{max(pct):.0f}% of your health in every world with no "
                    "Health upgrades, so a player at full health lives through one hit. `Combat.FinalBossDamageTakenMult` "
                    f"{self.final_mult:g} for the boss of wave {gc['Run']['WavesToClear']} only; the other bosses keep "
-                   f"`BossDamageTakenMult` {C['BossDamageTakenMult']}. Health upgrades (the tree, Rebirth Stats, "
-                   "Vitality) give more hits, and so does Iron Skin."
+                   f"`BossDamageTakenMult` {C['BossDamageTakenMult']}. Health upgrades (the tree and Rebirth Stats) "
+                   "give more hits, and so does Iron Skin."
                    + ("" if fits else f" No single number gives exactly {self.final_hits} hits everywhere (the hit "
                       f"differs too much between worlds), so this one gives at least {self.final_hits}."))
         else:
@@ -788,7 +787,7 @@ class Report:
 
         def clears(logL):
             s.preset_luck = 10 ** logL
-            last, _ = s.play_run(Profile(coins=0.0), k, 1, 0.0, {})
+            last, _ = s.play_run(Profile(coins=0.0), k, 1, 0.0)
             return last >= 100
         lo, hi = 0.0, 30.0
         if not clears(hi):

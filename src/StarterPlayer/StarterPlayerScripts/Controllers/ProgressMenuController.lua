@@ -7,8 +7,8 @@
 -- Tiles with a Dot show a red "!" badge (player attribute true / above 0, or a function) and bounce when it
 -- appears; an idle shine sweeps across the tiles every few seconds. Tunables: Data.UI.Hud.Coins / .Tiles.
 -- Potions are drunk from the Boosts tile (BoostsPanel).
--- D12: during a run a gold Run Shop tile (RunShopPanel) takes the Rebirth tile's place (tiles with Show are hidden
--- when it returns false); the first run of a session shows a one-line tip about spending Coins.
+-- During a run a gold Stats tile (RunStatsPanel: this run's Luck, Coins, kills and strongest turret) takes the Rebirth
+-- tile's place (tiles with Show are hidden when it returns false); the first run of a session shows a one-line tip.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -38,7 +38,7 @@ local function spinReady()
 	return at ~= nil and workspace:GetServerTimeNow() >= at
 end
 
--- in a run that can still be played (the Run Shop only makes sense here)
+-- in a run that can still be played (the Stats tile only shows here)
 local function inRunNow()
 	local rs = ReplicatedStorage:FindFirstChild("RunState")
 	if not rs or rs:GetAttribute("Mode") == "Lobby" then return false end
@@ -57,9 +57,8 @@ local function boostWaiting()
 end
 
 local DEFS = {
-	{ Name = "RunShop", Text = "Run Shop", Module = "RunShopPanel", Icon = "Coin", Show = inRunNow,
-		Dot = function() return require(script.Parent.RunShopPanel).Affordable() end,
-		Tip = "Run Shop: spend Coins on power for this run (turret damage, health, extra turrets, Luck)" },
+	{ Name = "RunStats", Text = "Stats", Module = "RunStatsPanel", Icon = "Damage", Show = inRunNow,
+		Tip = "Run Stats: your Luck, Coins, kills and strongest turret this run" },
 	{ Name = "Shop", Text = "Shop", Module = "ShopPanel", Icon = "Shop", Tip = "Shop: game passes and items" },
 	{ Name = "Rebirth", Text = "Rebirth", Module = "RebirthPanel", Icon = "Rebirth", Show = function() return not inRunNow() end,
 		Dot = function()
@@ -188,7 +187,7 @@ function ProgressMenuController:Start()
 		Name = "Sub", Position = UDim2.fromOffset(textX + 2, CC.Height - 6), Size = UDim2.fromOffset(CC.Width - textX, CC.SubHeight),
 		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = CC.SubColor, Max = CC.SubSize,
 	})
-	UIKit.tooltip(cashLabel, "Coins: yours to keep. Every monster you defeat pays some (bigger monsters, later waves and harder worlds pay more), plus wave clears, boss bounties and daily rewards. Spend them on Dice, Upgrades and the Run Shop.")
+	UIKit.tooltip(cashLabel, "Coins: yours to keep. Every monster you defeat pays some (bigger monsters, later waves and harder worlds pay more), plus wave clears, boss bounties and daily rewards. Spend them on Dice and Upgrades.")
 	cashGrad.Color = ColorSequence.new(Color3.fromRGB(255, 244, 190), Color3.new(1, 1, 1))
 	cashGrad.Enabled = true
 
@@ -347,7 +346,7 @@ function ProgressMenuController:Start()
 		end
 	end
 
-	-- tiles that only make sense sometimes (Run Shop in a run, Rebirth outside one); a hidden tile closes its menu
+	-- tiles that only make sense sometimes (Stats in a run, Rebirth outside one); a hidden tile closes its menu
 	local function refreshTiles()
 		for _, t in ipairs(tiles) do
 			if t.Def.Show then
@@ -366,7 +365,7 @@ function ProgressMenuController:Start()
 	end
 	refreshTiles()
 
-	-- first run of the session: say what Coins are for, and nudge the Run Shop tile
+	-- first run of the session: say what Coins are for, and nudge the Stats tile
 	local tipShown = false
 	local function runTip()
 		if tipShown or not inRunNow() then return end
@@ -375,10 +374,10 @@ function ProgressMenuController:Start()
 			if not inRunNow() then tipShown = false return end
 			local okN, Notify = pcall(require, script.Parent.NotifyController)
 			if okN and Notify.Toast then
-				pcall(Notify.Toast, "Spend Coins in the RUN SHOP for power this run. Your Coins are kept for Dice and Upgrades too.", "coins", { Seconds = 7 })
+				pcall(Notify.Toast, "Your Coins are kept after the run for Dice and Upgrades. Tap STATS to see this run's numbers.", "coins", { Seconds = 7 })
 			end
 			for _, t in ipairs(tiles) do
-				if t.Def.Name == "RunShop" and t.Button.Visible then bounce(t.Button) end
+				if t.Def.Name == "RunStats" and t.Button.Visible then bounce(t.Button) end
 			end
 		end)
 	end

@@ -51,7 +51,6 @@ local out = {
 	worlds = clean(req(Data.Worlds).List),
 	dice = clean(req(Data.Dice).List or req(Data.Dice)),
 	upgradeTree = clean(req(Data.UpgradeTree).List or req(Data.UpgradeTree)),
-	runUpgrades = clean(req(Data.RunUpgrades).List),
 	rebirthStats = clean(req(Data.RebirthStats)),
 	indexRewards = clean(req(Data.IndexRewards)),
 	gameConfig = clean(req(Data.GameConfig)),

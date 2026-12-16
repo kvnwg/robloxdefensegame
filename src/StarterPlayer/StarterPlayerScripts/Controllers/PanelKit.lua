@@ -14,10 +14,10 @@ local TH = UIData.Theme
 
 -- Title / id -> Data.UI.Theme.Headers key (the colour of the tile that opens the window).
 local TITLE_COLORS = {
-	["DICE SHOP"] = "Dice", ["UPGRADES"] = "Upgrades", ["RUN UPGRADES"] = "Upgrades", ["ITEM INDEX"] = "Index",
+	["DICE SHOP"] = "Dice", ["UPGRADES"] = "Upgrades", ["ITEM INDEX"] = "Index",
 	["INDEX"] = "Index", ["Lucky Spin"] = "Spin", ["LUCKY SPIN"] = "Spin", ["SHOP"] = "Shop", ["REBIRTH"] = "Rebirth",
 	["REBIRTH STATS"] = "Rebirth", ["BASE SHOP"] = "BaseShop", ["SETTINGS"] = "Settings", ["BOOSTS"] = "Boosts",
-	["QUESTS"] = "Quests", ["PLAY"] = "Play", ["DAILY REWARDS"] = "Daily", ["RUN SHOP"] = "RunShop",
+	["QUESTS"] = "Quests", ["PLAY"] = "Play", ["DAILY REWARDS"] = "Daily", ["RUN STATS"] = "RunStats",
 }
 
 -- Base colour for a header key, a title, or a Color3.
@@ -29,7 +29,7 @@ end
 
 local function deepOf(c) return c:Lerp(Color3.new(0, 0, 0), TH.Header.DeepShade) end
 
--- "RUN SHOP" -> "Run Shop" (Header.KeepCaps words, e.g. VIP, stay in capitals).
+-- "RUN STATS" -> "Run Stats" (Header.KeepCaps words, e.g. VIP, stay in capitals).
 function PanelKit.titleCase(s)
 	local keep = TH.Header.KeepCaps or {}
 	return (string.gsub(tostring(s), "(%a)([%w']*)", function(a, rest)
@@ -144,7 +144,6 @@ local TITLE_ICONS = {
 	["SHOP"] = "Shop",
 	["REBIRTH"] = "Rebirth",
 	["BASE SHOP"] = "Shop",
-	["RUN UPGRADES"] = "Upgrades",
 	["SETTINGS"] = "Settings",
 }
 

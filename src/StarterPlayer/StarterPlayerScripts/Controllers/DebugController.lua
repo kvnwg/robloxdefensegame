@@ -21,6 +21,7 @@ function DebugController:Start()
 		["Break structure"] = { "BreakStructure" },
 		["Hit structure 30%"] = { "HitStructure", 0.3 },
 		["+1K coins"] = { "AddCoins", 1000 },
+		["Run stats"] = { "RunStats" }, -- prints every player's Run Stats to the Output
 		["Luck x1M"] = { "LuckBoost", 1e6 },
 		["Pull 1K"] = { "ForcePull", 1e3 },
 		["Pull 10K"] = { "ForcePull", 1e4 },

@@ -77,12 +77,11 @@ return {
 	-- Coins (D17, user request 2026-12-15: one currency instead of Coins + Cash): kept in the profile between runs
 	-- (ServerScriptService.Services.Wallet; a new profile starts with ProfileTemplate.Coins). Earned from every kill
 	-- (each player in the run gets the full reward), wave clears, boss bounties, world clears, selling items, daily
-	-- rewards, quests and the Lucky Spin; spent on Dice, the upgrade tree and the RUN SHOP. Only a rebirth resets them.
+	-- rewards, quests and the Lucky Spin; spent on Dice and the upgrade tree. Only a rebirth resets them.
 	-- Kill reward = enemy CoinReward x KillGrowthPerWave^(wave-1) x WorldMultiplier^(world-1) x horde share
-	--   x the player's Coin multiplier (LuckService:CoinMultiplier) x augments x Coin Magnet; bosses x BossBounty.
+	--   x the player's Coin multiplier (LuckService:CoinMultiplier) x augments; bosses x BossBounty.
 	-- Wave clear = WaveClearBonus x WaveClearGrowthPerWave^(wave-1) x WorldMultiplier^(world-1) x Coin multiplier
 	--   x Wave Bonus (LuckService:WaveBonusMult). Clearing a world pays ClearBonusFrac x the run's kill Coins.
-	-- Run Shop prices grow with the world by the same WorldMultiplier (Data.RunUpgrades.CostFor).
 	Coins = {
 		KillGrowthPerWave = 1.04,
 		WaveClearBonus = 30,
@@ -328,6 +327,6 @@ return {
 		ArrivalTimeout = 25,      -- run servers start once the whole party arrived, or after this many seconds
 	},
 	Coop = {
-		TerminalRange = 18,       -- studs from the base shop terminal to roll / buy run upgrades
+		TerminalRange = 18,       -- studs from the roll station (the co-op base terminal) to roll
 	},
 }

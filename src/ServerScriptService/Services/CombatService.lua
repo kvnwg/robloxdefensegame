@@ -1,8 +1,8 @@
 -- CombatService: player health, regeneration, respawning, and enemies attacking players.
 -- There is no Core (D7): enemies hunt the players. Player max health grows with the wave at the
 -- same rate as enemy damage (GameConfig.Combat), times the world's Worlds.<w>.PlayerHealthMult and
--- the Health bonuses (upgrade tree "CoreHealth" branch, Rebirth Stats "CoreHealth" (solo), run
--- upgrade "CoreHealth"; the ids are kept for saves).
+-- the Health bonuses (upgrade tree "CoreHealth" branch, Rebirth Stats "CoreHealth" (solo); the ids
+-- are kept for saves).
 -- Respawning is done here (Players.CharacterAutoLoads is off) so a run can hold respawns while
 -- the revive offer is open. AllDead fires when every player is dead at the same time during a run.
 -- RunState: PlayersAlive, PlayersInRun.
@@ -51,9 +51,6 @@ local function bonusMult(player)
 			mult *= 1 + require(Data.RebirthStats).Effect("CoreHealth", lv)
 		end)
 	end
-	pcall(function()
-		mult *= 1 + require(script.Parent.RunUpgradeService):Value("CoreHealth")
-	end)
 	return mult
 end
 
