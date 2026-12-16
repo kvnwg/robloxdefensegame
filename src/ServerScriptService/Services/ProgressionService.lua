@@ -375,6 +375,60 @@ function ProgressionService:MigrateSoloRecords(player)
 	d.SoloRecordsVersion = 1
 end
 
+-- Items taken out of the game (the lanterns, user request 2026-12-16 "remove the fucking lanterns") leave older saves
+-- once (RemovedItemsVersion): their entries go from the solo checkpoints' bags and from the Index, and a rarest pull
+-- that no longer exists becomes the rarest Index item that does. Checkpoints' placed lists keep theirs (entries there are
+-- referenced by position; PlacementService:Restore skips unknown items), and RestoreCheckpoint skips unknown bag items
+-- anyway, so this only tidies the save.
+local REMOVED_ITEMS_VERSION = 1
+function ProgressionService:MigrateRemovedItems(player)
+	local d = DataService:GetData(player)
+	if not d or (tonumber(d.RemovedItemsVersion) or 0) >= REMOVED_ITEMS_VERSION then return end
+	local gone = 0
+	for _, cp in pairs(d.Checkpoints or {}) do
+		if type(cp) == "table" and type(cp.Inventory) == "table" then
+			for i = #cp.Inventory, 1, -1 do
+				local e = cp.Inventory[i]
+				if type(e) == "table" and not ItemCatalog.Get(e.ItemId) then
+					table.remove(cp.Inventory, i)
+					gone += 1
+				end
+			end
+		end
+	end
+	local idx = type(d.Index) == "table" and d.Index or nil
+	if idx and type(idx.Items) == "table" then
+		for id in pairs(idx.Items) do
+			if not ItemCatalog.Get(id) then
+				idx.Items[id] = nil
+				gone += 1
+			end
+		end
+	end
+	if idx and type(idx.ItemMutations) == "table" then
+		for _, bucket in pairs(idx.ItemMutations) do
+			if type(bucket) == "table" then
+				for id in pairs(bucket) do
+					if not ItemCatalog.Get(id) then bucket[id] = nil end
+				end
+			end
+		end
+	end
+	local st = d.Stats
+	if type(st) == "table" and type(st.RarestPullId) == "string" and st.RarestPullId ~= "" and not ItemCatalog.Get(st.RarestPullId) then
+		local best
+		for id, n in pairs((idx and idx.Items) or {}) do
+			local item = ItemCatalog.Get(id)
+			if item and (tonumber(n) or 0) > 0 and (not best or item.Chance > best.Chance) then best = item end
+		end
+		st.RarestPullId = best and best.Id or ""
+		st.RarestPullN = best and best.Chance or 0
+		gone += 1
+	end
+	d.RemovedItemsVersion = REMOVED_ITEMS_VERSION
+	if gone > 0 then print(("[ProgressionService] %s: removed items cleared from the save (%d entries)"):format(player.Name, gone)) end
+end
+
 function ProgressionService:Init()
 	local RateLimit = require(script.Parent.RateLimit)
 	Remotes.ShopRequest.OnServerInvoke = function(player, action, id)
@@ -387,6 +441,7 @@ function ProgressionService:Init()
 	local function onLoaded(player)
 		Wallet.Migrate(player) -- old Cash -> Coins, once (D17)
 		self:MigrateSoloRecords(player)
+		self:MigrateRemovedItems(player) -- lanterns (2026-12-16) out of old checkpoints and the Index, once
 		self:MigrateUpgrades(player)
 		self:CheckIndex(player)
 		self:Send(player)

@@ -173,8 +173,8 @@ return {
 		Role = "Ballista", Projectile = "Arrow", Mounts = { "Ground", "Roof" },
 	},
 	{
-		Id = "ChillLantern", Name = "Chill Lantern", Category = "Turret", Chance = 30, World = nil,
-		Description = "A frosty lamp that makes enemies shiver and slow.",
+		Id = "ChillLantern", Name = "Chill Blaster", Category = "Turret", Chance = 30, World = nil, -- (id kept for old saves)
+		Description = "A frosty blaster that makes enemies shiver and slow.",
 		Color = Color3.fromRGB(170, 230, 255),
 		Stats = { Health = 462 },
 		Role = "Frost", Projectile = "Frost", Mounts = { "Ground", "Roof", "Wall" },
@@ -339,8 +339,8 @@ return {
 		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
 	},
 	{
-		Id = "PhantomLanternGun", Name = "Phantom Lantern Gun", Category = "Turret", Chance = 8e+13, World = 7,
-		Description = "A ghostly lantern gun whose beam passes through everything.",
+		Id = "PhantomLanternGun", Name = "Phantom Brazier Gun", Category = "Turret", Chance = 8e+13, World = 7, -- (id kept for old saves)
+		Description = "A ghost-fire brazier whose beam passes through everything.",
 		Color = Color3.fromRGB(200, 170, 255),
 		Stats = { Health = 180000000 },
 		Role = "Beam", Projectile = "Beam", Mounts = { "Ground", "Roof", "Wall" },

@@ -1,6 +1,7 @@
 -- ItemCatalog: one lookup over every item data module (Turrets, Structures).
 -- Adds each item's Rarity (from its Chance), turret role stats (Data.TurretRoles), turret size and design
--- (Data.TurretDesigns: ModelScale, Design) and builds per-world roll pools.
+-- (Data.TurretDesigns: ModelScale, Design), fortress grids and spiked-ring stats (GameConfig.Placement.Fortress /
+-- GameConfig.Spikes) and builds per-world roll pools.
 -- Group: what the player sees the item as ("Turret" or "Structure"; traps were removed from the game 2026-12-14).
 
 local Data = script.Parent.Parent:WaitForChild("Data")
@@ -109,6 +110,24 @@ local function applyFortress(item, rarity)
 	item.TurretSlots = { Roof = #cells, Wall = 0 }
 end
 
+-- Spiked rings (Kind "Spikes", GameConfig.Spikes): round (item.Round: monsters and attackers treat the footprint as a
+-- disc), sized by tier. Stats.Damage = damage per second to every monster touching it (DpsFrac x the DPS a turret of
+-- the same Chance fires with, role x1), item.SpikeTargets = how many monsters it hurts at once.
+local function applySpikes(item, rarity)
+	local S = GameConfig.Spikes
+	if item.Kind ~= "Spikes" or not S then return end
+	local order = rarity.Order or 1
+	local B = TurretRoles.Balance
+	local d = (S.Diameter or {})[order] or 10
+	item.Round = true
+	item.Footprint = item.Footprint or Vector3.new(d, (S.Height or {})[order] or 5, d)
+	item.Stats = item.Stats or {}
+	item.Stats.AttractRadius = item.Stats.AttractRadius or (S.Attract or {})[order] or 0
+	local dps = B.BaseDps * item.Chance ^ B.Exponent * ((B.TierDpsMult or {})[rarity.Id] or 1) * (B.FireRateMult or 1) * (B.DamageMult or 1)
+	item.Stats.Damage = sig3(dps * (S.DpsFrac or 0.35))
+	item.SpikeTargets = (S.MaxTargets or 6) + (S.MaxTargetsPerTier or 0) * (order - 1)
+end
+
 ItemCatalog.ById = {}
 ItemCatalog.All = {}
 
@@ -119,18 +138,10 @@ for _, moduleName in ipairs(CATEGORY_MODULES) do
 		item.Rarity = rarity.Id
 		if item.Category == "Turret" then applyRole(item, rarity) end
 		item.Group = item.Category
-		if item.Kind == "Lantern" then
-			-- turrets in its light get +LanternBoost range and fire rate (GameConfig.Lantern)
-			item.LanternBoost = (GameConfig.Lantern and GameConfig.Lantern.Boost[rarity.Id]) or 0.1
-			-- rarer lanterns are bigger (model scaled in ItemModels.Build)
-			local s = ((GameConfig.Placement and GameConfig.Placement.LanternScale) or {})[rarity.Order or 1] or 1
-			if s ~= 1 and item.Footprint then
-				item.ModelScale = s
-				item.BaseFootprint = item.Footprint -- the model is built at this size, then scaled
-				item.Footprint = item.Footprint * s
-			end
+		if item.Category == "Structure" then
+			applyFortress(item, rarity)
+			applySpikes(item, rarity)
 		end
-		if item.Category == "Structure" then applyFortress(item, rarity) end
 		ItemCatalog.ById[item.Id] = item
 		table.insert(ItemCatalog.All, item)
 	end

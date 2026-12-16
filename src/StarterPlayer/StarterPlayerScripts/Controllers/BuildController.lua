@@ -6,7 +6,7 @@
 --  * Ground spots snap to GameConfig.Placement.GridSize (G / gamepad X / GRID button toggles it).
 --    Rooms snap edge to edge (glowing edges on placed rooms, the active one turns green). Turrets snap
 --    to free compatible room/platform slots within Placement.SlotSnap studs (glowing pads).
---  * Range ring under the ghost: turret Range, wall/barricade AttractRadius, lantern LightRadius,
+--  * Range ring under the ghost: turret Range, wall / barricade / spiked ring AttractRadius
 --    (ItemStats.Compute with the entry's mutation and trait).
 --  * Keys come from ReplicatedStorage.Inputs.BuildContext (R / gamepad Y rotate, Q / Backspace /
 --    gamepad B cancel, gamepad R2 place, G / gamepad X grid) and PlayContext.ToggleBuild (B / DPad up).
@@ -53,7 +53,6 @@ local ACTIVE_COLOR = Color3.fromRGB(90, 235, 110)
 local RING_COLOR = {
 	Range = Color3.fromRGB(90, 200, 255),
 	Attract = Color3.fromRGB(255, 170, 70),
-	Light = Color3.fromRGB(255, 230, 120),
 	Blast = Color3.fromRGB(255, 90, 70),
 }
 
@@ -226,10 +225,6 @@ local function ringFor(item, entry)
 	end
 	if (st.AttractRadius or 0) > 0 then
 		return { Radius = st.AttractRadius, Color = RING_COLOR.Attract }
-	end
-	local light = st.LightRadius or item.LightRadius
-	if (light or 0) > 0 then
-		return { Radius = light, Color = RING_COLOR.Light }
 	end
 	if (st.BlastRadius or 0) > 0 then
 		return { Radius = st.BlastRadius, Color = RING_COLOR.Blast }

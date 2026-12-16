@@ -30,7 +30,6 @@ local RING_COLORS = {
 	Range = Color3.fromRGB(110, 200, 255),
 	Attract = Color3.fromRGB(255, 205, 80),
 	Blast = Color3.fromRGB(255, 120, 70),
-	Light = Color3.fromRGB(255, 196, 92),
 }
 
 local SelectController = {}
@@ -39,7 +38,7 @@ local SelectController = {}
 local STAT_ICONS = {
 	Damage = "Damage", FireRate = "FireRate", Range = "Range", Blast = "Range", Splash = "Damage",
 	Chains = "FireRate", Slow = "Frost", Regen = "Heart", Attract = "Range", Kills = "Kills",
-	Pierce = "Damage", Melt = "Damage", Spill = "Damage",
+	Pierce = "Damage", Melt = "Damage", Spill = "Damage", SpikeDps = "Damage", SpikeTargets = "Damage",
 }
 local STAT_TIPS = {
 	Damage = "Damage per hit", FireRate = "Shots per second", Range = "Targeting range (studs)",
@@ -47,7 +46,8 @@ local STAT_TIPS = {
 	Slow = "Slows enemies it hits", Regen = "Health regenerated per second",
 	Pierce = "Every enemy in the shot's line takes the full hit", Melt = "Every enemy in range takes every hit",
 	Spill = "A kill passes its leftover damage on to this many more enemies",
-	Attract = "Enemies within this radius attack it instead of you", Kills = "Enemies this turret has killed",
+	Attract = "Enemies within this radius attack it instead of you", Kills = "Enemies it has killed",
+	SpikeDps = "Damage a second to every monster touching it", SpikeTargets = "How many monsters it hurts at once",
 }
 
 local function fmt(n)
@@ -349,16 +349,12 @@ function SelectController:Start()
 				stat("Slow", "❄", math.floor((1 - (item.Slow.Factor or 1)) * 100 + 0.5) .. "% slow")
 			end
 			ringRadius, ringColor = stats.Range or 30, RING_COLORS.Range
-			local lit = model:GetAttribute("LanternBoost")
-			if lit then
-				stat("Lit", "▲", "+" .. math.floor(lit * 100 + 0.5) .. "% lit")
-			end
-		elseif kind == "Lantern" then
-			-- support piece: turrets in its light shoot farther and faster (GameConfig.Lantern)
-			stat("Light", "◎", fmt(item.LightRadius or 35) .. " light")
-			stat("Boost", "▲", "+" .. math.floor((item.LanternBoost or 0) * 100 + 0.5) .. "% turrets")
-			ringRadius, ringColor = item.LightRadius or 35, RING_COLORS.Light
 		else
+			if kind == "Spikes" then
+				-- spiked ring: hurts every monster touching it (GameConfig.Spikes, StructureEffectService)
+				stat("SpikeDps", "💥", fmt(stats.Damage or 0) .. "/s each")
+				stat("SpikeTargets", "✹", "hits " .. tostring(item.SpikeTargets or 1) .. " at once")
+			end
 			if (stats.Regen or 0) > 0 then
 				stat("Regen", "✚", fmt(stats.Regen) .. "/s regen")
 			end
@@ -367,7 +363,7 @@ function SelectController:Start()
 				ringRadius, ringColor = stats.AttractRadius, RING_COLORS.Attract
 			end
 		end
-		if item.Category == "Turret" then
+		if item.Category == "Turret" or kind == "Spikes" then
 			stat("Kills", "☠", "0 kills")
 		end
 		local rows = math.ceil(order / 2)

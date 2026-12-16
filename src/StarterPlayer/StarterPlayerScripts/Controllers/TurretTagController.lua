@@ -6,7 +6,8 @@
 -- It sits just above the model's top and pops in when the placement assembly locks (PlaceAssemblyController).
 -- Only turrets within UI.TurretTag.MaxDistance of the camera get one. Tunables: Data.UI.TurretTag.
 -- Structures get a smaller tag too (user request 2026-12-14: "wherever an item is, always have its rarity
--- shown"): tier name + what it is (WALL, ROOM...) and the health bar, within StructureMaxDistance.
+-- shown"): tier name + what it is (WALL, ROOM...) and the health bar, within StructureMaxDistance. A spiked ring shows
+-- the damage a second it deals to every monster touching it instead, like a turret's DPS.
 -- Tags that overlap on screen (turrets mounted side by side on a platform, a crowd seen from afar) don't pile up:
 -- the most important one stays (damaged first, then rarer, turrets before structures, then nearer) and the others fade out
 -- until they separate again (declutter, every frame; tuning UI.TurretTag.Declutter). A platform or room with
@@ -49,6 +50,7 @@ function TurretTagController.DpsOf(model)
 	local item = ItemCatalog.Get(model:GetAttribute("ItemId") or "")
 	if not item then return nil, nil end
 	local st = ItemStats.Compute(item, model:GetAttribute("Mutation"), model:GetAttribute("Trait"))
+	if item.Kind == "Spikes" then return st.Damage or 0, item end -- per monster touching it, every second
 	return (st.Damage or 0) * (st.FireRate or 0), item
 end
 
@@ -110,15 +112,16 @@ local function make(model)
 	dpsLabel.FontFace = UIKit.Fonts.Display
 	dpsLabel.TextColor3 = Color3.new(1, 1, 1)
 	dpsLabel.RichText = true
-	if isTurret then
-		dpsLabel.Size = UDim2.new(1, 0, 0, CFG.DpsSize + 2)
-		dpsLabel.TextSize = CFG.DpsSize
+	if isTurret or item.Kind == "Spikes" then
+		-- a spiked ring's number is the damage a second to each monster touching it, drawn at the structure tag's scale
+		local size = math.floor(CFG.DpsSize * SC + 0.5)
+		dpsLabel.Size = UDim2.new(1, 0, 0, size + 2)
+		dpsLabel.TextSize = size
 		dpsLabel.Text = string.format('%s <font size="%d" color="%s">DPS</font>', NumberFormat.Short(math.floor(dps + 0.5)),
-			CFG.UnitSize, hex(CFG.UnitColor))
+			math.floor(CFG.UnitSize * SC + 0.5), hex(CFG.UnitColor))
 	else
-		-- what it is: WALL, ROOM, PLATFORM, LANTERN or BARRICADE
+		-- what it is: WALL, ROOM, PLATFORM or BARRICADE
 		local what = string.upper(tostring(item.Kind or item.Category))
-		if item.LanternBoost then what = what .. "  +" .. math.floor(item.LanternBoost * 100 + 0.5) .. "% TURRETS" end
 		dpsLabel.Size = UDim2.new(1, 0, 0, CFG.UnitSize + 3)
 		dpsLabel.TextSize = CFG.UnitSize + 1
 		dpsLabel.TextColor3 = CFG.UnitColor
@@ -272,8 +275,8 @@ local function declutter(dt)
 			if onScreen and sp.Z > 0 then
 				local pps = vpH / (k * sp.Z) -- pixels per stud at its depth
 				local s = t.Scale.Scale
-				-- width: the widest line as drawn (a lantern's "LANTERN +18% TURRETS" is wider than its tag), measured
-				-- as a share of the tag while it shows, so it holds at any distance
+				-- width: the widest line as drawn (a long DPS line can be wider than its tag), measured as a share of the
+				-- tag while it shows, so it holds at any distance
 				if t.Gui.Enabled then
 					local rw = t.Root.AbsoluteSize.X
 					if rw > 0 then

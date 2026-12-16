@@ -179,7 +179,6 @@ Fx.Powered = {
 		TurretFireRate = Color3.fromRGB(255, 210, 60),
 		TurretRangePerNeighbor = Color3.fromRGB(70, 220, 255),
 		BossDamage = Color3.fromRGB(190, 90, 255),
-		Lantern = Color3.fromRGB(255, 196, 92), -- in a lantern's light (GameConfig.Lantern)
 	},
 	Default = Color3.fromRGB(120, 255, 160),
 	RingThickness = 0.25,        -- ring height (studs)
