@@ -92,7 +92,10 @@ For every world and wave, the model works out, as `WaveMath` and `RunManager` do
 The simulated player is a steady, average player:
 - **Plays:** solo, with Auto Roll and AUTO WAVE on.
 - **Between runs:** buys the best value die or upgrade hex. The branches it buys are Damage, Luck, Roll Speed, Coins, Wave Bonus, Fortune and Health (`sim.py` VALUE). It never buys Magnet (it already picks up 85% of the gold), Walkspeed, Sell or Storage.
-- **Its defence is turrets only:** it doesn't count the damage of spiked rings (D26) or other structures that fight, and it doesn't man turrets. A real player who uses them is a little ahead of the model's hours.
+- **Its defence is turrets only:** it doesn't count the structures that fight (spiked rings D26, barracks D28, launch pads D29, axe arches, lightning fences and flame braziers D30), and it doesn't man turrets (D27). So it is the floor: a real player who uses them is ahead of the model's hours.
+  - **How far ahead** (`tools/balance/structure_dps.py`, checked 2026-12-16 with all 206 items): in a horde at the model's own crowd density, one of these structures deals about 0.15 (barracks, launch pads) to 0.3 (spiked rings), 0.45 (axe arches, fences) or 0.9 (braziers) of the crowd damage of a typical turret of the same tier. With the monsters packed shoulder to shoulder at a choke, an axe arch or a fence reaches about 2x.
+  - **What that does to the walls:** with every structure slot holding one of them, a player has roughly +30 to 50% damage against the horde (about +90% with braziers in every slot; less later on, as turret slots grow faster than structure slots). That moves the wall later: in Desert, where monsters grow about 10% a wave, by 3 to 7 waves, still short of the Desert clear the next rebirth needs (the wall is 11 waves before it); from Snow on, at 5% a wave, by 5 to 13 waves, while the next rebirth step there is a whole world or more past the wall. So the rebirths are still needed, a little later. Only a choke stacked with high-tier arches and fences (about 2x packed) could break the Desert wall. The real numbers come from Studio (`BRIEF.md` section 4).
+  - **Why not count them:** how many monsters stand in reach of each structure is a guess until it is measured, and counting it would make monsters stronger for players who build turrets only.
 - **In a run:** sells half of what they roll and picks up 85% of the gold that kills drop (D21; calibration `PickupShare`).
 - **After a loss:** continues from the checkpoint.
 - **Rebirths:** as soon as they can.
@@ -164,7 +167,8 @@ A few constants can't be read from the data, so they are first guesses:
 - how much each world's weather or darkness cuts your defence;
 - how much of the gold on the ground a player picks up (85%);
 - how much the hit stop slows a wave down (`HitStopSlack` 1.2, `HitStopBoss` 1.15);
-- the potions: the model counts their expected time running, while a real player gets them in lucky streaks.
+- the potions: the model counts their expected time running, while a real player gets them in lucky streaks;
+- how many monsters stand in reach of each structure that fights (`structure_dps.py`; the model leaves those structures out, section 4).
 
 The PC session can measure them in Studio with a probe script (see `BRIEF.md`) and write `tools/balance/calibration.json`. Then the tuner runs again with real numbers.
 

@@ -7,6 +7,8 @@
 > **Re-tuned a third time the same day (evening)**, for the changes that came after: the Run Shop is gone (its boosts helped the model's player a lot), Auto Roll rolls only during waves (with the First Round Buff of 20 rolls), monsters drop 60 s potions, and a hit stops a monster for 0.2 s. Without a re-tune the model's player got stuck at Desert 99 with 2 rebirths. Now: monsters from Desert on are weaker (Desert climbs 10% a wave instead of 12%; Snow has about 5.7x less health, the worlds after it 7 to 10x less), the dice of groups 2, 4 and 5 are cheaper (Diamond 27M, Moonstone 210M, Pulsar 100B, Infinity 45T), and monsters hit walls and rooms harder (`StructureDamageMult` 0.048, so a structure at your frontier still lasts about as long). Grasslands, the last boss's 2 hits, Roll Speed prices and the new items are unchanged. The rebirths land at 0.3, 0.8, 6.4, 13.9 and 28.5 h again. Every table below is for these numbers.
 >
 > **Two more asks the same day**, both built in `src/` (checks 3h and 3i): "make the last boss take 2 hits and count only solo rebirths". The wave-100 boss of every world now needs 2 hits to kill a player with no Health upgrades (it killed in one), and the rebirth steps count solo runs only (a co-op clear still unlocks the next world for the whole party).
+>
+> **Checked again for the new structures (late the same day):** with all 206 items (barracks, spiked rings, war bells, launch pads, axe arches, lightning fences and flame braziers in the pool) the model's player reaches every rebirth at the same hours as before (0.26, 0.76, 6.4, 13.9 and 28.5 h) and meets the same walls, so **no number changed** and every table below still holds. The new structures mostly take the place of common rolls; the chance of a rare turret is almost the same. A fresh tuner run found another set of dice prices that hits the targets too, but it would have moved prices up to 2.7x and put Aurora below Sunfire in the shop for no gain, so it was not applied. The model doesn't count the structures that fight (`MODEL.md` section 4); section 4 below has an optional measurement for them.
 
 For the Claude Code session on the PC. The user, word for word:
 > i need a system thats genuinely smart to balance the strength of monsters against the strenght of turrets and how to still make it a challenge where u need to rebirth in order to stay in teh game. need to balance things like roll speed upgrades, cost of that against how much monsters give and how much damage tehy do so on so forth. are u able to make a complex system taht takes in all those things?
@@ -221,12 +223,14 @@ The user: "count only solo rebirths". The rebirth steps (wave 50, clear Grasslan
 - the slack seconds;
 - the seconds a boss is under fire;
 - how much each world's weather cuts your defence;
-- how much of the gold on the ground you pick up (D21; the model guesses 85%).
+- how much of the gold on the ground you pick up (D21; the model guesses 85%);
+- how hard the structures that fight hit a horde (`tools/balance/structure_dps.py` guesses it; the model leaves them out).
 
 If you have time after the checks:
 1. **Measure in Studio.** For a few turret roles, run a wave with one turret at the plaza and log the kills per shot and the seconds to kill the wave-10 boss. For the gold: over a whole run played as in 3d, log the Coins dropped for you and the Coins you picked up.
-2. **Write the results** to `tools/balance/calibration.json`, as `model.py` reads it.
-3. **Tell the user** that a re-run of the tuner will use them.
+2. **Structures that fight.** In Grasslands, DEBUG `SetWave 50`, place one of each where the horde comes in, of one tier if you can: a spiked ring, an axe arch and a lightning fence across the path, a flame brazier, a launch pad and a barracks. Let the wave run. In Studio each one prints its damage a second every 5 s (`[StructureEffectService] <name> (<tier>) of <you>: X damage/s to N monsters, ...`; the launch pad and the barracks print their own `[Barracks]` / pad lines). Take each one's average over the wave.
+3. **Write the results** to `tools/balance/calibration.json`, as `model.py` reads it. The structures go in as `"StructureMeasured": {"<ItemId>": {"Dps": <its damage a second>, "Mult": <its mutation x trait damage multiplier, 1 for none>}}`. Then run `python tools/balance/structure_dps.py` and copy its table into STUDIO.md: it prints the measured number next to the guesses.
+4. **Tell the user** that a re-run of the tuner will use them, and how the structures' measured damage compares with the guesses.
 
 ## 5. Done
 

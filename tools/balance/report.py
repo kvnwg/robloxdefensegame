@@ -596,11 +596,16 @@ class Report:
                        "health). Set targets `FinalBossHits` to pick the number of hits.")
         self.section_structures()
 
+    # the structures the 25 s rule is about: walls and rooms (and barricades and platforms). War bells are built
+    # tankier on purpose (they pull the whole horde onto themselves), and the structures that fight aren't walls.
+    WALL_KINDS = ("Wall", "Barricade", "Room", "Platform")
+
     def best_structure(self, k, luck, rolls):
-        """Expected health of your best structure after `rolls` item rolls at `luck` (best of the run)."""
+        """Expected health of your best wall or room after `rolls` item rolls at `luck` (best of the run)."""
         d = self.defence[k]
         P = d.rm.item_probs(luck)
-        items = [(it.health, P[i]) for i, it in enumerate(d.rm.pool) if it.category != "Turret" and P[i] > 0]
+        items = [(it.health, P[i]) for i, it in enumerate(d.rm.pool)
+                 if it.category != "Turret" and it.kind in self.WALL_KINDS and P[i] > 0]
         items.sort(key=lambda x: -x[0])
         acc, ev, none = 0.0, 0.0, 1.0
         for hp, p in items:
@@ -643,10 +648,14 @@ class Report:
         target = 25.0
         mults = sorted(hp / (10 * dmg * target) for hp, dmg, _ in lifetimes)
         self.struct_mult = float(f"{mults[len(mults) // 2]:.2g}") if mults else 1.0
+        # keep the game's number when the new one is within 5% of it: a few % is noise, not worth a change in Studio
+        cur = (gc.get("Combat") or {}).get("StructureDamageMult")
+        if cur and abs(self.struct_mult / cur - 1) <= 0.05:
+            self.struct_mult = float(cur)
         for row, (hp, dmg, raw) in zip(rows, lifetimes):
             hit = max(dmg * self.struct_mult, raw)  # WaveMath.StructureDamage: never less than today's hit
             row += [num(hit), f"{hp / (hit * 10):,.0f} s"]
-        self.table(["Player at their wall", "Where", "Best structure (health)", "Hit now", "10 attackers break it in",
+        self.table(["Player at their wall", "Where", "Best wall or room (health)", "Hit now", "10 attackers break it in",
                     "Hit proposed", "10 attackers, proposed"], rows,
                    ["---", "---", "--:", "--:", "--:", "--:", "--:"])
         self.p(f"`Combat.StructureDamageMult` = {self.struct_mult:g} puts the middle of that column at about 25 s.")

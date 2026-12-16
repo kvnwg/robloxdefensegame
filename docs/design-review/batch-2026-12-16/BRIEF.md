@@ -8,7 +8,8 @@ Done only with the proof), `docs/TESTING.md` is already updated, back up Studio 
 **Order (updated 2026-12-16 evening):** sync everything first, then check part by part.
 1. Do sections 1 and 2 of `docs/design-review/balance/BRIEF.md`: back up Studio to `src/` and commit, pull, then put
    every script `python tools/verify_export.py` lists into Studio at once, with the new modules and the `Main` ORDER
-   line (`"StructureEffectService"` after `"TurretService"`, `"ManningService"` after `"CombatService"`). The parts
+   line (`"StructureEffectService"` after `"TurretService"`, `"BarracksService"` after it, `"ManningService"` after
+   `"CombatService"`; or paste the merged `Main.server.lua` whole). The parts
    below build on each other (`RunManager`, `TurretService`, `PlacementService`, `ItemModels` and `WaveMath` carry
    several of them), so a part copied on its own can leave Studio half-way, with errors from functions another part
    adds.
@@ -199,6 +200,19 @@ FIXES line: the same "more creative ideas" line (its other half).
   strength is a guess (`GameConfig.Traps` `DpsFrac` arch 0.8, fence 0.6, brazier 0.3) and the balance model doesn't
   count them yet; the 5 sounds are stand-ins re-pitched from the game's own.
 
+## Part Q: balance checked for the 206-item pool (no number changed)
+FIXES lines: the balance system ("i need a system thats genuinely smart to balance ...") and "alongside of course,
+additional turets and structures as they start doing better and better".
+- With the barracks, war bells, launch pads, arches, fences and braziers in the pool (206 items), the model's player
+  reaches every rebirth at the same hours as before (0.26, 0.76, 6.4, 13.9, 28.5 h). **Nothing to copy:** no number in
+  `src/` changed. The new structures mostly replace common rolls, so the chance of a rare turret hardly moved.
+- New tool `tools/balance/structure_dps.py`: how hard each structure that fights hits a horde, next to a turret of the
+  same tier (the model counts turrets only; `MODEL.md` section 4 has the numbers). `docs/design-review/balance/BRIEF.md`
+  section 4 now has an optional step 2: measure their damage a second in a wave-50 horde and write it to
+  `tools/balance/calibration.json`, so the tool shows the measured numbers next to its guesses.
+- `tools/balance/roll_share.py` (turret vs structure share of rolls) now counts each world's exclusive items. Offline
+  only; nothing for Studio.
+
 ## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
@@ -208,7 +222,3 @@ FIXES line: "also use roblox assets for really nice structures that we can use".
   Studio, so the hook goes into the current `ItemModels`.
 - Never buy anything: show the user the screenshots and ask. The full pack ($2.99) only if the sampler wins.
 - If no kit beats the code-built look, say so with the screenshots and keep ours.
-
-## Still coming in this batch
-The balance gets re-tuned for the bigger item pool (206 items: the new structures take some of the rolls that used to
-be turrets). That part gets added here when it is done.
