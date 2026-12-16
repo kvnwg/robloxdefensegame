@@ -14,6 +14,10 @@
 -- the highest thing below it or the ground, takes fall damage, and players where it lands are moved out of the way.
 -- The fallen piece is rebuilt at the landing spot with model attributes FallDrop (studs) and FallAt (server time) so
 -- clients animate the drop (PlaceAssemblyController).
+-- Fortress stacking (user request 2026-12-16, "i cant place large fortresses ontop of eacother. but i should be able
+-- to"): a fortress carries stacked pieces (fortresses too) on its deck, the roof height of its plain rooms
+-- (Util.FortressDeck). It holds a piece up while a standing room is under it; its towers and keep under a piece are cut
+-- down to the deck and grow back when the piece goes (DECKS below).
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -26,6 +30,7 @@ local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 local ItemModels = require(Util:WaitForChild("ItemModels"))
 local ItemStats = require(Util:WaitForChild("ItemStats"))
 local PlacementRules = require(Util:WaitForChild("PlacementRules"))
+local FortressDeck = require(Util:WaitForChild("FortressDeck"))
 
 local EnemyService = require(script.Parent.EnemyService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
@@ -49,6 +54,12 @@ local folder
 
 local function notify(player, text, kind)
 	if player and player.Parent then Remotes.Notify:FireClient(player, text, kind or "info") end
+end
+
+-- what happens to stacks, printed in Studio playtests only (for the checks in docs/design-review/fortress-stacking/)
+local IS_STUDIO = game:GetService("RunService"):IsStudio()
+local function log(...)
+	if IS_STUDIO then print("[Stacking]", ...) end
 end
 
 local function runActive()
@@ -118,6 +129,22 @@ local function insideBox(pos: Vector3, cf: CFrame, size: Vector3): boolean
 		and math.abs(l.Y) < size.Y / 2 + SEAM_PAD
 end
 
+-- inside o's solid shape: its footprint box, or for a fortress one of its standing rooms at its height now (a room
+-- under a stacked piece is only as tall as the deck, and the space over a fallen room is open)
+local function insideObj(pos: Vector3, o): boolean
+	if not insideBox(pos, o.CFrame, o.Size) then return false end
+	if not o.Cells then return true end
+	local l = o.CFrame:PointToObjectSpace(pos)
+	local y0, deck = -o.Size.Y / 2, o.Item.Fortress.Deck or o.Size.Y
+	for _, c in ipairs(o.Cells) do
+		if not c.Dead and math.abs(l.X - c.X) < c.Half + SEAM_PAD and math.abs(l.Z - c.Z) < c.Half + SEAM_PAD
+			and l.Y < y0 + (c.Deck and deck or c.H) + SEAM_PAD then
+			return true
+		end
+	end
+	return false
+end
+
 local function setSeamHidden(part: BasePart, hidden: boolean)
 	local was = part:GetAttribute("SeamT")
 	if hidden and was == nil then
@@ -154,7 +181,10 @@ local function postNear(other, part: BasePart): boolean
 	for _, q in ipairs(other.Model:GetDescendants()) do
 		if q:IsA("BasePart") and q:GetAttribute("SeamT") == nil and q ~= other.Model.PrimaryPart and isPost(q) then
 			local d = Vector2.new(q.Position.X - part.Position.X, q.Position.Z - part.Position.Z).Magnitude
-			if d < r1 + math.max(q.Size.X, q.Size.Z) / 2 + 0.6 then return true end
+			-- (side by side, at the same height: a piece stacked on another keeps its own posts)
+			local over = math.min(q.Position.Y + q.Size.Y / 2, part.Position.Y + part.Size.Y / 2)
+				- math.max(q.Position.Y - q.Size.Y / 2, part.Position.Y - part.Size.Y / 2)
+			if d < r1 + math.max(q.Size.X, q.Size.Z) / 2 + 0.6 and over > 0.5 * math.min(q.Size.Y, part.Size.Y) then return true end
 		end
 	end
 	return false
@@ -182,7 +212,7 @@ local function refreshSeams(obj)
 			and not (passages and part:IsDescendantOf(passages)) then
 			local hide = false
 			for _, o in ipairs(near) do
-				if insideBox(part.Position, o.CFrame, o.Size) then hide = true break end
+				if insideObj(part.Position, o) then hide = true break end
 			end
 			-- a joint shows one post: the later piece drops a post that doubles its neighbour's
 			if not hide and isPost(part) then
@@ -532,10 +562,28 @@ local isSurface, restsOn, supportsOf
 -- centre, half width, height); o.Health is the sum of the standing rooms. An enemy damages the standing room nearest to
 -- it; hazards without a position spread their damage over every standing room. A room at 0 collapses: the model's
 -- "CellFell" attribute ("index|server time") tells clients to crumble it (FortressFxController), a moment later its parts
--- are put away (kept on the cell, so Field Repair can bring them back) and a mound of rubble takes its place. Turrets on
+-- are put away (kept on the cell; the room stays down for the rest of the run) and rubble takes its place. Turrets on
 -- that room drop onto the nearest standing room (DropTurret). The structure is destroyed when its last room falls.
 -- Roof slots carry attribute Cell (their room); a fallen room's slots get Down = true and refuse turrets.
+-- A room cut down to the deck under a stacked piece has c.Deck = true (DECKS below).
 local FORT = P.Fortress or {}
+
+-- the deck: the plain rooms' roof height above the floor, where stacked pieces stand (Util.FortressDeck)
+local function deckOf(o) return o.Item.Fortress.Deck or o.Size.Y end
+local function cellHeight(o, c) return c.Deck and deckOf(o) or c.H end
+local function deckTop(o) return o.CFrame.Y - o.Size.Y / 2 + deckOf(o) end
+
+-- fortresses whose rooms get checked at the start of the next frame (PlacementService:FlushDecks), after whatever
+-- caused it has settled (pieces falling off it, the pieces that were on those)
+local deckQueue, deckQueued = {}, false
+local function queueDecks(o)
+	if clearing or not o or not o.Cells or o.Dead then return end
+	deckQueue[o] = true
+	if not deckQueued then
+		deckQueued = true
+		task.delay(0, function() PlacementService:FlushDecks() end)
+	end
+end
 
 -- per-room health fractions (0 = fallen), kept in bag entries and checkpoints
 local function cellFracs(o)
@@ -574,7 +622,7 @@ local function cellsTop(o)
 	local t
 	for _, c in ipairs(o.Cells) do
 		if not c.Dead then
-			local y = o.CFrame.Y - o.Size.Y / 2 + c.H
+			local y = o.CFrame.Y - o.Size.Y / 2 + cellHeight(o, c)
 			if not t or y < t then t = y end
 		end
 	end
@@ -647,6 +695,7 @@ local function setCellShown(o, c, shown)
 		if c.Stash then c.Stash.Parent = m c.Stash = nil end
 		local r = m:FindFirstChild("Rubble_" .. c.Index)
 		if r then r:Destroy() end
+		queueDecks(o) -- (a room that rises again is cut down if something stands over it now, or grows back)
 	else
 		buildRubble(o, c)
 		local f = m:FindFirstChild("Cell_" .. c.Index)
@@ -708,8 +757,19 @@ function isSurface(q)
 	return q ~= nil and not q.Host and not q.Dead and placed[q.Id] == q and q.Model.Parent ~= nil
 end
 
--- does o stand on q (o's floor at q's top, footprints overlapping)?
+-- does o's footprint cover enough of a standing room of fortress q to stand on its deck?
+local function onDeck(o, q)
+	local r = FortressDeck.RectIn(q.CFrame, o.CFrame, o.Size)
+	for _, c in ipairs(q.Cells) do
+		if not c.Dead and FortressDeck.Overlap(r, c.X, c.Z, c.Half) >= FALL_MIN_AREA then return true end
+	end
+	return false
+end
+
+-- does o stand on q (o's floor at q's top, footprints overlapping)? On a fortress: o's floor at its deck, over at least
+-- one of its standing rooms (room by room: once the last room under o falls, o falls)
 function restsOn(o, q)
+	if q.Cells then return math.abs(deckTop(q) - bottomOf(o)) <= FALL_TOL and onDeck(o, q) end
 	return math.abs(topOf(q) - bottomOf(o)) <= FALL_TOL and overlapArea(o, q) >= FALL_MIN_AREA
 end
 
@@ -745,11 +805,89 @@ local function landingFor(o)
 	local land, on = gTop, nil
 	for _, q in pairs(placed) do
 		if q ~= o and isSurface(q) then
-			local t = topOf(q)
-			if t <= bottom + FALL_TOL and t > land + 0.05 and overlapArea(o, q) >= FALL_MIN_AREA then land, on = t, q end
+			-- a fortress catches it on its deck where a standing room is under it (its towers there are cut down)
+			local t = q.Cells and deckTop(q) or topOf(q)
+			if t <= bottom + FALL_TOL and t > land + 0.05
+				and (q.Cells and onDeck(o, q) or (not q.Cells and overlapArea(o, q) >= FALL_MIN_AREA)) then
+				land, on = t, q
+			end
 		end
 	end
 	return land, on, gTop, gLow
+end
+
+---------------------------------------------------------------- DECKS (fortress stacking)
+-- A fortress's standing rooms with something standing over them (any structure on the map whose floor is between the
+-- deck and that room's roof, its footprint over the room) are built again cut down to the deck: a flat roof, nothing
+-- on top (ItemModels.FortressCell). They grow back to full height once nothing stands over them. c.Deck marks a
+-- cut-down room and the model attribute Decked lists them; each rebuilt room folder carries DeckAt (server time) and
+-- DeckFrom (its old height) for the client effect (FortressFxController). A room's roof slot moves with its roof and
+-- turrets on it are mounted again at the new height (Remount). o.Leaving: the old copy of a fortress that is falling
+-- (it doesn't count).
+
+-- the standing rooms of fortress o that something stands over: { [room index] = true }
+local function wantedDecks(o)
+	local want = {}
+	local floor = bottomOf(o)
+	local deck = floor + deckOf(o)
+	local reach = Vector2.new(o.Size.X, o.Size.Z).Magnitude / 2
+	for _, q in pairs(placed) do
+		if q ~= o and not q.Leaving and isSurface(q) and q.Category == "Structure" then
+			local b = bottomOf(q)
+			if b >= deck - FALL_TOL and b < floor + o.Size.Y + FALL_TOL
+				and Vector2.new(q.CFrame.X - o.CFrame.X, q.CFrame.Z - o.CFrame.Z).Magnitude <= reach + Vector2.new(q.Size.X, q.Size.Z).Magnitude / 2 then
+				local r = FortressDeck.RectIn(o.CFrame, q.CFrame, q.Size)
+				for _, c in ipairs(o.Cells) do
+					if not c.Dead and b < floor + c.H + FALL_TOL and FortressDeck.Overlap(r, c.X, c.Z, c.Half) > 0 then
+						want[c.Index] = true
+					end
+				end
+			end
+		end
+	end
+	return want
+end
+
+local function markDecks(o)
+	local list = {}
+	for _, c in ipairs(o.Cells) do
+		if c.Deck then table.insert(list, c.Index) end
+	end
+	o.Model:SetAttribute("Decked", #list > 0 and table.concat(list, ",") or nil)
+end
+
+-- builds room c of fortress o again, cut down to the deck or at full height; quiet: no client effect (a new model)
+local function rebuildCell(o, c, decked, quiet)
+	local m = o.Model
+	local hb = m.PrimaryPart
+	if not hb then return end
+	local from = cellHeight(o, c)
+	local f, slotCF = ItemModels.FortressCell(o.Item, o.Entry.Mutation, c.Index, decked, hb.CFrame)
+	if not f then return end
+	c.Deck = decked or nil
+	if not quiet then
+		f:SetAttribute("DeckAt", workspace:GetServerTimeNow())
+		f:SetAttribute("DeckFrom", from)
+	end
+	local old = m:FindFirstChild("Cell_" .. c.Index)
+	if old then old:Destroy() end
+	f.Parent = m
+	for _, a in ipairs(hb:GetChildren()) do
+		if a:IsA("Attachment") and a:GetAttribute("Cell") == c.Index then a.CFrame = slotCF end
+	end
+end
+
+-- every fortress that obj (a structure placed, moved, fallen or gone) may stand over, and obj itself if it is one
+local function queueDecksNear(obj)
+	if clearing or obj.Host or obj.Category ~= "Structure" then return end
+	if obj.Cells and not obj.Dead then queueDecks(obj) end
+	local reach = Vector2.new(obj.Size.X, obj.Size.Z).Magnitude / 2
+	for _, o in pairs(placed) do
+		if o ~= obj and o.Cells and not o.Dead
+			and Vector2.new(o.CFrame.X - obj.CFrame.X, o.CFrame.Z - obj.CFrame.Z).Magnitude <= reach + Vector2.new(o.Size.X, o.Size.Z).Magnitude / 2 then
+			queueDecks(o)
+		end
+	end
 end
 
 -- floor height at (x, z) under fromY, ignoring characters and enemies
@@ -832,6 +970,14 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	if item.Fortress then
 		model:SetAttribute("Fortress", true)
 		initCells(obj, entry)
+		-- a fortress that fell keeps the rooms cut down that carried pieces (they fall onto it right after)
+		if type(result.Decks) == "table" and next(result.Decks) ~= nil then
+			for idx in pairs(result.Decks) do
+				local c = obj.Cells[idx]
+				if c and not c.Dead then rebuildCell(obj, c, true, true) end
+			end
+			markDecks(obj)
+		end
 	end
 	placeOrder += 1
 	obj.Order = placeOrder -- seams: the later of two connected pieces gives up its doubled posts
@@ -844,7 +990,10 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	end
 	model.Parent = folder
 	placed[id] = obj
-	if not host then refreshSeamsAround(obj) end
+	if not host then
+		refreshSeamsAround(obj)
+		queueDecksNear(obj) -- a fortress under it cuts its rooms down to the deck
+	end
 	emit(addedListeners, obj)
 	return obj
 end
@@ -864,9 +1013,9 @@ function PlacementService:Place(player, uid, spec)
 		local maxT, maxS = require(script.Parent.LuckService):PlaceLimits(player)
 		local t, s = self:CountKinds(player)
 		if item.Category == "Turret" and t >= maxT then
-			return false, ("Turret limit reached (%d/%d). Buy Extra Turret in the Run Shop, rebirth, or pick one up."):format(t, maxT)
+			return false, ("Turret limit reached (%d/%d). Rebirth for more, or pick one up."):format(t, maxT)
 		elseif item.Category == "Structure" and s >= maxS then
-			return false, ("Wall limit reached (%d/%d). Buy Extra Wall in the Run Shop, rebirth, or pick one up."):format(s, maxS)
+			return false, ("Wall limit reached (%d/%d). Rebirth for more, or pick one up."):format(s, maxS)
 		end
 	end
 
@@ -924,7 +1073,8 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 	if returnToOwner and obj.Owner and RunPlayerService:Get(obj.Owner) then
 		local e = obj.Entry
 		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
-			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(obj) })
+			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(obj),
+			RunStatId = e.RunStatId }) -- placed again later, it keeps its Run Stats damage (RunStatsService)
 	end
 	emit(removedListeners, obj)
 	if obj.Owner then task.defer(function() self:SyncLimits(obj.Owner) end) end
@@ -934,6 +1084,7 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 			for _, o in ipairs(riders) do self:Settle(o) end
 		end)
 	end
+	if not obj.Host then queueDecksNear(obj) end -- the rooms it stood over grow back
 end
 
 ---------------------------------------------------------------- FALLING STACKS
@@ -951,10 +1102,20 @@ function PlacementService:Fall(o)
 	end
 	local oldCF, size = o.CFrame, o.Size
 	local newCF = oldCF - Vector3.new(0, h, 0)
+	-- a fortress keeps its cut-down rooms: what stood on them falls onto it right after
+	local decks
+	if o.Cells then
+		decks = {}
+		for _, c in ipairs(o.Cells) do
+			if c.Deck and not c.Dead then decks[c.Index] = true end
+		end
+	end
 	local result = {
 		CFrame = newCF, Size = size, StackedOn = on, Top = land, MinGround = math.min(gLow, land),
-		FoundationHeight = on == nil and math.max(0, land - gLow) or 0,
+		FoundationHeight = on == nil and math.max(0, land - gLow) or 0, Decks = decks,
 	}
+	o.Leaving = true -- (its old copy doesn't cut down the rooms of anything any more)
+	log(("%s fell %.1f studs onto %s"):format(o.Item.Id, h, on and on.Item.Id or "the ground"))
 	-- players inside the falling piece drop with it under gravity; anyone where it lands is moved out
 	local riding = {}
 	for _, pl in ipairs(Players:GetPlayers()) do
@@ -990,6 +1151,7 @@ function PlacementService:Fall(o)
 	-- out of the whole model, ledges and trim included (the hitbox is smaller than the art)
 	local bcf, bsize = new.Model:GetBoundingBox()
 	movePlayersOut(bcf, bsize, riding)
+	o.Model:SetAttribute("Replaced", true) -- (clients: not picked up, no pickup sound)
 	self:Remove(o, false) -- the old copy goes; pieces that stood only on it fall onto the new one
 
 	-- the landing knocks off health; a piece it breaks goes when it hits the ground
@@ -1266,7 +1428,8 @@ function PlacementService:Swap(player, uid, placedId)
 	end
 	local e = o.Entry
 	local back = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
-		HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(o) }
+		HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(o),
+		RunStatId = e.RunStatId } -- keeps its Run Stats damage (RunStatsService)
 	self:Remove(o, false)
 	local ok, msg = self:Place(player, uid, spec)
 	local returned = RunPlayerService:AddItem(player, back)
@@ -1414,38 +1577,16 @@ function PlacementService:Sell(player, id)
 	notify(player, msg, "success")
 end
 
--- Run Shop "Field Repair" (Data.RunUpgrades): damaged things of `owner` (nil = everyone's), and fixing them.
-function PlacementService:DamagedCount(owner)
-	local n = 0
-	for _, obj in pairs(placed) do
-		if not obj.Dead and (owner == nil or obj.Owner == owner) and obj.Health < obj.MaxHealth then n += 1 end
-	end
-	return n
-end
-
-function PlacementService:RepairAll(owner)
-	local n = 0
-	for _, obj in pairs(placed) do
-		if not obj.Dead and (owner == nil or obj.Owner == owner) and obj.Health < obj.MaxHealth then
-			obj.Health = obj.MaxHealth
-			if obj.Cells then -- fallen rooms rise again
-				for _, c in ipairs(obj.Cells) do
-					c.Health = c.Max
-					if c.Dead then c.Dead = false setCellShown(obj, c, true) end
-				end
-				markCells(obj)
-				obj.Model:SetAttribute("CellFell", nil)
-			end
-			if obj.Model and obj.Model.Parent then obj.Model:SetAttribute("Health", obj.Health) end
-			n += 1
-		end
-	end
-	return n
-end
-
 -- a fortress room falls (see FORTRESSES): turrets on it drop, clients crumble it, rubble takes its place
 function PlacementService:CollapseCell(o, c)
 	if c.Dead or o.Dead then return end
+	-- pieces standing on its deck (found while the room still stands); each falls once no standing room holds it up
+	local riders = {}
+	if not clearing then
+		for _, q in pairs(placed) do
+			if q ~= o and not q.Host and q.StackedOn ~= nil and (q.StackedOn == o or restsOn(q, o)) then table.insert(riders, q) end
+		end
+	end
 	c.Dead, c.Health = true, 0
 	local drops, gone = {}, {}
 	local hb = o.Model.PrimaryPart
@@ -1464,8 +1605,17 @@ function PlacementService:CollapseCell(o, c)
 	o.Model:SetAttribute("CellFell", c.Index .. "|" .. string.format("%.2f", workspace:GetServerTimeNow()))
 	-- clients copy the room for the crumble first, then its parts go
 	task.delay(FORT.HideDelay or 0.3, function()
-		if not o.Dead and c.Dead then setCellShown(o, c, false) end
+		if not o.Dead and c.Dead then
+			setCellShown(o, c, false)
+			refreshSeamsAround(o) -- (neighbours' trim inside the fallen room shows again)
+		end
 	end)
+	if #riders > 0 then
+		log(("a room of %s fell under %d stacked piece(s)"):format(o.Item.Id, #riders))
+		task.defer(function()
+			for _, q in ipairs(riders) do self:Settle(q) end
+		end)
+	end
 	local standing = 0
 	for _, q in ipairs(o.Cells) do if not q.Dead then standing += 1 end end
 	if o.Owner and standing > 0 and os.clock() - (o.RoomToastAt or 0) > 4 then
@@ -1541,10 +1691,32 @@ function PlacementService:Serialize(player)
 	return list
 end
 
--- Re-creates placed things from Serialize data (no inventory needed).
+-- Re-creates placed things from Serialize data (no inventory needed). The ground comes first, then up the stacks (a
+-- fortress before what stands on its deck), then the turrets on their hosts, once the rooms under stacked pieces are
+-- cut down to the deck.
 function PlacementService:Restore(player, list)
 	local made = {}
+	local order = {}
 	for i, e in ipairs(list) do
+		if type(e) == "table" then table.insert(order, i) end
+	end
+	local function height(i)
+		local e = list[i]
+		if e.Host then return math.huge end
+		return tonumber(e.BaseY) or -math.huge
+	end
+	table.sort(order, function(a, b)
+		local ha, hb = height(a), height(b)
+		if ha ~= hb then return ha < hb end
+		return a < b
+	end)
+	local decked = false
+	for _, i in ipairs(order) do
+		local e = list[i]
+		if e.Host and not decked then
+			decked = true
+			self:FlushDecks()
+		end
 		local item = ItemCatalog.Get(e.ItemId)
 		if item then
 			local entry = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac),
@@ -1563,6 +1735,7 @@ function PlacementService:Restore(player, list)
 			end
 		end
 	end
+	if not decked then self:FlushDecks() end -- (no turrets: still in this frame, so clients never see the rooms pop down)
 	-- stacked pieces: find what holds them up now that everything is back (nothing left under one: it drops)
 	for i, e in ipairs(list) do
 		local o = made[i]
@@ -1578,6 +1751,89 @@ function PlacementService:Restore(player, list)
 	end
 end
 
+-- The rooms of the queued fortresses (queueDecks) are cut down to the deck or grow back; turrets on a room that
+-- changed are mounted again at its new height.
+function PlacementService:FlushDecks()
+	deckQueued = false
+	local list = {}
+	for o in pairs(deckQueue) do table.insert(list, o) end
+	table.clear(deckQueue)
+	local moves = {}
+	for _, o in ipairs(list) do
+		if not o.Dead and placed[o.Id] == o and o.Model.Parent then
+			local want = wantedDecks(o)
+			local down, up = {}, {}
+			for _, c in ipairs(o.Cells) do
+				local w = want[c.Index] == true
+				if not c.Dead and (c.Deck == true) ~= w then
+					rebuildCell(o, c, w)
+					table.insert(w and down or up, c.Index)
+					local hb = o.Model.PrimaryPart
+					for _, ch in pairs(o.Children) do
+						local a = ch.Slot and hb and hb:FindFirstChild(ch.Slot)
+						if a and a:GetAttribute("Cell") == c.Index then table.insert(moves, ch) end
+					end
+				end
+			end
+			if #down + #up > 0 then
+				markDecks(o)
+				refreshSeamsAround(o)
+				if #down > 0 then log(("%s: rooms %s cut down to the deck"):format(o.Item.Id, table.concat(down, ","))) end
+				if #up > 0 then log(("%s: rooms %s grown back"):format(o.Item.Id, table.concat(up, ","))) end
+			end
+		end
+	end
+	for _, ch in ipairs(moves) do self:Remount(ch) end
+end
+
+-- A turret whose roof moved (its fortress room cut down or grown back) is mounted again on the same slot at the new
+-- height, with its health and kills (it slides down or up: FallDrop, negative = up). One that doesn't fit there any
+-- more drops like one from a fallen room (DropTurret).
+function PlacementService:Remount(ch)
+	local host = ch.Host
+	if ch.Dead or not host or host.Dead or placed[ch.Id] ~= ch then return end
+	local d = { Entry = keepEntry(ch), Item = ch.Item, Kills = ch.Kills, Owner = ch.Owner, CFrame = ch.CFrame, Size = ch.Size }
+	local slot = ch.Slot
+	local bottom = ch.CFrame.Y - ch.Size.Y / 2
+	ch.Model:SetAttribute("Replaced", true) -- (clients: not picked up, no pickup sound)
+	self:Remove(ch, false)
+	local r = PlacementRules.SlotPlacement(d.Item, host.Model, slot)
+	if not r then
+		self:DropTurret(d)
+		return
+	end
+	local h = bottom - (r.CFrame.Y - r.Size.Y / 2)
+	local attrs = math.abs(h) > 0.05 and { FallDrop = h, FallAt = workspace:GetServerTimeNow() } or nil
+	local c = spawnPlaced(d.Owner, d.Entry, d.Item, r, host, slot, attrs)
+	c.Kills = d.Kills or 0
+	c.Model:SetAttribute("Kills", c.Kills)
+end
+
+-- One line per placed structure: floor height, what it stands on, its cut-down and fallen rooms (DEBUG "Stack report").
+function PlacementService:StackReport()
+	local lines, list = {}, {}
+	for _, o in pairs(placed) do
+		if o.Category == "Structure" and not o.Dead then table.insert(list, o) end
+	end
+	table.sort(list, function(a, b) return bottomOf(a) < bottomOf(b) end)
+	for _, o in ipairs(list) do
+		local sup = {}
+		for _, q in ipairs(o.StackedOn and supportsOf(o) or {}) do table.insert(sup, q.Item.Id) end
+		local decked, fallen, turrets = {}, {}, 0
+		for _, c in ipairs(o.Cells or {}) do
+			if c.Deck then table.insert(decked, c.Index) end
+			if c.Dead then table.insert(fallen, c.Index) end
+		end
+		for _ in pairs(o.Children) do turrets += 1 end
+		table.insert(lines, ("%s (%s) floor %.1f top %.1f%s | on %s | blocks monsters: %s | rooms cut down: %s | rooms fallen: %s | turrets: %d | health %d/%d")
+			:format(o.Item.Id, o.Owner and o.Owner.Name or "?", bottomOf(o), o.Cells and deckTop(o) or topOf(o), o.Cells and " (deck)" or "",
+				#sup > 0 and table.concat(sup, " + ") or "the ground", tostring(o.Blocker == true),
+				#decked > 0 and table.concat(decked, ",") or "-", #fallen > 0 and table.concat(fallen, ",") or "-",
+				turrets, math.floor(o.Health + 0.5), math.floor(o.MaxHealth + 0.5)))
+	end
+	return lines
+end
+
 function PlacementService:ClearAll()
 	clearing = true -- nothing falls while the map is cleared
 	for _, obj in pairs(placed) do
@@ -1590,6 +1846,12 @@ end
 -- Flat distance from a point to the object's footprint rectangle, and the closest point on it.
 local function closest(obj, pos: Vector3)
 	local lp = obj.CFrame:PointToObjectSpace(Vector3.new(pos.X, obj.CFrame.Y, pos.Z))
+	if obj.Item.Round then -- a spiked ring: a disc
+		local r, d = obj.Size.X / 2, math.sqrt(lp.X * lp.X + lp.Z * lp.Z)
+		local p = d > r and Vector3.new(lp.X / d * r, 0, lp.Z / d * r) or Vector3.new(lp.X, 0, lp.Z)
+		local wp = obj.CFrame:PointToWorldSpace(p)
+		return Vector3.new(wp.X, pos.Y, wp.Z)
+	end
 	if obj.Cells then -- a fortress: its nearest standing room (enemies walk through the rubble of fallen ones)
 		local c, p = nearestCell(obj, lp)
 		if c then
@@ -1637,7 +1899,8 @@ local provider = {
 -- the rooms"): EnemyService moves a monster that overlaps one of these footprints to just outside it, and it attacks
 -- that thing (EnemyService pushOut). Everything on the ground blocks walking monsters; flyers are only stopped by
 -- rooms and fortresses (they fly over walls and turrets); "Phase" ghosts pass through everything. A fortress gives
--- one box per standing room, so monsters still walk over the rubble of a fallen room to the next one.
+-- one box per standing room, so monsters still walk over the rubble of a fallen room to the next one. A spiked ring
+-- (item.Round) is a disc of its footprint's width (Round = true, Reach = its radius).
 -- Rebuilt at most every SOLID_EVERY seconds (structures rarely change).
 local SOLID_EVERY = 0.2
 local solidList, solidAt = {}, -math.huge
@@ -1662,6 +1925,9 @@ local solidProvider = {
 					for _, c in ipairs(obj.Cells) do
 						if not c.Dead then add(cf * CFrame.new(c.X, 0, c.Z), c.Half, c.Half) end
 					end
+				elseif obj.Item.Round then
+					local r = obj.Size.X / 2
+					table.insert(solidList, { CF = cf, X = cf.X, Z = cf.Z, HX = r, HZ = r, Reach = r, Round = true, Obj = obj, Room = false })
 				else
 					add(cf, obj.Size.X / 2, obj.Size.Z / 2)
 				end
@@ -1729,7 +1995,7 @@ function PlacementService:Init()
 				local regen = obj.Stats.Regen or 0
 				if obj.Category == "Structure" then regen += obj.MaxHealth * AugmentService:Sum(obj.Owner, "StructureRegen", "PctPerSecond") end
 				if regen > 0 and obj.Health < obj.MaxHealth then
-					if obj.Cells then -- standing rooms heal; fallen ones need Field Repair
+					if obj.Cells then -- standing rooms heal; fallen ones stay down
 						for _, c in ipairs(obj.Cells) do
 							if not c.Dead then c.Health = math.min(c.Max, c.Health + regen * c.Max / obj.MaxHealth) end
 						end

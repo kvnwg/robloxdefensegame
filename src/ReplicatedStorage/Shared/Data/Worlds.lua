@@ -5,7 +5,7 @@
 --   (wave WavesToClear) x FinalBossMult too (WaveMath.Health; numbers from tools/balance/apply.py). SpawnInterval/BreakSeconds in seconds.
 -- Roster: { EnemyId, FirstWave, Weight }. Bosses: { EnemyId, Waves = {...} }.
 -- CoopPreset: fixed start for co-op (Luck multiplier, DieId, UpgradeLevels).
--- Coins grow with the world by GameConfig.Coins.WorldMultiplier^(world-1) (kills, wave clears, Run Shop prices).
+-- Coins grow with the world by GameConfig.Coins.WorldMultiplier^(world-1) (kills, wave clears).
 -- Lighting (optional): look applied by Services.LightingService at run start (and the lobby uses Grasslands).
 --   Lighting props + Atmosphere/Sky/Bloom/ColorCorrection/SunRays/DepthOfField tables (property = value).
 --   Night = overrides that DayNightService tweens to at night (same shape). DayClock = ClockTime range of the day.
@@ -584,9 +584,9 @@ Worlds.List = {
 			Accent = Color3.fromRGB(138, 132, 156),
 			Sky    = Color3.fromRGB(177, 173, 189),
 		},
-		Mechanic = "Darkness limits turret vision unless lanterns are nearby; ghosts pass through walls.",
+		Mechanic = "Darkness cuts turret range unless a room or fortress stands nearby; ghosts pass through walls.",
 		Mechanics = {
-			Darkness = { TurretRangeMult = 0.5, LanternRadius = 35 },
+			Darkness = { TurretRangeMult = 0.5, LightRadius = 35 }, -- full range within LightRadius of a room or fortress (lanterns removed 2026-12-16)
 			ClockTime = 0,
 		},
 		Waves = {

@@ -128,7 +128,6 @@ class GameData:
         self.worlds = sorted(d["worlds"], key=lambda w: w["Order"])
         self.dice = sorted(d["dice"], key=lambda x: x["Order"])
         self.tree = {b["Id"]: b for b in d["upgradeTree"]}
-        self.run_upgrades = {u["Id"]: u for u in d["runUpgrades"]}
         self.rebirth_stats = {s["Id"]: s for s in d["rebirthStats"]["List"]}
         self.index_rewards = d["indexRewards"]
 
@@ -272,8 +271,8 @@ class Loadout:
     luck: float
     rolls: float           # item rolls made this run (at this luck; earlier ones converted)
     turrets: int
-    dmg_mult: float = 1.0  # upgrade tree x rebirth stat x Run Shop Hot Ammo x augments
-    rate_mult: float = 1.0 # Run Shop Rapid Fire
+    dmg_mult: float = 1.0  # upgrade tree x rebirth stat
+    rate_mult: float = 1.0 # fire-rate bonus (nothing gives one since the Run Shop was removed)
     mutation_mult: float = 1.0
 
 

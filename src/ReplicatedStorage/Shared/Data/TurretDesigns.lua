@@ -61,7 +61,7 @@ return {
 		DawnChoirLance = { Design = "AngelLance" },
 		LeviathanMawTurret = { Design = "BeastMaw" },
 		SoulfireBrazier = { Design = "SpiritBrazier", Variant = "Brazier" },
-		PhantomLanternGun = { Design = "SpiritBrazier", Variant = "Lantern" },
+		PhantomLanternGun = { Design = "SpiritBrazier", Variant = "Brazier" }, -- the Phantom Brazier Gun (no lanterns since 2026-12-16)
 
 		-- Celestial / Cosmic / Infinite: cosmic sci-fi
 		CyclonePiercer = { Design = "TeslaTower", Variant = "Cyclone" },

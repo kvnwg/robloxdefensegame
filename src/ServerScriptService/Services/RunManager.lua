@@ -2,6 +2,9 @@
 -- Spawns each wave (boss every 10 waves), ends the run when every player is dead at once (D7: no
 -- Core; Second Wind / banked or bought revives bring the players back), handles run requests and
 -- the Studio-only debug commands. All state is mirrored on ReplicatedStorage.RunState.
+-- RunState WaveLive (user request 2026-12-16, rolling only during waves): true from the moment a wave starts until its
+-- last monster dies; RollService rolls only then, plus the First Round Buff before the first wave (opened in StartRun,
+-- closed when the first wave starts) and for Nonstop Rolling pass owners (Shared.Util.RollGate).
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -61,6 +64,8 @@ end
 local function runWave(id)
 	set("State", "Wave")
 	set("NextWaveAt", 0)
+	set("WaveLive", true)
+	require(script.Parent.RollService):CloseFirstRoundBuff() -- the first wave ends the First Round Buff
 	local isBoss = WaveMath.IsBossWave(world, wave)
 	local bossId = isBoss and WaveMath.BossFor(world, wave) or nil
 	local boss = bossId and Enemies.ById[bossId]
@@ -152,7 +157,8 @@ local function intermission(id, seconds)
 	for _, p in ipairs(Players:GetPlayers()) do p:SetAttribute("WaveReady", nil) end
 end
 
--- Co-op base shop (D5): only in runs with 2+ players. Model: ServerStorage.CoopShops.<style>.
+-- Co-op roll station (D5, was the base shop; co-op players roll there): only in runs with 2+ players.
+-- Model: ServerStorage.CoopShops.<style>.
 local function placeCoopShop()
 	local map = workspace:WaitForChild("Map")
 	local old = map:FindFirstChild("CoopShop")
@@ -184,6 +190,8 @@ local function endRun(state)
 	require(script.Parent.WeatherService):Stop()
 	set("State", state)
 	set("NextWaveAt", 0)
+	set("WaveLive", false)
+	require(script.Parent.RollService):CloseFirstRoundBuff()
 	Announce:FireAllClients(state, { Wave = wave })
 	ProgressionService:RunEnded(state, wave, playerCount >= 2) -- co-op clears don't count for rebirth steps
 	task.delay(2, function()
@@ -211,6 +219,7 @@ local function runLoop(id)
 			end
 		end
 		local cleared = runWave(id)
+		if current(id) then set("WaveLive", false) end -- the last monster is dead (or a debug skip): rolling waits
 		if not current(id) then return end
 		ProgressionService:WavePassed(wave, playerCount >= 2)
 		-- after every boss wave the run pauses while everyone picks an augment
@@ -270,13 +279,15 @@ function RunManager:StartRun(opts)
 	set("IsCoop", playerCount >= 2)
 	PlacementService:ClearAll()
 	AugmentService:Reset()
-	require(script.Parent.RunUpgradeService):Reset()
+	require(script.Parent.RunStatsService):Reset() -- this run's numbers start from zero (Run Stats panel)
 	secondWindsUsed = 0
 	reviveUsed = false
 	defeatPending = false
 	set("ReviveOfferUntil", 0)
 	set("AugmentPick", false)
+	set("WaveLive", false)
 	RunPlayerService:ResetAll()
+	require(script.Parent.RollService):OpenFirstRoundBuff() -- every run (a continued one too) starts with it
 	local soloPlayer = playerCount == 1 and Players:GetPlayers()[1]
 	if opts.Continue and soloPlayer and ProgressionService:GetCheckpoint(soloPlayer, world.Order) then
 		wave = ProgressionService:RestoreCheckpoint(soloPlayer, world.Order)
@@ -300,14 +311,15 @@ function RunManager:StopToIdle()
 	EnemyService:ClearAll()
 	PlacementService:ClearAll()
 	AugmentService:Reset()
-	require(script.Parent.RunUpgradeService):Reset()
 	RunPlayerService:ResetAll()
+	require(script.Parent.RollService):CloseFirstRoundBuff()
 	local map = workspace:FindFirstChild("Map")
 	local shop = map and map:FindFirstChild("CoopShop")
 	if shop then shop:Destroy() end
 	set("IsCoop", false)
 	set("Wave", 0)
 	set("NextWaveAt", 0)
+	set("WaveLive", false)
 	set("State", "Idle")
 end
 
@@ -330,6 +342,8 @@ local DEBUG = {
 		CombatService:HurtAll(math.clamp(tonumber(fraction) or 0.25, 0, 1))
 	end,
 	ToggleNight = function() DayNightService:Toggle() end,
+	-- prints every player's numbers for this run (the Run Stats panel's numbers) to the Output
+	RunStats = function() require(script.Parent.RunStatsService):Print() end,
 	-- starts wave n at once (forward or back; for testing a wave again and again)
 	SetWave = function(n)
 		local st = RunState:GetAttribute("State")
@@ -367,6 +381,22 @@ local DEBUG = {
 			if best then PlacementService:Damage(best, best.MaxHealth * frac, hrp and { Ground = hrp.Position } or nil) end
 		end
 	end,
+	-- fortress stacking checks (docs/design-review/fortress-stacking/BRIEF.md): the structures to stack and a turret
+	StackKit = function()
+		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
+		local kit = { "MoonstoneHall", "GraniteKeep", "EternityCitadel", "EternityCitadel", "MagmaRampart", "WoodenFence",
+			"SunstonePalace", "TimberShack", "PebbleShooter" }
+		for _, p in ipairs(Players:GetPlayers()) do
+			for _, id in ipairs(kit) do
+				if ItemCatalog.Get(id) then RunPlayerService:AddItem(p, { ItemId = id, Trait = "Sturdy", SellValue = 1 }) end
+			end
+		end
+	end,
+	-- prints every placed structure: floor and top, what holds it up, rooms cut down to the deck or fallen, turrets
+	StackReport = function()
+		print("[Stacking] report:")
+		for _, line in ipairs(PlacementService:StackReport()) do print("[Stacking]", line) end
+	end,
 	-- a rare-pull cutscene for the player: arg = odds for the player, or { Odds, Rarity } (D18, PullMoment)
 	ForcePull = function(arg, player)
 		if not player then return end
@@ -384,6 +414,10 @@ local DEBUG = {
 			end
 		end
 	end,
+	-- potions that monsters drop (Data.PotionDrops): drop chance 100% <-> normal, or one now ("Luck" / "RollSpeed")
+	-- as if the monster nearest to you dropped it
+	PotionChance = function(_, player) require(script.Parent.RunBuffService):ToggleDebugChance(player) end,
+	DropPotion = function(id, player) require(script.Parent.RunBuffService):DebugDrop(player, id) end,
 	-- "Spawn1" -> 5 basic ground enemies at that gate (for testing structures and turrets)
 	SpawnAt = function(spawnName)
 		local part = type(spawnName) == "string" and workspace.Map.EnemySpawns:FindFirstChild(spawnName)
@@ -469,6 +503,57 @@ local DEBUG = {
 	end,
 	AddCoins = function(amount)
 		for _, p in ipairs(Players:GetPlayers()) do require(script.Parent.Wallet).Add(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
+	end,
+	-- hit stop check (Data.HitReact): logs the nearest monster's speed and stop state every frame; arg "seconds [poke] [boss]"
+	WatchHitReact = function(arg, player)
+		require(script.Parent.HitReactDebug).Watch(player, arg)
+	end,
+	-- gives or takes away a game pass for the player who pressed it (default Nonstop Rolling): the shop's TEST button
+	-- only grants, this also removes it, for testing rolling with and without it
+	TogglePass = function(key, player)
+		key = type(key) == "string" and key or "NonstopRolling"
+		local Monetization = require(game:GetService("ReplicatedStorage").Shared.Data.Monetization)
+		if not Monetization.GamePasses[key] then return end
+		for _, p in ipairs(player and { player } or Players:GetPlayers()) do
+			local d = DataService:GetData(p)
+			if d then
+				d.OwnedPasses = d.OwnedPasses or {}
+				d.OwnedPasses[key] = (not d.OwnedPasses[key]) or nil
+				require(script.Parent.MonetizationService).Sync(p)
+				RunPlayerService:Sync(p)
+				print(("[RunManager] DEBUG pass %s %s for %s"):format(key, d.OwnedPasses[key] and "ON" or "OFF", p.Name))
+			end
+		end
+	end,
+	-- one Output line per roll with the wave state, plus wave starts and ends ("[RollLog] ..."); press again for off
+	RollLog = function()
+		require(script.Parent.RollService):SetLog()
+	end,
+	-- sets the First Round Buff to n rolls (default the full buff) for every player, to test its counter; like the
+	-- real one it ends when the next wave starts
+	FirstRoundBuff = function(n)
+		local st = RunState:GetAttribute("State")
+		if st ~= "Intermission" and st ~= "Wave" then return end
+		require(script.Parent.RollService):SetFirstRoundRolls(tonumber(n))
+	end,
+	-- upgrade tree: "Magnet 3" = own the first 3 hexes of that branch, "All 0" = every branch back to 0 (testing)
+	SetUpgrade = function(arg)
+		local id, n = string.match(tostring(arg), "^(%S+)%s+(%d+)$")
+		local UpgradeTree = require(Data:WaitForChild("UpgradeTree"))
+		if not id or (id ~= "All" and not UpgradeTree.ById[id]) then return end
+		for _, p in ipairs(Players:GetPlayers()) do
+			local d = DataService:GetData(p)
+			if d and type(d.Upgrades) == "table" then
+				for _, b in ipairs(UpgradeTree.List) do
+					if id == "All" or b.Id == id then d.Upgrades[b.Id] = math.clamp(tonumber(n), 0, #b.Hexes) end
+				end
+				ProgressionService:Send(p)
+			end
+		end
+	end,
+	-- gold pickup radius (Magnet): single Coins on the ground around you, 10 to 31 studs out (CoinDropService)
+	GoldRing = function(_, player)
+		require(script.Parent.CoinDropService):DebugRing(player)
 	end,
 }
 

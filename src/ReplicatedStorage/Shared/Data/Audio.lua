@@ -109,6 +109,7 @@ Audio.Sfx = {
 	Shot_Retro     = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },   -- Retro Pew (fallback)
 	Explosion    = { Id = id(138533090376585), Volume = 0.55, Pitch = 0.07, Gap = 0.12 },    -- Explosion Blast Impact Boom
 	EnemyHit     = { Id = id(9113225986), Volume = 0.3, Pitch = 0.1, Gap = 0.09 },           -- Axe Impact Giant Thuddy Hits On Wood Floor 5 (PSE)
+	SpikeHit     = { Id = id(9113225986), Volume = 0.2, Speed = 1.35, Pitch = 0.12, Gap = 0.12 }, -- the same axe hit, higher: a spiked ring stabs (StructureFxController)
 	EnemyDeath   = { Id = id(9125640290), Volume = 0.35, Pitch = 0.08, Gap = 0.1 },          -- Magic Poofs Short Breathy Bursts (PSE)
 	PlayerHurt   = { Id = id(130233922989465), Volume = 0.5, Pitch = 0.05, Gap = 0.4 },      -- StackyAssets RN - Crystal Hit1
 

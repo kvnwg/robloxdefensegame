@@ -1,8 +1,8 @@
 -- RunPlayerService: each player's per-run state: inventory, roll chain, run Luck, and the Coins earned in the run.
 -- Reset at the start of every run. Mirrors key numbers as Player attributes and sends the
 -- inventory with Remotes.InventoryUpdate.
--- Coins (D17) live in the saved wallet (Wallet): kills, wave clears and sells pay into it, the Run Shop spends
--- from it. In co-op every player earns their own Coins (no shared pile any more).
+-- Coins (D17) live in the saved wallet (Wallet): kills, wave clears and sells pay into it. In co-op every player
+-- earns their own Coins (no shared pile any more).
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -25,17 +25,13 @@ local Remotes = RS:WaitForChild("Remotes")
 local RunPlayerService = {}
 local states = {} -- [Player] = state
 
-local function runUpgrade(id)
-	return require(script.Parent.RunUpgradeService):Value(id)
-end
-
 local function newState(player)
 	return {
 		Earned = 0,             -- Coins earned in this run (all sources)
 		KillCoins = 0,          -- Coins from kills in this run (the world clear bonus is a share of these)
 		Inventory = {},
 		Chain = 1,
-		LuckMult = 1,          -- run-only Luck bonuses (augments, run upgrades)
+		LuckMult = 1,          -- run-only Luck bonuses (augments)
 		FreeRolls = 0,          -- from the Wave Gift augment
 		LastRoll = 0,
 	}
@@ -48,8 +44,7 @@ end
 function RunPlayerService:RollCost(player): number
 	local wave = math.max(1, RunState:GetAttribute("Wave") or 1)
 	local c = GameConfig.RollCost
-	local discount = math.min(0.5, runUpgrade("RollDiscount"))
-	return math.floor(c.Base * c.Growth ^ (wave - 1) * AugmentService:Mult(player, "RollCostMult") * (1 - discount))
+	return math.floor(c.Base * c.Growth ^ (wave - 1) * AugmentService:Mult(player, "RollCostMult"))
 end
 
 function RunPlayerService:Sync(player)
@@ -158,7 +153,7 @@ function RunPlayerService:WaveCleared(wave: number)
 	local c = GameConfig.Coins
 	local bonus = c.WaveClearBonus * c.WaveClearGrowthPerWave ^ (wave - 1) * self:WorldScale()
 	forEachRunPlayer(function(p)
-		local mult = LuckService:CoinMultiplier(p) * LuckService:WaveBonusMult(p) * (1 + runUpgrade("CoinGain"))
+		local mult = LuckService:CoinMultiplier(p) * LuckService:WaveBonusMult(p)
 		self:AddCoins(p, math.floor(bonus * mult))
 	end)
 end
@@ -166,8 +161,8 @@ end
 function RunPlayerService:Init()
 	-- Kill rewards: every player in the run gets the full reward, by monster (D17, was Cash per kill in D6):
 	-- CoinReward x KillGrowthPerWave^(wave-1) x WorldMultiplier^(world-1) x the horde share, then per player x their
-	-- Coin multiplier (upgrade tree, rebirths, 2x Coins pass, Coin potion; co-op: preset only), augments and the
-	-- Coin Magnet run upgrade. Bosses pay a bounty (Coins.BossBounty x) with a toast.
+	-- Coin multiplier (upgrade tree, rebirths, 2x Coins pass, Coin potion; co-op: preset only) and augments.
+	-- Bosses pay a bounty (Coins.BossBounty x) with a toast.
 	EnemyService.Died.Event:Connect(function(enemyState, killed, source)
 		if not killed then return end
 		if source and source.Player then Stats.Add(source.Player, "Kills", 1) end
@@ -183,7 +178,7 @@ function RunPlayerService:Init()
 		local dropAt = g and Vector3.new(g.X, EnemyService:GroundY(g.X, g.Z), g.Z)
 		forEachRunPlayer(function(p)
 			local mult = LuckService:CoinMultiplier(p) * AugmentService:Mult(p, "CoinMult")
-				* (boss and AugmentService:Mult(p, "BossCoinMult") or 1) * (1 + runUpgrade("CoinGain"))
+				* (boss and AugmentService:Mult(p, "BossCoinMult") or 1)
 			local amount = math.max(1, math.floor(reward * mult + 0.5))
 			CoinDropService:Drop(p, dropAt, amount, true)
 			if boss then

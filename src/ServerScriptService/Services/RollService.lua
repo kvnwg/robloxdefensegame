@@ -8,6 +8,11 @@
 -- with a x1000 (Mega x10,000) Luck badge, so the item after it is rolled with that Luck (chain rules, D2). With the
 -- Double Roll pass every item roll gives two items: the rarer one is the main result, the other rides along as
 -- RollResult.Twin (RevealController shows it beside the slot).
+-- Rolling only during waves (user requests 2026-12-16, Shared.Util.RollGate): every roll (Auto Roll, a roll request,
+-- a Jackpot) happens only while a wave is fought (RunState WaveLive). Before the first wave of a run each player gets
+-- the First Round Buff: GameConfig.AutoRoll.FirstRoundRolls rolls (player attribute FirstRoundRolls counts them down;
+-- nil once the first wave starts). The Nonstop Rolling pass (KeepRolling) rolls between waves too. A Jackpot that
+-- was already on its way when the wave ended still finishes.
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -23,6 +28,7 @@ local Util = RS.Shared:WaitForChild("Util")
 local RollMath = require(Util:WaitForChild("RollMath"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 local PullMoment = require(Util:WaitForChild("PullMoment"))
+local RollGate = require(Util:WaitForChild("RollGate"))
 
 local DataService = require(script.Parent.DataService)
 local LuckService = require(script.Parent.LuckService)
@@ -44,6 +50,46 @@ end
 local function runActive()
 	local s = RunState:GetAttribute("State")
 	return s == "Intermission" or s == "Wave"
+end
+
+-- First Round Buff and the roll gate (RollGate). buff[player] = rolls left while the buff is open (before the first
+-- wave of a run), mirrored to the player attribute FirstRoundRolls.
+local buffOpen = false
+local buff = {}
+local noteAt = {} -- player -> os.clock() of the last "rolling waits" message
+local rollLog = false -- Studio DEBUG "Roll log": one Output line per roll with the wave state (SetLog)
+local logCount = {} -- player -> rolls this run (for the log)
+
+local function setBuff(player, n)
+	buff[player] = n
+	if player.Parent then player:SetAttribute("FirstRoundRolls", n) end
+end
+
+local function nonstop(player)
+	local d = DataService:GetData(player)
+	return d ~= nil and Monetization.PassHas(d.OwnedPasses, "KeepRolling")
+end
+
+local BREAK_NOTES = {
+	Break = "Rolls happen during waves: start the next wave to keep rolling",
+	BuffUsed = "First Round Buff used up: rolling goes on when wave 1 starts",
+}
+local function breakNote(player, why)
+	local t = os.clock()
+	if t - (noteAt[player] or -1e9) < (GameConfig.AutoRoll.BreakNoteSeconds or 4) then return end
+	noteAt[player] = t
+	notify(player, BREAK_NOTES[why] or BREAK_NOTES.Break, "info")
+end
+
+local function logLine(text)
+	print(("[RollLog] t=%.2f %s"):format(workspace:GetServerTimeNow() % 10000, text))
+end
+local function logRoll(player, why, auto)
+	if not rollLog then return end
+	logCount[player] = (logCount[player] or 0) + 1
+	logLine(("%s roll #%d  state=%s wave=%s live=%s via=%s buffLeft=%s auto=%s"):format(player.Name, logCount[player],
+		tostring(RunState:GetAttribute("State")), tostring(RunState:GetAttribute("Wave")),
+		tostring(RunState:GetAttribute("WaveLive") == true), tostring(why), tostring(buff[player]), tostring(auto == true)))
 end
 
 local function sellValue(item, mutation)
@@ -101,12 +147,21 @@ end
 function RollService:Roll(player, auto: boolean)
 	local s = RunPlayerService:Get(player)
 	if not s or not runActive() then return false end
+	-- only during waves, the First Round Buff or with Nonstop Rolling; a Jackpot already on its way finishes
+	local allowed, why = self:CanRoll(player)
+	if not allowed then
+		if not (s.PendingJackpot or s.JackpotRoll) then
+			if not auto then breakNote(player, why) end
+			return false
+		end
+		why = "Jackpot"
+	end
 	local reveal = LuckService:RevealSeconds(player)
 	local gap = auto and reveal + (GameConfig.AutoRoll.GapSeconds or 0) or reveal * 0.95
 	if os.clock() - s.LastRoll < gap then return false end
 	if not require(script.Parent.CoopService):CanUseTerminal(player) then
 		if auto then return false end
-		notify(player, "Co-op: roll at the BASE SHOP in the base", "error")
+		notify(player, "Co-op: roll at the ROLL STATION in the base", "error")
 		return false
 	end
 	local cost = RunPlayerService:RollCost(player)
@@ -124,6 +179,8 @@ function RollService:Roll(player, auto: boolean)
 		RunPlayerService:SpendCoins(player, cost)
 	end
 	s.LastRoll = os.clock()
+	if why == "Buff" then setBuff(player, RollGate.Spend(buff[player], why)) end
+	logRoll(player, why, auto)
 	local Stats = require(script.Parent.Stats)
 	Stats.Add(player, "Rolls", 1)
 
@@ -187,6 +244,54 @@ function RollService:Roll(player, auto: boolean)
 	return RollService:GiveItem(player, s, item, luck, auto, forced, twin, jp and { JudgeLuck = base, Jackpot = jackpotTier } or nil)
 end
 
+-- May this player roll now? (Shared.Util.RollGate) Returns ok, why ("Wave" / "Nonstop" / "Buff" or, refused,
+-- "Break" / "BuffUsed" / "NoRun").
+function RollService:CanRoll(player)
+	return RollGate.Check({
+		State = RunState:GetAttribute("State"),
+		WaveLive = RunState:GetAttribute("WaveLive"),
+		Nonstop = nonstop(player),
+		BuffLeft = buff[player],
+	})
+end
+
+-- RunManager: a run starts (fresh or from a checkpoint): every player gets the First Round Buff.
+function RollService:OpenFirstRoundBuff()
+	buffOpen = true
+	table.clear(buff)
+	table.clear(logCount)
+	local n = math.max(0, math.floor(GameConfig.AutoRoll.FirstRoundRolls or 0))
+	for _, p in ipairs(Players:GetPlayers()) do setBuff(p, n) end
+	if rollLog then logLine(("First Round Buff open: %d rolls each"):format(n)) end
+end
+
+-- RunManager: the first wave starts, or the run ends: unused First Round Buff rolls are gone.
+function RollService:CloseFirstRoundBuff()
+	local was = buffOpen
+	buffOpen = false
+	table.clear(buff)
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p:GetAttribute("FirstRoundRolls") ~= nil then p:SetAttribute("FirstRoundRolls", nil) end
+	end
+	if was and rollLog then logLine("First Round Buff closed") end
+end
+
+-- Studio DEBUG "Buff 20 / 5 / 0": the First Round Buff at n rolls for every player (nil = the full buff).
+function RollService:SetFirstRoundRolls(n)
+	buffOpen = true
+	n = math.clamp(math.floor(tonumber(n) or GameConfig.AutoRoll.FirstRoundRolls or 0), 0, 1000)
+	for _, p in ipairs(Players:GetPlayers()) do setBuff(p, n) end
+	if rollLog then logLine(("First Round Buff set to %d"):format(n)) end
+end
+
+-- Studio DEBUG "Roll log": print every roll with the wave state (on = nil toggles). Returns the new setting.
+function RollService:SetLog(on)
+	if on == nil then on = not rollLog end
+	rollLog = on == true
+	print("[RollLog] " .. (rollLog and "on: one line per roll, plus wave starts and ends" or "off"))
+	return rollLog
+end
+
 -- Queue a Jackpot spin (Monetization.Jackpots tier) for the player's next roll. Rolls at once when the pacing allows,
 -- else the next roll (Auto Roll or a retry here for up to 6 s) picks it up. Returns ok, message.
 function RollService:QueueJackpot(player, tier)
@@ -199,6 +304,16 @@ function RollService:QueueJackpot(player, tier)
 	if RunState:GetAttribute("IsCoop") == true then return false, "Jackpots work in solo runs (kept for later)" end
 	if ((d.Jackpots or {})[tier] or 0) <= 0 then return false, "No " .. J.Name .. " spins left" end
 	if s.PendingJackpot or s.JackpotRoll then return false, "A Jackpot is already on its way" end
+	-- rolls happen during waves (RollGate); a Jackpot is two rolls (its badge, then the item), so before the first
+	-- wave it needs two First Round Buff rolls
+	local allowed, why = self:CanRoll(player)
+	if not allowed then
+		return false, why == "BuffUsed" and "First Round Buff used up: use it when wave 1 starts"
+			or "Jackpots roll during waves: start the next wave"
+	end
+	if why == "Buff" and (buff[player] or 0) < 2 then
+		return false, "Not enough First Round Buff rolls left: use it when wave 1 starts"
+	end
 	s.PendingJackpot = tier
 	task.spawn(function()
 		-- two rolls as soon as the pacing allows (a rare-pull cutscene can hold it for ~10 s): the badge, then the
@@ -320,6 +435,7 @@ function RollService:GiveItem(player, s, item, luck, auto, forcedOdds, twinItem,
 		if not ok then warn("[RollService] pull moment: " .. tostring(err)) end
 	end
 	announce(player, item, mutation, effective)
+	require(script.Parent.RunStatsService):Pulled(player, item.Id, entry.Mutation, twin) -- best pull (Run Stats)
 	return true
 end
 
@@ -475,10 +591,23 @@ function RollService:Init()
 
 	Players.PlayerRemoving:Connect(function(p)
 		lastRequest[p] = nil
+		buff[p], noteAt[p], logCount[p] = nil, nil, nil
+	end)
+	-- joining while the First Round Buff is open (co-op): the buff too
+	Players.PlayerAdded:Connect(function(p)
+		if buffOpen then setBuff(p, math.max(0, math.floor(GameConfig.AutoRoll.FirstRoundRolls or 0))) end
+	end)
+	-- Roll log: wave starts and ends (RunManager sets WaveLive); workspace attribute RollLog = true turns it on at start
+	if workspace:GetAttribute("RollLog") == true then self:SetLog(true) end
+	RunState:GetAttributeChangedSignal("WaveLive"):Connect(function()
+		if rollLog then
+			logLine(("wave %s %s"):format(tostring(RunState:GetAttribute("Wave")),
+				RunState:GetAttribute("WaveLive") == true and "STARTED (rolling)" or "OVER (break: rolling waits)"))
+		end
 	end)
 
-	-- Auto Roll loop (free, D3): rolls for each player with AutoRollOn; Roll() checks pacing, Coins,
-	-- bag space and (co-op) the base shop range.
+	-- Auto Roll loop (free, D3): rolls for each player with AutoRollOn; Roll() checks the wave (RollGate), pacing,
+	-- Coins, bag space and (co-op) the ROLL STATION's range.
 	task.spawn(function()
 		while true do
 			task.wait(GameConfig.AutoRoll.TickSeconds or 0.2)

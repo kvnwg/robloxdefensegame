@@ -625,15 +625,17 @@ function IndexPanel.Build(gui)
 				elseif item.Hit == "Aura" then table.insert(lines, "Hits every enemy in range")
 				elseif (item.Spill or 0) > 0 then table.insert(lines, "Kills ricochet to " .. item.Spill .. " more") end
 				if item.Slow then table.insert(lines, "Slow  " .. math.floor((1 - item.Slow.Factor) * 100 + 0.5) .. "%") end
+			elseif item.Kind == "Spikes" then
+				-- spiked ring (GameConfig.Spikes): the line is split in two so it stays readable in the narrow card
+				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
+				table.insert(lines, "Hurts every monster touching it:")
+				table.insert(lines, NumberFormat.Short(st.Damage or 0) .. " damage/s (up to " .. tostring(item.SpikeTargets or 1) .. " at once)")
+				if (st.AttractRadius or 0) > 0 then table.insert(lines, "Attract  " .. NumberFormat.Short(st.AttractRadius)) end
 			else
 				if st.Health then table.insert(lines, "Health  " .. NumberFormat.Short(st.Health)) end
 				if st.Damage then table.insert(lines, "Damage  " .. NumberFormat.Short(st.Damage)) end
 				if (st.Regen or 0) > 0 then table.insert(lines, "Regen  " .. NumberFormat.Short(st.Regen) .. "/s") end
 				if (st.AttractRadius or 0) > 0 then table.insert(lines, "Attract  " .. NumberFormat.Short(st.AttractRadius)) end
-				if item.Kind == "Lantern" then
-					table.insert(lines, "Light radius  " .. NumberFormat.Short(item.LightRadius or 35))
-					table.insert(lines, "Turrets in its light  +" .. math.floor((item.LanternBoost or 0) * 100 + 0.5) .. "% range & fire rate")
-				end
 			end
 		else
 			table.insert(lines, "Not collected yet")

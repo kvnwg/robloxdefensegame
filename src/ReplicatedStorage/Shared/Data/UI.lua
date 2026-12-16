@@ -168,7 +168,7 @@ UI.Tips = {
 	"Luck divides the odds: with x100 Luck, a 1 in 1K item is about 1 in 10.",
 	"Luck multipliers chain! x2 then x3 means x6 Luck on your next roll.",
 	"Keep chaining multipliers before you land an item to hit really rare pulls.",
-	"Place up to 3 turrets (more with rebirths or the Run Shop). Swap old ones for rarer rolls.",
+	"Place up to 3 turrets (more with rebirths). Swap old ones for rarer rolls.",
 	"Walls and hay bales pull enemies away from you. Use them to buy time.",
 	"Mount turrets on fortress room roofs and walls for extra coverage.",
 	"Every 10th wave is a boss. Afterwards you pick 1 of 3 augments.",
@@ -177,9 +177,10 @@ UI.Tips = {
 	"Each world has its own weather. Shelter in fortress rooms when storms hit.",
 	"Better dice multiply your Luck permanently. Buy them with Coins in the Dice Shop.",
 	"Mutations multiply stats: Golden x2, Rainbow x3, Shadow x5, Void x10.",
-	"Coins are yours to keep: every monster pays some, bosses pay a bounty. Spend them on Dice, Upgrades and the Run Shop.",
-	"The Run Shop gives power for one run. Dice and Upgrades last forever. Spend your Coins wisely.",
+	"Coins are yours to keep: every monster pays some, bosses pay a bounty. Spend them on Dice and Upgrades.",
+	"Tap Stats on the left during a run to see your Luck, Coins, kills and strongest turret.",
 	"Auto Roll is free: tap AUTO by the roll bar to pause or resume it.",
+	"You roll while a wave is fought. Before wave 1, the First Round Buff gives you a stack of rolls.",
 }
 
 -- Photo mode (PhotoModeController, Luxury pass 6): a PHOTO button shows after a Legendary or rarer pull
@@ -277,7 +278,7 @@ UI.Hud = {
 		-- band on the top half, a big icon breaking out of the top edge; Shop is an animated rainbow.
 		Colors = { -- top / bottom gradient per tile (picked so each tile's icon pops)
 			Shop = "Rainbow",
-			RunShop = { rgb(255, 214, 70), rgb(226, 138, 12) },
+			RunStats = { rgb(255, 214, 70), rgb(226, 138, 12) },
 			Rebirth = { rgb(255, 92, 102), rgb(200, 24, 52) },
 			Index = { rgb(92, 178, 255), rgb(30, 92, 225) },
 			Dice = { rgb(190, 120, 255), rgb(110, 46, 220) },
@@ -321,7 +322,7 @@ UI.Hud = {
 					-- neck floated onto the Quests label above)
 					Spawn = { Kind = "Bubble", Every = { 0.2, 0.5 }, Size = { 3, 6 }, X = 0, Y = 0.26, Jitter = 0.36, Rise = { 9, 14 },
 						Seconds = 0.75, Color = rgb(220, 255, 220), Stroke = rgb(255, 255, 255) } },
-				RunShop = { Accent = "Hop", AccentSeconds = 0.6, Px = 6 },
+				RunStats = { Accent = "Hop", AccentSeconds = 0.6, Px = 6 },
 			},
 		},
 	},
@@ -368,6 +369,7 @@ UI.Hud = {
 		TagText = "OP!", TagColor = rgb(240, 40, 50),
 		-- rotation through Data.Monetization (Kind = Pass | Product); owned passes are skipped
 		Items = {
+			{ Kind = "Pass", Key = "NonstopRolling", Icon = "Auto", Label = "Nonstop Rolling" },
 			{ Kind = "Product", Key = "Jackpot1", Icon = "Luck", Label = "x1000 Luck" },
 			{ Kind = "Pass", Key = "DoubleRoll", Icon = "Dice", Label = "Double Roll" },
 			{ Kind = "Pass", Key = "Luck3x", Icon = "Luck", Label = "3x Luck" },
@@ -378,8 +380,42 @@ UI.Hud = {
 	SpinButton = { Size = 60, Gap = 16, ReadyText = "SPIN!" },
 	-- bottom-right active boosts (above the jump button on touch)
 	Boosts = { Icon = 44, Gap = 8, Margin = 12 },
+	-- run buffs in that tray (Controllers.BuffTray: dropped potions, manning a turret): a ring in the buff's colour,
+	-- a badge with its short text, m:ss that blinks in the last BlinkSeconds. The tray wraps upward when a row would
+	-- reach the roll bar / turret hotbar (MinPerRow..MaxPerRow slots a row, RowGap px between rows).
+	BuffTray = {
+		RingPad = 4, RingThickness = 2.5, DiscTransparency = 0.4, IconInset = 4, BadgeWidth = 28, BadgeHeight = 17,
+		BlinkSeconds = 10, WarnColor = rgb(255, 120, 110), LandPunch = 1.45,
+		RowGap = 6, MinPerRow = 2, MaxPerRow = 8,
+	},
 	-- touch jump button fallback geometry when TouchGui can't be read (px from the bottom-right corner)
 	JumpFallback = { Small = { Size = 70, Right = 95, Bottom = 90 }, Large = { Size = 120, Right = 170, Bottom = 210 } },
+}
+
+-- Rolling only during waves (user requests 2026-12-16, RollGateController; the rules: Shared.Util.RollGate).
+-- Chip: the First Round Buff counter, "FIRST ROUND BUFF" over a number counting down from 20 with each roll, shown in
+-- the break before the first wave ("put it somewhere not important, like to the left of the claim button"). It sits
+-- left of the Claim pill when the roll slot (with AllowBadges Luck badges beside it) leaves room there, else under
+-- the top row, left of the right column (phones). Px at HUD scale 1.
+-- Status: a pill above the roll bar while Auto Roll waits for the wave, with a KEEP ROLLING tag that opens the SHOP at
+-- the Nonstop Rolling pass (the whole pill is the button). Px at roll bar scale 1.
+UI.RollGate = {
+	Chip = {
+		Width = 164, Height = 46, Gap = 8, UnderGap = 6, Margin = 10, AllowBadges = 1,
+		Caption = "FIRST ROUND BUFF", CaptionSize = 13, NumberSize = 24, UnitSize = 12, Unit = "ROLLS",
+		Number = rgb(255, 194, 26), Empty = rgb(140, 140, 150), Flash = rgb(255, 255, 255),
+		Punch = 1.35, PunchSeconds = 0.28, PopSeconds = 0.25,
+		Tip = "First Round Buff: %d rolls before wave 1 starts. After that you roll only while a wave is fought "
+			.. "(Nonstop Rolling keeps rolling between waves).", -- %d = GameConfig.AutoRoll.FirstRoundRolls
+	},
+	Status = {
+		Height = 36, Gap = 6, Pad = 12, TextSize = 16, IconSize = 20,
+		HitPad = 6, -- the tap target reaches this far past each end of the pill (on touch screens it is also 44+ px tall)
+		Tip = "Auto Roll rolls while a wave is fought and waits in the break.",
+		Texts = { Next = "Rolling resumes next wave", Wave1 = "Rolling resumes at wave 1", Countdown = "Rolling resumes in %ds" },
+		Cta = { Text = "KEEP ROLLING", Width = 132, Height = 26, Pass = "NonstopRolling",
+			Tip = "Nonstop Rolling: Auto Roll keeps going between waves. Tap to see it in the shop." },
+	},
 }
 
 -- Daily Rewards panel (DailyPanel)
@@ -494,7 +530,14 @@ UI.Shop = {
 		{ Id = "Extras", Label = "Extras", Icon = "Potion" },
 	},
 	Hero = { Height = 168, Top = rgb(168, 84, 255), Bottom = rgb(86, 26, 196), Rays = rgb(255, 216, 92), RaySpeed = 16,
-		Perks = { "VIP chat tag", "VIP trail", "1.5x Coins", "1.5x Luck" }, Ribbon = "BEST" },
+		Perks = { "VIP chat tag", "VIP trail", "1.5x Coins", "1.5x Luck" }, Ribbon = "VIP" },
+	-- Nonstop Rolling (user request 2026-12-16, "the most important purchasable"): the first and biggest card, above
+	-- Double Roll, in a sliding rainbow frame. Halo = px between the frame and the card (the card's 3 px outline sits in
+	-- it, so 7 shows 4 px of rainbow); 0 = no frame.
+	Nonstop = { Height = 192, Top = rgb(58, 206, 255), Bottom = rgb(24, 78, 222), Rays = rgb(255, 255, 255), Halo = 7,
+		Title = "NONSTOP ROLLING", Sub = "Keep rolling between waves!", Line = "Auto Roll never waits for the next wave:",
+		Perks = { "No more waiting", "More rolls every run", "Solo + co-op", "Yours forever" },
+		Ribbon = "MUST HAVE", RibbonColor = rgb(232, 40, 52), Price = Vector2.new(144, 58) },
 	Jackpot = { Band = { rgb(255, 200, 46), rgb(236, 124, 14) }, Card = { rgb(255, 212, 70), rgb(242, 146, 20) },
 		Icon = "Luck", Mult = "x1000", Line = "x1000 Luck on your next roll" },
 	Mega = { Band = { rgb(150, 76, 255), rgb(58, 18, 150) }, Card = { rgb(122, 60, 240), rgb(52, 18, 138) },
@@ -526,7 +569,7 @@ UI.Theme = {
 	-- 93562271136097), Cell px a stud; Strength scales the callers' checker opacity (a stud covers its whole cell)
 	Pattern = { Image = "rbxassetid://72597805072566", Strength = 2, CellScale = 0.8 },
 	-- the header banner: Overhang px past the window on each side, its own Outline, light top (TopLight) to a deeper
-	-- bottom (BottomShade); TitleCase turns "RUN SHOP" into "Run Shop" (KeepCaps words stay in capitals)
+	-- bottom (BottomShade); TitleCase turns "RUN STATS" into "Run Stats" (KeepCaps words stay in capitals)
 	Header = { Height = 56, Checker = 0.86, CheckerCell = 13, Lip = 0, IconSize = 66, IconLeft = 6, IconLift = -4,
 		TitleMax = 23, TitleStroke = 2.5, DeepShade = 0.58, TopLight = 0.3, BottomShade = 0.14,
 		Overhang = 10, Outline = 3, OutlineColor = rgb(12, 12, 14), Radius = 10, TitleStrokeColor = rgb(12, 12, 14),
@@ -551,7 +594,7 @@ UI.Theme = {
 		Daily = rgb(227, 36, 43), Settings = rgb(120, 122, 134), Play = rgb(240, 168, 24), Bag = rgb(184, 112, 48),
 		Turrets = rgb(200, 126, 52), Structures = rgb(58, 130, 220), -- the roll bar's TURRETS / STRUCTURES panels
 		Odds = rgb(36, 150, 214), Build = rgb(58, 130, 220), BaseShop = rgb(170, 104, 50), Turret = rgb(84, 92, 110),
-		Augments = rgb(150, 70, 230), Revive = rgb(228, 52, 74), RunShop = rgb(236, 160, 20), Default = rgb(90, 96, 112),
+		Augments = rgb(150, 70, 230), Revive = rgb(228, 52, 74), RunStats = rgb(236, 160, 20), Default = rgb(90, 96, 112),
 	},
 }
 

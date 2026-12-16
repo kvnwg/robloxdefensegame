@@ -66,6 +66,9 @@ local Icons = {
 	Trait = img(96828877743652), -- bolt scroll
 	Reroll = img(93182917198996), -- tornado
 	Rotate = img(93182917198996),
+	-- the pack has no magnet: the tornado pulling leaves in reads as a pull (the Magnet upgrade: gold pickup range)
+	Magnet = img(93182917198996),
+	Speed = img(110607300446835), -- lightning (the Walkspeed upgrade; was a shoe emoji)
 	Mutation = img(137396896528609), -- void gem
 	Turret = img(84102231281632), -- star shield
 	Structure = img(74791436740003),

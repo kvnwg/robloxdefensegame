@@ -479,13 +479,16 @@ function InventoryController:Start()
 	end
 
 	-- the card's stat: turrets DPS (damage x shots a second with mutation and trait, the same number as the hotbar
-	-- and the tag over a placed turret), structures health
+	-- and the tag over a placed turret), spiked rings the damage a second to every monster touching them, other
+	-- structures health
 	local STAT = BAG.Stat or {}
 	local function statOf(it, e)
 		local st = ItemStats.Compute(it, e.Mutation, e.Trait)
 		local n, unit
 		if it.Category == "Turret" then
 			n, unit = (st.Damage or 0) * (st.FireRate or 0), "DPS"
+		elseif it.Kind == "Spikes" and st.Damage then
+			n, unit = st.Damage, "SPIKE DPS"
 		elseif st.Health then
 			n, unit = st.Health, "HEALTH"
 		else
@@ -579,8 +582,8 @@ function InventoryController:Start()
 		tierL.TextSize = BAG.TierSize or 12
 		RarityText.Apply(tierL, it.Rarity)
 		local roleL = UIKit.label(tierRow, {
-			Name = "Role", Text = "· " .. (it.LanternBoost and ("Lantern +" .. math.floor(it.LanternBoost * 100 + 0.5) .. "%")
-				or tostring(it.RoleLabel or (it.Category == "Structure" and it.Kind) or it.Category)), TextColor3 = UIKit.Muted, Body = true, LayoutOrder = 2,
+			Name = "Role", Text = "· " .. tostring(it.RoleLabel or (it.Category == "Structure" and it.Kind) or it.Category),
+			TextColor3 = UIKit.Muted, Body = true, LayoutOrder = 2,
 			Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Max = BAG.RoleSize or 11, ZIndex = 2,
 		})
 		roleL.TextScaled = false

@@ -82,7 +82,7 @@ function ProgressionService:FreeRebirth(player, n)
 end
 
 -- Shop ------------------------------------------------------------------------------------
-function ProgressionService:Shop(player, action, id)
+function ProgressionService:Shop(player, action, id, expect)
 	local d = DataService:GetData(player)
 	if not d or type(action) ~= "string" then return false, "Bad request" end
 	if action == "Rebirth" then
@@ -155,10 +155,14 @@ function ProgressionService:Shop(player, action, id)
 		if not d.OwnedDice[id] then return false, "You don't own that die" end
 		d.EquippedDie = id
 	elseif action == "BuyUpgrade" then
-		-- id = branch id: buys the next hex of that branch (Data.UpgradeTree)
+		-- id = branch id: buys the next hex of that branch (Data.UpgradeTree). expect (optional): the level the client
+		-- means to buy; a request for a level already owned is refused, so a repeated request never buys twice
+		local level = d.Upgrades[id] or 0
+		local want = expect ~= nil and tonumber(expect) or nil
+		if want and want <= level then return false, "Already bought" end
+		if want and want > level + 1 then return false, "Try again" end -- the client is ahead of the save: it refreshes
 		local okBuy, why = UpgradeTree.CanBuy(d.Upgrades, id)
 		if not okBuy then return false, why end
-		local level = d.Upgrades[id] or 0
 		local cost = UpgradeTree.CostFor(id, level + 1)
 		if not Wallet.Spend(player, cost) then return false, "Not enough Coins" end
 		d.Upgrades[id] = level + 1
@@ -241,7 +245,6 @@ function ProgressionService:SaveCheckpoint(player, wave: number)
 		Wave = wave, Inventory = inv, -- Coins are in the wallet (D17), never restored from a checkpoint
 		Placed = PlacementService:Serialize(player),
 		Augments = AugmentService:Serialize(player),
-		RunUpgrades = require(script.Parent.RunUpgradeService):Serialize(),
 		SavedAt = os.time(),
 	}
 	DataService:SaveNow(player)
@@ -263,7 +266,7 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 		-- items that no longer exist (e.g. weapons in old checkpoints) are skipped; an old cp.Weapons field is ignored
 		if type(e) == "table" and ItemCatalog.Get(e.ItemId) then RunPlayerService:AddItem(player, table.clone(e)) end
 	end
-	require(script.Parent.RunUpgradeService):Restore(cp.RunUpgrades) -- before Placed: Extra Turret/Wall raise the caps
+	-- (older checkpoints also hold RunUpgrades, the levels of the removed Run Shop: ignored)
 	PlacementService:Restore(player, cp.Placed or {})
 	AugmentService:Restore(player, cp.Augments or {})
 	RunPlayerService:Sync(player)
@@ -327,6 +330,7 @@ function ProgressionService:RunEnded(state: string, wave: number, isCoop: boolea
 		local bonus = st and math.floor((st.KillCoins or 0) * frac) or 0
 		if bonus > 0 then
 			Wallet.Add(p, bonus)
+			require(script.Parent.RunStatsService):AddCoins(p, bonus) -- counts in Run Stats' Coins made this run
 			paid[p] = bonus
 			notify(p, ("World clear bonus! +%s Coins"):format(require(RS.Shared.Util.NumberFormat).Short(bonus)), "coins")
 		end
@@ -375,11 +379,65 @@ function ProgressionService:MigrateSoloRecords(player)
 	d.SoloRecordsVersion = 1
 end
 
+-- Items taken out of the game (the lanterns, user request 2026-12-16 "remove the fucking lanterns") leave older saves
+-- once (RemovedItemsVersion): their entries go from the solo checkpoints' bags and from the Index, and a rarest pull
+-- that no longer exists becomes the rarest Index item that does. Checkpoints' placed lists keep theirs (entries there are
+-- referenced by position; PlacementService:Restore skips unknown items), and RestoreCheckpoint skips unknown bag items
+-- anyway, so this only tidies the save.
+local REMOVED_ITEMS_VERSION = 1
+function ProgressionService:MigrateRemovedItems(player)
+	local d = DataService:GetData(player)
+	if not d or (tonumber(d.RemovedItemsVersion) or 0) >= REMOVED_ITEMS_VERSION then return end
+	local gone = 0
+	for _, cp in pairs(d.Checkpoints or {}) do
+		if type(cp) == "table" and type(cp.Inventory) == "table" then
+			for i = #cp.Inventory, 1, -1 do
+				local e = cp.Inventory[i]
+				if type(e) == "table" and not ItemCatalog.Get(e.ItemId) then
+					table.remove(cp.Inventory, i)
+					gone += 1
+				end
+			end
+		end
+	end
+	local idx = type(d.Index) == "table" and d.Index or nil
+	if idx and type(idx.Items) == "table" then
+		for id in pairs(idx.Items) do
+			if not ItemCatalog.Get(id) then
+				idx.Items[id] = nil
+				gone += 1
+			end
+		end
+	end
+	if idx and type(idx.ItemMutations) == "table" then
+		for _, bucket in pairs(idx.ItemMutations) do
+			if type(bucket) == "table" then
+				for id in pairs(bucket) do
+					if not ItemCatalog.Get(id) then bucket[id] = nil end
+				end
+			end
+		end
+	end
+	local st = d.Stats
+	if type(st) == "table" and type(st.RarestPullId) == "string" and st.RarestPullId ~= "" and not ItemCatalog.Get(st.RarestPullId) then
+		local best
+		for id, n in pairs((idx and idx.Items) or {}) do
+			local item = ItemCatalog.Get(id)
+			if item and (tonumber(n) or 0) > 0 and (not best or item.Chance > best.Chance) then best = item end
+		end
+		st.RarestPullId = best and best.Id or ""
+		st.RarestPullN = best and best.Chance or 0
+		gone += 1
+	end
+	d.RemovedItemsVersion = REMOVED_ITEMS_VERSION
+	if gone > 0 then print(("[ProgressionService] %s: removed items cleared from the save (%d entries)"):format(player.Name, gone)) end
+end
+
 function ProgressionService:Init()
 	local RateLimit = require(script.Parent.RateLimit)
-	Remotes.ShopRequest.OnServerInvoke = function(player, action, id)
+	Remotes.ShopRequest.OnServerInvoke = function(player, action, id, expect)
 		if not RateLimit(player, "Shop", 0.2) then return false, "Slow down" end
-		local ok, a, b = pcall(self.Shop, self, player, action, id)
+		local ok, a, b = pcall(self.Shop, self, player, action, id, expect)
 		if not ok then warn("[ProgressionService] " .. tostring(a)) return false, "Error" end
 		return a, b
 	end
@@ -387,6 +445,7 @@ function ProgressionService:Init()
 	local function onLoaded(player)
 		Wallet.Migrate(player) -- old Cash -> Coins, once (D17)
 		self:MigrateSoloRecords(player)
+		self:MigrateRemovedItems(player) -- lanterns (2026-12-16) out of old checkpoints and the Index, once
 		self:MigrateUpgrades(player)
 		self:CheckIndex(player)
 		self:Send(player)

@@ -17,7 +17,7 @@ local RarityText = require(script.Parent.RarityText)
 local ItemModels = require(RS.Shared.Util.ItemModels)
 
 local KIND_ICON = {
-	Turret = "🎯", Wall = "🧱", Room = "🏠", Platform = "🪵", Lantern = "🏮", Barricade = "🚧",
+	Turret = "🎯", Wall = "🧱", Room = "🏠", Platform = "🪵", Spikes = "🔱", Barricade = "🚧",
 }
 
 local BuildUI = {}

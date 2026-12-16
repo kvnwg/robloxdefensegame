@@ -197,8 +197,8 @@ class Tuner:
         return p
 
     def dry_run(self, world, r, scale, upto=100, bosses=False, keep_going=False):
-        """A run from wave 1 by the anchor player of cycle r, played as Sim.play_run plays it (Run Shop, faster waves
-        when strong, sold items) on a copy of the profile. Returns (last wave held, per-wave trace)."""
+        """A run from wave 1 by the anchor player of cycle r, played as Sim.play_run plays it (faster waves when
+        strong, sold items) on a copy of the profile. Returns (last wave held, per-wave trace)."""
         sim = self.probe
         p = self.profile(r)
         th = sim.threat[world]
@@ -206,7 +206,7 @@ class Tuner:
         th.scale, sim.extra_luck = scale, self.correction[r + 1]
         trace = []
         try:
-            last, _ = sim.play_run(p, world, 1, 0.0, {}, trace=trace, bosses=bosses, keep_going=keep_going, upto=upto)
+            last, _ = sim.play_run(p, world, 1, 0.0, trace=trace, bosses=bosses, keep_going=keep_going, upto=upto)
         finally:
             th.scale, sim.t, sim.extra_luck = old, t_old, x_old
         return last, trace
@@ -217,9 +217,9 @@ class Tuner:
         if key not in self._traces:
             self._traces[key] = self.dry_run(world, r, self.k.world[world], keep_going=True)[1]
         e = self._traces[key][wave - 1]
-        sim, p, shop = self.probe, self.profile(r), e["shop"]
-        return dict(luck=e["luck"], turrets=sim.turret_cap(p, shop), dmg_mult=sim.dmg_mult(p, shop),
-                    rate_mult=1 + 0.06 * shop.get("TurretFireRate", 0), mut=sim.mutation_mult(p), rolls=e["rolls"])
+        sim, p = self.probe, self.profile(r)
+        return dict(luck=e["luck"], turrets=sim.turret_cap(p), dmg_mult=sim.dmg_mult(p),
+                    mut=sim.mutation_mult(p), rolls=e["rolls"])
 
     def hold(self, world, wave, lo, scale=None, regular=True):
         return tune_lib.hold(self.probe, world, wave, scale=scale or self.k.world[world], regular_only=regular, **lo)

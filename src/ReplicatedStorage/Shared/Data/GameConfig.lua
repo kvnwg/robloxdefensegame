@@ -63,7 +63,8 @@ return {
 	},
 
 	-- Auto Roll (D3, free since 2026-12-13): on by default, players can pause it (profile Settings.AutoRollOn).
-	-- During a run the server rolls for each player who can afford it, once per RevealSeconds + GapSeconds.
+	-- During a wave (see FirstRoundRolls below) the server rolls for each player who can afford it, once per
+	-- RevealSeconds + GapSeconds.
 	AutoRoll = {
 		DefaultOn = true,
 		TickSeconds = 0.2, -- how often the server checks
@@ -72,17 +73,22 @@ return {
 		-- full reveal plays before the next auto roll; those pulls also get the full build-up on the client
 		RarePauseSeconds = { Glow = 1.6, Cutscene = 5.2 }, -- (the cutscenes' own lengths come from Shared.Util.PullMoment)
 		FullWarnSeconds = 10, -- how often "Bag full: the weakest item is deleted" is shown (RollService:DiscardOverflow)
+		-- Rolling only during waves (user request 2026-12-16, Shared.Util.RollGate): rolls happen from the moment a
+		-- wave starts until its last monster dies; in the break they wait. Before the first wave of a run (also a run
+		-- continued from a checkpoint) every player gets FirstRoundRolls rolls, the First Round Buff; unused ones are
+		-- gone when the first wave starts. The Nonstop Rolling pass (Data.Monetization, KeepRolling) rolls in breaks.
+		FirstRoundRolls = 20,
+		BreakNoteSeconds = 4, -- how often a refused roll request says why (a tap, a Jackpot), per player
 	},
 
 	-- Coins (D17, user request 2026-12-15: one currency instead of Coins + Cash): kept in the profile between runs
 	-- (ServerScriptService.Services.Wallet; a new profile starts with ProfileTemplate.Coins). Earned from every kill
 	-- (each player in the run gets the full reward), wave clears, boss bounties, world clears, selling items, daily
-	-- rewards, quests and the Lucky Spin; spent on Dice, the upgrade tree and the RUN SHOP. Only a rebirth resets them.
+	-- rewards, quests and the Lucky Spin; spent on Dice and the upgrade tree. Only a rebirth resets them.
 	-- Kill reward = enemy CoinReward x KillGrowthPerWave^(wave-1) x WorldMultiplier^(world-1) x horde share
-	--   x the player's Coin multiplier (LuckService:CoinMultiplier) x augments x Coin Magnet; bosses x BossBounty.
+	--   x the player's Coin multiplier (LuckService:CoinMultiplier) x augments; bosses x BossBounty.
 	-- Wave clear = WaveClearBonus x WaveClearGrowthPerWave^(wave-1) x WorldMultiplier^(world-1) x Coin multiplier
 	--   x Wave Bonus (LuckService:WaveBonusMult). Clearing a world pays ClearBonusFrac x the run's kill Coins.
-	-- Run Shop prices grow with the world by the same WorldMultiplier (Data.RunUpgrades.CostFor).
 	Coins = {
 		KillGrowthPerWave = 1.04,
 		WaveClearBonus = 30,
@@ -225,9 +231,10 @@ return {
 			Rubble = { Pieces = 7, Height = 0.18 }, -- server: a low mound of rubble where a room fell (height x room width)
 			HideDelay = 0.3,        -- clients copy a falling room for the crumble, then the server puts its parts away
 			Collapse = { Time = 1.1, Drop = 0.55, MaxParts = 45, Spin = 50, Shake = 0.35 }, -- client crumble (FortressFxController)
+			-- stacking (2026-12-16): a room cut down to the deck under a stacked piece (or grown back) is pressed down / springs
+			-- up on clients for Time seconds, past its height by Overshoot, with dust (x room width) and a clunk
+			DeckFx = { Time = 0.3, Overshoot = 1.4, Dust = 0.55, Volume = 0.7, MaxAge = 1.5 },
 		},
-		-- Lanterns grow with rarity too (model and footprint scaled; by tier order)
-		LanternScale = { [1] = 1, [2] = 1, [3] = 1.1, [4] = 1.2, [5] = 1.3, [6] = 1.4, [7] = 1.5, [8] = 1.6, [9] = 1.7, [10] = 1.85 },
 		-- falling stacks (user request 2026-12-15, PlacementService Fall/Settle): a stacked piece stands on everything under
 		-- its footprint whose top meets its floor, and drops only when the last of them is gone
 		Fall = {
@@ -246,11 +253,12 @@ return {
 			TurretSearch = 24, TurretSearchStep = 3,
 		},
 		Connect = {
-			Kinds = { Wall = true, Barricade = true, Room = true, Platform = true, Lantern = true, Barracks = true },
+			Kinds = { Wall = true, Barricade = true, Room = true, Platform = true, Barracks = true },
 			Distance = 4,         -- snaps when the piece is within this gap of a side (studs)
 			ContactBonus = 2,     -- a spot touching more structures wins by this much per contact (studs)
 			Magnet = 1.5,         -- pulls to a flush corner or the centre of the side within this (studs)
-			MaxStackHeight = 40,  -- stacking: a stack's top may be at most this many studs above the ground
+			MaxStackHeight = 40,  -- stacking: a stack's top may be at most this many studs above the ground (a fortress on a
+			                      -- fortress fits: Infinite on Infinite tops out at 31, its deck is at 24, so a third storey up to 16 tall fits)
 			MarkerRadius = 90,    -- build mode shows connectable sides within this distance
 		},
 		-- ways between rooms that touch (user request 2026-12-14): doorways through shared walls, a hatch and ladder
@@ -276,16 +284,28 @@ return {
 		ChainFalloff = 0.7,       -- damage multiplier per jump
 	},
 
-	-- Lanterns are support pieces (user question 2026-12-14 "what does it even do"): every turret within a
-	-- lantern's LightRadius gets +Boost range and +Boost fire rate. Rarer lanterns boost more; only the best
-	-- lantern on a turret counts (no stacking). In the Haunted Forest the light also lifts the Darkness.
-	Lantern = {
-		Boost = { Common = 0.08, Uncommon = 0.10, Rare = 0.12, Epic = 0.15, Legendary = 0.18,
-			Mythic = 0.22, Divine = 0.26, Celestial = 0.30, Cosmic = 0.35, Infinite = 0.40 },
-		RefreshSeconds = 0.5,  -- how often turrets look for the lanterns around them
-		-- the lamp's PointLight is only a soft pool (the build ring shows the real radius): LightRadius x LightRangeFrac,
-		-- clamped to LightMin..LightMax studs, so a few lanterns don't flood daylight grass
-		LightRangeFrac = 0.22, LightMin = 14, LightMax = 28, LightBrightness = 1.3,
+	-- Spiked rings (structure Kind "Spikes", user request 2026-12-16, "u can add some structures that might damage them
+	-- though, like a large spiked ring"; lanterns were removed the same day). A round ring of spikes with a gap at its
+	-- front for players; monsters can't walk into it (a round solid, EnemyService pushOut) and those within AttractRadius
+	-- go for it. Every TickSeconds each ring hurts up to MaxTargets (+ MaxTargetsPerTier per tier above Common) ground
+	-- monsters whose edge is within Reach studs of it and whose height overlaps its spikes (flyers fly over; bosses are
+	-- hurt). Damage per second to each = DpsFrac x the DPS a turret of the same Chance fires with (Data.TurretRoles
+	-- Balance: BaseDps x Chance^Exponent x TierDpsMult x FireRateMult x DamageMult, role x1); ItemCatalog stores it as
+	-- item.Stats.Damage, so mutations and traits apply and the bag / Index / tag show it. Turret buffs don't apply.
+	-- Kills pay like turret kills (EnemyService:Damage with the ring's owner as the source). StructureEffectService;
+	-- clients draw the stabs (StructureFxController, sound Audio.Sfx.SpikeHit).
+	Spikes = {
+		TickSeconds = 0.25,
+		DpsFrac = 0.35,
+		MaxTargets = 6, MaxTargetsPerTier = 1,
+		Reach = 1.5,          -- studs between a monster's edge and the ring's edge that still count as touching
+		-- by tier order (Common .. Infinite): ring diameter and spike height (studs), attract radius
+		Diameter = { 12, 14, 16, 18, 21, 24, 27, 30, 33, 36 },
+		Height = { 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 10 },
+		Attract = { 18, 20, 22, 25, 28, 30, 33, 35, 38, 40 },
+		DoorWidth = 4.5,      -- the gap at the ring's front (model -Z) players walk in through (studs; ItemModels)
+		FxPoints = 3,         -- clients get up to this many stab points per tick (sparks + a soft hit sound)
+		LogSeconds = 5,       -- Studio only: each ring prints its damage per second and kills this often (0 = off)
 	},
 
 	-- Player combat (Phase 5)
@@ -328,6 +348,6 @@ return {
 		ArrivalTimeout = 25,      -- run servers start once the whole party arrived, or after this many seconds
 	},
 	Coop = {
-		TerminalRange = 18,       -- studs from the base shop terminal to roll / buy run upgrades
+		TerminalRange = 18,       -- studs from the roll station (the co-op base terminal) to roll
 	},
 }

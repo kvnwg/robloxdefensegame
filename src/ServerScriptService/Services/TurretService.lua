@@ -24,7 +24,7 @@ local P = GameConfig.Placement
 local TICK = 1 / 30 -- turret checks; shots are scheduled on an exact clock (see tickTurrets)
 
 local TurretService = {}
-local turrets = {} -- [obj] = { NextFire, Pos, Lantern = boost from the best lantern lighting it }
+local turrets = {} -- [obj] = { NextFire, Pos }
 
 local function inRange(pos, range)
 	local list = {}
@@ -141,8 +141,19 @@ local function aimTurret(obj, aimAt)
 end
 
 -- Damages an enemy for a placed turret and counts the kill on it (obj.Kills + model attribute Kills).
+-- obj.RunStat is the turret's record for the Run Stats panel (RunStatsService): it gets the damage that landed (never
+-- more than the health the enemy had left, so no overkill) and the kill.
 local function hit(obj, s, amount, source)
-	if EnemyService:Damage(s, amount, source) then
+	local hp = s.Health
+	local killed = EnemyService:Damage(s, amount, source)
+	local rec = obj.RunStat
+	if rec then
+		local landed = hp - s.Health
+		if landed > hp then landed = hp end
+		if landed > 0 then rec.Damage += landed end
+		if killed then rec.Kills += 1 end
+	end
+	if killed then
 		obj.Kills = (obj.Kills or 0) + 1
 		if obj.Model and obj.Model.Parent then obj.Model:SetAttribute("Kills", obj.Kills) end
 	end
@@ -184,7 +195,7 @@ local function fire(obj, t, target, list, range)
 	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Turret", From = t.Pos }
 	local hits = { target.Position }
 	local mode, width = nil, nil
-	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage") * (1 + require(script.Parent.RunUpgradeService):Value("TurretDamage"))
+	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage")
 		* (1 + LuckService:UpgradeValue(obj.Owner, "TurretDamage"))
 		* (1 + (obj.Owner and require(script.Parent.LuckService):RebirthStat(obj.Owner, "Damage") or 0)) -- Rebirth Stats (solo)
 	local bossMult = AugmentService:Mult(obj.Owner, "BossDamage")
@@ -318,8 +329,6 @@ local function tickTurrets(now)
 	for obj, t in pairs(turrets) do
 		if now >= t.NextFire and now >= (t.NextScan or 0) then
 			local range = (obj.Stats.Range or 30) * require(script.Parent.WeatherService):TurretRangeMult(t.Pos) * AugmentService:Mult(obj.Owner, "TurretRange")
-				* (1 + require(script.Parent.RunUpgradeService):Value("TurretRange")) -- Run Shop Long Barrels
-			range *= 1 + (t.Lantern or 0) -- in a lantern's light (GameConfig.Lantern)
 			local syn = AugmentService:Has(obj.Owner, "TurretRangePerNeighbor")
 			if syn then
 				local n = 0
@@ -331,9 +340,7 @@ local function tickTurrets(now)
 			local list = inRange(t.Pos, range)
 			local target = #list > 0 and pick(list, obj.Item.Targeting, t.Pos, obj.Item)
 			if target then
-				local period = 1 / math.max(0.05, (obj.Stats.FireRate or 1) * AugmentService:Mult(obj.Owner, "TurretFireRate")
-					* (1 + require(script.Parent.RunUpgradeService):Value("TurretFireRate")) -- Run Shop Rapid Fire
-					* (1 + (t.Lantern or 0))) -- lantern light
+				local period = 1 / math.max(0.05, (obj.Stats.FireRate or 1) * AugmentService:Mult(obj.Owner, "TurretFireRate"))
 				-- exact rate: the next shot is one period after the last one was due, not after this tick, so
 				-- fast turrets aren't rounded down to the tick length; after an idle spell the clock restarts now
 				if now - t.NextFire > period then t.NextFire = now end
@@ -346,32 +353,8 @@ local function tickTurrets(now)
 	end
 end
 
--- Lanterns: each turret takes the boost of the best lantern whose LightRadius reaches it (flat distance, so
--- lanterns on roofs count). Model attribute LanternBoost (fraction) for the turret card.
-local function syncLanterns()
-	local lanterns = {}
-	for _, o in pairs(PlacementService:GetAll()) do
-		if o.Kind == "Lantern" and o.Item then table.insert(lanterns, o) end
-	end
-	for obj, t in pairs(turrets) do
-		local best = 0
-		for _, l in ipairs(lanterns) do
-			local d = l.CFrame.Position - t.Pos
-			if Vector3.new(d.X, 0, d.Z).Magnitude <= (l.Item.LightRadius or 35) then
-				best = math.max(best, l.Item.LanternBoost or 0)
-			end
-		end
-		t.Lantern = best
-		local model = obj.Model
-		if model and model.Parent then
-			local v = best > 0 and best or nil
-			if model:GetAttribute("LanternBoost") ~= v then model:SetAttribute("LanternBoost", v) end
-		end
-	end
-end
-
--- Visual only: model attributes Powered (bool) and PoweredBy (augment effect, or "Lantern" when only a
--- lantern lights it); clients draw a pulsing glow in that colour (TurretAimController).
+-- Visual only: model attributes Powered (bool) and PoweredBy (the augment effect); clients draw a pulsing glow in that
+-- colour (TurretAimController).
 local POWER_EFFECTS = { "TurretDamage", "TurretFireRate", "TurretRange", "TurretRangePerNeighbor", "BossDamage" }
 local function syncPowered()
 	for obj in pairs(turrets) do
@@ -386,7 +369,6 @@ local function syncPowered()
 					end
 				end
 			end
-			if not by and (turrets[obj].Lantern or 0) > 0 then by = "Lantern" end
 			if model:GetAttribute("Powered") ~= (by ~= nil) then
 				model:SetAttribute("Powered", by ~= nil)
 			end
@@ -408,9 +390,7 @@ function TurretService:Init()
 	end)
 	task.spawn(function()
 		while true do
-			task.wait((GameConfig.Lantern and GameConfig.Lantern.RefreshSeconds) or 0.5)
-			local okL, errL = pcall(syncLanterns)
-			if not okL then warn("[TurretService] syncLanterns: " .. tostring(errL)) end
+			task.wait(0.5)
 			local ok, err = pcall(syncPowered)
 			if not ok then warn("[TurretService] syncPowered: " .. tostring(err)) end
 		end

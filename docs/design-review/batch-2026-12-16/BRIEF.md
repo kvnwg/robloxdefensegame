@@ -36,7 +36,102 @@ screen".
   find out why (print `anchor.AbsolutePosition`, `content.AbsolutePosition`, `popScale.Scale`, `zoomed`, `groupN`
   when it happens) and fix it before closing the line.
 
+## Part D: hit flash and stop (merge of commit 8a09738)
+FIXES line: "enemies whjen hit should flash white and stop for 0.2 seconds".
+- Everything (new scripts, changed scripts, 3 new DEBUG buttons, checks 1-7 with the expected numbers) is in
+  `docs/design-review/hit-react/BRIEF.md`. Follow it; save the logs, screenshots and `STUDIO.md` in that folder.
+- Note: `EnemyService` is also changed by later parts of this batch. Put this part in first, then each later part's
+  `EnemyService` diff on top.
+
+## Part E: potion drops and the buff tray (merge of commit 3764bcd)
+FIXES lines: "allow for a 0.1% chance for mobs to drop like a quick 60 second luck potion, or a 60 second roll speed
+potion that auto applies" and "it should flash in the user's face that that's being applied".
+- Everything (4 new scripts, the changed scripts edit by edit, 3 new DEBUG buttons, the checks) is in
+  `docs/design-review/potion-drops/BRIEF.md`. Main's ORDER already has `"RunBuffService"` after `"CoinDropService"` in
+  `src/` (copy Main too). `HUDController`'s bottom-right tray changed: check the tray at desktop and phone size with
+  both drop buffs, a bought potion and the Luck chain badge showing at once.
+
+## Part F: rolling only during waves, First Round Buff, Nonstop Rolling (merge of commit 9711767)
+FIXES lines: "also it should only roll when a wave is ongoing. except for the first round", "for the first round you
+can roll up to 20 times without starting the round - called the first round buff", "and it ticks down on ur screen
+from 20 down to zero, put it somewhere not important, like to the left of the claim button", and "add a purchasable,
+this should be the most important purchasable that costs 1000 robux, and the upgrade is taht it continues rolling
+even between rounds".
+- Everything (new scripts, changed scripts, 3 new DEBUG buttons `Btn_Nonstop pass`, `Btn_Roll log`, `Btn_Buff 3`,
+  checks 3a-3g with the review rounds) is in `docs/design-review/roll-gating/BRIEF.md`.
+- `RunManager` and `DebugController` also carry Parts D and E: copy the merged `src/` files, or apply each part's
+  diff in order.
+- Tell the user the choices in that brief's section 7 (Double Roll ribbon now "VIP", the buff again on a checkpoint
+  continue, Jackpots wait in breaks, the pass works in co-op, the counter under the Claim row on phones).
+
+## Part G: Run Shop removed, Run Stats in its place (merge of commit 03182ec)
+FIXES lines: "the run shop is ridiculously broken. that needs to be removed asap" and "replace runshjop with current
+stats, like how much ur luck is currently at, how much uve made. ur strongest turret so far in terms of amage done, how
+many mobs u killed. stuff like that".
+- Everything (deleted and new scripts, changed scripts, the new DEBUG button `Btn_Run stats`, checks 1-13 with the
+  review rounds) is in `docs/design-review/run-stats/BRIEF.md`.
+- Delete in Studio: `ReplicatedStorage.Remotes.RunUpgradeRequest`, `Shared.Data.RunUpgrades`,
+  `Services.RunUpgradeService` and `Controllers.RunShopPanel`. `Main`'s ORDER in `src/` already lists
+  `RunStatsService` where `RunUpgradeService` was: copy it.
+- If the co-op hut models in `ServerStorage.CoopShops` carry a "BASE SHOP" sign, change its text to ROLL STATION.
+- `RunManager`, `DebugController`, `RollService`, `TurretService` and others also carry Parts D-F: copy the merged
+  `src/` files, or apply each part's diff in order.
+- **Warn the user:** the Run Shop was a big part of a player's power. Without it the balance model's player never
+  clears Desert, so Desert and later worlds need a re-tune (coming from the cloud session). Grasslands is unchanged.
+
+## Part H: fortress stacking (merge of commit 4e308bf)
+FIXES line: "i cant place large fortresses ontop of eacother. but i should be able to".
+- Everything (the new `Util.FortressDeck` module, 13 changed scripts, 2 new DEBUG buttons `Btn_Stack kit` and
+  `Btn_Stack report`, checks 1-8 with screenshot names) is in `docs/design-review/fortress-stacking/BRIEF.md`.
+- `RunManager`, `DebugController`, `AudioController`, `PlacementService` and `GameConfig` also carry earlier parts:
+  copy the merged `src/` files, or apply each part's diff in order.
+- Field Repair is gone (Part G), so that brief's worry about a repaired room under a fallen piece no longer applies.
+
+## Part I: upgrades screen and the Magnet branch (merge of commits 3520d9a, e9fe25a)
+FIXES lines: "add upgrade for magnet - which is the pick up area for coins", "i should be able to drag the upgrade
+screen to move it", "also the upgrade screen is wonky and doesnt always work when i double click" and "and also its
+not aligned".
+- Everything (changed scripts, 6 new DEBUG buttons `Btn_+1M coins`, `Btn_Reset upgrades`, `Btn_Magnet 0`,
+  `Btn_Magnet 3`, `Btn_Magnet 6`, `Btn_Gold ring`, checks 3a-3d with the screenshot list and two review rounds) is in
+  `docs/design-review/upgrades-screen/BRIEF.md`.
+- `UpgradesPanel` is rewritten: paste the whole file. `RunManager`, `DebugController` and `CoinDropService` also
+  carry earlier parts: copy the merged `src/` files, or apply each part's diff in order.
+- Tell the user which way the pointer check (3b) came out: it says whether `UIKit` tooltips or `CoinFlyController`
+  measure positions the wrong way (a small fix for later).
+
+## Part J: lanterns out, spiked rings in (merge of commit c82aa72)
+FIXES lines: "remove the fucking lanterns. genuinely wtf" and "u can add some structures that might damage them
+though, like a large spiked ring".
+- Everything (the 24 changed scripts, 2 new modules, the checks with the old-save template edit, the screenshot list
+  and two review rounds) is in `docs/design-review/spike-rings/BRIEF.md`.
+- New ModuleScripts: `ServerScriptService.Services.StructureEffectService` and
+  `StarterPlayer.StarterPlayerScripts.Controllers.StructureFxController`. The merged `src/.../Main.server.lua` already
+  has `"StructureEffectService"` right after `"TurretService"` in `ORDER`: copy that line too.
+- `ItemModels` and `TurretService` were changed by earlier parts as well (fortress stacking, Run Shop removal): copy
+  the merged `src/` files, don't apply this part's diff on its own.
+- Check the spike tips from the side and above (each is 4 CornerWedges); if one looks split or hollow, the `QUAD`
+  table in `ItemModels` (spiked rings section) is the thing to fix.
+- Tell the user: rings deal 0.35 x a same-odds turret's DPS to each monster touching them (about 6 at once for a
+  Common), a player inside a ring is safe until it breaks, and Snow and Volcano each got an extra ring as a world
+  exclusive. Each of these is one number or one line in `GameConfig.Spikes` / `Data.Structures` if they want it
+  different.
+
+## Part K: small follow-ups (after Part J)
+- `ProgressionService` and `UpgradesPanel`: an upgrade buy now carries the level it means to buy. The server refuses a
+  level already owned ("Already bought", nothing spent) or one ahead of the save ("Try again"). Copy both merged files.
+  Check: Part I's double-click test still gives 10 buys with `-> ok`, and the Coins drop exactly by the 10 prices.
+- `RollService`: one comment reworded (no behaviour change).
+
+## Last part: Creator Store structure kits (merge of commit 68f03cc)
+FIXES line: "also use roblox assets for really nice structures that we can use".
+- Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
+  insert RabiMaster9's free sampler into `ServerStorage.KitImport`, clean it, build the comparison row, shoot it at
+  desktop and phone size, and only if a kit wins, wire it in (2 new modules, a 3-line `ItemModels` hook).
+- Do this part last, after the parts that change `ItemModels` (fortress stacking, spiked rings, Barracks) are in
+  Studio, so the hook goes into the current `ItemModels`.
+- Never buy anything: show the user the screenshots and ask. The full pack ($2.99) only if the sampler wins.
+- If no kit beats the code-built look, say so with the screenshots and keep ours.
+
 ## Still coming in this batch
-Nine builders are still working (fortress stacking, hit flash, upgrades screen + Magnet, potion drops, turret
-manning, roll gating + pass, Run Shop removal + Run Stats, lanterns out + spiked rings, Creator Store structure
-scout). Their parts get added here when they are merged.
+Builders are still working on: turret manning and the Barracks; then the balance re-tune. Their parts get added here when
+they are merged.

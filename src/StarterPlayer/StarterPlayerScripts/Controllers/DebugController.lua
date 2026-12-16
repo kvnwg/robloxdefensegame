@@ -20,8 +20,14 @@ function DebugController:Start()
 		["Toggle night"] = { "ToggleNight" },
 		["Break structure"] = { "BreakStructure" },
 		["Hit structure 30%"] = { "HitStructure", 0.3 },
+		["Stack kit"] = { "StackKit" },
+		["Stack report"] = { "StackReport" },
 		["+1K coins"] = { "AddCoins", 1000 },
+		["Run stats"] = { "RunStats" }, -- prints every player's Run Stats to the Output
 		["Luck x1M"] = { "LuckBoost", 1e6 },
+		["Potion drops 100%"] = { "PotionChance" },
+		["Drop Luck potion"] = { "DropPotion", "Luck" },
+		["Drop Speed potion"] = { "DropPotion", "RollSpeed" },
 		["Pull 1K"] = { "ForcePull", 1e3 },
 		["Pull 10K"] = { "ForcePull", 1e4 },
 		["Pull 1M"] = { "ForcePull", 1e6 },
@@ -30,6 +36,20 @@ function DebugController:Start()
 		["Unlock worlds"] = { "UnlockWorlds" },
 		["+5 rebirth pts"] = { "GiveRebirthPoints", 5 },
 		["Daily day 7"] = { "DailyDay", 7 },
+		["Hit stop log"] = { "WatchHitReact", "3" }, -- logs the nearest monster's speed while your turrets hit it
+		["Hit stop poke"] = { "WatchHitReact", "3 poke" }, -- the same, poking it every 0.1 s (steady fire)
+		["Hit stop boss"] = { "WatchHitReact", "4 poke boss" }, -- the same for the nearest boss
+		-- rolling only during waves (2026-12-16): Nonstop Rolling on / off, one Output line per roll, buff at 3 rolls
+		["Nonstop pass"] = { "TogglePass", "NonstopRolling" },
+		["Roll log"] = { "RollLog" },
+		["Buff 3"] = { "FirstRoundBuff", 3 },
+		-- Upgrades screen and the Magnet branch (2026-12-16)
+		["+1M coins"] = { "AddCoins", 1e6 },
+		["Reset upgrades"] = { "SetUpgrade", "All 0" },
+		["Magnet 0"] = { "SetUpgrade", "Magnet 0" },
+		["Magnet 3"] = { "SetUpgrade", "Magnet 3" },
+		["Magnet 6"] = { "SetUpgrade", "Magnet 6" },
+		["Gold ring"] = { "GoldRing" },
 	}
 	for label, args in pairs(actions) do
 		task.spawn(function() -- one missing button must not hold up the others

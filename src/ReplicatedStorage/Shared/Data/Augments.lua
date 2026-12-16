@@ -4,7 +4,7 @@
 -- (Augments.Groups: the colour band and label of its card in the picker).
 local Augments = {}
 
--- Card colours per group, the same families as the Run Shop's groups (Data.RunUpgrades.Groups).
+-- Card colours per group.
 Augments.Groups = {
 	Turrets = { Name = "TURRETS", Color = Color3.fromRGB(255, 120, 60) },
 	Defense = { Name = "DEFENSE", Color = Color3.fromRGB(236, 64, 80) },

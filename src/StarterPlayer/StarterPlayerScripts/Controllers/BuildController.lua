@@ -6,7 +6,7 @@
 --  * Ground spots snap to GameConfig.Placement.GridSize (G / gamepad X / GRID button toggles it).
 --    Rooms snap edge to edge (glowing edges on placed rooms, the active one turns green). Turrets snap
 --    to free compatible room/platform slots within Placement.SlotSnap studs (glowing pads).
---  * Range ring under the ghost: turret Range, wall/barricade AttractRadius, lantern LightRadius,
+--  * Range ring under the ghost: turret Range, wall / barricade / spiked ring AttractRadius
 --    (ItemStats.Compute with the entry's mutation and trait).
 --  * Keys come from ReplicatedStorage.Inputs.BuildContext (R / gamepad Y rotate, Q / Backspace /
 --    gamepad B cancel, gamepad R2 place, G / gamepad X grid) and PlayContext.ToggleBuild (B / DPad up).
@@ -22,6 +22,9 @@
 --    release (places when valid, else cancels) or Stop() when dropped back on the bar. DragStatus() -> valid, text.
 --  * Swapping: pointing a turret at one of your own placed turrets swaps them (spec { SwapId }): the new one goes
 --    on the same spot and the old one returns to your bag (PlacementService:Swap).
+--  * Stacking on a fortress (user request 2026-12-16): the ghost sits on the fortress's deck (PlacementRules.Snap), and
+--    the fortress's rooms under it are shown cut down to the deck, as the server will build them once it is placed
+--    (deckPreview: local copies from ItemModels.FortressCell; the real rooms are hidden for this client meanwhile).
 -- The server decides: PlaceRequest:InvokeServer(uid, spec) -> ok, message.
 
 local Players = game:GetService("Players")
@@ -34,6 +37,7 @@ local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local ItemModels = require(RS.Shared.Util.ItemModels)
 local ItemStats = require(RS.Shared.Util.ItemStats)
 local PlacementRules = require(RS.Shared.Util.PlacementRules)
+local FortressDeck = require(RS.Shared.Util.FortressDeck)
 local GameConfig = require(RS.Shared.Data.GameConfig)
 local UIKit = require(script.Parent.UIKit)
 local BuildGhost = require(script.Parent.BuildGhost)
@@ -53,7 +57,6 @@ local ACTIVE_COLOR = Color3.fromRGB(90, 235, 110)
 local RING_COLOR = {
 	Range = Color3.fromRGB(90, 200, 255),
 	Attract = Color3.fromRGB(255, 170, 70),
-	Light = Color3.fromRGB(255, 230, 120),
 	Blast = Color3.fromRGB(255, 90, 70),
 }
 
@@ -227,10 +230,6 @@ local function ringFor(item, entry)
 	if (st.AttractRadius or 0) > 0 then
 		return { Radius = st.AttractRadius, Color = RING_COLOR.Attract }
 	end
-	local light = st.LightRadius or item.LightRadius
-	if (light or 0) > 0 then
-		return { Radius = light, Color = RING_COLOR.Light }
-	end
 	if (st.BlastRadius or 0) > 0 then
 		return { Radius = st.BlastRadius, Color = RING_COLOR.Blast }
 	end
@@ -391,6 +390,130 @@ local function animateMarkers(s)
 	end
 end
 
+---------------------------------------------------------------- deck preview
+
+local DECK_HANDOFF = 1.5 -- seconds a placed piece's preview rooms wait for the server's own cut-down rooms
+
+local function releaseDeck(d)
+	if d.Released then
+		return
+	end
+	d.Released = true
+	for part, v in pairs(d.Hidden) do
+		if part.Parent then part.LocalTransparencyModifier = v end
+	end
+	for e, v in pairs(d.Toggled) do
+		if e.Parent then e.Enabled = v end
+	end
+	for _, f in ipairs(d.Folders) do
+		f:Destroy()
+	end
+end
+
+local function clearDeckPreview(s)
+	local d = s.DeckPreview
+	if not d then
+		return
+	end
+	s.DeckPreview = nil
+	releaseDeck(d)
+end
+
+-- the piece was placed: the preview's cut-down rooms stay until the server's arrive (the fortress's Decked attribute
+-- changes), so the towers don't pop up in between. DeckSeen / DeckSeenAt (set here only, on this client) tell
+-- FortressFxController not to press those rooms down a second time for this player.
+local function handOffDeckPreview(s)
+	local d = s.DeckPreview
+	if not d then
+		return
+	end
+	s.DeckPreview = nil
+	local host, conn = d.Host, nil
+	local function release()
+		if conn then conn:Disconnect() end
+		releaseDeck(d)
+	end
+	if host and host.Parent then
+		host:SetAttribute("DeckSeen", d.Cells)
+		host:SetAttribute("DeckSeenAt", os.clock())
+		-- (the server's rooms may be here already)
+		local have = "," .. tostring(host:GetAttribute("Decked") or "") .. ","
+		local all = true
+		for v in string.gmatch(d.Cells, "%d+") do
+			if not string.find(have, "," .. v .. ",", 1, true) then
+				all = false
+			end
+		end
+		if all then
+			releaseDeck(d)
+			return
+		end
+		conn = host:GetAttributeChangedSignal("Decked"):Connect(release)
+	end
+	task.delay(DECK_HANDOFF, release)
+end
+
+-- host = the fortress model the ghost stacks on (nil: none), cf / size = the ghost's box
+local function deckPreview(s, host, cf, size)
+	local deck = host and cf and host.Parent and FortressDeck.Of(host)
+	local key, cells
+	if deck then
+		local done = {}
+		for v in string.gmatch(tostring(host:GetAttribute("Decked") or ""), "%d+") do
+			done[tonumber(v)] = true
+		end
+		cells = {}
+		local keys = {}
+		for _, c in ipairs(FortressDeck.Covered(deck, cf, size)) do
+			if not done[c.Index] then
+				table.insert(cells, c)
+				table.insert(keys, c.Index)
+			end
+		end
+		if #cells > 0 then
+			key = tostring(host:GetAttribute("PlacedId")) .. ":" .. table.concat(keys, ",")
+		end
+	end
+	if key == (s.DeckPreview and s.DeckPreview.Key) then
+		return
+	end
+	clearDeckPreview(s)
+	if not key then
+		return
+	end
+	local keys = {}
+	for _, c in ipairs(cells) do
+		table.insert(keys, c.Index)
+	end
+	local d = { Key = key, Host = host, Cells = table.concat(keys, ","), Hidden = {}, Toggled = {}, Folders = {} }
+	s.DeckPreview = d
+	local hb = host.PrimaryPart
+	for _, c in ipairs(cells) do
+		local real = host:FindFirstChild("Cell_" .. c.Index)
+		local f = ItemModels.FortressCell(deck.Item, host:GetAttribute("Mutation"), c.Index, true, hb.CFrame)
+		if real and f then
+			for _, p in ipairs(real:GetDescendants()) do
+				if p:IsA("BasePart") then
+					d.Hidden[p] = p.LocalTransparencyModifier
+					p.LocalTransparencyModifier = 1
+				elseif p:IsA("ParticleEmitter") or p:IsA("Light") then
+					d.Toggled[p] = p.Enabled
+					p.Enabled = false
+				end
+			end
+			for _, p in ipairs(f:GetDescendants()) do
+				if p:IsA("BasePart") then
+					p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+				end
+			end
+			f.Parent = BuildGhost.Folder()
+			table.insert(d.Folders, f)
+		elseif f then
+			f:Destroy()
+		end
+	end
+end
+
 ---------------------------------------------------------------- evaluation
 
 local function snapGrid(v: number): number
@@ -402,6 +525,7 @@ local function evaluate(s)
 	local item, target = s.Item, s.Target
 	local size = ItemModels.Size(item)
 	local result, reason, spec, cf
+	local deckHost -- a fortress the ghost stacks on
 	s.ActiveMarker = nil
 
 	-- pointing at one of your own placed turrets: swap them
@@ -425,6 +549,7 @@ local function evaluate(s)
 		end
 		s.SwapHL.Adornee = hm
 		s.SwapHL.Enabled = true
+		clearDeckPreview(s)
 		s.Ghost:Show(cf, nil, true)
 		ui.SetStatus(true, s.Reason)
 		return
@@ -458,6 +583,7 @@ local function evaluate(s)
 				s.ActiveMarker = tostring(info.HostId) .. info.Side[1] .. "," .. info.Side[2]
 				baseY = info.BaseY
 				stacked = info.Stack
+				deckHost = info.Stack and info.Host or nil
 			end
 			x, z, rot = sx, sz, srot
 		end
@@ -473,6 +599,7 @@ local function evaluate(s)
 	s.Valid = result ~= nil
 	s.Reason = reason
 	s.Spec = s.Valid and spec or nil
+	deckPreview(s, deckHost, result and result.CFrame or nil, size)
 	s.Ghost:Show(cf, result, s.Valid)
 	ui.SetStatus(s.Valid, s.Valid and "Good spot!" or tostring(reason or "Can't place here"))
 end
@@ -575,6 +702,7 @@ function BuildController.Stop()
 		end
 	end
 	clearMarkers(s)
+	clearDeckPreview(s)
 	s.Ghost:Destroy()
 	if s.SwapHL then
 		s.SwapHL:Destroy()
@@ -750,6 +878,9 @@ function BuildController.Confirm()
 	local okCall, ok, message = pcall(placeRequest.InvokeServer, placeRequest, uid, spec)
 	s.Busy = false
 	ui.SetBusy(false)
+	if okCall and ok then
+		handOffDeckPreview(s) -- (stacked on a fortress: its rooms stay cut down)
+	end
 	if current ~= s then
 		return -- cancelled while waiting
 	end
