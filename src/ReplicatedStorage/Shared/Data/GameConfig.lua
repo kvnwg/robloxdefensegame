@@ -341,6 +341,73 @@ return {
 		Rift = { Radius = 6, Shards = 11, Rocks = 7, MoteRate = 12, BurstCount = 14, LightRange = 18, LightBrightness = 2 },
 	},
 
+	-- Structures that hurt monsters by doing something you can see (user request 2026-12-16, "i just need u to come
+	-- up with more creative ideas thatn just blocks of buildings"): Pendulum Axe Arches, Lightning Fences and Flame
+	-- Braziers. Items in Data.Traps; Util.TrapRules turns these numbers into each item's shape and stats;
+	-- StructureEffectService does the damage, StructureFxController draws it. One hit = DpsFrac x the DPS a turret of
+	-- the same Chance fires with (Data.TurretRoles Balance, role x1) x the seconds before the same monster can be hit
+	-- again, so a monster that stays in reach takes DpsFrac x that DPS a second (item.Stats.Damage = one hit; mutations
+	-- and traits apply, turret buffs don't). Kills pay like turret kills. Lists are by tier order (Common .. Infinite).
+	-- Only the solid parts block monsters (the legs, the pylons, the stand); none of them pulls monsters in.
+	Traps = {
+		-- Kind "AxeArch": monsters walk under the arch; a heavy axe swings across the opening on a fixed clock (server
+		-- time, so every client sees the same swing) and chops each ground monster it passes, once a pass. Two blades a
+		-- quarter swing apart from Mythic. The opening is as wide as the swing needs (Util.TrapRules).
+		AxeArch = {
+			TickSeconds = 0.25,
+			DpsFrac = 0.8,
+			Arm = { 9, 9.5, 10, 10.8, 11.6, 12.6, 13.8, 15, 16.4, 18 },       -- pivot to the edge (studs)
+			Swing = { 35, 35, 34, 34, 33, 33, 32, 31, 30, 30 },               -- degrees either side of straight down
+			SwingSeconds = { 1.1, 1.05, 1, 0.95, 0.9, 0.9, 0.85, 0.85, 0.8, 0.8 }, -- one pass from side to side
+			Leg = { 2.4, 2.5, 2.6, 2.8, 3, 3.2, 3.4, 3.6, 3.8, 4 },          -- each leg's width (studs)
+			Depth = { 4, 4.2, 4.4, 4.8, 5.2, 5.6, 6, 6.4, 6.8, 7.2 },
+			Blades = { 1, 1, 1, 1, 1, 2, 2, 2, 2, 2 },
+			MaxTargets = 5, MaxTargetsPerTier = 1, -- monsters one blade hits in a pass
+			BladeGap = 1.1,    -- the edge's lowest point above the ground (studs)
+			EdgeMargin = 0.35, -- the head stays this far from the legs at the end of a swing
+			Reach = 1.4,       -- monsters whose edge is within this of the blade's plane are in its way (studs)
+			FxPoints = 4,      -- hit points sent to clients per tick (sparks + a chop sound)
+			LogSeconds = 5,    -- Studio only: each one prints its damage per second and kills this often (0 = off)
+		},
+		-- Kind "ShockFence": two pylons with arcs between them; a monster crossing the line between them (or standing
+		-- on it) is zapped, and the zap jumps on to Chains more monsters near it. The arcs run from knee height to
+		-- under the pylon caps, where fliers fly, so it zaps fliers too (the other traps only hurt monsters on foot).
+		ShockFence = {
+			TickSeconds = 0.25,
+			DpsFrac = 0.6,
+			Length = { 18, 20, 22, 24, 26, 28, 31, 34, 37, 40 },              -- pylon to pylon, outside to outside
+			Pylon = { 2.4, 2.5, 2.6, 2.8, 3, 3.2, 3.4, 3.6, 3.8, 4 },        -- square pylons (studs)
+			Height = { 12, 12.4, 12.8, 13.2, 13.6, 14.4, 15.2, 16, 16.8, 17.6 },
+			Wires = { 2, 2, 3, 3, 3, 4, 4, 4, 5, 5 },                       -- arcs, from WireLow to TopGap under the top
+			ZapSeconds = { 1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55 }, -- before the same monster is zapped again
+			Chains = { 0, 1, 1, 1, 2, 2, 2, 3, 3, 4 },                      -- each zap jumps on to this many more
+			ChainRange = 12, ChainFalloff = 0.7, -- studs per jump; each jump hits for this share of the one before
+			MaxZaps = 4, MaxZapsPerTier = 1,     -- zaps in one tick (not counting the jumps)
+			WireLow = 1.6, TopGap = 1.6,
+			Reach = 0.8,       -- monsters whose edge is within this of the line are touching it (studs)
+			FxPoints = 4,
+			LogSeconds = 5,
+		},
+		-- Kind "Brazier": when a monster on foot is within Radius, it bursts and a ring of fire runs out over the ground
+		-- to Radius, hurting each monster it passes once; then it cools down for BurstSeconds. A second ring follows
+		-- from Mythic. It doesn't pull monsters in: the spiked rings do that, a brazier its own fire reaches past
+		-- doesn't need to, and one the whole horde ran at would be torn down at once.
+		Brazier = {
+			TickSeconds = 0.25,
+			DpsFrac = 0.3,
+			Stand = { 4.6, 4.9, 5.2, 5.6, 6, 6.4, 6.8, 7.2, 7.6, 8 },           -- the stand's width (round to monsters)
+			Height = { 5.4, 5.7, 6, 6.4, 6.8, 7.2, 7.6, 8, 8.4, 8.8 },          -- the bowl's rim above the ground
+			Radius = { 12, 13, 14, 15, 17, 19, 21, 23, 25, 28 },              -- how far the fire runs (from the middle)
+			BurstSeconds = { 4, 3.8, 3.6, 3.4, 3.2, 3, 2.8, 2.6, 2.4, 2.2 },
+			Rings = { 1, 1, 1, 1, 1, 2, 2, 2, 2, 2 },
+			SecondDelay = 0.35, SecondFrac = 0.5, -- the second ring runs out this much later and hits for this share
+			RingSeconds = 0.55,   -- the ring takes this long to reach Radius
+			MaxTargets = 6, MaxTargetsPerTier = 1, -- monsters one ring hits
+			Below = 3, Above = 3, -- the fire reaches monsters whose feet are within this of the brazier's foot (studs)
+			LogSeconds = 5,
+		},
+	},
+
 	-- Lobby and parties (Phase 8)
 	Lobby = {
 		MaxPartySize = 4,

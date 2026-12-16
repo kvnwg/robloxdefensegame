@@ -100,18 +100,21 @@ function PlacementService:SyncLimits(player)
 	player:SetAttribute("StructuresPlaced", s)
 end
 
-local function addFoundation(model, result)
+-- item.Solids (axe arches, lightning fences): one footing under each solid part instead of a slab under it all
+local function addFoundation(model, result, item)
 	if result.FoundationHeight <= 0.2 then return end
 	local h = result.Top - result.MinGround + 1
-	local f = Instance.new("Part")
-	f.Name = "Foundation"
-	f.Anchored = true
-	f.Material = P.FoundationMaterial
-	f.Color = P.FoundationColor
-	f.Size = Vector3.new(result.Size.X, h, result.Size.Z)
-	f.CFrame = result.CFrame * CFrame.new(0, -result.Size.Y / 2 - h / 2, 0)
-	f.TopSurface = Enum.SurfaceType.Smooth
-	f.Parent = model
+	for _, b in ipairs((item and item.Solids) or { { X = 0, Z = 0, W = result.Size.X, D = result.Size.Z } }) do
+		local f = Instance.new("Part")
+		f.Name = "Foundation"
+		f.Anchored = true
+		f.Material = P.FoundationMaterial
+		f.Color = P.FoundationColor
+		f.Size = Vector3.new(b.W, h, b.D)
+		f.CFrame = result.CFrame * CFrame.new(b.X, -result.Size.Y / 2 - h / 2, b.Z)
+		f.TopSurface = Enum.SurfaceType.Smooth
+		f.Parent = model
+	end
 end
 
 -- Seamless connections: decoration parts of a ground structure that end up inside a connected
@@ -948,7 +951,7 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	local model = ItemModels.Build(item, entry.Mutation)
 	local startHp = (stats.Health or 1) * math.clamp(tonumber(entry.HealthFrac) or 1, 0.01, 1) -- picked-up items keep their damage
 	model:PivotTo(result.CFrame)
-	addFoundation(model, result)
+	addFoundation(model, result, item)
 	local id = HttpService:GenerateGUID(false)
 	model.Name = item.Id
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -1859,6 +1862,16 @@ local function closest(obj, pos: Vector3)
 			return Vector3.new(wp.X, pos.Y, wp.Z)
 		end
 	end
+	if obj.Item.Solids then -- an axe arch or a lightning fence: the nearest of its solid parts (legs, pylons)
+		local best, bestD
+		for _, b in ipairs(obj.Item.Solids) do
+			local c = Vector3.new(math.clamp(lp.X, b.X - b.W / 2, b.X + b.W / 2), 0, math.clamp(lp.Z, b.Z - b.D / 2, b.Z + b.D / 2))
+			local d = (c.X - lp.X) ^ 2 + (c.Z - lp.Z) ^ 2
+			if not bestD or d < bestD then best, bestD = c, d end
+		end
+		local wp = obj.CFrame:PointToWorldSpace(best)
+		return Vector3.new(wp.X, pos.Y, wp.Z)
+	end
 	local hx, hz = obj.Size.X / 2, obj.Size.Z / 2
 	local c = Vector3.new(math.clamp(lp.X, -hx, hx), 0, math.clamp(lp.Z, -hz, hz))
 	local wp = obj.CFrame:PointToWorldSpace(c)
@@ -1900,7 +1913,8 @@ local provider = {
 -- that thing (EnemyService pushOut). Everything on the ground blocks walking monsters; flyers are only stopped by
 -- rooms and fortresses (they fly over walls and turrets); "Phase" ghosts pass through everything. A fortress gives
 -- one box per standing room, so monsters still walk over the rubble of a fallen room to the next one. A spiked ring
--- (item.Round) is a disc of its footprint's width (Round = true, Reach = its radius).
+-- or a flame brazier (item.Round) is a disc of its footprint's width (Round = true, Reach = its radius); an axe arch or
+-- a lightning fence is only its legs / pylons (item.Solids), so monsters walk under the arch and between the pylons.
 -- Rebuilt at most every SOLID_EVERY seconds (structures rarely change).
 local SOLID_EVERY = 0.2
 local solidList, solidAt = {}, -math.huge
@@ -1925,6 +1939,8 @@ local solidProvider = {
 					for _, c in ipairs(obj.Cells) do
 						if not c.Dead then add(cf * CFrame.new(c.X, 0, c.Z), c.Half, c.Half) end
 					end
+				elseif obj.Item.Solids then -- axe arches, lightning fences: only their legs / pylons (monsters walk between)
+					for _, b in ipairs(obj.Item.Solids) do add(cf * CFrame.new(b.X, 0, b.Z), b.W / 2, b.D / 2) end
 				elseif obj.Item.Round then
 					local r = obj.Size.X / 2
 					table.insert(solidList, { CF = cf, X = cf.X, Z = cf.Z, HX = r, HZ = r, Reach = r, Round = true, Obj = obj, Room = false })

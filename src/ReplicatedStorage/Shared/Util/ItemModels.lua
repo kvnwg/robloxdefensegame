@@ -18,6 +18,8 @@
 --   * Spiked rings (Kind "Spikes", GameConfig.Spikes; lanterns were removed 2026-12-16): spikes leaning out all round a
 --     low base ring, a gap at the front (-Z) for players; the hitbox is the square round the ring (item.Round: the server
 --     treats it as a disc). Spike points are pyramids of four CornerWedgeParts (buildSpikes).
+--   * Axe arches, lightning fences and flame braziers (Data.Traps): Util.TrapModels (axe blades welded to an anchored
+--     "BladeRoot<n>" that clients swing; fence arc Attachments "ArcA_<i>" / "ArcB_<i>"; a brazier's "FlameAt").
 --   * Fortresses (item.Fortress, GameConfig.Placement.Fortress): rare walls, barricades and rooms are a grid of rooms,
 --     each built by buildRoom into a Folder "Cell_<n>" (attribute Cell); roof slots carry attribute Cell. Corner rooms of
 --     big grids are towers, a boxed-in room is the keep (taller). PlacementService knocks the rooms down one by one.
@@ -1359,6 +1361,15 @@ local function buildSpikes(item, model)
 	if t.Crystals > 0 then crystalRing(model, L, t.Crystals, rs * 0.45, y0 + H + 1.2, 0.6) end
 end
 
+-- Axe arches, lightning fences and flame braziers (Data.Traps) are built by Util.TrapModels with these helpers
+local TrapModels = require(script.Parent:WaitForChild("TrapModels"))
+local TRAP_KIT = {
+	part = part, cylX = cylX, cylY = cylY, cylZ = cylZ, ball = ball, crystal = crystal, point = point,
+	cornerWedge = cornerWedge, pyramid = pyramid, hitbox = hitbox, look = look, darker = darker, lighter = lighter,
+	lum = lum, sparkles = sparkles, glowLight = glowLight, crystalRing = crystalRing, rainbowSeq = rainbowSeq,
+	C = { WHITE = WHITE, GOLD = GOLD, SILVER = SILVER, IRON = IRON, BLACK = BLACK, WOOD = WOOD, RAINBOW = RAINBOW },
+}
+
 ---------------------------------------------------------------- mutation look
 
 -- the mutation's colour wash over the visible parts of container (Golden turns them to polished metal)
@@ -1410,6 +1421,7 @@ function ItemModels.Build(item, mutationId: string?)
 		elseif k == "Wall" then buildWall(item, model)
 		elseif k == "Barricade" then buildBarricade(item, model)
 		elseif k == "Spikes" then buildSpikes(item, model)
+		elseif TrapModels.Kinds[k] then TrapModels.Build(item, model, TRAP_KIT)
 		else
 			hitbox(model, item.Footprint)
 			part(model, "Block", item.Footprint, CFrame.new(), item.Color, SP, SOLID)

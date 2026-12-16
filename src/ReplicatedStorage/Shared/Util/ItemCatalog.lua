@@ -132,6 +132,10 @@ end
 ItemCatalog.ById = {}
 ItemCatalog.All = {}
 
+-- Axe arches, lightning fences and flame braziers (Data.Traps; their shapes and damage from Util.TrapRules)
+table.insert(CATEGORY_MODULES, "Traps")
+local TrapRules = require(script.Parent:WaitForChild("TrapRules"))
+
 for _, moduleName in ipairs(CATEGORY_MODULES) do
 	for _, item in ipairs(require(Data:WaitForChild(moduleName))) do
 		assert(not ItemCatalog.ById[item.Id], "Duplicate item Id: " .. tostring(item.Id))
@@ -142,6 +146,7 @@ for _, moduleName in ipairs(CATEGORY_MODULES) do
 		if item.Category == "Structure" then
 			applyFortress(item, rarity)
 			applySpikes(item, rarity)
+			TrapRules.Apply(item, rarity)
 		end
 		ItemCatalog.ById[item.Id] = item
 		table.insert(ItemCatalog.All, item)
