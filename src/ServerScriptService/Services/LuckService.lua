@@ -9,6 +9,7 @@ local UpgradeTree = require(Data:WaitForChild("UpgradeTree"))
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Worlds = require(Data:WaitForChild("Worlds"))
 local RebirthStats = require(Data:WaitForChild("RebirthStats"))
+local Monetization = require(Data:WaitForChild("Monetization"))
 
 local DataService = require(script.Parent.DataService)
 
@@ -104,6 +105,7 @@ function LuckService:GetLuck(player, runMult: number?): number
 	luck *= data.IndexLuckMult or 1                 -- Phase 6 Index rewards
 	luck *= 1 + self:RebirthStat(player, "Luck")      -- Rebirth Stats
 	luck *= self:BoostMult(player, "LuckMult") -- Luck / Super Luck potions
+	luck *= Monetization.PassMult(data.OwnedPasses, "LuckMult") -- 1.5x / 3x Luck passes, VIP (Double Roll) 1.5x
 	return luck * runMult
 end
 
@@ -112,7 +114,7 @@ function LuckService:RevealSeconds(player): number
 	local node = UpgradeTree.ById.RollSpeed
 	local mult = math.max(node.MinMultiplier or 0.3, 1 - upgradeValue(player, "RollSpeed"))
 	local data = DataService:GetData(player)
-	if data and data.OwnedPasses and data.OwnedPasses.QuickRoll then mult *= 0.5 end -- Quick Roll pass (stacks)
+	if data then mult *= Monetization.PassMult(data.OwnedPasses, "RevealMult") end -- 2x Roll Speed pass (stacks)
 	mult *= self:BoostMult(player, "RevealMult") -- Speed potion (solo)
 	return GameConfig.Reveal.BaseSeconds * mult
 end
@@ -131,7 +133,8 @@ function LuckService:WaveBonusMult(player): number
 end
 
 -- Coins earned multiplier (D17; was the Cash multiplier): Coins upgrade branch ("Money") x rebirths x Rebirth Stat
--- (id "Cash") x 2x Coins pass (id DoubleCash) x Coin potion (solo); co-op uses the preset Money level only.
+-- (id "Cash") x Coin passes (2x Coins, VIP; Monetization CoinMult) x Coin potion (solo); co-op uses the preset Money
+-- level only.
 function LuckService:CoinMultiplier(player): number
 	local mult = 1 + upgradeValue(player, "Money")
 	if isCoop() then return mult end
@@ -139,7 +142,7 @@ function LuckService:CoinMultiplier(player): number
 	if not data then return mult end
 	mult *= 1 + GameConfig.Rebirth.CoinsPerRebirth * (data.Rebirths or 0)
 	mult *= 1 + self:RebirthStat(player, "Cash") -- Rebirth Stats "Coins"
-	if data.OwnedPasses and data.OwnedPasses.DoubleCash then mult *= 2 end -- 2x Coins pass
+	mult *= Monetization.PassMult(data.OwnedPasses, "CoinMult") -- 2x Coins pass, VIP (Double Roll) 1.5x
 	mult *= self:BoostMult(player, "CoinMult") -- Coin potion
 	return mult
 end

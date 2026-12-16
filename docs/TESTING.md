@@ -622,3 +622,11 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 5. ODDS > "Skip animations below:" tap until it reads "1 in 10K": **Pull 1K** shows no cutscene; **Pull 10K** still plays. Set it back to Off.
 6. Test > Device > iPhone: both cutscenes fill the whole screen (no gaps at the sides), and the thumbstick and jump button disappear for the CATACLYSM and come back after.
 7. To freeze a beat for a screenshot: in the client command bar `game.Players.LocalPlayer:SetAttribute("CutsceneHoldAt", 2.8)` (seconds from the Jam; clear it with nil). `CutsceneTimeScale` 0.25 slows it down.
+
+### Shop, Jackpot spins, Double Roll and passes (2026-12-15)
+1. Press Play and open the Shop tile. An orange "Shop" banner; sections Featured, Jackpot Spins, Mega Jackpot, Passes, Extras, each with a pill title. Every price button is green with the Robux sign. The rays behind Double Roll turn, the pictures bob, one price button at a time gets a light sweep. Tap the tabs right of the window: it scrolls there and the tab lights up; scroll by hand and the lit tab follows.
+2. In the Device emulator (a phone), open it again: all five tabs fit beside the window as icons, the active one on a gold pill.
+3. In Studio, TEST-buy Double Roll: it turns OWNED, your name in chat gets a gold [VIP], a gold trail follows you, and the HUD Luck reads x1.5.
+4. PLAY SOLO. Each item roll now shows a second, smaller item right of the slot with a gold DOUBLE ROLL tag; both go in the bag.
+5. TEST-buy 1 Jackpot spin and 1 Mega spin (in the shop). The roll bar shows a gold x1K and a violet x10K button with a "1". Tap x1K: a X1K Luck badge lands in the slot with "Jackpot! x1,000 Luck on your next roll", the button hides. The next roll is made at x1,000 (times your Luck): a rare item. Same for x10K. In the lobby, USE says "Use it during a run".
+6. TEST-buy 3x Luck, 1.5x Luck, 2x Coins and 2x Roll Speed: in a solo run Luck reads x3 and x1.5 more each, the rolls come twice as fast, and kills pay twice the Coins.

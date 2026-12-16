@@ -4,6 +4,10 @@
 -- Settings.AutoRollOn, default GameConfig.AutoRoll.DefaultOn), once per RevealSeconds + GapSeconds.
 -- Big pulls are announced to the server (>= 1 in 1M for that player) and to every server
 -- through MessagingService (>= 1 in 1B).
+-- Shop (user requests 2026-12-15): a Jackpot spin queued with QueueJackpot replaces the next roll's multiplier step
+-- with a x1000 (Mega x10,000) Luck badge, so the item after it is rolled with that Luck (chain rules, D2). With the
+-- Double Roll pass every item roll gives two items: the rarer one is the main result, the other rides along as
+-- RollResult.Twin (RevealController shows it beside the slot).
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -14,6 +18,7 @@ local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Mutations = require(Data:WaitForChild("Mutations"))
 local Traits = require(Data:WaitForChild("Traits"))
 local RollMultipliers = require(Data:WaitForChild("RollMultipliers"))
+local Monetization = require(Data:WaitForChild("Monetization"))
 local Util = RS.Shared:WaitForChild("Util")
 local RollMath = require(Util:WaitForChild("RollMath"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
@@ -121,6 +126,25 @@ function RollService:Roll(player, auto: boolean)
 	local Stats = require(script.Parent.Stats)
 	Stats.Add(player, "Rolls", 1)
 
+	-- a queued Jackpot spin lands as this roll's Luck badge (the charge is used only when it lands)
+	local jackpot = s.PendingJackpot
+	if jackpot then
+		s.PendingJackpot = nil
+		local J = Monetization.Jackpots[jackpot]
+		local d = DataService:GetData(player)
+		if J and d and d.Jackpots and (d.Jackpots[jackpot] or 0) > 0 then
+			d.Jackpots[jackpot] -= 1
+			player:SetAttribute(J.Attr, d.Jackpots[jackpot])
+			s.Chain = math.min(s.Chain * J.Mult, RollMultipliers.MaxChainMultiplier)
+			player:SetAttribute("LuckChain", s.Chain)
+			Remotes.RollResult:FireClient(player, {
+				Kind = "Multiplier", Auto = auto, Multiplier = J.Mult, ChainAfter = s.Chain, Jackpot = jackpot,
+			})
+			notify(player, ("%s! x%s Luck on your next roll"):format(J.Name, J.Mult >= 10000 and "10,000" or "1,000"), "success")
+			return true
+		end
+	end
+
 	-- D2 multiplier chain
 	local mult = RollMath.RollMultiplier(rng)
 	if mult then
@@ -138,7 +162,44 @@ function RollService:Roll(player, auto: boolean)
 	player:SetAttribute("LuckChain", 1)
 	local pool = ItemCatalog.PoolForWorld(RunState:GetAttribute("WorldOrder") or 1)
 	local item = RollMath.RollItem(pool, luck, rng)
-	return RollService:GiveItem(player, s, item, luck, auto, nil)
+	-- Double Roll pass: a second item at the same Luck; the rarer of the two leads
+	local twin = nil
+	local d = DataService:GetData(player)
+	if d and Monetization.PassMult(d.OwnedPasses, "Rolls") >= 2 then
+		twin = RollMath.RollItem(pool, luck, rng)
+		if twin.Chance > item.Chance then item, twin = twin, item end
+	end
+	return RollService:GiveItem(player, s, item, luck, auto, nil, twin)
+end
+
+-- Queue a Jackpot spin (Monetization.Jackpots tier) for the player's next roll. Rolls at once when the pacing allows,
+-- else the next roll (Auto Roll or a retry here for up to 6 s) picks it up. Returns ok, message.
+function RollService:QueueJackpot(player, tier)
+	local J = Monetization.Jackpots[tier]
+	local s = RunPlayerService:Get(player)
+	local d = DataService:GetData(player)
+	if not J or not d then return false, "Bad request" end
+	if not s or not runActive() then return false, "Use it during a run" end
+	if ((d.Jackpots or {})[tier] or 0) <= 0 then return false, "No " .. J.Name .. " spins left" end
+	if s.PendingJackpot then return false, "A Jackpot is already on its way" end
+	if not require(script.Parent.CoopService):CanUseTerminal(player) then return false, "Co-op: use it at the BASE SHOP" end
+	s.PendingJackpot = tier
+	task.spawn(function()
+		-- wait for the roll pacing (a rare-pull cutscene can hold it for ~10 s), then roll once
+		local t0 = os.clock()
+		while s.PendingJackpot == tier and player.Parent and os.clock() - t0 < 20 do
+			if os.clock() - s.LastRoll >= LuckService:RevealSeconds(player) * 0.95 then
+				if not self:Roll(player, false) then break end
+			else
+				task.wait(0.05)
+			end
+		end
+		if s.PendingJackpot == tier then
+			s.PendingJackpot = nil -- not landed (run over, co-op range): the spin is kept
+			notify(player, J.Name .. " kept for later", "info")
+		end
+	end)
+	return true, J.Name .. " ready!"
 end
 
 -- A SURGE / CATACLYSM is starting for this player (Shared.Util.PullMoment, D18): they can't be hurt until it ends;
@@ -177,7 +238,8 @@ end
 
 -- The item part of a roll (D1): mutation, trait, bag, Index, the RollResult, a rare-pull moment and announcements.
 -- forcedOdds (Studio DEBUG "Pull 1K" ...) replaces the odds for the player.
-function RollService:GiveItem(player, s, item, luck, auto, forcedOdds)
+-- Bag, Index and stats for one rolled item (shared by the main result and a Double Roll twin).
+local function stash(player, item)
 	local mutation = RollMath.RollMutation(rng, AugmentService:Mult(player, "MutationChanceMult")
 		* (1 + LuckService:RebirthStat(player, "MutationLuck")) -- Rebirth Stats (solo)
 		* (1 + LuckService:UpgradeValue(player, "Fortune")) -- upgrade tree Fortune branch (solo)
@@ -192,7 +254,22 @@ function RollService:GiveItem(player, s, item, luck, auto, forcedOdds)
 	require(script.Parent.ProgressionService):CheckIndex(player)
 	local tierInfo = require(RS.Shared.Data.Rarities).ById[item.Rarity]
 	require(script.Parent.Stats).Add(player, "RolledTier", tierInfo and tierInfo.Order or 1)
+	return entry, mutation, discarded, newItem, newMut, newTrait
+end
+
+function RollService:GiveItem(player, s, item, luck, auto, forcedOdds, twinItem)
+	local entry, mutation, discarded, newItem, newMut, newTrait = stash(player, item)
 	local effective = forcedOdds or RollMath.EffectiveOdds(item.Chance, luck)
+	local twin = nil
+	if twinItem then
+		local e2, m2, disc2, n2, nm2, nt2 = stash(player, twinItem)
+		twin = {
+			Uid = e2.Uid, ItemId = twinItem.Id, Name = twinItem.Name, Category = twinItem.Category, Rarity = twinItem.Rarity,
+			Chance = twinItem.Chance, EffectiveOdds = RollMath.EffectiveOdds(twinItem.Chance, luck),
+			Mutation = e2.Mutation, Trait = e2.Trait, New = n2, NewMutation = nm2, NewTrait = nt2, Discarded = disc2,
+		}
+		announce(player, twinItem, m2, twin.EffectiveOdds)
+	end
 	-- rare pulls: give the reveal room even while auto rolling. A SURGE / CATACLYSM holds the auto roller for its
 	-- whole length (fixed, Roll Speed doesn't shorten it), so the next roll never lands mid-cutscene.
 	local plan = PullMoment.PlanFor(effective, player:GetAttribute("SkipRevealBelow"))
@@ -213,6 +290,7 @@ function RollService:GiveItem(player, s, item, luck, auto, forcedOdds)
 		New = newItem, NewMutation = newMut, NewTrait = newTrait,
 		Discarded = discarded, -- { Name, Rarity, IsNew } when the bag was full (the weakest item was deleted)
 		MomentAt = plan and at or nil, -- server time the rare-pull cutscene was planned from
+		Twin = twin, -- the Double Roll pass's second item (same fields, no cutscene of its own)
 	})
 	if plan then
 		local ok, err = pcall(pullMoment, player, plan, item, at)
