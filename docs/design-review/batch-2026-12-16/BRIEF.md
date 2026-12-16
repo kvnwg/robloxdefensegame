@@ -1,14 +1,25 @@
 # Batch 2026-12-16: brief for the PC session
 
-Built in the cloud session; nothing here has been seen in Studio yet. Work through the parts in order. For each:
-put it into Studio, playtest, fix any Output errors, take the screenshots, then update `docs/FIXES.md` (move a line to
+Built in the cloud session; nothing here has been seen in Studio yet. After the sync below, work through the parts
+in order. For each: playtest, fix any Output errors, take the screenshots, then update `docs/FIXES.md` (move a line to
 Done only with the proof), `docs/TESTING.md` is already updated, back up Studio to `src/`, run
 `python tools/verify_export.py`, commit and push.
 
-**How to put a changed script into Studio:** Studio is the source of truth. For every file listed, compare the
-Studio script with `src/` at the commit before the change (`git show <commit>~1:<path>`). If they match, paste the
-new `src/` file. If they don't (Studio has edits that never reached `src/`), apply only the diff
-(`git show <commit> -- <path>`) by hand.
+**Order (updated 2026-12-16 evening):** sync everything first, then check part by part.
+1. Do sections 1 and 2 of `docs/design-review/balance/BRIEF.md`: back up Studio to `src/` and commit, pull, then put
+   every script `python tools/verify_export.py` lists into Studio at once, with the new modules and the `Main` ORDER
+   line (`"StructureEffectService"` after `"TurretService"`, `"ManningService"` after `"CombatService"`). The parts
+   below build on each other (`RunManager`, `TurretService`, `PlacementService`, `ItemModels` and `WaveMath` carry
+   several of them), so a part copied on its own can leave Studio half-way, with errors from functions another part
+   adds.
+2. Then go through the parts in order for their non-script steps (DEBUG buttons, attributes), checks and screenshots.
+   Part L is the balance brief's checks.
+3. The Creator Store kits come last.
+
+**Studio edits that never reached `src/`:** the backup in step 1 commits them before the pull, so git merges them
+with these changes (resolve any conflict keeping both). If you skipped the backup, compare each Studio script with
+`src/` at the commit before a part's change (`git show <commit>~1:<path>`): if they match, paste the new `src/` file;
+if not, apply only that part's diff (`git show <commit> -- <path>`) by hand.
 
 ## Part A: items land silently (commit d27638e)
 FIXES line: "the sound needs to be removed when u roll a regular item. the ticking should still be there, but the
