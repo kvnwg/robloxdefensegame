@@ -1154,6 +1154,10 @@ function AudioController:Start()
 			if m:GetAttribute("Owner") ~= player.UserId or runState:GetAttribute("State") == "Idle" then
 				return
 			end
+			-- rebuilt somewhere else by the server (a stack that fell, a turret carried by a fortress room): no pickup sound
+			if m:GetAttribute("Replaced") then
+				return
+			end
 			-- far away = streamed out, not picked up or destroyed
 			local cam = workspace.CurrentCamera
 			local pivot = m:IsA("Model") and m.PrimaryPart and m.PrimaryPart.Position

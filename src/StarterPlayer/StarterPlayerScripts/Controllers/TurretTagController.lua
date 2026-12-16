@@ -12,6 +12,8 @@
 -- until they separate again (declutter, every frame; tuning UI.TurretTag.Declutter). A platform or room with
 -- turrets mounted on it hides its own tag while it is undamaged: its turrets' tags sit right there. When it is hit,
 -- its tag (with the health bar) rises to its turrets' tag height, so their models don't cover it, and wins there.
+-- A structure with another structure stacked on it (a fortress carrying pieces on its deck, 2026-12-16) does the same:
+-- the tag of the piece on top shows, and the lower one's tag rises above it while the lower one is damaged.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
@@ -186,6 +188,14 @@ local function refreshHealth(model, t)
 	end
 end
 
+-- is the structure with hitbox ohb stacked on the one with hitbox hb (over its footprint, its floor above hb's middle)?
+local function stackedOn(hb, ohb)
+	local rel = hb.CFrame:PointToObjectSpace(ohb.Position)
+	local half, oh = hb.Size * 0.5, ohb.Size * 0.5
+	local m = math.min(oh.X, oh.Z) - 0.3
+	return math.abs(rel.X) < half.X + m and math.abs(rel.Z) < half.Z + m and ohb.Position.Y - oh.Y >= hb.Position.Y
+end
+
 local function update()
 	local placed = workspace:FindFirstChild("Placed")
 	local cam = workspace.CurrentCamera
@@ -215,11 +225,21 @@ local function update()
 				if t.Gui.Adornee ~= hb then t.Gui.Adornee = hb end
 				refreshHealth(model, t)
 				local carries = false
+				local half = hb.Size * 0.5
 				if cat == "Structure" then
 					for name, v in pairs(model:GetAttributes()) do
 						if v and string.sub(name, 1, 5) == "Used_" then
 							carries = true
 							break
+						end
+					end
+					if not carries then
+						for other, o in pairs(tags) do
+							local ohb = o.Gui.Adornee
+							if o ~= t and ohb and other:GetAttribute("Category") == "Structure" and stackedOn(hb, ohb) then
+								carries = true
+								break
+							end
 						end
 					end
 				end
@@ -228,14 +248,16 @@ local function update()
 				t.Mounted = carries and not t.Hp.Visible
 				local lift = t.BaseLift
 				if carries and t.Hp.Visible then
-					local half = hb.Size * 0.5
 					for other, o in pairs(tags) do
 						local ohb = o.Gui.Adornee
-						if o ~= t and ohb and other:GetAttribute("Category") == "Turret" then
+						local ocat = o ~= t and ohb and other:GetAttribute("Category")
+						if ocat == "Turret" then
 							local rel = hb.CFrame:PointToObjectSpace(ohb.Position)
 							if math.abs(rel.X) <= half.X and math.abs(rel.Z) <= half.Z and rel.Y > 0 then
 								lift = math.max(lift, (ohb.Position.Y + o.BaseLift) - hb.Position.Y)
 							end
+						elseif ocat == "Structure" and stackedOn(hb, ohb) then
+							lift = math.max(lift, (ohb.Position.Y + o.BaseLift) - hb.Position.Y)
 						end
 					end
 				end

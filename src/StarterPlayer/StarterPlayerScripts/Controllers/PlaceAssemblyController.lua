@@ -16,6 +16,9 @@
 -- (studs) and FallAt (server time). Instead of assembling, a copy drops from where it was under gravity
 -- (GameConfig.Placement.Fall), lands with a thud, a dip and (yours) a haptic thump and a small shake; LockDelay is
 -- the landing, so the dust and the tier flash happen on impact.
+-- Fortress stacking (2026-12-16): a turret on a fortress room that was cut down to the deck or grew back is mounted
+-- again at the new height: it slides down (FallDrop > 0, the same drop) or up (FallDrop < 0: eases up, no thud).
+-- Parts added to a model while its copy animates (a fortress room built again) stay hidden until it shows again.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -112,6 +115,18 @@ local function setHidden(model, hidden, saved)
 	end
 end
 
+-- parts added to the real model while its copy animates stay hidden too (finish shows everything again)
+local function hideAdded(a)
+	a.Added = a.Model.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			d.LocalTransparencyModifier = 1
+		elseif isAny(d, TOGGLE) then
+			a.Saved[d] = d.Enabled
+			d.Enabled = false
+		end
+	end)
+end
+
 local function makeClone(model)
 	local ok, c = pcall(model.Clone, model)
 	if not ok or not c then return nil end
@@ -143,6 +158,7 @@ end
 
 local function finish(a)
 	a.Finished = true
+	if a.Added then a.Added:Disconnect() end
 	if a.Clone then a.Clone:Destroy() end
 	if a.Model.Parent then setHidden(a.Model, false, a.Saved) end
 	lockAt[a.Model] = nil
@@ -258,6 +274,7 @@ local function start(model, own)
 	a.HeadPivot = headPivot
 
 	setHidden(model, true, a.Saved)
+	hideAdded(a)
 	clone.Parent = root()
 	lockAt[model] = a.Start + TL.Lock
 	doneAt[model] = a.Start + TL.Done
@@ -349,19 +366,22 @@ local function fallback(model, own)
 end
 
 ---------------------------------------------------------------- falling stacks
+local RISE_SECONDS = 0.32 -- a turret carried up by a fortress room growing back
+
 local function startFall(model, own, drop, at)
 	if not model.PrimaryPart then return false end
 	local clone = makeClone(model)
 	if not clone then return false end
 	local g = FALL.Gravity or 110
-	local tFall = math.sqrt(2 * drop / g)
+	local rise = drop < 0
+	local tFall = rise and RISE_SECONDS or math.sqrt(2 * drop / g)
 	-- catch up a little with the server (the copy appears a moment after the server moved it)
 	local late = math.clamp(workspace:GetServerTimeNow() - (at or 0), 0, tFall * 0.5)
 	local a = {
 		Kind = "Fall", Model = model, Clone = clone, Own = own, Center = model.PrimaryPart.Position, Saved = {},
-		Start = os.clock() - late, Drop = drop, G = g, TFall = tFall, Settle = FALL.SettleSeconds or 0.3,
+		Start = os.clock() - late, Drop = drop, G = g, TFall = tFall, Settle = rise and 0 or (FALL.SettleSeconds or 0.3),
 		Pivot = clone:GetPivot(), Order = tierOrder(model), IsTurret = model:GetAttribute("Category") == "Turret",
-		Foundation = {},
+		Foundation = {}, Rise = rise,
 	}
 	for _, p in ipairs(clone:GetDescendants()) do
 		if p:IsA("BasePart") and p.Name == "Foundation" then -- the foundation is poured where it lands
@@ -371,6 +391,7 @@ local function startFall(model, own, drop, at)
 	end
 	clone:PivotTo(a.Pivot + V3(0, drop, 0))
 	setHidden(model, true, a.Saved)
+	hideAdded(a)
 	clone.Parent = root()
 	lockAt[model] = a.Start + tFall
 	doneAt[model] = a.Start + tFall + a.Settle
@@ -402,7 +423,15 @@ local function stepFall(a, now)
 	end
 	local t = now - a.Start
 	local y
-	if t < a.TFall then
+	if a.Rise then
+		-- carried up: eases from below to its spot, a soft clunk at the top
+		local u = math.clamp(t / a.TFall, 0, 1)
+		y = a.Drop * (1 - easeOutBack(u, 1.2))
+		if u >= 1 and not a.Locked then
+			a.Locked = true
+			soundAt(a, "AssembleLock", { Speed = 1.25, Volume = 0.6 })
+		end
+	elseif t < a.TFall then
 		y = a.Drop - 0.5 * a.G * t * t
 	else
 		if not a.Locked then onFallLand(a) end

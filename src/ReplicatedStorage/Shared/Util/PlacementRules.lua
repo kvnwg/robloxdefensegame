@@ -10,11 +10,15 @@
 --     connectable structure (straight or a quarter turn, whichever is closer to the player's
 --     rotation), magnet to the corners and the centre of that side, else slides along it in grid
 --     steps. info = { HostId, Host, Side = {sx, sz}, BaseY } (BaseY: the host's floor height).
+--     Pointing inside a placed structure's footprint stacks the piece on it (info.Stack, BaseY = its top). On a fortress
+--     it goes on the deck, the roof height of its plain rooms (Util.FortressDeck), over at least one standing room;
+--     fortresses stack too (user request 2026-12-16).
 
 local RS = game:GetService("ReplicatedStorage")
 local Data = script.Parent.Parent:WaitForChild("Data")
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 local ItemModels = require(script.Parent:WaitForChild("ItemModels"))
+local FortressDeck = require(script.Parent:WaitForChild("FortressDeck"))
 
 local P = GameConfig.Placement
 local PlacementRules = {}
@@ -71,14 +75,23 @@ local function ignored(p, ignore)
 end
 PlacementRules.Ignored = ignored
 
-function PlacementRules.Overlaps(cf: CFrame, size: Vector3, ignore): (boolean, BasePart?)
+-- deckY (optional): the box stands at this height on top of things. A fortress whose deck is at or under it doesn't
+-- block with its whole hitbox: its towers and keep under the box are cut down to the deck (PlacementService decks).
+local DECK_TOL = (P.Fall and P.Fall.Tolerance) or 0.35
+local function belowDeck(m, deckY)
+	if not deckY or not m:GetAttribute("Fortress") then return false end
+	local hb, deck = m.PrimaryPart, m:GetAttribute("Deck")
+	return hb ~= nil and type(deck) == "number" and hb.Position.Y - hb.Size.Y / 2 + deck <= deckY + DECK_TOL
+end
+
+function PlacementRules.Overlaps(cf: CFrame, size: Vector3, ignore, deckY: number?): (boolean, BasePart?)
 	local parts = workspace:GetPartBoundsInBox(cf, size - Vector3.new(0.3, 0.3, 0.3), overlapParams())
 	local placedFolder = workspace:FindFirstChild("Placed")
 	for _, p in ipairs(parts) do
 		if not ignored(p, ignore) then
 			if not (placedFolder and p:IsDescendantOf(placedFolder)) then return true, p end
 			local m = p.Parent
-			if m and m:IsA("Model") and m.PrimaryPart == p then return true, p end
+			if m and m:IsA("Model") and m.PrimaryPart == p and not belowDeck(m, deckY) then return true, p end
 		end
 	end
 	return false
@@ -103,7 +116,7 @@ function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number,
 		local gy = PlacementRules.GroundHeight(x, z) or 0
 		if baseY + size.Y - gy > (C.MaxStackHeight or 40) then return nil, "Too high to stack" end
 		local cf = CFrame.new(x, baseY + size.Y / 2, z) * rotCF
-		if PlacementRules.Overlaps(cf, size, ignore) then return nil, "Something is in the way" end
+		if PlacementRules.Overlaps(cf, size, ignore, baseY) then return nil, "Something is in the way" end
 		return { CFrame = cf, Size = size, Top = baseY, MinGround = baseY, FoundationHeight = 0, Stacked = true }
 	end
 	local hx, hz = size.X / 2, size.Z / 2
@@ -157,15 +170,32 @@ function PlacementRules.Connects(item): boolean
 end
 
 -- Position along a host side of length L for a piece of length n: magnets at both flush ends
--- and the centre, otherwise grid steps; c is the wanted position (host space).
-local function slide(c: number, L: number, n: number): number
+-- and the centre (and the extra ones, e.g. a fortress's rooms), otherwise grid steps; c is the wanted position (host space).
+local function slide(c: number, L: number, n: number, extra): number
 	local half = math.abs(L - n) / 2
 	local v = math.clamp(c, -half, half)
 	for _, m in ipairs({ -half, 0, half }) do
 		if math.abs(v - m) <= C.Magnet then return m end
 	end
+	for _, m in ipairs(extra or {}) do
+		if math.abs(m) <= half and math.abs(v - m) <= C.Magnet then return m end
+	end
 	local g = P.GridSize or 2
 	return math.clamp(math.round(v / g) * g, -half, half)
+end
+
+-- magnets for a piece of length n on a fortress's rooms along one axis (centres at cs, room width cell): centred on a
+-- room, or flush with its sides
+local function roomMagnets(cs, cell: number, n: number)
+	local list = {}
+	for _, x in ipairs(cs) do
+		table.insert(list, x)
+		if n < cell then
+			table.insert(list, x - (cell - n) / 2)
+			table.insert(list, x + (cell - n) / 2)
+		end
+	end
+	return list
 end
 
 -- Number of connectable placed structures whose footprint touches the box (contacts).
@@ -204,17 +234,28 @@ function PlacementRules.Snap(item, x: number, z: number, rot: number, ignore)
 				local w = quarter == 90 and size.Z or size.X -- extent along host X
 				local d = quarter == 90 and size.X or size.Z -- extent along host Z
 				local lp = hcf:PointToObjectSpace(Vector3.new(x, hcf.Y, z))
-				-- stacking: pointing inside the host's footprint puts the piece on top of it (not on or as a fortress:
-				-- its rooms have different heights and fall one by one)
-				if math.abs(lp.X) <= hs.X / 2 and math.abs(lp.Z) <= hs.Z / 2 and not m:GetAttribute("Fortress") and not item.Fortress then
-					local ox, oz = slide(lp.X, hs.X, w), slide(lp.Z, hs.Z, d)
+				-- stacking: pointing inside the host's footprint puts the piece on top of it. A fortress carries it on
+				-- its deck (the plain rooms' roof), over at least one standing room (user request 2026-12-16)
+				if math.abs(lp.X) <= hs.X / 2 and math.abs(lp.Z) <= hs.Z / 2 then
+					local deck = FortressDeck.Of(m)
+					local mx, mz
+					if deck then
+						local F = deck.Item.Fortress
+						local xs, zs = {}, {}
+						for i = 1, F.Nx do xs[i] = (i - (F.Nx + 1) / 2) * F.Cell end
+						for j = 1, F.Nz do zs[j] = (j - (F.Nz + 1) / 2) * F.Cell end
+						mx, mz = roomMagnets(xs, F.Cell, w), roomMagnets(zs, F.Cell, d)
+					end
+					local ox, oz = slide(lp.X, hs.X, w, mx), slide(lp.Z, hs.Z, d, mz)
 					local wp = hcf:PointToWorldSpace(Vector3.new(ox, 0, oz))
-					local topY = hcf.Y + hs.Y / 2
-					table.insert(cands, {
-						Score = -10, X = wp.X, Z = wp.Z, Rot = (hostRot + quarter) % 360,
-						CF = CFrame.new(wp.X, topY + size.Y / 2, wp.Z) * CFrame.Angles(0, math.rad(hostRot + quarter), 0),
-						Info = { HostId = m:GetAttribute("PlacedId"), Host = m, Side = { 0, 1 }, BaseY = topY, Stack = true },
-					})
+					local topY = deck and deck.Top or hcf.Y + hs.Y / 2
+					local ccf = CFrame.new(wp.X, topY + size.Y / 2, wp.Z) * CFrame.Angles(0, math.rad(hostRot + quarter), 0)
+					if not deck or #FortressDeck.Under(deck, ccf, size, P.Fall and P.Fall.MinOverlapArea or 1) > 0 then
+						table.insert(cands, {
+							Score = -10, X = wp.X, Z = wp.Z, Rot = (hostRot + quarter) % 360, CF = ccf,
+							Info = { HostId = m:GetAttribute("PlacedId"), Host = m, Side = { 0, 1 }, BaseY = topY, Stack = true },
+						})
+					end
 				end
 				for _, side in ipairs(SIDES) do
 					local sx, sz = side[1], side[2]
@@ -249,7 +290,7 @@ function PlacementRules.Snap(item, x: number, z: number, rot: number, ignore)
 		if c.Score > cands[1].Score + C.Distance then break end
 		-- spots blocked by something else are skipped (unless every spot is blocked)
 		local value = c.Score - C.ContactBonus * contacts(c.CF, size, ignore)
-		if PlacementRules.Overlaps(c.CF, size, ignore) then value += 1000 end
+		if PlacementRules.Overlaps(c.CF, size, ignore, c.Info.Stack and c.Info.BaseY or nil) then value += 1000 end
 		if value < bestValue then
 			best, bestValue = c, value
 		end

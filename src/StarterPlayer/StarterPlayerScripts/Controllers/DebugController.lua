@@ -20,6 +20,8 @@ function DebugController:Start()
 		["Toggle night"] = { "ToggleNight" },
 		["Break structure"] = { "BreakStructure" },
 		["Hit structure 30%"] = { "HitStructure", 0.3 },
+		["Stack kit"] = { "StackKit" },
+		["Stack report"] = { "StackReport" },
 		["+1K coins"] = { "AddCoins", 1000 },
 		["Luck x1M"] = { "LuckBoost", 1e6 },
 		["Pull 1K"] = { "ForcePull", 1e3 },

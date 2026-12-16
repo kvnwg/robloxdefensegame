@@ -225,6 +225,9 @@ return {
 			Rubble = { Pieces = 7, Height = 0.18 }, -- server: a low mound of rubble where a room fell (height x room width)
 			HideDelay = 0.3,        -- clients copy a falling room for the crumble, then the server puts its parts away
 			Collapse = { Time = 1.1, Drop = 0.55, MaxParts = 45, Spin = 50, Shake = 0.35 }, -- client crumble (FortressFxController)
+			-- stacking (2026-12-16): a room cut down to the deck under a stacked piece (or grown back) is pressed down / springs
+			-- up on clients for Time seconds, past its height by Overshoot, with dust (x room width) and a clunk
+			DeckFx = { Time = 0.3, Overshoot = 1.4, Dust = 0.55, Volume = 0.7, MaxAge = 1.5 },
 		},
 		-- Lanterns grow with rarity too (model and footprint scaled; by tier order)
 		LanternScale = { [1] = 1, [2] = 1, [3] = 1.1, [4] = 1.2, [5] = 1.3, [6] = 1.4, [7] = 1.5, [8] = 1.6, [9] = 1.7, [10] = 1.85 },
@@ -250,7 +253,8 @@ return {
 			Distance = 4,         -- snaps when the piece is within this gap of a side (studs)
 			ContactBonus = 2,     -- a spot touching more structures wins by this much per contact (studs)
 			Magnet = 1.5,         -- pulls to a flush corner or the centre of the side within this (studs)
-			MaxStackHeight = 40,  -- stacking: a stack's top may be at most this many studs above the ground
+			MaxStackHeight = 40,  -- stacking: a stack's top may be at most this many studs above the ground (a fortress on a
+			                      -- fortress fits: Infinite on Infinite tops out at 31, its deck is at 24, so a third storey up to 16 tall fits)
 			MarkerRadius = 90,    -- build mode shows connectable sides within this distance
 		},
 		-- ways between rooms that touch (user request 2026-12-14): doorways through shared walls, a hatch and ladder

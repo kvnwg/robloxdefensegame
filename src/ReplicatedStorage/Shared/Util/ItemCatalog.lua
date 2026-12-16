@@ -62,8 +62,9 @@ local function applyRole(item, rarity)
 	end
 end
 -- Fortresses (GameConfig.Placement.Fortress): rare walls, barricades and rooms are a grid of rooms. Sets item.Fortress
--- { Nx, Nz, Cell, Cells = { { X, Z, H, Tower, Keep, Weight, Face } } } (X/Z: local centre, Face: door yaw in degrees) and
--- the footprint that grid fills.
+-- { Nx, Nz, Cell, Deck, Cells = { { X, Z, H, Tower, Keep, Weight, Face } } } (X/Z: local centre, Face: door yaw in
+-- degrees) and the footprint that grid fills. Deck: the height of the plain rooms' roof, where other pieces stack
+-- (Util.FortressDeck; the towers and the keep under a stacked piece are cut down to it).
 local function applyFortress(item, rarity)
 	local F = GameConfig.Placement and GameConfig.Placement.Fortress
 	local order = rarity.Order or 1
@@ -104,7 +105,7 @@ local function applyFortress(item, rarity)
 		end
 	end
 	if not lit then cells[#cells].Lead, cells[#cells].Light = true, true end
-	item.Fortress = { Nx = nx, Nz = nz, Cell = c, Height = hmax, Cells = cells }
+	item.Fortress = { Nx = nx, Nz = nz, Cell = c, Height = hmax, Deck = h, Cells = cells }
 	item.Footprint = Vector3.new(nx * c, hmax, nz * c)
 	item.TurretSlots = { Roof = #cells, Wall = 0 }
 end
