@@ -84,8 +84,8 @@ FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
   insert RabiMaster9's free sampler into `ServerStorage.KitImport`, clean it, build the comparison row, shoot it at
   desktop and phone size, and only if a kit wins, wire it in (2 new modules, a 3-line `ItemModels` hook).
-- Do it after Parts I onwards that change `ItemModels` (fortress stacking, spiked rings, Barracks) are in Studio, so
-  the hook goes into the current `ItemModels`.
+- Do this part last, after the later parts that change `ItemModels` (fortress stacking, spiked rings, Barracks) are
+  in Studio, so the hook goes into the current `ItemModels`.
 - Never buy anything: show the user the screenshots and ask. The full pack ($2.99) only if the sampler wins.
 - If no kit beats the code-built look, say so with the screenshots and keep ours.
 
