@@ -44,7 +44,7 @@ lune run tools/balance/dump_data.luau > tools/balance/out/data.json
 lune run tools/balance/spot_check.luau
 ```
 
-The tuner takes about 7 minutes, the report about 2. The second dump makes `out/data.json` the applied game, so the next report compares against it. Check it: a simulated player on the applied data with no tuning on top reaches the same rebirth hours as the tuned one (it did on 2026-12-16: 0.25, 0.67, 7.28, 14.38, 28.41 h on the applied data, 0.25, 0.67, 7.29, 14.38, 28.42 h tuned).
+The tuner takes about 7 minutes, the report about 2. The second dump makes `out/data.json` the applied game, so the next report compares against it. Check it: a simulated player on the applied data with no tuning on top reaches the same rebirth hours as the report (it did on 2026-12-16, after the re-tune for the half-size hordes and the gold on the ground: 0.25, 0.67, 6.48, 13.32, 27.83 h on both). The tuner saves its numbers rounded as `apply.py` writes them, so the report runs exactly the game's numbers: rounding alone (Desert monsters 0.4% weaker) once moved the 3rd rebirth from 7.2 to 6.5 h.
 
 ## 1. Rolls
 
@@ -86,7 +86,7 @@ For every world and wave, the model works out, as `WaveMath` and `RunManager` do
 The simulated player is a steady, average player:
 - **Plays:** solo, with Auto Roll and AUTO WAVE on.
 - **Between runs:** buys the best value die or upgrade hex.
-- **In a run:** spends 30% of the run's Coins in the Run Shop and sells half of what they roll.
+- **In a run:** spends 30% of the run's Coins in the Run Shop, sells half of what they roll, and picks up 85% of the gold that kills drop (D21; calibration `PickupShare`).
 - **After a loss:** continues from the checkpoint.
 - **Rebirths:** as soon as they can.
 - **Where they play:**
@@ -153,10 +153,11 @@ A few constants can't be read from the data, so they are first guesses:
 - how crowded the kill zone is (how many monsters a blast or a laser hits);
 - the 20 seconds of slack;
 - the 25 seconds a boss is under fire;
-- how much each world's weather or darkness cuts your defence.
+- how much each world's weather or darkness cuts your defence;
+- how much of the gold on the ground a player picks up (85%).
 
 The PC session can measure them in Studio with a probe script (see `BRIEF.md`) and write `tools/balance/calibration.json`. Then the tuner runs again with real numbers.
 
-The model is exact, not random. Where a cycle ends at a boss, a player who arrives a few % weaker than the reference (fewer Luck upgrades, say) can sit at that boss until their next Luck source. In real play the randomness of rolls smooths this out; in the report it can show as a pass or a free rebirth that seems to cost time. Before trusting such a number, trace that player's runs (`sim.py` events and samples).
+The model is exact, not random. Where a cycle ends at a boss, a player who arrives a few % weaker than the reference (fewer Luck upgrades, say) can sit at that boss until their next Luck source. In real play the randomness of rolls smooths this out; in the report it can show as a pass or a free rebirth that seems to cost time. Before trusting such a number, trace that player's runs (`sim.py` events and samples). The hours move in steps for the same reason, so read them as about ±10%.
 
 The reference player is also only one kind of player. Someone who plays better, or buys passes, goes faster (the report shows how much). Someone who never opens the upgrade tree goes slower.

@@ -39,6 +39,14 @@ def price(x: float) -> str:
     return f"{m}e+{int(e):02d}"
 
 
+def written(w):
+    """A world's knobs as worlds() writes them into Worlds.lua. tune.py saves the knobs this way, so the report (and
+    any check) runs the numbers the game gets: the journey is a staircase (a run clears its last boss or it doesn't),
+    and Desert monsters 0.4% weaker moved the 3rd rebirth by 45 minutes."""
+    return {"HealthMult": float(num(w["HealthMult"])), "HealthGrowth": float(f"{w['HealthGrowth']:.4f}"),
+            "BossHealthMult": float(num(w["BossHealthMult"])), "FinalBossMult": float(num(w["FinalBossMult"]))}
+
+
 def edit(path, fn):
     with open(path, encoding="utf-8") as f:
         s = f.read()

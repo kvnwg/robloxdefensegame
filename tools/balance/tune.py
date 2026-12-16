@@ -30,6 +30,7 @@ import time
 from model import HERE, GameData, load_calibration, load_json
 from sim import Policy, Profile, Sim, hours
 import tune_lib
+from apply import written
 
 TARGETS_JSON = os.path.join(HERE, "targets.json")
 TUNED_JSON = os.path.join(HERE, "out", "tuned.json")
@@ -541,9 +542,12 @@ class Tuner:
         return out
 
     def save(self, history, t0):
-        """Writes the knobs of the last round (and every round's results) to out/tuned.json."""
+        """Writes the knobs of the best round, rounded as apply.py writes them into the game, (and every round's
+        results) to out/tuned.json."""
         best = min(history, key=lambda h: self.miss(h)) if history else None
-        out = {"targets": self.t, "knobs": best["knobs"] if best else self.k.dump(), "best_round": best and best["round"],
+        knobs = copy.deepcopy(best["knobs"] if best else self.k.dump())
+        knobs["Worlds"] = {wid: written(w) for wid, w in knobs["Worlds"].items()}  # as apply.py writes them
+        out = {"targets": self.t, "knobs": knobs, "best_round": best and best["round"],
                "history": history, "seconds": time.time() - t0}
         os.makedirs(os.path.dirname(TUNED_JSON), exist_ok=True)
         with open(TUNED_JSON, "w", encoding="utf-8") as f:

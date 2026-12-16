@@ -158,6 +158,31 @@ class Report:
                                  "P": b.p.frontier, "die": self.gd.dice[b.p.die]["Id"], "luck": b.luck(b.p), "sim": b})
         return s, line, times, branches
 
+    def coming_soon(self):
+        """World numbers the game shows as COMING SOON (Data.Lobby.ComingSoon): they can't be played yet."""
+        path = os.path.join(HERE, "..", "..", "src", "ReplicatedStorage", "Shared", "Data", "Lobby.lua")
+        try:
+            m = re.search(r"ComingSoon\s*=\s*\{([^}]*)\}", open(path).read())
+        except OSError:
+            return []
+        ids = set(re.findall(r"(\w+)\s*=\s*true", m.group(1))) if m else set()
+        return [k for k in range(1, 9) if self.gd.world(k)["Id"] in ids]
+
+    def open_end(self):
+        """With COMING SOON worlds: (last open world, its name, hours of the reference player's rebirths that open
+        worlds can give, hours of their first clear of the last open world after those rebirths)."""
+        soon = self.coming_soon()
+        if not soon:
+            return None
+        last = min(soon) - 1
+        steps = self.gd.gc["Rebirth"]["Steps"]
+        reachable = [i for i, st in enumerate(steps) if st.get("World", 0) <= last]
+        n = len(reachable)
+        t_last = self.t_new[n - 1] if n and n - 1 < len(self.t_new) else 0.0
+        clear = next((hours(e["t"]) for e in self.s_new.events
+                      if e["event"] == f"clear W{last}" and hours(e["t"]) >= t_last - 1e-9), None)
+        return last, self.gd.world(last)["Name"], n, t_last, clear, [self.gd.world(k)["Name"] for k in soon]
+
     # --- writing --------------------------------------------------------------------------------------------------
     def h(self, level, s):
         self.md.append("#" * level + " " + s + "\n")
@@ -198,6 +223,14 @@ class Report:
         if 1 in self.pinned and None in T["RebirthHours"]:
             self.p("The first two rebirths have no target (-): Grasslands keeps its numbers (section 2), so they "
                    "come within the first hour. The climb that makes rebirths necessary starts in Desert.")
+        end = self.open_end()
+        if end:
+            last, name, n, t_last, clear, soon = end
+            self.p(f"**{', '.join(soon[:-1])} and {soon[-1]} are COMING SOON in the game today** "
+                   f"(`Data.Lobby.ComingSoon`). Until they open, {name} is the end: the reference player has "
+                   f"{n} rebirths at {t_last:.1f} h" + (f" and clears {name} at {clear:.1f} h" if clear else "")
+                   + ", and the next rebirth waits for the closed worlds. The numbers here are for all 8 worlds, "
+                   "ready for when they open.")
 
         self.p("**Walls.** From each rebirth point, the same player keeps playing without rebirthing, for up to "
                "twice as long as the next rebirth takes, or until 60 runs in a row bring nothing new. Where they end "
@@ -773,6 +806,12 @@ class Report:
             out.append("- **Grasslands stays as it is**, so every Legendary or rarer turret still clears any Grasslands "
                        "round fast (your ask of 2026-12-15; section 2). The first two rebirths (wave 50, a Grasslands "
                        "clear) come within the first hour, and the climb that makes rebirths necessary starts in Desert.\n")
+        end = self.open_end()
+        if end:
+            last, name, n, t_last, clear, soon = end
+            out.append(f"- **Worlds {min(self.coming_soon())}–8 are COMING SOON** in the game today, so until they "
+                       f"open you get {n} rebirths (at {t_last:.1f} h) and {name} is the end"
+                       + (f" (cleared at {clear:.1f} h)" if clear else "") + " (section 1).\n")
         out.append("- **What changes:** dice need rebirths (each rebirth unlocks the next group) and get new "
                    "prices; every world " + ("after Grasslands " if 1 in self.pinned else "") + "gets a monster "
                    "strength (HealthMult, growth a wave, boss health); monsters "

@@ -50,6 +50,8 @@ DEFAULT_CALIBRATION = {
     "RunOverhead": 45,
     # world mechanics (sandstorms, darkness, ...) as a cut to defence, per world order
     "MechanicCut": {"1": 1.0, "2": 0.9, "3": 0.9, "4": 0.9, "5": 0.85, "6": 0.85, "7": 0.8, "8": 0.8},
+    # share of the kill gold on the ground a player picks up (D21: kill Coins drop as gold to collect)
+    "PickupShare": 0.85,
 }
 
 

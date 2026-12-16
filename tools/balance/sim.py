@@ -20,6 +20,7 @@ from model import Defence, GameData, Loadout, Threat, load_calibration
 class Policy:
     sell_share: float = 0.5      # share of rolled items the player sells (the rest are deleted when the bag is full)
     run_shop_share: float = 0.3  # share of a run's Coins spent in the Run Shop
+    pickup_share: float | None = None  # share of the kill gold on the ground they pick up (None: calibration PickupShare)
     rebirth: bool = True         # rebirth as soon as a step is met
     passes: dict = field(default_factory=dict)  # owned passes: {"LuckMult": x, "CoinMult": y, "RevealMult": z}
     max_hours: float = 80.0
@@ -69,6 +70,7 @@ class Sim:
                     hx["Cost"] = cost
         self.cal = cal or load_calibration()
         self.pol = policy or Policy()
+        self.pickup = self.pol.pickup_share if self.pol.pickup_share is not None else self.cal["PickupShare"]
         self.scales = scales or {}
         self.defence = defence or {k: Defence(self.gd, k, self.cal) for k in range(1, 9)}
         self.threat = {k: Threat(self.gd, k, self.scales.get(k)) for k in range(1, 9)}
@@ -278,6 +280,7 @@ class Sim:
             spawned = min(spawned, th["total"])
             dur = min(spawn_s, th["max_seconds"]) + self.cal["WaveTail"] * min(1, max(0.3, load)) + self.cal["Break"]
             coins = (spawned * th["coin_per_kill"] * (1 + 0.10 * shop.get("CoinGain", 0)) + th["boss_coins"]) * cm
+            coins *= self.pickup  # kill Coins drop as gold on the ground (D21)
             kill_coins += coins
             coins += th["clear_coins"] * cm * wb
             new_rolls = dur / roll_s / rm.rolls_per_item * self.pol.passes.get("Rolls", 1)
@@ -355,7 +358,8 @@ class Sim:
                 break
             dur = min(th["seconds"], th["max_seconds"]) + self.cal["WaveTail"] + self.cal["Break"]
             step = min(4, 101 - w)
-            got = step * (th["spawned"] * th["coin_per_kill"] + th["boss_coins"] / 4 + th["clear_coins"]) * cm
+            got = step * ((th["spawned"] * th["coin_per_kill"] + th["boss_coins"] / 4) * self.pickup
+                          + th["clear_coins"]) * cm
             coins += got
             secs += step * dur
             rolls += step * dur / roll_s / rpi * self.pol.passes.get("Rolls", 1)

@@ -503,7 +503,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Grasslands keeps its numbers** (`Pinned` in `targets.json`), so every Legendary or rarer turret still clears any Grasslands round fast (the 2026-12-15 ask). The first two rebirths (wave 50, a Grasslands clear) come within the first hour; the climb that needs rebirths starts in Desert.
 - **Dice need rebirths** (`Data.Dice` `Rebirths`, checked by `ProgressionService` BuyDie; DicePanel and LobbyDiceShop show a grey REBIRTH N): none up to Ruby, 1 Amethyst–Platinum, 2 Diamond–Sunfire, 3 Aurora–Quasar, 4 Pulsar–Astral, 5 Omniverse and Infinity. Without a rebirth your Luck stops growing while monsters keep growing.
 - **Monster strength per world** (`WaveMath.Health`): `Waves.HealthMult` and `FinalBossMult` (new), `HealthGrowthPerWave` (Desert 12% a wave, Snow and later 5%), `BossHealthMult`.
-- **Hits on structures grow with the monsters** (`WaveMath.StructureDamage`): Damage x the world's monster strength x `Combat.StructureDamageMult` (0.0079), never less than the old hit (so Grasslands hits are as before).
+- **Hits on structures grow with the monsters** (`WaveMath.StructureDamage`): Damage x the world's monster strength x `Combat.StructureDamageMult` (0.005), never less than the old hit (so Grasslands hits are as before).
 - Roll Speed hexes cost 80 to 800K; each world's `CoopPreset.Luck` is what a pair needs to clear it, never lower than before; 7 turrets and 5 structures ("Expansion 4") fill the gaps of the item ladder.
 
 ### D21. Gold on the ground (user request 2026-12-16, review `docs/design-review/gold-drops/`)
