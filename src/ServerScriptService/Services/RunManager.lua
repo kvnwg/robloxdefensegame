@@ -157,7 +157,8 @@ local function intermission(id, seconds)
 	for _, p in ipairs(Players:GetPlayers()) do p:SetAttribute("WaveReady", nil) end
 end
 
--- Co-op base shop (D5): only in runs with 2+ players. Model: ServerStorage.CoopShops.<style>.
+-- Co-op roll station (D5, was the base shop; co-op players roll there): only in runs with 2+ players.
+-- Model: ServerStorage.CoopShops.<style>.
 local function placeCoopShop()
 	local map = workspace:WaitForChild("Map")
 	local old = map:FindFirstChild("CoopShop")
@@ -278,7 +279,7 @@ function RunManager:StartRun(opts)
 	set("IsCoop", playerCount >= 2)
 	PlacementService:ClearAll()
 	AugmentService:Reset()
-	require(script.Parent.RunUpgradeService):Reset()
+	require(script.Parent.RunStatsService):Reset() -- this run's numbers start from zero (Run Stats panel)
 	secondWindsUsed = 0
 	reviveUsed = false
 	defeatPending = false
@@ -310,7 +311,6 @@ function RunManager:StopToIdle()
 	EnemyService:ClearAll()
 	PlacementService:ClearAll()
 	AugmentService:Reset()
-	require(script.Parent.RunUpgradeService):Reset()
 	RunPlayerService:ResetAll()
 	require(script.Parent.RollService):CloseFirstRoundBuff()
 	local map = workspace:FindFirstChild("Map")
@@ -342,6 +342,8 @@ local DEBUG = {
 		CombatService:HurtAll(math.clamp(tonumber(fraction) or 0.25, 0, 1))
 	end,
 	ToggleNight = function() DayNightService:Toggle() end,
+	-- prints every player's numbers for this run (the Run Stats panel's numbers) to the Output
+	RunStats = function() require(script.Parent.RunStatsService):Print() end,
 	-- starts wave n at once (forward or back; for testing a wave again and again)
 	SetWave = function(n)
 		local st = RunState:GetAttribute("State")

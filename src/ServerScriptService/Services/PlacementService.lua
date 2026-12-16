@@ -532,7 +532,7 @@ local isSurface, restsOn, supportsOf
 -- centre, half width, height); o.Health is the sum of the standing rooms. An enemy damages the standing room nearest to
 -- it; hazards without a position spread their damage over every standing room. A room at 0 collapses: the model's
 -- "CellFell" attribute ("index|server time") tells clients to crumble it (FortressFxController), a moment later its parts
--- are put away (kept on the cell, so Field Repair can bring them back) and a mound of rubble takes its place. Turrets on
+-- are put away (kept on the cell; the room stays down for the rest of the run) and rubble takes its place. Turrets on
 -- that room drop onto the nearest standing room (DropTurret). The structure is destroyed when its last room falls.
 -- Roof slots carry attribute Cell (their room); a fallen room's slots get Down = true and refuse turrets.
 local FORT = P.Fortress or {}
@@ -864,9 +864,9 @@ function PlacementService:Place(player, uid, spec)
 		local maxT, maxS = require(script.Parent.LuckService):PlaceLimits(player)
 		local t, s = self:CountKinds(player)
 		if item.Category == "Turret" and t >= maxT then
-			return false, ("Turret limit reached (%d/%d). Buy Extra Turret in the Run Shop, rebirth, or pick one up."):format(t, maxT)
+			return false, ("Turret limit reached (%d/%d). Rebirth for more, or pick one up."):format(t, maxT)
 		elseif item.Category == "Structure" and s >= maxS then
-			return false, ("Wall limit reached (%d/%d). Buy Extra Wall in the Run Shop, rebirth, or pick one up."):format(s, maxS)
+			return false, ("Wall limit reached (%d/%d). Rebirth for more, or pick one up."):format(s, maxS)
 		end
 	end
 
@@ -924,7 +924,8 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 	if returnToOwner and obj.Owner and RunPlayerService:Get(obj.Owner) then
 		local e = obj.Entry
 		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
-			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(obj) })
+			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(obj),
+			RunStatId = e.RunStatId }) -- placed again later, it keeps its Run Stats damage (RunStatsService)
 	end
 	emit(removedListeners, obj)
 	if obj.Owner then task.defer(function() self:SyncLimits(obj.Owner) end) end
@@ -1266,7 +1267,8 @@ function PlacementService:Swap(player, uid, placedId)
 	end
 	local e = o.Entry
 	local back = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
-		HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(o) }
+		HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(o),
+		RunStatId = e.RunStatId } -- keeps its Run Stats damage (RunStatsService)
 	self:Remove(o, false)
 	local ok, msg = self:Place(player, uid, spec)
 	local returned = RunPlayerService:AddItem(player, back)
@@ -1412,35 +1414,6 @@ function PlacementService:Sell(player, id)
 	if returned > 0 then msg ..= (" (%d mounted item%s back in your bag)"):format(returned, returned == 1 and "" or "s") end
 	if soldExtra > 0 then msg ..= (" (bag full: %d mounted item%s sold too)"):format(soldExtra, soldExtra == 1 and "" or "s") end
 	notify(player, msg, "success")
-end
-
--- Run Shop "Field Repair" (Data.RunUpgrades): damaged things of `owner` (nil = everyone's), and fixing them.
-function PlacementService:DamagedCount(owner)
-	local n = 0
-	for _, obj in pairs(placed) do
-		if not obj.Dead and (owner == nil or obj.Owner == owner) and obj.Health < obj.MaxHealth then n += 1 end
-	end
-	return n
-end
-
-function PlacementService:RepairAll(owner)
-	local n = 0
-	for _, obj in pairs(placed) do
-		if not obj.Dead and (owner == nil or obj.Owner == owner) and obj.Health < obj.MaxHealth then
-			obj.Health = obj.MaxHealth
-			if obj.Cells then -- fallen rooms rise again
-				for _, c in ipairs(obj.Cells) do
-					c.Health = c.Max
-					if c.Dead then c.Dead = false setCellShown(obj, c, true) end
-				end
-				markCells(obj)
-				obj.Model:SetAttribute("CellFell", nil)
-			end
-			if obj.Model and obj.Model.Parent then obj.Model:SetAttribute("Health", obj.Health) end
-			n += 1
-		end
-	end
-	return n
 end
 
 -- a fortress room falls (see FORTRESSES): turrets on it drop, clients crumble it, rubble takes its place
@@ -1729,7 +1702,7 @@ function PlacementService:Init()
 				local regen = obj.Stats.Regen or 0
 				if obj.Category == "Structure" then regen += obj.MaxHealth * AugmentService:Sum(obj.Owner, "StructureRegen", "PctPerSecond") end
 				if regen > 0 and obj.Health < obj.MaxHealth then
-					if obj.Cells then -- standing rooms heal; fallen ones need Field Repair
+					if obj.Cells then -- standing rooms heal; fallen ones stay down
 						for _, c in ipairs(obj.Cells) do
 							if not c.Dead then c.Health = math.min(c.Max, c.Health + regen * c.Max / obj.MaxHealth) end
 						end

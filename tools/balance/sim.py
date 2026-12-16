@@ -1,8 +1,8 @@
 """Player simulation for Roll a Defense: a reference player from a fresh profile on.
 
 The reference player plays solo with Auto Roll on, keeps AUTO WAVE on, sells half of what they roll, buys the
-best-value die or upgrade between runs, spends part of each run's Coins in the Run Shop, continues from
-checkpoints after a game over, and rebirths as soon as a rebirth step is met (or never, to show the wall).
+best-value die or upgrade between runs, continues from checkpoints after a game over, and rebirths as soon as a
+rebirth step is met (or never, to show the wall). (There is no Run Shop any more: removed 2026-12-16.)
 
     python3 tools/balance/sim.py            # current data: timeline + walls, written to out/
 """
@@ -19,7 +19,6 @@ from model import Defence, GameData, Loadout, Threat, load_calibration
 @dataclass
 class Policy:
     sell_share: float = 0.5      # share of rolled items the player sells (the rest are deleted when the bag is full)
-    run_shop_share: float = 0.3  # share of a run's Coins spent in the Run Shop
     pickup_share: float | None = None  # share of the kill gold on the ground they pick up (None: calibration PickupShare)
     rebirth: bool = True         # rebirth as soon as a step is met
     passes: dict = field(default_factory=dict)  # owned passes: {"LuckMult": x, "CoinMult": y, "RevealMult": z}
@@ -38,7 +37,7 @@ class Profile:
     cleared: set = field(default_factory=set)
     highest_wave: int = 0
     cleared_since_rebirth: set = field(default_factory=set)
-    checkpoints: dict = field(default_factory=dict)  # world -> (wave, item_rolls, luck_at_save, shop levels)
+    checkpoints: dict = field(default_factory=dict)  # world -> (wave, item_rolls, luck_at_save)
     total_item_rolls: float = 0.0
     frontier: int = 0  # furthest (world - 1) x 100 + wave cleared
 
@@ -101,14 +100,13 @@ class Sim:
         m += 0.05 * len(p.cleared)
         return m
 
-    def luck(self, p: Profile, run_luck_lvl=0) -> float:
+    def luck(self, p: Profile) -> float:
         L = self.gd.dice[p.die]["Luck"]
         L *= 1 + self.tree_value(p, "Luck")
         L *= 1 + self.gc["Rebirth"]["LuckPerRebirth"] * p.rebirths
         L *= self.index_mult(p)
         L *= 1 + self.rs_value(p, "Luck")
         L *= self.pol.passes.get("LuckMult", 1)
-        L *= 1 + 0.10 * run_luck_lvl
         return L * self.extra_luck
 
     def coin_mult(self, p: Profile) -> float:
@@ -127,12 +125,12 @@ class Sim:
         mult *= self.pol.passes.get("RevealMult", 1)
         return self.gc["Reveal"]["BaseSeconds"] * mult + self.gc["AutoRoll"]["GapSeconds"]
 
-    def turret_cap(self, p: Profile, shop) -> int:
+    def turret_cap(self, p: Profile) -> int:
         L = self.gc["Placement"]["Limits"]
-        return L["BaseTurrets"] + L["TurretsPerRebirth"] * p.rebirths + shop.get("TurretSlot", 0)
+        return L["BaseTurrets"] + L["TurretsPerRebirth"] * p.rebirths
 
-    def dmg_mult(self, p: Profile, shop) -> float:
-        return (1 + self.tree_value(p, "TurretDamage")) * (1 + self.rs_value(p, "Damage")) * (1 + 0.10 * shop.get("TurretDamage", 0))
+    def dmg_mult(self, p: Profile) -> float:
+        return (1 + self.tree_value(p, "TurretDamage")) * (1 + self.rs_value(p, "Damage"))
 
     def mutation_mult(self, p: Profile) -> float:
         return (1 + self.tree_value(p, "Fortune")) * (1 + self.rs_value(p, "MutationLuck"))
@@ -187,51 +185,12 @@ class Sim:
                                    p.tree.get(what, 0) if kind == "tree" else 0))
         return bought
 
-    def run_shop_cost(self, uid, level, wave, world):
-        u = self.gd.run_upgrades[uid]
-        scale = self.gc["Coins"]["WorldMultiplier"] ** (world - 1)
-        return math.floor(u["BaseCost"] * u["CostGrowth"] ** (level - 1) * scale)
-
-    def shop_run(self, p: Profile, shop: dict, budget: float, wave, world, wallet=None):
-        """Spend up to `budget` Coins in the Run Shop: Extra Turret first, then damage / fire rate / Luck.
-        wallet: the Coins to spend from in a dry run (p.coins is left alone); None spends p.coins."""
-        coins = p.coins if wallet is None else wallet
-        spent = 0.0
-        order = [("TurretSlot", 3.0), ("TurretDamage", 1.0), ("TurretFireRate", 0.6), ("RunLuck", 0.4), ("CoinGain", 0.25)]
-        while True:
-            best, best_ratio = None, 0.0
-            for uid, w in order:
-                u = self.gd.run_upgrades.get(uid)
-                if not u:
-                    continue
-                lvl = shop.get(uid, 0)
-                if lvl >= u.get("MaxLevel", 99):
-                    continue
-                cost = self.run_shop_cost(uid, lvl + 1, wave, world)
-                if spent + cost > budget or cost > coins - spent:
-                    continue
-                if uid == "TurretSlot":
-                    n = self.turret_cap(p, shop)
-                    gain = math.log10((n + 1) / n) * w
-                else:
-                    gain = w * math.log10((1 + u["PerLevel"] * (lvl + 1)) / (1 + u["PerLevel"] * lvl))
-                ratio = gain / max(cost, 1)
-                if ratio > best_ratio:
-                    best, best_ratio = (uid, cost), ratio
-            if not best:
-                break
-            shop[best[0]] = shop.get(best[0], 0) + 1
-            spent += best[1]
-        if wallet is None:
-            p.coins -= spent
-        return spent
-
     # --- a wave ------------------------------------------------------------------------------------------------
-    def wave_check(self, p, world, wave, item_rolls, shop, bosses=True):
+    def wave_check(self, p, world, wave, item_rolls, bosses=True):
         th = self.threat[world].wave(wave)
-        luck = self.luck(p, shop.get("RunLuck", 0))
-        lo = Loadout(luck=luck, rolls=item_rolls, turrets=self.turret_cap(p, shop), dmg_mult=self.dmg_mult(p, shop),
-                     rate_mult=1 + 0.06 * shop.get("TurretFireRate", 0), mutation_mult=self.mutation_mult(p))
+        luck = self.luck(p)
+        lo = Loadout(luck=luck, rolls=item_rolls, turrets=self.turret_cap(p), dmg_mult=self.dmg_mult(p),
+                     mutation_mult=self.mutation_mult(p))
         horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None)
         cut = self.cal["MechanicCut"].get(str(world), 1.0)
         horde, boss = horde * cut, boss * cut
@@ -241,13 +200,12 @@ class Sim:
         load = need_horde / max(horde, 1e-9) + (need_boss / max(boss, 1e-9) if need_boss else 0.0)
         return load <= 1.0, load, th, horde, boss, luck
 
-    def play_run(self, p: Profile, world: int, start_wave: int = 1, item_rolls: float = 0.0, shop=None, trace=None,
+    def play_run(self, p: Profile, world: int, start_wave: int = 1, item_rolls: float = 0.0, trace=None,
                  bosses=True, keep_going=False, upto=100, leave_for_rebirth=False):
         """Plays waves until a game over or the world clear. Returns (last wave cleared, kill Coins).
         For the tuner: `trace` (a list) gets each wave's loadout and load; bosses=False ignores the boss part of a
         wave; keep_going plays on through lost waves (to see the loadout later in the run); upto stops early.
         leave_for_rebirth: when a rebirth step is met during the run, leave at that checkpoint to rebirth."""
-        shop = dict(shop or {})
         ready_before = self.rebirth_ready(p)
         roll_s = self.roll_seconds(p)
         rm = self.defence[world].rm
@@ -255,8 +213,6 @@ class Sim:
         wb = self.wave_bonus(p)
         sell_tree = 1 + self.tree_value(p, "SellValue")
         kill_coins = 0.0
-        run_coins = 0.0
-        run_spent = 0.0
         wave = start_wave
         if True:
             # the first wave (also after CONTINUE) waits FirstWaveDelay (AUTO WAVE on): rolls happen meanwhile
@@ -266,9 +222,9 @@ class Sim:
         last_ok = start_wave - 1
         lost = False
         while wave <= upto:
-            ok, load, th, horde, boss, luck = self.wave_check(p, world, wave, item_rolls, shop, bosses)
+            ok, load, th, horde, boss, luck = self.wave_check(p, world, wave, item_rolls, bosses)
             if trace is not None:
-                trace.append({"wave": wave, "rolls": item_rolls, "shop": dict(shop), "load": load, "luck": luck})
+                trace.append({"wave": wave, "rolls": item_rolls, "load": load, "luck": luck})
             if not ok and not keep_going:
                 # the wave is lost: about half of it was played
                 self.t += th["seconds"] * 0.6 + 10
@@ -279,7 +235,7 @@ class Sim:
             spawned = th["total"] if rush >= th["total"] / max(th["per_sec"] * th["max_seconds"], 1) or wave >= 100 else th["per_sec"] * th["max_seconds"]
             spawned = min(spawned, th["total"])
             dur = min(spawn_s, th["max_seconds"]) + self.cal["WaveTail"] * min(1, max(0.3, load)) + self.cal["Break"]
-            coins = (spawned * th["coin_per_kill"] * (1 + 0.10 * shop.get("CoinGain", 0)) + th["boss_coins"]) * cm
+            coins = (spawned * th["coin_per_kill"] + th["boss_coins"]) * cm
             coins *= self.pickup  # kill Coins drop as gold on the ground (D21)
             kill_coins += coins
             coins += th["clear_coins"] * cm * wb
@@ -290,15 +246,12 @@ class Sim:
             p.total_item_rolls += new_rolls
             self.t += dur
             p.coins += coins
-            run_coins += coins
             if not lost:
                 last_ok = wave
             p.highest_wave = max(p.highest_wave, wave)
             p.frontier = max(p.frontier, (world - 1) * 100 + wave)
-            # Run Shop between waves: up to run_shop_share of this run's Coins in all
-            run_spent += self.shop_run(p, shop, run_coins * self.pol.run_shop_share - run_spent, wave, world)
             if wave % self.gc["Run"]["CheckpointEvery"] == 0 and wave < 100:
-                p.checkpoints[world] = (wave, item_rolls, luck, dict(shop))
+                p.checkpoints[world] = (wave, item_rolls, luck)
                 if leave_for_rebirth and not lost and not ready_before and self.rebirth_ready(p):
                     break  # the step is met and saved here: leave the run and rebirth
             wave += 1
@@ -341,19 +294,16 @@ class Sim:
                 break
 
     # --- the whole journey ---------------------------------------------------------------------------------------
-    def quick_run(self, p: Profile, world: int, start_wave=1, rolls=0.0, shop=None):
-        """Dry run (no side effects): (last wave held, Coins earned, seconds), in steps of 4 waves. It spends in
-        the Run Shop as play_run does (on a copy), so a fresh run isn't judged weaker than it plays."""
+    def quick_run(self, p: Profile, world: int, start_wave=1, rolls=0.0):
+        """Dry run (no side effects): (last wave held, Coins earned, seconds), in steps of 4 waves."""
         roll_s = self.roll_seconds(p)
         rpi = self.defence[world].rm.rolls_per_item
         cm = self.coin_mult(p)
-        shop = dict(shop or {})
-        wallet, run_coins, run_spent = p.coins, 0.0, 0.0
         coins, secs = 0.0, self.gc["Run"]["FirstWaveDelay"]
         rolls += secs / roll_s / rpi * self.pol.passes.get("Rolls", 1)
         last = start_wave - 1
         for w in range(start_wave, 101, 4):
-            ok, load, th, *_ = self.wave_check(p, world, w, rolls, shop)
+            ok, load, th, *_ = self.wave_check(p, world, w, rolls)
             if not ok:
                 break
             dur = min(th["seconds"], th["max_seconds"]) + self.cal["WaveTail"] + self.cal["Break"]
@@ -364,11 +314,6 @@ class Sim:
             secs += step * dur
             rolls += step * dur / roll_s / rpi * self.pol.passes.get("Rolls", 1)
             last = w + step - 1
-            wallet += got
-            run_coins += got
-            spent = self.shop_run(p, shop, run_coins * self.pol.run_shop_share - run_spent, w, world, wallet=wallet)
-            wallet -= spent
-            run_spent += spent
         return last, coins, secs
 
     def choose_world(self, p: Profile):
@@ -380,9 +325,9 @@ class Sim:
             starts = [None] + ([p.checkpoints[world]] if world in p.checkpoints else [])
             for cp in starts:
                 if cp:
-                    wave0, rolls0, luck0, shop0 = cp
-                    rolls = rolls0 * luck0 / self.luck(p, shop0.get("RunLuck", 0))
-                    last, coins, secs = self.quick_run(p, world, wave0 + 1, rolls, shop0)
+                    wave0, rolls0, luck0 = cp
+                    rolls = rolls0 * luck0 / self.luck(p)
+                    last, coins, secs = self.quick_run(p, world, wave0 + 1, rolls)
                     if last <= wave0:
                         continue
                 else:
@@ -419,11 +364,11 @@ class Sim:
                 break
             world, cp = self.choose_world(p)
             if cp:
-                wave0, rolls0, luck0, shop0 = cp
-                rolls = rolls0 * luck0 / self.luck(p, shop0.get("RunLuck", 0))  # old rolls, at today's Luck
-                reached, _ = self.play_run(p, world, wave0 + 1, rolls, shop0, leave_for_rebirth=self.pol.rebirth)
+                wave0, rolls0, luck0 = cp
+                rolls = rolls0 * luck0 / self.luck(p)  # old rolls, at today's Luck
+                reached, _ = self.play_run(p, world, wave0 + 1, rolls, leave_for_rebirth=self.pol.rebirth)
             else:
-                reached, _ = self.play_run(p, world, 1, 0.0, {}, leave_for_rebirth=self.pol.rebirth)
+                reached, _ = self.play_run(p, world, 1, 0.0, leave_for_rebirth=self.pol.rebirth)
             self.samples.append({"t": self.t, "world": world, "wave": reached, "luck": self.luck(p), "coins": p.coins,
                                  "die": self.gd.dice[p.die]["Id"], "rebirths": p.rebirths,
                                  "P": progress(p), "run_P": (world - 1) * 100 + reached})

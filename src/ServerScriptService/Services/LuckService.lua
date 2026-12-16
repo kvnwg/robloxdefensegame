@@ -69,13 +69,7 @@ function LuckService:PlaceLimits(player)
 		local data = DataService:GetData(player)
 		rebirths = data and data.Rebirths or 0
 	end
-	-- Run Shop Extra Turret / Extra Wall (Coins, this run only; shared levels in co-op)
-	local extraT, extraS = 0, 0
-	local okR, RunUpgradeService = pcall(require, script.Parent.RunUpgradeService)
-	if okR then
-		extraT, extraS = RunUpgradeService:Level("TurretSlot"), RunUpgradeService:Level("WallSlot")
-	end
-	return L.BaseTurrets + L.TurretsPerRebirth * rebirths + extraT, L.BaseStructures + math.floor(rebirths / L.StructureRebirthStep) + extraS
+	return L.BaseTurrets + L.TurretsPerRebirth * rebirths, L.BaseStructures + math.floor(rebirths / L.StructureRebirthStep)
 end
 
 -- Product of one boost field (GameConfig.Potions: LuckMult, CoinMult, RevealMult, MutationMult) over the
@@ -91,7 +85,7 @@ function LuckService:BoostMult(player, field: string): number
 	return mult
 end
 
--- Luck before the roll chain. runMult = run-only bonuses (augments, run upgrades).
+-- Luck before the roll chain. runMult = run-only bonuses (augments).
 function LuckService:GetLuck(player, runMult: number?): number
 	runMult = (runMult or 1) * RunBuffService:Mult(player, "LuckMult") -- x a dropped Luck potion (co-op too)
 	if isCoop() then

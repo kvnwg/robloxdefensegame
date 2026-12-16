@@ -1,7 +1,7 @@
 -- RollController: the bottom roll bar (Reference pass).
 --   RollUI.Bar (bottom-centre, within the middle ~50% of the screen, hidden in the lobby / build mode):
 --     chip row:  [LeftSlot] [Coins] (ROLL hex) [Luck] [RightSlot]   (LeftSlot = AUTO toggle from
---                MonetizationController; RightSlot is empty since the RUN SHOP moved to the left rail, D12)
+--                MonetizationController; RightSlot is empty)
 --     dark band: ODDS, TURRETS (3D turret, count of bag turrets), ROLL (hidden), STRUCTURES (3D shack, count of
 --                bag structures), FOCUS. TURRETS / STRUCTURES open the item panel for that kind
 --                (InventoryController.Toggle; user request 2026-12-14 "instead of bag, just have turrets, and
@@ -133,15 +133,15 @@ function RollController:Start()
 			end)
 		end
 	end
-	-- The Coin chip shows your Coins during a run (D17). Tapping it opens the RUN SHOP (RunShopPanel).
+	-- The Coin chip shows your Coins during a run (D17). Tapping it opens Run Stats (RunStatsPanel).
 	local coinTap = UIKit.new("TextButton", {
-		Name = "OpenRunShop", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20,
+		Name = "OpenRunStats", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20,
 	}, coinChip)
 	coinTap.Activated:Connect(function()
 		local ok, PM = pcall(require, script.Parent.ProgressMenuController)
-		if ok and PM.Toggle then PM.Toggle("RunShop") end
+		if ok and PM.Toggle then PM.Toggle("RunStats") end
 	end)
-	UIKit.tooltip(coinTap, "Coins: yours to keep, from kills, wave clears and selling. Tap to open the Run Shop; save some for Dice and Upgrades.")
+	UIKit.tooltip(coinTap, "Coins: yours to keep, for Dice and Upgrades. Tap to see this run's stats.")
 	CoinFly.SetTarget(coinChip)
 	local function fmtLuck(v)
 		return "x" .. NumberFormat.Short(v)

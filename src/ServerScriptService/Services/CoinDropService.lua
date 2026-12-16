@@ -108,6 +108,13 @@ function CoinDropService:CollectAll()
 	for _, p in ipairs(Players:GetPlayers()) do take(p) end
 end
 
+-- Coins a player has lying on the ground right now (the Run Stats panel shows them).
+function CoinDropService:GroundTotal(player): number
+	local n = 0
+	for _, pl in ipairs(piles[player] or {}) do n += pl.Amount end
+	return n
+end
+
 local function flush()
 	for p, o in pairs(outbox) do
 		if #o.Add > 0 then

@@ -58,12 +58,13 @@ From that the model knows, for any Luck, the chance of every item on one roll. O
 
 ## 2. Your defence
 
-- **Turrets.** You place your best N turrets, where N is your placement cap (3, +1 per rebirth, +Run Shop slots).
+- **Turrets.** You place your best N turrets, where N is your placement cap (3, +1 per rebirth).
 - **DPS.** Each turret's DPS comes from the item data. It grows with rarity: DPS ~ rarity^0.5. Then the bonuses multiply it:
   - mutations and traits;
   - the upgrade tree's Damage branch;
-  - Rebirth Stats;
-  - the Run Shop.
+  - Rebirth Stats.
+
+  (The Run Shop also raised damage, fire rate, the cap, Luck and Coins in a run until it was removed on 2026-12-16; the model no longer counts it.)
 - **Against a horde**, area turrets count for more: Aura, Pierce, Splash, Chain and overkill Spill hit several monsters at once.
 - **Against a boss**, only the hit on the boss counts.
 
@@ -86,11 +87,11 @@ For every world and wave, the model works out, as `WaveMath` and `RunManager` do
 The simulated player is a steady, average player:
 - **Plays:** solo, with Auto Roll and AUTO WAVE on.
 - **Between runs:** buys the best value die or upgrade hex.
-- **In a run:** spends 30% of the run's Coins in the Run Shop, sells half of what they roll, and picks up 85% of the gold that kills drop (D21; calibration `PickupShare`).
+- **In a run:** sells half of what they roll and picks up 85% of the gold that kills drop (D21; calibration `PickupShare`).
 - **After a loss:** continues from the checkpoint.
 - **Rebirths:** as soon as they can.
 - **Where they play:**
-  - They push the newest world when a run there would beat their record. They weigh a fresh run against continuing from the checkpoint; the dry run that decides buys in the Run Shop as a real run does (before 2026-12-16 it didn't, so a player stuck at a boss never tried a fresh run that would have won).
+  - They push the newest world when a run there would beat their record. They weigh a fresh run against continuing from the checkpoint with a dry run of each.
   - Otherwise they farm the world that pays the most Coins an hour.
 - **Robux:** none.
 - **The Day-7 free rebirth** (for the report's light players): +1 rebirth and its Rebirth Stat point, nothing reset, as `ProgressionService:FreeRebirth` does.

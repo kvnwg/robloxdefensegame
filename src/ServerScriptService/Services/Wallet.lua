@@ -1,7 +1,7 @@
 -- Wallet (D17, user request 2026-12-15: "upgrades should be coins. not cash. theres not reliable source of cash"):
 -- Coins are the game's one currency, kept in the profile (data.Coins) between runs. They come from kills, wave and
--- world clears, boss bounties, selling items, daily rewards, quests and the Lucky Spin, and they buy Dice, the
--- upgrade tree and the Run Shop. Only a rebirth resets them. The balance is mirrored in the player attribute "Coins".
+-- world clears, boss bounties, selling items, daily rewards, quests and the Lucky Spin, and they buy Dice and the
+-- upgrade tree. Only a rebirth resets them. The balance is mirrored in the player attribute "Coins".
 local DataService = require(script.Parent.DataService)
 
 local Wallet = {}

@@ -168,7 +168,7 @@ UI.Tips = {
 	"Luck divides the odds: with x100 Luck, a 1 in 1K item is about 1 in 10.",
 	"Luck multipliers chain! x2 then x3 means x6 Luck on your next roll.",
 	"Keep chaining multipliers before you land an item to hit really rare pulls.",
-	"Place up to 3 turrets (more with rebirths or the Run Shop). Swap old ones for rarer rolls.",
+	"Place up to 3 turrets (more with rebirths). Swap old ones for rarer rolls.",
 	"Walls and hay bales pull enemies away from you. Use them to buy time.",
 	"Mount turrets on fortress room roofs and walls for extra coverage.",
 	"Every 10th wave is a boss. Afterwards you pick 1 of 3 augments.",
@@ -177,8 +177,8 @@ UI.Tips = {
 	"Each world has its own weather. Shelter in fortress rooms when storms hit.",
 	"Better dice multiply your Luck permanently. Buy them with Coins in the Dice Shop.",
 	"Mutations multiply stats: Golden x2, Rainbow x3, Shadow x5, Void x10.",
-	"Coins are yours to keep: every monster pays some, bosses pay a bounty. Spend them on Dice, Upgrades and the Run Shop.",
-	"The Run Shop gives power for one run. Dice and Upgrades last forever. Spend your Coins wisely.",
+	"Coins are yours to keep: every monster pays some, bosses pay a bounty. Spend them on Dice and Upgrades.",
+	"Tap Stats on the left during a run to see your Luck, Coins, kills and strongest turret.",
 	"Auto Roll is free: tap AUTO by the roll bar to pause or resume it.",
 	"You roll while a wave is fought. Before wave 1, the First Round Buff gives you a stack of rolls.",
 }
@@ -278,7 +278,7 @@ UI.Hud = {
 		-- band on the top half, a big icon breaking out of the top edge; Shop is an animated rainbow.
 		Colors = { -- top / bottom gradient per tile (picked so each tile's icon pops)
 			Shop = "Rainbow",
-			RunShop = { rgb(255, 214, 70), rgb(226, 138, 12) },
+			RunStats = { rgb(255, 214, 70), rgb(226, 138, 12) },
 			Rebirth = { rgb(255, 92, 102), rgb(200, 24, 52) },
 			Index = { rgb(92, 178, 255), rgb(30, 92, 225) },
 			Dice = { rgb(190, 120, 255), rgb(110, 46, 220) },
@@ -322,7 +322,7 @@ UI.Hud = {
 					-- neck floated onto the Quests label above)
 					Spawn = { Kind = "Bubble", Every = { 0.2, 0.5 }, Size = { 3, 6 }, X = 0, Y = 0.26, Jitter = 0.36, Rise = { 9, 14 },
 						Seconds = 0.75, Color = rgb(220, 255, 220), Stroke = rgb(255, 255, 255) } },
-				RunShop = { Accent = "Hop", AccentSeconds = 0.6, Px = 6 },
+				RunStats = { Accent = "Hop", AccentSeconds = 0.6, Px = 6 },
 			},
 		},
 	},
@@ -569,7 +569,7 @@ UI.Theme = {
 	-- 93562271136097), Cell px a stud; Strength scales the callers' checker opacity (a stud covers its whole cell)
 	Pattern = { Image = "rbxassetid://72597805072566", Strength = 2, CellScale = 0.8 },
 	-- the header banner: Overhang px past the window on each side, its own Outline, light top (TopLight) to a deeper
-	-- bottom (BottomShade); TitleCase turns "RUN SHOP" into "Run Shop" (KeepCaps words stay in capitals)
+	-- bottom (BottomShade); TitleCase turns "RUN STATS" into "Run Stats" (KeepCaps words stay in capitals)
 	Header = { Height = 56, Checker = 0.86, CheckerCell = 13, Lip = 0, IconSize = 66, IconLeft = 6, IconLift = -4,
 		TitleMax = 23, TitleStroke = 2.5, DeepShade = 0.58, TopLight = 0.3, BottomShade = 0.14,
 		Overhang = 10, Outline = 3, OutlineColor = rgb(12, 12, 14), Radius = 10, TitleStrokeColor = rgb(12, 12, 14),
@@ -594,7 +594,7 @@ UI.Theme = {
 		Daily = rgb(227, 36, 43), Settings = rgb(120, 122, 134), Play = rgb(240, 168, 24), Bag = rgb(184, 112, 48),
 		Turrets = rgb(200, 126, 52), Structures = rgb(58, 130, 220), -- the roll bar's TURRETS / STRUCTURES panels
 		Odds = rgb(36, 150, 214), Build = rgb(58, 130, 220), BaseShop = rgb(170, 104, 50), Turret = rgb(84, 92, 110),
-		Augments = rgb(150, 70, 230), Revive = rgb(228, 52, 74), RunShop = rgb(236, 160, 20), Default = rgb(90, 96, 112),
+		Augments = rgb(150, 70, 230), Revive = rgb(228, 52, 74), RunStats = rgb(236, 160, 20), Default = rgb(90, 96, 112),
 	},
 }
 

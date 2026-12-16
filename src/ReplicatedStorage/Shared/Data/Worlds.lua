@@ -5,7 +5,7 @@
 --   (wave WavesToClear) x FinalBossMult too (WaveMath.Health; numbers from tools/balance/apply.py). SpawnInterval/BreakSeconds in seconds.
 -- Roster: { EnemyId, FirstWave, Weight }. Bosses: { EnemyId, Waves = {...} }.
 -- CoopPreset: fixed start for co-op (Luck multiplier, DieId, UpgradeLevels).
--- Coins grow with the world by GameConfig.Coins.WorldMultiplier^(world-1) (kills, wave clears, Run Shop prices).
+-- Coins grow with the world by GameConfig.Coins.WorldMultiplier^(world-1) (kills, wave clears).
 -- Lighting (optional): look applied by Services.LightingService at run start (and the lobby uses Grasslands).
 --   Lighting props + Atmosphere/Sky/Bloom/ColorCorrection/SunRays/DepthOfField tables (property = value).
 --   Night = overrides that DayNightService tweens to at night (same shape). DayClock = ClockTime range of the day.

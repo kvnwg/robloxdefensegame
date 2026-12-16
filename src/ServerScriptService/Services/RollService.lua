@@ -161,7 +161,7 @@ function RollService:Roll(player, auto: boolean)
 	if os.clock() - s.LastRoll < gap then return false end
 	if not require(script.Parent.CoopService):CanUseTerminal(player) then
 		if auto then return false end
-		notify(player, "Co-op: roll at the BASE SHOP in the base", "error")
+		notify(player, "Co-op: roll at the ROLL STATION in the base", "error")
 		return false
 	end
 	local cost = RunPlayerService:RollCost(player)
@@ -435,6 +435,7 @@ function RollService:GiveItem(player, s, item, luck, auto, forcedOdds, twinItem,
 		if not ok then warn("[RollService] pull moment: " .. tostring(err)) end
 	end
 	announce(player, item, mutation, effective)
+	require(script.Parent.RunStatsService):Pulled(player, item.Id, entry.Mutation, twin) -- best pull (Run Stats)
 	return true
 end
 
