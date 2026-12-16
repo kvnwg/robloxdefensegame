@@ -10,6 +10,12 @@ The user, word for word (four Open lines in `docs/FIXES.md`):
 Your job: put the scripts into Studio, run the checks below, take the screenshots, do at least two review rounds on
 the look, and move the four lines to Done with proof (screenshot paths and Output lines).
 
+**Already tried outside Studio** (a test script ran the new panel's code with stand-ins for Roblox; nothing drawn):
+10 quick double clicks gave 10 buys; a fast chain on one branch, a slow (0.8 s) and a wobbly double click, a double
+tap, a one-finger drag, a pinch, the gamepad stick, A and B, two "Slow down" answers (tried again, then ok) and a
+refusal (put back, bought on the next try) all worked, with both ways Roblox might measure positions. It can't show
+how the screen looks or prove Roblox's real input numbers: that is what the checks below are for.
+
 ## 1. What changed
 
 | File in `src/` | What it does now |
