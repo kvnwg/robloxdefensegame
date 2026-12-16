@@ -567,7 +567,10 @@ function EnemyService:Count(): number
 	return count
 end
 
--- live enemies within radius studs (flat) of the map centre or of a living player
+-- live enemies within radius studs (flat) of the map centre or of a living player that have stayed there at least
+-- GameConfig.Horde.Rush.Linger seconds: the ones piling up at the base. Monsters walking in to a short-range turret die
+-- within a second or two of crossing the radius and don't count (strong-turrets rerun 2026-12-16: with every monster
+-- counted, a Beam with 42 studs of reach held the rush back a third of each wave while nothing got near it).
 function EnemyService:CountWithin(radius: number): number
 	if radius == math.huge then return count end
 	local spots = { Vector3.zero }
@@ -575,14 +578,24 @@ function EnemyService:CountWithin(radius: number): number
 		local hrp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
 		if hrp then table.insert(spots, hrp.Position) end
 	end
+	local R = GameConfig.Horde and GameConfig.Horde.Rush
+	local linger = (R and R.Linger) or 0
+	local t = os.clock()
 	local n, r2 = 0, radius * radius
 	for _, s in pairs(enemies) do
 		local g = s.Ground
+		local inside = false
 		if g then
 			for _, p in ipairs(spots) do
 				local dx, dz = g.X - p.X, g.Z - p.Z
-				if dx * dx + dz * dz <= r2 then n += 1 break end
+				if dx * dx + dz * dz <= r2 then inside = true break end
 			end
+		end
+		if inside then
+			s.NearSince = s.NearSince or t
+			if t - s.NearSince >= linger then n += 1 end
+		else
+			s.NearSince = nil
 		end
 	end
 	return n
@@ -829,9 +842,14 @@ local function step(dt)
 				if t and not (held and tp ~= solidProvider.TP) then s.Target, s.TP = t, tp end
 			end
 			-- leave the gate route once a player is close
-			if not s.Hunting and huntProvider and huntProvider.Nearest(g, H.ChaseRadius) then
+			local near = not s.Hunting and huntProvider and huntProvider.Nearest(g, H.ChaseRadius)
+			if near then
 				s.Hunting = true
 				s.NextRepath = 0
+				-- head for that player at once: the hunt re-evaluation is capped per frame (MaxRepathsPerFrame), and a
+				-- monster without a HuntRoot stands still until its turn; with a 300-monster horde that froze most of them
+				-- 60-170 studs out for seconds (strong-turrets rerun 2026-12-16)
+				s.HuntRoot = near
 			end
 		end
 		local busy = false
@@ -863,6 +881,7 @@ local function step(dt)
 			if s.Index > #s.Points then
 				s.Hunting = true
 				s.NextRepath = 0
+				s.HuntRoot = huntProvider and huntProvider.Nearest(g) or nil -- don't stand still until the first re-evaluation
 			else
 				local target = s.Points[s.Index] + s.Offset
 				local delta = target - g
