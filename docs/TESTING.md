@@ -718,3 +718,12 @@ Full checks with expected numbers: `docs/design-review/hit-react/BRIEF.md`.
 3. Place turrets and let a wave walk into them: every monster turns white for a moment when hit (at most about 3 times a second), its legs freeze mid-step and its body tips back a little, then it walks on. The horde still comes on under fire.
 4. Kill monsters while they are white: their ragdolls have their own colours.
 5. Settings > Performance on: fewer flashes at once and no glow.
+
+### Potion drops (2026-12-16)
+Full checks: `docs/design-review/potion-drops/BRIEF.md`.
+1. Solo run, wave 1. DEBUG **Drop Luck potion**: a bottle pops out of the nearest monster, flies into you, flashes "LUCK POTION!" / "2x Luck · 60s", then counts down in a ringed slot in the bottom-right tray. The Luck chip doubles at once and drops back when the timer ends. Output: `[PotionDrops] ... got a Luck Potion (+60s, ...)`.
+2. **Drop Speed potion**: "ROLL SPEED POTION!", rolls come faster for 60 s. A second drop of one you have says "+60s" and adds to its timer (at most 5:00).
+3. **Potion drops 100%**, then fight: kills drop potions until both timers are near 5:00. Press it again for 0.1%: the log shows about 1,000 kills between drops.
+4. Drop one right after **Pull 1K**: the flash waits for the cutscene. Game over or the lobby clears the buffs.
+5. Co-op: drops work in co-op too, only on the screen of the player who got it.
+6. Desktop and phone screenshots of the flash and of the tray with both buffs, saved in `docs/design-review/potion-drops/`.

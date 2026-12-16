@@ -43,7 +43,15 @@ FIXES line: "enemies whjen hit should flash white and stop for 0.2 seconds".
 - Note: `EnemyService` is also changed by later parts of this batch. Put this part in first, then each later part's
   `EnemyService` diff on top.
 
+## Part E: potion drops and the buff tray (merge of commit 3764bcd)
+FIXES lines: "allow for a 0.1% chance for mobs to drop like a quick 60 second luck potion, or a 60 second roll speed
+potion that auto applies" and "it should flash in the user's face that that's being applied".
+- Everything (4 new scripts, the changed scripts edit by edit, 3 new DEBUG buttons, the checks) is in
+  `docs/design-review/potion-drops/BRIEF.md`. Main's ORDER already has `"RunBuffService"` after `"CoinDropService"` in
+  `src/` (copy Main too). `HUDController`'s bottom-right tray changed: check the tray at desktop and phone size with
+  both drop buffs, a bought potion and the Luck chain badge showing at once.
+
 ## Still coming in this batch
-Builders are still working on: fortress stacking, upgrades screen + Magnet, potion drops, turret manning, roll
+Builders are still working on: fortress stacking, upgrades screen + Magnet, turret manning, roll
 gating + pass, Run Shop removal + Run Stats, lanterns out + spiked rings, the Creator Store structure scout and the
 Barracks. Their parts get added here when they are merged.

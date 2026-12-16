@@ -518,6 +518,13 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Flash (each client, `EnemyHitReactController`):** the monster's own parts turn white (Neon) for 0.05 s and fade back over 0.06 s; at most about 3 flashes a second per monster (`Flash.Gap`), at most `MaxStartsPerFrame` (6) new flashes a frame, only on screen within 140 studs; no Highlight instances. It doesn't follow the Hit-stop setting (that is the camera freeze on boss hits); Settings > Performance lowers the budget and drops the glow.
 - **How clients know:** a drop in the monster's `Health` attribute is a hit; each client runs the same rule (`Util.HitReactRules`) to hold the walk and rock the body back while the monster stands (`EnemyAnimController`). New ways of hurting monsters must pass a source (`Player` or a `StopKinds` kind).
 
+### D23. Potion drops and the buff tray (user request 2026-12-16, review `docs/design-review/potion-drops/`)
+- "allow for a 0.1% chance for mobs to drop like a quick 60 second luck potion, or a 60 second roll speed potion that auto applies", and "it should flash in the user's face that that's being applied".
+- Every kill gives every player in the run their own 0.1% chance (`Data.PotionDrops`): half a Luck potion (2x Luck), half a Roll Speed potion (2x roll speed), 60 s of real time, applied at once. Another drop of the same kind adds its 60 s, up to 5 minutes. They end with the run and are never saved.
+- **Drop buffs work in co-op too, unlike the potions you buy (D5):** they are run bonuses (`RunBuffService`, read by `LuckService:GetLuck` and `RevealSeconds`).
+- **The moment, on that player's screen only:** the bottle pops out of the monster, flies into you, flashes in your face (name, "2x Luck · 60s", a sound and a buzz) and shrinks into its slot in the buff tray. It waits for a rare-pull cutscene.
+- **Buff tray:** run buffs (dropped potions, manning a turret) show in the bottom-right tray through `Controllers.BuffTray` (`Set(id, spec)` / `Clear(id)`), with a countdown when they have one.
+
 ## Map rules (all worlds)
 
 - **Size:** every world map is **3x the original Phase 2 map in width and length** (9x area): Phase 2 was 400 x 400 studs, so maps are **1200 x 1200 studs**, centered on the origin. Sizes live in `Worlds.MapRules` and each world's `Map.Width` / `Map.Length`.
