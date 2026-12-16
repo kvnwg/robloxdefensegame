@@ -60,6 +60,7 @@ Gadgets.LaunchPad = {
 	EdgeMargin = 1.8,           -- landing spots stay this far inside a roof's edge
 	Lift = { Base = 6, PerStud = 0.16, Min = 8, Max = 26, Retry = 8, Tries = 3 }, -- the arc's top above its higher end; +Retry when something is in the way
 	Samples = 14,               -- the arc is checked for things in the way in this many pieces
+	MaxTargets = 6,             -- roofs tried per launch at most, nearest first (each costs up to Lift.Tries x Samples casts)
 	GroundFrac = 0.6,           -- no roof in reach: you land this share of Range ahead (shorter if that spot is taken)
 	RootHeight = 3,             -- where the flight ends above the landing spot (a character's root above its feet)
 	Cooldown = 0.9,             -- seconds before the same player is thrown again (the server checks it too)

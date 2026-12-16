@@ -109,7 +109,8 @@ local function clearArc(pad, p0, p1, env, surface)
 end
 
 -- The flight for a player on the pad.
--- pad: as Candidates, plus Gravity, Lift = { Base, PerStud, Min, Max, Retry, Tries }, Samples, GroundFrac.
+-- pad: as Candidates, plus Gravity, Lift = { Base, PerStud, Min, Max, Retry, Tries }, Samples, GroundFrac, MaxTargets?
+--      (roofs tried at most, nearest first: a crowded base can't make one launch cost hundreds of casts).
 -- env = { Start = the root's position now, RootHeight = the root above the feet, Blocked(a, b, surface?)? (a piece of
 --         the root's path hits something; surface = the roof it lands on, nil for the ground), SpotOk(point, surface)?,
 --         Ground(x, z) -> y? (nil: no open ground there) }
@@ -117,7 +118,8 @@ end
 function LaunchPadMath.Plan(pad, surfaces, env)
 	local start = env.Start
 	local up = V3(0, env.RootHeight or 3, 0)
-	for _, c in ipairs(LaunchPadMath.Candidates(pad, surfaces, env.SpotOk)) do
+	for k, c in ipairs(LaunchPadMath.Candidates(pad, surfaces, env.SpotOk)) do
+		if k > (pad.MaxTargets or math.huge) then break end
 		local arc = clearArc(pad, start, c.Point + up, env, c.Surface)
 		if arc then
 			arc.Kind, arc.Target = "Roof", c

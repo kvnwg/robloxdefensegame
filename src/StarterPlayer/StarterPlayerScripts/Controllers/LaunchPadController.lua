@@ -62,7 +62,7 @@ local function padSpec(item, hbCF: CFrame, size: Vector3)
 		CF = hbCF * CFrame.new(0, size.Y / 2, 0),
 		Range = P.Range, MaxRise = P.MaxRise, Gravity = P.Gravity,
 		MinRange = PAD.MinRange, MaxDrop = PAD.MaxDrop, ConeDeg = PAD.ConeDeg, EdgeMargin = PAD.EdgeMargin,
-		Lift = PAD.Lift, Samples = PAD.Samples, GroundFrac = PAD.GroundFrac,
+		Lift = PAD.Lift, Samples = PAD.Samples, GroundFrac = PAD.GroundFrac, MaxTargets = PAD.MaxTargets,
 	}
 end
 
