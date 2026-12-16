@@ -13,7 +13,7 @@ import math
 import sys
 from dataclasses import dataclass, field
 
-from model import Defence, GameData, Loadout, Threat, load_calibration
+from model import Defence, GameData, Loadout, Threat, boss_seconds, load_calibration, slack_seconds
 
 
 @dataclass
@@ -21,7 +21,8 @@ class Policy:
     sell_share: float = 0.5      # share of rolled items the player sells (the rest are deleted when the bag is full)
     pickup_share: float | None = None  # share of the kill gold on the ground they pick up (None: calibration PickupShare)
     rebirth: bool = True         # rebirth as soon as a step is met
-    passes: dict = field(default_factory=dict)  # owned passes: {"LuckMult": x, "CoinMult": y, "RevealMult": z}
+    passes: dict = field(default_factory=dict)  # owned passes: {"LuckMult": x, "CoinMult": y, "RevealMult": z,
+    #                                             "Rolls": n (Double Roll), "Nonstop": True (Nonstop Rolling)}
     max_hours: float = 80.0
     max_rebirths: int = 8
 
@@ -119,11 +120,64 @@ class Sim:
     def wave_bonus(self, p: Profile) -> float:
         return (1 + self.tree_value(p, "StartingCoins")) * (1 + self.rs_value(p, "StartingCoins"))
 
-    def roll_seconds(self, p: Profile) -> float:
+    def roll_seconds(self, p: Profile, reveal_mult: float = 1.0) -> float:
         node = self.gd.tree["RollSpeed"]
         mult = max(node.get("MinMultiplier", 0.3), 1 - self.tree_value(p, "RollSpeed"))
-        mult *= self.pol.passes.get("RevealMult", 1)
+        mult *= self.pol.passes.get("RevealMult", 1) * reveal_mult
         return self.gc["Reveal"]["BaseSeconds"] * mult + self.gc["AutoRoll"]["GapSeconds"]
+
+    # --- when Auto Roll rolls (D3, Util.RollGate) and the potions monsters drop (D23) -------------------------------
+    def nonstop(self) -> bool:
+        """The Nonstop Rolling pass: Auto Roll keeps rolling between waves too."""
+        return bool(self.pol.passes.get("Nonstop"))
+
+    def pre_wave_rolls(self, roll_s: float) -> float:
+        """Rolls before the first wave of a run (a CONTINUE too): the First Round Buff's rolls, at most what fits in
+        FirstWaveDelay; with Nonstop Rolling, everything that fits."""
+        n = self.gc["Run"]["FirstWaveDelay"] / roll_s
+        if not self.nonstop():
+            n = min(n, self.gc["AutoRoll"].get("FirstRoundRolls", n))
+        return n
+
+    def live_seconds(self, dur: float) -> float:
+        """The seconds of a wave plus its break in which Auto Roll rolls: the wave, not the break (unless Nonstop)."""
+        return dur if self.nonstop() else max(0.0, dur - self.cal["Break"])
+
+    def potion_step(self, pot: dict, kills: float, dur: float) -> dict:
+        """One wave's expected potion drops (D23): every kill has PotionDrops.Chance of a drop, the Pool picks the
+        buff, each drop adds its Seconds to that buff's timer (at most MaxSeconds; timers run in real time and carry
+        over into the next wave). Updates `pot` (seconds left per buff) and returns the share of the wave each buff
+        was on."""
+        P = self.gd.potions
+        chance, pool = P.get("Chance", 0), P.get("Pool") or []
+        if not chance or not pool or dur <= 0:
+            return {}
+        total_w = sum(e.get("Weight", 1) for e in pool) or 1
+        up = {}
+        for e in pool:
+            b = (P.get("Buffs") or {}).get(e["Id"])
+            if not b:
+                continue
+            drops = kills * chance * e.get("Weight", 1) / total_w
+            left = min(b.get("MaxSeconds", 300), pot.get(e["Id"], 0.0) + drops * b.get("Seconds", 60))
+            on = min(left, dur)
+            pot[e["Id"]] = left - on
+            up[e["Id"]] = on / dur
+        return up
+
+    def potion_rolls(self, p: Profile, up: dict, roll_s: float) -> tuple[float, float]:
+        """(roll factor, Luck factor) of a wave with potion uptimes `up`: more rolls while the Roll Speed potion is on,
+        and rolls under the Luck potion count LuckMult times (for the rare items that make the defence, R rolls at
+        L x Luck are worth L x R rolls)."""
+        buffs = self.gd.potions.get("Buffs") or {}
+        speed, luck = 1.0, 1.0
+        for bid, u in up.items():
+            b = buffs.get(bid) or {}
+            if b.get("RevealMult"):
+                speed += u * (roll_s / self.roll_seconds(p, b["RevealMult"]) - 1)
+            if b.get("LuckMult"):
+                luck += u * (b["LuckMult"] - 1)
+        return speed, luck
 
     def turret_cap(self, p: Profile) -> int:
         L = self.gc["Placement"]["Limits"]
@@ -194,9 +248,8 @@ class Sim:
         horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None)
         cut = self.cal["MechanicCut"].get(str(world), 1.0)
         horde, boss = horde * cut, boss * cut
-        slack = self.cal["Slack"]
-        need_horde = th["hp_total"] / (th["seconds"] + slack)
-        need_boss = th["boss_hp"] / self.cal["BossSeconds"] if th["boss_hp"] and bosses else 0.0
+        need_horde = th["hp_total"] / (th["seconds"] + slack_seconds(self.cal))
+        need_boss = th["boss_hp"] / boss_seconds(self.cal) if th["boss_hp"] and bosses else 0.0
         load = need_horde / max(horde, 1e-9) + (need_boss / max(boss, 1e-9) if need_boss else 0.0)
         return load <= 1.0, load, th, horde, boss, luck
 
@@ -215,10 +268,11 @@ class Sim:
         kill_coins = 0.0
         wave = start_wave
         if True:
-            # the first wave (also after CONTINUE) waits FirstWaveDelay (AUTO WAVE on): rolls happen meanwhile
-            first = self.gc["Run"]["FirstWaveDelay"]
-            self.t += first
-            item_rolls += first / roll_s / rm.rolls_per_item * self.pol.passes.get("Rolls", 1)
+            # the first wave (also after CONTINUE) waits FirstWaveDelay (AUTO WAVE on); meanwhile the First Round Buff
+            # rolls (D3), or Auto Roll keeps rolling with Nonstop Rolling
+            self.t += self.gc["Run"]["FirstWaveDelay"]
+            item_rolls += self.pre_wave_rolls(roll_s) / rm.rolls_per_item * self.pol.passes.get("Rolls", 1)
+        pot = {}  # potion timers (D23): seconds left per buff, this run only
         last_ok = start_wave - 1
         lost = False
         while wave <= upto:
@@ -239,10 +293,14 @@ class Sim:
             coins *= self.pickup  # kill Coins drop as gold on the ground (D21)
             kill_coins += coins
             coins += th["clear_coins"] * cm * wb
-            new_rolls = dur / roll_s / rm.rolls_per_item * self.pol.passes.get("Rolls", 1)
+            # Auto Roll rolls while the wave is fought, not in the break (D3), faster under a Roll Speed potion;
+            # rolls under a Luck potion count double for the defence (D23)
+            speed, luck_x = self.potion_rolls(p, self.potion_step(pot, spawned + (1 if th["boss_hp"] else 0), dur),
+                                              roll_s)
+            new_rolls = self.live_seconds(dur) * speed / roll_s / rm.rolls_per_item * self.pol.passes.get("Rolls", 1)
             _, sell, _ = self.defence[world].outcomes(luck, self.mutation_mult(p))
             coins += new_rolls * sell * self.pol.sell_share * sell_tree
-            item_rolls += new_rolls
+            item_rolls += new_rolls * luck_x
             p.total_item_rolls += new_rolls
             self.t += dur
             p.coins += coins
@@ -300,7 +358,8 @@ class Sim:
         rpi = self.defence[world].rm.rolls_per_item
         cm = self.coin_mult(p)
         coins, secs = 0.0, self.gc["Run"]["FirstWaveDelay"]
-        rolls += secs / roll_s / rpi * self.pol.passes.get("Rolls", 1)
+        rolls += self.pre_wave_rolls(roll_s) / rpi * self.pol.passes.get("Rolls", 1)
+        pot = {}
         last = start_wave - 1
         for w in range(start_wave, 101, 4):
             ok, load, th, *_ = self.wave_check(p, world, w, rolls)
@@ -312,7 +371,9 @@ class Sim:
                           + th["clear_coins"]) * cm
             coins += got
             secs += step * dur
-            rolls += step * dur / roll_s / rpi * self.pol.passes.get("Rolls", 1)
+            speed, luck_x = self.potion_rolls(p, self.potion_step(pot, step * (th["spawned"] + (1 if th["boss_hp"] else 0)),
+                                                                  step * dur), roll_s)
+            rolls += step * self.live_seconds(dur) * speed * luck_x / roll_s / rpi * self.pol.passes.get("Rolls", 1)
             last = w + step - 1
         return last, coins, secs
 

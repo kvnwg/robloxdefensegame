@@ -12,7 +12,7 @@ import math
 import os
 import re
 
-from model import HERE, Defence, GameData, Loadout, load_calibration, load_json
+from model import HERE, Defence, GameData, Loadout, boss_seconds, load_calibration, load_json, slack_seconds
 from sim import Policy, Profile, Sim, hours
 from svgchart import BLUES, INK2, SERIES, Chart
 import tune_lib
@@ -59,8 +59,8 @@ class CoopSim(Sim):
         horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None)
         cut = self.cal["MechanicCut"].get(str(world), 1.0)
         horde, boss = horde * cut, boss * cut
-        need_horde = th["hp_total"] / (th["seconds"] + self.cal["Slack"])
-        need_boss = th["boss_hp"] / self.cal["BossSeconds"] if th["boss_hp"] and bosses else 0.0
+        need_horde = th["hp_total"] / (th["seconds"] + slack_seconds(self.cal))
+        need_boss = th["boss_hp"] / boss_seconds(self.cal) if th["boss_hp"] and bosses else 0.0
         load = need_horde / max(horde, 1e-9) + (need_boss / max(boss, 1e-9) if need_boss else 0.0)
         return load <= 1.0, load, th, horde, boss, luck
 
@@ -714,12 +714,14 @@ class Report:
         self.p("The same reference player with each pass. Hours to each rebirth (tuned numbers).")
         mon = self.gd.raw.get("monetization", {})
         cases = [("No passes", {}),
+                 ("Nonstop Rolling (R$ 1,000)", {"Nonstop": True}),
                  ("1.5x Luck (R$ 199)", {"LuckMult": 1.5}),
                  ("3x Luck (R$ 499)", {"LuckMult": 3}),
                  ("2x Coins (R$ 199)", {"CoinMult": 2}),
                  ("2x Roll Speed (R$ 249)", {"RevealMult": 0.5}),
                  ("Double Roll + VIP (R$ 799)", {"Rolls": 2, "LuckMult": 1.5, "CoinMult": 1.5}),
-                 ("All of them", {"Rolls": 2, "LuckMult": 1.5 * 1.5 * 3, "CoinMult": 2 * 1.5, "RevealMult": 0.5})]
+                 ("All of them", {"Rolls": 2, "LuckMult": 1.5 * 1.5 * 3, "CoinMult": 2 * 1.5, "RevealMult": 0.5,
+                                  "Nonstop": True})]
         rows, fives = [], {}
         for name, passes in cases:
             s, _, t, _ = self.journey(self.tuned, self.last_hours * 1.5, branch_factor=0, passes=passes)
