@@ -157,11 +157,14 @@ Audio.Tiers = {
 	Legendary = "Tier_Legendary", Mythic = "Tier_Mythic", Divine = "Tier_Divine", Celestial = "Tier_Celestial",
 	Cosmic = "Tier_Cosmic", Infinite = "Tier_Infinite",
 }
--- An item landing in the roll slot (a "pop" reveal, Auto Roll included): the ReelStop ding plus its tier sound at
--- TierVolume (or ByTier[tier]) x its own volume, so the tier is heard on every landing but stays under the Luck
--- KACHING. Measured in the sfx mix: ticks RMS ~0.105, a Common landing ~0.36, the KACHING alone ~0.68; the Uncommon
--- and Rare chimes are a little softer than the Common pop, so they get more.
-Audio.Landing = { TierVolume = 1.8, ByTier = { Uncommon = 2.3, Rare = 2.3 } }
+-- An item landing in the roll slot (a "pop" reveal, Auto Roll included) makes NO sound (Sound = false; user request
+-- 2026-12-16: "the sound needs to be removed when u roll a regular item. the ticking should still be there, but the ding
+-- needs to be removed. keep it for the luck rolls though"). The ticker's clicks, the Luck badges (ChainStep, LuckLand
+-- KACHING, LuckBells, LuckJackpot) and the rare-pull cutscenes keep their sounds. Silent with it: the ReelStop ding,
+-- the tier sound, a skipped or waiting result, the Double Roll twin card and the bag-full poof.
+-- Sound = true brings back the ding plus the tier sound at TierVolume (or ByTier[tier]) x its own volume
+-- (measured in the sfx mix: ticks RMS ~0.105, a Common landing ~0.36, the KACHING alone ~0.68).
+Audio.Landing = { Sound = false, TierVolume = 1.8, ByTier = { Uncommon = 2.3, Rare = 2.3 } }
 -- Music duck for big reveals: { amount (0..1 of the music removed), seconds held }.
 Audio.TierDuck = {
 	Legendary = { 0.35, 1.5 }, Mythic = { 0.5, 2.5 }, Divine = { 0.7, 4 }, Celestial = { 0.75, 4 },

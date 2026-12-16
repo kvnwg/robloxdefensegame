@@ -873,6 +873,12 @@ local function RevealCfg()
 	return require(RS.Shared.Data.GameConfig).Reveal or {}
 end
 
+-- Do regular items make a sound when they land (Audio.Landing.Sound)? Off since 2026-12-16: only the ticks, the Luck
+-- badges and the cutscenes are heard. RevealController asks before every item landing sound.
+function AudioController.ItemLandingSound()
+	return (Audio.Landing or {}).Sound == true
+end
+
 function AudioController.PlayReveal(result, opts)
 	if type(result) ~= "table" then
 		return
@@ -888,7 +894,8 @@ function AudioController.PlayReveal(result, opts)
 		end
 		return
 	end
-	-- an item landing in the roll slot (opts.Landing): its tier sound louder, over the ReelStop ding (Audio.Landing)
+	-- an item landing in the roll slot (opts.Landing, only while Audio.Landing.Sound is on): its tier sound louder,
+	-- over the ReelStop ding
 	local L = Audio.Landing or {}
 	AudioController.PlayTier(tier, opts and opts.Landing and { Volume = (L.ByTier and L.ByTier[tier]) or L.TierVolume or 1.8 } or nil)
 	-- a pull that was rare for this player's Luck gets an extra accent when its tier sound is a small one

@@ -584,10 +584,14 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 2. Land a second and a third in the same chain: each KACHING is a step higher.
 3. The next item resets the chain; the next multiplier's KACHING is back at the normal pitch.
 
-### Every item landing is heard (2026-12-15)
-1. Press Play, PLAY SOLO, leave Auto Roll on. After the ticker's clicks, every item that lands (Common turrets and structures too) plays a reel-stop ding plus its tier sound: a pop for Common, a chime for Uncommon, a brighter chime for Rare.
-2. A Luck multiplier still plays the KACHING, and it is louder than any item landing.
-3. Settings (ODDS) > "Skip animations below" set above an item's odds: that item lands quietly.
+### Items land silently, Luck badges KACHING (2026-12-16; replaces "Every item landing is heard")
+1. Press Play, PLAY SOLO, leave Auto Roll on. Before each result the ticker clicks as before. A turret or structure that
+   lands makes no sound at all: no reel-stop ding, no tier pop or chime (`Audio.Landing.Sound` is false).
+2. A Luck multiplier still plays the KACHING (higher with each step of a chain, bells from x5, jackpot from x10).
+3. A Double Roll twin card, a result that waits behind a big reveal, and a new roll deleted by a full bag are silent too.
+4. A rare pull (1 in 1K+ for you) still plays its cutscene with all its sounds.
+5. To log it: in the client, wrap `AudioController.Play` / `PlayTier` / `PlayReveal` to print each name with
+   `os.clock()`; over 30 rolls the only sounds between ticks are badge sounds and cutscenes.
 
 ### Sword icon (2026-12-15)
 1. Press Play: the lobby PLAY button, the PLAY menu header and PLAY SOLO show a flat cartoon steel sword (gold guard, brown grip, thick outline), not the fire sword. The Run Shop's Hot Ammo row shows the same sword.

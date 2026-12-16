@@ -1821,7 +1821,9 @@ function RevealController:Start()
 		-- the crystal lights up as it opens
 		flashGroup.GroupTransparency = BL.FlashFrom or 0.4
 		tween(flashGroup, t * 1.4, { GroupTransparency = 1 })
-		AudioController.Play("ReelStop") -- the landing ding (casino sounds)
+		if AudioController.ItemLandingSound() then -- regular items land silently (Audio.Landing.Sound)
+			AudioController.Play("ReelStop") -- the landing ding (casino sounds)
+		end
 		if ST.Enabled ~= false then
 			standLand(gemColor or WHITE)
 		end
@@ -2861,7 +2863,9 @@ function RevealController:Start()
 			if view and view.Parent then
 				tween(view, 0.2, { ImageTransparency = 0 })
 			end
-			AudioController.PlayTier(tierId, { Volume = 0.9 })
+			if AudioController.ItemLandingSound() then -- the twin is a regular item too: silent (Audio.Landing.Sound)
+				AudioController.PlayTier(tierId, { Volume = 0.9 })
+			end
 		end)
 		-- keep clear of the top-right HUD (on phones the slot sits right of the wave card, so the twin would run under
 		-- the Claim button): drop below any shown button it would cover. Every frame, as the slot slides with badges.
@@ -3020,7 +3024,9 @@ function RevealController:Start()
 			-- a big reveal is still showing: the badges go into it, this result shows after it settles
 			consumeRow()
 			pendingItem = result
-			AudioController.PlayReveal(result, { Skipped = true })
+			if AudioController.ItemLandingSound() then
+				AudioController.PlayReveal(result, { Skipped = true })
+			end
 			return
 		end
 		if mode == "cutscene" then
@@ -3049,9 +3055,11 @@ function RevealController:Start()
 		if not quiet then
 			slotFx(tostring(result.Rarity or "Common"), mode)
 		end
-		-- every landing is heard, Auto Roll included: the ding (pop) plus the tier sound (Audio.Landing). Auto results used
-		-- to skip the tier sound, so Common and Uncommon landed with only a ding as quiet as a tick.
-		AudioController.PlayReveal(result, quiet and { Skipped = true } or (mode == "pop" and { Landing = true }) or nil)
+		-- regular items land silently (user request 2026-12-16): no ding, no tier sound; the ticker before it still clicks
+		-- and Luck badges keep the KACHING. Audio.Landing.Sound = true brings back the ding plus the tier sound.
+		if AudioController.ItemLandingSound() then
+			AudioController.PlayReveal(result, quiet and { Skipped = true } or (mode == "pop" and { Landing = true }) or nil)
+		end
 		scheduleHide((S.Hold or 0.5) * speedK() + (S.Linger or 1.8))
 	end
 
@@ -3116,7 +3124,9 @@ function RevealController:Start()
 			end)
 			task.delay(1.15, function() label:Destroy() end)
 			if info.IsNew then
-				AudioController.Play("EnemyDeath", { Volume = 0.6, Speed = 0.8 }) -- a soft poof
+				if AudioController.ItemLandingSound() then -- silent with the other item sounds (Audio.Landing.Sound)
+					AudioController.Play("EnemyDeath", { Volume = 0.6, Speed = 0.8 }) -- a soft poof
+				end
 			end
 		end)
 	end
