@@ -469,16 +469,46 @@ local function holdScenario(itemId, spec, label)
 	return sq
 end
 
+-- the average ground monster (no flyers, no bosses) of a world's roster at a wave, from the game's data: health and
+-- hit on structures through WaveMath (so the scenarios follow every balance change), attack rate, speed, size
+local Worlds = requireInst(RS.Shared.Data.Worlds)
+local Enemies = requireInst(RS.Shared.Data.Enemies)
+local WaveMath = requireInst(RS.Shared.Util.WaveMath)
+local function gameMonster(worldId, wave, every)
+	local world = Worlds.ById[worldId] or error("no world " .. worldId)
+	local byId = {}
+	for _, e in ipairs(Enemies.List) do byId[e.Id] = e end
+	local w, h, sd, ar, sp, size = 0, 0, 0, 0, 0, 0
+	for _, r in ipairs(world.Roster) do
+		local e = byId[r.EnemyId]
+		if e and not e.Flying and not e.IsBoss and r.FirstWave <= wave then
+			w += r.Weight
+			h += r.Weight * WaveMath.Health(world, e, wave, 1, 1)
+			sd += r.Weight * WaveMath.StructureDamage(world, e, wave)
+			ar += r.Weight * e.AttackRate
+			sp += r.Weight * e.Speed
+			size += r.Weight * (e.Size or 1)
+		end
+	end
+	return { Name = ("%s w%d monster"):format(worldId, wave), Health = h / w, StructureDamage = sd / w, AttackRate = ar / w,
+		Speed = sp / w * (world.Waves.EnemySpeedMult or 1), Radius = 1.6 * size / w, Every = every }
+end
+
 local function scenarios()
 	if MODE == "hold" or MODE == "all" then
-		-- weak, middling and strong match-ups (monster numbers measured from the game's data: avg ground monster)
-		holdScenario("MilitiaCamp", { Name = "Grasslands w5 grunt", Health = 250, StructureDamage = 7.5, Every = 1.5 }, "Common, early")
-		holdScenario("MilitiaCamp", { Name = "Grasslands w25 grunt", Health = 642, StructureDamage = 16.9, Every = 1.0 }, "Common, outclassed")
-		holdScenario("FootmanHall", { Name = "Grasslands w25 grunt", Health = 642, StructureDamage = 16.9, Every = 0.8 }, "Rare")
-		holdScenario("KnightsHold", { Name = "Grasslands w99 grunt", Health = 5724, StructureDamage = 105, Every = 0.6 }, "Legendary")
-		holdScenario("KnightsHold", { Name = "Desert w25 grunt", Health = 2.0e5, StructureDamage = 120, Every = 1.0 }, "Legendary, Desert")
-		holdScenario("GildedPaladinHall", { Name = "Snow w1 grunt", Health = 3.5e7, StructureDamage = 4553, Every = 1.0 }, "Divine, Snow")
-		holdScenario("EternalLegionCitadel", { Name = "Volcano w50 grunt", Health = 2.0e10, StructureDamage = 1.0e6, Every = 0.8 }, "Infinite, Volcano")
+		-- early, outclassed, horde and mid-game match-ups (monsters from the game's data, gameMonster)
+		holdScenario("MilitiaCamp", gameMonster("Grasslands", 5, 1.5), "Common, early")
+		holdScenario("MilitiaCamp", gameMonster("Grasslands", 25, 1.0), "Common, outclassed")
+		holdScenario("FootmanHall", gameMonster("Grasslands", 25, 0.8), "Rare")
+		holdScenario("FootmanHall", gameMonster("Grasslands", 45, 0.25), "Rare in a horde")
+		holdScenario("KnightsHold", gameMonster("Grasslands", 99, 0.6), "Legendary, Grasslands")
+		holdScenario("ShieldbearerGarrison", gameMonster("Desert", 10, 1.0), "Epic, early Desert")
+		-- at the walls of the balance model's reference player (docs/design-review/balance/REPORT.md), a barracks
+		-- about as rare as their best structure there: everything is outclassed at a wall, by design
+		holdScenario("KnightsHold", gameMonster("Desert", 39, 1.0), "Legendary, at the 0-rebirth wall")
+		holdScenario("LionheartBarracks", gameMonster("Desert", 87, 1.0), "Mythic, at the 1-rebirth wall")
+		holdScenario("GildedPaladinHall", gameMonster("Snow", 89, 1.0), "Divine, at the 2-rebirth wall")
+		holdScenario("StarwardenGarrison", gameMonster("OceanIslands", 89, 0.8), "Celestial, at the 3-rebirth wall")
 	end
 	if MODE == "stress" or MODE == "all" then
 		clearAll()
