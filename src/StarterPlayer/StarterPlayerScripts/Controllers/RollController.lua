@@ -112,12 +112,14 @@ function RollController:Start()
 			}, btn)
 			UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
 			UIKit.stroke(dot, 2, UIKit.T.Color.Ink)
+			local runState = ReplicatedStorage:WaitForChild("RunState")
 			local function sync()
 				local n = tonumber(player:GetAttribute(def.Attr)) or 0
-				btn.Visible = n > 0
+				btn.Visible = n > 0 and runState:GetAttribute("IsCoop") ~= true -- solo only (D5)
 				dot.Text = n > 99 and "99+" or tostring(n)
 			end
 			player:GetAttributeChangedSignal(def.Attr):Connect(sync)
+			runState:GetAttributeChangedSignal("IsCoop"):Connect(sync)
 			sync()
 			btn.Activated:Connect(function()
 				local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MonetizationRequest")

@@ -6,6 +6,9 @@
 -- Player attributes: Pass_<key> = true, Revives (banked revives), Jackpots / MegaJackpots (stored jackpot spins,
 -- profile Jackpots = { Jackpot = n, Mega = n }), VIP (Double Roll pass: chat tag on clients, a trail here).
 -- ("UseJackpot", "Jackpot" | "Mega") queues one spin for the player's next roll (RollService:QueueJackpot).
+-- ("Prompt", key) opens the Roblox purchase prompt from the server, refused for a paid random item (Random in the
+-- data) when PolicyService says the player's paid random items are restricted (attribute PaidRandomRestricted; set
+-- the workspace attribute ForcePaidRandomRestricted in Studio to test it). TestGrant follows the same rule.
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local RunService = game:GetService("RunService")
@@ -157,11 +160,39 @@ local function checkPasses(player)
 	RunPlayerService:Sync(player)
 end
 
+-- Roblox paid random items policy: look it up once per player; unknown or failed counts as restricted (safe side)
+local PolicyService = game:GetService("PolicyService")
+local function checkPolicy(player)
+	player:SetAttribute("PaidRandomRestricted", true)
+	local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+	local restricted = not ok or type(info) ~= "table" or info.ArePaidRandomItemsRestricted == true
+	if IS_STUDIO and workspace:GetAttribute("ForcePaidRandomRestricted") == true then restricted = true end
+	if not ok then warn("[MonetizationService] policy lookup failed: " .. tostring(info)) end
+	if player.Parent then player:SetAttribute("PaidRandomRestricted", restricted) end
+end
+local function blocked(player, entry)
+	return entry ~= nil and entry.Random ~= nil and player:GetAttribute("PaidRandomRestricted") ~= false
+end
+local UNAVAILABLE = "Sorry, this item is unavailable in your region"
+
 function MonetizationService:Request(player, action, arg)
 	if action == "UseJackpot" and type(arg) == "string" and Monetization.Jackpots[arg] then
 		return require(script.Parent.RollService):QueueJackpot(player, arg)
 	end
+	if action == "Prompt" and type(arg) == "string" then
+		local entry, isPass = Monetization.Entry(arg)
+		if not entry then return false, "Bad request" end
+		if blocked(player, entry) then return false, UNAVAILABLE end
+		if (entry.Id or 0) == 0 then return false, "Coming soon" end
+		if isPass then
+			MarketplaceService:PromptGamePassPurchase(player, entry.Id)
+		else
+			MarketplaceService:PromptProductPurchase(player, entry.Id)
+		end
+		return true
+	end
 	if action == "TestGrant" and IS_STUDIO and type(arg) == "string" then
+		if blocked(player, (Monetization.Entry(arg))) then return false, UNAVAILABLE end
 		if Monetization.GamePasses[arg] then setPass(player, arg) return true, "Test: pass granted" end
 		if Monetization.Products[arg] then
 			return grant(player, arg), "Test: " .. Monetization.Products[arg].Name .. " granted"
@@ -186,6 +217,13 @@ function MonetizationService:Init()
 	for p in pairs(DataService.Profiles) do task.spawn(checkPasses, p) end
 	Players.PlayerAdded:Connect(watchVip)
 	for _, p in ipairs(Players:GetPlayers()) do watchVip(p) end
+	Players.PlayerAdded:Connect(function(p) task.spawn(checkPolicy, p) end)
+	for _, p in ipairs(Players:GetPlayers()) do task.spawn(checkPolicy, p) end
+	if IS_STUDIO then -- re-check when the Studio test switch flips
+		workspace:GetAttributeChangedSignal("ForcePaidRandomRestricted"):Connect(function()
+			for _, p in ipairs(Players:GetPlayers()) do task.spawn(checkPolicy, p) end
+		end)
+	end
 end
 
 return MonetizationService

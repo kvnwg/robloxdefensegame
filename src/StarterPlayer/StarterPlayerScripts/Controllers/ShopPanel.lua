@@ -15,6 +15,7 @@ local Monetization = require(ReplicatedStorage.Shared.Data.Monetization)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
 local UIKit = require(script.Parent.UIKit)
 local PanelKit = require(script.Parent.PanelKit)
+local ShopOdds = require(script.Parent.ShopOdds)
 
 local ShopPanel = {}
 local player = Players.LocalPlayer
@@ -41,19 +42,17 @@ local function commas(n)
 end
 
 -- kind = "Pass" | "Product". Returns ok, message (message only for TEST grants).
+-- Real purchases are prompted by the server ("Prompt"), which refuses paid random items where the rules restrict them.
 function ShopPanel.Buy(kind, key, entry)
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MonetizationRequest")
 	if entry.Id and entry.Id ~= 0 then
-		if kind == "Pass" then
-			MarketplaceService:PromptGamePassPurchase(player, entry.Id)
-		else
-			MarketplaceService:PromptProductPurchase(player, entry.Id)
-		end
-		return true
+		local ok, success, msg = pcall(function() return remote:InvokeServer("Prompt", key) end)
+		if not ok then return false, "Error" end
+		return success, (not success) and msg or nil
 	end
 	if not isStudio() then
 		return false, "Coming soon"
 	end
-	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MonetizationRequest")
 	local ok, success, msg = pcall(function() return remote:InvokeServer("TestGrant", key) end)
 	if not ok then return false, "Error" end
 	return success, msg
@@ -230,6 +229,10 @@ function ShopPanel.Build(gui)
 		table.insert(priceButtons, rec)
 		b.Activated:Connect(function()
 			if kind == "Pass" and player:GetAttribute("Pass_" .. key) then return end
+			if e.Random and player:GetAttribute("PaidRandomRestricted") ~= false then
+				flash("Sorry, this item is unavailable in your region", false)
+				return
+			end
 			task.spawn(function()
 				local ok, msg = ShopPanel.Buy(kind, key, e)
 				if msg then flash(msg, ok) end
@@ -278,6 +281,7 @@ function ShopPanel.Build(gui)
 		local H = SH.Hero
 		local c = card(body, H.Top, H.Bottom, { Name = "Hero", Size = UDim2.new(1, 0, 0, H.Height), Order = nextOrder() })
 		table.insert(popIns, c)
+		ShopOdds.Button(c, gui, key, e, { Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(60, 24), ZIndex = 9 })
 		local art = UIKit.new("Frame", {
 			Name = "Art", BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(0, H.Height - 12, 1, -12), ZIndex = 4,
 		}, c)
@@ -343,7 +347,7 @@ function ShopPanel.Build(gui)
 		bob(icon, id == "Mega" and 3 or 1)
 		local title = stroked(UIKit.label(band, {
 			Name = "Title", Text = string.upper(def.Name) .. "  " .. J.Mult, TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(78, 8), Size = UDim2.new(1, -240, 0, 32), Max = 30, ZIndex = 6,
+			Position = UDim2.fromOffset(78, 8), Size = UDim2.new(1, -78 - 238, 0, 32), Max = 30, ZIndex = 6,
 		}), 3)
 		if J.Rainbow then
 			local g = UIKit.new("UIGradient", { Name = "Rainbow", Color = UIKit.rainbowSequence(0, 0.8, 0.55, 1) }, title)
@@ -351,7 +355,7 @@ function ShopPanel.Build(gui)
 		end
 		stroked(UIKit.label(band, {
 			Name = "Line", Text = J.Line, TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(78, 42), Size = UDim2.new(1, -240, 0, 22), Max = 17, ZIndex = 6,
+			Position = UDim2.fromOffset(78, 42), Size = UDim2.new(1, -78 - 238, 0, 22), Max = 17, ZIndex = 6,
 		}), 2)
 		local have = stroked(UIKit.label(band, {
 			Name = "Have", Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(140, 20),
@@ -369,6 +373,14 @@ function ShopPanel.Build(gui)
 			end)
 		end)
 		table.insert(useButtons, { Button = use, Have = have, Attr = def.Attr, Name = def.Name })
+		-- the odds of one spin, before buying (paid random items rules)
+		local firstKey = nil
+		for _, it in ipairs(sortedIn(Monetization.Products, id)) do firstKey = firstKey or it end
+		if firstKey then
+			ShopOdds.Button(band, gui, firstKey.Key, firstKey.Entry, {
+				AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -160, 1, -8), Size = UDim2.fromOffset(64, 36), ZIndex = 8,
+			})
+		end
 		-- three offers
 		local row, w = rowOf(SH.CardHeight, 3)
 		for i, it in ipairs(sortedIn(Monetization.Products, id)) do
@@ -434,6 +446,7 @@ function ShopPanel.Build(gui)
 			d.TextSize = 13
 			d.TextWrapped = true
 			priceButton(c, "Pass", it.Key, e, {})
+			if e.Random then ShopOdds.Button(c, gui, it.Key, e, {}) end
 		end
 	end
 	-- how the Luck passes stack (like the reference's "x5 + x20 = x100" strip)
@@ -468,6 +481,7 @@ function ShopPanel.Build(gui)
 				ZIndex = 6, Sparkles = false,
 			})
 			bob(ic, j + 9)
+			if e.Random then ShopOdds.Button(c, gui, it.Key, e, { Size = UDim2.fromOffset(46, 20) }) end
 			stroked(UIKit.label(c, {
 				Name = "Name", Text = e.Name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 54),
 				Size = UDim2.new(1, -12, 0, 20), Max = 16, ZIndex = 6,
@@ -569,9 +583,15 @@ function ShopPanel.Build(gui)
 
 	---------------------------------------------------------------- state
 	local function refresh()
+		local restricted = player:GetAttribute("PaidRandomRestricted") ~= false
 		for _, r in ipairs(priceButtons) do
 			local owned = r.Kind == "Pass" and player:GetAttribute("Pass_" .. r.Key)
-			if owned then
+			if not owned and r.Entry.Random and restricted then
+				-- paid random items aren't sold where the rules restrict them (PolicyService, checked on the server too)
+				r.Label.Text = "UNAVAILABLE"
+				UIKit.bevelFill(r.Button, SH.Price.Owned, { Lip = 0.16, Thickness = 2.5, Outline = INK })
+				local st = r.Label:FindFirstChild("TextStroke"); if st then st.Color = INK end
+			elseif owned then
 				r.Label.Text = "OWNED"
 				UIKit.bevelFill(r.Button, SH.Price.Owned, { Lip = 0.16, Thickness = 2.5, Outline = INK })
 				local st = r.Label:FindFirstChild("TextStroke"); if st then st.Color = INK end
@@ -590,6 +610,9 @@ function ShopPanel.Build(gui)
 				u.Button.BackgroundColor3 = T.Color.Neutral
 			elseif not run then
 				u.Button.Text = "USE IN A RUN"
+				u.Button.BackgroundColor3 = T.Color.Neutral
+			elseif (ReplicatedStorage:FindFirstChild("RunState") or player):GetAttribute("IsCoop") == true then
+				u.Button.Text = "SOLO RUNS ONLY"
 				u.Button.BackgroundColor3 = T.Color.Neutral
 			else
 				u.Button.Text = "USE 1"
@@ -666,7 +689,8 @@ function ShopPanel.Build(gui)
 		end
 	end
 	player.AttributeChanged:Connect(function(name)
-		if frame.Visible and (string.sub(name, 1, 5) == "Pass_" or name == "Jackpots" or name == "MegaJackpots") then refresh() end
+		if frame.Visible and (string.sub(name, 1, 5) == "Pass_" or name == "Jackpots" or name == "MegaJackpots"
+			or name == "PaidRandomRestricted") then refresh() end
 	end)
 	local rs = ReplicatedStorage:FindFirstChild("RunState")
 	if rs then rs:GetAttributeChangedSignal("State"):Connect(function() if frame.Visible then refresh() end end) end

@@ -63,3 +63,40 @@ Final: `final_desktop_featured.jpg`, `final_desktop_mega.jpg`, `final_phone_feat
   (GPU frame time 0), the GUI was. The models in the gems are the same views as before.
 - 10 spins cost 49.9 Robux each, a little more than 1 spin (49), as asked, so that card says "Most Spins", not
   "Best Value"; 5 spins (47.8 each) is the Best Value.
+
+## Paid random items: ODDS and the region block (Roblox policy)
+Jackpot spins, the Luck passes and potions, Double Roll (a second random item) and Trait Rerolls are paid random
+items under Roblox's rules. Those rules ask for:
+- every outcome's odds as percentages that add up to 100%, shown before buying, behind a button with a word on it
+  (not a bare info icon);
+- for a luck boost, its effect in numbers, with odds that follow the boosts you have;
+- no sale where `PolicyService` says paid random items are restricted.
+
+What was built:
+- **ODDS buttons** (blue pill, the header colour of the window) on the 9 offers they apply to: the Double Roll card,
+  the Jackpot and Mega bands, x3 Luck, x1.5 Luck, both Luck Potions and both Trait Reroll packs (`odds_buttons_r1.jpg`).
+- **The window** (`ShopOdds`, numbers from `Shared.Util.RollOdds`), worked out from your live Luck and the world
+  you're in:
+  - Jackpot: every item tier at your Luck x1,000 / x10,000 (`odds_jackpot_r1.jpg`).
+  - Luck boosts: every result "Now" and "With it" (`odds_luck3x_r1.jpg`).
+  - Every item roll: the mutation chances.
+  - Trait Rerolls: each trait.
+  - Under the list, the rounding note.
+- **Region block:** the server checks the policy on join and refuses `Prompt` / `TestGrant` for these items while
+  restricted. Their price buttons read UNAVAILABLE (`restricted_passes.jpg`) and the HUD's featured offer skips them.
+
+Checked:
+- The odds math against 200,000 simulated rolls at Luck 1 and 1,500. Every tier matched within sampling noise, e.g.
+  Rare 61.52% vs 61.42% at Luck 1,500, and the Luck badge 18.65% vs 18.61%. Every list sums to 1.
+- With `ForcePaidRandomRestricted` on: a Jackpot TEST grant and a 3x Luck prompt were refused with "Sorry, this item
+  is unavailable in your region", while 2x Coins was granted.
+
+Round 1 critique and fixes:
+- The Mega title ran under the band's ODDS button. Its title and line now stop short of ODDS and USE.
+- Tiny odds printed as a row of zeros ("0.000000000008610%") that the text shrank to fit. Below 0.000001% they now
+  read "8.610e-12%".
+- "Luck badge (x2 to x1,000 on your next roll)" wrapped onto two lines in a one-line row. Now each badge has its own
+  line ("Luck badge x2" ... "x1,000"), which is also more complete, with one line above the table saying what a
+  badge does.
+- The Jackpot intro said "now x1 x 1,000 = x1K"; it now reads "Luck x1 becomes x1K".
+
