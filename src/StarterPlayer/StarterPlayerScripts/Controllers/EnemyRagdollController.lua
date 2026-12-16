@@ -275,7 +275,23 @@ local function ragdoll(model)
 	end)
 end
 
+-- a monster killed mid-flash gets its own colours back before the copy, so its ragdoll is never white
+local hitReact -- EnemyHitReactController (loaded on first use; false if missing)
+local function unflash(model)
+	if hitReact == nil then
+		local mod = script.Parent:FindFirstChild("EnemyHitReactController")
+		local ok, m = pcall(function()
+			return mod and require(mod)
+		end)
+		hitReact = (ok and type(m) == "table" and m.Restore) and m or false
+	end
+	if hitReact then
+		pcall(hitReact.Restore, model)
+	end
+end
+
 local function die(model)
+	unflash(model)
 	local ok, err = pcall(ragdoll, model)
 	if not ok then warn("[EnemyRagdollController] " .. tostring(err)) end
 	hideOriginal(model)
