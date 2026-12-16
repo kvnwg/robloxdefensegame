@@ -668,3 +668,11 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 2. Open the Shop: "DOUBLE ROLL", section titles, tab names and perk chips take turns. Coloured words (the green badge numbers, "Reward Ready!") get a white light instead of a gold one.
 3. Open any menu so the roll bar slides away: its numbers no longer get a turn.
 4. Device emulator (a phone): the Daily window's day names and counts glint the same way.
+
+### Fortress look (2026-12-16)
+1. Start a solo Grasslands run. In the client command bar run `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "EternityCitadel")` and the same with `"MoonstoneHall"`, then place both from the STRUCTURES panel.
+2. Moonstone Hall (3 × 2): the four corner rooms are towers, with gold parapets on corbels, a crimson banner on the outer side wall and a tall one beside the door. The middle rooms are plain.
+3. Eternity Citadel (3 × 3): rainbow banners on the four towers and on the keep's front above the front-middle room, a rainbow crown of 8 crystals floating over the keep, rainbow flags, a dark stepped footing around the whole fortress. No crystals on the pillar caps.
+4. Stand in front of the Eternity Citadel and press DEBUG "Hit structure 30%" three times (a hit never carries on into the next room): each hit drops the nearest room into rubble ("A room of your Eternity Citadel fell! 8 of 9 left", then 7, then 6). When the front-middle room falls, the keep's banner shows behind it; a falling tower takes its banner and parapet with it; the footing stays.
+5. Check a Divine (e.g. Sunken Cathedral) on a light wall: pale gold banners with a dark frame and a dark diamond, never olive.
+

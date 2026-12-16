@@ -32,7 +32,7 @@ ReplicatedStorage/Shared/Data/UI.lua 41349 3010618532
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 12694 31918366
 ReplicatedStorage/Shared/Data/Worlds.lua 34617 3483967319
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 7662 352041136
-ReplicatedStorage/Shared/Util/ItemModels.lua 64454 1782318532
+ReplicatedStorage/Shared/Util/ItemModels.lua 71620 2595427988
 ReplicatedStorage/Shared/Util/ItemStats.lua 1178 2206305969
 ReplicatedStorage/Shared/Util/NumberFormat.lua 3191 3469653637
 ReplicatedStorage/Shared/Util/PlacementRules.lua 12600 3459380065
