@@ -6,8 +6,9 @@
 --  * Ground spots snap to GameConfig.Placement.GridSize (G / gamepad X / GRID button toggles it).
 --    Rooms snap edge to edge (glowing edges on placed rooms, the active one turns green). Turrets snap
 --    to free compatible room/platform slots within Placement.SlotSnap studs (glowing pads).
---  * Range ring under the ghost: turret Range, wall / barricade / spiked ring AttractRadius
---    (ItemStats.Compute with the entry's mutation and trait).
+--  * Range ring under the ghost: turret Range, wall / barricade / spiked ring AttractRadius, war bell LureRadius
+--    (ItemStats.Compute with the entry's mutation and trait). Preview() tells LaunchPadController where a launch pad
+--    ghost stands, so it can draw the pad's arc.
 --  * Keys come from ReplicatedStorage.Inputs.BuildContext (R / gamepad Y rotate, Q / Backspace /
 --    gamepad B cancel, gamepad R2 place, G / gamepad X grid) and PlayContext.ToggleBuild (B / DPad up).
 --    Left click places on PC. ROTATE / PLACE / CANCEL buttons always show (touch).
@@ -229,6 +230,9 @@ local function ringFor(item, entry)
 	end
 	if (st.AttractRadius or 0) > 0 then
 		return { Radius = st.AttractRadius, Color = RING_COLOR.Attract }
+	end
+	if (st.LureRadius or 0) > 0 then -- a war bell's reach (Data.Gadgets)
+		return { Radius = st.LureRadius, Color = RING_COLOR.Attract }
 	end
 	if (st.BlastRadius or 0) > 0 then
 		return { Radius = st.BlastRadius, Color = RING_COLOR.Blast }
@@ -683,6 +687,14 @@ end
 
 function BuildController.IsBuilding(): boolean
 	return current ~= nil
+end
+
+-- what is being placed and where: item, the ghost's target (its hitbox CFrame) and whether the spot is valid; nil when
+-- not placing (LaunchPadController draws a pad's arc from it)
+function BuildController.Preview()
+	local s = current
+	if not (s and s.Ghost and s.Ghost.Target) then return nil end
+	return s.Item, s.Ghost.Target, s.Valid
 end
 
 function BuildController.Stop()

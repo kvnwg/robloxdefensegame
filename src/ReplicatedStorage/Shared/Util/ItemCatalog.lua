@@ -1,4 +1,4 @@
--- ItemCatalog: one lookup over every item data module (Turrets, Structures).
+-- ItemCatalog: one lookup over every item data module (Turrets, Structures, Barracks, Gadgets).
 -- Adds each item's Rarity (from its Chance), turret role stats (Data.TurretRoles), turret size and design
 -- (Data.TurretDesigns: ModelScale, Design), fortress grids and spiked-ring stats (GameConfig.Placement.Fortress /
 -- GameConfig.Spikes) and builds per-world roll pools.
@@ -10,7 +10,8 @@ local TurretRoles = require(Data:WaitForChild("TurretRoles"))
 local TurretDesigns = require(Data:WaitForChild("TurretDesigns"))
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 
-local CATEGORY_MODULES = { "Turrets", "Structures", "Barracks" } -- Barracks: Data.Barracks.Items (structures that train soldiers)
+-- Barracks: Data.Barracks.Items (structures that train soldiers); Gadgets: Data.Gadgets.Items (war bells, launch pads)
+local CATEGORY_MODULES = { "Turrets", "Structures", "Barracks", "Gadgets" }
 
 local ItemCatalog = {}
 
@@ -143,6 +144,7 @@ for _, moduleName in ipairs(CATEGORY_MODULES) do
 		if item.Category == "Structure" then
 			applyFortress(item, rarity)
 			applySpikes(item, rarity)
+			if item.Kind == "Bell" or item.Kind == "LaunchPad" then require(script.Parent:WaitForChild("GadgetMath")).Apply(item, rarity) end
 		end
 		-- Barracks: the building's size by tier, its own trait list and its squad's stats (Util.BarracksMath)
 		if item.Kind == "Barracks" then require(script.Parent:WaitForChild("BarracksMath")).Apply(item, rarity) end

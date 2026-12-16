@@ -41,6 +41,7 @@ local STAT_ICONS = {
 	Chains = "FireRate", Slow = "Frost", Regen = "Heart", Attract = "Range", Kills = "Kills",
 	Pierce = "Damage", Melt = "Damage", Spill = "Damage", SpikeDps = "Damage", SpikeTargets = "Damage",
 	SquadDps = "Damage", Soldiers = "Turret", Train = "Timer", -- a barracks (Data.Barracks)
+	Lure = "Range", Ring = "Timer", Stop = "Warning", Landing = "Damage", Reach = "Range", -- war bells, launch pads
 }
 local STAT_TIPS = {
 	Damage = "Damage per hit", FireRate = "Shots per second", Range = "Targeting range (studs)",
@@ -52,6 +53,9 @@ local STAT_TIPS = {
 	SpikeDps = "Damage a second to every monster touching it", SpikeTargets = "How many monsters it hurts at once",
 	SquadDps = "Damage a second of its whole squad", Soldiers = "Soldiers it keeps fighting in front of it",
 	Train = "Seconds to train a fallen soldier again",
+	Lure = "Ground monsters this close turn on it when it rings", Ring = "Seconds between rings",
+	Stop = "Its ring stops the monsters it calls for this long (no damage)",
+	Landing = "Damage a thrown monster takes when it lands", Reach = "How far it throws you onto a roof (studs)",
 }
 
 local function fmt(n)
@@ -313,7 +317,7 @@ function SelectController:Start()
 		UIKit.rarityFrame(panel, item.Rarity, { Thickness = math.max(3, (require(RS.Shared.Data.UI).RarityFrame.Thickness[(UIKit.rarity(item.Rarity) or {}).Order or 1] or 3)) })
 		local r = UIKit.rarity(item.Rarity)
 		local tierName = string.upper((r and (r.Name or r.Id)) or tostring(item.Rarity))
-		local catText = item.Category == "Turret" and string.upper(item.RoleLabel or "TURRET") or string.upper(tostring(kind))
+		local catText = item.Category == "Turret" and string.upper(item.RoleLabel or "TURRET") or string.upper(tostring(item.RoleLabel or kind))
 		tierLabel.Text = tierName .. " " .. catText .. "  ·  " .. NumberFormat.Odds(item.Chance or 0)
 		-- the tier's own colour ramp; the name also glows / smokes from Epic up (Data.UI.RarityText)
 		RarityText.Apply(nameLabel, item.Rarity, { Full = true })
@@ -366,6 +370,15 @@ function SelectController:Start()
 				stat("SpikeDps", "💥", fmt(stats.Damage or 0) .. "/s each")
 				stat("SpikeTargets", "✹", "hits " .. tostring(item.SpikeTargets or 1) .. " at once")
 			end
+			if kind == "Bell" and item.Bell then -- war bell (Data.Gadgets): monsters in reach turn on it when it rings
+				stat("Lure", "◎", fmt(stats.LureRadius or 0) .. " lure")
+				stat("Ring", "⚡", "rings every " .. tostring(item.Bell.Every) .. "s")
+				if (item.Bell.Stop or 0) > 0 then stat("Stop", "!", "stops them " .. tostring(item.Bell.Stop) .. "s") end
+				ringRadius, ringColor = stats.LureRadius, RING_COLORS.Attract
+			elseif kind == "LaunchPad" and item.Pad then -- launch pad: throws you onto roofs, monsters back
+				stat("Landing", "💥", fmt(stats.Damage or 0) .. " landing hit")
+				stat("Reach", "➤", fmt(item.Pad.Range) .. " reach")
+			end
 			if (stats.Regen or 0) > 0 then
 				stat("Regen", "✚", fmt(stats.Regen) .. "/s regen")
 			end
@@ -374,7 +387,7 @@ function SelectController:Start()
 				ringRadius, ringColor = stats.AttractRadius, RING_COLORS.Attract
 			end
 		end
-		if item.Category == "Turret" or kind == "Spikes" or kind == "Barracks" then
+		if item.Category == "Turret" or kind == "Spikes" or kind == "LaunchPad" or kind == "Barracks" then
 			stat("Kills", "☠", "0 kills")
 		end
 		local rows = math.ceil(order / 2)

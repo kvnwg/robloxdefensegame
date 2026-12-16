@@ -15,6 +15,8 @@
 --     rest-pose muzzle in math and sets AimAt/AimTime); TurretAimController animates it on clients.
 --   * Rooms/platforms: Attachments "Slot_Roof_<n>" / "Slot_Wall_<n>" on the Hitbox; WorldCFrame =
 --     where a mounted turret's bottom-center sits, upright, LookVector outward.
+--   * War bells and launch pads (Kind "Bell" / "LaunchPad", Data.Gadgets): built by Util.GadgetModels (a "Bell" Model swung
+--     about the Hitbox's "BellPivot" Attachment; a "Plate" Model that springs up), StructureFxController animates them.
 --   * Spiked rings (Kind "Spikes", GameConfig.Spikes; lanterns were removed 2026-12-16): spikes leaning out all round a
 --     low base ring, a gap at the front (-Z) for players; the hitbox is the square round the ring (item.Round: the server
 --     treats it as a disc). Spike points are pyramids of four CornerWedgeParts (buildSpikes).
@@ -1359,6 +1361,15 @@ local function buildSpikes(item, model)
 	if t.Crystals > 0 then crystalRing(model, L, t.Crystals, rs * 0.45, y0 + H + 1.2, 0.6) end
 end
 
+-- War bells and launch pads (Data.Gadgets) are built by Util.GadgetModels with these helpers and this look.
+local GADGET_KIT = {
+	part = part, cylX = cylX, cylY = cylY, cylZ = cylZ, ball = ball, crystal = crystal, pyramid = pyramid,
+	cornerWedge = cornerWedge, hitbox = hitbox, look = look, sparkles = sparkles, glowLight = glowLight,
+	crystalRing = crystalRing, darker = darker, lighter = lighter, lum = lum,
+	RAINBOW = RAINBOW, WHITE = WHITE, GOLD = GOLD, SILVER = SILVER, IRON = IRON, BLACK = BLACK, WOOD = WOOD,
+	SOLID = SOLID, SMALL = SMALL,
+}
+
 ---------------------------------------------------------------- mutation look
 
 -- the mutation's colour wash over the visible parts of container (Golden turns them to polished metal)
@@ -1423,6 +1434,7 @@ function ItemModels.Build(item, mutationId: string?)
 		elseif k == "Wall" then buildWall(item, model)
 		elseif k == "Barricade" then buildBarricade(item, model)
 		elseif k == "Spikes" then buildSpikes(item, model)
+		elseif k == "Bell" or k == "LaunchPad" then require(script.Parent:WaitForChild("GadgetModels")).Build(item, model, GADGET_KIT)
 		else
 			hitbox(model, item.Footprint)
 			part(model, "Block", item.Footprint, CFrame.new(), item.Color, SP, SOLID)

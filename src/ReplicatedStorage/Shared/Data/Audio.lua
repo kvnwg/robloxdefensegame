@@ -110,6 +110,13 @@ Audio.Sfx = {
 	Explosion    = { Id = id(138533090376585), Volume = 0.55, Pitch = 0.07, Gap = 0.12 },    -- Explosion Blast Impact Boom
 	EnemyHit     = { Id = id(9113225986), Volume = 0.3, Pitch = 0.1, Gap = 0.09 },           -- Axe Impact Giant Thuddy Hits On Wood Floor 5 (PSE)
 	SpikeHit     = { Id = id(9113225986), Volume = 0.2, Speed = 1.35, Pitch = 0.12, Gap = 0.12 }, -- the same axe hit, higher: a spiked ring stabs (StructureFxController)
+	-- war bells and launch pads (StructureFxController, LaunchPadController); stand-ins made from sounds the game
+	-- already uses, to be swapped for a real bell toll and spring after a listen in Studio
+	BellToll     = { Id = id(81975878080511), Volume = 0.9, Speed = 0.42, Pitch = 0.03, Gap = 0.25 },  -- VC spin chime 5, slowed into a deep bell
+	BellBoom     = { Id = id(9125484526), Volume = 0.45, Speed = 1.1, Gap = 0.25 },                     -- Deep Hits Big Reverberant Booms (PSE): the bell's body
+	PadSpring    = { Id = id(9125819208), Volume = 0.45, Speed = 1.35, Pitch = 0.06, Gap = 0.1 },      -- Robot Impact Metal Clangs (PSE), higher: the spring
+	PadLaunch    = { Id = id(137081214744553), Volume = 0.55, Speed = 0.8, Pitch = 0.05, Gap = 0.15 }, -- whoosh, lower: up you go
+	PadLand      = { Id = id(9119912427), Volume = 0.5, Speed = 0.9, Pitch = 0.06, Gap = 0.15 },       -- Table Impact Drop (PSE): you land
 	-- Barracks soldiers (SoldierController): ids already used above, tuned for little soldiers
 	SoldierHit   = { Id = id(9113225986), Volume = 0.16, Speed = 1.2, Pitch = 0.12, Gap = 0.12 },  -- the axe hit, lighter: a soldier's swing lands
 	SoldierFall  = { Id = id(9125640290), Volume = 0.28, Speed = 0.8, Pitch = 0.08, Gap = 0.25 },  -- Magic Poofs (PSE), lower: a soldier falls

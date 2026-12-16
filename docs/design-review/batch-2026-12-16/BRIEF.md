@@ -173,6 +173,19 @@ FIXES line: "Add the Barracks".
   (upgrades, Rebirth Stats, augments, manning) don't reach soldiers but mutations and traits do, and late in a world a
   squad slows a horde rather than stopping it.
 
+## Part O: war bells and launch pads (merge of commit ef04392)
+FIXES line: "by the way the spiked ring was just an idea, i just need u to come up with more creative ideas thatn just
+blocks of buildings u know?" (its bell and pad half).
+- Everything (5 new modules, 12 changed scripts, checks with the Output lines to look for, desktop and phone
+  screenshots) is in `docs/design-review/creative-structures/BRIEF-bell-pad.md`. No new service and no change to
+  `ORDER`: `StructureEffectService` makes `Remotes.LaunchPad` itself.
+- Test with `GiveItem` (WatchBell, ThunderclapBell, StarfallBell, SpringBoard, CometPad, StoneKeep), as that brief
+  says. Check that a player can walk onto a pad from every side, and that a launch lands you standing on a roof.
+- The offline renders there only approximate Roblox: judge the look and do the review rounds in Studio.
+- Tell the user: the 5 sounds are stand-ins re-pitched from the game's own; roofs lower than 9 studs (8-stud rooms,
+  Epic and Legendary fortresses, platform decks) are still in reach of ground monsters, so a launch pad onto them is a
+  shortcut, not safety; the balance model doesn't count bells or pads yet.
+
 ## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
@@ -184,6 +197,5 @@ FIXES line: "also use roblox assets for really nice structures that we can use".
 - If no kit beats the code-built look, say so with the screenshots and keep ours.
 
 ## Still coming in this batch
-Builders are still working on the creative structures (pendulum axe arch, lightning fence, flame brazier, war bell,
-launch pad); then the balance is re-tuned for the bigger item pool. Their parts get added here when
-they are merged.
+The pendulum axe arch, lightning fence and flame brazier are being merged next; then the balance is re-tuned for the
+bigger item pool. Their parts get added here when they are merged.

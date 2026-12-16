@@ -526,7 +526,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 11. Sell a structure with a turret on it: the turret goes back to your bag, as before.
 
 ### New structures, tag declutter (2026-12-15; lanterns removed 2026-12-16)
-1. Press Play, PLAY SOLO. Open ODDS: the list includes Aurora Deck, Prismatic Rampart, Nebula Dais and Paradox Barrier, and no lantern (181 items in the game since D28).
+1. Press Play, PLAY SOLO. Open ODDS: the list includes Aurora Deck, Prismatic Rampart, Nebula Dais and Paradox Barrier, and no lantern (191 items in the game since D29).
 2. Place a Stilt Platform and mount two turrets side by side on its roof (build mode, roof pads). From the plaza only one tag shows where they overlap, and the platform's own tag is hidden. Move the camera until they separate: both turret tags fade in.
 3. Let enemies hit the platform: its tag and health bar appear above the turrets, clear of their models.
 4. Test > Device > iPhone: place two spiked rings next to each other; their tags never run into each other (the rarer one stays).
@@ -756,7 +756,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
    / 30 studs) and which ring piles were picked up (none / 10–16 / 10–28 studs).
 
 ### Spiked rings, no lanterns (2026-12-16)
-1. Press Play, PLAY SOLO. ODDS lists no lantern (Grasslands: 133 items); the Index (181 items) has no lantern tiles; a long Auto Roll never gives one.
+1. Press Play, PLAY SOLO. ODDS lists no lantern (Grasslands: 141 items); the Index (191 items) has no lantern tiles; a long Auto Roll never gives one.
 2. DEBUG SetWave 20, START WAVE. From the client command bar give a ring: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "ThornRing")` (then `RazorHalo`, `EndlessThornwheel`). Place it on a road about 60 studs out.
 3. Monsters near it turn to it and crowd round it (never inside), take orange damage numbers and die; bursts fly off the spikes next to them with a soft stab. Every 5 s the Output prints `[StructureEffectService] <ring> (<tier>) of <you>: X damage/s to N monsters, K kills in 5 s`. Fliers pass over it unhurt.
 4. Walk in through the ring's gap: ground monsters can't reach you while it stands. DEBUG Hit structure 30% next to it: the tag's health bar drops.
@@ -787,3 +787,11 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 4. Output: `[Barracks] <you>'s Footman Hall lost a Footman to ...`, `... trained a new Footman (3/3)`, and every 10 s `...: N kills, X damage in the last 10 s (total ...)`. Soldier report prints every squad.
 5. Frame time: 3 Eternal Legion Citadels (15 soldiers, the solo cap) in a horde, read Workspace attributes SoldierStepMs and SoldiersAlive and Stats; then Soldier stress (40 soldiers, the server cap) and read them again; press it again and Clear soldiers.
 6. Move the barracks: the squad follows. Sell it: its soldiers vanish and the Output prints "is gone" with its totals. Bats fly past the squad. Checkpoint CONTINUE: the barracks comes back and musters a new squad.
+
+### War bells and launch pads (2026-12-16)
+1. Press Play, PLAY SOLO. DEBUG SetWave 20, START WAVE. From the client command bar give items: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "WatchBell")` (also `ThunderclapBell`, `StarfallBell`, `SpringBoard`, `CometPad`, `StoneKeep`).
+2. Place the Watch Bell on a road about 60 studs out (the ghost shows a 32-stud ring). Every ~6.5 s it swings, a gold ring runs out over the ground, a deep toll sounds and "!" pops over monsters; ground monsters in the ring turn and attack it, flyers don't. Every 5 s the Output prints `[StructureEffectService] Watch Bell (Uncommon) of <you>: rang N times in 5 s, lured M monsters (B bosses briefly), stopped S`. The Thunderclap Bell also stops monsters for half a second; a boss turns for ~1.6 s, then goes on.
+3. Monsters touching a wall attack the wall first; monsters fighting a barracks' soldiers keep fighting them; with two bells they go to the nearer one.
+4. Place the Stone Keep, then the Spring Board about 20 studs in front of it, turned (R) until the dotted arc ends on the roof. Near the pad a dotted arc and a gold ring show the landing. Step on: you fly onto the roof and land standing; the Output prints `... threw <you> onto a roof, N studs away, +M studs up`. Facing no roof, you land on the ground ahead (white ring). No launch while placing, manning a turret or sitting.
+5. A pad on a road in a horde throws up to 3 monsters (Spring Board) at a time back towards their rift with a backflip; they take a hit when they land, never inside a structure. Bosses and flyers walk over it. The Output prints `... threw N monsters back in 5 s, D landing damage, K kills` every 5 s.
+6. Bag: pads show LANDING HIT. Tags: WAR BELL / LAUNCH PAD. Select card: bell Lure, Rings every, Stops them (Mythic+); pad Landing hit, Reach, Kills.
