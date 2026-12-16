@@ -446,7 +446,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
   | Source | Amount |
   |---|---|
-  | Every kill (every player in the run gets it) | `CoinReward` × `Coins.KillGrowthPerWave` (1.04)^(wave−1) × `Coins.WorldMultiplier` (4)^(world−1) × horde `RewardMult` × the Coin multiplier |
+  | Every kill (every player in the run gets it; dropped as gold to pick up, D21) | `CoinReward` × `Coins.KillGrowthPerWave` (1.04)^(wave−1) × `Coins.WorldMultiplier` (4)^(world−1) × horde `RewardMult` × the Coin multiplier |
   | Boss kill | the same × `Coins.BossBounty` (3), "Boss bounty!" toast |
   | Wave clear | `Coins.WaveClearBonus` (30) × 1.045^(wave−1) × world scale × Coin multiplier × Wave Bonus |
   | World clear | `Coins.ClearBonusFrac` (0.5) × the run's kill Coins |
@@ -504,6 +504,11 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Monster strength per world** (`WaveMath.Health`): `Waves.HealthMult` and `FinalBossMult` (new), `HealthGrowthPerWave` (Grasslands 11% a wave, the rest 5%), `BossHealthMult`.
 - **Hits on structures grow with the monsters** (`WaveMath.StructureDamage`): Damage x the world's monster strength x `Combat.StructureDamageMult` (0.013), never less than the old hit.
 - Roll Speed hexes cost 80 to 800K; each world's `CoopPreset.Luck` is what a pair needs to clear it; 7 turrets and 5 structures ("Expansion 4") fill the gaps of the item ladder.
+
+### D21. Gold on the ground (user request 2026-12-16, review `docs/design-review/gold-drops/`)
+- "money shouldn't go directly into ur pocket. u should have to go collect the gold on the ground."
+- Kill Coins (and the Lucky trait bonus) drop as a pile of gold where the monster fell, one pile per player (each sees only theirs). Close drops merge (`Data.CoinDrops.MergeRadius`). Walking within `PickupRadius` pays it (the gold flies into you). Piles last `LifeSeconds` after their last drop. A world clear pays what is left; any other end of a run loses it.
+- Everything else (wave clear, world clear, selling, daily, quests, spins) still pays at once. D17's table is otherwise unchanged.
 
 ## Map rules (all worlds)
 
@@ -576,7 +581,7 @@ Hand-crafted world art to `docs/art-direction.md` and the Design quality bar: an
 - [x] World 3: Snow
 - [x] World 4: Swamp
 - [x] World 5: Volcano
-- [ ] World 6: Ocean islands
+- [ ] World 6: Ocean islands (worlds 6-8 paused by the user 2026-12-16; they show COMING SOON in game, `Data.Lobby.ComingSoon`)
 - [ ] World 7: Haunted forest
 - [ ] World 8: Sky realm
 

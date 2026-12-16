@@ -30,8 +30,8 @@ end
 
 -- a sparkle that pops out of the icon's edge, flies a little way out and shrinks away (parented to the tile, so it
 -- can leave the icon's box)
-local function popSparkle(e, c)
-	local a = c.Angle and math.rad(c.Angle) or math.random() * TAU
+local function popSparkle(e, c, angle)
+	local a = angle or (c.Angle and math.rad(c.Angle)) or math.random() * TAU
 	local hs = e.Holder.Size
 	local dx, dy = math.cos(a), math.sin(a)
 	local r0 = c.From or 0.7
@@ -42,6 +42,17 @@ local function popSparkle(e, c)
 		Position = start, Size = math.floor(rnd(c.Size)), ZIndex = c.ZIndex or 7, Static = true,
 		Color = colors[math.random(#colors)], Rotation = math.random(0, 45),
 	})
+	if c.Glow then -- a soft round glow behind the star, so it reads at tile size
+		local g = UIKit.new("Frame", {
+			Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(c.Glow, c.Glow),
+			BackgroundColor3 = sp:FindFirstChildWhichIsA("Frame").BackgroundColor3, BackgroundTransparency = 0.35, BorderSizePixel = 0,
+			ZIndex = sp.ZIndex - 1,
+		}, sp)
+		UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, g)
+		UIKit.new("UIGradient", { Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 0.6),
+		}) }, g)
+	end
 	local sc = UIKit.new("UIScale", { Scale = 0 }, sp)
 	local dur = c.Seconds
 	TweenService:Create(sp, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -99,18 +110,32 @@ local function buildShine(holder, c)
 		Name = "Band", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(-0.6, 0.5), Size = UDim2.fromScale(c.Width, 2),
 		Rotation = c.Angle or 20, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = holder.ZIndex + 3,
 	}, clip)
-	UIKit.new("UIGradient", { Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1),
-	}) }, band)
+	local soft = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.5), NumberSequenceKeypoint.new(0.5, 0.05),
+		NumberSequenceKeypoint.new(0.75, 0.5), NumberSequenceKeypoint.new(1, 1),
+	})
+	UIKit.new("UIGradient", { Transparency = soft }, band)
+	if c.Trail then -- a thin second band following the first: the classic double shine
+		local trail = band:Clone()
+		trail.Name = "Trail"
+		trail.Size = UDim2.fromScale(c.Trail.Width, 2)
+		trail.Parent = clip
+		band:SetAttribute("TrailGap", c.Trail.Gap)
+		return band, trail
+	end
 	return band
 end
 
 local function sweep(e)
 	local c = e.Cfg.Shine
+	local info = TweenInfo.new(c.Seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 	e.ShineBand.Position = UDim2.fromScale(-0.6, 0.5)
-	TweenService:Create(e.ShineBand, TweenInfo.new(c.Seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
-		Position = UDim2.fromScale(1.6, 0.5),
-	}):Play()
+	TweenService:Create(e.ShineBand, info, { Position = UDim2.fromScale(1.6, 0.5) }):Play()
+	if e.ShineTrail then
+		local gap = c.Trail.Gap
+		e.ShineTrail.Position = UDim2.fromScale(-0.6 - gap, 0.5)
+		TweenService:Create(e.ShineTrail, info, { Position = UDim2.fromScale(1.6 + gap, 0.5) }):Play()
+	end
 	e.Shining = { Start = os.clock(), Dur = c.Seconds }
 	if c.Glint then
 		task.delay(c.Seconds * 0.65, function()
@@ -136,7 +161,9 @@ function TileIconMotion.Attach(button, name, holder)
 		NextSpawn = os.clock() + (cfg.Spawn and rnd(cfg.Spawn.Every) or 0),
 		NextShine = os.clock() + (cfg.Shine and rnd(cfg.Shine.Every) or 0),
 	}
-	if cfg.Shine then e.ShineBand = buildShine(holder, cfg.Shine) end
+	if cfg.Shine then e.ShineBand, e.ShineTrail = buildShine(holder, cfg.Shine) end
+	-- sparkles fly past the tile's edge: draw this tile over its neighbours (the rail's gui orders siblings by ZIndex)
+	if cfg.Spawn and cfg.Spawn.Kind == "Sparkle" then button.ZIndex += 1 end
 	table.insert(entries, e)
 end
 
@@ -170,7 +197,16 @@ function TileIconMotion.Step(now, visible)
 			end
 			if c.Spawn and now >= e.NextSpawn then
 				e.NextSpawn = now + rnd(c.Spawn.Every)
-				if c.Spawn.Kind == "Sparkle" then popSparkle(e, c.Spawn) else popBubble(e, c.Spawn) end
+				if c.Spawn.Kind == "Sparkle" then
+					-- a burst: the stars spread around the orb, evenly with some jitter
+					local n = c.Spawn.Burst and math.random(c.Spawn.Burst[1], c.Spawn.Burst[2]) or 1
+					local a0 = math.random() * TAU
+					for k = 1, n do
+						popSparkle(e, c.Spawn, a0 + (k - 1) * TAU / n + (math.random() - 0.5) * 0.9)
+					end
+				else
+					popBubble(e, c.Spawn)
+				end
 			end
 			if c.Shine and now >= e.NextShine then
 				e.NextShine = now + rnd(c.Shine.Every)

@@ -303,16 +303,24 @@ UI.Hud = {
 				Rebirth = { Loop = "Float", Px = 2.5, Seconds = 2.6, Tilt = 4 },
 				Index = { Loop = "Sway", Deg = 6, Seconds = 3.4 },
 				Spin = { Loop = "Sway", Deg = 5, Seconds = 4.2,
-					Spawn = { Kind = "Sparkle", Every = { 0.22, 0.55 }, Size = { 8, 15 }, From = 0.7, Dist = { 10, 22 }, Seconds = 0.6,
+					-- bursts of 2-4 stars that pop out of the orb's edge past the tile (review round 1: single 8-15 px ones
+					-- were specks), each with a soft glow dot behind it
+					Spawn = { Kind = "Sparkle", Every = { 0.45, 0.9 }, Burst = { 2, 4 }, Size = { 13, 21 }, From = 0.75, Dist = { 14, 26 },
+						Seconds = 0.7, Glow = 0.55, ZIndex = 9,
 						Colors = { rgb(255, 255, 255), rgb(255, 240, 150), rgb(255, 150, 220), rgb(140, 230, 255) } } },
-				Quests = { Shine = { Every = { 2.4, 3.2 }, Seconds = 0.55, Pop = 1.06, Width = 0.34, Angle = 22, Alpha = 0.2,
-					Region = { X = 0.5, Y = 0.34, W = 0.52, H = 0.44, Radius = 0.45 },
+				-- a wide band and a thin one behind it over the whole cup (review round 1: a 9 px band over the bowl alone
+				-- didn't read at tile size)
+				Quests = { Shine = { Every = { 2.2, 3 }, Seconds = 0.75, Pop = 1.07, Width = 0.5, Angle = 22, Alpha = 0,
+					Trail = { Width = 0.16, Gap = 0.45 },
+					Region = { X = 0.5, Y = 0.42, W = 0.76, H = 0.7, Radius = 0.5 },
 					Glint = { Angle = -40, From = 0.55, Dist = { 3, 7 }, Size = { 12, 16 }, Seconds = 0.5, Colors = { rgb(255, 255, 255) } } } },
 				Shop = { Accent = "Wiggle", AccentSeconds = 0.65, Deg = 10, Hop = 5 },
 				Dice = { Accent = "Twirl", AccentSeconds = 0.75, Pop = 1.14 },
 				Boosts = { Accent = "Slosh", AccentSeconds = 0.8, Deg = 9,
-					Spawn = { Kind = "Bubble", Every = { 0.45, 1 }, Size = { 4, 8 }, X = 0.04, Y = -0.36, Jitter = 0.12, Rise = { 10, 18 },
-						Seconds = 0.9, Color = rgb(190, 255, 190), Stroke = rgb(255, 255, 255) } },
+					-- the potion fizzes: bubbles rise inside the bottle and pop at its neck (review round 1: bubbles over the
+					-- neck floated onto the Quests label above)
+					Spawn = { Kind = "Bubble", Every = { 0.2, 0.5 }, Size = { 3, 6 }, X = 0, Y = 0.26, Jitter = 0.36, Rise = { 9, 14 },
+						Seconds = 0.75, Color = rgb(220, 255, 220), Stroke = rgb(255, 255, 255) } },
 				RunShop = { Accent = "Hop", AccentSeconds = 0.6, Px = 6 },
 			},
 		},

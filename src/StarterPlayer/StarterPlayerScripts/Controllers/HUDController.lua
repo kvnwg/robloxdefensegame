@@ -171,6 +171,7 @@ function HUDController:Start()
 		Name = "WaveLabel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(0, 124, 1, 0), Max = 30, Text = "WAVE 0",
 	}), 2.5)
+	UIKit.labelFx(waveLabel, { Group = "Hud" }) -- a gold sheen now and then (label motion, user 2026-12-16)
 	local bossTag = UIKit.label(waveRow, {
 		Name = "BossTag", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 66, 0.5, 0),
 		Size = UDim2.fromOffset(54, 22), Text = "BOSS", TextColor3 = UIKit.White, Max = 16,
