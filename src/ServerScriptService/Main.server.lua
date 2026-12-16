@@ -1,7 +1,7 @@
 -- Main: server entry point. Initializes services in order.
 local Services = script.Parent:WaitForChild("Services")
 
-local ORDER = { "DataService", "MapService", "AugmentService", "MovementService", "EnemyService", "DayNightService", "ShelterService", "WeatherService", "RunPlayerService", "CoinDropService", "RunBuffService", "PlacementService", "TurretService", "StructureEffectService", "CombatService", "ProgressionService", "MetaService", "MonetizationService", "CoopService", "RunStatsService", "RunManager", "RollService", "PartyService", "LeaderboardService", "LobbyService", "ProgressService" }
+local ORDER = { "DataService", "MapService", "AugmentService", "MovementService", "EnemyService", "DayNightService", "ShelterService", "WeatherService", "RunPlayerService", "CoinDropService", "RunBuffService", "PlacementService", "TurretService", "StructureEffectService", "CombatService", "ManningService", "ProgressionService", "MetaService", "MonetizationService", "CoopService", "RunStatsService", "RunManager", "RollService", "PartyService", "LeaderboardService", "LobbyService", "ProgressService" }
 
 for _, name in ipairs(ORDER) do
 	local service = require(Services:WaitForChild(name))

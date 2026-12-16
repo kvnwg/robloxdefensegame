@@ -132,6 +132,22 @@ additional turets and structures as they start doing better and better".
   redo its checks 3b, 3c, 3d and 3g with the new tables (the first run now ends around wave 79, the rebirth-1 run in
   Desert around wave 86, and the rebirth-3 run clears Volcano). If you haven't, do the whole brief now.
 
+## Part M: turret manning (merge of commit 905dc4c)
+FIXES lines: "u should be able to press e on a turret to man that turret. and press e to dismount", "when manning -ur
+automatically and only in first person, u shoot 1.5x faster and do 1.5x more damage" and "make sure taht's written as
+a buffer somewhere on the screen that makes sense".
+- Everything (5 new modules, 7 changed scripts, the 2 DEBUG buttons, 15 checks with screenshot names, two review
+  rounds) is in `docs/design-review/turret-manning/BRIEF.md`.
+- The merged `src/.../Main.server.lua` already has `"ManningService"` right after `"CombatService"` in `ORDER`: copy
+  that line too.
+- `TurretService` was changed by earlier parts too (Run Shop removal, lanterns out): copy the merged `src/` file, don't
+  apply this part's diff on its own. Same for `RunManager` and `DebugController`.
+- Things the builder couldn't confirm without Studio (its BRIEF, "Not done, or not sure"): that turning off jumping
+  hides the phone jump button, that the custom prompt card draws, that the camera stays locked while the client turns
+  the anchored gunner, and that the phone thumbstick ring doesn't show under FIRE. Check each and fix it in place.
+- Tell the user: while manning, gold only comes to you within your pickup radius of the gun (piles further away
+  vanish 90 s after their last drop), and a turret whose fortress room is cut down or grows back gets you off.
+
 ## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):

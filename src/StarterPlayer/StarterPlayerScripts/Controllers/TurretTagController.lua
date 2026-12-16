@@ -249,6 +249,7 @@ local function update()
 				-- a host's tag sits among its turrets: hidden while undamaged; when it is hit it rises above them
 				-- (not AlwaysOnTop: a CanvasGroup doesn't draw in an AlwaysOnTop billboard)
 				t.Mounted = carries and not t.Hp.Visible
+					or model:GetAttribute("MannedBy") == Players.LocalPlayer.UserId -- the turret you man (ManningController)
 				local lift = t.BaseLift
 				if carries and t.Hp.Visible then
 					for other, o in pairs(tags) do

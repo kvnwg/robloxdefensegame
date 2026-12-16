@@ -514,6 +514,14 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   - `StructureEffectService` runs structure effects with handlers keyed by Kind (shared Near / Hurt / Fx); `StructureFxController` draws them (bursts from the spikes, `Audio.Sfx.SpikeHit`). New effect structures plug in as handlers.
   - Rings don't snap, stack, carry turrets or shelter (a falling stack can come to rest on one); they count toward the structure cap.
 
+### D27. Manning a turret (user requests 2026-12-16, review `docs/design-review/turret-manning/`)
+- "u should be able to press e on a turret to man that turret. and press e to dismount", "when manning -ur automatically and only in first person, u shoot 1.5x faster and do 1.5x more damage", "make sure taht's written as a buffer somewhere on the screen that makes sense".
+- **Getting on:** next to one of your own placed turrets (a roof turret from the ground beside its room) a MAN TURRET card shows: E, gamepad X, tap on phones. Only your own turrets, one gunner per turret, only during a run (`Services.ManningService`, `Controllers.ManningController`, tuning `Data.Manning`).
+- **On the gun:** first person, locked, behind the barrel; no jumping. The turret fires only while you hold left click / R2 / FIRE, at what you aim at (aim assist 3.5°), `FireRateMult` (1.5) as often and `DamageMult` (1.5) as hard; it never picks its own targets. Blasts land where you aim, pierce lines run along your aim, Beam still hits everything in range. Solo and co-op alike. The server checks the aim and picks what is hit.
+- **The buff on screen:** the MANNING caption under the crosshair ("1.5x FIRE RATE · 1.5x DAMAGE" and the keys) and a Manning slot in the buff tray (D23).
+- **Menus** keep you on the gun with the mouse freed and no firing; in a break Space (gamepad Y) starts the wave.
+- **Getting off:** E / X / GET OFF, or by itself: death, the turret going (also when its fortress room is cut down or grows back, D19, which mounts it again), the run ending, build or photo mode, being moved off the gun. You are put down beside the turret. Gold only comes to you within your pickup radius of the gun (D21).
+
 ## Map rules (all worlds)
 
 - **Size:** every world map is **3x the original Phase 2 map in width and length** (9x area): Phase 2 was 400 x 400 studs, so maps are **1200 x 1200 studs**, centered on the origin. Sizes live in `Worlds.MapRules` and each world's `Map.Width` / `Map.Length`.

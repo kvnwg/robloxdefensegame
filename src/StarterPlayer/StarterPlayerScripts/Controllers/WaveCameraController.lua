@@ -98,6 +98,9 @@ local function canSweep(payload)
 	if not cfg.Enabled or player:GetAttribute("WaveCameraOn") == false or sweep then
 		return false
 	end
+	if player:GetAttribute("Manning") ~= nil then
+		return false -- manning a turret: first person stays put (ManningController)
+	end
 	local wave = tonumber(payload and payload.Wave) or 0
 	if payload and payload.IsBoss and not cfg.OnBossWaves then
 		return false

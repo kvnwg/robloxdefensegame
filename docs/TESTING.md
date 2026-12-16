@@ -764,3 +764,18 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 6. Bag card: SPIKE DPS; tag: tier, N DPS and health; select card: "/s each" and "hits N at once"; Index tooltip: "Hurts every monster touching it".
 7. A ring can't be stacked on anything and nothing stacks on it; holding a wall over it shows "Something is in the way".
 8. Old save: edit `ProfileTemplate` for one Play as in `docs/design-review/spike-rings/BRIEF.md` (Checks 3: lanterns in the Index, the rarest pull and a checkpoint's bag and placed list). The Output prints `[ProgressionService] <you>: removed items cleared from the save (3 entries)`, the Index shows no lantern, and CONTINUE restores the checkpoint without them. Undo the edit.
+
+### Manning a turret (2026-12-16)
+1. Solo run, place a turret, walk up to it: a MAN TURRET card with E shows over it (gamepad X; tap it on phones).
+   Other players' turrets get none.
+2. Press E: first person behind the gun, no zooming out; crosshair, MANNING caption ("1.5x FIRE RATE · 1.5x DAMAGE")
+   and a Manning slot in the buff tray.
+3. Hold left click (R2, FIRE on phones): it fires where you aim; it doesn't fire on its own. Gold crosshair on a
+   monster, hitmarkers on hits.
+4. DEBUG **Man log** before and after manning: the Output shows x1.50 fire rate and x1.50 damage for that turret.
+5. E (X, GET OFF) gets you off beside the turret. Build mode, photo mode, dying, the turret going and the run ending
+   get you off too.
+6. A roof turret can be manned from the ground beside its room. In a break, Space (gamepad Y) starts the wave while
+   you man a turret. Menus that open while manning free the mouse and stop firing.
+7. On a fortress, man a turret on a room, then stack a piece on that room (a second player or DEBUG): the room is cut
+   down, the turret slides down with it and gets you off; you land beside it, not floating, and the Output stays clean.
