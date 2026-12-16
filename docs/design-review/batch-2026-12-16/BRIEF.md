@@ -122,6 +122,16 @@ though, like a large spiked ring".
   Check: Part I's double-click test still gives 10 buys with `-> ok`, and the Coins drop exactly by the 10 prices.
 - `RollService`: one comment reworded (no behaviour change).
 
+## Part L: balance re-tuned for today's changes (commit 69f66f6)
+FIXES lines: the balance system ("i need a system thats genuinely smart to balance ...") and "alongside of course,
+additional turets and structures as they start doing better and better".
+- The Run Shop removal, rolls only during waves, potion drops and the hit stop changed the game the model plays, so it
+  was tuned again: `Data.Dice` (cheaper dice in groups 2, 4 and 5), `Data.Worlds` (monster strength from Desert on)
+  and `Data.GameConfig` (`Combat.StructureDamageMult` 0.048). Copy the three merged `src/` files.
+- `docs/design-review/balance/BRIEF.md` has every number for them. If you already did that brief before this commit,
+  redo its checks 3b, 3c, 3d and 3g with the new tables (the first run now ends around wave 79, the rebirth-1 run in
+  Desert around wave 86, and the rebirth-3 run clears Volcano). If you haven't, do the whole brief now.
+
 ## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
@@ -133,5 +143,6 @@ FIXES line: "also use roblox assets for really nice structures that we can use".
 - If no kit beats the code-built look, say so with the screenshots and keep ours.
 
 ## Still coming in this batch
-Builders are still working on: turret manning and the Barracks; then the balance re-tune. Their parts get added here when
+Builders are still working on: the Barracks and the creative structures (pendulum axe arch, lightning fence, flame
+brazier, war bell, launch pad). Their parts get added here when
 they are merged.
