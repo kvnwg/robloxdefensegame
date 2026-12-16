@@ -526,7 +526,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 11. Sell a structure with a turret on it: the turret goes back to your bag, as before.
 
 ### New structures, tag declutter (2026-12-15; lanterns removed 2026-12-16)
-1. Press Play, PLAY SOLO. Open ODDS: the list includes Aurora Deck, Prismatic Rampart, Nebula Dais and Paradox Barrier, and no lantern (167 items in the game since D26).
+1. Press Play, PLAY SOLO. Open ODDS: the list includes Aurora Deck, Prismatic Rampart, Nebula Dais and Paradox Barrier, and no lantern (181 items in the game since D28).
 2. Place a Stilt Platform and mount two turrets side by side on its roof (build mode, roof pads). From the plaza only one tag shows where they overlap, and the platform's own tag is hidden. Move the camera until they separate: both turret tags fade in.
 3. Let enemies hit the platform: its tag and health bar appear above the turrets, clear of their models.
 4. Test > Device > iPhone: place two spiked rings next to each other; their tags never run into each other (the rarer one stays).
@@ -756,7 +756,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
    / 30 studs) and which ring piles were picked up (none / 10–16 / 10–28 studs).
 
 ### Spiked rings, no lanterns (2026-12-16)
-1. Press Play, PLAY SOLO. ODDS lists no lantern (Grasslands: 123 items); the Index (167 items) has no lantern tiles; a long Auto Roll never gives one.
+1. Press Play, PLAY SOLO. ODDS lists no lantern (Grasslands: 133 items); the Index (181 items) has no lantern tiles; a long Auto Roll never gives one.
 2. DEBUG SetWave 20, START WAVE. From the client command bar give a ring: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "ThornRing")` (then `RazorHalo`, `EndlessThornwheel`). Place it on a road about 60 studs out.
 3. Monsters near it turn to it and crowd round it (never inside), take orange damage numbers and die; bursts fly off the spikes next to them with a soft stab. Every 5 s the Output prints `[StructureEffectService] <ring> (<tier>) of <you>: X damage/s to N monsters, K kills in 5 s`. Fliers pass over it unhurt.
 4. Walk in through the ring's gap: ground monsters can't reach you while it stands. DEBUG Hit structure 30% next to it: the tag's health bar drops.
@@ -779,3 +779,11 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
    you man a turret. Menus that open while manning free the mouse and stop firing.
 7. On a fortress, man a turret on a room, then stack a piece on that room (a second player or DEBUG): the room is cut
    down, the turret slides down with it and gets you off; you land beside it, not floating, and the Output stays clean.
+
+### Barracks (2026-12-16)
+1. PLAY SOLO, pause AUTO, DEBUG Barracks kit (buttons `Btn_Barracks kit`, `Btn_Soldier report`, `Btn_Soldier stress`, `Btn_Clear soldiers`, or `DebugRequest:FireServer("BarracksKit")` from the client command bar). The bag holds all 14 barracks (STRUCTURES; bag card SQUAD DPS).
+2. Place a Footman Hall facing a road about 60 studs out: 3 footmen step out one by one with a clang and line up 6 studs in front. The tag shows its DPS and SQUAD 0/3 → 3/3. A structure pointed at its roof doesn't stack; it snaps flush to a wall with its gate facing away.
+3. Keep your turrets back at the plaza, out of reach of that road, and stay by them. DEBUG SetWave 45, START WAVE. Monsters near the squad stop to fight it (3 at most on one soldier); swings land with sparks and a thud; monsters flash and stop. A hurt soldier shows a health bar; a dead one tips over in dust; the SQUAD pill drops, fills over 10 s and a new footman walks back to the line.
+4. Output: `[Barracks] <you>'s Footman Hall lost a Footman to ...`, `... trained a new Footman (3/3)`, and every 10 s `...: N kills, X damage in the last 10 s (total ...)`. Soldier report prints every squad.
+5. Frame time: 3 Eternal Legion Citadels (15 soldiers, the solo cap) in a horde, read Workspace attributes SoldierStepMs and SoldiersAlive and Stats; then Soldier stress (40 soldiers, the server cap) and read them again; press it again and Clear soldiers.
+6. Move the barracks: the squad follows. Sell it: its soldiers vanish and the Output prints "is gone" with its totals. Bats fly past the squad. Checkpoint CONTINUE: the barracks comes back and musters a new squad.

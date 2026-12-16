@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local ItemStats = require(ReplicatedStorage.Shared.Util.ItemStats)
+local BarracksMath = require(ReplicatedStorage.Shared.Util.BarracksMath)
 local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
@@ -479,8 +480,8 @@ function InventoryController:Start()
 	end
 
 	-- the card's stat: turrets DPS (damage x shots a second with mutation and trait, the same number as the hotbar
-	-- and the tag over a placed turret), spiked rings the damage a second to every monster touching them, other
-	-- structures health
+	-- and the tag over a placed turret), spiked rings the damage a second to every monster touching them, a barracks
+	-- its whole squad's damage a second (BarracksMath, the same number as its tag), other structures health
 	local STAT = BAG.Stat or {}
 	local function statOf(it, e)
 		local st = ItemStats.Compute(it, e.Mutation, e.Trait)
@@ -489,6 +490,8 @@ function InventoryController:Start()
 			n, unit = (st.Damage or 0) * (st.FireRate or 0), "DPS"
 		elseif it.Kind == "Spikes" and st.Damage then
 			n, unit = st.Damage, "SPIKE DPS"
+		elseif it.Kind == "Barracks" and it.Barracks then
+			n, unit = BarracksMath.Squad(it, e.Mutation, e.Trait).SquadDps, "SQUAD DPS"
 		elseif st.Health then
 			n, unit = st.Health, "HEALTH"
 		else

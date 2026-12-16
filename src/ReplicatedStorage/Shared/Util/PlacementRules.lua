@@ -282,6 +282,28 @@ function PlacementRules.Snap(item, x: number, z: number, rot: number, ignore)
 			end
 		end
 	end
+	-- Barracks (Data.Barracks): never stacked and nothing stacks on one; snapped, its gate keeps facing the way the
+	-- player turned it (the sides only keep the quarter turn) and never faces into the structure it snaps to.
+	do
+		local kept = {}
+		for _, c in ipairs(cands) do
+			local onBarracks = c.Info.Host and c.Info.Host:GetAttribute("Kind") == "Barracks"
+			if not (c.Info.Stack and (item.Kind == "Barracks" or onBarracks)) then
+				if item.Kind == "Barracks" and not c.Info.Stack then
+					local function off(a, b) return math.abs((a - b + 180) % 360 - 180) end
+					local r = c.Rot
+					if off(r + 180, rot) < off(r, rot) then r = (r + 180) % 360 end
+					local hb = c.Info.Host.PrimaryPart
+					local toHost = hb.CFrame:VectorToWorldSpace(Vector3.new(-c.Info.Side[1], 0, -c.Info.Side[2]))
+					if CFrame.Angles(0, math.rad(r), 0).LookVector:Dot(toHost) > 0.5 then r = (r + 180) % 360 end
+					c.Rot = r
+					c.CF = CFrame.new(c.CF.Position) * CFrame.Angles(0, math.rad(r), 0)
+				end
+				table.insert(kept, c)
+			end
+		end
+		cands = kept
+	end
 	if #cands == 0 then return x, z, rot, nil end
 	table.sort(cands, function(a, b) return a.Score < b.Score end)
 	-- among the close candidates, the spot that touches the most neighbours wins (fills gaps flush)

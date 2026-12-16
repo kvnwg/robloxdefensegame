@@ -159,6 +159,20 @@ a buffer somewhere on the screen that makes sense".
 - Tell the user: while manning, gold only comes to you within your pickup radius of the gun (piles further away
   vanish 90 s after their last drop), and a turret whose fortress room is cut down or grows back gets you off.
 
+## Part N: the Barracks (merge of commit e3b1ae6)
+FIXES line: "Add the Barracks".
+- Everything (7 new modules, the changed scripts, 4 DEBUG buttons, checks 1–10 with the horde test at wave 45, the
+  frame-time readings with 15 and then 40 soldiers, and desktop and phone screenshots) is in
+  `docs/design-review/barracks/BRIEF.md`.
+- The merged `src/.../Main.server.lua` already has `"BarracksService"` right after `"StructureEffectService"` in
+  `ORDER`.
+- The offline renders in that folder only approximate Roblox: judge the look in Studio and do the review rounds there
+  (the builder's open points: the dark Champions may read poorly among dark monsters, soldiers may read small on a
+  phone, and the 4 world exclusives share one silhouette).
+- Tell the user: a squad's strength is a guess (`Data.Barracks` `DpsFrac` 0.6, `SquadHealthFrac` 1), turret buffs
+  (upgrades, Rebirth Stats, augments, manning) don't reach soldiers but mutations and traits do, and late in a world a
+  squad slows a horde rather than stopping it.
+
 ## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
@@ -170,6 +184,6 @@ FIXES line: "also use roblox assets for really nice structures that we can use".
 - If no kit beats the code-built look, say so with the screenshots and keep ours.
 
 ## Still coming in this batch
-Builders are still working on: the Barracks and the creative structures (pendulum axe arch, lightning fence, flame
-brazier, war bell, launch pad). Their parts get added here when
+Builders are still working on the creative structures (pendulum axe arch, lightning fence, flame brazier, war bell,
+launch pad); then the balance is re-tuned for the bigger item pool. Their parts get added here when
 they are merged.

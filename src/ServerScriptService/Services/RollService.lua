@@ -379,7 +379,7 @@ local function stash(player, item)
 		* (1 + LuckService:RebirthStat(player, "MutationLuck")) -- Rebirth Stats (solo)
 		* (1 + LuckService:UpgradeValue(player, "Fortune")) -- upgrade tree Fortune branch (solo)
 		* LuckService:BoostMult(player, "MutationMult")) -- Mutation potion (solo)
-	local trait = RollMath.RollTrait(item.Category, rng)
+	local trait = RollMath.RollTrait(item.TraitGroup or item.Category, rng) -- (TraitGroup: barracks roll squad traits)
 	local entry = RunPlayerService:AddItem(player, {
 		ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,
 		SellValue = sellValue(item, mutation),

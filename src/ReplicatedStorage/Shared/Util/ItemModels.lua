@@ -1396,6 +1396,18 @@ local function addMutationEffect(model, mutationId)
 	tint(model, hb, mutationId)
 end
 
+-- Builders kept in their own modules get the same helpers and look (Util.BarracksModels).
+local BARRACKS_KIT = {
+	part = part, cylX = cylX, cylY = cylY, cylZ = cylZ, ball = ball, crystal = crystal, point = point, hitbox = hitbox,
+	look = look, hangBanner = hangBanner, bannerColor = bannerColor, sparkles = sparkles, glowLight = glowLight,
+	crystalRing = crystalRing, spread = spread, darker = darker, lighter = lighter,
+	RAINBOW = RAINBOW, WHITE = WHITE, GOLD = GOLD, SILVER = SILVER, IRON = IRON, BLACK = BLACK, WOOD = WOOD,
+	LEATHER = LEATHER, SOLID = SOLID, SMALL = SMALL,
+}
+local function buildBarracks(item, model)
+	require(script.Parent:WaitForChild("BarracksModels")).Build(item, model, BARRACKS_KIT)
+end
+
 -- Returns a Model (not parented) centered on the origin, or nil for unknown categories.
 function ItemModels.Build(item, mutationId: string?)
 	local model = Instance.new("Model")
@@ -1405,6 +1417,7 @@ function ItemModels.Build(item, mutationId: string?)
 	elseif item.Category == "Structure" then
 		local k = item.Kind
 		if item.Fortress then buildFortress(item, model)
+		elseif k == "Barracks" then buildBarracks(item, model)
 		elseif k == "Room" then buildRoom(item, model)
 		elseif k == "Platform" then buildPlatform(item, model)
 		elseif k == "Wall" then buildWall(item, model)
