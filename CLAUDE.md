@@ -512,6 +512,12 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - Kill Coins (and the Lucky trait bonus) drop as a pile of gold where the monster fell, one pile per player (each sees only theirs). Close drops merge (`Data.CoinDrops.MergeRadius`). Walking within `PickupRadius` pays it (the gold flies into you). Piles last `LifeSeconds` after their last drop. A world clear pays what is left; any other end of a run loses it.
 - Everything else (wave clear, world clear, selling, daily, quests, spins) still pays at once. D17's table is otherwise unchanged.
 
+### D22. Hit flash and stop (user request 2026-12-16, review `docs/design-review/hit-react/`)
+- "enemies when hit should flash white and stop for 0.2 seconds": every hit from a turret (or anything with a player as its source) stops the monster for `Data.HitReact.StopSeconds` (0.2): no walking, no new swing (its attack timer waits out the stop), and the crowd doesn't push it. Hazards with no source never stop monsters.
+- **A horde under fire still moves:** after a stop the monster can't be stopped again for `ImmuneSeconds` (0.4; bosses `BossImmuneSeconds` 1.2). Under steady fire it stands at most 1/3 of the time (bosses 1/7), so it walks and swings at least 2/3 as fast (bosses 6/7). The balance model (D20) doesn't count this yet.
+- **Flash (each client, `EnemyHitReactController`):** the monster's own parts turn white (Neon) for 0.05 s and fade back over 0.06 s; at most about 3 flashes a second per monster (`Flash.Gap`), at most `MaxStartsPerFrame` (6) new flashes a frame, only on screen within 140 studs; no Highlight instances. It doesn't follow the Hit-stop setting (that is the camera freeze on boss hits); Settings > Performance lowers the budget and drops the glow.
+- **How clients know:** a drop in the monster's `Health` attribute is a hit; each client runs the same rule (`Util.HitReactRules`) to hold the walk and rock the body back while the monster stands (`EnemyAnimController`). New ways of hurting monsters must pass a source (`Player` or a `StopKinds` kind).
+
 ## Map rules (all worlds)
 
 - **Size:** every world map is **3x the original Phase 2 map in width and length** (9x area): Phase 2 was 400 x 400 studs, so maps are **1200 x 1200 studs**, centered on the origin. Sizes live in `Worlds.MapRules` and each world's `Map.Width` / `Map.Length`.

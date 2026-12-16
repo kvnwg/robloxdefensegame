@@ -710,3 +710,11 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 4. Solo run past wave 50: "Rebirth unlocked!" and the bar reads "Wave 50 reached solo".
 5. Two players (Test > Local Server, 2 players): a co-op run past wave 50 toasts "Rebirth steps count solo runs only" and the Rebirth menu still says "Solo: wave 0/50". A co-op clear still unlocks the next world for both.
 6. DEBUG Unlock worlds: every rebirth step is met (it sets the solo records too).
+
+### Hit flash and stop (2026-12-16)
+Full checks with expected numbers: `docs/design-review/hit-react/BRIEF.md`.
+1. Press Play, PLAY SOLO, START WAVE 1. When monsters walk in, DEBUG > **Hit stop poke**: the Output logs the nearest monster each frame. Each stop shows about 12 lines at speed 0 (0.2 s), then it walks at its own speed while IMMUNE. The summary says each stop stood 0.183–0.217 s and it stood about 27–34% of the time (at most 33%).
+2. DEBUG > **Next boss**, start the wave, then **Hit stop boss** when the boss is close: stops of 0.2 s with 1.2 s of walking between them, about 11–15% standing (at most 14%).
+3. Place turrets and let a wave walk into them: every monster turns white for a moment when hit (at most about 3 times a second), its legs freeze mid-step and its body tips back a little, then it walks on. The horde still comes on under fire.
+4. Kill monsters while they are white: their ragdolls have their own colours.
+5. Settings > Performance on: fewer flashes at once and no glow.

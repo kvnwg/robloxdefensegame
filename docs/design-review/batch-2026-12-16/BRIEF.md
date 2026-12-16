@@ -36,7 +36,14 @@ screen".
   find out why (print `anchor.AbsolutePosition`, `content.AbsolutePosition`, `popScale.Scale`, `zoomed`, `groupN`
   when it happens) and fix it before closing the line.
 
+## Part D: hit flash and stop (merge of commit 8a09738)
+FIXES line: "enemies whjen hit should flash white and stop for 0.2 seconds".
+- Everything (new scripts, changed scripts, 3 new DEBUG buttons, checks 1-7 with the expected numbers) is in
+  `docs/design-review/hit-react/BRIEF.md`. Follow it; save the logs, screenshots and `STUDIO.md` in that folder.
+- Note: `EnemyService` is also changed by later parts of this batch. Put this part in first, then each later part's
+  `EnemyService` diff on top.
+
 ## Still coming in this batch
-Nine builders are still working (fortress stacking, hit flash, upgrades screen + Magnet, potion drops, turret
-manning, roll gating + pass, Run Shop removal + Run Stats, lanterns out + spiked rings, Creator Store structure
-scout). Their parts get added here when they are merged.
+Builders are still working on: fortress stacking, upgrades screen + Magnet, potion drops, turret manning, roll
+gating + pass, Run Shop removal + Run Stats, lanterns out + spiked rings, the Creator Store structure scout and the
+Barracks. Their parts get added here when they are merged.
