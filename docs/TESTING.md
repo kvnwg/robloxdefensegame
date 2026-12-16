@@ -662,3 +662,9 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 ### Waves and Living Walls (2026-12-16)
 1. Wave 1 of Grasslands spawns 50 monsters (was 100); a Thistle Walker has 160 health at wave 1 (was 80).
 2. DEBUG Skip to boss until Living Walls is offered: its card says "Structures heal 0.5% max health per second". Pick it, stand by a damaged wall: a 234-health Wooden Fence heals about 1.2 a second.
+
+### Label glint everywhere (2026-12-16, round 2)
+1. Play and start a solo run. Watch for 10 s: a gold light runs across one label's words about every second (menu names, START WAVE, AUTO WAVE, the right column titles, the Coin and Luck numbers), never more than one or two at once, and the same label not again within 6 s.
+2. Open the Shop: "DOUBLE ROLL", section titles, tab names and perk chips take turns. Coloured words (the green badge numbers, "Reward Ready!") get a white light instead of a gold one.
+3. Open any menu so the roll bar slides away: its numbers no longer get a turn.
+4. Device emulator (a phone): the Daily window's day names and counts glint the same way.

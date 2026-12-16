@@ -597,7 +597,12 @@ UI.Spin = {
 -- like the reference shop where one price button at a time gets a light sweep. Every = seconds between two sweeps
 -- in a group. Tilt labels (big titles) also sway TiltDeg back and forth over TiltSeconds.
 UI.LabelMotion = {
-	Seconds = 0.7, Width = 0.14, Rotation = 16, Tint = rgb(255, 222, 110),
+	Seconds = 0.65, Width = 0.14, Rotation = 16, Tint = rgb(255, 222, 110),
+	-- round 2: the band runs across the words only: half width BandOfText of the words, starting Lead band widths
+	-- before the first letter, at an even speed (it crossed the whole label box before, eased, and was over the
+	-- words for a frame or two)
+	BandOfText = 0.28, Lead = 1,
+	MinGap = 6, -- round 2: one label shines at most once every MinGap seconds (START WAVE shone every 1.9 s)
 	Groups = {
 		Header = { Every = 2.6 }, -- menu titles
 		Rail = { Every = 1.6 }, -- left menu tile names
@@ -605,6 +610,12 @@ UI.LabelMotion = {
 		Buttons = { Every = 1.9 }, -- big button captions
 		Worlds = { Every = 0.85 }, -- PLAY menu world names
 	},
+	-- round 2: coloured words get a see-through copy on top, white (OverlayTint) in a band OverlayAlpha see-through
+	OverlayTint = rgb(255, 255, 255), OverlayAlpha = 0.08,
+	-- round 2: every other short label on screen takes a turn, one sweep started every Every seconds on a random
+	-- one on screen
+	-- (MinChars..MaxChars letters, words at least MinTextHeight px tall); ScanPerFrame candidates are checked a frame
+	Auto = { Enabled = true, Every = 0.9, MinChars = 2, MaxChars = 24, MinTextHeight = 13, ScanPerFrame = 80 },
 	TiltDeg = 1.6, TiltSeconds = 3.8,
 	TypeSeconds = 0.028, TypeStagger = 0.05, -- PLAY menu: world names type in, one letter every TypeSeconds, cards TypeStagger apart
 }

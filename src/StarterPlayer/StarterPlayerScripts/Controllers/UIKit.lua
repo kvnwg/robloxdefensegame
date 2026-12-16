@@ -502,37 +502,215 @@ end
 -- Label motion (user 2026-12-16, Data.UI.LabelMotion): labelFx(label, opts) gives a label a sheen that sweeps
 -- across its words now and then, one label of opts.Group at a time (only labels on screen take a turn), and with
 -- opts.Tilt a slow sway. opts: Group (default "Buttons"), Tint (Color3, the band), Tilt (true / degrees).
--- The band multiplies the text colour, so it shows on white words; labels with their own UIGradient are skipped.
+-- On white words the band is a gold UIGradient on the label itself (it multiplies the text colour). Coloured words
+-- (the gold Coin number, a grey idle tab) and buttons with a background get a copy of the words on top instead
+-- ("LabelShine", white band, hidden between sweeps), so the light brightens them.
+-- Round 2: every other short label on screen (tabs, counters, captions, card names) takes a turn too: the auto
+-- picker (LabelMotion.Auto) starts one sweep every Auto.Every seconds on a random one, so the screen always has a
+-- glint somewhere and never more than one or two at once.
 local LM = UIData.LabelMotion or {}
+local LA = LM.Auto or {}
 local lmGroups = {} -- name -> { List = {labels}, Turn = 0, Next = 0 }
+local lmRegistered = setmetatable({}, { __mode = "k" }) -- labels in a group (the auto picker leaves them alone)
 local lmTilts = setmetatable({}, { __mode = "k" }) -- label -> { Deg, Phase }
 local lmConn
+local GOLD_BAND = Color3.fromRGB(255, 222, 110)
+local lmLast = setmetatable({}, { __mode = "k" }) -- label -> os.clock() of its last sweep (LM.MinGap)
+-- inside the ScreenGui's own area (its AbsoluteSize already leaves out the top bar inset when it should)
+local function onScreen(obj, gui)
+	local p, sz = obj.AbsolutePosition, obj.AbsoluteSize
+	if sz.X <= 1 or sz.Y <= 1 then return false end
+	local area = gui.AbsoluteSize
+	return p.X + sz.X > 0 and p.Y + sz.Y > 0 and p.X < area.X and p.Y < area.Y
+end
 local function shownOnScreen(obj)
 	local o = obj
 	while o and o:IsA("GuiObject") do
 		if not o.Visible then return false end
+		if o:IsA("CanvasGroup") and o.GroupTransparency > 0.5 then return false end -- faded out
 		o = o.Parent
 	end
-	if o and o:IsA("LayerCollector") and not o.Enabled then return false end
-	return obj.AbsoluteSize.X > 1 and obj:IsDescendantOf(Players.LocalPlayer)
+	if not (o and o:IsA("ScreenGui")) or not o.Enabled then return false end
+	return onScreen(obj, o) and obj:IsDescendantOf(Players.LocalPlayer)
 end
-local function sheenSequence(tint)
-	local w = LM.Width or 0.14
+local function rested(l, now)
+	return now - (lmLast[l] or -1e9) >= (LM.MinGap or 6)
+end
+local function nearWhite(c)
+	return c.R > 0.85 and c.G > 0.85 and c.B > 0.85
+end
+local function sheenSequence(tint, w)
+	w = w or LM.Width or 0.14
 	local white = Color3.new(1, 1, 1)
 	return ColorSequence.new({
 		ColorSequenceKeypoint.new(0, white), ColorSequenceKeypoint.new(0.5 - w, white), ColorSequenceKeypoint.new(0.5, tint),
 		ColorSequenceKeypoint.new(0.5 + w, white), ColorSequenceKeypoint.new(1, white),
 	})
 end
+local function bandTransparency(alpha, w)
+	w = w or LM.Width or 0.14
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5 - w, 1), NumberSequenceKeypoint.new(0.5, alpha),
+		NumberSequenceKeypoint.new(0.5 + w, 1), NumberSequenceKeypoint.new(1, 1),
+	})
+end
+-- Round 2: the band runs across the words only (it crossed the whole label box before, so on a wide label it was
+-- over the words for a frame or two). Returns the Offset.X to start and end at and the band's half width, as
+-- fractions of `box` (the label, or its LabelShine copy, which sits inside the label's padding).
+local function textSpan(label, box)
+	local bp, bs = box.AbsolutePosition.X, box.AbsoluteSize.X
+	local lp, ls = label.AbsolutePosition.X, label.AbsoluteSize.X
+	if bs < 1 or ls < 1 then
+		return -1, 1, LM.Width or 0.14
+	end
+	local cl, cr = lp, lp + ls
+	local pad = label:FindFirstChildOfClass("UIPadding")
+	if pad then
+		cl += pad.PaddingLeft.Scale * ls + pad.PaddingLeft.Offset
+		cr -= pad.PaddingRight.Scale * ls + pad.PaddingRight.Offset
+	end
+	local tw = math.clamp(label.TextBounds.X, 1, math.max(1, cr - cl))
+	local x0
+	if label.TextXAlignment == Enum.TextXAlignment.Left then
+		x0 = cl
+	elseif label.TextXAlignment == Enum.TextXAlignment.Right then
+		x0 = cr - tw
+	else
+		x0 = (cl + cr - tw) / 2
+	end
+	local f0, f1 = (x0 - bp) / bs, (x0 + tw - bp) / bs
+	local w = math.clamp((f1 - f0) * (LM.BandOfText or 0.28), 0.02, 0.24)
+	local lead = w * (LM.Lead or 1)
+	return f0 - lead - 0.5, f1 + lead - 0.5, w -- the band's centre sits at 0.5 + Offset.X
+end
+local function sweepTween(g, from, to)
+	g.Offset = Vector2.new(from, 0)
+	return TweenService:Create(g, TweenInfo.new(LM.Seconds or 0.65, Enum.EasingStyle.Linear), { Offset = Vector2.new(to, 0) })
+end
+local SHINE_COPY = { "Text", "FontFace", "TextScaled", "TextSize", "TextWrapped", "RichText", "TextXAlignment",
+	"TextYAlignment", "LineHeight", "TextTruncate", "MaxVisibleGraphemes", "TextTransparency" }
+-- the overlay sweep: a copy of the words in the band colour, see-through except in the band
+local function shineLabel(label, tint)
+	local s = label:FindFirstChild("LabelShine")
+	if s and s:GetAttribute("Busy") then return end
+	if not s then
+		s = Instance.new("TextLabel")
+		s.Name = "LabelShine"
+		s.Archivable = false -- a label cloned mid-sweep must not carry a frozen copy along
+		s.BackgroundTransparency = 1
+		s.Size = UDim2.fromScale(1, 1)
+		s.Active = false
+		s.TextStrokeTransparency = 1
+		s.Visible = false
+		local g = Instance.new("UIGradient")
+		g.Name = "Band"
+		g.Rotation = LM.Rotation or 16
+		g.Parent = s
+		local tsc = label:FindFirstChildOfClass("UITextSizeConstraint")
+		if tsc then tsc:Clone().Parent = s end
+		s.Parent = label
+	end
+	lmLast[label] = os.clock()
+	for _, p in ipairs(SHINE_COPY) do
+		s[p] = label[p]
+	end
+	s.ZIndex = label.ZIndex
+	s.TextColor3 = tint or (nearWhite(label.TextColor3) and (LM.Tint or GOLD_BAND)) or (LM.OverlayTint or Color3.new(1, 1, 1))
+	local g = s:FindFirstChild("Band")
+	local from, to, w = textSpan(label, s)
+	g.Transparency = bandTransparency(LM.OverlayAlpha or 0.08, w)
+	s.Visible = true
+	s:SetAttribute("Busy", true)
+	local conn = label:GetPropertyChangedSignal("Text"):Connect(function()
+		s.Text = label.Text
+	end)
+	local tw = sweepTween(g, from, to)
+	tw.Completed:Once(function()
+		conn:Disconnect()
+		s.Visible = false
+		s:SetAttribute("Busy", nil)
+	end)
+	tw:Play()
+end
 local function sweepLabel(label)
 	local g = label:FindFirstChild("Sheen")
-	if not g then return end
-	g.Offset = Vector2.new(-1, 0)
+	if not g or not nearWhite(label.TextColor3) or (label:IsA("TextButton") and label.BackgroundTransparency < 1) then
+		shineLabel(label) -- coloured words or a button's background: the overlay copy
+		return
+	end
+	lmLast[label] = os.clock()
+	local from, to, w = textSpan(label, label)
+	g.Color = sheenSequence(g:GetAttribute("Tint") or LM.Tint or GOLD_BAND, w)
 	g.Enabled = true
-	local tw = TweenService:Create(g, TweenInfo.new(LM.Seconds or 0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Offset = Vector2.new(1, 0) })
+	local tw = sweepTween(g, from, to)
 	tw.Completed:Once(function() g.Enabled = false end)
 	tw:Play()
 end
+
+-- auto picker: every short label in PlayerGui is a candidate (found as it is added)
+local autoList, autoSet = {}, setmetatable({}, { __mode = "k" })
+local autoNext, autoLast = os.clock() + 2, nil
+local function autoAdd(d)
+	if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Name ~= "LabelShine" and not autoSet[d] then
+		autoSet[d] = true
+		table.insert(autoList, d)
+	end
+end
+local function autoEligible(l)
+	if lmRegistered[l] or l == autoLast or not rested(l, os.clock()) then return false end
+	if l.MaxVisibleGraphemes == 0 or l.TextTransparency > 0.3 then return false end
+	local n = utf8.len(l.ContentText) or 0
+	if n < (LA.MinChars or 2) or n > (LA.MaxChars or 24) then return false end
+	if l.TextBounds.Y < (LA.MinTextHeight or 13) or l.TextBounds.X < 12 then return false end
+	if l:FindFirstChildOfClass("UIGradient") or l:FindFirstChildWhichIsA("UIGridStyleLayout") then return false end
+	return shownOnScreen(l)
+end
+-- a slice of the candidates is checked every frame (ScanPerFrame); a full pass becomes the pool the turns pick from
+local autoScan, autoBuild, autoPool = 1, {}, {}
+local function autoScanStep()
+	local n = #autoList
+	for _ = 1, math.min(n, LA.ScanPerFrame or 80) do
+		if autoScan > n then
+			autoPool, autoBuild, autoScan = autoBuild, {}, 1
+			return
+		end
+		local l = autoList[autoScan]
+		if not l:IsDescendantOf(Players.LocalPlayer) then
+			-- gone (or parked outside the gui): drop it; DescendantAdded brings it back when it returns
+			autoSet[l] = nil
+			autoList[autoScan] = autoList[n]
+			autoList[n] = nil
+			n -= 1
+		else
+			if autoEligible(l) then
+				table.insert(autoBuild, l)
+			end
+			autoScan += 1
+		end
+	end
+	if autoScan > n then
+		autoPool, autoBuild, autoScan = autoBuild, {}, 1
+	end
+end
+local function autoStep(now)
+	autoScanStep()
+	if now < autoNext then return end
+	autoNext = now + (LA.Every or 0.9)
+	for _ = 1, 6 do
+		local n = #autoPool
+		if n == 0 then return end
+		local i = math.random(1, n)
+		local l = autoPool[i]
+		autoPool[i] = autoPool[n]
+		autoPool[n] = nil
+		if l.Parent and autoEligible(l) then
+			autoLast = l
+			shineLabel(l)
+			return
+		end
+	end
+end
+
 local function lmStep()
 	local now = os.clock()
 	for name, grp in pairs(lmGroups) do
@@ -542,12 +720,15 @@ local function lmStep()
 			for _ = 1, n do -- the next label of the group that is on screen
 				grp.Turn = grp.Turn % n + 1
 				local l = grp.List[grp.Turn]
-				if l and l.Parent and shownOnScreen(l) then
+				if l and l.Parent and rested(l, now) and shownOnScreen(l) then
 					sweepLabel(l)
 					break
 				end
 			end
 		end
+	end
+	if LA.Enabled ~= false then
+		autoStep(now)
 	end
 	local period = LM.TiltSeconds or 3.8
 	for l, t in pairs(lmTilts) do
@@ -556,17 +737,25 @@ local function lmStep()
 		end
 	end
 end
+local function lmStart()
+	if lmConn then return end
+	lmConn = RunService.Heartbeat:Connect(lmStep)
+end
 function UIKit.labelFx(label, opts)
 	if not label or not (label:IsA("TextLabel") or label:IsA("TextButton")) then return end
 	opts = opts or {}
 	if opts.Tilt then
 		lmTilts[label] = { Deg = type(opts.Tilt) == "number" and opts.Tilt or (LM.TiltDeg or 1.6), Phase = math.random() * 6.28 }
 	end
-	if not label:FindFirstChild("Sheen") and not label:FindFirstChildOfClass("UIGradient") then
-		UIKit.new("UIGradient", {
-			Name = "Sheen", Enabled = false, Rotation = LM.Rotation or 16, Offset = Vector2.new(-1, 0),
-			Color = sheenSequence(opts.Tint or LM.Tint or Color3.fromRGB(255, 222, 110)),
-		}, label)
+	if not lmRegistered[label] then
+		lmRegistered[label] = true
+		if not label:FindFirstChild("Sheen") and not label:FindFirstChildOfClass("UIGradient") and label:IsA("TextLabel") then
+			local g = UIKit.new("UIGradient", {
+				Name = "Sheen", Enabled = false, Rotation = LM.Rotation or 16, Offset = Vector2.new(-1, 0),
+				Color = sheenSequence(opts.Tint or LM.Tint or GOLD_BAND),
+			}, label)
+			g:SetAttribute("Tint", opts.Tint or LM.Tint or GOLD_BAND)
+		end
 		local name = opts.Group or "Buttons"
 		local grp = lmGroups[name]
 		if not grp then
@@ -579,12 +768,26 @@ function UIKit.labelFx(label, opts)
 		end
 		table.insert(grp.List, label)
 	end
-	if not lmConn then lmConn = RunService.Heartbeat:Connect(lmStep) end
+	lmStart()
 end
 -- change a label's sheen colour (e.g. a world's colour)
 function UIKit.labelTint(label, tint)
 	local g = label and label:FindFirstChild("Sheen")
-	if g then g.Color = sheenSequence(tint) end
+	if g then
+		g:SetAttribute("Tint", tint)
+		g.Color = sheenSequence(tint)
+	end
+end
+-- start the auto picker on the client
+if RunService:IsClient() and Players.LocalPlayer and LA.Enabled ~= false then
+	task.spawn(function()
+		local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
+		for _, d in ipairs(pg:GetDescendants()) do
+			autoAdd(d)
+		end
+		pg.DescendantAdded:Connect(autoAdd)
+		lmStart()
+	end)
 end
 
 -- Press feedback: squash-and-bounce on Activated, slight lift while hovered with a mouse.
