@@ -190,8 +190,10 @@ class Sim:
         scale = self.gc["Coins"]["WorldMultiplier"] ** (world - 1)
         return math.floor(u["BaseCost"] * u["CostGrowth"] ** (level - 1) * scale)
 
-    def shop_run(self, p: Profile, shop: dict, budget: float, wave, world):
-        """Spend up to `budget` Coins in the Run Shop: Extra Turret first, then damage / fire rate / Luck."""
+    def shop_run(self, p: Profile, shop: dict, budget: float, wave, world, wallet=None):
+        """Spend up to `budget` Coins in the Run Shop: Extra Turret first, then damage / fire rate / Luck.
+        wallet: the Coins to spend from in a dry run (p.coins is left alone); None spends p.coins."""
+        coins = p.coins if wallet is None else wallet
         spent = 0.0
         order = [("TurretSlot", 3.0), ("TurretDamage", 1.0), ("TurretFireRate", 0.6), ("RunLuck", 0.4), ("CoinGain", 0.25)]
         while True:
@@ -204,7 +206,7 @@ class Sim:
                 if lvl >= u.get("MaxLevel", 99):
                     continue
                 cost = self.run_shop_cost(uid, lvl + 1, wave, world)
-                if spent + cost > budget or cost > p.coins:
+                if spent + cost > budget or cost > coins - spent:
                     continue
                 if uid == "TurretSlot":
                     n = self.turret_cap(p, shop)
@@ -217,8 +219,9 @@ class Sim:
             if not best:
                 break
             shop[best[0]] = shop.get(best[0], 0) + 1
-            p.coins -= best[1]
             spent += best[1]
+        if wallet is None:
+            p.coins -= spent
         return spent
 
     # --- a wave ------------------------------------------------------------------------------------------------
@@ -324,7 +327,10 @@ class Sim:
         p.tree = {}
         # checkpoints are kept, as ProgressionService does: you can continue a run with the turrets you rolled
         p.cleared_since_rebirth = set()
-        # 1 Rebirth Stat point: Damage until maxed, then Luck, then Coins
+        self.rebirth_point(p)
+
+    def rebirth_point(self, p: Profile):
+        """1 Rebirth Stat point (every rebirth, the Day-7 free one too): Damage until maxed, then Luck, then Coins."""
         for sid in ("Damage", "Luck", "Cash"):
             s = self.gd.rebirth_stats.get(sid)
             if s and p.rs.get(sid, 0) < s.get("MaxLevel", 25):
@@ -333,23 +339,32 @@ class Sim:
 
     # --- the whole journey ---------------------------------------------------------------------------------------
     def quick_run(self, p: Profile, world: int, start_wave=1, rolls=0.0, shop=None):
-        """Dry run (no side effects): (last wave held, Coins earned, seconds), in steps of 4 waves."""
+        """Dry run (no side effects): (last wave held, Coins earned, seconds), in steps of 4 waves. It spends in
+        the Run Shop as play_run does (on a copy), so a fresh run isn't judged weaker than it plays."""
         roll_s = self.roll_seconds(p)
         rpi = self.defence[world].rm.rolls_per_item
         cm = self.coin_mult(p)
+        shop = dict(shop or {})
+        wallet, run_coins, run_spent = p.coins, 0.0, 0.0
         coins, secs = 0.0, self.gc["Run"]["FirstWaveDelay"]
         rolls += secs / roll_s / rpi * self.pol.passes.get("Rolls", 1)
         last = start_wave - 1
         for w in range(start_wave, 101, 4):
-            ok, load, th, *_ = self.wave_check(p, world, w, rolls, shop or {})
+            ok, load, th, *_ = self.wave_check(p, world, w, rolls, shop)
             if not ok:
                 break
             dur = min(th["seconds"], th["max_seconds"]) + self.cal["WaveTail"] + self.cal["Break"]
             step = min(4, 101 - w)
-            coins += step * (th["spawned"] * th["coin_per_kill"] + th["boss_coins"] / 4 + th["clear_coins"]) * cm
+            got = step * (th["spawned"] * th["coin_per_kill"] + th["boss_coins"] / 4 + th["clear_coins"]) * cm
+            coins += got
             secs += step * dur
             rolls += step * dur / roll_s / rpi * self.pol.passes.get("Rolls", 1)
             last = w + step - 1
+            wallet += got
+            run_coins += got
+            spent = self.shop_run(p, shop, run_coins * self.pol.run_shop_share - run_spent, w, world, wallet=wallet)
+            wallet -= spent
+            run_spent += spent
         return last, coins, secs
 
     def choose_world(self, p: Profile):

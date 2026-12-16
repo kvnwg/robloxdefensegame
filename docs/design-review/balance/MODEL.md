@@ -44,7 +44,7 @@ lune run tools/balance/dump_data.luau > tools/balance/out/data.json
 lune run tools/balance/spot_check.luau
 ```
 
-The tuner takes about 7 minutes, the report about 2. The second dump makes `out/data.json` the applied game, so the next report compares against it. Check it: a simulated player on the applied data with no tuning on top reaches the same rebirth hours as the tuned one (it did on 2026-12-16: 1.02, 3.09, 7.26, 14.23, 27.56 h both ways).
+The tuner takes about 7 minutes, the report about 2. The second dump makes `out/data.json` the applied game, so the next report compares against it. Check it: a simulated player on the applied data with no tuning on top reaches the same rebirth hours as the tuned one (it did on 2026-12-16: 0.25, 0.67, 7.28, 14.38, 28.41 h on the applied data, 0.25, 0.67, 7.29, 14.38, 28.42 h tuned).
 
 ## 1. Rolls
 
@@ -90,9 +90,10 @@ The simulated player is a steady, average player:
 - **After a loss:** continues from the checkpoint.
 - **Rebirths:** as soon as they can.
 - **Where they play:**
-  - They push the newest world when a run there would beat their record.
+  - They push the newest world when a run there would beat their record. They weigh a fresh run against continuing from the checkpoint; the dry run that decides buys in the Run Shop as a real run does (before 2026-12-16 it didn't, so a player stuck at a boss never tried a fresh run that would have won).
   - Otherwise they farm the world that pays the most Coins an hour.
 - **Robux:** none.
+- **The Day-7 free rebirth** (for the report's light players): +1 rebirth and its Rebirth Stat point, nothing reset, as `ProgressionService:FreeRebirth` does.
 
 The report also plays the same player with each Robux pass, and a player who skips a rebirth.
 
@@ -102,12 +103,16 @@ You can edit these. Then run the tuner and the report again.
 
 | Target | Value | Meaning |
 |---|---|---|
-| `RebirthHours` | 1, 3, 7, 14, 28 | Hours from a fresh profile to each of the 5 rebirths. The 5th needs a Sky Realm clear, so the whole game takes about 28 hours. |
-| `Walls` | Grasslands 88, Desert 50, Snow 90, Ocean Islands 90 | Where a player who doesn't rebirth gets stuck, for 0 to 3 rebirths. Each wall sits after the next rebirth step but before the one after it, so you can always earn the next rebirth, but you can't skip it. |
-| `FirstLossTarget` | 25 | A new player's first run ends around Grasslands wave 25. |
+| `Pinned` | Grasslands: HealthMult 1, growth 1.03, BossHealthMult 2.5, FinalBossMult 1 | Worlds the tuner leaves alone. Grasslands keeps the numbers it had before the model, so every Legendary or rarer turret clears any Grasslands round fast (the user's ask of 2026-12-15). |
+| `RebirthHours` | -, -, 7, 14, 28 | Hours from a fresh profile to each of the 5 rebirths. The 5th needs a Sky Realm clear, so the whole game takes about 28 hours. "-" is no target: measured, not aimed at. The first two (wave 50, a Grasslands clear) come from the pinned Grasslands, within the first hour. |
+| `Walls` | -, Desert 90, Snow 90, Ocean Islands 90 | Where a player who doesn't rebirth gets stuck, for 0 to 3 rebirths. Each wall sits after the next rebirth step but before the one after it, so you can always earn the next rebirth, but you can't skip it. "-" is no target. |
+| `StepBack` | 10 | A world right after a pinned world (Desert) starts like that world's wave 90 and climbs steeply: its growth is fitted so its wall lands where `Walls` says. |
+| `BossCycles` | Desert: 1, 2 | Which cycle's player a world's first boss (wave 10) and last boss (wave 100) are fitted for. Default: the cycle that plays the world first. |
+| `PriceLevels` | group 0: 56K, group 1: 1.8M | The price level of a dice group whose rebirth has no hour target. |
+| `FirstLossTarget` | - | Only for a fitted Grasslands: where a new player's first run should end. With Grasslands pinned, a fresh profile clears it on its first run. |
 | `DiceGates` | Ruby, Platinum, Sunfire, Quasar, Astral, Infinity | The best die you can buy with 0, 1, 2, 3, 4 and 5 rebirths. |
 | `BossSpike`, `FinalBossSpike` | 2.5, 6 | How much harder a boss is than the waves around it, and the last boss of a world. |
-| `Growth` | 1.05 | How much stronger monsters get each wave (Grasslands' growth is fitted to the first loss). |
+| `Growth` | 1.05 | How much stronger monsters get each wave, from Snow on (Desert's growth is fitted, see `StepBack`). |
 
 ## 6. What the tuner changes
 
@@ -132,10 +137,11 @@ Only these numbers change. Everything else stays as the data has it.
 It repeats rounds until the walls and rebirth hours are close:
 
 1. **Difficulty curve.**
-   - **Anchor players:** a fresh profile, and the strongest player of each cycle between rebirths.
-   - **Each anchor must get stuck at its wall:** the monster numbers of each world are fitted so that this happens.
-   - **Bosses:** fitted so a player at wave 10 needs BossSpike times the Luck of wave 9.
-2. **Dice prices.** For each rebirth, a bisection on the full player simulation finds the price level at which that rebirth comes at its target hour.
+   - **Pinned worlds** keep their numbers.
+   - **Anchor players:** a fresh profile, and the strongest player of each cycle between rebirths (a player who gets stuck before the rebirth step is that cycle's anchor).
+   - **Each anchor must get stuck at its wall:** the monster numbers of each world are fitted so that this happens. The world after a pinned one starts where `StepBack` says, and its growth a wave is fitted to its wall; the other worlds grow by `Growth` and their HealthMult is fitted.
+   - **Bosses:** fitted so a player at wave 10 needs BossSpike times the Luck of wave 9 (the last boss: FinalBossSpike times the Luck of wave 99).
+2. **Dice prices.** For each rebirth, a bisection on the full player simulation finds the price level at which that rebirth comes at its target hour. A rebirth with no target keeps its group's `PriceLevels`.
 3. **Walls.** From every rebirth point, a copy of the player keeps playing without rebirthing, to see where they get stuck.
 4. **Next round.** The anchors become those simulated players, and everything is fitted again.
 
@@ -150,5 +156,7 @@ A few constants can't be read from the data, so they are first guesses:
 - how much each world's weather or darkness cuts your defence.
 
 The PC session can measure them in Studio with a probe script (see `BRIEF.md`) and write `tools/balance/calibration.json`. Then the tuner runs again with real numbers.
+
+The model is exact, not random. Where a cycle ends at a boss, a player who arrives a few % weaker than the reference (fewer Luck upgrades, say) can sit at that boss until their next Luck source. In real play the randomness of rolls smooths this out; in the report it can show as a pass or a free rebirth that seems to cost time. Before trusting such a number, trace that player's runs (`sim.py` events and samples).
 
 The reference player is also only one kind of player. Someone who plays better, or buys passes, goes faster (the report shows how much). Someone who never opens the upgrade tree goes slower.

@@ -63,6 +63,14 @@ class Knobs:
         self.start_coins = targets.get("StartCoins", 300)
         self.starter = {i for i, d in enumerate(gd.dice) if self.gates[i] == 0 and d["Price"] <= self.start_coins}
         self.scale = {r: 10.0 ** (3 + 3 * r) for r in self.groups}  # price level per group (its first die's price)
+        # groups whose rebirth has no hour target keep a fixed price level (targets PriceLevels)
+        for r, lvl in (targets.get("PriceLevels") or {}).items():
+            if int(r) in self.scale:
+                self.scale[int(r)] = float(lvl)
+        # worlds kept at fixed numbers (targets Pinned): the tuner doesn't fit them
+        self.pinned = {int(k): dict(v) for k, v in (targets.get("Pinned") or {}).items()}
+        for k, v in self.pinned.items():
+            self.world[k].update(v)
         self.targeted = len(targets["RebirthHours"])  # groups 0 .. targeted-1 are tuned; later ones are the post-game
         self.slope = targets["PriceSlope"]
         # Roll Speed hexes at the proposed prices (tune_lib.roll_speed_proposal), so the tuned journey uses them
@@ -244,36 +252,69 @@ class Tuner:
     # --- 1. the difficulty curve -----------------------------------------------------------------------------------
     def fit_curve(self):
         """Grasslands: growth and level from two anchors (a fresh profile's first game over, the strongest cycle-0
-        player's wall). Every other world climbs at its growth per wave (targets Growth); a world with a wall in it
-        gets the level that puts the wall there, Sky Realm the level the last cycle clears, and the worlds between
-        take a level in between (by how hard their first wave is)."""
+        player's wall), unless it is pinned (targets Pinned keeps a world at fixed numbers). A world right after a
+        pinned world starts StepBack waves below that world's end and climbs steeply: its growth is fitted so the
+        strongest cycle walled in it stops at its wall. Every other world climbs at its growth per wave (targets
+        Growth); a world with a wall in it gets the level that puts the wall there, Sky Realm the level the last
+        cycle clears, and the worlds between take a level in between (by how hard their first wave is). A wall of
+        None is measured but not aimed at."""
         W = self.t["Walls"]
-        w_a, w_b = self.t["FirstLossTarget"], at(W[0])[1]
+        pinned = self.k.pinned
+        walls = {r: P for r, P in enumerate(W) if P is not None}
+        for k, v in pinned.items():
+            self.k.world[k].update(v)
+        if 1 not in pinned:
+            w_a, w_b = self.t["FirstLossTarget"], at(W[0])[1]
 
-        def g_ok(lg):  # growth low enough that the strongest cycle-0 player still holds w_b
-            g = 10 ** lg
-            m = self.fit_M(1, w_a, -1, g)
-            return self.first_fail(1, 0, dict(self.k.world[1], HealthMult=m, HealthGrowth=g), upto=w_b) >= w_b
+            def g_ok(lg):  # growth low enough that the strongest cycle-0 player still holds w_b
+                g = 10 ** lg
+                m = self.fit_M(1, w_a, -1, g)
+                return self.first_fail(1, 0, dict(self.k.world[1], HealthMult=m, HealthGrowth=g), upto=w_b) >= w_b
 
-        g1 = 10 ** bisect(g_ok, 0.0, math.log10(1.4), n=24)
-        self.k.world[1].update(HealthGrowth=g1, HealthMult=self.fit_M(1, w_a, -1, g1))
+            g1 = 10 ** bisect(g_ok, 0.0, math.log10(1.4), n=24)
+            self.k.world[1].update(HealthGrowth=g1, HealthMult=self.fit_M(1, w_a, -1, g1))
+            walls.pop(0, None)
         anchors = {1: self.need(1, 1)}
-        for r, P in enumerate(W[1:], start=1):
+        for k in range(2, 9):
+            here = sorted((r, at(P)[1]) for r, P in walls.items() if at(P)[0] == k)
+            if k in pinned or k - 1 not in pinned or not here:
+                continue
+            # a world right after a pinned world starts StepBack waves below that world's end and climbs steeply:
+            # its growth puts the wall of the strongest cycle walled in it where the targets say
+            r, wave = here[-1]
+            start = self.need(k - 1, 100 - self.t.get("StepBack", 10))
+
+            def g_ok(lg, k=k, r=r, wave=wave, start=start):
+                g = 10 ** lg
+                sc = dict(self.k.world[k], HealthMult=self.fit_M_to_need(k, 1, start, g), HealthGrowth=g)
+                return self.first_fail(k, r, sc, upto=wave) >= wave
+
+            g = 10 ** bisect(g_ok, 0.0, math.log10(1.4), n=24)
+            self.k.world[k].update(HealthGrowth=g, HealthMult=self.fit_M_to_need(k, 1, start, g))
+            anchors[k] = self.need(k, 1)
+            for rr, _ in here:
+                walls.pop(rr)
+        for r, P in sorted(walls.items()):
             world, wave = at(P)
+            if world in pinned:
+                continue
             g = self.growth(world)
             self.k.world[world].update(HealthGrowth=g, HealthMult=self.fit_M(world, wave, r, g))
             anchors[world] = self.need(world, 1)
+        for k in pinned:
+            anchors[k] = self.need(k, 1)
         # Sky Realm: the last cycle's player has FinalBossSpike x the Luck wave 99 needs (so they just beat the last boss)
-        last, g8 = len(W), self.growth(8)
-        lo99 = self.loadout(last, 8, 99)
-        lo99 = dict(lo99, luck=lo99["luck"] / self.t["FinalBossSpike"])
+        if 8 not in pinned:
+            last, g8 = len(W), self.growth(8)
+            lo99 = self.loadout(last, 8, 99)
+            lo99 = dict(lo99, luck=lo99["luck"] / self.t["FinalBossSpike"])
 
-        def ok8(lm):
-            sc = dict(self.k.world[8], HealthMult=10 ** lm, HealthGrowth=g8)
-            return self.hold(8, 99, lo99, sc) <= 1
+            def ok8(lm):
+                sc = dict(self.k.world[8], HealthMult=10 ** lm, HealthGrowth=g8)
+                return self.hold(8, 99, lo99, sc) <= 1
 
-        self.k.world[8].update(HealthGrowth=g8, HealthMult=10 ** bisect(ok8, -8, 40))
-        anchors[8] = self.need(8, 1)
+            self.k.world[8].update(HealthGrowth=g8, HealthMult=10 ** bisect(ok8, -8, 40))
+            anchors[8] = self.need(8, 1)
         ks = sorted(anchors)
         for k in range(1, 9):
             if k in anchors:
@@ -301,15 +342,25 @@ class Tuner:
 
     WHO = {1: 0, 2: 1, 3: 2, 4: 3, 5: 3, 6: 3, 7: 4, 8: 4}
 
+    def boss_cycles(self, k):
+        """(cycle whose anchor meets world k's first boss, cycle whose anchor clears it): targets BossCycles, else WHO
+        (a new profile for Grasslands' first boss)."""
+        cyc = (self.t.get("BossCycles") or {}).get(str(k))
+        if cyc:
+            return cyc[0], cyc[1]
+        return (-1 if k == 1 else self.WHO[k]), self.WHO[k]
+
     def fit_bosses(self):
         """Boss health per world: the first boss of the world (wave 10, where the boss is biggest next to the horde)
         needs BossSpike x the Luck of wave 9, for the player who meets it first (Grasslands: a new profile); the
         last boss (wave 100) needs FinalBossSpike x the Luck of wave 99, for the anchor player of the cycle that
         plays that world."""
         for k in range(1, 9):
-            first = -1 if k == 1 else self.WHO[k]
+            if k in self.k.pinned:
+                continue
+            first, final = self.boss_cycles(k)
             for wave, spike, key, r in ((10, self.t["BossSpike"], "BossHealthMult", first),
-                                        (100, self.t["FinalBossSpike"], "FinalBossMult", self.WHO[k])):
+                                        (100, self.t["FinalBossSpike"], "FinalBossMult", final)):
                 lo = self.loadout(r, k, wave)
                 kw = {x: v for x, v in lo.items() if x != "luck"}
                 L = tune_lib.luck_needed(self.probe, k, wave - 1, scale=self.k.world[k], **kw) * spike
@@ -346,6 +397,14 @@ class Tuner:
         for r, target in enumerate(self.t["RebirthHours"]):
             if r not in self.k.groups:
                 break
+            if target is None:  # no hour target: keep the group's level, just play the cycle
+                h, snap = self.cycle_time(r, start, self.last_hours() * 3)
+                log(f"  rebirth {r + 1}: price level {self.k.scale[r]:.3g} (fixed) -> {h:.2f} h")
+                if snap is None:
+                    log("  (stopped: that rebirth never comes)")
+                    break
+                start = snap
+                continue
             best = None
             center = math.log10(self.k.scale[r])
             lo_s, hi_s = max(2.0, center - 5), center + 5
@@ -368,12 +427,15 @@ class Tuner:
                 break
             start = best[2]
 
+    def last_hours(self):
+        return max(x for x in self.t["RebirthHours"] if x is not None)
+
     # --- 3. walls -----------------------------------------------------------------------------------------------------
     def measure(self):
         """The reference player; then from each rebirth point, the same player who doesn't rebirth. Their profiles
         become the anchors of the next difficulty fit."""
         n = len(self.t["RebirthHours"])
-        s = self.sim(Policy(max_hours=max(self.t["RebirthHours"]) * 3, max_rebirths=n))
+        s = self.sim(Policy(max_hours=self.last_hours() * 3, max_rebirths=n))
         s.run()
         times = [hours(e["t"]) for e in s.events if e["event"].startswith("rebirth")]
         walls = []
@@ -388,6 +450,10 @@ class Tuner:
             walls.append({"cycle": r, "from_h": hours(t0), "hours": span, "P": b.p.frontier, "P_at_rebirth": prof.frontier,
                           "die": self.gd.dice[b.p.die]["Id"], "luck": b.luck(b.p)})
         last = len(self.t["Walls"])
+        if s.p.rebirths < last and s.p.rebirths >= len(s.snapshots[: len(self.t["Walls"])]):
+            # the main line got stuck inside a cycle (its next rebirth never came): that player, as strong as the
+            # cycle got, is the cycle's anchor until a later round measures it properly
+            self.anchor_prof[s.p.rebirths] = copy.deepcopy(s.p)
         if len(s.snapshots) > last:
             self.anchor_prof[last] = copy.deepcopy(s.snapshots[last][1])
             end = {"cycle": last, "cleared": True, "P": s.snapshots[last][1].frontier}
@@ -415,6 +481,8 @@ class Tuner:
         for w in walls:
             r = w["cycle"]
             target = self.t["Walls"][r]
+            if target is None:
+                continue
             world = at(target)[0]
             P = w["P"] + 1  # the first wave they couldn't hold
             if at(P)[0] != world:  # stuck in another world: step by a fixed factor
@@ -422,7 +490,7 @@ class Tuner:
             else:
                 f = ratio(r, world, P, target)
             self.correction[r + 1] *= f ** 0.8
-        if first_loss:
+        if first_loss and self.t.get("FirstLossTarget") and 1 not in self.k.pinned:
             f = ratio(-1, 1, first_loss + 1, self.t["FirstLossTarget"])
             self.correction[0] *= f ** 0.8
         self._traces.clear()
@@ -464,7 +532,7 @@ class Tuner:
             history.append({"round": rnd + 1, "rebirth_hours": times, "walls": walls, "first_loss": first_loss,
                             "last_cycle": end, "correction": list(self.correction), "knobs": self.k.dump()})
             self.save(history, t0)
-            off = max([abs(w["P"] - self.t["Walls"][w["cycle"]]) for w in walls] + [0])
+            off = max([abs(w["P"] - self.t["Walls"][w["cycle"]]) for w in walls if self.t["Walls"][w["cycle"]] is not None] + [0])
             if off <= 6 and rnd > 0 and len(times) >= len(self.t["RebirthHours"]):
                 break
             self.correct(walls, first_loss)
@@ -486,11 +554,14 @@ class Tuner:
         """How far a round's results are from the targets (rebirth hours in log units + walls in waves / 25)."""
         m = 0.0
         for i, target in enumerate(self.t["RebirthHours"]):
+            if target is None:
+                continue
             got = h["rebirth_hours"][i] if i < len(h["rebirth_hours"]) else target * 4
             m += abs(math.log(got / target))
         for w in h["walls"]:
-            m += abs(w["P"] - self.t["Walls"][w["cycle"]]) / 25
-        if h["first_loss"]:
+            if self.t["Walls"][w["cycle"]] is not None:
+                m += abs(w["P"] - self.t["Walls"][w["cycle"]]) / 25
+        if h["first_loss"] and self.t.get("FirstLossTarget") and 1 not in self.k.pinned:
             m += abs(h["first_loss"] - self.t["FirstLossTarget"]) / 25
         return m
 

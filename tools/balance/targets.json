@@ -1,5 +1,16 @@
 {
   "_about": "Design targets the tuner (tune.py) aims for. Edit these and run: python3 tools/balance/tune.py. Hours are for the reference player (solo, Auto Roll and AUTO WAVE on, no purchases). Progress points: (world - 1) x 100 + wave, so 145 = Desert wave 45.",
+  "_Pinned": "Worlds kept at fixed numbers, not fitted. Grasslands stays as it was before the model (user, 2026-12-15: every Legendary or rarer turret should clear any Grasslands round incredibly fast), so the first world is easy and the climb starts in Desert.",
+  "Pinned": {
+    "1": {
+      "HealthMult": 1.0,
+      "HealthGrowth": 1.03,
+      "BossHealthMult": 2.5,
+      "FinalBossMult": 1.0
+    }
+  },
+  "_StepBack": "A world right after a pinned world starts like that world's wave 100 - StepBack and climbs steeply: its growth puts the wall of the strongest cycle walled in it where Walls says.",
+  "StepBack": 10,
   "_DiceGates": "Highest die you can buy at each number of rebirths. Every rebirth unlocks the next group of dice: that is the ceiling that makes a rebirth necessary.",
   "DiceGates": {
     "0": "Ruby",
@@ -9,23 +20,23 @@
     "4": "Astral",
     "5": "Infinity"
   },
-  "_RebirthHours": "Hours from a fresh profile to the 1st, 2nd, 3rd, 4th and 5th rebirth (the 5th needs a clear of world 8).",
+  "_RebirthHours": "Hours from a fresh profile to the 1st, 2nd, 3rd, 4th and 5th rebirth (the 5th needs a clear of world 8). null: not a target, the rebirth comes when it comes (with Grasslands pinned, the first two come within the first hour: reach wave 50, clear Grasslands).",
   "RebirthHours": [
-    1.0,
-    3.0,
+    null,
+    null,
     7.0,
     14.0,
     28.0
   ],
-  "_Walls": "Where the reference player gets stuck without a rebirth, per cycle (0 = before the 1st rebirth): Grasslands 88, Desert 50, Snow 90, Ocean Islands 90. Each sits between two rebirth steps, so a cycle can meet the next step but not the one after it. The 5th cycle must clear Sky Realm.",
+  "_Walls": "Where the reference player gets stuck without a rebirth, per cycle (0 = before the 1st rebirth): Desert 90 for 1 rebirth, Snow 90 for 2, Ocean Islands 90 for 3. Each sits between two rebirth steps, so a cycle can meet the next step but not the one after it. null: measured, not aimed at (0 rebirths: Grasslands is pinned easy, so that player clears it and stops early in Desert). The 5th cycle must clear Sky Realm.",
   "Walls": [
-    88,
-    150,
+    null,
+    190,
     290,
     590
   ],
-  "_FirstLossTarget": "A fresh profile's first run should end around this wave of Grasslands (lose, buy a die, continue from the wave-25 checkpoint).",
-  "FirstLossTarget": 25,
+  "_FirstLossTarget": "Only when Grasslands is fitted (not pinned): a fresh profile's first run should end around this wave of Grasslands.",
+  "FirstLossTarget": null,
   "_BossSpike": "A boss wave needs this many times the Luck of the wave before it; the last boss of a world (wave 100) needs FinalBossSpike times. The player who earns the 5th rebirth has just enough Luck for Sky Realm's last boss.",
   "BossSpike": 2.5,
   "FinalBossSpike": 6,
@@ -38,5 +49,17 @@
     "default": 1.05
   },
   "_StartCoins": "Coins a new profile starts with. The dice they can buy with them keep their prices from the data.",
-  "StartCoins": 300
+  "StartCoins": 300,
+  "_BossCycles": "Which cycle's anchor player a world's first boss (wave 10) and last boss (wave 100) are fitted for. Default: the cycle that plays the world first. Desert: the 1-rebirth player meets its early bosses, the 2-rebirth player clears it.",
+  "BossCycles": {
+    "2": [
+      1,
+      2
+    ]
+  },
+  "_PriceLevels": "Price level (the first non-starter die's price) of dice groups whose rebirth has no hour target: the levels the earlier tuning found for 1 h and 3 h cycles.",
+  "PriceLevels": {
+    "0": 56000,
+    "1": 1800000
+  }
 }

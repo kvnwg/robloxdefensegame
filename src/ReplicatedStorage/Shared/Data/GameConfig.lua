@@ -291,7 +291,7 @@ return {
 		PlayerHealthGrowthPerWave = 1.025, -- matches enemy damage growth so late waves stay fair
 		DamageTakenMult = 0.4,    -- enemies deal this fraction of their Damage to players
 		BossDamageTakenMult = 0.25, -- bosses deal this fraction of their Damage to players
-		StructureDamageMult = 0.013, -- a monster's hit on placed things = its Damage x the world's monster strength x this (WaveMath.StructureDamage; balance model)
+		StructureDamageMult = 0.0079, -- a monster's hit on placed things = its Damage x the world's monster strength x this (WaveMath.StructureDamage; balance model)
 		MaxDamageReduction = 0.8, -- cap for damage reduction augments (Iron Skin)
 		ReachHeight = 12,         -- enemies reach players within this height difference
 		ReviveShieldSeconds = 4,  -- ForceField after a revive / Second Wind

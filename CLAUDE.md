@@ -499,11 +499,12 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
 ### D20. Balance model: each rebirth unlocks the next dice (user request 2026-12-16, review `docs/design-review/balance/`)
 - "a system thats genuinely smart to balance the strength of monsters against the strenght of turrets ... where u need to rebirth in order to stay in teh game", plus "additional turets and structures as they start doing better and better".
-- **The model** (`tools/balance/`, how it works in `MODEL.md`) runs the game's own data with Lune, plays a reference player from a fresh profile, and tunes the numbers to `tools/balance/targets.json` (rebirths at 1, 3, 7, 14, 28 h of play; a wall if you skip one). `apply.py` writes the results into `src/`, `REPORT.md` explains them. Don't hand-edit tuned numbers: change a target and re-run.
+- **The model** (`tools/balance/`, how it works in `MODEL.md`) runs the game's own data with Lune, plays a reference player from a fresh profile, and tunes the numbers to `tools/balance/targets.json` (rebirths 3, 4 and 5 at 7, 14 and 28 h of play; a wall if you skip one). `apply.py` writes the results into `src/`, `REPORT.md` explains them. Don't hand-edit tuned numbers: change a target and re-run.
+- **Grasslands keeps its numbers** (`Pinned` in `targets.json`), so every Legendary or rarer turret still clears any Grasslands round fast (the 2026-12-15 ask). The first two rebirths (wave 50, a Grasslands clear) come within the first hour; the climb that needs rebirths starts in Desert.
 - **Dice need rebirths** (`Data.Dice` `Rebirths`, checked by `ProgressionService` BuyDie; DicePanel and LobbyDiceShop show a grey REBIRTH N): none up to Ruby, 1 Amethyst–Platinum, 2 Diamond–Sunfire, 3 Aurora–Quasar, 4 Pulsar–Astral, 5 Omniverse and Infinity. Without a rebirth your Luck stops growing while monsters keep growing.
-- **Monster strength per world** (`WaveMath.Health`): `Waves.HealthMult` and `FinalBossMult` (new), `HealthGrowthPerWave` (Grasslands 11% a wave, the rest 5%), `BossHealthMult`.
-- **Hits on structures grow with the monsters** (`WaveMath.StructureDamage`): Damage x the world's monster strength x `Combat.StructureDamageMult` (0.013), never less than the old hit.
-- Roll Speed hexes cost 80 to 800K; each world's `CoopPreset.Luck` is what a pair needs to clear it; 7 turrets and 5 structures ("Expansion 4") fill the gaps of the item ladder.
+- **Monster strength per world** (`WaveMath.Health`): `Waves.HealthMult` and `FinalBossMult` (new), `HealthGrowthPerWave` (Desert 12% a wave, Snow and later 5%), `BossHealthMult`.
+- **Hits on structures grow with the monsters** (`WaveMath.StructureDamage`): Damage x the world's monster strength x `Combat.StructureDamageMult` (0.0079), never less than the old hit (so Grasslands hits are as before).
+- Roll Speed hexes cost 80 to 800K; each world's `CoopPreset.Luck` is what a pair needs to clear it, never lower than before; 7 turrets and 5 structures ("Expansion 4") fill the gaps of the item ladder.
 
 ## Map rules (all worlds)
 

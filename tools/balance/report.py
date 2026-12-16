@@ -118,6 +118,8 @@ class Report:
         self.cal = load_calibration()
         tuned = load_json(TUNED_JSON)
         self.targets = tuned["targets"]
+        self.last_hours = max(x for x in self.targets["RebirthHours"] if x is not None)
+        self.pinned = {int(k) for k in (self.targets.get("Pinned") or {})}
         self.knobs = tuned["knobs"]
         self.tuned_meta = tuned
         self.defence = {k: Defence(self.gd, k, self.cal) for k in range(1, 9)}
@@ -175,7 +177,7 @@ class Report:
     def section_journey(self):
         T = self.targets
         steps = ["reach wave 50", "clear Grasslands", "clear Desert", "clear Swamp", "clear Sky Realm"]
-        self.s_new, self.line_new, self.t_new, self.br_new = self.journey(self.tuned, max(T["RebirthHours"]) * 2)
+        self.s_new, self.line_new, self.t_new, self.br_new = self.journey(self.tuned, self.last_hours * 2)
         self.s_old, self.line_old, self.t_old, _ = self.journey(self.current, 40, branch_factor=0)
         ev_old = {e["event"]: hours(e["t"]) for e in self.s_old.events}
         ev_new = {e["event"]: hours(e["t"]) for e in self.s_new.events}
@@ -187,11 +189,15 @@ class Report:
         rows = []
         for i, step in enumerate(steps):
             rows.append([f"Rebirth {i + 1}", step, f"{self.t_old[i]:.1f} h" if i < len(self.t_old) else "never",
-                         f"{T['RebirthHours'][i]:.0f} h", f"{self.t_new[i]:.1f} h" if i < len(self.t_new) else "never"])
+                         f"{T['RebirthHours'][i]:.0f} h" if T["RebirthHours"][i] is not None else "-",
+                         f"{self.t_new[i]:.1f} h" if i < len(self.t_new) else "never"])
         clear8_old = ev_old.get("clear W8")
         rows.append(["Whole game", "clear all 8 worlds", f"{clear8_old:.1f} h" if clear8_old else "never", "",
                      f"{ev_new['clear W8']:.1f} h" if "clear W8" in ev_new else "never"])
         self.table(["", "Needs", "Now", "Target", "Tuned"], rows, ["---", "---", "--:", "--:", "--:"])
+        if 1 in self.pinned and None in T["RebirthHours"]:
+            self.p("The first two rebirths have no target (-): Grasslands keeps its numbers (section 2), so they "
+                   "come within the first hour. The climb that makes rebirths necessary starts in Desert.")
 
         self.p("**Walls.** From each rebirth point, the same player keeps playing without rebirthing, for up to "
                "twice as long as the next rebirth takes, or until 60 runs in a row bring nothing new. Where they end "
@@ -204,6 +210,9 @@ class Report:
                          where(b["P"]), b["die"], num(b["luck"])])
         self.table(["Player", "Played on for", "Target wall", "Stuck at", "Best die by then", "Luck"], rows,
                    ["---", "--:", "---", "---", "---", "--:"])
+        if None in T["Walls"]:
+            self.p("A wall with no target is measured, not aimed at. With 0 rebirths you rebirth at wave 50 long "
+                   "before you would reach it.")
         self.chart_journey()
         self.p("![Progress over time](progress.svg)")
         self.p()
@@ -221,7 +230,8 @@ class Report:
                 p = s.p
                 end = next((hours(e["t"]) for e in s.events if e["event"] == "clear W8"), None)
                 if end is None and hours(s.t) >= (frees + 1) * step - 1e-9:
-                    p.rebirths += 1
+                    p.rebirths += 1  # ProgressionService:FreeRebirth: +1 rebirth and its Rebirth Stat point
+                    s.rebirth_point(p)
                     frees += 1
                 elif end is None:
                     break
@@ -237,7 +247,7 @@ class Report:
     def chart_journey(self):
         c = Chart(height=500)
         T = self.targets
-        xmax = max(T["RebirthHours"]) * 1.25
+        xmax = self.last_hours * 1.25
         c.domain(0, xmax, 0, 800)
         c.title("Progress over time: with rebirths, and when you skip one",
                 "Reference player, solo, no Robux. Each band is a world. A flat line is a wall, or the climb "
@@ -254,14 +264,32 @@ class Report:
         for b in self.br_new:
             c.line([(x, y) for x, y in b["pts"] if x <= xmax], SERIES[1], step=True)
         c.line([(x, y) for x, y in self.line_new if x <= xmax], SERIES[0], step=True)
-        for i, (t, (_, prof)) in enumerate(zip(self.t_new, self.s_new.snapshots)):
-            if t <= xmax:
-                c.dot(t, prof.frontier, SERIES[0])
-                c.text(c.px(t), c.py(prof.frontier) - 12, f"Rebirth {i + 1}", size=11.5, anchor="middle", avoid=True, bg=True)
+        # rebirths that come close together (the first two, from the pinned Grasslands) share one label, set beside
+        # the last of them where the chart is empty
+        pts = [(i + 1, t, prof.frontier) for i, (t, (_, prof)) in enumerate(zip(self.t_new, self.s_new.snapshots))
+               if t <= xmax]
+        groups = []
+        for n, t, P in pts:
+            if groups and t - groups[-1][-1][1] < xmax * 0.04:
+                groups[-1].append((n, t, P))
+            else:
+                groups.append([(n, t, P)])
+        for g in groups:
+            for n, t, P in g:
+                c.dot(t, P, SERIES[0])
+            n, t, P = g[-1]
+            if len(g) == 1:
+                c.text(c.px(t), c.py(P) - 12, f"Rebirth {n}", size=11.5, anchor="middle", avoid=True, bg=True)
+            else:
+                c.text(c.px(t) + 10, c.py(P) + 18, f"Rebirths {g[0][0]}–{n}", size=11.5, anchor="start", avoid=True,
+                       bg=True)
         for b in self.br_new:
             x, y = b["pts"][-1]
             if x <= xmax:
                 c.text(c.px(x) + 6, c.py(y) + 4, f"stuck: {where(b['P'])}", size=11, avoid=True, bg=True)
+            else:  # the branch plays on past the chart's end: label its flat line just above, at the right edge
+                x, y = [pt for pt in b["pts"] if pt[0] <= xmax][-1]
+                c.text(c.px(x), c.py(y) - 8, f"stuck: {where(b['P'])}", size=11, anchor="end", avoid=True, bg=True)
         clear = next((hours(e["t"]) for e in self.s_old.events if e["event"] == "clear W8"), None)
         if clear and clear <= xmax:
             c.text(c.px(clear) + 6, c.py(800) + 14, f"the game now: all 8 worlds in {clear:.1f} h", size=11, avoid=True, bg=True)
@@ -271,16 +299,31 @@ class Report:
     def section_monsters(self):
         self.h(2, "2. Monster strength per world")
         S_new = self.scales()
-        g1 = (S_new[1]["HealthGrowth"] - 1) * 100
-        gs = sorted((S_new[k]["HealthGrowth"] - 1) * 100 for k in range(2, 9))
-        rest = f"about {gs[0]:.0f}%" if gs[-1] - gs[0] < 0.5 else f"{gs[0]:.0f}% to {gs[-1]:.0f}%"
-        self.p("Monster health = the data's health x the world's **HealthMult** x **growth**^(wave - 1) (all the "
-               f"existing multipliers stay). Grasslands climbs {g1:.0f}% a wave: it is the first world, so its 100 "
-               "waves cover the whole way from a new player's first run to a player with one rebirth. The other "
-               f"worlds climb {rest} a wave, so each run starts easy and your Luck decides how far you get. A new "
-               "world starts like the last world's wave *step back* (it is easier than the last world's end, so a "
-               "world you just unlocked is playable). Every 10 waves a boss; the last boss of a world is the "
-               "toughest. Boss health is set so a boss takes about as much Luck as the waves around it.")
+        if 1 in self.pinned:
+            g2 = (S_new[2]["HealthGrowth"] - 1) * 100
+            gs = sorted((S_new[k]["HealthGrowth"] - 1) * 100 for k in range(3, 9))
+            rest = f"about {gs[0]:.0f}%" if gs[-1] - gs[0] < 0.5 else f"{gs[0]:.0f}% to {gs[-1]:.0f}%"
+            self.p("Monster health = the data's health x the world's **HealthMult** x **growth**^(wave - 1) (all the "
+                   "existing multipliers stay). **Grasslands keeps its numbers** (pinned in `targets.json`): it is the "
+                   "easy first world, where every Legendary or rarer turret clears any round fast (your ask of "
+                   "2026-12-15, the table after this one). **Desert climbs "
+                   f"{g2:.0f}% a wave**: it starts like Grasslands' wave {100 - self.targets.get('StepBack', 10)} and "
+                   "its 100 waves cover the whole way from a player who just cleared Grasslands to a player with 2 "
+                   f"rebirths. The other worlds climb {rest} a wave, so each run starts easy and your Luck decides how "
+                   "far you get. A new world starts like the last world's wave *step back* (easier than the last "
+                   "world's end, so a world you just unlocked is playable). Every 10 waves a boss; the last boss of a "
+                   "world is the toughest. Boss health is set so a boss takes about as much Luck as the waves around it.")
+        else:
+            g1 = (S_new[1]["HealthGrowth"] - 1) * 100
+            gs = sorted((S_new[k]["HealthGrowth"] - 1) * 100 for k in range(2, 9))
+            rest = f"about {gs[0]:.0f}%" if gs[-1] - gs[0] < 0.5 else f"{gs[0]:.0f}% to {gs[-1]:.0f}%"
+            self.p("Monster health = the data's health x the world's **HealthMult** x **growth**^(wave - 1) (all the "
+                   f"existing multipliers stay). Grasslands climbs {g1:.0f}% a wave: it is the first world, so its 100 "
+                   "waves cover the whole way from a new player's first run to a player with one rebirth. The other "
+                   f"worlds climb {rest} a wave, so each run starts easy and your Luck decides how far you get. A new "
+                   "world starts like the last world's wave *step back* (it is easier than the last world's end, so a "
+                   "world you just unlocked is playable). Every 10 waves a boss; the last boss of a world is the "
+                   "toughest. Boss health is set so a boss takes about as much Luck as the waves around it.")
         S_old = {k: {} for k in range(1, 9)}
         rows = []
         for k in range(1, 9):
@@ -297,6 +340,38 @@ class Report:
                          f"{sb} waves" if sb != "" else ""])
         self.table(["World", "Growth a wave", "HealthMult", "Monster wave 1", "Monster wave 99", "Last boss", "Step back"], rows,
                    ["---", "--:", "--:", "--:", "--:", "--:", "--:"])
+        self.strong_turrets(S_new[1])
+
+    def strong_turrets(self, scale_new):
+        """One Legendary-or-rarer turret alone on Grasslands: seconds of pure damage to kill wave 99's monsters and
+        the last boss, slowest turret of each tier (user ask 2026-12-15)."""
+        from model import Threat, horde_factor
+        tiers = ["Legendary", "Mythic", "Divine", "Celestial", "Cosmic", "Infinite"]
+        th_old, th_new = Threat(self.gd, 1, {}), Threat(self.gd, 1, scale_new)
+
+        def secs(th, it):
+            w99, w100 = th.wave(99), th.wave(100)
+            horde = w99["hp_total"] / (it.dps * horde_factor(it, it.damage, w99["avg_hp"], self.cal))
+            boss = w100["boss_hp"] / (it.dps * min(it.primary, 3))
+            return horde, boss
+
+        def t(x):
+            return f"{x:.0f} s" if x < 120 else (f"{x / 60:.0f} min" if x < 7200 else f"{x / 3600:.1f} h")
+
+        rows = []
+        for tier in tiers:
+            its = [i for i in self.gd.items if i.category == "Turret" and i.rarity == tier and i.world in (None, 1)]
+            if not its:
+                continue
+            o = [secs(th_old, i) for i in its]
+            n = [secs(th_new, i) for i in its]
+            rows.append([tier, len(its), t(max(x[0] for x in o)) + " -> " + t(max(x[0] for x in n)),
+                         t(max(x[1] for x in o)) + " -> " + t(max(x[1] for x in n))])
+        self.p("**Strong turrets on Grasslands.** One turret alone, the slowest of each tier: seconds of damage to "
+               "kill all of wave 99's monsters, and the last boss (wave 100). The wave also takes as long as its "
+               "monsters need to walk in, so the real clear time is at least that.")
+        self.table(["Tier", "Turrets", "Wave 99, slowest turret", "Last boss, slowest turret"], rows,
+                   ["---", "--:", "--:", "--:"])
 
     @staticmethod
     def step_back(th, th_prev):
@@ -328,7 +403,7 @@ class Report:
         post = [d["Id"] for d in self.gd.dice if self.knobs["DiceRebirths"][d["Id"]] >= n]
         if not post:
             return
-        s = self.tuned(Policy(max_hours=max(self.targets["RebirthHours"]) * 2, max_rebirths=n))
+        s = self.tuned(Policy(max_hours=self.last_hours * 2, max_rebirths=n))
         s.run()
         if s.p.rebirths < n:
             return
@@ -378,7 +453,7 @@ class Report:
     def upgrade_proposal(self):
         rs = self.gd.tree["RollSpeed"]["Hexes"]
         # when the reference player buys each Roll Speed hex, in minutes after the start of the cycle (median of cycles)
-        old = self.tuned(Policy(max_hours=max(self.targets["RebirthHours"]) * 1.1, max_rebirths=5), roll_speed=False)
+        old = self.tuned(Policy(max_hours=self.last_hours * 1.1, max_rebirths=5), roll_speed=False)
         old.run()
 
         def delays(sim):
@@ -570,7 +645,7 @@ class Report:
                  ("All of them", {"Rolls": 2, "LuckMult": 1.5 * 1.5 * 3, "CoinMult": 2 * 1.5, "RevealMult": 0.5})]
         rows, fives = [], {}
         for name, passes in cases:
-            s, _, t, _ = self.journey(self.tuned, max(self.targets["RebirthHours"]) * 1.5, branch_factor=0, passes=passes)
+            s, _, t, _ = self.journey(self.tuned, self.last_hours * 1.5, branch_factor=0, passes=passes)
             rows.append([name] + [f"{x:.1f} h" for x in t[:5]] + ["never"] * (5 - len(t[:5])))
             if len(t) >= 5:
                 fives[name] = t[4]
@@ -656,14 +731,15 @@ class Report:
                "preset Luck, 3 turrets each and the preset's Roll Speed. A co-op run has no checkpoints, so the party "
                "must play all 100 waves in one go. *Needed* is the smallest preset Luck at which the reference player's "
                "party clears the world (each extra player adds 75% monster health and 3 turrets). The proposal is "
-               "the 2-player number, rounded up: a pair has to play well, a full party has room to spare.")
+               "the 2-player number, rounded up: a pair has to play well, a full party has room to spare. It is never "
+               "lower than today's preset, so co-op gets no harder anywhere.")
         rows = []
         self.coop_new = {}
         for k in range(1, 9):
             w = self.gd.world(k)
             pre = (w.get("CoopPreset") or {}).get("Luck")
             n2, n4 = self.coop_needed(k, 2), self.coop_needed(k, 4)
-            prop = nice_up(n2)
+            prop = max(nice_up(n2), pre or 0)  # never below today's preset: co-op doesn't get harder anywhere
             self.coop_new[w["Id"]] = prop
             xs = [x for x in self.s_new.samples if x["world"] == k]
             first = xs[0]["luck"] if xs else None
@@ -690,17 +766,24 @@ class Report:
                    "health climbs a fixed few % a wave, but turret DPS climbs with Luck, which multiplies with every "
                    "die, so the player outgrows every world.\n")
         out.append("- **Tuned:** rebirths at " + ", ".join(f"{t:.1f}" for t in self.t_new[:5]) + " h (targets "
-                   + ", ".join(f"{t:g}" for t in self.targets["RebirthHours"]) + "), all 8 worlds in "
+                   + ", ".join("-" if t is None else f"{t:g}" for t in self.targets["RebirthHours"]) + "), all 8 worlds in "
                    + (f"{clear_new:.0f} h" if clear_new else "more than the run") + ". Skip a rebirth and you hit "
                    f"a wall ({walls}).\n")
+        if 1 in self.pinned:
+            out.append("- **Grasslands stays as it is**, so every Legendary or rarer turret still clears any Grasslands "
+                       "round fast (your ask of 2026-12-15; section 2). The first two rebirths (wave 50, a Grasslands "
+                       "clear) come within the first hour, and the climb that makes rebirths necessary starts in Desert.\n")
         out.append("- **What changes:** dice need rebirths (each rebirth unlocks the next group) and get new "
-                   "prices; every world gets a monster strength (HealthMult, growth a wave, boss health); monsters "
+                   "prices; every world " + ("after Grasslands " if 1 in self.pinned else "") + "gets a monster "
+                   "strength (HealthMult, growth a wave, boss health); monsters "
                    "hit walls and rooms harder as they get stronger (`StructureDamageMult` "
                    f"{getattr(self, 'struct_mult', 1):g}); Roll Speed gets cheaper; co-op presets get the Luck a "
                    f"party needs; {len([i for i in NEW_ITEMS if any(x.id == i for x in self.gd.items)])} new items "
                    "fill the flat stretches of the item ladder.\n")
         out.append("- **To decide:** whether co-op clears count for the rebirth steps (section 8), and whether the "
-                   "last boss should kill in one hit (section 5).\n")
+                   "last boss should kill in one hit (section 5)"
+                   + ("; and if you'd rather have the first wall in Grasslands after all (then one Legendary turret "
+                      "alone needs minutes to hours for late Grasslands)" if 1 in self.pinned else "") + ".\n")
         out.append("")
         return out
 
