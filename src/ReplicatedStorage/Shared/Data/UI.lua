@@ -227,6 +227,8 @@ UI.Index = {
 	SideGap = 10, -- between the panel and the tab / filter columns
 	TabWidth = 112, TabHeight = 40, TabGap = 8,
 	NoneTabColor = Color3.fromHex("B4ADA2"),
+	-- the active mutation tab's colour (HUD restyle round 2: idle tabs are Theme.Tab.Idle grey); others use the mutation's
+	TabActive = { None = Color3.fromRGB(46, 128, 240), Shadow = Color3.fromRGB(104, 92, 150) },
 	FilterSize = 54, FilterGap = 8,
 	MinScale = 0.6, MaxScale = 1,
 	ScreenFill = 0.94, -- fraction of the screen the whole layout may use
@@ -243,6 +245,9 @@ UI.Index = {
 	Ambient = Color3.fromRGB(150, 150, 165),
 	LightDirection = Vector3.new(-1, -1.6, -0.8),
 	MutationTint = 0.28, -- tile background lerp toward the mutation color
+	-- HUD restyle round 2 (the reference colours every index tile by rarity): a tile is a stage in its tier colour like
+	-- the bag cards (Bag.StageTint), darkened this much at its top / bottom; items you haven't rolled are darker
+	TileStage = { Have = { 0.38, 0.8 }, Missing = { 0.62, 0.86 }, RainbowValue = { 0.62, 0.4 } },
 	SelectedScale = 1.08,
 	TooltipWidth = 230,
 	TooltipSlide = 18, TooltipSeconds = 0.16,
@@ -261,8 +266,11 @@ UI.Hud = {
 	},
 	-- left column of glossy tiles
 	Tiles = {
-		Size = 60, Gap = 8, Columns = 2, TouchColumns = 3,
+		Size = 66, Gap = 8, Columns = 2, TouchColumns = 3, -- 66 since the HUD restyle round 2 (60 read small on desktop)
 		CenterY = 0.46, -- PC: rail centred at this height
+		-- touch: the rail (and the Coins block) slide off the left edge while a menu is open, because on phones the
+		-- menus reach over it (HUD restyle round 3: the Index tabs covered the tiles); PC menus clear it, so it stays
+		AwaySeconds = 0.14, BackSeconds = 0.22, AwayPad = 16,
 		ShineEvery = { 4, 7 }, ShineSeconds = 0.7, -- idle shine sweep (random gap per tile)
 		BounceScale = 1.12, BounceSeconds = 0.35, -- when a red ! dot appears
 		-- feel pass (reference): saturated glossy tile per function, thick dark outline, faint checker, a gloss
@@ -350,7 +358,8 @@ UI.Daily = {
 	HeaderChecker = 0.84, -- checker transparency on the header (higher = fainter)
 	PanelColor = Color3.fromHex("2B2B30"), PanelStroke = Color3.fromHex("0C0C0E"), PanelRadius = 10,
 	TileColor = Color3.fromHex("131316"), TileChecker = 0.93, TileRadius = 9, TileStroke = 3,
-	CloseColor = Color3.fromHex("E3242B"), CloseStroke = Color3.fromHex("5E080C"),
+	-- the X: a near-black outline like Theme.Close (HUD restyle round 2; dark red vanished on the red header)
+	CloseColor = Color3.fromHex("E3242B"), CloseStroke = Color3.fromHex("0C0C0E"),
 	FutureColors = { Color3.fromHex("3D7BFF"), Color3.fromHex("8A4DFF"), Color3.fromHex("3D7BFF"), Color3.fromHex("8A4DFF"),
 		Color3.fromHex("3D7BFF"), Color3.fromHex("E04FD0") },
 	BigColors = { Color3.fromHex("FFFFFF"), Color3.fromHex("FF7AD9"), Color3.fromHex("A46BFF") },
@@ -490,10 +499,17 @@ UI.Theme = {
 		TitleCase = true, KeepCaps = { VIP = true, XP = true, OK = true }, IconTilt = -6 },
 	-- big icons (UIKit.glossIcon): a solid outline of Px (share of the icon size, clamped) under the icon
 	IconOutline = { Color = rgb(12, 12, 14), Share = 0.035, Min = 1.5, Max = 3.5, ShadowTransparency = 0.6 },
-	Close = { Color = rgb(227, 36, 43), Stroke = rgb(94, 8, 12), Inset = 6, TextSize = 28 },
+	-- the red X: a near-black outline (round 2), so it stands apart on red and orange headers as in the reference
+	Close = { Color = rgb(227, 36, 43), Stroke = rgb(12, 12, 14), Inset = 6, TextSize = 28 },
 	Row = { Color = rgb(28, 28, 33), Outline = rgb(14, 14, 17), Checker = 0.95, Radius = 10 },
-	Tab = { Idle = rgb(86, 88, 100), IdleText = rgb(214, 214, 224) }, -- idle pills mid-grey (reference), active = header colour
-	Button = { Gloss = 0.86, Lip = 0.16, LipShade = 0.6, TextStroke = 2 },
+	-- idle pills mid-grey (reference), active = header colour; IconBreakout: a tab's icon is this x the pill's height and
+	-- hangs IconOverhang of its width over the pill's left end (round 2, as the reference's tab icons do; our tab gaps are
+	-- narrow, so a bigger overhang covers the tab before it)
+	Tab = { Idle = rgb(86, 88, 100), IdleText = rgb(214, 214, 224), IconBreakout = 1.2, IconOverhang = 0.12 },
+	-- Studs: the big call-to-action buttons (PLAY, PLAY SOLO, START WAVE, EQUIP BEST) carry the stud pattern, larger
+	-- than the headers' (Cell px before Pattern.CellScale; Transparency before Pattern.Strength), as the reference's big
+	-- button does (UIKit.studs)
+	Button = { Gloss = 0.86, Lip = 0.16, LipShade = 0.6, TextStroke = 2, Studs = { Cell = 18, Transparency = 0.9 } },
 	-- header colour per window (base colour; the top is lightened by TopLight). Keys are PanelKit titles or ids.
 	Headers = {
 		Shop = rgb(246, 150, 28), Rebirth = rgb(228, 52, 74), Index = rgb(46, 128, 240), Dice = rgb(140, 72, 236),

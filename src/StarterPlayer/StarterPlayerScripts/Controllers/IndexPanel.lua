@@ -28,6 +28,9 @@ local Mutations = require(Shared.Data.Mutations)
 local Traits = require(Shared.Data.Traits)
 local IndexRewards = require(Shared.Data.IndexRewards)
 local CFG = require(Shared.Data.UI).Index
+local TAB = require(Shared.Data.UI).Theme.Tab -- idle / active tab look shared with every menu (PanelKit.tabStyle)
+local HEADERS = require(Shared.Data.UI).Theme.Headers
+local BAG = require(Shared.Data.UI).Bag -- the tier stage colours shared with the bag cards
 
 local player = Players.LocalPlayer
 local IndexPanel = {}
@@ -268,10 +271,11 @@ function IndexPanel.Build(gui)
 
 	local function makeTile(item)
 		local btn = UIKit.new("TextButton", {
-			Name = item.Id, Text = "", AutoButtonColor = false, BackgroundColor3 = CFG.TileColor, BorderSizePixel = 0,
+			Name = item.Id, Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
 			Size = UDim2.fromOffset(T, T), ZIndex = 4, Selectable = true,
 		}, scroll)
 		UIKit.corner(btn, 10)
+		local fill = UIKit.new("UIGradient", { Name = "Fill", Rotation = 90 }, btn)
 		local st = UIKit.stroke(btn, BORDER, UIKit.Stroke)
 		UIKit.rarityFrame(btn, item.Rarity, { Stroke = st, Thickness = BORDER })
 		local sc = UIKit.new("UIScale", {}, btn)
@@ -301,7 +305,7 @@ function IndexPanel.Build(gui)
 		})
 		RarityText.Apply(tierTag, item.Rarity)
 		local tile = {
-			Item = item, Button = btn, Viewport = vp, Camera = cam, Breathe = breathe, Scale = sc, Odds = odds, Unknown = q,
+			Item = item, Button = btn, Viewport = vp, Camera = cam, Breathe = breathe, Scale = sc, Odds = odds, Unknown = q, Fill = fill,
 			Phase = math.random() * math.pi * 2, Count = 0, NeedsModel = true,
 		}
 		btn.MouseEnter:Connect(function()
@@ -430,7 +434,18 @@ function IndexPanel.Build(gui)
 		tile.Viewport.ImageColor3 = have and Color3.new(1, 1, 1) or CFG.SilhouetteColor
 		tile.Unknown.Visible = not have
 		local m = state.Tab.Mutation
-		tile.Button.BackgroundColor3 = m and CFG.TileColor:Lerp(m.Color, CFG.MutationTint) or CFG.TileColor
+		-- a stage in the tier colour (tinted toward the mutation on its tab), darker while not rolled yet
+		local TS = CFG.TileStage or {}
+		local dark = (have and TS.Have) or TS.Missing or { 0.38, 0.8 }
+		local tint = (BAG.StageTint or {})[item.Rarity] or UIKit.tierColor(item.Rarity)
+		local black = Color3.new(0, 0, 0)
+		if tint == "Rainbow" then
+			local rv = TS.RainbowValue or { 0.62, 0.4 }
+			tile.Fill.Color = UIKit.rainbowSequence(0.02, 0.85, 0.75, have and rv[1] or rv[2])
+		else
+			if m then tint = tint:Lerp(m.Color, CFG.MutationTint) end
+			tile.Fill.Color = ColorSequence.new(tint:Lerp(black, dark[1]), tint:Lerp(black, dark[2]))
+		end
 		tile.Odds.Text = NumberFormat.Odds(oddsFor(item))
 		tile.Odds.TextColor3 = have and UIKit.T.Color.Text or UIKit.T.Color.TextFaint
 		-- uncollected: the rarity border is only a faint hint, so collected items stand out
@@ -662,16 +677,20 @@ function IndexPanel.Build(gui)
 	local tabButtons = {}
 	local filterButtons = {}
 
+	-- HUD restyle round 2: the tabs look like every other menu's (idle mid-grey, the active one bright in its
+	-- mutation's colour, with gloss and a near-black outline); the colour bar shows on idle tabs only
 	local function styleTabs()
 		for _, e in ipairs(tabButtons) do
 			local on = e.Tab == state.Tab
-			e.Button.BackgroundColor3 = on and UIKit.T.Color.Raised or UIKit.T.Color.Panel
-			e.Button.TextColor3 = on and UIKit.T.Color.Text or UIKit.T.Color.TextDim
+			local active = (CFG.TabActive and CFG.TabActive[e.Tab.Id or "None"]) or e.Tab.Color
+			e.Button.BackgroundColor3 = on and active or TAB.Idle
+			e.Button.TextColor3 = on and Color3.new(1, 1, 1) or TAB.IdleText
 			if e.Stroke then
-				e.Stroke.Color = on and UIKit.T.Color.Line or UIKit.T.Color.Ink
-				e.Stroke.Thickness = 2
+				e.Stroke.Color = UIKit.T.Color.Ink
+				e.Stroke.Thickness = 2.5
 			end
-			if e.Bar then e.Bar.Visible = on end
+			if e.Bar then e.Bar.Visible = false end
+			if e.Swatch then e.Swatch.Visible = not on end
 			e.Scale.Scale = 1
 		end
 	end
@@ -679,14 +698,15 @@ function IndexPanel.Build(gui)
 	local function styleFilters()
 		for _, e in ipairs(filterButtons) do
 			local on = (e.Id == "Luck") and state.LuckOdds or (e.Id == state.Filter)
-			e.Button.BackgroundColor3 = on and UIKit.T.Color.Raised or UIKit.T.Color.Panel
+			local active = (e.Id == "Turret" and HEADERS.Turrets) or (e.Id == "Structure" and HEADERS.Structures) or e.Color
+			e.Button.BackgroundColor3 = on and active or TAB.Idle
 			if e.Stroke then
-				e.Stroke.Color = on and UIKit.T.Color.Gold or UIKit.T.Color.Ink
-				e.Stroke.Thickness = 2
+				e.Stroke.Color = UIKit.T.Color.Ink
+				e.Stroke.Thickness = 2.5
 			end
 			for _, d in ipairs(e.Button:GetDescendants()) do
-				if d:IsA("ImageLabel") then d.ImageTransparency = on and 0 or 0.4 end
-				if d:IsA("TextLabel") then d.TextColor3 = on and UIKit.T.Color.Text or UIKit.T.Color.TextDim end
+				if d:IsA("ImageLabel") then d.ImageTransparency = on and 0 or 0.25 end
+				if d:IsA("TextLabel") then d.TextColor3 = on and Color3.new(1, 1, 1) or TAB.IdleText end
 			end
 		end
 	end
@@ -723,7 +743,6 @@ function IndexPanel.Build(gui)
 			Size = UDim2.fromOffset(CFG.TabWidth, CFG.TabHeight), LayoutOrder = i,
 			TextColor3 = UIKit.T.Color.TextDim,
 		})
-		local lip = b:FindFirstChild("Lip"); if lip then lip:Destroy() end
 		local shade = b:FindFirstChild("Shade"); if shade then shade:Destroy() end
 		local tpad = UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 14) }, b)
 		-- mutation swatch: a colour bar on the left edge (rainbow gradient for Rainbow)
@@ -755,7 +774,7 @@ function IndexPanel.Build(gui)
 			tab.Label, tab.Mutation.Multiplier, NumberFormat.Short(tab.Mutation.Chance)) or "Items you rolled (any mutation)"
 		UIKit.tooltip(b, tipText)
 		b.Activated:Connect(function() setTab(tab) end)
-		table.insert(tabButtons, { Tab = tab, Button = b, Stroke = st, Scale = sc, Bar = under })
+		table.insert(tabButtons, { Tab = tab, Button = b, Stroke = st, Scale = sc, Bar = under, Swatch = bar })
 	end
 
 	local filterDefs = table.clone(FILTERS)
@@ -765,7 +784,6 @@ function IndexPanel.Build(gui)
 			Name = "Filter_" .. f.Id, BackgroundColor3 = UIKit.T.Color.Panel, Size = UDim2.fromOffset(CFG.FilterSize, CFG.FilterSize),
 			Icon = f.Icon, Tooltip = f.Tip, ZIndex = 3, LayoutOrder = i,
 		})
-		local flip = b:FindFirstChild("Lip"); if flip then flip:Destroy() end
 		local st
 		for _, c in ipairs(b:GetChildren()) do
 			if c:IsA("UIStroke") then st = c break end

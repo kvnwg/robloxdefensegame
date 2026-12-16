@@ -244,6 +244,20 @@ function UIKit.setIcon(button, key)
 	local function fit()
 		if not holder.Parent then return end
 		local h = button.AbsoluteSize.Y
+		local bo = button:GetAttribute("IconBreakout")
+		if bo and button.Text ~= "" then
+			-- a tab (PanelKit.tabStyle): the icon is bo x the pill's height and hangs over the pill's left end
+			local s2 = math.max(14, math.floor(h * bo))
+			local TB = UIData.Theme and UIData.Theme.Tab or {}
+			local cx = math.floor(s2 * (0.5 - (TB.IconOverhang or 0.12)))
+			local padL = cx + math.floor(s2 * 0.5) + 2
+			holder.Size = UDim2.fromOffset(s2, s2)
+			holder.AnchorPoint = Vector2.new(0.5, 0.5)
+			holder.Position = UDim2.new(0, cx - padL, 0.5, -math.floor(h * 0.06))
+			pad.PaddingLeft = UDim.new(0, padL)
+			pad.PaddingRight = UDim.new(0, 6)
+			return
+		end
 		local s = math.max(14, math.floor(math.min(h * 0.74, button.AbsoluteSize.X * 0.6)))
 		holder.Size = UDim2.fromOffset(s, s)
 		if button.Text == "" then
@@ -648,8 +662,8 @@ end
 function UIKit.button(parent, props)
 	props = props or {}
 	local max = props.Max or 22
-	local icon, tip = props.Icon, props.Tooltip
-	props.Max, props.Icon, props.Tooltip = nil, nil, nil
+	local icon, tip, studs = props.Icon, props.Tooltip, props.Studs
+	props.Max, props.Icon, props.Tooltip, props.Studs = nil, nil, nil, nil
 	local base = {
 		FontFace = UIKit.Fonts.Display,
 		TextColor3 = UIKit.White,
@@ -689,7 +703,57 @@ function UIKit.button(parent, props)
 	if tip then
 		UIKit.tooltip(b, tip)
 	end
+	if studs then
+		UIKit.studs(b, type(studs) == "table" and studs or nil)
+	end
 	return b
+end
+
+-- Studs on a big button (HUD restyle round 2: the reference's big button is covered in the header's studs, larger).
+-- Children draw over their parent's text, so a button that draws its own text gets a Caption child above the studs
+-- that follows its Text, colour, transparency and stroke, and its own text is hidden (MaxVisibleGraphemes 0).
+-- Buttons whose text is in child labels keep them: give those labels a higher ZIndex than the button.
+function UIKit.studs(button, opts)
+	opts = opts or {}
+	local S = (UIData.Theme and UIData.Theme.Button and UIData.Theme.Button.Studs) or {}
+	local old = button:FindFirstChild("Studs")
+	if old then
+		return old
+	end
+	local z = button.ZIndex
+	local s = UIKit.checker(button, { Cell = opts.Cell or S.Cell or 18, Color = Color3.new(1, 1, 1),
+		Transparency = opts.Transparency or S.Transparency or 0.9, Radius = opts.Radius or UIKit.T.Radius.M, ZIndex = z })
+	s.Name = "Studs"
+	if button:IsA("TextButton") and button.Text ~= "" then
+		local cap = UIKit.new("TextLabel", {
+			Name = "Caption", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Active = false,
+			FontFace = button.FontFace, TextScaled = button.TextScaled, TextSize = button.TextSize, RichText = button.RichText,
+			TextWrapped = button.TextWrapped, Text = button.Text, TextColor3 = button.TextColor3,
+			TextTransparency = button.TextTransparency, TextXAlignment = button.TextXAlignment,
+			TextYAlignment = button.TextYAlignment,
+		}, button)
+		local tsc = button:FindFirstChildOfClass("UITextSizeConstraint")
+		if tsc then
+			tsc:Clone().Parent = cap
+		end
+		local ts = button:FindFirstChild("TextStroke")
+		if ts then
+			local cs = ts:Clone()
+			cs.Parent = cap
+			for _, prop in ipairs({ "Color", "Transparency", "Thickness" }) do
+				ts:GetPropertyChangedSignal(prop):Connect(function()
+					cs[prop] = ts[prop]
+				end)
+			end
+		end
+		for _, prop in ipairs({ "Text", "TextColor3", "TextTransparency", "FontFace", "RichText" }) do
+			button:GetPropertyChangedSignal(prop):Connect(function()
+				cap[prop] = button[prop]
+			end)
+		end
+		button.MaxVisibleGraphemes = 0
+	end
+	return s
 end
 
 -- Square tile: icon on top, short label underneath (menu / roll bar tiles).

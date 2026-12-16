@@ -2728,10 +2728,58 @@ function RevealController:Start()
 	-- Double Roll pass (user request 2026-12-15): the roll's second item (RollResult.Twin) pops in on a smaller gem to
 	-- the right of the slot, a beat after the main one lands, and goes with it. One own ViewportFrame (built at once).
 	local twinHolder = nil
+	-- the twin's 3D view is built when its result arrives, invisible in the slot, so it has drawn by the time the
+	-- card pops in (ViewportFrames draw in turn: a view made at the pop showed an empty gem for its first moments)
+	local twinPrep = nil -- { Key, View }
+	local function dropTwinPrep()
+		if twinPrep then
+			twinPrep.View:Destroy()
+			twinPrep = nil
+		end
+	end
+	local function twinView(t, parent, sizeScale)
+		local tmpl = template(t.ItemId, t.Mutation)
+		if not tmpl then
+			return nil
+		end
+		local f = UIKit.new("ViewportFrame", {
+			Name = "View", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(sizeScale, sizeScale), BackgroundTransparency = 1, ZIndex = 3,
+			Ambient = S.Ambient, LightColor = S.LightColor, LightDirection = Vector3.new(-0.6, -1, -0.8),
+		}, parent)
+		local c = Instance.new("Camera")
+		c.FieldOfView = S.CameraFov or 30
+		c.Parent = f
+		f.CurrentCamera = c
+		local m = tmpl:Clone()
+		local cf, size = m:GetBoundingBox()
+		m.Parent = f
+		aimView({ cam = c, center = cf.Position, radius = math.max(size.Magnitude * 0.5, 0.5) }, S.CameraYaw or 28, S.CameraPitch or 18)
+		return f
+	end
+	local function prepTwin(t)
+		dropTwinPrep()
+		if type(t) ~= "table" then
+			return
+		end
+		local TW = S.Twin or {}
+		-- same screen size as in the card (card = Size of the slot, view = ModelSize of the card)
+		local f = twinView(t, content, (TW.Size or 0.64) * (S.ModelSize or 0.92))
+		if f then
+			f.ImageTransparency = 1
+			f.Position = UDim2.new(1 + (TW.Size or 0.64) * 0.5, TW.Gap or 26, 0.5, TW.Y or 6)
+			twinPrep = { Key = tostring(t.ItemId) .. "|" .. tostring(t.Mutation), View = f }
+		end
+	end
+	local twinShownView = nil -- the card's 3D view: a sibling of the card in the slot, never under its pop UIScale
 	local function clearTwin()
 		if twinHolder then
 			twinHolder:Destroy()
 			twinHolder = nil
+		end
+		if twinShownView then
+			twinShownView:Destroy()
+			twinShownView = nil
 		end
 	end
 	local function twinCard(t)
@@ -2757,21 +2805,30 @@ function RevealController:Start()
 			NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.6, 0.62), NumberSequenceKeypoint.new(1, 1),
 		}) }, back)
 		RevealController.Gem(h, color)
-		local tmpl = template(t.ItemId, t.Mutation)
-		if tmpl then
-			local f = UIKit.new("ViewportFrame", {
-				Name = "View", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(S.ModelSize or 0.92, S.ModelSize or 0.92), BackgroundTransparency = 1, ZIndex = 3,
-				Ambient = S.Ambient, LightColor = S.LightColor, LightDirection = Vector3.new(-0.6, -1, -0.8),
-			}, h)
-			local c = Instance.new("Camera")
-			c.FieldOfView = S.CameraFov or 30
-			c.Parent = f
-			f.CurrentCamera = c
-			local m = tmpl:Clone()
-			local cf, size = m:GetBoundingBox()
-			m.Parent = f
-			aimView({ cam = c, center = cf.Position, radius = math.max(size.Magnitude * 0.5, 0.5) }, S.CameraYaw or 28, S.CameraPitch or 18)
+		-- the 3D view stays in the slot beside the card, at its final size: a view inside the card's pop UIScale
+		-- (0 -> 1) was resized, lost its picture and showed an empty gem until its next draw turn (~1 s at 15 fps).
+		-- It was drawn transparent during the ticker (prepTwin) and fades in with the pop.
+		local TWs, MS = TW.Size or 0.64, S.ModelSize or 0.92
+		local function viewPos(px, py)
+			return UDim2.new(1 + TWs * 0.5, (TW.Gap or 26) + px, 0.5, (TW.Y or 6) + py)
+		end
+		local key = tostring(t.ItemId) .. "|" .. tostring(t.Mutation)
+		local view
+		if twinPrep and twinPrep.Key == key and twinPrep.View.Parent == content then
+			view = twinPrep.View
+			twinPrep = nil
+		else
+			dropTwinPrep()
+			view = twinView(t, content, TWs * MS)
+			if view then
+				view.ImageTransparency = 1
+			end
+		end
+		if view then
+			view.Name = "TwinView"
+			view.Position = viewPos(0, 0)
+			view.ZIndex = 4
+			twinShownView = view
 		end
 		local tag = UIKit.new("TextLabel", {
 			Name = "Tag", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -4), Size = UDim2.new(1.5, 0, 0, 20),
@@ -2801,7 +2858,76 @@ function RevealController:Start()
 				return
 			end
 			tween(sc, 0.26, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			if view and view.Parent then
+				tween(view, 0.2, { ImageTransparency = 0 })
+			end
 			AudioController.PlayTier(tierId, { Volume = 0.9 })
+		end)
+		-- keep clear of the top-right HUD (on phones the slot sits right of the wave card, so the twin would run under
+		-- the Claim button): drop below any shown button it would cover. Every frame, as the slot slides with badges.
+		local hud = player.PlayerGui:FindFirstChild("HUD")
+		local myGui = content:FindFirstAncestorOfClass("ScreenGui")
+		local conn
+		conn = RunService.Heartbeat:Connect(function()
+			if twinHolder ~= h or not h.Parent then
+				conn:Disconnect()
+				return
+			end
+			if not hud or not myGui then
+				return
+			end
+			local inset = GuiService:GetGuiInset().Y
+			local function screenY(obj, gui)
+				return obj.AbsolutePosition.Y + (gui.IgnoreGuiInset and 0 or inset)
+			end
+			-- offsets inside the slot are scaled by its UIScales (phones ~0.6): work in screen px, convert back with k
+			local k = 1
+			local o = content
+			while o and o:IsA("GuiObject") do
+				local u = o:FindFirstChildOfClass("UIScale")
+				if u then k *= u.Scale end
+				o = o.Parent
+			end
+			k = math.max(k, 0.05)
+			local cw = content.AbsoluteSize.X
+			local w = cw * (TW.Size or 0.64)
+			local left = content.AbsolutePosition.X + cw + (TW.Gap or 26) * k
+			-- long names: move right until the twin's name clears the main item's name (both are centred labels)
+			local push = 0
+			local mainName, twinName = content:FindFirstChild("ItemName"), h:FindFirstChild("ItemName")
+			if mainName and twinName and mainName.Visible and mainName.Text ~= "" then
+				local mainRight = mainName.AbsolutePosition.X + (mainName.AbsoluteSize.X + mainName.TextBounds.X) * 0.5
+				local tb = math.min(twinName.TextBounds.X / math.max(sc.Scale, 0.05), w * 2.2)
+				push = math.max(0, mainRight + (TW.NameGap or 10) - (left + (w - tb) * 0.5))
+			end
+			left += push
+			local x1, x2 = left - w * 0.25, left + w * 1.25 -- the tag is 1.5 x the gem wide
+			local y1 = screenY(content, myGui) + content.AbsoluteSize.Y * 0.5 + (TW.Y or 6) * k - w * 0.5 - 14 * k
+			local drop = 0
+			for _, name in ipairs(TW.Avoid or { "TopRight", "RightColumn" }) do
+				local f = hud:FindFirstChild(name)
+				if f and f:IsA("GuiObject") and f.Visible then
+					for _, b in ipairs(f:GetChildren()) do
+						if b:IsA("GuiObject") and b.Visible then
+							local bx, by = b.AbsolutePosition.X, screenY(b, hud)
+							if bx < x2 and bx + b.AbsoluteSize.X > x1 and by < y1 + w and by + b.AbsoluteSize.Y > y1 then
+								drop = math.max(drop, by + b.AbsoluteSize.Y + (TW.AvoidPad or 4) - y1)
+							end
+						end
+					end
+				end
+			end
+			local px, py = math.floor(push / k + 0.5), math.floor(drop / k + 0.5)
+			local want = UDim2.new(1, (TW.Gap or 26) + px, 0.5, (TW.Y or 6) + py)
+			if h.Position ~= want then
+				h.Position = want
+			end
+			if view and view.Parent then
+				local vw = viewPos(px, py)
+				if view.Position ~= vw then
+					view.Position = vw
+				end
+			end
 		end)
 	end
 
@@ -2817,6 +2943,7 @@ function RevealController:Start()
 	local function spinThen(result, land)
 		landSpin()
 		clearTwin() -- the last roll's Double Roll item goes when the next one starts
+		prepTwin(result.Kind ~= "Multiplier" and result.Twin or nil)
 		spinToken += 1
 		local my = spinToken
 		spinning = { land = land }
@@ -2899,6 +3026,7 @@ function RevealController:Start()
 		if mode == "cutscene" then
 			local plan = PullCutscene.PlanFor(odds)
 			if plan and pullCutscene(result, plan) then
+				dropTwinPrep() -- the twin is told by a toast after the cutscene, not shown in the slot
 				local tw = result.Twin
 				if type(tw) == "table" then -- the Double Roll item is told after the cutscene
 					task.delay((plan.Length or 6) + 0.6, function()

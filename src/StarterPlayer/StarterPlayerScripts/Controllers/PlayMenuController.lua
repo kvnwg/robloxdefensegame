@@ -99,6 +99,7 @@ function PlayMenuController:Start()
 		Name = "PlayButton", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Green, Text = "",
 	})
 	playBtn:FindFirstChildOfClass("UIStroke").Thickness = 3
+	UIKit.studs(playBtn) -- the reference's big button: studs under the label (HUD restyle round 2)
 	local playIcon = UIKit.glossIcon(breathe, "Play", {
 		Name = "PlayIcon", Position = UDim2.new(0, B.Height * 0.4, 0.5, -B.Height * 0.14),
 		Size = UDim2.fromOffset(B.Height * 1.08, B.Height * 1.08), ZIndex = 6,
@@ -364,6 +365,7 @@ function PlayMenuController:Start()
 		Name = "PlaySolo", Position = UDim2.new(0.44, 4, 0, 0), Size = UDim2.new(0.56, -4, 1, 0), Text = "", BackgroundColor3 = C.Green,
 	})
 	soloPlay:FindFirstChildOfClass("UIStroke").Thickness = 3
+	UIKit.studs(soloPlay)
 	UIKit.glossIcon(soloSec, "Play", {
 		Name = "PlaySoloIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.44, 34, 0.5, -6), Size = UDim2.fromOffset(66, 66), ZIndex = 6,
 	})

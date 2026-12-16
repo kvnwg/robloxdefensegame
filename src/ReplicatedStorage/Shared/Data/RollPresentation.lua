@@ -179,6 +179,11 @@ RP.Slot = {
 	SwayDelay = 0.3, SwayRamp = 0.6, -- the tilt eases in this long after a model shows
 	FloatPx = 3, FloatSpeed = 2.2,  -- gem + model float
 	ModelCache = 30,          -- built models kept for reuse
+	-- Double Roll's second item (RevealController twinCard): right of the slot, Size of the slot, a beat after it;
+	-- dropped below any shown child of these HUD frames it would cover (phones: the Claim button, the gear)
+	-- and moved right until its name clears the main item's name by NameGap px
+	Twin = { Gap = 26, Y = 6, Size = 0.64, Delay = 0.22, Text = "DOUBLE ROLL", Avoid = { "TopRight", "RightColumn" }, AvoidPad = 4,
+		NameGap = 10 },
 	-- Roblox draws about one ViewportFrame a frame, in turn over all shown ones (RevealController views):
 	ViewRack = 10,            -- views kept in the slot, drawn and ready to show (each one slows every other's turn)
 	-- frames in the rack before a view counts as drawn: shown ViewportFrames x ReadyPerView + ReadyMargin

@@ -11,14 +11,18 @@ The user, word for word:
 Each of these is a line in `docs/FIXES.md`. Build them in Studio, then move each line to Done with its proof.
 Items the user didn't mention stay as they are: +20 Slots, Luck Potion, 3 Luck Potions, Trait Rerolls, Revive.
 
+**Decided 2026-12-16** (the user: "keep vip in double roll, round mega up"): VIP is part of the Double Roll pass
+(R$ 799), not a pass of its own, and the Mega Jackpots cost R$ 466 / 2,271 / 4,741 (x 9.5, rounded up). The table
+and section 8 below are updated to match; the key names and code sketches further down are the cloud session's
+plan, and the built names are in `Data.Monetization` (`Mega1`, `DoubleRoll` with the VIP perks, ...).
+
 ## 1. What's sold
 
 | Key | Kind | Price | What it does |
 |---|---|---|---|
 | JackpotSpin1 / 5 / 10 | product | R$ 49 / 239 / 499 | 1 / 5 / 10 Jackpot Spins: x1,000 Luck on one roll |
-| MegaJackpot1 / 5 / 10 | product | R$ 465 / 2,270 / 4,740 | 1 / 5 / 10 Mega Jackpots: x10,000 Luck on one roll (the Jackpot prices x 9.5, rounded down to whole Robux) |
-| DoubleRoll | pass | R$ 799 | every roll lands two results |
-| VIP | pass | R$ 499 (asked, see 8) | VIP chat tag, VIP trail, 1.5x Coins, 1.5x Luck |
+| MegaJackpot1 / 5 / 10 | product | R$ 466 / 2,271 / 4,741 | 1 / 5 / 10 Mega Jackpots: x10,000 Luck on one roll (the Jackpot prices x 9.5, rounded up to whole Robux; user decision 2026-12-16) |
+| DoubleRoll | pass | R$ 799 | every roll lands two results, plus VIP: VIP chat tag, VIP trail, 1.5x Coins, 1.5x Luck (user decision 2026-12-16: no separate VIP pass) |
 | Luck15x | pass | R$ 199 | 1.5x Luck |
 | Luck3x | pass | R$ 499 | 3x Luck |
 | DoubleCash | pass | R$ 199 (was 399; asked, see 8) | 2x Coins |
@@ -136,7 +140,7 @@ The Quick Roll pass keeps its key `QuickRoll` and its effect. Only its name, des
 - **Featured offer:** the rocking offer in the HUD can show Jackpot Spins.
 
 ## 8. Asked the user (build with these defaults until they answer)
-1. **VIP price:** not given. Label R$ 499 for now.
+1. **VIP price:** answered 2026-12-16: VIP stays inside Double Roll (R$ 799), no pass of its own. Mega rounding: up.
 2. **10 Jackpot Spins for R$ 499 cost 49.9 a spin**, more than 10 singles (R$ 490). The same goes for 10 Mega
    Jackpots (R$ 4,740 against R$ 4,650). The user's numbers stay until they answer; the cloud session suggested
    R$ 449 (Mega R$ 4,265).

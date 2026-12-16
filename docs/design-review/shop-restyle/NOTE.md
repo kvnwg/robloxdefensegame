@@ -100,3 +100,36 @@ Round 1 critique and fixes:
   badge does.
 - The Jackpot intro said "now x1 x 1,000 = x1K"; it now reads "Luck x1 becomes x1K".
 
+
+Round 2 critique and fixes (desktop `final_desktop_odds_luck3x.jpg`, `odds_luck3x_lower_r2.jpg`, `final_desktop_mega_odds_btn.jpg`):
+- "With it" was green on every row, even where the chance goes down (a Luck boost makes Commons rarer). Now it is
+  green when it goes up, red when it goes down and grey when it stays (the Luck badges don't change with Luck).
+- Percentages ended in strings of zeros ("50.000000%"). Trailing zeros are trimmed ("50%", "0.1%", "32.66%").
+
+Round 3 critique and fixes (phone `final_phone_odds_luck3x.jpg`, `final_phone_odds_tiers.jpg`):
+- On a phone the window showed mostly intro text and one row. The intro is one short line now, the window is 94% of
+  the screen tall, and five rows show at once; it ends 10 px above the screen edge.
+
+## Jackpot rework, seen working (desktop and phone)
+- A spin now makes the very next roll a jackpot roll: the x1,000 / x10,000 Luck badge lands first
+  (`jackpot_rework_mega_badge.jpg`, `phone_jackpot_badge.jpg`, `phone_mega_badge.jpg`), then the next roll always
+  gives an item at that Luck. At Luck 15 the Mega roll pulled a 1 in 26,667 item (the CATACLYSM cutscene,
+  `jackpot_rework_cataclysm.jpg`); on the phone a 1 in 66,667 and a 1 in 166,667 (`phone_jackpot_cataclysm.jpg`,
+  `phone_mega_cataclysm.jpg`). The count under x1K / x10K went down by one each time (`phone_jackpot_buttons.jpg`).
+- TEST buys of 5 and 10 spins added 5 and 10 (15 of each).
+- In co-op the x1K / x10K buttons hide and the server refuses a spin ("Jackpots work in solo runs (kept for later)").
+
+## Double Roll on phones
+The second item (right of the slot) had two problems on a phone:
+- it ran under the Claim button (`phone_double_roll_r1_under_claim.jpg`);
+- once moved down, its name ran into the main item's name by 13 px (`phone_double_roll_r2_names_overlap.jpg`).
+
+Now, every frame while it shows, the card drops below any shown button of the top-right HUD it would cover, and moves
+right until its name clears the main name by 10 px (`RollPresentation.Slot.Twin` Avoid, AvoidPad, NameGap). The slot
+is scaled down on phones (about 0.62), so screen pixels are divided by that scale before they become offsets.
+Toasts that would cover the twin drop below it as well (`NotifyController`). `phone_double_roll_final.jpg`.
+
+Its gem was also often empty for its first second, on desktop too (`desktop_double_roll_r1_empty_gem.jpg`). The 3D
+view sat inside the card's pop scale (0 to 1), so it was resized while it popped and lost its picture until its next
+draw turn. The view now sits beside the card at its final size; it is built, transparent, when the result arrives, so
+it has drawn during the ticker, and it fades in with the pop (`desktop_double_roll_final.jpg`).

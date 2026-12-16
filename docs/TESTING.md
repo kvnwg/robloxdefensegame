@@ -632,3 +632,12 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 6. TEST-buy 3x Luck, 1.5x Luck, 2x Coins and 2x Roll Speed: in a solo run Luck reads x3 and x1.5 more each, the rolls come twice as fast, and kills pay twice the Coins.
 7. **Odds:** every paid random item has a blue ODDS button: the Double Roll card, the Jackpot and Mega bands, x3 and x1.5 Luck, both Luck Potions, both Trait Reroll packs. Tap each: a window lists every outcome with its percentage (they add up to 100%, with a rounding note under them). Jackpot: each tier at your Luck x1,000. Luck boosts: "Now" and "With it" columns that differ, each Luck badge on its own line. Trait Rerolls: each trait. Own a Luck pass and its ODDS shows one column.
 8. **Region block:** in the Server view, run `workspace:SetAttribute("ForcePaidRandomRestricted", true)`. The price buttons of those items read UNAVAILABLE, tapping one says "Sorry, this item is unavailable in your region", and TEST-buying a Jackpot is refused; 2x Coins, 2x Speed and +20 Slots still sell. Set it back to false and they return. On the live game, also try Test > Player Emulator with a region where paid random items are restricted.
+
+### HUD restyle (2026-12-16)
+1. Press Play. The left tiles are 66 px. The PLAY button is covered in faint studs under its label.
+2. Open Quests: an aqua banner wider than the window, outlined in near-black, a Title Case "Quests" title, and a red X with a near-black outline. Each tab's icon hangs over the left end of its pill without covering the tab before it; the active tab is aqua, the rest grey.
+3. Open the Index: the None / Golden / Rainbow / Shadow / Void tabs are grey with the active one coloured; the right-hand filters likewise. Tiles are coloured by tier (grey Common, green Uncommon, blue Rare, purple Epic), brighter for items you have rolled.
+4. Close it and open Daily Rewards: the X has a near-black outline on the red header.
+5. PLAY SOLO and START WAVE have studs under their text, and so does EQUIP BEST on the roll bar.
+6. In the Device emulator (a phone), open any menu: the left tiles and the Coins slide off the left edge and the START WAVE row hides; close it and they come back. On desktop they stay.
+

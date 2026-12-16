@@ -217,7 +217,25 @@ function NotifyController:Start()
 						bottom = math.max(bottom, tl.AbsolutePosition.Y + tl.AbsoluteSize.Y)
 					end
 					local hx0 = holder.AbsolutePosition.X
-					if cx - half < hx0 + holder.AbsoluteSize.X and cx + half > hx0 then
+					local hit = cx - half < hx0 + holder.AbsoluteSize.X and cx + half > hx0
+					-- Double Roll's second item beside the slot (RevealController twinCard) counts as part of it
+					local twin = a:FindFirstChild("Twin", true)
+					if twin and twin:IsA("GuiObject") and twin.Visible then
+						local tx0, tx1 = twin.AbsolutePosition.X, twin.AbsolutePosition.X + twin.AbsoluteSize.X
+						local tb = twin.AbsolutePosition.Y + twin.AbsoluteSize.Y
+						for _, n in ipairs({ "ItemName", "TierLine" }) do
+							local l = twin:FindFirstChild(n)
+							if l and l:IsA("GuiObject") then
+								tx0, tx1 = math.min(tx0, l.AbsolutePosition.X), math.max(tx1, l.AbsolutePosition.X + l.AbsoluteSize.X)
+								tb = math.max(tb, l.AbsolutePosition.Y + l.AbsoluteSize.Y)
+							end
+						end
+						if tx0 < hx0 + holder.AbsoluteSize.X and tx1 > hx0 then
+							hit = true
+							bottom = math.max(bottom, tb)
+						end
+					end
+					if hit then
 						local origin = holder.AbsolutePosition.Y - holder.Position.Y.Offset
 						want = math.max(baseY, bottom + (T.SlotGap or 8) - origin)
 					end

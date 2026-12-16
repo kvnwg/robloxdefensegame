@@ -246,6 +246,28 @@ function ProgressMenuController:Start()
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, grid)
 
+	-- home positions; on touch the rail and Coins block slide off the left edge while a menu is open (railAway)
+	local railHome, cashHome = rail.Position, cashBlock.Position
+	local railOut = false
+	local function awayOffset()
+		local w = math.max(rail.AbsoluteSize.X, cashBlock.AbsoluteSize.X)
+		return UDim2.fromOffset(-(w + (TC.AwayPad or 16)), 0)
+	end
+	local function placeRail(animate)
+		local away = isTouch() and player:GetAttribute("MenuOpen") == true
+		local rp = away and (railHome + awayOffset()) or railHome
+		local cp = away and (cashHome + awayOffset()) or cashHome
+		if animate and away ~= railOut then
+			local info = TweenInfo.new(away and (TC.AwaySeconds or 0.14) or (TC.BackSeconds or 0.22), Enum.EasingStyle.Quad,
+				away and Enum.EasingDirection.In or Enum.EasingDirection.Out)
+			TweenService:Create(rail, info, { Position = rp }):Play()
+			TweenService:Create(cashBlock, info, { Position = cp }):Play()
+		else
+			rail.Position, cashBlock.Position = rp, cp
+		end
+		if away then UIKit.hideTooltip() end
+		railOut = away
+	end
 	local function layout()
 		local s = UIKit.hudScale()
 		railScale.Scale = s
@@ -255,16 +277,20 @@ function ProgressMenuController:Start()
 		if isTouch() then
 			-- top-left, stacked: Coins (outside runs), then the tiles (clear of the thumbstick zone)
 			cashBlock.AnchorPoint = Vector2.new(0, 0)
-			cashBlock.Position = UDim2.fromOffset(10, 2)
+			cashHome = UDim2.fromOffset(10, 2)
 			rail.AnchorPoint = Vector2.new(0, 0)
-			rail.Position = UDim2.fromOffset(8, inRunNow() and 2 or 2 + (CC.Height + CC.SubHeight) * s + 4)
+			railHome = UDim2.fromOffset(8, inRunNow() and 2 or 2 + (CC.Height + CC.SubHeight) * s + 4)
 		else
 			cashBlock.AnchorPoint = Vector2.new(0, 1)
-			cashBlock.Position = UDim2.new(0, 14, 1, -8)
+			cashHome = UDim2.new(0, 14, 1, -8)
 			rail.AnchorPoint = Vector2.new(0, 0.5)
-			rail.Position = UDim2.new(0, 8, TC.CenterY, 0)
+			railHome = UDim2.new(0, 8, TC.CenterY, 0)
 		end
+		placeRail(false)
 	end
+	player:GetAttributeChangedSignal("MenuOpen"):Connect(function()
+		placeRail(true)
+	end)
 	local function applyHidden()
 		local hidden = player:GetAttribute("HudHidden") == true
 		rail.Visible = not hidden
