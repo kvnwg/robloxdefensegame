@@ -101,7 +101,7 @@ Every rolled item also gets a random Trait, for example Swift (+20% fire rate), 
 - Total Luck = dice multiplier x upgrade tree Luck bonus x rebirth multiplier x any active potions.
 - To roll: go through the item pool from rarest to most common. For each item, the chance is Luck divided by N (capped at 1). The first one that succeeds is the result. If none succeed, give a random Common.
 - Chances can be smaller than 1e-16, which normal random numbers cannot represent. Use a method that still works at those sizes, for example rolling in two stages.
-- The UI shows each item's odds as "1 in N" adjusted for the player's current Luck.
+- (Superseded by D1: rolls show the item's base "1 in N", never Luck-adjusted.) The UI shows each item's odds as "1 in N" adjusted for the player's current Luck.
 
 ## Roll reveal
 Like the Roblox game Anime Dice: after every roll, show the item name, tier, mutation, trait and its "1 in N" odds. The animation size depends on how rare the pull was for that player's current Luck (N divided by their Luck), not only the item's tier:
@@ -217,7 +217,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 ## Design decisions (agreed with the user — these OVERRIDE the design above where they conflict)
 
 ### D1. Roll algorithm (no floor) — based on how Sol's RNG does it
-- Effective odds of an item = N / Total Luck ("1 in N/Luck"). Shown in the UI.
+- Effective odds of an item = N / Total Luck ("1 in N/Luck"). They decide which reveal plays (D18), but are **never shown when you roll** (user request 2026-12-16, "never put the luck adjusted rate when ur rolling. always puit what it would be when u have 0 luck"): the roll slot, the ticker previews, the cutscene's odds stamp and the server/global roll messages show the item's base "1 in N" (`result.Chance`). The Index shows base odds too unless its Luck toggle is on.
 - Go through the pool from rarest to most common, but **skip every item whose effective odds are 1 in 1 or better (Luck >= N)**. Those items would be guaranteed, so they are taken out of the rarest-first check instead of becoming a floor.
 - For each remaining item, chance = Luck / N. The first success is the result.
 - If nothing succeeds, give a random item from the skipped/easiest items (at low Luck this is a random Common).

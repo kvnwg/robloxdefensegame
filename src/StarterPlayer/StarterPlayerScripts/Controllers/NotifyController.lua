@@ -309,7 +309,8 @@ function NotifyController:Start()
 		if payload.Mutation then
 			text = tostring(payload.PlayerName) .. " rolled " .. tostring(payload.Mutation) .. " " .. tostring(payload.ItemName)
 		end
-		text ..= " (" .. NumberFormat.Odds(tonumber(payload.EffectiveOdds) or 1) .. ")!"
+		-- the item's own odds at no Luck (user request 2026-12-16); older servers only send EffectiveOdds
+		text ..= " (" .. NumberFormat.Odds(tonumber(payload.Chance) or tonumber(payload.EffectiveOdds) or 1) .. ")!"
 		if payload.Scope == "global" then
 			text = "[GLOBAL] " .. text
 		end

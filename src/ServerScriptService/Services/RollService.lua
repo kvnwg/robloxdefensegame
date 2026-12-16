@@ -56,6 +56,7 @@ local function announce(player, item, mutation, effective)
 	if effective < (r.ServerAnnounceAt or r.CutsceneAt) then return end -- the cutscene starts at 1K, the server message at 1M (D18)
 	local payload = {
 		PlayerName = player.DisplayName, ItemName = item.Name, Rarity = item.Rarity,
+		Chance = item.Chance, -- shown in the message: the item's own odds at no Luck (user request 2026-12-16)
 		EffectiveOdds = effective, Mutation = mutation and mutation.Name or nil, Scope = "server",
 	}
 	Remotes.Announce:FireAllClients("BigPull", payload)

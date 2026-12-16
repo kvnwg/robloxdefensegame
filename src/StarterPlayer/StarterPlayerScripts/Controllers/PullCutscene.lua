@@ -1067,7 +1067,8 @@ end
 -- the "1 in N" stamp, tilted, slamming in with its own ring
 function D:OddsStamp(parent, pos, size, rotation)
 	local s = self.s
-	local text = NumberFormat.Odds(self.odds)
+	-- the item's own odds at no Luck (user request 2026-12-16); self.odds (for the player's Luck) only plans the moment
+	local text = NumberFormat.Odds(tonumber(self.result and self.result.Chance) or self.odds)
 	local l = label(parent, { Name = "Odds", Text = text, AnchorPoint = Vector2.new(0.5, 0.5), Position = pos,
 		Size = UDim2.fromOffset(size * 6.5, size), Rotation = rotation or SU.Show.OddsRotation, ZIndex = 7, Stroke = math.max(3, size * 0.1) })
 	RarityText.Apply(l, self.tierId)

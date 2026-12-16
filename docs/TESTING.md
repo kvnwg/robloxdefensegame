@@ -584,6 +584,15 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 2. Land a second and a third in the same chain: each KACHING is a step higher.
 3. The next item resets the chain; the next multiplier's KACHING is back at the normal pitch.
 
+### Rolls show base odds, never Luck-adjusted (2026-12-16)
+1. Press Play, PLAY SOLO. Raise your Luck a lot (DEBUG Luck, a Luck potion, or a long Luck chain).
+2. Every item that lands in the roll slot shows its own "1 in N", the same number its Index tile shows with the Index
+   Luck toggle off. The ticker's previews show their own base odds too.
+3. A rare pull's cutscene stamps the base "1 in N" (the CATACLYSM's line under it still says "with xN Luck").
+4. A pull big enough for the server message (1 in 1M for you) says the base odds in the message.
+5. Which reveal plays still depends on your Luck: with high Luck, an item with base odds above 1 in 1,000 that is easy
+   for you lands as a normal pop.
+
 ### Items land silently, Luck badges KACHING (2026-12-16; replaces "Every item landing is heard")
 1. Press Play, PLAY SOLO, leave Auto Roll on. Before each result the ticker clicks as before. A turret or structure that
    lands makes no sound at all: no reel-stop ding, no tier pop or chime (`Audio.Landing.Sound` is false).

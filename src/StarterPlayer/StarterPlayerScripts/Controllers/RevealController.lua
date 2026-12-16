@@ -1885,7 +1885,9 @@ function RevealController:Start()
 		gemColor = color
 		standColor(color)
 		backingColor(color)
-		oddsLabel.Text = NumberFormat.Odds(result.EffectiveOdds or result.Chance or 1)
+		-- the item's own odds at no Luck, never divided by your Luck (user request 2026-12-16, "never put the luck adjusted
+		-- rate when ur rolling. always puit what it would be when u have 0 luck"); EffectiveOdds only picks the animation
+		oddsLabel.Text = NumberFormat.Odds(result.Chance or result.EffectiveOdds or 1)
 		RarityText.Apply(oddsLabel, tierId, { Full = true })
 		nameLabel.Text = RevealController.RichName(result.Name, result.Mutation)
 		local tr = UIKit.rarity(tierId)
@@ -2610,7 +2612,7 @@ function RevealController:Start()
 		backingColor(color)
 		bloomPaint(color, GL.RestAlpha or 0.9)
 		bloomScale.Scale = 1
-		oddsLabel.Text = NumberFormat.Odds(math.max(1, (it.Chance or 1) / luck))
+		oddsLabel.Text = NumberFormat.Odds(it.Chance or 1) -- base odds, never Luck-adjusted (see fillItem)
 		RarityText.Apply(oddsLabel, tierId)
 		nameLabel.Text = it.Name
 		local tr = UIKit.rarity(tierId)
