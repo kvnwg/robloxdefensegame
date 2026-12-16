@@ -79,17 +79,25 @@ many mobs u killed. stuff like that".
 - **Warn the user:** the Run Shop was a big part of a player's power. Without it the balance model's player never
   clears Desert, so Desert and later worlds need a re-tune (coming from the cloud session). Grasslands is unchanged.
 
-## Part H: Creator Store structure kits (merge of commit 68f03cc)
+## Part H: fortress stacking (merge of commit 4e308bf)
+FIXES line: "i cant place large fortresses ontop of eacother. but i should be able to".
+- Everything (the new `Util.FortressDeck` module, 13 changed scripts, 2 new DEBUG buttons `Btn_Stack kit` and
+  `Btn_Stack report`, checks 1-8 with screenshot names) is in `docs/design-review/fortress-stacking/BRIEF.md`.
+- `RunManager`, `DebugController`, `AudioController`, `PlacementService` and `GameConfig` also carry earlier parts:
+  copy the merged `src/` files, or apply each part's diff in order.
+- Field Repair is gone (Part G), so that brief's worry about a repaired room under a fallen piece no longer applies.
+
+## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
   insert RabiMaster9's free sampler into `ServerStorage.KitImport`, clean it, build the comparison row, shoot it at
   desktop and phone size, and only if a kit wins, wire it in (2 new modules, a 3-line `ItemModels` hook).
-- Do this part last, after the later parts that change `ItemModels` (fortress stacking, spiked rings, Barracks) are
-  in Studio, so the hook goes into the current `ItemModels`.
+- Do this part last, after the parts that change `ItemModels` (fortress stacking, spiked rings, Barracks) are in
+  Studio, so the hook goes into the current `ItemModels`.
 - Never buy anything: show the user the screenshots and ask. The full pack ($2.99) only if the sampler wins.
 - If no kit beats the code-built look, say so with the screenshots and keep ours.
 
 ## Still coming in this batch
-Builders are still working on: fortress stacking, upgrades screen + Magnet, turret manning, lanterns out + spiked
-rings and the Barracks; then the balance re-tune. Their parts get added here when
+Builders are still working on: upgrades screen + Magnet, turret manning, lanterns out + spiked rings and the
+Barracks; then the balance re-tune. Their parts get added here when
 they are merged.

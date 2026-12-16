@@ -742,3 +742,14 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 8. DEBUG Kill me. The Output stays clean; the Stats tile hides with the run. DEBUG Run stats still prints the ended run ("ended: GameOver", time frozen). PLAY AGAIN: every number starts from zero.
 9. Without the Run Shop: the cap reads Turrets 0/3 · Structures 0/3 with no rebirths; a 4th turret says "Turret limit reached (3/3). Rebirth for more, or pick one up." In Grasslands the wave card shows 100 max health at wave 1 with no Health upgrades.
 10. Co-op (Test > Clients and Servers, 2 players, a party from PLAY > WITH OTHERS): the hut's billboard says ROLL STATION; away from it the hint says "Roll at the ROLL STATION"; near it a RUN STATS button above the roll bar opens the panel. The header ends "Co-op, 2 players"; the KILLS and DAMAGE captions show the team's totals; the Luck card shows "Co-op start xN".
+
+### Fortress stacking (2026-12-16)
+1. Start a solo Grasslands run and press DEBUG **Stack kit** (needs the buttons `Btn_Stack kit` and `Btn_Stack report`, or fire `DebugRequest("StackKit")` from the client command bar). The structure cap is 3: pick pieces up between steps.
+2. Place Moonstone Hall, then point Granite Keep at the middle of its roof: the ghost sits on the deck and the four towers show cut down. Place it: the Keep stands on the Hall and the towers under it are pressed down to the deck. **Stack report** prints one line per structure.
+3. Pick the Keep up: the towers spring back up with dust and a clunk.
+4. Place an Eternity Citadel and another centred on it: the top one stands at 12 studs, the keep and towers under it are cut down.
+5. Stack a Timber Shack across the Hall's two middle rooms. In front of one middle door press **Hit structure 30%**: that room falls and the shack stays up. Do the same on the other side: the shack drops to the ground.
+6. Hall, Keep on it, Wooden Fence on the Keep, Pebble Shooter on a Keep room. Beside the Hall press **Break structure**: the Keep falls with its turret and the fence lands on it again.
+7. A Pebble Shooter on a Hall tower, then the shack on the Hall a little toward it: the tower is cut down and the turret slides down with it. Pick the shack up: both come back up.
+8. Sunstone Palace on a Timber Shack. Stand inside the shack and START WAVE: monsters walk under the palace and only hit the shack. When the shack goes, the palace falls and blocks them.
+9. Build a stack before wave 25, let the checkpoint save, Kill me, CONTINUE: the stack comes back the same (Stack report before and after).

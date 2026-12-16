@@ -381,6 +381,22 @@ local DEBUG = {
 			if best then PlacementService:Damage(best, best.MaxHealth * frac, hrp and { Ground = hrp.Position } or nil) end
 		end
 	end,
+	-- fortress stacking checks (docs/design-review/fortress-stacking/BRIEF.md): the structures to stack and a turret
+	StackKit = function()
+		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
+		local kit = { "MoonstoneHall", "GraniteKeep", "EternityCitadel", "EternityCitadel", "MagmaRampart", "WoodenFence",
+			"SunstonePalace", "TimberShack", "PebbleShooter" }
+		for _, p in ipairs(Players:GetPlayers()) do
+			for _, id in ipairs(kit) do
+				if ItemCatalog.Get(id) then RunPlayerService:AddItem(p, { ItemId = id, Trait = "Sturdy", SellValue = 1 }) end
+			end
+		end
+	end,
+	-- prints every placed structure: floor and top, what holds it up, rooms cut down to the deck or fallen, turrets
+	StackReport = function()
+		print("[Stacking] report:")
+		for _, line in ipairs(PlacementService:StackReport()) do print("[Stacking]", line) end
+	end,
 	-- a rare-pull cutscene for the player: arg = odds for the player, or { Odds, Rarity } (D18, PullMoment)
 	ForcePull = function(arg, player)
 		if not player then return end

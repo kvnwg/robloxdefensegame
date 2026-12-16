@@ -20,6 +20,8 @@
 --   * Fortresses (item.Fortress, GameConfig.Placement.Fortress): rare walls, barricades and rooms are a grid of rooms,
 --     each built by buildRoom into a Folder "Cell_<n>" (attribute Cell); roof slots carry attribute Cell. Corner rooms of
 --     big grids are towers, a boxed-in room is the keep (taller). PlacementService knocks the rooms down one by one.
+--     Model attribute Deck: the plain rooms' roof height above the floor, where other pieces stack (Util.FortressDeck).
+--     ItemModels.FortressCell rebuilds one room, cut down to the deck with a flat roof while a piece stands on it.
 --   * Lanterns grow with rarity too (item.ModelScale, built at item.BaseFootprint).
 --   * Turret size grows with rarity (item.ModelScale, Data.TurretDesigns): built at scale 1, then Model:ScaleTo.
 --     Epic+ turrets listed in Data.TurretDesigns are built by Util.TurretDesigns (steampunk / fantasy / sci-fi /
@@ -634,6 +636,9 @@ local function buildRoom(item, model)
 	local t = L.Tier
 	local cell = item._Cell -- a room of a fortress: only its lead rooms carry the flag, light and sparkles
 	local lead = not cell or cell.Lead
+	-- a fortress room cut down to the deck under a stacked piece: a flat roof with nothing on it (no storey, pillar tops,
+	-- battlements, flag, parapet, banners or crown), so nothing pokes into the piece above
+	local decked = cell ~= nil and cell.Decked == true
 	local FX = FORT_LOOK
 	if cell and cell.Tower then L.Main = L.Main:Lerp(L.Frame, FX.TowerShade) end
 	local X, Y, Z = fp.X, fp.Y, fp.Z
@@ -668,15 +673,16 @@ local function buildRoom(item, model)
 	}) do
 		part(model, "Footing", b[1], b[2], L.Frame, L.Base)
 	end
+	local cy = decked and top - 0.4 or top - 0.3 -- (a decked room's cornice ends flush with its roof)
 	for _, b in ipairs({
-		{ V3(bx, 0.8, band), CF(0, top - 0.3, wz) }, { V3(bx, 0.8, band), CF(0, top - 0.3, -wz) },
-		{ V3(band, 0.8, bz), CF(-wx, top - 0.3, 0) }, { V3(band, 0.8, bz), CF(wx, top - 0.3, 0) },
+		{ V3(bx, 0.8, band), CF(0, cy, wz) }, { V3(bx, 0.8, band), CF(0, cy, -wz) },
+		{ V3(band, 0.8, bz), CF(-wx, cy, 0) }, { V3(band, 0.8, bz), CF(wx, cy, 0) },
 	}) do
 		part(model, "Cornice", b[1], b[2], L.Trim, L.TrimMat)
 	end
 
 	-- corner pillars (logs for wood) with caps
-	local pillarH = Y + (wood and 1.8 or 1.0)
+	local pillarH = decked and Y or Y + (wood and 1.8 or 1.0)
 	local px, pz = X / 2 - pw / 2, Z / 2 - pw / 2
 	local caps = {}
 	for _, s in ipairs({ { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } }) do
@@ -685,14 +691,18 @@ local function buildRoom(item, model)
 			cylY(model, "Pillar", pw, pillarH, pcf, L.Frame, MAT.Wood, SOLID)
 		else
 			part(model, "Pillar", V3(pw, pillarH, pw), pcf, L.Frame, L.FrameMat, SOLID)
-			local cap = part(model, "PillarCap", V3(pw + 0.4, 0.5, pw + 0.4), CF(s[1] * px, y0 + pillarH + 0.25, s[2] * pz), L.Trim, L.TrimMat)
-			table.insert(caps, cap)
+			if not decked then
+				local cap = part(model, "PillarCap", V3(pw + 0.4, 0.5, pw + 0.4), CF(s[1] * px, y0 + pillarH + 0.25, s[2] * pz), L.Trim, L.TrimMat)
+				table.insert(caps, cap)
+			end
 		end
 	end
 
 	-- roof edge decoration
 	local topY = top
-	if L.Top == "Rail" or L.Top == "Leaf" then
+	if decked then
+		-- (nothing on a decked roof)
+	elseif L.Top == "Rail" or L.Top == "Leaf" then
 		for _, r in ipairs({
 			{ V3(X - 2 * pw, 0.4, 0.4), CF(0, top + 1.0, wz) }, { V3(X - 2 * pw, 0.4, 0.4), CF(0, top + 1.0, -wz) },
 			{ V3(0.4, 0.4, Z - 2 * pw), CF(-wx, top + 1.0, 0) }, { V3(0.4, 0.4, Z - 2 * pw), CF(wx, top + 1.0, 0) },
@@ -784,7 +794,48 @@ local function buildRoom(item, model)
 	if t.Halo and not cell then
 		part(model, "Halo", V3(X - 2, 0.12, 0.25), CF(0, topY + 0.1, 0), L.Accent, MAT.Neon, SMALL)
 	end
-	if cell then fortressCell(model, L, cell, X, Y, Z, wallH, topY, item._Side) end
+	if cell and not decked then fortressCell(model, L, cell, X, Y, Z, wallH, topY, item._Side) end
+end
+
+-- One room of a fortress: a Folder "Cell_<idx>" (attribute Cell) at its place in the fortress's own frame, moved by
+-- frame (the fortress hitbox's CFrame; nil = at the origin). decked: cut down to the deck with a flat roof (buildRoom).
+-- Returns the folder (not parented) and the room's roof slot CFrame in the fortress's frame.
+local function fortressRoom(item, idx, decked, frame)
+	local F = item.Fortress
+	local cell = F.Cells[idx]
+	local roomH = F.Deck
+	if not roomH then -- (the plain rooms' height)
+		for _, k in ipairs(F.Cells) do
+			if not k.Tower and not k.Keep then roomH = math.min(roomH or k.H, k.H) end
+		end
+	end
+	local h = decked and math.min(cell.H, roomH or cell.H) or cell.H
+	local sub = Instance.new("Model")
+	-- a corner tower's banner hangs on its outer side wall (+X or -X in the room's own frame, which a half turn flips)
+	local side
+	if cell.Tower then
+		local sw = cell.X < 0 and -1 or 1
+		side = (cell.Face == 180) and -sw or sw
+	end
+	local over = { RoomH = roomH }
+	if decked then over.Decked, over.Lead = true, false end
+	local fake = setmetatable({ Footprint = V3(F.Cell, h, F.Cell), TurretSlots = { Roof = 1, Wall = 0 },
+		_Cell = setmetatable(over, { __index = cell }), _Side = side }, { __index = item })
+	buildRoom(fake, sub)
+	frame = frame or CFrame.identity
+	sub:PivotTo(frame * CF(cell.X, -item.Footprint.Y / 2 + h / 2, cell.Z) * ANG(0, RAD(cell.Face or 0), 0))
+	local shb = sub.PrimaryPart
+	local slotCF
+	for _, a in ipairs(shb:GetChildren()) do
+		if a:IsA("Attachment") then slotCF = frame:ToObjectSpace(a.WorldCFrame) end
+	end
+	shb:Destroy()
+	local folder = Instance.new("Folder")
+	folder.Name = "Cell_" .. idx
+	folder:SetAttribute("Cell", idx)
+	for _, ch in ipairs(sub:GetChildren()) do ch.Parent = folder end
+	sub:Destroy()
+	return folder, slotCF
 end
 
 -- Fortress: one room per cell (item.Fortress from ItemCatalog), doors facing out, joined by a low curtain wall walk.
@@ -792,39 +843,12 @@ local function buildFortress(item, model)
 	local F = item.Fortress
 	local fp = item.Footprint
 	local hb = hitbox(model, fp)
-	local c = F.Cell
 	local y0 = -fp.Y / 2
-	local roof = 0
-	local roomH
-	for _, cell in ipairs(F.Cells) do
-		if not cell.Tower and not cell.Keep then roomH = math.min(roomH or cell.H, cell.H) end
-	end
-	for idx, cell in ipairs(F.Cells) do
-		local sub = Instance.new("Model")
-		-- a corner tower's banner hangs on its outer side wall (+X or -X in the room's own frame, which a half turn flips)
-		local side
-		if cell.Tower then
-			local sw = cell.X < 0 and -1 or 1
-			side = (cell.Face == 180) and -sw or sw
-		end
-		local fake = setmetatable({ Footprint = V3(c, cell.H, c), TurretSlots = { Roof = 1, Wall = 0 },
-			_Cell = setmetatable({ RoomH = roomH }, { __index = cell }), _Side = side }, { __index = item })
-		buildRoom(fake, sub)
-		sub:PivotTo(CF(cell.X, y0 + cell.H / 2, cell.Z) * ANG(0, RAD(cell.Face or 0), 0))
-		local shb = sub.PrimaryPart
-		local folder = Instance.new("Folder")
-		folder.Name = "Cell_" .. idx
-		folder:SetAttribute("Cell", idx)
-		for _, a in ipairs(shb:GetChildren()) do
-			if a:IsA("Attachment") then
-				roof += 1
-				local s = slot(hb, "Slot_Roof_" .. roof, a.WorldCFrame)
-				s:SetAttribute("Cell", idx)
-			end
-		end
-		shb:Destroy()
-		for _, ch in ipairs(sub:GetChildren()) do ch.Parent = folder end
-		sub:Destroy()
+	model:SetAttribute("Deck", F.Deck) -- where other pieces stack (Util.FortressDeck)
+	for idx in ipairs(F.Cells) do
+		local folder, slotCF = fortressRoom(item, idx, false)
+		local s = slot(hb, "Slot_Roof_" .. idx, slotCF)
+		s:SetAttribute("Cell", idx)
 		folder.Parent = model
 	end
 	-- one stepped skirt around the whole grid (stays when rooms fall: it is the castle's footing)
@@ -1396,6 +1420,18 @@ end
 
 ---------------------------------------------------------------- mutation look
 
+-- the mutation's colour wash over the visible parts of container (Golden turns them to polished metal)
+local function tint(container, hb, mutationId)
+	local m = mutationId and Mutations.ById[mutationId]
+	if not m then return end
+	for _, p in ipairs(container:GetDescendants()) do
+		if p:IsA("BasePart") and p ~= hb and p.Transparency < 1 and p.Material ~= Enum.Material.Neon then
+			p.Color = p.Color:Lerp(m.Color, 0.35)
+			if m.Id == "Golden" then p.Material = Enum.Material.Metal p.Reflectance = 0.15 end
+		end
+	end
+end
+
 local function addMutationEffect(model, mutationId)
 	local m = mutationId and Mutations.ById[mutationId]
 	if not m then return end
@@ -1416,12 +1452,7 @@ local function addMutationEffect(model, mutationId)
 	if m.Id == "Shadow" then pe.LightEmission = 0 pe.Size = NumberSequence.new(0.8, 0) end
 	if m.Id == "Void" then pe.Rate = 14 end
 	pe.Parent = hb
-	for _, p in ipairs(model:GetDescendants()) do
-		if p:IsA("BasePart") and p ~= hb and p.Transparency < 1 and p.Material ~= Enum.Material.Neon then
-			p.Color = p.Color:Lerp(m.Color, 0.35)
-			if m.Id == "Golden" then p.Material = Enum.Material.Metal p.Reflectance = 0.15 end
-		end
-	end
+	tint(model, hb, mutationId)
 end
 
 -- Returns a Model (not parented) centered on the origin, or nil for unknown categories.
@@ -1455,6 +1486,16 @@ function ItemModels.Build(item, mutationId: string?)
 		end
 	end
 	return model
+end
+
+-- One room of a placed fortress built again (PlacementService decks: cut down to the deck while a piece stands on it,
+-- full height again once it goes), with the fortress's mutation colours. frame = the fortress hitbox's CFrame now.
+-- Returns the Folder "Cell_<idx>" (not parented, parts in place) and the room's roof slot CFrame in the fortress's frame.
+function ItemModels.FortressCell(item, mutationId: string?, idx: number, decked: boolean, frame: CFrame)
+	if not (item and item.Fortress and item.Fortress.Cells[idx]) then return nil end
+	local folder, slotCF = fortressRoom(item, idx, decked, frame)
+	tint(folder, nil, mutationId)
+	return folder, slotCF
 end
 
 -- Hitbox size an item will have when placed.

@@ -480,16 +480,24 @@ local function track(model)
 	if not hb then return end
 	local item, order, color = tierInfo(model)
 	if not item then return end
-	states[model] = {
+	local st = {
 		Model = model, Hitbox = hb, Order = order, TierColor = color, IsTurret = cat == "Turret",
 		HideList = cat == "Turret" and CFG.HideBakedTurret or CFG.HideBakedStructure,
 		Parts = {}, RainbowParts = {}, Emitters = {}, Beams = {}, Acc = 0, Built = false,
 	}
+	states[model] = st
+	-- a fortress room built again (cut down under a stacked piece, or grown back): its baked decor hides too
+	if model:GetAttribute("Fortress") then
+		st.CellConn = model.ChildAdded:Connect(function(ch)
+			if st.Built and st.Folder and ch:IsA("Folder") and string.match(ch.Name, "^Cell_%d+$") then setBaked(ch, true, st.HideList) end
+		end)
+	end
 end
 
 local function untrack(model)
 	local st = states[model]
 	if st then
+		if st.CellConn then st.CellConn:Disconnect() end
 		drop(st)
 		states[model] = nil
 	end
