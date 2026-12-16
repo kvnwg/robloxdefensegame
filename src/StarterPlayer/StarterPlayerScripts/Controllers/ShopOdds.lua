@@ -163,8 +163,8 @@ local function fill(key, entry)
 		mutationTable()
 	elseif kind == "Trait" then
 		textRow("A Trait Reroll gives the item a new random trait from its list (it can land the same one again):")
-		for _, cat in ipairs({ "Turret", "Structure" }) do
-			oddsRow(cat .. "s", nil, "Chance", nil, true)
+		for _, cat in ipairs({ "Turret", "Structure", "Barracks" }) do -- (barracks roll from their own list: Data.Traits)
+			oddsRow(cat == "Barracks" and "Barracks" or (cat .. "s"), nil, "Chance", nil, true)
 			for _, t in ipairs(RollOdds.TraitProbs(cat)) do
 				oddsRow(t.Name .. "  " .. t.Description, nil, RollOdds.Percent(t.P))
 			end
