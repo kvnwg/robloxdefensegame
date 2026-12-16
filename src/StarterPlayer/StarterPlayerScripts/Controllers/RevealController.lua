@@ -2832,7 +2832,9 @@ function RevealController:Start()
 		if not quiet then
 			slotFx(tostring(result.Rarity or "Common"), mode)
 		end
-		AudioController.PlayReveal(result, (quiet or (result.Auto and mode == "pop")) and { Skipped = true } or nil)
+		-- every landing is heard, Auto Roll included: the ding (pop) plus the tier sound (Audio.Landing). Auto results used
+		-- to skip the tier sound, so Common and Uncommon landed with only a ding as quiet as a tick.
+		AudioController.PlayReveal(result, quiet and { Skipped = true } or (mode == "pop" and { Landing = true }) or nil)
 		scheduleHide((S.Hold or 0.5) * speedK() + (S.Linger or 1.8))
 	end
 

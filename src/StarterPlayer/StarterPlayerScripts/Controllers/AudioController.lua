@@ -13,7 +13,8 @@
 --   AudioController.SetVolume("Music"|"Sfx", 0..1) / AudioController.GetVolume(kind)
 --   AudioController.SetToggleButtonsVisible(bool)   show/hide the bottom-right MUSIC / SFX buttons
 --   Roll presentation (Luxury pass 1):
---   AudioController.PlayReveal(result, opts?)  tier sound + accent + duck for an item RollResult (opts.Skipped = quiet)
+--   AudioController.PlayReveal(result, opts?)  tier sound + accent + duck for an item RollResult (opts.Skipped = quiet,
+--                                              opts.Landing = it landed in the roll slot: louder, Audio.Landing)
 --   AudioController.SetRevealDriven(bool)      true = RevealController calls PlayReveal itself (at the burst);
 --                                              the RollResult hook then stays silent for items
 --   AudioController.PlayHeartbeat(speed?, volume?)   one heartbeat (build-up)
@@ -887,7 +888,9 @@ function AudioController.PlayReveal(result, opts)
 		end
 		return
 	end
-	AudioController.PlayTier(tier)
+	-- an item landing in the roll slot (opts.Landing): its tier sound louder, over the ReelStop ding (Audio.Landing)
+	local L = Audio.Landing or {}
+	AudioController.PlayTier(tier, opts and opts.Landing and { Volume = (L.ByTier and L.ByTier[tier]) or L.TierVolume or 1.8 } or nil)
 	-- a pull that was rare for this player's Luck gets an extra accent when its tier sound is a small one
 	if odds >= cutAt and not STING_TIERS[tier] then
 		AudioController.Play("EpicStinger", { Volume = 0.85 })

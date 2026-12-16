@@ -85,7 +85,7 @@ function PlayMenuController:Start()
 	end
 
 	---------------------------------------------------------------- PLAY button (bottom centre)
-	-- revamp 2026-12-14 (docs/design-review/play-ui): a glossy green block that breathes, a fire-sword icon breaking
+	-- revamp 2026-12-14 (docs/design-review/play-ui): a glossy green block that breathes, a cartoon sword icon breaking
 	-- out of its left end, a white label stroked in the button's dark shade and a shine sweep; teal "PARTY n/m" in a party.
 	local B = CFG.Button
 	local holder = UIKit.new("Frame", {

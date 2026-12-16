@@ -39,7 +39,9 @@ Audio.Sfx = {
 	-- the roll ticker (RollPresentation.Slot.Spin): a crisp single click, energy spread low/mid/high 27/44/29%,
 	-- one transient and a short tail (measured with AudioAnalyzer); played at a steady pitch
 	RollTick     = { Id = id(137727855471828), Volume = 2.2, Pitch = 0.03, Gap = 0.03 },      -- "Tick"
-	ReelStop     = { Id = id(3299794881), Volume = 0.55, Pitch = 0.02, Gap = 0.15 },         -- Slot Machine Stop (reel stop ding, 0.6 s)
+	-- the item landing ding: at 0.55 it measured as loud as one tick (RMS 0.11 vs the KACHING's 0.68), so landings sounded
+	-- silent (user 2026-12-15, "no sound when it lands on a regular turret or structure"); 1.4 = RMS ~0.29
+	ReelStop     = { Id = id(3299794881), Volume = 1.4, Pitch = 0.02, Gap = 0.15 },          -- Slot Machine Stop (reel stop ding, 0.6 s)
 	LuckLand     = { Id = id(99563349329436), Volume = 1.6, Gap = 0.15 },                      -- "KACHING" (user's pick 2026-12-15), pitched up per stack
 	LuckBells    = { Id = id(2415965014), Volume = 3, Gap = 0.3 },                           -- ding-ding stronger (casino bells, 0.7 s)
 	LuckJackpot  = { Id = id(9119220836), Volume = 2, Gap = 0.5 },                           -- Slot Machine 3 (PSE): jackpot 7 jingle, 2 s
@@ -155,6 +157,11 @@ Audio.Tiers = {
 	Legendary = "Tier_Legendary", Mythic = "Tier_Mythic", Divine = "Tier_Divine", Celestial = "Tier_Celestial",
 	Cosmic = "Tier_Cosmic", Infinite = "Tier_Infinite",
 }
+-- An item landing in the roll slot (a "pop" reveal, Auto Roll included): the ReelStop ding plus its tier sound at
+-- TierVolume (or ByTier[tier]) x its own volume, so the tier is heard on every landing but stays under the Luck
+-- KACHING. Measured in the sfx mix: ticks RMS ~0.105, a Common landing ~0.36, the KACHING alone ~0.68; the Uncommon
+-- and Rare chimes are a little softer than the Common pop, so they get more.
+Audio.Landing = { TierVolume = 1.8, ByTier = { Uncommon = 2.3, Rare = 2.3 } }
 -- Music duck for big reveals: { amount (0..1 of the music removed), seconds held }.
 Audio.TierDuck = {
 	Legendary = { 0.35, 1.5 }, Mythic = { 0.5, 2.5 }, Divine = { 0.7, 4 }, Celestial = { 0.75, 4 },
