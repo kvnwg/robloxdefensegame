@@ -28,7 +28,7 @@ function MonetizationController:Start()
 	local autoBtn = UIKit.button(gui, {
 		AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(124, 44), Text = "AUTO: OFF",
 		BackgroundColor3 = UIKit.Grey, Visible = false, Max = 18, Icon = "Auto",
-		Tooltip = "Auto Roll (free): rolls for you whenever you have enough Coins. Tap to pause or resume.",
+		Tooltip = "Auto Roll (free): rolls for you while a wave is fought (and with the First Round Buff before wave 1). Tap to pause or resume.",
 	})
 	autoBtn.Activated:Connect(function()
 		task.spawn(function()

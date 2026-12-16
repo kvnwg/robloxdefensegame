@@ -180,6 +180,7 @@ UI.Tips = {
 	"Coins are yours to keep: every monster pays some, bosses pay a bounty. Spend them on Dice, Upgrades and the Run Shop.",
 	"The Run Shop gives power for one run. Dice and Upgrades last forever. Spend your Coins wisely.",
 	"Auto Roll is free: tap AUTO by the roll bar to pause or resume it.",
+	"You roll while a wave is fought. Before wave 1, the First Round Buff gives you a stack of rolls.",
 }
 
 -- Photo mode (PhotoModeController, Luxury pass 6): a PHOTO button shows after a Legendary or rarer pull
@@ -368,6 +369,7 @@ UI.Hud = {
 		TagText = "OP!", TagColor = rgb(240, 40, 50),
 		-- rotation through Data.Monetization (Kind = Pass | Product); owned passes are skipped
 		Items = {
+			{ Kind = "Pass", Key = "NonstopRolling", Icon = "Auto", Label = "Nonstop Rolling" },
 			{ Kind = "Product", Key = "Jackpot1", Icon = "Luck", Label = "x1000 Luck" },
 			{ Kind = "Pass", Key = "DoubleRoll", Icon = "Dice", Label = "Double Roll" },
 			{ Kind = "Pass", Key = "Luck3x", Icon = "Luck", Label = "3x Luck" },
@@ -388,6 +390,32 @@ UI.Hud = {
 	},
 	-- touch jump button fallback geometry when TouchGui can't be read (px from the bottom-right corner)
 	JumpFallback = { Small = { Size = 70, Right = 95, Bottom = 90 }, Large = { Size = 120, Right = 170, Bottom = 210 } },
+}
+
+-- Rolling only during waves (user requests 2026-12-16, RollGateController; the rules: Shared.Util.RollGate).
+-- Chip: the First Round Buff counter, "FIRST ROUND BUFF" over a number counting down from 20 with each roll, shown in
+-- the break before the first wave ("put it somewhere not important, like to the left of the claim button"). It sits
+-- left of the Claim pill when the roll slot (with AllowBadges Luck badges beside it) leaves room there, else under
+-- the top row, left of the right column (phones). Px at HUD scale 1.
+-- Status: a pill above the roll bar while Auto Roll waits for the wave, with a KEEP ROLLING tag that opens the SHOP at
+-- the Nonstop Rolling pass (the whole pill is the button). Px at roll bar scale 1.
+UI.RollGate = {
+	Chip = {
+		Width = 164, Height = 46, Gap = 8, UnderGap = 6, Margin = 10, AllowBadges = 1,
+		Caption = "FIRST ROUND BUFF", CaptionSize = 13, NumberSize = 24, UnitSize = 12, Unit = "ROLLS",
+		Number = rgb(255, 194, 26), Empty = rgb(140, 140, 150), Flash = rgb(255, 255, 255),
+		Punch = 1.35, PunchSeconds = 0.28, PopSeconds = 0.25,
+		Tip = "First Round Buff: %d rolls before wave 1 starts. After that you roll only while a wave is fought "
+			.. "(Nonstop Rolling keeps rolling between waves).", -- %d = GameConfig.AutoRoll.FirstRoundRolls
+	},
+	Status = {
+		Height = 36, Gap = 6, Pad = 12, TextSize = 16, IconSize = 20,
+		HitPad = 6, -- the tap target reaches this far past each end of the pill (on touch screens it is also 44+ px tall)
+		Tip = "Auto Roll rolls while a wave is fought and waits in the break.",
+		Texts = { Next = "Rolling resumes next wave", Wave1 = "Rolling resumes at wave 1", Countdown = "Rolling resumes in %ds" },
+		Cta = { Text = "KEEP ROLLING", Width = 132, Height = 26, Pass = "NonstopRolling",
+			Tip = "Nonstop Rolling: Auto Roll keeps going between waves. Tap to see it in the shop." },
+	},
 }
 
 -- Daily Rewards panel (DailyPanel)
@@ -502,7 +530,14 @@ UI.Shop = {
 		{ Id = "Extras", Label = "Extras", Icon = "Potion" },
 	},
 	Hero = { Height = 168, Top = rgb(168, 84, 255), Bottom = rgb(86, 26, 196), Rays = rgb(255, 216, 92), RaySpeed = 16,
-		Perks = { "VIP chat tag", "VIP trail", "1.5x Coins", "1.5x Luck" }, Ribbon = "BEST" },
+		Perks = { "VIP chat tag", "VIP trail", "1.5x Coins", "1.5x Luck" }, Ribbon = "VIP" },
+	-- Nonstop Rolling (user request 2026-12-16, "the most important purchasable"): the first and biggest card, above
+	-- Double Roll, in a sliding rainbow frame. Halo = px between the frame and the card (the card's 3 px outline sits in
+	-- it, so 7 shows 4 px of rainbow); 0 = no frame.
+	Nonstop = { Height = 192, Top = rgb(58, 206, 255), Bottom = rgb(24, 78, 222), Rays = rgb(255, 255, 255), Halo = 7,
+		Title = "NONSTOP ROLLING", Sub = "Keep rolling between waves!", Line = "Auto Roll never waits for the next wave:",
+		Perks = { "No more waiting", "More rolls every run", "Solo + co-op", "Yours forever" },
+		Ribbon = "MUST HAVE", RibbonColor = rgb(232, 40, 52), Price = Vector2.new(144, 58) },
 	Jackpot = { Band = { rgb(255, 200, 46), rgb(236, 124, 14) }, Card = { rgb(255, 212, 70), rgb(242, 146, 20) },
 		Icon = "Luck", Mult = "x1000", Line = "x1000 Luck on your next roll" },
 	Mega = { Band = { rgb(150, 76, 255), rgb(58, 18, 150) }, Card = { rgb(122, 60, 240), rgb(52, 18, 138) },

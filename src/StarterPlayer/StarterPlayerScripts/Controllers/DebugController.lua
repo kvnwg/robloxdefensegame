@@ -36,6 +36,10 @@ function DebugController:Start()
 		["Hit stop log"] = { "WatchHitReact", "3" }, -- logs the nearest monster's speed while your turrets hit it
 		["Hit stop poke"] = { "WatchHitReact", "3 poke" }, -- the same, poking it every 0.1 s (steady fire)
 		["Hit stop boss"] = { "WatchHitReact", "4 poke boss" }, -- the same for the nearest boss
+		-- rolling only during waves (2026-12-16): Nonstop Rolling on / off, one Output line per roll, buff at 3 rolls
+		["Nonstop pass"] = { "TogglePass", "NonstopRolling" },
+		["Roll log"] = { "RollLog" },
+		["Buff 3"] = { "FirstRoundBuff", 3 },
 	}
 	for label, args in pairs(actions) do
 		task.spawn(function() -- one missing button must not hold up the others
