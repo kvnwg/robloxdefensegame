@@ -47,9 +47,10 @@ class CoopSim(Sim):
         L = self.gc["Placement"]["Limits"]
         return L["BaseTurrets"]
 
-    def roll_seconds(self, p):
+    def roll_seconds(self, p, reveal_mult=1.0):
         lo = self.gd.tree["RollSpeed"].get("MinMultiplier", 0.3)
-        return self.gc["Reveal"]["BaseSeconds"] * max(lo, 1 - self.rs_total) + self.gc["AutoRoll"]["GapSeconds"]
+        return (self.gc["Reveal"]["BaseSeconds"] * max(lo, 1 - self.rs_total) * reveal_mult
+                + self.gc["AutoRoll"]["GapSeconds"])
 
     def wave_check(self, p, world, wave, item_rolls, bosses=True):
         th = self.threat[world].wave(wave, self.players)
@@ -839,10 +840,16 @@ class Report:
         clear_old, clear_new = ev_old.get("clear W8"), ev_new.get("clear W8")
         walls = ", ".join(f"{reb(b['cycle'])}: {where(b['P'])}" for b in self.br_new)
         out = ["## In short\n"]
-        out.append("- **The game now:** the reference player clears all 8 worlds in "
-                   + (f"{clear_old:.1f} h" if clear_old else "(never)") + " and nothing ever stops them. Monster "
-                   "health climbs a fixed few % a wave, but turret DPS climbs with Luck, which multiplies with every "
-                   "die, so the player outgrows every world.\n")
+        if clear_old:
+            out.append(f"- **The game now** (the data in `src/`): the reference player clears all 8 worlds in "
+                       f"{clear_old:.1f} h.\n")
+        else:
+            best = max((y for _, y in self.line_old), default=0)
+            rebs = sum(1 for e in self.s_old.events if e["event"].startswith("rebirth"))
+            out.append(f"- **The game now** (the data in `src/`): the reference player gets stuck at {where(best)} "
+                       f"with {reb(rebs)} and never clears all 8 worlds. The data was tuned before the game changed "
+                       "(the Run Shop's boosts are gone, rolls happen only during waves); the tuned numbers below fix "
+                       "that.\n")
         out.append("- **Tuned:** rebirths at " + ", ".join(f"{t:.1f}" for t in self.t_new[:5]) + " h (targets "
                    + ", ".join("-" if t is None else f"{t:g}" for t in self.targets["RebirthHours"]) + "), all 8 worlds in "
                    + (f"{clear_new:.0f} h" if clear_new else "more than the run") + ". Skip a rebirth and you hit "
