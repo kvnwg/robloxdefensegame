@@ -16,6 +16,7 @@ The hooks in `.claude/settings.json` show the open lines with every user message
 6. **Both sessions use it.** The cloud session adds lines here too; treat them the same.
 
 ## Open
+- [ ] **2026-12-16** "money shouldn't go directly into ur pocket. u should have to go collect the gold on the ground.": Coins from kills no longer go straight into your balance. A monster that dies drops gold where it fell (nearby drops merge into one bigger pile), and you only get the Coins when you walk over the pile (a short magnet pull when close). Each player sees and collects their own drops. **Check:** a playtest where kills leave gold on the ground, the Coin balance only rises as the player walks over it, and a video capture of the pickup on desktop and phone.
 - [ ] **2026-12-16** "the spin icon for the menu should have the sparkles popping out": the Spin tile's icon in the left menu has sparkles that pop out of it now and then. **Check:** a video capture of the left menu showing the sparkles pop.
 - [ ] **2026-12-16** "the quests should have a shine on the gold": the Quests tile's gold trophy gets a shine sweeping across it now and then. **Check:** a video capture showing the shine pass over the trophy.
 - [ ] **2026-12-16** "the upgrades section should have the up pointer moving up and down. u know what i mean?": the Upgrade tile's up arrow bobs up and down; every other menu icon gets a small motion of its own in the same spirit. **Check:** a video capture of the whole left menu with each icon's motion.
