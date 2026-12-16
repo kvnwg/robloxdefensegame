@@ -470,6 +470,10 @@ local DEBUG = {
 	AddCoins = function(amount)
 		for _, p in ipairs(Players:GetPlayers()) do require(script.Parent.Wallet).Add(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
 	end,
+	-- hit stop check (Data.HitReact): logs the nearest monster's speed and stop state every frame; arg "seconds [poke] [boss]"
+	WatchHitReact = function(arg, player)
+		require(script.Parent.HitReactDebug).Watch(player, arg)
+	end,
 }
 
 -- Requests -------------------------------------------------------------------

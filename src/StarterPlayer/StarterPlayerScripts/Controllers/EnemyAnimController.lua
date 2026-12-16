@@ -23,11 +23,24 @@
 -- MAX_CLIPS nearest play clips; the others use the procedural joints like every other enemy.
 -- Every enemy lunges forward on its body joint when it lands a hit (HitAt): a short wind-up, a fast strike and a slower
 -- recovery (hitCurve); arms (Shoulder joints) and any joint with a Chop attribute swing with it.
+-- A monster stopped by a hit (EnemyHitReactController.Pose, Data.HitReact) holds its pose: its step, speed and idle
+-- motion pause, and its body rocks back a little (Flinch), then settles by the end of the stop.
 local RunService = game:GetService("RunService")
 
 -- Hit-stop: animation time comes from HitStopController's visual clock (runs slow during a hit-stop).
 local HitStop = require(script.Parent.HitStopController)
 local timeScale = 1
+
+-- Hit reaction (stopped by a hit); a stand-in that never stops if the controller is missing
+local HitReact
+do
+	local mod = script.Parent:FindFirstChild("EnemyHitReactController")
+	local ok, m = pcall(function()
+		return mod and require(mod)
+	end)
+	HitReact = (ok and type(m) == "table" and m.Pose) and m or { Pose = function() return false, 0 end, Flinch = {} }
+end
+local FLINCH = HitReact.Flinch or {}
 
 local RADIUS = 150
 -- Budget (2026-12-15 perf pass): every animated joint makes the physics step re-place the parts it carries, so a
@@ -73,6 +86,7 @@ local function setup(model)
 		Stride = model:GetAttribute("Stride") or 5,
 		Phase = math.random(),
 		T0 = math.random() * 10,
+		TOff = 0, -- seconds of idle motion paused while stopped by hits
 		Slot = slots % 12, -- spreads reduced-rate rigs evenly over 2, 3 or 4 ticks
 		Last = root.Position,
 		Speed = 0,
@@ -245,8 +259,9 @@ local function track(r, key)
 	return t or nil
 end
 
--- R15 monster: pick walk / run / idle by ground speed, match the clip speed, attack on HitAt.
-local function animR15(r)
+-- R15 monster: pick walk / run / idle by ground speed, match the clip speed, attack on HitAt. stopped = standing from a
+-- hit: the clip holds.
+local function animR15(r, stopped)
 	local f = r.Speed / math.max(r.WalkRef, 0.1)
 	local moving = r.Speed > 0.6
 	local runT = track(r, "Run")
@@ -272,8 +287,8 @@ local function animR15(r)
 		else
 			sp = 0
 		end
-		-- a CATACLYSM's time stop (model attribute Frozen, EnemyService:Freeze) holds the clip mid-step
-		want:AdjustSpeed(r.Model:GetAttribute("Frozen") and 0 or sp * timeScale)
+		-- a CATACLYSM's time stop (model attribute Frozen, EnemyService:Freeze) or a hit stop holds the clip mid-step
+		want:AdjustSpeed((stopped or r.Model:GetAttribute("Frozen")) and 0 or sp * timeScale)
 	end
 	local hit = r.Model:GetAttribute("HitAt")
 	if hit and hit ~= r.LastHit then
@@ -291,14 +306,20 @@ local function animR15(r)
 	r.Active = true
 end
 
-local function animate(r, dt, t, pos)
+local function animate(r, dt, t, pos, now)
 	local delta = pos - r.Last
 	r.Last = pos
 	local hs = Vector3.new(delta.X, 0, delta.Z).Magnitude / math.max(dt, 1e-3)
 	if hs > 80 then
 		hs = 0 -- teleported (spawn / pivot), not walking
 	end
-	r.Speed += (hs - r.Speed) * math.min(1, dt * 8)
+	-- standing from a hit (EnemyHitReactController): the pose holds (speed, step and idle motion pause) and rocks back
+	local stopped, flinch = HitReact.Pose(r.Model, now)
+	if stopped then
+		r.TOff += dt
+	else
+		r.Speed += (hs - r.Speed) * math.min(1, dt * 8)
+	end
 	if r.R15 then
 		if r.ClipOK then
 			if r.Mode ~= "clip" then
@@ -307,7 +328,7 @@ local function animate(r, dt, t, pos)
 				end
 				r.Mode = "clip"
 			end
-			return animR15(r)
+			return animR15(r, stopped)
 		elseif r.Mode == "clip" then
 			-- at once: a fading clip would keep driving Transform and hide the procedural pose for its fade
 			for _, tr in pairs(r.Tracks) do
@@ -331,9 +352,9 @@ local function animate(r, dt, t, pos)
 	local s = r.S
 	local move = math.clamp(r.Speed / (2.5 * math.max(s, 0.6)), 0, 1)
 	local stride = r.Stride * math.max(s, 0.5) ^ 0.75
-	r.Phase = (r.Phase + r.Speed * dt * (r.Model:GetAttribute("Frozen") and 0 or timeScale) / stride) % 1
+	r.Phase = (r.Phase + r.Speed * dt * ((stopped or r.Model:GetAttribute("Frozen")) and 0 or timeScale) / stride) % 1
 	local w = r.Phase * TAU
-	local tt = t + r.T0
+	local tt = t + r.T0 - r.TOff
 	r.Active = true
 	for _, j in ipairs(r.Joints) do
 		local a = j.Anim
@@ -371,6 +392,12 @@ local function animate(r, dt, t, pos)
 			if lunge ~= 0 then
 				x = (x or CFrame.identity) * CFrame.new(0, 0, -0.35 * s * lunge)
 					* CFrame.Angles(-(j.LungePitch or LUNGE_PITCH) * lunge, 0, 0)
+			end
+			if flinch > 0 then
+				-- rocked back by a hit: shifts back and tips back (long bodies less, as with their lunge)
+				local pitch = (FLINCH.Pitch or 0.16) * (j.LungePitch or LUNGE_PITCH) / LUNGE_PITCH
+				x = (x or CFrame.identity) * CFrame.new(0, 0, (FLINCH.Back or 0.15) * s * flinch)
+					* CFrame.Angles(pitch * flinch, 0, 0)
 			end
 		end
 		if chop ~= 0 and j.Chop then
@@ -424,6 +451,7 @@ function EnemyAnimController:Start()
 		end
 		local camPos = cam.CFrame.Position
 		local t = HitStop.Clock()
+		local now = os.clock() -- hit stops run on os.clock (EnemyHitReactController)
 		timeScale = HitStop.TimeScale()
 		local clips = {} -- R15 monsters in range: only the nearest MAX_CLIPS play clips
 		local procs = {} -- procedural rigs in range: the nearest MAX_FULL every tick, the rest share ticks
@@ -456,7 +484,7 @@ function EnemyAnimController:Start()
 			if div > 1 and (tick + r.Slot) % div ~= 0 then
 				r.Pending += step -- reduced rate: farther away or past the nearest MAX_FULL
 			else
-				animate(r, step + r.Pending, t, c[3])
+				animate(r, step + r.Pending, t, c[3], now)
 				r.Pending = 0
 			end
 		end
@@ -470,7 +498,7 @@ function EnemyAnimController:Start()
 			if div > 1 and (tick + r.Slot) % div ~= 0 then
 				r.Pending += step
 			else
-				animate(r, step + r.Pending, t, c[3])
+				animate(r, step + r.Pending, t, c[3], now)
 				r.Pending = 0
 			end
 		end

@@ -30,6 +30,9 @@ function DebugController:Start()
 		["Unlock worlds"] = { "UnlockWorlds" },
 		["+5 rebirth pts"] = { "GiveRebirthPoints", 5 },
 		["Daily day 7"] = { "DailyDay", 7 },
+		["Hit stop log"] = { "WatchHitReact", "3" }, -- logs the nearest monster's speed while your turrets hit it
+		["Hit stop poke"] = { "WatchHitReact", "3 poke" }, -- the same, poking it every 0.1 s (steady fire)
+		["Hit stop boss"] = { "WatchHitReact", "4 poke boss" }, -- the same for the nearest boss
 	}
 	for label, args in pairs(actions) do
 		task.spawn(function() -- one missing button must not hold up the others

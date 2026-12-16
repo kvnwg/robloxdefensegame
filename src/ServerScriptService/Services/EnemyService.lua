@@ -7,6 +7,8 @@
 -- straight when within Hunt.DirectRadius with line of sight. Flyers and "Phase" ghosts always go
 -- straight. Target providers (structures in the way / attracting, players in reach) are attacked.
 -- Enemies are anchored models moved together each frame with BulkMoveTo.
+-- Hit stop (Data.HitReact, Util.HitReactRules): a turret or player hit stops a monster for a moment (no walk, no new
+-- swing; its attack timer waits), then it can't be stopped again for a while, so a horde under fire still moves.
 
 local PathfindingService = game:GetService("PathfindingService")
 local RunService = game:GetService("RunService")
@@ -15,6 +17,8 @@ local RS = game:GetService("ReplicatedStorage")
 local EnemyModels = require(script.Parent.EnemyModels)
 local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("GameConfig"))
 local Fx = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("Fx"))
+local HitReact = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("HitReact"))
+local HitReactRules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("HitReactRules"))
 local H = GameConfig.Hunt
 
 local RunState = RS:WaitForChild("RunState")
@@ -266,6 +270,7 @@ function EnemyService:Spawn(enemy, spawnPart, stats)
 		Phase = (enemy.Abilities and table.find(enemy.Abilities, "Phase")) and true or false,
 		Bob = rng:NextNumber(0, math.pi * 2),
 		Radius = EnemyModels.Radius(enemy), SlowUntil = 0, SlowFactor = 1, NextScan = 0,
+		StopUntil = 0, ImmuneUntil = 0, -- hit stop (EnemyService:Damage, Data.HitReact)
 		Fill = model.PrimaryPart.HealthBar.Back.Fill,
 	}
 	model:PivotTo(CFrame.new(state.Position))
@@ -368,6 +373,16 @@ function EnemyService:Damage(state, amount: number, source): boolean
 	end
 	state.Model:SetAttribute("Health", state.Health)
 	if state == currentBoss then updateBossHud() end
+	-- hit stop (Data.HitReact): a turret or player hit stops the monster for StopSeconds (step skips it), unless it is
+	-- still immune from its last stop. Its attack timer waits out the stop: a swing that was due comes after it.
+	if HitReact.Enabled and HitReactRules.SourceStops(HitReact, source) then
+		local now = os.clock()
+		local stopUntil, immuneUntil = HitReactRules.TryStop(HitReact, now, state.ImmuneUntil, state.Data.IsBoss)
+		if stopUntil then
+			state.StopUntil, state.ImmuneUntil = stopUntil, immuneUntil
+			state.NextAttack = math.max(state.NextAttack, now) + (stopUntil - now)
+		end
+	end
 	return false
 end
 
@@ -636,7 +651,9 @@ local function separate(dt)
 	end
 	local nowSep = os.clock()
 	for _, s in ipairs(list) do
-		if (s.SepPX ~= 0 or s.SepPZ ~= 0) and not (s.HoldUntil and nowSep < s.HoldUntil) then
+		-- held (CATACLYSM) and hit-stopped monsters stand their ground; the others give way around them
+		if (s.SepPX ~= 0 or s.SepPZ ~= 0) and not (s.HoldUntil and nowSep < s.HoldUntil)
+			and not (nowSep < (s.StopUntil or 0)) then
 			s.Ground = s.Ground + Vector3.new(s.SepPX, 0, s.SepPZ)
 		end
 	end
@@ -724,6 +741,10 @@ local function step(dt)
 				s.Frozen = false
 				model:SetAttribute("Frozen", nil)
 			end
+		end
+		-- hit stop (EnemyService:Damage, Data.HitReact): stands still, no walking and no new swing, until StopUntil
+		if now < (s.StopUntil or 0) then
+			continue
 		end
 		local g = s.Ground
 		local speed = s.Speed * (now < s.SlowUntil and s.SlowFactor or 1) * (s.Far and not s.Data.IsBoss and hurry or 1)
