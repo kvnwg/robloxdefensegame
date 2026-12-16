@@ -1,9 +1,11 @@
 -- BarracksModels: the Barracks building (Data.Barracks; built through ItemModels.Build, which passes its helpers and
--- look in K). A front-gabled hall on a plinth: a big door flung open over a porch, the squad's emblem (crossed swords
--- on a round plaque in the tier colour) in the gable, banners either side of the door, a weapon rack and a training
--- dummy on the porch, and a roof in the tier colour (the roof is what the camera sees most). Rarer barracks are bigger
--- (Data.Barracks.Tiers Width) and grander: torches from Rare, glowing accents from Epic, gold trim and light from
--- Legendary, a bell tower and sparkles from Mythic, crystal spires from Divine, a crystal halo from Cosmic.
+-- look in K). A front-gabled hall on a plinth: a gateway with its portcullis raised (the squad marches out of it), the
+-- squad's emblem (crossed swords on a round plaque in the tier colour) in the gable, banners either side of the gate,
+-- round shields along the side walls, a weapon rack and a training dummy on the porch, and a roof in the tier colour
+-- (the roof is what the camera sees most; Common is thatch). Rarer barracks are bigger (Data.Barracks.Tiers Width) and
+-- grander: torches from Rare, pennants on the corners and glowing accents from Epic, gold trim, light and a bell tower
+-- from Legendary, sparkles from Mythic, a crystal spire on the tower from Divine, a crown of crystals round it from
+-- Cosmic.
 --
 -- Contract (BarracksService, SoldierController rely on it):
 --   * Hitbox (PrimaryPart) = the footprint, centred on the origin like every placed model; front (the door) = -Z.
@@ -34,7 +36,7 @@ local ROOF_MAT = {
 local function roofLook(L, K)
 	local t = L.Tier
 	local mat = ROOF_MAT[L.Style] or MAT.Slate
-	if t.Order <= 1 then return K.darker(L.Frame, 0.9), mat end
+	if t.Order <= 1 then return Color3.fromRGB(214, 178, 102), MAT.Fabric end -- thatch
 	if t.Rainbow then return Color3.fromRGB(232, 232, 244), MAT.Marble end
 	if t.Order == 7 then return K.GOLD, MAT.Metal end
 	local h, s, v = t.Color:ToHSV()
@@ -94,11 +96,11 @@ function BarracksModels.Build(item, model, K)
 	local metal = gold and K.GOLD or K.SILVER
 
 	---------------------------------------------------------------- plinth, porch, walls
-	part(model, "Plinth", V3(W - 0.2, base, D - 0.2), CF(0, y0 + base / 2, 0), wood and Color3.fromRGB(128, 124, 118) or K.darker(frame, 0.95),
-		wood and MAT.Cobblestone or L.Base, SOLID)
-	local doorW = math.clamp(W * 0.27, 3.8, 7.2)
-	local doorH = math.min(wallH - 1.3, 4.4 + o * 0.25)
-	part(model, "Step", V3(doorW + 2.4, base * 0.5, 1.0), CF(0, y0 + base * 0.25, -D / 2 - 0.35), K.darker(frame, 0.85), wood and MAT.Cobblestone or L.Base)
+	local doorW = math.clamp(W * 0.3, 4.2, 8)
+	local doorH = math.min(wallH - 1.1, 4.8 + o * 0.25)
+	local plinthCol = wood and Color3.fromRGB(128, 124, 118) or K.darker(frame, 0.95)
+	part(model, "Plinth", V3(W - 0.2, base, D - 0.2), CF(0, y0 + base / 2, 0), plinthCol, wood and MAT.Cobblestone or L.Base, SOLID)
+	part(model, "Step", V3(doorW + 2.4, base * 0.5, 0.9), CF(0, y0 + base * 0.25, -D / 2 + 0.25), K.darker(plinthCol, 0.92), wood and MAT.Cobblestone or L.Base)
 	part(model, "PorchFloor", V3(W - 0.7, 0.14, P - 0.3), CF(0, floorY + 0.07, -D / 2 + P / 2 + 0.05),
 		wood and K.lighter(L.Main, 0.12) or K.darker(L.Main, 0.92), wood and MAT.WoodPlanks or L.Base)
 
@@ -186,38 +188,45 @@ function BarracksModels.Build(item, model, K)
 	part(model, "DoorTop", V3(doorW + 1.8, 0.7, th + 0.65), CF(0, floorY + doorH + 0.35, zF + th / 2 - 0.05), L.Trim, L.TrimMat)
 	local key = K.point(model, "Keystone", 0.95, 0.4, CF(0, floorY + doorH + 0.45, zF - 0.32), o >= 2 and t.Color or L.Accent,
 		o >= 3 and MAT.Neon or SP, SMALL)
-	-- two leaves flung open over the porch, planks with iron bands
-	local phi = RAD(115) -- past square: the leaves point forward and out, clear of the doorway
-	local leafW = doorW / 2 - 0.05
-	for _, s in ipairs({ -1, 1 }) do
-		local hx = s * doorW / 2
-		local dir = V3(-s * math.cos(phi), 0, -math.sin(phi))
-		local c = V3(hx, floorY + doorH / 2, zF - 0.12) + dir * (leafW / 2)
-		local rot = s < 0 and ANG(0, phi, 0) or ANG(0, math.pi - phi, 0)
-		local lcf = CF(c) * rot
-		part(model, "DoorLeaf", V3(leafW, doorH - 0.15, 0.28), lcf, wood and K.darker(frame, 0.85) or Color3.fromRGB(110, 74, 44), MAT.WoodPlanks)
-		for _, f in ipairs({ 0.22, 0.78 }) do
-			part(model, "DoorBand", V3(leafW + 0.02, 0.22, 0.34), lcf * CF(0, (f - 0.5) * (doorH - 0.15), 0), K.IRON, MAT.Metal, SMALL)
+	-- the portcullis, raised: its bottom edge (spikes) hangs in the top of the gateway, the rest inside the wall
+	do
+		local pcH = math.min(1.5, doorH * 0.28)
+		local gz = zF + th * 0.5
+		local gy = floorY + doorH - pcH / 2 + 0.05
+		local bars = math.max(3, math.floor(doorW / 1.25))
+		for i = 1, bars do
+			local x = -doorW / 2 + doorW * (i - 0.5) / bars
+			part(model, "PortBar", V3(0.26, pcH, 0.26), CF(x, gy, gz), K.IRON, MAT.Metal, SMALL)
+			K.point(model, "PortSpike", 0.34, 0.24, CF(x, gy - pcH / 2 - 0.08, gz), K.IRON, MAT.Metal, SMALL)
+		end
+		part(model, "PortRail", V3(doorW - 0.1, 0.24, 0.3), CF(0, gy + pcH * 0.1, gz), K.IRON, MAT.Metal, SMALL)
+		-- an arch: the top corners of the gateway cut by two wedges in the wall colour
+		local cw = math.min(1.1, doorW * 0.2)
+		for _, s2 in ipairs({ -1, 1 }) do
+			wedge(model, "Arch", V3(th + 0.1, cw, cw), CF(s2 * (doorW / 2 - cw / 2), floorY + doorH - cw / 2, zF + th / 2)
+				* ANG(0, RAD(-s2 * 90), 0) * ANG(RAD(180), 0, 0), L.Main, mm)
 		end
 	end
 
 	---------------------------------------------------------------- emblem: crossed swords on a round plaque
-	local pd = math.clamp(Wh * 0.24, 2.2, 5.2)
-	local ey = wallTop + math.min(roofH * 0.4, roofH - pd * 0.55)
+	local pd = math.clamp(Wh * 0.28, 2.6, 6)
+	local ey = wallTop + math.min(roofH * 0.42, roofH - pd * 0.55)
 	local ez = zF - 0.05
 	local plaqueCol = K.bannerColor(t, L)
-	K.cylZ(model, "PlaqueRim", pd + 0.5, 0.3, CF(0, ey, ez + 0.05), L.Trim, L.TrimMat)
-	local plaque = K.cylZ(model, "Plaque", pd, 0.36, CF(0, ey, ez - 0.05), t.Rainbow and K.RAINBOW[4] or plaqueCol, SP)
+	-- a dark disc behind the rim, so the plaque stands out from a roof or wall of a close colour
+	K.cylZ(model, "PlaqueBack", pd + 1.0, 0.24, CF(0, ey, ez + 0.12), K.darker(L.Frame, 0.4), SP, SMALL)
+	K.cylZ(model, "PlaqueRim", pd + 0.5, 0.3, CF(0, ey, ez + 0.02), L.Trim, L.TrimMat)
+	K.cylZ(model, "Plaque", pd, 0.36, CF(0, ey, ez - 0.06), t.Rainbow and K.RAINBOW[4] or plaqueCol, SP)
 	for _, s in ipairs({ -1, 1 }) do
-		local bcf = CF(0, ey, ez - 0.32) * ANG(0, 0, RAD(s * 42))
-		part(model, "Blade", V3(0.34, pd * 1.12, 0.14), bcf * CF(0, pd * 0.08, 0), metal, MAT.Metal, SMALL)
-		part(model, "Guard", V3(pd * 0.36, 0.22, 0.2), bcf * CF(0, -pd * 0.34, 0), L.Trim, L.TrimMat, SMALL)
-		part(model, "Grip", V3(0.24, pd * 0.2, 0.22), bcf * CF(0, -pd * 0.48, 0), K.LEATHER, SP, SMALL)
+		local bcf = CF(0, ey, ez - 0.36) * ANG(0, 0, RAD(s * 42))
+		part(model, "Blade", V3(0.5, pd * 1.1, 0.2), bcf * CF(0, pd * 0.1, 0), metal, MAT.Metal, SMALL)
+		part(model, "Guard", V3(pd * 0.4, 0.3, 0.26), bcf * CF(0, -pd * 0.33, 0), L.Trim, L.TrimMat, SMALL)
+		part(model, "Grip", V3(0.32, pd * 0.2, 0.28), bcf * CF(0, -pd * 0.48, 0), K.LEATHER, SP, SMALL)
 	end
-	local gem = K.point(model, "EmblemGem", pd * 0.22, 0.25, CF(0, ey, ez - 0.42), o >= 4 and K.lighter(L.Accent, 0.1) or L.Trim,
+	local gem = K.point(model, "EmblemGem", pd * 0.22, 0.3, CF(0, ey, ez - 0.5), o >= 4 and K.lighter(L.Accent, 0.1) or L.Trim,
 		o >= 4 and MAT.Neon or L.TrimMat, SMALL)
 
-	---------------------------------------------------------------- banners beside the door
+	---------------------------------------------------------------- banners beside the gate
 	do
 		local bw = math.clamp(sideW * 0.4, 1.3, 3.0)
 		local blen = math.min(wallH * 0.5, 7) -- (ends above the rack and the dummy)
@@ -226,19 +235,26 @@ function BarracksModels.Build(item, model, K)
 		end
 	end
 
-	---------------------------------------------------------------- side windows
+	---------------------------------------------------------------- side walls: a row of round shields, small windows above
 	do
-		local n = math.max(1, math.floor(Dh / 6))
-		local ww = math.clamp(W * 0.09, 1.2, 2.2)
+		local n = math.max(2, math.floor(Dh / 3.6))
+		local sd = math.clamp(W * 0.13, 1.7, 2.8)
 		local winCol = t.Glow and K.lighter(L.Accent, 0.2) or Color3.fromRGB(42, 48, 70)
-		local winY = floorY + wallH * 0.58
+		local shY = floorY + wallH * 0.42
+		local winY = floorY + wallH * 0.8
+		local ww = math.clamp(W * 0.06, 0.9, 1.6)
 		for i = 1, n do
 			local wz = zF + Dh * i / (n + 1)
+			local col = t.Rainbow and K.RAINBOW[(i - 1) % #K.RAINBOW + 1] or plaqueCol
 			for _, s in ipairs({ -1, 1 }) do
-				local x = s * (Wh / 2 + 0.05)
-				part(model, "Window", V3(0.22, ww * 1.25, ww), CF(x, winY, wz), winCol, t.Glow and MAT.Neon or SP, SMALL)
-				part(model, "Sill", V3(0.5, 0.3, ww + 0.6), CF(x, winY - ww * 0.62 - 0.15, wz), L.Trim, L.TrimMat, SMALL)
-				part(model, "Lintel", V3(0.5, 0.3, ww + 0.6), CF(x, winY + ww * 0.62 + 0.15, wz), frame, frameMat, SMALL)
+				local x = s * (Wh / 2)
+				K.cylX(model, "WallShieldRim", sd + 0.3, 0.2, CF(x + s * 0.12, shY, wz), L.Trim, L.TrimMat, SMALL)
+				K.cylX(model, "WallShield", sd, 0.22, CF(x + s * 0.2, shY, wz), col, SP, SMALL)
+				K.ball(model, "WallShieldBoss", sd * 0.3, CF(x + s * 0.3, shY, wz), metal, MAT.Metal, SMALL)
+				if i < n then
+					local zz = zF + Dh * (i + 0.5) / (n + 1)
+					part(model, "Window", V3(0.22, ww * 1.2, ww), CF(x + s * 0.05, winY, zz), winCol, t.Glow and MAT.Neon or SP, SMALL)
+				end
 			end
 		end
 	end
@@ -251,32 +267,28 @@ function BarracksModels.Build(item, model, K)
 		local rx = x0 - rw / 2
 		local woodCol = Color3.fromRGB(116, 80, 48)
 		for _, s in ipairs({ -1, 1 }) do
-			K.cylY(model, "RackPost", 0.3, 2.3, CF(rx + s * rw / 2, floorY + 1.15, zr), woodCol, MAT.Wood, SMALL)
+			K.cylY(model, "RackPost", 0.34, 2.5, CF(rx + s * rw / 2, floorY + 1.25, zr), woodCol, MAT.Wood, SMALL)
 		end
-		part(model, "RackBar", V3(rw + 0.3, 0.26, 0.26), CF(rx, floorY + 1.9, zr), woodCol, MAT.Wood, SMALL)
-		part(model, "RackBar", V3(rw + 0.3, 0.26, 0.5), CF(rx, floorY + 0.3, zr + 0.1), woodCol, MAT.Wood, SMALL)
+		part(model, "RackBar", V3(rw + 0.3, 0.3, 0.3), CF(rx, floorY + 2.05, zr), woodCol, MAT.Wood, SMALL)
+		part(model, "RackBar", V3(rw + 0.3, 0.3, 0.5), CF(rx, floorY + 0.3, zr + 0.1), woodCol, MAT.Wood, SMALL)
 		local nSpear = rw >= 2.4 and 3 or 2
 		for i = 1, nSpear do
 			local x = rx + (i - (nSpear + 1) / 2) * (rw / (nSpear + 0.4))
-			local scf = CF(x, floorY + 1.55, zr + 0.2) * ANG(RAD(-9), 0, 0)
-			K.cylY(model, "Spear", 0.17, 3.1, scf, Color3.fromRGB(150, 110, 70), MAT.Wood, SMALL)
-			K.point(model, "SpearTip", 0.42, 0.12, scf * CF(0, 1.7, 0) * ANG(0, RAD(90), 0), metal, MAT.Metal, SMALL)
+			local scf = CF(x, floorY + 1.7, zr + 0.2) * ANG(RAD(-9), 0, 0)
+			K.cylY(model, "Spear", 0.22, 3.4, scf, Color3.fromRGB(150, 110, 70), MAT.Wood, SMALL)
+			K.point(model, "SpearTip", 0.5, 0.14, scf * CF(0, 1.85, 0) * ANG(0, RAD(90), 0), metal, MAT.Metal, SMALL)
 		end
-		-- a round shield leaning against the rack, in the tier colour
-		local sh = K.cylZ(model, "RackShield", 1.25, 0.18, CF(rx + rw / 2 + 0.45, floorY + 0.75, zr - 0.2) * ANG(RAD(12), RAD(-20), 0),
-			t.Rainbow and K.RAINBOW[2] or plaqueCol, SP, SMALL)
-		K.ball(model, "RackShieldBoss", 0.38, sh.CFrame * CF(-0.12, 0, 0), metal, MAT.Metal, SMALL)
 
 		-- training dummy: post, straw body and head, arm bar, a painted target
 		local dx = doorW / 2 + 0.7 + math.clamp(sideW - pw - 0.6, 1.6, 3.4) / 2
 		local dz = zF - math.min(1.05, P * 0.45)
 		local dcf = CF(dx, floorY, dz) * ANG(0, RAD(-14), 0)
-		K.cylY(model, "DummyPost", 0.3, 2.9, dcf * CF(0, 1.45, 0), woodCol, MAT.Wood, SMALL)
-		part(model, "DummyBody", V3(1.05, 1.25, 0.8), dcf * CF(0, 1.95, 0), STRAW, MAT.Fabric)
-		K.ball(model, "DummyHead", 0.95, dcf * CF(0, 2.95, 0), STRAW, MAT.Fabric, SMALL)
-		part(model, "DummyArms", V3(2.1, 0.24, 0.24), dcf * CF(0, 2.3, 0), woodCol, MAT.Wood, SMALL)
-		K.cylZ(model, "DummyTarget", 0.72, 0.08, dcf * CF(0, 1.95, -0.42), TARGET, SP, SMALL)
-		K.cylZ(model, "DummyTarget", 0.34, 0.1, dcf * CF(0, 1.95, -0.44), Color3.fromRGB(245, 240, 230), SP, SMALL)
+		K.cylY(model, "DummyPost", 0.34, 3.3, dcf * CF(0, 1.65, 0), woodCol, MAT.Wood, SMALL)
+		part(model, "DummyBody", V3(1.3, 1.5, 0.95), dcf * CF(0, 2.2, 0), STRAW, MAT.Fabric)
+		K.ball(model, "DummyHead", 1.15, dcf * CF(0, 3.4, 0), STRAW, MAT.Fabric, SMALL)
+		part(model, "DummyArms", V3(2.5, 0.3, 0.3), dcf * CF(0, 2.65, 0), woodCol, MAT.Wood, SMALL)
+		K.cylZ(model, "DummyTarget", 0.9, 0.08, dcf * CF(0, 2.15, -0.5), TARGET, SP, SMALL)
+		K.cylZ(model, "DummyTarget", 0.42, 0.1, dcf * CF(0, 2.15, -0.52), Color3.fromRGB(245, 240, 230), SP, SMALL)
 	end
 
 	---------------------------------------------------------------- torches (Rare and rarer)
@@ -289,9 +301,29 @@ function BarracksModels.Build(item, model, K)
 		end
 	end
 
-	---------------------------------------------------------------- bell tower (Mythic and rarer)
+	---------------------------------------------------------------- pennants on the front corners (Epic and rarer)
+	if o >= 4 then
+		for i = 1, 2 do
+			local pc = caps[i]
+			local ph = 3.4 + o * 0.15
+			K.cylY(model, "PennantPole", 0.24, ph, pc * CF(0, ph / 2, 0), K.SILVER, MAT.Metal, SMALL)
+			local side = i == 1 and -1 or 1
+			local col = t.Rainbow and K.RAINBOW[i * 2] or plaqueCol
+			-- a right-angled pennant flying outwards from the pole
+			-- (the wedge's right angle at the top of the pole, its long edge along the top, its point outwards)
+			wedge(model, "Pennant", V3(0.12, 1.1, 2.0), pc * CFrame.fromMatrix(V3(side * 1.12, ph - 0.65, 0), V3(0, 0, -side), V3(0, -1, 0), V3(-side, 0, 0)),
+				col, MAT.Fabric)
+			if o >= 7 then
+				K.crystal(model, "PoleCrystal", 0.5, 1.1, pc * CF(0, ph + 0.5, 0), t.Rainbow and K.RAINBOW[i * 2 - 1] or L.Accent, MAT.Neon, SMALL)
+			else
+				K.ball(model, "PoleKnob", 0.45, pc * CF(0, ph + 0.1, 0), L.Trim, L.TrimMat, SMALL)
+			end
+		end
+	end
+
+	---------------------------------------------------------------- bell tower (Legendary and rarer)
 	local topY = wallTop + roofH + 0.6
-	if o >= 6 then
+	if o >= 5 then
 		local cw = math.clamp(W * 0.13, 2.2, 3.8)
 		local ch = cw * 1.15
 		-- it reaches down into the roof slopes, so no gap shows under its sides
@@ -302,24 +334,35 @@ function BarracksModels.Build(item, model, K)
 		local openY = bottom + drop + ch * 0.55
 		for _, s in ipairs({ -1, 1 }) do
 			part(model, "BelfryOpen", V3(cw * 0.5, ch * 0.5, 0.12), CF(0, openY, ccf.Z + s * (cw / 2 + 0.02)), DARK, SP, SMALL)
+			part(model, "BelfryOpen", V3(0.12, ch * 0.5, cw * 0.5), CF(s * (cw / 2 + 0.02), openY, ccf.Z), DARK, SP, SMALL)
 		end
+		part(model, "Bell", V3(cw * 0.32, ch * 0.3, cw * 0.32), CF(0, openY - ch * 0.04, ccf.Z), K.GOLD, MAT.Metal, SMALL)
 		local capY = bottom + drop + ch
 		part(model, "BelfryCap", V3(cw + 0.6, 0.45, cw + 0.6), CF(0, capY + 0.2, ccf.Z), L.Trim, L.TrimMat, SMALL)
-		-- a little gabled roof like the hall's
-		local rw2, hr = (cw + 0.8) / 2, cw * 0.55
-		wedge(model, "BelfryRoof", V3(cw + 0.8, hr, rw2), CF(-rw2 / 2, capY + 0.42 + hr / 2, ccf.Z) * ANG(0, RAD(90), 0), roofCol, roofMat)
-		wedge(model, "BelfryRoof", V3(cw + 0.8, hr, rw2), CF(rw2 / 2, capY + 0.42 + hr / 2, ccf.Z) * ANG(0, RAD(-90), 0), roofCol, roofMat)
-		local poleTop = capY + 0.42 + hr + 2.4
+		local poleBase
+		if o >= 7 then
+			-- Divine and rarer: a crystal spire on the tower
+			local sh = cw * 1.9
+			K.crystal(model, "Spire", cw * 0.62, sh, CF(0, capY + 0.42 + sh / 2, ccf.Z), t.Rainbow and K.RAINBOW[4] or L.Accent, MAT.Neon)
+			poleBase = capY + 0.42 + sh
+		else
+			-- a little gabled roof like the hall's
+			local rw2, hr = (cw + 0.8) / 2, cw * 0.55
+			wedge(model, "BelfryRoof", V3(cw + 0.8, hr, rw2), CF(-rw2 / 2, capY + 0.42 + hr / 2, ccf.Z) * ANG(0, RAD(90), 0), roofCol, roofMat)
+			wedge(model, "BelfryRoof", V3(cw + 0.8, hr, rw2), CF(rw2 / 2, capY + 0.42 + hr / 2, ccf.Z) * ANG(0, RAD(-90), 0), roofCol, roofMat)
+			poleBase = capY + 0.42 + hr
+		end
+		local poleTop = poleBase + 2.4
 		K.cylY(model, "FlagPole", 0.22, 2.6, CF(ccf.X, poleTop - 1.3, ccf.Z), K.SILVER, MAT.Metal, SMALL)
-		part(model, "Flag", V3(0.1, 1.2, 2.0), CF(ccf.X, poleTop - 0.75, ccf.Z - 1.05), t.Rainbow and K.RAINBOW[1] or plaqueCol, MAT.Fabric, SMALL)
+		part(model, "Flag", V3(0.1, 1.3, 2.2), CF(ccf.X, poleTop - 0.75, ccf.Z - 1.15), t.Rainbow and K.RAINBOW[1] or plaqueCol, MAT.Fabric, SMALL)
 		topY = poleTop
 		if t.Halo then
-			-- a ring of floating crystals around the spire
-			local n, rr = 6, cw * 0.95
+			-- Cosmic and rarer: a crown of four big crystals floating round the spire
+			local n, rr = 4, cw * 1.05
 			for i = 1, n do
-				local a = i / n * math.pi * 2
+				local a = (i - 0.5) / n * math.pi * 2
 				local col = t.Rainbow and K.RAINBOW[(i - 1) % #K.RAINBOW + 1] or L.Accent
-				K.crystal(model, "HaloCrystal", 0.45, 0.9, CF(ccf.X + math.cos(a) * rr, poleTop - 2.2, ccf.Z + math.sin(a) * rr) * ANG(0, a, RAD(14)), col, MAT.Neon, SMALL)
+				K.crystal(model, "HaloCrystal", 0.8, 1.8, CF(ccf.X + math.cos(a) * rr, capY + 1.6, ccf.Z + math.sin(a) * rr) * ANG(0, a, RAD(12)), col, MAT.Neon, SMALL)
 			end
 		end
 	end
@@ -327,13 +370,6 @@ function BarracksModels.Build(item, model, K)
 	---------------------------------------------------------------- tier decoration
 	if t.Light then K.glowLight(gem, L.Accent, 18) end
 	if t.Particles then K.sparkles(roofParts[1], L, 3 + o * 0.5, 0.6) end
-	if t.Crystals > 0 then
-		for i, pc in ipairs(caps) do
-			if i > t.Crystals then break end
-			local col = t.Rainbow and K.RAINBOW[(i - 1) % #K.RAINBOW + 1] or L.Accent
-			K.crystal(model, "TierCrystal", 0.6, 1.4, pc * CF(0, 1.1, 0) * ANG(0, 0, RAD(10)), col, MAT.Neon, SMALL)
-		end
-	end
 
 	---------------------------------------------------------------- contract attachments
 	attach(hb, "Door", CF(0, floorY, zF + th * 0.5))
