@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 # Private lists of the user's own messages (tools/collect_asks.py); the repository is public
 *.local.md
+
+# Builder working copies (git worktrees made by background agents); never commit them
+.claude/worktrees/
