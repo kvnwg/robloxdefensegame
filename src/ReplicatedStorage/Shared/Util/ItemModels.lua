@@ -514,6 +514,119 @@ local function spread(a, b, n)
 	return list
 end
 
+-- Fortress review (2026-12-16, docs/design-review/fortresses/): towers and the keep get an overhanging parapet on
+-- corbels and a hanging banner, the room carrying the light gets a crown of crystals from Celestial up, and the
+-- whole grid stands on one stepped skirt, so a grid of rooms reads as one castle instead of a row of houses.
+local FORT_LOOK = {
+	TowerShade = 0.45,     -- tower walls this far towards the frame colour
+	Parapet = { Out = 0.7, H = 1.3, Corbels = 3 },
+	Banner = { Width = 0.3, MaxLen = 7, LenFrac = 0.45, FrontMax = 10, FrontFrac = 0.6, DarkWall = 0.35, Back = 0.28 },
+	Crown = { From = 8, Radius = 0.3, Lift = 3.2, Size = 1.1 },
+	Skirt = { Out = 1.1, H = 0.8 },
+}
+
+local function lum(c) return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B end
+-- the banner cloth: the bright tier colour (a dark backing frames it on light walls; a dark tier colour is lifted on
+-- a dark wall, where the backing doesn't show)
+local function bannerColor(t, L)
+	local c = t.Rainbow and RAINBOW[1] or (t.Order >= 2 and t.Color or lighter(L.Item, 0.3))
+	if lum(L.Main) < FORT_LOOK.Banner.DarkWall and lum(c) < 0.45 then c = lighter(c, 0.4) end
+	return c
+end
+
+-- a cloth banner hanging flat against a wall: n = the wall's outward normal (local), at (along, top..bottom)
+local function hangBanner(model, L, n, wallOut, along, top, len, w)
+	local t = L.Tier
+	local col = bannerColor(t, L)
+	local alongX = n.Z ~= 0 -- the wall runs along X when its normal is along Z
+	local function at(y, out) -- a point on the wall face, out studs in front of it
+		local d = wallOut + out
+		return alongX and CF(along, y, n.Z * d) or CF(n.X * d, y, along)
+	end
+	local thin = function(a, b) return alongX and V3(a, b, 0.14) or V3(0.14, b, a) end
+	local back = FORT_LOOK.Banner.Back
+	part(model, "BannerBack", thin(w + 2 * back, len + back), at(top - len / 2 + back / 2, 0.03), darker(L.Frame, 0.45), SP, SMALL)
+	if t.Rainbow then
+		local nr = #RAINBOW
+		for i, rc in ipairs(RAINBOW) do
+			local s0 = top - (i - 1) * len / nr
+			part(model, "Banner", thin(w, len / nr + 0.02), at(s0 - len / nr / 2, 0.1), rc, SP, SMALL)
+		end
+		col = RAINBOW[nr]
+	else
+		part(model, "Banner", thin(w, len), at(top - len / 2, 0.1), col, SP, SMALL)
+	end
+	-- pointed tail: a square turned 45 degrees, half of it below the cloth
+	local tipCf = at(top - len, 0.1) * (alongX and ANG(0, 0, RAD(45)) or ANG(RAD(45), 0, 0))
+	part(model, "BannerTip", thin(w * 0.7071, w * 0.7071), tipCf, col, SP, SMALL)
+	local bw = (w + 2 * back) * 0.7071
+	local turn = alongX and ANG(0, 0, RAD(45)) or ANG(RAD(45), 0, 0)
+	part(model, "BannerBackTip", thin(bw, bw), at(top - len - back * 0.7, 0.03) * turn, darker(L.Frame, 0.45), SP, SMALL)
+	part(model, "BannerBand", thin(w, 0.35), at(top - 0.45, 0.13), L.Trim, L.TrimMat, SMALL)
+	part(model, "BannerBand", thin(w, 0.25), at(top - len + 0.5, 0.13), L.Trim, L.TrimMat, SMALL)
+	local rod = alongX and V3(w + 0.9, 0.32, 0.32) or V3(0.32, 0.32, w + 0.9)
+	part(model, "BannerRod", rod, at(top + 0.05, 0.2), L.Trim, L.TrimMat, SMALL)
+	-- the emblem: glowing white on a deep cloth, the dark backing colour on a bright one
+	local bright = lum(t.Rainbow and RAINBOW[3] or col) > 0.6
+	point(model, "BannerEmblem", math.min(w * 0.42, 1.6), 0.12, at(top - len * 0.45, 0.2) * (alongX and CF() or ANG(0, RAD(90), 0)),
+		bright and darker(L.Frame, 0.45) or WHITE, bright and SP or MAT.Neon, SMALL)
+end
+
+-- a fortress room's own decoration: parapet + banner on towers and the keep, a crown over the lit room (fortress
+-- rooms carry no pillar crystals: on every room of a 3 x 3 grid they read as birthday candles)
+local function fortressCell(model, L, cell, X, Y, Z, wallH, topY, side)
+	local FX = FORT_LOOK
+	local t = L.Tier
+	local y0, top = -Y / 2, Y / 2
+	if cell.Tower or cell.Keep then
+		local P = FX.Parapet
+		local o, h = P.Out, P.H
+		local cy = top - 0.4 - h / 2 + 0.3
+		for _, b in ipairs({
+			{ V3(X + 2 * o, h, 1.1), CF(0, cy, Z / 2 + o - 0.55) }, { V3(X + 2 * o, h, 1.1), CF(0, cy, -(Z / 2 + o - 0.55)) },
+			{ V3(1.1, h, Z + 2 * o - 2.2), CF(X / 2 + o - 0.55, cy, 0) }, { V3(1.1, h, Z + 2 * o - 2.2), CF(-(X / 2 + o - 0.55), cy, 0) },
+		}) do
+			part(model, "Parapet", b[1], b[2], L.Trim, L.TrimMat)
+		end
+		-- corbels under the overhang
+		local cby = cy - h / 2 - 0.45
+		local pw = math.clamp(X * 0.12, 1.6, 3.2)
+		for _, a in ipairs(spread(-X / 2 + pw, X / 2 - pw, P.Corbels)) do
+			for _, sz in ipairs({ -1, 1 }) do
+				part(model, "Corbel", V3(0.8, 0.9, o + 0.3), CF(a, cby, sz * (Z / 2 + o / 2 - 0.15)), L.Frame, L.FrameMat, SMALL)
+			end
+		end
+		for _, a in ipairs(spread(-Z / 2 + pw, Z / 2 - pw, P.Corbels)) do
+			for _, sx in ipairs({ -1, 1 }) do
+				part(model, "Corbel", V3(o + 0.3, 0.9, 0.8), CF(sx * (X / 2 + o / 2 - 0.15), cby, a), L.Frame, L.FrameMat, SMALL)
+			end
+		end
+		-- the banner: on a tower's outer side wall, on the keep's front above the rooms before it
+		local B = FX.Banner
+		local w = math.max(2.4, X * B.Width)
+		local btop = cy - h / 2 - 1.0
+		if cell.Keep then
+			local len = math.min(B.MaxLen, btop - (y0 + (cell.RoomH or Y * 0.62) + 0.4))
+			if len > 2 then hangBanner(model, L, V3(0, 0, -1), Z / 2 - 0.3, 0, btop, len, w) end
+		elseif side then
+			local len = math.min(B.MaxLen, Y * B.LenFrac)
+			hangBanner(model, L, V3(side, 0, 0), X / 2 - 0.3, Z * 0.12, btop, len, w)
+			-- and a tall one on the door wall, on the corner's side of the door (seen from the front)
+			local doorW = X >= 24 and 6 or 4
+			local a0, a1 = doorW / 2 + 0.9, X / 2 - pw - 0.3
+			local fw = math.min(w, a1 - a0)
+			if fw >= 1.6 then
+				local flen = math.min(B.FrontMax, Y * B.FrontFrac)
+				hangBanner(model, L, V3(0, 0, -1), Z / 2 - 0.3, side * (a0 + a1) / 2, btop, flen, fw)
+			end
+		end
+	end
+	local C = FX.Crown
+	if cell.Light and t.Order >= C.From then
+		crystalRing(model, L, t.Order - 2, X * C.Radius, topY + C.Lift, C.Size)
+	end
+end
+
 local function buildRoom(item, model)
 	local fp = item.Footprint
 	local hb = hitbox(model, fp)
@@ -521,6 +634,8 @@ local function buildRoom(item, model)
 	local t = L.Tier
 	local cell = item._Cell -- a room of a fortress: only its lead rooms carry the flag, light and sparkles
 	local lead = not cell or cell.Lead
+	local FX = FORT_LOOK
+	if cell and cell.Tower then L.Main = L.Main:Lerp(L.Frame, FX.TowerShade) end
 	local X, Y, Z = fp.X, fp.Y, fp.Z
 	local y0, top = -Y / 2, Y / 2
 	local e, th = 0.3, 1 -- wall inset from the footprint edge, wall thickness
@@ -605,7 +720,7 @@ local function buildRoom(item, model)
 		merlons(Z, function(a) merlon(CF(-wx, top + 0.6, a), false) merlon(CF(wx, top + 0.6, a), false) end)
 		topY = top + 1.2
 	end
-	if L.Top == "Crystal" then
+	if L.Top == "Crystal" and not cell then
 		for _, cap in ipairs(caps) do
 			crystal(model, "CapCrystal", 0.8, 1.8, cap.CFrame * CF(0, 1.1, 0), lighter(L.Item, 0.2), t.Glow and MAT.Neon or MAT.Glass, SMALL)
 		end
@@ -642,7 +757,8 @@ local function buildRoom(item, model)
 		cylY(model, "FlagPole", cell and 0.35 or 0.25, poleH, CF(fx, poleY + poleH / 2, fzz), SILVER, MAT.Metal, SMALL)
 		local fw = cell and 3.2 or 2.0
 		part(model, "Flag", V3(0.1, cell and 2.0 or 1.3, fw), CF(fx, poleY + poleH - (cell and 1.1 or 0.7), fzz - fw / 2 - 0.05),
-			t.Order >= 2 and t.Color or lighter(L.Item, 0.3), MAT.Fabric, SMALL)
+			cell and (t.Rainbow and RAINBOW[math.floor(math.abs(cell.X * 3 + cell.Z)) % #RAINBOW + 1] or bannerColor(t, L))
+				or (t.Order >= 2 and t.Color or lighter(L.Item, 0.3)), MAT.Fabric, SMALL)
 	end
 
 	-- slots + ledges for wall-mounted turrets
@@ -658,16 +774,17 @@ local function buildRoom(item, model)
 	-- tier decoration
 	if t.Light and (not cell or cell.Light) then glowLight(emblem, L.Accent, 16) end
 	if t.Particles and lead then sparkles(model:FindFirstChild("Roof"), L, 4 + t.Order * 0.5, 0.6) end
-	if t.Crystals > 0 then
+	if t.Crystals > 0 and not cell then
 		for i, cap in ipairs(caps) do
 			if i > t.Crystals then break end
 			local col = t.Rainbow and RAINBOW[(i - 1) % #RAINBOW + 1] or L.Accent
 			crystal(model, "TierCrystal", 0.6, 1.3, cap.CFrame * CF(0, 3.2, 0) * ANG(0, 0, RAD(12)), col, MAT.Neon, SMALL)
 		end
 	end
-	if t.Halo and lead then
+	if t.Halo and not cell then
 		part(model, "Halo", V3(X - 2, 0.12, 0.25), CF(0, topY + 0.1, 0), L.Accent, MAT.Neon, SMALL)
 	end
+	if cell then fortressCell(model, L, cell, X, Y, Z, wallH, topY, item._Side) end
 end
 
 -- Fortress: one room per cell (item.Fortress from ItemCatalog), doors facing out, joined by a low curtain wall walk.
@@ -678,9 +795,20 @@ local function buildFortress(item, model)
 	local c = F.Cell
 	local y0 = -fp.Y / 2
 	local roof = 0
+	local roomH
+	for _, cell in ipairs(F.Cells) do
+		if not cell.Tower and not cell.Keep then roomH = math.min(roomH or cell.H, cell.H) end
+	end
 	for idx, cell in ipairs(F.Cells) do
 		local sub = Instance.new("Model")
-		local fake = setmetatable({ Footprint = V3(c, cell.H, c), TurretSlots = { Roof = 1, Wall = 0 }, _Cell = cell }, { __index = item })
+		-- a corner tower's banner hangs on its outer side wall (+X or -X in the room's own frame, which a half turn flips)
+		local side
+		if cell.Tower then
+			local sw = cell.X < 0 and -1 or 1
+			side = (cell.Face == 180) and -sw or sw
+		end
+		local fake = setmetatable({ Footprint = V3(c, cell.H, c), TurretSlots = { Roof = 1, Wall = 0 },
+			_Cell = setmetatable({ RoomH = roomH }, { __index = cell }), _Side = side }, { __index = item })
 		buildRoom(fake, sub)
 		sub:PivotTo(CF(cell.X, y0 + cell.H / 2, cell.Z) * ANG(0, RAD(cell.Face or 0), 0))
 		local shb = sub.PrimaryPart
@@ -698,6 +826,17 @@ local function buildFortress(item, model)
 		for _, ch in ipairs(sub:GetChildren()) do ch.Parent = folder end
 		sub:Destroy()
 		folder.Parent = model
+	end
+	-- one stepped skirt around the whole grid (stays when rooms fall: it is the castle's footing)
+	local L = look(item)
+	local S = FORT_LOOK.Skirt
+	local X, Z, o = fp.X, fp.Z, S.Out
+	local col, mat = darker(L.Frame, 0.85), L.Base
+	for _, b in ipairs({
+		{ V3(X + 2 * o, S.H, o), CF(0, y0 + S.H / 2, Z / 2 + o / 2) }, { V3(X + 2 * o, S.H, o), CF(0, y0 + S.H / 2, -(Z / 2 + o / 2)) },
+		{ V3(o, S.H, Z), CF(X / 2 + o / 2, y0 + S.H / 2, 0) }, { V3(o, S.H, Z), CF(-(X / 2 + o / 2), y0 + S.H / 2, 0) },
+	}) do
+		part(model, "Skirt", b[1], b[2], col, mat)
 	end
 end
 
