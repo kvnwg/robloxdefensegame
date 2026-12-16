@@ -753,3 +753,12 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 7. A Pebble Shooter on a Hall tower, then the shack on the Hall a little toward it: the tower is cut down and the turret slides down with it. Pick the shack up: both come back up.
 8. Sunstone Palace on a Timber Shack. Stand inside the shack and START WAVE: monsters walk under the palace and only hit the shack. When the shack goes, the palace falls and blocks them.
 9. Build a stack before wave 25, let the checkpoint save, Kill me, CONTINUE: the stack comes back the same (Stack report before and after).
+
+### Upgrades screen (drag, taps, card) and the Magnet branch (2026-12-16)
+1. Open Upgrades. Drag the tree with the mouse (or a finger): it follows the pointer and glides on when let go while
+   moving; it can't be dragged away. Wheel or pinch zooms.
+2. Click a hex: its card opens in a bottom corner, away from the hex. Click it again (or BUY): it turns blue at once,
+   the next hex appears, the Coins chip drops. The Output (Studio) shows `[Upgrades]` lines for every tap and buy.
+3. Double-click 10 hexes in a row: 10 buys, each with `-> ok`.
+4. Magnet: DEBUG `Magnet 0/3/6` then `Gold ring` in a solo run, standing still: the Output shows the radius (9 / 18
+   / 30 studs) and which ring piles were picked up (none / 10–16 / 10–28 studs).

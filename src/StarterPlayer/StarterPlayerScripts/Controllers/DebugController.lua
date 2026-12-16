@@ -43,6 +43,13 @@ function DebugController:Start()
 		["Nonstop pass"] = { "TogglePass", "NonstopRolling" },
 		["Roll log"] = { "RollLog" },
 		["Buff 3"] = { "FirstRoundBuff", 3 },
+		-- Upgrades screen and the Magnet branch (2026-12-16)
+		["+1M coins"] = { "AddCoins", 1e6 },
+		["Reset upgrades"] = { "SetUpgrade", "All 0" },
+		["Magnet 0"] = { "SetUpgrade", "Magnet 0" },
+		["Magnet 3"] = { "SetUpgrade", "Magnet 3" },
+		["Magnet 6"] = { "SetUpgrade", "Magnet 6" },
+		["Gold ring"] = { "GoldRing" },
 	}
 	for label, args in pairs(actions) do
 		task.spawn(function() -- one missing button must not hold up the others

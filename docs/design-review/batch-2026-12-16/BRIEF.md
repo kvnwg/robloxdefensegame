@@ -87,6 +87,18 @@ FIXES line: "i cant place large fortresses ontop of eacother. but i should be ab
   copy the merged `src/` files, or apply each part's diff in order.
 - Field Repair is gone (Part G), so that brief's worry about a repaired room under a fallen piece no longer applies.
 
+## Part I: upgrades screen and the Magnet branch (merge of commits 3520d9a, e9fe25a)
+FIXES lines: "add upgrade for magnet - which is the pick up area for coins", "i should be able to drag the upgrade
+screen to move it", "also the upgrade screen is wonky and doesnt always work when i double click" and "and also its
+not aligned".
+- Everything (changed scripts, 6 new DEBUG buttons `Btn_+1M coins`, `Btn_Reset upgrades`, `Btn_Magnet 0`,
+  `Btn_Magnet 3`, `Btn_Magnet 6`, `Btn_Gold ring`, checks 3a-3d with the screenshot list and two review rounds) is in
+  `docs/design-review/upgrades-screen/BRIEF.md`.
+- `UpgradesPanel` is rewritten: paste the whole file. `RunManager`, `DebugController` and `CoinDropService` also
+  carry earlier parts: copy the merged `src/` files, or apply each part's diff in order.
+- Tell the user which way the pointer check (3b) came out: it says whether `UIKit` tooltips or `CoinFlyController`
+  measure positions the wrong way (a small fix for later).
+
 ## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
@@ -98,6 +110,6 @@ FIXES line: "also use roblox assets for really nice structures that we can use".
 - If no kit beats the code-built look, say so with the screenshots and keep ours.
 
 ## Still coming in this batch
-Builders are still working on: upgrades screen + Magnet, turret manning, lanterns out + spiked rings and the
-Barracks; then the balance re-tune. Their parts get added here when
+Builders are still working on: turret manning, lanterns out + spiked rings and the Barracks; then the balance
+re-tune. Their parts get added here when
 they are merged.

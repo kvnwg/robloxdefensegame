@@ -2,8 +2,10 @@
 -- 2026-12-16: "money shouldn't go directly into ur pocket. u should have to go collect the gold on the ground.").
 -- Every player in the run gets their own pile where the monster fell (each client only sees its own). A drop
 -- within MergeRadius of one of your piles joins it; past MaxPiles a drop joins your nearest pile. Every pile within
--- PickupRadius of your character is paid to you (the client flies it into you). A pile lasts LifeSeconds after its
--- last drop. When the run ends the gold left on the ground is lost, except a world clear pays it all.
+-- PickupRadius of your character is paid to you (the client flies it into you); the upgrade tree's Magnet branch adds
+-- studs to that radius (user 2026-12-16; solo only: co-op presets have no Magnet, D5). A pile lasts LifeSeconds after
+-- its last drop. When the run ends the gold left on the ground is lost, except a world clear pays it all.
+-- Player attribute GoldPickupRadius = your radius in studs (for tests; Output logs it when it changes).
 -- Remote CoinDrops (server -> client): ("Add", { {id, x, y, z, amount}, ... }), ("Grow", { {id, amount}, ... }),
 -- ("Take", { ids }, total), ("Expire", { ids }), ("Clear"). Tuning: Data.CoinDrops.
 local Players = game:GetService("Players")
@@ -11,6 +13,7 @@ local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CFG = require(RS.Shared.Data.CoinDrops)
+local LuckService = require(script.Parent.LuckService)
 local RunState = RS:WaitForChild("RunState")
 local Remotes = RS:WaitForChild("Remotes")
 
@@ -37,6 +40,23 @@ end
 local function flat(a: Vector3, b: Vector3): number
 	local dx, dz = a.X - b.X, a.Z - b.Z
 	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- Gold pickup radius of a player: Data.CoinDrops.PickupRadius + the Magnet branch of the upgrade tree. Read again
+-- at most once a second (buying a Magnet hex counts within a second).
+local radii = {} -- player -> { R = studs, At = os.clock() }
+function CoinDropService:PickupRadius(player): number
+	local now = os.clock()
+	local c = radii[player]
+	if c and now - c.At < 1 then return c.R end
+	local bonus = LuckService:UpgradeValue(player, "Magnet")
+	local r = CFG.PickupRadius + bonus
+	if not c or c.R ~= r then
+		player:SetAttribute("GoldPickupRadius", r)
+		print(("[CoinDrops] %s gold pickup radius %g studs (Magnet +%g)"):format(player.Name, r, bonus))
+	end
+	radii[player] = { R = r, At = now }
+	return r
 end
 
 -- Drop `amount` Coins for `player` at `pos` (on the ground). fromKill: counts as kill Coins when collected.
@@ -68,6 +88,35 @@ function CoinDropService:Drop(player, pos: Vector3?, amount: number, fromKill: b
 	local pl = { Id = nextId, Pos = pos, Amount = amount, Born = os.clock(), Kill = fromKill == true }
 	table.insert(list, pl)
 	table.insert(out(player).Add, { pl.Id, pos.X, pos.Y, pos.Z, amount })
+	return pl
+end
+
+-- DEBUG (Studio, RunManager "GoldRing"): 8 single Coins on the ground around the player, 10 to 31 studs out (3 studs
+-- apart, a different direction each, so none merge). Standing still shows which ones the pickup radius reaches:
+-- each pickup logs its distance. The last ring's piles are taken away first, so every test starts clean.
+function CoinDropService:DebugRing(player)
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	local list, gone = piles[player], {}
+	for i = list and #list or 0, 1, -1 do
+		if list[i].DebugDist then
+			table.insert(gone, list[i].Id)
+			table.remove(list, i)
+		end
+	end
+	if #gone > 0 and remote then remote:FireClient(player, "Expire", gone) end
+	local EnemyService = require(script.Parent.EnemyService)
+	local at = hrp.Position
+	local radius = self:PickupRadius(player)
+	print(("[CoinDrops] gold ring around %s: piles at 10-31 studs, pickup radius %g studs"):format(player.Name, radius))
+	for i = 0, 7 do
+		local dist = 10 + 3 * i
+		local a = i * math.pi / 4
+		local x, z = at.X + math.cos(a) * dist, at.Z + math.sin(a) * dist
+		local pl = self:Drop(player, Vector3.new(x, EnemyService:GroundY(x, z), z), 1, false)
+		if pl then pl.DebugDist = dist end
+	end
 end
 
 -- Pay a player's piles (all of them, or those `pick` accepts) and tell the client.
@@ -81,6 +130,9 @@ local function take(player, pick)
 			table.remove(list, i)
 			table.insert(ids, pl.Id)
 			if pl.Kill then kill += pl.Amount else other += pl.Amount end
+			if pl.DebugDist and pick then
+				print(("[CoinDrops] picked up the ring pile at %d studs (radius %g)"):format(pl.DebugDist, radii[player] and radii[player].R or CFG.PickupRadius))
+			end
 		end
 	end
 	if #ids == 0 then return end
@@ -151,8 +203,9 @@ function CoinDropService:Init()
 				local hum = char and char:FindFirstChildOfClass("Humanoid")
 				if hrp and hum and hum.Health > 0 then
 					local at = hrp.Position
+					local radius = self:PickupRadius(p)
 					take(p, function(pl)
-						return flat(pl.Pos, at) <= CFG.PickupRadius and math.abs(pl.Pos.Y - at.Y) <= CFG.PickupHeight
+						return flat(pl.Pos, at) <= radius and math.abs(pl.Pos.Y - at.Y) <= CFG.PickupHeight
 					end)
 				end
 				local gone = {}
@@ -178,6 +231,7 @@ function CoinDropService:Init()
 	Players.PlayerRemoving:Connect(function(p)
 		piles[p] = nil
 		outbox[p] = nil
+		radii[p] = nil
 	end)
 end
 

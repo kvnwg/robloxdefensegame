@@ -482,6 +482,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - "money shouldn't go directly into ur pocket. u should have to go collect the gold on the ground."
 - Kill Coins (and the Lucky trait bonus) drop as a pile of gold where the monster fell, one pile per player (each sees only theirs). Close drops merge (`Data.CoinDrops.MergeRadius`). Walking within `PickupRadius` pays it (the gold flies into you). Piles last `LifeSeconds` after their last drop. A world clear pays what is left; any other end of a run loses it.
 - Everything else (wave clear, world clear, selling, daily, quests, spins) still pays at once. D17's table is otherwise unchanged.
+- **Magnet** (user request 2026-12-16, "add upgrade for magnet - which is the pick up area for coins"): an upgrade tree branch after Sell I; each hex widens your pickup radius (9 → 12, 15, 18, 22, 26, 30 studs; `CoinDropService:PickupRadius`). Solo only, like every upgrade (D5): co-op uses 9.
 
 ### D22. Hit flash and stop (user request 2026-12-16, review `docs/design-review/hit-react/`)
 - "enemies when hit should flash white and stop for 0.2 seconds": every hit from a turret (or anything with a player as its source) stops the monster for `Data.HitReact.StopSeconds` (0.2): no walking, no new swing (its attack timer waits out the stop), and the crowd doesn't push it. Hazards with no source never stop monsters.
@@ -501,6 +502,10 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - The RUN STATS window shows this run's numbers, live while it is open: your Luck right now (its parts in the tooltip, and the chain of Luck badges waiting), Coins made (and gold still on the ground), your strongest turret by damage done (3D model, tier, mutation, damage, kills, and the next two), kills (co-op: and the team's), bosses, total turret damage, rolls, deaths, wave reached, time, and your best pull with its own "1 in N".
 - The server counts everything (`RunStatsService`; turret damage is the damage that landed, no overkill, and a turret keeps its numbers when moved, picked up, sold or destroyed). Numbers start from zero when a run starts.
 - Opened by the gold Stats tile at the top of the left rail during a run, the Coin chip, and the co-op ROLL STATION. DEBUG `RunStats` prints them to the Output. Tuning: `Data.RunStats`.
+
+### D25. Upgrades screen controls (user requests 2026-12-16, review `docs/design-review/upgrades-screen/`)
+- "i should be able to drag the upgrade screen to move it", "also the upgrade screen is wonky and doesnt always work when i double click", "and also its not aligned".
+- The tree drags 1:1 (mouse, finger, gamepad sticks) and glides; wheel and pinch zoom. A tap shows a hex's card, docked in a bottom corner away from the hex; a second tap on it (a double click) or BUY buys it. Buys show at once and go to the server one at a time ("Slow down" retried). Every hex face uses one layout and one name size; the tree is fitted and centred on open. There are no connector lines: a branch is a chain of touching hexes.
 
 ## Map rules (all worlds)
 
