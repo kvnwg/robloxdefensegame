@@ -607,7 +607,7 @@ function RollService:Init()
 	end)
 
 	-- Auto Roll loop (free, D3): rolls for each player with AutoRollOn; Roll() checks the wave (RollGate), pacing,
-	-- Coins, bag space and (co-op) the base shop range.
+	-- Coins, bag space and (co-op) the ROLL STATION's range.
 	task.spawn(function()
 		while true do
 			task.wait(GameConfig.AutoRoll.TickSeconds or 0.2)

@@ -1100,7 +1100,7 @@ function UpgradesPanel.Build(_gui)
 		task.spawn(function()
 			local t0 = os.clock()
 			local okCall, res, msg = pcall(function()
-				return shop:InvokeServer("BuyUpgrade", job.Branch)
+				return shop:InvokeServer("BuyUpgrade", job.Branch, job.Level)
 			end)
 			inFlight = false
 			if queue[1] ~= job then
@@ -1111,6 +1111,11 @@ function UpgradesPanel.Build(_gui)
 				table.remove(queue, 1)
 				confirmed[job.Branch] = { Level = job.Level, At = os.clock() }
 				log("buy %s %d -> ok (%.2f s)", job.Branch, job.Level, os.clock() - t0)
+				refresh()
+			elseif okCall and msg == "Already bought" then
+				-- the server already has this level (a repeated request): nothing was spent, the hex is owned
+				table.remove(queue, 1)
+				log("buy %s %d -> already bought", job.Branch, job.Level)
 				refresh()
 			elseif okCall and msg == "Slow down" and job.Tries < UI.BuyRetries then
 				job.Tries += 1

@@ -116,6 +116,12 @@ though, like a large spiked ring".
   exclusive. Each of these is one number or one line in `GameConfig.Spikes` / `Data.Structures` if they want it
   different.
 
+## Part K: small follow-ups (after Part J)
+- `ProgressionService` and `UpgradesPanel`: an upgrade buy now carries the level it means to buy. The server refuses a
+  level already owned ("Already bought", nothing spent) or one ahead of the save ("Try again"). Copy both merged files.
+  Check: Part I's double-click test still gives 10 buys with `-> ok`, and the Coins drop exactly by the 10 prices.
+- `RollService`: one comment reworded (no behaviour change).
+
 ## Last part: Creator Store structure kits (merge of commit 68f03cc)
 FIXES line: "also use roblox assets for really nice structures that we can use".
 - Everything is in `docs/design-review/structure-assets/BRIEF.md` (the picks and why are in `SHORTLIST.md` there):
