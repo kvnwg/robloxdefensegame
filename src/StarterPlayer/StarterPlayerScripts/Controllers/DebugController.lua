@@ -52,6 +52,12 @@ function DebugController:Start()
 		["Magnet 3"] = { "SetUpgrade", "Magnet 3" },
 		["Magnet 6"] = { "SetUpgrade", "Magnet 6" },
 		["Gold ring"] = { "GoldRing" },
+		-- Barracks (2026-12-16): every barracks into your bag, the squads to the Output, squads x3 (frame times; press
+		-- again to stop), every soldier removed
+		["Barracks kit"] = { "BarracksKit" },
+		["Soldier report"] = { "SoldierReport" },
+		["Soldier stress"] = { "SoldierStress", 3 },
+		["Clear soldiers"] = { "ClearSoldiers" },
 	}
 	for label, args in pairs(actions) do
 		task.spawn(function() -- one missing button must not hold up the others
