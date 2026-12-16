@@ -576,7 +576,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 8. Rarer walls are long ramparts of rooms (Infinite: 5 × 2 rooms) and rarer lanterns are taller.
 
 ### Rarer turrets build louder (2026-12-15)
-1. Press Play, PLAY SOLO, and place a Common, a Rare, an Epic, a Legendary, a Mythic and an Infinite turret one after another (`GiveItem` ids: PebbleShooter, any Rare, RivetGun..., MeteorHammer, KrakenCannon, TheLastShot).
+1. Press Play, PLAY SOLO, and place a Common, a Rare, an Epic, a Legendary, a Mythic and an Infinite turret one after another (`GiveItem` ids: PebbleShooter, RivetGun (Rare), PlasmaPinwheel (Epic), MeteorHammer, KrakenCannon, TheLastShot). The bag must have room to pick one back up; a full turret cap needs one sold or picked up first.
 2. The Common only ratchets and clunks. Rare adds its tier chime and sparkles. Epic adds a power-up swell as it flies together and a low boom at the lock. Legendary adds a mid boom, Mythic a deep rumbling boom, and Infinite a huge hit and a glitch. On a phone each boom is also a strong vibration.
 
 ### KACHING on Luck multipliers (2026-12-15)
