@@ -37,18 +37,41 @@ function WaveMath.BossFor(world, wave: number): string?
 	return fallback
 end
 
+-- Monster strength of a world (balance model, tools/balance and docs/design-review/balance/REPORT.md):
+-- Waves.HealthMult scales every monster of the world, HealthGrowthPerWave how fast they grow wave to wave,
+-- BossHealthMult the bosses (every BossEvery waves), FinalBossMult the last boss on top (wave WavesToClear).
+local function strength(world, wave: number): number
+	local W = world.Waves
+	return (W.HealthMult or 1) * W.HealthGrowthPerWave ^ (wave - 1)
+end
+
 function WaveMath.Health(world, enemy, wave: number, players: number, nightMult: number): number
-	local h = enemy.Health * world.Waves.HealthGrowthPerWave ^ (wave - 1) * WaveMath.DifficultyMult(players) * (nightMult or 1)
-	if enemy.IsBoss then h *= world.Waves.BossHealthMult end
+	local W = world.Waves
+	local h = enemy.Health * strength(world, wave) * WaveMath.DifficultyMult(players) * (nightMult or 1)
+	if enemy.IsBoss then
+		h *= W.BossHealthMult
+		if wave >= GameConfig.Run.WavesToClear then h *= W.FinalBossMult or 1 end
+	end
 	h *= GameConfig.EnemyHealthMult or 1
 	if not enemy.IsBoss and GameConfig.Horde then h *= GameConfig.Horde.HealthMult or 1 end -- hordes of weaker mobs
 	return math.max(1, math.floor(h))
 end
 
+-- A monster's hit on a player (CombatService then applies DamageTakenMult / BossDamageTakenMult).
 function WaveMath.Damage(world, enemy, wave: number): number
 	local d = enemy.Damage * (world.Waves.DamageGrowthPerWave or 1) ^ (wave - 1) * (GameConfig.EnemyDamageMult or 1)
 	if not enemy.IsBoss and GameConfig.Horde then d *= GameConfig.Horde.DamageMult or 1 end
 	return d
+end
+
+-- A monster's hit on a placed structure or turret: it grows with the world's monster strength (as health does), so
+-- a structure as rare as your turrets lasts about as long in every world (GameConfig.Combat.StructureDamageMult).
+-- Never less than the hit before the balance model (WaveMath.Damage), so the first waves of Grasslands stay as they were.
+function WaveMath.StructureDamage(world, enemy, wave: number): number
+	local d = enemy.Damage * strength(world, wave) * (GameConfig.EnemyDamageMult or 1)
+	if not enemy.IsBoss and GameConfig.Horde then d *= GameConfig.Horde.DamageMult or 1 end
+	d *= (GameConfig.Combat and GameConfig.Combat.StructureDamageMult) or 1
+	return math.max(d, WaveMath.Damage(world, enemy, wave))
 end
 
 -- Weighted random regular enemy unlocked by this wave.

@@ -51,6 +51,7 @@ local function spawnEnemy(enemy, spawns)
 	EnemyService:Spawn(enemy, spawnPart, {
 		Health = WaveMath.Health(world, enemy, wave, playerCount, DayNightService:HealthMult()),
 		Damage = WaveMath.Damage(world, enemy, wave),
+		StructureDamage = WaveMath.StructureDamage(world, enemy, wave),
 		Speed = enemy.Speed * (world.Waves.EnemySpeedMult or 1) * DayNightService:SpeedMult(),
 	})
 end

@@ -63,16 +63,23 @@ class Knobs:
         self.start_coins = targets.get("StartCoins", 300)
         self.starter = {i for i, d in enumerate(gd.dice) if self.gates[i] == 0 and d["Price"] <= self.start_coins}
         self.scale = {r: 10.0 ** (3 + 3 * r) for r in self.groups}  # price level per group (its first die's price)
+        self.targeted = len(targets["RebirthHours"])  # groups 0 .. targeted-1 are tuned; later ones are the post-game
         self.slope = targets["PriceSlope"]
+        # Roll Speed hexes at the proposed prices (tune_lib.roll_speed_proposal), so the tuned journey uses them
+        self.roll_speed = tune_lib.roll_speed_proposal(gd)[1]
 
     def prices(self):
         """Price of every die: the starter dice keep their price from the data (what a new profile's Coins buy); in
         each group the price grows as (Luck / Luck of the group's first die) ^ PriceSlope from the group's level.
         Prices only climb within a group: a new group may start below the last group's top die, because a rebirth
-        sets you back to the Wooden die and 0 Coins, and the new dice are the climb of the next cycle."""
+        sets you back to the Wooden die and 0 Coins, and the new dice are the climb of the next cycle.
+        The groups after the last rebirth target (the post-game) are priced by post_scale and start above the last
+        tuned die, so the shop reads in order there."""
         out = [0.0] * len(self.gd.dice)
         for r in sorted(self.groups):
             prev = 0.0
+            if r >= self.targeted:
+                prev = max([out[i] for i in range(len(out)) if self.gates[i] < r] or [0.0])
             idx = [i for i in self.groups[r] if i not in self.starter]
             for i in self.starter & set(self.groups[r]):
                 out[i] = float(self.gd.dice[i]["Price"])
@@ -82,23 +89,38 @@ class Knobs:
             base = self.gd.dice[idx[0]]["Luck"]
             for i in idx:
                 L = self.gd.dice[i]["Luck"]
-                p = max(self.scale[r] * (L / base) ** self.slope, prev * 1.5)  # never cheaper than the die before
+                p = max(self.level(r) * (L / base) ** self.slope, prev * 1.5)  # never cheaper than the die before
                 out[i] = round_price(p)
                 prev = out[i]
         return out
+
+    def level(self, r):
+        return self.scale[r] if r < self.targeted else self.post_scale(r)
+
+    def post_scale(self, r):
+        """Price level of a group no rebirth target covers (the post-game dice): a straight line through the log10
+        price levels of the last three tuned groups, carried on to group r."""
+        tuned = sorted(g for g in self.scale if 0 < g < self.targeted)[-3:]
+        if len(tuned) < 2:
+            return self.scale[r]
+        ys = [math.log10(self.scale[g]) for g in tuned]
+        mx, my = sum(tuned) / len(tuned), sum(ys) / len(ys)
+        slope = sum((x - mx) * (y - my) for x, y in zip(tuned, ys)) / sum((x - mx) ** 2 for x in tuned)
+        return 10 ** (my + slope * (r - mx))
 
     def scales(self):
         return {k: dict(v) for k, v in self.world.items()}
 
     def sim_knobs(self):
-        return {"DicePrices": self.prices(), "DiceRebirths": self.gates}
+        return {"DicePrices": self.prices(), "DiceRebirths": self.gates, "RollSpeedCosts": self.roll_speed}
 
     def dump(self):
         return {
             "DiceRebirths": {d["Id"]: self.gates[i] for i, d in enumerate(self.gd.dice)},
             "DicePrices": {d["Id"]: p for d, p in zip(self.gd.dice, self.prices())},
-            "PriceScale": {str(r): s for r, s in self.scale.items()},
+            "PriceScale": {str(r): self.level(r) for r in self.scale},
             "Worlds": {self.gd.world(k)["Id"]: dict(self.world[k]) for k in range(1, 9)},
+            "RollSpeedCosts": list(self.roll_speed),
         }
 
 

@@ -1,79 +1,22 @@
 {
- "StructureDamageMult": 0.017,
+ "StructureDamageMult": 0.013,
  "RollSpeedCosts": [
-  56.0,
-  380.0,
-  2100.0,
-  14000.0,
-  84000.0,
-  570000.0
+  80.0,
+  600.0,
+  3000.0,
+  20000.0,
+  120000.0,
+  800000.0
  ],
- "Gaps": [
-  [
-   1,
-   "AuroraBeamTower",
-   "GravityWellLauncher",
-   16.666666666666668
-  ],
-  [
-   2,
-   "AuroraBeamTower",
-   "GravityWellLauncher",
-   16.666666666666668
-  ],
-  [
-   2,
-   "FrozenTimeClock",
-   "SolarFlareArray",
-   40.0
-  ],
-  [
-   3,
-   "FrozenTimeClock",
-   "SolarFlareArray",
-   40.0
-  ],
-  [
-   3,
-   "SolarFlareArray",
-   "TempestChoir",
-   15.0
-  ],
-  [
-   4,
-   "SolarFlareArray",
-   "TempestChoir",
-   15.0
-  ],
-  [
-   4,
-   "DawnChoirLance",
-   "StarfallBattery",
-   166.66666666666666
-  ],
-  [
-   5,
-   "SolarFlareArray",
-   "TempestChoir",
-   15.0
-  ],
-  [
-   5,
-   "DawnChoirLance",
-   "StarfallBattery",
-   166.66666666666666
-  ],
-  [
-   6,
-   "ConstellationCannon",
-   "EventHorizonEmitter",
-   166.66666666666666
-  ],
-  [
-   7,
-   "WraithChimeTower",
-   "EventHorizonEmitter",
-   166.66666666666666
-  ]
- ]
+ "CoopPresetLuck": {
+  "Grasslands": 300000.0,
+  "Desert": 600000000.0,
+  "Snow": 250000000000.0,
+  "Swamp": 6000000000000.0,
+  "Volcano": 500000000000000.0,
+  "OceanIslands": 4000000000000000.0,
+  "HauntedForest": 2.5e+18,
+  "SkyRealm": 3e+19
+ },
+ "Gaps": []
 }

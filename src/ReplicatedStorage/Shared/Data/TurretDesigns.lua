@@ -76,5 +76,14 @@ return {
 		SingularityPrism = { Design = "Singularity", Variant = "Prism" },
 		OmegaParadoxEngine = { Design = "Singularity", Variant = "Paradox" },
 		TheLastShot = { Design = "Railgun", Variant = "LastShot" },
+		-- Expansion 4 (balance model, 2026-12-16): each needs its own variant built in Util.TurretDesigns and
+		-- reviewed (docs/design-review/balance/BRIEF.md); until then the builder draws the design's base look.
+		ThunderforgeRailgun = { Design = "Railgun", Variant = "Thunder" },
+		StarbinderArbalest = { Design = "ArcaneBallista", Variant = "Star" },
+		SeraphfallMortar = { Design = "BoilerMortar", Variant = "Seraph" },
+		CometTailPrism = { Design = "PrismEmitter", Variant = "Comet" },
+		AuroraHaloLance = { Design = "AngelLance", Variant = "Halo" },
+		SupernovaHowitzer = { Design = "ClockworkCannon", Variant = "Nova" },
+		StarstormCoil = { Design = "TeslaTower", Variant = "Starstorm" },
 	},
 }

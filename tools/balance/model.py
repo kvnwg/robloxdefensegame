@@ -83,6 +83,7 @@ class Item:
     health: float = 0.0
     kind: str = ""
     role: str = ""
+    name: str = ""
 
 
 class GameData:
@@ -98,6 +99,7 @@ class GameData:
             item = Item(
                 id=it["Id"], category=it["Category"], chance=float(it["Chance"]), rarity=it["Rarity"],
                 world=int(w) if isinstance(w, (int, float)) else None, kind=it.get("Kind", ""), role=it.get("Role", ""),
+                name=it.get("Name", it["Id"]),
             )
             if item.category == "Turret":
                 item.damage = float(st.get("Damage", 0))
@@ -361,8 +363,8 @@ class Threat:
         if e.get("IsBoss"):
             h *= self.scale.get("BossHealthMult", W["BossHealthMult"])
             if wave >= 100:
-                h *= self.scale.get("FinalBossMult", 1)
-        h *= self.health_mult * self.scale.get("HealthMult", 1)
+                h *= self.scale.get("FinalBossMult", W.get("FinalBossMult", 1))
+        h *= self.health_mult * self.scale.get("HealthMult", W.get("HealthMult", 1))
         if not e.get("IsBoss"):
             h *= self.H.get("HealthMult", 1)
         return max(1.0, h)

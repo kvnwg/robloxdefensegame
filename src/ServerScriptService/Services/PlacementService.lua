@@ -1628,7 +1628,8 @@ local provider = {
 	end,
 	Distance = distance,
 	ClosestPoint = closest,
-	Damage = function(obj, amount, s) PlacementService:Damage(obj, amount, s) end,
+	-- a monster hits placed things for its StructureDamage (WaveMath.StructureDamage), not its hit on players
+	Damage = function(obj, amount, s) PlacementService:Damage(obj, (s and s.StructureDamage) or amount, s) end,
 	Alive = function(obj) return not obj.Dead end,
 }
 

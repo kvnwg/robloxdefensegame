@@ -1,0 +1,130 @@
+"""Writes the tuned numbers into the game's data in src/ (the PC session copies them into Studio):
+  * Data/Dice.lua         Price and Rebirths (rebirths needed to buy it) of every die
+  * Data/Worlds.lua       each world's Waves.HealthMult, HealthGrowthPerWave, BossHealthMult, FinalBossMult, and the
+                          CoopPreset Luck
+  * Data/UpgradeTree.lua  the Roll Speed hex prices
+  * Data/GameConfig.lua   Combat.StructureDamageMult
+
+    python3 tools/balance/apply.py     # reads out/tuned.json and out/report_extra.json (run tune.py, report.py first)
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+
+from model import HERE
+
+ROOT = os.path.dirname(os.path.dirname(HERE))
+DATA = os.path.join(ROOT, "src", "ReplicatedStorage", "Shared", "Data")
+
+
+def num(x: float) -> str:
+    """A Lua number with 3 significant figures: 9000, 0.156, 1.72e+04 -> 17200, 3.38e+08."""
+    if x == 0:
+        return "0"
+    if abs(x) >= 1e6:
+        m, e = f"{x:.3g}".split("e")
+        return f"{m}e+{int(e):02d}"
+    if abs(x) >= 100:
+        return str(int(float(f"{x:.3g}")))
+    return f"{x:.3g}"
+
+
+def price(x: float) -> str:
+    """Dice prices are already rounded to 2 significant figures: whole numbers, 1e+NN from a quadrillion."""
+    if x < 1e15:
+        return str(int(round(x)))
+    m, e = f"{x:.3g}".split("e")
+    return f"{m}e+{int(e):02d}"
+
+
+def edit(path, fn):
+    with open(path, encoding="utf-8") as f:
+        s = f.read()
+    t = fn(s)
+    if t != s:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(t)
+    return t != s
+
+
+def dice(s, k):
+    for die, p in k["DicePrices"].items():
+        r = k["DiceRebirths"][die]
+        pat = re.compile(r'(\{ Id = "' + die + r'",[^\n]*?)Price = [0-9e+.]+,( Rebirths = \d+,)?')
+        s, n = pat.subn(lambda m: f"{m.group(1)}Price = {price(p)}, Rebirths = {r},", s)
+        assert n == 1, die
+    s = s.replace("-- Id, Name, Order, Luck (multiplier), Price (Coins), Rarity (Rarities tier Id, for color), Description.",
+                  "-- Id, Name, Order, Luck (multiplier), Price (Coins), Rebirths (rebirths needed before you can buy it: each\n"
+                  "-- rebirth unlocks the next group, the ceiling that makes a rebirth necessary), Rarity (Rarities tier Id, for\n"
+                  "-- color), Description. Prices and Rebirths come from the balance model (tools/balance/apply.py).")
+    return s
+
+
+def worlds(s, k, coop):
+    for wid, w in k["Worlds"].items():
+        start = s.index(f'Id = "{wid}", Name =')
+        a = s.index("Waves = {", start)
+        b = s.index("\n\t\t},", a)
+        block = s[a:b]
+        block, n = re.subn(r"HealthGrowthPerWave = [0-9.]+,[^\n]*",
+                           f"HealthGrowthPerWave = {w['HealthGrowth']:.4f},", block)
+        assert n == 1, wid
+        block = re.sub(r"\n\t\t\tHealthMult = [^\n]*", "", block)
+        block = block.replace(f"HealthGrowthPerWave = {w['HealthGrowth']:.4f},",
+                              f"HealthGrowthPerWave = {w['HealthGrowth']:.4f},\n\t\t\tHealthMult = {num(w['HealthMult'])}, "
+                              f"FinalBossMult = {num(w['FinalBossMult'])}, -- monster strength (balance model, tools/balance)", 1)
+        block, n = re.subn(r"BossHealthMult = [0-9.e+]+", f"BossHealthMult = {num(w['BossHealthMult'])}", block)
+        assert n == 1, wid
+        s = s[:a] + block + s[b:]
+        if coop and wid in coop:
+            c = s.index("CoopPreset = {", start)
+            e = s.index("\n", c)
+            line = re.sub(r"Luck = [0-9e+.]+", f"Luck = {num(coop[wid])}", s[c:e], count=1)
+            s = s[:c] + line + s[e:]
+    s = s.replace("--   Enemies.Health * HealthGrowthPerWave^(wave-1); bosses also x BossHealthMult.",
+                  "--   Enemies.Health * HealthMult * HealthGrowthPerWave^(wave-1); bosses also x BossHealthMult, the last boss\n"
+                  "--   (wave WavesToClear) x FinalBossMult too (WaveMath.Health; numbers from tools/balance/apply.py).")
+    return s
+
+
+def roll_speed(s, costs):
+    a = s.index('{ Id = "RollSpeed"')
+    b = s.index("} },", a)
+    block = s[a:b]
+    it = iter(costs)
+    block = re.sub(r"Cost = [0-9e+.]+", lambda m: f"Cost = {price(next(it))}", block)
+    return s[:a] + block + s[b:]
+
+
+def structure_mult(s, x):
+    s = re.sub(r"\n\t\tStructureDamageMult = [^\n]*", "", s)
+    anchor = "\t\tBossDamageTakenMult = 0.25, -- bosses deal this fraction of their Damage to players\n"
+    i = s.index("\t\tBossDamageTakenMult")
+    j = s.index("\n", i) + 1
+    line = (f"\t\tStructureDamageMult = {num(x)}, -- a monster's hit on placed things = its Damage x the world's monster "
+            "strength x this (WaveMath.StructureDamage; balance model)\n")
+    return s[:j] + line + s[j:]
+
+
+def main():
+    tuned = json.load(open(os.path.join(HERE, "out", "tuned.json"), encoding="utf-8"))
+    extra = json.load(open(os.path.join(HERE, "out", "report_extra.json"), encoding="utf-8"))
+    k = tuned["knobs"]
+    changed = []
+    if edit(os.path.join(DATA, "Dice.lua"), lambda s: dice(s, k)):
+        changed.append("Dice")
+    if edit(os.path.join(DATA, "Worlds.lua"), lambda s: worlds(s, k, extra.get("CoopPresetLuck"))):
+        changed.append("Worlds")
+    rs = k.get("RollSpeedCosts") or extra.get("RollSpeedCosts")
+    if rs and edit(os.path.join(DATA, "UpgradeTree.lua"), lambda s: roll_speed(s, rs)):
+        changed.append("UpgradeTree")
+    if extra.get("StructureDamageMult") and edit(os.path.join(DATA, "GameConfig.lua"),
+                                                 lambda s: structure_mult(s, extra["StructureDamageMult"])):
+        changed.append("GameConfig")
+    print("updated:", ", ".join(changed) or "nothing")
+
+
+if __name__ == "__main__":
+    main()

@@ -10,10 +10,61 @@ import copy
 import json
 import math
 import os
+import re
 
 from model import HERE, Defence, GameData, Loadout, load_calibration, load_json
 from sim import Policy, Profile, Sim, hours
 from svgchart import BLUES, INK2, SERIES, Chart
+import tune_lib
+
+class CoopSim(Sim):
+    """A co-op party with the world's preset: preset Luck (no personal boosts), 3 turrets each, the preset's Roll
+    Speed hexes, monster health x (1 + 0.75 x (players - 1)). One player's view: the party's turrets and rolls
+    are pooled (best 3 x players turrets out of everyone's rolls)."""
+
+    def __init__(self, *a, players=2, rs_hexes=0, **kw):
+        super().__init__(*a, **kw)
+        self.players = players
+        self.preset_luck = 1.0
+        self.rs_total = sum(h["Value"] for h in self.gd.tree["RollSpeed"]["Hexes"][:rs_hexes])
+
+    def luck(self, p, run_luck_lvl=0):
+        return self.preset_luck * (1 + 0.10 * run_luck_lvl)
+
+    def coin_mult(self, p):
+        return 1.0
+
+    def wave_bonus(self, p):
+        return 1.0
+
+    def dmg_mult(self, p, shop):
+        return 1 + 0.10 * shop.get("TurretDamage", 0)
+
+    def mutation_mult(self, p):
+        return 1.0
+
+    def turret_cap(self, p, shop):
+        L = self.gc["Placement"]["Limits"]
+        return L["BaseTurrets"] + shop.get("TurretSlot", 0)
+
+    def roll_seconds(self, p):
+        lo = self.gd.tree["RollSpeed"].get("MinMultiplier", 0.3)
+        return self.gc["Reveal"]["BaseSeconds"] * max(lo, 1 - self.rs_total) + self.gc["AutoRoll"]["GapSeconds"]
+
+    def wave_check(self, p, world, wave, item_rolls, shop, bosses=True):
+        th = self.threat[world].wave(wave, self.players)
+        luck = self.luck(p, shop.get("RunLuck", 0))
+        lo = Loadout(luck=luck, rolls=item_rolls * self.players, turrets=self.turret_cap(p, shop) * self.players,
+                     dmg_mult=self.dmg_mult(p, shop), rate_mult=1 + 0.06 * shop.get("TurretFireRate", 0),
+                     mutation_mult=1.0)
+        horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None)
+        cut = self.cal["MechanicCut"].get(str(world), 1.0)
+        horde, boss = horde * cut, boss * cut
+        need_horde = th["hp_total"] / (th["seconds"] + self.cal["Slack"])
+        need_boss = th["boss_hp"] / self.cal["BossSeconds"] if th["boss_hp"] and bosses else 0.0
+        load = need_horde / max(horde, 1e-9) + (need_boss / max(boss, 1e-9) if need_boss else 0.0)
+        return load <= 1.0, load, th, horde, boss, luck
+
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT_DIR = os.path.join(ROOT, "docs", "design-review", "balance")
@@ -33,8 +84,21 @@ def num(x, digits=3):
     return s + SUFFIX[e]
 
 
+nice, nice_up = tune_lib.nice, tune_lib.nice_up
+
+# Items added with the balance model (Expansion 4, 2026-12-16) for the gaps of the item ladder (section 6)
+NEW_ITEMS = ["ThunderforgeRailgun", "StarbinderArbalest", "SeraphfallMortar", "CometTailPrism", "AuroraHaloLance",
+             "SupernovaHowitzer", "StarstormCoil", "StormglassKeep", "DawnwardRampart", "CelestineBarricade",
+             "BlackstarBarricade", "StarwheelHall"]
+
+
 def mult(x):
     return f"x{x:.3g}" if x < 1000 else "x" + num(x)
+
+
+def reb(n):
+    """'1 rebirth', '2 rebirths'."""
+    return f"{n} rebirth" + ("" if n == 1 else "s")
 
 
 def where(P):
@@ -58,17 +122,21 @@ class Report:
         self.tuned_meta = tuned
         self.defence = {k: Defence(self.gd, k, self.cal) for k in range(1, 9)}
         self.md = []
+        self.rs_fair, self.rs_new = self.rs_proposal()
 
     # --- sims -----------------------------------------------------------------------------------------------------
     def scales(self):
         return {k: self.knobs["Worlds"][self.gd.world(k)["Id"]] for k in range(1, 9)}
 
-    def sim_knobs(self):
-        return {"DicePrices": [self.knobs["DicePrices"][d["Id"]] for d in self.gd.dice],
-                "DiceRebirths": [self.knobs["DiceRebirths"][d["Id"]] for d in self.gd.dice]}
+    def sim_knobs(self, roll_speed=True):
+        k = {"DicePrices": [self.knobs["DicePrices"][d["Id"]] for d in self.gd.dice],
+             "DiceRebirths": [self.knobs["DiceRebirths"][d["Id"]] for d in self.gd.dice]}
+        if roll_speed:
+            k["RollSpeedCosts"] = self.rs_new
+        return k
 
-    def tuned(self, policy):
-        return Sim(self.gd, self.cal, policy, scales=self.scales(), knobs=self.sim_knobs(), defence=self.defence)
+    def tuned(self, policy, roll_speed=True):
+        return Sim(self.gd, self.cal, policy, scales=self.scales(), knobs=self.sim_knobs(roll_speed), defence=self.defence)
 
     def current(self, policy):
         return Sim(self.gd, self.cal, policy, defence=self.defence)
@@ -125,19 +193,46 @@ class Report:
                      f"{ev_new['clear W8']:.1f} h" if "clear W8" in ev_new else "never"])
         self.table(["", "Needs", "Now", "Target", "Tuned"], rows, ["---", "---", "--:", "--:", "--:"])
 
-        self.p("**Walls.** From each rebirth point, the same player keeps playing without rebirthing for twice as "
-               "long as the next rebirth takes. Where they end up stuck:")
+        self.p("**Walls.** From each rebirth point, the same player keeps playing without rebirthing, for up to "
+               "twice as long as the next rebirth takes, or until 60 runs in a row bring nothing new. Where they end "
+               "up stuck:")
         rows = []
         for b in self.br_new:
             r = b["cycle"]
             target = T["Walls"][r] if r < len(T["Walls"]) else None
-            rows.append([f"{r} rebirths", f"{b['pts'][-1][0] - b['pts'][0][0]:.1f} h", where(target) if target else "",
+            rows.append([reb(r), f"{b['pts'][-1][0] - b['pts'][0][0]:.1f} h", where(target) if target else "",
                          where(b["P"]), b["die"], num(b["luck"])])
         self.table(["Player", "Played on for", "Target wall", "Stuck at", "Best die by then", "Luck"], rows,
                    ["---", "--:", "---", "---", "---", "--:"])
         self.chart_journey()
         self.p("![Progress over time](progress.svg)")
         self.p()
+        self.free_rebirths()
+
+    def free_rebirths(self):
+        """The daily streak's Day-7 free rebirth (+1 rebirth, nothing reset: ProgressionService:FreeRebirth): how much
+        sooner the reference player clears Sky Realm when they get one every 7 days of play."""
+        rows = []
+        for per_day in (1, 2, 4):
+            s = self.tuned(Policy(max_hours=60, max_rebirths=99))
+            p, frees, end, step = None, 0, None, 7.0 * per_day
+            while end is None and (p is None or hours(s.t) < 59):
+                s.run(p=p, t0=s.t if p else 0.0, until_hours=min(60.0, (frees + 1) * step))
+                p = s.p
+                end = next((hours(e["t"]) for e in s.events if e["event"] == "clear W8"), None)
+                if end is None and hours(s.t) >= (frees + 1) * step - 1e-9:
+                    p.rebirths += 1
+                    frees += 1
+                elif end is None:
+                    break
+            rows.append([f"{per_day} h a day", frees, f"{end:.1f} h" if end else "later"])
+        base = next((hours(e["t"]) for e in self.s_new.events if e["event"] == "clear W8"), None)
+        self.p("**The Day-7 free rebirth** of the daily streak counts as a full rebirth with nothing reset (it opens "
+               "the next dice group and the next rebirth needs the next step). A player who plays a little every day "
+               "gets more of them before the end, so it works as a catch-up for light players"
+               + (f" (playing without it: Sky Realm at {base:.1f} h)" if base else "") + ":")
+        self.table(["Plays", "Free rebirths on the way", "Sky Realm cleared after (hours played)"], rows,
+                   ["---", "--:", "--:"])
 
     def chart_journey(self):
         c = Chart(height=500)
@@ -145,8 +240,9 @@ class Report:
         xmax = max(T["RebirthHours"]) * 1.25
         c.domain(0, xmax, 0, 800)
         c.title("Progress over time: with rebirths, and when you skip one",
-                "Reference player, solo, no purchases. Each band is a world; a line going flat is a wall.")
-        c.legend([("Tuned, rebirthing", SERIES[0], "line"), ("Tuned, skipping the next rebirth", SERIES[1], "line"),
+                "Reference player, solo, no Robux. Each band is a world. A flat line is a wall, or the climb "
+                "back after a rebirth.")
+        c.legend([("Proposed, rebirthing", SERIES[0], "line"), ("Proposed, skipping the next rebirth", SERIES[1], "line"),
                   ("The game now", SERIES[2], "line")])
         names = ["Grasslands", "Desert", "Snow", "Swamp", "Volcano", "Ocean Islands", "Haunted Forest", "Sky Realm"]
         for k in range(9):
@@ -161,26 +257,31 @@ class Report:
         for i, (t, (_, prof)) in enumerate(zip(self.t_new, self.s_new.snapshots)):
             if t <= xmax:
                 c.dot(t, prof.frontier, SERIES[0])
-                c.text(c.px(t) - 8, c.py(prof.frontier) - 10, f"Rebirth {i + 1}", size=11.5, anchor="end", avoid=True)
+                c.text(c.px(t), c.py(prof.frontier) - 12, f"Rebirth {i + 1}", size=11.5, anchor="middle", avoid=True, bg=True)
         for b in self.br_new:
             x, y = b["pts"][-1]
             if x <= xmax:
-                c.text(c.px(x) + 6, c.py(y) + 4, f"stuck: {where(b['P'])}", size=11, avoid=True)
+                c.text(c.px(x) + 6, c.py(y) + 4, f"stuck: {where(b['P'])}", size=11, avoid=True, bg=True)
         clear = next((hours(e["t"]) for e in self.s_old.events if e["event"] == "clear W8"), None)
         if clear and clear <= xmax:
-            c.text(c.px(clear) + 6, c.py(800) + 14, f"the game now: all 8 worlds in {clear:.1f} h", size=11, avoid=True)
+            c.text(c.px(clear) + 6, c.py(800) + 14, f"the game now: all 8 worlds in {clear:.1f} h", size=11, avoid=True, bg=True)
         c.save(os.path.join(OUT_DIR, "progress.svg"))
 
     # --- 2. monsters ------------------------------------------------------------------------------------------------
     def section_monsters(self):
         self.h(2, "2. Monster strength per world")
-        self.p("Monster health = the data's health x the world's **HealthMult** x **growth**^(wave - 1) (all the "
-               "existing multipliers stay). Every world now climbs about 5% a wave, so each run starts easy and your "
-               "Luck decides how far you get. A new world starts like the last world's wave *step back* (it is "
-               "easier than the last world's end, so a world you just unlocked is playable). Bosses: every 10 waves "
-               "a boss needs about BossSpike x the Luck of the wave before; the last boss of a world FinalBossSpike x.")
-        S_old = {k: {} for k in range(1, 9)}
         S_new = self.scales()
+        g1 = (S_new[1]["HealthGrowth"] - 1) * 100
+        gs = sorted((S_new[k]["HealthGrowth"] - 1) * 100 for k in range(2, 9))
+        rest = f"about {gs[0]:.0f}%" if gs[-1] - gs[0] < 0.5 else f"{gs[0]:.0f}% to {gs[-1]:.0f}%"
+        self.p("Monster health = the data's health x the world's **HealthMult** x **growth**^(wave - 1) (all the "
+               f"existing multipliers stay). Grasslands climbs {g1:.0f}% a wave: it is the first world, so its 100 "
+               "waves cover the whole way from a new player's first run to a player with one rebirth. The other "
+               f"worlds climb {rest} a wave, so each run starts easy and your Luck decides how far you get. A new "
+               "world starts like the last world's wave *step back* (it is easier than the last world's end, so a "
+               "world you just unlocked is playable). Every 10 waves a boss; the last boss of a world is the "
+               "toughest. Boss health is set so a boss takes about as much Luck as the waves around it.")
+        S_old = {k: {} for k in range(1, 9)}
         rows = []
         for k in range(1, 9):
             w = self.gd.world(k)
@@ -219,24 +320,40 @@ class Report:
             rows.append([d["Name"] if "Name" in d else d["Id"], num(d["Luck"]), self.knobs["DiceRebirths"][d["Id"]],
                          num(d["Price"]), num(self.knobs["DicePrices"][d["Id"]])])
         self.table(["Die", "Luck", "Rebirths needed", "Price now", "Price tuned"], rows)
+        self.post_game()
+
+    def post_game(self):
+        """The dice no rebirth target covers (bought after the last rebirth): when the reference player buys them."""
+        n = len(self.targets["RebirthHours"])
+        post = [d["Id"] for d in self.gd.dice if self.knobs["DiceRebirths"][d["Id"]] >= n]
+        if not post:
+            return
+        s = self.tuned(Policy(max_hours=max(self.targets["RebirthHours"]) * 2, max_rebirths=n))
+        s.run()
+        if s.p.rebirths < n:
+            return
+        t0 = s.t
+        more = self.tuned(Policy(rebirth=False, max_hours=hours(t0) + 24))
+        more.run(p=s.p, t0=t0)
+        when = {what: hours(t - t0) for t, kind, what, *_ in more.purchases if kind == "die" and what in post}
+        clear = next((hours(e["t"] - t0) for e in more.events if e["event"] == "clear W8"), None)
+        names = {d["Id"]: d.get("Name", d["Id"]) for d in self.gd.dice}
+        parts = []
+        for j, i in enumerate(post):
+            if i in when:
+                parts.append(f"buys {names[i]} {when[i]:.1f} h after it")
+            elif any(x in when for x in post[j + 1:]):
+                parts.append(f"skips {names[i]} (it can afford the next die by then)")
+            else:
+                parts.append(f"doesn't reach {names[i]} within 24 h")
+        self.p(f"**After the {n}th rebirth** (the post-game) the dice of the last group are priced by carrying on the "
+               "price growth of the groups before. The reference player climbs back to a Sky Realm clear "
+               + (f"{clear:.1f} h after that rebirth" if clear else "(not within 24 h)") + ", "
+               + ", ".join(parts) + ".")
 
     # --- 4. upgrades ------------------------------------------------------------------------------------------------
     def defence_factor(self, branch, n):
-        """Defence gain of upgrade hex n (1-based) of a branch, as the DPS factor of your best turrets."""
-        b = self.gd.tree[branch]
-        before = sum(h["Value"] for h in b["Hexes"][: n - 1])
-        v = b["Hexes"][n - 1]["Value"]
-        if branch == "Luck":
-            return ((1 + before + v) / (1 + before)) ** 0.497
-        if branch == "RollSpeed":
-            base, gap = self.gd.gc["Reveal"]["BaseSeconds"], self.gd.gc["AutoRoll"]["GapSeconds"]
-            lo = b.get("MinMultiplier", 0.3)
-            t0 = base * max(lo, 1 - before) + gap
-            t1 = base * max(lo, 1 - before - v) + gap
-            return (t0 / t1) ** 0.497
-        if branch == "TurretDamage":
-            return (1 + before + v) / (1 + before)
-        return None
+        return tune_lib.defence_factor(self.gd, branch, n)
 
     def section_upgrades(self):
         self.h(2, "4. Upgrades: what a Coin buys")
@@ -255,32 +372,36 @@ class Report:
                    ["---", "--:", "--:", "--:", "--:", "--:"])
         self.upgrade_proposal()
 
+    def rs_proposal(self):
+        return tune_lib.roll_speed_proposal(self.gd)
+
     def upgrade_proposal(self):
-        """Roll Speed hexes priced like the Luck hexes of the same defence value."""
-        luck = self.gd.tree["Luck"]["Hexes"]
         rs = self.gd.tree["RollSpeed"]["Hexes"]
-        # Coins per +10% defence along the Luck branch, by cost: interpolate in log space
-        pts = []
-        for n, hx in enumerate(luck, start=1):
-            f = self.defence_factor("Luck", n)
-            pts.append((math.log10(hx["Cost"]), hx["Cost"] * math.log(1.1) / math.log(f)))
-        self.rs_new = []
+        # when the reference player buys each Roll Speed hex, in minutes after the start of the cycle (median of cycles)
+        old = self.tuned(Policy(max_hours=max(self.targets["RebirthHours"]) * 1.1, max_rebirths=5), roll_speed=False)
+        old.run()
+
+        def delays(sim):
+            starts = [0.0] + [hours(e["t"]) for e in sim.events if e["event"].startswith("rebirth")]
+            out = {}
+            for t, kind, what, cost, r, lvl in sim.purchases:
+                if kind == "tree" and what == "RollSpeed" and r < len(starts):
+                    out.setdefault(lvl, []).append((hours(t) - starts[r]) * 60)
+            return {n: sorted(v)[len(v) // 2] for n, v in out.items()}
+        d_old, d_new = delays(old), delays(self.s_new)
         rows = []
         for n, hx in enumerate(rs, start=1):
-            f = self.defence_factor("RollSpeed", n)
-            # the Luck hex of the same position in the climb is the yardstick: same Coins per +10% defence
-            yard = pts[min(n - 1, len(pts) - 1)][1]
-            fair = yard * math.log(f) / math.log(1.1)
-            fair = float(f"{fair:.2g}")
-            self.rs_new.append(fair)
-            rows.append([n, f"+{hx['Value'] * 100:.0f}%", num(hx["Cost"]), num(fair), f"{hx['Cost'] / fair:.1f}x"])
-        self.p("**Roll Speed is the worst buy in the tree.** Each hex gives less defence than a Luck hex and costs "
-               "more, so the reference player buys it last. Priced at the same Coins per +10% defence as the Luck hex "
-               "in the same place, it would cost:")
-        self.table(["Roll Speed hex", "Gives", "Cost now", "Fair cost", "Now too dear by"], rows,
-                   ["--:", "--:", "--:", "--:", "--:"])
-        self.p("Roll Speed also makes the game feel faster (more reveals a minute), so a fair price is the floor, "
-               "not too generous. The proposal uses the fair costs.")
+            rows.append([n, f"+{hx['Value'] * 100:.0f}%", num(hx["Cost"]), num(self.rs_fair[n - 1]), num(self.rs_new[n - 1]),
+                         f"{d_old[n]:.0f} min" if n in d_old else "never", f"{d_new[n]:.0f} min" if n in d_new else "never"])
+        self.p("**Roll Speed is the worst buy in the tree.** A hex gives less defence than the Luck hex in the same place "
+               "and costs more. *Fair* is the price at which it buys as much defence per Coin as that Luck hex; the "
+               "proposal is 1.5x fair (faster rolls also feel better), rounded. The last two columns are when the "
+               "reference player buys the hex, in minutes after a rebirth (the median over their cycles).")
+        self.table(["Roll Speed hex", "Gives", "Cost now", "Fair", "Proposed", "Bought after (now)", "Bought after (proposed)"],
+                   rows, ["--:", "--:", "--:", "--:", "--:", "--:", "--:"])
+        self.p("Every upgrade hex is cheap next to the dice, so the whole tree is bought again within a few hours of "
+               "each rebirth either way. The new prices move Roll Speed up in that climb, next to the Luck hexes, "
+               "instead of last.")
 
     # --- 5. damage ----------------------------------------------------------------------------------------------------
     def section_damage(self):
@@ -306,13 +427,20 @@ class Report:
                 rate = H["MaxAttackersPerPlayer"] / H["AttackerWindow"]
                 cells.append(f"{hp / (hit * rate):.0f} s")
             b = th.boss(100)
-            bh = b["Damage"] * W["DamageGrowthPerWave"] ** 99 * gc["EnemyDamageMult"] * C["BossDamageTakenMult"] * b.get("AttackRate", 1)
+            hit = b["Damage"] * W["DamageGrowthPerWave"] ** 99 * gc["EnemyDamageMult"] * C["BossDamageTakenMult"]
             hp = C["PlayerMaxHealth"] * C["PlayerHealthGrowthPerWave"] ** 99 * w.get("PlayerHealthMult", 1)
-            cells.append(f"{hp / bh:.0f} s")
+            hits = math.ceil(hp / hit)
+            cells.append(f"{hits} ({hit / hp * 100:.0f}% a hit)")
             rows.append(cells)
-        self.table(["World", "Wave 1", "Wave 50", "Wave 99", "Last boss alone"], rows)
+            self.boss_one_hit = getattr(self, "boss_one_hit", 0) + (hits == 1)
+        self.table(["World", "Wave 1", "Wave 50", "Wave 99", "Last boss: hits to kill you"], rows)
         self.p("That already scales with the waves and stays about the same through the game, so it isn't changed: "
                "the turrets decide how many monsters reach you, the walls and rooms how long you can hide.")
+        if getattr(self, "boss_one_hit", 0):
+            self.p(f"**The last boss kills you in one hit** in {self.boss_one_hit} of 8 worlds (its hit is more than your "
+                   "health). That can be on purpose (keep away from it, let the turrets work). If not: "
+                   f"`Combat.BossDamageTakenMult` {C['BossDamageTakenMult']} -> {C['BossDamageTakenMult'] / 3:.2g} lets "
+                   "you take about 2 hits.")
         self.section_structures()
 
     def best_structure(self, k, luck, rolls):
@@ -335,8 +463,9 @@ class Report:
         self.p("**To your walls and rooms.** Today a monster hits a structure for its raw damage (no growth with "
                "your progress), while structures grow with their rarity. A frontier structure is soon out of reach: "
                "nothing can break an Epic room after the first worlds. The proposal: a monster hits structures for "
-               "its damage x the same HealthMult x growth^(wave - 1) its health gets, x `Combat.StructureDamageMult`. "
-               "Then a structure at your frontier lasts about the same time all game:")
+               "its damage x the same HealthMult x growth^(wave - 1) its health gets, x `Combat.StructureDamageMult`, "
+               "and never less than today's hit (so the first waves of Grasslands stay as they are). Then a structure "
+               "at your frontier lasts about the same time all game:")
         rows = []
         from model import Threat
         S = self.scales()
@@ -355,14 +484,14 @@ class Report:
             raw = sum(e["Damage"] * f for e, f in ros) * W["DamageGrowthPerWave"] ** (wave - 1) * gc["EnemyDamageMult"] * H["DamageMult"]
             scale = S[k]["HealthMult"] * S[k]["HealthGrowth"] ** (wave - 1)
             base = sum(e["Damage"] * f for e, f in ros) * gc["EnemyDamageMult"] * H["DamageMult"]
-            lifetimes.append((hp, base * scale))
-            rows.append([f"{r} rebirths", where(P), num(hp), num(raw), f"{hp / (raw * 10):,.0f} s"])
+            lifetimes.append((hp, base * scale, raw))
+            rows.append([reb(r), where(P), num(hp), num(raw), f"{hp / (raw * 10):,.0f} s"])
         # StructureDamageMult so the median lifetime against 10 attackers is about 25 s
         target = 25.0
-        mults = sorted(hp / (10 * dmg * target) for hp, dmg in lifetimes)
+        mults = sorted(hp / (10 * dmg * target) for hp, dmg, _ in lifetimes)
         self.struct_mult = float(f"{mults[len(mults) // 2]:.2g}") if mults else 1.0
-        for row, (hp, dmg) in zip(rows, lifetimes):
-            hit = dmg * self.struct_mult
+        for row, (hp, dmg, raw) in zip(rows, lifetimes):
+            hit = max(dmg * self.struct_mult, raw)  # WaveMath.StructureDamage: never less than today's hit
             row += [num(hit), f"{hp / (hit * 10):,.0f} s"]
         self.table(["Player at their wall", "Where", "Best structure (health)", "Hit now", "10 attackers break it in",
                     "Hit proposed", "10 attackers, proposed"], rows,
@@ -375,8 +504,8 @@ class Report:
         self.p("Your best turret is about the rarest one you roll in a run: rarity N about Luck x rolls. As your Luck "
                "grows, a new turret should come into reach every few times your Luck multiplies. Where the next "
                "turret is 15x or more rarer than the last, more Luck gives you nothing until you reach it: a flat "
-               "stretch. The rows below are the stretches the reference player crosses (from their first run in a "
-               "world to their last).")
+               "stretch. The model looks for them along the reference player's way (from their first run in a world "
+               "to their last).")
         rows = []
         gaps_out = []
         for k in range(1, 9):
@@ -388,11 +517,35 @@ class Report:
                 ratio = b.chance / a.chance
                 if ratio >= 15 and b.chance > lo and a.chance < hi:
                     gaps_out.append((k, a, b, ratio))
-                    rows.append([self.gd.world(k)["Name"], f"{a.id} (1 in {num(a.chance)})", f"{b.id} (1 in {num(b.chance)})",
+                    rows.append([self.gd.world(k)["Name"], f"{a.name} (1 in {num(a.chance)})", f"{b.name} (1 in {num(b.chance)})",
                                  f"x{ratio:.0f}", f"{num(lo)} to {num(hi)}"])
-        self.table(["World", "Last turret before the gap", "Next turret", "Gap", "Rarity you reach there"], rows,
-                   ["---", "---", "---", "--:", "---"])
+        if rows:
+            self.table(["World", "Last turret before the gap", "Next turret", "Gap", "Rarity you reach there"], rows,
+                       ["---", "---", "---", "--:", "---"])
+        else:
+            self.p("**No flat stretch is left:** in every world the next turret is less than 15x rarer than the last.")
         self.gaps = gaps_out
+        self.new_items_table()
+
+    def new_items_table(self):
+        """The items added for the gaps, and when the reference player first has the Luck to roll them in a run."""
+        by_id = {i.id: i for i in self.gd.items}
+        new = [by_id[i] for i in NEW_ITEMS if i in by_id]
+        if not new:
+            return
+        self.p(f"**{len(new)} new items fill the stretches that were flat before** (they are in the data, so every "
+               "number in this report already counts them). Each is a role that hits crowds, so it raises your "
+               "damage against the horde too, not only against bosses. *In reach* is when the reference player can "
+               "first expect one in a run (Luck x 3,000 rolls reaches its rarity).")
+        rows = []
+        for it in sorted(new, key=lambda i: i.chance):
+            first = next((x for x in self.s_new.samples if x["luck"] * 3000.0 >= it.chance), None)
+            reach = (f"{hours(first['t']):.1f} h, {self.gd.world(first['world'])['Name']}, {reb(first['rebirths'])}"
+                     if first else "after rebirth 5")
+            what = it.role if it.category == "Turret" else it.kind
+            rows.append([it.name or it.id, it.category, what, it.rarity, f"1 in {num(it.chance)}", reach])
+        self.table(["Item", "Category", "Role / kind", "Tier", "Odds", "In reach"], rows,
+                   ["---", "---", "---", "---", "--:", "---"])
 
     def reach(self, k):
         """Rarity range (Luck x rolls of a run) the reference player covers in world k."""
@@ -415,25 +568,54 @@ class Report:
                  ("2x Roll Speed (R$ 249)", {"RevealMult": 0.5}),
                  ("Double Roll + VIP (R$ 799)", {"Rolls": 2, "LuckMult": 1.5, "CoinMult": 1.5}),
                  ("All of them", {"Rolls": 2, "LuckMult": 1.5 * 1.5 * 3, "CoinMult": 2 * 1.5, "RevealMult": 0.5})]
-        rows = []
+        rows, fives = [], {}
         for name, passes in cases:
             s, _, t, _ = self.journey(self.tuned, max(self.targets["RebirthHours"]) * 1.5, branch_factor=0, passes=passes)
             rows.append([name] + [f"{x:.1f} h" for x in t[:5]] + ["never"] * (5 - len(t[:5])))
+            if len(t) >= 5:
+                fives[name] = t[4]
         self.table(["Passes", "Rebirth 1", "Rebirth 2", "Rebirth 3", "Rebirth 4", "Rebirth 5"], rows)
+        base = fives.get("No passes")
+        per = []
+        for name, t5 in fives.items():
+            price = re.search(r"R\$ ([\d,]+)", name)
+            if base and price:
+                per.append(((base - t5) / int(price.group(1).replace(",", "")) * 100, name, base - t5))
+        if per:
+            per.sort(reverse=True)
+            best = per[0]
+            self.p(f"**Most time saved per Robux: {best[1].split(' (')[0]}** ({best[2]:.1f} h less to rebirth 5, "
+                   f"{best[0]:.1f} h per 100 Robux; the others, per 100 Robux: " + ", ".join(f"{n.split(' (')[0]} {v:.1f} h" for v, n, _ in per[1:])
+                   + "). Coins are what the climb waits on (dice and upgrades), so more Coins beats more Luck.")
         self.p("A pass makes every cycle shorter, but it can't skip a rebirth: the dice of the next group stay locked, "
                "so a paying player meets the same walls, sooner.")
-        self.p("**Jackpot rolls.** One Jackpot (x1,000) or Mega Jackpot (x10,000) roll is one item at that much Luck. "
-               "Its DPS against what you'd normally have at your best:")
-        rows = []
+        self.p("**Jackpot rolls.** A Jackpot (x1,000) or Mega Jackpot (x10,000) roll is one item at that much Luck: "
+               "about as good as the best of 1,000 or 10,000 normal rolls. Used at the start of a run, it gives you "
+               "the turret you'd otherwise roll far into it. The table compares it with the best turret of your first "
+               "5 minutes, for the reference player at each wall:")
+        rows, r1, r2 = [], [], []
         for b in self.br_new:
             sim = b["sim"]
             luck = sim.luck(sim.p)
             k = (b["P"] - 1) // 100 + 1
-            best = self.best_turret_dps(k, luck, 3000.0)
+            per_roll = sim.roll_seconds(sim.p) * self.defence[k].rm.rolls_per_item  # seconds per item roll
+            five = 300.0 / per_roll
+            early = self.best_turret_dps(k, luck, five)
             j1 = self.best_turret_dps(k, luck * 1000, 1.0)
             j2 = self.best_turret_dps(k, luck * 10000, 1.0)
-            rows.append([f"{b['cycle']} rebirths at {where(b['P'])}", num(best), num(j1) + f" ({j1 / best:.1f}x)", num(j2) + f" ({j2 / best:.1f}x)"])
-        self.table(["Player", "Best turret of a run (DPS)", "One Jackpot roll", "One Mega Jackpot roll"], rows)
+            r1.append(j1 / early)
+            r2.append(j2 / early)
+            rows.append([f"{reb(b['cycle'])} at {where(b['P'])}", f"{five:,.0f}", num(early),
+                         num(j1) + f" ({j1 / early:.1f}x)", num(j2) + f" ({j2 / early:.1f}x)",
+                         f"{1000 * per_roll / 60:,.0f} min / {10000 * per_roll / 3600:,.1f} h"])
+        self.table(["Player", "Rolls in 5 min", "Best turret after 5 min (DPS)", "One Jackpot roll",
+                    "One Mega Jackpot roll", "Auto Roll to match it (Jackpot / Mega)"], rows,
+                   ["---", "--:", "--:", "--:", "--:", "--:"])
+        if r1:
+            self.p(f"So one Jackpot is about the turret you'd have 5 minutes into a run ({min(r1):.1f}x to "
+                   f"{max(r1):.1f}x), a Mega Jackpot {min(r2):.1f}x to {max(r2):.1f}x that: a head start, not a skip, "
+                   "and neither moves a wall. These are averages: a single roll can miss (when no rare item hits, the "
+                   "roll gives a random one of the easy items).")
 
     def best_turret_dps(self, k, luck, rolls):
         lo = Loadout(luck=luck, rolls=rolls, turrets=1)
@@ -441,26 +623,95 @@ class Report:
         return boss
 
     # --- 8. co-op -------------------------------------------------------------------------------------------------------
+    def coop_needed(self, k, players):
+        """Smallest preset Luck at which a party of `players` clears world k in one run (no checkpoints in co-op)."""
+        w = self.gd.world(k)
+        legacy = (w.get("CoopPreset") or {}).get("UpgradeLevels", {}).get("RollSpeed", 0)
+        node = self.gd.tree["RollSpeed"]
+        value = min(node["Legacy"]["PerLevel"] * legacy, node["Legacy"].get("Cap", 9))
+        hexes = sum(1 for i in range(len(node["Hexes"])) if sum(h["Value"] for h in node["Hexes"][:i + 1]) <= value + 1e-9)
+        s = CoopSim(self.gd, self.cal, Policy(), scales=self.scales(), knobs=self.sim_knobs(), defence=self.defence,
+                    players=players, rs_hexes=hexes)
+
+        def clears(logL):
+            s.preset_luck = 10 ** logL
+            last, _ = s.play_run(Profile(coins=0.0), k, 1, 0.0, {})
+            return last >= 100
+        lo, hi = 0.0, 30.0
+        if not clears(hi):
+            return math.inf
+        if clears(lo):
+            return 1.0
+        for _ in range(30):
+            mid = (lo + hi) / 2
+            if clears(mid):
+                hi = mid
+            else:
+                lo = mid
+        return 10 ** hi
+
     def section_coop(self):
         self.h(2, "8. Co-op presets")
-        self.p("In co-op your own dice and upgrades don't count; everyone plays with the world's preset Luck. Next to "
-               "it, the Luck the reference player has when they first play that world solo, and when they clear it.")
+        self.p("In co-op your own dice, upgrades, rebirths and passes don't count: everyone plays with the world's "
+               "preset Luck, 3 turrets each and the preset's Roll Speed. A co-op run has no checkpoints, so the party "
+               "must play all 100 waves in one go. *Needed* is the smallest preset Luck at which the reference player's "
+               "party clears the world (each extra player adds 75% monster health and 3 turrets). The proposal is "
+               "the 2-player number, rounded up: a pair has to play well, a full party has room to spare.")
         rows = []
+        self.coop_new = {}
         for k in range(1, 9):
             w = self.gd.world(k)
-            pre = w.get("CoopPreset", {}).get("Luck")
+            pre = (w.get("CoopPreset") or {}).get("Luck")
+            n2, n4 = self.coop_needed(k, 2), self.coop_needed(k, 4)
+            prop = nice_up(n2)
+            self.coop_new[w["Id"]] = prop
             xs = [x for x in self.s_new.samples if x["world"] == k]
             first = xs[0]["luck"] if xs else None
             clear = next((e["luck"] for e in self.s_new.events if e["event"] == f"clear W{k}"), None)
-            rows.append([w["Name"], num(pre) if pre else "", num(first) if first else "", num(clear) if clear else ""])
-        self.table(["World", "Co-op preset Luck", "Solo, first run", "Solo, at the clear"], rows)
+            rows.append([w["Name"], num(pre) if pre else "", num(n2), num(n4), num(prop),
+                         num(first) if first else "", num(clear) if clear else ""])
+        self.table(["World", "Preset now", "Needed, 2 players", "Needed, 4 players", "Proposed preset",
+                    "Solo, first run", "Solo, at the clear"], rows)
+        self.p("**A shortcut to check with you:** a co-op clear counts for every player in the party, and the rebirth "
+               "steps (wave 50, clear Grasslands, Desert, Swamp, Sky Realm) read those records. With presets strong "
+               "enough to clear a world, a new player could be carried through all 8 worlds in co-op and then rebirth "
+               "5 times in a row, skipping every wall. The suggestion: co-op clears still unlock worlds, but the "
+               "rebirth steps count your solo records only.")
+
+    # --- summary ------------------------------------------------------------------------------------------------------
+    def summary(self):
+        ev_old = {e["event"]: hours(e["t"]) for e in self.s_old.events}
+        ev_new = {e["event"]: hours(e["t"]) for e in self.s_new.events}
+        clear_old, clear_new = ev_old.get("clear W8"), ev_new.get("clear W8")
+        walls = ", ".join(f"{reb(b['cycle'])}: {where(b['P'])}" for b in self.br_new)
+        out = ["## In short\n"]
+        out.append("- **The game now:** the reference player clears all 8 worlds in "
+                   + (f"{clear_old:.1f} h" if clear_old else "(never)") + " and nothing ever stops them. Monster "
+                   "health climbs a fixed few % a wave, but turret DPS climbs with Luck, which multiplies with every "
+                   "die, so the player outgrows every world.\n")
+        out.append("- **Tuned:** rebirths at " + ", ".join(f"{t:.1f}" for t in self.t_new[:5]) + " h (targets "
+                   + ", ".join(f"{t:g}" for t in self.targets["RebirthHours"]) + "), all 8 worlds in "
+                   + (f"{clear_new:.0f} h" if clear_new else "more than the run") + ". Skip a rebirth and you hit "
+                   f"a wall ({walls}).\n")
+        out.append("- **What changes:** dice need rebirths (each rebirth unlocks the next group) and get new "
+                   "prices; every world gets a monster strength (HealthMult, growth a wave, boss health); monsters "
+                   "hit walls and rooms harder as they get stronger (`StructureDamageMult` "
+                   f"{getattr(self, 'struct_mult', 1):g}); Roll Speed gets cheaper; co-op presets get the Luck a "
+                   f"party needs; {len([i for i in NEW_ITEMS if any(x.id == i for x in self.gd.items)])} new items "
+                   "fill the flat stretches of the item ladder.\n")
+        out.append("- **To decide:** whether co-op clears count for the rebirth steps (section 8), and whether the "
+                   "last boss should kill in one hit (section 5).\n")
+        out.append("")
+        return out
 
     # --- all ------------------------------------------------------------------------------------------------------------
     def write(self):
         os.makedirs(OUT_DIR, exist_ok=True)
         self.h(1, "Balance report")
         self.p("Written by `tools/balance/report.py` from the tuned numbers in `tools/balance/out/tuned.json` "
-               "(targets: `tools/balance/targets.json`). How the model works: `MODEL.md`.")
+               "(targets: `tools/balance/targets.json`). How the model works: `MODEL.md`. *Now* is the game data "
+               "in `tools/balance/out/data.json` (dumped from `src/`), *tuned* the proposal.")
+        at = len(self.md)
         self.section_journey()
         self.section_monsters()
         self.section_dice()
@@ -469,9 +720,11 @@ class Report:
         self.section_items()
         self.section_passes()
         self.section_coop()
+        self.md[at:at] = self.summary()
         with open(os.path.join(OUT_DIR, "REPORT.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(self.md))
         extra = {"StructureDamageMult": getattr(self, "struct_mult", None), "RollSpeedCosts": getattr(self, "rs_new", None),
+                 "CoopPresetLuck": getattr(self, "coop_new", None),
                  "Gaps": [(k, a.id, b.id, r) for k, a, b, r in getattr(self, "gaps", [])]}
         with open(os.path.join(HERE, "out", "report_extra.json"), "w", encoding="utf-8") as f:
             json.dump(extra, f, indent=1)

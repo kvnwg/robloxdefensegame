@@ -91,6 +91,13 @@ local busy = false
 
 local function act(die, owned)
 	if busy then return end
+	local need = die.Rebirths or 0
+	if not owned and (ProfileController.Get().Rebirths or 0) < need then -- each rebirth unlocks the next dice (D20)
+		LobbyCard.Flash(("Unlocks at %d rebirth%s"):format(need, need == 1 and "" or "s"), false)
+		local audio = optional("AudioController")
+		if audio then pcall(audio.Play, "Error") end
+		return
+	end
 	if not owned and ProfileController.Coins() < die.Price then
 		LobbyCard.Flash("Not enough Coins", false)
 		local audio = optional("AudioController")
@@ -167,12 +174,16 @@ local function cardFn(die)
 		local owned = (p.OwnedDice and p.OwnedDice[die.Id]) or die.Price == 0
 		local equipped = (p.EquippedDie or "Wooden") == die.Id
 		local cash = ProfileController.Coins()
+		local need = die.Rebirths or 0
+		local locked = not owned and (p.Rebirths or 0) < need
 		local tierCol = tier and tier.Color or UIKit.White
 		local status
 		if equipped then
 			status = ('<font color="#%s">EQUIPPED</font>'):format(hex(UIKit.Yellow))
 		elseif owned then
 			status = ('<font color="#%s">Owned</font>'):format(hex(UIKit.Green))
+		elseif locked then
+			status = ('<font color="#%s">Unlocks at Rebirth %d</font>  (price then: %s Coins)'):format(hex(UIKit.Yellow), need, NumberFormat.Short(die.Price))
 		else
 			status = ('Price: <font color="#%s">%s Coins</font>  (you have %s)'):format(hex(UIKit.Yellow), NumberFormat.Short(die.Price), NumberFormat.Short(cash))
 		end
@@ -183,6 +194,8 @@ local function cardFn(die)
 			button = { Text = "EQUIPPED", Color = UIKit.Grey }
 		elseif owned then
 			button = { Text = "EQUIP", Color = UIKit.Yellow, Icon = "Equip", Callback = function() act(die, true) end }
+		elseif locked then
+			button = { Text = "REBIRTH " .. need, Color = UIKit.Grey, Icon = "Lock", Callback = function() act(die, false) end }
 		else
 			button = { Text = "BUY " .. NumberFormat.Short(die.Price), Color = cash >= die.Price and UIKit.Green or UIKit.Grey, Icon = "Coin", Callback = function() act(die, false) end }
 		end

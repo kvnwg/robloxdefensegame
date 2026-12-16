@@ -586,4 +586,61 @@ return {
 		Stats = { Health = 4.62e+12 },
 		Role = "Sniper", Projectile = "Laser", Mounts = { "Ground", "Roof" },
 	},
+	-- ===== Expansion 4 (2026-12-16, balance model) =====
+	-- Turrets for the stretches where the next turret was 15x or more rarer than the last, so more Luck keeps paying
+	-- off (docs/design-review/balance/REPORT.md, "The item ladder"). Roles that hit crowds, so each one also raises
+	-- your horde damage, not only your boss damage. Health = 100 x Chance^0.45, as the others.
+	-- Mythic
+	{
+		Id = "ThunderforgeRailgun", Name = "Thunderforge Railgun", Category = "Turret", Chance = 2.5e+09, World = nil,
+		Description = "Charges a slug with stormlight and fires it through everything in its path.",
+		Color = Color3.fromRGB(255, 190, 80),
+		Stats = { Health = 1.69e+06 },
+		Role = "Sniper", Projectile = "Laser", Mounts = { "Ground", "Roof" },
+	},
+	-- Divine
+	{
+		Id = "StarbinderArbalest", Name = "Starbinder Arbalest", Category = "Turret", Chance = 3e+12, World = nil,
+		Description = "Bolts threaded with starlight pin whole lines of foes.",
+		Color = Color3.fromRGB(150, 190, 255),
+		Stats = { Health = 4.11e+07 },
+		Role = "Ballista", Projectile = "Arrow", Mounts = { "Ground", "Roof" },
+	},
+	{
+		Id = "SeraphfallMortar", Name = "Seraphfall Mortar", Category = "Turret", Chance = 8e+13, World = nil,
+		Description = "Calls down golden shells like falling feathers on the biggest crowd.",
+		Color = Color3.fromRGB(255, 225, 140),
+		Stats = { Health = 1.8e+08 },
+		Role = "Mortar", Projectile = "Rocket", Mounts = { "Ground", "Roof" },
+	},
+	-- Celestial
+	{
+		Id = "CometTailPrism", Name = "Comet Tail Prism", Category = "Turret", Chance = 3.5e+15, World = nil,
+		Description = "A prism that bends a comet's tail into a ring of light that burns everything near it.",
+		Color = Color3.fromRGB(120, 220, 255),
+		Stats = { Health = 9.86e+08 },
+		Role = "Beam", Projectile = "Beam", Mounts = { "Ground", "Roof" },
+	},
+	{
+		Id = "AuroraHaloLance", Name = "Aurora Halo Lance", Category = "Turret", Chance = 2e+16, World = nil,
+		Description = "A winged lance ringed with aurora light that strikes down whole lines from across the map.",
+		Color = Color3.fromRGB(170, 255, 220),
+		Stats = { Health = 2.16e+09 },
+		Role = "Sniper", Projectile = "Laser", Mounts = { "Ground", "Roof" },
+	},
+	-- Cosmic
+	{
+		Id = "SupernovaHowitzer", Name = "Supernova Howitzer", Category = "Turret", Chance = 2e+18, World = nil,
+		Description = "Each shell bursts like a dying star.",
+		Color = Color3.fromRGB(255, 120, 80),
+		Stats = { Health = 1.72e+10 },
+		Role = "Cannon", Projectile = "Cannonball", Mounts = { "Ground", "Roof" },
+	},
+	{
+		Id = "StarstormCoil", Name = "Starstorm Coil", Category = "Turret", Chance = 1e+19, World = nil,
+		Description = "Lightning leaps from star to star across the whole horde.",
+		Color = Color3.fromRGB(230, 210, 255),
+		Stats = { Health = 3.54e+10 },
+		Role = "Tesla", Projectile = "Lightning", Mounts = { "Ground", "Roof" },
+	},
 }

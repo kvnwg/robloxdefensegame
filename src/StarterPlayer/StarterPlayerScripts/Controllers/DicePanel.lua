@@ -1,4 +1,5 @@
--- Dice Shop panel: buy and equip dice with Coins (server decides via Remotes.ShopRequest).
+-- Dice Shop panel: buy and equip dice with Coins (server decides via Remotes.ShopRequest). A die with Rebirths
+-- above yours shows REBIRTH N instead of BUY (each rebirth unlocks the next group of dice, D20).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -22,6 +23,11 @@ function DicePanel.Build(gui)
 		local p = ProfileController.Get()
 		local owned = p.OwnedDice and p.OwnedDice[d.Id] or d.Price == 0
 		if busy then return end
+		local need = d.Rebirths or 0
+		if not owned and (p.Rebirths or 0) < need then
+			PanelKit.flash(header, ("Unlocks at %d rebirth%s"):format(need, need == 1 and "" or "s"), false, refresh)
+			return
+		end
 		if not owned and ProfileController.Coins() < d.Price then
 			PanelKit.flash(header, "Not enough Coins", false, refresh)
 			return
@@ -80,6 +86,8 @@ function DicePanel.Build(gui)
 				btn.AutoButtonColor = false
 			elseif owned then
 				PanelKit.setButton(btn, "EQUIP", UIKit.T.Color.Blue, "Equip")
+			elseif (p.Rebirths or 0) < (d.Rebirths or 0) then
+				PanelKit.setButton(btn, "REBIRTH " .. d.Rebirths, UIKit.Grey, "Lock")
 			elseif cash >= d.Price then
 				PanelKit.setButton(btn, "BUY", UIKit.Green, "Coin")
 			else

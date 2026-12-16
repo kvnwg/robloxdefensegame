@@ -64,6 +64,9 @@ class Sim:
                 self.gd.gc["Coins"]["KillGrowthPerWave"] = k["KillGrowthPerWave"]
             if "WorldMultiplier" in k:
                 self.gd.gc["Coins"]["WorldMultiplier"] = k["WorldMultiplier"]
+            if "RollSpeedCosts" in k:
+                for hx, cost in zip(self.gd.tree["RollSpeed"]["Hexes"], k["RollSpeedCosts"]):
+                    hx["Cost"] = cost
         self.cal = cal or load_calibration()
         self.pol = policy or Policy()
         self.scales = scales or {}
@@ -234,11 +237,13 @@ class Sim:
         return load <= 1.0, load, th, horde, boss, luck
 
     def play_run(self, p: Profile, world: int, start_wave: int = 1, item_rolls: float = 0.0, shop=None, trace=None,
-                 bosses=True, keep_going=False, upto=100):
+                 bosses=True, keep_going=False, upto=100, leave_for_rebirth=False):
         """Plays waves until a game over or the world clear. Returns (last wave cleared, kill Coins).
         For the tuner: `trace` (a list) gets each wave's loadout and load; bosses=False ignores the boss part of a
-        wave; keep_going plays on through lost waves (to see the loadout later in the run); upto stops early."""
+        wave; keep_going plays on through lost waves (to see the loadout later in the run); upto stops early.
+        leave_for_rebirth: when a rebirth step is met during the run, leave at that checkpoint to rebirth."""
         shop = dict(shop or {})
+        ready_before = self.rebirth_ready(p)
         roll_s = self.roll_seconds(p)
         rm = self.defence[world].rm
         cm = self.coin_mult(p)
@@ -284,10 +289,12 @@ class Sim:
                 last_ok = wave
             p.highest_wave = max(p.highest_wave, wave)
             p.frontier = max(p.frontier, (world - 1) * 100 + wave)
-            if wave % self.gc["Run"]["CheckpointEvery"] == 0 and wave < 100:
-                p.checkpoints[world] = (wave, item_rolls, luck, dict(shop))
             # Run Shop between waves: up to run_shop_share of this run's Coins in all
             run_spent += self.shop_run(p, shop, run_coins * self.pol.run_shop_share - run_spent, wave, world)
+            if wave % self.gc["Run"]["CheckpointEvery"] == 0 and wave < 100:
+                p.checkpoints[world] = (wave, item_rolls, luck, dict(shop))
+                if leave_for_rebirth and not lost and not ready_before and self.rebirth_ready(p):
+                    break  # the step is met and saved here: leave the run and rebirth
             wave += 1
         if last_ok >= 100:
             bonus = self.gc["Coins"]["ClearBonusFrac"] * kill_coins
@@ -395,9 +402,9 @@ class Sim:
             if cp:
                 wave0, rolls0, luck0, shop0 = cp
                 rolls = rolls0 * luck0 / self.luck(p, shop0.get("RunLuck", 0))  # old rolls, at today's Luck
-                reached, _ = self.play_run(p, world, wave0 + 1, rolls, shop0)
+                reached, _ = self.play_run(p, world, wave0 + 1, rolls, shop0, leave_for_rebirth=self.pol.rebirth)
             else:
-                reached, _ = self.play_run(p, world, 1, 0.0, {})
+                reached, _ = self.play_run(p, world, 1, 0.0, {}, leave_for_rebirth=self.pol.rebirth)
             self.samples.append({"t": self.t, "world": world, "wave": reached, "luck": self.luck(p), "coins": p.coins,
                                  "die": self.gd.dice[p.die]["Id"], "rebirths": p.rebirths,
                                  "P": progress(p), "run_P": (world - 1) * 100 + reached})

@@ -574,4 +574,47 @@ return {
 		Footprint = Vector3.new(12, 7, 3), Shelter = false, Snap = false,
 		Style = "Crystal",
 	},
+	-- Expansion 4 (2026-12-16, balance model): rooms, walls and barricades for the stretches where the next one was
+	-- 15x or more rarer than the last (docs/design-review/balance/REPORT.md, "The item ladder"). Health from the same
+	-- curve as the others of their kind.
+	-- Divine
+	{
+		Id = "StormglassKeep", Name = "Stormglass Keep", Category = "Structure", Chance = 3e+12, World = nil,
+		Description = "A keep of storm-blue glass that hums when it is struck.",
+		Color = Color3.fromRGB(120, 160, 230),
+		Kind = "Room", Stats = { Health = 1.55e+08, AttractRadius = 0, Regen = 0 },
+		Footprint = Vector3.new(32, 18, 32), Shelter = true, Snap = true,
+		TurretSlots = { Roof = 4, Wall = 6 },
+	},
+	{
+		Id = "DawnwardRampart", Name = "Dawnward Rampart", Category = "Structure", Chance = 1.5e+13, World = nil,
+		Description = "A white rampart that drinks the morning light and mends itself.",
+		Color = Color3.fromRGB(255, 236, 190),
+		Kind = "Wall", Stats = { Health = 2.34e+08, AttractRadius = 100, Regen = 4.68e+06 },
+		Footprint = Vector3.new(16, 9, 2), Shelter = false, Snap = false,
+	},
+	-- Celestial
+	{
+		Id = "CelestineBarricade", Name = "Celestine Barricade", Category = "Structure", Chance = 1.2e+15, World = nil,
+		Description = "Pale blue stone from the edge of the sky. Monsters can't look away from it.",
+		Color = Color3.fromRGB(150, 200, 255),
+		Kind = "Barricade", Stats = { Health = 1.88e+09, AttractRadius = 110, Regen = 3.76e+07 },
+		Footprint = Vector3.new(12, 7, 3), Shelter = false, Snap = false,
+	},
+	-- Cosmic
+	{
+		Id = "BlackstarBarricade", Name = "Blackstar Barricade", Category = "Structure", Chance = 1.5e+18, World = nil,
+		Description = "Forged around a dead star; it pulls monsters in like gravity.",
+		Color = Color3.fromRGB(60, 40, 90),
+		Kind = "Barricade", Stats = { Health = 4.59e+10, AttractRadius = 110, Regen = 9.18e+08 },
+		Footprint = Vector3.new(12, 7, 3), Shelter = false, Snap = false,
+	},
+	{
+		Id = "StarwheelHall", Name = "Starwheel Hall", Category = "Structure", Chance = 1e+19, World = nil,
+		Description = "A great hall whose roof turns slowly with the stars.",
+		Color = Color3.fromRGB(90, 110, 210),
+		Kind = "Room", Stats = { Health = 1.46e+11, AttractRadius = 0, Regen = 0 },
+		Footprint = Vector3.new(32, 18, 32), Shelter = true, Snap = true,
+		TurretSlots = { Roof = 4, Wall = 6 },
+	},
 }

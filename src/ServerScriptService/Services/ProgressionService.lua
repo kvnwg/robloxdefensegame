@@ -142,6 +142,11 @@ function ProgressionService:Shop(player, action, id)
 		local die = Dice.ById[id]
 		if not die then return false, "Unknown die" end
 		if d.OwnedDice[id] then return false, "You already own it" end
+		-- each rebirth unlocks the next group of dice (Data.Dice Rebirths; balance model, D20)
+		local need = die.Rebirths or 0
+		if (d.Rebirths or 0) < need then
+			return false, ("Unlocks at %d rebirth%s"):format(need, need == 1 and "" or "s")
+		end
 		if not Wallet.Spend(player, die.Price) then return false, "Not enough Coins" end
 		d.OwnedDice[id] = true
 		d.EquippedDie = id

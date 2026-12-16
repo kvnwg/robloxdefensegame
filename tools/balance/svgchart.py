@@ -50,7 +50,9 @@ class Chart:
     def add(self, s):
         self.parts.append(s)
 
-    def text(self, x, y, s, size=12, color=INK2, anchor="start", weight=400, avoid=False):
+    def text(self, x, y, s, size=12, color=INK2, anchor="start", weight=400, avoid=False, bg=False):
+        """avoid: move up past labels already placed. bg: a surface-coloured box behind the text, so lines under a
+        direct label don't cut through it."""
         if avoid:
             w = text_w(s, size)
             x_left = x - (w if anchor == "end" else w / 2 if anchor == "middle" else 0)
@@ -61,6 +63,11 @@ class Chart:
                     break
                 y = hit[1] - 4  # move above the label in the way
             self.labels.append((x_left, y - size, x_left + w, y + 3))
+        if bg:
+            w = text_w(s, size)
+            x_left = x - (w if anchor == "end" else w / 2 if anchor == "middle" else 0)
+            self.add(f'<rect x="{x_left - 3:.1f}" y="{y - size:.1f}" width="{w + 6:.1f}" height="{size + 4:.1f}" '
+                     f'rx="3" fill="{SURFACE}" opacity="0.92"/>')
         self.add(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{color}" text-anchor="{anchor}" '
                  f'font-weight="{weight}">{escape(s)}</text>')
 
