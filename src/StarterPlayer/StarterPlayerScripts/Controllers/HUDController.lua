@@ -8,8 +8,8 @@
 --     Daily Rewards (or Quests when only quests are waiting), and a round gear for Settings
 --   * right side: featured offer (spinning ray burst, tilted "OP!" tag, price / TEST) cycling through
 --     Data.UI.Hud.Offer.Items -> opens ShopPanel at that item; under it the Lucky Spin button with a timer
---   * bottom-right: active boosts (one timer per potion boost, Luck chain), above the touch jump
---     button on phones
+--   * bottom-right: active boosts (one timer per potion boost, Luck chain, run buffs from Controllers.BuffTray),
+--     above the touch jump button on phones; wraps upward when a row would reach the roll bar
 -- Player attribute HudHidden = true hides all of it (roll focus mode). Tunables: Data.UI.Hud.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -644,13 +644,19 @@ function HUDController:Start()
 
 	---------------------------------------------------------------- BOTTOM-RIGHT: active boosts
 	local BC = HUD.Boosts
+	local BT = HUD.BuffTray or {}
 	local tray = UIKit.new("Frame", {
 		Name = "Boosts", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -BC.Margin, 1, -BC.Margin),
 		Size = UDim2.fromOffset(BC.Icon * 3 + BC.Gap * 2 + 20, BC.Icon + 20), BackgroundTransparency = 1,
 	}, gui)
-	UIKit.new("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, BC.Gap), SortOrder = Enum.SortOrder.LayoutOrder,
+	-- a grid from the bottom-right corner (the Luck chain nearest the corner, then run buffs from BuffTray, then the
+	-- potions) that wraps upward when a row would reach the roll bar / turret hotbar (layout() sets the row length)
+	local trayCell = Vector2.new(BC.Icon + 16, BC.Icon + 18)
+	local trayGrid = UIKit.new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(trayCell.X, trayCell.Y), CellPadding = UDim2.fromOffset(BC.Gap, BT.RowGap or 6),
+		FillDirection = Enum.FillDirection.Horizontal, StartCorner = Enum.StartCorner.BottomRight,
 		HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, tray)
 	local trayScale = UIKit.new("UIScale", { Name = "HudScale" }, tray)
 	local function boostIcon(order, iconKey, tip)
@@ -683,7 +689,28 @@ function HUDController:Start()
 		boostSlots[id] = { Frame = f, Label = l, Icon = icon, Paused = paused, Color = def.Color }
 	end
 	local chainF, chainL, chainIcon = boostIcon(#potionIds + 1, "Chain", "Luck chain: multiplies the Luck of your next roll")
-	tray.Size = UDim2.fromOffset((BC.Icon + 16) * (#potionIds + 1) + BC.Gap * #potionIds, BC.Icon + 20)
+	-- the grid fills from the corner leftward: the chain, then run buffs, then the potions (first potion farthest left,
+	-- as before)
+	chainF.LayoutOrder = 1
+	for i, id in ipairs(potionIds) do
+		boostSlots[id].Frame.LayoutOrder = 100 + #potionIds - i + 1
+	end
+	-- run buffs (Controllers.BuffTray: dropped potions, manning a turret) join the tray between the chain and potions
+	local trayPerRow, trayRows, relayout = BT.MaxPerRow or 8, 1, nil
+	local RPBar = require(ReplicatedStorage.Shared.Data.RollPresentation).Bar
+	local function fitTray(fromLayout)
+		local n = 0
+		for _, c in ipairs(tray:GetChildren()) do
+			if c:IsA("GuiObject") and c.Visible then n += 1 end
+		end
+		local rows = math.max(1, math.ceil(n / trayPerRow))
+		tray.Size = UDim2.fromOffset(trayCell.X * trayPerRow + BC.Gap * (trayPerRow - 1), trayCell.Y * rows + (BT.RowGap or 6) * (rows - 1))
+		if rows ~= trayRows then
+			trayRows = rows
+			if not fromLayout and relayout then relayout() end
+		end
+	end
+	require(script.Parent.BuffTray).Attach(tray, { Order = 10, OnChange = function() fitTray() end })
 	local function refreshBoosts()
 		local ticking = player:GetAttribute("BoostsTicking") == true
 		for id, slot in pairs(boostSlots) do
@@ -702,6 +729,7 @@ function HUDController:Start()
 			chainL.Text = "x" .. NumberFormat.Short(chain)
 			chainIcon.Image = UIKit.iconImage(chain >= 100 and "ChainHot" or "Chain")
 		end
+		fitTray()
 	end
 
 	---------------------------------------------------------------- layout
@@ -747,9 +775,18 @@ function HUDController:Start()
 			trayRight = math.max(BC.Margin, vp.X - (jp.X + js.X))
 		end
 		tray.Position = UDim2.new(1, -trayRight, 0, trayBottom)
+		-- slots a row: as many as fit between the tray's right edge and the roll bar / turret hotbar (bottom centre)
+		local HB = UIData.Hotbar or {}
+		local cards = math.clamp(tonumber(player:GetAttribute("TurretLimit")) or 3, HB.MinSlots or 3, HB.MaxSlots or 6)
+		local centreHalf = math.max(math.min(RPBar.Width * s, vp.X * (RPBar.MaxWidthFraction or 0.5)),
+			(cards * (HB.CardWidth or 74) + (cards - 1) * (HB.Gap or 8)) * s) / 2
+		local room = (vp.X - trayRight) - (vp.X / 2 + centreHalf) - BC.Gap * s
+		trayPerRow = math.clamp(math.floor((room / s + BC.Gap) / (trayCell.X + BC.Gap)), BT.MinPerRow or 2, BT.MaxPerRow or 8)
+		trayGrid.FillDirectionMaxCells = trayPerRow
+		fitTray(true)
 		-- right column between the top row and the boosts: vertical if it fits, else side by side
 		local colTop = math.max(O.Top * s, (TR.Y + TR.Height) * s + 14)
-		local avail = (trayBottom - (BC.Icon + 18) * s - 8) - colTop
+		local avail = (trayBottom - (trayCell.Y * trayRows + (BT.RowGap or 6) * (trayRows - 1)) * s - 8) - colTop
 		local vertH = (O.Size + 34) + SB.Gap + (SB.Size + 34)
 		local horizH = O.Size + 34
 		if vertH * s <= avail then
@@ -764,6 +801,8 @@ function HUDController:Start()
 		spinBtn.LayoutOrder = rightList.FillDirection == Enum.FillDirection.Horizontal and 1 or 2
 		right.Position = UDim2.new(1, -BC.Margin, 0, colTop)
 	end
+	relayout = layout -- the tray's row count changed
+	player:GetAttributeChangedSignal("TurretLimit"):Connect(layout) -- the turret hotbar's width (tray row length)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layout)

@@ -384,6 +384,10 @@ local DEBUG = {
 			end
 		end
 	end,
+	-- potions that monsters drop (Data.PotionDrops): drop chance 100% <-> normal, or one now ("Luck" / "RollSpeed")
+	-- as if the monster nearest to you dropped it
+	PotionChance = function(_, player) require(script.Parent.RunBuffService):ToggleDebugChance(player) end,
+	DropPotion = function(id, player) require(script.Parent.RunBuffService):DebugDrop(player, id) end,
 	-- "Spawn1" -> 5 basic ground enemies at that gate (for testing structures and turrets)
 	SpawnAt = function(spawnName)
 		local part = type(spawnName) == "string" and workspace.Map.EnemySpawns:FindFirstChild(spawnName)
