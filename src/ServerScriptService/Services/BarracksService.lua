@@ -2,8 +2,10 @@
 -- Kind "Barracks") keeps a squad of little soldiers (Services.SoldierModels). They are trained one at a time, march
 -- out of the gate, line up at the rally point in front of it, fight the ground monsters that come within the squad's
 -- engage radius and walk back when it is clear. A fallen soldier is trained again after the tier's Train seconds.
--- Monsters stop to fight soldiers near them (a target provider between the structures' and the players'), at most
--- Fight.MaxEngaged on one soldier (bosses always may), so a squad holds a line.
+-- Monsters stop to fight soldiers near them, at most Fight.MaxEngaged on one soldier (bosses always may), so a squad
+-- holds a line. What a monster fights, in order (EnemyService's Barracks block): a structure it touches (in its way) >
+-- a soldier within Fight.MonsterAggro > a structure luring it (AttractRadius) > a player in reach > hunting the
+-- nearest player. The soldiers' provider goes first and gives way by itself to a touched structure.
 --
 -- Server side only: the server moves each soldier's anchored Root with one BulkMoveTo a frame (no pathfinding:
 -- straight steering, pushed out of placed things like the monsters are, apart from each other and out of the
@@ -42,8 +44,15 @@ local squads = {}      -- [obj] = squad
 local pending = {}     -- [Entry.Uid] = squad whose barracks was just removed (a MOVE adds it back this frame)
 local folder           -- workspace.Soldiers
 local aliveCount = 0   -- soldiers alive on the server (cap and the provider's early out)
+local stress = 1       -- DEBUG SoldierStress: squads this many times their size, one player may fill the server cap
 
 local function flat(v: Vector3): Vector3 return Vector3.new(v.X, 0, v.Z) end
+-- flat distance between two points (no Vector3 made: the step runs this a lot)
+local function dist2(a: Vector3, b: Vector3): number
+	local dx, dz = a.X - b.X, a.Z - b.Z
+	return dx * dx + dz * dz
+end
+local function dist(a: Vector3, b: Vector3): number return math.sqrt(dist2(a, b)) end
 local function serverNow() return workspace:GetServerTimeNow() end
 local function log(fmt, ...)
 	if Barracks.Log then print("[Barracks] " .. fmt:format(...)) end
@@ -54,6 +63,9 @@ local function ownerName(sq) return sq.Owner and sq.Owner.Name or "?" end
 local function enemyAlive(st)
 	return st ~= nil and EnemyService:GetEnemies()[st.Model] == st
 end
+
+-- soldiers a squad keeps (Stats.Count; x stress in a DEBUG stress test)
+local function squadSize(sq) return sq.Stats.Count * stress end
 
 ------------------------------------------------------------------ geometry of a barracks
 -- local offsets come from the model's Hitbox attachments (Util.BarracksModels) or, failing that, the item's numbers
@@ -67,6 +79,7 @@ local function frameOf(sq)
 	sq.CF, sq.Size = cf, size
 	sq.Forward = flat(cf.LookVector).Unit
 	sq.Right = flat(cf.RightVector).Unit
+	sq.HalfX, sq.HalfZ = size.X / 2, size.Z / 2
 	sq.Door = door and (cf * door.CFrame).Position or (cf * CFrame.new(0, -size.Y / 2 + (b.Base or 0.6), -size.Z / 2 + (b.Porch or 3) + 0.45)).Position
 	sq.Door = Vector3.new(sq.Door.X, floorY, sq.Door.Z)
 	sq.FloorY = floorY
@@ -79,8 +92,9 @@ end
 
 -- inside this barracks' footprint (grown by r)?
 local function insideOwn(sq, pos: Vector3, r: number)
-	local lp = sq.CF:PointToObjectSpace(Vector3.new(pos.X, sq.CF.Y, pos.Z))
-	return math.abs(lp.X) < sq.Size.X / 2 + r and math.abs(lp.Z) < sq.Size.Z / 2 + r
+	local c, rt, fw = sq.CF, sq.Right, sq.Forward
+	local dx, dz = pos.X - c.X, pos.Z - c.Z
+	return math.abs(dx * rt.X + dz * rt.Z) < sq.HalfX + r and math.abs(dx * fw.X + dz * fw.Z) < sq.HalfZ + r
 end
 
 local function groundAt(sq, x: number, z: number): number
@@ -90,7 +104,7 @@ end
 
 -- the formation spot of soldier slot i (rank of RankMax side by side at the rally, more ranks further out)
 local function slotPos(sq, i: number): Vector3
-	local n = sq.Stats.Count
+	local n = squadSize(sq)
 	local perRank = math.max(1, R.RankMax)
 	local rank = math.floor((i - 1) / perRank)
 	local inRank = math.min(perRank, n - rank * perRank)
@@ -119,6 +133,7 @@ local function aliveOf(player)
 end
 
 local function playerCap()
+	if stress > 1 then return Barracks.MaxPerServer end
 	local owners = math.max(1, ownersCount())
 	return math.min(Barracks.MaxPerPlayer, math.max(Barracks.MinPerPlayer, math.floor(Barracks.MaxPerServer / owners)))
 end
@@ -130,7 +145,7 @@ local function setAttrs(sq)
 	local alive = 0
 	for _, s in ipairs(sq.Soldiers) do if not s.Dead then alive += 1 end end
 	m:SetAttribute("SoldiersAlive", alive)
-	m:SetAttribute("SoldiersMax", sq.Stats.Count)
+	m:SetAttribute("SoldiersMax", squadSize(sq))
 	m:SetAttribute("SquadDps", sq.Stats.SquadDps)
 end
 
@@ -157,7 +172,7 @@ local function spawnSoldier(sq)
 	-- slots: the soldier takes the lowest free one
 	local used = {}
 	for _, o in ipairs(sq.Soldiers) do if o ~= s and not o.Dead and o.Slot then used[o.Slot] = true end end
-	for i = 1, st.Count do
+	for i = 1, squadSize(sq) do
 		if not used[i] then s.Slot = i break end
 	end
 	s.Slot = s.Slot or 1
@@ -179,7 +194,7 @@ local function die(s, by)
 	local alive = 0
 	for _, o in ipairs(sq.Soldiers) do if not o.Dead then alive += 1 end end
 	log("%s's %s lost a %s to a %s (%d/%d left; squad so far: %d kills, %s damage, %d lost)", ownerName(sq), sq.Item.Name,
-		s.Model and s.Model:GetAttribute("Look") or "soldier", by and by.Data and by.Data.Name or "monster", alive, sq.Stats.Count,
+		s.Model and s.Model:GetAttribute("Look") or "soldier", by and by.Data and by.Data.Name or "monster", alive, squadSize(sq),
 		sq.Kills, short(sq.Damage), sq.Lost)
 	local model = s.Model
 	task.delay(Barracks.DeathLinger, function()
@@ -211,9 +226,9 @@ local function newSquad(obj)
 		Obj = obj, Owner = obj.Owner, Item = item, Uid = e.Uid,
 		Stats = BarracksMath.Squad(item, e.Mutation, e.Trait),
 		Soldiers = {}, Muster = 0, Kills = 0, Damage = 0, Lost = 0, Trained = 0,
-		NextScan = 0, Near = {}, LogAt = os.clock() + 10, LogKills = 0, LogDamage = 0,
+		NextScan = 0, Engage = {}, LogAt = os.clock() + 10, LogKills = 0, LogDamage = 0,
 	}
-	sq.Muster = sq.Stats.Count -- a new barracks sends out its whole squad MusterSeconds apart
+	sq.Muster = squadSize(sq) -- a new barracks sends out its whole squad MusterSeconds apart
 	sq.ZoneR = sq.Stats.Engage + F.LeashExtra + 6 -- the ground the squad can reach (from the rally point)
 	frameOf(sq)
 	return sq
@@ -273,6 +288,26 @@ local function onRemoved(obj)
 end
 
 ------------------------------------------------------------------ the monsters' side
+-- Is the monster touching a placed thing? (PlacementService's rule for "in its way": within its radius + 0.75 of the
+-- footprint; the same footprints monsters can't walk into, EnemyService:Solids.) Ghosts ("Phase") touch nothing.
+local TOUCH = 0.75
+local function touchingStructure(state, solids)
+	if state.Phase or not solids then return false end
+	local g = state.Ground
+	local r = (state.Radius or 2) + TOUCH
+	for _, b in ipairs(solids) do
+		local dx, dz = g.X - b.X, g.Z - b.Z
+		local reach = b.Reach + r
+		if dx * dx + dz * dz <= reach * reach then
+			if b.Round then return true end -- a spiked ring: a disc
+			local lp = b.CF:PointToObjectSpace(Vector3.new(g.X, b.CF.Y, g.Z))
+			local ox, oz = math.max(0, math.abs(lp.X) - b.HX), math.max(0, math.abs(lp.Z) - b.HZ)
+			if ox * ox + oz * oz <= r * r then return true end
+		end
+	end
+	return false
+end
+
 -- monsters (not flyers) near a soldier stop to fight it; first come first served, MaxEngaged a soldier
 local function engagedCount(s)
 	local n = 0
@@ -294,10 +329,12 @@ local provider = {
 		local aggro = F.MonsterAggro + (state.Radius or 2)
 		local best, bestD = nil, aggro
 		for _, sq in pairs(squads) do
-			if #sq.Soldiers > 0 and flat(g - sq.Rally).Magnitude <= sq.ZoneR + aggro then
+			local zr = sq.ZoneR + aggro
+			if #sq.Soldiers > 0 and dist2(g, sq.Rally) <= zr * zr then
 				for _, s in ipairs(sq.Soldiers) do
-					if not s.Dead then
-						local d = flat(g - s.Pos).Magnitude - s.Radius
+					-- (a soldier still marching out is inside its barracks: monsters can't reach it there)
+					if not s.Dead and s.State ~= "March" then
+						local d = dist(g, s.Pos) - s.Radius
 						if d < bestD and (s.Engaged[state] or state.Data.IsBoss or engagedCount(s) < F.MaxEngaged) then
 							best, bestD = s, d
 						end
@@ -305,18 +342,22 @@ local provider = {
 				end
 			end
 		end
-		if best then best.Engaged[state] = true end
+		if not best then return nil end
+		-- a structure in its way comes first: the structures' provider (next in the list) takes this one
+		if touchingStructure(state, EnemyService.Solids and EnemyService:Solids() or nil) then return nil end
+		best.Engaged[state] = true
 		return best
 	end,
 	Alive = function(s, state)
 		if s.Dead then return false end
-		if flat(state.Ground - s.Pos).Magnitude > F.DropRadius + s.Radius then
+		local r = F.DropRadius + s.Radius
+		if dist2(state.Ground, s.Pos) > r * r then
 			s.Engaged[state] = nil
 			return false
 		end
 		return true
 	end,
-	Distance = function(s, g) return math.max(0, flat(s.Pos - g).Magnitude - s.Radius) end,
+	Distance = function(s, g) return math.max(0, dist(s.Pos, g) - s.Radius) end,
 	ClosestPoint = function(s, g)
 		local d = flat(s.Pos - g)
 		if d.Magnitude < 1e-3 then return s.Pos end
@@ -327,25 +368,32 @@ local provider = {
 }
 
 ------------------------------------------------------------------ the soldiers' side
+-- A soldier's next monster: the nearest of those within the squad's engage radius of the rally point (sq.Engage,
+-- made with the scan) and of those fighting this soldier, spread over the squad (a monster a mate already fights
+-- costs Spread studs a mate) and its own attackers first.
 local taken = {}
 local function pickTarget(s)
 	local sq = s.Squad
-	local engage = sq.Stats.Engage
 	local best, bestScore = nil, math.huge
 	table.clear(taken)
 	for _, o in ipairs(sq.Soldiers) do
 		if o ~= s and not o.Dead and o.Target then taken[o.Target] = (taken[o.Target] or 0) + 1 end
 	end
-	for _, st in ipairs(sq.Near) do
-		if enemyAlive(st) then
-			local fromRally = flat(st.Ground - sq.Rally).Magnitude
-			local mine = st.Target == s
-			if mine or fromRally <= engage + (st.Radius or 2) then
-				-- the nearest, spread over the squad (a monster already taken costs Spread studs a mate), its own
-				-- attackers first
-				local score = flat(st.Ground - s.Pos).Magnitude + F.Spread * (taken[st] or 0) - (mine and 30 or 0)
-				if score < bestScore then best, bestScore = st, score end
-			end
+	local enemies = EnemyService:GetEnemies()
+	local p = s.Pos
+	local px, pz = p.X, p.Z
+	for _, st in ipairs(sq.Engage) do
+		if enemies[st.Model] == st then
+			local g = st.Ground
+			local dx, dz = g.X - px, g.Z - pz
+			local score = math.sqrt(dx * dx + dz * dz) + F.Spread * (taken[st] or 0) - (st.Target == s and 30 or 0)
+			if score < bestScore then best, bestScore = st, score end
+		end
+	end
+	for st in pairs(s.Engaged) do
+		if st.Target == s and enemies[st.Model] == st then
+			local score = dist(st.Ground, p) + F.Spread * (taken[st] or 0) - 30
+			if score < bestScore then best, bestScore = st, score end
 		end
 	end
 	return best
@@ -402,7 +450,13 @@ local function pushOut(s, solids, now)
 			if not (b.Obj == sq.Obj and s.State == "March") then
 				local dx, dz = gx - b.X, gz - b.Z
 				local reach = b.Reach + r
-				if dx * dx + dz * dz < reach * reach then
+				if b.Round and dx * dx + dz * dz < reach * reach then
+					-- a spiked ring is a disc: straight out from its middle
+					local d = math.sqrt(dx * dx + dz * dz)
+					if d < 1e-3 then dx, dz, d = 0, -1, 1 end
+					gx, gz = b.X + dx / d * reach, b.Z + dz / d * reach
+					any, moved = true, true
+				elseif dx * dx + dz * dz < reach * reach then
 					local lp = b.CF:PointToObjectSpace(Vector3.new(gx, b.CF.Y, gz))
 					local ex, ez = b.HX + r, b.HZ + r
 					local ax, az = math.abs(lp.X), math.abs(lp.Z)
@@ -446,24 +500,43 @@ local function pushFromMonsters(s)
 	end
 end
 
--- soldiers keep a little apart (all squads: neighbouring barracks share the ground)
+-- soldiers keep a little apart (all squads: neighbouring barracks share the ground); plain numbers, then one new
+-- Vector3 for each soldier that was pushed
+local sxs, szs, srs, smv = {}, {}, {}, {}
 local function separate(list, dt)
 	local k = F.Separation
-	for i = 1, #list do
-		local a = list[i]
-		for j = i + 1, #list do
-			local b = list[j]
-			local dx, dz = a.Pos.X - b.Pos.X, a.Pos.Z - b.Pos.Z
-			local min = (a.Radius + b.Radius) * k
-			local d2 = dx * dx + dz * dz
-			if d2 < min * min then
-				local d = math.sqrt(d2)
-				if d < 1e-3 then dx, dz, d = 0.7, 0.7, 1 end
-				local push = math.min((min - d) * 0.5, 6 * dt)
-				local ux, uz = dx / d * push, dz / d * push
-				a.Pos = Vector3.new(a.Pos.X + ux, a.Pos.Y, a.Pos.Z + uz)
-				b.Pos = Vector3.new(b.Pos.X - ux, b.Pos.Y, b.Pos.Z - uz)
+	local n = #list
+	for i = 1, n do
+		local s = list[i]
+		local p = s.Pos
+		sxs[i], szs[i], srs[i], smv[i] = p.X, p.Z, s.Radius, false
+	end
+	local maxPush = 6 * dt
+	for i = 1, n do
+		local ax, az, ar = sxs[i], szs[i], srs[i]
+		for j = i + 1, n do
+			local dx, dz = ax - sxs[j], az - szs[j]
+			local min = (ar + srs[j]) * k
+			if dx < min and dx > -min and dz < min and dz > -min then
+				local d2 = dx * dx + dz * dz
+				if d2 < min * min then
+					local d = math.sqrt(d2)
+					if d < 1e-3 then dx, dz, d = 0.7, 0.7, 1 end
+					local push = math.min((min - d) * 0.5, maxPush) / d
+					ax += dx * push
+					az += dz * push
+					sxs[j] -= dx * push
+					szs[j] -= dz * push
+					smv[i], smv[j] = true, true
+				end
 			end
+		end
+		sxs[i], szs[i] = ax, az
+	end
+	for i = 1, n do
+		if smv[i] then
+			local s = list[i]
+			s.Pos = Vector3.new(sxs[i], s.Pos.Y, szs[i])
 		end
 	end
 end
@@ -484,7 +557,7 @@ local function thinkSoldier(s, dt, now)
 		s.Target = pickTarget(s)
 	end
 	local leash = st.Engage + F.LeashExtra
-	if s.Target and flat(s.Pos - sq.Rally).Magnitude > leash and s.Target.Target ~= s then
+	if s.Target and dist2(s.Pos, sq.Rally) > leash * leash and s.Target.Target ~= s then
 		-- too far from the line: let it go (unless it is fighting this soldier)
 		s.Target = nil
 		s.NextPick = now + 0.6
@@ -528,7 +601,7 @@ local function trainStep(sq, now, capPlayer)
 	local m = obj.Model
 	local alive = 0
 	for _, s in ipairs(sq.Soldiers) do if not s.Dead then alive += 1 end end
-	local want = sq.Stats.Count
+	local want = squadSize(sq)
 	if alive >= want then
 		if sq.TrainEnd then
 			sq.TrainEnd = nil
@@ -549,6 +622,12 @@ local function trainStep(sq, now, capPlayer)
 			m:SetAttribute("TrainEnd", t0 + dur)
 		end
 	elseif now >= sq.TrainEnd then
+		-- a cap filled up while it trained: the soldier waits inside until there is room
+		if aliveCount >= Barracks.MaxPerServer or aliveOf(sq.Owner) >= capPlayer then
+			if m and m:GetAttribute("SquadCapped") ~= true then m:SetAttribute("SquadCapped", true) end
+			return
+		end
+		if m and m:GetAttribute("SquadCapped") then m:SetAttribute("SquadCapped", nil) end
 		sq.TrainEnd = nil
 		if m then m:SetAttribute("TrainStart", 0) m:SetAttribute("TrainEnd", 0) end
 		local fresh = sq.Muster > 0
@@ -584,16 +663,19 @@ local function step(dt)
 			end
 			if obj.CFrame ~= sq.CF then frameOf(sq) end
 			trainStep(sq, now, capPlayer)
-			-- the monsters near the squad's ground, every ScanSeconds
+			-- the ground monsters within the squad's engage radius of its rally point, every ScanSeconds
 			if now >= sq.NextScan then
 				sq.NextScan = now + F.ScanSeconds
 				sq.ZoneR = sq.Stats.Engage + F.LeashExtra + 6
-				local r = sq.ZoneR + 10
-				table.clear(sq.Near)
+				table.clear(sq.Engage)
+				local rally = sq.Rally
+				local rx, rz, engage = rally.X, rally.Z, sq.Stats.Engage
 				for _, st in pairs(enemies) do
 					if not st.Data.Flying then
-						local d = st.Ground - sq.Rally
-						if d.X * d.X + d.Z * d.Z <= r * r then table.insert(sq.Near, st) end
+						local g = st.Ground
+						local dx, dz = g.X - rx, g.Z - rz
+						local reach = engage + (st.Radius or 2)
+						if dx * dx + dz * dz <= reach * reach then table.insert(sq.Engage, st) end
 					end
 				end
 			end
@@ -607,10 +689,8 @@ local function step(dt)
 			end
 		end
 		for _, s in ipairs(all) do
-			local before = s.Pos
 			thinkSoldier(s, dt, now)
 			if s.State ~= "March" then pushFromMonsters(s) end
-			s.MovedFrom = before
 		end
 		if #all > 1 then separate(all, dt) end
 		for _, s in ipairs(all) do
@@ -626,8 +706,10 @@ local function step(dt)
 				s.Stuck = math.max(0, s.Stuck - dt)
 			end
 			local p = s.Pos
-			local y = groundAt(sq, p.X, p.Z)
-			s.Pos = Vector3.new(p.X, y, p.Z)
+			if p ~= s.LastGround then -- moved: stand on the ground (or the barracks' floor)
+				s.Pos = Vector3.new(p.X, groundAt(sq, p.X, p.Z), p.Z)
+				s.LastGround = s.Pos
+			end
 			if s.Pos ~= s.LastSent or s.Facing ~= s.LastFacing then
 				s.LastSent, s.LastFacing = s.Pos, s.Facing
 				local rp = s.Pos + Vector3.new(0, s.RootH, 0)
@@ -677,8 +759,47 @@ function BarracksService:ClearSoldiers()
 		end
 		table.clear(sq.Soldiers)
 		sq.TrainEnd = nil
-		sq.Muster = sq.Stats.Count
+		sq.Muster = squadSize(sq)
 		setAttrs(sq)
+	end
+end
+
+-- DEBUG SoldierStress: every squad keeps k times its soldiers and one player may fill MaxPerServer (frame-time tests
+-- with every barracks full); k = 1 is normal play
+function BarracksService:SetStress(k: number)
+	stress = math.clamp(math.floor(tonumber(k) or 1), 1, 10)
+	for _, sq in pairs(squads) do
+		sq.Muster = math.max(0, squadSize(sq) - #sq.Soldiers)
+		setAttrs(sq)
+	end
+	if stress > 1 then
+		log("stress x%d: squads keep %d times their soldiers; one player may fill the server cap (%d)", stress, stress, Barracks.MaxPerServer)
+	else
+		log("stress off: normal squads and caps")
+	end
+end
+function BarracksService:Stress() return stress end
+
+-- DEBUG SoldierReport: every squad to the Output
+function BarracksService:Report()
+	print(("[Barracks] report: %d soldiers alive (server cap %d, per player %d), step %s ms a frame"):format(aliveCount,
+		Barracks.MaxPerServer, playerCap(), tostring(workspace:GetAttribute("SoldierStepMs"))))
+	for obj, sq in pairs(squads) do
+		local alive, states = 0, {}
+		for _, s in ipairs(sq.Soldiers) do
+			if not s.Dead then
+				alive += 1
+				states[s.State] = (states[s.State] or 0) + 1
+			end
+		end
+		local st = {}
+		for k, v in pairs(states) do table.insert(st, k .. " " .. v) end
+		table.sort(st)
+		local m = obj.Model
+		print(("[Barracks]   %s's %s (%s): %d/%d alive (%s), %s DPS, soldier %s HP; %d kills, %s damage, %d trained, %d lost%s"):format(
+			ownerName(sq), sq.Item.Name, tostring(sq.Item.Rarity), alive, squadSize(sq), table.concat(st, ", "),
+			short(sq.Stats.SquadDps), short(sq.Stats.Health), sq.Kills, short(sq.Damage), sq.Trained, sq.Lost,
+			(m and m:GetAttribute("SquadCapped")) and " (held back by a cap)" or ""))
 	end
 end
 
@@ -687,8 +808,13 @@ function BarracksService:Init()
 	folder.Name = "Soldiers"
 	folder:ClearAllChildren()
 	folder.Parent = workspace
-	-- after PlacementService (structures first) and before CombatService (players last): Main's ORDER
-	EnemyService:AddTargetProvider(provider)
+	-- first in the list (it gives way to a touched structure by itself, see the provider), so a soldier beats a
+	-- structure's lure and a player in reach; falls back to the end of the list on an EnemyService without the block
+	if EnemyService.AddTargetProviderFirst then
+		EnemyService:AddTargetProviderFirst(provider)
+	else
+		EnemyService:AddTargetProvider(provider)
+	end
 	PlacementService:OnAdded(onAdded)
 	PlacementService:OnRemoved(onRemoved)
 	for _, obj in pairs(PlacementService:GetAll()) do onAdded(obj) end

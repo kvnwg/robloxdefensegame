@@ -43,10 +43,10 @@ Barracks.Size = { Depth = 0.74, Wall = 3.4, WallPerWidth = 0.2, Roof = 0.32, Por
 
 -- Squad strength. DPS of the whole squad = DpsFrac x the DPS of a single-target turret of the same Chance (D8:
 -- Balance.BaseDps x Chance^Exponent x TierDpsMult, with the global FireRateMult x DamageMult buff), split over the
--- soldiers. The squad's health = SquadHealthFrac x the building's health (after mutation and trait), split too.
+-- soldiers. Each soldier has SquadHealthFrac x the building's health (after mutation and trait) over the squad size.
 -- Monsters hit soldiers like they hit structures (WaveMath.StructureDamage), so both live on the same scale.
 Barracks.DpsFrac = 0.6
-Barracks.SquadHealthFrac = 0.6
+Barracks.SquadHealthFrac = 1.0
 Barracks.AttackRate = 1.25          -- swings a second (Swift / Brutal / Tempest / Perfect change it; DPS follows)
 Barracks.HealthK = 220              -- building health of a new item = HealthK x Chance^0.45 (the numbers below)
 
@@ -78,7 +78,7 @@ Barracks.MaxPerPlayer = 15
 Barracks.MaxPerServer = 40
 Barracks.MinPerPlayer = 6
 Barracks.DeathLinger = 0.9          -- seconds a fallen soldier's model stays for the client's fall-over (then destroyed)
-Barracks.Log = true                 -- server Output: one line per soldier kill and death, and per-barracks totals
+Barracks.Log = true                 -- server Output: soldier deaths, retrains, 10-second squad totals; "Verbose" adds every kill
 
 -- Clients (SoldierController).
 Barracks.Client = {
