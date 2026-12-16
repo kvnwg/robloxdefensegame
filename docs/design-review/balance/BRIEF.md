@@ -1,5 +1,7 @@
 # Balance model: put it into Studio and check it (user request 2026-12-16)
 
+> **On hold (2026-12-16):** don't start yet. The tuned numbers clash with the open "strong turrets" line in `docs/FIXES.md` (Legendary turrets would no longer clear late Grasslands fast), and the user is choosing which ask wins. Start only once the balance line in `docs/FIXES.md` says the hold is over; the numbers below may change.
+
 For the Claude Code session on the PC. The user, word for word:
 > i need a system thats genuinely smart to balance the strength of monsters against the strenght of turrets and how to still make it a challenge where u need to rebirth in order to stay in teh game. need to balance things like roll speed upgrades, cost of that against how much monsters give and how much damage tehy do so on so forth. are u able to make a complex system taht takes in all those things?
 > alongside of course, additional turets and structures as they start doing better and better
