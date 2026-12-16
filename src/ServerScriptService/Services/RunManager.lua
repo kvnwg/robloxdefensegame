@@ -446,6 +446,34 @@ local DEBUG = {
 			spawnEnemy(e, part and { part } or spawns)
 		end
 	end,
+	-- manning (ManningService): get on your nearest turret from wherever you stand; ManLog toggles a log of every
+	-- turret's shots per second and damage per shot, on its own and manned (arg = seconds to record)
+	ManNearest = function(_, player)
+		if player then require(script.Parent.ManningService):DebugMountNearest(player) end
+	end,
+	ManLog = function(seconds, player)
+		if player then require(script.Parent.ManningService):DebugLog(player, tonumber(seconds) or 30) end
+	end,
+	-- Barracks (BarracksService, docs/design-review/barracks/BRIEF.md): every barracks into each bag (commonest first),
+	-- every squad to the Output, every soldier removed (the squads train again), and the stress test (squads x3 and one
+	-- player may fill the server cap, for frame times with every barracks full; press again to stop)
+	BarracksKit = function()
+		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
+		local list = {}
+		for _, item in ipairs(ItemCatalog.All) do
+			if item.Kind == "Barracks" then table.insert(list, item) end
+		end
+		table.sort(list, function(a, b) return a.Chance < b.Chance end)
+		for _, p in ipairs(Players:GetPlayers()) do
+			for _, item in ipairs(list) do RunPlayerService:AddItem(p, { ItemId = item.Id, Trait = "Sturdy", SellValue = 1 }) end
+		end
+	end,
+	SoldierReport = function() require(script.Parent.BarracksService):Report() end,
+	ClearSoldiers = function() require(script.Parent.BarracksService):ClearSoldiers() end,
+	SoldierStress = function(k)
+		local Barracks = require(script.Parent.BarracksService)
+		Barracks:SetStress(Barracks:Stress() > 1 and 1 or (tonumber(k) or 3))
+	end,
 	GiveItem = function(itemId, mutation)
 		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
 		local item = type(itemId) == "string" and ItemCatalog.Get(itemId)

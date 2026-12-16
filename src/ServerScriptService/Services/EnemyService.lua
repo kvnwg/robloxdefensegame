@@ -465,6 +465,22 @@ function EnemyService:SetHuntProvider(provider)
 	huntProvider = provider
 end
 
+---------------------------------------------------------------- Barracks soldiers (Services.BarracksService)
+-- Everything EnemyService does for the Barracks' soldiers is in this block. Their target provider goes first in the
+-- list and gives way by itself to a structure the monster touches, so a monster picks, in order: a structure in its
+-- way (touching it) > a soldier next to it (Data.Barracks Fight: within MonsterAggro, at most MaxEngaged on one
+-- soldier, bosses always) > a structure that lures it (AttractRadius) > a player in reach; with none of those it
+-- hunts the nearest player. Soldiers keep out of placed things like monsters do (Solids), and their hits show in
+-- the turret colour (damage numbers).
+function EnemyService:AddTargetProviderFirst(provider)
+	table.insert(providers, 1, provider)
+end
+function EnemyService:Solids()
+	return solidProvider and solidProvider.Solids() or nil
+end
+FX_KIND.Soldier = FX_KIND.Turret
+---------------------------------------------------------------- end of the Barracks block
+
 local losParams = RaycastParams.new()
 losParams.FilterType = Enum.RaycastFilterType.Include
 local function hasLineOfSight(from: Vector3, to: Vector3): boolean

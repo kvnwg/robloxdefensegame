@@ -13,6 +13,8 @@
 -- Moving parts of the signature designs (Util.TurretDesigns): any Model in a turret with attribute Spin (deg/s),
 -- Swing (deg amplitude, SwingSpeed rad/s) or Bob (studs, BobSpeed rad/s) turns / swings about SpinAxis (its
 -- PrimaryPart's space, default Y) or floats up and down, carried by the base, head or barrel it sits in.
+-- Manning (Controllers.ManningController): the turret you man points straight at your aim every frame (SetManned,
+-- PoseNow right after the camera); other players' manned turrets follow AimAt as usual. YawOf gives a head's yaw.
 
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -286,9 +288,11 @@ local function step(st, dt, now, serverNow)
 	local m = st.Model
 	local rest = st.Hitbox.CFrame * st.YawRel
 
-	-- pick the aim point: a shot seen on this client, else the replicated attribute
+	-- pick the aim point: your own aim while you man it, a shot seen on this client, else the replicated attribute
 	local target
-	if st.LocalAim and now - st.LocalAimAt < IDLE_AFTER then
+	if st.ManAim then
+		target = st.ManAim
+	elseif st.LocalAim and now - st.LocalAimAt < IDLE_AFTER then
 		target = st.LocalAim
 	else
 		local a, t = m:GetAttribute("AimAt"), m:GetAttribute("AimTime")
@@ -313,8 +317,12 @@ local function step(st, dt, now, serverNow)
 		rate = LIFE.ScanRate
 	end
 
-	st.Yaw = wrap(st.Yaw + wrap(tYaw - st.Yaw) * (1 - math.exp(-rate * dt)))
-	st.Pitch += (tPitch - st.Pitch) * (1 - math.exp(-PITCH_RATE * dt))
+	if st.ManAim then
+		st.Yaw, st.Pitch = wrap(tYaw), tPitch -- manned: the gun is where you look, no smoothing
+	else
+		st.Yaw = wrap(st.Yaw + wrap(tYaw - st.Yaw) * (1 - math.exp(-rate * dt)))
+		st.Pitch += (tPitch - st.Pitch) * (1 - math.exp(-PITCH_RATE * dt))
+	end
 	if st.FreshRecoil then
 		st.FreshRecoil = false -- show the full kick on the shot frame
 	else
@@ -387,6 +395,41 @@ local function onShot(from, targets, projectile)
 	end
 end
 
+---------------------------------------------------------------- manning (Controllers.ManningController)
+-- point: where the gunner aims (the gun turns to it at once, every frame); nil: back to normal.
+function TurretAimController.SetManned(model, point)
+	if not states[model] then track(model) end
+	local st = states[model]
+	if not st then return end
+	st.ManAim = point
+	if point == nil then
+		st.PosedAt = nil
+		st.ScanMode = nil
+	end
+end
+
+-- Poses one turret now (called right after the camera moves, so the gun never trails the crosshair).
+function TurretAimController.PoseNow(model, dt)
+	local st = states[model]
+	if not st or not st.Hitbox.Parent then return end
+	table.clear(parts)
+	table.clear(cframes)
+	st.Acc = 0
+	step(st, math.clamp(dt or 0, 0, 0.25), os.clock(), workspace:GetServerTimeNow())
+	st.PosedAt = os.clock()
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+	table.clear(parts)
+	table.clear(cframes)
+end
+
+-- The head's yaw (radians, 0 = the turret's front, turning left is positive), nil if the turret isn't animated here.
+function TurretAimController.YawOf(model)
+	local st = states[model]
+	return st and st.Yaw or nil
+end
+
 function TurretAimController:Start()
 	task.spawn(function()
 		placedFolder = workspace:WaitForChild("Placed", math.huge)
@@ -432,7 +475,9 @@ function TurretAimController:Start()
 		table.clear(cframes)
 		for _, st in pairs(states) do
 			local hb = st.Hitbox
-			if hb.Parent then
+			if st.ManAim and st.PosedAt and now - st.PosedAt < 0.1 then
+				-- posed by ManningController after the camera (PoseNow)
+			elseif hb.Parent then
 				local dist = (hb.Position - camPos).Magnitude
 				if dist <= RADIUS then
 					st.Acc += dt

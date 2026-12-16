@@ -110,6 +110,10 @@ Audio.Sfx = {
 	Explosion    = { Id = id(138533090376585), Volume = 0.55, Pitch = 0.07, Gap = 0.12 },    -- Explosion Blast Impact Boom
 	EnemyHit     = { Id = id(9113225986), Volume = 0.3, Pitch = 0.1, Gap = 0.09 },           -- Axe Impact Giant Thuddy Hits On Wood Floor 5 (PSE)
 	SpikeHit     = { Id = id(9113225986), Volume = 0.2, Speed = 1.35, Pitch = 0.12, Gap = 0.12 }, -- the same axe hit, higher: a spiked ring stabs (StructureFxController)
+	-- Barracks soldiers (SoldierController): ids already used above, tuned for little soldiers
+	SoldierHit   = { Id = id(9113225986), Volume = 0.16, Speed = 1.2, Pitch = 0.12, Gap = 0.12 },  -- the axe hit, lighter: a soldier's swing lands
+	SoldierFall  = { Id = id(9125640290), Volume = 0.28, Speed = 0.8, Pitch = 0.08, Gap = 0.25 },  -- Magic Poofs (PSE), lower: a soldier falls
+	SoldierReady = { Id = id(9125819208), Volume = 0.26, Speed = 1.25, Pitch = 0.05, Gap = 0.4 },  -- Metal Clangs (PSE), higher: a trained soldier steps out
 	EnemyDeath   = { Id = id(9125640290), Volume = 0.35, Pitch = 0.08, Gap = 0.1 },          -- Magic Poofs Short Breathy Bursts (PSE)
 	PlayerHurt   = { Id = id(130233922989465), Volume = 0.5, Pitch = 0.05, Gap = 0.4 },      -- StackyAssets RN - Crystal Hit1
 

@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local ItemStats = require(RS.Shared.Util.ItemStats)
+local BarracksMath = require(RS.Shared.Util.BarracksMath)
 local NumberFormat = require(RS.Shared.Util.NumberFormat)
 local Traits = require(RS.Shared.Data.Traits)
 local UIKit = require(script.Parent.UIKit)
@@ -39,6 +40,7 @@ local STAT_ICONS = {
 	Damage = "Damage", FireRate = "FireRate", Range = "Range", Blast = "Range", Splash = "Damage",
 	Chains = "FireRate", Slow = "Frost", Regen = "Heart", Attract = "Range", Kills = "Kills",
 	Pierce = "Damage", Melt = "Damage", Spill = "Damage", SpikeDps = "Damage", SpikeTargets = "Damage",
+	SquadDps = "Damage", Soldiers = "Turret", Train = "Timer", -- a barracks (Data.Barracks)
 }
 local STAT_TIPS = {
 	Damage = "Damage per hit", FireRate = "Shots per second", Range = "Targeting range (studs)",
@@ -48,6 +50,8 @@ local STAT_TIPS = {
 	Spill = "A kill passes its leftover damage on to this many more enemies",
 	Attract = "Enemies within this radius attack it instead of you", Kills = "Enemies it has killed",
 	SpikeDps = "Damage a second to every monster touching it", SpikeTargets = "How many monsters it hurts at once",
+	SquadDps = "Damage a second of its whole squad", Soldiers = "Soldiers it keeps fighting in front of it",
+	Train = "Seconds to train a fallen soldier again",
 }
 
 local function fmt(n)
@@ -350,6 +354,13 @@ function SelectController:Start()
 			end
 			ringRadius, ringColor = stats.Range or 30, RING_COLORS.Range
 		else
+			if kind == "Barracks" and item.Barracks then
+				-- barracks: the squad it keeps (BarracksMath with this one's mutation and trait, as its tag shows)
+				local sq = BarracksMath.Squad(item, mutationId, traitId)
+				stat("SquadDps", "", fmt(sq.SquadDps) .. " squad dps")
+				stat("Soldiers", "", tostring(sq.Count) .. " soldiers")
+				stat("Train", "", fmt(sq.Train) .. "s to train")
+			end
 			if kind == "Spikes" then
 				-- spiked ring: hurts every monster touching it (GameConfig.Spikes, StructureEffectService)
 				stat("SpikeDps", "💥", fmt(stats.Damage or 0) .. "/s each")
@@ -363,7 +374,7 @@ function SelectController:Start()
 				ringRadius, ringColor = stats.AttractRadius, RING_COLORS.Attract
 			end
 		end
-		if item.Category == "Turret" or kind == "Spikes" then
+		if item.Category == "Turret" or kind == "Spikes" or kind == "Barracks" then
 			stat("Kills", "☠", "0 kills")
 		end
 		local rows = math.ceil(order / 2)
@@ -421,8 +432,8 @@ function SelectController:Start()
 	rayParams.FilterType = Enum.RaycastFilterType.Include
 
 	local function trySelect(ray: Ray)
-		if BuildController.IsBuilding() then
-			return
+		if BuildController.IsBuilding() or player:GetAttribute("Manning") ~= nil then
+			return -- building, or manning a turret (clicks fire it: ManningController)
 		end
 		local placed = workspace:FindFirstChild("Placed")
 		if not placed then

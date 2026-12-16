@@ -10,7 +10,7 @@ local TurretRoles = require(Data:WaitForChild("TurretRoles"))
 local TurretDesigns = require(Data:WaitForChild("TurretDesigns"))
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 
-local CATEGORY_MODULES = { "Turrets", "Structures" }
+local CATEGORY_MODULES = { "Turrets", "Structures", "Barracks" } -- Barracks: Data.Barracks.Items (structures that train soldiers)
 
 local ItemCatalog = {}
 
@@ -137,7 +137,8 @@ table.insert(CATEGORY_MODULES, "Traps")
 local TrapRules = require(script.Parent:WaitForChild("TrapRules"))
 
 for _, moduleName in ipairs(CATEGORY_MODULES) do
-	for _, item in ipairs(require(Data:WaitForChild(moduleName))) do
+	local list = require(Data:WaitForChild(moduleName))
+	for _, item in ipairs(list.Items or list) do
 		assert(not ItemCatalog.ById[item.Id], "Duplicate item Id: " .. tostring(item.Id))
 		local rarity = Rarities.FromChance(item.Chance)
 		item.Rarity = rarity.Id
@@ -148,6 +149,8 @@ for _, moduleName in ipairs(CATEGORY_MODULES) do
 			applySpikes(item, rarity)
 			TrapRules.Apply(item, rarity)
 		end
+		-- Barracks: the building's size by tier, its own trait list and its squad's stats (Util.BarracksMath)
+		if item.Kind == "Barracks" then require(script.Parent:WaitForChild("BarracksMath")).Apply(item, rarity) end
 		ItemCatalog.ById[item.Id] = item
 		table.insert(ItemCatalog.All, item)
 	end

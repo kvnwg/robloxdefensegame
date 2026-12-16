@@ -7,7 +7,9 @@
 -- Only turrets within UI.TurretTag.MaxDistance of the camera get one. Tunables: Data.UI.TurretTag.
 -- Structures get a smaller tag too (user request 2026-12-14: "wherever an item is, always have its rarity
 -- shown"): tier name + what it is (WALL, ROOM...) and the health bar, within StructureMaxDistance. A spiked ring shows
--- the damage a second it deals to every monster touching it instead, like a turret's DPS.
+-- the damage a second it deals to every monster touching it instead, like a turret's DPS. A barracks (Data.Barracks)
+-- shows its squad's DPS and a SQUAD pill: soldiers alive / kept, filling in the tier colour while one trains (LIMIT
+-- when a soldier cap holds it back; model attributes from BarracksService).
 -- Tags that overlap on screen (turrets mounted side by side on a platform, a crowd seen from afar) don't pile up:
 -- the most important one stays (damaged first, then rarer, turrets before structures, then nearer) and the others fade out
 -- until they separate again (declutter, every frame; tuning UI.TurretTag.Declutter). A platform or room with
@@ -24,6 +26,7 @@ local UI = require(RS.Shared.Data.UI)
 local Rarities = require(RS.Shared.Data.Rarities)
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local ItemStats = require(RS.Shared.Util.ItemStats)
+local BarracksMath = require(RS.Shared.Util.BarracksMath)
 local NumberFormat = require(RS.Shared.Util.NumberFormat)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
@@ -53,6 +56,11 @@ function TurretTagController.DpsOf(model)
 	if not item then return nil, nil end
 	local st = ItemStats.Compute(item, model:GetAttribute("Mutation"), model:GetAttribute("Trait"))
 	if item.Kind == "Spikes" then return st.Damage or 0, item end -- per monster touching it, every second
+	if item.Kind == "Barracks" then -- the whole squad's
+		local dps = model:GetAttribute("SquadDps")
+		if type(dps) == "number" then return dps, item end
+		return BarracksMath.Squad(item, model:GetAttribute("Mutation"), model:GetAttribute("Trait")).SquadDps or 0, item
+	end
 	return (st.Damage or 0) * (st.FireRate or 0), item
 end
 
@@ -62,7 +70,9 @@ local function make(model)
 	if not hb or not item then return nil end
 	local tier = Rarities.ById[item.Rarity]
 	local isTurret = item.Category == "Turret"
+	local isBarracks = item.Kind == "Barracks"
 	local SC = isTurret and 1 or (CFG.StructureScale or 0.8)
+	local extraH = isBarracks and math.floor(17 * SC + 0.5) or 0 -- the SQUAD pill (and the list's padding)
 
 	local cf, size = model:GetBoundingBox()
 	local top = (cf.Position.Y + size.Y / 2) - hb.Position.Y
@@ -70,7 +80,7 @@ local function make(model)
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "Tag_" .. tostring(model:GetAttribute("PlacedId"))
 	bb.Adornee = hb
-	bb.Size = UDim2.new(CFG.StudsW * SC, CFG.Width * SC, CFG.StudsH * SC, CFG.Height * SC)
+	bb.Size = UDim2.new(CFG.StudsW * SC, CFG.Width * SC, CFG.StudsH * SC, CFG.Height * SC + extraH)
 	bb.StudsOffsetWorldSpace = Vector3.new(0, top + CFG.Lift, 0)
 	bb.MaxDistance = isTurret and CFG.MaxDistance or (CFG.StructureMaxDistance or 90)
 	bb.LightInfluence = 0
@@ -114,7 +124,7 @@ local function make(model)
 	dpsLabel.FontFace = UIKit.Fonts.Display
 	dpsLabel.TextColor3 = Color3.new(1, 1, 1)
 	dpsLabel.RichText = true
-	if isTurret or item.Kind == "Spikes" then
+	if isTurret or item.Kind == "Spikes" or isBarracks then
 		-- a spiked ring's number is the damage a second to each monster touching it, drawn at the structure tag's scale
 		local size = math.floor(CFG.DpsSize * SC + 0.5)
 		dpsLabel.Size = UDim2.new(1, 0, 0, size + 2)
@@ -134,9 +144,50 @@ local function make(model)
 	ds.Color, ds.Thickness = CFG.Stroke, 2
 	ds.Parent = dpsLabel
 
+	-- a barracks' squad: SQUAD alive/kept on a dark pill that fills in the tier colour while a soldier trains
+	local squad
+	if isBarracks then
+		local pill = Instance.new("Frame")
+		pill.Name = "Squad"
+		pill.LayoutOrder = 3
+		pill.Size = UDim2.fromOffset(math.floor(CFG.Health.Width * SC + 0.5), math.floor(15 * SC + 0.5))
+		pill.BackgroundColor3 = Color3.fromRGB(45, 38, 62)
+		pill.BackgroundTransparency = 0.15
+		pill.BorderSizePixel = 0
+		pill.ClipsDescendants = true
+		pill.Parent = root
+		Instance.new("UICorner", pill).CornerRadius = UDim.new(0.5, 0)
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.Color = 1.5, Color3.fromRGB(20, 16, 30)
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = pill
+		local train = Instance.new("Frame")
+		train.Name = "Train"
+		train.Size = UDim2.fromScale(0, 1)
+		train.BackgroundColor3 = (tier and tier.Color) or Color3.new(1, 1, 1)
+		train.BackgroundTransparency = 0.2
+		train.BorderSizePixel = 0
+		train.Parent = pill
+		Instance.new("UICorner", train).CornerRadius = UDim.new(0.5, 0)
+		local text = Instance.new("TextLabel")
+		text.Name = "Text"
+		text.BackgroundTransparency = 1
+		text.Size = UDim2.fromScale(1, 1)
+		text.FontFace = UIKit.Fonts.Display
+		text.TextSize = math.floor(CFG.UnitSize * SC + 0.5)
+		text.TextColor3 = Color3.new(1, 1, 1)
+		text.Text = "SQUAD"
+		text.ZIndex = 2
+		text.Parent = pill
+		local tstroke = Instance.new("UIStroke")
+		tstroke.Color, tstroke.Thickness = CFG.Stroke, 1.5
+		tstroke.Parent = text
+		squad = { Pill = pill, Train = train, Text = text, Stroke = stroke, TrainEnd = -1, Label = "" }
+	end
+
 	local hpBack = Instance.new("Frame")
 	hpBack.Name = "Health"
-	hpBack.LayoutOrder = 3
+	hpBack.LayoutOrder = 4
 	hpBack.Visible = false
 	hpBack.Size = UDim2.fromOffset(math.floor(CFG.Health.Width * SC), CFG.Health.Height)
 	hpBack.BackgroundColor3 = Color3.fromRGB(45, 38, 62)
@@ -159,7 +210,8 @@ local function make(model)
 	RarityText.Apply(tierLabel, item.Rarity)
 	return {
 		Gui = bb, Root = root, Tier = tierLabel, Hp = hpBack, Fill = fill, Frac = 1, Scale = scale, Alpha = 1, Want = 1,
-		Lift = top + CFG.Lift, BaseLift = top + CFG.Lift, PxW = CFG.Width * SC, PxH = CFG.Height * SC, StW = CFG.StudsW * SC, StH = CFG.StudsH * SC,
+		Lift = top + CFG.Lift, BaseLift = top + CFG.Lift, PxW = CFG.Width * SC, PxH = CFG.Height * SC + extraH, StW = CFG.StudsW * SC, StH = CFG.StudsH * SC,
+		Squad = squad,
 		Rank = ((tier and tier.Order) or 0) * 2 + (isTurret and 1 or 0),
 	}
 end
@@ -169,6 +221,7 @@ local function drop(model)
 	if not t then return end
 	tags[model] = nil
 	RarityText.Clear(t.Tier)
+	if t.Squad and t.Squad.Tween then t.Squad.Tween:Cancel() end
 	t.Gui:Destroy()
 end
 
@@ -187,6 +240,39 @@ local function refreshHealth(model, t)
 		if math.abs(f - t.Frac) > 0.001 then
 			t.Frac = f
 			TweenService:Create(t.Fill, HP_TWEEN, { Size = UDim2.fromScale(math.max(f, 0.06), 1), BackgroundColor3 = healthColor(f) }):Play()
+		end
+	end
+end
+
+-- a barracks' SQUAD pill (attributes from BarracksService): alive / kept, the fill runs over the soldier's training
+local GOLD = Color3.fromRGB(255, 194, 26)
+local function refreshSquad(model, t)
+	local q = t.Squad
+	if not q then return end
+	local alive = tonumber(model:GetAttribute("SoldiersAlive")) or 0
+	local max = tonumber(model:GetAttribute("SoldiersMax")) or 0
+	local capped = model:GetAttribute("SquadCapped") == true
+	local label = string.format("%s %d/%d", capped and "LIMIT" or "SQUAD", alive, max)
+	if label ~= q.Label then
+		q.Label = label
+		q.Text.Text = label
+		q.Stroke.Color = capped and GOLD or Color3.fromRGB(20, 16, 30)
+	end
+	local t0 = tonumber(model:GetAttribute("TrainStart")) or 0
+	local t1 = tonumber(model:GetAttribute("TrainEnd")) or 0
+	local training = t1 > 0 and t1 > t0 and not capped
+	local key = training and t1 or 0
+	if key ~= q.TrainEnd then
+		q.TrainEnd = key
+		if q.Tween then q.Tween:Cancel() q.Tween = nil end
+		if training then
+			local now = workspace:GetServerTimeNow()
+			local f = math.clamp((now - t0) / (t1 - t0), 0, 1)
+			q.Train.Size = UDim2.fromScale(f, 1)
+			q.Tween = TweenService:Create(q.Train, TweenInfo.new(math.max(0.05, t1 - now), Enum.EasingStyle.Linear), { Size = UDim2.fromScale(1, 1) })
+			q.Tween:Play()
+		else
+			q.Train.Size = UDim2.fromScale(0, 1)
 		end
 	end
 end
@@ -227,6 +313,7 @@ local function update()
 			if t then
 				if t.Gui.Adornee ~= hb then t.Gui.Adornee = hb end
 				refreshHealth(model, t)
+				refreshSquad(model, t)
 				local carries = false
 				local half = hb.Size * 0.5
 				if cat == "Structure" then
@@ -249,6 +336,7 @@ local function update()
 				-- a host's tag sits among its turrets: hidden while undamaged; when it is hit it rises above them
 				-- (not AlwaysOnTop: a CanvasGroup doesn't draw in an AlwaysOnTop billboard)
 				t.Mounted = carries and not t.Hp.Visible
+					or model:GetAttribute("MannedBy") == Players.LocalPlayer.UserId -- the turret you man (ManningController)
 				local lift = t.BaseLift
 				if carries and t.Hp.Visible then
 					for other, o in pairs(tags) do

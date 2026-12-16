@@ -82,7 +82,7 @@ function ProgressionService:FreeRebirth(player, n)
 end
 
 -- Shop ------------------------------------------------------------------------------------
-function ProgressionService:Shop(player, action, id)
+function ProgressionService:Shop(player, action, id, expect)
 	local d = DataService:GetData(player)
 	if not d or type(action) ~= "string" then return false, "Bad request" end
 	if action == "Rebirth" then
@@ -155,10 +155,14 @@ function ProgressionService:Shop(player, action, id)
 		if not d.OwnedDice[id] then return false, "You don't own that die" end
 		d.EquippedDie = id
 	elseif action == "BuyUpgrade" then
-		-- id = branch id: buys the next hex of that branch (Data.UpgradeTree)
+		-- id = branch id: buys the next hex of that branch (Data.UpgradeTree). expect (optional): the level the client
+		-- means to buy; a request for a level already owned is refused, so a repeated request never buys twice
+		local level = d.Upgrades[id] or 0
+		local want = expect ~= nil and tonumber(expect) or nil
+		if want and want <= level then return false, "Already bought" end
+		if want and want > level + 1 then return false, "Try again" end -- the client is ahead of the save: it refreshes
 		local okBuy, why = UpgradeTree.CanBuy(d.Upgrades, id)
 		if not okBuy then return false, why end
-		local level = d.Upgrades[id] or 0
 		local cost = UpgradeTree.CostFor(id, level + 1)
 		if not Wallet.Spend(player, cost) then return false, "Not enough Coins" end
 		d.Upgrades[id] = level + 1
@@ -431,9 +435,9 @@ end
 
 function ProgressionService:Init()
 	local RateLimit = require(script.Parent.RateLimit)
-	Remotes.ShopRequest.OnServerInvoke = function(player, action, id)
+	Remotes.ShopRequest.OnServerInvoke = function(player, action, id, expect)
 		if not RateLimit(player, "Shop", 0.2) then return false, "Slow down" end
-		local ok, a, b = pcall(self.Shop, self, player, action, id)
+		local ok, a, b = pcall(self.Shop, self, player, action, id, expect)
 		if not ok then warn("[ProgressionService] " .. tostring(a)) return false, "Error" end
 		return a, b
 	end
