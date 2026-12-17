@@ -528,8 +528,12 @@ function ManningHud.ShowPrompt(prompt, inputType)
 	local hb = prompt.Parent
 	if not (hb and hb:IsA("BasePart")) then return end
 	local P = UIM.Prompt
-	local s = UIKit.hudScale()
-	local w, h = math.floor(P.Width * s), math.floor(P.Height * s)
+	-- small and see-through (user request 2026-12-17, "should be much smaller and opaque"); on phones the card is the
+	-- button, so it keeps a tappable size and is not scaled down
+	local touch = inputType == Enum.ProximityPromptInputType.Touch
+	local s = touch and 1 or UIKit.hudScale()
+	local w = math.floor((touch and P.TouchWidth or P.Width) * s)
+	local h = math.floor((touch and P.TouchHeight or P.Height) * s)
 	local bb = UIKit.new("BillboardGui", {
 		Name = "ManPromptUI", Adornee = hb, AlwaysOnTop = true, Active = true, LightInfluence = 0, ResetOnSpawn = false,
 		Size = UDim2.fromOffset(w, h), ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ClipsDescendants = false,
@@ -538,55 +542,50 @@ function ManningHud.ShowPrompt(prompt, inputType)
 		Name = "Card", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1),
 	}, bb)
-	-- the label: a dark pill; the key cap overlaps its left end
+	-- the label: one line on see-through dark glass; the key cap overlaps its left end
 	local key = h
-	local inset = math.floor(key * 0.55)
+	local inset = math.floor(key * P.Overlap)
 	local pill = UIKit.new("Frame", {
 		Name = "Pill", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, inset, 0.5, 0),
-		Size = UDim2.new(1, -inset, 0, math.floor(h * 0.8)), BackgroundColor3 = C.Panel, BorderSizePixel = 0,
+		Size = UDim2.new(1, -inset, 0, math.floor(h * 0.8)), BackgroundColor3 = C.Ink, BackgroundTransparency = P.Glass,
+		BorderSizePixel = 0,
 	}, card)
-	UIKit.corner(pill, UIKit.T.Radius.M)
-	UIKit.stroke(pill, 2.5, C.Ink)
-	UIKit.gradient(pill, Color3.fromRGB(176, 176, 186))
-	local textX = key - inset + math.floor(8 * s)
+	UIKit.corner(pill, UIKit.T.Radius.S)
+	UIKit.stroke(pill, 1.5, C.Ink).Transparency = P.GlassStroke
+	local textX = key - inset + math.floor(6 * s)
 	UIKit.label(pill, {
-		Name = "Title", Text = "MAN TURRET", Position = UDim2.new(0, textX, 0, math.floor(4 * s)),
-		Size = UDim2.new(1, -textX - math.floor(8 * s), 0.54, -math.floor(3 * s)), TextXAlignment = Enum.TextXAlignment.Left,
-		Max = math.floor(19 * s),
+		Name = "Title", Text = "MAN TURRET", Position = UDim2.fromOffset(textX, 0),
+		Size = UDim2.new(1, -textX - math.floor(8 * s), 1, 0), TextXAlignment = Enum.TextXAlignment.Left,
+		Max = math.floor((touch and P.TouchText or P.Text) * s),
 	})
-	UIKit.label(pill, {
-		Name = "Sub", Text = subText(), RichText = true, Body = true, TextColor3 = C.TextDim,
-		Position = UDim2.new(0, textX, 0.54, 0), Size = UDim2.new(1, -textX - math.floor(8 * s), 0.36, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, Max = math.floor(12 * s),
-	})
-	-- the key cap: a chunky gold key
+	-- the key cap: a small gold key, solid so the key reads at a glance
 	local cap = UIKit.new("Frame", {
 		Name = "Key", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(key, key),
 		BackgroundColor3 = C.Gold, BorderSizePixel = 0, ZIndex = 3,
 	}, card)
-	UIKit.corner(cap, UIKit.T.Radius.M)
-	UIKit.stroke(cap, 2.5, C.Ink)
+	UIKit.corner(cap, UIKit.T.Radius.S)
+	UIKit.stroke(cap, 2, C.Ink)
 	UIKit.lip(cap)
 	if inputType == Enum.ProximityPromptInputType.Gamepad then
 		UIKit.new("ImageLabel", {
 			Name = "Button", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46),
-			Size = UDim2.fromScale(0.68, 0.68), ZIndex = 4, Image = UIS:GetImageForKeyCode(prompt.GamepadKeyCode),
+			Size = UDim2.fromScale(0.72, 0.72), ZIndex = 4, Image = UIS:GetImageForKeyCode(prompt.GamepadKeyCode),
 			ScaleType = Enum.ScaleType.Fit,
 		}, cap)
-	elseif inputType == Enum.ProximityPromptInputType.Touch then
+	elseif touch then
 		UIKit.icon(cap, M.Buff.Icon, {
 			Name = "Tap", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46),
-			Size = UDim2.fromScale(0.72, 0.72), ZIndex = 4,
+			Size = UDim2.fromScale(0.7, 0.7), ZIndex = 4,
 		})
 	else
 		local l = UIKit.label(cap, {
 			Name = "Letter", Text = "E", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45),
-			Size = UDim2.fromScale(0.7, 0.64), Max = math.floor(28 * s), ZIndex = 4,
+			Size = UDim2.fromScale(0.72, 0.68), Max = math.floor(P.Key * s), ZIndex = 4,
 		})
 		local st = l:FindFirstChild("TextStroke")
 		if st then
 			st.Color = C.GoldDeep:Lerp(Color3.new(0, 0, 0), 0.35)
-			st.Thickness = 2
+			st.Thickness = 1.5
 		end
 	end
 	-- a tap or click on the card is the prompt's key (phones have no key)

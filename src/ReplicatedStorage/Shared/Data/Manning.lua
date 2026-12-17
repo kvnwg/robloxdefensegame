@@ -15,11 +15,18 @@ local Manning = {}
 Manning.FireRateMult = 1.5 -- shots per second x this
 Manning.DamageMult = 1.5 -- damage per shot x this
 
--- how close you must be to get on: studs from the turret's side (flat), and how far below / above its floor you
--- may stand (a turret on a roof can be manned from the ground next to the room)
-Manning.Reach = 7
-Manning.ReachBelow = 14
-Manning.ReachAbove = 8
+-- how close you must be to get on (user request 2026-12-17, "requeires u to literally be right next to the turret";
+-- until then 7 studs from the turret or from anywhere on the structure it is mounted on):
+--   * beside it: within Reach studs (flat) of the turret's side, your feet between its floor - ReachBelow and
+--     its floor + ReachAbove;
+--   * a turret on a structure (a roof, a wall top, a fortress room) also from right under it: beside or inside that
+--     structure (Reach studs of its side), within Roof.Reach studs (flat) of the turret, your feet between the
+--     structure's floor - ReachBelow and the turret's floor.
+-- The server allows 2 studs more, for lag (ManningService). Shared rule: Util.ManningAim.CanReach.
+Manning.Reach = 3
+Manning.ReachBelow = 4
+Manning.ReachAbove = 4
+Manning.Roof = { Reach = 4.5 } -- inside the room right under it counts too (BoxDistance 0)
 
 -- aiming
 Manning.Aim = {
@@ -61,9 +68,10 @@ Manning.Camera = {
 	EnterSeconds = 0.22,
 	LeaveSeconds = 0.32,
 	StartPitch = -8, -- degrees: you start looking a little down the barrel
-	FadeDepth = 3.2, -- parts of the turret this close in front of your eye (studs x size scale)...
-	FadeDegrees = 7, -- ...that cover the middle of the view (this many degrees around the crosshair) turn see-through
-	FadeTo = 0.86, -- was 0.75 until 2026-12-17: a light part right in front of the eye (a Mortar's hammer) read as a pale slab
+	-- the gun you man is hidden on your own screen (user request 2026-12-17: "manning the turret makes the turret block
+	-- ur vision. it should just be a marker thing in the middle when ur manning it"): it fades out over EnterSeconds
+	-- as the camera moves in and back in over LeaveSeconds as you get off (ManningController). Until then only the
+	-- parts right in front of the eye turned see-through (FadeDepth / FadeDegrees / FadeTo, gone).
 	CollideMargin = 0.5, -- the eye stays this far in front of a wall behind the turret
 }
 
@@ -92,7 +100,15 @@ Manning.UI = {
 	},
 	Fire = { Size = 104, Margin = 28 }, -- the FIRE button on phones (bottom left; the left thumb fires, the right aims)
 	GetOff = { Size = 70 }, -- the GET OFF button on phones covers the jump button's spot
-	Prompt = { Width = 232, Height = 56 }, -- the MAN TURRET prompt over a turret
+	-- the MAN TURRET card over a turret you can get on (user request 2026-12-17, "should be much smaller and opaque";
+	-- until then 232 x 56 with a second line): a small gold key cap and one line on see-through dark glass
+	-- (Glass: the label's background transparency, GlassStroke its outline's). Width / Height at full HUD scale. On
+	-- phones the card is the button (no key), so it uses TouchWidth / TouchHeight and is not scaled down: a tap target
+	-- stays at least 44 px (UIKit.T.Touch).
+	Prompt = {
+		Width = 128, Height = 28, TouchWidth = 164, TouchHeight = 44, Text = 13, TouchText = 16, Key = 16, TouchKey = 22,
+		Overlap = 0.5, Glass = 0.4, GlassStroke = 0.55,
+	},
 }
 
 return Manning

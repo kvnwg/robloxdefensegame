@@ -17,7 +17,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 ### Map rework (all-worlds Map rules)
 1. Press Play, start a run, fly the camera around: hills, peaks, valleys and edge mountains; the area around the map centre is flat with a stone plaza; dirt paths lead to 4 gates at the edges.
 2. Enemies walk on the ground (not floating or buried) along the paths toward the centre and then chase you.
-3. Hold Shift (or the RUN button on a phone in Test > Device) to sprint.
+3. Hold Shift (gamepad: click the left stick) to sprint. On a phone (Test > Device) push the thumbstick to its edge to run and ease off to walk (no RUN button since 2026-12-17).
 4. Solo runs have no ROLL STATION stall near the plaza. To see it: Test > Clients and Servers, 2 players, start a run; the wooden stall appears ~46 studs from the map centre, facing it.
 
 ### Phase 3: Rolling
@@ -162,8 +162,8 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 
 ### Luxury pass 5: Progress you can feel
 1. Press Play: in the lobby the DAILY calendar opens by itself after ~4 s (the DAILY tile has a red dot). Day 1 glows gold; CLAIM DAY 1 gives the reward (toast); the button then counts down to the next UTC day.
-2. QUESTS tile > DAILY: 3 quests with progress bars. Start a run and kill enemies / roll / place turrets: the bars fill (pushed about once a second), a "Quest complete" toast shows, CLAIM gives the reward. Placing a picked-up turret again doesn't count.
-3. ACHIEVE tab: lifetime goals with progress; finished ones are first with CLAIM and a gold toast "Achievement unlocked". Badges with id 0 are skipped (see Needs the user).
+2. QUESTS tile > DAILY: 3 quests with progress bars. Start a run and kill enemies / roll / place turrets: the bars fill (pushed about once a second); no toast pops up (since 2026-12-17), the tile gets its red dot, CLAIM gives the reward. Placing a picked-up turret again doesn't count.
+3. ACHIEVE tab: lifetime goals with progress; finished ones are first with CLAIM (no toast since 2026-12-17). Badges with id 0 are skipped (see Needs the user).
 4. TITLES tab: unlocked titles (e.g. Rookie from First Blood) can be equipped; your name + title float over your head (Shimmer / Rainbow titles move). REMOVE clears it. SKINS tab: equip an unlocked roll skin (e.g. Ember after 1,000 kills); rolls then show an aura + motes around the build-up orb and extra particles in the skin colors (tier colors stay).
 5. DEBUG > **Unlock worlds** is not a clear; to see the ceremony start a run, DEBUG > **+5 waves** up to wave 100 and **Kill all**: slow motion, the camera circles the map centre, fireworks, black bars and a WORLD CLEARED card with the world name, "+N Cash" and "World 2: Desert unlocked!"; tap to skip. The usual WORLD CLEARED screen follows.
 6. LOBBY: the newly unlocked world's portal trembles, its chains shatter in a burst of light and a "World 2: Desert unlocked!" toast shows. It plays only once (SeenUnlockedWorld).
@@ -171,7 +171,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 ### Luxury pass 1–4 and 6
 1. Press Play: the loading screen (gold logo over a grassy hill with turrets, gold bar, tips) fades into the lobby island: fountain, PLAY button bottom-centre, Dice Shop (west), Index museum (east), leaderboards (north), 8 world portals (locked ones sealed). Walk up to a die: a card with BUY / EQUIP and an effect preview. Walk up to a portal: info card with PLAY (opens the PLAY menu with that world picked).
 2. Start a run, DEBUG > **+1K coins**, **Luck x1M**, roll: rare pulls build up (screen dims, heartbeats, roll bar glows), burst in the tier color with its own sound and banner; some flicker through rarer tiers first. Land a few "xN LUCK" results: a big pulsing chain multiplier grows and the music pitch rises; it shatters when an item lands.
-3. Kill enemies: coins fly into the Coin counter, which counts up; "+1 Index entry!" toasts slide in for new items; item cards have rarity borders (animated for Mythic+).
+3. Kill enemies: coins fly into the Coin counter, which counts up; new items pop no toast (since 2026-12-17); item cards have rarity borders (animated for Mythic+).
 4. Wave start: the camera sweeps over the map to the gates (any key/tap skips), then the WAVE banner. Boss waves: a boss name card with silhouette, title and HP bar; boss hits freeze-frame briefly. DEBUG > **Hurt me 25%** x3: below 25% of your health the screen edge pulses red and a heartbeat alarm plays.
 5. With a turret augment (e.g. after wave 10), turrets glow at the base; idle turrets scan and pause.
 6. Footsteps change with the ground (grass, stone plaza, wood); each world has its ambient sounds; music is calmer between waves and louder on busy and boss waves.
@@ -183,7 +183,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 1. Press Play: big gold Coins bottom-left, glossy tiles on the left, coloured pills top-centre (Dice, Index, Shop), Claim pill + gear top-right, a featured offer with spinning rays on the right that changes every 4 s. No weapons or hotbar anywhere.
 2. Claim: Daily Rewards with a red header, Day 1–6 tiles and a tall Day 7; today's tile glows gold; "Reward Ready!" claims it (check stamps in). Gear: Settings with ON/OFF pills and yellow sliders.
 3. Start a run, DEBUG > +1K coins, roll: each result pops in a small slot top-centre (3D item on a tier-coloured gem, tilted "1 in N", name). Luck multipliers pop as big "X2"/"X3" badges with a scatter, then line up left of the slot and fly into the next item. DEBUG > Luck x1M: rare pulls add rays and sparkles; 1 in 1K+ for you zooms to the centre with the build-up. (There is no FOCUS button since 2026-12-17.)
-4. Bottom bar: BAG (count), ROLL hexagon (cost / FREE), AUTO on/off, BUILD (count of placeable items), ODDS (no FOCUS since 2026-12-17); Coins and Luck chips above it.
+4. Bottom bar: BAG (count), ROLL hexagon (cost / FREE), AUTO on/off, BUILD (count of placeable items) (no ODDS or FOCUS since 2026-12-17); Coins and Luck chips above it.
 5. Place turrets of several tiers (DEBUG > Luck x1M): Epic has a spinning ring, Legendary a gold column and orbiting orbs, Mythic flames and runes, Divine a light pillar, Cosmic a galaxy disc, Infinite rainbow glitch. Placing flashes a ring; gates flare at wave start. Settings > Performance trims the effects.
 6. UPGRADE tile: full-screen hex map; drag/pinch; tap a grey hex for its tooltip, tap again to buy (turns blue, next hexes reveal from "?"). Health needs Damage I first.
 7. INDEX tile: 4-wide grid of slowly swaying 3D items with rarity borders and "1 in N"; mutation tabs left, filters right; tap a tile for its card.
@@ -244,7 +244,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
    - Infinite rainbow with rainbow smoke and an occasional red/cyan glitch.
 2. (The reel cards are gone since the bloom pop.)
 3. Tap a placed turret: its name on the card has its tier's ramp (and shine from Legendary). The tier line under it matches.
-4. Bag and ODDS: item names and tier names are in their tier's colours. Infinite rows slowly cycle the rainbow.
+4. Bag and Index: item names and tier names are in their tier's colours. Infinite rows slowly cycle the rainbow.
 5. Lobby Item Index museum: the case plaques' tier names glow (stars on Celestial, smoke on Cosmic and Infinite).
 6. Close buttons on the turret card, Odds and Build show a plain "X" (no empty box).
 
@@ -370,7 +370,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 
 ### UI theme and casino roll sounds (2026-12-14)
 1. Open each menu (Shop, Dice, Upgrades, Index, Quests, Spin, Boosts, Settings, Rebirth, Bag, Odds, PLAY): each has a charcoal body, a coloured checkered header in its tile's colour with a big glossy icon and a white stroked title, and a red square X in the same spot. Tabs are grey pills, the active one in the header colour; buttons are glossy colour blocks with white stroked labels.
-2. In a run the wave card and boss bar are charcoal checkered cards; TURRETS (orange) and STRUCTURES (blue) are glossy blocks with a turning 3D model sticking out of the top (D16); ODDS (grey) has its icon (FOCUS was removed 2026-12-17).
+2. In a run the wave card and boss bar are charcoal checkered cards; TURRETS (orange) and STRUCTURES (blue) are glossy blocks with a turning 3D model sticking out of the top (D16); (ODDS and FOCUS were removed 2026-12-17).
 3. Each roll: a slot-machine ding as the result pops in. Landing on a Luck multiplier plays a jackpot ping (higher for bigger multipliers); x5 and up adds casino bells, x10 and up the jackpot jingle.
 4. Open Settings: the gear in the header is a glossy 3D gear. Open the Lucky Spin: a colourful casino wheel with blinking rim bulbs, a prize icon on each wedge, the amounts along the rim and a red pointer at the top. On a phone (Test > Device > iPhone) the pointer stays clear of the "One free spin every day!" line.
 5. At each wave start a blue GET READY ribbon and a huge gold WAVE N slam in below the roll result (red BOSS WAVE on boss waves), with no box behind them.
@@ -454,11 +454,11 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 5. Give yourself a Stilt Platform and a Dandelion Mortar (`DebugRequest("GiveItem", "StiltPlatform")`, `"DandelionMortar"`). Place the platform; in build mode the mortar shows 5 roof pads on it (4 corners + centre). Mount mortars on the corners. The centre pad then says "Too close to another turret".
 6. No mines roll and the Odds list has none.
 7. `DebugRequest("SpawnEnemy", "ThistleWalker 25 Spawn1")`: the goblins walk in as a loose crowd with space between them, not stacked into one spot; small ones step aside for trolls.
-8. Test > Device > iPhone: the wave card, roll slot and Claim pill share the top row without overlapping; "+1 Index entry!" toasts appear below the roll slot, not on its item name.
+8. Test > Device > iPhone: the wave card, roll slot and Claim pill share the top row without overlapping; toasts (e.g. "Bag full") appear below the roll slot, not on its item name.
 
 ### TURRETS and STRUCTURES buttons (D16)
 1. Press Play, PLAY SOLO, DEBUG > Luck x1M or give yourself a few turrets and structures (`DebugRequest("GiveItem", "PebbleShooter")`, `"StoneKeep"`).
-2. The roll bar shows ODDS, an orange **TURRETS** button with a grey 3D gatling swaying on top, EQUIP BEST ("Turrets 0/3 · Structures 0/3"), a blue **STRUCTURES** button with a grey 3D castle (no FOCUS since 2026-12-17; the band ends just past STRUCTURES). Each red badge counts that kind in your bag.
+2. The roll bar shows an orange **TURRETS** button with a grey 3D gatling swaying on top, EQUIP BEST ("Turrets 0/3 · Structures 0/3"), a blue **STRUCTURES** button with a grey 3D castle (no ODDS or FOCUS since 2026-12-17; the band ends just past STRUCTURES). Each red badge counts that kind in your bag.
 3. Tap TURRETS: the model spins once and the TURRETS panel opens: orange header with the 3D gatling, "TURRETS N", "Bag n/30 · Rerolls n", only turret cards, "Select items to sell" and "Sell N unused". Tap X.
 4. Tap STRUCTURES: the blue STRUCTURES panel with only structures and its own "Sell N unused". PLACE on a card starts build mode.
 5. Press EQUIP BEST, then open either panel: the turret hotbar disappears with the roll bar and comes back when the panel closes.
@@ -489,7 +489,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 4. In a wave, let an enemy hit you (or DEBUG > Hurt me 25%): a bump with each hit, at most twice a second.
 5. A Luck multiplier landing gives a quick double tick. A rare pull's build-up heartbeats each thump, and the burst kicks. A cutscene pull (1 in 1K+) rumbles hard.
 6. Lucky Spin: each wedge tick vibrates lightly and the prize gives a swell.
-7. Finish a daily quest: a "Quest complete" toast with a chime. Unlock an achievement: a gold toast with the level-up sound.
+7. Finish a daily quest or unlock an achievement: no toast (user request 2026-12-17, "no random popups"); its tile gets the red dot.
 8. Two clients in a party: when the leader presses START, the last 5 seconds tick, rising.
 9. Settings > SFX at 0: the vibrations above still play.
 
@@ -526,7 +526,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 11. Sell a structure with a turret on it: the turret goes back to your bag, as before.
 
 ### New structures, tag declutter (2026-12-15; lanterns removed 2026-12-16)
-1. Press Play, PLAY SOLO. Open ODDS: the list includes Aurora Deck, Prismatic Rampart, Nebula Dais and Paradox Barrier, and no lantern (206 items in the game since D30).
+1. Press Play, PLAY SOLO. Open the Index: it includes Aurora Deck, Prismatic Rampart, Nebula Dais and Paradox Barrier, and no lantern (206 items in the game since D30).
 2. Place a Stilt Platform and mount two turrets side by side on its roof (build mode, roof pads). From the plaza only one tag shows where they overlap, and the platform's own tag is hidden. Move the camera until they separate: both turret tags fade in.
 3. Let enemies hit the platform: its tag and health bar appear above the turrets, clear of their models.
 4. Test > Device > iPhone: place two spiked rings next to each other; their tags never run into each other (the rarer one stays).
@@ -571,7 +571,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 Screenshot each step at desktop size and on Test > Device > iPhone into `docs/design-review/roll-slot/`.
 1. Press Play, PLAY SOLO, Auto Roll on for 2 minutes: every result blooms around the gem's centre (no diagonal slide
    up-left), and the odds, name and tier line stay fully on screen under the top edge.
-2. Settings (ODDS) > "Skip animations below" 1 in 100: quick results arriving while the previous one shrinks away show
+2. Settings > "Skip animations below" 1 in 100: quick results arriving while the previous one shrinks away show
    at full size in the slot's centre (they used to keep shrinking into the top-left corner).
 3. A Luck chain of 1 to 4 badges, then an item: the item blooms right of the badges, then the slot slides back to the
    centre. Rejoin mid-chain: the row is rebuilt and the slot sits centred with it.
@@ -633,7 +633,7 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 2. **Pull 10K**: it starts the same, then the orb cracks, the music tape-stops, the camera swings up over you, a light column and ground rings rise, the counter climbs, everything implodes to a point, the screen shatters like glass, and the item stands giant in the world (about 9.3 s). Your column stays faint and thin for a few seconds after.
 3. Tap during the SURGE after a second: it jumps to the burst and is over in about a second. Tap during the CATACLYSM after the shatter: it goes straight back to your camera.
 4. Start a wave and wait until monsters reach you, then **Pull 10K**: they freeze when the screen goes dark, get thrown back at the shatter, and you take no damage until it is over.
-5. ODDS > "Skip animations below:" tap until it reads "1 in 10K": **Pull 1K** shows no cutscene; **Pull 10K** still plays. Set it back to Off.
+5. Settings > "Skip animations below:" tap until it reads "1 in 10K": **Pull 1K** shows no cutscene; **Pull 10K** still plays. Set it back to Off.
 6. Test > Device > iPhone: both cutscenes fill the whole screen (no gaps at the sides), and the thumbstick and jump button disappear for the CATACLYSM and come back after.
 7. To freeze a beat for a screenshot: in the client command bar `game.Players.LocalPlayer:SetAttribute("CutsceneHoldAt", 2.8)` (seconds from the Jam; clear it with nil). `CutsceneTimeScale` 0.25 slows it down.
 
@@ -765,14 +765,13 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 5. Click 4 px above and left of a hex's middle in the Start hex's row or column (e.g. Roll Speed I): its card opens
    (until 2026-12-17 such a click logged "click on empty space").
 6. Phone (Device emulator, iPhone 17 Pro landscape): tap the tile, then tap Roll Speed I's middle: its card opens, not
-   Start's (the gui's corner there is the safe area, 62, 78). Double-tap 5 grey hexes: 5 buys. The RUN button is
-   hidden while the tree is open. In the emulator a mouse press is a finger; in `user_mouse_input` the game's px are
+   Start's (the gui's corner there is the safe area, 62, 78). Double-tap 5 grey hexes: 5 buys. In the emulator a mouse press is a finger; in `user_mouse_input` the game's px are
    the mouse's x - 62, y - 20.
 7. Drag the tree up under the Coins bar: the hexes darken under the top band and the hint stays readable; the bottom
    hexes fade under the band above CLOSE.
 
 ### Spiked rings, no lanterns (2026-12-16)
-1. Press Play, PLAY SOLO. ODDS lists no lantern (Grasslands: 153 items); the Index (206 items) has no lantern tiles; a long Auto Roll never gives one.
+1. Press Play, PLAY SOLO. The Index (206 items) has no lantern tiles; a long Auto Roll never gives one.
 2. DEBUG SetWave 20, START WAVE. From the client command bar give a ring: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "ThornRing")` (then `RazorHalo`, `EndlessThornwheel`). Place it on a road about 60 studs out.
 3. Monsters near it turn to it and crowd round it (never inside), take orange damage numbers and die; bursts fly off the spikes next to them with a soft stab. Every 5 s the Output prints `[StructureEffectService] <ring> (<tier>) of <you>: X damage/s to N monsters, K kills in 5 s`. Fliers pass over it unhurt.
 4. Walk in through the ring's gap: walking monsters can't reach you while it stands (fliers still can). DEBUG Hit structure 30% next to it: the tag's health bar drops, and an Epic+ ring heals back.
@@ -782,17 +781,34 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 8. Old save: edit `ProfileTemplate` for one Play as in `docs/design-review/spike-rings/BRIEF.md` (Checks 3: lanterns in the Index, the rarest pull and a checkpoint's bag and placed list). The Output prints `[ProgressionService] <you>: removed items cleared from the save (3 entries)`, the Index shows no lantern, and CONTINUE restores the checkpoint without them. Undo the edit.
 9. After a death in a run, damage numbers, structure tags and health bars still show (they used to vanish after the first death).
 
+### No collection popups, no ODDS, one Lucky Spin, phone auto-run (2026-12-17)
+1. Fresh profile, PLAY SOLO, let Auto Roll find a few new items and finish a daily quest: no "+1 Index entry!",
+   "Index complete", "Quest complete", "Achievement unlocked", "New title" or "New roll skin" toast shows. The
+   tile of what can be claimed gets its red dot and the Claim pill counts it. Toasts for what you press (a buy, a
+   claim) and run events (bag full, checkpoint, rebirth unlocked) still show.
+2. The roll bar has no ODDS button; the band still looks balanced at desktop and phone size. Settings still has
+   "Skip animations below".
+3. The right column (under the featured offer) has no Lucky Spin button; the Spin tile on the left rail opens the
+   wheel and shows its red dot when a spin is ready.
+4. Test > Device (a phone): no RUN button. Walk with the thumbstick half out: `Humanoid.WalkSpeed` is the walk speed;
+   push it to the edge: the sprint speed (with a small buzz); pull it back under 3/4: walk again. On PC Shift still
+   sprints, on a gamepad the left stick click.
+
 ### Manning a turret (2026-12-16)
-1. Solo run, place a turret, walk up to it: a MAN TURRET card with E shows over it (gamepad X; tap it on phones).
-   Other players' turrets get none.
-2. Press E: first person behind the gun, no zooming out; crosshair, MANNING caption ("1.5x FIRE RATE · 1.5x DAMAGE")
-   and a Manning slot in the buff tray.
+1. Solo run, place a turret, walk up to it: the small MAN TURRET card (a gold E key and one line on dark glass) shows
+   over it only once you stand right beside it (3 studs from its side; walk back to 5 studs and it goes). Gamepad X;
+   on phones the card is bigger and you tap it. Other players' turrets get none.
+2. Press E: first person behind the gun, no zooming out; the turret fades out of your view as the camera moves in
+   (its parts, sparkles and tag), leaving the crosshair, the MANNING caption ("1.5x FIRE RATE · 1.5x DAMAGE") and a
+   Manning slot in the buff tray. Try a big gun too (a Mortar or a Legendary): nothing of it blocks the view. A
+   second test client still sees the turret and you on it.
 3. Hold left click (R2, FIRE on phones): it fires where you aim; it doesn't fire on its own. Gold crosshair on a
    monster, hitmarkers on hits.
 4. DEBUG **Man log** before and after manning: the Output shows x1.50 fire rate and x1.50 damage for that turret.
-5. E (X, GET OFF) gets you off beside the turret. Build mode, photo mode, dying, the turret going and the run ending
-   get you off too.
-6. A roof turret can be manned from the ground beside its room. In a break, Space (gamepad Y) starts the wave while
+5. E (X, GET OFF) gets you off beside the turret, and it fades back in as it was (sparkles too). Build mode, photo
+   mode, dying, the turret going and the run ending get you off too.
+6. A roof turret can be manned from right under it, on the ground beside its room (or inside the room); from the far
+   side of a big fortress the card doesn't show. In a break, Space (gamepad Y) starts the wave while
    you man a turret. Menus that open while manning free the mouse and stop firing.
 7. On a fortress, man a turret on a room, then stack a piece on that room (a second player or DEBUG): the room is cut
    down, the turret slides down with it and gets you off; you land beside it, not floating, and the Output stays clean.
@@ -818,7 +834,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 6. Bag: pads show LANDING HIT. Tags: WAR BELL / LAUNCH PAD. Select card: bell Lure, Rings every, Stops them (Mythic+); pad Landing hit, Reach, Kills.
 
 ### Axe arches, lightning fences, flame braziers (2026-12-16)
-1. Press Play, PLAY SOLO. ODDS in Grasslands lists 153 items; the Index has 206 (with the war bells and launch pads).
+1. Press Play, PLAY SOLO. The Index has 206 items (with the war bells and launch pads).
 2. DEBUG SetWave 20, START WAVE. From the client command bar: `for _, id in ipairs({ "ChoppingArch", "CopperCoilFence", "IronFireBowl" }) do game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", id) task.wait(0.35) end` (rarer ones: IronPendulumGate, StormPylons, CinderCleaverArch, AuroraPylons, DragonfireBrazier, TwinMoonArch, StarcurrentFence, EternalPendulum, EverflameBrazier).
 3. Axe arch: place it across a road so the road runs through the opening. The blade swings side to side; monsters walking under it are chopped as the head passes (sparks, a chop, orange numbers). Every 5 s the Output prints `[StructureEffectService] Chopping Arch (Uncommon) of <you>: X damage/s to N monsters, K kills in 5 s`. Monsters walk through the opening and only attack a leg they walk into. Twin Moon Arch and Eternal Pendulum have two blades a quarter swing apart.
 4. Lightning fence: place it across a road. Arcs crackle between the pylons; a monster crossing gets a bolt that jumps on to a monster near it. Starcurrent Fence: 3 jumps, and fliers crossing at arc height are zapped.

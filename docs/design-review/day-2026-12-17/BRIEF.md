@@ -176,6 +176,57 @@ These aren't user asks, so they aren't on the fix list. Note each fix in STUDIO.
    - TESTING step 7 of the spiked rings: a wall held over a ring says "Something is in the way".
    - The hit stop on fliers, and under a CATACLYSM (Part D).
 
+## Part 9: today's new asks, ready to sync (added during the day)
+The user asked these in the cloud chat today; the code is in `src/`. FIXES lines (all 2026-12-17):
+- "no random popups for index entries or anything of that nature"
+- "remove the odds section at the bottom left"
+- "we shouldn't have lucky spin twice, like on the top right."
+- "remove run button for phones, if they stretch the joycon to the edge it should just auto run"
+- "the man turret pop up option should be much smaller and opaque. and requeires u to literally be right next to the turret"
+- "manning the turret makes the turret block ur vision. it should just be a marker thing in the middle when ur manning it"
+
+More is coming later today, in a Part 10: the menus as tabs (Index with Stats and Quests, Spin with Boosts, Upgrades
+with Dice), the smaller wave card with AUTO WAVE inside, and turrets inside spiked rings. Don't start those from the
+FIXES lines; wait for Part 10.
+
+**Sync, without losing your own work:**
+1. If you changed anything in Studio today that isn't pushed yet, back it up to `src/`, commit and push it first.
+2. `git pull origin claude/practical-archimedes-kd7my4`. If git stops on a conflict in a script you also changed,
+   keep both changes, then go on.
+3. `python tools/verify_export.py` lists these as MISMATCH (changed in git), plus one MISSING in `src/`:
+   - Data: `GameConfig`, `Haptics`, `RollPresentation`, `UI`, `Manning`; Util: `ManningAim`;
+   - Services: `ProgressService`, `ProgressionService`, `ManningService`;
+   - Controllers: `BuildUI`, `HUDController`, `NotifyController`, `ProgressMenuController`, `RollController`,
+     `SprintController`, `ManningController`, `ManningHud`;
+   - `Controllers.OddsController` was deleted in git: delete it in Studio.
+   Put each changed one into Studio, compiling it with `loadstring` first. Regenerate the manifest; `verify_export`
+   should show 0 problems. If it lists anything else, a script you changed and didn't push, stop and sort that out
+   first.
+4. In Studio, delete the phone RUN button if it is a gui object (`StarterGui`, named `SprintButton`); until then
+   `SprintController` hides it.
+
+**Check each, then move its FIXES line to Done with the proof:**
+1. **No collection popups:** TESTING "No collection popups, no ODDS, one Lucky Spin, phone auto-run" step 1. A log
+   of the toasts shown is proof enough (NotifyController), plus one screenshot of the red dot.
+2. **No ODDS:** step 2. Desktop and phone screenshots of the roll bar. If the band looks lopsided without it, fix the
+   spacing (Design quality bar: two rounds).
+3. **One Lucky Spin:** step 3, desktop and phone screenshots.
+4. **Phone auto-run:** step 4.
+   - `SprintController` reads the stick from `PlayerGui.TouchGui.TouchControlFrame.DynamicThumbstickFrame`, with its
+     `ThumbstickStart` (the ring) and `ThumbstickEnd` (the knob) (`GameConfig.Player.TouchRun`).
+   - Print that tree once in the device emulator. If the names differ, fix `TouchRun`.
+   - Log `WalkSpeed` with the stick half out, at the edge and pulled back. If the emulator can't drag the stick,
+     say so in STUDIO.md and leave the line for the user to check on a phone.
+5. **MAN TURRET card and reach:** TESTING "Manning a turret" steps 1 and 6.
+   - Screenshots of the new card on desktop and phone, with the old card's size for comparison (`Data.Manning.UI.Prompt`
+     was 232 × 56).
+   - Its label is on see-through dark glass. The user said "opaque", but the card was already solid, so it was read as
+     see-through. If it looks weak over a bright turret, raise `Glass` (0.4) a little, but keep it see-through.
+   - Log the server's answer to a `Mount` from 6 studs out (command bar: walk there, then fire `ManRequest`): "Get
+     closer to man it".
+6. **The gun hidden while manning:** TESTING "Manning a turret" steps 2 and 5. Screenshots while manning a small gun
+   and a big one (a Mortar, a Legendary), and after getting off, with its sparkles back.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;

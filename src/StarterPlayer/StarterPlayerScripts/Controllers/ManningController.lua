@@ -3,15 +3,16 @@
 -- faster and do 1.5x more damage. make sure taht's written as a buffer somewhere on the screen that makes sense").
 -- Tuning: Data.Manning. Server: Services.ManningService decides everything; this only asks and shows.
 --
--- Getting on: next to one of your own placed turrets (or the structure it is mounted on) a MAN TURRET prompt shows:
---   E on a keyboard, X on a gamepad, tap it on a phone. It is a ProximityPrompt drawn in the game's own style
+-- Getting on: right beside one of your own placed turrets (a turret on a structure also from right under it, beside
+--   that structure; Data.Manning Reach / Roof) a small MAN TURRET card shows: E on a keyboard, X on a gamepad, tap it
+--   on a phone. It is a ProximityPrompt drawn in the game's own style
 --   (Style Custom), enabled only when the server would agree (ManningAim.CanReach, a run on, no menu open, not
 --   building, not in photo mode, nobody on that turret).
 -- On the gun: the camera eases into the gunner's eye and locks in first person (CameraMode LockFirstPerson: no
 --   zooming out). Hold left click (gamepad R2, the FIRE button on a phone) and the turret fires where the crosshair
 --   is. Every frame the gun turns straight to your aim (TurretAimController.SetManned / PoseNow, after the camera)
---   and your body turns around the gun's axis with it, so you always stand behind the barrel. Parts of the turret
---   right in front of your eye turn see-through. The aim goes to the server ~15 times a second (ManAim); after each
+--   and your body turns around the gun's axis with it, so you always stand behind the barrel. The gun itself is
+--   hidden on your own screen (fadeGun), so only the crosshair marks the middle. The aim goes to the server ~15 times a second (ManAim); after each
 --   manned shot the server answers (ManShot: hits, kills) for the crosshair kick and the hitmarker. The crosshair
 --   turns gold while a monster is on your aim (the server's aim assist, ManningAim.Pick) and dims with OUT OF RANGE
 --   when your aim is past the turret's range.
@@ -54,7 +55,6 @@ local A, CAM = M.Aim, M.Camera
 local RATE, DMG = ManningAim.Mult(M.FireRateMult), ManningAim.Mult(M.DamageMult)
 local BEGIN, END_, CANCEL = Enum.UserInputState.Begin, Enum.UserInputState.End, Enum.UserInputState.Cancel
 local SINK, PASS = Enum.ContextActionResult.Sink, Enum.ContextActionResult.Pass
-local AXES = { "X", "Y", "Z" }
 
 ---------------------------------------------------------------- other controllers (loaded when first needed)
 local function lazy(name)
@@ -262,52 +262,46 @@ local function gatherEnemies(axis, range)
 	return enemyList
 end
 
----------------------------------------------------------------- see-through: turret parts right in front of the eye
-local function updateFade(c, camCF)
-	local depth = CAM.FadeDepth * c.Scale
-	local grow = math.tan(math.rad(CAM.FadeDegrees)) * depth
-	local origin, dir = camCF.Position, camCF.LookVector
-	local want = c.FadeWant
-	table.clear(want)
+---------------------------------------------------------------- the gun hidden on your own screen
+-- (user request 2026-12-17: "manning the turret makes the turret block ur vision. it should just be a marker thing in
+-- the middle when ur manning it"; until then only the parts right in front of the eye turned see-through.)
+-- The turret you man fades out as the camera moves into the gunner's eye and back in as you get off: its parts and
+-- decals (LocalTransparencyModifier, so only you see it gone), its effects (sparkles, glows, beams: off while hidden)
+-- and your gunner's step (ridersStep). Its tag hides too (TurretTagController skips the turret you man). The
+-- crosshair is all that marks the middle. Other players still see the turret and you on it.
+local gunFade = {} -- turret model -> token of the fade running on it
+
+local function setGunHidden(c, a)
+	c.GunAlpha = a
 	for _, p in ipairs(c.Parts) do
-		if p.Parent and p.Transparency < 1 then
-			-- does the view ray (grown into a thin cone) go through the part's box within `depth` studs?
-			local cf, half = p.CFrame, p.Size * 0.5
-			local lo, ld = cf:PointToObjectSpace(origin), cf:VectorToObjectSpace(dir)
-			local tmin, tmax, ok = 0, depth, true
-			for _, ax in ipairs(AXES) do
-				local o, d, hh = lo[ax], ld[ax], half[ax] + grow
-				if math.abs(d) < 1e-6 then
-					if math.abs(o) > hh then
-						ok = false
-						break
-					end
-				else
-					local t1, t2 = (-hh - o) / d, (hh - o) / d
-					if t1 > t2 then t1, t2 = t2, t1 end
-					if t1 > tmin then tmin = t1 end
-					if t2 < tmax then tmax = t2 end
-					if tmin > tmax then
-						ok = false
-						break
-					end
-				end
+		if p.Parent then p.LocalTransparencyModifier = a end
+	end
+	local off = a >= 1
+	if off ~= c.FxOff then
+		c.FxOff = off
+		for fx, was in pairs(c.Fx) do
+			if fx.Parent then
+				fx.Enabled = was and not off
+				if off and fx:IsA("ParticleEmitter") then fx:Clear() end
 			end
-			if ok then want[p] = true end
 		end
 	end
-	for p in pairs(c.Faded) do
-		if not want[p] then
-			c.Faded[p] = nil
-			if p.Parent then p.LocalTransparencyModifier = 0 end
+end
+
+-- fade the gun of c to a (0 shown, 1 hidden) over seconds
+local function fadeGun(c, a, seconds)
+	local model = c.Model
+	local token = (gunFade[model] or 0) + 1
+	gunFade[model] = token
+	local from, t0 = c.GunAlpha or 0, os.clock()
+	task.spawn(function()
+		while gunFade[model] == token do
+			local k = seconds > 0 and math.min(1, (os.clock() - t0) / seconds) or 1
+			setGunHidden(c, from + (a - from) * (k * k * (3 - 2 * k)))
+			if k >= 1 then break end
+			RunService.RenderStepped:Wait()
 		end
-	end
-	for p in pairs(want) do
-		if not c.Faded[p] then
-			c.Faded[p] = true
-			p.LocalTransparencyModifier = CAM.FadeTo
-		end
-	end
+	end)
 end
 
 ---------------------------------------------------------------- input
@@ -412,11 +406,6 @@ local function aimStep(dt)
 		c.Origin, c.Dir = origin, dir
 		TurretAimController.SetManned(c.Model, point)
 		TurretAimController.PoseNow(c.Model, dt)
-		local now = os.clock()
-		if now - c.FadeAt >= 0.1 then
-			c.FadeAt = now
-			updateFade(c, camCF)
-		end
 	else
 		c.Locked, c.OutOfRange = false, false
 	end
@@ -470,16 +459,25 @@ enter = function(id)
 	local custom = cam.CameraType == Enum.CameraType.Custom
 	local base = holdZoom(custom and camDistance(cam) or 12)
 	local c = {
-		Id = id, Model = model, Hitbox = hb, Pivot = pivot, Seat = seat, Scale = math.max(0.5, hb.Size.X / 4),
+		Id = id, Model = model, Hitbox = hb, Pivot = pivot, Seat = seat,
 		Char = ch, Hum = hum, Root = root, HeadUp = ManningAim.HeadOffset(hum, root),
 		MinBack = hb.Size.Z / 2 * M.Seat.MinBack, Started = os.clock(), Ready = false,
 		Yaw = TurretAimController.YawOf(model) or 0, DragX = 0, DragY = 0,
-		SentAt = 0, SentFiring = false, FadeAt = 0, Faded = {}, FadeWant = {}, Parts = {},
+		SentAt = 0, SentFiring = false, Parts = {}, Fx = {},
 		Dist = base.Dist or 12, Mode = player.CameraMode, Jump = hum:GetStateEnabled(Enum.HumanoidStateType.Jumping),
 	}
 	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") and d ~= hb then table.insert(c.Parts, d) end
+		if d:IsA("BasePart") then
+			if d ~= hb then table.insert(c.Parts, d) end
+		elseif d:IsA("Decal") then -- Textures too
+			table.insert(c.Parts, d)
+		elseif d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") or d:IsA("Highlight") or d:IsA("Fire")
+			or d:IsA("Smoke") or d:IsA("Sparkles") or d:IsA("BillboardGui") or d:IsA("SurfaceGui") then
+			c.Fx[d] = d.Enabled
+		end
 	end
+	c.GunAlpha = c.Parts[1] and c.Parts[1].LocalTransparencyModifier or 0 -- a fade back in may still be running
+	fadeGun(c, 1, CAM.EnterSeconds) -- the gun fades out as the camera moves into the gunner's eye
 	c.JumpRect = ManningHud.JumpRect() -- read before jumping goes off (that hides the button)
 	cur = c
 	wantFire, touchFire = false, nil
@@ -536,9 +534,7 @@ leave = function(ask)
 	unbindInput()
 	if c.DiedConn then c.DiedConn:Disconnect() end
 	pcall(TurretAimController.SetManned, c.Model, nil)
-	for p in pairs(c.Faded) do
-		if p.Parent then p.LocalTransparencyModifier = 0 end
-	end
+	fadeGun(c, 0, CAM.LeaveSeconds) -- the gun comes back as the camera eases out
 	if c.Hum and c.Hum.Parent then
 		pcall(function() c.Hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, c.Jump ~= false) end)
 	end
@@ -634,8 +630,7 @@ local function refreshPrompts()
 			if can and hb and m:GetAttribute("MannedBy") == nil then
 				local host = byId[m:GetAttribute("ManHost") or ""]
 				local hhb = host and host.Parent and host.PrimaryPart
-				on = ManningAim.CanReach(root.Position, feet, hb.CFrame, hb.Size, hhb and hhb.CFrame, hhb and hhb.Size,
-					M.Reach, M.ReachBelow, M.ReachAbove, 0)
+				on = ManningAim.CanReach(root.Position, feet, hb.CFrame, hb.Size, hhb and hhb.CFrame, hhb and hhb.Size, M, 0)
 			end
 			if p.Enabled ~= on then p.Enabled = on end
 		end
@@ -646,7 +641,7 @@ end
 local function dropStep(r)
 	if r.Step then
 		r.Step.Folder:Destroy()
-		r.Step, r.StepAt = nil, nil
+		r.Step, r.StepAt, r.StepHide = nil, nil, nil
 	end
 end
 
@@ -658,7 +653,8 @@ local function cylinder(name, color, folder)
 	}, folder)
 end
 
-local function updateStep(r, hb, rootCF)
+-- hide: your own step's LocalTransparencyModifier (it hides with the gun you man, 0 for other gunners)
+local function updateStep(r, hb, rootCF, hide)
 	local ST = M.Step
 	local feetAbove = r.Pivot.Y + r.Seat.Y - r.RootUp + hb.Size.Y / 2 -- the gunner's feet above the turret's floor
 	if not rootCF or feetAbove <= M.Seat.StepFrom then
@@ -673,6 +669,13 @@ local function updateStep(r, hb, rootCF)
 		}
 		r.Step.Plate.Size = Vector3.new(ST.Thick, ST.Plate, ST.Plate)
 		r.Step.Rim.Size = Vector3.new(ST.Thick * 0.6, ST.Plate + ST.Rim * 2, ST.Plate + ST.Rim * 2)
+	end
+	hide = hide or 0
+	if r.StepHide ~= hide then
+		r.StepHide = hide
+		r.Step.Post.LocalTransparencyModifier = hide
+		r.Step.Plate.LocalTransparencyModifier = hide
+		r.Step.Rim.LocalTransparencyModifier = hide
 	end
 	local feet = rootCF.Position - Vector3.new(0, r.RootUp, 0)
 	if r.StepAt and (feet - r.StepAt).Magnitude < 0.02 then return end
@@ -711,7 +714,9 @@ local function ridersStep()
 				end
 			end
 			if r.RootUp then
-				updateStep(r, hb, cf or (root and root.Parent and root.Anchored and root.CFrame) or nil)
+				local c = cur
+				updateStep(r, hb, cf or (root and root.Parent and root.Anchored and root.CFrame) or nil,
+					r.Mine and c and c.Model == m and c.GunAlpha or 0)
 			end
 		end
 	end

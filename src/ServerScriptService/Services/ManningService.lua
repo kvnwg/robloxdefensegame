@@ -2,8 +2,8 @@
 -- on a turret to man that turret. and press e to dismount. when manning -ur automatically and only in first person, u
 -- shoot 1.5x faster and do 1.5x more damage"). Tuning: Data.Manning. Client: Controllers.ManningController.
 --
--- Getting on (remote ManRequest "Mount", placed id): your own turret, close enough (Manning.Reach, roofs allowed from
--- the ground below), nobody else on it, you alive, a run on. You are anchored behind its gun (the seat) facing where
+-- Getting on (remote ManRequest "Mount", placed id): your own turret, right beside it (Manning.Reach; a roof turret
+-- from right under it, Manning.Roof), nobody else on it, you alive, a run on. You are anchored behind its gun (the seat) facing where
 -- it faces. While you are on it, TurretService fires it only while you hold the trigger, at what you aim at,
 -- Manning.FireRateMult as often and Manning.DamageMult as hard (TurretService:SetManned).
 -- Aim (remote ManAim, unreliable, about 15 a second): the eye, the look direction and whether the trigger is held.
@@ -144,15 +144,14 @@ local function eyeFor(m, dir)
 	return (rp * CFrame.Angles(0, yaw, 0) * CFrame.new(m.Seat.Eye)).Position
 end
 
--- Close enough to get on: next to the turret, or next to the structure it is mounted on (a roof turret can be manned
--- from the ground beside the room). 2 studs more than the prompt allows, for lag.
+-- Close enough to get on: right beside the turret, or (a turret on a structure) right under it beside that structure
+-- (Data.Manning Reach / Roof, rule in Util.ManningAim.CanReach). 2 studs more than the prompt allows, for lag.
 local function inReach(obj, hum, root)
 	local hb = obj.Model.PrimaryPart
 	local host = obj.Host
 	local hhb = host and host.Model and host.Model.Parent and host.Model.PrimaryPart
 	local feet = root.Position.Y - ManningAim.RootAbove(hum, root)
-	return ManningAim.CanReach(root.Position, feet, hb.CFrame, hb.Size, hhb and hhb.CFrame, hhb and hhb.Size,
-		M.Reach, M.ReachBelow, M.ReachAbove, 2)
+	return ManningAim.CanReach(root.Position, feet, hb.CFrame, hb.Size, hhb and hhb.CFrame, hhb and hhb.Size, M, 2)
 end
 
 -- Where you are put down: beside the turret on the floor it stands on (behind where you aimed first, then the

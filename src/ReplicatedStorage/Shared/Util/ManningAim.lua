@@ -76,20 +76,24 @@ function ManningAim.BoxDistance(cf: CFrame, size: Vector3, pos: Vector3): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
--- Whether someone (root part at pos, feet at feet) can get on a turret (hitbox tCF, tSize): within reach (flat) of
--- the turret or of the structure it is mounted on (hCF, hSize; nil on the ground), with their feet between that
--- structure's floor - below and the turret's floor + above. slack: extra studs (the server allows a little more
--- than the prompt shows, for lag).
+-- Whether someone (root part at pos, feet at feet) can get on a turret (hitbox tCF, tSize) under the rule r
+-- (Data.Manning: Reach, ReachBelow, ReachAbove, Roof.Reach):
+--   * beside it: within r.Reach (flat) of its side, feet between its floor - r.ReachBelow and + r.ReachAbove;
+--   * a turret on a structure (hCF, hSize: that structure's hitbox; nil on the ground) also from right under it:
+--     within r.Reach of the structure's side (or inside it), within r.Roof.Reach of the turret, feet between the
+--     structure's floor - r.ReachBelow and the turret's floor.
+-- slack: extra studs (the server allows a little more than the prompt shows, for lag).
 function ManningAim.CanReach(pos: Vector3, feet: number, tCF: CFrame, tSize: Vector3, hCF: CFrame?, hSize: Vector3?,
-	reach: number, below: number, above: number, slack: number): boolean
+	r, slack: number): boolean
 	local floor = tCF.Position.Y - tSize.Y / 2
-	local low = floor
 	local d = ManningAim.BoxDistance(tCF, tSize, pos)
-	if hCF and hSize then
-		d = math.min(d, ManningAim.BoxDistance(hCF, hSize, pos))
-		low = math.min(low, hCF.Position.Y - hSize.Y / 2)
+	if d <= r.Reach + slack and feet >= floor - r.ReachBelow - slack and feet <= floor + r.ReachAbove + slack then
+		return true
 	end
-	return d <= reach + slack and feet >= low - below - slack and feet <= floor + above + slack
+	if not (hCF and hSize and r.Roof) then return false end
+	local hFloor = hCF.Position.Y - hSize.Y / 2
+	return d <= r.Roof.Reach + slack and ManningAim.BoxDistance(hCF, hSize, pos) <= r.Reach + slack
+		and feet >= hFloor - r.ReachBelow - slack and feet <= floor + slack
 end
 
 -- "1.5" for 1.5, "2" for 2 (multipliers in captions)
