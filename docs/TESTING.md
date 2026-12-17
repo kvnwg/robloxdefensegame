@@ -850,7 +850,8 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 5. E (X, GET OFF) gets you off beside the turret, and it fades back in as it was (sparkles too). Build mode, photo
    mode, dying, the turret going and the run ending get you off too.
 6. A roof turret can be manned from right under it, on the ground beside its room (or inside the room); from the far
-   side of a big fortress the card doesn't show. In a break, Space (gamepad Y) starts the wave while
+   side of a big fortress the card doesn't show. Inside the room, with the roof between the camera and the gun, the card still
+   shows (under the gun at head height) and E (or a tap on the card) gets you on; it used to stay hidden there. In a break, Space (gamepad Y) starts the wave while
    you man a turret. Menus that open while manning free the mouse and stop firing.
 7. On a fortress, man a turret on a room, then stack a piece on that room (a second player or DEBUG): the room is cut
    down, the turret slides down with it and gets you off; you land beside it, not floating, and the Output stays clean.
