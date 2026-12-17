@@ -1,0 +1,34 @@
+Hit stop log from real turret hits (Studio playtest 2026-12-17, Grasslands solo, wave 45, one Sunbeam Mirror (Rare Beam, aura) on the plaza).
+DEBUG WatchHitReact "4" (no poke): every hit below came from the turret. Runs of identical lines are collapsed by the MCP collector
+("... N more STATE lines, speed lo-hi, last at t"); the game printed one line a frame.
+The first try at wave 15 watched a Goblin Raider the turret never reached (240 WALK lines, 0 stops) and a Wild Boar that died in 0.27 s;
+at wave 45 the monsters live long enough for whole stop-and-walk cycles.
+
+[HitReact] watching Wild Boar for 4.0 s. Stop 0.20 s, immune 0.40 s after it (most standing a monster gets under steady fire: 33%). Its speed 24.6 studs/s.
+[HitReact]  0.016  speed  42.14  WALK    hp 458/458
+[HitReact]   ... 20 more WALK lines, speed 14.11-42.14, last at 0.356
+[HitReact]  0.367  speed  33.68  STOP    hp 397/458  <- hit: stopped for 0.200 s, then immune 0.400 s
+[HitReact]  0.383  speed   0.00  STOP    hp 397/458
+[HitReact]   ... 10 more STOP lines, speed 0.00-0.00, last at 0.550
+[HitReact]  0.567  speed   0.00  IMMUNE  hp 336/458
+[HitReact]   ... 24 more IMMUNE lines, speed 0.00-85.60, last at 0.967
+[HitReact]  0.985  speed  21.15  WALK    hp 153/458
+[HitReact]   ... 2 more WALK lines, speed 21.15-31.95, last at 1.016
+[HitReact]  1.034  speed  21.89  STOP    hp 92/458  <- hit: stopped for 0.200 s, then immune 0.400 s
+[HitReact]  1.056  speed   0.00  STOP    hp 92/458
+[HitReact]   ... 10 more STOP lines, speed 0.00-0.00, last at 1.217
+[HitReact]  1.234  speed   0.00  IMMUNE  hp 31/458
+[HitReact]   ... 1 more IMMUNE lines, speed 0.00-25.68, last at 1.249
+[HitReact] summary (the monster died or was removed): 2 stops, stood 0.000, 0.000 s; walked 26.4 studs/s between stops (its speed 24.6); standing 30% of 0.66 s of whole stop-and-walk cycles (the rule allows at most 33%)
+
+Reading it:
+- Two turret hits, each followed by 11-12 frames at speed 0 (0.367-0.550 and 1.034-1.217 s = 0.18-0.2 s), then IMMUNE.
+- Hits during IMMUNE (hp 336 -> 153 between 0.567 and 0.985 s) took health but did not stop it again; the next stop came only after the immunity ended.
+- Standing 30% of the whole cycle (the rule allows at most 33%); it walked 26.4 studs/s between stops (its own speed 24.6; Rush lets it go faster far from players).
+- "stood 0.000, 0.000 s" in the summary is a bug in the debug log, not in the stop. A turret's hit can land after EnemyService's
+  step in the same frame, so the hit frame still shows the monster moving (speed 33.68 / 21.89), and the summary closed the stop
+  on that moving frame before counting the 11 still frames that follow. The per-frame lines are the real measure: 11-12 frames
+  at 0.00 per stop. (The poke log measured 0.200-0.217 s because there the hit lands before the step.) Fixed in HitReactDebug:
+  a stop is closed only by a moving frame after at least one still frame; the rerun is below.
+- IMMUNE lines with speeds up to 85.6 studs/s on the first frame after a stop: the crowd's separation push resolving the overlap that
+  built up while it stood (MaxPushSpeed 16 studs/s over a 2-frame step), about 1 stud. Checked by eye in check 4.

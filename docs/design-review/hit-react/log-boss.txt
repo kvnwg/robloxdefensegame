@@ -1,0 +1,31 @@
+Hit stop log, boss (Studio playtest 2026-12-17, Grasslands solo, wave 50 boss Elder Treant, DEBUG SkipToBoss, START WAVE).
+DEBUG WatchHitReact "4 boss poke" with the player moved 70 studs from the boss so it walks while watched.
+Runs of identical lines are collapsed by the MCP collector ("... N more STATE lines, speed lo-hi, last at t"); the game printed one line a frame.
+
+[HitReact] watching Elder Treant (boss) for 4.0 s, poking it every 0.1 s. Stop 0.20 s, immune 1.20 s after it (most standing a monster gets under steady fire: 14%). Its speed 11.2 studs/s.
+[HitReact]  0.017  speed   0.00  STOP    hp 63540/63843  <- hit: stopped for 0.200 s, then immune 1.200 s
+[HitReact]  0.033  speed   0.00  STOP    hp 63540/63843
+[HitReact]   ... 9 more STOP lines, speed 0.00-0.00, last at 0.183
+[HitReact]  0.201  speed   0.00  IMMUNE  hp 63534/63843
+[HitReact]   ... 71 more IMMUNE lines, speed 0.00-14.84, last at 1.383
+[HitReact]  1.401  speed   9.06  WALK    hp 63463/63843
+[HitReact]   ... 3 more WALK lines, speed 9.06-12.55, last at 1.451
+[HitReact]  1.467  speed   0.00  STOP    hp 63457/63843  <- hit: stopped for 0.200 s, then immune 1.200 s
+[HitReact]  1.484  speed   0.00  STOP    hp 63457/63843
+[HitReact]   ... 10 more STOP lines, speed 0.00-0.00, last at 1.651
+[HitReact]  1.667  speed   0.00  IMMUNE  hp 63451/63843
+[HitReact]   ... 71 more IMMUNE lines, speed 0.00-14.49, last at 2.850
+[HitReact]  2.866  speed  11.61  WALK    hp 63380/63843
+[HitReact]  2.884  speed   0.00  STOP    hp 63374/63843  <- hit: stopped for 0.200 s, then immune 1.200 s
+[HitReact]  2.900  speed   0.00  STOP    hp 63374/63843
+[HitReact]   ... 10 more STOP lines, speed 0.00-0.00, last at 3.066
+[HitReact]  3.084  speed   0.00  IMMUNE  hp 63368/63843
+[HitReact]   ... 54 more IMMUNE lines, speed 0.00-17.45, last at 3.983
+[HitReact] summary: 3 stops, stood 0.201, 0.217, 0.218 s; walked 11.2 studs/s between stops (its speed 11.2); standing 15% of 2.87 s of whole stop-and-walk cycles (the rule allows at most 14%)
+
+Reading it: three stops of 0.20-0.22 s, 1.2 s of walking at its own speed (11.2 studs/s) between them, 15% standing
+(the brief expects about 11-15%; 14% is the limit under perfectly steady fire, and a stop is 11-13 frames, so a 3-cycle window lands at 14-15%).
+
+Same command a moment earlier, while the boss stood next to the player attacking (every line ATTACK, speed 0 anyway):
+3 stops 1.43 s apart (0.2 s stop + 1.2 s immune + the next poke), the same timing; its standing share is 100% there because it was attacking.
+The plain "4 boss" (turret hits only, before it reached the turret's range) showed 1 stop: stopped 0.2 s, immune 1.2 s, walked on at 11.2 studs/s, 5% standing.

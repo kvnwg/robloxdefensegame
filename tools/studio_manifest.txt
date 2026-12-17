@@ -72,7 +72,7 @@ ServerScriptService/Services/DataService.lua 8664 3387697844
 ServerScriptService/Services/DayNightService.lua 2964 1460005786
 ServerScriptService/Services/EnemyModels.lua 51557 3318102773
 ServerScriptService/Services/EnemyService.lua 41353 444097586
-ServerScriptService/Services/HitReactDebug.lua 7079 2354959125
+ServerScriptService/Services/HitReactDebug.lua 7310 3994557940
 ServerScriptService/Services/LeaderboardService.lua 7141 3468041514
 ServerScriptService/Services/LightingService.lua 8723 1038816145
 ServerScriptService/Services/LobbyService.lua 1086 3203429106

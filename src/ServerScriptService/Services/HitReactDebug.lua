@@ -163,7 +163,11 @@ function HitReactDebug.Watch(player: Player?, arg)
 					stops[#stops] = cur.Stood
 				end
 			else
-				cur = nil -- it moves again: that stop is measured
+				-- it moves again: that stop is measured. A turret's hit can land after this frame's step, so the frame the stop
+				-- starts on may still show movement: a stop is closed only by a moving frame after at least one still one.
+				if cur and cur.Stood > 0 then
+					cur = nil
+				end
 				walkDist += moved
 				walkTime += dt
 			end

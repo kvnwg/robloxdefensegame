@@ -39,3 +39,18 @@ Results part by part, with the proof. Screenshots and logs are in this folder un
 - TESTING "Roll slot stays centred" steps 1-7 at desktop and on the iPhone 17 Pro: every frame centred; a frame check
   counted 0 bad frames of 412 (desktop, Index open) and of 2,160 (phone). Screenshots and the write-up:
   `docs/design-review/roll-slot/` (NOTE.md).
+
+## Part D: hit flash and stop
+- Logs (`docs/design-review/hit-react/`): a poke stops a monster 0.200-0.217 s each time and it stands 31% of the
+  time (rule 33%); real turret hits stop it 11-12 frames each, standing 30%; a boss stops 0.2 s with 1.2 s of walking
+  between, 15% (brief 11-15%).
+- White flash screenshots at desktop (day, night, a boss, close up) and on the iPhone in Snow; Neon reads cleanly
+  without blowing out, the Performance version is plain white. No ragdoll is white after Kill all mid-flash.
+- Flinch measured frame by frame: the body shifts back up to 0.14 studs and the head leans back during each stop, the
+  legs hold mid-step.
+- Cost with a 260-300 horde: the flash script 10.6 ms a second with the glow (about 0.18 ms a frame at 60 fps), 5.4
+  with Performance, 1.6 with the flash off: under the brief's 0.5 ms, nothing tuned.
+- Fixed on the way: the debug log's summary closed a stop on its first frame when a turret's hit landed after the
+  monster's step ("stood 0.000 s"). Left for later: flyers and a CATACLYSM under fire weren't checked separately;
+  monsters driven by animation clips (only the unused backup kits) wouldn't rock back. Write-up:
+  `docs/design-review/hit-react/STUDIO.md`.
