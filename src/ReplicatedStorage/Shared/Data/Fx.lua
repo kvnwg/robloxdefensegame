@@ -285,7 +285,9 @@ Fx.TierVfx = {
 	MaxLights = 8,      -- tier PointLights on at once (nearest first)
 	StructureRate = 0.55,
 	StructureSkip = { Orbs = true, CrystalRing = true, Halo = true, Planets = true, GalaxyDisc = true, CrackRing = true },
-	StructureNoRings = { Wall = true, Barricade = true }, -- these kinds get no ground rings (they're long and thin)
+	-- these kinds get no ground rings (they're long and thin; an Uncommon axe arch or lightning fence, 20 studs long and
+	-- 2 to 4 deep, sat in a 22-stud lime disc until 2026-12-17)
+	StructureNoRings = { Wall = true, Barricade = true, AxeArch = true, ShockFence = true },
 	RingFeatures = { Rim = true, BaseRing = true, Rune = true, GalaxyDisc = true, CrackRing = true },
 	StructureScaleMax = 2.2, -- structure radii = turret radii x clamp(footprint / 4, 1, this)
 	-- ItemModels' static tier decor that the live VFX replaces on placed turrets (kept in ViewportFrames)

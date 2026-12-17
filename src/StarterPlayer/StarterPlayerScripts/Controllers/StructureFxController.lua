@@ -573,9 +573,12 @@ end
 --     clock, the same clock the server chops on: every arch within AXE_DIST in one BulkMoveTo a frame (beyond AXE_NEAR at
 --     AXE_FAR_HZ), with a whoosh at the bottom of a swing near the camera during a wave. A chop (text "b:x:wx,wy,wz|...")
 --     throws sparks and plays a chop when the blade gets to the monster.
---   ShockFence: two Beams per wire (a white-hot core and a glow) between "ArcA_<i>" / "ArcB_<i>", bent up and down at
---     random a few times a second; off beyond FENCE_DIST and while the fence is being put together. A zap (text
---     "x,y,z>x,y,z>...|...") is FxController lightning from the wire through the chain, and a zap sound.
+--   ShockFence: each wire's arc is a zigzag from "ArcA_<i>" to "ArcB_<i>" through a few points ("ArcM_<i>_<k>", one
+--     every ARC_SEG studs) moved to new random spots up, down and sideways many times a second, two Beams per stretch (a
+--     white-hot core and a thin glow, tried in Studio by day and night, close up and from the play camera); off beyond FENCE_DIST and while the fence is being put together. (Until 2026-12-17 it
+--     was two Beams per wire bent up and down as a whole: every still frame showed two smooth curves, and from the play
+--     camera they read as sagging white ropes.) A zap (text "x,y,z>x,y,z>...|...") is FxController lightning from the wire
+--     through the chain, and a zap sound.
 --   Brazier: a burst (text = its server time) emits BurstFx, flares the FireLight, roars and thumps, and runs a ring
 --     (two from Mythic) of flame tongues out along the ground to the brazier's reach on the server's ring clock
 --     (TrapRules.RingRadius), which then sinks. Tongues are pooled WedgeParts in workspace.TrapFx, moved with BulkMoveTo.
@@ -590,9 +593,10 @@ local PlaceAssembly = require(script.Parent.PlaceAssemblyController)
 local AXE_DIST, AXE_NEAR, AXE_FAR_HZ = 220, 90, 12 -- studs from the camera; swing rate beyond AXE_NEAR
 local WHOOSH_DIST = 70
 local FENCE_DIST = 200
+local ARC_SEG = 2.5 -- studs per straight stretch of a fence arc (3 to 12 stretches)
 local MAX_RINGS, MAX_RINGS_LOW = 6, 3
 local axes = setmetatable({}, { __mode = "k" })   -- [model] = { A, Phase, Roots, Next, Sign }
-local fences = setmetatable({}, { __mode = "k" }) -- [model] = { Beams, Amp, JagAt, CheckAt, On }
+local fences = setmetatable({}, { __mode = "k" }) -- [model] = { Beams, Points, Amp, JagAt, CheckAt, On }
 local rings = {}                                  -- live rings of fire: { T0, B, Base, Center, Parts, H }
 local tongues = {}                                -- free tongue parts
 local trapFolder
@@ -621,23 +625,38 @@ local function fenceBeams(model, rec)
 	local item = ItemCatalog.Get(model:GetAttribute("ItemId"))
 	local arc = TrapModels.ArcColor(item)
 	local rainbow = item and item.Rarity == "Infinite"
+	rec.Points = {}
 	for i = 1, #rec.Wires do
 		local a0, a1 = hb:FindFirstChild("ArcA_" .. i), hb:FindFirstChild("ArcB_" .. i)
 		if a0 and a1 then
 			local c = rainbow and TrapModels.RAINBOW[(i - 1) % #TrapModels.RAINBOW + 1] or arc
-			for k, spec in ipairs({ { 0.16, Color3.new(1, 1, 1):Lerp(c, 0.25), 0.05 }, { 0.75, c, 0.55 } }) do
-				local bm = Instance.new("Beam")
-				bm.Name = k == 1 and "ArcCore" or "ArcGlow"
-				bm.Attachment0, bm.Attachment1 = a0, a1
-				bm.Width0, bm.Width1 = spec[1], spec[1]
-				bm.Color = ColorSequence.new(spec[2])
-				bm.Transparency = NumberSequence.new(spec[3])
-				bm.LightEmission = 1
-				bm.LightInfluence = 0
-				bm.FaceCamera = true
-				bm.Segments = 12
-				bm.Parent = hb
-				table.insert(rec.Beams, bm)
+			local p0, p1 = a0.Position, a1.Position
+			local n = math.clamp(math.floor((p1 - p0).Magnitude / ARC_SEG + 0.5), 3, 12)
+			local chain = { a0 }
+			for k = 1, n - 1 do
+				local m = Instance.new("Attachment")
+				m.Name = "ArcM_" .. i .. "_" .. k
+				m.Position = p0:Lerp(p1, k / n)
+				m.Parent = hb
+				table.insert(chain, m)
+				table.insert(rec.Points, { Att = m, Base = m.Position })
+			end
+			table.insert(chain, a1)
+			for k = 1, #chain - 1 do
+				for j, spec in ipairs({ { 0.2, Color3.new(1, 1, 1):Lerp(c, 0.25), 0.05 }, { 0.6, c, 0.6 } }) do
+					local bm = Instance.new("Beam")
+					bm.Name = j == 1 and "ArcCore" or "ArcGlow"
+					bm.Attachment0, bm.Attachment1 = chain[k], chain[k + 1]
+					bm.Width0, bm.Width1 = spec[1], spec[1]
+					bm.Color = ColorSequence.new(spec[2])
+					bm.Transparency = NumberSequence.new(spec[3])
+					bm.LightEmission = 1
+					bm.LightInfluence = 0
+					bm.FaceCamera = true
+					bm.Segments = 1
+					bm.Parent = hb
+					table.insert(rec.Beams, bm)
+				end
 			end
 		end
 	end
@@ -652,7 +671,7 @@ end
 Added.ShockFence = function(model)
 	local item = ItemCatalog.Get(model:GetAttribute("ItemId"))
 	if not (item and item.Fence) then return end
-	fences[model] = { Beams = {}, Wires = item.Fence.Wires, Amp = math.clamp(item.Fence.Span * 0.06, 0.4, 1.6), JagAt = 0, CheckAt = 0, On = false }
+	fences[model] = { Beams = {}, Wires = item.Fence.Wires, Amp = math.clamp(item.Fence.Span * 0.048, 0.32, 1.28), JagAt = 0, CheckAt = 0, On = false }
 end
 
 local function tongue()
@@ -752,11 +771,9 @@ local function step()
 			end
 			if rec.On and now >= rec.JagAt then
 				rec.JagAt = now + jag * (0.7 + 0.6 * math.random())
-				for i = 1, #rec.Beams, 2 do
-					local c0, c1 = (math.random() * 2 - 1) * rec.Amp, (math.random() * 2 - 1) * rec.Amp
-					for k = i, math.min(i + 1, #rec.Beams) do
-						rec.Beams[k].CurveSize0, rec.Beams[k].CurveSize1 = c0, c1
-					end
+				local amp = rec.Amp
+				for _, pt in ipairs(rec.Points or {}) do -- the hitbox's Y is up and the wires run along its X
+					pt.Att.Position = pt.Base + Vector3.new(0, (math.random() * 2 - 1) * amp, (math.random() * 2 - 1) * amp * 0.5)
 				end
 			end
 		end

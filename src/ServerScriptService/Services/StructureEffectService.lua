@@ -33,7 +33,7 @@ StructureEffectService.Handlers = Handlers
 
 local IS_STUDIO = RunService:IsStudio()
 local CHECK = 0.05 -- how often the clocks are checked (each handler ticks on its own Every)
-local tracked = {} -- [obj] = { Next, Seq, LogAt, Damage, Kills, Hit = { [state] = true } }
+local tracked = {} -- [obj] = { Next, Seq, LogAt, Damage, Kills, Hit = { [state] = true }, HitN }
 
 ---------------------------------------------------------------- shared helpers
 
@@ -67,7 +67,9 @@ function StructureEffectService.Hurt(obj, s, amount: number, kind: string, from:
 	local t = tracked[obj]
 	if t then
 		t.Damage += math.min(amount, math.max(before, 0))
-		t.Hit[s] = true
+		-- (counted as it is first hit: Hit is weak, so a monster killed before the log line dropped out of it and the
+		-- line read "to 0 monsters" beside real damage, Studio check 2026-12-17)
+		if not t.Hit[s] then t.Hit[s] = true; t.HitN += 1 end
 	end
 	if killed then
 		obj.Kills = (obj.Kills or 0) + 1
@@ -250,7 +252,9 @@ Handlers.ShockFence = {
 				local d = math.abs(base + h - c.Mid)
 				if d < best then wireY, best = h, d end
 			end
-			local from = cf:PointToWorldSpace(Vector3.new(math.clamp(c.LP.X, -half, half), wireY, 0))
+			-- (wire heights count from the base, cf is the hitbox's centre: until 2026-12-17 every bolt left 6.4 studs above
+			-- its wire on an Uncommon fence, the top wire's in mid-air over the pylons)
+			local from = cf:PointToWorldSpace(Vector3.new(math.clamp(c.LP.X, -half, half), wireY - size.Y / 2, 0))
 			local chain = #fx < (FENCE.FxPoints or 4) and { fmt(from), fmt(s.Position) } or nil
 			hit[s] = true
 			StructureEffectService.Hurt(obj, s, dmg, "ShockFence", from)
@@ -352,12 +356,11 @@ local function logOf(obj, t, now)
 	if not IS_STUDIO or every <= 0 or now - t.LogAt < every then return end
 	local secs = now - t.LogAt
 	if t.Damage > 0 or t.Kills > 0 then
-		local n = 0
-		for _ in pairs(t.Hit) do n += 1 end
+		local n = t.HitN
 		print(("[StructureEffectService] %s (%s) of %s: %.4g damage/s to %d monsters, %d kills in %.0f s"):format(
 			obj.Item.Name, tostring(obj.Item.Rarity), obj.Owner and obj.Owner.Name or "?", t.Damage / secs, n, t.Kills, secs))
 	end
-	t.LogAt, t.Damage, t.Kills = now, 0, 0
+	t.LogAt, t.Damage, t.Kills, t.HitN = now, 0, 0, 0
 	table.clear(t.Hit)
 end
 
@@ -385,7 +388,7 @@ function StructureEffectService:Init()
 		local h = Handlers[obj.Kind]
 		if h and obj.Category == "Structure" then
 			local now = os.clock()
-			tracked[obj] = { Next = now + math.random() * (h.Every or 0.25), Seq = 0, LogAt = now, Damage = 0, Kills = 0, Hit = setmetatable({}, { __mode = "k" }) }
+			tracked[obj] = { Next = now + math.random() * (h.Every or 0.25), Seq = 0, LogAt = now, Damage = 0, Kills = 0, Hit = setmetatable({}, { __mode = "k" }), HitN = 0 }
 		end
 	end)
 	PlacementService:OnRemoved(function(obj)
