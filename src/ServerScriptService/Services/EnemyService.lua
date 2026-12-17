@@ -322,7 +322,16 @@ local function remove(state, killedByPlayer, source)
 		end
 		updateBossHud()
 	end
-	EnemyService.Died:Fire(state, killedByPlayer, source)
+	-- Died is a BindableEvent: it copies what it fires and can't copy a table that loops back on itself. A monster's
+	-- Target can be a soldier (squad -> soldiers -> soldier) or a room carrying turrets (Children -> Host), so the
+	-- listeners get the fields they read, not the live tables (Barracks check 2026-12-17: every kill of a monster
+	-- fighting a soldier threw "tables cannot be cyclic", paid nothing and stopped the soldiers' step for that frame)
+	EnemyService.Died:Fire({
+		Data = state.Data, Model = model, Position = state.Position, Ground = state.Ground,
+		Health = state.Health, MaxHealth = state.MaxHealth,
+	}, killedByPlayer, source and {
+		Player = source.Player, CoinBonus = source.CoinBonus, Kind = source.Kind, From = source.From,
+	})
 end
 
 -- Damage numbers: damage is summed per enemy and sent every DamageNumbers.BatchSeconds on the

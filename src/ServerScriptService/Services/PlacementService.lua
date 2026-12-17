@@ -1019,7 +1019,7 @@ function PlacementService:Place(player, uid, spec)
 		if item.Category == "Turret" and t >= maxT then
 			return false, ("Turret limit reached (%d/%d). Rebirth for more, or pick one up."):format(t, maxT)
 		elseif item.Category == "Structure" and s >= maxS then
-			return false, ("Wall limit reached (%d/%d). Rebirth for more, or pick one up."):format(s, maxS)
+			return false, ("Structure limit reached (%d/%d). Rebirth for more, or pick one up."):format(s, maxS)
 		end
 	end
 
