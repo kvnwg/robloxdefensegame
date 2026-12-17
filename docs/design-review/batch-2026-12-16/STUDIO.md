@@ -283,3 +283,28 @@ braziers"):
 - **For the user:** Common and Uncommon traps fall within seconds to a minute in a crowd (0.6–0.8x a wall's
   health, by design). Red numbers are big hits. The damage shares are guesses. The sounds need the user's ear.
 - **Not run:** Team Test, and the phone Index tooltip.
+
+## Part Q: balance for the 206-item pool
+Nothing to copy: no number in `src/` changed, and `verify_export` shows Studio matches git (292 scripts, 0 problems).
+Both offline tools run on the PC. `structure_dps.py` prints the structures that fight next to a same-tier turret: in
+a crowd an arch is about 0.5 of a turret, a fence 0.4, a brazier 0.9, a ring 0.3, a launch pad 0.1 and a barracks
+0.2. Packed tight, arches and fences reach about 2. `roll_share.py`: in Grasslands, 86 of the 153 items in the pool
+are structures and 67 are turrets, and at Luck 1 46% of rolls are structures. The optional calibration
+(`docs/design-review/balance/BRIEF.md` section 4, step 2: measure each fighting structure in a wave-50 horde and
+write `tools/balance/calibration.json`) was not run; it is offered to the user at the end of the batch.
+
+## Last part: Creator Store kits
+Review: `docs/design-review/structure-assets/NOTE.md`, with 18 shots in that folder. **Verdict: neither free kit
+beats ours, so the code-built look stays** and the fix line is Blocked on the user's word. Both kits were checked
+first: no scripts in either. RabiMaster9's sampler (103418393425079) has four pieces that fit our kinds; they were
+cleaned and tried raw beside ours, then dressed with our palette (the ItemModels hook went into Studio for the test
+only and came out again; ItemModels is back to the text in git), then once more with the Castle Keep on fortress towers
+and keeps only. Flojuhu's free sample (70725527478070) was tried in its own colours.
+- **Why it loses:** the pieces are village buildings with pitched or thatch roofs. They leave no roof for turret slots
+  or stacking, and a fortress of them reads as a row of cottages. Dressed fortresses float our gold parapets and banners
+  beside the narrower kit towers and mix two styles. In the Desert they look like a European village. The Flojuhu room
+  is bare and takes no tier colour, because one palette texture colours it.
+- **Desktop and phone**, Grasslands and Desert.
+- **Not bought:** the full pack ($2.99), because the sampler didn't win.
+- **Left in Studio:** `ServerStorage.KitImport` is deleted. The four cleaned pieces are in
+  `ServerStorage.StructureKitsTried`, out of ReplicatedStorage. `Data.StructureKits` stays off.
