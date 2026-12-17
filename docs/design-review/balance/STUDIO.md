@@ -64,6 +64,30 @@ plaza centre. It doesn't dodge or kite, so it is a weaker player than a person; 
   gold share is now measured: 90%), and turret losses aren't in the model at all. A person who kites would last
   longer than the bot; how much longer needs a person's run (the user's, or the co-op test).
 
+## 3e. The new turrets and structures: built and checked
+
+The 7 turret variants didn't exist (each turret drew its design's base look). Built in `Util.TurretDesigns` and checked over four rounds, desktop and phone, placed in a run, in the bag and in the Index; the 5 fortresses checked placed at desktop and phone size. Looks, critiques and screenshots: `items/NOTE.md`.
+- **Fixed on the way:** Thunderforge's toy-orange bronze, Starstorm's magenta, the Aurora Halo reading as the gold angel lance, and the two white-winged turrets (Aurora Halo, Seraphfall) blooming into white shapes on the phone (now night-blue and azure bases).
+- **Structures:** no change needed; each reads as a distinct fortress.
+
+## 3f. Strong turrets still clear Grasslands fast: yes, the 7 new ones too
+
+One turret at the plaza, Grasslands wave 99, then the wave-100 boss wave (table: `turret-hordes/NOTE.md`, "Expansion 4 turrets").
+
+| Turret | Tier | Wave 99 | Boss dead (s into wave 100) | Model, slowest of the tier (wave 99 / boss) |
+|---|---|---|---|---|
+| Thunderforge Railgun | Mythic | 28.6 s | 0.4 s | 20 s / under 1 s |
+| Starbinder Arbalest | Divine | 30.2 s | 9.0 s | 16 s / under 1 s |
+| Seraphfall Mortar | Divine | 30.6 s | 6.6 s | 16 s / under 1 s |
+| Comet Tail Prism | Celestial | 39.8 s | 20.2 s | 7 s / under 1 s |
+| Aurora Halo Lance | Celestial | 27.2 s | under 1 s | 7 s / under 1 s |
+| Supernova Howitzer | Cosmic | 32.6 s | 16.0 s | 11 s / under 1 s |
+| Starstorm Coil | Cosmic | 32.8 s | 19.0 s | 11 s / under 1 s |
+
+- **Against the model:** the model counts only the seconds of damage; in Studio a wave also takes as long as its 900 monsters need to spawn (about 22 s at the rush pace) and walk in, so nothing finishes under about 27 s. The long-range turrets sit at that floor; the short-range ones (Beam, Cannon, Tesla) wait for the horde to walk into their range, and their bosses die when they get there (16–20 s in). None is far slower than the older turrets of its role.
+- **Slowest strong turret on Grasslands:** still Aurora Ice Spire (Legendary Frost, 48.7 s, the 2026-12-16 rerun); of the new ones, Comet Tail Prism (39.8 s, a Beam).
+- **The other 37** weren't run again: since their rerun (2026-12-16, on today's 900-monster waves) no turret number and nothing in Grasslands changed (Grasslands is pinned).
+
 ## 3h. The last boss takes 2 hits: yes
 
 - Grasslands, wave 100, fresh profile: max health 1,152. The Verdant Colossus hit for exactly **670.79** (1,008 → 337, after 144 of chip damage from the horde; alone that is 1,152 → 481). Its second hit killed (60.76 → dead).

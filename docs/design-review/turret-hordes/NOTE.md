@@ -87,6 +87,23 @@ Against the balance model (BRIEF 3f), which counts only the seconds of damage, n
 | Cosmic | 27.1 s (Dark Matter Driver) | 39.5 s (Zephyr Halo Cannon) | 11 s |
 | Infinite | 26.8 s (The Last Shot) | 38.0 s (Singularity Prism) | 3 s |
 
+## Expansion 4 turrets (2026-12-17)
+
+The balance model added 7 turrets (balance BRIEF 3f). Same test on the PC (one turret at the plaza, Grasslands wave 99, then the wave-100 boss wave; the player shielded; daytime), with each turret's own look (`Util.TurretDesigns` variants, `docs/design-review/balance/items/`). All 7 clear both waves, in line with their roles above: none is far slower than its tier.
+
+| Turret | Tier | Role (range) | Wave 99 | Boss dead (s into wave 100) | Wave 100 | Peak alive |
+|---|---|---|---|---|---|---|
+| Thunderforge Railgun | Mythic | Sniper (238) | **28.6 s** | 0.4 s | 27.8 s | 48 |
+| Starbinder Arbalest | Divine | Ballista (162) | **30.2 s** | 9.0 s | 30.7 s | 136 |
+| Seraphfall Mortar | Divine | Mortar (174) | **30.6 s** | 6.6 s | 31.3 s | 119 |
+| Comet Tail Prism | Celestial | Beam (44) | **39.8 s** | 20.2 s | 39.8 s | 303 |
+| Aurora Halo Lance | Celestial | Sniper (295) | **27.2 s** | under 1 s (dead before its boss bar showed) | 27.7 s | 29 |
+| Supernova Howitzer | Cosmic | Cannon (85) | **32.6 s** | 16.0 s | 33.2 s | 228 |
+| Starstorm Coil | Cosmic | Tesla (71) | **32.8 s** | 19.0 s | 32.9 s | 211 |
+
+- **Slowest:** Comet Tail Prism (39.8 s), a Beam: the other Beams took 37.7–42.9 s, because the horde has to walk in to its 44 studs (see below). The long-range ones (Sniper, Ballista, Mortar) sit at the spawn pace, 27–31 s.
+- **The other 37 weren't run again:** since their rerun (2026-12-16, on today's 900-monster waves) the balance commits only added turrets and changed the other worlds' monsters and the hits on structures; Grasslands is pinned (`tools/balance/targets.json`) and no turret number changed.
+
 ## What limits the rest
 
 - **Long range (Sniper, Ballista, Mortar, 27–34 s):** they kill monsters near their rifts as fast as they spawn, so the spawn pace sets the time (`Horde.SpawnInterval`, the rush pace). Peaks stay at 24–190 alive.

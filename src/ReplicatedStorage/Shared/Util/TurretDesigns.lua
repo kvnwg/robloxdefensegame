@@ -409,8 +409,8 @@ end
 
 -- BoilerMortar: squat flared mortar (pre-tilted up) in riveted cheeks on a cog ring, boiler + stack behind.
 -- Sand / Magma / Battery (three long splayed tubes) / Maw (teeth) / Mushroom (toadstool boiler) / Thumper (piston
--- hammer) / Seraph (ivory and gold, a ruff of feathers round a golden bore, a marble altar flame under a turning
--- halo, two feathered wings, golden motes drifting down).
+-- hammer) / Seraph (azure, pearl and gold, a ruff of feathers round a golden bore, a marble altar flame under a
+-- turning halo, two feathered wings, golden motes drifting down).
 Builders.BoilerMortar = function(b)
 	local m, y0, c, v = b.m, b.y0, b.c, b.v
 	local magma = v == "Magma" or v == "Battery"
@@ -419,24 +419,24 @@ Builders.BoilerMortar = function(b)
 	if magma then body, bodyMat = rgb(58, 46, 50), MAT.Basalt
 	elseif v == "Sand" then body, bodyMat = rgb(214, 172, 112), SP
 	elseif v == "Mushroom" then body, bodyMat = rgb(86, 76, 60), METAL
-	elseif seraph then body, bodyMat = IVORY, SP end
+	elseif seraph then body, bodyMat = rgb(86, 120, 192), SP end -- azure: an ivory body washed out in full sun
 	local glow = magma and rgb(255, 96, 20) or (seraph and rgb(255, 176, 64) or neon(c))
 	local cog = magma and rgb(40, 32, 36) or (seraph and rgb(150, 178, 222) or IRON_D)
 
 	K.cylY(m, "Cog", 3.5, 0.5, CF(0, y0 + 0.25, 0), cog, magma and MAT.Basalt or (seraph and SP or METAL), SOLID)
 	for i = 0, 15 do
 		P(m, "CogTooth", V3(0.5, 0.42, 0.42), CF(0, y0 + 0.25, 0) * ANG(0, i / 16 * TAU, 0) * CF(0, 0, -1.8),
-			seraph and rgb(236, 240, 250) or cog, seraph and SP or METAL, SMALL)
+			seraph and body or cog, seraph and SP or METAL, SMALL)
 	end
 	K.cylY(m, "CogRim", 3.0, 0.1, CF(0, y0 + 0.55, 0), b.tr, b.trm, SMALL)
-	local sky = rgb(112, 150, 214) -- Seraph: the sky blue that keeps the ivory and gold from washing out
-	K.cylY(m, "Drum", 2.4, 0.55, CF(0, y0 + 0.85, 0), seraph and sky or body, bodyMat, SOLID)
-	rivetRing(m, 1.21, y0 + 0.98, 10, seraph and IVORY or nil)
+	local pearl = rgb(232, 234, 244) -- Seraph: pearl drum and cheeks on the azure body
+	K.cylY(m, "Drum", 2.4, 0.55, CF(0, y0 + 0.85, 0), seraph and pearl or body, bodyMat, SOLID)
+	rivetRing(m, 1.21, y0 + 0.98, 10, seraph and b.tr or nil)
 	tierBand(b, 2.44, y0 + 0.64)
 	for i = 0, 3 do
 		local a = i / 4 * TAU + TAU / 8
 		local x, z = math.cos(a) * 1.5, math.sin(a) * 1.5
-		K.cylY(m, "Piston", 0.42, 0.55, CF(x, y0 + 0.8, z), seraph and IVORY or BRASS, seraph and SP or METAL)
+		K.cylY(m, "Piston", 0.42, 0.55, CF(x, y0 + 0.8, z), seraph and body or BRASS, seraph and SP or METAL)
 		K.cylY(m, "PistonRod", 0.18, 0.3, CF(x, y0 + 1.2, z), seraph and b.tr or CHROME, seraph and b.trm or METAL, SMALL)
 	end
 	if magma then
@@ -448,9 +448,9 @@ Builders.BoilerMortar = function(b)
 	local hy = y0 + 1.2
 	local head, barrel, pivotAt = K.newHead(hy)
 	for _, sx in ipairs({ -1, 1 }) do
-		P(head, "Cheek", V3(0.3, 1.3, 1.5), CF(sx * 1.08, hy + 0.7, -0.1), seraph and sky or body, bodyMat)
+		P(head, "Cheek", V3(0.3, 1.3, 1.5), CF(sx * 1.08, hy + 0.7, -0.1), seraph and pearl or body, bodyMat)
 		P(head, "CheekCap", V3(0.34, 0.14, 1.54), CF(sx * 1.08, hy + 1.4, -0.1), b.tr, b.trm, SMALL)
-		rivetLine(head, V3(sx * 1.24, hy + 0.3, -0.65), V3(sx * 1.24, hy + 0.3, 0.45), 3, seraph and IVORY or nil)
+		rivetLine(head, V3(sx * 1.24, hy + 0.3, -0.65), V3(sx * 1.24, hy + 0.3, 0.45), 3, seraph and b.tr or nil)
 		K.cylX(head, "Trunnion", 0.55, 0.2, CF(sx * 1.3, hy + 1.0, -0.1), seraph and IVORY or BRASS, seraph and SP or METAL, SMALL)
 	end
 	if v == "Thumper" then
@@ -485,7 +485,7 @@ Builders.BoilerMortar = function(b)
 		for _, sx in ipairs({ -1, 1 }) do
 			local S = V3(sx * 1.05, hy + 1.3, 0.5)
 			local g = group(head, "Wing", CF(S), { Swing = sx * 5, SwingSpeed = 1.0, SpinAxis = V3(0, 0, 1) })
-			wing(g, S, sx, 0.88, IVORY, rgb(255, 238, 196), b.tr, b.trm)
+			wing(g, S, sx, 0.88, rgb(228, 232, 246), rgb(246, 224, 168), b.tr, b.trm) -- a shade under white: pure ivory bloomed out in full sun
 			K.ball(g, "Shoulder", 0.38, CF(S), b.tr, b.trm, SMALL)
 		end
 		-- golden motes drifting down like feathers
@@ -531,7 +531,7 @@ Builders.BoilerMortar = function(b)
 	K.cylZ(barrel, "Band", d + 0.14, 0.16, tilt * CF(0, 0, -0.05), magma and glow or (seraph and b.tr or BRASS),
 		magma and NEON or (seraph and b.trm or METAL), SMALL)
 	if seraph then
-		K.cylZ(barrel, "Mouth", d + 0.4, 0.36, tilt * CF(0, 0, -1.1), IVORY, SP)
+		K.cylZ(barrel, "Mouth", d + 0.4, 0.36, tilt * CF(0, 0, -1.1), body, SP)
 		K.cylZ(barrel, "MouthBand", d + 0.46, 0.1, tilt * CF(0, 0, -0.98), b.tr, b.trm, SMALL)
 	else
 		K.cylZ(barrel, "Mouth", d + 0.4, 0.36, tilt * CF(0, 0, -1.1), b.tr, b.trm)
@@ -544,7 +544,7 @@ Builders.BoilerMortar = function(b)
 			local a = i / 10 * TAU
 			local at = (tilt * CF(math.cos(a) * 0.9, math.sin(a) * 0.9, -1.02)).Position
 			local out = tilt:VectorToWorldSpace(V3(math.cos(a), math.sin(a), 0.35)).Unit
-			feather(barrel, "Ruff", at, at + out * 0.62, 0.34, 0.08, i % 2 == 0 and IVORY or rgb(196, 216, 246), SP, up)
+			feather(barrel, "Ruff", at, at + out * 0.62, 0.34, 0.08, i % 2 == 0 and rgb(232, 234, 244) or rgb(132, 168, 226), SP, up)
 		end
 	end
 	K.cylZ(barrel, "Bore", d * 0.75, 0.05, tilt * CF(0, 0, -1.29), hot and (v == "Maw" and rgb(255, 50, 40) or glow) or BLACK, hot and NEON or SP, SMALL)
@@ -1762,22 +1762,27 @@ end
 
 -- AngelLance: marble steps, a column with spread feathered wings (gently beating) and a turning sun halo; a golden
 -- lance with a stepped vamplate and a dawn-light blade. Halo: an aurora halo (green, cyan and violet) with a
--- counter-turning inner ring and aurora ribbons hanging behind it, bigger pale-mint wings, a mint blade trailing light.
+-- counter-turning inner ring and aurora ribbons hanging behind it, mint silver in place of gold, night-blue steps
+-- and column, bigger mint and ice-blue wings, a mint blade trailing light.
 Builders.AngelLance = function(b)
 	local m, y0 = b.m, b.y0
 	local aur = b.v == "Halo"
 	local gold, goldMat = b.tr, b.trm
+	if aur then gold, goldMat = rgb(150, 228, 212), METAL end -- Halo: mint silver, so it doesn't read as the gold lance
 	local dawn = aur and neon(b.c) or rgb(255, 214, 90)
 	local AUR = { rgb(60, 255, 170), rgb(60, 205, 255), rgb(170, 110, 255) }
-	K.cylY(m, "Step1", 3.6, 0.4, CF(0, y0 + 0.2, 0), rgb(222, 220, 232), SP, SOLID)
+	-- Halo: a night-sky base, so the aurora colours read in full sun (white marble bloomed out on phones)
+	local stone, stone2 = rgb(222, 220, 232), MARBLE
+	if aur then stone, stone2 = rgb(30, 44, 72), rgb(50, 74, 108) end
+	K.cylY(m, "Step1", 3.6, 0.4, CF(0, y0 + 0.2, 0), stone, SP, SOLID)
 	K.cylY(m, "Step1Trim", 3.66, 0.1, CF(0, y0 + 0.38, 0), gold, goldMat, SMALL)
-	K.cylY(m, "Step2", 2.8, 0.45, CF(0, y0 + 0.62, 0), MARBLE, SP, SOLID)
+	K.cylY(m, "Step2", 2.8, 0.45, CF(0, y0 + 0.62, 0), stone2, SP, SOLID)
 	K.cylY(m, "Step2Trim", 2.86, 0.1, CF(0, y0 + 0.84, 0), gold, goldMat, SMALL)
 	tierBand(b, 3.64, y0 + 0.12)
 
 	local hy = y0 + 0.9
 	local head, barrel, pivotAt = K.newHead(hy)
-	K.cylY(head, "Column", 1.0, 0.9, CF(0, hy + 0.45, 0.2), MARBLE, SP)
+	K.cylY(head, "Column", 1.0, 0.9, CF(0, hy + 0.45, 0.2), stone2, SP)
 	K.cylY(head, "Capital", 1.4, 0.22, CF(0, hy + 0.98, 0.2), gold, goldMat)
 	local hc = CF(0, hy + 1.65, 0.85) * ANG(RAD(90), 0, 0)
 	local halo = group(head, "Halo", hc, { Spin = 20 })
@@ -1799,7 +1804,7 @@ Builders.AngelLance = function(b)
 	for _, sx in ipairs({ -1, 1 }) do
 		local S = V3(sx * 0.55, hy + 1.15, 0.5)
 		local g = group(head, "Wing", CF(S), { Swing = sx * 5, SwingSpeed = 1.1, SpinAxis = V3(0, 0, 1) })
-		wing(g, S, sx, aur and 1.1 or 1.0, aur and rgb(232, 255, 246) or IVORY, aur and rgb(204, 232, 255) or rgb(224, 228, 244), gold, goldMat)
+		wing(g, S, sx, aur and 1.1 or 1.0, aur and rgb(150, 232, 206) or IVORY, aur and rgb(140, 196, 246) or rgb(224, 228, 244), gold, goldMat)
 		K.ball(g, "Shoulder", 0.42, CF(S), gold, goldMat, SMALL)
 	end
 
