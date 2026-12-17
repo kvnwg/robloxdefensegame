@@ -1269,6 +1269,60 @@ end
 -- and the base collide. The size comes from the ring's own odds (GameConfig.Spikes via ItemCatalog: 14 studs across
 -- for the Thorn Ring up to 75 for the Endless Thornwheel); bigger rings get thicker spikes, more of them round the rim
 -- and a deeper plinth. Everything stays inside the footprint. StructureEffectService does the damage.
+-- A spiked ring's measurements (studs, in the ring's frame), shared by buildSpikes and ItemModels.SpikeClear.
+-- wood: stakes on logs (style Wood); o: the tier's order.
+local function spikeGeom(item, wood: boolean, o: number)
+	local g = { wood = wood, o = o }
+	local fp = item.Footprint
+	local D, H = fp.X, fp.Y
+	g.D, g.H, g.R, g.y0 = D, H, D / 2, -H / 2
+	g.door = (GameConfig.Spikes or {}).DoorWidth or 4.5
+	local big = math.max(0, D - 35) -- studs across past the old largest ring (36): the big rings since 2026-12-17
+	local sw = math.clamp(0.07 * D + 0.45, 1.1, 2.9 + big * 0.03) * (wood and 0.8 or 1) -- spike thickness (square, turned 45 degrees)
+	local half = sw * 0.7071                                                -- half its width across the corners
+	local tilt, tiltVar = RAD(wood and 20 or 24), RAD(3)                   -- spikes lean out by this much
+	g.sw, g.half, g.tilt, g.tiltVar = sw, half, tilt, tiltVar
+	-- base: logs for stakes (driven into the ground through them), else a low plinth ring the spikes stand on
+	local baseH = wood and sw * 1.15 or math.clamp(0.1 * H + 0.4, 0.9, 1.5 + big * 0.015)
+	g.baseH = baseH
+	g.baseTop = wood and (g.y0 + baseH * 0.92) or (g.y0 + baseH)
+	g.footY = wood and (g.y0 - 0.2) or (g.baseTop - 0.25)
+	-- the tallest, least tilted spike reaches the top of the footprint
+	g.len = ((g.y0 + H - 0.15) - g.footY) / (1.04 * math.cos(tilt - tiltVar))
+	g.tipFor = function(l) return wood and math.min(sw * 2.2, l * 0.45) or l * 0.58 end -- the point
+	local lMax = g.len * 1.04
+	local sinMax, cosMin = math.sin(tilt + tiltVar), math.cos(tilt + tiltVar)
+	local apexOut = lMax * sinMax
+	local cornerOut = (lMax - g.tipFor(lMax)) * sinMax + half * cosMin
+	g.ks = sw * 0.6 -- Mythic+ inner shards
+	local ringOut = wood and baseH * 0.5 or half + 0.45
+	g.rs = g.R - 0.15 - math.max(apexOut, cornerOut, ringOut) -- where the spikes stand
+	-- base ring in pieces round the ring, leaving the door: a straight way in DoorWidth wide (its end pieces' inner
+	-- corners are what come closest to it). Angles are in the ring's frame; the door's middle is at -90 degrees (-Z).
+	g.rIn = wood and g.rs or g.rs - half - 0.45 - (o >= 6 and (g.ks * 1.5 + 0.1) or 0)
+	g.rOut = wood and g.rs or g.rs + half + 0.45
+	g.rc, g.ringW = (g.rIn + g.rOut) / 2, g.rOut - g.rIn
+	g.inner = wood and g.rc - baseH / 2 or g.rIn
+	-- the open middle (user request 2026-12-17, "i should be able to place turrets withjin spike rings"): inside the
+	-- base ring (a log's or a plinth piece's inner face; the pieces are chords, so their middles come closest) and the
+	-- feet of the spikes, which lean outwards from there
+	local edge = wood and math.min(g.rc + 0.1 - baseH / 2, g.rs - half) or math.min(g.rIn, g.rs - half)
+	g.clear = math.max(0, edge - ((GameConfig.Spikes or {}).InnerMargin or 0.3))
+	return g
+end
+
+-- The radius of a spiked ring's open middle (studs from its centre): a ground turret whose whole footprint lies within
+-- it can stand inside the ring (PlacementRules). Its floating tier crystals ride over the rim, so the middle is clear.
+local clearCache = {}
+function ItemModels.SpikeClear(item): number
+	local r = clearCache[item]
+	if r then return r end
+	local o = (Rarities.ById[item.Rarity] or Rarities.List[1]).Order or 1
+	r = spikeGeom(item, styleOf(item) == "Wood", o).clear
+	clearCache[item] = r
+	return r
+end
+
 local function buildSpikes(item, model)
 	local fp = item.Footprint
 	hitbox(model, fp)
@@ -1278,33 +1332,12 @@ local function buildSpikes(item, model)
 	local c = item.Color or Color3.fromRGB(200, 200, 200)
 	local k = spikeLook(L, c, o)
 	local wood = L.Style == "Wood"
-	local D, H = fp.X, fp.Y
-	local R, y0 = D / 2, -H / 2
-	local door = (GameConfig.Spikes or {}).DoorWidth or 4.5
-	local big = math.max(0, D - 35) -- studs across past the old largest ring (36): the big rings since 2026-12-17
-	local sw = math.clamp(0.07 * D + 0.45, 1.1, 2.9 + big * 0.03) * (wood and 0.8 or 1) -- spike thickness (square, turned 45 degrees)
-	local half = sw * 0.7071                                                -- half its width across the corners
-	local tilt, tiltVar = RAD(wood and 20 or 24), RAD(3)                   -- spikes lean out by this much
-	-- base: logs for stakes (driven into the ground through them), else a low plinth ring the spikes stand on
-	local baseH = wood and sw * 1.15 or math.clamp(0.1 * H + 0.4, 0.9, 1.5 + big * 0.015)
-	local baseTop = wood and (y0 + baseH * 0.92) or (y0 + baseH)
-	local footY = wood and (y0 - 0.2) or (baseTop - 0.25)
-	-- the tallest, least tilted spike reaches the top of the footprint
-	local len = ((y0 + H - 0.15) - footY) / (1.04 * math.cos(tilt - tiltVar))
-	local tipFor = function(l) return wood and math.min(sw * 2.2, l * 0.45) or l * 0.58 end -- the point
-	local lMax = len * 1.04
-	local sinMax, cosMin = math.sin(tilt + tiltVar), math.cos(tilt + tiltVar)
-	local apexOut = lMax * sinMax
-	local cornerOut = (lMax - tipFor(lMax)) * sinMax + half * cosMin
-	local ks = sw * 0.6 -- Mythic+ inner shards
-	local ringOut = wood and baseH * 0.5 or half + 0.45
-	local rs = R - 0.15 - math.max(apexOut, cornerOut, ringOut) -- where the spikes stand
-	-- base ring in pieces round the ring, leaving the door: a straight way in DoorWidth wide (its end pieces' inner
-	-- corners are what come closest to it). Angles are in the ring's frame; the door's middle is at -90 degrees (-Z).
-	local rIn = wood and rs or rs - half - 0.45 - (o >= 6 and (ks * 1.5 + 0.1) or 0)
-	local rOut = wood and rs or rs + half + 0.45
-	local rc, ringW = (rIn + rOut) / 2, rOut - rIn
-	local inner = wood and rc - baseH / 2 or rIn
+	local g = spikeGeom(item, wood, o)
+	local H, R, y0, door = g.H, g.R, g.y0, g.door
+	local sw, half, tilt, tiltVar = g.sw, g.half, g.tilt, g.tiltVar
+	local baseH, baseTop, footY, len, tipFor = g.baseH, g.baseTop, g.footY, g.len, g.tipFor
+	local ks, rs, rOut, rc, ringW, inner = g.ks, g.rs, g.rOut, g.rc, g.ringW, g.inner
+	model:SetAttribute("RingClear", g.clear) -- for anyone looking (PlacementRules computes it from the item)
 	local function pieceLen(da) return wood and 2 * rc * math.sin(da / 2) + baseH * 0.5 or 2 * rOut * math.sin(da / 2) + 0.04 end
 	local phi, nseg, da = math.asin(math.min(1, door / 2 / inner)), 5, 1
 	for _ = 1, 60 do
@@ -1371,7 +1404,8 @@ local function buildSpikes(item, model)
 
 	if t.Light then glowLight(model.PrimaryPart, L.Accent, math.min(R + 4, 32)) end
 	if t.Particles then sparkles(model.PrimaryPart, L, 3 + o * 0.5, 0.45) end
-	if t.Crystals > 0 then crystalRing(model, L, t.Crystals, rs * 0.45, y0 + H + 1.2, 0.6) end
+	-- the tier crystals float over the rim: the middle is open for turrets (2026-12-17; they floated at 0.45 x rs)
+	if t.Crystals > 0 then crystalRing(model, L, t.Crystals, rs, y0 + H + 1.2, 0.6) end
 end
 
 -- War bells and launch pads (Data.Gadgets) are built by Util.GadgetModels with these helpers and this look.

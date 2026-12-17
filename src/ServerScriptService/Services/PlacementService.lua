@@ -945,6 +945,34 @@ local function movePlayersOut(cf: CFrame, size: Vector3, skip)
 	end
 end
 
+-- Turrets inside spiked rings (user request 2026-12-17, "i should be able to place turrets withjin spike rings";
+-- PlacementRules.InRing): a ground turret in a ring's open middle is shielded by it. Monsters can't get into a ring
+-- (a solid disc to them), and while the ring stands they never pick that turret as something to hit (provider Find);
+-- when the ring goes, the turret stays where it is and is fair game again.
+local function shielded(obj): boolean
+	local r = obj.InRing
+	return r ~= nil and not r.Dead and placed[r.Id] == r
+end
+
+local function markRings(obj)
+	if obj.Host or obj.StackedOn then return end
+	if obj.Category == "Turret" then
+		for _, r in pairs(placed) do
+			if r.Kind == "Spikes" and not r.Dead and r.Model.Parent and PlacementRules.InRing(r.Model, obj.CFrame, obj.Size) then
+				obj.InRing = r
+				return
+			end
+		end
+	elseif obj.Kind == "Spikes" then
+		for _, t in pairs(placed) do
+			if t.Category == "Turret" and not t.Host and not t.Dead and t ~= obj and not shielded(t)
+				and PlacementRules.InRing(obj.Model, t.CFrame, t.Size) then
+				t.InRing = obj
+			end
+		end
+	end
+end
+
 -- Creates the model and registers it (no checks; callers validate).
 local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	local stats = ItemStats.Compute(item, entry.Mutation, entry.Trait)
@@ -997,6 +1025,7 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	if not host then
 		refreshSeamsAround(obj)
 		queueDecksNear(obj) -- a fortress under it cuts its rooms down to the deck
+		markRings(obj)
 	end
 	emit(addedListeners, obj)
 	return obj
@@ -1900,7 +1929,7 @@ local provider = {
 		local g = state.Ground
 		local best, bestScore = nil, math.huge
 		for _, obj in pairs(placed) do
-			if obj.Blocker then
+			if obj.Blocker and not shielded(obj) then -- a turret inside a standing spiked ring can't be reached
 				local d = distance(obj, g)
 				if d <= state.Radius + 0.75 then
 					if d < bestScore then best, bestScore = obj, d end
@@ -1919,7 +1948,7 @@ local provider = {
 	-- a monster hits placed things for its StructureDamage (WaveMath.StructureDamage), not its hit on players
 	Damage = function(obj, amount, s) PlacementService:Damage(obj, (s and s.StructureDamage) or amount, s) end,
 	Alive = function(obj, state)
-		if obj.Dead then return false end
+		if obj.Dead or shielded(obj) then return false end -- a ring put round a turret: monsters let go of it
 		-- a bell's lure ran out: let go of it, unless it is in reach (then it goes on hitting it)
 		if state and state.LureObj == obj and not luredBy(state) then
 			return distance(obj, state.Ground) <= state.Radius + GameConfig.Placement.EnemyAttackRange

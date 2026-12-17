@@ -19,6 +19,7 @@ local Data = script.Parent.Parent:WaitForChild("Data")
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 local ItemModels = require(script.Parent:WaitForChild("ItemModels"))
 local FortressDeck = require(script.Parent:WaitForChild("FortressDeck"))
+local ItemCatalog = require(script.Parent:WaitForChild("ItemCatalog"))
 
 local P = GameConfig.Placement
 local PlacementRules = {}
@@ -84,14 +85,76 @@ local function belowDeck(m, deckY)
 	return hb ~= nil and type(deck) == "number" and hb.Position.Y - hb.Size.Y / 2 + deck <= deckY + DECK_TOL
 end
 
-function PlacementRules.Overlaps(cf: CFrame, size: Vector3, ignore, deckY: number?): (boolean, BasePart?)
+-- Spiked rings (user request 2026-12-17, "i should be able to place turrets withjin spike rings"): a ring's middle is
+-- open ground. A ground turret can stand there when its whole footprint lies inside the ring's open middle
+-- (ItemModels.SpikeClear) and its floor is not under the ring's floor (on a slope the ring stands on a foundation,
+-- and a turret inside it stands on that); a ring can go round turrets standing like that. Monsters still can't get
+-- into a ring (a solid disc to them, D26), so they can't reach the turrets inside until it is gone (PlacementService).
+local FLOOR_TOL = 0.5
+
+-- true if the footprint (box cf, size) lies inside the circle (centre c, radius r), seen from above
+local function insideCircle(cf: CFrame, size: Vector3, c: Vector3, r: number): boolean
+	local hx, hz = size.X / 2, size.Z / 2
+	for _, o in ipairs({ { -hx, -hz }, { hx, -hz }, { -hx, hz }, { hx, hz } }) do
+		local w = cf * Vector3.new(o[1], 0, o[2])
+		local dx, dz = w.X - c.X, w.Z - c.Z
+		if dx * dx + dz * dz > r * r then return false end
+	end
+	return true
+end
+
+-- a placed spiked ring model: its centre, the radius of its open middle and its floor height (else nil)
+local function ringOf(m)
+	if m:GetAttribute("Kind") ~= "Spikes" then return nil end
+	local hb = m.PrimaryPart
+	local item = hb and ItemCatalog.ById[m:GetAttribute("ItemId") or ""]
+	if not item then return nil end
+	return hb.Position, ItemModels.SpikeClear(item), hb.Position.Y - hb.Size.Y / 2
+end
+
+-- True if a ground turret with this hitbox (cf, size) stands inside the placed ring model ringModel.
+function PlacementRules.InRing(ringModel, cf: CFrame, size: Vector3): boolean
+	local c, r, floor = ringOf(ringModel)
+	return c ~= nil and cf.Y - size.Y / 2 >= floor - FLOOR_TOL and insideCircle(cf, size, c, r)
+end
+
+-- The floor of a placed ring whose open middle holds this footprint (the highest, if rings overlap), else nil.
+function PlacementRules.RingFloorAt(cf: CFrame, size: Vector3): number?
+	local folder = workspace:FindFirstChild("Placed")
+	local best
+	for _, m in ipairs(folder and folder:GetChildren() or {}) do
+		if m:IsA("Model") then
+			local c, r, floor = ringOf(m)
+			if c and insideCircle(cf, size, c, r) and (not best or floor > best) then best = floor end
+		end
+	end
+	return best
+end
+
+-- placing (optional): the item being placed. A turret is let into a ring, and a ring round turrets.
+local function letThrough(m, cf: CFrame, size: Vector3, placing): boolean
+	if not placing then return false end
+	if placing.Category == "Turret" then
+		return PlacementRules.InRing(m, cf, size)
+	elseif placing.Kind == "Spikes" and m:GetAttribute("Category") == "Turret" then
+		local hb = m.PrimaryPart
+		return hb ~= nil and hb.Position.Y - hb.Size.Y / 2 >= cf.Y - size.Y / 2 - FLOOR_TOL
+			and insideCircle(hb.CFrame, hb.Size, cf.Position, ItemModels.SpikeClear(placing))
+	end
+	return false
+end
+
+function PlacementRules.Overlaps(cf: CFrame, size: Vector3, ignore, deckY: number?, placing): (boolean, BasePart?)
 	local parts = workspace:GetPartBoundsInBox(cf, size - Vector3.new(0.3, 0.3, 0.3), overlapParams())
 	local placedFolder = workspace:FindFirstChild("Placed")
 	for _, p in ipairs(parts) do
 		if not ignored(p, ignore) then
 			if not (placedFolder and p:IsDescendantOf(placedFolder)) then return true, p end
 			local m = p.Parent
-			if m and m:IsA("Model") and m.PrimaryPart == p and not belowDeck(m, deckY) then return true, p end
+			if m and m:IsA("Model") and m.PrimaryPart == p and not belowDeck(m, deckY)
+				and not letThrough(m, cf, size, placing) then
+				return true, p
+			end
 		end
 	end
 	return false
@@ -116,7 +179,7 @@ function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number,
 		local gy = PlacementRules.GroundHeight(x, z) or 0
 		if baseY + size.Y - gy > (C.MaxStackHeight or 40) then return nil, "Too high to stack" end
 		local cf = CFrame.new(x, baseY + size.Y / 2, z) * rotCF
-		if PlacementRules.Overlaps(cf, size, ignore, baseY) then return nil, "Something is in the way" end
+		if PlacementRules.Overlaps(cf, size, ignore, baseY, item) then return nil, "Something is in the way" end
 		return { CFrame = cf, Size = size, Top = baseY, MinGround = baseY, FoundationHeight = 0, Stacked = true }
 	end
 	local hx, hz = size.X / 2, size.Z / 2
@@ -128,12 +191,16 @@ function PlacementRules.GroundPlacement(item, x: number, z: number, rot: number,
 		top = math.max(top, gy)
 		low = math.min(low, gy)
 	end
+	-- a turret inside a spiked ring stands on the ring's floor (a ring on a slope stands on a foundation)
+	if item.Category == "Turret" and type(baseY) ~= "number" then
+		baseY = PlacementRules.RingFloorAt(CFrame.new(x, 0, z) * rotCF, size)
+	end
 	if type(baseY) == "number" and baseY == baseY and baseY >= top - 0.5 and baseY - low <= P.MaxFoundation then
 		top = baseY
 	end
 	if top - low > P.MaxFoundation then return nil, "Too steep here" end
 	local cf = CFrame.new(x, top + size.Y / 2, z) * rotCF
-	if PlacementRules.Overlaps(cf, size, ignore) then return nil, "Something is in the way" end
+	if PlacementRules.Overlaps(cf, size, ignore, nil, item) then return nil, "Something is in the way" end
 	return { CFrame = cf, Size = size, Top = top, MinGround = low, FoundationHeight = top - low }
 end
 

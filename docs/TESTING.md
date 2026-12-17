@@ -784,6 +784,19 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 8. Old save: edit `ProfileTemplate` for one Play as in `docs/design-review/spike-rings/BRIEF.md` (Checks 3: lanterns in the Index, the rarest pull and a checkpoint's bag and placed list). The Output prints `[ProgressionService] <you>: removed items cleared from the save (3 entries)`, the Index shows no lantern, and CONTINUE restores the checkpoint without them. Undo the edit.
 9. After a death in a run, damage numbers, structure tags and health bars still show (they used to vanish after the first death).
 10. **Bigger rings by odds** (2026-12-17): give all 15 rings (`GiveItem` each id, commonest first: ThornRing, StakeCircle, IronSpikeRing, IcicleRing, BladedRing, BoneSpikeRing, BriarRing, RazorHalo, GravethornRing, CinderspikeRing, DragontoothRing, SunspikeRing, StarthornRing, VoidfangRing, EndlessThornwheel) and place them in a row: each is wider than the one before (14, 17.6, 21.8, 25.4, 26.5, 28.6, 30.6, 32.2, 33.4, 35.8, 39.1, 46.1, 54.9, 64.7, 74.7 studs across), the big ones with thicker spikes set closer round the rim (the Endless Thornwheel about 28 spikes), none with gaps wide enough to look sparse. Their select cards read "hits N at once" (6, 7, 9, 11, 11, 12, 13, 14, 14, 15, 16, 19, 23, 27, 31). In a wave the Endless Thornwheel's Output line shows it hurting up to 31 at once; monsters still never get inside, and players walk in through the gap. Desktop and phone screenshots of the row.
+11. **Turrets inside rings** (2026-12-17): place a Thorn Ring, then point a Common turret at its middle: the ghost sits
+    under the cursor inside the ring (the cursor looks through rings), green, and it places. An Infinite turret in the
+    Thorn Ring is red ("Something is in the way": it doesn't fit). In an Endless Thornwheel, 4 Infinite turrets fit side
+    by side (`lune run tools/balance/ring_clear.luau` lists each ring's open middle and what fits). The other way round:
+    place two turrets about 6 studs apart, then a Briar Ring centred on them: green, it places round them; a ring whose
+    spikes would land on a turret is red. Screenshots from the player's camera, desktop and phone: the turrets clear of
+    the spikes and base ring, the Divine+ crystals over the rim, not through a turret.
+12. In a wave: monsters stop at the ring, hit the ring (never the turrets inside: their tags' health stays full while
+    the ring stands) and the turrets inside shoot them. DEBUG Break structure next to the ring: the ring goes, the
+    turrets stay where they are and monsters go for them. Tap a turret inside a ring: its card opens (not the ring's);
+    tap the ring's rim: the ring's card. MAN TURRET works from inside the ring (walk in through the gap). Swap a hotbar
+    card onto a turret inside: a turret that fits swaps; a bigger one that doesn't says so and the old one stays.
+    Checkpoint: save at wave 25 with turrets in a ring, CONTINUE: the ring and the turrets come back in place.
 
 ### No collection popups, no ODDS, one Lucky Spin, phone auto-run (2026-12-17)
 1. Fresh profile, PLAY SOLO, let Auto Roll find a few new items and finish a daily quest: no "+1 Index entry!",

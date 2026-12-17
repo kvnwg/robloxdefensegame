@@ -205,6 +205,18 @@ end
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
+-- Spiked rings are looked through: their middle is open ground where turrets go (2026-12-17, "i should be able to
+-- place turrets withjin spike rings") and nothing stands on them, so the cursor finds the ground inside or behind one
+-- (their hitbox is the square round the ring, as tall as the spikes: hitting its top put the ghost short of the cursor).
+local function ringPart(inst: Instance, placed: Instance?): boolean
+	if not placed or not inst:IsDescendantOf(placed) then return false end
+	local m = inst
+	while m.Parent and m.Parent ~= placed do
+		m = m.Parent
+	end
+	return m:GetAttribute("Kind") == "Spikes"
+end
+
 local function castRay(ray: Ray, ignore)
 	local list = { workspace.Terrain }
 	local placed = placedFolder()
@@ -213,10 +225,10 @@ local function castRay(ray: Ray, ignore)
 	end
 	rayParams.FilterDescendantsInstances = list
 	local origin, dir = ray.Origin, ray.Direction.Unit * 1000
-	for _ = 1, 4 do
+	for _ = 1, 6 do
 		local hit = workspace:Raycast(origin, dir, rayParams)
-		-- MOVE: look through the thing being moved (and what's mounted on it)
-		if not (hit and ignore and PlacementRules.Ignored(hit.Instance, ignore)) then
+		-- MOVE: look through the thing being moved (and what's mounted on it); and through spiked rings
+		if not (hit and ((ignore and PlacementRules.Ignored(hit.Instance, ignore)) or ringPart(hit.Instance, placed))) then
 			return hit
 		end
 		origin = hit.Position + dir.Unit * 0.05

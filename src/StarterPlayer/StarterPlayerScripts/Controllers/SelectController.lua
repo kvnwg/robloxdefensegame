@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local ItemStats = require(RS.Shared.Util.ItemStats)
+local PlacementRules = require(RS.Shared.Util.PlacementRules)
 local BarracksMath = require(RS.Shared.Util.BarracksMath)
 local NumberFormat = require(RS.Shared.Util.NumberFormat)
 local Traits = require(RS.Shared.Data.Traits)
@@ -465,9 +466,21 @@ function SelectController:Start()
 		end
 		rayParams.FilterDescendantsInstances = { placed }
 		local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, rayParams)
-		local model = hit and hit.Instance
-		while model and model.Parent ~= placed do
-			model = model.Parent
+		local function top(inst)
+			local m = inst
+			while m and m.Parent ~= placed do
+				m = m.Parent
+			end
+			return m
+		end
+		local model = hit and top(hit.Instance)
+		-- a spiked ring's hitbox is the square round it: a tap that goes on to a turret standing inside the ring
+		-- (2026-12-17) picks the turret; a tap on the ring anywhere else picks the ring
+		if model and model:GetAttribute("Kind") == "Spikes" then
+			local on = workspace:Raycast(hit.Position + ray.Direction.Unit * 0.05, ray.Direction * 600, rayParams)
+			local inner = on and top(on.Instance)
+			local hb = inner and inner ~= model and inner:GetAttribute("Category") == "Turret" and inner.PrimaryPart
+			if hb and PlacementRules.InRing(model, hb.CFrame, hb.Size) then model = inner end
 		end
 		if model and model:GetAttribute("PlacedId") then
 			if model ~= selected then

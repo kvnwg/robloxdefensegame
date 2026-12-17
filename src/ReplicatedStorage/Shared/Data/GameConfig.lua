@@ -325,6 +325,11 @@ return {
 		-- measures from the nearest point of the ring)
 		Attract = { 18, 20, 22, 25, 28, 30, 33, 35, 38, 40 },
 		DoorWidth = 4.5,      -- the gap at the ring's front (model -Z) players walk in through (studs; ItemModels)
+		-- Turrets inside a ring (user request 2026-12-17, "i should be able to place turrets withjin spike rings"): a
+		-- ground turret whose whole footprint is within the ring's open middle (ItemModels.SpikeClear: inside the base
+		-- ring and the spikes' feet, less this margin) can stand there, and a ring can go round such turrets; both
+		-- stand on the same floor. Monsters can't get in, so they can't hit those turrets until the ring is gone.
+		InnerMargin = 0.3,
 		FxPoints = 3,         -- clients get up to this many stab points per tick (sparks + a soft hit sound)
 		LogSeconds = 5,       -- Studio only: each ring prints its damage per second and kills this often (0 = off)
 	},

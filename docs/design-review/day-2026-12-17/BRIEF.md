@@ -296,7 +296,7 @@ Asked in the cloud chat after Part 10; the code is in `src/`. FIXES lines (all 2
   be able to set my gold to the amount i wouldve earned at that level"
 - "luck upgrades should be 3x stronger,"
 
-Still coming from the cloud in a later Part (don't start it from its FIXES line): turrets inside spiked rings. The menu
+Turrets inside spiked rings are Part 12. The menu
 tabs and the wave card stay yours; the admin window only uses `PanelKit.header`, `tabStyle`, `flash` and the
 `TabsY` / `BodyBelowTabs` numbers, and finds the left rail by its name (`ProgressUI` … `LeftRail`).
 
@@ -332,10 +332,28 @@ tabs and the wave card stay yours; the admin window only uses `PanelKit.header`,
 2. **Luck 3x:** TESTING "Luck hexes 3x" steps 1 and 2 (the Luck I card and Run Stats' Luck with the branch at 2 and
    at 10). The balance report is already re-run (`docs/design-review/balance/REPORT.md`).
 
+## Part 12: turrets inside spiked rings, ready to sync (added during the day)
+FIXES line (2026-12-17): "i should be able to place turrets withjin spike rings". The code is in `src/`.
+
+**Sync** as in Part 9. Changed in git since Part 11: Data `GameConfig` (`Spikes.InnerMargin`); Util `ItemModels`
+(spikeGeom, `SpikeClear`, the Divine+ crystals over the rim), `PlacementRules` (now requires `ItemCatalog`; `InRing`,
+`RingFloorAt`, `Overlaps` takes the item being placed); Services `PlacementService`; Controllers `BuildController`,
+`SelectController`. No new scripts.
+
+**Check, then move the FIXES line to Done with the proof:** TESTING "Spiked rings, no lanterns" steps 11 and 12.
+- Design quality bar: screenshots from the player's camera, desktop and phone, of turrets inside a Thorn Ring, a Briar
+  Ring and an Endless Thornwheel, at least two critique rounds. Look hard at: turret bases or barrels poking into the
+  base ring or the spikes (the fit uses the turret's hitbox; if a model is wider than its hitbox, raise
+  `Spikes.InnerMargin` and say by how much), the Divine+ crystals now floating over the rim (crown or clutter?), and
+  whether the ghost sits under the cursor when you point into a big ring on a phone. Save them in
+  `docs/design-review/spike-rings/` with a short NOTE addition.
+- In a wave with 300 alive: the monsters crowd the ring, none hits a turret inside (their tags stay full), and
+  HeartbeatTimeMs is the same with and without turrets inside the ring.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
 - whether the lag is Studio or the game, what you cut, and what they can change on their side;
 - the four bot runs' waves;
 - what Part 8 fixed;
-- for Parts 9 to 11: which lines moved to Done, and anything you changed after looking at the screenshots.
+- for Parts 9 to 12: which lines moved to Done, and anything you changed after looking at the screenshots.
