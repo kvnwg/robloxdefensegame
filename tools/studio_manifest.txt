@@ -35,7 +35,7 @@ ReplicatedStorage/Shared/Data/Traps.lua 6522 3407077740
 ReplicatedStorage/Shared/Data/TurretDesigns.lua 5124 971733552
 ReplicatedStorage/Shared/Data/TurretRoles.lua 7447 3646698311
 ReplicatedStorage/Shared/Data/Turrets.lua 29815 3586246965
-ReplicatedStorage/Shared/Data/UI.lua 44876 332316030
+ReplicatedStorage/Shared/Data/UI.lua 45685 4132354057
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 16626 2361246281
 ReplicatedStorage/Shared/Data/Worlds.lua 35643 1278698823
 ReplicatedStorage/Shared/Util/BarracksMath.lua 3806 1178517927
@@ -269,8 +269,8 @@ StarterPlayer/StarterPlayerScripts/Controllers/RarityText.lua 16782 3021827892
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 12962 156823363
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthStatsPanel.lua 8964 842338851
 StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 127633 2713052977
-StarterPlayer/StarterPlayerScripts/Controllers/RollController.lua 26081 1981471897
-StarterPlayer/StarterPlayerScripts/Controllers/RollGateController.lua 17562 139848708
+StarterPlayer/StarterPlayerScripts/Controllers/RollController.lua 24430 1366743522
+StarterPlayer/StarterPlayerScripts/Controllers/RollGateController.lua 20974 2785354666
 StarterPlayer/StarterPlayerScripts/Controllers/RunStatsPanel.lua 29546 2867712467
 StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 20821 2516620898
 StarterPlayer/StarterPlayerScripts/Controllers/SettingsPanel.lua 13680 1418066217

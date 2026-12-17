@@ -3,16 +3,16 @@
 --     chip row:  [LeftSlot] [Coins] (ROLL hex) [Luck] [RightSlot]   (LeftSlot = AUTO toggle from
 --                MonetizationController; RightSlot is empty)
 --     dark band: ODDS, TURRETS (3D turret, count of bag turrets), ROLL (hidden), STRUCTURES (3D shack, count of
---                bag structures), FOCUS. TURRETS / STRUCTURES open the item panel for that kind
+--                bag structures). TURRETS / STRUCTURES open the item panel for that kind
 --                (InventoryController.Toggle; user request 2026-12-14 "instead of bag, just have turrets, and
 --                instead of build just have structures").
---   FOCUS: hides the rest of the HUD (player attribute HudHidden + other ScreenGuis held off, restored after)
---   and sets RollUI attribute Focus (RevealController dims the screen and shows the roll slot ~2x in the centre).
+--   No FOCUS button any more (user request 2026-12-17, "just remove the focus button"): its mode hid every other
+--   ScreenGui, so a menu opened in it (KEEP ROLLING opens the SHOP) was invisible and left the screen stuck dim.
 --   ROLL is blocked while RollUI.RevealUntil (written by RevealController) is in the future. Not enough
 --   Coins / co-op terminal messages come from the server (RollService Notify).
 --   Build-up glow: RollUI attributes BuildupColor / BuildupRainbow / BuildupStart / BuildupUntil / BuildupBeat
 --   (RevealController) recolour the ROLL glow; the bar draws above the reveal dim meanwhile.
---   Tunables: Data.RollPresentation.Bar / Focus.
+--   Tunables: Data.RollPresentation.Bar.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -35,7 +35,7 @@ function RollController:Start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local rollRequest = remotes:WaitForChild("RollRequest")
 	local gui = UIKit.gui("RollUI")
-	local B, FO = RP.Bar, RP.Focus
+	local B = RP.Bar
 
 	local function num(name, default)
 		return tonumber(player:GetAttribute(name)) or default or 0
@@ -266,8 +266,6 @@ function RollController:Start()
 		"Structures: walls, rooms, platforms and spiked rings in your bag. Place or sell them.",
 		B.StructuresColor or Color3.fromRGB(58, 130, 220), B.StructuresModel)
 	local oddsBtn = smallButton("OddsButton", "Odds", nil, "ODDS", B.SmallX or 0.075, "Odds: every item's chance at your current Luck")
-	local focusBtn, focusStroke = smallButton("FocusButton", "Range", nil, "FOCUS", 1 - (B.SmallX or 0.075),
-		"Focus: hide the HUD and watch your rolls big in the centre")
 
 	-- ROLL: dark hexagon with a dice icon and a soft pulsing glow
 	local rollBtn = UIKit.new("TextButton", {
@@ -379,55 +377,6 @@ function RollController:Start()
 		setStructureCount(structures)
 	end)
 
-	---------------------------------------------------------------- focus mode
-	local focusOn = false
-	local heldOff = {} -- [ScreenGui] = true: turned off by focus mode, restored after
-	local keep = {}
-	for _, n in ipairs(FO.KeepGuis or {}) do
-		keep[n] = true
-	end
-	keep.HUD = true -- the HUD hides itself through the HudHidden attribute
-	local function holdOff()
-		for _, g in ipairs(pg:GetChildren()) do
-			if g:IsA("ScreenGui") and g.Enabled and not keep[g.Name] and not g:GetAttribute("KeepInFocus") then
-				g.Enabled = false
-				heldOff[g] = true
-			end
-		end
-	end
-	local refresh -- forward
-	local function setFocus(on)
-		if on == focusOn then
-			return
-		end
-		focusOn = on
-		gui:SetAttribute("Focus", on)
-		player:SetAttribute("HudHidden", on)
-		if on then
-			holdOff()
-		else
-			for g in pairs(heldOff) do
-				if g.Parent then
-					g.Enabled = true
-				end
-			end
-			table.clear(heldOff)
-		end
-		turretsBtn.Visible = not on
-		structuresBtn.Visible = not on
-		oddsBtn.Visible = not on
-		focusStroke.Color = on and UIKit.Yellow or UIKit.Stroke
-		focusStroke.Thickness = on and 3 or 2
-		if refresh then
-			refresh()
-		end
-	end
-	focusBtn.Activated:Connect(function()
-		-- the RollUI attribute is the truth (anything else that set it can't leave the button stuck)
-		focusOn = gui:GetAttribute("Focus") == true
-		setFocus(not focusOn)
-	end)
-
 	---------------------------------------------------------------- state
 	local function revealing()
 		return os.clock() < (tonumber(gui:GetAttribute("RevealUntil")) or 0)
@@ -437,16 +386,12 @@ function RollController:Start()
 	end
 	local autoOn = false
 
-	refresh = function()
+	local function refresh()
 		local state = runState:GetAttribute("State")
 		-- gui.Enabled is false while build mode / the build tray is open (BuildUI); the buttons other
 		-- controllers pin to the bar (UPGRADES, AUTO) follow bar.Visible.
 		local inRun = (state == "Intermission" or state == "Wave") and runState:GetAttribute("Mode") ~= "Lobby"
 		bar.Visible = inRun and gui.Enabled
-		if focusOn and not bar.Visible then
-			setFocus(false)
-			return
-		end
 		UIKit.numberTo(luckLabel, num("Luck", 1), fmtLuck)
 		autoOn = player:GetAttribute("AutoRollOn") == true
 		costLabel.TextColor3 = UIKit.Yellow
@@ -516,9 +461,6 @@ function RollController:Start()
 		if acc >= 0.25 then
 			acc = 0
 			refresh()
-			if focusOn then
-				holdOff()
-			end
 		end
 	end)
 

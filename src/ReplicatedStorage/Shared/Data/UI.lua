@@ -416,6 +416,18 @@ UI.RollGate = {
 		Texts = { Next = "Rolling resumes next wave", AtWave = "Rolling resumes at wave %d", Countdown = "Rolling resumes in %ds" },
 		Cta = { Text = "KEEP ROLLING", Width = 132, Height = 26, Pass = "NonstopRolling",
 			Tip = "Nonstop Rolling: Auto Roll keeps going between waves. Tap to see it in the shop." },
+		-- The KEEP ROLLING tag only pops up now and then (user request 2026-12-17, "shouldn't be on the screen
+		-- permanently. it can pop up sometimes, with an X on the top right to remove it"); the status text stays.
+		Promo = {
+			FirstDelay = 40,    -- s after joining before it can first pop up
+			Every = 210,        -- s from one pop-up to the next
+			ShowSeconds = 14,   -- it tucks itself away after this (or when the break ends)
+			AfterClose = 600,   -- s it stays away after its X is pressed
+			CloseSize = 18, CloseText = 13, -- the X (a small red square, as on every window)
+			CloseHit = 30,      -- its tap target (on touch screens at least UIKit.T.Touch px)
+			CloseOffset = { 1, 1 }, -- its centre from the tag's top-right corner (x right, y down)
+			PopSeconds = 0.28, HideSeconds = 0.14,
+		},
 	},
 }
 

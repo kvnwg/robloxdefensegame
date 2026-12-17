@@ -6,7 +6,9 @@
 --     (phones). Toasts keep clear of it (CollectionService tag "ToastAvoid", NotifyController) and so does the Double
 --     Roll twin card (it avoids TopRight's children).
 --   * Status pill above the roll bar while Auto Roll waits for the wave: "Rolling resumes next wave" (a countdown
---     while AUTO WAVE counts down), with a gold KEEP ROLLING tag; a tap opens the SHOP at the Nonstop Rolling pass.
+--     while AUTO WAVE counts down). Now and then a gold KEEP ROLLING tag pops up in it (Status.Promo: every few
+--     minutes, for a few seconds, with a red X at its top right that sends it away for longer; user request
+--     2026-12-17, "shouldn't be on the screen permanently"); a tap on it opens the SHOP at the Nonstop Rolling pass.
 -- Both stay hidden for Nonstop Rolling owners, who roll between waves. Tunables: Data.UI.RollGate.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +29,8 @@ local RollGateController = {}
 local player = Players.LocalPlayer
 local RG = UIData.RollGate
 local CH, ST = RG.Chip, RG.Status
+local PR = ST.Promo or {}
+local CL = UIData.Theme.Close
 local TR = UIData.Hud.TopRight
 local C = UIKit.T.Color
 
@@ -252,14 +256,61 @@ function RollGateController:Start()
 	})
 	local cs = ctaLabel:FindFirstChild("TextStroke")
 	if cs then cs.Color = C.GoldDeep end
+	local ctaPop = UIKit.new("UIScale", { Name = "Pop" }, cta)
+	-- the X at the tag's top-right corner: a small red square like every window's X, on a bigger clear tap target
+	local closeHit = UIKit.new("TextButton", {
+		Name = "PromoClose", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, (PR.CloseOffset or {})[1] or 1, 0, (PR.CloseOffset or {})[2] or 1),
+		Size = UDim2.fromOffset(PR.CloseHit or 30, PR.CloseHit or 30), ZIndex = 10,
+	}, cta)
+	local closeX = UIKit.new("TextLabel", {
+		Name = "X", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(PR.CloseSize or 18, PR.CloseSize or 18), BackgroundColor3 = CL.Color, BorderSizePixel = 0,
+		Text = "X", FontFace = UIKit.Fonts.Display, TextSize = PR.CloseText or 13, TextColor3 = Color3.new(1, 1, 1), ZIndex = 11,
+	}, closeHit)
+	UIKit.corner(closeX, 5)
+	UIKit.stroke(closeX, 2, CL.Stroke)
+	UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.78, Color3.fromRGB(215, 215, 215)),
+		ColorSequenceKeypoint.new(0.781, Color3.fromRGB(160, 160, 160)), ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 160, 160)),
+	}) }, closeX)
+	UIKit.new("UIStroke", { Name = "TextStroke", Color = CL.Stroke, Thickness = 1.5, LineJoinMode = Enum.LineJoinMode.Round,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, closeX)
+	UIKit.pressFx(closeHit)
+	UIKit.tooltip(closeHit, "Hide")
+	-- when the tag pops up (os.clock times): first after FirstDelay, then Every apart; the X sends it away AfterClose
+	local promoNextAt = os.clock() + (PR.FirstDelay or 40)
+	local promoUntil = 0
+	local promoOn = false
+	local function showPromo(on)
+		if on == promoOn then return end
+		promoOn = on
+		if on then
+			cta.Visible = true
+			ctaPop.Scale = 0.4
+			TweenService:Create(ctaPop, TweenInfo.new(PR.PopSeconds or 0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		else
+			local tw = TweenService:Create(ctaPop, TweenInfo.new(PR.HideSeconds or 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.01 })
+			tw.Completed:Once(function()
+				if not promoOn then cta.Visible = false end
+			end)
+			tw:Play()
+		end
+	end
+	closeHit.Activated:Connect(function()
+		promoUntil = 0
+		promoNextAt = os.clock() + (PR.AfterClose or 600)
+		showPromo(false)
+	end)
+
 	-- press / hover feel on the holder's scale, so the pill grows from its bottom centre (only while it is a button)
 	local M = UIKit.T.Motion
 	local hovering = false
 	holder.MouseButton1Down:Connect(function()
-		if cta.Visible then TweenService:Create(notePop, M.Press, { Scale = 0.95 }):Play() end
+		if promoOn then TweenService:Create(notePop, M.Press, { Scale = 0.95 }):Play() end
 	end)
 	holder.MouseEnter:Connect(function()
-		if not cta.Visible or UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then return end
+		if not promoOn or UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then return end
 		hovering = true
 		TweenService:Create(notePop, M.Hover, { Scale = 1.03 }):Play()
 	end)
@@ -268,10 +319,10 @@ function RollGateController:Start()
 		TweenService:Create(notePop, M.Hover, { Scale = 1 }):Play()
 	end)
 	UIKit.tooltip(holder, function()
-		return cta.Visible and ST.Cta.Tip or ST.Tip
+		return promoOn and ST.Cta.Tip or ST.Tip
 	end)
 	holder.Activated:Connect(function()
-		if not cta.Visible then return end
+		if not promoOn then return end
 		TweenService:Create(notePop, M.Release, { Scale = hovering and 1.03 or 1 }):Play()
 		openNonstop()
 	end)
@@ -314,6 +365,14 @@ function RollGateController:Start()
 		end
 		if holder.Size.Y.Offset ~= hitH then
 			holder.Size = UDim2.fromOffset(0, hitH)
+		end
+		-- the X's tap target too
+		local xHit = PR.CloseHit or 30
+		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+			xHit = math.max(xHit, math.ceil((UIKit.T.Touch or 44) / k))
+		end
+		if closeHit.Size.X.Offset ~= xHit then
+			closeHit.Size = UDim2.fromOffset(xHit, xHit)
 		end
 	end
 
@@ -369,9 +428,20 @@ function RollGateController:Start()
 				msg = ST.Texts.Next
 			end
 			if noteText.Text ~= msg then noteText.Text = msg end
-			cta.Visible = canBuy()
-			holder.Selectable = cta.Visible -- a gamepad can pick it only while it opens the shop
+			-- the KEEP ROLLING tag pops up now and then (Status.Promo), not in every break
+			local clock = os.clock()
+			if canBuy() and promoUntil <= clock and clock >= promoNextAt then
+				promoUntil = clock + (PR.ShowSeconds or 14)
+				promoNextAt = clock + (PR.Every or 210)
+			end
+			showPromo(canBuy() and promoUntil > clock)
+			holder.Selectable = promoOn -- a gamepad can pick it only while it opens the shop
 			placeNote()
+		end
+		if not wantNote then
+			-- a pop-up belongs to its break
+			promoUntil = 0
+			showPromo(false)
 		end
 		showNote(wantNote)
 	end
