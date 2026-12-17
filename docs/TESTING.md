@@ -770,11 +770,12 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 1. Press Play, PLAY SOLO. ODDS lists no lantern (Grasslands: 153 items); the Index (206 items) has no lantern tiles; a long Auto Roll never gives one.
 2. DEBUG SetWave 20, START WAVE. From the client command bar give a ring: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "ThornRing")` (then `RazorHalo`, `EndlessThornwheel`). Place it on a road about 60 studs out.
 3. Monsters near it turn to it and crowd round it (never inside), take orange damage numbers and die; bursts fly off the spikes next to them with a soft stab. Every 5 s the Output prints `[StructureEffectService] <ring> (<tier>) of <you>: X damage/s to N monsters, K kills in 5 s`. Fliers pass over it unhurt.
-4. Walk in through the ring's gap: ground monsters can't reach you while it stands. DEBUG Hit structure 30% next to it: the tag's health bar drops.
-5. Rarer rings are wider and taller, with more spikes, metal bands (Epic+), glowing tips (Legendary+), shards (Mythic+) and a crystal crown (Divine+); Infinite tips are rainbow.
+4. Walk in through the ring's gap: walking monsters can't reach you while it stands (fliers still can). DEBUG Hit structure 30% next to it: the tag's health bar drops, and an Epic+ ring heals back.
+5. Rarer rings are wider and taller, with more spikes, metal bands (Epic+), points with glowing ends (Legendary+; only the top of each point glows), shards (Mythic+) and a crystal crown (Divine+); Infinite tips are rainbow.
 6. Bag card: SPIKE DPS; tag: tier, N DPS and health; select card: "/s each" and "hits N at once"; Index tooltip: "Hurts every monster touching it".
 7. A ring can't be stacked on anything and nothing stacks on it; holding a wall over it shows "Something is in the way".
 8. Old save: edit `ProfileTemplate` for one Play as in `docs/design-review/spike-rings/BRIEF.md` (Checks 3: lanterns in the Index, the rarest pull and a checkpoint's bag and placed list). The Output prints `[ProgressionService] <you>: removed items cleared from the save (3 entries)`, the Index shows no lantern, and CONTINUE restores the checkpoint without them. Undo the edit.
+9. After a death in a run, damage numbers, structure tags and health bars still show (they used to vanish after the first death).
 
 ### Manning a turret (2026-12-16)
 1. Solo run, place a turret, walk up to it: a MAN TURRET card with E shows over it (gamepad X; tap it on phones).

@@ -125,3 +125,35 @@ Results part by part, with the proof. Screenshots and logs are in this folder un
   (`showTip` hover check) are the ones measured the wrong way (not CoinFlyController). Not changed.
 - Desktop and phone screenshots and three review rounds in `NOTE.md`. Not checked: pinch (emulator), gamepad (none
   plugged in), co-op Magnet.
+
+## Part J: lanterns out, spiked rings
+- Checks 1-8 pass (`docs/design-review/spike-rings/NOTE.md`):
+  - **Clean start:** clean Output.
+  - **No lanterns:** no lantern in ODDS (153 Grasslands items) or the Index (118 structures, 88 turrets). 50,000
+    rolls through `RollMath.RollItem` on the world 1-5 pools, at Luck 1 to 1e12, gave none; the turret Chill Blaster
+    keeps its old id `ChillLantern`.
+  - **Old save:** "removed items cleared from the save (3 entries)", and CONTINUE kept the Thorn Ring.
+  - **Darkness:** full turret range within 35 studs of a room or fortress, half elsewhere (code check).
+  - **In a horde:** a Thorn Ring hits each monster touching it for 22-27 damage/s, about the 26 expected.
+    Razor Halo and Endless Thornwheel each killed about 90-100 monsters in 18 s. No monster got in; fliers pass over.
+  - **Hit structure 30%:** works, then an Epic+ ring heals.
+  - **Tips:** they point up, solid.
+  - **Frame time:** 3 Infinite rings in a wave-39 horde: server heartbeat 3.2 ms, and the profiler never caught the
+    ring loop.
+- **Review:** two rounds, desktop and phone. Legendary+ points were solid Neon and read as a crown of glowing cones
+  (Razor Halo as pencils). Now only their top 38% glows, Cinderspike points are basalt, and Razor Halo is steel
+  ("A ring of razor spikes"). Parts went up to 133-186 on Legendary+ (the brief said up to 125).
+- **Inside a ring:** walking monsters can't reach you, but bats can, and they killed me. A ring shuts out walkers
+  like a wall does; only rooms and fortresses stop fliers (D7).
+- **A Common ring alone:** with no turrets, a Thorn Ring dies in about 10-16 s from wave 12 on.
+- **Fixed, found on the way:** damage numbers, structure tags, placed health bars and soldier bars vanished after
+  the first death. Their PlayerGui holder was a Folder, which a respawn clears ("The Parent property of DmgNum is
+  locked"). Now it's a ScreenGui with ResetOnSpawn off. Side effect: they now hide with the rest of the HUD in Photo
+  mode, cutscenes and FOCUS.
+- **Studio only:** deleted the 4 lantern previews in `ServerStorage.ModelPreview`.
+- **Not checked:** step 7 of the TESTING list (a wall held over a ring says "Something is in the way"), and the stab
+  sound by ear.
+
+## Part K: an upgrade buy carries its level
+- Covered by Part I's check 3b: 10 quick double clicks on Luck hexes bought 10 of 10 (each `-> ok`). Coins went
+  down by exactly the 10 prices (5,080). No buy went through twice and none was refused for a stale level.
