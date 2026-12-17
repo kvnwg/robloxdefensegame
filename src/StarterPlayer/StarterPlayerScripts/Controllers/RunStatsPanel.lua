@@ -34,7 +34,12 @@ local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local DOT = "  \u{00B7}  "
 local RUNNER_SHARE = 0.38 -- share of the turret row the runner-up list takes in wide windows
 
-local function short(n) return NumberFormat.Short(tonumber(n) or 0) end
+-- whole numbers under 1,000 (turret damage is fractional: a runner-up read "593.63 damage" until 2026-12-17)
+local function short(n)
+	n = tonumber(n) or 0
+	return NumberFormat.Short(n < 1000 and math.floor(n + 0.5) or n)
+end
+local function plural(n, word) return short(n) .. " " .. word .. ((math.floor((tonumber(n) or 0) + 0.5) == 1) and "" or "s") end
 local function times(n) return "x" .. NumberFormat.Short(tonumber(n) or 1) end
 
 -- a mutation's name and colour, the colour lifted when it is too dark to read on the dark cards (Shadow)
@@ -337,7 +342,7 @@ function RunStatsPanel.Build(gui)
 	local tilesRow = slot("Tiles", 4, P.TileHeight)
 	local tileGrid = UIKit.new("UIGridLayout", {
 		CellPadding = UDim2.fromOffset(P.Gap, P.Gap), SortOrder = Enum.SortOrder.LayoutOrder,
-		CellSize = UDim2.new(1 / 5, -P.Gap * 4 / 5, 0, P.TileHeight),
+		CellSize = UDim2.new(1 / 5, -math.ceil(P.Gap * 4 / 5), 0, P.TileHeight),
 	}, tilesRow)
 	local tiles = {}
 	for i, def in ipairs(P.Tiles) do
@@ -369,7 +374,7 @@ function RunStatsPanel.Build(gui)
 	local function setTile(key, value, captionText)
 		local t = tiles[key]
 		if not t then return end
-		UIKit.numberTo(t.Value, tonumber(value) or 0, NumberFormat.Short)
+		UIKit.numberTo(t.Value, tonumber(value) or 0, short)
 		t.Caption.Text = captionText or t.Def.Text
 	end
 
@@ -450,8 +455,8 @@ function RunStatsPanel.Build(gui)
 		tierText(tName, tier)
 		tLine.Text = itemLine(item)
 		numbers.Visible = true
-		UIKit.numberTo(dmgValue, tonumber(t.Damage) or 0, NumberFormat.Short)
-		UIKit.numberTo(killValue, tonumber(t.Kills) or 0, NumberFormat.Short)
+		UIKit.numberTo(dmgValue, tonumber(t.Damage) or 0, short)
+		UIKit.numberTo(killValue, tonumber(t.Kills) or 0, short)
 		total = tonumber(total) or 0
 		local share = total > 0 and math.floor((tonumber(t.Damage) or 0) / total * 100 + 0.5) or 0
 		dmgCap.Text = (share > 0 and share < 100) and ("DAMAGE" .. DOT .. share .. "%") or "DAMAGE"
@@ -475,7 +480,7 @@ function RunStatsPanel.Build(gui)
 				local mText = mutationRich(t.Mutation)
 				L.Name.Text = (item and item.Name or tostring(t.ItemId))
 				tierText(L.Name, item and item.Rarity)
-				local bits = { short(t.Damage) .. " damage", short(t.Kills) .. " kills" }
+				local bits = { short(t.Damage) .. " damage", plural(t.Kills, "kill") }
 				if mText then table.insert(bits, 1, mText) end
 				if t.Where == "Bag" then table.insert(bits, "in bag") elseif t.Where == "Gone" then table.insert(bits, "gone") end
 				L.Stats.Text = table.concat(bits, DOT)
@@ -545,7 +550,7 @@ function RunStatsPanel.Build(gui)
 			chainPill.Visible = chain > 1.0001
 			if chainPill.Visible then chainText.Text = times(chain) .. " CHAIN" end
 		end
-		UIKit.numberTo(coinValue, tonumber(s.Coins) or 0, NumberFormat.Short)
+		UIKit.numberTo(coinValue, tonumber(s.Coins) or 0, short)
 		local ground = tonumber(s.Ground) or 0
 		coinSub.Text = coinsSubText(s)
 		coinSub.TextColor3 = ground >= 1 and P.CoinColor or T.Color.TextDim
@@ -588,7 +593,8 @@ function RunStatsPanel.Build(gui)
 		end
 		local cols = w >= P.TileWideAt and P.TileColumnsWide or P.TileColumnsNarrow
 		local rows = math.ceil(#P.Tiles / cols)
-		tileGrid.CellSize = UDim2.new(1 / cols, -P.Gap * (cols - 1) / cols, 0, P.TileHeight)
+		-- UDim offsets are whole pixels: -6.4 became -6 and the fifth tile wrapped under BEST PULL (2026-12-17)
+		tileGrid.CellSize = UDim2.new(1 / cols, -math.ceil(P.Gap * (cols - 1) / cols), 0, P.TileHeight)
 		tilesRow.Size = UDim2.new(1, 0, 0, rows * P.TileHeight + (rows - 1) * P.Gap)
 		renderRunners(last and last.Top)
 	end
