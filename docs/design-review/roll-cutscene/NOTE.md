@@ -70,3 +70,27 @@ Round 2/3 (found while re-checking):
 - **Two players:** other players see your column through the `PullPillar` announce. That needs two clients (a Studio local server with 2 players), not run here.
 - **Test tool note:** the MCP `execute_luau` resets the play camera to Custom when a call returns while it is Scriptable (Output says so), so ritual tests must keep the call running or watch from one long call. Players never hit this.
 - **DEBUG buttons** "Pull 1K / 10K / 1M / 1B" were added to `StarterGui.DebugPanel` in Studio only: save the place (File > Save to File) to keep them.
+
+## Counter climbs to the item's own odds (Studio check 2026-12-17, PC)
+
+The build-up's counter now climbs to the item's odds at no Luck. This was the FIXES line "never put the luck adjusted
+rate when ur rolling". Checked with Luck x1M (DEBUG `LuckBoost`) and forced pulls, the cutscene paused at each beat
+with `CutsceneHoldAt`.
+- **SURGE:** Thunderforge Railgun, 1 in 2.5B, which shows as "1 in 3B" because odds are whole numbers.
+  - The last beat reads "1 in 2B+" (`counter-surge-lastbeat-desktop.jpg`): the round number at or below the odds.
+  - The stamp reads "1 in 3B" (`counter-surge-stamp-desktop.jpg`), the same as the item's Index tile.
+- **CATACLYSM:** Sky Citadel, 1 in 550B.
+  - The last beat's scramble reads "1 in 59B+" (`counter-cataclysm-lastbeat-desktop.jpg`). It moves between the beat's
+    50B and 100B, never above the item.
+  - After the fracture roll, the counter in its pill reads "1 in 500B+" (`counter-cataclysm-pill-desktop.jpg`).
+  - The stamp reads "1 in 550B" (`counter-cataclysm-stamp-desktop.jpg`).
+- **Phone** (iPhone 17 Pro, landscape):
+  - A CATACLYSM of Starbinder Arbalest (1 in 3T) shows "1 in 2T+" in a 97 × 27 pill round 80 × 24 text, and the
+    stamp reads "1 in 3T" (`counter-cataclysm-pill-phone.jpg`, `counter-cataclysm-stamp-phone.jpg`).
+  - The pill is sized from the text's bounds when the ritual starts. By then the roll has finished, so longer texts
+    fit as well: on desktop, "1 in 500B+" measured 210 × 46 in a 242 × 52 pill.
+- **Fixed on the way:** a PHOTO button from an earlier Legendary+ pull sat on top of the next cutscene, because PhotoUI
+  stays on during cutscenes for photo mode. `PhotoModeController` now hides it when `CutsceneUp` turns on. Checked on
+  the phone: the button showed, a second pull hid it for the cutscene
+  (`counter-surge-lastbeat-phone-no-photo-button.jpg`), and that pull offered its own button 1.9 s after it ended.
+- **Output:** clean on client and server.

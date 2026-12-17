@@ -258,7 +258,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/ManningHud.lua 26924 3092533352
 StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 9860 3710729309
 StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 12792 67761090
 StarterPlayer/StarterPlayerScripts/Controllers/PanelKit.lua 20858 2447231531
-StarterPlayer/StarterPlayerScripts/Controllers/PhotoModeController.lua 17438 3477453783
+StarterPlayer/StarterPlayerScripts/Controllers/PhotoModeController.lua 17844 94586380
 StarterPlayer/StarterPlayerScripts/Controllers/PlaceAssemblyController.lua 19010 2454938434
 StarterPlayer/StarterPlayerScripts/Controllers/PlacedHealthController.lua 4659 59223267
 StarterPlayer/StarterPlayerScripts/Controllers/PlayMenuController.lua 39297 1219807095

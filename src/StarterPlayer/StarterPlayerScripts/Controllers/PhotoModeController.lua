@@ -509,6 +509,14 @@ function PhotoModeController:Start()
 	buildGui()
 	local remotes = RS:WaitForChild("Remotes")
 	remotes:WaitForChild("RollResult").OnClientEvent:Connect(onRollResult)
+	-- a rare-pull cutscene keeps PhotoUI on (for photo mode), so an earlier pull's PHOTO button would sit on top of it:
+	-- put the button away when one starts (this pull offers its own after its build-up)
+	player:GetAttributeChangedSignal("CutsceneUp"):Connect(function()
+		if player:GetAttribute("CutsceneUp") and photoBtn and photoBtn.Visible then
+			btnToken += 1
+			photoBtn.Visible = false
+		end
+	end)
 end
 
 return PhotoModeController
