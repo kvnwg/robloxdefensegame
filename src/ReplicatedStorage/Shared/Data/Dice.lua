@@ -24,12 +24,12 @@ Dice.List = {
 	{ Id = "Eclipse", Name = "Eclipse", Order = 17, Luck = 1200000000, Price = 1800000000, Rebirths = 3, Rarity = "Mythic", Description = "Day and night in one cube." },
 	{ Id = "Nebula", Name = "Nebula", Order = 18, Luck = 10000000000, Price = 2700000000, Rebirths = 3, Rarity = "Mythic", Description = "A cloud of cosmic dust." },
 	{ Id = "Quasar", Name = "Quasar", Order = 19, Luck = 100000000000, Price = 8800000000, Rebirths = 3, Rarity = "Mythic", Description = "Blazing core of distant power." },
-	{ Id = "Pulsar", Name = "Pulsar", Order = 20, Luck = 1500000000000, Price = 70000000000, Rebirths = 4, Rarity = "Divine", Description = "Spins faster than thought." },
-	{ Id = "Singularity", Name = "Singularity", Order = 21, Luck = 25000000000000, Price = 560000000000, Rebirths = 4, Rarity = "Divine", Description = "Collapses odds into a point." },
-	{ Id = "Chrono", Name = "Chrono", Order = 22, Luck = 500000000000000, Price = 3400000000000, Rebirths = 4, Rarity = "Celestial", Description = "Rolls before you throw it." },
-	{ Id = "Astral", Name = "Astral", Order = 23, Luck = 1e+16, Price = 20000000000000, Rebirths = 4, Rarity = "Celestial", Description = "Carved from the astral plane." },
-	{ Id = "Omniverse", Name = "Omniverse", Order = 24, Luck = 1e+17, Price = 31000000000000, Rebirths = 5, Rarity = "Cosmic", Description = "Every universe lands at once." },
-	{ Id = "Infinity", Name = "Infinity", Order = 25, Luck = 1e+18, Price = 46000000000000, Rebirths = 5, Rarity = "Infinite", Description = "The die that cannot lose." },
+	{ Id = "Pulsar", Name = "Pulsar", Order = 20, Luck = 1500000000000, Price = 66000000000, Rebirths = 4, Rarity = "Divine", Description = "Spins faster than thought." },
+	{ Id = "Singularity", Name = "Singularity", Order = 21, Luck = 25000000000000, Price = 360000000000, Rebirths = 4, Rarity = "Divine", Description = "Collapses odds into a point." },
+	{ Id = "Chrono", Name = "Chrono", Order = 22, Luck = 500000000000000, Price = 2200000000000, Rebirths = 4, Rarity = "Celestial", Description = "Rolls before you throw it." },
+	{ Id = "Astral", Name = "Astral", Order = 23, Luck = 1e+16, Price = 13000000000000, Rebirths = 4, Rarity = "Celestial", Description = "Carved from the astral plane." },
+	{ Id = "Omniverse", Name = "Omniverse", Order = 24, Luck = 1e+17, Price = 20000000000000, Rebirths = 5, Rarity = "Cosmic", Description = "Every universe lands at once." },
+	{ Id = "Infinity", Name = "Infinity", Order = 25, Luck = 1e+18, Price = 30000000000000, Rebirths = 5, Rarity = "Infinite", Description = "The die that cannot lose." },
 }
 
 Dice.ById = {}

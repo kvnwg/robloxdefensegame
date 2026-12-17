@@ -121,20 +121,20 @@
    "Eclipse": 1800000000.0,
    "Nebula": 2700000000.0,
    "Quasar": 8800000000.0,
-   "Pulsar": 70000000000.0,
-   "Singularity": 560000000000.0,
-   "Chrono": 3400000000000.0,
-   "Astral": 20000000000000.0,
-   "Omniverse": 31000000000000.0,
-   "Infinity": 46000000000000.0
+   "Pulsar": 66000000000.0,
+   "Singularity": 360000000000.0,
+   "Chrono": 2200000000000.0,
+   "Astral": 13000000000000.0,
+   "Omniverse": 20000000000000.0,
+   "Infinity": 30000000000000.0
   },
   "PriceScale": {
    "0": 56000.0,
    "1": 1800000.0,
    "2": 32781211.513934586,
    "3": 177827941.00389227,
-   "4": 103663292843.7698,
-   "5": 2673519359933.9946
+   "4": 66116902624.148155,
+   "5": 1467799267622.0676
   },
   "Worlds": {
    "Grasslands": {
@@ -145,54 +145,54 @@
    },
    "Desert": {
     "HealthMult": 28.5,
-    "HealthGrowth": 1.0983,
-    "BossHealthMult": 0.119,
-    "FinalBossMult": 0.338
+    "HealthGrowth": 1.1014,
+    "BossHealthMult": 0.114,
+    "FinalBossMult": 0.298
    },
    "Snow": {
-    "HealthMult": 9430.0,
+    "HealthMult": 17900.0,
     "HealthGrowth": 1.05,
-    "BossHealthMult": 0.177,
-    "FinalBossMult": 1.64
+    "BossHealthMult": 0.201,
+    "FinalBossMult": 1.34
    },
    "Swamp": {
-    "HealthMult": 28000.0,
+    "HealthMult": 48500.0,
     "HealthGrowth": 1.05,
-    "BossHealthMult": 0.18,
-    "FinalBossMult": 1.35
+    "BossHealthMult": 0.153,
+    "FinalBossMult": 1.46
    },
    "Volcano": {
-    "HealthMult": 123000.0,
+    "HealthMult": 194000.0,
     "HealthGrowth": 1.05,
-    "BossHealthMult": 0.0542,
-    "FinalBossMult": 3.25
+    "BossHealthMult": 0.0404,
+    "FinalBossMult": 3.37
    },
    "OceanIslands": {
-    "HealthMult": 455000.0,
+    "HealthMult": 658000.0,
     "HealthGrowth": 1.05,
-    "BossHealthMult": 0.317,
-    "FinalBossMult": 0.225
+    "BossHealthMult": 0.3,
+    "FinalBossMult": 0.195
    },
    "HauntedForest": {
-    "HealthMult": 3750000.0,
+    "HealthMult": 5290000.0,
     "HealthGrowth": 1.05,
-    "BossHealthMult": 0.0878,
-    "FinalBossMult": 2.5
+    "BossHealthMult": 0.0679,
+    "FinalBossMult": 3.67
    },
    "SkyRealm": {
-    "HealthMult": 34200000.0,
+    "HealthMult": 47100000.0,
     "HealthGrowth": 1.05,
-    "BossHealthMult": 0.0769,
-    "FinalBossMult": 0.734
+    "BossHealthMult": 0.0706,
+    "FinalBossMult": 1.06
    }
   },
   "RollSpeedCosts": [
-   80.0,
-   600.0,
-   3000.0,
-   20000.0,
-   120000.0,
-   800000.0
+   30.0,
+   300.0,
+   2000.0,
+   12000.0,
+   80000.0,
+   600000.0
   ]
  },
  "best_round": 3,
@@ -200,48 +200,48 @@
   {
    "round": 1,
    "rebirth_hours": [
-    0.2594947594974531,
-    0.7627327078552619,
-    6.91482133038018,
-    26.321135141446916,
-    38.687609558711785
+    0.2586125121547911,
+    0.7565055086186468,
+    7.395340146020836,
+    38.9094689477028,
+    53.482773327612726
    ],
    "walls": [
     {
      "cycle": 0,
-     "from_h": 0.2594947594974531,
-     "hours": 1.0064758967156178,
-     "P": 142,
+     "from_h": 0.2586125121547911,
+     "hours": 1.0,
+     "P": 146,
      "P_at_rebirth": 50,
      "die": "Ruby",
-     "luck": 805.0000000000001
+     "luck": 1955.0000000000002
     },
     {
      "cycle": 1,
-     "from_h": 0.7627327078552619,
-     "hours": 12.304177245049836,
-     "P": 194,
+     "from_h": 0.7565055086186468,
+     "hours": 13.27766927480438,
+     "P": 189,
      "P_at_rebirth": 100,
      "die": "Platinum",
-     "luck": 182850.00000000003
+     "luck": 479550.00000000006
     },
     {
      "cycle": 2,
-     "from_h": 6.91482133038018,
-     "hours": 38.812627622133476,
+     "from_h": 7.395340146020836,
+     "hours": 63.028257603363926,
      "P": 279,
      "P_at_rebirth": 200,
      "die": "Sunfire",
-     "luck": 351000000.0
+     "luck": 945000000.0000001
     },
     {
      "cycle": 3,
-     "from_h": 26.321135141446916,
-     "hours": 24.732948834529736,
+     "from_h": 38.9094689477028,
+     "hours": 29.146608759819856,
      "P": 569,
      "P_at_rebirth": 400,
      "die": "Quasar",
-     "luck": 2437500000000.0
+     "luck": 6562500000000.0
     }
    ],
    "first_loss": 50,
@@ -298,28 +298,28 @@
      "Obsidian": 3500000.0,
      "Crystal": 7200000.0,
      "Platinum": 16000000.0,
-     "Diamond": 56000000.0,
-     "Starsteel": 150000000.0,
-     "Moonstone": 430000000.0,
-     "Sunfire": 1400000000.0,
-     "Aurora": 2100000000.0,
-     "Eclipse": 3200000000.0,
-     "Nebula": 4800000000.0,
-     "Quasar": 8800000000.0,
-     "Pulsar": 13000000000.0,
-     "Singularity": 65000000000.0,
-     "Chrono": 390000000000.0,
-     "Astral": 2400000000000.0,
-     "Omniverse": 3600000000000.0,
-     "Infinity": 5400000000000.0
+     "Diamond": 96000000.0,
+     "Starsteel": 250000000.0,
+     "Moonstone": 740000000.0,
+     "Sunfire": 2300000000.0,
+     "Aurora": 3400000000.0,
+     "Eclipse": 5100000000.0,
+     "Nebula": 7600000000.0,
+     "Quasar": 11000000000.0,
+     "Pulsar": 16000000000.0,
+     "Singularity": 59000000000.0,
+     "Chrono": 360000000000.0,
+     "Astral": 2200000000000.0,
+     "Omniverse": 3300000000000.0,
+     "Infinity": 5000000000000.0
     },
     "PriceScale": {
      "0": 56000.0,
      "1": 1800000.0,
-     "2": 56234132.51903491,
+     "2": 96466161.99111992,
      "3": 177827941.00389227,
-     "4": 11970850304.9573,
-     "5": 104913972913.63113
+     "4": 10941138105.771858,
+     "5": 64938163157.62113
     },
     "Worlds": {
      "Grasslands": {
@@ -330,102 +330,102 @@
      },
      "Desert": {
       "HealthMult": 28.4883537073643,
-      "HealthGrowth": 1.0918252897357303,
-      "BossHealthMult": 0.10035538886433175,
-      "FinalBossMult": 1.0160126269854748
+      "HealthGrowth": 1.0980908423132452,
+      "BossHealthMult": 0.09292558998212547,
+      "FinalBossMult": 0.4921513079486426
      },
      "Snow": {
-      "HealthMult": 15460.661007087312,
+      "HealthMult": 28489.525182662997,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.202994805518872,
-      "FinalBossMult": 1.3850456574583614
+      "BossHealthMult": 0.17927689049695533,
+      "FinalBossMult": 1.3733012857269982
      },
      "Swamp": {
-      "HealthMult": 47971.028565150045,
+      "HealthMult": 81394.88290298285,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.15823169531173373,
-      "FinalBossMult": 1.4010685540198384
+      "BossHealthMult": 0.12009945300576409,
+      "FinalBossMult": 1.8135053577463174
      },
      "Volcano": {
-      "HealthMult": 219740.14791922405,
+      "HealthMult": 343311.541429972,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.021528657508138642,
-      "FinalBossMult": 5.922069389115693
+      "BossHealthMult": 0.0590336905407782,
+      "FinalBossMult": 1.6829491878932055
      },
      "OceanIslands": {
-      "HealthMult": 853249.514437176,
+      "HealthMult": 1227484.3414280412,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.28380712604193514,
-      "FinalBossMult": 0.16194546729752984
+      "BossHealthMult": 0.24587853089189496,
+      "FinalBossMult": 0.2746958273143255
      },
      "HauntedForest": {
-      "HealthMult": 4917310.210673921,
+      "HealthMult": 6873195.755972514,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.06653998326909671,
-      "FinalBossMult": 3.752456602836
+      "BossHealthMult": 0.07142288940979388,
+      "FinalBossMult": 3.465994760572129
      },
      "SkyRealm": {
-      "HealthMult": 31343702.372804593,
+      "HealthMult": 42566956.15430494,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.08092656580877165,
-      "FinalBossMult": 0.6472324696659592
+      "BossHealthMult": 0.07198125198525425,
+      "FinalBossMult": 0.9746298873457027
      }
     },
     "RollSpeedCosts": [
-     80.0,
-     600.0,
-     3000.0,
-     20000.0,
-     120000.0,
-     800000.0
+     30.0,
+     300.0,
+     2000.0,
+     12000.0,
+     80000.0,
+     600000.0
     ]
    }
   },
   {
    "round": 2,
    "rebirth_hours": [
-    0.2594947594974531,
-    0.7627327078552619,
-    7.160342434023987,
-    17.806855478798454,
-    28.485557492878993
+    0.2586125121547911,
+    0.7565055086186468,
+    6.80339344074197,
+    19.576479705677716,
+    28.930982630161328
    ],
    "walls": [
     {
      "cycle": 0,
-     "from_h": 0.2594947594974531,
-     "hours": 1.0064758967156178,
-     "P": 139,
+     "from_h": 0.2586125121547911,
+     "hours": 1.0,
+     "P": 145,
      "P_at_rebirth": 50,
      "die": "Ruby",
-     "luck": 667.0000000000001
+     "luck": 1955.0000000000002
     },
     {
      "cycle": 1,
-     "from_h": 0.7627327078552619,
-     "hours": 12.79521945233745,
-     "P": 187,
+     "from_h": 0.7565055086186468,
+     "hours": 12.093775864246647,
+     "P": 189,
      "P_at_rebirth": 100,
      "die": "Platinum",
-     "luck": 182850.00000000003
+     "luck": 479550.00000000006
     },
     {
      "cycle": 2,
-     "from_h": 7.160342434023987,
-     "hours": 21.29302608954893,
+     "from_h": 6.80339344074197,
+     "hours": 25.54617252987149,
      "P": 279,
      "P_at_rebirth": 200,
      "die": "Sunfire",
-     "luck": 312000000.00000006
+     "luck": 840000000.0000001
     },
     {
      "cycle": 3,
-     "from_h": 17.806855478798454,
-     "hours": 21.357404028161078,
+     "from_h": 19.576479705677716,
+     "hours": 18.709005848967223,
      "P": 579,
      "P_at_rebirth": 400,
      "die": "Quasar",
-     "luck": 2437500000000.0
+     "luck": 5906250000000.0
     }
    ],
    "first_loss": 50,
@@ -437,9 +437,9 @@
    "correction": [
     1.0,
     1.0,
-    1.5674727517916567,
-    0.5039645636208092,
-    0.2708943829965,
+    0.8953647655264331,
+    0.6217273893087597,
+    0.23637416081899829,
     1.0
    ],
    "knobs": {
@@ -490,20 +490,20 @@
      "Eclipse": 1800000000.0,
      "Nebula": 2700000000.0,
      "Quasar": 8800000000.0,
-     "Pulsar": 25000000000.0,
-     "Singularity": 130000000000.0,
-     "Chrono": 800000000000.0,
-     "Astral": 4800000000000.0,
-     "Omniverse": 7300000000000.0,
-     "Infinity": 11000000000000.0
+     "Pulsar": 13000000000.0,
+     "Singularity": 20000000000.0,
+     "Chrono": 30000000000.0,
+     "Astral": 45000000000.0,
+     "Omniverse": 68000000000.0,
+     "Infinity": 100000000000.0
     },
     "PriceScale": {
      "0": 56000.0,
      "1": 1800000.0,
      "2": 32781211.513934586,
      "3": 177827941.00389227,
-     "4": 24582440689.201973,
-     "5": 392418975848.4536
+     "4": 34598916.60869932,
+     "5": 61896581.8891261
     },
     "Worlds": {
      "Grasslands": {
@@ -514,102 +514,102 @@
      },
      "Desert": {
       "HealthMult": 28.4883537073643,
-      "HealthGrowth": 1.0969748136778117,
-      "BossHealthMult": 0.11273155655843743,
-      "FinalBossMult": 0.44138787764126847
+      "HealthGrowth": 1.100808271468418,
+      "BossHealthMult": 0.10709955794323334,
+      "FinalBossMult": 0.36651245402579374
      },
      "Snow": {
-      "HealthMult": 12723.88099033704,
+      "HealthMult": 23983.331777566626,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.19489388696564094,
-      "FinalBossMult": 1.4966802752012327
+      "BossHealthMult": 0.18950414711367666,
+      "FinalBossMult": 1.329381555766111
      },
      "Swamp": {
-      "HealthMult": 37921.76794698987,
+      "HealthMult": 66032.96046393464,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.16590413092538367,
-      "FinalBossMult": 1.388027922583795
+      "BossHealthMult": 0.13753991469063312,
+      "FinalBossMult": 1.6039630840889236
      },
      "Volcano": {
-      "HealthMult": 166854.13113220577,
+      "HealthMult": 268405.51249767287,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.037042303681828245,
-      "FinalBossMult": 3.9972929601260394
+      "BossHealthMult": 0.032362661374387584,
+      "FinalBossMult": 3.5262366594221803
      },
      "OceanIslands": {
-      "HealthMult": 622331.2458009694,
+      "HealthMult": 924822.4200529262,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.30552340538997996,
-      "FinalBossMult": 0.1844133765733143
+      "BossHealthMult": 0.2730738282662427,
+      "FinalBossMult": 0.19699807783836415
      },
      "HauntedForest": {
-      "HealthMult": 4328053.614851618,
+      "HealthMult": 6221291.446139823,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.07501861072624283,
-      "FinalBossMult": 3.174115539361699
+      "BossHealthMult": 0.06721916303049313,
+      "FinalBossMult": 3.7279884815991355
      },
      "SkyRealm": {
-      "HealthMult": 33291609.254087027,
+      "HealthMult": 46288581.77127264,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.07814192622408743,
-      "FinalBossMult": 0.7068666100249359
+      "BossHealthMult": 0.07085373104413276,
+      "FinalBossMult": 1.0425549165565449
      }
     },
     "RollSpeedCosts": [
-     80.0,
-     600.0,
-     3000.0,
-     20000.0,
-     120000.0,
-     800000.0
+     30.0,
+     300.0,
+     2000.0,
+     12000.0,
+     80000.0,
+     600000.0
     ]
    }
   },
   {
    "round": 3,
    "rebirth_hours": [
-    0.2594947594974531,
-    0.7627327078552619,
-    6.406223713805731,
-    14.255357339331761,
-    27.603675277296894
+    0.2586125121547911,
+    0.7565055086186468,
+    6.584480399845999,
+    16.869037659873275,
+    27.883657405265044
    ],
    "walls": [
     {
      "cycle": 0,
-     "from_h": 0.2594947594974531,
-     "hours": 1.0064758967156178,
-     "P": 138,
+     "from_h": 0.2586125121547911,
+     "hours": 1.0,
+     "P": 145,
      "P_at_rebirth": 50,
      "die": "Ruby",
-     "luck": 667.0000000000001
+     "luck": 1955.0000000000002
     },
     {
      "cycle": 1,
-     "from_h": 0.7627327078552619,
-     "hours": 11.286982011900937,
-     "P": 186,
+     "from_h": 0.7565055086186468,
+     "hours": 11.655949782454705,
+     "P": 188,
      "P_at_rebirth": 100,
      "die": "Platinum",
-     "luck": 182850.00000000003
+     "luck": 479550.00000000006
     },
     {
      "cycle": 2,
-     "from_h": 6.406223713805731,
-     "hours": 15.69826725105206,
+     "from_h": 6.584480399845999,
+     "hours": 20.56911452005455,
      "P": 289,
      "P_at_rebirth": 200,
      "die": "Sunfire",
-     "luck": 312000000.00000006
+     "luck": 840000000.0000001
     },
     {
      "cycle": 3,
-     "from_h": 14.255357339331761,
-     "hours": 26.696635875930266,
+     "from_h": 16.869037659873275,
+     "hours": 22.02923949078354,
      "P": 589,
      "P_at_rebirth": 400,
      "die": "Quasar",
-     "luck": 2437500000000.0
+     "luck": 6562500000000.0
     }
    ],
    "first_loss": 50,
@@ -621,9 +621,193 @@
    "correction": [
     1.0,
     1.0,
-    1.2894366199294371,
-    0.22866516029255582,
-    0.1345240705166807,
+    0.7712585649703693,
+    0.3705100563113989,
+    0.10804383724407528,
+    1.0
+   ],
+   "knobs": {
+    "DiceRebirths": {
+     "Wooden": 0,
+     "Stone": 0,
+     "Iron": 0,
+     "Gold": 0,
+     "Emerald": 0,
+     "Sapphire": 0,
+     "Ruby": 0,
+     "Amethyst": 1,
+     "Obsidian": 1,
+     "Crystal": 1,
+     "Platinum": 1,
+     "Diamond": 2,
+     "Starsteel": 2,
+     "Moonstone": 2,
+     "Sunfire": 2,
+     "Aurora": 3,
+     "Eclipse": 3,
+     "Nebula": 3,
+     "Quasar": 3,
+     "Pulsar": 4,
+     "Singularity": 4,
+     "Chrono": 4,
+     "Astral": 4,
+     "Omniverse": 5,
+     "Infinity": 5
+    },
+    "DicePrices": {
+     "Wooden": 0.0,
+     "Stone": 100.0,
+     "Iron": 250.0,
+     "Gold": 1300.0,
+     "Emerald": 7900.0,
+     "Sapphire": 46000.0,
+     "Ruby": 300000.0,
+     "Amethyst": 1800000.0,
+     "Obsidian": 3500000.0,
+     "Crystal": 7200000.0,
+     "Platinum": 16000000.0,
+     "Diamond": 33000000.0,
+     "Starsteel": 86000000.0,
+     "Moonstone": 250000000.0,
+     "Sunfire": 790000000.0,
+     "Aurora": 1200000000.0,
+     "Eclipse": 1800000000.0,
+     "Nebula": 2700000000.0,
+     "Quasar": 8800000000.0,
+     "Pulsar": 66000000000.0,
+     "Singularity": 360000000000.0,
+     "Chrono": 2200000000000.0,
+     "Astral": 13000000000000.0,
+     "Omniverse": 20000000000000.0,
+     "Infinity": 30000000000000.0
+    },
+    "PriceScale": {
+     "0": 56000.0,
+     "1": 1800000.0,
+     "2": 32781211.513934586,
+     "3": 177827941.00389227,
+     "4": 66116902624.148155,
+     "5": 1467799267622.0676
+    },
+    "Worlds": {
+     "Grasslands": {
+      "HealthMult": 1.0,
+      "HealthGrowth": 1.03,
+      "BossHealthMult": 2.5,
+      "FinalBossMult": 1.0
+     },
+     "Desert": {
+      "HealthMult": 28.4883537073643,
+      "HealthGrowth": 1.101440647883469,
+      "BossHealthMult": 0.11403523168885049,
+      "FinalBossMult": 0.2979739132161185
+     },
+     "Snow": {
+      "HealthMult": 17895.172984719113,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.200656657118083,
+      "FinalBossMult": 1.3370984428920412
+     },
+     "Swamp": {
+      "HealthMult": 48497.44599893582,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.1527265668068517,
+      "FinalBossMult": 1.4623471008522972
+     },
+     "Volcano": {
+      "HealthMult": 194035.5225196958,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.040412160232043505,
+      "FinalBossMult": 3.3704618839707488
+     },
+     "OceanIslands": {
+      "HealthMult": 658081.7949242619,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.3001605286828499,
+      "FinalBossMult": 0.19496001142193145
+     },
+     "HauntedForest": {
+      "HealthMult": 5292791.944188997,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.06788028183295457,
+      "FinalBossMult": 3.6687351763580347
+     },
+     "SkyRealm": {
+      "HealthMult": 47082649.99102629,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.07064125895756125,
+      "FinalBossMult": 1.0587694629025344
+     }
+    },
+    "RollSpeedCosts": [
+     30.0,
+     300.0,
+     2000.0,
+     12000.0,
+     80000.0,
+     600000.0
+    ]
+   }
+  },
+  {
+   "round": 4,
+   "rebirth_hours": [
+    0.2586125121547911,
+    0.7565055086186468,
+    6.559502857874534,
+    15.937704288333398,
+    28.67843744933337
+   ],
+   "walls": [
+    {
+     "cycle": 0,
+     "from_h": 0.2586125121547911,
+     "hours": 1.0,
+     "P": 145,
+     "P_at_rebirth": 50,
+     "die": "Ruby",
+     "luck": 1955.0000000000002
+    },
+    {
+     "cycle": 1,
+     "from_h": 0.7565055086186468,
+     "hours": 11.605994698511775,
+     "P": 189,
+     "P_at_rebirth": 100,
+     "die": "Platinum",
+     "luck": 479550.00000000006
+    },
+    {
+     "cycle": 2,
+     "from_h": 6.559502857874534,
+     "hours": 18.756402860917728,
+     "P": 299,
+     "P_at_rebirth": 200,
+     "die": "Sunfire",
+     "luck": 840000000.0000001
+    },
+    {
+     "cycle": 3,
+     "from_h": 15.937704288333398,
+     "hours": 25.481466321999942,
+     "P": 589,
+     "P_at_rebirth": 400,
+     "die": "Quasar",
+     "luck": 6562500000000.0
+    }
+   ],
+   "first_loss": 50,
+   "last_cycle": {
+    "cycle": 4,
+    "cleared": true,
+    "P": 800
+   },
+   "correction": [
+    1.0,
+    1.0,
+    0.6570523909535674,
+    0.35318316979458414,
+    0.10148456628755491,
     1.0
    ],
    "knobs": {
@@ -676,18 +860,18 @@
      "Quasar": 8800000000.0,
      "Pulsar": 70000000000.0,
      "Singularity": 560000000000.0,
-     "Chrono": 3400000000000.0,
-     "Astral": 20000000000000.0,
-     "Omniverse": 31000000000000.0,
-     "Infinity": 46000000000000.0
+     "Chrono": 4400000000000.0,
+     "Astral": 27000000000000.0,
+     "Omniverse": 40000000000000.0,
+     "Infinity": 60000000000000.0
     },
     "PriceScale": {
      "0": 56000.0,
      "1": 1800000.0,
      "2": 32781211.513934586,
      "3": 177827941.00389227,
-     "4": 103663292843.7698,
-     "5": 2673519359933.9946
+     "4": 135772714210.5184,
+     "5": 3831186849557.293
     },
     "Worlds": {
      "Grasslands": {
@@ -698,57 +882,793 @@
      },
      "Desert": {
       "HealthMult": 28.4883537073643,
-      "HealthGrowth": 1.0982918041380623,
-      "BossHealthMult": 0.11914698907405251,
-      "FinalBossMult": 0.3383096763106096
+      "HealthGrowth": 1.1011641751680261,
+      "BossHealthMult": 0.11815383189901299,
+      "FinalBossMult": 0.2668044203188179
      },
      "Snow": {
-      "HealthMult": 9431.123806059495,
+      "HealthMult": 15680.892898706705,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.17676498734716514,
-      "FinalBossMult": 1.6388211694432582
+      "BossHealthMult": 0.2053049941680403,
+      "FinalBossMult": 1.3445276384289473
      },
      "Swamp": {
-      "HealthMult": 27980.58022764485,
+      "HealthMult": 42141.42572662961,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.17986233460094542,
-      "FinalBossMult": 1.3505699620937508
+      "BossHealthMult": 0.15975549280596785,
+      "FinalBossMult": 1.4085349022527818
      },
      "Volcano": {
-      "HealthMult": 122554.53748550985,
+      "HealthMult": 167196.45686351293,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.05422096230648626,
-      "FinalBossMult": 3.247592782560603
+      "BossHealthMult": 0.04530758536875884,
+      "FinalBossMult": 3.2612914716618575
      },
      "OceanIslands": {
-      "HealthMult": 455028.2183796394,
+      "HealthMult": 562316.9447523713,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.3166307857173758,
-      "FinalBossMult": 0.22523385950332878
+      "BossHealthMult": 0.31253572219733755,
+      "FinalBossMult": 0.19813501604570297
      },
      "HauntedForest": {
-      "HealthMult": 3748432.5158304297,
+      "HealthMult": 4910311.783019233,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.08775725192099056,
-      "FinalBossMult": 2.5034500645405964
+      "BossHealthMult": 0.06852612589139848,
+      "FinalBossMult": 3.6126153239545173
      },
      "SkyRealm": {
-      "HealthMult": 34153262.32843718,
+      "HealthMult": 47425082.729446106,
       "HealthGrowth": 1.05,
-      "BossHealthMult": 0.07687713047590229,
-      "FinalBossMult": 0.7338135007388054
+      "BossHealthMult": 0.07059918978858643,
+      "FinalBossMult": 1.065241319914757
      }
     },
     "RollSpeedCosts": [
-     80.0,
-     600.0,
-     3000.0,
-     20000.0,
-     120000.0,
-     800000.0
+     30.0,
+     300.0,
+     2000.0,
+     12000.0,
+     80000.0,
+     600000.0
+    ]
+   }
+  },
+  {
+   "round": 5,
+   "rebirth_hours": [
+    0.2586125121547911,
+    0.7565055086186468,
+    6.846725266682492,
+    22.762439620331694,
+    33.48064533975655
+   ],
+   "walls": [
+    {
+     "cycle": 0,
+     "from_h": 0.2586125121547911,
+     "hours": 1.0,
+     "P": 146,
+     "P_at_rebirth": 50,
+     "die": "Ruby",
+     "luck": 1955.0000000000002
+    },
+    {
+     "cycle": 1,
+     "from_h": 0.7565055086186468,
+     "hours": 12.180439516127691,
+     "P": 189,
+     "P_at_rebirth": 100,
+     "die": "Platinum",
+     "luck": 479550.00000000006
+    },
+    {
+     "cycle": 2,
+     "from_h": 6.846725266682492,
+     "hours": 31.831428707298404,
+     "P": 289,
+     "P_at_rebirth": 200,
+     "die": "Sunfire",
+     "luck": 840000000.0000001
+    },
+    {
+     "cycle": 3,
+     "from_h": 22.762439620331694,
+     "hours": 21.43641143884971,
+     "P": 589,
+     "P_at_rebirth": 400,
+     "die": "Quasar",
+     "luck": 6562500000000.0
+    }
+   ],
+   "first_loss": 50,
+   "last_cycle": {
+    "cycle": 4,
+    "cleared": true,
+    "P": 800
+   },
+   "correction": [
+    1.0,
+    1.0,
+    0.5475200153090442,
+    0.547520015309044,
+    0.09549925860668743,
+    1.0
+   ],
+   "knobs": {
+    "DiceRebirths": {
+     "Wooden": 0,
+     "Stone": 0,
+     "Iron": 0,
+     "Gold": 0,
+     "Emerald": 0,
+     "Sapphire": 0,
+     "Ruby": 0,
+     "Amethyst": 1,
+     "Obsidian": 1,
+     "Crystal": 1,
+     "Platinum": 1,
+     "Diamond": 2,
+     "Starsteel": 2,
+     "Moonstone": 2,
+     "Sunfire": 2,
+     "Aurora": 3,
+     "Eclipse": 3,
+     "Nebula": 3,
+     "Quasar": 3,
+     "Pulsar": 4,
+     "Singularity": 4,
+     "Chrono": 4,
+     "Astral": 4,
+     "Omniverse": 5,
+     "Infinity": 5
+    },
+    "DicePrices": {
+     "Wooden": 0.0,
+     "Stone": 100.0,
+     "Iron": 250.0,
+     "Gold": 1300.0,
+     "Emerald": 7900.0,
+     "Sapphire": 46000.0,
+     "Ruby": 300000.0,
+     "Amethyst": 1800000.0,
+     "Obsidian": 3500000.0,
+     "Crystal": 7200000.0,
+     "Platinum": 16000000.0,
+     "Diamond": 67000000.0,
+     "Starsteel": 180000000.0,
+     "Moonstone": 520000000.0,
+     "Sunfire": 1600000000.0,
+     "Aurora": 2400000000.0,
+     "Eclipse": 3600000000.0,
+     "Nebula": 5400000000.0,
+     "Quasar": 8800000000.0,
+     "Pulsar": 13000000000.0,
+     "Singularity": 20000000000.0,
+     "Chrono": 30000000000.0,
+     "Astral": 85000000000.0,
+     "Omniverse": 130000000000.0,
+     "Infinity": 200000000000.0
+    },
+    "PriceScale": {
+     "0": 56000.0,
+     "1": 1800000.0,
+     "2": 67317038.24144982,
+     "3": 177827941.00389227,
+     "4": 429351021.00834817,
+     "5": 1100694171.252208
+    },
+    "Worlds": {
+     "Grasslands": {
+      "HealthMult": 1.0,
+      "HealthGrowth": 1.03,
+      "BossHealthMult": 2.5,
+      "FinalBossMult": 1.0
+     },
+     "Desert": {
+      "HealthMult": 28.4883537073643,
+      "HealthGrowth": 1.099270015949671,
+      "BossHealthMult": 0.10712308583327622,
+      "FinalBossMult": 0.34323313027828517
+     },
+     "Snow": {
+      "HealthMult": 17233.987464045727,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.2040480187988865,
+      "FinalBossMult": 1.3190676098799354
+     },
+     "Swamp": {
+      "HealthMult": 43695.11941692772,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.1603105478256545,
+      "FinalBossMult": 1.3924600899753197
+     },
+     "Volcano": {
+      "HealthMult": 163553.37029343194,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.044887084812612936,
+      "FinalBossMult": 3.3285821012623593
+     },
+     "OceanIslands": {
+      "HealthMult": 518946.18135048135,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.3182466177257467,
+      "FinalBossMult": 0.202496750696647
+     },
+     "HauntedForest": {
+      "HealthMult": 4724472.680210731,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.06934332435853362,
+      "FinalBossMult": 3.554022299912271
+     },
+     "SkyRealm": {
+      "HealthMult": 47572447.29750455,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.07053508518322962,
+      "FinalBossMult": 1.0680925983255585
+     }
+    },
+    "RollSpeedCosts": [
+     30.0,
+     300.0,
+     2000.0,
+     12000.0,
+     80000.0,
+     600000.0
+    ]
+   }
+  },
+  {
+   "round": 6,
+   "rebirth_hours": [
+    0.2586125121547911,
+    0.7565055086186468,
+    7.193290739833267,
+    28.607914704880805,
+    43.62112440070669
+   ],
+   "walls": [
+    {
+     "cycle": 0,
+     "from_h": 0.2586125121547911,
+     "hours": 1.0,
+     "P": 146,
+     "P_at_rebirth": 50,
+     "die": "Ruby",
+     "luck": 1955.0000000000002
+    },
+    {
+     "cycle": 1,
+     "from_h": 0.7565055086186468,
+     "hours": 12.87357046242924,
+     "P": 189,
+     "P_at_rebirth": 100,
+     "die": "Platinum",
+     "luck": 479550.00000000006
+    },
+    {
+     "cycle": 2,
+     "from_h": 7.193290739833267,
+     "hours": 42.82924793009508,
+     "P": 289,
+     "P_at_rebirth": 200,
+     "die": "Sunfire",
+     "luck": 945000000.0000001
+    },
+    {
+     "cycle": 3,
+     "from_h": 28.607914704880805,
+     "hours": 30.02641939165177,
+     "P": 589,
+     "P_at_rebirth": 400,
+     "die": "Quasar",
+     "luck": 6562500000000.0
+    }
+   ],
+   "first_loss": 50,
+   "last_cycle": {
+    "cycle": 4,
+    "cleared": true,
+    "P": 800
+   },
+   "correction": [
+    1.0,
+    1.0,
+    0.48394944932334627,
+    0.5199959965574559,
+    0.08970156084505575,
+    1.0
+   ],
+   "knobs": {
+    "DiceRebirths": {
+     "Wooden": 0,
+     "Stone": 0,
+     "Iron": 0,
+     "Gold": 0,
+     "Emerald": 0,
+     "Sapphire": 0,
+     "Ruby": 0,
+     "Amethyst": 1,
+     "Obsidian": 1,
+     "Crystal": 1,
+     "Platinum": 1,
+     "Diamond": 2,
+     "Starsteel": 2,
+     "Moonstone": 2,
+     "Sunfire": 2,
+     "Aurora": 3,
+     "Eclipse": 3,
+     "Nebula": 3,
+     "Quasar": 3,
+     "Pulsar": 4,
+     "Singularity": 4,
+     "Chrono": 4,
+     "Astral": 4,
+     "Omniverse": 5,
+     "Infinity": 5
+    },
+    "DicePrices": {
+     "Wooden": 0.0,
+     "Stone": 100.0,
+     "Iron": 250.0,
+     "Gold": 1300.0,
+     "Emerald": 7900.0,
+     "Sapphire": 46000.0,
+     "Ruby": 300000.0,
+     "Amethyst": 1800000.0,
+     "Obsidian": 3500000.0,
+     "Crystal": 7200000.0,
+     "Platinum": 16000000.0,
+     "Diamond": 96000000.0,
+     "Starsteel": 250000000.0,
+     "Moonstone": 740000000.0,
+     "Sunfire": 2300000000.0,
+     "Aurora": 3400000000.0,
+     "Eclipse": 5100000000.0,
+     "Nebula": 7600000000.0,
+     "Quasar": 11000000000.0,
+     "Pulsar": 16000000000.0,
+     "Singularity": 24000000000.0,
+     "Chrono": 36000000000.0,
+     "Astral": 85000000000.0,
+     "Omniverse": 130000000000.0,
+     "Infinity": 200000000000.0
+    },
+    "PriceScale": {
+     "0": 56000.0,
+     "1": 1800000.0,
+     "2": 96466161.99111992,
+     "3": 177827941.00389227,
+     "4": 429351021.00834817,
+     "5": 865964323.3600653
+    },
+    "Worlds": {
+     "Grasslands": {
+      "HealthMult": 1.0,
+      "HealthGrowth": 1.03,
+      "BossHealthMult": 2.5,
+      "FinalBossMult": 1.0
+     },
+     "Desert": {
+      "HealthMult": 28.4883537073643,
+      "HealthGrowth": 1.0991458518424553,
+      "BossHealthMult": 0.11674994209272968,
+      "FinalBossMult": 0.30793173770717047
+     },
+     "Snow": {
+      "HealthMult": 18440.65033193508,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.20258893522996363,
+      "FinalBossMult": 1.3069564504275706
+     },
+     "Swamp": {
+      "HealthMult": 44961.22504431097,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.16030658194384834,
+      "FinalBossMult": 1.3872391751965358
+     },
+     "Volcano": {
+      "HealthMult": 161837.60685869996,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.0448012315741269,
+      "FinalBossMult": 3.352762372985933
+     },
+     "OceanIslands": {
+      "HealthMult": 493806.7423094663,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.32134731281312084,
+      "FinalBossMult": 0.20749597823606158
+     },
+     "HauntedForest": {
+      "HealthMult": 4611690.033088183,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.07025150153884704,
+      "FinalBossMult": 3.4949199162593554
+     },
+     "SkyRealm": {
+      "HealthMult": 47635895.44445423,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.07048816196925481,
+      "FinalBossMult": 1.0693488171271595
+     }
+    },
+    "RollSpeedCosts": [
+     30.0,
+     300.0,
+     2000.0,
+     12000.0,
+     80000.0,
+     600000.0
+    ]
+   }
+  },
+  {
+   "round": 7,
+   "rebirth_hours": [
+    0.2586125121547911,
+    0.7565055086186468,
+    7.274511927975473,
+    28.661199555864126,
+    43.67918781142571
+   ],
+   "walls": [
+    {
+     "cycle": 0,
+     "from_h": 0.2586125121547911,
+     "hours": 1.0,
+     "P": 146,
+     "P_at_rebirth": 50,
+     "die": "Ruby",
+     "luck": 1955.0000000000002
+    },
+    {
+     "cycle": 1,
+     "from_h": 0.7565055086186468,
+     "hours": 13.036012838713653,
+     "P": 189,
+     "P_at_rebirth": 100,
+     "die": "Platinum",
+     "luck": 479550.00000000006
+    },
+    {
+     "cycle": 2,
+     "from_h": 7.274511927975473,
+     "hours": 42.77337525577731,
+     "P": 289,
+     "P_at_rebirth": 200,
+     "die": "Sunfire",
+     "luck": 945000000.0000001
+    },
+    {
+     "cycle": 3,
+     "from_h": 28.661199555864126,
+     "hours": 30.035976511123174,
+     "P": 589,
+     "P_at_rebirth": 400,
+     "die": "Quasar",
+     "luck": 6562500000000.0
+    }
+   ],
+   "first_loss": 50,
+   "last_cycle": {
+    "cycle": 4,
+    "cleared": true,
+    "P": 800
+   },
+   "correction": [
+    1.0,
+    1.0,
+    0.4285485204088983,
+    0.4965923214635477,
+    0.08410077540973337,
+    1.0
+   ],
+   "knobs": {
+    "DiceRebirths": {
+     "Wooden": 0,
+     "Stone": 0,
+     "Iron": 0,
+     "Gold": 0,
+     "Emerald": 0,
+     "Sapphire": 0,
+     "Ruby": 0,
+     "Amethyst": 1,
+     "Obsidian": 1,
+     "Crystal": 1,
+     "Platinum": 1,
+     "Diamond": 2,
+     "Starsteel": 2,
+     "Moonstone": 2,
+     "Sunfire": 2,
+     "Aurora": 3,
+     "Eclipse": 3,
+     "Nebula": 3,
+     "Quasar": 3,
+     "Pulsar": 4,
+     "Singularity": 4,
+     "Chrono": 4,
+     "Astral": 4,
+     "Omniverse": 5,
+     "Infinity": 5
+    },
+    "DicePrices": {
+     "Wooden": 0.0,
+     "Stone": 100.0,
+     "Iron": 250.0,
+     "Gold": 1300.0,
+     "Emerald": 7900.0,
+     "Sapphire": 46000.0,
+     "Ruby": 300000.0,
+     "Amethyst": 1800000.0,
+     "Obsidian": 3500000.0,
+     "Crystal": 7200000.0,
+     "Platinum": 16000000.0,
+     "Diamond": 96000000.0,
+     "Starsteel": 250000000.0,
+     "Moonstone": 740000000.0,
+     "Sunfire": 2300000000.0,
+     "Aurora": 3400000000.0,
+     "Eclipse": 5100000000.0,
+     "Nebula": 7600000000.0,
+     "Quasar": 11000000000.0,
+     "Pulsar": 16000000000.0,
+     "Singularity": 24000000000.0,
+     "Chrono": 36000000000.0,
+     "Astral": 85000000000.0,
+     "Omniverse": 130000000000.0,
+     "Infinity": 200000000000.0
+    },
+    "PriceScale": {
+     "0": 56000.0,
+     "1": 1800000.0,
+     "2": 96466161.99111992,
+     "3": 177827941.00389227,
+     "4": 429351021.00834817,
+     "5": 865964323.3600653
+    },
+    "Worlds": {
+     "Grasslands": {
+      "HealthMult": 1.0,
+      "HealthGrowth": 1.03,
+      "BossHealthMult": 2.5,
+      "FinalBossMult": 1.0
+     },
+     "Desert": {
+      "HealthMult": 28.4883537073643,
+      "HealthGrowth": 1.0985843056404292,
+      "BossHealthMult": 0.12169757845149168,
+      "FinalBossMult": 0.3130389372961692
+     },
+     "Snow": {
+      "HealthMult": 18523.96644373192,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.20238628708807105,
+      "FinalBossMult": 1.3070614562019685
+     },
+     "Swamp": {
+      "HealthMult": 44535.54202044825,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.16073104789892645,
+      "FinalBossMult": 1.3832150978994067
+     },
+     "Volcano": {
+      "HealthMult": 158073.44136486092,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.04620390937151484,
+      "FinalBossMult": 3.2931852193891338
+     },
+     "OceanIslands": {
+      "HealthMult": 475606.00576222944,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.3229844330094902,
+      "FinalBossMult": 0.21302860121819034
+     },
+     "HauntedForest": {
+      "HealthMult": 4574287.125901339,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.07052745300319162,
+      "FinalBossMult": 3.472757534287794
+     },
+     "SkyRealm": {
+      "HealthMult": 48659836.2791553,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.07010332148128187,
+      "FinalBossMult": 1.087426048477858
+     }
+    },
+    "RollSpeedCosts": [
+     30.0,
+     300.0,
+     2000.0,
+     12000.0,
+     80000.0,
+     600000.0
+    ]
+   }
+  },
+  {
+   "round": 8,
+   "rebirth_hours": [
+    0.2586125121547911,
+    0.7565055086186468,
+    7.228283673185947,
+    28.440802509358445,
+    43.9640917588448
+   ],
+   "walls": [
+    {
+     "cycle": 0,
+     "from_h": 0.2586125121547911,
+     "hours": 1.0,
+     "P": 147,
+     "P_at_rebirth": 50,
+     "die": "Ruby",
+     "luck": 1955.0000000000002
+    },
+    {
+     "cycle": 1,
+     "from_h": 0.7565055086186468,
+     "hours": 12.943556329134601,
+     "P": 189,
+     "P_at_rebirth": 100,
+     "die": "Platinum",
+     "luck": 479550.00000000006
+    },
+    {
+     "cycle": 2,
+     "from_h": 7.228283673185947,
+     "hours": 42.425037672345,
+     "P": 289,
+     "P_at_rebirth": 200,
+     "die": "Sunfire",
+     "luck": 945000000.0000001
+    },
+    {
+     "cycle": 3,
+     "from_h": 28.440802509358445,
+     "hours": 31.046578498972714,
+     "P": 599,
+     "P_at_rebirth": 400,
+     "die": "Quasar",
+     "luck": 6562500000000.0
+    }
+   ],
+   "first_loss": 50,
+   "last_cycle": {
+    "cycle": 4,
+    "cleared": true,
+    "P": 800
+   },
+   "correction": [
+    1.0,
+    1.0,
+    0.38229621658710145,
+    0.4733692033523113,
+    0.0787045789717356,
+    1.0
+   ],
+   "knobs": {
+    "DiceRebirths": {
+     "Wooden": 0,
+     "Stone": 0,
+     "Iron": 0,
+     "Gold": 0,
+     "Emerald": 0,
+     "Sapphire": 0,
+     "Ruby": 0,
+     "Amethyst": 1,
+     "Obsidian": 1,
+     "Crystal": 1,
+     "Platinum": 1,
+     "Diamond": 2,
+     "Starsteel": 2,
+     "Moonstone": 2,
+     "Sunfire": 2,
+     "Aurora": 3,
+     "Eclipse": 3,
+     "Nebula": 3,
+     "Quasar": 3,
+     "Pulsar": 4,
+     "Singularity": 4,
+     "Chrono": 4,
+     "Astral": 4,
+     "Omniverse": 5,
+     "Infinity": 5
+    },
+    "DicePrices": {
+     "Wooden": 0.0,
+     "Stone": 100.0,
+     "Iron": 250.0,
+     "Gold": 1300.0,
+     "Emerald": 7900.0,
+     "Sapphire": 46000.0,
+     "Ruby": 300000.0,
+     "Amethyst": 1800000.0,
+     "Obsidian": 3500000.0,
+     "Crystal": 7200000.0,
+     "Platinum": 16000000.0,
+     "Diamond": 96000000.0,
+     "Starsteel": 250000000.0,
+     "Moonstone": 740000000.0,
+     "Sunfire": 2300000000.0,
+     "Aurora": 3400000000.0,
+     "Eclipse": 5100000000.0,
+     "Nebula": 7600000000.0,
+     "Quasar": 11000000000.0,
+     "Pulsar": 16000000000.0,
+     "Singularity": 24000000000.0,
+     "Chrono": 36000000000.0,
+     "Astral": 85000000000.0,
+     "Omniverse": 130000000000.0,
+     "Infinity": 200000000000.0
+    },
+    "PriceScale": {
+     "0": 56000.0,
+     "1": 1800000.0,
+     "2": 96466161.99111992,
+     "3": 177827941.00389227,
+     "4": 429351021.00834817,
+     "5": 865964323.3600653
+    },
+    "Worlds": {
+     "Grasslands": {
+      "HealthMult": 1.0,
+      "HealthGrowth": 1.03,
+      "BossHealthMult": 2.5,
+      "FinalBossMult": 1.0
+     },
+     "Desert": {
+      "HealthMult": 28.4883537073643,
+      "HealthGrowth": 1.097857090342266,
+      "BossHealthMult": 0.12481661705089736,
+      "FinalBossMult": 0.33589721015289875
+     },
+     "Snow": {
+      "HealthMult": 18237.73296562657,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.203609698878485,
+      "FinalBossMult": 1.3030645092050193
+     },
+     "Swamp": {
+      "HealthMult": 43594.342411932834,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.16076447863446566,
+      "FinalBossMult": 1.3839896236474634
+     },
+     "Volcano": {
+      "HealthMult": 153839.8398001952,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.047823812777431855,
+      "FinalBossMult": 3.2290726245459673
+     },
+     "OceanIslands": {
+      "HealthMult": 460196.97791123047,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.32414083549415484,
+      "FinalBossMult": 0.21855745277935318
+     },
+     "HauntedForest": {
+      "HealthMult": 4520093.9333826285,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.07121665186266023,
+      "FinalBossMult": 3.4223129929225333
+     },
+     "SkyRealm": {
+      "HealthMult": 49104612.48691668,
+      "HealthGrowth": 1.05,
+      "BossHealthMult": 0.06995423670479636,
+      "FinalBossMult": 1.0965548518411585
+     }
+    },
+    "RollSpeedCosts": [
+     30.0,
+     300.0,
+     2000.0,
+     12000.0,
+     80000.0,
+     600000.0
     ]
    }
   }
  ],
- "seconds": 209.8783905506134
+ "seconds": 791.25168800354
 }
