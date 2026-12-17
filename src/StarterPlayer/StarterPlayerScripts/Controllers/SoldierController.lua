@@ -39,7 +39,7 @@ local LOW = Color3.fromRGB(240, 70, 60)
 local player = Players.LocalPlayer
 local rigs = {}    -- [model] = rig
 local dying = {}   -- [rig] = true (stepped every frame)
-local holder       -- PlayerGui folder for the health bars
+local holder       -- PlayerGui ScreenGui for the health bars
 
 local function lowFx() return player:GetAttribute("LowFx") == true end
 local function serverNow() return workspace:GetServerTimeNow() end
@@ -312,7 +312,10 @@ local function watchBarracks(model)
 end
 
 function SoldierController:Start()
-	holder = Instance.new("Folder")
+	-- A ScreenGui, not a Folder: a respawn clears every PlayerGui child but a ResetOnSpawn = false gui, and a Folder
+	-- took its billboards with it (no tags or numbers after the first death).
+	holder = Instance.new("ScreenGui")
+	holder.ResetOnSpawn = false
 	holder.Name = "SoldierBars"
 	holder.Parent = player:WaitForChild("PlayerGui")
 

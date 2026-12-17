@@ -28,7 +28,7 @@ ReplicatedStorage/Shared/Data/RollPresentation.lua 25856 3526931713
 ReplicatedStorage/Shared/Data/RollSkins.lua 2383 2807811022
 ReplicatedStorage/Shared/Data/RunStats.lua 3699 2721219093
 ReplicatedStorage/Shared/Data/StructureKits.lua 3380 4034022511
-ReplicatedStorage/Shared/Data/Structures.lua 32087 1832480381
+ReplicatedStorage/Shared/Data/Structures.lua 32086 3899551228
 ReplicatedStorage/Shared/Data/Titles.lua 4721 3383317724
 ReplicatedStorage/Shared/Data/Traits.lua 3527 3164995289
 ReplicatedStorage/Shared/Data/Traps.lua 6522 3407077740
@@ -45,7 +45,7 @@ ReplicatedStorage/Shared/Util/GadgetMath.lua 2809 393906218
 ReplicatedStorage/Shared/Util/GadgetModels.lua 17995 3201977662
 ReplicatedStorage/Shared/Util/HitReactRules.lua 2085 1495845678
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 9365 3657170098
-ReplicatedStorage/Shared/Util/ItemModels.lua 74030 1707662894
+ReplicatedStorage/Shared/Util/ItemModels.lua 74622 2727515367
 ReplicatedStorage/Shared/Util/ItemStats.lua 1178 2206305969
 ReplicatedStorage/Shared/Util/LaunchPadMath.lua 11325 3875376026
 ReplicatedStorage/Shared/Util/ManningAim.lua 5398 463269723
@@ -223,7 +223,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/ClearCeremonyController.lua 13009
 StarterPlayer/StarterPlayerScripts/Controllers/CoinDropController.lua 10965 2706016223
 StarterPlayer/StarterPlayerScripts/Controllers/CoinFlyController.lua 7257 3869963631
 StarterPlayer/StarterPlayerScripts/Controllers/DailyPanel.lua 21138 1774880947
-StarterPlayer/StarterPlayerScripts/Controllers/DamageNumbersController.lua 4343 3074506632
+StarterPlayer/StarterPlayerScripts/Controllers/DamageNumbersController.lua 4566 2861140956
 StarterPlayer/StarterPlayerScripts/Controllers/DebugController.lua 3639 4077416685
 StarterPlayer/StarterPlayerScripts/Controllers/DicePanel.lua 4409 1859152161
 StarterPlayer/StarterPlayerScripts/Controllers/EnemyAnimController.lua 18760 599084593
@@ -255,7 +255,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/OddsController.lua 6253 142453181
 StarterPlayer/StarterPlayerScripts/Controllers/PanelKit.lua 13049 3921355168
 StarterPlayer/StarterPlayerScripts/Controllers/PhotoModeController.lua 17438 3477453783
 StarterPlayer/StarterPlayerScripts/Controllers/PlaceAssemblyController.lua 19010 2454938434
-StarterPlayer/StarterPlayerScripts/Controllers/PlacedHealthController.lua 4436 189816975
+StarterPlayer/StarterPlayerScripts/Controllers/PlacedHealthController.lua 4659 59223267
 StarterPlayer/StarterPlayerScripts/Controllers/PlayMenuController.lua 39297 1219807095
 StarterPlayer/StarterPlayerScripts/Controllers/PolishFxController.lua 16928 993497717
 StarterPlayer/StarterPlayerScripts/Controllers/PotionDropController.lua 25427 1676318294
@@ -276,7 +276,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 20821 251662
 StarterPlayer/StarterPlayerScripts/Controllers/SettingsPanel.lua 13680 1418066217
 StarterPlayer/StarterPlayerScripts/Controllers/ShopOdds.lua 10388 3198940003
 StarterPlayer/StarterPlayerScripts/Controllers/ShopPanel.lua 37975 1304555391
-StarterPlayer/StarterPlayerScripts/Controllers/SoldierController.lua 13580 412788084
+StarterPlayer/StarterPlayerScripts/Controllers/SoldierController.lua 13806 1825436369
 StarterPlayer/StarterPlayerScripts/Controllers/SpinPanel.lua 10953 376381002
 StarterPlayer/StarterPlayerScripts/Controllers/SprintController.lua 2043 3140928742
 StarterPlayer/StarterPlayerScripts/Controllers/StartScreenController.lua 3485 861628177
@@ -285,7 +285,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/TierVfxController.lua 32253 35793
 StarterPlayer/StarterPlayerScripts/Controllers/TileIconMotion.lua 11275 2793851925
 StarterPlayer/StarterPlayerScripts/Controllers/TurretAimController.lua 17401 2493560095
 StarterPlayer/StarterPlayerScripts/Controllers/TurretHotbarController.lua 19570 1548772077
-StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 19539 3638444520
+StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 19762 766414396
 StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 69135 2011873170
 StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 60077 2219779540
 StarterPlayer/StarterPlayerScripts/Controllers/WaveCameraController.lua 11703 1722466949

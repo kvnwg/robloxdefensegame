@@ -451,7 +451,10 @@ end
 
 function TurretTagController:Start()
 	if not CFG or CFG.Enabled == false then return end
-	holder = Instance.new("Folder")
+	-- A ScreenGui, not a Folder: a respawn clears every PlayerGui child but a ResetOnSpawn = false gui, and a Folder
+	-- took its billboards with it (no tags or numbers after the first death).
+	holder = Instance.new("ScreenGui")
+	holder.ResetOnSpawn = false
 	holder.Name = "TurretTags"
 	holder.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	RunService.RenderStepped:Connect(function(dt)

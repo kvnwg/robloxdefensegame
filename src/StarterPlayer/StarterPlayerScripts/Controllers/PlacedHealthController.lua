@@ -31,7 +31,10 @@ local function healthColor(f)
 end
 
 function PlacedHealthController:Start()
-	local holder = Instance.new("Folder")
+	-- A ScreenGui, not a Folder: a respawn clears every PlayerGui child but a ResetOnSpawn = false gui, and a Folder
+	-- took its billboards with it (no tags or numbers after the first death).
+	local holder = Instance.new("ScreenGui")
+	holder.ResetOnSpawn = false
 	holder.Name = "PlacedHealthBars"
 	holder.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 

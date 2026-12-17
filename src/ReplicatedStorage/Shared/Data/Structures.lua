@@ -583,8 +583,8 @@ return {
 	},
 	{
 		Id = "RazorHalo", Name = "Razor Halo", Category = "Structure", Chance = 1.2e+8, World = nil,
-		Description = "A crown of razor spikes with glowing edges.",
-		Color = Color3.fromRGB(206, 196, 176),
+		Description = "A ring of razor spikes with glowing edges.",
+		Color = Color3.fromRGB(196, 206, 222),
 		Kind = "Spikes", Stats = { Health = 811000, Regen = 4870 }, Shelter = false, Snap = false,
 		Style = "Metal",
 	},

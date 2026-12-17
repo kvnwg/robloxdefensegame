@@ -1208,6 +1208,7 @@ end
 -- square pyramid: base w x w centred on cf, apex h up cf's Y (four corner wedges whose apex corners meet in the
 -- middle, the layout of Util.TurretDesigns' pyramid)
 local QUAD = { { 1, 1, 90 }, { -1, 1, 0 }, { 1, -1, 180 }, { -1, -1, -90 } }
+local GLOW = 0.38 -- Legendary+ spiked rings: the share of each point (from its end) that glows
 local function pyramid(parent, name, w, h, cf, color, material, o)
 	local a = w / 2
 	for _, q in ipairs(QUAD) do
@@ -1239,13 +1240,16 @@ local function spikeLook(L, c, o)
 		k.Base, k.BaseMat, k.Tip = WOOD, MAT.Wood, lighter(c, 0.3)
 	elseif st == "Magma" then -- obsidian on basalt
 		k.Base, k.BaseMat, k.Shaft, k.ShaftMat = L.Main, MAT.Basalt, L.Frame, MAT.Basalt
+		k.Tip, k.TipMat = lighter(L.Frame, 0.12), MAT.Basalt -- basalt points, so the lava at their ends stands out
 	elseif st == "Marble" then
 		k.BaseMat, k.ShaftMat, k.TipMat = MAT.Marble, MAT.Marble, MAT.Marble
 	else -- crystal: a dark base from Celestial up, so the glowing points stand out
 		k.BaseMat = SP
 		if o >= 8 then k.Base = darker(c, 0.3) end
 	end
-	if o >= 5 then k.Tip, k.TipMat = L.Accent, MAT.Neon end -- Legendary+: glowing points in the tier colour
+	-- Legendary+: the end of every point glows in the tier colour. Only the end: a whole Neon point read as a ring of
+	-- glowing cones (a crown) in the Studio review of 2026-12-17, not as blades.
+	if o >= 5 then k.Glow = L.Accent end
 	-- Epic+: a band round every spike in the tier colour (gold where that would vanish on the spike; lava for magma)
 	k.Band, k.BandMat = L.Tier.Color, MAT.Metal
 	if st == "Magma" then
@@ -1260,7 +1264,7 @@ end
 -- a large spiked ring"): chunky spikes leaning out all round a low base ring, with a gap at the front (-Z) for players
 -- (GameConfig.Spikes.DoorWidth). Common/Uncommon: sharpened stakes on a ring of logs; from Rare: spikes on a plinth
 -- ring (iron on stone, bone on rock, ice on snow, ...); Epic+: a band round every spike in the tier colour;
--- Legendary+: glowing points and a light; Mythic+: an inner ring of small glowing shards and sparkles; Divine+:
+-- Legendary+: points with glowing ends and a light; Mythic+: an inner ring of small glowing shards and sparkles; Divine+:
 -- floating crystals. Each spike is a square shaft turned 45 degrees with a 4-sided point (pyramid); only the shafts
 -- and the base collide. The size comes from the tier (GameConfig.Spikes via ItemCatalog); everything stays inside the
 -- footprint. StructureEffectService does the damage.
@@ -1341,7 +1345,12 @@ local function buildSpikes(item, model)
 		local rainbow = t.Rainbow and RAINBOW[(i - 1) % #RAINBOW + 1]
 		local shaft = wood and (i % 2 == 0 and darker(c, 0.88) or c) or k.Shaft
 		part(model, "Spike", V3(sw, ls, sw), frame * CF(0, ls / 2, 0) * twist, shaft, k.ShaftMat, SOLID)
-		pyramid(model, "SpikeTip", sw, tipH, frame * CF(0, ls, 0) * twist, rainbow or k.Tip, rainbow and MAT.Neon or k.TipMat, SMALL)
+		pyramid(model, "SpikeTip", sw, tipH, frame * CF(0, ls, 0) * twist, k.Tip, k.TipMat, SMALL)
+		if k.Glow then -- the glowing end: the point's top GLOW share, its base 20% wider so its faces stand proud
+			local g = GLOW
+			pyramid(model, "SpikeGlow", sw * g * 1.2, tipH * g, frame * CF(0, ls + tipH * (1 - g), 0) * twist,
+				rainbow or k.Glow, MAT.Neon, SMALL)
+		end
 		if o >= 4 then -- a ferrule where the point starts
 			local bh = math.max(0.35, ls * 0.18)
 			part(model, "SpikeBand", V3(sw + 0.3, bh, sw + 0.3), frame * CF(0, ls - bh * 0.5, 0) * twist,
@@ -1354,7 +1363,7 @@ local function buildSpikes(item, model)
 			local hs = ((y0 + H - 0.15) - baseTop) * 0.5 * (1 + 0.1 * wobble(i, 5))
 			local ri = rs - half - ks * 0.75
 			local cf = CFrame.fromMatrix(V3(um.X * ri, baseTop - 0.1, um.Z * ri), um, Vector3.yAxis) * ANG(0, RAD(-45), 0)
-			cornerWedge(model, "Shard", V3(ks, hs, ks), cf * CF(0, hs / 2, 0), rainbow or k.Tip, rainbow and MAT.Neon or k.TipMat, SMALL)
+			cornerWedge(model, "Shard", V3(ks, hs, ks), cf * CF(0, hs / 2, 0), rainbow or k.Glow or k.Tip, k.Glow and MAT.Neon or k.TipMat, SMALL)
 		end
 	end
 
