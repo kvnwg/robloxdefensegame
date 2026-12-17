@@ -287,6 +287,6 @@ StarterPlayer/StarterPlayerScripts/Controllers/TurretAimController.lua 17401 249
 StarterPlayer/StarterPlayerScripts/Controllers/TurretHotbarController.lua 19570 1548772077
 StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 19539 3638444520
 StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 69135 2011873170
-StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 57205 4021330082
+StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 57730 3321115464
 StarterPlayer/StarterPlayerScripts/Controllers/WaveCameraController.lua 11703 1722466949
 StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 11887 2610745187

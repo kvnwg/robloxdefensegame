@@ -646,12 +646,17 @@ function UpgradesPanel.Build(_gui)
 		else
 			rz = -rx - ry
 		end
+		-- math.round(-0.3) is -0, and -0 .. "" is "-0": the key "1,-0" missed the hex at "1,0", so a click just above or
+		-- left of the middle of any hex in the Start hex's row or column found nothing (until 2026-12-17). -0 == 0, so
+		-- the literal 0 puts it right.
+		if rx == 0 then rx = 0 end
+		if rz == 0 then rz = 0 end
 		local info = hexByCoord[rx .. "," .. rz]
-		if not info then return nil end
+		if not info then return nil, rx .. "," .. rz .. " (no hex)" end
 		if info.Start then return startView end
 		local v = views[info.Key]
 		if v and v.Container.Visible then return v end
-		return nil
+		return nil, rx .. "," .. rz .. " (" .. info.Key .. (v and " hidden" or " no view") .. ")"
 	end
 
 	-- the opening view: the whole tree fitted into the free area and centred; when it doesn't fit at the smallest
@@ -1166,9 +1171,10 @@ function UpgradesPanel.Build(_gui)
 
 	-- a tap (click, finger or gamepad A) at screen px `p`
 	local function tapAt(p, how)
-		local v = pick(p)
+		local v, why = pick(p)
 		if not v then
-			log("%s on empty space -> card closed", how)
+			log("%s on empty space at %d,%d, hex %s, zoom %.2f pan %d,%d -> card closed", how, p.X, p.Y, tostring(why),
+				zoom, pan.X, pan.Y)
 			select(nil)
 			return
 		end
