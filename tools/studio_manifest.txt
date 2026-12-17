@@ -214,7 +214,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/BannerController.lua 21488 151363
 StarterPlayer/StarterPlayerScripts/Controllers/BaseShopController.lua 4212 1138910291
 StarterPlayer/StarterPlayerScripts/Controllers/BoostsPanel.lua 6225 2201519963
 StarterPlayer/StarterPlayerScripts/Controllers/BuffTray.lua 12287 1852658728
-StarterPlayer/StarterPlayerScripts/Controllers/BuildController.lua 35829 75579617
+StarterPlayer/StarterPlayerScripts/Controllers/BuildController.lua 37627 2566163351
 StarterPlayer/StarterPlayerScripts/Controllers/BuildGhost.lua 5205 2188486062
 StarterPlayer/StarterPlayerScripts/Controllers/BuildUI.lua 13987 1623181632
 StarterPlayer/StarterPlayerScripts/Controllers/CameraShakeController.lua 2869 1590602641

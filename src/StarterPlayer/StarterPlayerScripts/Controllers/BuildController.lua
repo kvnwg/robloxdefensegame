@@ -33,6 +33,7 @@ local RS = game:GetService("ReplicatedStorage")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
 
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local ItemModels = require(RS.Shared.Util.ItemModels)
@@ -50,6 +51,7 @@ local GRID = P.GridSize or 2
 local CHECK_INTERVAL = 0.05
 local FORCE_INTERVAL = 0.5
 local MOVE_EPS = 0.25
+local REST_SECONDS = 0.2 -- the pointer stood this long on a spot: the build bar's buttons use that spot
 local MAX_MARKERS = 80
 
 local SLOT_COLOR = Color3.fromRGB(255, 214, 90)
@@ -630,6 +632,21 @@ local function targetRay(s)
 	return cam:ViewportPointToRay(m.X, m.Y)
 end
 
+-- The mouse is over a button (the build bar's PLACE, ROTATE, ...): the ghost goes back to where the pointer last
+-- rested (REST_SECONDS) and stays there. Until 2026-12-17 the way down to PLACE (over open ground) dragged the
+-- ghost along under it, so PLACE dropped a piece meant for a fortress deck on the ground in front of it.
+local function pointerOnButton(s)
+	if s.DragPos or preferred() ~= Enum.PreferredInput.KeyboardAndMouse then return false end
+	local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pg then return false end
+	local m = UIS:GetMouseLocation()
+	local inset = GuiService:GetGuiInset()
+	for _, g in ipairs(pg:GetGuiObjectsAtPosition(m.X - inset.X, m.Y - inset.Y)) do
+		if g:IsA("GuiButton") then return true end
+	end
+	return false
+end
+
 local function step(dt)
 	local s = current
 	if not s then
@@ -642,6 +659,21 @@ local function step(dt)
 	end
 	animateMarkers(s)
 	s.Ghost:Update(dt)
+	if (s.LastPos or s.Rest) and pointerOnButton(s) then -- (once the ghost has a spot: a session starts on a card)
+		local r = s.Rest
+		if not s.OnButton then
+			s.OnButton = true
+			if r and (not s.LastPos or (r.Target - s.Target).Magnitude > MOVE_EPS or r.HitModel ~= s.HitModel) then
+				s.Target, s.HitModel, s.LastPos, s.LastRot, s.LastCheck = r.Target, r.HitModel, r.Target, s.Rot, now
+				evaluate(s)
+			end
+		elseif s.Target and (s.Rot ~= s.LastRot or now - s.LastCheck >= FORCE_INTERVAL) then
+			s.LastRot, s.LastCheck = s.Rot, now
+			evaluate(s)
+		end
+		return
+	end
+	s.OnButton = false
 	local hit = castRay(targetRay(s), s.Ignore)
 	if not hit then
 		ui.SetStatus(false, "Point at the ground")
@@ -659,6 +691,12 @@ local function step(dt)
 	end
 	local hitChanged = hm ~= s.HitModel
 	s.HitModel = hm
+	local cand = s.RestCand
+	if not cand or cand.HitModel ~= hm or (hit.Position - cand.Target).Magnitude > MOVE_EPS then
+		s.RestCand = { Target = hit.Position, HitModel = hm, At = now }
+	elseif now - cand.At >= REST_SECONDS then
+		s.Rest = cand
+	end
 	local moved = hitChanged or not s.LastPos or (hit.Position - s.LastPos).Magnitude > MOVE_EPS or s.Rot ~= s.LastRot
 	local since = now - s.LastCheck
 	if (moved and since >= CHECK_INTERVAL) or since >= FORCE_INTERVAL then
@@ -684,6 +722,7 @@ local function continueWith(s, entry)
 		newGhost(s)
 	end
 	s.Valid, s.Spec, s.LastPos, s.LastCheck = false, nil, nil, 0
+	s.OnButton = false
 	s.LastMarkers = 0
 	ui.SetCount(#sameItemEntries(s))
 end

@@ -91,3 +91,18 @@ Results part by part, with the proof. Screenshots and logs are in this folder un
   decimals ("593.63 damage") and "1 kills"; on phones the "Rolling resumes" pill stuck out under any open menu.
 - Desktop and phone screenshots and two review rounds in `NOTE.md`. Co-op (check 12) not run.
 - Balance: without the Run Shop the model's player never clears Desert; Part L re-tunes it.
+
+## Part H: fortress stacking
+- Checks 1-8 pass (`docs/design-review/fortress-stacking/NOTE.md`): Epic on Mythic, Infinite on Infinite (top at
+  24 deck / 31 keep), a fence on a Rampart and moved over a tower, a Palace on a Shack; a piece stays up while one
+  room holds it and falls when the last goes (-22.5% for 9 studs); breaking the base drops the Keep with its turret
+  and the fence back onto it; picking up grows the rooms back; a turret rides its tower down 3 studs and up again;
+  monsters under a stacked Palace hit only the Shack, then the Palace falls and blocks them; a wave-25 checkpoint
+  brings the stack back already cut down. Output clean (only `[Stacking]` lines).
+- Fixed: with the mouse, the way down to the build bar's PLACE dragged the ghost off the deck onto the ground, so
+  PLACE dropped the piece in front of the fortress. The bar's buttons now use the spot where the pointer last
+  rested (0.2 s). Checked with real mouse input; ROTATE and clicking in the world still work.
+- Speed: stacking an Infinite Citadel on another with 120 monsters alive gave three server frames of 72-98 ms,
+  then nothing (a plain Citadel placing: one 53 ms frame).
+- Desktop and phone screenshots and two review rounds in `NOTE.md`. The press and spring of the rooms wasn't
+  caught in a still; touch placing on a deck wasn't tried.

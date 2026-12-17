@@ -747,6 +747,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 7. A Pebble Shooter on a Hall tower, then the shack on the Hall a little toward it: the tower is cut down and the turret slides down with it. Pick the shack up: both come back up.
 8. Sunstone Palace on a Timber Shack. Stand inside the shack and START WAVE: monsters walk under the palace and only hit the shack. When the shack goes, the palace falls and blocks them.
 9. Build a stack before wave 25, let the checkpoint save, Kill me, CONTINUE: the stack comes back the same (Stack report before and after).
+10. With the mouse: point Granite Keep at the Hall's deck, hold still a moment, then move down over the ground to PLACE: the ghost goes back onto the deck as soon as the pointer is on the button, and PLACE puts the Keep there. ROTATE turns it where it rests; a click in the world still places under the pointer.
 
 ### Upgrades screen (drag, taps, card) and the Magnet branch (2026-12-16)
 1. Open Upgrades. Drag the tree with the mouse (or a finger): it follows the pointer and glides on when let go while
