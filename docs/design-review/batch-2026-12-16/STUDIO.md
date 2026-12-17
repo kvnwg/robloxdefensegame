@@ -80,3 +80,14 @@ Results part by part, with the proof. Screenshots and logs are in this folder un
   target above the pill not checked (the emulator doesn't turn Studio's clicks into taps).
 - Seen on the way: on phones, roll toasts stack over an open menu (here the Nonstop price button) for a few
   seconds. The log prints "wave 0 OVER" once at run start.
+
+## Part G: Run Shop removed, Run Stats
+- Checks 1-11 and 13 pass (`docs/design-review/run-stats/NOTE.md`): no Run Shop left anywhere (only comments),
+  a clean Output, the Stats tile and toast, the panel opened from the tile and the Coin chip, kills and damage
+  climbing live, gold moving into COINS MADE as it is picked up, #2/#3 with "in bag" and "gone", the x2 CHAIN pill
+  and the Luck tooltip, the `[RunStats]` log matching the panel, "ended: GameOver" with the time frozen, caps 3/3,
+  and a CONTINUE from wave 25, also with a checkpoint holding the old Run Shop levels (new DEBUG `OldCheckpoint`).
+- Fixed: the fifth tile (DEATHS) wrapped under BEST PULL (a 6.4 px offset rounded to 6); small numbers showed two
+  decimals ("593.63 damage") and "1 kills"; on phones the "Rolling resumes" pill stuck out under any open menu.
+- Desktop and phone screenshots and two review rounds in `NOTE.md`. Co-op (check 12) not run.
+- Balance: without the Run Shop the model's player never clears Desert; Part L re-tunes it.

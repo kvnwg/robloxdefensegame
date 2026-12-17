@@ -564,6 +564,14 @@ local DEBUG = {
 		if st ~= "Intermission" and st ~= "Wave" then return end
 		require(script.Parent.RollService):SetFirstRoundRolls(tonumber(n))
 	end,
+	-- writes the removed Run Shop's levels into this world's checkpoint, as saves from before 2026-12-16 hold them,
+	-- to check that CONTINUE still loads such a checkpoint (it ignores them)
+	OldCheckpoint = function(_, player)
+		local cp = ProgressionService:GetCheckpoint(player, tonumber(RunState:GetAttribute("WorldOrder")) or 1)
+		if not cp then print("[OldCheckpoint] no checkpoint in this world yet") return end
+		cp.RunUpgrades = { TurretDamage = 3, FireRate = 2, Vitality = 2, ExtraTurret = 1, FieldRepair = 1, RollDiscount = 1 }
+		print(("[OldCheckpoint] wave %s checkpoint now holds Run Shop levels"):format(tostring(cp.Wave)))
+	end,
 	-- upgrade tree: "Magnet 3" = own the first 3 hexes of that branch, "All 0" = every branch back to 0 (testing)
 	SetUpgrade = function(arg)
 		local id, n = string.match(tostring(arg), "^(%S+)%s+(%d+)$")

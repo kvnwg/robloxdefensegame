@@ -104,7 +104,7 @@ ServerScriptService/Services/ProgressionService.lua 21618 1660747138
 ServerScriptService/Services/RateLimit.lua 443 2449184274
 ServerScriptService/Services/RollService.lua 29985 3033935690
 ServerScriptService/Services/RunBuffService.lua 8832 1708088018
-ServerScriptService/Services/RunManager.lua 29410 184097994
+ServerScriptService/Services/RunManager.lua 30053 3680499243
 ServerScriptService/Services/RunPlayerService.lua 8755 2639439599
 ServerScriptService/Services/RunStatsService.lua 16018 3048430940
 ServerScriptService/Services/ShelterService.lua 1860 761492376
