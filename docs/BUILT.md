@@ -456,6 +456,8 @@ Goal: replace the cheap look with a polished, stylized one. Work through the ite
 | 6 | VFX: muzzle flashes, projectiles with trails, hit sparks, enemy death poof + coin burst, Core damage flash, boss entrance, wave start banner, rarity-colored reveal effects, subtle camera shake on big hits | [ ] | [ ] |
 | 7 | Audio: SFX for every action (roll, reveal per tier, place, sell, shoot per turret type, hit, enemy death, boss roar, wave start, UI clicks, error buzz), music per world + boss track from the free Creator Store, volume settings | [ ] | [ ] |
 
+**This table was never ticked** (found 2026-12-17 by the recover-asks pass). Items 1-7 were built for Grasslands ("Built so far" Quality pass 1-7; commits 0f0cf49, 11b29e9, d161557, bcb534d). Their look was then redone by the design reset (`docs/design-review/audit.md` and the passes after it), and the Core and the weapons are gone (D7, Reference pass). Worlds 2-5 got the standard in their art direction passes; worlds 6-8 wait on the paused art pass (FIXES line "this one is a example of how i want an arena to look").
+
 ## Luxury pass (requested 2026-12-13)
 
 Starts right after the Quality pass for Grasslands (no waiting for review; Worlds 2–8 get the Quality standard after the user reviews Grasslands). Work through the sections in order; after each section: playtest with the MCP, fix Output errors, back up to `src/`, commit and push. Subagents: ui-builder, vfx-builder, lobby-builder, audio-designer, progression-builder. All new numbers (rewards, timings, quest goals) go in data modules. Everything must work on mobile. When done: add test steps to Testing and tell the user it's ready to review.
