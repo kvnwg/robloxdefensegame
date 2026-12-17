@@ -37,10 +37,14 @@ local BELL_STYLE = {
 		Beam = Color3.fromRGB(214, 178, 122), BeamMat = MAT.Sandstone, Roof = Color3.fromRGB(196, 104, 66), RoofMat = MAT.SmoothPlastic,
 		BellMat = MAT.Metal,
 	},
+	-- (Glow: the colour of the glowing lip, clapper, finial and light from Legendary up, in place of the tier accent.
+	-- The frame and bell were slate blue-grey on Basalt (bell 70, 82, 110) with the Mythic pink glow, and under the
+	-- worlds' warm grading read purple, plum and pink, not "storm iron and blue fire". Navy iron with a little green in
+	-- it, a storm-blue bell and a Slate plinth read blue in daylight: Studio check 2026-12-17, three tries)
 	Storm = {
-		Base = Color3.fromRGB(48, 52, 66), BaseMat = MAT.Basalt, Post = Color3.fromRGB(64, 70, 88), PostMat = MAT.Metal,
-		Beam = Color3.fromRGB(56, 60, 78), BeamMat = MAT.Metal, Roof = Color3.fromRGB(38, 42, 56), RoofMat = MAT.Slate,
-		BellMat = MAT.Metal, Bell = Color3.fromRGB(70, 82, 110),
+		Base = Color3.fromRGB(34, 44, 58), BaseMat = MAT.Slate, Post = Color3.fromRGB(36, 58, 82), PostMat = MAT.Metal,
+		Beam = Color3.fromRGB(32, 50, 72), BeamMat = MAT.Metal, Roof = Color3.fromRGB(30, 44, 62), RoofMat = MAT.Slate,
+		BellMat = MAT.Metal, Bell = Color3.fromRGB(52, 112, 168), Glow = Color3.fromRGB(110, 196, 255),
 	},
 	Crystal = {
 		Base = Color3.fromRGB(34, 40, 70), BaseMat = MAT.SmoothPlastic, Post = Color3.fromRGB(196, 232, 255), PostMat = MAT.SmoothPlastic,
@@ -91,7 +95,8 @@ local function buildBell(K, model, L, S, yp, bd, color, o)
 	local mat = S.BellMat
 	local rainbow = L.Tier.Rainbow
 	local glow = o >= 5
-	local lipColor = glow and L.Accent or K.lighter(color, 0.25)
+	local accent = S.Glow or L.Accent
+	local lipColor = glow and accent or K.lighter(color, 0.25)
 	local lipMat = glow and MAT.Neon or mat
 	-- loop on the yoke and the dome crown
 	K.cylX(bell, "BellLoop", bd * 0.16, bd * 0.3, CF(0, yp - bd * 0.06, 0), K.darker(color, 0.7), mat, K.SMALL)
@@ -111,7 +116,7 @@ local function buildBell(K, model, L, S, yp, bd, color, o)
 	ring("BellFlare", 0.86, 0.13, color, mat)
 	ring("BellLip", 1, 0.11, rainbow and K.RAINBOW[1] or lipColor, (rainbow and MAT.Neon) or lipMat, glow and K.SMALL or nil)
 	K.cylY(bell, "BellMouth", bd * 0.8, 0.06, CF(0, y + 0.02, 0), K.BLACK, MAT.SmoothPlastic, K.SMALL)
-	K.ball(bell, "BellClapper", bd * 0.22, CF(0, y - bd * 0.06, 0), glow and L.Accent or K.darker(color, 0.55), glow and MAT.Neon or mat, K.SMALL)
+	K.ball(bell, "BellClapper", bd * 0.22, CF(0, y - bd * 0.06, 0), glow and accent or K.darker(color, 0.55), glow and MAT.Neon or mat, K.SMALL)
 	-- Epic+: a band round the waist in the tier colour
 	if o >= 4 then
 		local c = rainbow and K.RAINBOW[3] or bandColor(K, L, color)
@@ -194,7 +199,7 @@ local function buildWarBell(K, item, model)
 	else
 		K.part(model, "Eave", V3(W - 0.1, 0.35, W - 0.1), CF(0, roofBase + 0.175, 0), S.Beam, S.BeamMat)
 		K.pyramid(model, "Roof", W - 0.6, roofH - 0.35, CF(0, roofBase + 0.35, 0), S.Roof, S.RoofMat)
-		K.ball(model, "Finial", math.clamp(0.06 * W, 0.6, 1.1), CF(0, H / 2 - 0.1, 0), o >= 5 and L.Accent or K.lighter(S.Roof, 0.3), o >= 5 and MAT.Neon or MAT.Metal, K.SMALL)
+		K.ball(model, "Finial", math.clamp(0.06 * W, 0.6, 1.1), CF(0, H / 2 - 0.1, 0), o >= 5 and (S.Glow or L.Accent) or K.lighter(S.Roof, 0.3), o >= 5 and MAT.Neon or MAT.Metal, K.SMALL)
 	end
 
 	-- the yoke under the lintel and the bell hanging from it
@@ -210,7 +215,7 @@ local function buildWarBell(K, item, model)
 	local bell = buildBell(K, model, L, S, yp, bd, color, o)
 
 	-- Legendary+: a light under the bell; Mythic+: shards on the lintel's ends and sparkles; Divine+: a crown of crystals
-	if t.Light then K.glowLight(hb, L.Accent, math.min(10 + W, 24)) end
+	if t.Light then K.glowLight(hb, S.Glow or L.Accent, math.min(10 + W, 24)) end
 	if o >= 6 then
 		for _, sx in ipairs({ -1, 1 }) do
 			for _, sz in ipairs({ -1, 1 }) do

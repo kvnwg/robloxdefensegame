@@ -42,7 +42,7 @@ ReplicatedStorage/Shared/Util/BarracksMath.lua 3806 1178517927
 ReplicatedStorage/Shared/Util/BarracksModels.lua 19847 2889975382
 ReplicatedStorage/Shared/Util/FortressDeck.lua 3696 2615325963
 ReplicatedStorage/Shared/Util/GadgetMath.lua 2809 393906218
-ReplicatedStorage/Shared/Util/GadgetModels.lua 17995 3201977662
+ReplicatedStorage/Shared/Util/GadgetModels.lua 18540 1728184275
 ReplicatedStorage/Shared/Util/HitReactRules.lua 2085 1495845678
 ReplicatedStorage/Shared/Util/ItemCatalog.lua 9365 3657170098
 ReplicatedStorage/Shared/Util/ItemModels.lua 74622 2727515367
