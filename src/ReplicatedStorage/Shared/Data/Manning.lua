@@ -63,7 +63,7 @@ Manning.Camera = {
 	StartPitch = -8, -- degrees: you start looking a little down the barrel
 	FadeDepth = 3.2, -- parts of the turret this close in front of your eye (studs x size scale)...
 	FadeDegrees = 7, -- ...that cover the middle of the view (this many degrees around the crosshair) turn see-through
-	FadeTo = 0.75,
+	FadeTo = 0.86, -- was 0.75 until 2026-12-17: a light part right in front of the eye (a Mortar's hammer) read as a pale slab
 	CollideMargin = 0.5, -- the eye stays this far in front of a wall behind the turret
 }
 

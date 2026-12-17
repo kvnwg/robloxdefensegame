@@ -16,7 +16,7 @@ ReplicatedStorage/Shared/Data/HitReact.lua 3028 2565402620
 ReplicatedStorage/Shared/Data/Icons.lua 4354 2806113701
 ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
 ReplicatedStorage/Shared/Data/Lobby.lua 7266 4180130747
-ReplicatedStorage/Shared/Data/Manning.lua 5346 1612763344
+ReplicatedStorage/Shared/Data/Manning.lua 5455 267187021
 ReplicatedStorage/Shared/Data/Monetization.lua 7969 943512346
 ReplicatedStorage/Shared/Data/Mutations.lua 896 2541554878
 ReplicatedStorage/Shared/Data/PotionDrops.lua 4792 2658981120
@@ -281,7 +281,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/SpinPanel.lua 10953 376381002
 StarterPlayer/StarterPlayerScripts/Controllers/SprintController.lua 2043 3140928742
 StarterPlayer/StarterPlayerScripts/Controllers/StartScreenController.lua 3485 861628177
 StarterPlayer/StarterPlayerScripts/Controllers/StructureFxController.lua 34968 413207085
-StarterPlayer/StarterPlayerScripts/Controllers/TierVfxController.lua 32253 3579324709
+StarterPlayer/StarterPlayerScripts/Controllers/TierVfxController.lua 32831 2938758585
 StarterPlayer/StarterPlayerScripts/Controllers/TileIconMotion.lua 11275 2793851925
 StarterPlayer/StarterPlayerScripts/Controllers/TurretAimController.lua 17401 2493560095
 StarterPlayer/StarterPlayerScripts/Controllers/TurretHotbarController.lua 19570 1548772077

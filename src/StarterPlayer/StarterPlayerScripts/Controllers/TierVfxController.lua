@@ -818,18 +818,27 @@ function TierVfxController:Start()
 		if not cam or next(states) == nil then return end
 		local camPos = cam.CFrame.Position
 		local now = os.clock()
+		-- the turret you man (D27): its VFX are put away on your screen only, so its light column, orbs and glint
+		-- don't wash over a first-person view; they come back when you get off (others always see them)
+		local manned = player and player:GetAttribute("Manning")
 		table.clear(bulkParts)
 		table.clear(bulkCFs)
 		for m, st in pairs(states) do
 			local hb = st.Hitbox
 			if hb.Parent then
 				local dist = (hb.Position - camPos).Magnitude
+				local gunner = manned ~= nil and m:GetAttribute("PlacedId") == manned
 				if not st.Built and dist <= CFG.Radius and not PlaceAssembly.Busy(m) then
 					build(st)
+					if gunner and st.Folder then st.Folder.Parent = nil end
 				elseif st.Built and dist > CFG.DropRadius then
 					drop(st)
 				end
-				if st.Folder and dist <= CFG.Radius then
+				if gunner ~= (st.Gunner == true) then
+					st.Gunner = gunner or nil
+					if st.Folder then st.Folder.Parent = (not gunner) and getRoot() or nil end
+				end
+				if st.Folder and not gunner and dist <= CFG.Radius then
 					st.Acc += dt
 					if dist <= CFG.Near or st.Acc >= 1 / CFG.FarHz then
 						st.Acc = 0
