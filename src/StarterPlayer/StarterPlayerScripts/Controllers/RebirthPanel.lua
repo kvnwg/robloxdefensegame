@@ -113,12 +113,14 @@ function RebirthPanel.Build(gui)
 	}, body)
 	UIKit.corner(req, UIKit.T.Radius.M)
 	UIKit.stroke(req, 1, UI.BoxStroke)
+	-- two lines, wrapped: the longest step ("Clear World 8: Sky Realm solo again") on one scaled line shrank to ~6 px
+	-- on a phone
 	local reqLabel = UIKit.label(req, {
-		Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 24), Text = "",
+		Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 40), Text = "", TextWrapped = true,
 		TextColor3 = UIKit.T.Color.TextDim, Max = 16, Body = true, NoStroke = true, ZIndex = 5, RichText = true,
 	})
 	local barBack = UIKit.new("Frame", {
-		Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 32), BackgroundColor3 = UIKit.T.Color.Well,
+		Position = UDim2.fromOffset(14, 50), Size = UDim2.new(1, -28, 0, 30), BackgroundColor3 = UIKit.T.Color.Well,
 		BorderSizePixel = 0, ZIndex = 5,
 	}, req)
 	UIKit.corner(barBack, UIKit.T.Radius.S)
