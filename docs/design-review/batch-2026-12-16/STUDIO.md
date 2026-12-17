@@ -226,3 +226,33 @@ All of `docs/design-review/barracks/BRIEF.md` "Checks" but co-op; results, scree
 - **10, co-op:** needs 2 players, not run. Clangs, thuds and the poof need the user's ear.
 - **Seen on the way, not changed:** with the TURRETS or STRUCTURES panel open, a left-rail tile opens its menu
   under the panel, so both stay open until you close the panel. Not part of this batch; noted for a follow-up.
+
+## Part O: war bells and launch pads
+All of `docs/design-review/creative-structures/BRIEF-bell-pad.md` "Checks" but Team Test; results, screenshots and
+frame times in `docs/design-review/creative-structures/NOTE.md` ("War bells and launch pads"):
+- **1–2:** clean start; a Watch Bell lures 20–36 a ring and stops none; a Thunderclap stops them too; a Starfall
+  reaches the 150 cap; on a boss wave the boss turns for a moment and is never stopped; flyers ignore every bell.
+- **3, the ranking:** a wall in front is hit first; monsters fighting soldiers keep fighting them (25 of 34 still at
+  them 2.5 s after a ring, 5 died, 3 left); a bell beats a decoy (the decoy's crowd of 35 left within 6 s, only those
+  touching it stayed); with two bells 60 studs apart monsters go to the nearer one and none walk back and forth.
+- **Found and fixed (commit 694fed0):** no pad threw a smaller avatar. The box swept along the arc sat a fixed 0.2
+  under the root (right for a root 3 studs up); with the test avatar's root 2.2 up it reached below the feet, so the
+  roof it lands on blocked every arc. It now sits 0.8 above the feet for the avatar's own root height.
+- **4–5, pads:** a gold arc onto a roof and a standing landing (Spring Board 27 studs, Comet Pad 50), a white arc to
+  the ground when no roof is ahead; no launch while building, seated or getting off a turret beside it. Monsters
+  are thrown back in a backflip and take the landing hit; the boss and flyers never are. A Divine pad kills all it
+  throws in Grasslands.
+- **6, menus:** bag, tags, select cards and the bell ghost's lure ring (radius 32, a handle adornment the capture
+  can't draw) as the brief says. **Fixed (commit 8c8e6fd):** the Index tooltip's stat lines each scaled to their own
+  row (12 px beside 16, a role blurb at 7); now one size for all, 14 down to 11, card 260 wide.
+- **7, looks, two rounds and the phone:** the Thunderclap read purple and pink, not "storm iron and blue fire"; now
+  navy iron, a storm-blue bell, a Slate plinth and its own blue glow (commit 1422d09). The arc's dots were about
+  3 px on a phone; `Preview.DotSize` 0.5 to 0.8. Phone: the shockwave reads, the pads read; the phone Index tooltip
+  wasn't shot (scripted clicks land off target in the simulator).
+- **8, frame time:** StructureEffectService is 0.01–0.02 ms a frame with 3 Starfall Bells or 3 Comet Pads in a
+  300-monster horde; bells lower the server's Heartbeat (8.4 to 6.8 ms), as lured monsters stop hunting the player.
+  The client adds about 0.3–0.4 ms while bells ring or by a pad.
+- **Not run:** Team Test. The five sounds need the user's ear.
+- **Seen on the way, not changed:** the bag was over its cap (31 of 30) after debug gives, and the pickup said "Not
+  enough inventory space" (as designed). The boss name card's portrait was an empty green square the moment it
+  appeared at wave 30. Gold coin piles are the same gold as the pad arc.

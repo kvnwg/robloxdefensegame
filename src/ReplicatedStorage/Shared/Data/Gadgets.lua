@@ -66,7 +66,9 @@ Gadgets.LaunchPad = {
 	Cooldown = 0.9,             -- seconds before the same player is thrown again (the server checks it too)
 	MaxPadDistance = 14,        -- the server only counts a launch this close to the pad (studs)
 	OffPlan = 7,                -- the flight lets go if the player ends up this far off the arc (hit something)
-	Preview = { Near = 26, Dots = 14, DotSize = 0.5, Refresh = 0.25 }, -- the dotted arc near a pad and while placing one
+	-- the dotted arc near a pad and while placing one (DotSize 0.5 until 2026-12-17: about 3 px on a phone at 20 studs, lost
+	-- against the hills and the gold coin piles)
+	Preview = { Near = 26, Dots = 14, DotSize = 0.8, Refresh = 0.25 },
 	-- monsters (server side: StructureEffectService, EnemyService:Fling)
 	Fling = { 16, 18, 20, 23, 26, 29, 33, 37, 42, 48 },         -- how far back a monster is thrown (studs)
 	Batch = { 3, 3, 4, 4, 5, 5, 6, 6, 7, 8 },                    -- monsters thrown at once at most

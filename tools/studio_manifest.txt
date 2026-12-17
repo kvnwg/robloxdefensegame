@@ -9,7 +9,7 @@ ReplicatedStorage/Shared/Data/DailyRewards.lua 2360 2727999955
 ReplicatedStorage/Shared/Data/Dice.lua 4481 2273915776
 ReplicatedStorage/Shared/Data/Enemies.lua 23968 2810647095
 ReplicatedStorage/Shared/Data/Fx.lua 23892 2407372628
-ReplicatedStorage/Shared/Data/Gadgets.lua 9862 1961540148
+ReplicatedStorage/Shared/Data/Gadgets.lua 9981 91217756
 ReplicatedStorage/Shared/Data/GameConfig.lua 29630 4190599352
 ReplicatedStorage/Shared/Data/Haptics.lua 3960 4292189185
 ReplicatedStorage/Shared/Data/HitReact.lua 3028 2565402620
