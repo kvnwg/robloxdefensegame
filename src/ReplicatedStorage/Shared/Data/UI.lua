@@ -405,14 +405,14 @@ UI.RollGate = {
 		Caption = "FIRST ROUND BUFF", CaptionSize = 13, NumberSize = 24, UnitSize = 12, Unit = "ROLLS",
 		Number = rgb(255, 194, 26), Empty = rgb(140, 140, 150), Flash = rgb(255, 255, 255),
 		Punch = 1.35, PunchSeconds = 0.28, PopSeconds = 0.25,
-		Tip = "First Round Buff: %d rolls before wave 1 starts. After that you roll only while a wave is fought "
+		Tip = "First Round Buff: %d rolls before the first wave of the run starts. After that you roll only while a wave is fought "
 			.. "(Nonstop Rolling keeps rolling between waves).", -- %d = GameConfig.AutoRoll.FirstRoundRolls
 	},
 	Status = {
 		Height = 36, Gap = 6, Pad = 12, TextSize = 16, IconSize = 20,
 		HitPad = 6, -- the tap target reaches this far past each end of the pill (on touch screens it is also 44+ px tall)
 		Tip = "Auto Roll rolls while a wave is fought and waits in the break.",
-		Texts = { Next = "Rolling resumes next wave", Wave1 = "Rolling resumes at wave 1", Countdown = "Rolling resumes in %ds" },
+		Texts = { Next = "Rolling resumes next wave", AtWave = "Rolling resumes at wave %d", Countdown = "Rolling resumes in %ds" },
 		Cta = { Text = "KEEP ROLLING", Width = 132, Height = 26, Pass = "NonstopRolling",
 			Tip = "Nonstop Rolling: Auto Roll keeps going between waves. Tap to see it in the shop." },
 	},

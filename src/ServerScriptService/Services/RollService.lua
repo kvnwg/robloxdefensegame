@@ -72,13 +72,18 @@ end
 
 local BREAK_NOTES = {
 	Break = "Rolls happen during waves: start the next wave to keep rolling",
-	BuffUsed = "First Round Buff used up: rolling goes on when wave 1 starts",
+	BuffUsed = "First Round Buff used up: rolling goes on when wave %d starts",
 }
+-- the wave the buff's break leads to: wave 1, or the next one after a checkpoint CONTINUE (the texts said "wave 1"
+-- there too until 2026-12-17)
+local function nextWave()
+	return (tonumber(RunState:GetAttribute("Wave")) or 0) + 1
+end
 local function breakNote(player, why)
 	local t = os.clock()
 	if t - (noteAt[player] or -1e9) < (GameConfig.AutoRoll.BreakNoteSeconds or 4) then return end
 	noteAt[player] = t
-	notify(player, BREAK_NOTES[why] or BREAK_NOTES.Break, "info")
+	notify(player, (BREAK_NOTES[why] or BREAK_NOTES.Break):format(nextWave()), "info")
 end
 
 local function logLine(text)
@@ -308,11 +313,11 @@ function RollService:QueueJackpot(player, tier)
 	-- wave it needs two First Round Buff rolls
 	local allowed, why = self:CanRoll(player)
 	if not allowed then
-		return false, why == "BuffUsed" and "First Round Buff used up: use it when wave 1 starts"
+		return false, why == "BuffUsed" and ("First Round Buff used up: use it when wave %d starts"):format(nextWave())
 			or "Jackpots roll during waves: start the next wave"
 	end
 	if why == "Buff" and (buff[player] or 0) < 2 then
-		return false, "Not enough First Round Buff rolls left: use it when wave 1 starts"
+		return false, ("Not enough First Round Buff rolls left: use it when wave %d starts"):format(nextWave())
 	end
 	s.PendingJackpot = tier
 	task.spawn(function()

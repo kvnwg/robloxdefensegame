@@ -359,7 +359,9 @@ function RollGateController:Start()
 			if at > now then
 				msg = ST.Texts.Countdown:format(math.max(1, math.ceil(at - now)))
 			elseif why == "BuffUsed" then
-				msg = ST.Texts.Wave1
+				-- the buff's break is before wave 1, or before the next wave after a checkpoint CONTINUE (it said
+				-- "at wave 1" there until 2026-12-17)
+				msg = ST.Texts.AtWave:format((tonumber(runState:GetAttribute("Wave")) or 0) + 1)
 			else
 				msg = ST.Texts.Next
 			end

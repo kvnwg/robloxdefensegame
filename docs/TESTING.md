@@ -714,7 +714,7 @@ Full checks: `docs/design-review/potion-drops/BRIEF.md`.
 ### Rolling only during waves, First Round Buff, Nonstop Rolling (2026-12-16)
 Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 1. DEBUG > **Roll log** (Output "[RollLog] on"). Press Play, PLAY SOLO, keep Auto Roll on and don't press START WAVE 1. Top right, left of the Claim pill (on a phone: under the top row), a small FIRST ROUND BUFF counter reads 20 and ticks down with each roll. The Output shows roll #1 to #20 with via=Buff, then no more rolls.
-2. At 0 the number turns grey. Above the roll bar a dark pill says "Rolling resumes at wave 1" with a gold KEEP ROLLING tag.
+2. At 0 the number turns grey. Above the roll bar a dark pill says "Rolling resumes at wave 1" with a gold KEEP ROLLING tag (after a checkpoint CONTINUE it names the wave you continue at, e.g. "at wave 26").
 3. Press START WAVE 1: the counter and the pill pop away, the Output shows "wave 1 STARTED (rolling)", and rolls go on (via=Wave).
 4. When wave 1 ends ("wave 1 OVER (break: rolling waits)") nothing rolls until START WAVE 2. The pill says "Rolling resumes next wave" (with AUTO WAVE: "Rolling resumes in 5s", counting down).
 5. Tap the pill: the SHOP opens at NONSTOP ROLLING, the first and biggest card (rainbow frame, 1,000 Robux), outlined in gold. Press its price button (TEST grant in Studio): OWNED. Back in the run, rolling goes on in breaks (via=Nonstop) and the pill is gone. DEBUG > **Nonstop pass** takes it away and gives it back.
