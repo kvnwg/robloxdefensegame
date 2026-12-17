@@ -668,10 +668,18 @@ function D:Climb()
 			orb.GlowHolder.Rotation = t * 20
 		end
 	end)
-	-- the last counter step scrambles its last digits
+	-- the last counter step scrambles: random odds between that step and the item's own (never above them)
+	self.counterPlan = self:CounterPlan()
 	self:Every(function()
 		if self.scramble and self.counter and self.counter.Parent then
-			self.counter.Text = "1 in " .. NumberFormat.Commas(1000 + math.random(0, 999)) .. "+"
+			local cp = self.counterPlan
+			if cp then
+				local lo = cp.Last
+				local hi = math.max(lo, math.min(cp.N, lo * 2))
+				self.counter.Text = NumberFormat.Odds(lo + (hi - lo) * math.random()) .. "+"
+			else
+				self.counter.Text = "1 in " .. NumberFormat.Commas(1000 + math.random(0, 999)) .. "+"
+			end
 		end
 	end)
 	for i, at in ipairs(SU.Beats) do
@@ -727,6 +735,38 @@ function D:Charge()
 	end)
 end
 
+-- The build-up's odds counter counts up to the item's own odds at no Luck, never Luck-adjusted (user request
+-- 2026-12-16, "always puit what it would be when u have 0 luck"). The steps climb on a log scale from 1 in 2 to the
+-- round number (1, 2 or 5 x 10^k) at or below the item's odds: a SURGE's last step is that number ("1 in 500K+" for a
+-- 1 in 700K pull), a CATACLYSM's climb stops a tenth of the way and its roll carries the counter on up to it. The
+-- stamp then shows the exact odds. Without a Chance it falls back to the fixed texts in RollPresentation.
+local function niceFloor(x)
+	if x < 1 then return 1 end
+	local e = 10 ^ math.floor(math.log10(x))
+	local m = x / e
+	return (m >= 5 - 1e-9 and 5 or m >= 2 - 1e-9 and 2 or 1) * e
+end
+
+local function twoDigits(x)
+	if x < 100 then return math.max(2, math.floor(x + 0.5)) end
+	local e = 10 ^ (math.floor(math.log10(x)) - 1)
+	return math.floor(x / e + 0.5) * e
+end
+
+function D:CounterPlan()
+	local n = tonumber(self.result and self.result.Chance)
+	if not n or n ~= n or n == math.huge or n < 2 then return nil end
+	local top = niceFloor(n)
+	local last = self.kind == "Cataclysm" and math.max(2, niceFloor(top / 10)) or top
+	local steps = {}
+	local weights = SU.CounterSteps or { 0, 0.48, 0.81, 1 }
+	for i = 1, #SU.Beats do
+		local f = weights[i] or 1
+		steps[i] = (i == #SU.Beats) and last or math.min(last, twoDigits(2 * (last / 2) ^ f))
+	end
+	return { Steps = steps, Last = last, Top = top, N = n }
+end
+
 function D:ClimbBeat(i)
 	local color = tierColorOf(self.ladder[i])
 	self.orbRest = 1 + SU.OrbGrow * (i - 1)
@@ -736,7 +776,8 @@ function D:ClimbBeat(i)
 		self:Tw(self.orb.GlowHolder, 0.3, { Size = UDim2.fromScale(g, g) })
 	end
 	self:Beat(i, color, 1)
-	self.counter.Text = SU.Counter[i]
+	local cp = self.counterPlan
+	self.counter.Text = cp and (NumberFormat.Odds(cp.Steps[i]) .. (i == #SU.Beats and "+" or "")) or SU.Counter[i]
 	self.counter.TextColor3 = WHITE
 	self.counterScale.Scale = 1.35
 	self:Tw(self.counterScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -1480,8 +1521,10 @@ function D:Fracture()
 	local c = orb and (orb.Holder.AbsolutePosition + orb.Holder.AbsoluteSize * 0.5 - self.scene.AbsolutePosition) or self.cpx
 	self:Cracks(c)
 	self:Flash(WHITE, 0.55, 0.18)
-	-- the counter rolls on past 1,000 to 10,000+, turning to the tier colour and glitching
+	-- the counter rolls on from the climb's last step to the round number at or below the item's own odds (1,000 to
+	-- 10,000+ for a 1 in 10K pull), turning to the tier colour and glitching
 	local counter = self.counter
+	local cp = self.counterPlan
 	if counter then
 		local t0 = self.t + CA.FreezeTime
 		local copies = {}
@@ -1500,8 +1543,14 @@ function D:Fracture()
 		fn = self:Every(function(t)
 			if not counter.Parent then return end
 			local u = math.clamp((t - t0) / 0.4, 0, 1)
-			local n = math.floor(1000 + 9000 * u ^ 0.7)
-			local text = u >= 1 and CA.Counter or ("1 in " .. NumberFormat.Commas(n) .. "+")
+			local text
+			if cp then
+				local n = cp.Last * (cp.Top / cp.Last) ^ (u ^ 0.7)
+				text = NumberFormat.Odds(u >= 1 and cp.Top or n) .. "+"
+			else
+				local n = math.floor(1000 + 9000 * u ^ 0.7)
+				text = u >= 1 and CA.Counter or ("1 in " .. NumberFormat.Commas(n) .. "+")
+			end
 			if u < 1 and math.random() < 0.3 then
 				text = text:gsub("%d", function(d) return math.random() < 0.3 and string.char(math.random(33, 47)) or d end)
 			end

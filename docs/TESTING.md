@@ -585,7 +585,12 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 1. Press Play, PLAY SOLO. Raise your Luck a lot (DEBUG Luck, a Luck potion, or a long Luck chain).
 2. Every item that lands in the roll slot shows its own "1 in N", the same number its Index tile shows with the Index
    Luck toggle off. The ticker's previews show their own base odds too.
-3. A rare pull's cutscene stamps the base "1 in N" (the CATACLYSM's line under it still says "with xN Luck").
+3. A rare pull's cutscene stamps the base "1 in N" (the CATACLYSM's line under it still says "with xN Luck"). Its
+   build-up counter climbs towards those odds, never your Luck's: a SURGE's four beats end on the round number at or
+   below them ("1 in 2, 1 in 780, 1 in 47,000, 1 in 500K+" for a 1 in 700K item), a CATACLYSM's climb stops a tenth of
+   the way and its roll carries the counter on ("... 1 in 50B+" rolling to "1 in 500B+" for a 1 in 550B item); the
+   last beat's scramble never shows more than the item's odds. DEBUG Pull 1M (Sky Citadel, 1 in 550B) and a SURGE
+   pull both show it.
 4. A pull big enough for the server message (1 in 1M for you) says the base odds in the message.
 5. Which reveal plays still depends on your Luck: with high Luck, an item with base odds above 1 in 1,000 that is easy
    for you lands as a normal pop.

@@ -1,0 +1,184 @@
+# Day 2026-12-17: brief for the PC session
+
+Last night's batch is done (`../batch-2026-12-16/STUDIO.md`). This is today's work, in order.
+
+**Every part:**
+- Get the proof first: logs, plus desktop and phone screenshots for anything you look at.
+- Then update `docs/FIXES.md`: a line moves to Done only with its proof and the commit.
+- Put new test steps in `docs/TESTING.md`.
+- Back up Studio to `src/`, run `python tools/verify_export.py`, then commit and push.
+- Write the results in `STUDIO.md` in this folder, one section per part.
+- End every reply with `Still open: N (short names)`.
+
+**You share Studio with the user today.** They may play in it themselves: their own run, the sounds by ear, the new
+structures. Parts 1 and 2 don't use Studio, so do them first.
+- Before any part that uses Studio, check whether a playtest is running that you didn't start. If one is, the user is
+  playing: never stop or touch it. Do a part that doesn't need Studio, or check again in 5 minutes.
+- When a part is done, stop your own playtests and the device emulator, and `save_place` after each pushed change.
+
+**Not yours today** (the user does these): the sound checks by ear, the verdict on the creative structures, the
+Creator Store kits decision, and the 2-player co-op tests. Leave those lines as they are.
+
+## Part 1: recover every dropped ask (no Studio)
+FIXES line: "what about my previous prompts that it didnt fix, can we get it do to them?" (2026-12-15, still open).
+- Follow `docs/RECOVER-ASKS.md` steps 1 to 7. Do the reading yourself, not in subagents.
+- If `.claude/asks-triage.local.md` already exists, carry on from its last entry.
+- The two `.local.md` files hold the user's own words and the repository is public: never commit them.
+- Each OPEN ask goes on `docs/FIXES.md` under Open (date, the user's words in quotes, **Check:**).
+- Done when `python tools/collect_asks.py --check` says every message is accounted for. Then move this line to Done
+  with the counts (messages, asks, done, replaced, open).
+- Working through the open asks you found is Part 7.
+
+## Part 2: the fix-list hooks work here (no Studio)
+FIXES line: "it just ... ignores or forgets prompts and fixes i tell it" (2026-12-15).
+
+**Check, from your own context:**
+- The user's message that started today's work came with the hook's text: "Fix list (docs/FIXES.md): ..." and
+  "Open lines in docs/FIXES.md (N): ...".
+- Your replies end with "Still open: ...".
+- After a compaction, the SessionStart text came back.
+
+Write in the line what you saw: quote the hook's first words and the count, not the user's message. Then move it to
+Done. If the hook text is missing, find out why (`.claude/settings.json`, `python` on the PATH, `.claude/hooks/fixlist.py`
+run by hand with `prompt`), fix it, and check again after a restart.
+
+## Part 3: sync two scripts
+- `git pull origin claude/practical-archimedes-kd7my4`.
+- `python tools/verify_export.py` lists 2 MISMATCH, both changed in git today for Part 4:
+  - `ReplicatedStorage.Shared.Data.RollPresentation`;
+  - `StarterPlayer.StarterPlayerScripts.Controllers.PullCutscene`.
+- Put both into Studio, compiling each with `loadstring` first. Regenerate the manifest; `verify_export` should show
+  0 problems.
+- Play: the lobby and a run start with a clean Output.
+
+## Part 4: the cutscene's counter climbs to the item's own odds
+FIXES line (reopened today): "never put the luck adjusted rate when ur rolling. always puit what it would be when u have
+0 luck".
+
+**What changed:** last night you left the build-up's counter for the user. It counted "1 in 2 ... 1 in 10,000+",
+which is your Luck's cutscene threshold, not the item's odds. By the user's rule it now climbs to the item's own odds
+at no Luck (`PullCutscene` CounterPlan, `RollPresentation.Surge.CounterSteps`):
+- **A SURGE:** its 4 beats end on the round number at or below the item's odds, e.g. "1 in 2, 1 in 780, 1 in 47,000,
+  1 in 500K+" for a 1 in 700K item.
+- **A CATACLYSM:** its climb stops a tenth of the way, e.g. "... 1 in 50B+". Its roll carries the counter on to
+  "1 in 500B+" for a 1 in 550B item.
+- **The stamp:** then shows the exact odds.
+- **The scramble on the last beat:** never shows more than the item's odds.
+- **At the old thresholds:** a 1 in 1K SURGE or a 1 in 10K CATACLYSM gives the old ladder: 1 in 2, 39, 310, 1,000+.
+
+**Check** (TESTING.md "Rolls show base odds", step 3):
+- DEBUG Pull 1M (Sky Citadel, 1 in 550B): screenshots of the climb's last beat, the counter after the fracture roll
+  (in its pill during the ritual), and the stamp.
+- A SURGE pull with a high Luck (e.g. Luck x1M and an item of about 1 in 700K for 1 in 1K or more to you): the last
+  beat and the stamp.
+- Desktop and phone. The counter's pill must fit the longer texts ("1 in 500B+") on a phone; widen it if not.
+- Then move the line to Done.
+
+## Part 5: is the lag Studio or the game?
+FIXES line: "is the game only laggy because its in studio? my mouse is so lagging" (2026-12-16). Answer it with
+numbers, then cut what the game adds.
+1. Stop the device emulator and anything else of yours. Measure as `../perf-pass/NOTE.md` did: the script profiler
+   (`ScriptProfilerService`) on the client and the server, and `Stats` (`PhysicsStepTimeMs`, `RenderCPUFrameTime`,
+   `HeartbeatTimeMs`). Measure in three places:
+   - the lobby;
+   - a Grasslands run at wave 1;
+   - a full horde: DEBUG `SetWave 60` with about 300 alive, 3 turrets, a barracks, a bell and a brazier placed, and
+     gold on the ground.
+2. **The 15 fps hold.** Log the play window's real frame rate (the mean `RenderStepped` gap over 10 s) and say whether
+   it sits at exactly 15 or 30. If it does, find what holds it (window focus, a plugin, the emulator, a setting) and
+   write it down for the user in plain words, with the setting to change.
+3. **Compare with an empty Baseplate playtest on the same PC** (File > New > Baseplate, Play), the same numbers. If
+   your tools can't reach a second place, say so and give the user short steps to read the same frame rate
+   themselves in both places.
+4. In `../perf-pass/NOTE.md`, under a new heading, write in plain words which part of the lag is Studio and which is
+   the game.
+5. Since that pass the game gained gold piles, label glints, bigger fortresses, soldiers, structure effects and hit
+   flashes. Cut whatever the profiler shows costing real time, and measure again. Last night's numbers to start
+   from:
+   - soldiers: 1.3 ms a frame with 40 (Part N);
+   - the hit flash: about 0.18 ms (Part D);
+   - structure effects: up to 0.09 ms (Part P).
+6. Close the line with the before and after numbers, or say what is left, and what the user can do on their side.
+
+## Part 6: balance measurements for the model (turret losses)
+FIXES line: the balance system ("i need a system thats genuinely smart ...").
+
+**Why:** last night's bot runs ended far short of the model:
+- the fresh profile at Grasslands 22 (model 59);
+- rebirth 1 at Desert 70 (model 86);
+- rebirth 3 at Volcano 96 (model: a clear).
+
+Every run lost turrets, and the model keeps them all. The cloud session will put turret losses into the model and
+re-tune. It needs these numbers.
+
+**How turrets die** (for reference):
+- Ground turrets are solid to monsters (D7).
+- A monster that bumps into a placed thing is pushed out and attacks it (`EnemyService` pushOut makes the blocker its
+  target).
+- A horde converging on a player who stands among the turrets bumps into them.
+- Common and Uncommon turrets have 160 to 630 health; at Grasslands wave 22 a hit is about 12.
+1. **A turret-loss log.** Add a DEBUG toggle `TurretLossLog` (server, Studio only, like `HitReactDebug`). It wraps
+   `PlacementService:Damage` for turrets and keeps one row a wave. `DebugRequest("TurretLossLog", "dump")` prints the
+   rows as CSV with this header:
+   ```
+   world,wave,monsters,wave_s,turrets,turret_hp,turret_tiers,dmg_monsters,dmg_other,hits,attackers,lost,lost_tiers,placed,hit,dist,hp_min
+   ```
+   | Column | What it holds |
+   |---|---|
+   | `monsters` | monsters spawned that wave |
+   | `wave_s` | seconds from its start to its clear or the game over |
+   | `turrets`, `turret_hp`, `turret_tiers` | at the wave's start: your placed turrets, the sum of their MaxHealth, their tiers ("U,U,C") |
+   | `dmg_monsters`, `dmg_other` | damage your turrets took from monsters and from anything else |
+   | `hits`, `attackers` | monster hits on turrets, and the distinct monsters that hit one |
+   | `lost`, `lost_tiers` | turrets destroyed this wave (picked up, sold or swapped ones don't count) |
+   | `placed` | turrets placed this wave |
+   | `hit` | `WaveMath.StructureDamage` for that wave's regular monster |
+   | `dist` | your mean distance to your nearest turret, sampled once a second |
+   | `hp_min` | your lowest health that wave, as a fraction of max |
+2. **Four runs** with last night's 3d bot (unchanged unless said), the log on, Auto Roll and AUTO WAVE on, a fresh
+   profile. Save each CSV in `tools/balance/measured/`.
+   - `fresh-among.csv`: Grasslands, exactly as 3d (it stands among its turrets).
+   - `fresh-apart.csv`: the same, but the bot keeps its turrets in a tight group 30 to 40 studs from the plaza centre,
+     on the side away from the nearest rifts. It stands at the centre and goes out for gold as before.
+   - `fresh-walls.csv`: as `fresh-among`, but the bot also keeps its 3 best walls or rooms in a ring round its turrets,
+     12 to 16 studs out on the rift side, and re-places them when they fall.
+   - `desert-r1.csv`: rebirth 1 in Desert, last night's 3g set-up and bot.
+
+   In STUDIO.md write each run's wave reached, time and turrets lost.
+3. **The model's guesses:** `../balance/BRIEF.md` section 4, steps 1 to 3.
+   - Kills per shot for a few roles.
+   - The wave-10 boss's seconds.
+   - The structures that fight at wave 50.
+
+   Write them to `tools/balance/calibration.json`, with `"PickupShare": 0.9` (last night's fresh run picked up 90%).
+4. Change no tuned number by hand. Commit the CSVs and the JSON, and add the four runs' waves to the balance line.
+
+## Part 7: the asks Part 1 found
+Oldest first, unless the user picks the order. Each one: build it, playtest, screenshots (desktop and phone for
+anything visual, two review rounds per the Design quality bar), then Done with the proof and the commit.
+
+## Part 8: leftovers you saw last night
+These aren't user asks, so they aren't on the fix list. Note each fix in STUDIO.md with its proof.
+1. **Boss name card:** its portrait was an empty green square the moment the card showed (Part O, wave 30).
+   ViewportFrames draw in turn (CLAUDE.md, Notes), so keep the portrait hidden until its view has drawn, or build it
+   when the boss wave is announced. Screenshot the card the moment it shows, on desktop and phone.
+2. **Panels on top of each other:** with the TURRETS or STRUCTURES panel open, a left-rail tile opens its menu under
+   the panel (Part N). Opening any menu should close the item panel, the way the other menus close each other.
+3. **Toasts over menus:** on phones, roll toasts sit over an open menu for a few seconds, e.g. over the Nonstop price
+   button (Part F). While a menu is open they must not cover its buttons: hold them until it closes, or keep them
+   above its header. Screenshot both.
+4. **A floating tag:** the Eternal Pendulum's tag floats high, by the RUN button from some angles (Part P). Sit it
+   just above the arch.
+5. **Tooltips on notch phones:** UIKit's tooltip hover check measures the pointer the wrong way (Part I). Use the
+   upgrades tree's fix: the input's Position minus the gui's AbsolutePosition.
+6. **A stray log line:** "wave 0 OVER" prints once at run start (Part F).
+7. **Not yet checked:**
+   - TESTING step 7 of the spiked rings: a wall held over a ring says "Something is in the way".
+   - The hit stop on fliers, and under a CATACLYSM (Part D).
+
+## Last: tell the user
+In plain words:
+- how many old asks Part 1 found, and which;
+- whether the lag is Studio or the game, what you cut, and what they can change on their side;
+- the four bot runs' waves;
+- what Part 8 fixed.

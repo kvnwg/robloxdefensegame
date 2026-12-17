@@ -303,7 +303,10 @@ RP.Surge = {
 	Letterbox = 0.08, Vignette = 0.55, Fov = -8, FovTime = 0.35,
 	ClimbAt = 0.70,
 	Beats = { 0.70, 1.25, 1.75, 2.20 }, -- heartbeats (gaps 0.55, 0.5, 0.45, then 0.4 to the held breath)
-	Counter = { "1 in 2", "1 in 40", "1 in 300", "1 in 1,000+" }, -- odds counter, one per beat
+	-- odds counter, one step per beat: it climbs to the item's own odds at no Luck (PullCutscene CounterPlan), on a log
+	-- scale from 1 in 2 with these weights; the fixed texts are only the fallback for a result without odds
+	CounterSteps = { 0, 0.48, 0.81, 1 },
+	Counter = { "1 in 2", "1 in 40", "1 in 300", "1 in 1,000+" },
 	CounterScramble = 3,                -- last digits that scramble on the final step
 	OrbSize = 150, OrbPunch = 0.12, RingSize = 3.2, RingTime = 0.55, BeatDim = 0.18, BeatFovKick = 1.5,
 	ClimbDim = 0.45,                    -- screen darkness during the climb (0..1)
@@ -342,7 +345,8 @@ RP.Surge = {
 RP.Cataclysm = {
 	-- 0 .. FractureAt plays the SURGE's Jam, Lift-off and Climb unchanged (The Lie)
 	FractureAt = 2.60, FractureTime = 0.5, FreezeTime = 0.15,
-	Counter = "1 in 10,000+", CrackBranches = 7, Knocks = { 0, 0.12 },
+	Counter = "1 in 10,000+", -- fallback only: the roll carries the counter on to the item's own odds (CounterPlan)
+	CrackBranches = 7, Knocks = { 0, 0.12 },
 	TapeStop = 0.6,                     -- the music slides to nothing over this, then is silent
 	BlackoutAt = 3.10, BlackoutDim = 0.94,
 	RitualAt = 3.60,

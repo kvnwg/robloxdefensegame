@@ -217,7 +217,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 ## Design decisions (agreed with the user — these OVERRIDE the design above where they conflict)
 
 ### D1. Roll algorithm (no floor) — based on how Sol's RNG does it
-- Effective odds of an item = N / Total Luck ("1 in N/Luck"). They decide which reveal plays (D18), but are **never shown when you roll** (user request 2026-12-16, "never put the luck adjusted rate when ur rolling. always puit what it would be when u have 0 luck"): the roll slot, the ticker previews, the cutscene's odds stamp and the server/global roll messages show the item's base "1 in N" (`result.Chance`). The Index shows base odds too unless its Luck toggle is on.
+- Effective odds of an item = N / Total Luck ("1 in N/Luck"). They decide which reveal plays (D18), but are **never shown when you roll** (user request 2026-12-16, "never put the luck adjusted rate when ur rolling. always puit what it would be when u have 0 luck"): the roll slot, the ticker previews, the cutscene's build-up counter (it climbs to them) and odds stamp, and the server/global roll messages show the item's base "1 in N" (`result.Chance`). The Index shows base odds too unless its Luck toggle is on.
 - Go through the pool from rarest to most common, but **skip every item whose effective odds are 1 in 1 or better (Luck >= N)**. Those items would be guaranteed, so they are taken out of the rarest-first check instead of becoming a floor.
 - For each remaining item, chance = Luck / N. The first success is the result.
 - If nothing succeeds, give a random item from the skipped/easiest items (at low Luck this is a random Common).
