@@ -803,3 +803,11 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 4. Lightning fence: place it across a road. Arcs crackle between the pylons; a monster crossing gets a bolt that jumps on to a monster near it. Starcurrent Fence: 3 jumps, and fliers crossing at arc height are zapped.
 5. Flame brazier: place it beside a road (the preview shows its reach). When a monster comes in reach it erupts and a ring of fire runs out over the ground, burning each monster it reaches once. Dragonfire Brazier and rarer send a second, weaker ring. No monster in reach, no burst.
 6. Bag card: PER CHOP / PER ZAP / PER BURST; the tag shows tier, the hit and health; the select card lists the hit, how often and the rest; the Index tooltip says what it does.
+
+### Strong turrets on Grasslands (2026-12-16)
+1. Start a solo Grasslands run, turn Auto Roll off and AUTO WAVE on. DEBUG GiveItem a Legendary or rarer turret (e.g. `LeviathanMawTurret`, a short-range Beam) and place it at the plaza centre; stand 9 studs south of it.
+2. DEBUG `SetWave 99`. Watch the monsters walk in: none should stand still 60–170 studs out (before 2026-12-16 a band of them froze around 130 studs). The wave should end in 27–49 s for every Legendary+ turret (the table in `docs/design-review/turret-hordes/NOTE.md` lists each one's time; repeat runs differ by up to about 4 s).
+   - With a Tesla (e.g. `ThunderTotem`, or a Common/Rare one for a closer look) each shot's lightning should jump on to several monsters, not just hit one.
+   - With a Laser or Rocket (`PrismLancer`, `GravityWellLauncher`) the shots should land in the crowd at the base, not on the stragglers at the edge of its range.
+3. Press START WAVE 100. The Verdant Colossus should walk straight in and die within about 26 s of the wave's start for every Legendary+ turret (a Cannon, Tesla or Frost aims at it as soon as it is in range); the run ends as Cleared.
+4. Output stays clean, and the server stays near 30 Hz or more with 300 monsters alive (29–45 Hz measured in Studio; Shift+F5 or the script profiler).

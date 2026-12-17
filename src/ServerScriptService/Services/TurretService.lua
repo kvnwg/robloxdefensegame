@@ -1,6 +1,7 @@
 -- TurretService: aims and fires every placed turret (traps/mines were removed 2026-12-14).
 -- Damage is instant on the server; clients draw the shot from Remotes.TurretFx.
--- Targeting: First (furthest along its route), Closest, Strongest (most health).
+-- Targeting: First (furthest along its route), Closest (a boss in range first, Balance.ClosestBossFirst), Strongest
+-- (most health).
 -- Extras from the turret's role (Data.TurretRoles via ItemCatalog): Splash (radius; Slow applies to everything splashed), Slow {Factor, Duration}, Chains (lightning jumps).
 -- Hit (Data.TurretRoles header): "Single" spills a kill's leftover damage on to nearby enemies (item.Spill of them),
 -- "Pierce" cuts a line through the target to the end of the range (+ a blast at the target with Splash), "Aura" hits
@@ -21,6 +22,7 @@ local Remotes = RS:WaitForChild("Remotes")
 local TurretRoles = require(Data:WaitForChild("TurretRoles"))
 local SPILL = TurretRoles.Balance.Spill or {}
 local PACK = TurretRoles.Balance.Pack or {}
+local CLOSEST_BOSS_FIRST = TurretRoles.Balance.ClosestBossFirst
 local MAX_FX_HITS = 12 -- hit points sent to clients per shot (the remote is unreliable: keep packets small)
 local P = GameConfig.Placement
 local TICK = 1 / 30 -- turret checks; shots are scheduled on an exact clock (see tickTurrets)
@@ -48,6 +50,14 @@ local function inRange(pos, range)
 end
 
 local function progress(s)
+	-- a monster hunting a player (D7) is further along the nearer it is to that player, and ahead of every monster still
+	-- on its gate route (strong-turrets rerun 2026-12-16: hunters kept the route index they had when the hunt began, so
+	-- "First" turrets shot stragglers at the edge of their range instead of the crowd at the base, a few kills a shot)
+	local hr = s.Hunting and s.HuntRoot
+	if hr and hr.Parent then
+		local dx, dz = hr.Position.X - s.Ground.X, hr.Position.Z - s.Ground.Z
+		return 1e8 - math.sqrt(dx * dx + dz * dz)
+	end
 	local nextPt = s.Points[s.Index]
 	local toNext = nextPt and (Vector3.new(nextPt.X, 0, nextPt.Z) - Vector3.new(s.Ground.X, 0, s.Ground.Z)).Magnitude or 0
 	return s.Index * 1000 - toNext + (s.Attacking and 1e6 or 0)
@@ -117,7 +127,9 @@ local function pick(list, mode, pos, item)
 	for _, s in ipairs(list) do
 		local score
 		if mode == "Strongest" then score = s.Health
-		elseif mode == "Closest" then score = -(s.Position - pos).Magnitude
+		elseif mode == "Closest" then
+			score = -(s.Position - pos).Magnitude
+			if CLOSEST_BOSS_FIRST and s.Data.IsBoss then score += 1e6 end -- its splash or chains still hit the crowd round it
 		else score = progress(s) end
 		if score > bestScore then best, bestScore = s, score end
 	end
@@ -292,8 +304,10 @@ local function fire(obj, t, target, list, range, aim, man)
 		end
 	elseif not target then
 		-- a manned turret's shot with no monster on the aim: only the tracer to where it was aimed
-	elseif (item.Spill or 0) > 0 then
+	elseif (item.Spill or 0) > 0 and not item.Chains then
 		-- overkill: a kill passes the leftover damage on to the nearest enemy near it, which may die and pass it on
+		-- (chain roles go on to the branch below: lightning first, then their overkill. Until 2026-12-16 every Tesla from
+		-- Uncommon up took this branch, so it never chained and its target missed the full hit, PrimaryMult)
 		mode = "Spill"
 		local budget, cur = dmg, target
 		local hitSet = {}
