@@ -157,8 +157,10 @@ a buffer somewhere on the screen that makes sense".
 - Things the builder couldn't confirm without Studio (its BRIEF, "Not done, or not sure"): that turning off jumping
   hides the phone jump button, that the custom prompt card draws, that the camera stays locked while the client turns
   the anchored gunner, and that the phone thumbstick ring doesn't show under FIRE. Check each and fix it in place.
-- Tell the user: while manning, gold only comes to you within your pickup radius of the gun (piles further away
-  vanish 90 s after their last drop), and a turret whose fortress room is cut down or grows back gets you off.
+- Gold while manning stays as built (user decision 2026-12-17, "keep it so u have to walk to the gold"): only piles
+  within your pickup radius of the gun are paid; farther ones wait for you to walk to them. Check it with TESTING.md,
+  Manning a turret, step 8.
+- Tell the user: a turret whose fortress room is cut down or grows back gets you off.
 
 ## Part N: the Barracks (merge of commit e3b1ae6)
 FIXES line: "Add the Barracks".

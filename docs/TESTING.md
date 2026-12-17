@@ -779,6 +779,10 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
    you man a turret. Menus that open while manning free the mouse and stop firing.
 7. On a fortress, man a turret on a room, then stack a piece on that room (a second player or DEBUG): the room is cut
    down, the turret slides down with it and gets you off; you land beside it, not floating, and the Output stays clean.
+8. Gold while manning (user decision 2026-12-17, "keep it so u have to walk to the gold"): man a turret and let it kill
+   monsters both near the gun and farther out than your pickup radius (player attribute `GoldPickupRadius`). Piles
+   within that radius of the gun fly into you; the farther piles stay on the ground. Get off and walk to them: they
+   are paid then (unless 90 s passed since their last drop).
 
 ### Barracks (2026-12-16)
 1. PLAY SOLO, pause AUTO, DEBUG Barracks kit (buttons `Btn_Barracks kit`, `Btn_Soldier report`, `Btn_Soldier stress`, `Btn_Clear soldiers`, or `DebugRequest:FireServer("BarracksKit")` from the client command bar). The bag holds all 14 barracks (STRUCTURES; bag card SQUAD DPS).
