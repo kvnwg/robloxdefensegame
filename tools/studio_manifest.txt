@@ -270,7 +270,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 12812 4111187303
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthStatsPanel.lua 8964 842338851
 StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 127633 2713052977
 StarterPlayer/StarterPlayerScripts/Controllers/RollController.lua 26081 1981471897
-StarterPlayer/StarterPlayerScripts/Controllers/RollGateController.lua 17368 550088070
+StarterPlayer/StarterPlayerScripts/Controllers/RollGateController.lua 17562 139848708
 StarterPlayer/StarterPlayerScripts/Controllers/RunStatsPanel.lua 29546 2867712467
 StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 20821 2516620898
 StarterPlayer/StarterPlayerScripts/Controllers/SettingsPanel.lua 13680 1418066217

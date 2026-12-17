@@ -351,7 +351,10 @@ function RollGateController:Start()
 		local ok, why = RollGate.Check({
 			State = st, WaveLive = runState:GetAttribute("WaveLive"), Nonstop = owned, BuffLeft = left,
 		})
+		-- not while a menu is open: the roll bar slides away under it and the pill stuck out at the bottom edge of
+		-- phones (2026-12-17)
 		local wantNote = inRun and not ok and (why == "Break" or why == "BuffUsed") and player:GetAttribute("AutoRollOn") == true
+			and player:GetAttribute("MenuOpen") ~= true
 		if wantNote then
 			local at = tonumber(runState:GetAttribute("NextWaveAt")) or 0
 			local now = workspace:GetServerTimeNow()
@@ -373,7 +376,7 @@ function RollGateController:Start()
 		showNote(wantNote)
 	end
 
-	for _, name in ipairs({ "FirstRoundRolls", "AutoRollOn" }) do
+	for _, name in ipairs({ "FirstRoundRolls", "AutoRollOn", "MenuOpen" }) do
 		player:GetAttributeChangedSignal(name):Connect(update)
 	end
 	player.AttributeChanged:Connect(function(name)
