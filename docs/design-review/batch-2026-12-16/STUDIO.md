@@ -201,3 +201,28 @@ All of `docs/design-review/turret-manning/BRIEF.md` "Checks", results and screen
   stayed on the ground; after getting off all 16 were paid as I walked to them.
 - **13, co-op:** needs 2 players (Test > Local Server), not run here. Gamepad button pictures and right-stick aim:
   not seen (no pad connected; the buttons were sent as key events). Sounds need the user's ear.
+
+## Part N: barracks
+All of `docs/design-review/barracks/BRIEF.md` "Checks" but co-op; results, screenshots and frame times in
+`docs/design-review/barracks/NOTE.md` ("Studio check"):
+- **1–3:** clean start; the kit gives all 14; gates face the way you turn them and snap facing away from a wall;
+  no stacking either way; the cap refuses a 4th; a new barracks musters its squad one by one with the SQUAD a/n
+  pill counting up.
+- **4, in a horde:** a Footman Hall held the south road through waves 45 and 46 (37 kills, 43.2K damage, 1 lost and
+  retrained) before the horde knocked it down; militia at wave 47 die without a kill; the Eternal Legion Citadel
+  kills 45–60 monsters every 10 s and loses none. Every log line type showed.
+- **Found and fixed (commit fec4315):** every kill of a monster fighting a soldier threw "tables cannot be cyclic"
+  (`EnemyService` Died fired a state whose Target looped back), paid nothing and stopped the soldiers' step for the
+  frame. Died now carries only what its listeners read. The cap message says "Structure limit" (it said "Wall").
+- **5, looks, two rounds and the phone:** the Champions' near-black Metal plate rendered as flat black holes in the
+  sun; a 4-way study on the live squad picked a deep indigo (Cosmic: deep violet) in SmoothPlastic (commit 77aee0f).
+  Round 2: the champions read, a falling militia tips over in a puff of its own colour, tags, bag cards and the
+  Index tooltip read. Phone: soldiers are small (the size of the player and the monsters), the halls and tags read.
+- **6, frame time:** 15 soldiers (the per-player cap) cost about 0.5 ms a frame on the server, 40 (the server cap)
+  1.3 ms, above the brief's "well under 1 ms"; the server's Heartbeat stays within the horde's own noise.
+- **7–9:** a moved hall's squad follows it; a sold camp and its soldiers go (+ its sell value); Hit structure 30%
+  shows on the tag while the squad fights on; bats pass a squad untouched; the wave-60 boss died to the Citadel's
+  squad; a checkpoint CONTINUE (wave 75) brings the Knights' Hold back and it musters 3 new knights.
+- **10, co-op:** needs 2 players, not run. Clangs, thuds and the poof need the user's ear.
+- **Seen on the way, not changed:** with the TURRETS or STRUCTURES panel open, a left-rail tile opens its menu
+  under the panel, so both stay open until you close the panel. Not part of this batch; noted for a follow-up.

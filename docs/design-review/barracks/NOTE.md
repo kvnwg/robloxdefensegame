@@ -113,3 +113,86 @@ Critique:
 - **Soldiers are small next to the building** (about 4 to 5 studs tall, like the regular monsters; the halls are 11 to
   19 studs tall). That fits "little soldiers", but it means they need their tier colours, the health bar and the hit
   sparks to read in a horde. Check this on a phone in Studio.
+
+## Studio check (2026-12-17, PC)
+
+The models above were built offline; this is the first time they ran in Studio (Grasslands, solo, in-memory saves).
+Every check in BRIEF.md except co-op (10, needs 2 players) was run. Pictures are `studio-*.jpg` in this folder.
+
+### Checks
+| # | Check | Result |
+|---|---|---|
+| 1 | Clean start | No errors from the barracks scripts; the Barracks kit put all 14 into the bag. |
+| 2 | Placing | A Footman Hall turned 0 faces its gate to -Z (rally 9 studs out). A Militia Camp pointed past a fence's side snapped flush and faced away from it. A barracks at a shack's centre and a fence at a barracks' centre were refused ("Something is in the way"). A 4th structure was refused (cap 3/3). |
+| 3 | Muster | Militia Camp: soldier 1 at 1.3 s, soldier 2 at 2.5 s, the pill counting SQUAD 0/2, 1/2, 2/2. A Footman Hall lined its 3 up 9 studs out. |
+| 4 | In a horde | Footman Hall on the south road, waves 45 and 46: 37 kills, 43.2K damage, 1 lost and retrained, then the hall was knocked down late in wave 46. Militia Camp on the east road at wave 47: no kills, both lost, camp destroyed (militia are a speed bump that late). Eternal Legion Citadel: 54 kills in its first 10 s, then 45 to 60 every 10 s, none lost. Every log line type showed (trained, lost, 10-second totals, is gone, report). |
+| 5 | Screenshots | Two rounds, below. |
+| 6 | Frame time | Table below. |
+| 7 | Move, sell, hit | Moved hall: the squad walked after it (about 3 s). Sold camp: it and its soldiers went, +1 Coin (debug items carry SellValue 1); no "is gone" line, because that line only prints for a squad that killed or lost someone. Hit structure 30% by the Citadel: 100% to 70% on its tag's bar, all 5 soldiers kept fighting. |
+| 8 | Fliers, bosses | 8 Gnat Swarms passed within 22 studs of a squad untouched, while all 33 ground monsters near it were hit. The wave-60 boss walked into the Citadel's squad and died there (171.6K to 0, no turret in reach). "A boss fights a soldier even when 3 already do" can't be seen from outside. |
+| 9 | Checkpoint | Knights' Hold placed at wave 65; wave 75 cleared (checkpoint), killed, back to the lobby, CONTINUE: wave 75, the hall stood where it was and mustered 3 new knights. |
+| 10 | Co-op | Not run (needs 2 players). |
+
+### A bug the check found (fixed, commit fec4315)
+Every kill of a monster that was fighting a soldier threw "tables cannot be cyclic" in `EnemyService` remove: the
+Died BindableEvent copied the monster's state, whose Target looped back (soldier, squad, soldiers). The kill paid
+nothing and stopped the soldiers' step for that frame (0 kills, 14.3K damage in 30 s). Died now carries only the
+fields its listeners read; after the fix: 15 kills in 20 s, gold dropped from soldier kills, clean Output. The same
+loop can happen for a monster hitting a room that carries turrets (Children, Host); that case follows from the code
+and is fixed by the same change, but it wasn't seen. The same commit made the cap message say "Structure limit"
+(it said "Wall limit" for rooms, rings and barracks too).
+
+### Round 1 (`studio-r1-*.jpg`)
+- `studio-r1-lane-night.jpg`, `studio-r1-citadel-night.jpg`: footmen at their hall in a night horde; the citadel's
+  champions mustering.
+- `studio-r1-champions-black.jpg`: **the Champions were flat black boxes in the sun.** 6 of their 20 parts were
+  #282834 Metal; Metal renders that dark as black with no shading, so the shape vanished and they read as holes
+  among dark monsters (the round-3 worry above, confirmed).
+- `studio-r1-champion-study.jpg`: 4 recolours on the live squad (indigo Metal, indigo SmoothPlastic, violet
+  SmoothPlastic, slate SmoothPlastic, plus the original). Metal flattened every colour; the SmoothPlastic ones show
+  the shapes. Picked deep indigo (Cosmic: a deep violet from its cloth), SmoothPlastic, with lighter pauldrons
+  (`SoldierModels` LOOK.Champion, commit 77aee0f).
+- `studio-r1-citadel-hit.jpg`: the tag "INFINITE 2.4T DPS SQUAD 5/5" with the health bar at 70%.
+
+### Round 2 (`studio-r2-*.jpg`, after the recolour)
+- `studio-r2-infinite-champions.jpg`, `studio-r2-cosmic-champions.jpg`: the plate now reads as indigo armour with
+  visible arms, belt and pauldrons; the cyan seams and greatsword edges stay the accent. Cosmic reads violet-blue
+  against its violet hall.
+- `studio-r2-lane-day.jpg`: a Rare hall's footmen in a day horde from behind the line: the squad reads by its steel and
+  blue, and the tag "RARE 632 DPS SQUAD" sits over the roof.
+- `studio-r2-militia-hurt.jpg`: a hurt militia with its blue health bar over its head, at night.
+- `studio-r2-soldier-falls.jpg`: a militia tipping over in a puff of dust in its own brown, while a Grizzly Brute
+  stands over it; the camp's tag above reads "COMMON 44 DPS SQUAD 1/2" with the orange training bar.
+- `studio-r2-knights-tag.jpg`: the Knights' Hold and its tag "LEGENDARY 394K DPS SQUAD 3/3", readable at 30 studs.
+- `studio-r2-bag-cards.jpg`: bag cards "Barracks" with a SQUAD DPS caption and a big number (2.41T for the Citadel).
+- `studio-r2-index-tooltip.jpg`: an uncollected barracks in the Index: a hall silhouette, "???", "Not collected yet",
+  "1 in 6".
+
+Critique:
+- Fixed: the Champions no longer vanish. In the sun they are the clearest soldiers on the field.
+- The fall reads (tip over, dust in the soldier's colour), but in a crowd it is quick (0.9 s) and small; it is a
+  detail you catch, not a beat you feel. Kept: a louder death would fight the monsters' own deaths for attention.
+- When a barracks is destroyed or sold, its soldiers disappear at once instead of falling. The brief asks for
+  "soldiers vanish" on a sale; for a destroyed barracks a fall would be nicer. Left as is (a follow-up if wanted).
+- The bag cards show every barracks as the same hall in different colours (the world exclusives too): the open point
+  from round 3 stands.
+
+### Phone (`studio-phone-lane.jpg`, `studio-phone-squads.jpg`, iPhone 17 Pro emulator)
+- The two halls and their tags read well from the player's camera; "MYTHIC 4.28M DPS SQUAD 4/4" is readable.
+- **The soldiers are small on a phone**: about 12 to 16 px tall from the default camera, the size of the player and
+  the regular monsters. They read by colour and by the health bars, not by their gear. Making them bigger would
+  break the scale with the monsters they fight, so I left them.
+- A barracks on the left of the lane puts its tag under the left rail (Index, Quests tiles); tags are world
+  billboards under the HUD, so this depends on where you stand.
+
+### Frame time (Studio, server and client on one PC)
+| Setup | Soldier step (avg / max) | Server Heartbeat (avg / max) | Physics | Client Heartbeat |
+|---|---|---|---|---|
+| No barracks, about 207 monsters | - | 6.53 / 10.11 ms | 0.31 ms | 3.55 ms (271 monsters) |
+| 15 soldiers (3 Citadels, the per-player cap), about 188 monsters | 0.52 / 0.66 ms | 6.24 / 9.12 ms | 0.30 ms | - |
+| 40 soldiers (Soldier stress, the server cap), about 194 monsters | 1.32 / 1.70 ms | 6.94 / 10.69 ms | 0.29 ms | 3.63 ms |
+
+The per-player cap costs about 0.5 ms a frame. The server cap costs 1.3 ms, above the "well under 1 ms" the brief
+expected (Lune measured 0.5 to 0.8). The server's Heartbeat stays inside the noise of the horde itself. The script
+profiler wasn't run; `--!native` on BarracksService is the first thing to try if 40 soldiers ever matter (only a
+4-player co-op run can reach it).
