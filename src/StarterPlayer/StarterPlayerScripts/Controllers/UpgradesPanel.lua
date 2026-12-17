@@ -361,6 +361,12 @@ function UpgradesPanel.Build(_gui)
 	local topScrimFade = Instance.new("UIGradient")
 	topScrimFade.Rotation = 90
 	topScrimFade.Parent = topScrim
+	local bottomScrim = topScrim:Clone()
+	bottomScrim.Name = "BottomScrim"
+	bottomScrim.AnchorPoint = Vector2.new(0, 1)
+	bottomScrim.Position = UDim2.fromScale(0, 1)
+	bottomScrim.Parent = root
+	local bottomScrimFade = bottomScrim:FindFirstChildOfClass("UIGradient")
 
 	local bar = Instance.new("Frame")
 	bar.Name = "Top"
@@ -763,6 +769,14 @@ function UpgradesPanel.Build(_gui)
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		local closeTop = vp.Y - b - (UI.CloseBottom + UI.CloseSize[2]) * s
+		local bs = UI.BottomScrim
+		local bottomH = vp.Y - closeTop + bs.Fade * s
+		bottomScrim.Size = UDim2.new(1, 0, 0, bottomH)
+		bottomScrimFade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(math.clamp(bs.Fade * s / bottomH, 0.01, 0.99), bs.Edge),
+			NumberSequenceKeypoint.new(1, bs.Bottom),
+		})
 		local m = UI.Fit.Margin
 		free = { X0 = l + m, X1 = vp.X - r - m, Y0 = barBottom + m, Y1 = closeTop - m }
 		local fc = freeCentre()

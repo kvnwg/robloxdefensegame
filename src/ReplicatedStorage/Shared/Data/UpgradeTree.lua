@@ -166,6 +166,9 @@ UpgradeTree.UI = {
 	-- passes under it instead of printing its name through the hint (review 2026-12-17). Transparency at the top, at
 	-- the hint's bottom edge (Edge), and 1 at the end of the fade.
 	TopScrim = { Top = 0.2, Edge = 0.3, Fade = 36 },
+	-- the same band under CLOSE, so the tree's bottom hexes pass under it too (Bottom = at the screen's bottom edge,
+	-- Edge = at CLOSE's top)
+	BottomScrim = { Bottom = 0.2, Edge = 0.3, Fade = 36 },
 	-- dragging (user 2026-12-16: "i should be able to drag the upgrade screen to move it"): a press that moves less
 	-- than TapSlop px is a tap. A fling glides on (Inertia = speed kept per 1/60 s, at most GlideMax px/s, stops under
 	-- GlideStop px/s). The tree can't be dragged more than PanSlack px past the free area's edges.
