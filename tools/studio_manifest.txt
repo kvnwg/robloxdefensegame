@@ -35,7 +35,7 @@ ReplicatedStorage/Shared/Data/Traps.lua 6522 3407077740
 ReplicatedStorage/Shared/Data/TurretDesigns.lua 5124 971733552
 ReplicatedStorage/Shared/Data/TurretRoles.lua 7447 3646698311
 ReplicatedStorage/Shared/Data/Turrets.lua 29815 3586246965
-ReplicatedStorage/Shared/Data/UI.lua 44667 3720051067
+ReplicatedStorage/Shared/Data/UI.lua 44876 332316030
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 16626 2361246281
 ReplicatedStorage/Shared/Data/Worlds.lua 35643 1278698823
 ReplicatedStorage/Shared/Util/BarracksMath.lua 3806 1178517927
@@ -237,7 +237,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/GameOverController.lua 6407 13762
 StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 44387 451314856
 StarterPlayer/StarterPlayerScripts/Controllers/HapticController.lua 1961 1140034295
 StarterPlayer/StarterPlayerScripts/Controllers/HitStopController.lua 12216 2656119207
-StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 39223 279097624
+StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 40260 297334820
 StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 33341 3639730265
 StarterPlayer/StarterPlayerScripts/Controllers/LaunchPadController.lua 19384 67736979
 StarterPlayer/StarterPlayerScripts/Controllers/LeaderboardController.lua 5383 2333453253

@@ -250,7 +250,8 @@ UI.Index = {
 	-- the bag cards (Bag.StageTint), darkened this much at its top / bottom; items you haven't rolled are darker
 	TileStage = { Have = { 0.38, 0.8 }, Missing = { 0.62, 0.86 }, RainbowValue = { 0.62, 0.4 } },
 	SelectedScale = 1.08,
-	TooltipWidth = 230,
+	TooltipWidth = 260, -- (230 until 2026-12-17: a launch pad's or a bell's longest line didn't fit on one row)
+	TooltipStatSize = 14, TooltipStatMin = 11, -- the tooltip's stat lines: all one size, smaller when a long one needs it
 	TooltipSlide = 18, TooltipSeconds = 0.16,
 }
 

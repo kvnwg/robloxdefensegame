@@ -229,7 +229,13 @@ function IndexPanel.Build(gui)
 	}, tip)
 	local tipStats = {}
 	for i = 1, 4 do
-		tipStats[i] = tipLine(4 + i, 18, 16, UIKit.Muted, true)
+		local l = tipLine(4 + i, 18, 16, UIKit.Muted, true)
+		-- one size for every line (fillTip fits them): each scaled to fit its own row, a long line read smaller than
+		-- the short ones round it (Studio check 2026-12-17, a bell's and a pad's lines)
+		l.TextScaled = false
+		l.TextSize = CFG.TooltipStatSize or 14
+		l.AutomaticSize = Enum.AutomaticSize.Y
+		tipStats[i] = l
 	end
 	local divider2 = divider:Clone()
 	divider2.LayoutOrder = 9
@@ -666,9 +672,26 @@ function IndexPanel.Build(gui)
 		else
 			table.insert(lines, "Not collected yet")
 		end
+		-- every stat line one size: the largest at which each fits, a stat line on one row, a sentence (a turret's role
+		-- blurb, far wider than a row) on two; never under TooltipStatMin, where a line wraps instead
+		local base, room = CFG.TooltipStatSize or 14, CFG.TooltipWidth - 24
+		local size = base
 		for i = 1, 4 do
-			tipStats[i].Visible = lines[i] ~= nil
-			tipStats[i].Text = lines[i] or ""
+			local l = tipStats[i]
+			l.Visible = lines[i] ~= nil
+			l.Text = lines[i] or ""
+			l.TextWrapped = false
+			l.TextSize = base
+			local w = l.Visible and l.TextBounds.X or 0
+			if w > room then
+				local rows = w > room * 1.3 and 1.85 or 1 -- (1.85: two rows, less what word breaks waste)
+				size = math.min(size, math.floor(base * room * rows / w))
+			end
+		end
+		size = math.max(CFG.TooltipStatMin or 11, size)
+		for i = 1, 4 do
+			tipStats[i].TextSize = size
+			tipStats[i].TextWrapped = true
 		end
 		tipOdds.Text = NumberFormat.Odds(oddsFor(item))
 		tipOdds.TextColor3 = color:Lerp(UIKit.White, 0.35)
