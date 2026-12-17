@@ -349,7 +349,19 @@ function UpgradesPanel.Build(_gui)
 	fx.ZIndex = 2
 	fx.Parent = root
 
-	-- top: Coins and the hint
+	-- top: a dark band the tree slides under (UI.TopScrim), then Coins and the hint over it
+	local topScrim = Instance.new("Frame")
+	topScrim.Name = "TopScrim"
+	topScrim.BackgroundColor3 = Color3.new(0, 0, 0)
+	topScrim.BackgroundTransparency = 0
+	topScrim.BorderSizePixel = 0
+	topScrim.Size = UDim2.new(1, 0, 0, 120)
+	topScrim.ZIndex = 2
+	topScrim.Parent = root
+	local topScrimFade = Instance.new("UIGradient")
+	topScrimFade.Rotation = 90
+	topScrimFade.Parent = topScrim
+
 	local bar = Instance.new("Frame")
 	bar.Name = "Top"
 	bar.BackgroundTransparency = 1
@@ -515,6 +527,7 @@ function UpgradesPanel.Build(_gui)
 	local pan = Vector2.zero -- px from the middle of the screen to the Start hex
 	local zoom = 1
 	local vel = Vector2.zero -- glide speed, px/s
+	local frameTime = 1 / 60 -- smoothed frame length: input arrives once a frame, so "still moving" allows a frame or so
 	local panTarget = nil -- the tree slides here (making room for the card)
 	local box = { X0 = -HALF_W, X1 = HALF_W, Y0 = -HALF_H, Y1 = HALF_H } -- map px: the shown hexes, outer edges
 	local frontier = nil -- map px box of the hexes you can buy next
@@ -741,6 +754,14 @@ function UpgradesPanel.Build(_gui)
 		closeScale.Scale = s
 		closeHolder.Position = UDim2.fromOffset(vp.X / 2, vp.Y - b - UI.CloseBottom * s)
 		local barBottom = t + (BAR.Top + BAR.ChipHeight + BAR.HintGap + BAR.HintHeight) * s
+		local sc = UI.TopScrim
+		local scrimH = barBottom + sc.Fade * s
+		topScrim.Size = UDim2.new(1, 0, 0, scrimH)
+		topScrimFade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, sc.Top),
+			NumberSequenceKeypoint.new(math.clamp(barBottom / scrimH, 0.01, 0.99), sc.Edge),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 		local closeTop = vp.Y - b - (UI.CloseBottom + UI.CloseSize[2]) * s
 		local m = UI.Fit.Margin
 		free = { X0 = l + m, X1 = vp.X - r - m, Y0 = barBottom + m, Y1 = closeTop - m }
@@ -893,6 +914,10 @@ function UpgradesPanel.Build(_gui)
 			else
 				sub = "Total: " .. UpgradeTree.FormatValue(b.Id, UpgradeTree.Total(b.Id, ups[b.Id] or 0)) .. " " .. (b.Stat or "")
 				mode = "owned"
+			end
+			if sub:sub(8) == effect then
+				-- the first level: "After: +3 studs" only said the effect again (review 2026-12-17)
+				sub = ("Level %d of %d"):format(lvl, #b.Hexes)
 			end
 		end
 		setCardIcon(key)
@@ -1275,7 +1300,9 @@ function UpgradesPanel.Build(_gui)
 		-- glide: the speed over the drag's last ~0.1 s, unless the pointer rested before letting go
 		local now, smp = os.clock(), pr.Samples
 		local last = smp[#smp]
-		if last and now - last[1] < 0.06 then
+		-- moving when let go: the last move came within 0.06 s, or within the frame before at a low frame rate (at
+		-- 15 fps a move and the release land a frame apart, 0.067 s: every fling stopped dead until 2026-12-17)
+		if last and now - last[1] < math.max(0.06, frameTime * 1.6) then
 			local first = smp[1]
 			for _, s in ipairs(smp) do
 				if last[1] - s[1] <= 0.1 then
@@ -1438,6 +1465,7 @@ function UpgradesPanel.Build(_gui)
 
 	---------------------------------------------------------------- per frame (only while open)
 	local function step(dt)
+		frameTime += (math.min(dt, 0.25) - frameTime) * 0.2
 		dt = math.min(dt, 0.1)
 		if roomFor and not press and not pinch and os.clock() >= roomAt then
 			local v = roomFor

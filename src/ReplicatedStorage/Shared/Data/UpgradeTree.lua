@@ -162,6 +162,10 @@ UpgradeTree.UI = {
 	-- every side) and centred. Zoom stays within Min..Max (TouchMin on phones and tablets) so hex text stays readable;
 	-- when the whole tree doesn't fit, the hexes you can buy next are centred instead (drag to see the rest).
 	Fit = { Min = 0.8, TouchMin = 0.85, Max = 1.15, Margin = 16 },
+	-- a dark band behind the Coins bar and the hint, fading out Fade px (HUD scale) below the hint: a hex dragged up
+	-- passes under it instead of printing its name through the hint (review 2026-12-17). Transparency at the top, at
+	-- the hint's bottom edge (Edge), and 1 at the end of the fade.
+	TopScrim = { Top = 0.2, Edge = 0.3, Fade = 36 },
 	-- dragging (user 2026-12-16: "i should be able to drag the upgrade screen to move it"): a press that moves less
 	-- than TapSlop px is a tap. A fling glides on (Inertia = speed kept per 1/60 s, at most GlideMax px/s, stops under
 	-- GlideStop px/s). The tree can't be dragged more than PanSlack px past the free area's edges.
