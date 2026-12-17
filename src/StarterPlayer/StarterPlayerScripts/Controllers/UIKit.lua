@@ -988,6 +988,9 @@ function UIKit.autoPop(frame, watchGui)
 end
 
 -- Drop shadow: a dark sibling that follows the frame's absolute rect (incl. UIScale) and visibility.
+-- The shadow sits in the frame's parent, so a UIScale on that parent or above it (the phone scale of a window)
+-- scales the shadow's offsets too: they are divided by it, or the shadow came out that much smaller and shifted
+-- (seen on phones 2026-12-17: a dark strip stuck out left of every window scaled to 0.74).
 function UIKit.shadow(frame, offset, radius)
 	offset = offset or 6
 	local parent = frame.Parent
@@ -996,12 +999,23 @@ function UIKit.shadow(frame, offset, radius)
 		BorderSizePixel = 0, ZIndex = frame.ZIndex - 1, Visible = frame.Visible, Active = false,
 	}, parent)
 	UIKit.corner(s, radius or 16)
+	local function scaleAbove()
+		local k, node = 1, parent
+		while node and not node:IsA("LayerCollector") do
+			for _, c in ipairs(node:GetChildren()) do
+				if c:IsA("UIScale") and c.Scale > 0 then k *= c.Scale end
+			end
+			node = node.Parent
+		end
+		return k
+	end
 	local function sync()
 		if not s.Parent then return end
+		local k = scaleAbove()
 		local pa = parent:IsA("GuiBase2d") and parent.AbsolutePosition or Vector2.zero
 		local p, z = frame.AbsolutePosition, frame.AbsoluteSize
-		s.Position = UDim2.fromOffset(p.X - pa.X, p.Y - pa.Y + offset)
-		s.Size = UDim2.fromOffset(z.X, z.Y)
+		s.Position = UDim2.fromOffset((p.X - pa.X) / k, (p.Y - pa.Y) / k + offset)
+		s.Size = UDim2.fromOffset(z.X / k, z.Y / k)
 		s.Visible = frame.Visible
 	end
 	frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(sync)

@@ -3,10 +3,11 @@
 --   * Phones (user request 2026-12-17, "remove run button for phones, if they stretch the joycon to the edge it
 --     should just auto run"): there is no RUN button any more. Push the movement stick to its edge and you run;
 --     ease it back and you walk again. A light tick (Data.Haptics "Run") says you started running.
---     How far the stick is pushed (GameConfig.Player.TouchRun):
---       - Roblox's dynamic stick: the distance from its ring's centre (ThumbstickStart) to the thumb (ThumbstickEnd),
---         in ring radii, so 1 = the thumb at the ring's edge;
---       - any other stick (the fixed Thumbstick, a custom one): the move vector, which is 1 at its edge.
+--     How far the stick is pushed (GameConfig.Player.TouchRun), only while the character is moving:
+--       - Roblox's dynamic stick: the knob's (ThumbstickEnd) distance from where the touch began (ThumbstickStart, a
+--         0-size marker) in EdgeThumbs knob widths, so 1 = 72 px out on a phone (the stick has no visible edge and
+--         its move vector is already 1 about 20 px out);
+--       - the classic fixed stick: the knob's distance from its ring's centre in ring radii.
 --     Run from RunAt, back to walking under WalkAt (the gap keeps it from flickering at the edge).
 -- Speeds come from GameConfig.Player (+ the upgrade tree's WalkBonus, x SpeedMult for world slows).
 -- MovementService on the server never lets WalkSpeed above SprintSpeed (+ bonus).
@@ -63,41 +64,31 @@ function SprintController:Start()
 	end)
 
 	---------------------------------------------------------------- phones: run with the stick at its edge
-	local controlModule, nextTry = nil, 0
-	local function moveVector()
-		if not controlModule and os.clock() >= nextTry then
-			nextTry = os.clock() + 5 -- the PlayerModule may not be loaded yet: try again later
-			local ok, c = pcall(function()
-				local ps = player:FindFirstChild("PlayerScripts")
-				local pm = ps and ps:FindFirstChild("PlayerModule")
-				return pm and require(pm):GetControls()
-			end)
-			controlModule = ok and c or nil
-		end
-		if controlModule then
-			local ok, v = pcall(function() return controlModule:GetMoveVector() end)
-			if ok and typeof(v) == "Vector3" then return v end
-		end
-		return nil
+	local function centre(g)
+		return g.AbsolutePosition + g.AbsoluteSize / 2
 	end
-
 	-- how far the movement stick is pushed: 0 = not at all, 1 = at its edge (can go past 1 on the dynamic stick)
 	local function stretch()
-		local mv = moveVector()
-		if mv and mv.Magnitude < (TR.MinMove or 0.05) then return 0 end
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.MoveDirection.Magnitude < (TR.MinMove or 0.05) then return 0 end
 		local touchGui = pg:FindFirstChild("TouchGui")
 		local frame = touchGui and touchGui.Enabled and touchGui:FindFirstChild("TouchControlFrame")
-		local dyn = frame and frame:FindFirstChild(TR.DynamicFrame or "DynamicThumbstickFrame")
+		if not frame then return 0 end
+		local dyn = frame:FindFirstChild(TR.DynamicFrame or "DynamicThumbstickFrame")
 		if dyn and dyn.Visible then
-			local ring = dyn:FindFirstChild(TR.Ring or "ThumbstickStart")
+			local start = dyn:FindFirstChild(TR.Ring or "ThumbstickStart")
 			local thumb = dyn:FindFirstChild(TR.Thumb or "ThumbstickEnd")
-			if ring and thumb and ring:IsA("GuiObject") and thumb:IsA("GuiObject") and ring.AbsoluteSize.X > 4 then
-				local c0 = ring.AbsolutePosition + ring.AbsoluteSize / 2
-				local c1 = thumb.AbsolutePosition + thumb.AbsoluteSize / 2
-				return (c1 - c0).Magnitude / (ring.AbsoluteSize.X / 2)
+			if start and thumb and start:IsA("GuiObject") and thumb:IsA("GuiObject") and thumb.AbsoluteSize.X > 4 then
+				return (centre(thumb) - centre(start)).Magnitude / (thumb.AbsoluteSize.X * (TR.EdgeThumbs or 1.6))
 			end
 		end
-		return mv and mv.Magnitude or 0
+		local classic = frame:FindFirstChild(TR.ClassicFrame or "ThumbstickFrame")
+		local outer = classic and classic.Visible and classic:FindFirstChild(TR.Outer or "OuterImage")
+		local stick = outer and outer:FindFirstChild(TR.Stick or "StickImage")
+		if outer and stick and outer:IsA("GuiObject") and stick:IsA("GuiObject") and outer.AbsoluteSize.X > 4 then
+			return (centre(stick) - centre(outer)).Magnitude / (outer.AbsoluteSize.X / 2)
+		end
+		return 0
 	end
 
 	local function isTouch()
