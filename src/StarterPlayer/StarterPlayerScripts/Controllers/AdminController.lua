@@ -46,6 +46,8 @@ local RW = UIData.Theme.Row
 local WIN = UIData.Theme.Window
 local H = T.Touch -- every control is a whole touch target
 local GAP = T.Space.S
+local SLACK = 12 -- spare px in a row that fills the line: a button grows 3% on hover (8% when a gamepad selects it), and a
+                 -- row filled to the pixel then wraps its last button onto a new row
 local WAVES = GameConfig.Run.WavesToClear
 local CLEARED = WAVES + 1 -- "the world cleared" in the wave pickers
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
@@ -72,6 +74,13 @@ local function runWorld()
 end
 local function runWave()
 	return math.max(1, math.floor(tonumber(runState:GetAttribute("Wave")) or 1))
+end
+-- the wave you are on: in a wave its number; in the break before a wave the one about to start (RunState Wave is still
+-- the wave just played then, so on START WAVE 82 the Coins by wave picker said 81 and left out wave 81's pay)
+local function upcomingWave()
+	local w = math.floor(tonumber(runState:GetAttribute("Wave")) or 0)
+	if runState:GetAttribute("State") == "Intermission" then w += 1 end
+	return math.clamp(w, 1, GameConfig.Run.WavesToClear)
 end
 local function homeWorld() -- the run's world, or in the lobby the furthest one you have unlocked
 	if inRun() then return runWorld() end
@@ -288,7 +297,7 @@ local function buildCoins(page)
 	-- Set / add
 	local c2 = card(page, 2, "Set Coins", "Type an amount: 2500, 1.5M, 3e12, 2.5Qa.")
 	local l2 = line(c2)
-	local box = input(l2, 1, UDim2.new(1, -(116 * 2 + GAP * 2), 0, H), "Amount")
+	local box = input(l2, 1, UDim2.new(1, -(116 * 2 + GAP * 2 + SLACK), 0, H), "Amount")
 	local function amount()
 		local n = NumberFormat.Parse(box.Text)
 		if not n or n < 0 then flash("Type an amount first", false) return nil end
@@ -307,12 +316,12 @@ local function buildCoins(page)
 	local function world() return pickWorld or homeWorld() end
 	local function wave()
 		if pickWave then return pickWave end
-		if inRun() then return runWave() end
+		if inRun() then return upcomingWave() end
 		return math.clamp(tonumber((profile().Stats or {}).HighestWave) or 1, 1, WAVES)
 	end
 	local c3 = card(page, 3, "Coins earned by a wave", "What a run of this world pays from wave 1 up to the start of the "
 		.. "wave you pick: every monster's kill Coins (all its gold picked up) and every wave-clear bonus, with your own "
-		.. "Coin multipliers. It starts at the wave you are on.")
+		.. "Coin multipliers. It starts at the wave you are on (in a break, the one about to start).")
 	local lw = line(c3)
 	local refreshWorld = cycler(lw, 1, 230, Worlds.List, function() return world().Order end, function(i)
 		pickWorld = Worlds.List[i]
@@ -391,7 +400,7 @@ local function buildItems(page)
 	local c1 = card(page, 1, nil, nil)
 	local l1 = line(c1, 1)
 	local kindW = 128
-	local search = input(l1, 1, UDim2.new(1, -(kindW * 3 + GAP * 3), 0, H), "Search " .. #ItemCatalog.All .. " items")
+	local search = input(l1, 1, UDim2.new(1, -(kindW * 3 + GAP * 3 + SLACK), 0, H), "Search " .. #ItemCatalog.All .. " items")
 	local kindBtns = {}
 	local rebuild
 	for i, k in ipairs(KINDS) do
@@ -411,7 +420,7 @@ local function buildItems(page)
 	local l3 = line(c1, 3)
 	local bagL = text(l3, "", 1, 150, C.Text)
 	confirmButton(l3, "CLEAR BAG", C.Red, 150, 2, function() send("ClearBag") end)
-	local hintL = text(l3, "", 3, UDim2.new(1, -(150 * 2 + GAP * 2), 0, H))
+	local hintL = text(l3, "", 3, UDim2.new(1, -(150 * 2 + GAP * 2 + SLACK), 0, H))
 
 	local list = UIKit.new("Frame", { Name = "List", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = AUTO_Y, LayoutOrder = 2, ZIndex = 2 }, page)
@@ -617,7 +626,7 @@ end
 local function buildPlay(page)
 	local pickWorld, pickWave = nil, nil
 	local function world() return pickWorld or homeWorld() end
-	local function wave() return pickWave or (inRun() and runWave()) or 1 end
+	local function wave() return pickWave or (inRun() and upcomingWave()) or 1 end
 
 	local c1, _, worldDesc = card(page, 1, "World", "")
 	local grid = UIKit.new("Frame", { Name = "Worlds", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
@@ -788,15 +797,18 @@ local function placePill()
 	local w, h = math.floor(B.Width * s + 0.5), math.floor(B.Height * s + 0.5)
 	pill.Size = UDim2.fromOffset(w, h)
 	local origin = gui.AbsolutePosition
+	-- The pill stays anchored at its centre (made so, below) and only its centre is written here. UIKit's press fx
+	-- grow buttons from the centre (UIKit.centerPivot): on a button that isn't centred it moves the AnchorPoint to the
+	-- centre and shifts every later Position write by half the size. Writing a corner Position and AnchorPoint 0,0 here
+	-- made the two fight through this function's own AbsolutePosition hook: the pill jumped between two spots 52 px
+	-- apart about 900 times a second (seen in Studio 2026-12-17).
 	if rail and rail.Parent and rail.Visible and rail.AbsoluteSize.Y > 0 then
 		local p = rail.AbsolutePosition
 		local y = p.Y + rail.AbsoluteSize.Y - origin.Y + B.Gap * s
 		y = math.min(y, gui.AbsoluteSize.Y - h - 8)
-		pill.AnchorPoint = Vector2.zero
-		pill.Position = UDim2.fromOffset(math.max(8, p.X - origin.X), y)
+		pill.Position = UDim2.fromOffset(math.floor(math.max(8, p.X - origin.X) + w / 2 + 0.5), math.floor(y + h / 2 + 0.5))
 	else
-		pill.AnchorPoint = Vector2.new(0, 0.5)
-		pill.Position = UDim2.new(0, 8, B.FallbackY, 0)
+		pill.Position = UDim2.new(0, 8 + math.floor(w / 2 + 0.5), B.FallbackY, 0)
 	end
 	if pillHit then
 		-- behind the pill: a tap on the pill presses the pill, a tap just round it opens the panel too
@@ -842,6 +854,7 @@ local function build()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
 	pill = UIKit.button(gui, { Name = "AdminButton", Text = "ADMIN", BackgroundColor3 = Admin.Color, Max = 16, Icon = "Crown",
 		Size = UDim2.fromOffset(Admin.Button.Width, Admin.Button.Height), ZIndex = 2, Visible = false,
+		AnchorPoint = Vector2.new(0.5, 0.5), -- centred from the start: see placePill
 		Tooltip = "Admin panel: Coins, items, progress, any world and wave, test tools" })
 	pill.Activated:Connect(function() setOpen(not win.Visible) end)
 	pillHit = UIKit.new("TextButton", { Name = "AdminButtonHit", Text = "", BackgroundTransparency = 1, AutoButtonColor = false,
