@@ -62,14 +62,23 @@ return {
 		WalkSpeed = 24,
 		SprintSpeed = 40,
 		TouchRun = {
-			-- how far the stick is pushed, 1 = at its edge: for Roblox's dynamic stick the thumb's distance from its
-			-- ring's centre in ring radii (it can go past 1), for any other stick the move vector (at most 1)
+			-- How far the stick is pushed, 1 = at its edge (measured in Studio's iPhone 17 Pro emulator 2026-12-17):
+			--   * Roblox's dynamic stick has no visible edge: its ThumbstickStart is a 0-size marker where the touch
+			--     began, and the knob (ThumbstickEnd, 45 px on phones, 90 on big screens) follows the finger without a
+			--     limit; its move vector is already 1 about 20 px out. So the edge is EdgeThumbs knob widths from
+			--     where the touch began (72 px on a phone).
+			--   * the classic fixed stick (a player setting): the knob's distance from its ring's centre in ring radii.
+			-- There is no PlayerModule in PlayerScripts to ask for the move vector, so "moving" is the Humanoid's
+			-- MoveDirection.
 			RunAt = 0.95,  -- run from here
 			WalkAt = 0.75, -- walk again below this (the gap stops flicker at the edge)
-			MinMove = 0.05, -- a move vector under this is standing still
+			EdgeThumbs = 1.6,
+			MinMove = 0.05, -- a MoveDirection under this is standing still
 			CheckSeconds = 0.05,
-			-- the PlayerModule's dynamic stick (PlayerGui.TouchGui.TouchControlFrame.<DynamicFrame>.<Ring> / <Thumb>)
+			-- PlayerGui.TouchGui.TouchControlFrame.<DynamicFrame>.<Ring> / <Thumb>, and the classic
+			-- <ClassicFrame>.<Outer>.<Stick>
 			DynamicFrame = "DynamicThumbstickFrame", Ring = "ThumbstickStart", Thumb = "ThumbstickEnd",
+			ClassicFrame = "ThumbstickFrame", Outer = "OuterImage", Stick = "StickImage",
 		},
 	},
 

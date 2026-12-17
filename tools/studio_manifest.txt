@@ -10,7 +10,7 @@ ReplicatedStorage/Shared/Data/Dice.lua 4475 2008167034
 ReplicatedStorage/Shared/Data/Enemies.lua 23968 2810647095
 ReplicatedStorage/Shared/Data/Fx.lua 24049 121030880
 ReplicatedStorage/Shared/Data/Gadgets.lua 10501 3879311446
-ReplicatedStorage/Shared/Data/GameConfig.lua 31185 2149806244
+ReplicatedStorage/Shared/Data/GameConfig.lua 31823 59980318
 ReplicatedStorage/Shared/Data/Haptics.lua 4125 1073400687
 ReplicatedStorage/Shared/Data/HitReact.lua 3028 2565402620
 ReplicatedStorage/Shared/Data/Icons.lua 4455 2257847229
@@ -278,7 +278,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/ShopOdds.lua 10388 3198940003
 StarterPlayer/StarterPlayerScripts/Controllers/ShopPanel.lua 38181 1926772432
 StarterPlayer/StarterPlayerScripts/Controllers/SoldierController.lua 13806 1825436369
 StarterPlayer/StarterPlayerScripts/Controllers/SpinPanel.lua 10953 376381002
-StarterPlayer/StarterPlayerScripts/Controllers/SprintController.lua 5537 1976572819
+StarterPlayer/StarterPlayerScripts/Controllers/SprintController.lua 5587 563952245
 StarterPlayer/StarterPlayerScripts/Controllers/StartScreenController.lua 3485 861628177
 StarterPlayer/StarterPlayerScripts/Controllers/StructureFxController.lua 36418 1739311915
 StarterPlayer/StarterPlayerScripts/Controllers/TierVfxController.lua 32831 2938758585
@@ -286,7 +286,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/TileIconMotion.lua 11275 27938519
 StarterPlayer/StarterPlayerScripts/Controllers/TurretAimController.lua 17401 2493560095
 StarterPlayer/StarterPlayerScripts/Controllers/TurretHotbarController.lua 19570 1548772077
 StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 19975 1334825917
-StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 69135 2011873170
+StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 69763 3522201225
 StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 62464 459997027
 StarterPlayer/StarterPlayerScripts/Controllers/WaveCameraController.lua 11703 1722466949
 StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 11887 2610745187
