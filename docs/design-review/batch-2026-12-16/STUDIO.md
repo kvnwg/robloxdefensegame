@@ -66,3 +66,17 @@ Results part by part, with the proof. Screenshots and logs are in this folder un
 - Found on the way: Studio's screen capture never shows AlwaysOnTop billboards (the flying bottle, damage numbers,
   coin markers), so the bottle shots were taken with AlwaysOnTop off for the capture. Whether they show on a real
   screen needs the user's eye.
+
+## Part F: rolling only during waves, the First Round Buff, Nonstop Rolling
+- Checks 3a, 3b, 3c, 3d, 3e and 3g (steps 1-3, 5) pass (`docs/design-review/roll-gating/NOTE.md`): 20 rolls
+  `via=Buff` before wave 1, then none; rolls `via=Wave` from the moment a wave starts; nothing in breaks (73 s
+  checked) or while augment cards are up; the counter and the pill go at wave 1 and at game over; CONTINUE gives
+  the buff again. With the pass (TEST grant) rolls go on in breaks `via=Nonstop`; DEBUG Nonstop pass takes it away.
+  A Jackpot in a break is refused and kept; in the buff it uses 2 rolls.
+- Fixed: after a checkpoint CONTINUE the pill and the buff toasts said "wave 1"; they now name the next wave.
+  The pill's shop jump cut the Nonstop card off on phones; it now glides to show the whole card once the shop's
+  pop-in is done (and leaves the list at the top when the card already fits, as on desktop).
+- Desktop and phone screenshots and two review rounds in `NOTE.md`. Co-op (3f) not run; the phone's 44 px tap
+  target above the pill not checked (the emulator doesn't turn Studio's clicks into taps).
+- Seen on the way: on phones, roll toasts stack over an open menu (here the Nonstop price button) for a few
+  seconds. The log prints "wave 0 OVER" once at run start.

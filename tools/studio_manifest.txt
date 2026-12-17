@@ -275,7 +275,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/RunStatsPanel.lua 29189 391790015
 StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 20821 2516620898
 StarterPlayer/StarterPlayerScripts/Controllers/SettingsPanel.lua 13680 1418066217
 StarterPlayer/StarterPlayerScripts/Controllers/ShopOdds.lua 10388 3198940003
-StarterPlayer/StarterPlayerScripts/Controllers/ShopPanel.lua 36869 1690213093
+StarterPlayer/StarterPlayerScripts/Controllers/ShopPanel.lua 37975 1304555391
 StarterPlayer/StarterPlayerScripts/Controllers/SoldierController.lua 13580 412788084
 StarterPlayer/StarterPlayerScripts/Controllers/SpinPanel.lua 10953 376381002
 StarterPlayer/StarterPlayerScripts/Controllers/SprintController.lua 1810 1716221049

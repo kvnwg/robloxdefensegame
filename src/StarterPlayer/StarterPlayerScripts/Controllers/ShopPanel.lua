@@ -748,10 +748,30 @@ function ShopPanel.Build(gui)
 		refresh()
 		for _, r in ipairs(priceButtons) do
 			if r.Key == key and r.Kind == kind then
-				task.delay(0.05, function()
-					local c = r.Button.Parent
+				local c = r.Button.Parent
+				-- the canvas spot that shows the card 40 px under the top, less when the body is short (phones), so
+				-- the whole card shows (2026-12-17: on a phone the Nonstop card's bottom row of perks was cut off)
+				local function spot()
 					local y = c.AbsolutePosition.Y - body.AbsolutePosition.Y + body.CanvasPosition.Y
-					body.CanvasPosition = Vector2.new(0, math.max(0, y - 40))
+					local h, bodyH = c.AbsoluteSize.Y, body.AbsoluteSize.Y
+					if y + h + 8 <= bodyH then return 0 end -- it shows whole from the top: keep its section heading
+					local room = math.clamp((bodyH - h) / 2, 8, 40)
+					return math.max(0, y - room)
+				end
+				task.delay(0.05, function()
+					local set = spot()
+					body.CanvasPosition = Vector2.new(0, set)
+					-- the shop's open pop and the list's pop-in move the cards for ~0.4 s (a UIListLayout places its
+					-- children by their scaled size), so glide to the exact spot once they are done, unless the
+					-- player has scrolled meanwhile
+					task.delay(0.5, function()
+						if not frame.Visible or math.abs(body.CanvasPosition.Y - set) > 1 then return end
+						local exact = spot()
+						if math.abs(exact - set) > 1 then
+							TweenService:Create(body, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+								{ CanvasPosition = Vector2.new(0, exact) }):Play()
+						end
+					end)
 					UIKit.punch(c, 1.05, 0.4)
 					local st = c:FindFirstChildOfClass("UIStroke")
 					if st then
