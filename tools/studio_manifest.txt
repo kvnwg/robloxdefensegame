@@ -239,7 +239,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/HapticController.lua 1961 1140034
 StarterPlayer/StarterPlayerScripts/Controllers/HitStopController.lua 12216 2656119207
 StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 39223 279097624
 StarterPlayer/StarterPlayerScripts/Controllers/InventoryController.lua 33341 3639730265
-StarterPlayer/StarterPlayerScripts/Controllers/LaunchPadController.lua 19001 3412728256
+StarterPlayer/StarterPlayerScripts/Controllers/LaunchPadController.lua 19384 67736979
 StarterPlayer/StarterPlayerScripts/Controllers/LeaderboardController.lua 5383 2333453253
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyCard.lua 7238 2320966768
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyController.lua 2693 1217031838

@@ -37,8 +37,12 @@ local player = Players.LocalPlayer
 
 local LaunchPadController = {}
 
-local BODY = V3(1.8, 4, 1.8) -- the box swept along the arc: a character from 0.8 studs above its feet up
-local BODY_DROP = 0.2 -- the box's centre below the root
+local BODY = V3(1.8, 4, 1.8) -- the box swept along the arc: a character from FEET_CLEAR studs above its feet up
+local FEET_CLEAR = 0.8
+-- the box's centre below the root, for the avatar being planned for (plan sets it from its root height). It was a
+-- fixed 0.2, right for a root 3 studs up; a smaller avatar (root 2.2 up) put the box's bottom below its feet, so the
+-- surface it lands on blocked every arc and no pad threw it (Studio check 2026-12-17)
+local bodyDrop = 3 - (FEET_CLEAR + BODY.Y / 2)
 local STAND = V3(2.6, 5.4, 2.6) -- room to stand on a landing spot
 local PARAPET = 1.6 -- a fortress room's battlements, parapets and crowns stand this far over its roof
 local ON_PAD_MARGIN = 0.4 -- the root must be this far inside the pad's edge
@@ -144,7 +148,7 @@ local function inRoom(roof, bottom: number, extra: number, p: Vector3): boolean
 	local lp = roof.CFrame:PointToObjectSpace(p)
 	if math.abs(lp.X) > roof.Size.X / 2 + 0.3 + BODY.X / 2 or math.abs(lp.Z) > roof.Size.Z / 2 + 0.3 + BODY.Z / 2 then return false end
 	local top = roof.Position.Y + roof.Size.Y / 2 + extra
-	return p.Y > bottom - (BODY.Y / 2 - BODY_DROP) and p.Y < top + BODY.Y / 2 + BODY_DROP
+	return p.Y > bottom - (BODY.Y / 2 - bodyDrop) and p.Y < top + BODY.Y / 2 + bodyDrop
 end
 
 -- a piece of the root's path from a to b hits something (surface = the roof it lands on, nil for the ground)
@@ -164,7 +168,7 @@ local function blocked(a: Vector3, b: Vector3, surface): boolean
 	end
 	local d = b - a
 	if d.Magnitude < 1e-3 then return false end
-	if workspace:Blockcast(CFrame.new(a - V3(0, BODY_DROP, 0)), BODY, d, castParams) then return true end
+	if workspace:Blockcast(CFrame.new(a - V3(0, bodyDrop, 0)), BODY, d, castParams) then return true end
 	if fort then -- its hitbox is one big box: test its rooms instead (towers and the keep stand taller)
 		local steps = math.max(1, math.ceil(d.Magnitude))
 		for k = 1, steps do
@@ -181,6 +185,7 @@ end
 local function plan(item, hbCF: CFrame, size: Vector3, start: Vector3, rootH: number)
 	if not (item and item.Pad) then return nil end
 	castSkip = NONE
+	bodyDrop = rootH - (FEET_CLEAR + BODY.Y / 2)
 	local spec = padSpec(item, hbCF, size)
 	local topY = spec.CF.Y
 	return LaunchPadMath.Plan(spec, surfacesNear(spec.CF.Position, spec.Range), {
