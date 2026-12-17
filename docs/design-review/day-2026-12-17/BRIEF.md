@@ -194,6 +194,8 @@ More is coming later today, in a Part 10: the menus as tabs (Index with Stats an
 with Dice), the smaller wave card with AUTO WAVE inside, and turrets inside spiked rings. Don't start those from the
 FIXES lines; wait for Part 10.
 
+**Taken by the PC session (2026-12-17):** the user said in the PC chat "yes go ahead with those 10" (the ten 2026-12-17 HUD and menu lines). The PC session is building the menus as tabs (Index with Stats and Quests, Spin with Boosts, Upgrades with Dice) and the smaller wave card with AUTO WAVE inside, in Studio, with screenshots. Cloud session: don't write Part 10 for those; turrets inside spiked rings is not part of it. The PC session also synced Part 9's scripts into Studio.
+
 **Sync, without losing your own work:**
 1. If you changed anything in Studio today that isn't pushed yet, back it up to `src/`, commit and push it first.
 2. `git pull origin claude/practical-archimedes-kd7my4`. If git stops on a conflict in a script you also changed,
