@@ -27,6 +27,9 @@ Manning.Reach = 3
 Manning.ReachBelow = 4
 Manning.ReachAbove = 4
 Manning.Roof = { Reach = 4.5 } -- inside the room right under it counts too (BoxDistance 0)
+-- where a roof turret's MAN TURRET prompt and card sit: under the gun, PromptHead studs above your root (Roblox only
+-- shows a prompt whose spot is on screen, and from inside the room the roof hides the gun; ManningController)
+Manning.Roof.PromptHead = 1.5
 
 -- aiming
 Manning.Aim = {

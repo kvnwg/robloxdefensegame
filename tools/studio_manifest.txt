@@ -17,7 +17,7 @@ ReplicatedStorage/Shared/Data/HitReact.lua 3028 2565402620
 ReplicatedStorage/Shared/Data/Icons.lua 4455 2257847229
 ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
 ReplicatedStorage/Shared/Data/Lobby.lua 7266 4180130747
-ReplicatedStorage/Shared/Data/Manning.lua 8106 2570939166
+ReplicatedStorage/Shared/Data/Manning.lua 8365 1362085248
 ReplicatedStorage/Shared/Data/Monetization.lua 8859 1983055170
 ReplicatedStorage/Shared/Data/Mutations.lua 896 2541554878
 ReplicatedStorage/Shared/Data/PotionDrops.lua 4792 2658981120
@@ -227,7 +227,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/ChatTagController.lua 865 1486431
 StarterPlayer/StarterPlayerScripts/Controllers/ClearCeremonyController.lua 13009 1961900362
 StarterPlayer/StarterPlayerScripts/Controllers/CoinDropController.lua 12553 3728444417
 StarterPlayer/StarterPlayerScripts/Controllers/CoinFlyController.lua 7257 3869963631
-StarterPlayer/StarterPlayerScripts/Controllers/CollectAllController.lua 9223 1831057796
+StarterPlayer/StarterPlayerScripts/Controllers/CollectAllController.lua 9574 4195691308
 StarterPlayer/StarterPlayerScripts/Controllers/DailyPanel.lua 21138 1774880947
 StarterPlayer/StarterPlayerScripts/Controllers/DamageNumbersController.lua 4566 2861140956
 StarterPlayer/StarterPlayerScripts/Controllers/DebugController.lua 3639 4077416685
@@ -253,8 +253,8 @@ StarterPlayer/StarterPlayerScripts/Controllers/LobbyDiceShop.lua 8784 2646199495
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyMuseum.lua 13410 1405138687
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyPortals.lua 21025 1413263076
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyTrain.lua 2556 1285629000
-StarterPlayer/StarterPlayerScripts/Controllers/ManningController.lua 41200 2435588288
-StarterPlayer/StarterPlayerScripts/Controllers/ManningHud.lua 26807 2410424183
+StarterPlayer/StarterPlayerScripts/Controllers/ManningController.lua 41940 2204046522
+StarterPlayer/StarterPlayerScripts/Controllers/ManningHud.lua 26924 3092533352
 StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 9860 3710729309
 StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 12792 67761090
 StarterPlayer/StarterPlayerScripts/Controllers/PanelKit.lua 20858 2447231531

@@ -114,7 +114,14 @@ local function collect()
 	busy = true
 	task.spawn(function()
 		local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MonetizationRequest")
-		local ok, success, msg = pcall(function() return remote:InvokeServer("CollectAll") end)
+		-- the server takes one MonetizationRequest per 0.3 s: right after a buy from this icon (the Studio TEST grant
+		-- answers within that time) the collect was refused with "Slow down" and the gold stayed on the ground
+		local ok, success, msg
+		for _ = 1, 4 do
+			ok, success, msg = pcall(function() return remote:InvokeServer("CollectAll") end)
+			if not (ok and not success and msg == "Slow down") then break end
+			task.wait(0.35)
+		end
 		busy = false
 		if not ok then
 			toast("Collect All failed, try again", "error")

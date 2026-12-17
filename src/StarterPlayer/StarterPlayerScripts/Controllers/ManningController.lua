@@ -738,12 +738,19 @@ local function addPrompt(m)
 	p.Style = Enum.ProximityPromptStyle.Custom
 	p.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
 	p.Enabled = false
-	p.Parent = hb
+	-- the prompt hangs on an attachment that refreshPrompts moves: Roblox only shows a prompt whose spot is on screen,
+	-- and a roof turret is reached from inside its room, where the roof hides the gun from the camera (the card never
+	-- showed and E did nothing). For a roof turret it sits under the gun at your head height, so it shows by you.
+	local at = Instance.new("Attachment")
+	at.Name = "ManPromptAt"
+	at.Parent = hb
+	p.Parent = at
 	p.Triggered:Connect(function() requestMount(m) end)
 	prompts[m] = p
 end
 
 -- 5 times a second: each prompt is on only where the server would let you get on
+local PROMPT_HEAD = M.Roof.PromptHead or 1.5
 local function refreshPrompts()
 	local ch, hum, root = charParts()
 	local can = ch ~= nil and cur == nil and os.clock() - pendingAt > 0.6 and runActive() and not menuOpen()
@@ -760,6 +767,11 @@ local function refreshPrompts()
 				local host = byId[m:GetAttribute("ManHost") or ""]
 				local hhb = host and host.Parent and host.PrimaryPart
 				on = ManningAim.CanReach(root.Position, feet, hb.CFrame, hb.Size, hhb and hhb.CFrame, hhb and hhb.Size, M, 0)
+				local at = p.Parent
+				if on and at:IsA("Attachment") then
+					local want = hhb and Vector3.new(hb.Position.X, root.Position.Y + PROMPT_HEAD, hb.Position.Z) or hb.Position
+					if (at.WorldPosition - want).Magnitude > 0.25 then at.WorldPosition = want end
+				end
 			end
 			if p.Enabled ~= on then p.Enabled = on end
 		end

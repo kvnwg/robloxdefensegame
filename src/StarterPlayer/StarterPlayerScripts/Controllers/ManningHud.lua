@@ -525,8 +525,8 @@ end
 
 function ManningHud.ShowPrompt(prompt, inputType)
 	ManningHud.HidePrompt(prompt, true)
-	local hb = prompt.Parent
-	if not (hb and hb:IsA("BasePart")) then return end
+	local hb = prompt.Parent -- the turret's hitbox, or the attachment ManningController moves (a roof turret's prompt)
+	if not (hb and (hb:IsA("BasePart") or hb:IsA("Attachment"))) then return end
 	local P = UIM.Prompt
 	-- small and see-through (user request 2026-12-17, "should be much smaller and opaque"); on phones the card is the
 	-- button, so it keeps a tappable size and is not scaled down
