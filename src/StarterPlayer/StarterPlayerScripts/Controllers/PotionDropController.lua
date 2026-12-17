@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
 
 local PotionDrops = require(RS.Shared.Data.PotionDrops)
 local Fx = require(RS.Shared.Data.Fx)
@@ -380,6 +381,20 @@ local function edges(parent, color)
 	return frames
 end
 
+-- Screen y of the roll bar's top (its chip row), or nil when it isn't shown (lobby, menus).
+local function rollBarTop(): number?
+	local ui = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("RollUI")
+	local bar = ui and ui:FindFirstChild("Bar")
+	if not (ui and ui:IsA("ScreenGui") and ui.Enabled and bar and bar:IsA("GuiObject") and bar.Visible) then
+		return nil
+	end
+	local y = bar.AbsolutePosition.Y
+	if not ui.IgnoreGuiInset then
+		y += GuiService:GetGuiInset().Y
+	end
+	return y
+end
+
 local function flash(m)
 	local def = m.Def
 	local tid = trayId(m.Id)
@@ -421,9 +436,20 @@ local function flash(m)
 	local iconY = FL.Icon / 2 + 8
 	local titleY = FL.Icon + 22 + FL.Title / 2
 	local effectY = titleY + FL.Title / 2 + 10 + FL.Effect / 2
+	-- centred at CenterY, but never down on the roll bar: on a short phone screen the card's last line landed on the
+	-- bar's chip row (2026-12-17), so there it moves up until it clears the bar by BarGap
+	local cardH = effectY + FL.Effect / 2 + 8
+	local cy = vp.Y * FL.CenterY
+	local barTop = rollBarTop()
+	if barTop then
+		local maxBottom = barTop - (FL.BarGap or 8)
+		if cy + cardH * s / 2 > maxBottom then
+			cy = math.max(maxBottom - cardH * s / 2, cardH * s / 2 + 4)
+		end
+	end
 	local card = UIKit.new("Frame", {
-		Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, FL.CenterY),
-		Size = UDim2.fromOffset(FL.Width, effectY + FL.Effect / 2 + 8), BackgroundTransparency = 1, ZIndex = 3, Active = false,
+		Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, cy),
+		Size = UDim2.fromOffset(FL.Width, cardH), BackgroundTransparency = 1, ZIndex = 3, Active = false,
 	}, root)
 	UIKit.new("UIScale", { Scale = s }, card)
 	local glow = softGlow(card, color, FL.Glow, UDim2.fromOffset(FL.Icon * 2.4, FL.Icon * 2.4), UDim2.new(0.5, 0, 0, iconY), 3)
@@ -461,7 +487,9 @@ local function flash(m)
 	UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, color:Lerp(WHITE, 0.55)) }, title)
 	local titleScale = UIKit.new("UIScale", { Scale = 1.6 }, title)
 	local added = math.floor((tonumber(m.Added) or def.Seconds) + 0.5)
-	local effectText = added > 0 and ("%s · %s%ds"):format(def.Effect, m.Fresh and "" or "+", added) or (def.Effect .. " · MAX")
+	-- a drop that fills the timer to its cap says MAX (a debug drop at 4:57 used to say "+3s")
+	local effectText = (added <= 0 or (m.AtCap and not m.Fresh)) and (def.Effect .. " · MAX")
+		or ("%s · %s%ds"):format(def.Effect, m.Fresh and "" or "+", added)
 	local effect = UIKit.label(card, {
 		Name = "Effect", Text = effectText, Max = FL.Effect, AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0, effectY + 10), Size = UDim2.new(1, 0, 0, FL.Effect + 6), ZIndex = 7, TextTransparency = 1,
@@ -588,6 +616,7 @@ local function onDrop(data)
 	pending[data.Id] = true
 	table.insert(queue, {
 		Id = data.Id, Def = def, EndsAt = data.EndsAt, Added = data.Added, From = data.From, At = os.clock(), Fresh = fresh,
+		AtCap = (tonumber(data.EndsAt) or 0) - workspace:GetServerTimeNow() >= (def.MaxSeconds or math.huge) - 1,
 	})
 	pump()
 end

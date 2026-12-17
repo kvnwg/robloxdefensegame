@@ -54,3 +54,15 @@ Results part by part, with the proof. Screenshots and logs are in this folder un
   monster's step ("stood 0.000 s"). Left for later: flyers and a CATACLYSM under fire weren't checked separately;
   monsters driven by animation clips (only the unused backup kits) wouldn't rock back. Write-up:
   `docs/design-review/hit-react/STUDIO.md`.
+
+## Part E: potion drops and the buff tray
+- Checks 1-9, 11 and 12 pass (`docs/design-review/potion-drops/NOTE.md`): a drop doubles Luck or halves the roll time
+  at once, stacks 60 s at a time to 5:00, blinks red in its last 10 s, waits for a rare-pull cutscene or ends with
+  one, and goes at game over; CONTINUE carries none. At 0.1%, 9,244 kills gave 12 drops. Speed drop: 33 auto rolls
+  in 20 s against 21 (1.57x, as expected with a bought Speed potion also on).
+- Fixed: on the phone the flash card's effect line ran over the roll bar; the card now moves up to clear it
+  (`Flash.BarGap`). A drop that only topped the timer up to 5:00 said "+3s"; it now says "MAX".
+- Desktop and phone screenshots and two review rounds in `NOTE.md`. Co-op (check 10) not run.
+- Found on the way: Studio's screen capture never shows AlwaysOnTop billboards (the flying bottle, damage numbers,
+  coin markers), so the bottle shots were taken with AlwaysOnTop off for the capture. Whether they show on a real
+  screen needs the user's eye.

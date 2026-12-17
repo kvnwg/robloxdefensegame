@@ -64,6 +64,7 @@ PotionDrops.Moment = {
 	Flash = {
 		DisplayOrder = 28,    -- over the HUD and menus (24), under the photo mode and clear ceremony (60)
 		CenterY = 0.55,       -- card centre as a share of the screen height: below the roll slot (D15)
+		BarGap = 8,           -- px the card keeps above the roll bar (moves up on short phone screens)
 		In = 0.2, Hold = 0.65, Out = 0.35, -- 1.2 s in all
 		Wash = 0.55, WashSeconds = 0.4,    -- full-screen tint: transparency at the start, then its fade
 		-- glow at the screen edges: transparency at the edge, fade seconds, depth (share of the screen); the top

@@ -19,7 +19,7 @@ ReplicatedStorage/Shared/Data/Lobby.lua 7266 4180130747
 ReplicatedStorage/Shared/Data/Manning.lua 5346 1612763344
 ReplicatedStorage/Shared/Data/Monetization.lua 7969 943512346
 ReplicatedStorage/Shared/Data/Mutations.lua 896 2541554878
-ReplicatedStorage/Shared/Data/PotionDrops.lua 4694 152221387
+ReplicatedStorage/Shared/Data/PotionDrops.lua 4792 2658981120
 ReplicatedStorage/Shared/Data/Quests.lua 8749 1538854509
 ReplicatedStorage/Shared/Data/Rarities.lua 1793 3693020828
 ReplicatedStorage/Shared/Data/RebirthStats.lua 4319 1926899216
@@ -258,7 +258,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/PlaceAssemblyController.lua 19010
 StarterPlayer/StarterPlayerScripts/Controllers/PlacedHealthController.lua 4436 189816975
 StarterPlayer/StarterPlayerScripts/Controllers/PlayMenuController.lua 39297 1219807095
 StarterPlayer/StarterPlayerScripts/Controllers/PolishFxController.lua 16928 993497717
-StarterPlayer/StarterPlayerScripts/Controllers/PotionDropController.lua 24180 2625111981
+StarterPlayer/StarterPlayerScripts/Controllers/PotionDropController.lua 25427 1676318294
 StarterPlayer/StarterPlayerScripts/Controllers/ProfileController.lua 1244 877770706
 StarterPlayer/StarterPlayerScripts/Controllers/ProgressController.lua 7012 3450401078
 StarterPlayer/StarterPlayerScripts/Controllers/ProgressMenuController.lua 21750 3945804655
