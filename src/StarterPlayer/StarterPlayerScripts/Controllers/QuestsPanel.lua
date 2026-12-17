@@ -75,8 +75,9 @@ local function hm(s)
 	return string.format("%dh %02dm", s // 3600, (s % 3600) // 60)
 end
 
-function QuestsPanel.Build(gui)
-	local frame, header, body = PanelKit.make(gui, "QUESTS", "Trophy")
+-- opts.Page: built as the Quests tab of the Index window (ProgressMenuController, user request 2026-12-17)
+function QuestsPanel.Build(gui, opts)
+	local frame, header, body = PanelKit.make(gui, "QUESTS", "Trophy", opts)
 	body.Position = UDim2.new(0, UIKit.T.Space.M, 0, PanelKit.BodyBelowTabs + 22)
 	body.Size = UDim2.new(1, -UIKit.T.Space.M * 2 + 8, 1, -PanelKit.BodyBelowTabs - 22 - UIKit.T.Space.M)
 	header.Position = UDim2.new(0, UIKit.T.Space.M, 0, PanelKit.BodyBelowTabs - 4)

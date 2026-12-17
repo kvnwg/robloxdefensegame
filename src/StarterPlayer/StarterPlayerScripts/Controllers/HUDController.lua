@@ -2,8 +2,9 @@
 -- the Roblox top bar):
 --   * top-centre: lobby pill buttons (Dice / Index / Shop) in the lobby. Top-left, just right of Roblox's own
 --     chat / menu buttons (GuiService.TopbarInset, user request 2026-12-14): in runs the TopStack with the
---     wave card (world, WAVE N + boss tag, your health bar (+ players alive in co-op), enemies, next-wave countdown), the boss bar and
---     WeatherController's hazard pill
+--     slim wave card (2026-12-17: WAVE N + boss tag and the AUTO switch; your health as a thin bar (+ players alive in
+--     co-op), enemies, day / night; between waves the START strip at its foot), the boss bar and WeatherController's
+--     hazard pill
 --   * top-right: dark "Claim" pill (calendar + count badge = DailyClaimable + ProgressClaimable) that opens
 --     Daily Rewards (or Quests when only quests are waiting), and a round gear for Settings
 --   * right side: featured offer (spinning ray burst, tilted "OP!" tag, price / TEST) cycling through
@@ -140,44 +141,49 @@ function HUDController:Start()
 	top.LayoutOrder = 1
 	top.AnchorPoint = Vector2.new(0, 0)
 	top.Position = UDim2.new()
-	top.Size = UDim2.fromOffset(WC.Width, WC.Height)
-	-- UI theme: a charcoal card in a thick near-black outline with a faint checker (same family as the menus)
+	-- The wave card (user requests 2026-12-17, "the wave block on the top is too large and blocky. make it smaller and
+	-- more out of the way" and "autowave should be within the same block instead of having its own. but design it so
+	-- it doesn't look cheap"): one slim charcoal card in the corner. Head row: the wave number (the loudest text) and
+	-- the AUTO switch. Under it your health as a thin bar, then the enemies left and day / night. Between waves a START
+	-- strip slides open at the card's foot (the card grows; the boss bar under it follows). Tunables: Data.UI.Hud.WaveCard.
+	local PAD, HEAD, HL, SD, AU, FT = WC.Pad, WC.HeadHeight, WC.Health, WC.Side, WC.Auto, WC.Foot
+	local healthY = PAD + HEAD + HL.Gap
+	local closedH = healthY + HL.Height + PAD
+	local function footHeight()
+		return UserInputService.PreferredInput == Enum.PreferredInput.Touch and FT.TouchHeight or FT.Height
+	end
+	local function openH()
+		return closedH - PAD + FT.Gap + footHeight() + PAD
+	end
+	top.Size = UDim2.fromOffset(WC.Width, closedH)
+	top.ClipsDescendants = true -- the START strip slides out from under the card's bottom edge
+	-- UI theme: a charcoal card in a near-black outline with studs (same family as the menus), a little see-through
 	top.BackgroundColor3 = UIKit.T.Color.Panel
-	top.BackgroundTransparency = 0.04
+	top.BackgroundTransparency = WC.Transparency
 	top.BorderSizePixel = 0
-	UIKit.corner(top, UIKit.T.Radius.L)
-	local topStroke = UIKit.stroke(top, 3, UIKit.T.Color.Ink)
-	UIKit.checker(top, { Cell = 10, Color = Color3.new(1, 1, 1), Transparency = 0.95, Radius = UIKit.T.Radius.L, ZIndex = top.ZIndex })
+	UIKit.corner(top, WC.Radius)
+	local topStroke = UIKit.stroke(top, WC.Stroke, UIKit.T.Color.Ink)
+	UIKit.checker(top, { Cell = 10, Color = Color3.new(1, 1, 1), Transparency = 0.95, Radius = WC.Radius, ZIndex = top.ZIndex })
 
-	local worldLabel = blackStroke(UIKit.label(top, {
-		Name = "WorldLabel", Position = UDim2.new(0, 12, 0, 4), Size = UDim2.new(0.5, -12, 0, 16),
-		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(210, 210, 225), Max = 15,
-	}), 1.5)
-	local sunIcon = UIKit.icon(top, "Sun", {
-		Name = "SunIcon", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 3), Size = UDim2.fromOffset(20, 20),
-	})
-	UIKit.tooltip(sunIcon, function()
-		return runState:GetAttribute("IsNight") and "Night: enemies are stronger" or "Day"
-	end)
-	local countdown = blackStroke(UIKit.label(top, {
-		Name = "CountdownLabel", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -32, 0, 4),
-		Size = UDim2.new(0.45, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UIKit.Yellow, Max = 15,
-	}), 1.5)
+	-- head row: wave icon, WAVE N, BOSS tag
 	local waveRow = UIKit.new("Frame", {
-		Name = "WaveRow", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 16),
-		Size = UDim2.new(1, -24, 0, 32), BackgroundTransparency = 1,
+		Name = "WaveRow", Position = UDim2.fromOffset(PAD, PAD), Size = UDim2.new(1, -(2 * PAD + AU.Width), 0, HEAD),
+		BackgroundTransparency = 1,
 	}, top)
+	UIKit.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+	}, waveRow)
 	local waveIcon = UIKit.icon(waveRow, "Wave", {
-		Name = "WaveIcon", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -62, 0.5, 0), Size = UDim2.fromOffset(30, 30),
+		Name = "WaveIcon", LayoutOrder = 1, Size = UDim2.fromOffset(WC.WaveIcon, WC.WaveIcon),
 	})
 	local waveLabel = blackStroke(UIKit.label(waveRow, {
-		Name = "WaveLabel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(0, 124, 1, 0), Max = 30, Text = "WAVE 0",
+		Name = "WaveLabel", LayoutOrder = 2, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X,
+		TextScaled = false, TextSize = WC.WaveText, Max = WC.WaveText, Text = "WAVE 0", TextXAlignment = Enum.TextXAlignment.Left,
 	}), 2.5)
 	UIKit.labelFx(waveLabel, { Group = "Hud" }) -- a gold sheen now and then (label motion, user 2026-12-16)
 	local bossTag = UIKit.label(waveRow, {
-		Name = "BossTag", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 66, 0.5, 0),
-		Size = UDim2.fromOffset(54, 22), Text = "BOSS", TextColor3 = UIKit.White, Max = 16,
+		Name = "BossTag", LayoutOrder = 3, Size = UDim2.fromOffset(46, 20), Text = "BOSS", TextColor3 = UIKit.White, Max = 14,
 		BackgroundColor3 = Color3.fromRGB(230, 40, 50), BackgroundTransparency = 0, Visible = false,
 	})
 	UIKit.corner(bossTag, 6)
@@ -186,26 +192,56 @@ function HUDController:Start()
 	UIKit.tooltip(waveRow, function()
 		local w = tonumber(runState:GetAttribute("Wave")) or 0
 		local nextBoss = math.ceil(math.max(w, 1) / 10) * 10
-		return "Wave " .. w .. ". A boss comes every 10 waves (next: wave " .. nextBoss .. ")"
+		local world = tostring(runState:GetAttribute("WorldName") or "")
+		return (world ~= "" and (world .. ", wave ") or "Wave ") .. w .. ". A boss comes every 10 waves (next: wave " .. nextBoss .. ")"
 	end)
+
+	-- health row: heart, thin bar (your health, D7), then enemies left and day / night
 	local coreIcon = UIKit.icon(top, "Heart", {
-		Name = "CoreIcon", Position = UDim2.new(0, 6, 0, 47), Size = UDim2.fromOffset(24, 24), ZIndex = 3,
+		Name = "CoreIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(PAD - 1, healthY + HL.Height / 2),
+		Size = UDim2.fromOffset(HL.Icon, HL.Icon), ZIndex = 3,
 	})
+	local barX = PAD + HL.Icon + 4
 	local barBack, barFill, barText = UIKit.bar(top, {
-		Name = "BarBack", Position = UDim2.new(0, 32, 0, 50), Size = UDim2.new(1, -110, 0, 18),
+		Name = "BarBack", Position = UDim2.fromOffset(barX, healthY),
+		Size = UDim2.new(1, -(barX + PAD + SD.Width + 6), 0, HL.Height),
 	}, UIKit.Green)
 	barBack.BackgroundColor3 = UIKit.T.Color.Well
+	local barStroke = barBack:FindFirstChildOfClass("UIStroke")
+	if barStroke then barStroke.Thickness = HL.Stroke end
+	local barMax = barText:FindFirstChildOfClass("UITextSizeConstraint")
+	if barMax then barMax.MaxTextSize = HL.TextSize end
+	blackStroke(barText, 1.2)
 	local healthTip = "Your health. Enemies hunt you; the run ends when every player is down."
 	UIKit.tooltip(coreIcon, healthTip)
 	UIKit.tooltip(barBack, healthTip)
-	local enemyIcon = UIKit.icon(top, "Enemies", {
-		Name = "EnemyIcon", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -54, 0, 49), Size = UDim2.fromOffset(20, 20),
+	local side = UIKit.new("Frame", {
+		Name = "Side", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -PAD, 0, healthY + HL.Height / 2),
+		Size = UDim2.fromOffset(SD.Width, 20), BackgroundTransparency = 1,
+	}, top)
+	UIKit.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
+	}, side)
+	local enemyIcon = UIKit.icon(side, "Enemies", {
+		Name = "EnemyIcon", LayoutOrder = 1, Size = UDim2.fromOffset(SD.Icon, SD.Icon),
 	})
-	local enemies = blackStroke(UIKit.label(top, {
-		Name = "EnemiesLabel", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 49), Size = UDim2.fromOffset(44, 20),
-		TextXAlignment = Enum.TextXAlignment.Left, Max = 18,
-	}), 1.8)
+	local enemies = blackStroke(UIKit.label(side, {
+		Name = "EnemiesLabel", LayoutOrder = 2, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X,
+		TextScaled = false, TextSize = SD.TextSize, Max = SD.TextSize, TextXAlignment = Enum.TextXAlignment.Left,
+	}), 1.5)
 	UIKit.tooltip(enemyIcon, "Enemies alive")
+	-- the break countdown, shown here only while the START strip is hidden (a menu over it on touch)
+	local countdown = blackStroke(UIKit.label(side, {
+		Name = "CountdownLabel", LayoutOrder = 3, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X,
+		TextScaled = false, TextSize = SD.TextSize - 1, Max = SD.TextSize, TextColor3 = UIKit.Yellow, Visible = false,
+	}), 1.5)
+	local sunIcon = UIKit.icon(side, "Sun", {
+		Name = "SunIcon", LayoutOrder = 4, Size = UDim2.fromOffset(SD.Icon, SD.Icon),
+	})
+	UIKit.tooltip(sunIcon, function()
+		return runState:GetAttribute("IsNight") and "Night: enemies are stronger" or "Day"
+	end)
 
 	boss:ClearAllChildren()
 	boss.Parent = stack
@@ -231,64 +267,108 @@ function HUDController:Start()
 	}, Color3.fromRGB(235, 60, 70))
 	boss.Visible = false
 
-	-- wave flow (user request 2026-12-14): under the wave card, START WAVE (the next wave waits for it; READY n/m
-	-- in co-op) and the AUTO WAVE check box beside it (ticked: waves flow by themselves after a short break).
+	-- wave flow (D13): the AUTO switch sits at the head row's right end; START WAVE (the next wave waits for it; READY
+	-- n/m in co-op; "WAVE N IN Xs" while everyone is on AUTO) is the strip at the card's foot, open between waves.
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local waveCtl = UIKit.new("Frame", {
-		Name = "WaveCtl", LayoutOrder = 3, Size = UDim2.fromOffset(WC.Width, 44), BackgroundTransparency = 1, Visible = false,
-	}, stack)
-	local startBtn = UIKit.button(waveCtl, {
-		Name = "StartWave", Text = "START WAVE", Size = UDim2.new(1, -138, 1, 0), BackgroundColor3 = UIKit.Green, Max = 22,
-		Tooltip = "Start the next wave when you're ready", Studs = true,
-	})
-	local startPulse = UIKit.new("UIScale", { Name = "Pulse" }, startBtn)
-	UIKit.growFx(startBtn, startPulse)
 	local autoBtn = UIKit.new("TextButton", {
-		Name = "AutoWave", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 130, 1, 0),
-		BackgroundColor3 = DARK, BackgroundTransparency = 0.04, BorderSizePixel = 0, AutoButtonColor = false, Text = "",
-	}, waveCtl)
-	UIKit.corner(autoBtn, UIKit.T.Radius.M)
-	UIKit.stroke(autoBtn, 3, BLACK)
-	local box = UIKit.new("Frame", {
-		Name = "Box", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 9, 0.5, 0), Size = UDim2.fromOffset(28, 28),
-		BackgroundColor3 = UIKit.T.Color.Well, BorderSizePixel = 0,
+		Name = "AutoWave", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(PAD - 4), 0, PAD - 4),
+		Size = UDim2.fromOffset(AU.Width, HEAD + 8), BackgroundTransparency = 1, AutoButtonColor = false, Text = "",
+		Visible = false, ZIndex = 3,
+	}, top)
+	UIKit.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
 	}, autoBtn)
-	UIKit.corner(box, 7)
-	local boxStroke = UIKit.stroke(box, 2.5, Color3.fromRGB(235, 235, 245))
-	-- the check: two round-capped bars sharing an elbow
-	local tick = UIKit.new("Frame", { Name = "Tick", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, box)
-	local function arm(a, b, w)
-		local d = b - a
-		local bar = UIKit.new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2),
-			Size = UDim2.fromOffset(d.Magnitude + w, w), Rotation = math.deg(math.atan2(d.Y, d.X)),
-			BackgroundColor3 = UIKit.White, BorderSizePixel = 0,
-		}, tick)
-		UIKit.corner(bar, w)
-	end
-	arm(Vector2.new(6.5, 14.5), Vector2.new(11.5, 20), 4.5)
-	arm(Vector2.new(11.5, 20), Vector2.new(21.5, 8), 4.5)
-	blackStroke(UIKit.label(autoBtn, {
-		Name = "Label", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 43, 0.5, 0), Size = UDim2.new(1, -49, 0, 34),
-		Text = "AUTO\nWAVE", TextXAlignment = Enum.TextXAlignment.Left, LineHeight = 0.9, Max = 16,
+	UIKit.new("UIPadding", { PaddingRight = UDim.new(0, 4) }, autoBtn)
+	local autoText = blackStroke(UIKit.label(autoBtn, {
+		Name = "Label", LayoutOrder = 1, Size = UDim2.new(0, 0, 0, AU.TextSize + 4), AutomaticSize = Enum.AutomaticSize.X,
+		TextScaled = false, TextSize = AU.TextSize, Max = AU.TextSize, Text = "AUTO", ZIndex = 4,
 	}), 1.5)
+	-- the switch: a pill track (dark off, green on) with a white knob that slides across
+	local track = UIKit.new("Frame", {
+		Name = "Track", LayoutOrder = 2, Size = UDim2.fromOffset(AU.TrackWidth, AU.TrackHeight),
+		BackgroundColor3 = AU.OffTrack, BorderSizePixel = 0, ZIndex = 4,
+	}, autoBtn)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, track)
+	UIKit.stroke(track, 2, BLACK)
+	local trackLip = UIKit.lip(track, 0.18)
+	local knob = UIKit.new("Frame", {
+		Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(AU.Knob, AU.Knob),
+		Position = UDim2.new(0, AU.TrackHeight / 2, 0.5, 0), BackgroundColor3 = UIKit.White, BorderSizePixel = 0, ZIndex = 5,
+	}, track)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, knob)
+	UIKit.stroke(knob, 1.5, BLACK)
 	UIKit.tooltip(autoBtn, function()
 		return player:GetAttribute("AutoWaveOn") == true and "AUTO WAVE is on: the next wave starts by itself after a short break"
-			or "Tick to let waves start by themselves (otherwise press START WAVE)"
+			or "Switch on to let waves start by themselves (otherwise press START WAVE)"
 	end)
 	UIKit.pressFx(autoBtn)
-	local function paintAuto()
+	local autoShown
+	local function paintAuto(instant)
 		local on = player:GetAttribute("AutoWaveOn") == true
-		tick.Visible = on
-		box.BackgroundColor3 = on and UIKit.Green or UIKit.T.Color.Well
-		boxStroke.Color = on and Color3.fromRGB(20, 90, 35) or Color3.fromRGB(235, 235, 245)
+		if on == autoShown and not instant then return end
+		autoShown = on
+		local pos = on and UDim2.new(1, -AU.TrackHeight / 2, 0.5, 0) or UDim2.new(0, AU.TrackHeight / 2, 0.5, 0)
+		local col = on and UIKit.Green or AU.OffTrack
+		if instant then
+			knob.Position, track.BackgroundColor3 = pos, col
+		else
+			local ti = TweenInfo.new(AU.Slide, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			TweenService:Create(knob, ti, { Position = pos }):Play()
+			TweenService:Create(track, ti, { BackgroundColor3 = col }):Play()
+		end
+		if trackLip then trackLip.Enabled = on end
+		autoText.TextColor3 = on and UIKit.White or AU.OffText
 	end
+	paintAuto(true)
 	autoBtn.Activated:Connect(function()
 		local on = player:GetAttribute("AutoWaveOn") ~= true
 		player:SetAttribute("AutoWaveOn", on) -- shown at once; the server saves and confirms it
 		remotes:WaitForChild("SettingsRequest"):FireServer("AutoWaveOn", on)
 		paintAuto()
 	end)
+
+	-- the START strip
+	local waveCtl = UIKit.new("Frame", {
+		Name = "WaveCtl", Position = UDim2.fromOffset(PAD, closedH - PAD + FT.Gap), Size = UDim2.new(1, -2 * PAD, 0, FT.Height),
+		BackgroundTransparency = 1, Visible = false,
+	}, top)
+	local startBtn = UIKit.button(waveCtl, {
+		Name = "StartWave", Text = "START WAVE", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.Green, Max = FT.TextSize,
+		Tooltip = "Start the next wave when you're ready", Studs = true,
+	})
+	local startPulse = UIKit.new("UIScale", { Name = "Pulse" }, startBtn)
+	UIKit.growFx(startBtn, startPulse)
+	-- while everyone is on AUTO, a light fill sweeps across the strip as the break runs out (over the studs, under
+	-- the caption), so the countdown reads as "starting by itself", not as a button waiting for you
+	local countFill = UIKit.new("Frame", {
+		Name = "CountFill", BackgroundColor3 = UIKit.White, BackgroundTransparency = FT.FillTransparency or 0.8,
+		BorderSizePixel = 0, Size = UDim2.fromScale(0, 1), ZIndex = startBtn.ZIndex, Visible = false,
+	}, startBtn)
+	UIKit.corner(countFill, UIKit.T.Radius.M)
+	local countAt, countFrom
+	local footOpen, footToken = false, 0
+	local function setFoot(open, instant)
+		if open == footOpen and not instant then return end
+		footOpen = open
+		footToken += 1
+		local token = footToken
+		local fh = footHeight()
+		waveCtl.Size = UDim2.new(1, -2 * PAD, 0, fh)
+		local h = open and openH() or closedH
+		if open then waveCtl.Visible = true end
+		if instant then
+			top.Size = UDim2.fromOffset(WC.Width, h)
+			waveCtl.Visible = open
+			return
+		end
+		local tw = TweenService:Create(top, TweenInfo.new(open and FT.OpenSeconds or FT.CloseSeconds,
+			open and Enum.EasingStyle.Back or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(WC.Width, h) })
+		tw.Completed:Connect(function()
+			if token == footToken and not footOpen then waveCtl.Visible = false end
+		end)
+		tw:Play()
+	end
 	startBtn.Activated:Connect(function()
 		if runState:GetAttribute("State") == "Intermission" and player:GetAttribute("WaveReady") ~= true then
 			remotes:WaitForChild("RunRequest"):FireServer("NextWave")
@@ -299,15 +379,16 @@ function HUDController:Start()
 	local function refreshWaveCtl()
 		local state = runState:GetAttribute("State")
 		local inRun = runState:GetAttribute("Mode") ~= "Lobby" and (state == "Wave" or state == "Intermission")
-		-- on touch a menu reaches up over this row (HUD restyle round 3: "STA" peeked out beside the Settings header),
-		-- so it steps aside while one is open; the wave card above it (your health) stays
+		-- on touch a menu reaches up over the card's foot (HUD restyle round 3), so the strip closes while one is
+		-- open; the card with your health and the AUTO switch stays
 		local underMenu = player:GetAttribute("MenuOpen") == true and UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		waveCtl.Visible = inRun and not underMenu
+		autoBtn.Visible = inRun
 		paintAuto()
-		local between = state == "Intermission" and runState:GetAttribute("AugmentPick") ~= true
-		startBtn.Visible = between
+		local between = inRun and state == "Intermission" and runState:GetAttribute("AugmentPick") ~= true
+		setFoot(between and not underMenu)
 		if not between then
 			startPulse.Scale = 1
+			countFill.Visible, countAt = false, nil
 			return
 		end
 		local nextWave = (tonumber(runState:GetAttribute("Wave")) or 0) + 1
@@ -316,6 +397,7 @@ function HUDController:Start()
 		local ready = tonumber(runState:GetAttribute("WaveReady")) or 0
 		local pressed = player:GetAttribute("WaveReady") == true
 		local waiting = runState:GetAttribute("WaveWaiting") == true
+		if not (at > 0 and not (pressed and waiting)) then countFill.Visible, countAt = false, nil end
 		if pressed and waiting then
 			startBtn.Text = "READY " .. ready .. "/" .. need
 			startBtn.BackgroundColor3 = Color3.fromRGB(120, 124, 138)
@@ -330,11 +412,15 @@ function HUDController:Start()
 			lastWaveLeft = left
 			startBtn.BackgroundColor3 = UIKit.Green
 			startPulse.Scale = 1
+			local now = workspace:GetServerTimeNow()
+			if at ~= countAt then countAt, countFrom = at, now end
+			countFill.Visible = true
+			countFill.Size = UDim2.fromScale(math.clamp((now - countFrom) / math.max(0.5, countAt - countFrom), 0, 1), 1)
 		else
 			startBtn.Text = need >= 2 and ready > 0 and ("START WAVE " .. nextWave .. "  " .. ready .. "/" .. need)
 				or ("START WAVE " .. nextWave)
 			startBtn.BackgroundColor3 = UIKit.Green
-			startPulse.Scale = 1 + 0.04 * (0.5 + 0.5 * math.sin(os.clock() * 5)) -- breathes while it waits for you
+			startPulse.Scale = 1 + 0.03 * (0.5 + 0.5 * math.sin(os.clock() * 5)) -- breathes while it waits for you
 		end
 	end
 	player:GetAttributeChangedSignal("AutoWaveOn"):Connect(refreshWaveCtl)
@@ -748,11 +834,12 @@ function HUDController:Start()
 		topRight.Position = UDim2.new(1, -TR.Margin, 0, topRowY(TR.Height * s))
 		pillScale.Scale = math.min(s, (vp.X * 0.5) / pillsW)
 		pills.Position = UDim2.new(0.5, 0, 0, topRowY(P.Height * pillScale.Scale))
-		stackScale.Scale = math.min(s, (vp.X * 0.42) / WC.Width)
+		stackScale.Scale = math.min(touch and math.max(s, WC.TouchMinScale or s) or s, (vp.X * 0.42) / WC.Width)
 		-- top-left, just right of Roblox's own buttons (chat, menu); falls back to WC.Left without a top bar
 		local tbi = GuiService.TopbarInset
 		local left = (tbi and tbi.Height > 0 and tbi.Min.X > 0) and (tbi.Min.X + (WC.Gap or 8)) or (WC.Left or 172)
 		stack.Position = UDim2.new(0, left, 0, WC.Y)
+		if footOpen then setFoot(true, true) end -- the strip is taller on touch
 		-- bottom-right boosts: above the jump button on touch
 		trayScale.Scale = s
 		local trayBottom = vp.Y - BC.Margin
@@ -818,7 +905,6 @@ function HUDController:Start()
 		tray.Visible = not hidden
 		if not lobby then clearGuide() end
 
-		worldLabel.Text = tostring(runState:GetAttribute("WorldName") or "")
 		local wave = num("Wave")
 		waveLabel.Text = "WAVE " .. NumberFormat.Commas(wave)
 		local bossName0 = runState:GetAttribute("BossName") or ""
@@ -864,11 +950,11 @@ function HUDController:Start()
 
 	local function updateCountdown()
 		local at = num("NextWaveAt")
-		if runState:GetAttribute("State") == "Intermission" and at > 0 and not waveCtl.Visible then -- the START WAVE button shows it
-			countdown.Text = "Next wave " .. math.max(0, math.ceil(at - workspace:GetServerTimeNow())) .. "s"
-		else
-			countdown.Text = ""
-		end
+		local show = runState:GetAttribute("State") == "Intermission" and at > 0 and not footOpen -- else START WAVE shows it
+		countdown.Text = show and ("NEXT " .. math.max(0, math.ceil(at - workspace:GetServerTimeNow())) .. "s") or ""
+		countdown.Visible = show
+		enemyIcon.Visible = not show
+		enemies.Visible = not show
 	end
 
 	for _, name in ipairs({ "Mode", "State", "Wave", "WorldName", "PlayersAlive", "PlayersInRun", "EnemiesAlive", "IsNight", "BossName", "BossHealth", "BossMaxHealth" }) do
@@ -907,7 +993,7 @@ function HUDController:Start()
 		acc += dt
 		offerAcc += dt
 		layoutAcc += dt
-		if waveCtl.Visible and startBtn.Visible then
+		if footOpen then
 			refreshWaveCtl() -- countdown text and the waiting pulse
 		end
 		if acc >= 0.2 then

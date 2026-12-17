@@ -11,8 +11,9 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 
 local DicePanel = {}
 
-function DicePanel.Build(gui)
-	local frame, header, body = PanelKit.make(gui, "DICE SHOP")
+-- opts.Page: built as the Dice tab of the upgrade screen (ProgressMenuController, user request 2026-12-17)
+function DicePanel.Build(gui, opts)
+	local frame, header, body = PanelKit.make(gui, "DICE SHOP", nil, opts)
 	PanelKit.list(body)
 	local shop = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ShopRequest")
 	local rows = {}

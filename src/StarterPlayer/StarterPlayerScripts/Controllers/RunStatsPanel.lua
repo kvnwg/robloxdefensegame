@@ -107,8 +107,9 @@ local function pill(parent, name, props)
 	return c, l
 end
 
-function RunStatsPanel.Build(gui)
-	local frame, header, body = PanelKit.make(gui, "RUN STATS", "Damage")
+-- opts.Page: built as the Stats tab of the Index window (ProgressMenuController, user request 2026-12-17)
+function RunStatsPanel.Build(gui, opts)
+	local frame, header, body = PanelKit.make(gui, "RUN STATS", "Damage", opts)
 	header.Text = "Your numbers for this run"
 	PanelKit.list(body)
 	local sizeLimit = frame:FindFirstChildOfClass("UISizeConstraint")
