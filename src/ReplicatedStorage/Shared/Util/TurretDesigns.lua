@@ -409,30 +409,35 @@ end
 
 -- BoilerMortar: squat flared mortar (pre-tilted up) in riveted cheeks on a cog ring, boiler + stack behind.
 -- Sand / Magma / Battery (three long splayed tubes) / Maw (teeth) / Mushroom (toadstool boiler) / Thumper (piston
--- hammer).
+-- hammer) / Seraph (ivory and gold, a ruff of feathers round a golden bore, a marble altar flame under a turning
+-- halo, two feathered wings, golden motes drifting down).
 Builders.BoilerMortar = function(b)
 	local m, y0, c, v = b.m, b.y0, b.c, b.v
 	local magma = v == "Magma" or v == "Battery"
+	local seraph = v == "Seraph"
 	local body, bodyMat = IRON, METAL
 	if magma then body, bodyMat = rgb(58, 46, 50), MAT.Basalt
 	elseif v == "Sand" then body, bodyMat = rgb(214, 172, 112), SP
-	elseif v == "Mushroom" then body, bodyMat = rgb(86, 76, 60), METAL end
-	local glow = magma and rgb(255, 96, 20) or neon(c)
-	local cog = magma and rgb(40, 32, 36) or IRON_D
+	elseif v == "Mushroom" then body, bodyMat = rgb(86, 76, 60), METAL
+	elseif seraph then body, bodyMat = IVORY, SP end
+	local glow = magma and rgb(255, 96, 20) or (seraph and rgb(255, 176, 64) or neon(c))
+	local cog = magma and rgb(40, 32, 36) or (seraph and rgb(150, 178, 222) or IRON_D)
 
-	K.cylY(m, "Cog", 3.5, 0.5, CF(0, y0 + 0.25, 0), cog, magma and MAT.Basalt or METAL, SOLID)
+	K.cylY(m, "Cog", 3.5, 0.5, CF(0, y0 + 0.25, 0), cog, magma and MAT.Basalt or (seraph and SP or METAL), SOLID)
 	for i = 0, 15 do
-		P(m, "CogTooth", V3(0.5, 0.42, 0.42), CF(0, y0 + 0.25, 0) * ANG(0, i / 16 * TAU, 0) * CF(0, 0, -1.8), cog, METAL, SMALL)
+		P(m, "CogTooth", V3(0.5, 0.42, 0.42), CF(0, y0 + 0.25, 0) * ANG(0, i / 16 * TAU, 0) * CF(0, 0, -1.8),
+			seraph and rgb(236, 240, 250) or cog, seraph and SP or METAL, SMALL)
 	end
 	K.cylY(m, "CogRim", 3.0, 0.1, CF(0, y0 + 0.55, 0), b.tr, b.trm, SMALL)
-	K.cylY(m, "Drum", 2.4, 0.55, CF(0, y0 + 0.85, 0), body, bodyMat, SOLID)
-	rivetRing(m, 1.21, y0 + 0.98, 10)
+	local sky = rgb(112, 150, 214) -- Seraph: the sky blue that keeps the ivory and gold from washing out
+	K.cylY(m, "Drum", 2.4, 0.55, CF(0, y0 + 0.85, 0), seraph and sky or body, bodyMat, SOLID)
+	rivetRing(m, 1.21, y0 + 0.98, 10, seraph and IVORY or nil)
 	tierBand(b, 2.44, y0 + 0.64)
 	for i = 0, 3 do
 		local a = i / 4 * TAU + TAU / 8
 		local x, z = math.cos(a) * 1.5, math.sin(a) * 1.5
-		K.cylY(m, "Piston", 0.42, 0.55, CF(x, y0 + 0.8, z), BRASS, METAL)
-		K.cylY(m, "PistonRod", 0.18, 0.3, CF(x, y0 + 1.2, z), CHROME, METAL, SMALL)
+		K.cylY(m, "Piston", 0.42, 0.55, CF(x, y0 + 0.8, z), seraph and IVORY or BRASS, seraph and SP or METAL)
+		K.cylY(m, "PistonRod", 0.18, 0.3, CF(x, y0 + 1.2, z), seraph and b.tr or CHROME, seraph and b.trm or METAL, SMALL)
 	end
 	if magma then
 		for i = 0, 5 do
@@ -443,10 +448,10 @@ Builders.BoilerMortar = function(b)
 	local hy = y0 + 1.2
 	local head, barrel, pivotAt = K.newHead(hy)
 	for _, sx in ipairs({ -1, 1 }) do
-		P(head, "Cheek", V3(0.3, 1.3, 1.5), CF(sx * 1.08, hy + 0.7, -0.1), body, bodyMat)
+		P(head, "Cheek", V3(0.3, 1.3, 1.5), CF(sx * 1.08, hy + 0.7, -0.1), seraph and sky or body, bodyMat)
 		P(head, "CheekCap", V3(0.34, 0.14, 1.54), CF(sx * 1.08, hy + 1.4, -0.1), b.tr, b.trm, SMALL)
-		rivetLine(head, V3(sx * 1.24, hy + 0.3, -0.65), V3(sx * 1.24, hy + 0.3, 0.45), 3)
-		K.cylX(head, "Trunnion", 0.55, 0.2, CF(sx * 1.3, hy + 1.0, -0.1), BRASS, METAL, SMALL)
+		rivetLine(head, V3(sx * 1.24, hy + 0.3, -0.65), V3(sx * 1.24, hy + 0.3, 0.45), 3, seraph and IVORY or nil)
+		K.cylX(head, "Trunnion", 0.55, 0.2, CF(sx * 1.3, hy + 1.0, -0.1), seraph and IVORY or BRASS, seraph and SP or METAL, SMALL)
 	end
 	if v == "Thumper" then
 		K.cylY(head, "RamCylinder", 1.0, 1.2, CF(0, hy + 0.6, 1.25), IRON, METAL)
@@ -464,6 +469,32 @@ Builders.BoilerMortar = function(b)
 			blob(head, "Spot", V3(0.36, 0.14, 0.36), CF(0, hy + 1.55, 1.15) * ANG(0, a, 0) * CF(0, 0.38, -0.62) * ANG(RAD(-28), 0, 0), WHITE, SP, SMALL)
 		end
 		embers(anchor(head, CF(0, hy + 1.9, 1.15), V3(1.4, 0.2, 1.4)), neon(c), 3, 0.6)
+	elseif seraph then
+		-- a marble altar with a flame behind the barrel, a dawn halo turning over it, two feathered wings
+		K.cylY(head, "Altar", 1.05, 1.1, CF(0, hy + 0.55, 1.25), MARBLE, SP)
+		for _, y in ipairs({ 0.1, 1.1 }) do K.cylY(head, "AltarBand", 1.2, 0.14, CF(0, hy + y, 1.25), b.tr, b.trm, SMALL) end
+		K.ball(head, "AltarFlame", 0.55, CF(0, hy + 1.38, 1.25), glow, NEON, SMALL)
+		embers(anchor(head, CF(0, hy + 1.5, 1.25)), glow, 3, 0.8)
+		local hc = CF(0, hy + 2.05, 1.3) * ANG(RAD(90), 0, 0)
+		local halo = group(head, "Halo", hc, { Spin = 18 })
+		ring(halo, "Halo", 0.78, 0.11, 0.1, hc, glow, NEON, 18)
+		for i = 0, 7 do
+			local a = i / 8 * TAU
+			pyramid(halo, "HaloRay", 0.18, 0.34, aimY(hc * V3(math.cos(a) * 0.86, 0, math.sin(a) * 0.86), hc:VectorToWorldSpace(V3(math.cos(a), 0, math.sin(a)))), b.tr, b.trm)
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			local S = V3(sx * 1.05, hy + 1.3, 0.5)
+			local g = group(head, "Wing", CF(S), { Swing = sx * 5, SwingSpeed = 1.0, SpinAxis = V3(0, 0, 1) })
+			wing(g, S, sx, 0.88, IVORY, rgb(255, 238, 196), b.tr, b.trm)
+			K.ball(g, "Shoulder", 0.38, CF(S), b.tr, b.trm, SMALL)
+		end
+		-- golden motes drifting down like feathers
+		emitter(anchor(head, CF(0, hy + 2.7, 0.4), V3(3.2, 0.2, 1.8)), {
+			Texture = SPARK_TEX, Rate = 3, Lifetime = NumberRange.new(2.2, 3.2), Speed = NumberRange.new(0.2, 0.5),
+			SpreadAngle = Vector2.new(50, 50), Acceleration = V3(0, -0.5, 0), EmissionDirection = Enum.NormalId.Bottom,
+			Size = NumberSequence.new({ kp(0, 0), kp(0.2, 0.24), kp(1, 0.08) }), Color = ColorSequence.new(rgb(255, 236, 170)),
+			LightEmission = 0.8, RotSpeed = NumberRange.new(-60, 60), Rotation = NumberRange.new(0, 360),
+		})
 	elseif v ~= "Battery" then
 		local boilerCol, boilerMat = magma and body or COPPER, magma and bodyMat or METAL
 		K.cylY(head, "Boiler", 1.25, 1.4, CF(0, hy + 0.7, 1.25), boilerCol, boilerMat)
@@ -497,9 +528,25 @@ Builders.BoilerMortar = function(b)
 	local d = 1.5
 	K.ball(barrel, "Breech", d * 1.05, tilt * CF(0, 0, 0.3), body, bodyMat)
 	K.cylZ(barrel, "Tube", d, 1.4, tilt * CF(0, 0, -0.35), body, bodyMat)
-	K.cylZ(barrel, "Band", d + 0.14, 0.16, tilt * CF(0, 0, -0.05), magma and glow or BRASS, magma and NEON or METAL, SMALL)
-	K.cylZ(barrel, "Mouth", d + 0.4, 0.36, tilt * CF(0, 0, -1.1), b.tr, b.trm)
-	local hot = magma or v == "Maw"
+	K.cylZ(barrel, "Band", d + 0.14, 0.16, tilt * CF(0, 0, -0.05), magma and glow or (seraph and b.tr or BRASS),
+		magma and NEON or (seraph and b.trm or METAL), SMALL)
+	if seraph then
+		K.cylZ(barrel, "Mouth", d + 0.4, 0.36, tilt * CF(0, 0, -1.1), IVORY, SP)
+		K.cylZ(barrel, "MouthBand", d + 0.46, 0.1, tilt * CF(0, 0, -0.98), b.tr, b.trm, SMALL)
+	else
+		K.cylZ(barrel, "Mouth", d + 0.4, 0.36, tilt * CF(0, 0, -1.1), b.tr, b.trm)
+	end
+	local hot = magma or v == "Maw" or seraph
+	if seraph then
+		-- a ruff of feathers round the mouth
+		local up = tilt.LookVector
+		for i = 0, 9 do
+			local a = i / 10 * TAU
+			local at = (tilt * CF(math.cos(a) * 0.9, math.sin(a) * 0.9, -1.02)).Position
+			local out = tilt:VectorToWorldSpace(V3(math.cos(a), math.sin(a), 0.35)).Unit
+			feather(barrel, "Ruff", at, at + out * 0.62, 0.34, 0.08, i % 2 == 0 and IVORY or rgb(196, 216, 246), SP, up)
+		end
+	end
 	K.cylZ(barrel, "Bore", d * 0.75, 0.05, tilt * CF(0, 0, -1.29), hot and (v == "Maw" and rgb(255, 50, 40) or glow) or BLACK, hot and NEON or SP, SMALL)
 	if magma then
 		for k = 0, 2 do
@@ -518,7 +565,8 @@ end
 
 -- ClockworkCannon: long brass cannon on a wooden carriage with big cog wheels, a gearbox with turning cogs and a
 -- wind-up key on its back. Bog (verdigris, moss, slime) / Glacier (ice) / Meteor (molten rock) / Kraken (a kraken
--- clutching the barrel).
+-- clutching the barrel) / Nova (a dark violet howitzer with a dying star caged in its breech, gimbal rings turning
+-- round it, a starburst muzzle with a white-hot bore and embers).
 Builders.ClockworkCannon = function(b)
 	local m, y0, c, v = b.m, b.y0, b.c, b.v
 	local wood, deckMat = WOODD, MAT.WoodPlanks
@@ -532,7 +580,10 @@ Builders.ClockworkCannon = function(b)
 		wood, deckMat, tube, wheel = rgb(56, 46, 48), MAT.Basalt, rgb(58, 54, 62), rgb(90, 80, 84)
 	elseif v == "Kraken" then
 		wood = rgb(70, 52, 40)
+	elseif v == "Nova" then
+		wood, deckMat, tube, tubeMat, wheel = rgb(38, 30, 62), SP, rgb(52, 40, 82), SP, b.tr
 	end
+	local nova = v == "Nova"
 
 	P(m, "Deck", V3(3.6, 0.45, 3.6), CF(0, y0 + 0.225, 0), wood, deckMat, SOLID)
 	P(m, "DeckCap", V3(3.3, 0.12, 3.3), CF(0, y0 + 0.5, 0), K.lighter(wood, 0.15), deckMat, SOLID)
@@ -546,7 +597,7 @@ Builders.ClockworkCannon = function(b)
 	local hy = y0 + 1.14
 	local head, barrel, pivotAt = K.newHead(hy)
 	for _, sx in ipairs({ -1, 1 }) do
-		P(head, "Cheek", V3(0.34, 1.15, 2.3), CF(sx * 0.9, hy + 0.6, 0.15), wood, MAT.Wood)
+		P(head, "Cheek", V3(0.34, 1.15, 2.3), CF(sx * 0.9, hy + 0.6, 0.15), wood, nova and SP or MAT.Wood)
 		P(head, "CheekStrap", V3(0.38, 0.12, 2.34), CF(sx * 0.9, hy + 1.12, 0.15), IRON, METAL, SMALL)
 		gear(head, "Wheel", 0.72, 0.26, CF(sx * 1.25, hy + 0.85, 0.35), wheel, METAL, 12, IRON)
 	end
@@ -564,14 +615,26 @@ Builders.ClockworkCannon = function(b)
 
 	local pv = pivotAt(0.85, 0.05)
 	K.cylX(barrel, "Trunnion", 0.36, 2.0, pv, BRASS, METAL, SMALL)
-	K.ball(barrel, "Breech", 1.2, pv * CF(0, 0, 0.55), tube, tubeMat)
-	K.ball(barrel, "Knob", 0.42, pv * CF(0, 0, 1.22), b.tr, b.trm, SMALL)
+	if nova then
+		-- a dying star caged in the breech, two gimbal rings turning round it
+		local sc = pv * CF(0, 0, 0.55)
+		K.ball(barrel, "NovaCore", 0.92, sc, rgb(255, 240, 210), NEON, SMALL)
+		K.ball(barrel, "NovaCorona", 1.22, sc, rgb(255, 120, 50), NEON, { transp = 0.5, shadow = false })
+		local r1 = sc * ANG(RAD(90), 0, 0)
+		ring(group(barrel, "Gimbal", r1, { Spin = 70 }), "Gimbal", 0.64, 0.07, 0.1, r1, b.tr, b.trm, 16)
+		local r2 = sc * ANG(RAD(90 - 35), 0, 0)
+		ring(group(barrel, "Gimbal", r2, { Spin = -100 }), "Gimbal", 0.56, 0.06, 0.08, r2, { rgb(255, 150, 60), WHITE }, NEON, 14, nil, 2)
+		embers(anchor(barrel, sc, V3(0.8, 0.8, 0.8)), rgb(255, 170, 80), 4, 0.8)
+	else
+		K.ball(barrel, "Breech", 1.2, pv * CF(0, 0, 0.55), tube, tubeMat)
+		K.ball(barrel, "Knob", 0.42, pv * CF(0, 0, 1.22), b.tr, b.trm, SMALL)
+	end
 	K.cylZ(barrel, "Reinforce", 1.2, 1.5, pv * CF(0, 0, -0.15), tube, tubeMat)
 	K.cylZ(barrel, "Chase", 0.98, 1.6, pv * CF(0, 0, -1.65), tube, tubeMat)
 	K.cylZ(barrel, "Ring", 1.32, 0.16, pv * CF(0, 0, -0.9), b.tr, b.trm, SMALL)
 	K.cylZ(barrel, "Ring", 1.1, 0.14, pv * CF(0, 0, -2.2), b.tr, b.trm, SMALL)
 	K.cylZ(barrel, "Muzzle", 1.38, 0.38, pv * CF(0, 0, -2.6), b.tr, b.trm)
-	K.cylZ(barrel, "Bore", 0.74, 0.05, pv * CF(0, 0, -2.8), BLACK, SP, SMALL)
+	K.cylZ(barrel, "Bore", 0.74, 0.05, pv * CF(0, 0, -2.8), nova and rgb(255, 230, 190) or BLACK, nova and NEON or SP, SMALL)
 	P(barrel, "Sight", V3(0.12, 0.26, 0.12), pv * CF(0, 0.58, -2.3), b.tr, b.trm, SMALL)
 
 	if v == "Bog" then
@@ -598,6 +661,18 @@ Builders.ClockworkCannon = function(b)
 			P(barrel, "Crack", V3(0.06, 0.06, 1.1), pv * CF(0, 0, -1.2) * ANG(0, 0, k * TAU / 4 + 0.5) * CF(0, 0.5, 0), rgb(255, 100, 20), NEON, SMALL)
 		end
 		embers(anchor(barrel, pv * CF(0, 0, -2.8)), rgb(255, 140, 50), 5)
+	elseif nova then
+		-- a starburst round the muzzle, glowing seams down the barrel
+		for i = 0, 7 do
+			local a = i / 8 * TAU + TAU / 16
+			local at = (pv * CF(math.cos(a) * 0.62, math.sin(a) * 0.62, -2.72)).Position
+			pyramid(barrel, "Burst", 0.22, i % 2 == 0 and 0.62 or 0.4, aimY(at, pv:VectorToWorldSpace(V3(math.cos(a), math.sin(a), -0.7))),
+				i % 2 == 0 and rgb(255, 200, 110) or rgb(255, 120, 60), NEON)
+		end
+		for k = 0, 3 do
+			P(barrel, "Seam", V3(0.06, 0.06, 1.3), pv * CF(0, 0, -1.6) * ANG(0, 0, k * TAU / 4 + TAU / 8) * CF(0, 0.49, 0), rgb(255, 140, 60), NEON, SMALL)
+		end
+		embers(anchor(barrel, pv * CF(0, 0, -2.85)), rgb(255, 160, 70), 6)
 	elseif v == "Kraken" then
 		-- a kraken squatting on the breech, two tentacles wound round the brass barrel
 		local skin, dark, sucker = c, K.darker(c, 0.6), K.lighter(c, 0.55)
@@ -639,17 +714,20 @@ end
 -- TeslaTower: stepped plinth with capacitor jars, ceramic insulators, copper coil, a spiked brass crown and a
 -- crackling orb. Totem (painted thunderbird totem + storm cloud), Spire (twisted spire + orbiting rune rings), Eel
 -- (a glowing eel coiled round a copper coil), Choir (marble column + ring of golden horns), Cyclone (a spinning
--- tornado funnel over clouds), Chime (gothic chime tower), Quasar (floating crystal spire + counter-rotating rings).
+-- tornado funnel over clouds), Chime (gothic chime tower), Quasar (floating crystal spire + counter-rotating rings),
+-- Starstorm (a night-violet coil banded in gold and light, a spiked star crown, three stars circling the orb with
+-- lightning leaping between them, nebula haze at its foot).
 Builders.TeslaTower = function(b)
 	local m, y0, c, v = b.m, b.y0, b.c, b.v
-	local glow = neon(c)
+	local glow = v == "Starstorm" and rgb(178, 168, 255) or neon(c) -- neon() turns a pale lavender hot pink
 	local baseCol, baseMat = IRON, METAL
 	if v == "Totem" then baseCol, baseMat = STONE, MAT.Slate
 	elseif v == "Eel" then baseCol, baseMat = rgb(74, 80, 56), MAT.Slate
 	elseif v == "Choir" or v == "Cyclone" then baseCol, baseMat = MARBLE, SP
 	elseif v == "Chime" then baseCol, baseMat = rgb(62, 58, 78), MAT.Slate
 	elseif v == "Quasar" then baseCol, baseMat = rgb(30, 26, 44), SP
-	elseif v == "Spire" then baseCol, baseMat = rgb(52, 54, 72), METAL end
+	elseif v == "Spire" then baseCol, baseMat = rgb(52, 54, 72), METAL
+	elseif v == "Starstorm" then baseCol, baseMat = rgb(28, 24, 50), SP end
 
 	K.cylY(m, "Step1", 3.6, 0.4, CF(0, y0 + 0.2, 0), K.darker(baseCol, 0.75), baseMat, SOLID)
 	K.cylY(m, "Step2", 2.8, 0.45, CF(0, y0 + 0.62, 0), baseCol, baseMat, SOLID)
@@ -812,6 +890,35 @@ Builders.TeslaTower = function(b)
 		ring(group(head, "Ring", r2, { Spin = -80 }), "Ring", 1.42, 0.08, 0.08, r2, glow, NEON, 20, nil, 4)
 		P(head, "Jet", V3(0.12, 1.4, 0.12), CF(0, hy + 3.4, 0), WHITE:Lerp(glow, 0.5), NEON, { transp = 0.3, shadow = false })
 		orbY, orbD = 2.7, 0.45
+	elseif v == "Starstorm" then
+		K.cylY(head, "CoilCore", 0.62, 2.3, CF(0, hy + 1.15, 0), rgb(40, 34, 74), SP)
+		for i = 0, 8 do
+			local gold = i % 2 == 0
+			K.cylY(head, "Coil", 1.0 - i * 0.035, 0.09, CF(0, hy + 0.3 + i * 0.23, 0), gold and b.tr or glow, gold and b.trm or NEON, SMALL)
+		end
+		K.cylY(head, "CrownBase", 1.1, 0.18, CF(0, hy + 2.38, 0), b.tr, b.trm, SMALL)
+		for i = 0, 4 do
+			local a = i / 5 * TAU
+			local base = V3(math.cos(a) * 0.45, hy + 2.45, math.sin(a) * 0.45)
+			pyramid(head, "CrownPoint", 0.24, 0.4, aimY(base, V3(math.cos(a) * 0.5, 1, math.sin(a) * 0.5)), b.tr, b.trm)
+		end
+		orbY, orbD = 3.3, 0.78
+		-- three stars circling the orb, lightning leaping from star to star
+		local sc = CF(0, hy + 2.95, 0) -- clear of the crown points and the orb, also where the lightning chords pass
+		local sg = group(head, "StarRing", sc, { Spin = 40 })
+		local pts = {}
+		for i = 0, 2 do
+			local a = i / 3 * TAU
+			pts[i] = sc * V3(math.cos(a) * 1.3, i == 0 and 0.18 or -0.08, math.sin(a) * 1.3)
+			local out = V3(math.cos(a), 0, math.sin(a))
+			star(sg, "Star", 0.36, CFrame.lookAt(pts[i], pts[i] + out), i == 0 and rgb(255, 236, 170) or WHITE)
+		end
+		for i = 0, 2 do
+			local p0, p1 = pts[i], pts[(i + 1) % 3]
+			local mid = p0:Lerp(p1, 0.5) + V3(0, 0.15, 0)
+			bolt(sg, { p0, p0:Lerp(mid, 0.55) + V3(0.1, -0.12, 0), mid, mid:Lerp(p1, 0.45) + V3(-0.1, 0.12, 0), p1 }, WHITE:Lerp(glow, 0.4), 0.06)
+		end
+		smoke(anchor(m, CF(0, y0 + 0.9, 0), V3(2.4, 0.2, 2.4)), rgb(150, 110, 255), 3, 0.55)
 	else
 		-- Arc Reactor: insulators, copper coil, spiked brass crown, arcs to the orb
 		for i = 0, 3 do
@@ -848,13 +955,15 @@ end
 
 -- Railgun: armoured sci-fi block with a sloped glacis, light strips, capacitor cells and vents; twin dark rails with
 -- coloured caps, a glowing charge line and coil collars. Scope / Long / DarkMatter (black + violet, floating rails,
--- spinning void rings, a void core) / LastShot (ivory and gold, rainbow charge, floating rails, halo and plate wings).
+-- spinning void rings, a void core) / LastShot (ivory and gold, rainbow charge, floating rails, halo and plate wings) /
+-- Thunder (forged dark iron and bronze, a long barrel with lightning crackling between the rails, a storm cloud over
+-- the breech striking it, lightning down the base).
 Builders.Railgun = function(b)
 	local m, y0, c, v = b.m, b.y0, b.c, b.v
-	local dark, last = v == "DarkMatter", v == "LastShot"
-	local body = dark and rgb(22, 18, 32) or (last and IVORY or GUN)
-	local bodyMat = (last or dark) and SP or METAL -- dark metal mirrors the sky and turns blue
-	local paint = dark and rgb(84, 50, 150) or (last and b.tr or c:Lerp(GUN, 0.2))
+	local dark, last, thunder = v == "DarkMatter", v == "LastShot", v == "Thunder"
+	local body = dark and rgb(22, 18, 32) or (last and IVORY or (thunder and rgb(44, 42, 54) or GUN))
+	local bodyMat = (last or dark or thunder) and SP or METAL -- dark metal mirrors the sky and turns blue
+	local paint = dark and rgb(84, 50, 150) or (last and b.tr or (thunder and rgb(124, 90, 50) or c:Lerp(GUN, 0.2)))
 	local paintMat = last and b.trm or METAL
 	local glow = dark and rgb(160, 60, 255) or (last and WHITE or neon(c))
 	local RB = K.C.RAINBOW
@@ -870,6 +979,14 @@ Builders.Railgun = function(b)
 	end
 	K.cylY(m, "Turntable", 2.5, 0.2, CF(0, y0 + 1.08, 0), body, bodyMat, SOLID)
 	K.cylY(m, "TurntableRing", 2.56, 0.06, CF(0, y0 + 1.19, 0), glow, NEON, SMALL)
+	if thunder then
+		-- a lightning bolt down each side of the base
+		for k = 0, 3 do
+			local f = CF(0, y0 + 0.35, 0) * ANG(0, k * math.pi / 2, 0)
+			local function at(x, y) return (f * CF(x, y, -1.78)).Position end
+			bolt(m, { at(-0.75, 0.26), at(-0.2, 0.02), at(0.05, 0.16), at(0.7, -0.24) }, WHITE:Lerp(glow, 0.4), 0.08)
+		end
+	end
 	if dark or last then
 		local base = group(m, "Shards", CF(0, y0 + 0.9, 0), { Spin = 10 })
 		for i = 0, 3 do
@@ -890,9 +1007,22 @@ Builders.Railgun = function(b)
 		K.cylZ(head, "CellCap", 0.56, 0.12, CF(sx * 0.48, hy + 0.55, 2.12), paint, paintMat, SMALL)
 	end
 	for i = 0, 2 do P(head, "Vent", V3(1.1, 0.06, 0.14), CF(0, hy + 1.07, 0.75 + i * 0.3), BLACK, SP, SMALL) end
+	if thunder then
+		-- a small storm cloud over the breech, striking it
+		local cloud = group(head, "StormCloud", CF(0, hy + 2.3, 1.2), { Bob = 0.08, BobSpeed = 1.3 })
+		local grey, light = rgb(52, 56, 70), rgb(84, 90, 108)
+		for _, q in ipairs({ { 0, 0, 0, 1.6, 0.9 }, { -0.8, -0.12, 0.05, 1.12, 0.72 }, { 0.82, -0.08, -0.05, 1.2, 0.76 },
+			{ 0.18, 0.36, 0.1, 1.02, 0.66 }, { -0.4, 0.3, -0.12, 0.9, 0.6 } }) do
+			blob(cloud, "Cloud", V3(q[4], q[5], q[4] * 0.8), CF(q[1], hy + 2.3 + q[2], 1.2 + q[3]), q[2] > 0.1 and light or grey, SP, SMALL)
+		end
+		K.ball(cloud, "CloudFlash", 0.5, CF(0.25, hy + 2.22, 1.0), rgb(255, 236, 170), NEON, { transp = 0.35, shadow = false })
+		bolt(cloud, { V3(0.1, hy + 1.98, 1.2), V3(-0.15, hy + 1.72, 1.16), V3(0.1, hy + 1.5, 1.22), V3(-0.06, hy + 1.1, 1.18) },
+			WHITE:Lerp(glow, 0.35), 0.08)
+		sparks(anchor(cloud, CF(0, hy + 1.15, 1.18)), glow, 4, 0.3, 2)
+	end
 
 	local pv = pivotAt(1.05, -0.35)
-	local L = v == "Long" and 3.9 or (last and 4.2 or 3.1)
+	local L = v == "Long" and 3.9 or (last and 4.2 or (thunder and 3.7 or 3.1))
 	P(barrel, "Breech", V3(1.2, 0.9, 1.2), pv * CF(0, 0, 0.1), body, bodyMat)
 	P(barrel, "BreechCap", V3(1.26, 0.14, 1.0), pv * CF(0, 0.5, 0.1), paint, paintMat, SMALL)
 	local gap = (dark or last) and 0.52 or 0.42
@@ -931,6 +1061,16 @@ Builders.Railgun = function(b)
 			frame(barrel, "Coil", pv * CF(0, 0, -1.0 - k * (L - 1.2) / 2.5), gap * 2 + 0.55, 0.9, 0.16, b.tr, b.trm)
 		end
 	end
+	if thunder then
+		-- lightning crackling between the rails, sparks at the muzzle
+		for i = 0, 3 do
+			local z = -0.95 - i * (L - 1.3) / 3.6
+			local function at(x, y, dz) return (pv * CF(x, y, z + dz)).Position end
+			bolt(barrel, { at(-gap + 0.1, 0.34, 0), at(-0.1, 0.5, -0.16), at(0.08, 0.4, -0.08), at(gap - 0.1, 0.56, -0.24) },
+				rgb(255, 246, 210), 0.06)
+		end
+		sparks(anchor(barrel, pv * CF(0, 0, -L - 0.5)), glow, 6, 0.35, 3)
+	end
 	if v == "Scope" then
 		K.cylZ(barrel, "Scope", 0.38, 1.3, pv * CF(0, 0.78, -0.2), body, bodyMat)
 		K.cylZ(barrel, "ScopeHood", 0.48, 0.3, pv * CF(0, 0.78, -0.85), paint, paintMat, SMALL)
@@ -954,7 +1094,8 @@ end
 
 -- PrismEmitter: rune plinth, three heavy claws cradling a floating crystal with spinning focusing rings.
 -- Pinwheel (spinning plasma fan) / Lance (long crystal) / Aurora (waving aurora ribbons) / Lava (molten crystal in
--- basalt claws) / Needles (a bundle of nebula needles).
+-- basalt claws) / Needles (a bundle of nebula needles) / Comet (night-sky plinth with a glowing rim, a comet circling
+-- the crystal with a tail of fading stars and a sparkling wake).
 Builders.PrismEmitter = function(b)
 	local m, y0, c, v = b.m, b.y0, b.c, b.v
 	local lava = v == "Lava"
@@ -962,7 +1103,8 @@ Builders.PrismEmitter = function(b)
 	if lava then base, baseMat = rgb(52, 42, 46), MAT.Basalt
 	elseif v == "Pinwheel" then base, baseMat = GUN, METAL
 	elseif v == "Aurora" then base, baseMat = rgb(206, 214, 236), SP
-	elseif v == "Needles" then base, baseMat = rgb(42, 34, 72), SP end
+	elseif v == "Needles" then base, baseMat = rgb(42, 34, 72), SP
+	elseif v == "Comet" then base, baseMat = rgb(30, 36, 80), SP end
 	local glow = lava and rgb(255, 90, 16) or neon(c)
 	local claw, clawMat = b.tr, b.trm
 	if lava then claw, clawMat = rgb(40, 32, 36), MAT.Basalt elseif v == "Pinwheel" then claw, clawMat = rgb(200, 206, 220), METAL end
@@ -985,6 +1127,23 @@ Builders.PrismEmitter = function(b)
 		P(head, "ClawTip", V3(0.38, 0.8, 0.42), root * CF(0, 1.62, -0.74) * ANG(RAD(32), 0, 0), claw, clawMat)
 		pyramid(head, "ClawPoint", 0.36, 0.4, root * CF(0, 1.62, -0.74) * ANG(RAD(32), 0, 0) * CF(0, 0.4, 0), claw, clawMat)
 		P(head, "ClawGem", V3(0.24, 0.24, 0.08), root * CF(0, 0.9, -1.13) * ANG(RAD(-10), 0, RAD(45)), glow, NEON, SMALL)
+	end
+	if v == "Comet" then
+		-- a comet circling the crystal (outside the claws and the pitching crystal), its tail of fading stars behind it
+		local oc = CF(0, hy + 1.6, 0)
+		local cg = group(head, "Comet", oc, { Spin = 70 })
+		local R = 1.72
+		local cols = { WHITE, rgb(200, 244, 255), glow, glow, rgb(120, 160, 255), rgb(150, 120, 255), rgb(170, 110, 255) }
+		for i = 0, 6 do
+			local a = i * 0.19 -- a positive Spin turns towards smaller angles, so the tail sits at larger ones
+			K.ball(cg, i == 0 and "CometHead" or "CometTail", 0.48 - i * 0.056, oc * CF(math.cos(a) * R, -i * 0.035, math.sin(a) * R),
+				cols[i + 1], NEON, { transp = i * 0.1, shadow = false })
+		end
+		emitter(anchor(cg, oc * CF(R, 0, 0)), {
+			Texture = SPARK_TEX, Rate = 16, Lifetime = NumberRange.new(0.5, 0.8), Speed = NumberRange.new(0, 0.2),
+			Size = NumberSequence.new({ kp(0, 0.3), kp(1, 0) }), Color = ColorSequence.new(WHITE, rgb(150, 120, 255)), LightEmission = 1,
+		})
+		ring(m, "SkyRim", 1.74, 0.06, 0.1, CF(0, y0 + 0.39, 0), glow, NEON, 26)
 	end
 
 	local pv = pivotAt(1.5, 0)
@@ -1236,14 +1395,19 @@ end
 
 -- ArcaneBallista: rune stone plinth, carved cheeks, rope winch with a cog and crank, a waving banner; gold recurve
 -- limbs swept back to a drawn string and a glowing hex bolt. Harpoon (barbed harpoon, coral) / Gale (feathered wing
--- limbs, clouds, wind swirl).
+-- limbs, clouds, wind swirl) / Star (night-blue stone and lacquer, a string of light, stars on the limb tips and the
+-- bolt, a turning crown of stars joined by constellation lines over the winch).
 Builders.ArcaneBallista = function(b)
 	local m, y0, c, v = b.m, b.y0, b.c, b.v
-	local harpoon, gale = v == "Harpoon", v == "Gale"
+	local harpoon, gale, starv = v == "Harpoon", v == "Gale", v == "Star"
 	local stone, stoneMat = STONE, MAT.Slate
-	if harpoon then stone, stoneMat = rgb(204, 184, 150), SP elseif gale then stone, stoneMat = MARBLE, SP end
+	if harpoon then stone, stoneMat = rgb(204, 184, 150), SP
+	elseif gale then stone, stoneMat = MARBLE, SP
+	elseif starv then stone, stoneMat = rgb(34, 38, 84), SP end
 	local wood, woodMat = WOODD, MAT.Wood
-	if gale then wood, woodMat = rgb(236, 232, 244), SP elseif harpoon then wood = rgb(124, 88, 56) end
+	if gale then wood, woodMat = rgb(236, 232, 244), SP
+	elseif harpoon then wood = rgb(124, 88, 56)
+	elseif starv then wood, woodMat = rgb(58, 64, 124), SP end
 	local glow = neon(c)
 
 	P(m, "Plinth", V3(3.4, 0.8, 3.4), CF(0, y0 + 0.4, 0), stone, stoneMat, SOLID)
@@ -1278,7 +1442,24 @@ Builders.ArcaneBallista = function(b)
 	end
 	gear(head, "WinchCog", 0.42, 0.1, CF(0.58, hy + 0.55, 1.0), BRASS, METAL, 10, IRON)
 	bar(head, "Crank", V3(0.66, hy + 0.55, 1.0), V3(0.72, hy + 0.15, 1.25), 0.08, 0.08, IRON)
-	if not gale then
+	if starv then
+		-- a crown of stars turning over the winch, joined by constellation lines
+		local cc = CF(0, hy + 2.65, 0.45)
+		local crown = group(head, "StarCrown", cc, { Spin = 22 })
+		local pts = {}
+		for i = 0, 5 do
+			local a = i / 6 * TAU
+			pts[i] = cc * V3(math.cos(a) * 0.82, (i % 2) * 0.22 - 0.1, math.sin(a) * 0.82)
+			local out = cc:VectorToWorldSpace(V3(math.cos(a), 0, math.sin(a)))
+			star(crown, "CrownStar", i % 2 == 0 and 0.26 or 0.19, CFrame.lookAt(pts[i], pts[i] + out), i % 3 == 0 and WHITE or glow)
+		end
+		for i = 0, 5 do
+			bar(crown, "StarLine", pts[i], pts[(i + 1) % 6], 0.035, 0.035, WHITE:Lerp(glow, 0.5), NEON)
+		end
+		local north = group(head, "NorthStar", cc, { Bob = 0.1, BobSpeed = 1.6 })
+		star(north, "NorthStar", 0.36, cc * CF(0, 0.05, 0), WHITE:Lerp(glow, 0.25))
+		sparks(anchor(north, cc), glow, 3, 0.3, 1.5)
+	elseif not gale then
 		K.cylY(head, "Pole", 0.14, 2.4, CF(-0.95, hy + 1.2, 1.05), K.darker(wood, 0.7), MAT.Wood, SMALL)
 		pyramid(head, "Finial", 0.24, 0.4, CF(-0.95, hy + 2.4, 1.05), b.tr, b.trm)
 		local flag = group(head, "Banner", CF(-0.95, hy + 1.9, 1.05), { Swing = 10, SwingSpeed = 1.3, SpinAxis = V3(0, 1, 0) })
@@ -1309,15 +1490,21 @@ Builders.ArcaneBallista = function(b)
 			bar(barrel, "Limb", root, mid, 0.32, 0.28, b.tr, b.trm, nil, up)
 			bar(barrel, "Limb", mid, tip, 0.26, 0.22, b.tr, b.trm, nil, up)
 			bar(barrel, "LimbRune", root + up * 0.15, mid + up * 0.15, 0.08, 0.04, glow, NEON, nil, up)
-			K.ball(barrel, "LimbTip", 0.3, CF(tip), b.tr, b.trm, SMALL)
+			if starv then
+				star(barrel, "LimbStar", 0.24, CFrame.lookAt(tip, tip + pv.LookVector, up), WHITE:Lerp(glow, 0.3))
+			else
+				K.ball(barrel, "LimbTip", 0.3, CF(tip), b.tr, b.trm, SMALL)
+			end
 		end
 	end
 	local nock = pv * V3(0, by, 0.35)
-	bar(barrel, "String", tips[-1], nock, 0.05, 0.05, rgb(245, 238, 220), SP)
-	bar(barrel, "String", tips[1], nock, 0.05, 0.05, rgb(245, 238, 220), SP)
-	P(barrel, "Bolt", V3(0.16, 0.16, 2.9), pv * CF(0, by, -1.1), rgb(222, 200, 160), MAT.Wood, SMALL)
+	local stringCol, stringMat = rgb(245, 238, 220), SP
+	if starv then stringCol, stringMat = WHITE:Lerp(glow, 0.45), NEON end
+	bar(barrel, "String", tips[-1], nock, 0.05, 0.05, stringCol, stringMat)
+	bar(barrel, "String", tips[1], nock, 0.05, 0.05, stringCol, stringMat)
+	P(barrel, "Bolt", V3(0.16, 0.16, 2.9), pv * CF(0, by, -1.1), starv and rgb(214, 222, 246) or rgb(222, 200, 160), starv and METAL or MAT.Wood, SMALL)
 	for _, sx in ipairs({ -1, 1 }) do
-		P(barrel, "Fletch", V3(0.04, 0.28, 0.45), pv * CF(sx * 0.08, by + 0.1, 0.15) * ANG(0, 0, sx * RAD(30)), c, SP, SMALL)
+		P(barrel, "Fletch", V3(0.04, 0.28, 0.45), pv * CF(sx * 0.08, by + 0.1, 0.15) * ANG(0, 0, sx * RAD(30)), starv and glow or c, starv and NEON or SP, SMALL)
 	end
 	local tipZ = -2.8
 	if harpoon then
@@ -1333,6 +1520,17 @@ Builders.ArcaneBallista = function(b)
 		local sw = pv * CF(0, by, -2.35) * ANG(RAD(90), 0, 0)
 		ring(group(barrel, "Swirl", sw, { Spin = 180 }), "Swirl", 0.42, 0.07, 0.07, sw, { WHITE, rgb(120, 220, 255) }, NEON, 10, { transp = 0.15, shadow = false }, 3)
 		tipZ = -3.1
+	elseif starv then
+		-- the bolt carries a star on its point, trailing starlight
+		local sc = pv * CF(0, by, -2.55)
+		star(barrel, "BoltStar", 0.34, sc, WHITE:Lerp(glow, 0.3))
+		pyramid(barrel, "BoltTip", 0.26, 0.42, aimY((pv * CF(0, by, -2.7)).Position, pv.LookVector), WHITE, NEON)
+		emitter(anchor(barrel, pv * CF(0, by, -1.4), V3(0.2, 0.2, 2.2)), {
+			Texture = SPARK_TEX, Rate = 7, Lifetime = NumberRange.new(0.8, 1.3), Speed = NumberRange.new(0.1, 0.4),
+			SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new({ kp(0, 0), kp(0.3, 0.2), kp(1, 0) }),
+			Color = ColorSequence.new(WHITE, glow), LightEmission = 1,
+		})
+		tipZ = -3.15
 	else
 		hexPrism(barrel, "BoltHead", 0.24, 0.32, pv * CF(0, by, -2.5), glow, NEON)
 		pyramid(barrel, "BoltTip", 0.32, 0.45, aimY((pv * CF(0, by, -2.65)).Position, pv.LookVector), WHITE:Lerp(glow, 0.4), NEON)
@@ -1563,11 +1761,14 @@ Builders.SpiritBrazier = function(b)
 end
 
 -- AngelLance: marble steps, a column with spread feathered wings (gently beating) and a turning sun halo; a golden
--- lance with a stepped vamplate and a dawn-light blade.
+-- lance with a stepped vamplate and a dawn-light blade. Halo: an aurora halo (green, cyan and violet) with a
+-- counter-turning inner ring and aurora ribbons hanging behind it, bigger pale-mint wings, a mint blade trailing light.
 Builders.AngelLance = function(b)
 	local m, y0 = b.m, b.y0
+	local aur = b.v == "Halo"
 	local gold, goldMat = b.tr, b.trm
-	local dawn = rgb(255, 214, 90)
+	local dawn = aur and neon(b.c) or rgb(255, 214, 90)
+	local AUR = { rgb(60, 255, 170), rgb(60, 205, 255), rgb(170, 110, 255) }
 	K.cylY(m, "Step1", 3.6, 0.4, CF(0, y0 + 0.2, 0), rgb(222, 220, 232), SP, SOLID)
 	K.cylY(m, "Step1Trim", 3.66, 0.1, CF(0, y0 + 0.38, 0), gold, goldMat, SMALL)
 	K.cylY(m, "Step2", 2.8, 0.45, CF(0, y0 + 0.62, 0), MARBLE, SP, SOLID)
@@ -1580,15 +1781,25 @@ Builders.AngelLance = function(b)
 	K.cylY(head, "Capital", 1.4, 0.22, CF(0, hy + 0.98, 0.2), gold, goldMat)
 	local hc = CF(0, hy + 1.65, 0.85) * ANG(RAD(90), 0, 0)
 	local halo = group(head, "Halo", hc, { Spin = 20 })
-	ring(halo, "Halo", 1.05, 0.12, 0.1, hc, dawn, NEON, 20)
+	local hr = aur and 1.2 or 1.05
+	ring(halo, "Halo", hr, 0.12, 0.1, hc, aur and AUR or dawn, NEON, aur and 24 or 20)
 	for i = 0, 7 do
 		local a = i / 8 * TAU
-		pyramid(halo, "HaloRay", 0.2, 0.4, aimY(hc * V3(math.cos(a) * 1.12, 0, math.sin(a) * 1.12), hc:VectorToWorldSpace(V3(math.cos(a), 0, math.sin(a)))), gold, goldMat)
+		pyramid(halo, "HaloRay", 0.2, 0.4, aimY(hc * V3(math.cos(a) * (hr + 0.07), 0, math.sin(a) * (hr + 0.07)), hc:VectorToWorldSpace(V3(math.cos(a), 0, math.sin(a)))), gold, goldMat)
+	end
+	if aur then
+		ring(group(head, "HaloInner", hc, { Spin = -34 }), "HaloInner", 0.86, 0.07, 0.07, hc, { WHITE, AUR[2], AUR[1] }, NEON, 18, nil, 3)
+		-- aurora ribbons hanging behind the halo, swaying
+		for i = 0, 2 do
+			local rc = CF((i - 1) * 0.58, hy + 2.0, 1.3)
+			local g = group(head, "Ribbon", rc, { Swing = 8, SwingSpeed = 0.9 + i * 0.3, SpinAxis = V3(1, 0, 0) })
+			P(g, "Ribbon", V3(0.44, 1.6, 0.05), rc * CF(0, -0.8, 0), AUR[i + 1], NEON, { transp = 0.4, shadow = false })
+		end
 	end
 	for _, sx in ipairs({ -1, 1 }) do
 		local S = V3(sx * 0.55, hy + 1.15, 0.5)
 		local g = group(head, "Wing", CF(S), { Swing = sx * 5, SwingSpeed = 1.1, SpinAxis = V3(0, 0, 1) })
-		wing(g, S, sx, 1.0, IVORY, rgb(224, 228, 244), gold, goldMat)
+		wing(g, S, sx, aur and 1.1 or 1.0, aur and rgb(232, 255, 246) or IVORY, aur and rgb(204, 232, 255) or rgb(224, 228, 244), gold, goldMat)
 		K.ball(g, "Shoulder", 0.42, CF(S), gold, goldMat, SMALL)
 	end
 
@@ -1601,6 +1812,14 @@ Builders.AngelLance = function(b)
 	K.cylZ(barrel, "Shaft", 0.3, 2.4, pv * CF(0, 0, -1.5), gold, goldMat)
 	K.cylZ(barrel, "BladeCollar", 0.52, 0.18, pv * CF(0, 0, -2.75), gold, goldMat, SMALL)
 	gem(barrel, "Blade", 0.46, 1.7, aimY((pv * CF(0, 0, -3.65)).Position, pv.LookVector), dawn, NEON)
+	if aur then
+		emitter(anchor(barrel, pv * CF(0, 0, -3.65), V3(0.3, 0.3, 1.4)), {
+			Texture = SPARK_TEX, Rate = 8, Lifetime = NumberRange.new(0.7, 1.2), Speed = NumberRange.new(0.1, 0.4),
+			SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new({ kp(0, 0), kp(0.3, 0.22), kp(1, 0) }),
+			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, AUR[1]), ColorSequenceKeypoint.new(0.5, AUR[2]), ColorSequenceKeypoint.new(1, AUR[3]) }),
+			LightEmission = 1,
+		})
+	end
 	return (pv * CF(0, 0, -4.4)).Position, head
 end
 

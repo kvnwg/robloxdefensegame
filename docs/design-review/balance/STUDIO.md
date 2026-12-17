@@ -31,9 +31,38 @@ Also in game: Grasslands Elder Treant at wave 25, 30,491; Desert Dune Scuttler a
 
 In game, a Razor Halo at Desert wave 50 took hits of exactly 1,326.08 from Dune Scuttlers (six in a row), and from the other walkers their own share (Damage x the same world strength): Tomb Guard 1,872.11, Tomb Archer 2,184.13, Tomb Behemoth 4,056.24 (and 2,652.16 / 4,368.26 when two landed in the same tick).
 
-## 3d. A fresh profile's first run
+## 3d. A fresh profile's first run: ended at wave 22, far short of the model
 
-(below)
+**The run (2026-12-17, PC):** a fresh profile (300 Coins, Luck 1, Wooden die), solo Grasslands, Auto Roll and AUTO WAVE
+on, no DEBUG help. A test-only bot in the Client DM played it: it placed its 3 best turrets (and swapped in a better
+one as it came), sold everything else every 20 s, picked the first augment, and walked to every gold pile within 110
+studs of the plaza whose nearest monster was more than 24 studs away (only while above 40% health), else back to the
+plaza centre. It doesn't dodge or kite, so it is a weaker player than a person; treat its wave as a lower bound.
+
+| | Studio (bot) | Model (brief) | Model (today's `out/data.json`, rerun on the PC) |
+|---|---|---|---|
+| Run ended | GameOver at wave 22 (the horde, not a boss) | about wave 79 | wave 59 lost (59 cleared) |
+| Time | 10 min 31 s of run time (12 min with the lobby) | about 31 min | 26 min |
+| Wave 50 | not reached | about 16 min, about 144K Coins | |
+| Coins made | 17,047 (17,347 with the start) | | 234K kill Coins |
+| Gold picked up | 12,352 of 13,649 dropped = **90%** | 85% guessed | |
+| Rolls | 328 (Luck x1.5 at the end from an augment) | 193 item rolls by wave 22 | |
+| Load at wave 22 | lost | 0.24 (the defence 4x what the wave needs) | |
+
+- **Wave times:** wave 1 at 42 s, 5 at 2:00, 10 at 3:32, 15 at 6:08, 20 at 8:01, 21 at 9:22 (after the wave-20 boss
+  and its augment pick), 22 at 9:57; the bot died 21 s into wave 22 with 112 to 143 monsters alive.
+- **Its turrets were Uncommon:** Golden Dandelion Mortar (1 in 50), Golden Pepper Spitter (1 in 45), Golden Mint Frost
+  Fountain (1 in 65); its best pull was a structure (Iron Spike Ring, 1 in 2,500), which it doesn't place.
+- **What the model misses:** monsters destroyed 2 of its 3 best turrets during the run. Run Stats at the end: #1
+  Rainbow Rusty Ballista 285K damage (36% of all turret damage), **Gone**; #2 Golden Dandelion Mortar 267K, placed;
+  #3 Dandelion Mortar 140K, **Gone**. Turrets stand round the player, monsters hunt the player and attack what blocks
+  their way (D7), and a destroyed turret is gone for good (D4). The model keeps every turret for the whole run.
+- **The brief's 79 / 31 min vs the model today:** run from today's `tools/balance/out/data.json`, the model's first run
+  is lost at wave 60 after 26 min, not wave 79 after 31 min; something in the data changed since the brief's numbers.
+- **Roll Speed hex 1 (80 Coins):** affordable many times over after the first run (17K Coins).
+- **Verdict:** more than 5 waves from the model, so by the brief: the model's guessed constants need measuring (the
+  gold share is now measured: 90%), and turret losses aren't in the model at all. A person who kites would last
+  longer than the bot; how much longer needs a person's run (the user's, or the co-op test).
 
 ## 3h. The last boss takes 2 hits: yes
 

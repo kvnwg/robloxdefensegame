@@ -60,7 +60,7 @@ ReplicatedStorage/Shared/Util/SoldierPoses.lua 6078 3152347327
 ReplicatedStorage/Shared/Util/StructureKits.lua 10748 4175413848
 ReplicatedStorage/Shared/Util/TrapModels.lua 28836 2742347344
 ReplicatedStorage/Shared/Util/TrapRules.lua 12051 3494813017
-ReplicatedStorage/Shared/Util/TurretDesigns.lua 92176 2972359933
+ReplicatedStorage/Shared/Util/TurretDesigns.lua 105509 1261123042
 ReplicatedStorage/Shared/Util/WaveMath.lua 4666 1853438060
 ServerScriptService/Main.server.lua 804 1118704630
 ServerScriptService/Services/AugmentService.lua 5113 1063755527
