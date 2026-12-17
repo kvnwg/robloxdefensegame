@@ -172,10 +172,13 @@ function RollController:Start()
 		BackgroundColor3 = B.BandColor, BorderSizePixel = 0,
 	}, bar)
 	UIKit.corner(band, 18)
+	-- the band fades out at both ends; on the right it ends just past STRUCTURES (FOCUS, which sat at that end
+	-- mirroring ODDS, was removed 2026-12-17, and the empty dark end looked lopsided)
 	UIKit.new("UIGradient", {
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.14, B.BandTransparency or 0.3),
-			NumberSequenceKeypoint.new(0.86, B.BandTransparency or 0.3), NumberSequenceKeypoint.new(1, 1),
+			NumberSequenceKeypoint.new(0.8, B.BandTransparency or 0.3), NumberSequenceKeypoint.new(0.92, 1),
+			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, band)
 

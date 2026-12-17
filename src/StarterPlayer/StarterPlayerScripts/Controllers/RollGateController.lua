@@ -269,12 +269,12 @@ function RollGateController:Start()
 		Text = "X", FontFace = UIKit.Fonts.Display, TextSize = PR.CloseText or 13, TextColor3 = Color3.new(1, 1, 1), ZIndex = 11,
 	}, closeHit)
 	UIKit.corner(closeX, 5)
-	UIKit.stroke(closeX, 2, CL.Stroke)
+	UIKit.stroke(closeX, 2.5, CL.Stroke)
 	UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.78, Color3.fromRGB(215, 215, 215)),
 		ColorSequenceKeypoint.new(0.781, Color3.fromRGB(160, 160, 160)), ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 160, 160)),
 	}) }, closeX)
-	UIKit.new("UIStroke", { Name = "TextStroke", Color = CL.Stroke, Thickness = 1.5, LineJoinMode = Enum.LineJoinMode.Round,
+	UIKit.new("UIStroke", { Name = "TextStroke", Color = CL.Stroke, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, closeX)
 	UIKit.pressFx(closeHit)
 	UIKit.tooltip(closeHit, "Hide")
