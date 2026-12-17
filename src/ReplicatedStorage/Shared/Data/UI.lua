@@ -84,6 +84,12 @@ UI.Toasts = {
 	Seconds = 3, -- default time on screen
 	ErrorSeconds = 2.5,
 	GoldSeconds = 5,
+	-- While an open menu lies under the stack (phones), toasts wait until it closes, so none covers its buttons
+	-- (NotifyController). A toast within MenuReplySeconds of your own tap answers it and shows; held ones older than
+	-- HeldMaxAge are dropped when they are let out, HeldMax at most are kept (the newest).
+	MenuReplySeconds = 1.5,
+	HeldMaxAge = 30,
+	HeldMax = 3,
 	-- kind -> look. Icon = Data.Icons key.
 	Kinds = {
 		info = { Color = Color3.fromRGB(150, 170, 255), Icon = "Star" },

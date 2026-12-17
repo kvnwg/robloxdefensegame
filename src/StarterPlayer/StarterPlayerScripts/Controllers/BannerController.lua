@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 
 -- BannerController: on-screen announcements from Remotes.Announce.
 --  * WaveStart: first the wave camera sweep to the enemy gates (WaveCameraController, if it plays),
@@ -224,6 +225,29 @@ local function fillPortrait(vp, model)
 	return true
 end
 
+-- Frames until a new ViewportFrame has drawn: Roblox draws about one shown ViewportFrame a frame, in turn (CLAUDE.md
+-- Notes), so a new view shows after a round of them; the roll slot counts the same way (RevealController roundFrames).
+local function viewRound()
+	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if not pg then return 12 end
+	local n = 0
+	for _, d in ipairs(pg:GetDescendants()) do
+		if d:IsA("ViewportFrame") and d.Visible then
+			local shown, a = true, d.Parent
+			while a and a ~= pg do
+				if a:IsA("GuiObject") and not a.Visible then shown = false break end
+				if a:IsA("LayerCollector") then
+					if a:IsA("ScreenGui") and not a.Enabled then shown = false end
+					break
+				end
+				a = a.Parent
+			end
+			if shown then n += 1 end
+		end
+	end
+	return math.max(12, math.ceil(n * 1.1) + 6)
+end
+
 local bossToken = 0
 local function bossEntrance(name)
 	local c = Fx.Boss
@@ -369,8 +393,16 @@ local function bossEntrance(name)
 	task.spawn(function()
 		local model = findBossModel(1.2)
 		if my ~= bossToken or not model or not vp.Parent then return end
+		-- the silhouette draws while see-through and shows once its turn has come; the skull holds the frame meanwhile
+		-- (until 2026-12-17 the skull went at once and the card showed an empty backdrop until the view drew)
+		vp.ImageTransparency = 1
 		if fillPortrait(vp, model) then
+			for _ = 1, viewRound() do
+				RunService.RenderStepped:Wait()
+				if my ~= bossToken or not vp.Parent then return end
+			end
 			skull.Visible = false
+			TweenService:Create(vp, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { ImageTransparency = 0 }):Play()
 		end
 	end)
 

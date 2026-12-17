@@ -551,6 +551,11 @@ local DEBUG = {
 	WatchHitReact = function(arg, player)
 		require(script.Parent.HitReactDebug).Watch(player, arg)
 	end,
+	-- turret losses for the balance model (day 2026-12-17 BRIEF Part 6, Studio only): one row a wave; arg nil/"on",
+	-- "off", "dump" (CSV to the Output and ServerStorage.TurretLossLog), "clear"
+	TurretLossLog = function(arg, player)
+		require(script.Parent.TurretLossDebug).Command(player, arg)
+	end,
 	-- gives or takes away a game pass for the player who pressed it (default Nonstop Rolling): the shop's TEST button
 	-- only grants, this also removes it, for testing rolling with and without it
 	TogglePass = function(key, player)

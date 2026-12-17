@@ -701,6 +701,16 @@ function InventoryController:Start()
 		rebuild()
 	end
 
+	-- another menu opening (a left-rail tile, the shop, an augment pick) closes this panel, the way the menus close
+	-- each other, so nothing opens under it
+	UIKit.onMenuShown(function(frame)
+		if frame ~= panel and gui.Enabled then
+			UIKit.popOut(panel, function()
+				gui.Enabled = false
+			end)
+		end
+	end)
+
 	InventoryController.Toggle = function(category)
 		if gui.Enabled and filter == category then
 			UIKit.popOut(panel, function()

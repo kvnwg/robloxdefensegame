@@ -292,8 +292,12 @@ function UIKit._fitIcon(button)
 end
 
 ---------------------------------------------------------------- tooltips
-local tipGui, tipFrame, tipLabel
+local tipGui, tipRoot, tipFrame, tipLabel
 local tipOwner = nil
+-- Points are kept as Roblox measures AbsolutePosition and InputObject.Position: from below the top bar on desktop and
+-- from the safe area's corner on a notch phone (the upgrades tree's rule, upgrades-screen/NOTE.md). The tip sits at
+-- that point minus its layer's own corner, so it lands right on every device (until 2026-12-17 it added the top bar
+-- back, and on a notch phone a long-press tip sat off by the safe area).
 local function ensureTip()
 	if tipGui and tipGui.Parent then return end
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -301,10 +305,13 @@ local function ensureTip()
 		Name = "TooltipUI", ResetOnSpawn = false, DisplayOrder = 100, IgnoreGuiInset = true,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, pg)
+	tipRoot = UIKit.new("Frame", {
+		Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Active = false,
+	}, tipGui)
 	tipFrame = UIKit.new("Frame", {
 		Name = "Tip", BackgroundColor3 = Color3.fromRGB(28, 28, 33), BackgroundTransparency = 0.02,
 		AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), Visible = false,
-	}, tipGui)
+	}, tipRoot)
 	UIKit.corner(tipFrame, 8)
 	UIKit.stroke(tipFrame, 2.5, UIKit.Stroke)
 	UIKit.new("UIPadding", {
@@ -318,6 +325,12 @@ local function ensureTip()
 	UIKit.new("UISizeConstraint", { MaxSize = Vector2.new(240, 400) }, tipLabel)
 end
 
+-- the mouse in AbsolutePosition space (desktop: the screen point less the top bar)
+local function mousePoint()
+	return UserInputService:GetMouseLocation() - game:GetService("GuiService"):GetGuiInset()
+end
+
+-- at: a point in AbsolutePosition space
 local function showTip(owner, text, at)
 	if type(text) == "function" then
 		local ok, t = pcall(text)
@@ -330,12 +343,13 @@ local function showTip(owner, text, at)
 	tipFrame.Visible = true
 	task.defer(function()
 		if tipOwner ~= owner then return end
-		local vp = tipGui.AbsoluteSize
+		local vp = tipRoot.AbsoluteSize
 		local sz = tipFrame.AbsoluteSize
-		local x = math.clamp(at.X + 14, 4, math.max(4, vp.X - sz.X - 4))
-		local y = at.Y + 20
+		local p = at - tipRoot.AbsolutePosition
+		local x = math.clamp(p.X + 14, 4, math.max(4, vp.X - sz.X - 4))
+		local y = p.Y + 20
 		if y + sz.Y > vp.Y - 4 then
-			y = at.Y - sz.Y - 12
+			y = p.Y - sz.Y - 12
 		end
 		tipFrame.Position = UDim2.fromOffset(x, math.max(4, y))
 	end)
@@ -353,9 +367,9 @@ local function showTip(owner, text, at)
 			end
 			if shown and a and a:IsA("ScreenGui") and not a.Enabled then shown = false end
 			if shown and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
-				local m = UserInputService:GetMouseLocation() - game:GetService("GuiService"):GetGuiInset()
+				-- the mouse and the owner in the same space (an IgnoreGuiInset owner too: AbsolutePosition doesn't change)
+				local m = mousePoint()
 				local p, s = owner.AbsolutePosition, owner.AbsoluteSize
-				if a and a:IsA("ScreenGui") and a.IgnoreGuiInset then m += game:GetService("GuiService"):GetGuiInset() end
 				if m.X < p.X - 4 or m.Y < p.Y - 4 or m.X > p.X + s.X + 4 or m.Y > p.Y + s.Y + 4 then shown = false end
 			end
 			if not shown then
@@ -384,8 +398,7 @@ function UIKit.tooltip(obj, text)
 		local my = hoverToken
 		task.delay(0.3, function()
 			if my == hoverToken and obj.Visible then
-				local m = UserInputService:GetMouseLocation()
-				showTip(obj, text, m)
+				showTip(obj, text, mousePoint())
 			end
 		end)
 	end)
@@ -400,8 +413,7 @@ function UIKit.tooltip(obj, text)
 		task.delay(0.5, function()
 			if my == pressToken then
 				local p = obj.AbsolutePosition
-				local guiInset = tipGui and tipGui.IgnoreGuiInset and game:GetService("GuiService"):GetGuiInset() or Vector2.zero
-				showTip(obj, text, Vector2.new(p.X, p.Y + guiInset.Y - 70))
+				showTip(obj, text, Vector2.new(p.X, p.Y - 70))
 			end
 		end)
 	end)
@@ -999,16 +1011,39 @@ local function queueMenus()
 	menuQueued = true
 	task.defer(updateMenus)
 end
+-- UIKit.onMenuShown(fn): fn(frame) runs when a tracked menu comes on screen (the item panel closes itself when another
+-- menu opens, so a left-rail menu never opens under it: day 2026-12-17 BRIEF Part 8)
+local menuShownFns = {}
+function UIKit.onMenuShown(fn)
+	table.insert(menuShownFns, fn)
+end
 function UIKit.trackMenu(frame, screenGui)
 	if menus[frame] ~= nil then return end
 	menus[frame] = screenGui or false
-	frame:GetPropertyChangedSignal("Visible"):Connect(queueMenus)
-	frame.AncestryChanged:Connect(queueMenus)
-	if screenGui then screenGui:GetPropertyChangedSignal("Enabled"):Connect(queueMenus) end
+	local was = menuShown(frame, screenGui)
+	local function changed()
+		queueMenus()
+		local now = menuShown(frame, screenGui)
+		if now and not was then
+			for _, fn in ipairs(menuShownFns) do task.spawn(fn, frame) end
+		end
+		was = now
+	end
+	frame:GetPropertyChangedSignal("Visible"):Connect(changed)
+	frame.AncestryChanged:Connect(changed)
+	if screenGui then screenGui:GetPropertyChangedSignal("Enabled"):Connect(changed) end
 	queueMenus()
 end
 function UIKit.menuOpen()
 	return menuOpen
+end
+-- the tracked menus on screen now (NotifyController holds toasts that would cover one)
+function UIKit.shownMenus()
+	local out = {}
+	for f, g in pairs(menus) do
+		if menuShown(f, g) and f.AbsoluteSize.X > 0 then table.insert(out, f) end
+	end
+	return out
 end
 
 -- Pop frame in whenever it becomes visible (and/or whenever watchGui gets Enabled).

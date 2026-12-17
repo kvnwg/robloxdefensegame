@@ -1,0 +1,30 @@
+{
+  "_note": "Studio measurements, 2026-12-17 PC (day-2026-12-17/BRIEF.md Part 6, balance/BRIEF.md section 4). Densities from one Rare/Epic turret at the Grasslands plaza against Grasslands wave 10, a fresh admin run for each (no augments, god-mode player); hits per shot include overkill hops. Wave and boss seconds count from the wave start, so the boss walk from its rift is in them; BossSeconds stays the default. Structures: one each round the plaza at Grasslands wave 50 (traits Ironclad/Sturdy: health only), averaged over the 5 s windows they hit in (pad: its landing damage over the whole time; barracks: its 30 s report); almost every hit killed, so these are limited by the monsters that walked in, a floor for stronger monsters. Raw numbers in _measured. Read by model.py load_calibration (keys starting with _ are ignored).",
+  "BlastDensity": 0.035,
+  "LineDensity": 0.013,
+  "AuraDensity": 0.0016,
+  "PickupShare": 0.9,
+  "StructureMeasured": {
+    "BladedRing": {"Dps": 5004, "Mult": 1},
+    "IronPendulumGate": {"Dps": 1227, "Mult": 1},
+    "StormPylons": {"Dps": 2430, "Mult": 1},
+    "SunforgeBrazier": {"Dps": 1293, "Mult": 1},
+    "GalePad": {"Dps": 1142, "Mult": 1},
+    "ShieldbearerGarrison": {"Dps": 3250, "Mult": 1}
+  },
+  "_measured": {
+    "turrets_wave10": {
+      "JollyCrackerCannon": {"Role": "Cannon", "Tier": "Rare", "HitsPerShot": 3.28, "KillsPerShot": 2.85, "WaveSeconds": 26.8, "BossSeconds": 26.5},
+      "GaleFanCannon": {"Role": "Rocket", "Tier": "Rare", "HitsPerShot": 2.75, "KillsPerShot": 1.96, "WaveSeconds": 32.4, "BossSeconds": 32.4},
+      "HarpoonCrossbow": {"Role": "Ballista", "Tier": "Rare", "HitsPerShot": 2.30, "KillsPerShot": 1.60, "WaveSeconds": 37.2, "BossSeconds": 36.7},
+      "PlasmaPinwheel": {"Role": "Beam", "Tier": "Epic", "HitsPerShot": 1.83, "KillsPerShot": 1.36, "WaveSeconds": 23.8, "BossSeconds": 23.8},
+      "SparkCoil": {"Role": "Tesla", "Tier": "Rare", "HitsPerShot": 3.49, "KillsPerShot": 2.08, "WaveSeconds": 35.8, "BossSeconds": 35.8},
+      "SunflowerGatling": {"Role": "Gatling", "Tier": "Rare", "HitsPerShot": 1.37, "KillsPerShot": 0.44, "WaveSeconds": 36.2, "BossSeconds": 35.3},
+      "ThornVineLauncher": {"Role": "Archer", "Tier": "Rare", "HitsPerShot": 2.48, "KillsPerShot": 1.90, "WaveSeconds": 27.6, "BossSeconds": 27.4},
+      "HawkEyeSniper": {"Role": "Sniper", "Tier": "Epic", "HitsPerShot": 5.87, "KillsPerShot": 5.70, "WaveSeconds": 11.8, "BossSeconds": 4.7},
+      "DandelionMortar": {"Role": "Mortar", "Tier": "Uncommon", "HitsPerShot": 7.88, "KillsPerShot": 2.05, "WaveSeconds": null, "BossSeconds": null, "Note": "destroyed by the horde after 60 shots; the boss (19,571 health) was at 82% then"}
+    },
+    "boss_wave10_health": 19571,
+    "pickup_share_fresh_runs": {"fresh-among": 0.80, "fresh-apart": 0.78, "fresh-walls": 0.88, "last_night_3d": 0.90}
+  }
+}

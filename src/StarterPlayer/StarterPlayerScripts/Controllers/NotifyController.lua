@@ -8,6 +8,7 @@
 -- No toasts for collection progress (new Index entries, quests, achievements, titles, skins; user request 2026-12-17).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local CollectionService = game:GetService("CollectionService")
 
@@ -19,8 +20,37 @@ local NotifyController = {}
 
 local T = UIData.Toasts
 local holder, holderScale
-local toasts = {} -- newest first: { Frame, Slot, H, Dying }
+local toasts = {} -- newest first: { Frame, Slot, H, Dying, Text, Kind, Opts, Reply }
 local pending = {} -- toasts asked for before Start built the holder
+local held = {} -- toasts waiting for the open menu under the stack to close: { text, kind, opts, at }, oldest first
+local lastTap = -math.huge -- the player's last click or tap (a toast right after it answers it)
+
+-- An open menu lies under the toast stack (on phones the windows fill the screen; on desktop they sit in the
+-- middle, clear of the stack). Then toasts wait until it closes, so none covers its buttons (day BRIEF Part 8:
+-- roll toasts sat over the Nonstop price button for seconds), except one that answers your own tap.
+local function menuUnder()
+	if not holder or not holder.Parent then return false end
+	local hx0 = holder.AbsolutePosition.X
+	local hx1 = hx0 + holder.AbsoluteSize.X
+	local hy0 = holder.AbsolutePosition.Y
+	local hy1 = hy0 + (T.Height or 44) * 3 * (holderScale and holderScale.Scale or 1)
+	for _, f in ipairs(UIKit.shownMenus()) do
+		local p, z = f.AbsolutePosition, f.AbsoluteSize
+		if p.X < hx1 and p.X + z.X > hx0 and p.Y < hy1 and p.Y + z.Y > hy0 then
+			return true
+		end
+	end
+	return false
+end
+local function isReply()
+	return os.clock() - lastTap <= (T.MenuReplySeconds or 1.5)
+end
+local function hold(text, kind, opts)
+	table.insert(held, { text, kind, opts, os.clock() })
+	while #held > (T.HeldMax or 3) do
+		table.remove(held, 1)
+	end
+end
 
 local function maxToasts()
 	local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1000, 800)
@@ -65,6 +95,11 @@ function NotifyController.Toast(text, kind, opts)
 		table.insert(pending, { text, kind, opts })
 		return
 	end
+	local reply = isReply()
+	if not reply and menuUnder() then
+		hold(text, kind, opts)
+		return
+	end
 	local look = T.Kinds[kind] or T.Kinds.info
 	local gold = look.Gold == true
 	local color = look.Color
@@ -107,7 +142,7 @@ function NotifyController.Toast(text, kind, opts)
 	}, card)
 	UIKit.corner(timer, 2)
 
-	local e = { Frame = card, Slot = slot, H = h }
+	local e = { Frame = card, Slot = slot, H = h, Text = text, Kind = kind, Opts = opts, Reply = reply }
 	table.insert(toasts, 1, e)
 	-- too many: drop the oldest
 	local limit = maxToasts()
@@ -280,6 +315,42 @@ function NotifyController:Start()
 		NotifyController.Toast(p[1], p[2], p[3])
 	end
 	table.clear(pending)
+
+	-- Toasts and open menus (see menuUnder): clicks and taps mark replies; when a menu comes up under the stack the
+	-- toasts on screen (not replies) wait with the new ones; when it goes they come back, oldest first
+	UserInputService.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch
+			or input.KeyCode == Enum.KeyCode.ButtonA or input.KeyCode == Enum.KeyCode.Return then
+			lastTap = os.clock()
+		end
+	end)
+	local under = false
+	task.spawn(function()
+		while holder.Parent do
+			task.wait(0.2)
+			local now = menuUnder()
+			if now and not under then
+				for i = #toasts, 1, -1 do
+					local e = toasts[i]
+					if not e.Dying and not e.Reply then
+						hold(e.Text, e.Kind, e.Opts)
+						dismiss(e)
+					end
+				end
+			elseif not now and under and #held > 0 then
+				local out = held
+				held = {}
+				for _, h in ipairs(out) do
+					if os.clock() - h[4] <= (T.HeldMaxAge or 30) then
+						NotifyController.Toast(h[1], h[2], h[3])
+						task.wait(0.12)
+					end
+				end
+			end
+			under = now
+		end
+	end)
 
 	remotes:WaitForChild("Notify").OnClientEvent:Connect(function(text, kind)
 		text = tostring(text)

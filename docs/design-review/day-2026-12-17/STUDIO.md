@@ -84,6 +84,115 @@ server).
 
 Note with both passes and the steps: `../perf-pass/NOTE.md` ("Second pass"). Commit dfb0f7f.
 
+## Part 6: balance measurements for the model
+
+All on the PC, 2026-12-17. The CSVs (one row a wave, the BRIEF's header) are in `tools/balance/measured/`; the
+measurements for the model are in `tools/balance/calibration.json`. No tuned number was changed.
+
+### The four runs
+
+Last night's 3d bot: Auto Roll and AUTO WAVE on, a fresh profile unless said. The DEBUG `TurretLossLog` was on
+(`Services.TurretLossDebug`).
+
+| Run | Reached | Time | Turrets lost | Last night | Model |
+|---|---|---|---|---|---|
+| `fresh-among` | wave 31 (died in wave 30) | 11:52 | 1 (Uncommon, wave 11) | wave 22 in 10:31 | 59 |
+| `fresh-apart` | wave 25 | 9:59 | 1 (Uncommon, wave 10) | | 59 |
+| `fresh-walls` | wave 25 | 10:52 | 8 (waves 20 to 25) | | 59 |
+| `desert-r1` | wave 82 (revived at 81) | 32:43 | 25 (16 in wave 81, 9 in 82) | wave 70 in 28:35 | lost at 87 |
+
+- **Fresh profile:** losing turrets isn't what ends these runs. The bot loses one turret and then dies itself. It
+  buys no upgrades and plays at Luck 1 to 3, so it isn't the model's reference player.
+- **Turrets apart** (a tight group 31 to 33 studs out, away from the rifts): the turrets were safe, but the player took
+  more hits (lowest health 38 to 52% from wave 12).
+- **Walls** (3 best walls or rooms 28 studs out on the rift side, re-placed as they fell):
+  - no turret took a hit in waves 1 to 17;
+  - from wave 18 the walls fell, and the horde piled into the turret ring: 57 to 207 hits a wave;
+  - waves ran 30 to 51 s instead of 15 to 20.
+
+  Walls put the losses off, but made them bigger.
+- **Desert, rebirth 1:** no turret lost until wave 81, then 25 in two waves.
+  - Turret damage starts at wave 69.
+  - It is a collapse at the end, not a slow drain.
+  - Wave 10 at 1:52, 30 at 7:11, 50 at 14:26, 70 at 23:30, 80 at 30:05.
+- **Gold picked up:**
+  - 80%, 78% and 88% in the fresh runs;
+  - 9% in Desert, where the bot sheltered from the heat from wave 74 on.
+
+  `PickupShare` is set to 0.9 as the BRIEF asked. The Desert number says sheltering worlds need their own.
+
+### The model's guesses (balance BRIEF section 4)
+
+**Turrets:**
+- **Set-up:**
+  - one turret at the plaza (8, 8), no mutation;
+  - Grasslands wave 10, a fresh admin run for each, so no augments;
+  - god mode on;
+  - a server probe counts each shot's monsters hit and killed (overkill hops included).
+- **Wave and Boss columns:** seconds from the wave start, so the boss's walk in from its rift is in them.
+
+| Turret | Role, tier | Hits a shot | Model's guess | Kills a shot | Wave 10 cleared | Boss dead |
+|---|---|---|---|---|---|---|
+| Jolly Cracker Cannon | Cannon, Rare | 3.28 | 3.96 | 2.85 | 26.8 s | 26.5 s |
+| Gale Fan Cannon | Rocket, Rare | 2.75 | 3.19 | 1.96 | 32.4 s | 32.4 s |
+| Dandelion Mortar | Mortar, Uncommon | 7.88 | 6.86 | 2.05 | never: destroyed after 60 shots | at 82% then |
+| Harpoon Crossbow | Ballista, Rare | 2.30 | 6.05 | 1.60 | 37.2 s | 36.7 s |
+| Hawk Eye Sniper | Sniper, Epic | 5.87 | about 13 | 5.70 | 11.8 s | 4.7 s |
+| Plasma Pinwheel | Beam, Epic | 1.83 | 13.87 | 1.36 | 23.8 s | 23.8 s |
+| Spark Coil | Tesla, Rare | 3.49 | 5 | 2.08 | 35.8 s | 35.8 s |
+| Sunflower Gatling | Gatling, Rare | 1.37 | 1 | 0.44 | 36.2 s | 35.3 s |
+| Thorn Vine Launcher | Archer, Rare | 2.48 | 1 | 1.90 | 27.6 s | 27.4 s |
+
+The densities are now in `calibration.json`:
+
+| Density | Model | Measured | Verdict |
+|---|---|---|---|
+| Blast | 0.04 | 0.035 | about right |
+| Line | 0.05 | 0.013 | the guess is 4x too high |
+| Aura | 0.012 | 0.0016 | the guess is 7x too high |
+
+A late horde is denser than wave 10 with one turret, so these are a floor. `BossSeconds` stays 25, because the boss
+times include the walk.
+
+**What this does to the model:** `sim.py` with the file against without it:
+
+| Milestone | Without the file | With the measured numbers | Target |
+|---|---|---|---|
+| Rebirth 3 | 6.6 h | 11.0 h | 7 h |
+| Rebirth 4 | 16.9 h | 29.0 h | 14 h |
+| End | rebirth 8 at 39.3 h | world 8 wave 89 after 80 h | |
+
+So by the model's own measure the tuned game is now harder than the targets, before turret losses go in. That is the
+same direction as the bot runs, which fall short of the model. The cloud session's re-run of the tuner will read the
+file.
+
+**Structures that fight:**
+- **Set-up:**
+  - Grasslands wave 50, one of each round the plaza;
+  - traits Ironclad or Sturdy, which change health only, so Mult 1;
+  - averaged over the 5 s windows they hit in. The pad is its landing damage over the whole time, the barracks its
+    `SoldierReport` difference.
+- **The axe arch** stood off the path in the first wave and logged nothing. It was moved to (50, 15) and measured
+  alone in a second wave 50.
+
+`python tools/balance/structure_dps.py` now prints the measured column. The figures are multiples of a same-odds
+single-target turret:
+
+| Structure | Kind, tier | Damage a second | Measured | Guess: light / crowd / packed |
+|---|---|---|---|---|
+| Iron Pendulum Gate | AxeArch, Rare | 1,227 | 0.74 | 0.06 / 1.21 / 5.58 |
+| Bladed Ring | Spikes, Epic | 5,004 | 0.56 | 0.06 / 1.29 / 3.85 |
+| Shieldbearer Garrison | Barracks, Epic | 3,250 | 0.55 | 1.20 |
+| Sunforge Brazier | Brazier, Epic | 1,293 | 0.18 | 0.11 / 2.36 / 2.70 |
+| Storm Pylons | ShockFence, Epic | 2,430 | 0.18 | 0.06 / 1.30 / 7.28 |
+| Gale Pad | LaunchPad, Epic | 1,142 | 0.08 | 0.19 / 0.19 / 0.96 |
+
+At Grasslands wave 50 nearly every hit kills: the ring killed 52 of the 55 monsters it hit in its best window, about
+975 health each. So these numbers count the monsters that walked into each structure, not how hard it hits.
+- They sit between the "light" and "crowd" guesses.
+- The barracks does half its guess.
+- For stronger monsters (Desert on) they are a floor.
+
 ## Parts 9 to 12
 
 Their lines are in `docs/FIXES.md` Done, each with its own Studio check (commits 87ac3ed, 13ed597, babb80d, ae7fcaa).

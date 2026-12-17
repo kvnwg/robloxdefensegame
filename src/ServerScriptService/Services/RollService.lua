@@ -604,11 +604,15 @@ function RollService:Init()
 	end)
 	-- Roll log: wave starts and ends (RunManager sets WaveLive); workspace attribute RollLog = true turns it on at start
 	if workspace:GetAttribute("RollLog") == true then self:SetLog(true) end
+	-- (a run start sets WaveLive false from unset: no wave ended there, so only a live wave's end is logged)
+	local wasLive = RunState:GetAttribute("WaveLive") == true
 	RunState:GetAttributeChangedSignal("WaveLive"):Connect(function()
-		if rollLog then
+		local live = RunState:GetAttribute("WaveLive") == true
+		if rollLog and live ~= wasLive then
 			logLine(("wave %s %s"):format(tostring(RunState:GetAttribute("Wave")),
-				RunState:GetAttribute("WaveLive") == true and "STARTED (rolling)" or "OVER (break: rolling waits)"))
+				live and "STARTED (rolling)" or "OVER (break: rolling waits)"))
 		end
+		wasLive = live
 	end)
 
 	-- Auto Roll loop (free, D3): rolls for each player with AutoRollOn; Roll() checks the wave (RollGate), pacing,
