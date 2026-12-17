@@ -38,6 +38,20 @@ From this session's own transcript:
 Covered by the later full syncs: Studio and `src/` match, and `tools/verify_export.py` reports 297 scripts with
 0 problems.
 
+## Part 4: the cutscene's counter climbs to the item's own odds
+
+Seen working on desktop and phone with Luck x1M and forced pulls. Each pull was paused on its beats
+(`CutsceneHoldAt`).
+- **SURGE:** "1 in 2B+" on the last beat, then the stamp "1 in 3B" for a 1 in 2.5B item.
+- **CATACLYSM:** 50B+ scrambling below 100B+, then "1 in 500B+" in its pill after the fracture roll, then the stamp
+  "1 in 550B". On the phone: "1 in 2T+", then "1 in 3T".
+- **The pill:** it is sized from the text's bounds after the roll, so it fits.
+
+Screenshots and the note: `../roll-cutscene/` (`counter-*.jpg`, NOTE.md). Commit 9333c0a.
+
+Fixed on the way: a PHOTO button from an earlier Legendary+ pull sat on top of the next cutscene. It now hides while a
+cutscene plays.
+
 ## Parts 9 to 12
 
 Their lines are in `docs/FIXES.md` Done, each with its own Studio check (commits 87ac3ed, 13ed597, babb80d, ae7fcaa).
