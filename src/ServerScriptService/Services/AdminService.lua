@@ -341,7 +341,13 @@ function AdminService:Init()
 		remote.Parent = Remotes
 	end
 	remote.OnServerInvoke = function(player, action, arg)
-		if not AdminAuth.IsAdmin(player) then return { Ok = false, Msg = "Admins only" } end
+		if not AdminAuth.IsAdmin(player) then
+			-- one Output line per player every 10 s (an exploit spamming the remote can't flood it)
+			if RateLimit(player, "AdminRefused", 10) then
+				warn(("[AdminService] refused %s (%d): not an admin (%s)"):format(player.Name, player.UserId, string.sub(tostring(action), 1, 40)))
+			end
+			return { Ok = false, Msg = "Admins only" }
+		end
 		local fn = type(action) == "string" and A[action]
 		if not fn then return { Ok = false, Msg = "Unknown action" } end
 		if action ~= "State" and not RateLimit(player, "Admin", Admin.RateSeconds or 0.12) then

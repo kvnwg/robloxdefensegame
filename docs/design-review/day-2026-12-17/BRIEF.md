@@ -287,9 +287,55 @@ session dropped its half-built version of them and won't touch PanelKit, the pan
    in a row, a screenshot of a pad mid-throw with several monsters in the air, and `Stats` HeartbeatTimeMs with and
    without a pad in a busy road (300 alive).
 
+## Part 11: the admin panel and Luck 3x, ready to sync (added during the day)
+Asked in the cloud chat after Part 10; the code is in `src/`. FIXES lines (all 2026-12-17):
+- "for the sake of testing, give me a button to press for admina ccess that lets me have finitite gold"
+- "use any turret i want/only use turrets i roll at a certain upgrade level"
+- "play whatever level i desire, etc."
+- "also let me set my gold to whatever amount fo gold i wouldve earned by that level. like if im on wave 82, i should
+  be able to set my gold to the amount i wouldve earned at that level"
+- "luck upgrades should be 3x stronger,"
+
+Still coming from the cloud in a later Part (don't start it from its FIXES line): turrets inside spiked rings. The menu
+tabs and the wave card stay yours; the admin window only uses `PanelKit.header`, `tabStyle`, `flash` and the
+`TabsY` / `BodyBelowTabs` numbers, and finds the left rail by its name (`ProgressUI` … `LeftRail`).
+
+**Sync** as in Part 9 (your own Studio edits first, then pull, then `verify_export`). Changed in git since your
+8b28c2b:
+- Data: `UpgradeTree` (Luck hexes, Roll Speed prices), `Dice` (the top six prices), `Worlds` (monster strength from
+  Desert on), `GameConfig` (`Combat.StructureDamageMult`), **new** `Admin`;
+- Util: `NumberFormat` (∞ and `Parse`), **new** `CoinsByWave`;
+- Services: `Wallet`, `RunManager`, `CombatService`, `PartyService`, `RunPlayerService`, `ProgressionService`, **new**
+  ModuleScripts `AdminAuth` and `AdminService`; the Script `Main` (`AdminService` is last in ORDER; `AdminAuth` is only
+  required, not in ORDER);
+- Controllers: `UIKit` (∞ in `numberTo`), **new** ModuleScript `AdminController` (it has a Start; ClientMain starts it).
+- `Remotes.AdminRequest` is made by `AdminService` at run time: nothing to create for it.
+
+**Check each, then move its FIXES line to Done with the proof:**
+1. **Admin panel:** TESTING "Admin panel" steps 1 to 9.
+   - Design quality bar: desktop and phone screenshots of every tab, at least two critique rounds. It is built from the
+     game's tokens (Theme.Row cards, the red `Admin.Color` window), but nobody has seen it yet. Look hard at:
+     - rows that wrap (`UIListLayout.Wraps`) on a phone: the world grid, the chips, the per-branch rows;
+     - the cards' automatic height with the checker inside, and the text inside them (cut off? overlapping?);
+     - the phone scroll body (a ~374 px window leaves ~224 px under the tabs): can every card be reached?
+     - the pill under your new, shorter rail (Index | Stats | Quests): right under it, not over a tile, not cut off at
+       the bottom on a phone; it hides while a menu is open;
+     - the tab strip: if your header group tabs (`PanelKit.tabStrip`) read better, switch it to them.
+     Tune `Data.Admin` (sizes, colours) or `AdminController`, and say what you changed and why. Save them in
+     `docs/design-review/admin-panel/` with a short NOTE.md.
+   - Step 4's numbers: Grasslands waves 1-81 pay 1.11M at x1 in the panel; a hand-played waves 1 to 5 against the
+     panel's wave 6 number.
+   - Step 7 from the lobby in Studio (in place) and step 7's JUMP TO WAVE during a wave and during a break.
+   - Step 10 in Studio instead of live: a Local Server test with 2 players, `Data.Admin.Studio` false and
+     `UserIds = { -1 }` for the test (Player1 is -1, Player2 is -2): Player2 sees no pill and its console call is
+     refused with the Output line; put both back before you save. Step 11 needs the published game: leave it to the user.
+2. **Luck 3x:** TESTING "Luck hexes 3x" steps 1 and 2 (the Luck I card and Run Stats' Luck with the branch at 2 and
+   at 10). The balance report is already re-run (`docs/design-review/balance/REPORT.md`).
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
 - whether the lag is Studio or the game, what you cut, and what they can change on their side;
 - the four bot runs' waves;
-- what Part 8 fixed.
+- what Part 8 fixed;
+- for Parts 9 to 11: which lines moved to Done, and anything you changed after looking at the screenshots.

@@ -122,7 +122,7 @@ The player equips their best die. Each die has a name, a rarity color, a Luck mu
 
 ## Upgrade tree (permanent, bought with Coins since D17)
 Nodes, each with levels that get more expensive:
-- Luck: +20% Luck per level
+- Luck: +60% to +360% Luck per hex, x17.5 with all ten (3x stronger since 2026-12-17, "luck upgrades should be 3x stronger"; was +20% to +120%)
 - Money: +25% Cash earned per level
 - Roll Speed: faster roll animation per level
 - Storage: +5 inventory slots per level
@@ -476,7 +476,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Dice need rebirths** (`Data.Dice` `Rebirths`, checked by `ProgressionService` BuyDie; DicePanel and LobbyDiceShop show a grey REBIRTH N): none up to Ruby, 1 Amethyst–Platinum, 2 Diamond–Sunfire, 3 Aurora–Quasar, 4 Pulsar–Astral, 5 Omniverse and Infinity. Without a rebirth your Luck stops growing while monsters keep growing.
 - **Monster strength per world** (`WaveMath.Health`): `Waves.HealthMult` and `FinalBossMult` (new), `HealthGrowthPerWave` (Desert 10% a wave, Snow and later 5%), `BossHealthMult`.
 - **Hits on structures grow with the monsters** (`WaveMath.StructureDamage`): Damage x the world's monster strength x `Combat.StructureDamageMult` (0.048), never less than the old hit (so Grasslands hits are as before).
-- Roll Speed hexes cost 80 to 800K; each world's `CoopPreset.Luck` is what a pair needs to clear it, never lower than before; 7 turrets and 5 structures ("Expansion 4") fill the gaps of the item ladder.
+- Roll Speed hexes cost 30 to 600K (the tuner moved them with the Luck 3x re-run, 2026-12-17); each world's `CoopPreset.Luck` is what a pair needs to clear it, never lower than before; 7 turrets and 5 structures ("Expansion 4") fill the gaps of the item ladder.
 
 ### D21. Gold on the ground (user request 2026-12-16, review `docs/design-review/gold-drops/`)
 - "money shouldn't go directly into ur pocket. u should have to go collect the gold on the ground."
@@ -556,6 +556,17 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **The icon:** after every wave (in a run, wave 1 or later, no wave live) while gold of yours lies on the ground (D21), a COLLECT ALL icon springs in at the top of the right column, under the Claim pill, made like the featured offer (`HUDController` burstButton, teal art, turning rays): a coin bag rocks, coins hop out of it, and the gold waiting sits on a tilted tag ("+1.2K"). It hides when the next wave starts or the ground is empty. Phones too. Toasts drop below it (`ToastAvoid`).
 - **With the pass** (player attribute `Pass_CollectAll`) a tap pays every pile of yours (`MonetizationRequest` "CollectAll" → `CoinDropService:CollectFor`, which checks the same rule: in a run, no wave live): the piles fly in from all over the map in a stream (`CoinDrops.Fly.All`, a low whoosh `Audio.Sfx.CollectAll`). **Without it** the line under the title shows the price (TEST in Studio while the id is 0) and a tap prompts the pass (`ShopPanel.Buy`); bought within `AutoAfterBuy` (120 s) of that tap, the gold is collected at once.
 - It is also a card in the SHOP's Passes (`Data.Monetization.GamePasses.CollectAll`, a short last row is centred). Solo and co-op alike: it only moves your own gold. Code: `Controllers.CollectAllController`, tuning `Data.UI.Hud.CollectAll`.
+
+### D32. Admin panel (user request 2026-12-17, for testing)
+- "for the sake of testing, give me a button to press for admina ccess that lets me have finitite gold, use any turret i want/only use turrets i roll at a certain upgrade level, play whatever level i desire, etc. also let me set my gold to whatever amount fo gold i wouldve earned by that level".
+- **Who:** everyone in a Studio playtest (`Data.Admin.Studio`); live, the game's owner (rank `GroupRank` of the owning group) and `Data.Admin.UserIds`. `Services.AdminAuth` decides (player attribute `IsAdmin`); `Services.AdminService` checks every `Remotes.AdminRequest` again, rate-limits it and refuses the rest (Output line).
+- **The ADMIN pill** (`Controllers.AdminController`) sits under the left tile rail and opens a window with five tabs:
+  - **COINS:** Infinite Coins (`Wallet`: the Coins read ∞ = `Admin.InfiniteCoins` 1e300, spending takes nothing, the real balance stays underneath; saved as `AdminInfinite`), set or add any amount (`NumberFormat.Parse`), and what a run of a world pays up to a wave (`Util.CoinsByWave`: kill Coins and wave-clear bonuses with your Coin multipliers, Cleared adds the clear bonus, optionally the earlier worlds), set with one tap.
+  - **ITEMS:** any turret or structure with a mutation, trait and count into the bag (during a run), CLEAR BAG.
+  - **PROGRESS:** upgrade branches to a level, any die, rebirths, unlock every world, set as new player, RESTORE (`AdminBackup`, taken before the first change).
+  - **PLAY:** a solo run in any world at any wave (`PartyService:AdminStart`; `RunManager:StartRun` `StartWave` opens the break before it; live it goes through the teleport data and the run server checks the admin again), jump to a wave, back to the lobby, god mode (`AdminGod`: an invisible ForceField, health kept full), heal, kill all, next boss.
+  - **TOOLS:** the Studio debug actions (`Data.Admin.Tools`, run by `RunManager:Debug` for the admin only), live too.
+- Admin runs count for records like any run.
 
 ## Map rules (all worlds)
 

@@ -871,3 +871,59 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 4. With the pass, after the next wave: no price line, a tap collects. Command bar during a wave: `game.ReplicatedStorage.Remotes.MonetizationRequest:InvokeServer("CollectAll")` returns false, "Collect All works after the wave".
 5. SHOP: a Collect All card in Passes (teal, coin bag, "COLLECT ALL", R$ 299); the Passes grid's last row is centred.
 6. Co-op (2 test clients): each sees only their own icon and amount; one collecting leaves the other's piles alone.
+
+### Admin panel (2026-12-17, D32)
+Who gets it: everyone in a Studio playtest (`Data.Admin.Studio`); in a live server only the game's owner (rank 255 of
+the owning group for a group game) and the user ids in `Data.Admin.UserIds`. The server checks every request.
+1. Lobby, desktop: a red ADMIN pill with a crown sits just under the left tile rail. Tap it: the ADMIN window opens over
+   the game with five tabs (COINS, ITEMS, PROGRESS, PLAY, TOOLS) and a status line under them; X or the pill again
+   closes it, and the pill hides while another menu is open. Phone (Device emulator, iPhone landscape): the pill sits
+   under the rail at the top left and a tap just beside it opens the panel too (44 px touch area); the window fills most
+   of the screen and every tab's page scrolls to its last card. Desktop and phone screenshots of every tab.
+2. COINS, Infinite Coins ON: the Coins chip reads "∞" and the line beside the switch shows the real balance. Buy the
+   dearest die your rebirths allow (PROGRESS: rebirths 5 opens them all) and a row of upgrade hexes: the chip stays "∞",
+   the real balance doesn't move. OFF: the chip shows the real balance again and buying lowers it. It is saved in the
+   profile (`AdminInfinite`), so with real saves it is still on after a rejoin.
+3. COINS, Set Coins: type `1.5M` and SET: Coins 1.5M; `2,500` and ADD: +2,500; the quick-add chips add 1K to 1Qa;
+   `abc` flashes "Type an amount first".
+4. COINS, Coins earned by a wave: in a Grasslands run on wave 82 the picker starts at 82 and reads about 1.11M Coins
+   with Coin multiplier x1 ("waves 1-81: kills … + wave clears …"; the balance model's
+   `tools/balance/out/coins_by_wave.json` has the same sum). SET COINS TO 1.11M sets them. Pick Cleared: the clear bonus
+   is added. Volcano with WITH EARLIER WORLDS adds what clearing Grasslands to Swamp pays. Check one small wave by hand
+   too: in a fresh run, play waves 1 to 5 picking up all the gold; the Coins you gained ≈ the panel's number for wave 6.
+5. ITEMS (in a run): search "thorn", filter STRUCTURES and Infinite: the Endless Thornwheel shows; pick Void, a trait and
+   x3, GIVE: three land in your bag (the panel's bag count rises; the bag is not overfilled: "Bag full" when it is).
+   Give an Infinite turret and place it (screenshot). CLEAR BAG asks "TAP AGAIN" and then empties the bag. In the lobby
+   the status line says items go to your bag during a run.
+6. PROGRESS: every branch to 0, WOODEN ONLY, rebirths 0, CLEAR BAG, then let Auto Roll run a few waves: only low tiers
+   come and Run Stats' Luck reads x1 from upgrades. Every branch MAX, the best die, 5 rebirths: rarer ones come, and the
+   Luck in Run Stats matches (dice × upgrades × rebirths). The turret and structure caps follow the rebirths (`TurretLimit`).
+   UNLOCK EVERY WORLD opens worlds 1-5 in the PLAY menu (6-8 stay COMING SOON). SET AS NEW PLAYER asks "TAP AGAIN" and
+   gives 300 Coins, Wooden, no upgrades, 0 rebirths. RESTORE brings back what you had before your first admin change
+   (it shows when that backup was made).
+7. PLAY, from the lobby: pick Volcano and wave 82, START: the run starts in Volcano in the break before wave 82 (START WAVE
+   reads 82; once started the wave card reads 82 and Volcano monsters come). In the run: pick 40, JUMP TO WAVE: the wave card reads 40.
+   BACK TO LOBBY asks "TAP AGAIN" and ends the run. A world whose map isn't in `ServerStorage.WorldMaps` yet has dimmed text and flashes "has no map yet".
+8. PLAY, God mode ON during a wave: monsters hit you and your health stays full; you can't die. It stays on after a
+   respawn (and, with real saves, a rejoin) until switched off. HEAL fills your health; KILL ALL clears the wave's monsters; NEXT BOSS jumps
+   to the next boss wave.
+9. TOOLS: every button runs its old Studio debug action for you (e.g. "Pull 1 in 10K" plays the CATACLYSM, "Drop Luck
+   potion" flashes the potion, "Hurt me 25%" takes a quarter of your health, "Collect All pass" toggles the pass). Each
+   flashes its result in the status line; one that fails says "(see the Output)" and the Output has a
+   `[AdminService] … failed` or `[RunManager]` line.
+10. Not an admin: in a live server a second account sees no ADMIN pill. From its console,
+    `game.ReplicatedStorage.Remotes.AdminRequest:InvokeServer("SetCoins", 1e9)` returns `Ok = false, Msg = "Admins only"`
+    and the server Output shows `[AdminService] refused <name> (<id>): not an admin (SetCoins)`; its Coins don't change.
+11. Live start (published game, the owner): START in the lobby teleports you to a run server that starts at the picked
+    world and wave; a non-admin's teleport data asking for that is ignored (the run server checks again).
+Note: admin runs count like normal runs: a run started at wave 82 sets your best wave past 50, which meets the first
+rebirth step (D14). Test rebirth steps and records on a test account, or expect them to move.
+
+### Luck hexes 3x (2026-12-17)
+1. Upgrades: the Luck hex cards read +60%, +60%, +90%, +90%, +120%, +150%, +180%, +240%, +300%, +360% (Luck I to X);
+   the prices are as before.
+2. Admin PROGRESS: Luck branch to 2 (others 0, Wooden, 0 rebirths): Run Stats' Luck reads x2.2 (it was x1.4); Luck to
+   10: x17.5 (was x6.5).
+3. `docs/design-review/balance/REPORT.md` (re-run 2026-12-17): rebirths 3, 4 and 5 at 6.6, 16.9 and 27.9 h of play
+   (targets 7, 14 and 28; the 4th is 20% late, as close as the tuner gets with the stronger Luck). Roll Speed hexes now
+   cost 30 to 600K (the tuner moved them).

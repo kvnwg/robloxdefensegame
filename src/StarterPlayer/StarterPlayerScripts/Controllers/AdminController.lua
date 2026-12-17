@@ -54,6 +54,7 @@ local AUTO_Y = Enum.AutomaticSize.Y
 local state = {} -- the server's last answer (AdminService snapshot)
 local remote
 local gui, win, status, pill, rail
+local pillHit -- a clear touch area round the pill, so it is a whole touch target on phones (the pill shrinks to 24 px)
 local pages, tabButtons = {}, {}
 local current = Admin.Tabs[1].Id
 local flashUntil = 0
@@ -797,6 +798,14 @@ local function placePill()
 		pill.AnchorPoint = Vector2.new(0, 0.5)
 		pill.Position = UDim2.new(0, 8, B.FallbackY, 0)
 	end
+	if pillHit then
+		-- behind the pill: a tap on the pill presses the pill, a tap just round it opens the panel too
+		local hw, hh = math.max(w, T.Touch), math.max(h, T.Touch)
+		local corner = pill.AbsolutePosition - origin
+		pillHit.Size = UDim2.fromOffset(hw, hh)
+		pillHit.Position = UDim2.fromOffset(math.max(0, corner.X - (hw - w) / 2), math.max(0, corner.Y - (hh - h) / 2))
+		pillHit.Visible = pill.Visible
+	end
 end
 
 local function refreshPill()
@@ -835,6 +844,10 @@ local function build()
 		Size = UDim2.fromOffset(Admin.Button.Width, Admin.Button.Height), ZIndex = 2, Visible = false,
 		Tooltip = "Admin panel: Coins, items, progress, any world and wave, test tools" })
 	pill.Activated:Connect(function() setOpen(not win.Visible) end)
+	pillHit = UIKit.new("TextButton", { Name = "AdminButtonHit", Text = "", BackgroundTransparency = 1, AutoButtonColor = false,
+		Selectable = false, ZIndex = 1, Visible = false, Size = UDim2.fromOffset(T.Touch, T.Touch) }, gui)
+	pillHit.Activated:Connect(function() setOpen(not win.Visible) end)
+	pill:GetPropertyChangedSignal("AbsolutePosition"):Connect(placePill)
 	buildWindow()
 	findRail()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placePill)
