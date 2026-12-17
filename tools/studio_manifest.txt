@@ -285,7 +285,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/TierVfxController.lua 32831 29387
 StarterPlayer/StarterPlayerScripts/Controllers/TileIconMotion.lua 11275 2793851925
 StarterPlayer/StarterPlayerScripts/Controllers/TurretAimController.lua 17401 2493560095
 StarterPlayer/StarterPlayerScripts/Controllers/TurretHotbarController.lua 19570 1548772077
-StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 19762 766414396
+StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 19975 1334825917
 StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 69135 2011873170
 StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 60077 2219779540
 StarterPlayer/StarterPlayerScripts/Controllers/WaveCameraController.lua 11703 1722466949

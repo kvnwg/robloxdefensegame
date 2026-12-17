@@ -442,6 +442,9 @@ local function declutter(dt)
 	end
 	local step = math.min(dt * (DC.FadeSpeed or 9), 1)
 	for _, t in pairs(tags) do
+		-- hidden also when its anchor is off screen: on a phone the tag of the turret you man hangs into the top of the
+		-- view while its anchor point is just above it (2026-12-17)
+		if t.Mounted then t.Want = 0 end
 		t.Alpha += (t.Want - t.Alpha) * step
 		if math.abs(t.Want - t.Alpha) < 0.01 then t.Alpha = t.Want end
 		t.Root.GroupTransparency = 1 - t.Alpha
