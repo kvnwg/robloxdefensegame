@@ -100,3 +100,14 @@ on grey and is a little pale on a bought (blue) hex; kept. A custom magnet PNG w
 - On a 1450 × 772 window the fresh tree is 7 px too tall to fit at 0.8x, so the view centres on the next hexes
   instead of fitting the whole tree; the bands make the cut edges look intended.
 - Pinch zoom and the gamepad are not checked (emulator, no gamepad); co-op Magnet not run.
+
+## Studio check 2026-12-17: Magnet and Walkspeed 3x
+
+"magnet upgrades should be 3 x stronger, same with speed upgrades"
+- **Hex cards:** owned Magnet hexes read +9; the next reads "Magnet IV +12 studs pickup range, After: +39";
+  Walkspeed hexes read +3 (`studio_magnet_walkspeed_3x_cards.jpg`).
+- **Magnet, all hexes:** the server prints "gold pickup radius 72 studs (Magnet +63)". The DEBUG gold ring's piles
+  at 10 to 64 studs flew in; the one at 73 studs stayed.
+- **Walkspeed, all hexes:** speed went from 24 to 42 (+18).
+- **Co-op:** the 9 studs comes from reading the code (`CoinDropService:PickupRadius` takes no upgrades in co-op);
+  not run.

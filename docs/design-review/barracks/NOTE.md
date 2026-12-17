@@ -196,3 +196,22 @@ The per-player cap costs about 0.5 ms a frame. The server cap costs 1.3 ms, abov
 expected (Lune measured 0.5 to 0.8). The server's Heartbeat stays inside the noise of the horde itself. The script
 profiler wasn't run; `--!native` on BarracksService is the first thing to try if 40 soldiers ever matter (only a
 4-player co-op run can reach it).
+
+## Studio check 2026-12-17: harder hits and longer reach
+
+**Damage** ("barrack soldiers should also do more damage").
+- **Live data:** `Data.Barracks.DpsFrac` reads 1.2. Squad DPS doubled with it: Militia Camp 88.7 (was 44.3),
+  Pikeman Lodge 250 (was 125), Knights' Hold 788K (was 394K), Eternal Legion Citadel 4.81T (was 2.41T).
+- **Live attribute:** a placed Knights' Hold (Keen) carries SquadDps 787,500, and its tag reads "788K DPS, SQUAD 3/3".
+- **Kills:** 17 to 38 kills per 10 s in waves 14 to 16.
+- **Not measured:** a before/after kill rate. The 0.6 version is no longer in Studio, and the hit size comes from the
+  same number the tag shows.
+
+**Range** ("barracks should have bigger range for the soldiers to walk up to enemies and fight them").
+- **Live data:** Engage 36 to 56, `Fight.LeashExtra` 16.
+- **In wave 15:** a Knights' Hold soldier went 40.7 studs out from its line (132 kills). The old maximum was
+  22 + 8 = 30.
+- **Capture:** `range_doubled_knight_out_at_horde_wave16.jpg` shows a knight fighting at the horde well in front of
+  the barracks.
+- **Militia Camp:** went at most 14.3 studs out (few monsters came near it) and was then destroyed by monsters.
+- **Output:** clean.

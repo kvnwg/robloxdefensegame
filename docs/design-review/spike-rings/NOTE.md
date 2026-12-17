@@ -67,3 +67,29 @@ The checks from `BRIEF.md` run in Studio, in two review rounds. Screenshots are 
 - **Fix:** each holder is now a ScreenGui with `ResetOnSpawn = false` (`DamageNumbersController`, `TurretTagController`, `PlacedHealthController`, `SoldierController`).
 - **Checked:** after a real death and revive, 10 damage numbers showed, the tags were back and the error was gone.
 - **Side effect:** these billboards now hide while Photo mode, a rare-pull cutscene or FOCUS mode is up. Those modes turn off every ScreenGui not on their keep lists. As a Folder, they had stayed up.
+
+## Studio check 2026-12-17: rings by odds, turrets inside rings
+
+**Size by odds** ("also as the rarity goes up,the thorn rings should get bigger").
+- **Side by side:** Thorn Ring, Bone Spike Ring, Starthorn and Endless Thornwheel measure 14, 28.6, 55 and 75 studs
+  across, each clearly bigger than the last (`size_by_odds_thorn14_bone28_thornwheel75.jpg`, `size_by_odds_four_rings_overview.jpg`).
+- **Build preview:** the Starthorn's ghost matches the placed model, bounding box 57.2 × 15.1 × 56
+  (`size_by_odds_starthorn_preview_55.jpg`).
+- **Bag cards:** each card fits its model, so the size shows there as spike count and look, not scale
+  (`size_by_odds_bag_cards.jpg`).
+- **Rims:** in waves 10 to 12 no ground monster got inside the Thorn (rim 7, closest 9.5), Bone (rim 14.3, closest
+  17.6) or Thornwheel (rim 37.4, closest 42.1). The rings' logs show their kills, e.g. the Thornwheel at 2,274 dmg/s
+  across 61 monsters.
+
+**Turrets inside** ("i should be able to place turrets withjin spike rings").
+- **Desktop:** an Icicle Launcher's preview inside the Thornwheel read "Good spot!" and it was placed
+  (`turret_inside_preview_good_spot.jpg`). The server accepted LastShot, HawkEye and Pebble inside rings and a Stake
+  Circle put round a placed Pebble, and refused spots on the rims ("Something is in the way").
+- **Phone:** the turret hotbar put a Harpoon Crossbow into build mode inside the Thornwheel ("Good spot!"), and PLACE
+  put it at (54, 54) inside the ring (`turret_inside_phone_build_good_spot.jpg`, `turret_inside_phone_placed.jpg`).
+- **In a wave:** the wave-12 horde piled up outside the Thornwheel while the Icicle inside (272 DPS) shot them
+  (`turret_inside_wave12_monsters_at_rim.jpg`).
+- **Output:** clean.
+- **Earlier, not a bug:** a Stake Circle reading showed monsters inside. It had been taken after the ring was
+  destroyed in the wave-10 boss wave, and the Pebble inside then died, as designed.
+- **Not checked:** 300 monsters alive at once against rings.

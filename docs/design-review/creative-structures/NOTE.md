@@ -189,3 +189,15 @@ the play window at 15 fps both ways (66.7 ms frames), so whole frames say nothin
   (D20) doesn't count traps.
 - **The sounds** (whoosh, chop, zap, roar, thump) are stand-ins: judge them by ear.
 - **Not run:** Team Test, and the phone Index tooltip (scripted clicks land off target in the simulator).
+
+## Studio check 2026-12-17: launch pads with no cooldown
+
+"for launch board structures, anyone who steps on it getse launched, no cool down"
+- **Players:** I was launched 10 times in a row by walking straight back onto the pad. Each lift-off came 0.12 s
+  after landing; each flight took 0.77 s and landed 24 studs on.
+- **Monsters:** in wave 12, all 26 ground monsters that touched the pad were thrown, the slowest 0.41 s after
+  stepping on. The pad's log reads "threw 42 monsters back in 5 s"
+  (`pad_nocooldown_wave14_boar_midflip.jpg`: a boar mid-flip over the pad, night, wave 14).
+- **Server cost:** Heartbeat over the busy wave averaged 17.0 ms, worst 34.3 ms.
+- **Owner check:** none in the code, so any player's pad throws anyone.
+- **Output:** clean.

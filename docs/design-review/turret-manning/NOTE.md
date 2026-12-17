@@ -77,3 +77,46 @@ while on the gun. After getting off, walking 14 studs to the nearest paid 2, and
   by design, not tried here.
 - The PHOTO button came up 1.6 s after a forced Legendary pull while on the gun, before a cutscene would end. That
   timing belongs to photo mode, not to manning; noted, not changed.
+
+## Round 5 (2026-12-17): the three manning asks of 2026-12-17, checked in Studio
+
+Asks: "the turret goes double in height so ur able to see past the structure ur on", "it should just be a marker
+thing in the middle when ur manning it", "the man turret pop up option should be much smaller and opaque. and
+requeires u to literally be right next to the turret".
+
+**Lift and see-through.**
+- **Roof turret:** a Rare Icicle Launcher on a Void Barn Fortress roof, manned during a wave.
+  - Root at y 19.6, turret pivot 12.9; the barn faded, 41 of 41 parts.
+  - The gunner's-eye view looks down through the roof and shows the monsters at every wall
+    (`r4-desktop-roof-seethrough-monsters-at-walls.jpg`); 54 kills in 4 s of manned fire.
+- **Ground turret:** a Legendary Hexbolt Arbalest.
+  - The feet stand on the gunner's step 9.1 studs above the turret's floor; the gun is 7.5 tall, so the eye sits at
+    about twice the gun's height (`r5-desktop-ground-lift-gunner-view.jpg`).
+- **Getting off:** puts you down beside the turret. Nothing stays faded or hidden, and the step is gone.
+
+**Gun hidden.**
+- **Rare Icicle:** all 19 parts hidden, only the crosshair and the caption show (`r4-desktop-manning-no-gun-crosshair-only.jpg`).
+- **Legendary Arbalest (ground):** all 81 parts hidden (`r5-desktop-manning-legendary-arbalest-no-gun.jpg`).
+- **Legendary Magma Mortar (roof, phone):** all 80 parts hidden, and the barn faded, 42 parts (`r5-phone-manning-mortar-no-gun.jpg`).
+- **Getting off:** every part came back.
+
+**The card and the reach.**
+- **Ground turret:** the prompt is on 1.5 and 2.5 studs from the hitbox's side and off from 3.5 (`Manning.Reach` 3).
+  The server refused a mount from 6 studs: "Get closer to man it" (`r4-desktop-refused-from-6-studs.jpg`).
+- **Size:** 128 × 28 px on desktop. On phones it is 164 × 44, because the card is the button there
+  (`r5-desktop-card-small-glass.jpg`, `r5-phone-card-ground.jpg`).
+- **Found and fixed (roof turrets):** Roblox only shows a prompt whose spot is on screen. From inside the room the
+  roof hides the gun, so no card showed and E did nothing.
+  - **Fix:** the prompt now hangs on an attachment (`ManPromptAt`) that `ManningController` keeps under the gun,
+    at `Data.Manning.Roof.PromptHead` (1.5) studs above your root.
+  - **After the fix:** the card shows from inside the room (`r5-phone-card-roof-inside-room.jpg`), and a tap on it
+    mounted the roof Mortar on the phone. Outside the wall (9 studs from the gun) it stays off.
+- **Not drawn on top in captures:** no AlwaysOnTop billboard draws in Studio 0.750 right now. That includes the
+  card, the gold markers and the damage numbers.
+  - **Test:** a red AlwaysOnTop box and a green normal one at the same spot; only the green draws. It is the same in
+    a playtest and in Edit mode with no game script running (`r5-studio-alwaysontop-test-only-green-draws.jpg`,
+    `r5-edit-mode-alwaysontop-test-only-green-draws.jpg`).
+  - **Earlier:** on the morning of 2026-12-17 the old card, AlwaysOnTop too, drew in captures (`desktop-prompt.jpg`).
+  - **The card captures above:** AlwaysOnTop was switched off on the live card just for the shot.
+  - **Unknown:** whether Studio's own window draws them (only a person can see that) and whether the live client is
+    affected.
