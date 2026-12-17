@@ -304,6 +304,120 @@ local function fadeGun(c, a, seconds)
 	end)
 end
 
+---------------------------------------------------------------- the building under you, see-through on your screen
+-- (user request 2026-12-17: "when manning a turret, the turret goes double in height so ur able to see past the
+-- structure ur on ... i cant see my enemies because of the floor of the building on on".) The server lifts the seat
+-- (Data.Manning Seat.Lift); here the structure the turret is mounted on, what that stands on and every structure joined
+-- to them (Data.Manning SeeThrough) fade see-through on your own screen with the gun (LocalTransparencyModifier) and
+-- back as you get off. Parts that appear in them meanwhile (rubble, rebuilt doorways) take the same look.
+local seeThrough = {} -- structure model -> { Parts, Alpha, Token, Added, Removing }
+
+local function seeEntry(model)
+	local e = seeThrough[model]
+	if e then return e end
+	e = { Parts = {}, Alpha = 0, Token = 0 }
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") or d:IsA("Decal") then table.insert(e.Parts, d) end
+	end
+	e.Added = model.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			table.insert(e.Parts, d)
+			d.LocalTransparencyModifier = e.Alpha
+		end
+	end)
+	e.Removing = model.DescendantRemoving:Connect(function(d)
+		local i = (d:IsA("BasePart") or d:IsA("Decal")) and table.find(e.Parts, d)
+		if i then
+			table.remove(e.Parts, i)
+			d.LocalTransparencyModifier = 0
+		end
+	end)
+	seeThrough[model] = e
+	return e
+end
+
+-- fade a structure to a (0: solid again, then forgotten) over seconds
+local function fadeSee(model, a, seconds)
+	local e = a > 0 and seeEntry(model) or seeThrough[model]
+	if not e then return end
+	e.Token += 1
+	local token, from, t0 = e.Token, e.Alpha, os.clock()
+	task.spawn(function()
+		while e.Token == token do
+			local k = seconds > 0 and math.min(1, (os.clock() - t0) / seconds) or 1
+			local v = from + (a - from) * (k * k * (3 - 2 * k))
+			e.Alpha = v
+			for _, p in ipairs(e.Parts) do
+				if p.Parent then p.LocalTransparencyModifier = v end
+			end
+			if k >= 1 then
+				if a <= 0 and seeThrough[model] == e then
+					e.Added:Disconnect()
+					e.Removing:Disconnect()
+					seeThrough[model] = nil
+				end
+				break
+			end
+			RunService.RenderStepped:Wait()
+		end
+	end)
+end
+
+-- a part's box in world axes: lowest and highest corner
+local function worldBox(p)
+	local cf, sz = p.CFrame, p.Size
+	local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+	local half = Vector3.new(
+		math.abs(r.X) * sz.X + math.abs(u.X) * sz.Y + math.abs(l.X) * sz.Z,
+		math.abs(r.Y) * sz.X + math.abs(u.Y) * sz.Y + math.abs(l.Y) * sz.Z,
+		math.abs(r.Z) * sz.X + math.abs(u.Z) * sz.Y + math.abs(l.Z) * sz.Z
+	) / 2
+	return cf.Position - half, cf.Position + half
+end
+
+-- the structures you look down on from turret model m: the one it is mounted on (host), the ones under the turret, and
+-- every structure joined to those (boxes within SeeThrough.Join studs) whose top is under the eye (eyeY)
+local function buildingUnder(m, host, eyeY)
+	local S = M.SeeThrough
+	local hb = m.PrimaryPart
+	local c = hb.Position
+	local floor = c.Y - hb.Size.Y / 2
+	local boxes, list, inSet = {}, {}, {}
+	for _, s in ipairs(placedFolder:GetChildren()) do
+		local p = s ~= m and s:IsA("Model") and s:GetAttribute("Category") ~= "Turret" and s.PrimaryPart
+		if p then
+			local lo, hi = worldBox(p)
+			local dx = math.max(lo.X - c.X, 0, c.X - hi.X)
+			local dz = math.max(lo.Z - c.Z, 0, c.Z - hi.Z)
+			if dx * dx + dz * dz <= S.Radius * S.Radius then
+				boxes[s] = { lo, hi }
+				if s == host or (dx == 0 and dz == 0 and hi.Y <= floor + 1.5) then
+					inSet[s] = true
+					table.insert(list, s)
+				end
+			end
+		end
+	end
+	local J = S.Join or 1
+	local i = 1
+	while i <= #list do
+		local a = boxes[list[i]]
+		if a then
+			for s, b in pairs(boxes) do
+				if not inSet[s] and b[2].Y <= eyeY
+					and b[1].X <= a[2].X + J and b[2].X >= a[1].X - J
+					and b[1].Y <= a[2].Y + J and b[2].Y >= a[1].Y - J
+					and b[1].Z <= a[2].Z + J and b[2].Z >= a[1].Z - J then
+					inSet[s] = true
+					table.insert(list, s)
+				end
+			end
+		end
+		i += 1
+	end
+	return list
+end
+
 ---------------------------------------------------------------- input
 local function onFireAction(_, state)
 	if not cur then return PASS end
@@ -478,6 +592,20 @@ enter = function(id)
 	end
 	c.GunAlpha = c.Parts[1] and c.Parts[1].LocalTransparencyModifier or 0 -- a fade back in may still be running
 	fadeGun(c, 1, CAM.EnterSeconds) -- the gun fades out as the camera moves into the gunner's eye
+	-- the building under the turret turns see-through with it (Data.Manning SeeThrough)
+	c.Building = {}
+	local SEE = M.SeeThrough
+	if SEE and (SEE.Alpha or 0) > 0 and placedFolder then
+		local host = byId[model:GetAttribute("ManHost") or ""]
+		local eyeY = (hb.CFrame * CFrame.new(pivot)).Position.Y + seat.Y + c.HeadUp
+		local ok, list = pcall(buildingUnder, model, host, eyeY)
+		if ok then
+			c.Building = list
+			for _, st in ipairs(list) do fadeSee(st, SEE.Alpha, CAM.EnterSeconds) end
+		else
+			warn("[Manning] see-through: " .. tostring(list))
+		end
+	end
 	c.JumpRect = ManningHud.JumpRect() -- read before jumping goes off (that hides the button)
 	cur = c
 	wantFire, touchFire = false, nil
@@ -535,6 +663,7 @@ leave = function(ask)
 	if c.DiedConn then c.DiedConn:Disconnect() end
 	pcall(TurretAimController.SetManned, c.Model, nil)
 	fadeGun(c, 0, CAM.LeaveSeconds) -- the gun comes back as the camera eases out
+	for _, st in ipairs(c.Building or {}) do fadeSee(st, 0, CAM.LeaveSeconds) end -- and the building turns solid
 	if c.Hum and c.Hum.Parent then
 		pcall(function() c.Hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, c.Jump ~= false) end)
 	end

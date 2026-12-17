@@ -102,8 +102,10 @@ end
 
 ---------------------------------------------------------------- the seat
 -- Where the gunner stands at a turret: behind its gun, the eye a little above the barrel (never below a standing
--- eye, so on small turrets you stand on the floor; on big ones on a step the clients draw). A wall right behind the
--- turret brings the seat in.
+-- eye), then lifted by Seat.Lift x the turret's height (user request 2026-12-17: "the turret goes double in height so
+-- ur able to see past the structure ur on"), so the gunner stands on a step the clients draw and looks down past the
+-- edge of the roof under them. Something solid over the seat keeps the head Seat.Headroom under it. A wall right
+-- behind the turret brings the seat in.
 local function seatFor(obj, hum, root)
 	local model = obj.Model
 	local hb = model.PrimaryPart
@@ -123,6 +125,14 @@ local function seatFor(obj, hum, root)
 	local back = size.Z / 2 + M.Seat.Back
 	local restPivot = hbCF * CFrame.new(pivot)
 	refreshSolidParams(model)
+	local lift = math.clamp((M.Seat.Lift or 0) * size.Y, 0, M.Seat.MaxLift or math.huge)
+	if lift > 0 then
+		local headroom = M.Seat.Headroom or 1.5
+		local at = (restPivot * CFrame.new(0, eyeUp, back)).Position
+		local up = workspace:Raycast(at, Vector3.new(0, lift + headroom, 0), solidParams)
+		if up then lift = math.max(0, up.Distance - headroom) end
+		eyeUp += lift
+	end
 	local from = (restPivot * CFrame.new(0, eyeUp, 0)).Position
 	local hit = workspace:Raycast(from, restPivot.ZVector * (back + 0.8), solidParams)
 	if hit then

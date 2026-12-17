@@ -189,9 +189,18 @@ local function rootPos()
 	return hrp and hrp.Position
 end
 
+-- how long gold from d studs away flies, and how high it arcs (far piles: longer and higher, Data.CoinDrops.Fly)
+local function flyFor(d)
+	local F = CFG.Fly
+	local seconds = math.clamp(F.Seconds + d * (F.PerStud or 0), F.Seconds, math.max(F.Seconds, F.MaxSeconds or F.Seconds))
+	local hop = math.min(math.max(F.Hop, F.MaxHop or F.Hop), F.Hop + d * (F.HopPerStud or 0))
+	return seconds, hop
+end
+
 local function onTake(ids, total)
 	local at = rootPos()
 	local any = false
+	local longest = CFG.Fly.Seconds
 	for _, id in ipairs(ids) do
 		local pile = piles[id]
 		if pile then
@@ -203,12 +212,14 @@ local function onTake(ids, total)
 			table.insert(parts, pile.Top)
 			local from = {}
 			for i, c in ipairs(parts) do from[i] = c.CFrame end
-			table.insert(flying, { Parts = parts, From = from, Start = os.clock(), Model = pile.Model })
+			local seconds, hop = flyFor(at and (pile.Pos - at).Magnitude or 0)
+			longest = math.max(longest, seconds)
+			table.insert(flying, { Parts = parts, From = from, Start = os.clock(), Model = pile.Model, Seconds = seconds, Hop = hop })
 		end
 	end
 	if not any or not at then return end
 	CoinDrop.LastPickup = os.clock()
-	task.delay(CFG.Fly.Seconds, function()
+	task.delay(longest, function()
 		local pos = rootPos() or at
 		plusPop(pos, total or 0)
 		pcall(function()
@@ -287,7 +298,7 @@ function CoinDrop:Start()
 		local at = rootPos()
 		for i = #flying, 1, -1 do
 			local f = flying[i]
-			local p = math.clamp((now - f.Start) / CFG.Fly.Seconds, 0, 1)
+			local p = math.clamp((now - f.Start) / (f.Seconds or CFG.Fly.Seconds), 0, 1)
 			if p >= 1 or not at then
 				f.Model:Destroy()
 				table.remove(flying, i)
@@ -295,7 +306,7 @@ function CoinDrop:Start()
 				local e = p * p
 				for k, c in ipairs(f.Parts) do
 					local from = f.From[k]
-					local pos = from.Position:Lerp(at, e) + Vector3.new(0, CFG.Fly.Hop * math.sin(p * math.pi), 0)
+					local pos = from.Position:Lerp(at, e) + Vector3.new(0, (f.Hop or CFG.Fly.Hop) * math.sin(p * math.pi), 0)
 					c.CFrame = CFrame.new(pos) * from.Rotation
 					c.Transparency = math.max(0, (p - 0.7) / 0.3)
 				end

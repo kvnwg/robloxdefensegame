@@ -92,16 +92,17 @@ UpgradeTree.List = {
 			{ Q = -6, R = 2,  Value = 0.30, Cost = 2.5e6 },
 		} },
 	-- Magnet (user 2026-12-16: "add upgrade for magnet - which is the pick up area for coins"): each hex widens the
-	-- radius that picks up your gold (CoinDropService). From 9 studs to 12, 15, 18, 22, 26 and 30. Solo only (D5).
+	-- radius that picks up your gold (CoinDropService). From 9 studs to 18, 27, 36, 48, 60 and 72 (user 2026-12-17,
+	-- "magnet upgrades should be 3 x stronger": each hex adds 3x what it did, was 12, 15, 18, 22, 26, 30). Solo only (D5).
 	{ Id = "Magnet", Name = "Magnet", Icon = "Magnet", Kind = "Studs", Stat = "studs pickup range",
 		Description = "Pick up gold from farther away", From = { Branch = "SellValue", Index = 1 },
 		Hexes = {
-			{ Q = -2, R = -1, Value = 3, Cost = 150 },
-			{ Q = -3, R = -1, Value = 3, Cost = 1000 },
-			{ Q = -4, R = -1, Value = 3, Cost = 7000 },
-			{ Q = -5, R = -1, Value = 4, Cost = 45000 },
-			{ Q = -6, R = -1, Value = 4, Cost = 300000 },
-			{ Q = -7, R = -1, Value = 4, Cost = 2e6 },
+			{ Q = -2, R = -1, Value = 9, Cost = 150 },
+			{ Q = -3, R = -1, Value = 9, Cost = 1000 },
+			{ Q = -4, R = -1, Value = 9, Cost = 7000 },
+			{ Q = -5, R = -1, Value = 12, Cost = 45000 },
+			{ Q = -6, R = -1, Value = 12, Cost = 300000 },
+			{ Q = -7, R = -1, Value = 12, Cost = 2e6 },
 		} },
 	{ Id = "Storage", Name = "Storage", Icon = "Bag", Kind = "Slots", Stat = "bag slots",
 		Description = "More bag slots",
@@ -116,14 +117,16 @@ UpgradeTree.List = {
 			{ Q = -4, R = 6, Value = 15, Cost = 12e6 },
 			{ Q = -5, R = 7, Value = 20, Cost = 100e6 },
 		} },
+	-- Walkspeed: studs/s added to walking and sprinting (MovementService, SprintController). +3, +3, +3, +3, +6: +18 in
+	-- all (user 2026-12-17, "magnet upgrades should be 3 x stronger, same with speed upgrades"; was +1, +1, +1, +1, +2).
 	{ Id = "WalkSpeed", Name = "Walkspeed", Icon = "Speed", Kind = "Studs", Stat = "walk speed",
 		Description = "Walk and sprint faster",
 		Hexes = {
-			{ Q = -1, R = 1, Value = 1, Cost = 300 },
-			{ Q = -1, R = 2, Value = 1, Cost = 2500 },
-			{ Q = -2, R = 3, Value = 1, Cost = 20000 },
-			{ Q = -2, R = 4, Value = 1, Cost = 180000 },
-			{ Q = -3, R = 5, Value = 2, Cost = 1.6e6 },
+			{ Q = -1, R = 1, Value = 3, Cost = 300 },
+			{ Q = -1, R = 2, Value = 3, Cost = 2500 },
+			{ Q = -2, R = 3, Value = 3, Cost = 20000 },
+			{ Q = -2, R = 4, Value = 3, Cost = 180000 },
+			{ Q = -3, R = 5, Value = 6, Cost = 1.6e6 },
 		} },
 	{ Id = "TurretDamage", Name = "Damage", Icon = "Damage", Kind = "Pct", Stat = "turret damage",
 		Description = "Your turrets hit harder",

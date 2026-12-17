@@ -22,6 +22,8 @@ return {
 	Sparkle = { Rate = 1.2, Color = Color3.fromRGB(255, 236, 150) }, -- a few sparkles rise from every pile
 	Marker = { Beyond = 45, Size = 26 }, -- a coin marker over piles farther than Beyond studs, so you can find them
 	-- collecting: the coins hop up and fly into you, then the Coin chip counts up (CoinFlyController)
-	Fly = { Seconds = 0.32, Hop = 3.5 },
+	-- Far piles fly longer and arc higher (the Magnet reaches 72 studs since 2026-12-17): Seconds + PerStud x the
+	-- distance, at most MaxSeconds; Hop + HopPerStud x the distance, at most MaxHop.
+	Fly = { Seconds = 0.32, PerStud = 0.0055, MaxSeconds = 0.7, Hop = 3.5, HopPerStud = 0.07, MaxHop = 8 },
 	Pop = { Rise = 4, Seconds = 0.9 }, -- the "+N" over the spot
 }

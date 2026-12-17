@@ -760,8 +760,11 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 2. Click a hex: its card opens in a bottom corner, away from the hex. Click it again (or BUY): it turns blue at once,
    the next hex appears, the Coins chip drops. The Output (Studio) shows `[Upgrades]` lines for every tap and buy.
 3. Double-click 10 hexes in a row: 10 buys, each with `-> ok`.
-4. Magnet: DEBUG `Magnet 0/3/6` then `Gold ring` in a solo run, standing still: the Output shows the radius (9 / 18
-   / 30 studs) and which ring piles were picked up (none / 10–16 / 10–28 studs).
+4. Magnet: DEBUG `Magnet 0/3/6` then `Gold ring` in a solo run, standing still: the Output shows the radius (9 / 36
+   / 72 studs since 2026-12-17's "3 x stronger"; was 9 / 18 / 30) and which ring piles were picked up (the ring has piles
+   at 10, 19, 28 ... 73 studs: none / 10–28 / 10–64 studs). Far piles fly in longer and arc higher (up to 0.7 s).
+   Walkspeed: DEBUG or buy all 5 Walkspeed hexes: `Humanoid.WalkSpeed` reads 24 + 18 = 42 walking and 58 sprinting
+   (was +6).
 5. Click 4 px above and left of a hex's middle in the Start hex's row or column (e.g. Roll Speed I): its card opens
    (until 2026-12-17 such a click logged "click on empty space").
 6. Phone (Device emulator, iPhone 17 Pro landscape): tap the tile, then tap Roll Speed I's middle: its card opens, not
@@ -816,6 +819,14 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
    monsters both near the gun and farther out than your pickup radius (player attribute `GoldPickupRadius`). Piles
    within that radius of the gun fly into you; the farther piles stay on the ground. Get off and walk to them: they
    are paid then (unless 90 s passed since their last drop).
+9. Lifted and see-through (user request 2026-12-17, "the turret goes double in height so ur able to see past the
+   structure ur on"): man a turret on a room's roof during a wave with monsters attacking that room. You stand about
+   the turret's height higher than before; the room (and a room it is joined to or stacked on) fades see-through as the
+   camera moves in, and the monsters at its walls show through it. Aim at one through the roof and fire: it gets hit.
+   A second test client sees you on a tall step over the turret and the room solid. Get off: the room fades back to
+   solid and you stand beside the turret on the roof. Man a ground turret too: lifted by its height, nothing turns
+   see-through. With a structure right over a turret (none should allow it, but try a platform edge), the head stops
+   under it.
 
 ### Barracks (2026-12-16)
 1. PLAY SOLO, pause AUTO, DEBUG Barracks kit (buttons `Btn_Barracks kit`, `Btn_Soldier report`, `Btn_Soldier stress`, `Btn_Clear soldiers`, or `DebugRequest:FireServer("BarracksKit")` from the client command bar). The bag holds all 14 barracks (STRUCTURES; bag card SQUAD DPS).
@@ -824,6 +835,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 4. Output: `[Barracks] <you>'s Footman Hall lost a Footman to ...`, `... trained a new Footman (3/3)`, and every 10 s `...: N kills, X damage in the last 10 s (total ...)`. Soldier report prints every squad.
 5. Frame time: 3 Eternal Legion Citadels (15 soldiers, the solo cap) in a horde, read Workspace attributes SoldierStepMs and SoldiersAlive and Stats; then Soldier stress (40 soldiers, the server cap) and read them again; press it again and Clear soldiers.
 6. Move the barracks: the squad follows. Sell it: its soldiers vanish and the Output prints "is gone" with its totals. Bats fly past the squad. Checkpoint CONTINUE: the barracks comes back and musters a new squad.
+7. Range and damage (user asks 2026-12-17, "bigger range for the soldiers to walk up to enemies" and "should also do more damage"): a Footman Hall's soldiers walk out for monsters up to 40 studs from their line (Common 36 … Infinite 56; was 18 … 28) and chase 16 studs past that before walking back (was 8). Its tag and bag card read twice the SQUAD DPS they did (`Data.Barracks.DpsFrac` 1.2, was 0.6), and the 10-second Output totals show about twice the damage at the same wave.
 
 ### War bells and launch pads (2026-12-16)
 1. Press Play, PLAY SOLO. DEBUG SetWave 20, START WAVE. From the client command bar give items: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "WatchBell")` (also `ThunderclapBell`, `StarfallBell`, `SpringBoard`, `CometPad`, `StoneKeep`).

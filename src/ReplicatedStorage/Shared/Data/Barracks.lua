@@ -21,19 +21,21 @@ local Barracks = {}
 --              plume, longsword and heater shield), Paladin (gold-trimmed plate, cape, warhammer), Champion (dark
 --              crystal plate, glowing visor and greatsword)
 --   Scale      soldier size within its look      Speed   walk speed (studs/s; monsters walk about 10)
---   Engage     studs from the rally point at which soldiers go for a monster (the trait Range stat scales it)
+--   Engage     studs from the rally point at which soldiers go for a monster (the trait Range stat scales it). Doubled
+--              on 2026-12-17 (user: "barracks should have bigger range for the soldiers to walk up to enemies and fight
+--              them"; was 18 for Common to 28 for Infinite)
 --   Width      the building's width (studs); depth, wall and roof heights follow (Size below)
 Barracks.Tiers = {
-	[1]  = { Soldiers = 2, Train = 12,  Look = "Militia",  Scale = 1.0,  Speed = 13,   Engage = 18, Width = 13 },
-	[2]  = { Soldiers = 2, Train = 11,  Look = "Militia",  Scale = 1.06, Speed = 13.5, Engage = 19, Width = 14 },
-	[3]  = { Soldiers = 3, Train = 10,  Look = "Footman",  Scale = 1.0,  Speed = 14,   Engage = 20, Width = 15 },
-	[4]  = { Soldiers = 3, Train = 9,   Look = "Footman",  Scale = 1.06, Speed = 14.5, Engage = 21, Width = 16 },
-	[5]  = { Soldiers = 3, Train = 8,   Look = "Knight",   Scale = 1.0,  Speed = 15,   Engage = 22, Width = 18 },
-	[6]  = { Soldiers = 4, Train = 7.5, Look = "Knight",   Scale = 1.06, Speed = 15.5, Engage = 23, Width = 20 },
-	[7]  = { Soldiers = 4, Train = 7,   Look = "Paladin",  Scale = 1.0,  Speed = 16,   Engage = 24, Width = 22 },
-	[8]  = { Soldiers = 4, Train = 6.5, Look = "Paladin",  Scale = 1.06, Speed = 16.5, Engage = 25, Width = 24 },
-	[9]  = { Soldiers = 5, Train = 6,   Look = "Champion", Scale = 1.0,  Speed = 17,   Engage = 26, Width = 26 },
-	[10] = { Soldiers = 5, Train = 5,   Look = "Champion", Scale = 1.06, Speed = 18,   Engage = 28, Width = 28 },
+	[1]  = { Soldiers = 2, Train = 12,  Look = "Militia",  Scale = 1.0,  Speed = 13,   Engage = 36, Width = 13 },
+	[2]  = { Soldiers = 2, Train = 11,  Look = "Militia",  Scale = 1.06, Speed = 13.5, Engage = 38, Width = 14 },
+	[3]  = { Soldiers = 3, Train = 10,  Look = "Footman",  Scale = 1.0,  Speed = 14,   Engage = 40, Width = 15 },
+	[4]  = { Soldiers = 3, Train = 9,   Look = "Footman",  Scale = 1.06, Speed = 14.5, Engage = 42, Width = 16 },
+	[5]  = { Soldiers = 3, Train = 8,   Look = "Knight",   Scale = 1.0,  Speed = 15,   Engage = 44, Width = 18 },
+	[6]  = { Soldiers = 4, Train = 7.5, Look = "Knight",   Scale = 1.06, Speed = 15.5, Engage = 46, Width = 20 },
+	[7]  = { Soldiers = 4, Train = 7,   Look = "Paladin",  Scale = 1.0,  Speed = 16,   Engage = 48, Width = 22 },
+	[8]  = { Soldiers = 4, Train = 6.5, Look = "Paladin",  Scale = 1.06, Speed = 16.5, Engage = 50, Width = 24 },
+	[9]  = { Soldiers = 5, Train = 6,   Look = "Champion", Scale = 1.0,  Speed = 17,   Engage = 52, Width = 26 },
+	[10] = { Soldiers = 5, Train = 5,   Look = "Champion", Scale = 1.06, Speed = 18,   Engage = 56, Width = 28 },
 }
 
 -- The building's size from its width W: depth = W x Depth, walls Wall + W x WallPerWidth high, the gabled roof (the
@@ -45,7 +47,7 @@ Barracks.Size = { Depth = 0.74, Wall = 3.4, WallPerWidth = 0.2, Roof = 0.32, Por
 -- Balance.BaseDps x Chance^Exponent x TierDpsMult, with the global FireRateMult x DamageMult buff), split over the
 -- soldiers. Each soldier has SquadHealthFrac x the building's health (after mutation and trait) over the squad size.
 -- Monsters hit soldiers like they hit structures (WaveMath.StructureDamage), so both live on the same scale.
-Barracks.DpsFrac = 0.6
+Barracks.DpsFrac = 1.2 -- was 0.6 until 2026-12-17 (user: "barrack soldiers should also do more damage")
 Barracks.SquadHealthFrac = 1.0
 Barracks.AttackRate = 1.25          -- swings a second (Swift / Brutal / Tempest / Perfect change it; DPS follows)
 Barracks.HealthK = 220              -- building health of a new item = HealthK x Chance^0.45 (the numbers below)
@@ -53,7 +55,7 @@ Barracks.HealthK = 220              -- building health of a new item = HealthK x
 -- Fighting.
 Barracks.Fight = {
 	Reach = 1.3,             -- a soldier hits a monster within its own radius + the monster's radius + Reach
-	LeashExtra = 8,          -- a soldier farther than Engage + this from the rally point gives up and walks back
+	LeashExtra = 16,         -- a soldier farther than Engage + this from the rally point gives up and walks back (was 8)
 	ScanSeconds = 0.2,       -- how often a soldier picks its target
 	MonsterAggro = 8,        -- a monster this close to a soldier (studs, + its own radius) stops to fight it...
 	MaxEngaged = 3,          -- ...if fewer than this many monsters already fight that soldier (bosses always may)

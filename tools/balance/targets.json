@@ -44,6 +44,10 @@
   "FinalBossHits": 2,
   "_PriceSlope": "Within a group, die price grows as (Luck ratio)^PriceSlope.",
   "PriceSlope": 0.6,
+  "_StarterBridge": "The first dice group holds the starter dice (Wooden and what a new profile's Coins buy, priced in the data). true: its other dice climb one smooth curve from the last starter die to the group's top die, whose price the level sets (user, 2026-12-17: 'how the fuck does dice price go from 100 to 250 to 56000???'). false: they start at the level (Gold 56,000).",
+  "StarterBridge": true,
+  "_DiceStep": "The whole Dice Shop ladder in shop order: every die costs at least Min and at most Max times the die before it (the starter dice keep their data price). Until 2026-12-17 each rebirth group was priced on its own, so the shop read Sunfire 1B, then Aurora 400M.",
+  "DiceStep": { "Min": 1.5, "Max": 8 },
   "_WallHoursFactor": "How long the 'no rebirth' branch keeps playing, as a multiple of the next cycle's length, to find the wall.",
   "WallHoursFactor": 2.0,
   "_Growth": "Monster growth per wave: 'default' for every world but Grasslands (whose growth is fitted), or by world number. Steady growth gives every run a climb: early waves are easy, and your Luck decides how far you get.",
@@ -59,7 +63,7 @@
       2
     ]
   },
-  "_PriceLevels": "Price level (the first non-starter die's price) of dice groups whose rebirth has no hour target: the levels the earlier tuning found for 1 h and 3 h cycles.",
+  "_PriceLevels": "Price level (the first non-starter die's price on the PriceSlope curve) of dice groups whose rebirth has no hour target: the levels the earlier tuning found for 1 h and 3 h cycles. In the first group (StarterBridge) the level only sets its top die, Ruby (56,000 x (200 / 12)^0.6, about 300,000); the dice under it are bridged.",
   "PriceLevels": {
     "0": 56000,
     "1": 1800000

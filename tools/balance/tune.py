@@ -74,33 +74,67 @@ class Knobs:
             self.world[k].update(v)
         self.targeted = len(targets["RebirthHours"])  # groups 0 .. targeted-1 are tuned; later ones are the post-game
         self.slope = targets["PriceSlope"]
+        self.bridge = targets.get("StarterBridge", True)
+        step = targets.get("DiceStep") or {}
+        self.step_min, self.step_max = float(step.get("Min", 1.5)), float(step.get("Max", 8))
         # Roll Speed hexes at the proposed prices (tune_lib.roll_speed_proposal), so the tuned journey uses them
         self.roll_speed = tune_lib.roll_speed_proposal(gd)[1]
 
     def prices(self):
         """Price of every die: the starter dice keep their price from the data (what a new profile's Coins buy); in
         each group the price grows as (Luck / Luck of the group's first die) ^ PriceSlope from the group's level.
-        Prices only climb within a group: a new group may start below the last group's top die, because a rebirth
-        sets you back to the Wooden die and 0 Coins, and the new dice are the climb of the next cycle.
-        The groups after the last rebirth target (the post-game) are priced by post_scale and start above the last
-        tuned die, so the shop reads in order there."""
+        A group that holds starter dice (the first one) bridges the gap above them (targets StarterBridge): its other
+        dice climb one smooth curve, the same price step for the same Luck step, from the last starter die to the
+        group's top die, whose price stays level x (Luck ratio) ^ PriceSlope. Until 2026-12-17 the curve started at
+        the level itself, so the shop read 100, 250, then 56,000 (user: "how the fuck does dice price go from 100 to
+        250 to 56000???").
+        The groups after the last rebirth target (the post-game) are priced by post_scale.
+        Last, the whole ladder is put in order (targets DiceStep): in shop order every die costs at least Min and at
+        most Max times the die before it. Until 2026-12-17 each group was priced on its own (a rebirth sets you back
+        to the Wooden die and 0 Coins), so a group could start below the last group's top die: Sunfire 1B, then
+        Aurora 400M."""
         out = [0.0] * len(self.gd.dice)
         for r in sorted(self.groups):
             prev = 0.0
             if r >= self.targeted:
                 prev = max([out[i] for i in range(len(out)) if self.gates[i] < r] or [0.0])
             idx = [i for i in self.groups[r] if i not in self.starter]
-            for i in self.starter & set(self.groups[r]):
+            starters = sorted(self.starter & set(self.groups[r]))
+            for i in starters:
                 out[i] = float(self.gd.dice[i]["Price"])
                 prev = max(prev, out[i])
             if not idx:
                 continue
             base = self.gd.dice[idx[0]]["Luck"]
+            bridge = None
+            if self.bridge and starters:
+                last = max(starters, key=lambda i: self.gd.dice[i]["Luck"])
+                L0, p0 = self.gd.dice[last]["Luck"], out[last]
+                top_L = self.gd.dice[idx[-1]]["Luck"]
+                top = self.level(r) * (top_L / base) ** self.slope
+                if p0 > 0 and top > p0 and top_L > L0:
+                    bridge = (L0, p0, math.log(top / p0) / math.log(top_L / L0))
             for i in idx:
                 L = self.gd.dice[i]["Luck"]
-                p = max(self.level(r) * (L / base) ** self.slope, prev * 1.5)  # never cheaper than the die before
-                out[i] = round_price(p)
+                if bridge:
+                    L0, p0, e = bridge
+                    p = p0 * (L / L0) ** e
+                else:
+                    p = self.level(r) * (L / base) ** self.slope
+                out[i] = max(p, prev * self.step_min)  # never cheaper than the die before
                 prev = out[i]
+        # the whole ladder in shop order: each die lo..hi times the one before (the starter dice keep their price)
+        lo, hi = self.step_min, self.step_max
+        prev = 0.0
+        for i in sorted(range(len(out)), key=lambda i: (self.gd.dice[i].get("Order", i), i)):
+            if i in self.starter:
+                prev = max(prev, out[i])
+                continue
+            p = out[i]
+            if prev > 0:
+                p = min(max(p, prev * lo), prev * hi)
+            out[i] = round_price(p)
+            prev = out[i]
         return out
 
     def level(self, r):

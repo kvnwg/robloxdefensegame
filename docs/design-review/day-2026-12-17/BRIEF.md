@@ -184,6 +184,11 @@ The user asked these in the cloud chat today; the code is in `src/`. FIXES lines
 - "remove run button for phones, if they stretch the joycon to the edge it should just auto run"
 - "the man turret pop up option should be much smaller and opaque. and requeires u to literally be right next to the turret"
 - "manning the turret makes the turret block ur vision. it should just be a marker thing in the middle when ur manning it"
+- "how the fuck does dice price go from 100 to 250 to 56000???"
+- "when manning a turret, the turret goes double in height so ur able to see past the structure ur on, that's the biggest issue i have is i cant see my enemies because of the floor of the building on on"
+- "magnet upgrades should be 3 x stronger, same with speed upgrades"
+- "barracks should have bigger range for the soldiers to walk up to enemies and fight them"
+- "barrack soldiers should also do more damage"
 
 More is coming later today, in a Part 10: the menus as tabs (Index with Stats and Quests, Spin with Boosts, Upgrades
 with Dice), the smaller wave card with AUTO WAVE inside, and turrets inside spiked rings. Don't start those from the
@@ -194,10 +199,11 @@ FIXES lines; wait for Part 10.
 2. `git pull origin claude/practical-archimedes-kd7my4`. If git stops on a conflict in a script you also changed,
    keep both changes, then go on.
 3. `python tools/verify_export.py` lists these as MISMATCH (changed in git), plus one MISSING in `src/`:
-   - Data: `GameConfig`, `Haptics`, `RollPresentation`, `UI`, `Manning`; Util: `ManningAim`;
-   - Services: `ProgressService`, `ProgressionService`, `ManningService`;
+   - Data: `GameConfig`, `Haptics`, `RollPresentation`, `UI`, `Manning`, `Dice`, `Worlds`, `UpgradeTree`, `Barracks`,
+     `CoinDrops`; Util: `ManningAim`;
+   - Services: `ProgressService`, `ProgressionService`, `ManningService`, `CoinDropService`;
    - Controllers: `BuildUI`, `HUDController`, `NotifyController`, `ProgressMenuController`, `RollController`,
-     `SprintController`, `ManningController`, `ManningHud`;
+     `SprintController`, `ManningController`, `ManningHud`, `CoinDropController`;
    - `Controllers.OddsController` was deleted in git: delete it in Studio.
    Put each changed one into Studio, compiling it with `loadstring` first. Regenerate the manifest; `verify_export`
    should show 0 problems. If it lists anything else, a script you changed and didn't push, stop and sort that out
@@ -226,6 +232,22 @@ FIXES lines; wait for Part 10.
      closer to man it".
 6. **The gun hidden while manning:** TESTING "Manning a turret" steps 2 and 5. Screenshots while manning a small gun
    and a big one (a Mortar, a Legendary), and after getting off, with its sparkles back.
+7. **Dice prices:** the balance model set a new ladder (`Data.Dice`): Gold 1,300, Emerald 7,900, Sapphire 46,000,
+   Ruby 300K ... in order to Infinity 46T, every die 1.5x to 8x the one before. A desktop screenshot of the Dice Shop
+   (and the lobby pedestals' price tags) showing them. `Data.Worlds` moved a little with it (monster strength of
+   Desert and later; Grasslands is unchanged); nothing to check there beyond a clean Output.
+8. **Lifted and see-through while manning:** TESTING "Manning a turret" step 9.
+   - Desktop and phone screenshots of the gunner's view from a room's roof in a wave, with the monsters at that room's
+     walls showing through it, and one from a second test client of the gunner on the tall step.
+   - Design quality bar: if the see-through room looks muddy or too faint, tune `Data.Manning.SeeThrough.Alpha`
+     (0.72) and say what you picked and why. If the lift feels too high on a big gun, lower `Seat.MaxLift` (16).
+   - Log `ManSeat` (turret attribute) before and after the sync for the same turret: Y grows by about the turret's
+     height.
+9. **Magnet and Walkspeed 3x:** TESTING "Upgrades screen ..." step 4 (DEBUG `Magnet 0/3/6` then `Gold ring`: radius
+   9 / 36 / 72, pickups none / 10–28 / 10–64 studs; far gold arcs in over up to 0.7 s, not a blink) and the Walkspeed
+   numbers there. One screenshot of a Magnet hex card reading +9 and a Walkspeed card reading +3.
+10. **Barracks range and damage:** TESTING "Barracks" step 7. A screenshot of a squad meeting monsters about 40 studs
+   out from its line; the tag's SQUAD DPS before and after the sync (twice); the Output 10-second totals.
 
 ## Last: tell the user
 In plain words:

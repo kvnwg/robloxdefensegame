@@ -139,11 +139,11 @@ Worlds.List = {
 		},
 		Waves = {
 			BaseEnemyCount = 6, CountPerWave = 1, MaxEnemyCount = 95,
-			HealthGrowthPerWave = 1.0974,
-			HealthMult = 28.5, FinalBossMult = 0.381, -- monster strength (balance model, tools/balance)
+			HealthGrowthPerWave = 1.0983,
+			HealthMult = 28.5, FinalBossMult = 0.338, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1.15, BreakSeconds = 5,
 			EnemySpeedMult = 1.62,
-			BossEvery = 10, BossHealthMult = 0.117,
+			BossEvery = 10, BossHealthMult = 0.119,
 			DamageGrowthPerWave = 1.026,
 			MaxWaveSeconds = 60,
 		},
@@ -238,10 +238,10 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 7, CountPerWave = 1.05, MaxEnemyCount = 100,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 9470, FinalBossMult = 1.69, -- monster strength (balance model, tools/balance)
+			HealthMult = 9430, FinalBossMult = 1.64, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1.1, BreakSeconds = 5,
 			EnemySpeedMult = 1.64,
-			BossEvery = 10, BossHealthMult = 0.176,
+			BossEvery = 10, BossHealthMult = 0.177,
 			DamageGrowthPerWave = 1.026,
 			MaxWaveSeconds = 60,
 		},
@@ -334,7 +334,7 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 8, CountPerWave = 1.1, MaxEnemyCount = 105,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 26700, FinalBossMult = 1.36, -- monster strength (balance model, tools/balance)
+			HealthMult = 28000, FinalBossMult = 1.35, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1.05, BreakSeconds = 5,
 			EnemySpeedMult = 1.66,
 			BossEvery = 10, BossHealthMult = 0.18,
@@ -440,10 +440,10 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 9, CountPerWave = 1.15, MaxEnemyCount = 110,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 111000, FinalBossMult = 3.07, -- monster strength (balance model, tools/balance)
+			HealthMult = 123000, FinalBossMult = 3.25, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1, BreakSeconds = 5,
 			EnemySpeedMult = 1.68,
-			BossEvery = 10, BossHealthMult = 0.0606,
+			BossEvery = 10, BossHealthMult = 0.0542,
 			DamageGrowthPerWave = 1.027,
 			MaxWaveSeconds = 60,
 		},
@@ -537,10 +537,10 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 10, CountPerWave = 1.2, MaxEnemyCount = 115,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 393000, FinalBossMult = 0.247, -- monster strength (balance model, tools/balance)
+			HealthMult = 455000, FinalBossMult = 0.225, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 0.95, BreakSeconds = 5,
 			EnemySpeedMult = 1.7,
-			BossEvery = 10, BossHealthMult = 0.319,
+			BossEvery = 10, BossHealthMult = 0.317,
 			DamageGrowthPerWave = 1.028,
 			MaxWaveSeconds = 60,
 		},
@@ -592,10 +592,10 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 11, CountPerWave = 1.25, MaxEnemyCount = 120,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 3.51e+06, FinalBossMult = 2.26, -- monster strength (balance model, tools/balance)
+			HealthMult = 3.75e+06, FinalBossMult = 2.5, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 0.9, BreakSeconds = 5,
 			EnemySpeedMult = 1.72,
-			BossEvery = 10, BossHealthMult = 0.0939,
+			BossEvery = 10, BossHealthMult = 0.0878,
 			DamageGrowthPerWave = 1.028,
 			MaxWaveSeconds = 60,
 		},
@@ -648,10 +648,10 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 12, CountPerWave = 1.3, MaxEnemyCount = 125,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 3.46e+07, FinalBossMult = 0.764, -- monster strength (balance model, tools/balance)
+			HealthMult = 3.42e+07, FinalBossMult = 0.734, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 0.85, BreakSeconds = 5,
 			EnemySpeedMult = 1.75,
-			BossEvery = 10, BossHealthMult = 0.0752,
+			BossEvery = 10, BossHealthMult = 0.0769,
 			DamageGrowthPerWave = 1.029,
 			MaxWaveSeconds = 60,
 		},

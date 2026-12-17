@@ -91,7 +91,7 @@ function CoinDropService:Drop(player, pos: Vector3?, amount: number, fromKill: b
 	return pl
 end
 
--- DEBUG (Studio, RunManager "GoldRing"): 8 single Coins on the ground around the player, 10 to 31 studs out (3 studs
+-- DEBUG (Studio, RunManager "GoldRing"): 8 single Coins on the ground around the player, 10 to 73 studs out (9 studs
 -- apart, a different direction each, so none merge). Standing still shows which ones the pickup radius reaches:
 -- each pickup logs its distance. The last ring's piles are taken away first, so every test starts clean.
 function CoinDropService:DebugRing(player)
@@ -109,9 +109,9 @@ function CoinDropService:DebugRing(player)
 	local EnemyService = require(script.Parent.EnemyService)
 	local at = hrp.Position
 	local radius = self:PickupRadius(player)
-	print(("[CoinDrops] gold ring around %s: piles at 10-31 studs, pickup radius %g studs"):format(player.Name, radius))
+	print(("[CoinDrops] gold ring around %s: piles at 10-73 studs, pickup radius %g studs"):format(player.Name, radius))
 	for i = 0, 7 do
-		local dist = 10 + 3 * i
+		local dist = 10 + 9 * i -- 10, 19, 28 ... 73 (the Magnet reaches 72 since 2026-12-17; was 10 to 31, 3 apart)
 		local a = i * math.pi / 4
 		local x, z = at.X + math.cos(a) * dist, at.Z + math.sin(a) * dist
 		local pl = self:Drop(player, Vector3.new(x, EnemyService:GroundY(x, z), z), 1, false)

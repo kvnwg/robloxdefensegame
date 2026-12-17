@@ -39,13 +39,28 @@ Manning.Aim = {
 	OriginSlack = 10, -- the aim must start this close to the gunner's eye (studs), else the eye is used
 }
 
--- where the gunner stands: behind the gun, the eye a little above the barrel
+-- where the gunner stands: behind the gun, the eye a little above the barrel, then lifted
 Manning.Seat = {
 	Back = 1.3, -- studs behind the turret's back side
 	EyeAbove = 1.1, -- eye above the barrel's pivot (studs x the turret's size scale)
 	MinBack = 0.45, -- a wall right behind: the eye comes in, but never closer than this share of the turret's half depth
 	StepFrom = 0.4, -- feet this many studs above the turret's floor: a gunner's step (plate and post) is drawn under them
+	-- the lift (user request 2026-12-17: "when manning a turret, the turret goes double in height so ur able to see past
+	-- the structure ur on ... i cant see my enemies because of the floor of the building on on"): the gunner goes up by
+	-- Lift x the turret's height (1: the gun's height doubled), at most MaxLift studs, on the step (every player sees
+	-- it). Something solid over the seat stops the head Headroom studs under it. 0: no lift (until 2026-12-17).
+	Lift = 1,
+	MaxLift = 16,
+	Headroom = 1.5,
 }
+
+-- the building under the turret turns see-through on the gunner's own screen while they man it (same request): the
+-- structure it is mounted on, what that stands on and every structure joined to them (touching within Join studs) whose
+-- top is under the eye, within Radius studs (flat) of the turret. Alpha: their LocalTransparencyModifier (0 = off);
+-- they fade with the gun (Camera EnterSeconds / LeaveSeconds). Monsters attacking a room stand right at its walls,
+-- where its roof hides them even from twice as high. Your shots already pass through placed things (aim rays only meet
+-- the ground and the map), so what you see through it, you can hit.
+Manning.SeeThrough = { Alpha = 0.72, Join = 1, Radius = 120 }
 
 -- big guns put the eye high: the gunner then stands on a step (a round plate on a post) that every player sees
 Manning.Step = {

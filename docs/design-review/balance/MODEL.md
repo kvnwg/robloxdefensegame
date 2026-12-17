@@ -119,6 +119,8 @@ You can edit these. Then run the tuner and the report again.
 | `StepBack` | 10 | A world right after a pinned world (Desert) starts like that world's wave 90 and climbs steeply: its growth is fitted so its wall lands where `Walls` says. |
 | `BossCycles` | Desert: 1, 2 | Which cycle's player a world's first boss (wave 10) and last boss (wave 100) are fitted for. Default: the cycle that plays the world first. |
 | `PriceLevels` | group 0: 56K, group 1: 1.8M | The price level of a dice group whose rebirth has no hour target. |
+| `StarterBridge` | true | The first group's dice climb one smooth curve from the last starter die (Iron, 250) to its top die (Ruby): Gold 1,300, Emerald 7,900, Sapphire 46,000, Ruby 300,000 (the user's ask of 2026-12-17: "how does dice price go from 100 to 250 to 56000???"). |
+| `DiceStep` | Min 1.5, Max 8 | In shop order every die costs Min to Max times the die before it, across the rebirth groups too, so the shop never reads a cheaper die after a dearer one (Sunfire 1B then Aurora 400M before 2026-12-17) or a giant jump. |
 | `FirstLossTarget` | - | Only for a fitted Grasslands: where a new player's first run should end. With Grasslands pinned, a fresh profile clears it on its first run. |
 | `DiceGates` | Ruby, Platinum, Sunfire, Quasar, Astral, Infinity | The best die you can buy with 0, 1, 2, 3, 4 and 5 rebirths. |
 | `BossSpike`, `FinalBossSpike` | 2.5, 6 | How much harder a boss is than the waves around it, and the last boss of a world. |
@@ -131,7 +133,7 @@ Only these numbers change. Everything else stays as the data has it.
 
 - **Dice:**
   - `Rebirths`: rebirths needed before you can buy the die. This is what makes rebirths necessary: without one, your Luck stops growing while the monsters keep growing.
-  - `Price`: set so each rebirth comes at its target hour. Prices only climb within a group of dice. A new group can start cheaper than the last group's best die, because a rebirth sets your Coins to 0.
+  - `Price`: set so each rebirth comes at its target hour. The first group bridges from the starter dice (Wooden, Stone, Iron: what a new profile's Coins buy, priced in the data) to its top die in one smooth curve (`StarterBridge`; until 2026-12-17 it started at its level, so the shop read 100, 250, then 56,000). Then the whole ladder is put in shop order: every die costs `DiceStep` Min (1.5) to Max (8) times the die before it (until 2026-12-17 a new group could start cheaper than the last group's best die, so the shop read Sunfire 1B, then Aurora 400M).
   - The dice of the last group (5 rebirths: Omniverse, Infinity) are the post-game: no target covers them. Their prices carry on the growth of the groups before (a straight line through the last three groups' price levels) and start above the last die before them.
 - **Worlds (`Waves`):**
   - `HealthMult` (new): all monster health in the world.
