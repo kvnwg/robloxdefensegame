@@ -58,10 +58,10 @@ function BuildUI.Create(callbacks)
 	local gui = UIKit.gui("BuildUI")
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-	-- Roll bar / bag / odds are hidden while the tray or the build bar is open.
+	-- Roll bar and bag are hidden while the tray or the build bar is open.
 	local rollTaken, rollWasEnabled = false, true
 	local function takeRoll()
-		for _, name in ipairs({ "InventoryUI", "OddsUI" }) do
+		for _, name in ipairs({ "InventoryUI" }) do
 			local g = pg:FindFirstChild(name)
 			if g then
 				g.Enabled = false

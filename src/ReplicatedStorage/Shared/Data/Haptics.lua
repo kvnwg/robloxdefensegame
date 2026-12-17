@@ -34,6 +34,7 @@ Haptics.Effects = {
 	Knock = { Type = "Custom", Keys = { { 0, 1 }, { 25, 0 } }, Gap = 0.08 },                -- the orb cracks: two sharp knocks
 	BeatStrong = { Type = "Custom", Keys = { { 0, 1 }, { 45, 0.5 }, { 120, 0 } }, Gap = 0.1 }, -- late ritual heartbeats
 	Wind = { Type = "Custom", Keys = { { 0, 0.12 }, { 300, 0.35 }, { 900, 0 } }, Gap = 2 }, -- a wind gust pushes you
+	Run = { Type = "Custom", Keys = { { 0, 0.3 }, { 20, 0.05 }, { 45, 0.3 }, { 65, 0 } }, Gap = 0.6 }, -- phones: the stick at its edge starts a run (SprintController)
 }
 
 -- Sounds that vibrate: AudioController.Play(name) also plays Effects[BySound[name]], even with SFX muted.

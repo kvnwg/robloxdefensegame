@@ -7,7 +7,8 @@
 --   * top-right: dark "Claim" pill (calendar + count badge = DailyClaimable + ProgressClaimable) that opens
 --     Daily Rewards (or Quests when only quests are waiting), and a round gear for Settings
 --   * right side: featured offer (spinning ray burst, tilted "OP!" tag, price / TEST) cycling through
---     Data.UI.Hud.Offer.Items -> opens ShopPanel at that item; under it the Lucky Spin button with a timer
+--     Data.UI.Hud.Offer.Items -> opens ShopPanel at that item (desktop only). No Lucky Spin button here any more
+--     (user request 2026-12-17, "we shouldn't have lucky spin twice"): the Spin tile on the left rail opens it.
 --   * bottom-right: active boosts (one timer per potion boost, Luck chain, run buffs from Controllers.BuffTray),
 --     above the touch jump button on phones; wraps upward when a row would reach the roll bar
 -- Player attribute HudHidden = true hides all of it (roll focus mode). Tunables: Data.UI.Hud.
@@ -502,7 +503,7 @@ function HUDController:Start()
 	player:GetAttributeChangedSignal("ProgressClaimable"):Connect(refreshBadge)
 	refreshBadge()
 
-	---------------------------------------------------------------- RIGHT: featured offer + Lucky Spin
+	---------------------------------------------------------------- RIGHT: featured offer
 	local O, SB = HUD.Offer, HUD.SpinButton
 	local right = UIKit.new("Frame", {
 		Name = "RightColumn", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -HUD.Boosts.Margin, 0, O.Top),
@@ -572,7 +573,7 @@ function HUDController:Start()
 	end
 	local function showOffer(advance)
 		local list = validOffers()
-		-- phones: the featured offer gives its spot to Lucky Spin (keeps the column clear of the touch RUN button)
+		-- phones: no featured offer (the small screen keeps its right side clear)
 		local touchScreen = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		if #list == 0 or touchScreen then offerBtn.Visible = false; current = nil; return end
 		offerBtn.Visible = true
@@ -612,35 +613,6 @@ function HUDController:Start()
 		if string.sub(name, 1, 5) == "Pass_" or name == "PaidRandomRestricted" then showOffer(false) end
 	end)
 	showOffer(true)
-
-	-- Lucky Spin
-	local spinBtn, spinIcon, spinPop, spinTitle, spinSub = burstButton("LuckySpin", SB.Size, 2, Color3.fromRGB(255, 230, 120))
-	spinIcon.Image = UIKit.iconImage("Spin")
-	spinTitle.Text = "Lucky Spin"
-	UIKit.tooltip(spinBtn, "Lucky Spin: one free spin every day")
-	spinBtn.Activated:Connect(function() openPanel("Spin", true) end)
-	local function refreshSpin()
-		local at = tonumber(player:GetAttribute("NextSpinAt"))
-		if not at then
-			spinSub.Text = ""
-			return
-		end
-		local left = at - workspace:GetServerTimeNow()
-		local tickets = tonumber(player:GetAttribute("SpinTickets")) or 0
-		if left > 0 and tickets > 0 then
-			spinSub.Text = "x" .. tickets .. " SPINS"
-			spinSub.TextColor3 = Color3.fromRGB(120, 240, 80)
-			spinPop.Scale = 1 + 0.06 * math.sin(os.clock() * 5)
-		elseif left <= 0 then
-			spinSub.Text = SB.ReadyText
-			spinSub.TextColor3 = Color3.fromRGB(120, 240, 80)
-			spinPop.Scale = 1 + 0.06 * math.sin(os.clock() * 5)
-		else
-			spinSub.Text = hms(left)
-			spinSub.TextColor3 = Color3.fromRGB(240, 240, 250)
-			spinPop.Scale = 1
-		end
-	end
 
 	---------------------------------------------------------------- BOTTOM-RIGHT: active boosts
 	local BC = HUD.Boosts
@@ -787,18 +759,9 @@ function HUDController:Start()
 		-- right column between the top row and the boosts: vertical if it fits, else side by side
 		local colTop = math.max(O.Top * s, (TR.Y + TR.Height) * s + 14)
 		local avail = (trayBottom - (trayCell.Y * trayRows + (BT.RowGap or 6) * (trayRows - 1)) * s - 8) - colTop
-		local vertH = (O.Size + 34) + SB.Gap + (SB.Size + 34)
-		local horizH = O.Size + 34
-		if vertH * s <= avail then
-			rightList.FillDirection = Enum.FillDirection.Vertical
-			rightScale.Scale = s
-		else
-			rightList.FillDirection = Enum.FillDirection.Horizontal
-			rightList.VerticalAlignment = Enum.VerticalAlignment.Top
-			rightScale.Scale = math.max(0.45, math.min(s, avail / horizH))
-		end
-		offerBtn.LayoutOrder = rightList.FillDirection == Enum.FillDirection.Horizontal and 2 or 1
-		spinBtn.LayoutOrder = rightList.FillDirection == Enum.FillDirection.Horizontal and 1 or 2
+		local offerH = O.Size + 34
+		rightList.FillDirection = Enum.FillDirection.Vertical
+		rightScale.Scale = math.max(0.45, math.min(s, avail / offerH))
 		right.Position = UDim2.new(1, -BC.Margin, 0, colTop)
 	end
 	relayout = layout -- the tray's row count changed
@@ -921,7 +884,6 @@ function HUDController:Start()
 			acc = 0
 			updateCountdown()
 			refreshBoosts()
-			refreshSpin()
 		end
 		if offerAcc >= O.CycleSeconds then
 			offerAcc = 0
@@ -934,7 +896,6 @@ function HUDController:Start()
 	end)
 	updateCountdown()
 	refreshBoosts()
-	refreshSpin()
 end
 
 return HUDController

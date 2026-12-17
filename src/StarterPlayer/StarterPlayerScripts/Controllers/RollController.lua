@@ -2,12 +2,14 @@
 --   RollUI.Bar (bottom-centre, within the middle ~50% of the screen, hidden in the lobby / build mode):
 --     chip row:  [LeftSlot] [Coins] (ROLL hex) [Luck] [RightSlot]   (LeftSlot = AUTO toggle from
 --                MonetizationController; RightSlot is empty)
---     dark band: ODDS, TURRETS (3D turret, count of bag turrets), ROLL (hidden), STRUCTURES (3D shack, count of
+--     dark band: TURRETS (3D turret, count of bag turrets), ROLL (hidden), STRUCTURES (3D shack, count of
 --                bag structures). TURRETS / STRUCTURES open the item panel for that kind
 --                (InventoryController.Toggle; user request 2026-12-14 "instead of bag, just have turrets, and
 --                instead of build just have structures").
 --   No FOCUS button any more (user request 2026-12-17, "just remove the focus button"): its mode hid every other
 --   ScreenGui, so a menu opened in it (KEEP ROLLING opens the SHOP) was invisible and left the screen stuck dim.
+--   No ODDS button or ODDS window either (user request 2026-12-17, "remove the odds section at the bottom left");
+--   "skip animations below" stays in Settings.
 --   ROLL is blocked while RollUI.RevealUntil (written by RevealController) is in the future. Not enough
 --   Coins / co-op terminal messages come from the server (RollService Notify).
 --   Build-up glow: RollUI attributes BuildupColor / BuildupRainbow / BuildupStart / BuildupUntil / BuildupBeat
@@ -30,7 +32,6 @@ local RollController = {}
 
 function RollController:Start()
 	local player = Players.LocalPlayer
-	local pg = player:WaitForChild("PlayerGui")
 	local runState = ReplicatedStorage:WaitForChild("RunState")
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local rollRequest = remotes:WaitForChild("RollRequest")
@@ -235,37 +236,11 @@ function RollController:Start()
 		UIKit.tooltip(b, tip)
 		return b, countBadge(b)
 	end
-	local function smallButton(name, iconKey, glyph, label, x, tip)
-		local b = UIKit.new("TextButton", {
-			Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 0.5, 4),
-			Size = UDim2.fromOffset(B.SmallSize, B.SmallSize - 6), Text = "", AutoButtonColor = false, ZIndex = 3,
-		}, band)
-		local color = B.SmallColor or Color3.fromRGB(104, 106, 120)
-		UIKit.bevelFill(b, color, { Radius = UIKit.T.Radius.M, Thickness = 2.5, Outline = UIKit.T.Color.Ink, Lip = 0.14, Checker = 0.9 })
-		local st = b:FindFirstChild("BevelStroke")
-		UIKit.pressFx(b)
-		if iconKey then
-			UIKit.glossIcon(b, iconKey, {
-				Name = "BlockIcon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.fromScale(0.7, 0.7),
-				ZIndex = 5, Sparkles = false, GhostTransparency = 0.55,
-			})
-		else
-			UIKit.label(b, {
-				Text = glyph or "?", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromScale(0.7, 0.58),
-				Max = 30, ZIndex = 4, NoStroke = true,
-			})
-		end
-		blockLabel(b, label, color, 11, 0.3)
-		UIKit.tooltip(b, tip)
-		return b, st
-	end
-
 	local turretsBtn, setTurretCount = bigButton("TurretsButton", "Turret", "TURRETS", B.ButtonX or 0.27,
 		"Turrets: the turrets in your bag. Place, sell or reroll them.", B.TurretsColor or Color3.fromRGB(200, 126, 52), B.TurretsModel)
 	local structuresBtn, setStructureCount = bigButton("StructuresButton", "Structure", "STRUCTURES", 1 - (B.ButtonX or 0.27),
 		"Structures: walls, rooms, platforms and spiked rings in your bag. Place or sell them.",
 		B.StructuresColor or Color3.fromRGB(58, 130, 220), B.StructuresModel)
-	local oddsBtn = smallButton("OddsButton", "Odds", nil, "ODDS", B.SmallX or 0.075, "Odds: every item's chance at your current Luck")
 
 	-- ROLL: dark hexagon with a dice icon and a soft pulsing glow
 	local rollBtn = UIKit.new("TextButton", {
@@ -479,19 +454,8 @@ function RollController:Start()
 		end
 	end)
 
-	local function toggle(name, other)
-		local target, otherGui = pg:WaitForChild(name), pg:WaitForChild(other)
-		target.Enabled = not target.Enabled
-		if target.Enabled then
-			otherGui.Enabled = false
-		end
-	end
 	-- TURRETS / STRUCTURES: the item panel for that kind (tap the same button again to close it)
 	local function openKind(category)
-		local odds = pg:FindFirstChild("OddsUI")
-		if odds then
-			odds.Enabled = false
-		end
 		require(script.Parent.InventoryController).Toggle(category)
 	end
 	turretsBtn.Activated:Connect(function()
@@ -500,10 +464,6 @@ function RollController:Start()
 	structuresBtn.Activated:Connect(function()
 		openKind("Structure")
 	end)
-	oddsBtn.Activated:Connect(function()
-		toggle("OddsUI", "InventoryUI")
-	end)
-
 	refresh()
 end
 

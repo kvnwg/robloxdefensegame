@@ -5,7 +5,7 @@
 --     opts = { Seconds, Sound = true (error buzz for local errors; server Notify errors are already
 --     voiced by AudioController) }
 -- Server Notify texts are mapped to kinds by Data.UI.Toasts.Patterns ("+N Coins" -> coins, ...).
--- "+1 Index entry!" shows after the reveal when a RollResult has New = true (first time that item).
+-- No toasts for collection progress (new Index entries, quests, achievements, titles, skins; user request 2026-12-17).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -286,32 +286,8 @@ function NotifyController:Start()
 		NotifyController.Toast(text, kindFor(text, kind))
 	end)
 
-	-- "+1 Index entry!" the first time an item is rolled (server sets New on the RollResult); shown after
-	-- the reveal so it doesn't spoil it.
-	remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(result)
-		if type(result) ~= "table" or result.Kind ~= "Item" then return end
-		local names = {}
-		if result.New then table.insert(names, tostring(result.Name or "")) end
-		if result.NewMutation then table.insert(names, tostring(result.Mutation) .. " mutation") end
-		if result.NewTrait then table.insert(names, tostring(UIKit.traitName(result.Trait) or result.Trait) .. " trait") end
-		if #names == 0 then return end
-		local lines = {
-			(#names == 1 and "+1 Index entry! " or ("+" .. #names .. " Index entries! ")) .. table.concat(names, ", "),
-		}
-		task.spawn(function()
-			local rollGui = player:WaitForChild("PlayerGui"):FindFirstChild("RollUI")
-			local t0 = os.clock()
-			task.wait(0.15)
-			while rollGui and os.clock() - t0 < (T.IndexDelayMax or 6) do
-				local untilT = math.max(tonumber(rollGui:GetAttribute("RevealUntil")) or 0, tonumber(rollGui:GetAttribute("BuildupUntil")) or 0)
-				if os.clock() >= untilT then break end
-				task.wait(0.1)
-			end
-			for _, l in ipairs(lines) do
-				NotifyController.Toast(l, "index")
-			end
-		end)
-	end)
+	-- No "+1 Index entry!" toast any more (user request 2026-12-17, "no random popups for index entries or anything of
+	-- that nature"): new entries just appear in the Index.
 
 	remotes:WaitForChild("Announce").OnClientEvent:Connect(function(kind, payload)
 		if kind ~= "BigPull" or type(payload) ~= "table" then

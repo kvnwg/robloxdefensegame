@@ -263,7 +263,6 @@ RP.Bar = {
 	ButtonSize = 70, ButtonWidth = 80, ButtonX = 0.23, -- TURRETS at ButtonX, STRUCTURES at 1 - ButtonX (80 wide: "STRUCTURES" stays readable on phones)
 	EquipBest = { Width = 124, Height = 54 },  -- EQUIP BEST button in the band centre
 	ShowRollButton = false,              -- rolls are free and automatic: no ROLL button (2026-12-13)
-	SmallSize = 50, SmallX = 0.075,      -- ODDS / FOCUS at the band ends
 	LabelSize = 13,
 	RollSize = 78, RollY = 30,           -- ROLL hexagon size and centre (px from the band top)
 	RollRim = Color3.fromHex("FFC53D"), RollBody = Color3.fromHex("1C1C21"), RollRimOff = Color3.fromHex("3E3E46"),

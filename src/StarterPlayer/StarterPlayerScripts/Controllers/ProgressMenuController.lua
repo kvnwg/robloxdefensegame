@@ -365,24 +365,7 @@ function ProgressMenuController:Start()
 	end
 	refreshTiles()
 
-	-- first run of the session: say what Coins are for, and nudge the Stats tile
-	local tipShown = false
-	local function runTip()
-		if tipShown or not inRunNow() then return end
-		tipShown = true
-		task.delay(4, function()
-			if not inRunNow() then tipShown = false return end
-			local okN, Notify = pcall(require, script.Parent.NotifyController)
-			if okN and Notify.Toast then
-				pcall(Notify.Toast, "Your Coins are kept after the run for Dice and Upgrades. Tap STATS to see this run's numbers.", "coins", { Seconds = 7 })
-			end
-			for _, t in ipairs(tiles) do
-				if t.Def.Name == "RunStats" and t.Button.Visible then bounce(t.Button) end
-			end
-		end)
-	end
-	runState:GetAttributeChangedSignal("State"):Connect(runTip)
-	task.defer(runTip)
+	-- (no first-run "Tap STATS" toast any more: user request 2026-12-17, "no random popups ...")
 
 	local function dotOn(d)
 		if type(d.Dot) == "function" then

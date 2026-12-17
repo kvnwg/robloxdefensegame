@@ -56,10 +56,21 @@ return {
 		AutoStartOutsideStudio = false, -- until the lobby exists (Phase 8), live servers start a run on first join
 	},
 
-	-- Player movement (big maps). Sprint: hold Shift / gamepad L3 / on-screen button.
+	-- Player movement (big maps). Sprint: hold Shift / click the gamepad's left stick; on phones push the movement
+	-- stick to its edge (no RUN button since 2026-12-17, Controllers.SprintController).
 	Player = {
 		WalkSpeed = 24,
 		SprintSpeed = 40,
+		TouchRun = {
+			-- how far the stick is pushed, 1 = at its edge: for Roblox's dynamic stick the thumb's distance from its
+			-- ring's centre in ring radii (it can go past 1), for any other stick the move vector (at most 1)
+			RunAt = 0.95,  -- run from here
+			WalkAt = 0.75, -- walk again below this (the gap stops flicker at the edge)
+			MinMove = 0.05, -- a move vector under this is standing still
+			CheckSeconds = 0.05,
+			-- the PlayerModule's dynamic stick (PlayerGui.TouchGui.TouchControlFrame.<DynamicFrame>.<Ring> / <Thumb>)
+			DynamicFrame = "DynamicThumbstickFrame", Ring = "ThumbstickStart", Thumb = "ThumbstickEnd",
+		},
 	},
 
 	-- Auto Roll (D3, free since 2026-12-13): on by default, players can pause it (profile Settings.AutoRollOn).

@@ -221,8 +221,7 @@ function ProgressionService:CheckIndex(player)
 	local mult = 1
 	for _, r in ipairs(IndexRewards) do
 		if not d.Index.ClaimedRewards[r.Id] and sectionComplete(d, r) then
-			d.Index.ClaimedRewards[r.Id] = true
-			notify(player, ("Index complete: %s! +%d%% Luck forever"):format(r.Name, r.LuckBonus * 100), "success")
+			d.Index.ClaimedRewards[r.Id] = true -- no toast (user request 2026-12-17): the Index shows the section's reward
 		end
 		if d.Index.ClaimedRewards[r.Id] then mult *= 1 + r.LuckBonus end
 	end

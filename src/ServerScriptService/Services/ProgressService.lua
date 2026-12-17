@@ -306,14 +306,12 @@ local function checkUnlocks(player, d, quiet)
 	local pr = d.Progress
 	for _, t in ipairs(Titles.List) do
 		if not pr.Titles[t.Id] and unlockMet(player, d, t.Unlock) then
-			pr.Titles[t.Id] = true
-			if not quiet then notify(player, ("New title: %s! Equip it in QUESTS > Titles"):format(t.Text), "trophy") end
+			pr.Titles[t.Id] = true -- no toast (user request 2026-12-17, "no random popups for index entries or anything of that nature")
 		end
 	end
 	for _, s in ipairs(RollSkins.List) do
 		if not pr.Skins[s.Id] and unlockMet(player, d, s.Unlock) then
-			pr.Skins[s.Id] = true
-			if not quiet then notify(player, ("New roll skin: %s! Equip it in QUESTS > Skins"):format(s.Name), "trophy") end
+			pr.Skins[s.Id] = true -- no toast (2026-12-17)
 		end
 	end
 	-- equipped items must still be valid
@@ -327,8 +325,7 @@ local function checkAchievements(player, d, quiet)
 	for _, a in ipairs(Quests.Achievements) do
 		if not pr.Achievements[a.Id] and statValue(player, d, a.Stat) >= a.Goal then
 			pr.Achievements[a.Id] = "Done"
-			any = true
-			if not quiet then notify(player, ("Achievement unlocked: %s! Claim it in QUESTS"):format(a.Name), "gold") end
+			any = true -- no toast (2026-12-17): the Index tile's dot and the Claim pill's count show it
 			awardBadge(player, d, a.Badge)
 		end
 	end
@@ -421,10 +418,7 @@ local function onStat(player, key, value)
 				e.Progress += value
 			end
 			if e.Progress ~= before then
-				e.Progress = math.min(e.Progress, q.Goal)
-				if e.Progress >= q.Goal then
-					notify(player, ("Quest complete: %s! Claim it in QUESTS"):format(Quests.DescOf(q)), "trophy")
-				end
+				e.Progress = math.min(e.Progress, q.Goal) -- a finished quest pops no toast (2026-12-17): the dot and Claim count show it
 				dirty[player] = true
 			end
 		end

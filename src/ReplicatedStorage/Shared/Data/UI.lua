@@ -84,7 +84,6 @@ UI.Toasts = {
 	Seconds = 3, -- default time on screen
 	ErrorSeconds = 2.5,
 	GoldSeconds = 5,
-	IndexDelayMax = 6, -- "+1 Index entry!" waits for the reveal to finish, at most this long
 	-- kind -> look. Icon = Data.Icons key.
 	Kinds = {
 		info = { Color = Color3.fromRGB(150, 170, 255), Icon = "Star" },
