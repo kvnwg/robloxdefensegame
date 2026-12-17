@@ -26,7 +26,7 @@ ReplicatedStorage/Shared/Data/Structures.lua 28525 3672058655
 ReplicatedStorage/Shared/Data/Titles.lua 4721 3383317724
 ReplicatedStorage/Shared/Data/Traits.lua 3192 1802473996
 ReplicatedStorage/Shared/Data/TurretDesigns.lua 4372 3269756393
-ReplicatedStorage/Shared/Data/TurretRoles.lua 7082 2015672352
+ReplicatedStorage/Shared/Data/TurretRoles.lua 7447 3646698311
 ReplicatedStorage/Shared/Data/Turrets.lua 26911 2170966586
 ReplicatedStorage/Shared/Data/UI.lua 41349 3010618532
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 12694 31918366
@@ -86,7 +86,7 @@ ServerScriptService/Services/RunUpgradeService.lua 4905 642149651
 ServerScriptService/Services/ShelterService.lua 1860 761492376
 ServerScriptService/Services/SpawnRifts.lua 6738 3715659341
 ServerScriptService/Services/Stats.lua 1038 3385744742
-ServerScriptService/Services/TurretService.lua 17055 281507804
+ServerScriptService/Services/TurretService.lua 18072 1948175447
 ServerScriptService/Services/Wallet.lua 2506 1044925915
 ServerScriptService/Services/WeatherService.lua 3549 3597113077
 ServerStorage/MapTools/ArenaPlaza.lua 22257 2539176846

@@ -37,6 +37,10 @@ return {
 		-- up to floor(PerTier x tiers above Common) extra enemies a shot (Rare 3, Legendary 6, Infinite 13)
 		Spill = { PerTier = 1.5, HopRange = 22 },
 		Pack = { Candidates = 40, Radius = 10, BossWeight = 25 }, -- "Pack" targeting: how many enemies to score
+		-- "Closest" targeting (Cannon, Tesla, Frost) aims at a boss in range before the nearest monster; its splash, chains
+		-- and slow still hit the crowd round the boss (strong-turrets rerun 2026-12-16: they shot the small monsters
+		-- crowding in front of it, and a Legendary Tesla needed over 60 s to kill the Grasslands wave-100 boss)
+		ClosestBossFirst = true,
 		-- strong turrets (Legendary and rarer) hit this much harder, so any of them clears any Grasslands wave fast,
 		-- final boss included (measured 2026-12-15: the weakest Legendaries needed 70-100 s for the wave-100 boss)
 		TierDpsMult = { Legendary = 5, Mythic = 5, Divine = 5, Celestial = 5, Cosmic = 5, Infinite = 5 },
