@@ -179,3 +179,25 @@ All of `docs/design-review/balance/BRIEF.md` section 3, results in `docs/design-
   hotbar's slots) kept the old numbers until the next placement; a run started in place kept the lobby's. Now
   `ProgressionService` syncs them on every rebirth and `RunManager` at every run start. Checked in Play: 3 → 4 → 5
   turrets the moment each rebirth went through, and 5 in the run before any placement.
+
+## Part M: turret manning
+All of `docs/design-review/turret-manning/BRIEF.md` "Checks", results and screenshots in
+`docs/design-review/turret-manning/NOTE.md`:
+- **1–7, 9–12:** E (gamepad X, a tap on the phone's card) gets on and off; the card shows within 7 studs of the
+  gun's side; first person locked, no zoom out; the turret fires only while you hold the trigger, where you aim.
+  Man log for the Rivet Gun (Gatling): 10.00 -> 14.97 shots/s and 44 -> 66 damage a shot, **x1.50 / x1.50**. A
+  Mortar's blast lands where you aim; OUT OF RANGE shows past its range. Roof turrets are manned from the ground.
+  Build mode, photo mode, death, the structure under it breaking and a world clear all get you off; the augment
+  pick frees the mouse and blocks firing; Space (gamepad Y) starts the next wave from the gun.
+- **8, 15 (looks), three rounds:** a manned Legendary's own light column washed out the top of the view (its tier
+  VFX are now hidden on the gunner's screen only); a Mortar's hammer read as a pale slab (fade 0.75 -> 0.86); the
+  dimmed key hints were unreadable over a gold gun (outline 2 px, fades half as much, settles at 0.15); on the
+  phone the manned gun's own tag hung into the top of the view (now hidden wherever its anchor is) (commits
+  d754b1e, 1d0d9a3, ed3dc65).
+- **14, phone (iPhone 17 Pro):** a tap on the card's icon gets on; FIRE (bottom left) fired 78 shots at 14.95/s;
+  GET OFF replaces the jump button; the caption clears the roll bar; the thumbstick doesn't show under FIRE.
+  Touch drag to aim wasn't tried (the tool can't drag a touch).
+- **Gold** (the user's decision, "keep it so u have to walk to the gold"): 16 piles from a wave fought on the gun
+  stayed on the ground; after getting off all 16 were paid as I walked to them.
+- **13, co-op:** needs 2 players (Test > Local Server), not run here. Gamepad button pictures and right-stick aim:
+  not seen (no pad connected; the buttons were sent as key events). Sounds need the user's ear.
