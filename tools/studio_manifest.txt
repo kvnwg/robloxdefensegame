@@ -278,7 +278,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/ShopOdds.lua 10388 3198940003
 StarterPlayer/StarterPlayerScripts/Controllers/ShopPanel.lua 37975 1304555391
 StarterPlayer/StarterPlayerScripts/Controllers/SoldierController.lua 13580 412788084
 StarterPlayer/StarterPlayerScripts/Controllers/SpinPanel.lua 10953 376381002
-StarterPlayer/StarterPlayerScripts/Controllers/SprintController.lua 1810 1716221049
+StarterPlayer/StarterPlayerScripts/Controllers/SprintController.lua 2043 3140928742
 StarterPlayer/StarterPlayerScripts/Controllers/StartScreenController.lua 3485 861628177
 StarterPlayer/StarterPlayerScripts/Controllers/StructureFxController.lua 34968 413207085
 StarterPlayer/StarterPlayerScripts/Controllers/TierVfxController.lua 32253 3579324709
@@ -287,6 +287,6 @@ StarterPlayer/StarterPlayerScripts/Controllers/TurretAimController.lua 17401 249
 StarterPlayer/StarterPlayerScripts/Controllers/TurretHotbarController.lua 19570 1548772077
 StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 19539 3638444520
 StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 69135 2011873170
-StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 59714 1845014364
+StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 60077 2219779540
 StarterPlayer/StarterPlayerScripts/Controllers/WaveCameraController.lua 11703 1722466949
 StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 11887 2610745187

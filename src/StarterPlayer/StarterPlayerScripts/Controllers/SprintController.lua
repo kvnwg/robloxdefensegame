@@ -1,5 +1,5 @@
 -- SprintController: hold the Sprint input action (Shift / gamepad L3 / RUN button) to run faster.
--- Speeds come from GameConfig.Player. The RUN button only shows for touch input.
+-- Speeds come from GameConfig.Player. The RUN button only shows for touch input, and not under a menu.
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -33,10 +33,12 @@ function SprintController:Start()
 		apply()
 	end)
 
+	-- hidden under a menu: it showed sharp through the menus' dim (Upgrades phone review 2026-12-17)
 	local function updateButton()
-		button.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		button.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch and player:GetAttribute("MenuOpen") ~= true
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateButton)
+	player:GetAttributeChangedSignal("MenuOpen"):Connect(updateButton)
 	updateButton()
 end
 

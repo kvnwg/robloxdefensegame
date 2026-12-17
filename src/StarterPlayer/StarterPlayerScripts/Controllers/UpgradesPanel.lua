@@ -11,8 +11,8 @@
 --   * gamepad: sticks move, triggers zoom, A taps the hex under the ring in the middle, B closes.
 -- A buy shows at once and goes to the server one request at a time (UI.BuyGap apart); if the server says no, the hex
 -- goes back and the card says why. The opening view fits the tree between the Coins bar and CLOSE, centred.
--- Pointers are read in screen px (the mouse location, or a touch's position plus the top bar inset): the same space
--- as this full-screen gui, so a tap always lands on the hex under the pointer.
+-- Pointers are read as the input's Position minus the tree's AbsolutePosition (px from the tree's top-left, the same
+-- space as the hexes on every device, notch or not), so a tap always lands on the hex under the pointer.
 -- API (ProgressMenuController): UpgradesPanel.Build(gui) -> { Frame, Refresh }; Frame.Visible opens it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1241,11 +1241,13 @@ function UpgradesPanel.Build(_gui)
 	local touchPos = {} -- InputObject -> screen px
 	local pinch = nil -- { Mid, Dist }
 
+	-- A pointer in px from the tree's top-left corner (the space of root.AbsoluteSize, pan and the hexes). An
+	-- InputObject's Position and AbsolutePosition are measured from the same corner on every device, so the difference
+	-- is right everywhere. Until 2026-12-17 it added the top bar to touches (and used the mouse's screen location):
+	-- on a phone with a notch the corner sits at the safe area (62, 78 on an iPhone 17 Pro, not 0, 58), and a tap on
+	-- Roll Speed I opened Start, one hex to the left.
 	local function pointerOf(input)
-		if input.UserInputType == Enum.UserInputType.Touch then
-			return Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset()
-		end
-		return UserInputService:GetMouseLocation()
+		return Vector2.new(input.Position.X, input.Position.Y) - root.AbsolutePosition
 	end
 
 	local function inRect(obj, p)
@@ -1374,7 +1376,7 @@ function UpgradesPanel.Build(_gui)
 	root.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseWheel then
 			panTarget = nil
-			zoomAt(zoom * (1 + UI.WheelStep * (input.Position.Z > 0 and 1 or -1)), UserInputService:GetMouseLocation())
+			zoomAt(zoom * (1 + UI.WheelStep * (input.Position.Z > 0 and 1 or -1)), pointerOf(input))
 		end
 	end)
 
@@ -1382,7 +1384,7 @@ function UpgradesPanel.Build(_gui)
 		if not root.Visible then return end
 		local t = input.UserInputType
 		if t == Enum.UserInputType.MouseMovement then
-			local p = UserInputService:GetMouseLocation()
+			local p = pointerOf(input)
 			if press and press.Kind == "Mouse" then
 				dragTo(p)
 			elseif not press then
@@ -1408,7 +1410,7 @@ function UpgradesPanel.Build(_gui)
 	UserInputService.InputEnded:Connect(function(input)
 		local t = input.UserInputType
 		if t == Enum.UserInputType.MouseButton1 then
-			if press and press.Kind == "Mouse" then release(UserInputService:GetMouseLocation()) end
+			if press and press.Kind == "Mouse" then release(pointerOf(input)) end
 		elseif t == Enum.UserInputType.Touch and touchPos[input] then
 			local p = pointerOf(input)
 			dropTouch(input)
