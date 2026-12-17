@@ -52,6 +52,38 @@ Screenshots and the note: `../roll-cutscene/` (`counter-*.jpg`, NOTE.md). Commit
 Fixed on the way: a PHOTO button from an earlier Legendary+ pull sat on top of the next cutscene. It now hides while a
 cutscene plays.
 
+## Part 5: is the lag Studio or the game?
+
+Measured with the script profiler and `Stats`: the lobby, wave 1, and a 300-monster horde at wave 60 (client, then
+server).
+- **Studio's part:**
+  - Roblox holds a play window that isn't in front at 15 fps. The readings dropped from 60 to exactly 15 partway
+    through with nothing in the game changing, because the MCP's clicks don't bring Studio to the front.
+  - The game server runs on the same PC: about 11 ms a frame in the horde.
+- **The game's part, cut:**
+
+  | What | Before (ms a frame) | After |
+  |---|---|---|
+  | label shine scan | 1.6 | 0.34 |
+  | rarity text | 0.77 | about 0.4 |
+  | monsters behind the camera (now every 8th tick) | 3.1 | 2.2 |
+  | lobby museum | 1.0 | about 0.2 |
+  | lobby train | 0.8 | about 0.1 |
+  | all game scripts in the horde | 9.6 | 7.8 |
+
+  The lobby exhibits, train and dice now move only while in view.
+- **Checked after:**
+  - label shines still fire;
+  - the train and exhibits move when looked at;
+  - near monsters animate on most frames;
+  - no errors or warnings.
+- **Mistake on the way, caught by the profiler and the Output:** `table.clear` returns nothing in Luau, so the first
+  push of the animation change stopped monster animation. It was fixed before the commit.
+- **Left for the user:** the empty Baseplate comparison on their PC. My tools can't open a second place without
+  closing theirs.
+
+Note with both passes and the steps: `../perf-pass/NOTE.md` ("Second pass"). Commit dfb0f7f.
+
 ## Parts 9 to 12
 
 Their lines are in `docs/FIXES.md` Done, each with its own Studio check (commits 87ac3ed, 13ed597, babb80d, ae7fcaa).
