@@ -380,9 +380,11 @@ end
 
 ---------------------------------------------------------------- ITEMS
 STATUS.Items = function()
-	local bag = ("Bag %d/%d"):format(tonumber(player:GetAttribute("InventoryCount")) or 0,
-		tonumber(player:GetAttribute("InventoryMax")) or GameConfig.Run.BaseInventorySlots)
-	return inRun() and bag or (bag .. "  \u{2022}  items go to your bag during a run: start one in PLAY")
+	-- the bag count sits beside CLEAR BAG; up here what you can still place (it said "Bag n/m" twice before)
+	if not inRun() then return "Items go to your bag during a run: start one in PLAY" end
+	local function n(a) return tonumber(player:GetAttribute(a)) or 0 end
+	return ("Placed: turrets %d/%d  \u{2022}  structures %d/%d"):format(n("TurretsPlaced"), n("TurretLimit"),
+		n("StructuresPlaced"), n("StructureLimit"))
 end
 
 local KINDS = { { "All", "ALL" }, { "Turret", "TURRETS" }, { "Structure", "STRUCTURES" } }
@@ -444,7 +446,8 @@ local function buildItems(page)
 			Position = UDim2.new(0, 22, 0.5, 0), Size = UDim2.fromOffset(34, 34), ZIndex = 4 })
 		UIKit.label(r, { Name = "ItemName", Text = item.Name, Position = UDim2.fromOffset(66, 7), Size = UDim2.new(1, -66 - 260, 0, 24),
 			TextXAlignment = LEFT, Max = 18, ZIndex = 4 })
-		local what = item.Category == "Turret" and (item.Role or "Turret") or (item.Kind or "Structure")
+		-- the name the game's cards use ("Axe Arch", "Launch Pad"), not the code name of the kind ("AxeArch")
+		local what = item.RoleLabel or (item.Category == "Turret" and (item.Role or "Turret") or (item.Kind or "Structure"))
 		local sub = ('<font color="%s">%s</font>  \u{2022}  %s'):format(hexOf(col), item.Rarity, what)
 		local wo = item.World and Worlds.List[item.World]
 		if wo then sub ..= "  \u{2022}  " .. wo.Name .. " only" end
@@ -868,7 +871,8 @@ local function build()
 	for _, a in ipairs({ "MenuOpen", "HudHidden" }) do
 		player:GetAttributeChangedSignal(a):Connect(refreshPill)
 	end
-	for _, a in ipairs({ "Coins", "AdminInfiniteCoins", "AdminGod", "InventoryCount", "InventoryMax", "Luck" }) do
+	for _, a in ipairs({ "Coins", "AdminInfiniteCoins", "AdminGod", "InventoryCount", "InventoryMax", "Luck",
+		"TurretsPlaced", "TurretLimit", "StructuresPlaced", "StructureLimit" }) do
 		player:GetAttributeChangedSignal(a):Connect(update)
 	end
 	for _, a in ipairs({ "State", "Mode", "Wave", "WorldOrder" }) do

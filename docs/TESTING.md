@@ -915,7 +915,8 @@ Who gets it: everyone in a Studio playtest (`Data.Admin.Studio`); in a live serv
 the owning group for a group game) and the user ids in `Data.Admin.UserIds`. The server checks every request.
 1. Lobby, desktop: a red ADMIN pill with a crown sits just under the left tile rail. Tap it: the ADMIN window opens over
    the game with five tabs (COINS, ITEMS, PROGRESS, PLAY, TOOLS) and a status line under them; X or the pill again
-   closes it, and the pill hides while another menu is open. Phone (Device emulator, iPhone landscape): the pill sits
+   closes it, and the pill hides while another menu is open. The pill holds still (it doesn't flicker between two spots,
+   also while you hover it). Phone (Device emulator, iPhone landscape): the pill sits
    under the rail at the top left and a tap just beside it opens the panel too (44 px touch area); the window fills most
    of the screen and every tab's page scrolls to its last card. Desktop and phone screenshots of every tab.
 2. COINS, Infinite Coins ON: the Coins chip reads "∞" and the line beside the switch shows the real balance. Buy the
@@ -924,14 +925,18 @@ the owning group for a group game) and the user ids in `Data.Admin.UserIds`. The
    profile (`AdminInfinite`), so with real saves it is still on after a rejoin.
 3. COINS, Set Coins: type `1.5M` and SET: Coins 1.5M; `2,500` and ADD: +2,500; the quick-add chips add 1K to 1Qa;
    `abc` flashes "Type an amount first".
-4. COINS, Coins earned by a wave: in a Grasslands run on wave 82 the picker starts at 82 and reads about 1.11M Coins
-   with Coin multiplier x1 ("waves 1-81: kills … + wave clears …"; the balance model's
+4. COINS, Coins earned by a wave: in a Grasslands run on wave 82 (in the break before it too: START WAVE 82 showing)
+   the picker starts at 82 and reads about 1.11M Coins with Coin multiplier x1 ("waves 1-81: kills … + wave clears …";
+   SET COINS TO sets exactly 1,109,828; the balance model's
    `tools/balance/out/coins_by_wave.json` has the same sum). SET COINS TO 1.11M sets them. Pick Cleared: the clear bonus
    is added. Volcano with WITH EARLIER WORLDS adds what clearing Grasslands to Swamp pays. Check one small wave by hand
-   too: in a fresh run, play waves 1 to 5 picking up all the gold; the Coins you gained ≈ the panel's number for wave 6.
+   too: in a fresh run, play waves 1 to 5 picking up all the gold; the Coins you gained ≈ the panel's number for wave 6
+   (within about 10%: the panel counts each wave's average monster mix, a real wave picks its monsters at random, so
+   waves 3 to 5 paid 7-14% more kill gold in the 2026-12-17 check; waves 1 and 2 matched to the coin).
 5. ITEMS (in a run): search "thorn", filter STRUCTURES and Infinite: the Endless Thornwheel shows; pick Void, a trait and
-   x3, GIVE: three land in your bag (the panel's bag count rises; the bag is not overfilled: "Bag full" when it is).
-   Give an Infinite turret and place it (screenshot). CLEAR BAG asks "TAP AGAIN" and then empties the bag. In the lobby
+   x5, GIVE: five land in your bag (the panel's bag count rises; the bag is not overfilled: "Bag full" when it is).
+   Give an Infinite turret and place it (screenshot). CLEAR BAG asks "TAP AGAIN" and then empties the bag (tap again
+   within 4 s). While you hover a button, the row it sits in stays one row (buttons grow 3% on hover). In the lobby
    the status line says items go to your bag during a run.
 6. PROGRESS: every branch to 0, WOODEN ONLY, rebirths 0, CLEAR BAG, then let Auto Roll run a few waves: only low tiers
    come and Run Stats' Luck reads x1 from upgrades. Every branch MAX, the best die, 5 rebirths: rarer ones come, and the
@@ -949,7 +954,8 @@ the owning group for a group game) and the user ids in `Data.Admin.UserIds`. The
    potion" flashes the potion, "Hurt me 25%" takes a quarter of your health, "Collect All pass" toggles the pass). Each
    flashes its result in the status line; one that fails says "(see the Output)" and the Output has a
    `[AdminService] … failed` or `[RunManager]` line.
-10. Not an admin: in a live server a second account sees no ADMIN pill. From its console,
+10. Not an admin: in a live server a second account sees no ADMIN pill. (In Studio: set `Data.Admin.Studio` to false,
+    play, and set it back afterwards.) From its console,
     `game.ReplicatedStorage.Remotes.AdminRequest:InvokeServer("SetCoins", 1e9)` returns `Ok = false, Msg = "Admins only"`
     and the server Output shows `[AdminService] refused <name> (<id>): not an admin (SetCoins)`; its Coins don't change.
 11. Live start (published game, the owner): START in the lobby teleports you to a run server that starts at the picked
