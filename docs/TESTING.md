@@ -757,6 +757,14 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 3. Double-click 10 hexes in a row: 10 buys, each with `-> ok`.
 4. Magnet: DEBUG `Magnet 0/3/6` then `Gold ring` in a solo run, standing still: the Output shows the radius (9 / 18
    / 30 studs) and which ring piles were picked up (none / 10–16 / 10–28 studs).
+5. Click 4 px above and left of a hex's middle in the Start hex's row or column (e.g. Roll Speed I): its card opens
+   (until 2026-12-17 such a click logged "click on empty space").
+6. Phone (Device emulator, iPhone 17 Pro landscape): tap the tile, then tap Roll Speed I's middle: its card opens, not
+   Start's (the gui's corner there is the safe area, 62, 78). Double-tap 5 grey hexes: 5 buys. The RUN button is
+   hidden while the tree is open. In the emulator a mouse press is a finger; in `user_mouse_input` the game's px are
+   the mouse's x - 62, y - 20.
+7. Drag the tree up under the Coins bar: the hexes darken under the top band and the hint stays readable; the bottom
+   hexes fade under the band above CLOSE.
 
 ### Spiked rings, no lanterns (2026-12-16)
 1. Press Play, PLAY SOLO. ODDS lists no lantern (Grasslands: 153 items); the Index (206 items) has no lantern tiles; a long Auto Roll never gives one.

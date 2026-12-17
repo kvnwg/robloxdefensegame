@@ -106,3 +106,22 @@ Results part by part, with the proof. Screenshots and logs are in this folder un
   then nothing (a plain Citadel placing: one 53 ms frame).
 - Desktop and phone screenshots and two review rounds in `NOTE.md`. The press and spring of the rooms wasn't
   caught in a still; touch placing on a deck wasn't tried.
+
+## Part I: upgrades screen and the Magnet branch
+- Checks 3a-3d pass (`docs/design-review/upgrades-screen/NOTE.md`): Magnet after Sell I, radius 9 / 18 / 30 with the
+  ring piles picked up as expected (`GoldPickupRadius` 30); 10 of 10 quick double clicks bought on desktop with
+  Coins down by exactly the 10 prices (this covers Part K), 5 of 5 double taps on the phone; a fast Luck chain,
+  locked, red-price, BUY and owned hexes; drag, fling, edges, small and slow clicks, wheel 0.45x-1.6x.
+- Fixed:
+  - **Missed clicks:** a click just above or left of a hex's middle in the Start hex's row or column missed it
+    (`math.round` gave -0, so the key read "1,-0").
+  - **Phone taps:** they landed one hex to the left (touches added the top bar, but on a notch phone the gui's
+    corner is the safe area, 62, 78). Every pointer is now the input's Position minus the tree's AbsolutePosition.
+  - **Fling:** it never glided at 15 fps.
+  - **Hex names:** they printed through the hint (dark bands now sit behind the Coins bar/hint and under CLOSE).
+  - **Level-1 cards:** they repeated the effect.
+  - **RUN button:** it showed through menus on phones.
+- Pointer check: the tree's corner is (0, -58) on desktop and (-62, -78) on the phone, so the UIKit tooltips
+  (`showTip` hover check) are the ones measured the wrong way (not CoinFlyController). Not changed.
+- Desktop and phone screenshots and three review rounds in `NOTE.md`. Not checked: pinch (emulator), gamepad (none
+  plugged in), co-op Magnet.
