@@ -244,6 +244,8 @@ end
 
 local starting = false
 -- opts = { World = worldId?, Continue = boolean? } (solo continue restores the checkpoint)
+-- Admin panel (D32, AdminService / PartyService:AdminStart): Admin = true starts any world (locked ones too) and
+-- StartWave = n begins the run with the break before wave n (as a checkpoint at wave n - 1 would).
 function RunManager:StartRun(opts)
 	opts = type(opts) == "table" and opts or {}
 	local state = RunState:GetAttribute("State")
@@ -258,13 +260,13 @@ function RunManager:StartRun(opts)
 	playerCount = math.max(1, #Players:GetPlayers(), partySize)
 	-- world choice: must be enabled and unlocked by every player
 	local wanted = type(opts.World) == "string" and Worlds.ById[opts.World]
-	if wanted and wanted.Enabled then
+	if wanted and (wanted.Enabled or opts.Admin == true) then
 		local ok = true
 		for _, p in ipairs(Players:GetPlayers()) do
 			local d = DataService:GetData(p)
 			if not d or d.HighestUnlockedWorld < wanted.Order then ok = false end
 		end
-		if ok then world = wanted end
+		if ok or opts.Admin == true then world = wanted end
 	end
 	EnemyService:ClearAll()
 	PlacementService:ClearAll()
@@ -291,6 +293,9 @@ function RunManager:StartRun(opts)
 	local soloPlayer = playerCount == 1 and Players:GetPlayers()[1]
 	if opts.Continue and soloPlayer and ProgressionService:GetCheckpoint(soloPlayer, world.Order) then
 		wave = ProgressionService:RestoreCheckpoint(soloPlayer, world.Order)
+		set("Wave", wave)
+	elseif tonumber(opts.StartWave) and tonumber(opts.StartWave) > 1 then
+		wave = math.clamp(math.floor(tonumber(opts.StartWave)), 1, GameConfig.Run.WavesToClear) - 1
 		set("Wave", wave)
 	end
 	ProgressionService:RunStarted(wave)
@@ -328,6 +333,13 @@ end
 
 -- Debug helpers ------------------------------------------------------------
 
+-- The players a debug action touches: everyone (the Studio debug panel), or only the admin who pressed it in the
+-- admin panel's TOOLS (RunManager:Debug, D32), so a test in a live server never gives Coins or items to anyone else.
+local debugOnly = nil
+local function debugPlayers()
+	return debugOnly and { debugOnly } or Players:GetPlayers()
+end
+
 local function skipWaves(n)
 	if not RunState:GetAttribute("State"):match("^[IW]") or RunState:GetAttribute("State") == "Idle" then return end
 	skipTo = math.clamp(wave + n, 1, GameConfig.Run.WavesToClear)
@@ -342,7 +354,7 @@ local DEBUG = {
 	end,
 	-- hurts every living player by a fraction of max health (1 = kill)
 	HurtPlayers = function(fraction)
-		CombatService:HurtAll(math.clamp(tonumber(fraction) or 0.25, 0, 1))
+		CombatService:HurtAll(math.clamp(tonumber(fraction) or 0.25, 0, 1), debugOnly)
 	end,
 	ToggleNight = function() DayNightService:Toggle() end,
 	-- prints every player's numbers for this run (the Run Stats panel's numbers) to the Output
@@ -356,7 +368,7 @@ local DEBUG = {
 	-- destroys each player's structure nearest to them (optionally only one with this ItemId), as if enemies broke it:
 	-- for testing falling stacks and turrets dropping off a destroyed structure
 	BreakStructure = function(itemId)
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 			local best, bestD
 			for _, o in pairs(PlacementService:GetAll()) do
@@ -372,7 +384,7 @@ local DEBUG = {
 	-- enemy there would: a fortress loses the room nearest to them first)
 	HitStructure = function(frac)
 		frac = math.clamp(tonumber(frac) or 0.3, 0.01, 1)
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 			local best, bestD
 			for _, o in pairs(PlacementService:GetAll()) do
@@ -389,7 +401,7 @@ local DEBUG = {
 		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
 		local kit = { "MoonstoneHall", "GraniteKeep", "EternityCitadel", "EternityCitadel", "MagmaRampart", "WoodenFence",
 			"SunstonePalace", "TimberShack", "PebbleShooter" }
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			for _, id in ipairs(kit) do
 				if ItemCatalog.Get(id) then RunPlayerService:AddItem(p, { ItemId = id, Trait = "Sturdy", SellValue = 1 }) end
 			end
@@ -409,7 +421,7 @@ local DEBUG = {
 	end,
 	LuckBoost = function(mult)
 		-- toggles a run Luck multiplier (for testing big reveals)
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			local st = RunPlayerService:Get(p)
 			if st then
 				st.LuckMult = (st.LuckMult == 1) and math.clamp(tonumber(mult) or 1e6, 1, 1e12) or 1
@@ -467,7 +479,7 @@ local DEBUG = {
 			if item.Kind == "Barracks" then table.insert(list, item) end
 		end
 		table.sort(list, function(a, b) return a.Chance < b.Chance end)
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			for _, item in ipairs(list) do RunPlayerService:AddItem(p, { ItemId = item.Id, Trait = "Sturdy", SellValue = 1 }) end
 		end
 	end,
@@ -481,14 +493,14 @@ local DEBUG = {
 		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
 		local item = type(itemId) == "string" and ItemCatalog.Get(itemId)
 		if not item then return end
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			RunPlayerService:AddItem(p, { ItemId = item.Id, Mutation = type(mutation) == "string" and mutation or nil, Trait = "Sturdy", SellValue = 1 })
 		end
 	end,
 	-- 3 Trait Rerolls + 1 Luck Potion + 5K Coins (for testing Phase 6/7 screens)
 	GiveMeta = function()
 		local MetaService = require(script.Parent.MetaService)
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			MetaService:Grant(p, { Kind = "TraitRerolls", Amount = 3 })
 			MetaService:Grant(p, { Kind = "Potion", PotionId = "Luck2x", Amount = 1 })
 			MetaService:Grant(p, { Kind = "Coins", Amount = 5000 })
@@ -496,7 +508,7 @@ local DEBUG = {
 	end,
 	-- unlock every enabled world for testing
 	UnlockWorlds = function()
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			local d = DataService:GetData(p)
 			if d then
 				d.HighestUnlockedWorld = #Worlds.List
@@ -512,7 +524,7 @@ local DEBUG = {
 	end,
 	-- +5 Rebirth Points (testing Rebirth Stats)
 	GiveRebirthPoints = function(n)
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			local d = DataService:GetData(p)
 			if d then
 				d.RebirthPoints = (d.RebirthPoints or 0) + math.clamp(math.floor(tonumber(n) or 5), 1, 100)
@@ -523,7 +535,7 @@ local DEBUG = {
 	-- Daily Rewards: make Day n the next claimable day (testing the calendar and the Day 7 free rebirth)
 	DailyDay = function(n)
 		n = math.clamp(math.floor(tonumber(n) or 7), 1, 7)
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			local d = DataService:GetData(p)
 			if d and d.Progress and d.Progress.Daily then
 				d.Progress.Daily.Streak = n - 1
@@ -533,7 +545,7 @@ local DEBUG = {
 		end
 	end,
 	AddCoins = function(amount)
-		for _, p in ipairs(Players:GetPlayers()) do require(script.Parent.Wallet).Add(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
+		for _, p in ipairs(debugPlayers()) do require(script.Parent.Wallet).Add(p, math.clamp(tonumber(amount) or 1000, 0, 1e9)) end
 	end,
 	-- hit stop check (Data.HitReact): logs the nearest monster's speed and stop state every frame; arg "seconds [poke] [boss]"
 	WatchHitReact = function(arg, player)
@@ -545,7 +557,7 @@ local DEBUG = {
 		key = type(key) == "string" and key or "NonstopRolling"
 		local Monetization = require(game:GetService("ReplicatedStorage").Shared.Data.Monetization)
 		if not Monetization.GamePasses[key] then return end
-		for _, p in ipairs(player and { player } or Players:GetPlayers()) do
+		for _, p in ipairs(player and { player } or debugPlayers()) do
 			local d = DataService:GetData(p)
 			if d then
 				d.OwnedPasses = d.OwnedPasses or {}
@@ -580,7 +592,7 @@ local DEBUG = {
 		local id, n = string.match(tostring(arg), "^(%S+)%s+(%d+)$")
 		local UpgradeTree = require(Data:WaitForChild("UpgradeTree"))
 		if not id or (id ~= "All" and not UpgradeTree.ById[id]) then return end
-		for _, p in ipairs(Players:GetPlayers()) do
+		for _, p in ipairs(debugPlayers()) do
 			local d = DataService:GetData(p)
 			if d and type(d.Upgrades) == "table" then
 				for _, b in ipairs(UpgradeTree.List) do
@@ -595,6 +607,18 @@ local DEBUG = {
 		require(script.Parent.CoinDropService):DebugRing(player)
 	end,
 }
+
+-- Runs a debug action for the admin panel's TOOLS (AdminService checks who asks): actions that touch players touch
+-- only `player`. Returns false for an unknown action.
+function RunManager:Debug(action, arg, player)
+	local fn = type(action) == "string" and DEBUG[action]
+	if not fn then return false end
+	debugOnly = player
+	local ok, err = pcall(fn, arg, player)
+	debugOnly = nil
+	if not ok then warn("[RunManager] admin tool " .. action .. " failed: " .. tostring(err)) end
+	return ok
+end
 
 -- Requests -------------------------------------------------------------------
 

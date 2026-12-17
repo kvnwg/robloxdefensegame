@@ -51,7 +51,7 @@ function ProgressionService:Send(player)
 	local canRebirth = RebirthRules.Next(d).Met
 	player:SetAttribute("RebirthReady", canRebirth) -- rail dot: the next rebirth's step is met
 	Remotes.ProfileUpdate:FireClient(player, {
-		Coins = math.floor(tonumber(d.Coins) or 0), OwnedDice = d.OwnedDice, EquippedDie = d.EquippedDie, Upgrades = d.Upgrades,
+		Coins = math.floor(Wallet.Get(player)), OwnedDice = d.OwnedDice, EquippedDie = d.EquippedDie, Upgrades = d.Upgrades,
 		Rebirths = d.Rebirths, RebirthReady = d.RebirthReady == true, RebirthCan = canRebirth,
 		RebirthPoints = d.RebirthPoints or 0, RebirthStats = d.RebirthStats or {}, HighestUnlockedWorld = d.HighestUnlockedWorld, HighestClearedWorld = d.HighestClearedWorld,
 		HighestSoloClearedWorld = d.HighestSoloClearedWorld or 0, -- the rebirth steps count solo records (RebirthRules)

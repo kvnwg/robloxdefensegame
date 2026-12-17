@@ -138,6 +138,17 @@ function RunPlayerService:RemoveItems(player, uids)
 	return removed
 end
 
+-- Empties the bag (admin panel, D32). Returns how many items went.
+function RunPlayerService:ClearBag(player): number
+	local s = states[player]
+	if not s then return 0 end
+	local n = #s.Inventory
+	s.Inventory = {}
+	player:SetAttribute("InventoryCount", 0)
+	self:SendInventory(player)
+	return n
+end
+
 local function firstRunPlayer()
 	for _, p in ipairs(Players:GetPlayers()) do if states[p] then return p end end
 end

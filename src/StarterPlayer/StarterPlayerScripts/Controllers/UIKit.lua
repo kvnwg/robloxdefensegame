@@ -1411,7 +1411,9 @@ function UIKit.numberTo(label, to, formatter, opts)
 		end
 		return
 	end
-	if not s or s.To == nil or (opts and opts.Instant) then
+	-- Infinite Coins (admin panel, D32): no count-up to or from "∞" (it would pass through numbers like 5e299)
+	local inf = NumberFormat.INFINITE or math.huge
+	if not s or s.To == nil or (opts and opts.Instant) or to >= inf or (s.Shown or 0) >= inf then
 		activeNums[label] = nil
 		numStates[label] = { To = to, Shown = to, Fmt = formatter }
 		label.Text = formatter(to)

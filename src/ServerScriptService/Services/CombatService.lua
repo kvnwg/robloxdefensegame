@@ -278,9 +278,9 @@ function CombatService:ResetRun()
 	publish()
 end
 
--- Debug: hurts every living player by a fraction of their max health (1 = kill).
-function CombatService:HurtAll(fraction)
-	for _, p in ipairs(Players:GetPlayers()) do
+-- Debug: hurts every living player (or only `only`, the admin panel's TOOLS) by a fraction of their max health (1 = kill).
+function CombatService:HurtAll(fraction, only)
+	for _, p in ipairs(only and { only } or Players:GetPlayers()) do
 		local hum = humanoidOf(p)
 		if hum then
 			local ff = hum.Parent:FindFirstChildOfClass("ForceField")

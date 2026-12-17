@@ -1,0 +1,79 @@
+-- Admin (D32, user request 2026-12-17): the admin panel's settings. "for the sake of testing, give me a button to press
+-- for admina ccess that lets me have finitite gold, use any turret i want/only use turrets i roll at a certain upgrade
+-- level, play whatever level i desire, etc. also let me set my gold to whatever amount fo gold i wouldve earned by that
+-- level."
+-- Who is an admin (Services.AdminAuth): everyone in a Studio playtest; in a live server the game's owner (the user who
+-- owns the game, or members of the owning group at GroupRank or above) and the user ids in UserIds. The server checks
+-- every request (Services.AdminService); clients only show the ADMIN button to admins (player attribute IsAdmin).
+-- Client: Controllers.AdminController. Coins a run pays by a wave: Util.CoinsByWave.
+local rgb = Color3.fromRGB
+
+return {
+	UserIds = {
+		-- extra admins in live servers (Roblox user ids), e.g. 12345678,
+	},
+	GroupRank = 255, -- a group-owned game: members of the owning group at this rank or above are admins
+	Studio = true, -- everyone in a Studio playtest is an admin
+
+	-- Infinite Coins: while it is on, the Coins attribute holds this number (every Coins label writes "∞", every price
+	-- check passes) and spending never takes anything. The real balance stays saved underneath (kills still add to it)
+	-- and shows again when it is switched off.
+	InfiniteCoins = 1e300,
+	MaxCoins = 1e30, -- the most SET COINS / ADD take
+	QuickAdd = { 1e3, 1e6, 1e9, 1e12, 1e15 },
+	MaxRebirths = 50,
+	MaxGive = 10, -- items one GIVE puts in the bag at most
+	RateSeconds = 0.12, -- per admin, between requests (a slider drag sends a few)
+
+	-- Before the first admin change to your progress (Coins, upgrades, dice, rebirths, worlds) the panel keeps a copy of
+	-- it in the save (profile AdminBackup); RESTORE MY PROGRESS puts it back. Saved, so it survives a rejoin.
+	Backup = true,
+
+	-- look (UIKit tokens elsewhere): the window header and the HUD button
+	Color = rgb(226, 58, 72), Deep = rgb(110, 16, 26),
+	Button = { Width = 104, Height = 34, Gap = 8, FallbackY = 0.62 }, -- the ADMIN pill under the left tile rail
+	Window = { Width = 800, Height = 560, PhoneWidth = 0.98, PhoneHeight = 0.96 },
+	Tabs = {
+		{ Id = "Coins", Text = "Coins", Icon = "Coin" },
+		{ Id = "Items", Text = "Items", Icon = "Turret" },
+		{ Id = "Progress", Text = "Progress", Icon = "Upgrades" },
+		{ Id = "Play", Text = "Play", Icon = "Play" },
+		{ Id = "Tools", Text = "Tools", Icon = "Settings" },
+	},
+	WaveChips = { 1, 10, 25, 50, 75, 82, 90, 99, 100 }, -- quick picks beside the wave steppers
+	LevelChips = { 0, 1, 2, 3, 5, 8, 10 }, -- quick picks for "every upgrade branch to level n"
+	ItemRows = 60, -- items listed at once in ITEMS (search or filter for the rest)
+
+	-- TOOLS: the Studio debug buttons (RunManager's DEBUG actions), now in live servers too. { label, action, arg }.
+	-- Actions that touch players (coins, items, structures, hurting) touch only the admin who pressed them.
+	Tools = {
+		{ Title = "Run", List = {
+			{ "Kill all", "KillAll" }, { "+1 wave", "SkipWaves", 1 }, { "+5 waves", "SkipWaves", 5 },
+			{ "Next boss", "SkipToBoss" }, { "Toggle night", "ToggleNight" }, { "First Round Buff 3", "FirstRoundBuff", 3 },
+			{ "Run stats (Output)", "RunStats" }, { "Roll log (Output)", "RollLog" },
+		} },
+		{ Title = "You", List = {
+			{ "Hurt me 25%", "HurtPlayers", 0.25 }, { "Kill me", "HurtPlayers", 1 }, { "Luck x1M", "LuckBoost", 1e6 },
+			{ "Man nearest turret", "ManNearest" }, { "Man log", "ManLog", 30 }, { "Gold ring", "GoldRing" },
+			{ "Nonstop Rolling pass", "TogglePass", "NonstopRolling" }, { "Collect All pass", "TogglePass", "CollectAll" },
+			{ "Give meta", "GiveMeta" }, { "+5 rebirth points", "GiveRebirthPoints", 5 }, { "Daily day 7", "DailyDay", 7 },
+		} },
+		{ Title = "Rare pulls", List = {
+			{ "Pull 1 in 1K", "ForcePull", 1e3 }, { "Pull 1 in 10K", "ForcePull", 1e4 }, { "Pull 1 in 1M", "ForcePull", 1e6 },
+			{ "Pull 1 in 1B", "ForcePull", 1e9 },
+		} },
+		{ Title = "Potions", List = {
+			{ "Potion drops 100%", "PotionChance" }, { "Drop Luck potion", "DropPotion", "Luck" },
+			{ "Drop Speed potion", "DropPotion", "RollSpeed" },
+		} },
+		{ Title = "Structures", List = {
+			{ "Break structure", "BreakStructure" }, { "Hit structure 30%", "HitStructure", 0.3 }, { "Stack kit", "StackKit" },
+			{ "Stack report", "StackReport" }, { "Barracks kit", "BarracksKit" }, { "Soldier report", "SoldierReport" },
+			{ "Soldier stress", "SoldierStress", 3 }, { "Clear soldiers", "ClearSoldiers" },
+		} },
+		{ Title = "Hit stop", List = {
+			{ "Hit stop log", "WatchHitReact", "3" }, { "Hit stop poke", "WatchHitReact", "3 poke" },
+			{ "Hit stop boss", "WatchHitReact", "4 poke boss" },
+		} },
+	},
+}

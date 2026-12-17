@@ -178,9 +178,15 @@ end
 local function startInPlace(st)
 	inPlaceRun = true
 	setMode("Run")
+	-- an admin start (D32) loads its map first, so players land on the new world's spawn
+	if st.Admin then
+		local w = Worlds.ById[st.World or ""]
+		if w then require(script.Parent.MapService):Load(w) end
+	end
 	local spawnPart = mapSpawn()
 	for _, p in ipairs(Players:GetPlayers()) do moveTo(p, spawnPart) end
-	RunManager:StartRun({ World = st.World, Continue = st.Continue, PartySize = #st.Members, Leader = st.Members[1] and st.Members[1].UserId or nil })
+	RunManager:StartRun({ World = st.World, Continue = st.Continue, PartySize = #st.Members, Leader = st.Members[1] and st.Members[1].UserId or nil,
+		Admin = st.Admin, StartWave = st.StartWave })
 end
 
 -- Studio "Start Solo" shortcut: same in-place start as the PLAY menu (Mode Run, players moved to the map).
@@ -191,15 +197,18 @@ function PartyService:StartSoloInPlace(player, opts)
 	startInPlace({ World = opts.World, Continue = opts.Continue, Members = { player } })
 end
 
--- returns ok
-local function teleport(members, world, continue)
+-- returns ok. extra (optional): { Admin = true, StartWave = n } for an admin start (D32); the run server checks again
+-- that the player is an admin before it uses them (teleport data passes through the client).
+local function teleport(members, world, continue, extra)
 	local ok, err = pcall(function()
 		local code = TeleportService:ReserveServer(game.PlaceId)
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerAccessCode = code
 		local ids = {}
 		for _, p in ipairs(members) do table.insert(ids, p.UserId) end
-		options:SetTeleportData({ World = world, Party = ids, Continue = continue == true })
+		local data = { World = world, Party = ids, Continue = continue == true }
+		if type(extra) == "table" then data.Admin, data.StartWave = extra.Admin == true, tonumber(extra.StartWave) end
+		options:SetTeleportData(data)
 		TeleportService:TeleportAsync(game.PlaceId, members, options)
 	end)
 	if not ok then
@@ -277,6 +286,55 @@ function PartyService:Request(player, action, arg)
 	publish(st)
 end
 
+-- Admin panel PLAY (D32, AdminService checks who asks): a solo run in any world (locked or coming soon too, if its
+-- map is stored) from wave `startWave`. In the lobby: in place in Studio, a reserved server live. In a run: the run
+-- ends and the new one starts in this server (Studio or a live run server). Returns ok, message.
+function PartyService:AdminStart(player, worldId, startWave)
+	local w = type(worldId) == "string" and Worlds.ById[worldId]
+	if not w then return false, "Pick a world" end
+	local maps = game:GetService("ServerStorage"):FindFirstChild("WorldMaps")
+	if not (maps and maps:FindFirstChild(w.Id)) then return false, w.Name .. " has no map in this place yet" end
+	startWave = math.clamp(math.floor(tonumber(startWave) or 1), 1, GameConfig.Run.WavesToClear)
+	local mode = RunState:GetAttribute("Mode")
+	if mode == "Lobby" and RunState:GetAttribute("State") == "Idle" then
+		leave(player)
+		if IS_STUDIO then
+			startInPlace({ World = w.Id, Continue = false, Members = { player }, Admin = true, StartWave = startWave })
+		else
+			if soloBusy[player] then return false, "Teleporting..." end
+			soloBusy[player] = true
+			task.delay(10, function() soloBusy[player] = nil end)
+			if not teleport({ player }, w.Id, false, { Admin = true, StartWave = startWave }) then return false, "Teleport failed" end
+		end
+		return true, ("Starting %s at wave %d"):format(w.Name, startWave)
+	end
+	-- in a run: end it here and start the new one in this server
+	RunManager:StopToIdle()
+	if not isRunServer() then inPlaceRun = true end
+	setMode("Run")
+	require(script.Parent.MapService):Load(w)
+	local spawnPart = mapSpawn()
+	for _, p in ipairs(Players:GetPlayers()) do moveTo(p, spawnPart) end
+	RunManager:StartRun({ World = w.Id, PartySize = #Players:GetPlayers(), Leader = player.UserId, Admin = true, StartWave = startWave })
+	return true, ("Starting %s at wave %d"):format(w.Name, startWave)
+end
+
+-- Admin panel: back to the lobby from any run state (Studio in-place runs: the lobby island; live run servers: a
+-- teleport to a lobby server).
+function PartyService:AdminToLobby(player)
+	if RunState:GetAttribute("Mode") ~= "Run" then return false, "You are in the lobby" end
+	if not inPlaceRun then
+		pcall(function() TeleportService:TeleportAsync(game.PlaceId, { player }) end)
+		return true, "Teleporting to the lobby"
+	end
+	inPlaceRun = false
+	RunManager:StopToIdle()
+	setMode("Lobby")
+	local lobbySpawn = workspace:FindFirstChild("Lobby") and workspace.Lobby:FindFirstChild("LobbySpawn", true)
+	for _, p in ipairs(Players:GetPlayers()) do moveTo(p, lobbySpawn) end
+	return true, "Back in the lobby"
+end
+
 -- Return to the lobby after a run
 function PartyService:ReturnToLobby(players)
 	local state = RunState:GetAttribute("State")
@@ -323,7 +381,11 @@ local function runServerMain()
 	while #Players:GetPlayers() == 0 do task.wait(0.5) end
 	info = info or {}
 	local leaderId = type(info.Party) == "table" and tonumber(info.Party[1]) or nil
-	RunManager:StartRun({ World = info.World, Continue = info.Continue == true, PartySize = expected or 1, Leader = leaderId })
+	-- an admin start (D32): only if the leader who arrived really is an admin (teleport data passes through the client)
+	local leader = leaderId and Players:GetPlayerByUserId(leaderId)
+	local admin = info.Admin == true and leader ~= nil and require(script.Parent.AdminAuth).IsAdmin(leader)
+	RunManager:StartRun({ World = info.World, Continue = info.Continue == true, PartySize = expected or 1, Leader = leaderId,
+		Admin = admin or nil, StartWave = admin and tonumber(info.StartWave) or nil })
 end
 
 function PartyService:Init()
