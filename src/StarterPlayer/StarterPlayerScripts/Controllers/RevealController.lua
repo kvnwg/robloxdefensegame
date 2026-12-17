@@ -1417,7 +1417,14 @@ function RevealController:Start()
 		end
 		popTween = tween(popScale, t, { Scale = scale }, style, dir)
 	end
-	local floatHolder = frame({ Name = "Float", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, content)
+	-- Anchored on its centre from the start and bobbed in centred terms (below): UIKit.punch re-anchors anything that
+	-- isn't (centerPivot) and fixed the per-frame bob up through a deferred Position signal, so on a frame drawn
+	-- between the two writes (often under load, e.g. with the Index open) the gem and model were drawn centred on the
+	-- slot's top-left corner, half a slot up and left and cut off by the top of the screen (2026-12-17).
+	local floatHolder = frame({
+		Name = "Float", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1, ZIndex = 2,
+	}, content)
 	local raysHolder = frame({
 		Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(S.RaysSize or 2.3, S.RaysSize or 2.3), BackgroundTransparency = 1, ZIndex = 1, Visible = false,
@@ -1684,7 +1691,7 @@ function RevealController:Start()
 		if not contentUp then
 			return
 		end
-		floatHolder.Position = UDim2.fromOffset(0, math.sin(t * (S.FloatSpeed or 2.2)) * (S.FloatPx or 3))
+		floatHolder.Position = UDim2.new(0.5, 0, 0.5, math.sin(t * (S.FloatSpeed or 2.2)) * (S.FloatPx or 3))
 		-- the shown model sways as a 2D tilt of its view (a moved camera would wait its turn to draw, see above),
 		-- easing in a moment after it shows so ticker previews stay still
 		if shown then

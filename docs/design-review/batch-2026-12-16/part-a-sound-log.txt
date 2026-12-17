@@ -1,0 +1,68 @@
+Part A: items land silently, Luck badges KACHING (Studio playtest 2026-12-17, PC)
+Fresh solo Grasslands run: the 20 First Round Buff rolls, then wave 1. Client logger: every AudioPlayer under
+SoundService.ClientAudio that starts (polled each frame) and every RollResult, seconds since the logger started.
+34 rolls. 394 RollTick clicks (the ticker) are left out below; every other sound is listed.
+
+counts: Amb_Grasslands_1=1, Amb_Grasslands_2=2, BuildOpen=1, ChainShatter=4, ChainStep=5, Gust=1, LevelUp=1, LuckLand=5, RollTick=394, WaveHorn=1
+
+   2.72 ROLL Item Tent Camp 1in30
+   4.21 ROLL Item Clay Brick Wall 1in18
+   4.64 SOUND BuildOpen x1.00            (run start: the build input context switched on)
+   5.71 ROLL Multiplier x2 chain 2
+   6.52 SOUND ChainStep x1.00
+   6.52 SOUND LuckLand x1.00             (the KACHING)
+   7.17 ROLL Item Iron Fire Bowl 1in7
+   8.65 ROLL Item Iron Fire Bowl 1in7
+   9.32 SOUND ChainShatter x1.00         (the badge flies into the item)
+  10.15 ROLL Item Iron Fire Bowl 1in7
+  11.62 ROLL Item Iron Fire Bowl 1in7
+  13.12 ROLL Multiplier x2 chain 2
+  13.37 SOUND Amb_Grasslands_2 x0.95     (ambience)
+  13.93 SOUND ChainStep x1.00
+  13.93 SOUND LuckLand x1.00
+  14.57 ROLL Item Wildflower Wall 1in25
+  16.02 ROLL Item Chill Blaster 1in30
+  16.70 SOUND ChainShatter x1.00
+  17.51 ROLL Item Boomerang Thrower 1in22
+  19.01 ROLL Item Thorn Ring 1in6
+  20.46 ROLL Item Acorn Cannon 1in5
+  21.94 ROLL Multiplier x3 chain 3
+  22.75 SOUND ChainStep x1.00
+  22.75 SOUND LuckLand x1.00
+  23.46 ROLL Item Stone Keep 1in85
+  24.92 ROLL Item Copper Coil Fence 1in55
+  25.59 SOUND ChainShatter x1.00
+  26.39 ROLL Item Twig Bow 1in8
+  27.87 ROLL Item Pebble Shooter 1in3
+  29.34 ROLL Item Bucket Catapult 1in6
+  30.81 ROLL Item Berry Popper 1in7
+  34.30 SOUND Gust x1.00                 (START WAVE 1)
+  34.30 SOUND WaveHorn x1.00
+  34.39 ROLL Item Reed Blowgun 1in6
+  35.77 SOUND Amb_Grasslands_1 x1.03
+  35.86 ROLL Item Rusty Ballista 1in15
+  37.32 ROLL Item Slingshot Sentry 1in12
+  38.79 ROLL Item Acorn Cannon 1in5
+  40.26 ROLL Multiplier x2 chain 2
+  41.07 SOUND ChainStep x1.00
+  41.07 SOUND LuckLand x1.00
+  41.76 ROLL Item Rivet Gun 1in250
+  41.76 SOUND LevelUp x1.00              (a gold Notify, an achievement, sent with the roll; not a landing sound)
+  43.21 ROLL Item Log Hut 1in5
+  43.89 SOUND ChainShatter x1.00
+  44.69 ROLL Item Boomerang Thrower 1in22
+  46.16 ROLL Item Berry Popper 1in7
+  47.66 ROLL Item Tent Camp 1in30
+  49.16 ROLL Item Log Hut 1in5
+  50.61 ROLL Item Whistle Dart Box 1in9
+  51.95 SOUND Amb_Grasslands_2 x0.99
+  52.07 ROLL Item Reed Blowgun 1in6
+  53.54 ROLL Item Thorn Ring 1in6
+  55.04 ROLL Item Clover Slinger 1in25 DISCARDED   (bag full: deleted, no sound)
+  56.50 ROLL Multiplier x2 chain 2
+  57.32 SOUND ChainStep x1.00
+  57.32 SOUND LuckLand x1.00
+
+Result: 28 items landed with no sound (no ReelStop ding, no tier sound, no poof for the deleted one).
+Every Luck badge played the KACHING (LuckLand) with its chain chime; the ticker clicked before every result.
+Not covered here: a Double Roll twin (no pass in this run) and a rare-pull cutscene (Part B/C runs cover those).
