@@ -365,8 +365,8 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 
 ### D13. Waves wait for you (user request 2026-12-14)
 - **A wave ends only when every enemy is dead.** There is no time-out. If the enemy count doesn't change for `GameConfig.Run.StuckSeconds` (90), `EnemyService:ClearStragglers()` removes the stuck non-boss enemies without rewards.
-- **The next wave waits for approval.** A green **START WAVE N** button sits under the wave card during the break (`HUDController` WaveCtl; `RunRequest("NextWave")`). In co-op the wave starts when every living player has pressed it or has AUTO WAVE on: the button shows "READY r/n" after you press.
-- **AUTO WAVE** check box beside it (profile `Settings.AutoWaveOn`, player attribute `AutoWaveOn`, default `Run.AutoWaveDefault` false, saved via `SettingsRequest`). When everyone is on auto, the button counts down "WAVE N IN Xs" over the world's `BreakSeconds`, and pressing it starts the wave at once.
+- **The next wave waits for approval.** A green **START WAVE N** strip opens at the foot of the wave card during the break (`HUDController` WaveCtl; `RunRequest("NextWave")`; D33). In co-op the wave starts when every living player has pressed it or has AUTO WAVE on: the button shows "READY r/n" after you press.
+- **AUTO** switch in the wave card's head row (profile `Settings.AutoWaveOn`, player attribute `AutoWaveOn`, default `Run.AutoWaveDefault` false, saved via `SettingsRequest`). When everyone is on auto, the strip counts down "WAVE N IN Xs" over the world's `BreakSeconds` with a light fill sweeping across it, and pressing it starts the wave at once.
 - RunState `WaveWaiting`, `WaveReady`/`WaveReadyNeed`, `NextWaveAt` (0 while waiting). Augment picks still pause the break.
 
 ### D14. Rebirth steps (user request 2026-12-14)
@@ -385,7 +385,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Solo runs only** (user decision 2026-12-16, "count only solo rebirths"): the steps read solo records (`Stats.HighestSoloWave`, `HighestSoloClearedWorld`; `RebirthReady` is set by a solo clear only), so a party can't carry a new player to a rebirth. A co-op clear still unlocks the next world for the whole party (`HighestClearedWorld`). The texts say "solo" ("Reach wave 50 solo"); a co-op run that would have met the step toasts "Rebirth steps count solo runs only". Older saves' records were copied into the solo ones once (`SoloRecordsVersion`).
 
 ### D15. HUD and roll slot placement (user requests 2026-12-14)
-- **Wave card top-left:** the wave card and the START WAVE / AUTO WAVE row sit just right of the Roblox menu buttons (`GuiService.TopbarInset.Min.X` + gap, `HUDController` layout), not under them.
+- **Wave card top-left:** the wave card (START WAVE and AUTO inside it, D33) sits just right of the Roblox menu buttons (`GuiService.TopbarInset.Min.X` + gap, `HUDController` layout), not under them.
 - **Roll slot at the very top centre** (`RollPresentation.Slot` TopY, HudAnchors TopPills, MaxTopFrac 0.26), so it covers less of the middle of the screen. It moves right when it would touch the wave card (`AvoidLeft`). On phones, toasts drop below the slot when they would overlap it (`UI.Toasts` SlotHalfWidth / SlotGap / SlotMemory). They also drop below the First Round Buff counter (tag `ToastAvoid`). While a menu is open they also drop below any visible close button (a button named `Close`) they would cover, and they hide while the boss name card is up (player attribute `BossCardUp`, set by `BannerController`).
 - **No name over your head in solo runs:** `ProgressService` hides the `TitleTag` while RunState Mode is "Run" with 1 player in it.
 
@@ -501,7 +501,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - "replace runshjop with current stats, like how much ur luck is currently at, how much uve made. ur strongest turret so far in terms of amage done, how many mobs u killed. stuff like that".
 - The RUN STATS window shows this run's numbers, live while it is open: your Luck right now (its parts in the tooltip, and the chain of Luck badges waiting), Coins made (and gold still on the ground), your strongest turret by damage done (3D model, tier, mutation, damage, kills, and the next two), kills (co-op: and the team's), bosses, total turret damage, rolls, deaths, wave reached, time, and your best pull with its own "1 in N".
 - The server counts everything (`RunStatsService`; turret damage is the damage that landed, no overkill, and a turret keeps its numbers when moved, picked up, sold or destroyed). Numbers start from zero when a run starts.
-- Opened by the gold Stats tile at the top of the left rail during a run, the Coin chip, and the co-op ROLL STATION. DEBUG `RunStats` prints them to the Output. Tuning: `Data.RunStats`.
+- It is the STATS tab of the Index window, shown only during a run (D33), opened there by the Index tile, the Coin chip and the co-op ROLL STATION. DEBUG `RunStats` prints them to the Output. Tuning: `Data.RunStats`.
 
 ### D25. Upgrades screen controls (user requests 2026-12-16, review `docs/design-review/upgrades-screen/`)
 - "i should be able to drag the upgrade screen to move it", "also the upgrade screen is wonky and doesnt always work when i double click", "and also its not aligned".
@@ -568,6 +568,11 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   - **PLAY:** a solo run in any world at any wave (`PartyService:AdminStart`; `RunManager:StartRun` `StartWave` opens the break before it; live it goes through the teleport data and the run server checks the admin again), jump to a wave, back to the lobby, god mode (`AdminGod`: an invisible ForceField, health kept full), heal, kill all, next boss.
   - **TOOLS:** the Studio debug actions (`Data.Admin.Tools`, run by `RunManager:Debug` for the admin only), live too.
 - Admin runs count for records like any run.
+
+### D33. Menus as tabs and a slim wave card (user requests 2026-12-17, reviews `docs/design-review/menu-tabs/`, `wave-card/`)
+- "put ur stats information into index", "put quests into a tab in index as well", "boosts and spin should be in the same icon, different tabs", "same with dice and upgrades", "we shouldn't have lucky spin twice", "the wave block on the top is too large and blocky", "autowave should be within the same block".
+- **Tabs in the title bar** (`PanelKit.tabStrip`, `Data.UI.Theme.GroupTabs`; `ProgressMenuController` groups): the Index tile opens Index | Stats (runs only) | Quests; Upgrade opens Upgrades | Dice (pills on the tree's dark top bar beside the Coins chip); Spin opens Lucky Spin | Boosts. Each pill has the red "!" of its page. The Stats, Quests, Boosts and Dice tiles and the second Lucky Spin button are gone; the rail centres an unfull last row (`placeTiles`). Old names still open their tab (`Open("Quests")`, the Claim pill, the Coin chip). The lobby's Dice pill still walks you to the Dice Shop cave, whose pedestals buy and equip on the spot.
+- **Wave card** (`Data.UI.Hud.WaveCard`): 264 × 61, head row (icon, WAVE N, AUTO switch) and a thin health bar with enemies left and day / night. In a break a START strip opens at its foot (about 100 tall then). A boss wave shows the skull, red WAVE N, a red outline and the boss bar under the card. Phones never scale it under `TouchMinScale` (0.85); the strip is `TouchHeight` (40) there.
 
 ## Map rules (all worlds)
 

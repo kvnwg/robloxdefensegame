@@ -731,13 +731,13 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 
 ### Run Stats (2026-12-16)
 1. Press Play. The Output has no error and no "Infinite yield" on `RunStats` or `RunUpgradeRequest`. The lobby's left rail has no Run Shop tile.
-2. PLAY SOLO. A gold **Stats** tile tops the left rail (Rebirth is hidden). After a few seconds a toast: "Your Coins are kept after the run for Dice and Upgrades. Tap STATS to see this run's numbers." The Stats tile bounces.
-3. Open it with the Stats tile, then with the Coin chip on the roll bar (each tap toggles it). Before wave 1: Luck equals the roll bar's Luck chip, Coins 0, "No damage yet", tiles 0. Auto Roll runs: ROLLS counts up and BEST PULL shows the rarest item with the same "1 in N" as its Index entry at x1 Luck.
+2. PLAY SOLO. The Index window's title bar now reads Index | Stats | Quests (Stats only during a run, D33; Rebirth is hidden from the rail). No toast about it.
+3. Open Stats from the Index tile, then with the Coin chip on the roll bar (it opens the Index window on Stats). Before wave 1: Luck equals the roll bar's Luck chip, Coins 0, "No damage yet", tiles 0. Auto Roll runs: ROLLS counts up and BEST PULL shows the rarest item with the same "1 in N" as its Index entry at x1 Luck.
 4. Place a turret, START WAVE 1, keep the panel open. KILLS and DAMAGE climb about once a second; the strongest turret card shows its model, name in tier colours, damage and kills. Leave gold on the ground: COINS MADE shows "+N on the ground"; walk over it: the number moves into COINS MADE.
 5. Place three turrets: #2 and #3 appear under NEXT STRONGEST. Pick one up: "in bag" (or IN BAG on the big card). Sell it: "gone", its damage stays.
 6. When a Luck badge (x2 ...) waits in the roll slot, the Luck card shows "x2 CHAIN". Hover the Luck card: the tooltip lists die, upgrades, rebirths, Index, potions, augments and "your next roll is at xN Luck".
 7. Press DEBUG **Run stats** (or from the client command bar `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("RunStats")`). The Output prints `[RunStats] ...` lines: the run, then per player Luck and its parts, Coins made and gold on the ground, kills, rolls, deaths, turret damage, best pull and the top turrets. Every number matches the panel (the panel rounds: 12,345 shows as 12.3K).
-8. DEBUG Kill me. The Output stays clean; the Stats tile hides with the run. DEBUG Run stats still prints the ended run ("ended: GameOver", time frozen). PLAY AGAIN: every number starts from zero.
+8. DEBUG Kill me. The Output stays clean; the Stats tab hides with the run (Index | Quests). DEBUG Run stats still prints the ended run ("ended: GameOver", time frozen). PLAY AGAIN: every number starts from zero.
 9. Reach wave 25 (a checkpoint), fire `DebugRequest:FireServer("OldCheckpoint")` (it writes the old Run Shop levels into the checkpoint, as old saves hold them), DEBUG Kill me, CONTINUE: wave 25 comes back, the cap is still 3 and the Output stays clean.
 10. Without the Run Shop: the cap reads Turrets 0/3 · Structures 0/3 with no rebirths; a 4th turret says "Turret limit reached (3/3). Rebirth for more, or pick one up." In Grasslands the wave card shows 100 max health at wave 1 with no Health upgrades.
 11. Co-op (Test > Clients and Servers, 2 players, a party from PLAY > WITH OTHERS): the hut's billboard says ROLL STATION; away from it the hint says "Roll at the ROLL STATION"; near it a RUN STATS button above the roll bar opens the panel. The header ends "Co-op, 2 players"; the KILLS and DAMAGE captions show the team's totals; the Luck card shows "Co-op start xN".
@@ -810,6 +810,31 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 4. Test > Device (a phone): no RUN button. Walk with the thumbstick half out: `Humanoid.WalkSpeed` is the walk speed;
    push it to the edge: the sprint speed (with a small buzz); pull it back under 3/4: walk again. On PC Shift still
    sprints, on a gamepad the left stick click.
+   - Roblox's dynamic stick has no ring to measure (its `ThumbstickStart` is 0 × 0) and the knob follows the finger,
+     so "the edge" is `TouchRun.EdgeThumbs` (1.6) knob widths from where the touch began: 72 px on a phone. Measured
+     2026-12-17 in the iPhone 17 Pro emulator (drag with the mouse): 24 → 40 at 85 px out, 40 → 24 at 40 px.
+   - Don't press keys in the emulator while testing touch: a key switches `PreferredInput` to keyboard and the HUD
+     lays out for desktop until the next tap.
+
+### Menus as tabs and the slim wave card (2026-12-17)
+1. Lobby: the left rail has Shop, Rebirth, Index, Upgrade, Spin (an unfull last row centred). The right column has no
+   Lucky Spin button.
+2. Index tile: Index | Quests in the blue title bar (the active pill white). Quests shows Daily / Achieve / Titles /
+   Skins; claim a finished quest: CLAIMED, Coins go up, a "Quest reward" toast. A pill shows "!" while its page has
+   something to claim. The tile toggles the window.
+3. Spin tile: Lucky Spin | Boosts. SPIN! turns the wheel ("Next spin in 23:59:5x"); on Boosts, USE a Luck Potion
+   (DEBUG `GiveMeta` gives one): "Luck Potion active!", Luck x2, the timer in the buff tray. The header doesn't move
+   when switching.
+4. Upgrade tile: the hex tree with Upgrades | Dice beside the Coins chip on its top bar. Buy a hex, switch to Dice, buy
+   a die, switch back and double-click a hex: both buys land. Dragging and zooming only work on the tree tab.
+5. In a run: Index | Stats | Quests; the Coin chip opens Stats. The Claim pill opens Daily while the daily is
+   waiting, else Quests when only quests are waiting.
+6. Wave card in a break: WAVE N, the AUTO switch, the health bar, and the green START WAVE N strip at its foot; START
+   works. AUTO on: the strip counts "WAVE N IN Xs" with a light fill; off again: START. In a wave the strip closes and
+   the card is about 61 tall. A boss wave (DEBUG `SetWave` 10, and 100 for the widest number): skull icon, red
+   WAVE N, a red outline, the boss bar under the card; nothing runs into AUTO.
+7. Phone (Test > Device, iPhone landscape; tap, don't press keys): the card scale is 0.85 or more and the strip 34 px
+   tall; every window's shadow sits right under it (no dark strip out to the left).
 
 ### Manning a turret (2026-12-16)
 1. Solo run, place a turret, walk up to it: the small MAN TURRET card (a gold E key and one line on dark glass) shows
