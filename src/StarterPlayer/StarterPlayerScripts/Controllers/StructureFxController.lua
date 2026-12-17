@@ -597,7 +597,7 @@ local ARC_SEG = 2.5 -- studs per straight stretch of a fence arc (3 to 12 stretc
 local MAX_RINGS, MAX_RINGS_LOW = 6, 3
 local axes = setmetatable({}, { __mode = "k" })   -- [model] = { A, Phase, Roots, Next, Sign }
 local fences = setmetatable({}, { __mode = "k" }) -- [model] = { Beams, Points, Amp, JagAt, CheckAt, On }
-local rings = {}                                  -- live rings of fire: { T0, B, Base, Center, Parts, H }
+local rings = {}                                  -- live rings of fire: { T0, B, Base, Center, Parts, Hs }
 local tongues = {}                                -- free tongue parts
 local trapFolder
 local Added = {}
@@ -705,18 +705,25 @@ local function addRing(model, item, t0, frac)
 	local hb = model.PrimaryPart
 	local B = item.Brazier
 	local core, outer = TrapModels.FlameColors(item)
+	local deep = outer:Lerp(Color3.fromRGB(215, 35, 15), 0.5) -- Neon washes orange out to yellow in daylight
 	local n = math.clamp(math.floor(2 * math.pi * B.Radius / 2.6), 12, 30)
 	if lowFx() then n = math.max(8, math.floor(n / 2)) end
 	local h = (1.4 + 0.12 * B.Radius) * frac
 	local rainbow = item.Rarity == "Infinite"
-	local ring = { T0 = t0, B = B, Center = hb.Position, Base = hb.Position.Y - hb.Size.Y / 2, Parts = {}, H = h, N = n }
+	local ring = { T0 = t0, B = B, Center = hb.Position, Base = hb.Position.Y - hb.Size.Y / 2, Parts = {}, Hs = {}, N = n }
+	-- each tongue is a wedge seen edge on (a flame tip), every other one mirrored, so the ring is a crown of flame
+	-- tips of uneven heights (until 2026-12-17 the wedges faced the camera flat, all one height, in two pale colours:
+	-- a ring of yellow cards in daylight)
+	local w = 2 * math.pi * B.Radius / n -- the gap between tongues once the ring has run out
 	for i = 1, n do
 		local p = tongue()
-		local w = 2 * math.pi * B.Radius / n -- the gap between tongues once the ring has run out
-		p.Size = Vector3.new(math.max(0.6, w * 0.7), h, 0.9)
-		p.Color = rainbow and TrapModels.RAINBOW[(i - 1) % #TrapModels.RAINBOW + 1] or (i % 3 == 0 and core or outer)
-		p.Transparency = 0.1
+		local hp = h * (0.7 + 0.5 * math.random())
+		p.Size = Vector3.new(0.5, hp, w * 1.1)
+		p.Color = rainbow and TrapModels.RAINBOW[(i - 1) % #TrapModels.RAINBOW + 1]
+			or (i % 3 == 0 and core or (i % 4 == 1 and deep or outer))
+		p.Transparency = 0.05 + 0.25 * math.random()
 		table.insert(ring.Parts, p)
+		table.insert(ring.Hs, hp)
 	end
 	table.insert(rings, ring)
 end
@@ -789,13 +796,13 @@ local function step()
 		elseif a >= 0 then
 			local r = TrapRules.RingRadius(B, a)
 			local sink = a > 1 and math.min((a - 1) / 0.6, 1) or 0
-			local y = ring.Base + ring.H / 2 - ring.H * sink - 0.05
 			for k, p in ipairs(ring.Parts) do
+				local hp = ring.Hs[k]
 				local ang = (k - 0.5) / ring.N * 2 * math.pi
 				local u = Vector3.new(math.cos(ang), 0, math.sin(ang))
 				table.insert(parts, p)
-				table.insert(cfs, CFrame.fromMatrix(Vector3.new(ring.Center.X + u.X * r, y, ring.Center.Z + u.Z * r),
-					Vector3.new(math.sin(ang), 0, -math.cos(ang)), Vector3.yAxis))
+				table.insert(cfs, CFrame.fromMatrix(Vector3.new(ring.Center.X + u.X * r, ring.Base + hp / 2 - hp * sink - 0.05, ring.Center.Z + u.Z * r),
+					k % 2 == 0 and u or -u, Vector3.yAxis))
 			end
 		end
 	end

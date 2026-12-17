@@ -256,3 +256,30 @@ frame times in `docs/design-review/creative-structures/NOTE.md` ("War bells and 
 - **Seen on the way, not changed:** the bag was over its cap (31 of 30) after debug gives, and the pickup said "Not
   enough inventory space" (as designed). The boss name card's portrait was an empty green square the moment it
   appeared at wave 30. Gold coin piles are the same gold as the pad arc.
+
+## Part P: axe arches, fences and braziers
+All of `docs/design-review/creative-structures/BRIEF-traps.md` "Checks" but Team Test. Results, screenshots and
+frame times are in `docs/design-review/creative-structures/NOTE.md` ("Axe arches, lightning fences and flame
+braziers"):
+- **1–3:** clean start. 206 items; Grasslands rolls 153 (the brief's counts predate the bells and pads), the ODDS list
+  and the Index list the traps, and Auto Roll rolled two in a run. The 12 that roll in Grasslands placed.
+- **4, arch:** a smooth ±35° swing that never passes through a leg, about 124 a chop, sparks and a white flash. Twin
+  Moon blades never touch. Monsters attack the legs, and fliers pass over.
+- **5, fence:** chains (up to 5 on the Starcurrent), and fliers crossing the line are zapped (D30).
+- **6, brazier:** quiet with nothing near, then a burst for about 95 to each monster. The Dragonfire's second ring
+  was seen (30 flames at 18 studs, 30 at 6). Fliers are never burned, and monsters aren't pulled in.
+- **7, menus:** bag cards PER CHOP / ZAP / BURST, tags, select cards with live kills, the Index tooltip, and Hit
+  structure 30% (the Mythic regrows).
+- **Fixed (commit ff779ba):** fence arcs that read as sagging ropes are now a zigzag of short beams. Zaps left 6.4
+  studs above their wire. Arches and fences sat in a 22-stud lime disc. The effect log said "to 0 monsters".
+- **Fixed (this commit):** the ring of fire read as yellow playing cards by day. Now it is a crown of edge-on flame
+  tips of uneven heights with a deep red-orange, like the bowl's own flame. Seen in a horde, on the Magma Dragonfire
+  and on the Infinite rainbow one by phone.
+- **8, looks:** two rounds on desktop and on the phone. The tags read on a phone, and the Eternal Pendulum's tag
+  floats high (by the RUN button from some angles).
+- **9, frame time** at wave 62 with 3 of each top tier (cap raised in Studio only, then put back):
+  StructureEffectService 0.088 ms a frame, the client's StructureFxController 0.06 ms a frame at 60 fps. The traps
+  keep the horde at 56–79 instead of 300, so the server's Heartbeat is 2.3 ms instead of 10.6.
+- **For the user:** Common and Uncommon traps fall within seconds to a minute in a crowd (0.6–0.8x a wall's
+  health, by design). Red numbers are big hits. The damage shares are guesses. The sounds need the user's ear.
+- **Not run:** Team Test, and the phone Index tooltip.

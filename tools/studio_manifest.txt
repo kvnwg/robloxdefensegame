@@ -280,7 +280,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/SoldierController.lua 13806 18254
 StarterPlayer/StarterPlayerScripts/Controllers/SpinPanel.lua 10953 376381002
 StarterPlayer/StarterPlayerScripts/Controllers/SprintController.lua 2043 3140928742
 StarterPlayer/StarterPlayerScripts/Controllers/StartScreenController.lua 3485 861628177
-StarterPlayer/StarterPlayerScripts/Controllers/StructureFxController.lua 35949 2009807009
+StarterPlayer/StarterPlayerScripts/Controllers/StructureFxController.lua 36418 1739311915
 StarterPlayer/StarterPlayerScripts/Controllers/TierVfxController.lua 32831 2938758585
 StarterPlayer/StarterPlayerScripts/Controllers/TileIconMotion.lua 11275 2793851925
 StarterPlayer/StarterPlayerScripts/Controllers/TurretAimController.lua 17401 2493560095

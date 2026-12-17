@@ -84,3 +84,108 @@ were measured apart. RenderCPUFrameTime reads 0 in the Studio client, so the cli
 - **The pad log's landing damage** counts the damage that landed (capped at each monster's health).
 - **The balance model** (D20) doesn't count bells or pads.
 - **Not run:** Team Test (another player sees the pad spring and you fly); the phone Index tooltip.
+
+## Axe arches, lightning fences and flame braziers (Part P of the 2026-12-16 batch, 2026-12-17, PC)
+The checks of `BRIEF-traps.md`, run in Studio in a Grasslands solo run (in-memory saves, debug items, the player kept
+alive with the pull shield). Shots `studio-p-r1-*` (round 1), `studio-p-r2-*` (round 2) and `studio-p-r2-phone-*`.
+
+### Checks
+1. **Clean start:** no errors from the trap scripts in the server or client Output.
+2. **Counts:** 206 items. The world pools are Grasslands 153 (12 traps, 8 bells and pads), Desert 156, Snow 156,
+   Swamp 154 and Volcano 157. The brief's numbers (145 to 148, Index 196) are from before the bells and pads. The
+   ODDS list has 153 rows with the trap names, and the Index's Structures page counts 118. At Luck 1, 20,000 rolls gave
+   an Iron Fire Bowl 1 in 21.7, a Chopping Arch 1 in 39 and a Copper Coil Fence 1 in 65. The Index says 1 in 7 for the
+   bowl, its own odds; the rarest-first roll (D1) makes every Common rarer than its "1 in N". Auto Roll rolled a bowl
+   and an arch in a run, and both showed up in the Index (3 / 118).
+3. **Give and place:** the 12 that roll in Grasslands placed (the 3 world exclusives weren't). An arch picked up
+   and placed again swings again.
+4. **Axe arch:** the blade swings ±35° on a smooth sine (0 frozen frames at 15 fps). Its lowest point is 1.01 studs
+   up, and it passed through a leg in 0 of 61 frames. Each chop is about 124 (Chopping Arch). 10 chops of the Iron
+   Pendulum Gate made sparks and 13 damage numbers, and the chop flashes white at night. On the Twin Moon Arch the
+   blades swing a quarter swing apart, 2.82 studs apart at the closest, and touched in 0 of 91 frames. Monsters that
+   brush a leg attack it (DashHares 2.6–3.7 studs from a leg's edge, about 6 a hit). Fliers pass over the arch.
+5. **Lightning fence:** the Copper Coil zapped 25 times in 30 s, and 24 zaps jumped to one more monster. The
+   Starcurrent made chains of up to 5 (3 jumps) and zapped 8 GnatSwarms crossing at 9.7 studs up ("120.4 damage/s
+   to 8 monsters, 8 kills"): fences zap fliers, as D30 says.
+6. **Flame brazier:** no bursts with nothing near (0 in 8 s). A monster in reach sets off the eruption, flare and
+   ring, about 95 to each monster it reaches. The Dragonfire Brazier's second ring is there: 30 flames out at 18 studs
+   while 30 more run behind at 6. 8 GnatSwarms flew through both reaches: none was hurt and no brazier burst. Monsters
+   aren't pulled in.
+7. **Menus:**
+   - Bag cards say PER CHOP / PER ZAP / PER BURST (124, 39.3B, 12.6M, 3.88T) and the kind ("Axe Arch",
+     "Lightning Fence", "Flame Brazier").
+   - Tags show the tier and the hit, plus a health bar once the trap is hurt.
+   - Select cards: the Dragonfire's reads "12.6M a burst, every 3s, 19 reach, 2 rings, 83.4K/s regen", and its kills
+     counted up live (0 to 70 in 18 s). The Eternal Pendulum's reads "3.88T a chop, swing 0.8s, up to 14, 2 blades".
+   - Index tooltip: Iron Fire Bowl "Health 360 / Bursts in a ring of fire: 95 to each monster, every 4s / Reach 12,
+     up to 6", every line one size.
+   - DEBUG Hit structure 30%: the Dragonfire went 100 to 70%, was at 72% 5 s later and back to full (Mythic regen).
+8. **Looks:** two rounds on desktop and on a phone (below).
+9. **Frame time:** below.
+
+### Fixed during the check
+- **Commit ff779ba:**
+  - **Lightning arcs:** they read as sagging white ropes. Now each one is a zigzag of short beams, re-jagged many
+    times a second.
+  - **Zap height:** zaps left 6.4 studs above their wire. Now they start on the wire.
+  - **Lime disc:** arches and fences sat in a 22-stud lime disc. It's gone.
+  - **Effect log:** it said "to 0 monsters" when the monsters it hit had died. Now it counts every monster hit.
+- **This commit: the ring of fire** read as a ring of yellow playing cards in daylight (`studio-p-r1-fire-ring-before`).
+  Its flames were flat wedges facing out, all one height, in two pale colours that Neon washes to yellow by day.
+  - **Now:** each flame is a wedge seen edge on (a flame tip), every other one mirrored. Heights vary from 0.7 to 1.2x,
+    transparency varies a little, and a third colour is added: a deep red-orange between the style's two flame colours.
+  - **How it was picked:** I tried it live on the placed bowl (`fire-ring-try`), then checked it in a horde
+    (`r2-fire-ring-crown-horde`), on the Magma-style Dragonfire (`r2-dragonfire-outer-ring`, `two-rings`) and on the
+    Infinite rainbow one by phone (`r2-phone-everflame-ring`). The bowl's own flame is drawn the same way, so the ring
+    reads as fire from the same bowl.
+
+### Round 1 (`studio-p-r1-*`)
+- `lime-discs-before`: the lime discs under the arch and the fence.
+- `arch-fence-bowl`, `arch-crowd`, `arch-leg-bashers`: the arch reads as a giant axe close up. From the play camera
+  the Common and Uncommon arches are small next to a horde, and monsters at the legs hide the blade.
+- `fence-arcs-before`: the ropes. `fence-zigzag-try1-night`: the first zigzag, too ribbon-like (glow 0.75).
+- `fire-ring-before`: the yellow cards. `fire-ring-try`: the flame tips.
+- `bag-cards`, `tags-three`, `brazier-select-kills`, `brazier-hit-night`, `index-bowl-tooltip`: the menus. The tags
+  read, and the health bar shows once the trap is hurt.
+
+### Round 2 (`studio-p-r2-*`)
+- `fence-zigzag-close`, `fence-zigzag-far`, `fence-crowd`: the arcs read as electricity close up and from the play
+  camera.
+- `fire-ring-crown-horde`, `dragonfire-outer-ring`, `dragonfire-two-rings`: the ring reads as fire in a crowd, and
+  the Magma colours go red and yellow.
+- `six-on-the-road`: one of each kind at low and high tier along the north road. The Infinite Eternal Pendulum
+  (34 × 28 studs) is huge and hides what is behind it from low angles; from the play camera it reads as a gate.
+  The flames' lower half sinks into Grasslands' tall grass, but the tips read.
+
+### Phone (iPhone 17 Pro, `studio-p-r2-phone-*`)
+- `six-wide`: the tags read (124 PER CHOP, 39.3B PER ZAP, 6.21T PER BURST). From this angle the Eternal Pendulum's
+  tag, which floats high over its 28-stud frame, sits by the RUN button.
+- `low-tiers-crowd`, `low-tiers-destroyed`: a group of 45 at wave 7 destroyed the Copper Coil Fence and the Iron Fire
+  Bowl in seconds (both "destroyed" toasts on screen).
+- `high-tiers-horde-night`: at night the pendulum, the zigzag arcs and the rainbow ring all read at phone size.
+- `everflame-ring`: the Infinite ring is wider than a phone screen close up, which suits the top tier.
+
+### Frame time (Studio, server and client on one PC, Grasslands wave 62)
+The structure cap was raised to 9 in Studio only for this, and put back after (GameConfig matches git again).
+
+| Setup | Server HeartbeatTimeMs | EnemyService | StructureEffectService | Client StructureFxController |
+|---|---|---|---|---|
+| 3 Eternal Pendulums, 3 Starcurrent Fences, 3 Everflame Braziers (79 to 56 monsters alive) | 2.28 ms | 2.02 ms a frame | 0.088 ms a frame | 3.7 ms a second (0.06 ms a frame at 60 fps) |
+| Nothing placed (300 alive, the cap) | 10.63 ms | 9.65 ms a frame | 0 | 0 |
+
+Nine top-tier traps cost under 0.1 ms a frame on the server, and they keep the horde so small that the server's frame
+is about a fifth of what it is without them. The 120 pooled flame parts cost the client next to nothing. Studio held
+the play window at 15 fps both ways (66.7 ms frames), so whole frames say nothing; these are profiler numbers.
+
+### For the user
+- **Common and Uncommon traps fall fast in a crowd.** Monsters brushing a leg, pylon or stand attack it from outside
+  the blade's reach. An Uncommon arch lasted about 40–56 s at waves 5–8. A fence went from full to 44% in 30 s at
+  wave 9. A group of 45 destroyed a Copper Coil Fence and an Iron Fire Bowl (360 health) in seconds at wave 7. That is
+  their health by design: 0.8x a wall of the same odds for arches, 0.6x for fences and braziers.
+- **Red damage numbers** are big hits (a quarter of a monster's health or more), so trap hits at low waves show red.
+  Orange is below that.
+- **Fences zap fliers; arches and braziers don't.** Braziers don't pull monsters in (D30).
+- **The damage shares** (arch 0.8, fence 0.6, brazier 0.3 of a same-odds turret) are guesses, and the balance model
+  (D20) doesn't count traps.
+- **The sounds** (whoosh, chop, zap, roar, thump) are stand-ins: judge them by ear.
+- **Not run:** Team Test, and the phone Index tooltip (scripted clicks land off target in the simulator).
