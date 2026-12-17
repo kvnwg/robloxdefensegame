@@ -378,6 +378,22 @@ UI.Hud = {
 		},
 	},
 	SpinButton = { Size = 60, Gap = 16, ReadyText = "SPIN!" },
+	-- Collect All (user request 2026-12-17, "show it after every round on the top right as one those animated icons";
+	-- D31, Controllers.CollectAllController): the top button of the right column, under the Claim pill, after every
+	-- wave while gold of yours lies on the ground. Made like the featured offer (art square, turning rays, rocking
+	-- icon) in its own teal; the gold waiting on a tilted tag over the art's corner; coins hop out of the bag.
+	CollectAll = {
+		ArtColor = rgb(36, 196, 172), RayColor = rgb(255, 244, 196), Icon = "CollectAll", Title = "Collect All",
+		TagColor = rgb(255, 214, 64), TagRotation = 12, -- "+1.2K" over the art's top-right corner
+		PopIn = 0.45, -- seconds: it springs in from half size (Back) when a wave ends
+		Breathe = { Scale = 0.06, Seconds = 1.5 }, -- a soft pulse while it waits
+		-- coins hop out of the bag: every Every seconds a burst of Burst, Size px, thrown Speed px/s mostly upward,
+		-- falling with Gravity px/s^2, gone after Seconds
+		Coins = { Every = { 0.45, 0.95 }, Burst = { 1, 3 }, Size = { 11, 16 }, Speed = { 60, 95 }, Gravity = 260,
+			Seconds = 0.75, Spread = 55 },
+		AutoAfterBuy = 120, -- seconds: buying the pass from this button collects at once if the purchase lands within this time
+		Check = 0.5, -- seconds between checks of the gold on the ground (it also follows every pile change)
+	},
 	-- bottom-right active boosts (above the jump button on touch)
 	Boosts = { Icon = 44, Gap = 8, Margin = 12 },
 	-- run buffs in that tray (Controllers.BuffTray: dropped potions, manning a turret): a ring in the buff's colour,
@@ -559,9 +575,12 @@ UI.Shop = {
 		Luck3x = { rgb(196, 86, 255), rgb(112, 32, 214) }, Luck15x = { rgb(86, 216, 100), rgb(26, 138, 50) },
 		DoubleCash = { rgb(255, 208, 56), rgb(226, 138, 12) }, QuickRoll = { rgb(76, 164, 255), rgb(30, 82, 212) },
 		ExtraSlots = { rgb(214, 140, 70), rgb(140, 80, 30) },
+		CollectAll = { rgb(56, 222, 196), rgb(10, 128, 138) }, -- teal, so the gold bag pops (DoubleCash already is gold)
 	},
-	PassIcons = { DoubleRoll = "Dice", Luck3x = "ChainHot", Luck15x = "Chain", DoubleCash = "Coin", QuickRoll = "FireRate", ExtraSlots = "Bag" },
-	PassBig = { Luck3x = "x3 LUCK", Luck15x = "x1.5 LUCK", DoubleCash = "x2 COINS", QuickRoll = "x2 SPEED", ExtraSlots = "+20 SLOTS" },
+	PassIcons = { DoubleRoll = "Dice", Luck3x = "ChainHot", Luck15x = "Chain", DoubleCash = "Coin", QuickRoll = "FireRate", ExtraSlots = "Bag",
+		CollectAll = "CollectAll" },
+	PassBig = { Luck3x = "x3 LUCK", Luck15x = "x1.5 LUCK", DoubleCash = "x2 COINS", QuickRoll = "x2 SPEED", ExtraSlots = "+20 SLOTS",
+		CollectAll = "COLLECT ALL" },
 	Extras = { rgb(98, 102, 120), rgb(50, 52, 62) },
 	ExtraIcons = { LuckPotion = "PotionLuck", LuckPotion3 = "PotionLuck", TraitRerolls5 = "Reroll", TraitRerolls20 = "Reroll",
 		Revive = "Revive", ExtraSlots = "Bag" },

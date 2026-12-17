@@ -61,6 +61,7 @@ local Icons = {
 
 	-- items / actions
 	Sell = img(88692586873960), -- coin bag
+	CollectAll = img(88692586873960), -- the same coin bag: the Collect All pass and its HUD icon (D31)
 	Place = img(74791436740003),
 	Equip = img(78388020726346),
 	Trait = img(96828877743652), -- bolt scroll

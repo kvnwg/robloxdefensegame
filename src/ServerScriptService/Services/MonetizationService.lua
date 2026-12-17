@@ -6,6 +6,8 @@
 -- Player attributes: Pass_<key> = true, Revives (banked revives), Jackpots / MegaJackpots (stored jackpot spins,
 -- profile Jackpots = { Jackpot = n, Mega = n }), VIP (Double Roll pass: chat tag on clients, a trail here).
 -- ("UseJackpot", "Jackpot" | "Mega") queues one spin for the player's next roll (RollService:QueueJackpot).
+-- ("CollectAll") with the Collect All pass (D31): pays every pile of the player's gold on the ground at once, between
+-- waves only (CoinDropService:CollectFor); without the pass it is refused.
 -- ("Prompt", key) opens the Roblox purchase prompt from the server, refused for a paid random item (Random in the
 -- data) when PolicyService says the player's paid random items are restricted (attribute PaidRandomRestricted; set
 -- the workspace attribute ForcePaidRandomRestricted in Studio to test it). TestGrant follows the same rule.
@@ -178,6 +180,10 @@ local UNAVAILABLE = "Sorry, this item is unavailable in your region"
 function MonetizationService:Request(player, action, arg)
 	if action == "UseJackpot" and type(arg) == "string" and Monetization.Jackpots[arg] then
 		return require(script.Parent.RollService):QueueJackpot(player, arg)
+	end
+	if action == "CollectAll" then
+		if not MonetizationService:HasPass(player, "CollectAll") then return false, "Get the Collect All pass first" end
+		return require(script.Parent.CoinDropService):CollectFor(player)
 	end
 	if action == "Prompt" and type(arg) == "string" then
 		local entry, isPass = Monetization.Entry(arg)

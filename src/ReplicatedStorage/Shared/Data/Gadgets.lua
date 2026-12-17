@@ -10,8 +10,11 @@ War bells (Kind "Bell"): a bell in a frame or tower. While ground monsters are n
 Launch pads (Kind "LaunchPad"): a flat spring pad with arrows. A player who steps on it is thrown in a high arc onto the
   nearest roof or deck within the arrows' cone and Range (else onto the ground ahead); the arc shows as a dotted line
   near the pad and while placing it (Util.LaunchPadMath, Controllers.LaunchPadController). Monsters walk over it (not
-  solid, never attacked): up to Batch ground monsters standing on it are thrown back the way they came (towards their
-  rift), Fling studs, and take Stats.Damage when they land; then it recharges. Bosses and flyers are never thrown.
+  solid, never attacked): every ground monster standing on it is thrown back the way they came (towards their rift),
+  Fling studs, and takes Stats.Damage when it lands. Bosses and flyers are never thrown. No cooldown (user request
+  2026-12-17, "for launch board structures, anyone who steps on it getse launched, no cool down"): a player is thrown
+  every time they step on, and the pad never recharges or stops at a few monsters (until then: 0.9 s between a
+  player's launches, 3 to 8 monsters at a time and 1.1 to 2.2 s of recharge).
 
 Items: Category "Structure", Kind "Bell" | "LaunchPad", Chance (1 in N), World (nil = every world, number = exclusive),
 Color, Style (the model's look: Wood, Stone, Sand, Storm, Crystal for bells; Wood, Metal, Sky, Magma, Crystal for pads),
@@ -63,7 +66,9 @@ Gadgets.LaunchPad = {
 	MaxTargets = 6,             -- roofs tried per launch at most, nearest first (each costs up to Lift.Tries x Samples casts)
 	GroundFrac = 0.6,           -- no roof in reach: you land this share of Range ahead (shorter if that spot is taken)
 	RootHeight = 3,             -- where the flight ends above the landing spot (a character's root above its feet)
-	Cooldown = 0.9,             -- seconds before the same player is thrown again (the server checks it too)
+	Cooldown = 0,               -- seconds after you land before a pad throws you again: none since 2026-12-17 (was 0.9)
+	BlockedRetry = 0.5,         -- a flight knocked off its arc lets go; the pad under you waits this long (no bouncing every frame)
+	MinReportGap = 0.25,        -- the server ignores a player's launch reports closer together than this (every flight lasts longer)
 	MaxPadDistance = 14,        -- the server only counts a launch this close to the pad (studs)
 	OffPlan = 7,                -- the flight lets go if the player ends up this far off the arc (hit something)
 	-- the dotted arc near a pad and while placing one (DotSize 0.5 until 2026-12-17: about 3 px on a phone at 20 studs, lost
@@ -71,17 +76,15 @@ Gadgets.LaunchPad = {
 	Preview = { Near = 26, Dots = 14, DotSize = 0.8, Refresh = 0.25 },
 	-- monsters (server side: StructureEffectService, EnemyService:Fling)
 	Fling = { 16, 18, 20, 23, 26, 29, 33, 37, 42, 48 },         -- how far back a monster is thrown (studs)
-	Batch = { 3, 3, 4, 4, 5, 5, 6, 6, 7, 8 },                    -- monsters thrown at once at most
-	Recharge = { 2.2, 2, 1.9, 1.75, 1.6, 1.5, 1.4, 1.3, 1.2, 1.1 }, -- seconds before it throws monsters again
 	DpsFrac = 0.6,              -- landing hit = this x the DPS of a turret of the same Chance (role x1), with mutation and trait
 	FlingArc = { Frac = 0.45, Min = 4, Max = 18 }, -- the throw's top above the straight line: this share of its length
 	FlingTime = { Base = 0.45, PerStud = 0.012 },  -- seconds in the air
 	LandStun = 0.35,            -- seconds a thrown monster lies still after it lands
-	FlingImmune = 1,            -- seconds after landing before it can be thrown again
+	FlingImmune = 1,            -- seconds after a monster lands before it can be thrown again (that monster; the pad doesn't wait)
 	MinFling = 6,               -- no safe spot this far back: it isn't thrown (it just takes no hit)
 	FlingMaxRadius = 460,       -- thrown monsters never land farther than this from the map centre
 	FlingMaxClimb = 12,         -- or more than this above or below where they stood (cliffs, the edge mountains)
-	TickSeconds = 0.25,
+	TickSeconds = 0.1,          -- how often a pad looks for monsters on it (0.25 until 2026-12-17; now every one is thrown)
 	HealthK = 220,              -- Health = HealthK x Chance^0.45 (monsters don't attack it; hazards can)
 	RegenFrac = { 0, 0, 0, 0.003, 0.006, 0.01, 0.015, 0.02, 0.02, 0.02 },
 	LogSeconds = 5,

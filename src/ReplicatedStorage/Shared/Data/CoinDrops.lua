@@ -24,6 +24,10 @@ return {
 	-- collecting: the coins hop up and fly into you, then the Coin chip counts up (CoinFlyController)
 	-- Far piles fly longer and arc higher (the Magnet reaches 72 studs since 2026-12-17): Seconds + PerStud x the
 	-- distance, at most MaxSeconds; Hop + HopPerStud x the distance, at most MaxHop.
-	Fly = { Seconds = 0.32, PerStud = 0.0055, MaxSeconds = 0.7, Hop = 3.5, HopPerStud = 0.07, MaxHop = 8 },
+	Fly = { Seconds = 0.32, PerStud = 0.0055, MaxSeconds = 0.7, Hop = 3.5, HopPerStud = 0.07, MaxHop = 8,
+		-- Collect All (D31): the gold of the whole map streams in, nearest first (each pile waits StaggerPerStud x its
+		-- distance, at most Stagger seconds), on longer flights and higher arcs
+		All = { Seconds = 0.45, PerStud = 0.004, MaxSeconds = 1.1, Hop = 6, HopPerStud = 0.06, MaxHop = 20,
+			StaggerPerStud = 0.003, Stagger = 0.5 } },
 	Pop = { Rise = 4, Seconds = 0.9 }, -- the "+N" over the spot
 }

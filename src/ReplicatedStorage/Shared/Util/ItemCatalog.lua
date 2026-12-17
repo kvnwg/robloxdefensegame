@@ -117,19 +117,33 @@ end
 -- Spiked rings (Kind "Spikes", GameConfig.Spikes): round (item.Round: monsters and attackers treat the footprint as a
 -- disc), sized by tier. Stats.Damage = damage per second to every monster touching it (DpsFrac x the DPS a turret of
 -- the same Chance fires with, role x1), item.SpikeTargets = how many monsters it hurts at once.
+-- a point on a curve of 11 values by a ring's odds: value k at tier k's commonest odds (MinChance), 11 at the top of
+-- Infinite, log-linear in between (GameConfig.Spikes DiameterCurve / HeightCurve)
+local function oddsCurve(curve, rarity, chance)
+	local o = rarity.Order or 1
+	local a, b = curve[o], curve[o + 1] or curve[o]
+	if not a then return nil end
+	local lo, hi = math.log10(rarity.MinChance or 2), math.log10(rarity.MaxChance or 10)
+	local f = hi > lo and math.clamp((math.log10(math.max(chance, 1)) - lo) / (hi - lo), 0, 1) or 0
+	return a + (b - a) * f
+end
+
 local function applySpikes(item, rarity)
 	local S = GameConfig.Spikes
 	if item.Kind ~= "Spikes" or not S then return end
 	local order = rarity.Order or 1
 	local B = TurretRoles.Balance
-	local d = (S.Diameter or {})[order] or 10
+	-- the size follows the ring's own odds, so every rarer ring is bigger than the one before it (2026-12-17)
+	local d = math.floor((oddsCurve(S.DiameterCurve or {}, rarity, item.Chance) or 12) * 10 + 0.5) / 10
+	local h = math.floor((oddsCurve(S.HeightCurve or {}, rarity, item.Chance) or 5) * 10 + 0.5) / 10
 	item.Round = true
-	item.Footprint = item.Footprint or Vector3.new(d, (S.Height or {})[order] or 5, d)
+	item.Footprint = item.Footprint or Vector3.new(d, h, d)
 	item.Stats = item.Stats or {}
 	item.Stats.AttractRadius = item.Stats.AttractRadius or (S.Attract or {})[order] or 0
 	local dps = B.BaseDps * item.Chance ^ B.Exponent * ((B.TierDpsMult or {})[rarity.Id] or 1) * (B.FireRateMult or 1) * (B.DamageMult or 1)
 	item.Stats.Damage = sig3(dps * (S.DpsFrac or 0.35))
-	item.SpikeTargets = (S.MaxTargets or 6) + (S.MaxTargetsPerTier or 0) * (order - 1)
+	-- as many monsters at once per stud of rim as the old fixed sizes had: a bigger ring hurts more of them
+	item.SpikeTargets = math.max(S.MinTargets or 6, math.floor(item.Footprint.X * (S.TargetsPerStud or 0.42) + 0.5))
 end
 
 ItemCatalog.ById = {}

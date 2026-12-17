@@ -3,6 +3,9 @@
 -- coins for a bigger pile) under an upright coin with the game's coin face that spins and bobs, with a few
 -- sparkles rising; far piles get a coin marker so you can find them; in its last seconds a pile blinks.
 -- Collecting: the coins hop and fly into you, a "+N" pops over you and the Coin chip counts up (CoinFlyController).
+-- A Collect All (D31) streams every pile in from all over the map, nearest first, with a whoosh.
+-- CoinDrop.GroundTotal() = your Coins on the ground now; CoinDrop.Changed (BindableEvent) fires when your piles change
+-- (the COLLECT ALL icon, CollectAllController, follows both).
 -- Parts are local to this client, anchored, with no collision, touch or queries. Tuning: Data.CoinDrops.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -15,6 +18,7 @@ local Fx = require(RS.Shared.Data.Fx)
 local NumberFormat = require(RS.Shared.Util.NumberFormat)
 
 local CoinDrop = {}
+CoinDrop.Changed = Instance.new("BindableEvent")
 
 local player = Players.LocalPlayer
 local folder
@@ -189,17 +193,19 @@ local function rootPos()
 	return hrp and hrp.Position
 end
 
--- how long gold from d studs away flies, and how high it arcs (far piles: longer and higher, Data.CoinDrops.Fly)
-local function flyFor(d)
-	local F = CFG.Fly
+-- how long gold from d studs away flies, and how high it arcs (far piles: longer and higher, Data.CoinDrops.Fly;
+-- all: a Collect All, Fly.All)
+local function flyFor(d, all)
+	local F = (all and CFG.Fly.All) or CFG.Fly
 	local seconds = math.clamp(F.Seconds + d * (F.PerStud or 0), F.Seconds, math.max(F.Seconds, F.MaxSeconds or F.Seconds))
 	local hop = math.min(math.max(F.Hop, F.MaxHop or F.Hop), F.Hop + d * (F.HopPerStud or 0))
 	return seconds, hop
 end
 
-local function onTake(ids, total)
+local function onTake(ids, total, how)
 	local at = rootPos()
 	local any = false
+	local all = how == "All" and CFG.Fly.All ~= nil
 	local longest = CFG.Fly.Seconds
 	for _, id in ipairs(ids) do
 		local pile = piles[id]
@@ -212,13 +218,19 @@ local function onTake(ids, total)
 			table.insert(parts, pile.Top)
 			local from = {}
 			for i, c in ipairs(parts) do from[i] = c.CFrame end
-			local seconds, hop = flyFor(at and (pile.Pos - at).Magnitude or 0)
-			longest = math.max(longest, seconds)
-			table.insert(flying, { Parts = parts, From = from, Start = os.clock(), Model = pile.Model, Seconds = seconds, Hop = hop })
+			local d = at and (pile.Pos - at).Magnitude or 0
+			local seconds, hop = flyFor(d, all)
+			-- a Collect All: nearest piles first, so the gold streams in (Fly.All.Stagger)
+			local wait = all and math.min(CFG.Fly.All.Stagger or 0, d * (CFG.Fly.All.StaggerPerStud or 0)) or 0
+			longest = math.max(longest, seconds + wait)
+			table.insert(flying, { Parts = parts, From = from, Start = os.clock() + wait, Model = pile.Model, Seconds = seconds, Hop = hop })
 		end
 	end
 	if not any or not at then return end
 	CoinDrop.LastPickup = os.clock()
+	if all then
+		pcall(function() require(script.Parent.AudioController).Play("CollectAll") end)
+	end
 	task.delay(longest, function()
 		local pos = rootPos() or at
 		plusPop(pos, total or 0)
@@ -233,13 +245,20 @@ end
 
 CoinDrop.LastPickup = 0
 
+-- your Coins lying on the ground right now (the COLLECT ALL icon shows them)
+function CoinDrop.GroundTotal(): number
+	local n = 0
+	for _, pile in pairs(piles) do n += pile.Amount end
+	return n
+end
+
 function CoinDrop:Start()
 	folder = Instance.new("Folder")
 	folder.Name = "MyGold"
 	folder.Parent = workspace
 	local remote = RS:WaitForChild("Remotes"):WaitForChild("CoinDrops", 60)
 	if not remote then return end
-	remote.OnClientEvent:Connect(function(kind, a, b)
+	remote.OnClientEvent:Connect(function(kind, a, b, c)
 		if kind == "Add" then
 			for _, d in ipairs(a) do
 				local id, amount = d[1], d[5]
@@ -257,12 +276,13 @@ function CoinDrop:Start()
 				end
 			end
 		elseif kind == "Take" then
-			onTake(a, b)
+			onTake(a, b, c)
 		elseif kind == "Expire" then
 			for _, id in ipairs(a) do removePile(id, true) end
 		elseif kind == "Clear" then
 			for id in pairs(piles) do removePile(id, true) end
 		end
+		CoinDrop.Changed:Fire(kind)
 	end)
 
 	local tops, cfs = {}, {}

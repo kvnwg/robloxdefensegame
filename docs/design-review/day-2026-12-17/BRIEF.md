@@ -249,6 +249,41 @@ FIXES lines; wait for Part 10.
 10. **Barracks range and damage:** TESTING "Barracks" step 7. A screenshot of a squad meeting monsters about 40 studs
    out from its line; the tag's SQUAD DPS before and after the sync (twice); the Output 10-second totals.
 
+## Part 10: more of today's asks, ready to sync (added during the day)
+Asked in the cloud chat after Part 9; the code is in `src/`. FIXES lines (all 2026-12-17):
+- "add a collect all button that the palyer should be able to purchase. show it after every round on the top right as one those animated icons. it should be 299 robux. that unlocks it permanetnly."
+- "also as the rarity goes up,the thorn rings should get bigger"
+- "for launch board structures, anyone who steps on it getse launched, no cool down"
+
+Still coming, in a Part 11 (don't start them from their FIXES lines): "luck upgrades should be 3x stronger" (the balance
+model is re-tuning around it), the admin panel ("give me a button to press for admina ccess ..."), the menus as tabs,
+the smaller wave card with AUTO WAVE inside, and turrets inside spiked rings.
+
+**Sync** as in Part 9 (your own Studio edits first, then pull, then `verify_export`). Changed in git since Part 9:
+- Data: `GameConfig` (Spikes only), `UI` (Collect All only), `Monetization`, `Icons`, `CoinDrops`, `Audio`, `Gadgets`;
+- Util: `ItemCatalog`, `ItemModels`, `GadgetMath`;
+- Services: `CoinDropService`, `MonetizationService`, `StructureEffectService`;
+- Controllers: `CoinDropController`, `HUDController`, `ShopPanel`, `LaunchPadController`;
+- **new** ModuleScript `StarterPlayer.StarterPlayerScripts.Controllers.CollectAllController` (ClientMain requires every
+  Controllers module; it has no Start, HUDController calls its `Attach`).
+
+**Check each, then move its FIXES line to Done with the proof:**
+1. **Collect All:** TESTING "Collect All" steps 1 to 6.
+   - Design quality bar: desktop and phone screenshots of the icon after a wave, at least two critique rounds (does it
+     read as part of the right column next to the featured offer? is the teal too loud next to the gold? is the "+N" tag
+     readable over the art on a phone?). Tune `Data.UI.Hud.CollectAll` and say what you changed and why. Save them in
+     `docs/design-review/collect-all/` with a short NOTE.md.
+   - A short recording or 3 screenshots of the gold streaming in from far piles after a tap.
+   - The SHOP's Passes grid with the new card (desktop and phone).
+2. **Bigger rings:** TESTING "Spiked rings, no lanterns" step 10: the row of 15 rings from the player's camera, desktop
+   and phone. Look hard at the three biggest (Starthorn 55, Voidfang 65, Endless Thornwheel 75 studs): spikes evenly
+   spaced and chunky enough, the plinth not paper-thin, the gap at the front still clear. If one looks sparse or
+   cluttered, tune `ItemModels` buildSpikes (the spike count cap is 40, thickness grows 0.03 a stud past 35) and say
+   what you changed. Part count of the Endless Thornwheel model in the Output.
+3. **Launch pads, no cooldown:** TESTING "War bells and launch pads" steps 7 and 8. The Output lines of ten launches
+   in a row, a screenshot of a pad mid-throw with several monsters in the air, and `Stats` HeartbeatTimeMs with and
+   without a pad in a busy road (300 alive).
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;

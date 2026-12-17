@@ -2,7 +2,7 @@
 -- for the shop, look at the animations, how frequent they are, the splash of colours"; docs/design-review/shop-restyle/).
 -- Layout: sections of big colour cards with divider pills (Featured: Nonstop Rolling, the biggest card in a rainbow
 -- frame, then Double Roll + VIP; Jackpot and Mega Jackpot spins;
--- Passes; Extras), a tab rail outside the window's right edge that scrolls to a section and follows the scroll, green
+-- Passes, Collect All among them since D31; Extras), a tab rail outside the window's right edge that scrolls to a section and follows the scroll, green
 -- price buttons with the Robux mark. Products and prices: Data.Monetization; look and motion: Data.UI.Shop.
 -- Also exposes ShopPanel.Buy / ButtonState / Focus for other UI (HUD offer, revive offer).
 -- Build(gui) -> { Frame, Refresh } like the other menu panels.
@@ -269,8 +269,9 @@ function ShopPanel.Build(gui)
 		local r = UIKit.new("Frame", {
 			Name = "Row", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, height), LayoutOrder = nextOrder(), ZIndex = 3,
 		}, body)
+		-- centred: a short last row (5 passes since Collect All, D31) sits in the middle; full rows fill the width anyway
 		UIKit.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, SH.Gap),
-			SortOrder = Enum.SortOrder.LayoutOrder }, r)
+			SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }, r)
 		local w = UDim2.new(1 / n, -SH.Gap * (n - 1) / n, 1, 0)
 		return r, w
 	end

@@ -63,13 +63,16 @@ def structure_rows(gd: GameData, cal):
             out = {"light": per, "crowd": per, "packed": per}  # soldiers hit one monster each
             note = f"squad {per:.2f}, single targets"
         elif kind == "LaunchPad":
+            # no recharge and no limit since 2026-12-17: every monster on the pad is thrown; each one again after its
+            # flight, FlingImmune (1 s) and the walk back (Fling studs at about 16 studs a second)
             P = it["Pad"]
             area = it["Footprint"]["X"] * it["Footprint"]["Z"]
             per = st["Damage"] / ref  # one landing hit a thrown monster
+            cycle = 0.45 + 0.012 * P["Fling"] + 1.0 + P["Fling"] / 16.0
             for k, r in rho.items():
-                out[k] = per * min(P["Batch"], max(1.0, r * area)) / P["Recharge"]
-            out["packed"] = per * P["Batch"] / P["Recharge"]
-            note = f"{per:.2f} a throw, {P['Batch']} per {P['Recharge']} s"
+                out[k] = per * max(1.0, r * area) / cycle
+            out["packed"] = per * (area / SPACING ** 2) / cycle
+            note = f"{per:.2f} a throw, each monster about every {cycle:.1f} s"
         elif kind == "AxeArch":
             A = it["Axe"]
             reach = (gc.get("Traps") or {}).get("AxeArch", {}).get("Reach", 1.4)

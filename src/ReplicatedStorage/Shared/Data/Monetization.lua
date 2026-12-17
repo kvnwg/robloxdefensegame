@@ -34,6 +34,15 @@ Monetization.GamePasses = {
 		Description = "Rolls come twice as fast (stacks with Roll Speed).", RevealMult = 0.5 },
 	ExtraSlots = { Id = 0, Name = "+20 Slots", Price = 199, Order = 6, Section = "Extras",
 		Description = "+20 bag slots in every run.", Slots = 20 },
+	-- user request 2026-12-17: "add a collect all button that the palyer should be able to purchase. show it after every
+	-- round on the top right as one those animated icons. it should be 299 robux. that unlocks it permanetnly." (D31)
+	-- After every wave, while gold of yours lies on the ground (D21), a COLLECT ALL icon pops up at the top right
+	-- (Controllers.CollectAllController). With this pass a tap pulls every pile of yours into you at once
+	-- (MonetizationService "CollectAll" -> CoinDropService:CollectFor, between waves only); without it a tap prompts this
+	-- pass. Solo and co-op alike: it saves the walk and changes no number. Not a paid random item.
+	CollectAll = { Id = 0, Name = "Collect All", Price = 299, Order = 6, Section = "Passes",
+		Description = "After every wave, one tap pulls all your gold on the ground into you. Every run, forever.",
+		CollectAll = true },
 }
 
 -- Jackpot spins (user request 2026-12-15, "x1000 luck on ur next roll"): a stored charge, solo runs only (D5). Using

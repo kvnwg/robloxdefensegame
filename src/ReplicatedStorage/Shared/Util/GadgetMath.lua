@@ -4,7 +4,8 @@
 --     Bell: Stats.LureRadius, item.Bell = { Every, Lure, Stop }.
 --     LaunchPad: Stats.Damage (the landing hit on a thrown monster: DpsFrac x the DPS a turret of the same Chance fires
 --       with, role x1; ItemStats adds the mutation and trait), item.WalkOver (monsters walk over it: PlacementService
---       doesn't count it as a blocker), item.Pad = { Range, MaxRise, Gravity, Fling, Batch, Recharge }.
+--       doesn't count it as a blocker), item.Pad = { Range, MaxRise, Gravity, Fling } (no Batch or Recharge since
+--       2026-12-17: a pad throws every monster on it, every time).
 local Data = script.Parent.Parent:WaitForChild("Data")
 local Gadgets = require(Data:WaitForChild("Gadgets"))
 local TurretRoles = require(Data:WaitForChild("TurretRoles"))
@@ -54,7 +55,7 @@ function GadgetMath.Apply(item, rarity)
 		item.WalkOver = true
 		item.Pad = {
 			Range = row(G.Range, o), MaxRise = row(G.MaxRise, o), Gravity = row(G.Gravity, o),
-			Fling = row(G.Fling, o), Batch = row(G.Batch, o), Recharge = row(G.Recharge, o),
+			Fling = row(G.Fling, o),
 		}
 	end
 end

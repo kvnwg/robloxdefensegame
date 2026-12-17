@@ -568,7 +568,11 @@ class Tuner:
                             "last_cycle": end, "correction": list(self.correction), "knobs": self.k.dump()})
             self.save(history, t0)
             off = max([abs(w["P"] - self.t["Walls"][w["cycle"]]) for w in walls if self.t["Walls"][w["cycle"]] is not None] + [0])
-            if off <= 6 and rnd > 0 and len(times) >= len(self.t["RebirthHours"]):
+            # stop once the walls are within 6 waves and every rebirth with a target is within 12% of it (until
+            # 2026-12-17 only the walls counted, and a round could stop with a rebirth 20% late)
+            late = max([abs(math.log(times[i] / h)) for i, h in enumerate(self.t["RebirthHours"])
+                        if h is not None and i < len(times)] + [0])
+            if off <= 6 and late <= math.log(1.12) and rnd > 0 and len(times) >= len(self.t["RebirthHours"]):
                 break
             self.correct(walls, first_loss)
         out = self.save(history, t0)

@@ -75,6 +75,7 @@ Audio.Sfx = {
 
 	-------------------------------------------------------------- economy
 	Coin         = { Id = id(135483737426662), Volume = 0.3, Pitch = 0.08, Gap = 0.12 },     -- Coin Collect
+	CollectAll   = { Id = id(15675028888), Volume = 0.5, Speed = 0.8, Gap = 0.5 },           -- Roblox_UI_Whoosh_02, low: every pile flies in (Collect All, D31)
 	Sell         = { Id = id(90531793028786), Volume = 0.5, Gap = 0.25 },                    -- Cash Register (Kaching)
 	SpinTick     = { Id = id(76648782400374), Volume = 0.4, Gap = 0.03 },                    -- W18_Wheel_Tick
 	CountTick    = { Id = id(137727855471828), Volume = 1.6, Speed = 0.82, Gap = 0.3 },     -- "Tick", lower: countdown seconds (AUTO WAVE, party start)

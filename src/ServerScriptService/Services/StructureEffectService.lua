@@ -411,12 +411,14 @@ end
 -- ghosts don't hear it) turns on it for item.Bell.Lure seconds (EnemyService:Lure; bosses BossLure of that and never
 -- stopped), and from Mythic up the shockwave stops them for item.Bell.Stop seconds (no damage). Clients get "R<n>" (n
 -- monsters lured): the bell swings, the shockwave runs out, a toll sounds and "!" pops over the nearest monsters.
--- LaunchPad: every TickSeconds, when it is charged, it throws up to item.Pad.Batch ground monsters standing on it (not
--- bosses or flyers) back towards their rift (else the way they came), item.Pad.Fling studs (shorter or turned if that
--- spot is unsafe: Util.LaunchPadMath.FlingLanding), and each takes Stats.Damage when it lands; then it recharges for
--- item.Pad.Recharge seconds. Clients get "M<n>" (the plate springs, a thud). Players are thrown by their own client
--- (Controllers.LaunchPadController); it tells the server through Remotes.LaunchPad (pad id, where to), which checks the
--- player stands by the pad and isn't launching faster than Cooldown, and sends "P<UserId>" to every client.
+-- LaunchPad: every TickSeconds it throws every ground monster standing on it (not bosses or flyers; a monster that
+-- just landed waits FlingImmune) back towards their rift (else the way they came), item.Pad.Fling studs (shorter or
+-- turned if that spot is unsafe: Util.LaunchPadMath.FlingLanding), and each takes Stats.Damage when it lands. No
+-- recharge and no limit since 2026-12-17 ("anyone who steps on it getse launched, no cool down"; until then 3 to 8 at
+-- a time, then 1.1 to 2.2 s of recharge). Clients get "M<n>" (the plate springs, a thud). Players are thrown by their
+-- own client (Controllers.LaunchPadController); it tells the server through Remotes.LaunchPad (pad id, where to),
+-- which checks the player stands by the pad and ignores reports closer together than MinReportGap (spam: every
+-- flight lasts longer), and sends "P<UserId>" to every client.
 -- Studio: each bell and pad prints what it did every LogSeconds (bells: rings and monsters lured; pads: monsters thrown,
 -- their landing damage and kills), and every player launch.
 
@@ -516,7 +518,7 @@ Handlers.LaunchPad = {
 	Run = function(obj, now, enemies)
 		local g = gstate(obj, now)
 		local spec = obj.Item.Pad
-		if spec and now >= g.Next then
+		if spec then
 			local cf, size = obj.CFrame, obj.Size
 			local c = cf.Position
 			local bottom, top = c.Y - size.Y / 2, c.Y + size.Y / 2
@@ -524,7 +526,6 @@ Handlers.LaunchPad = {
 			local list = StructureEffectService.Near(enemies, c, size.X * 0.75, bottom - 3, top + 2, false)
 			local solids, thrown = nil, 0
 			for _, e in ipairs(list) do
-				if thrown >= spec.Batch then break end
 				local s = e.S
 				local lp = cf:PointToObjectSpace(Vector3.new(s.Ground.X, c.Y, s.Ground.Z))
 				if not s.Data.IsBoss and not s.Knock and now >= (s.FlingImmune or 0)
@@ -554,7 +555,6 @@ Handlers.LaunchPad = {
 				end
 			end
 			if thrown > 0 then
-				g.Next = now + spec.Recharge
 				g.Thrown += thrown
 				StructureEffectService.Fx(obj, "M" .. thrown)
 			end
@@ -582,7 +582,7 @@ do
 	remote.OnServerEvent:Connect(function(player, padId, kind, dist, rise)
 		if type(padId) ~= "string" then return end
 		local now = os.clock()
-		if now - (last[player] or -math.huge) < (PAD.Cooldown or 0.9) * 0.8 then return end
+		if now - (last[player] or -math.huge) < (PAD.MinReportGap or 0.25) then return end
 		local obj = PlacementService:Get(padId)
 		if not obj or obj.Kind ~= "LaunchPad" or obj.Dead or not tracked[obj] then return end
 		local char = player.Character

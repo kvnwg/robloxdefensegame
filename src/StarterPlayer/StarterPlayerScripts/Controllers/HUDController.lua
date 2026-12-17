@@ -9,6 +9,8 @@
 --   * right side: featured offer (spinning ray burst, tilted "OP!" tag, price / TEST) cycling through
 --     Data.UI.Hud.Offer.Items -> opens ShopPanel at that item (desktop only). No Lucky Spin button here any more
 --     (user request 2026-12-17, "we shouldn't have lucky spin twice"): the Spin tile on the left rail opens it.
+--     Above it, after every wave while gold of yours lies on the ground: the COLLECT ALL icon (D31, made here like
+--     the offer, run by CollectAllController; on phones too).
 --   * bottom-right: active boosts (one timer per potion boost, Luck chain, run buffs from Controllers.BuffTray),
 --     above the touch jump button on phones; wraps upward when a row would reach the roll bar
 -- Player attribute HudHidden = true hides all of it (roll focus mode). Tunables: Data.UI.Hud.
@@ -517,7 +519,7 @@ function HUDController:Start()
 	local spinners = {}
 
 	local rockers = {}
-	local function burstButton(name, size, order, rayColor)
+	local function burstButton(name, size, order, rayColor, artColor)
 		local b = UIKit.new("TextButton", {
 			Name = name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(size + 24, size + 34),
 			LayoutOrder = order,
@@ -526,7 +528,7 @@ function HUDController:Start()
 			Name = "Art", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0),
 			Size = UDim2.fromOffset(size, size), Active = false,
 		}, b)
-		UIKit.bevelFill(art, order == 1 and O.ArtColor or O.SpinArtColor, { Radius = 10, Lip = 0.12 })
+		UIKit.bevelFill(art, artColor or (order == 1 and O.ArtColor or O.SpinArtColor), { Radius = 10, Lip = 0.12 })
 		local rays = rayBurst(art, size * 1.55, O.Rays, rayColor, 1)
 		table.insert(spinners, rays)
 		local icon = UIKit.new("ImageLabel", {
@@ -546,6 +548,25 @@ function HUDController:Start()
 		}), 1.5)
 		UIKit.pressFx(b)
 		return b, icon, pop, title, sub, art
+	end
+
+	-- Collect All (D31, user request 2026-12-17: "show it after every round on the top right as one those animated
+	-- icons"): the top of this column, nearest the Claim pill; hidden until a wave ends with gold of yours on the ground.
+	-- CollectAllController shows it, fills its tag and price, pops coins out of the bag and handles the tap.
+	do
+		local CA = HUD.CollectAll
+		if CA then
+			local cb, cIcon, cPop, cTitle, cSub, cArt = burstButton("CollectAll", O.Size, 0, CA.RayColor, CA.ArtColor)
+			cb.Visible = false
+			cIcon.Image = UIKit.iconImage(CA.Icon)
+			cTitle.Text = CA.Title
+			local okC, CAC = pcall(require, script.Parent.CollectAllController)
+			if okC and type(CAC) == "table" and type(CAC.Attach) == "function" then
+				CAC.Attach({ Button = cb, Icon = cIcon, Pop = cPop, Title = cTitle, Sub = cSub, Art = cArt })
+			else
+				warn("[HUDController] CollectAllController missing: " .. tostring(CAC))
+			end
+		end
 	end
 
 	-- featured offer
@@ -756,15 +777,24 @@ function HUDController:Start()
 		trayPerRow = math.clamp(math.floor((room / s + BC.Gap) / (trayCell.X + BC.Gap)), BT.MinPerRow or 2, BT.MaxPerRow or 8)
 		trayGrid.FillDirectionMaxCells = trayPerRow
 		fitTray(true)
-		-- right column between the top row and the boosts: vertical if it fits, else side by side
+		-- right column between the top row and the boosts: as big as fits, down to 0.45 (the COLLECT ALL icon and the
+		-- offer can both show: count the buttons shown)
 		local colTop = math.max(O.Top * s, (TR.Y + TR.Height) * s + 14)
 		local avail = (trayBottom - (trayCell.Y * trayRows + (BT.RowGap or 6) * (trayRows - 1)) * s - 8) - colTop
-		local offerH = O.Size + 34
+		local shownButtons = 0
+		for _, c in ipairs(right:GetChildren()) do
+			if c:IsA("GuiButton") and c.Visible then shownButtons += 1 end
+		end
+		shownButtons = math.max(1, shownButtons)
+		local offerH = shownButtons * (O.Size + 34) + (shownButtons - 1) * SB.Gap
 		rightList.FillDirection = Enum.FillDirection.Vertical
 		rightScale.Scale = math.max(0.45, math.min(s, avail / offerH))
 		right.Position = UDim2.new(1, -BC.Margin, 0, colTop)
 	end
 	relayout = layout -- the tray's row count changed
+	for _, c in ipairs(right:GetChildren()) do -- the right column's buttons come and go (COLLECT ALL, the offer)
+		if c:IsA("GuiButton") then c:GetPropertyChangedSignal("Visible"):Connect(layout) end
+	end
 	player:GetAttributeChangedSignal("TurretLimit"):Connect(layout) -- the turret hotbar's width (tray row length)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)

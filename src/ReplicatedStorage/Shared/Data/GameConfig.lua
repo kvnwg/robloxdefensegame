@@ -310,11 +310,19 @@ return {
 	Spikes = {
 		TickSeconds = 0.25,
 		DpsFrac = 0.35,
-		MaxTargets = 6, MaxTargetsPerTier = 1,
 		Reach = 1.5,          -- studs between a monster's edge and the ring's edge that still count as touching
-		-- by tier order (Common .. Infinite): ring diameter and spike height (studs), attract radius
-		Diameter = { 12, 14, 16, 18, 21, 24, 27, 30, 33, 36 },
-		Height = { 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 10 },
+		-- Each ring's size follows its own odds (user request 2026-12-17, "also as the rarity goes up,the thorn rings
+		-- should get bigger"; until then every ring of a tier had the tier's size, 12 to 36 studs): entry k is the
+		-- diameter / spike height (studs) at the commonest odds of tier k (Rarities MinChance), entry 11 at the top of
+		-- Infinite; a ring in between is placed by log10 of its Chance (ItemCatalog applySpikes). Thorn Ring (1 in 6)
+		-- is 14 studs across, Endless Thornwheel (1 in 1e23) 75.
+		DiameterCurve = { 12, 15, 19, 23, 28, 34, 41, 49, 58, 68, 78 },
+		HeightCurve = { 4.5, 5.2, 6, 6.8, 7.6, 8.5, 9.5, 10.6, 11.8, 13.2, 14.6 },
+		-- monsters hurt at once: this many per stud across (the old fixed sizes had 0.42 to 0.5), at least MinTargets,
+		-- so a bigger ring hurts more of them (Thorn Ring 6, Endless Thornwheel 31)
+		TargetsPerStud = 0.42, MinTargets = 6,
+		-- by tier order (Common .. Infinite): how far past its rim a ring pulls monsters in (studs; PlacementService
+		-- measures from the nearest point of the ring)
 		Attract = { 18, 20, 22, 25, 28, 30, 33, 35, 38, 40 },
 		DoorWidth = 4.5,      -- the gap at the ring's front (model -Z) players walk in through (studs; ItemModels)
 		FxPoints = 3,         -- clients get up to this many stab points per tick (sparks + a soft hit sound)

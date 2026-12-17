@@ -1266,8 +1266,9 @@ end
 -- ring (iron on stone, bone on rock, ice on snow, ...); Epic+: a band round every spike in the tier colour;
 -- Legendary+: points with glowing ends and a light; Mythic+: an inner ring of small glowing shards and sparkles; Divine+:
 -- floating crystals. Each spike is a square shaft turned 45 degrees with a 4-sided point (pyramid); only the shafts
--- and the base collide. The size comes from the tier (GameConfig.Spikes via ItemCatalog); everything stays inside the
--- footprint. StructureEffectService does the damage.
+-- and the base collide. The size comes from the ring's own odds (GameConfig.Spikes via ItemCatalog: 14 studs across
+-- for the Thorn Ring up to 75 for the Endless Thornwheel); bigger rings get thicker spikes, more of them round the rim
+-- and a deeper plinth. Everything stays inside the footprint. StructureEffectService does the damage.
 local function buildSpikes(item, model)
 	local fp = item.Footprint
 	hitbox(model, fp)
@@ -1280,11 +1281,12 @@ local function buildSpikes(item, model)
 	local D, H = fp.X, fp.Y
 	local R, y0 = D / 2, -H / 2
 	local door = (GameConfig.Spikes or {}).DoorWidth or 4.5
-	local sw = math.clamp(0.07 * D + 0.45, 1.1, 2.9) * (wood and 0.8 or 1) -- spike thickness (square, turned 45 degrees)
+	local big = math.max(0, D - 35) -- studs across past the old largest ring (36): the big rings since 2026-12-17
+	local sw = math.clamp(0.07 * D + 0.45, 1.1, 2.9 + big * 0.03) * (wood and 0.8 or 1) -- spike thickness (square, turned 45 degrees)
 	local half = sw * 0.7071                                                -- half its width across the corners
 	local tilt, tiltVar = RAD(wood and 20 or 24), RAD(3)                   -- spikes lean out by this much
 	-- base: logs for stakes (driven into the ground through them), else a low plinth ring the spikes stand on
-	local baseH = wood and sw * 1.15 or math.clamp(0.1 * H + 0.4, 0.9, 1.5)
+	local baseH = wood and sw * 1.15 or math.clamp(0.1 * H + 0.4, 0.9, 1.5 + big * 0.015)
 	local baseTop = wood and (y0 + baseH * 0.92) or (y0 + baseH)
 	local footY = wood and (y0 - 0.2) or (baseTop - 0.25)
 	-- the tallest, least tilted spike reaches the top of the footprint
@@ -1306,7 +1308,7 @@ local function buildSpikes(item, model)
 	local function pieceLen(da) return wood and 2 * rc * math.sin(da / 2) + baseH * 0.5 or 2 * rOut * math.sin(da / 2) + 0.04 end
 	local phi, nseg, da = math.asin(math.min(1, door / 2 / inner)), 5, 1
 	for _ = 1, 60 do
-		nseg = math.clamp(math.ceil((2 * math.pi - 2 * phi) * rc / 3.4), 5, 16)
+		nseg = math.clamp(math.ceil((2 * math.pi - 2 * phi) * rc / 3.4), 5, 28)
 		da = (2 * math.pi - 2 * phi) / nseg
 		local psi = phi + da / 2
 		if inner * math.sin(psi) - pieceLen(da) / 2 * math.cos(psi) >= door / 2 + 0.05 then break end
@@ -1329,7 +1331,7 @@ local function buildSpikes(item, model)
 	-- spikes: evenly round the ring; the door's two stand on the end pieces, clear of the way in
 	local doorHalf = math.max(math.asin(math.min(1, (door / 2 + half) / rs)), phi + half / rs)
 	local arc = 2 * math.pi - 2 * doorHalf
-	local n = math.clamp(math.floor(arc * rs / (sw * (wood and 1.8 or 1.63))) + 1, 6, 15) -- nearly touching at the foot
+	local n = math.clamp(math.floor(arc * rs / (sw * (wood and 1.8 or 1.63))) + 1, 6, 40) -- nearly touching at the foot
 	local a0 = -math.pi / 2 + doorHalf
 	local function angleOf(i) return a0 + (i - 1) * arc / (n - 1) end
 
@@ -1367,7 +1369,7 @@ local function buildSpikes(item, model)
 		end
 	end
 
-	if t.Light then glowLight(model.PrimaryPart, L.Accent, math.min(R + 4, 18)) end
+	if t.Light then glowLight(model.PrimaryPart, L.Accent, math.min(R + 4, 32)) end
 	if t.Particles then sparkles(model.PrimaryPart, L, 3 + o * 0.5, 0.45) end
 	if t.Crystals > 0 then crystalRing(model, L, t.Crystals, rs * 0.45, y0 + H + 1.2, 0.6) end
 end

@@ -7,11 +7,14 @@
 --     LinearVelocity carries it to where the arc is at the end of each physics frame, and the last frame sets it down
 --     on the spot. It lets go early when something knocks you more than OffPlan off the arc.
 --   * The server hears about it (Remotes.LaunchPad: the pad, Roof or Ground, distance, rise): it checks you stood by
---     the pad, keeps a cooldown, prints the launch in Studio and makes every other client see the pad spring.
+--     the pad, ignores reports faster than any flight (spam), prints the launch in Studio and makes every other client
+--     see the pad spring.
 --   * A dotted arc shows where a pad would throw you while you stand within Preview.Near of it, and while you place or
 --     move one (BuildController.Preview); a ring marks the landing spot (gold: a roof, white: the ground).
---   * No launch while placing, sitting, manning a turret (player attribute Manning), dead or anchored, nor for
---     Cooldown seconds after you land.
+--   * No launch while placing, sitting, manning a turret (player attribute Manning), dead or anchored. No cooldown
+--     (user request 2026-12-17, "anyone who steps on it getse launched, no cool down"; it was 0.9 s after you land):
+--     land on a pad, or walk back onto one, and it throws you at once. Only a flight knocked off its arc waits
+--     BlockedRetry before the pad under you throws you again, so a blocked arc can't bounce you every frame.
 -- What counts as in the way: terrain and every placed thing's hitbox (the only parts of a placed model that raycasts
 -- see), as a character-sized box swept along the arc; for a fortress, its rooms as boxes (its own hitbox is one big box).
 -- A landing spot needs room to stand: no placed thing (a mounted turret, a stacked piece) in a character-sized box on it.
@@ -209,7 +212,7 @@ local function endFlight(arrived: boolean)
 	flight = nil
 	f.Lv:Destroy()
 	f.Att:Destroy()
-	readyAt = os.clock() + (PAD.Cooldown or 0.9)
+	readyAt = os.clock() + (arrived and (PAD.Cooldown or 0) or (PAD.BlockedRetry or 0.5))
 	if arrived and f.Hrp.Parent then
 		f.Hrp.AssemblyLinearVelocity = V3(0, -4, 0) -- set down: no slide off the roof
 		AudioController.Play("PadLand")

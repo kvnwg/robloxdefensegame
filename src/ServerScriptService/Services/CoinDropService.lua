@@ -5,9 +5,12 @@
 -- PickupRadius of your character is paid to you (the client flies it into you); the upgrade tree's Magnet branch adds
 -- studs to that radius (user 2026-12-16; solo only: co-op presets have no Magnet, D5). A pile lasts LifeSeconds after
 -- its last drop. When the run ends the gold left on the ground is lost, except a world clear pays it all.
+-- Collect All pass (D31, user 2026-12-17): CollectFor(player) pays every pile of that player's at once, between waves
+-- only (MonetizationService "CollectAll" checks the pass; the HUD's COLLECT ALL icon asks for it).
 -- Player attribute GoldPickupRadius = your radius in studs (for tests; Output logs it when it changes).
 -- Remote CoinDrops (server -> client): ("Add", { {id, x, y, z, amount}, ... }), ("Grow", { {id, amount}, ... }),
--- ("Take", { ids }, total), ("Expire", { ids }), ("Clear"). Tuning: Data.CoinDrops.
+-- ("Take", { ids }, total, how) (how = "All" for a Collect All: the gold streams in from all over the map),
+-- ("Expire", { ids }), ("Clear"). Tuning: Data.CoinDrops.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -119,8 +122,8 @@ function CoinDropService:DebugRing(player)
 	end
 end
 
--- Pay a player's piles (all of them, or those `pick` accepts) and tell the client.
-local function take(player, pick)
+-- Pay a player's piles (all of them, or those `pick` accepts) and tell the client (how: "All" for a Collect All).
+local function take(player, pick, how)
 	local list = piles[player]
 	if not list or #list == 0 then return end
 	local ids, kill, other = {}, 0, 0
@@ -139,7 +142,8 @@ local function take(player, pick)
 	local rps = payout()
 	if kill > 0 then rps:AddCoins(player, kill, true) end
 	if other > 0 then rps:AddCoins(player, other, false) end
-	if remote then remote:FireClient(player, "Take", ids, kill + other) end
+	if remote then remote:FireClient(player, "Take", ids, kill + other, how) end
+	return #ids, kill + other
 end
 
 -- Forget a player's piles (their gold is lost).
@@ -158,6 +162,21 @@ end
 -- Pay every pile on the ground (a world clear).
 function CoinDropService:CollectAll()
 	for _, p in ipairs(Players:GetPlayers()) do take(p) end
+end
+
+-- Collect All pass (D31, user 2026-12-17: "add a collect all button that the palyer should be able to purchase. show
+-- it after every round"): pay every pile of this player's at once. Only in a run, between waves (no wave live: the
+-- button shows after every round); the caller checks the pass. Returns ok, message or Coins collected.
+function CoinDropService:CollectFor(player)
+	local st = RunState:GetAttribute("State")
+	if (st ~= "Intermission" and st ~= "Wave") or RunState:GetAttribute("Mode") == "Lobby" then
+		return false, "Only during a run"
+	end
+	if RunState:GetAttribute("WaveLive") == true then return false, "Collect All works after the wave" end
+	local n, total = take(player, nil, "All")
+	if not n then return false, "No gold on the ground" end
+	print(("[CoinDrops] Collect All: %s collected %d piles, %d Coins"):format(player.Name, n, total))
+	return true, total
 end
 
 -- Coins a player has lying on the ground right now (the Run Stats panel shows them).
