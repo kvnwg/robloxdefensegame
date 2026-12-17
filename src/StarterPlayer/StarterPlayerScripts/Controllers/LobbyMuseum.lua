@@ -12,6 +12,28 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+-- (perf 2026-12-17) whether something `radius` studs round `pos` can be on screen: within the camera's view cone
+-- (plus 10 degrees) or round the camera; and how often to move it: every frame near, every 3rd or 4th far away
+local viewFrame, viewPos, viewLook, viewCos = -1, Vector3.zero, Vector3.zAxis, 0
+local function inView(cam, pos, radius)
+	local f = workspace.DistributedGameTime -- the camera's cone is worked out once a frame, not once a thing
+	if f ~= viewFrame then
+		viewFrame = f
+		local cf = cam.CFrame
+		viewPos, viewLook = cf.Position, cf.LookVector
+		local vp = cam.ViewportSize
+		local half = math.atan(math.tan(math.rad(cam.FieldOfView) / 2) * math.sqrt(1 + (vp.X / math.max(vp.Y, 1)) ^ 2))
+		viewCos = math.cos(math.min(half + 0.17, 1.55))
+	end
+	local d = pos - viewPos
+	local dist = d.Magnitude
+	if dist <= radius then return true, dist end
+	return d:Dot(viewLook) > dist * viewCos - radius, dist
+end
+local function moveEvery(dist)
+	return dist < 50 and 1 or (dist < 100 and 3 or 4)
+end
+
 local Data = ReplicatedStorage.Shared.Data
 local Lobby = require(Data.Lobby)
 local Rarities = require(Data.Rarities)
@@ -253,16 +275,30 @@ function LobbyMuseum.Setup(ctx)
 	local here = origin.Position
 	local roots, cframes = {}, {}
 	for i, s in ipairs(shows) do roots[i] = s.Root end
+	-- the exhibits' middle and reach, for the view check
+	local mid, reach = here, 12
+	if #shows > 0 then
+		local sum = Vector3.zero
+		for _, s in ipairs(shows) do sum += s.Base.Position end
+		mid = sum / #shows
+		for _, s in ipairs(shows) do reach = math.max(reach, (s.Base.Position - mid).Magnitude + 12) end
+	end
+	local frame = 0
 	local conn
 	conn = RunService.RenderStepped:Connect(function()
 		if not ctx.Alive() or not museum.Parent then conn:Disconnect() return end
 		local cam = workspace.CurrentCamera
 		if not cam or (cam.CFrame.Position - here).Magnitude > (M.AnimateWithin or 160) then return end
+		local seen, dist = inView(cam, mid, reach)
+		frame += 1
+		if not seen or frame % moveEvery(dist) ~= 0 then return end
 		local t = os.clock() - t0
-		for i, r in ipairs(rainbow) do
-			local c = Color3.fromHSV((t * 0.12 + i * 0.3) % 1, 0.6, 1)
-			r.Part.Color = c
-			if r.Light then r.Light.Color = c end
+		if frame % 3 == 0 then -- the slow hue cycle needs no more than ~20 steps a second (each light change costs)
+			for i, r in ipairs(rainbow) do
+				local c = Color3.fromHSV((t * 0.12 + i * 0.3) % 1, 0.6, 1)
+				r.Part.Color = c
+				if r.Light then r.Light.Color = c end
+			end
 		end
 		for i, s in ipairs(shows) do
 			cframes[i] = s.Base * CFrame.new(0, math.sin(t * 1.2 + s.Phase) * (M.Bob or 0.25), 0)

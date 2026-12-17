@@ -423,8 +423,12 @@ local function step(now)
 		else
 			if now >= e.Check then
 				e.On = onScreen(label)
-				e.Scale = scaleAbove(label)
-				e.Check = now + 0.3
+				-- the scale walk (a child search at every parent) only for labels that show (perf 2026-12-17: most
+				-- entries sit in closed menus); the next check is spread so entries made together don't share a frame
+				if e.On or not e.Scale then
+					e.Scale = scaleAbove(label)
+				end
+				e.Check = now + 0.25 + math.random() * 0.1
 			end
 			if e.On then
 				local st, t = e.Style, now + e.Phase

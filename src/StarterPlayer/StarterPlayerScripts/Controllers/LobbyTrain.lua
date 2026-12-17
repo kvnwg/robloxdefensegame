@@ -5,6 +5,28 @@ local RunService = game:GetService("RunService")
 
 local LobbyTrain = {}
 
+-- (perf 2026-12-17) whether something `radius` studs round `pos` can be on screen: within the camera's view cone
+-- (plus 10 degrees) or round the camera; and how often to move it: every frame near, every 3rd or 4th far away
+local viewFrame, viewPos, viewLook, viewCos = -1, Vector3.zero, Vector3.zAxis, 0
+local function inView(cam, pos, radius)
+	local f = workspace.DistributedGameTime -- the camera's cone is worked out once a frame, not once a thing
+	if f ~= viewFrame then
+		viewFrame = f
+		local cf = cam.CFrame
+		viewPos, viewLook = cf.Position, cf.LookVector
+		local vp = cam.ViewportSize
+		local half = math.atan(math.tan(math.rad(cam.FieldOfView) / 2) * math.sqrt(1 + (vp.X / math.max(vp.Y, 1)) ^ 2))
+		viewCos = math.cos(math.min(half + 0.17, 1.55))
+	end
+	local d = pos - viewPos
+	local dist = d.Magnitude
+	if dist <= radius then return true, dist end
+	return d:Dot(viewLook) > dist * viewCos - radius, dist
+end
+local function moveEvery(dist)
+	return dist < 50 and 1 or (dist < 100 and 3 or 4)
+end
+
 function LobbyTrain.Setup(ctx)
 	local scapes = ctx.Lobby:WaitForChild("PortalScapes", 30)
 	if not scapes then return end
@@ -39,16 +61,22 @@ function LobbyTrain.Setup(ctx)
 	local t0 = os.clock()
 	local RANGE = 260 -- studs from the camera; past it the train stands still (it picks up where the clock says)
 	local roots, cframes = {}, {}
+	local frame = 0
 	local conn
 	conn = RunService.Heartbeat:Connect(function()
 		if not ctx.Alive() then conn:Disconnect() return end
 		local t = os.clock() - t0
 		local cam = workspace.CurrentCamera
 		local camPos = cam and cam.CFrame.Position
+		frame += 1
 		table.clear(roots)
 		table.clear(cframes)
 		for _, tr in ipairs(trains) do
 			if camPos and (tr.Center.Position - camPos).Magnitude > RANGE + tr.Radius then continue end
+			if cam then
+				local seen, dist = inView(cam, tr.Center.Position, tr.Radius + 8)
+				if not seen or frame % moveEvery(dist) ~= 0 then continue end
+			end
 			for _, car in ipairs(tr.Cars) do
 				local a = t * tr.Speed - car.Index * tr.Spacing
 				roots[#roots + 1] = car.Root

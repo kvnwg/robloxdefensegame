@@ -665,24 +665,60 @@ local function autoEligible(l)
 	if l:FindFirstChildOfClass("UIGradient") or l:FindFirstChildWhichIsA("UIGridStyleLayout") then return false end
 	return shownOnScreen(l)
 end
--- a slice of the candidates is checked every frame (ScanPerFrame); a full pass becomes the pool the turns pick from
+-- Whether a label's parents let it show, worked out once per parent per frame (`memo`; most of the ~1,600 labels
+-- in PlayerGui sit in closed menus and share a hidden parent): 1 shown, 0 hidden in the gui, -1 outside the gui.
+-- Same rule as shownOnScreen: GuiObjects up to an enabled ScreenGui under the player.
+local function chainState(o, memo)
+	if o == nil then return -1 end
+	local v = memo[o]
+	if v ~= nil then return v end
+	if o:IsA("GuiObject") then
+		local up = chainState(o.Parent, memo)
+		if up ~= 1 then
+			v = up
+		elseif not o.Visible or (o:IsA("CanvasGroup") and o.GroupTransparency > 0.5) then
+			v = 0
+		else
+			v = 1
+		end
+	elseif not o:IsDescendantOf(Players.LocalPlayer) then
+		v = -1
+	elseif o:IsA("ScreenGui") then
+		v = o.Enabled and 1 or 0
+	else
+		v = 0 -- a Folder or BillboardGui on the way up: not counted as shown (as in shownOnScreen)
+	end
+	memo[o] = v
+	return v
+end
+-- The candidates are checked a slice a frame, a full pass every LA.ScanSeconds whatever the frame rate (perf
+-- 2026-12-17: ScanPerFrame 80 checked ~4,800 labels a second at 60 fps for one shine every 0.9 s, about 1 ms a
+-- frame); a full pass becomes the pool the turns pick from.
 local autoScan, autoBuild, autoPool = 1, {}, {}
+local autoScanAt = os.clock()
 local function autoScanStep()
 	local n = #autoList
-	for _ = 1, math.min(n, LA.ScanPerFrame or 80) do
+	local now = os.clock()
+	local dt = math.min(now - autoScanAt, 0.25)
+	autoScanAt = now
+	if n == 0 then return end
+	local budget = math.clamp(math.ceil(n * dt / (LA.ScanSeconds or 3)), 1, LA.ScanPerFrame or 80)
+	local memo = {}
+	for _ = 1, budget do
 		if autoScan > n then
 			autoPool, autoBuild, autoScan = autoBuild, {}, 1
 			return
 		end
 		local l = autoList[autoScan]
-		if not l:IsDescendantOf(Players.LocalPlayer) then
+		local state = chainState(l.Parent, memo)
+		if state == -1 then
 			-- gone (or parked outside the gui): drop it; DescendantAdded brings it back when it returns
 			autoSet[l] = nil
 			autoList[autoScan] = autoList[n]
 			autoList[n] = nil
 			n -= 1
 		else
-			if autoEligible(l) then
+			if state == 1 and l.Visible and autoEligible(l) then
 				table.insert(autoBuild, l)
 			end
 			autoScan += 1

@@ -81,3 +81,94 @@ User: "also the game is so laggy. can u make it run more optimally"
 
 - A real phone after publishing. Studio on a PC can't show phone frame rates.
 - The next lever, if a phone still struggles: build the monster visuals only on the clients, so the server moves 2 parts per monster instead of ~20.
+
+## Second pass: is the lag Studio or the game? (2026-12-17, PC)
+
+User: "is the game only laggy because its in studio? my mouse is so lagging"
+
+### Short answer
+
+Both, but mostly Studio.
+
+- **Studio's part:**
+  - **The 15 fps cap.** Roblox holds a game window that isn't the window in front at 15 fps (about a quarter of its frame rate limit). Studio's play window counts too. There is no switch to turn it off.
+    - Keep the play window in front while you play.
+    - Or raise Esc > Settings > Maximum Frame Rate to 240, which lifts the cap to about 60 when it isn't in front.
+    - This session's measurements went from 60 fps to exactly 15 partway through with nothing in the game changing. That is this cap: the MCP's clicks don't bring the window to the front.
+  - **The server runs on your PC.** In Studio your PC also runs the game server and the editor. In a 300-monster horde the server spends about 11 ms a frame on its scripts. When the game is live, that runs on Roblox's machines.
+- **The game's part** (what a player feels live too) in a 300-monster horde:
+  - drawing: about 12 ms of render CPU a frame;
+  - scripts: about 8 ms a frame after this pass (9.6 before);
+  - physics: about 1.4 ms.
+
+  That is heavy but not a lag spike, and only the biggest hordes come near it. The lobby costs about 3 ms of scripts a frame.
+
+### How it was measured
+
+- **Tools:** the same as the first pass: `ScriptProfilerService` on the client and the server (one after the other: run together, the server's data came back empty), plus `Stats`.
+- **Where:** the lobby; then a Grasslands run started from the admin panel at wave 60. God mode was on; 3 Pebble Shooters, a Militia Camp, a Watch Bell and a Dragonfire Brazier stood round the plaza; about 300 monsters were alive after 12 s.
+- **Units:** game scripts in ms a frame, with engine calls charged to the script that made them.
+- **The 15 fps cap:** from the first horde test on, the play window was held at 14–15 fps. So before and after are compared at that same rate, piece by piece.
+
+### What the profiler showed
+
+New since the first pass, and costing real time:
+
+1. **Label shines (`UIKit` auto-scan):** to find the ~70 labels on screen, the scan checked 80 of the ~1,600 labels in the gui every frame (each with a walk up its parents). That cost 1.6 ms a frame, for one shine every 0.9 s.
+2. **Rarity text (`RarityText`):** every 0.3 s it walked every tier label's parents twice, also for labels in closed menus. That cost 0.77 ms a frame.
+3. **Lobby animations:** these moved every frame, on screen or not:
+   - museum exhibits and their colour lights: 1.0 ms a frame at 15 fps;
+   - toy train: 0.8 ms;
+   - spinning dice: 0.44 ms.
+4. **Monster animation (`EnemyAnimController`):** 3.2 ms a frame for 300 monsters. This is the biggest piece, but it was already budgeted by the first pass (the nearest monsters update often, far ones every 4th tick). In its loop:
+   - two `Parent` reads per monster per frame cost 0.4 ms;
+   - a new table per monster per frame;
+   - monsters behind the camera still updated like those in front.
+
+Also measured, and unchanged since the first pass: the server's monster step costs 0.032 ms per monster (the first pass measured 0.034). Gold piles, soldiers, structure effects and hit flashes each cost under 0.4 ms a frame on the client.
+
+### What changed
+
+- **Label shines (`UIKit`):** a full pass over the labels takes `Data.UI` `LabelMotion.Auto.ScanSeconds` (3 s) at any frame rate. Whether a label's parents let it show is worked out once per parent per frame and shared by its siblings.
+- **Rarity text (`RarityText`):** the scale walk runs only for labels on screen. Checks are spread over 0.25–0.35 s so they don't all land on one frame.
+- **Monster animation (`EnemyAnimController`):**
+  - Monsters outside the camera's view (with 15° and their size to spare) rank after every monster in view and update every 8th tick. They catch up the moment they come into view.
+  - The fallback `Parent` check runs on a slow rotation; `ChildRemoved` still drops monsters at once.
+  - The per-tick lists and entries are reused.
+- **Lobby (`LobbyMuseum`, `LobbyTrain`, `LobbyDiceShop`):**
+  - The exhibits, train and dice move only while they are in the camera's view.
+  - How often depends on distance: every frame within 50 studs, every 3rd frame within 100, every 4th farther.
+  - The museum's slow colour cycle updates every 3rd frame.
+  - The camera's view is worked out once a frame.
+
+### Before → after (Studio, this PC, all at the 15 fps cap)
+
+| What (client, ms a frame) | Before | After |
+|---|---|---|
+| Horde, all game scripts, facing the horde | 9.6 | 7.8 |
+| Label shines (`UIKit`) | 1.6 | 0.34 |
+| Rarity text | 0.77 | 0.29–0.47 |
+| Monster animation, facing the horde | 3.2–3.8 | 3.1 |
+| Monster animation, horde behind the camera | 3.1 | 2.2 |
+| Lobby, all game scripts | 4.4 | 3.0–3.6 |
+| Lobby museum | 1.0 | 0.13–0.26 |
+| Lobby train | 0.81 | 0.07–0.13 |
+| Lobby dice (most are in view from the spawn) | 0.44 | 0.26–0.49 |
+
+Ranges are separate runs. Facing the horde, monster animation depends on how many monsters stand near the camera.
+
+Checked after the change, in Studio:
+- Label shines still fire: 14 in 12 s in the lobby.
+- The train and the museum exhibits move while looked at and rest while not.
+- Near monsters in view change pose on 81% of frames.
+- No errors or warnings in the Output.
+
+### Compare it yourself (2 minutes, Studio on your PC)
+
+My tools can't open a second place without closing yours, so this one is yours:
+
+1. File > New > Baseplate. It opens in its own tab, and Roll a Defense stays open.
+2. Press Play, then Shift+F5 in the play window: the summary in the corner shows the frame rate.
+3. Click another window: the frame rate drops to 15. Click back: it comes back.
+4. Do the same in Roll a Defense: in the lobby, then in a horde (ADMIN > PLAY > Grasslands, wave 60).
+5. If the Baseplate is smooth and the horde isn't, that is the game's part above. If both feel slow while Studio is in front, it's the PC with Studio (try the live game after publishing).

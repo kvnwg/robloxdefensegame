@@ -712,7 +712,8 @@ UI.LabelMotion = {
 	-- round 2: every other short label on screen takes a turn, one sweep started every Every seconds on a random
 	-- one on screen
 	-- (MinChars..MaxChars letters, words at least MinTextHeight px tall); ScanPerFrame candidates are checked a frame
-	Auto = { Enabled = true, Every = 0.9, MinChars = 2, MaxChars = 24, MinTextHeight = 13, ScanPerFrame = 80 },
+	-- (perf 2026-12-17) a full pass over the candidates every ScanSeconds, at most ScanPerFrame a frame
+	Auto = { Enabled = true, Every = 0.9, MinChars = 2, MaxChars = 24, MinTextHeight = 13, ScanPerFrame = 80, ScanSeconds = 3 },
 	TiltDeg = 1.6, TiltSeconds = 3.8,
 	TypeSeconds = 0.028, TypeStagger = 0.05, -- PLAY menu: world names type in, one letter every TypeSeconds, cards TypeStagger apart
 }

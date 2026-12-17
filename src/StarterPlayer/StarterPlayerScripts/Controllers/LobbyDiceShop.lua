@@ -19,6 +19,28 @@ local ProfileController = require(script.Parent.ProfileController)
 local LobbyDiceShop = {}
 local CFG = Lobby.Dice
 
+-- (perf 2026-12-17) whether something `radius` studs round `pos` can be on screen: within the camera's view cone
+-- (plus 10 degrees) or round the camera; and how often to move it: every frame near, every 3rd or 4th far away
+local viewFrame, viewPos, viewLook, viewCos = -1, Vector3.zero, Vector3.zAxis, 0
+local function inView(cam, pos, radius)
+	local f = workspace.DistributedGameTime -- the camera's cone is worked out once a frame, not once a thing
+	if f ~= viewFrame then
+		viewFrame = f
+		local cf = cam.CFrame
+		viewPos, viewLook = cf.Position, cf.LookVector
+		local vp = cam.ViewportSize
+		local half = math.atan(math.tan(math.rad(cam.FieldOfView) / 2) * math.sqrt(1 + (vp.X / math.max(vp.Y, 1)) ^ 2))
+		viewCos = math.cos(math.min(half + 0.17, 1.55))
+	end
+	local d = pos - viewPos
+	local dist = d.Magnitude
+	if dist <= radius then return true, dist end
+	return d:Dot(viewLook) > dist * viewCos - radius, dist
+end
+local function moveEvery(dist)
+	return dist < 50 and 1 or (dist < 100 and 3 or 4)
+end
+
 local function optional(name)
 	local m = script.Parent:FindFirstChild(name)
 	if not m then return nil end
@@ -57,6 +79,7 @@ local function startSpinners(ctx)
 		end
 	end
 	local parts, cframes = {}, {}
+	local frame = 0
 	local conn
 	conn = RunService.Heartbeat:Connect(function()
 		if not ctx.Alive() then conn:Disconnect() return end
@@ -64,10 +87,12 @@ local function startSpinners(ctx)
 		if not cam then return end
 		local camPos = cam.CFrame.Position
 		local t = os.clock()
+		frame += 1
 		table.clear(parts)
 		table.clear(cframes)
 		for _, s in ipairs(spinners) do
-			if (s.Pos - camPos).Magnitude < CFG.SpinRange then
+			local seen, dist = inView(cam, s.Pos, 8)
+			if dist < CFG.SpinRange and seen and frame % moveEvery(dist) == 0 then
 				local cf = CFrame.new(s.Pos + Vector3.new(0, math.sin(t * 1.7 + s.Phase) * CFG.BobHeight, 0))
 					* CFrame.Angles(0, t * s.Speed + s.Phase, 0) * s.Rot
 				for i, p in ipairs(s.Parts) do

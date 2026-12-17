@@ -58,6 +58,12 @@ local ATTACK_ARM = 1.9        -- radians the arms swing forward at the peak of a
 local animCache = {}          -- asset id -> Animation
 local NEAR = 70
 local TICK = 1 / 30
+-- (perf 2026-12-17) monsters the camera can't see (outside its view by VIEW_MARGIN degrees, allowing for their size)
+-- rank after every one it can see and update every UNSEEN_DIV-th tick; turning the camera catches them up within
+-- 0.27 s (their pending time is played in one step, so they never fall behind)
+local UNSEEN_DIV = 8
+local VIEW_MARGIN = math.rad(15)
+local VIEW_REACH = 4 -- studs of reach per unit of a rig's S (its half width), so a big body poking into view counts
 local TAU = math.pi * 2
 
 local EnemyAnimController = {}
@@ -87,7 +93,7 @@ local function setup(model)
 		Phase = math.random(),
 		T0 = math.random() * 10,
 		TOff = 0, -- seconds of idle motion paused while stopped by hits
-		Slot = slots % 12, -- spreads reduced-rate rigs evenly over 2, 3 or 4 ticks
+		Slot = slots % 24, -- spreads reduced-rate rigs evenly over 2, 3, 4 or 8 ticks
 		Last = root.Position,
 		Speed = 0,
 		Pending = 0,
@@ -437,6 +443,7 @@ function EnemyAnimController:Start()
 	end)
 
 	local acc, tick = 0, 0
+	local clipList, procList = {}, {}
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
 		if acc < TICK then
@@ -450,13 +457,21 @@ function EnemyAnimController:Start()
 			return
 		end
 		local camPos = cam.CFrame.Position
+		local look = cam.CFrame.LookVector
+		local vp = cam.ViewportSize
+		local halfView = math.atan(math.tan(math.rad(cam.FieldOfView) / 2) * math.sqrt(1 + (vp.X / math.max(vp.Y, 1)) ^ 2))
+		local cosView = math.cos(math.min(halfView + VIEW_MARGIN, math.rad(89)))
 		local t = HitStop.Clock()
 		local now = os.clock() -- hit stops run on os.clock (EnemyHitReactController)
 		timeScale = HitStop.TimeScale()
-		local clips = {} -- R15 monsters in range: only the nearest MAX_CLIPS play clips
-		local procs = {} -- procedural rigs in range: the nearest MAX_FULL every tick, the rest share ticks
+		local clips = clipList -- R15 monsters in range: only the nearest MAX_CLIPS play clips (reused each tick)
+		table.clear(clips)
+		local procs = procList -- procedural rigs in range: the nearest MAX_FULL every tick, the rest share ticks
+		table.clear(procs)
 		for model, r in pairs(rigs) do
-			if not model.Parent or not r.Root.Parent then
+			-- ChildRemoved drops rigs; this is only the fallback for a root taken out of a live model, checked on a
+			-- slow rotation (two Parent reads per monster per frame cost ~0.4 ms in a 300 horde)
+			if (tick + r.Slot) % 8 == 0 and (not model.Parent or not r.Root.Parent) then
 				rigs[model] = nil
 			else
 				local pos = r.Root.Position
@@ -467,10 +482,18 @@ function EnemyAnimController:Start()
 					end
 					r.Last = pos
 					r.Pending = 0
-				elseif r.R15 then
-					table.insert(clips, { r, dist, pos })
 				else
-					table.insert(procs, { r, dist, pos })
+					local seen = (pos - camPos):Dot(look) > dist * cosView - (r.S or 2) * VIEW_REACH - 6
+					local e = r.Entry -- one entry per rig, reused every tick
+					if not e then
+						e = { r }
+						r.Entry = e
+					end
+					e[2] = seen and dist or dist + 10000 -- unseen ones after every seen one
+					e[3] = pos
+					e[4] = seen
+					local list = r.R15 and clips or procs
+					list[#list + 1] = e
 				end
 			end
 		end
@@ -480,9 +503,9 @@ function EnemyAnimController:Start()
 		for i, c in ipairs(procs) do
 			local r = c[1]
 			r.SquashOK = i <= MAX_SQUASH and c[2] <= NEAR
-			local div = i > MAX_FULL * 3 and 4 or ((i > MAX_FULL or c[2] > NEAR) and 2 or 1)
+			local div = not c[4] and UNSEEN_DIV or (i > MAX_FULL * 3 and 4 or ((i > MAX_FULL or c[2] > NEAR) and 2 or 1))
 			if div > 1 and (tick + r.Slot) % div ~= 0 then
-				r.Pending += step -- reduced rate: farther away or past the nearest MAX_FULL
+				r.Pending += step -- reduced rate: farther away, past the nearest MAX_FULL or out of view
 			else
 				animate(r, step + r.Pending, t, c[3], now)
 				r.Pending = 0
@@ -494,7 +517,7 @@ function EnemyAnimController:Start()
 		for i, c in ipairs(clips) do
 			local r = c[1]
 			r.ClipOK = i <= MAX_CLIPS
-			local div = r.ClipOK and 1 or (i > MAX_CLIPS + MAX_FULL * 2 and 4 or ((i > MAX_CLIPS + MAX_FULL or c[2] > NEAR) and 2 or 1))
+			local div = not c[4] and UNSEEN_DIV or r.ClipOK and 1 or (i > MAX_CLIPS + MAX_FULL * 2 and 4 or ((i > MAX_CLIPS + MAX_FULL or c[2] > NEAR) and 2 or 1))
 			if div > 1 and (tick + r.Slot) % div ~= 0 then
 				r.Pending += step
 			else
