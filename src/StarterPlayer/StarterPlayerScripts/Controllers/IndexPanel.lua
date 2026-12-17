@@ -181,9 +181,10 @@ function IndexPanel.Build(gui)
 
 	-- blue header bar (UI theme: PanelKit.header), progress count on the right before the X
 	local header, _, closeBtn = require(script.Parent.PanelKit).header(panel, { Title = "INDEX", Icon = "Index", Color = "Index", Height = HH, ZIndex = 3 })
+	-- (a fixed width since the title bar carries the Index | Stats | Quests tabs on its left: ProgressMenuController)
 	local progressLabel = UIKit.label(header, {
 		Name = "Progress", Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(HH + 8), 0, 14),
-		Size = UDim2.new(1, -(HH + 160 + HH + 8), 1, -28), TextXAlignment = Enum.TextXAlignment.Right,
+		Size = UDim2.new(0, CFG.ProgressWidth or 92, 1, -28), TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = Color3.new(1, 1, 1), Max = 18, ZIndex = 7,
 	})
 	do
@@ -407,7 +408,7 @@ function IndexPanel.Build(gui)
 		for _, tile in ipairs(allTiles) do
 			local btn = tile.Button
 			local inView = false
-			if btn.Visible and root.Visible then
+			if btn.Visible and root.Visible and scroll.Visible then -- the grid hides on the Stats and Quests tabs
 				local y, h = btn.AbsolutePosition.Y, btn.AbsoluteSize.Y
 				inView = y + h >= top - h * 0.5 and y <= bottom + h * 0.5
 			end
@@ -974,9 +975,30 @@ function IndexPanel.Build(gui)
 	styleFilters()
 
 	local function refresh()
-		if root.Visible then refreshStates() end
+		if root.Visible and scroll.Visible then refreshStates() end
 	end
-	return { Frame = root, Refresh = refresh, Close = close }
+
+	-- host of the Stats and Quests tabs (ProgressMenuController): their pages go inside the window under the title
+	-- bar; on them the grid, the mutation tabs, the filters and the count step aside (their room stays, so the window
+	-- doesn't move when you switch)
+	local host = {
+		Pages = panel, Top = HH, Bar = header,
+		OnTab = function(_, own)
+			scroll.Visible = own
+			progressLabel.Visible = own
+			for _, e in ipairs(tabButtons) do e.Button.Visible = own end
+			for _, e in ipairs(filterButtons) do e.Button.Visible = own end
+			if not own then
+				select(nil)
+			elseif root.Visible then
+				layoutGrid()
+				refreshStates()
+				task.defer(updateVisible)
+			end
+			updateVisible()
+		end,
+	}
+	return { Frame = root, Refresh = refresh, Close = close, Host = host }
 end
 
 return IndexPanel

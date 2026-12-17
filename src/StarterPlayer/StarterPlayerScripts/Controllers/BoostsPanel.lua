@@ -32,10 +32,10 @@ local function stroked(label, t, color)
 	return label
 end
 
-function BoostsPanel.Build(gui)
+function BoostsPanel.Build(gui, opts)
 	local player = Players.LocalPlayer
 	local meta = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MetaRequest")
-	local frame, header, body = PanelKit.make(gui, "BOOSTS", "Boosts")
+	local frame, header, body = PanelKit.make(gui, "BOOSTS", "Boosts", opts) -- opts.Page: the Boosts tab of the Spin window
 	local baseHeader = "Drink a boost before a run. Timers only run while you play solo."
 	header.Text = baseHeader
 	PanelKit.list(body)

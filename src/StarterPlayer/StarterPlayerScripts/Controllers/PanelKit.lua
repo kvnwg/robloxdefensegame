@@ -155,7 +155,32 @@ function PanelKit.close(frame)
 end
 
 -- Returns frame, header (TextLabel), body (ScrollingFrame).
-function PanelKit.make(gui, title, iconKey)
+-- opts.Page (a Frame) builds the panel as a tab page inside another window instead (user requests 2026-12-17, menus
+-- as tabs): a see-through Frame filling opts.Page, with the same header line and body starting opts.Top px down (the
+-- host's title bar, default TitleH), and no title bar, shadow, pop or menu tracking of its own. Its Visible means
+-- "this tab is showing"; the host's tab strip sets it (ProgressMenuController groups).
+function PanelKit.make(gui, title, iconKey, opts)
+	if opts and opts.Page then
+		local T = UIKit.T
+		local top = opts.Top or PanelKit.TitleH
+		local page = UIKit.new("Frame", {
+			Name = "Page_" .. tostring(title), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false,
+			ZIndex = 2,
+		}, opts.Page)
+		page:SetAttribute("PageTop", top)
+		local header = UIKit.label(page, {
+			Name = "Header", Position = UDim2.new(0, T.Space.M, 0, top + T.Space.S), Size = UDim2.new(1, -T.Space.M * 2, 0, 22),
+			TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = T.Color.TextDim, Max = 16, Body = true, NoStroke = true, ZIndex = 2,
+		})
+		local body = UIKit.new("ScrollingFrame", {
+			Name = "Body", BackgroundTransparency = 1, BorderSizePixel = 0,
+			Position = UDim2.new(0, T.Space.M, 0, top + T.Space.S + 22 + T.Space.S),
+			Size = UDim2.new(1, -T.Space.M * 2 + 8, 1, -(top + T.Space.S + 22 + T.Space.S) - T.Space.M),
+			CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4,
+			ScrollBarImageColor3 = T.Color.Line, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 2,
+		}, page)
+		return page, header, body
+	end
 	local frame = UIKit.panel(gui, {
 		Name = title,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -205,6 +230,135 @@ function PanelKit.make(gui, title, iconKey)
 	UIKit.autoPop(frame)
 	UIKit.trackMenu(frame)
 	return frame, header, body
+end
+
+-- A PanelKit window as the host of tab pages (ProgressMenuController groups): its own content (everything but the
+-- title bar) moves into a see-through "Page_Main" frame so another tab can hide it. The window's code keeps its
+-- references, and the frame is the same size, so nothing moves. Returns the host table groups use.
+function PanelKit.host(frame)
+	local main = UIKit.new("Frame", {
+		Name = "Page_Main", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2,
+	}, frame)
+	for _, c in ipairs(frame:GetChildren()) do
+		if c ~= main and c:IsA("GuiObject") and c.Name ~= "ThemeHeader" then
+			c.Parent = main
+		end
+	end
+	return {
+		Pages = frame, Top = PanelKit.TitleH, Bar = frame:FindFirstChild("ThemeHeader"),
+		OnTab = function(_, own) main.Visible = own end,
+	}
+end
+
+-- Group tabs (user requests 2026-12-17: "boosts and spin should be in the same icon, different tabs", "same with
+-- dice and upgrades", Stats and Quests in the Index). Data.UI.Theme.GroupTabs.
+--   Mode "Header": the tab names take the title's place in a window's coloured title bar (left, after its icon), so the
+--     bar never moves when you switch: the active one a white glossy pill with its name in the bar's deep colour, the
+--     others recessed pills in that deep colour with white names.
+--   Mode "Dark": the same pills on a dark backdrop (the upgrade screen's top bar): idle grey, active white with its
+--     name in the tab's own colour (def.Color). opts.Width fixes every pill's width.
+-- defs: { Name, Text, Tip, Color }. opts.OnSelect(name) runs on a press. Returns:
+--   { Frame, Buttons = { [name] = button }, Set(name), SetDot(name, on), SetShown(name, on) }
+function PanelKit.tabStrip(parent, defs, opts)
+	opts = opts or {}
+	local GT = TH.GroupTabs or {}
+	local T = UIKit.T
+	local mode = opts.Mode or "Header"
+	local H = opts.Height or GT.Height or 38
+	local base = parent:GetAttribute("ThemeColor") or T.Color.Gold
+	local deep = base:Lerp(Color3.new(0, 0, 0), GT.DeepShade or 0.45)
+	local strip = UIKit.new("Frame", {
+		Name = "GroupTabs", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, H), ZIndex = (parent.ZIndex or 1) + 3,
+	}, parent)
+	UIKit.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, GT.Gap or 6), SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+	}, strip)
+	if mode == "Header" then
+		-- in the title's place; the title stays (hidden) for code that reads it
+		local title = parent:FindFirstChild("Title")
+		local x = title and title.Position.X.Offset or 16
+		strip.Position = UDim2.new(0, x - (GT.PadLeft or 2), 0.5, GT.Lift or -1)
+		if title then title.Visible = false end
+	end
+	local Z = strip.ZIndex
+	local api = { Frame = strip, Buttons = {}, Dots = {}, Active = nil }
+	local defsByName = {}
+	for i, d in ipairs(defs) do
+		defsByName[d.Name] = d
+		local b = UIKit.new("TextButton", {
+			Name = "Tab_" .. d.Name, Text = d.Text or d.Name, FontFace = UIKit.Fonts.Display, TextSize = opts.TextSize or GT.TextSize or 19,
+			AutoButtonColor = false, BorderSizePixel = 0, LayoutOrder = i, ZIndex = Z,
+			Size = UDim2.fromOffset(opts.Width or 0, H), AutomaticSize = opts.Width and Enum.AutomaticSize.None or Enum.AutomaticSize.X,
+		}, strip)
+		UIKit.corner(b, GT.Radius or 10)
+		UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, GT.PadX or 16), PaddingRight = UDim.new(0, GT.PadX or 16) }, b)
+		UIKit.new("UIStroke", {
+			Name = "Outline", Thickness = GT.Outline or 2.5, Color = T.Color.Ink, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			LineJoinMode = Enum.LineJoinMode.Round,
+		}, b)
+		UIKit.new("UIStroke", {
+			Name = "TextStroke", Thickness = GT.TextStroke or 1.5, Color = T.Color.Ink, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+			LineJoinMode = Enum.LineJoinMode.Round,
+		}, b)
+		local lip = UIKit.lip(b, GT.Lip or 0.14)
+		lip.Enabled = false
+		local dot = UIKit.new("TextLabel", {
+			Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, GT.DotX or 13, 0, GT.DotY or 2),
+			Size = UDim2.fromOffset(GT.DotSize or 17, GT.DotSize or 17), BackgroundColor3 = T.Color.Red, Text = "!",
+			FontFace = UIKit.Fonts.Display, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), ZIndex = Z + 2, Visible = false,
+		}, b)
+		UIKit.new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
+		UIKit.stroke(dot, 2, Color3.new(1, 1, 1))
+		UIKit.new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, dot)
+		UIKit.pressFx(b)
+		if d.Tip then UIKit.tooltip(b, d.Tip) end
+		b.Activated:Connect(function()
+			if opts.OnSelect then opts.OnSelect(d.Name) end
+		end)
+		api.Buttons[d.Name] = b
+		api.Dots[d.Name] = dot
+	end
+	local function style(name)
+		for n, b in pairs(api.Buttons) do
+			local on = n == name
+			local d = defsByName[n]
+			local ts = b:FindFirstChild("TextStroke")
+			local lip = b:FindFirstChild("Lip")
+			if lip then lip.Enabled = on end
+			b.BackgroundTransparency = 0
+			if on then
+				b.BackgroundColor3 = Color3.new(1, 1, 1)
+				local ink = mode == "Dark" and (d.Color or T.Color.Ink):Lerp(Color3.new(0, 0, 0), GT.DarkTextShade or 0.25) or deep
+				b.TextColor3 = ink
+				if ts then ts.Enabled = false end
+			else
+				b.BackgroundColor3 = mode == "Dark" and (TH.Tab and TH.Tab.Idle or T.Color.Panel) or deep
+				b.TextColor3 = mode == "Dark" and (TH.Tab and TH.Tab.IdleText or T.Color.TextDim) or Color3.new(1, 1, 1)
+				b.TextTransparency = 0
+				if ts then ts.Enabled = mode ~= "Dark"; ts.Transparency = GT.IdleStrokeTransparency or 0.35 end
+			end
+			b.TextTransparency = (not on and mode == "Header") and (GT.IdleTextTransparency or 0.06) or 0
+		end
+	end
+	function api.Set(name)
+		if api.Active ~= nil and api.Active ~= name and api.Buttons[name] then UIKit.punch(api.Buttons[name], 1.06, 0.22) end
+		api.Active = name
+		style(name)
+	end
+	function api.SetDot(name, on)
+		local dot = api.Dots[name]
+		if not dot then return end
+		if on and not dot.Visible then UIKit.punch(dot, 1.6, 0.3) end
+		dot.Visible = on == true
+	end
+	function api.SetShown(name, on)
+		local b = api.Buttons[name]
+		if b then b.Visible = on == true end
+	end
+	style(defs[1] and defs[1].Name)
+	return api
 end
 
 -- Layout constants (px): title bar height, top of a tab strip, top of the body under tabs.

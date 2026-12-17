@@ -205,6 +205,9 @@ UpgradeTree.UI = {
 	-- top bar (Coins and the hint), CLOSE, and the card of the hex you tapped (docked bottom-left or bottom-right, on
 	-- the side away from the hex). On touch the HUD scale never drops under TouchMinScale, so BUY and CLOSE stay 44 px.
 	Bar = { Top = 10, ChipWidth = 200, ChipHeight = 42, HintGap = 6, HintHeight = 18, HintWidth = 560 },
+	-- the Dice tab (user request 2026-12-17, "same with dice and upgrades"): the Upgrades | Dice tabs left of the Coins
+	-- pill (each TabWidth px, TabGap px before the pill), and the Dice Shop's window in the free area, at most this size
+	DiceWindow = { TabWidth = 118, TabGap = 14, Width = 640, Height = 480 },
 	CloseSize = { 176, 54 }, CloseBottom = 16,
 	Card = { Width = 312, Pad = 14, IconSize = 56, ButtonHeight = 54, Margin = 16 },
 	TouchMinScale = 0.82,

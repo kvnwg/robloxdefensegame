@@ -359,8 +359,23 @@ UI.Hud = {
 	},
 	-- path guide shown by the Dice / Index pills (client-only beam)
 	Guide = { Seconds = 15, ArriveDistance = 16, Color = rgb(255, 230, 90), Width = 1.2 },
-	-- top-centre wave card (runs)
-	WaveCard = { Width = 340, Height = 78, BossHeight = 40, Y = 6 },
+	-- top-left wave card (runs). Slim since the user's 2026-12-17 "the wave block on the top is too large and blocky.
+	-- make it smaller and more out of the way" (was 340 x 78 plus a 44 px START / AUTO row under it): a head row with
+	-- the wave number and the AUTO switch ("autowave should be within the same block"), your health as a thin bar with
+	-- the enemies left and day / night beside it, and between waves a START strip that slides open at the card's foot.
+	-- Sizes are before the HUD scale; on touch the card is never scaled under TouchMinScale and the strip is
+	-- Foot.TouchHeight tall, so START and AUTO stay easy to hit.
+	WaveCard = {
+		Width = 264, BossHeight = 38, Y = 6, Pad = 8, Radius = 12, Stroke = 2.5, Transparency = 0.12,
+		HeadHeight = 28, WaveText = 24, WaveIcon = 22,
+		Health = { Height = 12, Gap = 5, Icon = 16, TextSize = 11, Stroke = 2 },
+		Side = { Width = 78, Icon = 16, TextSize = 14 },
+		Auto = { Width = 92, TextSize = 14, TrackWidth = 38, TrackHeight = 20, Knob = 16, Slide = 0.16,
+			OffText = rgb(170, 174, 190), OffTrack = rgb(66, 70, 88) },
+		Foot = { Height = 32, TouchHeight = 40, Gap = 7, TextSize = 18, OpenSeconds = 0.24, CloseSeconds = 0.16,
+			FillTransparency = 0.78 }, -- FillTransparency: the light sweep across the strip during the AUTO countdown
+		TouchMinScale = 0.85,
+	},
 	-- right side: featured offer + Lucky Spin buttons with spinning ray bursts
 	Offer = {
 		Size = 60, CycleSeconds = 4, RaySpeed = 45, Rays = 9, Top = 70,
@@ -614,6 +629,14 @@ UI.Theme = {
 	-- hangs IconOverhang of its width over the pill's left end (round 2, as the reference's tab icons do; our tab gaps are
 	-- narrow, so a bigger overhang covers the tab before it)
 	Tab = { Idle = rgb(86, 88, 100), IdleText = rgb(214, 214, 224), IconBreakout = 1.2, IconOverhang = 0.12 },
+	-- Group tabs (PanelKit.tabStrip; user requests 2026-12-17, menus as tabs): pills in a window's title bar (Index |
+	-- Stats | Quests, Lucky Spin | Boosts) or on the upgrade screen's top bar (Upgrades | Dice). Same size active or not,
+	-- so nothing shifts when you switch. DeepShade darkens the bar's colour for the idle pills and the active name.
+	GroupTabs = {
+		Height = 38, TextSize = 19, PadX = 16, Gap = 6, Radius = 10, Outline = 2.5, TextStroke = 1.5, Lip = 0.14,
+		DeepShade = 0.45, IdleTextTransparency = 0.06, IdleStrokeTransparency = 0.35, DarkTextShade = 0.25,
+		PadLeft = 2, Lift = -1, DotSize = 17, DotX = 13, DotY = 2,
+	},
 	-- Studs: the big call-to-action buttons (PLAY, PLAY SOLO, START WAVE, EQUIP BEST) carry the stud pattern, larger
 	-- than the headers' (Cell px before Pattern.CellScale; Transparency before Pattern.Strength), as the reference's big
 	-- button does (UIKit.studs)

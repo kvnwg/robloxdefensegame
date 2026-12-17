@@ -745,6 +745,11 @@ function UpgradesPanel.Build(_gui)
 		cardHolder.Position = UDim2.fromOffset((x0 + x1) / 2, (y0 + y1) / 2)
 	end
 
+	-- the Dice tab (user request 2026-12-17, "same with dice and upgrades"): the Dice Shop in a dark window over the
+	-- free area; the tree, its hint and its input rest while it shows (built at the end of Build)
+	local diceWin = nil
+	local treeTab = true
+
 	local function layout()
 		local vp = screenSize()
 		if vp.X < 10 or vp.Y < 10 then return end
@@ -781,8 +786,15 @@ function UpgradesPanel.Build(_gui)
 		free = { X0 = l + m, X1 = vp.X - r - m, Y0 = barBottom + m, Y1 = closeTop - m }
 		local fc = freeCentre()
 		reticle.Position = UDim2.fromOffset(fc.X, fc.Y)
-		reticle.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		reticle.Visible = treeTab and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 		placeCard()
+		if diceWin then
+			local DW = UI.DiceWindow or {}
+			local w = math.min(DW.Width or 640, free.X1 - free.X0)
+			local h = math.min(DW.Height or 480, free.Y1 - free.Y0)
+			diceWin.Size = UDim2.fromOffset(w, h)
+			diceWin.Position = UDim2.fromOffset((free.X0 + free.X1) / 2, (free.Y0 + free.Y1) / 2)
+		end
 	end
 
 	local function updateHint()
@@ -1348,6 +1360,7 @@ function UpgradesPanel.Build(_gui)
 	root.InputBegan:Connect(function(input)
 		local t = input.UserInputType
 		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then return end
+		if not treeTab then return end -- the Dice tab: drags scroll its list, not the tree
 		local p = pointerOf(input)
 		vel, panTarget, roomFor = Vector2.zero, nil, nil
 		if pointerChecks < 2 then
@@ -1374,14 +1387,14 @@ function UpgradesPanel.Build(_gui)
 	end)
 
 	root.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseWheel then
+		if input.UserInputType == Enum.UserInputType.MouseWheel and treeTab then
 			panTarget = nil
 			zoomAt(zoom * (1 + UI.WheelStep * (input.Position.Z > 0 and 1 or -1)), pointerOf(input))
 		end
 	end)
 
 	UserInputService.InputChanged:Connect(function(input)
-		if not root.Visible then return end
+		if not root.Visible or not treeTab then return end
 		local t = input.UserInputType
 		if t == Enum.UserInputType.MouseMovement then
 			local p = pointerOf(input)
@@ -1513,7 +1526,7 @@ function UpgradesPanel.Build(_gui)
 			panTarget = nil
 			zoomAt(zoom * (1 + zoomInput * UI.TriggerZoom * dt), freeCentre())
 		end
-		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		if treeTab and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 			setHover(pick(freeCentre()))
 		end
 		-- gentle pulse on the prices you can afford
@@ -1585,7 +1598,7 @@ function UpgradesPanel.Build(_gui)
 			updateHint()
 			refresh(true) -- the hexes pop in below instead
 			fitView()
-			bindPad(true)
+			bindPad(treeTab)
 			-- hexes pop in from the middle outwards
 			for _, v in pairs(views) do
 				if v.Container.Visible then
@@ -1638,9 +1651,53 @@ function UpgradesPanel.Build(_gui)
 		if root.Visible then refresh() end
 	end)
 
+	---------------------------------------------------------------- Dice tab (ProgressMenuController group)
+	-- A dark window (the theme's window look, no title bar: the tab names it) in the free area; DicePanel builds its
+	-- list into it as a page. The tabs sit left of the Coins pill on the top bar, the pair centred.
+	local DW = UI.DiceWindow or {}
+	diceWin = UIKit.panel(root, {
+		Name = "DiceWindow", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = UIKit.Panel, Visible = false, ZIndex = 4,
+		Active = true,
+	})
+	local host = {
+		Pages = diceWin, Top = 0, Bar = bar, Mode = "Dark", TabWidth = DW.TabWidth or 118,
+		OnStrip = function(strip)
+			local gap = DW.TabGap or 14
+			local tw = strip.Frame:FindFirstChildOfClass("UIListLayout")
+			local n = 0
+			for _ in pairs(strip.Buttons) do n += 1 end
+			local stripW = n * (DW.TabWidth or 118) + (n - 1) * (tw and tw.Padding.Offset or 6)
+			local rowW = stripW + gap + BAR.ChipWidth
+			local x0 = (BAR.HintWidth - rowW) / 2
+			strip.Frame.AnchorPoint = Vector2.new(0, 0)
+			local tabH = (require(ReplicatedStorage.Shared.Data.UI).Theme.GroupTabs or {}).Height or 38
+			strip.Frame.Position = UDim2.fromOffset(x0, (BAR.ChipHeight - tabH) / 2)
+			coinChip.AnchorPoint = Vector2.new(0, 0)
+			coinChip.Position = UDim2.fromOffset(x0 + stripW + gap, 0)
+		end,
+		OnTab = function(_, own)
+			treeTab = own
+			map.Visible = own
+			fx.Visible = own
+			hint.Visible = own
+			diceWin.Visible = not own
+			if not own then
+				cancelPointers()
+				select(nil)
+				setHover(nil)
+				vel, panTarget = Vector2.zero, nil
+				bindPad(false)
+			elseif root.Visible then
+				bindPad(true)
+				applyView()
+			end
+			layout()
+		end,
+	}
+
 	layout()
 	updateHint()
-	return { Frame = root, Refresh = refresh }
+	return { Frame = root, Refresh = refresh, Host = host }
 end
 
 return UpgradesPanel
