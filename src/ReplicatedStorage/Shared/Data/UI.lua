@@ -422,9 +422,9 @@ UI.RollGate = {
 			Every = 210,        -- s from one pop-up to the next
 			ShowSeconds = 14,   -- it tucks itself away after this (or when the break ends)
 			AfterClose = 600,   -- s it stays away after its X is pressed
-			CloseSize = 18, CloseText = 13, -- the X (a small red square, as on every window)
+			CloseSize = 24, CloseText = 17, -- the X (a small red square, as on every window; 18 read as a dot on phones)
 			CloseHit = 30,      -- its tap target (on touch screens at least UIKit.T.Touch px)
-			CloseOffset = { 1, 1 }, -- its centre from the tag's top-right corner (x right, y down)
+			CloseOffset = { 7, -3 }, -- its centre from the tag's top-right corner (x right, y down; closer in it hid the G)
 			PopSeconds = 0.28, HideSeconds = 0.14,
 		},
 	},

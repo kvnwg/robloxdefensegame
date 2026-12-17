@@ -182,8 +182,8 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 ### Reference pass (rolling, HUD, menus, weapons removed, turret effects)
 1. Press Play: big gold Coins bottom-left, glossy tiles on the left, coloured pills top-centre (Dice, Index, Shop), Claim pill + gear top-right, a featured offer with spinning rays on the right that changes every 4 s. No weapons or hotbar anywhere.
 2. Claim: Daily Rewards with a red header, Day 1–6 tiles and a tall Day 7; today's tile glows gold; "Reward Ready!" claims it (check stamps in). Gear: Settings with ON/OFF pills and yellow sliders.
-3. Start a run, DEBUG > +1K coins, roll: each result pops in a small slot top-centre (3D item on a tier-coloured gem, tilted "1 in N", name). Luck multipliers pop as big "X2"/"X3" badges with a scatter, then line up left of the slot and fly into the next item. DEBUG > Luck x1M: rare pulls add rays and sparkles; 1 in 1K+ for you zooms to the centre with the build-up. FOCUS hides the HUD and shows the roll big in the centre.
-4. Bottom bar: BAG (count), ROLL hexagon (cost / FREE), AUTO on/off, BUILD (count of placeable items), ODDS, FOCUS; Coins and Luck chips above it.
+3. Start a run, DEBUG > +1K coins, roll: each result pops in a small slot top-centre (3D item on a tier-coloured gem, tilted "1 in N", name). Luck multipliers pop as big "X2"/"X3" badges with a scatter, then line up left of the slot and fly into the next item. DEBUG > Luck x1M: rare pulls add rays and sparkles; 1 in 1K+ for you zooms to the centre with the build-up. (There is no FOCUS button since 2026-12-17.)
+4. Bottom bar: BAG (count), ROLL hexagon (cost / FREE), AUTO on/off, BUILD (count of placeable items), ODDS (no FOCUS since 2026-12-17); Coins and Luck chips above it.
 5. Place turrets of several tiers (DEBUG > Luck x1M): Epic has a spinning ring, Legendary a gold column and orbiting orbs, Mythic flames and runes, Divine a light pillar, Cosmic a galaxy disc, Infinite rainbow glitch. Placing flashes a ring; gates flare at wave start. Settings > Performance trims the effects.
 6. UPGRADE tile: full-screen hex map; drag/pinch; tap a grey hex for its tooltip, tap again to buy (turns blue, next hexes reveal from "?"). Health needs Damage I first.
 7. INDEX tile: 4-wide grid of slowly swaying 3D items with rarity borders and "1 in N"; mutation tabs left, filters right; tap a tile for its card.
@@ -370,7 +370,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 
 ### UI theme and casino roll sounds (2026-12-14)
 1. Open each menu (Shop, Dice, Upgrades, Index, Quests, Spin, Boosts, Settings, Rebirth, Bag, Odds, PLAY): each has a charcoal body, a coloured checkered header in its tile's colour with a big glossy icon and a white stroked title, and a red square X in the same spot. Tabs are grey pills, the active one in the header colour; buttons are glossy colour blocks with white stroked labels.
-2. In a run the wave card and boss bar are charcoal checkered cards; TURRETS (orange) and STRUCTURES (blue) are glossy blocks with a turning 3D model sticking out of the top (D16); ODDS and FOCUS (grey) have their icons.
+2. In a run the wave card and boss bar are charcoal checkered cards; TURRETS (orange) and STRUCTURES (blue) are glossy blocks with a turning 3D model sticking out of the top (D16); ODDS (grey) has its icon (FOCUS was removed 2026-12-17).
 3. Each roll: a slot-machine ding as the result pops in. Landing on a Luck multiplier plays a jackpot ping (higher for bigger multipliers); x5 and up adds casino bells, x10 and up the jackpot jingle.
 4. Open Settings: the gear in the header is a glossy 3D gear. Open the Lucky Spin: a colourful casino wheel with blinking rim bulbs, a prize icon on each wedge, the amounts along the rim and a red pointer at the top. On a phone (Test > Device > iPhone) the pointer stays clear of the "One free spin every day!" line.
 5. At each wave start a blue GET READY ribbon and a huge gold WAVE N slam in below the roll result (red BOSS WAVE on boss waves), with no box behind them.
@@ -458,7 +458,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 
 ### TURRETS and STRUCTURES buttons (D16)
 1. Press Play, PLAY SOLO, DEBUG > Luck x1M or give yourself a few turrets and structures (`DebugRequest("GiveItem", "PebbleShooter")`, `"StoneKeep"`).
-2. The roll bar shows ODDS, an orange **TURRETS** button with a grey 3D gatling swaying on top, EQUIP BEST ("Turrets 0/3 · Structures 0/3"), a blue **STRUCTURES** button with a grey 3D castle, and FOCUS. Each red badge counts that kind in your bag.
+2. The roll bar shows ODDS, an orange **TURRETS** button with a grey 3D gatling swaying on top, EQUIP BEST ("Turrets 0/3 · Structures 0/3"), a blue **STRUCTURES** button with a grey 3D castle (no FOCUS since 2026-12-17; the band ends just past STRUCTURES). Each red badge counts that kind in your bag.
 3. Tap TURRETS: the model spins once and the TURRETS panel opens: orange header with the 3D gatling, "TURRETS N", "Bag n/30 · Rerolls n", only turret cards, "Select items to sell" and "Sell N unused". Tap X.
 4. Tap STRUCTURES: the blue STRUCTURES panel with only structures and its own "Sell N unused". PLACE on a card starts build mode.
 5. Press EQUIP BEST, then open either panel: the turret hotbar disappears with the roll bar and comes back when the panel closes.
@@ -719,10 +719,10 @@ Full checks: `docs/design-review/potion-drops/BRIEF.md`.
 ### Rolling only during waves, First Round Buff, Nonstop Rolling (2026-12-16)
 Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 1. DEBUG > **Roll log** (Output "[RollLog] on"). Press Play, PLAY SOLO, keep Auto Roll on and don't press START WAVE 1. Top right, left of the Claim pill (on a phone: under the top row), a small FIRST ROUND BUFF counter reads 20 and ticks down with each roll. The Output shows roll #1 to #20 with via=Buff, then no more rolls.
-2. At 0 the number turns grey. Above the roll bar a dark pill says "Rolling resumes at wave 1" with a gold KEEP ROLLING tag (after a checkpoint CONTINUE it names the wave you continue at, e.g. "at wave 26").
+2. At 0 the number turns grey. Above the roll bar a dark pill says "Rolling resumes at wave 1" (after a checkpoint CONTINUE it names the wave you continue at, e.g. "at wave 26"). About 40 s after joining a gold KEEP ROLLING tag pops into it with a red X on its top right; it tucks away after 14 s, and comes back at most every 3.5 minutes. Press the X: the tag pops away, the text stays, no SHOP opens, and it stays away 10 minutes.
 3. Press START WAVE 1: the counter and the pill pop away, the Output shows "wave 1 STARTED (rolling)", and rolls go on (via=Wave).
 4. When wave 1 ends ("wave 1 OVER (break: rolling waits)") nothing rolls until START WAVE 2. The pill says "Rolling resumes next wave" (with AUTO WAVE: "Rolling resumes in 5s", counting down).
-5. Tap the pill: the SHOP opens at NONSTOP ROLLING, the first and biggest card (rainbow frame, 1,000 Robux), outlined in gold. Press its price button (TEST grant in Studio): OWNED. Back in the run, rolling goes on in breaks (via=Nonstop) and the pill is gone. DEBUG > **Nonstop pass** takes it away and gives it back.
+5. Tap the pill while the KEEP ROLLING tag is up: the SHOP opens at NONSTOP ROLLING, the first and biggest card (rainbow frame, 1,000 Robux), outlined in gold. Press its price button (TEST grant in Studio): OWNED. Back in the run, rolling goes on in breaks (via=Nonstop) and the pill is gone. DEBUG > **Nonstop pass** takes it away and gives it back.
 6. DEBUG > **Buff 3** in a break: the counter shows 3, three rolls follow, then rolling waits.
 7. Jackpots: USE 1 in a break says "Jackpots roll during waves: start the next wave". During the buff a Jackpot uses 2 buff rolls; with 1 left it says "Not enough First Round Buff rolls left".
 8. CONTINUE from a checkpoint: the counter starts at 20 again before the first wave.
