@@ -16,7 +16,7 @@ ReplicatedStorage/Shared/Data/HitReact.lua 3028 2565402620
 ReplicatedStorage/Shared/Data/Icons.lua 4354 2806113701
 ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
 ReplicatedStorage/Shared/Data/Lobby.lua 7266 4180130747
-ReplicatedStorage/Shared/Data/Manning.lua 5455 267187021
+ReplicatedStorage/Shared/Data/Manning.lua 5525 1102055705
 ReplicatedStorage/Shared/Data/Monetization.lua 7969 943512346
 ReplicatedStorage/Shared/Data/Mutations.lua 896 2541554878
 ReplicatedStorage/Shared/Data/PotionDrops.lua 4792 2658981120
@@ -248,7 +248,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/LobbyMuseum.lua 13410 1405138687
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyPortals.lua 21025 1413263076
 StarterPlayer/StarterPlayerScripts/Controllers/LobbyTrain.lua 2556 1285629000
 StarterPlayer/StarterPlayerScripts/Controllers/ManningController.lua 35357 994299471
-StarterPlayer/StarterPlayerScripts/Controllers/ManningHud.lua 26650 2863390816
+StarterPlayer/StarterPlayerScripts/Controllers/ManningHud.lua 26742 2829844178
 StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 9860 3710729309
 StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 13863 3441904010
 StarterPlayer/StarterPlayerScripts/Controllers/OddsController.lua 6253 1424531811

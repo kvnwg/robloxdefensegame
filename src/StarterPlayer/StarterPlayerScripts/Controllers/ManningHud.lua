@@ -140,8 +140,9 @@ local function setHintAlpha(a)
 		if o:IsA("TextLabel") then
 			o.TextTransparency = a
 			if o.BackgroundTransparency < 1 then o.BackgroundTransparency = a end
+			-- the dark outline fades half as much, so the words stay readable over a bright gun
 			for _, s in ipairs(o:GetChildren()) do
-				if s:IsA("UIStroke") then s.Transparency = a end
+				if s:IsA("UIStroke") then s.Transparency = a * 0.5 end
 			end
 		elseif o:IsA("ImageLabel") then
 			o.ImageTransparency = a
@@ -189,7 +190,7 @@ function ManningHud.Hints()
 			Text = text,
 		}, ui.Hints))
 		UIKit.new("UIStroke", {
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Color = C.Ink, Thickness = 1.5,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Color = C.Ink, Thickness = 2,
 			LineJoinMode = Enum.LineJoinMode.Round,
 		}, l)
 	end

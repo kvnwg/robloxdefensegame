@@ -88,7 +88,7 @@ Manning.UI = {
 	-- After SettleAfter seconds it shrinks to SettleScale and the keys dim to HintSettled (they stay readable).
 	Caption = {
 		Gap = 34, Width = 240, Height = 52, Title = 21, Sub = 14, HintKey = 24, Hint = 13, HintGap = 7,
-		SettleAfter = 2.5, SettleScale = 0.88, HintSettled = 0.35, BackTransparency = 0.25,
+		SettleAfter = 2.5, SettleScale = 0.88, HintSettled = 0.15, BackTransparency = 0.25, -- HintSettled was 0.35 until 2026-12-17 (unreadable over a gold gun)
 	},
 	Fire = { Size = 104, Margin = 28 }, -- the FIRE button on phones (bottom left; the left thumb fires, the right aims)
 	GetOff = { Size = 70 }, -- the GET OFF button on phones covers the jump button's spot
