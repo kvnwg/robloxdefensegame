@@ -50,7 +50,7 @@ Final: `final_desktop_featured.jpg`, `final_desktop_mega.jpg`, `final_phone_feat
 
 ## Checked in the playtest (TEST grants, Studio)
 - Double Roll: every item roll sent a `Twin` (e.g. Golden Chill Lantern + Golden Boomerang Thrower), shown beside
-  the slot. Luck in the run 1 -> 1.5 (VIP). The chat line came back prefixed "[VIP] koldion5:", and `VipTrail` is on
+  the slot. Luck in the run 1 -> 1.5 (VIP). The chat line came back prefixed "[VIP] <player>:", and `VipTrail` is on
   the character.
 - Jackpot: the x1K button showed "1", USE landed a X1K badge with "Jackpot! x1,000 Luck on your next roll", the count
   went to 0 and the button hid; the next roll was made at x1,500 Luck (Jolly Cracker Cannon, 1 in 7.5K). Mega: X10K
