@@ -108,7 +108,7 @@ ServerScriptService/Services/RunManager.lua 30316 3792719506
 ServerScriptService/Services/RunPlayerService.lua 8755 2639439599
 ServerScriptService/Services/RunStatsService.lua 16018 3048430940
 ServerScriptService/Services/ShelterService.lua 1860 761492376
-ServerScriptService/Services/SoldierModels.lua 18188 3545621953
+ServerScriptService/Services/SoldierModels.lua 18468 652887234
 ServerScriptService/Services/SpawnRifts.lua 6738 3715659341
 ServerScriptService/Services/Stats.lua 1038 3385744742
 ServerScriptService/Services/StructureEffectService.lua 26501 1469799334

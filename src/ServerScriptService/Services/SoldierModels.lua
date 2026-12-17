@@ -4,7 +4,7 @@
 --   Footman   (Rare, Epic)          mail shirt, tabard in the tier colour, nasal helm, sword and square shield
 --   Knight    (Legendary, Mythic)   steel plate, tabard, great helm with a plume, longsword and heater shield
 --   Paladin   (Divine, Celestial)   white and gold plate, cape in the tier colour, winged helm, warhammer
---   Champion  (Cosmic, Infinite)    dark crystal plate with glowing seams, horned helm, glowing visor, greatsword
+--   Champion  (Cosmic, Infinite)    deep indigo or violet crystal plate with glowing seams, horned helm, glowing visor, greatsword
 -- Templates are built once per item and mutation, then cloned. At most 20 parts each (performance: every soldier
 -- is a moving model; CLAUDE.md Notes).
 --
@@ -288,20 +288,23 @@ end
 LOOK.Champion = function(c, r, cloth)
 	local rainbow = r.Rainbow == true
 	local glowCol = rainbow and Color3.fromRGB(255, 255, 255) or tint(cloth, 0.35)
-	local dark = rainbow and Color3.fromRGB(40, 40, 52) or shade(cloth, 0.62)
-	local o = { Legs = dark, LegMat = METAL, Body = dark, BodyMat = METAL, Arms = dark, ArmMat = METAL }
+	-- dark but never black: at 40/255 in Metal the plate rendered as a flat black hole in the sun and vanished among
+	-- dark monsters (Studio check 2026-12-17), so it is a deep indigo (Cosmic: its deep violet) in SmoothPlastic, which
+	-- shows the shapes, with lighter pauldrons
+	local dark = rainbow and Color3.fromRGB(90, 80, 142) or shade(cloth, 0.2)
+	local o = { Legs = dark, LegMat = SP, Body = dark, BodyMat = SP, Arms = dark, ArmMat = SP }
 	local _, body, _, arms = skeleton(c, o)
 	-- Infinite (rainbow tier): a cool cyan and violet glow with one gold band, mirrored left and right, so it reads as
 	-- one prismatic suit rather than parts in random colours
 	c:part("ChestGem", V3(0.5, 0.5, 0.12), c:cf(0, HIP + 0.85, -0.5) * ANG(0, 0, RAD(45)), rainbow and RAINBOW[4] or glowCol, { mat = NEON })
 	c:part("Belt", V3(1.56, 0.24, 1.02), c:cf(0, HIP + 0.3, 0), rainbow and RAINBOW[2] or glowCol, { mat = NEON })
-	local helm = c:part("Helm", V3(1.3, 1.22, 1.22), c:cf(0, HIP + 1.91, 0), dark, { mat = METAL })
+	local helm = c:part("Helm", V3(1.3, 1.22, 1.22), c:cf(0, HIP + 1.91, 0), dark, { mat = SP })
 	c:part("Visor", V3(1.0, 0.2, 0.06), c:cf(0, HIP + 1.98, -0.62), glowCol, { to = helm, mat = NEON })
 	for i, sx in ipairs({ -1, 1 }) do
 		c:part(sx < 0 and "HornL" or "HornR", V3(0.24, 0.95, 0.3), c:cf(sx * 0.75, HIP + 2.62, -0.05, 0, 0, -sx * 28), shade(WHITEPLATE, 0.12),
 			{ to = helm })
-		local pd = c:part(sx < 0 and "PauldronL" or "PauldronR", V3(0.86, 0.5, 0.88), c:cf(sx * 1.06, HIP + 1.36, 0, 0, 0, -sx * 14), shade(dark, 0.2),
-			{ to = arms[i], mat = METAL })
+		local pd = c:part(sx < 0 and "PauldronL" or "PauldronR", V3(0.86, 0.5, 0.88), c:cf(sx * 1.06, HIP + 1.36, 0, 0, 0, -sx * 14), tint(dark, 0.18),
+			{ to = arms[i], mat = SP })
 		c:part(sx < 0 and "CrystalL" or "CrystalR", V3(0.3, 0.8, 0.3), pd.CFrame * CF(sx * 0.12 * c.s, 0.5 * c.s, 0) * ANG(0, RAD(45), RAD(-sx * 18)),
 			rainbow and RAINBOW[5] or glowCol, { to = arms[i], mat = NEON })
 	end
