@@ -165,7 +165,8 @@ function HUDController:Start()
 	local topStroke = UIKit.stroke(top, WC.Stroke, UIKit.T.Color.Ink)
 	UIKit.checker(top, { Cell = 10, Color = Color3.new(1, 1, 1), Transparency = 0.95, Radius = WC.Radius, ZIndex = top.ZIndex })
 
-	-- head row: wave icon, WAVE N, BOSS tag
+	-- head row: wave icon, WAVE N. A boss wave shows as the skull icon, red WAVE N, a red outline with a pulse and
+	-- the boss bar under the card; the red BOSS pill it also had ran into the AUTO switch in the slim card (2026-12-17)
 	local waveRow = UIKit.new("Frame", {
 		Name = "WaveRow", Position = UDim2.fromOffset(PAD, PAD), Size = UDim2.new(1, -(2 * PAD + AU.Width), 0, HEAD),
 		BackgroundTransparency = 1,
@@ -182,13 +183,6 @@ function HUDController:Start()
 		TextScaled = false, TextSize = WC.WaveText, Max = WC.WaveText, Text = "WAVE 0", TextXAlignment = Enum.TextXAlignment.Left,
 	}), 2.5)
 	UIKit.labelFx(waveLabel, { Group = "Hud" }) -- a gold sheen now and then (label motion, user 2026-12-16)
-	local bossTag = UIKit.label(waveRow, {
-		Name = "BossTag", LayoutOrder = 3, Size = UDim2.fromOffset(46, 20), Text = "BOSS", TextColor3 = UIKit.White, Max = 14,
-		BackgroundColor3 = Color3.fromRGB(230, 40, 50), BackgroundTransparency = 0, Visible = false,
-	})
-	UIKit.corner(bossTag, 6)
-	UIKit.stroke(bossTag, 2, BLACK)
-	bossTag.Rotation = -6
 	UIKit.tooltip(waveRow, function()
 		local w = tonumber(runState:GetAttribute("Wave")) or 0
 		local nextBoss = math.ceil(math.max(w, 1) / 10) * 10
@@ -909,7 +903,6 @@ function HUDController:Start()
 		waveLabel.Text = "WAVE " .. NumberFormat.Commas(wave)
 		local bossName0 = runState:GetAttribute("BossName") or ""
 		local bossWave = (bossName0 ~= "" and active) or (wave > 0 and wave % 10 == 0 and state == "Wave")
-		bossTag.Visible = bossWave
 		waveIcon.Image = UIKit.iconImage(bossWave and "Boss" or "Wave")
 		waveLabel.TextColor3 = bossWave and Color3.fromRGB(255, 120, 120) or UIKit.White
 		topStroke.Color = bossWave and Color3.fromRGB(150, 10, 20) or BLACK
