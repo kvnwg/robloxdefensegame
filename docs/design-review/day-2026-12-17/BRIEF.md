@@ -257,9 +257,10 @@ Asked in the cloud chat after Part 9; the code is in `src/`. FIXES lines (all 20
 - "also as the rarity goes up,the thorn rings should get bigger"
 - "for launch board structures, anyone who steps on it getse launched, no cool down"
 
-Still coming, in a Part 11 (don't start them from their FIXES lines): "luck upgrades should be 3x stronger" (the balance
-model is re-tuning around it), the admin panel ("give me a button to press for admina ccess ..."), the menus as tabs,
-the smaller wave card with AUTO WAVE inside, and turrets inside spiked rings.
+Still coming from the cloud, in a Part 11 (don't start them from their FIXES lines): "luck upgrades should be 3x
+stronger" (the balance model is re-tuning around it), the admin panel ("give me a button to press for admina ccess
+..."), and turrets inside spiked rings. The menus as tabs and the smaller wave card are yours (Part 9's note); the cloud
+session dropped its half-built version of them and won't touch PanelKit, the panels or the wave card.
 
 **Sync** as in Part 9 (your own Studio edits first, then pull, then `verify_export`). Changed in git since Part 9:
 - Data: `GameConfig` (Spikes only), `UI` (Collect All only), `Monetization`, `Icons`, `CoinDrops`, `Audio`, `Gadgets`;
