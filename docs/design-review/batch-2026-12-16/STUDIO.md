@@ -157,3 +157,25 @@ Results part by part, with the proof. Screenshots and logs are in this folder un
 ## Part K: an upgrade buy carries its level
 - Covered by Part I's check 3b: 10 quick double clicks on Luck hexes bought 10 of 10 (each `-> ok`). Coins went
   down by exactly the 10 prices (5,080). No buy went through twice and none was refused for a stale level.
+
+## Part L: the balance brief
+All of `docs/design-review/balance/BRIEF.md` section 3, results in `docs/design-review/balance/STUDIO.md`:
+- **3a–3c:** dice need their rebirths (REBIRTH N on the card), Desert monster health and structure hits match the
+  model exactly (commit 64e694d).
+- **3d:** a fresh profile's first run, played by a test bot, ended at Grasslands wave 22 (the model: 59–79); monsters
+  destroyed 2 of its 3 best turrets; it picked up 90% of the gold (the model guesses 85%) (commit 9732920).
+- **3e:** the 7 Expansion 4 turrets had no looks of their own; built over four rounds, desktop and phone, in play, the
+  bag and the Index (`balance/items/NOTE.md`); the 5 fortresses checked (commit c849a46).
+- **3f:** each of the 7 new turrets alone clears Grasslands wave 99 in 27–40 s and the wave-100 boss; the slowest
+  strong turret is still Aurora Ice Spire (48.7 s) (commit c849a46).
+- **3g:** rebirth 1 in Desert ended at wave 70 after 28.6 min (the model: 86, 41.5 min); rebirth 3 in Volcano ended at
+  wave 96 after 37.4 min (the model: a clear in 39.5 min; the brief's line is 95). The Desert heat kills a player
+  who stays in the sun by wave 3 (1.5% of max health a second, no shade near the plaza), so the bot stood in a room.
+  In every run monsters destroyed turrets, and the model keeps them all. No tuned number was changed by hand; the
+  user decides on the re-run.
+- **3h:** the wave-100 boss takes 2 hits in Grasslands and Desert; other bosses unchanged (commit 64e694d).
+- **3i:** solo half works; the co-op half needs 2 players (Test > Local Server), blocked here (commit 64e694d).
+- **Found on the way and fixed:** after a rebirth the turret and structure caps (the HUD's "Turrets 0/3", the turret
+  hotbar's slots) kept the old numbers until the next placement; a run started in place kept the lobby's. Now
+  `ProgressionService` syncs them on every rebirth and `RunManager` at every run start. Checked in Play: 3 → 4 → 5
+  turrets the moment each rebirth went through, and 5 in the run before any placement.

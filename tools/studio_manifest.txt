@@ -100,11 +100,11 @@ ServerScriptService/Services/PartyService.lua 13214 2884246072
 ServerScriptService/Services/PlacementService.lua 86880 1673995264
 ServerScriptService/Services/ProfileTemplate.lua 3711 2937298797
 ServerScriptService/Services/ProgressService.lua 22194 567610549
-ServerScriptService/Services/ProgressionService.lua 21618 1660747138
+ServerScriptService/Services/ProgressionService.lua 21807 1666924744
 ServerScriptService/Services/RateLimit.lua 443 2449184274
 ServerScriptService/Services/RollService.lua 29985 3033935690
 ServerScriptService/Services/RunBuffService.lua 8832 1708088018
-ServerScriptService/Services/RunManager.lua 30053 3680499243
+ServerScriptService/Services/RunManager.lua 30316 3792719506
 ServerScriptService/Services/RunPlayerService.lua 8755 2639439599
 ServerScriptService/Services/RunStatsService.lua 16018 3048430940
 ServerScriptService/Services/ShelterService.lua 1860 761492376

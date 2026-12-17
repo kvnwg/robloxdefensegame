@@ -88,6 +88,77 @@ One turret at the plaza, Grasslands wave 99, then the wave-100 boss wave (table:
 - **Slowest strong turret on Grasslands:** still Aurora Ice Spire (Legendary Frost, 48.7 s, the 2026-12-16 rerun); of the new ones, Comet Tail Prism (39.8 s, a Beam).
 - **The other 37** weren't run again: since their rerun (2026-12-16, on today's 900-monster waves) no turret number and nothing in Grasslands changed (Grasslands is pinned).
 
+## 3g. Walls at rebirth 1 and rebirth 3
+
+The model's player (`tools/balance/sim.py` `play_run` with today's `out/data.json`, rerun on the PC 2026-12-17) gives
+the brief's numbers: rebirth 1 in Desert loses wave 87 after 41.5 min (86 cleared), rebirth 3 clears Volcano in
+39.5 min.
+
+**Set up (Studio, 2026-12-17, PC):** a fresh profile (empty Index) each time, the rebirths through DEBUG
+`UnlockWorlds` + Rebirth, the die bought and equipped, the tree hexes bought in order, every Rebirth Stat point on
+Damage; then a solo run from wave 1 with Auto Roll and AUTO WAVE on, played by the 3d bot.
+
+**The bot had to shelter from the heat.** Its first Desert try died at wave 3 with three Legendary turrets and no
+monster within 76 studs: in the Desert a player in the sun loses 1.5% of max health a second (66 s from full), and
+there is no shade near the plaza, so a player who doesn't stand in a room or fortress dies by wave 3 whatever the
+turrets. The bot now keeps its rarest room or fortress, places it 58 studs north of the plaza, stands inside it, and
+goes out for gold only at 95% health or more (back in under 55%). A person does the same once the "Scorching sun"
+pill teaches them; the model doesn't count the heat at all (only `MechanicCut` 0.9 for the sandstorms).
+
+| Rebirth 1, Desert | Studio (bot) | Model |
+|---|---|---|
+| Luck | 159,000 (Platinum, tree Luck 9, 1 rebirth) | 175,000 (also counts x1.10 Index) |
+| Turret slots | 4 | 4 |
+| Run ended | GameOver at wave 70 (the horde) | lost at wave 87 (86 cleared) |
+| Time | 28 min 35 s | 41.5 min |
+| Gold picked up | 12.6M of 42.5M dropped = 30% (it sheltered) | 85% |
+
+- **Wave times:** 10 at 1:52, 20 at 4:21, 30 at 7:13, 40 at 10:47, 50 at 14:37, 60 at 19:59, 65 at 23:38, 70 at
+  27:47. The waves got long from 60 on: at wave 67 there were 302 monsters alive (the `MaxAlive` cap).
+- **What stopped it:** the horde. From about wave 63 the bot's health fell under 40% in most waves; monsters knocked
+  down its fortress again and again (71 shelters placed in the run, most after wave 60) and reached its turrets (it
+  re-placed one at wave 70). It died 36 s into wave 70 with 4 turrets up: 2 Cluster Rocket Racks and 2 Aurora Beam
+  Towers.
+- **Its turrets over the run:** Hexbolt Arbalest and Thunder Totem early, then Prism Lancer, Meteor Hammer, Mortar Maw,
+  and from wave 50 Aurora Beam Tower and Cluster Rocket Rack (19 swaps, 1,505 items sold). Augments: Eagle Eye,
+  Turret Synergy, Overclock, Recycler, Boss Bane, Core Shield.
+
+| Rebirth 3, Volcano | Studio (bot) | Model |
+|---|---|---|
+| Luck | 1.6T (Quasar, tree Luck 10, 3 rebirths) | 1.9T (also counts x1.10 Index) |
+| Turret slots | 6 | 6 |
+| Run ended | GameOver at wave 96 (the horde) | cleared, all 100 waves |
+| Time | 37 min 26 s | 39.5 min |
+
+- **Set up:** the 3 rebirths, Quasar (53B) and the last two Fortune hexes (50B and 500B) took about 600 DEBUG
+  `AddCoins` calls of 1B; the profile then had the brief's tree 10, 10, 6, 8, 8, 8, 3 and Damage 3.
+- **Wave times:** 10 at 1:33, 20 at 3:42, 30 at 6:21, 40 at 9:20, 50 at 12:44, 60 at 16:36, 70 at 21:07, 80 at 26:13,
+  90 at 32:04, 95 at 35:29, 96 at 36:26. No heat in Volcano, so the bot stood at the plaza; eruptions never brought it
+  under 39%.
+- **What stopped it:** the horde, at the end of the climb, through its turrets. Monsters destroyed turrets all run long
+  (83 placements for 6 slots, 37 swaps); in waves 95 and 96 they destroyed them as fast as the bot placed them (14
+  placements in the last 35 s, down to a Twig Bow and a Tin Can Tosser, because a destroyed turret is gone for good,
+  D4). Its turrets before that: Seraphfall Mortar, Solar Flare Array, Dawn Choir Lance, Aurora Halo Lance. Augments:
+  Boss Bane x2, Heavy Rounds x3, Recycler, Overclock, Coin Surge, Eagle Eye.
+- **Gold:** 1.7% picked up (668M of 39.2B). This bot's turrets killed far out, and every pile lay past the 110 studs
+  it walks to (80 of 80 at one check); a person would walk farther. Gold doesn't change a run's strength (rolls are
+  free; Coins buy dice and hexes between runs).
+
+**Verdict:**
+- **Rebirth 3 (Volcano):** within the brief's line (a game over before wave 95 disagrees), but only just. The model's
+  player clears it; the bot fell 4 waves short, 2 min sooner than the model's clear.
+- **Rebirth 1 (Desert):** 16 waves short (70 vs 86) and 13 min sooner. With 3d (wave 22 vs the model's 59–79), two of
+  the three checks end far earlier than the model says.
+- **Common cause:** in all three runs the monsters destroyed the bot's turrets during the run, and the model keeps
+  every turret for the whole run. The bot stands among its turrets and monsters hunt the player (D7), so they break
+  what stands near. In Desert the heat adds to it: the player has to stand in a room, and the monsters tear the room
+  down.
+- **By the brief:** the model's guesses need measuring (section 4: the slack, how crowded the kill zone is, the
+  weather cut), turret losses need a place in the model, and then the tuner runs again. **No tuned number was changed
+  by hand.**
+- **The bot is weaker than a person:** it doesn't dodge, kite, place structures to protect its turrets, or spread its
+  turrets out. So these are lower bounds. One person's run at rebirth 1 in Desert would show how much a person adds.
+
 ## 3h. The last boss takes 2 hits: yes
 
 - Grasslands, wave 100, fresh profile: max health 1,152. The Verdant Colossus hit for exactly **670.79** (1,008 → 337, after 144 of chip damage from the horde; alone that is 1,152 → 481). Its second hit killed (60.76 → dead).

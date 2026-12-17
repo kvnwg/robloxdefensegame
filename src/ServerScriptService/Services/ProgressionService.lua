@@ -77,6 +77,7 @@ function ProgressionService:FreeRebirth(player, n)
 	d.RebirthPoints = (d.RebirthPoints or 0) + RebirthStats.PointsPerRebirth * n
 	Stats.Add(player, "Rebirth", n)
 	RunPlayerService:Sync(player)
+	PlacementService:SyncLimits(player) -- the turret and structure caps grow with rebirths (D4)
 	self:Send(player)
 	return d.Rebirths
 end
@@ -105,6 +106,7 @@ function ProgressionService:Shop(player, action, id, expect)
 		for k in pairs(d.Upgrades) do d.Upgrades[k] = 0 end
 		Stats.Add(player, "Rebirth", 1)
 		DataService:SaveNow(player)
+		PlacementService:SyncLimits(player) -- the turret and structure caps grow with rebirths (D4)
 		self:Send(player)
 		notify(player, ("Rebirth %d! Luck and Coins x%s"):format(d.Rebirths, tostring(1 + cfg.LuckPerRebirth * d.Rebirths)), "success")
 		return true, "Rebirth successful!"

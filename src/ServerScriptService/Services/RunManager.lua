@@ -294,6 +294,9 @@ function RunManager:StartRun(opts)
 		set("Wave", wave)
 	end
 	ProgressionService:RunStarted(wave)
+	-- the caps a run uses (solo: your rebirths; co-op: the world's preset, D4/D5); until 2026-12-17 the HUD and the
+	-- turret hotbar kept the lobby's numbers until the first placement
+	for _, p in ipairs(Players:GetPlayers()) do PlacementService:SyncLimits(p) end
 	CombatService:ResetRun() -- everyone alive at full health
 	EnemyService:PrecomputePaths() -- yields ~1-2 s; players can already roll
 	print(("[RunManager] Run started: %s, %d player(s)"):format(world.Name, playerCount))
