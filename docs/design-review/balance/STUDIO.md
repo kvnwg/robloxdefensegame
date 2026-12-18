@@ -2,6 +2,54 @@
 
 The checks of `BRIEF.md` section 3, run in Studio on the data in `src/` (the sync of Part 1 of `../batch-2026-12-16/BRIEF.md` brought every script over; `python tools/verify_export.py`: 0 problems).
 
+## 2026-12-18: the checks again, on the re-tune (Grasslands climbs from wave 26)
+
+The re-tune of 89de4dd synced into Studio (commit 663a08d; `verify_export` 300/0); checks run on the PC.
+- **What it changed:** Grasslands monsters grow 11.8% a wave after wave 25, plus new numbers for Desert and later
+  worlds, dice and `StructureDamageMult`.
+- **What isn't in Studio:** the cloud's monster variety data, pushed after this sync (2089f95, 30548e2), so none of
+  this counts the new monsters.
+
+| Check | Result |
+|---|---|
+| 3a Dice | Every price and rebirth gate in the Play client's `Data.Dice` matches the re-tune: Diamond 39M (rebirth 2) up to Infinity 5.4T (rebirth 5) |
+| 3b Monster health | Monsters spawned in the game have exactly `WaveMath`'s health. Daytime Goblin Raider: 325 at wave 25 (as before), 5,240 at wave 50, 1,217,324 at wave 99. Verdant Colossus 114,259,245. Desert wave-1 Dune Scuttler 198,720 |
+| 3c Hits on structures | A Granite Keep at Desert wave 50 took hits of exactly 3,154.51 (Sand Jackal) and 1,577.26 (Scarab Cloud), as `WaveMath.StructureDamage` gives. Grasslands' early hits are unchanged (6.00 at wave 1) |
+| 3d Fresh first run | The bot's runs ended at **wave 15** (6.9 min) and **wave 26** (10.5 min); on 2026-12-17 they ended at 22 to 31. Details below |
+| 3f One turret alone | The weakest Divine clears wave 99 (29.7 s) and the last boss (dead 9.3 s in) at night, and with god mode off the player lives. The strongest Mythic gets the player killed 23 s into wave 99. `solo-clear/NOTE.md` |
+| 3g Walls at rebirth 1 and 3 | Not run again (see below) |
+| 3h Last boss | It takes 2 hits: a fresh profile at Grasslands wave 100 (1,152 health) took 670.79 a hit; the second hit killed |
+
+**3d, the bot's two fresh runs.**
+- **How it played:** fresh profile (300 Coins, Luck 1, Wooden die), solo Grasslands, Auto Roll and AUTO WAVE on,
+  with the play log on. It is the same bot as on 2026-12-17 ("among": its 3 best turrets round the plaza, sells the
+  rest, picks up gold). It buys nothing during a run.
+- **Run 1:** GameOver at wave 15.
+  - Its best turret was a Rare (Rivet Gun).
+  - Monsters destroyed 6 of its turrets from wave 13 on.
+  - The 166 monsters of wave 15 reached it and killed it.
+- **Run 2:** GameOver at wave 26, the first wave of the new climb.
+  - Wave 26 monsters had 593 health on average, against 427 in wave 25.
+  - Its turrets: three Rares, the best a Golden Rivet Gun, 2,397 DPS in all.
+- **Coins:** 8,400 after run 1 and 24,600 after run 2. Either is enough for the Emerald die (7,900, Luck x30).
+- **Saved:** `tools/balance/measured/play-2026-12-18-bot-1.csv` and `-bot-2.csv`, one row a wave (how hard the wave
+  was and what the bot had), with a `-runs.csv` each.
+- **Against the model:** the model's reference player reaches wave 50 (rebirth 1) after about 0.5 h of play, buying
+  dice and upgrades only between runs. On 2026-12-17 its first run on the data of then ended at wave 59; the bot's
+  first runs end at 15 and 26. The model still doesn't count lost turrets (6 in run 1), as found on 2026-12-17.
+- **A person plays better than the bot:** the user's own run on the old numbers (watched passively on 2026-12-18):
+  - waves 26 to 42 took 25 to 33 s each;
+  - health never under 81%, no deaths;
+  - Luck x39 from dice and upgrades bought during the run;
+  - stopped at about wave 43.
+
+  With the climb, monsters at wave 43 are now about 4x tougher than in that run.
+
+**3g, walls, not run again:** a run each takes 30 to 40 minutes, and the numbers they would test are about to move.
+The monster variety work (new monsters, bosses every boss wave, wave twists, elites) is in `src/` but not in Studio
+yet, and the user's "please balance accordingly" re-tunes the model for it. The walls are better measured after that
+re-tune.
+
 ## 3a. Dice need rebirths: as the brief says
 
 - Fresh profile, 1B Coins: Wooden to Ruby show their price and BUY; Amethyst and up a grey **REBIRTH 1** (… REBIRTH 5) with the lock chest. Tapping one flashes "Unlocks at 1 rebirth".
