@@ -1142,12 +1142,15 @@ expect: `lune run tools/balance/spot_check.luau`.
    (20.1 before), 4.44K at wave 99 (3.25K before); from Desert on they are lower than before (Desert wave 1: 421, was
    581).
 3. A new player (admin PROGRESS: SET AS NEW PLAYER; PLAY SOLO Grasslands with Auto Roll and AUTO WAVE on, and let the
-   bot play it as in Part 14 of the day brief, or play it yourself without helping): the 20 free rolls get you through
-   the first waves, but monsters take several hits each from wave 1, the wave-10 and wave-20 bosses are a real fight,
-   and the run ends around the wave-30 boss (the model's new player; it ended at the wave-40 boss before). The Studio bot died
-   at waves 22 to 31 at the old, easier numbers, so expect it sooner: write down the last wave. With the play log on,
-   save it as `tools/balance/measured/play-<date>-bot-early.csv` (`tools/balance/playlog_extract.py`); its `load`
-   column should read about 0.3 on wave 1 and 0.6 on wave 24.
+   bot play it as in Part 14 of the day brief, or play it yourself without helping). A new profile has the free Wooden
+   die; the balance model's new player buys the Iron die (250 of the 300 starting Coins) before its first run. By the
+   model, with Wooden monsters take several hits each from wave 1 and the run ends at the wave-10 boss (it reached the
+   wave-30 boss before 2026-12-18); with Iron (admin PROGRESS: die Iron, after SET AS NEW PLAYER) it ends at the
+   wave-30 boss (the wave-40 boss before). The model leaves out night and destroyed turrets, so either run may end
+   sooner: write down its last wave, how it ended and whether that wave was at night. With the play log on, save the
+   runs as `tools/balance/measured/play-<date>-bot-early.csv` and `play-<date>-bot-early-iron.csv`
+   (`tools/balance/playlog_extract.py`); the cloud session works out each wave's load from them (the play log has no
+   load column).
 4. Then the same player again with the admin MONSTERS HEALTH slider at x0.5 and at x2 (TESTING "Admin MONSTERS tab"):
    note how far each gets. This is for the user to judge the feel; don't change any number from it.
 5. Output stays clean.

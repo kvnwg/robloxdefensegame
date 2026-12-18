@@ -197,6 +197,14 @@ class Report:
                                  "P": b.p.frontier, "die": self.gd.dice[b.p.die]["Id"], "luck": b.luck(b.p), "sim": b})
         return s, line, times, branches
 
+    def wooden_first_loss(self):
+        """The wave a brand-new player's first Grasslands run ends on when they press PLAY at once: the free Wooden die,
+        nothing bought with the starting Coins (the reference player buys the best die it can first, sim.run).
+        None if that run clears the world."""
+        s = self.tuned(Policy())
+        last, _ = s.play_run(Profile(coins=self.targets.get("StartCoins", 300)), 1, 1, 0.0)
+        return last + 1 if last < 100 else None
+
     def coming_soon(self):
         """World numbers the game shows as COMING SOON (Data.Lobby.ComingSoon): they can't be played yet."""
         path = os.path.join(HERE, "..", "..", "src", "ReplicatedStorage", "Shared", "Data", "Lobby.lua")
@@ -1063,7 +1071,11 @@ class Report:
             best = self.tuned_meta["history"][self.tuned_meta["best_round"] - 1]
             fl = best.get("first_loss")
             boss_txt = " boss" if fl and (fl + 1) % 10 == 0 else ""
-            fl_txt = (f" A new player's first run now ends at the wave-{fl + 1}{boss_txt} (at the wave-40 boss before)."
+            wood_fl = self.wooden_first_loss()
+            wood_txt = (f"; one who keeps the free Wooden die, at the wave-{wood_fl}{' boss' if wood_fl % 10 == 0 else ''} "
+                        "(at the wave-30 boss before)" if wood_fl and wood_fl <= 100 else "")
+            fl_txt = (f" The model's new player (who buys the Iron die with the 300 starting Coins first) now ends its "
+                      f"first run at the wave-{fl + 1}{boss_txt} (at the wave-40 boss before){wood_txt}."
                       if fl and fl < 100 else "")
             out.append(f"- **Grasslands' first {up} waves are harder** (your 'make waves 1-25 harder now', 2026-12-18): "
                        f"a new player's turrets use about {loads[0][1]:.0%} of their damage on wave {loads[0][0]} and "

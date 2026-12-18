@@ -8,7 +8,7 @@ Written by `tools/balance/report.py` from the tuned numbers in `tools/balance/ou
 
 - **Tuned:** rebirths at 0.8, 3.0, 7.0, 14.2, 27.9 h (targets -, -, 7, 14, 28), all 8 worlds in 28 h. Skip a rebirth and you hit a wall (0 rebirths: Grasslands 89, 1 rebirth: Desert 79, 2 rebirths: Snow 87, 3 rebirths: Ocean 84).
 
-- **Grasslands' first 25 waves are harder** (your 'make waves 1-25 harder now', 2026-12-18): a new player's turrets use about 30% of their damage on wave 1 and 60% on wave 24 (13% and 20% before), so the first bosses are a real test. A new player's first run now ends at the wave-30 boss (at the wave-40 boss before). From wave 26 monsters grow 10.5% a wave, so a player who never rebirths still gets stuck around wave 90. One Divine or rarer turret alone still clears every Grasslands wave (section 2).
+- **Grasslands' first 25 waves are harder** (your 'make waves 1-25 harder now', 2026-12-18): a new player's turrets use about 30% of their damage on wave 1 and 60% on wave 24 (13% and 20% before), so the first bosses are a real test. The model's new player (who buys the Iron die with the 300 starting Coins first) now ends its first run at the wave-30 boss (at the wave-40 boss before); one who keeps the free Wooden die, at the wave-10 boss (at the wave-30 boss before). From wave 26 monsters grow 10.5% a wave, so a player who never rebirths still gets stuck around wave 90. One Divine or rarer turret alone still clears every Grasslands wave (section 2).
 
 - **A turret and a structure slot every 25 waves** (your ask of 2026-12-18): the model fights waves 26–50 with one more turret, 51–75 with two and 76–100 with three, on top of what rebirths add, and the tuned numbers count them.
 

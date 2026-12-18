@@ -581,9 +581,15 @@ What changed (details: D4, D20 and D32 in CLAUDE.md, the `docs/BUILT.md` entries
    and 5 again (their numbers changed). Compare health with `lune run tools/balance/spot_check.luau`. For the one-turret
    runs write the times as in Part 14 step 2: `StarbinderArbalest` and `CometTailPrism` at night must still clear wave
    99 and the wave-100 boss; if one doesn't, say by how much.
-4. The bot on a fresh profile at the new numbers (as in Part 14 step 3), saved as
-   `tools/balance/measured/play-2026-12-18-bot-early`: write its last wave and the `load` column on waves 1, 10 and 24
-   into the FIXES line "make waves 1-25 harder now". Then the bot again with the HEALTH slider at x0.5 and at x2: last
+4. The bot on a fresh profile at the new numbers (as in Part 14 step 3). The bot never buys a die, so it plays the
+   free Wooden die like a brand-new player who presses PLAY at once; save it as
+   `tools/balance/measured/play-2026-12-18-bot-early`. Then once more on a fresh profile given the Iron die first
+   (admin PROGRESS, die Iron; the balance model's new player buys Iron with its 300 starting Coins before its first
+   run), saved as `play-2026-12-18-bot-early-iron`. The model expects the Wooden run to lose at the wave-10 boss and
+   the Iron run at the wave-30 boss; it leaves out night and destroyed turrets, so both may end sooner. For each run
+   write into the FIXES line "make waves 1-25 harder now" its last wave, how it ended, whether that wave was at night,
+   and the `taken`, `hp_min` and `lost_t` columns on waves 1, 5, 9 and 10 (the play log has no load column: the cloud
+   session works the load out from the CSV). Then the Wooden bot again with the HEALTH slider at x0.5 and at x2: last
    waves only.
 5. Don't change any balance number from these results. The user picks the strength by feel with the sliders.
 

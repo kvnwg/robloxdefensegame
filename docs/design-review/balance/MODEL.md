@@ -196,7 +196,14 @@ A few constants can't be read from the data, so they are first guesses:
 - the potions: the model counts their expected time running, while a real player gets them in lucky streaks;
 - how many monsters stand in reach of each structure that fights (`structure_dps.py`; the model leaves those structures out, section 4);
 - what the monster powers add (section 3): how many monsters a healer or warder reaches and how much of it gets used, how often a front shield faces the shot, what burrowing costs. The admin TOOLS "Power log" counts how often each power goes off in a run; the play log rows show how hard the waves with them were;
-- how far a real new player gets: the model's fresh player first loses at Grasslands 39, the Studio bot (Luck 1 to 3, no upgrades, 2026-12-17) at 22 to 31. The play log (`Services.PlayLog`, D20) records real runs wave by wave.
+- how far a real new player gets. The model's fresh player buys the Iron die (250 of its 300 starting Coins) and a Roll Speed hex before its first run, and first loses at the Grasslands wave-30 boss (2026-12-18 numbers). A brand-new player who presses PLAY at once keeps the free Wooden die (as the Studio bot does): by the model they lose at the wave-10 boss (load 1.20; with AUTO paused, at wave 7). On the numbers before that change the Studio bot (Wooden, Luck 1 to 3, no upgrades) lost at waves 22 to 31 (2026-12-17) and 16 and 26 (2026-12-18). The play log (`Services.PlayLog`, D20) records real runs wave by wave.
+- where players really die. Recomputed with the model's own formula, the bot's run 2 (2026-12-18, old numbers) died at a load of only 0.41 (0.73 at its real spawn pace), and its run 1 died at wave 16 after monsters destroyed 6 of its turrets. The model keeps every turret and doesn't count the player's own health, so load 1 comes later than real deaths. Task: count turret losses (and calibrate the load at which players die) from play logs.
+
+What the model leaves out (found 2026-12-18, to be counted with the next re-tune):
+- **night.** Grasslands monsters spawned at night have `NightEnemyHealthMult` (1.25) x health, for `NightFraction` (40%) of the 240 s day cycle. The reference player's loads are daytime loads (only `SoloClear` counts night), so its Grasslands waves are about 10% harder on average than the model says, and 25% at night: with every wave at night the model's own fresh player loses at the wave-20 boss.
+- **the Rush** (D11). While a defence holds, a wave spawns about 5x faster (the bot's waves came in 1.4 to 7.7 s). The load uses the normal spawn window, so the waves that feel easy are harder than their load says.
+- **the Index's "every trait" bonus** (+10% Luck) is counted from the first roll. It really needs the Perfect trait, roughly 150 or more items in, so early loads read 3 to 5% low.
+- **twist waves.** The wave-25 SIEGE is about 50% harder than wave 24 for the new player, and the `Early` fit pins wave 24 only.
 
 The PC session can measure them in Studio with a probe script (see `BRIEF.md`) and write `tools/balance/calibration.json`. Then the tuner runs again with real numbers.
 
