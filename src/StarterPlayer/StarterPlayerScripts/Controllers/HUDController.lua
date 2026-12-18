@@ -391,6 +391,23 @@ function HUDController:Start()
 		local ready = tonumber(runState:GetAttribute("WaveReady")) or 0
 		local pressed = player:GetAttribute("WaveReady") == true
 		local waiting = runState:GetAttribute("WaveWaiting") == true
+		-- the run's first wave waits for the First Round Buff (user 2026-12-18, "the start of every map needs 20
+		-- rolls or else how tf will someone play"; RunState BuffHold): the strip is greyed, says the free rolls left
+		-- and fills as they come in; a press is refused with a toast. Then it turns into START WAVE / the countdown.
+		local hold = tonumber(runState:GetAttribute("BuffHold")) or 0
+		if hold > 0 then
+			local mine = math.max(0, math.floor(tonumber(player:GetAttribute("FirstRoundRolls")) or 0))
+			local total = math.max(1, tonumber(GameConfig.AutoRoll.FirstRoundRolls) or 20)
+			startBtn.Text = mine > 0 and ((mine == 1 and "1 FREE ROLL" or (mine .. " FREE ROLLS")) .. " LEFT")
+				or "TEAM IS ROLLING"
+			startBtn.BackgroundColor3 = Color3.fromRGB(120, 124, 138)
+			startPulse.Scale = 1
+			countAt = nil
+			countFill.Visible = true
+			local done = mine > 0 and 1 - mine / total or 1 - hold / (total * math.max(1, need))
+			countFill.Size = UDim2.fromScale(math.clamp(done, 0, 1), 1)
+			return
+		end
 		if not (at > 0 and not (pressed and waiting)) then countFill.Visible, countAt = false, nil end
 		if pressed and waiting then
 			startBtn.Text = "READY " .. ready .. "/" .. need
@@ -419,7 +436,8 @@ function HUDController:Start()
 	end
 	player:GetAttributeChangedSignal("AutoWaveOn"):Connect(refreshWaveCtl)
 	player:GetAttributeChangedSignal("WaveReady"):Connect(refreshWaveCtl)
-	for _, name in ipairs({ "WaveWaiting", "WaveReady", "WaveReadyNeed", "NextWaveAt", "AugmentPick" }) do
+	player:GetAttributeChangedSignal("FirstRoundRolls"):Connect(refreshWaveCtl)
+	for _, name in ipairs({ "WaveWaiting", "WaveReady", "WaveReadyNeed", "NextWaveAt", "AugmentPick", "BuffHold" }) do
 		runState:GetAttributeChangedSignal(name):Connect(refreshWaveCtl)
 	end
 

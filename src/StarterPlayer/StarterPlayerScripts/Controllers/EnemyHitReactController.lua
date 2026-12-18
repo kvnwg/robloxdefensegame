@@ -18,7 +18,13 @@
 --    Player and no StopKinds kind in its source wouldn't stop the monster on the server, but this client would still
 --    hold its walk for a moment: give new damage a source.)
 -- Restore(model) puts a monster's own look back at once: EnemyRagdollController calls it before it copies a killed
--- monster, so a ragdoll is never white.
+-- monster that gets no kill flash.
+--  * Kill (Data.HitReact.Kill, 2026-12-18): a hit that kills goes straight to the ragdoll, and strong turrets kill with
+--    nearly every hit, so the flash and the stop above almost never showed. EnemyRagdollController asks
+--    KillFlash(model) when a monster dies: it turns the monster white where it stands and returns how long it stands
+--    (nil = no flash: off screen, too far, over budget). Then the ragdoll controller calls EndKill (own look back),
+--    copies it and hands the copy to FromWhite (white, easing back to its colours as it falls), or, with no ragdoll,
+--    FadeOut (it fades out where it stood, still white).
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,6 +33,7 @@ local HitReact = require(RS:WaitForChild("Shared"):WaitForChild("Data"):WaitForC
 local HitReactRules = require(RS:WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("HitReactRules"))
 
 local FLASH = HitReact.Flash or {}
+local KILL = HitReact.Kill or {}
 
 local EnemyHitReactController = {}
 EnemyHitReactController.Flinch = HitReact.Flinch or {} -- read by EnemyAnimController
@@ -36,6 +43,9 @@ local react = {} -- [model] = { Model, Hp, Boss?, StopUntil, ImmuneUntil, StopAt
 local active = {} -- [state] = true while it flashes
 local startsLeft = 0
 local lowFx = false
+local kills = {} -- [model] = { Model, Parts, Glow? } while a killed monster stands white (KillFlash)
+local fades = {} -- [record] = true: ragdolls easing back from white (FromWhite), originals fading out (FadeOut)
+local killStartsLeft = 0
 
 local WHITE = typeof(FLASH.Color) == "Color3" and FLASH.Color or Color3.new(1, 1, 1)
 local GLOW = nil -- the material while white (Flash.Material), or nil to keep the parts' own
@@ -173,9 +183,49 @@ local function onHit(r, now: number)
 	end
 end
 
--- Each frame: new flash budget, flashes move on to their fade steps and end.
+-- Kill records (Data.HitReact.Kill) moving on: a ragdoll eases from white to its own colours in Steps steps after a
+-- short full-white start; an original with no ragdoll fades out where it stood, then its Done runs.
+local function stepFades(now: number)
+	for f in pairs(fades) do
+		local e = now - f.T0
+		local gone = not f.Model.Parent
+		local segments = f.Steps + 1
+		if gone or e >= f.Seconds then
+			fades[f] = nil
+			if f.Out then
+				for _, p in ipairs(f.Out) do
+					p.LocalTransparencyModifier = 1
+				end
+				if f.Done then
+					task.defer(f.Done) -- after this loop (it must not add to `fades` while it runs)
+				end
+			elseif not gone then
+				restore(f)
+			end
+		else
+			local k = math.min(f.Steps, math.floor(e / f.Seconds * segments))
+			if k >= 1 and k ~= f.Step then
+				f.Step = k
+				if f.Out then
+					local a = k / segments
+					for _, p in ipairs(f.Out) do
+						p.LocalTransparencyModifier = a
+					end
+				else
+					fadeTo(f, k / segments)
+				end
+			end
+		end
+	end
+end
+
+-- Each frame: new flash budgets, flashes move on to their fade steps and end.
 local function step(now: number)
 	startsLeft = lowFx and (FLASH.LowFxMaxStartsPerFrame or 2) or (FLASH.MaxStartsPerFrame or 6)
+	killStartsLeft = lowFx and (KILL.LowFxMaxStartsPerFrame or 3) or (KILL.MaxStartsPerFrame or 8)
+	if next(fades) ~= nil then
+		stepFades(now)
+	end
 	if next(active) == nil then
 		return
 	end
@@ -247,6 +297,128 @@ function EnemyHitReactController.Restore(model: Instance)
 		endFlash(r, os.clock())
 	end
 	r.NextFlash = math.huge
+end
+
+-- A monster was killed (EnemyRagdollController, as it dies): it turns white where it stands and holds its pose.
+-- Returns how many seconds it stands (Kill.PauseSeconds, bosses BossPauseSeconds), or nil when it gets no kill flash
+-- (off, off screen, farther than Kill.MaxDistance, or over this frame's budget): then it falls at once as before.
+function EnemyHitReactController.KillFlash(model: Instance): number?
+	if KILL.Enabled == false or killStartsLeft <= 0 or kills[model] or not model:IsA("Model") then
+		return nil
+	end
+	local root = model.PrimaryPart or model:FindFirstChild("Root")
+	local cam = workspace.CurrentCamera
+	if not root or not root:IsA("BasePart") or not cam then
+		return nil
+	end
+	local pos = root.Position
+	if (pos - cam.CFrame.Position).Magnitude > (KILL.MaxDistance or 220) then
+		return nil
+	end
+	if KILL.OnScreenOnly ~= false then
+		local _, onScreen = cam:WorldToViewportPoint(pos)
+		if not onScreen then
+			return nil
+		end
+	end
+	-- a hit flash still on it ends first, so the parts list holds its own colours
+	local r = react[model]
+	local parts
+	if r then
+		if r.FlashAt then
+			endFlash(r, os.clock())
+		end
+		r.NextFlash = math.huge
+		parts = r.Parts
+	end
+	parts = parts or collect(model)
+	if #parts == 0 then
+		return nil
+	end
+	killStartsLeft -= 1
+	local pause = KILL.PauseSeconds or 0.2
+	if model:GetAttribute("IsBoss") == true then
+		pause = KILL.BossPauseSeconds or pause
+	end
+	local rec = { Model = model, Parts = parts, Until = os.clock() + pause }
+	paintWhite(rec, not lowFx and GLOW or nil)
+	kills[model] = rec
+	-- monsters played by animation clips hold their pose too (the procedural rigs already stand: EnemyAnimController
+	-- stopped moving them when they left workspace.Enemies)
+	local ctrl = model:FindFirstChildWhichIsA("AnimationController", true) or model:FindFirstChildWhichIsA("Humanoid", true)
+	local animator = ctrl and ctrl:FindFirstChildOfClass("Animator")
+	if animator then
+		for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+			track:AdjustSpeed(0)
+		end
+	end
+	return pause
+end
+
+-- Seconds left of a killed monster's white pause (0 when it has none): PolishFxController holds its death poof and
+-- sound until the pause ends, so they come as it falls.
+function EnemyHitReactController.KillPauseLeft(model: Instance): number
+	local rec = kills[model]
+	if not rec or not rec.Until then
+		return 0
+	end
+	return math.max(0, rec.Until - os.clock())
+end
+
+-- The kill pause is over and a ragdoll will be copied from it: its own look comes back first.
+function EnemyHitReactController.EndKill(model: Instance)
+	local rec = kills[model]
+	if not rec then
+		return
+	end
+	kills[model] = nil
+	restore(rec)
+end
+
+-- A ragdoll copied from a monster after its kill pause: it starts white and eases back to its own colours over
+-- `seconds` as it falls (plain white: no Neon on parts the physics is moving).
+function EnemyHitReactController.FromWhite(model: Instance, seconds: number?)
+	local parts = collect(model)
+	if #parts == 0 then
+		return
+	end
+	local f = {
+		Model = model,
+		Parts = parts,
+		T0 = os.clock(),
+		Seconds = math.max(seconds or KILL.FadeSeconds or 0.18, 0.02),
+		Steps = math.max(1, math.floor(KILL.FadeSteps or 3)),
+		Step = 0,
+	}
+	paintWhite(f, nil)
+	fades[f] = true
+end
+
+-- No ragdoll took over after the kill pause (farther than the ragdoll radius, Settings > Performance): the monster
+-- fades out where it stood, still white, then `done` runs (EnemyRagdollController hides it for good).
+function EnemyHitReactController.FadeOut(model: Instance, seconds: number?, done: (() -> ())?)
+	kills[model] = nil -- it stays white: the server removes it moments later
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 1 and d.LocalTransparencyModifier < 1 then
+			parts[#parts + 1] = d
+		end
+	end
+	if #parts == 0 then
+		if done then
+			task.spawn(done)
+		end
+		return
+	end
+	fades[{
+		Model = model,
+		Out = parts,
+		T0 = os.clock(),
+		Seconds = math.max(seconds or KILL.FadeOutSeconds or 0.15, 0.02),
+		Steps = 3,
+		Step = 0,
+		Done = done,
+	}] = true
 end
 
 -- For EnemyAnimController: is this monster standing from a hit at `now` (os.clock), and how far it is rocked back

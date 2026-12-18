@@ -30,12 +30,15 @@ return {
 	-- FadeSeconds in FadeSteps steps. A monster that is flashing, or stopped flashing less than Gap seconds ago
 	-- (bosses BossGap), waits. So one under steady fire flickers about 3 times a second at most (bosses about 2.4)
 	-- instead of staying white or strobing: the usual safe limit for flashing lights is 3 flashes a second.
+	-- (2026-12-18, user: "they don't flash white and pause for 0.2 seconds when hit right now") the flash lasts the
+	-- whole stop: white for HoldSeconds, then back over FadeSeconds (0.2 s in all; it was 0.05 + 0.06 s, one or two
+	-- frames at Studio's frame rate). With Gap that is at most 1 / (0.2 + 0.23) = 2.3 flashes a second.
 	Flash = {
 		Enabled = true,
 		Color = Color3.fromRGB(255, 255, 255),
 		Material = "Neon",
-		HoldSeconds = 0.05,
-		FadeSeconds = 0.06,
+		HoldSeconds = 0.1,
+		FadeSeconds = 0.1,
 		FadeSteps = 2,
 		Gap = 0.23,
 		BossGap = 0.3,
@@ -44,8 +47,30 @@ return {
 		-- LowFxMaxStartsPerFrame, and no glow
 		MaxStartsPerFrame = 6,
 		LowFxMaxStartsPerFrame = 2,
-		MaxDistance = 140, -- studs from the camera
+		MaxDistance = 220, -- studs from the camera (was 140: hits farther out never flashed)
 		OnScreenOnly = true,
 		MaxParts = 40, -- parts recoloured per monster at most (the biggest first)
+	},
+
+	-- The kill (client, EnemyHitReactController + EnemyRagdollController). A hit that kills used to go straight to the
+	-- ragdoll, and Epic and rarer turrets kill with nearly every hit (tools/balance/hit_share.luau: Legendary and up
+	-- with every hit of every Grasslands wave), so with strong turrets nothing ever flashed or paused. Now a killed
+	-- monster stands where it was hit, white (glowing), for PauseSeconds (bosses BossPauseSeconds), then falls apart
+	-- and eases back from white to its own colours over FadeSeconds as it tumbles. A kill that makes no ragdoll (farther
+	-- than Fx.Ragdoll.Radius, or Settings > Performance) stands white and fades out where it stood over FadeOutSeconds.
+	-- Every kill counts, whatever killed it. Budget: at most MaxStartsPerFrame kill flashes start a frame (with
+	-- Settings > Performance LowFxMaxStartsPerFrame, and no glow); the rest fall at once as before. Only on screen
+	-- within MaxDistance of the camera. The pause is the client's own: the server has already removed the monster.
+	Kill = {
+		Enabled = true,
+		PauseSeconds = 0.2,
+		BossPauseSeconds = 0.3,
+		FadeSeconds = 0.18,
+		FadeSteps = 3,
+		FadeOutSeconds = 0.15,
+		MaxStartsPerFrame = 8,
+		LowFxMaxStartsPerFrame = 3,
+		MaxDistance = 220,
+		OnScreenOnly = true,
 	},
 }

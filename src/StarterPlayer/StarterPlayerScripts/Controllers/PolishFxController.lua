@@ -260,6 +260,23 @@ local function setupEnemy(model)
 	}
 end
 
+-- EnemyHitReactController (loaded on first use; false if missing): a killed monster may stand white a moment first
+local hitReact
+local function killPauseLeft(model)
+	if hitReact == nil then
+		local mod = script.Parent:FindFirstChild("EnemyHitReactController")
+		local ok, m = pcall(function()
+			return mod and require(mod)
+		end)
+		hitReact = (ok and type(m) == "table" and m.KillPauseLeft) and m or false
+	end
+	if not hitReact then
+		return 0
+	end
+	local ok, left = pcall(hitReact.KillPauseLeft, model)
+	return ok and type(left) == "number" and left or 0
+end
+
 local function onEnemyRemoved(model)
 	local entry = enemies[model]
 	enemies[model] = nil
@@ -270,9 +287,18 @@ local function onEnemyRemoved(model)
 	if not near(pos, FX_RADIUS) then
 		return
 	end
-	poof(pos, entry.Color, math.clamp(entry.Size, 0.6, 4))
-	AudioController.PlayAt("EnemyDeath", pos)
 	lastKill = { Pos = pos, Time = os.clock() }
+	local function burst()
+		poof(pos, entry.Color, math.clamp(entry.Size, 0.6, 4))
+		AudioController.PlayAt("EnemyDeath", pos)
+	end
+	-- a killed monster that stands white first (Data.HitReact.Kill) gets its poof and sound as it falls
+	local wait = killPauseLeft(model)
+	if wait > 0.01 then
+		task.delay(wait, burst)
+	else
+		burst()
+	end
 end
 
 local stompAcc = 0

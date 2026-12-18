@@ -118,12 +118,44 @@ end
 -- them are auto, the wave starts after `seconds` (NextWaveAt), and any press starts it at once.
 -- RunState: WaveWaiting (waiting for presses), WaveReady / WaveReadyNeed, NextWaveAt (auto countdown).
 local waveReady = {}
-local function intermission(id, seconds)
+-- holdBuff (the run's first break): the wave waits while First Round Buff rolls are still coming
+-- (RollService:BuffHold, RunState BuffHold; user request 2026-12-18, "the start of every map needs 20 rolls or else
+-- how tf will someone play"): presses are refused and the AUTO WAVE countdown starts once it is 0. After
+-- AutoRoll.FirstRoundHoldMax seconds the hold lifts, so a stalled roll can never stall the run.
+local function intermission(id, seconds, holdBuff)
 	set("State", "Intermission")
 	table.clear(waveReady)
 	for _, p in ipairs(Players:GetPlayers()) do p:SetAttribute("WaveReady", nil) end
 	local autoSince = nil
+	local holdUntil = holdBuff and now() + (GameConfig.AutoRoll.FirstRoundHoldMax or 120) or 0
+	local RollService = require(script.Parent.RollService)
 	while current(id) and not skipTo do
+		local hold = 0
+		if holdBuff then
+			hold = RollService:BuffHold()
+			if hold > 0 and now() >= holdUntil then
+				warn(("[RunManager] First Round Buff hold lifted after %ds with %d roll(s) left"):format(
+					GameConfig.AutoRoll.FirstRoundHoldMax or 120, hold))
+				hold, holdBuff = 0, false
+			elseif hold <= 0 then
+				holdBuff = false -- used up: the break goes on as any other (it never holds again this break)
+			end
+		end
+		set("BuffHold", hold)
+		if hold > 0 then
+			-- nobody can start the wave yet; presses made before the hold are dropped (refused at the request)
+			table.clear(waveReady)
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p:GetAttribute("WaveReady") ~= nil then p:SetAttribute("WaveReady", nil) end
+			end
+			autoSince = nil
+			set("WaveReady", 0)
+			set("WaveReadyNeed", #Players:GetPlayers())
+			set("NextWaveAt", 0)
+			set("WaveWaiting", false)
+			task.wait(0.15)
+			continue
+		end
 		local list = Players:GetPlayers()
 		local nReady, anyPressed = 0, false
 		for _, p in ipairs(list) do
@@ -153,6 +185,7 @@ local function intermission(id, seconds)
 	end
 	set("WaveWaiting", false)
 	set("NextWaveAt", 0)
+	set("BuffHold", 0)
 	table.clear(waveReady)
 	for _, p in ipairs(Players:GetPlayers()) do p:SetAttribute("WaveReady", nil) end
 end
@@ -200,7 +233,7 @@ local function endRun(state)
 end
 
 local function runLoop(id)
-	intermission(id, GameConfig.Run.FirstWaveDelay)
+	intermission(id, GameConfig.Run.FirstWaveDelay, true) -- the run's first break waits for the First Round Buff
 	while current(id) do
 		if skipTo then
 			EnemyService:ClearAll()
@@ -690,6 +723,15 @@ function RunManager:Init()
 			opts = type(opts) == "table" and opts or {}
 			self:StartRun({ World = opts.World, Continue = opts.Continue == true })
 		elseif action == "NextWave" and state == "Intermission" and RunState:GetAttribute("AugmentPick") ~= true then
+			local hold = tonumber(RunState:GetAttribute("BuffHold")) or 0
+			if hold > 0 then
+				-- the run's first wave waits for the First Round Buff (2026-12-18)
+				local mine = tonumber(player:GetAttribute("FirstRoundRolls")) or 0
+				Remotes.Notify:FireClient(player, mine > 0
+					and ("Your %d free roll%s come first"):format(mine, mine == 1 and "" or "s")
+					or "Wave 1 waits for your team's free rolls", "info")
+				return
+			end
 			waveReady[player] = true
 			player:SetAttribute("WaveReady", true)
 		elseif action == "ReturnToLobby" then

@@ -66,7 +66,9 @@ end
 
 local DEFS = {
 	{ Name = "Shop", Text = "Shop", Module = "ShopPanel", Icon = "Shop", Tip = "Shop: game passes and items" },
-	{ Name = "Rebirth", Text = "Rebirth", Module = "RebirthPanel", Icon = "Rebirth", Show = function() return not inRunNow() end,
+	-- in runs too (user 2026-12-18, "where even is rebirth anymore?": it hid in runs from 2026-12-14 to 2026-12-18 and
+	-- looked gone): the menu shows the progress to the next rebirth, and its button reads "Finish run" until the lobby
+	{ Name = "Rebirth", Text = "Rebirth", Module = "RebirthPanel", Icon = "Rebirth",
 		Dot = function()
 			return (tonumber(player:GetAttribute("RebirthPoints")) or 0) > 0 or player:GetAttribute("RebirthReady") == true
 				or ProfileController.Get().RebirthCan == true
@@ -489,7 +491,7 @@ function ProgressMenuController:Start()
 		grid.Size = UDim2.new(1, 0, 0, math.max(0, rows * TC.Size + (rows - 1) * TC.Gap))
 	end
 
-	-- tiles and tabs that only make sense sometimes (Rebirth outside a run, Stats in one); a hidden one closes its menu
+	-- tiles and tabs that only make sense sometimes (the Stats tab, in a run); a hidden one closes its menu
 	local function refreshTiles()
 		for _, t in ipairs(tiles) do
 			if t.Def.Show then

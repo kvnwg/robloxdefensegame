@@ -12,6 +12,9 @@
 --     random tumble.
 -- Limits and timings: Data.Fx.Ragdoll. With Settings > Performance (player attribute LowFx) it is skipped
 -- unless Fx.Ragdoll.LowFx is true.
+-- Kill pause (Data.HitReact.Kill, 2026-12-18): first the killed monster stands where it was hit, white, for a moment
+-- (EnemyHitReactController.KillFlash); then the copy is made and eases back from white as it falls (FromWhite), or,
+-- with no ragdoll, the monster fades out where it stood (FadeOut). Kills over the flash budget fall at once.
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -77,11 +80,14 @@ local function ownerOf(p, isBone)
 	return nil
 end
 
--- the original stays a moment on the server: hide it here (parts, health bar, effects), whether or not it ragdolls
-local function hideOriginal(model)
+-- the original stays a moment on the server: hide it here (parts, health bar, effects), whether or not it ragdolls;
+-- `partsToo` false keeps its body showing (it stands white through a kill pause, Data.HitReact.Kill)
+local function hideOriginal(model, partsToo)
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
-			d.LocalTransparencyModifier = 1
+			if partsToo ~= false then
+				d.LocalTransparencyModifier = 1
+			end
 		elseif d:IsA("LayerCollector") then
 			d.Enabled = false
 		elseif d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Beam") or d:IsA("Trail") then
@@ -103,12 +109,19 @@ local function strip(clone)
 	end
 end
 
-local function ragdoll(model)
-	if not folder or lowFx() then return end
+-- would this monster ragdoll right now (on, close enough to the camera)? The part budget is checked in ragdoll.
+local function canRagdoll(model)
+	if not folder or lowFx() then return false end
 	local root = model:FindFirstChild("Root") or model.PrimaryPart
 	local cam = workspace.CurrentCamera
-	if not root or not cam then return end
-	if (root.Position - cam.CFrame.Position).Magnitude > cfg("Radius", 120) then return end
+	if not root or not cam then return false end
+	return (root.Position - cam.CFrame.Position).Magnitude <= cfg("Radius", 120)
+end
+
+-- returns the ragdoll Model it made, or nil
+local function ragdoll(model)
+	if not canRagdoll(model) then return end
+	local root = model:FindFirstChild("Root") or model.PrimaryPart
 
 	-- bones: parts moved by Motor6Ds (plus the root they hang from)
 	local isBone, motors = {}, {}
@@ -273,11 +286,11 @@ local function ragdoll(model)
 			clear(entry)
 		end)
 	end)
+	return rag
 end
 
--- a monster killed mid-flash gets its own colours back before the copy, so its ragdoll is never white
 local hitReact -- EnemyHitReactController (loaded on first use; false if missing)
-local function unflash(model)
+local function hitReactMod()
 	if hitReact == nil then
 		local mod = script.Parent:FindFirstChild("EnemyHitReactController")
 		local ok, m = pcall(function()
@@ -285,16 +298,65 @@ local function unflash(model)
 		end)
 		hitReact = (ok and type(m) == "table" and m.Restore) and m or false
 	end
-	if hitReact then
-		pcall(hitReact.Restore, model)
+	return hitReact
+end
+
+-- a monster killed mid-flash with no kill flash gets its own colours back before the copy
+local function unflash(model)
+	local hr = hitReactMod()
+	if hr then
+		pcall(hr.Restore, model)
 	end
 end
 
-local function die(model)
+-- the kill flash (Data.HitReact.Kill): seconds the killed monster stands white, or nil
+local function killFlash(model)
+	local hr = hitReactMod()
+	if not (hr and hr.KillFlash) then return nil end
+	local ok, pause = pcall(hr.KillFlash, model)
+	if ok and type(pause) == "number" and pause > 0 then return pause end
+	return nil
+end
+
+local function fallNow(model)
 	unflash(model)
 	local ok, err = pcall(ragdoll, model)
 	if not ok then warn("[EnemyRagdollController] " .. tostring(err)) end
 	hideOriginal(model)
+end
+
+local function die(model)
+	local pause = killFlash(model)
+	if not pause then
+		fallNow(model)
+		return
+	end
+	-- (2026-12-18, user: "they don't flash white and pause for 0.2 seconds when hit right now") a killing hit never
+	-- showed the flash or the stop; now the monster stands white where it was hit for `pause`, its health bar and
+	-- effects gone at once, then falls apart easing back to its colours, or fades out where it stood
+	hideOriginal(model, false)
+	task.delay(pause, function()
+		local hr = hitReactMod()
+		if model.Parent and canRagdoll(model) then
+			pcall(hr.EndKill, model) -- its own colours back: the ragdoll is copied from them
+			local ok, rag = pcall(ragdoll, model)
+			if not ok then
+				warn("[EnemyRagdollController] " .. tostring(rag))
+				rag = nil
+			end
+			if rag then
+				pcall(hr.FromWhite, rag)
+			end
+			hideOriginal(model)
+			return
+		end
+		local ok = pcall(hr.FadeOut, model, nil, function()
+			hideOriginal(model)
+		end)
+		if not ok then
+			hideOriginal(model)
+		end
+	end)
 end
 
 local function watch(model)

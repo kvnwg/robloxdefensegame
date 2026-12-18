@@ -46,7 +46,10 @@ return {
 		WavesToClear = 100,
 		CheckpointEvery = 25, -- solo only
 		BaseInventorySlots = 30,
-		FirstWaveDelay = 40,          -- seconds before wave 1 when AUTO WAVE is on (otherwise: press START WAVE)
+		-- seconds before the run's first wave when AUTO WAVE is on, counted from the moment everyone's First Round
+		-- Buff is used (AutoRoll.FirstRoundRolls; otherwise: press START WAVE). Was 40 from the run start until
+		-- 2026-12-18, when the 20 rolls (about 32 s) could still be rolling as the wave began.
+		FirstWaveDelay = 15,
 		-- Wave flow (user request 2026-12-14): a wave ends only when every enemy is dead; then everyone presses
 		-- START WAVE (co-op: all players, READY n/m) unless they tick AUTO WAVE (profile Settings.AutoWaveOn), which
 		-- starts the next wave after the world's BreakSeconds. A wave whose last enemies stop dying for
@@ -95,9 +98,15 @@ return {
 		FullWarnSeconds = 10, -- how often "Bag full: the weakest item is deleted" is shown (RollService:DiscardOverflow)
 		-- Rolling only during waves (user request 2026-12-16, Shared.Util.RollGate): rolls happen from the moment a
 		-- wave starts until its last monster dies; in the break they wait. Before the first wave of a run (also a run
-		-- continued from a checkpoint) every player gets FirstRoundRolls rolls, the First Round Buff; unused ones are
-		-- gone when the first wave starts. The Nonstop Rolling pass (Data.Monetization, KeepRolling) rolls in breaks.
+		-- continued from a checkpoint) every player gets FirstRoundRolls rolls, the First Round Buff. The Nonstop
+		-- Rolling pass (Data.Monetization, KeepRolling) rolls in breaks.
+		-- User request 2026-12-18, "the start of every map needs 20 rolls or else how tf will someone play": the
+		-- run's first wave waits until everyone's buff is used (RunManager, RunState BuffHold = buff rolls still to
+		-- come; START WAVE shows them), and buff rolls roll even with AUTO paused. Only a player who can roll holds it
+		-- (not a co-op player away from the ROLL STATION, nor a Nonstop owner, whose rolls don't use the buff), and
+		-- after FirstRoundHoldMax seconds of the break the wave can start anyway, so nothing can stall a run.
 		FirstRoundRolls = 20,
+		FirstRoundHoldMax = 120,
 		BreakNoteSeconds = 4, -- how often a refused roll request says why (a tap, a Jackpot), per player
 	},
 

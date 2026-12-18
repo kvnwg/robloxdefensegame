@@ -731,7 +731,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 
 ### Run Stats (2026-12-16)
 1. Press Play. The Output has no error and no "Infinite yield" on `RunStats` or `RunUpgradeRequest`. The lobby's left rail has no Run Shop tile.
-2. PLAY SOLO. The Index window's title bar now reads Index | Stats | Quests (Stats only during a run, D33; Rebirth is hidden from the rail). No toast about it.
+2. PLAY SOLO. The Index window's title bar now reads Index | Stats | Quests (Stats only during a run, D33; the Rebirth tile stays on the rail since 2026-12-18 and its button reads "Finish run"). No toast about it.
 3. Open Stats from the Index tile, then with the Coin chip on the roll bar (it opens the Index window on Stats). Before wave 1: Luck equals the roll bar's Luck chip, Coins 0, "No damage yet", tiles 0. Auto Roll runs: ROLLS counts up and BEST PULL shows the rarest item with the same "1 in N" as its Index entry at x1 Luck.
 4. Place a turret, START WAVE 1, keep the panel open. KILLS and DAMAGE climb about once a second; the strongest turret card shows its model, name in tier colours, damage and kills. Leave gold on the ground: COINS MADE shows "+N on the ground"; walk over it: the number moves into COINS MADE.
 5. Place three turrets: #2 and #3 appear under NEXT STRONGEST. Pick one up: "in bag" (or IN BAG on the big card). Sell it: "gone", its damage stays.

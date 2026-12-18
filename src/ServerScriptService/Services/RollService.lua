@@ -281,6 +281,27 @@ function RollService:CloseFirstRoundBuff()
 	if was and rollLog then logLine("First Round Buff closed") end
 end
 
+-- Is this player still rolling their First Round Buff? (the buff is open, rolls are left, and they are spent: a
+-- Nonstop owner's rolls in the break don't use it). Such rolls go on even with AUTO paused (2026-12-18).
+local function buffRolling(player)
+	return buffOpen and (buff[player] or 0) > 0 and not nonstop(player)
+end
+
+-- RunManager: First Round Buff rolls still to come, summed over the players who are rolling them now. The run's
+-- first wave waits while it is above 0 (user request 2026-12-18, "the start of every map needs 20 rolls or else how
+-- tf will someone play"). A co-op player away from the ROLL STATION can't roll there, so they don't hold the others.
+function RollService:BuffHold()
+	if not buffOpen then return 0 end
+	local CoopService = require(script.Parent.CoopService)
+	local n = 0
+	for _, p in ipairs(Players:GetPlayers()) do
+		if buffRolling(p) and RunPlayerService:Get(p) and CoopService:CanUseTerminal(p) then
+			n += buff[p]
+		end
+	end
+	return n
+end
+
 -- Studio DEBUG "Buff 20 / 5 / 0": the First Round Buff at n rolls for every player (nil = the full buff).
 function RollService:SetFirstRoundRolls(n)
 	buffOpen = true
@@ -623,7 +644,8 @@ function RollService:Init()
 			if runActive() then
 				for _, player in ipairs(Players:GetPlayers()) do
 					local s = RunPlayerService:Get(player)
-					if s and player:GetAttribute("AutoRollOn") == true then
+					-- AUTO paused still rolls the First Round Buff: the run's opening rolls (2026-12-18)
+					if s and (player:GetAttribute("AutoRollOn") == true or buffRolling(player)) then
 						self:Roll(player, true)
 					end
 				end
