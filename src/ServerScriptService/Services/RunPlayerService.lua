@@ -184,6 +184,9 @@ function RunPlayerService:Init()
 		local reward = (enemyState.Data.CoinReward or 0) * c.KillGrowthPerWave ^ (wave - 1) * self:WorldScale()
 			* require(RS.Shared.Util.WaveMath).RewardMult(enemyState.Data) -- hordes: each mob is worth less
 			* (boss and (c.BossBounty or 1) or 1)
+			-- monster powers (EnemyService:Spawn CoinMult): a summoned minion or a split copy pays its CoinFrac, an elite
+			-- Data.Elites CoinMult (a boss of a pair pays its full Coins)
+			* (tonumber(enemyState.CoinMult) or 1)
 		-- the gold drops where the monster fell (on the ground under flyers); walk over it to collect it
 		local g = enemyState.Ground or enemyState.Position
 		local dropAt = g and Vector3.new(g.X, EnemyService:GroundY(g.X, g.Z), g.Z)

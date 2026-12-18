@@ -5,6 +5,11 @@
 -- RunState WaveLive (user request 2026-12-16, rolling only during waves): true from the moment a wave starts until its
 -- last monster dies; RollService rolls only then, plus the First Round Buff before the first wave (opened in StartRun,
 -- closed when the first wave starts) and for Nonstop Rolling pass owners (Shared.Util.RollGate).
+-- Monster variety (user request 2026-12-18, "also i need more monster variance, playing against the same monsters for
+-- 100 rounds is so boring"; docs/design-review/monster-variety/CONTRACT.md): each wave picks from its act's roster
+-- (WaveMath.PickEnemy), a twist wave (WaveMath.TwistFor; RunState Twist) from its kind of monster, Swarm monsters come in
+-- packs, regular monsters can come as elites (Data.Elites), and a boss wave can bring a pair (WaveMath.BossesFor).
+-- Services.MonsterPowers runs the powers; it gets its monsters' numbers from statsFor here.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -15,6 +20,9 @@ local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Worlds = require(Data:WaitForChild("Worlds"))
 local Enemies = require(Data:WaitForChild("Enemies"))
 local WaveMath = require(RS.Shared.Util:WaitForChild("WaveMath"))
+local WaveTwists = require(Data:WaitForChild("WaveTwists"))
+local Elites = require(Data:WaitForChild("Elites"))
+local Admin = require(Data:WaitForChild("Admin"))
 
 local CombatService = require(script.Parent.CombatService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -23,6 +31,7 @@ local RunPlayerService = require(script.Parent.RunPlayerService)
 local PlacementService = require(script.Parent.PlacementService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local AugmentService = require(script.Parent.AugmentService)
+local MonsterPowers = require(script.Parent.MonsterPowers)
 local secondWindsUsed = 0 -- Second Wind augment uses this run
 local reviveUsed = false -- purchased revive, once per run
 local defeatPending = false -- every player is dead; deciding between revive and GameOver
@@ -44,57 +53,129 @@ local wave = 0
 local playerCount = 1
 local skipTo = nil       -- debug: wave number to jump to
 local rng = Random.new()
+local waveTwist = nil    -- the wave's twist (a Data.WaveTwists entry), nil on a normal wave and between waves
+local twistForced = false -- an admin forced it (admin TOOLS): WaveMath gets it explicitly
+local forcedTwist = nil  -- admin TOOLS: the twist the next wave that isn't a boss wave gets
 
 local function set(key, value) RunState:SetAttribute(key, value) end
 local function now() return workspace:GetServerTimeNow() end
 local function current(id) return id == runId end
 
-local function spawnEnemy(enemy, spawns)
-	local spawnPart = spawns[rng:NextInteger(1, #spawns)]
-	EnemyService:Spawn(enemy, spawnPart, {
-		Health = WaveMath.Health(world, enemy, wave, playerCount, DayNightService:HealthMult()),
-		Damage = WaveMath.Damage(world, enemy, wave),
-		HitMult = WaveMath.PlayerHitMult(enemy, wave), -- share of Damage a player takes (the last boss: 2 hits)
-		StructureDamage = WaveMath.StructureDamage(world, enemy, wave),
+-- a monster's numbers for a spawn now: WaveMath at this wave, the night and the players (and the twist an admin forced).
+-- Services.MonsterPowers uses it too, for the minions and split copies its powers make.
+local function statsFor(enemy)
+	local w = math.max(1, wave)
+	return {
+		Health = WaveMath.Health(world, enemy, w, playerCount, DayNightService:HealthMult(),
+			twistForced and (waveTwist or false) or nil),
+		Damage = WaveMath.Damage(world, enemy, w),
+		HitMult = WaveMath.PlayerHitMult(enemy, w), -- share of Damage a player takes (the last boss: 2 hits)
+		StructureDamage = WaveMath.StructureDamage(world, enemy, w),
 		Speed = enemy.Speed * (world.Waves.EnemySpeedMult or 1) * DayNightService:SpeedMult(),
-	})
+	}
+end
+
+local function spawnEnemy(enemy, spawns, stats)
+	local spawnPart = spawns[rng:NextInteger(1, #spawns)]
+	return EnemyService:Spawn(enemy, spawnPart, stats or statsFor(enemy))
+end
+
+-- One pick of the wave's mix (WaveMath.PickEnemy with the wave's twist): a monster, or a Swarm pack of it round one
+-- spot (each one counts toward the wave's total; at most `room`). A Brutes twist makes them bigger (SizeMult), and each
+-- can come as an elite (WaveMath.EliteChance). Returns how many came.
+local function spawnPick(spawns, room)
+	local twist = waveTwist
+	local enemy = WaveMath.PickEnemy(world, wave, rng, twist)
+	if twist and twist.SizeMult then enemy = MonsterPowers.Bigger(enemy, twist.SizeMult) end
+	local lo, hi = WaveMath.Pack(enemy)
+	local n = math.max(1, math.min(rng:NextInteger(lo, hi), room))
+	local spawnPart = spawns[rng:NextInteger(1, #spawns)]
+	local spread = (GameConfig.Horde and GameConfig.Horde.Spread) or 0
+	local center = Vector3.new(rng:NextNumber(-spread, spread), 0, rng:NextNumber(-spread, spread))
+	local packSpread = n > 1 and (WaveMath.Power(enemy, "Swarm") or {}).PackSpread or 0
+	local chance = WaveMath.EliteChance(wave, twist)
+	for _ = 1, n do
+		local stats = statsFor(enemy)
+		local e = enemy
+		if chance > 0 and rng:NextNumber() < chance then
+			e = MonsterPowers:MakeElite(enemy, stats, MonsterPowers:PickElite(rng))
+		end
+		if n > 1 then -- the pack keeps together
+			stats.Offset = center + Vector3.new(rng:NextNumber(-packSpread, packSpread), 0, rng:NextNumber(-packSpread, packSpread))
+		end
+		EnemyService:Spawn(e, spawnPart, stats)
+	end
+	if n > 1 then MonsterPowers:Count("Swarm") end
+	return n
 end
 
 -- Returns false if the run ended or a skip was requested.
 local function runWave(id)
+	local isBoss = WaveMath.IsBossWave(world, wave)
+	-- the wave's twist (never on a boss wave): its own (WaveMath.TwistFor), or the one an admin forced (TOOLS)
+	waveTwist, twistForced = nil, false
+	if forcedTwist and not isBoss then
+		waveTwist, twistForced, forcedTwist = forcedTwist, true, nil
+		if not WaveMath.TwistFits(world, wave, waveTwist) then
+			print(("[RunManager] Twist %s forced on wave %d: no monster of its kind is in this act, so the wave picks from the"
+				.. " whole act"):format(waveTwist.Id, wave))
+		end
+	elseif not isBoss then
+		waveTwist = WaveMath.TwistFor(world, wave)
+	end
+	set("Twist", waveTwist and waveTwist.Id or "") -- before WaveLive: the play log reads it when the wave starts
 	set("State", "Wave")
 	set("NextWaveAt", 0)
 	set("WaveLive", true)
 	require(script.Parent.RollService):CloseFirstRoundBuff() -- the first wave ends the First Round Buff
-	local isBoss = WaveMath.IsBossWave(world, wave)
-	local bossId = isBoss and WaveMath.BossFor(world, wave) or nil
-	local boss = bossId and Enemies.ById[bossId]
-	Announce:FireAllClients("WaveStart", { Wave = wave, IsBoss = isBoss, BossName = boss and boss.Name or "" })
+	-- the bosses: one, or a pair that come together with HealthMult of their health each (WaveMath.BossesFor)
+	local bosses, names = {}, {}
+	if isBoss then
+		for _, b in ipairs(WaveMath.BossesFor(world, wave)) do
+			local e = Enemies.ById[b.EnemyId]
+			if e then
+				table.insert(bosses, { Enemy = e, HealthMult = b.HealthMult or 1 })
+				table.insert(names, e.Name)
+			end
+		end
+	end
+	local bossName = table.concat(names, " & ")
+	Announce:FireAllClients("WaveStart", {
+		Wave = wave, IsBoss = isBoss, BossName = bossName, BossNames = names, Twist = waveTwist and waveTwist.Id or "",
+	})
 
 	local spawns = EnemyService:GetSpawns()
-	if boss then
-		spawnEnemy(boss, spawns)
-		Announce:FireAllClients("BossSpawn", { BossName = boss.Name })
+	for _, b in ipairs(bosses) do
+		local stats = statsFor(b.Enemy)
+		stats.Health = math.max(1, math.floor(stats.Health * b.HealthMult))
+		spawnEnemy(b.Enemy, spawns, stats)
 	end
+	if #bosses > 0 then Announce:FireAllClients("BossSpawn", { BossName = bossName }) end
 	local started = os.clock()
 	local isFinal = wave >= GameConfig.Run.WavesToClear
 	-- hordes (GameConfig.Horde): CountMult times the mobs in the same time, in small groups, at most MaxAlive at once
 	local H = GameConfig.Horde or {}
 	local mult = H.CountMult or 1
 	local group = math.max(1, math.min(H.GroupSize or 1, mult))
-	local total = WaveMath.EnemyCount(world, wave)
+	-- a twist wave has TwistCountMult times the monsters and spawns them that much faster, in the same time
+	local countMult = WaveMath.TwistCountMult(world, wave, waveTwist or false)
+	local total = WaveMath.WaveCount(world, wave, waveTwist or false)
 	local spawned = 0
 	while spawned < total do
 		if not current(id) or skipTo then return false end
 		if not isFinal and os.clock() - started > (world.Waves.MaxWaveSeconds or 90) then break end
+		local made = 0
 		if EnemyService:Count() < (H.MaxAlive or math.huge) then
 			for _ = 1, math.min(group, total - spawned) do
-				spawnEnemy(WaveMath.PickEnemy(world, wave, rng), spawns)
-				spawned += 1
+				local n = spawnPick(spawns, total - spawned)
+				spawned += n
+				made += n
+				if spawned >= total then break end
 			end
 		end
 		local rush = H.Rush and EnemyService:CountWithin(H.Rush.Radius or math.huge) < (H.Rush.Below or 0) and (H.Rush.IntervalMult or 1) or 1
-		task.wait(world.Waves.SpawnInterval * group / mult * rush)
+		-- the wait follows the monsters that came (a Swarm pack waits as long as that many single spawns would)
+		task.wait(world.Waves.SpawnInterval * math.max(made, group) / mult * rush / countMult)
 	end
 	-- The wave ends only when every enemy is dead (user request 2026-12-14). Enemies whose count stops
 	-- dropping for Run.StuckSeconds are stuck somewhere: the non-boss ones are removed (no rewards).
@@ -224,6 +305,8 @@ local function endRun(state)
 	set("State", state)
 	set("NextWaveAt", 0)
 	set("WaveLive", false)
+	set("Twist", "")
+	waveTwist, twistForced = nil, false
 	require(script.Parent.RollService):CloseFirstRoundBuff()
 	Announce:FireAllClients(state, { Wave = wave })
 	ProgressionService:RunEnded(state, wave, playerCount >= 2) -- co-op clears don't count for rebirth steps
@@ -252,7 +335,11 @@ local function runLoop(id)
 			end
 		end
 		local cleared = runWave(id)
-		if current(id) then set("WaveLive", false) end -- the last monster is dead (or a debug skip): rolling waits
+		waveTwist, twistForced = nil, false -- the break has no twist
+		if current(id) then
+			set("Twist", "")
+			set("WaveLive", false) -- the last monster is dead (or a debug skip): rolling waits
+		end
 		if not current(id) then return end
 		ProgressionService:WavePassed(wave, playerCount >= 2)
 		-- after every boss wave the run pauses while everyone picks an augment
@@ -315,6 +402,9 @@ function RunManager:StartRun(opts)
 	PlacementService:ClearAll()
 	AugmentService:Reset()
 	require(script.Parent.RunStatsService):Reset() -- this run's numbers start from zero (Run Stats panel)
+	MonsterPowers:Reset() -- and the power log
+	waveTwist, twistForced, forcedTwist = nil, false, nil
+	set("Twist", "")
 	secondWindsUsed = 0
 	reviveUsed = false
 	defeatPending = false
@@ -361,6 +451,8 @@ function RunManager:StopToIdle()
 	set("Wave", 0)
 	set("NextWaveAt", 0)
 	set("WaveLive", false)
+	set("Twist", "")
+	waveTwist, twistForced, forcedTwist = nil, false, nil
 	set("State", "Idle")
 end
 
@@ -377,6 +469,58 @@ local function skipWaves(n)
 	if not RunState:GetAttribute("State"):match("^[IW]") or RunState:GetAttribute("State") == "Idle" then return end
 	skipTo = math.clamp(wave + n, 1, GameConfig.Run.WavesToClear)
 end
+
+-- Monster variety tools (admin TOOLS "Monsters", docs/design-review/monster-variety/) -----------------------------
+local function inRun()
+	local st = RunState:GetAttribute("State")
+	return st == "Wave" or st == "Intermission"
+end
+
+-- every monster: this world's roster, then its bosses, then the rest of Data.Enemies
+local function monsterList()
+	local list, seen = {}, {}
+	local function add(e)
+		if e and not seen[e] then
+			seen[e] = true
+			table.insert(list, e)
+		end
+	end
+	for _, r in ipairs(world.Roster or {}) do add(Enemies.ById[r.EnemyId]) end
+	for _, b in ipairs(world.Bosses or {}) do
+		for _, bossId in ipairs(b.EnemyIds or { b.EnemyId }) do add(Enemies.ById[bossId]) end
+	end
+	for _, e in ipairs(Enemies.List) do add(e) end
+	return list
+end
+
+local function describe(e)
+	local powers = {}
+	for name in pairs(WaveMath.Abilities(e)) do table.insert(powers, name) end
+	table.sort(powers)
+	return ("%s (%s%s)"):format(e.Id, e.IsBoss and "boss: " or (e.Minion and "minion: " or ""),
+		#powers > 0 and table.concat(powers, ", ") or "no powers")
+end
+
+-- spawns the monsters in a row in front of the player (Admin.MonsterSpawn); they hunt at once (D7). tweak(stats, enemy)
+-- may change the numbers and returns the enemy to spawn (an elite). They don't count as the wave's own (play log).
+local function spawnRow(player, list, tweak)
+	local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not (root and inRun()) then return 0 end
+	local M = Admin.MonsterSpawn
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	look = look.Magnitude > 0.01 and look.Unit or Vector3.new(0, 0, -1)
+	local side = Vector3.new(-look.Z, 0, look.X)
+	for i, enemy in ipairs(list) do
+		local stats = statsFor(enemy)
+		local e = tweak and tweak(stats, enemy) or enemy
+		stats.At = root.Position + look * M.Distance + side * ((i - (#list + 1) / 2) * M.Gap)
+		stats.Extra = "Admin"
+		EnemyService:Spawn(e, nil, stats)
+	end
+	return #list
+end
+
+local monsterCursor = 0 -- SpawnMonster: where it is in monsterList()
 
 local DEBUG = {
 	KillAll = function() EnemyService:KillAll() end,
@@ -478,8 +622,9 @@ local DEBUG = {
 			end
 		end
 	end,
-	-- SpawnEnemy "id [count] [spawnName]" -> count (default 1, max 30) of that enemy at one gate (or a random one)
-	SpawnEnemy = function(arg)
+	-- SpawnEnemy "id [count] [spawnName]" -> count (default 1, max 30) of that enemy at one gate (or a random one);
+	-- spawnName "near": in a row in front of the player who asked (monster variety: any monster by id near you)
+	SpawnEnemy = function(arg, player)
 		if type(arg) ~= "string" then return end
 		local enemyId, n, spawnName = table.unpack(string.split(arg, " "))
 		local Enemies = require(game:GetService("ReplicatedStorage").Shared.Data.Enemies)
@@ -488,6 +633,12 @@ local DEBUG = {
 			if x.Id == enemyId then e = x break end
 		end
 		if not e or not world then return end
+		if spawnName == "near" then
+			if spawnRow(player, table.create(math.clamp(tonumber(n) or 1, 1, 30), e)) > 0 then
+				print("[RunManager] Spawned " .. describe(e))
+			end
+			return
+		end
 		local spawns = workspace.Map.EnemySpawns:GetChildren()
 		local part = type(spawnName) == "string" and workspace.Map.EnemySpawns:FindFirstChild(spawnName)
 		for _ = 1, math.clamp(tonumber(n) or 1, 1, 30) do
@@ -644,6 +795,64 @@ local DEBUG = {
 	GoldRing = function(_, player)
 		require(script.Parent.CoinDropService):DebugRing(player)
 	end,
+	-- Monsters (admin TOOLS; docs/design-review/monster-variety/): step = 1 the next monster of monsterList() in front of
+	-- you, -1 the one before, 0 the same again; its id and powers go to the Output
+	SpawnMonster = function(step, player)
+		local list = monsterList()
+		if #list == 0 or not inRun() then return end
+		step = math.floor(tonumber(step) or 1)
+		if monsterCursor == 0 then
+			monsterCursor = step < 0 and #list or 1
+		else
+			monsterCursor = (monsterCursor - 1 + step) % #list + 1
+		end
+		local e = list[monsterCursor]
+		spawnRow(player, { e })
+		print(("[RunManager] Monster %d/%d: %s"):format(monsterCursor, #list, describe(e)))
+	end,
+	-- a monster with this power (Data.MonsterPowers name) in front of you, this world's first; a Swarm monster comes
+	-- as a pack, and a monster that heals or shields comes with Admin.MonsterSpawn.Company of this act to help
+	PowerMonster = function(power, player)
+		if type(power) ~= "string" or not inRun() then return end
+		local pick
+		for _, e in ipairs(monsterList()) do
+			if WaveMath.Abilities(e)[power] then
+				pick = e
+				break
+			end
+		end
+		if not pick then
+			print("[RunManager] No monster has the power " .. power)
+			return
+		end
+		local list = { pick }
+		local lo, hi = WaveMath.Pack(pick)
+		for _ = 2, rng:NextInteger(lo, hi) do table.insert(list, pick) end
+		for _ = 1, (Admin.MonsterSpawn.Company or {})[power] or 0 do
+			table.insert(list, WaveMath.PickEnemy(world, math.max(1, wave), rng))
+		end
+		spawnRow(player, list)
+		print("[RunManager] " .. power .. ": " .. describe(pick))
+	end,
+	-- an elite of this kind (Data.Elites id) of this wave's act in front of you
+	SpawnElite = function(kind, player)
+		if not (type(kind) == "string" and Elites.ById[kind]) or not inRun() then return end
+		local enemy = WaveMath.PickEnemy(world, math.max(1, wave), rng)
+		spawnRow(player, { enemy }, function(stats, e)
+			return MonsterPowers:MakeElite(e, stats, kind)
+		end)
+		print(("[RunManager] Elite %s: %s"):format(kind, describe(enemy)))
+	end,
+	-- the next wave that isn't a boss wave gets this twist (Data.WaveTwists id; anything else clears it)
+	ForceTwist = function(twistId)
+		forcedTwist = type(twistId) == "string" and WaveTwists.ById[twistId] or nil
+		print(forcedTwist and ("[RunManager] The next wave that isn't a boss wave gets the twist " .. forcedTwist.Id)
+			or "[RunManager] No forced twist")
+	end,
+	-- how often each monster power went off this run: "[MonsterPowers] Charge 12, Leap 4, ..."
+	PowerLog = function()
+		MonsterPowers:Log()
+	end,
 }
 
 -- Runs a debug action for the admin panel's TOOLS (AdminService checks who asks): actions that touch players touch
@@ -671,6 +880,8 @@ end
 function RunManager:Init()
 	set("IsStudio", IS_STUDIO)
 	set("State", "Idle")
+	set("Twist", "")
+	MonsterPowers:SetStats(statsFor) -- the numbers of the minions and split copies powers make
 
 	-- Every player dead at the same time (D7): Second Wind, then a revive (banked or bought in the
 	-- offer window), else GameOver. Respawns are held while this is decided.

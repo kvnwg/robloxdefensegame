@@ -1,6 +1,7 @@
 -- EnemyHealthBarController: drives the health bar every enemy model carries (EnemyModels builds
 -- Root.HealthBar > Back > Fill) from the enemy's Health / MaxHealth attributes. Regular enemies show
--- the bar only once damaged; bosses always show it. The fill eases toward the new value each frame
+-- the bar only once damaged; bosses and elites always show it (an elite's badge sits on its bar, D35);
+-- a burrowed monster (attribute Burrowed) never shows it. The fill eases toward the new value each frame
 -- (only bars that are still moving are updated) and shifts green -> yellow -> red.
 
 local RS = game:GetService("ReplicatedStorage")
@@ -47,7 +48,9 @@ function EnemyHealthBarController:Start()
 			local max = tonumber(model:GetAttribute("MaxHealth")) or 0
 			local f = max > 0 and math.clamp(hp / max, 0, 1) or 1
 			bar.Target = f
-			gui.Enabled = boss or (f < 0.999 and hp > 0)
+			local elite = model:GetAttribute("Elite")
+			local always = boss or (type(elite) == "string" and elite ~= "")
+			gui.Enabled = (always or (f < 0.999 and hp > 0)) and model:GetAttribute("Burrowed") ~= true
 			if math.abs(bar.Shown - f) > 0.001 then
 				moving[model] = bar
 			end
@@ -63,6 +66,8 @@ function EnemyHealthBarController:Start()
 		end
 		model:GetAttributeChangedSignal("Health"):Connect(update)
 		model:GetAttributeChangedSignal("MaxHealth"):Connect(update)
+		model:GetAttributeChangedSignal("Elite"):Connect(update)
+		model:GetAttributeChangedSignal("Burrowed"):Connect(update)
 		model.AncestryChanged:Connect(function()
 			if not model.Parent then
 				moving[model] = nil

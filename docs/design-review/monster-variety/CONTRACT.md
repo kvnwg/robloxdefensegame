@@ -58,7 +58,8 @@ These are set by the server on enemy models (`workspace.Enemies.*`). Times are `
 | `Burrowed` | bool | It is under the ground (the server keeps the model below the surface; the client draws a mound trail at ground level above it). |
 | `Enraged` | bool | A boss under its Enrage health. |
 | `SlamAt`, `SlamPos`, `SlamRadius`, `SlamSeconds` | number, Vector3, number, number | The telegraph began. The slam lands at `SlamAt + SlamSeconds` on the circle at `SlamPos` (ground height). Cleared after it lands. |
-| `Born` | number | When it came out of a split or a summon. The client scales it in from 0.3. |
+| `Born` | number | When it came out of a split or a summon. The client plays its entrance: a split copy hops out spinning, a summoned minion rises out of the ground (it doesn't scale it in: that would fight the server's sizes and the walk squash). |
+| `BornFrom` | string | Set with `Born`: "Split" or "Summon", how it came. The client picks the entrance (a hop out of the split, a rise out of the ground) from it, also when the unreliable `Split` / `Summon` event was dropped. |
 | `Elite` | string | The elite kind (`Data.Elites` id). |
 
 Existing attributes stay as they are: `EnemyId` (always the real Enemies id, also for bigger copies), `IsBoss`, `Health`, `MaxHealth`, `Scale`, `HitAt`, `Frozen`, `Dead`, `DeathFrom`.
@@ -70,10 +71,10 @@ An `UnreliableRemoteEvent` in `ReplicatedStorage.Remotes`, made by `Services.Mon
 
 | K | Fields | When |
 |---|---|---|
-| `Heal` | `P` Vector3, `R` radius, `T` array of Vector3 (at most `ShowTargets`) | a healer pulses |
+| `Heal` | `P` Vector3, `R` radius, `T` array of Vector3 (at most `ShowTargets`): the healed monsters' root positions | a healer pulses |
 | `Ward` | `P`, `R` | a warder pulses |
 | `Shot` | `F` from, `T` to, `J` projectile kind, `D` travel seconds, `S` splash radius or nil | a ranged monster or boss shoots (one event per shot of a volley) |
-| `Explode` | `P`, `R` | a bomber or an Explosive elite blows up |
+| `Explode` | `P`, `R`, `E` the elite kind id ("Explosive") for an Explosive elite's death blast, nil for a bomber | a bomber or an Explosive elite blows up |
 | `Pop` | `P` | a bomber killed before its fuse ended (no blast) |
 | `Split` | `P`, `Z` the parent's Scale | a splitter died and split |
 | `Summon` | `P`, `R` | a boss calls minions |
@@ -82,6 +83,9 @@ An `UnreliableRemoteEvent` in `ReplicatedStorage.Remotes`, made by `Services.Mon
 | `Surface` | `P`, `Z` | a burrower comes up |
 | `Impact` | `P`, `Z` | a charge hits something |
 | `Land` | `P`, `Z` | a leap lands |
+
+- **Where `P` is:** at ground height for `Explode`, `Slam`, `Summon`, `Dive`, `Surface`, `Impact` and `Land`; at the monster's root (its PrimaryPart, where `EnemyService` puts it every frame, without the small walk bob) for `Heal`, `Ward`, `Pop` and `Split`. `Z` is the monster's `Scale` (its `Size`).
+- **Together:** a boss's `Land` (a leap with `LandRadius`) or `Surface` (an eruption with `EruptRadius`) is sent in the same batch as its `Slam`, with the same `P`. The `Slam` draws the ring and the shake; the `Land` / `Surface` draws only its own dust.
 
 ### RunState attributes
 - `Twist` (string): the wave's twist id, or "".

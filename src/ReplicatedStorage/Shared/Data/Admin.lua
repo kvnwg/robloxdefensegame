@@ -44,6 +44,10 @@ return {
 	LevelChips = { 0, 1, 2, 3, 5, 8, 10 }, -- quick picks for "every upgrade branch to level n"
 	ItemRows = 60, -- items listed at once in ITEMS (search or filter for the rest)
 
+	-- TOOLS "Monsters" (monster variety, docs/design-review/monster-variety/): monsters spawn in a row this far in front
+	-- of you, this far apart, and hunt you at once. A monster that heals or shields comes with this many of the act.
+	MonsterSpawn = { Distance = 30, Gap = 6, Company = { Heal = 4, Ward = 4 } },
+
 	-- TOOLS: the Studio debug buttons (RunManager's DEBUG actions), now in live servers too. { label, action, arg }.
 	-- Actions that touch players (coins, items, structures, hurting) touch only the admin who pressed them.
 	Tools = {
@@ -74,6 +78,27 @@ return {
 		{ Title = "Hit stop", List = {
 			{ "Hit stop log", "WatchHitReact", "3" }, { "Hit stop poke", "WatchHitReact", "3 poke" },
 			{ "Hit stop boss", "WatchHitReact", "4 poke boss" },
+		} },
+		-- monster variety: the next / previous monster (this world's first; its id and powers go to the Output), one of
+		-- each power, and the power log ("[MonsterPowers] Charge 12, Leap 4, ...")
+		{ Title = "Monsters", List = {
+			{ "Next monster", "SpawnMonster", 1 }, { "Previous monster", "SpawnMonster", -1 },
+			{ "Same monster again", "SpawnMonster", 0 }, { "Power log (Output)", "PowerLog" },
+			{ "Charge monster", "PowerMonster", "Charge" }, { "Leap monster", "PowerMonster", "Leap" },
+			{ "Burrow monster", "PowerMonster", "Burrow" }, { "Explode monster", "PowerMonster", "Explode" },
+			{ "Ranged monster", "PowerMonster", "Ranged" }, { "Heal monster", "PowerMonster", "Heal" },
+			{ "Ward monster", "PowerMonster", "Ward" }, { "Shielded monster", "PowerMonster", "Shielded" },
+			{ "Tank monster", "PowerMonster", "Tank" }, { "Split monster", "PowerMonster", "Split" },
+			{ "Swarm pack", "PowerMonster", "Swarm" }, { "Summon boss", "PowerMonster", "Summon" },
+			{ "Slam boss", "PowerMonster", "Slam" }, { "Enrage boss", "PowerMonster", "Enrage" },
+		} },
+		-- the next wave that isn't a boss wave gets a twist (Data.WaveTwists), and elites (Data.Elites) of this act
+		{ Title = "Twists and elites", List = {
+			{ "Twist: Stampede", "ForceTwist", "Stampede" }, { "Twist: Swarm", "ForceTwist", "Swarm" },
+			{ "Twist: Siege", "ForceTwist", "Siege" }, { "Twist: Brutes", "ForceTwist", "Brutes" },
+			{ "Twist: Elites", "ForceTwist", "Elites" }, { "No twist", "ForceTwist", "None" },
+			{ "Elite: Swift", "SpawnElite", "Swift" }, { "Elite: Armored", "SpawnElite", "Armored" },
+			{ "Elite: Regenerating", "SpawnElite", "Regenerating" }, { "Elite: Explosive", "SpawnElite", "Explosive" },
 		} },
 	},
 }

@@ -1072,11 +1072,15 @@ local function build(enemy)
 	return model
 end
 
+-- A bigger copy of a monster (an elite, a BRUTES wave, a split into itself) is a copy of its Data.Enemies entry with
+-- its own Size and TemplateKey (Id .. "@" .. size): its template is cached under that key, while the model's name and
+-- EnemyId stay the real id (Services.MonsterPowers).
 local function template(enemy)
-	local t = templates[enemy.Id]
+	local key = enemy.TemplateKey or enemy.Id
+	local t = templates[key]
 	if not t then
 		t = build(enemy)
-		templates[enemy.Id] = t
+		templates[key] = t
 	end
 	return t
 end

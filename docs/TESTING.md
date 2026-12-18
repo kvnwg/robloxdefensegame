@@ -1054,10 +1054,11 @@ script).
 keeps its numbers up to wave 25, then its monsters grow 11.7% a wave (`Worlds` Grasslands `Waves.LateGrowthFrom` 25,
 `LateGrowthPerWave` 1.1168, `WaveMath` strength; re-tuned for the monster variety on 2026-12-18). Numbers to expect:
 `lune run tools/balance/spot_check.luau`.
-1. Admin PLAY: Grasslands at wave 25, 50, 75 and 99 (daytime; TOOLS "Toggle night" makes them 1.25x). A Goblin Raider's
-   health (its `Health` attribute or health bar): wave 25 325 (as before), wave 50 5.67K, wave 75 76.3K. It has left by
-   wave 99 (the fourth act, D35): there a Grizzly Brute has 4.01M and a Giant Rat 535K. An elite (ring of light, badge
-   on its bar) has 4x. Boss wave 50 (Grizzly Alpha) 483K; the wave-100 Verdant Colossus 84.1M.
+1. Admin PLAY: Grasslands at wave 25, 50, 75 and 99 (daytime; TOOLS "Toggle night" makes them 1.25x). Health (the
+   `Health` attribute or the health bar): a Goblin Raider at wave 25 325 (as before) and at wave 50 5.67K. It leaves
+   after wave 55 (the acts, D35), so at wave 75 read a Timber Wolf: 61K; at wave 99 a Timber Wolf 713K, a Rusted Knight
+   2.01M, a Ruin Gargoyle 4.01M. An elite (ring of light, badge on its bar) has 4x. Boss wave 50 (Grizzly Alpha) 483K;
+   the wave-100 Verdant Colossus 84.1M.
 2. One turret alone (god mode on, admin ITEMS, the turret at the plaza centre, stand 9 studs south of it, TOOLS
    "Toggle night" to night): `StarbinderArbalest` (the weakest Divine) clears wave 99 in about the time the 2026-12-16
    table gives Legendary+ turrets (27–49 s: it still kills every regular monster in one shot; an elite takes a few),
@@ -1109,3 +1110,93 @@ line in the chat (`ChatPulls`). In Studio each one held back prints "[Toasts] he
 6. Kept on purpose: the potion flash (a potion drop), the KEEP ROLLING tag, the rare-pull cutscenes, the texts in the
    roll slot ("BAG FULL · DELETED"), the MAN TURRET card.
 7. Phone: the same.
+
+### Monster variety (2026-12-18, D35)
+"also i need more monster variance, playing against the same monsters for 100 rounds is so boring" and "please bal;ance
+accordingly". Who comes when: `Data.Worlds.<w>.Roster` (`FirstWave` / `LastWave`), drawn per act with the bosses in
+`docs/design-review/monster-variety/models/<world>-acts.png`. Powers: `Data.MonsterPowers` (server `Services.MonsterPowers`
+and the Folder `Services.Powers`; client `Controllers.MonsterFxController` and the Folder `Controllers.MonsterFx`,
+`Data.MonsterFx`); twists `Data.WaveTwists`; elites `Data.Elites`; the names both sides share:
+`docs/design-review/monster-variety/CONTRACT.md`. Most steps use the admin panel (D32): PLAY with god mode on, and the
+TOOLS groups "Monsters" and "Twists and elites" (a "... monster" button puts one 30 studs in front of you, hunting you;
+Heal and Ward bring 4 monsters of the act with them). To count the monsters on the map by name, run in the command bar
+(Server view) during a wave:
+`local E = require(game.ReplicatedStorage.Shared.Data.Enemies) local c = {} for _, m in workspace.Enemies:GetChildren() do local e = E.ById[m:GetAttribute("EnemyId")] local n = (e and e.Name or "?") .. (m:GetAttribute("Elite") and " (elite)" or "") c[n] = (c[n] or 0) + 1 end print(c)`
+1. **Setup:** after syncing `src`, `ServerScriptService.Services.Powers` is a Folder (Movement, Support, Attacks, Body)
+   and `StarterPlayerScripts.Controllers.MonsterFx` a Folder (Kit, Shots, Bursts). In Edit,
+   `print(#require(game.ServerStorage.MapTools.VoxelMonsterBuilder:Clone()).KitAll())` prints 157, then
+   `print(require(game.ServerStorage.MapTools.MonsterKitBake:Clone()).BakeAll())`. Every monster has its kit:
+   `local E = require(game.ReplicatedStorage.Shared.Data.Enemies) for _, e in E.List do if e.Kit and not game.ServerStorage.MonsterKit:FindFirstChild(e.Kit) then print("missing", e.Id, e.Kit) end end`
+   prints nothing for worlds 1 to 5. Start a solo run: no `[MonsterPowers]`, `[EnemyService] powers` or `[MonsterFx]`
+   warnings in the Output.
+2. **Acts:** admin PLAY Grasslands at waves 1, 33, 58 and 83 (plain waves: no boss, no twist). 20 s into each wave,
+   count the monsters: only that act's cast comes. Grasslands wave 1 only Goblin Raiders; wave 33 Goblin Raider, Wild
+   Boar, Bat Swarm, Spitter Slime, Shield Beetle, Grizzly Brute, Goblin Shaman, Goblin Sapper; wave 58 Wild Boar, Shield
+   Beetle, Grizzly Brute, Goblin Shaman, Goblin Sapper, Giant Rat, Timber Wolf, Hornet Swarm, Puffcap; wave 83 Timber
+   Wolf, Hornet Swarm, Puffcap, Rusted Knight, Barrow Archer, Ruin Gargoyle (no Goblin Raider, Wild Boar or Bat Swarm
+   left). The same in Desert, Snow, Swamp and Volcano against their `-acts.png`. A screenshot of each act, desktop and
+   phone.
+3. **Bosses:** admin PLAY each boss wave (10, 20, ... 100) of Grasslands and Desert (the other worlds if there is time):
+   the boss card and the boss bar name a different boss each boss wave (Grasslands: Tusk Matriarch, Elder Treant, Goblin
+   Chief, Brood Mother, Grizzly Alpha, Orc Warlord, Slime Monarch, Scarecrow King, the pair, Verdant Colossus). The pair
+   wave (Grasslands 90: Orc Warlord & Goblin Chief; wave 80 in Desert, Snow, Swamp and Volcano) brings both at once: the
+   boss card reads "2 BOSSES · WAVE 90" with both silhouettes, the boss bar both names on two lines with a gold "&" and
+   their summed health inside the bar, and each has 0.6 of its health alone.
+4. **Powers** (TOOLS "Monsters"; Grasslands, god mode on):
+   - "Slam boss": a red circle fills on the ground for about 1.3 s, then a shockwave, cracks and a shake; stepping out
+     of it in time takes no hit. The circle reads clearly from the player camera, also on Desert sand and Snow (admin
+     start there).
+   - "Charge monster": it stops and paws for about 0.55 s with a glint and a red face light (a lane on the ground when
+     it aims near you), dashes with dust and a streak, the first thing it hits takes 2x its hit with dust and chunks,
+     then it stands dazed. It can't be hit-stopped while dashing.
+   - "Leap monster": nose up, then down; it jumps over a wall you stand behind; dust where it lands.
+   - "Burrow monster": when you are 140 studs or more away it dives; a mound with a trail moves along the ground (no
+     health bar, turrets don't shoot it); it erupts out of the ground about 26 studs from you.
+   - "Explode monster": it runs at your nearest structure, stops in reach, blinks faster with rising beeps over a red
+     circle for 1 s, then blows up (structures in the circle lose health). Killed while lit, it only fizzles.
+   - "Ranged monster": it stops about 34 studs out and shoots; the shots fly and splat at floor level (not at chest
+     height); it hits you on a roof too.
+   - "Heal monster": a green ring pulses out from it every 3 s and "+" signs rise from the monsters it healed.
+   - "Ward monster": every 6 s the monsters round it get a see-through bubble; a hit flashes the bubble white, it
+     shatters at 0, and hits on it show pale cyan numbers.
+   - "Shielded monster": shots from its front show steel-blue numbers with a blue spark and a clink and do 60% less;
+     from behind, full.
+   - "Tank monster": dust under each heavy step; it flashes white when hit but never stops or rocks back; a launch pad
+     can't throw it and a war bell can't lure it.
+   - "Split monster": a Slime Monarch pops into 2 Slime Princes that hop out spinning; each of those into 3 Spitter
+     Slimes.
+   - "Swarm pack": a tight pack of 3.
+   - "Summon boss": a circle pulses on the ground and 3 Goblin Sappers rise out of it, again every 9 s.
+   - "Enrage boss": under half health a ring, steam, a roar and a red pulse; it moves and hits faster; the HUD boss
+     bar turns hot (RunState `BossEnraged`).
+   - "Power log (Output)": the "[MonsterPowers] Charge 1, ChargeHit 1, ..." line counts every power that went off.
+   - "Next monster" / "Previous monster" / "Same monster again" step through the world's roster, then its bosses, then
+     every monster, naming each in the Output. Any id, from the client command bar:
+     `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "SandWyrm 3 near")`.
+5. **Twists** (TOOLS "Twists and elites"): "Twist: Stampede", then START the next wave that isn't a boss wave: the
+   WAVE banner's stamped second line says STAMPEDE in its colour, a tag under the wave card names it during the wave
+   (RunState `Twist`) and is gone when the wave ends; only chargers, leapers and fast runners of the act come, more of
+   them. The same for Swarm (only packs, up to 3x as many), Siege (bombers and ranged monsters, a few tanks), Brutes
+   (tanks and shielded ones, bigger, fewer) and Elites ("ELITE WAVE": the usual mix, about 15% elites). Without the tool,
+   waves 5, 15, ... 95 bring them in turn (Grasslands 5 Stampede, 15 Swarm, 25 Siege, 35 Brutes, 45 Elites, then again
+   from 55). The play log row of a twist wave names it (column `twist`).
+6. **Elites** ("Elite: Swift" ... "Elite: Explosive"): 1.3x as big, 4x the health, a ring of light under it in its
+   colour (Swift yellow, Armored blue, Regenerating green, Explosive orange), a soft glow, and a badge with its icon on
+   its health bar, which always shows (gold edge). Swift runs 1.5x as fast; Armored carries a shield bubble (60% of its
+   health) that comes back 8 s after it breaks; Regenerating heals 3% a second once it hasn't been hit for 2 s; Explosive
+   blows up where it dies (structures within 10 studs lose health). An elite pays 4x the Coins. In a normal run they
+   start at wave 21 (about 1 regular monster in 100, 3 in 100 by wave 100). The 4 side by side: the badges read at the
+   normal camera distance.
+7. **Coins:** split copies pay 30% of their Coins and summoned minions 50%; a bomber that blew itself up pays nothing.
+   Minions don't count toward the wave's monsters left, but the wave waits for them.
+8. **Performance:** admin PLAY Swamp wave 83 (healers, warders, bombers, burrowers, splitters; let it fill to 300
+   monsters), then Volcano wave 83, then a Swarm twist at wave 60 or later. Script profiler: `Services.MonsterPowers`
+   stays well under 1 ms a frame (Lune measured 0.29 ms on average with 300 powered monsters) and the server heartbeat
+   about where `docs/design-review/perf-pass/` has it; on the client, `MonsterFxController` too. Settings > Performance
+   (LowFx) lowers the client's share.
+9. **Phone** (Test > Device > iPhone): the twist tag doesn't touch the left tile rail; both boss names fit on the pair
+   bar and card; the numbers inside the boss bar are readable at the 0.85 scale (else raise `Hud.BossBar.NumberSize`);
+   the slam circle, ward bubbles and elite badges read at a glance.
+10. **Sounds:** the 31 new power sounds (`Audio.Sfx` SlamRise to MonsterBoltHit) are stand-ins made from sounds the game
+    already uses: listen to each during steps 4 to 6 and note any that sound wrong.
+11. The Output stays clean through all of it.

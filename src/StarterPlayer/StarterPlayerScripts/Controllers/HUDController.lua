@@ -3,8 +3,9 @@
 --   * top-centre: lobby pill buttons (Dice / Index / Shop) in the lobby. Top-left, just right of Roblox's own
 --     chat / menu buttons (GuiService.TopbarInset, user request 2026-12-14): in runs the TopStack with the
 --     slim wave card (2026-12-17: WAVE N + boss tag and the AUTO switch; your health as a thin bar (+ players alive in
---     co-op), enemies, day / night; between waves the START strip at its foot), the boss bar and WeatherController's
---     hazard pill
+--     co-op), enemies, day / night; between waves the START strip at its foot), the boss bar (a pair's names joined
+--     with a gold "&"; glowing hot while a boss is enraged), the twist tag of a twist wave (its name in its colour,
+--     monster variety 2026-12-18, Data.MonsterFx.Hud) and WeatherController's hazard pill
 --   * top-right: dark "Claim" pill (calendar + count badge = DailyClaimable + ProgressClaimable) that opens
 --     Daily Rewards (or Quests when only quests are waiting), and a round gear for Settings
 --   * right side: featured offer (spinning ray burst, tilted "OP!" tag, price / TEST) cycling through
@@ -27,6 +28,8 @@ local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
 local Monetization = require(ReplicatedStorage.Shared.Data.Monetization)
 local Worlds = require(ReplicatedStorage.Shared.Data.Worlds)
+local WaveTwists = require(ReplicatedStorage.Shared.Data.WaveTwists)
+local MonsterFx = require(ReplicatedStorage.Shared.Data.MonsterFx)
 local UIKit = require(script.Parent.UIKit)
 
 local HUDController = {}
@@ -247,19 +250,108 @@ function HUDController:Start()
 	boss.BackgroundTransparency = 0.04
 	boss.BorderSizePixel = 0
 	UIKit.corner(boss, 12)
-	UIKit.stroke(boss, 3, UIKit.T.Color.Ink)
+	local bossStroke = UIKit.stroke(boss, 3, UIKit.T.Color.Ink)
 	UIKit.checker(boss, { Cell = 10, Color = Color3.new(1, 1, 1), Transparency = 0.93, Radius = 12, ZIndex = boss.ZIndex })
-	UIKit.icon(boss, "Boss", {
+	local bossIcon = UIKit.icon(boss, "Boss", {
 		Name = "BossIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(34, 34),
 	})
+	-- the top line has the name only (a pair: both, with a gold "&"); the numbers are in the bar (monster variety)
+	local BB, RG = MonsterFx.Hud.BossBar, MonsterFx.Hud.Rage
+	local BOSS_RED, BOSS_NAME = Color3.fromRGB(96, 16, 26), Color3.fromRGB(255, 170, 170)
 	local bossName = blackStroke(UIKit.label(boss, {
 		Name = "BossName", Position = UDim2.new(0, 42, 0, 2), Size = UDim2.new(1, -50, 0, 16),
-		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 170, 170), Max = 16,
+		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = BOSS_NAME, Max = 16, RichText = true,
 	}), 1.5)
-	local _, bossFill = UIKit.bar(boss, {
+	local bossBar, bossFill, bossNumbers = UIKit.bar(boss, {
 		Name = "BarBack", Position = UDim2.new(0, 42, 0, 20), Size = UDim2.new(1, -50, 0, 14),
 	}, Color3.fromRGB(235, 60, 70))
+	local numMax = bossNumbers:FindFirstChildOfClass("UITextSizeConstraint")
+	if numMax then
+		numMax.MaxTextSize = BB.NumberSize
+	end
+	blackStroke(bossNumbers, 1.2)
+	-- enraged: a hot band runs along the fill (under the numbers)
+	local heat = UIKit.new("Frame", {
+		Name = "Heat", Size = UDim2.fromScale(1, 1), BackgroundColor3 = RG.Band, BorderSizePixel = 0, Visible = false,
+		ZIndex = bossFill.ZIndex,
+	}, bossFill)
+	UIKit.corner(heat, UIKit.T.Radius.S)
+	local heatBand = UIKit.new("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.38, 1), NumberSequenceKeypoint.new(0.5, 0.25),
+			NumberSequenceKeypoint.new(0.62, 1), NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, heat)
+	local bossRage = false
 	boss.Visible = false
+
+	-- a pair of bosses ("Orc Warlord & Goblin Chief"): both names, the "&" in gold (RichText, so the names are escaped);
+	-- names too long for one line (BossBar.TwoLinesFrom characters) go on two, and the bar grows by LineHeight
+	local function escape(t)
+		return (t:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+	end
+	local AND = '<font color="#' .. BB.And:ToHex() .. '">&amp;</font>'
+	local function bossTitle(joined, twoLines)
+		local parts = string.split(joined, " & ")
+		for i, part in ipairs(parts) do
+			parts[i] = escape(part)
+		end
+		return table.concat(parts, twoLines and ("\n" .. AND .. " ") or (" " .. AND .. " "))
+	end
+	local bossTwo = false
+	local function bossLines(two)
+		if two == bossTwo then
+			return
+		end
+		bossTwo = two
+		local extra = two and BB.LineHeight or 0
+		boss.Size = UDim2.fromOffset(WC.Width, WC.BossHeight + extra)
+		bossName.Size = UDim2.new(1, -50, 0, 16 + extra)
+		bossBar.Position = UDim2.new(0, 42, 0, 20 + extra)
+	end
+
+	-- the twist tag (monster variety 2026-12-18, Data.MonsterFx.Hud.Twist): under the card while a twist wave is on,
+	-- only its name, in its colour; it unfolds from its top-left corner and swings into place
+	local TW = MonsterFx.Hud.Twist
+	local twistHolder = UIKit.new("Frame", {
+		Name = "TwistTag", LayoutOrder = 3, Size = UDim2.fromOffset(0, TW.Height), AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1, Visible = false,
+	}, stack)
+	local twistPill = UIKit.new("Frame", {
+		Name = "Pill", Size = UDim2.fromOffset(0, TW.Height), AutomaticSize = Enum.AutomaticSize.X, BorderSizePixel = 0,
+	}, twistHolder)
+	UIKit.bevelFill(twistPill, UIKit.T.Color.Gold, { Lip = TW.Lip, Thickness = TW.Stroke, Outline = BLACK, Radius = TW.Radius })
+	UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, TW.Pad), PaddingRight = UDim.new(0, TW.Pad) }, twistPill)
+	local twistText = blackStroke(UIKit.label(twistPill, {
+		Name = "Label", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false,
+		TextSize = TW.TextSize, Max = TW.TextSize, Text = "",
+	}), 1.5)
+	UIKit.labelFx(twistText, { Group = "Hud" }) -- takes its turn of the gold sheen with WAVE N
+	local twistPop = UIKit.new("UIScale", { Name = "Pop" }, twistPill)
+	local twistShown = ""
+	local function showTwist(id)
+		if id == twistShown then
+			return
+		end
+		twistShown = id
+		local twist = id ~= "" and WaveTwists.ById[id] or nil
+		if twist then
+			twistText.Text = twist.Name or id
+			UIKit.bevelFill(twistPill, twist.Color or UIKit.T.Color.Gold, { Lip = TW.Lip, Thickness = TW.Stroke, Outline = BLACK })
+			twistHolder.Visible = true
+			twistPop.Scale = 0.35
+			twistPill.Rotation = -TW.Swing
+			TweenService:Create(twistPop, TweenInfo.new(TW.In, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			TweenService:Create(twistPill, TweenInfo.new(TW.In * 2, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+		else
+			TweenService:Create(twistPop, TweenInfo.new(TW.Out, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.4 }):Play()
+			task.delay(TW.Out, function()
+				if twistShown == "" then
+					twistHolder.Visible = false
+				end
+			end)
+		end
+	end
 
 	-- wave flow (D13): the AUTO switch sits at the head row's right end; START WAVE (the next wave waits for it; READY
 	-- n/m in co-op; "WAVE N IN Xs" while everyone is on AUTO) is the strip at the card's foot, open between waves.
@@ -954,9 +1046,29 @@ function HUDController:Start()
 		if boss.Visible then
 			local bm = math.max(1, num("BossMaxHealth"))
 			local bf = math.clamp(num("BossHealth") / bm, 0, 1)
-			bossName.Text = bossName0 .. "  " .. NumberFormat.Short(math.ceil(num("BossHealth"))) .. " / " .. NumberFormat.Short(bm)
+			local two = string.find(bossName0, " & ", 1, true) ~= nil and #bossName0 > BB.TwoLinesFrom
+			bossLines(two)
+			bossName.Text = bossTitle(bossName0, two)
+			bossNumbers.Text = NumberFormat.Short(math.ceil(num("BossHealth"))) .. " / " .. NumberFormat.Short(bm)
 			bossFill.Size = UDim2.new(bf, 0, 1, 0)
 		end
+		-- a boss of the wave is enraged: the bar glows hot (animated below); it pops when a boss turns
+		local rage = boss.Visible and runState:GetAttribute("BossEnraged") == true
+		if rage ~= bossRage then
+			bossRage = rage
+			heat.Visible = rage
+			bossName.TextColor3 = rage and RG.Name or BOSS_NAME
+			if rage then
+				UIKit.punch(boss, RG.Punch, 0.35)
+			else
+				boss.BackgroundColor3 = BOSS_RED
+				bossStroke.Color = BLACK
+				bossIcon.Rotation = 0
+			end
+		end
+
+		-- the twist of this wave (RunState Twist): its tag under the card
+		showTwist(active and tostring(runState:GetAttribute("Twist") or "") or "")
 	end
 
 	local function updateCountdown()
@@ -968,7 +1080,7 @@ function HUDController:Start()
 		enemies.Visible = not show
 	end
 
-	for _, name in ipairs({ "Mode", "State", "Wave", "WorldName", "PlayersAlive", "PlayersInRun", "EnemiesAlive", "IsNight", "BossName", "BossHealth", "BossMaxHealth" }) do
+	for _, name in ipairs({ "Mode", "State", "Wave", "WorldName", "PlayersAlive", "PlayersInRun", "EnemiesAlive", "IsNight", "BossName", "BossHealth", "BossMaxHealth", "BossEnraged", "Twist" }) do
 		runState:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	player:GetAttributeChangedSignal("HudHidden"):Connect(refresh)
@@ -1006,6 +1118,16 @@ function HUDController:Start()
 		layoutAcc += dt
 		if footOpen then
 			refreshWaveCtl() -- countdown text and the waiting pulse
+		end
+		if bossRage then
+			-- enraged boss: the bar's red pulses hot, the outline flushes orange, a hot band runs along the fill and the
+			-- skull trembles (Data.MonsterFx.Hud.Rage)
+			local c = os.clock()
+			local k = 0.5 + 0.5 * math.sin(c * RG.PulseHz * math.pi * 2)
+			boss.BackgroundColor3 = RG.Back[1]:Lerp(RG.Back[2], k)
+			bossStroke.Color = BLACK:Lerp(RG.Outline, 0.25 + 0.6 * k)
+			bossIcon.Rotation = math.sin(c * RG.TrembleHz * math.pi * 2) * RG.Tremble
+			heatBand.Offset = Vector2.new(((c / RG.BandSeconds) % 1) * 2 - 1, 0)
 		end
 		if acc >= 0.2 then
 			acc = 0

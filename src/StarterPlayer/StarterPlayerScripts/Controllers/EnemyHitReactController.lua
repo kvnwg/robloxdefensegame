@@ -17,6 +17,8 @@
 --    monster today comes from a turret, so every Health drop counts as one that stops it. (Damage added later with no
 --    Player and no StopKinds kind in its source wouldn't stop the monster on the server, but this client would still
 --    hold its walk for a moment: give new damage a source.)
+--    A monster with model attribute NoStop (Data.MonsterPowers: a Tank always, a Charge while it dashes, a Leap in the
+--    air, a Burrow under the ground; 2026-12-18) is never stopped: no walk hold, no rock-back. It still flashes white.
 -- Restore(model) puts a monster's own look back at once: EnemyRagdollController calls it before it copies a killed
 -- monster that gets no kill flash.
 --  * Kill (Data.HitReact.Kill, 2026-12-18): a hit that kills goes straight to the ragdoll, and strong turrets kill with
@@ -173,8 +175,8 @@ local function onHit(r, now: number)
 	if r.Boss == nil then
 		r.Boss = r.Model:GetAttribute("IsBoss") == true -- read at the first hit, when the model has surely arrived
 	end
-	-- the stop, as the server decides it (same rule, same hits)
-	local stopUntil, immuneUntil = HitReactRules.TryStop(HitReact, now, r.ImmuneUntil, r.Boss)
+	-- the stop, as the server decides it (same rule, same hits; never while NoStop)
+	local stopUntil, immuneUntil = HitReactRules.TryStop(HitReact, now, r.ImmuneUntil, r.Boss, r.NoStop)
 	if stopUntil then
 		r.StopUntil, r.ImmuneUntil, r.StopAt = stopUntil, immuneUntil, now
 	end
@@ -260,6 +262,7 @@ local function track(model: Instance)
 		StopAt = 0,
 		NextFlash = 0,
 		Step = 0,
+		NoStop = model:GetAttribute("NoStop") == true, -- can't be stopped right now (Data.MonsterPowers)
 	}
 	react[model] = r
 	r.Conn = model:GetAttributeChangedSignal("Health"):Connect(function()
@@ -268,6 +271,12 @@ local function track(model: Instance)
 		r.Hp = hp
 		if hp < was and hp > 0 then -- a hit (0 = killed: the ragdoll takes over)
 			onHit(r, os.clock())
+		end
+	end)
+	r.NoStopConn = model:GetAttributeChangedSignal("NoStop"):Connect(function()
+		r.NoStop = model:GetAttribute("NoStop") == true
+		if r.NoStop then
+			r.StopUntil = 0 -- a dash or a jump starting now walks on at once
 		end
 	end)
 end
@@ -280,6 +289,9 @@ local function untrack(model: Instance)
 	react[model] = nil
 	if r.Conn then
 		r.Conn:Disconnect()
+	end
+	if r.NoStopConn then
+		r.NoStopConn:Disconnect()
 	end
 	if r.FlashAt then
 		endFlash(r, os.clock())
@@ -422,10 +434,10 @@ function EnemyHitReactController.FadeOut(model: Instance, seconds: number?, done
 end
 
 -- For EnemyAnimController: is this monster standing from a hit at `now` (os.clock), and how far it is rocked back
--- (0..1: up over the first Flinch.Rise of the stop, then easing back to 0 by its end).
+-- (0..1: up over the first Flinch.Rise of the stop, then easing back to 0 by its end). Never while NoStop.
 function EnemyHitReactController.Pose(model: Instance, now: number): (boolean, number)
 	local r = react[model]
-	if not r or now >= r.StopUntil then
+	if not r or r.NoStop or now >= r.StopUntil then
 		return false, 0
 	end
 	local flinch = EnemyHitReactController.Flinch

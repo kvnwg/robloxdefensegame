@@ -24,7 +24,11 @@
 -- Every enemy lunges forward on its body joint when it lands a hit (HitAt): a short wind-up, a fast strike and a slower
 -- recovery (hitCurve); arms (Shoulder joints) and any joint with a Chop attribute swing with it.
 -- A monster stopped by a hit (EnemyHitReactController.Pose, Data.HitReact) holds its pose: its step, speed and idle
--- motion pause, and its body rocks back a little (Flinch), then settles by the end of the stop.
+-- motion pause, and its body rocks back a little (Flinch), then settles by the end of the stop. One with NoStop (a
+-- Tank, a charge, a leap, a burrow) is never stopped.
+-- Monster powers pose the whole body on top of all this (MonsterFxController.BodyPose, 2026-12-18): a boss rearing up
+-- and slamming down, a charger rearing back and dashing low, a leaper nose up then nose down, a bomber shivering on
+-- its fuse, a summoned minion rising out of the ground, a split copy hopping out, an enraged boss roaring.
 local RunService = game:GetService("RunService")
 
 -- Hit-stop: animation time comes from HitStopController's visual clock (runs slow during a hit-stop).
@@ -41,6 +45,16 @@ do
 	HitReact = (ok and type(m) == "table" and m.Pose) and m or { Pose = function() return false, 0 end, Flinch = {} }
 end
 local FLINCH = HitReact.Flinch or {}
+
+-- Monster power poses (MonsterFxController.BodyPose); nothing when the controller is missing
+local PowerPose
+do
+	local mod = script.Parent:FindFirstChild("MonsterFxController")
+	local ok, m = pcall(function()
+		return mod and require(mod)
+	end)
+	PowerPose = (ok and type(m) == "table" and type(m.BodyPose) == "function") and m.BodyPose or nil
+end
 
 local RADIUS = 150
 -- Budget (2026-12-15 perf pass): every animated joint makes the physics step re-place the parts it carries, so a
@@ -395,6 +409,10 @@ local function animate(r, dt, t, pos, now)
 			x = CFrame.Angles(-math.abs(math.sin(tt * 4 + j.Ph)) * j.Amp, 0, 0)
 		elseif a == "Body" then
 			x = bodyPose(r, j, w, tt, move)
+			local power = PowerPose and PowerPose(r.Model, s)
+			if power then
+				x = power * (x or CFrame.identity) -- the power's pose carries the walk pose
+			end
 			if lunge ~= 0 then
 				x = (x or CFrame.identity) * CFrame.new(0, 0, -0.35 * s * lunge)
 					* CFrame.Angles(-(j.LungePitch or LUNGE_PITCH) * lunge, 0, 0)

@@ -23,8 +23,10 @@ end
 
 -- A hit lands at `now` on a monster that can't be stopped until `immuneUntil`. Returns its new stopUntil and
 -- immuneUntil, or nil when this hit doesn't stop it (the stop is off, or the monster is standing or immune).
-function HitReactRules.TryStop(cfg, now: number, immuneUntil: number?, isBoss: boolean?): (number?, number?)
-	if type(cfg) ~= "table" or cfg.Enabled == false then
+-- noStop (optional): the monster can't be stopped right now (model attribute NoStop: a Tank, a dashing Charge, a Leap
+-- in the air, a Burrow underground; Data.MonsterPowers). It still flashes white (D22).
+function HitReactRules.TryStop(cfg, now: number, immuneUntil: number?, isBoss: boolean?, noStop: boolean?): (number?, number?)
+	if type(cfg) ~= "table" or cfg.Enabled == false or noStop then
 		return nil, nil
 	end
 	local stop = tonumber(cfg.StopSeconds) or 0

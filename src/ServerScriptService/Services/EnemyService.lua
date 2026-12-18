@@ -11,6 +11,11 @@
 -- swing; its attack timer waits), then it can't be stopped again for a while, so a horde under fire still moves.
 -- War bells (Lure) make ground monsters near them turn on the bell for a while; launch pads (Fling) throw monsters back
 -- in an arc (Data.Gadgets, StructureEffectService).
+-- Monster powers (Services.MonsterPowers, Data.MonsterPowers): EnemyService only offers hooks. SetPowers gives it the
+-- spawn / death / damage hooks; a monster's state.Drive moves it for a frame (a charge, a burrow, a lit fuse, a shooter
+-- standing to shoot); a Knock arc can carry OnLand (a leap); burrowed monsters are left out of GetEnemies(), so turrets,
+-- soldiers, structure effects, bells, pads and manned turrets can't target them. A boss wave can have two bosses: the
+-- boss bar shows their names joined with " & " and their summed health.
 
 local PathfindingService = game:GetService("PathfindingService")
 local RunService = game:GetService("RunService")
@@ -36,32 +41,42 @@ local EnemyService = {}
 EnemyService.Died = Instance.new("BindableEvent") -- (enemyState, killedByPlayer: boolean, source)
 
 local enemies = {}   -- [model] = state
+local targetable = {} -- enemies minus the burrowed ones: what GetEnemies() gives turrets, soldiers and structures
 local count = 0
+local reserved = 0   -- monsters a power is about to spawn (a split, a summon): the wave waits for them too
 local pathCache = {} -- [spawnPart] = { Vector3 } ground points
 local folder
 local dyingFolder -- workspace.DyingEnemies: killed enemies wait here (hidden by clients) until they are destroyed
 local rng = Random.new()
-local currentBoss -- state of the boss shown on the HUD
+local bossList = {} -- living bosses in spawn order (a boss wave can have two), shown together on the HUD
+local powers -- Services.MonsterPowers hooks (SetPowers): OnSpawn, OnRemove, Absorb, Interrupt, Clear
+local huntProvider -- who the enemies hunt (SetHuntProvider, CombatService)
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
 local function setCount(n)
 	count = n
-	RunState:SetAttribute("EnemiesAlive", n)
+	RunState:SetAttribute("EnemiesAlive", n + reserved)
 end
 
+-- The boss bar: the living bosses' names joined with " & ", their summed health, and whether any is enraged
+-- (RunState BossName, BossHealth, BossMaxHealth, BossEnraged).
 local function updateBossHud()
-	if currentBoss and enemies[currentBoss.Model] then
-		RunState:SetAttribute("BossName", currentBoss.Data.Name)
-		RunState:SetAttribute("BossHealth", math.ceil(currentBoss.Health))
-		RunState:SetAttribute("BossMaxHealth", currentBoss.MaxHealth)
-	else
-		currentBoss = nil
-		RunState:SetAttribute("BossName", "")
-		RunState:SetAttribute("BossHealth", 0)
-		RunState:SetAttribute("BossMaxHealth", 0)
+	local names, hp, max, enraged = {}, 0, 0, false
+	for i = #bossList, 1, -1 do
+		if not enemies[bossList[i].Model] then table.remove(bossList, i) end
 	end
+	for _, b in ipairs(bossList) do
+		table.insert(names, b.Data.Name)
+		hp += math.max(0, b.Health)
+		max += b.MaxHealth
+		if b.Enraged then enraged = true end
+	end
+	RunState:SetAttribute("BossName", table.concat(names, " & "))
+	RunState:SetAttribute("BossHealth", math.ceil(hp))
+	RunState:SetAttribute("BossMaxHealth", max)
+	RunState:SetAttribute("BossEnraged", enraged)
 end
 
 local function flat(v: Vector3): Vector3
@@ -253,12 +268,19 @@ function EnemyService:GetSpawns()
 	return workspace.Map.EnemySpawns:GetChildren()
 end
 
--- stats = { Health, Damage, HitMult (share of Damage a player takes), StructureDamage, Speed }
+-- stats = { Health, Damage, HitMult (share of Damage a player takes), StructureDamage, Speed }, and optionally (monster
+-- powers): At = a ground point to appear at instead of the gate route (it hunts at once; no rift burst), Offset = its
+-- sideways offset on the route (a Swarm pack walks close together), CoinMult (minions, split copies, elites, a boss
+-- pair), Extra = "Summon" / "Split" (spawned by a power: not part of the wave's count), Elite = the Data.Elites id,
+-- NoSplit (a copy of itself never splits again), Born = true (it came out of a split or a summon) with BornFrom = "Split"
+-- or "Summon" (model attributes Born and BornFrom: clients pick its entrance even when the MonsterFx event is dropped).
 function EnemyService:Spawn(enemy, spawnPart, stats)
 	local model = EnemyModels.Create(enemy)
-	local points = getPath(spawnPart, enemy.Flying)
+	local at = typeof(stats.At) == "Vector3" and ground(stats.At.X, stats.At.Z) or nil
+	local points = at and { at } or getPath(spawnPart, enemy.Flying)
 	local sp = (GameConfig.Horde and GameConfig.Horde.Spread) or SPREAD
-	local offset = Vector3.new(rng:NextNumber(-sp, sp), 0, rng:NextNumber(-sp, sp))
+	local offset = typeof(stats.Offset) == "Vector3" and stats.Offset
+		or (at and Vector3.zero or Vector3.new(rng:NextNumber(-sp, sp), 0, rng:NextNumber(-sp, sp)))
 	local height = EnemyModels.RootHeight(enemy)
 	local g = points[1] + offset
 
@@ -274,25 +296,42 @@ function EnemyService:Spawn(enemy, spawnPart, stats)
 		Radius = EnemyModels.Radius(enemy), SlowUntil = 0, SlowFactor = 1, NextScan = 0,
 		StopUntil = 0, ImmuneUntil = 0, -- hit stop (EnemyService:Damage, Data.HitReact)
 		Fill = model.PrimaryPart.HealthBar.Back.Fill,
+		CoinMult = tonumber(stats.CoinMult) or 1, Extra = stats.Extra, Elite = stats.Elite, NoSplit = stats.NoSplit,
 	}
+	if at then
+		-- out of a split or a summon: it hunts the nearest player at once (D7)
+		state.Hunting, state.NextRepath = true, 0
+		state.HuntRoot = huntProvider and huntProvider.Nearest(g) or nil
+	end
 	model:PivotTo(CFrame.new(state.Position))
-	SpawnRifts.Burst(spawnPart)
+	if not at then SpawnRifts.Burst(spawnPart) end
 	model:SetAttribute("Health", state.Health)
 	model:SetAttribute("MaxHealth", state.MaxHealth)
+	if stats.Born then
+		model:SetAttribute("Born", workspace:GetServerTimeNow())
+		model:SetAttribute("BornFrom", stats.BornFrom)
+	end
+	if stats.Elite then model:SetAttribute("Elite", stats.Elite) end
 	model.Parent = folder
 
 	enemies[model] = state
+	targetable[model] = state
 	setCount(count + 1)
 	if enemy.IsBoss then
-		currentBoss = state
-		updateBossHud()
+		table.insert(bossList, state)
 	end
+	if powers then
+		local ok, err = pcall(powers.OnSpawn, state)
+		if not ok then warn("[EnemyService] powers OnSpawn: " .. tostring(err)) end
+	end
+	if enemy.IsBoss then updateBossHud() end
 	return state
 end
 
 local function remove(state, killedByPlayer, source)
 	if not enemies[state.Model] then return end
 	enemies[state.Model] = nil
+	targetable[state.Model] = nil
 	setCount(count - 1)
 	local model = state.Model
 	if killedByPlayer and dyingFolder then
@@ -315,12 +354,11 @@ local function remove(state, killedByPlayer, source)
 	else
 		model:Destroy()
 	end
-	if state == currentBoss then
-		currentBoss = nil
-		for _, s in pairs(enemies) do
-			if s.Data.IsBoss then currentBoss = s break end
-		end
-		updateBossHud()
+	if state.Data.IsBoss then updateBossHud() end
+	-- monster powers on death: a split, a bomber's pop, an Explosive elite's blast (spawns wait for the end of the frame)
+	if powers then
+		local ok, err = pcall(powers.OnRemove, state, killedByPlayer, source)
+		if not ok then warn("[EnemyService] powers OnRemove: " .. tostring(err)) end
 	end
 	-- Died is a BindableEvent: it copies what it fires and can't copy a table that loops back on itself. A monster's
 	-- Target can be a soldier (squad -> soldiers -> soldier) or a room carrying turrets (Children -> Host), so the
@@ -329,6 +367,7 @@ local function remove(state, killedByPlayer, source)
 	EnemyService.Died:Fire({
 		Data = state.Data, Model = model, Position = state.Position, Ground = state.Ground,
 		Health = state.Health, MaxHealth = state.MaxHealth,
+		CoinMult = state.CoinMult, Extra = state.Extra, Elite = state.Elite, -- Coins (RunPlayerService), the play log
 	}, killedByPlayer, source and {
 		Player = source.Player, CoinBonus = source.CoinBonus, Kind = source.Kind, From = source.From,
 	})
@@ -336,21 +375,23 @@ end
 
 -- Damage numbers: damage is summed per enemy and sent every DamageNumbers.BatchSeconds on the
 -- DamageFx unreliable remote as a list of { position, amount, flags }.
--- flags = kind (1 Turret, 2 Mine, 4 Other) + 8 if big hit + 16 if boss. Spiked rings, launch pads, axe arches,
--- lightning fences and flame braziers use the Mine colour (orange).
+-- flags = kind (1 Turret, 2 Mine, 4 Other) + 8 if big hit + 16 if boss, + 32 if part of a hit was blocked by a front
+-- shield (Shielded) and + 64 if a hit went into a Ward or Armored shield (monster powers). Spiked rings, launch pads,
+-- axe arches, lightning fences and flame braziers use the Mine colour (orange).
 local FX_KIND = { Turret = 1, Mine = 2, Spikes = 2, LaunchPad = 2, AxeArch = 2, ShockFence = 2, Brazier = 2, Other = 4 }
-local pendingFx = {} -- [state] = { Amount, Kind, Pos }
-local function queueFx(state, amount, source)
+local pendingFx = {} -- [state] = { Amount, Kind, Pos, Flags }
+local function queueFx(state, amount, source, flags)
 	if amount <= 0 or amount ~= amount or amount == math.huge then return end
 	local kind = source and (source.Kind or (source.Player and "Turret")) or "Other"
 	local p = pendingFx[state]
 	if not p then
-		p = { Amount = 0 }
+		p = { Amount = 0, Flags = 0 }
 		pendingFx[state] = p
 	end
 	p.Amount += amount
 	p.Kind = kind
 	p.Pos = state.Position + Vector3.new(0, (state.Height or 2) * 0.8, 0)
+	if flags and flags ~= 0 then p.Flags = bit32.bor(p.Flags, flags) end
 end
 
 local function flushFx(remote)
@@ -358,7 +399,7 @@ local function flushFx(remote)
 	local cfg = GameConfig.DamageNumbers
 	local batch = {}
 	for state, p in pairs(pendingFx) do
-		local flags = FX_KIND[p.Kind] or 4
+		local flags = (FX_KIND[p.Kind] or 4) + (p.Flags or 0)
 		if state.Data.IsBoss then flags += 16 end
 		if p.Amount >= state.MaxHealth * cfg.BigHitFraction then flags += 8 end
 		table.insert(batch, { p.Pos, p.Amount, flags })
@@ -371,31 +412,57 @@ local function flushFx(remote)
 	if #batch > 0 then remote:FireAllClients(batch) end
 end
 
--- Deals damage. Returns true if this killed the enemy.
--- source = { Player, CoinBonus, Kind? ("Turret" | "Mine") } of whoever dealt the damage (optional).
+-- Deals damage. Returns true if this killed the enemy, and then what the hit had left past its health (after shields
+-- took their part: a turret's overkill carries only that on).
+-- source = { Player, CoinBonus, Kind? ("Turret" | "Mine"), From?, Single? } of whoever dealt the damage (optional).
+-- Single = a single shot (a turret's direct shot, a soldier's blow): a front shield (Shielded) blocks part of it when
+-- it comes from the front (From). A burrowed monster takes no damage (only math.huge: kill all).
 -- The client drives the health bar fill from the Health attribute (EnemyHealthBarController).
-function EnemyService:Damage(state, amount: number, source): boolean
+function EnemyService:Damage(state, amount: number, source): (boolean, number?)
 	if not enemies[state.Model] or amount <= 0 then return false end
-	queueFx(state, math.min(amount, state.Health), source)
+	if state.Burrowed and amount ~= math.huge then return false end
+	local shown, flags = amount, 0
+	if powers and state.Absorb then
+		-- monster powers: a Ward / Armored shield takes the hit first, a front shield blocks part of a single shot
+		amount, shown, flags = powers.Absorb(state, amount, source)
+	end
+	state.LastHitAt = os.clock()
+	queueFx(state, math.min(shown, state.Health + (shown - amount)), source, flags)
+	if amount <= 0 then return false end -- all of it went into a shield: no health lost, no hit stop
 	state.Health -= amount
 	if state.Health <= 0 then
+		local over = -state.Health
 		state.Model:SetAttribute("Health", 0)
 		remove(state, true, source)
-		return true
+		return true, over
 	end
 	state.Model:SetAttribute("Health", state.Health)
-	if state == currentBoss then updateBossHud() end
+	if state.Data.IsBoss then updateBossHud() end
 	-- hit stop (Data.HitReact): a turret or player hit stops the monster for StopSeconds (step skips it), unless it is
-	-- still immune from its last stop. Its attack timer waits out the stop: a swing that was due comes after it.
+	-- still immune from its last stop or can't be stopped right now (NoStop: a Tank, a dashing Charge, a Leap in the
+	-- air). Its attack timer waits out the stop: a swing that was due comes after it.
 	if HitReact.Enabled and HitReactRules.SourceStops(HitReact, source) then
 		local now = os.clock()
-		local stopUntil, immuneUntil = HitReactRules.TryStop(HitReact, now, state.ImmuneUntil, state.Data.IsBoss)
+		local stopUntil, immuneUntil = HitReactRules.TryStop(HitReact, now, state.ImmuneUntil, state.Data.IsBoss, state.NoStop)
 		if stopUntil then
 			state.StopUntil, state.ImmuneUntil = stopUntil, immuneUntil
 			state.NextAttack = math.max(state.NextAttack, now) + (stopUntil - now)
 		end
 	end
 	return false
+end
+
+-- Heals a monster (monster powers: a healer's pulse, a Regenerating elite), up to its max health.
+function EnemyService:Heal(state, amount: number)
+	if not enemies[state.Model] or not (amount > 0) or state.Health >= state.MaxHealth then return end
+	state.Health = math.min(state.MaxHealth, state.Health + amount)
+	state.Model:SetAttribute("Health", state.Health)
+	if state.Data.IsBoss then updateBossHud() end
+end
+
+-- The boss bar again (a boss's rage changed: BossEnraged).
+function EnemyService:RefreshBossHud()
+	updateBossHud()
 end
 
 -- Slows an enemy (factor < 1) for a while; the strongest active slow wins.
@@ -434,7 +501,9 @@ function EnemyService:Knockback(center: Vector3, radius: number, studs: number, 
 	for model, s in pairs(enemies) do
 		local d = s.Ground - center
 		local flatD = Vector3.new(d.X, 0, d.Z)
+		if s.Burrowed or (s.Knock and s.Knock.Arc) then continue end -- under the ground, or in the air
 		if flatD.Magnitude <= radius or s.Frozen then
+			if powers and s.Drive then powers.Interrupt(s) end
 			local dir = flatD.Magnitude > 0.1 and flatD.Unit or Vector3.new(math.cos(n), 0, math.sin(n))
 			local dist = studs * (s.Data.IsBoss and (bossMult or 0.5) or 1)
 			local to = s.Ground + dir * dist
@@ -480,6 +549,10 @@ end
 -- stop (seconds, optional): the shockwave also stops it (no damage), at most once per stopImmune seconds.
 function EnemyService:Lure(state, obj, untilTime: number, stop: number?, stopImmune: number?): boolean
 	if not enemies[state.Model] or not solidProvider or state.Data.Flying then return false end
+	if state.NoLure or state.Burrowed then -- a Tank doesn't answer bells (monster powers); a burrower can't hear them
+		if state.NoLure and powers and powers.Refused then powers.Refused(state, "Lure") end
+		return false
+	end
 	local cur, tp = state.LureObj, solidProvider.TP
 	if cur and cur ~= obj and not cur.Dead and os.clock() < (state.LureUntil or 0)
 		and tp.Distance(cur, state.Ground) <= tp.Distance(obj, state.Ground) then
@@ -501,7 +574,12 @@ end
 -- ground) in `dur` seconds, arc studs high at the top, turning a backflip. It can't move or attack until it has landed
 -- and lain still for `stun` seconds; pushOut leaves it alone in the air. Hunters look for their way again on landing.
 function EnemyService:Fling(state, to: Vector3, arc: number, dur: number, stun: number?): boolean
-	if not enemies[state.Model] or state.Knock then return false end
+	if not enemies[state.Model] or state.Knock or state.Burrowed then return false end
+	if state.NoFling then -- a Tank can't be thrown (monster powers)
+		if powers and powers.Refused then powers.Refused(state, "Fling") end
+		return false
+	end
+	if powers and state.Drive then powers.Interrupt(state) end -- a charge or a fuse is cut short
 	local now = os.clock()
 	dur = math.max(dur, 0.1)
 	state.Knock = { From = state.Ground, To = to, T0 = now, Dur = dur, Arc = arc, Flip = true }
@@ -511,7 +589,6 @@ function EnemyService:Fling(state, to: Vector3, arc: number, dur: number, stun: 
 end
 
 -- Who the enemies hunt (CombatService): { Nearest(groundPos, maxDist?) -> rootPart?, Alive(rootPart) -> boolean }
-local huntProvider
 function EnemyService:SetHuntProvider(provider)
 	huntProvider = provider
 end
@@ -569,12 +646,51 @@ local function moveStraight(g: Vector3, goal: Vector3, move: number)
 	return Vector3.new(ng.X, EnemyService:GroundY(ng.X, ng.Z), ng.Z), d.Unit
 end
 
+-- The monsters turrets, soldiers, structure effects, bells, pads and manned turrets may target: every live monster but
+-- the burrowed ones. Read it, never change it.
 function EnemyService:GetEnemies()
+	return targetable
+end
+
+-- Every live monster, burrowed ones too (Services.MonsterPowers). Read it, never change it.
+function EnemyService:AllEnemies()
 	return enemies
 end
 
+function EnemyService:IsAlive(state): boolean
+	return state ~= nil and state.Model ~= nil and enemies[state.Model] == state
+end
+
+-- Monsters a power is about to spawn (Services.MonsterPowers queues splits and summons for the end of the frame): they
+-- count as alive, so a wave can't end between a splitter's death and its copies' spawn.
+function EnemyService:Reserve(n: number)
+	reserved = math.max(0, reserved + n)
+	setCount(count)
+end
+
 function EnemyService:Count(): number
-	return count
+	return count + reserved
+end
+
+-- Monster powers (Services.MonsterPowers): the hooks, the nearest living player's root, the structure target provider
+function EnemyService:SetPowers(p)
+	powers = p
+end
+function EnemyService:NearestPlayer(pos: Vector3, maxDist: number?)
+	return huntProvider and huntProvider.Nearest(pos, maxDist) or nil
+end
+function EnemyService:StructureProvider()
+	return solidProvider and solidProvider.TP or nil
+end
+
+-- Under the ground (monster powers, Burrow): out of GetEnemies(), takes no damage, sunk `sink` studs below its usual
+-- height (clients draw a mound over it), not pushed by the crowd or out of footprints. Model attribute Burrowed.
+function EnemyService:SetBurrowed(state, on: boolean, sink: number?)
+	if not enemies[state.Model] then return end
+	state.Burrowed = on or nil
+	state.Sink = on and (sink or 0) or nil
+	targetable[state.Model] = (not on) and state or nil
+	state.Model:SetAttribute("Burrowed", on or nil)
 end
 
 -- live enemies within radius studs (flat) of the map centre or of a living player that have stayed there at least
@@ -611,18 +727,29 @@ function EnemyService:CountWithin(radius: number): number
 	return n
 end
 
--- Kills every enemy (counts as kills).
+-- Kills every enemy (counts as kills). KillAll on a monster tells its powers not to split or blow up.
 function EnemyService:KillAll()
 	for _, s in pairs(enemies) do
+		s.KillAll = true
 		self:Damage(s, math.huge)
 	end
 end
 
--- Removes every enemy without rewards (run ended).
+-- Removes every enemy without rewards (run ended), and whatever a power was about to spawn.
 function EnemyService:ClearAll()
+	if powers then pcall(powers.Clear) end
+	reserved = 0
 	for _, s in pairs(enemies) do
 		remove(s, false)
 	end
+	setCount(count)
+	table.clear(bossList)
+	updateBossHud()
+end
+
+-- Removes one monster without a kill: no Coins, no ragdoll (monster powers: a bomber that blew itself up).
+function EnemyService:Despawn(state)
+	remove(state, false)
 end
 
 -- Removes every non-boss enemy without rewards (stuck stragglers that kept a wave from ending).
@@ -673,7 +800,8 @@ local function separate(dt)
 		local r = (s.Radius or 1) * rm + pad
 		s.SepR = r
 		if r > maxR then maxR = r end
-		if s.Knock and s.Knock.Arc then continue end -- thrown by a launch pad: in the air, out of the crowd
+		if s.Knock and s.Knock.Arc then continue end -- thrown by a launch pad or leaping: in the air, out of the crowd
+		if s.Burrowed then continue end -- under the ground
 		local g = s.Ground
 		local cx, cz = math.floor(g.X / cell), math.floor(g.Z / cell)
 		s.SepCX, s.SepCZ = cx, cz
@@ -746,11 +874,11 @@ end
 -- nothing. A few passes, for monsters between two footprints. Spiked rings (Round) are discs: pushed straight out
 -- from their middle.
 local function pushOut(s, list, now)
-	if s.Phase then return end
+	if s.Phase or s.Burrowed then return end
 	local g = s.Ground
 	local gx, gz = g.X, g.Z
 	local r = s.Radius or 2
-	local flying = s.Data.Flying
+	local flying = s.Data.Flying or s.RoomsOnly -- a ploughing boss's charge (monster powers) only stops at rooms
 	local blocker
 	for _ = 1, 3 do
 		local moved = false
@@ -823,6 +951,7 @@ local function step(dt)
 			end
 			if k >= 1 then
 				s.Knock, s.Lift, s.Flip = nil, nil, nil
+				if kb.OnLand then kb.OnLand(s) end -- a leap lands (monster powers)
 			end
 		end
 		if s.HoldUntil then
@@ -837,6 +966,11 @@ local function step(dt)
 		end
 		-- hit stop (EnemyService:Damage, Data.HitReact): stands still, no walking and no new swing, until StopUntil
 		if now < (s.StopUntil or 0) then
+			continue
+		end
+		-- monster powers (Services.MonsterPowers): a charge, a burrow, a lit fuse or a shooter standing to shoot moves the
+		-- monster itself this frame (Drive returns true) instead of the walk below
+		if s.Drive and s.Drive(s, now, dt) then
 			continue
 		end
 		local g = s.Ground
@@ -975,7 +1109,7 @@ local function step(dt)
 	if solids and #solids == 0 then solids = nil end
 	for _, s in pairs(enemies) do
 		if solids and not (s.Knock and s.Knock.Arc) then pushOut(s, solids, now) end
-		s.Position = s.Ground + Vector3.new(0, s.Height + (s.Lift or 0), 0)
+		s.Position = s.Ground + Vector3.new(0, s.Height + (s.Lift or 0) - (s.Sink or 0), 0)
 		local move = true
 		s.Far = false
 		if #playerSpots > 0 then

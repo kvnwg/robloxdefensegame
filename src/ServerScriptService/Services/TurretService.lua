@@ -165,9 +165,10 @@ end
 -- Damages an enemy for a placed turret and counts the kill on it (obj.Kills + model attribute Kills).
 -- obj.RunStat is the turret's record for the Run Stats panel (RunStatsService): it gets the damage that landed (never
 -- more than the health the enemy had left, so no overkill) and the kill.
+-- Returns killed and, on a kill, what the hit had left past the monster's health and shields (EnemyService:Damage)
 local function hit(obj, s, amount, source)
 	local hp = s.Health
-	local killed = EnemyService:Damage(s, amount, source)
+	local killed, over = EnemyService:Damage(s, amount, source)
 	local rec = obj.RunStat
 	if rec then
 		local landed = hp - s.Health
@@ -179,6 +180,7 @@ local function hit(obj, s, amount, source)
 		obj.Kills = (obj.Kills or 0) + 1
 		if obj.Model and obj.Model.Parent then obj.Model:SetAttribute("Kills", obj.Kills) end
 	end
+	return killed, over
 end
 
 -- While a manned shot is dealt (tally set), its hits and kills are counted for the gunner's hitmarker (ManningService).
@@ -186,11 +188,12 @@ local hitOnly = hit
 hit = function(obj, s, amount, source)
 	if not tally then return hitOnly(obj, s, amount, source) end
 	local live = amount > 0 and EnemyService:GetEnemies()[s.Model] == s
-	hitOnly(obj, s, amount, source)
+	local killed, over = hitOnly(obj, s, amount, source)
 	if live then
 		tally.Hits += 1
 		if s.Health <= 0 then tally.Kills += 1 end
 	end
+	return killed, over
 end
 
 local function alive(s) return EnemyService:GetEnemies()[s.Model] == s end
@@ -214,11 +217,10 @@ local function spillOn(obj, from, budget, hops, list, skip, bossMult, source)
 		if not nextS then break end
 		skip[nextS] = true
 		local mult = nextS.Data.IsBoss and bossMult or 1
-		local hp = nextS.Health
 		if #out < MAX_FX_HITS then table.insert(out, nextS.Position) end
-		hit(obj, nextS, budget * mult, source)
+		local _, over = hit(obj, nextS, budget * mult, source)
 		if alive(nextS) then break end
-		budget -= hp / mult
+		budget = (over or 0) / mult -- a shield (monster powers) keeps what it took
 		cp = nextS.Position
 	end
 	return out
@@ -229,6 +231,8 @@ end
 local function fire(obj, t, target, list, range, aim, man)
 	local item, stats = obj.Item, obj.Stats
 	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Turret", From = t.Pos }
+	-- the direct shot of a single-target turret: a front shield (monster power Shielded) blocks part of it
+	local single = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Turret", From = t.Pos, Single = true }
 	local hits = { aim or target.Position }
 	local mode, width = nil, nil
 	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage")
@@ -289,16 +293,17 @@ local function fire(obj, t, target, list, range, aim, man)
 			if alive(s) then hit(obj, s, shotOn(s), source) end
 		end
 	elseif splash > 0 then
-		local hp0, hitSet = target and target.Health or 0, {}
+		local over0, hitSet = nil, {}
 		for _, s in pairs(EnemyService:GetEnemies()) do
 			if (s.Position - aimAt).Magnitude <= splash then
 				hitSet[s] = true
-				hit(obj, s, shotOn(s), source)
+				local _, over = hit(obj, s, shotOn(s), source)
+				if s == target then over0 = over end
 				if item.Slow and s ~= target then EnemyService:Slow(s, item.Slow.Factor, item.Slow.Duration) end
 			end
 		end
-		-- the blast's overkill on its main target carries on (strong turrets)
-		local left = target and (shotOn(target) - hp0) / (target.Data.IsBoss and bossMult or 1) or 0
+		-- the blast's overkill on its main target carries on (strong turrets); a shield keeps what it took
+		local left = target and (over0 or 0) / (target.Data.IsBoss and bossMult or 1) or 0
 		if (item.Spill or 0) > 0 and left > 0 and not alive(target) then
 			spillHits = spillOn(obj, target, left, item.Spill, list, hitSet, bossMult, source)
 		end
@@ -315,11 +320,10 @@ local function fire(obj, t, target, list, range, aim, man)
 		for k = 0, item.Spill do
 			hitSet[cur] = true
 			local mult = cur.Data.IsBoss and bossMult or 1
-			local hp = cur.Health
 			if k > 0 and #hits < MAX_FX_HITS then table.insert(hits, cur.Position) end
-			hit(obj, cur, budget * mult, source)
+			local _, over = hit(obj, cur, budget * mult, k == 0 and single or source)
 			if alive(cur) or k == item.Spill then break end
-			budget -= hp / mult
+			budget = (over or 0) / mult -- what is left past its health; a shield (monster powers) keeps what it took
 			if budget <= 0 then break end
 			local nextS, nd = nil, hop2
 			local cp = cur.Position
@@ -334,8 +338,7 @@ local function fire(obj, t, target, list, range, aim, man)
 			cur = nextS
 		end
 	else
-		local hp0 = target.Health
-		hit(obj, target, shotOn(target), source)
+		local _, over0 = hit(obj, target, shotOn(target), (item.Chains or 0) == 0 and single or source) -- lightning isn't a single shot
 		local hitSet = { [target] = true }
 		local last = target
 		for k = 1, (item.Chains or 0) do
@@ -352,7 +355,7 @@ local function fire(obj, t, target, list, range, aim, man)
 			hit(obj, nextS, dmg * P.ChainFalloff ^ k, source)
 			last = nextS
 		end
-		local left = (shotOn(target) - hp0) / (target.Data.IsBoss and bossMult or 1)
+		local left = (over0 or 0) / (target.Data.IsBoss and bossMult or 1) -- a shield keeps what it took
 		if (item.Spill or 0) > 0 and left > 0 and not alive(target) then
 			spillHits = spillOn(obj, target, left, item.Spill, list, hitSet, bossMult, source)
 		end

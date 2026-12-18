@@ -126,6 +126,28 @@ local function takeSlot(player, state)
 	return false
 end
 Players.PlayerRemoving:Connect(function(p) attackers[p] = nil end)
+
+-- A monster's hit on a player: the rare-pull shield, the attack slots (noSlot: a power's hit, like a charge or a
+-- blast, isn't a swing and needs no slot), Iron Skin, and the share of the hit a player takes (state.HitMult).
+local function hurt(player, amount, state, noSlot)
+	local hum = humanoidOf(player)
+	if (tonumber(player:GetAttribute("PullShieldUntil")) or 0) > workspace:GetServerTimeNow() then
+		return -- a rare-pull cutscene is playing for them (CombatService:PullShield)
+	end
+	if hum and (noSlot or takeSlot(player, state)) then
+		lastHit[player] = os.clock()
+		local reduction = 0
+		pcall(function()
+			reduction = require(script.Parent.AugmentService):Sum(player, "CoreDamageReduction", "Reduction")
+		end)
+		reduction = math.clamp(reduction, 0, C.MaxDamageReduction)
+		-- WaveMath.PlayerHitMult, set at spawn (the last boss of a world has its own: 2 hits to kill you)
+		local mult = (state and state.HitMult)
+			or ((state and state.Data and state.Data.IsBoss) and C.BossDamageTakenMult or C.DamageTakenMult)
+		hum:TakeDamage(amount * mult * (1 - reduction))
+	end
+end
+
 local provider = {
 	Find = function(state)
 		local best, bestD = nil, C.AggroRadius
@@ -147,22 +169,7 @@ local provider = {
 		return root and Vector3.new(root.Position.X, pos.Y, root.Position.Z) or pos
 	end,
 	Damage = function(player, amount, state)
-		local hum = humanoidOf(player)
-		if (tonumber(player:GetAttribute("PullShieldUntil")) or 0) > workspace:GetServerTimeNow() then
-			return -- a rare-pull cutscene is playing for them (CombatService:PullShield)
-		end
-		if hum and takeSlot(player, state) then
-			lastHit[player] = os.clock()
-			local reduction = 0
-			pcall(function()
-				reduction = require(script.Parent.AugmentService):Sum(player, "CoreDamageReduction", "Reduction")
-			end)
-			reduction = math.clamp(reduction, 0, C.MaxDamageReduction)
-			-- WaveMath.PlayerHitMult, set at spawn (the last boss of a world has its own: 2 hits to kill you)
-			local mult = (state and state.HitMult)
-				or ((state and state.Data and state.Data.IsBoss) and C.BossDamageTakenMult or C.DamageTakenMult)
-			hum:TakeDamage(amount * mult * (1 - reduction))
-		end
+		hurt(player, amount, state, false)
 	end,
 	Alive = function(player, state)
 		local hum, root = humanoidOf(player)
@@ -234,6 +241,33 @@ function CombatService:PullShield(player, seconds)
 			end
 		end
 	end)
+end
+
+-- Monster powers (Services.MonsterPowers): a charge, a blast, a slam or a shot hits a player for `amount` (the monster's
+-- Damage x the power's multiplier) with the same rules as a swing. noSlot: it doesn't take one of the attack slots.
+function CombatService:HitPlayer(player, amount: number, state, noSlot: boolean?)
+	if not (amount > 0) or not inRun() then return end
+	hurt(player, amount, state, noSlot == true)
+end
+
+-- The player whose character this root part (or any part of the character) belongs to.
+function CombatService:PlayerOf(part)
+	local model = part and part:FindFirstAncestorOfClass("Model")
+	return model and Players:GetPlayerFromCharacter(model) or nil
+end
+
+-- Living players' root parts within `radius` studs (flat) of `pos` and within C.ReachHeight of it (or every living
+-- player in reach of a flyer's attack when height is ignored): { { Player, Root } }.
+function CombatService:PlayersNear(pos: Vector3, radius: number, ignoreHeight: boolean?)
+	local out = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		local hum, root = humanoidOf(p)
+		if hum and flatDist(root.Position, pos) <= radius
+			and (ignoreHeight or math.abs(root.Position.Y - pos.Y) < C.ReachHeight) then
+			table.insert(out, { Player = p, Root = root })
+		end
+	end
+	return out
 end
 
 function CombatService:IsAlive(player)

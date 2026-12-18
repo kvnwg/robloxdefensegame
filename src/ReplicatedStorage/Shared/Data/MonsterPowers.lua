@@ -3,13 +3,16 @@
 --
 -- A monster's Abilities list (Data.Enemies) names its powers. Its own Power = { <Name> = { ... } } table overrides
 -- these defaults key by key, and a power's Boss table overrides them again when the monster is a boss (a monster's
--- own Power.<Name>.Boss wins over both). From = <wave>: the power only works from that wave on.
+-- own Power.<Name>.Boss wins over both). FromWave = <wave>: the power only works from that wave on (named FromWave
+-- because Burrow already has a From, a distance).
 -- Server: Services.MonsterPowers decides everything. Clients: Controllers.MonsterFxController draws it from model
 -- attributes (every telegraph a player must react to) and the Remotes.MonsterFx unreliable event (the rest).
 -- Times in seconds, distances in studs, Mult = times the monster's own number, Frac = share of max health.
 local MonsterPowers = {
 	TickHz = 5, -- a power thinks at most this often per monster (staggered), so 300 monsters stay smooth
 	ShowRadius = 160, -- clients draw power effects (bubbles, trails, rings) only this close to the camera
+	MaxExtraAlive = 60, -- splits and summons stop when this many monsters past GameConfig.Horde.MaxAlive are alive
+	Send = { Radius = 240, Stale = 0.5 }, -- Remotes.MonsterFx: events this close to a player; dropped when this late
 
 	-- Stops and paws, then dashes at its target in a straight line; the first thing it hits takes a big hit.
 	Charge = {
@@ -17,6 +20,8 @@ local MonsterPowers = {
 		Windup = 0.55, -- stands and paws (attribute ChargeAt)
 		SpeedMult = 3, Dash = 1.2, -- dash speed and longest dash
 		HitMult = 2, -- the first thing it hits takes this times its hit
+		HitReach = 1.5, -- it hits a player this close past the edge of its body
+		Cone = 30, -- a structure counts as ahead of it within this many degrees either side of where it faces
 		Daze = 0.6, -- stands dazed after the hit
 		Cooldown = 5,
 		Boss = { Windup = 0.9, Dash = 1.6, Plough = true }, -- bosses plough on through regular structures, hitting each
@@ -65,8 +70,10 @@ local MonsterPowers = {
 	Ward = {
 		Every = 6, Radius = 16,
 		Frac = 0.4, -- shield size as a share of the warded monster's max health
+		BossTargetFrac = 0.05, -- a boss being shielded gets only this share
 		MaxTargets = 8,
 		Self = true,
+		ClearAfter = 0.5, -- a broken shield shows Ward = 0 this long (clients shatter it), then nil
 		Boss = { Self = false }, -- a boss shields the monsters round it, not itself
 	},
 
@@ -86,13 +93,18 @@ local MonsterPowers = {
 	-- Stops at range and shoots; the shot lands after its travel time. Can hit players on roofs.
 	Ranged = {
 		Range = 34,
+		LeaveMult = 1.15, -- stops shooting and walks on when the player gets this times Range away
 		ProjectileSpeed = 60,
 		Projectile = "Glob", -- Glob, Arrow, Shard, Spore, Fireball, Bolt, Spear (Data.MonsterFx draws each)
+		ShotMult = 1, -- a shot hits for this times its hit (players) or its structure hit (a placed thing in the line)
+		HitRadius = 4, -- a shot hits the players this close to where it lands
+		Recheck = 1.5, -- a hill in the way: it walks on and looks again this much later
 		Boss = {
 			Range = 60,
 			Volley = 3, -- lobbed shots at once
 			Splash = 6, -- each lands as a small blast
 			Spread = 8, -- shots land this far round the target
+			ShotMult = 0.5,
 		},
 	},
 

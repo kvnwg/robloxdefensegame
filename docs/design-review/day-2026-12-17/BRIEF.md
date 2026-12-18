@@ -470,6 +470,63 @@ The WAVE banner, the boss card, the cutscenes, the potion flash and the KEEP ROL
    them into the FIXES line). Screenshot a boss wave and a Desert sandstorm on desktop and phone into
    `docs/design-review/no-popups/` to show the screen stays clear.
 
+## Part 16: monster variety, ready to sync (added 2026-12-18)
+Asked in the cloud chat on 2026-12-18; the code is in `src/`. FIXES lines (2026-12-18): "also i need more monster
+variance, playing against the same monsters for 100 rounds is so boring" and "please bal;ance accordingly".
+
+What changed (the details are D35 in CLAUDE.md and the `docs/BUILT.md` entry "Monster variety"):
+- Worlds 1 to 5 each have four acts (waves 1-25, 26-50, 51-75, 76-100) with their own cast: 30 new monsters and 33 new
+  colour variants, old monsters leaving as new ones join.
+- A different boss every boss wave, and one wave with two bosses at once (Grasslands 90, wave 80 in the others).
+- Monster powers that really do something: charge, leap, burrow, bombers, ranged shots, healers, warders, front
+  shields, tanks, splitters, packs; bosses summon, slam and enrage. Each has its own look and sound on screen.
+- A twist on waves 5, 15, ... 95 (Stampede, Swarm, Siege, Brutes, Elite wave), and elites from wave 21.
+- The balance model counts all of it and was re-tuned (`docs/design-review/balance/REPORT.md` section 2).
+- None of it has been seen in Studio. It was checked outside Studio only: Lune compiles every file, the server's power
+  modules pass 98 tests with mocked services, and the model matches the game's wave rules on every wave of worlds 1-5.
+
+**Sync** as in Part 9, after Part 15. In git since Part 15:
+- New: Data `MonsterPowers`, `WaveTwists`, `Elites`, `MonsterFx`; the ModuleScript `Services.MonsterPowers` and a new
+  Folder `Services.Powers` holding Movement, Support, Attacks and Body; `Controllers.MonsterFxController` and a new
+  Folder `Controllers.MonsterFx` holding Kit, Shots and Bursts (`ClientMain` starts only the ModuleScripts directly in
+  Controllers, so the Folder is skipped there, as it should be); 30 new modules in `ServerStorage.MapTools.VoxelMonsters`.
+- Changed: Data `Enemies`, `Worlds`, `Dice`, `GameConfig`, `Fx`, `Admin`, `Audio`; Util `WaveMath`, `CoinsByWave`,
+  `HitReactRules`; `Main` (ORDER); Services `EnemyService`, `EnemyModels`, `CombatService`, `TurretService`,
+  `BarracksService`, `RunManager`, `RunPlayerService`, `PlayLog`; Controllers `HUDController`, `BannerController`,
+  `EnemyAnimController`, `EnemyHitReactController`, `EnemyHealthBarController`, `DamageNumbersController`;
+  `VoxelMonsters._Variants`.
+- `Remotes.MonsterFx` is made by the server at start; nothing to add for it.
+- Then, in Edit: KitAll (prints 157) and BakeAll (TESTING "Monster variety" step 1), and save the place.
+
+**Check, then move the FIXES lines to Done with the proof:**
+1. TESTING "Monster variety" steps 1 to 11, desktop and phone. Copy the Output's "[MonsterPowers] ..." power log
+   line into the FIXES line as the proof that each power fired.
+2. This is visual work, so the design quality bar applies (CLAUDE.md): screenshot at desktop and phone size the slam
+   (mid-telegraph and at the landing), the charge lane, a bomber's fuse, ward bubbles, the 4 elites side by side at the
+   normal camera distance, a burrow trail, the summon circle, an enraged boss with the hot boss bar, the WAVE banner
+   with each twist's colour, the twist tag under the wave card, the pair boss card and the pair boss bar, the blue and
+   cyan damage numbers, and each world's act at wave 83. Write an honest critique of each (what reads cheap, cluttered,
+   too faint or too loud at 300 monsters), fix it (looks and budgets are in `Data.MonsterFx`), screenshot again: at
+   least 2 rounds. Save the final screenshots and a NOTE.md in `docs/design-review/monster-variety/studio/`.
+3. Sounds: the 31 new sounds are stand-ins built from sounds the game already uses (TESTING step 10). Judging them
+   by ear is the user's (see the top of this brief). What you can do: measure each one's RMS as in Part 15 and set its
+   Volume so none stands far above or below the game's other sounds (the ticker's tick 0.11, the KACHING 0.68); and for
+   the ones the effects helper thought a real Creator Store sound would do clearly better (the slam boom, the charge
+   snort, the fuse beep, the ward bubble crack and shatter, the burrow rumble, the enrage roar, the twist stamp), list
+   2 or 3 candidate ids each in the NOTE, with their measurements, for the user to pick by ear.
+4. Balance: the six one-turret runs of `docs/design-review/monster-variety/BALANCE-CHECKS.md`. Write each run's time,
+   whether monsters piled up on you, whether the turret was destroyed, and its PLAYLOG row into a results table under
+   the table there. Then re-run TESTING "Grasslands climb and the one-turret clear" steps 1 to 3 on the new casts (the
+   Part 14 runs used the old ones). If a "should hold" turret fails or a "should fail" one holds, don't change any
+   numbers: write it down and tell the user; the model is re-calibrated from those runs.
+5. Performance: TESTING step 8, with the script profiler's numbers for `Services.MonsterPowers` and
+   `MonsterFxController` at 300 monsters in the NOTE. If either is over budget, lower `Data.MonsterFx` budgets or
+   `Data.MonsterPowers.TickHz` and say so.
+6. Save the PLAYLOG rows of these runs with `tools/balance/playlog_extract.py` into `tools/balance/measured/`
+   (`play-<date>-variety.csv`): the model reads them.
+7. The FIXES lines ask for waves 30, 55 and 80; those are boss and twist waves now, so the checks use the plain waves
+   next to them (33, 58, 83) and every boss wave on its own. Say so in the proof.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
@@ -483,3 +540,6 @@ In plain words:
   bot's last wave.
 - for Part 15: the gold sound measurements and which candidate is the default now (and ask the user to try the TOOLS
   "Gold sound" card), and the list of toasts and banners the Output says were held back in the test run.
+- for Part 16: whether each act, boss, power, twist and elite showed up as TESTING says, what you changed after the
+  screenshot critiques, the six one-turret results against the model, and the frame cost at 300 monsters; and ask the
+  user to listen to the new monster sounds and pick among the candidates in the NOTE.

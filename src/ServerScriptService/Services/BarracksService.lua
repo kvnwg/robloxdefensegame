@@ -415,10 +415,12 @@ local function strike(s, st, now)
 	s.NextAttack = now + 1 / math.max(0.05, sq.Stats.Rate)
 	local dmg = sq.Stats.Damage
 	local before = st.Health
+	-- Single: a soldier's blow is one hit from where it stands (a front shield, monster power Shielded, blocks part of it)
 	local killed = EnemyService:Damage(st, dmg, {
 		Player = sq.Owner, CoinBonus = sq.Stats.CoinBonus, Kind = "Soldier", From = s.Pos + Vector3.new(0, s.RootH, 0), Obj = sq.Obj,
+		Single = true,
 	})
-	local dealt = math.min(dmg, math.max(0, before))
+	local dealt = math.max(0, before - math.max(0, st.Health)) -- what landed (a shield or a block takes the rest)
 	sq.Damage += dealt
 	sq.LogDamage += dealt
 	if s.Model then s.Model:SetAttribute("HitAt", serverNow()) end

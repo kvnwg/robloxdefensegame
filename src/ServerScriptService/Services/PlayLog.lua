@@ -18,8 +18,9 @@
 --                   upgrades, dice, rebirths or Coins were set with the admin panel and not restored), and the names
 --                   of admin actions used during the run (Give, SetWave, Tool ...)
 --   luck, rebirths, die      at the wave's start (Luck without the waiting badge chain)
---   monsters, killed         spawned and killed this wave (stragglers cleared after 90 s aren't killed)
---   mon_hp          mean health of the regular monsters spawned (bosses not counted)
+--   monsters, killed         spawned and killed this wave (stragglers cleared after 90 s aren't killed); the wave's
+--                            own monsters, not what powers made (extra)
+--   mon_hp          mean health of the regular monsters spawned (bosses and elites not counted)
 --   wave_s, spawn_s seconds from the wave's start to its clear (or the run's end), and to its last spawn
 --   peak            most monsters alive at once
 --   life, life90    seconds from spawn to death of the monsters killed: mean and 90th percentile
@@ -39,6 +40,11 @@
 --   coins_made, coins        Coins made since the previous row (Run Stats), your Coins now (the real balance)
 --   rolls, best     items rolled since the previous row, the best "1 in N" of them
 --   end             how the run ended, on the row of the wave it ended in (GameOver, Cleared, Idle); else empty
+--   twist           the wave's twist (a Data.WaveTwists id; empty on a normal wave)
+--   elites          elites spawned this wave (Data.Elites)
+--   extra           monsters made this wave by powers (split copies, summoned minions) and by the admin TOOLS; they
+--                   aren't in monsters, killed, mon_hp, life, life90, one_hit or hits_kill
+--   powers          how often each monster power went off this wave, "Charge 12;Leap 4" (Services.MonsterPowers)
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -53,6 +59,7 @@ local Services = script.Parent
 local EnemyService = require(Services.EnemyService)
 local PlacementService = require(Services.PlacementService)
 local RunStatsService = require(Services.RunStatsService)
+local MonsterPowers = require(Services.MonsterPowers)
 local RunPlayerService = require(Services.RunPlayerService)
 local LuckService = require(Services.LuckService)
 local DataService = require(Services.DataService)
@@ -65,7 +72,7 @@ local PlayLog = {}
 local CFG = GameConfig.PlayLog or {}
 local HEADER = "run,p,t,world,wave,boss,players,coop,admin,luck,rebirths,die,monsters,killed,mon_hp,wave_s,spawn_s,peak,"
 	.. "life,life90,one_hit,hits_kill,boss_s,close,near,taken,hp_min,deaths,turrets,t_tiers,t_dps,t_best,structs,s_tiers,"
-	.. "s_hits,s_dmg,lost_t,lost_s,coins_made,coins,rolls,best,end"
+	.. "s_hits,s_dmg,lost_t,lost_s,coins_made,coins,rolls,best,end,twist,elites,extra,powers"
 local RUN_HEADER = "run,world,players,coop,first_wave,last_wave,end,minutes,admin"
 local TIER = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L", Mythic = "M", Divine = "D",
 	Celestial = "Ce", Cosmic = "Co", Infinite = "I" }
@@ -209,6 +216,8 @@ local function startWave()
 		Boss = false, Spawned = 0, Killed = 0, LastSpawn = nil, Peak = 0, HpSum = 0, HpN = 0,
 		Lives = {}, OneHit = 0, Hits = 0, BossS = nil, EndedAt = nil, Written = false,
 		Players = 0, Coop = RunState:GetAttribute("IsCoop") == true,
+		Twist = tostring(RunState:GetAttribute("Twist") or ""), Elites = 0, Extra = 0,
+		PowersAt0 = MonsterPowers:Counts(), Powers = "", -- the power log when the wave started, what went off in it
 		At0 = {}, -- [player] = { Luck, Rebirths, Die, Defence }
 	}
 	run.FirstWave = run.FirstWave or wave.No
@@ -236,10 +245,24 @@ local function percentile(list, q)
 	return sorted[math.clamp(math.ceil(#sorted * q), 1, #sorted)]
 end
 
+-- the monster powers that went off since `at0` (MonsterPowers:Counts()): "Charge 12;Leap 4"
+local function powersSince(at0)
+	local now = MonsterPowers:Counts()
+	local names = {}
+	for name, n in pairs(now) do
+		if n > (at0[name] or 0) then table.insert(names, name) end
+	end
+	table.sort(names)
+	local parts = {}
+	for _, name in ipairs(names) do table.insert(parts, name .. " " .. (now[name] - (at0[name] or 0))) end
+	return table.concat(parts, ";")
+end
+
 -- the wave is over: stop counting (its rows are written a moment later, writeRows)
 local function closeWave()
 	if not (run and wave) or wave.EndedAt then return nil end
 	wave.EndedAt = os.clock()
+	wave.Powers = powersSince(wave.PowersAt0 or {})
 	return wave
 end
 
@@ -283,6 +306,7 @@ local function writeRows(w)
 				num(r.SHits), def.MaxHealth > 0 and fixed(r.SDmg / def.MaxHealth, 3) or "", num(r.LostT), num(r.LostS),
 				num(math.max(0, coins - r.CoinsBase)), okReal and num(real) or "", num(math.max(0, rolls - r.RollsBase)),
 				r.Best > 0 and num(r.Best) or "", ended,
+				w.Twist, num(w.Elites), num(w.Extra), '"' .. w.Powers .. '"',
 			}
 			local csv = table.concat(fields, ",")
 			emit("PlayLog", HEADER, csv)
@@ -301,6 +325,11 @@ local function writeRows(w)
 						def.Turrets == 1 and "" or "s", table.concat(def.TTiers, ","), short(def.Dps)),
 					a.Luck and short(a.Luck) or "?",
 					ended ~= "" and (" · run ended: " .. ended) or ""))
+				if w.Twist ~= "" or w.Elites > 0 or w.Extra > 0 or w.Powers ~= "" then
+					print(("[PlayLog] run %d p%d · wave %d monsters: %s%d elite%s, %d more made by powers%s"):format(
+						run.No, run.Index[p] or 0, w.No, w.Twist ~= "" and ("twist " .. w.Twist .. ", ") or "", w.Elites,
+						w.Elites == 1 and "" or "s", w.Extra, w.Powers ~= "" and (" · powers " .. w.Powers) or ""))
+				end
 			end
 			openRow(p)
 		end
@@ -402,14 +431,20 @@ local function hook()
 			if wave and not wave.EndedAt and type(state) == "table" then
 				local now = os.clock()
 				local boss = state.Data and state.Data.IsBoss == true
-				monsters[state] = { At = now, Hits = 0, Boss = boss }
-				wave.Spawned += 1
-				wave.LastSpawn = now
-				if boss then
-					wave.Boss = true
+				if state.Extra ~= nil then
+					wave.Extra += 1 -- a split copy, a summoned minion or an admin spawn: not the wave's own
 				else
-					wave.HpSum += tonumber(state.MaxHealth) or 0
-					wave.HpN += 1
+					monsters[state] = { At = now, Hits = 0, Boss = boss }
+					wave.Spawned += 1
+					wave.LastSpawn = now
+					if boss then
+						wave.Boss = true
+					elseif state.Elite then
+						wave.Elites += 1
+					else
+						wave.HpSum += tonumber(state.MaxHealth) or 0
+						wave.HpN += 1
+					end
 				end
 			end
 			return state
@@ -419,7 +454,7 @@ local function hook()
 	wrap(EnemyService, "Damage", function(orig)
 		return function(self, state, amount, source, ...)
 			local m = type(state) == "table" and monsters[state]
-			local alive = m and EnemyService:GetEnemies()[state.Model] ~= nil and (tonumber(amount) or 0) > 0
+			local alive = m and EnemyService:IsAlive(state) and (tonumber(amount) or 0) > 0 -- burrowed ones too
 			local killed = orig(self, state, amount, source, ...)
 			if alive then
 				m.Hits += 1

@@ -5,9 +5,12 @@ local RunService = game:GetService("RunService")
 
 -- BannerController: on-screen announcements from Remotes.Announce.
 --  * WaveStart: first the wave camera sweep to the enemy gates (WaveCameraController, if it plays),
---    then the big animated "WAVE 12" panel that slams in and fades (boss waves red).
+--    then the big animated "WAVE 12" panel that slams in and fades (boss waves red). A twist wave (monster variety
+--    2026-12-18) gets the twist's name stamped under it in the twist's colour, only the name (no explaining text).
 --  * BossSpawn: screen darkens and the boss name card slides in: silhouette portrait of the boss
---    model, "BOSS - WAVE N" tag, name, epithet (Fx.BossCard.Titles) and a health bar that fills up.
+--    model, "BOSS - WAVE N" tag, name, epithet (Fx.BossCard.Titles) and a health bar that fills up. A pair of bosses
+--    gets one card: both names ("ORC WARLORD" / "& GOBLIN CHIEF"), the pair's title (Fx.BossCard.PairTitles, else
+--    the first boss's) and both silhouettes side by side (Data.MonsterFx.Hud.Banner).
 --  * Weather / Night / revive messages: the text label in StarterGui.Banner. Off since 2026-12-18 (no pop-up
 --    notifications until the tutorial; Data.UI.Toasts.Banners = false): Studio prints each one held back.
 -- Tunables in Shared.Data.Fx (WaveBanner, Boss, BossCard, WaveCamera).
@@ -18,6 +21,19 @@ local CameraShake = require(script.Parent.CameraShakeController)
 local WaveCamera = require(script.Parent.WaveCameraController)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
 local Notify = require(script.Parent.NotifyController)
+local WaveTwists = require(ReplicatedStorage.Shared.Data.WaveTwists)
+local WaveMath = require(ReplicatedStorage.Shared.Util.WaveMath)
+local Worlds = require(ReplicatedStorage.Shared.Data.Worlds)
+local MonsterFx = require(ReplicatedStorage.Shared.Data.MonsterFx)
+local HB = MonsterFx.Hud.Banner
+
+-- a 2D sound from Data.Audio (AudioController, looked up when needed)
+local function sfx(name)
+	local ok, audio = pcall(require, script.Parent.AudioController)
+	if ok and type(audio) == "table" and audio.Play then
+		pcall(audio.Play, name)
+	end
+end
 
 -- the explaining text banners (no pop-up notifications, user 2026-12-18)
 local TEXT_BANNERS = { Weather = true, SecondWind = true, Revived = true, Night = true }
@@ -68,8 +84,11 @@ local function viewScale()
 end
 
 local waveToken = 0
-local function waveBanner(wave, isBoss)
+local function waveBanner(wave, isBoss, twistId)
 	local c = Fx.WaveBanner
+	-- the wave's twist (never on a boss wave): a second line under WAVE N
+	local twist = not isBoss and type(twistId) == "string" and twistId ~= "" and WaveTwists.ById[twistId] or nil
+	local extra = twist and HB.TwistHeight or 0
 	waveToken += 1
 	local my = waveToken
 	local gui = getFxGui()
@@ -83,7 +102,7 @@ local function waveBanner(wave, isBoss)
 	local y = c.Y or 0.4
 	local group = make("CanvasGroup", {
 		Name = "WaveBanner", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, y, 0),
-		Size = UDim2.fromOffset(560, 150), BackgroundTransparency = 1, GroupTransparency = 1,
+		Size = UDim2.fromOffset(560, 150 + extra), BackgroundTransparency = 1, GroupTransparency = 1,
 	}, gui)
 	local ink = c.Ink or Color3.fromRGB(12, 12, 14)
 	-- ribbon tag
@@ -106,7 +125,7 @@ local function waveBanner(wave, isBoss)
 	make("UIStroke", { Thickness = 2.5, Color = tagCol:Lerp(Color3.new(0, 0, 0), 0.6), LineJoinMode = Enum.LineJoinMode.Round }, tagText)
 	-- big number
 	local big = text(group, {
-		Text = "WAVE " .. tostring(wave), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6),
+		Text = "WAVE " .. tostring(wave), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6 - extra),
 		Size = UDim2.new(1, -20, 0, 100), TextStrokeTransparency = 1,
 	})
 	make("UIStroke", { Thickness = 6, Color = ink, LineJoinMode = Enum.LineJoinMode.Round }, big)
@@ -114,6 +133,35 @@ local function waveBanner(wave, isBoss)
 		ColorSequenceKeypoint.new(0, accent:Lerp(Color3.new(1, 1, 1), 0.55)), ColorSequenceKeypoint.new(0.5, accent),
 		ColorSequenceKeypoint.new(1, accent:Lerp(Color3.new(0, 0, 0), 0.25)),
 	}) }, big)
+	-- the twist's name, stamped under WAVE N a beat after it lands (its colour, the same thick outline, a slight tilt);
+	-- it grows from its foot, so it never leaves the banner (a CanvasGroup clips what is outside it)
+	local stamp, stampScale
+	if twist then
+		local col = typeof(twist.Color) == "Color3" and twist.Color or c.Color
+		stamp = text(group, {
+			Name = "Twist", Text = string.upper(tostring(twist.Name or twistId)), AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -60, 0, HB.TwistHeight), TextStrokeTransparency = 1,
+			Rotation = HB.TwistTilt, Visible = false,
+		})
+		make("UITextSizeConstraint", { MaxTextSize = HB.TwistText }, stamp)
+		make("UIStroke", { Thickness = HB.TwistStroke, Color = ink, LineJoinMode = Enum.LineJoinMode.Round }, stamp)
+		make("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, col:Lerp(Color3.new(1, 1, 1), 0.5)), ColorSequenceKeypoint.new(0.5, col),
+			ColorSequenceKeypoint.new(1, col:Lerp(Color3.new(0, 0, 0), 0.2)),
+		}) }, stamp)
+		stampScale = make("UIScale", { Scale = HB.TwistFrom }, stamp)
+		task.delay(c.SlamTime + HB.TwistDelay, function()
+			if my ~= waveToken or not stamp.Parent then return end
+			stamp.Visible = true
+			local land = TweenService:Create(stampScale, TweenInfo.new(HB.TwistSlam, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 1 })
+			land:Play()
+			land.Completed:Wait()
+			if my ~= waveToken or not stamp.Parent then return end
+			sfx(HB.Sound)
+			stampScale.Scale = 0.88
+			TweenService:Create(stampScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		end)
+	end
 	local sc = make("UIScale", { Scale = c.SlamFrom * viewScale() }, group)
 	local base = viewScale()
 	TweenService:Create(sc, TweenInfo.new(c.SlamTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = base }):Play()
@@ -171,10 +219,107 @@ local function findBossModel(timeout)
 	return nil
 end
 
--- Fills the portrait ViewportFrame with a dark silhouette of the boss model (3/4 front view).
+-- The bosses of the boss wave now on, as Data.Enemies entries in the announced order: the world's Bosses list
+-- (WaveMath.BossesFor) when its names match what the server announced ("A & B"), else each announced name looked up.
+local function waveBosses(joined)
+	joined = tostring(joined or "")
+	local runState = ReplicatedStorage:FindFirstChild("RunState")
+	local order = runState and tonumber(runState:GetAttribute("WorldOrder"))
+	local wave = runState and tonumber(runState:GetAttribute("Wave"))
+	local world
+	for _, w in ipairs(Worlds.List) do
+		if w.Order == order then
+			world = w
+			break
+		end
+	end
+	if world and wave then
+		local ok, picks = pcall(WaveMath.BossesFor, world, wave)
+		local list, names = {}, {}
+		for _, b in ipairs(ok and type(picks) == "table" and picks or {}) do
+			local e = Enemies.ById[b.EnemyId]
+			if e then
+				table.insert(list, e)
+				table.insert(names, e.Name)
+			end
+		end
+		if #list > 0 and table.concat(names, " & ") == joined then
+			return list
+		end
+	end
+	local list = {}
+	for _, n in ipairs(string.split(joined, " & ")) do
+		local e = bossByName(n)
+		if e then
+			table.insert(list, e)
+		end
+	end
+	return list
+end
+
+-- The boss models of the wave in the order of ids (a pair of the same boss takes two models), waiting up to timeout
+-- seconds for them to stream in; a slot with no model of its id takes any other boss model left, and slots still
+-- empty then are left out (the list has no holes).
+local function findBossModels(ids, timeout)
+	local t0 = os.clock()
+	local function packed(found)
+		local out = {}
+		for i = 1, #ids do
+			if found[i] then
+				table.insert(out, found[i])
+			end
+		end
+		return out
+	end
+	repeat
+		local found = {}
+		local folder = workspace:FindFirstChild("Enemies")
+		local bosses, taken = {}, {}
+		for _, m in ipairs(folder and folder:GetChildren() or {}) do
+			if m:IsA("Model") and m:GetAttribute("IsBoss") and not m:GetAttribute("Dead") then
+				table.insert(bosses, m)
+			end
+		end
+		for i, id in ipairs(ids) do
+			for _, m in ipairs(bosses) do
+				if not taken[m] and m:GetAttribute("EnemyId") == id then
+					taken[m], found[i] = true, m
+					break
+				end
+			end
+		end
+		local missing = false
+		for i = 1, #ids do
+			if not found[i] then
+				missing = true
+			end
+		end
+		if not missing then
+			return packed(found)
+		end
+		if os.clock() - t0 > timeout then
+			for i = 1, #ids do
+				for _, m in ipairs(bosses) do
+					if not found[i] and not taken[m] then
+						taken[m], found[i] = true, m
+					end
+				end
+			end
+			return packed(found)
+		end
+		task.wait(0.1)
+	until false
+end
+
+-- Portrait helpers: a copy of a model with no effects or scripts, and a camera that fits what is visible of the
+-- copies (kit monsters carry invisible bones and hitboxes, and long ones overflowed a frame fitted to the bounding
+-- box). aspect = the frame's width / height.
 local STRIP = { "ParticleEmitter", "Sound", "BillboardGui", "SurfaceGui", "Highlight", "PointLight", "SpotLight",
 	"SurfaceLight", "Trail", "Beam", "Script", "LocalScript", "ModuleScript" }
-local function fillPortrait(vp, model)
+local CORNERS = { Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, -1), Vector3.new(1, 1, -1),
+	Vector3.new(-1, -1, 1), Vector3.new(1, -1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, 1, 1) }
+
+local function stripClone(model)
 	local ok, clone = pcall(function()
 		local was = model.Archivable
 		model.Archivable = true
@@ -183,7 +328,7 @@ local function fillPortrait(vp, model)
 		return c
 	end)
 	if not ok or not clone then
-		return false
+		return nil
 	end
 	for _, d in ipairs(clone:GetDescendants()) do
 		for _, cls in ipairs(STRIP) do
@@ -193,42 +338,114 @@ local function fillPortrait(vp, model)
 			end
 		end
 	end
-	local pivot = model:GetPivot()
-	clone.Parent = vp
-	-- Fit by the outline of the visible parts as this camera sees them: kit monsters carry invisible bones and
-	-- hitboxes, and long ones (scorpions, serpents) overflowed a frame sized from the bounding box.
-	local look = (CFrame.Angles(0, math.rad(30), 0) * pivot.Rotation).LookVector
-	local flatLook = Vector3.new(look.X, 0, look.Z)
-	flatLook = flatLook.Magnitude > 1e-3 and flatLook.Unit or Vector3.new(0, 0, -1)
-	local view = CFrame.lookAt(Vector3.zero, -flatLook + Vector3.new(0, -0.22, 0)) -- 3/4 front, slightly from above
-	local right, up, fwd = view.RightVector, view.UpVector, view.LookVector
+	return clone
+end
+
+-- the visible parts' extents along right / up / fwd (the bounding box when nothing is visible)
+local function outline(clones, right, up, fwd)
 	local x0, x1, y0, y1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge, math.huge, -math.huge
-	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("BasePart") and d.Transparency < 0.95 then
-			local h = d.Size / 2
-			for _, c in ipairs({ Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, -1), Vector3.new(1, 1, -1),
-				Vector3.new(-1, -1, 1), Vector3.new(1, -1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, 1, 1) }) do
-				local w = d.CFrame:PointToWorldSpace(h * c)
-				local x, y, z = w:Dot(right), w:Dot(up), w:Dot(fwd)
-				x0, x1, y0, y1, z0, z1 = math.min(x0, x), math.max(x1, x), math.min(y0, y), math.max(y1, y), math.min(z0, z), math.max(z1, z)
+	for _, clone in ipairs(clones) do
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("BasePart") and d.Transparency < 0.95 then
+				local h = d.Size / 2
+				for _, c in ipairs(CORNERS) do
+					local w = d.CFrame:PointToWorldSpace(h * c)
+					local x, y, z = w:Dot(right), w:Dot(up), w:Dot(fwd)
+					x0, x1, y0, y1, z0, z1 = math.min(x0, x), math.max(x1, x), math.min(y0, y), math.max(y1, y), math.min(z0, z), math.max(z1, z)
+				end
 			end
 		end
 	end
-	if x0 == math.huge then
-		local cf, size = clone:GetBoundingBox()
+	if x0 == math.huge and clones[1] then
+		local cf, size = clones[1]:GetBoundingBox()
 		x0, x1 = cf.Position:Dot(right) - size.Magnitude / 2, cf.Position:Dot(right) + size.Magnitude / 2
 		y0, y1 = cf.Position:Dot(up) - size.Magnitude / 2, cf.Position:Dot(up) + size.Magnitude / 2
 		z0, z1 = cf.Position:Dot(fwd) - size.Magnitude / 2, cf.Position:Dot(fwd) + size.Magnitude / 2
 	end
+	return x0, x1, y0, y1, z0, z1
+end
+
+local function fitView(vp, clones, view, aspect)
+	local right, up, fwd = view.RightVector, view.UpVector, view.LookVector
+	local x0, x1, y0, y1, z0, z1 = outline(clones, right, up, fwd)
+	if x0 == math.huge then
+		return false
+	end
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 40
-	local half = math.max(x1 - x0, y1 - y0) / 2 * 1.08
+	local half = math.max((x1 - x0) / (aspect or 1), y1 - y0) / 2 * 1.08
 	local dist = half / math.tan(math.rad(20)) + (z1 - z0) / 2
 	local centre = right * ((x0 + x1) / 2) + up * ((y0 + y1) / 2) + fwd * ((z0 + z1) / 2)
 	cam.CFrame = CFrame.fromMatrix(centre - fwd * dist, right, up)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 	return true
+end
+
+-- Fills the portrait ViewportFrame with a dark silhouette of the boss model (3/4 front view).
+local function fillPortrait(vp, model)
+	local clone = stripClone(model)
+	if not clone then
+		return false
+	end
+	local pivot = model:GetPivot()
+	clone.Parent = vp
+	local look = (CFrame.Angles(0, math.rad(30), 0) * pivot.Rotation).LookVector
+	local flatLook = Vector3.new(look.X, 0, look.Z)
+	flatLook = flatLook.Magnitude > 1e-3 and flatLook.Unit or Vector3.new(0, 0, -1)
+	local view = CFrame.lookAt(Vector3.zero, -flatLook + Vector3.new(0, -0.22, 0)) -- 3/4 front, slightly from above
+	return fitView(vp, { clone }, view, 1)
+end
+
+-- A pair of bosses in one portrait: side by side on one floor, the first on the left, each turned a little towards
+-- the other (a duo poster), seen from the front and slightly above (Data.MonsterFx.Hud.Banner Pair*).
+local function fillPair(vp, models, aspect)
+	local clones = {}
+	for _, m in ipairs(models) do
+		local c = stripClone(m)
+		if c then
+			table.insert(clones, c)
+		end
+	end
+	local n = #clones
+	if n == 0 then
+		return false
+	end
+	local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis
+	local heights = {}
+	for i, c in ipairs(clones) do
+		local side = n == 1 and 0 or ((i - 1) / (n - 1)) * 2 - 1 -- -1 left .. 1 right
+		c:PivotTo(CFrame.Angles(0, math.pi - side * math.rad(HB.PairTurn), 0)) -- faces +Z (the camera), turned inwards
+		local _, _, y0, y1 = outline({ c }, X, Y, Z)
+		heights[i] = math.max(0.1, y1 - y0)
+	end
+	local tallest = math.max(table.unpack(heights))
+	local cursor = 0
+	for i, c in ipairs(clones) do
+		if heights[i] < tallest * HB.PairMinHeight then
+			pcall(function()
+				c:ScaleTo(c:GetScale() * tallest * HB.PairMinHeight / heights[i])
+			end)
+		end
+		local x0, x1, y0 = outline({ c }, X, Y, Z)
+		c:PivotTo(c:GetPivot() + Vector3.new(cursor - x0, -y0, 0))
+		cursor += (x1 - x0) + tallest * HB.PairGap
+		c.Parent = vp
+	end
+	return fitView(vp, clones, CFrame.lookAt(Vector3.zero, Vector3.new(0, -0.22, -1)), aspect)
+end
+
+-- RichText for a pair's names: one a line, the later ones after a gold "&"
+local function richNames(parts)
+	local function escape(t)
+		return (t:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+	end
+	local amp = '<font color="#' .. MonsterFx.Hud.BossBar.And:ToHex() .. '">&amp;</font> '
+	local lines = {}
+	for i, part in ipairs(parts) do
+		lines[i] = (i > 1 and amp or "") .. escape(string.upper(part))
+	end
+	return table.concat(lines, "\n")
 end
 
 -- Frames until a new ViewportFrame has drawn: Roblox draws about one shown ViewportFrame a frame, in turn (CLAUDE.md
@@ -270,16 +487,28 @@ local function bossEntrance(name)
 			old:Destroy()
 		end
 	end
-	local boss = bossByName(name)
+	-- one boss, or a pair announced as "A & B" (monster variety): the pair shares the card, the first boss's colour
+	local parts = string.split(tostring(name or "BOSS"), " & ")
+	local pair = #parts >= 2
+	local bosses = waveBosses(name)
+	local boss = bosses[1]
+	local ids = {}
+	for i, b in ipairs(bosses) do
+		ids[i] = b.Id
+	end
 	local runState = ReplicatedStorage:FindFirstChild("RunState")
 	local bossColor = (boss and typeof(boss.Color) == "Color3") and boss.Color or wb.BossColor
-	local epithet = boss and card.Titles[boss.Id]
+	local epithet = pair and #ids >= 2 and card.PairTitles and card.PairTitles[table.concat(ids, "+")] or nil
+	epithet = epithet or (boss and card.Titles[boss.Id])
 	if not epithet then
 		local world = runState and runState:GetAttribute("WorldName")
 		epithet = "Terror of the " .. tostring(world and world ~= "" and world or "Realm")
 	end
 	local wave = runState and runState:GetAttribute("Wave") or "?"
 	local posY = 0.52
+	-- a pair's card is wider (a wider portrait) and taller (two name lines)
+	local wide, tall = pair and HB.PairWide or 0, pair and HB.PairTall or 0
+	local col = 160 + wide
 
 	local dark = make("Frame", {
 		Name = "BossDarken", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
@@ -287,7 +516,7 @@ local function bossEntrance(name)
 	}, gui)
 	local holder = make("Frame", {
 		Name = "BossBanner", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.6, 0, posY, 0),
-		Size = UDim2.fromOffset(600, 156), BackgroundColor3 = wb.Panel, BorderSizePixel = 0, ZIndex = 2,
+		Size = UDim2.fromOffset(600 + wide, 156 + tall), BackgroundColor3 = wb.Panel, BorderSizePixel = 0, ZIndex = 2,
 		ClipsDescendants = false,
 	}, gui)
 	make("UICorner", { CornerRadius = UDim.new(0, 22) }, holder)
@@ -300,7 +529,7 @@ local function bossEntrance(name)
 	local hue, sat, val = bossColor:ToHSV()
 	local backColor = Color3.fromHSV(hue, math.min(sat, 0.75), math.max(val, 0.8))
 	local portrait = make("Frame", {
-		Name = "Portrait", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(132, 132),
+		Name = "Portrait", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(132 + wide, 132 + tall),
 		BackgroundColor3 = backColor:Lerp(Color3.new(1, 1, 1), 0.35), BorderSizePixel = 0, ZIndex = 3, ClipsDescendants = true,
 	}, holder)
 	make("UICorner", { CornerRadius = UDim.new(0, 18) }, portrait)
@@ -321,27 +550,29 @@ local function bossEntrance(name)
 
 	-- text column
 	local tag = make("Frame", {
-		Position = UDim2.fromOffset(160, 12), Size = UDim2.fromOffset(170, 26), BackgroundColor3 = wb.BossColor,
-		BorderSizePixel = 0, ZIndex = 3,
+		Position = UDim2.fromOffset(col, 12), Size = UDim2.fromOffset(pair and HB.PairTagWidth or 170, 26),
+		BackgroundColor3 = wb.BossColor, BorderSizePixel = 0, ZIndex = 3,
 	}, holder)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, tag)
 	text(tag, {
-		Text = "BOSS  ·  WAVE " .. tostring(wave), Size = UDim2.new(1, -16, 1, -6), Position = UDim2.fromOffset(8, 3), ZIndex = 4,
-		TextStrokeTransparency = 0.6,
+		Text = (pair and HB.PairTag or "BOSS") .. "  ·  WAVE " .. tostring(wave), Size = UDim2.new(1, -16, 1, -6),
+		Position = UDim2.fromOffset(8, 3), ZIndex = 4, TextStrokeTransparency = 0.6,
+	})
+	-- the name; a pair: one name a line, the second after a gold "&"
+	text(holder, {
+		Text = pair and richNames(parts) or string.upper(tostring(name or "BOSS")), RichText = pair,
+		Position = UDim2.fromOffset(col, 40), Size = UDim2.new(1, -(col + 16), 0, 50 + tall),
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
 	})
 	text(holder, {
-		Text = string.upper(tostring(name or "BOSS")), Position = UDim2.fromOffset(160, 40),
-		Size = UDim2.new(1, -176, 0, 50), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
-	})
-	text(holder, {
-		Text = epithet, TextColor3 = bossColor:Lerp(Color3.new(1, 1, 1), 0.55), Position = UDim2.fromOffset(160, 90),
-		Size = UDim2.new(1, -176, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+		Text = epithet, TextColor3 = bossColor:Lerp(Color3.new(1, 1, 1), 0.55), Position = UDim2.fromOffset(col, 90 + tall),
+		Size = UDim2.new(1, -(col + 16), 0, 22), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
 		FontFace = FONT_FACE, TextStrokeTransparency = 0.4,
 	})
 	-- health preview: bar fills up, number counts up
 	local barBack = make("Frame", {
-		Position = UDim2.fromOffset(160, 120), Size = UDim2.new(1, -176, 0, 20), BackgroundColor3 = Color3.fromRGB(20, 20, 23),
-		BorderSizePixel = 0, ZIndex = 3,
+		Position = UDim2.fromOffset(col, 120 + tall), Size = UDim2.new(1, -(col + 16), 0, 20),
+		BackgroundColor3 = Color3.fromRGB(20, 20, 23), BorderSizePixel = 0, ZIndex = 3,
 	}, holder)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, barBack)
 	make("UIStroke", { Thickness = 2, Color = Color3.fromRGB(10, 6, 20) }, barBack)
@@ -397,12 +628,19 @@ local function bossEntrance(name)
 		hpText.Text = max > 0 and ("♥ " .. NumberFormat.Short(max) .. " HP") or "♥ ???"
 	end)
 	task.spawn(function()
-		local model = findBossModel(1.2)
+		local models = #ids > 0 and findBossModels(ids, 1.2) or { findBossModel(1.2) }
+		local model = models[1]
 		if my ~= bossToken or not model or not vp.Parent then return end
 		-- the silhouette draws while see-through and shows once its turn has come; the skull holds the frame meanwhile
 		-- (until 2026-12-17 the skull went at once and the card showed an empty backdrop until the view drew)
 		vp.ImageTransparency = 1
-		if fillPortrait(vp, model) then
+		local filled
+		if pair and #models >= 2 then
+			filled = fillPair(vp, models, (132 + wide) / (132 + tall))
+		else
+			filled = fillPortrait(vp, model)
+		end
+		if filled then
 			for _ = 1, viewRound() do
 				RunService.RenderStepped:Wait()
 				if my ~= bossToken or not vp.Parent then return end
@@ -508,7 +746,7 @@ function BannerController:Start()
 						task.wait(0.05)
 					until not WaveCamera.IsActive() or os.clock() - t0 > sweepTime + 1.5
 				end
-				local ok, err = pcall(waveBanner, payload.Wave, payload.IsBoss == true)
+				local ok, err = pcall(waveBanner, payload.Wave, payload.IsBoss == true, payload.Twist)
 				if not ok then
 					warn("[BannerController] " .. tostring(err))
 					show("Wave " .. tostring(payload.Wave), payload.IsBoss and RED or YELLOW, payload.IsBoss == true)
