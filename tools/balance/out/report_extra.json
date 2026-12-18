@@ -1,5 +1,5 @@
 {
- "StructureDamageMult": 0.057,
+ "StructureDamageMult": 0.075,
  "RollSpeedCosts": [
   30.0,
   300.0,
@@ -11,13 +11,13 @@
  "FinalBossDamageTakenMult": 0.097,
  "FinalBossHits": 2,
  "CoopPresetLuck": {
-  "Grasslands": 250000.0,
+  "Grasslands": 250000,
   "Desert": 600000000,
-  "Snow": 500000000000.0,
-  "Swamp": 5000000000000.0,
-  "Volcano": 250000000000000,
-  "OceanIslands": 4000000000000000.0,
-  "HauntedForest": 2.5e+18,
+  "Snow": 1000000000000.0,
+  "Swamp": 7500000000000.0,
+  "Volcano": 400000000000000.0,
+  "OceanIslands": 6000000000000000.0,
+  "HauntedForest": 3e+18,
   "SkyRealm": 7.5e+19
  },
  "Gaps": []

@@ -763,12 +763,12 @@ class Report:
     def section_structures(self):
         gc = self.gd.gc
         H = gc["Horde"]
-        self.p("**To your walls and rooms.** Today a monster hits a structure for its raw damage (no growth with "
-               "your progress), while structures grow with their rarity. A frontier structure is soon out of reach: "
-               "nothing can break an Epic room after the first worlds. The proposal: a monster hits structures for "
-               "its damage x the same HealthMult x growth^(wave - 1) its health gets, x `Combat.StructureDamageMult`, "
-               "and never less than today's hit (so the first waves of Grasslands stay as they are). Then a structure "
-               "at your frontier lasts about the same time all game:")
+        self.p("**To your walls and rooms.** Structures grow with their rarity, so monster hits on them grow with "
+               "the monsters (since 2026-12-16, `WaveMath.StructureDamage`): a monster hits a structure for its damage "
+               "x the same HealthMult x growth^(wave - 1) its health gets, x `Combat.StructureDamageMult`, and never "
+               "less than its plain hit (so the first waves of Grasslands stay as they were). Then a structure at your "
+               "frontier lasts about the same time all game. *Now* is the game's data, *tuned* the new monster "
+               "strength with the new `StructureDamageMult`:")
         rows = []
         from model import Threat
         S = self.scales()
@@ -788,7 +788,9 @@ class Report:
             scale = th_new.strength(wave)
             base = sum(e["Damage"] * f for e, f in ros) * gc["EnemyDamageMult"] * H["DamageMult"]
             lifetimes.append((hp, base * scale, raw))
-            rows.append([reb(r), where(P), num(hp), num(raw), f"{hp / (raw * 10):,.0f} s"])
+            cur_mult = (gc.get("Combat") or {}).get("StructureDamageMult")
+            now = max(base * th_now.strength(wave) * cur_mult, raw) if cur_mult else raw
+            rows.append([reb(r), where(P), num(hp), num(now), f"{hp / (now * 10):,.0f} s"])
         # StructureDamageMult so the median lifetime against 10 attackers is about 25 s
         target = 25.0
         mults = sorted(hp / (10 * dmg * target) for hp, dmg, _ in lifetimes)
@@ -801,7 +803,7 @@ class Report:
             hit = max(dmg * self.struct_mult, raw)  # WaveMath.StructureDamage: never less than today's hit
             row += [num(hit), f"{hp / (hit * 10):,.0f} s"]
         self.table(["Player at their wall", "Where", "Best wall or room (health)", "Hit now", "10 attackers break it in",
-                    "Hit proposed", "10 attackers, proposed"], rows,
+                    "Hit tuned", "10 attackers, tuned"], rows,
                    ["---", "---", "--:", "--:", "--:", "--:", "--:"])
         self.p(f"`Combat.StructureDamageMult` = {self.struct_mult:g} puts the middle of that column at about 25 s.")
 
@@ -1021,6 +1023,13 @@ class Report:
                        f"never rebirths gets stuck around wave {self.targets['Walls'][0]}, and the first rebirth (at wave 50) "
                        "is what gets you through it. One Divine or rarer turret alone still clears every Grasslands wave; "
                        "Legendary and Mythic turrets no longer do (section 2).\n")
+        out.append("- **Monster variety** (your 'also i need more monster variance' and 'please balance accordingly', "
+                   "2026-12-18): the model now knows who comes in each act, the two-boss waves, the wave twists and "
+                   "elites, and what each monster power adds to the damage a wave takes to kill (split copies, heals, "
+                   "wards, front shields, burrowing, boss minions; `monsters.py`, which matches the game's `WaveMath` "
+                   "on every wave). The tuned numbers take them in. A new cast doesn't make a wave jump in health "
+                   "(`Waves.MixFrom`), and a twist wave brings a normal wave's health in another shape (section 2). "
+                   "Bombers', ranged and slam hits on structures and players aren't in the model yet.\n")
         end = self.open_end()
         if end:
             last, name, n, t_last, clear, soon = end

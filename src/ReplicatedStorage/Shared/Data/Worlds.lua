@@ -34,8 +34,8 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 5, CountPerWave = 0.9, MaxEnemyCount = 90,
 			HealthGrowthPerWave = 1.0300,
-			HealthMult = 1, FinalBossMult = 0.215, -- monster strength (balance model, tools/balance)
-			LateGrowthFrom = 25, LateGrowthPerWave = 1.1176, -- from wave 26 monsters grow this much a wave instead (balance model)
+			HealthMult = 1, FinalBossMult = 0.167, -- monster strength (balance model, tools/balance)
+			LateGrowthFrom = 25, LateGrowthPerWave = 1.1168, -- from wave 26 monsters grow this much a wave instead (balance model)
 			SpawnInterval = 1.2, BreakSeconds = 5,
 			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.6,       -- all enemy speeds x this (big map pacing)
@@ -164,11 +164,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 6, CountPerWave = 1, MaxEnemyCount = 95,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 621, FinalBossMult = 0.788, -- monster strength (balance model, tools/balance)
+			HealthMult = 759, FinalBossMult = 0.791, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1.15, BreakSeconds = 5,
 			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.62,
-			BossEvery = 10, BossHealthMult = 0.353,
+			BossEvery = 10, BossHealthMult = 0.261,
 			DamageGrowthPerWave = 1.026,
 			MaxWaveSeconds = 60,
 		},
@@ -277,11 +277,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 7, CountPerWave = 1.05, MaxEnemyCount = 100,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 10700, FinalBossMult = 1.72, -- monster strength (balance model, tools/balance)
+			HealthMult = 8770, FinalBossMult = 2.47, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1.1, BreakSeconds = 5,
 			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.64,
-			BossEvery = 10, BossHealthMult = 0.324,
+			BossEvery = 10, BossHealthMult = 0.308,
 			DamageGrowthPerWave = 1.026,
 			MaxWaveSeconds = 60,
 		},
@@ -328,7 +328,7 @@ Worlds.List = {
 			Materials = { Main = "Snow", Alt = "Glacier", Steep = "Rock", High = "Ice", Low = "Glacier", Path = "Slate" },
 			CoopShopStyle = "Snow",
 		},
-		CoopPreset = { Luck = 5e+11, DieId = "Gold", UpgradeLevels = { Luck = 6, Money = 6, RollSpeed = 3, Storage = 4, StartingCoins = 6 } },
+		CoopPreset = { Luck = 1e+12, DieId = "Gold", UpgradeLevels = { Luck = 6, Money = 6, RollSpeed = 3, Storage = 4, StartingCoins = 6 } },
 		-- Art direction: Snow (docs/art-direction.md, docs/design-review/snow-arena/). Cold blue vs ember glow: a
 		-- low warm winter sun over blue shadows, a pale blue haze, warm braziers, lanterns and cabin windows.
 		-- No day/night cycle here, so ClockTime is fixed. Needs Lighting.Technology = Future (set by hand).
@@ -388,11 +388,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 8, CountPerWave = 1.1, MaxEnemyCount = 105,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 28500, FinalBossMult = 1.57, -- monster strength (balance model, tools/balance)
+			HealthMult = 25700, FinalBossMult = 3.48, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1.05, BreakSeconds = 5,
 			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.66,
-			BossEvery = 10, BossHealthMult = 0.194,
+			BossEvery = 10, BossHealthMult = 0.1,
 			DamageGrowthPerWave = 1.027,
 			MaxWaveSeconds = 60,
 		},
@@ -440,7 +440,7 @@ Worlds.List = {
 			Materials = { Main = "Mud", Alt = "LeafyGrass", Steep = "Rock", High = "Ground", Low = "Mud", Path = "Ground" },
 			CoopShopStyle = "Swamp",
 		},
-		CoopPreset = { Luck = 5e+12, DieId = "Emerald", UpgradeLevels = { Luck = 8, Money = 8, RollSpeed = 3, Storage = 6, StartingCoins = 8 } },
+		CoopPreset = { Luck = 7.5e+12, DieId = "Emerald", UpgradeLevels = { Luck = 8, Money = 8, RollSpeed = 3, Storage = 6, StartingCoins = 8 } },
 		-- Art direction: Swamp (docs/art-direction.md, docs/design-review/swamp-arena/). Toxic murk, green haze: a low
 		-- warm sun breaking through a green haze over dark mud and murky teal water; lime glows (mushrooms, lanterns,
 		-- runes) and amber windows are the light pools. No day/night cycle here, so ClockTime is fixed.
@@ -510,11 +510,11 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 9, CountPerWave = 1.15, MaxEnemyCount = 110,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 112000, FinalBossMult = 1.55, -- monster strength (balance model, tools/balance)
+			HealthMult = 111000, FinalBossMult = 3.71, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1, BreakSeconds = 5,
 			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.68,
-			BossEvery = 10, BossHealthMult = 0.13,
+			BossEvery = 10, BossHealthMult = 0.083,
 			DamageGrowthPerWave = 1.027,
 			MaxWaveSeconds = 60,
 		},
@@ -604,7 +604,7 @@ Worlds.List = {
 				WaterColor = Color3.fromRGB(48, 196, 184), WaterTransparency = 0.35, WaterWaveSize = 0.08, WaterWaveSpeed = 6, WaterReflectance = 0.5,
 			},
 		},
-		CoopPreset = { Luck = 2.5e+14, DieId = "Sapphire", UpgradeLevels = { Luck = 10, Money = 10, RollSpeed = 4, Storage = 8, StartingCoins = 10 } },
+		CoopPreset = { Luck = 4e+14, DieId = "Sapphire", UpgradeLevels = { Luck = 10, Money = 10, RollSpeed = 4, Storage = 8, StartingCoins = 10 } },
 	},
 	{
 		Id = "OceanIslands", Name = "Ocean Islands", Order = 6, Enabled = true,
@@ -622,10 +622,10 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 10, CountPerWave = 1.2, MaxEnemyCount = 115,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 376000, FinalBossMult = 0.404, -- monster strength (balance model, tools/balance)
+			HealthMult = 409000, FinalBossMult = 0.443, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 0.95, BreakSeconds = 5,
 			EnemySpeedMult = 1.7,
-			BossEvery = 10, BossHealthMult = 0.441,
+			BossEvery = 10, BossHealthMult = 0.343,
 			DamageGrowthPerWave = 1.028,
 			MaxWaveSeconds = 60,
 		},
@@ -658,7 +658,7 @@ Worlds.List = {
 			Materials = { Main = "Sand", Alt = "Grass", Steep = "Rock", High = "Limestone", Low = "Sand", Path = "Ground" },
 			CoopShopStyle = "OceanIslands",
 		},
-		CoopPreset = { Luck = 4e+15, DieId = "Ruby", UpgradeLevels = { Luck = 12, Money = 12, RollSpeed = 4, Storage = 10, StartingCoins = 12 } },
+		CoopPreset = { Luck = 6e+15, DieId = "Ruby", UpgradeLevels = { Luck = 12, Money = 12, RollSpeed = 4, Storage = 10, StartingCoins = 12 } },
 	},
 	{
 		Id = "HauntedForest", Name = "Haunted Forest", Order = 7, Enabled = true,
@@ -677,10 +677,10 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 11, CountPerWave = 1.25, MaxEnemyCount = 120,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 2.44e+06, FinalBossMult = 1.96, -- monster strength (balance model, tools/balance)
+			HealthMult = 2.4e+06, FinalBossMult = 2.53, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 0.9, BreakSeconds = 5,
 			EnemySpeedMult = 1.72,
-			BossEvery = 10, BossHealthMult = 0.241,
+			BossEvery = 10, BossHealthMult = 0.183,
 			DamageGrowthPerWave = 1.028,
 			MaxWaveSeconds = 60,
 		},
@@ -713,7 +713,7 @@ Worlds.List = {
 			Materials = { Main = "Ground", Alt = "Slate", Steep = "Rock", High = "Basalt", Low = "Mud", Path = "Mud" },
 			CoopShopStyle = "HauntedForest",
 		},
-		CoopPreset = { Luck = 2.5e+18, DieId = "Amethyst", UpgradeLevels = { Luck = 15, Money = 15, RollSpeed = 5, Storage = 12, StartingCoins = 15 } },
+		CoopPreset = { Luck = 3e+18, DieId = "Amethyst", UpgradeLevels = { Luck = 15, Money = 15, RollSpeed = 5, Storage = 12, StartingCoins = 15 } },
 	},
 	{
 		Id = "SkyRealm", Name = "Sky Realm", Order = 8, Enabled = true,
@@ -733,10 +733,10 @@ Worlds.List = {
 		Waves = {
 			BaseEnemyCount = 12, CountPerWave = 1.3, MaxEnemyCount = 125,
 			HealthGrowthPerWave = 1.0500,
-			HealthMult = 1.75e+07, FinalBossMult = 0.983, -- monster strength (balance model, tools/balance)
+			HealthMult = 1.56e+07, FinalBossMult = 1.59, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 0.85, BreakSeconds = 5,
 			EnemySpeedMult = 1.75,
-			BossEvery = 10, BossHealthMult = 0.163,
+			BossEvery = 10, BossHealthMult = 0.0942,
 			DamageGrowthPerWave = 1.029,
 			MaxWaveSeconds = 60,
 		},
