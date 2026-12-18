@@ -431,7 +431,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 7. Test > Device > iPhone: every monster type is easy to tell apart by its silhouette and colour on the grass.
 
 ### Voxel monsters, worlds 2–8 (2026-12-15)
-1. In Edit, run in the command bar: `print(#require(game.ServerStorage.MapTools.VoxelMonsterBuilder:Clone()).KitAll())`. It prints 94, and `ServerStorage.MonsterKit` holds only `Vox…` kits. Then bake them: `print(require(game.ServerStorage.MapTools.MonsterKitBake:Clone()).BakeAll())`. Do both again after any change to the VoxelMonsters data.
+1. In Edit, run in the command bar: `print(#require(game.ServerStorage.MapTools.VoxelMonsterBuilder:Clone()).KitAll())`. It prints 157 (85 monsters and 72 colour variants since the monster variety of 2026-12-18; 94 before), and `ServerStorage.MonsterKit` holds only `Vox…` kits. Then bake them: `print(require(game.ServerStorage.MapTools.MonsterKitBake:Clone()).BakeAll())`. Do both again after any change to the VoxelMonsters data.
 2. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 2 (Desert), START WAVE 1: clay-red voxel scorpions skitter in.
 3. Spawn the rest of the world from the client command bar, one id at a time: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "SandJackal 5 Spawn1")`, then ScarabCloud, CactusSpitter, SandstoneGuard, TombBehemoth, BurrowingWyrm, PharaohSentinel, SunscorchedSphinx.
    - Tawny jackals run on long legs; teal-and-gold scarab wasps fly.
