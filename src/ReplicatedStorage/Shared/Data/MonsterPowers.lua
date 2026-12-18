@@ -31,10 +31,12 @@ local MonsterPowers = {
 		Boss = { Height = 14, Seconds = 1.1, LandRadius = 12 }, -- bosses land with a small slam (Slam numbers)
 	},
 
-	-- On death it splits into Count copies: its Minion (an Enemies id) or, with none, itself at SizeMult.
+	-- On death it splits into Count copies: its Minion (an Enemies id) or, with none, itself at SizeMult. Copies split
+	-- again only when their own data has Split (a copy of itself never does).
 	Split = {
 		Count = 2,
-		SizeMult = 0.6, HealthFrac = 0.35, -- only when it splits into itself: each copy's size and share of its max
+		HealthFrac = 0.35, -- each copy's max health = this share of the parent's max (also with a Minion id)
+		SizeMult = 0.6, -- only when it splits into itself
 		CoinFrac = 0.3, -- the copies pay this share of their own Coins
 		Spread = 3, -- copies land this far apart
 	},
@@ -65,6 +67,7 @@ local MonsterPowers = {
 		Frac = 0.4, -- shield size as a share of the warded monster's max health
 		MaxTargets = 8,
 		Self = true,
+		Boss = { Self = false }, -- a boss shields the monsters round it, not itself
 	},
 
 	-- Front shield: single shots from the front do less. Area hits (blasts, beams, pierce lines, lightning) and

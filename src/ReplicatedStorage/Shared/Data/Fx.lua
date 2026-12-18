@@ -245,6 +245,26 @@ Fx.BossCard = {
 		StormcallerRoc = "Wings of Thunder",
 		ThunderTitan = "Breaker of Skies",
 		CelestialWarden = "Guardian of the Heavens",
+		-- monster variety: a boss each boss wave (2026-12-18, docs/design-review/monster-variety/PLAN.md)
+		TuskMatriarch = "Mother of the Herd", GoblinChief = "Warboss of the Hills", BroodMother = "Queen of the Webbed Wood",
+		GrizzlyAlpha = "Lord of the Wild Wood", SlimeMonarch = "The Ever-Dividing", ScarecrowKing = "Lord of the Crows",
+		GreatMimic = "The Hungry Treasure", TombKing = "Ruler of the Buried City", SunDjinn = "Flame of the Noon Sun",
+		GreatSandWyrm = "Devourer of Caravans", PharaohLich = "The Undying Pharaoh", MummyLord = "First of the Wrapped Dead",
+		YetiKing = "Tyrant of the High Peaks", IceSlimeKing = "The Frozen Ooze", FrostWyrm = "Wings of the Blizzard",
+		DraugrLord = "Lord of the Frozen Dead", FrostWatcher = "The Eye That Never Thaws", RimeWarlord = "Breaker of the Ice Court",
+		BloatLord = "The Swollen One", FenQueen = "Mother of the Hollows", LeechKing = "Thirst of the Deep Bog",
+		SwampLich = "Keeper of the Drowned", ZombieBrute = "The Risen Hulk", RatKing = "Crown of the Sunken Shore",
+		GreatLavaWyrm = "Burrower of the Molten Deep", ImpKing = "Crowned in Cinders", HellhoundAlpha = "Leader of the Burning Pack",
+		MagmaCrab = "Shell of the Caldera", AshMinotaur = "Horns of the Forge", FireAntQueen = "Mother of the Ash Nests",
+	},
+	-- Two bosses on one wave (Worlds.<w>.Bosses EnemyIds): the card shows both names and this title, keyed
+	-- "<first id>+<second id>" (falls back to the first boss's title).
+	PairTitles = {
+		["ThornbackTitan+GoblinChief"] = "The Warband Returns",
+		["BurrowingWyrm+TombKing"] = "Kings of the Sand",
+		["FrostmawAlpha+YetiKing"] = "The Peaks Howl",
+		["RottingWillow+FenHydra"] = "Rot and Swarm",
+		["MagmaSerpent+HellhoundAlpha"] = "Drake and Hound",
 	},
 }
 
