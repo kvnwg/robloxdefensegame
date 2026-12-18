@@ -146,7 +146,7 @@ local function luckOf(player)
 	else
 		local d = DataService:GetData(player)
 		if d then
-			local die = Dice.ById[d.EquippedDie] or Dice.List[1]
+			local die = Dice.ById[d.EquippedDie] or Dice.ById[Dice.Start] or Dice.List[1]
 			add("Die", die.Name .. " die", die.Luck, die.Rarity, true)
 			add("Upgrades", "Upgrades", 1 + LuckService:UpgradeValue(player, "Luck"))
 			add("Rebirths", "Rebirths", (1 + (GameConfig.Rebirth.LuckPerRebirth or 0) * (tonumber(d.Rebirths) or 0))

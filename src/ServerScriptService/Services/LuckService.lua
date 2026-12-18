@@ -107,7 +107,7 @@ function LuckService:GetLuck(player, runMult: number?): number
 	end
 	local data = DataService:GetData(player)
 	if not data then return runMult end
-	local die = Dice.ById[data.EquippedDie] or Dice.List[1]
+	local die = Dice.ById[data.EquippedDie] or Dice.ById[Dice.Start] or Dice.List[1] -- unknown: the start die, as on a load
 	local luck = die.Luck
 	luck *= 1 + upgradeValue(player, "Luck")
 	luck *= 1 + GameConfig.Rebirth.LuckPerRebirth * (data.Rebirths or 0)

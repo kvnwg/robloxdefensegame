@@ -7,11 +7,11 @@ Written by `tools/balance/variety_checks.py` from the data in `src/` (re-run it 
 | World | Wave | Turret | Load | Model says | Powers add | Front shields | Other powers (share of monsters) |
 | --- | --: | --- | --: | --- | --: | --: | --- |
 | Grasslands | 33 | Hexbolt Arbalest (`HexboltArbalest`, Legendary, Ballista) | 0.72 | should hold | +10% | 15% | Charge 17%, Ranged 11%, Explode 8% |
-| Grasslands | 33 | Glacier Cannon (`GlacierCannon`, Epic, Frost) | 1.66 | should fail | +10% | 15% | Charge 17%, Ranged 11%, Explode 8% |
+| Grasslands | 33 | Glacier Cannon (`GlacierCannon`, Epic, Frost) | 1.75 | should fail | +10% | 15% | Charge 17%, Ranged 11%, Explode 8% |
 | Grasslands | 58 | Starbinder Arbalest (`StarbinderArbalest`, Divine, Ballista) | 0.60 | should hold | +23% | 14% | Charge 15%, Leap 15%, Explode 8% |
-| Grasslands | 58 | Longshot Railgun (`LongshotRailgun`, Epic, Sniper) | 4.78 | should fail | +23% | 14% | Charge 15%, Leap 15%, Explode 8% |
-| Grasslands | 83 | Nebula Needler (`NebulaNeedler`, Mythic, Laser) | 0.70 | should hold | +21% | 16% | Leap 23%, Ranged 15% |
-| Grasslands | 83 | Mortar Maw (`MortarMaw`, Legendary, Mortar) | 1.34 | should fail | +21% | 16% | Leap 23%, Ranged 15% |
+| Grasslands | 58 | Longshot Railgun (`LongshotRailgun`, Epic, Sniper) | 4.67 | should fail | +23% | 14% | Charge 15%, Leap 15%, Explode 8% |
+| Grasslands | 83 | Nebula Needler (`NebulaNeedler`, Mythic, Laser) | 0.64 | should hold | +21% | 16% | Leap 23%, Ranged 15% |
+| Grasslands | 83 | Meteor Hammer (`MeteorHammer`, Legendary, Cannon) | 2.98 | should fail | +21% | 16% | Leap 23%, Ranged 15% |
 | Desert | 33 | Gravity Well Launcher (`GravityWellLauncher`, Mythic, Rocket) | 0.70 | should hold | +13% | 14% | Ranged 11% |
 | Desert | 33 | Nebula Needler (`NebulaNeedler`, Mythic, Laser) | 2.65 | should fail | +13% | 14% | Ranged 11% |
 | Desert | 58 | Starbinder Arbalest (`StarbinderArbalest`, Divine, Ballista) | 0.72 | should hold | +28% | 14% | Charge 14%, Ranged 11%, Leap 11% |

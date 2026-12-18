@@ -50,6 +50,7 @@ local out = {
 	enemies = clean(req(Data.Enemies).List),
 	worlds = clean(req(Data.Worlds).List),
 	dice = clean(req(Data.Dice).List or req(Data.Dice)),
+	diceStart = req(Data.Dice).Start, -- the die a new profile starts with (and a rebirth resets to)
 	upgradeTree = clean(req(Data.UpgradeTree).List or req(Data.UpgradeTree)),
 	rebirthStats = clean(req(Data.RebirthStats)),
 	indexRewards = clean(req(Data.IndexRewards)),

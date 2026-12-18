@@ -48,6 +48,8 @@
 --   m_hp, m_dmg     the admin MONSTERS sliders at the wave's start (x1 = the game's numbers)
 --   m_hp_end, m_dmg_end  the same at the wave's end. A change during the wave is also in the Output ("[Admin] Monster
 --                   strength") and puts MonsterStrength in admin, as does a run that starts with them not at x1
+--   night           the share of the wave, from its start to its end, that was night (RunState IsNight; 0 to 1, 0 in
+--                   worlds without day and night). Night makes monsters tougher (Mechanics.DayNight)
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -75,7 +77,8 @@ local PlayLog = {}
 local CFG = GameConfig.PlayLog or {}
 local HEADER = "run,p,t,world,wave,boss,players,coop,admin,luck,rebirths,die,monsters,killed,mon_hp,wave_s,spawn_s,peak,"
 	.. "life,life90,one_hit,hits_kill,boss_s,close,near,taken,hp_min,deaths,turrets,t_tiers,t_dps,t_best,structs,s_tiers,"
-	.. "s_hits,s_dmg,lost_t,lost_s,coins_made,coins,rolls,best,end,twist,elites,extra,powers,m_hp,m_dmg,m_hp_end,m_dmg_end"
+	.. "s_hits,s_dmg,lost_t,lost_s,coins_made,coins,rolls,best,end,twist,elites,extra,powers,m_hp,m_dmg,m_hp_end,m_dmg_end,"
+	.. "night"
 local RUN_HEADER = "run,world,players,coop,first_wave,last_wave,end,minutes,admin"
 local TIER = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L", Mythic = "M", Divine = "D",
 	Celestial = "Ce", Cosmic = "Co", Infinite = "I" }
@@ -222,6 +225,7 @@ local function startWave()
 		Twist = tostring(RunState:GetAttribute("Twist") or ""), Elites = 0, Extra = 0,
 		PowersAt0 = MonsterPowers:Counts(), Powers = "", -- the power log when the wave started, what went off in it
 		MHp = (EnemyService:AdminMults()), MDmg = select(2, EnemyService:AdminMults()), -- the admin MONSTERS sliders
+		Night = 0, NightFrom = RunState:GetAttribute("IsNight") == true and now or nil, -- seconds at night so far (nightChanged)
 		At0 = {}, -- [player] = { Luck, Rebirths, Die, Defence }
 	}
 	run.FirstWave = run.FirstWave or wave.No
@@ -262,10 +266,26 @@ local function powersSince(at0)
 	return table.concat(parts, ";")
 end
 
+-- night began or ended (RunState IsNight): the wave in progress counts its seconds at night
+local function nightChanged()
+	if not wave or wave.EndedAt then return end
+	local now = os.clock()
+	if RunState:GetAttribute("IsNight") == true then
+		wave.NightFrom = wave.NightFrom or now
+	elseif wave.NightFrom then
+		wave.Night += now - wave.NightFrom
+		wave.NightFrom = nil
+	end
+end
+
 -- the wave is over: stop counting (its rows are written a moment later, writeRows)
 local function closeWave()
 	if not (run and wave) or wave.EndedAt then return nil end
 	wave.EndedAt = os.clock()
+	if wave.NightFrom then
+		wave.Night += wave.EndedAt - wave.NightFrom
+		wave.NightFrom = nil
+	end
 	wave.Powers = powersSince(wave.PowersAt0 or {})
 	wave.MHpEnd, wave.MDmgEnd = EnemyService:AdminMults() -- (the sliders when it ended: a change during the wave)
 	return wave
@@ -283,6 +303,9 @@ local function writeRows(w)
 		life = sum / #lives
 	end
 	local life90 = percentile(lives, 0.9)
+	local span = w.EndedAt - w.At
+	local night = span > 0 and math.clamp((w.Night or 0) / span, 0, 1) or 0 -- the share of the wave at night
+	local nightPct = math.floor(night * 100 + 0.5)
 	local ended = (run.Ended and run.LastWave == w.No) and tostring(run.Result or "") or ""
 	local order = {}
 	for p in pairs(w.At0) do table.insert(order, p) end
@@ -313,17 +336,19 @@ local function writeRows(w)
 				r.Best > 0 and num(r.Best) or "", ended,
 				w.Twist, num(w.Elites), num(w.Extra), '"' .. w.Powers .. '"',
 				fixed(w.MHp or 1, 2), fixed(w.MDmg or 1, 2), fixed(w.MHpEnd or w.MHp or 1, 2), fixed(w.MDmgEnd or w.MDmg or 1, 2),
+				fixed(night, 2),
 			}
 			local csv = table.concat(fields, ",")
 			emit("PlayLog", HEADER, csv)
 			print("PLAYLOG," .. csv)
 			if CFG.Readable ~= false then
 				local killedText = w.Killed >= w.Spawned and "all dead" or (w.Killed .. " killed")
-				print(("[PlayLog] run %d p%d · %s wave %d%s: %d monsters, %s in %.1f s · they lived %s s (90%%: %s s),"
+				print(("[PlayLog] run %d p%d · %s wave %d%s: %d monsters, %s in %.1f s%s · they lived %s s (90%%: %s s),"
 					.. " %s died to the first hit · closest %s, %d came within %s studs · you took %s%% of your health%s"
 					.. " · %s · Luck %s%s"):format(
 					run.No, run.Index[p] or 0, worldName(), w.No, w.Boss and " (boss)" or "", w.Spawned, killedText,
-					w.EndedAt - w.At, life and fixed(life, 1) or "-", life90 and fixed(life90, 1) or "-",
+					w.EndedAt - w.At, nightPct > 0 and (" · " .. nightPct .. "% at night") or "",
+					life and fixed(life, 1) or "-", life90 and fixed(life90, 1) or "-",
 					w.Killed > 0 and (math.floor(w.OneHit / w.Killed * 100 + 0.5) .. "%") or "-",
 					r.Close < math.huge and (fixed(r.Close, 0) .. " studs") or "-", r.NearN, tostring(CFG.NearRadius or 12),
 					fixed(r.Taken * 100, 0), r.Deaths > 0 and (", died " .. r.Deaths .. "x") or "",
@@ -590,6 +615,7 @@ function PlayLog:Init()
 			if w then task.delay(WRITE_DELAY, safe, writeRows, w) end
 		end
 	end)
+	RunState:GetAttributeChangedSignal("IsNight"):Connect(function() safe(nightChanged) end)
 	RunState:GetAttributeChangedSignal("State"):Connect(function()
 		local st = RunState:GetAttribute("State")
 		if ENDS[st] then safe(endRun, st) end

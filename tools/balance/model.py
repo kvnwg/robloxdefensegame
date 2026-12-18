@@ -147,6 +147,11 @@ class GameData:
         self.enemies = {e["Id"]: e for e in d["enemies"]}
         self.worlds = sorted(d["worlds"], key=lambda w: w["Order"])
         self.dice = sorted(d["dice"], key=lambda x: x["Order"])
+        # the die a new profile has equipped, and what a rebirth resets you to (Data.Dice.Start; user, 2026-12-18:
+        # new players start with the Iron die); the dice under it are owned too, so it is the least you ever have
+        if "diceStart" not in d:
+            raise KeyError("data.json has no diceStart: re-run `lune run tools/balance/dump_data.luau`")
+        self.start_die = next(i for i, x in enumerate(self.dice) if x["Id"] == d["diceStart"])
         self.tree = {b["Id"]: b for b in d["upgradeTree"]}
         self.rebirth_stats = {s["Id"]: s for s in d["rebirthStats"]["List"]}
         self.potions = d.get("potionDrops") or {}  # Data.PotionDrops (D23), {} in an older dump
@@ -311,25 +316,28 @@ def shield_factor(item: Item, share: float, shield_mult: float) -> float:
     return 1.0 / ((1 - share) + share * shield_mult)
 
 
-def wave_needs(th: dict, cal, night: float = 1.0, bosses: bool = True):
+def wave_needs(th: dict, cal, night: float = 1.0, bosses: bool = True, speed: float = 1.0):
     """(horde, boss) DPS a wave needs: its monster health over the spawn window + slack, plus the minions and the
     heals and shields the bosses bring during their fight; the boss health over the fight. Hit stop (D22) stretches
-    the slack and the fight, except on what can't be stopped (Tank)."""
+    the slack and the fight, except on what can't be stopped (Tank). night: monster health x (Grasslands' night,
+    DayNightService); speed: how much faster they walk (night: NightEnemySpeedMult), which shortens the walk in
+    (slack) and the boss fight."""
     hs = cal.get("HitStopSlack", 1.0)
-    slack = cal["Slack"] * (1 + (hs - 1) * (1 - th.get("nostop", 0.0)))
+    slack = cal["Slack"] * (1 + (hs - 1) * (1 - th.get("nostop", 0.0))) / speed
     need_h = th["hp_total"] * night / (th["seconds"] + slack)
     need_b = 0.0
     if bosses and th["boss_hp"]:
         hb = cal.get("HitStopBoss", 1.0)
-        fight = cal["BossSeconds"] * (1 + (hb - 1) * (1 - th.get("boss_nostop", 0.0)))
+        fight = cal["BossSeconds"] * (1 + (hb - 1) * (1 - th.get("boss_nostop", 0.0))) / speed
         need_b = th["boss_hp"] * night / fight
         need_h += th.get("minion_hp", 0.0) * night / fight
     return need_h, need_b
 
 
-def wave_load(th: dict, horde: float, boss: float, cal, night: float = 1.0, bosses: bool = True) -> float:
+def wave_load(th: dict, horde: float, boss: float, cal, night: float = 1.0, bosses: bool = True,
+              speed: float = 1.0) -> float:
     """A wave holds when this is 1 or less: the horde DPS it needs over yours, plus the boss DPS over yours."""
-    need_h, need_b = wave_needs(th, cal, night, bosses)
+    need_h, need_b = wave_needs(th, cal, night, bosses, speed)
     return need_h / max(horde, 1e-9) + (need_b / max(boss, 1e-9) if need_b else 0.0)
 
 

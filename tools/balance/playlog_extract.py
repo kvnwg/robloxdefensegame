@@ -28,6 +28,12 @@ def parse_line(text):
     return next(csv.reader(io.StringIO(text)))
 
 
+def longest(header, new):
+    """The header to map rows with. Columns are only ever added at the end (night on 2026-12-18), so the longest header
+    seen fits every row: a row from an older log just ends sooner, and its missing columns read as empty."""
+    return new if header is None or len(new) >= len(header) else header
+
+
 def tagged(line, tag):
     """The text after tag when the line carries a play log row (a row starts with its run number), else None."""
     i = line.find(tag)
@@ -49,7 +55,7 @@ def read(paths):
         for line in lines:
             head, run_row, wave_row = tagged(line, HEAD_TAG), tagged(line, RUN_TAG), tagged(line, WAVE_TAG)
             if head is not None:
-                header = parse_line(head)
+                header = longest(header, parse_line(head))
                 session += 1
                 plain = None
             elif run_row is not None:
@@ -65,7 +71,7 @@ def read(paths):
                     seen.add(key)
                     waves.append([str(max(session, 1))] + row)
             elif line.startswith("run,p,t,world,wave,"):
-                header = parse_line(line)
+                header = longest(header, parse_line(line))
                 session += 1
                 plain = "waves"
             elif line.startswith(RUN_HEADER):
@@ -109,6 +115,10 @@ def summary(header, waves):
         slid = [r for r in rs if any((fnum(r.get(c)) or 1) != 1 for c in ("m_hp", "m_dmg", "m_hp_end", "m_dmg_end"))]
         sliders = sorted({f"HP x{fnum(r.get(c)) or 1:g} DMG x{fnum(r.get(d)) or 1:g}"
                           for r in slid for c, d in (("m_hp", "m_dmg"), ("m_hp_end", "m_dmg_end"))})
+        # the share of each wave at night (column night, since 2026-12-18; older logs don't have it): monsters are
+        # tougher at night, so say how many of the run's waves were mostly dark
+        nights = [fnum(r.get("night")) for r in rs if fnum(r.get("night")) is not None]
+        dark = sum(1 for x in nights if x >= 0.5)
         end = w1.get("end") or "-"
         print(
             f"  session {session} run {run} p{p}: {w0['world']} waves {w0['wave']}-{w1['wave']} ({end})"
@@ -116,6 +126,7 @@ def summary(header, waves):
             f" | monsters lived {sum(life) / max(len(life), 1):.1f} s"
             f" | worst wave took {100 * max(taken or [0]):.0f}% of health"
             f" | turrets lost {lost}"
+            + (f" | {dark} of {len(nights)} wave(s) mostly at night" if dark else "")
             + (f" | admin: {', '.join(admin)}" if admin else "")
             + (f" | MONSTERS sliders on {len(slid)} wave(s): {', '.join(sliders)}" if slid else "")
         )

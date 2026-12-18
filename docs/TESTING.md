@@ -939,11 +939,11 @@ the owning group for a group game) and the user ids in `Data.Admin.UserIds`. The
    Give an Infinite turret and place it (screenshot). CLEAR BAG asks "TAP AGAIN" and then empties the bag (tap again
    within 4 s). While you hover a button, the row it sits in stays one row (buttons grow 3% on hover). In the lobby
    the status line says items go to your bag during a run.
-6. PROGRESS: every branch to 0, WOODEN ONLY, rebirths 0, CLEAR BAG, then let Auto Roll run a few waves: only low tiers
+6. PROGRESS: every branch to 0, BACK TO IRON, rebirths 0, CLEAR BAG, then let Auto Roll run a few waves: only low tiers
    come and Run Stats' Luck reads x1 from upgrades. Every branch MAX, the best die, 5 rebirths: rarer ones come, and the
    Luck in Run Stats matches (dice × upgrades × rebirths). The turret and structure caps follow the rebirths (`TurretLimit`).
    UNLOCK EVERY WORLD opens worlds 1-5 in the PLAY menu (6-8 stay COMING SOON). SET AS NEW PLAYER asks "TAP AGAIN" and
-   gives 300 Coins, Wooden, no upgrades, 0 rebirths. RESTORE brings back what you had before your first admin change
+   gives 300 Coins, the Iron die, no upgrades, 0 rebirths. RESTORE brings back what you had before your first admin change
    (it shows when that backup was made).
 7. PLAY, from the lobby: pick Volcano and wave 82, START: the run starts in Volcano in the break before wave 82 (START WAVE
    reads 82; once started the wave card reads 82 and Volcano monsters come). In the run: pick 40, JUMP TO WAVE: the wave card reads 40.
@@ -1146,26 +1146,31 @@ wave 26 Grasslands' monsters grow 10.5% a wave (`Worlds` Grasslands `Waves.LateG
 ### Harder Grasslands waves 1-25 (2026-12-18, D20)
 "make waves 1-25 harder now": Grasslands' first 25 waves no longer keep their 2026-12-15 numbers. The balance model
 sets them by how hard they are for a new player (`Early` in `tools/balance/targets.json`): its 3 turrets use about 30%
-of their damage on wave 1, 60% on wave 24 and 65% on the wave-10 boss (13%, 20% and 43% before). That gives Grasslands
-`Waves.HealthMult` 2.72, `HealthGrowthPerWave` 1.051 and `BossHealthMult` 1.04 (were 1, 1.03 and 2.5). Numbers to
-expect: `lune run tools/balance/spot_check.luau`.
+of their damage on wave 1, 60% on wave 24 and 65% on the wave-10 boss (13%, 20% and 43% before). Since the Iron start
+(TESTING "Starting dice (Iron)") the model's new player is a fresh profile on the Iron die that spends its 300 Coins on
+Luck I and Roll Speed I, and the model counts Grasslands nights; re-tuned to that, Grasslands has `Waves.HealthMult`
+2.88, `HealthGrowthPerWave` 1.0518 and `BossHealthMult` 1.09 (1, 1.03 and 2.5 before 2026-12-18). Numbers to expect:
+`lune run tools/balance/spot_check.luau`; one monster at one wave: `lune run tools/balance/hp_at.luau Grasslands
+ThistleWalker 10` (add `night` for one that spawned at night).
 1. Admin PLAY: Grasslands at wave 1, 10 and 24 (daytime). Health (the `Health` attribute or the health bar): a Goblin
-   Raider 435 at wave 1 (160 before), 680 at wave 10, 1.37K at wave 24; at wave 24 a Shield Beetle 3.07K. The wave-10
-   boss (Tusk Matriarch) 26.6K, the wave-20 boss (Elder Treant) 43.7K.
+   Raider 460 at wave 1 (160 before 2026-12-18), 725 at wave 10, 1.47K at wave 24; at wave 24 a Shield Beetle 3.31K.
+   The wave-10 boss (Tusk Matriarch) 29.7K, the wave-20 boss (Elder Treant) 49.2K. A monster that spawns at night has
+   1.25x that (admin TOOLS "Toggle night" in the break before the wave, then START: a Goblin Raider at wave 1
+   576, Tusk Matriarch 37.1K).
 2. Hits on you are as before (a regular monster at wave 50: 8.05; the last boss 670.79, 2 hits). Hits on structures
-   (they follow the monsters' strength, `WaveMath.StructureDamage`, now x0.051): 6 at wave 1 as before, 33.3 at wave 50
-   (20.1 before), 4.44K at wave 99 (3.25K before); from Desert on they are lower than before (Desert wave 1: 421, was
-   581).
-3. A new player (admin PROGRESS: SET AS NEW PLAYER; PLAY SOLO Grasslands with Auto Roll and AUTO WAVE on, and let the
-   bot play it as in Part 14 of the day brief, or play it yourself without helping). A new profile has the free Wooden
-   die; the balance model's new player buys the Iron die (250 of the 300 starting Coins) before its first run. By the
-   model, with Wooden monsters take several hits each from wave 1 and the run ends at the wave-10 boss (it reached the
-   wave-30 boss before 2026-12-18); with Iron (admin PROGRESS: die Iron, after SET AS NEW PLAYER) it ends at the
-   wave-30 boss (the wave-40 boss before). The model leaves out night and destroyed turrets, so either run may end
-   sooner: write down its last wave, how it ended and whether that wave was at night. With the play log on, save the
-   runs as `tools/balance/measured/play-<date>-bot-early.csv` and `play-<date>-bot-early-iron.csv`
-   (`tools/balance/playlog_extract.py`); the cloud session works out each wave's load from them (the play log has no
-   load column).
+   (they follow the monsters' strength, `WaveMath.StructureDamage`, now x0.057): 6 at wave 1 as before, 37.3 at wave 50
+   (20.1 before 2026-12-18), 4.29K at wave 99 (3.25K before); from Desert on they are lower than before (Desert wave 1:
+   471, was 581).
+3. A new player: admin PROGRESS, SET AS NEW PLAYER (the Iron die once Part 18 of the day brief is synced). Spend the
+   300 Coins as the model's player does: Luck I (150) and Roll Speed I (30) in the Upgrade menu. PLAY SOLO Grasslands
+   with Auto Roll and AUTO WAVE on, and let the bot play it as in Part 14 of the day brief (or play it yourself without
+   helping). By the model: counting the nights by their 40% share the run ends at the wave-30 boss; a boss spawns in
+   the day or at night, so on random clocks (`tools/balance/night_spread.py`) a run with AUTO WAVE on ends at wave 28 or
+   29, and one where START is pressed by hand at the wave-20 boss about half the time (when that boss spawns at night)
+   and mostly at wave 25 (the SIEGE) otherwise. The model counts every turret as surviving, so a real run may end
+   sooner. Write down its last wave, how it ended and the `night` share of its last 3 waves (play log). Save it as
+   `tools/balance/measured/play-<date>-bot-early-iron.csv` (`tools/balance/playlog_extract.py`); the cloud session works
+   out each wave's load from it (the play log has no load column).
 4. Then the same player again with the admin MONSTERS HEALTH slider at x0.5 and at x2 (TESTING "Admin MONSTERS tab"):
    note how far each gets. This is for the user to judge the feel; don't change any number from it.
 5. Output stays clean.
@@ -1295,3 +1300,43 @@ Heal and Ward bring 4 monsters of the act with them). To count the monsters on t
 10. **Sounds:** the 31 new power sounds (`Audio.Sfx` SlamRise to MonsterBoltHit) are stand-ins made from sounds the game
     already uses: listen to each during steps 4 to 6 and note any that sound wrong.
 11. The Output stays clean through all of it.
+
+### Starting dice (Iron) (2026-12-18)
+"sure" (to "Should new players start with the Iron die?": with the harder waves 1-25 a new player on the free Wooden
+die lost at the wave-10 boss). A new profile has the Iron die (x5 Luck) equipped and owns Wooden, Stone and Iron
+(`Data.Dice.Start`, `Dice.StartOwned`); a rebirth resets the dice to these, not to Wooden; older saves get them on their
+next load (`ProgressionService:EnsureStartDice`, which prints a line when it changes something). The 300 starting
+Coins stay, free for upgrades. Studio saves are in memory, so every Play starts a new profile.
+1. Press Play. Lobby: the Luck under the Coins (bottom left) reads x5 (a new profile: no upgrades, rebirths, Index
+   rewards, potions or passes). The Output has no "start dice" line (a new profile already has them).
+2. Upgrade tile, Dice tab: the header reads "Die: Iron   Total Luck: x5"; Iron reads EQUIPPED, Wooden and Stone read
+   EQUIP (no BUY), Gold and up BUY (or REBIRTH N). The Dice Shop cave in the lobby: the Wooden and Stone cards say
+   "Owned" with EQUIP, Iron's says EQUIPPED. EQUIP Wooden: Luck x1; EQUIP Iron again: x5.
+3. Admin PROGRESS, SET AS NEW PLAYER (tap twice): "Progress set to a new player's"; the card reads "300 Coins, no
+   upgrades, the Iron die, no rebirths"; the status line "Die: Iron"; the Dice tab as in step 2. The die card's grey
+   button reads BACK TO IRON (was WOODEN ONLY): give yourself Gold from the die strip, then BACK TO IRON: "Dice back to
+   Iron", Gold is no longer owned, Iron is equipped, Wooden and Stone are owned.
+4. A rebirth: DEBUG > **Unlock worlds** (it marks every world cleared, so the rebirth is ready, and gives 100K Coins).
+   Buy the Gold die and a Luck hex. Upgrade, Rebirth tab: the line under the requirement reads "... to rebirth. Resets
+   Coins, upgrades and dice (back to Iron)." (the REBIRTH button's tooltip too). REBIRTH (tap twice): Coins 0, every
+   hex back to 0, the Dice tab shows Iron EQUIPPED, Wooden and Stone EQUIP and Gold BUY again; the lobby Luck reads
+   x7.5 (Iron x5, x1.5 for the rebirth). (The rebirth count buttons in admin PROGRESS only set the number; they reset
+   nothing.)
+5. RESTORE (PROGRESS) brings back what you had before SET AS NEW PLAYER: its dice, plus Wooden, Stone and Iron if it
+   lacked them (a backup kept before this change); a die weaker than Iron comes back as Iron.
+6. An older save (it owned only Wooden, equipped). A rejoin doesn't keep Studio's in-memory saves, so fake one: after
+   SET AS NEW PLAYER, in the client command bar
+   `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("OldSaveDice")`. It makes your dice an older save's (only
+   Wooden, equipped; dice above Iron stay owned) and runs the step every load runs. The Output reads
+   "[ProgressionService] <your name>: start dice: Stone, Iron given; Iron die equipped (was Wooden)"; the Dice tab shows
+   Iron EQUIPPED, Wooden and Stone EQUIP; Luck x5. With real saves (a published place, Studio access to API services on)
+   check a real load too: equip Wooden, leave, rejoin: Iron is equipped again and the Output reads "...: start dice: Iron
+   die equipped (was Wooden)" (DataService's template fill already gives a loaded save Stone and Iron, so the line names
+   only the equip).
+7. Play log `night` column: the Output's `PLAYLOG_HEADER,` line ends `m_dmg_end,night`. Play a few Grasslands waves:
+   rows of waves fought by day end in `,0.00`. During a wave press admin TOOLS "Toggle night": that wave's row ends in
+   the share of it after the press (e.g. `0.62`) and its "[PlayLog]" line says "· 62% at night" after the wave's time; a
+   wave fought all at night ends in `1.00`. Desert (no day and night): always `0.00`.
+8. `python tools/balance/playlog_extract.py <the log>`: the run's summary line adds "| N of M wave(s) mostly at night"
+   when some were; an older log (no `night` column) reads as before, also together with a new one in the same call.
+9. Output stays clean.

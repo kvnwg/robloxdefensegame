@@ -21,9 +21,12 @@ local RebirthStatsPanel = require(script.Parent.RebirthStatsPanel)
 local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
 local RebirthStats = require(ReplicatedStorage.Shared.Data.RebirthStats)
 local RebirthRules = require(ReplicatedStorage.Shared.Util.RebirthRules)
+local Dice = require(ReplicatedStorage.Shared.Data.Dice)
 
 local UI = RebirthStats.UI
 local RebirthPanel = {}
+-- a rebirth puts your dice back to a new player's: this die equipped (Data.Dice.Start, Iron since 2026-12-18)
+local START_DIE = (Dice.ById[Dice.Start] or {}).Name or tostring(Dice.Start)
 
 local function fmtX(v)
 	local s = string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", "")
@@ -165,8 +168,9 @@ function RebirthPanel.Build(gui, opts)
 	local btn = UIKit.button(body, {
 		Name = "RebirthButton", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(W / 2 - 20, 284),
 		Size = UDim2.fromOffset(220, 56), Text = "REBIRTH", BackgroundColor3 = UI.Yellow, Max = 24, ZIndex = 5,
-		Tooltip = ("Each rebirth: +%d%% Luck, +%d%% Coins and %d Rebirth Point. Resets Coins, dice and upgrades; keeps worlds and the Index.")
-			:format(cfg.LuckPerRebirth * 100, cfg.CoinsPerRebirth * 100, RebirthStats.PointsPerRebirth),
+		Tooltip = ("Each rebirth: +%d%% Luck, +%d%% Coins and %d Rebirth Point. Resets Coins, upgrades and dice (back to "
+			.. "%s); keeps worlds and the Index.")
+			:format(cfg.LuckPerRebirth * 100, cfg.CoinsPerRebirth * 100, RebirthStats.PointsPerRebirth, START_DIE),
 	})
 	local statsBtn = UIKit.button(body, {
 		Name = "StatsButton", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromOffset(W / 2 + 102, 284),
@@ -276,7 +280,8 @@ function RebirthPanel.Build(gui, opts)
 		local n = tonumber(p.Rebirths) or 0
 		setValues(n, shownN ~= nil and n > shownN and holder.Visible)
 		local rq = RebirthRules.Next(p)
-		reqLabel.Text = ('<font color="#FFD84A"><b>%s</b></font>  to rebirth. Resets Coins, dice and upgrades.'):format(rq.Text)
+		reqLabel.Text = ('<font color="#FFD84A"><b>%s</b></font>  to rebirth. Resets Coins, upgrades and dice (back to %s).')
+			:format(rq.Text, START_DIE)
 		barFill.Size = UDim2.fromScale(math.clamp(rq.Have / math.max(rq.Goal, 1), 0, 1), 1)
 		barText.Text = rq.Progress
 		p = table.clone(p)

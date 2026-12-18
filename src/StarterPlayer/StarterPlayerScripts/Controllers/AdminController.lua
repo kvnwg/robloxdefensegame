@@ -66,6 +66,7 @@ local flashUntil = 0
 local show, update -- forward
 
 local function short(n) return NumberFormat.Short(tonumber(n) or 0) end
+local START_DIE = (Dice.ById[Dice.Start] or {}).Name or tostring(Dice.Start) -- new players' die (Iron since 2026-12-18)
 local function profile() return ProfileController.Get() or {} end
 
 local function inRun()
@@ -513,9 +514,9 @@ end
 ---------------------------------------------------------------- PROGRESS
 STATUS.Progress = function()
 	local p = profile()
-	local die = Dice.ById[p.EquippedDie or "Wooden"]
+	local die = Dice.ById[p.EquippedDie or Dice.Start]
 	return ("Luck x%s  \u{2022}  Rebirths %d  \u{2022}  Die: %s"):format(short(tonumber(player:GetAttribute("Luck")) or 1),
-		tonumber(p.Rebirths) or 0, die and die.Name or "Wooden")
+		tonumber(p.Rebirths) or 0, die and die.Name or START_DIE)
 end
 
 local function buildProgress(page)
@@ -558,7 +559,8 @@ local function buildProgress(page)
 		dieBtns[d.Id] = b
 	end
 	local l2 = line(c2, 4)
-	button(l2, "WOODEN ONLY", UIKit.Grey, 170, 1, function() send("ResetDice") end, 15)
+	-- back to a new player's dice: the start die equipped, the cheaper ones owned (ResetDice)
+	button(l2, "BACK TO " .. string.upper(START_DIE), UIKit.Grey, 170, 1, function() send("ResetDice") end, 15)
 
 	-- rebirths
 	local c3, _, rebDesc = card(page, 3, "Rebirths", "")
@@ -578,7 +580,8 @@ local function buildProgress(page)
 
 	-- a new player's progress / your own back
 	local c5 = card(page, 5, "New player", "Your Coins, upgrades, die and rebirths as a brand new player's: "
-		.. NumberFormat.Short(300) .. " Coins, no upgrades, the Wooden die, no rebirths. The Index, worlds and stats stay.")
+		.. NumberFormat.Short(300) .. " Coins, no upgrades, the " .. START_DIE .. " die, no rebirths. The Index, worlds "
+		.. "and stats stay.")
 	confirmButton(line(c5), "SET AS NEW PLAYER", C.Red, 230, 1, function() send("NewPlayer") end)
 	local c6, _, restoreDesc = card(page, 6, "Restore my progress", "")
 	local restoreBtn = button(line(c6), "RESTORE", C.Blue, 180, 1, function() send("Restore") end)
@@ -591,7 +594,7 @@ local function buildProgress(page)
 			r.Level.Text = ("Level %d/%d"):format(n, #r.Branch.Hexes)
 			r.Level.TextColor3 = n >= #r.Branch.Hexes and C.Gold or C.TextDim
 		end
-		local eq = p.EquippedDie or "Wooden"
+		local eq = p.EquippedDie or Dice.Start
 		for id, b in pairs(dieBtns) do
 			local st = b:FindFirstChildOfClass("UIStroke")
 			if st then

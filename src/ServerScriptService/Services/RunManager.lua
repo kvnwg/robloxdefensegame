@@ -719,6 +719,24 @@ local DEBUG = {
 			end
 		end
 	end,
+	-- the start dice on an older save (testing 2026-12-18's Iron start without a rejoin): your dice as a save from before
+	-- had them (Wooden owned and equipped; dice above the start die stay owned), then the step every load runs
+	-- (ProgressionService:EnsureStartDice; its Output line says what it gave). Only the player who asks, from the client
+	-- command bar: game.ReplicatedStorage.Remotes.DebugRequest:FireServer("OldSaveDice")
+	OldSaveDice = function(_, player)
+		local Dice = require(Data:WaitForChild("Dice"))
+		for _, p in ipairs(player and { player } or debugPlayers()) do
+			local d = DataService:GetData(p)
+			if d then
+				d.OwnedDice = type(d.OwnedDice) == "table" and d.OwnedDice or {}
+				for id in pairs(Dice.StartOwned()) do d.OwnedDice[id] = nil end
+				d.OwnedDice.Wooden = true
+				d.EquippedDie = "Wooden"
+				ProgressionService:EnsureStartDice(p)
+				ProgressionService:Send(p)
+			end
+		end
+	end,
 	-- Daily Rewards: make Day n the next claimable day (testing the calendar and the Day 7 free rebirth)
 	DailyDay = function(n)
 		n = math.clamp(math.floor(tonumber(n) or 7), 1, 7)

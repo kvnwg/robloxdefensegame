@@ -1,5 +1,6 @@
 -- Dice Shop panel: buy and equip dice with Coins (server decides via Remotes.ShopRequest). A die with Rebirths
 -- above yours shows REBIRTH N instead of BUY (each rebirth unlocks the next group of dice, D20).
+-- Before the first profile snapshot it shows a new player's dice: Data.Dice.Start equipped, the cheaper ones owned.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +11,7 @@ local Dice = require(ReplicatedStorage.Shared.Data.Dice)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 
 local DicePanel = {}
+local START_OWNED = Dice.StartOwned() -- a new profile's dice (Wooden, Stone, Iron), until the snapshot comes
 
 -- opts.Page: built as the Dice tab of the upgrade screen (ProgressMenuController, user request 2026-12-17)
 function DicePanel.Build(gui, opts)
@@ -22,7 +24,7 @@ function DicePanel.Build(gui, opts)
 
 	local function act(d)
 		local p = ProfileController.Get()
-		local owned = p.OwnedDice and p.OwnedDice[d.Id] or d.Price == 0
+		local owned = (p.OwnedDice or START_OWNED)[d.Id] or d.Price == 0
 		if busy then return end
 		local need = d.Rebirths or 0
 		if not owned and (p.Rebirths or 0) < need then
@@ -74,13 +76,13 @@ function DicePanel.Build(gui, opts)
 	refresh = function()
 		local p = ProfileController.Get()
 		local cash = ProfileController.Coins()
-		local equipped = p.EquippedDie or "Wooden"
+		local equipped = p.EquippedDie or Dice.Start
 		local die = Dice.ById[equipped]
 		header.TextColor3 = UIKit.White
 		header.Text = string.format("Die: %s   Total Luck: x%s", die and die.Name or equipped, NumberFormat.Short(tonumber(Players.LocalPlayer:GetAttribute("Luck")) or (die and die.Luck) or 1))
 		for _, d in ipairs(Dice.List) do
 			local btn = rows[d.Id]
-			local owned = (p.OwnedDice and p.OwnedDice[d.Id]) or d.Price == 0
+			local owned = (p.OwnedDice or START_OWNED)[d.Id] or d.Price == 0
 			btn.AutoButtonColor = true
 			if d.Id == equipped then
 				PanelKit.setButton(btn, "EQUIPPED", UIKit.Grey, false)

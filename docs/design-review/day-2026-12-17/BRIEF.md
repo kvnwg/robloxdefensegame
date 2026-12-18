@@ -530,7 +530,8 @@ What changed (the details are D35 in CLAUDE.md and the `docs/BUILT.md` entry "Mo
    next to them (33, 58, 83) and every boss wave on its own. Say so in the proof.
 
 ## Part 17: harder waves 1-25, a slot every 25 waves, the monster sliders, ready to sync (added 2026-12-18)
-Asked in the cloud chat on 2026-12-18; the code is in `src/`. FIXES lines (2026-12-18):
+Asked in the cloud chat on 2026-12-18; the code is in `src/`. **Part 18 changed some of the same files again and re-tuned the
+numbers below: sync Parts 17 and 18 together, and check with Part 18's numbers (TESTING has them).** FIXES lines (2026-12-18):
 - "make waves 1-25 harder now"
 - "make it so that u can unlock 1 new turret and 1 new structure every 25 rounds. so 3 becomes 4 turrets allowed to palce"
 - "i should get a slider for monster damage and health, whatever i set it to should be the new strenght for that round
@@ -588,7 +589,8 @@ What changed (details: D4, D20 and D32 in CLAUDE.md, the `docs/BUILT.md` entries
    and 5 again (their numbers changed). Compare health with `lune run tools/balance/spot_check.luau`. For the one-turret
    runs write the times as in Part 14 step 2: `StarbinderArbalest` and `CometTailPrism` at night must still clear wave
    99 and the wave-100 boss; if one doesn't, say by how much.
-4. The bot on a fresh profile at the new numbers (as in Part 14 step 3). The bot never buys a die, so it plays the
+4. **Replaced by Part 18 check 3** (new profiles start on the Iron die now, so there is no Wooden run). Was: the bot
+   on a fresh profile at the new numbers (as in Part 14 step 3). The bot never buys a die, so it plays the
    free Wooden die like a brand-new player who presses PLAY at once; save it as
    `tools/balance/measured/play-2026-12-18-bot-early`. Then once more on a fresh profile given the Iron die first
    (admin PROGRESS, die Iron; the balance model's new player buys Iron with its 300 starting Coins before its first
@@ -615,6 +617,61 @@ and saved"):
    balance model". If the user wants it done here instead: follow `docs/design-review/balance/MODEL.md` (needs Python 3
    and Lune), show the user what moves before you push, and never hand-edit a tuned number.
 
+## Part 18: new players start on the Iron die, nights in the balance model, ready to sync (added 2026-12-18)
+Asked in the cloud chat on 2026-12-18; the code is in `src/`. FIXES line (2026-12-18):
+- "sure" (the answer to "Should new players start with the Iron die?", asked because with the harder waves 1-25 a new
+  player on the free Wooden die lost at the wave-10 boss)
+
+What changed (details: D20 in CLAUDE.md, the `docs/BUILT.md` entries "Starting dice (Iron)", "Play log night column"
+and "Balance: the Iron start and Grasslands nights"):
+- A new profile has the Iron die (x5 Luck) equipped and owns Wooden, Stone and Iron (`Data.Dice.Start`,
+  `Dice.StartOwned`); a rebirth resets the dice to these; older saves get them on their next load
+  (`ProgressionService:EnsureStartDice`, an Output line when it changes something). Admin: BACK TO IRON (was WOODEN
+  ONLY), SET AS NEW PLAYER and RESTORE use the start dice; the Rebirth tab says "(back to Iron)". The Wooden die's
+  description reads "The first die ever carved." The 300 starting Coins stay.
+- The play log has a new last column, `night`: the share of each wave that was night.
+- The balance model's new player starts the same way and spends its 300 Coins on Luck I and Roll Speed I (it now keeps
+  the upgrade tree's order; before, it bought Wave Bonus I, which the game only sells after Coins II). The model counts
+  Grasslands nights (monsters spawned at night: 1.25x health, 1.1x speed; 40% of each 4-minute day). Re-tuned to the
+  same targets and applied: Grasslands monster health x2.88, +5.2% a wave, bosses x1.09, +10.2% a wave from wave 26,
+  `FinalBossMult` 0.153; `StructureDamageMult` 0.057; the dice from Starsteel up (Starsteel 60M, Moonstone 180M,
+  Sunfire 550M, Aurora 820M, Eclipse 1.2B, Nebula 2.2B, Quasar 8.8B, then x8 a die to Infinity 2.1Qa). A Goblin Raider
+  has 460 health on wave 1 (435 in Part 17), the wave-10 boss 29.7K. Rebirths at 0.8, 3.0, 7.0, 13.9 and 26.6 h;
+  skipped-rebirth walls 89, 179, 287, 584. The new player's first run ends at the wave-30 boss counting nights by
+  their share; a boss is all day or all night, so on random clocks (`tools/balance/night_spread.py`) a run with AUTO
+  WAVE on ends at wave 28 or 29, and one where START is pressed by hand at the wave-20 boss about half the time and
+  mostly at wave 25 (the SIEGE) otherwise.
+
+**Sync** as in Part 9, together with Part 17 (both change `Dice`, `Worlds`, `GameConfig`, `LuckService`, `RunManager`,
+`AdminService`, `PlayLog` and `AdminController`). In git since Part 17 (14 scripts):
+- Data: `Dice` (`Start`, `StartOwned`, the prices from Starsteel up, the Wooden description), `Worlds` (Grasslands'
+  `Waves` numbers), `GameConfig` (`Combat.StructureDamageMult` 0.057);
+- Services: `ProfileTemplate`, `ProgressionService`, `AdminService`, `LuckService`, `RunStatsService`, `RunManager`
+  (the Studio-only DEBUG action `OldSaveDice`), `PlayLog` (the `night` column);
+- Controllers: `AdminController`, `DicePanel`, `LobbyDiceShop`, `RebirthPanel`;
+- tools only (nothing in Studio): `tools/balance/` (`sim.py`, `tune.py`, `tune_lib.py`, `model.py`, `report.py`,
+  `dump_data.luau`, `targets.json`, `out/`, `playlog_extract.py`, new `night_spread.py` and `hp_at.luau`),
+  `docs/design-review/balance/REPORT.md`, `MODEL.md` and `progress.svg`,
+  `docs/design-review/monster-variety/BALANCE-CHECKS.md`.
+
+**Check, then move the FIXES line to Done with the proof:**
+1. TESTING "Starting dice (Iron)" steps 1 to 9. The changed texts are UI, so the design bar applies: screenshot the
+   Upgrade menu's Dice tab, the admin PROGRESS die card (BACK TO IRON) and the Rebirth tab's "(back to Iron)" line on
+   desktop and phone; check every text fits (no wrapping or cut-off) and reads well, fix and screenshot again (at least
+   2 rounds); save the final ones in `docs/design-review/iron-start/` with a NOTE.md. Copy the "start dice: ..." Output
+   line of step 6 into the FIXES line.
+2. TESTING "Harder Grasslands waves 1-25" steps 1 and 2 on these numbers (this replaces the first half of Part 17
+   check 3; do its one-turret runs on these numbers too).
+3. The bot on a fresh profile (this replaces Part 17 check 4): admin PROGRESS, SET AS NEW PLAYER (the Iron die), then
+   Luck I and Roll Speed I (Upgrade menu, 180 of the 300 Coins: what the model's player buys); Grasslands with Auto Roll
+   and AUTO WAVE on and the play log on; save it as `tools/balance/measured/play-2026-12-18-bot-early-iron`. The model
+   expects it to end at wave 28 or 29, sooner if the wave-20 boss or the wave-25 SIEGE spawns at night or turrets are
+   destroyed. Write into the FIXES line "sure" its last wave, how it ended, the `night` share of its last 3 waves, and
+   the `taken`, `hp_min` and `lost_t` columns on waves 1, 5, 9, 10 and 20. Then once more with AUTO WAVE off and START
+   pressed about 10 s into each break: its last wave and the `night` share of its last wave. Then with the HEALTH
+   slider at x0.5 and at x2 (AUTO WAVE on): last waves only.
+4. Don't change any balance number from these results. The user picks the strength by feel with the sliders.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
@@ -635,3 +692,6 @@ In plain words:
   saw at waves 24, 26, 51 and 76 and after a CONTINUE, the one-turret times on the new numbers, and the bot's last wave
   at x1, x0.5 and x2; and remind the user that the HEALTH slider at x5 is how to try "turrets 5x weaker", and that
   when they like a strength they can tell you to apply and save it.
+- for Part 18: the Dice tab and the changed texts after your critique rounds (what you changed), the "start dice"
+  Output line, and the bot's last waves (AUTO WAVE on, START by hand, and the HEALTH slider at x0.5 and x2) with the
+  night shares of the waves they ended on.

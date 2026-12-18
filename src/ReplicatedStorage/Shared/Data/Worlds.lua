@@ -33,13 +33,13 @@ Worlds.List = {
 		},
 		Waves = {
 			BaseEnemyCount = 5, CountPerWave = 0.9, MaxEnemyCount = 90,
-			HealthGrowthPerWave = 1.0510,
-			HealthMult = 2.72, FinalBossMult = 0.207, -- monster strength (balance model, tools/balance)
-			LateGrowthFrom = 25, LateGrowthPerWave = 1.1050, -- from wave 26 monsters grow this much a wave instead (balance model)
+			HealthGrowthPerWave = 1.0518,
+			HealthMult = 2.88, FinalBossMult = 0.153, -- monster strength (balance model, tools/balance)
+			LateGrowthFrom = 25, LateGrowthPerWave = 1.1017, -- from wave 26 monsters grow this much a wave instead (balance model)
 			SpawnInterval = 1.2, BreakSeconds = 5,
 			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.6,       -- all enemy speeds x this (big map pacing)
-			BossEvery = 10, BossHealthMult = 1.04,
+			BossEvery = 10, BossHealthMult = 1.09,
 			DamageGrowthPerWave = 1.025, -- enemy damage to Core/structures x1.025 per wave (~11x by wave 100)
 			MaxWaveSeconds = 60,        -- spawning stops after this long (the wave still ends only when every enemy is dead) (was 90; shorter downtime, user request 2026-12-14)
 		},

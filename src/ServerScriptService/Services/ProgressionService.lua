@@ -88,8 +88,9 @@ function ProgressionService:Shop(player, action, id, expect)
 	if not d or type(action) ~= "string" then return false, "Bad request" end
 	if action == "Rebirth" then
 		-- Each rebirth has its own step (GameConfig.Rebirth.Steps via Util.RebirthRules: wave 50, World 1, 2, 4, 8,
-		-- then a fresh World 8 clear each). Resets Coins, dice and the upgrade tree; keeps unlocked worlds, the
-		-- Item Index and checkpoints (D6). +Luck/+Coins per rebirth (GameConfig.Rebirth).
+		-- then a fresh World 8 clear each). Resets Coins, the upgrade tree and the dice (back to the start dice, with
+		-- Data.Dice.Start equipped: Iron since 2026-12-18); keeps unlocked worlds, the Item Index and checkpoints (D6).
+		-- +Luck/+Coins per rebirth (GameConfig.Rebirth).
 		local cfg = GameConfig.Rebirth
 		local req = RebirthRules.Next(d)
 		if not req.Met then
@@ -101,8 +102,8 @@ function ProgressionService:Shop(player, action, id, expect)
 		d.Rebirths = (d.Rebirths or 0) + 1
 		d.RebirthPoints = (d.RebirthPoints or 0) + RebirthStats.PointsPerRebirth -- kept through rebirths
 		Wallet.Set(player, 0)
-		d.OwnedDice = { Wooden = true }
-		d.EquippedDie = "Wooden"
+		d.OwnedDice = Dice.StartOwned()
+		d.EquippedDie = Dice.Start
 		for k in pairs(d.Upgrades) do d.Upgrades[k] = 0 end
 		Stats.Add(player, "Rebirth", 1)
 		DataService:SaveNow(player)
@@ -434,6 +435,35 @@ function ProgressionService:MigrateRemovedItems(player)
 	if gone > 0 then print(("[ProgressionService] %s: removed items cleared from the save (%d entries)"):format(player.Name, gone)) end
 end
 
+-- New players start with the Iron die (Data.Dice.Start; user decision 2026-12-18, "sure" to "Should new players start
+-- with the Iron die?"). Every profile owns the start dice (Dice.StartOwned: Wooden, Stone, Iron), and an equipped die
+-- that is missing, unknown or has less Luck than the start die is swapped for it. Runs on every load (and after an
+-- admin RESTORE); the second time it changes nothing, so it needs no version flag. The caller sends the snapshot.
+-- Returns true when it changed the save.
+function ProgressionService:EnsureStartDice(player)
+	local d = DataService:GetData(player)
+	local start = Dice.ById[Dice.Start]
+	if not d or not start then return false end
+	if type(d.OwnedDice) ~= "table" then d.OwnedDice = {} end
+	local startOwned, given = Dice.StartOwned(), {}
+	for _, die in ipairs(Dice.List) do
+		if startOwned[die.Id] and not d.OwnedDice[die.Id] then
+			d.OwnedDice[die.Id] = true
+			table.insert(given, die.Name)
+		end
+	end
+	local was = d.EquippedDie
+	local die = type(was) == "string" and Dice.ById[was] or nil
+	local swap = die == nil or die.Luck < start.Luck
+	if swap then d.EquippedDie = start.Id end
+	if #given == 0 and not swap then return false end
+	local parts = {}
+	if #given > 0 then table.insert(parts, table.concat(given, ", ") .. " given") end
+	if swap then table.insert(parts, ("%s die equipped (was %s)"):format(start.Name, tostring(was or "none"))) end
+	print(("[ProgressionService] %s: start dice: %s"):format(player.Name, table.concat(parts, "; ")))
+	return true
+end
+
 function ProgressionService:Init()
 	local RateLimit = require(script.Parent.RateLimit)
 	Remotes.ShopRequest.OnServerInvoke = function(player, action, id, expect)
@@ -448,6 +478,7 @@ function ProgressionService:Init()
 		self:MigrateSoloRecords(player)
 		self:MigrateRemovedItems(player) -- lanterns (2026-12-16) out of old checkpoints and the Index, once
 		self:MigrateUpgrades(player)
+		self:EnsureStartDice(player) -- the start dice (Iron equipped, 2026-12-18); the Send below shows them and the Luck
 		self:CheckIndex(player)
 		self:Send(player)
 	end

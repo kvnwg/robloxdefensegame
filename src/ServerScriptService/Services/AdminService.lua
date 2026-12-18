@@ -7,8 +7,9 @@
 -- it, even with an exploit. Remotes.AdminRequest (RemoteFunction): (action, arg) -> { Ok, Msg, State }.
 --   COINS     Infinite (on/off), SetCoins n, AddCoins n, CoinsToWave { World, Wave, Earlier } (Util.CoinsByWave)
 --   ITEMS     Give { ItemId, Mutation, Trait, Count } (during a run), ClearBag
---   PROGRESS  SetUpgrades { Branch = id | "All", Level }, SetDie id, ResetDice, SetRebirths n, UnlockWorlds,
---             NewPlayer (fresh-profile progress), Restore (the copy kept before the first admin change, AdminBackup)
+--   PROGRESS  SetUpgrades { Branch = id | "All", Level }, SetDie id, ResetDice (the start dice, Data.Dice.Start),
+--             SetRebirths n, UnlockWorlds, NewPlayer (fresh-profile progress), Restore (the copy kept before the first
+--             admin change, AdminBackup)
 --   PLAY      StartRun { World, Wave } (PartyService:AdminStart), SetWave n, ToLobby, God (on/off), Heal
 --   MONSTERS  MonsterStrength { Health, Damage } (EnemyService:SetAdminMults; for the whole server, not saved)
 --   TOOLS     Tool label (a Data.Admin.Tools entry -> RunManager:Debug, touching only this admin)
@@ -48,6 +49,12 @@ local AdminService = {}
 local rng = Random.new()
 
 local function lazy(name) return require(script.Parent[name]) end -- RunManager / PartyService (they load after us)
+
+-- the die a new profile and a rebirth start with (Iron since 2026-12-18), by its name in the data
+local function startName()
+	local s = Dice.ById[Dice.Start]
+	return s and s.Name or tostring(Dice.Start)
+end
 
 ---------------------------------------------------------------- helpers
 local function worldOf(id)
@@ -120,7 +127,7 @@ local function snapshot(player)
 	return {
 		Infinite = Wallet.IsInfinite(player), God = player:GetAttribute("AdminGod") == true,
 		RealCoins = Wallet.Real(player), CoinMult = LuckService:CoinMultiplier(player), WaveBonus = LuckService:WaveBonusMult(player),
-		Upgrades = d and d.Upgrades or {}, EquippedDie = d and d.EquippedDie or "Wooden", Rebirths = d and d.Rebirths or 0,
+		Upgrades = d and d.Upgrades or {}, EquippedDie = d and d.EquippedDie or Dice.Start, Rebirths = d and d.Rebirths or 0,
 		HighestUnlockedWorld = d and d.HighestUnlockedWorld or 1, HasBackup = d ~= nil and d.AdminBackup ~= nil,
 		BackupAt = d and d.AdminBackup and d.AdminBackup.At or 0,
 		InRun = st ~= nil and inRun(), Bag = st and #st.Inventory or 0, BagMax = LuckService:InventorySlots(player),
@@ -232,19 +239,20 @@ function A.SetDie(player, id, d)
 	local die = type(id) == "string" and Dice.ById[id]
 	if not die then return false, "Unknown die" end
 	backup(player, d)
-	d.OwnedDice = type(d.OwnedDice) == "table" and d.OwnedDice or { Wooden = true }
+	d.OwnedDice = type(d.OwnedDice) == "table" and d.OwnedDice or Dice.StartOwned()
 	d.OwnedDice[die.Id] = true
 	d.EquippedDie = die.Id
 	refresh(player)
 	return true, die.Name .. " die equipped"
 end
 
+-- the dice a new profile has: the start dice (Dice.StartOwned), the start die equipped
 function A.ResetDice(player, _, d)
 	backup(player, d)
-	d.OwnedDice = { Wooden = true }
-	d.EquippedDie = "Wooden"
+	d.OwnedDice = Dice.StartOwned()
+	d.EquippedDie = Dice.Start
 	refresh(player)
-	return true, "Dice back to Wooden"
+	return true, "Dice back to " .. startName()
 end
 
 function A.SetRebirths(player, n, d)
@@ -262,13 +270,14 @@ function A.UnlockWorlds(player, _, d)
 	return true, "Every world unlocked"
 end
 
--- a new player's progress: starting Coins, no upgrades, Wooden die, no rebirths (Index, worlds and stats stay)
+-- a new player's progress: starting Coins, no upgrades, the start dice (Data.Dice.Start equipped), no rebirths (Index,
+-- worlds and stats stay)
 function A.NewPlayer(player, _, d)
 	backup(player, d)
 	Wallet.Set(player, require(script.Parent.ProfileTemplate).Coins or 300)
 	for _, b in ipairs(UpgradeTree.List) do d.Upgrades[b.Id] = 0 end
-	d.OwnedDice = { Wooden = true }
-	d.EquippedDie = "Wooden"
+	d.OwnedDice = Dice.StartOwned()
+	d.EquippedDie = Dice.Start
 	d.Rebirths = 0
 	refresh(player)
 	return true, "Progress set to a new player's"
@@ -278,12 +287,13 @@ function A.Restore(player, _, d)
 	local b = d.AdminBackup
 	if type(b) ~= "table" then return false, "Nothing to restore" end
 	Wallet.Set(player, tonumber(b.Coins) or 0)
-	d.OwnedDice = type(b.OwnedDice) == "table" and b.OwnedDice or { Wooden = true }
-	d.EquippedDie = b.EquippedDie or "Wooden"
+	d.OwnedDice = type(b.OwnedDice) == "table" and b.OwnedDice or Dice.StartOwned()
+	d.EquippedDie = b.EquippedDie or Dice.Start
 	d.Upgrades = type(b.Upgrades) == "table" and b.Upgrades or d.Upgrades
 	d.Rebirths = tonumber(b.Rebirths) or 0
 	d.HighestUnlockedWorld = math.max(1, tonumber(b.HighestUnlockedWorld) or 1)
 	d.AdminBackup = nil
+	ProgressionService:EnsureStartDice(player) -- a backup kept before 2026-12-18 has only Wooden: the start dice too, as on a load
 	refresh(player)
 	return true, "Your real progress is back"
 end

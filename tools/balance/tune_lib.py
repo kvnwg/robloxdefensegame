@@ -20,8 +20,15 @@ def hold(sim, world, wave, luck, turrets, rolls=None, dmg_mult=1.0, rate_mult=1.
     horde, boss = sim.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None, th["shield"], th["boss_shield"],
                                           th["crowd"])
     cut = sim.cal["MechanicCut"].get(str(world), 1.0)
-    horde, boss = horde * cut, boss * cut
-    return wave_load(th, horde, boss, sim.cal, bosses=not regular_only)
+    load = wave_load(th, horde * cut, boss * cut, sim.cal, bosses=not regular_only)
+    dn = sim.daynight.get(world)
+    if dn and dn[2] > 0:  # the night share of the day, as Sim.wave_check counts it (2026-12-18)
+        hm, sm, share = dn
+        hn, bn = sim.defence[world].best(lo, th["avg_hp"] * hm, ((th["boss_hp"] or 0) * hm) or None, th["shield"],
+                                         th["boss_shield"], th["crowd"])
+        night = wave_load(th, hn * cut, bn * cut, sim.cal, night=hm, bosses=not regular_only, speed=sm)
+        load = (1 - share) * load + share * night
+    return load
 
 
 def luck_needed(sim, world, wave, turrets, **kw):
@@ -117,6 +124,11 @@ def night_mult(gd, world):
     return ((gd.world(world).get("Mechanics") or {}).get("DayNight") or {}).get("NightEnemyHealthMult", 1.0)
 
 
+def night_speed(gd, world):
+    """How much faster monsters walk at night in a world (they spend less time under fire on the way in)."""
+    return ((gd.world(world).get("Mechanics") or {}).get("DayNight") or {}).get("NightEnemySpeedMult", 1.0)
+
+
 def solo_load(sim, world, item, wave, scale=None, night=1.0):
     """(horde load, boss load) of one turret alone against a wave: as hold() measures a defence, for this turret with
     no mutation, no DPS trait, no upgrades and no rebirth. A wave holds when the two add up to 1 or less."""
@@ -134,7 +146,9 @@ def solo_load(sim, world, item, wave, scale=None, night=1.0):
     S = sim.defence[world].shield_mult
     horde = dmg * rate * horde_factor(item, dmg, hp, sim.cal, th["crowd"]) * shield_factor(item, th["shield"], S) * cut
     boss = dmg * item.primary * rate * shield_factor(item, th["boss_shield"], S) * cut
-    need_h, need_b = wave_needs(th, sim.cal, night)
+    # at night monsters also walk in faster (NightEnemySpeedMult), since 2026-12-18
+    speed = night_speed(sim.gd, world) if night > 1.0 else 1.0
+    need_h, need_b = wave_needs(th, sim.cal, night, speed=speed)
     return need_h / max(horde, 1e-9), (need_b / max(boss, 1e-9) if need_b else 0.0)
 
 

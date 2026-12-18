@@ -91,6 +91,24 @@ class Sim:
         self.t = 0.0
         self.extra_luck = 1.0  # the tuner's correction for its anchor players (1 in a normal simulation)
         self.purchases = []  # (t, kind, what, cost, rebirths): every die and upgrade hex bought
+        # a new profile's die and what a rebirth resets to (Data.Dice.Start: Iron since 2026-12-18)
+        self.start_die = self.gd.start_die
+        # day and night (Grasslands, DayNightService): (monster health x, walk speed x, share of the waves at night).
+        # A monster's health and speed are set when it spawns, at night NightEnemyHealthMult and NightEnemySpeedMult;
+        # when a wave lands in a night depends on how long waves take and when START is pressed, so every wave counts
+        # the night by its share of the day (NightFraction; calibration "NightShare" overrides it). A real run doesn't
+        # average: tools/balance/night_spread.py plays these loads through random clocks (MODEL.md section 8).
+        self.daynight = {}
+        for k in range(1, 9):
+            dn = (self.gd.world(k).get("Mechanics") or {}).get("DayNight")
+            if dn and dn.get("NightEnemyHealthMult", 1.0) != 1.0:
+                share = self.cal.get("NightShare", dn.get("NightFraction", 0.0))
+                self.daynight[k] = (dn["NightEnemyHealthMult"], dn.get("NightEnemySpeedMult", 1.0), share)
+
+    def new_profile(self, **kw) -> Profile:
+        """A new player's profile: the start die (Data.Dice.Start) and the given fields."""
+        kw.setdefault("die", self.start_die)
+        return Profile(**kw)
 
     # --- profile maths (LuckService) -------------------------------------------------------------------------
     def tree_value(self, p: Profile, branch: str) -> float:
@@ -239,6 +257,11 @@ class Sim:
                 n = p.tree.get(bid, 0)
                 if n >= len(b["Hexes"]):
                     continue
+                fr = b.get("From")
+                if n == 0 and fr and p.tree.get(fr["Branch"], 0) < fr["Index"]:
+                    # the game's UpgradeTree.CanBuy: a branch grows out of a hex of another (Wave Bonus out of Coins II,
+                    # Fortune out of Luck X, Health out of Damage I); until 2026-12-18 the model skipped this
+                    continue
                 hx = b["Hexes"][n]
                 if hx["Cost"] > p.coins:
                     continue
@@ -274,6 +297,14 @@ class Sim:
         cut = self.cal["MechanicCut"].get(str(world), 1.0)
         horde, boss = horde * cut, boss * cut
         load = wave_load(th, horde, boss, self.cal, bosses=bosses)
+        dn = self.daynight.get(world)
+        if dn and dn[2] > 0:
+            # the night part: tougher monsters (fewer of them die to one shot) that walk in faster
+            hm, sm, share = dn
+            hn, bn = self.defence[world].best(lo, th["avg_hp"] * hm, ((th["boss_hp"] or 0) * hm) or None, th["shield"],
+                                              th["boss_shield"], th["crowd"])
+            night = wave_load(th, hn * cut, bn * cut, self.cal, night=hm, bosses=bosses, speed=sm)
+            load = (1 - share) * load + share * night
         return load <= 1.0, load, th, horde, boss, luck
 
     def play_run(self, p: Profile, world: int, start_wave: int = 1, item_rolls: float = 0.0, trace=None,
@@ -360,7 +391,7 @@ class Sim:
     def do_rebirth(self, p: Profile):
         p.rebirths += 1
         p.coins = 0.0
-        p.die = 0
+        p.die = self.start_die  # dice go back to the start dice (ProgressionService Rebirth)
         p.tree = {}
         # checkpoints are kept, as ProgressionService does: you can continue a run with the turrets you rolled
         p.cleared_since_rebirth = set()
@@ -435,7 +466,7 @@ class Sim:
 
     def run(self, p: Profile | None = None, t0: float = 0.0, until_hours: float | None = None, stop_rebirths=None):
         fresh = p is None
-        p = p or Profile()
+        p = p or self.new_profile()
         self.p = p
         self.t = t0
         limit = (until_hours if until_hours is not None else self.pol.max_hours) * 3600

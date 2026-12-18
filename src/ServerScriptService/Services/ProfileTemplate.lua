@@ -1,6 +1,10 @@
 -- ProfileTemplate: the default permanent save for a new player.
 -- Missing keys are filled in on load, so new fields can be added here safely.
 -- Use string keys only (DataStores store JSON).
+-- DataService deep-copies this table for every new profile and every missing key, so no profile shares a table of it.
+
+local RS = game:GetService("ReplicatedStorage")
+local Dice = require(RS:WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("Dice"))
 
 return {
 	SchemaVersion = 1,
@@ -8,8 +12,8 @@ return {
 	-- Currencies and permanent progression
 	Coins = 300,          -- the one currency (D17), kept between runs; a new player starts with this many
 	TotalCoinsEarned = 0,
-	OwnedDice = { Wooden = true },
-	EquippedDie = "Wooden",
+	OwnedDice = Dice.StartOwned(), -- the start dice: Wooden, Stone and Iron (Data.Dice.Start, user decision 2026-12-18)
+	EquippedDie = Dice.Start,      -- new players start with the Iron die equipped (was Wooden)
 	Upgrades = { Luck = 0, Money = 0, RollSpeed = 0, Storage = 0, StartingCoins = 0, -- hexes owned per branch (Data.UpgradeTree)
 		TurretDamage = 0, CoreHealth = 0, SellValue = 0, WalkSpeed = 0, Fortune = 0 },
 	UpgradeTreeVersion = 0, -- set to UpgradeTree.Version once old levels are converted to hexes (ProgressionService)

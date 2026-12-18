@@ -232,7 +232,7 @@ class Tuner:
         Sky Realm, or the furthest one). Before the first simulation: a guess with the top die of the cycle."""
         gd = self.gd
         if r < 0:
-            p = Profile(coins=self.k.start_coins)
+            p = self.probe.new_profile(coins=self.k.start_coins)  # the start die (Iron since 2026-12-18)
             self.probe.shop_permanent(p)
             return p
         if r in self.anchor_prof:

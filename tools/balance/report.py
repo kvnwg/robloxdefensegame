@@ -15,6 +15,7 @@ import re
 from model import HERE, Defence, GameData, Loadout, load_calibration, load_json, shield_factor, wave_load, wave_needs
 from sim import Policy, Profile, Sim, hours, wave_slots
 from svgchart import BLUES, INK2, SERIES, Chart
+import night_spread
 import tune_lib
 
 class CoopSim(Sim):
@@ -197,13 +198,21 @@ class Report:
                                  "P": b.p.frontier, "die": self.gd.dice[b.p.die]["Id"], "luck": b.luck(b.p), "sim": b})
         return s, line, times, branches
 
-    def wooden_first_loss(self):
-        """The wave a brand-new player's first Grasslands run ends on when they press PLAY at once: the free Wooden die,
-        nothing bought with the starting Coins (the reference player buys the best die it can first, sim.run).
-        None if that run clears the world."""
-        s = self.tuned(Policy())
-        last, _ = s.play_run(Profile(coins=self.targets.get("StartCoins", 300)), 1, 1, 0.0)
-        return last + 1 if last < 100 else None
+    def first_run_ends(self):
+        """The wave a new player's first Grasslands run ends on (the start die, Data.Dice.Start, and the starting Coins
+        spent as sim.run spends them), three ways: as the model counts nights (by their share of the day), by day,
+        and in a run where every wave falls at night. None where the run clears the world."""
+        out = []
+        for share in (None, 0.0, 1.0):
+            s = self.tuned(Policy())
+            if share is not None and 1 in s.daynight:
+                hm, sm, _ = s.daynight[1]
+                s.daynight[1] = (hm, sm, share)
+            p = s.new_profile(coins=self.targets.get("StartCoins", 300))
+            s.shop_permanent(p)
+            last, _ = s.play_run(p, 1, 1, 0.0)
+            out.append(last + 1 if last < 100 else None)
+        return out
 
     def coming_soon(self):
         """World numbers the game shows as COMING SOON (Data.Lobby.ComingSoon): they can't be played yet."""
@@ -1063,26 +1072,51 @@ class Report:
                        f"never rebirths gets stuck around wave {self.targets['Walls'][0]}, and the first rebirth (at wave 50) "
                        "is what gets you through it. One Divine or rarer turret alone still clears every Grasslands wave; "
                        "Legendary and Mythic turrets no longer do (section 2).\n")
+
+        def at(w):
+            return (f"the wave-{w} boss" if w % 10 == 0 else f"wave {w}") if w else "the world clear"
+
         if 1 in self.early:
             S1 = self.scales()[1]
             v = self.early[1]
             up = int(v["UpTo"])
             loads = sorted((int(w), float(x)) for w, x in v["Load"].items())
-            best = self.tuned_meta["history"][self.tuned_meta["best_round"] - 1]
-            fl = best.get("first_loss")
-            boss_txt = " boss" if fl and (fl + 1) % 10 == 0 else ""
-            wood_fl = self.wooden_first_loss()
-            wood_txt = (f"; one who keeps the free Wooden die, at the wave-{wood_fl}{' boss' if wood_fl % 10 == 0 else ''} "
-                        "(at the wave-30 boss before)" if wood_fl and wood_fl <= 100 else "")
-            fl_txt = (f" The model's new player (who buys the Iron die with the 300 starting Coins first) now ends its "
-                      f"first run at the wave-{fl + 1}{boss_txt} (at the wave-40 boss before){wood_txt}."
-                      if fl and fl < 100 else "")
+            ends = self.first_run_ends()
+            by_day = ("the same as by day" if ends[1] == ends[0] else f"by day it ends at {at(ends[1])}")
+            fl_txt = (f" A new player starts with the Iron die (your 'sure', 2026-12-18) and spends the 300 starting "
+                      f"Coins on upgrades; the model's first run then ends at {at(ends[0])} (counting the nights by "
+                      f"their share of the day: {by_day}; in a run where every wave falls at night, at "
+                      f"{at(ends[2])})." if ends[0] else "")
             out.append(f"- **Grasslands' first {up} waves are harder** (your 'make waves 1-25 harder now', 2026-12-18): "
                        f"a new player's turrets use about {loads[0][1]:.0%} of their damage on wave {loads[0][0]} and "
                        f"{loads[-1][1]:.0%} on wave {loads[-1][0]} (13% and 20% before), so the first bosses are a real "
                        f"test.{fl_txt} From wave {up + 1} monsters grow {(S1['LateGrowth'] - 1) * 100:.1f}% a wave, so "
                        f"a player who never rebirths still gets stuck around wave {self.targets['Walls'][0]}. One Divine "
                        "or rarer turret alone still clears every Grasslands wave (section 2).\n")
+        dn = ((self.gd.world(1).get("Mechanics") or {}).get("DayNight")) or {}
+        if dn.get("NightEnemyHealthMult", 1) != 1:
+            sp = night_spread.spread(self.tuned(Policy()), self.targets.get("StartCoins", 300))
+
+            def ends_txt(c):
+                top, acc = [], 0
+                for w, n in c.most_common():
+                    top.append((w, n))
+                    acc += n
+                    if acc >= 0.9 * sp["runs"]:
+                        break
+                parts = [f"{at(w + 1 if w < 100 else None)} in {100 * n / sp['runs']:.0f}%" for w, n in sorted(top)]
+                return ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1]
+            mid = sp["fixed"][1]
+            out.append(f"- **Grasslands nights are in the model** (2026-12-18): at night monsters spawn "
+                       f"{dn['NightEnemyHealthMult']:g}x tougher and walk {dn.get('NightEnemySpeedMult', 1):g}x faster, "
+                       f"for {dn['NightFraction']:.0%} of each {dn['CycleSeconds'] / 60:g}-minute day. When a wave falls "
+                       "in a night depends on how long the waves take and when START is pressed, so the model counts "
+                       f"the night on every wave by its share of the day ({sp['share']:.0%}). A run doesn't average: a "
+                       "boss spawns at its wave's start, in the day or at night. Played through "
+                       f"{sp['runs']:,} random clocks (`night_spread.py`), a new player's first run ends at "
+                       f"{ends_txt(sp['start'])} of runs when START is pressed by hand, and at {ends_txt(sp['auto'])} "
+                       f"with AUTO WAVE on; the model's share says {at(mid + 1 if mid < 100 else None)}. One Divine or "
+                       "rarer turret alone is still checked at full night (section 2).\n")
         if self.gd.gc["Placement"]["Limits"].get("WaveStep"):
             out.append("- **A turret and a structure slot every 25 waves** (your ask of 2026-12-18): the model fights "
                        "waves 26–50 with one more turret, 51–75 with two and 76–100 with three, on top of what rebirths "
@@ -1114,10 +1148,11 @@ class Report:
             out.append("- **To decide:** if you'd rather have the first wall in Grasslands after all (then one Legendary "
                        "turret alone needs minutes to hours for late Grasslands).\n")
         if 1 in self.early:
-            out.append("- **Still a guess until you've played it:** the model's new player is stronger than the Studio "
-                       "bot (the bot died at waves 22 to 31 at the old, easier numbers), so a real first run may end "
-                       "sooner than the model's. Play it with the admin MONSTER HEALTH slider and tell the terminal "
-                       "what felt right.\n")
+            out.append("- **Still a guess until you've played it:** the Studio bot (the free Wooden die, no upgrades) "
+                       "died at waves 22 to 31 on the old, easier numbers, sooner than the model said. A fresh profile "
+                       "starts on Iron now, as the model's does, but a real first run may still end sooner than the "
+                       "model's. Play it with the admin MONSTERS HEALTH slider and tell the terminal what felt "
+                       "right.\n")
         if 1 in self.keep:
             best = self.tuned_meta["history"][self.tuned_meta["best_round"] - 1]
             fl = best.get("first_loss")

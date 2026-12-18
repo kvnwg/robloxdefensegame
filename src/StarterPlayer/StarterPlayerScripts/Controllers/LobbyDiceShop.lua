@@ -18,6 +18,7 @@ local ProfileController = require(script.Parent.ProfileController)
 
 local LobbyDiceShop = {}
 local CFG = Lobby.Dice
+local START_OWNED = Dice.StartOwned() -- a new profile's dice (Data.Dice.Start and below), until the snapshot comes
 
 -- (perf 2026-12-17) whether something `radius` studs round `pos` can be on screen: within the camera's view cone
 -- (plus 10 degrees) or round the camera; and how often to move it: every frame near, every 3rd or 4th far away
@@ -196,8 +197,8 @@ local function cardFn(die)
 	local preview = previewFn(die, tier)
 	return function()
 		local p = ProfileController.Get()
-		local owned = (p.OwnedDice and p.OwnedDice[die.Id]) or die.Price == 0
-		local equipped = (p.EquippedDie or "Wooden") == die.Id
+		local owned = (p.OwnedDice or START_OWNED)[die.Id] or die.Price == 0
+		local equipped = (p.EquippedDie or Dice.Start) == die.Id
 		local cash = ProfileController.Coins()
 		local need = die.Rebirths or 0
 		local locked = not owned and (p.Rebirths or 0) < need
