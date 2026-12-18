@@ -8,13 +8,19 @@ local RunService = game:GetService("RunService")
 --    then the big animated "WAVE 12" panel that slams in and fades (boss waves red).
 --  * BossSpawn: screen darkens and the boss name card slides in: silhouette portrait of the boss
 --    model, "BOSS - WAVE N" tag, name, epithet (Fx.BossCard.Titles) and a health bar that fills up.
---  * Weather / Night / revive messages: the text label in StarterGui.Banner.
+--  * Weather / Night / revive messages: the text label in StarterGui.Banner. Off since 2026-12-18 (no pop-up
+--    notifications until the tutorial; Data.UI.Toasts.Banners = false): Studio prints each one held back.
 -- Tunables in Shared.Data.Fx (WaveBanner, Boss, BossCard, WaveCamera).
 local Fx = require(ReplicatedStorage.Shared.Data.Fx)
 local Enemies = require(ReplicatedStorage.Shared.Data.Enemies)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local CameraShake = require(script.Parent.CameraShakeController)
 local WaveCamera = require(script.Parent.WaveCameraController)
+local UIData = require(ReplicatedStorage.Shared.Data.UI)
+local Notify = require(script.Parent.NotifyController)
+
+-- the explaining text banners (no pop-up notifications, user 2026-12-18)
+local TEXT_BANNERS = { Weather = true, SecondWind = true, Revived = true, Night = true }
 
 local BannerController = {}
 
@@ -483,6 +489,11 @@ function BannerController:Start()
 
 	announce.OnClientEvent:Connect(function(kind, payload)
 		payload = payload or {}
+		if TEXT_BANNERS[kind] and UIData.Toasts.Banners == false then
+			Notify.LogHeld("banner", kind .. (payload.Name and (" " .. tostring(payload.Name)) or "")
+				.. (kind == "Night" and (payload.IsNight and " (night)" or " (day)") or ""))
+			return
+		end
 		if kind == "WaveStart" then
 			-- camera sweep to the gates first (if it plays), then the banner
 			local okSweep, sweepTime = pcall(WaveCamera.Begin, payload)

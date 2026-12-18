@@ -30,4 +30,11 @@ return {
 		All = { Seconds = 0.45, PerStud = 0.004, MaxSeconds = 1.1, Hop = 6, HopPerStud = 0.06, MaxHop = 20,
 			StaggerPerStud = 0.003, Stagger = 0.5 } },
 	Pop = { Rise = 4, Seconds = 0.9 }, -- the "+N" over the spot
+	-- the coins clink as each pile's gold reaches you (Audio.Sfx.GoldPickup; user 2026-12-18, "like a coins clinking sound"):
+	-- at most one every Gap s (piles arriving together wait their turn, at most Queue of them); in a quick run each clink
+	-- is StepUp higher (at most MaxUp; a run ends after Reset s without one); a bigger pile is louder: Volume + PerDouble
+	-- per doubling of its size over the average drop, within MinVolume to MaxVolume. The old Coin chime is held while
+	-- gold comes in (AudioController.HoldCoinChime, HoldSeconds).
+	Sound = { Gap = 0.07, StepUp = 0.025, MaxUp = 0.2, Reset = 0.6, Volume = 0.85, PerDouble = 0.08, MinVolume = 0.7,
+		MaxVolume = 1.15, HoldSeconds = 1, Queue = 6 },
 }

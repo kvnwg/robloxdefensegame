@@ -2,8 +2,10 @@
 -- into the Coin counter in the roll bar; the counter ticks up as they land and one soft "Coin" sound plays
 -- on the first landing. Tunables: Shared.Data.UI.CoinFly.
 --   CoinFly.SetTarget(guiObject)     the Coin chip (RollController)
---   CoinFly.Fly(worldPos, amount)    called by PolishFxController when your Coins go up right after a nearby
---                                    kill. Returns true if coins fly (target visible, kill on screen).
+--   CoinFly.Fly(worldPos, amount, opts?) called by PolishFxController when your Coins go up right after a nearby
+--                                    kill, and by CoinDropController for gold you pick up (opts.Silent: no Coin
+--                                    sound on landing, the pickup clinked already). Returns true if coins fly
+--                                    (target visible, the spot on screen).
 --   CoinFly.FlyFrom(guiObject, amount) the same from the centre of a gui object (an auto-sold roll in the roll
 --                                    slot, RevealController).
 --   CoinFly.TakeClaim()              -> { Delay, Seconds } once per fly started in the last moment, so the
@@ -143,7 +145,7 @@ end
 -- Coins from a world position into the counter. Returns true if it started.
 local launch -- below
 
-function CoinFly.Fly(worldPos, amount)
+function CoinFly.Fly(worldPos, amount, opts)
 	local cam = workspace.CurrentCamera
 	local goal = targetPoint()
 	if not cam or not goal or typeof(worldPos) ~= "Vector3" then
@@ -153,7 +155,7 @@ function CoinFly.Fly(worldPos, amount)
 	if not onScreen or sp.Z <= 0 then
 		return false
 	end
-	return launch(Vector2.new(sp.X, sp.Y), amount)
+	return launch(Vector2.new(sp.X, sp.Y), amount, opts)
 end
 
 function CoinFly.FlyFrom(obj, amount)
@@ -166,7 +168,8 @@ function CoinFly.FlyFrom(obj, amount)
 	return launch(pos, amount)
 end
 
-function launch(start, amount)
+function launch(start, amount, opts)
+	local silent = type(opts) == "table" and opts.Silent == true
 	local n = math.clamp(math.floor(C.Min + math.log10(math.max(tonumber(amount) or 1, 1)) * 1.5), C.Min, C.Max)
 	local now = os.clock()
 	local started = 0
@@ -183,7 +186,7 @@ function launch(start, amount)
 			Img = img, T0 = now + (i - 1) * C.Stagger, Start = start,
 			Burst = start + Vector2.new(math.cos(ang), math.sin(ang) * 0.8 - 0.4) * r,
 			Spin = C.Spin * (math.random() < 0.5 and -1 or 1) * (0.7 + math.random() * 0.6),
-			Side = math.random() < 0.5 and -1 or 1, First = i == 1,
+			Side = math.random() < 0.5 and -1 or 1, First = i == 1 and not silent,
 		})
 	end
 	if started == 0 then

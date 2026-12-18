@@ -231,7 +231,7 @@ local function play2D(name, info, opts)
 	if not pool then
 		local assets = assetsOf(info)
 		pool = { list = {}, i = 0, variants = #assets }
-		for k = 1, math.max(Audio.Pool2D or 3, #assets) do
+		for k = 1, math.max(info.Pool or Audio.Pool2D or 3, #assets) do
 			local p = newPlayer(assets[(k - 1) % #assets + 1], info, root)
 			p.Name = name
 			wire(p, info.Bus == "Moment" and momentFader or sfxFader)
@@ -521,6 +521,35 @@ end
 function AudioController.MomentReset(seconds)
 	AudioController.Moment({ Music = 1, World = 1, Muffle = false, Tape = 1, Seconds = tonumber(seconds) or 0.6 })
 end
+-- Swap a sound's fields while the game runs (the admin TOOLS "Gold sound" picker tries candidates); Data.Audio stays as
+-- saved. The sound's players are rebuilt on its next play.
+function AudioController.Override(name, fields)
+	local info = Audio.Sfx[name]
+	if not info or type(fields) ~= "table" then return end
+	for k, v in pairs(fields) do
+		info[k] = v
+	end
+	local pool = pools2D[name]
+	if not pool then return end
+	pools2D[name] = nil
+	for _, p in ipairs(pool.list) do
+		for _, f in ipairs({ sfxFader, momentFader }) do
+			if f then
+				for _, w in ipairs(f:GetChildren()) do
+					if w:IsA("Wire") and w.SourceInstance == p then w:Destroy() end
+				end
+			end
+		end
+		p:Destroy()
+	end
+end
+
+-- No "Coin" chime when your Coins go up in the next `seconds` (gold you pick up clinks instead, CoinDropController).
+local coinHoldUntil = 0
+function AudioController.HoldCoinChime(seconds)
+	coinHoldUntil = math.max(coinHoldUntil, os.clock() + (tonumber(seconds) or 0.5))
+end
+
 function AudioController.StopSound(name)
 	local pool = pools2D[name]
 	if pool then
@@ -963,10 +992,14 @@ function AudioController:Start()
 	local lastCoins = player:GetAttribute("Coins") or 0
 	player:GetAttributeChangedSignal("Coins"):Connect(function()
 		local c = player:GetAttribute("Coins") or 0
-		if c > lastCoins and os.clock() > coinMuteUntil then
-			-- deferred: the coin fly (PolishFxController -> CoinFlyController) starts in the same frame
-			task.defer(function()
+		if c > lastCoins and os.clock() > coinMuteUntil and os.clock() > coinHoldUntil then
+			-- deferred: the coin fly (PolishFxController -> CoinFlyController) starts in the same frame, and gold you pick up
+			-- (CoinDropController holds the chime: it clinks instead) may be told a moment after the Coins change
+			task.delay(0.06, function()
 				if coinSoundFilter and coinSoundFilter() then
+					return
+				end
+				if os.clock() <= coinHoldUntil then
 					return
 				end
 				AudioController.Play("Coin")

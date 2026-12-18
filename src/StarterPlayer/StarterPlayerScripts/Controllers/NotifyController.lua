@@ -6,11 +6,16 @@
 --     voiced by AudioController) }
 -- Server Notify texts are mapped to kinds by Data.UI.Toasts.Patterns ("+N Coins" -> coins, ...).
 -- No toasts for collection progress (new Index entries, quests, achievements, titles, skins; user request 2026-12-17).
+-- No toasts at all since 2026-12-18 (user: "no more notifications taht pop up. we'll do all that stuff when we make thje
+-- tutorial so they understand"): Data.UI.Toasts.Enabled = false drops every toast unless opts.Force (Studio prints
+-- each one held back), and other players' big pulls are a line in the chat (Data.UI.Toasts.ChatPulls).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
@@ -89,8 +94,36 @@ local function dismiss(e)
 	layout()
 end
 
+-- Studio: say which toasts and banners were held back (no pop-ups, Data.UI.Toasts.Enabled), once per LogEvery s each
+local heldLog = {}
+function NotifyController.LogHeld(what, text)
+	if not RunService:IsStudio() then return end
+	text = tostring(text)
+	local now = os.clock()
+	if now - (heldLog[text] or -math.huge) < (T.LogEvery or 5) then return end
+	heldLog[text] = now
+	print(("[Toasts] held back (no pop-ups) %s: %s"):format(what, text))
+end
+
+-- A system line in the chat (TextChatService only). Returns true if it was shown.
+local function chatLine(text, color)
+	if TextChatService.ChatVersion ~= Enum.ChatVersion.TextChatService then return false end
+	local channels = TextChatService:FindFirstChild("TextChannels")
+	local general = channels and channels:FindFirstChild("RBXGeneral")
+	if not general then return false end
+	local safe = tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+	local hex = typeof(color) == "Color3" and color:ToHex() or "FFCC40"
+	return (pcall(function()
+		general:DisplaySystemMessage(('<font color="#%s"><b>%s</b></font>'):format(hex, safe))
+	end))
+end
+
 function NotifyController.Toast(text, kind, opts)
 	opts = opts or {}
+	if T.Enabled == false and not opts.Force then
+		NotifyController.LogHeld("toast", text)
+		return
+	end
 	if not holder then
 		table.insert(pending, { text, kind, opts })
 		return
@@ -372,6 +405,10 @@ function NotifyController:Start()
 		text ..= " (" .. NumberFormat.Odds(tonumber(payload.Chance) or tonumber(payload.EffectiveOdds) or 1) .. ")!"
 		if payload.Scope == "global" then
 			text = "[GLOBAL] " .. text
+		end
+		-- a line in the chat, not a pop-up (user 2026-12-18); the toast only if the chat can't show it and toasts are on
+		if T.ChatPulls ~= false and chatLine(text, T.ChatPullColor) then
+			return
 		end
 		NotifyController.Toast(text, "gold")
 	end)

@@ -1069,3 +1069,39 @@ keeps its numbers up to wave 25, then its monsters grow 11.8% a wave (`Worlds` G
 5. Desert wave 1 (admin PLAY): a Dune Scuttler has 199K health (was 9.12K), still less than a late Grasslands monster.
 6. Co-op (forced co-op flag): Grasslands Run Stats' Luck reads x250K (the preset, was x30).
 7. Output stays clean.
+
+### Coins clinking pickup (2026-12-18)
+"picking up cash on the ground should be a money sound", then "like a coins clinking sound": each pile of your gold
+clinks as its gold reaches you (`Audio.Sfx.GoldPickup`, tuning `CoinDrops.Sound`); the old "Coin Collect" chime no
+longer plays for gold you pick up (when your Coins go up, or when the coins land in the Coin chip).
+1. A run, kill a few monsters (or admin TOOLS "Gold ring": 8 piles 10 to 73 studs round you) and walk over one pile:
+   when its gold reaches you, one coins clink. No chime with it, none a moment later when the coins land in the Coin chip.
+2. A cluster: TOOLS "Gold ring" twice and walk into the middle (or take Magnet hexes): a quick run of clinks, each a
+   little higher (at most about 14 a second, at most 6 waiting), never a wall of noise. A merged, bigger pile is louder.
+3. Collect All: TOOLS "Collect All pass" on, finish a wave with gold on the ground, tap COLLECT ALL: the low whoosh,
+   then a stream of clinks as the piles land, nearest first.
+4. Other Coins gains still chime as before: a wave clear bonus, a sale (the register).
+5. TOOLS "Gold sound" (the first card): `<` / `>` steps through the 7 candidates and plays each at once, PLAY plays it
+   again, and gold you pick up uses it until you leave. The one the user picks goes into `Audio.Sfx.GoldPickup`.
+6. Loudness: with an AudioAnalyzer on the sound bus (as for the ticker), each candidate's length, how many sharp peaks
+   in its first 0.5 s, its share of energy above 2 kHz, and its RMS at Volume 0.8. Set `GoldPickup.Volume` so its RMS is
+   about 0.3 (the KACHING measured 0.68, the ticker's tick 0.11).
+7. Phone: the same; nothing louder than on desktop.
+
+### No pop-up notifications (2026-12-18)
+"no more notifications taht pop up. we'll do all that stuff when we make thje tutorial so they understand":
+`Data.UI.Toasts.Enabled = false` drops every toast (`NotifyController.Toast`, unless `opts.Force`), `Banners = false`
+the explaining text banners (`BannerController`: Weather, Night, SecondWind, Revived), and other players' big pulls are a
+line in the chat (`ChatPulls`). In Studio each one held back prints "[Toasts] held back (no pop-ups) ...".
+1. A Grasslands run through the wave-10 boss: no card slides in at the top right ("Boss bounty!", "+N Coins", ...). The
+   WAVE banner and the boss name card still play. The Output lists what was held back.
+2. TOOLS "Toggle night" (twice): no "Night falls..." or "Day breaks" text; the night still comes.
+3. Desert, a sandstorm (wait for one, or admin TOOLS if there is a weather button): no "SANDSTORM!" text, the storm
+   still comes.
+4. A fortress room falling (TOOLS "Hit structure 30%" on an Epic+ wall until a room falls), a checkpoint (wave 25), a
+   full bag, a buy without enough Coins (Dice): nothing pops up. A failed buy still plays the error buzz.
+5. TOOLS "Pull 1 in 1M": the cutscene plays as before; the chat shows a gold line "<name> rolled <item> (1 in N)!";
+   no toast.
+6. Kept on purpose: the potion flash (a potion drop), the KEEP ROLLING tag, the rare-pull cutscenes, the texts in the
+   roll slot ("BAG FULL · DELETED"), the MAN TURRET card.
+7. Phone: the same.

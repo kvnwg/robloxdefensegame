@@ -442,6 +442,34 @@ since Part 13:
    `tools/balance/measured/play-2026-12-18-bot-climb`. Say its last wave (the bot ended at 25 to 31 before; the first 25
    waves didn't change, so expect about the same).
 
+## Part 15: the coin clink and no pop-ups, ready to sync (added 2026-12-18)
+Asked in the cloud chat on 2026-12-18; the code is in `src/`. FIXES lines (2026-12-18): "picking up cash on the ground
+should be a money sound", then "like a coins clinking sound"; and "no more notifications taht pop up. we'll do all that
+stuff when we make thje tutorial so they understand".
+
+What changed: gold you pick up clinks like real coins, one clink per pile as its gold reaches you (a quick run climbs
+a little), and the old "Coin Collect" chime no longer plays for it. Every toast and the explaining text banners
+(sandstorm, blizzard, night falls, day breaks, second wind, revived) are off; other players' big pulls are a chat line.
+The WAVE banner, the boss card, the cutscenes, the potion flash and the KEEP ROLLING tag stay.
+
+**Sync** as in Part 9, after Part 14. Changed in git since Part 14:
+- Data: `Audio` (`Sfx.GoldPickup`, `GoldPickupCandidates`), `CoinDrops` (`Sound`), `UI` (`Toasts.Enabled`, `Banners`,
+  `ChatPulls`, `ChatPullColor`, `LogEvery`);
+- Controllers: `AudioController` (`Override`, `HoldCoinChime`, per-sound `Pool`), `CoinDropController`, `CoinFlyController`,
+  `NotifyController`, `BannerController`, `AdminController` (TOOLS "Gold sound" card);
+- Services: `CoinDropService` (Take is sent before paying).
+
+**Check, then move the FIXES lines to Done with the proof:**
+1. TESTING "Coins clinking pickup" steps 1 to 7. The sound is the part only a person can judge: measure the 7
+   candidates (step 6) and write each one's length, peaks in the first 0.5 s, share above 2 kHz and RMS in
+   `docs/design-review/gold-sound/NOTE.md`. A real coins clink has several sharp peaks close together and most of its
+   energy above 2 kHz; a chime has one peak and a long tonal tail. If the default (1, "Coins in a hand") measures like
+   a chime or is mostly silence, make the best-measuring one the default in `Audio.Sfx.GoldPickup`. Set its Volume to
+   about RMS 0.3. Tell the user to try the TOOLS "Gold sound" card and say which number they like.
+2. TESTING "No pop-up notifications" steps 1 to 7, with the Output's "[Toasts] held back" lines as the proof (copy
+   them into the FIXES line). Screenshot a boss wave and a Desert sandstorm on desktop and phone into
+   `docs/design-review/no-popups/` to show the screen stays clear.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
@@ -453,3 +481,5 @@ In plain words:
   reveal (the cutscenes, the bloom pop, the badges) and not only the splash on the button.
 - for Part 14: the one-turret times (Divine and Celestial clear or not, and how the Mythic and Legendary did) and the
   bot's last wave.
+- for Part 15: the gold sound measurements and which candidate is the default now (and ask the user to try the TOOLS
+  "Gold sound" card), and the list of toasts and banners the Output says were held back in the test run.

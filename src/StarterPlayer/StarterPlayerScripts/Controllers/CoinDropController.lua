@@ -2,7 +2,9 @@
 -- ur pocket. u should have to go collect the gold on the ground."). Each pile is a small stack of flat coins (more
 -- coins for a bigger pile) under an upright coin with the game's coin face that spins and bobs, with a few
 -- sparkles rising; far piles get a coin marker so you can find them; in its last seconds a pile blinks.
--- Collecting: the coins hop and fly into you, a "+N" pops over you and the Coin chip counts up (CoinFlyController).
+-- Collecting: the coins hop and fly into you, clinking as each pile's gold arrives (Audio.Sfx.GoldPickup, a quick run
+-- climbs a little; user 2026-12-18, "like a coins clinking sound"), a "+N" pops over you and the Coin chip counts up
+-- (CoinFlyController, silently: the clink is the pickup's sound, and the Coins chime is held meanwhile).
 -- A Collect All (D31) streams every pile in from all over the map, nearest first, with a whoosh.
 -- CoinDrop.GroundTotal() = your Coins on the ground now; CoinDrop.Changed (BindableEvent) fires when your piles change
 -- (the COLLECT ALL icon, CollectAllController, follows both).
@@ -26,6 +28,41 @@ local piles = {} -- id -> pile
 local flying = {} -- { Parts, From = {cf}, Start, Pile }
 local avg -- running average of a drop (stack size is relative to it)
 local TAU = math.pi * 2
+
+local Audio = require(RS.Shared.Data.Audio)
+local audioCtl
+local function audio()
+	if audioCtl == nil then
+		local ok, m = pcall(require, script.Parent.AudioController)
+		audioCtl = ok and m or false
+	end
+	return audioCtl or nil
+end
+
+-- one coins clink as a pile's gold reaches you (Data.CoinDrops.Sound); piles arriving together queue up (at most
+-- Sound.Queue), so a cluster plays as a quick run of clinks instead of one
+local runCount, lastClink = 0, -math.huge
+local clinkQueue = {}
+local function clink(amount, queued)
+	local S = CFG.Sound
+	local A = audio()
+	if not S or not A then return end
+	local now = os.clock()
+	if now - lastClink < (S.Gap or 0.07) then
+		if not queued and #clinkQueue < (S.Queue or 6) then table.insert(clinkQueue, amount) end
+		return false
+	end
+	if now - lastClink > (S.Reset or 0.6) then runCount = 0 end
+	lastClink = now
+	local up = math.min((S.StepUp or 0) * runCount, S.MaxUp or 0)
+	runCount += 1
+	local base = math.max(avg or amount or 1, 1e-6)
+	local doublings = math.log(math.max((tonumber(amount) or base) / base, 1 / 8), 2)
+	local vol = math.clamp((S.Volume or 0.85) + (S.PerDouble or 0) * doublings, S.MinVolume or 0.6, S.MaxVolume or 1.2)
+	local info = Audio.Sfx.GoldPickup
+	A.Play("GoldPickup", { Volume = vol, Speed = ((info and info.Speed) or 1) * (1 + up) })
+	return true
+end
 
 local function coinPart(diameter, thick, color)
 	local p = Instance.new("Part")
@@ -223,19 +260,22 @@ local function onTake(ids, total, how)
 			-- a Collect All: nearest piles first, so the gold streams in (Fly.All.Stagger)
 			local wait = all and math.min(CFG.Fly.All.Stagger or 0, d * (CFG.Fly.All.StaggerPerStud or 0)) or 0
 			longest = math.max(longest, seconds + wait)
-			table.insert(flying, { Parts = parts, From = from, Start = os.clock() + wait, Model = pile.Model, Seconds = seconds, Hop = hop })
+			table.insert(flying, { Parts = parts, From = from, Start = os.clock() + wait, Model = pile.Model, Seconds = seconds, Hop = hop, Amount = pile.Amount })
 		end
+	end
+	if any and audio() and audio().HoldCoinChime then
+		audio().HoldCoinChime((CFG.Sound and CFG.Sound.HoldSeconds or 1) + longest)
 	end
 	if not any or not at then return end
 	CoinDrop.LastPickup = os.clock()
-	if all then
-		pcall(function() require(script.Parent.AudioController).Play("CollectAll") end)
+	if all and audio() then
+		audio().Play("CollectAll")
 	end
 	task.delay(longest, function()
 		local pos = rootPos() or at
 		plusPop(pos, total or 0)
 		pcall(function()
-			require(script.Parent.CoinFlyController).Fly(pos, total or 0)
+			require(script.Parent.CoinFlyController).Fly(pos, total or 0, { Silent = true })
 		end)
 		pcall(function()
 			require(script.Parent.HapticController).Play("Light")
@@ -314,12 +354,16 @@ function CoinDrop:Start()
 		if #tops > 0 then
 			workspace:BulkMoveTo(tops, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		end
-		-- collected coins hop and fly into you, shrinking
+		-- collected coins hop and fly into you, shrinking (and clink as they arrive; queued clinks play one a Gap)
+		if #clinkQueue > 0 and now - lastClink >= ((CFG.Sound and CFG.Sound.Gap) or 0.07) then
+			clink(table.remove(clinkQueue, 1), true)
+		end
 		local at = rootPos()
 		for i = #flying, 1, -1 do
 			local f = flying[i]
 			local p = math.clamp((now - f.Start) / (f.Seconds or CFG.Fly.Seconds), 0, 1)
 			if p >= 1 or not at then
+				if p >= 1 and at then clink(f.Amount) end -- the pile's gold reaches you
 				f.Model:Destroy()
 				table.remove(flying, i)
 			else

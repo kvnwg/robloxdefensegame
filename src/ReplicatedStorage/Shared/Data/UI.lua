@@ -68,6 +68,17 @@ UI.RarityText = {
 
 -- Toasts (NotifyController): stacked top-right, slide in from the right, tap to dismiss.
 UI.Toasts = {
+	-- No pop-up notifications (user 2026-12-18, "no more notifications taht pop up. we'll do all that stuff when we make thje
+	-- tutorial so they understand"): false drops every toast (NotifyController.Toast; a call with opts.Force still shows)
+	-- and Banners = false the explaining text banners (weather, night and day, second wind, revived; BannerController).
+	-- The WAVE banner, the boss card, the cutscenes, the potion flash and the KEEP ROLLING tag are not notifications and stay.
+	-- In Studio every one held back is printed to the Output once per LogEvery seconds. Other players' big pulls
+	-- (Remotes.Announce "BigPull") become a line in the chat instead (ChatPulls).
+	Enabled = false,
+	Banners = false,
+	ChatPulls = true,
+	ChatPullColor = Color3.fromRGB(255, 204, 64),
+	LogEvery = 5,
 	Max = 4, -- on screen at once
 	MaxSmallScreen = 3, -- viewport shorter than SmallScreenHeight
 	SmallScreenHeight = 500,

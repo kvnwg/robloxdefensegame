@@ -139,10 +139,11 @@ local function take(player, pick, how)
 		end
 	end
 	if #ids == 0 then return end
+	-- tell the client before paying: it holds the Coins chime and plays the coins clink as the gold reaches you
+	if remote then remote:FireClient(player, "Take", ids, kill + other, how) end
 	local rps = payout()
 	if kill > 0 then rps:AddCoins(player, kill, true) end
 	if other > 0 then rps:AddCoins(player, other, false) end
-	if remote then remote:FireClient(player, "Take", ids, kill + other, how) end
 	return #ids, kill + other
 end
 

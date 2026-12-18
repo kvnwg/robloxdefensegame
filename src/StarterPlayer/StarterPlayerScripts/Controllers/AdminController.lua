@@ -28,6 +28,7 @@ local Rarities = require(Data:WaitForChild("Rarities"))
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Lobby = require(Data:WaitForChild("Lobby"))
 local UIData = require(Data:WaitForChild("UI"))
+local Audio = require(Data:WaitForChild("Audio"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 local CoinsByWave = require(Util:WaitForChild("CoinsByWave"))
 local NumberFormat = require(Util:WaitForChild("NumberFormat"))
@@ -703,7 +704,30 @@ end
 
 local GROUP_COLORS = { Run = C.Blue, You = C.Green, ["Rare pulls"] = C.Violet, Potions = C.Teal, Structures = UIKit.Orange }
 
+-- "Gold sound": try the coin clinks for gold you pick up (Data.Audio.GoldPickupCandidates) while you play. Client only,
+-- until you leave; the one you like goes into Data.Audio.Sfx.GoldPickup (user 2026-12-18, "like a coins clinking sound").
+local goldPick = 1
+local function buildGoldSound(page, order)
+	local list = Audio.GoldPickupCandidates
+	if type(list) ~= "table" or #list == 0 then return end
+	local content = card(page, order, "Gold sound",
+		"Try the coin clinks for gold you pick up: pick one, press PLAY or walk over gold. Only you hear it, until you leave.")
+	local row = line(content, 3)
+	local AudioController = require(script.Parent.AudioController)
+	local function apply()
+		local e = list[goldPick]
+		AudioController.Override("GoldPickup", { Id = e.Id, Variants = e.Variants or {} })
+	end
+	cycler(row, 1, 320, list, function() return goldPick end, function(i)
+		goldPick = i
+		apply()
+		AudioController.Play("GoldPickup")
+	end, function(e) return ("%d. %s"):format(table.find(list, e) or 0, e.Name) end)
+	button(row, "PLAY", C.Green, 110, 2, function() AudioController.Play("GoldPickup") end, 16)
+end
+
 local function buildTools(page)
+	buildGoldSound(page, 0)
 	for gi, group in ipairs(Admin.Tools) do
 		local c = card(page, gi, group.Title, nil)
 		local grid = UIKit.new("Frame", { Name = "Grid", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
