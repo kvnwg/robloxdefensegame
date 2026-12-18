@@ -34,6 +34,7 @@ Audio.Sfx = {
 	RollWhoosh   = { Id = id(137081214744553), Variants = { id(15675024286) }, Volume = 0.4, Pitch = 0.06, Gap = 0.08 }, -- whoosh / Roblox_UI_Whoosh_01
 	RollClick    = { Id = id(15675032796), Volume = 0.4, Pitch = 0.06, Gap = 0.05 },         -- Roblox_UI_Small_Click (Roblox)
 	RevealPop    = { Id = id(72264591133889), Volume = 0.55, Pitch = 0.04 },                 -- ui-pop-sound (Luck multiplier reveal)
+	BagCatch     = { Id = id(72264591133889), Volume = 0.6, Speed = 0.82, Pitch = 0.03, Gap = 0.2 }, -- ui-pop-sound, lower: a rare pull lands in its bag button (BagCatch)
 	-- casino roll sounds (user request 2026-12-14; measured silently in Studio: length, loudness envelope, brightness)
 	ReelTick     = { Id = id(76648782400374), Volume = 0.42, Pitch = 0.03, Gap = 0.025 },     -- W18_Wheel_Tick (prize-wheel tick, 0.05 s; 90% of its energy under 800 Hz, a dull thup)
 	-- the roll ticker (RollPresentation.Slot.Spin): a crisp single click, energy spread low/mid/high 27/44/29%,

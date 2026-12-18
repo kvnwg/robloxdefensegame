@@ -2509,18 +2509,6 @@ function RevealController:Start()
 			end
 		end
 	end
-	local function barTarget(category)
-		local name = category == "Structure" and "StructuresButton" or "TurretsButton"
-		local b = rollUI.Enabled and rollUI:FindFirstChild(name, true)
-		if b and b:IsA("GuiObject") and b.Visible and b.AbsoluteSize.X > 4 then
-			local p = b.AbsolutePosition + b.AbsoluteSize * 0.5
-			local vs = workspace.CurrentCamera.ViewportSize
-			if p.X > 0 and p.X < vs.X and p.Y > 0 and p.Y < vs.Y + 60 then
-				return p
-			end
-		end
-		return nil
-	end
 	-- returns true when the director took the pull
 	local function pullCutscene(result, plan)
 		local token = begin(plan.Length + 1, 3)
@@ -2572,7 +2560,6 @@ function RevealController:Start()
 				applyHome(0)
 				resumeRack()
 			end,
-			TargetFor = barTarget,
 			Done = function()
 				if not alive() then
 					if not (active and active.cutscene) then -- a newer cutscene keeps its own settings

@@ -37,6 +37,7 @@ local AudioController = require(script.Parent.AudioController)
 local CameraShake = require(script.Parent.CameraShakeController)
 local Haptic = require(script.Parent.HapticController)
 local PullWorldFx = require(script.Parent.PullWorldFx)
+local BagCatch = require(script.Parent.BagCatch)
 
 local PullCutscene = {}
 
@@ -53,6 +54,7 @@ local CYAN_SPLIT = Color3.fromRGB(40, 230, 255)
 local KEEP = {
 	TouchGui = true, Freecam = true, BubbleChat = true, DebugPanel = true, LoadingScreen = true, GameOverScreen = true,
 	AugmentUI = true, CeremonyUI = true, PhotoUI = true, Controls = true, TooltipUI = false, PullCutsceneProbe = true,
+	BagCatchUI = true, -- a pull still flying into its bag button when the next cutscene starts
 }
 
 local current = nil -- the running director
@@ -221,7 +223,7 @@ function D.new(result, ctx, plan)
 	}
 	self.fov = Instance.new("NumberValue")
 	self.fov.Value = self.cam.FieldOfView
-	self.target = ctx.TargetFor and ctx.TargetFor(result.Category) or nil
+	self.sceneUntil = 0 -- os.clock() when the scene's last tween ends (a finished cutscene lets them play out)
 	return self
 end
 
@@ -258,6 +260,9 @@ function D:Tw(obj, t, props, style, dir, delay)
 		dir or Enum.EasingDirection.Out, 0, false, (delay or 0) / sc), props)
 	x:Play()
 	table.insert(self.tweens, x)
+	if self.scene and obj:IsDescendantOf(self.scene) then
+		self.sceneUntil = math.max(self.sceneUntil or 0, os.clock() + (math.max(t, 0) + (delay or 0)) / sc)
+	end
 	if #self.tweens > 400 then
 		local keep = {}
 		for _, y in ipairs(self.tweens) do
@@ -1296,52 +1301,18 @@ function D:Showcase(k)
 end
 
 ---------------------------------------------------------------- the Return (both)
--- the card shrinks to a star that streaks into its bag button (TURRETS / STRUCTURES), which bursts
-function D:Star(from, seconds)
-	local s = self.s
-	local to = self.target and (self.target - self.scene.AbsolutePosition) or Vector2.new(self.vp.X * 0.5, self.vp.Y * 0.95)
-	local star = frame({ Name = "Star", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(from.X, from.Y),
-		Size = UDim2.fromOffset(70 * s, 70 * s), BackgroundTransparency = 1, ZIndex = 6 }, self.fx)
-	local glowH = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.5, 1.5),
-		BackgroundTransparency = 1, ZIndex = 6 }, star)
-	softGlow(glowH, self.color:Lerp(WHITE, 0.35), 1, 6)
-	local taper = nseq({ { 0, 1 }, { 0.3, 0.55 }, { 0.46, 0 }, { 0.54, 0 }, { 0.7, 0.55 }, { 1, 1 } })
-	for i, spec in ipairs({ { 0, 1, 7 }, { 90, 1, 7 }, { 45, 0.55, 4 }, { 135, 0.55, 4 } }) do
-		local bar = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(spec[2] * 1.3, 0, 0, spec[3] * s),
-			Rotation = spec[1], BackgroundColor3 = WHITE, BackgroundTransparency = i > 2 and 0.25 or 0, ZIndex = 7 }, star)
-		local g = Instance.new("UIGradient")
-		g.Transparency = taper
-		g.Parent = bar
+-- the card's light flies into its bag button (TURRETS / STRUCTURES), which catches it (Controllers.BagCatch, tuning
+-- RollPresentation.BagCatch). BagCatch owns that flight and its tweens: until 2026-12-18 a star and 16 random shards
+-- here were the cutscene's own tweens, and the cleanup 0.12 s after the landing cancelled them, so the shards stood
+-- frozen on the button for a second ("literally like just a freeze frame of a bunch of lines").
+function D:FlyToBag(from)
+	local ok, err = pcall(BagCatch.Fly, {
+		From = self.scene.AbsolutePosition + from, Category = self.result.Category, Tier = self.tierId,
+		Low = self.low, Sound = SU.StarSound, TimeScale = self:scale(),
+	})
+	if not ok then
+		warn("[PullCutscene] bag catch: " .. tostring(err))
 	end
-	circle(frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.22, 0.22),
-		BackgroundColor3 = WHITE, ZIndex = 8 }, star))
-	self:Sound(SU.StarSound)
-	local t0 = self.t
-	local last = 0
-	local ctrl = Vector2.new((from.X + to.X) * 0.5 + (to.X > from.X and -1 or 1) * 120 * s, math.min(from.Y, to.Y) - 80 * s)
-	local fn
-	fn = self:Every(function(t)
-		local u = math.clamp((t - t0) / seconds, 0, 1)
-		local e = u * u
-		local p = from:Lerp(ctrl, e):Lerp(ctrl:Lerp(to, e), e)
-		star.Position = UDim2.fromOffset(p.X, p.Y)
-		star.Rotation = u * 90
-		if t - last > 0.016 then -- the comet trail
-			last = t
-			local d = circle(frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(p.X, p.Y),
-				Size = UDim2.fromOffset(16 * s, 16 * s), BackgroundColor3 = self.rainbow and UIKit.hue(os.clock(), 1) or self.color,
-				BackgroundTransparency = 0.2, ZIndex = 5 }, self.fx))
-			self:Tw(d, 0.3, { Size = UDim2.fromOffset(3, 3), BackgroundTransparency = 1 })
-			self:After(0.32, function() d:Destroy() end)
-		end
-		if u >= 1 then
-			table.remove(self.every, table.find(self.every, fn))
-			star:Destroy()
-			self:Ring(self.fx, to, self.color:Lerp(WHITE, 0.4), 20 * s, 150 * s, 0.4, 6 * s, 6)
-			self:Burst(to, self.low and 8 or 16, 0, self.color, 0.08)
-			self:Haptic("Light")
-		end
-	end)
 end
 
 function D:ReturnCommon(seconds)
@@ -1391,7 +1362,7 @@ function D:SurgeReturn()
 		if self.cardText then self.cardText:Destroy() end
 	end)
 	self:Flash(WHITE, 0.6, 0.2)
-	self:Star(from, SU.ReturnTime - 0.12)
+	self:FlyToBag(from)
 	AudioController.MomentReset(0.8)
 	self:ReturnCommon(SU.ReturnTime)
 	_ = s
@@ -2016,7 +1987,7 @@ function D:CataclysmReturn()
 		local ct = self.cardText
 		self:After(0.16, function() ct:Destroy() end)
 	end
-	self:After(0.2, function() self:Star(from, seconds - 0.1) end)
+	self:After(0.2, function() self:FlyToBag(from) end)
 	-- the camera glides back to where it was, then hands back to the player's camera
 	local cam = self.cam
 	local start = cam.CFrame
@@ -2107,8 +2078,15 @@ function D:Cleanup(abrupt)
 		c:Disconnect()
 	end
 	pcall(RunService.UnbindFromRenderStep, RunService, "PullCutsceneCam")
+	-- a cutscene that ran to its end lets the tweens in its scene finish (the Return's sparkles, rings and fades) and
+	-- removes the scene after the last; cancelling them froze whatever was still moving (user 2026-12-18). Tweens on
+	-- anything else (FOV, colour, the world) stop now, as before.
+	local sc = self.scene
 	for _, x in ipairs(self.tweens) do
-		pcall(function() x:Cancel() end)
+		local inst = x.Instance
+		if abrupt or not (sc and inst and inst:IsDescendantOf(sc)) then
+			pcall(function() x:Cancel() end)
+		end
 	end
 	local cam = self.cam
 	if cam.CameraType == Enum.CameraType.Scriptable and self.saved.Type ~= Enum.CameraType.Scriptable then
@@ -2137,10 +2115,10 @@ function D:Cleanup(abrupt)
 		if abrupt then self.pillar:Destroy() else self.pillar:Linger(4) end
 	end
 	if self.scene then
-		local sc = self.scene
 		local gui = self.ctx.Gui
-		task.delay(abrupt and 0 or 1.1, function()
-			sc:Destroy() -- leftover sparkles drift down
+		local linger = abrupt and 0 or math.clamp((self.sceneUntil or 0) - os.clock() + 0.05, 0.3, 3)
+		task.delay(linger, function()
+			sc:Destroy() -- after its last tween
 			-- give the safe-area clip back unless a newer cutscene has the gui now
 			if gui and clipSaved[gui] ~= nil and not (current and current.scene and current.scene.Parent == gui) then
 				gui.ClipToDeviceSafeArea = clipSaved[gui]
@@ -2168,7 +2146,7 @@ function PullCutscene.PlanFor(odds)
 end
 
 -- ctx (from RevealController): Gui, Scale, Anchor, Content, NameLabel, RC (RevealController), JamCard(), FlashRim(a, t),
--- Zoom(t, scale, y), HideSlot(t), Settle(), TargetFor(category) -> Vector2, Done(abrupt)
+-- Zoom(t, scale, y), HideSlot(t), Settle(), Done(abrupt)
 function PullCutscene.Play(result, ctx, plan)
 	if current then
 		current:Cleanup(true)

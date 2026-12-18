@@ -371,6 +371,31 @@ RP.Cataclysm = {
 	RitualSaturation = -0.1,            -- colour comes back for the ritual, so the light reads
 }
 
+-- The last beat of both cutscenes (Controllers.BagCatch): the item flies into its bag button (TURRETS / STRUCTURES)
+-- and the button catches it. User 2026-12-18: the old landing was "a freeze frame of a bunch of lines" (random
+-- shards whose tweens the cutscene's cleanup cancelled 0.12 s after they started). Pixel sizes are at HUD scale 1.
+RP.BagCatch = {
+	Seconds = 0.5,                      -- the flight (speeds up into the button)
+	Ease = 2.2,                         -- progress = time ^ Ease: a soft lift-off, a fast arrival
+	Swing = 0.22, Lift = 0.16,          -- the path bows away from the button's side and up, x the flight's length
+	Core = 12, Halo = 58, Glint = 30, GlintSpin = 220, -- px; the glint is a four-point sparkle, degrees a second
+	Trail = { Points = 8, Step = 0.016, Inner = { 9, 2 }, Outer = { 22, 5 }, -- seconds between points; widths head -> tail
+		InnerAlpha = { 0.05, 0.85 }, OuterAlpha = { 0.45, 0.96 } },           -- transparency head -> tail
+	Catch = {
+		Dip = 0.86, DipTime = 0.05,     -- the button's scale on impact
+		Pop = 1.1, PopTime = 0.09,      -- then past full size
+		SettleTime = 0.32,              -- and back (Back easing)
+		Flash = 0.15, FlashTime = 0.32, -- its face: starting transparency of the white, fade
+		Glow = 2.1, GlowTime = 0.6,     -- the bloom behind it: x the button's longer side, fade
+		Ring = 26, RingTime = 0.45, RingThick = 4, -- a rounded ring opens this many px past the button's edge
+		Sparks = 6, SparkSize = 18, SparkReach = 38, SparkTime = 0.42, -- four-point sparkles, evenly round it (Low: half)
+		Badge = 1.45, BadgeTime = 0.35, -- the count badge's punch
+		Tag = { On = true, Height = 24, TextSize = 15, Rise = 24, In = 0.22, Hold = 0.7, Fade = 0.25 }, -- the tier name
+		Sound = "BagCatch", Haptic = "Light",
+	},
+	DisplayOrder = 45,                  -- BagCatchUI (the flight), over the roll bar and a cutscene's last frames
+}
+
 -- Ribbon over the item, by odds for the player (the last one whose At <= odds)
 RP.Banners = {
 	{ At = 1e3, Text = "HUGE PULL!" },
