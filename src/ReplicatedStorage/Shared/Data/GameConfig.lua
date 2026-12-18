@@ -461,4 +461,16 @@ return {
 	Coop = {
 		TerminalRange = 18,       -- studs from the roll station (the co-op base terminal) to roll
 	},
+
+	-- The play log (Services.PlayLog): one row a wave of every real run, for the balance model (user 2026-12-18,
+	-- "the game is still way too easy ... what kind of stats can i collect for u to balance change this stuff").
+	-- It writes to the Output and ServerStorage.PlayLog; nothing is saved or sent anywhere.
+	PlayLog = {
+		Studio = true,            -- on in Studio playtests
+		Live = false,             -- on in live servers too
+		NearRadius = 12,          -- studs: a monster this close to you counts as one that reached you
+		Sample = 0.25,            -- seconds between looks at where the monsters are
+		MaxRows = 4000,           -- rows kept in ServerStorage.PlayLog (oldest dropped)
+		Readable = true,          -- also a short line a wave in plain words
+	},
 }

@@ -360,6 +360,11 @@ function AdminService:Init()
 			warn("[AdminService] " .. action .. " failed: " .. tostring(ok))
 			return { Ok = false, Msg = action .. " failed (see the Output)", State = snapshot(player) }
 		end
+		if ok == true and action ~= "State" then
+			-- the play log (PlayLog) marks the run's rows with the admin actions used in it
+			player:SetAttribute("AdminLastAction", action)
+			player:SetAttribute("AdminActedAt", workspace:GetServerTimeNow())
+		end
 		return { Ok = ok == true, Msg = msg or "", State = snapshot(player) }
 	end
 
