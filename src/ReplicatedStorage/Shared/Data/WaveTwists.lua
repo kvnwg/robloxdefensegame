@@ -3,14 +3,15 @@
 -- of the world's Twists list (Worlds.<w>.Twists, else Order), never a boss wave. A twist that has no monster of its
 -- kind in the act's roster passes to the next one in the list. WaveMath.TwistFor(world, wave) picks it.
 --
--- A twist wave keeps about the same total monster health as a normal wave (HpMult): its count is the normal count x
--- HpMult x (average health of the normal mix / average health of the twist mix), within MinCountMult..MaxCountMult.
+-- A twist wave keeps the same total monster health as a normal wave (HpMult): its count is the normal count x
+-- HpMult x (average health of the normal mix / average health of the twist mix), within MinCountMult..MaxCountMult,
+-- and what the clamp cuts off goes into each monster's health (WaveMath.TwistHealthMult).
 -- Picks: which roster monsters come (Flying, Abilities, Speed); the roster's weights still decide among them.
 -- Shown: RunState Twist = Id ("" otherwise), the WAVE banner's second line and a tag on the wave card (Name, Color).
 local WaveTwists = {
 	Offset = 5, Every = 10,
 	Order = { "Stampede", "Swarm", "Siege", "Brutes", "Elites" },
-	HpMult = 1, MinCountMult = 0.3, MaxCountMult = 2,
+	HpMult = 1, MinCountMult = 0.3, MaxCountMult = 3,
 }
 
 WaveTwists.List = {
@@ -20,7 +21,7 @@ WaveTwists.List = {
 	},
 	{
 		Id = "Swarm", Name = "SWARM", Color = Color3.fromRGB(120, 220, 120),
-		Picks = { Flying = true },
+		Picks = { Abilities = { "Swarm" } }, -- the pack monsters, flying or not
 	},
 	{
 		Id = "Siege", Name = "SIEGE", Color = Color3.fromRGB(255, 96, 64),

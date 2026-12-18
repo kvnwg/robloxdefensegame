@@ -1,6 +1,6 @@
 """Helpers for tuning: the Luck a loadout needs to hold a wave, wall waves for a Luck, and one turret alone."""
 import math
-from model import Loadout, boss_seconds, horde_factor, slack_seconds
+from model import Loadout, horde_factor, shield_factor, wave_load, wave_needs
 
 TIERS = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Celestial", "Cosmic", "Infinite"]
 
@@ -17,12 +17,11 @@ def hold(sim, world, wave, luck, turrets, rolls=None, dmg_mult=1.0, rate_mult=1.
     if rolls is None:  # the First Round Buff, then rolls while waves are fought (D3; about 65 s a wave with its break)
         rolls = (sim.pre_wave_rolls(roll_s) + wave * sim.live_seconds(65) / roll_s) / sim.defence[world].rm.rolls_per_item
     lo = Loadout(luck=luck, rolls=rolls, turrets=turrets, dmg_mult=dmg_mult, rate_mult=rate_mult, mutation_mult=mut)
-    horde, boss = sim.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None)
+    horde, boss = sim.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None, th["shield"], th["boss_shield"],
+                                          th["crowd"])
     cut = sim.cal["MechanicCut"].get(str(world), 1.0)
     horde, boss = horde * cut, boss * cut
-    need_h = th["hp_total"] / (th["seconds"] + slack_seconds(sim.cal))
-    need_b = th["boss_hp"] / boss_seconds(sim.cal) if th["boss_hp"] and not regular_only else 0.0
-    return need_h / max(horde, 1e-9) + (need_b / max(boss, 1e-9) if need_b else 0.0)
+    return wave_load(th, horde, boss, sim.cal, bosses=not regular_only)
 
 
 def luck_needed(sim, world, wave, turrets, **kw):
@@ -132,10 +131,10 @@ def solo_load(sim, world, item, wave, scale=None, night=1.0):
     cut = sim.cal["MechanicCut"].get(str(world), 1.0)
     dmg, rate = item.damage, item.rate
     hp = th["avg_hp"] * night
-    horde = dmg * rate * horde_factor(item, dmg, hp, sim.cal) * cut
-    boss = dmg * item.primary * rate * cut
-    need_h = th["hp_total"] * night / (th["seconds"] + slack_seconds(sim.cal))
-    need_b = th["boss_hp"] * night / boss_seconds(sim.cal) if th["boss_hp"] else 0.0
+    S = sim.defence[world].shield_mult
+    horde = dmg * rate * horde_factor(item, dmg, hp, sim.cal, th["crowd"]) * shield_factor(item, th["shield"], S) * cut
+    boss = dmg * item.primary * rate * shield_factor(item, th["boss_shield"], S) * cut
+    need_h, need_b = wave_needs(th, sim.cal, night)
     return need_h / max(horde, 1e-9), (need_b / max(boss, 1e-9) if need_b else 0.0)
 
 

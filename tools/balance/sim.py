@@ -13,7 +13,7 @@ import math
 import sys
 from dataclasses import dataclass, field
 
-from model import Defence, GameData, Loadout, Threat, boss_seconds, load_calibration, slack_seconds
+from model import Defence, GameData, Loadout, Threat, load_calibration, wave_load
 
 
 @dataclass
@@ -254,12 +254,11 @@ class Sim:
         luck = self.luck(p)
         lo = Loadout(luck=luck, rolls=item_rolls, turrets=self.turret_cap(p), dmg_mult=self.dmg_mult(p),
                      mutation_mult=self.mutation_mult(p))
-        horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None)
+        horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None, th["shield"], th["boss_shield"],
+                                               th["crowd"])
         cut = self.cal["MechanicCut"].get(str(world), 1.0)
         horde, boss = horde * cut, boss * cut
-        need_horde = th["hp_total"] / (th["seconds"] + slack_seconds(self.cal))
-        need_boss = th["boss_hp"] / boss_seconds(self.cal) if th["boss_hp"] and bosses else 0.0
-        load = need_horde / max(horde, 1e-9) + (need_boss / max(boss, 1e-9) if need_boss else 0.0)
+        load = wave_load(th, horde, boss, self.cal, bosses=bosses)
         return load <= 1.0, load, th, horde, boss, luck
 
     def play_run(self, p: Profile, world: int, start_wave: int = 1, item_rolls: float = 0.0, trace=None,

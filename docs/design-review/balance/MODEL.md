@@ -11,6 +11,7 @@ The user's ask: "a system thats genuinely smart to balance the strength of monst
 | `loader.luau` | Loads the game's own modules from `src/ReplicatedStorage` outside Studio with Lune (Roblox types are stubbed). |
 | `dump_data.luau` | Runs the game's own data modules (and `ItemCatalog`, which fills in turret stats) and writes `out/data.json`. The model never copies a number by hand. |
 | `model.py` | Turns data into numbers: what a roll gives, how strong your best turrets are, how strong a wave is. |
+| `monsters.py` | What comes at each wave (acts, wave twists, elites, boss pairs) and what the monster powers add to the damage a wave takes to kill. `python3 tools/balance/monsters.py --check` compares it with the game's own `WaveMath` (through `check_monsters.luau`). |
 | `sim.py` | The reference player: plays runs, buys dice and upgrades, rebirths. |
 | `tune.py` | Changes the tunable numbers until the reference player hits the targets in `targets.json`. Writes `out/tuned.json`. |
 | `report.py` | Writes `REPORT.md` and `progress.svg` from the tuned numbers, next to the game as it is now (the data in `out/data.json`). Also works out the Roll Speed prices, the structure damage scale, the last boss's hit on you and the co-op presets (`out/report_extra.json`). |
@@ -79,11 +80,29 @@ Because DPS ~ rarity^0.5 and rarity ~ Luck x rolls, your defence grows about as 
 
 For every world and wave, the model works out, as `WaveMath` and `RunManager` do:
 - monster health: the world's HealthMult x growth^(wave - 1); Grasslands since 2026-12-18 grows 3% a wave up to wave 25 and `Waves.LateGrowthPerWave` a wave after it (`WaveMath` strength, `Threat.growth_factor`);
-- how many monsters spawn and how fast;
-- the boss;
-- the Coins they pay.
+- who comes (since the monster variety, 2026-12-18, `monsters.py`): the act in play (each roster entry from `FirstWave` to `LastWave`), the wave's twist (waves 5, 15, ..., 95) and the share of elites. From wave 26 a regular monster's health is x `MixScale`, so a change of cast doesn't make the difficulty jump (`Waves.MixFrom`);
+- how many monsters spawn and how fast (a twist wave: more or fewer, spawned as much faster, with what the count's limit cut off in each monster's health);
+- the boss, or the pair of bosses;
+- the Coins they pay (split copies, elites and summoned minions included).
 
-**A wave holds** when your turrets kill the wave's monster health within the spawn window plus 20 seconds of slack, and the boss within 25 seconds.
+**What the monster powers add** (`monsters.py`; the numbers it can't read from the data are first guesses in `DEFAULT_POWERS`, measured values go in `calibration.json` "Powers"):
+
+| Power | How the model counts it |
+|---|---|
+| Split | the copies' health (and their Coins), as `WaveMath.SplitFactor` |
+| Heal | a healer reaches up to 8 monsters a pulse, gets 3 pulses off, and half of what it heals is used: about +5% on a wave with healers in it |
+| Ward | a warder shields up to 8 monsters (and itself) with 40% of their health, used 1.25 times: +10 to 25% on a wave with warders in it |
+| Shielded | a front shield blocks 60% of single shots, 75% of which come from the front: single-target turrets do 1 / (1 - 0.45) less to that share of the wave; blasts, lines, auras and chains do full damage |
+| Tank | can't be hit-stopped: that share of the wave gets no hit-stop slack |
+| Burrow | +25% health for the time in range it spends underground |
+| Summon | the minions a boss calls during its fight, killed by your horde damage while you fight the boss |
+| Enrage | a boss fight is shorter by its rage (it speeds up under half health) |
+| Elites | 4x health and 4x Coins, Armored and Regenerating counted |
+| Charge, Leap, Explode, Ranged, Slam | hit structures and players harder; the model has no structure losses yet (task #42), so these are listed, not counted |
+
+**Twist waves** carry the same monster health as a normal wave. On a Swarm or Stampede wave the crowd is up to 3x denser, so blasts, pierce lines and auras catch that many more monsters (the crowd densities were measured on normal waves). Single-target turrets that kill with every shot need as many more shots: a Swarm wave is where one strong single-target turret struggles.
+
+**A wave holds** when your turrets kill the wave's monster health within the spawn window plus 20 seconds of slack, and the boss within 25 seconds (the minions it calls, and the heals and shields it gives, within the same 25 seconds by your horde damage).
 
 **Hit stop (D22):** every hit stops a monster for 0.2 s, and then it can't be stopped again for 0.4 s (bosses 1.2 s). Under steady fire a monster walks and swings at least 2/3 as fast (a boss 6/7). Slower monsters reach your base later, so the model gives the defence 20% more slack (`HitStopSlack` 1.2) and a boss 15% more time under fire (`HitStopBoss` 1.15).
 
@@ -175,6 +194,7 @@ A few constants can't be read from the data, so they are first guesses:
 - how much the hit stop slows a wave down (`HitStopSlack` 1.2, `HitStopBoss` 1.15);
 - the potions: the model counts their expected time running, while a real player gets them in lucky streaks;
 - how many monsters stand in reach of each structure that fights (`structure_dps.py`; the model leaves those structures out, section 4);
+- what the monster powers add (section 3): how many monsters a healer or warder reaches and how much of it gets used, how often a front shield faces the shot, what burrowing costs. The admin TOOLS "Power log" counts how often each power goes off in a run; the play log rows show how hard the waves with them were;
 - how far a real new player gets: the model's fresh player first loses at Grasslands 39, the Studio bot (Luck 1 to 3, no upgrades, 2026-12-17) at 22 to 31. The play log (`Services.PlayLog`, D20) records real runs wave by wave.
 
 The PC session can measure them in Studio with a probe script (see `BRIEF.md`) and write `tools/balance/calibration.json`. Then the tuner runs again with real numbers.

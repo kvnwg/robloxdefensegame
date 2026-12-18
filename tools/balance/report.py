@@ -12,7 +12,7 @@ import math
 import os
 import re
 
-from model import HERE, Defence, GameData, Loadout, boss_seconds, load_calibration, load_json, slack_seconds
+from model import HERE, Defence, GameData, Loadout, load_calibration, load_json, shield_factor, wave_load, wave_needs
 from sim import Policy, Profile, Sim, hours
 from svgchart import BLUES, INK2, SERIES, Chart
 import tune_lib
@@ -57,12 +57,11 @@ class CoopSim(Sim):
         luck = self.luck(p)
         lo = Loadout(luck=luck, rolls=item_rolls * self.players, turrets=self.turret_cap(p) * self.players,
                      dmg_mult=self.dmg_mult(p), mutation_mult=1.0)
-        horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None)
+        horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None, th["shield"], th["boss_shield"],
+                                               th["crowd"])
         cut = self.cal["MechanicCut"].get(str(world), 1.0)
         horde, boss = horde * cut, boss * cut
-        need_horde = th["hp_total"] / (th["seconds"] + slack_seconds(self.cal))
-        need_boss = th["boss_hp"] / boss_seconds(self.cal) if th["boss_hp"] and bosses else 0.0
-        load = need_horde / max(horde, 1e-9) + (need_boss / max(boss, 1e-9) if need_boss else 0.0)
+        load = wave_load(th, horde, boss, self.cal, bosses=bosses)
         return load <= 1.0, load, th, horde, boss, luck
 
 
@@ -440,6 +439,84 @@ class Report:
             self.solo_table(S_new)
         else:
             self.strong_turrets(S_new[1])
+        self.section_variety()
+
+    def section_variety(self):
+        """Monster variety (user, 2026-12-18: "also i need more monster variance" and "please balance accordingly"):
+        what each act brings, what its powers add, and that twist waves keep a normal wave's health."""
+        from model import Threat
+        self.h(3, "Monster variety: acts, powers, twists and bosses")
+        self.p("Each world's monsters change through the run: four acts (waves 1-25, 26-50, 51-75, 76-100) with their "
+               "own cast, a different boss every boss wave (two at once on some), a twist on waves 5, 15, ..., 95, and "
+               "elites from wave 21. From wave 26 a regular monster's health is scaled so a change of cast doesn't make "
+               "the difficulty jump (`Waves.MixFrom`, `WaveMath.MixScale`): the world's curve above sets the climb. "
+               "*Powers add* is how much more damage the act's waves take to kill than their plain health, from the "
+               "monster powers the model counts (`monsters.py`, MODEL.md section 3): copies of splitters, heals, "
+               "shields, burrowing and elites. *Front shields* is the share of the health behind a front shield (single "
+               "shots do 45% less to it). *Hits harder* lists the powers that hit structures and players harder, which "
+               "the model doesn't count yet.")
+        rows = []
+        acts = ((1, 25), (26, 50), (51, 75), (76, 99))
+        for k in range(1, 6):
+            if k in self.coming_soon():
+                continue
+            th = Threat(self.gd, k)
+            name = self.gd.world(k)["Name"]
+            for lo, hi in acts:
+                waves = [w for w in range(lo, hi + 1) if th.shape(w).twist is None and w % 10]
+                shapes = [th.shape(w) for w in waves]
+                cast = []
+                for sh in shapes:
+                    for e, _ in sh.mix:
+                        if e["Name"] not in cast:
+                            cast.append(e["Name"])
+                pm = sum(sh.power_mult for sh in shapes) / len(shapes)
+                shield = sum(sh.shield for sh in shapes) / len(shapes)
+                press = {}
+                for sh in shapes:
+                    for pw, v in sh.pressure.items():
+                        press[pw] = press.get(pw, 0) + v / len(shapes)
+                hard = ", ".join(f"{pw} {v * 100:.0f}%" for pw, v in sorted(press.items(), key=lambda x: -x[1]))
+                rows.append([name if lo == 1 else "", f"{lo}-{hi + 1 if hi == 99 else hi}", f"{len(cast)}: " + ", ".join(cast),
+                             f"+{(pm - 1) * 100:.0f}%", f"{shield * 100:.0f}%", hard or "-"])
+        self.table(["World", "Waves", "Monsters", "Powers add", "Front shields", "Hits harder (share of monsters)"], rows,
+                   ["---", "---", "---", "--:", "--:", "---"])
+        # twists: kill effort against the same wave without its twist
+        rows = []
+        for k in range(1, 6):
+            if k in self.coming_soon():
+                continue
+            th = Threat(self.gd, k)
+            w = self.gd.world(k)
+            cells = []
+            for wave in range(5, 100, 10):
+                sh = th.shape(wave)
+                if not sh.twist:
+                    cells.append(f"{wave}: -")
+                    continue
+                n = th.mr.shape(w, wave, plain=True)
+                normal = n.health * n.mix_scale * n.power_mult
+                tw = sh.health * sh.mix_scale * sh.power_mult * sh.count_mult * sh.twist_health
+                cells.append(f"{wave} {sh.twist['Name'].title()} x{sh.count_mult:.1f}: {tw / normal:.2f}")
+            rows.append([w["Name"], " · ".join(cells)])
+        self.p("**Twist waves** bring a normal wave's monster health in a different shape: the count changes (x, "
+               "0.3 to 3 times as many) and what that limit cuts off goes into each monster's health "
+               "(`WaveMath.TwistCountMult`, `TwistHealthMult`). The number after each twist is the damage it takes to "
+               "kill the twist wave over the same wave without its twist, powers counted (1.00 = the same). Under 1 "
+               "is a short breather: a twist that leaves the healers and warders out.")
+        self.table(["World", "Twist waves: count, kill effort vs a normal wave"], rows, ["---", "---"])
+        rows = []
+        for k in range(1, 6):
+            if k in self.coming_soon():
+                continue
+            th = Threat(self.gd, k)
+            cells = []
+            for wave in range(10, 101, 10):
+                names = " + ".join(e["Name"] for e, _ in th.bosses(wave))
+                cells.append(f"{wave} {names}")
+            rows.append([self.gd.world(k)["Name"], " · ".join(cells)])
+        self.p("**Bosses**, one per boss wave (two at 60% health each where a pair is listed):")
+        self.table(["World", "Boss waves"], rows, ["---", "---"])
 
     def solo_table(self, S_new):
         """One turret alone (targets SoloClear; user, 2026-12-18: "the divine to infinite turrets should be able to
@@ -477,10 +554,13 @@ class Report:
         tiers = ["Legendary", "Mythic", "Divine", "Celestial", "Cosmic", "Infinite"]
         th_old, th_new = Threat(self.gd, 1, {}), Threat(self.gd, 1, scale_new)
 
+        S = self.defence[1].shield_mult
+
         def secs(th, it):
             w99, w100 = th.wave(99), th.wave(100)
-            horde = w99["hp_total"] / (it.dps * horde_factor(it, it.damage, w99["avg_hp"], self.cal))
-            boss = w100["boss_hp"] / (it.dps * min(it.primary, 3))
+            horde = w99["hp_total"] / (it.dps * horde_factor(it, it.damage, w99["avg_hp"], self.cal, w99["crowd"])
+                                       * shield_factor(it, w99["shield"], S))
+            boss = w100["boss_hp"] / (it.dps * min(it.primary, 3) * shield_factor(it, w100["boss_shield"], S))
             return horde, boss
 
         def t(x):
@@ -504,8 +584,7 @@ class Report:
     @staticmethod
     def step_back(th, th_prev):
         def need(t, w):
-            x = t.wave(w)
-            return x["hp_total"] / (x["seconds"] + 20)
+            return wave_needs(t.wave(w), {"Slack": 20, "BossSeconds": 25}, bosses=False)[0]
         start = need(th, 1)
         for w in range(100, 0, -1):
             if need(th_prev, w) <= start:

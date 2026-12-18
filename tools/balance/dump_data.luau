@@ -62,5 +62,9 @@ local out = {
 	augments = clean(req(Data.Augments)),
 	monetization = clean(req(Data.Monetization)),
 	potionDrops = clean(req(Data.PotionDrops)),
+	-- monster variety (2026-12-18): powers, wave twists, elites
+	monsterPowers = clean(req(Data.MonsterPowers)),
+	waveTwists = clean(req(Data.WaveTwists)),
+	elites = clean(req(Data.Elites)),
 }
 print(serde.encode("json", out, false))

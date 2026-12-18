@@ -27,7 +27,7 @@ import os
 import sys
 import time
 
-from model import HERE, GameData, load_calibration, load_json, slack_seconds
+from model import HERE, GameData, load_calibration, load_json, wave_needs
 from sim import Policy, Profile, Sim, hours
 import tune_lib
 from apply import written
@@ -279,7 +279,7 @@ class Tuner:
         th.scale = scale or self.k.world[world]
         w = th.wave(wave)
         th.scale = old
-        return w["hp_total"] / (w["seconds"] + slack_seconds(self.cal))
+        return wave_needs(w, self.cal, bosses=False)[0]
 
     def fit_M(self, world, wave, r, g):
         """HealthMult that makes `wave` the first regular wave the cycle-r anchor can't hold, at growth g."""

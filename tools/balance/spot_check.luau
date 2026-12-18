@@ -26,18 +26,36 @@ local function first(world)
 	return Enemies.ById[best.EnemyId]
 end
 local function boss(world, wave) return Enemies.ById[WaveMath.BossFor(world, wave)] end
+-- the average regular monster of a wave's cast (its act or twist, as the game picks them)
+local function castHealth(world, wave)
+	local h = 0
+	for _, x in ipairs(WaveMath.MixShares(world, wave) or {}) do
+		h += x.Share * WaveMath.Health(world, x.Enemy, wave, 1, 1)
+	end
+	return h
+end
+-- a boss wave's bosses: "Name health" each, a pair joined with " + "
+local function bossCell(world, wave)
+	local out = {}
+	for _, b in ipairs(WaveMath.BossesFor(world, wave)) do
+		local e = Enemies.ById[b.EnemyId]
+		table.insert(out, ("%s %s"):format(e.Name, fmt(WaveMath.Health(world, e, wave, 1, 1) * (b.HealthMult or 1))))
+	end
+	return table.concat(out, " + ")
+end
 local function playerMax(world, wave) -- as CombatService sets it, no Health upgrades
 	return math.max(1, math.floor(C.PlayerMaxHealth * C.PlayerHealthGrowthPerWave ^ (wave - 1) * (world.PlayerHealthMult or 1)))
 end
 
 print("### Monster health (solo, daytime)\n")
-print("| World | Monster | Wave 1 | Wave 25 | Wave 50 | Wave 99 | Boss wave 10 | Boss wave 50 | Last boss (wave 100) |")
+print("The first monster of each world at wave 1, then the average monster of the wave's cast (as the game mixes it).\n")
+print("| World | Wave 1 | Wave 25 | Wave 50 | Wave 99 | Boss wave 10 | Boss wave 50 | Boss wave 90 | Last boss (wave 100) |")
 print("|---|---|---|---|---|---|---|---|---|")
 for _, w in ipairs(worlds) do
 	local e = first(w)
-	local h = function(n) return fmt(WaveMath.Health(w, e, n, 1, 1)) end
-	local b = function(n) local x = boss(w, n); return ("%s %s"):format(x.Name, fmt(WaveMath.Health(w, x, n, 1, 1))) end
-	print(("| %s | %s | %s | %s | %s | %s | %s | %s | %s |"):format(w.Name or w.Id, e.Name, h(1), h(25), h(50), h(99), b(10), b(50), b(100)))
+	local h = function(n) return fmt(castHealth(w, n)) end
+	print(("| %s | %s %s | %s | %s | %s | %s | %s | %s | %s |"):format(w.Name or w.Id, e.Name, fmt(WaveMath.Health(w, e, 1, 1, 1)),
+		h(25), h(50), h(99), bossCell(w, 10), bossCell(w, 50), bossCell(w, 90), bossCell(w, 100)))
 end
 
 print("\n### Hits (solo)\n")

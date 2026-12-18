@@ -80,15 +80,17 @@ Retired names: `Thorns` (removed), `SummonMinions` (now `Summon`).
 
 - **When:** waves 5, 15, 25 and so on to 95, never on a boss wave. The world's `Twists` order rotates through them (default: Stampede, Swarm, Siege, Brutes, Elites).
 - **No twist fits:** if no monster of the twist's kind is in the current act, the next twist in the list is taken.
-- **Not harder:** a twist wave's count is set so its total health is `HpMult` (about 1.0) of a normal wave's.
+- **Not harder:** a twist wave carries `HpMult` (1.0) of a normal wave's monster health. Its count is the normal count x the normal mix's average health / the twist mix's (`WaveMath.TwistCountMult`, kept within 0.3 to 3x); what that limit cuts off goes into each monster's health (`TwistHealthMult`). Its monsters spawn that many times as fast, so the wave spawns in the same time.
 
 | Twist | Name shown | What comes |
 |---|---|---|
-| Stampede | STAMPEDE | only runners and chargers of the act; 1.3x as many |
-| Swarm | SWARM | only flyers of the act; 1.6x as many |
+| Stampede | STAMPEDE | only runners, chargers and leapers of the act; more of them |
+| Swarm | SWARM | only the pack monsters of the act (Swarm), flying or not; up to 3x as many |
 | Siege | SIEGE | bombers and ranged monsters of the act (plus a few tanks) |
 | Brutes | BRUTES | only tanks and shielded monsters, 1.25x bigger, few of them |
 | Elites | ELITE WAVE | the normal mix, 15% elites |
+
+- **Measured** (balance model, 2026-12-18): every twist wave's health matches its normal wave's. Waves whose twist leaves out the act's healers and warders (late Siege and Brutes waves) take 15 to 25% less to kill: a breather, not a spike.
 
 - **On screen:** RunState `Twist` (id, "" otherwise). The WAVE banner gets a second line with the twist name in its colour, the wave card a small tag beside WAVE N. No explaining text (D34).
 
@@ -288,10 +290,11 @@ A `Bosses` entry is `{ EnemyId = "...", Waves = { n } }`, or a pair: `{ EnemyIds
 
 ## Balance (the "please balance accordingly" line)
 
-The balance model (`tools/balance`) learns:
+The balance model (`tools/balance`, `monsters.py`) learns:
 - **Acts:** a roster entry counts only between `FirstWave` and `LastWave`.
+- **Casts don't make difficulty jump** (`Waves.MixFrom` 25 in worlds 1 to 5): from wave 26 on, a regular monster's health is x `WaveMath.MixScale` (the average health of wave 25's cast over this wave's, split copies and elites counted), so monsters joining and leaving change who comes, not how much health a wave brings. The world's curve (the tuner's numbers) sets the climb. Waves 1 to 25 keep the old cast's steps.
 - **Bosses:** two-boss waves.
-- **Each power's effect** on how much damage a wave really takes to kill (`Data.MonsterPowers.Model`):
+- **Each power's effect** on how much damage a wave really takes to kill. The few numbers the data can't give (how many monsters a healer reaches, how often a front shield faces the shot, ...) are first guesses in `monsters.DEFAULT_POWERS`; measured values go in `calibration.json` "Powers":
 
   | Power | Extra damage it takes to kill |
   |---|---|

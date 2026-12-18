@@ -479,15 +479,15 @@ local function gameMonster(worldId, wave, every)
 	local byId = {}
 	for _, e in ipairs(Enemies.List) do byId[e.Id] = e end
 	local w, h, sd, ar, sp, size = 0, 0, 0, 0, 0, 0
-	for _, r in ipairs(world.Roster) do
-		local e = byId[r.EnemyId]
-		if e and not e.Flying and not e.IsBoss and r.FirstWave <= wave then
-			w += r.Weight
-			h += r.Weight * WaveMath.Health(world, e, wave, 1, 1)
-			sd += r.Weight * WaveMath.StructureDamage(world, e, wave)
-			ar += r.Weight * e.AttackRate
-			sp += r.Weight * e.Speed
-			size += r.Weight * (e.Size or 1)
+	for _, x in ipairs(WaveMath.ActiveRoster(world, wave)) do -- the act in play (FirstWave .. LastWave)
+		local e = byId[x.Enemy.Id]
+		if e and not e.Flying and not e.IsBoss then
+			w += x.Weight
+			h += x.Weight * WaveMath.Health(world, e, wave, 1, 1)
+			sd += x.Weight * WaveMath.StructureDamage(world, e, wave)
+			ar += x.Weight * e.AttackRate
+			sp += x.Weight * e.Speed
+			size += x.Weight * (e.Size or 1)
 		end
 	end
 	return { Name = ("%s w%d monster"):format(worldId, wave), Health = h / w, StructureDamage = sd / w, AttackRate = ar / w,

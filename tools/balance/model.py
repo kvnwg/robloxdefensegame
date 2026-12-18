@@ -5,7 +5,8 @@ computed by the game's own ItemCatalog) and answers:
   * roll odds: what one roll gives at a Luck, with D1 (rarest first, easy items skipped), D2 (multiplier chains)
     and mutations, exactly as RollMath does it
   * defence: the expected DPS of your best N turrets after R rolls, against a horde and against a boss
-  * threat: monster health, damage, Coins and spawn rate for any world and wave, as WaveMath and RunManager do it
+  * threat: monster health, damage, Coins and spawn rate for any world and wave, as WaveMath and RunManager do it,
+    with each wave's cast, twist, elites, bosses and monster powers (monsters.py)
 Everything is in plain numbers; the player simulation (sim.py) strings them together over time.
 """
 from __future__ import annotations
@@ -16,6 +17,8 @@ import os
 from dataclasses import dataclass, field
 
 import numpy as np
+
+from monsters import MonsterRules
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_JSON = os.path.join(HERE, "out", "data.json")
@@ -57,6 +60,8 @@ DEFAULT_CALIBRATION = {
     "MechanicCut": {"1": 1.0, "2": 0.9, "3": 0.9, "4": 0.9, "5": 0.85, "6": 0.85, "7": 0.8, "8": 0.8},
     # share of the kill gold on the ground a player picks up (D21: kill Coins drop as gold to collect)
     "PickupShare": 0.85,
+    # monster powers: the few numbers the data can't give (monsters.DEFAULT_POWERS has them; any key here wins)
+    "Powers": {},
 }
 
 
@@ -146,6 +151,16 @@ class GameData:
         self.rebirth_stats = {s["Id"]: s for s in d["rebirthStats"]["List"]}
         self.potions = d.get("potionDrops") or {}  # Data.PotionDrops (D23), {} in an older dump
         self.index_rewards = d["indexRewards"]
+        self._monster_rules = {}
+
+    def monster_rules(self, cal):
+        """The monster variety rules (monsters.MonsterRules) for a calibration, shared by every Threat."""
+        key = json.dumps({"P": cal.get("Powers") or {}, "B": cal["BossSeconds"], "H": cal.get("HitStopBoss", 1.0)},
+                         sort_keys=True)
+        mr = self._monster_rules.get(key)
+        if mr is None:
+            mr = self._monster_rules[key] = MonsterRules(self, cal)
+        return mr
 
     # items you can roll in a world (global items + that world's exclusives), rarest first
     def pool(self, world_order: int):
@@ -245,25 +260,27 @@ class RollModel:
 # ---------------------------------------------------------------------------------------------------------------
 # Defence: what your best turrets do
 # ---------------------------------------------------------------------------------------------------------------
-def horde_factor(item: Item, dmg: float, hp: float, cal) -> float:
-    """Damage that counts per shot against a crowd of monsters with `hp` health each, divided by dmg."""
+def horde_factor(item: Item, dmg: float, hp: float, cal, crowd: float = 1.0) -> float:
+    """Damage that counts per shot against a crowd of monsters with `hp` health each, divided by dmg.
+    crowd: how many times denser the crowd is than on a normal wave (a twist wave's monsters come count_mult x as
+    fast, so blasts, pierce lines and auras catch that many more; the densities were measured on normal waves)."""
     cap = cal["AreaCap"]
 
     def capped(d):  # damage that counts on one monster
         return min(d, hp)
 
     if item.hit == "Aura":
-        k = min(cap, cal["AuraDensity"] * item.range ** 2)
+        k = min(cap, cal["AuraDensity"] * crowd * item.range ** 2)
         k = max(1.0, k)
         return k * capped(dmg) / dmg
     if item.hit == "Pierce":
-        k = min(cap, 1 + cal["LineDensity"] * item.range)
+        k = min(cap, 1 + cal["LineDensity"] * crowd * item.range)
         total = (k - 1) * capped(dmg) + capped(dmg * item.primary)
         if item.splash > 0:
-            total += min(cap, cal["BlastDensity"] * item.splash ** 2) * capped(dmg)
+            total += min(cap, cal["BlastDensity"] * crowd * item.splash ** 2) * capped(dmg)
         return total / dmg
     if item.splash > 0:
-        k = min(cap, 1 + cal["BlastDensity"] * item.splash ** 2)
+        k = min(cap, 1 + cal["BlastDensity"] * crowd * item.splash ** 2)
         total = (k - 1) * capped(dmg) + capped(dmg * item.primary)
         left = dmg * item.primary - hp
         if item.spill > 0 and left > 0:
@@ -279,6 +296,41 @@ def horde_factor(item: Item, dmg: float, hp: float, cal) -> float:
         return min(dmg, (1 + item.spill) * hp) / dmg
     shots = math.ceil(hp / dmg)
     return hp / shots / dmg
+
+
+def single_shot(item: Item) -> bool:
+    """A turret whose shots a front shield (Shielded) blocks: one target, no blast, no chain (pierce lines, auras,
+    blasts and chains are area hits and do full damage; EnemyService Single)."""
+    return item.hit == "Single" and item.splash <= 0 and item.chains <= 0
+
+
+def shield_factor(item: Item, share: float, shield_mult: float) -> float:
+    """DPS that counts against monsters whose health is `share` front-shielded, over the turret's plain DPS."""
+    if share <= 0 or not single_shot(item):
+        return 1.0
+    return 1.0 / ((1 - share) + share * shield_mult)
+
+
+def wave_needs(th: dict, cal, night: float = 1.0, bosses: bool = True):
+    """(horde, boss) DPS a wave needs: its monster health over the spawn window + slack, plus the minions and the
+    heals and shields the bosses bring during their fight; the boss health over the fight. Hit stop (D22) stretches
+    the slack and the fight, except on what can't be stopped (Tank)."""
+    hs = cal.get("HitStopSlack", 1.0)
+    slack = cal["Slack"] * (1 + (hs - 1) * (1 - th.get("nostop", 0.0)))
+    need_h = th["hp_total"] * night / (th["seconds"] + slack)
+    need_b = 0.0
+    if bosses and th["boss_hp"]:
+        hb = cal.get("HitStopBoss", 1.0)
+        fight = cal["BossSeconds"] * (1 + (hb - 1) * (1 - th.get("boss_nostop", 0.0)))
+        need_b = th["boss_hp"] * night / fight
+        need_h += th.get("minion_hp", 0.0) * night / fight
+    return need_h, need_b
+
+
+def wave_load(th: dict, horde: float, boss: float, cal, night: float = 1.0, bosses: bool = True) -> float:
+    """A wave holds when this is 1 or less: the horde DPS it needs over yours, plus the boss DPS over yours."""
+    need_h, need_b = wave_needs(th, cal, night, bosses)
+    return need_h / max(horde, 1e-9) + (need_b / max(boss, 1e-9) if need_b else 0.0)
 
 
 @dataclass
@@ -301,6 +353,7 @@ class Defence:
         self.cal = cal
         self.trait = gd.trait_dps_mean()
         self.turrets = [i for i in self.rm.pool if i.category == "Turret"]
+        self.shield_mult = gd.monster_rules(cal).shield_mult()
         self._cache = {}
 
     def outcomes(self, luck: float, mutation_mult: float = 1.0):
@@ -321,15 +374,19 @@ class Defence:
         self._cache[key] = res
         return res
 
-    def best(self, lo: Loadout, hp: float, boss_hp: float | None = None):
-        """Expected (horde DPS, boss DPS) of your best `turrets` turrets, picked by horde DPS like EQUIP BEST."""
+    def best(self, lo: Loadout, hp: float, boss_hp: float | None = None, shield: float = 0.0,
+             boss_shield: float = 0.0, crowd: float = 1.0):
+        """Expected (horde DPS, boss DPS) of your best `turrets` turrets, picked by horde DPS like EQUIP BEST.
+        shield / boss_shield: share of the monsters' / bosses' health behind a front shield (single shots lose some);
+        crowd: how much denser the crowd is than on a normal wave (horde_factor)."""
         outs, _, _ = self.outcomes(lo.luck, lo.mutation_mult)
         vals = []
+        S = self.shield_mult
         for item, mm, p in outs:
             dmg = item.damage * mm * self.trait * lo.dmg_mult
             rate = item.rate * lo.rate_mult
-            horde = dmg * rate * horde_factor(item, dmg, hp, self.cal)
-            boss = dmg * item.primary * rate
+            horde = dmg * rate * horde_factor(item, dmg, hp, self.cal, crowd) * shield_factor(item, shield, S)
+            boss = dmg * item.primary * rate * shield_factor(item, boss_shield, S)
             vals.append((horde, boss, p))
         vals.sort(key=lambda v: -v[0])
         h = np.array([v[0] for v in vals])
@@ -359,7 +416,7 @@ class Defence:
 # Threat: monsters of a world and wave (WaveMath + RunManager)
 # ---------------------------------------------------------------------------------------------------------------
 class Threat:
-    def __init__(self, gd: GameData, world_order: int, scale=None):
+    def __init__(self, gd: GameData, world_order: int, scale=None, cal=None):
         self.gd = gd
         self.w = gd.world(world_order)
         self.order = world_order
@@ -370,6 +427,9 @@ class Threat:
         self.coins = gc["Coins"]
         # optional overrides from the tuner: { "HealthMult": x, "HealthGrowth": g, "CoinMult": y }
         self.scale = scale or {}
+        # each wave's cast, twist, elites, bosses and powers (monsters.py; shapes are in base units, so the tuner's
+        # scale doesn't touch them)
+        self.mr = gd.monster_rules(cal or load_calibration())
 
     def health_growth(self):
         return self.scale.get("HealthGrowth", self.w["Waves"]["HealthGrowthPerWave"])
@@ -395,56 +455,73 @@ class Threat:
         """WaveMath strength: HealthMult x growth (what monster health and hits on structures grow by)."""
         return self.scale.get("HealthMult", self.w["Waves"].get("HealthMult", 1)) * self.growth_factor(wave)
 
-    def enemy_health(self, e, wave, players=1):
+    def health_factor(self, wave, boss=False, players=1):
+        """WaveMath.Health over an enemy's base Health, before MixScale and TwistHealthMult."""
         W = self.w["Waves"]
-        h = e["Health"] * self.growth_factor(wave) * (1 + 0.75 * (players - 1))
-        if e.get("IsBoss"):
+        h = self.growth_factor(wave) * (1 + 0.75 * (players - 1))
+        if boss:
             h *= self.scale.get("BossHealthMult", W["BossHealthMult"])
             if wave >= 100:
                 h *= self.scale.get("FinalBossMult", W.get("FinalBossMult", 1))
         h *= self.health_mult * self.scale.get("HealthMult", W.get("HealthMult", 1))
-        if not e.get("IsBoss"):
+        if not boss:
             h *= self.H.get("HealthMult", 1)
+        return h
+
+    def enemy_health(self, e, wave, players=1):
+        """WaveMath.Health of one enemy (regular monsters x the wave's MixScale and TwistHealthMult)."""
+        h = e["Health"] * self.health_factor(wave, bool(e.get("IsBoss")), players)
+        if not e.get("IsBoss"):
+            sh = self.mr.shape(self.w, wave)
+            h *= sh.mix_scale * sh.twist_health
         return max(1.0, h)
 
+    def shape(self, wave):
+        return self.mr.shape(self.w, wave)
+
     def roster(self, wave):
-        out = [(self.gd.enemies[r["EnemyId"]], r["Weight"]) for r in self.w["Roster"] if r["FirstWave"] <= wave]
-        tot = sum(wt for _, wt in out)
-        return [(e, wt / tot) for e, wt in out]
+        """[(enemy, share of the monsters that come)] of a wave: its act, or its twist's part of it."""
+        return list(self.mr.shape(self.w, wave).mix)
+
+    def bosses(self, wave):
+        """[(enemy, HealthMult)] of a boss wave (a pair at their HealthMult each), [] on other waves."""
+        return list(self.mr.shape(self.w, wave).bosses)
 
     def boss(self, wave):
-        W = self.w["Waves"]
-        if wave <= 0 or wave % W["BossEvery"] != 0:
-            return None
-        fallback = None
-        for b in self.w["Bosses"]:
-            if wave in b["Waves"]:
-                return self.gd.enemies[b["EnemyId"]]
-            if b["Waves"][0] <= wave:
-                fallback = self.gd.enemies[b["EnemyId"]]
-        return fallback
+        """The (first) boss of a boss wave, or None."""
+        b = self.bosses(wave)
+        return b[0][0] if b else None
 
     def count(self, wave):
         W = self.w["Waves"]
         return min(W["MaxEnemyCount"], math.floor(W["BaseEnemyCount"] + W["CountPerWave"] * (wave - 1)))
 
     def wave(self, wave, players=1):
-        """Numbers for one wave: avg monster health, health arriving per second, boss health, Coins."""
+        """Numbers for one wave: avg monster health, health arriving per second, boss health, Coins.
+
+        The wave's cast (act or twist), elites, bosses and powers come from monsters.py: avg_hp is a spawned
+        monster's plain health (its cast's mean, MixScale and TwistHealthMult on), hp_total all the health the wave
+        brings (split copies, heals, shields, burrowing and elites counted: power_mult), boss_hp the bosses' (a pair
+        both, copies and rage counted), minion_hp what the bosses call and heal or shield during their fight. A twist
+        wave has count_mult x the monsters and spawns them count_mult x as fast (RunManager), in the same time."""
         W = self.w["Waves"]
-        ros = self.roster(wave)
-        avg_hp = sum(self.enemy_health(e, wave, players) * f for e, f in ros)
+        sh = self.mr.shape(self.w, wave)
+        reg = self.health_factor(wave, False, players) * sh.mix_scale * sh.twist_health
+        avg_hp = max(1.0, sh.health * reg)
         n = self.count(wave)
         interval = W["SpawnInterval"]
-        per_sec = self.H.get("CountMult", 1) / interval  # monsters a second at the normal pace
-        hp_rate = avg_hp * per_sec
-        b = self.boss(wave)
-        boss_hp = self.enemy_health(b, wave, players) if b else 0.0
+        per_sec = self.H.get("CountMult", 1) / interval * sh.count_mult  # monsters a second at the normal pace
+        hp_rate = avg_hp * sh.power_mult * per_sec
+        bf = self.health_factor(wave, True, players)
+        boss_hp = sh.boss_health * bf
         world_scale = self.coins["WorldMultiplier"] ** (self.order - 1) * self.scale.get("CoinMult", 1)
         kg = self.coins["KillGrowthPerWave"] ** (wave - 1)
-        coin_per_kill = sum(e["CoinReward"] * f for e, f in ros) * self.H.get("RewardMult", 1) * kg * world_scale
-        boss_coins = (b["CoinReward"] * self.coins["BossBounty"] * kg * world_scale) if b else 0.0
+        rm = self.H.get("RewardMult", 1)
+        coin_per_kill = sh.coins * rm * kg * world_scale
+        boss_coins = (sh.boss_coins * self.coins["BossBounty"] + (sh.copy_coins + sh.minion_coins) * rm) \
+            * kg * world_scale
         clear = self.coins["WaveClearBonus"] * self.coins["WaveClearGrowthPerWave"] ** (wave - 1) * world_scale
-        total = n * self.H.get("CountMult", 1)
+        total = n * self.H.get("CountMult", 1) * sh.count_mult
         if wave < 100:
             seconds = min(W.get("MaxWaveSeconds", 90), n * interval)  # spawning stops at MaxWaveSeconds
             spawned = min(total, per_sec * seconds)
@@ -452,8 +529,12 @@ class Threat:
             seconds = total / per_sec  # the last wave spawns everything, at the normal pace
             spawned = total
         return {
-            "seconds": seconds, "spawned": spawned, "hp_total": spawned * avg_hp,
+            "seconds": seconds, "spawned": spawned, "hp_total": spawned * avg_hp * sh.power_mult,
             "avg_hp": avg_hp, "hp_rate": hp_rate, "n": n, "per_sec": per_sec, "interval": interval,
-            "boss_hp": boss_hp, "coin_per_kill": coin_per_kill, "boss_coins": boss_coins, "clear_coins": clear,
-            "max_seconds": W.get("MaxWaveSeconds", 90), "total": n * self.H.get("CountMult", 1),
+            "boss_hp": boss_hp, "boss_plain": sh.boss_plain * bf, "coin_per_kill": coin_per_kill,
+            "boss_coins": boss_coins, "clear_coins": clear,
+            "max_seconds": W.get("MaxWaveSeconds", 90), "total": total,
+            "minion_hp": sh.minion_health * self.health_factor(wave, False, players) * sh.mix_scale,
+            "shield": sh.shield, "nostop": sh.nostop, "boss_shield": sh.boss_shield, "boss_nostop": sh.boss_nostop,
+            "twist": sh.twist["Id"] if sh.twist else None, "power_mult": sh.power_mult, "crowd": sh.count_mult,
         }

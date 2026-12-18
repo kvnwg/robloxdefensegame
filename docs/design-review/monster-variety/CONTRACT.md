@@ -33,6 +33,16 @@ Nobody but the main session edits `docs/FIXES.md`. Agents don't commit.
 
 **`Data.MonsterPowers`, `Data.WaveTwists`, `Data.Elites`:** see the files. Their comments are the spec.
 
+### How much health a wave brings (balance, added 2026-12-18)
+- **Weight is a share of monsters.** A roster `Weight` is the monster's share of the monsters that come. A Swarm monster comes as a pack, so it is picked `Weight / Pack` as often (`PickWeight`, `WaveMath.PickEnemy`); packs don't change the mix (`WaveMath.MixShares`).
+- **Casts don't make difficulty jump.** `Waves.MixFrom` (25 in worlds 1 to 5): after that wave, a regular monster's health is x `WaveMath.MixScale(world, wave)` = `MixHealth(MixFrom) / MixHealth(wave)`. `MixHealth` is the cast's average `Health x SplitFactor`, x (1 + `EliteChance` x (`Elites.HealthMult` - 1)). Summoned minions and split copies are regular monsters, so they get it too.
+- **Twist waves keep a normal wave's health.**
+  - Count: x `WaveMath.TwistCountMult`, clamped to `WaveTwists.MinCountMult` .. `MaxCountMult` (0.3 .. 3).
+  - Health: each regular monster x `WaveMath.TwistHealthMult` (what the clamp cut off; 1 when not clamped).
+  - Spawning: `RunManager` divides the spawn wait by `TwistCountMult`, so a twist wave spawns in the same time.
+  - The Swarm twist picks `Abilities = { "Swarm" }`, flying or not.
+- **The balance model mirrors all of this** in `tools/balance/monsters.py`. `python3 tools/balance/monsters.py --check` runs the game's `WaveMath` with Lune and compares every wave of worlds 1 to 5. Change both together. On 2026-12-18 it found 0 differences.
+
 ## Server to client
 
 ### Model attributes
@@ -102,8 +112,9 @@ On top of today's flags (1 Turret, 2 Mine, 4 Other, 8 big hit, 16 boss):
   - `BossesFor(world, wave)` returns the list of `{ EnemyId, HealthMult }`; `BossFor` stays (first boss);
   - `ActiveRoster(world, wave)`;
   - `TwistFor(world, wave)` returns the twist table or nil;
-  - the twist count rule (`Data.WaveTwists` HpMult);
-  - `EliteChance(wave, twist)`.
+  - the twist count rule (`Data.WaveTwists` HpMult): `TwistCountMult`, `TwistHealthMult`, `WaveCount`;
+  - `EliteChance(wave, twist)`;
+  - for the balance model and `MixScale`: `MixShares`, `SplitFactor`, `MixHealth`, `MixScale`, `Pack`, `Power`, `Abilities`.
 - **Admin TOOLS, a "Monsters" section:** spawn any monster by id near you; force the next wave's twist (each twist); spawn an elite of each kind; "Power log", which prints how often each power went off this run (`[MonsterPowers] Charge 12, Leap 4, ...`). The PC uses the Power log as proof.
 - **`PlayLog`:** a column for the twist, and one for the elites spawned this wave.
 - **Cost:** `MonsterPowers.TickHz`, staggered. Heal, Ward, Summon and Explode search a spatial grid. Nothing loops over every monster per monster per frame.

@@ -16,17 +16,13 @@ for _, w in ipairs(Worlds.List) do if w.Id == worldId or w.Name == worldId then 
 assert(world, "no world " .. tostring(worldId))
 
 local waves = { 1, 5, 10, 20, 30, 50, 75, 99 }
--- roster mix at a wave (weights of the monsters that have come in by then)
+-- the wave's cast (its act, or its twist's part of it) and each monster's share, as the game picks them
 local function mix(wave)
-	local list, total = {}, 0
-	for _, r in ipairs(world.Roster) do
-		if r.FirstWave <= wave then
-			local e = Enemies.ById[r.EnemyId]
-			list[#list + 1] = { e = e, w = r.Weight }
-			total += r.Weight
-		end
+	local list = {}
+	for _, x in ipairs(WaveMath.MixShares(world, wave) or {}) do
+		list[#list + 1] = { e = x.Enemy, w = x.Share }
 	end
-	return list, total
+	return list, 1
 end
 -- share of hits that don't kill: a monster that takes n hits to die shows n - 1 surviving hits out of n
 local function survive(hp, dmg)

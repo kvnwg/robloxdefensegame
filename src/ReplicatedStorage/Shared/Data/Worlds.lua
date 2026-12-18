@@ -4,7 +4,9 @@
 --   Enemies.Health * HealthMult * HealthGrowthPerWave^(wave-1); bosses also x BossHealthMult, the last boss
 --   (wave WavesToClear) x FinalBossMult too (WaveMath.Health; numbers from tools/balance/apply.py). Optional
 --   LateGrowthFrom/LateGrowthPerWave: after wave LateGrowthFrom the growth a wave is LateGrowthPerWave instead.
---   SpawnInterval/BreakSeconds in seconds.
+--   SpawnInterval/BreakSeconds in seconds. MixFrom (optional): from the wave after it, regular monsters' health is
+--   x WaveMath.MixScale, so a wave brings the health of wave MixFrom's cast whatever monsters make it up (acts
+--   joining and leaving, Swarm packs, splitters and elites don't make difficulty jump; the world's curve does it).
 -- Roster: { EnemyId, FirstWave, LastWave (optional), Weight }: a monster comes from FirstWave to LastWave.
 -- Bosses: { EnemyId, Waves = {...} }, or a pair on one wave: { EnemyIds = { a, b }, Waves = {...}, HealthMult }.
 -- Twists (optional): the order of wave twists (Data.WaveTwists; default WaveTwists.Order).
@@ -35,6 +37,7 @@ Worlds.List = {
 			HealthMult = 1, FinalBossMult = 0.215, -- monster strength (balance model, tools/balance)
 			LateGrowthFrom = 25, LateGrowthPerWave = 1.1176, -- from wave 26 monsters grow this much a wave instead (balance model)
 			SpawnInterval = 1.2, BreakSeconds = 5,
+			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.6,       -- all enemy speeds x this (big map pacing)
 			BossEvery = 10, BossHealthMult = 2.5,
 			DamageGrowthPerWave = 1.025, -- enemy damage to Core/structures x1.025 per wave (~11x by wave 100)
@@ -163,6 +166,7 @@ Worlds.List = {
 			HealthGrowthPerWave = 1.0500,
 			HealthMult = 621, FinalBossMult = 0.788, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1.15, BreakSeconds = 5,
+			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.62,
 			BossEvery = 10, BossHealthMult = 0.353,
 			DamageGrowthPerWave = 1.026,
@@ -179,7 +183,7 @@ Worlds.List = {
 			{ EnemyId = "SunPriest",      FirstWave = 31, LastWave = 85,  Weight = 2 },
 			{ EnemyId = "BoneJackal",     FirstWave = 46, LastWave = 100, Weight = 5 },
 			{ EnemyId = "TombMimic",      FirstWave = 51, LastWave = 100, Weight = 4 },
-			{ EnemyId = "DustDevil",      FirstWave = 56, LastWave = 100, Weight = 2 },
+			{ EnemyId = "DustDevil",      FirstWave = 56, LastWave = 100, Weight = 1 },
 			{ EnemyId = "QuicksandSlime", FirstWave = 71, LastWave = 100, Weight = 4 },
 			{ EnemyId = "JackalSentinel", FirstWave = 76, LastWave = 100, Weight = 3 },
 		},
@@ -275,6 +279,7 @@ Worlds.List = {
 			HealthGrowthPerWave = 1.0500,
 			HealthMult = 10700, FinalBossMult = 1.72, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1.1, BreakSeconds = 5,
+			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.64,
 			BossEvery = 10, BossHealthMult = 0.324,
 			DamageGrowthPerWave = 1.026,
@@ -290,7 +295,7 @@ Worlds.List = {
 			{ EnemyId = "IceSlime",      FirstWave = 26, LastWave = 80,  Weight = 5 },
 			{ EnemyId = "SnowYeti",      FirstWave = 31, LastWave = 90,  Weight = 3 },
 			{ EnemyId = "FrostImp",      FirstWave = 41, LastWave = 95,  Weight = 3 },
-			{ EnemyId = "RimeWraith",    FirstWave = 51, LastWave = 100, Weight = 2 },
+			{ EnemyId = "RimeWraith",    FirstWave = 51, LastWave = 100, Weight = 1 },
 			{ EnemyId = "FrostEye",      FirstWave = 56, LastWave = 100, Weight = 3 },
 			{ EnemyId = "FrozenDraugr",  FirstWave = 71, LastWave = 100, Weight = 3 },
 			{ EnemyId = "SnowSpirit",    FirstWave = 76, LastWave = 100, Weight = 2 },
@@ -385,6 +390,7 @@ Worlds.List = {
 			HealthGrowthPerWave = 1.0500,
 			HealthMult = 28500, FinalBossMult = 1.57, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1.05, BreakSeconds = 5,
+			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.66,
 			BossEvery = 10, BossHealthMult = 0.194,
 			DamageGrowthPerWave = 1.027,
@@ -401,7 +407,7 @@ Worlds.List = {
 			{ EnemyId = "Bloater",      FirstWave = 31, LastWave = 100, Weight = 3 },
 			{ EnemyId = "BogHag",       FirstWave = 36, LastWave = 90,  Weight = 2 },
 			{ EnemyId = "FenSpider",    FirstWave = 51, LastWave = 100, Weight = 6 },
-			{ EnemyId = "MarshWraith",  FirstWave = 56, LastWave = 100, Weight = 2 },
+			{ EnemyId = "MarshWraith",  FirstWave = 56, LastWave = 100, Weight = 1 },
 			{ EnemyId = "ToxicSlime",   FirstWave = 61, LastWave = 100, Weight = 4 },
 			{ EnemyId = "MudCrab",      FirstWave = 76, LastWave = 100, Weight = 3 },
 			{ EnemyId = "BogFishman",   FirstWave = 76, LastWave = 100, Weight = 4 },
@@ -506,6 +512,7 @@ Worlds.List = {
 			HealthGrowthPerWave = 1.0500,
 			HealthMult = 112000, FinalBossMult = 1.55, -- monster strength (balance model, tools/balance)
 			SpawnInterval = 1, BreakSeconds = 5,
+			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
 			EnemySpeedMult = 1.68,
 			BossEvery = 10, BossHealthMult = 0.13,
 			DamageGrowthPerWave = 1.027,
@@ -521,7 +528,7 @@ Worlds.List = {
 			{ EnemyId = "LavaWyrm",         FirstWave = 26, LastWave = 90,  Weight = 4 },
 			{ EnemyId = "AshAcolyte",       FirstWave = 31, LastWave = 85,  Weight = 2 },
 			{ EnemyId = "CinderBomb",       FirstWave = 36, LastWave = 100, Weight = 3 },
-			{ EnemyId = "EmberJelly",       FirstWave = 51, LastWave = 100, Weight = 2 },
+			{ EnemyId = "EmberJelly",       FirstWave = 51, LastWave = 100, Weight = 1 },
 			{ EnemyId = "ObsidianGargoyle", FirstWave = 56, LastWave = 100, Weight = 5 },
 			{ EnemyId = "AshCloud",         FirstWave = 66, LastWave = 100, Weight = 3 },
 			{ EnemyId = "HellfireKnight",   FirstWave = 76, LastWave = 100, Weight = 3 },
