@@ -629,7 +629,7 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 5. Haunted Forest: ghosts still walk straight through rooms.
 
 ### Rare-pull cutscenes (2026-12-15)
-1. Press Play, PLAY SOLO, turn Auto Roll off (AUTO OFF). Open DEBUG and press **Pull 1K**: the ticker stops dead on a Common and judders, then the SURGE plays (about 4.6 s): the card lifts, the orb climbs 1 in 10, 100 ... with four heartbeats, the screen goes still, the orb bursts and the item shows with its odds stamp, then a star flies into the TURRETS or STRUCTURES button and the HUD comes back.
+1. Press Play, PLAY SOLO, turn Auto Roll off (AUTO OFF). Open DEBUG and press **Pull 1K**: the ticker stops dead on a Common and judders, then the SURGE plays (about 4.6 s): the card lifts, the orb climbs 1 in 10, 100 ... with four heartbeats, the screen goes still, the orb bursts and the item shows with its odds stamp, then a glowing spark with a ribbon trail flies into the TURRETS or STRUCTURES button, which catches it (since 2026-12-18, see "Rare pull lands in its bag button" below), and the HUD comes back.
 2. **Pull 10K**: it starts the same, then the orb cracks, the music tape-stops, the camera swings up over you, a light column and ground rings rise, the counter climbs, everything implodes to a point, the screen shatters like glass, and the item stands giant in the world (about 9.3 s). Your column stays faint and thin for a few seconds after.
 3. Tap during the SURGE after a second: it jumps to the burst and is over in about a second. Tap during the CATACLYSM after the shatter: it goes straight back to your camera.
 4. Start a wave and wait until monsters reach you, then **Pull 10K**: they freeze when the screen goes dark, get thrown back at the shatter, and you take no damage until it is over.
@@ -703,7 +703,7 @@ Full checks with expected numbers: `docs/design-review/hit-react/BRIEF.md`.
 1. Press Play, PLAY SOLO, START WAVE 1. When monsters walk in, DEBUG > **Hit stop poke**: the Output logs the nearest monster each frame. Each stop shows about 12 lines at speed 0 (0.2 s), then it walks at its own speed while IMMUNE. The summary says each stop stood 0.183–0.217 s and it stood about 27–34% of the time (at most 33%).
 2. DEBUG > **Next boss**, start the wave, then **Hit stop boss** when the boss is close: stops of 0.2 s with 1.2 s of walking between them, about 11–15% standing (at most 14%).
 3. Place turrets and let a wave walk into them: every monster turns white for a moment when hit (at most about 3 times a second), its legs freeze mid-step and its body tips back a little, then it walks on. The horde still comes on under fire.
-4. Kill monsters while they are white: their ragdolls have their own colours.
+4. Killing hits (since 2026-12-18): a killed monster stands white where it was hit for 0.2 s (bosses 0.3 s), then falls apart and its pieces ease back to their own colours as they tumble (see "Kill flash" below).
 5. Settings > Performance on: fewer flashes at once and no glow.
 
 ### Potion drops (2026-12-16)
@@ -817,15 +817,15 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
      lays out for desktop until the next tap.
 
 ### Menus as tabs and the slim wave card (2026-12-17)
-1. Lobby: the left rail has Shop, Rebirth, Index, Upgrade, Spin (an unfull last row centred). The right column has no
-   Lucky Spin button.
+1. Lobby: the left rail has Shop, Index, Upgrade, Spin (no Rebirth tile since 2026-12-18: Rebirth is the Upgrade
+   menu's third tab). The right column has no Lucky Spin button.
 2. Index tile: Index | Quests in the blue title bar (the active pill white). Quests shows Daily / Achieve / Titles /
    Skins; claim a finished quest: CLAIMED, Coins go up, a "Quest reward" toast. A pill shows "!" while its page has
    something to claim. The tile toggles the window.
 3. Spin tile: Lucky Spin | Boosts. SPIN! turns the wheel ("Next spin in 23:59:5x"); on Boosts, USE a Luck Potion
    (DEBUG `GiveMeta` gives one): "Luck Potion active!", Luck x2, the timer in the buff tray. The header doesn't move
    when switching.
-4. Upgrade tile: the hex tree with Upgrades | Dice beside the Coins chip on its top bar. Buy a hex, switch to Dice, buy
+4. Upgrade tile: the hex tree with Upgrades | Dice | Rebirth beside the Coins chip on its top bar. Buy a hex, switch to Dice, buy
    a die, switch back and double-click a hex: both buys land. Dragging and zooming only work on the tree tab.
 5. In a run: Index | Stats | Quests; the Coin chip opens Stats. The Claim pill opens Daily while the daily is
    waiting, else Quests when only quests are waiting.
@@ -972,3 +972,79 @@ rebirth step (D14). Test rebirth steps and records on a test account, or expect 
 3. `docs/design-review/balance/REPORT.md` (re-run 2026-12-17): rebirths 3, 4 and 5 at 6.6, 16.9 and 27.9 h of play
    (targets 7, 14 and 28; the 4th is 20% late, as close as the tuner gets with the stronger Luck). Roll Speed hexes now
    cost 30 to 600K (the tuner moved them).
+
+### Kill flash (2026-12-18)
+"they don't flash white and pause for 0.2 seconds when hit right now": with strong turrets nearly every hit kills, and
+kills never flashed. Tuning: `Data.HitReact` Flash and Kill.
+1. Press Play, PLAY SOLO, admin ITEMS: give yourself an Epic turret and a Legendary one, place both by the plaza,
+   START WAVE 1 and stand back so the camera sees the monsters walk in.
+2. Every monster a turret kills stands where it was hit, white and glowing, for about 0.2 s, then falls apart; its
+   pieces start white and ease back to their own colours as they tumble. The death poof and sound come with the fall,
+   not before. A boss stands white for about 0.3 s.
+3. A monster that takes a hit and lives turns white for 0.1 s and eases back over 0.1 s, stopping for 0.2 s (D22).
+4. Hits up to about 220 studs from the camera flash (they stopped at 140 before); monsters off screen don't.
+5. Far kills that make no ragdoll (or Settings > Performance on) stand white and fade out where they stood.
+6. A wave of 300 (admin PLAY: SetWave 60): no hitch when many die at once (at most 8 kill flashes start a frame; the
+   rest fall at once as before). Script profiler: EnemyHitReactController stays under 0.5 ms a frame.
+7. Frame captures (desktop and phone): a kill white, then the pieces in colour.
+
+### First wave waits for the 20 First Round Buff rolls (2026-12-18)
+"the start of every map needs 20 rolls or else how tf will someone play". Tuning: `GameConfig.Run.FirstWaveDelay` (15 s
+of AUTO WAVE countdown after the buff), `GameConfig.AutoRoll.FirstRoundHoldMax` (120 s safety cap).
+1. DEBUG > **Roll log**. PLAY SOLO in Grasslands. The FIRST ROUND BUFF counter shows 20 and counts down. The START WAVE
+   strip is grey and reads "20 FREE ROLLS LEFT" ... "1 FREE ROLL LEFT", filling as the rolls come.
+2. Press it before the counter reaches 0: a toast "Your 12 free rolls come first"; the wave doesn't start. At 0 it
+   turns green (START WAVE 1) and works at once. The Output shows 20 rolls with via=Buff before "wave 1 STARTED".
+3. AUTO WAVE on from the start: its countdown begins only when the buff is used (15 s), not before.
+4. AUTO (Auto Roll) paused before the run: the 20 buff rolls still roll.
+5. Desert (admin UnlockWorlds first), an admin START at wave 82, and a checkpoint CONTINUE: each starts with 20 and
+   holds the first wave the same way.
+6. Co-op (2 players): the strip reads "TEAM IS ROLLING" while a teammate still has rolls; a player away from the ROLL
+   STATION doesn't hold the others; neither does a Nonstop Rolling owner.
+7. Phone: the grey strip with its text fits the card; screenshots of the strip while it waits (desktop and phone).
+
+### Rebirth tab in the Upgrade menu (2026-12-18)
+"where do i even rebirth anymore? it should be a tab in upgrades".
+1. Lobby: the left rail has no Rebirth tile. Upgrade tile: Upgrades | Dice | Rebirth on the tree's top bar (each pill
+   108 wide; all three fit beside the Coins chip on desktop and phone).
+2. Rebirth tab: the Rebirth menu fills the page: the next step's requirement in gold, the progress bar ("Solo: wave
+   0/50"), what you keep and lose, REBIRTH. Rebirth Stats opens inside the tab and fits it.
+3. A fresh profile (admin PROGRESS: set as new player), a solo run, admin PLAY: jump to wave 50 and clear it: a toast
+   "Rebirth unlocked! Upgrade > Rebirth, in the lobby"; a red dot on the Upgrade tile and on the Rebirth pill. Back in
+   the lobby, REBIRTH works.
+4. In a run: the tab is there, shows your progress, and its button reads "Finish run" (greyed).
+5. Old ways in (the Rebirth Stats button, anything that opened "Rebirth") open the tab.
+6. Screenshots of the tab, lobby and run, desktop and phone.
+
+### Rare pull lands in its bag button (2026-12-18)
+"when soemthign rare is rolled, there is like a splash animation in either the turret or structures at the bottom,
+and it's literally like just a freeze frame of a bunch of lines": the cutscene's end used to cancel every tween, so its
+shards stood still for a second. Now `Controllers.BagCatch` flies the pull into its button and catches it there
+(tuning `RollPresentation.BagCatch`), and the cutscene's own tweens play out before its screen goes.
+1. DEBUG > **Pull 1K** (a turret or a structure): after the SURGE a glowing spark with a ribbon trail in the tier's
+   colour flies on a curve into the TURRETS (or STRUCTURES) button, following it while the roll bar slides back in.
+2. The catch: the button dips, pops and settles; its face flashes white; a soft glow blooms behind it; a ring in the
+   tier colour grows out and fades; six sparkles fly out and shrink; its count badge punches; a small tag with the
+   tier name rises over it and fades. A soft pop sound and a light buzz. Nothing stands still at any point.
+3. **Pull 10K**: the same, after the CATACLYSM's return.
+4. Frame by frame: in the client command bar `game.Players.LocalPlayer:SetAttribute("CutsceneTimeScale", 0.25)`, or
+   play the catch alone with `game.Players.LocalPlayer:SetAttribute("BagCatchTest", "Turret|Legendary")` (or
+   "Structure|Infinite": rainbow ring and sparkles). Capture every 0.05 s on desktop and on a phone; at least two
+   critique rounds; captures and note in `docs/design-review/bag-splash/`.
+5. Tap to skip a cutscene: no spark is left behind; the scene's leftover shards finish their motion and go.
+
+### Play log (2026-12-18)
+"what kind of stats can i collect for u to balance change this stuff": nothing by hand. In Studio playtests the server
+writes one line a wave per player (`Services.PlayLog`, `GameConfig.PlayLog`, columns explained at the top of the
+script).
+1. Press Play: the Output shows `PLAYLOG_HEADER,run,p,t,world,...` once.
+2. PLAY SOLO and play a few waves normally. After each wave the Output shows a readable line ("[PlayLog] run 1 p1 ·
+   Grasslands wave 3: 30 monsters, all dead in 12.4 s · they lived 1.2 s ...") and the same as CSV after `PLAYLOG,`.
+   When the run ends: `PLAYLOG_RUN,...` and "[PlayLog] run 1 ended (GameOver) ...".
+3. ServerStorage.PlayLog (a StringValue) holds every wave row of the server so far; ServerStorage.PlayLogRuns one row a
+   run.
+4. Admin flags: turn on god mode or give an item mid-run: the next rows' admin column reads e.g. "god+Give".
+5. Save it: `python tools/balance/playlog_extract.py <Studio log file or saved Output> --out
+   tools/balance/measured/play-2026-12-18-1` (Studio's logs: `%LOCALAPPDATA%\Roblox\logs`, newest last). It prints a
+   summary a run and writes the two CSVs; commit them.
+6. No error or warning starting with "[PlayLog]" in the Output; a wave of 300 shows no hitch from it.

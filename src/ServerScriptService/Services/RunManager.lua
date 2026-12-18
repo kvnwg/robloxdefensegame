@@ -729,7 +729,7 @@ function RunManager:Init()
 				local mine = tonumber(player:GetAttribute("FirstRoundRolls")) or 0
 				Remotes.Notify:FireClient(player, mine > 0
 					and ("Your %d free roll%s come first"):format(mine, mine == 1 and "" or "s")
-					or "Wave 1 waits for your team's free rolls", "info")
+					or "The first wave waits for your team's free rolls", "info") -- a CONTINUE or admin start isn't wave 1
 				return
 			end
 			waveReady[player] = true

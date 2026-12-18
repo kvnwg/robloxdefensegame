@@ -350,10 +350,71 @@ FIXES line (2026-12-17): "i should be able to place turrets withjin spike rings"
 - In a wave with 300 alive: the monsters crowd the ring, none hits a turret inside (their tags stay full), and
   HeartbeatTimeMs is the same with and without turrets inside the ring.
 
+## Part 13: the 2026-12-18 asks, ready to sync (added 2026-12-18)
+Asked in the cloud chat on 2026-12-18; the code is in `src/`. FIXES lines (all 2026-12-18):
+- "they don't flash white and pause for 0.2 seconds when hit right now"
+- "when soemthign rare is rolled, there is like a splash animation in either the turret or structures at the bottom,
+  and it's literally like just a freeze frame of a bunch of lines. and it looks awful. ..."
+- "the start of every map needs 20 rolls or else how tf will someone play"
+- "where do i even rebirth anymore? it should be a tab in upgrades" (the line "where even is rebirth anymore?" points to
+  it and moves to Done with it)
+- "the game is still way too easy, the monsters are too easy. what kind of stats can i collect for u to balance change
+  this stuff." (this part only puts the play log in place; the line stays open until the re-tune)
+
+**Sync** as in Part 9 (your own Studio edits first, then pull, then `verify_export`). Changed in git since Part 12
+(commits cf5b74e, 97c945e, 27da78b, f862cb4 and the docs commit after them):
+- Data: `GameConfig` (`Run.FirstWaveDelay` 15, `AutoRoll.FirstRoundHoldMax`, **new** `PlayLog` block), `HitReact`
+  (Flash times and distance, **new** `Kill`), `RollPresentation` (**new** `BagCatch`), `Audio` (`Sfx.BagCatch`),
+  `UpgradeTree` (`UI.DiceWindow.TabWidth`);
+- Services: `RollService`, `RunManager`, `ProgressionService`, `AdminService`, **new** ModuleScript `PlayLog`; the
+  Script `Main` (`PlayLog` is last in ORDER);
+- Controllers: `EnemyHitReactController`, `EnemyRagdollController`, `PolishFxController`, `HUDController`,
+  `ProgressMenuController`, `RebirthPanel`, `RebirthStatsPanel`, `PullCutscene`, `RevealController`, **new**
+  ModuleScript `BagCatch` (ClientMain requires it; it has no Start);
+- tools only (nothing in Studio): `tools/balance/hit_share.luau`, `tools/balance/playlog_extract.py`.
+
+**Check each, then move its FIXES line to Done with the proof:**
+1. **Kill flash:** TESTING "Kill flash" steps 1 to 7. The cause found in the cloud: Epic and rarer turrets kill with
+   nearly every hit, and a killing hit never flashed. The FIXES line asks for a count, so add a Studio-only counter
+   (hits landed on screen within 220 studs, hits that flashed, kills that stood white) for 20 s of a wave with the
+   user's kind of turrets, and say the numbers. If many are dropped by the budget (`MaxStartsPerFrame`) in a big
+   horde, say how many and whether it reads as "nothing flashes". Frame captures, desktop and phone: a kill standing
+   white, then its pieces in colour. Save them in `docs/design-review/hit-react/` with a NOTE addition.
+2. **Bag catch:** TESTING "Rare pull lands in its bag button" steps 1 to 5.
+   - Design quality bar: capture every 0.05 s (`CutsceneTimeScale` 0.25, or `BagCatchTest` for the catch alone), on
+     desktop and a phone, for a turret and a structure, an Epic, a Legendary and an Infinite (rainbow). At least two
+     critique rounds. Nobody has seen it yet. Look hard at:
+     - the trail: one smooth ribbon, or a chain of beads? (`Trail.Points`, `Step`);
+     - the head's size against the button (`Core`, `Halo`), and the ring's thickness on a phone (`Catch.RingThick`);
+     - the sparkles: the same star shape as the game's other sparkles?
+     - the tier tag: over the button, clear of the turret hotbar and the toasts;
+     - the pop sound (`Audio.Sfx.BagCatch`, ui-pop slowed to 0.82): does it sit with the cutscene's last hit?
+   - The whole SURGE and CATACLYSM endings: nothing in them hangs still any more (the scene's own tweens now play out
+     before its screen goes). Tap-skip both: no spark is left on screen.
+   - Tune `RollPresentation.BagCatch` and say what changed and why. Save the frames in `docs/design-review/bag-splash/`
+     with a NOTE.md (what the old frozen frame was, what plays now).
+3. **First wave waits for the buff:** TESTING "First wave waits for the 20 First Round Buff rolls" steps 1 to 7, in
+   Grasslands and Desert, after an admin start at wave 82 and after a checkpoint CONTINUE. Desktop and phone
+   screenshots of the grey strip while it waits. No "[RunManager] First Round Buff hold lifted" warning in a normal run.
+4. **Rebirth tab:** TESTING "Rebirth tab in the Upgrade menu" steps 1 to 6.
+   - Design quality bar: the tab in the lobby and in a run, desktop and phone, at least two critique rounds. Look hard
+     at: three pills beside the Coins chip on a phone (do they fit, do they touch it?); the Rebirth menu scaled into the
+     page (text too small on a phone?); Rebirth Stats inside the tab; the red dots. Add the frames to
+     `docs/design-review/menu-tabs/` with a NOTE addition.
+5. **Play log:** TESTING "Play log" steps 1 to 6.
+   - Leave it on: it is the data the user's "too easy" ask needs. Runs meant for balance use no admin actions (the
+     rows flag them, so a flagged run is still fine to keep).
+   - Run the bot once with it on (`tools/balance/studio/autoplayer.lua`, Grasslands, fresh profile) and save it with
+     `python tools/balance/playlog_extract.py <the Studio log> --out tools/balance/measured/play-2026-12-18-bot`.
+   - When the user has played their own runs, save those the same way (`play-2026-12-18-1`, `-2` ...) and commit the
+     CSVs (no names are in them). The cloud session re-tunes the model from them.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
 - whether the lag is Studio or the game, what you cut, and what they can change on their side;
 - the four bot runs' waves;
 - what Part 8 fixed;
-- for Parts 9 to 12: which lines moved to Done, and anything you changed after looking at the screenshots.
+- for Parts 9 to 13: which lines moved to Done, and anything you changed after looking at the screenshots;
+- for Part 13: the flash counts, and ask whether "the animation in general looks super cheap" meant the whole roll
+  reveal (the cutscenes, the bloom pop, the badges) and not only the splash on the button.
