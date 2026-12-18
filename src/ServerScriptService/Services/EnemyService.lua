@@ -672,6 +672,38 @@ function EnemyService:Count(): number
 	return count + reserved
 end
 
+-- Admin monster strength (D32 MONSTERS, user request 2026-12-18: "i should get a slider for monster damage and health,
+-- whatever i set it to should be the new strenght for that round in admin"): multipliers on every monster's health and
+-- on every hit it lands (players, structures, soldiers, its powers' blasts and shots). RunManager's statsFor applies
+-- them to each spawn; a change applies to the monsters alive at once (each keeps its share of health). Lasts until it
+-- is set again or the server closes; never saved. RunState AdminMonsterHealth / AdminMonsterDamage show it to clients.
+local adminHealth, adminDamage = 1, 1
+function EnemyService:AdminMults(): (number, number)
+	return adminHealth, adminDamage
+end
+function EnemyService:SetAdminMults(health: number, damage: number)
+	local fh, fd = health / adminHealth, damage / adminDamage
+	adminHealth, adminDamage = health, damage
+	RunState:SetAttribute("AdminMonsterHealth", health)
+	RunState:SetAttribute("AdminMonsterDamage", damage)
+	local bossChanged = false
+	for model, s in pairs(enemies) do
+		if math.abs(fh - 1) > 1e-9 then
+			-- MaxHealth first: a client that sees MaxHealth change with Health reads it as a rescale, not a hit (D22)
+			s.MaxHealth = math.max(1, s.MaxHealth * fh)
+			s.Health = math.clamp(s.Health * fh, 1, s.MaxHealth)
+			model:SetAttribute("MaxHealth", s.MaxHealth)
+			model:SetAttribute("Health", s.Health)
+			if s.Data.IsBoss then bossChanged = true end
+		end
+		if math.abs(fd - 1) > 1e-9 then
+			s.Damage = (s.Damage or 0) * fd
+			s.StructureDamage = (s.StructureDamage or 0) * fd
+		end
+	end
+	if bossChanged then updateBossHud() end
+end
+
 -- Monster powers (Services.MonsterPowers): the hooks, the nearest living player's root, the structure target provider
 function EnemyService:SetPowers(p)
 	powers = p

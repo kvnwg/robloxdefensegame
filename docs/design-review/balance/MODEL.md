@@ -62,7 +62,7 @@ From that the model knows, for any Luck, the chance of every item on one roll. O
 
 ## 2. Your defence
 
-- **Turrets.** You place your best N turrets, where N is your placement cap (3, +1 per rebirth).
+- **Turrets.** You place your best N turrets, where N is your placement cap (3, +1 per rebirth, +1 for every 25 waves cleared in the run: waves 26-50 +1, 51-75 +2, 76-100 +3; `sim.wave_slots`, the game's `LuckService:WaveSlots`, the user's ask of 2026-12-18).
 - **DPS.** Each turret's DPS comes from the item data. It grows with rarity: DPS ~ rarity^0.5. Then the bonuses multiply it:
   - mutations and traits;
   - the upgrade tree's Damage branch;
@@ -132,20 +132,21 @@ You can edit these. Then run the tuner and the report again.
 
 | Target | Value | Meaning |
 |---|---|---|
-| `Keep` | Grasslands: up to wave 25, HealthMult 1, growth 1.03, BossHealthMult 2.5 | Worlds that keep their numbers up to wave `UpTo`, then climb by a late growth the tuner fits (`Waves.LateGrowthFrom`, `LateGrowthPerWave`), so the strongest cycle walled there stops at its wall. Grasslands since 2026-12-18 (the user's "yes" to dropping the 2026-12-15 rule that every Legendary or rarer turret clears any Grasslands round fast): the Studio bot runs ended a new player's first run at waves 22 to 31, so the first 25 waves stay. Its last boss is fitted. |
+| `Early` | Grasslands: up to wave 25, load 0.3 on wave 1 and 0.6 on wave 24, 0.65 on the wave-10 boss | Worlds whose first waves are fitted to how much of a fresh profile's damage they take (the model's new player: the die its starting Coins buy, 3 turrets), then climb by a late growth the tuner fits (`Waves.LateGrowthFrom`, `LateGrowthPerWave`), so the strongest cycle walled there stops at its wall. `Load`: HealthMult from the first wave, HealthGrowth from the last, the waves between climb evenly; `BossLoad`: BossHealthMult from that boss wave. Grasslands since the user's "make waves 1-25 harder now" (2026-12-18): it had kept its 2026-12-15 numbers (`Keep`), where the same player used 13% of its damage on wave 1, 20% on wave 24 and 43% on the first boss, and its first run ended at the wave-40 boss; now at wave 29. Its last boss is fitted. |
+| `Keep` | none (Grasslands from 2026-12-18 until `Early` the same day: up to wave 25, HealthMult 1, growth 1.03, BossHealthMult 2.5) | Worlds that keep fixed numbers up to wave `UpTo`, then climb by a fitted late growth as `Early` does. |
 | `SoloClear` | Grasslands, from Divine, load at most 0.8, at night | One turret alone must still clear every wave of the world, bosses and the last boss included (the user's ask of 2026-12-18, "the divine to infinite turrets shuold be able to solo clear"): every pool turret from that tier up, with no mutation, DPS trait, upgrade or rebirth, against night monsters. Its load (`tune_lib.solo_load`, the hold test for one turret: 1 = just holds) may be at most `MaxLoad`, a margin for what the model can't see. The tuner caps the late growth and the last boss by it; the report's section 2 shows each tier. |
 | `Pinned` | none (Grasslands until 2026-12-18) | Worlds the tuner leaves alone. |
-| `RebirthHours` | -, -, 7, 14, 28 | Hours from a fresh profile to each of the 5 rebirths. The 5th needs a Sky Realm clear, so the whole game takes about 28 hours. "-" is no target: measured, not aimed at. The first two (wave 50, a Grasslands clear) come at about 0.5 and 2.5 h. |
+| `RebirthHours` | -, -, 7, 14, 28 | Hours from a fresh profile to each of the 5 rebirths. The 5th needs a Sky Realm clear, so the whole game takes about 28 hours. "-" is no target: measured, not aimed at. The first two (wave 50, a Grasslands clear) come at about 0.8 and 3.0 h (0.5 and 2.2 h before Grasslands' first 25 waves got harder, 2026-12-18). |
 | `Walls` | Grasslands 90, Desert 90, Snow 90, Ocean Islands 90 | Where a player who doesn't rebirth gets stuck, for 0 to 3 rebirths. Each wall sits after the next rebirth step but before the one after it, so you can always earn the next rebirth, but you can't skip it. "-" is no target. |
 | `StepBack` | 10 | Only for a world right after a pinned world (none since 2026-12-18): it starts like that world's wave 90 and climbs steeply, its growth fitted so its wall lands where `Walls` says. |
-| `BossCycles` | Grasslands: -1, 1; Desert: 1, 2 | Which cycle's player a world's first boss (wave 10) and last boss (wave 100) are fitted for (-1: a fresh profile). Default: the cycle that plays the world first. Grasslands keeps its bosses (`Keep`), so only its last boss is fitted, for the 1-rebirth player who clears it. |
+| `BossCycles` | Grasslands: -1, 1; Desert: 1, 2 | Which cycle's player a world's first boss (wave 10) and last boss (wave 100) are fitted for (-1: a fresh profile). Default: the cycle that plays the world first. Grasslands: its first boss is sized for a new player (`Early` BossLoad), its last boss for the 1-rebirth player who clears it. |
 | `PriceLevels` | group 0: 56K, group 1: 1.8M | The price level of a dice group whose rebirth has no hour target. |
 | `StarterBridge` | true | The first group's dice climb one smooth curve from the last starter die (Iron, 250) to its top die (Ruby): Gold 1,300, Emerald 7,900, Sapphire 46,000, Ruby 300,000 (the user's ask of 2026-12-17: "how does dice price go from 100 to 250 to 56000???"). |
 | `DiceStep` | Min 1.5, Max 8 | In shop order every die costs Min to Max times the die before it, across the rebirth groups too, so the shop never reads a cheaper die after a dearer one (Sunfire 1B then Aurora 400M before 2026-12-17) or a giant jump. |
-| `FirstLossTarget` | - | Only for a Grasslands neither pinned nor kept: where a new player's first run should end. Unused since 2026-12-18 (`Keep`): the model's fresh player first loses at wave 39, while the Studio bot died at 22 to 31, so the first 25 waves stay where the game has them until the play log measures real players. |
+| `FirstLossTarget` | - | Only for a Grasslands neither pinned nor in `Keep` or `Early`: where a new player's first run should end. Unused since 2026-12-18: `Early` sets how hard the first 25 waves are instead (the model's fresh player now first loses at wave 29; the Studio bot died at 22 to 31 at the old, easier numbers), until the play log measures real players. |
 | `DiceGates` | Ruby, Platinum, Sunfire, Quasar, Astral, Infinity | The best die you can buy with 0, 1, 2, 3, 4 and 5 rebirths. |
 | `BossSpike`, `FinalBossSpike` | 2.5, 6 | How much harder a boss is than the waves around it, and the last boss of a world. |
-| `Growth` | 1.05 | How much stronger monsters get each wave, from Desert on (Grasslands keeps 1.03 and gets a fitted late growth, see `Keep`). |
+| `Growth` | 1.05 | How much stronger monsters get each wave, from Desert on (Grasslands' early growth and late growth are fitted, see `Early`). |
 | `FinalBossHits` | 2 | Hits of the last boss (wave 100) that kill a player with no Health upgrades, in every world (the user's ask of 2026-12-16). Not a tuning target: `report.py` reads it from `targets.json` and picks `Combat.FinalBossDamageTakenMult`, so changing it needs only the report and `apply.py`, no re-tune. |
 
 ## 6. What the tuner changes
@@ -159,7 +160,7 @@ Only these numbers change. Everything else stays as the data has it.
 - **Worlds (`Waves`):**
   - `HealthMult` (new): all monster health in the world.
   - `HealthGrowthPerWave`: how fast monsters grow.
-  - `LateGrowthFrom`, `LateGrowthPerWave` (new, Grasslands): the faster growth after the kept waves (`Keep`).
+  - `LateGrowthFrom`, `LateGrowthPerWave` (new, Grasslands): the faster growth after the early waves (`Early`).
   - `BossHealthMult`: the bosses.
   - `FinalBossMult` (new): the last boss.
 - **Proposed by the report:**
@@ -173,7 +174,7 @@ It repeats rounds until the walls and rebirth hours are close:
 
 1. **Difficulty curve.**
    - **Pinned worlds** keep their numbers (none since 2026-12-18).
-   - **Kept worlds** (`Keep`, Grasslands) keep their numbers up to `UpTo`; their late growth is fitted by bisection so the strongest cycle walled there gets stuck at its wall (`fit_keep`), at most as steep as `SoloClear` allows (one turret of `FromTier` alone holds every wave at `MaxLoad`). Their bosses keep `BossHealthMult`; the last boss is fitted and then capped the same way.
+   - **Early worlds** (`Early`, Grasslands): HealthMult, HealthGrowth and BossHealthMult are bisected so a fresh profile's load on the given waves is what `Load` and `BossLoad` say (`fit_early`); then the late growth is fitted by bisection so the strongest cycle walled there gets stuck at its wall, at most as steep as `SoloClear` allows (one turret of `FromTier` alone holds every wave at `MaxLoad`) (`fit_late`). The last boss is fitted and then capped the same way. **Kept worlds** (`Keep`, none now) keep their numbers up to `UpTo` and get only the late fit (`fit_keep`).
    - **Anchor players:** a fresh profile, and the strongest player of each cycle between rebirths (a player who gets stuck before the rebirth step is that cycle's anchor).
    - **Each anchor must get stuck at its wall:** the monster numbers of each world are fitted so that this happens. The world after a pinned one starts where `StepBack` says, and its growth a wave is fitted to its wall; the other worlds grow by `Growth` and their HealthMult is fitted.
    - **Bosses:** fitted so a player at wave 10 needs BossSpike times the Luck of wave 9 (the last boss: FinalBossSpike times the Luck of wave 99).

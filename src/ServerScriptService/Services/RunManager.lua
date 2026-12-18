@@ -63,14 +63,17 @@ local function current(id) return id == runId end
 
 -- a monster's numbers for a spawn now: WaveMath at this wave, the night and the players (and the twist an admin forced).
 -- Services.MonsterPowers uses it too, for the minions and split copies its powers make.
+-- The admin MONSTERS sliders (EnemyService:AdminMults, x1 unless an admin moved them) scale health and every hit.
 local function statsFor(enemy)
 	local w = math.max(1, wave)
+	local hm, dm = EnemyService:AdminMults()
+	local health = WaveMath.Health(world, enemy, w, playerCount, DayNightService:HealthMult(),
+		twistForced and (waveTwist or false) or nil)
 	return {
-		Health = WaveMath.Health(world, enemy, w, playerCount, DayNightService:HealthMult(),
-			twistForced and (waveTwist or false) or nil),
-		Damage = WaveMath.Damage(world, enemy, w),
+		Health = hm == 1 and health or math.max(1, math.floor(health * hm + 0.5)),
+		Damage = WaveMath.Damage(world, enemy, w) * dm,
 		HitMult = WaveMath.PlayerHitMult(enemy, w), -- share of Damage a player takes (the last boss: 2 hits)
-		StructureDamage = WaveMath.StructureDamage(world, enemy, w),
+		StructureDamage = WaveMath.StructureDamage(world, enemy, w) * dm,
 		Speed = enemy.Speed * (world.Waves.EnemySpeedMult or 1) * DayNightService:SpeedMult(),
 	}
 end

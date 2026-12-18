@@ -227,8 +227,13 @@ return {
 		-- How many turrets / structures a player may have placed at once (user decision 2026-12-13):
 		-- turrets = BaseTurrets + TurretsPerRebirth x rebirths; structures = BaseStructures + 1 per
 		-- StructureRebirthStep rebirths. Co-op uses the world's CoopPreset.Rebirths (default 0).
+		-- Run slots (user request 2026-12-18, "unlock 1 new turret and 1 new structure every 25 rounds. so 3 becomes
+		-- 4"): every WaveStep waves cleared in a run add 1 to both, at most WaveSlotsMax (waves 25, 50 and 75), on top
+		-- of the rebirths (LuckService:WaveSlots; a CONTINUE or an admin start at a later wave has the slots its
+		-- waves earned).
 		-- Destroyed turrets/structures are gone for good (they never return to the bag).
-		Limits = { BaseTurrets = 3, TurretsPerRebirth = 1, BaseStructures = 3, StructureRebirthStep = 2 },
+		Limits = { BaseTurrets = 3, TurretsPerRebirth = 1, BaseStructures = 3, StructureRebirthStep = 2,
+			WaveStep = 25, WaveSlotsMax = 3 },
 		-- EQUIP BEST: free spots are searched in rings around the player (Start..Max studs, Step apart)
 		EquipBest = { RingStart = 8, RingStep = 6, RingMax = 50, PerRing = 12 },
 		MaxRadius = 420,          -- studs from the map centre where players may build
@@ -359,7 +364,7 @@ return {
 		DamageTakenMult = 0.4,    -- enemies deal this fraction of their Damage to players
 		BossDamageTakenMult = 0.25, -- bosses deal this fraction of their Damage to players
 		FinalBossDamageTakenMult = 0.097, -- the last boss (wave WavesToClear) deals this fraction of its Damage to players instead: 2 hits kill you with no Health upgrades, in every world (WaveMath.PlayerHitMult; balance model, targets FinalBossHits)
-		StructureDamageMult = 0.075, -- a monster's hit on placed things = its Damage x the world's monster strength x this (WaveMath.StructureDamage; balance model)
+		StructureDamageMult = 0.051, -- a monster's hit on placed things = its Damage x the world's monster strength x this (WaveMath.StructureDamage; balance model)
 		MaxDamageReduction = 0.8, -- cap for damage reduction augments (Iron Skin)
 		ReachHeight = 12,         -- enemies reach players within this height difference
 		ReviveShieldSeconds = 4,  -- ForceField after a revive / Second Wind

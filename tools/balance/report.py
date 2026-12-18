@@ -13,7 +13,7 @@ import os
 import re
 
 from model import HERE, Defence, GameData, Loadout, load_calibration, load_json, shield_factor, wave_load, wave_needs
-from sim import Policy, Profile, Sim, hours
+from sim import Policy, Profile, Sim, hours, wave_slots
 from svgchart import BLUES, INK2, SERIES, Chart
 import tune_lib
 
@@ -43,9 +43,9 @@ class CoopSim(Sim):
     def mutation_mult(self, p):
         return 1.0
 
-    def turret_cap(self, p):
+    def turret_cap(self, p, wave=1):
         L = self.gc["Placement"]["Limits"]
-        return L["BaseTurrets"]
+        return L["BaseTurrets"] + wave_slots(self.gc, wave)
 
     def roll_seconds(self, p, reveal_mult=1.0):
         lo = self.gd.tree["RollSpeed"].get("MinMultiplier", 0.3)
@@ -55,7 +55,7 @@ class CoopSim(Sim):
     def wave_check(self, p, world, wave, item_rolls, bosses=True):
         th = self.threat[world].wave(wave, self.players)
         luck = self.luck(p)
-        lo = Loadout(luck=luck, rolls=item_rolls * self.players, turrets=self.turret_cap(p) * self.players,
+        lo = Loadout(luck=luck, rolls=item_rolls * self.players, turrets=self.turret_cap(p, wave) * self.players,
                      dmg_mult=self.dmg_mult(p), mutation_mult=1.0)
         horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None, th["shield"], th["boss_shield"],
                                                th["crowd"])
@@ -157,6 +157,8 @@ class Report:
         self.last_hours = max(x for x in self.targets["RebirthHours"] if x is not None)
         self.pinned = {int(k) for k in (self.targets.get("Pinned") or {})}
         self.keep = {int(k): v for k, v in (self.targets.get("Keep") or {}).items() if int(k) not in self.pinned}
+        self.early = {int(k): v for k, v in (self.targets.get("Early") or {}).items()
+                      if int(k) not in self.pinned and int(k) not in self.keep}
         self.knobs = tuned["knobs"]
         self.tuned_meta = tuned
         self.defence = {k: Defence(self.gd, k, self.cal) for k in range(1, 9)}
@@ -260,10 +262,11 @@ class Report:
         if 1 in self.pinned and None in T["RebirthHours"]:
             self.p("The first two rebirths have no target (-): Grasslands keeps its numbers (section 2), so they "
                    "come within the first hour. The climb that makes rebirths necessary starts in Desert.")
-        elif 1 in self.keep and None in T["RebirthHours"]:
+        elif (1 in self.keep or 1 in self.early) and None in T["RebirthHours"]:
             self.p("The first two rebirths have no target (-): they come when the reference player reaches wave 50 "
-                   "and clears Grasslands, whose climb from wave 26 puts the wall of a player with no rebirth at "
-                   "wave 90 (section 2).")
+                   "and clears Grasslands, " + ("whose first 25 waves are set by how hard they are for a new player "
+                   "and " if 1 in self.early else "") + "whose climb from wave 26 puts the wall of a player with no "
+                   "rebirth at wave 90 (section 2).")
         end = self.open_end()
         if end:
             last, name, n, t_last, clear, soon = end
@@ -387,6 +390,35 @@ class Report:
                    "far you get. A new world starts like the last world's wave *step back* (easier than the last "
                    "world's end, so a world you just unlocked is playable). Every 10 waves a boss; the last boss of a "
                    "world is the toughest. Boss health is set so a boss takes about as much Luck as the waves around it.")
+        elif 1 in self.early:
+            v = self.early[1]
+            up = int(v["UpTo"])
+            loads = sorted((int(w), float(x)) for w, x in v["Load"].items())
+            (w1, l1), (w2, l2) = loads[0], loads[-1]
+            boss = sorted((int(w), float(x)) for w, x in (v.get("BossLoad") or {}).items())[:1]
+            g1 = (S_new[1]["HealthGrowth"] - 1) * 100
+            gl = (S_new[1]["LateGrowth"] - 1) * 100
+            gs = sorted((S_new[k]["HealthGrowth"] - 1) * 100 for k in range(2, 9))
+            rest = f"about {gs[0]:.0f}%" if gs[-1] - gs[0] < 0.5 else f"{gs[0]:.0f}% to {gs[-1]:.0f}%"
+            wall = self.targets["Walls"][0]
+            boss_txt = f" and {boss[0][1]:.0%} on the wave-{boss[0][0]} boss" if boss else ""
+            self.p("Monster health = the data's health x the world's **HealthMult** x **growth**^(wave - 1) (all the "
+                   f"existing multipliers stay). **Grasslands' first {up} waves are set by how hard they are for a new "
+                   "player** (`Early` in `targets.json`; your 'make waves 1-25 harder now' of 2026-12-18): a fresh "
+                   f"profile (the die its starting Coins buy, 3 turrets) uses about {l1:.0%} of its turrets' damage "
+                   f"on wave {w1}, {l2:.0%} on wave {w2}{boss_txt}. Until then Grasslands kept its 2026-12-15 numbers, "
+                   "where the same player used 13%, 20% and 43%. That gives Grasslands health "
+                   f"x{S_new[1]['HealthMult']:.3g} and {g1:.1f}% more a wave. **From wave {up + 1} its monsters grow "
+                   f"{gl:.1f}% a wave** (`Waves.LateGrowthFrom`, `LateGrowthPerWave`), so a player without a rebirth "
+                   f"gets stuck around wave {wall} and needs the first rebirth (wave 50) to clear it. One Divine or "
+                   "rarer turret alone still clears every Grasslands wave (the table after this one). Every 25 waves "
+                   "cleared in a run add a turret slot (your ask of 2026-12-18; `Placement.Limits.WaveStep`), so "
+                   "waves 26, 51 and 76 on are fought with 1, 2 and 3 more turrets, and the model counts them. The "
+                   f"other worlds climb {rest} a wave, so each run starts easy and your Luck decides how far you get. "
+                   "A new world starts like the last world's wave *step back* (easier than the last world's end, so a "
+                   "world you just unlocked is playable). Every 10 waves a boss; the last boss of a world is the "
+                   "toughest. Boss health is set so a boss takes about as much Luck as the waves around it "
+                   "(Grasslands' bosses are sized by its first boss; its last boss is fitted).")
         elif 1 in self.keep:
             up = int(self.keep[1]["UpTo"])
             gl = (S_new[1]["LateGrowth"] - 1) * 100
@@ -1023,6 +1055,26 @@ class Report:
                        f"never rebirths gets stuck around wave {self.targets['Walls'][0]}, and the first rebirth (at wave 50) "
                        "is what gets you through it. One Divine or rarer turret alone still clears every Grasslands wave; "
                        "Legendary and Mythic turrets no longer do (section 2).\n")
+        if 1 in self.early:
+            S1 = self.scales()[1]
+            v = self.early[1]
+            up = int(v["UpTo"])
+            loads = sorted((int(w), float(x)) for w, x in v["Load"].items())
+            best = self.tuned_meta["history"][self.tuned_meta["best_round"] - 1]
+            fl = best.get("first_loss")
+            boss_txt = " boss" if fl and (fl + 1) % 10 == 0 else ""
+            fl_txt = (f" A new player's first run now ends at the wave-{fl + 1}{boss_txt} (at the wave-40 boss before)."
+                      if fl and fl < 100 else "")
+            out.append(f"- **Grasslands' first {up} waves are harder** (your 'make waves 1-25 harder now', 2026-12-18): "
+                       f"a new player's turrets use about {loads[0][1]:.0%} of their damage on wave {loads[0][0]} and "
+                       f"{loads[-1][1]:.0%} on wave {loads[-1][0]} (13% and 20% before), so the first bosses are a real "
+                       f"test.{fl_txt} From wave {up + 1} monsters grow {(S1['LateGrowth'] - 1) * 100:.1f}% a wave, so "
+                       f"a player who never rebirths still gets stuck around wave {self.targets['Walls'][0]}. One Divine "
+                       "or rarer turret alone still clears every Grasslands wave (section 2).\n")
+        if self.gd.gc["Placement"]["Limits"].get("WaveStep"):
+            out.append("- **A turret and a structure slot every 25 waves** (your ask of 2026-12-18): the model fights "
+                       "waves 26–50 with one more turret, 51–75 with two and 76–100 with three, on top of what rebirths "
+                       "add, and the tuned numbers count them.\n")
         out.append("- **Monster variety** (your 'also i need more monster variance' and 'please balance accordingly', "
                    "2026-12-18): the model now knows who comes in each act, the two-boss waves, the wave twists and "
                    "elites, and what each monster power adds to the damage a wave takes to kill (split copies, heals, "
@@ -1049,6 +1101,11 @@ class Report:
         if 1 in self.pinned:
             out.append("- **To decide:** if you'd rather have the first wall in Grasslands after all (then one Legendary "
                        "turret alone needs minutes to hours for late Grasslands).\n")
+        if 1 in self.early:
+            out.append("- **Still a guess until you've played it:** the model's new player is stronger than the Studio "
+                       "bot (the bot died at waves 22 to 31 at the old, easier numbers), so a real first run may end "
+                       "sooner than the model's. Play it with the admin MONSTER HEALTH slider and tell the terminal "
+                       "what felt right.\n")
         if 1 in self.keep:
             best = self.tuned_meta["history"][self.tuned_meta["best_round"] - 1]
             fl = best.get("first_loss")

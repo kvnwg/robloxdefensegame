@@ -915,7 +915,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 Who gets it: everyone in a Studio playtest (`Data.Admin.Studio`); in a live server only the game's owner (rank 255 of
 the owning group for a group game) and the user ids in `Data.Admin.UserIds`. The server checks every request.
 1. Lobby, desktop: a red ADMIN pill with a crown sits just under the left tile rail. Tap it: the ADMIN window opens over
-   the game with five tabs (COINS, ITEMS, PROGRESS, PLAY, TOOLS) and a status line under them; X or the pill again
+   the game with six tabs (COINS, ITEMS, PROGRESS, PLAY, MONSTERS, TOOLS) and a status line under them; X or the pill again
    closes it, and the pill hides while another menu is open. The pill holds still (it doesn't flicker between two spots,
    also while you hover it). Phone (Device emulator, iPhone landscape): the pill sits
    under the rail at the top left and a tap just beside it opens the panel too (44 px touch area); the window fills most
@@ -963,6 +963,61 @@ the owning group for a group game) and the user ids in `Data.Admin.UserIds`. The
     world and wave; a non-admin's teleport data asking for that is ignored (the run server checks again).
 Note: admin runs count like normal runs: a run started at wave 82 sets your best wave past 50, which meets the first
 rebirth step (D14). Test rebirth steps and records on a test account, or expect them to move.
+
+### Admin MONSTERS tab (2026-12-18, D32)
+"i should get a slider for monster damage and health, whatever i set it to should be the new strenght for that round
+in admin. i';ll prompt the terminal when i want it to be applied and saved.": two sliders that multiply every monster's
+health and damage from that moment, for the whole playtest server; nothing is saved.
+1. Admin MONSTERS tab, desktop and phone (Device emulator, iPhone landscape): a "Monster strength" card with HEALTH and
+   DAMAGE sliders (track, x1 notch, white knob, value box), a chip row under each (x0.5 x1 x2 x3 x5 x10) and RESET TO
+   x1; a "Try it" card with NEXT BOSS, KILL ALL and +1 WAVE. Screenshots of both, at x1 and with HEALTH x5 (the fill
+   runs gold from the notch to the knob; at x0.5 it runs teal to the left). Two critique rounds (design bar), saved in
+   `docs/design-review/admin-monsters/` with a short NOTE.md.
+2. Grasslands run, wave 10 live (admin PLAY wave 10, god mode on): read a monster's `Health` and `MaxHealth`
+   attributes, then drag HEALTH to x5 and let go. Every monster alive now has 5x `MaxHealth` and its health bar shows
+   the same share as before (a monster at half health is still at half); none of them flashes white or stops when it
+   happens. The boss bar's numbers grow 5x too. The Output has
+   `[Admin] Monster strength: health x5, damage x1 (was x1, x1) in Grasslands wave 10, N monsters alive`.
+3. The next monsters that spawn (and the next wave, a boss wave, an elite, a Split monster's copies) come with 5x
+   health: compare with `lune run tools/balance/spot_check.luau`. With HEALTH back at x1 (RESET TO x1) new monsters
+   have the game's numbers again and the ones alive shrink back.
+4. DAMAGE x3, god mode off: a monster's hit takes 3x what it did (read your health before and after one hit); hits on
+   a structure take 3x of its health too (admin TOOLS "Hit structure 30%" is not affected; watch a wall's health bar
+   under a monster instead). A Bomber's blast, a Ranged shot and a boss Slam hit 3x as hard.
+5. Type `x7.5` in the HEALTH box and press Enter: x7.5. `100` clamps to x50; `abc` flashes an error and keeps the value.
+   With a gamepad the slider steps (0.1, 0.15 ... 20).
+6. While either isn't x1, a small gold tag under the ADMIN pill reads e.g. "HP x5  DMG x3"; at x1 x1 it is gone.
+7. The play log: with HEALTH x5 for a wave, that wave's `PLAYLOG` row ends with `5.00,1.00` (`m_hp`, `m_dmg`) and the
+   readable "[PlayLog]" line says the wave was played with the admin MONSTERS sliders. Rows at x1 end with `1.00,1.00`.
+8. Lobby: the sliders work there too (they only take effect when monsters spawn); stopping the playtest resets them to
+   x1 (nothing is saved).
+9. Output stays clean.
+
+### A turret and structure slot every 25 waves (2026-12-18, D4)
+"make it so that u can unlock 1 new turret and 1 new structure every 25 rounds. so 3 becomes 4 turrets allowed to
+palce": in a run, waves 26 to 50 allow 1 more turret and 1 more structure, 51 to 75 2 more, 76 to 100 3 more, on top of
+the rebirths (`GameConfig.Placement.Limits` `WaveStep` 25, `WaveSlotsMax` 3; `LuckService:WaveSlots`).
+1. Admin PROGRESS: rebirths 0. Admin PLAY: Grasslands at wave 24, god mode on; admin ITEMS: give 8 different turrets
+   and 6 walls. EQUIP BEST reads "Turrets 0/3 · Structures 0/3" and the turret hotbar has 3 slots. Place 3 turrets
+   from the hotbar; a 4th (tap a bag turret's PLACE) is refused with "Turret limit reached (3/3). Clear wave 25 or
+   rebirth for more, or pick one up." in the build bar.
+2. Play waves 24 and 25 (KILL ALL). During wave 25 nothing changes. When wave 25 ends: the hotbar grows a 4th slot
+   (it pops in with a gold ring and a gold "NEW SLOT" tag, and a level-up sound) holding your next best turret,
+   EQUIP BEST bounces once, and it reads "Turrets 3/4 · Structures 0/4". Place the 4th turret and a 4th wall: both
+   work. Desktop and phone screenshots of the moment, saved in `docs/design-review/run-slots/`.
+3. During wave 50 (strong turrets placed), open the Upgrade menu and keep it open until the wave ends; close it: the
+   5th slot pops in now (not unseen behind the menu), "Turrets 4/5". (The admin window is not a menu: the hotbar
+   stays up under it.)
+4. Admin PLAY: Grasslands at wave 60: the run starts with 5 slots ("Turrets 0/5 · Structures 0/5"), without the pop.
+   At wave 90: 6. At wave 10: 3.
+5. With rebirths 2 (PROGRESS): wave 1 reads 5 turrets / 4 structures, wave 26 6 / 5 (rebirths and wave slots add).
+   The hotbar shows at most 6 slots (keys 1 to 6) even when the cap is higher; the cap itself still counts.
+6. Checkpoint (real saves, or the in-memory save in one playtest): play to wave 51 in a solo run, leave at the
+   checkpoint, CONTINUE: the run starts with "Turrets n/5" and every turret the checkpoint had is back (also if there
+   were 5).
+7. Co-op (forced co-op flag): both players get the slots at the same waves.
+8. Back in the lobby the caps read 3/3 again (`TurretLimit` 3 with no rebirths).
+9. Output stays clean.
 
 ### Luck hexes 3x (2026-12-17)
 1. Upgrades: the Luck hex cards read +60%, +60%, +90%, +90%, +120%, +150%, +180%, +240%, +300%, +360% (Luck I to X);
@@ -1050,15 +1105,15 @@ script).
 6. No error or warning starting with "[PlayLog]" in the Output; a wave of 300 shows no hitch from it.
 
 ### Grasslands climb and the one-turret clear (2026-12-18)
-"yes i agree, with that rule but i still think the divine to infinite turrets shuold be able to solo clear": Grasslands
-keeps its numbers up to wave 25, then its monsters grow 11.7% a wave (`Worlds` Grasslands `Waves.LateGrowthFrom` 25,
-`LateGrowthPerWave` 1.1168, `WaveMath` strength; re-tuned for the monster variety on 2026-12-18). Numbers to expect:
-`lune run tools/balance/spot_check.luau`.
-1. Admin PLAY: Grasslands at wave 25, 50, 75 and 99 (daytime; TOOLS "Toggle night" makes them 1.25x). Health (the
-   `Health` attribute or the health bar): a Goblin Raider at wave 25 325 (as before) and at wave 50 5.67K. It leaves
-   after wave 55 (the acts, D35), so at wave 75 read a Timber Wolf: 61K; at wave 99 a Timber Wolf 713K, a Rusted Knight
-   2.01M, a Ruin Gargoyle 4.01M. An elite (ring of light, badge on its bar) has 4x. Boss wave 50 (Grizzly Alpha) 483K;
-   the wave-100 Verdant Colossus 84.1M.
+"yes i agree, with that rule but i still think the divine to infinite turrets shuold be able to solo clear": from
+wave 26 Grasslands' monsters grow 10.5% a wave (`Worlds` Grasslands `Waves.LateGrowthFrom` 25, `LateGrowthPerWave`
+1.105, `WaveMath` strength; re-tuned for the monster variety and again for the harder waves 1-25 on 2026-12-18, see
+"Harder Grasslands waves 1-25"). Numbers to expect: `lune run tools/balance/spot_check.luau`.
+1. Admin PLAY: Grasslands at waves 49, 74 and 99 (plain waves: no twist; daytime, TOOLS "Toggle night" makes them
+   1.25x). Health (the `Health` attribute or the health bar): at wave 49 a Goblin Raider 17.4K and a Grizzly Brute
+   78.3K; at wave 74 a Timber Wolf 143K; at wave 99 a Timber Wolf 1.43M, a Rusted Knight 4.04M, a Ruin Gargoyle 8.07M
+   (about twice the numbers before the early waves got harder: you have up to 3 more turrets by then, D4). An elite
+   (ring of light, badge on its bar) has 4x. Boss wave 50 (Grizzly Alpha) 680K; the wave-100 Verdant Colossus 86.3M.
 2. One turret alone (god mode on, admin ITEMS, the turret at the plaza centre, stand 9 studs south of it, TOOLS
    "Toggle night" to night): `StarbinderArbalest` (the weakest Divine) clears wave 99 in about the time the 2026-12-16
    table gives Legendary+ turrets (27–49 s: it still kills every regular monster in one shot; an elite takes a few),
@@ -1067,13 +1122,35 @@ keeps its numbers up to wave 25, then its monsters grow 11.7% a wave (`Worlds` G
 3. For contrast, the same with `NebulaNeedler` (the weakest Mythic) and `HexboltArbalest` (the weakest Legendary):
    at wave 99 monsters pile up and reach you (they no longer kill every monster in one shot; the model says they keep
    up with about a third and a fiftieth of the horde).
-4. A new player (admin PROGRESS: set as new player; PLAY SOLO Grasslands, Auto Roll and AUTO WAVE on, don't help):
-   the first 25 waves feel as before; from wave 26 the monsters get tougher every wave, and the run ends before wave
-   50. The play log (`PLAYLOG_RUN`) records where.
-5. Desert wave 1 (admin PLAY): a Dune Scuttler has 243K health (9.12K before 2026-12-18), still less than a late
+4. A new player: see "Harder Grasslands waves 1-25" step 3.
+5. Desert wave 1 (admin PLAY): a Dune Scuttler has 259K health (9.12K before 2026-12-18), still less than a late
    Grasslands monster.
 6. Co-op (forced co-op flag): Grasslands Run Stats' Luck reads x250K (the preset, was x30).
 7. Output stays clean.
+
+### Harder Grasslands waves 1-25 (2026-12-18, D20)
+"make waves 1-25 harder now": Grasslands' first 25 waves no longer keep their 2026-12-15 numbers. The balance model
+sets them by how hard they are for a new player (`Early` in `tools/balance/targets.json`): its 3 turrets use about 30%
+of their damage on wave 1, 60% on wave 24 and 65% on the wave-10 boss (13%, 20% and 43% before). That gives Grasslands
+`Waves.HealthMult` 2.72, `HealthGrowthPerWave` 1.051 and `BossHealthMult` 1.04 (were 1, 1.03 and 2.5). Numbers to
+expect: `lune run tools/balance/spot_check.luau`.
+1. Admin PLAY: Grasslands at wave 1, 10 and 24 (daytime). Health (the `Health` attribute or the health bar): a Goblin
+   Raider 435 at wave 1 (160 before), 680 at wave 10, 1.37K at wave 24; at wave 24 a Shield Beetle 3.07K. The wave-10
+   boss (Tusk Matriarch) 26.6K, the wave-20 boss (Elder Treant) 43.7K.
+2. Hits on you are as before (a regular monster at wave 50: 8.05; the last boss 670.79, 2 hits). Hits on structures
+   (they follow the monsters' strength, `WaveMath.StructureDamage`, now x0.051): 6 at wave 1 as before, 33.3 at wave 50
+   (20.1 before), 4.44K at wave 99 (3.25K before); from Desert on they are lower than before (Desert wave 1: 421, was
+   581).
+3. A new player (admin PROGRESS: SET AS NEW PLAYER; PLAY SOLO Grasslands with Auto Roll and AUTO WAVE on, and let the
+   bot play it as in Part 14 of the day brief, or play it yourself without helping): the 20 free rolls get you through
+   the first waves, but monsters take several hits each from wave 1, the wave-10 and wave-20 bosses are a real fight,
+   and the run ends around the wave-30 boss (the model's new player; it ended at the wave-40 boss before). The Studio bot died
+   at waves 22 to 31 at the old, easier numbers, so expect it sooner: write down the last wave. With the play log on,
+   save it as `tools/balance/measured/play-<date>-bot-early.csv` (`tools/balance/playlog_extract.py`); its `load`
+   column should read about 0.3 on wave 1 and 0.6 on wave 24.
+4. Then the same player again with the admin MONSTERS HEALTH slider at x0.5 and at x2 (TESTING "Admin MONSTERS tab"):
+   note how far each gets. This is for the user to judge the feel; don't change any number from it.
+5. Output stays clean.
 
 ### Coins clinking pickup (2026-12-18)
 "picking up cash on the ground should be a money sound", then "like a coins clinking sound": each pile of your gold

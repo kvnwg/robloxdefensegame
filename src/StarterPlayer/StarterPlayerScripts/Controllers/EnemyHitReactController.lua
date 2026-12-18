@@ -256,6 +256,7 @@ local function track(model: Instance)
 	local r = {
 		Model = model,
 		Hp = tonumber(model:GetAttribute("Health")) or 0,
+		Max = tonumber(model:GetAttribute("MaxHealth")) or 0, -- (a change: the admin MONSTERS slider, not a hit)
 		Boss = nil, -- read at the first hit (onHit)
 		StopUntil = 0,
 		ImmuneUntil = 0,
@@ -269,6 +270,11 @@ local function track(model: Instance)
 		local hp = tonumber(model:GetAttribute("Health")) or 0
 		local was = r.Hp
 		r.Hp = hp
+		local max = tonumber(model:GetAttribute("MaxHealth")) or 0
+		if max ~= r.Max then -- the admin MONSTERS slider rescaled it (EnemyService:SetAdminMults): not a hit
+			r.Max = max
+			return
+		end
 		if hp < was and hp > 0 then -- a hit (0 = killed: the ragdoll takes over)
 			onHit(r, os.clock())
 		end

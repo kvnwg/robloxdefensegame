@@ -45,6 +45,8 @@
 --   extra           monsters made this wave by powers (split copies, summoned minions) and by the admin TOOLS; they
 --                   aren't in monsters, killed, mon_hp, life, life90, one_hit or hits_kill
 --   powers          how often each monster power went off this wave, "Charge 12;Leap 4" (Services.MonsterPowers)
+--   m_hp, m_dmg     the admin MONSTERS sliders at the wave's start (x1 = the game's numbers; a change during the wave
+--                   is in the Output, "[Admin] Monster strength", and puts MonsterStrength in admin)
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -72,7 +74,7 @@ local PlayLog = {}
 local CFG = GameConfig.PlayLog or {}
 local HEADER = "run,p,t,world,wave,boss,players,coop,admin,luck,rebirths,die,monsters,killed,mon_hp,wave_s,spawn_s,peak,"
 	.. "life,life90,one_hit,hits_kill,boss_s,close,near,taken,hp_min,deaths,turrets,t_tiers,t_dps,t_best,structs,s_tiers,"
-	.. "s_hits,s_dmg,lost_t,lost_s,coins_made,coins,rolls,best,end,twist,elites,extra,powers"
+	.. "s_hits,s_dmg,lost_t,lost_s,coins_made,coins,rolls,best,end,twist,elites,extra,powers,m_hp,m_dmg"
 local RUN_HEADER = "run,world,players,coop,first_wave,last_wave,end,minutes,admin"
 local TIER = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L", Mythic = "M", Divine = "D",
 	Celestial = "Ce", Cosmic = "Co", Infinite = "I" }
@@ -218,6 +220,7 @@ local function startWave()
 		Players = 0, Coop = RunState:GetAttribute("IsCoop") == true,
 		Twist = tostring(RunState:GetAttribute("Twist") or ""), Elites = 0, Extra = 0,
 		PowersAt0 = MonsterPowers:Counts(), Powers = "", -- the power log when the wave started, what went off in it
+		MHp = (EnemyService:AdminMults()), MDmg = select(2, EnemyService:AdminMults()), -- the admin MONSTERS sliders
 		At0 = {}, -- [player] = { Luck, Rebirths, Die, Defence }
 	}
 	run.FirstWave = run.FirstWave or wave.No
@@ -307,6 +310,7 @@ local function writeRows(w)
 				num(math.max(0, coins - r.CoinsBase)), okReal and num(real) or "", num(math.max(0, rolls - r.RollsBase)),
 				r.Best > 0 and num(r.Best) or "", ended,
 				w.Twist, num(w.Elites), num(w.Extra), '"' .. w.Powers .. '"',
+				fixed(w.MHp or 1, 2), fixed(w.MDmg or 1, 2),
 			}
 			local csv = table.concat(fields, ",")
 			emit("PlayLog", HEADER, csv)
@@ -325,6 +329,10 @@ local function writeRows(w)
 						def.Turrets == 1 and "" or "s", table.concat(def.TTiers, ","), short(def.Dps)),
 					a.Luck and short(a.Luck) or "?",
 					ended ~= "" and (" · run ended: " .. ended) or ""))
+				if (w.MHp or 1) ~= 1 or (w.MDmg or 1) ~= 1 then
+					print(("[PlayLog] run %d p%d · wave %d played with the admin MONSTERS sliders: health x%g, damage x%g"):format(
+						run.No, run.Index[p] or 0, w.No, w.MHp or 1, w.MDmg or 1))
+				end
 				if w.Twist ~= "" or w.Elites > 0 or w.Extra > 0 or w.Powers ~= "" then
 					print(("[PlayLog] run %d p%d · wave %d monsters: %s%d elite%s, %d more made by powers%s"):format(
 						run.No, run.Index[p] or 0, w.No, w.Twist ~= "" and ("twist " .. w.Twist .. ", ") or "", w.Elites,

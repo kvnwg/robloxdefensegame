@@ -1045,10 +1045,18 @@ function PlacementService:Place(player, uid, spec)
 	do
 		local maxT, maxS = require(script.Parent.LuckService):PlaceLimits(player)
 		local t, s = self:CountKinds(player)
+		-- the next run slot (LuckService:WaveSlots), if this run has one left
+		local L = GameConfig.Placement.Limits
+		local more = "Rebirth for more"
+		local step = tonumber(L.WaveStep) or 0
+		local slots = require(script.Parent.LuckService):WaveSlots()
+		if step > 0 and slots < (tonumber(L.WaveSlotsMax) or 3) then
+			more = ("Clear wave %d or rebirth for more"):format((slots + 1) * step)
+		end
 		if item.Category == "Turret" and t >= maxT then
-			return false, ("Turret limit reached (%d/%d). Rebirth for more, or pick one up."):format(t, maxT)
+			return false, ("Turret limit reached (%d/%d). %s, or pick one up."):format(t, maxT, more)
 		elseif item.Category == "Structure" and s >= maxS then
-			return false, ("Structure limit reached (%d/%d). Rebirth for more, or pick one up."):format(s, maxS)
+			return false, ("Structure limit reached (%d/%d). %s, or pick one up."):format(s, maxS, more)
 		end
 	end
 
@@ -2042,6 +2050,20 @@ function PlacementService:Init()
 	end
 	Players.PlayerAdded:Connect(function(p) task.delay(3, function() self:SyncLimits(p) end) end)
 	for _, p in ipairs(Players:GetPlayers()) do task.defer(function() self:SyncLimits(p) end) end
+	-- run slots (user request 2026-12-18, LuckService:WaveSlots): the caps grow with the waves cleared, so every
+	-- player's TurretLimit / StructureLimit follow RunState (a wave cleared, a CONTINUE, an admin jump, the run ending)
+	local capsQueued = false
+	local function resyncCaps()
+		if capsQueued then return end
+		capsQueued = true
+		task.defer(function()
+			capsQueued = false
+			for _, p in ipairs(Players:GetPlayers()) do self:SyncLimits(p) end
+		end)
+	end
+	for _, name in ipairs({ "Wave", "WaveLive", "Mode" }) do
+		RunState:GetAttributeChangedSignal(name):Connect(resyncCaps)
+	end
 	Remotes.PickupRequest.OnServerEvent:Connect(function(player, id)
 		if not require(script.Parent.RateLimit)(player, "Pickup", 0.25) then return end
 		self:Pickup(player, id)

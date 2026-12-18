@@ -38,7 +38,20 @@ return {
 		{ Id = "Items", Text = "Items", Icon = "Turret" },
 		{ Id = "Progress", Text = "Progress", Icon = "Upgrades" },
 		{ Id = "Play", Text = "Play", Icon = "Play" },
+		{ Id = "Monsters", Text = "Monsters", Icon = "Boss" },
 		{ Id = "Tools", Text = "Tools", Icon = "Settings" },
+	},
+	-- MONSTERS (user request 2026-12-18, "i should get a slider for monster damage and health, whatever i set it to
+	-- should be the new strenght for that round in admin. i'll prompt the terminal when i want it to be applied and
+	-- saved."): multipliers on every monster's health and on every hit it lands, from the monsters alive now on
+	-- (EnemyService:SetAdminMults). They last until changed or the server closes and are never saved; the Output and
+	-- the play log (m_hp, m_dmg) record them with the world and wave, for the terminal to put into the game's numbers.
+	-- Steps: the slider's stops (x1 in the middle); Chips: quick picks; Min / Max: what a typed value is held to.
+	MonsterStrength = {
+		Steps = { 0.1, 0.15, 0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 15, 20 },
+		Chips = { 0.5, 1, 2, 3, 5, 10 },
+		Min = 0.05, Max = 50,
+		SliderWidth = 330,
 	},
 	WaveChips = { 1, 10, 25, 50, 75, 82, 90, 99, 100 }, -- quick picks beside the wave steppers
 	LevelChips = { 0, 1, 2, 3, 5, 8, 10 }, -- quick picks for "every upgrade branch to level n"

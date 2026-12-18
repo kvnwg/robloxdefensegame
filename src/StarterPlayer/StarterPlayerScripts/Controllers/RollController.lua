@@ -312,10 +312,19 @@ function RollController:Start()
 	end
 	local equipGlow = UIKit.new("UIStroke", { Thickness = 0, Color = UIKit.Yellow, Transparency = 0.3 }, equipBtn)
 	equipGlow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	local shownLimits, limitPunchAt = nil, 0
 	local function refreshLimits()
 		local t, tl = player:GetAttribute("TurretsPlaced") or 0, player:GetAttribute("TurretLimit") or 3
 		local st, sl = player:GetAttribute("StructuresPlaced") or 0, player:GetAttribute("StructureLimit") or 3
 		limitLabel.Text = ("Turrets %d/%d  ·  Structures %d/%d"):format(t, tl, st, sl)
+		-- a run slot opened (every 25 waves cleared, user request 2026-12-18): the button bounces
+		local runState = ReplicatedStorage:FindFirstChild("RunState")
+		if shownLimits and (tl > shownLimits[1] or sl > shownLimits[2]) and runState and runState:GetAttribute("Mode") == "Run"
+			and os.clock() - limitPunchAt > 0.5 then
+			limitPunchAt = os.clock()
+			UIKit.punch(equipBtn, 1.12, 0.45)
+		end
+		shownLimits = { tl, sl }
 	end
 	for _, k in ipairs({ "TurretsPlaced", "TurretLimit", "StructuresPlaced", "StructureLimit" }) do
 		player:GetAttributeChangedSignal(k):Connect(refreshLimits)

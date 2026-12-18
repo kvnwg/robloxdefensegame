@@ -519,6 +519,11 @@ UI.Hotbar = {
 	MinSlots = 3, MaxSlots = 6,                            -- one slot per turret you may place (TurretLimit)
 	DragStartPixels = 10,                                  -- pointer travel before a press becomes a drag
 	ChipLift = 78,                                         -- the floating card sits this far above a finger
+	-- a slot that unlocks in a run (every 25 waves cleared, user request 2026-12-18): gold ring and NEW SLOT tag
+	Unlock = {
+		PopSeconds = 0.42, RingSeconds = 1.1, RingGrow = 22, RingThickness = 4,
+		TagText = "NEW SLOT", TagWidth = 70, TagHeight = 20, TagSeconds = 2.6, Sound = "LevelUp",
+	},
 }
 
 -- Item cards in the TURRETS / STRUCTURES panels (InventoryController; user request 2026-12-14: "the items when u

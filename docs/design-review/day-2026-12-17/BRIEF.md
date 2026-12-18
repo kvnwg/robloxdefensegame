@@ -9,6 +9,8 @@ Last night's batch is done (`../batch-2026-12-16/STUDIO.md`). This is today's wo
 - Back up Studio to `src/`, run `python tools/verify_export.py`, then commit and push.
 - Write the results in `STUDIO.md` in this folder, one section per part.
 - End every reply with `Still open: N (short names)`.
+- Run independent work at the same time in subagents (the user, 2026-12-18: "also u should create sub agents so u
+  can do these tasks at the same time"). Studio checks stay one at a time; see Part 17.
 
 **You share Studio with the user today.** They may play in it themselves: their own run, the sounds by ear, the new
 structures. Parts 1 and 2 don't use Studio, so do them first.
@@ -527,6 +529,79 @@ What changed (the details are D35 in CLAUDE.md and the `docs/BUILT.md` entry "Mo
 7. The FIXES lines ask for waves 30, 55 and 80; those are boss and twist waves now, so the checks use the plain waves
    next to them (33, 58, 83) and every boss wave on its own. Say so in the proof.
 
+## Part 17: harder waves 1-25, a slot every 25 waves, the monster sliders, ready to sync (added 2026-12-18)
+Asked in the cloud chat on 2026-12-18; the code is in `src/`. FIXES lines (2026-12-18):
+- "make waves 1-25 harder now"
+- "make it so that u can unlock 1 new turret and 1 new structure every 25 rounds. so 3 becomes 4 turrets allowed to palce"
+- "i should get a slider for monster damage and health, whatever i set it to should be the new strenght for that round
+  in admin. i';ll prompt the terminal when i want it to be applied and saved."
+- "also i think make the turrets 5x weaker": decided with the user to try it with the HEALTH slider first (x5 plays
+  like turrets 5x weaker). No turret numbers change; leave that line open for the user.
+
+**Work in parallel** (the user, 2026-12-18: "also u should create sub agents so u can do these tasks at the same
+time"; now in CLAUDE.md's Working agreement): Studio is one at a time, so do the Studio checks yourself and give
+subagents what doesn't need Studio, at the same time: e.g. one reads the diff of these 15 files for anything that
+won't run in Studio, one prepares the screenshot critique notes as your screenshots come in, one extracts and checks
+the play logs. Paste each its FIXES lines.
+
+What changed (details: D4, D20 and D32 in CLAUDE.md, the `docs/BUILT.md` entries "Harder Grasslands waves 1-25",
+"A slot every 25 waves" and "Admin MONSTERS tab"):
+- Grasslands' first 25 waves are harder. The balance model now sizes them by how much of a new player's damage they
+  take: about 30% on wave 1, 60% on wave 24 and 65% on the wave-10 boss (13%, 20% and 43% before). Monster health
+  x2.72 and +5.1% a wave (were x1 and +3%); a Goblin Raider has 435 health on wave 1 (160 before). The model's new
+  player now loses at the wave-30 boss (the wave-40 boss before). From wave 26 monsters grow 10.5% a wave, so late
+  Grasslands monsters are about twice as tough as before; the extra slots make up for it, and a skipped rebirth still
+  stops you around wave 90. The re-tune also moved the other worlds' monster numbers, the dice from Starsteel up and
+  the hits on structures (`StructureDamageMult` 0.051).
+- Every 25 waves cleared in a run add 1 turret and 1 structure slot (waves 26-50 +1, 51-75 +2, 76-100 +3), on top of
+  the rebirths. The turret hotbar grows the new slot with a NEW SLOT pop and fills it, EQUIP BEST bounces.
+- The admin panel has a MONSTERS tab: HEALTH and DAMAGE sliders that multiply every monster from that moment (the ones
+  alive too, keeping their share of health). Nothing is saved. The Output and the play log record every value with
+  its world and wave.
+
+**Sync** as in Part 9, after Part 16. In git since Part 16 (15 scripts):
+- Data: `Worlds` (every world's `Waves` numbers), `Dice` (prices from Starsteel up), `GameConfig`
+  (`Placement.Limits` `WaveStep` / `WaveSlotsMax`, `Combat.StructureDamageMult` 0.051), `UI` (`Hotbar.Unlock`),
+  `Admin` (the `Monsters` tab, `MonsterStrength`);
+- Services: `LuckService`, `PlacementService`, `EnemyService`, `RunManager`, `AdminService`, `PlayLog`;
+- Controllers: `TurretHotbarController`, `RollController`, `AdminController`, `EnemyHitReactController`;
+- tools only (nothing in Studio): `tools/balance/` (`sim.py`, `tune.py`, `report.py`, `targets.json`, `out/`),
+  `docs/design-review/balance/REPORT.md` and `MODEL.md`, `docs/design-review/monster-variety/BALANCE-CHECKS.md`.
+
+**Check, then move the FIXES lines to Done with the proof:**
+1. TESTING "Admin MONSTERS tab" steps 1 to 9, desktop and phone. It is UI, so the design bar applies: screenshot the
+   tab at both sizes (x1 and HEALTH x5), critique, fix, screenshot again, at least 2 rounds; save the final ones in
+   `docs/design-review/admin-monsters/` with a NOTE.md. Copy one `[Admin] Monster strength: ...` Output line and one
+   PLAYLOG row ending in `5.00,1.00` into the FIXES line as the proof.
+2. TESTING "A turret and structure slot every 25 waves" steps 1 to 9. Screenshots of the hotbar growing (the NEW SLOT
+   pop mid-animation and settled), desktop and phone, two critique rounds, in `docs/design-review/run-slots/` with a
+   NOTE.md. Write the `TurretLimit` / `StructureLimit` player attributes at waves 24, 26, 51, 76 and after a CONTINUE
+   from wave 51 into the FIXES line.
+3. TESTING "Harder Grasslands waves 1-25" steps 1 to 5, then "Grasslands climb and the one-turret clear" steps 1, 2, 3
+   and 5 again (their numbers changed). Compare health with `lune run tools/balance/spot_check.luau`. For the one-turret
+   runs write the times as in Part 14 step 2: `StarbinderArbalest` and `CometTailPrism` at night must still clear wave
+   99 and the wave-100 boss; if one doesn't, say by how much.
+4. The bot on a fresh profile at the new numbers (as in Part 14 step 3), saved as
+   `tools/balance/measured/play-2026-12-18-bot-early`: write its last wave and the `load` column on waves 1, 10 and 24
+   into the FIXES line "make waves 1-25 harder now". Then the bot again with the HEALTH slider at x0.5 and at x2: last
+   waves only.
+5. Don't change any balance number from these results. The user picks the strength by feel with the sliders.
+
+**When the user tells you to apply and save slider values** ("i'll prompt the terminal when i want it to be applied
+and saved"):
+1. Collect what they played with: the `[Admin] Monster strength: ...` lines in the Output and the `m_hp` / `m_dmg`
+   columns of the play log (`python tools/balance/playlog_extract.py`). Read them back to the user per world and wave
+   range ("Grasslands waves 1-25: health x3, damage x1; ...") and ask which ones to keep.
+2. Write the kept values, word for word with the world and waves, into the FIXES line "i should get a slider ..." and
+   into `tools/balance/measured/feel-<date>.md`, with the commit of the data they were played on (`git log -1`).
+   Commit and push that.
+3. The game's monster numbers are tuned numbers (D20: never hand-edit them; changing one breaks the rebirth times and
+   walls the model keeps). Turning the values into the game's numbers is a balance-model run with new targets (it may
+   move rebirth times or walls, which the user then decides on). Tell the user the values are saved and give them this
+   line to paste into the cloud chat: "Apply the slider values in tools/balance/measured/feel-<date>.md through the
+   balance model". If the user wants it done here instead: follow `docs/design-review/balance/MODEL.md` (needs Python 3
+   and Lune), show the user what moves before you push, and never hand-edit a tuned number.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
@@ -543,3 +618,7 @@ In plain words:
 - for Part 16: whether each act, boss, power, twist and elite showed up as TESTING says, what you changed after the
   screenshot critiques, the six one-turret results against the model, and the frame cost at 300 monsters; and ask the
   user to listen to the new monster sounds and pick among the candidates in the NOTE.
+- for Part 17: the MONSTERS tab and the new hotbar slot after your critique rounds (what you changed), the caps you
+  saw at waves 24, 26, 51 and 76 and after a CONTINUE, the one-turret times on the new numbers, and the bot's last wave
+  at x1, x0.5 and x2; and remind the user that the HEALTH slider at x5 is how to try "turrets 5x weaker", and that
+  when they like a strength they can tell you to apply and save it.

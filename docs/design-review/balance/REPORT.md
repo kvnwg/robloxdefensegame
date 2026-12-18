@@ -4,21 +4,23 @@ Written by `tools/balance/report.py` from the tuned numbers in `tools/balance/ou
 
 ## In short
 
-- **The game now** (the data in `src/`): the reference player gets stuck at Sky 99 with 4 rebirths and never clears all 8 worlds. The data was tuned before the model's latest inputs (the Studio measurements in `calibration.json`: since 2026-12-17, laser lines and auras hit far fewer monsters than the model guessed, and the game changes since); the tuned numbers below take them in.
+- **The game now** (the data in `src/`): the reference player clears all 8 worlds in 24.3 h.
 
-- **Tuned:** rebirths at 0.5, 2.2, 6.8, 14.0, 28.2 h (targets -, -, 7, 14, 28), all 8 worlds in 28 h. Skip a rebirth and you hit a wall (0 rebirths: Grasslands 89, 1 rebirth: Desert 79, 2 rebirths: Snow 89, 3 rebirths: Ocean 84).
+- **Tuned:** rebirths at 0.8, 3.0, 7.0, 14.2, 27.9 h (targets -, -, 7, 14, 28), all 8 worlds in 28 h. Skip a rebirth and you hit a wall (0 rebirths: Grasslands 89, 1 rebirth: Desert 79, 2 rebirths: Snow 87, 3 rebirths: Ocean 84).
 
-- **Grasslands gets harder** (your 'yes' of 2026-12-18): waves 1 to 25 stay as they were, then monsters grow 11.7% a wave instead of 3%, so a player who never rebirths gets stuck around wave 90, and the first rebirth (at wave 50) is what gets you through it. One Divine or rarer turret alone still clears every Grasslands wave; Legendary and Mythic turrets no longer do (section 2).
+- **Grasslands' first 25 waves are harder** (your 'make waves 1-25 harder now', 2026-12-18): a new player's turrets use about 30% of their damage on wave 1 and 60% on wave 24 (13% and 20% before), so the first bosses are a real test. A new player's first run now ends at the wave-30 boss (at the wave-40 boss before). From wave 26 monsters grow 10.5% a wave, so a player who never rebirths still gets stuck around wave 90. One Divine or rarer turret alone still clears every Grasslands wave (section 2).
+
+- **A turret and a structure slot every 25 waves** (your ask of 2026-12-18): the model fights waves 26–50 with one more turret, 51–75 with two and 76–100 with three, on top of what rebirths add, and the tuned numbers count them.
 
 - **Monster variety** (your 'also i need more monster variance' and 'please balance accordingly', 2026-12-18): the model now knows who comes in each act, the two-boss waves, the wave twists and elites, and what each monster power adds to the damage a wave takes to kill (split copies, heals, wards, front shields, burrowing, boss minions; `monsters.py`, which matches the game's `WaveMath` on every wave). The tuned numbers take them in. A new cast doesn't make a wave jump in health (`Waves.MixFrom`), and a twist wave brings a normal wave's health in another shape (section 2). Bombers', ranged and slam hits on structures and players aren't in the model yet.
 
-- **Worlds 6–8 are COMING SOON** in the game today, so until they open you get 4 rebirths (at 14.0 h) and Volcano is the end (cleared at 19.9 h) (section 1).
+- **Worlds 6–8 are COMING SOON** in the game today, so until they open you get 4 rebirths (at 14.2 h) and Volcano is the end (cleared at 19.0 h) (section 1).
 
-- **What changes:** dice need rebirths (each rebirth unlocks the next group) and get new prices; every world gets a monster strength (HealthMult, growth a wave, boss health); monsters hit walls and rooms harder as they get stronger (`StructureDamageMult` 0.075); Roll Speed gets cheaper; co-op presets get the Luck a party needs; 12 new items fill the flat stretches of the item ladder.
+- **What changes:** dice need rebirths (each rebirth unlocks the next group) and get new prices; every world gets a monster strength (HealthMult, growth a wave, boss health); monsters hit walls and rooms harder as they get stronger (`StructureDamageMult` 0.051); Roll Speed gets cheaper; co-op presets get the Luck a party needs; 12 new items fill the flat stretches of the item ladder.
 
 - **Decided 2026-12-16:** the last boss takes 2 hits to kill you (section 5); the rebirth steps count your solo records only, and co-op clears still unlock worlds (section 8).
 
-- **Still a guess until your play log comes in:** the model's new player is stronger than the Studio bot (it first loses at wave 39, where the bot died at waves 22 to 31), so the first 25 waves are held where the game has them, not where the model would put them.
+- **Still a guess until you've played it:** the model's new player is stronger than the Studio bot (the bot died at waves 22 to 31 at the old, easier numbers), so a real first run may end sooner than the model's. Play it with the admin MONSTER HEALTH slider and tell the terminal what felt right.
 
 
 ## 1. The journey: rebirths and walls
@@ -27,60 +29,60 @@ The reference player plays solo with Auto Roll and AUTO WAVE on, buys the best v
 
 |  | Needs | Now | Target | Tuned |
 | --- | --- | --: | --: | --: |
-| Rebirth 1 | reach wave 50 | 0.5 h | - | 0.5 h |
-| Rebirth 2 | clear Grasslands | 2.4 h | - | 2.2 h |
-| Rebirth 3 | clear Desert | 7.2 h | 7 h | 6.8 h |
-| Rebirth 4 | clear Swamp | 20.3 h | 14 h | 14.0 h |
-| Rebirth 5 | clear Sky Realm | never | 28 h | 28.2 h |
-| Whole game | clear all 8 worlds | never |  | 28.2 h |
+| Rebirth 1 | reach wave 50 | 0.5 h | - | 0.8 h |
+| Rebirth 2 | clear Grasslands | 1.9 h | - | 3.0 h |
+| Rebirth 3 | clear Desert | 5.6 h | 7 h | 7.0 h |
+| Rebirth 4 | clear Swamp | 12.4 h | 14 h | 14.2 h |
+| Rebirth 5 | clear Sky Realm | 24.3 h | 28 h | 27.9 h |
+| Whole game | clear all 8 worlds | 24.3 h |  | 27.9 h |
 
-The first two rebirths have no target (-): they come when the reference player reaches wave 50 and clears Grasslands, whose climb from wave 26 puts the wall of a player with no rebirth at wave 90 (section 2).
+The first two rebirths have no target (-): they come when the reference player reaches wave 50 and clears Grasslands, whose first 25 waves are set by how hard they are for a new player and whose climb from wave 26 puts the wall of a player with no rebirth at wave 90 (section 2).
 
-**Ocean Islands, Haunted Forest and Sky Realm are COMING SOON in the game today** (`Data.Lobby.ComingSoon`). Until they open, Volcano is the end: the reference player has 4 rebirths at 14.0 h and clears Volcano at 19.9 h, and the next rebirth waits for the closed worlds. The numbers here are for all 8 worlds, ready for when they open.
+**Ocean Islands, Haunted Forest and Sky Realm are COMING SOON in the game today** (`Data.Lobby.ComingSoon`). Until they open, Volcano is the end: the reference player has 4 rebirths at 14.2 h and clears Volcano at 19.0 h, and the next rebirth waits for the closed worlds. The numbers here are for all 8 worlds, ready for when they open.
 
 **Walls.** From each rebirth point, the same player keeps playing without rebirthing, for up to twice as long as the next rebirth takes, or until 60 runs in a row bring nothing new. Where they end up stuck:
 
 | Player | Played on for | Target wall | Stuck at | Best die by then | Luck |
 | --- | --: | --- | --- | --- | --: |
-| 0 rebirths | 3.8 h | Grasslands 90 | Grasslands 89 | Ruby | 1.87K |
-| 1 rebirth | 9.6 h | Desert 90 | Desert 79 | Platinum | 480K |
-| 2 rebirths | 15.0 h | Snow 90 | Snow 89 | Sunfire | 840M |
-| 3 rebirths | 15.8 h | Ocean 90 | Ocean 84 | Quasar | 5.91T |
+| 0 rebirths | 4.8 h | Grasslands 90 | Grasslands 89 | Ruby | 1.87K |
+| 1 rebirth | 8.2 h | Desert 90 | Desert 79 | Platinum | 480K |
+| 2 rebirths | 15.2 h | Snow 90 | Snow 87 | Sunfire | 840M |
+| 3 rebirths | 27.9 h | Ocean 90 | Ocean 84 | Quasar | 6.56T |
 
 ![Progress over time](progress.svg)
 
 
 
-**The Day-7 free rebirth** of the daily streak counts as a full rebirth with nothing reset (it opens the next dice group and the next rebirth needs the next step). A player who plays a little every day gets more of them before the end, so it works as a catch-up for light players (playing without it: Sky Realm at 28.2 h):
+**The Day-7 free rebirth** of the daily streak counts as a full rebirth with nothing reset (it opens the next dice group and the next rebirth needs the next step). A player who plays a little every day gets more of them before the end, so it works as a catch-up for light players (playing without it: Sky Realm at 27.9 h):
 
 | Plays | Free rebirths on the way | Sky Realm cleared after (hours played) |
 | --- | --: | --: |
-| 1 h a day | 2 | 18.7 h |
-| 2 h a day | 1 | 24.6 h |
-| 4 h a day | 0 | 28.2 h |
+| 1 h a day | 2 | 21.4 h |
+| 2 h a day | 1 | 24.5 h |
+| 4 h a day | 0 | 27.9 h |
 
 ## 2. Monster strength per world
 
-Monster health = the data's health x the world's **HealthMult** x **growth**^(wave - 1) (all the existing multipliers stay). **Grasslands keeps its numbers up to wave 25** (`Keep` in `targets.json`): the Studio bot runs of 2026-12-17 ended a new player's first run at waves 22 to 31, so that stays as it is. **From wave 26 its monsters grow 11.7% a wave** (`Waves.LateGrowthFrom`, `LateGrowthPerWave`), so a player without a rebirth gets stuck around wave 90 and needs the first rebirth (wave 50) to clear it (your 'yes' of 2026-12-18 to dropping the rule that every Legendary or rarer turret clears any Grasslands round fast). One Divine or rarer turret alone still clears every Grasslands wave (the table after this one). The other worlds climb about 5% a wave, so each run starts easy and your Luck decides how far you get. A new world starts like the last world's wave *step back* (easier than the last world's end, so a world you just unlocked is playable). Every 10 waves a boss; the last boss of a world is the toughest. Boss health is set so a boss takes about as much Luck as the waves around it (Grasslands' bosses keep their size next to the waves; its last boss is fitted).
+Monster health = the data's health x the world's **HealthMult** x **growth**^(wave - 1) (all the existing multipliers stay). **Grasslands' first 25 waves are set by how hard they are for a new player** (`Early` in `targets.json`; your 'make waves 1-25 harder now' of 2026-12-18): a fresh profile (the die its starting Coins buy, 3 turrets) uses about 30% of its turrets' damage on wave 1, 60% on wave 24 and 65% on the wave-10 boss. Until then Grasslands kept its 2026-12-15 numbers, where the same player used 13%, 20% and 43%. That gives Grasslands health x2.72 and 5.1% more a wave. **From wave 26 its monsters grow 10.5% a wave** (`Waves.LateGrowthFrom`, `LateGrowthPerWave`), so a player without a rebirth gets stuck around wave 90 and needs the first rebirth (wave 50) to clear it. One Divine or rarer turret alone still clears every Grasslands wave (the table after this one). Every 25 waves cleared in a run add a turret slot (your ask of 2026-12-18; `Placement.Limits.WaveStep`), so waves 26, 51 and 76 on are fought with 1, 2 and 3 more turrets, and the model counts them. The other worlds climb about 5% a wave, so each run starts easy and your Luck decides how far you get. A new world starts like the last world's wave *step back* (easier than the last world's end, so a world you just unlocked is playable). Every 10 waves a boss; the last boss of a world is the toughest. Boss health is set so a boss takes about as much Luck as the waves around it (Grasslands' bosses are sized by its first boss; its last boss is fitted).
 
 | World | Growth a wave | HealthMult | Monster wave 1 | Monster wave 99 | Last boss | Step back |
 | --- | --: | --: | --: | --: | --: | --: |
-| Grasslands | 1.030 -> 1.030, from wave 26: 1.117 | x1 | 160 -> 160 | 1.39M -> 1.32M | 131M -> 96.6M |  |
-| Desert | 1.050 -> 1.050 | x759 | 199K -> 243K | 27.4M -> 33.5M | 1.24B -> 1.13B | 28 waves |
-| Snow | 1.050 -> 1.050 | x8.77K | 6.85M -> 5.61M | 1.04B -> 850M | 85.8B -> 96B | 62 waves |
-| Swamp | 1.050 -> 1.050 | x25.7K | 31.9M -> 28.8M | 5.46B -> 4.92B | 225B -> 232B | 80 waves |
-| Volcano | 1.050 -> 1.050 | x111K | 151M -> 149M | 25.3B -> 25B | 682B -> 1.03T | 80 waves |
-| Ocean Islands | 1.050 -> 1.050 | x409K | 722M -> 785M | 115B -> 125B | 2.89T -> 2.68T | 80 waves |
-| Haunted Forest | 1.050 -> 1.050 | x2.4M | 6.34B -> 6.24B | 1T -> 986B | 66.3T -> 64T | 76 waves |
-| Sky Realm | 1.050 -> 1.050 | x15.6M | 56B -> 49.9B | 8.91T -> 7.94T | 194T -> 161T | 76 waves |
+| Grasslands | 1.030 -> 1.051, from wave 26: 1.105 | x2.72 | 160 -> 435 | 1.32M -> 2.66M | 96.6M -> 99.2M |  |
+| Desert | 1.050 -> 1.050 | x810 | 243K -> 259K | 33.5M -> 35.7M | 1.13B -> 1.74B | 38 waves |
+| Snow | 1.050 -> 1.050 | x11.6K | 5.61M -> 7.42M | 850M -> 1.12B | 96B -> 140B | 58 waves |
+| Swamp | 1.050 -> 1.050 | x30.3K | 28.8M -> 33.9M | 4.92B -> 5.8B | 232B -> 273B | 81 waves |
+| Volcano | 1.050 -> 1.050 | x117K | 149M -> 157M | 25B -> 26.4B | 1.03T -> 825B | 81 waves |
+| Ocean Islands | 1.050 -> 1.050 | x383K | 785M -> 735M | 125B -> 117B | 2.68T -> 3.32T | 82 waves |
+| Haunted Forest | 1.050 -> 1.050 | x2.64M | 6.24B -> 6.86B | 986B -> 1.08T | 64T -> 63.9T | 74 waves |
+| Sky Realm | 1.050 -> 1.050 | x20.2M | 49.9B -> 64.6B | 7.94T -> 10.3T | 161T -> 173T | 73 waves |
 
 **One turret alone on Grasslands** (your ask of 2026-12-18: "the divine to infinite turrets should be able to solo clear"). The weakest turret of each tier, alone, with no mutation, no DPS trait, no upgrade and no rebirth, against every wave, the bosses and the last boss included, at night (monsters 1.25x tougher). *Load* is how much of the turret's damage its hardest wave needs, as the model judges a wave: 1 = it just holds, above 1 the wave gets through. The tuner keeps Divine and rarer at 0.8 or less, a margin for what the model can't see.
 
 | Tier | Turrets | Weakest | Now: hardest wave, load | Tuned: hardest wave, load | Clears alone |
 | --- | --: | --- | --: | --: | --- |
-| Legendary | 7 | Hexbolt Arbalest | wave 100: 112.47 | wave 100: 95.90 | no |
-| Mythic | 6 | Nebula Needler | wave 100: 4.34 | wave 100: 4.10 | no |
-| Divine | 5 | Starbinder Arbalest | wave 100: 0.82 | wave 100: 0.80 | yes |
+| Legendary | 7 | Hexbolt Arbalest | wave 100: 95.90 | wave 100: 155.04 | no |
+| Mythic | 6 | Nebula Needler | wave 100: 4.10 | wave 100: 7.56 | no |
+| Divine | 5 | Starbinder Arbalest | wave 100: 0.80 | wave 100: 0.80 | yes |
 | Celestial | 4 | Comet Tail Prism | wave 95: 0.42 | wave 95: 0.42 | yes |
 | Cosmic | 5 | Quasar Spire | wave 65: 0.42 | wave 65: 0.42 | yes |
 | Infinite | 3 | Singularity Prism | wave 95: 0.34 | wave 95: 0.34 | yes |
@@ -149,22 +151,22 @@ A die now needs a number of rebirths before you can buy it. That is the ceiling 
 | Obsidian | 1.5K | 1 | 3.5M | 3.5M |
 | Crystal | 5K | 1 | 7.2M | 7.2M |
 | Platinum | 20K | 1 | 16M | 16M |
-| Diamond | 100K | 2 | 39M | 24M |
-| Starsteel | 500K | 2 | 100M | 36M |
-| Moonstone | 3M | 2 | 300M | 60M |
-| Sunfire | 20M | 2 | 940M | 190M |
-| Aurora | 150M | 3 | 1.4B | 690M |
-| Eclipse | 1.2B | 3 | 2.1B | 2.4B |
-| Nebula | 10B | 3 | 3.2B | 8.5B |
-| Quasar | 100B | 3 | 4.8B | 34B |
-| Pulsar | 1.5T | 4 | 12B | 120B |
-| Singularity | 25T | 4 | 65B | 670B |
-| Chrono | 500T | 4 | 390B | 4.1T |
-| Astral | 10Qa | 4 | 2.4T | 24T |
-| Omniverse | 100Qa | 5 | 3.6T | 37T |
-| Infinity | 1Qi | 5 | 5.4T | 56T |
+| Diamond | 100K | 2 | 24M | 24M |
+| Starsteel | 500K | 2 | 36M | 55M |
+| Moonstone | 3M | 2 | 60M | 160M |
+| Sunfire | 20M | 2 | 190M | 500M |
+| Aurora | 150M | 3 | 690M | 750M |
+| Eclipse | 1.2B | 3 | 2.4B | 1.3B |
+| Nebula | 10B | 3 | 8.5B | 4.5B |
+| Quasar | 100B | 3 | 34B | 18B |
+| Pulsar | 1.5T | 4 | 120B | 140B |
+| Singularity | 25T | 4 | 670B | 800B |
+| Chrono | 500T | 4 | 4.1T | 4.8T |
+| Astral | 10Qa | 4 | 24T | 29T |
+| Omniverse | 100Qa | 5 | 37T | 44T |
+| Infinity | 1Qi | 5 | 56T | 66T |
 
-**After the 5th rebirth** (the post-game) the dice of the last group are priced by carrying on the price growth of the groups before. The reference player climbs back to a Sky Realm clear 9.0 h after that rebirth, buys Omniverse 8.7 h after it, buys Infinity 9.6 h after it.
+**After the 5th rebirth** (the post-game) the dice of the last group are priced by carrying on the price growth of the groups before. The reference player climbs back to a Sky Realm clear 10.3 h after that rebirth, buys Omniverse 10.0 h after it, buys Infinity 10.9 h after it.
 
 ## 4. Upgrades: what a Coin buys
 
@@ -203,12 +205,12 @@ Defence = the damage a second of your best turrets. Your best turret's DPS grows
 
 | Roll Speed hex | Gives | Cost now | Fair | Proposed | Bought after (now) | Bought after (proposed) |
 | --: | --: | --: | --: | --: | --: | --: |
-| 1 | +8% | 30 | 22 | 30 | 7 min | 7 min |
-| 2 | +8% | 300 | 185 | 300 | 16 min | 16 min |
-| 3 | +10% | 2K | 1.17K | 2K | 16 min | 16 min |
-| 4 | +10% | 12K | 8.74K | 12K | 16 min | 16 min |
-| 5 | +12% | 80K | 58.1K | 80K | 42 min | 42 min |
-| 6 | +12% | 600K | 426K | 600K | 55 min | 55 min |
+| 1 | +8% | 30 | 22 | 30 | 9 min | 9 min |
+| 2 | +8% | 300 | 185 | 300 | 14 min | 14 min |
+| 3 | +10% | 2K | 1.17K | 2K | 14 min | 14 min |
+| 4 | +10% | 12K | 8.74K | 12K | 18 min | 18 min |
+| 5 | +12% | 80K | 58.1K | 80K | 37 min | 37 min |
+| 6 | +12% | 600K | 426K | 600K | 72 min | 72 min |
 
 Every upgrade hex is cheap next to the dice, so the whole tree is bought again within a few hours of each rebirth either way. The new prices move Roll Speed up in that climb, next to the Luck hexes, instead of last.
 
@@ -235,12 +237,12 @@ That already scales with the waves and stays about the same through the game, so
 
 | Player at their wall | Where | Best wall or room (health) | Hit now | 10 attackers break it in | Hit tuned | 10 attackers, tuned |
 | --- | --- | --: | --: | --: | --: | --: |
-| 0 rebirths | Grasslands 89 | 513K | 1.07K | 48 s | 1.35K | 38 s |
-| 1 rebirth | Desert 79 | 5.83M | 21.9K | 27 s | 35.3K | 17 s |
-| 2 rebirths | Snow 89 | 228M | 840K | 27 s | 906K | 25 s |
-| 3 rebirths | Ocean 84 | 8.84B | 41.5M | 21 s | 59.4M | 15 s |
+| 0 rebirths | Grasslands 89 | 513K | 1.35K | 38 s | 2.05K | 25 s |
+| 1 rebirth | Desert 79 | 5.83M | 35.3K | 17 s | 25.6K | 23 s |
+| 2 rebirths | Snow 87 | 228M | 822K | 28 s | 739K | 31 s |
+| 3 rebirths | Ocean 84 | 9.27B | 59.4M | 16 s | 37.8M | 25 s |
 
-`Combat.StructureDamageMult` = 0.075 puts the middle of that column at about 25 s.
+`Combat.StructureDamageMult` = 0.051 puts the middle of that column at about 25 s.
 
 ## 6. The item ladder: turrets and structures to grow into
 
@@ -252,18 +254,18 @@ Your best turret is about the rarest one you roll in a run: rarity N about Luck 
 
 | Item | Category | Role / kind | Tier | Odds | In reach |
 | --- | --- | --- | --- | --: | --- |
-| Thunderforge Railgun | Turret | Sniper | Mythic | 1 in 2.5B | 6.4 h, Desert, 2 rebirths |
-| Starbinder Arbalest | Turret | Ballista | Divine | 1 in 3T | 12.6 h, Snow, 3 rebirths |
-| Stormglass Keep | Structure | Room | Divine | 1 in 3T | 12.6 h, Snow, 3 rebirths |
-| Dawnward Rampart | Structure | Wall | Divine | 1 in 15T | 12.6 h, Snow, 3 rebirths |
-| Seraphfall Mortar | Turret | Mortar | Divine | 1 in 80T | 12.9 h, Snow, 3 rebirths |
-| Celestine Barricade | Structure | Barricade | Celestial | 1 in 1.2Qa | 14.0 h, Swamp, 3 rebirths |
-| Comet Tail Prism | Turret | Beam | Celestial | 1 in 3.5Qa | 19.9 h, Volcano, 4 rebirths |
-| Aurora Halo Lance | Turret | Sniper | Celestial | 1 in 20Qa | 19.9 h, Volcano, 4 rebirths |
-| Blackstar Barricade | Structure | Barricade | Cosmic | 1 in 1.5Qi | 22.9 h, Haunted Forest, 4 rebirths |
-| Supernova Howitzer | Turret | Cannon | Cosmic | 1 in 2Qi | 22.9 h, Haunted Forest, 4 rebirths |
-| Starstorm Coil | Turret | Tesla | Cosmic | 1 in 10Qi | 25.3 h, Haunted Forest, 4 rebirths |
-| Starwheel Hall | Structure | Room | Cosmic | 1 in 10Qi | 25.3 h, Haunted Forest, 4 rebirths |
+| Thunderforge Railgun | Turret | Sniper | Mythic | 1 in 2.5B | 6.3 h, Desert, 2 rebirths |
+| Starbinder Arbalest | Turret | Ballista | Divine | 1 in 3T | 13.3 h, Snow, 3 rebirths |
+| Stormglass Keep | Structure | Room | Divine | 1 in 3T | 13.3 h, Snow, 3 rebirths |
+| Dawnward Rampart | Structure | Wall | Divine | 1 in 15T | 13.3 h, Snow, 3 rebirths |
+| Seraphfall Mortar | Turret | Mortar | Divine | 1 in 80T | 13.6 h, Snow, 3 rebirths |
+| Celestine Barricade | Structure | Barricade | Celestial | 1 in 1.2Qa | 14.2 h, Swamp, 3 rebirths |
+| Comet Tail Prism | Turret | Beam | Celestial | 1 in 3.5Qa | 19.0 h, Volcano, 4 rebirths |
+| Aurora Halo Lance | Turret | Sniper | Celestial | 1 in 20Qa | 19.0 h, Volcano, 4 rebirths |
+| Blackstar Barricade | Structure | Barricade | Cosmic | 1 in 1.5Qi | 22.4 h, Haunted Forest, 4 rebirths |
+| Supernova Howitzer | Turret | Cannon | Cosmic | 1 in 2Qi | 22.4 h, Haunted Forest, 4 rebirths |
+| Starstorm Coil | Turret | Tesla | Cosmic | 1 in 10Qi | 24.4 h, Haunted Forest, 4 rebirths |
+| Starwheel Hall | Structure | Room | Cosmic | 1 in 10Qi | 24.4 h, Haunted Forest, 4 rebirths |
 
 ## 7. What the Robux passes change
 
@@ -271,16 +273,16 @@ The same reference player with each pass. Hours to each rebirth (tuned numbers).
 
 | Passes | Rebirth 1 | Rebirth 2 | Rebirth 3 | Rebirth 4 | Rebirth 5 |
 | --- | --: | --: | --: | --: | --: |
-| No passes | 0.5 h | 2.2 h | 6.8 h | 14.0 h | 28.2 h |
-| Nonstop Rolling (R$ 1,000) | 0.5 h | 2.3 h | 6.5 h | 12.9 h | 26.0 h |
-| 1.5x Luck (R$ 199) | 0.5 h | 2.2 h | 6.0 h | 12.3 h | 24.7 h |
-| 3x Luck (R$ 499) | 0.4 h | 1.3 h | 4.4 h | 9.1 h | 18.9 h |
-| 2x Coins (R$ 199) | 0.5 h | 2.0 h | 4.4 h | 8.0 h | 16.7 h |
-| 2x Roll Speed (R$ 249) | 0.5 h | 2.2 h | 6.0 h | 12.3 h | 25.6 h |
-| Double Roll + VIP (R$ 799) | 0.5 h | 1.3 h | 3.3 h | 6.8 h | 14.1 h |
-| All of them | 0.3 h | 1.1 h | 2.6 h | 4.8 h | 9.0 h |
+| No passes | 0.8 h | 3.0 h | 7.0 h | 14.2 h | 27.9 h |
+| Nonstop Rolling (R$ 1,000) | 0.5 h | 2.5 h | 6.2 h | 15.5 h | 28.7 h |
+| 1.5x Luck (R$ 199) | 0.5 h | 2.5 h | 5.9 h | 14.4 h | 27.8 h |
+| 3x Luck (R$ 499) | 0.5 h | 2.2 h | 5.7 h | 12.1 h | 22.2 h |
+| 2x Coins (R$ 199) | 0.5 h | 2.3 h | 4.8 h | 9.3 h | 16.6 h |
+| 2x Roll Speed (R$ 249) | 0.5 h | 2.5 h | 5.9 h | 14.5 h | 28.0 h |
+| Double Roll + VIP (R$ 799) | 0.5 h | 1.8 h | 4.2 h | 8.8 h | 17.7 h |
+| All of them | 0.5 h | 1.1 h | 2.6 h | 5.4 h | 9.7 h |
 
-**Most time saved per Robux: 2x Coins** (11.5 h less to rebirth 5, 5.8 h per 100 Robux; the others, per 100 Robux: 3x Luck 1.9 h, 1.5x Luck 1.8 h, Double Roll + VIP 1.8 h, 2x Roll Speed 1.0 h, Nonstop Rolling 0.2 h). Coins are what the climb waits on (dice and upgrades), so more Coins beats more Luck.
+**Most time saved per Robux: 2x Coins** (11.3 h less to rebirth 5, 5.7 h per 100 Robux; the others, per 100 Robux: Double Roll + VIP 1.3 h, 3x Luck 1.1 h, 1.5x Luck 0.0 h, 2x Roll Speed -0.1 h, Nonstop Rolling -0.1 h). Coins are what the climb waits on (dice and upgrades), so more Coins beats more Luck.
 
 A pass makes every cycle shorter, but it can't skip a rebirth: the dice of the next group stay locked, so a paying player meets the same walls, sooner.
 
@@ -290,8 +292,8 @@ A pass makes every cycle shorter, but it can't skip a rebirth: the dice of the n
 | --- | --: | --: | --: | --: | --: |
 | 0 rebirths at Grasslands 89 | 334 | 125K | 148K (1.2x) | 397K (3.2x) | 15 min / 2.5 h |
 | 1 rebirth at Desert 79 | 334 | 1.66M | 1.72M (1.0x) | 3.36M (2.0x) | 15 min / 2.5 h |
-| 2 rebirths at Snow 89 | 334 | 39.6M | 30.7M (0.8x) | 102M (2.6x) | 15 min / 2.5 h |
-| 3 rebirths at Ocean 84 | 334 | 2.12B | 1.84B (0.9x) | 6.33B (3.0x) | 15 min / 2.5 h |
+| 2 rebirths at Snow 87 | 334 | 39.6M | 30.7M (0.8x) | 102M (2.6x) | 15 min / 2.5 h |
+| 3 rebirths at Ocean 84 | 334 | 2.23B | 1.97B (0.9x) | 6.68B (3.0x) | 15 min / 2.5 h |
 
 So one Jackpot is about the turret you'd have 5 minutes into a run (0.8x to 1.2x), a Mega Jackpot 2.0x to 3.2x that: a head start, not a skip, and neither moves a wall. These are averages: a single roll can miss (when no rare item hits, the roll gives a random one of the easy items).
 
@@ -301,13 +303,13 @@ In co-op your own dice, upgrades, rebirths and passes don't count: everyone play
 
 | World | Preset now | Needed, 2 players | Needed, 4 players | Proposed preset | Solo, first run | Solo, at the clear |
 | --- | --: | --: | --: | --: | --: | --: |
-| Grasslands | 250K | 191K | 162K | 250K | 5.5 | 73.3K |
-| Desert | 600M | 306M | 263M | 600M | 23.1K | 78.5M |
-| Snow | 500B | 876B | 734B | 1T | 2.55M | 52.1B |
-| Swamp | 5T | 6.91T | 5.71T | 7.5T | 65.6B | 569B |
-| Volcano | 250T | 359T | 291T | 400T | 1.08B | 7.09T |
-| Ocean Islands | 4Qa | 5.21Qa | 4.53Qa | 6Qa | 7.09T | 110T |
-| Haunted Forest | 2.5Qi | 2.96Qi | 2.3Qi | 3Qi | 110T | 38.1Qa |
-| Sky Realm | 75Qi | 53.6Qi | 47.7Qi | 75Qi | 38.1Qa | 788Qa |
+| Grasslands | 250K | 172K | 136K | 250K | 5.5 | 57.8K |
+| Desert | 600M | 206M | 159M | 600M | 59.8K | 13.1M |
+| Snow | 1T | 587B | 424B | 1T | 2.55M | 52.1B |
+| Swamp | 7.5T | 5.17T | 4.52T | 7.5T | 452B | 452B |
+| Volcano | 400T | 121T | 97.4T | 400T | 1.08B | 7.09T |
+| Ocean Islands | 6Qa | 2.92Qa | 2.49Qa | 6Qa | 7.09T | 110T |
+| Haunted Forest | 3Qi | 1.11Qi | 917Qa | 3Qi | 110T | 38.1Qa |
+| Sky Realm | 75Qi | 48.4Qi | 42.3Qi | 75Qi | 38.1Qa | 788Qa |
 
 **Decided 2026-12-16:** the rebirth steps (wave 50, clear Grasslands, Desert, Swamp, Sky Realm) count your solo records only (profile `Stats.HighestSoloWave` and `HighestSoloClearedWorld`), so a party with these presets can't carry a new player through all 8 worlds and 5 rebirths in a row, skipping every wall. A co-op clear still unlocks the next world for every member.

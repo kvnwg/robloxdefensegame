@@ -8,6 +8,8 @@
 --     your own turret = swap); release places it, release back on the bar cancels. A tap (or 1/2/3, or gamepad A)
 --     opens normal build mode with that turret.
 --   * A slot empties when its turret leaves the bag (placed, sold). The hotbar hides when it is empty.
+--   * A new slot (every 25 waves cleared in a run, user request 2026-12-18, LuckService:WaveSlots): it springs in with
+--     a gold ring and a NEW SLOT tag, filled with your best bag turret that isn't on the bar yet (if you have one).
 -- Tunables: Data.UI.Hotbar.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -38,6 +40,8 @@ local slots = {} -- [i] = Uid or nil
 local cards = {} -- [i] = { Frame, Uid, ... }
 local root, dragGui, dragChip
 local drag = nil -- { Slot, Entry, Input, Start, Dragging, Touch }
+local shownCount = nil -- slotCount() the bar last showed: a rise in a run is a new slot
+local fresh = {} -- [i] = true: slot i just unlocked, it pops in with unlockFx
 
 ---------------------------------------------------------------- helpers
 
@@ -252,8 +256,86 @@ local function refreshUpgrades()
 	end
 end
 
+-- a slot that just unlocked: it springs in from nothing, a gold ring swells out from it and fades, and a NEW SLOT tag
+-- rises over it and fades (Data.UI.Hotbar.Unlock)
+local function unlockFx(frame)
+	if not frame or not frame.Parent then return end
+	local U = CFG.Unlock or {}
+	local gold = UIKit.T.Color.Gold
+	if not frame:FindFirstChildOfClass("UIScale") then -- (a new card pops in by itself: makeCard)
+		UIKit.centerPivot(frame)
+		local sc = UIKit.new("UIScale", { Scale = 0.2 }, frame)
+		TweenService:Create(sc, TweenInfo.new(U.PopSeconds or 0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+	-- ring: its own frame (a GuiObject draws only one UIStroke, and the card's is its rarity border)
+	local ring = UIKit.new("Frame", {
+		Name = "UnlockRing", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 6, 1, 6), BackgroundTransparency = 1, ZIndex = 9,
+	}, frame)
+	UIKit.corner(ring, UIKit.T.Radius.M + 3)
+	local rs = UIKit.new("UIStroke", { Thickness = U.RingThickness or 4, Color = gold, Transparency = 0 }, ring)
+	local grow = U.RingGrow or 22
+	local ringInfo = TweenInfo.new(U.RingSeconds or 1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(ring, ringInfo, { Size = UDim2.new(1, 6 + grow, 1, 6 + grow) }):Play()
+	TweenService:Create(rs, ringInfo, { Transparency = 1, Thickness = 1 }):Play()
+	task.delay((U.RingSeconds or 1.1) + 0.05, function() ring:Destroy() end)
+	-- tag
+	local tag = UIKit.new("Frame", {
+		Name = "NewSlot", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -4),
+		Size = UDim2.fromOffset(U.TagWidth or 70, U.TagHeight or 20), BackgroundColor3 = gold, ZIndex = 10,
+	}, frame)
+	UIKit.corner(tag, (U.TagHeight or 20) / 2)
+	UIKit.stroke(tag, 2, UIKit.T.Color.Ink)
+	local tl = UIKit.label(tag, {
+		Text = U.TagText or "NEW SLOT", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52),
+		Size = UDim2.new(1, -10, 1, -6), Max = 12, TextColor3 = UIKit.T.Color.Ink, NoStroke = true, ZIndex = 11,
+	})
+	local tsc = UIKit.new("UIScale", { Scale = 0 }, tag)
+	TweenService:Create(tsc, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.12), { Scale = 1 }):Play()
+	task.delay(U.TagSeconds or 2.6, function()
+		if not tag.Parent then return end
+		local out = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		TweenService:Create(tag, out, { Position = UDim2.new(0.5, 0, 0, -16), BackgroundTransparency = 1 }):Play()
+		TweenService:Create(tl, out, { TextTransparency = 1 }):Play()
+		local st = tag:FindFirstChildOfClass("UIStroke")
+		if st then TweenService:Create(st, out, { Transparency = 1 }):Play() end
+		task.delay(0.4, function() tag:Destroy() end)
+	end)
+	pcall(function() require(script.Parent.AudioController).Play(U.Sound or "LevelUp") end)
+end
+
+-- the bar has more slots than it showed (a run slot unlocked): mark them fresh and put the best bag turrets that
+-- aren't on the bar yet into them (only when you use the bar, i.e. it has a turret on it)
+local function grewTo(n)
+	local old = shownCount
+	shownCount = n
+	if not old or n <= old then return end
+	local runState = RS:FindFirstChild("RunState")
+	if not runState or runState:GetAttribute("Mode") ~= "Run" then return end
+	if not next(slots) then return end
+	local onBar = {}
+	for _, uid in pairs(slots) do onBar[uid] = true end
+	local list = {}
+	for _, e in ipairs(inventory) do
+		local it = ItemCatalog.Get(e.ItemId)
+		if it and it.Category == "Turret" and not onBar[e.Uid] then
+			table.insert(list, { e = e, s = score(e, it) })
+		end
+	end
+	table.sort(list, function(a, b) return a.s > b.s end)
+	local k = 0
+	for i = old + 1, n do
+		fresh[i] = true
+		if not slots[i] then
+			k += 1
+			slots[i] = list[k] and list[k].e.Uid or nil
+		end
+	end
+end
+
 local function render(popAll)
 	local n = slotCount()
+	grewTo(n)
 	local any = false
 	for i = 1, math.max(n, #slots) do
 		local uid = i <= n and slots[i] or nil
@@ -277,6 +359,12 @@ local function render(popAll)
 	-- hidden while a menu is open: the roll bar slides away then, and the hotbar above it would be left half off
 	-- the bottom of the screen
 	root.Visible = any and player:GetAttribute("MenuOpen") ~= true and player:GetAttribute("CutsceneUp") ~= true
+	if root.Visible then -- (behind a menu: they pop when it closes)
+		for i in pairs(fresh) do
+			fresh[i] = nil
+			if i <= n and cards[i] then unlockFx(cards[i].Frame) end
+		end
+	end
 	refreshUpgrades()
 end
 
@@ -449,7 +537,11 @@ function TurretHotbarController:Start()
 	end)
 	for _, k in ipairs({ "TurretLimit", "TurretsPlaced" }) do
 		player:GetAttributeChangedSignal(k):Connect(function()
-			if root.Visible then render(false) end
+			if root.Visible or (k == "TurretLimit" and next(slots)) then
+				render(false)
+			else
+				shownCount = slotCount() -- (an empty bar: nothing to pop)
+			end
 		end)
 	end
 	for _, k in ipairs({ "MenuOpen", "CutsceneUp" }) do
@@ -463,8 +555,10 @@ function TurretHotbarController:Start()
 		local st = runState:GetAttribute("State")
 		if st == "Idle" or st == "GameOver" or st == "Cleared" then
 			table.clear(slots)
+			table.clear(fresh)
 			for i in pairs(cards) do clearCard(i, false) end
 			root.Visible = false
+			shownCount = nil
 		end
 	end)
 	-- keys 1..N (PC): normal build mode with that slot

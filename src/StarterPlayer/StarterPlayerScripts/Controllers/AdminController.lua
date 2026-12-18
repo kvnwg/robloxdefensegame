@@ -10,10 +10,12 @@
 --   ITEMS     every turret and structure (search, kind, tier) into your bag during a run, with a mutation and a trait
 --   PROGRESS  upgrade tree levels, any die, rebirths, every world, a new player's progress, restore your own
 --   PLAY      a solo run in any world at any wave, jump the wave, back to the lobby, god mode, heal
+--   MONSTERS  sliders for monster health and damage (x0.1 .. x20), live for the whole server, never saved
 --   TOOLS     the Studio debug buttons (Data.Admin.Tools), touching only you
 -- Look and tuning: Data.Admin (UIKit tokens, PanelKit header and tabs).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = Shared:WaitForChild("Data")
@@ -697,6 +699,168 @@ local function buildPlay(page)
 	end
 end
 
+---------------------------------------------------------------- MONSTERS
+-- user request 2026-12-18: "i should get a slider for monster damage and health, whatever i set it to should be the new
+-- strenght for that round in admin. i'll prompt the terminal when i want it to be applied and saved."
+local MS = Admin.MonsterStrength or {}
+local STEPS = MS.Steps or { 0.25, 0.5, 1, 2, 4 }
+
+local function monsterMults()
+	return tonumber(runState:GetAttribute("AdminMonsterHealth")) or 1, tonumber(runState:GetAttribute("AdminMonsterDamage")) or 1
+end
+local function multText(v)
+	return "x" .. (v >= 10 and string.format("%d", math.floor(v + 0.5)) or string.format("%g", math.floor(v * 100 + 0.5) / 100))
+end
+
+STATUS.Monsters = function()
+	local h, d = monsterMults()
+	local where = inRun() and (" in " .. runWorld().Name .. ", wave " .. upcomingWave()) or ""
+	return ("Monsters: health %s \u{2022} damage %s%s"):format(multText(h), multText(d), where)
+end
+
+-- nearest slider stop to v (in log terms)
+local function stepIndex(v)
+	local best, bestD = 1, math.huge
+	for i, x in ipairs(STEPS) do
+		local dd = math.abs(math.log(x) - math.log(math.max(v, 1e-3)))
+		if dd < bestD then best, bestD = i, dd end
+	end
+	return best
+end
+
+-- [NAME] [====o-------] [x5]: a slider over Data.Admin.MonsterStrength.Steps (x1 marked) and a box to type any value.
+-- The value goes to the server when you let go (a tap, a typed value or a chip at once). Returns refresh().
+local function multSlider(parent, order, title, get, send1)
+	local l = line(parent, order)
+	text(l, title, 1, 92, C.Text)
+	local w = MS.SliderWidth or 330
+	local hit = UIKit.new("TextButton", { Name = "Slider", Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(w, H), LayoutOrder = 2, ZIndex = 4, Selectable = true }, l)
+	local track = UIKit.new("Frame", { Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 11, 0.5, 0),
+		Size = UDim2.new(1, -22, 0, 10), BackgroundColor3 = C.Well, BorderSizePixel = 0, ZIndex = 4 }, hit)
+	UIKit.corner(track, 5)
+	UIKit.stroke(track, 2, C.Ink)
+	local fill = UIKit.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.Gold,
+		BorderSizePixel = 0, ZIndex = 5 }, track)
+	UIKit.corner(fill, 5)
+	local oneAt = (table.find(STEPS, 1) or 1) - 1
+	local notch = UIKit.new("Frame", { Name = "One", AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(oneAt / math.max(1, #STEPS - 1), 0.5), Size = UDim2.fromOffset(4, 20),
+		BackgroundColor3 = C.TextDim, BorderSizePixel = 0, ZIndex = 5 }, track)
+	UIKit.corner(notch, 2)
+	local knob = UIKit.new("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromOffset(24, 24), BackgroundColor3 = C.Text, BorderSizePixel = 0, ZIndex = 6 }, track)
+	UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, knob)
+	UIKit.stroke(knob, 2.5, C.Ink)
+	local box = input(l, 3, UDim2.fromOffset(92, H), "x1")
+	box.TextXAlignment = Enum.TextXAlignment.Center
+
+	local shown -- the value on the slider while you drag (nil: the server's)
+	local function draw(v)
+		local i = stepIndex(v)
+		local f = (i - 1) / math.max(1, #STEPS - 1)
+		knob.Position = UDim2.fromScale(f, 0.5)
+		-- the fill runs from x1 to the knob: gold for tougher, teal for weaker
+		local a, b = math.min(f, oneAt / math.max(1, #STEPS - 1)), math.max(f, oneAt / math.max(1, #STEPS - 1))
+		fill.Position = UDim2.fromScale(a, 0)
+		fill.Size = UDim2.fromScale(b - a, 1)
+		fill.BackgroundColor3 = v >= 1 and C.Gold or C.Teal
+		fill.Visible = b - a > 1e-3
+		if not box:IsFocused() then
+			box.Text = multText(v)
+			box.TextColor3 = math.abs(v - 1) < 1e-6 and C.Text or (v > 1 and C.Gold or C.Teal)
+		end
+	end
+	local function refresh() draw(shown or get()) end
+
+	local dragging = nil
+	local function valueAt(x)
+		local f = math.clamp((x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
+		return STEPS[math.floor(f * (#STEPS - 1) + 0.5) + 1]
+	end
+	hit.InputBegan:Connect(function(inp)
+		local t = inp.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			dragging = inp
+			shown = valueAt(inp.Position.X)
+			draw(shown)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(inp)
+		if not dragging then return end
+		local t = inp.UserInputType
+		if (t == Enum.UserInputType.MouseMovement and dragging.UserInputType == Enum.UserInputType.MouseButton1)
+			or (t == Enum.UserInputType.Touch and inp == dragging) then
+			local v = valueAt(inp.Position.X)
+			if v ~= shown then
+				shown = v
+				draw(v)
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(inp)
+		if dragging and (inp == dragging or inp.UserInputType == Enum.UserInputType.MouseButton1) then
+			dragging = nil
+			local v = shown
+			shown = nil
+			if v and math.abs(v - get()) > 1e-6 then send1(v) end
+		end
+	end)
+	-- gamepad / keyboard: each press goes one stop up, from the top back to the bottom
+	hit.Activated:Connect(function()
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			local i = stepIndex(get()) % #STEPS + 1
+			send1(STEPS[i])
+		end
+	end)
+	box.FocusLost:Connect(function()
+		local v = tonumber((string.gsub(string.lower(box.Text), "[x%s]", "")))
+		if v and v > 0 then
+			send1(math.clamp(v, MS.Min or 0.05, MS.Max or 50))
+		end
+		draw(get())
+	end)
+	return refresh
+end
+
+local function buildMonsters(page)
+	local c1 = card(page, 1, "Monster strength", "Multiplies every monster's health and every hit it lands (on you, your "
+		.. "structures and soldiers, its blasts and shots), from the monsters alive now on, bosses and elites included. "
+		.. "x1 is the game as it is. It is for the whole server, it stays until you change it or the playtest ends, and "
+		.. "nothing is saved. Every change goes to the Output and the play log with the world and wave: when a number "
+		.. "feels right, tell the terminal and it puts it into the game.")
+	local refreshH = multSlider(c1, 3, "HEALTH", function() return (monsterMults()) end, function(v)
+		send("MonsterStrength", { Health = v })
+	end)
+	local lh = line(c1, 4)
+	text(lh, "", 1, 92)
+	chips(lh, MS.Chips or { 1 }, function(v) send("MonsterStrength", { Health = v }) end, multText, UIKit.Grey)
+	local refreshD = multSlider(c1, 5, "DAMAGE", function() return select(2, monsterMults()) end, function(v)
+		send("MonsterStrength", { Damage = v })
+	end)
+	local ld = line(c1, 6)
+	text(ld, "", 1, 92)
+	chips(ld, MS.Chips or { 1 }, function(v) send("MonsterStrength", { Damage = v }) end, multText, UIKit.Grey)
+	local lr = line(c1, 7)
+	local resetBtn = button(lr, "RESET TO x1", UIKit.Grey, 200, 1, function()
+		send("MonsterStrength", { Health = 1, Damage = 1 })
+	end, 16)
+
+	local c2 = card(page, 2, "Try it", "Start a run in PLAY (any world, any wave), set the sliders, and watch a few "
+		.. "waves and a boss. NEXT BOSS and KILL ALL are in PLAY too.")
+	local l2 = line(c2)
+	button(l2, "NEXT BOSS", Admin.Color, 150, 1, function() send("Tool", "Next boss") end)
+	button(l2, "KILL ALL", C.Red, 130, 2, function() send("Tool", "Kill all") end)
+	button(l2, "+1 WAVE", C.Blue, 130, 3, function() send("Tool", "+1 wave") end)
+
+	return function()
+		refreshH()
+		refreshD()
+		local h, d = monsterMults()
+		resetBtn.BackgroundColor3 = (h ~= 1 or d ~= 1) and Admin.Color or UIKit.Grey
+	end
+end
+
 ---------------------------------------------------------------- TOOLS
 STATUS.Tools = function()
 	return "Test tools: anything that touches players touches only you. Printouts go to the Output."
@@ -741,7 +905,8 @@ local function buildTools(page)
 	return function() end
 end
 
-local BUILD = { Coins = buildCoins, Items = buildItems, Progress = buildProgress, Play = buildPlay, Tools = buildTools }
+local BUILD = { Coins = buildCoins, Items = buildItems, Progress = buildProgress, Play = buildPlay, Monsters = buildMonsters,
+	Tools = buildTools }
 
 ---------------------------------------------------------------- window
 function update()
@@ -899,9 +1064,31 @@ local function build()
 		"TurretsPlaced", "TurretLimit", "StructuresPlaced", "StructureLimit" }) do
 		player:GetAttributeChangedSignal(a):Connect(update)
 	end
-	for _, a in ipairs({ "State", "Mode", "Wave", "WorldOrder" }) do
+	for _, a in ipairs({ "State", "Mode", "Wave", "WorldOrder", "AdminMonsterHealth", "AdminMonsterDamage" }) do
 		runState:GetAttributeChangedSignal(a):Connect(update)
 	end
+	-- the MONSTERS sliders away from x1: a gold tag on the pill, so a test setting is never forgotten
+	local tag = UIKit.new("Frame", { Name = "MonsterTag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3),
+		Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.Gold, Visible = false,
+		ZIndex = 5 }, pill)
+	UIKit.corner(tag, 9)
+	UIKit.stroke(tag, 2, C.Ink)
+	UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }, tag)
+	local tagText = UIKit.new("TextLabel", { Name = "Text", BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 18),
+		AutomaticSize = Enum.AutomaticSize.X, FontFace = UIKit.Fonts.Display, TextSize = 12, TextColor3 = C.Ink, Text = "",
+		ZIndex = 6 }, tag)
+	local function refreshTag()
+		local h, d = monsterMults()
+		local parts = {}
+		if h ~= 1 then table.insert(parts, "HP " .. multText(h)) end
+		if d ~= 1 then table.insert(parts, "DMG " .. multText(d)) end
+		tag.Visible = #parts > 0
+		tagText.Text = table.concat(parts, "  ")
+	end
+	for _, a in ipairs({ "AdminMonsterHealth", "AdminMonsterDamage" }) do
+		runState:GetAttributeChangedSignal(a):Connect(refreshTag)
+	end
+	refreshTag()
 	ProfileController.Changed:Connect(update)
 	refreshPill()
 end

@@ -10,6 +10,7 @@
 --   PROGRESS  SetUpgrades { Branch = id | "All", Level }, SetDie id, ResetDice, SetRebirths n, UnlockWorlds,
 --             NewPlayer (fresh-profile progress), Restore (the copy kept before the first admin change, AdminBackup)
 --   PLAY      StartRun { World, Wave } (PartyService:AdminStart), SetWave n, ToLobby, God (on/off), Heal
+--   MONSTERS  MonsterStrength { Health, Damage } (EnemyService:SetAdminMults; for the whole server, not saved)
 --   TOOLS     Tool label (a Data.Admin.Tools entry -> RunManager:Debug, touching only this admin)
 -- Infinite Coins and god mode are kept in the save (AdminInfinite, AdminGod), so they follow an admin into run servers.
 local Players = game:GetService("Players")
@@ -314,6 +315,32 @@ end
 function A.Heal(player)
 	heal(player)
 	return true, "Healed"
+end
+
+-- arg = { Health = x, Damage = x }: the MONSTERS sliders. A field left out keeps its value. Every change goes to the
+-- Output with where the run is, so the terminal can put the numbers that felt right into the game.
+function A.MonsterStrength(_player, arg)
+	arg = type(arg) == "table" and arg or {}
+	local M = Admin.MonsterStrength or {}
+	local EnemyService = lazy("EnemyService")
+	local h0, d0 = EnemyService:AdminMults()
+	local function pick(v, cur)
+		v = tonumber(v)
+		if not v or v ~= v or v == math.huge then return cur end
+		return math.clamp(math.floor(v * 100 + 0.5) / 100, M.Min or 0.05, M.Max or 50)
+	end
+	local h, d = pick(arg.Health, h0), pick(arg.Damage, d0)
+	if h == h0 and d == d0 then return true, ("Monsters: health x%g, damage x%g"):format(h, d) end
+	EnemyService:SetAdminMults(h, d)
+	local where = "the lobby"
+	if inRun() then
+		local w = tonumber(RunState:GetAttribute("Wave")) or 0
+		where = RunState:GetAttribute("WaveLive") == true and ("%s wave %d"):format(runWorld().Name, w)
+			or ("%s, the break after wave %d"):format(runWorld().Name, w)
+	end
+	print(("[Admin] Monster strength: health x%g, damage x%g (was x%g, x%g) in %s, %d monsters alive"):format(
+		h, d, h0, d0, where, EnemyService:Count()))
+	return true, ("Monsters: health x%g, damage x%g"):format(h, d)
 end
 
 function A.Tool(player, label)

@@ -81,6 +81,14 @@ class Knobs:
                                  LateFrom=int(v["UpTo"]))
             if not self.world[k].get("LateGrowth"):
                 self.world[k]["LateGrowth"] = self.world[k]["HealthGrowth"]
+        # worlds whose first waves are fitted to the load a fresh profile meets there, and which climb faster after
+        # them (targets Early): HealthMult, HealthGrowth, BossHealthMult and LateGrowth are fitted
+        self.early = {int(k): dict(v) for k, v in (targets.get("Early") or {}).items()
+                      if int(k) not in self.pinned and int(k) not in self.keep}
+        for k, v in self.early.items():
+            self.world[k]["LateFrom"] = int(v["UpTo"])
+            if not self.world[k].get("LateGrowth"):
+                self.world[k]["LateGrowth"] = self.world[k]["HealthGrowth"]
         self.targeted = len(targets["RebirthHours"])  # groups 0 .. targeted-1 are tuned; later ones are the post-game
         self.slope = targets["PriceSlope"]
         self.bridge = targets.get("StarterBridge", True)
@@ -261,7 +269,7 @@ class Tuner:
             self._traces[key] = self.dry_run(world, r, self.k.world[world], keep_going=True)[1]
         e = self._traces[key][wave - 1]
         sim, p = self.probe, self.profile(r)
-        return dict(luck=e["luck"], turrets=sim.turret_cap(p), dmg_mult=sim.dmg_mult(p),
+        return dict(luck=e["luck"], turrets=sim.turret_cap(p, wave), dmg_mult=sim.dmg_mult(p),
                     mut=sim.mutation_mult(p), rolls=e["rolls"])
 
     def hold(self, world, wave, lo, scale=None, regular=True):
@@ -307,7 +315,9 @@ class Tuner:
         walls = {r: P for r, P in enumerate(W) if P is not None}
         for k, v in pinned.items():
             self.k.world[k].update(dict({"LateFrom": None, "LateGrowth": None}, **v))
-        if 1 in self.k.keep:
+        if 1 in self.k.early:
+            self.fit_early(1, walls)
+        elif 1 in self.k.keep:
             self.fit_keep(1, walls)
         elif 1 not in pinned:
             w_a, w_b = self.t["FirstLossTarget"], at(W[0])[1]
@@ -381,6 +391,44 @@ class Tuner:
         v = self.k.keep[k]
         self.k.world[k].update({x: v[x] for x in ("HealthMult", "HealthGrowth", "BossHealthMult") if x in v},
                                LateFrom=int(v["UpTo"]))
+        self.fit_late(k, walls)
+
+    def early_load(self, k, scale, wave, bosses=False):
+        """Load of a wave in a fresh profile's run from wave 1 of world k at these numbers (the share of its
+        defence's damage the wave takes; bosses: with the boss part of a boss wave)."""
+        return self.dry_run(k, -1, scale, upto=wave, bosses=bosses, keep_going=True)[1][wave - 1]["load"]
+
+    def fit_early(self, k, walls):
+        """A world whose first waves are fitted to the load a fresh profile meets there (targets Early; Grasslands
+        since 2026-12-18, user: "make waves 1-25 harder now"; until then they kept their 2026-12-15 numbers, Keep).
+        In a fresh profile's run from wave 1: HealthMult so the first plain wave in Load takes its load (wave 1's
+        monsters are HealthMult x the data's), HealthGrowth so the last one does (the waves between climb evenly),
+        BossHealthMult so the boss wave in BossLoad does (the other bosses keep their size next to the waves). From
+        wave UpTo + 1 its monsters grow by LateGrowth a wave (fit_late). None of this depends on dice prices: a
+        fresh profile only has what its starting Coins buy, whose prices the data keeps."""
+        v = self.k.early[k]
+        self.k.world[k]["LateFrom"] = int(v["UpTo"])
+        loads = sorted((int(w), float(x)) for w, x in v["Load"].items())
+        (w1, l1), (w2, l2) = loads[0], loads[-1]
+        cur = dict(self.k.world[k])
+        lm = bisect(lambda m: self.early_load(k, dict(cur, HealthMult=10 ** m), w1) <= l1, -3.0, 6.0, n=30)
+        self.k.world[k]["HealthMult"] = 10 ** lm
+        if w2 > w1:
+            cur = dict(self.k.world[k])
+            lg = bisect(lambda g: self.early_load(k, dict(cur, HealthGrowth=10 ** g), w2) <= l2,
+                        0.0, math.log10(1.5), n=30)
+            self.k.world[k]["HealthGrowth"] = 10 ** lg
+        for wave, target in sorted((int(w), float(x)) for w, x in (v.get("BossLoad") or {}).items())[:1]:
+            cur = dict(self.k.world[k])
+            lb = bisect(lambda b: self.early_load(k, dict(cur, BossHealthMult=10 ** b), wave, bosses=True) <= target,
+                        -4.0, 4.0, n=30)
+            self.k.world[k]["BossHealthMult"] = 10 ** lb
+        self.fit_late(k, walls)
+
+    def fit_late(self, k, walls):
+        """World k climbs faster after wave LateFrom (targets Keep, Early): LateGrowth so the strongest cycle walled
+        in it stops at its wall, but never so fast that one turret of targets SoloClear alone (the weakest Divine)
+        stops clearing a wave before the last."""
         here = sorted((r, at(P)[1]) for r, P in walls.items() if at(P)[0] == k)
         solo = self.solo_spec(k)
 
@@ -450,8 +498,10 @@ class Tuner:
             first, final = self.boss_cycles(k)
             fits = ((10, self.t["BossSpike"], "BossHealthMult", first),
                     (100, self.t["FinalBossSpike"], "FinalBossMult", final))
-            if k in self.k.keep:
-                fits = fits[1:]  # its bosses keep their BossHealthMult (targets Keep): only the last boss is fitted
+            if k in self.k.keep or k in self.k.early:
+                # its bosses keep their BossHealthMult (targets Keep) or got it from BossLoad (Early, fit_early):
+                # only the last boss is fitted here
+                fits = fits[1:]
             for wave, spike, key, r in fits:
                 lo = self.loadout(r, k, wave)
                 kw = {x: v for x, v in lo.items() if x != "luck"}

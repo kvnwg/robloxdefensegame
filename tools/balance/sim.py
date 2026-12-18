@@ -16,6 +16,16 @@ from dataclasses import dataclass, field
 from model import Defence, GameData, Loadout, Threat, load_calibration, wave_load
 
 
+def wave_slots(gc, wave: int) -> int:
+    """Run slots: turrets (and structures) added by the waves cleared in a run (user request 2026-12-18,
+    LuckService:WaveSlots). While fighting `wave`, wave - 1 waves are cleared."""
+    L = gc["Placement"]["Limits"]
+    step = L.get("WaveStep") or 0
+    if step <= 0:
+        return 0
+    return max(0, min(int(L.get("WaveSlotsMax", 3)), (int(wave) - 1) // int(step)))
+
+
 @dataclass
 class Policy:
     sell_share: float = 0.5      # share of rolled items the player sells (the rest are deleted when the bag is full)
@@ -188,9 +198,14 @@ class Sim:
                 luck += u * (b["LuckMult"] - 1)
         return speed, luck
 
-    def turret_cap(self, p: Profile) -> int:
+    def wave_slots(self, wave: int) -> int:
+        """Run slots (GameConfig.Placement.Limits WaveStep / WaveSlotsMax, LuckService:WaveSlots): 1 more turret for
+        every WaveStep waves cleared in the run, at most WaveSlotsMax. While fighting `wave`, wave - 1 are cleared."""
+        return wave_slots(self.gc, wave)
+
+    def turret_cap(self, p: Profile, wave: int = 1) -> int:
         L = self.gc["Placement"]["Limits"]
-        return L["BaseTurrets"] + L["TurretsPerRebirth"] * p.rebirths
+        return L["BaseTurrets"] + L["TurretsPerRebirth"] * p.rebirths + self.wave_slots(wave)
 
     def dmg_mult(self, p: Profile) -> float:
         return (1 + self.tree_value(p, "TurretDamage")) * (1 + self.rs_value(p, "Damage"))
@@ -252,7 +267,7 @@ class Sim:
     def wave_check(self, p, world, wave, item_rolls, bosses=True):
         th = self.threat[world].wave(wave)
         luck = self.luck(p)
-        lo = Loadout(luck=luck, rolls=item_rolls, turrets=self.turret_cap(p), dmg_mult=self.dmg_mult(p),
+        lo = Loadout(luck=luck, rolls=item_rolls, turrets=self.turret_cap(p, wave), dmg_mult=self.dmg_mult(p),
                      mutation_mult=self.mutation_mult(p))
         horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None, th["shield"], th["boss_shield"],
                                                th["crowd"])

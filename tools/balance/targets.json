@@ -1,14 +1,20 @@
 {
   "_about": "Design targets the tuner (tune.py) aims for. Edit these and run: python3 tools/balance/tune.py. Hours are for the reference player (solo, Auto Roll and AUTO WAVE on, no purchases). Progress points: (world - 1) x 100 + wave, so 145 = Desert wave 45.",
-  "_Keep": "Worlds that keep their numbers up to wave UpTo and climb faster after it: from wave UpTo + 1 their monsters grow by a LateGrowth a wave the tuner fits, so the strongest cycle walled in that world stops at its wall (Walls). Grasslands (user, 2026-12-18: the game is 'still way too easy', and 'yes' to dropping the 2026-12-15 rule that every Legendary or rarer turret clears any Grasslands round fast, which kept Grasslands Pinned at these numbers): waves 1 to 25 stay as they were, because the Studio bot runs of 2026-12-17 ended a new player's first run at waves 22 to 31, and from wave 26 the climb puts the 0-rebirth player's wall at wave 90. Its bosses keep BossHealthMult; the last boss is fitted (BossCycles).",
-  "Keep": {
+  "_Early": "Worlds whose first waves (1 to UpTo) are fitted to how much of a fresh profile's damage they take, and which climb faster after them: from wave UpTo + 1 their monsters grow by a LateGrowth a wave the tuner fits, so the strongest cycle walled in that world stops at its wall (Walls), but never so fast that one SoloClear turret stops clearing a wave. Load: the load (share of its defence's damage a wave takes) of a fresh profile, the model's new player (the die its starting Coins buy, 3 turrets), on these plain waves of its run from wave 1: HealthMult from the first, HealthGrowth from the last, the waves between climb evenly. BossLoad: that player's load on this boss wave (BossHealthMult; the other bosses keep their size next to the waves). Grasslands (user, 2026-12-18: 'make waves 1-25 harder now'): until then its waves 1 to 25 kept their 2026-12-15 numbers (Keep: health x1, +3% a wave, bosses x2.5), where a new player's defence used 13% of its damage on wave 1, 20% on wave 24 and 43% on the wave-10 boss, and its first run ended at the wave-40 boss. Now about a third on wave 1 rising to about two thirds on wave 24 and the first boss, near what the other worlds' first 25 waves ask of the player who first plays them (Desert 25% to 46%, Snow 27% to 65%, Volcano 32% to 96%). The Studio bot runs of 2026-12-17 died at waves 22 to 31 at the old numbers, so the model's new player is stronger than the bot: the admin MONSTERS sliders and the play log set the final numbers by feel.",
+  "Early": {
     "1": {
       "UpTo": 25,
-      "HealthMult": 1.0,
-      "HealthGrowth": 1.03,
-      "BossHealthMult": 2.5
+      "Load": {
+        "1": 0.3,
+        "24": 0.6
+      },
+      "BossLoad": {
+        "10": 0.65
+      }
     }
   },
+  "_Keep": "Worlds that keep fixed numbers up to wave UpTo (HealthMult, HealthGrowth, BossHealthMult as given) and climb faster after it, as Early does. Grasslands kept its 2026-12-15 numbers this way from 2026-12-18 until the user asked for harder early waves the same day (Early).",
+  "Keep": {},
   "_SoloClear": "One turret alone must still clear every wave of this world, the bosses and the last boss included (user, 2026-12-18: 'i still think the divine to infinite turrets shuold be able to solo clear'): every turret of the world's pool from FromTier up, with no mutation, no DPS trait, no upgrade and no rebirth, at night (Night: monsters NightEnemyHealthMult tougher). Its load (as a wave's hold: 1 = just holds) may be at most MaxLoad, a margin for what the model can't see. The tuner caps the late growth and the last boss by it; the report shows it per tier.",
   "SoloClear": {
     "World": 1,
@@ -16,7 +22,7 @@
     "MaxLoad": 0.8,
     "Night": true
   },
-  "_StepBack": "A world right after a Pinned world starts like that world's wave 100 - StepBack and climbs steeply: its growth puts the wall of the strongest cycle walled in it where Walls says. Unused while no world is Pinned (since 2026-12-18 Grasslands climbs on its own, see Keep, and Desert grows by Growth like the rest).",
+  "_StepBack": "A world right after a Pinned world starts like that world's wave 100 - StepBack and climbs steeply: its growth puts the wall of the strongest cycle walled in it where Walls says. Unused while no world is Pinned (since 2026-12-18 Grasslands climbs on its own, see Early, and Desert grows by Growth like the rest).",
   "StepBack": 10,
   "_DiceGates": "Highest die you can buy at each number of rebirths. Every rebirth unlocks the next group of dice: that is the ceiling that makes a rebirth necessary.",
   "DiceGates": {
@@ -27,7 +33,7 @@
     "4": "Astral",
     "5": "Infinity"
   },
-  "_RebirthHours": "Hours from a fresh profile to the 1st, 2nd, 3rd, 4th and 5th rebirth (the 5th needs a clear of world 8). null: not a target, the rebirth comes when it comes (wave 50 and a Grasslands clear, whose difficulty Keep and Walls set).",
+  "_RebirthHours": "Hours from a fresh profile to the 1st, 2nd, 3rd, 4th and 5th rebirth (the 5th needs a clear of world 8). null: not a target, the rebirth comes when it comes (wave 50 and a Grasslands clear, whose difficulty Early and Walls set).",
   "RebirthHours": [
     null,
     null,
@@ -35,14 +41,14 @@
     14.0,
     28.0
   ],
-  "_Walls": "Where the reference player gets stuck without a rebirth, per cycle (0 = before the 1st rebirth): Grasslands 90 for 0 rebirths (since 2026-12-18, see Keep), Desert 90 for 1, Snow 90 for 2, Ocean Islands 90 for 3. Each sits between two rebirth steps, so a cycle can meet the next step but not the one after it (wave 50 but not the Grasslands clear; the Grasslands clear but not the Desert clear; ...). null: measured, not aimed at. The 5th cycle must clear Sky Realm.",
+  "_Walls": "Where the reference player gets stuck without a rebirth, per cycle (0 = before the 1st rebirth): Grasslands 90 for 0 rebirths (since 2026-12-18, see Early), Desert 90 for 1, Snow 90 for 2, Ocean Islands 90 for 3. Each sits between two rebirth steps, so a cycle can meet the next step but not the one after it (wave 50 but not the Grasslands clear; the Grasslands clear but not the Desert clear; ...). null: measured, not aimed at. The 5th cycle must clear Sky Realm.",
   "Walls": [
     90,
     190,
     290,
     590
   ],
-  "_FirstLossTarget": "Only for a Grasslands neither Pinned nor in Keep: a fresh profile's first run should end around this wave. Not used since 2026-12-18 (Keep): the model's fresh player is stronger than the Studio bot runs of 2026-12-17 (at the old numbers it cleared Grasslands where they died at waves 22 to 31; at the new ones it first loses at wave 39), so the first run is held where it is in the game instead, until the play log measures real players.",
+  "_FirstLossTarget": "Only for a Grasslands neither Pinned nor in Keep or Early: a fresh profile's first run should end around this wave. Not used since 2026-12-18 (Keep, then Early): the model's fresh player is stronger than the Studio bot runs of 2026-12-17 (at the old numbers it first lost at wave 39, the bots died at waves 22 to 31), so Early sets how hard the first 25 waves are instead (it now first loses at wave 29), until the play log measures real players.",
   "FirstLossTarget": null,
   "_BossSpike": "A boss wave needs this many times the Luck of the wave before it; the last boss of a world (wave 100) needs FinalBossSpike times. The player who earns the 5th rebirth has just enough Luck for Sky Realm's last boss.",
   "BossSpike": 2.5,
@@ -60,13 +66,13 @@
   },
   "_WallHoursFactor": "How long the 'no rebirth' branch keeps playing, as a multiple of the next cycle's length, to find the wall.",
   "WallHoursFactor": 2.0,
-  "_Growth": "Monster growth per wave: 'default' for every world but Grasslands (which keeps 1.03 and gets a fitted late growth, see Keep), or by world number. Steady growth gives every run a climb: early waves are easy, and your Luck decides how far you get.",
+  "_Growth": "Monster growth per wave: 'default' for every world but Grasslands (whose early growth and late growth are fitted, see Early), or by world number. Steady growth gives every run a climb: early waves are easy, and your Luck decides how far you get.",
   "Growth": {
     "default": 1.05
   },
   "_StartCoins": "Coins a new profile starts with. The dice they can buy with them keep their prices from the data.",
   "StartCoins": 300,
-  "_BossCycles": "Which cycle's anchor player a world's first boss (wave 10) and last boss (wave 100) are fitted for. Default: the cycle that plays the world first. Desert: the 1-rebirth player meets its early bosses, the 2-rebirth player clears it. Grasslands: a new player meets its first boss (kept, see Keep), the 1-rebirth player clears it (the 0-rebirth player's wall is wave 90).",
+  "_BossCycles": "Which cycle's anchor player a world's first boss (wave 10) and last boss (wave 100) are fitted for. Default: the cycle that plays the world first. Desert: the 1-rebirth player meets its early bosses, the 2-rebirth player clears it. Grasslands: a new player meets its first boss (BossLoad, see Early), the 1-rebirth player clears it (the 0-rebirth player's wall is wave 90).",
   "BossCycles": {
     "2": [
       1,
