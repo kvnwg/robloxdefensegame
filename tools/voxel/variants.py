@@ -207,6 +207,12 @@ V("GolemCelestial", "golem",
   kit=dict(Glow="#ffe6a0"), note="marble and gold warden")
 
 
+# ---- Monster variety acts (2026-12-18, docs/design-review/monster-variety/PLAN.md): one module per world in acts/,
+# so the worlds can be drawn side by side. They use the same V / M / family / BOSS as above.
+import acts  # noqa: E402
+acts.load(V, M, family, BOSS)
+
+
 # ---------------------------------------------------------------------------------------------- build
 def build(name):
     """The variant as a vox.Monster (recoloured copy of its base, its own name and kit)."""
