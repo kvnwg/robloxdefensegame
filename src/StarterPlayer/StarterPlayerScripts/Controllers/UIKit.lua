@@ -839,7 +839,8 @@ if RunService:IsClient() and Players.LocalPlayer and LA.Enabled ~= false then
 end
 
 -- Press feedback: squash-and-bounce on Activated, slight lift while hovered with a mouse.
--- (Skipped if the button already has its own UIScale.)
+-- (Skipped if the button already has its own UIScale. It shares UIKit.punch's "PunchScale": a GuiObject applies only
+-- one UIScale, so a punch before the first press used to switch the press feedback off for good, 2026-12-18.)
 function UIKit.pressFx(button)
 	local hovering = false
 	local function scale()
@@ -849,7 +850,7 @@ function UIKit.pressFx(button)
 			sc.Name = "PressScale"
 			sc.Parent = button
 			UIKit.growFx(button, sc)
-		elseif sc.Name ~= "PressScale" then
+		elseif sc.Name ~= "PressScale" and sc.Name ~= "PunchScale" then
 			return nil
 		end
 		return sc
@@ -875,7 +876,7 @@ function UIKit.pressFx(button)
 	end)
 	button.MouseLeave:Connect(function()
 		hovering = false
-		local sc = button:FindFirstChild("PressScale")
+		local sc = button:FindFirstChild("PressScale") or button:FindFirstChild("PunchScale")
 		if sc then
 			TweenService:Create(sc, M.Hover, { Scale = 1 }):Play()
 		end
@@ -1433,10 +1434,12 @@ local function ensureDriver()
 	end)
 end
 
--- Bump a GuiObject's size briefly (UIScale named "PunchScale").
+-- Bump a GuiObject's size briefly (UIScale named "PunchScale"; on a button with press feedback, its "PressScale":
+-- a GuiObject applies only one UIScale).
 function UIKit.punch(obj, scale, seconds)
 	if not obj or not obj.Parent then return end
-	local sc = obj:FindFirstChild("PunchScale") or UIKit.new("UIScale", { Name = "PunchScale" }, obj)
+	local sc = obj:FindFirstChild("PunchScale") or obj:FindFirstChild("PressScale")
+		or UIKit.new("UIScale", { Name = "PunchScale" }, obj)
 	UIKit.growFx(obj, sc)
 	sc.Scale = scale or UIData.NumberTween.PunchScale
 	TweenService:Create(sc, TweenInfo.new(seconds or UIData.NumberTween.PunchSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()

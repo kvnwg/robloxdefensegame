@@ -104,6 +104,11 @@ def summary(header, waves):
         taken = [fnum(r["taken"]) for r in rs if fnum(r["taken"]) is not None]
         lost = sum(int(fnum(r["lost_t"]) or 0) for r in rs)
         admin = sorted({r["admin"] for r in rs if r["admin"]})
+        # the admin MONSTERS sliders (m_hp, m_dmg at a wave's start; m_hp_end, m_dmg_end at its end): mon_hp and the
+        # hits already include them, so a run played with them is not the game's own numbers
+        slid = [r for r in rs if any((fnum(r.get(c)) or 1) != 1 for c in ("m_hp", "m_dmg", "m_hp_end", "m_dmg_end"))]
+        sliders = sorted({f"HP x{fnum(r.get(c)) or 1:g} DMG x{fnum(r.get(d)) or 1:g}"
+                          for r in slid for c, d in (("m_hp", "m_dmg"), ("m_hp_end", "m_dmg_end"))})
         end = w1.get("end") or "-"
         print(
             f"  session {session} run {run} p{p}: {w0['world']} waves {w0['wave']}-{w1['wave']} ({end})"
@@ -112,6 +117,7 @@ def summary(header, waves):
             f" | worst wave took {100 * max(taken or [0]):.0f}% of health"
             f" | turrets lost {lost}"
             + (f" | admin: {', '.join(admin)}" if admin else "")
+            + (f" | MONSTERS sliders on {len(slid)} wave(s): {', '.join(sliders)}" if slid else "")
         )
 
 

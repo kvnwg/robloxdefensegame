@@ -540,7 +540,7 @@ Asked in the cloud chat on 2026-12-18; the code is in `src/`. FIXES lines (2026-
 
 **Work in parallel** (the user, 2026-12-18: "also u should create sub agents so u can do these tasks at the same
 time"; now in CLAUDE.md's Working agreement): Studio is one at a time, so do the Studio checks yourself and give
-subagents what doesn't need Studio, at the same time: e.g. one reads the diff of these 15 files for anything that
+subagents what doesn't need Studio, at the same time: e.g. one reads the diff of these 16 files for anything that
 won't run in Studio, one prepares the screenshot critique notes as your screenshots come in, one extracts and checks
 the play logs. Paste each its FIXES lines.
 
@@ -558,21 +558,28 @@ What changed (details: D4, D20 and D32 in CLAUDE.md, the `docs/BUILT.md` entries
 - The admin panel has a MONSTERS tab: HEALTH and DAMAGE sliders that multiply every monster from that moment (the ones
   alive too, keeping their share of health). Nothing is saved. The Output and the play log record every value with
   its world and wave.
+- A fresh-eyes review (a subagent, 2026-12-18) found no crash bugs; its fixes are in the same files: EQUIP BEST's bounce
+  no longer turns its press squash off (`UIKit.punch` and `pressFx` share one UIScale), a slot that opens while every
+  turret is placed still shows the bar with the new slot, a CONTINUE or an admin start at wave 26+ doesn't pop a slot,
+  a monster's Ward / Armored shield scales with the HEALTH slider, the play log has the strength at a wave's end too
+  (`m_hp_end`, `m_dmg_end`) and flags sliders set in the lobby, a typed value is sent only when it changed (x12.5
+  shows as x12.5), and the HP / DMG tag sits centred under the ADMIN pill.
 
-**Sync** as in Part 9, after Part 16. In git since Part 16 (15 scripts):
+**Sync** as in Part 9, after Part 16. In git since Part 16 (16 scripts):
 - Data: `Worlds` (every world's `Waves` numbers), `Dice` (prices from Starsteel up), `GameConfig`
   (`Placement.Limits` `WaveStep` / `WaveSlotsMax`, `Combat.StructureDamageMult` 0.051), `UI` (`Hotbar.Unlock`),
   `Admin` (the `Monsters` tab, `MonsterStrength`);
 - Services: `LuckService`, `PlacementService`, `EnemyService`, `RunManager`, `AdminService`, `PlayLog`;
-- Controllers: `TurretHotbarController`, `RollController`, `AdminController`, `EnemyHitReactController`;
-- tools only (nothing in Studio): `tools/balance/` (`sim.py`, `tune.py`, `report.py`, `targets.json`, `out/`),
+- Controllers: `TurretHotbarController`, `RollController`, `AdminController`, `EnemyHitReactController`, `UIKit`;
+- tools only (nothing in Studio): `tools/balance/` (`sim.py`, `tune.py`, `report.py`, `targets.json`, `out/`,
+  `playlog_extract.py`),
   `docs/design-review/balance/REPORT.md` and `MODEL.md`, `docs/design-review/monster-variety/BALANCE-CHECKS.md`.
 
 **Check, then move the FIXES lines to Done with the proof:**
 1. TESTING "Admin MONSTERS tab" steps 1 to 9, desktop and phone. It is UI, so the design bar applies: screenshot the
    tab at both sizes (x1 and HEALTH x5), critique, fix, screenshot again, at least 2 rounds; save the final ones in
    `docs/design-review/admin-monsters/` with a NOTE.md. Copy one `[Admin] Monster strength: ...` Output line and one
-   PLAYLOG row ending in `5.00,1.00` into the FIXES line as the proof.
+   PLAYLOG row ending in `5.00,1.00,5.00,1.00` into the FIXES line as the proof.
 2. TESTING "A turret and structure slot every 25 waves" steps 1 to 9. Screenshots of the hotbar growing (the NEW SLOT
    pop mid-animation and settled), desktop and phone, two critique rounds, in `docs/design-review/run-slots/` with a
    NOTE.md. Write the `TurretLimit` / `StructureLimit` player attributes at waves 24, 26, 51, 76 and after a CONTINUE
@@ -596,7 +603,7 @@ What changed (details: D4, D20 and D32 in CLAUDE.md, the `docs/BUILT.md` entries
 **When the user tells you to apply and save slider values** ("i'll prompt the terminal when i want it to be applied
 and saved"):
 1. Collect what they played with: the `[Admin] Monster strength: ...` lines in the Output and the `m_hp` / `m_dmg`
-   columns of the play log (`python tools/balance/playlog_extract.py`). Read them back to the user per world and wave
+   (and `m_hp_end` / `m_dmg_end`) columns of the play log (`python tools/balance/playlog_extract.py`). Read them back to the user per world and wave
    range ("Grasslands waves 1-25: health x3, damage x1; ...") and ask which ones to keep.
 2. Write the kept values, word for word with the world and waves, into the FIXES line "i should get a slider ..." and
    into `tools/balance/measured/feel-<date>.md`, with the commit of the data they were played on (`git log -1`).

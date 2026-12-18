@@ -689,11 +689,19 @@ function EnemyService:SetAdminMults(health: number, damage: number)
 	local bossChanged = false
 	for model, s in pairs(enemies) do
 		if math.abs(fh - 1) > 1e-9 then
-			-- MaxHealth first: a client that sees MaxHealth change with Health reads it as a rescale, not a hit (D22)
-			s.MaxHealth = math.max(1, s.MaxHealth * fh)
-			s.Health = math.clamp(s.Health * fh, 1, s.MaxHealth)
+			-- MaxHealth first: a client that sees MaxHealth change with Health reads it as a rescale, not a hit (D22).
+			-- Whole numbers, as at spawn (RunManager statsFor); the monster keeps its share of health.
+			local share = s.Health / math.max(s.MaxHealth, 1e-9)
+			s.MaxHealth = math.max(1, math.floor(s.MaxHealth * fh + 0.5))
+			s.Health = math.clamp(s.MaxHealth * share, 1, s.MaxHealth)
 			model:SetAttribute("MaxHealth", s.MaxHealth)
 			model:SetAttribute("Health", s.Health)
+			-- a Ward / Armored shield is a share of the monster's health when it is given (Powers.Support): it scales
+			-- with it, else every pulse would refill it to its size from before the change
+			if s.WardMax then
+				s.WardMax *= fh
+				s.WardHp = (s.WardHp or 0) * fh
+			end
 			if s.Data.IsBoss then bossChanged = true end
 		end
 		if math.abs(fd - 1) > 1e-9 then

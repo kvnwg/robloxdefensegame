@@ -708,8 +708,11 @@ local STEPS = MS.Steps or { 0.25, 0.5, 1, 2, 4 }
 local function monsterMults()
 	return tonumber(runState:GetAttribute("AdminMonsterHealth")) or 1, tonumber(runState:GetAttribute("AdminMonsterDamage")) or 1
 end
+local function round2(v) -- as the server keeps them (AdminService MonsterStrength)
+	return math.floor(v * 100 + 0.5) / 100
+end
 local function multText(v)
-	return "x" .. (v >= 10 and string.format("%d", math.floor(v + 0.5)) or string.format("%g", math.floor(v * 100 + 0.5) / 100))
+	return "x" .. string.format("%g", round2(v))
 end
 
 STATUS.Monsters = function()
@@ -816,7 +819,10 @@ local function multSlider(parent, order, title, get, send1)
 	box.FocusLost:Connect(function()
 		local v = tonumber((string.gsub(string.lower(box.Text), "[x%s]", "")))
 		if v and v > 0 then
-			send1(math.clamp(v, MS.Min or 0.05, MS.Max or 50))
+			v = round2(math.clamp(v, MS.Min or 0.05, MS.Max or 50))
+			-- only a new value is sent: clicking in and out of the box changes nothing (each send rescales every
+			-- monster and marks the play log)
+			if math.abs(v - round2(get())) > 1e-9 then send1(v) end
 		end
 		draw(get())
 	end)
@@ -1077,6 +1083,13 @@ local function build()
 	local tagText = UIKit.new("TextLabel", { Name = "Text", BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 18),
 		AutomaticSize = Enum.AutomaticSize.X, FontFace = UIKit.Fonts.Display, TextSize = 12, TextColor3 = C.Ink, Text = "",
 		ZIndex = 6 }, tag)
+	-- centred under the pill: its crown icon pads the pill's left side (UIKit.setIcon "IconPad"), which would push a
+	-- child centred on it to the right
+	local function placeTag()
+		local pad = pill:FindFirstChild("IconPad")
+		local off = pad and (pad.PaddingLeft.Offset - pad.PaddingRight.Offset) / 2 or 0
+		tag.Position = UDim2.new(0.5, -off, 1, 3)
+	end
 	local function refreshTag()
 		local h, d = monsterMults()
 		local parts = {}
@@ -1084,10 +1097,12 @@ local function build()
 		if d ~= 1 then table.insert(parts, "DMG " .. multText(d)) end
 		tag.Visible = #parts > 0
 		tagText.Text = table.concat(parts, "  ")
+		placeTag()
 	end
 	for _, a in ipairs({ "AdminMonsterHealth", "AdminMonsterDamage" }) do
 		runState:GetAttributeChangedSignal(a):Connect(refreshTag)
 	end
+	pill:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() task.defer(placeTag) end) -- (the pad follows the size)
 	refreshTag()
 	ProfileController.Changed:Connect(update)
 	refreshPill()

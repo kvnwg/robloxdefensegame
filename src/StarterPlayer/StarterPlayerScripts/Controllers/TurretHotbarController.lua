@@ -41,6 +41,7 @@ local cards = {} -- [i] = { Frame, Uid, ... }
 local root, dragGui, dragChip
 local drag = nil -- { Slot, Entry, Input, Start, Dragging, Touch }
 local shownCount = nil -- slotCount() the bar last showed: a rise in a run is a new slot
+local awaitingBase = false -- a run is starting: the caps the server syncs now are where the bar starts (no pop)
 local fresh = {} -- [i] = true: slot i just unlocked, it pops in with unlockFx
 
 ---------------------------------------------------------------- helpers
@@ -305,14 +306,14 @@ local function unlockFx(frame)
 end
 
 -- the bar has more slots than it showed (a run slot unlocked): mark them fresh and put the best bag turrets that
--- aren't on the bar yet into them (only when you use the bar, i.e. it has a turret on it)
+-- aren't on the bar yet into them. Also when the bar is empty (every turret placed): it shows with the new slot
+-- filled, so the slot is seen when it opens; with no turret in the bag the slot pops the next time the bar shows.
 local function grewTo(n)
 	local old = shownCount
 	shownCount = n
 	if not old or n <= old then return end
 	local runState = RS:FindFirstChild("RunState")
 	if not runState or runState:GetAttribute("Mode") ~= "Run" then return end
-	if not next(slots) then return end
 	local onBar = {}
 	for _, uid in pairs(slots) do onBar[uid] = true end
 	local list = {}
@@ -537,10 +538,14 @@ function TurretHotbarController:Start()
 	end)
 	for _, k in ipairs({ "TurretLimit", "TurretsPlaced" }) do
 		player:GetAttributeChangedSignal(k):Connect(function()
-			if root.Visible or (k == "TurretLimit" and next(slots)) then
-				render(false)
-			else
-				shownCount = slotCount() -- (an empty bar: nothing to pop)
+			local rs = RS:FindFirstChild("RunState")
+			local inRun = rs and rs:GetAttribute("Mode") == "Run"
+			if k == "TurretLimit" and awaitingBase then
+				shownCount = slotCount() -- (the caps a run starts with: a CONTINUE's run slots are not new)
+			elseif root.Visible or (k == "TurretLimit" and (next(slots) or inRun)) then
+				render(false) -- (a run slot opening shows the bar even when it is empty: grewTo)
+			elseif k == "TurretLimit" then
+				shownCount = slotCount() -- (outside a run: nothing to pop)
 			end
 		end)
 	end
@@ -551,6 +556,16 @@ function TurretHotbarController:Start()
 	end
 	-- new run / back to the lobby: empty hotbar
 	local runState = RS:WaitForChild("RunState")
+	-- a run starts: its Mode is set first, then the server syncs the caps (a CONTINUE or an admin start at a later
+	-- wave starts with the run slots its wave has earned: not new), then its loop sets the State. So the caps seen
+	-- until that first State are where the bar starts; only a rise after it pops a NEW SLOT.
+	runState:GetAttributeChangedSignal("Mode"):Connect(function()
+		if runState:GetAttribute("Mode") == "Run" then
+			shownCount = nil
+			awaitingBase = true
+			table.clear(fresh)
+		end
+	end)
 	runState:GetAttributeChangedSignal("State"):Connect(function()
 		local st = runState:GetAttribute("State")
 		if st == "Idle" or st == "GameOver" or st == "Cleared" then
@@ -559,6 +574,10 @@ function TurretHotbarController:Start()
 			for i in pairs(cards) do clearCard(i, false) end
 			root.Visible = false
 			shownCount = nil
+			awaitingBase = false
+		elseif awaitingBase or shownCount == nil then -- the run's loop is going: its caps are synced (also a run
+			awaitingBase = false                      -- started again after a game over, with no Mode change)
+			shownCount = slotCount()
 		end
 	end)
 	-- keys 1..N (PC): normal build mode with that slot

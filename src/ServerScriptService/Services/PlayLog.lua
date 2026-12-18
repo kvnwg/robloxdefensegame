@@ -45,8 +45,9 @@
 --   extra           monsters made this wave by powers (split copies, summoned minions) and by the admin TOOLS; they
 --                   aren't in monsters, killed, mon_hp, life, life90, one_hit or hits_kill
 --   powers          how often each monster power went off this wave, "Charge 12;Leap 4" (Services.MonsterPowers)
---   m_hp, m_dmg     the admin MONSTERS sliders at the wave's start (x1 = the game's numbers; a change during the wave
---                   is in the Output, "[Admin] Monster strength", and puts MonsterStrength in admin)
+--   m_hp, m_dmg     the admin MONSTERS sliders at the wave's start (x1 = the game's numbers)
+--   m_hp_end, m_dmg_end  the same at the wave's end. A change during the wave is also in the Output ("[Admin] Monster
+--                   strength") and puts MonsterStrength in admin, as does a run that starts with them not at x1
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -74,7 +75,7 @@ local PlayLog = {}
 local CFG = GameConfig.PlayLog or {}
 local HEADER = "run,p,t,world,wave,boss,players,coop,admin,luck,rebirths,die,monsters,killed,mon_hp,wave_s,spawn_s,peak,"
 	.. "life,life90,one_hit,hits_kill,boss_s,close,near,taken,hp_min,deaths,turrets,t_tiers,t_dps,t_best,structs,s_tiers,"
-	.. "s_hits,s_dmg,lost_t,lost_s,coins_made,coins,rolls,best,end,twist,elites,extra,powers,m_hp,m_dmg"
+	.. "s_hits,s_dmg,lost_t,lost_s,coins_made,coins,rolls,best,end,twist,elites,extra,powers,m_hp,m_dmg,m_hp_end,m_dmg_end"
 local RUN_HEADER = "run,world,players,coop,first_wave,last_wave,end,minutes,admin"
 local TIER = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L", Mythic = "M", Divine = "D",
 	Celestial = "Ce", Cosmic = "Co", Infinite = "I" }
@@ -266,6 +267,7 @@ local function closeWave()
 	if not (run and wave) or wave.EndedAt then return nil end
 	wave.EndedAt = os.clock()
 	wave.Powers = powersSince(wave.PowersAt0 or {})
+	wave.MHpEnd, wave.MDmgEnd = EnemyService:AdminMults() -- (the sliders when it ended: a change during the wave)
 	return wave
 end
 
@@ -310,7 +312,7 @@ local function writeRows(w)
 				num(math.max(0, coins - r.CoinsBase)), okReal and num(real) or "", num(math.max(0, rolls - r.RollsBase)),
 				r.Best > 0 and num(r.Best) or "", ended,
 				w.Twist, num(w.Elites), num(w.Extra), '"' .. w.Powers .. '"',
-				fixed(w.MHp or 1, 2), fixed(w.MDmg or 1, 2),
+				fixed(w.MHp or 1, 2), fixed(w.MDmg or 1, 2), fixed(w.MHpEnd or w.MHp or 1, 2), fixed(w.MDmgEnd or w.MDmg or 1, 2),
 			}
 			local csv = table.concat(fields, ",")
 			emit("PlayLog", HEADER, csv)
@@ -329,9 +331,12 @@ local function writeRows(w)
 						def.Turrets == 1 and "" or "s", table.concat(def.TTiers, ","), short(def.Dps)),
 					a.Luck and short(a.Luck) or "?",
 					ended ~= "" and (" · run ended: " .. ended) or ""))
-				if (w.MHp or 1) ~= 1 or (w.MDmg or 1) ~= 1 then
-					print(("[PlayLog] run %d p%d · wave %d played with the admin MONSTERS sliders: health x%g, damage x%g"):format(
-						run.No, run.Index[p] or 0, w.No, w.MHp or 1, w.MDmg or 1))
+				local hEnd, dEnd = w.MHpEnd or w.MHp or 1, w.MDmgEnd or w.MDmg or 1
+				if (w.MHp or 1) ~= 1 or (w.MDmg or 1) ~= 1 or hEnd ~= 1 or dEnd ~= 1 then
+					local changed = (hEnd ~= (w.MHp or 1) or dEnd ~= (w.MDmg or 1))
+						and (", changed to health x%g, damage x%g during it"):format(hEnd, dEnd) or ""
+					print(("[PlayLog] run %d p%d · wave %d played with the admin MONSTERS sliders: health x%g, damage x%g%s"):format(
+						run.No, run.Index[p] or 0, w.No, w.MHp or 1, w.MDmg or 1, changed))
 				end
 				if w.Twist ~= "" or w.Elites > 0 or w.Extra > 0 or w.Powers ~= "" then
 					print(("[PlayLog] run %d p%d · wave %d monsters: %s%d elite%s, %d more made by powers%s"):format(
@@ -364,6 +369,12 @@ local function startRun()
 		local name = p:GetAttribute("AdminLastAction")
 		if acted and type(name) == "string" and acted >= run.Server - 15 then
 			run.Used[p] = { [name] = true }
+		end
+		-- the MONSTERS sliders set in the lobby (any time before the start) count for the whole run too
+		local mh, md = EnemyService:AdminMults()
+		if mh ~= 1 or md ~= 1 then
+			run.Used[p] = run.Used[p] or {}
+			run.Used[p].MonsterStrength = true
 		end
 	end
 	print(("[PlayLog] run %d started in %s: one line a wave follows (the rows also go to ServerStorage.PlayLog)"):format(

@@ -981,14 +981,24 @@ health and damage from that moment, for the whole playtest server; nothing is sa
 3. The next monsters that spawn (and the next wave, a boss wave, an elite, a Split monster's copies) come with 5x
    health: compare with `lune run tools/balance/spot_check.luau`. With HEALTH back at x1 (RESET TO x1) new monsters
    have the game's numbers again and the ones alive shrink back.
-4. DAMAGE x3, god mode off: a monster's hit takes 3x what it did (read your health before and after one hit); hits on
-   a structure take 3x of its health too (admin TOOLS "Hit structure 30%" is not affected; watch a wall's health bar
+4. Shields: at wave 60 with a Ward or Armored monster's bubble up, HEALTH x5 then RESET TO x1: the bubble keeps its
+   look both times (it shows its share), and back at x1 it breaks about as fast under the same fire as a new
+   monster's (until 2026-12-18 it kept its x5 size and every pulse refilled it to that).
+   DAMAGE x3, god mode off (its ForceField blocks the hits, so they can't be read with it on): a monster's hit takes
+   3x what it did (read your health before and after one hit); hits on a structure take 3x of its health too (admin TOOLS "Hit structure 30%" is not affected; watch a wall's health bar
    under a monster instead). A Bomber's blast, a Ranged shot and a boss Slam hit 3x as hard.
-5. Type `x7.5` in the HEALTH box and press Enter: x7.5. `100` clamps to x50; `abc` flashes an error and keeps the value.
+5. Type `x7.5` in the HEALTH box and press Enter: x7.5. `12.5` shows x12.5 (not x13). Click into the box and out again
+   without typing: nothing is sent (no new `[Admin] Monster strength` line). `100` clamps to x50; `abc` keeps the value.
    With a gamepad the slider steps (0.1, 0.15 ... 20).
-6. While either isn't x1, a small gold tag under the ADMIN pill reads e.g. "HP x5  DMG x3"; at x1 x1 it is gone.
-7. The play log: with HEALTH x5 for a wave, that wave's `PLAYLOG` row ends with `5.00,1.00` (`m_hp`, `m_dmg`) and the
-   readable "[PlayLog]" line says the wave was played with the admin MONSTERS sliders. Rows at x1 end with `1.00,1.00`.
+6. While either isn't x1, a small gold tag centred under the ADMIN pill reads e.g. "HP x5  DMG x3"; at x1 x1 it is
+   gone.
+7. The play log: with HEALTH x5 for a whole wave, that wave's `PLAYLOG` row ends with `5.00,1.00,5.00,1.00` (`m_hp`,
+   `m_dmg` at its start, `m_hp_end`, `m_dmg_end` at its end) and the readable "[PlayLog]" line says the wave was played
+   with the admin MONSTERS sliders. Moved to x2 during a wave, that wave's row ends with `1.00,1.00,2.00,1.00`, its
+   readable line says "changed to health x2", and `admin` has MonsterStrength. Rows at x1 end with
+   `1.00,1.00,1.00,1.00`. Set HEALTH x5 in the lobby, wait a minute, then start a run: every row of that run has
+   MonsterStrength in `admin`, and `python tools/balance/playlog_extract.py <log>` ends that run's summary with
+   "MONSTERS sliders on N wave(s): HP x5 DMG x1".
 8. Lobby: the sliders work there too (they only take effect when monsters spawn); stopping the playtest resets them to
    x1 (nothing is saved).
 9. Output stays clean.
@@ -1005,6 +1015,11 @@ the rebirths (`GameConfig.Placement.Limits` `WaveStep` 25, `WaveSlotsMax` 3; `Lu
    (it pops in with a gold ring and a gold "NEW SLOT" tag, and a level-up sound) holding your next best turret,
    EQUIP BEST bounces once, and it reads "Turrets 3/4 · Structures 0/4". Place the 4th turret and a 4th wall: both
    work. Desktop and phone screenshots of the moment, saved in `docs/design-review/run-slots/`.
+   Again from a fresh admin start at wave 24 with every bar turret placed (the bar empty and hidden): when wave 25
+   ends the bar shows by itself, with the new 4th slot holding your best bag turret and popping in the same way. With
+   no turret in the bag the bar stays hidden and the slot pops the next time it shows (EQUIP BEST).
+   EQUIP BEST still squashes when pressed after its bounce, also after a CONTINUE or an admin start at wave 26 or later
+   (the bounce and the press share one scale since 2026-12-18).
 3. During wave 50 (strong turrets placed), open the Upgrade menu and keep it open until the wave ends; close it: the
    5th slot pops in now (not unseen behind the menu), "Turrets 4/5". (The admin window is not a menu: the hotbar
    stays up under it.)
