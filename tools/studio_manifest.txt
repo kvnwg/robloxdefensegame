@@ -216,7 +216,7 @@ StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
 StarterPlayer/StarterPlayerScripts/Controllers/AdminController.lua 42879 3594884841
 StarterPlayer/StarterPlayerScripts/Controllers/AudioController.lua 41147 23485942
 StarterPlayer/StarterPlayerScripts/Controllers/AugmentController.lua 25549 2607605927
-StarterPlayer/StarterPlayerScripts/Controllers/BannerController.lua 22871 2272459526
+StarterPlayer/StarterPlayerScripts/Controllers/BannerController.lua 23020 2920754279
 StarterPlayer/StarterPlayerScripts/Controllers/BaseShopController.lua 4212 1138910291
 StarterPlayer/StarterPlayerScripts/Controllers/BoostsPanel.lua 6285 3143605214
 StarterPlayer/StarterPlayerScripts/Controllers/BuffTray.lua 12287 1852658728

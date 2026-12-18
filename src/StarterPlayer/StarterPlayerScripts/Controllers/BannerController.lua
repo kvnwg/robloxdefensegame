@@ -401,8 +401,10 @@ local function bossEntrance(name)
 				RunService.RenderStepped:Wait()
 				if my ~= bossToken or not vp.Parent then return end
 			end
-			skull.Visible = false
-			TweenService:Create(vp, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { ImageTransparency = 0 }):Play()
+			-- a crossfade: hiding the skull at once left one frame with neither on the card
+			local fade = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			TweenService:Create(vp, fade, { ImageTransparency = 0 }):Play()
+			TweenService:Create(skull, fade, { TextTransparency = 1 }):Play()
 		end
 	end)
 

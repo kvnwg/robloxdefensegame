@@ -193,6 +193,57 @@ At Grasslands wave 50 nearly every hit kills: the ring killed 52 of the 55 monst
 - The barracks does half its guess.
 - For stronger monsters (Desert on) they are a floor.
 
+## Part 8: leftovers from last night
+
+All on the PC, 2026-12-17, in a playtest. Screenshots are in `part8/`. The code is in commit 9cf57ba, plus the
+portrait crossfade in the commit after it.
+
+1. **Boss card portrait.**
+   - **Before:** the card showed an empty green square while its view hadn't drawn yet.
+   - **Now:** the silhouette view starts see-through, and the skull holds the frame. After a round of view draws
+     (`viewRound`, counted like the roll slot), they crossfade over 0.15 s.
+   - **Frame log, desktop:** skull from 0 to 1.48 s, then the silhouette in.
+   - **Frame log, phone:** skull from 0 to 1.53 s, then a crossfade (silhouette 0.30 / skull 0.70 on its first
+     frame).
+   - **Found and fixed on the way:** the first version hid the skull one frame before the silhouette showed. That
+     left one frame with neither, so it is a crossfade now.
+   - The 1.5 s is at the unfocused window's 15 fps. At 60 fps it is about 0.4 s.
+   - **Captures:** `1a-boss-card-desktop.jpg` and `1b-boss-card-phone.jpg`, the moment the card shows: the skull on
+     the boss colour, never an empty square.
+2. **Item panel under other menus.** With the TURRETS panel open, a click on the Index tile closes the panel, and the
+   Index opens alone (`2a-turrets-panel-open.jpg`, `2b-index-tile-closes-it.jpg`). The panel listens to
+   `UIKit.onMenuShown`.
+3. **Toasts over menus on phones** (iPhone 17 Pro emulator, the SHOP open on the Nonstop Rolling card):
+   - **While it was open:** three toasts came through the server's Notify remote, the one roll toasts use. None
+     showed over the SHOP (`3a-phone-shop-toasts-held.jpg`).
+   - **After the X:** the held toasts came in under the roll slot (`3b-phone-toasts-after-close.jpg`). They were
+     test toasts 2 and 3 and a real "Bag full" roll toast; `HeldMax` 3 dropped the oldest.
+   - **Replies:** a toast within 1.5 s of your own tap or click still shows at once, because it answers that tap.
+     It is short, so it isn't held.
+4. **The Eternal Pendulum's tag** sits 1.3 studs over the crystals on top of the arch (`4-pendulum-tag-phone.jpg`:
+   "INFINITE 3.88T PER CHOP" right on the frame).
+   - **Why it looked high:** the frame is 25.7 studs tall. Last night's capture looked up from beside one leg, and
+     from the usual play camera its top lands at the top of a phone screen, behind the wave card. The tag is where it
+     belongs, so no change.
+5. **Tooltips on notch phones:** the tip is placed in AbsolutePosition space (`mousePoint()` = mouse less the gui
+   inset), inside a full-size root frame.
+   - **Desktop:** hovering the Index tile puts the tip right by the pointer (`5a-desktop-tooltip-hover.jpg`).
+   - **Phone:** a long press puts it right above the tile, lined up with it (`5b-phone-tooltip-longpress.jpg`).
+6. **"wave 0 OVER" is gone.** With the Roll log on, a run start printed "First Round Buff open", "Run started", the
+   buff roll, "First Round Buff closed" and then "wave 1 STARTED (rolling)", with no OVER line.
+7. **Not checked last night, now checked:**
+   - **Spiked ring step 7:** a Clay Brick Wall placed on a Thorn Ring is refused with "Something is in the way".
+     The server ran the check, from the same `PlacementRules` the preview uses.
+   - **Hit stop on fliers** (Grasslands wave 31, two Gatlings): all 12 bats hit stood still for the 0.15 s after
+     the hit, then flew on (1.58 studs in the next 0.45 s).
+   - **Hit stop under a CATACLYSM** (Grasslands wave 35, a forced 1 in 10K pull with three Gatlings firing into the
+     horde, `7-cataclysm-under-fire-phone.jpg`):
+     - 158 monsters froze for 2.5 s, and 152 turret hits landed on frozen monsters;
+     - when the freeze ended, 174 of about 175 were thrown back and stood for one 0.5 s sample (the knockback stun);
+     - from then on 163 to 175 moved every sample, so none was stuck.
+
+     In the code the freeze's hold runs before the hit stop, so a hit during the freeze adds at most 0.2 s after it.
+
 ## Parts 9 to 12
 
 Their lines are in `docs/FIXES.md` Done, each with its own Studio check (commits 87ac3ed, 13ed597, babb80d, ae7fcaa).
