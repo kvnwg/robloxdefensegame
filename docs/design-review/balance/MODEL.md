@@ -45,7 +45,7 @@ lune run tools/balance/dump_data.luau > tools/balance/out/data.json
 lune run tools/balance/spot_check.luau
 ```
 
-The tuner takes about 7 minutes, the report about 2. The second dump makes `out/data.json` the applied game, so the next report compares against it. Check it: a simulated player on the applied data with no tuning on top reaches the same rebirth hours as the report (it did on 2026-12-16, after the re-tune for the half-size hordes and the gold on the ground: 0.25, 0.67, 6.48, 13.32, 27.83 h on both). The tuner saves its numbers rounded as `apply.py` writes them, so the report runs exactly the game's numbers: rounding alone (Desert monsters 0.4% weaker) once moved the 3rd rebirth from 7.2 to 6.5 h.
+The tuner takes about 7 minutes, the report about 2. The second dump makes `out/data.json` the applied game, so the next report compares against it. Check it: a simulated player on the applied data with no tuning on top reaches the same rebirth hours as the report (it did on 2026-12-18, after the Grasslands climb: 0.50, 2.54, 6.84, 19.77, 27.92 h on both). The tuner saves its numbers rounded as `apply.py` writes them, so the report runs exactly the game's numbers: rounding alone (Desert monsters 0.4% weaker) once moved the 3rd rebirth from 7.2 to 6.5 h.
 
 ## 1. Rolls
 
@@ -54,7 +54,7 @@ A roll works as `RollMath` does it:
 - Items with N at or below your Luck are skipped (D1).
 - Luck multiplier badges chain (D2).
 - Mutations and traits multiply the stats.
-- **When rolls happen (D3, since 2026-12-16):** a run starts with the First Round Buff (`AutoRoll.FirstRoundRolls`, 20 rolls, or fewer if the first wave starts sooner). After that, rolls happen only while a wave is live: the wave's time minus the break. The Nonstop Rolling pass (a report variant) rolls in the breaks too.
+- **When rolls happen (D3, since 2026-12-16):** a run starts with the First Round Buff (`AutoRoll.FirstRoundRolls`, 20 rolls). Since 2026-12-18 the first wave waits for all of them (at most `FirstRoundHoldMax`, 120 s), then counts `Run.FirstWaveDelay` (15 s); a Nonstop Rolling owner doesn't hold it and rolls through `FirstWaveDelay` instead (`sim.py` pre_wave_rolls, pre_wave_seconds). After that, rolls happen only while a wave is live: the wave's time minus the break. The Nonstop Rolling pass (a report variant) rolls in the breaks too.
 - **Potion drops (D23):** each kill gives each player a `PotionDrops` chance (0.1%) of a 60 s potion, half 2x Luck and half 2x roll speed, stacking up to 5 minutes. The model works out the expected time each one is running in every wave (more kills, more of it; the time left carries into the next wave) and scales that wave's rolls and Luck by it.
 
 From that the model knows, for any Luck, the chance of every item on one roll. Over a run of R rolls, your best turret is about the rarest one you hit, which is about rarity Luck x R.
@@ -78,7 +78,7 @@ Because DPS ~ rarity^0.5 and rarity ~ Luck x rolls, your defence grows about as 
 ## 3. The monsters
 
 For every world and wave, the model works out, as `WaveMath` and `RunManager` do:
-- monster health;
+- monster health: the world's HealthMult x growth^(wave - 1); Grasslands since 2026-12-18 grows 3% a wave up to wave 25 and `Waves.LateGrowthPerWave` a wave after it (`WaveMath` strength, `Threat.growth_factor`);
 - how many monsters spawn and how fast;
 - the boss;
 - the Coins they pay.
@@ -113,18 +113,20 @@ You can edit these. Then run the tuner and the report again.
 
 | Target | Value | Meaning |
 |---|---|---|
-| `Pinned` | Grasslands: HealthMult 1, growth 1.03, BossHealthMult 2.5, FinalBossMult 1 | Worlds the tuner leaves alone. Grasslands keeps the numbers it had before the model, so every Legendary or rarer turret clears any Grasslands round fast (the user's ask of 2026-12-15). |
-| `RebirthHours` | -, -, 7, 14, 28 | Hours from a fresh profile to each of the 5 rebirths. The 5th needs a Sky Realm clear, so the whole game takes about 28 hours. "-" is no target: measured, not aimed at. The first two (wave 50, a Grasslands clear) come from the pinned Grasslands, within the first hour. |
-| `Walls` | -, Desert 90, Snow 90, Ocean Islands 90 | Where a player who doesn't rebirth gets stuck, for 0 to 3 rebirths. Each wall sits after the next rebirth step but before the one after it, so you can always earn the next rebirth, but you can't skip it. "-" is no target. |
-| `StepBack` | 10 | A world right after a pinned world (Desert) starts like that world's wave 90 and climbs steeply: its growth is fitted so its wall lands where `Walls` says. |
-| `BossCycles` | Desert: 1, 2 | Which cycle's player a world's first boss (wave 10) and last boss (wave 100) are fitted for. Default: the cycle that plays the world first. |
+| `Keep` | Grasslands: up to wave 25, HealthMult 1, growth 1.03, BossHealthMult 2.5 | Worlds that keep their numbers up to wave `UpTo`, then climb by a late growth the tuner fits (`Waves.LateGrowthFrom`, `LateGrowthPerWave`), so the strongest cycle walled there stops at its wall. Grasslands since 2026-12-18 (the user's "yes" to dropping the 2026-12-15 rule that every Legendary or rarer turret clears any Grasslands round fast): the Studio bot runs ended a new player's first run at waves 22 to 31, so the first 25 waves stay. Its last boss is fitted. |
+| `SoloClear` | Grasslands, from Divine, load at most 0.8, at night | One turret alone must still clear every wave of the world, bosses and the last boss included (the user's ask of 2026-12-18, "the divine to infinite turrets shuold be able to solo clear"): every pool turret from that tier up, with no mutation, DPS trait, upgrade or rebirth, against night monsters. Its load (`tune_lib.solo_load`, the hold test for one turret: 1 = just holds) may be at most `MaxLoad`, a margin for what the model can't see. The tuner caps the late growth and the last boss by it; the report's section 2 shows each tier. |
+| `Pinned` | none (Grasslands until 2026-12-18) | Worlds the tuner leaves alone. |
+| `RebirthHours` | -, -, 7, 14, 28 | Hours from a fresh profile to each of the 5 rebirths. The 5th needs a Sky Realm clear, so the whole game takes about 28 hours. "-" is no target: measured, not aimed at. The first two (wave 50, a Grasslands clear) come at about 0.5 and 2.5 h. |
+| `Walls` | Grasslands 90, Desert 90, Snow 90, Ocean Islands 90 | Where a player who doesn't rebirth gets stuck, for 0 to 3 rebirths. Each wall sits after the next rebirth step but before the one after it, so you can always earn the next rebirth, but you can't skip it. "-" is no target. |
+| `StepBack` | 10 | Only for a world right after a pinned world (none since 2026-12-18): it starts like that world's wave 90 and climbs steeply, its growth fitted so its wall lands where `Walls` says. |
+| `BossCycles` | Grasslands: -1, 1; Desert: 1, 2 | Which cycle's player a world's first boss (wave 10) and last boss (wave 100) are fitted for (-1: a fresh profile). Default: the cycle that plays the world first. Grasslands keeps its bosses (`Keep`), so only its last boss is fitted, for the 1-rebirth player who clears it. |
 | `PriceLevels` | group 0: 56K, group 1: 1.8M | The price level of a dice group whose rebirth has no hour target. |
 | `StarterBridge` | true | The first group's dice climb one smooth curve from the last starter die (Iron, 250) to its top die (Ruby): Gold 1,300, Emerald 7,900, Sapphire 46,000, Ruby 300,000 (the user's ask of 2026-12-17: "how does dice price go from 100 to 250 to 56000???"). |
 | `DiceStep` | Min 1.5, Max 8 | In shop order every die costs Min to Max times the die before it, across the rebirth groups too, so the shop never reads a cheaper die after a dearer one (Sunfire 1B then Aurora 400M before 2026-12-17) or a giant jump. |
-| `FirstLossTarget` | - | Only for a fitted Grasslands: where a new player's first run should end. With Grasslands pinned, a fresh profile clears it on its first run. |
+| `FirstLossTarget` | - | Only for a Grasslands neither pinned nor kept: where a new player's first run should end. Unused since 2026-12-18 (`Keep`): the model's fresh player first loses at wave 39, while the Studio bot died at 22 to 31, so the first 25 waves stay where the game has them until the play log measures real players. |
 | `DiceGates` | Ruby, Platinum, Sunfire, Quasar, Astral, Infinity | The best die you can buy with 0, 1, 2, 3, 4 and 5 rebirths. |
 | `BossSpike`, `FinalBossSpike` | 2.5, 6 | How much harder a boss is than the waves around it, and the last boss of a world. |
-| `Growth` | 1.05 | How much stronger monsters get each wave, from Snow on (Desert's growth is fitted, see `StepBack`). |
+| `Growth` | 1.05 | How much stronger monsters get each wave, from Desert on (Grasslands keeps 1.03 and gets a fitted late growth, see `Keep`). |
 | `FinalBossHits` | 2 | Hits of the last boss (wave 100) that kill a player with no Health upgrades, in every world (the user's ask of 2026-12-16). Not a tuning target: `report.py` reads it from `targets.json` and picks `Combat.FinalBossDamageTakenMult`, so changing it needs only the report and `apply.py`, no re-tune. |
 
 ## 6. What the tuner changes
@@ -138,6 +140,7 @@ Only these numbers change. Everything else stays as the data has it.
 - **Worlds (`Waves`):**
   - `HealthMult` (new): all monster health in the world.
   - `HealthGrowthPerWave`: how fast monsters grow.
+  - `LateGrowthFrom`, `LateGrowthPerWave` (new, Grasslands): the faster growth after the kept waves (`Keep`).
   - `BossHealthMult`: the bosses.
   - `FinalBossMult` (new): the last boss.
 - **Proposed by the report:**
@@ -150,7 +153,8 @@ Only these numbers change. Everything else stays as the data has it.
 It repeats rounds until the walls and rebirth hours are close:
 
 1. **Difficulty curve.**
-   - **Pinned worlds** keep their numbers.
+   - **Pinned worlds** keep their numbers (none since 2026-12-18).
+   - **Kept worlds** (`Keep`, Grasslands) keep their numbers up to `UpTo`; their late growth is fitted by bisection so the strongest cycle walled there gets stuck at its wall (`fit_keep`), at most as steep as `SoloClear` allows (one turret of `FromTier` alone holds every wave at `MaxLoad`). Their bosses keep `BossHealthMult`; the last boss is fitted and then capped the same way.
    - **Anchor players:** a fresh profile, and the strongest player of each cycle between rebirths (a player who gets stuck before the rebirth step is that cycle's anchor).
    - **Each anchor must get stuck at its wall:** the monster numbers of each world are fitted so that this happens. The world after a pinned one starts where `StepBack` says, and its growth a wave is fitted to its wall; the other worlds grow by `Growth` and their HealthMult is fitted.
    - **Bosses:** fitted so a player at wave 10 needs BossSpike times the Luck of wave 9 (the last boss: FinalBossSpike times the Luck of wave 99).
@@ -170,7 +174,8 @@ A few constants can't be read from the data, so they are first guesses:
 - how much of the gold on the ground a player picks up (85%);
 - how much the hit stop slows a wave down (`HitStopSlack` 1.2, `HitStopBoss` 1.15);
 - the potions: the model counts their expected time running, while a real player gets them in lucky streaks;
-- how many monsters stand in reach of each structure that fights (`structure_dps.py`; the model leaves those structures out, section 4).
+- how many monsters stand in reach of each structure that fights (`structure_dps.py`; the model leaves those structures out, section 4);
+- how far a real new player gets: the model's fresh player first loses at Grasslands 39, the Studio bot (Luck 1 to 3, no upgrades, 2026-12-17) at 22 to 31. The play log (`Services.PlayLog`, D20) records real runs wave by wave.
 
 The PC session can measure them in Studio with a probe script (see `BRIEF.md`) and write `tools/balance/calibration.json`. Then the tuner runs again with real numbers.
 

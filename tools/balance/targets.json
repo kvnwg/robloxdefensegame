@@ -1,15 +1,22 @@
 {
   "_about": "Design targets the tuner (tune.py) aims for. Edit these and run: python3 tools/balance/tune.py. Hours are for the reference player (solo, Auto Roll and AUTO WAVE on, no purchases). Progress points: (world - 1) x 100 + wave, so 145 = Desert wave 45.",
-  "_Pinned": "Worlds kept at fixed numbers, not fitted. Grasslands stays as it was before the model (user, 2026-12-15: every Legendary or rarer turret should clear any Grasslands round incredibly fast), so the first world is easy and the climb starts in Desert.",
-  "Pinned": {
+  "_Keep": "Worlds that keep their numbers up to wave UpTo and climb faster after it: from wave UpTo + 1 their monsters grow by a LateGrowth a wave the tuner fits, so the strongest cycle walled in that world stops at its wall (Walls). Grasslands (user, 2026-12-18: the game is 'still way too easy', and 'yes' to dropping the 2026-12-15 rule that every Legendary or rarer turret clears any Grasslands round fast, which kept Grasslands Pinned at these numbers): waves 1 to 25 stay as they were, because the Studio bot runs of 2026-12-17 ended a new player's first run at waves 22 to 31, and from wave 26 the climb puts the 0-rebirth player's wall at wave 90. Its bosses keep BossHealthMult; the last boss is fitted (BossCycles).",
+  "Keep": {
     "1": {
+      "UpTo": 25,
       "HealthMult": 1.0,
       "HealthGrowth": 1.03,
-      "BossHealthMult": 2.5,
-      "FinalBossMult": 1.0
+      "BossHealthMult": 2.5
     }
   },
-  "_StepBack": "A world right after a pinned world starts like that world's wave 100 - StepBack and climbs steeply: its growth puts the wall of the strongest cycle walled in it where Walls says.",
+  "_SoloClear": "One turret alone must still clear every wave of this world, the bosses and the last boss included (user, 2026-12-18: 'i still think the divine to infinite turrets shuold be able to solo clear'): every turret of the world's pool from FromTier up, with no mutation, no DPS trait, no upgrade and no rebirth, at night (Night: monsters NightEnemyHealthMult tougher). Its load (as a wave's hold: 1 = just holds) may be at most MaxLoad, a margin for what the model can't see. The tuner caps the late growth and the last boss by it; the report shows it per tier.",
+  "SoloClear": {
+    "World": 1,
+    "FromTier": "Divine",
+    "MaxLoad": 0.8,
+    "Night": true
+  },
+  "_StepBack": "A world right after a Pinned world starts like that world's wave 100 - StepBack and climbs steeply: its growth puts the wall of the strongest cycle walled in it where Walls says. Unused while no world is Pinned (since 2026-12-18 Grasslands climbs on its own, see Keep, and Desert grows by Growth like the rest).",
   "StepBack": 10,
   "_DiceGates": "Highest die you can buy at each number of rebirths. Every rebirth unlocks the next group of dice: that is the ceiling that makes a rebirth necessary.",
   "DiceGates": {
@@ -20,7 +27,7 @@
     "4": "Astral",
     "5": "Infinity"
   },
-  "_RebirthHours": "Hours from a fresh profile to the 1st, 2nd, 3rd, 4th and 5th rebirth (the 5th needs a clear of world 8). null: not a target, the rebirth comes when it comes (with Grasslands pinned, the first two come within the first hour: reach wave 50, clear Grasslands).",
+  "_RebirthHours": "Hours from a fresh profile to the 1st, 2nd, 3rd, 4th and 5th rebirth (the 5th needs a clear of world 8). null: not a target, the rebirth comes when it comes (wave 50 and a Grasslands clear, whose difficulty Keep and Walls set).",
   "RebirthHours": [
     null,
     null,
@@ -28,14 +35,14 @@
     14.0,
     28.0
   ],
-  "_Walls": "Where the reference player gets stuck without a rebirth, per cycle (0 = before the 1st rebirth): Desert 90 for 1 rebirth, Snow 90 for 2, Ocean Islands 90 for 3. Each sits between two rebirth steps, so a cycle can meet the next step but not the one after it. null: measured, not aimed at (0 rebirths: Grasslands is pinned easy, so that player clears it and stops early in Desert). The 5th cycle must clear Sky Realm.",
+  "_Walls": "Where the reference player gets stuck without a rebirth, per cycle (0 = before the 1st rebirth): Grasslands 90 for 0 rebirths (since 2026-12-18, see Keep), Desert 90 for 1, Snow 90 for 2, Ocean Islands 90 for 3. Each sits between two rebirth steps, so a cycle can meet the next step but not the one after it (wave 50 but not the Grasslands clear; the Grasslands clear but not the Desert clear; ...). null: measured, not aimed at. The 5th cycle must clear Sky Realm.",
   "Walls": [
-    null,
+    90,
     190,
     290,
     590
   ],
-  "_FirstLossTarget": "Only when Grasslands is fitted (not pinned): a fresh profile's first run should end around this wave of Grasslands.",
+  "_FirstLossTarget": "Only for a Grasslands neither Pinned nor in Keep: a fresh profile's first run should end around this wave. Not used since 2026-12-18 (Keep): the model's fresh player is stronger than the Studio bot runs of 2026-12-17 (at the old numbers it cleared Grasslands where they died at waves 22 to 31; at the new ones it first loses at wave 39), so the first run is held where it is in the game instead, until the play log measures real players.",
   "FirstLossTarget": null,
   "_BossSpike": "A boss wave needs this many times the Luck of the wave before it; the last boss of a world (wave 100) needs FinalBossSpike times. The player who earns the 5th rebirth has just enough Luck for Sky Realm's last boss.",
   "BossSpike": 2.5,
@@ -47,20 +54,27 @@
   "_StarterBridge": "The first dice group holds the starter dice (Wooden and what a new profile's Coins buy, priced in the data). true: its other dice climb one smooth curve from the last starter die to the group's top die, whose price the level sets (user, 2026-12-17: 'how the fuck does dice price go from 100 to 250 to 56000???'). false: they start at the level (Gold 56,000).",
   "StarterBridge": true,
   "_DiceStep": "The whole Dice Shop ladder in shop order: every die costs at least Min and at most Max times the die before it (the starter dice keep their data price). Until 2026-12-17 each rebirth group was priced on its own, so the shop read Sunfire 1B, then Aurora 400M.",
-  "DiceStep": { "Min": 1.5, "Max": 8 },
+  "DiceStep": {
+    "Min": 1.5,
+    "Max": 8
+  },
   "_WallHoursFactor": "How long the 'no rebirth' branch keeps playing, as a multiple of the next cycle's length, to find the wall.",
   "WallHoursFactor": 2.0,
-  "_Growth": "Monster growth per wave: 'default' for every world but Grasslands (whose growth is fitted), or by world number. Steady growth gives every run a climb: early waves are easy, and your Luck decides how far you get.",
+  "_Growth": "Monster growth per wave: 'default' for every world but Grasslands (which keeps 1.03 and gets a fitted late growth, see Keep), or by world number. Steady growth gives every run a climb: early waves are easy, and your Luck decides how far you get.",
   "Growth": {
     "default": 1.05
   },
   "_StartCoins": "Coins a new profile starts with. The dice they can buy with them keep their prices from the data.",
   "StartCoins": 300,
-  "_BossCycles": "Which cycle's anchor player a world's first boss (wave 10) and last boss (wave 100) are fitted for. Default: the cycle that plays the world first. Desert: the 1-rebirth player meets its early bosses, the 2-rebirth player clears it.",
+  "_BossCycles": "Which cycle's anchor player a world's first boss (wave 10) and last boss (wave 100) are fitted for. Default: the cycle that plays the world first. Desert: the 1-rebirth player meets its early bosses, the 2-rebirth player clears it. Grasslands: a new player meets its first boss (kept, see Keep), the 1-rebirth player clears it (the 0-rebirth player's wall is wave 90).",
   "BossCycles": {
     "2": [
       1,
       2
+    ],
+    "1": [
+      -1,
+      1
     ]
   },
   "_PriceLevels": "Price level (the first non-starter die's price on the PriceSlope curve) of dice groups whose rebirth has no hour target: the levels the earlier tuning found for 1 h and 3 h cycles. In the first group (StarterBridge) the level only sets its top die, Ruby (56,000 x (200 / 12)^0.6, about 300,000); the dice under it are bridged.",

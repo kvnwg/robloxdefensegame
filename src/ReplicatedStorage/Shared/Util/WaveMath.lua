@@ -40,8 +40,14 @@ end
 -- Monster strength of a world (balance model, tools/balance and docs/design-review/balance/REPORT.md):
 -- Waves.HealthMult scales every monster of the world, HealthGrowthPerWave how fast they grow wave to wave,
 -- BossHealthMult the bosses (every BossEvery waves), FinalBossMult the last boss on top (wave WavesToClear).
+-- Optional late growth: after wave LateGrowthFrom monsters grow by LateGrowthPerWave a wave instead (Grasslands since
+-- 2026-12-18: the first waves stay as they were, the rest climb; user, "the game is still way too easy").
 local function strength(world, wave: number): number
 	local W = world.Waves
+	local from, late = W.LateGrowthFrom, W.LateGrowthPerWave
+	if from and late and wave > from then
+		return (W.HealthMult or 1) * W.HealthGrowthPerWave ^ (from - 1) * late ^ (wave - from)
+	end
 	return (W.HealthMult or 1) * W.HealthGrowthPerWave ^ (wave - 1)
 end
 

@@ -1,7 +1,7 @@
 """Writes the tuned numbers into the game's data in src/ (the PC session copies them into Studio):
   * Data/Dice.lua         Price and Rebirths (rebirths needed to buy it) of every die
-  * Data/Worlds.lua       each world's Waves.HealthMult, HealthGrowthPerWave, BossHealthMult, FinalBossMult, and the
-                          CoopPreset Luck
+  * Data/Worlds.lua       each world's Waves.HealthMult, HealthGrowthPerWave, BossHealthMult, FinalBossMult, the
+                          late growth (LateGrowthFrom, LateGrowthPerWave) where the tuner fits one, and the CoopPreset Luck
   * Data/UpgradeTree.lua  the Roll Speed hex prices
   * Data/GameConfig.lua   Combat.StructureDamageMult
 
@@ -43,8 +43,12 @@ def written(w):
     """A world's knobs as worlds() writes them into Worlds.lua. tune.py saves the knobs this way, so the report (and
     any check) runs the numbers the game gets: the journey is a staircase (a run clears its last boss or it doesn't),
     and Desert monsters 0.4% weaker moved the 3rd rebirth by 45 minutes."""
-    return {"HealthMult": float(num(w["HealthMult"])), "HealthGrowth": float(f"{w['HealthGrowth']:.4f}"),
-            "BossHealthMult": float(num(w["BossHealthMult"])), "FinalBossMult": float(num(w["FinalBossMult"]))}
+    out = {"HealthMult": float(num(w["HealthMult"])), "HealthGrowth": float(f"{w['HealthGrowth']:.4f}"),
+           "BossHealthMult": float(num(w["BossHealthMult"])), "FinalBossMult": float(num(w["FinalBossMult"])),
+           "LateFrom": None, "LateGrowth": None}
+    if w.get("LateFrom") and w.get("LateGrowth"):
+        out["LateFrom"], out["LateGrowth"] = int(w["LateFrom"]), float(f"{w['LateGrowth']:.4f}")
+    return out
 
 
 def edit(path, fn):
@@ -85,12 +89,23 @@ def worlds(s, k, coop):
                               f"FinalBossMult = {num(w['FinalBossMult'])}, -- monster strength (balance model, tools/balance)", 1)
         block, n = re.subn(r"BossHealthMult = [0-9.e+]+", f"BossHealthMult = {num(w['BossHealthMult'])}", block)
         assert n == 1, wid
+        # the late growth (Grasslands since 2026-12-18): written after the HealthMult line, or taken out
+        block = re.sub(r"\n\t\t\tLateGrowthFrom = [^\n]*", "", block)
+        if w.get("LateFrom") and w.get("LateGrowth"):
+            i = block.index("-- monster strength (balance model, tools/balance)")
+            j = block.index("\n", i)
+            block = (block[:j] + f"\n\t\t\tLateGrowthFrom = {int(w['LateFrom'])}, LateGrowthPerWave = {w['LateGrowth']:.4f}, "
+                     f"-- from wave {int(w['LateFrom']) + 1} monsters grow this much a wave instead (balance model)" + block[j:])
         s = s[:a] + block + s[b:]
         if coop and wid in coop:
             c = s.index("CoopPreset = {", start)
             e = s.index("\n", c)
             line = re.sub(r"Luck = [0-9e+.]+", f"Luck = {num(coop[wid])}", s[c:e], count=1)
             s = s[:c] + line + s[e:]
+    s = s.replace("--   (wave WavesToClear) x FinalBossMult too (WaveMath.Health; numbers from tools/balance/apply.py). SpawnInterval/BreakSeconds in seconds.",
+                  "--   (wave WavesToClear) x FinalBossMult too (WaveMath.Health; numbers from tools/balance/apply.py). Optional\n"
+                  "--   LateGrowthFrom/LateGrowthPerWave: after wave LateGrowthFrom the growth a wave is LateGrowthPerWave instead.\n"
+                  "--   SpawnInterval/BreakSeconds in seconds.")
     s = s.replace("--   Enemies.Health * HealthGrowthPerWave^(wave-1); bosses also x BossHealthMult.",
                   "--   Enemies.Health * HealthMult * HealthGrowthPerWave^(wave-1); bosses also x BossHealthMult, the last boss\n"
                   "--   (wave WavesToClear) x FinalBossMult too (WaveMath.Health; numbers from tools/balance/apply.py).")

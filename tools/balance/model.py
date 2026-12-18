@@ -374,9 +374,30 @@ class Threat:
     def health_growth(self):
         return self.scale.get("HealthGrowth", self.w["Waves"]["HealthGrowthPerWave"])
 
+    def late(self):
+        """(wave the late growth starts after, its growth a wave) or None (WaveMath strength: Waves.LateGrowthFrom,
+        Waves.LateGrowthPerWave; Grasslands since 2026-12-18). Tuner overrides: LateFrom, LateGrowth (None = none)."""
+        W = self.w["Waves"]
+        knee = self.scale["LateFrom"] if "LateFrom" in self.scale else W.get("LateGrowthFrom")
+        late = self.scale["LateGrowth"] if "LateGrowth" in self.scale else W.get("LateGrowthPerWave")
+        return (knee, late) if knee and late else None
+
+    def growth_factor(self, wave):
+        """Monster growth of a wave before HealthMult, as WaveMath's strength: growth^(wave - 1), and with a late
+        growth from wave LateGrowthFrom + 1 on: growth^(from - 1) x late^(wave - from)."""
+        g = self.health_growth()
+        kl = self.late()
+        if kl and wave > kl[0]:
+            return g ** (kl[0] - 1) * kl[1] ** (wave - kl[0])
+        return g ** (wave - 1)
+
+    def strength(self, wave):
+        """WaveMath strength: HealthMult x growth (what monster health and hits on structures grow by)."""
+        return self.scale.get("HealthMult", self.w["Waves"].get("HealthMult", 1)) * self.growth_factor(wave)
+
     def enemy_health(self, e, wave, players=1):
         W = self.w["Waves"]
-        h = e["Health"] * self.health_growth() ** (wave - 1) * (1 + 0.75 * (players - 1))
+        h = e["Health"] * self.growth_factor(wave) * (1 + 0.75 * (players - 1))
         if e.get("IsBoss"):
             h *= self.scale.get("BossHealthMult", W["BossHealthMult"])
             if wave >= 100:

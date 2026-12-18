@@ -57,7 +57,9 @@ class Knobs:
         for i, r in enumerate(self.gates):
             self.groups.setdefault(r, []).append(i)
         self.world = {k: {"HealthMult": 1.0, "HealthGrowth": gd.world(k)["Waves"]["HealthGrowthPerWave"],
-                          "BossHealthMult": gd.world(k)["Waves"]["BossHealthMult"], "FinalBossMult": 1.0}
+                          "BossHealthMult": gd.world(k)["Waves"]["BossHealthMult"], "FinalBossMult": 1.0,
+                          "LateFrom": gd.world(k)["Waves"].get("LateGrowthFrom"),
+                          "LateGrowth": gd.world(k)["Waves"].get("LateGrowthPerWave")}
                       for k in range(1, 9)}
         # starter dice: Wooden and the dice a new profile can buy with its starting Coins keep their data price, so the
         # first run doesn't depend on the tuned prices
@@ -71,7 +73,14 @@ class Knobs:
         # worlds kept at fixed numbers (targets Pinned): the tuner doesn't fit them
         self.pinned = {int(k): dict(v) for k, v in (targets.get("Pinned") or {}).items()}
         for k, v in self.pinned.items():
-            self.world[k].update(v)
+            self.world[k].update(dict({"LateFrom": None, "LateGrowth": None}, **v))
+        # worlds that keep their numbers up to a wave and climb faster after it (targets Keep): LateGrowth is fitted
+        self.keep = {int(k): dict(v) for k, v in (targets.get("Keep") or {}).items() if int(k) not in self.pinned}
+        for k, v in self.keep.items():
+            self.world[k].update({x: v[x] for x in ("HealthMult", "HealthGrowth", "BossHealthMult") if x in v},
+                                 LateFrom=int(v["UpTo"]))
+            if not self.world[k].get("LateGrowth"):
+                self.world[k]["LateGrowth"] = self.world[k]["HealthGrowth"]
         self.targeted = len(targets["RebirthHours"])  # groups 0 .. targeted-1 are tuned; later ones are the post-game
         self.slope = targets["PriceSlope"]
         self.bridge = targets.get("StarterBridge", True)
@@ -297,8 +306,10 @@ class Tuner:
         pinned = self.k.pinned
         walls = {r: P for r, P in enumerate(W) if P is not None}
         for k, v in pinned.items():
-            self.k.world[k].update(v)
-        if 1 not in pinned:
+            self.k.world[k].update(dict({"LateFrom": None, "LateGrowth": None}, **v))
+        if 1 in self.k.keep:
+            self.fit_keep(1, walls)
+        elif 1 not in pinned:
             w_a, w_b = self.t["FirstLossTarget"], at(W[0])[1]
 
             def g_ok(lg):  # growth low enough that the strongest cycle-0 player still holds w_b
@@ -362,6 +373,49 @@ class Tuner:
             self.k.world[k].update(HealthGrowth=g, HealthMult=self.fit_M_to_need(k, 1, start, g))
         self.fit_bosses()
 
+    def fit_keep(self, k, walls):
+        """A world that keeps its numbers up to wave UpTo (targets Keep; Grasslands since 2026-12-18, where today's
+        Studio bot runs end a new player's first run around wave 25): from the next wave on, its monsters grow by
+        LateGrowth a wave, fitted so the strongest cycle walled in it stops at its wall, but never so fast that one
+        turret of targets SoloClear alone (the weakest Divine) stops clearing a wave before the last."""
+        v = self.k.keep[k]
+        self.k.world[k].update({x: v[x] for x in ("HealthMult", "HealthGrowth", "BossHealthMult") if x in v},
+                               LateFrom=int(v["UpTo"]))
+        here = sorted((r, at(P)[1]) for r, P in walls.items() if at(P)[0] == k)
+        solo = self.solo_spec(k)
+
+        def ok(lg):
+            sc = dict(self.k.world[k], LateGrowth=10 ** lg)
+            if solo and self.solo_worst(k, sc, waves=range(1, 100))[0] > solo["MaxLoad"]:
+                return False
+            if not here:
+                return True
+            r, wave = here[-1]
+            return self.first_fail(k, r, sc, upto=wave) >= wave
+
+        lo = math.log10(self.k.world[k]["HealthGrowth"])
+        self.k.world[k]["LateGrowth"] = 10 ** bisect(ok, lo, math.log10(1.4), n=24)
+        for r, _ in here:
+            walls.pop(r)
+
+    def solo_spec(self, k):
+        """targets SoloClear for world k: its turrets from FromTier up, the load they may reach, the night factor."""
+        sc = self.t.get("SoloClear")
+        if not sc or int(sc.get("World", 1)) != k:
+            return None
+        if "_solo" not in self.__dict__:
+            self._solo = {}
+        if k not in self._solo:
+            self._solo[k] = {"Items": tune_lib.solo_turrets(self.gd, k, sc.get("FromTier", "Divine")),
+                             "MaxLoad": float(sc.get("MaxLoad", 1.0)),
+                             "Night": tune_lib.night_mult(self.gd, k) if sc.get("Night", True) else 1.0}
+        return self._solo[k]
+
+    def solo_worst(self, k, scale=None, waves=range(1, 101)):
+        """The hardest wave for one SoloClear turret alone in world k: (load, wave, item, horde load, boss load)."""
+        spec = self.solo_spec(k)
+        return tune_lib.solo_worst(self.probe, k, spec["Items"], scale or self.k.world[k], waves, spec["Night"])
+
     def growth(self, k):
         over = self.t.get("Growth", {}).get(str(k)) or self.t.get("Growth", {}).get("default")
         return over or self.gd.world(k)["Waves"]["HealthGrowthPerWave"]
@@ -394,8 +448,11 @@ class Tuner:
             if k in self.k.pinned:
                 continue
             first, final = self.boss_cycles(k)
-            for wave, spike, key, r in ((10, self.t["BossSpike"], "BossHealthMult", first),
-                                        (100, self.t["FinalBossSpike"], "FinalBossMult", final)):
+            fits = ((10, self.t["BossSpike"], "BossHealthMult", first),
+                    (100, self.t["FinalBossSpike"], "FinalBossMult", final))
+            if k in self.k.keep:
+                fits = fits[1:]  # its bosses keep their BossHealthMult (targets Keep): only the last boss is fitted
+            for wave, spike, key, r in fits:
                 lo = self.loadout(r, k, wave)
                 kw = {x: v for x, v in lo.items() if x != "luck"}
                 L = tune_lib.luck_needed(self.probe, k, wave - 1, scale=self.k.world[k], **kw) * spike
@@ -406,6 +463,16 @@ class Tuner:
                     return tune_lib.hold(self.probe, k, wave, scale=sc, **lo2) <= 1
 
                 self.k.world[k][key] = 10 ** bisect(ok, -6, 12, n=30)
+            solo = self.solo_spec(k)
+            if solo:
+                # the last boss never so big that one SoloClear turret alone can't clear wave 100 (targets SoloClear)
+                def solo_ok(lm):
+                    sc = dict(self.k.world[k], FinalBossMult=10 ** lm)
+                    return self.solo_worst(k, sc, waves=[100])[0] <= solo["MaxLoad"]
+
+                cur = math.log10(self.k.world[k]["FinalBossMult"])
+                if not solo_ok(cur):
+                    self.k.world[k]["FinalBossMult"] = 10 ** bisect(solo_ok, -6, cur, n=30)
 
     # --- 2. prices for the target hours ----------------------------------------------------------------------------
     def cycle_time(self, r, start, cap_hours):
@@ -537,6 +604,8 @@ class Tuner:
         for k in range(1, 9):
             for key, old in before[k].items():
                 new = self.k.world[k][key]
+                if key == "LateFrom" or not isinstance(old, (int, float)) or not isinstance(new, (int, float)):
+                    continue
                 if old > 0 and new > 0:
                     self.k.world[k][key] = 10 ** (keep * math.log10(old) + (1 - keep) * math.log10(new))
 
@@ -552,8 +621,14 @@ class Tuner:
             self.probe = self.sim()
             for k in range(1, 9):
                 v = self.k.world[k]
+                late = f"  from wave {v['LateFrom'] + 1}: {v['LateGrowth']:.4f}" if v.get("LateFrom") and v.get("LateGrowth") else ""
                 log(f"  {self.gd.world(k)['Name']:<15} HealthMult {v['HealthMult']:9.3g}  growth {v['HealthGrowth']:.4f}"
-                    f"  boss x{v['BossHealthMult']:.3g}  last boss x{v['FinalBossMult']:.3g}")
+                    f"{late}  boss x{v['BossHealthMult']:.3g}  last boss x{v['FinalBossMult']:.3g}")
+            if self.solo_spec(1):
+                load, wave, it, hl, bl = self.solo_worst(1)
+                log(f"  one {self.t['SoloClear'].get('FromTier', 'Divine')}+ turret alone in Grasslands: hardest "
+                    f"{it.name if it else '-'} at wave {wave}, load {load:.2f} (horde {hl:.2f}, boss {bl:.2f}; at most "
+                    f"{self.solo_spec(1)['MaxLoad']:g})")
             log(f"round {rnd + 1}: dice prices")
             self.tune_prices()
             log(f"round {rnd + 1}: walls")

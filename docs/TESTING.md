@@ -1048,3 +1048,24 @@ script).
    tools/balance/measured/play-2026-12-18-1` (Studio's logs: `%LOCALAPPDATA%\Roblox\logs`, newest last). It prints a
    summary a run and writes the two CSVs; commit them.
 6. No error or warning starting with "[PlayLog]" in the Output; a wave of 300 shows no hitch from it.
+
+### Grasslands climb and the one-turret clear (2026-12-18)
+"yes i agree, with that rule but i still think the divine to infinite turrets shuold be able to solo clear": Grasslands
+keeps its numbers up to wave 25, then its monsters grow 11.8% a wave (`Worlds` Grasslands `Waves.LateGrowthFrom` 25,
+`LateGrowthPerWave` 1.1176, `WaveMath` strength). Numbers to expect: `lune run tools/balance/spot_check.luau`.
+1. Admin PLAY: Grasslands at wave 25, 26, 50 and 99 (daytime; TOOLS "Toggle night" makes them 1.25x). A Goblin Raider's
+   health (its `Health` attribute or health bar): wave 25 325 (as before), wave 50 5.24K (was 682), wave 99 1.22M (was
+   2.9K). Boss wave 50 (Elder Treant) 491K; the wave-100 Verdant Colossus 114M.
+2. One turret alone (god mode on, admin ITEMS, the turret at the plaza centre, stand 9 studs south of it, TOOLS
+   "Toggle night" to night): `StarbinderArbalest` (the weakest Divine) clears wave 99 in about the time the 2026-12-16
+   table gives Legendary+ turrets (27–49 s: it still kills every monster in one shot), and the wave-100 boss dies within
+   about 26 s of the wave's start. Repeat with `CometTailPrism` (Celestial): the same or faster.
+3. For contrast, the same with `NebulaNeedler` (the weakest Mythic) and `HexboltArbalest` (the weakest Legendary):
+   at wave 99 monsters pile up and reach you (they no longer kill every monster in one shot; the model says they keep
+   up with about a third and a fiftieth of the horde).
+4. A new player (admin PROGRESS: set as new player; PLAY SOLO Grasslands, Auto Roll and AUTO WAVE on, don't help):
+   the first 25 waves feel as before; from wave 26 the monsters get tougher every wave, and the run ends before wave
+   50. The play log (`PLAYLOG_RUN`) records where.
+5. Desert wave 1 (admin PLAY): a Dune Scuttler has 199K health (was 9.12K), still less than a late Grasslands monster.
+6. Co-op (forced co-op flag): Grasslands Run Stats' Luck reads x250K (the preset, was x30).
+7. Output stays clean.

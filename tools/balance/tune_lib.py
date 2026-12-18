@@ -1,6 +1,8 @@
-"""Helpers for tuning: the Luck a loadout needs to hold a wave, and wall waves for a Luck."""
+"""Helpers for tuning: the Luck a loadout needs to hold a wave, wall waves for a Luck, and one turret alone."""
 import math
-from model import Loadout, boss_seconds, slack_seconds
+from model import Loadout, boss_seconds, horde_factor, slack_seconds
+
+TIERS = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Celestial", "Cosmic", "Infinite"]
 
 
 def hold(sim, world, wave, luck, turrets, rolls=None, dmg_mult=1.0, rate_mult=1.0, mut=1.0, scale=None,
@@ -101,3 +103,48 @@ def roll_speed_proposal(gd, factor=1.5):
         fair.append(x)
         new.append(nice(factor * x))
     return fair, new
+
+
+# --- one turret alone (targets SoloClear; user, 2026-12-18: "the divine to infinite turrets should be able to solo
+# clear") ------------------------------------------------------------------------------------------------------------
+def solo_turrets(gd, world, from_tier="Divine"):
+    """The turrets you can roll in a world (its pool, world exclusives included), from a tier up."""
+    lo = TIERS.index(from_tier)
+    return [i for i in gd.pool(world) if i.category == "Turret" and TIERS.index(i.rarity) >= lo]
+
+
+def night_mult(gd, world):
+    """Monster health at night in a world (Grasslands' day and night), the worst case of a wave."""
+    return ((gd.world(world).get("Mechanics") or {}).get("DayNight") or {}).get("NightEnemyHealthMult", 1.0)
+
+
+def solo_load(sim, world, item, wave, scale=None, night=1.0):
+    """(horde load, boss load) of one turret alone against a wave: as hold() measures a defence, for this turret with
+    no mutation, no DPS trait, no upgrades and no rebirth. A wave holds when the two add up to 1 or less."""
+    th_model = sim.threat[world]
+    old = th_model.scale
+    if scale is not None:
+        th_model.scale = scale
+    try:
+        th = th_model.wave(wave)
+    finally:
+        th_model.scale = old
+    cut = sim.cal["MechanicCut"].get(str(world), 1.0)
+    dmg, rate = item.damage, item.rate
+    hp = th["avg_hp"] * night
+    horde = dmg * rate * horde_factor(item, dmg, hp, sim.cal) * cut
+    boss = dmg * item.primary * rate * cut
+    need_h = th["hp_total"] * night / (th["seconds"] + slack_seconds(sim.cal))
+    need_b = th["boss_hp"] * night / boss_seconds(sim.cal) if th["boss_hp"] else 0.0
+    return need_h / max(horde, 1e-9), (need_b / max(boss, 1e-9) if need_b else 0.0)
+
+
+def solo_worst(sim, world, items, scale=None, waves=range(1, 101), night=1.0):
+    """The hardest (turret, wave) for one turret alone: (load, wave, item, horde load, boss load), load = horde + boss."""
+    worst = (0.0, None, None, 0.0, 0.0)
+    for it in items:
+        for w in waves:
+            h, b = solo_load(sim, world, it, w, scale, night)
+            if h + b > worst[0]:
+                worst = (h + b, w, it, h, b)
+    return worst

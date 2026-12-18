@@ -132,12 +132,21 @@ class Sim:
         return bool(self.pol.passes.get("Nonstop"))
 
     def pre_wave_rolls(self, roll_s: float) -> float:
-        """Rolls before the first wave of a run (a CONTINUE too): the First Round Buff's rolls, at most what fits in
-        FirstWaveDelay; with Nonstop Rolling, everything that fits."""
-        n = self.gc["Run"]["FirstWaveDelay"] / roll_s
-        if not self.nonstop():
-            n = min(n, self.gc["AutoRoll"].get("FirstRoundRolls", n))
-        return n
+        """Rolls before the first wave of a run (a CONTINUE too): all the First Round Buff's rolls, because the first
+        wave waits for them (D3, since 2026-12-18). Nonstop Rolling owners don't hold the wave: they roll what fits
+        in FirstWaveDelay (and roll on through the waves anyway)."""
+        if self.nonstop():
+            return self.gc["Run"]["FirstWaveDelay"] / roll_s
+        return self.gc["AutoRoll"].get("FirstRoundRolls", 0)
+
+    def pre_wave_seconds(self, roll_s: float) -> float:
+        """Seconds from a run's start to its first wave: the First Round Buff's rolls (at most FirstRoundHoldMax),
+        then the AUTO WAVE countdown of FirstWaveDelay. Nonstop Rolling owners don't hold it: FirstWaveDelay."""
+        delay = self.gc["Run"]["FirstWaveDelay"]
+        if self.nonstop():
+            return delay
+        held = self.gc["AutoRoll"].get("FirstRoundRolls", 0) * roll_s
+        return min(held, self.gc["AutoRoll"].get("FirstRoundHoldMax", 120)) + delay
 
     def live_seconds(self, dur: float) -> float:
         """The seconds of a wave plus its break in which Auto Roll rolls: the wave, not the break (unless Nonstop)."""
@@ -268,9 +277,9 @@ class Sim:
         kill_coins = 0.0
         wave = start_wave
         if True:
-            # the first wave (also after CONTINUE) waits FirstWaveDelay (AUTO WAVE on); meanwhile the First Round Buff
-            # rolls (D3), or Auto Roll keeps rolling with Nonstop Rolling
-            self.t += self.gc["Run"]["FirstWaveDelay"]
+            # the first wave (also after CONTINUE) waits for the First Round Buff's rolls (D3), then FirstWaveDelay
+            # (AUTO WAVE on); with Nonstop Rolling it doesn't wait for the buff, and Auto Roll keeps rolling
+            self.t += self.pre_wave_seconds(roll_s)
             item_rolls += self.pre_wave_rolls(roll_s) / rm.rolls_per_item * self.pol.passes.get("Rolls", 1)
         pot = {}  # potion timers (D23): seconds left per buff, this run only
         last_ok = start_wave - 1
@@ -357,7 +366,7 @@ class Sim:
         roll_s = self.roll_seconds(p)
         rpi = self.defence[world].rm.rolls_per_item
         cm = self.coin_mult(p)
-        coins, secs = 0.0, self.gc["Run"]["FirstWaveDelay"]
+        coins, secs = 0.0, self.pre_wave_seconds(roll_s)
         rolls += self.pre_wave_rolls(roll_s) / rpi * self.pol.passes.get("Rolls", 1)
         pot = {}
         last = start_wave - 1

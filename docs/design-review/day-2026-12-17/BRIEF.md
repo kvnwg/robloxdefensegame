@@ -409,6 +409,39 @@ Asked in the cloud chat on 2026-12-18; the code is in `src/`. FIXES lines (all 2
    - When the user has played their own runs, save those the same way (`play-2026-12-18-1`, `-2` ...) and commit the
      CSVs (no names are in them). The cloud session re-tunes the model from them.
 
+## Part 14: the Grasslands climb, ready to sync (added 2026-12-18)
+Asked in the cloud chat on 2026-12-18; the numbers are in `src/`. FIXES line (2026-12-18): "yes i agree, with that rule
+but i still think the divine to infinite turrets shuold be able to solo clear" (the answer to "Should I drop the old
+rule that strong turrets wipe every Grasslands round fast, so Grasslands can get harder?"). It also feeds the open line
+"the game is still way too easy, the monsters are too easy. ...".
+
+What changed: Grasslands keeps its numbers up to wave 25, then its monsters grow 11.8% a wave instead of 3%, so a player
+who never rebirths gets stuck around wave 90. One Divine or rarer turret alone still clears every Grasslands wave and
+the wave-100 boss (each still kills any wave-99 monster in one shot); Legendary and Mythic turrets no longer do. The
+balance model was re-tuned around it (`docs/design-review/balance/REPORT.md`): Desert and every later world get new
+monster numbers, the dice from Diamond up new prices, the co-op presets more Luck (Grasslands 30 to 250K), and monster
+hits on structures `StructureDamageMult` 0.057.
+
+**Sync** as in Part 9 (your own Studio edits first, then pull, then `verify_export`), after Part 13. Changed in git
+since Part 13:
+- Util: `WaveMath` (strength reads the new `Waves.LateGrowthFrom` / `LateGrowthPerWave`);
+- Data: `Worlds` (every world's `Waves` numbers and `CoopPreset.Luck`; Grasslands gets the two new fields), `Dice`
+  (prices from Diamond up), `GameConfig` (`Combat.StructureDamageMult` 0.057);
+- tools only (nothing in Studio): `tools/balance/` (`model.py`, `sim.py`, `tune.py`, `tune_lib.py`, `report.py`,
+  `apply.py`, `targets.json`, `out/`).
+
+**Check, then move the FIXES line to Done with the proof:**
+1. TESTING "Grasslands climb and the one-turret clear" steps 1 to 7. Compare the health numbers with
+   `lune run tools/balance/spot_check.luau` (they come from the same `WaveMath`).
+2. The one-turret clears are the proof the line asks for: for `StarbinderArbalest` and `CometTailPrism`, at night,
+   write down wave 99's time and the wave-100 boss's time; for `NebulaNeedler` and `HexboltArbalest`, how far wave 99
+   got (monsters left when it got through, or how long it took). If the Divine turret does not clear wave 99 or the
+   boss, say by how much: the cloud session then lowers the climb (`SoloClear.MaxLoad` in `targets.json`) and
+   re-tunes. Save a screenshot of each in `docs/design-review/balance/solo-clear/` with a short NOTE.md.
+3. With the play log on (Part 13), run the bot once on a fresh profile in Grasslands and save it as
+   `tools/balance/measured/play-2026-12-18-bot-climb`. Say its last wave (the bot ended at 25 to 31 before; the first 25
+   waves didn't change, so expect about the same).
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
@@ -418,3 +451,5 @@ In plain words:
 - for Parts 9 to 13: which lines moved to Done, and anything you changed after looking at the screenshots;
 - for Part 13: the flash counts, and ask whether "the animation in general looks super cheap" meant the whole roll
   reveal (the cutscenes, the bloom pop, the badges) and not only the splash on the button.
+- for Part 14: the one-turret times (Divine and Celestial clear or not, and how the Mythic and Legendary did) and the
+  bot's last wave.
