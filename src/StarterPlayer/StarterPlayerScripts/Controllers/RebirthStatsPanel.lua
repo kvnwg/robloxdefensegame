@@ -24,7 +24,8 @@ RebirthStatsPanel.sound = sound
 -- scaled down to fit the screen. Returns window, body (Frame under the header), closeButton.
 local THEME = require(game:GetService("ReplicatedStorage").Shared.Data.UI).Theme
 
-function RebirthStatsPanel.makeWindow(parent, name, title, w, h)
+-- fitTo (optional): scale to fit inside that frame (the Upgrade menu's tab window) instead of the screen
+function RebirthStatsPanel.makeWindow(parent, name, title, w, h, fitTo)
 	local win = UIKit.new("Frame", {
 		Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(w, h), BackgroundColor3 = THEME.Window.Color, BorderSizePixel = 0, Active = true,
@@ -35,10 +36,20 @@ function RebirthStatsPanel.makeWindow(parent, name, title, w, h)
 	UIKit.shadow(win, THEME.Window.ShadowOffset, THEME.Window.Radius + 2)
 	local sc = UIKit.new("UIScale", { Name = "FitScale" }, win)
 	local function fit()
+		if fitTo then
+			local a = fitTo.AbsoluteSize
+			if a.X < 10 or a.Y < 10 then return end
+			sc.Scale = math.clamp(math.min((a.X - 16) / w, (a.Y - 16) / h), 0.4, 1)
+			return
+		end
 		local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
 		sc.Scale = math.clamp(math.min((vp.X - 24) / w, (vp.Y - 90) / (h + 50)), 0.45, 1)
 	end
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	if fitTo then
+		fitTo:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	else
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
 	fit()
 
 	-- header (UI theme): red bar like the Rebirth tile, glossy icon, stroked title, red square X
@@ -58,7 +69,7 @@ function RebirthStatsPanel.Build(parent, opts)
 	opts = opts or {}
 	local shop = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ShopRequest")
 	local W, H = 520, 430
-	local win, body, close = RebirthStatsPanel.makeWindow(parent, "RebirthStats", "Rebirth Stats", W, H)
+	local win, body, close = RebirthStatsPanel.makeWindow(parent, "RebirthStats", "Rebirth Stats", W, H, opts.FitTo)
 	win.Visible = false
 	close.Activated:Connect(function()
 		if opts.OnBack then opts.OnBack() else win.Visible = false end

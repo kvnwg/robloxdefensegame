@@ -302,7 +302,7 @@ function ProgressionService:WavePassed(wave: number, isCoop: boolean)
 			-- the rebirth steps count solo records only (user decision 2026-12-16): a party can't carry you to a rebirth
 			if not isCoop and wave > (d.Stats.HighestSoloWave or 0) then d.Stats.HighestSoloWave = wave end
 			if not before and RebirthRules.Next(d).Met then
-				notify(p, "Rebirth unlocked! Open REBIRTH in the lobby", "success")
+				notify(p, "Rebirth unlocked! Upgrade > Rebirth, in the lobby", "success")
 				self:Send(p)
 			elseif isCoop then
 				soloOnlyNote(p, d, wave, nil)
@@ -355,7 +355,7 @@ function ProgressionService:RunEnded(state: string, wave: number, isCoop: boolea
 				if order >= GameConfig.Rebirth.RequiredWorldCleared then d.RebirthReady = true end
 			end
 			if not rebirthBefore and RebirthRules.Next(d).Met then
-				task.delay(6, notify, p, "Rebirth unlocked! Open REBIRTH in the lobby", "success") -- after the ceremony
+				task.delay(6, notify, p, "Rebirth unlocked! Upgrade > Rebirth, in the lobby", "success") -- after the ceremony
 			elseif isCoop then
 				soloOnlyNote(p, d, wave, order, 6)
 			end

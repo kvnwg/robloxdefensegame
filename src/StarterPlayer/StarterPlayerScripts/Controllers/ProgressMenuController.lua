@@ -59,6 +59,12 @@ local function boostWaiting()
 	return false
 end
 
+-- Rebirth tab (and Upgrade tile) dot: unspent Rebirth Points, or the next rebirth's step is met
+local function rebirthWaiting()
+	return (tonumber(player:GetAttribute("RebirthPoints")) or 0) > 0 or player:GetAttribute("RebirthReady") == true
+		or ProfileController.Get().RebirthCan == true
+end
+
 local function questsWaiting()
 	local v = player:GetAttribute("ProgressClaimable")
 	return v == true or (type(v) == "number" and v > 0)
@@ -66,14 +72,6 @@ end
 
 local DEFS = {
 	{ Name = "Shop", Text = "Shop", Module = "ShopPanel", Icon = "Shop", Tip = "Shop: game passes and items" },
-	-- in runs too (user 2026-12-18, "where even is rebirth anymore?": it hid in runs from 2026-12-14 to 2026-12-18 and
-	-- looked gone): the menu shows the progress to the next rebirth, and its button reads "Finish run" until the lobby
-	{ Name = "Rebirth", Text = "Rebirth", Module = "RebirthPanel", Icon = "Rebirth",
-		Dot = function()
-			return (tonumber(player:GetAttribute("RebirthPoints")) or 0) > 0 or player:GetAttribute("RebirthReady") == true
-				or ProfileController.Get().RebirthCan == true
-		end, DotAttrs = { "RebirthPoints", "RebirthReady" },
-		Tip = "Rebirth: reset Coins, dice and upgrades for a permanent Luck and Coins bonus" },
 	{ Name = "Index", Text = "Index", Module = "IndexPanel", Icon = "Index", Dot = questsWaiting, DotAttrs = { "ProgressClaimable" },
 		Tip = "Index: everything you have rolled, this run's stats, and quests",
 		Tabs = {
@@ -83,12 +81,19 @@ local DEFS = {
 			{ Name = "Quests", Text = "Quests", Module = "QuestsPanel", Dot = questsWaiting,
 				Tip = "Quests, achievements, titles and roll skins" },
 		} },
+	-- Rebirth is the third tab here (user 2026-12-18, "where do i even rebirth anymore? it should be a tab in
+	-- upgrades"); it was its own tile in the left column, hidden during runs, and looked gone. The tab shows in runs too
+	-- (progress to the next rebirth; its button reads "Finish run"), and its red dot also shows on the Upgrade tile.
 	{ Name = "Upgrades", Text = "Upgrade", Module = "UpgradesPanel", Icon = "Upgrades",
-		Tip = "Upgrades and dice: permanent Luck, Coins, damage, health, speed and more",
+		Dot = rebirthWaiting, DotAttrs = { "RebirthPoints", "RebirthReady" },
+		Tip = "Upgrades, dice and rebirth: permanent Luck, Coins, damage, health, speed and more",
 		Tabs = {
 			{ Name = "Upgrades", Text = "Upgrades", Color = Color3.fromRGB(58, 176, 74), Tip = "The upgrade tree" },
 			{ Name = "Dice", Text = "Dice", Module = "DicePanel", Color = Color3.fromRGB(140, 72, 236),
 				Tip = "Dice Shop: buy and equip dice for more Luck" },
+			{ Name = "Rebirth", Text = "Rebirth", Module = "RebirthPanel", Color = Color3.fromRGB(226, 52, 70),
+				Dot = rebirthWaiting,
+				Tip = "Rebirth: reset Coins, dice and upgrades for a permanent Luck and Coins bonus" },
 		} },
 	{ Name = "Spin", Text = "Spin", Module = "SpinPanel", Icon = "Spin",
 		Dot = function() return spinReady() or boostWaiting() end, DotAttrs = { "SpinTickets" },

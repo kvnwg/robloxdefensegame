@@ -6,8 +6,11 @@
 -- (grey when not ready, tap twice to confirm) and a small green up-arrow button with a red badge
 -- for unspent Rebirth Points that opens RebirthStatsPanel.
 -- After a rebirth: "Rebirth successful!" under the panel, a flash + confetti and the values tick up.
--- API used by ProgressMenuController: RebirthPanel.Build(gui) -> { Frame, Refresh }.
+-- API used by ProgressMenuController: RebirthPanel.Build(gui, opts) -> { Frame, Refresh }.
 -- Frame is a full-screen transparent holder for both windows, so hiding it hides both.
+-- opts.Page (since 2026-12-18, user: "where do i even rebirth anymore? it should be a tab in upgrades"): the menu is
+-- the Rebirth tab of the Upgrade menu. Frame is then a see-through page filling opts.Page (the tab's window); the
+-- content, without its own title bar or X, sits centred in it and scales to fit, and Rebirth Stats opens in it too.
 -- The server decides everything (ShopRequest "Rebirth").
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -32,16 +35,42 @@ local function runActive()
 	return st == "Wave" or st == "Intermission" or st == "AugmentPick"
 end
 
-function RebirthPanel.Build(gui)
+function RebirthPanel.Build(gui, opts)
 	local cfg = GameConfig.Rebirth
 	local shop = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ShopRequest")
-
-	local holder = UIKit.new("Frame", {
-		Name = "RebirthMenu", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 3,
-	}, gui)
+	local asPage = type(opts) == "table" and opts.Page ~= nil
 
 	local W, H = 600, 420
-	local win, body, close = RebirthStatsPanel.makeWindow(holder, "Rebirth", "Rebirth", W, H)
+	local holder, win, body, close
+	if asPage then
+		holder = UIKit.new("Frame", {
+			Name = "Page_Rebirth", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 4,
+		}, opts.Page)
+		-- the content box (the window's body, 600 x 364) centred and scaled to the tab's window, room left under it for
+		-- the status line
+		local BH = H - 56
+		local fitBox = UIKit.new("Frame", {
+			Name = "Fit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, BH),
+			BackgroundTransparency = 1, ZIndex = 4,
+		}, holder)
+		local fitScale = UIKit.new("UIScale", { Name = "FitScale" }, fitBox)
+		local function fit()
+			local a = holder.AbsoluteSize
+			if a.X < 10 or a.Y < 10 then return end
+			fitScale.Scale = math.clamp(math.min((a.X - 24) / W, (a.Y - 16) / (BH + 48)), 0.4, 1)
+		end
+		holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		fit()
+		win = UIKit.new("Frame", {
+			Name = "Rebirth", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4,
+		}, fitBox)
+		body = win
+	else
+		holder = UIKit.new("Frame", {
+			Name = "RebirthMenu", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 3,
+		}, gui)
+		win, body, close = RebirthStatsPanel.makeWindow(holder, "Rebirth", "Rebirth", W, H)
+	end
 
 	-- status line under the window ("Rebirth successful!" / errors)
 	local status = UIKit.label(win, {
@@ -162,7 +191,7 @@ function RebirthPanel.Build(gui)
 		win.Visible = true
 		UIKit.popIn(win)
 	end
-	statsPanel = RebirthStatsPanel.Build(holder, { OnBack = showMain, Message = message })
+	statsPanel = RebirthStatsPanel.Build(holder, { OnBack = showMain, Message = message, FitTo = asPage and holder or nil })
 	-- the stats window shares the status line under the Rebirth window: move it when stats is open
 	local function openStats()
 		win.Visible = false
@@ -175,16 +204,19 @@ function RebirthPanel.Build(gui)
 		status.Parent = statsPanel.Frame.Visible and statsPanel.Frame or win
 	end)
 
-	close.Activated:Connect(function()
-		holder.Visible = false
-	end)
+	if close then
+		close.Activated:Connect(function()
+			holder.Visible = false
+		end)
+	end
 
 	-- celebration: white flash over the window + confetti in the tier-ish colours
 	local function celebrate()
+		-- (as a tab: over the whole tab window, not the see-through content box)
 		local flash = UIKit.new("Frame", {
 			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.1,
 			BorderSizePixel = 0, ZIndex = 20,
-		}, win)
+		}, asPage and holder or win)
 		UIKit.corner(flash, 12)
 		TweenService:Create(flash, TweenInfo.new(UI.FlashSeconds), { BackgroundTransparency = 1 }):Play()
 		task.delay(UI.FlashSeconds + 0.1, function() flash:Destroy() end)
@@ -301,7 +333,7 @@ function RebirthPanel.Build(gui)
 		if holder.Visible then
 			statsPanel.Frame.Visible = false
 			win.Visible = true
-			UIKit.popIn(win)
+			if not asPage then UIKit.popIn(win) end -- a tab just shows, as the other tabs do
 			refresh()
 		end
 	end)

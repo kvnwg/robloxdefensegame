@@ -207,7 +207,9 @@ UpgradeTree.UI = {
 	Bar = { Top = 10, ChipWidth = 200, ChipHeight = 42, HintGap = 6, HintHeight = 18, HintWidth = 560 },
 	-- the Dice tab (user request 2026-12-17, "same with dice and upgrades"): the Upgrades | Dice tabs left of the Coins
 	-- pill (each TabWidth px, TabGap px before the pill), and the Dice Shop's window in the free area, at most this size
-	DiceWindow = { TabWidth = 118, TabGap = 14, Width = 640, Height = 480 },
+	-- TabWidth 108 since Rebirth became the third tab (2026-12-18; 118 with two): 3 x 108 + 2 x 6 + TabGap + the
+	-- Coins chip (200) = 550, inside the bar's HintWidth (560)
+	DiceWindow = { TabWidth = 108, TabGap = 14, Width = 640, Height = 480 },
 	CloseSize = { 176, 54 }, CloseBottom = 16,
 	Card = { Width = 312, Pad = 14, IconSize = 56, ButtonHeight = 54, Margin = 16 },
 	TouchMinScale = 0.82,
