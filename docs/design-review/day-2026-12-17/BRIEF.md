@@ -530,8 +530,8 @@ What changed (the details are D35 in CLAUDE.md and the `docs/BUILT.md` entry "Mo
    next to them (33, 58, 83) and every boss wave on its own. Say so in the proof.
 
 ## Part 17: harder waves 1-25, a slot every 25 waves, the monster sliders, ready to sync (added 2026-12-18)
-Asked in the cloud chat on 2026-12-18; the code is in `src/`. **Part 18 changed some of the same files again and re-tuned the
-numbers below: sync Parts 17 and 18 together, and check with Part 18's numbers (TESTING has them).** FIXES lines (2026-12-18):
+Asked in the cloud chat on 2026-12-18; the code is in `src/`. **In Studio since 9dd7498. Part 18 changed some of the same files
+again and re-tuned the numbers below: sync Part 18, then do Part 17's checks on Part 18's numbers (TESTING has them).** FIXES lines (2026-12-18):
 - "make waves 1-25 harder now"
 - "make it so that u can unlock 1 new turret and 1 new structure every 25 rounds. so 3 becomes 4 turrets allowed to palce"
 - "i should get a slider for monster damage and health, whatever i set it to should be the new strenght for that round
@@ -642,8 +642,7 @@ and "Balance: the Iron start and Grasslands nights"):
   WAVE on ends at wave 28 or 29, and one where START is pressed by hand at the wave-20 boss about half the time and
   mostly at wave 25 (the SIEGE) otherwise.
 
-**Sync** as in Part 9, together with Part 17 (both change `Dice`, `Worlds`, `GameConfig`, `LuckService`, `RunManager`,
-`AdminService`, `PlayLog` and `AdminController`). In git since Part 17 (14 scripts):
+**Sync** as in Part 9, on top of Part 17 (in Studio since 9dd7498). Changed in git since then (14 scripts):
 - Data: `Dice` (`Start`, `StartOwned`, the prices from Starsteel up, the Wooden description), `Worlds` (Grasslands'
   `Waves` numbers), `GameConfig` (`Combat.StructureDamageMult` 0.057);
 - Services: `ProfileTemplate`, `ProgressionService`, `AdminService`, `LuckService`, `RunStatsService`, `RunManager`
