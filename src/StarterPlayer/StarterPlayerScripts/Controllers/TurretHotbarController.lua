@@ -1,9 +1,18 @@
 -- TurretHotbarController: the turret hotbar above the roll bar (user request 2026-12-14: "equip best should put the 3
 -- best turrets in your inventory, and allow you to drag and drop it into the world").
---   * EQUIP BEST (RollController) calls EquipBest(): the strongest bag turrets (DPS with mutation and trait, splash
---     weighted like the server) fill the slots, one slot per turret you may place (TurretLimit, at least 3).
---   * Each card: 3D model, tier name in its rarity colours, rarity border, DPS, a green arrow when it beats your
---     weakest placed turret, and its slot key (1-3 on PC).
+--   * EQUIP BEST (RollController) calls EquipBest(): the strongest bag turrets fill the slots, one slot per turret you
+--     may place (TurretLimit, at least 3). Strongest = power (Util.TurretPower: DPS with mutation and trait x the
+--     monsters one shot hits in a crowd), so a blast, a chain, a pierce line or an aura counts for more than its DPS.
+--   * Each card: 3D model, tier name in its rarity colours, rarity border, its quirk tag under the model ("SPLASH x3.4",
+--     "CHAIN x2.6", "SINGLE": what it does beyond its DPS and the crowd factor the ranking counts; user request
+--     2026-12-19, "turrets should say their quriks ... so they know why a lower dps turret is placed above a higher
+--     one"), DPS, a green arrow when it beats your weakest placed turret, and its slot key (1-3 on PC).
+--   * Your best are placed (user request 2026-12-19, "also if the 3 best turrets are already in the field, it should
+--     say that"): once every turret slot holds a turret, the bar only offers turrets that beat your weakest placed one
+--     (the others leave it, and its empty slots hide). EQUIP BEST with none to offer shows a notice where the bar goes,
+--     "YOUR BEST 3 ARE PLACED" (or "NO TURRETS IN YOUR BAG"), and the button's line reads "Best 3 placed" (client
+--     player attribute BestTurretsPlaced). A turret you roll that beats your weakest placed one comes onto the bar by
+--     itself, with its arrow.
 --   * Drag a card onto the map: BuildController's ghost follows the pointer (green/red, slot pads, a gold outline on
 --     your own turret = swap); release places it, release back on the bar cancels. A tap (or 1/2/3, or gamepad A)
 --     opens normal build mode with that turret.
@@ -24,12 +33,14 @@ local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local ItemModels = require(RS.Shared.Util.ItemModels)
 local ItemStats = require(RS.Shared.Util.ItemStats)
 local NumberFormat = require(RS.Shared.Util.NumberFormat)
+local TurretPower = require(RS.Shared.Util.TurretPower)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
 
 local CFG = UIData.Hotbar or {}
 local CARD_W, CARD_H, GAP = CFG.CardWidth or 74, CFG.CardHeight or 88, CFG.Gap or 8
 local DRAG_START = CFG.DragStartPixels or 10
+local UP_MARGIN = CFG.UpgradeMargin or 1.001 -- an upgrade beats your weakest placed turret's power by at least this
 local GREEN = Color3.fromHex("58CC6A")
 local RED = Color3.fromHex("EF4E4E")
 
@@ -43,12 +54,15 @@ local drag = nil -- { Slot, Entry, Input, Start, Dragging, Touch }
 local shownCount = nil -- slotCount() the bar last showed: a rise in a run is a new slot
 local awaitingBase = false -- a run is starting: the caps the server syncs now are where the bar starts (no pop)
 local fresh = {} -- [i] = true: slot i just unlocked, it pops in with unlockFx
+local seen = nil -- [Uid] = true: bag entries the bar has looked at (nil until the first bag update of a run)
+local notice -- EQUIP BEST's "best are placed" / "no turrets" notice (makeNotice)
+local noticeToken = 0
 
 ---------------------------------------------------------------- helpers
 
+-- what the bar ranks by: power = DPS x the monsters one shot hits in a crowd (Util.TurretPower), and the DPS shown
 local function score(e, it)
-	local st = ItemStats.Compute(it, e.Mutation, e.Trait)
-	return (st.Damage or 0) * (st.FireRate or 0) * (1 + 0.15 * (st.Splash or 0)), (st.Damage or 0) * (st.FireRate or 0)
+	return TurretPower.Power(it, e.Mutation, e.Trait)
 end
 
 local function entryByUid(uid)
@@ -61,7 +75,7 @@ local function slotCount()
 	return math.clamp(player:GetAttribute("TurretLimit") or 3, CFG.MinSlots or 3, CFG.MaxSlots or 6)
 end
 
--- weakest DPS among your placed turrets (nil if you have free turret room)
+-- the weakest power among your placed turrets once every turret slot is used (nil while there is room on the field)
 local function weakestPlaced()
 	local placed = workspace:FindFirstChild("Placed")
 	local n, weakest = 0, math.huge
@@ -71,14 +85,35 @@ local function weakestPlaced()
 				local it = ItemCatalog.Get(m:GetAttribute("ItemId") or "")
 				if it then
 					n += 1
-					local _, dps = score({ Mutation = m:GetAttribute("Mutation"), Trait = m:GetAttribute("Trait") }, it)
-					weakest = math.min(weakest, dps)
+					weakest = math.min(weakest, (score({ Mutation = m:GetAttribute("Mutation"), Trait = m:GetAttribute("Trait") }, it)))
 				end
 			end
 		end
 	end
-	if n < (player:GetAttribute("TurretLimit") or 3) then return nil end
+	if n == 0 or n < (player:GetAttribute("TurretLimit") or 3) then return nil end
 	return weakest
+end
+
+-- bag turrets, strongest first: { e = entry, s = power }
+local function bagTurrets()
+	local list = {}
+	for _, e in ipairs(inventory) do
+		local it = ItemCatalog.Get(e.ItemId)
+		if it and it.Category == "Turret" then
+			table.insert(list, { e = e, s = (score(e, it)) })
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.s ~= b.s then return a.s > b.s end
+		return tostring(a.e.Uid) < tostring(b.e.Uid)
+	end)
+	return list
+end
+
+-- a bag entry's power (0 when it isn't a turret)
+local function powerOf(e)
+	local it = e and ItemCatalog.Get(e.ItemId)
+	return (it and it.Category == "Turret") and (score(e, it)) or 0
 end
 
 -- viewport point of a pointer (mouse: GetMouseLocation; touch: input position + top-bar inset)
@@ -105,7 +140,7 @@ end
 local function buildIcon(parent, item, mutation)
 	local vf = UIKit.new("ViewportFrame", {
 		Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 16),
-		Size = UDim2.new(1, -10, 1, -40), Ambient = Color3.fromRGB(170, 170, 185), LightColor = Color3.fromRGB(255, 250, 235),
+		Size = UDim2.new(1, -10, 1, -(16 + (CFG.IconBottom or 24))), Ambient = Color3.fromRGB(170, 170, 185), LightColor = Color3.fromRGB(255, 250, 235),
 		LightDirection = Vector3.new(-1, -2, -1), ZIndex = 3,
 	}, parent)
 	local ok, model = pcall(ItemModels.Build, item, mutation)
@@ -163,6 +198,40 @@ local function emptySlot(i)
 	cards[i] = { Frame = f, Empty = true }
 end
 
+-- quirk colours are UIKit colour names (Util.TurretPower); grey reads as the muted text grey
+local function quirkColor(name)
+	local c = name ~= "Grey" and UIKit[name] or nil
+	return typeof(c) == "Color3" and c or UIKit.Muted
+end
+
+-- the quirk pill under the model: the turret's main tag in its colour and, when the ranking counts it, its crowd
+-- factor in white ("SPLASH x3.4", "CHAIN x2.6", "SINGLE")
+local function quirkPill(parent, it, st, crowd)
+	local Q = CFG.Quirk or {}
+	local q = TurretPower.Quirks(it, st)[1]
+	if not q then return nil end
+	local factor = q.Counted and TurretPower.FactorText(crowd) or nil
+	local color = quirkColor(q.Color)
+	local h = Q.Height or 15
+	local pill = UIKit.new("Frame", {
+		Name = "Quirk", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -(Q.Bottom or 23)),
+		Size = UDim2.fromOffset(0, h), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = UIKit.T.Color.Ink,
+		BackgroundTransparency = Q.BackAlpha or 0.15, ZIndex = 6,
+	}, parent)
+	UIKit.corner(pill, h / 2)
+	UIKit.new("UIStroke", {
+		Thickness = 1, Color = color, Transparency = Q.StrokeAlpha or 0.25, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, pill)
+	UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, Q.Pad or 4), PaddingRight = UDim.new(0, Q.Pad or 4) }, pill)
+	UIKit.new("TextLabel", {
+		Name = "Text", BackgroundTransparency = 1, RichText = true, FontFace = UIKit.Fonts.Display, TextScaled = false,
+		TextSize = Q.TextSize or 10, TextColor3 = color:Lerp(UIKit.White, Q.TextLighten or 0.2),
+		Text = factor and ('%s <font color="#FFFFFF">%s</font>'):format(q.Label, factor) or q.Label,
+		Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 7,
+	}, pill)
+	return pill
+end
+
 local function makeCard(i, e)
 	local it = ItemCatalog.Get(e.ItemId)
 	if not it then return emptySlot(i) end
@@ -186,7 +255,10 @@ local function makeCard(i, e)
 	})
 	RarityText.Apply(nameL, it.Rarity)
 	buildIcon(btn, it, e.Mutation)
-	local _, dps = score(e, it)
+	local dps, st = TurretPower.Dps(it, e.Mutation, e.Trait)
+	local crowd = TurretPower.Crowd(it, st)
+	local power = dps * crowd
+	quirkPill(btn, it, st, crowd)
 	local dpsL = UIKit.label(btn, {
 		Name = "Dps", RichText = true, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3),
 		Size = UDim2.new(1, -6, 0, 20), Max = 18, ZIndex = 5,
@@ -219,12 +291,22 @@ local function makeCard(i, e)
 	UIKit.label(up, { Text = "\u{25B2}", Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.06), Max = 14, ZIndex = 8, NoStroke = true })
 	local sc = UIKit.new("UIScale", { Scale = 0 }, btn)
 	TweenService:Create(sc, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	-- tooltip: what each quirk does, and why it is ranked where it is
 	UIKit.tooltip(btn, function()
-		return ("%s (%s, %s)\nDrag onto the map to place it. Drop it on one of your turrets to swap them."):format(
-			it.Name, tier and tier.Name or tostring(it.Rarity), NumberFormat.Odds(it.Chance or 0))
+		local lines = { ("%s (%s, %s)"):format(it.Name, tier and tier.Name or tostring(it.Rarity), NumberFormat.Odds(it.Chance or 0)) }
+		for _, q in ipairs(TurretPower.Quirks(it, st)) do
+			table.insert(lines, q.Label .. ": " .. q.Detail)
+		end
+		local f = TurretPower.FactorText(crowd)
+		if f then
+			table.insert(lines, ("Ranked by its damage in a crowd: %s DPS %s = %s"):format(NumberFormat.Short(math.floor(dps + 0.5)), f,
+				NumberFormat.Short(math.floor(power + 0.5))))
+		end
+		table.insert(lines, "Drag onto the map to place it. Drop it on one of your turrets to swap them.")
+		return table.concat(lines, "\n")
 	end)
 
-	local c = { Frame = btn, Uid = e.Uid, Entry = e, Dps = dps, Up = up, Name = nameL, Key = key }
+	local c = { Frame = btn, Uid = e.Uid, Entry = e, Dps = dps, Power = power, Up = up, Name = nameL, Key = key }
 	cards[i] = c
 
 	btn.InputBegan:Connect(function(input)
@@ -253,7 +335,7 @@ end
 local function refreshUpgrades()
 	local w = weakestPlaced()
 	for _, c in pairs(cards) do
-		if c.Up then c.Up.Visible = w ~= nil and c.Dps > w * 1.001 end
+		if c.Up then c.Up.Visible = w ~= nil and (c.Power or 0) > w * UP_MARGIN end
 	end
 end
 
@@ -343,11 +425,89 @@ local function grewTo(n)
 	end
 end
 
+-- a turret you roll that beats your weakest placed one comes onto the bar by itself, with its arrow (only once every
+-- turret slot is used: before that, EQUIP BEST fills the bar). It takes a free slot, else the weakest card weaker than
+-- it. The first bag of a run is only noted, so a CONTINUE doesn't offer its whole bag.
+local function offerUpgrades()
+	if not seen then
+		seen = {}
+		for _, e in ipairs(inventory) do seen[e.Uid] = true end
+		return false
+	end
+	local new = {}
+	for _, e in ipairs(inventory) do
+		if not seen[e.Uid] then
+			seen[e.Uid] = true
+			table.insert(new, e)
+		end
+	end
+	local runState = RS:FindFirstChild("RunState")
+	if #new == 0 or not runState or runState:GetAttribute("Mode") ~= "Run" then return false end
+	local w = weakestPlaced()
+	if not w then return false end
+	local n, changed = slotCount(), false
+	for _, e in ipairs(new) do
+		local p = powerOf(e)
+		if p > w * UP_MARGIN then
+			local spot
+			for i = 1, n do
+				if not slots[i] then spot = i break end
+			end
+			if not spot then
+				local low
+				for i = 1, n do
+					local q = powerOf(entryByUid(slots[i]))
+					if q < p and (not low or q < low) then low, spot = q, i end
+				end
+			end
+			if spot then
+				slots[spot] = e.Uid
+				changed = true
+			end
+		end
+	end
+	return changed
+end
+
+-- client player attribute BestTurretsPlaced: every turret slot is used and no bag turret beats your weakest placed
+-- one (RollController's EQUIP BEST line then reads "Best 3 placed")
+local function refreshBest()
+	local best = false
+	local runState = RS:FindFirstChild("RunState")
+	if runState and runState:GetAttribute("Mode") == "Run" then
+		local w = weakestPlaced()
+		if w then
+			best = true
+			for _, e in ipairs(inventory) do
+				if powerOf(e) > w * UP_MARGIN then
+					best = false
+					break
+				end
+			end
+		end
+	end
+	if (player:GetAttribute("BestTurretsPlaced") == true) ~= best then
+		player:SetAttribute("BestTurretsPlaced", best or nil)
+	end
+end
+
 local function render(popAll)
 	local n = slotCount()
 	grewTo(n)
+	-- every turret slot is used (user request 2026-12-19, "if the 3 best turrets are already in the field, it should
+	-- say that"): only turrets that beat your weakest placed one stay on the bar (dropped on it, they swap), and the
+	-- empty slots hide, since nothing more can be placed. Not while a card is being dragged.
+	local full = weakestPlaced()
+	if full and not drag then
+		for i, uid in pairs(slots) do
+			if powerOf(entryByUid(uid)) <= full * UP_MARGIN then slots[i] = nil end
+		end
+	end
+	local top = n
+	for i in pairs(slots) do top = math.max(top, i) end
+	for i in pairs(cards) do top = math.max(top, i) end
 	local any = false
-	for i = 1, math.max(n, #slots) do
+	for i = 1, top do
 		local uid = i <= n and slots[i] or nil
 		local c = cards[i]
 		if uid then
@@ -355,20 +515,28 @@ local function render(popAll)
 			if not c or c.Uid ~= uid then
 				if c then clearCard(i, false) end
 				local e = entryByUid(uid)
-				if e then makeCard(i, e) else slots[i] = nil emptySlot(i) end
+				if e then
+					makeCard(i, e)
+				else
+					slots[i] = nil
+					if not full then emptySlot(i) end
+				end
 			end
-		elseif i <= n then
+		elseif i <= n and not full then
 			if not c or not c.Empty then
 				if c then clearCard(i, c.Uid ~= nil) end
 				emptySlot(i)
 			end
 		elseif c then
-			clearCard(i, false)
+			clearCard(i, c.Uid ~= nil)
 		end
 	end
 	-- hidden while a menu is open: the roll bar slides away then, and the hotbar above it would be left half off
 	-- the bottom of the screen
 	root.Visible = any and player:GetAttribute("MenuOpen") ~= true and player:GetAttribute("CutsceneUp") ~= true
+	if root.Visible and notice and notice.Frame.Visible then
+		TurretHotbarController.HideNotice(false) -- (cards took its place)
+	end
 	if root.Visible then -- (behind a menu: they pop when it closes)
 		for i in pairs(fresh) do
 			fresh[i] = nil
@@ -380,34 +548,118 @@ end
 
 ---------------------------------------------------------------- public
 
-function TurretHotbarController.EquipBest()
-	local list = {}
-	for _, e in ipairs(inventory) do
-		local it = ItemCatalog.Get(e.ItemId)
-		if it and it.Category == "Turret" then
-			table.insert(list, { e = e, s = score(e, it) })
-		end
+-- EQUIP BEST's answer when it has nothing to put on the bar, shown where the bar goes: "YOUR BEST 3 ARE PLACED"
+-- (gold, trophy) or "NO TURRETS IN YOUR BAG" (teal, roll gem). It pops in, hides after Notice.Seconds, on a tap, when
+-- cards show and when a menu opens. (Toasts are off, D34; this answers a press, it doesn't pop up by itself.)
+local function makeNotice(bar)
+	local N = CFG.Notice or {}
+	local w, h, b = N.Width or 252, N.Height or 52, N.Badge or 32
+	local f = UIKit.new("TextButton", {
+		Name = "HotbarNotice", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -((CFG.Lift or 10) + h / 2)),
+		Size = UDim2.fromOffset(w, h), BackgroundColor3 = UIKit.T.Color.Panel, BackgroundTransparency = 0.04, Text = "",
+		AutoButtonColor = false, Visible = false, ZIndex = 8, Selectable = false,
+	}, bar)
+	UIKit.corner(f, UIKit.T.Radius.M)
+	local st = UIKit.new("UIStroke", { Thickness = 2, Color = UIKit.T.Color.Gold, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f)
+	local badge = UIKit.new("Frame", {
+		Name = "Badge", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(b, b),
+		BackgroundColor3 = UIKit.T.Color.Raised, ZIndex = 9,
+	}, f)
+	UIKit.corner(badge, b / 2)
+	local bst = UIKit.new("UIStroke", { Thickness = 2, Color = UIKit.T.Color.Gold, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, badge)
+	local icons = {}
+	for _, key in ipairs({ "Trophy", "Roll" }) do
+		icons[key] = UIKit.icon(badge, key, {
+			Name = key, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.64, 0.64),
+			ZIndex = 10, Visible = false,
+		})
 	end
-	table.sort(list, function(a, b) return a.s > b.s end)
-	local Notify = require(script.Parent.NotifyController)
-	if #list == 0 then
-		Notify.Toast("No turrets in your bag yet. Keep rolling!", "error")
+	local x = 10 + b + 10
+	local title = UIKit.label(f, {
+		Name = "Title", Position = UDim2.fromOffset(x, 8), Size = UDim2.new(1, -(x + 10), 0, 20), Max = 16,
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9,
+	})
+	local sub = UIKit.label(f, {
+		Name = "Sub", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, x, 1, -8), Size = UDim2.new(1, -(x + 10), 0, 14),
+		Max = 12, Body = true, NoStroke = true, TextColor3 = UIKit.Muted, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9,
+	})
+	local sc = UIKit.new("UIScale", { Scale = 1 }, f)
+	f.Activated:Connect(function() TurretHotbarController.HideNotice(true) end)
+	notice = { Frame = f, Stroke = st, BadgeStroke = bst, Icons = icons, Title = title, Sub = sub, Scale = sc }
+end
+
+function TurretHotbarController.HideNotice(animate)
+	if not notice or not notice.Frame.Visible then return end
+	noticeToken += 1
+	if not animate then
+		notice.Frame.Visible = false
+		return
+	end
+	local my = noticeToken
+	local t = TweenService:Create(notice.Scale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 })
+	t.Completed:Once(function()
+		if noticeToken == my then notice.Frame.Visible = false end
+	end)
+	t:Play()
+end
+
+-- kind: "Best" (every turret slot holds one of your best) or "Empty" (no turret in the bag)
+function TurretHotbarController.Notice(kind)
+	if not notice then return end
+	local N = CFG.Notice or {}
+	local best = kind == "Best"
+	local tone = best and UIKit.T.Color.Gold or UIKit.Teal
+	notice.Stroke.Color = tone
+	notice.BadgeStroke.Color = tone
+	notice.Icons.Trophy.Visible = best
+	notice.Icons.Roll.Visible = not best
+	notice.Title.Text = best and ("YOUR BEST %d ARE PLACED"):format(slotCount()) or "NO TURRETS IN YOUR BAG"
+	notice.Sub.Text = best and "Roll a stronger turret to upgrade" or "Turrets come from your rolls"
+	if player:GetAttribute("MenuOpen") == true or player:GetAttribute("CutsceneUp") == true then return end
+	noticeToken += 1
+	local my = noticeToken
+	notice.Frame.Visible = true
+	notice.Scale.Scale = N.PopFrom or 0.6
+	TweenService:Create(notice.Scale, TweenInfo.new(N.PopSeconds or 0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	pcall(function() require(script.Parent.AudioController).Play(best and "PanelOpen" or "Error") end)
+	task.delay(N.Seconds or 3.2, function()
+		if noticeToken == my then TurretHotbarController.HideNotice(true) end
+	end)
+end
+
+function TurretHotbarController.EquipBest()
+	local list = bagTurrets()
+	local w = weakestPlaced()
+	if w then
+		-- every turret slot is used: only turrets that beat your weakest placed one are worth the bar
+		local ups = {}
+		for _, x in ipairs(list) do
+			if x.s > w * UP_MARGIN then table.insert(ups, x) end
+		end
+		if #ups == 0 then
+			table.clear(slots)
+			render(false)
+			TurretHotbarController.Notice("Best")
+			return false
+		end
+		list = ups
+	elseif #list == 0 then
+		TurretHotbarController.Notice("Empty")
 		return false
 	end
 	local n = slotCount()
-	local same = true
 	for i = 1, n do
-		local uid = list[i] and list[i].e.Uid or nil
-		if slots[i] ~= uid then same = false end
-		slots[i] = uid
+		slots[i] = list[i] and list[i].e.Uid or nil
 	end
-	for i = n + 1, #slots do slots[i] = nil end
+	for i in pairs(slots) do
+		if i > n then slots[i] = nil end
+	end
 	for i = 1, n do
 		if cards[i] and not cards[i].Empty then clearCard(i, false) end
 	end
+	TurretHotbarController.HideNotice(false)
 	render(true)
 	pcall(function() require(script.Parent.AudioController).Play("PowerUp") end)
-	Notify.Toast(same and "These are already your best turrets" or "Best turrets ready: drag one onto the map!", "success")
 	return true
 end
 
@@ -533,6 +785,7 @@ function TurretHotbarController:Start()
 		VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder,
 	}, root)
 	makeDragChip()
+	makeNotice(bar)
 
 	remotes:WaitForChild("InventoryUpdate").OnClientEvent:Connect(function(list)
 		inventory = type(list) == "table" and list or {}
@@ -543,7 +796,9 @@ function TurretHotbarController:Start()
 				changed = true
 			end
 		end
+		if offerUpgrades() then changed = true end
 		if changed or root.Visible then render(false) end
+		refreshBest()
 	end)
 	for _, k in ipairs({ "TurretLimit", "TurretsPlaced" }) do
 		player:GetAttributeChangedSignal(k):Connect(function()
@@ -556,10 +811,12 @@ function TurretHotbarController:Start()
 			elseif k == "TurretLimit" then
 				shownCount = slotCount() -- (outside a run: nothing to pop)
 			end
+			refreshBest()
 		end)
 	end
 	for _, k in ipairs({ "MenuOpen", "CutsceneUp" }) do
 		player:GetAttributeChangedSignal(k):Connect(function()
+			if player:GetAttribute(k) == true then TurretHotbarController.HideNotice(false) end
 			if next(slots) then render(false) else root.Visible = false end
 		end)
 	end
@@ -573,6 +830,7 @@ function TurretHotbarController:Start()
 			shownCount = nil
 			awaitingBase = true
 			table.clear(fresh)
+			seen = nil -- (the run's first bag, a CONTINUE's included, is only noted: offerUpgrades)
 		end
 	end)
 	runState:GetAttributeChangedSignal("State"):Connect(function()
@@ -584,6 +842,9 @@ function TurretHotbarController:Start()
 			root.Visible = false
 			shownCount = nil
 			awaitingBase = false
+			seen = nil
+			TurretHotbarController.HideNotice(false)
+			player:SetAttribute("BestTurretsPlaced", nil)
 		elseif awaitingBase or shownCount == nil then -- the run's loop is going: its caps are synced (also a run
 			awaitingBase = false                      -- started again after a game over, with no Mode change)
 			shownCount = slotCount()
@@ -611,10 +872,14 @@ function TurretHotbarController:Start()
 			if dragChip then dragChip.Frame.Visible = false end
 		end
 	end)
+	-- once a second: a turret placed or lost (its model may arrive after TurretsPlaced changes) can fill the field,
+	-- and then the cards that no longer beat your weakest placed turret leave the bar; the arrows and the
+	-- BestTurretsPlaced flag follow too
 	task.spawn(function()
 		while true do
 			task.wait(1)
-			if root.Visible then refreshUpgrades() end
+			if root.Visible then render(false) end
+			refreshBest()
 		end
 	end)
 end

@@ -15,7 +15,7 @@ Augments.Groups = {
 Augments.List = {
 	{ Id = "FreeRoll", Icon = "Free", Group = "Fortune", Name = "Wave Gift", Description = "+1 free roll at the start of every wave.", Weight = 0, -- retired: rolls are free
 	 Effect = "FreeRollPerWave", Params = { Rolls = 1 }, Stackable = true },
-	{ Id = "StructureHeal", Icon = "Build", Group = "Defense", Name = "Living Walls", Description = "Structures heal 0.5% max health per second.", Weight = 100, Effect = "StructureRegen", Params = { PctPerSecond = 0.005 }, Stackable = true }, -- was 2%/s: far too strong (user 2026-12-16)
+	{ Id = "StructureHeal", Icon = "Build", Group = "Defense", Name = "Living Walls", Description = "Structures heal 0.5% max health per second.", Weight = 0, Effect = "StructureRegen", Params = { PctPerSecond = 0.005 }, Stackable = true }, -- retired 2026-12-19: structures don't heal (user: "remove regen on structures"); was 2%/s until 2026-12-16
 	{ Id = "TurretSynergy", Icon = "Auto", Group = "Turrets", Name = "Battery Link", Description = "Turrets gain +5% range for each other turret within 25 studs (max +50%).", Weight = 90, Effect = "TurretRangePerNeighbor", Params = { MaxPct = 0.5, Radius = 25, RangePctPerTurret = 0.05 }, Stackable = false },
 	{ Id = "LuckBoost", Icon = "Luck", Group = "Fortune", Name = "Fortune's Favor", Description = "+50% Luck for the rest of the run.", Weight = 80, Effect = "LuckMult", Params = { Mult = 1.5 }, Stackable = true },
 	{ Id = "CoinSurge", Icon = "Coin", Group = "Coins", Name = "Coin Surge", Description = "+25% Coins from all kills.", Weight = 100, Effect = "CoinMult", Params = { Mult = 1.25 }, Stackable = true },

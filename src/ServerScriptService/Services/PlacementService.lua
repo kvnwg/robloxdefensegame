@@ -31,6 +31,7 @@ local Util = RS.Shared:WaitForChild("Util")
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 local ItemModels = require(Util:WaitForChild("ItemModels"))
 local ItemStats = require(Util:WaitForChild("ItemStats"))
+local TurretPower = require(Util:WaitForChild("TurretPower"))
 local PlacementRules = require(Util:WaitForChild("PlacementRules"))
 local FortressDeck = require(Util:WaitForChild("FortressDeck"))
 
@@ -1312,14 +1313,29 @@ function PlacementService:DropTurret(d)
 	return c
 end
 
--- obj leaves the map (destroyed, sold, picked up): the turrets mounted on it don't go with it, they fall onto what is
--- under them (DropTurret, deferred because callers loop over the placed list). returnToOwner puts obj itself back in
--- its owner's bag (a pick-up); the turrets never pass through the bag.
-function PlacementService:RemoveAndDrop(obj, returnToOwner: boolean)
-	local drops = self:TakeMounted(obj)
-	-- off the map (DropTurret builds the turrets again; anything else mounted goes back to its owner's bag)
-	for _, c in pairs(obj.Children) do self:Remove(c, c.Category ~= "Turret") end
+-- obj leaves the map (destroyed, sold, picked up, recalled): the turrets mounted on it don't go with it, whoever placed
+-- them. They are taken off without passing through the bag and their DropTurret records are added to drops; the caller
+-- drops them once it is done (callers loop over the placed list; RECALL ALL takes a whole batch off first).
+-- returnToOwner puts obj itself back in its owner's bag (a pick-up, a recall).
+function PlacementService:TakeOff(obj, returnToOwner: boolean, drops)
+	for _, d in ipairs(self:TakeMounted(obj)) do table.insert(drops, d) end
+	local kids = {}
+	for _, c in pairs(obj.Children) do table.insert(kids, c) end
+	for _, c in ipairs(kids) do
+		if c.Category == "Turret" then
+			if c.Model then c.Model:SetAttribute("Replaced", true) end -- (clients: it is rebuilt where it lands, no pickup sound)
+			self:Remove(c, false)
+		else
+			self:Remove(c, true) -- (only turrets go in slots; anything else would go back to its owner's bag)
+		end
+	end
 	self:Remove(obj, returnToOwner)
+end
+
+-- obj leaves the map and its turrets fall onto what is under them (DropTurret, deferred to the end of the frame)
+function PlacementService:RemoveAndDrop(obj, returnToOwner: boolean)
+	local drops = {}
+	self:TakeOff(obj, returnToOwner, drops)
 	if #drops > 0 then
 		task.defer(function()
 			for _, d in ipairs(drops) do self:DropTurret(d) end
@@ -1347,10 +1363,47 @@ function PlacementService:Settle(o)
 	self:Fall(o)
 end
 
+-- Swamp mud (Mechanics.Sinking): drops = { [structure on the ground] = studs it sinks this step }. Each goes down with
+-- everything resting on it: its mounted turrets, and the pieces stacked on it with theirs. A stacked piece goes down
+-- as far as the least of its supports went, so one that also stands on something that stays put (a platform) stays
+-- too. Until 2026-12-19 only the structure's model moved: its turrets and the pieces on it hung in the air over it
+-- (user report "there''s three turrets in the skym remove them"). The records move with the models, so landings, drops
+-- and the stack checks see the mud where it is; o.Sunk keeps how far it went (Serialize saves the spot without it).
+function PlacementService:Sink(drops)
+	local stacked = {}
+	for _, o in pairs(placed) do
+		if drops[o] == nil and o.StackedOn ~= nil and isSurface(o) then table.insert(stacked, o) end
+	end
+	table.sort(stacked, function(a, b) return bottomOf(a) < bottomOf(b) end) -- from the foot of each stack up
+	for _, o in ipairs(stacked) do
+		local least
+		for _, q in ipairs(supportsOf(o)) do
+			local d = drops[q] or 0
+			if not least or d < least then least = d end
+		end
+		if least and least > 0 then drops[o] = least end
+	end
+	for o, dy in pairs(drops) do
+		if dy > 0 and not o.Dead and placed[o.Id] == o and o.Model.Parent then
+			local down = Vector3.new(0, -dy, 0)
+			o.Model:PivotTo(o.Model:GetPivot() + down)
+			o.CFrame += down
+			o.Sunk = (o.Sunk or 0) + dy
+			for _, c in pairs(o.Children) do
+				if not c.Dead and c.Model.Parent then
+					c.Model:PivotTo(c.Model:GetPivot() + down)
+					c.CFrame += down
+				end
+			end
+		end
+	end
+end
+
 ---------------------------------------------------------------- EQUIP BEST
+-- power: DPS x the monsters one shot hits in a crowd (Util.TurretPower), the same ranking as the turret hotbar and
+-- SELL UNUSED (2026-12-19; it was DPS x (1 + 0.15 x splash))
 local function turretScore(entry, item)
-	local st = ItemStats.Compute(item, entry.Mutation, entry.Trait)
-	return (st.Damage or 0) * (st.FireRate or 0) * (1 + 0.15 * (st.Splash or 0))
+	return (TurretPower.Power(item, entry.Mutation, entry.Trait))
 end
 
 local function freeSpot(player, item)
@@ -1682,6 +1735,17 @@ function PlacementService:Damage(obj, amount: number, src)
 	obj.Model:SetAttribute("Health", obj.Health)
 end
 
+-- How far the Swamp mud took o down from where it was placed (Sink): a stacked piece goes down with what it stands on
+-- (the most of its supports, so a restored piece never ends up inside one: at worst it drops back onto it). A
+-- checkpoint saves the spot without it: a continued run starts with everything out of the mud again.
+local function sunkBy(o, depth)
+	depth = depth or 0
+	if o.StackedOn == nil or depth > 8 then return o.Sunk or 0 end
+	local most = 0
+	for _, q in ipairs(supportsOf(o)) do most = math.max(most, sunkBy(q, depth + 1)) end
+	return most
+end
+
 -- Checkpoint data for one player's placed things (JSON-safe). Hosts come before what is mounted on them.
 function PlacementService:Serialize(player)
 	local list, keyOf = {}, {}
@@ -1695,7 +1759,7 @@ function PlacementService:Serialize(player)
 			ItemId = obj.Entry.ItemId, Mutation = obj.Entry.Mutation, Trait = obj.Entry.Trait, SellValue = obj.Entry.SellValue,
 			HealthFrac = math.clamp(obj.Health / obj.MaxHealth, 0.01, 1), CellFracs = cellFracs(obj),
 			X = cf.X, Z = cf.Z, Rotation = math.deg(ry), Host = obj.Host and keyOf[obj.Host] or nil, Slot = obj.Slot,
-			BaseY = (not obj.Host) and (cf.Y - obj.Size.Y / 2) or nil, -- keeps connected floors level
+			BaseY = (not obj.Host) and (cf.Y - obj.Size.Y / 2 + sunkBy(obj)) or nil, -- keeps connected floors level
 			Stacked = obj.StackedOn ~= nil or nil,
 		})
 		keyOf[obj] = #list
@@ -1845,6 +1909,215 @@ function PlacementService:StackReport()
 				turrets, math.floor(o.Health + 0.5), math.floor(o.MaxHealth + 0.5)))
 	end
 	return lines
+end
+
+---------------------------------------------------------------- FLOATING TURRETS
+-- A safety net (user report 2026-12-19, "there''s three turrets in the skym remove them"). A placed turret always
+-- stands on something: a mounted one on its slot (what it is mounted on still placed, the slot still there and not on
+-- a fallen fortress room, its floor at the slot), a ground one on the ground (its floor, or the foot of its
+-- foundation, at or under the terrain beneath it). FloatingTurrets(fix) lists every turret that doesn't, and every
+-- model in workspace.Placed the server no longer tracks (it would never shoot, sell or go away). With fix: a turret
+-- whose slot is still good is mounted on it again (Remount); any other drops as off a destroyed structure (DropTurret:
+-- your structure under it, else the ground, else your bag); an untracked model is removed. Runs by itself at the
+-- start of every wave (Init: an Output warning per find) and from the admin TOOLS ("Floating turrets" lists, "Drop
+-- floating turrets" fixes; RunManager DEBUG FloatingTurrets). Returns one line per find.
+local FLOAT_TOL = 0.75 -- studs between a turret's floor and what holds it up before it counts as floating
+
+-- the highest terrain under a footprint (nil: no terrain there)
+local function terrainUnder(cf, size)
+	local top
+	for _, d in ipairs({ { 0, 0 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
+		local w = cf.Rotation * Vector3.new(d[1] * size.X / 2, 0, d[2] * size.Z / 2)
+		local gy = PlacementRules.GroundHeight(cf.X + w.X, cf.Z + w.Z)
+		if gy and (not top or gy > top) then top = gy end
+	end
+	return top
+end
+
+-- why the placed turret o is in the air (nil: it stands), and true when its slot is still good (mount it there again)
+local function floatingWhy(o)
+	local m = o.Model
+	local hb = m and m.Parent and m.PrimaryPart
+	if not hb then return "its model is gone", false end
+	local off = hb.Position.Y - o.CFrame.Y -- the model against where the server keeps it
+	local moved = math.abs(off) > FLOAT_TOL and ("its model is %.1f studs off its spot"):format(off) or nil
+	local bottom = hb.Position.Y - hb.Size.Y / 2
+	if o.Host then
+		local h = o.Host
+		if h.Dead or placed[h.Id] ~= h or not h.Model.Parent then return "what it was mounted on is gone", false end
+		local a = h.Model.PrimaryPart and h.Model.PrimaryPart:FindFirstChild(o.Slot or "")
+		if not (a and a:IsA("Attachment")) then return "its slot is gone", false end
+		if a:GetAttribute("Down") then return "its fortress room has fallen", false end -- (it hangs where the roof was)
+		if moved then return moved, true end
+		local gap = bottom - a.WorldPosition.Y
+		if math.abs(gap) > FLOAT_TOL then
+			return ("%.1f studs %s its slot"):format(math.abs(gap), gap > 0 and "over" or "under"), true
+		end
+		return nil
+	end
+	if moved then return moved, false end
+	local foot = bottom
+	for _, p in ipairs(m:GetChildren()) do
+		if p.Name == "Foundation" and p:IsA("BasePart") then foot = math.min(foot, p.Position.Y - p.Size.Y / 2) end
+	end
+	local ground = terrainUnder(hb.CFrame, hb.Size)
+	if ground and foot - ground > FLOAT_TOL then return ("%.1f studs over the ground"):format(foot - ground), false end
+	return nil
+end
+
+function PlacementService:FloatingTurrets(fix: boolean?)
+	local lines, drops, remount = {}, {}, {}
+	local canFix = fix == true and runActive() -- (DropTurret only lands things during a run)
+	local list = {}
+	for _, o in pairs(placed) do
+		if o.Category == "Turret" and not o.Dead then table.insert(list, o) end
+	end
+	for _, o in ipairs(list) do
+		local why, slotMoved = floatingWhy(o)
+		if why then
+			local hb = o.Model and o.Model.Parent and o.Model.PrimaryPart
+			local at = hb and hb.Position or o.CFrame.Position
+			local did = (fix and not canFix) and ": not moved (no run)" or ""
+			if canFix and slotMoved then
+				table.insert(remount, o)
+				did = ": mounted on its slot again"
+			elseif canFix then
+				table.insert(drops, { Entry = keepEntry(o), Item = o.Item, Kills = o.Kills, Owner = o.Owner,
+					CFrame = hb and hb.CFrame or o.CFrame, Size = o.Size }) -- it falls from where it is seen
+				if o.Model then o.Model:SetAttribute("Replaced", true) end -- (clients: no pickup sound)
+				self:Remove(o, false)
+				did = ": dropped"
+			end
+			table.insert(lines, ("%s (%s) at (%.0f, %.0f, %.0f): %s%s"):format(o.Item.Id, o.Owner and o.Owner.Name or "?",
+				at.X, at.Y, at.Z, why, did))
+		end
+	end
+	for _, o in ipairs(remount) do self:Remount(o) end
+	if #drops > 0 then
+		task.defer(function()
+			for _, d in ipairs(drops) do self:DropTurret(d) end
+		end)
+	end
+	-- models in workspace.Placed the server lost track of
+	for _, m in ipairs(folder and folder:GetChildren() or {}) do
+		local id = m:GetAttribute("PlacedId")
+		local o = id and placed[id]
+		if not (o and o.Model == m) then
+			local p = m:IsA("Model") and m:GetPivot().Position or (m:IsA("BasePart") and m.Position) or Vector3.zero
+			table.insert(lines, ("untracked %s %s at (%.0f, %.0f, %.0f)%s"):format(tostring(m:GetAttribute("Category") or m.ClassName),
+				m.Name, p.X, p.Y, p.Z, fix and ": removed" or ""))
+			if fix then m:Destroy() end
+		end
+	end
+	return lines
+end
+
+---------------------------------------------------------------- RECALL ALL
+-- RECALL ALL, in the bottom bar of the TURRETS / STRUCTURES panels (user request 2026-12-19, "also within the
+-- structures and turrets tab, there should be a butotn to recall all structures"; InventoryController). It does at
+-- once what picking each one up would, under the same rules: only your own things, only during a run, one free bag
+-- slot each.
+--  * kind "Turret": every turret you placed, on the ground or on a roof, goes back to the bag.
+--  * kind "Structure": every structure you placed goes back to the bag, keeping its damage as a pickup does. The
+--    turrets on them don't come back: they fall (user 2026-12-19, "they need ot just fall down"), as they do off a
+--    destroyed structure (DropTurret). Every structure of the batch leaves the map first, so no turret lands on one
+--    that is being recalled.
+-- A nearly full bag takes as many as fit, and none is lost:
+--  * turrets: the most valuable first (1 in N x mutation multiplier, RollService's power: a full bag deletes the lowest
+--    first, so the ones taken back are the last it would delete);
+--  * structures: from the top of each stack down (a piece standing on another goes before it), the most valuable first
+--    on each level. A structure that stays keeps everything of yours under it that holds it up, so nothing of yours
+--    falls or takes fall damage. Another player's piece that stood on a recalled one settles as after a pickup.
+-- The turrets on a recalled structure fall whoever placed them, as on a pickup or a sale (PlacementService:TakeOff).
+-- Returns { Ok, Msg, Recalled, Total, Dropped }: how many came back, how many were placed, how many turrets fell.
+
+-- what a placed thing is worth to a nearly full bag: its 1 in N x its mutation's multiplier
+local function recallWorth(o)
+	local m = o.Entry.Mutation and require(Data:WaitForChild("Mutations")).ById[o.Entry.Mutation]
+	return (tonumber(o.Item.Chance) or 1) * (m and m.Multiplier or 1)
+end
+
+function PlacementService:RecallAll(player, kind)
+	if kind ~= "Turret" and kind ~= "Structure" then return { Ok = false, Msg = "Bad request" } end
+	if not runActive() then return { Ok = false, Msg = "No run in progress" } end
+	local st = RunPlayerService:Get(player)
+	if not st then return { Ok = false, Msg = "No run in progress" } end
+	local list, worth = {}, {}
+	for _, o in pairs(placed) do
+		if o.Owner == player and o.Category == kind and not o.Dead then
+			table.insert(list, o)
+			worth[o] = recallWorth(o)
+		end
+	end
+	local total = #list
+	if total == 0 then return { Ok = false, Msg = "None placed", Recalled = 0, Total = 0 } end
+	local free = (tonumber(player:GetAttribute("InventoryMax")) or 0) - #st.Inventory
+	if free < 1 then return { Ok = false, Msg = "Bag full", Recalled = 0, Total = total } end
+
+	local recalled, drops = 0, {}
+	if kind == "Turret" then
+		table.sort(list, function(a, b)
+			if worth[a] ~= worth[b] then return worth[a] > worth[b] end
+			return a.Id < b.Id
+		end)
+		for _, o in ipairs(list) do
+			if free < 1 then break end
+			if placed[o.Id] == o and not o.Dead then
+				self:Remove(o, true)
+				recalled += 1
+				free -= 1
+			end
+		end
+	else
+		-- level in its stack: 0 on the ground, else one more than the highest thing holding it up
+		local level = {}
+		local function levelOf(o, depth)
+			if level[o] then return level[o] end
+			local l = 0
+			if o.StackedOn ~= nil and depth < 32 then
+				for _, q in ipairs(supportsOf(o)) do l = math.max(l, levelOf(q, depth + 1) + 1) end
+			end
+			level[o] = l
+			return l
+		end
+		for _, o in ipairs(list) do levelOf(o, 0) end
+		table.sort(list, function(a, b)
+			if level[a] ~= level[b] then return level[a] > level[b] end
+			if worth[a] ~= worth[b] then return worth[a] > worth[b] end
+			return a.Id < b.Id
+		end)
+		local kept = {} -- yours that stay on the map
+		for _, o in ipairs(list) do
+			if placed[o.Id] == o and not o.Dead then
+				local stay = free < 1
+				-- a piece of yours that stays stands on it: it stays too
+				for _, k in ipairs(kept) do
+					if stay then break end
+					stay = k.StackedOn == o or restsOn(k, o)
+				end
+				if stay then
+					table.insert(kept, o)
+				else
+					self:TakeOff(o, true, drops)
+					recalled += 1
+					free -= 1
+				end
+			end
+		end
+		-- the turrets fall once every structure of the batch is gone, after the pieces that stood on them have settled
+		-- (Remove deferred those first), as DestroyAndDrop does
+		if #drops > 0 then
+			task.defer(function()
+				for _, d in ipairs(drops) do self:DropTurret(d) end
+			end)
+		end
+	end
+	if recalled == 0 then return { Ok = false, Msg = "Couldn't recall", Recalled = 0, Total = total } end
+	if IS_STUDIO then
+		print(("[RecallAll] %s: %d of %d %s(s) back in the bag, %d turret(s) falling"):format(player.Name, recalled, total,
+			string.lower(kind), #drops))
+	end
+	return { Ok = true, Msg = ("Recalled %d of %d"):format(recalled, total), Recalled = recalled, Total = total, Dropped = #drops }
 end
 
 function PlacementService:ClearAll()
@@ -2020,6 +2293,17 @@ function PlacementService:Init()
 		if not ok then warn("[PlacementService] EquipBest: " .. tostring(a)) return false, "Couldn't equip" end
 		return a, b
 	end
+	-- RECALL ALL (InventoryController's bottom bar): RecallAllRequest:InvokeServer("Turret" | "Structure") -> the
+	-- RecallAll result table; at most one a second per player
+	local recall = Remotes:FindFirstChild("RecallAllRequest") or Instance.new("RemoteFunction")
+	recall.Name = "RecallAllRequest"
+	recall.Parent = Remotes
+	recall.OnServerInvoke = function(player, kind)
+		if not require(script.Parent.RateLimit)(player, "RecallAll", 1) then return { Ok = false, Msg = "Slow down" } end
+		local ok, res = pcall(self.RecallAll, self, player, kind)
+		if not ok then warn("[PlacementService] RecallAll: " .. tostring(res)) return { Ok = false, Msg = "Couldn't recall" } end
+		return res
+	end
 	Players.PlayerAdded:Connect(function(p) task.delay(3, function() self:SyncLimits(p) end) end)
 	for _, p in ipairs(Players:GetPlayers()) do task.defer(function() self:SyncLimits(p) end) end
 	-- run slots (user request 2026-12-18, LuckService:WaveSlots): the caps grow with the waves cleared, so every
@@ -2036,6 +2320,15 @@ function PlacementService:Init()
 	for _, name in ipairs({ "Wave", "WaveLive", "Mode" }) do
 		RunState:GetAttributeChangedSignal(name):Connect(resyncCaps)
 	end
+	-- the safety net for turrets in the air (FloatingTurrets): checked and put right as every wave starts
+	RunState:GetAttributeChangedSignal("WaveLive"):Connect(function()
+		if RunState:GetAttribute("WaveLive") ~= true then return end
+		task.defer(function()
+			local ok, lines = pcall(self.FloatingTurrets, self, true)
+			if not ok then warn("[PlacementService] FloatingTurrets: " .. tostring(lines)) return end
+			for _, line in ipairs(lines) do warn("[PlacementService] floating check: " .. line) end
+		end)
+	end)
 	Remotes.PickupRequest.OnServerEvent:Connect(function(player, id)
 		if not require(script.Parent.RateLimit)(player, "Pickup", 0.25) then return end
 		self:Pickup(player, id)
@@ -2046,23 +2339,17 @@ function PlacementService:Init()
 		if not ok then warn("[PlacementService] Sell: " .. tostring(err)) end
 	end)
 
-	-- regeneration (1 s tick)
+	-- regeneration (1 s tick): turrets with a healing trait (Mending, Immortal). Structures never heal (user request
+	-- 2026-12-19, "remove regen on structures"): no regen of their own or from traits (Util.ItemStats), and the Living
+	-- Walls augment is retired (an old checkpoint that has it gets nothing from it)
 	task.spawn(function()
 		while true do
 			task.wait(1)
 			for _, obj in pairs(placed) do
-				local regen = obj.Stats.Regen or 0
-				if obj.Category == "Structure" then regen += obj.MaxHealth * AugmentService:Sum(obj.Owner, "StructureRegen", "PctPerSecond") end
-				if regen > 0 and obj.Health < obj.MaxHealth then
-					if obj.Cells then -- standing rooms heal; fallen ones stay down
-						for _, c in ipairs(obj.Cells) do
-							if not c.Dead then c.Health = math.min(c.Max, c.Health + regen * c.Max / obj.MaxHealth) end
-						end
-						sumCells(obj)
-					else
-						obj.Health = math.min(obj.MaxHealth, obj.Health + regen)
-						obj.Model:SetAttribute("Health", obj.Health)
-					end
+				local regen = obj.Category ~= "Structure" and (obj.Stats.Regen or 0) or 0
+				if regen > 0 and obj.Health < obj.MaxHealth and obj.Model then
+					obj.Health = math.min(obj.MaxHealth, obj.Health + regen)
+					obj.Model:SetAttribute("Health", obj.Health)
 				end
 			end
 		end

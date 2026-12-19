@@ -1423,6 +1423,15 @@ end
 ---------------------------------------------------------------- Enrage
 local highlightPool = {}
 
+-- While the wave clock's red alert is on (RunState WaveClockAlert, MonsterAlertController: every monster glows red through
+-- walls), the rage glow draws on top of walls too: a Highlight on the boss model wins over the alert's one on the
+-- monsters' container, and an Occluded one would hide the boss behind a wall just when every other monster shows.
+local function rageDepth()
+	local rs = RS:FindFirstChild("RunState")
+	return (rs and rs:GetAttribute("WaveClockAlert") == true) and Enum.HighlightDepthMode.AlwaysOnTop
+		or Enum.HighlightDepthMode.Occluded
+end
+
 local function endRage(rec)
 	local r = rec.RageFx
 	if r then
@@ -1461,11 +1470,11 @@ local function startRage(rec)
 		if count < 2 then
 			h = Instance.new("Highlight")
 			h.Name = "EnrageGlow"
-			h.DepthMode = Enum.HighlightDepthMode.Occluded
 			h.Parent = Kit.Folder()
 		end
 	end
 	if h then
+		h.DepthMode = rageDepth()
 		h.FillColor = c.Color
 		h.OutlineColor = c.Outline
 		h.OutlineTransparency = c.OutlineTransparency
@@ -1864,6 +1873,16 @@ end
 
 function MonsterFxController:Start()
 	task.spawn(listen)
+	task.spawn(function() -- the wave clock's alert: rage glows show through walls while it is on (rageDepth)
+		local rs = RS:WaitForChild("RunState", math.huge)
+		rs:GetAttributeChangedSignal("WaveClockAlert"):Connect(function()
+			local depth = rageDepth()
+			for rec in pairs(rages) do
+				local h = rec.RageFx and rec.RageFx.Highlight
+				if h then h.DepthMode = depth end
+			end
+		end)
+	end)
 	task.spawn(function()
 		local folder = workspace:WaitForChild("Enemies", math.huge)
 		for _, m in ipairs(folder:GetChildren()) do

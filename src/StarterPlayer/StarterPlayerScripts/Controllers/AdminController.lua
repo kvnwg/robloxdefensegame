@@ -1100,7 +1100,8 @@ local function build()
 	for _, a in ipairs({ "State", "Mode", "Wave", "WorldOrder", "AdminMonsterHealth", "AdminMonsterDamage" }) do
 		runState:GetAttributeChangedSignal(a):Connect(update)
 	end
-	-- the MONSTERS sliders away from x1: a gold tag on the pill, so a test setting is never forgotten
+	-- the MONSTERS sliders away from x1 (or the wave clock switched off in TOOLS, 2026-12-19): a gold tag on the pill,
+	-- so a test setting is never forgotten
 	local tag = UIKit.new("Frame", { Name = "MonsterTag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3),
 		Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.Gold, Visible = false,
 		ZIndex = 5 }, pill)
@@ -1122,11 +1123,12 @@ local function build()
 		local parts = {}
 		if h ~= 1 then table.insert(parts, "HP " .. multText(h)) end
 		if d ~= 1 then table.insert(parts, "DMG " .. multText(d)) end
+		if runState:GetAttribute("WaveClockOn") == false then table.insert(parts, "NO CLOCK") end
 		tag.Visible = #parts > 0
 		tagText.Text = table.concat(parts, "  ")
 		placeTag()
 	end
-	for _, a in ipairs({ "AdminMonsterHealth", "AdminMonsterDamage" }) do
+	for _, a in ipairs({ "AdminMonsterHealth", "AdminMonsterDamage", "WaveClockOn" }) do
 		runState:GetAttributeChangedSignal(a):Connect(refreshTag)
 	end
 	pill:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() task.defer(placeTag) end) -- (the pad follows the size)

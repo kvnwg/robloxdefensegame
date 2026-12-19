@@ -391,6 +391,23 @@ UI.Hud = {
 			OffText = rgb(170, 174, 190), OffTrack = rgb(66, 70, 88) },
 		Foot = { Height = 32, TouchHeight = 40, Gap = 7, TextSize = 18, OpenSeconds = 0.24, CloseSeconds = 0.16,
 			FillTransparency = 0.78 }, -- FillTransparency: the light sweep across the strip during the AUTO countdown
+		-- The wave clock (user request 2026-12-19, "timelimit of 2 minutes to beat each round. at 1:30, highligh all
+		-- mobs that are alive in red and visible through walls"; GameConfig.Run.WaveClock, plan in
+		-- docs/design-review/wave-clock/PLAN.md): while a wave is live a third row at the card's foot (where the START
+		-- strip opens in a break): the time left as m:ss and a bar that drains. From GameConfig.Run.WaveClock.AlertLeft
+		-- seconds left both turn red, with a punch as they turn and a small tick each second; while the clock is paused
+		-- (a rare-pull cutscene, the revive offer) they dim and PAUSED sits over the bar.
+		Clock = {
+			Height = 20, TouchHeight = 24, Gap = 6, -- the row (number line) and the gap above it
+			TextSize = 18, TouchTextSize = 20, NumberWidth = 48, -- the m:ss number, left-aligned in a fixed box
+			BarHeight = 8, TouchBarHeight = 10, BarGap = 6, BarStroke = 2,
+			PausedText = "PAUSED", PausedSize = 11,
+			Fill = Color3.fromHex("C9C9D1"), -- counting (T.Color.TextDim): quiet, apart from health green and boss red
+			Alert = Color3.fromHex("EE3A3F"), -- 0:30 left and less (T.Color.Red)
+			Paused = Color3.fromHex("8C8C96"), -- paused (T.Color.TextFaint)
+			AlertPunch = 1.3, AlertPunchSeconds = 0.3, -- the number as it turns red
+			TickPunch = 1.08, TickSeconds = 0.22, -- the number each second in the alert
+		},
 		TouchMinScale = 0.85,
 	},
 	-- The hazard pill under the wave card (user 2026-12-19, "idk what the hazard status pills are, whatever u recc"):
@@ -574,8 +591,17 @@ UI.Settings = {
 -- locks. Sizes in pixels plus a little in studs, so near tags are a bit bigger than far ones.
 -- Turret hotbar above the roll bar (TurretHotbarController): EQUIP BEST fills it, drag a card onto the map.
 UI.Hotbar = {
-	CardWidth = 74, CardHeight = 88, Gap = 8, Lift = 10,  -- px above the Coins/Luck chips
+	CardWidth = 82, CardHeight = 100, Gap = 8, Lift = 10, -- px above the Coins/Luck chips (74 x 88 until the quirk tag)
+	IconBottom = 38,                                       -- px under the model: the quirk tag and the DPS line
 	MinSlots = 3, MaxSlots = 6,                            -- one slot per turret you may place (TurretLimit)
+	-- ranking (Util.TurretPower): a bag turret is an upgrade when its power beats your weakest placed one's by this
+	UpgradeMargin = 1.001,
+	-- the quirk tag under the model (user request 2026-12-19, "turrets should say their quriks, like splash damage,
+	-- vs electric"): the main quirk in its colour, the crowd factor the ranking counts in white ("SPLASH x3.4")
+	Quirk = { Height = 15, Bottom = 23, TextSize = 10, Pad = 4, BackAlpha = 0.15, StrokeAlpha = 0.25, TextLighten = 0.2 },
+	-- EQUIP BEST with nothing to put on the bar (user request 2026-12-19, "if the 3 best turrets are already in the
+	-- field, it should say that"): "YOUR BEST 3 ARE PLACED" / "NO TURRETS IN YOUR BAG" where the bar goes
+	Notice = { Width = 252, Height = 52, Badge = 32, PopFrom = 0.6, PopSeconds = 0.26, Seconds = 3.2 },
 	DragStartPixels = 10,                                  -- pointer travel before a press becomes a drag
 	ChipLift = 78,                                         -- the floating card sits this far above a finger
 	-- a slot that unlocks in a run (every 25 waves cleared, user request 2026-12-18): gold ring and NEW SLOT tag
@@ -591,6 +617,10 @@ UI.Hotbar = {
 -- reused (Bag.KeepModels), and cards that didn't change are kept when the bag updates, so rolls don't redraw it.
 UI.Bag = {
 	Card = Vector2.new(150, 176), Gap = 8,                 -- px
+	-- turret cards: a row taller, for the quirk tag under the rarity line (user request 2026-12-19, "turrets should
+	-- say their quriks, like splash damage, vs electric"; Util.TurretPower, as on the turret hotbar)
+	TurretCard = Vector2.new(150, 194),
+	Quirk = { Height = 16, Gap = 2, TextSize = 11, Pad = 6, BackAlpha = 0.3, StrokeAlpha = 0.25, TextLighten = 0.2 },
 	-- the card's stat (user request 2026-12-15, "show the dps and rarity of the turret"): turrets DPS, structures
 	-- health, a big number in the bottom-left under a small caption; it shrinks (down to MinSize) only when a very
 	-- long number doesn't fit beside PLACE
@@ -609,6 +639,13 @@ UI.Bag = {
 	Ambient = Color3.fromRGB(165, 165, 180), LightColor = Color3.fromRGB(255, 250, 235),
 	LightDirection = Vector3.new(-1, -2, -0.6),
 	KeepModels = 160,                                      -- built models kept for reuse
+	-- the bottom bar (2026-12-19, RECALL ALL joined it): Sell selected | Sell unused | Recall all, these shares of the
+	-- width, Height px tall, Gap px apart, Bottom px above the panel's bottom edge. A panel narrower than TwoRowsBelow px
+	-- puts Sell selected on a row of its own above the other two.
+	BottomBar = { Height = 46, Gap = 8, Bottom = 14, Shares = { 0.34, 0.33, 0.33 }, TwoRowsBelow = 540 },
+	-- RECALL ALL (user request 2026-12-19): the second tap must come within ConfirmSeconds; the result stays on the
+	-- button for ResultSeconds
+	Recall = { ConfirmSeconds = 4, ResultSeconds = 2.5 },
 }
 
 UI.TurretTag = {
@@ -797,6 +834,21 @@ UI.LabelMotion = {
 	Auto = { Enabled = true, Every = 0.9, MinChars = 2, MaxChars = 24, MinTextHeight = 13, ScanPerFrame = 80, ScanSeconds = 3 },
 	TiltDeg = 1.6, TiltSeconds = 3.8,
 	TypeSeconds = 0.028, TypeStagger = 0.05, -- PLAY menu: world names type in, one letter every TypeSeconds, cards TypeStagger apart
+}
+
+-- The red glow on every monster still alive when the wave clock reaches GameConfig.Run.WaveClock.AlertLeft (user request
+-- 2026-12-19, "at 1:30, highligh all mobs that are alive in red and visible through walls"; MonsterAlertController).
+-- Mode "Container": one Highlight drawn on top of everything (walls, buildings, hills) on the monsters' container
+-- workspace.Enemies (a Model since this change); monsters that die leave it (workspace.DyingEnemies) and lose the glow.
+-- Mode "PerMonster" (fallback if the container glow doesn't draw): one Highlight each on the PerMonster monsters
+-- nearest the camera, re-picked every PickSeconds. Roblox draws at most 31 Highlights at once and other effects use
+-- some (boss rage, hit flashes, a CATACLYSM's frozen monsters), so PerMonster stays under that.
+UI.MonsterAlert = {
+	Mode = "Container",
+	Fill = Color3.fromHex("EE3A3F"), Outline = Color3.fromHex("FF5A5F"), -- T.Color.Red, a touch lighter for the outline
+	FillTransparency = 0.55, OutlineTransparency = 0,
+	FadeIn = 0.3, FadeOut = 0.25,
+	PerMonster = 24, PickSeconds = 0.25,
 }
 
 return UI

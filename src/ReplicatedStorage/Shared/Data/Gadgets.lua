@@ -32,7 +32,7 @@ Gadgets.Bell = {
 	Lure = { 4.5, 4.7, 4.9, 5.1, 5.3, 5.5, 5.7, 5.9, 6.1, 6.4 }, -- seconds a monster keeps after it after a ring
 	Stop = { 0, 0, 0, 0, 0, 0.5, 0.6, 0.7, 0.85, 1 },          -- Mythic+: the shockwave stops monsters this long (no damage, not bosses)
 	HealthK = 450,              -- Health = HealthK x Chance^0.45 (walls and rooms are about 250-300): it draws the crowd
-	RegenFrac = { 0, 0, 0, 0.003, 0.006, 0.01, 0.015, 0.02, 0.02, 0.02 }, -- Regen = this x Health a second
+	RegenFrac = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, -- Regen = this x Health a second. All 0: structures don't heal (user request 2026-12-19, "remove regen on structures"; was 0.3% to 2% from Epic up)
 	BossLure = 0.35,            -- bosses keep after it this share of Lure: they turn on it, then go on (unless it is in their way)
 	StopImmune = 2.5,           -- a monster stopped by a bell can't be stopped by a bell again for this long (seconds)
 	MaxLured = 150,             -- monsters lured per ring at most (nearest first)
@@ -86,7 +86,7 @@ Gadgets.LaunchPad = {
 	FlingMaxClimb = 12,         -- or more than this above or below where they stood (cliffs, the edge mountains)
 	TickSeconds = 0.1,          -- how often a pad looks for monsters on it (0.25 until 2026-12-17; now every one is thrown)
 	HealthK = 220,              -- Health = HealthK x Chance^0.45 (monsters don't attack it; hazards can)
-	RegenFrac = { 0, 0, 0, 0.003, 0.006, 0.01, 0.015, 0.02, 0.02, 0.02 },
+	RegenFrac = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, -- structures don't heal (2026-12-19)
 	LogSeconds = 5,
 }
 

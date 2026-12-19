@@ -349,7 +349,7 @@ function SelectController:Start()
 		mutLabel.Text = mutText and ("✨ " .. mutText .. " stats") or "No mutation"
 		mutLabel.TextColor3 = mutText and mutColor or Color3.fromRGB(160, 155, 180)
 		local trait = traitId and Traits.ById[traitId]
-		traitLabel.Text = trait and ("◆ " .. trait.Name .. ": " .. (trait.Description or "")) or "◆ No trait"
+		traitLabel.Text = trait and ("◆ " .. trait.Name .. ": " .. (Traits.DescriptionFor(trait, item) or "")) or "◆ No trait"
 
 		-- stats
 		local order = 0

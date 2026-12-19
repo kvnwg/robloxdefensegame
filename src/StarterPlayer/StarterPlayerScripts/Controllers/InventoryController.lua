@@ -5,6 +5,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local ItemStats = require(ReplicatedStorage.Shared.Util.ItemStats)
 local BarracksMath = require(ReplicatedStorage.Shared.Util.BarracksMath)
+local TurretPower = require(ReplicatedStorage.Shared.Util.TurretPower)
 local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
@@ -219,8 +220,13 @@ function InventoryController:Start()
 	UIKit.new("UIPadding", {
 		PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6),
 	}, scroll)
-	UIKit.new("UIGridLayout", {
-		CellSize = UDim2.fromOffset((BAG.Card or Vector2.new(150, 168)).X, (BAG.Card or Vector2.new(150, 168)).Y),
+	-- turret cards are a row taller than structure cards: the quirk tag (makeCard)
+	local function cellFor(kind)
+		local c = (kind == "Turret" and BAG.TurretCard) or BAG.Card or Vector2.new(150, 168)
+		return UDim2.fromOffset(c.X, c.Y)
+	end
+	local grid = UIKit.new("UIGridLayout", {
+		CellSize = cellFor(filter),
 		CellPadding = UDim2.fromOffset(BAG.Gap or 8, BAG.Gap or 8), SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, scroll)
@@ -236,12 +242,67 @@ function InventoryController:Start()
 	})
 	-- SELL UNUSED (user request 2026-12-15, "have an option to sell unused turrets and structures"): sells every bag
 	-- item of this kind that is outside your best N of it (N = your placement cap; placed ones count and are never
-	-- sold). Turrets rank by DPS (as the turret hotbar does), structures by rarity, then health. Tap twice.
+	-- sold). Turrets rank by power (Util.TurretPower: DPS x the monsters one shot hits in a crowd, as the turret hotbar
+	-- does), structures by rarity, then health. Tap twice.
 	local sellUnused = UIKit.button(panel, {
 		Name = "SellUnused", Text = "Sell unused", Position = UDim2.new(0.58, 4, 1, -60), Size = UDim2.new(0.42, -TK.Space.M - 4, 0, 46),
 		BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Coin",
 		Tooltip = "Sell everything you can't fit: all but your best of this kind, up to your placement limit (placed ones count). Tap twice",
 	}, panel)
+	-- RECALL ALL (user request 2026-12-19, "also within the structures and turrets tab, there should be a butotn to
+	-- recall all structures"): everything of this kind you placed comes back into the bag at once
+	-- (PlacementService:RecallAll; in the STRUCTURES panel the turrets on them fall to the ground instead). Tap twice,
+	-- like SELL UNUSED. Its states and taps are below (refreshRecall).
+	local REC = BAG.Recall or {}
+	local recallAll = UIKit.button(panel, {
+		Name = "RecallAll", Text = "Recall all", BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Bag",
+		Tooltip = function()
+			if filter == "Structure" then
+				return "Bring every structure you placed back to your bag (the top of each stack first if your bag is nearly"
+					.. " full). Turrets on them fall to the ground. Tap twice"
+			end
+			return "Bring every turret you placed back to your bag (the best first if your bag is nearly full). Tap twice"
+		end,
+	})
+	local refreshRecall -- set below
+
+	-- Bottom bar (2026-12-19): Sell selected | Sell unused | Recall all side by side on the 8 px grid, Data.UI.Bag
+	-- BottomBar shares of the width. A panel narrower than TwoRowsBelow (a phone held upright, a tiny window) puts Sell
+	-- selected on a row of its own above the other two, so no label shrinks past reading. The item grid ends one gap
+	-- above the bar.
+	local BB = BAG.BottomBar or {}
+	local barButtons, barRows = { sellSel, sellUnused, recallAll }, 0
+	local function panelWidth() -- without the open animation's UIScale
+		local gw = gui.AbsoluteSize.X
+		if gw <= 0 then return math.huge end
+		return math.clamp(gw * panel.Size.X.Scale + panel.Size.X.Offset, sizeLimit.MinSize.X,
+			math.max(sizeLimit.MinSize.X, sizeLimit.MaxSize.X))
+	end
+	local function layoutBar()
+		local rows = panelWidth() < (BB.TwoRowsBelow or 540) and 2 or 1
+		if rows == barRows then return end
+		barRows = rows
+		local M, gap, h, bottom = TK.Space.M, BB.Gap or TK.Space.S, BB.Height or 46, BB.Bottom or 14
+		local shares = BB.Shares or { 0.34, 0.33, 0.33 }
+		local lines = rows == 1 and { { 1, 2, 3 } } or { { 1 }, { 2, 3 } }
+		for r, line in ipairs(lines) do
+			local sum = 0
+			for _, i in ipairs(line) do sum += shares[i] or 1 end
+			local fixed = M * 2 + gap * (#line - 1) -- px of this row's side margins and gaps
+			local y = -(bottom + h) - (#lines - r) * (h + gap)
+			local x = 0
+			for k, i in ipairs(line) do
+				local s = (shares[i] or 1) / sum
+				barButtons[i].Position = UDim2.new(x, math.floor(M + (k - 1) * gap - x * fixed + 0.5), 1, y)
+				barButtons[i].Size = UDim2.new(s, -math.floor(s * fixed + 0.5), 0, h)
+				x += s
+			end
+		end
+		scroll.Size = UDim2.new(1, -M * 2, 1, -(scroll.Position.Y.Offset + bottom + rows * h + (rows - 1) * gap + gap))
+	end
+	layoutBar()
+	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBar)
+
 	local unusedArmed = 0 -- os.clock() until which the second tap sells
 	local doomed = {} -- [uid] = true while SELL UNUSED waits for its second tap: those cards show red
 	local cardsByUid = {} -- [uid] = { Card, Entry, Sig, TierColor } (filled by rebuild below)
@@ -251,12 +312,13 @@ function InventoryController:Start()
 		return ItemCatalog.ById[entry.ItemId]
 	end
 
-	-- how good an item is, for SELL UNUSED: a number for turrets (DPS), { rarity order, health } for structures
+	-- how good an item is, for SELL UNUSED: a number for turrets (power, as the turret hotbar ranks them),
+	-- { rarity order, health } for structures
 	local function strength(it, mutation, trait)
-		local st = ItemStats.Compute(it, mutation, trait)
 		if it.Category == "Turret" then
-			return { (st.Damage or 0) * (st.FireRate or 0) * (1 + 0.15 * (st.Splash or 0)), 0 }
+			return { (TurretPower.Power(it, mutation, trait)), 0 }
 		end
+		local st = ItemStats.Compute(it, mutation, trait)
 		local r = Rarities.ById[it.Rarity]
 		return { (r and r.Order) or 1, st.Health or 0 }
 	end
@@ -344,6 +406,7 @@ function InventoryController:Start()
 		if os.clock() >= flashUntil then
 			refreshRerolls()
 		end
+		if refreshRecall then refreshRecall() end
 	end
 
 	local function sorted()
@@ -527,9 +590,23 @@ function InventoryController:Start()
 		UIKit.rarityFrame(card, it.Rarity, { Stroke = rst })
 		rst:SetAttribute("TierThickness", rst.Thickness)
 		UIKit.listIn(card, i)
-		local traitTip = UIKit.traitDescription(e.Trait)
+		local traitTip = UIKit.traitDescription(e.Trait, it)
+		-- a turret's quirks and why it ranks where it does (user request 2026-12-19, "turrets should say their quriks")
+		local quirkTip = ""
+		if it.Category == "Turret" then
+			local dps, st = TurretPower.Dps(it, e.Mutation, e.Trait)
+			local crowd = TurretPower.Crowd(it, st)
+			for _, q in ipairs(TurretPower.Quirks(it, st)) do
+				quirkTip ..= "\n" .. q.Label .. ": " .. q.Detail
+			end
+			local f = TurretPower.FactorText(crowd)
+			if f then
+				quirkTip ..= ("\nRanked by its damage in a crowd: %s DPS %s = %s"):format(NumberFormat.Short(math.floor(dps + 0.5)), f,
+					NumberFormat.Short(math.floor(dps * crowd + 0.5)))
+			end
+		end
 		UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", " .. NumberFormat.Odds(it.Chance or 0) .. ")"
-			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. "\nTap to select for selling")
+			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. quirkTip .. "\nTap to select for selling")
 
 		local stage = buildStage(card, it, e.Mutation, tierColor)
 		priceChip(stage, tonumber(e.SellValue) or 0)
@@ -596,6 +673,36 @@ function InventoryController:Start()
 		})
 		roleL.TextScaled = false
 		roleL.TextSize = BAG.RoleSize or 11
+		-- turrets: the quirk tag on a row of its own under the rarity line (user request 2026-12-19, "turrets should
+		-- say their quriks, like splash damage, vs electric"): the main quirk in its colour, the crowd factor the
+		-- rankings count in white, as on the turret hotbar
+		if it.Category == "Turret" then
+			local Q = BAG.Quirk or {}
+			local _, qst = TurretPower.Dps(it, e.Mutation, e.Trait)
+			local q = TurretPower.Quirks(it, qst)[1]
+			if q then
+				local factor = q.Counted and TurretPower.FactorText(TurretPower.Crowd(it, qst)) or nil
+				local qc = q.Color ~= "Grey" and UIKit[q.Color] or nil
+				qc = typeof(qc) == "Color3" and qc or UIKit.Muted
+				local h = Q.Height or 16
+				local pill = UIKit.new("Frame", {
+					Name = "Quirk", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, top + 38 + (Q.Gap or 2)),
+					Size = UDim2.fromOffset(0, h), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = TK.Color.Ink,
+					BackgroundTransparency = Q.BackAlpha or 0.3, BorderSizePixel = 0, ZIndex = 2,
+				}, card)
+				UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
+				UIKit.new("UIStroke", {
+					Thickness = 1, Color = qc, Transparency = Q.StrokeAlpha or 0.25, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				}, pill)
+				UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, Q.Pad or 6), PaddingRight = UDim.new(0, Q.Pad or 6) }, pill)
+				UIKit.new("TextLabel", {
+					Name = "Text", BackgroundTransparency = 1, RichText = true, FontFace = UIKit.Fonts.Display, TextScaled = false,
+					TextSize = Q.TextSize or 11, TextColor3 = qc:Lerp(UIKit.White, Q.TextLighten or 0.2),
+					Text = factor and ('%s <font color="#FFFFFF">%s</font>'):format(q.Label, factor) or q.Label,
+					Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3,
+				}, pill)
+			end
+		end
 		local placeable = it.Category == "Turret" or it.Category == "Structure"
 		local stat, unit = statOf(it, e)
 		if stat then
@@ -691,6 +798,7 @@ function InventoryController:Start()
 			selected = {}
 		end
 		filter = category
+		grid.CellSize = cellFor(filter)
 		for cat, h in pairs(headers) do
 			h.Bar.Visible = cat == filter
 		end
@@ -765,6 +873,115 @@ function InventoryController:Start()
 		if #uids > 200 then uids = table.move(uids, 1, 200, 1, {}) end
 		sellRequest:FireServer(uids)
 		refreshBottom()
+	end)
+
+	-- RECALL ALL's states (refreshRecall runs with refreshBottom, so on every bag and placed-count change):
+	--  * nothing of this kind placed: "None placed", dimmed; no bag space: "Bag full", dimmed;
+	--  * the bag can't take them all: "Bag fits 2 of 5" (the server takes the best, or the top of each stack, first);
+	--  * else "Recall all 5". The first tap turns it blue (PICK UP's colour): "Confirm: recall 5". A second tap within
+	--    ConfirmSeconds recalls; the result stays on the button for ResultSeconds: green "Recalled 5" (or "Recalled 2
+	--    of 5"), or the server's reason. No toasts (D34).
+	local recallArmed, recallKind = 0, nil -- os.clock() until which the second tap recalls, and the kind it counted
+	local recallBusy = false -- waiting for the server: the confirm look stays until the result
+	local recallFlash -- { Text, Color, Kind, Until }: the last result
+	local function recallNumbers() -- placed of the kind on show, and how many of them the bag can take
+		local n = tonumber(player:GetAttribute(filter == "Structure" and "StructuresPlaced" or "TurretsPlaced")) or 0
+		local free = (tonumber(player:GetAttribute("InventoryMax")) or 0)
+			- (tonumber(player:GetAttribute("InventoryCount")) or #items)
+		return n, math.max(0, math.min(n, free))
+	end
+	refreshRecall = function()
+		if recallBusy then return end
+		local now = os.clock()
+		if recallFlash and recallFlash.Kind == filter and now < recallFlash.Until then
+			recallAll.Text = recallFlash.Text
+			recallAll.BackgroundColor3 = recallFlash.Color
+			recallAll.TextTransparency = 0
+			return
+		end
+		recallFlash = nil
+		local n, fits = recallNumbers()
+		if now < recallArmed and recallKind == filter and fits > 0 then
+			recallAll.Text = "Confirm: recall " .. fits
+			recallAll.BackgroundColor3 = TK.Color.Blue
+			recallAll.TextTransparency = 0
+			return
+		end
+		recallArmed = 0
+		recallAll.BackgroundColor3 = TK.Color.Neutral
+		if n == 0 then
+			recallAll.Text = "None placed"
+		elseif fits == 0 then
+			recallAll.Text = "Bag full"
+		elseif fits < n then
+			recallAll.Text = "Bag fits " .. fits .. " of " .. n
+		else
+			recallAll.Text = "Recall all " .. n
+		end
+		recallAll.TextTransparency = fits > 0 and 0 or 0.4
+	end
+
+	recallAll.Activated:Connect(function()
+		if recallBusy then return end
+		local _, fits = recallNumbers()
+		if fits == 0 then
+			recallArmed = 0
+			refreshRecall()
+			return
+		end
+		local confirm = REC.ConfirmSeconds or 4
+		if os.clock() >= recallArmed or recallKind ~= filter then
+			-- first tap: blue, with how many come back; one confirm waits at a time (SELL UNUSED's goes)
+			recallArmed, recallKind = os.clock() + confirm, filter
+			if unusedArmed ~= 0 then
+				unusedArmed = 0
+				refreshBottom() -- (clears SELL UNUSED's red outlines and refreshes this button too)
+			else
+				refreshRecall()
+			end
+			UIKit.punch(recallAll, 1.06, 0.15)
+			task.delay(confirm + 0.05, function()
+				if recallArmed ~= 0 and os.clock() >= recallArmed then refreshRecall() end
+			end)
+			return
+		end
+		recallArmed = 0
+		recallBusy = true
+		local kind = filter
+		task.spawn(function()
+			local ok, res = pcall(function()
+				local remote = remotes:WaitForChild("RecallAllRequest", 10)
+				return remote and remote:InvokeServer(kind)
+			end)
+			recallBusy = false
+			res = (ok and type(res) == "table") and res or {}
+			local got = tonumber(res.Recalled) or 0
+			local total = tonumber(res.Total) or got
+			local show = REC.ResultSeconds or 2.5
+			if res.Ok and got > 0 then
+				recallFlash = { Text = got < total and ("Recalled " .. got .. " of " .. total) or ("Recalled " .. got),
+					Color = TK.Color.Green }
+				UIKit.punch(recallAll, 1.08, 0.2)
+			else
+				recallFlash = { Text = tostring(res.Msg or "Couldn't recall"), Color = TK.Color.Neutral }
+			end
+			recallFlash.Kind, recallFlash.Until = kind, os.clock() + show
+			refreshRecall()
+			task.delay(show + 0.05, refreshRecall)
+		end)
+	end)
+	-- arming SELL UNUSED drops a waiting recall, and closing the panel drops it too
+	sellUnused.Activated:Connect(function()
+		if recallArmed ~= 0 then
+			recallArmed = 0
+			refreshRecall()
+		end
+	end)
+	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if not gui.Enabled and recallArmed ~= 0 then
+			recallArmed = 0
+			refreshRecall()
+		end
 	end)
 	-- placing or picking up changes what's in use
 	player:GetAttributeChangedSignal("TurretsPlaced"):Connect(function() if gui.Enabled then refreshBottom() end end)

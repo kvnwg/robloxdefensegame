@@ -50,6 +50,10 @@
 --                   strength") and puts MonsterStrength in admin, as does a run that starts with them not at x1
 --   night           the share of the wave, from its start to its end, that was night (RunState IsNight; 0 to 1, 0 in
 --                   worlds without day and night). Night makes monsters tougher (Mechanics.DayNight)
+--   clock_left      seconds left on the wave clock when the wave ended (GameConfig.Run.WaveClock, 2026-12-19; empty
+--                   when the wave had no clock: an admin switched it off)
+--   time_up         1 when the wave clock ran out, else 0. With "end" GameOver the run was lost to it; with "end"
+--                   empty only stuck monsters were left: they were removed and the wave counted as cleared
 --   gamble          the wave gamble that moved the run in the break before this wave (Services.WaveGamble): "+5" (won,
 --                   the wave number jumped ahead) or "-10" (lost, it went back); ";"-joined if there were more; else empty
 local Players = game:GetService("Players")
@@ -71,6 +75,7 @@ local RunPlayerService = require(Services.RunPlayerService)
 local LuckService = require(Services.LuckService)
 local DataService = require(Services.DataService)
 local Wallet = require(Services.Wallet)
+local WaveClock = require(Services.WaveClock)
 
 local RunState = RS:WaitForChild("RunState")
 
@@ -80,7 +85,7 @@ local CFG = GameConfig.PlayLog or {}
 local HEADER = "run,p,t,world,wave,boss,players,coop,admin,luck,rebirths,die,monsters,killed,mon_hp,wave_s,spawn_s,peak,"
 	.. "life,life90,one_hit,hits_kill,boss_s,close,near,taken,hp_min,deaths,turrets,t_tiers,t_dps,t_best,structs,s_tiers,"
 	.. "s_hits,s_dmg,lost_t,lost_s,coins_made,coins,rolls,best,end,twist,elites,extra,powers,m_hp,m_dmg,m_hp_end,m_dmg_end,"
-	.. "night,gamble"
+	.. "night,clock_left,time_up,gamble"
 local RUN_HEADER = "run,world,players,coop,first_wave,last_wave,end,minutes,admin"
 local TIER = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L", Mythic = "M", Divine = "D",
 	Celestial = "Ce", Cosmic = "Co", Infinite = "I" }
@@ -290,6 +295,8 @@ local function closeWave()
 	end
 	wave.Powers = powersSince(wave.PowersAt0 or {})
 	wave.MHpEnd, wave.MDmgEnd = EnemyService:AdminMults() -- (the sliders when it ended: a change during the wave)
+	local clock = WaveClock:Last() -- (RunManager stops the clock just before the wave closes)
+	wave.ClockLeft, wave.TimeUp = clock.Left, clock.TimeUp == true
 	return wave
 end
 
@@ -339,9 +346,13 @@ local function writeRows(w)
 				w.Twist, num(w.Elites), num(w.Extra), '"' .. w.Powers .. '"',
 				fixed(w.MHp or 1, 2), fixed(w.MDmg or 1, 2), fixed(w.MHpEnd or w.MHp or 1, 2), fixed(w.MDmgEnd or w.MDmg or 1, 2),
 				fixed(night, 2),
+				w.ClockLeft and fixed(w.ClockLeft, 1) or "", w.TimeUp and "1" or "0",
 				r.Gamble or "",
 			}
 			local csv = table.concat(fields, ",")
+			local clockText = w.TimeUp and " · the wave clock ran out"
+				or (w.ClockLeft and (" · %d:%02d left on the clock"):format(math.floor(w.ClockLeft) // 60, math.floor(w.ClockLeft) % 60))
+				or ""
 			emit("PlayLog", HEADER, csv)
 			print("PLAYLOG," .. csv)
 			if CFG.Readable ~= false then
@@ -358,7 +369,7 @@ local function writeRows(w)
 					def.Turrets == 0 and "no turrets" or ("%d turret%s (%s) %s DPS"):format(def.Turrets,
 						def.Turrets == 1 and "" or "s", table.concat(def.TTiers, ","), short(def.Dps)),
 					a.Luck and short(a.Luck) or "?",
-					ended ~= "" and (" · run ended: " .. ended) or ""))
+					clockText .. (ended ~= "" and (" · run ended: " .. ended) or "")))
 				local hEnd, dEnd = w.MHpEnd or w.MHp or 1, w.MDmgEnd or w.MDmg or 1
 				if (w.MHp or 1) ~= 1 or (w.MDmg or 1) ~= 1 or hEnd ~= 1 or dEnd ~= 1 then
 					local changed = (hEnd ~= (w.MHp or 1) or dEnd ~= (w.MDmg or 1))

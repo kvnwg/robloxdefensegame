@@ -337,9 +337,11 @@ function RollGateController:Start()
 		local k = math.max(bar.AbsoluteSize.X / math.max(bar.Size.X.Offset, 1), 0.05)
 		local barY = bar.AbsolutePosition.Y
 		local top = 0
-		local hot = bar:FindFirstChild("TurretHotbar")
-		if hot and hot:IsA("GuiObject") and hot.Visible then
-			top = math.min(top, (hot.AbsolutePosition.Y - barY) / k)
+		for _, name in ipairs({ "TurretHotbar", "HotbarNotice" }) do -- (the notice: EQUIP BEST's "best are placed")
+			local hot = bar:FindFirstChild(name)
+			if hot and hot:IsA("GuiObject") and hot.Visible then
+				top = math.min(top, (hot.AbsolutePosition.Y - barY) / k)
+			end
 		end
 		local bs = pg:FindFirstChild("BaseShopUI")
 		if bs and bs:IsA("ScreenGui") and bs.Enabled then
