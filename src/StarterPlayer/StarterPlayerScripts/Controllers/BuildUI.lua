@@ -15,6 +15,7 @@ local UIKit = require(script.Parent.UIKit)
 local PanelKit = require(script.Parent.PanelKit)
 local RarityText = require(script.Parent.RarityText)
 local ItemModels = require(RS.Shared.Util.ItemModels)
+local TurretPower = require(RS.Shared.Util.TurretPower)
 
 local KIND_ICON = {
 	Turret = "🎯", Wall = "🧱", Room = "🏠", Platform = "🪵", Spikes = "🔱", Barricade = "🚧",
@@ -227,8 +228,17 @@ function BuildUI.Create(callbacks)
 			UIKit.gradient(card, Color3.fromRGB(175, 170, 200))
 			UIKit.pressFx(card)
 			local mutTip = UIKit.mutationInfo(g.Entry.Mutation)
+			-- a turret's quirks (user request 2026-12-19, "turrets should say their quriks"; the card is too small for
+			-- the tag the hotbar and bag cards show)
+			local quirkTip = ""
+			if it.Category == "Turret" then
+				local _, st = TurretPower.Dps(it, g.Entry.Mutation, g.Entry.Trait)
+				local tag = TurretPower.Tag(it, st)
+				local q = TurretPower.Quirks(it, st)[1]
+				if q then quirkTip = "\n" .. tag .. ": " .. q.Detail end
+			end
 			UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ")" .. (mutTip and ("\n" .. mutTip) or "")
-				.. (g.Count > 1 and ("\nx" .. g.Count .. " in your bag") or "")
+				.. quirkTip .. (g.Count > 1 and ("\nx" .. g.Count .. " in your bag") or "")
 				.. "\nTap to place")
 			itemIcon(card, it, g.Entry.Mutation)
 			UIKit.label(card, {

@@ -529,8 +529,17 @@ UI.Settings = {
 -- locks. Sizes in pixels plus a little in studs, so near tags are a bit bigger than far ones.
 -- Turret hotbar above the roll bar (TurretHotbarController): EQUIP BEST fills it, drag a card onto the map.
 UI.Hotbar = {
-	CardWidth = 74, CardHeight = 88, Gap = 8, Lift = 10,  -- px above the Coins/Luck chips
+	CardWidth = 82, CardHeight = 100, Gap = 8, Lift = 10, -- px above the Coins/Luck chips (74 x 88 until the quirk tag)
+	IconBottom = 38,                                       -- px under the model: the quirk tag and the DPS line
 	MinSlots = 3, MaxSlots = 6,                            -- one slot per turret you may place (TurretLimit)
+	-- ranking (Util.TurretPower): a bag turret is an upgrade when its power beats your weakest placed one's by this
+	UpgradeMargin = 1.001,
+	-- the quirk tag under the model (user request 2026-12-19, "turrets should say their quriks, like splash damage,
+	-- vs electric"): the main quirk in its colour, the crowd factor the ranking counts in white ("SPLASH x3.4")
+	Quirk = { Height = 15, Bottom = 23, TextSize = 10, Pad = 4, BackAlpha = 0.15, StrokeAlpha = 0.25, TextLighten = 0.2 },
+	-- EQUIP BEST with nothing to put on the bar (user request 2026-12-19, "if the 3 best turrets are already in the
+	-- field, it should say that"): "YOUR BEST 3 ARE PLACED" / "NO TURRETS IN YOUR BAG" where the bar goes
+	Notice = { Width = 252, Height = 52, Badge = 32, PopFrom = 0.6, PopSeconds = 0.26, Seconds = 3.2 },
 	DragStartPixels = 10,                                  -- pointer travel before a press becomes a drag
 	ChipLift = 78,                                         -- the floating card sits this far above a finger
 	-- a slot that unlocks in a run (every 25 waves cleared, user request 2026-12-18): gold ring and NEW SLOT tag
@@ -546,6 +555,10 @@ UI.Hotbar = {
 -- reused (Bag.KeepModels), and cards that didn't change are kept when the bag updates, so rolls don't redraw it.
 UI.Bag = {
 	Card = Vector2.new(150, 176), Gap = 8,                 -- px
+	-- turret cards: a row taller, for the quirk tag under the rarity line (user request 2026-12-19, "turrets should
+	-- say their quriks, like splash damage, vs electric"; Util.TurretPower, as on the turret hotbar)
+	TurretCard = Vector2.new(150, 194),
+	Quirk = { Height = 16, Gap = 2, TextSize = 11, Pad = 6, BackAlpha = 0.3, StrokeAlpha = 0.25, TextLighten = 0.2 },
 	-- the card's stat (user request 2026-12-15, "show the dps and rarity of the turret"): turrets DPS, structures
 	-- health, a big number in the bottom-left under a small caption; it shrinks (down to MinSize) only when a very
 	-- long number doesn't fit beside PLACE

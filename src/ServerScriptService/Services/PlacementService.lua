@@ -31,6 +31,7 @@ local Util = RS.Shared:WaitForChild("Util")
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 local ItemModels = require(Util:WaitForChild("ItemModels"))
 local ItemStats = require(Util:WaitForChild("ItemStats"))
+local TurretPower = require(Util:WaitForChild("TurretPower"))
 local PlacementRules = require(Util:WaitForChild("PlacementRules"))
 local FortressDeck = require(Util:WaitForChild("FortressDeck"))
 
@@ -1363,9 +1364,10 @@ function PlacementService:Settle(o)
 end
 
 ---------------------------------------------------------------- EQUIP BEST
+-- power: DPS x the monsters one shot hits in a crowd (Util.TurretPower), the same ranking as the turret hotbar and
+-- SELL UNUSED (2026-12-19; it was DPS x (1 + 0.15 x splash))
 local function turretScore(entry, item)
-	local st = ItemStats.Compute(item, entry.Mutation, entry.Trait)
-	return (st.Damage or 0) * (st.FireRate or 0) * (1 + 0.15 * (st.Splash or 0))
+	return (TurretPower.Power(item, entry.Mutation, entry.Trait))
 end
 
 local function freeSpot(player, item)
