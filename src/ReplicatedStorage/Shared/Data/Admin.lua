@@ -87,6 +87,8 @@ return {
 			{ "Break structure", "BreakStructure" }, { "Hit structure 30%", "HitStructure", 0.3 }, { "Stack kit", "StackKit" },
 			{ "Stack report", "StackReport" }, { "Barracks kit", "BarracksKit" }, { "Soldier report", "SoldierReport" },
 			{ "Soldier stress", "SoldierStress", 3 }, { "Clear soldiers", "ClearSoldiers" },
+			-- turrets in the air (PlacementService:FloatingTurrets; the Output lists each one and what was done)
+			{ "Floating turrets", "FloatingTurrets", "report" }, { "Drop floating turrets", "FloatingTurrets" },
 		} },
 		{ Title = "Hit stop", List = {
 			{ "Hit stop log", "WatchHitReact", "3" }, { "Hit stop poke", "WatchHitReact", "3 poke" },
