@@ -991,6 +991,7 @@ end
 ---------------------------------------------------------------- Ward bubbles
 local bubblePool = {}
 local bubblesShown = {} -- [rec] = part
+local fillOf = {} -- [bubble part] = the tinted ball inside it (Ward.Bubble.Fill)
 
 local function wardColor(rec): Color3
 	if rec.Elite == "Armored" then
@@ -1007,14 +1008,29 @@ local function bubblePart()
 	if not p then
 		p = Kit.Part(Vector3.one, WHITE, Kit.Material(Cfg.Ward.Bubble.Material), Enum.PartType.Ball)
 		p.Name = "WardBubble"
+		local fill = Cfg.Ward.Bubble.Fill
+		if fill then
+			local f = Kit.Part(Vector3.one, WHITE, Kit.Material(fill.Material), Enum.PartType.Ball)
+			f.Name = "WardFill"
+			f.Transparency = 1
+			fillOf[p] = f
+		end
 	end
 	return p
+end
+
+local function hideFill(p)
+	local f = fillOf[p]
+	if f then
+		f.CFrame = Kit.FAR
+	end
 end
 
 local function freeBubble(rec)
 	local p = bubblesShown[rec]
 	if p then
 		p.CFrame = Kit.FAR
+		hideFill(p)
 		table.insert(bubblePool, p)
 		bubblesShown[rec] = nil
 	end
@@ -1032,6 +1048,7 @@ local function shatter(rec)
 	local p = bubblesShown[rec]
 	if p then
 		bubblesShown[rec] = nil
+		hideFill(p)
 		local d0 = p.Size.X
 		local t0 = Kit.Clock()
 		Kit.Anim(function(now)
@@ -1143,6 +1160,18 @@ local function stepWards(now: number)
 			end
 			table.insert(parts, p)
 			table.insert(cfs, CFrame.new(centre) * CFrame.Angles(0, now * 0.6, 0))
+			local f = fillOf[p]
+			if f then
+				local fc = c.Fill
+				local fd = d * fc.Scale
+				if math.abs(f.Size.X - fd) > 0.05 then
+					f.Size = Vector3.new(fd, fd, fd)
+				end
+				f.Color = p.Color
+				f.Transparency = math.clamp(fc.Transparency + (tr - c.Full) * fc.Fade, 0, 1)
+				table.insert(parts, f)
+				table.insert(cfs, CFrame.new(centre))
+			end
 		end
 	end
 	if #parts > 0 then

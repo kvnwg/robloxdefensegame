@@ -4,14 +4,18 @@
 -- literally like just a freeze frame of a bunch of lines". The old landing was a star with 16 random shards, all
 -- tweens of the cutscene; the cutscene ended 0.12 s after the star landed and its cleanup cancelled every tween, so
 -- the shards stood still on the button for a second (in the CATACLYSM the star froze in mid-air).
--- This module owns its ScreenGui (BagCatchUI) and its tweens, so a cutscene ending never cuts it short, and it
--- draws a few deliberate pieces instead of random ones:
---   flight  a white-hot core in a soft tier-colour halo with a turning four-point glint, and one ribbon trail that
---           follows the curve and stretches with the speed; the path lifts off softly and speeds up into the button.
---           It homes on the button's live position (the roll bar is still sliding back in when it starts).
---   catch   the button dips and springs back past full size, its face flashes white, its 3D icon spins, a soft
---           bloom in the tier colour swells behind it, one rounded ring opens out from its edge, a few four-point
---           sparkles pop out evenly round it, its count badge pops and the tier name rises over it in its colours.
+-- User 2026-12-19: "the splash on the button was awful" (a white face flash that turned the button pale, a rounded
+-- outline ring, small drawn stars, a white streak across the HUD, a tier pill over the chip row). Redone with the
+-- effect images (RP.FxImages, tools/vfx/texgen.py).
+-- This module owns its ScreenGui (BagCatchUI) and its tweens, so a cutscene ending never cuts it short:
+--   flight  the SURGE's own item picture (its drawn ViewportFrame, handed over as spec.View) shrinks and flies in an
+--           arc into the button, in a soft glow of its tier colour, shedding glints; with no picture (the CATACLYSM's
+--           giant is in the world) a star of light does (glow, white core, a turning four-point glint). The path lifts
+--           off softly and speeds up into the button, homing on its live position (the roll bar slides back in).
+--   catch   the button dips and springs back past full size, a band of light sweeps across its face, its 3D icon
+--           spins, a light burst in the tier colour and a four-point shine swell behind it, one shockwave of light
+--           opens out, glints pop out round it and fall, its count badge pops and "+1" rises over it in the tier's
+--           colours.
 -- Tuning: Data.RollPresentation.BagCatch. Studio: set the LocalPlayer attribute BagCatchTest to "Turret|Legendary"
 -- (category|tier) to fly one in from the screen centre; CutsceneTimeScale slows it like the cutscene (screenshots).
 
@@ -32,6 +36,7 @@ local BagCatch = {}
 local player = Players.LocalPlayer
 local CFG = RP.BagCatch or {}
 local CT = CFG.Catch or {}
+local FX = RP.FxImages or {}
 local WHITE = Color3.new(1, 1, 1)
 local INK = UIKit.T.Color.Ink
 local Quad, Quart, Back, Sine = Enum.EasingStyle.Quad, Enum.EasingStyle.Quart, Enum.EasingStyle.Back, Enum.EasingStyle.Sine
@@ -78,6 +83,12 @@ local function round(f, r)
 	return f
 end
 
+local function img(props, parent)
+	local o = new("ImageLabel", props, parent)
+	o.BackgroundTransparency = 1
+	return o
+end
+
 -- tweens and timers at the Studio slow-motion scale `ts` (1 in a live game)
 local function tw(ts, obj, t, props, style, dir, delay)
 	if not obj or not obj.Parent then return nil end
@@ -110,23 +121,6 @@ local function bellSeq(peak)
 		table.insert(kps, NumberSequenceKeypoint.new(x, 1 - math.exp(-(d * 2.15) ^ 2) * peak))
 	end
 	return NumberSequence.new(kps)
-end
-
--- an edge-free round glow (two crossed bell gradients in a CanvasGroup); with Performance on, a plain soft disc.
--- Returns the holder and the object to fade (its transparency property name second).
-local function softGlow(parent, color, props, low)
-	local holder = new("Frame", props, parent)
-	holder.BackgroundTransparency = 1
-	if low then
-		local f = round(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62),
-			BackgroundColor3 = color, BackgroundTransparency = 0.45, ZIndex = holder.ZIndex }, holder))
-		return holder, f, "BackgroundTransparency"
-	end
-	local g = new("CanvasGroup", { Name = "Glow", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = holder.ZIndex }, holder)
-	new("UIGradient", { Transparency = bellSeq(1) }, g)
-	local f = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, ZIndex = holder.ZIndex }, g)
-	new("UIGradient", { Rotation = 90, Transparency = bellSeq(0.95) }, f)
-	return holder, g, "GroupTransparency"
 end
 
 -- is it drawn? (every GuiObject up to its ScreenGui visible, the gui on)
@@ -195,12 +189,19 @@ local function catch(button, tier, color, rainbow, low, ts)
 		end)
 	end
 
-	-- its face flashes white (over the bevel, under the icon and the label)
-	local flash = round(new("Frame", {
-		Name = "CatchFlash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = CT.Flash or 0.15, ZIndex = z + 1,
+	-- a band of light sweeps across its face (a CanvasGroup in the button's shape clips it; over the bevel, under the
+	-- icon and the label). Until 2026-12-19 the whole face flashed white and the button looked pale.
+	local shineT = CT.ShineTime or 0.38
+	local shine = round(new("CanvasGroup", {
+		Name = "CatchShine", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = z + 1,
 	}, button), UDim.new(0, UIKit.T.Radius.M))
-	tw(ts, flash, CT.FlashTime or 0.32, { BackgroundTransparency = 1 }, Quad, Out)
-	later(ts, (CT.FlashTime or 0.32) + 0.05, function() flash:Destroy() end)
+	local sweep = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(-0.45, 0.5), Size = UDim2.fromScale(CT.ShineWidth or 0.5, 2),
+		Rotation = 24, BackgroundColor3 = WHITE, ZIndex = z + 1,
+	}, shine)
+	new("UIGradient", { Transparency = bellSeq(CT.Shine or 0.8) }, sweep)
+	tw(ts, sweep, shineT, { Position = UDim2.fromScale(1.45, 0.5) }, Quad, Out)
+	later(ts, shineT + 0.05, function() shine:Destroy() end)
 
 	-- its 3D icon spins
 	local icon = button:FindFirstChild("BlockIcon")
@@ -208,51 +209,74 @@ local function catch(button, tier, color, rainbow, low, ts)
 		pcall(UIKit.spinModelIcon, icon)
 	end
 
-	-- a soft bloom in the tier colour swells behind it
+	-- behind it: a light burst in the tier colour (FxImages.Glow) and a four-point shine that opens and turns
+	-- (FxImages.Glint)
 	local long = math.max(bw, bh)
+	local under = math.max(1, z - 1)
 	local glowT = CT.GlowTime or 0.6
-	local bloom, fader, prop = softGlow(band, glowColor, {
-		Name = "CatchBloom", AnchorPoint = Vector2.new(0.5, 0.5), Position = button.Position,
-		Size = UDim2.fromOffset(long * 0.9, long * 0.9), ZIndex = math.max(1, z - 1),
-	}, low)
-	tw(ts, bloom, glowT, { Size = UDim2.fromOffset(long * (CT.Glow or 2.1), long * (CT.Glow or 2.1)) }, Quart, Out)
-	tw(ts, fader, glowT, { [prop] = 1 }, Quad, In)
-	later(ts, glowT + 0.05, function() bloom:Destroy() end)
-
-	-- one rounded ring opens out from its edge (under the button, so it seems to come out from behind it)
-	local ringPx, ringT = CT.Ring or 26, CT.RingTime or 0.45
-	local ring = new("Frame", {
-		Name = "CatchRing", AnchorPoint = Vector2.new(0.5, 0.5), Position = button.Position, Size = UDim2.fromOffset(bw, bh),
-		BackgroundTransparency = 1, ZIndex = math.max(1, z - 1),
+	local bloom = img({
+		Name = "CatchBloom", Image = FX.Glow, ImageColor3 = glowColor, AnchorPoint = Vector2.new(0.5, 0.5), Position = button.Position,
+		Size = UDim2.fromOffset(long, long), ZIndex = under,
 	}, band)
-	local corner = new("UICorner", { CornerRadius = UDim.new(0, UIKit.T.Radius.M) }, ring)
-	local st = new("UIStroke", { Color = lit, Thickness = CT.RingThick or 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ring)
-	if rainbow then
-		st.Color = WHITE
-		new("UIGradient", { Color = UIKit.rainbowSequence(math.random(), 1, 0.7, 1) }, st)
-	end
-	tw(ts, ring, ringT, { Size = UDim2.fromOffset(bw + ringPx * 2, bh + ringPx * 2) }, Quart, Out)
-	tw(ts, corner, ringT, { CornerRadius = UDim.new(0, UIKit.T.Radius.M + ringPx) }, Quart, Out)
-	tw(ts, st, ringT, { Transparency = 1, Thickness = 1 }, Quad, In)
+	tw(ts, bloom, glowT, { Size = UDim2.fromOffset(long * (CT.Glow or 2.6), long * (CT.Glow or 2.6)) }, Quart, Out)
+	tw(ts, bloom, glowT, { ImageTransparency = 1 }, Quad, In)
+	later(ts, glowT + 0.05, function() bloom:Destroy() end)
+	local starT = CT.StarTime or 0.5
+	local star = img({
+		Name = "CatchStar", Image = FX.Glint, ImageColor3 = lit, AnchorPoint = Vector2.new(0.5, 0.5), Position = button.Position,
+		Size = UDim2.fromOffset(long * 0.5, long * 0.5), ZIndex = under,
+	}, band)
+	tw(ts, star, starT, { Size = UDim2.fromOffset(long * (CT.Star or 2.8), long * (CT.Star or 2.8)), Rotation = 40 }, Quart, Out)
+	tw(ts, star, starT, { ImageTransparency = 1 }, Quad, In)
+	later(ts, starT + 0.05, function() star:Destroy() end)
+
+	-- the impact: a white four-point flash over the button that opens and is gone
+	local flashT = CT.FlashTime or 0.24
+	local flash = img({
+		Name = "CatchFlash", Image = FX.Glint, ImageColor3 = WHITE, AnchorPoint = Vector2.new(0.5, 0.5), Position = button.Position,
+		Size = UDim2.fromOffset(long * 0.4, long * 0.4), Rotation = 12, ZIndex = z + 4,
+	}, band)
+	tw(ts, flash, flashT, { Size = UDim2.fromOffset(long * (CT.Flash or 1.7), long * (CT.Flash or 1.7)), Rotation = 30 }, Quart, Out)
+	tw(ts, flash, flashT, { ImageTransparency = 1 }, Quad, In)
+	later(ts, flashT + 0.05, function() flash:Destroy() end)
+
+	-- one shockwave of light opens out from it (FxImages.Ring; a rounded outline until 2026-12-19)
+	local ringPx, ringT = CT.Ring or 44, CT.RingTime or 0.45
+	local k = 1 / (FX.RingRim or 0.88)
+	local ring = img({
+		Name = "CatchRing", Image = FX.Ring, ImageColor3 = lit, AnchorPoint = Vector2.new(0.5, 0.5), Position = button.Position,
+		Size = UDim2.fromOffset(long * 0.9 * k, long * 0.9 * k), Rotation = math.random() * 360, ZIndex = under,
+	}, band)
+	local r1 = (long + ringPx * 2) * k
+	tw(ts, ring, ringT, { Size = UDim2.fromOffset(r1, r1), Rotation = ring.Rotation + 30 }, Quart, Out)
+	tw(ts, ring, ringT, { ImageTransparency = 1 }, Quad, In)
 	later(ts, ringT + 0.05, function() ring:Destroy() end)
 
-	-- a few four-point sparkles pop out evenly round it
-	local n = math.max(0, math.floor((CT.Sparks or 6) * (low and 0.5 or 1)))
+	-- glints pop out round it, twinkle and fall a little (FxImages.Glint)
+	local n = math.max(0, math.floor((CT.Sparks or 7) * (low and 0.5 or 1)))
 	local base = math.random() * math.pi * 2
-	local sparkT, reach, size = CT.SparkTime or 0.42, CT.SparkReach or 38, CT.SparkSize or 18
+	local sparkT, reach, size = CT.SparkTime or 0.55, CT.SparkReach or 40, CT.SparkSize or 26
 	for i = 1, n do
-		local a = base + (i - 1) * (math.pi * 2 / n)
+		local a = base + (i - 1) * (math.pi * 2 / n) + (math.random() - 0.5) * 0.5
 		local dir = Vector2.new(math.cos(a), math.sin(a))
-		local ex, ey = dir.X * bw * 0.5, dir.Y * bh * 0.5
-		local sp = UIKit.sparkle(band, {
-			Position = button.Position + UDim2.fromOffset(ex, ey), Size = size * (i % 2 == 0 and 0.75 or 1),
-			Color = rainbow and UIKit.hue(i / n, 1) or (i % 2 == 0 and WHITE or lit), ZIndex = z + 5, Static = true,
-			Rotation = math.random(0, 45),
-		})
-		tw(ts, sp, sparkT, {
-			Position = button.Position + UDim2.fromOffset(ex + dir.X * reach, ey + dir.Y * reach), Size = UDim2.fromOffset(0, 0),
-			Rotation = sp.Rotation + 90,
-		}, Quart, Out)
+		local ex, ey = dir.X * bw * 0.45, dir.Y * bh * 0.45
+		local sz = size * (i % 2 == 0 and 0.7 or 1) * (0.85 + math.random() * 0.3)
+		local p0 = button.Position + UDim2.fromOffset(ex, ey)
+		local sp = img({
+			Name = "CatchGlint", Image = FX.Glint, ImageColor3 = rainbow and UIKit.hue(i / n, 1) or (i % 2 == 0 and WHITE or lit),
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = p0, Size = UDim2.fromOffset(sz * 0.3, sz * 0.3), Rotation = math.random(0, 30),
+			ZIndex = z + 5,
+		}, band)
+		local d = reach * (0.75 + math.random() * 0.5)
+		local out = p0 + UDim2.fromOffset(dir.X * d, dir.Y * d)
+		local half = sparkT * 0.45
+		tw(ts, sp, half, { Position = out, Size = UDim2.fromOffset(sz, sz), Rotation = sp.Rotation + 45 }, Quart, Out)
+		later(ts, half, function()
+			if sp.Parent then
+				tw(ts, sp, sparkT - half, { Position = out + UDim2.fromOffset(0, CT.SparkFall or 16), Size = UDim2.fromOffset(sz * 0.2, sz * 0.2),
+					ImageTransparency = 0.6, Rotation = sp.Rotation + 45 }, Quad, In)
+			end
+		end)
 		later(ts, sparkT + 0.05, function() sp:Destroy() end)
 	end
 
@@ -264,35 +288,30 @@ local function catch(button, tier, color, rainbow, low, ts)
 		end)
 	end
 
-	-- the tier name rises over it, in its colours
+	-- "+1" rises over it in the tier's colours (the tier's name in a pill until 2026-12-19: it sat over the chip row,
+	-- and the cutscene has just shown the tier big)
 	local TG = CT.Tag or {}
 	if TG.On ~= false and tier then
-		local h = TG.Height or 24
-		local tag = new("CanvasGroup", {
-			Name = "CatchTag", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, GroupTransparency = 1,
-			Position = button.Position + UDim2.fromOffset(0, -bh * 0.5 - bh * 0.32), Size = UDim2.fromOffset(220, h + 8), ZIndex = z + 6,
-		}, band)
-		local tsc = new("UIScale", { Scale = 0.7 }, tag)
-		local pill = round(new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, h),
-			AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = INK, BackgroundTransparency = 0.12, ZIndex = z + 6,
-		}, tag))
-		new("UIStroke", { Color = lit, Thickness = 1.5, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pill)
-		new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, pill)
-		local l = UIKit.label(pill, {
-			Name = "Tier", Text = tierName(tier), TextScaled = false, TextSize = TG.TextSize or 15, AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0), ZIndex = z + 7, Max = TG.TextSize or 15,
+		local h = TG.Height or 30
+		local plus = UIKit.label(band, {
+			Name = "CatchPlus", Text = TG.Text or "+1", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(h * 2.2, h),
+			Position = button.Position + UDim2.fromOffset(-bw * (TG.Left or 0.12), -bh * (TG.From or 0.1) + h * 0.5), ZIndex = z + 7, Max = h,
 		})
-		pcall(RarityText.Apply, l, tier)
-		local rise, tin, hold, fade = TG.Rise or 24, TG.In or 0.22, TG.Hold or 0.7, TG.Fade or 0.25
-		local p0 = tag.Position
-		later(ts, 0.06, function()
-			tw(ts, tag, 0.12, { GroupTransparency = 0 }, Quad, Out)
-			tw(ts, tsc, tin, { Scale = 1 }, Back, Out)
-			tw(ts, tag, tin + hold, { Position = p0 + UDim2.fromOffset(0, -rise) }, Enum.EasingStyle.Quint, Out)
+		pcall(RarityText.Apply, plus, tier)
+		local psc = new("UIScale", { Scale = 0.4 }, plus)
+		plus.TextTransparency = 1
+		local rise, tin, hold, fade = TG.Rise or 40, TG.In or 0.2, TG.Hold or 0.3, TG.Fade or 0.22
+		local p0 = plus.Position
+		later(ts, 0.05, function()
+			plus.TextTransparency = 0
+			tw(ts, psc, tin, { Scale = 1 }, Back, Out)
+			tw(ts, plus, tin + hold, { Position = p0 + UDim2.fromOffset(0, -rise) }, Enum.EasingStyle.Quint, Out)
 			later(ts, tin + hold, function()
-				tw(ts, tag, fade, { GroupTransparency = 1, Position = p0 + UDim2.fromOffset(0, -rise - 8) }, Quad, In)
-				later(ts, fade + 0.05, function() tag:Destroy() end)
+				tw(ts, plus, fade, { TextTransparency = 1, Position = p0 + UDim2.fromOffset(0, -rise - 10) }, Quad, In)
+				for _, d in ipairs(plus:GetDescendants()) do
+					if d:IsA("UIStroke") then tw(ts, d, fade, { Transparency = 1 }, Quad, In) end
+				end
+				later(ts, fade + 0.05, function() plus:Destroy() end)
 			end)
 		end)
 	end
@@ -300,8 +319,9 @@ end
 
 ---------------------------------------------------------------- the flight
 -- spec: From (Vector2 in gui AbsolutePosition space, e.g. a frame's AbsolutePosition + offset), Category
--- ("Turret" / "Structure"), Tier (tier id), Seconds, Low (Performance on: fewer pieces), Sound (the whoosh, or
--- false), TimeScale (the cutscene's Studio slow motion)
+-- ("Turret" / "Structure"), Tier (tier id), View (optional: the item's drawn ViewportFrame; it is moved into this
+-- module's gui, which keeps its drawing, and flies in), Seconds, Low (Performance on: fewer glints), Sound (the whoosh,
+-- or false), TimeScale (the cutscene's Studio slow motion)
 function BagCatch.Fly(spec)
 	spec = spec or {}
 	local root = getLayer()
@@ -315,8 +335,6 @@ function BagCatch.Fly(spec)
 	local seconds = spec.Seconds or CFG.Seconds or 0.5
 	local ease = CFG.Ease or 2.2
 	local TR = CFG.Trail or {}
-	local points = low and math.min(5, TR.Points or 8) or (TR.Points or 8)
-	local step = (TR.Step or 0.016) * ((TR.Points or 8) / points)
 
 	local rootAbs = root.AbsolutePosition
 	local size = root.AbsoluteSize
@@ -336,50 +354,49 @@ function BagCatch.Fly(spec)
 		return false
 	end
 	track()
+	local landSize = button and math.max(button.AbsoluteSize.X, button.AbsoluteSize.Y) * (CFG.LandSize or 0.6) or 40 * s
 
-	-- the comet: halo, glint, core
+	-- the head: the item's own picture, or a star of light
 	local headColor = rainbow and WHITE or color:Lerp(WHITE, 0.2)
-	local head = new("Frame", {
-		Name = "Comet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(from.X, from.Y),
-		Size = UDim2.fromOffset((CFG.Halo or 58) * s, (CFG.Halo or 58) * s), BackgroundTransparency = 1, ZIndex = 4,
-	}, root)
-	local headScale = new("UIScale", { Scale = 0.35 }, head)
-	softGlow(head, headColor, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 4 }, low)
-	local glintSize = (CFG.Glint or 30) * s
-	local glint = UIKit.sparkle(head, { Size = glintSize, Color = WHITE, ZIndex = 6, Static = true, Rotation = 0 })
-	glint.Position = UDim2.fromScale(0.5, 0.5)
-	local core = round(new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset((CFG.Core or 12) * s, (CFG.Core or 12) * s), BackgroundColor3 = WHITE, ZIndex = 7,
-	}, head))
-	new("UIStroke", { Color = headColor, Thickness = 2 * s, Transparency = 0.2 }, core)
-	tw(ts, headScale, 0.14, { Scale = 1 }, Back, Out)
-
-	-- the ribbon trail: one segment between each pair of points sampled back along the path (outer colour, inner white)
-	local segs = {}
-	local inW, outW = TR.Inner or { 9, 2 }, TR.Outer or { 22, 5 }
-	local inA, outA = TR.InnerAlpha or { 0.05, 0.85 }, TR.OuterAlpha or { 0.45, 0.96 }
-	for k = 1, points do
-		local f = (k - 1) / math.max(1, points - 1)
-		local outer = round(new("Frame", {
-			Name = "TrailOut" .. k, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = headColor,
-			BackgroundTransparency = 1, ZIndex = 2,
-		}, root))
-		local inner = round(new("Frame", {
-			Name = "TrailIn" .. k, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ZIndex = 3,
-		}, root))
-		segs[k] = {
-			Outer = outer, Inner = inner,
-			OW = (outW[1] + (outW[2] - outW[1]) * f) * s, IW = (inW[1] + (inW[2] - inW[1]) * f) * s,
-			OA = outA[1] + (outA[2] - outA[1]) * f, IA = inA[1] + (inA[2] - inA[1]) * f,
-		}
+	local view = spec.View
+	local viewFrom
+	if view and view.Parent and view:IsA("ViewportFrame") then
+		local abs = view.AbsoluteSize
+		local c = view.AbsolutePosition + abs * 0.5 - rootAbs
+		from = c
+		viewFrom = math.max(abs.X, abs.Y)
+		view.AnchorPoint = Vector2.new(0.5, 0.5)
+		view.Position = UDim2.fromOffset(c.X, c.Y)
+		view.Size = UDim2.fromOffset(abs.X, abs.Y)
+		view.Rotation = 0
+		view.ZIndex = 5
+		view.ImageTransparency = 0
+		view.Parent = root
+	else
+		view = nil
 	end
+	local haloPx = view and viewFrom * (CFG.ViewHalo or 1.25) or (CFG.Halo or 96) * s
+	local halo = img({
+		Name = "Halo", Image = FX.Glow, ImageColor3 = headColor, AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(from.X, from.Y), Size = UDim2.fromOffset(haloPx, haloPx), ZIndex = 3,
+	}, root)
+	local core, glint
+	if not view then
+		local cp = (CFG.Core or 30) * s
+		core = img({ Name = "Core", Image = FX.Glow, ImageColor3 = WHITE, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(from.X, from.Y), Size = UDim2.fromOffset(cp, cp), ZIndex = 5 }, root)
+		local gp = (CFG.Glint or 56) * s
+		glint = img({ Name = "Glint", Image = FX.Glint, ImageColor3 = WHITE, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(from.X, from.Y), Size = UDim2.fromOffset(gp, gp), ZIndex = 6 }, root)
+	end
+	local headScale = 0.35
+	if view then headScale = 1 end
 
 	if spec.Sound ~= false then
 		AudioController.Play(spec.Sound or "StarWhoosh")
 	end
 
-	-- where the comet is `t` seconds into the flight (the control point follows the button, so it homes on it)
+	-- where it is `t` seconds into the flight (the control point follows the button, so it homes on it)
 	local function at(t)
 		local u = math.clamp(t / seconds, 0, 1)
 		local e = u ^ ease
@@ -389,17 +406,31 @@ function BagCatch.Fly(spec)
 		return from:Lerp(ctrl, e):Lerp(ctrl:Lerp(to, e), e)
 	end
 
+	-- the trail: small glints left behind that twinkle, drift down and fade (a white ribbon until 2026-12-19)
+	local every = (TR.Every or 0.028) * (low and 2 or 1)
+	local nextGlint = 0
+	local function shed(p, t)
+		local sz = (TR.Size or 20) * s * (0.6 + math.random() * 0.6)
+		local life = TR.Life or 0.4
+		local off = Vector2.new((math.random() - 0.5), (math.random() - 0.5)) * (TR.Jitter or 14) * s
+		local g = img({ Name = "TrailGlint", Image = FX.Glint, ImageColor3 = (math.random() < 0.5) and WHITE or (rainbow and UIKit.hue(t, 1) or color:Lerp(WHITE, 0.4)),
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(p.X + off.X, p.Y + off.Y), Size = UDim2.fromOffset(sz, sz),
+			Rotation = math.random(0, 45), ZIndex = 2 }, root)
+		tw(ts, g, life, { Size = UDim2.fromOffset(sz * 0.2, sz * 0.2), Position = g.Position + UDim2.fromOffset(0, (TR.Fall or 18) * s),
+			ImageTransparency = 0.5, Rotation = g.Rotation + 60 }, Quad, In)
+		later(ts, life + 0.05, function() g:Destroy() end)
+	end
+
 	local t = 0
 	local landed = false
 	local spin = CFG.GlintSpin or 220
 	local conn
 	local function finish()
 		if conn then conn:Disconnect() conn = nil end
-		if head.Parent then head:Destroy() end
-		for _, sg in ipairs(segs) do
-			sg.Outer:Destroy()
-			sg.Inner:Destroy()
+		for _, o in ipairs({ halo, core, glint }) do
+			if o and o.Parent then o:Destroy() end
 		end
+		if view and view.Parent == root then view:Destroy() end
 	end
 	conn = RunService.RenderStepped:Connect(function(dt)
 		if not root.Parent then finish() return end
@@ -407,52 +438,55 @@ function BagCatch.Fly(spec)
 		track()
 		local p = at(t)
 		if not landed then
-			head.Position = UDim2.fromOffset(p.X, p.Y)
-			glint.Rotation = (t * spin) % 360
-			if rainbow then
-				local c = UIKit.hue(os.clock(), 1)
-				for _, sg in ipairs(segs) do sg.Outer.BackgroundColor3 = c end
-			end
-		end
-		-- the trail: points back along the path; once the head is in, it draws itself into the button
-		local prev = p
-		for k = 1, points do
-			local q = at(t - k * step)
-			local sg = segs[k]
-			local dv = prev - q
-			local len = dv.Magnitude
-			if len < 0.5 then
-				sg.Outer.BackgroundTransparency, sg.Inner.BackgroundTransparency = 1, 1
+			local u = math.clamp(t / seconds, 0, 1)
+			local pos = UDim2.fromOffset(p.X, p.Y)
+			halo.Position = pos
+			if view then
+				-- it lifts a little, then shrinks towards the button's size as it speeds up
+				local lift = 1 + 0.1 * math.sin(math.min(u / 0.3, 1) * math.pi)
+				local w = (viewFrom + (landSize - viewFrom) * u ^ 1.4) * lift
+				view.Position = pos
+				view.Size = UDim2.fromOffset(w, w)
+				view.Rotation = math.sin(u * math.pi) * (CFG.ViewTilt or -14)
+				halo.Size = UDim2.fromOffset(w * (CFG.ViewHalo or 1.25), w * (CFG.ViewHalo or 1.25))
 			else
-				local mid = (prev + q) * 0.5
-				local rot = math.deg(math.atan2(dv.Y, dv.X))
-				sg.Outer.Position, sg.Inner.Position = UDim2.fromOffset(mid.X, mid.Y), UDim2.fromOffset(mid.X, mid.Y)
-				sg.Outer.Size = UDim2.fromOffset(len + sg.OW, sg.OW)
-				sg.Inner.Size = UDim2.fromOffset(len + sg.IW, sg.IW)
-				sg.Outer.Rotation, sg.Inner.Rotation = rot, rot
-				sg.Outer.BackgroundTransparency, sg.Inner.BackgroundTransparency = sg.OA, sg.IA
+				headScale = math.min(1, headScale + dt * ts / 0.14 * 0.65)
+				local k = headScale
+				halo.Size = UDim2.fromOffset(haloPx * k, haloPx * k)
+				core.Position, glint.Position = pos, pos
+				glint.Rotation = (t * spin) % 360
+				local gp = (CFG.Glint or 56) * s * k * (1 + 0.12 * math.sin(t * 30))
+				glint.Size = UDim2.fromOffset(gp, gp)
 			end
-			prev = q
+			if rainbow then
+				halo.ImageColor3 = UIKit.hue(os.clock(), 1)
+			end
+			if t >= nextGlint then
+				nextGlint = t + every
+				shed(p, t)
+			end
 		end
 		if not landed and t >= seconds then
 			landed = true
-			head:Destroy()
+			-- the picture drops into the button
+			if view then
+				tw(ts, view, 0.08, { Size = UDim2.fromOffset(landSize * 0.3, landSize * 0.3), ImageTransparency = 1 }, Quad, In)
+				later(ts, 0.1, function() if view.Parent then view:Destroy() end end)
+			end
+			for _, o in ipairs({ halo, core, glint }) do
+				if o and o.Parent then o:Destroy() end
+			end
 			if track(0) and button and button.Parent then
 				local ok, err = pcall(catch, button, tier, color, rainbow, low, ts)
 				if not ok then warn("[BagCatch] " .. tostring(err)) end
 			else
 				-- no button to land in (a menu is open, the bar is away): the light just goes out where it is
-				local puff = softGlow(root, headColor, {
-					AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(to.X, to.Y), Size = UDim2.fromOffset(40 * s, 40 * s), ZIndex = 4,
-				}, true)
-				tw(ts, puff, 0.3, { Size = UDim2.fromOffset(90 * s, 90 * s) }, Quart, Out)
-				local f = puff:FindFirstChildWhichIsA("Frame")
-				if f then tw(ts, f, 0.3, { BackgroundTransparency = 1 }, Quad, Out) end
+				local puff = img({ Image = FX.Glow, ImageColor3 = headColor, AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromOffset(to.X, to.Y), Size = UDim2.fromOffset(40 * s, 40 * s), ZIndex = 4 }, root)
+				tw(ts, puff, 0.3, { Size = UDim2.fromOffset(110 * s, 110 * s), ImageTransparency = 1 }, Quart, Out)
 				later(ts, 0.35, function() puff:Destroy() end)
 			end
-		end
-		if t >= seconds + points * step then
-			finish()
+			if conn then conn:Disconnect() conn = nil end
 		end
 	end)
 	-- a watchdog: nothing outlives a few seconds

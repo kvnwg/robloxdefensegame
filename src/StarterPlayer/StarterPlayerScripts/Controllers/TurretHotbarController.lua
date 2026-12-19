@@ -258,10 +258,19 @@ local function refreshUpgrades()
 end
 
 -- a slot that just unlocked: it springs in from nothing, a gold ring swells out from it and fades, and a NEW SLOT tag
--- rises over it and fades (Data.UI.Hotbar.Unlock)
+-- rises over it and fades (Data.UI.Hotbar.Unlock). While the tag shows, the player attribute HotbarNewSlot is set: the
+-- roll gate pill ("Rolling resumes next wave") waits for it, since it opens at the same moment (the wave's end) right
+-- over the tag and hid "NEW" on phones (Studio check 2026-12-18)
+local newSlotToken = 0
 local function unlockFx(frame)
 	if not frame or not frame.Parent then return end
 	local U = CFG.Unlock or {}
+	newSlotToken += 1
+	local myToken = newSlotToken
+	player:SetAttribute("HotbarNewSlot", true)
+	task.delay((U.TagSeconds or 2.6) + 0.4, function()
+		if newSlotToken == myToken then player:SetAttribute("HotbarNewSlot", nil) end
+	end)
 	local gold = UIKit.T.Color.Gold
 	if not frame:FindFirstChildOfClass("UIScale") then -- (a new card pops in by itself: makeCard)
 		UIKit.centerPivot(frame)

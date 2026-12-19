@@ -14,6 +14,7 @@
 -- The server decides everything (ShopRequest "Rebirth").
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local UIKit = require(script.Parent.UIKit)
 local ProfileController = require(script.Parent.ProfileController)
@@ -44,7 +45,7 @@ function RebirthPanel.Build(gui, opts)
 	local asPage = type(opts) == "table" and opts.Page ~= nil
 
 	local W, H = 600, 420
-	local holder, win, body, close
+	local holder, win, body, close, fitScale
 	if asPage then
 		holder = UIKit.new("Frame", {
 			Name = "Page_Rebirth", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 4,
@@ -56,7 +57,7 @@ function RebirthPanel.Build(gui, opts)
 			Name = "Fit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, BH),
 			BackgroundTransparency = 1, ZIndex = 4,
 		}, holder)
-		local fitScale = UIKit.new("UIScale", { Name = "FitScale" }, fitBox)
+		fitScale = UIKit.new("UIScale", { Name = "FitScale" }, fitBox)
 		local function fit()
 			local a = holder.AbsoluteSize
 			if a.X < 10 or a.Y < 10 then return end
@@ -140,19 +141,20 @@ function RebirthPanel.Build(gui, opts)
 
 	-- requirement box
 	local req = UIKit.new("Frame", {
-		Position = UDim2.fromOffset(20, 174), Size = UDim2.new(1, -40, 0, 92), BackgroundColor3 = UI.BoxColor,
+		Position = UDim2.fromOffset(20, 174), Size = UDim2.new(1, -40, 0, 100), BackgroundColor3 = UI.BoxColor,
 		BorderSizePixel = 0, ZIndex = 4,
 	}, body)
 	UIKit.corner(req, UIKit.T.Radius.M)
 	UIKit.stroke(req, 1, UI.BoxStroke)
 	-- two lines, wrapped: the longest step ("Clear World 8: Sky Realm solo again") on one scaled line shrank to ~6 px
-	-- on a phone
+	-- on a phone. Max 22 in a 52 px box (was 16 in 40): the tab is scaled to ~0.55 on a phone, and at 16 the two lines
+	-- read at half the size of the Luck / Coins rows above them (2026-12-18 Studio review)
 	local reqLabel = UIKit.label(req, {
-		Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 40), Text = "", TextWrapped = true,
-		TextColor3 = UIKit.T.Color.TextDim, Max = 16, Body = true, NoStroke = true, ZIndex = 5, RichText = true,
+		Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 52), Text = "", TextWrapped = true,
+		TextColor3 = UIKit.T.Color.TextDim, Max = 22, Body = true, NoStroke = true, ZIndex = 5, RichText = true,
 	})
 	local barBack = UIKit.new("Frame", {
-		Position = UDim2.fromOffset(14, 50), Size = UDim2.new(1, -28, 0, 30), BackgroundColor3 = UIKit.T.Color.Well,
+		Position = UDim2.fromOffset(14, 62), Size = UDim2.new(1, -28, 0, 30), BackgroundColor3 = UIKit.T.Color.Well,
 		BorderSizePixel = 0, ZIndex = 5,
 	}, req)
 	UIKit.corner(barBack, UIKit.T.Radius.S)
@@ -204,6 +206,32 @@ function RebirthPanel.Build(gui, opts)
 		UIKit.popIn(statsPanel.Frame)
 	end
 	statsBtn.Activated:Connect(openStats)
+
+	-- touch targets: as a tab the content is scaled to fit, and on a phone (about 0.52) the buttons came out 29 px, under
+	-- the 44 px rule (Studio phone check 2026-12-18). On touch screens an invisible hit area behind each button reaches
+	-- UIKit.T.Touch on screen; a tap on the button itself still presses it.
+	local hits = {}
+	local function touchHit(target, onTap)
+		local hit = UIKit.new("TextButton", {
+			Name = target.Name .. "Hit", Text = "", BackgroundTransparency = 1, AutoButtonColor = false, Selectable = false,
+			AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = target.ZIndex - 1, Visible = false,
+		}, body)
+		hit.Activated:Connect(onTap)
+		table.insert(hits, { hit = hit, target = target })
+	end
+	local function sizeHits()
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local k = fitScale and fitScale.Scale or 1
+		local need = math.ceil((UIKit.T.Touch or 44) / math.max(k, 0.1))
+		for _, h in ipairs(hits) do
+			local t = h.target
+			local w, ht = t.Size.X.Offset, t.Size.Y.Offset
+			h.hit.Visible = touch and (w < need or ht < need)
+			h.hit.Size = UDim2.fromOffset(math.max(w, need), math.max(ht, need))
+			h.hit.Position = UDim2.fromOffset(t.Position.X.Offset + (0.5 - t.AnchorPoint.X) * w, t.Position.Y.Offset + (0.5 - t.AnchorPoint.Y) * ht)
+		end
+	end
+	touchHit(statsBtn, openStats)
 	statsPanel.Frame:GetPropertyChangedSignal("Visible"):Connect(function()
 		status.Parent = statsPanel.Frame.Visible and statsPanel.Frame or win
 	end)
@@ -280,7 +308,8 @@ function RebirthPanel.Build(gui, opts)
 		local n = tonumber(p.Rebirths) or 0
 		setValues(n, shownN ~= nil and n > shownN and holder.Visible)
 		local rq = RebirthRules.Next(p)
-		reqLabel.Text = ('<font color="#FFD84A"><b>%s</b></font>  to rebirth. Resets Coins, upgrades and dice (back to %s).')
+		-- the step on its own line, what resets on the next (one run wrapped "(back\nto Iron)." on desktop, 2026-12-18)
+		reqLabel.Text = ('<font color="#FFD84A"><b>%s</b></font> to rebirth.\nResets Coins, upgrades and dice (back to %s).')
 			:format(rq.Text, START_DIE)
 		barFill.Size = UDim2.fromScale(math.clamp(rq.Have / math.max(rq.Goal, 1), 0, 1), 1)
 		barText.Text = rq.Progress
@@ -300,7 +329,7 @@ function RebirthPanel.Build(gui, opts)
 		end
 	end
 
-	btn.Activated:Connect(function()
+	local function onRebirth()
 		local p = ProfileController.Get()
 		local rq = RebirthRules.Next(p)
 		if not rq.Met then
@@ -331,7 +360,12 @@ function RebirthPanel.Build(gui, opts)
 			message(okCall and msg or "Try again", false)
 		end
 		refresh()
-	end)
+	end
+	btn.Activated:Connect(onRebirth)
+	touchHit(btn, onRebirth)
+	sizeHits()
+	if fitScale then fitScale:GetPropertyChangedSignal("Scale"):Connect(sizeHits) end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(sizeHits)
 
 	ProfileController.Changed:Connect(function() refresh() end)
 	holder:GetPropertyChangedSignal("Visible"):Connect(function()

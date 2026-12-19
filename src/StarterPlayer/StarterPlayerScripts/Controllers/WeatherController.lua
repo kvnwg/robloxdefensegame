@@ -191,53 +191,136 @@ function WeatherController:Start()
 		holder.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, 25, 0))
 	end)
 
-	-- hazard warning pill: in the HUD's top-left stack under the wave card, START WAVE row and augment strip
-	-- (never top centre: that is the roll slot, D15). The HUD may be built after this controller starts, so the
-	-- pill waits in its own gui until HUD.TopStack exists.
+	-- hazard pill (user 2026-12-19, "idk what the hazard status pills are, whatever u recc"): in the HUD's top-left
+	-- stack under the wave card (never top centre: that is the roll slot, D15), shaped like the twist tag. While a world
+	-- hazard hurts you it says only what it is: HEAT, FROST n% (the pill fills as the frost builds), POISON; what to
+	-- do about it goes in the tutorial (D34). The HUD may be built after this controller starts, so the pill waits in
+	-- its own gui until HUD.TopStack exists. Tunables: Data.UI.Hud.Hazard.
+	local HZ = require(RS:WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("UI")).Hud.Hazard
+	local BLACK = Color3.new(0, 0, 0)
 	local pg = player:WaitForChild("PlayerGui")
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "WeatherUI"
 	gui.ResetOnSpawn = false
 	gui.Parent = pg
-	local pill = UIKit.new("Frame", {
-		Name = "HazardPill", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 172, 0, 140),
-		Size = UDim2.fromOffset(340, 36), BackgroundColor3 = Color3.fromRGB(160, 40, 34), BorderSizePixel = 0,
-		LayoutOrder = 5, Visible = false,
+	local holder = UIKit.new("Frame", {
+		Name = "HazardPill", LayoutOrder = 5, Size = UDim2.fromOffset(0, HZ.Height), AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1, Visible = false,
 	}, gui)
 	task.spawn(function()
 		local stack = pg:WaitForChild("HUD"):WaitForChild("TopStack")
-		pill.Parent = stack
+		holder.Parent = stack
 	end)
-	UIKit.corner(pill, 18)
-	local pillStroke = UIKit.stroke(pill, 3, Color3.fromRGB(60, 10, 8))
-	UIKit.gradient(pill, Color3.fromRGB(170, 160, 170))
-	local pillIcon = UIKit.icon(pill, "Heat", {
-		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(30, 30),
+	local pill = UIKit.new("Frame", {
+		Name = "Pill", Size = UDim2.fromOffset(0, HZ.Height), AutomaticSize = Enum.AutomaticSize.X, BorderSizePixel = 0,
+	}, holder)
+	-- Frost: a fill in the light ice colour over the dark pill, cut at the frost share (a sharp step in its gradient).
+	-- Scale-sized, so it never widens the pill; the row with the icon and the word draws over it.
+	local fill = UIKit.new("Frame", {
+		Name = "Fill", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1),
+		Visible = false, ZIndex = 1,
+	}, pill)
+	UIKit.corner(fill, HZ.Radius)
+	local fillGrad = UIKit.new("UIGradient", { Name = "Cut" }, fill)
+	local row = UIKit.new("Frame", {
+		Name = "Row", Size = UDim2.fromOffset(0, HZ.Height), AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1, ZIndex = 2,
+	}, pill)
+	UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, HZ.DiscPad), PaddingRight = UDim.new(0, HZ.Pad) }, row)
+	UIKit.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, HZ.Gap), SortOrder = Enum.SortOrder.LayoutOrder,
+	}, row)
+	-- the icon sits on a dark disc, so it stands out on every pill colour (the sun was yellow on orange, the snowflake
+	-- light blue on the ice fill)
+	local disc = UIKit.new("Frame", {
+		Name = "IconDisc", LayoutOrder = 1, Size = UDim2.fromOffset(HZ.Disc, HZ.Disc), BorderSizePixel = 0,
+		BackgroundColor3 = BLACK, BackgroundTransparency = HZ.DiscAlpha, ZIndex = 2,
+	}, row)
+	UIKit.corner(disc, HZ.Disc)
+	local icon = UIKit.icon(disc, "Heat", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(HZ.Icon, HZ.Icon), ZIndex = 3,
 	})
-	local pillText = UIKit.label(pill, {
-		Position = UDim2.new(0, 38, 0, 3), Size = UDim2.new(1, -46, 1, -6), Text = "", Max = 18,
+	local text = UIKit.label(row, {
+		Name = "Label", LayoutOrder = 2, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X,
+		TextScaled = false, TextSize = HZ.TextSize, Max = HZ.TextSize, Text = "", ZIndex = 2,
 	})
-	local LOOKS = {
-		Heat = { Color = Color3.fromRGB(190, 70, 20), Stroke = Color3.fromRGB(70, 20, 4) },
-		Frost = { Color = Color3.fromRGB(40, 110, 190), Stroke = Color3.fromRGB(10, 30, 70) },
-		Poison = { Color = Color3.fromRGB(70, 130, 40), Stroke = Color3.fromRGB(20, 45, 10) },
-	}
+	local st = text:FindFirstChild("TextStroke")
+	if st then st.Color = BLACK; st.Thickness = 1.5 end
+	local pop = UIKit.new("UIScale", { Name = "Pop" }, holder)
+	local shown, pulse = nil, nil
+	local function look(kind, frost)
+		local L = HZ.Looks[kind]
+		if kind == "Frost" then
+			UIKit.bevelFill(pill, L.Empty, { Lip = HZ.Lip, Thickness = HZ.Stroke, Outline = BLACK, Radius = HZ.Radius })
+			local f = math.clamp(frost, 0, 1)
+			fill.BackgroundColor3 = Color3.new(1, 1, 1)
+			fillGrad.Rotation = 0
+			fillGrad.Color = ColorSequence.new(L.Color:Lerp(Color3.new(1, 1, 1), L.Sweep or 0.25), L.Color)
+			if f >= 0.995 then
+				fillGrad.Transparency = NumberSequence.new(0)
+			else
+				local a = math.max(0.002, f)
+				fillGrad.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(a - 0.001, 0),
+					NumberSequenceKeypoint.new(a, 1), NumberSequenceKeypoint.new(1, 1),
+				})
+			end
+			fill.Visible = true
+			text.Text = (L.Text):format(math.floor(f * 100 + 0.5))
+		else
+			UIKit.bevelFill(pill, L.Color, { Lip = HZ.Lip, Thickness = HZ.Stroke, Outline = BLACK, Radius = HZ.Radius })
+			fill.Visible = false
+			text.Text = L.Text
+		end
+		icon.Image = UIKit.iconImage(kind)
+	end
 	local function refresh()
 		local frost = player:GetAttribute("Frost") or 0
-		local text, kind
+		local kind
 		if player:GetAttribute("HeatExposed") then
-			text, kind = "Scorching sun! Find shade or a room", "Heat"
-		elseif frost > 0.05 then
-			text, kind = ("Frost %d%%  Get inside a room"):format(math.floor(frost * 100)), "Frost"
+			kind = "Heat"
+		elseif frost > (HZ.FrostFrom or 0.05) then
+			kind = "Frost"
 		elseif player:GetAttribute("Poisoned") then
-			text, kind = "Poison fog! Take shelter", "Poison"
+			kind = "Poison"
 		end
-		pill.Visible = text ~= nil
-		if text then
-			pillText.Text = text
-			pillIcon.Image = UIKit.iconImage(kind)
-			pill.BackgroundColor3 = LOOKS[kind].Color
-			pillStroke.Color = LOOKS[kind].Stroke
+		if kind then
+			look(kind, frost)
+		end
+		if kind == shown then
+			return
+		end
+		local was = shown
+		shown = kind
+		if pulse then pulse:Cancel(); pulse = nil end
+		if kind then
+			holder.Visible = true
+			if not was then
+				pop.Scale = 0.35
+				holder.Rotation = -HZ.Swing
+				TweenService:Create(pop, TweenInfo.new(HZ.In, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+				TweenService:Create(holder, TweenInfo.new(HZ.In * 2, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+			else
+				pop.Scale = 1
+			end
+			if kind ~= "Frost" and HZ.Pulse then
+				-- Heat and Poison breathe while they hurt (frost shows its build-up in the fill)
+				task.delay(was and 0 or HZ.In, function()
+					if shown == kind and not pulse then
+						pulse = TweenService:Create(pop, TweenInfo.new(HZ.Pulse.Seconds / 2, Enum.EasingStyle.Sine,
+							Enum.EasingDirection.InOut, -1, true), { Scale = HZ.Pulse.Scale })
+						pulse:Play()
+					end
+				end)
+			end
+		else
+			TweenService:Create(pop, TweenInfo.new(HZ.Out, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.4 }):Play()
+			task.delay(HZ.Out, function()
+				if shown == nil then
+					holder.Visible = false
+				end
+			end)
 		end
 	end
 	for _, a in ipairs({ "HeatExposed", "Frost", "Poisoned" }) do

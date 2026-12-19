@@ -1,6 +1,7 @@
 -- PullWorldFx: the CATACLYSM in the world (D18, docs/design-review/roll-cutscene/). Local parts only.
---   * Pillar(pos, color): three segmented light rings drawn on the ground around the player, a light column into
---     the sky, beat pulses, the implosion, the dome shockwave and the linger. The roller's own cutscene drives it
+--   * Pillar(pos, color): three rings of light on the ground around the player, a light column into the sky, beat
+--     pulses, the implosion, the dome shockwave and the linger. The rings and the shocks are the FxImages ring texture
+--     on unlit SurfaceGuis (user 2026-12-19, "the circle around it looked cheap": they were 108 neon dashes). The roller's own cutscene drives it
 --     (Controllers.PullCutscene); everyone else draws it from Announce "PullPillar" on the server's clock.
 --   * Giant(item, mutation, pos, color): a 3x copy of the real item that builds itself in mid-air above the player.
 --   * Frozen monsters (model attribute Frozen, EnemyService:Freeze) get a pale Highlight: the nearest MaxHighlights
@@ -23,6 +24,7 @@ local PullWorldFx = {}
 PullWorldFx.MaxHighlights = 24
 
 local C = RP.Cataclysm
+local FX = RP.FxImages or {}
 local WHITE = Color3.new(1, 1, 1)
 local player = Players.LocalPlayer
 
@@ -81,6 +83,30 @@ local function lowFx()
 	return player:GetAttribute("LowFx") == true
 end
 
+-- a flat ring of light on the ground: FxImages.Ring on an unlit SurfaceGui on the top of a thin invisible part, the
+-- rim `radius` studs out. Returns the part, the image, the gui and the part's width at full size.
+local function groundRing(radius, color, parent, pps)
+	local d = radius * 2 / (FX.RingRim or 0.88)
+	local p = part({ Name = "Ring", Size = Vector3.new(d, 0.05, d), Transparency = 1, Material = Enum.Material.SmoothPlastic }, parent)
+	local g = Instance.new("SurfaceGui")
+	g.Name = "RingGui"
+	g.Face = Enum.NormalId.Top
+	g.LightInfluence = 0
+	g.Brightness = 2
+	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	g.PixelsPerStud = pps or 14
+	g.Parent = p
+	local img = Instance.new("ImageLabel")
+	img.Name = "Ring"
+	img.BackgroundTransparency = 1
+	img.Size = UDim2.fromScale(1, 1)
+	img.Image = FX.Ring or ""
+	img.ImageColor3 = color
+	img.ImageTransparency = 1
+	img.Parent = g
+	return p, img, g, d
+end
+
 ---------------------------------------------------------------- the pillar and its rings
 -- Returns an object; every method is safe to call after Destroy.
 function PullWorldFx.Pillar(pos, color, opts)
@@ -93,18 +119,13 @@ function PullWorldFx.Pillar(pos, color, opts)
 	local o = { Color = color, Alive = true }
 	local conns = {}
 
-	-- rings: segments drawn one after another, each ring turning its own way
+	-- rings: three rings of light that open one after another, each turning its own way (the streaks in the texture
+	-- show the turn)
 	local rings = {}
 	for i, r in ipairs(R.Radii) do
-		local ring = { Radius = r, K = 1, Spin = (R.Spin or {})[i] or 10, Angle = math.random() * 360, Parts = {}, Shown = 0 }
-		local n = R.Segments
-		local arc = 2 * math.pi * r / n * (1 - (R.Gap or 0.35))
-		for j = 1, n do
-			ring.Parts[j] = part({
-				Name = "Seg", Size = Vector3.new(arc, R.Height or 0.18, R.Width or 0.9), Color = color, Transparency = 1,
-			}, root)
-		end
-		rings[i] = ring
+		local p, img, g, d = groundRing(r, color, root)
+		rings[i] = { Radius = r, K = 1, Spin = (R.Spin or {})[i] or 10, Angle = math.random() * 360, Part = p, Image = img,
+			Gui = g, D = d }
 	end
 
 	-- the column: a white-hot core in a tier-coloured glow (no glow with Performance on)
@@ -140,11 +161,13 @@ function PullWorldFx.Pillar(pos, color, opts)
 		table.clear(cfs)
 		for _, ring in ipairs(rings) do
 			ring.Angle += ring.Spin * dt
-			local n = #ring.Parts
-			for j, p in ipairs(ring.Parts) do
-				local a = math.rad(ring.Angle + (j - 1) * 360 / n)
-				table.insert(parts, p)
-				table.insert(cfs, CFrame.new(base) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -ring.Radius * ring.K))
+			if ring.Part.Parent then
+				local w = ring.D * math.max(ring.K, 0.01)
+				if math.abs(ring.Part.Size.X - w) > 0.01 then
+					ring.Part.Size = Vector3.new(w, 0.05, w)
+				end
+				table.insert(parts, ring.Part)
+				table.insert(cfs, CFrame.new(base) * CFrame.Angles(0, math.rad(ring.Angle), 0))
 			end
 		end
 		if #parts > 0 then
@@ -180,9 +203,7 @@ function PullWorldFx.Pillar(pos, color, opts)
 		if not o.Alive then return end
 		o.Color = c
 		for _, ring in ipairs(rings) do
-			for _, p in ipairs(ring.Parts) do
-				p.Color = c
-			end
+			ring.Image.ImageColor3 = c
 		end
 		core.Color = c:Lerp(WHITE, 0.7)
 		if glow then glow.Color = c end
@@ -193,14 +214,13 @@ function PullWorldFx.Pillar(pos, color, opts)
 	function o:Rise()
 		if not o.Alive then return end
 		for i, ring in ipairs(rings) do
-			local n = #ring.Parts
-			for j, p in ipairs(ring.Parts) do
-				task.delay((i - 1) * R.DrawTime + (j - 1) / n * R.DrawTime, function()
-					if o.Alive and p.Parent then
-						p.Transparency = 0
-					end
-				end)
-			end
+			-- each ring opens out from 0.6 of its size and lights up, one after another
+			task.delay((i - 1) * R.DrawTime, function()
+				if not (o.Alive and ring.Part.Parent) then return end
+				ring.Image.ImageTransparency = 0.6
+				tw(ring.Image, R.DrawTime * 1.4, { ImageTransparency = 0 })
+				numberTween(0.6, 1, R.DrawTime * 1.4, function(v) ring.K = v end, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			end)
 		end
 		numberTween(0, P.Height, 0.55, function(v)
 			height = v
@@ -215,18 +235,20 @@ function PullWorldFx.Pillar(pos, color, opts)
 		strength = strength or 1
 		widthTo(1 + (P.FlareWidth - 1) * strength, 1, 0.35)
 		for _, ring in ipairs(rings) do
-			for _, p in ipairs(ring.Parts) do
-				if p.Transparency < 0.9 then
-					p.Transparency = 0
-					tw(p, 0.35, { Transparency = 0.05 })
-				end
+			if ring.Image.ImageTransparency < 0.9 then
+				ring.Gui.Brightness = 2 + 4 * strength
+				tw(ring.Gui, 0.35, { Brightness = 2 })
 			end
 		end
-		local disc = part({ Name = "Shock", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, 4, 4), Color = o.Color,
-			Transparency = 0.2, CFrame = CFrame.new(base + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.pi * 0.5) }, root)
-		local r = (R.Radii[#R.Radii] or 20) * 2.6
-		tw(disc, 0.5, { Size = Vector3.new(0.15, r, r), Transparency = 1 })
-		task.delay(0.55, function() disc:Destroy() end)
+		-- a shock of light runs out over the ground
+		local far = (R.Radii[#R.Radii] or 20) * 1.3
+		local sp, simg, _, sd = groundRing(far, o.Color:Lerp(WHITE, 0.25), root, 6)
+		sp.CFrame = CFrame.new(base + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, math.random() * math.pi * 2, 0)
+		sp.Size = Vector3.new(4, 0.05, 4)
+		simg.ImageTransparency = 0.1
+		tw(sp, 0.5, { Size = Vector3.new(sd, 0.05, sd) }, Enum.EasingStyle.Quart)
+		tw(simg, 0.5, { ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		task.delay(0.55, function() sp:Destroy() end)
 		light.Brightness = 6
 		tw(light, 0.4, { Brightness = 2.5 })
 	end
@@ -251,17 +273,18 @@ function PullWorldFx.Pillar(pos, color, opts)
 		local dome = part({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.new(4, 4, 4), Color = o.Color,
 			Material = Enum.Material.ForceField, Transparency = 0, CFrame = CFrame.new(base) }, root)
 		tw(dome, S.DomeTime, { Size = Vector3.new(S.Dome * 2, S.Dome * 2, S.Dome * 2), Transparency = 1 }, Enum.EasingStyle.Quart)
-		local wave = part({ Name = "Wave", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 6, 6), Color = o.Color:Lerp(WHITE, 0.3),
-			Transparency = 0, CFrame = CFrame.new(base + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.pi * 0.5) }, root)
-		tw(wave, S.DomeTime * 0.8, { Size = Vector3.new(0.3, S.Dome * 2, S.Dome * 2), Transparency = 1 }, Enum.EasingStyle.Quart)
+		local wave, wimg, _, wd = groundRing(S.Dome, o.Color:Lerp(WHITE, 0.3), root, 2)
+		wave.CFrame = CFrame.new(base + Vector3.new(0, 0.2, 0))
+		wave.Size = Vector3.new(6, 0.05, 6)
+		wimg.ImageTransparency = 0
+		tw(wave, S.DomeTime * 0.8, { Size = Vector3.new(wd, 0.05, wd) }, Enum.EasingStyle.Quart)
+		tw(wimg, S.DomeTime * 0.8, { ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		task.delay(S.DomeTime + 0.1, function()
 			dome:Destroy()
 			wave:Destroy()
 		end)
 		for _, ring in ipairs(rings) do
-			for _, p in ipairs(ring.Parts) do
-				tw(p, 0.25, { Transparency = 1 })
-			end
+			tw(ring.Image, 0.25, { ImageTransparency = 1 })
 		end
 		widthTo(4, 0.6, 0.6)
 		core.Transparency = 0.25
@@ -278,9 +301,11 @@ function PullWorldFx.Pillar(pos, color, opts)
 		if glow then tw(glow, t, { Transparency = 1 }) end
 	end
 
-	-- stays `seconds`, then fades out and is gone
+	-- stays `seconds`, then fades out and is gone. Its light dims at once to a faint glow: at full brightness it
+	-- flooded the plaza in the tier colour for the whole linger (2026-12-19 review)
 	function o:Linger(seconds)
 		if not o.Alive then return end
+		tw(light, 0.6, { Brightness = math.min(light.Brightness, 0.5) })
 		task.delay(seconds or 4, function()
 			if not o.Alive then return end
 			tw(core, 0.8, { Transparency = 1 })
@@ -351,16 +376,30 @@ function PullWorldFx.Giant(item, mutationId, pos, color)
 	local deco = Instance.new("Model")
 	deco.Name = "GiantDeco"
 	deco.Parent = folder()
-	local halo = {}
+	-- the halo: a ring of light flat under the item, turning (FxImages.Ring; it was a ring of neon dashes until the
+	-- user's 2026-12-19 "the circle around it looked cheap"); the sparkles are four-point glints (FxImages.Glint)
 	local haloR = math.max(size.X, size.Z) * 0.62 + 2
-	for i = 1, G.HaloParts do
-		halo[i] = part({ Name = "Halo", Size = Vector3.new(0.5, 0.35, haloR * 2 * math.pi / G.HaloParts * 0.6), Color = color,
-			Transparency = 1 }, deco)
-	end
+	local haloPart, haloImg = groundRing(haloR, color, deco, 10)
+	local halo = { haloPart }
+	local glints = {}
 	local sparks = {}
 	for i = 1, (lowFx() and math.ceil(G.Sparkles / 2) or G.Sparkles) do
-		sparks[i] = { P = part({ Name = "Spark", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7),
-			Color = color:Lerp(WHITE, 0.5), Transparency = 1 }, deco), R = haloR * (0.8 + math.random() * 0.6),
+		local sp = part({ Name = "Spark", Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1 }, deco)
+		local bb = Instance.new("BillboardGui")
+		bb.Size = UDim2.fromScale(2.6, 2.6)
+		bb.LightInfluence = 0
+		bb.Brightness = 2
+		bb.Parent = sp
+		local gl = Instance.new("ImageLabel")
+		gl.BackgroundTransparency = 1
+		gl.Size = UDim2.fromScale(1, 1)
+		gl.Image = FX.Glint or ""
+		gl.ImageColor3 = color:Lerp(WHITE, 0.5)
+		gl.ImageTransparency = 1
+		gl.Rotation = math.random() * 40 - 20
+		gl.Parent = bb
+		glints[i] = gl
+		sparks[i] = { P = sp, R = haloR * (0.8 + math.random() * 0.6),
 			H = (math.random() - 0.5) * size.Y, S = 40 + math.random() * 60, A = math.random() * 360 }
 	end
 	local lp = part({ Name = "Light", Size = Vector3.new(1, 1, 1), Transparency = 1, CFrame = CFrame.new(center) }, deco)
@@ -378,10 +417,9 @@ function PullWorldFx.Giant(item, mutationId, pos, color)
 		end
 		local t = os.clock() - t0
 		local hp, hc = {}, {}
-		for i, h in ipairs(halo) do
-			local a = math.rad(angle * 1.5 + (i - 1) * 360 / #halo)
+		for _, h in ipairs(halo) do
 			table.insert(hp, h)
-			table.insert(hc, CFrame.new(center - Vector3.new(0, size.Y * 0.5 + 1, 0)) * CFrame.Angles(0, a, 0) * CFrame.new(haloR, 0, 0))
+			table.insert(hc, CFrame.new(center - Vector3.new(0, size.Y * 0.5 + 1, 0)) * CFrame.Angles(0, math.rad(angle * 1.5), 0))
 		end
 		for _, s in ipairs(sparks) do
 			local a = math.rad(s.A + t * s.S)
@@ -412,11 +450,9 @@ function PullWorldFx.Giant(item, mutationId, pos, color)
 		task.delay(t, function()
 			if not o.Alive then return end
 			turning = true
-			for _, h in ipairs(halo) do
-				tw(h, 0.3, { Transparency = 0.1 })
-			end
-			for _, s in ipairs(sparks) do
-				tw(s.P, 0.3, { Transparency = 0.05 })
+			tw(haloImg, 0.3, { ImageTransparency = 0 })
+			for _, gl in ipairs(glints) do
+				tw(gl, 0.3, { ImageTransparency = 0 })
 			end
 			light.Brightness = 10
 			tw(light, 0.6, { Brightness = 3 })
@@ -430,8 +466,8 @@ function PullWorldFx.Giant(item, mutationId, pos, color)
 			tw(p, t, { CFrame = CFrame.new(center) * (p.CFrame - p.CFrame.Position), Size = p.Size * 0.05, Transparency = 1 },
 				Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		end
-		for _, h in ipairs(halo) do tw(h, t, { Transparency = 1 }) end
-		for _, s in ipairs(sparks) do tw(s.P, t, { Transparency = 1 }) end
+		tw(haloImg, t, { ImageTransparency = 1 })
+		for _, gl in ipairs(glints) do tw(gl, t, { ImageTransparency = 1 }) end
 		task.delay(t + 0.05, function() o:Destroy() end)
 		return center
 	end

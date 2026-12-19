@@ -151,6 +151,10 @@ MonsterFx.Ward = {
 		Material = "ForceField", -- (Glass also works: see-through and shiny)
 		Full = 0.05, Empty = 0.55, -- transparency with a full / almost empty shield
 		Pad = 1.2, -- studs added round the monster
+		-- A faint tinted ball inside the shimmer: ForceField only draws a thin rim, which got lost at phone distance on
+		-- light ground (Studio check 2026-12-18). Transparency with a full shield; Fade x how much is used up is added,
+		-- so it clears as the shield empties. Scale: its size x the bubble's. Fill = false: the shimmer alone.
+		Fill = { Material = "Glass", Transparency = 0.76, Fade = 0.4, Scale = 0.94 },
 		MaxShown = 32, LowMaxShown = 12,
 		Crack = rgb(255, 255, 255), CrackSeconds = 0.14, CrackGap = 0.1, CrackShards = 3,
 		ShatterSeconds = 0.2, ShatterGrow = 1.3, Shards = 14,
@@ -251,7 +255,10 @@ MonsterFx.Burrow = {
 -- A circle in the world's Summon colour draws in round the boss and pulses twice, sparkles rise off it; each minion
 -- rises out of the ground (attribute Born) in a burst of dirt.
 MonsterFx.Summon = {
-	Seconds = 0.9, Pulses = 2, Width = 1.2, Glow = 0.8,
+	Seconds = 0.9, Pulses = 2, Width = 1.6, Glow = 0.66,
+	-- A dark band just outside the ring (the summon colour x Darken towards black): without it the pale ring was lost
+	-- on light ground, the Grasslands plaza stone most of all (Studio check 2026-12-18).
+	Rim = { Width = 0.55, Darken = 0.6, Transparency = 0.25 },
 	Sparkles = 18,
 	Sound = "SummonCall", RiseSound = "SummonRise",
 }

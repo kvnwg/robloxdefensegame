@@ -421,7 +421,14 @@ function HUDController:Start()
 	}, top)
 	local startBtn = UIKit.button(waveCtl, {
 		Name = "StartWave", Text = "START WAVE", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.Green, Max = FT.TextSize,
-		Tooltip = "Start the next wave when you're ready", Studs = true,
+		-- while the First Round Buff holds the first wave, the tip says why (no toast since D34)
+		Tooltip = function()
+			if (tonumber(runState:GetAttribute("BuffHold")) or 0) > 0 then
+				return "Your free rolls come first: the wave can start once they're used"
+			end
+			return "Start the next wave when you're ready"
+		end,
+		Studs = true,
 	})
 	local startPulse = UIKit.new("UIScale", { Name = "Pulse" }, startBtn)
 	UIKit.growFx(startBtn, startPulse)
@@ -455,7 +462,30 @@ function HUDController:Start()
 		end)
 		tw:Play()
 	end
+	-- a press while the First Round Buff holds the wave is refused by the server; the toast that said so is gone
+	-- (D34), so the strip shakes no and a soft error plays (2026-12-18 Studio check)
+	-- The shake moves the strip's frame (WaveCtl), not the button: growFx re-anchors the button to its centre
+	-- (UIKit.centerPivot) and takes each Position written to it as a top-left one, so a tween on the button threw it
+	-- half its size off and left it there (seen on video in Studio 2026-12-18, twice).
+	local shaking = false
+	local function denyShake()
+		if shaking then return end
+		shaking = true
+		local okA, A = pcall(require, script.Parent.AudioController)
+		if okA and A.Play then A.Play("Error") end
+		local home = waveCtl.Position
+		task.spawn(function()
+			for _, x in ipairs({ -7, 6, -4, 2, 0 }) do
+				TweenService:Create(waveCtl, TweenInfo.new(0.045, Enum.EasingStyle.Sine),
+					{ Position = home + UDim2.fromOffset(x, 0) }):Play()
+				task.wait(0.045)
+			end
+			waveCtl.Position = home
+			shaking = false
+		end)
+	end
 	startBtn.Activated:Connect(function()
+		if (tonumber(runState:GetAttribute("BuffHold")) or 0) > 0 then denyShake() end
 		if runState:GetAttribute("State") == "Intermission" and player:GetAttribute("WaveReady") ~= true then
 			remotes:WaitForChild("RunRequest"):FireServer("NextWave")
 		end
@@ -485,7 +515,8 @@ function HUDController:Start()
 		local waiting = runState:GetAttribute("WaveWaiting") == true
 		-- the run's first wave waits for the First Round Buff (user 2026-12-18, "the start of every map needs 20
 		-- rolls or else how tf will someone play"; RunState BuffHold): the strip is greyed, says the free rolls left
-		-- and fills as they come in; a press is refused with a toast. Then it turns into START WAVE / the countdown.
+		-- and fills as they come in; a press is refused (the strip shakes, denyShake). Then it turns into START WAVE /
+		-- the countdown.
 		local hold = tonumber(runState:GetAttribute("BuffHold")) or 0
 		if hold > 0 then
 			local mine = math.max(0, math.floor(tonumber(player:GetAttribute("FirstRoundRolls")) or 0))

@@ -79,7 +79,9 @@ Audio.Sfx = {
 	-- your gold on the ground reaching you (CoinDropController; user 2026-12-18, "picking up cash on the ground should be a
 	-- money sound", "like a coins clinking sound"): real coins clinking, one per pile as its gold arrives, a quick run
 	-- climbing a little (Data.CoinDrops.Sound). The admin TOOLS "Gold sound" swaps in GoldPickupCandidates (below) to try.
-	GoldPickup   = { Id = id(9113849492), Volume = 0.8, Pitch = 0.04, Gap = 0.03, Pool = 6 },       -- Coins Or Keys Jingle 6 (PSE): coins in a hand, metallic clinks
+	-- BagOfCoins: 3 sharp clinks in 0.33 s, all of it above 2 kHz (measured 2026-12-18, docs/design-review/gold-sound/);
+	-- Volume 3 gives RMS 0.28 for a usual pile (x0.85, CoinDrops.Sound). Was "Coins in a hand", mostly silence.
+	GoldPickup   = { Id = id(9121189379), Volume = 3, Pitch = 0.04, Gap = 0.03, Pool = 6 },
 	CollectAll   = { Id = id(15675028888), Volume = 0.5, Speed = 0.8, Gap = 0.5 },           -- Roblox_UI_Whoosh_02, low: every pile flies in (Collect All, D31)
 	Sell         = { Id = id(90531793028786), Volume = 0.5, Gap = 0.25 },                    -- Cash Register (Kaching)
 	SpinTick     = { Id = id(76648782400374), Volume = 0.4, Gap = 0.03 },                    -- W18_Wheel_Tick
@@ -139,39 +141,42 @@ Audio.Sfx = {
 	-- monster powers, wave twists and elites (MonsterFxController and its MonsterFx modules, BannerController; monster
 	-- variety 2026-12-18, tuning in Data.MonsterFx). Stand-ins made from sounds the game already uses, slowed or sped
 	-- up to fit: every one NEEDS A LISTEN IN STUDIO and may be swapped for a better Creator Store sound (after each:
-	-- what it plays and what it should sound like).
-	SlamRise     = { Id = id(1837834264), Volume = 0.3, Speed = 2.6, Gap = 0.3 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), sped up so its stop meets the landing: a slam winds up
-	SlamBoom     = { Id = id(1837830640), Volume = 0.75, Pitch = 0.05, Gap = 0.2 },                   -- BOOM-Mid Boom 04 (APM): a ground slam lands
-	ChargeSnort  = { Id = id(9113980319), Volume = 0.25, Speed = 1.6, Pitch = 0.08, Gap = 0.3 },     -- Giant Crab Monster Roar Growl 1 (PSE), fast: a charger snorts and paws
-	ChargeImpact = { Id = id(9113225986), Volume = 0.5, Speed = 0.7, Pitch = 0.08, Gap = 0.15 },     -- Axe Impact Thuddy Hits (PSE), low: a charger rams something
+	-- what it plays and what it should sound like). Volumes set from measurements (2026-12-18, at Speed, straight
+	-- into an AudioAnalyzer; the tick measures RMS 0.10, the KACHING 0.68): boss moments about 0.3, warnings a player
+	-- must react to 0.10 to 0.12, single events 0.08 to 0.12, frequent small hits 0.05 to 0.08. Candidates for a real
+	-- sound and the numbers: docs/design-review/monster-variety/studio/NOTE.md "Sounds".
+	SlamRise     = { Id = id(1837834264), Volume = 0.5, Speed = 2.6, Gap = 0.3 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), sped up so its stop meets the landing: a slam winds up
+	SlamBoom     = { Id = id(1837830640), Volume = 1, Pitch = 0.05, Gap = 0.2 },                   -- BOOM-Mid Boom 04 (APM): a ground slam lands
+	ChargeSnort  = { Id = id(9113980319), Volume = 1.15, Speed = 1.6, Pitch = 0.08, Gap = 0.3 },     -- Giant Crab Monster Roar Growl 1 (PSE), fast: a charger snorts and paws
+	ChargeImpact = { Id = id(9113225986), Volume = 0.33, Speed = 0.7, Pitch = 0.08, Gap = 0.15 },     -- Axe Impact Thuddy Hits (PSE), low: a charger rams something
 	LeapWhoosh   = { Id = id(137081214744553), Volume = 0.25, Speed = 0.8, Pitch = 0.08, Gap = 0.12 }, -- whoosh, lower: a leaper takes off
-	LeapLand     = { Id = id(9119912427), Volume = 0.4, Speed = 0.7, Pitch = 0.08, Gap = 0.1 },      -- Table Impact Drop (PSE), low: a leaper lands
-	FuseHiss     = { Id = id(12222065), Volume = 0.25, Speed = 1.7, Pitch = 0.06, Gap = 0.2 },       -- Launching rocket, fast: a bomber's fuse catches and hisses
-	FuseBeep     = { Id = id(137727855471828), Volume = 1.4, Speed = 1.25, Gap = 0.03 },             -- "Tick", higher: the fuse beeps, faster and higher to the blast (Fuse BeepSpeed*)
-	BombFizzle   = { Id = id(9125640290), Volume = 0.3, Speed = 1.3, Pitch = 0.08, Gap = 0.15 },     -- Magic Poofs (PSE), higher: a bomber killed before its blast pops harmlessly
-	HealPulse    = { Id = id(9116394545), Volume = 0.3, Speed = 1.35, Pitch = 0.05, Gap = 0.4 },     -- Magic Glows chiming hits (PSE), higher: a healer's pulse
+	LeapLand     = { Id = id(9119912427), Volume = 0.55, Speed = 0.7, Pitch = 0.08, Gap = 0.1 },      -- Table Impact Drop (PSE), low: a leaper lands
+	FuseHiss     = { Id = id(12222065), Volume = 0.32, Speed = 1.7, Pitch = 0.06, Gap = 0.2 },       -- Launching rocket, fast: a bomber's fuse catches and hisses
+	FuseBeep     = { Id = id(137727855471828), Volume = 2.3, Speed = 1.25, Gap = 0.03 },             -- "Tick", higher: the fuse beeps, faster and higher to the blast (Fuse BeepSpeed*)
+	BombFizzle   = { Id = id(9125640290), Volume = 0.6, Speed = 1.3, Pitch = 0.08, Gap = 0.15 },     -- Magic Poofs (PSE), higher: a bomber killed before its blast pops harmlessly
+	HealPulse    = { Id = id(9116394545), Volume = 8, Speed = 1.35, Pitch = 0.05, Gap = 0.4 },     -- Magic Glows chiming hits (PSE), higher: a healer's pulse
 	WardPulse    = { Id = id(92611261051170), Volume = 0.3, Speed = 0.7, Pitch = 0.04, Gap = 0.4 },  -- VC spin chime 3, low: a warder shields the monsters round it
-	WardCrack    = { Id = id(9114858583), Volume = 0.25, Speed = 1.4, Pitch = 0.1, Gap = 0.12 },     -- Ice Crackle Large Block Cracks (PSE), higher: a shield bubble takes a hit
+	WardCrack    = { Id = id(9114858583), Volume = 0.18, Speed = 1.4, Pitch = 0.1, Gap = 0.12 },     -- Ice Crackle Large Block Cracks (PSE), higher: a shield bubble takes a hit
 	WardShatter  = { Id = id(118987440163311), Volume = 0.35, Speed = 1.15, Pitch = 0.06, Gap = 0.1 }, -- glass_shatter_01, a little higher: a shield bubble breaks
 	ShieldBlock  = { Id = id(9125819208), Volume = 0.16, Speed = 1.7, Pitch = 0.1, Gap = 0.15 },     -- Robot Impact Metal Clangs (PSE), high and light: a front shield blocks a shot
-	SplitPop     = { Id = id(72264591133889), Volume = 0.45, Speed = 0.6, Pitch = 0.08, Gap = 0.12 }, -- ui-pop-sound, low: a splitter bursts into copies
-	SummonCall   = { Id = id(9125484526), Volume = 0.45, Speed = 0.75, Gap = 0.5 },                  -- Deep Hits Big Reverberant Booms (PSE), lower: a summoner calls
-	SummonRise   = { Id = id(9125869504), Volume = 0.3, Speed = 0.6, Pitch = 0.1, Gap = 0.15 },     -- Rock Cracks Debris (PSE), low: a minion climbs out of the ground
-	BurrowErupt  = { Id = id(9125869504), Volume = 0.6, Speed = 0.75, Pitch = 0.06, Gap = 0.15 },    -- Rock Cracks Debris (PSE): a burrower dives or bursts out
-	BurrowRumble = { Id = id(9125869504), Volume = 0.18, Speed = 0.45, Pitch = 0.1, Gap = 0.5 },     -- Rock Cracks Debris (PSE), very low: earth churning over a burrower
-	EnrageRoar   = { Id = id(9113980319), Volume = 0.8, Speed = 0.8, Gap = 2 },                      -- Giant Crab Monster Roar Growl 1 (PSE), deeper than BossRoar: a boss enrages
-	TankStep     = { Id = id(9119872797), Volume = 0.22, Speed = 0.75, Pitch = 0.08, Gap = 0.1 },    -- Synth Whomps 8 (PSE), low: a giant's footfall
-	TwistSting   = { Id = id(9114026047), Volume = 0.7, Speed = 0.85, Gap = 0.5 },                   -- Date Stamp Big Office Impact (PSE), lower: a twist's name stamps under WAVE N
+	SplitPop     = { Id = id(72264591133889), Volume = 0.6, Speed = 0.6, Pitch = 0.08, Gap = 0.12 }, -- ui-pop-sound, low: a splitter bursts into copies
+	SummonCall   = { Id = id(9125484526), Volume = 0.37, Speed = 0.75, Gap = 0.5 },                  -- Deep Hits Big Reverberant Booms (PSE), lower: a summoner calls
+	SummonRise   = { Id = id(9125869504), Volume = 0.72, Speed = 0.6, Pitch = 0.1, Gap = 0.15 },     -- Rock Cracks Debris (PSE), low: a minion climbs out of the ground
+	BurrowErupt  = { Id = id(9125869504), Volume = 1.5, Speed = 0.75, Pitch = 0.06, Gap = 0.15 },    -- Rock Cracks Debris (PSE): a burrower dives or bursts out
+	BurrowRumble = { Id = id(9125869504), Volume = 0.56, Speed = 0.45, Pitch = 0.1, Gap = 0.5 },     -- Rock Cracks Debris (PSE), very low: earth churning over a burrower
+	EnrageRoar   = { Id = id(9113980319), Volume = 2.8, Speed = 0.8, Gap = 2 },                      -- Giant Crab Monster Roar Growl 1 (PSE), deeper than BossRoar: a boss enrages
+	TankStep     = { Id = id(9119872797), Volume = 0.4, Speed = 0.75, Pitch = 0.08, Gap = 0.1 },    -- Synth Whomps 8 (PSE), low: a giant's footfall
+	TwistSting   = { Id = id(9114026047), Volume = 4, Speed = 0.85, Gap = 0.5 },                   -- Date Stamp Big Office Impact (PSE), lower: a twist's name stamps under WAVE N
 	-- monster shots (MonsterFx Shots): launch and hit per kind
-	MonsterSpit     = { Id = id(72264591133889), Volume = 0.3, Speed = 0.55, Pitch = 0.1, Gap = 0.08 },  -- ui-pop-sound, low: a spitter spits a glob or spores
-	MonsterSplat    = { Id = id(9125640290), Volume = 0.3, Speed = 0.7, Pitch = 0.1, Gap = 0.08 },      -- Magic Poofs (PSE), low: a glob splats
+	MonsterSpit     = { Id = id(72264591133889), Volume = 0.47, Speed = 0.55, Pitch = 0.1, Gap = 0.08 },  -- ui-pop-sound, low: a spitter spits a glob or spores
+	MonsterSplat    = { Id = id(9125640290), Volume = 0.43, Speed = 0.7, Pitch = 0.1, Gap = 0.08 },      -- Magic Poofs (PSE), low: a glob splats
 	MonsterThrow    = { Id = id(137081214744553), Volume = 0.22, Speed = 1.1, Pitch = 0.08, Gap = 0.1 }, -- whoosh: a spear is thrown
-	MonsterThunk    = { Id = id(9113225986), Volume = 0.25, Speed = 1.2, Pitch = 0.1, Gap = 0.08 },     -- Axe Impact Thuddy Hits (PSE), higher: an arrow or spear sticks
-	MonsterIceHit   = { Id = id(140692325552736), Volume = 0.3, Speed = 1.2, Pitch = 0.08, Gap = 0.08 }, -- WX_Ice_Crack_02, higher: an ice shard shatters
-	MonsterPuff     = { Id = id(9125640290), Volume = 0.28, Speed = 0.9, Pitch = 0.1, Gap = 0.08 },     -- Magic Poofs (PSE): a spore cloud bursts
-	MonsterFireball = { Id = id(12222065), Volume = 0.3, Speed = 0.8, Pitch = 0.08, Gap = 0.1 },        -- Launching rocket, lower: a fireball roars off
-	MonsterFireHit  = { Id = id(138533090376585), Volume = 0.3, Speed = 1.3, Pitch = 0.08, Gap = 0.1 }, -- Explosion Blast Impact Boom, higher and small: a fireball bursts
-	MonsterBoltHit  = { Id = id(9114277757), Volume = 0.3, Speed = 0.8, Pitch = 0.08, Gap = 0.1 },      -- Electric Zaps 12 (PSE), lower: a bolt strikes
+	MonsterThunk    = { Id = id(9113225986), Volume = 0.17, Speed = 1.2, Pitch = 0.1, Gap = 0.08 },     -- Axe Impact Thuddy Hits (PSE), higher: an arrow or spear sticks
+	MonsterIceHit   = { Id = id(140692325552736), Volume = 0.72, Speed = 1.2, Pitch = 0.08, Gap = 0.08 }, -- WX_Ice_Crack_02, higher: an ice shard shatters
+	MonsterPuff     = { Id = id(9125640290), Volume = 0.43, Speed = 0.9, Pitch = 0.1, Gap = 0.08 },     -- Magic Poofs (PSE): a spore cloud bursts
+	MonsterFireball = { Id = id(12222065), Volume = 0.18, Speed = 0.8, Pitch = 0.08, Gap = 0.1 },        -- Launching rocket, lower: a fireball roars off
+	MonsterFireHit  = { Id = id(138533090376585), Volume = 0.25, Speed = 1.3, Pitch = 0.08, Gap = 0.1 }, -- Explosion Blast Impact Boom, higher and small: a fireball bursts
+	MonsterBoltHit  = { Id = id(9114277757), Volume = 0.75, Speed = 0.8, Pitch = 0.08, Gap = 0.1 },      -- Electric Zaps 12 (PSE), lower: a bolt strikes
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
@@ -214,15 +219,16 @@ Audio.Sfx = {
 
 -- Coin clinks to try for Sfx.GoldPickup (admin TOOLS "Gold sound" swaps them in while you play; put the pick above).
 -- Found 2026-12-18 with the Creator Store search and Roblox's own sound tags ("Chink_clink", "Coin_(dropping)");
--- PSE = Pro Sound Effects, the licensed library the game already uses. Length in seconds after each.
+-- PSE = Pro Sound Effects, the licensed library the game already uses. After each: how long it is audible (seconds).
+-- Each one's Volume gives the same loudness (RMS about 0.28 for a usual pile), so they compare fairly by ear.
 Audio.GoldPickupCandidates = {
-	{ Name = "Coins in a hand", Id = id(9113849492) },              -- Coins Or Keys Jingle 6 (PSE), 2.0
-	{ Name = "Dimes into a box", Id = id(9125726243) },             -- Pay Phone Coin Release Dropping Dimes Into Box 2 (PSE), 1.4
-	{ Name = "Coins thrown down", Id = id(9113849583) },            -- Coin Throws 2 (PSE): quarters and pennies on concrete, 2.4
-	{ Name = "Big coin on wood", Id = id(9125445376) },             -- Coins Drop 3 Inch Medallions Metal Hits To Wood 3 (PSE), 1.8
-	{ Name = "Bag of coins", Id = id(9121189379) },                 -- BagOfCoins (DataSigh), 1
-	{ Name = "Hand through a coin pile", Id = id(18561790025) },    -- Coins Movement Rummage Through Pile, 1
-	{ Name = "Light clinks", Id = id(73232555352581), Variants = { id(121031346689398), id(132532427978912) } }, -- VC coin clink 1-3 (Vanta Systems, maker of the spin chimes), under 0.5
+	{ Name = "Coins in a hand", Id = id(9113849492), Volume = 5 },              -- Coins Or Keys Jingle 6 (PSE), 0.17 (1.2 long, the rest silent)
+	{ Name = "Dimes into a box", Id = id(9125726243), Volume = 3.1 },           -- Pay Phone Coin Release Dropping Dimes Into Box 2 (PSE), 0.8
+	{ Name = "Coins thrown down", Id = id(9113849583), Volume = 0.95 },         -- Coin Throws 2 (PSE): quarters and pennies on concrete, 1.9
+	{ Name = "Big coin on wood", Id = id(9125445376), Volume = 1.35 },          -- Coins Drop 3 Inch Medallions Metal Hits To Wood 3 (PSE), 0.9
+	{ Name = "Bag of coins", Id = id(9121189379), Volume = 3 },                 -- BagOfCoins (DataSigh), 0.33: the default
+	{ Name = "Hand through a coin pile", Id = id(18561790025), Volume = 1.3 },  -- Coins Movement Rummage Through Pile, 0.6
+	{ Name = "Light clinks", Id = id(73232555352581), Volume = 1.95, Variants = { id(121031346689398), id(132532427978912) } }, -- VC coin clink 1-3 (Vanta Systems, maker of the spin chimes), 0.06
 }
 
 -- Reveal sound per rarity tier (Rarities ids).

@@ -72,14 +72,14 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 
 ### Phase 9: World 2 — Desert
 1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 2 (Desert) and PLAY SOLO. The map changes to sand dunes with cacti, mesas and sandstone gates; the sky is warm and hazy.
-2. Stand in the open during a run: the red "Scorching sun!" pill shows and health slowly drops (no regen while it burns). Walk under one of the four shade pavilions on the base rim (e.g. 146 studs north of the centre) or into a placed fortress room: the pill disappears and damage stops.
+2. Stand in the open during a run: the orange HEAT pill (sun on a dark disc) shows under the wave card and health slowly drops (no regen while it burns). Walk under one of the four shade pavilions on the base rim (e.g. 146 studs north of the centre) or into a placed fortress room: the pill disappears and damage stops.
 3. Every 70–130 s a SANDSTORM blows (banner, sandy fog and particles for 25 s): turrets shoot only at 60% range.
 4. Desert enemies (Dune Scuttler, ...) walk in from all 4 gates and hunt you; bosses every 10 waves. Desert-only items (Scorpion Stinger, Sandstone Bulwark, Dune Scimitar) show in Odds.
 5. Lobby/Game over → a Grasslands run loads the Grasslands map again.
 
 ### Phase 10: World 3 — Snow
 1. DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 3 (Snow) and PLAY SOLO: snowy peaks, pines, frozen ponds, icy gates with blue portals.
-2. Stay outside: the "❄ Frost N%" pill rises slowly; during a BLIZZARD (banner, white fog, snow) it rises fast. At 40% you walk slower, at 80% you take damage.
+2. Stay outside: the FROST N% pill fills with ice colour slowly; during a BLIZZARD (banner, white fog, snow) it rises fast. At 40% you walk slower, at 80% you take damage.
 3. Step under one of the four warming huts on the base rim (between the roads, 146 studs out) or into a placed fortress room: Frost drops back to 0 and the slow ends.
 
 ### Phase 11: World 4 — Swamp
@@ -277,7 +277,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
    - North: a canyon with a great rock arch, mesas, hoodoos and a fossil ribcage.
 3. The roads are packed earth lined with torch posts. Each has its own roadside: hoodoos NE, palms SE, obelisk milestones SW, bones NW. Enemies from all 4 gates walk in along them.
 4. The map edge is banded sandstone cliffs of different shapes, with spires, and big buttes faded in the haze beyond. Nothing looks grey or snowy, and there is no grass.
-5. Stand in the sun: "Scorching sun!" shows under START WAVE (not over the roll result). Step under a pavilion: it goes away.
+5. Stand in the sun: HEAT shows under the wave card (not over the roll result). Step under a pavilion: it goes away.
 6. Wait for a SANDSTORM (or set RunState `Weather` = "Sandstorm" on the server): dust rolls in, the sky goes dusty amber and the distance fades into one even amber. The first storm of a session may show a pale blue rim for a few seconds. When it ends, the blue sky and the normal haze come back.
 7. Test > Device > iPhone: the scenes read behind the HUD, and the hazard pill fits under START WAVE.
 
@@ -303,7 +303,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
    - West: a witch's hut on a stump in a lily pond, with a cauldron and two totems in front and willows, mangroves and dead snags round the far bank.
    - North: a stepped slate temple half-sunk in a pond with lime runes and a flame on top, and a big stone frog idol with glowing eyes facing it.
 4. Roads are mud tracks lined with crooked lime lantern posts. Open flats between the scenes have olive sedge with grass blades. The map edge is a belt of giant flat-crowned cypresses with mossy banks, and colossal trees fading into the haze beyond.
-5. Wait for POISON FOG (or set RunState `Weather` = "PoisonFog" on the server): a sickly olive-green murk rolls in under a cloud deck, glowing spores drift down past you, and "Poison fog! Take shelter" shows under START WAVE. Step under a rim shelter: the pill goes away.
+5. Wait for POISON FOG (or set RunState `Weather` = "PoisonFog" on the server): a sickly olive-green murk rolls in under a cloud deck, glowing spores drift down past you, and the green POISON pill shows under the wave card. Step under a rim shelter: the pill goes away.
 6. Test > Device > iPhone: the scenes read between the HUD pieces, and the hazard pill fits under START WAVE.
 
 ### Art direction: Volcano
@@ -509,7 +509,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 2. Walk around: no bumps on the paving; the curb and the lanterns block you. Place a turret on the paving and a wall across the curb: both place level. START WAVE 1: enemies walk onto the plaza and chase you.
 3. DEBUG > **Toggle night**: each road gap glows with two warm pools of lantern light, and the plaza centre is moonlit blue.
 4. DEBUG > **Unlock worlds**, then play each world: the plaza changes with it (sandstone and teal in the Desert, frosted slate in Snow, mossy slate with green lanterns in the Swamp, basalt with a lava star in the Volcano, limestone and turquoise on the Ocean Islands, violet slate lit warm in the Haunted Forest, white marble with gold joints in the Sky Realm). No grass grows through the stones in any world.
-5. Play the Desert (the "Scorching sun!" pill shows in the open), then die and pick another world: the pill is gone.
+5. Play the Desert (the HEAT pill shows in the open), then die and pick another world: the pill is gone.
 6. Test > Device > iPhone: the plaza rings and the spawn stone read clearly behind the HUD.
 
 ### Falling stacks (2026-12-15)
@@ -629,8 +629,8 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 5. Haunted Forest: ghosts still walk straight through rooms.
 
 ### Rare-pull cutscenes (2026-12-15)
-1. Press Play, PLAY SOLO, turn Auto Roll off (AUTO OFF). Open DEBUG and press **Pull 1K**: the ticker stops dead on a Common and judders, then the SURGE plays (about 4.6 s): the card lifts, the orb climbs 1 in 10, 100 ... with four heartbeats, the screen goes still, the orb bursts and the item shows with its odds stamp, then a glowing spark with a ribbon trail flies into the TURRETS or STRUCTURES button, which catches it (since 2026-12-18, see "Rare pull lands in its bag button" below), and the HUD comes back.
-2. **Pull 10K**: it starts the same, then the orb cracks, the music tape-stops, the camera swings up over you, a light column and ground rings rise, the counter climbs, everything implodes to a point, the screen shatters like glass, and the item stands giant in the world (about 9.3 s). Your column stays faint and thin for a few seconds after.
+1. Press Play, PLAY SOLO, turn Auto Roll off (AUTO OFF). Open DEBUG and press **Pull 1K**: the ticker stops dead on a Common and judders, then the SURGE plays (about 4.6 s): the card lifts, the orb climbs 1 in 10, 100 ... with four heartbeats, the screen goes still, the orb bursts and the item shows with its odds stamp, then the item's own picture flies into the TURRETS or STRUCTURES button, which catches it (since 2026-12-18, see "Rare pull lands in its bag button" below), and the HUD comes back.
+2. **Pull 10K**: it starts the same, then the screen cracks from the orb in three snaps, the music tape-stops, the camera swings up over you, a light column and ground rings rise, the counter climbs, everything implodes to a point, the screen shatters like glass, and the item stands giant in the world (about 9.3 s). Your column stays faint and thin for a few seconds after.
 3. Tap during the SURGE after a second: it jumps to the burst and is over in about a second. Tap during the CATACLYSM after the shatter: it goes straight back to your camera.
 4. Start a wave and wait until monsters reach you, then **Pull 10K**: they freeze when the screen goes dark, get thrown back at the shatter, and you take no damage until it is over.
 5. Settings > "Skip animations below:" tap until it reads "1 in 10K": **Pull 1K** shows no cutscene; **Pull 10K** still plays. Set it back to Off.
@@ -1015,6 +1015,9 @@ the rebirths (`GameConfig.Placement.Limits` `WaveStep` 25, `WaveSlotsMax` 3; `Lu
    (it pops in with a gold ring and a gold "NEW SLOT" tag, and a level-up sound) holding your next best turret,
    EQUIP BEST bounces once, and it reads "Turrets 3/4 · Structures 0/4". Place the 4th turret and a 4th wall: both
    work. Desktop and phone screenshots of the moment, saved in `docs/design-review/run-slots/`.
+   The roll pill ("Rolling resumes next wave") stays shut while the NEW SLOT tag shows and opens about 0.3 s after the
+   tag goes, on a phone too, and never blinks in over the new card before the tag (after a wave that opens a slot it
+   waits up to 1.2 s for the tag, 2026-12-18).
    Again from a fresh admin start at wave 24 with every bar turret placed (the bar empty and hidden): when wave 25
    ends the bar shows by itself, with the new 4th slot holding your best bag turret and popping in the same way. With
    no turret in the bag the bar stays hidden and the slot pops the next time it shows (EQUIP BEST).
@@ -1063,8 +1066,11 @@ kills never flashed. Tuning: `Data.HitReact` Flash and Kill.
 of AUTO WAVE countdown after the buff), `GameConfig.AutoRoll.FirstRoundHoldMax` (120 s safety cap).
 1. DEBUG > **Roll log**. PLAY SOLO in Grasslands. The FIRST ROUND BUFF counter shows 20 and counts down. The START WAVE
    strip is grey and reads "20 FREE ROLLS LEFT" ... "1 FREE ROLL LEFT", filling as the rolls come.
-2. Press it before the counter reaches 0: a toast "Your 12 free rolls come first"; the wave doesn't start. At 0 it
-   turns green (START WAVE 1) and works at once. The Output shows 20 rolls with via=Buff before "wave 1 STARTED".
+2. Press it before the counter reaches 0: the wave doesn't start; the strip shakes (a quick no) with a soft error
+   sound, and the Output shows the held-back toast "[Toasts] held back (no pop-ups) toast: Your 12 free rolls come
+   first" (no toasts since D34). Hovering it (or a long press on a phone) shows "Your free rolls come first: the wave
+   can start once they're used". At 0 it turns green (START WAVE 1) and works at once. The Output shows 20 rolls with
+   via=Buff before "wave 1 STARTED".
 3. AUTO WAVE on from the start: its countdown begins only when the buff is used (15 s), not before.
 4. AUTO (Auto Roll) paused before the run: the 20 buff rolls still roll.
 5. Desert (admin UnlockWorlds first), an admin START at wave 82, and a checkpoint CONTINUE: each starts with 20 and
@@ -1079,27 +1085,33 @@ of AUTO WAVE countdown after the buff), `GameConfig.AutoRoll.FirstRoundHoldMax` 
    108 wide; all three fit beside the Coins chip on desktop and phone).
 2. Rebirth tab: the Rebirth menu fills the page: the next step's requirement in gold, the progress bar ("Solo: wave
    0/50"), what you keep and lose, REBIRTH. Rebirth Stats opens inside the tab and fits it.
-3. A fresh profile (admin PROGRESS: set as new player), a solo run, admin PLAY: jump to wave 50 and clear it: a toast
-   "Rebirth unlocked! Upgrade > Rebirth, in the lobby"; a red dot on the Upgrade tile and on the Rebirth pill. Back in
-   the lobby, REBIRTH works.
+3. A fresh profile (admin PROGRESS: set as new player), a solo run, admin PLAY: jump to wave 50 and clear it: no toast
+   (D34; the Output has "[Toasts] held back ... Rebirth unlocked!"); a red dot on the Upgrade tile and on the Rebirth
+   pill. Back in the lobby, REBIRTH works.
 4. In a run: the tab is there, shows your progress, and its button reads "Finish run" (greyed).
 5. Old ways in (the Rebirth Stats button, anything that opened "Rebirth") open the tab.
 6. Screenshots of the tab, lobby and run, desktop and phone.
+7. On a phone (Device emulator): REBIRTH / "Finish run" and the purple Rebirth Stats button are small there (the tab is
+   scaled to fit), but each has a 44 px touch area: a tap just under the visible button still works (REBIRTH shows its
+   message, Rebirth Stats opens). On desktop nothing changes.
 
 ### Rare pull lands in its bag button (2026-12-18)
 "when soemthign rare is rolled, there is like a splash animation in either the turret or structures at the bottom,
 and it's literally like just a freeze frame of a bunch of lines": the cutscene's end used to cancel every tween, so its
 shards stood still for a second. Now `Controllers.BagCatch` flies the pull into its button and catches it there
-(tuning `RollPresentation.BagCatch`), and the cutscene's own tweens play out before its screen goes.
-1. DEBUG > **Pull 1K** (a turret or a structure): after the SURGE a glowing spark with a ribbon trail in the tier's
-   colour flies on a curve into the TURRETS (or STRUCTURES) button, following it while the roll bar slides back in.
-2. The catch: the button dips, pops and settles; its face flashes white; a soft glow blooms behind it; a ring in the
-   tier colour grows out and fades; six sparkles fly out and shrink; its count badge punches; a small tag with the
-   tier name rises over it and fades. A soft pop sound and a light buzz. Nothing stands still at any point.
+(tuning `RollPresentation.BagCatch`), and the cutscene's own tweens play out before its screen goes. Redone on
+2026-12-19 ("the splash on the button was awful") with the effect images in `RollPresentation.FxImages`.
+1. DEBUG > **Pull 1K** (a turret or a structure): after the SURGE the item's own 3D picture shrinks and flies on a
+   curve into the TURRETS (or STRUCTURES) button inside a soft glow, shedding little glints, following the button
+   while the roll bar slides back in. (`BagCatchTest` and other pulls fly a glowing star instead.)
+2. The catch: the button dips, pops and settles; a white four-point flash opens over it and is gone; a shine sweeps
+   across its face; a bloom of light opens behind it; a ring of light runs out past it; nine glints fly out and fall;
+   its count badge punches; "+1" in the tier's colours pops out of the button and rises past its top, left of the
+   count badge and clear of the ON / Coins / Luck chips. A soft pop sound and a light buzz. Nothing stands still.
 3. **Pull 10K**: the same, after the CATACLYSM's return.
 4. Frame by frame: in the client command bar `game.Players.LocalPlayer:SetAttribute("CutsceneTimeScale", 0.25)`, or
    play the catch alone with `game.Players.LocalPlayer:SetAttribute("BagCatchTest", "Turret|Legendary")` (or
-   "Structure|Infinite": rainbow ring and sparkles). Capture every 0.05 s on desktop and on a phone; at least two
+   "Structure|Infinite": rainbow "+1" and sparks). Capture every 0.05 s on desktop and on a phone; at least two
    critique rounds; captures and note in `docs/design-review/bag-splash/`.
 5. Tap to skip a cutscene: no spark is left behind; the scene's leftover shards finish their motion and go.
 
@@ -1121,14 +1133,16 @@ script).
 
 ### Grasslands climb and the one-turret clear (2026-12-18)
 "yes i agree, with that rule but i still think the divine to infinite turrets shuold be able to solo clear": from
-wave 26 Grasslands' monsters grow 10.5% a wave (`Worlds` Grasslands `Waves.LateGrowthFrom` 25, `LateGrowthPerWave`
-1.105, `WaveMath` strength; re-tuned for the monster variety and again for the harder waves 1-25 on 2026-12-18, see
-"Harder Grasslands waves 1-25"). Numbers to expect: `lune run tools/balance/spot_check.luau`.
+wave 26 Grasslands' monsters grow 10.2% a wave (`Worlds` Grasslands `Waves.LateGrowthFrom` 25, `LateGrowthPerWave`
+1.1017, `WaveMath` strength; re-tuned for the monster variety, for the harder waves 1-25 and for the Iron start on
+2026-12-18, see "Harder Grasslands waves 1-25"). Numbers to expect: `lune run tools/balance/spot_check.luau`.
 1. Admin PLAY: Grasslands at waves 49, 74 and 99 (plain waves: no twist; daytime, TOOLS "Toggle night" makes them
-   1.25x). Health (the `Health` attribute or the health bar): at wave 49 a Goblin Raider 17.4K and a Grizzly Brute
-   78.3K; at wave 74 a Timber Wolf 143K; at wave 99 a Timber Wolf 1.43M, a Rusted Knight 4.04M, a Ruin Gargoyle 8.07M
-   (about twice the numbers before the early waves got harder: you have up to 3 more turrets by then, D4). An elite
-   (ring of light, badge on its bar) has 4x. Boss wave 50 (Grizzly Alpha) 680K; the wave-100 Verdant Colossus 86.3M.
+   1.25x). Health (the `Health` attribute or the health bar), on the Iron-start tune (measured in Studio 2026-12-18,
+   PC): at wave 49 a Goblin Raider 17.5K and a Grizzly Brute 78.6K; at wave 74 a Timber Wolf 134K; at wave 99 a Timber
+   Wolf 1.24M, a Rusted Knight 3.49M, a Ruin Gargoyle 6.98M. An elite (ring of light, badge on its bar) has 4x. Boss
+   wave 50 (Grizzly Alpha) 713K; the wave-100 Verdant Colossus 57.6M. (The numbers written here before, 17.4K, 78.3K,
+   143K, 1.43M, 4.04M, 8.07M, 680K and 86.3M, were the harder-waves tune's, before the Iron re-tune changed the late
+   growth to 1.1017, bosses to x1.09 and the last boss to x0.153.)
 2. One turret alone (god mode on, admin ITEMS, the turret at the plaza centre, stand 9 studs south of it, TOOLS
    "Toggle night" to night): `StarbinderArbalest` (the weakest Divine) clears wave 99 in about the time the 2026-12-16
    table gives Legendary+ turrets (27–49 s: it still kills every regular monster in one shot; an elite takes a few),

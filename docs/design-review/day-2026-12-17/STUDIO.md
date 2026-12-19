@@ -254,3 +254,177 @@ Their lines are in `docs/FIXES.md` Done, each with its own Studio check (commits
   - A roof turret's card never showed from inside its room.
 
   Both are fixed in commit ef635dc.
+
+## Parts 13 to 18 (2026-12-18, PC)
+
+Part 18 was synced on top of Part 17 in e3e4b2f (Parts 13, 15, 16 and 17 were already in Studio). The checks below
+ran on that build. Studio was minimized for part of the session (the user was playing the Roblox Player), and
+minimized Studio draws no 3D world, so the checks that need no pictures ran first. Every Play starts a new
+profile (in-memory saves).
+
+### Part 13
+1. **Kill flash** (Studio-only counter in `EnemyHitReactController`, player attribute `HitReactCount`, commit 7e66303):
+   - **Wave 1:** 3 kills on screen, 3 stood white.
+   - **Wave 12** (an Epic Hornet Swarm Hive and a Legendary Thunder Totem): 33 kills on screen, 33 stood white, 0
+     over the budget. 0 hits on screen, because every monster died to its first hit.
+   - **Wave 60** (about 300 alive), over 20 s:
+     - 481 hits landed on screen; 297 flashed, and 183 came while the monster was still white or within `Flash.Gap`
+       (0.23 s) of its last flash, so they had nothing new to show. 1 was over the per-frame budget.
+     - 53 kills on screen, all 53 stood white, 0 over the budget.
+     - So with 300 monsters, nothing reads as "nothing flashes".
+   - **Cost:** the client profiler at 300 alive put `EnemyHitReactController` at 11.3 ms per second (the monster
+     animation is 43.5, turret aim 20.6, damage numbers 14.0).
+   - **Frames:** `../hit-react/kill-flash-desktop.jpg`, from the fresh-profile bot run (wave 8, about 10 frames a
+     second). The monster stands fully white for two frames (4.14 and 4.27 s). By 4.33 s its pieces are falling in
+     colour, then the white death puff, then the gold.
+2. **Bag catch:** see `../bag-splash/NOTE.md`.
+   - **The old frozen frame:** the cutscene's end cancelled its own tweens, so its burst shards hung still for about a
+     second over TURRETS / STRUCTURES. Now they play out and fade.
+   - **The catch:** the pull flies into its button as a spark with a ribbon trail; the button dips and pops, flashes,
+     sends out a ring and sparkles, and a tier tag rises.
+   - **Round 2 (895514c):** a bigger head with a solid rim in the tier colour, sparkles that keep their size before
+     they fade, an opaque tier tag. Checked on desktop and phone, and on a real SURGE and CATACLYSM ending. The pop
+     sound is left to the user's ear.
+3. **First wave waits for the free rolls:**
+   - **Desert, admin start:** 20 rolls with via=Buff about 1.5 s apart while Auto Roll was paused. The AUTO WAVE
+     countdown started at 15 s once they were used.
+   - **Grasslands, admin start at wave 82:** the grey strip read "19 FREE ROLLS LEFT"
+     (`../wave-card/first-round-strip-grey-desktop.jpg`). A press with 9 left didn't start the wave; the Output had
+     "[Toasts] held back (no pop-ups) toast: Your 9 free rolls come first". At 0 the strip turned green
+     ("START WAVE 82") and one press started the wave after 20 via=Buff rolls.
+   - **CONTINUE from the wave-50 checkpoint:** "19 FREE ROLLS LEFT", BuffHold 20, then "START WAVE 51", and one press
+     started wave 51.
+   - No "[RunManager] First Round Buff hold lifted" warning in any of these.
+   - **Changed (8e21595):** that refused press gave no sign at all on screen, because its toast is held back (D34).
+     Now the strip shakes no with a soft error sound, and its tooltip says "Your free rolls come first: the wave can
+     start once they're used" (`../wave-card/first-round-strip-tooltip-desktop.jpg`).
+4. **Rebirth tab:**
+   - **Lobby:** there is no Rebirth tile, and the Upgrades | Dice | Rebirth pills fit beside the Coins chip on desktop.
+     The tab reads "Reach wave 50 solo" and "Solo: wave 0/50", with a grey REBIRTH button. Rebirth Stats opens inside
+     the tab and fits.
+   - **After clearing wave 50 solo:** `RebirthReady` was set, and the red dot showed on both the Upgrade tile and the
+     Rebirth pill.
+     - In that run (wave 50 live) the tab's button read "Finish run", greyed.
+     - After the clear the run counts as over, and it read REBIRTH.
+   - **Captured in a run** (desktop at wave 76, phone at wave 50): the dots and the grey "Finish run"
+     (`../menu-tabs/` round 3).
+   - **Fixed (eb51e24):** on the phone the tab is scaled to about 0.52 and its buttons came out 29 px tall. They now
+     have invisible 44 px touch areas; a tap just under each visible button works. Rebirth Stats' own small + buttons
+     are left (they need a phone layout).
+   - **Fixed (7e66303):**
+     - The requirement line wrapped "(back / to Iron)." Its second sentence now has its own line.
+     - The Dice tab showed prices for the dice a new player already owns (100 and 250 for Wooden and Stone). Owned
+       dice now read OWNED.
+5. **Play log:** on in every run here.
+   - The one-turret runs are saved in `tools/balance/measured/play-2026-12-18-variety.csv`.
+   - The fresh-profile bot run is in `play-2026-12-18-bot-early-iron.csv` (Part 18).
+
+### Part 15
+1. **Gold sound:** see `../gold-sound/NOTE.md`. The seven candidates were measured (length, peaks, share above 2 kHz,
+   RMS). The old default ("Coins in a hand") was mostly silence, so the default is now "Bag of coins" at Volume 3: RMS
+   0.28 for a usual pile, between the ticker (0.11) and the KACHING (0.68). Each candidate has its own Volume for the
+   same loudness, and the TOOLS "Gold sound" card sets both. Which one sounds right is the user's.
+2. **No pop-ups:** see `../no-popups/NOTE.md`. Held back in the Output (none showed on screen):
+   - toasts: "Boss bounty!", "Rebirth unlocked!", "Your <turret> was destroyed!", "Bag full", "Not enough inventory
+     space", "Checkpoint saved", "World N: ... unlocked!", "World cleared!", "World clear bonus!", "Picked up ...",
+     "Best turrets ready", "Your N free rolls come first";
+   - banners: "Weather Sandstorm", "Weather PoisonFog", "Night (night)", "Night (day)".
+   - Captures of a boss wave and a Desert sandstorm, desktop and phone: the screen stays clear. Open question for the
+     user: the hazard status pills (Scorching sun, Frost) still show.
+   - Also held back: "A room of your Granite Keep fell! 3 of 4 left". A BUY with too few Coins raises no toast at all
+     (the Dice tab says "Not enough Coins" on its own line), and a 1 in 1M pull puts the gold line in the chat.
+
+### Part 16 balance (one turret alone)
+See `../monster-variety/BALANCE-CHECKS.md` "Results in Studio". 10 of 12 runs match the model, and every "should
+fail" turret failed (4 of the 6 were destroyed). The two misses are Mythic turrets the model rated "should hold":
+- **Grasslands wave 83, Nebula Needler:** every monster died, but only after 150 s, with the horde on the player
+  for about 2 minutes.
+- **Desert wave 33, Gravity Well Launcher:** cleared in 42 s, but 225 of 376 monsters reached the player first.
+
+No number was changed.
+
+The Grasslands climb rerun on the new casts, one turret at night:
+- **Starbinder Arbalest (weakest Divine):** cleared wave 99 in 31.9 s, and the wave-100 Verdant Colossus died 7.8 s
+  into its wave.
+- **Nebula Needler (weakest Mythic) and Hexbolt Arbalest (weakest Legendary):** at wave 99 both piled up to the
+  300-monster cap, and both turrets were destroyed.
+
+Comet Tail Prism wasn't run: the weakest Divine already passes (the "test the weakest first" rule).
+
+### Part 16 visuals and performance
+See `../monster-variety/studio/NOTE.md`.
+- **Two fixes, two rounds each, desktop and phone:** ward bubbles get a faint tinted fill (they were lost in daylight),
+  and the summon circle a dark rim (it was lost on the plaza stone).
+- **What showed up:** every act at wave 83 brought exactly its roster's cast in all five worlds; every power fired
+  (power log, Burrow in the Desert run); all five twists and the four elites showed.
+- **Frame cost at 300 monsters:** the monster powers 0.5 to 1.0 ms a frame on the server, the monster effects 0.1 to
+  1.0 ms on the client; no budget lowered. The monster step itself (EnemyService, about 10 ms) is the big cost.
+- **Sounds** (that NOTE, "Sounds"): all 31 measured at their Volume and Speed (RMS, as in Part 15). Eleven were far
+  too quiet (HealPulse 0.003, next to silent; BurrowRumble, ChargeSnort, SummonRise, TankStep, TwistSting under a third
+  of a tick; EnrageRoar 0.085) and three too loud for how often they play (ChargeImpact, MonsterFireball,
+  MonsterThunk). Their Volumes now put each in its band (boss moments about 0.3, warnings 0.10 to 0.12, small hits
+  0.05 to 0.08), measured again after the change. 2 or 3 Pro Sound Effects candidates each for the slam boom, charge
+  snort, fuse beep, ward crack and shatter, burrow rumble, enrage roar and twist stamp, with their numbers, for the
+  user to pick by ear.
+
+### Part 17
+1. **MONSTERS sliders** (Desert, wave 40):
+   - **HEALTH x5:** monsters alive were rescaled at once, keeping their share of health. A Dune Scuttler went from
+     1.77M to 8.85M, exactly x5.000, and back on x1. New spawns matched them.
+   - **Output:** "[Admin] Monster strength: health x5, damage x1 (was x1, x1) in Desert wave 40, 175 monsters
+     alive". Set in a break, the line says "... in Desert, the break after wave 40, 0 monsters alive".
+   - **The ADMIN pill** read "HP x5", then "HP x5  DMG x2".
+   - **Play log:** wave 41, played at x5 and x2, ended its row in `5.00,2.00,5.00,2.00,0.00`.
+   - **DAMAGE x0.5** (Grasslands, a BoulderBrute held at HEALTH x50): hits on a turret 3,468.2 -> 1,734.1, on the
+     player 45.875 -> 22.938. Exactly half. RESET TO x1 set both back to 1.
+2. **Slots every 25 waves** (`TurretLimit` / `StructureLimit`):
+   - 3/3 at wave 24 and 4/4 at wave 26.
+   - 4/4 in the break before wave 50, then 5/5 in the break after clearing wave 50 and while wave 51 ran.
+   - 6/6 at an admin start at wave 82.
+   - After a CONTINUE from the wave-50 checkpoint: 5/5.
+   - A second run: 3/3 through wave 25 (a 4th turret and a 4th fence refused), 4/4 after it (both placed, a 5th turret
+     refused), 5/5 after wave 50, 5/5 while wave 75 ran, 6/6 after it and while wave 76 ran.
+   - **Fixed (eb51e24):** the roll pill blinked once over the NEW SLOT card on a phone. After a wave that opens a slot
+     it now waits up to 1.2 s for the tag, then 0.3 s after it; on the phone it opened 0.33 s after the tag with
+     nothing before it (`../run-slots/NOTE.md` round 3).
+3. **Harder waves:** measured health matches TESTING steps 1, 2 and 5 on the Part 18 numbers:
+   - **Day:** Goblin Raider 460 (wave 1), 725 (wave 10), 1,202 (wave 20), 1,472 (wave 24); Shield Beetle 3,312
+     (wave 24); Tusk Matriarch 29,670; Elder Treant 49,170.
+   - **Night** is x1.25 (Raider 576 on wave 1, Beetle 4,140 on wave 24), and an elite has x4.
+   - **The Grasslands climb** (step 1, measured) was stale in TESTING and is fixed there: Raider 17.5K and Grizzly
+     Brute 78.6K at wave 49, Timber Wolf 134K at 74, then 1.24M, Rusted Knight 3.49M and Ruin Gargoyle 6.98M at 99,
+     the Grizzly Alpha 713K, and the Verdant Colossus 57.6M.
+
+### Part 18
+1. **Iron start:**
+   - **A fresh Play:** 300 Coins, Luck x5, Iron equipped, Wooden, Stone and Iron owned, and no "start dice" line.
+   - **SET AS NEW PLAYER:** "Progress set to a new player's". After a Gold die, BACK TO IRON gave "Dice back to
+     Iron", with Gold gone.
+   - **OldSaveDice:** "[ProgressionService] <player>: start dice: Stone, Iron given; Iron die equipped (was Wooden)".
+   - **A rebirth** (DEBUG Unlock worlds, then the Gold die and a Luck hex): Coins 0, every hex 0, Iron equipped, and
+     Wooden, Stone and Iron owned (Gold gone). Luck x8.66 = x5 Iron × x1.5 rebirth × x1.155 from Index rewards
+     earned earlier in that session.
+   - **RESTORE:** "Your real progress is back".
+   - **Night column:** the header ends `m_dmg_end,night`, rows end in the wave's night share, and Desert is always
+     `0.00`.
+   - **`playlog_extract.py`:** its summary adds "| N of M wave(s) mostly at night", and older logs (no night
+     column) still read.
+2. **Harder waves:** as in Part 17 above.
+3. **Bot runs** (fresh profile each, Luck I and Roll Speed I bought first, as the model's player does):
+   - **AUTO WAVE on:** GameOver at wave 15. The turrets weren't the problem: three Rare turrets cleared every wave and
+     none was destroyed. On wave 14, ranged monsters hit the bot (103 ranged shots) while it walked to gold. It took
+     98% of its health and died, and the revive offer ran out as wave 15 began.
+     - Night share of waves 13, 14 and 15: 0.00, 0.00, 0.00.
+     - `taken` / `hp_min` / `lost_t`: wave 1 0.86 / 0.14 / 0 (no turrets placed yet: the bot was loaded after the free
+       rolls); wave 5 0 / 0.97 / 0; wave 9 0 / 0.98 / 0; wave 10 (boss) 0 / 0.98 / 0. It never reached wave 20.
+     - The model expects wave 28 or 29, but it doesn't count ranged hits on players yet (REPORT.md lists them as not
+       modelled).
+   - **START by hand** (`play-2026-12-18-bot-early-iron-hand.csv`): GameOver at wave 11 after 5.4 minutes. Night share
+     of waves 9, 10 and 11: 0.00.
+   - **HEALTH x0.5** (`-x0.5.csv`): GameOver at the wave-20 boss after 7.5 minutes. Night share of waves 18, 19 and 20:
+     1.00.
+   - **HEALTH x2** (`-x2.csv`, again in `-x2-b.csv`): GameOver at wave 2, then at wave 1, after about 1.3 minutes each.
+     Night share 0.00.
+   - All in `tools/balance/measured/`, each with its `-runs.csv`.
+
+Nothing is left to do in Studio for these parts. The 2-player co-op tests and every check by ear are the user's.

@@ -377,7 +377,43 @@ function RollGateController:Start()
 	end
 
 	local noteOn = false
+	-- the pill waits a beat before it opens: at a wave's end the run state turns to the break a moment before the
+	-- hotbar's NEW SLOT tag says it is up (HotbarNewSlot), and the pill flashed in over the tag for a frame
+	-- (Studio check 2026-12-18)
+	local wantSince = nil
+	local NOTE_SETTLE = 0.3
+	-- after a wave that opens a turret slot (every WaveStep waves cleared, D4) the pill waits longer: the new cap can
+	-- reach a slower device well after the break has started, and the pill blinked in for a frame before the tag
+	-- (phone emulator capture, 2026-12-18)
+	-- (once the tag has shown in this break, the usual wait again)
+	local SLOT_SETTLE = 1.2
+	local LIM = GameConfig.Placement and GameConfig.Placement.Limits or {}
+	local slotTagShown = false
+	player:GetAttributeChangedSignal("HotbarNewSlot"):Connect(function()
+		if player:GetAttribute("HotbarNewSlot") == true then slotTagShown = true end
+	end)
+	runState:GetAttributeChangedSignal("WaveLive"):Connect(function()
+		if runState:GetAttribute("WaveLive") == true then slotTagShown = false end
+	end)
+	local function slotWave()
+		local step = tonumber(LIM.WaveStep) or 0
+		local wave = tonumber(runState:GetAttribute("Wave")) or 0
+		return not slotTagShown and step > 0 and wave > 0 and wave % step == 0
+			and wave / step <= (tonumber(LIM.WaveSlotsMax) or 0) and runState:GetAttribute("WaveLive") ~= true
+	end
+	local update -- (below)
 	local function showNote(on)
+		if on and not noteOn then
+			local now = os.clock()
+			wantSince = wantSince or now
+			local settle = slotWave() and SLOT_SETTLE or NOTE_SETTLE
+			if now - wantSince < settle then
+				task.delay(settle - (now - wantSince) + 0.02, function() if update then update() end end)
+				return
+			end
+		elseif not on then
+			wantSince = nil
+		end
 		if on == noteOn then return end
 		noteOn = on
 		if on then
@@ -394,7 +430,7 @@ function RollGateController:Start()
 	end
 
 	---------------------------------------------------------------- state
-	local function update()
+	function update()
 		local st = runState:GetAttribute("State")
 		local inRun = (st == "Intermission" or st == "Wave") and runState:GetAttribute("Mode") ~= "Lobby"
 		local owned = nonstopOwned()
@@ -414,6 +450,8 @@ function RollGateController:Start()
 		-- phones (2026-12-17)
 		local wantNote = inRun and not ok and (why == "Break" or why == "BuffUsed") and player:GetAttribute("AutoRollOn") == true
 			and player:GetAttribute("MenuOpen") ~= true
+			-- nor while the turret hotbar's NEW SLOT tag shows: the pill opens over it (TurretHotbarController)
+			and player:GetAttribute("HotbarNewSlot") ~= true
 		if wantNote then
 			local at = tonumber(runState:GetAttribute("NextWaveAt")) or 0
 			local now = workspace:GetServerTimeNow()
@@ -446,7 +484,7 @@ function RollGateController:Start()
 		showNote(wantNote)
 	end
 
-	for _, name in ipairs({ "FirstRoundRolls", "AutoRollOn", "MenuOpen" }) do
+	for _, name in ipairs({ "FirstRoundRolls", "AutoRollOn", "MenuOpen", "HotbarNewSlot" }) do
 		player:GetAttributeChangedSignal(name):Connect(update)
 	end
 	player.AttributeChanged:Connect(function(name)
