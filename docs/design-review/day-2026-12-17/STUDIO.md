@@ -268,8 +268,8 @@ profile (in-memory saves).
    - **Wave 12** (an Epic Hornet Swarm Hive and a Legendary Thunder Totem): 33 kills on screen, 33 stood white, 0
      over the budget. 0 hits on screen, because every monster died to its first hit.
    - **Wave 60** (about 300 alive), over 20 s:
-     - 481 hits landed on screen; 297 flashed, 183 waited out the stop-immunity window (`ImmuneSeconds`, by design),
-       and 1 was over the per-frame budget.
+     - 481 hits landed on screen; 297 flashed, and 183 came while the monster was still white or within `Flash.Gap`
+       (0.23 s) of its last flash, so they had nothing new to show. 1 was over the per-frame budget.
      - 53 kills on screen, all 53 stood white, 0 over the budget.
      - So with 300 monsters, nothing reads as "nothing flashes".
    - **Cost:** the client profiler at 300 alive put `EnemyHitReactController` at 11.3 ms per second (the monster
@@ -277,7 +277,14 @@ profile (in-memory saves).
    - **Frames:** `../hit-react/kill-flash-desktop.jpg`, from the fresh-profile bot run (wave 8, about 10 frames a
      second). The monster stands fully white for two frames (4.14 and 4.27 s). By 4.33 s its pieces are falling in
      colour, then the white death puff, then the gold.
-2. **Bag catch:** (to do: frames, desktop and phone)
+2. **Bag catch:** see `../bag-splash/NOTE.md`.
+   - **The old frozen frame:** the cutscene's end cancelled its own tweens, so its burst shards hung still for about a
+     second over TURRETS / STRUCTURES. Now they play out and fade.
+   - **The catch:** the pull flies into its button as a spark with a ribbon trail; the button dips and pops, flashes,
+     sends out a ring and sparkles, and a tier tag rises.
+   - **Round 2 (895514c):** a bigger head with a solid rim in the tier colour, sparkles that keep their size before
+     they fade, an opaque tier tag. Checked on desktop and phone, and on a real SURGE and CATACLYSM ending. The pop
+     sound is left to the user's ear.
 3. **First wave waits for the free rolls:**
    - **Desert, admin start:** 20 rolls with via=Buff about 1.5 s apart while Auto Roll was paused. The AUTO WAVE
      countdown started at 15 s once they were used.
@@ -307,6 +314,19 @@ profile (in-memory saves).
    - The one-turret runs are saved in `tools/balance/measured/play-2026-12-18-variety.csv`.
    - The fresh-profile bot run is in `play-2026-12-18-bot-early-iron.csv` (Part 18).
 
+### Part 15
+1. **Gold sound:** see `../gold-sound/NOTE.md`. The seven candidates were measured (length, peaks, share above 2 kHz,
+   RMS). The old default ("Coins in a hand") was mostly silence, so the default is now "Bag of coins" at Volume 3: RMS
+   0.28 for a usual pile, between the ticker (0.11) and the KACHING (0.68). Each candidate has its own Volume for the
+   same loudness, and the TOOLS "Gold sound" card sets both. Which one sounds right is the user's.
+2. **No pop-ups:** see `../no-popups/NOTE.md`. Held back in the Output (none showed on screen):
+   - toasts: "Boss bounty!", "Rebirth unlocked!", "Your <turret> was destroyed!", "Bag full", "Not enough inventory
+     space", "Checkpoint saved", "World N: ... unlocked!", "World cleared!", "World clear bonus!", "Picked up ...",
+     "Best turrets ready", "Your N free rolls come first";
+   - banners: "Weather Sandstorm", "Weather PoisonFog", "Night (night)", "Night (day)".
+   - Captures of a boss wave and a Desert sandstorm, desktop and phone: the screen stays clear. Open question for the
+     user: the hazard status pills (Scorching sun, Frost) still show.
+
 ### Part 16 balance (one turret alone)
 See `../monster-variety/BALANCE-CHECKS.md` "Results in Studio". 10 of 12 runs match the model, and every "should
 fail" turret failed (4 of the 6 were destroyed). The two misses are Mythic turrets the model rated "should hold":
@@ -323,6 +343,22 @@ The Grasslands climb rerun on the new casts, one turret at night:
   300-monster cap, and both turrets were destroyed.
 
 Comet Tail Prism wasn't run: the weakest Divine already passes (the "test the weakest first" rule).
+
+### Part 16 visuals and performance
+See `../monster-variety/studio/NOTE.md`.
+- **Two fixes, two rounds each, desktop and phone:** ward bubbles get a faint tinted fill (they were lost in daylight),
+  and the summon circle a dark rim (it was lost on the plaza stone).
+- **What showed up:** every act at wave 83 brought exactly its roster's cast in all five worlds; every power fired
+  (power log, Burrow in the Desert run); all five twists and the four elites showed.
+- **Frame cost at 300 monsters:** the monster powers 0.5 to 1.0 ms a frame on the server, the monster effects 0.1 to
+  1.0 ms on the client; no budget lowered. The monster step itself (EnemyService, about 10 ms) is the big cost.
+- **Sounds** (that NOTE, "Sounds"): all 31 measured at their Volume and Speed (RMS, as in Part 15). Eleven were far
+  too quiet (HealPulse 0.003, next to silent; BurrowRumble, ChargeSnort, SummonRise, TankStep, TwistSting under a third
+  of a tick; EnrageRoar 0.085) and three too loud for how often they play (ChargeImpact, MonsterFireball,
+  MonsterThunk). Their Volumes now put each in its band (boss moments about 0.3, warnings 0.10 to 0.12, small hits
+  0.05 to 0.08), measured again after the change. 2 or 3 Pro Sound Effects candidates each for the slam boom, charge
+  snort, fuse beep, ward crack and shatter, burrow rumble, enrage roar and twist stamp, with their numbers, for the
+  user to pick by ear.
 
 ### Part 17
 1. **MONSTERS sliders** (Desert, wave 40):
@@ -369,5 +405,12 @@ Comet Tail Prism wasn't run: the weakest Divine already passes (the "test the we
        rolls); wave 5 0 / 0.97 / 0; wave 9 0 / 0.98 / 0; wave 10 (boss) 0 / 0.98 / 0. It never reached wave 20.
      - The model expects wave 28 or 29, but it doesn't count ranged hits on players yet (REPORT.md lists them as not
        modelled).
+   - **START by hand** (`play-2026-12-18-bot-early-iron-hand.csv`): GameOver at wave 11 after 5.4 minutes. Night share
+     of waves 9, 10 and 11: 0.00.
+   - **HEALTH x0.5** (`-x0.5.csv`): GameOver at the wave-20 boss after 7.5 minutes. Night share of waves 18, 19 and 20:
+     1.00.
+   - **HEALTH x2** (`-x2.csv`, again in `-x2-b.csv`): GameOver at wave 2, then at wave 1, after about 1.3 minutes each.
+     Night share 0.00.
+   - All in `tools/balance/measured/`, each with its `-runs.csv`.
 
-Still to do in Studio for these parts: the visual rounds (desktop and phone) and the rest of the bot runs.
+Nothing is left to do in Studio for these parts. The 2-player co-op tests and every check by ear are the user's.
