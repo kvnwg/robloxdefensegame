@@ -19,6 +19,7 @@
 --    hold its walk for a moment: give new damage a source.)
 --    A monster with model attribute NoStop (Data.MonsterPowers: a Tank always, a Charge while it dashes, a Leap in the
 --    air, a Burrow under the ground; 2026-12-18) is never stopped: no walk hold, no rock-back. It still flashes white.
+--    A stop the server didn't make (the monster keeps moving) ends early: EnemyAnimController calls Release (2026-12-19).
 -- Restore(model) puts a monster's own look back at once: EnemyRagdollController calls it before it copies a killed
 -- monster that gets no kill flash.
 --  * Kill (Data.HitReact.Kill, 2026-12-18): a hit that kills goes straight to the ragdoll, and strong turrets kill with
@@ -486,24 +487,36 @@ function EnemyHitReactController.FadeOut(model: Instance, seconds: number?, done
 	}] = true
 end
 
--- For EnemyAnimController: is this monster standing from a hit at `now` (os.clock), and how far it is rocked back
--- (0..1: up over the first Flinch.Rise of the stop, then easing back to 0 by its end). Never while NoStop.
-function EnemyHitReactController.Pose(model: Instance, now: number): (boolean, number)
+-- For EnemyAnimController: is this monster standing from a hit at `now` (os.clock), how far it is rocked back (0..1:
+-- up over the first Flinch.Rise of the stop, then easing back to 0 by its end), and when this stop began and ends
+-- (os.clock; the start tells one stop from the next, the end is when its walk goes on). Never while NoStop.
+function EnemyHitReactController.Pose(model: Instance, now: number): (boolean, number, number?, number?)
 	local r = react[model]
 	if not r or r.NoStop or now >= r.StopUntil then
-		return false, 0
+		return false, 0, nil, nil
 	end
 	local flinch = EnemyHitReactController.Flinch
 	if flinch.Enabled == false then
-		return true, 0
+		return true, 0, r.StopAt, r.StopUntil
 	end
 	local u = math.clamp((now - r.StopAt) / math.max(r.StopUntil - r.StopAt, 1e-3), 0, 1)
 	local rise = math.clamp(flinch.Rise or 0.3, 0.05, 0.95)
 	if u < rise then
-		return true, math.sin(u / rise * math.pi / 2)
+		return true, math.sin(u / rise * math.pi / 2), r.StopAt, r.StopUntil
 	end
 	local v = (u - rise) / (1 - rise)
-	return true, 1 - v * v * (3 - 2 * v)
+	return true, 1 - v * v * (3 - 2 * v), r.StopAt, r.StopUntil
+end
+
+-- For EnemyAnimController (2026-12-19, "half the time i see the monsters gliding instead of walking"): this client holds
+-- `model` in a stop, but the server keeps it moving (this client's clock and the server's disagree at the edge of its
+-- immunity, or something pushes it), so it would slide along in its stopped pose. The stop ends now and it walks on;
+-- its immunity stays, so the next hits don't stop it again before the server would.
+function EnemyHitReactController.Release(model: Instance, now: number)
+	local r = react[model]
+	if r and now < r.StopUntil then
+		r.StopUntil = now
+	end
 end
 
 function EnemyHitReactController:Start()

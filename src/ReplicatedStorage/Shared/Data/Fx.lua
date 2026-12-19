@@ -83,6 +83,58 @@ Fx.Ragdoll = {
 	LowFx = false,          -- ragdolls with Settings > Performance on (LowFx)
 	ServerLinger = 0.5,     -- seconds the server keeps a killed enemy (in workspace.DyingEnemies) before destroying it
 }
+-- Monster walk (EnemyAnimController, Util.MonsterGait; user 2026-12-19: "half the time i see the monsters gliding
+-- instead of walking"). The controller updates on a 30 Hz tick; a monster updates every Div-th tick of its tier.
+-- Every joint written makes the physics step re-place the parts it carries, so far tiers write fewer joints.
+Fx.MonsterWalk = {
+	Radius = 150,           -- studs from the camera: monsters in view within it get every joint (head, waist, tail...)
+	Near = 70,              -- ... and the nearest MaxFull of them within Near update every tick
+	MaxFull = 32,           -- the next 2 x MaxFull in view update every 2nd tick, the rest every MidDiv-th tick
+	MidDiv = 4,
+	MaxClips = 36,          -- monsters with animation clips (model attribute Clips) playing them at once (nearest first)
+	MaxSquash = 16,         -- hop rigs that squash and stretch (resizing the Body rebuilds its geometry)
+	-- Past Radius, a monster in view still steps: only the joints that walk (legs and arms, wings, a hopper's hop, a
+	-- flyer's or floater's hover, a serpent's wave), every FarDiv-th tick, out to FarRadius x its Size (FarScale clamps
+	-- the Size: every monster walks out to FarRadius, a boss up to 3 times as far). Farther, it goes back to its rest
+	-- pose. Until 2026-12-19 every monster past Radius slid along in its rest pose: rifts are 240 studs out.
+	FarRadius = 400,
+	FarScale = { Min = 1, Max = 3 },
+	FarDiv = 4,
+	MinSeenHz = 6,          -- a monster in view updates at least this often while the frame rate allows (at Studio's
+	                        -- 15 fps the FarDiv and MidDiv tiers update every 2.5th tick instead of every 4th)
+	UnseenDiv = 8,          -- out of view within UnseenRadius: walking joints only, every 8th tick (its shadow can
+	UnseenRadius = 40,      -- reach the screen); out of view farther: none until the camera turns to it
+	ViewMarginDeg = 15,     -- degrees past the screen edge that still count as in view
+	ViewReach = 4,          -- studs of reach per unit of a monster's half width, so a big body poking into view counts
+	-- Speed from the replicated Root (MonsterGait.Observe): positions arrive in bursts (far monsters move every 2nd
+	-- server frame, the network batches), so each move counts over the time since the last move seen, and a pause
+	-- shorter than HoldSeconds (a 0.2 s hit stop) keeps the speed.
+	HoldSeconds = 0.3,      -- no move for this long (or HoldMult x the usual time between moves, if longer): it stands
+	HoldMult = 2.5,
+	SpanMult = 1.5,         -- a move after a pause counted over at most SpanMult x the usual time between moves
+	SpeedRate = 8,          -- how fast the speed follows a new reading (per second)
+	StopRate = 12,          -- how fast it falls to 0 once the monster stands
+	TeleportSpeed = 200,    -- studs/s: a faster jump is a teleport, not a walk (a Swift elite's charge is ~110)
+	MinMove = 0.02,         -- studs: smaller changes are not a move
+	-- Legs alias when drawn too seldom (a goblin under the Rush speed-up steps 7 times a second; drawn 7.5 times a
+	-- second its legs look still): the walk cycle moves at most 1 / MinSamples of a cycle per update (bug legs, which
+	-- swing twice a cycle, half that) and the legs take up to MaxStrideBoost x bigger steps instead.
+	MinSamples = 3,
+	MaxStrideBoost = 1.4,
+	SkipRadians = 0.002,    -- a joint whose angle moved less than this since its last write isn't written again
+	SkipStuds = 0.004,      -- ... nor a body that moved less than this (x its Size) and turned less than SkipRadians
+	-- A monster this client holds in a hit stop that the server keeps moving (the two clocks disagree near the end of
+	-- its immunity) walks on: moved more than SlipStuds + its speed x SlipSeconds since the stop began (checked every
+	-- tick, whatever its tier).
+	SlipStuds = 0.15,
+	SlipSeconds = 0.05,
+	-- No new position for StallSeconds (or StallMult x the usual time between new positions, if longer): the server
+	-- holds the monster still (a hit stop this client missed, a swing at a wall), so its legs hold mid-stride instead of
+	-- stepping in place; they ease to rest once its speed falls.
+	StallSeconds = 0.1,
+	StallMult = 1.5,
+	MaxCatchUp = 0.5,       -- seconds of walk a monster catches up in one update after waiting
+}
 Fx.Coins = {
 	Min = 3, Max = 10,                     -- coins per burst (log-scaled by the Coin gain)
 	Pool = 40,
