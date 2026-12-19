@@ -111,6 +111,12 @@ local function attach(obj)
 	rec.Live += 1 -- a fall builds the new turret before it removes the old one, so this is a count
 	obj.RunStat = rec
 	writeDealt(obj) -- at once: a turret moved, rebuilt or placed again shows the total it kept
+	-- its card's kills come back with it too (a pick-up and place again, or a swap back, started them at 0 while the
+	-- damage it had dealt was kept: "625 dealt · 0 kills")
+	if rec.Kills > (tonumber(obj.Kills) or 0) then
+		obj.Kills = rec.Kills
+		if obj.Model and obj.Model.Parent then obj.Model:SetAttribute("Kills", obj.Kills) end
+	end
 end
 
 local function detach(obj)
