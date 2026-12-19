@@ -317,11 +317,11 @@ StarterPlayer/StarterPlayerScripts/Controllers/PullCutscene.lua 88273 395351514
 StarterPlayer/StarterPlayerScripts/Controllers/PullWorldFx.lua 19707 3588031656
 StarterPlayer/StarterPlayerScripts/Controllers/QuestsPanel.lua 15473 1588968803
 StarterPlayer/StarterPlayerScripts/Controllers/RarityText.lua 17057 4076258730
-StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 15282 601015439
+StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 16910 4216969468
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthStatsPanel.lua 9360 3763113166
 StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 127135 2661894520
 StarterPlayer/StarterPlayerScripts/Controllers/RollController.lua 23613 912586098
-StarterPlayer/StarterPlayerScripts/Controllers/RollGateController.lua 21752 600709944
+StarterPlayer/StarterPlayerScripts/Controllers/RollGateController.lua 22875 2088539263
 StarterPlayer/StarterPlayerScripts/Controllers/RunStatsPanel.lua 29665 3809933865
 StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 21534 3163979493
 StarterPlayer/StarterPlayerScripts/Controllers/SettingsPanel.lua 13680 1418066217

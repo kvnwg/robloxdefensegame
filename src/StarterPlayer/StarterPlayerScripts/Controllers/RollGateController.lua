@@ -382,13 +382,33 @@ function RollGateController:Start()
 	-- (Studio check 2026-12-18)
 	local wantSince = nil
 	local NOTE_SETTLE = 0.3
+	-- after a wave that opens a turret slot (every WaveStep waves cleared, D4) the pill waits longer: the new cap can
+	-- reach a slower device well after the break has started, and the pill blinked in for a frame before the tag
+	-- (phone emulator capture, 2026-12-18)
+	-- (once the tag has shown in this break, the usual wait again)
+	local SLOT_SETTLE = 1.2
+	local LIM = GameConfig.Placement and GameConfig.Placement.Limits or {}
+	local slotTagShown = false
+	player:GetAttributeChangedSignal("HotbarNewSlot"):Connect(function()
+		if player:GetAttribute("HotbarNewSlot") == true then slotTagShown = true end
+	end)
+	runState:GetAttributeChangedSignal("WaveLive"):Connect(function()
+		if runState:GetAttribute("WaveLive") == true then slotTagShown = false end
+	end)
+	local function slotWave()
+		local step = tonumber(LIM.WaveStep) or 0
+		local wave = tonumber(runState:GetAttribute("Wave")) or 0
+		return not slotTagShown and step > 0 and wave > 0 and wave % step == 0
+			and wave / step <= (tonumber(LIM.WaveSlotsMax) or 0) and runState:GetAttribute("WaveLive") ~= true
+	end
 	local update -- (below)
 	local function showNote(on)
 		if on and not noteOn then
 			local now = os.clock()
 			wantSince = wantSince or now
-			if now - wantSince < NOTE_SETTLE then
-				task.delay(NOTE_SETTLE - (now - wantSince) + 0.02, function() if update then update() end end)
+			local settle = slotWave() and SLOT_SETTLE or NOTE_SETTLE
+			if now - wantSince < settle then
+				task.delay(settle - (now - wantSince) + 0.02, function() if update then update() end end)
 				return
 			end
 		elseif not on then

@@ -14,6 +14,7 @@
 -- The server decides everything (ShopRequest "Rebirth").
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local UIKit = require(script.Parent.UIKit)
 local ProfileController = require(script.Parent.ProfileController)
@@ -44,7 +45,7 @@ function RebirthPanel.Build(gui, opts)
 	local asPage = type(opts) == "table" and opts.Page ~= nil
 
 	local W, H = 600, 420
-	local holder, win, body, close
+	local holder, win, body, close, fitScale
 	if asPage then
 		holder = UIKit.new("Frame", {
 			Name = "Page_Rebirth", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 4,
@@ -56,7 +57,7 @@ function RebirthPanel.Build(gui, opts)
 			Name = "Fit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, BH),
 			BackgroundTransparency = 1, ZIndex = 4,
 		}, holder)
-		local fitScale = UIKit.new("UIScale", { Name = "FitScale" }, fitBox)
+		fitScale = UIKit.new("UIScale", { Name = "FitScale" }, fitBox)
 		local function fit()
 			local a = holder.AbsoluteSize
 			if a.X < 10 or a.Y < 10 then return end
@@ -205,6 +206,32 @@ function RebirthPanel.Build(gui, opts)
 		UIKit.popIn(statsPanel.Frame)
 	end
 	statsBtn.Activated:Connect(openStats)
+
+	-- touch targets: as a tab the content is scaled to fit, and on a phone (about 0.52) the buttons came out 29 px, under
+	-- the 44 px rule (Studio phone check 2026-12-18). On touch screens an invisible hit area behind each button reaches
+	-- UIKit.T.Touch on screen; a tap on the button itself still presses it.
+	local hits = {}
+	local function touchHit(target, onTap)
+		local hit = UIKit.new("TextButton", {
+			Name = target.Name .. "Hit", Text = "", BackgroundTransparency = 1, AutoButtonColor = false, Selectable = false,
+			AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = target.ZIndex - 1, Visible = false,
+		}, body)
+		hit.Activated:Connect(onTap)
+		table.insert(hits, { hit = hit, target = target })
+	end
+	local function sizeHits()
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local k = fitScale and fitScale.Scale or 1
+		local need = math.ceil((UIKit.T.Touch or 44) / math.max(k, 0.1))
+		for _, h in ipairs(hits) do
+			local t = h.target
+			local w, ht = t.Size.X.Offset, t.Size.Y.Offset
+			h.hit.Visible = touch and (w < need or ht < need)
+			h.hit.Size = UDim2.fromOffset(math.max(w, need), math.max(ht, need))
+			h.hit.Position = UDim2.fromOffset(t.Position.X.Offset + (0.5 - t.AnchorPoint.X) * w, t.Position.Y.Offset + (0.5 - t.AnchorPoint.Y) * ht)
+		end
+	end
+	touchHit(statsBtn, openStats)
 	statsPanel.Frame:GetPropertyChangedSignal("Visible"):Connect(function()
 		status.Parent = statsPanel.Frame.Visible and statsPanel.Frame or win
 	end)
@@ -302,7 +329,7 @@ function RebirthPanel.Build(gui, opts)
 		end
 	end
 
-	btn.Activated:Connect(function()
+	local function onRebirth()
 		local p = ProfileController.Get()
 		local rq = RebirthRules.Next(p)
 		if not rq.Met then
@@ -333,7 +360,12 @@ function RebirthPanel.Build(gui, opts)
 			message(okCall and msg or "Try again", false)
 		end
 		refresh()
-	end)
+	end
+	btn.Activated:Connect(onRebirth)
+	touchHit(btn, onRebirth)
+	sizeHits()
+	if fitScale then fitScale:GetPropertyChangedSignal("Scale"):Connect(sizeHits) end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(sizeHits)
 
 	ProfileController.Changed:Connect(function() refresh() end)
 	holder:GetPropertyChangedSignal("Visible"):Connect(function()
