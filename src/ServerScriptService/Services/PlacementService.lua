@@ -6,8 +6,10 @@
 -- EquipBestRequest: swap weaker placed turrets for better bag ones and fill free turret slots.
 -- Also tells EnemyService which structures enemies should attack (blocking or attracting).
 -- Sell (SellPlacedRequest): the owner sells a placed thing for its sell value (x PlacedSellFrac x
--- SellValueMult augments); the owner's items mounted on it go back to the bag (sold too if the bag
--- is full); other players' mounted items go back to their bags.
+-- SellValueMult augments). The turrets mounted on a structure that is sold or picked up fall the way they do when it
+-- is destroyed (RemoveAndDrop / DropTurret, whoever owns them; user request 2026-12-19: "i just sold an item with
+-- turrets on top and the turrets just disappeared. as mentioned beofer they need ot just fall down"). Until then
+-- they went back to the bag (or were sold with it when the bag was full), so on the map they just vanished.
 -- Model attributes for the client info card: Kills (TurretService counts them), SellValue (base).
 -- Falling stacks (user request 2026-12-15, GameConfig.Placement.Fall): a stacked piece stands on everything under its
 -- footprint whose top meets its floor; once the last of those is gone (destroyed, sold, picked up, moved) it drops onto
@@ -1310,15 +1312,25 @@ function PlacementService:DropTurret(d)
 	return c
 end
 
--- the structure is gone: its turrets drop (deferred, because callers loop over the placed list)
-function PlacementService:DestroyAndDrop(obj)
+-- obj leaves the map (destroyed, sold, picked up): the turrets mounted on it don't go with it, they fall onto what is
+-- under them (DropTurret, deferred because callers loop over the placed list). returnToOwner puts obj itself back in
+-- its owner's bag (a pick-up); the turrets never pass through the bag.
+function PlacementService:RemoveAndDrop(obj, returnToOwner: boolean)
 	local drops = self:TakeMounted(obj)
-	self:Remove(obj, false)
+	-- off the map (DropTurret builds the turrets again; anything else mounted goes back to its owner's bag)
+	for _, c in pairs(obj.Children) do self:Remove(c, c.Category ~= "Turret") end
+	self:Remove(obj, returnToOwner)
 	if #drops > 0 then
 		task.defer(function()
 			for _, d in ipairs(drops) do self:DropTurret(d) end
 		end)
 	end
+	return #drops
+end
+
+-- the structure is gone: its turrets drop
+function PlacementService:DestroyAndDrop(obj)
+	return self:RemoveAndDrop(obj, false)
 end
 
 -- o's support (or one of them) went: it keeps standing while anything else holds it up, else it falls.
@@ -1482,26 +1494,17 @@ function PlacementService:Swap(player, uid, placedId)
 	return true, "Swapped"
 end
 
--- bag slots needed to take obj back: itself and the turrets mounted on it (pieces stacked on it fall instead)
-local function countTree(obj)
-	local n = 1
-	for _, c in pairs(obj.Children) do n += countTree(c) end
-	return n
-end
-
+-- Picks up one of the player's placed things into the bag. Only the thing itself needs a bag slot: the turrets mounted
+-- on a structure fall onto what is under it (RemoveAndDrop), and pieces stacked on it fall too (Settle).
 function PlacementService:Pickup(player, id)
 	local obj = type(id) == "string" and placed[id]
-	if not obj then return end
+	if not obj or obj.Dead then return end
 	if obj.Owner ~= player then notify(player, "That isn't yours", "error") return end
 	local st = RunPlayerService:Get(player)
 	if not st then return end
-	local need = countTree(obj)
-	for _, c in pairs(obj.Children) do
-		if c.Owner ~= player then notify(player, "Someone else's turret is mounted on it", "error") return end
-	end
-	local free = player:GetAttribute("InventoryMax") - #st.Inventory
-	if free < need then notify(player, "Not enough inventory space", "error") return end
-	self:Remove(obj, true)
+	local free = (player:GetAttribute("InventoryMax") or 0) - #st.Inventory
+	if free < 1 then notify(player, "Not enough inventory space", "error") return end
+	self:RemoveAndDrop(obj, true)
 	notify(player, "Picked up " .. obj.Item.Name, "success")
 end
 
@@ -1568,53 +1571,22 @@ function PlacementService:Move(player, id, spec)
 	return true, "Moved " .. item.Name
 end
 
-local function treeValue(obj)
-	local v = tonumber(obj.Entry.SellValue) or 0
-	for _, c in pairs(obj.Children) do v += treeValue(c) end
-	return v
-end
-
 -- Sells a placed thing for Coins. See the header for what happens to things mounted on it.
 function PlacementService:Sell(player, id)
 	if not runActive() then notify(player, "No run in progress", "error") return end
 	local obj = type(id) == "string" and placed[id]
 	if not obj or obj.Dead then return end
 	if obj.Owner ~= player then notify(player, "That isn't yours", "error") return end
-	local st = RunPlayerService:Get(player)
-	if not st then return end
+	if not RunPlayerService:Get(player) then return end
 
-	local own, others, needOwn = {}, {}, 0
-	for _, c in pairs(obj.Children) do
-		if c.Owner == player then
-			table.insert(own, c)
-			needOwn += countTree(c)
-		else
-			table.insert(others, c)
-		end
-	end
-	local free = (player:GetAttribute("InventoryMax") or 0) - #st.Inventory
-	local returnOwn = free >= needOwn
-
-	local total, returned, soldExtra = 0, 0, 0
-	for _, c in ipairs(others) do self:Remove(c, true) end
-	for _, c in ipairs(own) do
-		if returnOwn then
-			returned += countTree(c)
-			self:Remove(c, true)
-		else
-			soldExtra += countTree(c)
-			total += treeValue(c)
-			self:Remove(c, false)
-		end
-	end
-	total += tonumber(obj.Entry.SellValue) or 0
-	self:Remove(obj, false)
+	-- only the thing itself is sold: the turrets mounted on it fall onto what is under it (RemoveAndDrop)
+	local total = tonumber(obj.Entry.SellValue) or 0
+	local fell = self:RemoveAndDrop(obj, false)
 
 	total = math.floor(total * (GameConfig.Selling.PlacedSellFrac or 1) * AugmentService:Mult(player, "SellValueMult") * (1 + require(script.Parent.LuckService):UpgradeValue(player, "SellValue")))
 	if total > 0 then RunPlayerService:AddCoins(player, total) end
 	local msg = ("Sold %s for %d Coins"):format(obj.Item.Name, total)
-	if returned > 0 then msg ..= (" (%d mounted item%s back in your bag)"):format(returned, returned == 1 and "" or "s") end
-	if soldExtra > 0 then msg ..= (" (bag full: %d mounted item%s sold too)"):format(soldExtra, soldExtra == 1 and "" or "s") end
+	if fell > 0 then msg ..= (" (%d turret%s on it fell)"):format(fell, fell == 1 and "" or "s") end
 	notify(player, msg, "success")
 end
 
