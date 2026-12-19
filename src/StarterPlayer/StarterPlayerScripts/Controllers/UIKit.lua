@@ -1348,9 +1348,10 @@ function UIKit.traitName(id)
 	return t and t.Name or (id and tostring(id)) or nil
 end
 
-function UIKit.traitDescription(id)
+-- item (optional): the text on that item (a structure shows its trait without the regen part, Traits.DescriptionFor)
+function UIKit.traitDescription(id, item)
 	local t = id and Traits.ById[id]
-	return t and t.Description or nil
+	return t and Traits.DescriptionFor(t, item) or nil
 end
 
 function UIKit.mutationMult(id)

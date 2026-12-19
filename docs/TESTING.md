@@ -675,7 +675,7 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 
 ### Waves and Living Walls (2026-12-16)
 1. Wave 1 of Grasslands spawns 50 monsters (was 100); a Thistle Walker has 160 health at wave 1 (was 80).
-2. DEBUG Skip to boss until Living Walls is offered: its card says "Structures heal 0.5% max health per second". Pick it, stand by a damaged wall: a 234-health Wooden Fence heals about 1.2 a second.
+2. (Living Walls is retired since 2026-12-19: structures don't heal. See "No structure regen" below.)
 
 ### Label glint everywhere (2026-12-16, round 2)
 1. Play and start a solo run. Watch for 10 s: a gold light runs across one label's words about every second (menu names, START WAVE, AUTO WAVE, the right column titles, the Coin and Luck numbers), never more than one or two at once, and the same label not again within 6 s.
@@ -1353,4 +1353,19 @@ Coins stay, free for upgrades. Studio saves are in memory, so every Play starts 
    wave fought all at night ends in `1.00`. Desert (no day and night): always `0.00`.
 8. `python tools/balance/playlog_extract.py <the log>`: the run's summary line adds "| N of M wave(s) mostly at night"
    when some were; an older log (no `night` column) reads as before, also together with a new one in the same call.
+9. Output stays clean.
+
+### No structure regen (2026-12-19)
+1. ADMIN > ITEMS: give an Infinite wall, a Divine brazier, a Cosmic war bell, a Common wall with the Ironclad trait and a
+   turret with Mending. Place them all (STRUCTURES / TURRETS panels).
+2. Stand by each structure and press DEBUG Hit structure 30% (ADMIN > TOOLS). Its health bar drops and stays down for a
+   full minute, also between waves. Its card (click it) has no regen line; the Common wall's trait reads
+   "Ironclad: +40% health".
+3. Admin-give a structure with the Immortal trait: the bag card's tooltip reads "Trait: +100% health".
+4. Trait Reroll a structure ten times: Mending never lands. SHOP > Trait Rerolls odds: the Structures list has no Mending,
+   Ironclad reads "+40% health" and Immortal "+100% health".
+5. DEBUG Skip to boss and pick augments ten times: Living Walls is never offered.
+6. Hit the Mending turret (let a monster reach it): its health climbs back, about 1.5% of its health a second.
+7. A barracks: a soldier that was hurt heals while it stands idle, as before.
+8. An old checkpoint that had Living Walls picked continues fine: the augment shows, structures still don't heal.
 9. Output stays clean.

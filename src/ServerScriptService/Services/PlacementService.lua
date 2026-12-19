@@ -2046,23 +2046,17 @@ function PlacementService:Init()
 		if not ok then warn("[PlacementService] Sell: " .. tostring(err)) end
 	end)
 
-	-- regeneration (1 s tick)
+	-- regeneration (1 s tick): turrets with a healing trait (Mending, Immortal). Structures never heal (user request
+	-- 2026-12-19, "remove regen on structures"): no regen of their own or from traits (Util.ItemStats), and the Living
+	-- Walls augment is retired (an old checkpoint that has it gets nothing from it)
 	task.spawn(function()
 		while true do
 			task.wait(1)
 			for _, obj in pairs(placed) do
-				local regen = obj.Stats.Regen or 0
-				if obj.Category == "Structure" then regen += obj.MaxHealth * AugmentService:Sum(obj.Owner, "StructureRegen", "PctPerSecond") end
-				if regen > 0 and obj.Health < obj.MaxHealth then
-					if obj.Cells then -- standing rooms heal; fallen ones stay down
-						for _, c in ipairs(obj.Cells) do
-							if not c.Dead then c.Health = math.min(c.Max, c.Health + regen * c.Max / obj.MaxHealth) end
-						end
-						sumCells(obj)
-					else
-						obj.Health = math.min(obj.MaxHealth, obj.Health + regen)
-						obj.Model:SetAttribute("Health", obj.Health)
-					end
+				local regen = obj.Category ~= "Structure" and (obj.Stats.Regen or 0) or 0
+				if regen > 0 and obj.Health < obj.MaxHealth and obj.Model then
+					obj.Health = math.min(obj.MaxHealth, obj.Health + regen)
+					obj.Model:SetAttribute("Health", obj.Health)
 				end
 			end
 		end

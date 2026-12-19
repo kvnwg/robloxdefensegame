@@ -96,7 +96,9 @@ function RollOdds.TraitProbs(category: string)
 	end
 	for _, t in ipairs(Traits.List) do
 		if table.find(t.AppliesTo, category) then
-			table.insert(list, { Id = t.Id, Name = t.Name, Description = t.Description, P = t.Weight / total })
+			-- a structure's list shows its structure text (structures don't heal: Traits.DescriptionFor)
+			local text = (category == "Structure" and t.StructureDescription) or t.Description
+			table.insert(list, { Id = t.Id, Name = t.Name, Description = text, P = t.Weight / total })
 		end
 	end
 	return list

@@ -315,7 +315,7 @@ return {
 		SlotSnap = 4,             -- turrets snap to a free room/platform slot within this distance (studs)
 		MaxPlacedPerPlayer = 80,
 		EnemyAttackRange = 1.5,   -- gap at which enemies hit a structure
-		MendingRegenFraction = 0.01, -- base regen (fraction of max HP/s) for a Regen trait on an item with 0 regen
+		MendingRegenFraction = 0.01, -- base regen (fraction of max HP/s) for a Regen trait on an item with 0 regen (turrets only: structures don't heal since 2026-12-19)
 		ChainRange = 18,          -- lightning jump distance
 		ChainFalloff = 0.7,       -- damage multiplier per jump
 	},

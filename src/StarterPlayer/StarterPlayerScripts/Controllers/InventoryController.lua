@@ -527,7 +527,7 @@ function InventoryController:Start()
 		UIKit.rarityFrame(card, it.Rarity, { Stroke = rst })
 		rst:SetAttribute("TierThickness", rst.Thickness)
 		UIKit.listIn(card, i)
-		local traitTip = UIKit.traitDescription(e.Trait)
+		local traitTip = UIKit.traitDescription(e.Trait, it)
 		UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", " .. NumberFormat.Odds(it.Chance or 0) .. ")"
 			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. "\nTap to select for selling")
 

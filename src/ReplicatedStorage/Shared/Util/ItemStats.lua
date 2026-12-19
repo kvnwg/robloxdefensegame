@@ -1,5 +1,7 @@
 -- ItemStats: an item's final stats with its mutation and trait applied.
 -- Mutation multiplies Damage, Health and Regen; trait modifiers multiply their stat.
+-- Structures never heal (user request 2026-12-19, "remove regen on structures"): no Regen for them, whatever the data,
+-- trait or mutation (a barracks' soldiers heal by Util.BarracksMath, not this).
 local Data = script.Parent.Parent:WaitForChild("Data")
 local Mutations = require(Data:WaitForChild("Mutations"))
 local Traits = require(Data:WaitForChild("Traits"))
@@ -15,7 +17,9 @@ function ItemStats.Compute(item, mutationId: string?, traitId: string?)
 	out.Splash = item.Splash or 0
 	out.CoinBonus = 1
 	local trait = traitId and Traits.ById[traitId]
-	if trait and trait.Modifiers.Regen and (out.Regen or 0) == 0 and out.Health then
+	if item.Category == "Structure" then
+		out.Regen = nil
+	elseif trait and trait.Modifiers.Regen and (out.Regen or 0) == 0 and out.Health then
 		out.Regen = out.Health * GameConfig.Placement.MendingRegenFraction
 	end
 	local mutation = mutationId and Mutations.ById[mutationId]
