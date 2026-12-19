@@ -1015,6 +1015,9 @@ the rebirths (`GameConfig.Placement.Limits` `WaveStep` 25, `WaveSlotsMax` 3; `Lu
    (it pops in with a gold ring and a gold "NEW SLOT" tag, and a level-up sound) holding your next best turret,
    EQUIP BEST bounces once, and it reads "Turrets 3/4 · Structures 0/4". Place the 4th turret and a 4th wall: both
    work. Desktop and phone screenshots of the moment, saved in `docs/design-review/run-slots/`.
+   The roll pill ("Rolling resumes next wave") stays shut while the NEW SLOT tag shows and opens about 0.3 s after the
+   tag goes, on a phone too, and never blinks in over the new card before the tag (after a wave that opens a slot it
+   waits up to 1.2 s for the tag, 2026-12-18).
    Again from a fresh admin start at wave 24 with every bar turret placed (the bar empty and hidden): when wave 25
    ends the bar shows by itself, with the new 4th slot holding your best bag turret and popping in the same way. With
    no turret in the bag the bar stays hidden and the slot pops the next time it shows (EQUIP BEST).
@@ -1082,12 +1085,15 @@ of AUTO WAVE countdown after the buff), `GameConfig.AutoRoll.FirstRoundHoldMax` 
    108 wide; all three fit beside the Coins chip on desktop and phone).
 2. Rebirth tab: the Rebirth menu fills the page: the next step's requirement in gold, the progress bar ("Solo: wave
    0/50"), what you keep and lose, REBIRTH. Rebirth Stats opens inside the tab and fits it.
-3. A fresh profile (admin PROGRESS: set as new player), a solo run, admin PLAY: jump to wave 50 and clear it: a toast
-   "Rebirth unlocked! Upgrade > Rebirth, in the lobby"; a red dot on the Upgrade tile and on the Rebirth pill. Back in
-   the lobby, REBIRTH works.
+3. A fresh profile (admin PROGRESS: set as new player), a solo run, admin PLAY: jump to wave 50 and clear it: no toast
+   (D34; the Output has "[Toasts] held back ... Rebirth unlocked!"); a red dot on the Upgrade tile and on the Rebirth
+   pill. Back in the lobby, REBIRTH works.
 4. In a run: the tab is there, shows your progress, and its button reads "Finish run" (greyed).
 5. Old ways in (the Rebirth Stats button, anything that opened "Rebirth") open the tab.
 6. Screenshots of the tab, lobby and run, desktop and phone.
+7. On a phone (Device emulator): REBIRTH / "Finish run" and the purple Rebirth Stats button are small there (the tab is
+   scaled to fit), but each has a 44 px touch area: a tap just under the visible button still works (REBIRTH shows its
+   message, Rebirth Stats opens). On desktop nothing changes.
 
 ### Rare pull lands in its bag button (2026-12-18)
 "when soemthign rare is rolled, there is like a splash animation in either the turret or structures at the bottom,
