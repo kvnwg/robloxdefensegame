@@ -42,6 +42,10 @@ local BagCatch = require(script.Parent.BagCatch)
 local PullCutscene = {}
 
 local SU, CA = RP.Surge, RP.Cataclysm
+-- the effect images (rings, glows, glints, glass, the cracks; RP.FxImages, drawn by tools/vfx/texgen.py): every ring,
+-- crack, spark and glass piece is one of them since the user's 2026-12-19 "it looked super cheap the way the cracks inn
+-- the screen looked, and the circle around it looked cheap" (they were drawn with frames and UIStroke outlines)
+local FX = RP.FxImages or {}
 local player = Players.LocalPlayer
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
@@ -90,6 +94,27 @@ local function frame(props, parent)
 	end
 	f.Parent = parent
 	return f
+end
+
+local function image(props, parent)
+	local i = Instance.new("ImageLabel")
+	i.BackgroundTransparency = 1
+	i.BorderSizePixel = 0
+	for k, v in pairs(props) do
+		i[k] = v
+	end
+	i.Parent = parent
+	return i
+end
+
+-- one glass piece of the FxImages.Shards sheet (cells x cells pieces)
+local function glassPiece(props, parent)
+	local cells = FX.ShardsCells or 2
+	local cell = math.random(0, cells * cells - 1)
+	props.Image = FX.Shards
+	props.ImageRectSize = Vector2.new(256, 256)
+	props.ImageRectOffset = Vector2.new(cell % cells, cell // cells) * 256
+	return image(props, parent)
 end
 
 local function circle(f)
@@ -445,17 +470,18 @@ function D:Flash(color, from, fade, delay, under)
 	return f
 end
 
--- an expanding ring (stroke only) at `pos` (offset px in the scene)
+-- a shockwave at `pos` (offset px in the scene): FxImages.Ring, a bright rim with a streaked trail inside it, its rim
+-- growing from `from` to `to` px across, turning a little and fading. (A UIStroke outline until 2026-12-19, "the circle
+-- around it looked cheap"; `thick` is unused since: the rim's width grows with the ring.)
 function D:Ring(parent, pos, color, from, to, t, thick, z)
-	local r = circle(frame({ Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(pos.X, pos.Y),
-		Size = UDim2.fromOffset(from, from), BackgroundTransparency = 1, ZIndex = z or 3 }, parent))
-	local st = Instance.new("UIStroke")
-	st.Color = color
-	st.Thickness = thick or 6 * self.s
-	st.Parent = r
-	self:Tw(r, t, { Size = UDim2.fromOffset(to, to) }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-	self:Tw(st, t, { Transparency = 1, Thickness = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	local k = 1 / (FX.RingRim or 0.88)
+	local rot = math.random() * 360
+	local r = image({ Name = "Ring", Image = FX.Ring, ImageColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(pos.X, pos.Y), Size = UDim2.fromOffset(from * k, from * k), Rotation = rot, ZIndex = z or 3 }, parent)
+	self:Tw(r, t, { Size = UDim2.fromOffset(to * k, to * k), Rotation = rot + 30 }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+	self:Tw(r, t, { ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	self:After(t + 0.05, function() r:Destroy() end)
+	_ = thick
 	return r
 end
 
@@ -538,9 +564,8 @@ function D:MakeOrb()
 		Size = UDim2.fromScale(0.42, 0.22), Rotation = -28, BackgroundColor3 = WHITE, BackgroundTransparency = 0.45, ZIndex = 4 }, holder))
 	local q = label(holder, { Name = "Q", Text = "?", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53),
 		Size = UDim2.fromScale(0.62, 0.62), ZIndex = 5, Stroke = 3.5 * s })
-	local cracks = frame({ Name = "Cracks", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 6 }, holder)
 	local orb = { Holder = holder, Scale = sc, Body = body, Q = q, Glow = glowFill, GlowHolder = glowHolder,
-		Outline = outline, Gloss = gloss, Cracks = cracks, Size = size }
+		Outline = outline, Gloss = gloss, Size = size }
 	function orb.SetColor(c)
 		grad.Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, c:Lerp(WHITE, 0.45)),
@@ -729,9 +754,11 @@ function D:Charge()
 			local r = orb.Size * (self.orbRest or 1) * 0.5 * C.Radius * (0.8 + math.random() * 0.5)
 			local a = math.random() * math.pi * 2
 			local size = C.Size * self.s * (0.7 + math.random() * 0.7)
-			local f = circle(frame({ Name = "Charge", AnchorPoint = Vector2.new(0.5, 0.5),
+			-- a soft spark (FxImages.Glow: a hot core in a bloom, so it is drawn 2.6x the spark's size)
+			size *= 2.6
+			local f = image({ Name = "Charge", Image = FX.Glow, ImageColor3 = orb.Color:Lerp(WHITE, 0.55), AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromOffset(c.X + math.cos(a) * r, c.Y + math.sin(a) * r), Size = UDim2.fromOffset(size, size),
-				BackgroundColor3 = orb.Color:Lerp(WHITE, 0.55), BackgroundTransparency = 0.1, ZIndex = 4 }, self.climb or self.stage))
+				ZIndex = 4 }, self.climb or self.stage)
 			local t = C.Time * (0.8 + math.random() * 0.4)
 			self:Tw(f, t, { Position = UDim2.fromOffset(c.X, c.Y), Size = UDim2.fromOffset(size * 0.3, size * 0.3) },
 				Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -801,17 +828,16 @@ function D:Hold()
 	AudioController.StopSound(SU.Riser)
 	if orb then
 		local pos = orb.Holder.AbsolutePosition + orb.Holder.AbsoluteSize * 0.5 - self.scene.AbsolutePosition
+		-- three rings of light (FxImages.Ring) collapse into the orb
 		for i = 1, 3 do
-			local r = circle(frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(pos.X, pos.Y),
-				Size = UDim2.fromOffset(orb.Size * (2 + i * 0.6), orb.Size * (2 + i * 0.6)), BackgroundTransparency = 1, ZIndex = 4 }, self.stage))
-			local st = Instance.new("UIStroke")
-			st.Color = orb.Color
-			st.Thickness = 5 * s
-			st.Transparency = 0.2
-			st.Parent = r
-			self:Tw(r, 0.22, { Size = UDim2.fromOffset(4, 4) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, (i - 1) * 0.03)
+			local d = orb.Size * (2 + i * 0.6) / (FX.RingRim or 0.88)
+			local r = image({ Name = "Ring", Image = FX.Ring, ImageColor3 = orb.Color:Lerp(WHITE, 0.25), ImageTransparency = 0.3,
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(pos.X, pos.Y), Size = UDim2.fromOffset(d, d),
+				Rotation = math.random() * 360, ZIndex = 4 }, self.stage)
+			self:Tw(r, 0.22, { Size = UDim2.fromOffset(4, 4), ImageTransparency = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, (i - 1) * 0.03)
 			self:After(0.3, function() r:Destroy() end)
 		end
+		_ = s
 		orb.SetColor(WHITE)
 		self:Tw(orb.Scale, 0.26, { Scale = 6 / orb.Size }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		self:Tw(orb.Q, 0.12, { TextTransparency = 1 })
@@ -826,7 +852,8 @@ function D:Hold()
 	self:Tw(self.dim, 0.15, { BackgroundTransparency = 1 - SU.HoldDim })
 end
 
--- shards, sparks and a few big soft blobs flying past the camera, from `c` (px)
+-- glass pieces, glints and a few big soft glows flying past the camera, from `c` (px) (FxImages Shards, Glint, Glow;
+-- flat frames until 2026-12-19)
 function D:Burst(c, count, big, color, distance)
 	local s = self.s
 	local vp = self.vp
@@ -835,31 +862,37 @@ function D:Burst(c, count, big, color, distance)
 	for i = 1, count do
 		local a = math.random() * math.pi * 2
 		local spark = i % 3 == 0
-		local w = spark and 6 * s or (4 + math.random() * 5) * s
-		local h = spark and 6 * s or (18 + math.random() * 34) * s
-		local f = frame({ Name = "Shard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(c.X, c.Y),
-			Size = UDim2.fromOffset(w, h), Rotation = math.deg(a) + 90, BackgroundColor3 = (i % 4 == 0) and WHITE or color:Lerp(WHITE, math.random() * 0.5),
-			ZIndex = 2 }, self.fx)
-		if spark then circle(f) end
+		local size, f
+		local rot = math.random() * 360
+		if spark then
+			size = (18 + math.random() * 16) * s
+			f = image({ Name = "Spark", Image = FX.Glint, ImageColor3 = color:Lerp(WHITE, 0.6), AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset(c.X, c.Y), Size = UDim2.fromOffset(size, size), Rotation = rot % 45, ZIndex = 2 }, self.fx)
+		else
+			size = (16 + math.random() ^ 1.5 * 36) * s
+			f = glassPiece({ Name = "Shard", ImageColor3 = (i % 4 == 0) and WHITE or color:Lerp(WHITE, 0.35 + math.random() * 0.4),
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(c.X, c.Y), Size = UDim2.fromOffset(size, size),
+				Rotation = rot, ZIndex = 2 }, self.fx)
+		end
 		local d = reach * (0.35 + math.random() * 0.65)
 		local t = B.Time * (0.6 + math.random() * 0.5)
-		self:Tw(f, t, { Position = UDim2.fromOffset(c.X + math.cos(a) * d, c.Y + math.sin(a) * d), Size = UDim2.fromOffset(w * 0.5, h * 0.3) },
-			Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-		self:Tw(f, t * 0.6, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, t * 0.4)
+		local grow = spark and 0.6 or 1.5
+		self:Tw(f, t, { Position = UDim2.fromOffset(c.X + math.cos(a) * d, c.Y + math.sin(a) * d), Size = UDim2.fromOffset(size * grow, size * grow),
+			Rotation = rot + (spark and 0 or (math.random() - 0.5) * 540) }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+		self:Tw(f, t * 0.6, { ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, t * 0.4)
 		self:After(t + 0.05, function() f:Destroy() end)
 	end
 	for _ = 1, big do
 		local a = math.random() * math.pi * 2
-		local size = (80 + math.random() * 90) * s
-		local holder = frame({ Name = "Blob", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(c.X, c.Y),
-			Size = UDim2.fromOffset(size * 0.3, size * 0.3), BackgroundTransparency = 1, ZIndex = 3 }, self.fx)
-		local g = softGlow(holder, color:Lerp(WHITE, 0.3), 0.85, 3)
+		local size = (110 + math.random() * 120) * s
+		local g = image({ Name = "Blob", Image = FX.Glow, ImageColor3 = color:Lerp(WHITE, 0.3), ImageTransparency = 0.15,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(c.X, c.Y), Size = UDim2.fromOffset(size * 0.3, size * 0.3),
+			ZIndex = 3 }, self.fx)
 		local d = reach * 1.3
 		local t = 0.45 + math.random() * 0.2
-		self:Tw(holder, t, { Position = UDim2.fromOffset(c.X + math.cos(a) * d, c.Y + math.sin(a) * d), Size = UDim2.fromOffset(size * 2.4, size * 2.4) },
-			Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		self:Tw(g, t, { GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		self:After(t + 0.05, function() holder:Destroy() end)
+		self:Tw(g, t, { Position = UDim2.fromOffset(c.X + math.cos(a) * d, c.Y + math.sin(a) * d), Size = UDim2.fromOffset(size * 2.4, size * 2.4),
+			ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		self:After(t + 0.05, function() g:Destroy() end)
 	end
 end
 
@@ -1198,17 +1231,20 @@ end
 function D:Sparkles(parent, c, w, h, count, up)
 	local s = self.s
 	for _ = 1, count do
-		local size = (3 + math.random() * 5) * s
-		local f = circle(frame({ Name = "Sparkle", AnchorPoint = Vector2.new(0.5, 0.5),
+		local size = (12 + math.random() * 16) * s
+		local rot = math.random() * 45
+		local f = image({ Name = "Sparkle", Image = FX.Glint, AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(c.X + (math.random() - 0.5) * w, c.Y + (math.random() - 0.5) * h),
-			Size = UDim2.fromOffset(size, size), BackgroundColor3 = self.color:Lerp(WHITE, 0.4 + math.random() * 0.6),
-			BackgroundTransparency = 1, ZIndex = 2 }, parent))
+			Size = UDim2.fromOffset(size * 0.4, size * 0.4), Rotation = rot, ImageColor3 = self.color:Lerp(WHITE, 0.4 + math.random() * 0.6),
+			ImageTransparency = 1, ZIndex = 2 }, parent)
 		local delay = math.random() * 0.8
 		local t = 0.9 + math.random() * 0.8
 		local dy = (up and -1 or 1) * (40 + math.random() * 90) * s
-		self:Tw(f, 0.2, { BackgroundTransparency = 0.1 }, nil, nil, delay)
-		self:Tw(f, t, { Position = f.Position + UDim2.fromOffset((math.random() - 0.5) * 30 * s, dy) }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, delay)
-		self:Tw(f, 0.35, { BackgroundTransparency = 1 }, nil, nil, delay + t - 0.35)
+		-- it opens, twinkles as it drifts, and closes
+		self:Tw(f, 0.2, { ImageTransparency = 0, Size = UDim2.fromOffset(size, size) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, delay)
+		self:Tw(f, t, { Position = f.Position + UDim2.fromOffset((math.random() - 0.5) * 30 * s, dy), Rotation = rot + 50 },
+			Enum.EasingStyle.Sine, Enum.EasingDirection.Out, delay)
+		self:Tw(f, 0.35, { ImageTransparency = 1, Size = UDim2.fromOffset(size * 0.3, size * 0.3) }, nil, nil, delay + t - 0.35)
 		self:After(delay + t + 0.05, function() f:Destroy() end)
 	end
 end
@@ -1245,7 +1281,7 @@ function D:Showcase(k)
 		local t0 = self.t
 		local spin = W.SpinTime * k
 		self:Every(function(t)
-			if not m.Frame.Parent then return end
+			if not m.Frame.Parent or m.Flown then return end
 			local u = t - t0
 			local yaw
 			if u < spin then
@@ -1305,9 +1341,9 @@ end
 -- RollPresentation.BagCatch). BagCatch owns that flight and its tweens: until 2026-12-18 a star and 16 random shards
 -- here were the cutscene's own tweens, and the cleanup 0.12 s after the landing cancelled them, so the shards stood
 -- frozen on the button for a second ("literally like just a freeze frame of a bunch of lines").
-function D:FlyToBag(from)
+function D:FlyToBag(from, view)
 	local ok, err = pcall(BagCatch.Fly, {
-		From = self.scene.AbsolutePosition + from, Category = self.result.Category, Tier = self.tierId,
+		From = self.scene.AbsolutePosition + from, Category = self.result.Category, Tier = self.tierId, View = view,
 		Low = self.low, Sound = SU.StarSound, TimeScale = self:scale(),
 	})
 	if not ok then
@@ -1339,11 +1375,17 @@ end
 function D:SurgeReturn()
 	local s = self.s
 	local from = self.cpx
-	-- the card shrinks to a point of light
+	-- the item's own picture flies into its bag button (BagCatch takes its drawn ViewportFrame; 2026-12-19, "the splash
+	-- on the button was awful"); the rest of the card fades
+	local m = self.showModel
+	local view = m and m.Frame and m.Frame.Parent and m.Frame or nil
+	if m and view then m.Flown = true end
 	for _, holder in ipairs({ self.card, self.cardText }) do
 		if holder then
 			for _, d in ipairs(holder:GetDescendants()) do
-				if d:IsA("TextLabel") then
+				if d == view or (view and d:IsDescendantOf(view)) then
+					continue
+				elseif d:IsA("TextLabel") then
 					self:Tw(d, 0.12, { TextTransparency = 1 })
 				elseif d:IsA("ViewportFrame") then
 					self:Tw(d, 0.12, { ImageTransparency = 1, Size = UDim2.fromOffset(10, 10) })
@@ -1362,80 +1404,73 @@ function D:SurgeReturn()
 		if self.cardText then self.cardText:Destroy() end
 	end)
 	self:Flash(WHITE, 0.6, 0.2)
-	self:FlyToBag(from)
+	self:FlyToBag(from, view)
 	AudioController.MomentReset(0.8)
 	self:ReturnCommon(SU.ReturnTime)
 	_ = s
 end
 
 ---------------------------------------------------------------- CATACLYSM
--- jagged cracks from the orb to the screen edges (white, with a tier-coloured glow); returns the branches
+-- The cracks in the screen (CATACLYSM): FxImages Fissure (a white-hot core) over FissureGlow (its glow in the tier
+-- colour), centred on the orb, turned at random and sized to reach the far corners. They snap through their three
+-- growth stages (CA.CrackStages), each with a punch, a flare and a knock. Until 2026-12-19 they were chains of thin
+-- frames: "it looked super cheap the way the cracks inn the screen looked".
 function D:Cracks(c)
-	local s = self.s
 	local vp = self.vp
-	local holder = frame({ Name = "Cracks", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4 }, self.fx)
-	local branches = {}
-	local n = CA.CrackBranches
-	local function seg(a, b, w, color, alpha, z)
-		local d = b - a
-		local f = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((a.X + b.X) * 0.5, (a.Y + b.Y) * 0.5),
-			Size = UDim2.fromOffset(d.Magnitude + w * 0.6, w), Rotation = math.deg(math.atan2(d.Y, d.X)), BackgroundColor3 = color,
-			BackgroundTransparency = 1, ZIndex = z }, holder)
-		f:SetAttribute("Alpha", alpha)
-		return f
+	local far = Vector2.new(math.max(c.X, vp.X - c.X), math.max(c.Y, vp.Y - c.Y)).Magnitude
+	local size = far * 2 * 1.04
+	local holder = frame({ Name = "Cracks", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(c.X, c.Y),
+		Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = 4 }, self.fx)
+	local sc = Instance.new("UIScale")
+	sc.Parent = holder
+	local rot = math.random() * 360
+	local cr = { Holder = holder, Scale = sc, Glow = {}, Core = {}, Stage = 0,
+		Rest = { CA.CrackGlow or 0.15, CA.CrackCore or 0 } }
+	cr.Now = { cr.Rest[1], cr.Rest[2] }
+	for k = 1, 3 do
+		cr.Glow[k] = image({ Name = "Glow" .. k, Image = FX.FissureGlow[k], ImageColor3 = self.color, ImageTransparency = 1,
+			Size = UDim2.fromScale(1, 1), Rotation = rot, ZIndex = 1 }, holder)
+		cr.Core[k] = image({ Name = "Core" .. k, Image = FX.Fissure[k], ImageColor3 = self.color:Lerp(WHITE, 0.8), ImageTransparency = 1,
+			Size = UDim2.fromScale(1, 1), Rotation = rot, ZIndex = 2 }, holder)
 	end
-	for i = 1, n do
-		local a = (i - 1) / n * math.pi * 2 + (math.random() - 0.5) * 0.7
-		local p = c + Vector2.new(math.cos(a), math.sin(a)) * SU.OrbSize * s * 0.45
-		local segs = {}
-		for _ = 1, 40 do
-			a += (math.random() - 0.5) * 0.9
-			local len = (35 + math.random() * 70) * s
-			local q = p + Vector2.new(math.cos(a), math.sin(a)) * len
-			table.insert(segs, { seg(p, q, 9 * s, self.color, 0.55, 1), seg(p, q, 2.5 * s, WHITE, 0, 2) })
-			if math.random() < 0.25 then -- a short twig
-				local ta = a + (math.random() < 0.5 and -1 or 1) * (0.6 + math.random() * 0.5)
-				local tq = q + Vector2.new(math.cos(ta), math.sin(ta)) * len * 0.6
-				table.insert(segs, { seg(q, tq, 6 * s, self.color, 0.6, 1), seg(q, tq, 1.8 * s, WHITE, 0.1, 2) })
+	for k, at in ipairs(CA.CrackStages or { 0, 0.07, 0.15 }) do
+		self:After(at, function()
+			if not holder.Parent then return end
+			cr.Stage = k
+			for j = 1, 3 do
+				cr.Glow[j].ImageTransparency = j == k and 0 or 1
+				cr.Core[j].ImageTransparency = j == k and cr.Now[2] or 1
 			end
-			p = q
-			if p.X < -20 or p.Y < -20 or p.X > vp.X + 20 or p.Y > vp.Y + 20 then
-				break
-			end
-		end
-		branches[i] = segs
-	end
-	-- they shoot out from the orb
-	local total = 0
-	for _, b in ipairs(branches) do total = math.max(total, #b) end
-	for _, b in ipairs(branches) do
-		for j, pair in ipairs(b) do
-			self:After(j / total * 0.12, function()
-				for _, f in ipairs(pair) do
-					f.BackgroundTransparency = f:GetAttribute("Alpha")
-				end
-			end)
-		end
-	end
-	self.crackHolder, self.branches = holder, branches
-	return branches
-end
-
--- lightning crawls along one crack
-function D:Crawl()
-	if self.low or not self.branches then return end
-	local b = self.branches[math.random(1, #self.branches)]
-	for j, pair in ipairs(b) do
-		self:After(j * 0.018, function()
-			local f = pair[2]
-			if f.Parent then
-				f.BackgroundColor3 = self.color:Lerp(WHITE, 0.6)
-				f.Size = UDim2.fromOffset(f.Size.X.Offset, 5 * self.s)
-				f.BackgroundTransparency = 0
-				self:Tw(f, 0.25, { BackgroundTransparency = 0.45, Size = UDim2.fromOffset(f.Size.X.Offset, 2.5 * self.s) })
+			self:Tw(cr.Glow[k], 0.3, { ImageTransparency = cr.Now[1] })
+			sc.Scale = CA.CrackPunch or 1.06
+			self:Tw(sc, 0.18, { Scale = 1 }, Enum.EasingStyle.Quad)
+			if k > 1 then
+				self:Sound("GlassCrack", { Volume = 0.55, Speed = 1 + 0.1 * k })
+				self:Shake(0.45, 0.1)
 			end
 		end)
 	end
+	self.crack = cr
+	return cr
+end
+
+-- the cracks fade to (glow, core) transparency over `t` (each from its rest value up by `add`)
+function D:CrackFade(addGlow, addCore, t)
+	local cr = self.crack
+	if not cr or not cr.Holder.Parent then return end
+	cr.Now = { math.min(1, cr.Rest[1] + addGlow), math.min(1, cr.Rest[2] + addCore) }
+	local k = math.max(cr.Stage, 1)
+	self:Tw(cr.Glow[k], t, { ImageTransparency = cr.Now[1] })
+	self:Tw(cr.Core[k], t, { ImageTransparency = cr.Now[2] })
+end
+
+-- a ritual beat: the cracks' glow flares with the heartbeat
+function D:Crawl()
+	local cr = self.crack
+	if not cr or not cr.Holder.Parent or cr.Stage < 1 then return end
+	local g = cr.Glow[cr.Stage]
+	g.ImageTransparency = math.max(0, cr.Now[1] - (CA.CrackFlare or 0.35))
+	self:Tw(g, 0.35, { ImageTransparency = cr.Now[1] })
 end
 
 function D:Fracture()
@@ -1471,23 +1506,7 @@ function D:Fracture()
 		self:Tw(orb.Scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Quad)
 		orb.Glow.BackgroundColor3 = WHITE
 		self:Tw(orb.Glow, 0.4, { BackgroundColor3 = orb.Color })
-		-- cracks on the orb itself: jagged lines from an impact point, kept inside the ball
-		local R = orb.Size * 0.5
-		local hit = Vector2.new(R + (math.random() - 0.5) * R * 0.5, R + (math.random() - 0.5) * R * 0.5)
-		for i = 1, 5 do
-			local a = (i - 1) / 5 * math.pi * 2 + (math.random() - 0.5) * 0.8
-			local p = hit
-			for _ = 1, 4 do
-				a += (math.random() - 0.5) * 1.1
-				local q = p + Vector2.new(math.cos(a), math.sin(a)) * R * (0.18 + math.random() * 0.14)
-				if (q - Vector2.new(R, R)).Magnitude > R * 0.94 then break end
-				local d = q - p
-				frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((p.X + q.X) * 0.5, (p.Y + q.Y) * 0.5),
-					Size = UDim2.fromOffset(d.Magnitude + 2, 2.5 * s), Rotation = math.deg(math.atan2(d.Y, d.X)),
-					BackgroundColor3 = WHITE, ZIndex = 6 }, orb.Cracks)
-				p = q
-			end
-		end
+		-- the cracks (D:Cracks) start at the orb's centre and run over it
 	end
 	local c = orb and (orb.Holder.AbsolutePosition + orb.Holder.AbsoluteSize * 0.5 - self.scene.AbsolutePosition) or self.cpx
 	self:Cracks(c)
@@ -1543,11 +1562,8 @@ function D:Blackout()
 	self:Tw(self.dim, 0.3, { BackgroundTransparency = 1 - CA.BlackoutDim })
 	AudioController.Moment({ World = 0.08, Seconds = 0.3 })
 	self:Sound("SubDrone")
-	if self.crackHolder then
-		for _, f in ipairs(self.crackHolder:GetChildren()) do
-			self:Tw(f, 0.4, { BackgroundTransparency = math.min(1, (f:GetAttribute("Alpha") or 0) + 0.45) })
-		end
-	end
+	-- the cracks stay lit over the black, a little softer
+	self:CrackFade(0.2, 0.15, 0.4)
 	if self.counter then
 		self:Tw(self.counter, 0.3, { TextTransparency = 0.4 })
 	end
@@ -1650,11 +1666,7 @@ function D:Ritual()
 		self:Tw(pill, 0.4, { Position = target - UDim2.fromOffset(0, 3 * s), BackgroundTransparency = 0.3 }, Enum.EasingStyle.Quart)
 		self.counterPill = pill
 	end
-	if self.crackHolder then
-		for _, f in ipairs(self.crackHolder:GetChildren()) do
-			self:Tw(f, 0.4, { BackgroundTransparency = math.min(1, (f:GetAttribute("Alpha") or 0) + (CA.RitualCracks or 0.6)) })
-		end
-	end
+	self:CrackFade(CA.RitualCracks or 0.6, CA.RitualCracks or 0.6, 0.4)
 	local root = rootOf()
 	if root then
 		local startColor = tierColorOf(self.ladder[#SU.Beats] or self.order)
@@ -1736,86 +1748,69 @@ function D:Implode()
 	if self.counterPill then
 		self:Tw(self.counterPill, 0.2, { BackgroundTransparency = 1 })
 	end
-	if self.crackHolder then
-		for _, f in ipairs(self.crackHolder:GetChildren()) do
-			self:Tw(f, 0.3, { BackgroundTransparency = 1 })
-		end
-	end
+	-- the cracks light up full again as the screen goes black: the glass is about to go
+	self:CrackFade(0, 0, 0.35)
 	self:Tw(self.dim, 0.35, { BackgroundTransparency = 0.03 })
 	self.camKick = 0.8
 end
 
--- the dark screen breaks into glass that flies out and falls, showing the world in full colour. Each pane of a
--- cols x rows grid is two shards split along a random cut (a hard step in a UIGradient's transparency; the two use
--- the same cut, one keeps each side), so on the first frame they tile the screen exactly, then come apart.
-function D:Shards()
-	local s = self.s
-	local vp = self.vp
-	local cells = (CA.Shatter.Cells or { 6, 5 })
-	local cols, rows = cells[1], cells[2]
-	if self.low then cols, rows = math.max(3, cols - 2), math.max(3, rows - 1) end
-	local cw, ch = vp.X / cols, vp.Y / rows
-	local dark = BLACK:Lerp(self.color, 0.05)
-	local light = BLACK:Lerp(self.color, 0.32)
-	local shards = {}
-	for i = 0, cols - 1 do
-		for j = 0, rows - 1 do
-			local cx, cy = (i + 0.5) * cw, (j + 0.5) * ch
-			local rot = math.random() * 360
-			local cut = 0.4 + math.random() * 0.2
-			local out = Vector2.new(cx, cy) - self.cpx
-			if out.Magnitude < 1 then out = Vector2.new(0, -1) end
-			local axis = Vector2.new(math.cos(math.rad(rot)), math.sin(math.rad(rot)))
-			for side = 0, 1 do
-				local f = frame({ Name = "Glass", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy),
-					Size = UDim2.fromOffset(cw + 2, ch + 2), BackgroundColor3 = WHITE, BackgroundTransparency = 0.03, ZIndex = 1 }, self.fx)
-				local g = Instance.new("UIGradient")
-				g.Rotation = rot
-				g.Color = ColorSequence.new(side == 0 and light or dark, side == 0 and dark or light)
-				g.Transparency = side == 0 and nseq({ { 0, 0 }, { cut, 0 }, { cut + 0.002, 1 }, { 1, 1 } })
-					or nseq({ { 0, 1 }, { cut, 1 }, { cut + 0.002, 0 }, { 1, 0 } })
-				g.Parent = f
-				-- outward from the centre of the screen, and apart along the cut
-				local apart = axis * (side == 0 and -1 or 1) * (120 + math.random() * 120) * s
-				local v = out.Unit * (450 + math.random() * 650) * s + apart + Vector2.new(0, -160 * s)
-				table.insert(shards, { F = f, P = Vector2.new(cx, cy), V = v, R = (math.random() - 0.5) * 420, Rot = 0, W = Vector2.new(cw + 2, ch + 2) })
-			end
-		end
+-- The SHATTER: the cracks blow out and the glass flies at the camera and falls (FxImages Shards; until 2026-12-19 the
+-- dark screen came apart in flat panes, "the shatter after them" in the user's cracks line). The pieces start along the
+-- cracks, fly out from the orb's spot, spin, grow as they come at the camera, fall and fade.
+function D:Glass()
+	local S, s, vp = CA.Shatter, self.s, self.vp
+	local n = math.floor((S.Glass or 34) * (self.low and SU.LowFx or 1))
+	local reach = vp.Magnitude * 0.5
+	local sz, sp = S.GlassSize or { 46, 150 }, S.Speed or { 420, 1250 }
+	local pieces = {}
+	for i = 1, n do
+		local a = math.random() * math.pi * 2
+		local r0 = reach * 0.85 * math.random() ^ 0.8
+		local p = self.cpx + Vector2.new(math.cos(a), math.sin(a)) * r0
+		local size = (sz[1] + (sz[2] - sz[1]) * math.random() ^ 1.7) * s
+		local f = glassPiece({ Name = "Glass", ImageColor3 = self.color:Lerp(WHITE, 0.4 + math.random() * 0.45),
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(p.X, p.Y), Size = UDim2.fromOffset(size, size),
+			Rotation = math.random() * 360, ZIndex = (i % 3 == 0) and 3 or 1 }, self.fx)
+		local v = Vector2.new(math.cos(a), math.sin(a)) * (sp[1] + (sp[2] - sp[1]) * math.random()) * s
+			+ Vector2.new(0, -(S.Lift or 220) * s * math.random())
+		table.insert(pieces, { F = f, P = p, V = v, R = (math.random() - 0.5) * 520, Rot = f.Rotation, W = size,
+			G = (S.Grow or 0.9) * (0.5 + math.random()) })
 	end
-	-- a bright crack line flashes along each pane's edges for a frame or two
 	local t0 = self.t
+	local life = S.Life or 0.95
 	local fn
 	fn = self:Every(function(t, dt)
 		local u = t - t0
-		for _, sh in ipairs(shards) do
-			if sh.F.Parent then
-				sh.V += Vector2.new(0, 1500 * s) * dt
-				sh.P += sh.V * dt
-				sh.F.Position = UDim2.fromOffset(sh.P.X, sh.P.Y)
-				sh.Rot += sh.R * dt
-				sh.F.Rotation = sh.Rot
-				local k = 1 + u * 0.7 -- towards the camera
-				sh.F.Size = UDim2.fromOffset(sh.W.X * k, sh.W.Y * k)
-				sh.F.BackgroundTransparency = 0.03 + 0.97 * math.clamp((u - 0.3) / 0.45, 0, 1)
+		for _, pc in ipairs(pieces) do
+			if pc.F.Parent then
+				pc.V += Vector2.new(0, (S.Gravity or 1500) * s) * dt
+				pc.P += pc.V * dt
+				pc.Rot += pc.R * dt
+				local w = pc.W * (1 + pc.G * u)
+				pc.F.Position = UDim2.fromOffset(pc.P.X, pc.P.Y)
+				pc.F.Rotation = pc.Rot
+				pc.F.Size = UDim2.fromOffset(w, w)
+				pc.F.ImageTransparency = math.clamp((u - life * 0.45) / (life * 0.55), 0, 1)
 			end
 		end
-		if u > 0.85 then
-			for _, sh in ipairs(shards) do sh.F:Destroy() end
+		if u > life then
+			for _, pc in ipairs(pieces) do pc.F:Destroy() end
 			table.remove(self.every, table.find(self.every, fn))
 		end
 	end)
-	-- the grid lines glow white for an instant before the panes fly
-	for i = 1, cols - 1 do
-		local l = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(i * cw, 0), Size = UDim2.new(0, 2 * s, 1, 0),
-			BackgroundColor3 = self.color:Lerp(WHITE, 0.6), BackgroundTransparency = 0.4, ZIndex = 2 }, self.fx)
-		self:Tw(l, 0.15, { BackgroundTransparency = 1 })
-		self:After(0.16, function() l:Destroy() end)
-	end
-	for j = 1, rows - 1 do
-		local l = frame({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(0, j * ch), Size = UDim2.new(1, 0, 0, 2 * s),
-			BackgroundColor3 = self.color:Lerp(WHITE, 0.6), BackgroundTransparency = 0.4, ZIndex = 2 }, self.fx)
-		self:Tw(l, 0.15, { BackgroundTransparency = 1 })
-		self:After(0.16, function() l:Destroy() end)
+	-- the cracks blow out white and are gone
+	local cr = self.crack
+	self.crack = nil
+	if cr and cr.Holder.Parent then
+		local k = math.max(cr.Stage, 1)
+		cr.Glow[k].ImageColor3 = self.color:Lerp(WHITE, 0.5)
+		cr.Glow[k].ImageTransparency = 0.2
+		cr.Core[k].ImageTransparency = 0
+		local ft = S.CrackFade or 0.22
+		self:Tw(cr.Scale, ft, { Scale = S.CrackBlow or 1.3 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		self:Tw(cr.Glow[k], ft, { ImageTransparency = 1 })
+		self:Tw(cr.Core[k], ft * 0.7, { ImageTransparency = 1 })
+		self:After(ft + 0.05, function() cr.Holder:Destroy() end)
 	end
 end
 
@@ -1826,12 +1821,8 @@ function D:Shatter()
 		self.climb = nil
 	end
 	self.orb = nil
-	if self.crackHolder then
-		self.crackHolder:Destroy()
-		self.crackHolder = nil
-	end
 	self.dim.BackgroundTransparency = 1
-	self:Shards()
+	self:Glass()
 	self:Flash(WHITE, 0, 0.14)
 	self:Flash(self.color, S.Tint or 0.5, 0.6, 0.09, true)
 	self:Ring(self.fx, self.cpx, self.color, 40 * s, self.vp.Magnitude * 1.4, 0.6, 30 * s, 4)

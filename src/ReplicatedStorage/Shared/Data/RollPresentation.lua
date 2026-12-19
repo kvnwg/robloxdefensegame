@@ -345,7 +345,11 @@ RP.Cataclysm = {
 	-- 0 .. FractureAt plays the SURGE's Jam, Lift-off and Climb unchanged (The Lie)
 	FractureAt = 2.60, FractureTime = 0.5, FreezeTime = 0.15,
 	Counter = "1 in 10,000+", -- fallback only: the roll carries the counter on to the item's own odds (CounterPlan)
-	CrackBranches = 7, Knocks = { 0, 0.12 },
+	-- the cracks (FxImages Fissure): three growth stages snap in at CrackStages s after the Fracture, each with a punch
+	-- (scale), a flare of the glow and a knock; CrackGlow / CrackCore = their transparency at rest; CrackFlare on a
+	-- ritual beat. (CrackBranches was the old drawn cracks' spoke count, until 2026-12-19.)
+	CrackStages = { 0, 0.07, 0.15 }, CrackPunch = 1.06, CrackGlow = 0.3, CrackCore = 0, CrackFlare = 0.3,
+	Knocks = { 0, 0.12 },
 	TapeStop = 0.6,                     -- the music slides to nothing over this, then is silent
 	BlackoutAt = 3.10, BlackoutDim = 0.94,
 	RitualAt = 3.60,
@@ -357,7 +361,12 @@ RP.Cataclysm = {
 	ImplodeAt = -0.5,                   -- seconds before the Shatter
 	ShatterTime = 0.3,
 	Shatter = { Shards = 30, Shake = 2.2, ShakeTime = 0.7, FovKick = 10, Dome = 320, DomeTime = 1.4,
-		Cells = { 6, 5 }, Tint = 0.5,     -- the dark screen breaks into cols x rows panes, each split in two along a random cut
+		Tint = 0.5,
+		-- the glass (FxImages Shards, 2026-12-19; until then flat dark panes): Glass pieces burst from the cracks, Size px
+		-- (min, max), flying Speed px/s (min, max) out and Lift up, falling with Gravity, growing Grow x a second (towards
+		-- the camera), gone after Life s; the cracks blow out by CrackBlow and fade over CrackFade
+		Glass = 34, GlassSize = { 46, 150 }, Speed = { 420, 1250 }, Lift = 220, Gravity = 1500, Grow = 0.9, Life = 0.95,
+		CrackBlow = 1.3, CrackFade = 0.22,
 		Sounds = { "BigBoom", "BigBoomMid", "GlassShatter", "ChoirSwell" }, Haptic = "BigPull" },
 	CoronationTime = 1.9,
 	Coronation = { Scale = 3, Height = 14, BuildTime = 0.8, Turn = 20, HaloParts = 28, Sparkles = 10,
@@ -367,8 +376,23 @@ RP.Cataclysm = {
 	ReturnTime = 0.6, TapeStart = 0.8,
 	DimRitual = 0.42,                   -- screen darkness while the world shows (the ritual)
 	RitualOrbScale = 0.72,              -- the orb shrinks to this up top while the world shows
-	RitualCracks = 0.6,                 -- the screen cracks fade by this much when the world shows
+	RitualCracks = 0.7,                 -- the screen cracks fade by this much when the world shows
 	RitualSaturation = -0.1,            -- colour comes back for the ritual, so the light reads
+}
+
+-- Effect images for the cutscenes and the bag catch (user 2026-12-19: the line cracks, the stroke rings, the dark
+-- shatter panes and the bag splash "looked super cheap"). Drawn for this game by tools/vfx/texgen.py (assets/vfx,
+-- review docs/design-review/roll-cutscene/textures/), uploaded 2026-12-19. White on transparent: tint with ImageColor3.
+-- Ring: the rim sits at RingRim of the image's half-width. Fissure n / FissureGlow n: the crack's three growth stages
+-- (core and glow); stage n reaches FissureReach[n] of the image's half-width. Shards: a 2 x 2 sheet of glass pieces.
+RP.FxImages = {
+	Ring = "rbxassetid://72138305722295", RingRim = 0.88,
+	Glow = "rbxassetid://91650789706049",
+	Glint = "rbxassetid://126852492026710",
+	Shards = "rbxassetid://79589290207731", ShardsCells = 2,
+	Fissure = { "rbxassetid://134671909351734", "rbxassetid://122839541165465", "rbxassetid://102522255363118" },
+	FissureGlow = { "rbxassetid://97449999270273", "rbxassetid://108169113417118", "rbxassetid://114981269823219" },
+	FissureReach = { 0.3, 0.64, 1 },
 }
 
 -- The last beat of both cutscenes (Controllers.BagCatch): the item flies into its bag button (TURRETS / STRUCTURES)
@@ -378,23 +402,33 @@ RP.BagCatch = {
 	Seconds = 0.5,                      -- the flight (speeds up into the button)
 	Ease = 2.2,                         -- progress = time ^ Ease: a soft lift-off, a fast arrival
 	Swing = 0.22, Lift = 0.16,          -- the path bows away from the button's side and up, x the flight's length
-	-- px; the glint is a four-point sparkle, degrees a second. Core 12 / Halo 58 until the Studio check of 2026-12-18: a
-	-- small white dot next to a 65 px button, lost over light ground; the core now has a solid rim in the tier colour
-	Core = 16, CoreRim = 3, Halo = 72, Glint = 30, GlintSpin = 220,
-	Trail = { Points = 8, Step = 0.016, Inner = { 9, 2 }, Outer = { 22, 5 }, -- seconds between points; widths head -> tail
-		InnerAlpha = { 0.05, 0.85 }, OuterAlpha = { 0.45, 0.96 } },           -- transparency head -> tail
+	-- the SURGE's item picture: it shrinks to LandSize x the button's longer side, tilts up to ViewTilt degrees on the
+	-- way, in a glow ViewHalo x its size. The star (no picture): px of its glow (Halo), white core (Core) and four-point
+	-- glint (Glint, turning GlintSpin degrees a second). Until 2026-12-19 a white dot with a white ribbon trail.
+	LandSize = 0.6, ViewHalo = 1.25, ViewTilt = -14,
+	Halo = 150, Core = 46, Glint = 96, GlintSpin = 220,
+	-- the trail: a glint left behind every Every s (twice as far apart on Performance), Size px, shrinking, falling
+	-- Fall px and fading over Life s, Jitter px off the path
+	Trail = { Every = 0.028, Size = 28, Life = 0.4, Jitter = 16, Fall = 18 },
 	Catch = {
 		Dip = 0.86, DipTime = 0.05,     -- the button's scale on impact
 		Pop = 1.1, PopTime = 0.09,      -- then past full size
 		SettleTime = 0.32,              -- and back (Back easing)
-		Flash = 0.15, FlashTime = 0.32, -- its face: starting transparency of the white, fade
-		Glow = 2.1, GlowTime = 0.6,     -- the bloom behind it: x the button's longer side, fade
-		Ring = 26, RingTime = 0.45, RingThick = 4, -- a rounded ring opens this many px past the button's edge
-		-- four-point sparkles (UIKit.sparkle, the game's one star), evenly round it (Low: half); full size until SparkHold
-		-- of their time, then they shrink (they shrank from the start until 2026-12-18 and read as specks; size was 18)
-		Sparks = 6, SparkSize = 22, SparkReach = 38, SparkTime = 0.42, SparkHold = 0.45,
+		-- a band of light sweeps across its face: ShineWidth of the button wide, Shine at its brightest (a white
+		-- face flash until 2026-12-19: the button looked pale)
+		ShineTime = 0.38, ShineWidth = 0.5, Shine = 0.8,
+		Glow = 3.2, GlowTime = 0.6,     -- the light burst behind it: x the button's longer side, fade
+		Star = 2.8, StarTime = 0.5,     -- the four-point shine behind it, opening and turning
+		-- the impact: a white four-point flash over the button, Flash x its longer side, gone in FlashTime
+		Flash = 1.7, FlashTime = 0.24,
+		Ring = 64, RingTime = 0.45,     -- the shockwave of light (FxImages.Ring) opens this many px past the button
+		-- glints (FxImages.Glint) round it (Low: half): out SparkReach px at full SparkSize, then they fall SparkFall px
+		-- and shrink
+		Sparks = 9, SparkSize = 34, SparkReach = 58, SparkTime = 0.55, SparkFall = 18,
 		Badge = 1.45, BadgeTime = 0.35, -- the count badge's punch
-		Tag = { On = true, Height = 24, TextSize = 15, Rise = 24, In = 0.22, Hold = 0.7, Fade = 0.25 }, -- the tier name
+		-- "+1" in the tier's colours pops out of the button and rises past its top (the tier name in a pill until
+		-- 2026-12-19); Height px, From = its start above the button's centre (x the button's height)
+		Tag = { On = true, Text = "+1", Height = 40, From = 0.1, Rise = 40, In = 0.2, Hold = 0.3, Fade = 0.22 },
 		Sound = "BagCatch", Haptic = "Light",
 	},
 	DisplayOrder = 45,                  -- BagCatchUI (the flight), over the roll bar and a cutscene's last frames

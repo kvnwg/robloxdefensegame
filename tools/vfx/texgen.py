@@ -122,73 +122,140 @@ def draw_segments(n, segs):
     return m
 
 
-# 4. fissures: bold angular cracks of light from the impact point, in three growth stages (same cracks, longer each
-# stage). Drawn as a crisp core (fissure*.png) and a wide soft glow (fissure_glow*.png), tinted in game.
-def fissure(n=1024, seed=11):
+# 4. fissures: a glass impact, in three growth stages (the same cracks, reaching farther each stage). Straight radial
+# cracks from the impact point, broken rings joining them (the spider-web of struck glass), short splinters, a crushed
+# zone round the point and a few panes catching the light. Drawn as a crisp core (fissure*.png) and a tight glow
+# (fissure_glow*.png), tinted in game. (v1, 2026-12-19 morning, was thick zig-zag bolts with a wide glow: in Studio it
+# read as a neon lightning sticker over the whole screen.)
+def fissure(n=1024, seed=23):
     g = np.random.default_rng(seed)
-    cx, cy = n / 2, n / 2
-    segs = []  # (x0,y0,x1,y1,w0,w1, dist along from the centre)
-    k = 7
+    c = n / 2
+    segs = []  # (x0, y0, x1, y1, w0, w1)
+    k = 11
     base = g.uniform(0, 2 * math.pi)
-    def walk(x, y, ang, length, w_start, w_end, dist0, depth):
-        steps = max(2, int(length / 34))
-        a = ang
-        done = 0
+    # uneven gaps between the spokes (struck glass is never regular)
+    gaps = g.uniform(0.5, 1.5, k)
+    gaps = gaps / gaps.sum() * 2 * math.pi
+    angs = [base + float(gaps[:i].sum()) for i in range(k)]
+    rings = [52, 128, 236, 372]
+    def width(r):
+        return max(1.2, 6.0 - r / 95)
+    # each spoke: straight runs with kinks; some stop early, some fork; remember the main line for the rings
+    spoke_pts = []
+    def run(x, y, a0, r_end, depth):
         pts = [(x, y)]
-        for i in range(steps):
-            # zig-zag: alternate turns, the way lightning and broken glass run
-            a = ang + (0.42 if i % 2 == 0 else -0.42) * g.uniform(0.35, 1.0)
-            L = length / steps * g.uniform(0.75, 1.25)
+        r = math.hypot(x - c, y - c)
+        while r < r_end:
+            L = g.uniform(50, 130)
+            a = a0 + g.uniform(-0.16, 0.16)
             nx, ny = x + math.cos(a) * L, y + math.sin(a) * L
-            t0, t1 = done / length, min(1, (done + L) / length)
-            segs.append((x, y, nx, ny, w_start + (w_end - w_start) * t0, w_start + (w_end - w_start) * t1, dist0 + done))
-            if depth < 2 and i > 0 and g.random() < (0.55 if depth == 0 else 0.3):
-                side = g.choice([-1, 1])
-                walk(nx, ny, ang + side * g.uniform(0.45, 0.85), length * g.uniform(0.25, 0.45) * (1 - t1 * 0.5),
-                    max(1.6, (w_start + (w_end - w_start) * t1) * 0.55), 1.2, dist0 + done + L, depth + 1)
+            pts.append((nx, ny))
+            r0 = r
             x, y = nx, ny
-            done += L
-            pts.append((x, y))
+            r = math.hypot(x - c, y - c)
+            segs.append((pts[-2][0], pts[-2][1], nx, ny, width(r0) * (0.7 if depth else 1), width(r) * (0.7 if depth else 1)))
+            if depth == 0 and r > 90 and g.random() < 0.28:
+                run(nx, ny, a0 + g.choice([-1, 1]) * g.uniform(0.18, 0.4), min(r_end, r + g.uniform(120, 300)), 1)
         return pts
-    spokes = []
-    for i in range(k):
-        ang = base + i * 2 * math.pi / k + g.uniform(-0.25, 0.25)
-        length = n * g.uniform(0.5, 0.78)
-        spokes.append(walk(cx, cy, ang, length, 15, 2.0, 0, 0))
-    # two broken rings round the impact (only some gaps bridged)
-    for ringR in (95, 230):
+    for i, a0 in enumerate(angs):
+        r_end = n * (0.78 if i % 3 else g.uniform(0.3, 0.6))
+        pts = run(c, c, a0, r_end, 0)
+        spoke_pts.append(pts)
+        for j in range(len(pts) - 1):
+            (x0, y0), (x1, y1) = pts[j], pts[j + 1]
+            r1 = math.hypot(x1 - c, y1 - c)
+            # splinters: short cracks off the spoke
+            if r1 > 60 and g.random() < 0.5:
+                t = g.uniform(0.3, 0.9)
+                sx, sy = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                sa = math.atan2(y1 - y0, x1 - x0) + g.choice([-1, 1]) * g.uniform(0.35, 0.8)
+                sl = g.uniform(18, 26 + r1 * 0.12)
+                segs.append((sx, sy, sx + math.cos(sa) * sl, sy + math.sin(sa) * sl, 1.6, 1.0))
+
+    def at_radius(pts, R):
+        for j in range(len(pts) - 1):
+            (x0, y0), (x1, y1) = pts[j], pts[j + 1]
+            r0, r1 = math.hypot(x0 - c, y0 - c), math.hypot(x1 - c, y1 - c)
+            if r0 <= R <= r1:
+                t = (R - r0) / max(r1 - r0, 1e-6)
+                return (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)
+        return pts[-1]
+
+    # broken rings: straight bridges between neighbouring spokes, fewer farther out
+    cross = [[at_radius(pts, R * g.uniform(0.85, 1.15)) for R in rings] for pts in spoke_pts]
+    for ri, R in enumerate(rings):
+        prob = (0.85, 0.55, 0.38, 0.22)[ri]
+        w = (2.8, 2.2, 1.7, 1.4)[ri]
         for i in range(k):
-            if g.random() < 0.45:
+            if g.random() > prob:
                 continue
-            a, b = spokes[i], spokes[(i + 1) % k]
-            def at(pts, R):
-                for j in range(len(pts) - 1):
-                    if math.hypot(pts[j + 1][0] - cx, pts[j + 1][1] - cy) >= R:
-                        return pts[j + 1]
-                return pts[-1]
-            p, q = at(a, ringR), at(b, ringR)
-            mx, my = (p[0] + q[0]) / 2 + g.normal(0, 10), (p[1] + q[1]) / 2 + g.normal(0, 10)
-            w = 4.5 if ringR < 150 else 2.8
-            segs.append((p[0], p[1], mx, my, w, w * 0.7, ringR))
-            segs.append((mx, my, q[0], q[1], w * 0.7, w, ringR))
-    out = {}
+            p, q = cross[i][ri], cross[(i + 1) % k][ri]
+            if math.hypot(p[0] - c, p[1] - c) < R * 0.8 or math.hypot(q[0] - c, q[1] - c) < R * 0.8:
+                continue  # a spoke that stopped short
+            # a bent bridge: the kink off the middle, pushed in or out
+            t = g.uniform(0.3, 0.7)
+            mx, my = p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t
+            push = g.uniform(-0.12, 0.12) * R
+            d = math.hypot(mx - c, my - c) or 1
+            mx, my = mx + (mx - c) / d * push, my + (my - c) / d * push
+            segs.append((p[0], p[1], mx, my, w, w * 0.8))
+            segs.append((mx, my, q[0], q[1], w * 0.8, w))
+    # the crushed zone round the impact
+    for _ in range(36):
+        a = g.uniform(0, 2 * math.pi)
+        r0 = g.uniform(4, 34)
+        L = g.uniform(6, 18)
+        b2 = a + g.uniform(-1.2, 1.2)
+        x0, y0 = c + math.cos(a) * r0, c + math.sin(a) * r0
+        segs.append((x0, y0, x0 + math.cos(b2) * L, y0 + math.sin(b2) * L, 1.3, 1.0))
+    # panes catching the light: some cells between two spokes and two rings, a faint fill brighter on one edge
     yy, xx = np.mgrid[0:n, 0:n]
-    rr = np.hypot(xx - cx, yy - cy)
-    for name, reach in (("1", n * 0.13), ("2", n * 0.3), ("3", n * 2)):
-        ss = []
-        for (x0, y0, x1, y1, w0, w1, d) in segs:
-            if d >= reach:
+    panes = []  # (value map, outer radius, angle of its centre)
+    rr = np.hypot(xx - c, yy - c)
+    for ri in range(len(rings) - 1):
+        for i in range(k):
+            if g.random() > 0.4:
                 continue
-            seg_len = math.hypot(x1 - x0, y1 - y0)
-            if d + seg_len > reach and seg_len > 0:
-                f = (reach - d) / seg_len
-                x1, y1 = x0 + (x1 - x0) * f, y0 + (y1 - y0) * f
-                w1 = w0 + (w1 - w0) * f
+            P = [cross[i][ri], cross[(i + 1) % k][ri], cross[(i + 1) % k][ri + 1], cross[i][ri + 1]]
+            inside = np.ones((n, n), bool)
+            cxp = sum(p[0] for p in P) / 4
+            cyp = sum(p[1] for p in P) / 4
+            for e in range(4):
+                (x0, y0), (x1, y1) = P[e], P[(e + 1) % 4]
+                nx, ny = y1 - y0, -(x1 - x0)
+                sgn = 1 if ((cxp - x0) * nx + (cyp - y0) * ny) > 0 else -1
+                inside &= ((xx - x0) * nx + (yy - y0) * ny) * sgn >= 0
+            # brighter towards the impact side, with a soft diagonal sheen
+            ga = g.uniform(0, 2 * math.pi)
+            sheen = 0.5 + 0.5 * np.cos((xx * math.cos(ga) + yy * math.sin(ga)) / 40.0)
+            val = (0.08 + 0.2 * sheen) * np.clip(1.2 - (rr - rings[ri]) / (rings[ri + 1] - rings[ri]), 0.3, 1)
+            panes.append((np.where(inside, val, 0), rings[ri + 1] * 1.15, math.atan2(cyp - c, cxp - c)))
+
+    # how far each stage reaches varies round the circle, so the ends are uneven, not a cut-off ring
+    ph = g.uniform(0, 2 * math.pi, 2)
+    def reach_at(reach, a):
+        return reach * (1 + 0.32 * math.sin(3 * a + ph[0]) + 0.18 * math.sin(7 * a + ph[1]))
+    out = {}
+    for name, reach in (("1", n * 0.15), ("2", n * 0.32), ("3", n * 4)):
+        ss = []
+        for (x0, y0, x1, y1, w0, w1) in segs:
+            r0, r1 = math.hypot(x0 - c, y0 - c), math.hypot(x1 - c, y1 - c)
+            lim = reach_at(reach, math.atan2(y0 - c, x0 - c))
+            if r0 >= lim:
+                continue
+            if r1 > lim and r1 > r0:
+                t = (lim - r0) / (r1 - r0)
+                x1, y1 = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                w1 = w0 + (w1 - w0) * t
             ss.append((x0, y0, x1, y1, w0, w1))
         m = draw_segments(n, ss)
-        m = np.maximum(m, np.exp(-(rr / 16) ** 2))  # the white-hot impact point
-        out["fissure" + name] = m
-        gl = blur(m, 10) * 3.0 + blur(m, 28) * 2.2
+        m = np.maximum(m, np.exp(-(rr / 9) ** 2))  # the white-hot impact point
+        pm = np.zeros((n, n))
+        for val, outer, a in panes:
+            if outer < reach_at(reach, a):
+                pm = np.maximum(pm, val)
+        out["fissure" + name] = np.clip(np.maximum(m, pm), 0, 1)
+        gl = blur(m, 3) * 1.7 + blur(m, 11) * 1.0
         out["fissure_glow" + name] = np.clip(gl, 0, 1)
     return out
 
