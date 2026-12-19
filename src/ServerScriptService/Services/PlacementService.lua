@@ -1911,14 +1911,14 @@ end
 
 ---------------------------------------------------------------- FLOATING TURRETS
 -- A safety net (user report 2026-12-19, "there''s three turrets in the skym remove them"). A placed turret always
--- stands on something: a mounted one on its slot (what it is mounted on still placed, the slot still there, its floor
--- at the slot), a ground one on the ground (its floor, or the foot of its foundation, at or under the terrain beneath
--- it). FloatingTurrets(fix) lists every turret that doesn't, and every model in workspace.Placed the server no longer
--- tracks (it would never shoot, sell or go away). With fix: a turret whose slot only moved is mounted on it again
--- (Remount); any other drops as off a destroyed structure (DropTurret: your structure under it, else the ground, else
--- your bag); an untracked model is removed. Runs by itself at the start of every wave (Init: an Output warning per
--- find) and from the admin TOOLS ("Floating turrets" lists, "Drop floating turrets" fixes; RunManager DEBUG
--- FloatingTurrets). Returns one line per find.
+-- stands on something: a mounted one on its slot (what it is mounted on still placed, the slot still there and not on
+-- a fallen fortress room, its floor at the slot), a ground one on the ground (its floor, or the foot of its
+-- foundation, at or under the terrain beneath it). FloatingTurrets(fix) lists every turret that doesn't, and every
+-- model in workspace.Placed the server no longer tracks (it would never shoot, sell or go away). With fix: a turret
+-- whose slot is still good is mounted on it again (Remount); any other drops as off a destroyed structure (DropTurret:
+-- your structure under it, else the ground, else your bag); an untracked model is removed. Runs by itself at the
+-- start of every wave (Init: an Output warning per find) and from the admin TOOLS ("Floating turrets" lists, "Drop
+-- floating turrets" fixes; RunManager DEBUG FloatingTurrets). Returns one line per find.
 local FLOAT_TOL = 0.75 -- studs between a turret's floor and what holds it up before it counts as floating
 
 -- the highest terrain under a footprint (nil: no terrain there)
@@ -1932,26 +1932,28 @@ local function terrainUnder(cf, size)
 	return top
 end
 
--- why the placed turret o is in the air (nil: it stands), and true when only its slot moved (mount it again)
+-- why the placed turret o is in the air (nil: it stands), and true when its slot is still good (mount it there again)
 local function floatingWhy(o)
 	local m = o.Model
 	local hb = m and m.Parent and m.PrimaryPart
 	if not hb then return "its model is gone", false end
-	if math.abs(hb.Position.Y - o.CFrame.Y) > FLOAT_TOL then
-		return ("its model is %.1f studs off its spot"):format(hb.Position.Y - o.CFrame.Y), false
-	end
+	local off = hb.Position.Y - o.CFrame.Y -- the model against where the server keeps it
+	local moved = math.abs(off) > FLOAT_TOL and ("its model is %.1f studs off its spot"):format(off) or nil
 	local bottom = hb.Position.Y - hb.Size.Y / 2
 	if o.Host then
 		local h = o.Host
 		if h.Dead or placed[h.Id] ~= h or not h.Model.Parent then return "what it was mounted on is gone", false end
 		local a = h.Model.PrimaryPart and h.Model.PrimaryPart:FindFirstChild(o.Slot or "")
 		if not (a and a:IsA("Attachment")) then return "its slot is gone", false end
+		if a:GetAttribute("Down") then return "its fortress room has fallen", false end -- (it hangs where the roof was)
+		if moved then return moved, true end
 		local gap = bottom - a.WorldPosition.Y
 		if math.abs(gap) > FLOAT_TOL then
 			return ("%.1f studs %s its slot"):format(math.abs(gap), gap > 0 and "over" or "under"), true
 		end
 		return nil
 	end
+	if moved then return moved, false end
 	local foot = bottom
 	for _, p in ipairs(m:GetChildren()) do
 		if p.Name == "Foundation" and p:IsA("BasePart") then foot = math.min(foot, p.Position.Y - p.Size.Y / 2) end
