@@ -346,9 +346,9 @@ RP.Cataclysm = {
 	FractureAt = 2.60, FractureTime = 0.5, FreezeTime = 0.15,
 	Counter = "1 in 10,000+", -- fallback only: the roll carries the counter on to the item's own odds (CounterPlan)
 	-- the cracks (FxImages Fissure): three growth stages snap in at CrackStages s after the Fracture, each with a punch
-	-- (scale), a flare of the glow and a knock; CrackGlow / CrackCore = their transparency at rest; CrackFlare on a
-	-- ritual beat. (CrackBranches was the old drawn cracks' spoke count, until 2026-12-19.)
-	CrackStages = { 0, 0.07, 0.15 }, CrackPunch = 1.06, CrackGlow = 0.3, CrackCore = 0, CrackFlare = 0.3,
+	-- (scale), a flare of the glow (from CrackSnapGlow transparency) and a knock; CrackGlow / CrackCore = their
+	-- transparency at rest; CrackFlare on a ritual beat. (CrackBranches was the old drawn cracks' spoke count, until 2026-12-19.)
+	CrackStages = { 0, 0.07, 0.15 }, CrackPunch = 1.06, CrackGlow = 0.3, CrackCore = 0, CrackFlare = 0.15, CrackSnapGlow = 0.4,
 	Knocks = { 0, 0.12 },
 	TapeStop = 0.6,                     -- the music slides to nothing over this, then is silent
 	BlackoutAt = 3.10, BlackoutDim = 0.94,
@@ -376,7 +376,7 @@ RP.Cataclysm = {
 	ReturnTime = 0.6, TapeStart = 0.8,
 	DimRitual = 0.42,                   -- screen darkness while the world shows (the ritual)
 	RitualOrbScale = 0.72,              -- the orb shrinks to this up top while the world shows
-	RitualCracks = 0.7,                 -- the screen cracks fade by this much when the world shows
+	RitualCracks = 0.82,                -- the screen cracks fade by this much when the world shows
 	RitualSaturation = -0.1,            -- colour comes back for the ritual, so the light reads
 }
 
@@ -390,8 +390,8 @@ RP.FxImages = {
 	Glow = "rbxassetid://91650789706049",
 	Glint = "rbxassetid://126852492026710",
 	Shards = "rbxassetid://79589290207731", ShardsCells = 2,
-	Fissure = { "rbxassetid://134671909351734", "rbxassetid://122839541165465", "rbxassetid://102522255363118" },
-	FissureGlow = { "rbxassetid://97449999270273", "rbxassetid://108169113417118", "rbxassetid://114981269823219" },
+	Fissure = { "rbxassetid://74944941449201", "rbxassetid://92989529734474", "rbxassetid://128091444488811" },
+	FissureGlow = { "rbxassetid://102721113235303", "rbxassetid://93756326980945", "rbxassetid://118749944886446" },
 	FissureReach = { 0.3, 0.64, 1 },
 }
 

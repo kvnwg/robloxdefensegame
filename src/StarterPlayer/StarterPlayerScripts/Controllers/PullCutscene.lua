@@ -1449,11 +1449,14 @@ function D:Cracks(c)
 		self:After(at, function()
 			if not holder.Parent then return end
 			cr.Stage = k
+			-- the last stage's glow tween is stopped first: left running, it lit the older stages again under the new
+			-- one, and three glows stacked (the heavy violet of 2026-12-19 round 3)
+			if cr.GlowTw then cr.GlowTw:Cancel() end
 			for j = 1, 3 do
-				cr.Glow[j].ImageTransparency = j == k and 0 or 1
+				cr.Glow[j].ImageTransparency = j == k and (CA.CrackSnapGlow or 0.4) or 1
 				cr.Core[j].ImageTransparency = j == k and cr.Now[2] or 1
 			end
-			self:Tw(cr.Glow[k], 0.3, { ImageTransparency = cr.Now[1] })
+			cr.GlowTw = self:Tw(cr.Glow[k], 0.3, { ImageTransparency = cr.Now[1] })
 			sc.Scale = CA.CrackPunch or 1.06
 			self:Tw(sc, 0.18, { Scale = 1 }, Enum.EasingStyle.Quad)
 			if k > 1 then
@@ -1810,18 +1813,18 @@ function D:Glass()
 			table.remove(self.every, table.find(self.every, fn))
 		end
 	end)
-	-- the cracks blow out white and are gone
+	-- the cracks blow out white and are gone: only the crisp lines fly apart with the glass (the glow went in the same
+	-- moment; blown up with them it was a blurry violet smear over the whole screen, 2026-12-19 round 3)
 	local cr = self.crack
 	self.crack = nil
 	if cr and cr.Holder.Parent then
 		local k = math.max(cr.Stage, 1)
-		cr.Glow[k].ImageColor3 = self.color:Lerp(WHITE, 0.5)
-		cr.Glow[k].ImageTransparency = 0.2
+		self:Tw(cr.Glow[k], 0.06, { ImageTransparency = 1 })
+		cr.Core[k].ImageColor3 = WHITE
 		cr.Core[k].ImageTransparency = 0
 		local ft = S.CrackFade or 0.22
 		self:Tw(cr.Scale, ft, { Scale = S.CrackBlow or 1.3 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		self:Tw(cr.Glow[k], ft, { ImageTransparency = 1 })
-		self:Tw(cr.Core[k], ft * 0.7, { ImageTransparency = 1 })
+		self:Tw(cr.Core[k], ft, { ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		self:After(ft + 0.05, function() cr.Holder:Destroy() end)
 	end
 end

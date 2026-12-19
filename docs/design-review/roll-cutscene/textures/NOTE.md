@@ -76,3 +76,32 @@ now draws with them (`RollPresentation.FxImages`). The bag catch has its own rev
   - Each stage reaches unevenly round the circle.
 - **Tuning for the new images:** `FissureReach` is set for them (0.3, 0.64, 1). They are in `assets/vfx/` and
   `tools/vfx/texgen.py`. Uploading them replaces the 6 crack ids in `RollPresentation.FxImages`.
+
+## The new cracks in Studio (2026-12-19, rounds 3 to 5)
+- **Uploaded** with the user's OK ("yes"): the 6 thin glass-crack images replace the crack ids in
+  `RollPresentation.FxImages` (`Fissure`, `FissureGlow`).
+- **Round 3, desktop** (`cataclysm-desktop-r3-stacked-glow.jpg`): the cracks have the new glass shape, but they still
+  show as thick violet bands from 4.06 to 6.9 s, and as a violet smear when the glass goes (7.53 s).
+- **The real cause, a bug:** each crack stage started a 0.3 s glow fade-in, and the next stage snapped in after
+  0.07 s while it still ran. The old tween kept setting the earlier stage's glow back to 0.3, so all three glows stayed
+  on screen. The ritual fade then dimmed only the last one, and the other two held through the whole ritual (read back
+  in Studio: `Glow1=0.30 Glow2=0.30` at every sample from 3.6 to 7.2 s). The first crack images had the same bug, which is part of
+  why they looked like lightning.
+- **Fix:** a new stage cancels the last stage's glow tween before it shows (`PullCutscene` Cracks). Only one stage is
+  on screen at a time (read back: one `Glow` and one `Core` at each sample).
+- **Tuning:**
+  - The glow snaps in softer (`CrackSnapGlow` 0.4).
+  - It flares less on the ritual beats (`CrackFlare` 0.15).
+  - The cracks fade further while the world shows (`RitualCracks` 0.82).
+  - On the shatter, the glow goes at once and only the crisp white lines fly apart with the glass. Blown up with them,
+    the glow had been a blurry violet smear.
+- **Round 5, desktop** (`cataclysm-desktop-r5-glass-cracks.jpg`):
+  - 3.54 s: the first snap is crisp white struck glass round the orb.
+  - 4.07 s: the last stage is fine violet lines with a tight glow, on the black.
+  - 5.07 s: the cracks are faint over the world through the ritual.
+  - 7.07 s: they light up again before the glass goes.
+  - 7.28 to 7.34 s: they blow out as white lines while the glass flies.
+- **Round 5, phone** (`cataclysm-phone-r5-glass-cracks.jpg`, 750 x 381): it reads the same, and no line is too thick
+  for the small screen.
+- **Left for the user's verdict:** whether the cracks now look like breaking glass. A short ring of light still runs
+  out at the edges when the glass goes (7.28 s). It is the shatter's shockwave, textured like the others.

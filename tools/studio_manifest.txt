@@ -28,7 +28,7 @@ ReplicatedStorage/Shared/Data/Quests.lua 8749 1538854509
 ReplicatedStorage/Shared/Data/Rarities.lua 1793 3693020828
 ReplicatedStorage/Shared/Data/RebirthStats.lua 4319 1926899216
 ReplicatedStorage/Shared/Data/RollMultipliers.lua 1109 3340518921
-ReplicatedStorage/Shared/Data/RollPresentation.lua 31003 2203055615
+ReplicatedStorage/Shared/Data/RollPresentation.lua 31057 3245476106
 ReplicatedStorage/Shared/Data/RollSkins.lua 2383 2807811022
 ReplicatedStorage/Shared/Data/RunStats.lua 3699 2721219093
 ReplicatedStorage/Shared/Data/StructureKits.lua 3380 4034022511
@@ -313,7 +313,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/PotionDropController.lua 25427 16
 StarterPlayer/StarterPlayerScripts/Controllers/ProfileController.lua 1244 877770706
 StarterPlayer/StarterPlayerScripts/Controllers/ProgressController.lua 7012 3450401078
 StarterPlayer/StarterPlayerScripts/Controllers/ProgressMenuController.lua 27398 2010451557
-StarterPlayer/StarterPlayerScripts/Controllers/PullCutscene.lua 90093 1686060285
+StarterPlayer/StarterPlayerScripts/Controllers/PullCutscene.lua 90521 2764950832
 StarterPlayer/StarterPlayerScripts/Controllers/PullWorldFx.lua 21622 617060589
 StarterPlayer/StarterPlayerScripts/Controllers/QuestsPanel.lua 15473 1588968803
 StarterPlayer/StarterPlayerScripts/Controllers/RarityText.lua 17057 4076258730
