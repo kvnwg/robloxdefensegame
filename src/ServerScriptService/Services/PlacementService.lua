@@ -1379,6 +1379,10 @@ end
 -- too. Until 2026-12-19 only the structure's model moved: its turrets and the pieces on it hung in the air over it
 -- (user report "there''s three turrets in the skym remove them"). The records move with the models, so landings, drops
 -- and the stack checks see the mud where it is; o.Sunk keeps how far it went (Serialize saves the spot without it).
+-- Sight (D38): a sinking wall's box goes down with it and so do the eyes of the turrets on it, so turrets look again
+-- (sightChanged) every SINK_SIGHT_STEP studs of mud, not every step.
+local SINK_SIGHT_STEP = 0.5
+local sunkSinceSight = 0
 function PlacementService:Sink(drops)
 	local stacked = {}
 	for _, o in pairs(placed) do
@@ -1393,12 +1397,14 @@ function PlacementService:Sink(drops)
 		end
 		if least and least > 0 then drops[o] = least end
 	end
+	local most = 0
 	for o, dy in pairs(drops) do
 		if dy > 0 and not o.Dead and placed[o.Id] == o and o.Model.Parent then
 			local down = Vector3.new(0, -dy, 0)
 			o.Model:PivotTo(o.Model:GetPivot() + down)
 			o.CFrame += down
 			o.Sunk = (o.Sunk or 0) + dy
+			most = math.max(most, dy)
 			for _, c in pairs(o.Children) do
 				if not c.Dead and c.Model.Parent then
 					c.Model:PivotTo(c.Model:GetPivot() + down)
@@ -1406,6 +1412,11 @@ function PlacementService:Sink(drops)
 				end
 			end
 		end
+	end
+	sunkSinceSight += most
+	if sunkSinceSight >= SINK_SIGHT_STEP then
+		sunkSinceSight = 0
+		sightChanged()
 	end
 end
 

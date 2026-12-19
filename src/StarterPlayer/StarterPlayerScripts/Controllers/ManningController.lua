@@ -41,6 +41,7 @@ local TweenService = game:GetService("TweenService")
 local PPS = game:GetService("ProximityPromptService")
 
 local M = require(RS.Shared.Data.Manning)
+local SIGHT = require(RS.Shared.Data.GameConfig).Placement.Sight -- (D38: which buildings shots pass through)
 local ManningAim = require(RS.Shared.Util.ManningAim)
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local UIKit = require(script.Parent.UIKit)
@@ -307,9 +308,10 @@ end
 ---------------------------------------------------------------- the building under you, see-through on your screen
 -- (user request 2026-12-17: "when manning a turret, the turret goes double in height so ur able to see past the
 -- structure ur on ... i cant see my enemies because of the floor of the building on on".) The server lifts the seat
--- (Data.Manning Seat.Lift); here the structure the turret is mounted on, what that stands on and every structure joined
--- to them (Data.Manning SeeThrough) fade see-through on your own screen with the gun (LocalTransparencyModifier) and
--- back as you get off. Parts that appear in them meanwhile (rubble, rebuilt doorways) take the same look.
+-- (Data.Manning Seat.Lift); here the structure the turret is mounted on and what that stands on (since D38 the
+-- structures joined to them only with GameConfig.Placement.Sight.Joined on: shots don't pass through those) fade
+-- see-through on your own screen with the gun (LocalTransparencyModifier) and back as you get off. Parts that appear
+-- in them meanwhile (rubble, rebuilt doorways) take the same look.
 local seeThrough = {} -- structure model -> { Parts, Alpha, Token, Added, Removing }
 
 local function seeEntry(model)
@@ -376,7 +378,8 @@ local function worldBox(p)
 end
 
 -- the structures you look down on from turret model m: the one it is mounted on (host), the ones under the turret, and
--- every structure joined to those (boxes within SeeThrough.Join studs) whose top is under the eye (eyeY)
+-- (only with GameConfig.Placement.Sight.Joined on, D38) every structure joined to those (boxes within SeeThrough.Join
+-- studs) whose top is under the eye (eyeY)
 local function buildingUnder(m, host, eyeY)
 	local S = M.SeeThrough
 	local hb = m.PrimaryPart
@@ -398,6 +401,10 @@ local function buildingUnder(m, host, eyeY)
 			end
 		end
 	end
+	-- Turrets need a clear line (D38): shots pass through the structure the turret stands on and what holds it up, not
+	-- through the structures joined to them (GameConfig.Placement.Sight.Joined off), so only those fade: what you see
+	-- through, you can shoot through. With Sight.Joined on, or sight off, the joined ones fade too, as before.
+	if SIGHT and SIGHT.Enabled ~= false and not SIGHT.Joined then return list end
 	local J = S.Join or 1
 	local i = 1
 	while i <= #list do
