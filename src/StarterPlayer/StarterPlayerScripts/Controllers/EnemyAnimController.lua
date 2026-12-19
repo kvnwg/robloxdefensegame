@@ -15,21 +15,50 @@
 -- Optional joint attributes: Chop (radians a joint swings about X on a hit; Shoulder joints default to ATTACK_ARM),
 -- and on the Body joint Roll / Lean (walk waddle and forward lean) and LungePitch (how far the whole body tips
 -- forward on a hit; a biped bends at the waist instead, with Chop on its Twist joint), all radians.
--- Walk speed comes from comparing Root positions between updates. Only enemies within RADIUS of the
--- camera are animated (30 Hz within NEAR, 15 Hz beyond); joints snap back to rest when out of range.
+-- Walking (2026-12-19, user: "half the time i see the monsters gliding instead of walking"; Util.MonsterGait, tuning
+-- in Data.Fx.MonsterWalk): every monster that moves on screen steps, with its legs in time with its speed.
+--  * Speed: read from the Root's replicated position (MonsterGait.Observe). Each move counts over the time since the
+--    last move seen, so the bursts in which positions arrive don't read as 0 (or as a teleport, for a charge or the Rush
+--    speed-up); a pause as short as a hit stop keeps the speed.
+--  * Who updates how often (keep in step with MonsterGait.Plan): in view within Radius, every joint: the nearest
+--    MaxFull within Near every tick (30 Hz), the next 2 x MaxFull every 2nd tick, the rest every MidDiv-th. In view past
+--    Radius out to FarRadius x Size (FarCut): the joints that walk only (legs and arms, wings, a hopper's hop, a flyer's
+--    or floater's hover, a serpent's wave), every FarDiv-th tick; until 2026-12-19 they slid along in their rest pose
+--    past 150 studs, and monsters come out of rifts 240 studs out. At low frame rates (under 30 fps every frame is a
+--    tick, and fewer come) a monster in view still updates MinSeenHz times a second. Out of view within UnseenRadius
+--    (where its shadow can reach the screen): the walking joints every UnseenDiv-th tick; out of view farther: nothing
+--    until the camera turns to it. Past FarCut: rest pose. Bosses get every joint wherever they are. Turning the camera
+--    catches a monster up at once (absolute clocks, no backlog).
+--  * Legs never alias (MonsterGait.Step): the walk cycle moves at most 1 / MinSamples of a cycle an update, and the
+--    legs take bigger steps instead (up to MaxStrideBoost); a nod or a bob (twice a cycle) fades out when it can't be
+--    drawn; wings beat at most a third of a beat an update.
+--  * Legs don't step in place: with no new position for StallSeconds (MonsterGait.StallFor) the walk cycle holds
+--    mid-stride (the server holds the monster still; a clip monster's walk clip holds too), and the first new position
+--    walks it on that tick.
+--  * A joint is written only when it moved (SkipRadians; a body by SkipStuds x Size): a monster standing in a hit stop
+--    writes its body alone, one standing still far away nothing.
 -- Monster-kit enemies with model attribute Clips (EnemyModels buildKit) play real animation clips instead:
 -- Anim_Walk / Anim_Run / Anim_Idle on an Animator, the walk sped up or slowed to match how fast the monster
--- moves (WalkRef / RunRef studs/s = speed 1 of the walk / run clip), and Anim_Attack / Anim_Attack2 each time the server stamps HitAt. Only the
--- MAX_CLIPS nearest play clips; the others use the procedural joints like every other enemy.
+-- moves (WalkRef / RunRef studs/s = speed 1 of the walk / run clip), and Anim_Attack / Anim_Attack2 each time the server
+-- stamps HitAt. Only the MaxClips nearest in view play clips; the others use the procedural joints like every other enemy.
 -- Every enemy lunges forward on its body joint when it lands a hit (HitAt): a short wind-up, a fast strike and a slower
 -- recovery (hitCurve); arms (Shoulder joints) and any joint with a Chop attribute swing with it.
 -- A monster stopped by a hit (EnemyHitReactController.Pose, Data.HitReact) holds its pose: its step, speed and idle
 -- motion pause, and its body rocks back a little (Flinch), then settles by the end of the stop. One with NoStop (a
--- Tank, a charge, a leap, a burrow) is never stopped.
+-- Tank, a charge, a leap, a burrow) is never stopped. One this client holds that the server keeps moving (the clocks
+-- disagree at the edge of its immunity) walks on at once (SlipStuds, EnemyHitReactController.Release): every tick
+-- checks a held monster's position, whatever its tier, and a stop that ends between its updates gets one right then.
 -- Monster powers pose the whole body on top of all this (MonsterFxController.BodyPose, 2026-12-18): a boss rearing up
--- and slamming down, a charger rearing back and dashing low, a leaper nose up then nose down, a bomber shivering on
--- its fuse, a summoned minion rising out of the ground, a split copy hopping out, an enraged boss roaring.
+-- and slamming down, a charger rearing back and dashing low, a leaper nose up then nose down (its legs hold their stride
+-- in the air), a bomber shivering on its fuse, a summoned minion rising out of the ground, a split copy hopping out, an
+-- enraged boss roaring. A burrowed monster (underground) isn't animated.
 local RunService = game:GetService("RunService")
+local RS = game:GetService("ReplicatedStorage")
+
+local Gait = require(RS:WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("MonsterGait"))
+local WALK = require(RS:WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("Fx")).MonsterWalk or {}
+local CFG = Gait.Config(WALK) -- the numbers MonsterGait reads, checked once
+local onTick = Gait.OnTick -- every div-th tick (div 2.5 at 15 fps: see SeenCap)
 
 -- Hit-stop: animation time comes from HitStopController's visual clock (runs slow during a hit-stop).
 local HitStop = require(script.Parent.HitStopController)
@@ -45,6 +74,7 @@ do
 	HitReact = (ok and type(m) == "table" and m.Pose) and m or { Pose = function() return false, 0 end, Flinch = {} }
 end
 local FLINCH = HitReact.Flinch or {}
+local release = type(HitReact.Release) == "function" and HitReact.Release or function() end
 
 -- Monster power poses (MonsterFxController.BodyPose); nothing when the controller is missing
 local PowerPose
@@ -56,34 +86,68 @@ do
 	PowerPose = (ok and type(m) == "table" and type(m.BodyPose) == "function") and m.BodyPose or nil
 end
 
-local RADIUS = 150
--- Budget (2026-12-15 perf pass): every animated joint makes the physics step re-place the parts it carries, so a
--- 250 horde spent ~6 ms a frame there. Clips play on the MAX_CLIPS nearest kit monsters; procedural rigs (and kit
--- monsters past MAX_CLIPS) update every tick for the nearest MAX_FULL, every 2nd tick for the next 2 x MAX_FULL
--- (or past NEAR), every 4th for the rest.
-local MAX_CLIPS = 36          -- R15 monsters playing clips at once (nearest first)
-local MAX_FULL = 32           -- procedural rigs animated every tick (nearest first)
-local MAX_SQUASH = 16         -- hop rigs that squash and stretch (resizing the Body rebuilds its geometry)
+local function num(v, default: number): number
+	return type(v) == "number" and v or default
+end
+
+-- Who updates how often (Data.Fx.MonsterWalk; the 2026-12-15 perf pass set the near tiers: every animated joint makes
+-- the physics step re-place the parts it carries, so a 250 horde spent ~6 ms a frame there)
+local RADIUS = CFG.Radius
+local NEAR = CFG.Near
+local MAX_FULL = CFG.MaxFull
+local MID_DIV = CFG.MidDiv
+local MAX_CLIPS = num(WALK.MaxClips, 36)
+local MAX_SQUASH = num(WALK.MaxSquash, 16)
+local FAR_DIV = CFG.FarDiv
+local UNSEEN_DIV = CFG.UnseenDiv
+local UNSEEN_RADIUS = CFG.UnseenRadius
+local VIEW_MARGIN = math.rad(num(WALK.ViewMarginDeg, 15))
+local VIEW_REACH = num(WALK.ViewReach, 4) -- studs of reach per unit of a rig's S (its half width)
+local SKIP = num(WALK.SkipRadians, 0.002)
+local SKIP_STUDS = num(WALK.SkipStuds, 0.004)
+local SLIP_STUDS = num(WALK.SlipStuds, 0.15)
+local SLIP_SECONDS = num(WALK.SlipSeconds, 0.05)
+local MAX_CATCH_UP = num(WALK.MaxCatchUp, 0.5)
 local RUN_AT = 1.35           -- switch walk -> run clip above this many times WalkRef
 local LUNGE_TIME = 0.4        -- seconds of the hit: wind-up, strike (peaks at 0.16 s), recovery
 local LUNGE_PITCH = 0.32      -- radians forward at the peak
 local FLOAT_LIFT = 0.2        -- studs (x size) a Float rig always hovers above its rest height
 local ATTACK_ARM = 1.9        -- radians the arms swing forward at the peak of a hit (joint attribute Chop overrides)
-local animCache = {}          -- asset id -> Animation
-local NEAR = 70
 local TICK = 1 / 30
--- (perf 2026-12-17) monsters the camera can't see (outside its view by VIEW_MARGIN degrees, allowing for their size)
--- rank after every one it can see and update every UNSEEN_DIV-th tick; turning the camera catches them up within
--- 0.27 s (their pending time is played in one step, so they never fall behind)
-local UNSEEN_DIV = 8
-local VIEW_MARGIN = math.rad(15)
-local VIEW_REACH = 4 -- studs of reach per unit of a rig's S (its half width), so a big body poking into view counts
 local TAU = math.pi * 2
+local animCache = {}          -- asset id -> Animation
+
+-- joint kinds (Anim attribute) as numbers; 0 = still (Anim "None"), animated only by its Chop
+local K_BODY, K_SWING, K_SKITTER, K_NOD, K_FLAP, K_SWAY, K_CHOMP, K_TWIST, K_ORBIT, K_WIGGLE, K_SNAP = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+local CODES = {
+	Body = K_BODY, Swing = K_SWING, Skitter = K_SKITTER, Nod = K_NOD, Flap = K_FLAP, Sway = K_SWAY, Chomp = K_CHOMP,
+	Twist = K_TWIST, Orbit = K_ORBIT, Wiggle = K_WIGGLE, Snap = K_SNAP,
+}
+-- the axis each kind turns about (1 = X, 2 = Y, 3 = Z); Sway reads its Axis attribute
+local AXIS = { [K_SWING] = 1, [K_SKITTER] = 2, [K_NOD] = 1, [K_FLAP] = 3, [K_SWAY] = 2, [K_CHOMP] = 1, [K_TWIST] = 2,
+	[K_WIGGLE] = 2, [K_SNAP] = 1 }
+
+local function rot(axis: number, a: number): CFrame
+	if axis == 1 then
+		return CFrame.Angles(a, 0, 0)
+	elseif axis == 2 then
+		return CFrame.Angles(0, a, 0)
+	end
+	return CFrame.Angles(0, 0, a)
+end
 
 local EnemyAnimController = {}
 
 local rigs = {} -- model -> rig
 local slots = 0
+
+local function watch(r, attr: string, key: string)
+	local m = r.Model
+	r[key] = m:GetAttribute(attr)
+	table.insert(r.Conns, m:GetAttributeChangedSignal(attr):Connect(function()
+		r[key] = m:GetAttribute(attr)
+	end))
+end
 
 local function setup(model)
 	if not model:IsA("Model") or rigs[model] then
@@ -91,54 +155,94 @@ local function setup(model)
 	end
 	local root = model:WaitForChild("Root", 5)
 	local body = model:WaitForChild("Body", 5)
-	if not root or not body or not model.Parent then
+	if not root or not body or not model.Parent or rigs[model] then
 		return
 	end
 	slots += 1
+	local kind = model:GetAttribute("Rig") or "Walk"
+	local s = model:GetAttribute("Scale") or root.Size.X / 2
+	local pos = root.Position
 	local r = {
 		Model = model,
 		Root = root,
 		Body = body,
-		Kind = model:GetAttribute("Rig") or "Walk",
+		Kind = kind,
 		Heavy = model:GetAttribute("Heavy") == true,
 		Squash = model:GetAttribute("Squash") == true,
-		S = model:GetAttribute("Scale") or root.Size.X / 2,
+		S = s,
 		Stride = model:GetAttribute("Stride") or 5,
 		Phase = math.random(),
 		T0 = math.random() * 10,
 		TOff = 0, -- seconds of idle motion paused while stopped by hits
-		Slot = slots % 24, -- spreads reduced-rate rigs evenly over 2, 3, 4 or 8 ticks
-		Last = root.Position,
+		Slot = slots % 24, -- spreads reduced-rate rigs evenly over 2, 4 or 8 ticks
+		G = Gait.NewSpeed(pos.X, pos.Z, os.clock()), -- speed reading (MonsterGait.Observe)
 		Speed = 0,
-		Pending = 0,
+		Gap = 1 / 30, -- seconds between new positions (a running average, kept every tick)
+		Boost = 1, -- legs' stride boost while the walk is drawn slower than it steps
+		Double = 1, -- share of the twice-a-cycle motion (nod, bob) that can be drawn
+		GaitMult = 1, -- 2 when bug legs swing twice a cycle
 		Active = false,
 		Joints = {},
+		GJoints = {}, -- the joints that walk (drawn far away too)
+		Conns = {},
 	}
+	r.StrideLen = r.Stride * math.max(s, 0.5) ^ 0.75
+	r.FarCut = Gait.FarCut(s, CFG)
+	r.Reach = s * VIEW_REACH + 6
+	-- far away a walker only swings its legs and arms (the bob waits); a hopper hops, a flyer and a floater hover and
+	-- a serpent waves: their body pose is how they move
+	r.BodyGait = kind ~= "Walk"
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("Motor6D") and d:GetAttribute("Anim") then
-			local j = {
-				M = d,
-				C0 = d.C0,
-				C1 = d.C1,
-				Anim = d:GetAttribute("Anim"),
-				Amp = d:GetAttribute("Amp") or 0.5,
-				Ph = d:GetAttribute("Ph") or 0,
-				Dir = d:GetAttribute("Dir") or 1,
-				Freq = d:GetAttribute("Freq"),
-				Axis = d:GetAttribute("Axis"),
-				Roll = d:GetAttribute("Roll"),
-				Lean = d:GetAttribute("Lean"),
-				LungePitch = d:GetAttribute("LungePitch"),
-				-- swing about X on a hit (attack): arms chop forward unless the kit says otherwise
-				Chop = d:GetAttribute("Chop") or (d.Name:find("Shoulder") and ATTACK_ARM or nil),
-				ChopAxis = d:GetAttribute("ChopAxis"), -- "Y" / "Z": swing sideways instead (arms held out to the sides)
-				-- share of the wind-up the joint does (default 1; 0 = none: a tentacle lying on the ground can't
-				-- draw back into it)
-				ChopWind = d:GetAttribute("ChopWind"),
-			}
-			table.insert(r.Joints, j)
-			if j.Anim == "Body" then
-				r.BodyJoint = j
+			local code = CODES[d:GetAttribute("Anim")] or 0
+			-- swing about X on a hit (attack): arms chop forward unless the kit says otherwise
+			local chop = d:GetAttribute("Chop") or (d.Name:find("Shoulder") and ATTACK_ARM or nil)
+			if code ~= 0 or chop then
+				local axis = AXIS[code] or 1
+				local axisName = d:GetAttribute("Axis")
+				local dir = d:GetAttribute("Dir") or 1
+				local sway = 1
+				if code == K_SWAY then
+					axis = axisName == "X" and 1 or axisName == "Z" and 3 or 2
+					sway = axis == 3 and dir or 1 -- about Z the two sides mirror (Dir)
+				end
+				local chopAxis = d:GetAttribute("ChopAxis") -- "Y" / "Z": swing sideways instead (arms held out to the sides)
+				local freq = d:GetAttribute("Freq") or (code == K_FLAP and 6 or code == K_CHOMP and 5 or 3)
+				local j = {
+					M = d,
+					C1 = d.C1,
+					K = code,
+					Amp = d:GetAttribute("Amp") or 0.5,
+					Ph = d:GetAttribute("Ph") or 0,
+					Dir = dir,
+					SwayDir = sway,
+					Freq = freq,
+					Ax = axis,
+					Roll = d:GetAttribute("Roll"),
+					Lean = d:GetAttribute("Lean"),
+					LungePitch = d:GetAttribute("LungePitch"),
+					Chop = chop,
+					CAx = chopAxis == "Y" and 2 or chopAxis == "Z" and 3 or 1,
+					-- share of the wind-up the joint does (default 1; 0 = none: a tentacle lying on the ground can't
+					-- draw back into it)
+					ChopWind = d:GetAttribute("ChopWind"),
+					-- written far away too: the body, legs and arms, wings, a serpent's segments, a floater's or a
+					-- serpent's swaying arms and tail
+					G = code == K_BODY or code == K_SWING or code == K_SKITTER or code == K_FLAP or code == K_WIGGLE
+						or (code == K_SWAY and (kind == "Float" or kind == "Slither")),
+					V = 0, -- last angle written (single-axis joints)
+					C = 0, -- last attack swing written
+					W = (r.T0 * freq) % TAU, -- wing beat (Flap): each monster's wings start at their own point
+				}
+				table.insert(r.Joints, j)
+				if j.G then
+					table.insert(r.GJoints, j)
+				end
+				if code == K_BODY then
+					r.BodyJoint = j
+				elseif code == K_SKITTER then
+					r.GaitMult = 2
+				end
 			end
 		end
 	end
@@ -152,7 +256,23 @@ local function setup(model)
 		r.RunRef = model:GetAttribute("RunRef") or r.WalkRef * 2.4
 		r.Tracks = {}
 	end
+	-- attributes read every update are cached (each read costs ~0.3 µs; 300 monsters at 30 Hz add up)
+	watch(r, "HitAt", "HitAt")
+	watch(r, "Frozen", "Frozen") -- a CATACLYSM's time stop (EnemyService:Freeze)
+	watch(r, "LeapAt", "Leap") -- in the air on a leap (monster powers)
+	watch(r, "Burrowed", "Burrowed") -- underground (monster powers): nothing to draw
 	rigs[model] = r
+end
+
+local function drop(model)
+	local r = rigs[model]
+	if not r then
+		return
+	end
+	rigs[model] = nil
+	for _, c in ipairs(r.Conns) do
+		c:Disconnect()
+	end
 end
 
 local function stopClips(r)
@@ -163,19 +283,14 @@ local function stopClips(r)
 	r.Mode = nil
 end
 
-local function reset(r)
-	if r.R15 then
-		stopClips(r)
-	end
+-- every joint back to its rest pose (only those not already there)
+local function rest(r)
 	for _, j in ipairs(r.Joints) do
-		j.M.Transform = CFrame.identity
+		if j.Moved or j.V ~= 0 or j.C ~= 0 then
+			j.M.Transform = CFrame.identity
+		end
+		j.Moved, j.V, j.C, j.LY = false, 0, 0, nil
 	end
-	if r.Squash and r.BodyJoint then
-		r.Body.Size = r.BodySize
-		r.BodyJoint.M.C1 = r.BodyJoint.C1
-		r.Squashed = false
-	end
-	r.Active = false
 end
 
 -- Hop squash & stretch: resize the Body (pivot stays on its bottom).
@@ -185,6 +300,19 @@ local function squash(r, sy)
 	r.Body.Size = Vector3.new(base.X * sx, base.Y * sy, base.Z * sx)
 	local j = r.BodyJoint
 	j.M.C1 = j.C1 + Vector3.new(0, base.Y * (1 - sy) / 2, 0)
+end
+
+local function reset(r)
+	if r.R15 then
+		stopClips(r)
+	end
+	rest(r)
+	if r.Squash and r.BodyJoint and r.Squashed then
+		squash(r, 1)
+		r.Squashed = false
+	end
+	r.Active = false
+	r.WakeAt, r.StopX, r.Held = nil, nil, false
 end
 
 -- Hit timing, u = 0..1 over LUNGE_TIME. Returns the body lunge (-0.15..1) and the joint swing (-0.3..1, times Chop):
@@ -203,20 +331,21 @@ local function hitCurve(u)
 	return k, k
 end
 
-local function bodyPose(r, j, w, tt, move)
+-- The body's walk pose: lifted y studs and turned rx, ry, rz radians (CFrame.new(0, y, 0) * CFrame.Angles(rx, ry, rz)),
+-- as numbers so an update that changes nothing builds no CFrame. full = every joint (near); false = far away: a
+-- walker's breathing waits.
+local function bodyPose(r, j, w, tt, move, full): (number?, number, number, number)
 	local s = r.S
 	local kind = r.Kind
 	if kind == "Walk" then
-		local step = math.abs(math.sin(w))
-		local breathe = math.sin(tt * 2) * 0.03 * s
+		local step = math.abs(math.sin(w)) * r.Double -- the bob comes twice a cycle: it fades when it can't be drawn
+		local breathe = full and math.sin(tt * 2) * 0.03 * s or 0
 		if r.Heavy then
 			-- heavy stomp: drops hard on each footfall, leans into the walk
 			local bob = (1 - (1 - step) ^ 2) * j.Amp * 1.6 * s * move
-			return CFrame.new(0, bob + breathe, 0)
-				* CFrame.Angles(-(j.Lean or 0.06) * move, 0, math.sin(w) * (j.Roll or 0.05) * move)
+			return bob + breathe, -(j.Lean or 0.06) * move, 0, math.sin(w) * (j.Roll or 0.05) * move
 		end
-		return CFrame.new(0, step * j.Amp * s * move + breathe, 0)
-			* CFrame.Angles(-(j.Lean or 0.04) * move, 0, math.sin(w) * (j.Roll or 0.09) * move)
+		return step * j.Amp * s * move + breathe, -(j.Lean or 0.04) * move, 0, math.sin(w) * (j.Roll or 0.09) * move
 	elseif kind == "Hop" then
 		local f = r.Phase -- 0..1 per hop
 		local air = math.sin(f * math.pi)
@@ -230,21 +359,18 @@ local function bodyPose(r, j, w, tt, move)
 				r.Squashed = false
 			end
 		end
-		local pitch = (f - 0.5) * 0.3 * move
-		return CFrame.new(0, air * j.Amp * s * move, 0) * CFrame.Angles(pitch, 0, 0)
+		-- a hop drawn slower than it hops goes higher instead (Boost), as the legs of a walker take bigger steps
+		return air * j.Amp * s * move * r.Boost, (f - 0.5) * 0.3 * move, 0, 0
 	elseif kind == "Fly" then
-		return CFrame.new(0, math.sin(tt * 2.2) * 0.35 * s, 0)
-			* CFrame.Angles(math.sin(tt * 1.7) * 0.06 - 0.12 * move, 0, math.sin(tt * 1.3) * 0.08)
+		return math.sin(tt * 2.2) * 0.35 * s, math.sin(tt * 1.7) * 0.06 - 0.12 * move, 0, math.sin(tt * 1.3) * 0.08
 	elseif kind == "Float" then
 		-- hovers 0.2..0.65 studs (x size) above its rest height: a ghost / lich / kraken floats clear of the ground
 		-- and never sinks into it
-		return CFrame.new(0, (FLOAT_LIFT + (0.5 + 0.5 * math.sin(tt * 1.6)) * 0.45) * s, 0)
-			* CFrame.Angles(-0.12 * move, 0, math.sin(tt * 1.1) * 0.1)
+		return (FLOAT_LIFT + (0.5 + 0.5 * math.sin(tt * 1.6)) * 0.45) * s, -0.12 * move, 0, math.sin(tt * 1.1) * 0.1
 	elseif kind == "Slither" then
-		return CFrame.new(0, math.abs(math.sin(tt * 5)) * j.Amp * s, 0)
-			* CFrame.Angles(0, math.sin(tt * 5 + 1.2) * 0.15 * (0.35 + 0.65 * move), 0)
+		return math.abs(math.sin(tt * 5)) * j.Amp * s, 0, math.sin(tt * 5 + 1.2) * 0.15 * (0.35 + 0.65 * move), 0
 	end
-	return nil
+	return nil, 0, 0, 0
 end
 
 local function track(r, key)
@@ -280,8 +406,8 @@ local function track(r, key)
 end
 
 -- R15 monster: pick walk / run / idle by ground speed, match the clip speed, attack on HitAt. stopped = standing from a
--- hit: the clip holds.
-local function animR15(r, stopped)
+-- hit: the clip holds; stalled = held still by the server: a walk or run clip holds (the idle plays on).
+local function animR15(r, stopped, stalled)
 	local f = r.Speed / math.max(r.WalkRef, 0.1)
 	local moving = r.Speed > 0.6
 	local runT = track(r, "Run")
@@ -308,9 +434,9 @@ local function animR15(r, stopped)
 			sp = 0
 		end
 		-- a CATACLYSM's time stop (model attribute Frozen, EnemyService:Freeze) or a hit stop holds the clip mid-step
-		want:AdjustSpeed((stopped or r.Model:GetAttribute("Frozen")) and 0 or sp * timeScale)
+		want:AdjustSpeed((stopped or r.Frozen or (stalled and want ~= idleT)) and 0 or sp * timeScale)
 	end
-	local hit = r.Model:GetAttribute("HitAt")
+	local hit = r.HitAt
 	if hit and hit ~= r.LastHit then
 		r.LastHit = hit
 		if workspace:GetServerTimeNow() - hit < 1 then
@@ -326,29 +452,52 @@ local function animR15(r, stopped)
 	r.Active = true
 end
 
-local function animate(r, dt, t, pos, now)
-	local delta = pos - r.Last
-	r.Last = pos
-	local hs = Vector3.new(delta.X, 0, delta.Z).Magnitude / math.max(dt, 1e-3)
-	if hs > 80 then
-		hs = 0 -- teleported (spawn / pivot), not walking
-	end
-	-- standing from a hit (EnemyHitReactController): the pose holds (speed, step and idle motion pause) and rocks back
-	local stopped, flinch = HitReact.Pose(r.Model, now)
+-- Moved more than SlipStuds + its speed x SlipSeconds since this client's stop began: the server isn't holding it.
+local function slipped(r, pos, speed: number): boolean
+	local dx, dz = pos.X - r.StopX, pos.Z - r.StopZ
+	local lim = SLIP_STUDS + speed * SLIP_SECONDS
+	return dx * dx + dz * dz > lim * lim
+end
+
+-- One update of a monster. t = visual clock (HitStopController), pos = its Root, now = os.clock; full = every joint
+-- (false: only the joints that walk; no lunge, flinch or attack swing).
+local function animate(r, t, pos, now, full)
+	local dtv = r.LastT and math.clamp(t - r.LastT, 0, MAX_CATCH_UP) or 0 -- visual seconds since its last update
+	r.LastT = t
+	local speed = Gait.Observe(r.G, now, pos.X, pos.Z, CFG)
+	r.Speed = speed
+	-- standing from a hit (EnemyHitReactController): the pose holds (step and idle motion pause) and rocks back. If the
+	-- server keeps it moving all the same (the clocks disagree at the edge of its immunity), the stop is this client's
+	-- alone: it walks on (no sliding in a still pose). The positions and the hit come in one stream, in order, so the
+	-- server's stop shows as the position standing still from the hit on.
+	local stopped, flinch, stopAt, stopUntil = HitReact.Pose(r.Model, now)
 	if stopped then
-		r.TOff += dt
+		r.WakeAt = stopUntil -- its walk goes on then, even between its updates
+		if r.StopX == nil or stopAt ~= r.StopAt then
+			r.StopAt, r.StopX, r.StopZ = stopAt, pos.X, pos.Z
+		elseif slipped(r, pos, speed) then
+			release(r.Model, now)
+			stopped, flinch = false, 0
+			r.WakeAt, r.StopX = nil, nil
+		end
 	else
-		r.Speed += (hs - r.Speed) * math.min(1, dt * 8)
+		r.StopX = nil
+		r.WakeAt = nil
 	end
+	if stopped then
+		r.TOff += dtv
+	end
+	-- no new position for a while: the server holds the monster (a hit stop this client missed, a swing at a wall), so
+	-- its legs hold mid-stride instead of stepping in place, and ease to rest once its speed falls (MonsterGait.Observe)
+	local stalled = r.MovedAt ~= nil and now - r.MovedAt > Gait.StallFor(r.Gap, CFG)
+	r.Held = stalled
 	if r.R15 then
 		if r.ClipOK then
 			if r.Mode ~= "clip" then
-				for _, j in ipairs(r.Joints) do
-					j.M.Transform = CFrame.identity -- clips drive the joints they animate; the others go back to rest
-				end
+				rest(r) -- clips drive the joints they animate; the others go back to rest
 				r.Mode = "clip"
 			end
-			return animR15(r, stopped)
+			return animR15(r, stopped, stalled)
 		elseif r.Mode == "clip" then
 			-- at once: a fading clip would keep driving Transform and hide the procedural pose for its fade
 			for _, tr in pairs(r.Tracks) do
@@ -359,7 +508,7 @@ local function animate(r, dt, t, pos, now)
 		end
 	end
 	-- hit lunge (procedural): a quick forward dip each time the server stamps HitAt
-	local hit = r.Model:GetAttribute("HitAt")
+	local hit = r.HitAt
 	if hit ~= r.LastHit then
 		r.LastHit = hit
 		if hit and workspace:GetServerTimeNow() - hit < 1 then r.LungeAt = t end
@@ -367,80 +516,135 @@ local function animate(r, dt, t, pos, now)
 	local lunge, chop = 0, 0
 	if r.LungeAt then
 		local u = (t - r.LungeAt) / LUNGE_TIME
-		if u >= 1 then r.LungeAt = nil else lunge, chop = hitCurve(u) end
+		if u >= 1 then
+			r.LungeAt = nil
+		elseif full then
+			lunge, chop = hitCurve(u)
+		end
+	end
+	if not full then
+		flinch = 0
 	end
 	local s = r.S
-	local move = math.clamp(r.Speed / (2.5 * math.max(s, 0.6)), 0, 1)
-	local stride = r.Stride * math.max(s, 0.5) ^ 0.75
-	r.Phase = (r.Phase + r.Speed * dt * ((stopped or r.Model:GetAttribute("Frozen")) and 0 or timeScale) / stride) % 1
+	local move = math.clamp(speed / (2.5 * math.max(s, 0.6)), 0, 1)
+	-- the walk cycle moves on with the ground covered, except while the monster stands from a hit, is held still by the
+	-- server (stalled), is held in a CATACLYSM's time stop or is in the air on a leap
+	if not (stopped or stalled or r.Frozen or r.Leap) then
+		local phase, boost, adv = Gait.Step(r.Phase, speed, r.StrideLen, dtv, CFG, r.GaitMult)
+		r.Phase = phase
+		local k = math.min(1, dtv * 6)
+		r.Boost += (boost - r.Boost) * k
+		r.Double += (Gait.DoubleShare(adv, CFG) - r.Double) * k
+	end
 	local w = r.Phase * TAU
 	local tt = t + r.T0 - r.TOff
+	local dtt = r.LastTT and tt - r.LastTT or 0
+	r.LastTT = tt
+	local amp = move * r.Boost
 	r.Active = true
-	for _, j in ipairs(r.Joints) do
-		local a = j.Anim
-		local x
-		if a == "Swing" then
-			x = CFrame.Angles(math.sin(w + j.Ph) * j.Amp * move, 0, 0)
-		elseif a == "Skitter" then
-			x = CFrame.Angles(0, math.sin(w * 2 + j.Ph) * j.Amp * move, 0)
-		elseif a == "Nod" then
-			x = CFrame.Angles(math.sin(w * 2 + j.Ph) * j.Amp * move + math.sin(tt * 2) * 0.04, 0, 0)
-		elseif a == "Flap" then
-			x = CFrame.Angles(0, 0, math.sin(tt * (j.Freq or 6) + j.Ph) * j.Amp * j.Dir)
-		elseif a == "Sway" then
-			local v = math.sin(tt * (j.Freq or 3) + j.Ph) * j.Amp * (0.4 + 0.6 * move)
-			if j.Axis == "X" then
-				x = CFrame.Angles(v, 0, 0)
-			elseif j.Axis == "Z" then
-				x = CFrame.Angles(0, 0, v * j.Dir)
-			else
-				x = CFrame.Angles(0, v, 0)
+	for _, j in ipairs(full and r.Joints or r.GJoints) do
+		local code = j.K
+		if code == K_BODY then
+			local y, rx, ry, rz
+			if full or r.BodyGait then
+				y, rx, ry, rz = bodyPose(r, j, w, tt, move, full)
 			end
-		elseif a == "Chomp" then
-			x = CFrame.Angles((0.5 - 0.5 * math.cos(tt * (j.Freq or 5) + j.Ph)) * j.Amp, 0, 0)
-		elseif a == "Twist" then
-			-- the shoulders turn against the hips: left shoulder forward while the right leg is forward
-			x = CFrame.Angles(0, -math.sin(w + j.Ph) * j.Amp * move, 0)
-		elseif a == "Orbit" then
-			x = CFrame.new(0, math.sin(tt * 3 + j.Ph) * 0.3 * s, 0) * CFrame.Angles(0, (tt * j.Amp + j.Ph) % TAU, 0)
-		elseif a == "Wiggle" then
-			x = CFrame.Angles(0, math.sin(tt * 5 - j.Ph) * j.Amp * (0.35 + 0.65 * move), 0)
-		elseif a == "Snap" then
-			x = CFrame.Angles(-math.abs(math.sin(tt * 4 + j.Ph)) * j.Amp, 0, 0)
-		elseif a == "Body" then
-			x = bodyPose(r, j, w, tt, move)
 			local power = PowerPose and PowerPose(r.Model, s)
-			if power then
-				x = power * (x or CFrame.identity) -- the power's pose carries the walk pose
+			if power or lunge ~= 0 or flinch > 0 or (chop ~= 0 and j.Chop) then
+				-- a power's pose, a lunge, a flinch or an attack swing on top: written every update while it plays
+				local x = y and CFrame.new(0, y, 0) * CFrame.Angles(rx, ry, rz) or nil
+				if power then
+					x = power * (x or CFrame.identity) -- the power's pose carries the walk pose
+				end
+				if lunge ~= 0 then
+					x = (x or CFrame.identity) * CFrame.new(0, 0, -0.35 * s * lunge)
+						* CFrame.Angles(-(j.LungePitch or LUNGE_PITCH) * lunge, 0, 0)
+				end
+				if flinch > 0 then
+					-- rocked back by a hit: shifts back and tips back (long bodies less, as with their lunge)
+					local pitch = (FLINCH.Pitch or 0.16) * (j.LungePitch or LUNGE_PITCH) / LUNGE_PITCH
+					x = (x or CFrame.identity) * CFrame.new(0, 0, (FLINCH.Back or 0.15) * s * flinch)
+						* CFrame.Angles(pitch * flinch, 0, 0)
+				end
+				if chop ~= 0 and j.Chop then
+					x = (x or CFrame.identity) * rot(j.CAx, j.Chop * (chop < 0 and chop * (j.ChopWind or 1) or chop))
+				end
+				j.M.Transform = x
+				j.Moved = true
+				j.LY = nil -- the plain walk pose is written again when it ends
+			elseif y then
+				-- written only when it moved or turned enough to see (a standing walker's breathing is tiny)
+				local ly = j.LY
+				if not ly or math.abs(y - ly) > SKIP_STUDS * s or math.abs(rx - j.LX) > SKIP
+					or math.abs(ry - j.LR) > SKIP or math.abs(rz - j.LZ) > SKIP then
+					j.M.Transform = CFrame.new(0, y, 0) * CFrame.Angles(rx, ry, rz)
+					j.LY, j.LX, j.LR, j.LZ = y, rx, ry, rz
+					j.Moved = true
+				end
+			elseif j.Moved then
+				j.M.Transform = CFrame.identity
+				j.Moved = false
+				j.LY = nil
 			end
-			if lunge ~= 0 then
-				x = (x or CFrame.identity) * CFrame.new(0, 0, -0.35 * s * lunge)
-					* CFrame.Angles(-(j.LungePitch or LUNGE_PITCH) * lunge, 0, 0)
+		elseif code == K_ORBIT then
+			local x = CFrame.new(0, math.sin(tt * 3 + j.Ph) * 0.3 * s, 0) * CFrame.Angles(0, (tt * j.Amp + j.Ph) % TAU, 0)
+			if chop ~= 0 and j.Chop then
+				x = x * rot(j.CAx, j.Chop * (chop < 0 and chop * (j.ChopWind or 1) or chop))
 			end
-			if flinch > 0 then
-				-- rocked back by a hit: shifts back and tips back (long bodies less, as with their lunge)
-				local pitch = (FLINCH.Pitch or 0.16) * (j.LungePitch or LUNGE_PITCH) / LUNGE_PITCH
-				x = (x or CFrame.identity) * CFrame.new(0, 0, (FLINCH.Back or 0.15) * s * flinch)
-					* CFrame.Angles(pitch * flinch, 0, 0)
-			end
-		end
-		if chop ~= 0 and j.Chop then
-			-- attack swing (positive X = an arm forward, a head up, a lid open). An arm held out to the side
-			-- swings about Y instead (ChopAxis "Y": negative on the left arm, positive on the right = both forward)
-			local c = j.Chop * (chop < 0 and chop * (j.ChopWind or 1) or chop)
-			local turn = j.ChopAxis == "Y" and CFrame.Angles(0, c, 0)
-				or j.ChopAxis == "Z" and CFrame.Angles(0, 0, c)
-				or CFrame.Angles(c, 0, 0)
-			x = (x or CFrame.identity) * turn
-		end
-		if x then
 			j.M.Transform = x
 			j.Moved = true
-		elseif j.Moved then
-			j.M.Transform = CFrame.identity
-			j.Moved = false
+		else
+			local v = 0
+			if code == K_SWING then
+				v = math.sin(w + j.Ph) * j.Amp * amp
+			elseif code == K_SKITTER then
+				v = math.sin(w * 2 + j.Ph) * j.Amp * amp
+			elseif code == K_NOD then
+				v = math.sin(w * 2 + j.Ph) * j.Amp * move * r.Double + math.sin(tt * 2) * 0.04
+			elseif code == K_FLAP then
+				j.W = (j.W + Gait.Turn(j.Freq, dtt, CFG)) % TAU
+				v = math.sin(j.W + j.Ph) * j.Amp * j.Dir
+			elseif code == K_SWAY then
+				v = math.sin(tt * j.Freq + j.Ph) * j.Amp * (0.4 + 0.6 * move) * j.SwayDir
+			elseif code == K_CHOMP then
+				v = (0.5 - 0.5 * math.cos(tt * j.Freq + j.Ph)) * j.Amp
+			elseif code == K_TWIST then
+				-- the shoulders turn against the hips: left shoulder forward while the right leg is forward
+				v = -math.sin(w + j.Ph) * j.Amp * amp
+			elseif code == K_WIGGLE then
+				v = math.sin(tt * 5 - j.Ph) * j.Amp * (0.35 + 0.65 * move)
+			elseif code == K_SNAP then
+				v = -math.abs(math.sin(tt * 4 + j.Ph)) * j.Amp
+			end
+			-- attack swing (positive X = an arm forward, a head up, a lid open). An arm held out to the side swings
+			-- about Y instead (ChopAxis "Y": negative on the left arm, positive on the right = both forward)
+			local c = 0
+			if chop ~= 0 and j.Chop then
+				c = j.Chop * (chop < 0 and chop * (j.ChopWind or 1) or chop)
+			end
+			if math.abs(v - j.V) > SKIP or math.abs(c - j.C) > SKIP then
+				j.V, j.C = v, c
+				if c == 0 then
+					j.M.Transform = rot(j.Ax, v)
+				elseif j.CAx == j.Ax then
+					j.M.Transform = rot(j.Ax, v + c)
+				else
+					j.M.Transform = rot(j.Ax, v) * rot(j.CAx, c)
+				end
+				j.Moved = true
+			end
 		end
 	end
+end
+
+-- An update a monster must get this tick whatever its tier: its hit stop ended between its updates (WakeAt), or this
+-- client holds it in a stop while its position arrives moved (the server didn't stop it): checked every tick, so it
+-- slides a tick or two at most instead of a tier's wait (animate lets the stop go).
+local function due(r, pos, now): boolean
+	if r.WakeAt and now >= r.WakeAt then
+		return true
+	end
+	return r.StopX ~= nil and slipped(r, pos, r.Speed)
 end
 
 function EnemyAnimController:Start()
@@ -455,92 +659,124 @@ function EnemyAnimController:Start()
 		folder.ChildAdded:Connect(function(m)
 			task.spawn(setup, m)
 		end)
-		folder.ChildRemoved:Connect(function(m)
-			rigs[m] = nil
-		end)
+		folder.ChildRemoved:Connect(drop)
 	end)
 
 	local acc, tick = 0, 0
-	local clipList, procList = {}, {}
+	local tickHz = 1 / TICK -- ticks a second, measured: under 30 fps every frame is a tick, and fewer come
+	local nearList, clipList = {}, {}
+	local function byDist(a, b)
+		return a[2] < b[2]
+	end
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
 		if acc < TICK then
 			return
 		end
-		local step = math.min(acc, 0.25)
+		tickHz += (1 / math.max(acc, 1 / 60) - tickHz) * 0.1
 		acc = 0
 		tick += 1
+		-- a monster in view is updated at least MinSeenHz times a second while the frame rate allows (at Studio's
+		-- 15 fps, every 2.5th tick instead of every 4th: its legs keep stepping instead of jumping a pose every 0.27 s)
+		local seenCap = Gait.SeenCap(tickHz, CFG)
 		local cam = workspace.CurrentCamera
 		if not cam then
 			return
 		end
-		local camPos = cam.CFrame.Position
-		local look = cam.CFrame.LookVector
+		local camCF = cam.CFrame
+		local camPos = camCF.Position
+		local look = camCF.LookVector
+		local cx, cy, cz = camPos.X, camPos.Y, camPos.Z
+		local lx, ly, lz = look.X, look.Y, look.Z
 		local vp = cam.ViewportSize
 		local halfView = math.atan(math.tan(math.rad(cam.FieldOfView) / 2) * math.sqrt(1 + (vp.X / math.max(vp.Y, 1)) ^ 2))
 		local cosView = math.cos(math.min(halfView + VIEW_MARGIN, math.rad(89)))
 		local t = HitStop.Clock()
-		local now = os.clock() -- hit stops run on os.clock (EnemyHitReactController)
+		local now = os.clock() -- hit stops and speed readings run on os.clock (EnemyHitReactController, MonsterGait)
 		timeScale = HitStop.TimeScale()
-		local clips = clipList -- R15 monsters in range: only the nearest MAX_CLIPS play clips (reused each tick)
+		local near = nearList -- procedural rigs in view within RADIUS: ranked when there are more than MAX_FULL
+		table.clear(near)
+		local clips = clipList -- R15 rigs in view within RADIUS: only the nearest MAX_CLIPS play clips
 		table.clear(clips)
-		local procs = procList -- procedural rigs in range: the nearest MAX_FULL every tick, the rest share ticks
-		table.clear(procs)
 		for model, r in pairs(rigs) do
 			-- ChildRemoved drops rigs; this is only the fallback for a root taken out of a live model, checked on a
 			-- slow rotation (two Parent reads per monster per frame cost ~0.4 ms in a 300 horde)
 			if (tick + r.Slot) % 8 == 0 and (not model.Parent or not r.Root.Parent) then
-				rigs[model] = nil
-			else
+				drop(model)
+			elseif not r.Burrowed then
 				local pos = r.Root.Position
-				local dist = (pos - camPos).Magnitude
-				if dist > RADIUS then
+				if pos.X ~= r.PX or pos.Z ~= r.PZ then
+					-- a new position came: when, and how far apart they come (MonsterGait.StallFor). Legs held for want
+					-- of one walk on at once (an update this tick, whatever its tier).
+					if r.MovedAt then
+						r.Gap += (math.min(now - r.MovedAt, 0.5) - r.Gap) * 0.2
+					end
+					r.PX, r.PZ, r.MovedAt = pos.X, pos.Z, now
+					if r.Held then
+						r.WakeAt = now
+					end
+				end
+				local dx, dy, dz = pos.X - cx, pos.Y - cy, pos.Z - cz
+				local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+				if dist > r.FarCut then
 					if r.Active then
-						reset(r)
+						reset(r) -- too far to see its legs: rest pose, once
 					end
-					r.Last = pos
-					r.Pending = 0
 				else
-					local seen = (pos - camPos):Dot(look) > dist * cosView - (r.S or 2) * VIEW_REACH - 6
-					local e = r.Entry -- one entry per rig, reused every tick
-					if not e then
-						e = { r }
-						r.Entry = e
+					local seen = dx * lx + dy * ly + dz * lz > dist * cosView - r.Reach
+					if seen and dist <= RADIUS then
+						local e = r.Entry -- one entry per rig, reused every tick
+						if not e then
+							e = { r }
+							r.Entry = e
+						end
+						e[2] = dist
+						e[3] = pos
+						if r.R15 then
+							clips[#clips + 1] = e
+						else
+							near[#near + 1] = e
+						end
+					else
+						-- in view past RADIUS: it still walks (legs only); out of view: legs only and seldom where its
+						-- shadow can reach the screen, else not at all (MonsterGait.Plan)
+						r.SquashOK = false
+						r.ClipOK = false
+						local div = seen and math.min(FAR_DIV, seenCap) or (dist <= UNSEEN_RADIUS and UNSEEN_DIV or 0)
+						if div == 0 then
+							if r.Mode == "clip" then
+								reset(r) -- not drawn: its clips stop (only the nearest MaxClips in view play them)
+							end
+						elseif onTick(tick + r.Slot, div) or ((r.WakeAt or r.StopX) and due(r, pos, now)) then
+							animate(r, t, pos, now, r.Heavy)
+						end
 					end
-					e[2] = seen and dist or dist + 10000 -- unseen ones after every seen one
-					e[3] = pos
-					e[4] = seen
-					local list = r.R15 and clips or procs
-					list[#list + 1] = e
 				end
 			end
 		end
-		if #procs > MAX_FULL then
-			table.sort(procs, function(a, b) return a[2] < b[2] end)
+		if #near > MAX_FULL then
+			table.sort(near, byDist)
 		end
-		for i, c in ipairs(procs) do
-			local r = c[1]
-			r.SquashOK = i <= MAX_SQUASH and c[2] <= NEAR
-			local div = not c[4] and UNSEEN_DIV or (i > MAX_FULL * 3 and 4 or ((i > MAX_FULL or c[2] > NEAR) and 2 or 1))
-			if div > 1 and (tick + r.Slot) % div ~= 0 then
-				r.Pending += step -- reduced rate: farther away, past the nearest MAX_FULL or out of view
-			else
-				animate(r, step + r.Pending, t, c[3], now)
-				r.Pending = 0
+		for i, e in ipairs(near) do
+			local r, dist = e[1], e[2]
+			r.SquashOK = i <= MAX_SQUASH and dist <= NEAR
+			local div = (i <= MAX_FULL and dist <= NEAR) and 1 or math.min(i <= MAX_FULL * 3 and 2 or MID_DIV, seenCap)
+			if onTick(tick + r.Slot, div) or ((r.WakeAt or r.StopX) and due(r, e[3], now)) then
+				animate(r, t, e[3], now, true)
 			end
 		end
 		if #clips > MAX_CLIPS then
-			table.sort(clips, function(a, b) return a[2] < b[2] end)
+			table.sort(clips, byDist)
 		end
-		for i, c in ipairs(clips) do
-			local r = c[1]
+		for i, e in ipairs(clips) do
+			local r, dist = e[1], e[2]
 			r.ClipOK = i <= MAX_CLIPS
-			local div = not c[4] and UNSEEN_DIV or r.ClipOK and 1 or (i > MAX_CLIPS + MAX_FULL * 2 and 4 or ((i > MAX_CLIPS + MAX_FULL or c[2] > NEAR) and 2 or 1))
-			if div > 1 and (tick + r.Slot) % div ~= 0 then
-				r.Pending += step
-			else
-				animate(r, step + r.Pending, t, c[3], now)
-				r.Pending = 0
+			r.SquashOK = false
+			local k = i - MAX_CLIPS -- rank among the clip rigs drawn with joints
+			local div = r.ClipOK and 1
+				or ((k <= MAX_FULL and dist <= NEAR) and 1 or math.min(k <= MAX_FULL * 3 and 2 or MID_DIV, seenCap))
+			if onTick(tick + r.Slot, div) or ((r.WakeAt or r.StopX) and due(r, e[3], now)) then
+				animate(r, t, e[3], now, true)
 			end
 		end
 	end)
