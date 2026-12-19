@@ -1312,14 +1312,29 @@ function PlacementService:DropTurret(d)
 	return c
 end
 
--- obj leaves the map (destroyed, sold, picked up): the turrets mounted on it don't go with it, they fall onto what is
--- under them (DropTurret, deferred because callers loop over the placed list). returnToOwner puts obj itself back in
--- its owner's bag (a pick-up); the turrets never pass through the bag.
-function PlacementService:RemoveAndDrop(obj, returnToOwner: boolean)
-	local drops = self:TakeMounted(obj)
-	-- off the map (DropTurret builds the turrets again; anything else mounted goes back to its owner's bag)
-	for _, c in pairs(obj.Children) do self:Remove(c, c.Category ~= "Turret") end
+-- obj leaves the map (destroyed, sold, picked up, recalled): the turrets mounted on it don't go with it, whoever placed
+-- them. They are taken off without passing through the bag and their DropTurret records are added to drops; the caller
+-- drops them once it is done (callers loop over the placed list; RECALL ALL takes a whole batch off first).
+-- returnToOwner puts obj itself back in its owner's bag (a pick-up, a recall).
+function PlacementService:TakeOff(obj, returnToOwner: boolean, drops)
+	for _, d in ipairs(self:TakeMounted(obj)) do table.insert(drops, d) end
+	local kids = {}
+	for _, c in pairs(obj.Children) do table.insert(kids, c) end
+	for _, c in ipairs(kids) do
+		if c.Category == "Turret" then
+			if c.Model then c.Model:SetAttribute("Replaced", true) end -- (clients: it is rebuilt where it lands, no pickup sound)
+			self:Remove(c, false)
+		else
+			self:Remove(c, true) -- (only turrets go in slots; anything else would go back to its owner's bag)
+		end
+	end
 	self:Remove(obj, returnToOwner)
+end
+
+-- obj leaves the map and its turrets fall onto what is under them (DropTurret, deferred to the end of the frame)
+function PlacementService:RemoveAndDrop(obj, returnToOwner: boolean)
+	local drops = {}
+	self:TakeOff(obj, returnToOwner, drops)
 	if #drops > 0 then
 		task.defer(function()
 			for _, d in ipairs(drops) do self:DropTurret(d) end
@@ -1863,30 +1878,13 @@ end
 --  * structures: from the top of each stack down (a piece standing on another goes before it), the most valuable first
 --    on each level. A structure that stays keeps everything of yours under it that holds it up, so nothing of yours
 --    falls or takes fall damage. Another player's piece that stood on a recalled one settles as after a pickup.
--- A structure carrying someone else's turret stays, as Pickup refuses it.
+-- The turrets on a recalled structure fall whoever placed them, as on a pickup or a sale (PlacementService:TakeOff).
 -- Returns { Ok, Msg, Recalled, Total, Dropped }: how many came back, how many were placed, how many turrets fell.
 
 -- what a placed thing is worth to a nearly full bag: its 1 in N x its mutation's multiplier
 local function recallWorth(o)
 	local m = o.Entry.Mutation and require(Data:WaitForChild("Mutations")).ById[o.Entry.Mutation]
 	return (tonumber(o.Item.Chance) or 1) * (m and m.Multiplier or 1)
-end
-
--- Takes structure o off the map into its owner's bag; its turrets are taken off without going to the bag (their
--- DropTurret records are added to drops, to drop once the whole batch is gone).
-local function recallStructure(self, o, drops)
-	for _, d in ipairs(self:TakeMounted(o)) do table.insert(drops, d) end
-	local kids = {}
-	for _, c in pairs(o.Children) do table.insert(kids, c) end
-	for _, c in ipairs(kids) do
-		if c.Category == "Turret" then
-			c.Model:SetAttribute("Replaced", true) -- (clients: it is rebuilt where it lands, no pickup sound)
-			self:Remove(c, false)
-		else
-			self:Remove(c, true) -- (only turrets go in slots; anything else would go back to its owner's bag)
-		end
-	end
-	self:Remove(o, true)
 end
 
 function PlacementService:RecallAll(player, kind)
@@ -1947,15 +1945,10 @@ function PlacementService:RecallAll(player, kind)
 					if stay then break end
 					stay = k.StackedOn == o or restsOn(k, o)
 				end
-				-- someone else's turret on it (Pickup refuses that)
-				for _, c in pairs(o.Children) do
-					if stay then break end
-					stay = c.Owner ~= player
-				end
 				if stay then
 					table.insert(kept, o)
 				else
-					recallStructure(self, o, drops)
+					self:TakeOff(o, true, drops)
 					recalled += 1
 					free -= 1
 				end
@@ -1969,8 +1962,7 @@ function PlacementService:RecallAll(player, kind)
 			end)
 		end
 	end
-	-- (only structures get here: each one left carries a teammate's turret, or stands under one that does)
-	if recalled == 0 then return { Ok = false, Msg = "Teammate's turret on it", Recalled = 0, Total = total } end
+	if recalled == 0 then return { Ok = false, Msg = "Couldn't recall", Recalled = 0, Total = total } end
 	if IS_STUDIO then
 		print(("[RecallAll] %s: %d of %d %s(s) back in the bag, %d turret(s) falling"):format(player.Name, recalled, total,
 			string.lower(kind), #drops))
