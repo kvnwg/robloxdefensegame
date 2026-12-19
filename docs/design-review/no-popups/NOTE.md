@@ -31,6 +31,17 @@ Every one of these was written to the Output and none showed on screen:
     instead, 8e21595)
 - **Banners:** "Weather Sandstorm", "Weather PoisonFog", "Night (night)" and "Night (day)".
 
+## Three more cases (desktop, Grasslands, the break after wave 76)
+- **A fortress room falls:** a Granite Keep (Epic, 2 x 2 rooms) hit with TOOLS "Hit structure 30%" lost a room
+  (`CellFell` "4|..."). The Output has `[Toasts] held back (no pop-ups) toast: A room of your Granite Keep fell! 3 of 4
+  left`; on screen only the rubble (`room-fell-desktop.jpg`, cropped above the character).
+- **A failed buy:** BUY on the Emerald die (7.9K) with 4.49K Coins. No toast was raised at all: the Dice tab says "Not
+  enough Coins" in red on its own status line, in the window (`failed-buy-desktop.jpg`). The server's answer to a
+  `ShopRequest "BuyDie" "Ruby"` was `false` too.
+- **A 1 in 1M pull:** TOOLS "Pull 1 in 1M" rolled a Thunder Totem; the chat got
+  `<font color="#ffcc40"><b><player> rolled Thunder Totem (1 in 5M)!</b></font>`, the gold line that replaces the
+  server-wide toast (`ChatPulls`). Not captured: the line shows the player's name, and Studio's chat window was closed.
+
 ## Captures
 | File | What shows |
 |---|---|
@@ -39,6 +50,8 @@ Every one of these was written to the Output and none showed on screen:
 | `boss-wave-10-live-phone.jpg` | The same wave on the phone: the wave card, boss bar and roll slot only. |
 | `desert-sandstorm-desktop.jpg` | Desert wave 14 during a sandstorm (RunState Weather = Sandstorm): the orange haze over the arena, no SANDSTORM banner. |
 | `desert-sandstorm-phone.jpg` | The same on the phone, wave 4: haze, no banner. |
+| `room-fell-desktop.jpg` | A Granite Keep with a fallen room (rubble), no "A room of your ... fell" card. |
+| `failed-buy-desktop.jpg` | The Dice tab after a BUY with too few Coins: "Not enough Coins" on the tab's own line. |
 
 The screen stays clear in all of them.
 

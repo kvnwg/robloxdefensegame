@@ -45,3 +45,59 @@ is gone. `r5_desktop_boss_wave100_fixed.jpg`: WAVE 100, the widest number, with 
 ## Not checked
 - Co-op READY n/m needs two players (Test > Clients and Servers); the strip's text for it is the same code path as
   START and the countdown.
+
+## Round 6 (2026-12-18): the START strip while the free rolls hold the first wave
+User ask (2026-12-18): "the start of every map needs 20 rolls or else how tf will someone play" (D3 First Round Buff,
+RunState `BuffHold`, TESTING "First wave waits for the 20 First Round Buff rolls").
+
+While the free rolls hold the first wave, the strip is grey and reads "N FREE ROLLS LEFT". A lighter fill grows across
+it as the rolls come. At 0 it turns green (START WAVE N); with AUTO WAVE on it counts "WAVE 1 IN 15s" instead.
+
+**Measured** (`../day-2026-12-17/STUDIO.md` Part 13 item 3):
+- Desert, admin start: 20 rolls with via=Buff about 1.5 s apart while Auto Roll was paused. The AUTO WAVE countdown
+  started at 15 s once they were used.
+- Grasslands, admin start at wave 82: "19 FREE ROLLS LEFT". A press with 9 left didn't start the wave. At 0 the strip
+  turned green ("START WAVE 82"), and one press started the wave after 20 via=Buff rolls.
+- CONTINUE from the wave-50 checkpoint: "19 FREE ROLLS LEFT", then "START WAVE 51", and one press started wave 51.
+- No "[RunManager] First Round Buff hold lifted" warning in any of these.
+
+**Round 6a (desktop and phone):**
+- `first-round-strip-grey-desktop.jpg`: the admin start at wave 82 (WAVE 81, AUTO off), "19 FREE ROLLS LEFT", a thin
+  lighter fill at the strip's left end.
+- `first-round-counter-desktop.jpg`: the FIRST ROUND BUFF counter at 19 ROLLS.
+- `first-round-strip-pressed-desktop.jpg`: 9 left, the fill at about half the strip, after a press that was refused.
+  Its tooltip is still the old "Start the next wave when you're ready".
+- `first-round-strip-autowave-desktop.jpg`: Desert, AUTO on, the rolls used: the green strip reads "WAVE 1 IN 15s".
+  The Desert's "Scorching sun! Find shade or a room" hazard pill sits under the card.
+- `first-round-strip-grey-phone.jpg`: Grasslands, WAVE 0, "14 FREE ROLLS LEFT". The text fits the strip at phone size,
+  and the counter under Claim reads 14.
+- **Critique:** the grey strip still looks like a button, and pressing it did nothing you could see. The toast that
+  said why is held back since D34; only the Output had "[Toasts] held back (no pop-ups) toast: Your 9 free rolls come
+  first". The tooltip didn't explain it either.
+
+**Change (8e21595, `HUDController`):** a refused press shakes the strip no (-7, 6, -4, 2, 0 px, 0.045 s a step) with a
+soft error sound. While the rolls hold the wave, the tooltip reads "Your free rolls come first: the wave can start once
+they're used".
+
+**Round 6b (phone): the shake broke the strip.**
+`first-round-strip-shake-bug-phone.jpg` (frames 0.40 to 1.49 s): at 1.35 s the strip jumped up and to the left, half
+off the card and over the health bar ("REE ROLLS LEFT", "OLLS LEFT"). It was still there in the last frame.
+- **Why:** the tween moved the button. `growFx` re-anchors the button to its centre (`UIKit.centerPivot`) and takes
+  every later Position written to it as a top-left one. So the shake threw the button half its size off and left it
+  there.
+
+**Fix (0db12fe, `HUDController`):** the shake moves the strip's frame (`WaveCtl`) from its own position and puts it
+back at the end. The button isn't touched.
+
+**Round 6c (phone):** `first-round-strip-shake-fixed-phone.jpg` (frames 1.36 to 1.70 s, "12 FREE ROLLS LEFT"). On the
+phone video the strip's left edge went 172 -> 169, 168, 176, 173, 171, 173 -> 172 px over 1.43 to 1.63 s, and it ended
+where it started.
+- **Critique:** the shake is small on a phone, at most 4 px either way. Left as is; the error sound goes with it.
+
+**On purpose:** when the rolls are used, the counter reads "0 ROLLS" (its empty style) until the wave starts, then it
+goes (`../run-slots/hotbar-wave-24-phone.jpg` shows it).
+
+**Round 6d (desktop):** `first-round-strip-tooltip-desktop.jpg`: the strip reads "5 FREE ROLLS LEFT" and hovering it
+shows "Your free rolls come first: the wave can start once they're used".
+
+**Not captured:** co-op ("TEAM IS ROLLING"); the 2-player tests are the user's.

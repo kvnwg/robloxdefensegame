@@ -297,7 +297,7 @@ profile (in-memory saves).
    - No "[RunManager] First Round Buff hold lifted" warning in any of these.
    - **Changed (8e21595):** that refused press gave no sign at all on screen, because its toast is held back (D34).
      Now the strip shakes no with a soft error sound, and its tooltip says "Your free rolls come first: the wave can
-     start once they're used".
+     start once they're used" (`../wave-card/first-round-strip-tooltip-desktop.jpg`).
 4. **Rebirth tab:**
    - **Lobby:** there is no Rebirth tile, and the Upgrades | Dice | Rebirth pills fit beside the Coins chip on desktop.
      The tab reads "Reach wave 50 solo" and "Solo: wave 0/50", with a grey REBIRTH button. Rebirth Stats opens inside
@@ -306,6 +306,11 @@ profile (in-memory saves).
      Rebirth pill.
      - In that run (wave 50 live) the tab's button read "Finish run", greyed.
      - After the clear the run counts as over, and it read REBIRTH.
+   - **Captured in a run** (desktop at wave 76, phone at wave 50): the dots and the grey "Finish run"
+     (`../menu-tabs/` round 3).
+   - **Fixed (eb51e24):** on the phone the tab is scaled to about 0.52 and its buttons came out 29 px tall. They now
+     have invisible 44 px touch areas; a tap just under each visible button works. Rebirth Stats' own small + buttons
+     are left (they need a phone layout).
    - **Fixed (7e66303):**
      - The requirement line wrapped "(back / to Iron)." Its second sentence now has its own line.
      - The Dice tab showed prices for the dice a new player already owns (100 and 250 for Wooden and Stone). Owned
@@ -326,6 +331,8 @@ profile (in-memory saves).
    - banners: "Weather Sandstorm", "Weather PoisonFog", "Night (night)", "Night (day)".
    - Captures of a boss wave and a Desert sandstorm, desktop and phone: the screen stays clear. Open question for the
      user: the hazard status pills (Scorching sun, Frost) still show.
+   - Also held back: "A room of your Granite Keep fell! 3 of 4 left". A BUY with too few Coins raises no toast at all
+     (the Dice tab says "Not enough Coins" on its own line), and a 1 in 1M pull puts the gold line in the chat.
 
 ### Part 16 balance (one turret alone)
 See `../monster-variety/BALANCE-CHECKS.md` "Results in Studio". 10 of 12 runs match the model, and every "should
@@ -368,11 +375,18 @@ See `../monster-variety/studio/NOTE.md`.
      alive". Set in a break, the line says "... in Desert, the break after wave 40, 0 monsters alive".
    - **The ADMIN pill** read "HP x5", then "HP x5  DMG x2".
    - **Play log:** wave 41, played at x5 and x2, ended its row in `5.00,2.00,5.00,2.00,0.00`.
+   - **DAMAGE x0.5** (Grasslands, a BoulderBrute held at HEALTH x50): hits on a turret 3,468.2 -> 1,734.1, on the
+     player 45.875 -> 22.938. Exactly half. RESET TO x1 set both back to 1.
 2. **Slots every 25 waves** (`TurretLimit` / `StructureLimit`):
    - 3/3 at wave 24 and 4/4 at wave 26.
    - 4/4 in the break before wave 50, then 5/5 in the break after clearing wave 50 and while wave 51 ran.
    - 6/6 at an admin start at wave 82.
    - After a CONTINUE from the wave-50 checkpoint: 5/5.
+   - A second run: 3/3 through wave 25 (a 4th turret and a 4th fence refused), 4/4 after it (both placed, a 5th turret
+     refused), 5/5 after wave 50, 5/5 while wave 75 ran, 6/6 after it and while wave 76 ran.
+   - **Fixed (eb51e24):** the roll pill blinked once over the NEW SLOT card on a phone. After a wave that opens a slot
+     it now waits up to 1.2 s for the tag, then 0.3 s after it; on the phone it opened 0.33 s after the tag with
+     nothing before it (`../run-slots/NOTE.md` round 3).
 3. **Harder waves:** measured health matches TESTING steps 1, 2 and 5 on the Part 18 numbers:
    - **Day:** Goblin Raider 460 (wave 1), 725 (wave 10), 1,202 (wave 20), 1,472 (wave 24); Shield Beetle 3,312
      (wave 24); Tusk Matriarch 29,670; Elder Treant 49,170.
