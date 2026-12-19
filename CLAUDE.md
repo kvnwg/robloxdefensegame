@@ -613,6 +613,27 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - **Time up:** otherwise the run is lost at once: GameOver with RunState `EndReason` "TimeUp", no Second Wind, no revive offer. The defeat card reads TIME'S UP, "Wave N wasn't cleared in 2:00".
 - **Admin** TOOLS (Run): "Wave clock on/off" (for the server, nothing saved; the ADMIN pill shows NO CLOCK), "Clock to 0:35", "Clock to 0:05". **Play log:** `clock_left` (seconds left when the wave ended) and `time_up` (1 when it ran out).
 - **Balance:** the balance model (D20) counts a wave as held only when its monsters die within the spawn window (at most 60 s) plus `Slack` × `HitStopSlack` (24 s), about 84 s, and a boss within about 29 s (`BossSeconds` × `HitStopBoss`), so the clock only ends runs the model already counts as lost; the model needs no change (checked 2026-12-19).
+### D37. Wave gamble (user request 2026-12-19, plan `docs/design-review/wave-gamble/PLAN.md`)
+- "allow them to gamble levels foward. they can jump forward 5 levels, but if they lose they go back ten levels. and there's a 5 minute cooldown on the gamble": "levels" are waves.
+- **The flip:** in a solo run's break a GAMBLE chip under the wave card offers a coin flip (`GameConfig.WaveGamble`; the server decides in `Services.WaveGamble`, with the rules in `Util.WaveGambleRules`, shared with the chip). `WinChance` 0.5, since no odds were given. Win: the run jumps `Forward` (5) waves ahead, so the next wave is 5 later, never past the wave before the last one (the final wave is always played). Lose: it goes `Back` (10) waves back. Either way the gamble then waits `CooldownSeconds` (300) of real time, kept in the save (`GambleReadyAt`), so leaving and coming back doesn't reset it.
+- **When:** from the break after wave 10 (`FromWave`, so a loss always costs all 10) to the break after wave 98; near the end the chip shows the real stakes ("+2" after wave 97). Not offered:
+  - in co-op (`SoloOnly`: it would move everyone's wave);
+  - during a wave, the augment pick or the First Round Buff hold;
+  - in the last `LateSeconds` (2.5) of an AUTO WAVE countdown;
+  - on phones while a menu is open.
+- **The chip** (`Controllers.WaveGambleController`, `Data.UI.WaveGamble`): as wide as the wave card and under it in `HUD.TopStack`, with a gold coin, GAMBLE and "+5 50/50 −10".
+  - **Arming:** the first tap turns it gold ("TAP AGAIN TO FLIP" over the stakes in words) and a bar runs out over `ConfirmSeconds` (4).
+  - **The toss:** a second tap tosses the coin. It spins (a green "+5" face, a red "−10" face, a tick each half turn) and lands on the server's answer: "+5 WAVES" in green or "−10 WAVES" in red. Then the wave card's number counts to the new wave.
+  - **No early reveal:** while the coin is in the air the wave card and START WAVE keep the old wave (player attribute `WaveShown`, read by `HUDController`).
+  - **Cooldown:** afterwards the chip is grey with an m:ss countdown; a press shakes it no.
+  - No toast or banner (D34): only sounds the game already has.
+- **What it does to the run** (`RunManager:ShiftWave`, in a break only):
+  - skipped waves are never played: no Coins and no rolls from them; records count the waves cleared after it (a win brings the wave-50 rebirth step 5 waves closer);
+  - replayed waves pay their Coins and rolls again, but a boss wave offers its augment pick once a run (RunState `AugmentsUpTo`; an admin jump back doesn't offer them again either);
+  - the run keeps the turret and structure slots of the highest wave it reached (RunState `WavePeak`, `LuckService:WaveSlots`, D4); a win counts the wave it lands on;
+  - the checkpoint moves with the run when it would undo the gamble: a loss below this run's checkpoint saves it where the run lands, a win past wave 25, 50 or 75 saves one where it lands; checkpoints keep `Peak` and `AugmentsUpTo`.
+- **Admin** TOOLS "Wave gamble": "Gamble: win next", "Gamble: lose next", "Gamble: ready now". **Play log:** `gamble` ("+5" / "-10", in the row of the wave after the break).
+
 ## Map rules (all worlds)
 
 - **Size:** every world map is **3x the original Phase 2 map in width and length** (9x area): Phase 2 was 400 x 400 studs, so maps are **1200 x 1200 studs**, centered on the origin. Sizes live in `Worlds.MapRules` and each world's `Map.Width` / `Map.Length`.

@@ -1501,3 +1501,39 @@ glows red through walls; at 0:00 with monsters alive the run is lost (TIME'S UP)
 10. Edit mode: `docs/design-review/sky-turrets/sky_list.luau` lists no turret-looking model in the Workspace (the
     user's three are deleted and the place is saved).
 11. The Output has no errors.
+
+### Wave gamble (2026-12-19, D37)
+"allow them to gamble levels foward. they can jump forward 5 levels, but if they lose they go back ten levels. and
+there's a 5 minute cooldown on the gamble". Tuning: `GameConfig.WaveGamble` (rules), `Data.UI.WaveGamble` (the chip).
+1. Admin PLAY: a solo Grasslands run at wave 13 (it opens the break after wave 12), AUTO WAVE off. The first break
+   holds for the 20 free rolls (TOOLS > Run "First Round Buff 3" shortens it): no chip meanwhile. Then the GAMBLE chip
+   springs in under the wave card: a gold coin with a twinkle, GAMBLE, and "+5 50/50 −10" (the "−" draws as a minus,
+   not a box). It never covers START WAVE 13. Hover it (long press on a phone): the odds, the stakes and the 5:00 wait.
+2. One tap: the chip turns gold, "CLICK AGAIN TO FLIP" ("TAP ..." on a phone, "PRESS ..." on a gamepad) over "50/50:
+   +5 waves or −10 waves", with a bar running out over 4 s. Let it run out: it goes back.
+3. TOOLS > Wave gamble "Gamble: win next", then two taps: the coin flies up and spins (green "+5" and red "−10" faces, a
+   tick each half turn) and lands on "+5" with a squash: "+5 WAVES" in green and the level-up sound. While it spun the
+   card still read WAVE 12 and START WAVE 13; then it counts to WAVE 17, START WAVE 18. Output: "[WaveGamble] <you>
+   won the flip (forced by the admin TOOLS): wave 12 -> 17 (the next wave is 18), ready again in 300s".
+4. After about 1.6 s the chip is grey with "4:58" counting down. A tap shakes it no with the soft error sound; nothing
+   else happens.
+5. A new admin run at wave 13, "Gamble: ready now", "Gamble: lose next", two taps: "−10 WAVES" in red, the glass
+   shatter, a heavy buzz and a shake; the card counts down to WAVE 2, START WAVE 3.
+6. Leave and come back while it counts down: with real saves (published, Studio access to API services on) Stop and
+   Play again; else Test > Clients and Servers: close the player's window and add a player to the same server. In a new
+   admin run at wave 13 the chip shows the countdown where it was, not 5:00.
+7. Not offered: an admin run at wave 10 (the break after 9); during a wave; during the augment pick after a boss wave
+   (it shows once the pick is made); with AUTO WAVE on, the last 2.5 s of the countdown (it tucks away); an admin run
+   at wave 100 (the break after 99); co-op (Test > Clients and Servers, 2 players in a party run); on a phone while a
+   menu is open. At wave 98 (the break after 97) it offers "+2": a win makes the next wave 100.
+8. Augment picks: an admin run at wave 20; clear it (KILL ALL) and pick an augment; "Gamble: ready now", "Gamble: lose
+   next", flip (wave 10); PLAY "jump to wave" 20 and KILL ALL: no pick this time. Jump to 30, KILL ALL: the pick shows.
+9. Slots: an admin run at wave 30: EQUIP BEST reads "Turrets n/4" (the wave-25 slot). Force a loss (wave 19): still
+   n/4, and the turret hotbar keeps its 4th slot.
+10. Checkpoints: an admin run at wave 25; clear wave 25 (KILL ALL; the checkpoint saves). Force a loss (wave 15), back
+    to the lobby: PLAY > SOLO > Grasslands reads "CONTINUE · 15"; CONTINUE: the break after wave 15, with the 4th
+    turret slot. An admin run at wave 24, force a win (wave 28): the lobby reads "CONTINUE · 28".
+11. The wave clock (D36) after a flip: the next wave gets 2:00 as usual; a win that makes the next wave 100 gives it
+    2:30.
+12. Play log: the row of the wave after each flip has "+5" or "-10" in its last column, `gamble`.
+13. Screenshots of the chip ready, armed, mid-flip, won, lost and counting down, on desktop and phone.

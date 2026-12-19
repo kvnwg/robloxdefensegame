@@ -770,8 +770,8 @@ screenshots, a written critique, fixes, screenshots again, at least 2 rounds):
 
 ## Part 20: the rest of the 2026-12-19 asks, ready to sync as they land (added 2026-12-19)
 Do Part 19 first. This part grows during the day: each item below says when it landed. Pull before you start, and do
-the items that are here; the ones still missing (the wave gamble, turrets blocked by walls, the gliding monsters) come
-with their own sync list when they are done.
+the items that are here; the ones still missing (turrets blocked by walls, the gliding monsters) come with their own sync
+list when they are done.
 
 ### 20a. Turrets in the air (landed 2026-12-19, merged 5784189)
 FIXES line: "there''s three turrets in the skym remove them". Findings, the reasoning and the Studio steps:
@@ -795,6 +795,32 @@ where the user's three were, before and after deleting them, and of the Swamp ro
 of mud (desktop is enough: nothing here is UI). Copy the `sky_list.luau` Output lines of the three (their paths and
 heights) and the "[Placement] floating turrets: 0" line into the FIXES line. Then `save_place` and ask the user to save
 the place file (File > Save to File), since the deletes are in the place itself.
+
+### 20b. The wave gamble (landed 2026-12-19, merged 84f536f)
+FIXES line: "allow them to gamble levels foward. they can jump forward 5 levels, but if they lose they go back ten
+levels. and there's a 5 minute cooldown on the gamble". What it does: D37 in CLAUDE.md; the look and the flip:
+`docs/design-review/wave-gamble/PLAN.md`; the code: the `docs/BUILT.md` entry "Wave gamble".
+- In a solo run's break from wave 10, a GAMBLE chip under the wave card: two taps flip a coin (50/50); win: 5 waves
+  ahead, lose: 10 back; then 5 minutes of real time before the next.
+
+**Sync** on top of Part 20a (13 scripts, 3 new). Create the new ones FIRST: `Main` waits for every service in its
+ORDER without a time-out, so a `Main` that names WaveGamble before the module exists stops every service after it
+(RollService, PartyService, ... PlayLog) from starting:
+- new ModuleScripts: `ReplicatedStorage.Shared.Util.WaveGambleRules`, `ServerScriptService.Services.WaveGamble`,
+  `StarterPlayer.StarterPlayerScripts.Controllers.WaveGambleController`;
+- Data: `GameConfig` (`WaveGamble`), `UI` (`UI.WaveGamble`; the controller needs it), `Admin` (TOOLS "Wave gamble");
+- Services: `Main` (Script: "WaveGamble" after "RunManager"), `RunManager`, `ProgressionService`, `LuckService`,
+  `ProfileTemplate`, `PlayLog` (`gamble` after the wave clock's columns);
+- Controllers: `HUDController` (3 lines).
+`RunManager`, `PlayLog`, `HUDController`, `GameConfig`, `UI` and `Data.Admin` are in earlier lists too: sync them once,
+from git as it is now.
+
+**Check, then move the FIXES line to Done with the proof:** TESTING "Wave gamble" steps 1 to 13. Design bar:
+screenshots at 1920 x 1080 and on a phone (Device emulator, landscape) of the chip ready (with the card and START),
+armed, mid-flip (a recording or two quick frames), the win, the loss and the countdown; critique with PLAN.md's
+checklist, fix, screenshot again (at least 2 rounds); save the finals in `docs/design-review/wave-gamble/` with a
+NOTE.md. If "−" draws as a box, set `UI.WaveGamble.Texts.Minus` to "-". Copy the two "[WaveGamble] ..." Output lines
+and a play log row with +5 / -10 into the FIXES line.
 
 ## Last: tell the user
 In plain words:
@@ -824,3 +850,5 @@ In plain words:
   300 monsters (and whether you switched to PerMonster), and the structure health at 0 s and 60 s.
 - for Part 20: what the three sky turrets were (their paths, and where they came from if you can tell), that they are
   deleted and the place saved, any "floating check" warnings you saw, and the rest of Part 20 as it lands.
+- for 20b: how the gamble chip looked after your critique rounds and what you changed, and the two "[WaveGamble]"
+  Output lines.
