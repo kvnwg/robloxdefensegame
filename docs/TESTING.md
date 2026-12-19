@@ -72,14 +72,14 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 
 ### Phase 9: World 2 — Desert
 1. Press Play, DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 2 (Desert) and PLAY SOLO. The map changes to sand dunes with cacti, mesas and sandstone gates; the sky is warm and hazy.
-2. Stand in the open during a run: the red "Scorching sun!" pill shows and health slowly drops (no regen while it burns). Walk under one of the four shade pavilions on the base rim (e.g. 146 studs north of the centre) or into a placed fortress room: the pill disappears and damage stops.
+2. Stand in the open during a run: the orange HEAT pill (sun on a dark disc) shows under the wave card and health slowly drops (no regen while it burns). Walk under one of the four shade pavilions on the base rim (e.g. 146 studs north of the centre) or into a placed fortress room: the pill disappears and damage stops.
 3. Every 70–130 s a SANDSTORM blows (banner, sandy fog and particles for 25 s): turrets shoot only at 60% range.
 4. Desert enemies (Dune Scuttler, ...) walk in from all 4 gates and hunt you; bosses every 10 waves. Desert-only items (Scorpion Stinger, Sandstone Bulwark, Dune Scimitar) show in Odds.
 5. Lobby/Game over → a Grasslands run loads the Grasslands map again.
 
 ### Phase 10: World 3 — Snow
 1. DEBUG > **Unlock worlds**, PLAY > SOLO, pick world 3 (Snow) and PLAY SOLO: snowy peaks, pines, frozen ponds, icy gates with blue portals.
-2. Stay outside: the "❄ Frost N%" pill rises slowly; during a BLIZZARD (banner, white fog, snow) it rises fast. At 40% you walk slower, at 80% you take damage.
+2. Stay outside: the FROST N% pill fills with ice colour slowly; during a BLIZZARD (banner, white fog, snow) it rises fast. At 40% you walk slower, at 80% you take damage.
 3. Step under one of the four warming huts on the base rim (between the roads, 146 studs out) or into a placed fortress room: Frost drops back to 0 and the slow ends.
 
 ### Phase 11: World 4 — Swamp
@@ -277,7 +277,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
    - North: a canyon with a great rock arch, mesas, hoodoos and a fossil ribcage.
 3. The roads are packed earth lined with torch posts. Each has its own roadside: hoodoos NE, palms SE, obelisk milestones SW, bones NW. Enemies from all 4 gates walk in along them.
 4. The map edge is banded sandstone cliffs of different shapes, with spires, and big buttes faded in the haze beyond. Nothing looks grey or snowy, and there is no grass.
-5. Stand in the sun: "Scorching sun!" shows under START WAVE (not over the roll result). Step under a pavilion: it goes away.
+5. Stand in the sun: HEAT shows under the wave card (not over the roll result). Step under a pavilion: it goes away.
 6. Wait for a SANDSTORM (or set RunState `Weather` = "Sandstorm" on the server): dust rolls in, the sky goes dusty amber and the distance fades into one even amber. The first storm of a session may show a pale blue rim for a few seconds. When it ends, the blue sky and the normal haze come back.
 7. Test > Device > iPhone: the scenes read behind the HUD, and the hazard pill fits under START WAVE.
 
@@ -303,7 +303,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
    - West: a witch's hut on a stump in a lily pond, with a cauldron and two totems in front and willows, mangroves and dead snags round the far bank.
    - North: a stepped slate temple half-sunk in a pond with lime runes and a flame on top, and a big stone frog idol with glowing eyes facing it.
 4. Roads are mud tracks lined with crooked lime lantern posts. Open flats between the scenes have olive sedge with grass blades. The map edge is a belt of giant flat-crowned cypresses with mossy banks, and colossal trees fading into the haze beyond.
-5. Wait for POISON FOG (or set RunState `Weather` = "PoisonFog" on the server): a sickly olive-green murk rolls in under a cloud deck, glowing spores drift down past you, and "Poison fog! Take shelter" shows under START WAVE. Step under a rim shelter: the pill goes away.
+5. Wait for POISON FOG (or set RunState `Weather` = "PoisonFog" on the server): a sickly olive-green murk rolls in under a cloud deck, glowing spores drift down past you, and the green POISON pill shows under the wave card. Step under a rim shelter: the pill goes away.
 6. Test > Device > iPhone: the scenes read between the HUD pieces, and the hazard pill fits under START WAVE.
 
 ### Art direction: Volcano
@@ -509,7 +509,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 2. Walk around: no bumps on the paving; the curb and the lanterns block you. Place a turret on the paving and a wall across the curb: both place level. START WAVE 1: enemies walk onto the plaza and chase you.
 3. DEBUG > **Toggle night**: each road gap glows with two warm pools of lantern light, and the plaza centre is moonlit blue.
 4. DEBUG > **Unlock worlds**, then play each world: the plaza changes with it (sandstone and teal in the Desert, frosted slate in Snow, mossy slate with green lanterns in the Swamp, basalt with a lava star in the Volcano, limestone and turquoise on the Ocean Islands, violet slate lit warm in the Haunted Forest, white marble with gold joints in the Sky Realm). No grass grows through the stones in any world.
-5. Play the Desert (the "Scorching sun!" pill shows in the open), then die and pick another world: the pill is gone.
+5. Play the Desert (the HEAT pill shows in the open), then die and pick another world: the pill is gone.
 6. Test > Device > iPhone: the plaza rings and the spawn stone read clearly behind the HUD.
 
 ### Falling stacks (2026-12-15)
@@ -629,8 +629,8 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 5. Haunted Forest: ghosts still walk straight through rooms.
 
 ### Rare-pull cutscenes (2026-12-15)
-1. Press Play, PLAY SOLO, turn Auto Roll off (AUTO OFF). Open DEBUG and press **Pull 1K**: the ticker stops dead on a Common and judders, then the SURGE plays (about 4.6 s): the card lifts, the orb climbs 1 in 10, 100 ... with four heartbeats, the screen goes still, the orb bursts and the item shows with its odds stamp, then a glowing spark with a ribbon trail flies into the TURRETS or STRUCTURES button, which catches it (since 2026-12-18, see "Rare pull lands in its bag button" below), and the HUD comes back.
-2. **Pull 10K**: it starts the same, then the orb cracks, the music tape-stops, the camera swings up over you, a light column and ground rings rise, the counter climbs, everything implodes to a point, the screen shatters like glass, and the item stands giant in the world (about 9.3 s). Your column stays faint and thin for a few seconds after.
+1. Press Play, PLAY SOLO, turn Auto Roll off (AUTO OFF). Open DEBUG and press **Pull 1K**: the ticker stops dead on a Common and judders, then the SURGE plays (about 4.6 s): the card lifts, the orb climbs 1 in 10, 100 ... with four heartbeats, the screen goes still, the orb bursts and the item shows with its odds stamp, then the item's own picture flies into the TURRETS or STRUCTURES button, which catches it (since 2026-12-18, see "Rare pull lands in its bag button" below), and the HUD comes back.
+2. **Pull 10K**: it starts the same, then the screen cracks from the orb in three snaps, the music tape-stops, the camera swings up over you, a light column and ground rings rise, the counter climbs, everything implodes to a point, the screen shatters like glass, and the item stands giant in the world (about 9.3 s). Your column stays faint and thin for a few seconds after.
 3. Tap during the SURGE after a second: it jumps to the burst and is over in about a second. Tap during the CATACLYSM after the shatter: it goes straight back to your camera.
 4. Start a wave and wait until monsters reach you, then **Pull 10K**: they freeze when the screen goes dark, get thrown back at the shatter, and you take no damage until it is over.
 5. Settings > "Skip animations below:" tap until it reads "1 in 10K": **Pull 1K** shows no cutscene; **Pull 10K** still plays. Set it back to Off.
@@ -1099,16 +1099,19 @@ of AUTO WAVE countdown after the buff), `GameConfig.AutoRoll.FirstRoundHoldMax` 
 "when soemthign rare is rolled, there is like a splash animation in either the turret or structures at the bottom,
 and it's literally like just a freeze frame of a bunch of lines": the cutscene's end used to cancel every tween, so its
 shards stood still for a second. Now `Controllers.BagCatch` flies the pull into its button and catches it there
-(tuning `RollPresentation.BagCatch`), and the cutscene's own tweens play out before its screen goes.
-1. DEBUG > **Pull 1K** (a turret or a structure): after the SURGE a glowing spark with a ribbon trail in the tier's
-   colour flies on a curve into the TURRETS (or STRUCTURES) button, following it while the roll bar slides back in.
-2. The catch: the button dips, pops and settles; its face flashes white; a soft glow blooms behind it; a ring in the
-   tier colour grows out and fades; six sparkles fly out and shrink; its count badge punches; a small tag with the
-   tier name rises over it and fades. A soft pop sound and a light buzz. Nothing stands still at any point.
+(tuning `RollPresentation.BagCatch`), and the cutscene's own tweens play out before its screen goes. Redone on
+2026-12-19 ("the splash on the button was awful") with the effect images in `RollPresentation.FxImages`.
+1. DEBUG > **Pull 1K** (a turret or a structure): after the SURGE the item's own 3D picture shrinks and flies on a
+   curve into the TURRETS (or STRUCTURES) button inside a soft glow, shedding little glints, following the button
+   while the roll bar slides back in. (`BagCatchTest` and other pulls fly a glowing star instead.)
+2. The catch: the button dips, pops and settles; a white four-point flash opens over it and is gone; a shine sweeps
+   across its face; a bloom of light opens behind it; a ring of light runs out past it; nine glints fly out and fall;
+   its count badge punches; "+1" in the tier's colours pops out of the button and rises past its top, left of the
+   count badge and clear of the ON / Coins / Luck chips. A soft pop sound and a light buzz. Nothing stands still.
 3. **Pull 10K**: the same, after the CATACLYSM's return.
 4. Frame by frame: in the client command bar `game.Players.LocalPlayer:SetAttribute("CutsceneTimeScale", 0.25)`, or
    play the catch alone with `game.Players.LocalPlayer:SetAttribute("BagCatchTest", "Turret|Legendary")` (or
-   "Structure|Infinite": rainbow ring and sparkles). Capture every 0.05 s on desktop and on a phone; at least two
+   "Structure|Infinite": rainbow "+1" and sparks). Capture every 0.05 s on desktop and on a phone; at least two
    critique rounds; captures and note in `docs/design-review/bag-splash/`.
 5. Tap to skip a cutscene: no spark is left behind; the scene's leftover shards finish their motion and go.
 

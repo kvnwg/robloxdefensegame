@@ -36,3 +36,43 @@ White on transparent, tinted in game in the pull's tier colour (`ImageColor3`), 
 - Bag catch: the pull's own picture shrinks and flies into the button (no white streak), and the button catches it
   with an `fx_glow` bloom, one `fx_ring`, `fx_glint` sparkles that fall with a little gravity, and a "+1".
 - Then the Studio checks: both cutscenes and the catch filmed frame by frame on desktop and phone, two critique rounds.
+
+# In Studio (2026-12-19): rounds 1 and 2
+
+The 10 images were uploaded (user: "ok go") and every ring, spark, crack, glass piece, ground ring and the bag catch
+now draws with them (`RollPresentation.FxImages`). The bag catch has its own review in `../../bag-splash/NOTE.md`.
+
+## The circle (rings)
+- **Round 1, desktop:** every `D:Ring` is a ring of light that grows, turns a little and fades. That covers the orb's
+  beat rings, the collapse rings and the shockwaves. The ritual's ground rings are one textured ring part each (they
+  were 36 neon segments). The orb's rings read as soft glowing rings in the tier colour, the colour stepping up as the
+  odds climb.
+- **Round 2, phone** (`surge-rings-phone.jpg`): the beat rings stack into concentric rings of light (3.33 s). The
+  collapse ring at the black frame is small and clean.
+- **Still cheap, the stamp:** the "1 in N" stamp still grew a ring. Caught mid-growth, its soft inner trail read as a
+  see-through bubble behind the text (4.73 s).
+- **Fix, the stamp:** it now lands with a flash, not a ring: a white four-point glint that opens and closes over a
+  bloom in the tier colour, at the end of its text.
+- **Check:** `stamp-flash-desktop.jpg` shows the stamp landing with nothing round behind it, in both the SURGE and the
+  CATACLYSM. The flash itself lasts 0.46 s and fell between the 10 fps frames.
+- **Found on the way, the pillar's light:** after the CATACLYSM the light column's PointLight flooded the plaza in the
+  tier colour for its whole 4 s linger. This was there before this work. It now dims to a faint glow at once
+  (`PullWorldFx` Linger), and the flood lasts about 0.6 s, during the camera's return.
+
+## The cracks
+- **Round 1, desktop** (`cataclysm-desktop-v1-cracks-and-glass.jpg`): the glass is good. After the shatter the pieces
+  read as glass flying out and falling.
+- **Cheap, the cracks:** the first crack images are far too heavy. They show as thick neon violet lightning over the
+  whole screen (cores about 20 px), and their glow washes the world violet through the ritual.
+- **Round 2, values only:** the glow was turned down (`CrackGlow` 0.3, `RitualCracks` 0.7, a softer blow-out). It is
+  better, but on the phone (`cataclysm-phone-v1-cracks.jpg`, 3.9 to 6.9 s) it is still lightning, not cracked glass.
+  The shape of the cracks is the problem, not their brightness.
+- **New crack images, drawn but not uploaded** (`fissure-v2-preview.jpg`, composited offline over a frame of the
+  recording): struck glass, not lightning.
+  - 11 straight cracks at uneven gaps run out from the point. Some stop early, some fork.
+  - Bent, broken ring cracks join them, fewer farther out, with short splinters.
+  - A crushed zone surrounds the point, and a few panes catch the light.
+  - The cores are about 6 px at the centre down to 1.2 px. The glow is tight.
+  - Each stage reaches unevenly round the circle.
+- **Tuning for the new images:** `FissureReach` is set for them (0.3, 0.64, 1). They are in `assets/vfx/` and
+  `tools/vfx/texgen.py`. Uploading them replaces the 6 crack ids in `RollPresentation.FxImages`.

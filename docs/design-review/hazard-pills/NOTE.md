@@ -36,3 +36,9 @@ Swamp's fog was forced on from the server (`RunState` Weather "PoisonFog"). Phon
 - **Swamp:** with its dark disc the POISON pill now reads as a chip, not as part of the fog.
 - **Left as is:** the pill is 26 px tall with 14 px text, smaller than the wave card on purpose: it is a status, not
   a call to action.
+
+## Shelter and blizzard
+- **Shelter:** `desert-shade-no-pill.jpg` shows that under a Desert shade pavilion (Sheltered) there is no pill.
+  Back in the sun, HEAT pops in again.
+- **Blizzard:** `snow-blizzard-desktop.jpg` shows Snow in a forced blizzard: FROST climbed to 47% in 4 s. The pill reads
+  over the whiteout.
