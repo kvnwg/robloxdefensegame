@@ -282,7 +282,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/FootstepController.lua 5176 18032
 StarterPlayer/StarterPlayerScripts/Controllers/FortressFxController.lua 11730 2826800010
 StarterPlayer/StarterPlayerScripts/Controllers/FxController.lua 22911 903013168
 StarterPlayer/StarterPlayerScripts/Controllers/GameOverController.lua 6407 137629680
-StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 56103 653494774
+StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 57177 2583486094
 StarterPlayer/StarterPlayerScripts/Controllers/HapticController.lua 1961 1140034295
 StarterPlayer/StarterPlayerScripts/Controllers/HitStopController.lua 12216 2656119207
 StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 41177 2468096450

@@ -1063,8 +1063,11 @@ kills never flashed. Tuning: `Data.HitReact` Flash and Kill.
 of AUTO WAVE countdown after the buff), `GameConfig.AutoRoll.FirstRoundHoldMax` (120 s safety cap).
 1. DEBUG > **Roll log**. PLAY SOLO in Grasslands. The FIRST ROUND BUFF counter shows 20 and counts down. The START WAVE
    strip is grey and reads "20 FREE ROLLS LEFT" ... "1 FREE ROLL LEFT", filling as the rolls come.
-2. Press it before the counter reaches 0: a toast "Your 12 free rolls come first"; the wave doesn't start. At 0 it
-   turns green (START WAVE 1) and works at once. The Output shows 20 rolls with via=Buff before "wave 1 STARTED".
+2. Press it before the counter reaches 0: the wave doesn't start; the strip shakes (a quick no) with a soft error
+   sound, and the Output shows the held-back toast "[Toasts] held back (no pop-ups) toast: Your 12 free rolls come
+   first" (no toasts since D34). Hovering it (or a long press on a phone) shows "Your free rolls come first: the wave
+   can start once they're used". At 0 it turns green (START WAVE 1) and works at once. The Output shows 20 rolls with
+   via=Buff before "wave 1 STARTED".
 3. AUTO WAVE on from the start: its countdown begins only when the buff is used (15 s), not before.
 4. AUTO (Auto Roll) paused before the run: the 20 buff rolls still roll.
 5. Desert (admin UnlockWorlds first), an admin START at wave 82, and a checkpoint CONTINUE: each starts with 20 and
@@ -1121,14 +1124,16 @@ script).
 
 ### Grasslands climb and the one-turret clear (2026-12-18)
 "yes i agree, with that rule but i still think the divine to infinite turrets shuold be able to solo clear": from
-wave 26 Grasslands' monsters grow 10.5% a wave (`Worlds` Grasslands `Waves.LateGrowthFrom` 25, `LateGrowthPerWave`
-1.105, `WaveMath` strength; re-tuned for the monster variety and again for the harder waves 1-25 on 2026-12-18, see
-"Harder Grasslands waves 1-25"). Numbers to expect: `lune run tools/balance/spot_check.luau`.
+wave 26 Grasslands' monsters grow 10.2% a wave (`Worlds` Grasslands `Waves.LateGrowthFrom` 25, `LateGrowthPerWave`
+1.1017, `WaveMath` strength; re-tuned for the monster variety, for the harder waves 1-25 and for the Iron start on
+2026-12-18, see "Harder Grasslands waves 1-25"). Numbers to expect: `lune run tools/balance/spot_check.luau`.
 1. Admin PLAY: Grasslands at waves 49, 74 and 99 (plain waves: no twist; daytime, TOOLS "Toggle night" makes them
-   1.25x). Health (the `Health` attribute or the health bar): at wave 49 a Goblin Raider 17.4K and a Grizzly Brute
-   78.3K; at wave 74 a Timber Wolf 143K; at wave 99 a Timber Wolf 1.43M, a Rusted Knight 4.04M, a Ruin Gargoyle 8.07M
-   (about twice the numbers before the early waves got harder: you have up to 3 more turrets by then, D4). An elite
-   (ring of light, badge on its bar) has 4x. Boss wave 50 (Grizzly Alpha) 680K; the wave-100 Verdant Colossus 86.3M.
+   1.25x). Health (the `Health` attribute or the health bar), on the Iron-start tune (measured in Studio 2026-12-18,
+   PC): at wave 49 a Goblin Raider 17.5K and a Grizzly Brute 78.6K; at wave 74 a Timber Wolf 134K; at wave 99 a Timber
+   Wolf 1.24M, a Rusted Knight 3.49M, a Ruin Gargoyle 6.98M. An elite (ring of light, badge on its bar) has 4x. Boss
+   wave 50 (Grizzly Alpha) 713K; the wave-100 Verdant Colossus 57.6M. (The numbers written here before, 17.4K, 78.3K,
+   143K, 1.43M, 4.04M, 8.07M, 680K and 86.3M, were the harder-waves tune's, before the Iron re-tune changed the late
+   growth to 1.1017, bosses to x1.09 and the last boss to x0.153.)
 2. One turret alone (god mode on, admin ITEMS, the turret at the plaza centre, stand 9 studs south of it, TOOLS
    "Toggle night" to night): `StarbinderArbalest` (the weakest Divine) clears wave 99 in about the time the 2026-12-16
    table gives Legendary+ turrets (27–49 s: it still kills every regular monster in one shot; an elite takes a few),
