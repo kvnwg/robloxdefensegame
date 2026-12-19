@@ -378,7 +378,9 @@ RP.BagCatch = {
 	Seconds = 0.5,                      -- the flight (speeds up into the button)
 	Ease = 2.2,                         -- progress = time ^ Ease: a soft lift-off, a fast arrival
 	Swing = 0.22, Lift = 0.16,          -- the path bows away from the button's side and up, x the flight's length
-	Core = 12, Halo = 58, Glint = 30, GlintSpin = 220, -- px; the glint is a four-point sparkle, degrees a second
+	-- px; the glint is a four-point sparkle, degrees a second. Core 12 / Halo 58 until the Studio check of 2026-12-18: a
+	-- small white dot next to a 65 px button, lost over light ground; the core now has a solid rim in the tier colour
+	Core = 16, CoreRim = 3, Halo = 72, Glint = 30, GlintSpin = 220,
 	Trail = { Points = 8, Step = 0.016, Inner = { 9, 2 }, Outer = { 22, 5 }, -- seconds between points; widths head -> tail
 		InnerAlpha = { 0.05, 0.85 }, OuterAlpha = { 0.45, 0.96 } },           -- transparency head -> tail
 	Catch = {
@@ -388,7 +390,9 @@ RP.BagCatch = {
 		Flash = 0.15, FlashTime = 0.32, -- its face: starting transparency of the white, fade
 		Glow = 2.1, GlowTime = 0.6,     -- the bloom behind it: x the button's longer side, fade
 		Ring = 26, RingTime = 0.45, RingThick = 4, -- a rounded ring opens this many px past the button's edge
-		Sparks = 6, SparkSize = 18, SparkReach = 38, SparkTime = 0.42, -- four-point sparkles, evenly round it (Low: half)
+		-- four-point sparkles (UIKit.sparkle, the game's one star), evenly round it (Low: half); full size until SparkHold
+		-- of their time, then they shrink (they shrank from the start until 2026-12-18 and read as specks; size was 18)
+		Sparks = 6, SparkSize = 22, SparkReach = 38, SparkTime = 0.42, SparkHold = 0.45,
 		Badge = 1.45, BadgeTime = 0.35, -- the count badge's punch
 		Tag = { On = true, Height = 24, TextSize = 15, Rise = 24, In = 0.22, Hold = 0.7, Fade = 0.25 }, -- the tier name
 		Sound = "BagCatch", Haptic = "Light",

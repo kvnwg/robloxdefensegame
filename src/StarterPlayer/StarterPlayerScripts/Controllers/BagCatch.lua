@@ -249,10 +249,15 @@ local function catch(button, tier, color, rainbow, low, ts)
 			Color = rainbow and UIKit.hue(i / n, 1) or (i % 2 == 0 and WHITE or lit), ZIndex = z + 5, Static = true,
 			Rotation = math.random(0, 45),
 		})
+		-- out at full size, shrinking only over the last part (a Quart shrink from the start left specks: Studio check
+		-- 2026-12-18)
 		tw(ts, sp, sparkT, {
-			Position = button.Position + UDim2.fromOffset(ex + dir.X * reach, ey + dir.Y * reach), Size = UDim2.fromOffset(0, 0),
-			Rotation = sp.Rotation + 90,
+			Position = button.Position + UDim2.fromOffset(ex + dir.X * reach, ey + dir.Y * reach), Rotation = sp.Rotation + 90,
 		}, Quart, Out)
+		local hold = sparkT * (CT.SparkHold or 0.45)
+		later(ts, hold, function()
+			if sp.Parent then tw(ts, sp, sparkT - hold, { Size = UDim2.fromOffset(0, 0) }, Quad, In) end
+		end)
 		later(ts, sparkT + 0.05, function() sp:Destroy() end)
 	end
 
@@ -275,9 +280,9 @@ local function catch(button, tier, color, rainbow, low, ts)
 		local tsc = new("UIScale", { Scale = 0.7 }, tag)
 		local pill = round(new("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, h),
-			AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = INK, BackgroundTransparency = 0.12, ZIndex = z + 6,
+			AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = INK, BackgroundTransparency = 0, ZIndex = z + 6,
 		}, tag))
-		new("UIStroke", { Color = lit, Thickness = 1.5, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pill)
+		new("UIStroke", { Color = lit, Thickness = 1.5, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pill)
 		new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, pill)
 		local l = UIKit.label(pill, {
 			Name = "Tier", Text = tierName(tier), TextScaled = false, TextSize = TG.TextSize or 15, AutomaticSize = Enum.AutomaticSize.X,
@@ -287,7 +292,8 @@ local function catch(button, tier, color, rainbow, low, ts)
 		local rise, tin, hold, fade = TG.Rise or 24, TG.In or 0.22, TG.Hold or 0.7, TG.Fade or 0.25
 		local p0 = tag.Position
 		later(ts, 0.06, function()
-			tw(ts, tag, 0.12, { GroupTransparency = 0 }, Quad, Out)
+			-- opaque at once (it pops in by its scale): a fade let the chip under it show through (Studio check 2026-12-18)
+			tag.GroupTransparency = 0
 			tw(ts, tsc, tin, { Scale = 1 }, Back, Out)
 			tw(ts, tag, tin + hold, { Position = p0 + UDim2.fromOffset(0, -rise) }, Enum.EasingStyle.Quint, Out)
 			later(ts, tin + hold, function()
@@ -352,7 +358,8 @@ function BagCatch.Fly(spec)
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset((CFG.Core or 12) * s, (CFG.Core or 12) * s), BackgroundColor3 = WHITE, ZIndex = 7,
 	}, head))
-	new("UIStroke", { Color = headColor, Thickness = 2 * s, Transparency = 0.2 }, core)
+	-- a solid rim in the tier's colour: the white core alone vanished over light ground (Studio check 2026-12-18)
+	local coreRim = new("UIStroke", { Color = rainbow and UIKit.hue(0, 1) or color, Thickness = (CFG.CoreRim or 3) * s, Transparency = 0 }, core)
 	tw(ts, headScale, 0.14, { Scale = 1 }, Back, Out)
 
 	-- the ribbon trail: one segment between each pair of points sampled back along the path (outer colour, inner white)
@@ -412,6 +419,7 @@ function BagCatch.Fly(spec)
 			if rainbow then
 				local c = UIKit.hue(os.clock(), 1)
 				for _, sg in ipairs(segs) do sg.Outer.BackgroundColor3 = c end
+				coreRim.Color = c
 			end
 		end
 		-- the trail: points back along the path; once the head is in, it draws itself into the button

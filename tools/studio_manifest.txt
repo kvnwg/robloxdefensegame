@@ -28,7 +28,7 @@ ReplicatedStorage/Shared/Data/Quests.lua 8749 1538854509
 ReplicatedStorage/Shared/Data/Rarities.lua 1793 3693020828
 ReplicatedStorage/Shared/Data/RebirthStats.lua 4319 1926899216
 ReplicatedStorage/Shared/Data/RollMultipliers.lua 1109 3340518921
-ReplicatedStorage/Shared/Data/RollPresentation.lua 28016 68699269
+ReplicatedStorage/Shared/Data/RollPresentation.lua 28404 1274397165
 ReplicatedStorage/Shared/Data/RollSkins.lua 2383 2807811022
 ReplicatedStorage/Shared/Data/RunStats.lua 3699 2721219093
 ReplicatedStorage/Shared/Data/StructureKits.lua 3380 4034022511
@@ -256,7 +256,7 @@ StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
 StarterPlayer/StarterPlayerScripts/Controllers/AdminController.lua 54602 1809845830
 StarterPlayer/StarterPlayerScripts/Controllers/AudioController.lua 42359 31058987
 StarterPlayer/StarterPlayerScripts/Controllers/AugmentController.lua 25549 2607605927
-StarterPlayer/StarterPlayerScripts/Controllers/BagCatch.lua 20454 853485126
+StarterPlayer/StarterPlayerScripts/Controllers/BagCatch.lua 21004 247322384
 StarterPlayer/StarterPlayerScripts/Controllers/BannerController.lua 32646 88748231
 StarterPlayer/StarterPlayerScripts/Controllers/BaseShopController.lua 4212 1138910291
 StarterPlayer/StarterPlayerScripts/Controllers/BoostsPanel.lua 6285 3143605214
