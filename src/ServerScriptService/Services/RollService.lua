@@ -370,6 +370,8 @@ local function pullMoment(player, plan, item, at)
 	local M = GameConfig.Reveal.Moment or {}
 	local lead = plan.Lead or 0
 	require(script.Parent.CombatService):PullShield(player, lead + plan.Length + (M.ShieldPad or 0.6))
+	-- the wave clock (GameConfig.Run.WaveClock) stops while the cutscene plays (co-op: anyone's; they don't add up)
+	require(script.Parent.WaveClock):Hold(lead + plan.Length + (M.ShieldPad or 0.6))
 	if plan.Kind ~= "Cataclysm" then
 		return
 	end

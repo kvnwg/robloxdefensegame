@@ -68,6 +68,9 @@ return {
 			{ "Kill all", "KillAll" }, { "+1 wave", "SkipWaves", 1 }, { "+5 waves", "SkipWaves", 5 },
 			{ "Next boss", "SkipToBoss" }, { "Toggle night", "ToggleNight" }, { "First Round Buff 3", "FirstRoundBuff", 3 },
 			{ "Run stats (Output)", "RunStats" }, { "Roll log (Output)", "RollLog" },
+			-- the wave clock (GameConfig.Run.WaveClock, 2026-12-19): off / on for this server (nothing saved), and the
+			-- time left on a running one (0:35: the red glow 5 s later; 0:05: the time-out)
+			{ "Wave clock on/off", "WaveClock" }, { "Clock to 0:35", "WaveClockLeft", 35 }, { "Clock to 0:05", "WaveClockLeft", 5 },
 		} },
 		{ Title = "You", List = {
 			{ "Hurt me 25%", "HurtPlayers", 0.25 }, { "Kill me", "HurtPlayers", 1 }, { "Luck x1M", "LuckBoost", 1e6 },
@@ -79,6 +82,11 @@ return {
 			{ "Pull 1 in 1K", "ForcePull", 1e3 }, { "Pull 1 in 10K", "ForcePull", 1e4 }, { "Pull 1 in 1M", "ForcePull", 1e6 },
 			{ "Pull 1 in 1B", "ForcePull", 1e9 },
 		} },
+		-- the wave gamble (Services.WaveGamble, GameConfig.WaveGamble): decide your next flip, or end its 5-minute wait
+		{ Title = "Wave gamble", List = {
+			{ "Gamble: win next", "GambleForce", "Win" }, { "Gamble: lose next", "GambleForce", "Lose" },
+			{ "Gamble: ready now", "GambleCooldown" },
+		} },
 		{ Title = "Potions", List = {
 			{ "Potion drops 100%", "PotionChance" }, { "Drop Luck potion", "DropPotion", "Luck" },
 			{ "Drop Speed potion", "DropPotion", "RollSpeed" },
@@ -87,6 +95,8 @@ return {
 			{ "Break structure", "BreakStructure" }, { "Hit structure 30%", "HitStructure", 0.3 }, { "Stack kit", "StackKit" },
 			{ "Stack report", "StackReport" }, { "Barracks kit", "BarracksKit" }, { "Soldier report", "SoldierReport" },
 			{ "Soldier stress", "SoldierStress", 3 }, { "Clear soldiers", "ClearSoldiers" },
+			-- turrets in the air (PlacementService:FloatingTurrets; the Output lists each one and what was done)
+			{ "Floating turrets", "FloatingTurrets", "report" }, { "Drop floating turrets", "FloatingTurrets" },
 		} },
 		{ Title = "Hit stop", List = {
 			{ "Hit stop log", "WatchHitReact", "3" }, { "Hit stop poke", "WatchHitReact", "3 poke" },

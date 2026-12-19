@@ -61,11 +61,14 @@ end
 -- Run slots (user request 2026-12-18): 1 more turret and 1 more structure for every Limits.WaveStep (25) waves
 -- cleared in this run, at most Limits.WaveSlotsMax (3). Waves cleared = RunState Wave, less the one being fought;
 -- a CONTINUE from the wave-50 checkpoint (Wave 50) has 2, an admin start at wave 60 (Wave 59) has 2. 0 outside runs.
+-- The wave gamble (Services.WaveGamble) can move the run back: RunState WavePeak keeps the highest wave it reached, so
+-- a lost gamble keeps the slots it had (a won one counts the wave it lands on as reached).
 function LuckService:WaveSlots(): number
 	local L = GameConfig.Placement.Limits
 	local step = tonumber(L.WaveStep) or 0
 	if step <= 0 or RunState:GetAttribute("Mode") ~= "Run" then return 0 end
 	local cleared = (tonumber(RunState:GetAttribute("Wave")) or 0) - (RunState:GetAttribute("WaveLive") == true and 1 or 0)
+	cleared = math.max(cleared, tonumber(RunState:GetAttribute("WavePeak")) or 0)
 	return math.clamp(math.floor(cleared / step), 0, tonumber(L.WaveSlotsMax) or 3)
 end
 

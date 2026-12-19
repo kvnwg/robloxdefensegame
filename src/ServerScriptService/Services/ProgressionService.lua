@@ -235,7 +235,8 @@ end
 -- Checkpoints -----------------------------------------------------------------------------
 local function worldKey() return tostring(RunState:GetAttribute("WorldOrder") or 1) end
 
-function ProgressionService:SaveCheckpoint(player, wave: number)
+-- quiet: no "Checkpoint saved" (and so no chime); the wave gamble moves the checkpoint with a flip (Services.WaveGamble)
+function ProgressionService:SaveCheckpoint(player, wave: number, quiet: boolean?)
 	local d = DataService:GetData(player)
 	local st = RunPlayerService:Get(player)
 	if not d or not st then return end
@@ -248,9 +249,13 @@ function ProgressionService:SaveCheckpoint(player, wave: number)
 		Placed = PlacementService:Serialize(player),
 		Augments = AugmentService:Serialize(player),
 		SavedAt = os.time(),
+		-- the wave gamble: a lost gamble can save the checkpoint below the run's highest wave and its last boss wave
+		-- that offered an augment pick; both come back with it (RestoreCheckpoint)
+		Peak = tonumber(RunState:GetAttribute("WavePeak")) or 0,
+		AugmentsUpTo = tonumber(RunState:GetAttribute("AugmentsUpTo")) or 0,
 	}
 	DataService:SaveNow(player)
-	notify(player, ("Checkpoint saved at wave %d"):format(wave), "success")
+	if not quiet then notify(player, ("Checkpoint saved at wave %d"):format(wave), "success") end
 	self:Send(player)
 end
 
@@ -272,6 +277,12 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 	PlacementService:Restore(player, cp.Placed or {})
 	AugmentService:Restore(player, cp.Augments or {})
 	RunPlayerService:Sync(player)
+	-- the wave gamble (RunManager resets both to 0 before this): the run's highest wave keeps its slots (D4), and the
+	-- boss waves whose augment picks the checkpoint holds don't offer them again. A checkpoint from before the gamble
+	-- was saved as its wave was cleared, before that wave's own pick: every boss wave under it had offered one.
+	local cpWave = tonumber(cp.Wave) or 0
+	RunState:SetAttribute("WavePeak", math.max(tonumber(cp.Peak) or 0, cpWave))
+	RunState:SetAttribute("AugmentsUpTo", tonumber(cp.AugmentsUpTo) or math.max(0, cpWave - 1))
 	return cp.Wave
 end
 

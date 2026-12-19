@@ -5,6 +5,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local ItemStats = require(ReplicatedStorage.Shared.Util.ItemStats)
 local BarracksMath = require(ReplicatedStorage.Shared.Util.BarracksMath)
+local TurretPower = require(ReplicatedStorage.Shared.Util.TurretPower)
 local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
@@ -219,8 +220,13 @@ function InventoryController:Start()
 	UIKit.new("UIPadding", {
 		PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6),
 	}, scroll)
-	UIKit.new("UIGridLayout", {
-		CellSize = UDim2.fromOffset((BAG.Card or Vector2.new(150, 168)).X, (BAG.Card or Vector2.new(150, 168)).Y),
+	-- turret cards are a row taller than structure cards: the quirk tag (makeCard)
+	local function cellFor(kind)
+		local c = (kind == "Turret" and BAG.TurretCard) or BAG.Card or Vector2.new(150, 168)
+		return UDim2.fromOffset(c.X, c.Y)
+	end
+	local grid = UIKit.new("UIGridLayout", {
+		CellSize = cellFor(filter),
 		CellPadding = UDim2.fromOffset(BAG.Gap or 8, BAG.Gap or 8), SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, scroll)
@@ -236,7 +242,8 @@ function InventoryController:Start()
 	})
 	-- SELL UNUSED (user request 2026-12-15, "have an option to sell unused turrets and structures"): sells every bag
 	-- item of this kind that is outside your best N of it (N = your placement cap; placed ones count and are never
-	-- sold). Turrets rank by DPS (as the turret hotbar does), structures by rarity, then health. Tap twice.
+	-- sold). Turrets rank by power (Util.TurretPower: DPS x the monsters one shot hits in a crowd, as the turret hotbar
+	-- does), structures by rarity, then health. Tap twice.
 	local sellUnused = UIKit.button(panel, {
 		Name = "SellUnused", Text = "Sell unused", Position = UDim2.new(0.58, 4, 1, -60), Size = UDim2.new(0.42, -TK.Space.M - 4, 0, 46),
 		BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Coin",
@@ -305,12 +312,13 @@ function InventoryController:Start()
 		return ItemCatalog.ById[entry.ItemId]
 	end
 
-	-- how good an item is, for SELL UNUSED: a number for turrets (DPS), { rarity order, health } for structures
+	-- how good an item is, for SELL UNUSED: a number for turrets (power, as the turret hotbar ranks them),
+	-- { rarity order, health } for structures
 	local function strength(it, mutation, trait)
-		local st = ItemStats.Compute(it, mutation, trait)
 		if it.Category == "Turret" then
-			return { (st.Damage or 0) * (st.FireRate or 0) * (1 + 0.15 * (st.Splash or 0)), 0 }
+			return { (TurretPower.Power(it, mutation, trait)), 0 }
 		end
+		local st = ItemStats.Compute(it, mutation, trait)
 		local r = Rarities.ById[it.Rarity]
 		return { (r and r.Order) or 1, st.Health or 0 }
 	end
@@ -583,8 +591,22 @@ function InventoryController:Start()
 		rst:SetAttribute("TierThickness", rst.Thickness)
 		UIKit.listIn(card, i)
 		local traitTip = UIKit.traitDescription(e.Trait, it)
+		-- a turret's quirks and why it ranks where it does (user request 2026-12-19, "turrets should say their quriks")
+		local quirkTip = ""
+		if it.Category == "Turret" then
+			local dps, st = TurretPower.Dps(it, e.Mutation, e.Trait)
+			local crowd = TurretPower.Crowd(it, st)
+			for _, q in ipairs(TurretPower.Quirks(it, st)) do
+				quirkTip ..= "\n" .. q.Label .. ": " .. q.Detail
+			end
+			local f = TurretPower.FactorText(crowd)
+			if f then
+				quirkTip ..= ("\nRanked by its damage in a crowd: %s DPS %s = %s"):format(NumberFormat.Short(math.floor(dps + 0.5)), f,
+					NumberFormat.Short(math.floor(dps * crowd + 0.5)))
+			end
+		end
 		UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", " .. NumberFormat.Odds(it.Chance or 0) .. ")"
-			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. "\nTap to select for selling")
+			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. quirkTip .. "\nTap to select for selling")
 
 		local stage = buildStage(card, it, e.Mutation, tierColor)
 		priceChip(stage, tonumber(e.SellValue) or 0)
@@ -651,6 +673,36 @@ function InventoryController:Start()
 		})
 		roleL.TextScaled = false
 		roleL.TextSize = BAG.RoleSize or 11
+		-- turrets: the quirk tag on a row of its own under the rarity line (user request 2026-12-19, "turrets should
+		-- say their quriks, like splash damage, vs electric"): the main quirk in its colour, the crowd factor the
+		-- rankings count in white, as on the turret hotbar
+		if it.Category == "Turret" then
+			local Q = BAG.Quirk or {}
+			local _, qst = TurretPower.Dps(it, e.Mutation, e.Trait)
+			local q = TurretPower.Quirks(it, qst)[1]
+			if q then
+				local factor = q.Counted and TurretPower.FactorText(TurretPower.Crowd(it, qst)) or nil
+				local qc = q.Color ~= "Grey" and UIKit[q.Color] or nil
+				qc = typeof(qc) == "Color3" and qc or UIKit.Muted
+				local h = Q.Height or 16
+				local pill = UIKit.new("Frame", {
+					Name = "Quirk", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, top + 38 + (Q.Gap or 2)),
+					Size = UDim2.fromOffset(0, h), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = TK.Color.Ink,
+					BackgroundTransparency = Q.BackAlpha or 0.3, BorderSizePixel = 0, ZIndex = 2,
+				}, card)
+				UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
+				UIKit.new("UIStroke", {
+					Thickness = 1, Color = qc, Transparency = Q.StrokeAlpha or 0.25, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				}, pill)
+				UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, Q.Pad or 6), PaddingRight = UDim.new(0, Q.Pad or 6) }, pill)
+				UIKit.new("TextLabel", {
+					Name = "Text", BackgroundTransparency = 1, RichText = true, FontFace = UIKit.Fonts.Display, TextScaled = false,
+					TextSize = Q.TextSize or 11, TextColor3 = qc:Lerp(UIKit.White, Q.TextLighten or 0.2),
+					Text = factor and ('%s <font color="#FFFFFF">%s</font>'):format(q.Label, factor) or q.Label,
+					Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3,
+				}, pill)
+			end
+		end
 		local placeable = it.Category == "Turret" or it.Category == "Structure"
 		local stat, unit = statOf(it, e)
 		if stat then
@@ -746,6 +798,7 @@ function InventoryController:Start()
 			selected = {}
 		end
 		filter = category
+		grid.CellSize = cellFor(filter)
 		for cat, h in pairs(headers) do
 			h.Bar.Visible = cat == filter
 		end

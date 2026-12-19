@@ -57,6 +57,23 @@ return {
 		AutoWaveDefault = false,
 		StuckSeconds = 90,
 		AutoStartOutsideStudio = false, -- until the lobby exists (Phase 8), live servers start a run on first join
+		-- Wave clock (user request 2026-12-19, "timelimit of 2 minutes to beat each round. at 1:30, highligh all mobs
+		-- that are alive in red and visible through walls"; Services.WaveClock, RunManager): every wave has Seconds from
+		-- the moment it starts to kill all its monsters (the last wave of a world, WavesToClear, LastWaveSeconds: its
+		-- monsters take about 110 s just to arrive). From AlertLeft seconds left every monster still alive glows red
+		-- through walls and the clock on the wave card turns red. At 0:00 the monsters that are stuck (not moved
+		-- StuckStuds in the last StuckSeconds while not attacking, shooting, being hit, held or thrown; bosses never
+		-- count) are removed without rewards; if any monster is left, the run is lost (RunState EndReason "TimeUp").
+		-- The clock stops while a rare-pull cutscene plays and while the revive offer is open. Admin TOOLS can switch
+		-- it off for the server (nothing saved).
+		WaveClock = {
+			Enabled = true,
+			Seconds = 120,
+			LastWaveSeconds = 150,
+			AlertLeft = 30,
+			StuckStuds = 4,
+			StuckSeconds = 20,
+		},
 	},
 
 	-- Player movement (big maps). Sprint: hold Shift / click the gamepad's left stick; on phones push the movement
@@ -173,6 +190,25 @@ return {
 			{ Kind = "Potion", PotionId = "SuperLuck", Amount = 1, Weight = 4, Label = "Super Luck Potion" },
 			{ Kind = "Coins", Amount = 20000, Weight = 2, Label = "20K Coins" },
 		},
+	},
+
+	-- The wave gamble (user request 2026-12-19, "allow them to gamble levels foward. they can jump forward 5 levels,
+	-- but if they lose they go back ten levels. and there's a 5 minute cooldown on the gamble"; Services.WaveGamble,
+	-- Util.WaveGambleRules, the GAMBLE chip under the wave card): in a solo run's break a coin flip moves the run.
+	-- No odds were given, so it is a plain 50/50. A win never passes the wave before the last one, a loss never goes
+	-- under wave 0 (the next wave is 1).
+	WaveGamble = {
+		Enabled = true,
+		WinChance = 0.5,       -- chance the flip is won
+		Forward = 5,           -- a win: the next wave is this many later
+		Back = 10,             -- a loss: the next wave is this many earlier
+		CooldownSeconds = 300, -- real time after a flip, won or lost; kept in the save, so leaving doesn't reset it
+		FromWave = 10,         -- offered once the last wave cleared is at least this (a loss then always costs all 10)
+		SoloOnly = true,       -- in co-op it would move everyone's wave
+		ConfirmSeconds = 4,    -- the first tap asks; a second tap within this flips (as SELL UNUSED)
+		LateSeconds = 2.5,     -- not offered when an AUTO WAVE countdown has less than this left: the coin (about 1 s)
+		                       -- lands and its result shows before the wave starts
+		RequestGap = 0.5,      -- seconds between two requests from one player
 	},
 
 	-- Potions (boosts, feel pass 2026-12-14): drunk from the Boosts menu (MetaRequest "UsePotion"); each adds its

@@ -391,6 +391,23 @@ UI.Hud = {
 			OffText = rgb(170, 174, 190), OffTrack = rgb(66, 70, 88) },
 		Foot = { Height = 32, TouchHeight = 40, Gap = 7, TextSize = 18, OpenSeconds = 0.24, CloseSeconds = 0.16,
 			FillTransparency = 0.78 }, -- FillTransparency: the light sweep across the strip during the AUTO countdown
+		-- The wave clock (user request 2026-12-19, "timelimit of 2 minutes to beat each round. at 1:30, highligh all
+		-- mobs that are alive in red and visible through walls"; GameConfig.Run.WaveClock, plan in
+		-- docs/design-review/wave-clock/PLAN.md): while a wave is live a third row at the card's foot (where the START
+		-- strip opens in a break): the time left as m:ss and a bar that drains. From GameConfig.Run.WaveClock.AlertLeft
+		-- seconds left both turn red, with a punch as they turn and a small tick each second; while the clock is paused
+		-- (a rare-pull cutscene, the revive offer) they dim and PAUSED sits over the bar.
+		Clock = {
+			Height = 20, TouchHeight = 24, Gap = 6, -- the row (number line) and the gap above it
+			TextSize = 18, TouchTextSize = 20, NumberWidth = 48, -- the m:ss number, left-aligned in a fixed box
+			BarHeight = 8, TouchBarHeight = 10, BarGap = 6, BarStroke = 2,
+			PausedText = "PAUSED", PausedSize = 11,
+			Fill = Color3.fromHex("C9C9D1"), -- counting (T.Color.TextDim): quiet, apart from health green and boss red
+			Alert = Color3.fromHex("EE3A3F"), -- 0:30 left and less (T.Color.Red)
+			Paused = Color3.fromHex("8C8C96"), -- paused (T.Color.TextFaint)
+			AlertPunch = 1.3, AlertPunchSeconds = 0.3, -- the number as it turns red
+			TickPunch = 1.08, TickSeconds = 0.22, -- the number each second in the alert
+		},
 		TouchMinScale = 0.85,
 	},
 	-- The hazard pill under the wave card (user 2026-12-19, "idk what the hazard status pills are, whatever u recc"):
@@ -492,6 +509,51 @@ UI.RollGate = {
 	},
 }
 
+-- The wave gamble's GAMBLE chip (user request 2026-12-19, "allow them to gamble levels foward. they can jump forward 5
+-- levels, but if they lose they go back ten levels. and there's a 5 minute cooldown on the gamble";
+-- Controllers.WaveGambleController, docs/design-review/wave-gamble/PLAN.md): a slim sub-card under the wave card in the
+-- HUD's top-left stack, in a solo run's break. Px at HUD scale 1 (the stack's HudScale applies; on touch it is never
+-- under UI.Hud.WaveCard.TouchMinScale, so TouchHeight + 2 x HitPad stays a 44 px target). The rules, odds and stakes are
+-- GameConfig.WaveGamble.
+UI.WaveGamble = {
+	LayoutOrder = 3, -- in HUD.TopStack: under the wave card (1) and the boss bar (2); the twist tag (3) never shows in a break
+	Width = 264, -- the wave card's width (UI.Hud.WaveCard.Width)
+	Height = 32, TouchHeight = 40, -- Ready and Cooldown: one line, the height of START WAVE
+	TallHeight = 46, TouchTallHeight = 52, -- Armed, Flipping, Result: two lines, and room for the tossed coin
+	HitPad = 6, -- touch: the tap target reaches this far above and below the chip (into the stack's gaps)
+	Radius = 10, Stroke = 2.5, Transparency = 0.12, Studs = 0.95, -- the wave card's look
+	Lip = 0.16, -- the coloured states (Armed gold, Result green / red): the darker bottom share
+	Coin = 22, CoinX = 7, TextX = 38, -- the coin's size and left edge, where the text starts
+	TitleSize = 15, LineSize = 15, SubSize = 12, BigSize = 20,
+	Well = { Width = 118, Inset = 5, StakeSize = 15, OddsSize = 11, Gap = 7 }, -- right end: the stakes, or the m:ss
+	Drain = 3, -- px: the bar that runs out while the chip waits for the second tap
+	-- The coin toss: thrown, it lifts Rise px and grows to Peak x over Up s, spins Speed half turns a second (every half
+	-- turn shows the other face, green +5 / red -10, with a tick), at least MinSpin s, then slows to a stop on the
+	-- server's answer (about Decel s, a quadratic ease-out from full speed) and drops back over the last Drop s. A face
+	-- shows its number once the coin is wider than FaceFrom of itself; the outcome line of the other face dims to Dim.
+	-- Squash: the coin's width and height as it lands, springing back over SquashSeconds. MaxWait: s without an answer
+	-- before it gives up (the server decides; a refusal drops the coin back with a shake).
+	Flip = { Rise = 5, Peak = 1.6, Up = 0.18, Drop = 0.16, Speed = 7, MinSpin = 0.25, Decel = 0.8, FaceFrom = 0.45,
+		Dim = 0.7, Squash = { 1.18, 0.82 }, SquashSeconds = 0.22, MaxWait = 5 },
+	-- In / Out: the chip pops in and tucks away; Grow: one line <-> two; Result: s the result stays before the
+	-- countdown; the wave card's number then counts to the new wave over Tick s (after TickDelay) and punches to Punch
+	Motion = { In = 0.24, Out = 0.14, Grow = 0.2, Result = 1.6, TickDelay = 0.15, Tick = 0.5, Punch = 1.22,
+		Shake = { -7, 6, -4, 2, 0 }, LossShake = { -9, 8, -6, 4, -2, 0 } }, -- px, 0.045 s a step (the START strip's shake)
+	Texts = {
+		Title = "GAMBLE",
+		Minus = "\u{2212}", -- a real minus sign; "-" if Montserrat draws it wrong in Studio
+		Armed = { Touch = "TAP AGAIN TO FLIP", Mouse = "CLICK AGAIN TO FLIP", Gamepad = "PRESS AGAIN TO FLIP" },
+		Line = "%s: +%s or %s%s", -- odds, "5 waves", minus, "10 waves"
+		Win = "+%s", -- "+5 WAVES"
+		Lose = "%s%s", -- minus, "10 WAVES"
+		Tip = "Flip a coin (%s). Win: the run jumps %s ahead, and the waves skipped pay nothing. Lose: it goes %s back. "
+			.. "Either way the gamble then waits %s.",
+		TipCooldown = "The gamble is ready again in %s.",
+	},
+	Sounds = { Toss = "RollWhoosh", Tick = "SpinTick", Win = "LevelUp", Lose = "ChainShatter", Deny = "Error" },
+	Haptics = { Toss = "Light", Lose = "Jam" }, -- (SpinTick, LevelUp and Error vibrate by themselves: Data.Haptics.BySound)
+}
+
 -- Daily Rewards panel (DailyPanel)
 UI.Daily = {
 	Width = 560, Height = 340, HeaderHeight = 52, Tile = 108, TileGap = 9, BigWidth = 160,
@@ -529,8 +591,17 @@ UI.Settings = {
 -- locks. Sizes in pixels plus a little in studs, so near tags are a bit bigger than far ones.
 -- Turret hotbar above the roll bar (TurretHotbarController): EQUIP BEST fills it, drag a card onto the map.
 UI.Hotbar = {
-	CardWidth = 74, CardHeight = 88, Gap = 8, Lift = 10,  -- px above the Coins/Luck chips
+	CardWidth = 82, CardHeight = 100, Gap = 8, Lift = 10, -- px above the Coins/Luck chips (74 x 88 until the quirk tag)
+	IconBottom = 38,                                       -- px under the model: the quirk tag and the DPS line
 	MinSlots = 3, MaxSlots = 6,                            -- one slot per turret you may place (TurretLimit)
+	-- ranking (Util.TurretPower): a bag turret is an upgrade when its power beats your weakest placed one's by this
+	UpgradeMargin = 1.001,
+	-- the quirk tag under the model (user request 2026-12-19, "turrets should say their quriks, like splash damage,
+	-- vs electric"): the main quirk in its colour, the crowd factor the ranking counts in white ("SPLASH x3.4")
+	Quirk = { Height = 15, Bottom = 23, TextSize = 10, Pad = 4, BackAlpha = 0.15, StrokeAlpha = 0.25, TextLighten = 0.2 },
+	-- EQUIP BEST with nothing to put on the bar (user request 2026-12-19, "if the 3 best turrets are already in the
+	-- field, it should say that"): "YOUR BEST 3 ARE PLACED" / "NO TURRETS IN YOUR BAG" where the bar goes
+	Notice = { Width = 252, Height = 52, Badge = 32, PopFrom = 0.6, PopSeconds = 0.26, Seconds = 3.2 },
 	DragStartPixels = 10,                                  -- pointer travel before a press becomes a drag
 	ChipLift = 78,                                         -- the floating card sits this far above a finger
 	-- a slot that unlocks in a run (every 25 waves cleared, user request 2026-12-18): gold ring and NEW SLOT tag
@@ -546,6 +617,10 @@ UI.Hotbar = {
 -- reused (Bag.KeepModels), and cards that didn't change are kept when the bag updates, so rolls don't redraw it.
 UI.Bag = {
 	Card = Vector2.new(150, 176), Gap = 8,                 -- px
+	-- turret cards: a row taller, for the quirk tag under the rarity line (user request 2026-12-19, "turrets should
+	-- say their quriks, like splash damage, vs electric"; Util.TurretPower, as on the turret hotbar)
+	TurretCard = Vector2.new(150, 194),
+	Quirk = { Height = 16, Gap = 2, TextSize = 11, Pad = 6, BackAlpha = 0.3, StrokeAlpha = 0.25, TextLighten = 0.2 },
 	-- the card's stat (user request 2026-12-15, "show the dps and rarity of the turret"): turrets DPS, structures
 	-- health, a big number in the bottom-left under a small caption; it shrinks (down to MinSize) only when a very
 	-- long number doesn't fit beside PLACE
@@ -759,6 +834,21 @@ UI.LabelMotion = {
 	Auto = { Enabled = true, Every = 0.9, MinChars = 2, MaxChars = 24, MinTextHeight = 13, ScanPerFrame = 80, ScanSeconds = 3 },
 	TiltDeg = 1.6, TiltSeconds = 3.8,
 	TypeSeconds = 0.028, TypeStagger = 0.05, -- PLAY menu: world names type in, one letter every TypeSeconds, cards TypeStagger apart
+}
+
+-- The red glow on every monster still alive when the wave clock reaches GameConfig.Run.WaveClock.AlertLeft (user request
+-- 2026-12-19, "at 1:30, highligh all mobs that are alive in red and visible through walls"; MonsterAlertController).
+-- Mode "Container": one Highlight drawn on top of everything (walls, buildings, hills) on the monsters' container
+-- workspace.Enemies (a Model since this change); monsters that die leave it (workspace.DyingEnemies) and lose the glow.
+-- Mode "PerMonster" (fallback if the container glow doesn't draw): one Highlight each on the PerMonster monsters
+-- nearest the camera, re-picked every PickSeconds. Roblox draws at most 31 Highlights at once and other effects use
+-- some (boss rage, hit flashes, a CATACLYSM's frozen monsters), so PerMonster stays under that.
+UI.MonsterAlert = {
+	Mode = "Container",
+	Fill = Color3.fromHex("EE3A3F"), Outline = Color3.fromHex("FF5A5F"), -- T.Color.Red, a touch lighter for the outline
+	FillTransparency = 0.55, OutlineTransparency = 0,
+	FadeIn = 0.3, FadeOut = 0.25,
+	PerMonster = 24, PickSeconds = 0.25,
 }
 
 return UI

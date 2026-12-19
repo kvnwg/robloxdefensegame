@@ -3,7 +3,8 @@
 --   * top-centre: lobby pill buttons (Dice / Index / Shop) in the lobby. Top-left, just right of Roblox's own
 --     chat / menu buttons (GuiService.TopbarInset, user request 2026-12-14): in runs the TopStack with the
 --     slim wave card (2026-12-17: WAVE N + boss tag and the AUTO switch; your health as a thin bar (+ players alive in
---     co-op), enemies, day / night; between waves the START strip at its foot), the boss bar (a pair's names joined
+--     co-op), enemies, day / night; between waves the START strip at its foot, in a wave the wave clock there:
+--     2026-12-19, m:ss and a draining bar, red from 0:30), the boss bar (a pair's names joined
 --     with a gold "&"; glowing hot while a boss is enraged), the twist tag of a twist wave (its name in its colour,
 --     monster variety 2026-12-18, Data.MonsterFx.Hud) and WeatherController's hazard pill
 --   * top-right: dark "Claim" pill (calendar + count badge = DailyClaimable + ProgressClaimable) that opens
@@ -440,25 +441,139 @@ function HUDController:Start()
 	}, startBtn)
 	UIKit.corner(countFill, UIKit.T.Radius.M)
 	local countAt, countFrom
-	local footOpen, footToken = false, 0
-	local function setFoot(open, instant)
-		if open == footOpen and not instant then return end
-		footOpen = open
-		footToken += 1
-		local token = footToken
-		local fh = footHeight()
-		waveCtl.Size = UDim2.new(1, -2 * PAD, 0, fh)
-		local h = open and openH() or closedH
-		if open then waveCtl.Visible = true end
-		if instant then
-			top.Size = UDim2.fromOffset(WC.Width, h)
-			waveCtl.Visible = open
+
+	-- The wave clock (user request 2026-12-19, "timelimit of 2 minutes to beat each round. at 1:30, highligh all mobs
+	-- that are alive in red and visible through walls"; plan docs/design-review/wave-clock/PLAN.md, tunables
+	-- Data.UI.Hud.WaveCard.Clock): while a wave is live the card's foot (where START opens in a break) shows the time
+	-- left as m:ss and a bar that drains towards it. From GameConfig.Run.WaveClock.AlertLeft seconds left (when every
+	-- monster starts glowing red through walls, MonsterAlertController) both turn red: a punch as they turn, a small tick
+	-- each second. Paused (a rare-pull cutscene, the revive offer): dimmed, with PAUSED over the bar.
+	local CK = WC.Clock or {}
+	local function touchInput()
+		return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	end
+	local function clockHeight()
+		return touchInput() and (CK.TouchHeight or 24) or (CK.Height or 20)
+	end
+	local function clockH()
+		return closedH - PAD + (CK.Gap or 6) + clockHeight() + PAD
+	end
+	local clockRow = UIKit.new("Frame", {
+		Name = "WaveClock", Position = UDim2.fromOffset(PAD, closedH - PAD + (CK.Gap or 6)),
+		Size = UDim2.new(1, -2 * PAD, 0, clockHeight()), BackgroundTransparency = 1, Visible = false,
+	}, top)
+	local clockNum = blackStroke(UIKit.label(clockRow, {
+		Name = "Time", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.new(0, CK.NumberWidth or 48, 1, 0), TextScaled = false, TextSize = CK.TextSize or 18,
+		Max = CK.TouchTextSize or 20, Text = "", TextXAlignment = Enum.TextXAlignment.Left,
+	}), 2)
+	-- (a plain white gradient keeps the label motion's gold sweep off the clock, UIKit labelFx auto picker)
+	UIKit.new("UIGradient", { Name = "NoAutoShine" }, clockNum)
+	local barX0 = (CK.NumberWidth or 48) + (CK.BarGap or 6)
+	local clockBack, clockFill, clockBarText = UIKit.bar(clockRow, {
+		Name = "TimeBar", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, barX0, 0.5, 0),
+		Size = UDim2.new(1, -barX0, 0, CK.BarHeight or 8),
+	}, CK.Fill or UIKit.T.Color.TextDim)
+	clockBack.BackgroundColor3 = UIKit.T.Color.Well
+	local clockStroke = clockBack:FindFirstChildOfClass("UIStroke")
+	if clockStroke then clockStroke.Thickness = CK.BarStroke or 2 end
+	clockBarText.Visible = false
+	local pausedLabel = blackStroke(UIKit.label(clockBack, {
+		Name = "Paused", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 0, 0, (CK.PausedSize or 11) + 4), TextScaled = false, TextSize = CK.PausedSize or 11,
+		Max = CK.PausedSize or 11, Text = CK.PausedText or "PAUSED", TextColor3 = UIKit.T.Color.TextDim, Visible = false,
+		ZIndex = clockBack.ZIndex + 2,
+	}), 1.5)
+	UIKit.new("UIGradient", { Name = "NoAutoShine" }, pausedLabel)
+	local function sizeClock()
+		local touch = touchInput()
+		clockRow.Size = UDim2.new(1, -2 * PAD, 0, clockHeight())
+		clockNum.TextSize = touch and (CK.TouchTextSize or 20) or (CK.TextSize or 18)
+		clockBack.Size = UDim2.new(1, -barX0, 0, touch and (CK.TouchBarHeight or 10) or (CK.BarHeight or 8))
+	end
+	sizeClock()
+	-- the wave clock on this client: seconds left, the wave's total, paused (RunState, Services.WaveClock)
+	local function clockInfo()
+		local total = num("WaveClockTotal")
+		if total <= 0 or runState:GetAttribute("WaveLive") ~= true then return nil end
+		local endAt = num("WaveClockEnd")
+		if endAt > 0 then
+			return math.max(0, endAt - workspace:GetServerTimeNow()), total, false
+		end
+		return math.max(0, num("WaveClockLeft")), total, true
+	end
+	UIKit.tooltip(clockRow, function()
+		local _, _, paused = clockInfo()
+		if paused then return "The clock waits while a rare pull plays or a revive is offered" end
+		return "Time left to clear this wave. If it runs out with monsters alive, the run is lost. From "
+			.. ((GameConfig.Run.WaveClock or {}).AlertLeft or 30) .. "s left every monster glows red, even through walls"
+	end)
+	local clockLook, clockSec, clockInAlert = nil, nil, false
+	local function paintClock()
+		local left, total, paused = clockInfo()
+		if not left then
+			clockLook, clockSec, clockInAlert = nil, nil, false
 			return
 		end
-		local tw = TweenService:Create(top, TweenInfo.new(open and FT.OpenSeconds or FT.CloseSeconds,
-			open and Enum.EasingStyle.Back or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(WC.Width, h) })
+		local inAlert = left <= ((GameConfig.Run.WaveClock or {}).AlertLeft or 30)
+		local look = paused and "Paused" or (inAlert and "Alert" or "Count")
+		local s = math.ceil(left - 1e-3)
+		if s ~= clockSec then
+			clockNum.Text = string.format("%d:%02d", s // 60, s % 60)
+			-- in the alert, a small tick each second (the turn itself gets the bigger punch below)
+			if look == "Alert" and clockSec and inAlert == clockInAlert then
+				UIKit.punch(clockNum, CK.TickPunch or 1.08, CK.TickSeconds or 0.22)
+			end
+			clockSec = s
+		end
+		if inAlert and not clockInAlert and not paused then
+			UIKit.punch(clockNum, CK.AlertPunch or 1.3, CK.AlertPunchSeconds or 0.3)
+		end
+		clockInAlert = inAlert
+		if look ~= clockLook then
+			clockLook = look
+			local col = look == "Paused" and (CK.Paused or UIKit.T.Color.TextFaint)
+				or (look == "Alert" and (CK.Alert or UIKit.T.Color.Red) or UIKit.White)
+			clockNum.TextColor3 = col
+			clockFill.BackgroundColor3 = look == "Count" and (CK.Fill or UIKit.T.Color.TextDim) or col
+			pausedLabel.Visible = look == "Paused"
+		end
+		clockFill.Size = UDim2.fromScale(math.clamp(left / math.max(1, total), 0, 1), 1)
+	end
+
+	-- The card's foot: nil (closed), "start" (the START strip, between waves) or "clock" (the wave clock, in a wave).
+	-- A change tweens the card's height; the part that leaves hides once the card has shrunk over it.
+	local footMode, footToken = nil, 0
+	local function footH(mode)
+		if mode == "start" then return openH() end
+		if mode == "clock" then return clockH() end
+		return closedH
+	end
+	local function setFoot(mode, instant)
+		if mode == footMode and not instant then return end
+		footMode = mode
+		footToken += 1
+		local token = footToken
+		waveCtl.Size = UDim2.new(1, -2 * PAD, 0, footHeight())
+		sizeClock()
+		local h = footH(mode)
+		if mode == "start" then
+			waveCtl.Visible, clockRow.Visible = true, false
+		elseif mode == "clock" then
+			waveCtl.Visible, clockRow.Visible = false, true
+			paintClock()
+		end
+		if instant then
+			top.Size = UDim2.fromOffset(WC.Width, h)
+			waveCtl.Visible, clockRow.Visible = mode == "start", mode == "clock"
+			return
+		end
+		local grow = h > top.Size.Y.Offset
+		local tw = TweenService:Create(top, TweenInfo.new(grow and FT.OpenSeconds or FT.CloseSeconds,
+			grow and Enum.EasingStyle.Back or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(WC.Width, h) })
 		tw.Completed:Connect(function()
-			if token == footToken and not footOpen then waveCtl.Visible = false end
+			if token ~= footToken then return end
+			waveCtl.Visible, clockRow.Visible = footMode == "start", footMode == "clock"
 		end)
 		tw:Play()
 	end
@@ -501,13 +616,19 @@ function HUDController:Start()
 		autoBtn.Visible = inRun
 		paintAuto()
 		local between = inRun and state == "Intermission" and runState:GetAttribute("AugmentPick") ~= true
-		setFoot(between and not underMenu)
+		local timed = inRun and state == "Wave" and clockInfo() ~= nil -- (the wave clock, 2026-12-19)
+		local mode = nil
+		if not underMenu then
+			if between then mode = "start" elseif timed then mode = "clock" end
+		end
+		setFoot(mode)
 		if not between then
 			startPulse.Scale = 1
 			countFill.Visible, countAt = false, nil
 			return
 		end
-		local nextWave = (tonumber(runState:GetAttribute("Wave")) or 0) + 1
+		-- (WaveShown: the wave gamble holds the old wave while its coin is in the air, WaveGambleController)
+		local nextWave = (tonumber(player:GetAttribute("WaveShown")) or tonumber(runState:GetAttribute("Wave")) or 0) + 1
 		local at = tonumber(runState:GetAttribute("NextWaveAt")) or 0
 		local need = tonumber(runState:GetAttribute("WaveReadyNeed")) or 1
 		local ready = tonumber(runState:GetAttribute("WaveReady")) or 0
@@ -560,7 +681,8 @@ function HUDController:Start()
 	player:GetAttributeChangedSignal("AutoWaveOn"):Connect(refreshWaveCtl)
 	player:GetAttributeChangedSignal("WaveReady"):Connect(refreshWaveCtl)
 	player:GetAttributeChangedSignal("FirstRoundRolls"):Connect(refreshWaveCtl)
-	for _, name in ipairs({ "WaveWaiting", "WaveReady", "WaveReadyNeed", "NextWaveAt", "AugmentPick", "BuffHold" }) do
+	for _, name in ipairs({ "WaveWaiting", "WaveReady", "WaveReadyNeed", "NextWaveAt", "AugmentPick", "BuffHold",
+		"WaveLive", "WaveClockTotal", "WaveClockEnd", "WaveClockLeft" }) do
 		runState:GetAttributeChangedSignal(name):Connect(refreshWaveCtl)
 	end
 
@@ -974,7 +1096,7 @@ function HUDController:Start()
 		local tbi = GuiService.TopbarInset
 		local left = (tbi and tbi.Height > 0 and tbi.Min.X > 0) and (tbi.Min.X + (WC.Gap or 8)) or (WC.Left or 172)
 		stack.Position = UDim2.new(0, left, 0, WC.Y)
-		if footOpen then setFoot(true, true) end -- the strip is taller on touch
+		if footMode then setFoot(footMode, true) end -- the strip and the clock row are taller on touch
 		-- bottom-right boosts: above the jump button on touch
 		trayScale.Scale = s
 		local trayBottom = vp.Y - BC.Margin
@@ -1040,7 +1162,8 @@ function HUDController:Start()
 		tray.Visible = not hidden
 		if not lobby then clearGuide() end
 
-		local wave = num("Wave")
+		-- the wave gamble's coin: the old wave until it lands, then it counts to the new one (WaveGambleController)
+		local wave = tonumber(player:GetAttribute("WaveShown")) or num("Wave")
 		waveLabel.Text = "WAVE " .. NumberFormat.Commas(wave)
 		local bossName0 = runState:GetAttribute("BossName") or ""
 		local bossWave = (bossName0 ~= "" and active) or (wave > 0 and wave % 10 == 0 and state == "Wave")
@@ -1104,7 +1227,7 @@ function HUDController:Start()
 
 	local function updateCountdown()
 		local at = num("NextWaveAt")
-		local show = runState:GetAttribute("State") == "Intermission" and at > 0 and not footOpen -- else START WAVE shows it
+		local show = runState:GetAttribute("State") == "Intermission" and at > 0 and footMode ~= "start" -- else START WAVE shows it
 		countdown.Text = show and ("NEXT " .. math.max(0, math.ceil(at - workspace:GetServerTimeNow())) .. "s") or ""
 		countdown.Visible = show
 		enemyIcon.Visible = not show
@@ -1125,6 +1248,7 @@ function HUDController:Start()
 	end
 	player.CharacterAdded:Connect(function(ch) task.spawn(watchHumanoid, ch) end)
 	if player.Character then task.spawn(watchHumanoid, player.Character) end
+	player:GetAttributeChangedSignal("WaveShown"):Connect(refresh) -- (the wave gamble, above)
 	refresh()
 
 	local acc, offerAcc, layoutAcc = 0, 0, 0
@@ -1147,8 +1271,10 @@ function HUDController:Start()
 		acc += dt
 		offerAcc += dt
 		layoutAcc += dt
-		if footOpen then
+		if footMode == "start" then
 			refreshWaveCtl() -- countdown text and the waiting pulse
+		elseif footMode == "clock" then
+			paintClock() -- the wave clock's seconds and its draining bar
 		end
 		if bossRage then
 			-- enraged boss: the bar's red pulses hot, the outline flushes orange, a hot band runs along the fill and the

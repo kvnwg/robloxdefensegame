@@ -2063,8 +2063,10 @@ function D:ScheduleCataclysm()
 		-- only from the Shatter on: straight to the Return
 		if self.skipped or self.t >= p.ReturnAt then return end
 		self.skipped = true
+		-- (<=: the Return scheduled at ReturnAt is run here; with < it fired again on the next step, so a skipped
+		-- CATACLYSM flew the item into its bag button twice, found 2026-12-19)
 		for _, e in ipairs(self.events) do
-			if e.At < p.ReturnAt then e.Done = true end
+			if e.At <= p.ReturnAt then e.Done = true end
 		end
 		self.t = p.ReturnAt
 		self:CataclysmReturn()

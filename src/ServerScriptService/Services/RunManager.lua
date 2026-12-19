@@ -10,6 +10,11 @@
 -- (WaveMath.PickEnemy), a twist wave (WaveMath.TwistFor; RunState Twist) from its kind of monster, Swarm monsters come in
 -- packs, regular monsters can come as elites (Data.Elites), and a boss wave can bring a pair (WaveMath.BossesFor).
 -- Services.MonsterPowers runs the powers; it gets its monsters' numbers from statsFor here.
+-- Wave clock (user request 2026-12-19, "timelimit of 2 minutes to beat each round. at 1:30, highligh all mobs that are
+-- alive in red and visible through walls"; GameConfig.Run.WaveClock, Services.WaveClock): every wave has to be cleared
+-- before its clock runs out. At 0:00 the stuck monsters are removed (EnemyService:ClearStuck); if any monster is still
+-- alive, or still to come, the run is lost: GameOver with RunState EndReason "TimeUp" (no Second Wind, no revive offer).
+-- The clock pauses while every player is down and a revive is being decided.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -32,6 +37,7 @@ local PlacementService = require(script.Parent.PlacementService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local AugmentService = require(script.Parent.AugmentService)
 local MonsterPowers = require(script.Parent.MonsterPowers)
+local WaveClock = require(script.Parent.WaveClock)
 local secondWindsUsed = 0 -- Second Wind augment uses this run
 local reviveUsed = false -- purchased revive, once per run
 local defeatPending = false -- every player is dead; deciding between revive and GameOver
@@ -112,9 +118,34 @@ local function spawnPick(spawns, room)
 	return n
 end
 
+local endRun -- (below: runWave ends the run when the wave clock runs out)
+
+-- The wave clock ran out (GameConfig.Run.WaveClock) with monsters alive, or `unspawned` still to come. Monsters stuck
+-- where nothing reaches them go first (no rewards, never a boss); if that leaves none and none are still to come, the
+-- wave counts as cleared (true). Otherwise the run is lost (false).
+local function timeUp(id, unspawned)
+	local C = GameConfig.Run.WaveClock or {}
+	local alive = EnemyService:Count()
+	local stuck = EnemyService:ClearStuck(C.StuckSeconds or 20)
+	task.wait() -- whatever a power was about to spawn comes at the end of the frame (EnemyService:Reserve)
+	if not current(id) then return false end
+	local left = EnemyService:Count()
+	if left == 0 and unspawned <= 0 then
+		print(("[RunManager] Wave %d: the wave clock ran out with only %d stuck monster(s) left; they were removed and the"
+			.. " wave counts as cleared"):format(wave, stuck))
+		return true
+	end
+	print(("[RunManager] Wave %d: the wave clock ran out with %d monster(s) alive (%d stuck ones removed%s); the run is lost"):format(
+		wave, alive, stuck, unspawned > 0 and (", " .. unspawned .. " still to come") or ""))
+	-- (a revive offer that opened in the same moment closes: its loop stops once the run isn't current)
+	endRun("GameOver", "TimeUp")
+	return false
+end
+
 -- Returns false if the run ended or a skip was requested.
 local function runWave(id)
 	local isBoss = WaveMath.IsBossWave(world, wave)
+	local isFinal = wave >= GameConfig.Run.WavesToClear
 	-- the wave's twist (never on a boss wave): its own (WaveMath.TwistFor), or the one an admin forced (TOOLS)
 	waveTwist, twistForced = nil, false
 	if forcedTwist and not isBoss then
@@ -130,6 +161,8 @@ local function runWave(id)
 	set("State", "Wave")
 	set("NextWaveAt", 0)
 	set("WaveLive", true)
+	-- the wave clock starts with the wave (the last wave of a world gets longer: its monsters take ~110 s to arrive)
+	local timed = WaveClock:Start(WaveClock:SecondsFor(wave))
 	require(script.Parent.RollService):CloseFirstRoundBuff() -- the first wave ends the First Round Buff
 	-- the bosses: one, or a pair that come together with HealthMult of their health each (WaveMath.BossesFor)
 	local bosses, names = {}, {}
@@ -155,7 +188,6 @@ local function runWave(id)
 	end
 	if #bosses > 0 then Announce:FireAllClients("BossSpawn", { BossName = bossName }) end
 	local started = os.clock()
-	local isFinal = wave >= GameConfig.Run.WavesToClear
 	-- hordes (GameConfig.Horde): CountMult times the mobs in the same time, in small groups, at most MaxAlive at once
 	local H = GameConfig.Horde or {}
 	local mult = H.CountMult or 1
@@ -166,6 +198,7 @@ local function runWave(id)
 	local spawned = 0
 	while spawned < total do
 		if not current(id) or skipTo then return false end
+		if timed and WaveClock:Expired() then return timeUp(id, total - spawned) end
 		if not isFinal and os.clock() - started > (world.Waves.MaxWaveSeconds or 90) then break end
 		local made = 0
 		if EnemyService:Count() < (H.MaxAlive or math.huge) then
@@ -180,11 +213,13 @@ local function runWave(id)
 		-- the wait follows the monsters that came (a Swarm pack waits as long as that many single spawns would)
 		task.wait(world.Waves.SpawnInterval * math.max(made, group) / mult * rush / countMult)
 	end
-	-- The wave ends only when every enemy is dead (user request 2026-12-14). Enemies whose count stops
-	-- dropping for Run.StuckSeconds are stuck somewhere: the non-boss ones are removed (no rewards).
+	-- The wave ends when every enemy is dead (user request 2026-12-14), or the run is lost when the wave clock runs out
+	-- first (2026-12-19, timeUp). Enemies whose count stops dropping for Run.StuckSeconds are stuck somewhere: the
+	-- non-boss ones are removed (no rewards).
 	local lastCount, lastChange = EnemyService:Count(), os.clock()
 	while EnemyService:Count() > 0 do
 		if not current(id) or skipTo then return false end
+		if timed and WaveClock:Expired() then return timeUp(id, 0) end
 		local c = EnemyService:Count()
 		if c ~= lastCount then
 			lastCount, lastChange = c, os.clock()
@@ -299,19 +334,23 @@ local function placeCoopShop()
 	shop.Parent = map
 end
 
-local function endRun(state)
+-- reason: why a GameOver happened, nil for every player down (RunState EndReason; "TimeUp": the wave clock ran out,
+-- GameOverController says so). (Declared above runWave.)
+function endRun(state, reason)
 	runId += 1
 	defeatPending = false
 	CombatService:SetHold(false)
 	DayNightService:Stop()
 	require(script.Parent.WeatherService):Stop()
+	WaveClock:Reset() -- (before WaveLive: the play log reads how the clock ended when the wave closes)
+	set("EndReason", reason or "") -- before State: the game over card reads it when State changes
 	set("State", state)
 	set("NextWaveAt", 0)
 	set("WaveLive", false)
 	set("Twist", "")
 	waveTwist, twistForced = nil, false
 	require(script.Parent.RollService):CloseFirstRoundBuff()
-	Announce:FireAllClients(state, { Wave = wave })
+	Announce:FireAllClients(state, { Wave = wave, Reason = reason, Limit = reason == "TimeUp" and WaveClock:SecondsFor(wave) or nil })
 	ProgressionService:RunEnded(state, wave, playerCount >= 2) -- co-op clears don't count for rebirth steps
 	task.delay(2, function()
 		if RunState:GetAttribute("State") == state then EnemyService:ClearAll() end
@@ -338,6 +377,7 @@ local function runLoop(id)
 			end
 		end
 		local cleared = runWave(id)
+		WaveClock:Stop() -- no clock in the break (before WaveLive: the play log reads how it ended)
 		waveTwist, twistForced = nil, false -- the break has no twist
 		if current(id) then
 			set("Twist", "")
@@ -345,8 +385,11 @@ local function runLoop(id)
 		end
 		if not current(id) then return end
 		ProgressionService:WavePassed(wave, playerCount >= 2)
-		-- after every boss wave the run pauses while everyone picks an augment
-		if WaveMath.IsBossWave(world, wave) and wave < GameConfig.Run.WavesToClear and not skipTo then
+		-- after every boss wave the run pauses while everyone picks an augment; once a run per boss wave, so a boss wave
+		-- played again after a lost wave gamble (Services.WaveGamble) offers none (RunState AugmentsUpTo)
+		if WaveMath.IsBossWave(world, wave) and wave < GameConfig.Run.WavesToClear and not skipTo
+			and wave > (tonumber(RunState:GetAttribute("AugmentsUpTo")) or 0) then
+			set("AugmentsUpTo", wave)
 			set("State", "Intermission")
 			set("NextWaveAt", 0)
 			set("AugmentPick", true)
@@ -411,11 +454,18 @@ function RunManager:StartRun(opts)
 	secondWindsUsed = 0
 	reviveUsed = false
 	defeatPending = false
+	WaveClock:Reset()
+	set("EndReason", "")
 	set("ReviveOfferUntil", 0)
 	set("AugmentPick", false)
 	set("WaveLive", false)
 	RunPlayerService:ResetAll()
 	require(script.Parent.RollService):OpenFirstRoundBuff() -- every run (a continued one too) starts with it
+
+	-- the wave gamble (Services.WaveGamble): the highest wave this run reached (a lost gamble keeps the run's slots, D4)
+	-- and the last boss wave that offered its augment pick; a CONTINUE takes both from its checkpoint (RestoreCheckpoint)
+	set("WavePeak", 0)
+	set("AugmentsUpTo", 0)
 	local soloPlayer = playerCount == 1 and Players:GetPlayers()[1]
 	if opts.Continue and soloPlayer and ProgressionService:GetCheckpoint(soloPlayer, world.Order) then
 		wave = ProgressionService:RestoreCheckpoint(soloPlayer, world.Order)
@@ -453,10 +503,29 @@ function RunManager:StopToIdle()
 	set("IsCoop", false)
 	set("Wave", 0)
 	set("NextWaveAt", 0)
+	WaveClock:Reset()
+	set("EndReason", "")
 	set("WaveLive", false)
 	set("Twist", "")
 	waveTwist, twistForced, forcedTwist = nil, false, nil
 	set("State", "Idle")
+end
+
+-- The wave gamble (Services.WaveGamble decides who and when): moves the run by `delta` waves in a break, so the next
+-- wave is that many later or earlier. Never past the wave before the last one, never under 0 (the next wave is 1).
+-- RunState WavePeak keeps the highest wave the run reached (LuckService:WaveSlots), set before Wave so the caps that
+-- follow Wave read it. Returns the new wave and the old one, or nil outside a break (a wave, the augment pick, a
+-- debug jump on its way).
+function RunManager:ShiftWave(delta)
+	if RunState:GetAttribute("State") ~= "Intermission" or RunState:GetAttribute("AugmentPick") == true or skipTo then
+		return nil
+	end
+	local from = wave
+	local to = math.clamp(wave + math.floor(tonumber(delta) or 0), 0, GameConfig.Run.WavesToClear - 1)
+	set("WavePeak", math.max(tonumber(RunState:GetAttribute("WavePeak")) or 0, from, to))
+	wave = to
+	set("Wave", wave)
+	return to, from
 end
 
 -- Debug helpers ------------------------------------------------------------
@@ -591,6 +660,12 @@ local DEBUG = {
 	StackReport = function()
 		print("[Stacking] report:")
 		for _, line in ipairs(PlacementService:StackReport()) do print("[Stacking]", line) end
+	end,
+	-- turrets in the air (PlacementService:FloatingTurrets): arg "report" lists them, else they drop
+	FloatingTurrets = function(arg)
+		local lines = PlacementService:FloatingTurrets(arg ~= "report")
+		print(("[Placement] floating turrets: %d%s"):format(#lines, arg == "report" and " (listed only)" or ""))
+		for _, line in ipairs(lines) do print("[Placement]", line) end
 	end,
 	-- a rare-pull cutscene for the player: arg = odds for the player, or { Odds, Rarity } (D18, PullMoment)
 	ForcePull = function(arg, player)
@@ -789,6 +864,17 @@ local DEBUG = {
 		if st ~= "Intermission" and st ~= "Wave" then return end
 		require(script.Parent.RollService):SetFirstRoundRolls(tonumber(n))
 	end,
+	-- the wave gamble (Services.WaveGamble): "Win" / "Lose" decides your next flip; GambleCooldown makes it ready now
+	GambleForce = function(result, player)
+		for _, p in ipairs(player and { player } or debugPlayers()) do
+			require(script.Parent.WaveGamble):Force(p, result)
+		end
+	end,
+	GambleCooldown = function(_, player)
+		for _, p in ipairs(player and { player } or debugPlayers()) do
+			require(script.Parent.WaveGamble):ClearCooldown(p)
+		end
+	end,
 	-- writes the removed Run Shop's levels into this world's checkpoint, as saves from before 2026-12-16 hold them,
 	-- to check that CONTINUE still loads such a checkpoint (it ignores them)
 	OldCheckpoint = function(_, player)
@@ -874,18 +960,38 @@ local DEBUG = {
 	PowerLog = function()
 		MonsterPowers:Log()
 	end,
+	-- the wave clock (GameConfig.Run.WaveClock, 2026-12-19) off or on for this server, nothing saved: off stops a running
+	-- clock at once (and the red glow), on starts with the next wave
+	WaveClock = function()
+		WaveClock:SetEnabled(not WaveClock:Enabled())
+		local msg = WaveClock:Enabled() and "Wave clock on: it starts with the next wave"
+			or "Wave clock off for this server (until you switch it on or the server ends)"
+		print("[RunManager] " .. msg)
+		return msg
+	end,
+	-- sets the seconds left on the running wave clock: 35 shows the red glow 5 s later, 5 the time-out
+	WaveClockLeft = function(n)
+		local s = math.max(0, math.floor(tonumber(n) or 35))
+		if not WaveClock:SetLeft(s) then return false, "No wave clock is running: start a wave first" end
+		return ("Wave clock set to %d:%02d"):format(s // 60, s % 60)
+	end,
 }
 
 -- Runs a debug action for the admin panel's TOOLS (AdminService checks who asks): actions that touch players touch
--- only `player`. Returns false for an unknown action.
-function RunManager:Debug(action, arg, player)
+-- only `player`. Returns false for an unknown action. An action can return a line for the admin panel to show, or
+-- false and a line when it couldn't do it.
+function RunManager:Debug(action, arg, player): (boolean, string?)
 	local fn = type(action) == "string" and DEBUG[action]
 	if not fn then return false end
 	debugOnly = player
-	local ok, err = pcall(fn, arg, player)
+	local ok, a, b = pcall(fn, arg, player)
 	debugOnly = nil
-	if not ok then warn("[RunManager] admin tool " .. action .. " failed: " .. tostring(err)) end
-	return ok
+	if not ok then
+		warn("[RunManager] admin tool " .. action .. " failed: " .. tostring(a))
+		return false
+	end
+	if a == false then return false, type(b) == "string" and b or nil end
+	return true, type(a) == "string" and a or nil
 end
 
 -- Requests -------------------------------------------------------------------
@@ -911,11 +1017,13 @@ function RunManager:Init()
 		if defeatPending or (state ~= "Wave" and state ~= "Intermission") then return end
 		defeatPending = true
 		CombatService:SetHold(true)
+		WaveClock:Pause("Revive") -- the wave clock waits while a revive is decided (the offer); endRun resets it
 		local id = runId
 		local revive = AugmentService:AnyHas("CoreRevive")
 		if revive and secondWindsUsed < (revive.Params.Uses or 1) then
 			secondWindsUsed += 1
 			defeatPending = false
+			WaveClock:Resume("Revive")
 			CombatService:ReviveAll()
 			Announce:FireAllClients("SecondWind", { Wave = wave })
 			return
@@ -929,6 +1037,7 @@ function RunManager:Init()
 			reviveUsed = true
 			defeatPending = false
 			set("ReviveOfferUntil", 0)
+			WaveClock:Resume("Revive")
 			CombatService:ReviveAll()
 			Announce:FireAllClients("Revived", { By = who and who.DisplayName or "" })
 			return true

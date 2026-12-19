@@ -39,6 +39,7 @@ return {
 	Revives = 0,          -- purchased revives (one used per run, when the whole team is down)
 	OwnedPasses = {},     -- game pass key -> true (Data.Monetization)
 	LuckySpin = { LastSpinAt = 0 },
+	GambleReadyAt = 0,    -- os.time() the wave gamble is ready again (Services.WaveGamble; 5 min after a flip)
 
 	-- Solo checkpoints: world number as string -> saved run state
 	Checkpoints = {},

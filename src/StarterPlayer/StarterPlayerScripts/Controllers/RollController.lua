@@ -316,7 +316,13 @@ function RollController:Start()
 	local function refreshLimits()
 		local t, tl = player:GetAttribute("TurretsPlaced") or 0, player:GetAttribute("TurretLimit") or 3
 		local st, sl = player:GetAttribute("StructuresPlaced") or 0, player:GetAttribute("StructureLimit") or 3
-		limitLabel.Text = ("Turrets %d/%d  ·  Structures %d/%d"):format(t, tl, st, sl)
+		-- every turret slot holds one of your best (TurretHotbarController sets BestTurretsPlaced; user request
+		-- 2026-12-19, "if the 3 best turrets are already in the field, it should say that")
+		if player:GetAttribute("BestTurretsPlaced") == true then
+			limitLabel.Text = ("Best %d placed  ·  Structures %d/%d"):format(t, st, sl)
+		else
+			limitLabel.Text = ("Turrets %d/%d  ·  Structures %d/%d"):format(t, tl, st, sl)
+		end
 		-- a run slot opened (every 25 waves cleared, user request 2026-12-18): the button bounces
 		local runState = ReplicatedStorage:FindFirstChild("RunState")
 		if shownLimits and (tl > shownLimits[1] or sl > shownLimits[2]) and runState and runState:GetAttribute("Mode") == "Run"
@@ -326,16 +332,20 @@ function RollController:Start()
 		end
 		shownLimits = { tl, sl }
 	end
-	for _, k in ipairs({ "TurretsPlaced", "TurretLimit", "StructuresPlaced", "StructureLimit" }) do
+	for _, k in ipairs({ "TurretsPlaced", "TurretLimit", "StructuresPlaced", "StructureLimit", "BestTurretsPlaced" }) do
 		player:GetAttributeChangedSignal(k):Connect(refreshLimits)
 	end
 	refreshLimits()
 	task.spawn(function()
 		while equipBtn.Parent do
-			-- soft pulse so the button is always noticed
+			-- soft pulse so the button is always noticed (calm while your best turrets are placed: nothing to equip)
 			local a = 0.5 + 0.5 * math.sin(os.clock() * 3)
-			equipGlow.Thickness = 2 + 3 * a
-			equipGlow.Transparency = 0.2 + 0.5 * a
+			if player:GetAttribute("BestTurretsPlaced") == true then
+				equipGlow.Thickness = 0
+			else
+				equipGlow.Thickness = 2 + 3 * a
+				equipGlow.Transparency = 0.2 + 0.5 * a
+			end
 			task.wait(1 / 30)
 		end
 	end)
