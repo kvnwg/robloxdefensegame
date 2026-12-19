@@ -282,7 +282,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/FootstepController.lua 5176 18032
 StarterPlayer/StarterPlayerScripts/Controllers/FortressFxController.lua 11730 2826800010
 StarterPlayer/StarterPlayerScripts/Controllers/FxController.lua 22911 903013168
 StarterPlayer/StarterPlayerScripts/Controllers/GameOverController.lua 6407 137629680
-StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 57177 2583486094
+StarterPlayer/StarterPlayerScripts/Controllers/HUDController.lua 57509 3443543373
 StarterPlayer/StarterPlayerScripts/Controllers/HapticController.lua 1961 1140034295
 StarterPlayer/StarterPlayerScripts/Controllers/HitStopController.lua 12216 2656119207
 StarterPlayer/StarterPlayerScripts/Controllers/IndexPanel.lua 41177 2468096450
@@ -317,11 +317,11 @@ StarterPlayer/StarterPlayerScripts/Controllers/PullCutscene.lua 88273 395351514
 StarterPlayer/StarterPlayerScripts/Controllers/PullWorldFx.lua 19707 3588031656
 StarterPlayer/StarterPlayerScripts/Controllers/QuestsPanel.lua 15473 1588968803
 StarterPlayer/StarterPlayerScripts/Controllers/RarityText.lua 17057 4076258730
-StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 15090 3431565694
+StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 15282 601015439
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthStatsPanel.lua 9360 3763113166
 StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 127135 2661894520
 StarterPlayer/StarterPlayerScripts/Controllers/RollController.lua 23613 912586098
-StarterPlayer/StarterPlayerScripts/Controllers/RollGateController.lua 20974 1660756907
+StarterPlayer/StarterPlayerScripts/Controllers/RollGateController.lua 21752 600709944
 StarterPlayer/StarterPlayerScripts/Controllers/RunStatsPanel.lua 29665 3809933865
 StarterPlayer/StarterPlayerScripts/Controllers/SelectController.lua 21534 3163979493
 StarterPlayer/StarterPlayerScripts/Controllers/SettingsPanel.lua 13680 1418066217
@@ -335,7 +335,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/StructureFxController.lua 36418 1
 StarterPlayer/StarterPlayerScripts/Controllers/TierVfxController.lua 32831 2938758585
 StarterPlayer/StarterPlayerScripts/Controllers/TileIconMotion.lua 11275 2793851925
 StarterPlayer/StarterPlayerScripts/Controllers/TurretAimController.lua 17401 2493560095
-StarterPlayer/StarterPlayerScripts/Controllers/TurretHotbarController.lua 25482 3335050192
+StarterPlayer/StarterPlayerScripts/Controllers/TurretHotbarController.lua 25990 2974187021
 StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 19975 1334825917
 StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 73072 770034027
 StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 62464 459997027

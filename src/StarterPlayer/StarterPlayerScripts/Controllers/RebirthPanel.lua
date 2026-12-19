@@ -140,19 +140,20 @@ function RebirthPanel.Build(gui, opts)
 
 	-- requirement box
 	local req = UIKit.new("Frame", {
-		Position = UDim2.fromOffset(20, 174), Size = UDim2.new(1, -40, 0, 92), BackgroundColor3 = UI.BoxColor,
+		Position = UDim2.fromOffset(20, 174), Size = UDim2.new(1, -40, 0, 100), BackgroundColor3 = UI.BoxColor,
 		BorderSizePixel = 0, ZIndex = 4,
 	}, body)
 	UIKit.corner(req, UIKit.T.Radius.M)
 	UIKit.stroke(req, 1, UI.BoxStroke)
 	-- two lines, wrapped: the longest step ("Clear World 8: Sky Realm solo again") on one scaled line shrank to ~6 px
-	-- on a phone
+	-- on a phone. Max 22 in a 52 px box (was 16 in 40): the tab is scaled to ~0.55 on a phone, and at 16 the two lines
+	-- read at half the size of the Luck / Coins rows above them (2026-12-18 Studio review)
 	local reqLabel = UIKit.label(req, {
-		Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 40), Text = "", TextWrapped = true,
-		TextColor3 = UIKit.T.Color.TextDim, Max = 16, Body = true, NoStroke = true, ZIndex = 5, RichText = true,
+		Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 52), Text = "", TextWrapped = true,
+		TextColor3 = UIKit.T.Color.TextDim, Max = 22, Body = true, NoStroke = true, ZIndex = 5, RichText = true,
 	})
 	local barBack = UIKit.new("Frame", {
-		Position = UDim2.fromOffset(14, 50), Size = UDim2.new(1, -28, 0, 30), BackgroundColor3 = UIKit.T.Color.Well,
+		Position = UDim2.fromOffset(14, 62), Size = UDim2.new(1, -28, 0, 30), BackgroundColor3 = UIKit.T.Color.Well,
 		BorderSizePixel = 0, ZIndex = 5,
 	}, req)
 	UIKit.corner(barBack, UIKit.T.Radius.S)

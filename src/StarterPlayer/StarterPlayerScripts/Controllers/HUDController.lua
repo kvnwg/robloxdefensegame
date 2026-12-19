@@ -464,18 +464,23 @@ function HUDController:Start()
 	end
 	-- a press while the First Round Buff holds the wave is refused by the server; the toast that said so is gone
 	-- (D34), so the strip shakes no and a soft error plays (2026-12-18 Studio check)
+	-- The shake moves the strip's frame (WaveCtl), not the button: growFx re-anchors the button to its centre
+	-- (UIKit.centerPivot) and takes each Position written to it as a top-left one, so a tween on the button threw it
+	-- half its size off and left it there (seen on video in Studio 2026-12-18, twice).
 	local shaking = false
 	local function denyShake()
 		if shaking then return end
 		shaking = true
 		local okA, A = pcall(require, script.Parent.AudioController)
 		if okA and A.Play then A.Play("Error") end
+		local home = waveCtl.Position
 		task.spawn(function()
 			for _, x in ipairs({ -7, 6, -4, 2, 0 }) do
-				TweenService:Create(startBtn, TweenInfo.new(0.045, Enum.EasingStyle.Sine), { Position = UDim2.fromOffset(x, 0) }):Play()
+				TweenService:Create(waveCtl, TweenInfo.new(0.045, Enum.EasingStyle.Sine),
+					{ Position = home + UDim2.fromOffset(x, 0) }):Play()
 				task.wait(0.045)
 			end
-			startBtn.Position = UDim2.fromOffset(0, 0)
+			waveCtl.Position = home
 			shaking = false
 		end)
 	end

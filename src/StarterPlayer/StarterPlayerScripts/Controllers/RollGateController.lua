@@ -377,7 +377,23 @@ function RollGateController:Start()
 	end
 
 	local noteOn = false
+	-- the pill waits a beat before it opens: at a wave's end the run state turns to the break a moment before the
+	-- hotbar's NEW SLOT tag says it is up (HotbarNewSlot), and the pill flashed in over the tag for a frame
+	-- (Studio check 2026-12-18)
+	local wantSince = nil
+	local NOTE_SETTLE = 0.3
+	local update -- (below)
 	local function showNote(on)
+		if on and not noteOn then
+			local now = os.clock()
+			wantSince = wantSince or now
+			if now - wantSince < NOTE_SETTLE then
+				task.delay(NOTE_SETTLE - (now - wantSince) + 0.02, function() if update then update() end end)
+				return
+			end
+		elseif not on then
+			wantSince = nil
+		end
 		if on == noteOn then return end
 		noteOn = on
 		if on then
@@ -394,7 +410,7 @@ function RollGateController:Start()
 	end
 
 	---------------------------------------------------------------- state
-	local function update()
+	function update()
 		local st = runState:GetAttribute("State")
 		local inRun = (st == "Intermission" or st == "Wave") and runState:GetAttribute("Mode") ~= "Lobby"
 		local owned = nonstopOwned()
@@ -414,6 +430,8 @@ function RollGateController:Start()
 		-- phones (2026-12-17)
 		local wantNote = inRun and not ok and (why == "Break" or why == "BuffUsed") and player:GetAttribute("AutoRollOn") == true
 			and player:GetAttribute("MenuOpen") ~= true
+			-- nor while the turret hotbar's NEW SLOT tag shows: the pill opens over it (TurretHotbarController)
+			and player:GetAttribute("HotbarNewSlot") ~= true
 		if wantNote then
 			local at = tonumber(runState:GetAttribute("NextWaveAt")) or 0
 			local now = workspace:GetServerTimeNow()
@@ -446,7 +464,7 @@ function RollGateController:Start()
 		showNote(wantNote)
 	end
 
-	for _, name in ipairs({ "FirstRoundRolls", "AutoRollOn", "MenuOpen" }) do
+	for _, name in ipairs({ "FirstRoundRolls", "AutoRollOn", "MenuOpen", "HotbarNewSlot" }) do
 		player:GetAttributeChangedSignal(name):Connect(update)
 	end
 	player.AttributeChanged:Connect(function(name)
