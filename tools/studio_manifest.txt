@@ -20,7 +20,7 @@ ReplicatedStorage/Shared/Data/IndexRewards.lua 1897 2820286995
 ReplicatedStorage/Shared/Data/Lobby.lua 7266 4180130747
 ReplicatedStorage/Shared/Data/Manning.lua 8365 1362085248
 ReplicatedStorage/Shared/Data/Monetization.lua 8859 1983055170
-ReplicatedStorage/Shared/Data/MonsterFx.lua 21621 1801875669
+ReplicatedStorage/Shared/Data/MonsterFx.lua 22301 2669038827
 ReplicatedStorage/Shared/Data/MonsterPowers.lua 7400 853956285
 ReplicatedStorage/Shared/Data/Mutations.lua 896 2541554878
 ReplicatedStorage/Shared/Data/PotionDrops.lua 4792 2658981120
@@ -298,10 +298,10 @@ StarterPlayer/StarterPlayerScripts/Controllers/LobbyTrain.lua 3754 1195616171
 StarterPlayer/StarterPlayerScripts/Controllers/ManningController.lua 41940 2204046522
 StarterPlayer/StarterPlayerScripts/Controllers/ManningHud.lua 26924 3092533352
 StarterPlayer/StarterPlayerScripts/Controllers/MonetizationController.lua 9860 3710729309
-StarterPlayer/StarterPlayerScripts/Controllers/MonsterFx/Bursts.lua 18542 76709145
+StarterPlayer/StarterPlayerScripts/Controllers/MonsterFx/Bursts.lua 19017 1769934073
 StarterPlayer/StarterPlayerScripts/Controllers/MonsterFx/Kit.lua 28373 2964729089
 StarterPlayer/StarterPlayerScripts/Controllers/MonsterFx/Shots.lua 9540 365791184
-StarterPlayer/StarterPlayerScripts/Controllers/MonsterFxController.lua 54843 2045693579
+StarterPlayer/StarterPlayerScripts/Controllers/MonsterFxController.lua 55607 2708582528
 StarterPlayer/StarterPlayerScripts/Controllers/NotifyController.lua 17274 1313321019
 StarterPlayer/StarterPlayerScripts/Controllers/PanelKit.lua 20858 2447231531
 StarterPlayer/StarterPlayerScripts/Controllers/PhotoModeController.lua 17844 94586380

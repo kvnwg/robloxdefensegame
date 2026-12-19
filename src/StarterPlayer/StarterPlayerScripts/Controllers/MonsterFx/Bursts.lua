@@ -263,6 +263,12 @@ function Bursts.Summon(ev)
 		Kit.FreeRing(glow)
 		return
 	end
+	local rc = c.Rim
+	local rim = rc and Kit.Ring() -- the dark band outside the ring (optional: skipped when the pool is out)
+	if rim then
+		rim.Color3 = col:Lerp(Color3.new(0, 0, 0), rc.Darken)
+		rim.CFrame = Kit.Flat(g, g.Y + 0.32)
+	end
 	ring.Color3 = col:Lerp(WHITE, 0.15)
 	ring.CFrame = Kit.Flat(g, g.Y + 0.34)
 	glow.Color3 = col
@@ -274,6 +280,7 @@ function Bursts.Summon(ev)
 		if t >= draw + hold + fade then
 			Kit.FreeRing(ring)
 			Kit.FreeRing(glow)
+			Kit.FreeRing(rim)
 			return true
 		end
 		local r = R
@@ -296,6 +303,12 @@ function Bursts.Summon(ev)
 		ring.Transparency = tr
 		ring.Color3 = col:Lerp(WHITE, 0.15 + 0.45 * pulse)
 		ring.Visible = true
+		if rim then
+			rim.Radius = ring.Radius + rc.Width
+			rim.InnerRadius = ring.Radius - 0.05
+			rim.Transparency = math.min(1, rc.Transparency + (1 - rc.Transparency) * (tr - 0.05) / 0.95)
+			rim.Visible = true
+		end
 		glow.Radius = r * 0.97
 		glow.InnerRadius = 0
 		glow.Transparency = math.min(1, c.Glow + (1 - c.Glow) * (tr - 0.05) / 0.95 - 0.18 * pulse)
