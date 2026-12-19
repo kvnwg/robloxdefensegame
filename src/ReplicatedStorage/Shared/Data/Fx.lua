@@ -24,6 +24,10 @@ Fx.Projectiles = {
 		Trail = { Lifetime = 0.18, Width = 0.6 }, Spark = 8, Frosty = true },
 }
 
+-- Lobbing turrets (Data.TurretRoles Lob, the Mortar; D38 "turrets need a clear line"): their shells fly in this high
+-- arc (peak Arc x the distance, about 52 degrees up) instead of the projectile's own, so they read as fired over walls.
+Fx.Lob = { Arc = 0.32, MinTime = 0.24, MaxTime = 0.36 }
+
 -- Lasers and beams: Beam objects that fade over Time.
 Fx.Beams = {
 	Laser = { Width = 0.35, Time = 0.14 },

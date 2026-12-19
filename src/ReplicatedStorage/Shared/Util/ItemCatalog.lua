@@ -43,6 +43,7 @@ local function applyRole(item, rarity)
 	item.Stats.Range = math.floor(r.Range * (1 + (r.RangePerTier or 0) * tier) * (item.RangeMult or 1) + 0.5)
 	item.Stats.Damage = sig3(dps * (B.FireRateMult or 1) * (B.DamageMult or 1) / rate)
 	item.Targeting = r.Targeting
+	item.Lob = r.Lob == true or nil -- its shells arc over walls (D38: other turrets need a clear line)
 	item.Splash = r.Splash and math.floor((r.Splash + (r.SplashPerTier or 0) * tier) * 10 + 0.5) / 10 or 0
 	item.Chains = r.Chains and (r.Chains + math.floor(tier / (r.ChainEvery or math.huge))) or nil
 	item.Slow = r.Slow

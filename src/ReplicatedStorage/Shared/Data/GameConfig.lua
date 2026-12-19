@@ -318,6 +318,48 @@ return {
 		MendingRegenFraction = 0.01, -- base regen (fraction of max HP/s) for a Regen trait on an item with 0 regen (turrets only: structures don't heal since 2026-12-19)
 		ChainRange = 18,          -- lightning jump distance
 		ChainFalloff = 0.7,       -- damage multiplier per jump
+		-- Turrets need a clear line (D38, user request 2026-12-19: "make it so that turrets cant shoot through walls, except
+		-- for the structure they're standing on, make sure their range indicator shows their blind spots"; Util.TurretSight).
+		-- A turret hits a monster only if the line from its eye to the monster's centre or to its head crosses no sight box.
+		-- The structure it stands on and everything holding that one up never block it. Turrets never block.
+		Sight = {
+			-- how each structure kind blocks: "Box" its whole hitbox, "Deck" only the top DeckThickness studs (shots pass under
+			-- a platform's deck, between its legs), "Solids" only its solid parts (an axe arch's legs, a fence's pylons),
+			-- false never (low or open). Fortresses always block room by room (a fallen room doesn't, a room cut down to the
+			-- deck only that high). A kind missing here blocks with its hitbox.
+			Kinds = {
+				Wall = "Box", Barricade = "Box", Room = "Box", Barracks = "Box", Platform = "Deck",
+				AxeArch = "Solids", ShockFence = "Solids",
+				Spikes = false, LaunchPad = false, Bell = false, Brazier = false,
+			},
+			DeckThickness = 1,
+			-- true: a turret also shoots past every structure joined to the one it stands on (side by side, within JoinStuds,
+			-- top under its eye), like the gunner's see-through (Data.Manning SeeThrough). Off: only the structure it stands on
+			-- and what holds that one up, as the user asked.
+			Joined = false, JoinStuds = 1,
+			EyeUp = 1,         -- the eye: this far above the turret's hitbox centre (where its range has always been measured from)
+			Head = 0.8,        -- a monster's head: this share of its root height above its centre...
+			FlyerHead = 0.8,   -- ...flyers: this share of their radius above their centre
+			Bins = 180,        -- angle buckets of a turret's view (2 degrees): a monster is checked only against the boxes in its bucket
+			Margin = 1.25,     -- a turret's view keeps the boxes within range x Margin + 8 studs (weather and augments change range)
+			MaxTests = 4000,   -- safety cap: box tests in one look of one turret; past it the rest count as hidden for that look
+			-- the range ring shades what the turret can't hit (Controllers.SightShade: placing, dragging from the hotbar, a
+			-- clicked turret), for a monster CentreY / HeadY above the ground (a 5-stud monster)
+			Ring = {
+				CentreY = 2.5, HeadY = 4.5,
+				Samples = 180,     -- angles round the ring (plus the corners and edges of every box)
+				Simplify = 0.25,   -- studs: the shading's outline is straightened within this
+				MinLength = 0.5,   -- blind stretches shorter than this along a line aren't drawn
+				MaxTriangles = 180,
+				Refresh = 0.12,    -- seconds: worked out again at most this often while the ring moves...
+				Idle = 1,          -- ...and this often while it stands still (structures change)
+				PieceCache = 0.3,  -- seconds: the placed structures are read again at most this often
+				Lift = 0.12,       -- studs above the ring's plane (just over its disc)
+				Thickness = 0.04,
+				-- a dark see-through shade, like a shadow cast on the ring
+				Color = Color3.fromHex("0C0C0E"), Transparency = 0.5, Material = Enum.Material.SmoothPlastic,
+			},
+		},
 	},
 
 	-- Spiked rings (structure Kind "Spikes", user request 2026-12-16, "u can add some structures that might damage them

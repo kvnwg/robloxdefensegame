@@ -114,6 +114,9 @@ function TurretPower.Quirks(item, st)
 		end
 		add("Single", "SINGLE", detail, "Grey", false)
 	end
+	if item.Lob then -- D38: every other turret needs a clear line
+		add("Lob", "LOBS", "Fires over walls: its shells arc over anything in the way", "Green", false)
+	end
 	if item.Targeting == "Pack" then
 		add("Pack", "CROWD AIM", "Aims at the biggest crowd of monsters", "Blue", false)
 	end

@@ -2,12 +2,16 @@
 -- no Start). Green highlight = valid spot, red = invalid (pulsing). A ghost foundation fills the gap
 -- down to the lowest ground when the spot is on a slope. The ghost glides to its target spot
 -- (Update(dt) every frame). Optional ring = { Radius, Color }: a flat disc + glowing edge under the
--- ghost (turret range, wall / spiked ring attract radius).
+-- ghost (turret range, wall / spiked ring attract radius). A turret's ring also shades its blind spots, the parts of
+-- its range behind walls it can't shoot through (Controllers.SightShade, D38).
 
 local RS = game:GetService("ReplicatedStorage")
 
 local ItemModels = require(RS.Shared.Util.ItemModels)
 local GameConfig = require(RS.Shared.Data.GameConfig)
+local SightShade = require(script.Parent.SightShade)
+
+local EYE_UP = (GameConfig.Placement.Sight or {}).EyeUp or 1
 
 local VALID = Color3.fromRGB(90, 235, 110)
 local INVALID = Color3.fromRGB(240, 70, 70)
@@ -106,13 +110,16 @@ function BuildGhost.new(item, mutation, ring)
 	if ring and (ring.Radius or 0) > 0 then
 		self.Ring, self.RingEdge = makeRing(ring.Radius, ring.Color or VALID)
 		self.RingColor = ring.Color or VALID
+		self.RingRadius = ring.Radius
+		if SightShade.ForItem(item) then self.Shade = SightShade.new(BuildGhost.Folder()) end
 	end
 	return self
 end
 
--- cf = Hitbox center. result = PlacementRules result (or nil when invalid).
+-- cf = Hitbox center. result = PlacementRules result (or nil when invalid). on (turrets): the structure whose slot it
+-- goes in, or the placed turret it would swap with (it stands where that one stands), for its ring's blind spots.
 -- Big jumps (first show, slot snaps far away) are instant; small moves glide in Update.
-function BuildGhost:Show(cf: CFrame, result, valid: boolean)
+function BuildGhost:Show(cf: CFrame, result, valid: boolean, on: Instance?)
 	local model = self.Model
 	if not self.Target or (cf.Position - self.Target.Position).Magnitude > 40 then
 		model:PivotTo(cf)
@@ -134,6 +141,9 @@ function BuildGhost:Show(cf: CFrame, result, valid: boolean)
 	self.Highlight.OutlineColor = color
 	if self.RingEdge then
 		self.RingEdge.Color3 = valid and self.RingColor or INVALID
+	end
+	if self.Shade then
+		self.Shade:Set({ Eye = cf.Position + Vector3.new(0, EYE_UP, 0), Range = self.RingRadius, Host = SightShade.HostOf(on) })
 	end
 end
 
@@ -157,6 +167,7 @@ function BuildGhost:Update(dt: number)
 	if self.Ring then
 		self.Ring.CFrame = CFrame.new(cur.Position - Vector3.new(0, self.HalfY - 0.1, 0))
 		self.RingEdge.Transparency = 0.25 + 0.15 * math.sin(t * 4)
+		if self.Shade then self.Shade:Place(self.Ring.Position) end
 	end
 end
 
@@ -164,6 +175,10 @@ function BuildGhost:Destroy()
 	self.Model:Destroy()
 	if self.Ring then
 		self.Ring:Destroy()
+	end
+	if self.Shade then
+		self.Shade:Destroy()
+		self.Shade = nil
 	end
 end
 

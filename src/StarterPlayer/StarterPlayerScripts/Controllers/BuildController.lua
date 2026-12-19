@@ -571,7 +571,7 @@ local function evaluate(s)
 		s.SwapHL.Adornee = hm
 		s.SwapHL.Enabled = true
 		clearDeckPreview(s)
-		s.Ghost:Show(cf, nil, true)
+		s.Ghost:Show(cf, nil, true, hm) -- (its ring's blind spots: from where that turret stands)
 		ui.SetStatus(true, s.Reason)
 		return
 	end
@@ -621,7 +621,7 @@ local function evaluate(s)
 	s.Reason = reason
 	s.Spec = s.Valid and spec or nil
 	deckPreview(s, deckHost, result and result.CFrame or nil, size)
-	s.Ghost:Show(cf, result, s.Valid)
+	s.Ghost:Show(cf, result, s.Valid, best and best.Host or nil) -- (a slot: its ring shoots past that structure, D38)
 	ui.SetStatus(s.Valid, s.Valid and "Good spot!" or tostring(reason or "Can't place here"))
 end
 

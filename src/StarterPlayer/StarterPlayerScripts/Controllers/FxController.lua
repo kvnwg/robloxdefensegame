@@ -334,7 +334,7 @@ local function releaseProjectile(rec)
 	table.insert(pool, rec)
 end
 
-local function launch(from: Vector3, to: Vector3, kind: string, color: Color3, splashR: number)
+local function launch(from: Vector3, to: Vector3, kind: string, color: Color3, splashR: number, lob: boolean?)
 	if not Fx.Projectiles[kind] then
 		kind = "Bullet"
 	end
@@ -350,7 +350,8 @@ local function launch(from: Vector3, to: Vector3, kind: string, color: Color3, s
 		p.Color = kind == "Frost" and color:Lerp(WHITE, 0.4) or color
 	end
 	local dist = (to - from).Magnitude
-	local dur = math.clamp(dist / st.Speed, st.MinTime, st.MaxTime)
+	local arc = lob and Fx.Lob or st -- a lobbing turret's shell flies high over walls (Fx.Lob, D38)
+	local dur = math.clamp(dist / st.Speed, arc.MinTime or st.MinTime, arc.MaxTime or st.MaxTime)
 	p.CFrame = dist > 0.05 and CFrame.lookAt(from, to) or CFrame.new(from)
 	if rec.Trail then
 		rec.Trail.Color = ColorSequence.new(st.Trail.White and WHITE or color)
@@ -360,7 +361,7 @@ local function launch(from: Vector3, to: Vector3, kind: string, color: Color3, s
 	setEmitting(rec, true)
 	table.insert(projectiles, {
 		Rec = rec, From = from, To = to, T0 = clock(), Dur = dur,
-		ArcH = (st.Arc or 0) * dist, Kind = kind, Color = color, Splash = splashR,
+		ArcH = (arc.Arc or 0) * dist, Kind = kind, Color = color, Splash = splashR,
 	})
 end
 
@@ -642,9 +643,10 @@ local function onFx(from, targets, projectile, color, splashR, mode, width)
 	elseif projectile == "Laser" or projectile == "Beam" then
 		laser(from, targets, projectile, color, splashR)
 	else
+		local lob = mode == "Lob" and Fx.Lob ~= nil -- (a Mortar: the shell arcs over walls)
 		for _, to in ipairs(targets) do
 			if typeof(to) == "Vector3" then
-				launch(from, to, projectile, color, splashR)
+				launch(from, to, projectile, color, splashR, lob)
 			end
 		end
 	end

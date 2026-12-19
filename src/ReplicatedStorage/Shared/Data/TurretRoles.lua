@@ -23,6 +23,9 @@ RangePerTier: range x (1 + RangePerTier x tiers above Common), so strong turrets
 grow fastest. Balance.MinFireRate: no turret fires slower than this many shots a second (after FireRateMult).
 Targeting "Pack": the enemy with the most others within the blast (bosses count extra). Pierce turrets always aim down
 the line that cuts through the most enemies (TurretService linePick), whatever their Targeting says.
+Lob = true (D38, user request 2026-12-19 "make it so that turrets cant shoot through walls"): every other turret needs
+a clear line to a monster (Util.TurretSight); a lobbing role's shells arc over walls, so it hits what it can't see,
+its range ring shows no blind spots and its quirk tags say LOBS. Clients draw its shells in a high arc (Data.Fx Lob).
 ]]
 return {
 	Balance = {
@@ -85,8 +88,8 @@ return {
 			FireRate = 1.2, DpsMult = 0.6,  Targeting = "Closest", Splash = 7, SplashPerTier = 0.8 },
 		Rocket   = { Label = "Rocket",   Blurb = "Mid range, explosive",                                 Range = 58, RangePerTier = 0.16,
 			FireRate = 1.2, DpsMult = 0.7,  Targeting = "First", Splash = 6, SplashPerTier = 0.7 },
-		Mortar   = { Label = "Mortar",   Blurb = "Very long range, wide blasts on the biggest pack",     Range = 75, RangePerTier = 0.22,
-			FireRate = 1,   DpsMult = 0.5,  Targeting = "Pack", Splash = 11, SplashPerTier = 1.1 },
+		Mortar   = { Label = "Mortar",   Blurb = "Very long range, lobs wide blasts over walls onto the biggest pack", Range = 75, RangePerTier = 0.22,
+			FireRate = 1,   DpsMult = 0.5,  Targeting = "Pack", Splash = 11, SplashPerTier = 1.1, Lob = true },
 		Tesla    = { Label = "Tesla",    Blurb = "Lightning arcs between enemies",                       Range = 36, RangePerTier = 0.12,
 			FireRate = 1.2, DpsMult = 0.6,  Targeting = "Closest", Chains = 3, ChainEvery = 1.5 },
 		Frost    = { Label = "Frost",    Blurb = "Chills an area, slowing enemies",                      Range = 32, RangePerTier = 0.12,

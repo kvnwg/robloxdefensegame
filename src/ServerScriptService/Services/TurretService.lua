@@ -8,6 +8,9 @@
 -- everything in range. Targeting "Pack" aims at the biggest crowd.
 -- A turret a player mans (ManningService, Data.Manning) fires only while they hold the trigger, at what they aim at,
 -- faster and harder; its shot may then have no monster (a blast on the ground, a line in the aimed direction, a miss).
+-- Sight (D38, Util.TurretSight): a turret only hits monsters it can see. Structures between them block (not the one it
+-- stands on, nor what holds that one up); a pierce line stops at the first wall, a manned shot at a wall lands there.
+-- Blasts still spread where they land and lightning still jumps. Lobbing turrets (item.Lob, the Mortar) fire over walls.
 
 local RS = game:GetService("ReplicatedStorage")
 local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
@@ -20,11 +23,17 @@ local LuckService = require(script.Parent.LuckService) -- upgrade tree Damage br
 
 local Remotes = RS:WaitForChild("Remotes")
 local TurretRoles = require(Data:WaitForChild("TurretRoles"))
+local TurretSight = require(RS.Shared:WaitForChild("Util"):WaitForChild("TurretSight"))
 local SPILL = TurretRoles.Balance.Spill or {}
 local PACK = TurretRoles.Balance.Pack or {}
 local CLOSEST_BOSS_FIRST = TurretRoles.Balance.ClosestBossFirst
 local MAX_FX_HITS = 12 -- hit points sent to clients per shot (the remote is unreliable: keep packets small)
 local P = GameConfig.Placement
+local SIGHT = P.Sight or {}
+local EYE_UP = SIGHT.EyeUp or 1 -- a turret's eye (and where its range is measured from): its hitbox centre + this
+local HEAD, FLYER_HEAD = SIGHT.Head or 0.8, SIGHT.FlyerHead or 0.8
+local MAX_TESTS = SIGHT.MaxTests or 4000
+local IS_STUDIO = game:GetService("RunService"):IsStudio()
 local TICK = 1 / 30 -- turret checks; shots are scheduled on an exact clock (see tickTurrets)
 
 local TurretService = {}
@@ -37,6 +46,43 @@ local turrets = {} -- [obj] = { NextFire, Pos }
 local manned = {}
 local tally = nil -- the hits and kills of the manned shot being dealt (the gunner's hitmarker)
 local shotWatch = nil -- DEBUG: fn(obj, damagePerShot, isManned, now) after every shot (ManningService log)
+
+-- A turret's view (Util.TurretSight.View: the sight boxes around it in angle buckets), built again when a structure
+-- changes (PlacementService:SightVersion) or its range grows past what the view covers. nil: it sees everything (a
+-- lobbing turret).
+local function viewOf(obj, t, range)
+	if obj.Item.Lob then return nil end
+	local ver = PlacementService:SightVersion()
+	local v = t.View
+	if not v or t.ViewVer ~= ver or range > v.Reach then
+		local reach = range * (SIGHT.Margin or 1.25) + 8
+		v = TurretSight.View(t.Pos.X, t.Pos.Y, t.Pos.Z, PlacementService:SightPieces(), PlacementService:SightSkip(obj), reach)
+		t.View, t.ViewVer = v, ver
+	end
+	return v
+end
+
+-- The monsters of list the turret can see: the line from its eye to their centre or to their head is clear. Past
+-- MaxTests box tests in one look the rest count as hidden (a safety cap; a look normally takes a few hundred).
+local capWarned = false
+local function visible(v, list)
+	if not v or v.Count == 0 or #list == 0 then return list end
+	local out = {}
+	local start = TurretSight.Tests
+	for _, s in ipairs(list) do
+		if TurretSight.Tests - start > MAX_TESTS then
+			if IS_STUDIO and not capWarned then
+				capWarned = true
+				warn("[TurretService] sight: a look reached Sight.MaxTests box tests; the monsters left count as hidden")
+			end
+			break
+		end
+		local p = s.Position
+		local head = p.Y + (s.Data.Flying and (s.Radius or 2) * FLYER_HEAD or (s.Height or 2) * HEAD)
+		if TurretSight.Sees(v, p.X, p.Y, p.Z, head) then table.insert(out, s) end
+	end
+	return out
+end
 
 local function inRange(pos, range)
 	local list = {}
@@ -233,6 +279,12 @@ local function fire(obj, t, target, list, range, aim, man)
 	local source = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Turret", From = t.Pos }
 	-- the direct shot of a single-target turret: a front shield (monster power Shielded) blocks part of it
 	local single = { Player = obj.Owner, CoinBonus = stats.CoinBonus, Kind = "Turret", From = t.Pos, Single = true }
+	local view = not item.Lob and t.View or nil -- (viewOf, just before this shot)
+	if aim and not target and view then
+		-- a manned shot with no monster on the aim: it lands on the first wall in the way
+		local f = TurretSight.FirstHit(view, aim.X, aim.Y, aim.Z)
+		if f then aim = t.Pos:Lerp(aim, math.max(f - 0.01, 0)) end
+	end
 	local hits = { aim or target.Position }
 	local mode, width = nil, nil
 	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage")
@@ -270,6 +322,18 @@ local function fire(obj, t, target, list, range, aim, man)
 		if dir.Magnitude < 0.1 then dir = Vector3.new(0, 0, -1) end
 		dir = dir.Unit
 		local endPos = Vector3.new(o.X, aimAt.Y, o.Z) + dir * range
+		local reach = range
+		if view then -- the line stops at the first wall (its target is always hit: the turret saw it)
+			local f = TurretSight.FirstHit(view, endPos.X, endPos.Y, endPos.Z)
+			if f then
+				reach = range * f
+				endPos = t.Pos:Lerp(endPos, f)
+				local ta = target and Vector3.new(aimAt.X - o.X, 0, aimAt.Z - o.Z):Dot(dir) or 0
+				if ta > reach then -- (its head showed over the wall: the line ends at the target)
+					reach, endPos = ta, aimAt
+				end
+			end
+		end
 		hits = { aimAt, endPos }
 		local blasted = {}
 		if splash > 0 then
@@ -282,7 +346,7 @@ local function fire(obj, t, target, list, range, aim, man)
 				local rel = Vector3.new(s.Position.X, 0, s.Position.Z) - o
 				local along = rel:Dot(dir)
 				local side = (rel - dir * along).Magnitude
-				if (along >= 0 and along <= range and side <= width + (s.Radius or 2)) or blasted[s] then
+				if (along >= 0 and along <= reach and side <= width + (s.Radius or 2)) or blasted[s] or s == target then
 					blasted[s] = nil
 					if #hits < MAX_FX_HITS and s ~= target then table.insert(hits, s.Position) end
 					hit(obj, s, shotOn(s), source)
@@ -363,6 +427,7 @@ local function fire(obj, t, target, list, range, aim, man)
 	if item.Slow and target then
 		EnemyService:Slow(target, item.Slow.Factor, item.Slow.Duration)
 	end
+	if item.Lob and mode == nil then mode = "Lob" end -- (clients draw the shell in a high arc, Fx.Lob)
 	Remotes.TurretFx:FireAllClients(from, hits, item.Projectile or "Bullet", item.Color, splash, mode, width)
 	if spillHits and #spillHits > 0 then
 		Remotes.TurretFx:FireAllClients(target.Position, spillHits, item.Projectile or "Bullet", item.Color, 0, "Spill")
@@ -388,7 +453,7 @@ local function tickTurrets(now)
 				range *= 1 + math.min(syn.Params.MaxPct, n * syn.Params.RangePctPerTurret)
 			end
 			t.Range = range
-			local list = inRange(t.Pos, range)
+			local list = visible(viewOf(obj, t, range), inRange(t.Pos, range)) -- (only what it can see, D38)
 			local enemy, aimAt -- manned: the monster on the gunner's aim (or none) and the point aimed at (ManningService)
 			if man then
 				enemy, aimAt = man.Pick(obj, t.Pos, range, list)
@@ -469,7 +534,7 @@ end
 function TurretService:Init()
 	PlacementService:OnAdded(function(obj)
 		if obj.Category == "Turret" then
-			turrets[obj] = { NextFire = 0, Pos = obj.CFrame.Position + Vector3.new(0, 1, 0) }
+			turrets[obj] = { NextFire = 0, Pos = obj.CFrame.Position + Vector3.new(0, EYE_UP, 0) }
 		end
 	end)
 	PlacementService:OnRemoved(function(obj)

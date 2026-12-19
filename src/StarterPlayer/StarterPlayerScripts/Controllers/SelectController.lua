@@ -5,6 +5,8 @@
 -- on the ground still shows its range): model attribute DamageDealt, written by RunStatsService (the same number as
 -- the turret's line in Run Stats, kept when it is moved or picked up and placed again), counting up while the card is
 -- open.
+-- A turret's ring also shades its blind spots, the parts of its range behind walls it can't shoot through
+-- (Controllers.SightShade, D38).
 -- Your own things get MOVE (BuildController.BeginMove -> PlaceRequest { MoveId }), SELL (tap twice to confirm;
 -- SellPlacedRequest) and PICK UP (PickupRequest);
 -- other players' things show the card read-only. Tapping empty ground or X closes it.
@@ -25,6 +27,8 @@ local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
 local BuildController = require(script.Parent.BuildController)
 local BuildGhost = require(script.Parent.BuildGhost)
+local SightShade = require(script.Parent.SightShade)
+local SIGHT_EYE_UP = ((require(RS.Shared.Data.GameConfig).Placement or {}).Sight or {}).EyeUp or 1
 
 local CLICK_TIME = 0.35
 local CLICK_MOVE = 10
@@ -227,6 +231,7 @@ function SelectController:Start()
 	highlight.Parent = BuildGhost.Folder()
 
 	local ring = makeRing(BuildGhost.Folder())
+	local shade = SightShade.new(BuildGhost.Folder()) -- a turret ring's blind spots (D38)
 
 	local selected, conns, statLabels = nil, {}, {}
 	local sellArmedUntil = 0
@@ -281,6 +286,7 @@ function SelectController:Start()
 		highlight.Enabled = false
 		panel.Visible = false
 		ring.Hide()
+		shade:Set(nil)
 		clearStats()
 	end
 
@@ -445,6 +451,10 @@ function SelectController:Start()
 			local baseY = hb and (hb.Position.Y - hb.Size.Y / 2) or (cf.Position.Y - size.Y / 2)
 			local pos = hb and hb.Position or cf.Position
 			ring.Show(Vector3.new(pos.X, baseY + 0.15, pos.Z), ringRadius, ringColor)
+			if hb and SightShade.ForItem(item) then
+				shade:Set({ Eye = hb.Position + Vector3.new(0, SIGHT_EYE_UP, 0), Range = ringRadius,
+					Host = SightShade.HostOf(model), At = Vector3.new(pos.X, baseY + 0.15, pos.Z) })
+			end
 		end
 		sellArmedUntil = 0
 		panel.Visible = true

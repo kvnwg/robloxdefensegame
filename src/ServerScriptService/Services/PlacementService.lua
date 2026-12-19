@@ -33,6 +33,7 @@ local ItemModels = require(Util:WaitForChild("ItemModels"))
 local ItemStats = require(Util:WaitForChild("ItemStats"))
 local PlacementRules = require(Util:WaitForChild("PlacementRules"))
 local FortressDeck = require(Util:WaitForChild("FortressDeck"))
+local TurretSight = require(Util:WaitForChild("TurretSight"))
 
 local EnemyService = require(script.Parent.EnemyService)
 local RunPlayerService = require(script.Parent.RunPlayerService)
@@ -53,6 +54,12 @@ end
 
 local placed = {} -- [id] = obj
 local folder
+
+-- Sight (D38, Util.TurretSight): turrets need a clear line. sightVer goes up whenever a structure's sight boxes can
+-- change (placed, removed, a fortress room falling or cut down to the deck or growing back); TurretService builds a
+-- turret's view again when it does (PlacementService:SightPieces / SightSkip below).
+local sightVer = 0
+local function sightChanged() sightVer += 1 end
 
 local function notify(player, text, kind)
 	if player and player.Parent then Remotes.Notify:FireClient(player, text, kind or "info") end
@@ -870,6 +877,7 @@ local function rebuildCell(o, c, decked, quiet)
 	local f, slotCF = ItemModels.FortressCell(o.Item, o.Entry.Mutation, c.Index, decked, hb.CFrame)
 	if not f then return end
 	c.Deck = decked or nil
+	sightChanged()
 	if not quiet then
 		f:SetAttribute("DeckAt", workspace:GetServerTimeNow())
 		f:SetAttribute("DeckFrom", from)
@@ -1024,6 +1032,7 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	end
 	model.Parent = folder
 	placed[id] = obj
+	if obj.Category == "Structure" then sightChanged() end
 	if not host then
 		refreshSeamsAround(obj)
 		queueDecksNear(obj) -- a fortress under it cuts its rooms down to the deck
@@ -1106,6 +1115,7 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 		end
 	end
 	placed[obj.Id] = nil
+	if obj.Category == "Structure" then sightChanged() end
 	if obj.Host then
 		obj.Host.Children[obj.Id] = nil
 		if obj.Host.Model.Parent then obj.Host.Model:SetAttribute("Used_" .. obj.Slot, nil) end
@@ -1601,6 +1611,7 @@ function PlacementService:CollapseCell(o, c)
 		end
 	end
 	c.Dead, c.Health = true, 0
+	sightChanged() -- (a fallen room and its rubble don't block turrets)
 	local drops, gone = {}, {}
 	local hb = o.Model.PrimaryPart
 	for _, ch in pairs(o.Children) do
@@ -1640,6 +1651,37 @@ function PlacementService:CollapseCell(o, c)
 			for _, d in ipairs(drops) do self:DropTurret(d) end
 		end)
 	end
+end
+
+---------------------------------------------------------------- SIGHT (D38, Util.TurretSight)
+-- The sight pieces of every structure on the map, built again only after sightVer changed. Returns the list and a
+-- map obj -> piece.
+local sightCache = { Ver = -1, List = {}, By = {} }
+function PlacementService:SightVersion() return sightVer end
+function PlacementService:SightPieces()
+	if sightCache.Ver ~= sightVer then
+		local list, by = {}, {}
+		for _, o in pairs(placed) do
+			if o.Category == "Structure" and not o.Host and not o.Dead and not o.Leaving then
+				local p = TurretSight.Piece(o.Id, o.CFrame, o.Size, o.Item, o.Kind, o.Cells)
+				table.insert(list, p)
+				by[o] = p
+			end
+		end
+		sightCache = { Ver = sightVer, List = list, By = by }
+	end
+	return sightCache.List, sightCache.By
+end
+
+-- What a turret shoots past: the structure it is mounted on and everything holding that one up (TurretSight.Chain),
+-- or nil for a turret on the ground.
+function PlacementService:SightSkip(obj)
+	local host = obj.Host
+	if not host then return nil end
+	local list, by = self:SightPieces()
+	local p = by[host]
+	if not p then return nil end
+	return TurretSight.Chain(list, p, obj.CFrame.Y + ((P.Sight or {}).EyeUp or 1))
 end
 
 function PlacementService:Damage(obj, amount: number, src)
