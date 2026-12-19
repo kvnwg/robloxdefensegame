@@ -49,6 +49,13 @@ return {
 		PrimaryMax = 3,
 		-- strong turrets never shoot slow: at least this many shots a second (damage per shot drops to keep the DPS)
 		TierMinFireRate = { Legendary = 3, Mythic = 3.5, Divine = 4, Celestial = 4.5, Cosmic = 5, Infinite = 6 },
+		-- How many monsters one shot really hurts in a crowd, for ranking turrets (Shared.Util.TurretPower; user request
+		-- 2026-12-19, "turrets should say their quriks, like splash damage, vs electric, stuff like that so they know
+		-- why a lower dps turret is placed above a higher one"). A blast hits 1 + BlastDensity x splash^2 monsters, a
+		-- pierce line 1 + LineDensity x range, an aura AuraDensity x range^2 (at least 1), each at most Cap. Measured in
+		-- Studio on 2026-12-17 (Grasslands wave 10, one turret at the plaza): keep in step with
+		-- tools/balance/calibration.json, which the balance model uses for the same thing.
+		Crowd = { BlastDensity = 0.035, LineDensity = 0.013, AuraDensity = 0.0016, Cap = 25 },
 	},
 
 	-- Projectile -> role, used only when an item has no Role.
