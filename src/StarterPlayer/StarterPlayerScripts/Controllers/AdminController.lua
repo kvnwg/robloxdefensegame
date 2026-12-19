@@ -833,23 +833,36 @@ local function multSlider(parent, order, title, get, send1)
 end
 
 local function buildMonsters(page)
-	local c1 = card(page, 1, "Monster strength", "Multiplies every monster's health and every hit it lands (on you, your "
-		.. "structures and soldiers, its blasts and shots), from the monsters alive now on, bosses and elites included. "
-		.. "x1 is the game as it is. It is for the whole server, it stays until you change it or the playtest ends, and "
-		.. "nothing is saved. Every change goes to the Output and the play log with the world and wave: when a number "
-		.. "feels right, tell the terminal and it puts it into the game.")
+	-- two lines, not a wall of text (2026-12-18 Studio review round 1)
+	local c1 = card(page, 1, "Monster strength", "Every monster's health and hits, bosses and elites too, from the ones alive "
+		.. "now on. Whole server, until you change it; not saved. Each change goes to the Output and the play log.")
 	local refreshH = multSlider(c1, 3, "HEALTH", function() return (monsterMults()) end, function(v)
 		send("MonsterStrength", { Health = v })
 	end)
+	-- the chip of the value in force lights up (gold above x1, teal below, as the slider's fill), so the preset you
+	-- are on reads at a glance (2026-12-18 Studio review round 1)
+	local function chipRow(row, onPick)
+		local set = {}
+		for i, v in ipairs(MS.Chips or { 1 }) do
+			set[v] = button(row, multText(v), UIKit.Grey, 60, i, function() onPick(v) end, 15)
+		end
+		return set
+	end
+	local function paintChips(set, cur)
+		for v, b in pairs(set) do
+			local on = math.abs(round2(cur) - v) < 1e-6
+			b.BackgroundColor3 = not on and UIKit.Grey or (v > 1 and C.Gold or (v < 1 and C.Teal or C.Blue))
+		end
+	end
 	local lh = line(c1, 4)
 	text(lh, "", 1, 92)
-	chips(lh, MS.Chips or { 1 }, function(v) send("MonsterStrength", { Health = v }) end, multText, UIKit.Grey)
+	local chipsH = chipRow(lh, function(v) send("MonsterStrength", { Health = v }) end)
 	local refreshD = multSlider(c1, 5, "DAMAGE", function() return select(2, monsterMults()) end, function(v)
 		send("MonsterStrength", { Damage = v })
 	end)
 	local ld = line(c1, 6)
 	text(ld, "", 1, 92)
-	chips(ld, MS.Chips or { 1 }, function(v) send("MonsterStrength", { Damage = v }) end, multText, UIKit.Grey)
+	local chipsD = chipRow(ld, function(v) send("MonsterStrength", { Damage = v }) end)
 	local lr = line(c1, 7)
 	local resetBtn = button(lr, "RESET TO x1", UIKit.Grey, 200, 1, function()
 		send("MonsterStrength", { Health = 1, Damage = 1 })
@@ -866,6 +879,8 @@ local function buildMonsters(page)
 		refreshH()
 		refreshD()
 		local h, d = monsterMults()
+		paintChips(chipsH, h)
+		paintChips(chipsD, d)
 		resetBtn.BackgroundColor3 = (h ~= 1 or d ~= 1) and Admin.Color or UIKit.Grey
 	end
 end
@@ -879,17 +894,26 @@ local GROUP_COLORS = { Run = C.Blue, You = C.Green, ["Rare pulls"] = C.Violet, P
 
 -- "Gold sound": try the coin clinks for gold you pick up (Data.Audio.GoldPickupCandidates) while you play. Client only,
 -- until you leave; the one you like goes into Data.Audio.Sfx.GoldPickup (user 2026-12-18, "like a coins clinking sound").
-local goldPick = 1
+local goldPick
 local function buildGoldSound(page, order)
 	local list = Audio.GoldPickupCandidates
 	if type(list) ~= "table" or #list == 0 then return end
+	-- start on the one in use, so the card names what you hear
+	if not goldPick then
+		goldPick = 1
+		local cur = Audio.Sfx.GoldPickup and Audio.Sfx.GoldPickup.Id
+		for i, e in ipairs(list) do
+			if e.Id == cur then goldPick = i end
+		end
+	end
 	local content = card(page, order, "Gold sound",
 		"Try the coin clinks for gold you pick up: pick one, press PLAY or walk over gold. Only you hear it, until you leave.")
 	local row = line(content, 3)
 	local AudioController = require(script.Parent.AudioController)
 	local function apply()
 		local e = list[goldPick]
-		AudioController.Override("GoldPickup", { Id = e.Id, Variants = e.Variants or {} })
+		-- each candidate has its own Volume (level-matched), so a loud one doesn't play at a quiet one's gain
+		AudioController.Override("GoldPickup", { Id = e.Id, Variants = e.Variants or {}, Volume = e.Volume or 0.8 })
 	end
 	cycler(row, 1, 320, list, function() return goldPick end, function(i)
 		goldPick = i

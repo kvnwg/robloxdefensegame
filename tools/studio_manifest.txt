@@ -1,6 +1,6 @@
 ReplicatedFirst/LoadingScreen.client.lua 31788 1021282491
 ReplicatedStorage/Shared/Data/Admin.lua 7699 965961864
-ReplicatedStorage/Shared/Data/Audio.lua 39793 4287153744
+ReplicatedStorage/Shared/Data/Audio.lua 40204 3008186411
 ReplicatedStorage/Shared/Data/Augments.lua 4313 841235798
 ReplicatedStorage/Shared/Data/Badges.lua 1469 2100279419
 ReplicatedStorage/Shared/Data/Barracks.lua 11842 3864103613
@@ -253,7 +253,7 @@ ServerStorage/MapTools/VoxelMonsters/ZombieBrute.lua 6668 4237360963
 ServerStorage/MapTools/VoxelMonsters/_Variants.lua 37303 397684477
 ServerStorage/MapTools/WorldMapCapture.lua 3464 2456321950
 StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
-StarterPlayer/StarterPlayerScripts/Controllers/AdminController.lua 53855 1268001274
+StarterPlayer/StarterPlayerScripts/Controllers/AdminController.lua 54602 1809845830
 StarterPlayer/StarterPlayerScripts/Controllers/AudioController.lua 42359 31058987
 StarterPlayer/StarterPlayerScripts/Controllers/AugmentController.lua 25549 2607605927
 StarterPlayer/StarterPlayerScripts/Controllers/BagCatch.lua 20454 853485126
