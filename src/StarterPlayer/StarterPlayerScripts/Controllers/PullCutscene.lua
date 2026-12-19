@@ -1143,7 +1143,8 @@ function D:Ribbon(parent, text, pos, height)
 	return holder
 end
 
--- the "1 in N" stamp, tilted, slamming in with its own ring
+-- the "1 in N" stamp, tilted, slamming in with a flash of light (a four-point glint over a bloom; until 2026-12-19 a
+-- ring, which caught mid-growth read as a see-through bubble behind the text: "the circle around it looked cheap")
 function D:OddsStamp(parent, pos, size, rotation)
 	local s = self.s
 	-- the item's own odds at no Luck (user request 2026-12-16); self.odds (for the player's Luck) only plans the moment
@@ -1162,7 +1163,18 @@ function D:OddsStamp(parent, pos, size, rotation)
 		self:Haptic("Light")
 		self:Shake(0.6, 0.15)
 		local p = l.AbsolutePosition + l.AbsoluteSize * 0.5 - self.scene.AbsolutePosition
-		self:Ring(self.fx, p, self.color:Lerp(WHITE, 0.3), size, size * 5, 0.45, 5 * s, 4)
+		-- where the stamp's text ends on the right, the flash sits: a glint catching the light, not a circle
+		local tb = l.TextBounds
+		local fp = p + Vector2.new(tb.X * 0.42, -tb.Y * 0.18)
+		local bloom = image({ Name = "StampBloom", Image = FX.Glow, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(fp.X, fp.Y),
+			Size = UDim2.fromOffset(size * 1.2, size * 1.2), ImageColor3 = self.color:Lerp(WHITE, 0.5), ImageTransparency = 0.2, ZIndex = 4 }, self.fx)
+		self:Tw(bloom, 0.4, { Size = UDim2.fromOffset(size * 3.4, size * 3.4), ImageTransparency = 1 }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+		local star = image({ Name = "StampGlint", Image = FX.Glint, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(fp.X, fp.Y),
+			Size = UDim2.fromOffset(size * 0.6, size * 0.6), Rotation = 10, ImageColor3 = WHITE, ZIndex = 8 }, self.fx)
+		self:Tw(star, 0.16, { Size = UDim2.fromOffset(size * 2.8, size * 2.8), Rotation = 30 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		self:Tw(star, 0.3, { Size = UDim2.fromOffset(size * 0.4, size * 0.4), Rotation = 55, ImageTransparency = 1 },
+			Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.16)
+		self:After(0.5, function() bloom:Destroy(); star:Destroy() end)
 	end)
 	return l
 end

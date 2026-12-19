@@ -295,7 +295,7 @@ local function catch(button, tier, color, rainbow, low, ts)
 		local h = TG.Height or 30
 		local plus = UIKit.label(band, {
 			Name = "CatchPlus", Text = TG.Text or "+1", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(h * 2.2, h),
-			Position = button.Position + UDim2.fromOffset(0, -bh * (TG.From or 0.1) + h * 0.5), ZIndex = z + 7, Max = h,
+			Position = button.Position + UDim2.fromOffset(-bw * (TG.Left or 0.12), -bh * (TG.From or 0.1) + h * 0.5), ZIndex = z + 7, Max = h,
 		})
 		pcall(RarityText.Apply, plus, tier)
 		local psc = new("UIScale", { Scale = 0.4 }, plus)

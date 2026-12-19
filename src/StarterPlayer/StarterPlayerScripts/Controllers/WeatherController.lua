@@ -226,12 +226,21 @@ function WeatherController:Start()
 		Name = "Row", Size = UDim2.fromOffset(0, HZ.Height), AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1, ZIndex = 2,
 	}, pill)
-	UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, HZ.Pad - 3), PaddingRight = UDim.new(0, HZ.Pad) }, row)
+	UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, HZ.DiscPad), PaddingRight = UDim.new(0, HZ.Pad) }, row)
 	UIKit.new("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
 		Padding = UDim.new(0, HZ.Gap), SortOrder = Enum.SortOrder.LayoutOrder,
 	}, row)
-	local icon = UIKit.icon(row, "Heat", { LayoutOrder = 1, Size = UDim2.fromOffset(HZ.Icon, HZ.Icon), ZIndex = 2 })
+	-- the icon sits on a dark disc, so it stands out on every pill colour (the sun was yellow on orange, the snowflake
+	-- light blue on the ice fill)
+	local disc = UIKit.new("Frame", {
+		Name = "IconDisc", LayoutOrder = 1, Size = UDim2.fromOffset(HZ.Disc, HZ.Disc), BorderSizePixel = 0,
+		BackgroundColor3 = BLACK, BackgroundTransparency = HZ.DiscAlpha, ZIndex = 2,
+	}, row)
+	UIKit.corner(disc, HZ.Disc)
+	local icon = UIKit.icon(disc, "Heat", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(HZ.Icon, HZ.Icon), ZIndex = 3,
+	})
 	local text = UIKit.label(row, {
 		Name = "Label", LayoutOrder = 2, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X,
 		TextScaled = false, TextSize = HZ.TextSize, Max = HZ.TextSize, Text = "", ZIndex = 2,

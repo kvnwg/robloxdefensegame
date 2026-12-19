@@ -301,9 +301,11 @@ function PullWorldFx.Pillar(pos, color, opts)
 		if glow then tw(glow, t, { Transparency = 1 }) end
 	end
 
-	-- stays `seconds`, then fades out and is gone
+	-- stays `seconds`, then fades out and is gone. Its light dims at once to a faint glow: at full brightness it
+	-- flooded the plaza in the tier colour for the whole linger (2026-12-19 review)
 	function o:Linger(seconds)
 		if not o.Alive then return end
+		tw(light, 0.6, { Brightness = math.min(light.Brightness, 0.5) })
 		task.delay(seconds or 4, function()
 			if not o.Alive then return end
 			tw(core, 0.8, { Transparency = 1 })

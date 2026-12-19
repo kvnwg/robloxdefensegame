@@ -28,7 +28,7 @@ ReplicatedStorage/Shared/Data/Quests.lua 8749 1538854509
 ReplicatedStorage/Shared/Data/Rarities.lua 1793 3693020828
 ReplicatedStorage/Shared/Data/RebirthStats.lua 4319 1926899216
 ReplicatedStorage/Shared/Data/RollMultipliers.lua 1109 3340518921
-ReplicatedStorage/Shared/Data/RollPresentation.lua 30877 3000749310
+ReplicatedStorage/Shared/Data/RollPresentation.lua 31003 2203055615
 ReplicatedStorage/Shared/Data/RollSkins.lua 2383 2807811022
 ReplicatedStorage/Shared/Data/RunStats.lua 3699 2721219093
 ReplicatedStorage/Shared/Data/StructureKits.lua 3380 4034022511
@@ -39,7 +39,7 @@ ReplicatedStorage/Shared/Data/Traps.lua 6522 3407077740
 ReplicatedStorage/Shared/Data/TurretDesigns.lua 5124 971733552
 ReplicatedStorage/Shared/Data/TurretRoles.lua 7447 3646698311
 ReplicatedStorage/Shared/Data/Turrets.lua 29815 3586246965
-ReplicatedStorage/Shared/Data/UI.lua 51471 2312818168
+ReplicatedStorage/Shared/Data/UI.lua 51577 3012357719
 ReplicatedStorage/Shared/Data/UpgradeTree.lua 17803 4224002437
 ReplicatedStorage/Shared/Data/WaveTwists.lua 2164 2210112459
 ReplicatedStorage/Shared/Data/Worlds.lua 42930 1973939632
@@ -256,7 +256,7 @@ StarterPlayer/StarterPlayerScripts/ClientMain.client.lua 597 3413228400
 StarterPlayer/StarterPlayerScripts/Controllers/AdminController.lua 54602 1809845830
 StarterPlayer/StarterPlayerScripts/Controllers/AudioController.lua 42359 31058987
 StarterPlayer/StarterPlayerScripts/Controllers/AugmentController.lua 25549 2607605927
-StarterPlayer/StarterPlayerScripts/Controllers/BagCatch.lua 22120 611716163
+StarterPlayer/StarterPlayerScripts/Controllers/BagCatch.lua 22142 3841200650
 StarterPlayer/StarterPlayerScripts/Controllers/BannerController.lua 32646 88748231
 StarterPlayer/StarterPlayerScripts/Controllers/BaseShopController.lua 4212 1138910291
 StarterPlayer/StarterPlayerScripts/Controllers/BoostsPanel.lua 6285 3143605214
@@ -313,8 +313,8 @@ StarterPlayer/StarterPlayerScripts/Controllers/PotionDropController.lua 25427 16
 StarterPlayer/StarterPlayerScripts/Controllers/ProfileController.lua 1244 877770706
 StarterPlayer/StarterPlayerScripts/Controllers/ProgressController.lua 7012 3450401078
 StarterPlayer/StarterPlayerScripts/Controllers/ProgressMenuController.lua 27398 2010451557
-StarterPlayer/StarterPlayerScripts/Controllers/PullCutscene.lua 88763 2470615433
-StarterPlayer/StarterPlayerScripts/Controllers/PullWorldFx.lua 21410 156717845
+StarterPlayer/StarterPlayerScripts/Controllers/PullCutscene.lua 90093 1686060285
+StarterPlayer/StarterPlayerScripts/Controllers/PullWorldFx.lua 21622 617060589
 StarterPlayer/StarterPlayerScripts/Controllers/QuestsPanel.lua 15473 1588968803
 StarterPlayer/StarterPlayerScripts/Controllers/RarityText.lua 17057 4076258730
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 16910 4216969468
@@ -340,4 +340,4 @@ StarterPlayer/StarterPlayerScripts/Controllers/TurretTagController.lua 19975 133
 StarterPlayer/StarterPlayerScripts/Controllers/UIKit.lua 73072 770034027
 StarterPlayer/StarterPlayerScripts/Controllers/UpgradesPanel.lua 62464 459997027
 StarterPlayer/StarterPlayerScripts/Controllers/WaveCameraController.lua 11703 1722466949
-StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 15107 509071172
+StarterPlayer/StarterPlayerScripts/Controllers/WeatherController.lua 15573 4131283909

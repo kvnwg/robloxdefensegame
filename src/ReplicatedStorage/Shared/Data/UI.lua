@@ -397,7 +397,8 @@ UI.Hud = {
 	-- while a world hazard hurts you it says only what it is, in the twist tag's shape (no instructions: those go in
 	-- the tutorial, D34). Frost fills the pill left to right as it builds. WeatherController.
 	Hazard = {
-		Height = 26, TextSize = 14, Icon = 20, Pad = 8, Gap = 5, Radius = 8, Stroke = 2.5, Lip = 0.16,
+		Height = 26, TextSize = 14, Icon = 17, Pad = 8, Gap = 5, Radius = 8, Stroke = 2.5, Lip = 0.16,
+		Disc = 20, DiscAlpha = 0.45, DiscPad = 3, -- the dark disc behind the icon (px, transparency, left gap)
 		In = 0.3, Out = 0.14, Swing = 7, Pulse = { Scale = 1.06, Seconds = 0.9 }, -- Pulse: Heat and Poison breathe
 		Looks = {
 			Heat = { Text = "HEAT", Color = rgb(242, 108, 28) },

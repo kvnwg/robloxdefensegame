@@ -57,3 +57,50 @@ Frames every 0.05 s: `catch-desktop-r1-legendary-turret.jpg`, `catch-desktop-r1-
 
 ## Left to the user
 The pop sound (`Audio.Sfx.BagCatch`, ui-pop slowed to 0.82) and whether it sits with the cutscene's last hit: by ear.
+
+# Redo (2026-12-19): "the splash on the button was awful"
+
+The user judged the 2026-12-18 catch above as cheap shapes. The catch was rebuilt with the effect images drawn for the
+cutscene redo (`tools/vfx/texgen.py`, uploaded 2026-12-19: soft glow, four-point glint, light ring;
+`RollPresentation.FxImages`). It no longer uses UIStroke rings, flat frames or a ribbon of beads.
+
+## What plays now
+1. **The flight.** A SURGE pull flies down as its own 3D picture. The showcase's ViewportFrame is handed over still
+   drawn, shrinks into the button inside a soft glow halo and tilts as it goes. Other pulls (and `BagCatchTest`) fly
+   as a star: a halo, a white core and a turning glint. Both shed small glints along the way, which fall and fade.
+2. **The catch.** The button dips and pops (as before), then:
+   - a white four-point flash opens over it and is gone in 0.24 s;
+   - a shine band sweeps across its face;
+   - a bloom of light opens behind it in the tier colour;
+   - a ring of light runs out 64 px past it;
+   - 9 glints fly out and fall.
+3. **The tag.** "+1" in the tier's colours (rainbow for Infinite) pops out of the button and rises past its top, left
+   of the count badge. It used to be the tier name in a pill.
+
+Tuning: `RollPresentation.BagCatch` (Halo, Core, Glint, Trail, Catch.Flash, Glow, Star, Ring, Sparks, Tag).
+
+## Round 1 (desktop, Grasslands at night; Legendary turret and Infinite structure, `CutsceneTimeScale` 0.2)
+`redo-desktop-r1-legendary.jpg`:
+- **Good:** the ring and glow round TURRETS read.
+- **Weak, the star:** with no picture to carry, the star was a tiny glint, hard to follow.
+- **Weak, the catch:** the bloom and star behind the button were faint.
+- **Wrong, the tag:** "+1" was tiny and sat on the chip row (over ON and x5).
+- **SURGE:** the item picture really flies from the showcase into STRUCTURES, but in daylight the Rare blue catch on
+  the sand was faint.
+
+## Round 2 (desktop by day, then phone)
+`redo-desktop-r2-legendary.jpg`, `redo-desktop-r2-infinite.jpg`, `redo-phone-r2-mythic.jpg`,
+`redo-phone-r2-infinite.jpg`.
+- **Fixes:**
+  - the flight star is bigger (halo 150, core 46, glint 96 px; trail glints 28 px);
+  - the bloom is bigger (3.2x the button);
+  - the ring runs out 64 px;
+  - 9 sparks reach 58 px;
+  - a white flash marks the impact;
+  - "+1" is 40 px, starts on the button and rises 40 px past its top, 12% of the button's width left of centre.
+- **Result:** in daylight the catch now reads as a hit of light: the flash, the ring and the sparks round the button.
+  The Infinite one is rainbow. "+1" is clearly legible and clear of the chip row.
+- **The badge:** in round 2's first desktop take "+1" still half covered the red count badge. It moved left
+  (`Tag.Left`), and the phone take shows it beside the badge.
+- **Phone:** the same reads at phone size. The ring is clear of EQUIP BEST.
+- **Left as is:** at full speed the catch lasts about 0.6 s, so it doesn't hold up Auto Roll.

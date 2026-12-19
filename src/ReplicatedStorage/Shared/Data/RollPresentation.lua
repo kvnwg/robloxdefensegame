@@ -427,8 +427,9 @@ RP.BagCatch = {
 		Sparks = 9, SparkSize = 34, SparkReach = 58, SparkTime = 0.55, SparkFall = 18,
 		Badge = 1.45, BadgeTime = 0.35, -- the count badge's punch
 		-- "+1" in the tier's colours pops out of the button and rises past its top (the tier name in a pill until
-		-- 2026-12-19); Height px, From = its start above the button's centre (x the button's height)
-		Tag = { On = true, Text = "+1", Height = 40, From = 0.1, Rise = 40, In = 0.2, Hold = 0.3, Fade = 0.22 },
+		-- 2026-12-19); Height px, From = its start above the button's centre (x the button's height), Left = how far left
+		-- of the centre (x the button's width), clear of the count badge on its top-right corner
+		Tag = { On = true, Text = "+1", Height = 40, From = 0.1, Left = 0.12, Rise = 40, In = 0.2, Hold = 0.3, Fade = 0.22 },
 		Sound = "BagCatch", Haptic = "Light",
 	},
 	DisplayOrder = 45,                  -- BagCatchUI (the flight), over the roll bar and a cutscene's last frames
