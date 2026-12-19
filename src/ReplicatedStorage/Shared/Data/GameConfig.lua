@@ -57,6 +57,23 @@ return {
 		AutoWaveDefault = false,
 		StuckSeconds = 90,
 		AutoStartOutsideStudio = false, -- until the lobby exists (Phase 8), live servers start a run on first join
+		-- Wave clock (user request 2026-12-19, "timelimit of 2 minutes to beat each round. at 1:30, highligh all mobs
+		-- that are alive in red and visible through walls"; Services.WaveClock, RunManager): every wave has Seconds from
+		-- the moment it starts to kill all its monsters (the last wave of a world, WavesToClear, LastWaveSeconds: its
+		-- monsters take about 110 s just to arrive). From AlertLeft seconds left every monster still alive glows red
+		-- through walls and the clock on the wave card turns red. At 0:00 the monsters that are stuck (not moved
+		-- StuckStuds in the last StuckSeconds while not attacking, shooting, being hit, held or thrown; bosses never
+		-- count) are removed without rewards; if any monster is left, the run is lost (RunState EndReason "TimeUp").
+		-- The clock stops while a rare-pull cutscene plays and while the revive offer is open. Admin TOOLS can switch
+		-- it off for the server (nothing saved).
+		WaveClock = {
+			Enabled = true,
+			Seconds = 120,
+			LastWaveSeconds = 150,
+			AlertLeft = 30,
+			StuckStuds = 4,
+			StuckSeconds = 20,
+		},
 	},
 
 	-- Player movement (big maps). Sprint: hold Shift / click the gamepad's left stick; on phones push the movement

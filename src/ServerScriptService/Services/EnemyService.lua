@@ -792,6 +792,55 @@ function EnemyService:Despawn(state)
 	remove(state, false)
 end
 
+-- Stuck monsters (the wave clock, GameConfig.Run.WaveClock, user request 2026-12-19): once a second every monster's
+-- spot is checked. One that is busy (attacking within reach, a power moving it or standing it to shoot, held, frozen,
+-- thrown, burrowed, hit-stopped or hit in the last 2 s) or has moved more than StuckStuds starts its count again from
+-- where it is now; StuckSince is when it last did. ClearStuck removes the ones that have been still that long.
+local STUCK_HIT = 2 -- seconds: a monster that was hit this recently is in reach of something
+local stuckAcc = 0
+local function sampleStuck(now)
+	local C = GameConfig.Run.WaveClock or {}
+	local studs = C.StuckStuds or 4
+	local reach = GameConfig.Placement.EnemyAttackRange or 0
+	for _, s in pairs(enemies) do
+		local g = s.Ground
+		if g then
+			local busy = s.Knock or s.Drive or s.Burrowed or s.Frozen
+				or (s.HoldUntil and now < s.HoldUntil) or now < (s.StopUntil or 0)
+				or now - (s.LastHitAt or -math.huge) < STUCK_HIT
+			if not busy and s.Target and s.TP then
+				local ok, d = pcall(s.TP.Distance, s.Target, g)
+				busy = ok and type(d) == "number" and d <= (s.Radius or 2) + reach + 1
+			end
+			if busy or not s.StuckFrom or flat(g - s.StuckFrom).Magnitude > studs then
+				s.StuckFrom, s.StuckSince = g, now
+			end
+		end
+	end
+end
+
+-- Removes, without rewards, every non-boss monster that has been stuck for `seconds` (default the wave clock's
+-- StuckSeconds): nothing can reach it, so it mustn't cost the run when the wave clock runs out. Returns how many.
+function EnemyService:ClearStuck(seconds: number?): number
+	local need = seconds or (GameConfig.Run.WaveClock or {}).StuckSeconds or 20
+	local now = os.clock()
+	sampleStuck(now) -- (up to date: a monster that moved or got busy since the last check isn't stuck)
+	local list = {}
+	for _, s in pairs(enemies) do
+		if not s.Data.IsBoss and not (s.Model and s.Model:GetAttribute("IsBoss"))
+			and s.StuckSince and now - s.StuckSince >= need then
+			table.insert(list, s)
+		end
+	end
+	for _, s in ipairs(list) do
+		remove(s, false)
+	end
+	if #list > 0 then
+		print(("[EnemyService] Removed %d stuck monster(s) (still for %d s or more)"):format(#list, need))
+	end
+	return #list
+end
+
 -- Removes every non-boss enemy without rewards (stuck stragglers that kept a wave from ending).
 function EnemyService:ClearStragglers(): number
 	local n = 0
@@ -1175,6 +1224,12 @@ local function step(dt)
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 	end
+	-- stuck monsters (the wave clock): checked once a second
+	stuckAcc += dt
+	if stuckAcc >= 1 then
+		stuckAcc = 0
+		sampleStuck(now)
+	end
 end
 
 function EnemyService:Init()
@@ -1187,8 +1242,23 @@ function EnemyService:Init()
 		end
 		PhysicsService:CollisionGroupSetCollidable("Ragdoll", "Ragdoll", false)
 	end)
-	folder = workspace:FindFirstChild("Enemies") or Instance.new("Folder")
-	folder.Name = "Enemies"
+	-- The monsters' container is a Model (was a Folder until 2026-12-19): the wave clock's red glow is one Highlight on
+	-- it (MonsterAlertController; Roblox draws at most 31 Highlights at once, one per monster can't cover a horde).
+	-- Nonatomic streaming makes it behave like a Folder (each monster streams on its own, as before). A Folder of that
+	-- name saved in the place is replaced before any monster exists.
+	local old = workspace:FindFirstChild("Enemies")
+	if old and old:IsA("Model") then
+		folder = old
+	else
+		folder = Instance.new("Model")
+		folder.Name = "Enemies"
+		pcall(function() folder.ModelStreamingMode = Enum.ModelStreamingMode.Nonatomic end)
+		pcall(function() folder.LevelOfDetail = Enum.ModelLevelOfDetail.Disabled end)
+		if old then
+			for _, child in ipairs(old:GetChildren()) do child.Parent = folder end
+			old:Destroy()
+		end
+	end
 	folder.Parent = workspace
 	dyingFolder = workspace:FindFirstChild("DyingEnemies") or Instance.new("Folder")
 	dyingFolder.Name = "DyingEnemies"

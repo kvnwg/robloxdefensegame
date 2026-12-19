@@ -68,6 +68,9 @@ return {
 			{ "Kill all", "KillAll" }, { "+1 wave", "SkipWaves", 1 }, { "+5 waves", "SkipWaves", 5 },
 			{ "Next boss", "SkipToBoss" }, { "Toggle night", "ToggleNight" }, { "First Round Buff 3", "FirstRoundBuff", 3 },
 			{ "Run stats (Output)", "RunStats" }, { "Roll log (Output)", "RollLog" },
+			-- the wave clock (GameConfig.Run.WaveClock, 2026-12-19): off / on for this server (nothing saved), and the
+			-- time left on a running one (0:35: the red glow 5 s later; 0:05: the time-out)
+			{ "Wave clock on/off", "WaveClock" }, { "Clock to 0:35", "WaveClockLeft", 35 }, { "Clock to 0:05", "WaveClockLeft", 5 },
 		} },
 		{ Title = "You", List = {
 			{ "Hurt me 25%", "HurtPlayers", 0.25 }, { "Kill me", "HurtPlayers", 1 }, { "Luck x1M", "LuckBoost", 1e6 },
