@@ -63,9 +63,11 @@ end
 local T = 100
 local env = { os = { clock = function() return T end }, Vector3 = roblox.Vector3, CFrame = roblox.CFrame, typeof = typeof }
 local placed = {}
-local placementProvider, solidP = loadArgs("local placed, nearestCell, GameConfig, PlacementService = ...\n"
+local placementProvider, solidP = loadArgs("local placed, nearestCell, GameConfig, PlacementService, shielded = ...\n"
 	.. cut(placeSrc, "-- Flat distance from a point to the object's footprint rectangle", "function PlacementService:Init()")
-	.. "\nreturn provider, solidProvider", env, "PlacementService provider", placed, function() return nil end, GameConfig, {})
+	.. "\nreturn provider, solidProvider", env, "PlacementService provider", placed, function() return nil end, GameConfig, {},
+	-- shielded (PlacementService, since 2026-12-17): a turret inside a standing spiked ring isn't a target
+	function(obj) local r = obj.InRing; return r ~= nil and not r.Dead and placed[r.Id] == r end)
 check("A solids provider uses the structure provider", solidP.TP == placementProvider)
 
 local live = {}
@@ -714,9 +716,12 @@ do
 	for _, p in ipairs(log.Prints) do if string.find(p, "Thunderclap Bell", 1, true) and string.find(p, "lured", 1, true) then found = true print("  log: " .. p) end end
 	check("E bell: Studio log line", found)
 
-	-- the pad: the Common one, 8 monsters on it + a boss + a flyer
+	-- the pad: the Common one, 8 monsters on it + a boss + a flyer. Since 2026-12-17 ("anyone who steps on it getse
+	-- launched, no cool down") a pad throws every ground monster on it at once and never recharges; only a monster that
+	-- just landed waits FlingImmune (until then: Batch monsters at a time, then Recharge seconds).
 	table.clear(enemies)
 	local spring = pads[1]
+	check("E pad: no Batch or Recharge in the item any more", spring.Pad.Batch == nil and spring.Pad.Recharge == nil)
 	local padObj = place(spring, V3(100, 0, 0))
 	local onPad = {}
 	for k = 1, 8 do table.insert(onPad, addMonster(100 + (k % 3) - 1, (k % 4) - 1.5)) end
@@ -725,45 +730,53 @@ do
 	addMonster(100, 30) -- off the pad
 	table.clear(log.Fling)
 	H.LaunchPad.Run(padObj, T, enemies, 0.25)
-	check("E pad: throws Batch", #log.Fling == spring.Pad.Batch, #log.Fling)
+	local thrown = #log.Fling
+	check("E pad: throws every ground monster on it at once", thrown == #onPad, thrown)
 	local okKinds = true
 	for _, f in ipairs(log.Fling) do
 		if f.S == pBoss or f.S == pFly then okKinds = false end
 		if f.To.Z >= f.S.Ground.Z then okKinds = false end -- back towards the rift (-Z here)
 	end
 	check("E pad: never bosses or flyers, always back towards the rift", okKinds)
-	check("E pad: clients told M" .. spring.Pad.Batch, string.match(padObj.Model.Attr.StructureFx or "", ";M" .. spring.Pad.Batch .. "$") ~= nil, padObj.Model.Attr.StructureFx)
+	check("E pad: clients told M" .. thrown, string.match(padObj.Model.Attr.StructureFx or "", ";M" .. thrown .. "$") ~= nil, padObj.Model.Attr.StructureFx)
 	-- landing damage after the flight
 	local nd = #log.Damage
 	local delays = log.Delays
-	check("E pad: one landing per throw", #delays == spring.Pad.Batch, #delays)
+	check("E pad: one landing per throw", #delays == thrown, #delays)
 	-- one of them dies in the air (killed by a turret): no landing damage for it
 	enemies[log.Fling[1].S.Model] = nil
+	local longest = 0
+	for _, f in ipairs(log.Fling) do longest = math.max(longest, f.Dur or 0) end
 	for _, d in ipairs(delays) do d.F() end
 	table.clear(delays)
 	local hits = #log.Damage - nd
-	check("E pad: landing damage for the ones still alive", hits == spring.Pad.Batch - 1, hits)
+	check("E pad: landing damage for the ones still alive", hits == thrown - 1, hits)
 	local last = log.Damage[#log.Damage]
 	check("E pad: the hit is Stats.Damage for the owner, kind LaunchPad", last and last.Amount == spring.Stats.Damage and last.Source.Player == owner
 		and last.Source.Kind == "LaunchPad" and last.Source.Obj == padObj)
-	-- recharge, then the next batch (the thrown ones are immune for a moment)
+	-- no recharge: a monster that steps on now is thrown at once; the ones that just landed (back on the pad here)
+	-- wait FlingImmune
 	table.clear(log.Fling)
+	for _, m in ipairs(onPad) do m.Knock = nil end -- landed
+	local fresh = addMonster(100, -0.5)
 	T += 0.25
 	H.LaunchPad.Run(padObj, T, enemies, 0.25)
-	check("E pad: recharging -> no throw", #log.Fling == 0)
-	T += spring.Pad.Recharge
-	for _, s in ipairs(onPad) do s.Knock = nil end -- landed
+	check("E pad: no recharge, a new one is thrown at once", #log.Fling == 1 and log.Fling[1].S == fresh, #log.Fling)
+	for _, d in ipairs(log.Delays) do d.F() end
+	table.clear(log.Delays)
+	-- once FlingImmune is over, the ones that landed are thrown again (every one still on the pad)
+	table.clear(log.Fling)
+	fresh.Knock = nil
+	T += longest + (PAD.FlingImmune or 1) + 0.5
 	H.LaunchPad.Run(padObj, T, enemies, 0.25)
-	local again = 0
-	for _, f in ipairs(log.Fling) do
-		for k = 1, spring.Pad.Batch do if f.S == onPad[k] then again += 1 end end
-	end
-	check("E pad: throws the next ones after Recharge", #log.Fling > 0, #log.Fling)
+	check("E pad: thrown again once FlingImmune is over", #log.Fling == thrown, #log.Fling)
+	for _, d in ipairs(log.Delays) do d.F() end
+	table.clear(log.Delays)
 	-- a kill by landing counts
 	table.clear(enemies)
 	local weak = addMonster(100, 0)
 	weak.Health = 1
-	T += spring.Pad.Recharge + 2
+	T += 2
 	H.LaunchPad.Run(padObj, T, enemies, 0.25)
 	for _, d in ipairs(log.Delays) do d.F() end
 	table.clear(log.Delays)
