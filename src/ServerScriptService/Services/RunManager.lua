@@ -345,8 +345,11 @@ local function runLoop(id)
 		end
 		if not current(id) then return end
 		ProgressionService:WavePassed(wave, playerCount >= 2)
-		-- after every boss wave the run pauses while everyone picks an augment
-		if WaveMath.IsBossWave(world, wave) and wave < GameConfig.Run.WavesToClear and not skipTo then
+		-- after every boss wave the run pauses while everyone picks an augment; once a run per boss wave, so a boss wave
+		-- played again after a lost wave gamble (Services.WaveGamble) offers none (RunState AugmentsUpTo)
+		if WaveMath.IsBossWave(world, wave) and wave < GameConfig.Run.WavesToClear and not skipTo
+			and wave > (tonumber(RunState:GetAttribute("AugmentsUpTo")) or 0) then
+			set("AugmentsUpTo", wave)
 			set("State", "Intermission")
 			set("NextWaveAt", 0)
 			set("AugmentPick", true)
@@ -416,6 +419,11 @@ function RunManager:StartRun(opts)
 	set("WaveLive", false)
 	RunPlayerService:ResetAll()
 	require(script.Parent.RollService):OpenFirstRoundBuff() -- every run (a continued one too) starts with it
+
+	-- the wave gamble (Services.WaveGamble): the highest wave this run reached (a lost gamble keeps the run's slots, D4)
+	-- and the last boss wave that offered its augment pick; a CONTINUE takes both from its checkpoint (RestoreCheckpoint)
+	set("WavePeak", 0)
+	set("AugmentsUpTo", 0)
 	local soloPlayer = playerCount == 1 and Players:GetPlayers()[1]
 	if opts.Continue and soloPlayer and ProgressionService:GetCheckpoint(soloPlayer, world.Order) then
 		wave = ProgressionService:RestoreCheckpoint(soloPlayer, world.Order)
@@ -457,6 +465,23 @@ function RunManager:StopToIdle()
 	set("Twist", "")
 	waveTwist, twistForced, forcedTwist = nil, false, nil
 	set("State", "Idle")
+end
+
+-- The wave gamble (Services.WaveGamble decides who and when): moves the run by `delta` waves in a break, so the next
+-- wave is that many later or earlier. Never past the wave before the last one, never under 0 (the next wave is 1).
+-- RunState WavePeak keeps the highest wave the run reached (LuckService:WaveSlots), set before Wave so the caps that
+-- follow Wave read it. Returns the new wave and the old one, or nil outside a break (a wave, the augment pick, a
+-- debug jump on its way).
+function RunManager:ShiftWave(delta)
+	if RunState:GetAttribute("State") ~= "Intermission" or RunState:GetAttribute("AugmentPick") == true or skipTo then
+		return nil
+	end
+	local from = wave
+	local to = math.clamp(wave + math.floor(tonumber(delta) or 0), 0, GameConfig.Run.WavesToClear - 1)
+	set("WavePeak", math.max(tonumber(RunState:GetAttribute("WavePeak")) or 0, from, to))
+	wave = to
+	set("Wave", wave)
+	return to, from
 end
 
 -- Debug helpers ------------------------------------------------------------
@@ -788,6 +813,17 @@ local DEBUG = {
 		local st = RunState:GetAttribute("State")
 		if st ~= "Intermission" and st ~= "Wave" then return end
 		require(script.Parent.RollService):SetFirstRoundRolls(tonumber(n))
+	end,
+	-- the wave gamble (Services.WaveGamble): "Win" / "Lose" decides your next flip; GambleCooldown makes it ready now
+	GambleForce = function(result, player)
+		for _, p in ipairs(player and { player } or debugPlayers()) do
+			require(script.Parent.WaveGamble):Force(p, result)
+		end
+	end,
+	GambleCooldown = function(_, player)
+		for _, p in ipairs(player and { player } or debugPlayers()) do
+			require(script.Parent.WaveGamble):ClearCooldown(p)
+		end
 	end,
 	-- writes the removed Run Shop's levels into this world's checkpoint, as saves from before 2026-12-16 hold them,
 	-- to check that CONTINUE still loads such a checkpoint (it ignores them)

@@ -79,6 +79,11 @@ return {
 			{ "Pull 1 in 1K", "ForcePull", 1e3 }, { "Pull 1 in 10K", "ForcePull", 1e4 }, { "Pull 1 in 1M", "ForcePull", 1e6 },
 			{ "Pull 1 in 1B", "ForcePull", 1e9 },
 		} },
+		-- the wave gamble (Services.WaveGamble, GameConfig.WaveGamble): decide your next flip, or end its 5-minute wait
+		{ Title = "Wave gamble", List = {
+			{ "Gamble: win next", "GambleForce", "Win" }, { "Gamble: lose next", "GambleForce", "Lose" },
+			{ "Gamble: ready now", "GambleCooldown" },
+		} },
 		{ Title = "Potions", List = {
 			{ "Potion drops 100%", "PotionChance" }, { "Drop Luck potion", "DropPotion", "Luck" },
 			{ "Drop Speed potion", "DropPotion", "RollSpeed" },

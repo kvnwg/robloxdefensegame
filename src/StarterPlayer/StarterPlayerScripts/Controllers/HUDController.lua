@@ -507,7 +507,8 @@ function HUDController:Start()
 			countFill.Visible, countAt = false, nil
 			return
 		end
-		local nextWave = (tonumber(runState:GetAttribute("Wave")) or 0) + 1
+		-- (WaveShown: the wave gamble holds the old wave while its coin is in the air, WaveGambleController)
+		local nextWave = (tonumber(player:GetAttribute("WaveShown")) or tonumber(runState:GetAttribute("Wave")) or 0) + 1
 		local at = tonumber(runState:GetAttribute("NextWaveAt")) or 0
 		local need = tonumber(runState:GetAttribute("WaveReadyNeed")) or 1
 		local ready = tonumber(runState:GetAttribute("WaveReady")) or 0
@@ -1040,7 +1041,8 @@ function HUDController:Start()
 		tray.Visible = not hidden
 		if not lobby then clearGuide() end
 
-		local wave = num("Wave")
+		-- the wave gamble's coin: the old wave until it lands, then it counts to the new one (WaveGambleController)
+		local wave = tonumber(player:GetAttribute("WaveShown")) or num("Wave")
 		waveLabel.Text = "WAVE " .. NumberFormat.Commas(wave)
 		local bossName0 = runState:GetAttribute("BossName") or ""
 		local bossWave = (bossName0 ~= "" and active) or (wave > 0 and wave % 10 == 0 and state == "Wave")
@@ -1125,6 +1127,7 @@ function HUDController:Start()
 	end
 	player.CharacterAdded:Connect(function(ch) task.spawn(watchHumanoid, ch) end)
 	if player.Character then task.spawn(watchHumanoid, player.Character) end
+	player:GetAttributeChangedSignal("WaveShown"):Connect(refresh) -- (the wave gamble, above)
 	refresh()
 
 	local acc, offerAcc, layoutAcc = 0, 0, 0

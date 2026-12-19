@@ -175,6 +175,25 @@ return {
 		},
 	},
 
+	-- The wave gamble (user request 2026-12-19, "allow them to gamble levels foward. they can jump forward 5 levels,
+	-- but if they lose they go back ten levels. and there's a 5 minute cooldown on the gamble"; Services.WaveGamble,
+	-- Util.WaveGambleRules, the GAMBLE chip under the wave card): in a solo run's break a coin flip moves the run.
+	-- No odds were given, so it is a plain 50/50. A win never passes the wave before the last one, a loss never goes
+	-- under wave 0 (the next wave is 1).
+	WaveGamble = {
+		Enabled = true,
+		WinChance = 0.5,       -- chance the flip is won
+		Forward = 5,           -- a win: the next wave is this many later
+		Back = 10,             -- a loss: the next wave is this many earlier
+		CooldownSeconds = 300, -- real time after a flip, won or lost; kept in the save, so leaving doesn't reset it
+		FromWave = 10,         -- offered once the last wave cleared is at least this (a loss then always costs all 10)
+		SoloOnly = true,       -- in co-op it would move everyone's wave
+		ConfirmSeconds = 4,    -- the first tap asks; a second tap within this flips (as SELL UNUSED)
+		LateSeconds = 2.5,     -- not offered when an AUTO WAVE countdown has less than this left: the coin (about 1 s)
+		                       -- lands and its result shows before the wave starts
+		RequestGap = 0.5,      -- seconds between two requests from one player
+	},
+
 	-- Potions (boosts, feel pass 2026-12-14): drunk from the Boosts menu (MetaRequest "UsePotion"); each adds its
 	-- Seconds to data.Boosts[id]. Effects multiply while the timer runs (solo only, D5): LuckMult (Luck),
 	-- CoinMult (Coins earned; the Coin Potion keeps the id Cash2x for saves), RevealMult (seconds per roll: 0.5 = rolls twice as fast), MutationMult (mutation chance).

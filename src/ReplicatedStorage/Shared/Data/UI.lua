@@ -492,6 +492,51 @@ UI.RollGate = {
 	},
 }
 
+-- The wave gamble's GAMBLE chip (user request 2026-12-19, "allow them to gamble levels foward. they can jump forward 5
+-- levels, but if they lose they go back ten levels. and there's a 5 minute cooldown on the gamble";
+-- Controllers.WaveGambleController, docs/design-review/wave-gamble/PLAN.md): a slim sub-card under the wave card in the
+-- HUD's top-left stack, in a solo run's break. Px at HUD scale 1 (the stack's HudScale applies; on touch it is never
+-- under UI.Hud.WaveCard.TouchMinScale, so TouchHeight + 2 x HitPad stays a 44 px target). The rules, odds and stakes are
+-- GameConfig.WaveGamble.
+UI.WaveGamble = {
+	LayoutOrder = 3, -- in HUD.TopStack: under the wave card (1) and the boss bar (2); the twist tag (3) never shows in a break
+	Width = 264, -- the wave card's width (UI.Hud.WaveCard.Width)
+	Height = 32, TouchHeight = 40, -- Ready and Cooldown: one line, the height of START WAVE
+	TallHeight = 46, TouchTallHeight = 52, -- Armed, Flipping, Result: two lines, and room for the tossed coin
+	HitPad = 6, -- touch: the tap target reaches this far above and below the chip (into the stack's gaps)
+	Radius = 10, Stroke = 2.5, Transparency = 0.12, Studs = 0.95, -- the wave card's look
+	Lip = 0.16, -- the coloured states (Armed gold, Result green / red): the darker bottom share
+	Coin = 22, CoinX = 7, TextX = 38, -- the coin's size and left edge, where the text starts
+	TitleSize = 15, LineSize = 15, SubSize = 12, BigSize = 20,
+	Well = { Width = 118, Inset = 5, StakeSize = 15, OddsSize = 11, Gap = 7 }, -- right end: the stakes, or the m:ss
+	Drain = 3, -- px: the bar that runs out while the chip waits for the second tap
+	-- The coin toss: thrown, it lifts Rise px and grows to Peak x over Up s, spins Speed half turns a second (every half
+	-- turn shows the other face, green +5 / red -10, with a tick), at least MinSpin s, then slows to a stop on the
+	-- server's answer (about Decel s, a quadratic ease-out from full speed) and drops back over the last Drop s. A face
+	-- shows its number once the coin is wider than FaceFrom of itself; the outcome line of the other face dims to Dim.
+	-- Squash: the coin's width and height as it lands, springing back over SquashSeconds. MaxWait: s without an answer
+	-- before it gives up (the server decides; a refusal drops the coin back with a shake).
+	Flip = { Rise = 5, Peak = 1.6, Up = 0.18, Drop = 0.16, Speed = 7, MinSpin = 0.25, Decel = 0.8, FaceFrom = 0.45,
+		Dim = 0.7, Squash = { 1.18, 0.82 }, SquashSeconds = 0.22, MaxWait = 5 },
+	-- In / Out: the chip pops in and tucks away; Grow: one line <-> two; Result: s the result stays before the
+	-- countdown; the wave card's number then counts to the new wave over Tick s (after TickDelay) and punches to Punch
+	Motion = { In = 0.24, Out = 0.14, Grow = 0.2, Result = 1.6, TickDelay = 0.15, Tick = 0.5, Punch = 1.22,
+		Shake = { -7, 6, -4, 2, 0 }, LossShake = { -9, 8, -6, 4, -2, 0 } }, -- px, 0.045 s a step (the START strip's shake)
+	Texts = {
+		Title = "GAMBLE",
+		Minus = "\u{2212}", -- a real minus sign; "-" if Montserrat draws it wrong in Studio
+		Armed = { Touch = "TAP AGAIN TO FLIP", Mouse = "CLICK AGAIN TO FLIP", Gamepad = "PRESS AGAIN TO FLIP" },
+		Line = "%s: +%s or %s%s", -- odds, "5 waves", minus, "10 waves"
+		Win = "+%s", -- "+5 WAVES"
+		Lose = "%s%s", -- minus, "10 WAVES"
+		Tip = "Flip a coin (%s). Win: the run jumps %s ahead, and the waves skipped pay nothing. Lose: it goes %s back. "
+			.. "Either way the gamble then waits %s.",
+		TipCooldown = "The gamble is ready again in %s.",
+	},
+	Sounds = { Toss = "RollWhoosh", Tick = "SpinTick", Win = "LevelUp", Lose = "ChainShatter", Deny = "Error" },
+	Haptics = { Toss = "Light", Lose = "Jam" }, -- (SpinTick, LevelUp and Error vibrate by themselves: Data.Haptics.BySound)
+}
+
 -- Daily Rewards panel (DailyPanel)
 UI.Daily = {
 	Width = 560, Height = 340, HeaderHeight = 52, Tile = 108, TileGap = 9, BigWidth = 160,

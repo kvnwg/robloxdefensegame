@@ -50,6 +50,8 @@
 --                   strength") and puts MonsterStrength in admin, as does a run that starts with them not at x1
 --   night           the share of the wave, from its start to its end, that was night (RunState IsNight; 0 to 1, 0 in
 --                   worlds without day and night). Night makes monsters tougher (Mechanics.DayNight)
+--   gamble          the wave gamble that moved the run in the break before this wave (Services.WaveGamble): "+5" (won,
+--                   the wave number jumped ahead) or "-10" (lost, it went back); ";"-joined if there were more; else empty
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -78,7 +80,7 @@ local CFG = GameConfig.PlayLog or {}
 local HEADER = "run,p,t,world,wave,boss,players,coop,admin,luck,rebirths,die,monsters,killed,mon_hp,wave_s,spawn_s,peak,"
 	.. "life,life90,one_hit,hits_kill,boss_s,close,near,taken,hp_min,deaths,turrets,t_tiers,t_dps,t_best,structs,s_tiers,"
 	.. "s_hits,s_dmg,lost_t,lost_s,coins_made,coins,rolls,best,end,twist,elites,extra,powers,m_hp,m_dmg,m_hp_end,m_dmg_end,"
-	.. "night"
+	.. "night,gamble"
 local RUN_HEADER = "run,world,players,coop,first_wave,last_wave,end,minutes,admin"
 local TIER = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L", Mythic = "M", Divine = "D",
 	Celestial = "Ce", Cosmic = "Co", Infinite = "I" }
@@ -337,6 +339,7 @@ local function writeRows(w)
 				w.Twist, num(w.Elites), num(w.Extra), '"' .. w.Powers .. '"',
 				fixed(w.MHp or 1, 2), fixed(w.MDmg or 1, 2), fixed(w.MHpEnd or w.MHp or 1, 2), fixed(w.MDmgEnd or w.MDmg or 1, 2),
 				fixed(night, 2),
+				r.Gamble or "",
 			}
 			local csv = table.concat(fields, ",")
 			emit("PlayLog", HEADER, csv)
@@ -616,6 +619,13 @@ function PlayLog:Init()
 		end
 	end)
 	RunState:GetAttributeChangedSignal("IsNight"):Connect(function() safe(nightChanged) end)
+	-- the wave gamble (Services.WaveGamble) moved the run: the open rows (the wave after this break) note it
+	RunState:GetAttributeChangedSignal("GambleAt"):Connect(function()
+		local shift = math.floor(tonumber(RunState:GetAttribute("GambleShift")) or 0)
+		for _, r in pairs(rows) do
+			r.Gamble = (r.Gamble and r.Gamble .. ";" or "") .. ("%+d"):format(shift)
+		end
+	end)
 	RunState:GetAttributeChangedSignal("State"):Connect(function()
 		local st = RunState:GetAttribute("State")
 		if ENDS[st] then safe(endRun, st) end
