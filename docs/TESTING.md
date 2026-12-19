@@ -1578,3 +1578,31 @@ indicator shows their blind spots". Tuning: `GameConfig.Placement.Sight`.
 15. Phone (Device emulator): the shade reads on the ring and dragging a ghost round walls stays smooth (if not:
     `Sight.Ring.Refresh` 0.2).
 16. The Output has no errors.
+
+### Monster walk (no gliding) (2026-12-19, D22 "Monsters always step")
+"half the time i see the monsters gliding instead of walking". Tuning: `Data.Fx.MonsterWalk`.
+1. Play solo. ADMIN > PLAY: Grasslands at wave 40. Place three Legendary or rarer turrets at the plaza (ADMIN >
+   ITEMS).
+2. Stand at the plaza and look up a lane. Monsters coming out of the rift, about 240 studs out, step from the moment
+   they appear. None slides along standing.
+3. Near (under 70 studs), mid (70–150) and far (150–300): legs keep time with the ground. Rush walkers step fast with
+   long strides. No legs stand still or step backwards.
+4. A monster that is hit flashes white and stands still for 0.2 s, then walks on. It never slides while its legs stand
+   still.
+5. A Grizzly Brute (a Tank, waves 25–80) is never stopped and always steps. A Wild Boar (waves 5–60) rears back and
+   charges with its legs running.
+6. With one weak turret, a crowd stands at the base. Standing monsters don't step in place; monsters pushed by the
+   crowd step.
+7. Turn the camera away and back: the monsters step at once.
+8. Bats flap, slimes hop and bears stomp far away too.
+9. Cost, old code against new, the same setup each time (measure the old EnemyAnimController before you paste the new
+   one): ADMIN > MONSTERS at x1, god mode and AUTO WAVE on, three strong turrets at the plaza (the Rush speed-up on),
+   standing still at the plaza looking up one lane; note the frame rate (if Studio holds 15 fps, measure both there).
+   30 s mid-wave: the script profiler's time for EnemyAnimController (ms a second), Stats PhysicsStepTimeMs,
+   HeartbeatTimeMs and RenderCPUFrameTime. Again with the camera turned to the base, and with one weak turret so a
+   crowd stands at the base. Pass: the new time is at most the old (within about 10%) in each setup, and
+   PhysicsStepTimeMs is not higher.
+10. Film the new code, 10–15 s each: the rift at 150–300 studs; mid range 70–150; near under 70 with monsters flashing
+    and pausing; a Grizzly Brute walking in under fire; a Wild Boar charging; the crowd at the base; turning the
+    camera away and back. Every moving monster steps, its feet keep pace, none slides in a standing pose.
+11. The Output has no errors.

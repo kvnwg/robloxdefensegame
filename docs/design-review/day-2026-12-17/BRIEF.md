@@ -770,7 +770,7 @@ screenshots, a written critique, fixes, screenshots again, at least 2 rounds):
 
 ## Part 20: the rest of the 2026-12-19 asks, ready to sync as they land (added 2026-12-19)
 Do Part 19 first. This part grows during the day: each item below says when it landed. Pull before you start, and do
-the items that are here; the one still missing (the gliding monsters) comes with its own sync list when it is done.
+the items that are here. All four (20a to 20d) have landed.
 
 ### 20a. Turrets in the air (landed 2026-12-19, merged 5784189)
 FIXES line: "there''s three turrets in the skym remove them". Findings, the reasoning and the Studio steps:
@@ -847,6 +847,29 @@ faint over grass and the plaza, are its edges jagged, does it fight the ring), t
 `docs/design-review/turret-sight/` with a NOTE.md that has the step-14 profiler numbers (sight on and off). A recording
 or quick frames of step 3 and of the Mortar's arc. Then the user's verdict.
 
+### 20d. Monsters always step (landed 2026-12-19, merged 2446e04)
+FIXES line: "half the time i see the monsters gliding instead of walking". What it does: D22 "Monsters always step" in
+CLAUDE.md; the code and its numbers: the `docs/BUILT.md` entry "Monster walk".
+- Monsters in view now walk out to 400 studs (every monster past 150 used to slide along standing, and the rifts are 240
+  out), read their speed over the bursts positions arrive in, never alias at slow update rates, and walk on when this
+  client holds a hit stop the server didn't make.
+
+**Measure the old code first:** before you paste anything of 20d, do TESTING "Monster walk (no gliding)" step 9 on the
+old `EnemyAnimController` (Parts 19 to 20c don't touch it), and write the numbers down.
+
+**Sync** on top of Part 20c (4 scripts, 1 new). Create the new one FIRST: `EnemyAnimController` requires
+`Util.MonsterGait` directly (without it no monster animates):
+- new ModuleScript: `ReplicatedStorage.Shared.Util.MonsterGait`;
+- Data: `Fx` (`Fx.MonsterWalk`; `Fx` is in 20c's list too: sync it once, from git as it is now);
+- Controllers: `EnemyAnimController` (rewritten), `EnemyHitReactController` (`Pose` returns two more values, new
+  `Release`).
+
+**Check, then move the FIXES line to Done with the proof:** TESTING "Monster walk (no gliding)" steps 1 to 11 on the new
+code: step 9 again with the same setup (pass: the controller's time is at most the old within about 10% in each setup,
+and PhysicsStepTimeMs is not higher; if it is higher, raise `Fx.MonsterWalk.FarDiv` to 5 (`MinSeenHz` 6 keeps it from
+going past 5 at 30 fps) and measure again before anything else), and step 10's seven clips. Save the clips (or quick
+frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
@@ -881,3 +904,5 @@ In plain words:
   against its shadow (step 3), TurretService's profiler time with sight on and off, and any "MaxTests" warning. Remind
   the user of the calls they can change: Mortars lob and Cannons don't, a room snapped beside a turret's own room blocks
   it (`Sight.Joined`), war bells don't block.
+- for 20d: the controller's profiler times, old and new, in the three setups (and anything you changed to meet them),
+  and whether any monster still glides in the clips.
