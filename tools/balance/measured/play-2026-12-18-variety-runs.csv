@@ -1,0 +1,5 @@
+session,run,world,players,coop,first_wave,last_wave,end,minutes,admin
+1,1,Grasslands,1,0,1,100,Cleared,17.03,p1:god+ClearBag+Give+God+SetWave+StartRun+Tool
+1,2,Grasslands,1,0,50,50,Idle,1.32,p1:god+StartRun+ToLobby+Tool
+1,3,Grasslands,1,0,51,83,Idle,7.72,p1:god+ClearBag+Give+ToLobby+Tool
+1,4,Desert,1,0,33,41,Idle,12.26,p1:god+ClearBag+Give+MonsterStrength+SetWave+StartRun+ToLobby+Tool
