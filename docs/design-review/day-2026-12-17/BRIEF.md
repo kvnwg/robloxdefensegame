@@ -671,6 +671,103 @@ and "Balance: the Iron start and Grasslands nights"):
    slider at x0.5 and at x2 (AUTO WAVE on): last waves only.
 4. Don't change any balance number from these results. The user picks the strength by feel with the sliders.
 
+## Part 19: the 2026-12-19 asks, ready to sync (added 2026-12-19)
+Asked in the cloud chat on 2026-12-19; the code is in `src/`. FIXES lines (2026-12-19):
+- "turrets should say their quriks, like splash damage, vs electric, stuff like that so they know why a lower dps
+  turret is placed above a higher one"
+- "also if the 3 best turrets are already in the field, it should say that"
+- "also within the structures and turrets tab, there should be a butotn to recall all structures"
+- "wyhen u click a turret to see it's stats, remove the range stat and replace wiht total damage delt"
+- "i just sold an item with turrets on top and the turrets just disappeared. as mentioned beofer they need ot just
+  fall down."
+- "remove regen on structures"
+- "timelimit of 2 minutes to beat each round. at 1:30, highligh all mobs that are alive in red and visible through
+  walls"
+
+Four more of today's asks are still being built in the cloud session and come in a Part 20: the wave gamble, turrets
+that can't shoot through walls, the gliding monsters, the three turrets in the sky. Don't start those from the FIXES
+lines; wait for Part 20. (If the user asks you to clear the three sky turrets now: select each in the Explorer, note
+its name, owner attribute and position in STUDIO.md, then delete it.)
+
+What changed (details: D4, D9, D16, D24 and D36 in CLAUDE.md, the `docs/BUILT.md` entries from "No structure regen"
+to "Wave clock"):
+- **Turret power and quirk tags** (D4): every turret ranking (the hotbar and EQUIP BEST, SELL UNUSED, the server's
+  EquipBest) sorts by DPS x the monsters one shot hits in a crowd (`Util.TurretPower`, densities in
+  `TurretRoles.Balance.Crowd`). Hotbar cards and TURRETS panel cards carry a small pill with the turret's main quirk
+  and that crowd factor ("SPLASH x5.3", "PIERCE x9.7", "CHAIN x2.3", "AURA x12", "FROST x3.4", "SINGLE"), coloured by
+  quirk; their tooltips say what each quirk does and "Ranked by its damage in a crowd: X DPS x5.3 = Y". The quick
+  build tray's cards are too small for a pill: their tooltips have the lines. Turret cards in the panel are 150 x 194
+  (were 176 tall) for the pill row.
+- **Your best are placed** (D4): once every turret slot holds a turret, the hotbar only keeps bag turrets that beat
+  your weakest placed one, and its empty slots hide. EQUIP BEST with nothing better shows a card where the bar goes:
+  "YOUR BEST 3 ARE PLACED" (gold, trophy) or "NO TURRETS IN YOUR BAG" (teal), for 3.2 s. The roll bar's line reads
+  "Best 3 placed · Structures 2/3" and EQUIP BEST stops glowing. A turret you roll that beats your weakest placed one
+  comes onto the bar by itself with its green arrow.
+- **RECALL ALL** (D16): a third button in both panels' bottom bar (Sell selected | Sell unused | Recall all; tap twice)
+  brings every placed item of that kind back to the bag, as many as fit; the turrets on recalled structures fall.
+- **Turrets fall off sold and picked-up structures** (D9): selling, picking up or recalling a structure drops its
+  turrets the way a destroyed one does (onto your structure below, else the ground, else the bag). Moving a structure
+  still carries them along.
+- **Damage dealt on the turret card** (D24): the card of a placed turret shows "N dealt" (trophy) where Range was, the
+  same number as its Run Stats line, counting up while the card is open (model attribute `DamageDealt`, written at most
+  every 0.3 s). A turret picked up and placed again keeps its number and its kills.
+- **No structure regen** (D4): every structure's `Regen` is 0; traits and mutations give structures none; Mending no
+  longer rolls on structures and Ironclad / Immortal show only their health part on them; the Living Walls augment is
+  retired. Turrets with Mending or Immortal and resting barracks soldiers still heal.
+- **Wave clock** (D36): every wave has 2:00 from its start (the wave-100 wave 2:30, since its monsters take about 110 s
+  to arrive). The wave card's foot shows m:ss and a draining bar while a wave is live; from 0:30 both turn red (a punch,
+  then a tick each second), and every monster still alive glows red through walls, buildings and hills (one Highlight,
+  AlwaysOnTop, on `workspace.Enemies`, which is a Model now, Nonatomic). The clock pauses during anyone's rare-pull
+  cutscene and while every player is down and a revive is being decided. At 0:00 monsters stuck in one spot for 20 s are
+  removed; otherwise the run is lost at once: TIME'S UP on the defeat card, no Second Wind, no revive offer. Admin TOOLS
+  (Run): "Wave clock on/off", "Clock to 0:35", "Clock to 0:05"; the ADMIN pill shows NO CLOCK while it is off. Play log:
+  `clock_left` and `time_up` columns. The balance model already counts a wave lost when it takes more than about 84 s,
+  so it needed no change.
+
+**Sync** as in Part 9, on top of Studio as it is now (your last push is adce390). Changed in git since then (33
+scripts, 3 of them new):
+- Data: `Admin` (TOOLS rows), `Augments` (Living Walls weight 0), `Gadgets`, `Structures`, `Traps` (Regen 0),
+  `GameConfig` (`Run.WaveClock`), `RunStats` (`DealtSyncSeconds`), `Traits` (`StructureDescription`,
+  `DescriptionFor`), `TurretRoles` (`Balance.Crowd`), `UI` (`Hotbar` Quirk / Notice / CardHeight, `Bag.TurretCard` /
+  `Bag.Quirk` / `BottomBar` / `Recall`, `Hud.WaveCard.Clock`, `MonsterAlert`);
+- Util: `ItemStats`, `RollOdds`, and **new** `TurretPower` (ModuleScript in ReplicatedStorage.Shared.Util);
+- Services: `AdminService`, `EnemyService`, `PlacementService`, `PlayLog`, `RollService`, `RunManager`,
+  `RunStatsService`, and **new** `WaveClock` (ModuleScript in ServerScriptService.Services; RunManager requires it,
+  it isn't in Main's list);
+- Controllers: `AdminController`, `BuildUI`, `GameOverController`, `HUDController`, `InventoryController`,
+  `MonsterFxController`, `RollController`, `RollGateController`, `SelectController`, `TurretHotbarController`,
+  `UIKit`, and **new** `MonsterAlertController` (ModuleScript in StarterPlayerScripts.Controllers; ClientMain starts it).
+- New remote: `RecallAllRequest` (PlacementService makes it at start, nothing to add by hand).
+- **`workspace.Enemies` is a Model now.** EnemyService makes it at start and replaces a Folder of that name if the place
+  has one saved. In Edit mode check the Workspace: if a saved `Enemies` Folder is there, delete it and `save_place`
+  (a client that grabbed the saved Folder before the server swapped it would miss every monster). Then play once and
+  check the Output for errors from the controllers that watch `workspace.Enemies` (health bars, hit react, ragdolls,
+  animation, monster FX, manning, banners): none should mind, but this is the first time it isn't a Folder.
+
+**Check, then move the FIXES lines to Done with the proof** (all UI checks follow the design bar: desktop and phone
+screenshots, a written critique, fixes, screenshots again, at least 2 rounds):
+1. TESTING "Turret quirks and best placed" steps 1 to 10. Save the final screenshots in `docs/design-review/turret-quirks/`
+   with a NOTE.md: the hotbar with three different quirk pills (one SPLASH or PIERCE ranked above a SINGLE with the
+   bigger DPS number), a TURRETS panel page, a hotbar card's tooltip, the "YOUR BEST 3 ARE PLACED" and "NO TURRETS IN
+   YOUR BAG" cards mid-pop and settled, the roll bar's "Best 3 placed" line, a better roll arriving on the bar with its
+   arrow. Check the pill text fits on the 82 px hotbar card on a phone (the longest is "PIERCE x9.7").
+2. TESTING "Recall all" steps 1 to 12 and "Turrets fall off sold and picked-up structures" steps 1 to 5. Screenshots of
+   the bottom bar (all three buttons, desktop and phone, including a narrow panel where Sell selected takes its own row)
+   and of turrets falling, in `docs/design-review/recall-all/` with a NOTE.md. Write the bag and placed counts before
+   and after each RECALL ALL into the FIXES lines.
+3. TESTING "Damage dealt on the turret card" steps 1 to 6: the card on desktop and phone, its number next to the
+   turret's Run Stats line (write both numbers into the FIXES line), in `docs/design-review/turret-quirks/` (same NOTE).
+4. TESTING "No structure regen" steps 1 to 9; copy the health of each hit structure at 0 s and 60 s into the FIXES
+   line.
+5. TESTING "Wave clock" steps 1 to 13. Screenshots in `docs/design-review/wave-clock/` with a NOTE.md (PLAN.md is
+   there): the clock at 2:00, at 0:45, red at 0:29, paused during a CATACLYSM, the red glow seen from inside a room,
+   from far away across a hill and on a phone, the TIME'S UP defeat card. Measure the glow's cost at 300 monsters
+   (Grasslands wave 90+ with admin god mode, `Stats` RenderCPUFrameTime with and without the alert, as in the perf
+   rules in CLAUDE.md "Notes"); if it costs more than 1 ms a frame, try `UI.MonsterAlert.Mode = "PerMonster"` (the 24
+   nearest monsters) and write both numbers in the NOTE. Copy one play log row with `clock_left` and one with
+   `time_up` = 1 into the FIXES line.
+6. Don't change any balance number from these results.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
@@ -694,3 +791,6 @@ In plain words:
 - for Part 18: the Dice tab and the changed texts after your critique rounds (what you changed), the "start dice"
   Output line, and the bot's last waves (AUTO WAVE on, START by hand, and the HEALTH slider at x0.5 and x2) with the
   night shares of the waves they ended on.
+- for Part 19: the quirk pills, the "best are placed" card, RECALL ALL, the damage-dealt card and the wave clock after
+  your critique rounds (what you changed), whether any turret was lost in the recall and fall tests, the glow's cost at
+  300 monsters (and whether you switched to PerMonster), and the structure health at 0 s and 60 s.
