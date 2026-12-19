@@ -1472,3 +1472,32 @@ glows red through walls; at 0:00 with monsters alive the run is lost (TIME'S UP)
 13. Cost: during the alert with a 300-monster horde, Stats RenderCPUFrameTime and the script profiler stay near what
     they were before it; if the container glow doesn't draw or costs too much, set `Data.UI.MonsterAlert.Mode =
     "PerMonster"` and test again. Screenshots in `docs/design-review/wave-clock/` (the list is in its PLAN.md).
+
+### Turrets in the air (2026-12-19)
+1. ADMIN > PLAY: a Grasslands run. Place a room and mount 3 turrets on its roof. Sell the room: all 3 drop to the
+   ground where it stood and none stays in the air. Do it again with Pick up, and with STRUCTURES > RECALL ALL (tap
+   twice).
+2. A room stacked on a room, 2 turrets on the top one: sell the top one, its turrets land on free roof slots of the
+   lower room. With turrets on both, sell the bottom one: the upper room falls with its turrets, the lower room's
+   turrets drop to the ground.
+3. ADMIN > TOOLS > Structures > Floating turrets: the Output reads "[Placement] floating turrets: 0 (listed only)".
+4. On the Server view, lift one turret (roof or wall): `for _, m in ipairs(workspace.Placed:GetChildren()) do if
+   m:GetAttribute("Category") == "Turret" then m:PivotTo(m:GetPivot() + Vector3.new(0, 20, 0)) break end end`.
+   Floating turrets lists it ("its model is 20.0 studs off its spot"). Drop floating turrets: a mounted one is back on
+   its slot ("mounted on its slot again"), a ground one falls back to the ground ("dropped"). Floating turrets: 0.
+5. Lift one again as in step 4 and press START WAVE: the Output warns "[PlacementService] floating check: ..." and the
+   turret is put back. A normal wave start gives no such warning (also with turrets inside a spiked ring, on wall
+   slots, on a fortress, and on a fortress room cut down under a stacked piece).
+6. ADMIN > PLAY: Swamp. Place a room with 2 roof turrets, a room stacked on another room with a turret on top, and a
+   platform with a room on it. Play about 2 minutes (the mud sinks 2.5 studs): every turret stays flush on its roof,
+   the stacked room goes down with the room under it, the room on the platform stays put. Floating turrets: 0.
+7. In that Swamp run, reach the wave-25 checkpoint, leave and CONTINUE: everything is back at its original height,
+   stacked pieces on their supports, turrets on their slots. Floating turrets: 0.
+8. A fortress (Epic or rarer) with a turret on each room: DEBUG Hit structure 30% until a room falls. Its turret drops
+   onto a standing room's roof. Floating turrets: 0.
+9. A CATACLYSM pull (ADMIN > TOOLS > Pull 1 in 10K): no giant item is left in the world afterwards. Then another one,
+   tapped to skip once the glass has shattered: the item flies into its bag button once (one catch, one sound), not
+   twice.
+10. Edit mode: `docs/design-review/sky-turrets/sky_list.luau` lists no turret-looking model in the Workspace (the
+    user's three are deleted and the place is saved).
+11. The Output has no errors.

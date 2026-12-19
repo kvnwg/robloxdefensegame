@@ -768,6 +768,34 @@ screenshots, a written critique, fixes, screenshots again, at least 2 rounds):
    `time_up` = 1 into the FIXES line.
 6. Don't change any balance number from these results.
 
+## Part 20: the rest of the 2026-12-19 asks, ready to sync as they land (added 2026-12-19)
+Do Part 19 first. This part grows during the day: each item below says when it landed. Pull before you start, and do
+the items that are here; the ones still missing (the wave gamble, turrets blocked by walls, the gliding monsters) come
+with their own sync list when they are done.
+
+### 20a. Turrets in the air (landed 2026-12-19, merged 5784189)
+FIXES line: "there''s three turrets in the skym remove them". Findings, the reasoning and the Studio steps:
+`docs/design-review/sky-turrets/NOTE.md`.
+- The three are most likely models saved in the place (earlier Edit-mode previews); no code can remove those. Find them
+  with `docs/design-review/sky-turrets/sky_list.luau` in Edit mode and delete them with `sky_delete.luau` (NOTE steps 2
+  to 5). If Edit mode shows none, look in a run on the Server and the Client as the NOTE says.
+- Real bugs fixed: Swamp mud sank a structure without its turrets and the pieces stacked on it; a CATACLYSM's giant
+  item could stay in the sky if its build failed; skipping a CATACLYSM ran its ending twice (two flights into the bag
+  button: this touches the bag splash line, so look at it while you have it on screen).
+- A safety net: every wave start puts down any turret left floating, with an Output warning per find (each warning is a
+  bug path: write it into STUDIO.md). Admin TOOLS > Structures: "Floating turrets" (lists) and "Drop floating turrets".
+
+**Sync** on top of Part 19 (7 scripts, none new): `Data.Admin` (two Structures tools), Services `PlacementService`
+(`Sink`, `FloatingTurrets`, the wave-start check), `RunManager` (DEBUG `FloatingTurrets`), `Mechanics/Sinking`
+(ServerScriptService.Services.Mechanics), Controllers `PullWorldFx` and `PullCutscene` (one line: the CATACLYSM skip).
+`PlacementService`, `RunManager` and `Data.Admin` are in Part 19's list too: sync them once, from git as it is now.
+
+**Check, then move the FIXES line to Done with the proof:** TESTING "Turrets in the air" steps 1 to 11. Screenshots of
+where the user's three were, before and after deleting them, and of the Swamp room with its roof turrets after 2 minutes
+of mud (desktop is enough: nothing here is UI). Copy the `sky_list.luau` Output lines of the three (their paths and
+heights) and the "[Placement] floating turrets: 0" line into the FIXES line. Then `save_place` and ask the user to save
+the place file (File > Save to File), since the deletes are in the place itself.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
@@ -794,3 +822,5 @@ In plain words:
 - for Part 19: the quirk pills, the "best are placed" card, RECALL ALL, the damage-dealt card and the wave clock after
   your critique rounds (what you changed), whether any turret was lost in the recall and fall tests, the glow's cost at
   300 monsters (and whether you switched to PerMonster), and the structure health at 0 s and 60 s.
+- for Part 20: what the three sky turrets were (their paths, and where they came from if you can tell), that they are
+  deleted and the place saved, any "floating check" warnings you saw, and the rest of Part 20 as it lands.
