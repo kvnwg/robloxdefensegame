@@ -273,10 +273,10 @@ StarterPlayer/StarterPlayerScripts/Controllers/CollectAllController.lua 9574 419
 StarterPlayer/StarterPlayerScripts/Controllers/DailyPanel.lua 21138 1774880947
 StarterPlayer/StarterPlayerScripts/Controllers/DamageNumbersController.lua 5735 4190835866
 StarterPlayer/StarterPlayerScripts/Controllers/DebugController.lua 3639 4077416685
-StarterPlayer/StarterPlayerScripts/Controllers/DicePanel.lua 4763 1349574794
+StarterPlayer/StarterPlayerScripts/Controllers/DicePanel.lua 5432 3651316676
 StarterPlayer/StarterPlayerScripts/Controllers/EnemyAnimController.lua 21122 298207174
 StarterPlayer/StarterPlayerScripts/Controllers/EnemyHealthBarController.lua 3497 2408931234
-StarterPlayer/StarterPlayerScripts/Controllers/EnemyHitReactController.lua 16691 3654899523
+StarterPlayer/StarterPlayerScripts/Controllers/EnemyHitReactController.lua 19025 2676315380
 StarterPlayer/StarterPlayerScripts/Controllers/EnemyRagdollController.lua 13517 2965581539
 StarterPlayer/StarterPlayerScripts/Controllers/FootstepController.lua 5176 1803201939
 StarterPlayer/StarterPlayerScripts/Controllers/FortressFxController.lua 11730 2826800010
@@ -317,7 +317,7 @@ StarterPlayer/StarterPlayerScripts/Controllers/PullCutscene.lua 88273 395351514
 StarterPlayer/StarterPlayerScripts/Controllers/PullWorldFx.lua 19707 3588031656
 StarterPlayer/StarterPlayerScripts/Controllers/QuestsPanel.lua 15473 1588968803
 StarterPlayer/StarterPlayerScripts/Controllers/RarityText.lua 17057 4076258730
-StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 14975 1351705662
+StarterPlayer/StarterPlayerScripts/Controllers/RebirthPanel.lua 15090 3431565694
 StarterPlayer/StarterPlayerScripts/Controllers/RebirthStatsPanel.lua 9360 3763113166
 StarterPlayer/StarterPlayerScripts/Controllers/RevealController.lua 127135 2661894520
 StarterPlayer/StarterPlayerScripts/Controllers/RollController.lua 23613 912586098

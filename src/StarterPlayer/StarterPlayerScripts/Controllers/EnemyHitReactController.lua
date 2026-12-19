@@ -48,6 +48,11 @@ local lowFx = false
 local kills = {} -- [model] = { Model, Parts, Glow? } while a killed monster stands white (KillFlash)
 local fades = {} -- [record] = true: ragdolls easing back from white (FromWhite), originals fading out (FadeOut)
 local killStartsLeft = 0
+-- Studio-only count of what flashed (player attribute HitReactCount = seconds starts one; the result goes to the
+-- Output and the attribute HitReactCountResult): hits that landed on a monster on screen within MaxDistance, how many
+-- of those flashed, waited (already flashing or within Gap) or lost to the frame budget; the same for kills.
+local IS_STUDIO = RunService:IsStudio()
+local tally = nil
 
 local WHITE = typeof(FLASH.Color) == "Color3" and FLASH.Color or Color3.new(1, 1, 1)
 local GLOW = nil -- the material while white (Flash.Material), or nil to keep the parts' own
@@ -171,7 +176,23 @@ local function startFlash(r, now: number)
 	active[r] = true
 end
 
+local function inView(model: Instance, maxDistance: number): boolean
+	local root = model:IsA("Model") and (model.PrimaryPart or model:FindFirstChild("Root"))
+	local cam = workspace.CurrentCamera
+	if not (root and root:IsA("BasePart") and cam) then
+		return false
+	end
+	if (root.Position - cam.CFrame.Position).Magnitude > maxDistance then
+		return false
+	end
+	local _, onScreen = cam:WorldToViewportPoint(root.Position)
+	return onScreen
+end
+
 local function onHit(r, now: number)
+	local counted = tally and inView(r.Model, FLASH.MaxDistance or 140)
+	local waiting = r.FlashAt ~= nil or now < r.NextFlash
+	local overBudget = startsLeft <= 0
 	if r.Boss == nil then
 		r.Boss = r.Model:GetAttribute("IsBoss") == true -- read at the first hit, when the model has surely arrived
 	end
@@ -182,6 +203,16 @@ local function onHit(r, now: number)
 	end
 	if FLASH.Enabled ~= false and not r.FlashAt and now >= r.NextFlash and startsLeft > 0 then
 		startFlash(r, now)
+	end
+	if counted and tally then
+		tally.Hits += 1
+		if r.FlashAt == now then
+			tally.Flashed += 1
+		elseif waiting then
+			tally.Waiting += 1
+		elseif overBudget then
+			tally.Budget += 1
+		end
 	end
 end
 
@@ -320,7 +351,23 @@ end
 -- A monster was killed (EnemyRagdollController, as it dies): it turns white where it stands and holds its pose.
 -- Returns how many seconds it stands (Kill.PauseSeconds, bosses BossPauseSeconds), or nil when it gets no kill flash
 -- (off, off screen, farther than Kill.MaxDistance, or over this frame's budget): then it falls at once as before.
+local killFlash
 function EnemyHitReactController.KillFlash(model: Instance): number?
+	local counted = tally and inView(model, KILL.MaxDistance or 220)
+	local overBudget = killStartsLeft <= 0
+	local pause = killFlash(model)
+	if counted and tally then
+		tally.Kills += 1
+		if pause then
+			tally.KillsWhite += 1
+		elseif overBudget then
+			tally.KillsBudget += 1
+		end
+	end
+	return pause
+end
+
+function killFlash(model: Instance): number?
 	if KILL.Enabled == false or killStartsLeft <= 0 or kills[model] or not model:IsA("Model") then
 		return nil
 	end
@@ -475,6 +522,24 @@ function EnemyHitReactController:Start()
 	RunService.Heartbeat:Connect(function()
 		step(os.clock())
 	end)
+	if IS_STUDIO then
+		player:GetAttributeChangedSignal("HitReactCount"):Connect(function()
+			local seconds = tonumber(player:GetAttribute("HitReactCount")) or 0
+			if seconds <= 0 or tally then
+				return
+			end
+			tally = { Hits = 0, Flashed = 0, Waiting = 0, Budget = 0, Kills = 0, KillsWhite = 0, KillsBudget = 0 }
+			task.delay(seconds, function()
+				local t = tally
+				tally = nil
+				player:SetAttribute("HitReactCount", nil)
+				local line = ("[HitReact] %gs: hits on screen %d, flashed %d, waited %d, over budget %d; kills on screen %d, stood white %d, over budget %d")
+					:format(seconds, t.Hits, t.Flashed, t.Waiting, t.Budget, t.Kills, t.KillsWhite, t.KillsBudget)
+				print(line)
+				player:SetAttribute("HitReactCountResult", line)
+			end)
+		end)
+	end
 end
 
 return EnemyHitReactController

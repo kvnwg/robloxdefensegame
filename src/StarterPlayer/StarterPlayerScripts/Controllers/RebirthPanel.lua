@@ -280,7 +280,8 @@ function RebirthPanel.Build(gui, opts)
 		local n = tonumber(p.Rebirths) or 0
 		setValues(n, shownN ~= nil and n > shownN and holder.Visible)
 		local rq = RebirthRules.Next(p)
-		reqLabel.Text = ('<font color="#FFD84A"><b>%s</b></font>  to rebirth. Resets Coins, upgrades and dice (back to %s).')
+		-- the step on its own line, what resets on the next (one run wrapped "(back\nto Iron)." on desktop, 2026-12-18)
+		reqLabel.Text = ('<font color="#FFD84A"><b>%s</b></font> to rebirth.\nResets Coins, upgrades and dice (back to %s).')
 			:format(rq.Text, START_DIE)
 		barFill.Size = UDim2.fromScale(math.clamp(rq.Have / math.max(rq.Goal, 1), 0, 1), 1)
 		barText.Text = rq.Progress
