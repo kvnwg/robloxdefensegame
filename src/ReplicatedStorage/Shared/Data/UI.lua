@@ -393,6 +393,19 @@ UI.Hud = {
 			FillTransparency = 0.78 }, -- FillTransparency: the light sweep across the strip during the AUTO countdown
 		TouchMinScale = 0.85,
 	},
+	-- The hazard pill under the wave card (user 2026-12-19, "idk what the hazard status pills are, whatever u recc"):
+	-- while a world hazard hurts you it says only what it is, in the twist tag's shape (no instructions: those go in
+	-- the tutorial, D34). Frost fills the pill left to right as it builds. WeatherController.
+	Hazard = {
+		Height = 26, TextSize = 14, Icon = 20, Pad = 8, Gap = 5, Radius = 8, Stroke = 2.5, Lip = 0.16,
+		In = 0.3, Out = 0.14, Swing = 7, Pulse = { Scale = 1.06, Seconds = 0.9 }, -- Pulse: Heat and Poison breathe
+		Looks = {
+			Heat = { Text = "HEAT", Color = rgb(242, 108, 28) },
+			Frost = { Text = "FROST %d%%", Color = rgb(120, 200, 255), Empty = rgb(28, 52, 92), Sweep = 0.25 },
+			Poison = { Text = "POISON", Color = rgb(126, 196, 54) },
+		},
+		FrostFrom = 0.05, -- the frost share the pill shows from
+	},
 	-- right side: featured offer + Lucky Spin buttons with spinning ray bursts
 	Offer = {
 		Size = 60, CycleSeconds = 4, RaySpeed = 45, Rays = 9, Top = 70,
