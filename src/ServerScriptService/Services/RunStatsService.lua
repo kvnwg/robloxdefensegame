@@ -5,6 +5,11 @@
 --   more than the health the monster had left) and the kills to it on every hit. The record follows the turret when
 --   it is moved, falls or is picked up and placed again (its bag entry keeps RunStatId), and it stays after the turret
 --   is sold or destroyed, so "strongest turret so far" means the whole run.
+--   The select card (SelectController, user request 2026-12-19: Range replaced by the damage dealt) reads a placed
+--   turret's record as the model attribute DamageDealt. attach writes it as soon as the turret is placed or rebuilt
+--   (moved, swapped, fallen, dropped, mounted again, placed again from the bag), so it shows its kept total at once;
+--   after that syncDealt writes it at most every Data.RunStats.DealtSyncSeconds, and only when it changed, because a
+--   horde can land hundreds of hits a second.
 --   Everything starts from zero when a run starts (RunManager calls Reset) and stays readable after the run ends,
 --   until the next one.
 -- Remote RunStats (RemoteEvent): the open panel sends "Get" about once a second (Data.RunStats.RefreshSeconds); the
@@ -63,6 +68,28 @@ local function mutationOf(m)
 end
 
 ---------------------------------------------------------------- turret records
+local DEALT_ATTR = "DamageDealt" -- model attribute: the damage a placed turret has dealt this run (the select card)
+
+-- Puts a placed turret's damage done on its model, if it changed. NaN is never written (it never equals itself, so it
+-- would be sent again every time).
+local function writeDealt(obj)
+	local rec, model = obj.RunStat, obj.Model
+	if type(rec) ~= "table" or typeof(model) ~= "Instance" or not model.Parent then return end
+	local d = tonumber(rec.Damage) or 0
+	if d ~= d then return end
+	if model:GetAttribute(DEALT_ATTR) ~= d then model:SetAttribute(DEALT_ATTR, d) end
+end
+
+-- Every placed turret's damage done onto its model (the loop in Init runs it every DealtSyncSeconds). The hits
+-- themselves only add to the records (TurretService), so the attribute changes a few times a second per turret at
+-- most, however many monsters a turret hits.
+local function syncDealt()
+	if not run then return end
+	for _, obj in pairs(PlacementService:GetAll()) do
+		if obj.RunStat then writeDealt(obj) end
+	end
+end
+
 -- A turret was placed (also after a move, a fall or a drop): give it its record. The id is the bag entry's
 -- RunStatId (written on the first placement, from the entry's Uid), so a turret placed again keeps its numbers.
 local function attach(obj)
@@ -83,6 +110,7 @@ local function attach(obj)
 	end
 	rec.Live += 1 -- a fall builds the new turret before it removes the old one, so this is a count
 	obj.RunStat = rec
+	writeDealt(obj) -- at once: a turret moved, rebuilt or placed again shows the total it kept
 end
 
 local function detach(obj)
@@ -348,6 +376,16 @@ function RunStatsService:Init()
 
 	PlacementService:OnAdded(attach)
 	PlacementService:OnRemoved(detach)
+
+	-- the select card's damage number (attribute DamageDealt): at most every DealtSyncSeconds per turret
+	task.spawn(function()
+		local gap = math.clamp(tonumber(CFG.DealtSyncSeconds) or 0.3, 0.1, 2)
+		while true do
+			task.wait(gap)
+			local ok, err = pcall(syncDealt)
+			if not ok then warn("[RunStatsService] DamageDealt: " .. tostring(err)) end
+		end
+	end)
 
 	RunState:GetAttributeChangedSignal("Wave"):Connect(function()
 		if run and not run.EndedAt then

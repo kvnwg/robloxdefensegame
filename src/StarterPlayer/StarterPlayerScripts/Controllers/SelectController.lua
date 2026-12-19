@@ -1,6 +1,10 @@
 -- SelectController: outside build mode, a short click / tap on a placed turret or structure selects
 -- it (Highlight), draws its range ring on the ground and shows an info card: name in its rarity
--- color, tier, mutation, trait, Damage / Fire rate / Range / Health / Kills (live from attributes).
+-- color, tier, mutation, trait, Damage / Fire rate / Health / Kills (live from attributes).
+-- A turret's card shows the damage it has dealt this run where its Range was (user request 2026-12-19; the range ring
+-- on the ground still shows its range): model attribute DamageDealt, written by RunStatsService (the same number as
+-- the turret's line in Run Stats, kept when it is moved or picked up and placed again), counting up while the card is
+-- open.
 -- Your own things get MOVE (BuildController.BeginMove -> PlaceRequest { MoveId }), SELL (tap twice to confirm;
 -- SellPlacedRequest) and PICK UP (PickupRequest);
 -- other players' things show the card read-only. Tapping empty ground or X closes it.
@@ -38,7 +42,7 @@ local SelectController = {}
 
 -- stat key -> Data.Icons key and tooltip text
 local STAT_ICONS = {
-	Damage = "Damage", FireRate = "FireRate", Range = "Range", Blast = "Range", Splash = "Damage",
+	Damage = "Damage", FireRate = "FireRate", Dealt = "Trophy", Blast = "Range", Splash = "Damage",
 	Chains = "FireRate", Slow = "Frost", Regen = "Heart", Attract = "Range", Kills = "Kills",
 	Pierce = "Damage", Melt = "Damage", Spill = "Damage", SpikeDps = "Damage", SpikeTargets = "Damage",
 	SquadDps = "Damage", Soldiers = "Turret", Train = "Timer", -- a barracks (Data.Barracks)
@@ -47,7 +51,7 @@ local STAT_ICONS = {
 	TrapChains = "FireRate", TrapAir = "Range", TrapReach = "Range", TrapRings = "Range",      -- braziers (TrapRules.Rows)
 }
 local STAT_TIPS = {
-	Damage = "Damage per hit", FireRate = "Shots per second", Range = "Targeting range (studs)",
+	Damage = "Damage per hit", FireRate = "Shots per second", Dealt = "Damage it has dealt this run",
 	Blast = "Explosion radius (studs)", Splash = "Splash damage radius", Chains = "Lightning jumps to this many enemies",
 	Slow = "Slows enemies it hits", Regen = "Health regenerated per second",
 	Pierce = "Every enemy in the shot's line takes the full hit", Melt = "Every enemy in range takes every hit",
@@ -67,6 +71,12 @@ local STAT_TIPS = {
 
 local function fmt(n)
 	return NumberFormat.Short(tonumber(n) or 0)
+end
+
+-- a turret's damage dealt, written as the Run Stats panel writes it: whole numbers under 1,000 (damage is fractional)
+local function dealtText(n)
+	n = tonumber(n) or 0
+	return NumberFormat.Short(n < 1000 and math.floor(n + 0.5) or n) .. " dealt"
 end
 
 -- Range ring: translucent disc + neon edge, client-only parts.
@@ -298,6 +308,12 @@ function SelectController:Start()
 			hpBack.Visible = false
 		end
 		setStat("Kills", fmt(selected:GetAttribute("Kills") or 0) .. " kills")
+		local dealt = statLabels.Dealt
+		if dealt then
+			-- counts up to the server's number (it changes a few times a second while the turret fires); the first
+			-- call after selecting shows it at once
+			UIKit.numberTo(dealt, tonumber(selected:GetAttribute("DamageDealt")) or 0, dealtText)
+		end
 		sell.Text = sellText()
 	end
 
@@ -346,7 +362,9 @@ function SelectController:Start()
 		if item.Category == "Turret" then
 			stat("Damage", "💥", fmt(stats.Damage) .. " dmg")
 			stat("FireRate", "⚡", fmt(stats.FireRate or 1) .. "/s")
-			stat("Range", "◎", fmt(stats.Range or 30) .. " range")
+			-- the damage it has dealt this run, in the place of its Range (user request 2026-12-19; the ring still shows
+			-- the range); refresh() keeps it live
+			stat("Dealt", "", dealtText(0))
 			if (stats.Splash or 0) > 0 then
 				stat("Splash", "✹", fmt(stats.Splash) .. " splash")
 			end
@@ -431,7 +449,7 @@ function SelectController:Start()
 		sellArmedUntil = 0
 		panel.Visible = true
 
-		for _, attr in ipairs({ "Health", "MaxHealth", "Kills", "SellValue" }) do
+		for _, attr in ipairs({ "Health", "MaxHealth", "Kills", "SellValue", "DamageDealt" }) do
 			table.insert(conns, model:GetAttributeChangedSignal(attr):Connect(refresh))
 		end
 		table.insert(conns, model.AncestryChanged:Connect(function()
