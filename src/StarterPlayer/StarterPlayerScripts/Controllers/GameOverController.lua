@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProfileController = require(script.Parent.ProfileController)
 local UIKit = require(script.Parent.UIKit)
 local Worlds = require(ReplicatedStorage.Shared.Data.Worlds)
+local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
 
 local GameOverController = {}
 
@@ -96,14 +97,36 @@ function GameOverController:Start()
 		layoutButtons()
 	end
 
+	-- A run lost to the wave clock (user request 2026-12-19, "timelimit of 2 minutes to beat each round"; RunState
+	-- EndReason "TimeUp", set by RunManager before State turns GameOver) says so: TIME'S UP and the wave's time.
+	-- The time is the server's rule (Services.WaveClock:SecondsFor): the last wave of a world gets LastWaveSeconds.
+	local function clockLimit(wave)
+		local c = GameConfig.Run.WaveClock or {}
+		local s = (wave >= (GameConfig.Run.WavesToClear or 100)) and (c.LastWaveSeconds or c.Seconds) or c.Seconds
+		s = math.floor(tonumber(s) or 120)
+		return string.format("%d:%02d", s // 60, s % 60)
+	end
+	local timeUpShown = false
+	local function paintDefeat()
+		local wave = tonumber(runState:GetAttribute("Wave")) or 0
+		timeUpShown = runState:GetAttribute("EndReason") == "TimeUp"
+		if timeUpShown then
+			setHeader("TIME'S UP", "Warning", "Revive")
+			waveLabel.Text = "Wave " .. wave .. " wasn't cleared in " .. clockLimit(wave)
+			subLabel.Text = "Place stronger turrets to clear waves in time!"
+		else
+			setHeader("DEFEATED", "Heart", "Revive")
+			waveLabel.Text = "You reached wave " .. wave
+			subLabel.Text = "Place turrets early and keep moving!"
+		end
+	end
+
 	local function refresh()
 		local state = runState:GetAttribute("State")
 		local wave = tostring(runState:GetAttribute("Wave") or 0)
 		if state == "GameOver" then
 			if not overlay.Visible then
-				setHeader("DEFEATED", "Heart", "Revive")
-				waveLabel.Text = "You reached wave " .. wave
-				subLabel.Text = "Place turrets early and keep moving!"
+				paintDefeat()
 				overlay.Visible = true
 				UIKit.popIn(card)
 			end
@@ -144,6 +167,14 @@ function GameOverController:Start()
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("CeremonyActive"):Connect(refresh)
 	runState:GetAttributeChangedSignal("Wave"):Connect(refresh)
+	-- the reason can land a moment after the state: it only ever turns an open DEFEATED card into TIME'S UP (a new run
+	-- clears the reason while the card is still up, and that must not turn it back)
+	runState:GetAttributeChangedSignal("EndReason"):Connect(function()
+		if overlay.Visible and not timeUpShown and runState:GetAttribute("State") == "GameOver"
+			and runState:GetAttribute("EndReason") == "TimeUp" then
+			paintDefeat()
+		end
+	end)
 	refresh()
 end
 

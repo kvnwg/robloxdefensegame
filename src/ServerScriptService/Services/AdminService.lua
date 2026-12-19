@@ -356,8 +356,9 @@ end
 function A.Tool(player, label)
 	local t = type(label) == "string" and toolFor(label)
 	if not t then return false, "Unknown tool" end
-	if not lazy("RunManager"):Debug(t[2], t[3], player) then return false, label .. " failed (see the Output)" end
-	return true, label
+	local ok, msg = lazy("RunManager"):Debug(t[2], t[3], player) -- (msg: a line the tool gives back, e.g. the wave clock)
+	if not ok then return false, msg or (label .. " failed (see the Output)") end
+	return true, msg or label
 end
 
 ---------------------------------------------------------------- setup
