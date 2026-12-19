@@ -369,13 +369,11 @@ function PullWorldFx.Giant(item, mutationId, pos, color)
 		end
 	end
 	o.Center, o.Size = center, size
-	model.Parent = folder()
 	local ringR = math.max(size.X, size.Z) * 1.4 + 20
 
 	-- halo and sparkles (parts of their own, turned every frame)
 	local deco = Instance.new("Model")
 	deco.Name = "GiantDeco"
-	deco.Parent = folder()
 	-- the halo: a ring of light flat under the item, turning (FxImages.Ring; it was a ring of neon dashes until the
 	-- user's 2026-12-19 "the circle around it looked cheap"); the sparkles are four-point glints (FxImages.Glint)
 	local haloR = math.max(size.X, size.Z) * 0.62 + 2
@@ -408,6 +406,11 @@ function PullWorldFx.Giant(item, mutationId, pos, color)
 	light.Range = 30 + size.Magnitude
 	light.Brightness = 3
 	light.Parent = lp
+
+	-- into the world only once it is all built: parented first, an error above would leave the giant item hanging in
+	-- the sky with nothing to remove it (the cutscene only gets o back from this return; 2026-12-19 sky-turret check)
+	model.Parent = folder()
+	deco.Parent = folder()
 
 	local angle, turning, t0 = 0, false, os.clock()
 	local conn = RunService.RenderStepped:Connect(function(dt)

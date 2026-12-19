@@ -636,6 +636,12 @@ local DEBUG = {
 		print("[Stacking] report:")
 		for _, line in ipairs(PlacementService:StackReport()) do print("[Stacking]", line) end
 	end,
+	-- turrets in the air (PlacementService:FloatingTurrets): arg "report" lists them, else they drop
+	FloatingTurrets = function(arg)
+		local lines = PlacementService:FloatingTurrets(arg ~= "report")
+		print(("[Placement] floating turrets: %d%s"):format(#lines, arg == "report" and " (listed only)" or ""))
+		for _, line in ipairs(lines) do print("[Placement]", line) end
+	end,
 	-- a rare-pull cutscene for the player: arg = odds for the player, or { Odds, Rarity } (D18, PullMoment)
 	ForcePull = function(arg, player)
 		if not player then return end
