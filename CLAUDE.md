@@ -312,7 +312,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   | Sniper | 95 | 1/s | **Pierce** + a blast (`Splash`) where the shot lands; "Pack" targeting (the biggest crowd) |
   | Laser | 60 | 3/s | one enemy |
   | Beam | 26 | 4/s | **Aura**: every enemy in range takes the full hit (short range, melts what walks in) |
-  | Cannon / Rocket / Mortar | 40 / 58 / 75 | 1.2 / 1.2 / 1/s | splash 7 / 6 / 11 (Mortar: "Pack" targeting) |
+  | Cannon / Rocket / Mortar | 40 / 58 / 75 | 1.2 / 1.2 / 1/s | splash 7 / 6 / 11 (Mortar: "Pack" targeting, lobs over walls, D38) |
   | Tesla | 36 | 1.2/s | lightning chains 3+ |
   | Frost | 32 | 1.2/s | splash 6 that slows 45% |
 
@@ -533,7 +533,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 ### D27. Manning a turret (user requests 2026-12-16, review `docs/design-review/turret-manning/`)
 - "u should be able to press e on a turret to man that turret. and press e to dismount", "when manning -ur automatically and only in first person, u shoot 1.5x faster and do 1.5x more damage", "make sure taht's written as a buffer somewhere on the screen that makes sense".
 - **Getting on:** right beside one of your own placed turrets (3 studs from its side; a roof turret from right under it: inside its room, or at the wall within 4.5 studs; user request 2026-12-17, "requeires u to literally be right next to the turret") a small MAN TURRET card shows (a gold key and one line on see-through dark glass): E, gamepad X, tap on phones. Only your own turrets, one gunner per turret, only during a run (`Services.ManningService`, `Controllers.ManningController`, tuning `Data.Manning`).
-- **On the gun:** first person, locked, behind the barrel; no jumping. The gun is hidden on your own screen (user request 2026-12-17, "it should just be a marker thing in the middle when ur manning it"): only the crosshair marks the middle; others still see it. You stand lifted by the turret's height, on a step everyone sees (`Seat.Lift` 1, at most `MaxLift` 16 studs), and the building under the turret turns see-through on your own screen (`SeeThrough.Alpha` 0.72: the structure it is mounted on, the ones under it and every structure joined to them) (user request 2026-12-17, "the turret goes double in height so ur able to see past the structure ur on"); shots pass through placed things, so what you see through it, you hit. Lifted 12 studs or more, ground monsters can't reach you (`Combat.ReachHeight`). The turret fires only while you hold left click / R2 / FIRE, at what you aim at (aim assist 3.5°), `FireRateMult` (1.5) as often and `DamageMult` (1.5) as hard; it never picks its own targets. Blasts land where you aim, pierce lines run along your aim, Beam still hits everything in range. Solo and co-op alike. The server checks the aim and picks what is hit.
+- **On the gun:** first person, locked, behind the barrel; no jumping. The gun is hidden on your own screen (user request 2026-12-17, "it should just be a marker thing in the middle when ur manning it"): only the crosshair marks the middle; others still see it. You stand lifted by the turret's height, on a step everyone sees (`Seat.Lift` 1, at most `MaxLift` 16 studs), and the building under the turret turns see-through on your own screen (`SeeThrough.Alpha` 0.72: the structure it is mounted on and the ones under it; the ones joined to them only with `Sight.Joined`, D38) (user request 2026-12-17, "the turret goes double in height so ur able to see past the structure ur on"); shots pass through what turns see-through and no other structure (D38), so what you see through it, you hit. Lifted 12 studs or more, ground monsters can't reach you (`Combat.ReachHeight`). The turret fires only while you hold left click / R2 / FIRE, at what you aim at (aim assist 3.5°), `FireRateMult` (1.5) as often and `DamageMult` (1.5) as hard; it never picks its own targets. Blasts land where you aim, pierce lines run along your aim, Beam still hits everything in range. Solo and co-op alike. The server checks the aim and picks what is hit.
 - **The buff on screen:** the MANNING caption under the crosshair ("1.5x FIRE RATE · 1.5x DAMAGE" and the keys) and a Manning slot in the buff tray (D23).
 - **Menus** keep you on the gun with the mouse freed and no firing; in a break Space (gamepad Y) starts the wave.
 - **Getting off:** E / X / GET OFF, or by itself: death, the turret going (also when its fortress room is cut down or grows back, D19, which mounts it again), the run ending, build or photo mode, being moved off the gun. You are put down beside the turret. Gold only comes to you within your pickup radius of the gun (D21); piles farther away wait for you to walk to them (user decision 2026-12-17, "keep it so u have to walk to the gold").
@@ -633,6 +633,26 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   - the run keeps the turret and structure slots of the highest wave it reached (RunState `WavePeak`, `LuckService:WaveSlots`, D4); a win counts the wave it lands on;
   - the checkpoint moves with the run when it would undo the gamble: a loss below this run's checkpoint saves it where the run lands, a win past wave 25, 50 or 75 saves one where it lands; checkpoints keep `Peak` and `AugmentsUpTo`.
 - **Admin** TOOLS "Wave gamble": "Gamble: win next", "Gamble: lose next", "Gamble: ready now". **Play log:** `gamble` ("+5" / "-10", in the row of the wave after the break).
+
+### D38. Turrets need a clear line (user request 2026-12-19, review `docs/design-review/turret-sight/`)
+- "make it so that turrets cant shoot through walls, except for the structure they're standing on, make sure their range indicator shows their blind spots".
+- **The rule** (`Util.TurretSight`, the same maths for the server and the range ring): a turret targets and hits a monster only when the straight line from its eye (hitbox centre + `Sight.EyeUp` 1, where its range is measured from) to the monster's centre or its head (`Head` 0.8 of its root height above the centre; flyers `FlyerHead` 0.8 of their radius) passes through no structure. A head showing over a wall can be hit, and so can a flyer above it. Terrain and map decor still don't block.
+- **What blocks** (`GameConfig.Placement.Sight.Kinds`), anyone's:
+  - walls, barricades, rooms and barracks: their hitbox;
+  - fortresses, room by room: a fallen room and its rubble don't block, and a room cut down under a stacked piece blocks only up to the deck;
+  - platforms: only their deck (shots pass under it);
+  - axe arches and lightning fences: only their legs and pylons.
+  - Spiked rings, launch pads, war bells, braziers and turrets never block.
+- **What a turret shoots past:** the structure it stands on and everything holding that one up (the "rests on" rule of falling stacks, D9). So a roof turret shoots down past its own building and the stack under it, a wall-slot turret through its wall, and a turret inside a spiked ring out over it. A structure joined beside its own still blocks (`Sight.Joined` false; true lets it shoot past those too). The gunner's see-through (D27) fades only what shots pass through.
+- **Shots:**
+  - a pierce line stops at the first wall (its target is still hit);
+  - a blast still spreads where it lands, and lightning still jumps from monster to monster;
+  - overkill (D8 `Spill`) only hops to monsters the turret sees, and an Aura hits only what it sees;
+  - a manned turret (D27) follows the same rule: aim assist only picks monsters the gun sees, and a shot at a wall lands on the wall.
+- **Mortars lob** (`TurretRoles` Mortar `Lob = true`): they fire over walls and have no blind spots, list LOBS among their quirks (tooltips, `TurretPower.Quirks`), and their shells fly in a high arc (about 52°, `Data.Fx.Lob`). Every other role fires straight; making Cannons lob too is one line (`Lob = true` on the Cannon role).
+- **Range ring** (`Controllers.SightShade`: placing a turret, dragging one from the hotbar, clicking a placed one): the parts of its range the turret can't hit are shaded dark, worked out for a 5-stud monster on flat ground (`Sight.Ring`). A Mortar's ring has no shade.
+- **Cost:** a turret keeps its view (the structures near it, in 2° buckets) until a structure changes (`PlacementService:SightVersion`: placed, removed, a fortress room falling, cut down or growing back, every 0.5 studs of Swamp mud), and tests each monster only against the structures in its bucket. `Sight.Enabled = false` turns it all off.
+- **Balance:** the balance model (D20), `Util.TurretPower` and EQUIP BEST don't count walls; nothing was re-tuned for this.
 
 ## Map rules (all worlds)
 

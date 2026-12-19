@@ -861,8 +861,9 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
    are paid then (unless 90 s passed since their last drop).
 9. Lifted and see-through (user request 2026-12-17, "the turret goes double in height so ur able to see past the
    structure ur on"): man a turret on a room's roof during a wave with monsters attacking that room. You stand about
-   the turret's height higher than before; the room (and a room it is joined to or stacked on) fades see-through as the
-   camera moves in, and the monsters at its walls show through it. Aim at one through the roof and fire: it gets hit.
+   the turret's height higher than before; the room (and a room it is stacked on) fades see-through as the camera
+   moves in, and the monsters at its walls show through it; a room joined beside it stays solid (D38). Aim at one
+   through the roof and fire: it gets hit.
    A second test client sees you on a tall step over the turret and the room solid. Get off: the room fades back to
    solid and you stand beside the turret on the roof. Man a ground turret too: lifted by its height, nothing turns
    see-through. With a structure right over a turret (none should allow it, but try a platform edge), the head stops
@@ -1537,3 +1538,43 @@ there's a 5 minute cooldown on the gamble". Tuning: `GameConfig.WaveGamble` (rul
     2:30.
 12. Play log: the row of the wave after each flip has "+5" or "-10" in its last column, `gamble`.
 13. Screenshots of the chip ready, armed, mid-flip, won, lost and counting down, on desktop and phone.
+
+### Turret sight (2026-12-19, D38)
+"make it so that turrets cant shoot through walls, except for the structure they're standing on, make sure their range
+indicator shows their blind spots". Tuning: `GameConfig.Placement.Sight`.
+1. Admin PLAY: a solo Grasslands run at wave 30, MONSTERS HEALTH x5, god mode on. ITEMS: a Legendary Archer (or any
+   Gatling, Blaster, Archer or Laser), a Legendary wall (a row of 3 fortress rooms), a Common wall, a Mortar, a
+   Ballista, a Cannon, a Tesla, 3 rooms, a platform, a spiked ring.
+2. Place the Archer on the plaza and the Legendary wall 6–8 studs north of it, side on. Click the Archer: its range
+   ring has a dark shadow fanning out from the wall to the ring's edge; round the wall's ends the ring is clear.
+3. Stand 25 studs north of the wall and START WAVE. Monsters crowding round you behind the wall are not shot; each is
+   shot as it comes out of the shadow (round an end, or a big one whose head shows over the wall). Where it starts
+   firing matches the shadow's edge (film it from above).
+4. Swap in the Common wall: the shadow is short; small monsters right behind it are hidden, tall ones and those
+   farther back are shot over it.
+5. Ballista behind the wall: its line ends at the wall's face. Cannon with its target at the wall's end: monsters
+   behind the wall within the blast take damage. Tesla: lightning jumps over the wall.
+6. Mortar where the Archer was: its card tooltip lists LOBS, its ring has no shadow, its shells arc high over the wall
+   onto the monsters behind it.
+7. A room with the Archer on its roof: monsters hitting the room are shot, also those hugging its walls; no shadow
+   from its own room. A room stacked on a room, the Archer on top: it shoots down past both. Snap a third room beside
+   the bottom one: a shadow right behind that neighbour (joined rooms block unless `Sight.Joined`).
+8. A turret on a wall slot shoots through its own wall.
+9. An Epic or rarer fortress between a ground Archer and you: DEBUG Hit structure 30% until a room falls; within a
+   second that room's shadow leaves the ring and the turret shoots through the gap.
+10. A ground turret beside a platform shoots under its deck; one on the platform shoots off its edge. A turret inside
+    a spiked ring shoots out over it. Rings, launch pads, war bells and braziers cast no shadow; an axe arch and a
+    lightning fence only behind their legs and pylons.
+11. Build tray: move the Archer's ghost round the wall: the shadow moves with the ring, no flicker, nothing left at
+    the map centre. Drag a hotbar card onto a room's roof slot: no shadow from that room.
+12. Man a ground turret behind the wall: aim assist doesn't snap to monsters behind it; a shot at the wall hits the
+    wall. Man a roof turret: its room fades and you shoot down past it; a room joined beside it stays solid.
+13. Admin PLAY: Swamp. A room with a roof turret near a wall; 2 minutes of mud: the turret keeps firing at what it
+    sees, no errors.
+14. Cost: 12 turrets, 6 walls, a horde of 300 monsters. Script profiler: TurretService's time; then
+    `GameConfig.Placement.Sight.Enabled = false` in the module before Play (a command-bar require is a separate copy)
+    and the same scene. Both numbers go in the NOTE. No "[TurretService] sight: a look reached Sight.MaxTests"
+    warning.
+15. Phone (Device emulator): the shade reads on the ring and dragging a ghost round walls stays smooth (if not:
+    `Sight.Ring.Refresh` 0.2).
+16. The Output has no errors.

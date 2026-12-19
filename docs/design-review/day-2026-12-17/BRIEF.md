@@ -770,8 +770,7 @@ screenshots, a written critique, fixes, screenshots again, at least 2 rounds):
 
 ## Part 20: the rest of the 2026-12-19 asks, ready to sync as they land (added 2026-12-19)
 Do Part 19 first. This part grows during the day: each item below says when it landed. Pull before you start, and do
-the items that are here; the ones still missing (turrets blocked by walls, the gliding monsters) come with their own sync
-list when they are done.
+the items that are here; the one still missing (the gliding monsters) comes with its own sync list when it is done.
 
 ### 20a. Turrets in the air (landed 2026-12-19, merged 5784189)
 FIXES line: "there''s three turrets in the skym remove them". Findings, the reasoning and the Studio steps:
@@ -822,6 +821,32 @@ checklist, fix, screenshot again (at least 2 rounds); save the finals in `docs/d
 NOTE.md. If "−" draws as a box, set `UI.WaveGamble.Texts.Minus` to "-". Copy the two "[WaveGamble] ..." Output lines
 and a play log row with +5 / -10 into the FIXES line.
 
+### 20c. Turrets need a clear line (landed 2026-12-19, merged b23a15e)
+FIXES line: "make it so that turrets cant shoot through walls, except for the structure they're standing on, make sure
+their range indicator shows their blind spots". What it does: D38 in CLAUDE.md; the code: the `docs/BUILT.md` entry
+"Turrets need a clear line".
+- A turret only hits monsters it can see: a structure between them blocks, except the one it stands on and what holds
+  that one up. Mortars lob over walls. A turret's range ring shades its blind spots dark.
+
+**Sync** on top of Part 20b (14 scripts, 2 new). Create the new ones FIRST: `PlacementService` and `TurretService` wait
+for `Util.TurretSight` with no time-out (a `PlacementService` synced before it exists stops every service after it in
+Main's ORDER), and `BuildGhost` / `SelectController` require `SightShade` directly (building breaks without it):
+- new ModuleScripts: `ReplicatedStorage.Shared.Util.TurretSight`, `StarterPlayer.StarterPlayerScripts.Controllers.SightShade`;
+- Data: `GameConfig` (`Placement.Sight`), `TurretRoles` (Mortar `Lob`), `Fx` (`Fx.Lob`);
+- Util: `ItemCatalog` (one line), `TurretPower` (LOBS; it is new in Part 19's list);
+- Services: `PlacementService`, `TurretService`;
+- Controllers: `FxController`, `BuildGhost`, `BuildController` (2 lines), `SelectController`, `ManningController`.
+`GameConfig`, `PlacementService`, `TurretPower`, `SelectController` and `BuildController` are in earlier lists too: sync
+them once, from git as it is now.
+
+**Check, then move the FIXES line to Done with the proof:** TESTING "Turret sight" steps 1 to 16. Design bar:
+screenshots at 1920 x 1080 and on a phone (Device emulator, landscape) of a ring with a shadow (placing, dragging from
+the hotbar, a clicked turret); critique (does the shade read as "can't shoot here" at a glance, is it too dark or too
+faint over grass and the plaza, are its edges jagged, does it fight the ring), tune `GameConfig.Placement.Sight.Ring`
+(Color, Transparency, Lift, Simplify), screenshot again, at least 2 rounds. Save them in
+`docs/design-review/turret-sight/` with a NOTE.md that has the step-14 profiler numbers (sight on and off). A recording
+or quick frames of step 3 and of the Mortar's arc. Then the user's verdict.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
@@ -852,3 +877,7 @@ In plain words:
   deleted and the place saved, any "floating check" warnings you saw, and the rest of Part 20 as it lands.
 - for 20b: how the gamble chip looked after your critique rounds and what you changed, and the two "[WaveGamble]"
   Output lines.
+- for 20c: how the shaded ring looked after your critique rounds and what you changed, where the Archer started firing
+  against its shadow (step 3), TurretService's profiler time with sight on and off, and any "MaxTests" warning. Remind
+  the user of the calls they can change: Mortars lob and Cannons don't, a room snapped beside a turret's own room blocks
+  it (`Sight.Joined`), war bells don't block.
