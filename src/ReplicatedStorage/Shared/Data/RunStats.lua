@@ -10,6 +10,10 @@ RunStats.MinRequestGap = 0.5  -- the server answers each player at most this oft
 RunStats.TopTurrets = 3       -- turrets listed by damage done (the first gets the big card; the panel has room for 3)
 RunStats.LuckParts = 3        -- the biggest Luck factors named under the Luck number (all of them are in its tooltip)
 RunStats.MinPartShown = 1.005 -- Luck factors closer to x1 than this are left out of the breakdown
+-- The select card (Controllers.SelectController) shows a placed turret's damage done this run (user request
+-- 2026-12-19, in the place of its Range): the server writes it on the turret's model (attribute DamageDealt) at most
+-- this often, and only when it changed, so a horde's hundreds of hits a second don't each replicate (0.1 to 2 s).
+RunStats.DealtSyncSeconds = 0.3
 
 -- The panel (px at full size; the window is PanelKit's, so it scales and scrolls like the other menus).
 RunStats.Panel = {
