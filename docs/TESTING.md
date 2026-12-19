@@ -1369,3 +1369,106 @@ Coins stay, free for upgrades. Studio saves are in memory, so every Play starts 
 7. A barracks: a soldier that was hurt heals while it stands idle, as before.
 8. An old checkpoint that had Living Walls picked continues fine: the augment shows, structures still don't heal.
 9. Output stays clean.
+
+### Turret quirks and best placed (2026-12-19)
+"turrets should say their quriks, like splash damage, vs electric, stuff like that so they know why a lower dps turret
+is placed above a higher one" and "also if the 3 best turrets are already in the field, it should say that."
+1. Solo Grasslands run. ADMIN > ITEMS: give a Rare Mud Flinger (a cannon: SPLASH), a Rare single-target turret with a
+   higher DPS number (e.g. an archer or blaster of a rarer tier), a Tesla (CHAIN), a Beam (AURA) and a Ballista (PIERCE).
+2. EQUIP BEST: the hotbar cards (82 x 100) show a small pill under each model: "SPLASH x3.4" in orange with the factor
+   in white, "CHAIN x2.3" violet, "AURA x12" pink, "PIERCE x5.9" gold, "SINGLE" grey. The cards are ordered by
+   power: a splash turret with a lower DPS number sits before a single-target one with a higher DPS when its DPS x its
+   factor is higher. Hover a card: the tooltip lists what each quirk does and "Ranked by its damage in a crowd:
+   X DPS x3.4 = Y".
+3. TURRETS panel: each turret card (150 x 194) has the same pill on a row of its own under "Tier · Role"; hover: the
+   quirk lines are in the tooltip. The STRUCTURES panel's cards are unchanged (150 x 176, no pill).
+4. B (quick build tray): hover a turret card: its tooltip has the "SPLASH x3.4: ..." line.
+5. SELL UNUSED in the TURRETS panel outlines the turrets outside your best 3 by the same power order as the hotbar.
+6. Place your 3 best turrets from the hotbar. The bar empties as they go (the weaker bag turrets that were on it leave
+   when the third one lands). The EQUIP BEST line reads "Best 3 placed  ·  Structures 0/3" and its gold glow stops.
+7. Press EQUIP BEST: a notice pops in where the bar goes: a trophy, "YOUR BEST 3 ARE PLACED", "Roll a stronger turret
+   to upgrade"; it goes after about 3 s or on a tap. CLEAR BAG (admin) and press it again: "NO TURRETS IN YOUR BAG",
+   teal, with the roll gem.
+8. ADMIN > ITEMS: give a turret stronger than your weakest placed one (or roll one): it springs onto the bar by itself
+   with the green arrow; the line reads "Turrets 3/3 ..." again and the glow comes back. Drag it onto your weakest
+   turret: they swap; the swapped-out one comes back to the bag and is offered only if it beats the new weakest.
+9. Phone (Device emulator, iPhone landscape): the pills read at the HUD scale (about 7 px text), nothing clips; the
+   notice fits above the roll bar and the "Rolling resumes" pill sits above it, not over it.
+10. Screenshots (desktop and phone): the hotbar with mixed quirks, a TURRETS panel page, the notice; write
+    `docs/design-review/turret-quirks/NOTE.md`, critique, fix, round 2.
+
+### Recall all (2026-12-19)
+"also within the structures and turrets tab, there should be a butotn to recall all structures".
+1. Solo run; ADMIN > ITEMS: give 4 turrets and 4 structures.
+2. Place 3 turrets (one on a structure's roof) and 3 structures (one stacked 2 high).
+3. TURRETS panel: the bottom bar is Sell selected | Sell unused | Recall all. Tap Recall all: it turns blue, "Confirm:
+   recall 3"; tap again within 4 s: green "Recalled 3"; all 3 turrets are in the bag; the button reads "None placed";
+   EQUIP BEST reads 0/3; Output `[RecallAll] ...`.
+4. Put the roof turret back on its structure.
+5. STRUCTURES panel: Recall all twice: "Recalled 3"; the stack comes down top first; the roof turret falls with a thud
+   onto the ground (TurretsPlaced 1).
+6. With one free bag slot: "Bag fits 1 of 3"; the recall brings back 1 (turrets: the most valuable first).
+7. Full bag: the button is dimmed ("Bag full").
+8. Tap once and wait 4 s: it goes back to "Recall all"; tap once and close the panel: nothing is recalled.
+9. Tap twice, then twice again at once: "Slow down".
+10. Man a turret, then recall all turrets from the panel: you are put down beside it and it comes back.
+11. Phone (portrait or a window under 540 px wide): Sell selected sits on its own row above the other two, no label
+    shrinks past reading; screenshots and 2 critique rounds in `docs/design-review/recall-all/`.
+12. Co-op (2 clients): A recalls A's structures while B's turret stands on one of them: B's turret falls to the ground.
+
+### Turrets fall off sold and picked-up structures (2026-12-19)
+"i just sold an item with turrets on top and the turrets just disappeared. as mentioned beofer they need ot just fall
+down."
+1. Solo run: place a room, put 2 turrets on its roof. Select the room, SELL (tap twice): the room goes and both turrets
+   drop with the fall animation and a thud onto the ground (or the nearest free spot); neither goes to the bag.
+2. Stack a room on a room, a turret on each: sell the bottom room: the top room falls onto the ground, its turret
+   stays on it; the bottom room's turret falls.
+3. PICK UP a room with a turret on its roof (one free bag slot): the room is in the bag, the turret falls.
+4. MOVE a room with turrets: they move with it, as before.
+5. No turret is left hanging in the air after any of these (look from the side); no pick-up sound plays for the
+   falling turrets.
+
+### Damage dealt on the turret card (2026-12-19)
+"wyhen u click a turret to see it's stats, remove the range stat and replace wiht total damage delt".
+1. Solo run, place a turret, start a wave. Click the turret: the card has no Range row; in its place a trophy and
+   "N dealt", counting up while the turret fires.
+2. Open Run Stats (Index > STATS): the turret's damage matches the card's number (same rounding).
+3. Pick the turret up and place it again: its card starts from the total it had, not 0. Move it: the same.
+4. The range ring on the ground still shows when the card is open.
+5. A spiked ring, barracks or launch pad: their cards are as before.
+6. Phone: the row reads at the HUD scale; screenshots in `docs/design-review/turret-quirks/` (with the quirk tags, 2
+   critique rounds).
+
+### Wave clock (2026-12-19)
+"timelimit of 2 minutes to beat each round. at 1:30, highligh all mobs that are alive in red and visible through walls".
+Every wave has 2:00 (the last wave of a world 2:30); at 0:30 left the clock turns red and every monster still alive
+glows red through walls; at 0:00 with monsters alive the run is lost (TIME'S UP).
+1. Play, a solo Grasslands run, START WAVE 1. The wave card grows a row at its foot: "2:00" and a full light-grey bar,
+   counting down (hover: a tooltip explains it). When the wave is cleared the row goes and the START strip opens there.
+2. Place a turret, build a room and stand inside it during a wave. Admin TOOLS > Run > **Clock to 0:35**: 5 s later
+   the clock turns red with a punch (a small tick each second after) and every monster outside glows red through the
+   room's walls. Walk out and look from far away, behind a hill: they glow through the terrain. Killed monsters lose
+   the glow and still flash white.
+3. On a boss wave (admin Next boss), Clock to 0:35: an enraged boss also shows through walls.
+4. During a wave, admin **Pull 1 in 10K**: the clock dims and reads PAUSED for the whole cutscene, the number doesn't
+   move, then it counts on from where it stopped. A red glow that was on fades during the cutscene and comes back.
+5. No god mode: let the monsters kill you. While the revive offer is open the clock reads PAUSED. Let the offer run
+   out: the card reads DEFEATED as before (not TIME'S UP).
+6. God mode on, no turrets: start a wave, **Clock to 0:05**. At 0:00 the run ends: TIME'S UP, "Wave N wasn't cleared
+   in 2:00", "Place stronger turrets to clear waves in time!". Output: "[RunManager] Wave N: the wave clock ran out
+   with M monster(s) alive (...); the run is lost". PLAY AGAIN starts a new run; the card doesn't flash DEFEATED.
+7. Stuck monsters: when the clock runs out with only monsters that haven't moved for 20 s and aren't being hit, the
+   Output reads "[EnemyService] Removed N stuck monster(s) ..." and "... the wave counts as cleared", and the break
+   starts as usual.
+8. Admin TOOLS > Run > **Wave clock on/off**: the panel says "Wave clock off for this server ..."; a gold NO CLOCK tag
+   sits under the ADMIN pill; the clock row and the glow go; later waves have no clock. Press again: "Wave clock on:
+   it starts with the next wave"; the tag goes.
+9. Admin PLAY: Grasslands at wave 100: the clock starts at 2:30.
+10. Phone (Device emulator, iPhone landscape): the row is 24 tall with a 20 px number; the card never drops under
+    0.85 scale; with a menu open the row closes like the START strip and comes back when the menu closes.
+11. Play log: the PLAYLOG rows end with `clock_left,time_up` (e.g. `73.4,0`; after a time-out `0.0,1`); the readable
+    line says "· 1:13 left on the clock" or "· the wave clock ran out".
+12. Co-op (Test > 2 clients): one clock for both players; either player's cutscene pauses it; both see TIME'S UP.
+13. Cost: during the alert with a 300-monster horde, Stats RenderCPUFrameTime and the script profiler stay near what
+    they were before it; if the container glow doesn't draw or costs too much, set `Data.UI.MonsterAlert.Mode =
+    "PerMonster"` and test again. Screenshots in `docs/design-review/wave-clock/` (the list is in its PLAN.md).
