@@ -323,6 +323,7 @@ return {
 		-- A turret hits a monster only if the line from its eye to the monster's centre or to its head crosses no sight box.
 		-- The structure it stands on and everything holding that one up never block it. Turrets never block.
 		Sight = {
+			Enabled = true, -- false: turrets shoot through everything again and rings show no blind spots (an A/B switch)
 			-- how each structure kind blocks: "Box" its whole hitbox, "Deck" only the top DeckThickness studs (shots pass under
 			-- a platform's deck, between its legs), "Solids" only its solid parts (an axe arch's legs, a fence's pylons),
 			-- false never (low or open). Fortresses always block room by room (a fallen room doesn't, a room cut down to the

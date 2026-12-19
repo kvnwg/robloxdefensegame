@@ -51,7 +51,7 @@ local shotWatch = nil -- DEBUG: fn(obj, damagePerShot, isManned, now) after ever
 -- changes (PlacementService:SightVersion) or its range grows past what the view covers. nil: it sees everything (a
 -- lobbing turret).
 local function viewOf(obj, t, range)
-	if obj.Item.Lob then return nil end
+	if obj.Item.Lob or SIGHT.Enabled == false then return nil end
 	local ver = PlacementService:SightVersion()
 	local v = t.View
 	if not v or t.ViewVer ~= ver or range > v.Reach then

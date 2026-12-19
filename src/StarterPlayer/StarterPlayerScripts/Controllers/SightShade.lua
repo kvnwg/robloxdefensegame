@@ -37,7 +37,8 @@ local SightShade = {}
 SightShade.__index = SightShade
 
 function SightShade.ForItem(item)
-	return SIGHT.Kinds ~= nil and type(item) == "table" and item.Category == "Turret" and not item.Lob
+	return SIGHT.Kinds ~= nil and SIGHT.Enabled ~= false and type(item) == "table" and item.Category == "Turret"
+		and not item.Lob
 end
 
 local function placedFolder() return workspace:FindFirstChild("Placed") end
