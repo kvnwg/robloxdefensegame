@@ -242,6 +242,60 @@ function InventoryController:Start()
 		BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Coin",
 		Tooltip = "Sell everything you can't fit: all but your best of this kind, up to your placement limit (placed ones count). Tap twice",
 	}, panel)
+	-- RECALL ALL (user request 2026-12-19, "also within the structures and turrets tab, there should be a butotn to
+	-- recall all structures"): everything of this kind you placed comes back into the bag at once
+	-- (PlacementService:RecallAll; in the STRUCTURES panel the turrets on them fall to the ground instead). Tap twice,
+	-- like SELL UNUSED. Its states and taps are below (refreshRecall).
+	local REC = BAG.Recall or {}
+	local recallAll = UIKit.button(panel, {
+		Name = "RecallAll", Text = "Recall all", BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Bag",
+		Tooltip = function()
+			if filter == "Structure" then
+				return "Bring every structure you placed back to your bag (the top of each stack first if your bag is nearly"
+					.. " full). Turrets on them fall to the ground. Tap twice"
+			end
+			return "Bring every turret you placed back to your bag (the best first if your bag is nearly full). Tap twice"
+		end,
+	})
+	local refreshRecall -- set below
+
+	-- Bottom bar (2026-12-19): Sell selected | Sell unused | Recall all side by side on the 8 px grid, Data.UI.Bag
+	-- BottomBar shares of the width. A panel narrower than TwoRowsBelow (a phone held upright, a tiny window) puts Sell
+	-- selected on a row of its own above the other two, so no label shrinks past reading. The item grid ends one gap
+	-- above the bar.
+	local BB = BAG.BottomBar or {}
+	local barButtons, barRows = { sellSel, sellUnused, recallAll }, 0
+	local function panelWidth() -- without the open animation's UIScale
+		local gw = gui.AbsoluteSize.X
+		if gw <= 0 then return math.huge end
+		return math.clamp(gw * panel.Size.X.Scale + panel.Size.X.Offset, sizeLimit.MinSize.X,
+			math.max(sizeLimit.MinSize.X, sizeLimit.MaxSize.X))
+	end
+	local function layoutBar()
+		local rows = panelWidth() < (BB.TwoRowsBelow or 540) and 2 or 1
+		if rows == barRows then return end
+		barRows = rows
+		local M, gap, h, bottom = TK.Space.M, BB.Gap or TK.Space.S, BB.Height or 46, BB.Bottom or 14
+		local shares = BB.Shares or { 0.34, 0.33, 0.33 }
+		local lines = rows == 1 and { { 1, 2, 3 } } or { { 1 }, { 2, 3 } }
+		for r, line in ipairs(lines) do
+			local sum = 0
+			for _, i in ipairs(line) do sum += shares[i] or 1 end
+			local fixed = M * 2 + gap * (#line - 1) -- px of this row's side margins and gaps
+			local y = -(bottom + h) - (#lines - r) * (h + gap)
+			local x = 0
+			for k, i in ipairs(line) do
+				local s = (shares[i] or 1) / sum
+				barButtons[i].Position = UDim2.new(x, math.floor(M + (k - 1) * gap - x * fixed + 0.5), 1, y)
+				barButtons[i].Size = UDim2.new(s, -math.floor(s * fixed + 0.5), 0, h)
+				x += s
+			end
+		end
+		scroll.Size = UDim2.new(1, -M * 2, 1, -(scroll.Position.Y.Offset + bottom + rows * h + (rows - 1) * gap + gap))
+	end
+	layoutBar()
+	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBar)
+
 	local unusedArmed = 0 -- os.clock() until which the second tap sells
 	local doomed = {} -- [uid] = true while SELL UNUSED waits for its second tap: those cards show red
 	local cardsByUid = {} -- [uid] = { Card, Entry, Sig, TierColor } (filled by rebuild below)
@@ -344,6 +398,7 @@ function InventoryController:Start()
 		if os.clock() >= flashUntil then
 			refreshRerolls()
 		end
+		if refreshRecall then refreshRecall() end
 	end
 
 	local function sorted()
@@ -765,6 +820,115 @@ function InventoryController:Start()
 		if #uids > 200 then uids = table.move(uids, 1, 200, 1, {}) end
 		sellRequest:FireServer(uids)
 		refreshBottom()
+	end)
+
+	-- RECALL ALL's states (refreshRecall runs with refreshBottom, so on every bag and placed-count change):
+	--  * nothing of this kind placed: "None placed", dimmed; no bag space: "Bag full", dimmed;
+	--  * the bag can't take them all: "Bag fits 2 of 5" (the server takes the best, or the top of each stack, first);
+	--  * else "Recall all 5". The first tap turns it blue (PICK UP's colour): "Confirm: recall 5". A second tap within
+	--    ConfirmSeconds recalls; the result stays on the button for ResultSeconds: green "Recalled 5" (or "Recalled 2
+	--    of 5"), or the server's reason. No toasts (D34).
+	local recallArmed, recallKind = 0, nil -- os.clock() until which the second tap recalls, and the kind it counted
+	local recallBusy = false -- waiting for the server: the confirm look stays until the result
+	local recallFlash -- { Text, Color, Kind, Until }: the last result
+	local function recallNumbers() -- placed of the kind on show, and how many of them the bag can take
+		local n = tonumber(player:GetAttribute(filter == "Structure" and "StructuresPlaced" or "TurretsPlaced")) or 0
+		local free = (tonumber(player:GetAttribute("InventoryMax")) or 0)
+			- (tonumber(player:GetAttribute("InventoryCount")) or #items)
+		return n, math.max(0, math.min(n, free))
+	end
+	refreshRecall = function()
+		if recallBusy then return end
+		local now = os.clock()
+		if recallFlash and recallFlash.Kind == filter and now < recallFlash.Until then
+			recallAll.Text = recallFlash.Text
+			recallAll.BackgroundColor3 = recallFlash.Color
+			recallAll.TextTransparency = 0
+			return
+		end
+		recallFlash = nil
+		local n, fits = recallNumbers()
+		if now < recallArmed and recallKind == filter and fits > 0 then
+			recallAll.Text = "Confirm: recall " .. fits
+			recallAll.BackgroundColor3 = TK.Color.Blue
+			recallAll.TextTransparency = 0
+			return
+		end
+		recallArmed = 0
+		recallAll.BackgroundColor3 = TK.Color.Neutral
+		if n == 0 then
+			recallAll.Text = "None placed"
+		elseif fits == 0 then
+			recallAll.Text = "Bag full"
+		elseif fits < n then
+			recallAll.Text = "Bag fits " .. fits .. " of " .. n
+		else
+			recallAll.Text = "Recall all " .. n
+		end
+		recallAll.TextTransparency = fits > 0 and 0 or 0.4
+	end
+
+	recallAll.Activated:Connect(function()
+		if recallBusy then return end
+		local _, fits = recallNumbers()
+		if fits == 0 then
+			recallArmed = 0
+			refreshRecall()
+			return
+		end
+		local confirm = REC.ConfirmSeconds or 4
+		if os.clock() >= recallArmed or recallKind ~= filter then
+			-- first tap: blue, with how many come back; one confirm waits at a time (SELL UNUSED's goes)
+			recallArmed, recallKind = os.clock() + confirm, filter
+			if unusedArmed ~= 0 then
+				unusedArmed = 0
+				refreshBottom() -- (clears SELL UNUSED's red outlines and refreshes this button too)
+			else
+				refreshRecall()
+			end
+			UIKit.punch(recallAll, 1.06, 0.15)
+			task.delay(confirm + 0.05, function()
+				if recallArmed ~= 0 and os.clock() >= recallArmed then refreshRecall() end
+			end)
+			return
+		end
+		recallArmed = 0
+		recallBusy = true
+		local kind = filter
+		task.spawn(function()
+			local ok, res = pcall(function()
+				local remote = remotes:WaitForChild("RecallAllRequest", 10)
+				return remote and remote:InvokeServer(kind)
+			end)
+			recallBusy = false
+			res = (ok and type(res) == "table") and res or {}
+			local got = tonumber(res.Recalled) or 0
+			local total = tonumber(res.Total) or got
+			local show = REC.ResultSeconds or 2.5
+			if res.Ok and got > 0 then
+				recallFlash = { Text = got < total and ("Recalled " .. got .. " of " .. total) or ("Recalled " .. got),
+					Color = TK.Color.Green }
+				UIKit.punch(recallAll, 1.08, 0.2)
+			else
+				recallFlash = { Text = tostring(res.Msg or "Couldn't recall"), Color = TK.Color.Neutral }
+			end
+			recallFlash.Kind, recallFlash.Until = kind, os.clock() + show
+			refreshRecall()
+			task.delay(show + 0.05, refreshRecall)
+		end)
+	end)
+	-- arming SELL UNUSED drops a waiting recall, and closing the panel drops it too
+	sellUnused.Activated:Connect(function()
+		if recallArmed ~= 0 then
+			recallArmed = 0
+			refreshRecall()
+		end
+	end)
+	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if not gui.Enabled and recallArmed ~= 0 then
+			recallArmed = 0
+			refreshRecall()
+		end
 	end)
 	-- placing or picking up changes what's in use
 	player:GetAttributeChangedSignal("TurretsPlaced"):Connect(function() if gui.Enabled then refreshBottom() end end)
