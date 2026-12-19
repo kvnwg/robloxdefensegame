@@ -564,6 +564,13 @@ UI.Bag = {
 	Ambient = Color3.fromRGB(165, 165, 180), LightColor = Color3.fromRGB(255, 250, 235),
 	LightDirection = Vector3.new(-1, -2, -0.6),
 	KeepModels = 160,                                      -- built models kept for reuse
+	-- the bottom bar (2026-12-19, RECALL ALL joined it): Sell selected | Sell unused | Recall all, these shares of the
+	-- width, Height px tall, Gap px apart, Bottom px above the panel's bottom edge. A panel narrower than TwoRowsBelow px
+	-- puts Sell selected on a row of its own above the other two.
+	BottomBar = { Height = 46, Gap = 8, Bottom = 14, Shares = { 0.34, 0.33, 0.33 }, TwoRowsBelow = 540 },
+	-- RECALL ALL (user request 2026-12-19): the second tap must come within ConfirmSeconds; the result stays on the
+	-- button for ResultSeconds
+	Recall = { ConfirmSeconds = 4, ResultSeconds = 2.5 },
 }
 
 UI.TurretTag = {

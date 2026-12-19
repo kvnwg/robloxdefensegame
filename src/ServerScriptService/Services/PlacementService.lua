@@ -1847,6 +1847,137 @@ function PlacementService:StackReport()
 	return lines
 end
 
+---------------------------------------------------------------- RECALL ALL
+-- RECALL ALL, in the bottom bar of the TURRETS / STRUCTURES panels (user request 2026-12-19, "also within the
+-- structures and turrets tab, there should be a butotn to recall all structures"; InventoryController). It does at
+-- once what picking each one up would, under the same rules: only your own things, only during a run, one free bag
+-- slot each.
+--  * kind "Turret": every turret you placed, on the ground or on a roof, goes back to the bag.
+--  * kind "Structure": every structure you placed goes back to the bag, keeping its damage as a pickup does. The
+--    turrets on them don't come back: they fall (user 2026-12-19, "they need ot just fall down"), as they do off a
+--    destroyed structure (DropTurret). Every structure of the batch leaves the map first, so no turret lands on one
+--    that is being recalled.
+-- A nearly full bag takes as many as fit, and none is lost:
+--  * turrets: the most valuable first (1 in N x mutation multiplier, RollService's power: a full bag deletes the lowest
+--    first, so the ones taken back are the last it would delete);
+--  * structures: from the top of each stack down (a piece standing on another goes before it), the most valuable first
+--    on each level. A structure that stays keeps everything of yours under it that holds it up, so nothing of yours
+--    falls or takes fall damage. Another player's piece that stood on a recalled one settles as after a pickup.
+-- A structure carrying someone else's turret stays, as Pickup refuses it.
+-- Returns { Ok, Msg, Recalled, Total, Dropped }: how many came back, how many were placed, how many turrets fell.
+
+-- what a placed thing is worth to a nearly full bag: its 1 in N x its mutation's multiplier
+local function recallWorth(o)
+	local m = o.Entry.Mutation and require(Data:WaitForChild("Mutations")).ById[o.Entry.Mutation]
+	return (tonumber(o.Item.Chance) or 1) * (m and m.Multiplier or 1)
+end
+
+-- Takes structure o off the map into its owner's bag; its turrets are taken off without going to the bag (their
+-- DropTurret records are added to drops, to drop once the whole batch is gone).
+local function recallStructure(self, o, drops)
+	for _, d in ipairs(self:TakeMounted(o)) do table.insert(drops, d) end
+	local kids = {}
+	for _, c in pairs(o.Children) do table.insert(kids, c) end
+	for _, c in ipairs(kids) do
+		if c.Category == "Turret" then
+			c.Model:SetAttribute("Replaced", true) -- (clients: it is rebuilt where it lands, no pickup sound)
+			self:Remove(c, false)
+		else
+			self:Remove(c, true) -- (only turrets go in slots; anything else would go back to its owner's bag)
+		end
+	end
+	self:Remove(o, true)
+end
+
+function PlacementService:RecallAll(player, kind)
+	if kind ~= "Turret" and kind ~= "Structure" then return { Ok = false, Msg = "Bad request" } end
+	if not runActive() then return { Ok = false, Msg = "No run in progress" } end
+	local st = RunPlayerService:Get(player)
+	if not st then return { Ok = false, Msg = "No run in progress" } end
+	local list, worth = {}, {}
+	for _, o in pairs(placed) do
+		if o.Owner == player and o.Category == kind and not o.Dead then
+			table.insert(list, o)
+			worth[o] = recallWorth(o)
+		end
+	end
+	local total = #list
+	if total == 0 then return { Ok = false, Msg = "None placed", Recalled = 0, Total = 0 } end
+	local free = (tonumber(player:GetAttribute("InventoryMax")) or 0) - #st.Inventory
+	if free < 1 then return { Ok = false, Msg = "Bag full", Recalled = 0, Total = total } end
+
+	local recalled, drops = 0, {}
+	if kind == "Turret" then
+		table.sort(list, function(a, b)
+			if worth[a] ~= worth[b] then return worth[a] > worth[b] end
+			return a.Id < b.Id
+		end)
+		for _, o in ipairs(list) do
+			if free < 1 then break end
+			if placed[o.Id] == o and not o.Dead then
+				self:Remove(o, true)
+				recalled += 1
+				free -= 1
+			end
+		end
+	else
+		-- level in its stack: 0 on the ground, else one more than the highest thing holding it up
+		local level = {}
+		local function levelOf(o, depth)
+			if level[o] then return level[o] end
+			local l = 0
+			if o.StackedOn ~= nil and depth < 32 then
+				for _, q in ipairs(supportsOf(o)) do l = math.max(l, levelOf(q, depth + 1) + 1) end
+			end
+			level[o] = l
+			return l
+		end
+		for _, o in ipairs(list) do levelOf(o, 0) end
+		table.sort(list, function(a, b)
+			if level[a] ~= level[b] then return level[a] > level[b] end
+			if worth[a] ~= worth[b] then return worth[a] > worth[b] end
+			return a.Id < b.Id
+		end)
+		local kept = {} -- yours that stay on the map
+		for _, o in ipairs(list) do
+			if placed[o.Id] == o and not o.Dead then
+				local stay = free < 1
+				-- a piece of yours that stays stands on it: it stays too
+				for _, k in ipairs(kept) do
+					if stay then break end
+					stay = k.StackedOn == o or restsOn(k, o)
+				end
+				-- someone else's turret on it (Pickup refuses that)
+				for _, c in pairs(o.Children) do
+					if stay then break end
+					stay = c.Owner ~= player
+				end
+				if stay then
+					table.insert(kept, o)
+				else
+					recallStructure(self, o, drops)
+					recalled += 1
+					free -= 1
+				end
+			end
+		end
+		-- the turrets fall once every structure of the batch is gone, after the pieces that stood on them have settled
+		-- (Remove deferred those first), as DestroyAndDrop does
+		if #drops > 0 then
+			task.defer(function()
+				for _, d in ipairs(drops) do self:DropTurret(d) end
+			end)
+		end
+	end
+	-- (only structures get here: each one left carries a teammate's turret, or stands under one that does)
+	if recalled == 0 then return { Ok = false, Msg = "Teammate's turret on it", Recalled = 0, Total = total } end
+	if IS_STUDIO then
+		print(("[RecallAll] %s: %d of %d %s(s) back in the bag, %d turret(s) falling"):format(player.Name, recalled, total,
+			string.lower(kind), #drops))
+	end
+	return { Ok = true, Msg = ("Recalled %d of %d"):format(recalled, total), Recalled = recalled, Total = total, Dropped = #drops }
+end
+
 function PlacementService:ClearAll()
 	clearing = true -- nothing falls while the map is cleared
 	for _, obj in pairs(placed) do
@@ -2019,6 +2150,17 @@ function PlacementService:Init()
 		local ok, a, b = pcall(self.EquipBest, self, player)
 		if not ok then warn("[PlacementService] EquipBest: " .. tostring(a)) return false, "Couldn't equip" end
 		return a, b
+	end
+	-- RECALL ALL (InventoryController's bottom bar): RecallAllRequest:InvokeServer("Turret" | "Structure") -> the
+	-- RecallAll result table; at most one a second per player
+	local recall = Remotes:FindFirstChild("RecallAllRequest") or Instance.new("RemoteFunction")
+	recall.Name = "RecallAllRequest"
+	recall.Parent = Remotes
+	recall.OnServerInvoke = function(player, kind)
+		if not require(script.Parent.RateLimit)(player, "RecallAll", 1) then return { Ok = false, Msg = "Slow down" } end
+		local ok, res = pcall(self.RecallAll, self, player, kind)
+		if not ok then warn("[PlacementService] RecallAll: " .. tostring(res)) return { Ok = false, Msg = "Couldn't recall" } end
+		return res
 	end
 	Players.PlayerAdded:Connect(function(p) task.delay(3, function() self:SyncLimits(p) end) end)
 	for _, p in ipairs(Players:GetPlayers()) do task.defer(function() self:SyncLimits(p) end) end
