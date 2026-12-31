@@ -298,6 +298,27 @@ function CombatService:ReviveAll()
 	end
 end
 
+-- Everyone back at the map's spawn, alive, at full health and with the revive shield: a lost wave gamble
+-- (Services.WaveGamble), whether they went down or the wave clock ran out on them.
+function CombatService:BackToSpawn()
+	local map = workspace:FindFirstChild("Map")
+	local spawnPart = map and map:FindFirstChild("PlayerSpawn", true)
+	for _, p in ipairs(Players:GetPlayers()) do
+		local hum = humanoidOf(p)
+		if hum then
+			pcall(function() require(script.Parent.ManningService):Dismount(p, "moved") end) -- off a manned turret first
+			if spawnPart then hum.Parent:PivotTo(spawnPart.CFrame + Vector3.new(0, 4, 0)) end
+			lastHit[p] = nil
+			applyMaxHealth(p)
+			hum.Health = hum.MaxHealth
+			local ff = Instance.new("ForceField")
+			ff.Parent = hum.Parent
+			game:GetService("Debris"):AddItem(ff, C.ReviveShieldSeconds)
+		end
+	end
+	self:ReviveAll() -- the dead (they respawn at the same spot)
+end
+
 -- Run start: release holds, revive the dead, everyone at full (new) max health.
 function CombatService:ResetRun()
 	self:ReviveAll()

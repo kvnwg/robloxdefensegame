@@ -198,22 +198,27 @@ return {
 		},
 	},
 
-	-- The wave gamble (user request 2026-12-19, "allow them to gamble levels foward. they can jump forward 5 levels,
-	-- but if they lose they go back ten levels. and there's a 5 minute cooldown on the gamble"; Services.WaveGamble,
-	-- Util.WaveGambleRules, the GAMBLE chip under the wave card): in a solo run's break a coin flip moves the run.
-	-- No odds were given, so it is a plain 50/50. A win never passes the wave before the last one, a loss never goes
-	-- under wave 0 (the next wave is 1).
+	-- The wave gamble (user requests 2026-12-19, "allow them to gamble levels foward. they can jump forward 5 levels,
+	-- but if they lose they go back ten levels. and there's a 5 minute cooldown on the gamble", and 2026-12-31, "wait no
+	-- that was neber the gamble. it was always, u jump ahead 5 levels, and if u lose then u go back 10."; Services.
+	-- WaveGamble, Util.WaveGambleRules, the JUMP chip under the wave card): nothing is left to chance. Pressed in a solo
+	-- run's break after wave W, the next wave is W + Forward. Clear it and the run goes on from there; lose it and the
+	-- run goes on at wave W - Back instead of ending.
 	WaveGamble = {
 		Enabled = true,
-		WinChance = 0.5,       -- chance the flip is won
-		Forward = 5,           -- a win: the next wave is this many later
-		Back = 10,             -- a loss: the next wave is this many earlier
-		CooldownSeconds = 300, -- real time after a flip, won or lost; kept in the save, so leaving doesn't reset it
-		FromWave = 10,         -- offered once the last wave cleared is at least this (a loss then always costs all 10)
+		Forward = 5,           -- the wave you jump to: this many after the last wave cleared (never the final wave)
+		Back = 10,             -- lost: the next wave is this many before the last wave cleared
+		CooldownSeconds = 300, -- real time, from the press and again from the end of the wave you jumped to; kept in
+		                       -- the save, so leaving doesn't reset it
+		FromWave = 11,         -- offered once the last wave cleared is at least this (11 - 10 = wave 1: a loss always
+		                       -- costs all 10)
+		MinJump = 2,           -- not offered when the jump would be shorter than this (after wave 98 the next wave is 99)
 		SoloOnly = true,       -- in co-op it would move everyone's wave
-		ConfirmSeconds = 4,    -- the first tap asks; a second tap within this flips (as SELL UNUSED)
-		LateSeconds = 2.5,     -- not offered when an AUTO WAVE countdown has less than this left: the coin (about 1 s)
-		                       -- lands and its result shows before the wave starts
+		ConfirmSeconds = 4,    -- the first tap asks; a second tap within this jumps (as SELL UNUSED)
+		LateSeconds = 1,       -- not offered when an AUTO WAVE countdown has less than this left (the press would come
+		                       -- too late); a jump starts the countdown again
+		LostSeconds = 1.6,     -- a lost jump: how long the card shows it (and counts back) before everyone stands at
+		                       -- the spawn again and the break opens
 		RequestGap = 0.5,      -- seconds between two requests from one player
 	},
 

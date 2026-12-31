@@ -82,10 +82,11 @@ return {
 			{ "Pull 1 in 1K", "ForcePull", 1e3 }, { "Pull 1 in 10K", "ForcePull", 1e4 }, { "Pull 1 in 1M", "ForcePull", 1e6 },
 			{ "Pull 1 in 1B", "ForcePull", 1e9 },
 		} },
-		-- the wave gamble (Services.WaveGamble, GameConfig.WaveGamble): decide your next flip, or end its 5-minute wait
+		-- the wave gamble (Services.WaveGamble, GameConfig.WaveGamble): end its 5-minute wait, or decide the wave you
+		-- jumped to while it is being fought
 		{ Title = "Wave gamble", List = {
-			{ "Gamble: win next", "GambleForce", "Win" }, { "Gamble: lose next", "GambleForce", "Lose" },
-			{ "Gamble: ready now", "GambleCooldown" },
+			{ "Gamble: ready now", "GambleReady" }, { "Gamble: lose this wave", "GambleLose" },
+			{ "Gamble: beat this wave", "GambleBeat" },
 		} },
 		{ Title = "Potions", List = {
 			{ "Potion drops 100%", "PotionChance" }, { "Drop Luck potion", "DropPotion", "Luck" },

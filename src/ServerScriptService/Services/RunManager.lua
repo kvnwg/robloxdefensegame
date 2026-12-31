@@ -15,6 +15,10 @@
 -- before its clock runs out. At 0:00 the stuck monsters are removed (EnemyService:ClearStuck); if any monster is still
 -- alive, or still to come, the run is lost: GameOver with RunState EndReason "TimeUp" (no Second Wind, no revive offer).
 -- The clock pauses while every player is down and a revive is being decided.
+-- Wave gamble (user requests 2026-12-19 and 2026-12-31, "u jump ahead 5 levels, and if u lose then u go back 10";
+-- Services.WaveGamble keeps the jump): a wave jumped to that is lost, by every player going down or by the wave clock,
+-- doesn't end the run (loseJump below): no Second Wind, banked Revive or revive offer is used, everyone stands at the
+-- spawn again and the run goes on at an earlier wave.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -38,6 +42,7 @@ local ProgressionService = require(script.Parent.ProgressionService)
 local AugmentService = require(script.Parent.AugmentService)
 local MonsterPowers = require(script.Parent.MonsterPowers)
 local WaveClock = require(script.Parent.WaveClock)
+local WaveGamble = require(script.Parent.WaveGamble)
 local secondWindsUsed = 0 -- Second Wind augment uses this run
 local reviveUsed = false -- purchased revive, once per run
 local defeatPending = false -- every player is dead; deciding between revive and GameOver
@@ -62,6 +67,9 @@ local rng = Random.new()
 local waveTwist = nil    -- the wave's twist (a Data.WaveTwists entry), nil on a normal wave and between waves
 local twistForced = false -- an admin forced it (admin TOOLS): WaveMath gets it explicitly
 local forcedTwist = nil  -- admin TOOLS: the twist the next wave that isn't a boss wave gets
+local jumpLost = nil     -- why the wave jumped to (WaveGamble) was lost: "Down", "TimeUp" or "Admin"; the loops stop on it
+local jumpBeat = false   -- admin TOOLS: the wave jumped to counts as cleared now
+local allSpawned = false -- every monster of the wave has come
 
 local function set(key, value) RunState:SetAttribute(key, value) end
 local function now() return workspace:GetServerTimeNow() end
@@ -135,14 +143,18 @@ local function timeUp(id, unspawned)
 			.. " wave counts as cleared"):format(wave, stuck))
 		return true
 	end
-	print(("[RunManager] Wave %d: the wave clock ran out with %d monster(s) alive (%d stuck ones removed%s); the run is lost"):format(
-		wave, alive, stuck, unspawned > 0 and (", " .. unspawned .. " still to come") or ""))
+	print(("[RunManager] Wave %d: the wave clock ran out with %d monster(s) alive (%d stuck ones removed%s); the %s is lost"):format(
+		wave, alive, stuck, unspawned > 0 and (", " .. unspawned .. " still to come") or "", WaveGamble:Wave() and "jump" or "run"))
+	if WaveGamble:Wave() then -- the wave jumped to: the run goes back instead of ending (runLoop)
+		jumpLost = jumpLost or "TimeUp"
+		return false
+	end
 	-- (a revive offer that opened in the same moment closes: its loop stops once the run isn't current)
 	endRun("GameOver", "TimeUp")
 	return false
 end
 
--- Returns false if the run ended or a skip was requested.
+-- Returns false if the run ended, a skip was requested or a wave jumped to was lost (jumpLost).
 local function runWave(id)
 	local isBoss = WaveMath.IsBossWave(world, wave)
 	local isFinal = wave >= GameConfig.Run.WavesToClear
@@ -157,6 +169,7 @@ local function runWave(id)
 	elseif not isBoss then
 		waveTwist = WaveMath.TwistFor(world, wave)
 	end
+	allSpawned, jumpBeat = false, false
 	set("Twist", waveTwist and waveTwist.Id or "") -- before WaveLive: the play log reads it when the wave starts
 	set("State", "Wave")
 	set("NextWaveAt", 0)
@@ -197,7 +210,8 @@ local function runWave(id)
 	local total = WaveMath.WaveCount(world, wave, waveTwist or false)
 	local spawned = 0
 	while spawned < total do
-		if not current(id) or skipTo then return false end
+		if not current(id) or skipTo or jumpLost then return false end
+		if jumpBeat then break end
 		if timed and WaveClock:Expired() then return timeUp(id, total - spawned) end
 		if not isFinal and os.clock() - started > (world.Waves.MaxWaveSeconds or 90) then break end
 		local made = 0
@@ -216,9 +230,12 @@ local function runWave(id)
 	-- The wave ends when every enemy is dead (user request 2026-12-14), or the run is lost when the wave clock runs out
 	-- first (2026-12-19, timeUp). Enemies whose count stops dropping for Run.StuckSeconds are stuck somewhere: the
 	-- non-boss ones are removed (no rewards).
+	allSpawned = true
+	if jumpBeat then EnemyService:ClearAll() end -- (admin TOOLS "Gamble: beat this wave")
 	local lastCount, lastChange = EnemyService:Count(), os.clock()
 	while EnemyService:Count() > 0 do
-		if not current(id) or skipTo then return false end
+		if not current(id) or skipTo or jumpLost then return false end
+		if jumpBeat then EnemyService:ClearAll() break end
 		if timed and WaveClock:Expired() then return timeUp(id, 0) end
 		local c = EnemyService:Count()
 		if c ~= lastCount then
@@ -246,9 +263,14 @@ local function intermission(id, seconds, holdBuff)
 	table.clear(waveReady)
 	for _, p in ipairs(Players:GetPlayers()) do p:SetAttribute("WaveReady", nil) end
 	local autoSince = nil
+	local jumped = WaveGamble:Wave() -- a jump in this break (WaveGamble) starts the AUTO WAVE countdown again
 	local holdUntil = holdBuff and now() + (GameConfig.AutoRoll.FirstRoundHoldMax or 120) or 0
 	local RollService = require(script.Parent.RollService)
-	while current(id) and not skipTo do
+	while current(id) and not skipTo and not jumpLost do
+		if WaveGamble:Wave() ~= jumped then
+			jumped = WaveGamble:Wave()
+			autoSince = nil
+		end
 		local hold = 0
 		if holdBuff then
 			hold = RollService:BuffHold()
@@ -349,6 +371,8 @@ function endRun(state, reason)
 	set("WaveLive", false)
 	set("Twist", "")
 	waveTwist, twistForced = nil, false
+	WaveGamble:Reset()
+	jumpLost = nil
 	require(script.Parent.RollService):CloseFirstRoundBuff()
 	Announce:FireAllClients(state, { Wave = wave, Reason = reason, Limit = reason == "TimeUp" and WaveClock:SecondsFor(wave) or nil })
 	ProgressionService:RunEnded(state, wave, playerCount >= 2) -- co-op clears don't count for rebirth steps
@@ -357,15 +381,52 @@ function endRun(state, reason)
 	end)
 end
 
+-- A lost wave gamble (the wave jumped to, jumpLost): the run goes on at WaveGamble:Back() instead of ending. The card
+-- shows it for WaveGamble.LostSeconds (RunState GambleHold: no wave can be started), then the monsters are gone and
+-- everyone stands at the spawn, alive and shielded; the break before that wave follows (runLoop). Placed turrets and
+-- structures stay as they are. The wave wasn't cleared: no record, no checkpoint, no augment pick, no wave Coins.
+-- Returns false when the run ended meanwhile.
+local function loseJump(id)
+	local why = jumpLost
+	jumpLost = nil
+	local lostWave, back = WaveGamble:Wave() or wave, WaveGamble:Back() or 1
+	set("State", "Intermission")
+	set("WaveWaiting", false)
+	set("NextWaveAt", 0)
+	set("GambleHold", true)
+	wave = back - 1
+	set("Wave", wave)
+	WaveGamble:Lost()
+	waveTwist, twistForced = nil, false
+	set("Twist", "")
+	set("WaveLive", false) -- last: the play log closes the wave's row with how it went
+	print(("[RunManager] Wave %d, jumped to, is lost (%s): the run goes on at wave %d"):format(lostWave, tostring(why), back))
+	local seconds = GameConfig.WaveGamble.LostSeconds or 1.6
+	for _, p in ipairs(Players:GetPlayers()) do CombatService:PullShield(p, seconds) end -- (alive when the clock ran out)
+	task.wait(seconds)
+	if not current(id) then return false end
+	EnemyService:ClearAll()
+	CombatService:BackToSpawn()
+	set("GambleHold", false)
+	return true
+end
+
 local function runLoop(id)
 	intermission(id, GameConfig.Run.FirstWaveDelay, true) -- the run's first break waits for the First Round Buff
 	while current(id) do
 		if skipTo then
+			WaveGamble:Void() -- an admin jump in the middle of a wave gamble: neither won nor lost
+			jumpLost = nil
 			EnemyService:ClearAll()
 			wave = skipTo - 1
 			skipTo = nil
 		end
-		wave += 1
+		if jumpLost then -- (everyone went down in the break before the wave jumped to)
+			if not loseJump(id) then return end
+			intermission(id, world.Waves.BreakSeconds)
+			continue
+		end
+		wave = WaveGamble:Wave() or wave + 1
 		set("Wave", wave)
 		-- Wave Gift augment: free rolls at the start of every wave
 		for _, p in ipairs(Players:GetPlayers()) do
@@ -378,15 +439,22 @@ local function runLoop(id)
 		end
 		local cleared = runWave(id)
 		WaveClock:Stop() -- no clock in the break (before WaveLive: the play log reads how it ended)
+		if current(id) and jumpLost and not skipTo then
+			if not loseJump(id) then return end
+			intermission(id, world.Waves.BreakSeconds)
+			continue
+		end
+		if cleared then WaveGamble:Beat() end -- the wave jumped to (if it was one): the run goes on from here
 		waveTwist, twistForced = nil, false -- the break has no twist
 		if current(id) then
 			set("Twist", "")
 			set("WaveLive", false) -- the last monster is dead (or a debug skip): rolling waits
 		end
 		if not current(id) then return end
+		if WaveGamble:Wave() then continue end -- an admin jumped away from a wave jumped to: not beaten, so nothing counts
 		ProgressionService:WavePassed(wave, playerCount >= 2)
 		-- after every boss wave the run pauses while everyone picks an augment; once a run per boss wave, so a boss wave
-		-- played again after a lost wave gamble (Services.WaveGamble) offers none (RunState AugmentsUpTo)
+		-- played again after a lost jump (Services.WaveGamble) offers none (RunState AugmentsUpTo)
 		if WaveMath.IsBossWave(world, wave) and wave < GameConfig.Run.WavesToClear and not skipTo
 			and wave > (tonumber(RunState:GetAttribute("AugmentsUpTo")) or 0) then
 			set("AugmentsUpTo", wave)
@@ -462,10 +530,13 @@ function RunManager:StartRun(opts)
 	RunPlayerService:ResetAll()
 	require(script.Parent.RollService):OpenFirstRoundBuff() -- every run (a continued one too) starts with it
 
-	-- the wave gamble (Services.WaveGamble): the highest wave this run reached (a lost gamble keeps the run's slots, D4)
+	-- the wave gamble (Services.WaveGamble): the highest wave this run cleared (a lost jump keeps the run's slots, D4)
 	-- and the last boss wave that offered its augment pick; a CONTINUE takes both from its checkpoint (RestoreCheckpoint)
+	WaveGamble:Reset()
+	jumpLost, jumpBeat, allSpawned = nil, false, false
 	set("WavePeak", 0)
 	set("AugmentsUpTo", 0)
+	ProgressionService:NewRun() -- (the checkpoint in the save is an older run's, unless this run continues it)
 	local soloPlayer = playerCount == 1 and Players:GetPlayers()[1]
 	if opts.Continue and soloPlayer and ProgressionService:GetCheckpoint(soloPlayer, world.Order) then
 		wave = ProgressionService:RestoreCheckpoint(soloPlayer, world.Order)
@@ -508,24 +579,9 @@ function RunManager:StopToIdle()
 	set("WaveLive", false)
 	set("Twist", "")
 	waveTwist, twistForced, forcedTwist = nil, false, nil
+	WaveGamble:Reset() -- (a run stopped in the middle of a jump was left: its checkpoint waits at the loss)
+	jumpLost, jumpBeat, allSpawned = nil, false, false
 	set("State", "Idle")
-end
-
--- The wave gamble (Services.WaveGamble decides who and when): moves the run by `delta` waves in a break, so the next
--- wave is that many later or earlier. Never past the wave before the last one, never under 0 (the next wave is 1).
--- RunState WavePeak keeps the highest wave the run reached (LuckService:WaveSlots), set before Wave so the caps that
--- follow Wave read it. Returns the new wave and the old one, or nil outside a break (a wave, the augment pick, a
--- debug jump on its way).
-function RunManager:ShiftWave(delta)
-	if RunState:GetAttribute("State") ~= "Intermission" or RunState:GetAttribute("AugmentPick") == true or skipTo then
-		return nil
-	end
-	local from = wave
-	local to = math.clamp(wave + math.floor(tonumber(delta) or 0), 0, GameConfig.Run.WavesToClear - 1)
-	set("WavePeak", math.max(tonumber(RunState:GetAttribute("WavePeak")) or 0, from, to))
-	wave = to
-	set("Wave", wave)
-	return to, from
 end
 
 -- Debug helpers ------------------------------------------------------------
@@ -872,16 +928,21 @@ local DEBUG = {
 		if st ~= "Intermission" and st ~= "Wave" then return end
 		require(script.Parent.RollService):SetFirstRoundRolls(tonumber(n))
 	end,
-	-- the wave gamble (Services.WaveGamble): "Win" / "Lose" decides your next flip; GambleCooldown makes it ready now
-	GambleForce = function(result, player)
-		for _, p in ipairs(player and { player } or debugPlayers()) do
-			require(script.Parent.WaveGamble):Force(p, result)
-		end
+	-- the wave gamble (Services.WaveGamble): ready again now; the wave jumped to is lost, or cleared, at once
+	GambleReady = function(_, player)
+		for _, p in ipairs(player and { player } or debugPlayers()) do WaveGamble:ClearCooldown(p) end
+		return "The gamble is ready"
 	end,
-	GambleCooldown = function(_, player)
-		for _, p in ipairs(player and { player } or debugPlayers()) do
-			require(script.Parent.WaveGamble):ClearCooldown(p)
-		end
+	GambleLose = function()
+		if not WaveGamble:Wave() or jumpLost then return false, "No jump is on: press the JUMP chip in a break first" end
+		jumpLost = "Admin"
+		return ("Wave %d is lost: back to wave %d"):format(WaveGamble:Wave(), WaveGamble:Back())
+	end,
+	GambleBeat = function()
+		if not WaveGamble:Wave() then return false, "No jump is on: press the JUMP chip in a break first" end
+		if RunState:GetAttribute("WaveLive") ~= true then return false, "Start the wave first" end
+		jumpBeat = true
+		return ("Wave %d counts as beaten"):format(WaveGamble:Wave())
 	end,
 	-- writes the removed Run Shop's levels into this world's checkpoint, as saves from before 2026-12-16 hold them,
 	-- to check that CONTINUE still loads such a checkpoint (it ignores them)
@@ -1023,6 +1084,15 @@ function RunManager:Init()
 	CombatService.AllDead.Event:Connect(function()
 		local state = RunState:GetAttribute("State")
 		if defeatPending or (state ~= "Wave" and state ~= "Intermission") then return end
+		if RunState:GetAttribute("GambleHold") == true then return end -- a lost jump is on its way back to the spawn already
+		if WaveGamble:Wave() then
+			-- the wave jumped to (Services.WaveGamble): lost, and the run goes back (loseJump) instead of ending. Down
+			-- with the last monster already dead, it is won, and they come back as after any death.
+			if state == "Wave" and allSpawned and EnemyService:Count() == 0 then return end
+			CombatService:SetHold(true) -- nobody comes back before the monsters are gone (BackToSpawn lets go)
+			jumpLost = jumpLost or "Down"
+			return
+		end
 		defeatPending = true
 		CombatService:SetHold(true)
 		WaveClock:Pause("Revive") -- the wave clock waits while a revive is decided (the offer); endRun resets it
@@ -1071,7 +1141,8 @@ function RunManager:Init()
 			if leader and leader ~= player then return end
 			opts = type(opts) == "table" and opts or {}
 			self:StartRun({ World = opts.World, Continue = opts.Continue == true })
-		elseif action == "NextWave" and state == "Intermission" and RunState:GetAttribute("AugmentPick") ~= true then
+		elseif action == "NextWave" and state == "Intermission" and RunState:GetAttribute("AugmentPick") ~= true
+			and RunState:GetAttribute("GambleHold") ~= true then
 			local hold = tonumber(RunState:GetAttribute("BuffHold")) or 0
 			if hold > 0 then
 				-- the run's first wave waits for the First Round Buff (2026-12-18)
