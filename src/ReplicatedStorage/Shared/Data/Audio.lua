@@ -353,6 +353,13 @@ Audio.Sfx = {
 	ChessCharge  = { Id = id(9116785204), Volume = 0.6, Speed = 0.6, Gap = 0.3, Layer = "ChessLeap" }, -- Metal Ratchet Small Ratchet Clicks (PSE), slow: the rook grinds off
 	ChessSweep   = { Id = id(137418155440140), Volume = 0.8, Speed = 1.4, Gap = 0.3 },               -- WX_Wind_Gust_Strong_02: the queen's skirts
 	ChessMate    = { Id = id(1837830640), Volume = 1, Speed = 0.8, Gap = 0.5, Layer = "GlobeFall" },  -- BOOM-Mid Boom 04 (APM), low: checkmate
+	ClockLay     = { Id = id(9116394545), Volume = 0.45, Speed = 1.2, Gap = 0.4 },                   -- Magic Glows (PSE): the dial opens on the lane
+	ClockTick    = { Id = id(15675032796), Volume = 0.7, Speed = 0.75, Gap = 0.1 },                  -- Roblox_UI_Small_Click, low: tick
+	ClockTock    = { Id = id(15675032796), Volume = 0.7, Speed = 0.55, Gap = 0.1 },                  -- the same, lower: tock
+	ClockSwing   = { Id = id(9113225986), Volume = 0.45, Speed = 0.8, Pitch = 0.08, Gap = 0.12 },    -- Axe Impact Thuddy Hits (PSE), low: the hands run into them
+	ClockHour    = { Id = id(9125484526), Volume = 0.6, Speed = 1.3, Gap = 0.5, Layer = "BellToll" },                    -- Deep Hits Big Reverberant Booms (PSE): BONG
+	ClockCuckoo  = { Id = id(9117181540), Volume = 0.7, Speed = 1.7, Gap = 0.2 },                    -- Owl Hooting (PSE), fast: cuckoo
+	ClockBack    = { Id = id(1837834264), Volume = 0.6, Speed = 1.5, Gap = 0.5 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), faster: time runs backwards
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
