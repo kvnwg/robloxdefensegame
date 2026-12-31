@@ -284,9 +284,9 @@ today. RunState shows `CastleSize`, `CastleUsed`, `CastleTough`.
 Tested with the real EnemyService, PlacementService and CastleService: walks through 60 generated castles against a slow search cube
 by cube (where there is a way nothing is broken, where there is none something is), 30 sieges until the player's own part is down
 (5.8 parts on average with 40 parts built), 154 monsters of two sizes round 14 castles (all of them get to work, none in a wall).
-**Cost with 300 monsters and 60 parts** (Lune, compiled, its vectors are plain tables, a busy machine): the monsters' own step 5.3 to
-6 ms a frame at the walls against 4.6 without a castle, the ways 0.01 ms while nothing changes, 0.3 ms on average (at most 2) in the
-second after a part has gone, 0.2 to 0.4 while a player runs about in the open. The true figures only Studio can show.
+**Cost with 300 monsters and 60 parts** (Lune, compiled, its vectors are plain tables, a busy machine): the monsters' own step 4.5 to
+5.4 ms a frame at the walls against 4.2 without a castle, the ways 0.01 ms while nothing changes, 0.3 ms on average (at most 3.3) in
+the second after a part has gone, 0.15 to 0.2 (at most 2) while a player runs about in the open. The true figures only Studio can show.
 
 **9. Saving** (`Util.CastlePlan`; test `plan_tests.luau`).
 - **Checkpoint:** the plan (broken parts too), what was walled up by hand and the best structure roll go into the run's checkpoint;
