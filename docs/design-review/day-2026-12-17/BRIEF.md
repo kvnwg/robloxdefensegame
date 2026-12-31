@@ -1007,6 +1007,13 @@ on the map ...", "sure we cna do that". Rules: CLAUDE.md D37 and D41. Look (draw
 light and the opening of a side. Measure frame times with a whole wave on one lane (waves 25 and 50). Waves 1 to 25 are easier than before with the old turrets; that is known, don't
 change numbers for it: the new balance comes with the new turrets.
 
+## Part 30: five more new turrets (added 2026-12-31, after Part 29)
+Same FIXES lines as Part 24. **Moon Winch, Land Whale, Flying Saucer, Star Bear** (Cosmic), **Playtime** (Infinite). Look: `docs/design-review/castle/turrets/group-3b-4.jpg` to
+`group-3b-6.jpg`. **Sync:** `git diff --name-status edebd5a d551d35 -- src`, in one go with the game stopped, then `verify_export.py`. New besides the turrets' own files:
+`Controllers.TurretFx.Crayon`. `NewTurrets` stays false.
+**Check:** TESTING "New turrets: group 3b, second half", desktop and phone, day and night, filmed, at least two critique rounds. Take the most care with what only Studio can show: the
+child's face and the piece of night far out against the real hills and fog in worlds 1 to 5, the crayon frame, and the frame times.
+
 The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 
