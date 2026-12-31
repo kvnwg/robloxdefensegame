@@ -3,13 +3,18 @@
 -- From the act (Services.Acts.SnowballRoller): Roll(ball number, from, seconds it falls, corners of its way, studs a second);
 --   Pick(ball number, monsters it picked up, its radius now); Burst(ball number, where, how wide, monsters hit). A ball bursts
 --   at the end of its way by itself: Burst only says so earlier.
+-- A ball somebody steers (Act.Pilot): Steer(ball number, from, seconds it falls, where it lands, yaw, speed); Track(ball number, where, yaw,
+--   radius, monsters in it) about 8 times a second; Burst. Between two tracks it rolls on the way it went. On the pilot's own screen it is
+--   where they steer it: Controllers.TurretPilots.SnowballRoller calls Show.Launch and Show.Swell itself.
 local RS = game:GetService("ReplicatedStorage")
 local ActPath = require(RS.Shared.Util.ActPath)
+local PilotMath = require(RS.Shared.Util.PilotMath)
 local SNOW = { Color3.fromHex("ffffff"), Color3.fromHex("e0ecf9"), Color3.fromHex("c4dcf4") }
 local PUFF = Color3.fromHex("f2f8ff")
 local ANG, rad = CFrame.Angles, math.rad
 local BALL = 0.875 -- the prop's radius at size 1
 local LEGS = 6     -- pairs of legs drawn on one ball at most
+local LOST = 0.7   -- seconds without a track: its burst got lost, it ends by itself
 
 local Show = { On = {}, Props = {} }
 
@@ -52,33 +57,33 @@ local function shove(s)
 	end)
 end
 
-function Show.On.Roll(s, no, from, falls, way, speed)
+-- A ball drops off the chute: from the muzzle in `falls` seconds to `first` on the ground. o: how it goes on from there (Pools.Throw:
+-- Way and Roll, or Steer). Returns the ball, nil when there are too many things in the air.
+function Show.Launch(s, no, from, falls, first, o)
 	shove(s)
 	local A = s.A
 	local rest = s:Point("Ball", 0, 3.35, -0.55) -- (it starts where the resting one lies, not at the muzzle)
 	local ball = { Picked = 0, Radius = A.Radius }
 	local puffs = 0
 	-- down the chute, on out past the wall's edge, then straight down, faster and faster
-	local lip = Vector3.new(way[1].X, from.Y, way[1].Z)
-	ball.Throw = s:Throw("Ball", { rest, from, lip, way[1] }, { 0, falls * 0.3, falls * 0.42, falls }, { 0, 0, 0, math.max(from.Y - way[1].Y, 0) / 4 }, {
-		Radius = BALL, Studs = math.min(BALL * s.Scale, A.Radius), Way = way, Roll = ActPath.Length(way) / speed, Hops = { 3, 0.5 },
-		OnHop = function(at) s:Dust(at, 3, PUFF, 1) end,
-		OnLand = function(at)
-			s:Dust(at, 5, PUFF, 1.2)
-			s:Sound("SnowCrunch", at)
-			ball.Down = true
-			s:Grow(ball.Throw, ball.Radius) -- (as big as the resting one so far: it fits the chute and clears the wall)
-		end,
-		OnEnd = function(at)
-			local r = ball.Radius
-			s.Balls[no] = nil
-			s:Burst(at + Vector3.new(0, r, 0), SNOW, 26, { Speed = 13 + 3 * r, Size = 0.75, Ground = at.Y })
-			s:Dust(at, 12, PUFF, 2.2)
-			s:Ring(at, ball.Wide or (A.Burst + A.BurstGrow * ball.Picked), 0.35, SNOW[2], 1.4)
-			s:Sound("SnowBurst", at)
-		end,
-	})
-	if not ball.Throw then return end
+	local lip = Vector3.new(first.X, from.Y, first.Z)
+	o.Radius, o.Studs = BALL, math.min(BALL * s.Scale, A.Radius)
+	function o.OnLand(at)
+		s:Dust(at, 5, PUFF, 1.2)
+		s:Sound("SnowCrunch", at)
+		ball.Down = true
+		s:Grow(ball.Throw, ball.Radius) -- (as big as the resting one so far: it fits the chute and clears the wall)
+	end
+	function o.OnEnd(at)
+		local r = ball.Radius
+		s.Balls[no] = nil
+		s:Burst(at + Vector3.new(0, r, 0), SNOW, 26, { Speed = 13 + 3 * r, Size = 0.75, Ground = at.Y })
+		s:Dust(at, 12, PUFF, 2.2)
+		s:Ring(at, ball.Wide or (A.Burst + A.BurstGrow * ball.Picked), 0.35, SNOW[2], 1.4)
+		s:Sound("SnowBurst", at)
+	end
+	ball.Throw = s:Throw("Ball", { rest, from, lip, first }, { 0, falls * 0.3, falls * 0.42, falls }, { 0, 0, 0, math.max(from.Y - first.Y, 0) / 4 }, o)
+	if not ball.Throw then return nil end
 	s.Balls[no] = ball
 	-- a trail of snow while it rolls
 	local function trail()
@@ -91,23 +96,59 @@ function Show.On.Roll(s, no, from, falls, way, speed)
 		s:Later(0.16, trail)
 	end
 	s:Later(0.16, trail)
+	return ball
 end
 
-function Show.On.Pick(s, no, _, radius)
-	local ball = s.Balls[no]
-	if not ball or ball.Throw.Done then return end
+-- It has so many monsters in it now, and is so wide.
+function Show.Swell(s, ball, picked, radius)
+	if ball.Throw.Done then return end
 	local was = ball.Picked
-	-- (counted by how wide it is: right also when a message got lost)
-	ball.Picked = math.max(was + 1, math.floor((radius - s.A.Radius) / s.A.Wider + 0.5))
 	ball.Radius = radius
 	s:Grow(ball.Throw, radius)
-	s:Sound("SnowStick", ball.Throw.Last, { Speed = 0.95 + math.min(ball.Picked, 8) * 0.06 })
-	for i = was + 1, math.min(ball.Picked, LEGS) do
+	if picked <= was then return end
+	ball.Picked = picked
+	s:Sound("SnowStick", ball.Throw.Last, { Speed = 0.95 + math.min(picked, 8) * 0.06 })
+	for i = was + 1, math.min(picked, LEGS) do
 		local dir = ANG(0, i * 2.4, 0) * ANG(rad(40 + (i * 53) % 70), 0, 0) -- (all round it, evenly)
 		local up = dir.UpVector
 		local skin = math.min(1 / math.max(math.abs(up.X), math.abs(up.Y), math.abs(up.Z)), 1.25) -- (the ball is a stepped cube)
 		s:Stick(ball.Throw, "Legs", dir * CFrame.new(0, BALL * skin * 0.86, 0), 1.35)
 	end
+end
+
+function Show.On.Roll(s, no, from, falls, way, speed)
+	Show.Launch(s, no, from, falls, way[1], {
+		Way = way, Roll = ActPath.Length(way) / speed, Hops = { 3, 0.5 }, OnHop = function(at) s:Dust(at, 3, PUFF, 1) end,
+	})
+end
+
+function Show.On.Pick(s, no, _, radius)
+	local ball = s.Balls[no]
+	-- (counted by how wide it is: right also when a message got lost)
+	if ball then Show.Swell(s, ball, math.max(ball.Picked + 1, math.floor((radius - s.A.Radius) / s.A.Wider + 0.5)), radius) end
+end
+
+-- somebody else steers it: it goes on the way it went last and is drawn over to every track that comes
+function Show.On.Steer(s, no, from, falls, first, yaw, speed)
+	local at = first
+	local ball
+	ball = Show.Launch(s, no, from, falls, first, { Steer = function(now, dt)
+		local track = ball.Track
+		local old = now - track.Time
+		if old > LOST then return nil end
+		local dir = PilotMath.Dir(track.Yaw)
+		at = (at + dir * (speed * dt)):Lerp(track.At + dir * (speed * old), 1 - math.exp(-10 * dt))
+		at = s:Ground(at.X, at.Z)
+		return at
+	end })
+	if ball then ball.Track = { At = first, Yaw = yaw, Time = s.At + falls } end
+end
+
+function Show.On.Track(s, no, at, yaw, radius, picked)
+	local ball = s.Balls[no]
+	if not ball or not ball.Track then return end
+	ball.Track = { At = at, Yaw = yaw, Time = s.At }
+	Show.Swell(s, ball, picked, radius)
 end
 
 function Show.On.Burst(s, no, _, wide)

@@ -22,7 +22,7 @@
 --   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
 --   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
 --                there are too many. What rolls gets o.Way = the corners the act sent. s:Grow(throw, studs), s:Hop(throw, high, seconds), s:End(throw),
---                s:Stick(throw, prop, off, size) = one more prop on it
+--                s:Stick(throw, prop, off, size) = one more prop on it, s:Aim(throw, points, times, arcs, o) = on to somewhere else from where it is
 --   s:Actor(prop, size)   a thing of show.Props you pose yourself every Step (a helper, a hornet) -> a, or nil when there are too
 --                many: a.CF = where it is in the world (nil: not drawn), a.Size, a.Groups.<Name>.CF for the k:Groups in it. s:Free(a) when it is over
 --   s:Rope(name, points, w0, w1, colour, glow)    a rope, tongue or trunk through points of the world, w0 to w1 studs thick (glow: a line
@@ -230,6 +230,12 @@ end
 
 function Stage:Hop(throw, high: number, seconds: number)
 	if throw and not throw.Done then Pools.Hop(throw, high, seconds) end
+end
+
+function Stage:Aim(throw, points, times, arcs, o)
+	if not throw or throw.Done then return end
+	o.At = o.At or self.At
+	Pools.Aim(throw, points, times, arcs, o)
 end
 
 function Stage:End(throw)
