@@ -1,82 +1,82 @@
 -- Furniture: the bedroom. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) as seen from the front.
 return {
 	StrawBed = { -- a frame full of straw, a patched blanket and a hen that won't move
-		Mount = "Floor", Size = { 14, 9, 8 }, Solid = { 0, 0, 0, 14, 4, 8 }, Spot = "Corner",
+		Mount = "Floor", Size = { 13, 9, 8 }, Solid = { 0, 0, 0, 13, 4, 8 }, Spot = "Corner",
 		Draw = function(v)
 			local b = v.box
-			b(1, 1, 1, 12, 1, 6, "wood-1")
-			for _, z in ipairs({ 0, 7 }) do b(0, 0, z, 1, 6, 1, "wood-2") b(13, 0, z, 1, 4, 1, "wood-2") end
-			b(0, 2, 1, 1, 3, 6, "wood") b(13, 1, 1, 1, 2, 6, "wood")
-			b(1, 2, 0, 12, 1, 8, "straw")
-			b(2, 1, 0, 1, 1, 1, "straw-1") b(6, 1, 0, 2, 1, 1, "straw-1") b(11, 1, 0, 1, 1, 1, "straw-1")
+			b(1, 1, 1, 11, 1, 6, "wood-1")
+			for _, z in ipairs({ 0, 7 }) do b(0, 0, z, 1, 6, 1, "wood-2") b(12, 0, z, 1, 4, 1, "wood-2") end
+			b(0, 2, 1, 1, 3, 6, "wood") b(12, 1, 1, 1, 2, 6, "wood")
+			b(1, 2, 0, 11, 1, 8, "straw")
+			b(2, 1, 0, 1, 1, 1, "straw-1") b(5, 1, 0, 2, 1, 1, "straw-1") b(10, 1, 0, 1, 1, 1, "straw-1")
 			b(1, 3, 1, 3, 1, 6, "linen")
-			b(5, 3, 0, 8, 1, 8, "cloth") b(5, 2, 0, 8, 1, 1, "cloth") b(5, 1, 0, 7, 1, 1, "cloth")
-			b(6, 1, 0, 2, 2, 1, "accent") b(9, 3, 1, 2, 1, 2, "accent") b(6, 3, 5, 2, 1, 2, "linen-1") b(10, 2, 0, 2, 1, 1, "linen-1")
+			b(4, 3, 0, 8, 1, 8, "cloth") b(4, 2, 0, 8, 1, 1, "cloth") b(4, 1, 0, 7, 1, 1, "cloth")
+			b(5, 1, 0, 2, 2, 1, "accent") b(8, 3, 1, 2, 1, 2, "accent") b(5, 3, 5, 2, 1, 2, "linen-1") b(9, 2, 0, 2, 1, 1, "linen-1")
 			-- the hen
-			b(8, 4, 3, 4, 2, 3, "white") b(12, 5, 4, 1, 2, 1, "white-1") b(7, 5, 3, 2, 3, 2, "white")
-			v.dot(7, 8, 3, "red") v.dot(8, 8, 3, "red") v.dot(6, 6, 3, "orange") v.dot(7, 7, 2, "white") v.dot(7, 7, 3, "ink")
-			v.cut(7, 7, 2, 1, 1, 1)
+			b(7, 4, 3, 4, 2, 3, "white") b(11, 5, 4, 1, 2, 1, "white-1") b(6, 5, 3, 2, 3, 2, "white")
+			v.dot(6, 8, 3, "red") v.dot(7, 8, 3, "red") v.dot(5, 6, 3, "orange") v.dot(6, 7, 2, "white") v.dot(6, 7, 3, "ink")
+			v.cut(6, 7, 2, 1, 1, 1)
 		end,
 	},
 	CosyBed = { -- a thick duvet and a cat asleep on it
-		Mount = "Floor", Size = { 14, 10, 8 }, Solid = { 0, 0, 0, 14, 5, 8 }, Spot = "Corner",
+		Mount = "Floor", Size = { 13, 10, 8 }, Solid = { 0, 0, 0, 13, 5, 8 }, Spot = "Corner",
 		Draw = function(v)
 			local b = v.box
 			b(0, 0, 0, 1, 8, 8, "wood") b(0, 7, 1, 1, 2, 6, "wood") b(0, 9, 3, 1, 1, 2, "trim")
-			b(0, 5, 2, 1, 2, 4, "wood-2") b(13, 0, 0, 1, 5, 8, "wood") b(13, 5, 1, 1, 1, 6, "wood")
-			b(1, 1, 0, 12, 2, 8, "wood-1")
-			b(1, 3, 0, 12, 1, 8, "white") b(1, 4, 1, 3, 2, 6, "white") b(1, 4, 3, 3, 2, 2, "linen")
-			b(4, 4, 0, 9, 1, 8, "cloth") b(5, 2, 0, 8, 2, 1, "cloth") b(4, 4, 0, 1, 1, 8, "accent") b(5, 2, 0, 8, 1, 1, "accent")
-			b(7, 4, 0, 1, 1, 8, "cloth+2") b(7, 3, 0, 1, 1, 1, "cloth+2") b(11, 4, 0, 1, 1, 8, "cloth+2") b(11, 3, 0, 1, 1, 1, "cloth+2")
+			b(0, 5, 2, 1, 2, 4, "wood-2") b(12, 0, 0, 1, 5, 8, "wood") b(12, 5, 1, 1, 1, 6, "wood")
+			b(1, 1, 0, 11, 2, 8, "wood-1")
+			b(1, 3, 0, 11, 1, 8, "white") b(1, 4, 1, 3, 2, 6, "white") b(1, 4, 3, 3, 2, 2, "linen")
+			b(4, 4, 0, 8, 1, 8, "cloth") b(5, 2, 0, 7, 2, 1, "cloth") b(4, 4, 0, 1, 1, 8, "accent") b(5, 2, 0, 7, 1, 1, "accent")
+			b(6, 4, 0, 1, 1, 8, "cloth+2") b(6, 3, 0, 1, 1, 1, "cloth+2") b(10, 4, 0, 1, 1, 8, "cloth+2") b(10, 3, 0, 1, 1, 1, "cloth+2")
 			-- the cat, rolled up
-			b(8, 5, 2, 4, 2, 4, "orange") b(9, 7, 3, 3, 1, 2, "orange") b(7, 5, 1, 3, 2, 3, "orange") v.dot(7, 7, 1, "orange-1") v.dot(9, 7, 1, "orange-1")
-			v.dot(7, 6, 1, "ink") v.dot(9, 6, 1, "ink") v.dot(8, 5, 1, "pink")
-			b(10, 5, 1, 3, 1, 1, "orange-1") v.dot(12, 5, 1, "white") b(10, 7, 3, 1, 1, 2, "orange-2") b(11, 6, 2, 1, 1, 4, "orange-2")
+			b(7, 5, 2, 4, 2, 4, "orange") b(8, 7, 3, 3, 1, 2, "orange") b(6, 5, 1, 3, 2, 3, "orange") v.dot(6, 7, 1, "orange-1") v.dot(8, 7, 1, "orange-1")
+			v.dot(6, 6, 1, "ink") v.dot(8, 6, 1, "ink") v.dot(7, 5, 1, "pink")
+			b(9, 5, 1, 3, 1, 1, "orange-1") v.dot(11, 5, 1, "white") b(9, 7, 3, 1, 1, 2, "orange-2") b(10, 6, 2, 1, 1, 4, "orange-2")
 		end,
 	},
 	PosterBed = { -- a four-poster with somebody in it: a nightcap at one end, two bare feet at the other
-		Mount = "Floor", Size = { 14, 19, 8 }, Solid = { 0, 0, 0, 14, 5, 8 }, Spot = "Corner",
+		Mount = "Floor", Size = { 13, 19, 8 }, Solid = { 0, 0, 0, 13, 5, 8 }, Spot = "Corner",
 		Draw = function(v)
 			local b = v.box
-			for _, x in ipairs({ 0, 13 }) do
+			for _, x in ipairs({ 0, 12 }) do
 				for _, z in ipairs({ 0, 7 }) do b(x, 0, z, 1, 18, 1, "wood") v.dot(x, 18, z, "trim") v.dot(x, 9, z, "trim") end
 			end
-			b(0, 16, 0, 14, 1, 8, "wood-1") b(1, 17, 1, 12, 1, 6, "cloth-1")
-			v.front(0, 14, 0, { "CCCCCCCCCCCCCC", "TCCTCCTTCCTCCT" }, { C = "cloth", T = "trim" })
-			for _, x in ipairs({ 1, 11 }) do b(x, 6, 0, 2, 8, 1, "cloth") b(x, 8, 0, 2, 1, 1, "trim") end
-			b(1, 5, 7, 12, 11, 1, "cloth-2")
-			b(1, 1, 0, 12, 3, 8, "wood-1") b(1, 2, 0, 12, 1, 1, "trim")
-			b(1, 4, 0, 12, 1, 7, "white") b(1, 5, 1, 3, 1, 5, "white")
-			b(4, 5, 0, 8, 1, 7, "cloth+1") b(4, 4, 0, 8, 1, 1, "cloth+1") b(4, 5, 0, 1, 1, 7, "accent")
-			b(5, 6, 1, 6, 2, 5, "cloth+1") b(6, 8, 2, 3, 1, 3, "cloth+1")
-			b(11, 5, 1, 1, 3, 2, "skin") b(11, 5, 4, 1, 3, 2, "skin")
+			b(0, 16, 0, 13, 1, 8, "wood-1") b(1, 17, 1, 11, 1, 6, "cloth-1")
+			v.front(0, 14, 0, { "CCCCCCCCCCCCC", "TCCTCCTCCTCCT" }, { C = "cloth", T = "trim" })
+			for _, x in ipairs({ 1, 10 }) do b(x, 6, 0, 2, 8, 1, "cloth") b(x, 8, 0, 2, 1, 1, "trim") end
+			b(1, 5, 7, 11, 11, 1, "cloth-2")
+			b(1, 1, 0, 11, 3, 8, "wood-1") b(1, 2, 0, 11, 1, 1, "trim")
+			b(1, 4, 0, 11, 1, 7, "white") b(1, 5, 1, 3, 1, 5, "white")
+			b(4, 5, 0, 7, 1, 7, "cloth+1") b(4, 4, 0, 7, 1, 1, "cloth+1") b(4, 5, 0, 1, 1, 7, "accent")
+			b(5, 6, 1, 5, 2, 5, "cloth+1") b(5, 8, 2, 3, 1, 3, "cloth+1")
+			b(10, 5, 1, 1, 3, 2, "skin") b(10, 5, 4, 1, 3, 2, "skin")
 			b(2, 6, 2, 3, 2, 3, "skin") v.dot(3, 7, 1, "pink") v.dot(2, 7, 2, "ink") v.dot(4, 7, 2, "ink")
 			b(1, 8, 2, 3, 1, 3, "accent") b(1, 9, 3, 2, 1, 1, "accent") b(1, 6, 1, 1, 3, 1, "accent") v.dot(1, 5, 1, "white")
 		end,
 	},
 	StarBed = { -- a moon for a headboard, a bed on light, a small galaxy turning over it
-		Mount = "Floor", Size = { 14, 19, 8 }, Solid = { 0, 0, 0, 14, 5, 8 }, Spot = "Corner",
+		Mount = "Floor", Size = { 13, 19, 8 }, Solid = { 0, 0, 0, 13, 5, 8 }, Spot = "Corner",
 		Draw = function(v)
 			local b = v.box
-			b(2, 0, 1, 10, 1, 6, "glow") b(1, 1, 0, 13, 2, 8, "wood") b(0, 2, 0, 14, 1, 8, "trim")
+			b(2, 0, 1, 9, 1, 6, "glow") b(1, 1, 0, 12, 2, 8, "wood") b(0, 2, 0, 13, 1, 8, "trim")
 			v.side(0, 3, 0, { "..MMMM..", ".MMMMMM.", "MMM..MMM", "MM....MM", "MM....MM", "MM....MM", "MMM..MMM" }, { M = "star" }, 1)
-			b(1, 3, 0, 13, 1, 8, "white") b(1, 4, 1, 3, 1, 6, "white")
-			b(4, 4, 0, 10, 1, 8, "void") b(5, 3, 0, 9, 1, 1, "void")
+			b(1, 3, 0, 12, 1, 8, "white") b(1, 4, 1, 3, 1, 6, "white")
+			b(4, 4, 0, 9, 1, 8, "void") b(5, 3, 0, 8, 1, 1, "void")
 			for _, p in ipairs({ { 5, 1 }, { 7, 4 }, { 9, 2 }, { 11, 6 }, { 12, 1 }, { 8, 6 } }) do v.dot(p[1], 4, p[2], "star") end
 			v.dot(6, 3, 0, "star") v.dot(10, 3, 0, "star")
-			-- the galaxy
-			v.plan(1, 14, 0, {
-				"....gg......",
-				"..gg...vv...",
-				".g...vv..v..",
-				".g..vssv..g.",
-				"..v.vssv..g.",
-				"..v..vv..g..",
-				"...vv..gg...",
-				"......gg....",
+			-- the galaxy: two arms round a bright middle
+			v.plan(1, 15, 0, {
+				".....ggg....",
+				"..vv....gg..",
+				".v...vv...g.",
+				"v...vssv..g.",
+				"v...vssv...g",
+				".v...vv...g.",
+				"..vv....gg..",
+				"....vvv.....",
 			}, { g = "glow", v = "violet", s = "star" })
-			b(5, 15, 3, 2, 1, 2, "star")
-			b(10, 11, 1, 2, 2, 2, "accent") b(9, 12, 0, 1, 1, 1, "trim") v.dot(3, 11, 6, "star") v.dot(12, 17, 5, "star") v.dot(2, 17, 1, "star") v.dot(7, 10, 5, "star")
+			b(5, 16, 3, 3, 1, 2, "star") b(5, 14, 3, 3, 1, 2, "star")
+			b(10, 11, 1, 2, 2, 2, "accent") b(9, 11, 0, 4, 1, 1, "trim") v.cut(10, 11, 0, 2, 1, 1) v.dot(3, 12, 6, "star") v.dot(12, 17, 5, "star") v.dot(2, 17, 1, "star") v.dot(7, 11, 5, "star")
 		end,
 	},
 	Nightstand = { -- a mug with a face on it, a candle, a book kept open by a spoon

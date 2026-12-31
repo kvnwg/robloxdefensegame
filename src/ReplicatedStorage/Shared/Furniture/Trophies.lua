@@ -34,27 +34,36 @@ return {
 		end,
 	},
 	SlimeMount = { -- as surprised as the hunter was
-		Mount = "Wall", Size = { 8, 9, 5 },
+		Mount = "Wall", Size = { 7, 9, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 4, 8, 9, 1, "wood-1") b(1, 1, 3, 6, 7, 1, "wood") b(3, 0, 3, 2, 1, 1, "trim")
-			b(1, 2, 0, 6, 5, 3, "slime") b(2, 7, 1, 4, 1, 2, "slime+1") b(1, 2, 0, 6, 1, 3, "slime-1") b(1, 5, 0, 2, 1, 1, "white") b(5, 5, 0, 2, 1, 1, "white") v.dot(2, 5, 0, "ink") v.dot(5, 5, 0, "ink") b(3, 3, 0, 2, 2, 1, "ink") v.dot(1, 6, 0, "slime+2") v.dot(2, 1, 1, "slime")
+			b(0, 0, 4, 7, 9, 1, "wood-1") b(1, 1, 3, 5, 7, 1, "wood") b(2, 0, 3, 3, 1, 1, "trim")
+			b(1, 2, 0, 5, 5, 3, "slime") b(2, 7, 1, 3, 1, 2, "slime+1") b(1, 2, 0, 5, 1, 3, "slime-1") b(1, 5, 0, 2, 1, 1, "white") b(4, 5, 0, 2, 1, 1, "white") v.dot(2, 5, 0, "ink") v.dot(4, 5, 0, "ink") b(3, 3, 0, 1, 2, 1, "ink") v.dot(1, 6, 0, "slime+2") v.dot(2, 1, 1, "slime")
 		end,
 	},
 	BoarMount = {
-		Mount = "Wall", Size = { 9, 9, 6 },
+		Mount = "Wall", Size = { 7, 9, 6 },
 		Draw = function(v)
 			local b = v.box
-			b(1, 0, 5, 7, 9, 1, "wood-1") b(2, 1, 4, 5, 7, 1, "wood") b(2, 2, 1, 5, 5, 3, "brown") b(3, 2, 0, 3, 2, 1, "pink") v.dot(3, 3, 0, "pink-2") v.dot(5, 3, 0, "pink-2") b(2, 2, 0, 1, 2, 1, "bone") b(6, 2, 0, 1, 2, 1, "bone")
-			v.dot(2, 5, 1, "ink") v.dot(6, 5, 1, "ink") b(1, 6, 2, 1, 2, 1, "brown-1") b(7, 6, 2, 1, 2, 1, "brown-1") b(4, 7, 1, 1, 1, 3, "soot") b(3, 5, 1, 1, 1, 1, "white") v.dot(5, 5, 1, "white") v.dot(4, 4, 1, "brown+1")
+			b(0, 0, 5, 7, 9, 1, "wood-1") b(1, 1, 4, 5, 7, 1, "wood") b(1, 2, 1, 5, 5, 3, "brown") b(2, 2, 0, 3, 2, 1, "pink") v.dot(2, 3, 0, "pink-2") v.dot(4, 3, 0, "pink-2") b(1, 2, 0, 1, 2, 1, "bone") b(5, 2, 0, 1, 2, 1, "bone")
+			v.dot(1, 5, 1, "ink") v.dot(5, 5, 1, "ink") b(0, 6, 2, 1, 2, 1, "brown-1") b(6, 6, 2, 1, 2, 1, "brown-1") b(3, 7, 1, 1, 1, 3, "soot") b(2, 5, 1, 1, 1, 1, "white") v.dot(4, 5, 1, "white") v.dot(3, 4, 1, "brown+1")
 		end,
 	},
 	FishMount = { -- sings if you walk past
-		Mount = "Wall", Size = { 12, 7, 3 },
+		Mount = "Wall", Size = { 7, 13, 3 },
 		Draw = function(v)
-			v.box(0, 0, 2, 12, 7, 1, "wood-1") v.box(1, 1, 2, 10, 5, 1, "wood+1")
-			v.front(0, 1, 0, { "...bbbb...bb", ".bbbbbbb.bb.", "bwibbbbbbbb.", "kk.bbbbb.bb.", "k.ssss....bb" }, { b = "teal", w = "white", i = "ink", k = "red", s = "teal+2" }, 2)
-			v.dot(4, 6, 1, "orange") v.dot(5, 6, 1, "orange") v.dot(6, 0, 1, "trim") v.dot(5, 0, 1, "trim")
+			v.box(0, 0, 2, 7, 13, 1, "wood-1") v.box(1, 1, 2, 5, 11, 1, "wood+1")
+			v.front(1, 0, 0, { "tt.tt", ".ttt.", "..t..", ".tts.", "ottts", "ottts", "otttt", ".tttt", ".wttw", ".itti", ".trrt", "..rr." }, { t = "teal", s = "teal+2", o = "orange", w = "white", i = "ink", r = "red" }, 2)
+			v.dot(3, 12, 0, "trim")
+		end,
+	},
+	HeroBust = { -- the moustache was added later
+		Mount = "Floor", Size = { 6, 15, 5 }, Solid = { 0, 0, 0, 6, 8, 5 },
+		Draw = function(v)
+			local b = v.box
+			b(0, 0, 0, 6, 1, 5, "rock-1") b(1, 1, 1, 4, 5, 3, "rock") b(0, 6, 0, 6, 1, 5, "rock+1") b(1, 3, 0, 4, 1, 1, "trim")
+			b(0, 7, 1, 6, 2, 3, "white") b(1, 9, 1, 4, 5, 3, "white") b(1, 9, 1, 4, 1, 2, "white-1") b(1, 12, 1, 1, 1, 1, "white-3") b(4, 12, 1, 1, 1, 1, "white-3") b(2, 11, 0, 2, 1, 1, "white+1") b(1, 10, 0, 4, 1, 1, "ink") v.dot(0, 11, 1, "ink") v.dot(5, 11, 1, "ink")
+			b(1, 13, 0, 4, 1, 1, "leaf") b(0, 13, 1, 1, 1, 3, "leaf") b(5, 13, 1, 1, 1, 3, "leaf") v.dot(2, 13, 0, "trim") b(1, 14, 1, 4, 1, 3, "white") b(2, 7, 0, 2, 1, 1, "cloth") v.dot(2, 6, 0, "trim") v.dot(3, 6, 0, "trim")
 		end,
 	},
 }

@@ -29,7 +29,8 @@ return {
 		Mount = "Floor", Flat = true, Size = { 13, 1, 13 },
 		Draw = function(v)
 			v.tube(0, 0, 0, 13, 1, 13, "void", "y")
-			v.plan(1, 0, 1, { "...ggggg...", ".gg..g..gg.", ".g..g.g..g.", "g..g...g..g", "g.g.....g.g", "ggggggggggg", "g.g.....g.g", "g..g...g..g", ".g..g.g..g.", ".gg..g..gg.", "...ggggg..." }, { g = "glow" })
+			v.plan(1, 0, 1, { "...ggggg...", "..g.....g..", ".g.......g.", "g....w....g", "g...www...g", "g..wwgww..g", "g...www...g", "g....w....g", ".g.......g.", "..g.....g..", "...ggggg..." }, { g = "glow", w = "violet" })
+			for _, p in ipairs({ { 6, 2 }, { 6, 10 }, { 2, 6 }, { 10, 6 } }) do v.dot(p[1], 0, p[2], "glow") end
 		end,
 	},
 	StarRug = {

@@ -2,13 +2,13 @@
 -- Furniture.Canvas. Size = cubes (wide, high, deep) as seen from the front.
 return {
 	ForgeHearth = {
-		Mount = "Floor", Size = { 14, 19, 8 }, Solid = { 0, 0, 1, 14, 19, 7 }, Spot = "Middle", Cover = true,
+		Mount = "Floor", Size = { 13, 19, 8 }, Solid = { 0, 0, 1, 13, 19, 7 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
 			b(0, 0, 1, 10, 6, 7, "rock-1") b(0, 5, 0, 10, 1, 8, "rock") b(1, 2, 1, 3, 2, 1, "rock+1") b(6, 1, 1, 2, 1, 1, "rock") b(5, 3, 1, 2, 1, 1, "rock+1") b(1, 6, 1, 8, 1, 6, "ember") b(2, 6, 2, 3, 2, 3, "fire") b(5, 7, 3, 3, 1, 2, "fire") b(3, 8, 3, 1, 1, 1, "flame") b(6, 7, 2, 1, 1, 1, "flame") b(1, 6, 1, 2, 1, 2, "soot") b(7, 6, 5, 2, 1, 2, "soot")
 			b(0, 6, 7, 10, 6, 1, "rock-2") b(0, 6, 4, 1, 6, 4, "rock-1") b(9, 6, 4, 1, 6, 4, "rock-1") b(0, 12, 2, 10, 2, 6, "iron") b(1, 14, 3, 8, 2, 5, "iron+1") b(3, 16, 4, 4, 3, 4, "rock") v.dot(2, 13, 2, "iron+2") v.dot(7, 13, 2, "iron+2")
 			b(6, 7, 0, 1, 1, 3, "ember") b(6, 7, 0, 1, 1, 1, "steel")
-			b(10, 4, 3, 4, 1, 4, "wood") b(10, 5, 3, 4, 2, 4, "red-1") b(10, 7, 3, 4, 1, 4, "wood") b(13, 0, 3, 1, 4, 1, "wood-1") b(13, 0, 6, 1, 4, 1, "wood-1") b(12, 8, 4, 2, 1, 1, "wood+1") b(10, 0, 2, 3, 3, 3, "steel-1") b(10, 2, 2, 3, 1, 3, "water")
+			b(10, 4, 3, 3, 1, 4, "wood") b(10, 5, 3, 3, 2, 4, "red-1") b(10, 7, 3, 3, 1, 4, "wood") b(12, 0, 3, 1, 4, 1, "wood-1") b(12, 0, 6, 1, 4, 1, "wood-1") b(12, 8, 4, 1, 1, 1, "wood+1") b(10, 0, 2, 2, 3, 3, "steel-1") b(10, 2, 2, 2, 1, 3, "water")
 		end,
 	},
 	Anvil = { -- the blade is still too hot to argue with
@@ -27,14 +27,14 @@ return {
 		end,
 	},
 	BunkBed = { -- boots off, says the sign. Boots on, says the top bunk
-		Mount = "Floor", Size = { 14, 18, 7 }, Solid = { 0, 0, 0, 14, 12, 7 }, Spot = "Corner", Cover = true,
+		Mount = "Floor", Size = { 13, 18, 7 }, Solid = { 0, 0, 0, 13, 12, 7 }, Spot = "Corner", Cover = true,
 		Draw = function(v)
 			local b = v.box
-			for _, x in ipairs({ 0, 13 }) do for _, z in ipairs({ 0, 6 }) do b(x, 0, z, 1, 14, 1, "wood-1") end b(x, 12, 1, 1, 1, 5, "wood-1") end
-			for i, y in ipairs({ 2, 9 }) do b(1, y, 0, 12, 1, 7, "wood") b(1, y + 1, 0, 12, 1, 7, "white") b(1, y + 2, 1, 2, 1, 5, "white") b(4, y + 2, 0, 9, 1, 7, i == 1 and "cloth" or "accent") b(5, y + 1, 0, 8, 1, 1, i == 1 and "cloth" or "accent") end
-			b(5, 12, 1, 7, 2, 4, "accent") b(12, 12, 1, 1, 3, 2, "brown-1") b(12, 12, 4, 1, 3, 2, "brown-1") b(2, 12, 2, 2, 3, 3, "skin") b(2, 14, 2, 2, 2, 3, "steel") v.dot(3, 13, 2, "ink") b(4, 12, 2, 1, 1, 2, "tan-1")
-			b(6, 5, 2, 3, 2, 2, "tan") b(6, 7, 2, 1, 2, 2, "tan") v.dot(6, 7, 2, "ink") v.dot(6, 8, 2, "tan-1") b(7, 6, 1, 1, 1, 1, "tan-1")
-			b(9, 0, 1, 2, 2, 1, "brown-1") b(9, 0, 0, 2, 1, 1, "brown-1") b(2, 0, 0, 5, 2, 3, "wood+1") v.dot(4, 1, 0, "trim") b(11, 3, 0, 1, 8, 1, "wood+1")
+			for _, x in ipairs({ 0, 12 }) do for _, z in ipairs({ 0, 6 }) do b(x, 0, z, 1, 14, 1, "wood-1") end b(x, 12, 1, 1, 1, 5, "wood-1") end
+			for i, y in ipairs({ 2, 9 }) do b(1, y, 0, 11, 1, 7, "wood") b(1, y + 1, 0, 11, 1, 7, "white") b(1, y + 2, 1, 2, 1, 5, "white") b(4, y + 2, 0, 8, 1, 7, i == 1 and "cloth" or "accent") b(5, y + 1, 0, 7, 1, 1, i == 1 and "cloth" or "accent") end
+			b(5, 12, 1, 6, 2, 4, "accent") b(11, 12, 1, 1, 3, 2, "brown-1") b(11, 12, 4, 1, 3, 2, "brown-1") b(2, 12, 2, 2, 3, 3, "skin") b(2, 14, 2, 2, 2, 3, "steel") v.dot(3, 13, 2, "ink") b(4, 12, 2, 1, 1, 2, "tan-1")
+			b(5, 5, 2, 3, 2, 2, "tan") b(5, 7, 2, 1, 2, 2, "tan") v.dot(5, 7, 2, "ink") v.dot(5, 8, 2, "tan-1") b(6, 6, 1, 1, 1, 1, "tan-1")
+			b(8, 0, 1, 2, 2, 1, "brown-1") b(8, 0, 0, 2, 1, 1, "brown-1") b(2, 0, 0, 4, 2, 3, "wood+1") v.dot(4, 1, 0, "trim") b(10, 3, 0, 1, 8, 1, "wood+1")
 		end,
 	},
 	CardTable = { -- five aces, and a dagger to settle it

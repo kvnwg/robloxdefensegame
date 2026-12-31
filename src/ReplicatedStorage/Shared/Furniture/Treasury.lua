@@ -1,17 +1,17 @@
 -- Furniture: the treasury. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) as seen from the front.
 return {
 	GoldPile = { -- somebody went in for the crown and nearly made it out
-		Mount = "Floor", Size = { 14, 11, 8 }, Solid = { 2, 0, 1, 10, 5, 7 }, Spot = "Middle",
+		Mount = "Floor", Size = { 13, 11, 8 }, Solid = { 1, 0, 1, 10, 5, 7 }, Spot = "Middle",
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 0, 14, 1, 8, "gold-1") b(1, 1, 0, 12, 1, 8, "gold") b(2, 2, 1, 10, 1, 7, "gold+1") b(3, 3, 2, 8, 1, 6, "gold") b(4, 4, 3, 6, 1, 5, "gold+1") b(5, 5, 4, 4, 1, 4, "gold")
-			v.cut(0, 0, 0, 1, 1, 2) v.cut(13, 0, 0, 1, 1, 1) v.cut(1, 1, 0, 2, 1, 1) v.cut(12, 1, 0, 1, 1, 3) v.cut(10, 3, 2, 1, 1, 2)
+			b(0, 0, 0, 13, 1, 8, "gold-1") b(1, 1, 0, 11, 1, 8, "gold") b(1, 2, 1, 10, 1, 7, "gold+1") b(2, 3, 2, 8, 1, 6, "gold") b(3, 4, 3, 6, 1, 5, "gold+1") b(4, 5, 4, 4, 1, 4, "gold")
+			v.cut(0, 0, 0, 1, 1, 2) v.cut(12, 0, 0, 1, 1, 1) v.cut(1, 1, 0, 1, 1, 1) v.cut(11, 1, 0, 1, 1, 3) v.cut(9, 3, 2, 1, 1, 2)
 			-- crown
-			b(5, 6, 4, 4, 1, 4, "trim+1") b(5, 7, 4, 4, 1, 4, "trim+1") v.cut(6, 6, 5, 2, 2, 2) for _, p in ipairs({ { 5, 4 }, { 8, 4 }, { 5, 7 }, { 8, 7 } }) do b(p[1], 8, p[2], 1, 1, 1, "trim+1") end b(6, 7, 4, 2, 1, 1, "red")
+			b(4, 6, 4, 4, 1, 4, "trim+1") b(4, 7, 4, 4, 1, 4, "trim+1") v.cut(5, 6, 5, 2, 2, 2) for _, p in ipairs({ { 4, 4 }, { 7, 4 }, { 4, 7 }, { 7, 7 } }) do b(p[1], 8, p[2], 1, 1, 1, "trim+1") end b(5, 7, 4, 2, 1, 1, "red")
 			-- the arm
-			b(11, 2, 3, 1, 5, 1, "bone") b(10, 6, 3, 3, 1, 1, "bone") v.dot(10, 7, 3, "bone") v.dot(12, 7, 3, "bone") v.dot(11, 7, 3, "gold+2") v.dot(11, 8, 3, "gold+2") v.dot(11, 4, 3, "bone-2")
+			b(10, 2, 3, 1, 5, 1, "bone") b(9, 6, 3, 3, 1, 1, "bone") v.dot(9, 7, 3, "bone") v.dot(11, 7, 3, "bone") v.dot(10, 7, 3, "gold+2") v.dot(10, 8, 3, "gold+2") v.dot(10, 4, 3, "bone-2")
 			-- sword, goblet, gems
-			b(3, 3, 4, 1, 7, 1, "steel+1") b(2, 8, 4, 3, 1, 1, "trim-1") b(3, 9, 4, 1, 2, 1, "purple") b(2, 2, 1, 1, 1, 1, "heart") b(6, 2, 0, 1, 1, 1, "spark") b(8, 4, 2, 2, 1, 1, "goo") b(9, 2, 0, 2, 1, 1, "violet") b(12, 1, 5, 1, 2, 2, "accent")
+			b(2, 3, 4, 1, 7, 1, "steel+1") b(1, 8, 4, 3, 1, 1, "trim-1") b(2, 9, 4, 1, 2, 1, "purple") b(1, 2, 1, 1, 1, 1, "heart") b(5, 2, 0, 1, 1, 1, "spark") b(7, 4, 2, 2, 1, 1, "goo") b(8, 2, 0, 2, 1, 1, "violet") b(11, 1, 5, 1, 2, 2, "accent")
 		end,
 	},
 	MimicChest = { -- please don't pat it
@@ -36,12 +36,12 @@ return {
 		end,
 	},
 	GemPedestal = {
-		Mount = "Floor", Size = { 6, 14, 6 }, Solid = { 0, 0, 0, 6, 7, 6 },
+		Mount = "Floor", Size = { 5, 14, 5 }, Solid = { 0, 0, 0, 5, 7, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 0, 6, 1, 6, "rock-1") b(1, 1, 1, 4, 5, 4, "rock") b(1, 3, 1, 4, 1, 4, "rock-1") b(0, 6, 0, 6, 1, 6, "rock+1") b(1, 7, 1, 4, 1, 4, "cloth") v.dot(1, 7, 1, "trim") v.dot(4, 7, 1, "trim") v.dot(1, 7, 4, "trim") v.dot(4, 7, 4, "trim")
+			b(0, 0, 0, 5, 1, 5, "rock-1") b(1, 1, 1, 3, 5, 3, "rock") b(1, 3, 1, 3, 1, 3, "rock-1") b(0, 6, 0, 5, 1, 5, "rock+1") b(1, 7, 1, 3, 1, 3, "cloth") for _, x in ipairs({ 0, 4 }) do v.dot(x, 7, 0, "trim") v.dot(x, 7, 4, "trim") end
 			local gem, deep = v.pick("purple", "heart", "glow"), v.pick("purple-1", "ember", "star")
-			b(2, 9, 2, 2, 1, 2, deep) b(1, 10, 1, 4, 2, 4, gem) b(2, 12, 2, 2, 1, 2, deep) b(2, 10, 0, 2, 2, 1, deep) b(2, 10, 5, 2, 2, 1, deep) b(2, 8, 2, 2, 1, 2, gem) b(1, 11, 1, 1, 1, 1, "white")
+			b(2, 8, 2, 1, 6, 1, deep) b(1, 9, 1, 3, 4, 3, gem) b(0, 10, 1, 5, 2, 3, deep) b(1, 10, 0, 3, 2, 5, deep) v.dot(1, 11, 0, "white") v.dot(1, 12, 1, "white")
 		end,
 	},
 	DuckScales = { -- one rubber duck outweighs the lot
@@ -55,12 +55,20 @@ return {
 			b(9, 5, 1, 3, 2, 3, "yellow") b(8, 6, 1, 2, 2, 2, "yellow+1") v.dot(8, 7, 0, "ink") b(8, 6, 0, 1, 1, 1, "orange") v.cut(8, 7, 0, 1, 1, 1) v.dot(8, 7, 1, "ink")
 		end,
 	},
-	VaultDoor = { -- there is nothing behind it but wall. Don't tell the thieves
-		Mount = "Wall", Size = { 12, 12, 3 }, At = 3.2,
+	VaultDoor = { -- a safe in the wall. The door has been open since lunch
+		Mount = "Wall", Size = { 7, 8, 4 },
 		Draw = function(v)
-			v.tube(0, 0, 2, 12, 12, 1, "iron", "z") v.tube(1, 1, 1, 10, 10, 1, "steel", "z") v.tube(3, 3, 1, 6, 6, 1, "steel-1", "z") v.tube(4, 4, 0, 4, 4, 1, "trim", "z") v.box(5, 5, 0, 2, 2, 1, "iron")
-			for _, p in ipairs({ { 5, 1 }, { 6, 10 }, { 1, 6 }, { 10, 5 }, { 2, 2 }, { 9, 9 }, { 2, 9 }, { 9, 2 } }) do v.dot(p[1], p[2], 1, "trim") end
-			v.box(3, 5, 0, 1, 2, 1, "trim") v.box(8, 5, 0, 1, 2, 1, "trim") v.box(5, 8, 0, 2, 1, 1, "trim") v.box(5, 3, 0, 2, 1, 1, "trim")
+			local b = v.box
+			b(0, 0, 3, 7, 8, 1, "iron") b(1, 1, 3, 5, 6, 1, "ink") b(1, 1, 2, 5, 1, 2, "gold") b(1, 2, 3, 4, 2, 1, "gold") b(2, 4, 3, 2, 1, 1, "gold+1") v.dot(4, 2, 2, "heart") v.dot(2, 2, 2, "gold+1") b(4, 4, 3, 1, 1, 1, "spark")
+			b(0, 1, 0, 1, 6, 3, "steel") b(0, 0, 2, 7, 1, 1, "iron+1") b(0, 7, 2, 7, 1, 1, "iron+1") b(0, 1, 0, 1, 6, 1, "steel-1") b(1, 3, 0, 1, 2, 1, "trim") b(5, 1, 2, 2, 6, 1, "iron+1") v.cut(5, 1, 2, 1, 6, 1) b(1, 1, 2, 5, 1, 1, "gold") b(0, 3, 1, 1, 2, 1, "trim")
+		end,
+	},
+	GoldenGoose = { -- one egg a day, never on Mondays
+		Mount = "Floor", Size = { 6, 13, 5 },
+		Draw = function(v)
+			local b = v.box
+			b(0, 0, 0, 6, 2, 5, "brown") b(0, 1, 0, 6, 1, 5, "straw") v.dot(1, 0, 0, "straw-1") v.dot(4, 0, 0, "straw-1") b(1, 2, 1, 5, 4, 4, "white") b(3, 3, 1, 3, 2, 4, "white-1") b(0, 2, 0, 2, 2, 2, "gold") b(0, 4, 0, 1, 1, 1, "gold+2") v.cut(0, 4, 0, 1, 1, 1)
+			b(1, 6, 2, 2, 5, 2, "white") b(1, 9, 1, 2, 3, 3, "white") v.dot(1, 11, 1, "ink") v.dot(2, 11, 1, "ink") b(1, 10, 0, 2, 1, 1, "orange") b(1, 12, 1, 2, 1, 2, "gold") b(1, 7, 1, 2, 1, 1, "cloth") v.dot(1, 6, 1, "cloth") b(5, 2, 0, 1, 2, 1, "gold-1") v.dot(5, 6, 4, "white")
 		end,
 	},
 }

@@ -27,26 +27,34 @@ return {
 			local b = v.box
 			b(0, 0, 0, 2, 1, 4, "trim") b(7, 0, 0, 2, 1, 4, "trim") b(1, 1, 1, 7, 1, 2, "trim") b(3, 17, 1, 3, 1, 2, "trim+1")
 			v.front(0, 2, 1, {
-				"..TTTTT..", ".TmmmmmT.", "TmmmmmmmT", "TmmmmmmmT", "TmDDmDDmT", "TmffmffmT", "TmmmmmmmT", "TmmmDmmmT", "TmmmmmmmT", "TmDDDDmmT", "TmmmmmDmT", "TmmmmmmmT", "TmmmmmmmT", ".TmmmmmT.", "..TTTTT..",
-			}, { T = "trim", m = "teal-1", D = "ink", f = "flame" }, 2)
-			v.dot(3, 5, 0, "heart") v.dot(4, 5, 0, "heart") v.dot(1, 9, 0, "trim+1") v.dot(7, 9, 0, "trim+1") v.cut(1, 9, 0, 1, 1, 1) v.cut(7, 9, 0, 1, 1, 1)
+				"..TTTTT..", ".TmmmmmT.", "TmmmmmmmT", "TmDDmDDmT", "TmffmffmT", "TmfDmDfmT", "TmmmmmmmT", "TmmmMmmmT", "TmmMMmmmT", "TmmmmmmmT", "TmDDDDDmT", "TmDhhDmmT", "TmmhhmmmT", ".TmmmmmT.", "..TTTTT..",
+			}, { T = "trim", m = "teal", M = "teal-2", D = "ink", f = "white", h = "heart" }, 2)
 		end,
 	},
 	OwlPerch = { -- one letter, urgent, last Tuesday
-		Mount = "Floor", Size = { 8, 17, 6 },
+		Mount = "Floor", Size = { 6, 17, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(2, 0, 1, 4, 1, 4, "wood-1") b(3, 1, 2, 2, 1, 2, "wood") b(4, 2, 3, 1, 7, 1, "wood") b(1, 9, 3, 6, 1, 1, "wood+1")
-			b(2, 10, 1, 4, 4, 4, "brown") b(2, 14, 1, 4, 2, 4, "brown") b(3, 10, 1, 2, 3, 1, "bone") b(2, 14, 0, 2, 2, 1, "white") b(4, 14, 0, 2, 2, 1, "white") v.dot(3, 14, 0, "ink") v.dot(4, 14, 0, "ink") v.dot(3, 13, 0, "orange") b(2, 16, 1, 1, 1, 1, "brown-1") b(5, 16, 1, 1, 1, 1, "brown-1") b(1, 10, 2, 1, 4, 2, "brown-1") b(6, 10, 2, 1, 4, 2, "brown-1") b(3, 9, 1, 1, 1, 1, "orange")
-			b(4, 8, 0, 3, 2, 1, "paper") v.dot(5, 8, 0, "red") b(3, 0, 1, 1, 1, 1, "white")
+			b(1, 0, 1, 4, 1, 4, "wood-1") b(2, 1, 2, 2, 1, 2, "wood") b(3, 2, 3, 1, 7, 1, "wood") b(0, 9, 3, 6, 1, 1, "wood+1")
+			b(1, 10, 1, 4, 4, 4, "brown") b(1, 14, 1, 4, 2, 4, "brown") b(2, 10, 1, 2, 3, 1, "bone") b(1, 14, 0, 2, 2, 1, "white") b(3, 14, 0, 2, 2, 1, "white") v.dot(2, 14, 0, "ink") v.dot(3, 14, 0, "ink") b(2, 13, 0, 2, 1, 1, "orange") b(1, 16, 1, 1, 1, 1, "brown-1") b(4, 16, 1, 1, 1, 1, "brown-1") b(0, 10, 2, 1, 4, 2, "brown-1") b(5, 10, 2, 1, 4, 2, "brown-1") b(2, 9, 1, 1, 1, 1, "orange") v.dot(2, 11, 1, "brown") v.dot(3, 12, 1, "brown")
+			b(3, 8, 0, 3, 2, 1, "paper") v.dot(4, 8, 0, "red") b(2, 0, 1, 1, 1, 1, "white")
 		end,
 	},
 	WandStand = {
-		Mount = "Floor", Size = { 8, 13, 5 },
+		Mount = "Floor", Size = { 6, 14, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 0, 8, 1, 5, "wood-1") b(0, 1, 1, 1, 7, 3, "wood") b(7, 1, 1, 1, 7, 3, "wood") b(0, 6, 1, 8, 1, 3, "wood+1") b(0, 2, 1, 8, 1, 3, "wood+1")
-			for i, p in ipairs({ { 1, "fire", 11 }, { 3, "spark", 12 }, { 5, "goo", 10 }, { 6, "violet", 11 } }) do b(p[1], 3, 2, 1, p[3] - 3, 1, i % 2 == 0 and "bone" or "wood-2") v.dot(p[1], p[3], 2, p[2]) if i == 2 then v.dot(p[1], 12, 1, "star") end end
+			b(0, 0, 0, 6, 1, 5, "wood-1") b(0, 1, 1, 1, 7, 3, "wood") b(5, 1, 1, 1, 7, 3, "wood") b(0, 6, 1, 6, 1, 3, "wood+1") b(0, 3, 1, 6, 1, 3, "wood+1") v.dot(0, 7, 1, "trim") v.dot(5, 7, 1, "trim") b(2, 6, 0, 2, 1, 1, "trim")
+			b(1, 1, 2, 1, 9, 1, "wood-2") b(1, 10, 2, 1, 2, 1, "fire") b(3, 1, 2, 1, 11, 1, "bone") b(2, 11, 2, 3, 1, 1, "trim") b(3, 12, 2, 1, 2, 1, "spark") b(4, 1, 3, 1, 8, 1, "wood+2") b(4, 9, 3, 1, 2, 1, "goo") b(2, 1, 1, 1, 7, 1, "red") b(2, 8, 1, 1, 1, 1, "violet") v.dot(2, 7, 1, "white")
+		end,
+	},
+	MoonCheese = { -- a piece of the moon. Someone has tried it
+		Mount = "Floor", Size = { 6, 15, 5 }, Solid = { 0, 0, 0, 6, 7, 5 },
+		Draw = function(v)
+			local b = v.box
+			b(0, 0, 0, 6, 1, 5, "wood-1") b(1, 1, 1, 4, 5, 3, "wood") b(0, 6, 0, 6, 1, 5, "trim") b(2, 5, 0, 2, 1, 1, "paper") b(2, 7, 1, 2, 1, 3, "trim")
+			v.front(0, 8, 1, { "..yyy.", ".yyyyy", "yyyi..", "yyyy..", "yyyr..", ".yyyyy", "..yyy." }, { y = "yellow+1", i = "ink", r = "red-1" }, 3)
+			v.dot(1, 13, 1, "yellow-2") v.dot(0, 11, 1, "yellow-2") v.dot(3, 9, 1, "yellow-2") v.dot(2, 14, 1, "yellow-1") b(4, 10, 2, 2, 2, 1, "grey+1") v.dot(5, 12, 2, "pink") v.dot(5, 11, 1, "ink") v.dot(5, 10, 1, "pink") v.cut(5, 10, 1, 1, 2, 1) v.dot(4, 11, 2, "ink")
 		end,
 	},
 }

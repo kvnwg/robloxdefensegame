@@ -1,26 +1,25 @@
 -- Furniture: the armoury and the workshop. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep).
 return {
 	ArmourStand = { -- an empty suit of armour. Empty, except for the eyes
-		Mount = "Floor", Size = { 8, 18, 5 }, Solid = { 1, 0, 0, 6, 16, 5 },
+		Mount = "Floor", Size = { 6, 18, 5 }, Solid = { 0, 0, 0, 6, 16, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(1, 0, 0, 6, 1, 5, "wood-1") b(2, 1, 1, 2, 5, 3, "steel-1") b(5, 1, 1, 1, 5, 3, "steel-1") b(4, 1, 1, 1, 5, 3, "steel-1") b(4, 1, 1, 1, 4, 3, "soot") b(2, 3, 0, 1, 1, 1, "trim") b(5, 3, 0, 1, 1, 1, "trim")
-			b(2, 6, 1, 4, 5, 3, "steel") b(2, 6, 1, 4, 1, 3, "trim") b(3, 7, 0, 2, 3, 1, "cloth") v.dot(3, 9, 0, "trim") v.dot(4, 8, 0, "trim")
-			b(1, 9, 1, 1, 2, 3, "steel+1") b(6, 9, 1, 1, 2, 3, "steel+1") b(1, 6, 1, 1, 3, 2, "steel-1") b(6, 6, 1, 1, 3, 2, "steel-1")
-			b(2, 11, 1, 4, 4, 3, "steel") b(2, 13, 0, 4, 1, 1, "ink") v.dot(2, 13, 0, "flame") v.dot(5, 13, 0, "flame") b(2, 12, 0, 4, 1, 1, "steel-1") b(2, 14, 0, 4, 1, 1, "steel+1")
-			b(3, 15, 1, 2, 2, 4, "cloth") b(3, 17, 2, 2, 1, 3, "cloth") b(3, 12, 4, 2, 3, 1, "cloth")
-			b(7, 1, 1, 1, 14, 1, "wood+1") b(7, 15, 1, 1, 3, 1, "steel+1") b(7, 13, 0, 1, 2, 1, "steel")
+			b(0, 0, 0, 6, 1, 5, "wood-1") b(1, 1, 1, 2, 5, 3, "steel-1") b(3, 1, 1, 2, 5, 3, "steel-1") b(3, 1, 1, 1, 4, 3, "soot") v.cut(2, 1, 1, 2, 1, 1) b(1, 3, 0, 1, 1, 1, "trim") b(4, 3, 0, 1, 1, 1, "trim")
+			b(1, 6, 1, 4, 5, 3, "steel") b(1, 6, 1, 4, 1, 3, "trim") b(2, 7, 0, 2, 3, 1, "cloth") v.dot(2, 9, 0, "trim") v.dot(3, 8, 0, "trim")
+			b(0, 9, 1, 1, 2, 3, "steel+1") b(5, 9, 1, 1, 2, 3, "steel+1") b(0, 6, 1, 1, 3, 2, "steel-1") b(5, 6, 1, 1, 3, 2, "steel-1")
+			b(1, 11, 1, 4, 4, 3, "steel") b(1, 13, 0, 4, 1, 1, "ink") v.dot(1, 13, 0, "flame") v.dot(4, 13, 0, "flame") b(1, 12, 0, 4, 1, 1, "steel-1") b(1, 14, 0, 4, 1, 1, "steel+1")
+			b(2, 15, 1, 2, 2, 4, "cloth") b(2, 17, 2, 2, 1, 3, "cloth") b(2, 12, 4, 2, 3, 1, "cloth")
 		end,
 	},
 	WeaponRack = { -- a sword, an axe, a mace and a loaf of bread
-		Mount = "Floor", Size = { 11, 13, 4 }, Solid = true,
+		Mount = "Floor", Size = { 12, 13, 4 }, Solid = true,
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 1, 1, 9, 3, "wood-1") b(10, 0, 1, 1, 9, 3, "wood-1") b(0, 0, 0, 11, 2, 4, "wood") b(0, 6, 2, 11, 1, 2, "wood") b(0, 8, 3, 11, 1, 1, "wood-1")
+			b(0, 0, 1, 1, 9, 3, "wood-1") b(11, 0, 1, 1, 9, 3, "wood-1") b(0, 0, 0, 12, 2, 4, "wood") b(0, 6, 2, 12, 1, 2, "wood") b(0, 8, 3, 12, 1, 1, "wood-1")
 			b(1, 2, 1, 1, 1, 1, "trim") b(1, 3, 1, 1, 2, 1, "wood-2") b(0, 5, 1, 3, 1, 1, "trim") b(1, 6, 1, 1, 6, 1, "steel+1") -- sword
 			b(4, 2, 1, 1, 9, 1, "wood+1") b(3, 8, 1, 1, 3, 1, "steel") b(5, 8, 1, 1, 3, 1, "steel") b(2, 8, 1, 1, 4, 1, "steel+1") b(6, 9, 1, 1, 1, 1, "steel+1") -- axe
 			b(7, 2, 1, 1, 5, 1, "wood+1") b(6, 7, 0, 3, 3, 3, "iron") v.dot(7, 10, 1, "steel") v.dot(6, 8, 0, "steel") v.dot(8, 8, 0, "steel") v.dot(7, 9, 0, "steel") -- mace
-			b(9, 2, 0, 2, 9, 2, "tan") b(9, 4, 0, 2, 1, 1, "tan+2") b(9, 6, 0, 2, 1, 1, "tan+2") b(9, 8, 0, 2, 1, 1, "tan+2") -- the loaf
+			v.front(9, 2, 0, { ".s", "ss", "sw", "ws", "ss", "sw", "ws", "ss", "sw", "ws", "s." }, { s = "straw-1", w = "straw+3" }, 2) -- the loaf
 		end,
 	},
 	TrainingDummy = { -- has a brave face painted on
@@ -47,11 +46,11 @@ return {
 		end,
 	},
 	ArrowBasket = { -- arrows by the dozen and one bow that is too big for anybody
-		Mount = "Floor", Size = { 7, 16, 5 },
+		Mount = "Floor", Size = { 6, 16, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(2, 0, 0, 5, 6, 5, "tan") b(2, 1, 0, 5, 1, 5, "brown") b(2, 4, 0, 5, 1, 5, "brown") b(3, 5, 1, 3, 1, 3, "ink")
-			for i, p in ipairs({ { 3, 1, 5 }, { 5, 1, 4 }, { 4, 2, 6 }, { 5, 3, 5 }, { 3, 3, 4 } }) do
+			b(2, 0, 0, 4, 6, 5, "tan") b(2, 1, 0, 4, 1, 5, "brown") b(2, 4, 0, 4, 1, 5, "brown") b(3, 5, 1, 2, 1, 3, "ink")
+			for i, p in ipairs({ { 2, 1, 5 }, { 4, 1, 4 }, { 3, 3, 6 }, { 5, 2, 5 } }) do
 				b(p[1], 5, p[2], 1, p[3], 1, "wood+2") b(p[1], 5 + p[3], p[2], 1, 2, 1, i % 2 == 0 and "cloth" or "accent")
 			end
 			v.side(0, 0, 0, { "...ww", "..ww.", ".ww..", ".w...", "ww...", "w....", "tt...", "tt...", "tt...", "w....", "ww...", ".w...", ".ww..", "..ww.", "...ww" }, { w = "wood", t = "trim" }, 1)
@@ -69,13 +68,13 @@ return {
 		end,
 	},
 	HelmetShelf = { -- a knight's, a raider's, and the cook's best saucepan
-		Mount = "Wall", Size = { 12, 7, 4 },
+		Mount = "Wall", Size = { 7, 15, 4 }, At = 4.4,
 		Draw = function(v)
 			local b = v.box
-			b(0, 1, 0, 12, 1, 4, "wood") b(1, 0, 3, 1, 1, 1, "wood-1") b(10, 0, 3, 1, 1, 1, "wood-1")
-			b(0, 2, 1, 3, 3, 3, "steel") b(0, 3, 0, 3, 1, 1, "ink") b(0, 2, 0, 3, 1, 1, "steel-1") b(0, 4, 0, 3, 1, 1, "steel+1") b(1, 5, 1, 1, 2, 3, "cloth")
-			b(4, 2, 1, 3, 2, 3, "iron") b(5, 4, 1, 1, 1, 3, "trim") b(5, 2, 0, 1, 2, 1, "trim") b(3, 3, 2, 1, 2, 1, "bone") b(7, 3, 2, 1, 2, 1, "bone") v.dot(3, 5, 2, "bone-1") v.dot(7, 5, 2, "bone-1")
-			b(8, 2, 1, 3, 3, 3, "copper") b(8, 5, 1, 3, 1, 3, "copper+1") v.dot(9, 6, 2, "copper-1") b(11, 4, 2, 1, 1, 1, "wood-2") b(8, 3, 0, 3, 1, 1, "copper-1")
+			b(0, 0, 0, 7, 1, 4, "wood") b(0, 7, 0, 7, 1, 4, "wood") b(0, 0, 3, 7, 14, 1, "wood-1")
+			b(2, 8, 0, 4, 4, 3, "steel") b(2, 9, 0, 4, 1, 1, "ink") b(2, 8, 0, 4, 1, 1, "steel-1") b(2, 10, 0, 4, 1, 1, "steel+1") b(3, 12, 0, 2, 2, 3, "cloth") b(3, 14, 1, 2, 1, 2, "cloth")
+			b(0, 1, 0, 3, 2, 3, "iron") b(1, 3, 0, 1, 1, 3, "trim") b(1, 1, 0, 1, 1, 1, "trim") b(0, 3, 1, 1, 2, 1, "bone") b(2, 3, 1, 1, 2, 1, "bone")
+			b(4, 1, 0, 3, 3, 3, "copper") b(4, 4, 0, 3, 1, 3, "copper+1") v.dot(5, 5, 1, "copper-1") b(4, 2, 0, 3, 1, 1, "copper-1") b(3, 3, 1, 1, 1, 1, "wood-2")
 		end,
 	},
 	-- the workshop ------------------------------------------------------------------------------------------------
@@ -90,13 +89,11 @@ return {
 		end,
 	},
 	ToolWall = { -- one tool is missing. It always is
-		Mount = "Wall", Size = { 12, 9, 2 },
+		Mount = "Wall", Size = { 7, 12, 2 },
 		Draw = function(v)
-			v.box(0, 0, 1, 12, 9, 1, "wood+1") v.box(0, 0, 1, 12, 1, 1, "wood-1") v.box(0, 8, 1, 12, 1, 1, "wood-1")
-			v.front(1, 1, 0, {
-				"iii..s....t.", ".w..ss...tt.", ".w.sss....t.", ".w.sss....t.", ".w..s.....t.", "....w....tt.", "....r.......",
-			}, { i = "iron", w = "wood-2", s = "steel+1", t = "copper", r = "red" })
-			v.front(6, 2, 1, { "xx.", ".xx", ".x.", ".x." }, { x = "ink" })
+			v.box(0, 0, 1, 7, 12, 1, "wood") v.box(1, 1, 1, 5, 10, 1, "tan")
+			v.front(1, 6, 0, { "iii.c", "iii.c", ".w.cc", ".w.cc", ".w..r" }, { i = "iron", w = "wood-1", c = "steel", r = "red" })
+			v.front(1, 1, 0, { "ss...", "ss...", "ss...", ".r..." }, { s = "steel+1", r = "red" }) v.front(3, 1, 1, { "xxx", ".x.", ".x.", ".x." }, { x = "tan-3" })
 		end,
 	},
 	ClockworkKnight = { -- one arm to go
@@ -128,6 +125,15 @@ return {
 			b(0, 5, 1, 9, 9, 1, "blue-1") b(3, 14, 0, 3, 1, 2, "wood")
 			v.front(1, 6, 0, { "w.....w", "ww.....", "..ww...", "...ww..", "..w.ww.", ".w...w.", "wwwwwww" }, { w = "white" })
 			v.front(1, 5, 0, { ".......", "......." }, {}) b(1, 5, 0, 1, 1, 1, "red")
+		end,
+	},
+	PaintPots = { -- the cat has been helping
+		Mount = "Floor", Size = { 6, 13, 5 },
+		Draw = function(v)
+			local b = v.box
+			b(0, 0, 0, 3, 3, 3, "steel") b(0, 2, 0, 3, 1, 3, "red") v.dot(1, 1, 0, "red") b(3, 0, 1, 3, 3, 3, "steel-1") b(3, 2, 1, 3, 1, 3, "blue") v.dot(4, 1, 1, "blue") v.dot(4, 0, 1, "blue") b(1, 3, 1, 3, 3, 3, "steel") b(1, 5, 1, 3, 1, 3, "yellow") v.dot(1, 4, 1, "yellow") v.dot(3, 4, 1, "yellow") v.dot(3, 3, 1, "yellow")
+			b(1, 6, 1, 3, 3, 3, "white") b(1, 9, 1, 3, 2, 3, "white") v.dot(1, 11, 2, "white") v.dot(3, 11, 2, "pink") v.dot(1, 10, 1, "ink") v.dot(3, 10, 1, "ink") v.dot(2, 9, 1, "pink") b(1, 6, 1, 1, 1, 1, "blue") b(3, 6, 1, 1, 1, 1, "red") b(4, 6, 3, 1, 1, 1, "white") b(5, 6, 3, 1, 5, 1, "white") b(5, 10, 3, 1, 2, 1, "blue")
+			b(0, 3, 0, 1, 5, 1, "wood+1") b(0, 8, 0, 1, 1, 1, "trim") b(0, 9, 0, 1, 2, 1, "red") v.dot(5, 0, 0, "blue")
 		end,
 	},
 }

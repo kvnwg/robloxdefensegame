@@ -14,11 +14,11 @@ return {
 		end,
 	},
 	CrownCushion = {
-		Mount = "Floor", Size = { 7, 14, 7 }, Solid = { 0, 0, 0, 7, 8, 7 },
+		Mount = "Floor", Size = { 6, 14, 5 }, Solid = { 0, 0, 0, 6, 8, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 0, 7, 1, 7, "rock-1") b(1, 1, 1, 5, 1, 5, "rock") b(2, 2, 2, 3, 5, 3, "rock") b(1, 7, 1, 5, 1, 5, "rock+1") b(0, 8, 0, 7, 1, 7, "cloth") b(1, 9, 1, 5, 1, 5, "cloth+1") for _, x in ipairs({ 0, 6 }) do v.dot(x, 7, 0, "trim") v.dot(x, 7, 6, "trim") end
-			b(1, 10, 1, 5, 2, 5, "gold") v.cut(2, 10, 2, 3, 2, 3) b(2, 10, 2, 3, 1, 3, "cloth-1") for _, x in ipairs({ 1, 3, 5 }) do v.dot(x, 12, 1, "gold+1") v.dot(x, 12, 5, "gold+1") v.dot(1, 12, x, "gold+1") v.dot(5, 12, x, "gold+1") end v.dot(3, 13, 1, "red") v.dot(3, 10, 1, "red") v.dot(1, 11, 1, "blue") v.dot(5, 11, 1, "blue")
+			b(0, 0, 0, 6, 1, 5, "rock-1") b(1, 1, 1, 4, 5, 3, "rock") b(1, 3, 1, 4, 1, 3, "rock-1") b(0, 6, 0, 6, 1, 5, "rock+1") b(0, 7, 0, 6, 1, 5, "cloth") b(1, 8, 0, 4, 1, 5, "cloth+1") for _, x in ipairs({ 0, 5 }) do v.dot(x, 8, 0, "trim") v.dot(x, 8, 4, "trim") end
+			b(0, 9, 0, 6, 2, 5, "gold") v.cut(1, 9, 1, 4, 2, 3) b(1, 9, 1, 4, 1, 3, "cloth-1") for _, x in ipairs({ 0, 5 }) do for _, z in ipairs({ 0, 2, 4 }) do v.dot(x, 11, z, "gold+1") end end b(2, 11, 0, 2, 1, 1, "gold+1") b(2, 12, 0, 2, 1, 1, "red") b(2, 11, 4, 2, 1, 1, "gold+1") v.dot(1, 9, 0, "blue") v.dot(4, 9, 0, "blue") b(2, 9, 0, 2, 1, 1, "red")
 		end,
 	},
 	HornStand = { -- the herald is off sick; the goose is doing it
@@ -39,12 +39,12 @@ return {
 		end,
 	},
 	RoyalBanner = {
-		Mount = "Wall", Size = { 7, 15, 2 }, Sway = true, At = 4.4,
+		Mount = "Wall", Size = { 7, 16, 2 }, Sway = true, At = 4.4,
 		Draw = function(v)
-			v.box(0, 14, 0, 7, 1, 1, "trim") v.dot(3, 14, 1, "trim")
-			v.front(0, 0, 1, {
-				"CCCCCCC", "TCCCCCT", "TCCACCT", "TCAAACT", "TAAAAAT", "TAIAIAT", "TAAAAAT", "TCAAACT", "TCCACCT", "TCCCCCT", "TCTCTCT", "TCCCCCT", ".TCCCT.", "..TCT..",
-			}, { C = "cloth", T = "trim", A = "accent", I = "ink" })
+			v.box(0, 14, 0, 7, 1, 1, "trim") v.dot(3, 15, 0, "trim") v.dot(3, 14, 1, "trim") v.dot(0, 15, 0, "trim+1") v.dot(6, 15, 0, "trim+1")
+			v.front(0, 0, 1, { -- a frog, crowned
+				"CCCCCCC", "TCCCCCT", "TCtCtCT", "TCtttCT", "TAACAAT", "TAiAiAT", "TAAAAAT", "TAiiiAT", "TCAAACT", "TCCCCCT", "TtttttT", "TCCCCCT", ".TCCCT.", "..TCT..",
+			}, { C = "cloth", T = "trim", A = "accent", i = "ink", t = "trim+1" })
 		end,
 	},
 }

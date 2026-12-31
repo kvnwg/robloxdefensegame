@@ -96,9 +96,11 @@ for i = 3, #args do
 			local turned = math.abs(rv.X) < 0.5
 			table.insert(bs, { r3(at.X), r3(at.Y), r3(at.Z), turned and b[6] or b[4], b[5], turned and b[4] or b[6], hex(b[7]), b[8] == true })
 		end
-		table.insert(list, { id = it.Id, mount = p.Mount, boxes = bs })
+		table.insert(list, { id = it.Id, mount = p.Mount, side = it.Side, boxes = bs })
 	end
-	print(("%-10s %-9s %-9s seed %3d: %2d pieces, %3d boxes, %4d triangles"):format(theme, style, tostring(a[3]), seed, #items, boxes, boxes * 12))
-	table.insert(rooms, { theme = theme, style = style, tier = Data.Tiers[tier] or tier, shell = shell, items = list, size = { sx, 9, sz } })
+	local names = {}
+	for _, it in ipairs(items) do table.insert(names, it.Id) end
+	print(("%-10s %-9s %-9s seed %3d: %2d pieces, %3d boxes, %4d triangles: %s"):format(theme, style, tostring(a[3]), seed, #items, boxes, boxes * 12, table.concat(names, " ")))
+	table.insert(rooms, { theme = Data.Themes[theme].Name, style = style, tier = Data.Tiers[tier] or tier, shell = shell, items = list, size = { sx, 9, sz } })
 end
 fs.writeFile(out, serde.encode("json", rooms))

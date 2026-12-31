@@ -34,23 +34,25 @@ return {
 			b(1, 12, 1, 2, 3, 2, "heart") b(4, 12, 1, 1, 3, 2, "accent") b(6, 12, 1, 2, 2, 2, "bone") v.dot(6, 13, 0, "ink") v.dot(7, 13, 0, "ink") v.cut(6, 13, 0, 2, 1, 1) v.dot(6, 13, 1, "ink") v.dot(7, 13, 1, "bone") v.dot(7, 12, 1, "bone-1")
 		end,
 	},
-	GlowShrooms = {
-		Mount = "Floor", Size = { 7, 9, 6 },
+	GlowShrooms = { -- somebody has put a door in the big one
+		Mount = "Floor", Size = { 6, 11, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 1, 7, 2, 4, "soil") b(0, 0, 1, 7, 1, 4, "brown") b(1, 2, 2, 4, 1, 2, "leaf") b(6, 1, 1, 1, 1, 2, "leaf")
-			b(2, 2, 2, 1, 4, 1, "white") b(0, 5, 1, 5, 1, 3, "red") b(1, 6, 1, 3, 1, 3, "red") b(1, 7, 2, 3, 1, 1, "red+1") v.dot(1, 5, 1, "white") v.dot(3, 6, 1, "white") v.dot(0, 5, 3, "white")
-			b(5, 2, 3, 1, 2, 1, "white") b(4, 4, 2, 3, 1, 3, "goo") b(5, 5, 3, 1, 1, 1, "goo") b(4, 0, 0, 1, 1, 1, "white") v.dot(4, 1, 0, "goo") b(0, 2, 4, 1, 1, 1, "white") v.dot(0, 3, 4, "spark")
+			b(0, 0, 0, 6, 1, 5, "soil") b(0, 1, 0, 6, 1, 5, "leaf") v.cut(0, 1, 0, 1, 1, 1) v.cut(5, 1, 0, 1, 1, 2)
+			b(1, 2, 1, 3, 4, 3, "white") b(2, 2, 0, 1, 2, 1, "wood") b(2, 2, 1, 1, 2, 1, "wood") v.cut(2, 2, 0, 1, 2, 1) v.dot(1, 5, 1, "flame")
+			b(0, 6, 0, 5, 2, 5, "red") v.cut(0, 6, 0, 1, 1, 1) b(1, 8, 1, 3, 1, 3, "red") v.dot(1, 7, 0, "white") v.dot(3, 6, 0, "white") v.dot(0, 7, 2, "white") v.dot(4, 7, 3, "white") v.dot(2, 8, 1, "white") v.dot(3, 9, 3, "grey") b(3, 9, 3, 1, 2, 1, "grey")
+			b(5, 2, 2, 1, 2, 1, "white") b(4, 4, 1, 2, 1, 3, "goo") b(5, 5, 2, 1, 1, 1, "goo") b(0, 2, 0, 1, 1, 1, "white") v.dot(0, 3, 0, "goo") v.dot(4, 2, 0, "spark") v.dot(5, 2, 4, "spark")
 		end,
 	},
 	PotionShelf = {
-		Mount = "Wall", Size = { 10, 9, 3 },
+		Mount = "Wall", Size = { 7, 14, 3 }, At = 4.3,
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 0, 10, 1, 3, "wood") b(0, 5, 0, 10, 1, 3, "wood") b(0, 0, 2, 1, 9, 1, "wood-1") b(9, 0, 2, 1, 9, 1, "wood-1")
-			local function flask(x, y, c, fat) b(x, y, 0, fat and 3 or 2, 2, 2, c) b(x + (fat and 1 or 0), y + 2, 0, 1, 1, 1, "sky") v.dot(x + (fat and 1 or 0), y + 3, 0, "wood-1") end
-			flask(1, 1, "goo", true) flask(5, 1, "heart") flask(7, 1, "sky-1") v.dot(7, 1, 0, "violet") b(7, 1, 0, 2, 1, 2, "violet")
-			b(1, 6, 0, 2, 2, 2, "violet") v.dot(1, 8, 0, "wood-1") b(4, 6, 0, 1, 2, 1, "flame") b(6, 6, 0, 3, 1, 2, "spark") b(7, 7, 0, 1, 1, 1, "sky") v.dot(7, 8, 0, "wood-1")
+			for _, y in ipairs({ 0, 5, 10 }) do b(0, y, 0, 7, 1, 3, "wood") end b(0, 0, 2, 7, 14, 1, "wood-2") b(0, 0, 2, 1, 14, 1, "wood-1") b(6, 0, 2, 1, 14, 1, "wood-1")
+			local function flask(x, y, c, w) b(x, y, 0, w, 2, 2, c) b(x + w // 2, y + 2, 0, 1, 1, 1, "sky") v.dot(x + w // 2, y + 3, 0, "wood+2") end
+			flask(0, 1, "goo", 3) flask(4, 1, "heart", 2) v.dot(6, 1, 0, "bone")
+			flask(1, 6, "violet", 2) b(4, 6, 0, 1, 2, 1, "flame") v.dot(4, 8, 0, "wood+2") b(6, 6, 0, 1, 3, 1, "teal")
+			b(0, 11, 0, 2, 2, 2, "bone") v.dot(0, 11, 0, "ink") v.dot(1, 12, 0, "ink") v.dot(0, 12, 0, "ink") v.dot(0, 11, 0, "bone-1") flask(3, 11, "spark", 3) v.cut(4, 14, 0, 1, 1, 1)
 		end,
 	},
 	HerbRack = { -- the third bundle is a bat

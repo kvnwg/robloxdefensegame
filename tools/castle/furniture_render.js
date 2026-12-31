@@ -36,8 +36,8 @@ L.forEach((it, i) => {
       scene.background = new T.Color('#dfe8ea');
       // the front and the right-hand wall cut down to a kerb, the rest whole
       const shell = it.shell.flatMap(b => { const t = b[8]; if (t === 'wall1' || t === 'wall2') { const y0 = b[1] - b[4] / 2; const top = Math.min(b[1] + b[4] / 2, -4.1); return top > y0 && !b[7] ? [[b[0], (y0 + top) / 2, b[2], b[3], top - y0, b[5], b[6], false]] : []; } return [b.slice(0, 8)]; });
-      add(scene, shell); add(scene, it.items.flatMap(p => p.boxes));
-      man(scene, 1.1, -4.5, -hz + 2.9, .5);
+      add(scene, shell); add(scene, it.items.filter(p => !(p.mount === 'Wall' && p.side < 3)).flatMap(p => p.boxes)); // (what hangs on the cut walls goes with them)
+      man(scene, -.2, -4.5, -hz + .2, .25);
       lit(scene, 13, [14, 22, -20]);
       const a = CW / CH, half = 7.6 * Math.max(hx, hz) / 6; cam = new T.OrthographicCamera(-half * a, half * a, half, -half, .1, 200);
       cam.position.set(26, 25, -34); cam.lookAt(0, -.6, 0);
