@@ -29,6 +29,7 @@ return {
 		-- teases her the wilder she gets, and when it stands still she jumps on it with all she has.
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "TEASE HER" },
+			Crowd = 1.08,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 3.1, Y = 0, Z = 0.2 },
 			Word = { X = 0.3, Y = 0.58 },
 			Down = 0.45, Home = 0.7, -- seconds she takes down from her cushion, and back

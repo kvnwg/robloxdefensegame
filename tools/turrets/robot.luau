@@ -127,6 +127,31 @@ function Brains.GiantCat(W, obj, how, rng)
 	end
 end
 
+-- pats as fast as it can and points at the thickest of them; the average one is slower and stops too soon now and then
+function Brains.BabyVolcano(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local down, nextAt, rest, look, x, z, stopAt = false, 0, 0, 0, 0, 0, 1
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local C = t.Gas
+		if #t:Seen() == 0 then return down and { X = x, Y = z, Down = false } or nil end
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.5)
+			local cx, cz = thick(t:Seen(), 11)
+			local off = perfect and 0 or 8
+			x, z = cx - t.Foot.X + off * (rng:NextNumber() - 0.5), cz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+		end
+		if C and now < C.Rest then rest = math.max(rest, C.Rest) stopAt = perfect and 1 or 0.45 + 0.8 * rng:NextNumber() end
+		if C and C.Air >= stopAt then rest = math.max(rest, now + 0.6) end
+		if now >= nextAt and (now >= rest or down) then
+			down = not down
+			nextAt = now + (perfect and 0.075 or 0.08 + 0.05 * rng:NextNumber())
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Brains.GiantToaster(W, obj, how, rng)
 	local perfect = how == "Perfect"
 	local x, z, look, down, till = nil, nil, 0, false, 0

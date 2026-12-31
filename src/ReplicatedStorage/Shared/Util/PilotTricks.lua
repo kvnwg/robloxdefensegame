@@ -1,5 +1,5 @@
 -- PilotTricks: what the turrets of Legendary rank and up do while they are piloted (Util.PilotMath and PilotMoves have what several ways share):
--- the cat after the laser dot. The server and the pilot's own client both run these, so what the pilot sees at once is what the server finds
+-- the cat after the laser dot, the baby that has to burp. The server and the pilot's own client both run these, so what the pilot sees at once is what the server finds
 -- a moment later. Pure maths, studs from the turret's foot; numbers: the turret's Act.Pilot.
 local PilotMath = require(script.Parent.PilotMath)
 local PilotTricks = {}
@@ -127,6 +127,41 @@ end
 -- studs its belly covers when it lands
 function PilotTricks.CatWide(C, P): number
 	return P.Land + P.LandMore * (C.Force or 0)
+end
+
+---------------------------------------------------------------- the Baby Volcano
+-- The air in its tummy: G = PilotTricks.Gas(now). G.Air = 0 to 1; every pat puts some in and it leaks out again, so slow pats come to nothing.
+function PilotTricks.Gas(now: number)
+	return { Air = 0, Hands = 2, Last = now, At = now, Rest = 0 }
+end
+
+-- A pat. false: no hand is that quick (it does nothing).
+function PilotTricks.Pat(G, now: number, P): boolean
+	if G.Hands < 1 then return false end
+	G.Hands -= 1
+	G.Last = now
+	if now >= G.Rest then G.Air = math.min(G.Air + P.Pat, 1) end -- (not while it still burps)
+	return true
+end
+
+-- Every step. How much air comes out when it burps now: full, or nobody has patted it for `stop` seconds; else nil.
+function PilotTricks.GasStep(G, now: number, P, stop: number): number?
+	local dt = now - G.At
+	G.At = now
+	G.Hands = math.min(G.Hands + dt * P.Quick, 2)
+	if G.Air <= 0 then return nil end
+	if G.Air >= 1 or now - G.Last >= stop then
+		local air = G.Air
+		G.Air, G.Rest = 0, now + P.Pause
+		return air
+	end
+	G.Air = math.max(G.Air - P.Leak * dt, P.Pat * 0.5)
+	return nil
+end
+
+-- studs round the ring's middle where the lumps of so much air come down (and P.Splash more that they hit)
+function PilotTricks.GasWide(air: number, P): number
+	return P.Around * air
 end
 
 return PilotTricks

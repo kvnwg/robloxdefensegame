@@ -94,7 +94,7 @@ local function land(t, p, C, at)
 	local m = t:Pick("Pack", r)
 	local best = m and #t:Near(m.Position, r) or 0
 	local n = spend(t, C, at, r, C.Shot.Left)
-	if best > 0 then p:Score(n / math.clamp(best, 1, P.Good) * (0.45 + 0.55 * C.Force), P.Score) end
+	if best > 0 then p:Score(n / math.clamp(best, 1, P.Good) * (0.3 + 0.7 * C.Force), P.Score) end
 end
 
 function Pilot.Step(t, p, now, dt)
