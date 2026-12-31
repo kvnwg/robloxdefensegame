@@ -1135,6 +1135,53 @@ function Brains.GraveDigger(W, obj, how, rng)
 	end
 end
 
+function Brains.TwoDoors(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local look, at, there, hand, laps, to, down = 0, nil, 0, nil, 0, nil, false
+	local function out(t, v) return { X = v.X - t.Foot.X, Y = v.Z - t.Foot.Z, Down = down } end
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local A, P, G = t.A, t.A.Pilot, t.Trap
+		down = false
+		if G then
+			if G.Lap < laps or G.Lap == 0 then return out(t, G.At) end
+			if not to then -- away with them: over the others
+				local points = {}
+				for _, m in ipairs(t:Seen()) do
+					local far = (m.Position - G.At).Magnitude
+					if far > P.Over + 3 and far < P.Pull then table.insert(points, m.Position) end
+				end
+				local best = V.Spots(points, A.Splash, 1)[1]
+				to = best and W.V3(best.X, 0, best.Z) or G.At
+				if not perfect then to += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 12 end
+				hand = to
+			end
+			return out(t, to)
+		end
+		to = nil
+		if now >= look then
+			look = now + (perfect and 0.12 or 0.6)
+			local points = {}
+			for _, m in ipairs(t:Seen()) do if now >= (m.NextTake or 0) then table.insert(points, m.Position) end end
+			local best = V.Spots(points, P.Wide, 1)[1]
+			at = best and W.V3(best.X, 0, best.Z) or nil
+			if at and not perfect then at += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 6 end
+			if at then
+				there = now + (at - (hand or t.Foot + t.Front * 30)).Magnitude / (perfect and 110 or 70)
+				hand = at
+			end
+		end
+		if not at then return nil end
+		if now >= there and now >= (t.Ready or 0) - 0.02 then
+			down = true
+			laps = perfect and P.Good or 1 + math.floor(rng:NextNumber() * P.Good)
+		end
+		return out(t, at)
+	end
+end
+
 function Brains.SnowGlobe(W, obj, how, rng)
 	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
 	local perfect = how == "Perfect"

@@ -2436,6 +2436,112 @@ if table.find(WAYS, "SnowGlobe") then
 	clean(W, "upside down")
 end
 
+if table.find(WAYS, "TwoDoors") then
+	print("in and out")
+	local W = world("TwoDoors")
+	local t, A = W.T, W.T.Item.Act
+	local P = A.Pilot
+	local list = crowd(W, 24, 1e13, V3(0, 0, -45))
+	local others = crowd(W, 12, 1e13, V3(24, 0, -37))
+	local boss = W.Spawn({ Health = 1e14, Speed = 0.001, At = V3(-50, 0, 0), Boss = true })
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local l = {} for _, e in ipairs(got) do if e[1] == name then table.insert(l, e) end end return l end
+	local no = 0
+	local function at(x, z) no += 1 send(W, "ManPilot", W.Player, no, x - t.CFrame.X, z - t.CFrame.Z) end
+	local function press(x, z)
+		no += 1
+		send(W, "ManButton", W.Player, true, no, x - t.CFrame.X, z - t.CFrame.Z)
+		no += 1
+		send(W, "ManButton", W.Player, false, no, x - t.CFrame.X, z - t.CFrame.Z, 0.05)
+	end
+	local function gone() local c = 0 for _, m in ipairs(list) do if m.Gone then c += 1 end end return c end
+	local function lost(l) local c = 0 for _, m in ipairs(l) do c += m.MaxHealth - m.Health end return c end
+	local function near2(l, x, z, r) local c = 0 for _, m in ipairs(l) do if flat3(m.Position - V3(x, 0, z)) < r then c += 1 end end return c end
+	local function skill() return W.Pilots:Of(W.Player).Skill end
+	at(0, -45)
+	steps(W, 0.6)
+	ok(flat3(t.Model:GetAttribute("Act_Sky") - V3(0, 0, -45)) < 1, "the blue door hangs over your pointer")
+
+	-- round and round, then away with them
+	table.clear(got)
+	local before = lost(others)
+	press(0, -45)
+	steps(W, 0.05)
+	ok(#all("Hatch") == 1 and flat3(all("Hatch")[1][2] - V3(0, 0, -45)) < 1, "a press opens the trapdoor under it")
+	steps(W, P.Drop + 0.1)
+	local in1 = gone()
+	ok(#all("Fell") == 1 and in1 >= 5 and in1 <= P.Eats, "whoever stands there falls in (%d)", in1)
+	steps(W, P.Laps[1] + P.Laps[2])
+	ok(#all("Lap") == 3 and gone() == in1 and #all("Out") == 0, "as long as the doors are over each other they fall round and round (%d)", #all("Lap"))
+	local bitten = lost(list)
+	ok(bitten > 0, "and are bitten each time")
+	at(24, -37)
+	steps(W, 0.8)
+	local o = all("Out")[1]
+	ok(o and flat3(o[2] - V3(24, 0, -37)) < 1.5 and o[4] >= 3, "pulled away: they come down over there (%d times round)", o and o[4] or -1)
+	ok(gone() == 0 and near2(list, 24, -37, 8) >= in1 - 2, "and that is where they are now (%d of %d)", near2(list, 24, -37, 8), in1)
+	ok(lost(others) > before, "on the heads of others")
+	local good = skill()
+	ok(good > 0.15, "that counts (%.2f)", good)
+	for _, m in ipairs(list) do ok(m.Health > 0, "nobody is swallowed for good") break end
+
+	-- nobody pulls it away: by itself it ends on the spot
+	table.clear(got)
+	crowd(W, 9, 1e13, V3(-32, 0, -42))
+	steps(W, 3.5)
+	at(-32, -42)
+	steps(W, 0.4)
+	press(-32, -42)
+	steps(W, 2.6)
+	ok(#all("Lap") == #P.Laps - 1 and #all("Out") == 1 and gone() == 0, "it doesn't go on forever (%d)", #all("Lap"))
+	ok(#all("Out") == 1 and flat3(all("Out")[1][2] - V3(-32, 0, -42)) < 1.5, "then they land beside the trapdoor")
+
+	-- the wrong places
+	table.clear(got)
+	at(-20, 40)
+	steps(W, 0.6)
+	press(-20, 40)
+	steps(W, 0.5)
+	ok(#all("Shut") == 1 and all("Shut")[1][3] == false and #all("Fell") == 0, "nobody there: it shuts again")
+	table.clear(got)
+	at(-50, 0)
+	steps(W, 0.6)
+	before = boss.MaxHealth - boss.Health
+	press(-50, 0)
+	steps(W, 0.5)
+	ok(#all("Shut") == 1 and all("Shut")[1][3] == true and not boss.Gone, "a boss doesn't fit through")
+	ok(boss.MaxHealth - boss.Health > before, "but it bites")
+	table.clear(got)
+	press(0, 0)
+	steps(W, 1.4)
+	ok(#all("Hatch") >= 1 and flat3(all("Hatch")[1][2] - V3(t.CFrame.X, 0, t.CFrame.Z)) >= P.Near - 1, "never in its own castle")
+
+	-- hammering gains nothing: one at a time
+	table.clear(got)
+	at(0, -45)
+	steps(W, 0.6)
+	for _ = 1, 60 do press(0, -45) steps(W, 0.05) end
+	ok(#all("Hatch") <= 6, "one trapdoor at a time (%d in 3 s)", #all("Hatch"))
+
+	-- off in the middle of it
+	steps(W, 3.5)
+	at(24, -37)
+	steps(W, 0.5)
+	press(24, -37)
+	steps(W, 0.4)
+	ok(act.Trap and #act.Trap.In > 0, "they are falling")
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 0.2)
+	ok(gone() == 0 and t.Model:GetAttribute("Act_Sky") == nil, "off in the middle: they are all back, the blue door flies home")
+	table.clear(got)
+	steps(W, 4)
+	ok(#all("Lick") > 0, "and the two go on by themselves")
+	clean(W, "in and out")
+end
+
 if table.find(WAYS, "CastleGiant") then
 	print("two fists")
 	local W = world("CastleGiant")

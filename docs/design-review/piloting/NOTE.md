@@ -30,6 +30,7 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Grave Digger | `grave-desktop.jpg` | `grave-phone.jpg` | `grave-others.jpg` |
 | Castle Giant | `giant-desktop.jpg` | `giant-phone.jpg` | `giant-others.jpg` |
 | Snow Globe | `globe-desktop.jpg` | `globe-phone.jpg` | `globe-others.jpg` |
+| Two Doors | `doors-desktop.jpg` | `doors-phone.jpg` | `doors-others.jpg` |
 | Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
 | Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
 | Hungry Chest | `chest-desktop.jpg` | `chest-phone.jpg` | `chest-others.jpg` (night) |
@@ -41,6 +42,7 @@ Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wan
 Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2.4 2.8 3.2 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
 Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for the others, Castle Giant 2.6 3.1 4 4.6 5.4 6.2 with
 `CAM="40,20,-52" LOOK="0,5,-26,50"` (phone: 2.6 4 5.4 6.7 7.3 8), Snow Globe with HOW=Perfect 2.4 2.7 3.1 3.3 3.6 4.4 and `CAM="46,20,4" LOOK="-4,12,-34,62"`,
+Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`,
 Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
 Hungry Chest with HOW=Perfect 3 5 5.3 5.4 5.6 6.35). By night: `NIGHT=1`.
 
@@ -477,6 +479,20 @@ they fly about against the glass, a number counts your shakes, and at five it sa
 - Being up there is paid from their Grit (never more than 30% of the monsters at once, 12 at least); whoever stays on the ground gets the same hits from the snow. Let go early and
   what they didn't stand goes back to their Grit (`EnemyService:Unhold`). A boss comes down again much sooner.
 - Open: how hard a thumb has to rub for a shake (`Pilot.Stroke`, 2.6 studs) is a guess until somebody tries it on a phone.
+
+## Two Doors: in and out
+A hole in the floor and one in the ceiling. The blue door hangs in the sky and goes wherever you point; a press, and the red one opens as a trapdoor in the grass right
+under it. Whoever stands there falls in at the bottom and out at the top, in again and out again, faster every time. Then you pull the blue one away, and they rain on the
+others, with a sofa, a bath tub and a piano after them. The falls are counted: 1, 2, NOW AWAY WITH THEM!
+- **Round 1:** the camera went through its own castle when the crowd was close, the blue door was cut off at the top, and it came so slowly behind the pointer that the
+  first fall already missed the trapdoor. -> The camera goes past and over the castle, the door hangs lower, and it keeps up with your hand.
+- **Round 2:** the best moment, the rain, came down under the gauge, because the picture was already on its way to where your hand was going. -> While they fall it keeps the
+  nearer one of the two places over the gauge, until they have landed.
+- The time they are gone is paid from their Grit like every hold, the way to where they land from what they can be moved. That is why the blue door can only be pulled 28 studs from
+  the trapdoor while somebody falls: about as far as they can go. Each is drawn on its way to where it really lands (`EnemyService:Settle`).
+- Nobody is swallowed for good: every fall is a bite, whoever has health left stands up again.
+- Changed from the first idea (carrying the exit about while they walk in): the act does that by itself already, and with a crowd nobody saw who came from where. Two doors
+  over each other everybody understands at once.
 
 ## Three things found on the way
 - **Snowball Roller:** now and then your ball was up to 10 studs from where the server had it. Two reasons, neither has to do with frame times: what pulls your ball

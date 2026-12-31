@@ -703,6 +703,14 @@ function EnemyService:Back(state, by, to): boolean
 	return true
 end
 
+-- `by` decides now where one it took will come out when it does (`to` a point, paid at once as in Take). Returns that place, or nil: `by` hasn't got it.
+function EnemyService:Settle(state, by, to: Vector3): Vector3?
+	local gone = state.Gone
+	if not gone or gone.By ~= by then return nil end
+	gone.Out = wayOut(state, gone.Opts, to, os.clock()) or state.Ground
+	return gone.Out
+end
+
 -- Whatever `by` (a placed turret) has taken comes back at once where it was: it is moved, sold, destroyed, or the run ends.
 function EnemyService:Release(by)
 	local now = os.clock()

@@ -100,6 +100,10 @@ local LOOK = {
 	GraveDigger = function(k) local M = k.S.Man return M and M.Own and not M.Leap and M.At + Vector3.new(0, 5, 0) end,
 	GhostTrain = function(k) local S = k.S.Snake return S and S.Own and k.Now > S.Born + 0.9 and S.At + Vector3.new(0, 3, 0) end,
 	SnowGlobe = function(k) return k.My.At and k.My.At + Vector3.new(0, 14, 0) or nil end, -- (while you hold it)
+	TwoDoors = function(k) -- (the one in the grass; then where they come down)
+		local my = k.My
+		return my.Trap and my.Trap.At or my.Down and k.Now < my.Down.Till - 0.2 and my.Down.At or nil
+	end,
 	ShrinkLamp = function(k) return k.S:Point(nil, 0, 4, 0) end,
 	GiantBathtub = function(k) return k.S.Rider and k.S.Rider.CF and k.S.Rider.CF.Position or k.S:Point(nil, 0, 3, 0) end,
 	SpringGlove = function(k) return k.S:Point(nil, 0, 3, 0) end,

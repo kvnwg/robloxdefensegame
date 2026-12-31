@@ -611,6 +611,11 @@ function T:Back(m, to: Vector3?): boolean
 	return EnemyService:Back(m, self.Obj, to)
 end
 
+-- Decides where one it took will come out (t:Back(m) or its time puts it there): returns that place, as far as it can go, to draw it on its way.
+function T:Settle(m, to: Vector3): Vector3?
+	return EnemyService:Settle(m, self.Obj, to)
+end
+
 -- Lures it for up to s seconds: it goes for the ground in front of the turret (or `at`) and grabs at it, whatever it was doing.
 -- Returns the seconds it really does: 0 when it can resist (bosses, Tanks, flyers, ghosts, no grit left).
 function T:Tempt(m, s: number, at: Vector3?): number
