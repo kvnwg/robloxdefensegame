@@ -272,6 +272,209 @@ do
 	reset()
 end
 
+---------------------------------------------------------------- rows, taken back, done again (castle step 2)
+do
+	local function undo(back) local ok2, w2 = CS:Undo(me, back) flush() return ok2, w2 end
+	local function parts() return count(CS:State().Plan.Parts) end
+	local function models() local n = 0 for _, m in ipairs(W.placed:GetChildren()) do if m:GetAttribute("CastleId") then n += 1 end end return n end
+	local row = {}
+	for i = 0, 4 do row[i + 1] = { Shape = "Wall", X = -20 + i * 8, Z = 20, Level = 0, Turn = 0, Style = "Timber" } end
+	local ok, _, ids = CS:Row(me, row)
+	flush()
+	check("a row in one go", ok and #ids == 5 and parts() == 5 and models() == 5)
+	check("who built it and when", model(ids[1]):GetAttribute("Builder") == 1 and model(ids[1]):GetAttribute("BuiltAt") ~= nil and model(ids[1]):GetAttribute("Style") == "Timber")
+	check("one step", me:GetAttribute("CastleUndo") == 1 and me:GetAttribute("CastleRedo") == 0)
+	ok, _, ids = CS:Row(me, { row[5], { Shape = "Wall", X = 20, Z = 20, Level = 0, Turn = 0 } })
+	flush()
+	check("what is in the way is left out", ok and #ids == 1 and parts() == 6)
+	check("none of them fits", CS:Row(me, row) == false and parts() == 6)
+	check("junk", CS:Row(me, {}) == false and CS:Row(me, { 5 }) == false and CS:Row(me, { { Shape = "Wall", X = 1 / 0, Z = 0, Level = 0, Turn = 0 } }) == false and not CS:Row(me, "x"))
+	check("taken back", undo(true) and parts() == 5 and undo(true) and parts() == 0 and models() == 0 and CS:Undo(me, true) == false)
+	check("done again", undo(false) and undo(false) and parts() == 6 and models() == 6 and CS:Undo(me, false) == false and me:GetAttribute("CastleUndo") == 2)
+
+	-- a room with a room on it: moved together, turrets and all
+	local a1 = build("Room", 0, 0)
+	local b1 = build("Room", 0, 0, 1)
+	local tb, wb, U, V
+	for _, at in ipairs({ { 3, 4 }, { -3, 4 }, { 3, -4 }, { -3, -4 } }) do -- (a ladder comes up in one of the corners)
+		if not tb then
+			U, V = at[1], at[2]
+			tb, wb = turret(small, b1, { Face = "Top", U = U, V = V })
+		end
+	end
+	local ta, wa
+	for _, face in ipairs({ "-X", "+X", "+Z", "-Z" }) do -- (one of them is the door)
+		if not ta then ta, wa = turret(small, a1, { Face = face, U = 0, V = 6 }) end
+	end
+	check("turrets on both", ta and tb, (wa or "") .. (wb or ""))
+	check("not from under it", select(2, CS:Move(me, a1, { X = 0, Z = -20, Level = 0, Turn = 0 })) ~= nil and CS:State().Plan.Parts[a1].Z == 0)
+	ok, why = CS:Group(me, { { Id = b1, X = 0, Z = -20, Level = 1, Turn = 1 }, { Id = a1, X = 0, Z = -20, Level = 0, Turn = 1 } })
+	flush()
+	check("both at once", ok and CS:State().Plan.Parts[a1].Z == -20 and near(obj(b1).CFrame.Z, (-20 + 4) * 2.25), why)
+	local function hanging(id) local n = 0 for _, ch in pairs(obj(id).Children) do if not ch.Dead then n += 1 end end return n end
+	check("their turrets went along", hanging(a1) == 1 and hanging(b1) == 1)
+	check("and back", undo(true) and CS:State().Plan.Parts[a1].Z == 0 and CS:State().Plan.Parts[b1].Turn == 0 and hanging(a1) == 1 and hanging(b1) == 1)
+
+	-- taken down: the turrets drop unhurt, and hang there again when it is taken back
+	local hp = {}
+	for _, o in pairs(PS:GetAll()) do if o.Category == "Turret" then hp[#hp + 1] = o.Health / o.MaxHealth end end
+	ok, why = CS:Take(me, a1)
+	flush()
+	check("both are gone", ok and why == "Took down 2 parts" and parts() == 6)
+	local n, whole = 0, true
+	for _, o in pairs(PS:GetAll()) do if o.Category == "Turret" then n += 1 whole = whole and o.Health == o.MaxHealth and not o.Host end end
+	check("two turrets on the ground, unhurt", n == 2 and whole, n)
+	ok, why = undo(true)
+	check("back again, with their turrets", ok and parts() == 8 and hanging(a1) == 1 and hanging(b1) == 1, why)
+	do
+		local ch = select(2, next(obj(b1).Children))
+		check("where it hung", ch and ch.Mount.Face == "Top" and near(ch.Mount.U, U) and near(ch.Mount.V, V) and near(ch.CFrame.Y - ch.Size.Y / 2, 24))
+	end
+	check("again down", undo(false) and parts() == 6)
+	do -- one of them was moved since: it stays where the player put it
+		local moved
+		for _, o in pairs(PS:GetAll()) do if o.Category == "Turret" and not moved then moved = o end end
+		check("a turret moved by hand", PS:Move(me, moved.Id, { X = 60, Z = 60, Rotation = 0 }))
+		flush()
+		check("only the other hangs again", undo(true) and hanging(a1) + hanging(b1) == 1)
+	end
+	check("nothing floats", #(PS:FloatingTurrets(false) or {}) == 0)
+
+	-- a wall turned by 45 degrees keeps its turret where there is a place for it
+	local w1 = build("Wall", 20, -20)
+	local tw = turret(small, w1, { Face = "Top", U = 0, V = 0 })
+	ok, why = CS:Move(me, w1, { Shape = "SlantWall", X = 20, Z = -20, Level = 0, Turn = 0 })
+	flush()
+	check("a slanted wall with the turret on it", tw and ok and model(w1):GetAttribute("Shape") == "SlantWall" and hanging(w1) == 1, why)
+	check("nothing but its other half", CS:Move(me, w1, { Shape = "Room", X = 20, Z = -20, Level = 0, Turn = 0 }) == false)
+	check("and a wall again", undo(true) and model(w1):GetAttribute("Shape") == "Wall" and hanging(w1) == 1)
+
+	-- looks and ways are steps too
+	check("another look", CS:Look(me, w1, { Style = "Marble" }) and model(w1):GetAttribute("Style") == "Marble" and undo(true) and model(w1):GetAttribute("Style") ~= "Marble")
+	local key = a1 .. ">" .. b1
+	for k in pairs(CS:Ways().ByKey) do if CS:Ways().ByKey[k].Kind == "Hatch" then key = k end end
+	check("walled up", CS:Way(me, key, true)) flush()
+	check("the clients know", string.find(State:GetAttribute("CastleShut"), key, 1, true) ~= nil and CS:Ways().ByKey[key].Shut)
+	check("open again", undo(true) and State:GetAttribute("CastleShut") == "" and not CS:Ways().ByKey[key].Shut)
+	check("and shut", undo(false) and CS:Ways().ByKey[key].Shut and undo(true))
+
+	-- a fight: nothing is taken back, but it is kept for later
+	local steps = me:GetAttribute("CastleUndo")
+	wave(true)
+	ok, why = undo(true)
+	check("not in a fight", not ok and me:GetAttribute("CastleUndo") == steps, why)
+	local nw = build("Wall", 28, 4)
+	check("but one can build", nw and me:GetAttribute("CastleUndo") == steps + 1)
+	wave(false)
+	W.tick(1)
+	check("after it", undo(true) and me:GetAttribute("CastleUndo") == steps and not obj(nw))
+
+	-- somebody else's
+	local you = W.Player(2)
+	for _, o in pairs(PS:GetAll()) do if o.Category == "Turret" and o.CFrame.Y > 24 then PS:Remove(o) end end -- (one may have dropped onto that roof)
+	flush()
+	local theirs = select(3, CS:Build(you, { Shape = "Room", X = 0, Z = 0, Level = 2, Turn = 0 }))
+	flush()
+	check("the other one's own steps", theirs and you:GetAttribute("CastleUndo") == 1)
+	ok, why = CS:Take(me, a1)
+	check("not from under someone else's part", not ok, why)
+	check("nor moved", not CS:Move(me, theirs, { X = 0, Z = 40, Level = 0, Turn = 0 }))
+	table.remove(W.Players)
+	check("when they left it goes along", (CS:Take(me, a1)))
+	flush()
+	check("a step that is stuck goes the second time", (function()
+		local x = build("Wall", 28, 0)
+		CS:Take(me, x) flush()
+		table.insert(W.Players, you)
+		CS:Build(you, { Shape = "Wall", X = 28, Z = 0, Level = 0, Turn = 0 }) flush()
+		local now = me:GetAttribute("CastleUndo")
+		local first = undo(true)
+		local same = me:GetAttribute("CastleUndo") == now
+		local second = undo(true)
+		return not first and same and not second and me:GetAttribute("CastleUndo") == now - 1
+	end)())
+	table.remove(W.Players)
+	W.bags[you] = nil
+
+	-- a whole design is one step
+	reset()
+	check("cleared with the run", me:GetAttribute("CastleUndo") == nil)
+	check("a design goes up", (CS:Sample(me, "Ring")))
+	W.time = os.clock()
+	for _ = 1, 200 do W.time += 0.1 W.tick(1) end
+	W.time = nil
+	local all = parts()
+	check("one step", all > 20 and me:GetAttribute("CastleUndo") == 1, all)
+	check("taken back at once", undo(true) and parts() == 0 and models() == 0)
+	check("and up at once", undo(false) and parts() == all and models() == all)
+	check("cleared in one step", CS:Sample(me, "Clear") and parts() == 0) flush()
+	check("and back", undo(true) and parts() == all)
+	reset()
+end
+
+---------------------------------------------------------------- what is rolled: where the toughness comes from, what is still placed
+do
+	local Catalog = W.require(W.shared.Util.ItemCatalog)
+	local function item(kind, rarity) for _, it in ipairs(Catalog.All) do if it.Category == "Structure" and it.Kind == kind and (not rarity or it.Rarity == rarity) then return it end end end
+	local function from() return State:GetAttribute("CastleToughFrom") end
+	build("Room", 0, 0)
+	check("nothing rolled yet", from() == nil and State:GetAttribute("CastleTough") == C.Tough.Start and State:GetAttribute("CastleNext") == nil)
+	local wall, room = item("Wall", "Rare"), item("Room", "Mythic")
+	local r = CS:Rolled(wall, { Mutation = "Golden", Trait = "Sturdy" })
+	local first = State:GetAttribute("CastleTough")
+	check("the roll it comes from", from() == wall.Id .. "|Golden|Sturdy" and r and r.Now and r.From == C.Tough.Start and near(r.To, first))
+	check("a worse one says nothing", CS:Rolled(item("Wall", "Uncommon"), {}) == nil and from() == wall.Id .. "|Golden|Sturdy")
+	wave(true)
+	r = CS:Rolled(room, {})
+	check("a better one in a fight waits", r and not r.Now and from() == wall.Id .. "|Golden|Sturdy" and near(State:GetAttribute("CastleTough"), first)
+		and State:GetAttribute("CastleNextFrom") == room.Id .. "||" and near(State:GetAttribute("CastleNext"), r.To))
+	local saved = CS:Serialize()
+	wave(false)
+	check("and counts in the break", from() == room.Id .. "||" and near(State:GetAttribute("CastleTough"), r.To) and State:GetAttribute("CastleNext") == nil and State:GetAttribute("CastleNextFrom") == nil)
+	reset()
+	check("gone with the run", from() == nil and State:GetAttribute("CastleTough") == nil)
+	CS:Restore(me, saved)
+	flush()
+	check("saved with the run", from() == room.Id .. "||" and near(State:GetAttribute("CastleTough"), r.To) and count(CS:State().Plan.Parts) == 1)
+	reset()
+
+	-- walls, barricades, rooms and platforms aren't placed; everything else is
+	for _, kind in ipairs({ "Wall", "Barricade", "Room", "Platform" }) do
+		local ok, why = PS:Place(me, W.give(me, item(kind)), { X = 0, Z = 40, Rotation = 0 })
+		check(kind .. " isn't placed", not ok and why ~= nil, why)
+	end
+	check("they stay in the bag", #W.bags[me].Inventory == 4)
+	for i, kind in ipairs({ "Spikes", "Bell", "AxeArch", "ShockFence", "Barracks" }) do
+		local ok, why = PS:Place(me, W.give(me, item(kind, "Uncommon")), { X = -100 + i * 34, Z = 60, Rotation = 0 })
+		flush()
+		check(kind .. " is", ok, why)
+	end
+	reset()
+
+	-- a run saved before there were castles
+	local ring, gun = item("Spikes", "Uncommon"), W.item("Common")
+	local cp = {
+		Placed = {
+			{ ItemId = room.Id, Mutation = "Golden", X = 0, Z = 0, Rotation = 0, BaseY = 0, HealthFrac = 1 },
+			{ ItemId = gun.Id, Host = 1, Slot = "Slot_Roof_1", HealthFrac = 1 },
+			{ ItemId = wall.Id, X = 0, Z = 30, Rotation = 0, BaseY = 0, HealthFrac = 1 },
+			{ ItemId = gun.Id, Host = 3, Mount = { Face = "+Z", U = 0, V = 4 }, HealthFrac = 1 },
+			{ ItemId = ring.Id, X = 50, Z = 50, Rotation = 0, BaseY = 0, HealthFrac = 1 },
+			{ ItemId = gun.Id, X = -50, Z = 50, Rotation = 0, BaseY = 0, HealthFrac = 1 },
+		},
+		Inventory = { { ItemId = item("Wall", "Uncommon").Id } },
+	}
+	CS:FromOld(cp)
+	PS:Restore(me, cp.Placed, 1)
+	flush()
+	local kinds = {}
+	for _, o in pairs(PS:GetAll()) do kinds[o.Kind or o.Category] = (kinds[o.Kind or o.Category] or 0) + 1 end
+	check("its rooms and walls are gone, the rest stands", count(PS:GetAll()) == 2 and kinds.Spikes == 1)
+	check("their turrets are in the bag", #W.bags[me].Inventory == 2 and W.bags[me].Inventory[1].ItemId == gun.Id and W.bags[me].Inventory[2].ItemId == gun.Id)
+	check("the best of them is the castle's toughness", from() == room.Id .. "|Golden|")
+	reset()
+end
+
 ---------------------------------------------------------------- a big castle through three waves
 do
 	local R = require("./rules")

@@ -23,7 +23,8 @@ return {
 		-- Where a part goes when you point (Util.CastleJoin.Spot): it clicks onto a part within Range studs of the pointer. Among
 		-- the spots near it the best is the nearest, where touching a part more (up to 3), lying in the middle of a side or flush
 		-- with its corner, and standing the way it was turned count as this many studs nearer.
-		Snap = { Range = 14, Touch = 2, Line = 1.5, Turned = 6 },
+		-- On: a wall or a bridge that goes on from another one's end, in one line with it.
+		Snap = { Range = 14, Touch = 2, Line = 1.5, Turned = 6, On = 4 },
 		-- Castle size: how many parts a castle may have. Start, 1 more for every Every waves cleared in the run, at most Max.
 		Size = { Start = 12, Every = 2, Max = 60 },
 		-- Toughness: how much a wall can take (other shapes: x their Health in Data.CastleParts.Build). Start until the first
@@ -31,6 +32,10 @@ return {
 		-- and trait do to its health. Looks never count. (Per part between a room of today's fortresses, 40 to 80, and a wall
 		-- of today, 250; the balance model has to set it: tools/balance.)
 		Tough = { Start = 150, Base = 100, Exponent = 0.45 },
+		-- Today's structures of these kinds aren't placed any more: one builds the castle out of its own shapes instead, and the
+		-- best structure rolled is its toughness. They stay in the bag to be sold, and go first when it is full. The other kinds
+		-- (spiked rings, lightning fences, axe arches, bells, barracks) are placed as always, from the build screen.
+		Replaces = { Wall = true, Barricade = true, Room = true, Platform = true },
 		-- What stands of a part that is being broken, for turrets that look past it: in so many heights (Util.TurretSight), and
 		-- turrets look again at most every SightEvery seconds
 		Stumps = 8, SightEvery = 0.5,
@@ -40,6 +45,7 @@ return {
 		HitHeight = 3, -- studs above a monster's feet: where its hits take the cubes out
 		Tick = 0.1, -- seconds between two reports of the parts' health to the players
 		RequestGap = 0.08, -- seconds between two of a player's building requests
+		Steps = 40, -- how many steps a player can take back (a whole row or design is one step)
 		-- Where monsters go (Util.CastleNav, Services.CastleHunt), within Radius studs of the map centre. In studs of walking: a
 		-- monster rather goes that far round than through a gate (Gate), a wall or room (Wall, and Weak more when it has a wall's
 		-- whole health, so of two walls the weaker one) or a turret in its way (Other). Half round the biggest castle is about

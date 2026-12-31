@@ -1131,6 +1131,7 @@ function PlacementService:Place(player, uid, spec, again: boolean?)
 	if not entry then return false, "Item not in your inventory" end
 	local item = ItemCatalog.Get(entry.ItemId)
 	if not item or (item.Category ~= "Turret" and item.Category ~= "Structure") then return false, "That item can't be placed" end
+	if GameConfig.Castle.On and GameConfig.Castle.Replaces[item.Kind] then return false, "Build your castle from the STRUCTURES button" end
 	if self:CountFor(player) >= P.MaxPlacedPerPlayer then return false, "You have placed too many things" end
 	do
 		local maxT, maxS = require(script.Parent.LuckService):PlaceLimits(player)
@@ -1245,6 +1246,25 @@ function PlacementService:PutOn(ch, y: number)
 	d.CFrame += Vector3.new(0, y - (d.CFrame.Y - d.Size.Y / 2), 0)
 	d.Gentle = true
 	return self:DropTurret(d)
+end
+-- a turret taken off a part (a record of TakeOff) on free mount d.Mount of another host: nil when it doesn't fit there
+function PlacementService:Hang(d, host)
+	local r = d.Mount and not host.Dead and seatPlacement(d.Item, host.Model, d, nil, true)
+	if not r then return nil end
+	local c = spawnPlaced(d.Owner, d.Entry, d.Item, r, host, nil)
+	c.Kills = d.Kills or 0
+	c.Model:SetAttribute("Kills", c.Kills)
+	self:SyncLimits(d.Owner)
+	return c
+end
+-- a standing turret back onto a free mount (undo): it stays where it is when it doesn't fit there any more
+function PlacementService:HangBack(ch, host, mount)
+	local d = recordOf(ch)
+	d.Mount, d.Slot = mount, nil
+	if not seatPlacement(d.Item, host.Model, d, { ch.Model }, true) then return nil end
+	ch.Model:SetAttribute("Replaced", true)
+	self:Remove(ch, false)
+	return self:Hang(d, host)
 end
 PlacementService.CastleHost = function(_id) return nil end -- CastleService: the placed thing of castle part id (checkpoints)
 
@@ -1946,7 +1966,8 @@ end
 -- Re-creates placed things from Serialize data (no inventory needed). The ground comes first, then up the stacks (a
 -- fortress before what stands on its deck), then the turrets on their hosts, once the rooms under stacked pieces are
 -- cut down to the deck. An old turret (before GameConfig.NewTurrets) comes back as the new one that stands in for it in
--- this world (ItemCatalog.StandIn), at its place, or into the bag if that one doesn't fit there.
+-- this world (ItemCatalog.StandIn), at its place, or into the bag if that one doesn't fit there. With the castle on
+-- (GameConfig.Castle.On), the rooms and walls it takes the place of are gone and their turrets are in the bag.
 function PlacementService:Restore(player, list, world: number?)
 	local made = {}
 	local order = {}
@@ -1971,6 +1992,7 @@ function PlacementService:Restore(player, list, world: number?)
 			self:FlushDecks()
 		end
 		local item = ItemCatalog.Get(e.ItemId) or ItemCatalog.StandIn(e.ItemId, world)
+		if item and GameConfig.Castle.On and GameConfig.Castle.Replaces[item.Kind] then item = nil end
 		if item then
 			local entry = { ItemId = item.Id, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac),
 				CellFracs = type(e.CellFracs) == "table" and e.CellFracs or nil, Uid = HttpService:GenerateGUID(false),

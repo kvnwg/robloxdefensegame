@@ -7,6 +7,7 @@ local TurretKit = require(RS.Shared.Util.TurretKit)
 local ItemModels = require(RS.Shared.Util.ItemModels)
 local ShowMath = require(RS.Shared.Util.ShowMath)
 local ActPath = require(RS.Shared.Util.ActPath)
+local Eye = require(script.Parent.Eye)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
 local Pools = {}
@@ -33,6 +34,7 @@ local function takeProp(build, item, mutation: string)
 		ItemModels.TintPart(e.Part, mutation)
 		e.Part.CFrame = FAR
 		e.Part.Parent = Kit.Folder()
+		e.Cut = e.Off
 	end
 	return prop
 end
@@ -49,7 +51,10 @@ end
 local function resize(prop, f: number)
 	if math.abs(f - prop.Factor) < 0.04 * prop.Factor then return end
 	prop.Factor = f
-	for _, e in ipairs(prop.Parts) do e.Part.Size = e.Size * f end
+	for _, e in ipairs(prop.Parts) do
+		e.Part.Size = e.Size * f
+		e.Cut = CFrame.new(e.Off.Position * f) * e.Off.Rotation -- (where it is on it at this size)
+	end
 end
 
 ---------------------------------------------------------------- throws
@@ -67,9 +72,10 @@ local throws = {}
 --   On = a part (a monster's head), Off = where on it (a CFrame): it sits there until its time is over or the part is gone
 --     (points and arcs don't matter then; a splat of paint),
 --   Hops = { n, high }: small bounces on the way, n of them, the first `high` studs, each lower; OnHop(point) at each,
---   OnLeg(i, point) each time it reaches a point in between, OnEnd(point) }
+--   OnLeg(i, point) each time it reaches a point in between, OnEnd(point),
+--   Duty = its stage's (TurretFx.Director) }
 function Pools.Throw(build, item, points, times, arcs, o)
-	if #throws >= cap(Cfg.MaxThrows) then return nil end
+	if #throws >= (o.Duty.Own and Cfg.MaxThrows or Cfg.MaxThrows - Cfg.OwnThrows) then return nil end
 	local studs = o.Studs or o.Radius
 	if o.Way then o.Length = ActPath.Length(o.Way) end
 	local w = { Prop = takeProp(build, item, o.Mutation or ""), P = points, T = times, H = arcs, At = o.At, O = o, Leg = 2, Turn = o.Turn or CFrame.identity,
@@ -107,6 +113,7 @@ function Pools.Stick(throw, build, item, off: CFrame, size: number)
 	local p = takeProp(build, item, throw.O.Mutation or "")
 	resize(p, size)
 	table.insert(throw.Extra, { Prop = p, Off = off })
+	Eye.Forget(throw)
 end
 
 local function endThrow(i: number)
@@ -118,11 +125,10 @@ local function endThrow(i: number)
 	throws[#throws] = nil
 end
 
-local function put(prop, cf: CFrame, f: number, parts, cframes)
+local function put(prop, cf: CFrame, parts, cframes)
 	for _, e in ipairs(prop.Parts) do
 		table.insert(parts, e.Part)
-		local off = e.Off
-		table.insert(cframes, cf * CFrame.new(off.Position * f) * off.Rotation)
+		table.insert(cframes, cf == FAR and FAR or cf * e.Cut)
 	end
 end
 
@@ -186,6 +192,7 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 			continue
 		end
 		local f = r / o.Radius
+		local was = w.Prop.Factor
 		resize(w.Prop, f)
 		local mid = at + UP * up
 		if w.Bend then -- (sent on: from where it was drawn last it eases over to its new way)
@@ -203,17 +210,24 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 		end
 		w.Last = mid
 		local cf = root and root.CFrame * o.Off or CFrame.new(mid) * w.Turn
-		if Kit.Near(mid, Cfg.ThrowFar) then
+		-- (always every frame, whatever the director says: it hits where it is seen)
+		local n = #parts
+		if Kit.Near(mid, Cfg.ThrowFar) and Eye.Sees(mid, 2 * r + 2) then
 			w.Shown = true
-			put(w.Prop, cf, w.Prop.Factor, parts, cframes)
-			for _, e in ipairs(w.Extra) do
-				put(e.Prop, cf * CFrame.new(e.Off.Position * f) * e.Off.Rotation, e.Prop.Factor, parts, cframes)
+			if was ~= w.Prop.Factor then Eye.Forget(w) end
+			if Eye.Moved(w, cf, r, Eye.Small(mid)) then
+				put(w.Prop, cf, parts, cframes)
+				for _, e in ipairs(w.Extra) do
+					put(e.Prop, cf * CFrame.new(e.Off.Position * f) * e.Off.Rotation, parts, cframes)
+				end
 			end
 		elseif w.Shown then
 			w.Shown = false
-			put(w.Prop, FAR, 1, parts, cframes)
-			for _, e in ipairs(w.Extra) do put(e.Prop, FAR, 1, parts, cframes) end
+			Eye.Forget(w)
+			put(w.Prop, FAR, parts, cframes)
+			for _, e in ipairs(w.Extra) do put(e.Prop, FAR, parts, cframes) end
 		end
+		o.Duty.Moved += #parts - n
 		i += 1
 	end
 end
@@ -223,15 +237,15 @@ local cubePool, cubes = {}, {}
 
 -- A cube that lives `seconds`: o = { V (studs a second), G (pull down), Spin (turns a second), Glow, Shrink (default true: it
 -- gets smaller over the last third) }
-function Pools.Cube(at: CFrame, size: number, colour: Color3, seconds: number, o)
-	if #cubes >= cap(Cfg.MaxCubes) then return nil end
+function Pools.Cube(at: CFrame, size: number, colour: Color3, seconds: number, o, duty)
+	if #cubes >= cap(duty.Own and Cfg.MaxCubes or Cfg.MaxCubes * 0.75) then return nil end
 	local p = table.remove(cubePool) or Kit.Part(Vector3.one)
 	p.Name = "ShowCube"
 	p.Size = Vector3.one * size
 	p.Color = colour
 	p.Material = o and o.Glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	local c = { P = p, CF = at, Size = size, Now = size, T0 = Kit.Clock(), D = seconds, V = o and o.V or Vector3.zero, G = o and o.G or 0,
-		Spin = o and o.Spin or 0, Shrink = not (o and o.Shrink == false) }
+		Spin = o and o.Spin or 0, Shrink = not (o and o.Shrink == false), Duty = duty }
 	table.insert(cubes, c)
 	return c
 end
@@ -259,9 +273,17 @@ local function stepCubes(parts, cframes)
 		end
 		local cf = CFrame.new(c.CF.Position + c.V * t - UP * (0.5 * c.G * t * t)) * c.CF.Rotation
 		if c.Spin ~= 0 then cf *= CFrame.Angles(t * c.Spin * 6.28, t * c.Spin * 4.1, 0) end
-		table.insert(parts, c.P)
-		table.insert(cframes, cf)
 		i += 1
+		if Eye.Sees(cf.Position, c.Size) then
+			if not Eye.Moved(c, cf, c.Size, Eye.Small(cf.Position)) then continue end
+			table.insert(parts, c.P)
+			table.insert(cframes, cf)
+			c.Duty.Moved += 1
+		elseif c.EyeP then
+			Eye.Forget(c)
+			table.insert(parts, c.P)
+			table.insert(cframes, FAR)
+		end
 	end
 end
 
@@ -271,7 +293,7 @@ local beamPool, beamCount = {}, 0
 function Pools.Beam()
 	local b = table.remove(beamPool)
 	if b then return b end
-	if beamCount >= cap(Cfg.MaxBeams) then return nil end
+	if beamCount >= Cfg.MaxBeams then return nil end
 	beamCount += 1
 	local anchor = Kit.Anchor() -- (at the world's origin: an attachment's Position is a point of the world)
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
@@ -287,7 +309,7 @@ function Pools.Beam()
 end
 
 function Pools.FreeBeam(b)
-	b.Beam.Enabled = false
+	b.Beam.Enabled, b.On = false, nil
 	table.insert(beamPool, b)
 end
 

@@ -22,6 +22,7 @@ local TweenService = game:GetService("TweenService")
 
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
+local CastleTough = require(ReplicatedStorage.Shared.Util.CastleTough)
 local RP = require(ReplicatedStorage.Shared.Data.RollPresentation)
 local UIKit = require(script.Parent.UIKit)
 local AudioController = require(script.Parent.AudioController)
@@ -242,7 +243,8 @@ function RollController:Start()
 	local turretsBtn, setTurretCount = bigButton("TurretsButton", "Turret", "TURRETS", B.ButtonX or 0.27,
 		"Turrets: the turrets in your bag. Place, sell or reroll them.", B.TurretsColor or Color3.fromRGB(200, 126, 52), B.TurretsModel)
 	local structuresBtn, setStructureCount = bigButton("StructuresButton", "Structure", "STRUCTURES", 1 - (B.ButtonX or 0.27),
-		"Structures: walls, rooms, platforms and spiked rings in your bag. Place or sell them.",
+		CastleTough.On() and "Structures: build your castle and place what you rolled for it"
+			or "Structures: walls, rooms, platforms and spiked rings in your bag. Place or sell them.",
 		B.StructuresColor or Color3.fromRGB(58, 130, 220), B.StructuresModel)
 
 	-- ROLL: dark hexagon with a dice icon and a soft pulsing glow
@@ -318,10 +320,13 @@ function RollController:Start()
 		local st, sl = player:GetAttribute("StructuresPlaced") or 0, player:GetAttribute("StructureLimit") or 3
 		-- every turret slot holds one of your best (TurretHotbarController sets BestTurretsPlaced; user request
 		-- 2026-12-19, "if the 3 best turrets are already in the field, it should say that")
+		local built = ("Structures %d/%d"):format(st, sl)
+		local rs = ReplicatedStorage:FindFirstChild("RunState")
+		if rs and rs:GetAttribute("CastleSize") then built = ("Castle %d/%d"):format(rs:GetAttribute("CastleUsed") or 0, rs:GetAttribute("CastleSize")) end -- (GameConfig.Castle.On)
 		if player:GetAttribute("BestTurretsPlaced") == true then
-			limitLabel.Text = ("Best %d placed  ·  Structures %d/%d"):format(t, st, sl)
+			limitLabel.Text = ("Best %d placed  ·  %s"):format(t, built)
 		else
-			limitLabel.Text = ("Turrets %d/%d  ·  Structures %d/%d"):format(t, tl, st, sl)
+			limitLabel.Text = ("Turrets %d/%d  ·  %s"):format(t, tl, built)
 		end
 		-- a run slot opened (every 25 waves cleared, user request 2026-12-18): the button bounces
 		local runState = ReplicatedStorage:FindFirstChild("RunState")
@@ -335,6 +340,10 @@ function RollController:Start()
 	for _, k in ipairs({ "TurretsPlaced", "TurretLimit", "StructuresPlaced", "StructureLimit", "BestTurretsPlaced" }) do
 		player:GetAttributeChangedSignal(k):Connect(refreshLimits)
 	end
+	for _, k in ipairs({ "CastleUsed", "CastleSize" }) do
+		runState:GetAttributeChangedSignal(k):Connect(refreshLimits)
+	end
+	require(script.Parent.CastleToughUI).Tag(structuresBtn) -- how tough the castle is (only with GameConfig.Castle.On)
 	refreshLimits()
 	task.spawn(function()
 		while equipBtn.Parent do
@@ -365,7 +374,7 @@ function RollController:Start()
 				local it = type(e) == "table" and ItemCatalog.ById[e.ItemId]
 				if it and it.Category == "Turret" then
 					turrets += 1
-				elseif it and it.Category == "Structure" then
+				elseif it and it.Category == "Structure" and not CastleTough.Replaced(it) then -- (with the castle on: what one can still place)
 					structures += 1
 				end
 			end
@@ -484,7 +493,11 @@ function RollController:Start()
 		openKind("Turret")
 	end)
 	structuresBtn.Activated:Connect(function()
-		openKind("Structure")
+		if require(ReplicatedStorage.Shared.Data.GameConfig).Castle.On then -- the castle's build screen (castle step 2)
+			require(script.Parent.CastleBuildController).Toggle()
+		else
+			openKind("Structure")
+		end
 	end)
 	refresh()
 end

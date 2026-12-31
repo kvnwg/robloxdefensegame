@@ -466,6 +466,22 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### Castle step 2: the build screen (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
+Plan, critique and pictures: `castle/build-screen/NOTE.md`; what it shares with the cube looks: `castle/BUILD.md` Part G. With the switch on, STRUCTURES and B open it instead of the panel and the tray.
+- **Client:** `Controllers.CastleBuildController` (tools, mouse, thumb, gamepad), `CastleBuildUI` (shelf of shapes, PARTS LEFT, floor stepper, actions), `CastleGhost` (the see-through part, doorways,
+  ladders, turret places, the drop), `CastleMirror` (what the server says stands, and what was asked for but isn't answered yet). Numbers `Data.CastleBuild`.
+- **Shared:** `Util.CastlePreview` (what would come or close with a part), `Util.CastleHistory` (40 steps of undo). **Server:** `CastleService` Move, Turn, Undo; `PlacementService:Hang/HangBack`
+  (turrets keep their mounts when a part moves).
+- **Tests:** `tools/castle/screen_tests.luau` (also `touch`), `preview_tests.luau`; pictures `screen_shots.luau`, `screen.js`.
+- **What was rolled:** the shelf's last card turns it over (PARTS / ROLLED): rings, fences, arches, bells and barracks are placed, moved and bagged from here (`BuildController.Begin` / `BeginMove` with a
+  `Screen`). Walls, barricades, rooms and platforms can't be placed any more (`Castle.Replaces`, the server refuses too) and leave a full bag first. **Toughness** (`Util.CastleTough`, `CastleToughUI`): the best
+  structure rolled in the run, top right with its picture, a tag on the STRUCTURES button, "CASTLE 5.37K -> 695K" under the roll slot when a roll beats it. Old checkpoints: rolled walls and rooms go, turrets on
+  them are in the bag, the best structure in it is the toughness (`CastleService:FromOld`).
+- **Camera** (`CastleCamera`, `Util.CastleView`, `CastleFade`): from above between waves, on foot in a fight (a hit brings you back), V changes; floors above the chosen one turn see-through (model attribute `Fade`).
+- **Moved out of `InventoryController`, used with the switch off too:** `Controllers.ItemPicture` (an item's picture on its card), `Util.ItemStat` (its one number).
+- **More tests:** `rolled_tests.luau`, `view_tests.luau` (both also `touch`).
+- **Not yet:** saved designs on the shelf, ghosts of other players. Keep the switch off.
+
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
 Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jpg` (plain boxes, not the look).
 - **Shared:** `Data.CastleParts.Build` (the eight shapes), `GameConfig.Castle`, `Util.CastleGrid` (lattice, what is solid), `CastleJoin` (snapping, `Spot` and `Check`), `CastleGraph` (what stands,
@@ -498,6 +514,22 @@ Contract `docs/design-review/piloting/PLAN.md` ("A new way, step by step"), film
 - **Tools:** `pilot_tests.luau` (server), `cockpit_tests.luau` (the pilot's side with the real ManningController), `robot.luau` (idle, average and perfect players), bench `-pIdle`,
   `-pAverage`, `-pPerfect`, films `pictures.sh pilot <Id>`.
 - **Known:** total damage of a perfect player is above 2.25x (Toaster up to 2.76x, Tube Man 2.66x the same turret with nobody on it); being brought down with the next eight.
+
+### Many turret shows at once (2026-12-31, in `src/`, not in Studio yet; D40)
+How, numbers and pictures: `castle/turrets/NOTE.md` "Many shows at once".
+- **Budget:** all shows on a client share `Data.TurretShow.Budget` (parts moved a frame: 900 desktop, 500 phone, 400 with Performance). `TurretFx.Director` makes other players' shows simpler first (fewer
+  loose cubes, posed every 2nd or 3rd frame), then your own (at most step 2); the one you pilot never. The old caps took whole parts of shows away; they are only a stop now.
+- **Seen or not:** `TurretFx.Eye` leaves alone what is out of the picture or moved less than about half a pixel. `MonsterFx.Kit` writes a ring only where it changed and doesn't move chunks that lie still.
+- **Turns:** Moon Winch, Star Bear, Land Whale and Playtime's tower ask for the lane (`Services.ActTurns`), wait at most 4 s and do smaller things meanwhile; no damage is lost. They stay off the castle with
+  `ActAim.Clear` / `Wall`. Not yet: Boss on a Leash, Tornado Jar, Pocket Black Hole.
+- **Measured outside Studio** (wave 90, 300 monsters): six turrets of one player 645 -> about 445 parts a frame, 24 turrets of four players 1,608 -> about 745. The scripts themselves take as long as before.
+- **Test:** `tools/turrets/crowd_of_shows.luau a|b [low|phone|full|cover] [seconds]`.
+
+### Piloting: the first four Rares (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+The Fisherman (hook one, swing it, drop it on the others), Jack-in-the-Box (turn his handle in circles, POP), Hornet Hive (the swarm is your cursor), The Frog King (tongue, then JUMP and bounce).
+Films and critique: `docs/design-review/piloting/NOTE.md` "The Rares". New: `Util.PilotMoves` (something that goes after your pointer, the same on server and client), `Controllers.PilotAim` (camera
+over the shoulder, the spot in the middle), `TurretFx.Heads`, `k:Label(text)` (the button's word changes). With a pilot the hive needs 10 kills or 150 stings for a new hornet.
+- **Known:** on phones Jack's box lies partly under the menu tiles and the POP button (being fixed); the cap of 2.25x total damage comes with the next lot of ways.
 
 ### New turrets, group 3b, second half (2026-12-31, in `src/`, not in Studio yet; D40)
 MoonWinch, LandWhale, FlyingSaucer, StarBear (Cosmic), Playtime (Infinite); pictures and critique: `castle/turrets/group-3b-4.jpg`, `-5.jpg`, `-6.jpg`, `NOTE.md`. 50 of the 54 are

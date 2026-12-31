@@ -220,6 +220,9 @@ Two files, named after the Id: the data `Shared/Turrets/<Id>.lua` (copy `RockGoa
    plain numbers and strings), take it back in `Load(t, saved)`: it survives a move, a fall and a checkpoint.
 10. Say what happens with `t:Show("Name", ...)`, at least every 2 s in a fight, and list the shows in the act's header for the client
    builder. Then `lune run tools/turrets/bench.luau <Id>` until it prints "all good", and `lune run tools/turrets/act_tests.luau`.
+11. Does your big thing fill the lane for a second or more (a moon, a whale, a tower)? Ask first: `if ActTurns.Ask(t, now, where, studs, seconds)
+   then` do it, else one more of your small things and ask again next time (`Services.ActTurns`; it never says no for longer than 4 s, and what isn't
+   spent stays in the purse). `function X.Stop(t) ActTurns.Leave(t) end`.
 
 ```lua
 -- Popgun (Shared.Turrets.Popgun): lobs a cork that bangs in the crowd. Shows: Cork(from, to, seconds); Bang(where, monsters hit).
@@ -442,8 +445,11 @@ return Show
    `s:Carry(m, seconds, fn(k, t, h))` = where a monster that was taken is drawn meanwhile: the CFrame of its middle, nil = hidden (`h.Size` = how
    big it is). It lands by itself.
 9. Your own fields in `s` must not have the names of the stage's functions (`s.End`, `s.Point`, `s.Room` ...) or lists (`s.Plays`, `s.State` ...).
-   `s.Big` is `{ At, R }` and nothing else: where its big thing is when that isn't at the turret, so the show goes on while that is in view. In the
-   turret's `Act` these names mean something to the engine: Always, Ask, Bank, Copies, Every, Films, Full, Grow, Height, Lob, Rider, Shy, Tags.
+   `s.Big` is `{ At, R }` and nothing else: where its big thing is when that isn't at the turret, so the show goes on while that is in view.
+   Nobody promises you every frame: with many shows at once other players' turrets are posed every second or third one, and get fewer
+   loose cubes (`TurretFx.Director`; `Data.TurretShow` Budget). So pose from `now` or `dt`, never count frames, and expect `s:Cube` to give nil. What
+   is out of the picture, or moved less than a pixel, isn't moved at all. `lune run tools/turrets/crowd_of_shows.luau a` says what it all costs.
+   In the turret's `Act` these names mean something to the engine: Always, Ask, Bank, Copies, Every, Films, Full, Grow, Height, Lob, Rider, Shy, Tags.
 
 **Looking at it.** Pictures decide, not the code: look, write down what looks cheap, fix it, look again, at least twice.
 - `tools/turrets/pictures.sh look <Id> ...` draws it close by, beside a player at its real size, on a phone 45 studs away and on a
@@ -456,7 +462,7 @@ return Show
 - `tools/turrets/own_tests.luau <Id>`: what only this turret does (a second door that finds no room, an egg that is picked up). Add a section for
   yours when it does something no other turret does. `tools/turrets/planes.luau <Id>`: two colours in one plane (they flicker).
 - `lune run tools/turrets/model_tests.luau <Id>`: parts, names, foot, nobody's double, a handler for everything the act sends.
-  `lune run tools/turrets/show_tests.luau` (or a quarter of it: `1/4` to `4/4`): runs every act against its show, a horde and a lone boss; a wrong name or argument, a warning, or something left in
+  `lune run tools/turrets/show_tests.luau` (or a sixth of it: `1/6` to `6/6`): runs every act against its show, a horde and a lone boss; a wrong name or argument, a warning, or something left in
   the air fails. `lune run tools/turrets/act_tests.luau` also puts every turret on a wall's side, mans it, moves it and sells it in mid-act;
   `lune run tools/turrets/turret_tests.luau <Id>` checks that a gunner's aim counts and that nothing is left behind after 24 sales.
 - Not seen outside Studio: how the sounds fit, particles and beams in the game's light, the real monsters.

@@ -326,3 +326,92 @@ The old structures still go beside it; the build screen is the next step, so par
 - **Special rooms.** A shape in `Data.CastleParts.Build` with a `Kind` of its own; `Cost`, `Health`, `Mounts` are data. What rolls them and
   what they do is PROPOSAL's.
 - **The switch.** Old structures go, old checkpoints give their turrets back, the balance model counts castles.
+
+## Part G: castle step 2, the build screen (behind the same switch)
+How it looks and why, pictures, critique: `build-screen/NOTE.md`. Place, see what comes, change what stands, what was rolled, toughness and
+the building camera are here; designs and co-op ghosts come next.
+
+**Files.** Data `CastleBuild` (all its numbers). Util `CastlePreview` (rows, what would come down or along, ways that will open, marks
+for turrets; plain maths), `CastleHistory` (undo). Controllers `CastleBuildController` (what you do), `CastleBuildUI` (the buttons),
+`CastleGhost` (what is drawn at the castle), `CastleMirror` (the castle as this client sees it). Changed: `CastleService` (rows, groups,
+undo, redo), `CastleState` (`Try`: would it fit, without changing anything; `CanWay`), `CastleWays` (can pause, so a frame never waits
+for it), `PlacementService` (`HangBack`: a turret back where it hung), and with the switch on `RollController` (STRUCTURES) and
+`BuildController` (B) open this screen.
+
+**The same rules on both sides.** The ghost is green when `CastleState.Try` says yes, which is what the server runs. A part counts as
+standing the moment it is placed (`CastleMirror.Expect`), so the next one clicks onto it on a slow line too; the server's no takes it
+away again with the reason.
+
+**What the looks and the build screen share:**
+- **Who draws what.** Whoever draws the castle draws every part that has a model. The build screen draws the part in your hand, the
+  one that drops in, frames, marks and outlines, all in `workspace.ClientBuild.Castle`.
+- **Dropping in.** A part you place drops in as the build screen's own copy; the model that comes from the server meanwhile gets the
+  attribute `Held` = true (only on this client) until the copy is down (about 0.35 s; in a row each a little later). **Whoever draws the castle in cubes shows nothing of
+  a model while it has `Held`** (listen to the attribute, it goes to nil) and doesn't play a way in of its own for a part whose
+  `Builder` is this player and whose `BuiltAt` is less than 2 s ago. Parts of a design or of another player come without a drop: how they come is the looks'.
+- **Finer ghosts.** `CastleGhost.Draw = function(part, cuts) -> { { CFrame, Size, Color } } or nil` (space of the part's cells, as
+  `CastleBody.Things`): set it and the ghost and the drop look like your shapes. At most about 40 boxes a part: up to 24 are drawn at once.
+- **Outlines** are Highlights on the models (pointed at: white; about to come down: red). A model has to hold what is drawn of it,
+  or the outline is that of the invisible box: tell me where the cubes hang if it isn't in the model.
+- **Faded.** Parts turn see-through while one builds: where one that is carried away stands, what is over the floor one builds on, what the
+  camera has flown into. The model then has the attribute **`Fade`** = 0..1 (how see-through, in about 5 steps; nil = whole; only on this client;
+  turrets that hang on such a part have it too). `CastleFade` also sets `LocalTransparencyModifier` on the model's parts, so cubes that hang in the model
+  need nothing. **Cubes that hang elsewhere, or that are made new meanwhile, take it from `Fade`.**
+- **Health follows the toughness.** RunState `CastleTough` is what a wall takes; when it rises (only between waves) every part's `MaxHealth` and
+  `Health` rise with it. That is not a repair: the looks have nothing to show for it.
+- **Attributes on a part's model,** new: `Builder` (UserId), `BuiltAt` (server time), `PartNow` (the storey it lies on now, once it has
+  fallen; nil before: `PartLevel`). RunState `CastleShut` and `CastleOpen`: the ways walled up or opened by hand. Player `CastleUndo`,
+  `CastleRedo` (steps), on this client `CastleBuilding` (the screen is open).
+- `Castle.Plain` stays true until the cubes know all eight shapes; the shelf's pictures come from `CastleGhost.Boxes`.
+
+**Decisions:**
+- **A wall turned by 45 degrees is on the same card.** Seven cards, not eight: R turns the wall in eight steps.
+- **A row** starts after 12 studs of pulling, follows the pointer in eight directions, at most 24 parts. More than there is room for: those that
+  fit are green and are placed, the rest is red. One undo takes the whole row back.
+- **TAKE DOWN** with more than one part to come down asks for a second press and shows them in red. One part goes at once: undo has it back.
+- **In a fight** one can place new parts (`Part F`), nothing else; the buttons are grey and the reason stands at the part.
+- **Undo** 40 steps a player and run (`Castle.Steps`), in co-op one's own only. Turrets that hung on what comes back hang there again.
+- **A step that can't be taken back** (somebody has built there since) says why and is left out the second time.
+- **On a phone** jumping is off while one builds: the green tick stands where that button is.
+- **The wave card stays,** START too; roll bar, hotbar, side buttons and trays are away while one builds. Auto Roll goes on.
+
+**Tests** (Lune): `preview_tests` (rows in all directions, 40 castles turned part by part, ways and reasons), `service_tests` and
+`state_tests` (undo, rows, groups), `screen_tests` and `screen_tests touch`: the real screen in a pretend client against the real
+service, by mouse, keys, gamepad and thumb, over a slow line, with a server that says no.
+**Cost** (Lune, no native code, 60 parts): "would it fit" 1.7 ms when the pointer has moved, all ways 22 ms in pieces of at most 2.2,
+spread over frames (`Work.Budget`).
+
+**Only Studio can show:** how the snap and the drop feel, the sounds, the Highlight lines, thumbs on a real phone, whether 60 parts and a
+ghost stay smooth on a phone, whether MAN TURRET and other prompts stay away meanwhile.
+**To try it:** `GameConfig.Castle.On = true`, a solo run, press STRUCTURES (or B).
+
+### What was rolled, and how tough the castle is
+**Files.** Util `CastleTough` (from which roll, the number written short), `ItemStat` (the one line under an item's name), Controllers `CastleToughUI`
+(the card top right, the small one on STRUCTURES), `ItemPicture` (an item's 3D picture and its name with its mutation). `BuildController` can work inside
+another screen: `Begin(entry, { Screen = s })` and `BeginMove(model, s)`. The ghost, the checks and the requests stay its own; `s` shows what it says (SetStatus,
+SetCount, Flash, ...) and `s.Ray()` says where one points. So rings and bells follow exactly the rules they had.
+- **`Castle.Replaces`** (Wall, Barricade, Room, Platform) aren't placed any more: not by hand, by EQUIP BEST or from the tray; the server refuses them. They
+  are rolled, sold and shown in the bag as before. When the bag is over its limit they go before anything that can still be used.
+- **Toughness** is that of the best structure rolled in the run, whatever its kind: `Castle.Toughness` (BUILD.md part F). RunState `CastleTough` and
+  `CastleToughFrom` ("ItemId|Mutation|Trait") are what counts now; `CastleNext` and `CastleNextFrom` what will count when the wave ends. Selling that structure
+  later changes nothing.
+- **Old checkpoints** (from before the castle): rolled walls, rooms and platforms that stood are gone, turrets on them go back into the bag, rings, fences, arches, bells and
+  barracks stand where they stood. What was in the bag stays there.
+- Turrets are still placed from the hotbar (outside this screen). One that stands can be moved or put into the bag on the ROLLED side.
+
+### The building camera
+**Files.** Util `CastleView` (the maths), Controllers `CastleCamera` (the camera and what moves it), `CastleFade` (see-through), `CastleGhost.Sides` (the red
+arrows), `SideMarkerController` (its pins stay while `CastleBuilding`).
+- **Between waves** the screen opens from above, **in a fight** on foot; V (gamepad: the left stick pressed, phone: the button) changes over. In a break it is
+  remembered for the next time. A hit in a fight brings you back to yourself.
+- **It opens** with the whole castle on the screen and the open sides at the top; opened again it is where you left it.
+- **It moves** like this: WASD, arrows, thumb stick: over the castle (Shift: twice as fast). Right mouse button, one finger, right stick: turn. Wheel, two fingers: nearer and
+  farther (gamepad: right stick pressed). It stays within 115 studs of the middle and out of hills; it flies through the castle, whose parts turn see-through round it.
+- **The character stands still** meanwhile: its own controls run, `CastleCamera` says "don't move" right after them. Monsters can hurt it.
+- **`CameraType`** is Scriptable while it is up and Custom after. A cutscene takes the camera and gives it back; if the screen was closed meanwhile, it goes to the
+  player. Death, the end of the run and the lobby free it at once.
+- **Nothing built yet:** the first wall hangs in the middle of the plaza, across the way the monsters come, until the mouse moves.
+- **`Snap.On`**: a wall or a bridge that goes on from another one's end in one line counts 4 studs nearer than one beside it.
+- **On a phone** the next ghost hangs beside the part just placed, so the green tick alone builds a row.
+
+**Tests:** `rolled_tests` and `view_tests`, each also with `touch`: the real controllers against the real services.
