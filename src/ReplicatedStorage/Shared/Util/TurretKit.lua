@@ -305,6 +305,7 @@ function TurretKit:Group(name: string, parent: string?, x: number, y: number, z:
 		end
 	end
 	m.Parent = self:Parent(parent)
+	if self.Loose then self.Pivots[m] = { Name = name, Outer = parent, At = cf } end
 	self.Groups[name] = m
 	table.insert(self.Order, name)
 	return name
@@ -353,16 +354,21 @@ function TurretKit.Build(item, model): boolean
 end
 
 -- A loose thing a show throws, rolls or carries (a boulder, a slice of toast), written with the same kit round its own
--- middle. Returns a list of { Part, Off = where it is from the middle }: the parts have no parent yet.
+-- middle. Returns a list of { Part, Off = where it is from the middle }: the parts have no parent yet. Its groups (k:Group, for
+-- s:Actor) are in list.Groups, outer ones first: { Name, Outer, At = the pivot from the middle }; a part's own one is its Group.
 function TurretKit.Prop(build, item)
 	local folder = Instance.new("Folder")
 	local k = new(folder, item, 0)
-	k.Loose = true
+	k.Loose, k.Pivots = true, {}
 	build(k)
-	local list = {}
+	local list = { Groups = {} }
 	for _, p in ipairs(folder:GetDescendants()) do
-		if p:IsA("BasePart") then table.insert(list, { Part = p, Off = p.CFrame, Size = p.Size }) end
+		if p:IsA("BasePart") then
+			local g = k.Pivots[p.Parent]
+			table.insert(list, { Part = p, Off = p.CFrame, Size = p.Size, Group = g and g.Name })
+		end
 	end
+	for _, name in ipairs(k.Order) do table.insert(list.Groups, k.Pivots[k.Groups[name]]) end
 	for _, e in ipairs(list) do e.Part.Parent = nil end
 	folder:Destroy()
 	return list

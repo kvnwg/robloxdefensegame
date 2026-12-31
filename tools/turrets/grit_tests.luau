@@ -311,6 +311,113 @@ do
 	problems(W, "take")
 end
 
+---------------------------------------------------------------- ... and back somewhere else (Take's To)
+do
+	local W = longLane(1, 600)
+	local E, eater = W.Enemy, { Name = "eater" }
+	local function fresh(z, m)
+		m = m or {}
+		m.Health, m.At = 100, W.V3(0, 0, z or -300)
+		local s = W.Spawn(m)
+		W.Step(DT)
+		return s
+	end
+	local function wait(s) for _ = 1, 30 * s + 2 do W.Step(DT) end end
+	local function untilBack(s)
+		for _ = 1, 70 do
+			if not s.Gone then return end
+			W.Step(DT)
+		end
+	end
+	-- a point: known at once, paid at once, reached when the time is over
+	local s = fresh()
+	local from = s.Ground
+	local got, out = E:Take(s, "Hooked", 1, eater, { To = from + W.V3(0, 0, -20) })
+	check("to: 20 studs back, told at once", near(got, 1) and out and near(out.Z, from.Z - 20, 1e-3), out)
+	check("to: paid from Move", near(s.Grit.Move, 16, 0.1), s.Grit.Move)
+	check("to: until then it is where it was", flat(W, s.Ground - from) < 1e-6)
+	untilBack(s)
+	check("to: it comes out there and walks on", near(s.Ground.Z, from.Z - 20, 1.5) and E:GetEnemies()[s.Model] == s, s.Ground.Z - from.Z)
+	check("to: its model is there too", near(s.Root.CFrame.Z, s.Ground.Z, 0.5), s.Root.CFrame.Z)
+	wait(1)
+	check("to: it goes on along its way", s.Ground.Z > from.Z - 14, s.Ground.Z - from.Z)
+	-- not enough allowance left: only part of the way
+	s = fresh()
+	from = s.Ground
+	got, out = E:Take(s, "Hooked", 0.5, eater, { To = from + W.V3(0, 0, -90) })
+	check("to: as far along as it can pay for (36 studs)", near(out.Z, from.Z - 36, 1e-3), out.Z - from.Z)
+	wait(4)
+	from = s.Ground
+	got, out = E:Take(s, "Hooked", 0.5, eater, { To = from + W.V3(0, 0, -30) })
+	check("to: the next time only what came back since (9 studs)", got > 0 and from.Z - out.Z > 5 and from.Z - out.Z < 11, from.Z - out.Z)
+	wait(0.5)
+	s = fresh()
+	E:Move(s, s.Ground + W.V3(0, 0, -36), 0, 0.3)
+	wait(0.4)
+	from = s.Ground
+	got, out = E:Take(s, "Hooked", 0.5, eater, { To = from + W.V3(0, 0, -30) })
+	check("to: nothing left: where it was", got > 0 and flat(W, out - from) < 1e-6, out)
+	untilBack(s)
+	check("to: and there it is", flat(W, s.Ground - from) < 1)
+	-- a function: asked when the time is over; Back: before that
+	s = fresh()
+	from = s.Ground
+	local asked = 0
+	got, out = E:Take(s, "Rolled", 1, eater, { To = function(m) asked += 1 return m.Ground + W.V3(3, 0, -12) end })
+	check("to: a function isn't asked yet", got > 0 and out == nil and asked == 0)
+	untilBack(s)
+	check("to: asked once, at the end", asked == 1 and near(s.Ground.X, 3, 0.5) and near(s.Ground.Z, from.Z - 12, 1.5), s.Ground)
+	s = fresh()
+	from = s.Ground
+	local back = 0
+	E:Take(s, "Rolled", 2, eater, { To = function() error("not this one") end, OnBack = function() back += 1 end })
+	check("back: not for others", E:Back(s, {}) == false and s.Gone ~= nil)
+	check("back: at once, where it is told", E:Back(s, eater, from + W.V3(0, 0, -10)) and s.Gone == nil and near(s.Ground.Z, from.Z - 10, 1e-3)
+		and near(s.Position.Z, from.Z - 10, 1e-3) and E:GetEnemies()[s.Model] == s and back == 1)
+	check("back: only once", E:Back(s, eater) == false)
+	wait(0.1)
+	check("back: walks on, nothing stays held", E:HeldCount() == 0 and s.Ground.Z > from.Z - 10)
+	-- the turret goes: where it was
+	s = fresh()
+	from = s.Ground
+	E:Take(s, "Hooked", 2, eater, { To = from + W.V3(0, 0, -20) })
+	E:Release(eater)
+	check("to: the turret goes: at once, where it was", s.Gone == nil and flat(W, s.Ground - from) < 1e-6)
+	-- a function that breaks or gives nothing
+	s = fresh()
+	from = s.Ground
+	E:Take(s, "Rolled", 0.5, eater, { To = function() return nil end })
+	untilBack(s)
+	check("to: a function without an answer: where it was", flat(W, s.Ground - from) < 1)
+	-- walls: never into one or through it; over it only when the arc clears it
+	local wall = W.Wall({ X = 0, Z = -400, W = 60, H = 10, D = 6 })
+	for _, c in ipairs({ { "through a wall", {}, false }, { "over it, too low", { Over = true, Arc = 6 }, false }, { "over it", { Over = true, Arc = 24 }, true } }) do
+		s = fresh(-385)
+		c[2].To = W.V3(0, 0, -412)
+		got, out = E:Take(s, "Hooked", 0.5, eater, c[2])
+		check("to: " .. c[1], got > 0 and (out.Z < -404) == c[3], out)
+		check("to: " .. c[1] .. ", never inside", not (math.abs(out.X) < 30 + 1 and math.abs(out.Z + 400) < 3 + 1), out)
+		wait(0.6)
+		E:Despawn(s)
+	end
+	W.Remove(wall)
+	-- a flyer stays a flyer
+	local f = fresh(-300, { Flying = true })
+	local high = f.Position.Y
+	E:Take(f, "Eaten", 0.5, eater, { To = f.Ground + W.V3(0, 0, -10) })
+	untilBack(f)
+	check("to: a flyer comes back flying", near(f.Position.Y, high, 1) and near(f.Ground.Z, -310, 2), f.Position)
+	-- dies in there: once, no way out paid or asked
+	local died = 0
+	E.Died.Event:Connect(function() died += 1 end)
+	s = fresh()
+	E:Take(s, "Rolled", 1, eater, { To = function() died += 100 return nil end })
+	E:Damage(s, 1e6, { Player = W.Player, Kind = "Turret", Taker = eater })
+	wait(1.5)
+	check("to: may die in there", died == 1, died)
+	problems(W, "to")
+end
+
 ---------------------------------------------------------------- (f) at random
 print("(f) at random, 12 hordes of 40")
 do
@@ -333,7 +440,14 @@ do
 				if op == 1 then E:Hold(s, "Dance", r:NextNumber(0, 5), op)
 				elseif op == 2 then E:Move(s, s.Ground + W.V3(r:NextNumber(-60, 60), 0, r:NextNumber(-60, 60)), r:NextNumber(0, 20), r:NextNumber(0, 3), op)
 				elseif op == 3 then E:Damage(s, 1, { Player = W.Player, Kind = "Turret" })
-				elseif op == 4 then E:Take(s, "Eaten", r:NextNumber(0, 5), op)
+				elseif op == 4 then
+					local to = s.Ground + W.V3(r:NextNumber(-50, 50), 0, r:NextNumber(-60, 30))
+					local how = r:NextInteger(1, 4)
+					E:Take(s, "Eaten", r:NextNumber(0, 5), op, how == 1 and { To = to } or how == 2 and { To = function() return to end } or how == 3 and { To = to, Over = true, Arc = 20 } or nil)
+					if r:NextInteger(1, 3) == 1 then
+						local v = list[r:NextInteger(1, 40)]
+						E:Back(v, op, r:NextInteger(1, 2) == 1 and v.Ground + W.V3(0, 0, -20) or nil)
+					end
 				elseif op == 5 then E:Slow(s, r:NextNumber(0, 1.5), r:NextNumber(0, 4))
 				elseif op == 6 then E:Fling(s, s.Ground + W.V3(r:NextNumber(-20, 20), 0, r:NextNumber(-30, 5)), 8, 0.7, 0.3)
 				else E:Release(op) end

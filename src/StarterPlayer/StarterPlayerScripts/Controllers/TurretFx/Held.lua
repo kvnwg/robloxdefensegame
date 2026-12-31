@@ -4,6 +4,8 @@
 --   Float (hangs in the air, paddling), Shake, Bell (dazed), Dizzy, Freeze; a kind it doesn't know looks Stuck.
 --   Gone: eaten, lifted, binned. The model is hidden and comes back with a tumble and a puff where the server puts it. It is
 --   shown again when the time passes, the attribute goes, or after GoneMax seconds, whatever happens (not when it dies in there).
+--   A show may draw it meanwhile (Held.Carry, s:Carry): hanging on a hook, flying through the air, half in a mouth. It is the
+--   monster itself, bent there from its Root, which the server leaves where it was until it comes back.
 --   ShrugAt: it shook a hold off (a short shake), so it doesn't look like a bug.
 -- Also small flames on burning monsters and drips on soaked ones. EnemyAnimController asks Of / Body / Joint for every
 -- monster it poses; monsters nothing holds cost one table look-up there.
@@ -23,6 +25,7 @@ local Held = {}
 local active = {} -- monster -> { Kind, From, Until, ... }
 local marked = {} -- burning or soaked monsters
 local count = 0
+local carries = setmetatable({}, { __mode = "k" }) -- monster -> { Fn, From, D }: where a show has it while it is gone
 
 ---------------------------------------------------------------- the poses
 -- Body(h, t, s, now) -> CFrame of the body about its joint, which is h.Feet above the soles (0 for most monsters: they turn
@@ -128,6 +131,40 @@ POSES.Back = {
 	Joint = function(_, j, v, t) return math.max(1 - t / CFG.BackSeconds, 0) * 0.8 * sin(t * 18 + j.Ph) + v * 0.3 end,
 }
 
+-- it was dropped where it comes back: flat on its back, then up again
+POSES.Land = {
+	Body = function(h, t, s)
+		local k = math.max(1 - t / CFG.LandSeconds, 0) ^ 0.7
+		local hop = math.max(0.5 - math.abs(t / CFG.LandSeconds - 0.25), 0) * 0.5 * s -- (a little bounce)
+		return CF(0, hop - (h.Feet - 0.55 * s) * k, -h.Mid * 0.6 * k) * ANG(rad(86) * k, 0, 0) * ANG(0, h.Turn * k, 0)
+	end,
+	Joint = function(_, j, v, t) return math.max(1 - t / CFG.LandSeconds, 0) * 0.9 * sin(t * 20 + j.Ph) + v * 0.3 end,
+}
+
+---------------------------------------------------------------- carried by a show
+-- fn(k, t, h) -> where the middle of the monster is in the world (a CFrame: -Z its front, y up), or nil: hidden. k = 0 to 1 over
+-- `seconds` from server time `from`, t = seconds since then, h = its measures (Size, Mid = its middle over its feet). It only
+-- counts while the server has it as Gone; past `seconds` it is hidden until it comes back.
+function Held.Carry(model, from: number, seconds: number, fn)
+	carries[model] = { Fn = fn, From = from, D = math.max(seconds, 1e-3) }
+end
+
+-- its body's pose for that, about the joint (h.Hang = where the joint is seen from the Root)
+local function carried(h, now: number): CFrame?
+	local c = carries[h.Model]
+	if not c or h.Kind ~= "Gone" then return nil end
+	local t = now - c.From
+	if t > c.D then return nil end
+	local ok, at = pcall(c.Fn, math.clamp(t / c.D, 0, 1), math.max(t, 0), h)
+	if not ok then
+		carries[h.Model] = nil
+		warn("[TurretShow] carry: " .. tostring(at))
+		return nil
+	end
+	local root = at and h.Model.PrimaryPart
+	return root and h.Hang:Inverse() * root.CFrame:ToObjectSpace(at) * h.Hang or nil
+end
+
 ---------------------------------------------------------------- for EnemyAnimController
 -- The hold on a monster, or nil.
 function Held.Of(model)
@@ -135,13 +172,17 @@ function Held.Of(model)
 end
 
 local function weight(h, now: number): number
-	if h.Kind == "Back" then return 1 end
+	if h.Kind == "Back" or h.Kind == "Land" then return 1 end
 	return math.min(clamp((now - h.From) / CFG.In, 0, 1), clamp((h.Until - now) / CFG.Out, 0, 1))
 end
 
 -- Its body's pose; carry = a power's pose it goes on (or nil).
 function Held.Body(h, s: number, carry: CFrame?): CFrame?
 	local now = workspace:GetServerTimeNow()
+	if h.Kind == "Gone" and not h.Hidden then
+		h.W = 1
+		return carried(h, now) or carry
+	end
 	local cf = carry
 	if h.Pose then
 		h.W = weight(h, now)
@@ -162,6 +203,7 @@ end
 
 -- A joint's angle (v = what its walk or idle gives). Only legs and arms are bent.
 function Held.Joint(h, j, v: number): number
+	if h.Kind == "Gone" and not h.Hidden then return 0.8 * sin(workspace:GetServerTimeNow() * 16 + j.Ph) end -- (carried: it kicks)
 	if not h.Pose then return v end
 	local now = workspace:GetServerTimeNow()
 	return v + (h.Pose.Joint(h, j, v, now - h.From, now) - v) * (h.W or 1)
@@ -201,23 +243,30 @@ local function record(model)
 	slots += 1
 	local size = tonumber(model:GetAttribute("Scale")) or 1
 	local high = tonumber(model:GetAttribute("RootHeight")) or 1.5 * size -- the Root over the ground
-	local feet = high
+	local feet, hang, body = high, CFrame.identity, nil
 	local arms, legs = 0, 0
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("Motor6D") then
 			local anim = d:GetAttribute("Anim")
-			if anim == "Body" then feet = high + d.C0.Position.Y end
+			if anim == "Body" then feet, hang, body = high + d.C0.Position.Y, d.C0, d end
 			if string.find(d.Name, "Shoulder") then arms += 1 elseif anim == "Swing" then legs += 1 end
 		end
 	end
 	if model:GetAttribute("Rig") == "Fly" then feet, high = size, size end -- (it only sags a little: it stays in the air)
-	return { Model = model, Off = {}, Size = size, Style = slots % 4 + 1, Turn = slots % 2 == 0 and 0.5 or -0.5, Feet = feet,
+	return { Model = model, Off = {}, Hang = hang, Body = body, Size = size, Style = slots % 4 + 1, Turn = slots % 2 == 0 and 0.5 or -0.5, Feet = feet,
 		Mid = math.max(high - feet, 0), Long = tonumber(model:GetAttribute("Radius")) or size, Quad = arms == 0 and legs >= 4 }
+end
+
+-- (its body back at its Root: EnemyAnimController may not pose it right away)
+local function unbend(h)
+	if h.Bent and h.Body then h.Body.Transform = CFrame.identity end
+	h.Bent = nil
 end
 
 local function drop(model)
 	local h = active[model]
 	if h then
+		unbend(h)
 		if not (h.Hidden and model:GetAttribute("Dead")) then hide(h, false) end -- (killed while it was gone: it died in there)
 		active[model] = nil
 		count -= 1
@@ -226,9 +275,13 @@ end
 
 local function finish(h, now: number)
 	if h.Kind == "Gone" then
+		-- (it was seen to the end: it was dropped there; else it pops up again)
+		local kind = h.Seen and now - h.Seen < 0.12 and "Land" or "Back"
 		hide(h, false)
-		h.Kind, h.Pose, h.From, h.Until = "Back", POSES.Back, now, now + CFG.BackSeconds
-		puff(h)
+		unbend(h)
+		h.Kind, h.Pose, h.From, h.Until, h.Seen = kind, POSES[kind], now, now + CFG[kind .. "Seconds"], nil
+		carries[h.Model] = nil
+		if kind == "Back" then puff(h) end
 		return
 	end
 	h.Kind, h.Pose = nil, nil
@@ -253,14 +306,14 @@ function Held.Read(model)
 		if h.Kind ~= kind then
 			if h.Kind == "Gone" then hide(h, false) end
 			h.Kind, h.From = kind, now
-			h.Pose = kind ~= "Gone" and (kind ~= "Back" and POSES[kind] or POSES[CFG.Unknown]) or nil
-			if kind == "Gone" then
-				puff(h)
+			h.Pose = kind ~= "Gone" and (kind ~= "Back" and kind ~= "Land" and POSES[kind] or POSES[CFG.Unknown]) or nil
+			if kind == "Gone" and not carried(h, now) then
+				if not carries[model] then puff(h) end
 				hide(h, true)
 			end
 		end
 		h.Until = til
-	elseif h.Kind and h.Kind ~= "Back" then
+	elseif h.Kind and h.Kind ~= "Back" and h.Kind ~= "Land" then
 		finish(h, now)
 	end
 end
@@ -305,6 +358,15 @@ function Held.Step(dt: number)
 				drop(model)
 			elseif h.Kind and (now >= h.Until or (h.Kind == "Gone" and now - h.From > CFG.GoneMax)) then
 				finish(h, now)
+			elseif h.Kind == "Gone" then
+				-- drawn by a show, or hidden; posed every frame (EnemyAnimController may take turns with it)
+				local at = carried(h, now)
+				hide(h, at == nil)
+				if at then
+					h.Seen = now
+					h.Bent = true
+					if h.Body then h.Body.Transform = at end
+				end
 			elseif not h.Kind and now - (h.Shrug or 0) > CFG.ShrugSeconds then
 				drop(model)
 			end

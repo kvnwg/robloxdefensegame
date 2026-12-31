@@ -13,6 +13,8 @@ return {
 	MaxCubes = 160,        -- single cubes (s:Cube) at once, all turrets together
 	MaxBeams = 40,         -- beams of light at once, all turrets together
 	SpareProps = 12,       -- thrown things of one kind kept for the next throw
+	MaxActors = 90,        -- helpers and other posed things (s:Actor) at once, all turrets together (Low: x LowShare)
+	MaxRopes = 30,         -- ropes, tongues and trunks (s:Rope) at once, all turrets together
 
 	-- the running lamps on the foot of a Mythic or rarer turret (TurretKit:Trim)
 	Lamps = { Hz = 7, Dim = 0.55 }, -- steps a second; how dark the others are
@@ -29,6 +31,7 @@ return {
 		GoneMax = 2.6,              -- a monster hidden longer than this is shown whatever the server says
 		BackSeconds = 0.5,          -- the tumble it comes back with
 		BackHigh = 1.6,
+		LandSeconds = 0.45,         -- one a show carried to the end gets up again
 		ShrugSeconds = 0.35, ShrugBy = 0.13,
 		Marks = 14, MarkHz = 4, MarkRadius = 120, -- burning and soaked monsters: how many, how often, how near
 	},

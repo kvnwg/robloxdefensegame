@@ -500,115 +500,6 @@ local function shrug(state, now)
 	state.Model:SetAttribute("ShrugAt", workspace:GetServerTimeNow())
 end
 
--- A hit stop (Damage) of `seconds`: true when the monster's grit lets it happen.
-function EnemyService:PayStop(state, seconds: number): boolean
-	local now = os.clock()
-	local g, cost = gritOf(state, now)
-	return Grit.Stop(g, now, waveNow, cost, seconds)
-end
-
--- Makes a monster stand (dance, slip, sleep, ...) for up to `seconds`; `kind` tells clients how it looks (attributes
--- HoldKind and HoldUntil, server time), `by` = what holds it (kept as state.HoldBy while it does). Returns the seconds it
--- really stands from now: less when its grit runs short, 0 when it shrugs it off, when enough others are held already
--- (Data.Grit.Share), or when it can't be held right now (in the air, underground, a Tank, a dash: NoStop).
-function EnemyService:Hold(state, kind: string, seconds: number, by): number
-	if not enemies[state.Model] or state.Burrowed or state.Knock or state.Gone or not (seconds > 0) then return 0 end
-	local now = os.clock()
-	local left = math.max((state.HoldUntil or 0) - now, 0)
-	if state.Frozen then return math.min(left, seconds) end -- a rare pull's freeze: it stands anyway
-	if state.NoStop or (not state.Held and heldCount >= Grit.MaxHeld(count)) then
-		shrug(state, now)
-		return 0
-	end
-	local g, cost = gritOf(state, now)
-	local got = Grit.Hold(g, now, waveNow, cost, seconds, left)
-	if got <= 0 then
-		shrug(state, now)
-		return 0
-	end
-	if not state.Held then
-		state.Held = true
-		heldCount += 1
-	end
-	if got > left then
-		state.HoldUntil, state.HoldBy = now + got, by
-		state.Model:SetAttribute("HoldKind", kind)
-		state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow() + got)
-	end
-	return got
-end
-
--- Takes a monster off the lane (eaten, lifted, abducted, in the bin) for up to `seconds`, never longer than
--- Data.TurretActRules Hit.MaxGone, paid like a hold. It is NOT a kill and does no damage: it stays alive, still counts for
--- the wave, and comes back where it was when the time is over (onBack(state) then), whatever happens to the one that took
--- it (Release brings it back early). While it is away nothing can target or hurt it but `by`, the placed turret that took
--- it (source.Taker). Attributes for clients: HoldKind "Gone", HoldUntil and GoneKind = `kind`. Returns the seconds it is
--- gone, or 0: bosses and Tanks are never taken, nor one in the air, underground, with no grit left or only just back.
-function EnemyService:Take(state, kind: string, seconds: number, by, onBack): number
-	if not enemies[state.Model] or state.Burrowed or state.Knock or state.Gone or state.Frozen or not (seconds > 0) then return 0 end
-	local now = os.clock()
-	if state.Data.IsBoss or state.NoStop or state.NoFling or now < (state.NextTake or 0) or (not state.Held and heldCount >= Grit.MaxHeld(count)) then
-		shrug(state, now)
-		return 0
-	end
-	local most = TurretActRules.Hit.MaxGone
-	local g, cost = gritOf(state, now)
-	local got = math.min(Grit.Hold(g, now, waveNow, cost, math.min(seconds, most), math.max((state.HoldUntil or 0) - now, 0)), most)
-	if got <= 0 then
-		shrug(state, now)
-		return 0
-	end
-	if powers and state.Drive then powers.Interrupt(state) end -- a charge or a fuse is cut short
-	if not state.Held then
-		state.Held = true
-		heldCount += 1
-	end
-	state.HoldUntil, state.HoldBy = math.max(state.HoldUntil or 0, now + got), by
-	state.Gone = { By = by, Until = now + got, OnBack = onBack }
-	targetable[state.Model] = nil
-	state.Model:SetAttribute("GoneKind", kind)
-	state.Model:SetAttribute("HoldKind", "Gone")
-	state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow() + got)
-	return got
-end
-
--- A taken monster is back on the lane, where it was (a structure placed there meanwhile pushes it out: pushOut).
-local function comeBack(state, now)
-	local gone = state.Gone
-	state.Gone, state.NextTake = nil, now + (TurretActRules.Hit.TakeAgain or 0)
-	if not enemies[state.Model] then return end
-	targetable[state.Model] = state
-	state.HoldUntil = math.min(state.HoldUntil or now, now)
-	state.NextScan, state.NextRepath = 0, 0
-	state.Model:SetAttribute("HoldKind", nil)
-	state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow())
-	if gone.OnBack then
-		local ok, err = pcall(gone.OnBack, state)
-		if not ok then warn("[EnemyService] a taken monster's OnBack: " .. tostring(err)) end
-	end
-end
-
--- Whatever `by` (a placed turret) has taken comes back at once: it is moved, sold, destroyed, or the run ends.
-function EnemyService:Release(by)
-	local now = os.clock()
-	for _, s in pairs(enemies) do
-		if s.Gone and s.Gone.By == by then comeBack(s, now) end
-	end
-end
-
--- How many monsters are held now, and how many may be (the bench and the tests read it).
-function EnemyService:HeldCount(): (number, number)
-	return heldCount, Grit.MaxHeld(count)
-end
-
--- Slows an enemy (factor < 1) for a while; the strongest active slow wins, and none goes under Data.Grit.Slow.
-function EnemyService:Slow(state, factor: number, duration: number)
-	local now = os.clock()
-	factor = Grit.Slow(factor)
-	if now > state.SlowUntil or factor < state.SlowFactor then state.SlowFactor = factor end
-	state.SlowUntil = math.max(state.SlowUntil, now + duration)
-end
-
 -- Back on the ground after a move: a monster still on its gate route goes on from the point nearest to where it is now
 -- (never one it hadn't nearly reached), a hunter looks for its way again.
 local ROUTE_BACK, ROUTE_ON = 14, 4 -- route points looked at behind and ahead of the one it was walking to
@@ -647,6 +538,181 @@ local function solidsNear(s, g, dist, over)
 	return out
 end
 
+-- Where a move of a monster to `to` (on the ground) really ends: as far as its Move allowance reaches and at a safe spot:
+-- never into or through a placed structure (over = true: over the ones an arc of `arc` studs clears), at most
+-- Data.Grit.Move.MaxClimb up or down. Nothing is paid yet (Grit.PayMove). Returns the spot, studs, seconds and arc, or nil.
+local function landing(state, g, now, cost, to: Vector3, arc: number, seconds: number, held: number, over: boolean?)
+	local from, d = state.Ground, flat(to - state.Ground)
+	local dist = d.Magnitude
+	local studs, secs = Grit.CanMove(g, now, waveNow, cost, dist, seconds, held)
+	if secs <= 0 then return nil end
+	if studs <= 0 then return from, 0, secs, arc end
+	local M = Grit.Data.Move
+	local r = (state.Radius or 2) - 0.25 -- (one that hits a wall stands right against it: it can still be thrown off)
+	local land, got, high = LaunchPadMath.FlingLanding(from, d.Unit, studs, {
+		MinDist = math.min(M.Min, studs), Radius = r, MaxRadius = math.max(M.MaxRadius, flat(from).Magnitude),
+		MaxClimb = M.MaxClimb, Solids = solidsNear(state, from, studs, over),
+		GroundY = function(x, z) return EnemyService:GroundY(x, z) end,
+		ArcFrac = arc / dist, ArcMin = 0, ArcMax = math.huge,
+	})
+	if not land then return nil end
+	return land, got, math.max(secs * got / studs, M.MinSeconds), high
+end
+
+-- A hit stop (Damage) of `seconds`: true when the monster's grit lets it happen.
+function EnemyService:PayStop(state, seconds: number): boolean
+	local now = os.clock()
+	local g, cost = gritOf(state, now)
+	return Grit.Stop(g, now, waveNow, cost, seconds)
+end
+
+-- Makes a monster stand (dance, slip, sleep, ...) for up to `seconds`; `kind` tells clients how it looks (attributes
+-- HoldKind and HoldUntil, server time), `by` = what holds it (kept as state.HoldBy while it does). Returns the seconds it
+-- really stands from now: less when its grit runs short, 0 when it shrugs it off, when enough others are held already
+-- (Data.Grit.Share), or when it can't be held right now (in the air, underground, a Tank, a dash: NoStop).
+function EnemyService:Hold(state, kind: string, seconds: number, by): number
+	if not enemies[state.Model] or state.Burrowed or state.Knock or state.Gone or not (seconds > 0) then return 0 end
+	local now = os.clock()
+	local left = math.max((state.HoldUntil or 0) - now, 0)
+	if state.Frozen then return math.min(left, seconds) end -- a rare pull's freeze: it stands anyway
+	if state.NoStop or (not state.Held and heldCount >= Grit.MaxHeld(count)) then
+		shrug(state, now)
+		return 0
+	end
+	local g, cost = gritOf(state, now)
+	local got = Grit.Hold(g, now, waveNow, cost, seconds, left)
+	if got <= 0 then
+		shrug(state, now)
+		return 0
+	end
+	if not state.Held then
+		state.Held = true
+		heldCount += 1
+	end
+	if got > left then
+		state.HoldUntil, state.HoldBy = now + got, by
+		state.Model:SetAttribute("HoldKind", kind)
+		state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow() + got)
+	end
+	return got
+end
+
+-- Where a taken monster comes back out: opts.To of its Take, paid from its Move allowance like any move (the time is paid
+-- already); with too little of it left it gets only part of the way, with none, or no safe spot: nil, it stays where it was.
+local function wayOut(state, opts, to, now)
+	if type(to) == "function" then
+		local ok, at = pcall(to, state)
+		if not ok then warn("[EnemyService] a taken monster's To: " .. tostring(at)) end
+		to = ok and at or nil
+	end
+	if not to then return nil end
+	local g, cost = gritOf(state, now)
+	local away = Grit.Data.Move.MinSeconds -- (CanMove wants a time: one that is paid)
+	local land, studs = landing(state, g, now, cost, to, opts.Over and opts.Arc or 0, away, away, opts.Over)
+	if not land or studs <= 0 then return nil end
+	Grit.PayMove(g, cost, studs, away, away)
+	return land
+end
+
+-- Takes a monster off the lane (eaten, lifted, abducted, in the bin) for up to `seconds`, never longer than
+-- Data.TurretActRules Hit.MaxGone, paid like a hold. It is NOT a kill and does no damage: it stays alive, still counts for
+-- the wave, and comes back when the time is over, whatever happens to the one that took it (Release brings it back early).
+-- While it is away nothing can target or hurt it but `by`, the placed turret that took it (source.Taker).
+-- opts = { To = where it comes back out: a point on the ground, settled and paid at once, or a function(state) -> point, asked
+--          when it comes back (nil: where it was). It gets there as far as its Move allowance and Move's safety rules let it,
+--          Over, Arc = true and how many studs high: it may go over the structures such an arc clears,
+--          OnBack = fn(state) once it is back }  (just a function: OnBack)
+-- Attributes for clients: HoldKind "Gone", HoldUntil and GoneKind = `kind`. Returns the seconds it is gone and where it will
+-- come out (not known yet when To is a function: nil); 0: bosses and Tanks are never taken, nor one in the air, underground,
+-- with no grit left or only just back.
+function EnemyService:Take(state, kind: string, seconds: number, by, opts): (number, Vector3?)
+	if not enemies[state.Model] or state.Burrowed or state.Knock or state.Gone or state.Frozen or not (seconds > 0) then return 0, nil end
+	local now = os.clock()
+	if state.Data.IsBoss or state.NoStop or state.NoFling or now < (state.NextTake or 0) or (not state.Held and heldCount >= Grit.MaxHeld(count)) then
+		shrug(state, now)
+		return 0, nil
+	end
+	local most = TurretActRules.Hit.MaxGone
+	local g, cost = gritOf(state, now)
+	local got = math.min(Grit.Hold(g, now, waveNow, cost, math.min(seconds, most), math.max((state.HoldUntil or 0) - now, 0)), most)
+	if got <= 0 then
+		shrug(state, now)
+		return 0, nil
+	end
+	if type(opts) == "function" then opts = { OnBack = opts } end
+	opts = opts or {}
+	if powers and state.Drive then powers.Interrupt(state) end -- a charge or a fuse is cut short
+	if not state.Held then
+		state.Held = true
+		heldCount += 1
+	end
+	state.HoldUntil, state.HoldBy = math.max(state.HoldUntil or 0, now + got), by
+	local out = opts.To
+	if out and type(out) ~= "function" then out = wayOut(state, opts, out, now) or state.Ground end
+	state.Gone = { By = by, Until = now + got, Opts = opts, Out = out }
+	targetable[state.Model] = nil
+	state.Model:SetAttribute("GoneKind", kind)
+	state.Model:SetAttribute("HoldKind", "Gone")
+	state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow() + got)
+	return got, type(out) ~= "function" and (out or state.Ground) or nil
+end
+
+-- A taken monster is back on the lane: at `to` (a point or a function, Take), or where it was (a structure placed there
+-- meanwhile pushes it out: pushOut).
+local function comeBack(state, now, to)
+	local gone = state.Gone
+	state.Gone, state.NextTake = nil, now + (TurretActRules.Hit.TakeAgain or 0)
+	if not enemies[state.Model] then return end
+	local out = to
+	if out and out ~= gone.Out or type(out) == "function" then out = wayOut(state, gone.Opts, out, now) end
+	if out and flat(out - state.Ground).Magnitude > 0.05 then
+		state.Ground = Vector3.new(out.X, state.Data.Flying and state.Ground.Y or EnemyService:GroundY(out.X, out.Z), out.Z)
+		state.Position = state.Ground + Vector3.new(0, state.Height, 0)
+		state.Jumped = true -- (its model moves this frame, however far it is)
+		state.Target = nil
+		backOnRoute(state)
+	end
+	targetable[state.Model] = state
+	state.HoldUntil = math.min(state.HoldUntil or now, now)
+	state.NextScan, state.NextRepath = 0, 0
+	state.Model:SetAttribute("HoldKind", nil)
+	state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow())
+	if gone.Opts.OnBack then
+		local ok, err = pcall(gone.Opts.OnBack, state)
+		if not ok then warn("[EnemyService] a taken monster's OnBack: " .. tostring(err)) end
+	end
+end
+
+-- `by` lets go of one monster it took before the time is over: it comes out at `to` (a point or a function; nil: where its
+-- Take said). false when `by` hasn't got it.
+function EnemyService:Back(state, by, to): boolean
+	local gone = state.Gone
+	if not gone or gone.By ~= by then return false end
+	comeBack(state, os.clock(), to or gone.Out)
+	return true
+end
+
+-- Whatever `by` (a placed turret) has taken comes back at once where it was: it is moved, sold, destroyed, or the run ends.
+function EnemyService:Release(by)
+	local now = os.clock()
+	for _, s in pairs(enemies) do
+		if s.Gone and s.Gone.By == by then comeBack(s, now) end
+	end
+end
+
+-- How many monsters are held now, and how many may be (the bench and the tests read it).
+function EnemyService:HeldCount(): (number, number)
+	return heldCount, Grit.MaxHeld(count)
+end
+
+-- Slows an enemy (factor < 1) for a while; the strongest active slow wins, and none goes under Data.Grit.Slow.
+function EnemyService:Slow(state, factor: number, duration: number)
+	local now = os.clock()
+	factor = Grit.Slow(factor)
+	if now > state.SlowUntil or factor < state.SlowFactor then state.SlowFactor = factor end
+	state.SlowUntil = math.max(state.SlowUntil, now + duration)
+end
+
 -- Pushes, pulls or throws a monster to `to` (on the ground) in `seconds`, `arc` studs high at the top (0: it slides).
 -- It gets as far as its grit allows and to a safe spot: never into or through a placed structure (opts.Over = true: over
 -- the ones its arc clears), at most Data.Grit.Move.MaxClimb up or down. Returns the studs it moves and the seconds that
@@ -660,24 +726,10 @@ function EnemyService:Move(state, to: Vector3, arc: number, seconds: number, _by
 		if state.NoFling and powers and powers.Refused then powers.Refused(state, "Fling") end
 		return 0, 0
 	end
-	local from, d = state.Ground, flat(to - state.Ground)
-	local dist, held = d.Magnitude, math.max((state.HoldUntil or 0) - now, 0)
+	local from, held = state.Ground, math.max((state.HoldUntil or 0) - now, 0)
 	local g, cost = gritOf(state, now)
-	local studs, secs = Grit.CanMove(g, now, waveNow, cost, dist, seconds, held)
-	local over = opts and opts.Over
-	local land = secs > 0 and from or nil
-	if land and studs > 0 then
-		local M = Grit.Data.Move
-		local r = (state.Radius or 2) - 0.25 -- (one that hits a wall stands right against it: it can still be thrown off)
-		local got
-		land, got, arc = LaunchPadMath.FlingLanding(from, d.Unit, studs, {
-			MinDist = math.min(M.Min, studs), Radius = r, MaxRadius = math.max(M.MaxRadius, flat(from).Magnitude),
-			MaxClimb = M.MaxClimb, Solids = solidsNear(state, from, studs, over),
-			GroundY = function(x, z) return EnemyService:GroundY(x, z) end,
-			ArcFrac = (arc or 0) / dist, ArcMin = 0, ArcMax = math.huge,
-		})
-		if land then studs, secs = got, math.max(secs * got / studs, M.MinSeconds) end
-	end
+	local land, studs, secs
+	land, studs, secs, arc = landing(state, g, now, cost, to, arc or 0, seconds, held, opts and opts.Over)
 	if not land then
 		shrug(state, now)
 		return 0, 0
@@ -1282,7 +1334,7 @@ local function step(dt)
 			end
 		end
 		if s.Gone and now >= s.Gone.Until then -- (Take)
-			comeBack(s, now)
+			comeBack(s, now, s.Gone.Out)
 			if not enemies[model] then continue end -- (what waited for it killed it)
 		end
 		if s.HoldUntil then
@@ -1457,10 +1509,11 @@ local function step(dt)
 			s.Far = minD2 >= hurryD2 -- walks faster while the defence is winning (Rush)
 			if far and every > 1 then
 				s.MoveSlot = s.MoveSlot or math.random(0, 11)
-				move = (frameNo + s.MoveSlot) % every == 0
+				move = s.Jumped or (frameNo + s.MoveSlot) % every == 0
 			end
 		end
 		if move then
+			s.Jumped = nil
 			local p = s.Position + Vector3.new(0, s.BobY or 0, 0)
 			table.insert(parts, s.Root)
 			local cf = CFrame.lookAt(p, p + (s.Facing or Vector3.new(0, 0, -1)))

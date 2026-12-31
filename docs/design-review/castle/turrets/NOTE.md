@@ -21,8 +21,8 @@ model: thin line, painted band, gold corners from Epic, lamps that run round the
   light and dark, with patches of colour. 3: the server flies it out over the crowd, so it got a propeller. 4 (the show): beams so
   strong that they hid the crowd: fainter. 5: the arm ended in a pink drum like a can: a star like its glasses.
 
-## Known
-- A monster the snowball carries is also still seen on the ground beside it: the act moves it along a little, it doesn't take it away.
+- **Snowball Roller again** (with group 1a): a small monster it rolled over was also still seen on the ground beside the ball. Now it is
+  really in it (`t:Take` with `To`) and falls out where the ball bursts.
 
 ## The pictures again
 `tools/turrets/pictures.sh look RockGoat`, `tools/turrets/pictures.sh fight RockGoat 3.5 4 5` (what it needs: top of the script).

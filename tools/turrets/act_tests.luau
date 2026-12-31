@@ -271,6 +271,53 @@ do
 	clean(T, "tough")
 end
 
+---------------------------------------------------------------- and putting them down somewhere else
+section("taken here, put down there")
+do
+	-- takes the nearest one, half of them back early with t:Back
+	local CRANE = { Act = function(t)
+		local m = t:Pick("Closest")
+		if not m then return nil end
+		t.N = (t.N or 0) + 1
+		local to = m.Ground + V3(0, 0, -14)
+		local s, at = t:Take(m, "Lifted", 1.2, { To = to, Over = true, Arc = 6, OnBack = function(x) t.Out = (t.Out or 0) + 1 t.Landed = x.Ground end })
+		if s > 0 then
+			t.Told, t.From, t.Got = at, m.Ground, (t.Got or 0) + 1
+			if t.N % 2 == 0 then
+				t:Later(0.4, function()
+					t.Early = (t.Early or 0) + (t:Back(m, m.Ground + V3(0, 0, -6)) and 1 or 0)
+					ok(t:Back(m) == false, "it can't let go twice")
+				end)
+			end
+		else
+			ok(at == nil, "nothing taken, nowhere to come out")
+		end
+		return 2
+	end }
+	local W = world(item("Crane", { Every = 2, Full = 1 }), CRANE)
+	local list = crowd(W, 6, 1e9)
+	local obj = W.Turret1("Crane", {})
+	local moved = 0
+	steps(W, 20, function()
+		local t = W.Acts:Get(obj)
+		if t and t.Landed then
+			if t.N % 2 == 1 then ok(t.Told and (t.Landed - t.Told).Magnitude < 0.6, "it comes out where the turret was told") end
+			moved = math.max(moved, (t.Landed - t.From).Magnitude)
+			t.Landed = nil
+		end
+	end)
+	local t = W.Acts:Get(obj)
+	ok((t.Got or 0) >= 6 and t.Out >= t.Got - 1, "%d taken, %d came out", t.Got or 0, t.Out or 0)
+	ok(moved > 5, "they came out somewhere else (%.1f studs)", moved)
+	ok((t.Early or 0) >= 2, "some earlier than it was taken for (%d)", t.Early or 0)
+	for i, m in ipairs(list) do ok(W.Enemy:IsAlive(m), "monster %d lives", i) end
+	local other = W.Turret1("Crane", { X = 40 })
+	local o2 = W.Acts:Get(other)
+	for _ = 1, 200 do W.Step(DT) if list[1].Gone or list[2].Gone then break end end
+	for _, m in ipairs(list) do if m.Gone and m.Gone.By == obj then ok(o2:Back(m) == false, "another turret can't let it out") end end
+	clean(W, "crane")
+end
+
 ---------------------------------------------------------------- fire and water
 section("fire and water")
 do

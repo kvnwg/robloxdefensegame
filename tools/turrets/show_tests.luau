@@ -11,6 +11,7 @@
 --   G. the real acts (Services.Acts, in harness.luau) fight, the shows get every message they send (replay.luau): each has a
 --      handler, none warns, and what the server hits with is where the client draws it
 --   H. the example builders copy from TURRET-BUILD.md
+--   I. a carried monster is where the show says and comes down where the server puts it; actors and ropes
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local W = require("./world")
@@ -385,7 +386,8 @@ do
 			R.Stop()
 			run(4)
 			local throws, cubes = W.Pools.Counts()
-			check(id .. " replay: all back in the pools", throws == 0 and cubes == 0, throws .. ", " .. cubes)
+			local actors, ropes = W.Actors.Counts()
+			check(id .. " replay: all back in the pools", throws == 0 and cubes == 0 and actors == 0 and ropes == 0, throws .. ", " .. cubes .. ", " .. actors .. ", " .. ropes)
 		end
 	end
 end
@@ -410,6 +412,105 @@ do
 	check("the example in the document: it is heard", #W.Sounds - sounds == 6, #W.Sounds - sounds)
 	check("the example in the document: all back in the pools", throws == 0 and cubes == 0, throws .. ", " .. cubes)
 	m:Destroy()
+end
+
+---------------------------------------------------------------- I
+do
+	local function hold(m, seconds)
+		m:SetAttribute("HoldUntil", W.Now + seconds)
+		m:SetAttribute("HoldKind", "Gone")
+	end
+	local function visible(m)
+		for _, p in ipairs(m:GetDescendants()) do
+			if p:IsA("BasePart") and p.LocalTransparencyModifier ~= 0 then return false end
+		end
+		return true
+	end
+	local turret, item = W.Place("RockGoat", CF(0, 0, 0))
+	local s = Stage.new(turret, item, {})
+	for _, first in ipairs({ "message", "attribute" }) do
+		local m = W.Monster(V(0, 0, -10))
+		run(0.2)
+		local body = m:FindFirstChild("Body")
+		local function fly(k) return CF(0, 6 + 4 * k, -10 + 8 * k) end
+		s.At = W.Now
+		if first == "message" then
+			s:Carry(m, 1, fly)
+			run(0.1)
+			check("a carry waits for the server's word", (body.CFrame.Position - V(0, 6, -10)).Magnitude > 2)
+			hold(m, 1.6)
+		else
+			hold(m, 1.6)
+			run(0.1)
+			check("hidden until the message comes", not visible(m))
+			s:Carry(m, 1, fly)
+		end
+		run(0.4)
+		local k = (W.Now - s.At) / 1
+		local off = (body.CFrame.Position - fly(k).Position).Magnitude
+		check(first .. " first: it is where the show has it", visible(m) and off < 0.6, off)
+		run(0.75)
+		check("hidden when the show is over and it isn't back yet", not visible(m))
+		W.Go(m, V(5, 0, -3), 0)
+		m:SetAttribute("HoldKind", nil)
+		m:SetAttribute("HoldUntil", W.Now)
+		run(0.05)
+		check("it lies where the server put it", visible(m) and (body.CFrame.Position - V(5, body.CFrame.Position.Y, -3)).Magnitude < 2.5, body.CFrame.Position)
+		run(1)
+		check("and stands up again", W.Held.Of(m) == nil and body.CFrame.UpVector.Y > 0.9, body.CFrame.UpVector.Y)
+		m:Destroy()
+	end
+	local m = W.Monster(V(0, 0, -10))
+	run(0.1)
+	hold(m, 0.5)
+	s.At = W.Now
+	s:Carry(m, 0.5, function() error("on purpose") end)
+	run(0.1)
+	check("a carry that breaks hides it and is told once", #W.Warns == 1 and not visible(m), #W.Warns)
+	warned()
+	run(1.5)
+	check("and it comes back all the same", visible(m))
+	m:Destroy()
+
+	-- actors: groups move, everything goes back
+	local show = { Props = { Bird = function(k)
+		k:Box(nil, "Body", 0, 0, 0, 1, 1, 1, k.C.White)
+		k:Group("Wing", nil, 0.5, 0, 0)
+		k:Box("Wing", "Feather", 1, 0, 0, 1, 0.2, 1, k.C.Red)
+	end } }
+	local st = Stage.new(turret, item, show)
+	local before = W.Made
+	for round = 1, 2 do
+		local a = st:Actor("Bird", 2)
+		a.CF = CF(3, 4, 5)
+		a.Groups.Wing.CF = roblox.CFrame.Angles(0, 0, math.pi / 2)
+		run(0.1)
+		local found
+		for _, p in ipairs(W.Workspace:GetDescendants()) do if p.Name == "Feather" and p:IsA("BasePart") then found = p end end
+		local want = V(3 + 0.5 * 2 * st.Scale, 4 + 0.5 * 2 * st.Scale, 5)
+		check("a group of an actor turns about its pivot, " .. round, found and (found.CFrame.Position - want).Magnitude < 0.01, found and found.CFrame.Position)
+		check("and is as big as asked", math.abs(found.Size.X - 2 * st.Scale) < 0.01, found.Size.X)
+		st:Free(a)
+		if round == 1 then before = W.Made end
+	end
+	check("the second one is the first one again", W.Made == before, W.Made - before)
+	local list = {}
+	for i = 1, 200 do list[i] = st:Actor("Bird") or nil end
+	check("not more than the cap", (W.Actors.Counts()) == Cfg.MaxActors, (W.Actors.Counts()))
+	st:Rope("line", { V(0, 0, 0), V(0, 3, 0), V(4, 3, 0) }, 0.4, 0.2)
+	run(0.1)
+	local ropes, long = 0, 0
+	for _, p in ipairs(W.Workspace:GetDescendants()) do
+		if p.Name == "ShowRope" and p.CFrame.Position.Y > -500 then ropes, long = ropes + 1, math.max(long, p.Size.Z) end
+	end
+	check("a rope has a block a piece", ropes == 2 and math.abs(long - 4) < 0.4, ropes .. ", " .. long)
+	st:Clear()
+	run(0.1)
+	local a, r = W.Actors.Counts()
+	check("they go with the turret", a == 0 and r == 0, a .. ", " .. r)
+	turret:Destroy()
+	run(0.2)
+	check("carried things: no warnings", #W.Warns == 0, warned())
 end
 
 print(string.format("%d passed, %d failed", pass, fail))
