@@ -128,4 +128,48 @@ function PilotMoves.Drift(s, x: number, z: number, dt: number, speed: number, ga
 	end
 end
 
+-- Something round that somebody sits on: s = { A (radians it leans to the right), V }. The way it leans it goes on falling, unless you lean against it:
+-- hand = radians your hand went to the right. W = { Fall, Drag, Hand }
+function PilotMoves.Balance(s, hand: number, dt: number, W)
+	s.V += hand * W.Hand
+	while dt > 1e-6 do
+		local d = math.min(dt, 1 / 60)
+		dt -= d
+		s.V += (s.A * W.Fall - s.V * W.Drag) * d
+		s.A += s.V * d
+	end
+end
+
+-- Something flies and never stands still: s = { X, Z, Yaw, Turn }. It comes round to `want` (yaw), softly in and out, W.Turn radians a second at most.
+-- W.Edge studs before the end of its reach (studs from 0, 0) it comes home by itself, the more the farther out (not when it flies back in anyway), and
+-- round the way they are turning already. Returns how much of that it did, 0 to 1.
+local function wrap(a: number): number return (a + math.pi) % (2 * math.pi) - math.pi end
+function PilotMoves.Fly(s, want: number, dt: number, speed: number, W, reach: number): number
+	local near = 0
+	while dt > 1e-6 do
+		local d = math.min(dt, 1 / 60)
+		dt -= d
+		local out = math.sqrt(s.X * s.X + s.Z * s.Z)
+		near = math.clamp((out - reach + W.Edge) / W.Edge, 0, 1)
+		if near > 0 then near *= math.clamp(0.5 - 1.5 * (math.sin(s.Yaw) * s.X + math.cos(s.Yaw) * s.Z) / out, 0, 1) end
+		local hand, home = wrap(want - s.Yaw), wrap(math.atan2(s.X, s.Z) - s.Yaw)
+		if hand * home < 0 and math.abs(hand) > 0.25 and math.abs(home) > 1 then home += hand > 0 and 2 * math.pi or -2 * math.pi end
+		local off = hand * (1 - near) + home * near
+		s.Turn += (math.clamp(off * W.Sharp, -W.Turn, W.Turn) - s.Turn) * (1 - math.exp(-W.Soft * d))
+		s.Yaw = wrap(s.Yaw + s.Turn * d)
+		s.X -= math.sin(s.Yaw) * speed * d
+		s.Z -= math.cos(s.Yaw) * speed * d
+	end
+	local out = math.sqrt(s.X * s.X + s.Z * s.Z)
+	if out > reach then s.X, s.Z = s.X * reach / out, s.Z * reach / out end
+	return near
+end
+
+-- how far ahead its fire comes down: s.Low = 0 (up high: W.Ahead) to 1 (down low: W.Near), each { studs, more studs for each size }
+function PilotMoves.Dive(s, low: boolean, size: number, dt: number, W): number
+	s.Low = (s.Low or 0) + ((low and 1 or 0) - (s.Low or 0)) * (1 - math.exp(-W.Dive * dt))
+	local far, near = W.Ahead[1] + W.Ahead[2] * size, W.Near[1] + W.Near[2] * size
+	return far + (near - far) * s.Low
+end
+
 return PilotMoves

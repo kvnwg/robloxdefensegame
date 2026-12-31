@@ -2131,6 +2131,158 @@ if table.find(WAYS, "TornadoJar") then
 	clean(W, "tornado")
 end
 
+if table.find(WAYS, "DragonEgg") then
+	print("sit on it, ride it")
+	local W = world("DragonEgg")
+	local t = W.T
+	local A = t.Item.Act
+	local E, R = A.Pilot.Egg, A.Pilot.Ride
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local s, fell = { A = 0.02, V = 0 }, 0
+	while math.abs(s.A) < E.Over and fell < 20 do
+		M.Balance(s, 0, DT, E)
+		fell += DT
+	end
+	ok(fell > 1 and fell < 6, "nobody leans against it: it tips over after %.1f s", fell)
+	s = { A = 0.12, V = 0 }
+	local off = 0
+	for _ = 1, 6 / DT do
+		M.Balance(s, -(s.A * 0.16 + s.V * 0.05), DT, E)
+		off = math.max(off, math.abs(s.A))
+	end
+	ok(off < 0.3 and math.abs(s.A) < 0.1, "a hand against it: it stays up (%.2f at most, then %.2f)", off, s.A)
+	local f, quick, out = { X = 0, Z = 0, Yaw = 0, Turn = 0 }, 0, 0
+	for i = 1, 40 / DT do
+		local x, z = f.X, f.Z
+		M.Fly(f, i * DT < 20 and 0 or 2, DT, R.Speed, R, 78)
+		quick, out = math.max(quick, math.sqrt((f.X - x) ^ 2 + (f.Z - z) ^ 2) / DT), math.max(out, math.sqrt(f.X * f.X + f.Z * f.Z))
+	end
+	ok(quick <= R.Speed + 1e-3 and out <= 78 + 1e-6 and out > 50, "straight on it comes round at the end of its reach by itself (%.0f studs a second, %.0f studs out)", quick, out)
+
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local mobs = {}
+	for i = 1, 30 do mobs[i] = W.Spawn({ Health = 1e30, Speed = 0.001, At = V3((i * 7 % 13) - 6, 0, -38 + (i * 5 % 11) - 5) }) end
+	mount(W, t)
+	steps(W, 0.2)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local list = {} for _, e in ipairs(got) do if e[1] == name then table.insert(list, e) end end return list end
+	local n, b = 0, 0
+	local function hand(x, z)
+		n += 1
+		send(W, "ManPilot", W.Player, n, x + 0.6 * (n % 2), z)
+	end
+	local function button(down)
+		b += 1
+		send(W, "ManButton", W.Player, down, b, 0, 0, 0.02)
+	end
+	local function sit(seconds, lean, press)
+		steps(W, seconds, function()
+			hand(lean * E.Studs, 0)
+			if press then button(b % 2 == 0) end
+		end)
+	end
+	-- the egg
+	sit(E.Late * 2 + 0.6, 0)
+	ok(#all("Sparks") == 2, "sat on nicely it spits by itself, every %.1f s (%d)", E.Late, #all("Sparks"))
+	ok(#all("Sparks")[1][3] == E.Sparks[2], "with all it has (%d sparks)", #all("Sparks")[1][3])
+	table.clear(got)
+	sit(6, 0, true)
+	ok(#all("Sparks") <= math.ceil(6 / E.Least) and #all("Sparks") >= 5, "clicking like mad: no oftener than every %.1f s (%d in 6 s)", E.Least, #all("Sparks"))
+	ok(#all("Sparks")[2][3] < E.Sparks[2], "and only a few sparks at a time (%d)", #all("Sparks")[2][3])
+	local p = W.Pilots:Of(W.Player)
+	table.clear(got)
+	sit(0.2, E.Over + 0.05)
+	ok(#all("Fell") == 1 and all("Fell")[1][3] == 1, "too far to the right: it tips over, to the right")
+	table.clear(got)
+	sit(E.Up * 0.5, 0, true)
+	ok(#all("Sparks") == 0, "lying there it spits nothing")
+	sit(E.Up, 0)
+	local before = p.Skill
+	table.clear(got)
+	sit(E.Late * 3, 0)
+	ok(#all("Fell") == 0 and #all("Sparks") >= 2 and p.Skill > before, "up again, and on it goes (%.2f to %.2f)", before, p.Skill)
+	sit(E.Warm, 0)
+	ok(act.Toasty and t.Model:GetAttribute("Act_Toasty") == true, "kept warm for %d s: toasty", E.Warm)
+	local waves = act.Waves
+	W.RunState:SetAttribute("WaveLive", false)
+	steps(W, 0.1)
+	local one = act.Waves - waves
+	W.RunState:SetAttribute("Wave", 26)
+	W.RunState:SetAttribute("WaveLive", true)
+	steps(W, 0.1)
+	local two = act.Waves - waves - one
+	W.RunState:SetAttribute("WaveLive", false)
+	steps(W, 0.1)
+	ok(one + two == 2 and one == 1 and act.Waves == waves + 2 and not act.Toasty, "that wave counts twice, the next one once (+%d, +%d)", one, two)
+	W.RunState:SetAttribute("WaveLive", true)
+	-- it hatches under them, and grows
+	local at0 = act.Form
+	W.Acts:Age(W.Player, 16)
+	W.RunState:SetAttribute("WaveLive", false)
+	steps(W, 0.1)
+	W.RunState:SetAttribute("WaveLive", true)
+	steps(W, 0.1)
+	ok(at0 == 0 and act.Form >= 2 and act.K and not act.K.Egg and W.Pilots:Of(W.Player) ~= nil, "it hatched under them: they ride it (form %d)", act.Form)
+	-- the dragon
+	table.clear(got)
+	local jump, last = 0, act.K.At
+	steps(W, 3, function()
+		hand(n % 2 == 0 and 9000 or -9000, 0)
+		jump = math.max(jump, (V3(act.K.At.X, 0, act.K.At.Z) - V3(last.X, 0, last.Z)).Magnitude)
+		last = act.K.At
+	end)
+	ok(jump <= math.max(R.Speed, R.Swoop) * 1.2 * DT * 2 + 0.05, "a hand that jumps about: it flies, it doesn't jump (%.2f studs a step)", jump)
+	local breath = A.Forms[act.Form].Long / R.Air
+	local z, blown, blowing, longest = 0, 0, 0, 0
+	button(true)
+	steps(W, 8, function()
+		z -= R.Swoop * DT
+		if z < -60 then z = 0 end
+		hand(0, z)
+		blowing = act.K.Blow and blowing + DT or 0
+		if act.K.Blow then blown += DT end
+		longest = math.max(longest, blowing)
+	end)
+	ok(blown > 0.3 and longest <= breath + 0.1 and blown <= breath + 0.2, "held for ever: one breath, %.1f s of it (%.1f s in 8 s)", breath, blown)
+	button(false)
+	-- well flown: over them, again and again, with fire
+	table.clear(got)
+	local hurt = act.Dealt or 0
+	local dir, on = -1, false
+	z = -20
+	steps(W, 14, function()
+		z += dir * R.Swoop * DT
+		if z < -76 then dir = 1 elseif z > 6 then dir = -1 end
+		hand(0, z)
+		local reach = R.Near[1] + R.Near[2] * A.Forms[act.Form].Size
+		local over = math.abs(z + dir * reach + 38) < 12
+		if over ~= on then
+			on = over
+			button(on)
+		end
+	end)
+	local good, many = 0, 0
+	for _, e in ipairs(all("Swoop")) do good, many = math.max(good, e[4]), math.max(many, e[3]) end
+	ok(#all("Swoop") >= 3 and good > 0.6 and many >= 8, "over them with fire: %d swoops, the best over %d of them (%.2f)", #all("Swoop"), many, good)
+	ok(p.Skill > 0.35, "and that is well played (%.2f)", p.Skill)
+	-- left alone, it fights by itself from its nest
+	table.clear(got)
+	if on then button(false) end
+	steps(W, W.req("ReplicatedStorage/Shared/Data/Piloting").Idle + 5)
+	ok(#all("Breath") >= 1 and act.K == nil, "hands in the lap: it breathes by itself (%d)", #all("Breath"))
+	ok(t.Model:GetAttribute("Act_Ride") == nil and t.Model:GetAttribute("Act_Blow") == nil and t.Model:GetAttribute("Act_Lean") == nil, "and is no longer where they flew it")
+	hand(0, -20)
+	steps(W, 0.3, function() hand(0, -20) end)
+	ok(act.K ~= nil, "a hand on it: it flies again")
+	W.Man:Dismount(W.Player, "asked")
+	table.clear(got)
+	steps(W, 4)
+	ok(act.K == nil and #all("Breath") >= 1 and t.Model:GetAttribute("Act_Ride") == nil, "off it: it goes on by itself")
+	clean(W, "dragon")
+end
+
 if table.find(WAYS, "SpringGlove") then
 	print("pool")
 	local W = world("SpringGlove")

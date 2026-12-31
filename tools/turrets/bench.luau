@@ -251,6 +251,8 @@ end
 -- And what it holds and moves: Grit pays for all of it, so with a pilot they stand still and are moved as long as without one (HOLDS more is luck).
 local HORDES = { HornetHive = 6 } -- so many each where two are not enough (a hive with one hornet more or less early on ends elsewhere); 2 for all others
 local HOLDS = 1.3
+-- seconds without a hit or a show while it is piloted (2.2): more for what is on its way over the lane the whole time
+local QUIET = { DragonEgg = 6 }
 local LIMITS = { Idle = { 1.4, 1.6 }, Average = { 1.72, 2.12 }, Perfect = { 1.95, 2.25 * 1.05 } }
 local function compare(id)
 	local seeds = HORDES[id] or 2
@@ -271,7 +273,7 @@ local function compare(id)
 				held[how], alive[how] = (held[how] or 0) + R.Held, (alive[how] or 0) + R.Alive
 				moved[how], kills[how] = (moved[how] or 0) + R.Moved / seeds / 3, (kills[how] or 0) + R.Kills / seeds / 3
 				problems(R)
-				if R.MaxBuff and R.MaxBuff > 2.25 + 1e-6 or R.Vanished + R.Early > 0 or R.Lost > 0 or R.Idle > 2.2 then
+				if R.MaxBuff and R.MaxBuff > 2.25 + 1e-6 or R.Vanished + R.Early > 0 or R.Lost > 0 or R.Idle > (QUIET[id] or 2.2) then
 					row(false, "%s, wall %d: buff up to %.3f, %d gone with health left, %d shows over the limit, nothing to see for %.1f s", how, h, R.MaxBuff or 0, R.Vanished + R.Early, R.Lost, R.Idle)
 				end
 			end

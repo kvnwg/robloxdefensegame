@@ -828,6 +828,99 @@ function Brains.TornadoJar(W, obj, how, rng)
 	end
 end
 
+-- the egg: leans against the way it goes over; the dragon: turns to the thick of them, breathes over them, on out and round again
+function Brains.DragonEgg(W, obj, how, rng)
+	local M, Moves = W.req("ReplicatedStorage/Shared/Util/PilotMath"), W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local L, kick, seen, down, tap = { A = 0, V = 0 }, 0, {}, nil, 0
+	local F, want, look, blow, air, off, dry = nil, 0, 0, false, 9, 0, 0
+	local function egg(t, now, dt, k)
+		local E = t.A.Pilot.Egg
+		if k then -- (the real one tips: lean against that)
+			if k.My.Down then return { X = 0, Y = 0, Down = false } end
+			return { X = perfect and 1.2 * math.sin(now * 1.3) or 5 * math.sin(now * 1.7), Y = 0, Down = not perfect and now % 1.9 < 0.15 }
+		end
+		if down then
+			if now >= down then down, L.A, L.V, kick = nil, 0, 0, now + E.Kicks[1] end
+			return { X = L.A * E.Studs, Y = 0, Down = false }
+		end
+		-- (what it sees is a moment old)
+		table.insert(seen, { now, L.A, L.V })
+		local late = perfect and 0.1 or 0.3
+		while #seen > 1 and seen[2][1] <= now - late do table.remove(seen, 1) end
+		local a, v = seen[1][2], seen[1][3]
+		local hand = -(perfect and 9 * a + 4.5 * v or 6.5 * a + 2.6 * v) / E.Hand * dt
+		if not perfect then hand *= 0.6 + 0.8 * rng:NextNumber() end
+		Moves.Balance(L, hand, dt, E)
+		if now >= kick then
+			kick = now + E.Kicks[1] + (E.Kicks[2] - E.Kicks[1]) * rng:NextNumber()
+			L.V += (E.Kick[1] + (E.Kick[2] - E.Kick[1]) * rng:NextNumber()) * (rng:NextNumber() < 0.5 and -1 or 1)
+		end
+		if math.abs(L.A) >= E.Over then
+			L.A = math.sign(L.A) * E.Over * 1.03
+			down = now + E.Up
+		end
+		if not perfect and tap < now then tap = now + 1.4 + 2 * rng:NextNumber() end
+		-- (a hand is never quite still)
+		return { X = L.A * E.Studs + 0.3 * math.sin(now * 9), Y = 0, Down = not perfect and tap - now < 0.15 }
+	end
+	return function(now, dt, k)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local list = t:Seen()
+		if t.Form == 0 or k and k.My.Egg then
+			if #list == 0 then return nil end
+			return egg(t, now, dt, k)
+		end
+		local R, f = t.A.Pilot.Ride, t.A.Forms[t.Form]
+		local K = t.K
+		if #list == 0 then
+			F = nil
+			return nil
+		end
+		local sx, sz = K and K.At and K.At.X - t.Foot.X or 0, K and K.At and K.At.Z - t.Foot.Z or 0
+		if not F then
+			F = { X = sx, Z = sz, Yaw = M.Yaw(t.Front), Turn = 0 }
+			want = F.Yaw
+		elseif (F.X - sx) ^ 2 + (F.Z - sz) ^ 2 > 36 and K then
+			F.X, F.Z, F.Yaw = sx, sz, M.Yaw(K.Dir)
+		end
+		if k and k.My.F then F, air = table.clone(k.My.F), k.My.Air end
+		local dir = M.Dir(F.Yaw)
+		local reach, near = Moves.Dive(F, blow, f.Size, k and 0 or dt, R), R.Near[1] + R.Near[2] * f.Size
+		local breath = f.Long / R.Air
+		if now >= look then
+			look = now + (perfect and 0.05 or 0.3 + 0.3 * rng:NextNumber())
+			local bx, bz = thick(list, f.Wide)
+			local dx, dz = bx - t.Foot.X - F.X, bz - t.Foot.Z - F.Z
+			local far = math.sqrt(dx * dx + dz * dz)
+			-- (too near to turn to them: on out first)
+			if far > near + 5 or far > 4 and math.abs(M.Wrap(math.atan2(-dx, -dz) - F.Yaw)) < 0.5 then
+				want = math.atan2(-dx, -dz)
+				if not perfect then want += (rng:NextNumber() - 0.5) * 0.45 end
+			end
+			-- how many lie under its fire now, and a little farther on
+			local n = 0
+			for _, m in ipairs(list) do
+				local x, z = m.Position.X - t.Foot.X - F.X, m.Position.Z - t.Foot.Z - F.Z
+				local on, by = x * dir.X + z * dir.Z, math.abs(x * dir.Z - z * dir.X)
+				if by < f.Wide / 2 + m.Radius and on > near and on < reach + (blow and 14 or 6) then n += 1 end
+			end
+			if n > 0 then dry = now end
+			local ripe = air > breath * (perfect and 0.8 or 0.55)
+			if not blow and ripe and n >= math.min(3, #list) then
+				blow = true
+			elseif blow and (now - dry > (perfect and 0.1 or 0.6) or air <= 0) then
+				blow = false
+			end
+		end
+		air = blow and math.max(air - dt, 0) or math.min(air + R.Refill * dt, breath)
+		Moves.Fly(F, want, dt, blow and R.Swoop or R.Speed, R, t.Range)
+		dir = M.Dir(want)
+		return { X = F.X, Y = F.Z, Down = blow, Yaw = want }
+	end
+end
+
 function Brains.HauntedOrgan(W, obj, how, rng)
 	local M, Moves = W.req("ReplicatedStorage/Shared/Util/PilotMath"), W.req("ReplicatedStorage/Shared/Util/PilotMoves")
 	local perfect = how == "Perfect"
