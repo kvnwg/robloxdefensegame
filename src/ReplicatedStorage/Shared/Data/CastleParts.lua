@@ -170,6 +170,10 @@ return {
 	Rebuild = {
 		RowStep = 6, Sweep = 0.35, Ragged = 5,
 		Seconds = 3, -- from nothing to whole
+		Few = 3, Quick = 1.6, -- so many build themselves up at once like that; when there are more (the wave is over) each is quicker,
+		Spread = 250, -- the nearest first: studs from the camera a second,
+		Wait = 1.3, -- and one there is no room for (stone by stone) waits so many seconds at most, then it goes look by look,
+		Late = 0.4, AtOnce = 3, -- a slow machine (parts get their turn so many seconds late): no more than so many at once then, look by look
 		Fly = 0.45, -- of those, the flight of one cube: out of the ground beside the part, in an arc, into its place
 		From = { 2, 6 }, -- studs outside the part it starts from
 		Arc = 4, -- studs the arc rises above the straight line
@@ -192,6 +196,7 @@ return {
 		Spare = 45, Fill = 0.85, -- parts kept free under Quality.Singles; a broken section is drawn stone by stone while no more
 		-- than this share of the rest is used (stones break into more pieces later on)
 		Rising = 2, -- times Quality.Singles while a part builds itself up (after the wave: no monsters then)
+		Pieces = 1.35, -- parts a stone is drawn with while its cubes come, on average
 		-- What is quiet is merged again, broken as it is: all of a part that nothing has hit for Quiet seconds; every SetEvery
 		-- seconds, while it takes hits, all but the sections the next Ahead (share) of its cubes go from. When it saves SetFrom parts
 		Quiet = 1.2, SetEvery = 0.8, Ahead = 0.08, SetFrom = 6,

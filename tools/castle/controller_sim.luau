@@ -227,7 +227,7 @@ local function world(options)
 		local ms = (UNION.Base + UNION.Box * #boxes) * (options.Phone and UNION.Phone or 1) * slow
 		W.UnionMs = (W.UnionMs or 0) + ms
 		W.UnionTill = math.max(W.UnionTill or 0, W.Now) + ms / 1000 -- (one after the other, however many are asked for at once)
-		taskLib.wait(W.UnionTill - W.Now)
+		if not W.Swift then taskLib.wait(W.UnionTill - W.Now) end
 		return { u }
 	end
 	local services = {
@@ -523,6 +523,10 @@ local function look(W, m, colours)
 			for _, cy in ipairs({ math.floor(y), math.ceil(y) }) do slid[cubes.X[i] .. "," .. cy .. "," .. cubes.Z[i]] = true end
 		end
 	end
+	local under = {} -- the sections whose old mesh lies under what a part that builds itself up has got since: the same stones twice
+	for _, set in ipairs(rec.Rising and rec.Old or {}) do
+		for k in pairs(set.In) do under[k] = true end
+	end
 	for i = 1, cubes.N do
 		local s = cubes.Of[i]
 		local st = cubes.Stones[s]
@@ -560,11 +564,11 @@ local function look(W, m, colours)
 				end
 				local one = rec.One[i]
 				-- (nothing of it shows and it is in a mesh: the mesh leaves out what is behind the mortar)
-				local c = not out and (whole or rec.Sec[k].Mode == "set" or rec.Sec[k].Mode == "mesh") and 1 or hits(px, py, pz, colours and not (one and one.Flash) and W.Util.StoneColor(cubes, s) or nil, out, face)
+				local c = not out and (whole or under[k] or rec.Sec[k].Mode == "set" or rec.Sec[k].Mode == "mesh") and 1 or hits(px, py, pz, colours and not (one and one.Flash) and W.Util.StoneColor(cubes, s) or nil, out, face)
 				if c == 0 then
 					found.Missing += 1
 					found.First = found.First or ("%s at %d,%d,%d%s (%s)"):format(st.Role, cx, cy, cz, st.F and " of grid " .. st.F or "", tostring(rec.Sec[k].Mode))
-				elseif c > 1 then
+				elseif c > (under[k] and 2 or 1) then
 					found.Doubled += 1
 					found.Twice = found.Twice or ("%s at %d,%d,%d (%s%s)"):format(st.Role, cx, cy, cz, tostring(rec.Sec[k].Mode), one and ", a cube of its own" or "")
 				end
@@ -593,6 +597,8 @@ local function right(W, m, label, colours)
 	check(f.Missing == 0, ("%s: %d standing cubes aren't drawn right, first %s"):format(label, f.Missing, tostring(f.First)))
 	check(f.Doubled == 0, ("%s: %d cubes drawn twice, first %s"):format(label, f.Doubled, tostring(f.Twice)))
 	check(f.Ghosts == 0, ("%s: %d cubes drawn that have gone, first %s"):format(label, f.Ghosts, tostring(f.Ghost)))
+	local rec = W.Recs[m]
+	check(rec.Rising or not rec.Old or #rec.Old == 0, label .. ": the mesh of what it was is still there")
 	return f
 end
 local function drawn(W) -- parts on the screen
@@ -912,6 +918,23 @@ if mine() then
 	check(W.Recs[f].Count == stay, "hit half built, with something on top: " .. W.Recs[f].Count .. " stand, want the last " .. stay)
 	W:Remove(f)
 	W:Run(3)
+	-- far away what is left becomes a mesh with every hit. A section that is one box needs no merge and is
+	-- done at once (here all of them are), and the part must not wait for it then
+	W.Swift = true
+	W.Camera.CFrame = CFrame.new(0, 12, 260)
+	f = W:Part("TowerRound", "Stone", 3, "Flat", CFrame.new(0, 0, 0), 0.6)
+	W:Run(1)
+	local was = W.Controller.Stats().Merges
+	for k = 1, 16 do
+		hurt(f, 0.6 - k * 0.02, k)
+		W:Run(0.7)
+		right(W, f, "far away, hit " .. k, true)
+	end
+	check(W.Recs[f].Dull and W.Controller.Stats().Merges > was + 16, ("far away: %d merges"):format(W.Controller.Stats().Merges - was))
+	W:Remove(f)
+	W.Swift = nil
+	W.Camera.CFrame = CFrame.new(0, 12, 30)
+	W:Run(3)
 	-- a cube called back in the middle of its flight falls from where it is, one that hasn't left just goes
 	local P, M, rec2 = W.Pool, W.Movers, {}
 	local lost = 0
@@ -944,6 +967,8 @@ end
 -- Parts on the screen (what flies counted) with a third of the sixty half broken, at most: while six of them are being hit, and
 -- at rest; not where nothing can be merged
 local AIM = { High = { 2500, 900 }, Normal = { 2000, 900 }, Phone = { 1100, 800 }, Low = { 800, 700 } }
+-- Seconds a part that builds itself up shows nothing new at most, when all that is broken does so at once
+local GROWS = { High = 0.8, Normal = 0.8, Phone = 1.2, Low = 1.5 }
 for _, q in ipairs({
 	{ "High", { Level = 10, Baked = true } }, { "Normal", { Baked = true } }, { "Low", { LowFx = true, Baked = true } }, { "Phone", { Phone = true, Baked = true } },
 	{ "Normal", {}, "merged here" }, { "Normal", { NoUnion = true }, "boxes" }, { "Phone", { Phone = true, NoUnion = true }, "boxes" },
@@ -965,8 +990,17 @@ for _, q in ipairs({
 	end
 	-- how long a part that is hit shows nothing of it at most
 	local owed, behind = {}, 0
+	-- [rec] = { when one that builds itself up last showed more of itself, how much, has it begun }; the longest that took once it
+	-- had begun; the longest until it did; the longest that nothing of the castle grew
+	local grows, stood, began, still, grewAt = {}, 0, 0, 0, 0
 	local show = W.Draw.Show
 	W.Draw.Show = function(rec)
+		local own = grows[rec]
+		if own and rec.Count > own[2] then
+			if own[3] then stood = math.max(stood, W.Now - own[1]) else began = math.max(began, W.Now - own[1]) end
+			still, grewAt = math.max(still, W.Now - grewAt), W.Now
+			grows[rec] = rec.Count < rec.N and { W.Now, rec.Count, true } or nil
+		end
 		if owed[rec] then behind = math.max(behind, W.Now - owed[rec]) end
 		owed[rec] = nil
 		return show(rec)
@@ -1054,6 +1088,23 @@ for _, q in ipairs({
 	W:Run(1)
 	settled("six more broken", 0.1)
 	for k = 3, 60, 9 do right(W, all[k], label .. ", a third half broken " .. k, true) end
+	-- the wave is over: all that is broken builds itself up at once, and one sees every part of it grow
+	most.Singles, most.All = 0, 0
+	local merged = W.Controller.Stats().Merges
+	for k = 3, 60, 3 do
+		all[k]:SetAttribute("Health", 1000)
+		grows[W.Recs[all[k]]] = { W.Now, W.Recs[all[k]].Count }
+	end
+	grewAt = W.Now
+	W.Worst, W.Spent, W.Frames = 0, 0, 0
+	local up = until_(W, 30, function() watch() return next(grows) == nil end)
+	print(("  the wave is over, twenty build themselves up: whole after %.1f s; the last begins after %.1f s, from then on each shows more of itself every %.1f s or sooner, and something of the castle every %.1f s; at most %d parts, %d of them in broken sections; %d merges, %.2f ms a frame"):format(
+		up, began, stood, still, most.All, most.Singles, W.Controller.Stats().Merges - merged, W.Spent / W.Frames * 1000))
+	local times = q[2].Slow and 3 or 1
+	check(stood <= GROWS[q[1]] * times, ("%s, twenty build themselves up: one stands still for %.1f s"):format(label, stood))
+	check(still <= 0.5 * times and began <= 2.5 * times and up <= 5 * times, ("%s, twenty build themselves up: nothing grows for %.1f s, the last begins after %.1f s, whole after %.1f s"):format(label, still, began, up))
+	check(most.Singles <= cap.Singles * W.Data.Break.Rising * 1.05, label .. ", twenty build themselves up: " .. most.Singles .. " parts in broken sections")
+	settled("twenty whole again", 0.1)
 	-- all of them at once, straight to nothing and back: a lump, still in the caps
 	most.Moving, most.Singles, most.Blocks = 0, 0, 0
 	for i, m in ipairs(all) do hurt(m, 0, i) end

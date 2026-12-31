@@ -135,6 +135,15 @@ Every room is furnished by itself, and it looks lived in. Not a gameplay thing: 
 - Drawing: `Controllers.CastleCubes.Decor` (new), called by `CastleCubesController`: `Decor.Set(rec)`, `Decor.Update(rec)` when cells went or came
   back, `Decor.Drop(rec)`. Attribute on a part: `Theme` (string; "" = none), `Tier`.
 
+**Towers and the gate too** (pictures `furniture/towers.jpg`, `towers-more.jpg`; test `inside_tests.luau`):
+- `CastleParts.Inside(shape, style, seed, ways)` says what a part is like inside as it stands in its castle: doorways and windows wherever they are along a side, any number of hatches,
+  the crossbeams beside them, a round wall and where it is flat. `Room` furnishes from that; every way through it stays 4 studs wide or more. `Decor` asks again only when one of these changed.
+- **Round tower:** a library whose shelves climb round the wall (`Spiral`, up to 130 boxes more than a room). **Square tower:** a lookout with telescope and map table, or a pigeon post.
+  Both can also get those room themes that fit them (`ThemesOf`, `Of = "Tower"`). What hangs on a round wall falls with the stones behind it (`Back`).
+- **Gate:** a guard post flat against the two walls of the passage: a weapon rack, a banner, a stool and a small table, a hand holding a candle. Nothing in it stops anybody (`Soft`), the grate and the
+  middle stay free. No lantern and no barrel (user: "remove the fucking lanterns", "remove all boring structures like the barrells and lamps"): `furniture_tests` fails when a piece is called one.
+- `CastleService` gives gates a `Theme` and a `Tier` as well.
+
 ## Part E: bigger rooms (user, 2026-12-31: "it6 might be too cramped, that it wouldnt be able to put the ladder and door?", "please feel free to just make bigger rooms")
 The user is right: 9 x 9 studs inside with 3-stud doors is too tight for furniture, doors on more than one side and a ladder.
 - **Sizes** (`Data.CastleParts.Shapes`, cubes of 0.75 studs; both builders use exactly these numbers):
@@ -482,6 +491,9 @@ from), `CastleMasonry` (the stonework), `CastleLay` (laying stones), `CastleSeam
 **One castle, not boxes side by side.** A side that a neighbour touches gets no window, no corner stones and no battlements there; the joint is flat. Two
 doorways that overlap become one wide one. A walled-up doorway keeps its frame, with rough stones in it. A bridge gets arches where it hangs on something
 and legs where it lies on something. Eaves stop where a neighbour stands. No two colours ever lie in one plane (that would flicker).
+What sticks out over the part below rests on brackets: they belong to the lower part (`Seams` letter `T`, `CastleSeams` Juts, `CastleMasonry.Jetty`), are worked out so that two parts never
+build into the same space, and are only drawn (a turret on that wall may stand in one). `H` in `Seams` = not on the ground: marble then has no gold foot (`Data.CastleParts.Upper`). A straight
+wall has six faces (`Data.CastleParts.Faces`, `CastleMasonry` FACES; a letter a bay, so a new one is one short word), everything else two.
 
 **For the build screen:**
 - `CastleSketch.Of(shape, style, cuts, most?)` -> `{ { Kind, CFrame, Size, Color } }` in the space of the part's cells, what matters most first, at most 40 (`most`: 12 are
@@ -510,17 +522,23 @@ The Summit (60 parts, 161,756 cubes) with every third part half broken, parts on
 | a part that is hit changes at least every (six / twenty hit) | 0.3 / 2.0 s | 0.5 / 2.2 s | 1.6 / 4.0 s | 0.7 / 2.0 s |
 
 - Whole it is 595 parts baked, 892 merged on the machine. If nothing is baked **and** nothing can be merged it is up to 17,400 plain boxes: so bake.
-- After the wave, while everything flies back: up to 2,770 (Normal) and 1,290 (Phone) for about 3 s.
+- After the wave all that is broken builds itself up at once: whole after about 2.5 s (4 s on a machine 5 times slower), up to 2,360 parts (Normal), 1,170 (Phone), 3,580 (High) meanwhile.
 - 300 monsters (250 hits a second on 20 parts) cost no more than 20: a part's work follows how much of it goes, not how often it is hit. Normal 1,853 parts at most, Phone 1,144.
 - First chip in the frame of the hit. First stone of the part itself after 0.18 s on Normal (at worst 0.27) and 0.27 s on a phone (at worst 0.67); hit again: 0.06 and 0.11 s.
 - Memory: a look whose cubes are in use 1.2 MB on average (round tower 1.9, bridge 0.3), shared by equal parts, given back 12 s after the part is whole. A third broken: about 25 MB, all 60: 66 MB. The plans: 14 MB.
 - Triangles of a whole part (at most, 12 a box): wall 4,900, slanted wall 8,600, gate 9,000, room 16,200, round tower 18,600, square tower 13,000, bridge 3,300, stairs 4,300.
 - What a merge (`UnionAsync`) costs on a real machine only Studio can say: the test counts 5 ms and 0.15 ms a box; ADMIN "Cube test" prints the real number ("merges of .. ms").
 
+**Building itself up again** (user: "and then rebuild when they regen"). A few broken parts: stone by stone from the ground up, 3 s. Many at once, or a phone: what there is room for goes stone by stone, the
+nearest first; the others go **look by look** (a side of a room, a floor, a roof), each whole at once with a few of its cubes flying in, one part beginning after the other. A look that is whole again is one
+mesh, so nothing is merged for it. Numbers in `Data.CastleParts.Rebuild` (`Few`, `Quick`, `Spread`, `Wait`, `Late`, `AtOnce`), code in `CastleCubesController` (`turn`, `build`) and `Draw.Raise` / `Draw.Fits`.
+The test holds it to that: with twenty broken parts each one shows something new every 0.8 s or sooner (phone 1.2), and something of the castle grows every 0.5 s.
+Until 2026-12-31 a part there was no room for stood still for up to 2.7 s and then popped up whole (it came in with "Few parts").
+
 **What the rules leave open** (not bent, for whoever owns them):
 - A bridge's legs are only drawn: one can walk through them.
 - A slanted wall cuts off the corner of a stair beside it (its solid does too). It looks natural.
-- A room (18 deep) on a gate (9 deep) hangs over by 4.5 studs at both ends.
+- A room (18 deep) on a gate (9 deep) hangs over by 4.5 studs at both ends; since round 3 of `looks/NOTE.md` brackets hold it.
 
 **Tests** (Lune, from the repo root): `cube_tests.luau k/10` (every shape, style and roof, the parts of the three samples and four random castles: what stands matches the health, nothing floats, the last row spans the whole width, the ways
 are free, no flicker), `controller_sim.luau k/200` with k = 2 to 56 (the real drawing code with a made-up clock: fast, slow, phone, 60 parts, meshes late or missing; it fails when the Summit needs more parts than its `AIM`), `controller_sim.luau film out.json` (the pictures of a fight).
