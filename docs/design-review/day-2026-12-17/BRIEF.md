@@ -872,11 +872,11 @@ frames) and a NOTE.md with the old and new numbers in `docs/design-review/monste
 
 ## Parts 22 to 27: one sync for all of them (rewritten 2026-12-31; this replaces every older note on which commit to take)
 Part 21 is done. The parts below are all in `src/` and need each other's newest scripts, so put them into Studio **together, in one go**, not part
-by part. If your start message says "Parts 21 to 24", "21 to 25" or names other commits (`a3e9ae0`, `28051cf`, `98322db`, `15cd0a8`, `e4a07d7`, `7e1fa6d`), this section goes before it.
+by part. If your start message says "Parts 21 to 24", "21 to 25" or names other commits (`a3e9ae0`, `28051cf`, `98322db`, `15cd0a8`, `e4a07d7`, `7e1fa6d`, `d5c8be4`), this section goes before it.
 1. **First bring Studio's own changes home:** export and run `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes
    into `src/` and gets committed. Nothing of yours may be overwritten.
-2. **Take `src/` as it is at commit `d5c8be4`**, plus what the PC itself changed after it. `git diff --name-status 306f74a^ d5c8be4 -- src` is the full
-   list: every changed script and every new one. If you already took `15cd0a8`, take the rest: `git diff --name-status 15cd0a8 d5c8be4 -- src`. Take nothing
+2. **Take `src/` as it is at commit `5daa2a0`**, plus what the PC itself changed after it. `git diff --name-status 306f74a^ 5daa2a0 -- src` is the full
+   list: every changed script and every new one. If you already took `15cd0a8`, take the rest: `git diff --name-status 15cd0a8 5daa2a0 -- src`. Take nothing
    the cloud session pushed later, unless a part here names it.
 3. New plain **Folders** (not scripts): `Shared.Turrets`, `Shared.TurretModels`, `Shared.Furniture`, `Services.Acts`, `Controllers.CastleCubes`,
    `Controllers.TurretFx`, `Controllers.TurretShows`. The remotes `TurretShow`, `LookAt` and `ManRide` are made by the server.

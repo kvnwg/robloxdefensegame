@@ -474,7 +474,7 @@ HauntedOrgan, TornadoJar (Divine), ChessMaster, RewindClock, PopUpBook (Celestia
 - **Tornado Jar takes in what others leave:** burning monsters make it burn, soaked ones a waterspout, snowballs a blizzard, logs whirl along (looks and marks; it is paid from its
   own DPS). It finds logs and snowballs through `TurretActs:Get`.
 - **Rewind Clock:** every 12 ticks those on the dial walk back the way they came, up to 24 studs, at most 30 at once, paid from Grit's Move; not bosses.
-- Tools: `tools/turrets/planes.luau <Id ...>` finds two colours in one plane (flicker), `pair_tests.luau` runs two turrets together; `turret_tests` fails when an act's own
+- Tools: `tools/turrets/planes.luau <Id ...>` finds two colours in one plane where it can be seen (flicker; 39 of the 40 are clean, Hungry Chest is being fixed), `pair_tests.luau` runs two turrets together; `turret_tests` fails when an act's own
   field has the name of an engine call.
 - Genie Lamp: the fist has a gold cuff and a fading arm of smoke.
 
