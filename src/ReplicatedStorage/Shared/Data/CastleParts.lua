@@ -251,40 +251,52 @@ return {
 		Step = 3, Unit = 6, Rows = 16, Levels = 8, -- (Levels: 8 storeys, 96 studs)
 		Door = { Width = 6, Top = 12 }, -- a doorway: cubes wide, and the row it reaches up to
 		Hatch = 6, -- a hatch is this many cubes square
+		Ladder = 1.5, -- studs a ladder is wide and deep (a whole number of cubes)
 		Landing = 5, -- cubes in front of a doorway that a hatch keeps clear of (3.75 studs)
 		Rail = { Thick = 1, High = 3 }, -- the battlements round a walk (what one bumps into; two of a wall's six cubes)
 		Order = { "Wall", "SlantWall", "Gate", "Room", "TowerRound", "TowerSquare", "Bridge", "Stairs" }, -- in the build bar
+		-- the looks everybody has, the first one when none is asked for; roofs; and the bracket a turret hangs on, per look
+		-- (Util.ItemModels: Style, Color)
+		Styles = { "Stone", "Timber", "Sandstone", "Marble" },
+		Roofs = { "Battlements", "Pointed" },
+		Brackets = {
+			Timber = { Style = "Wood", Color = rgb(168, 118, 67) }, Stone = { Style = "Stone", Color = rgb(160, 155, 147) },
+			Sandstone = { Style = "Stone", Color = rgb(222, 190, 134) }, Marble = { Style = "Marble", Color = rgb(236, 234, 228) },
+		},
 		-- Cells: { along X, up, along Z }, front = -Z, as above. Body: how it is made:
 		--   Solid, Slant (a wall at 45 degrees from its left end to its back end), Hollow, Round (hollow), Arch (only the walk
 		--   on top, open underneath), Stairs (up from the front to a landing at the back)
 		-- Top: one can walk on it and build on it (Stairs: only walk, on the landing). Ground: only on the ground.
 		-- Doors: per side (1 front, 2 right, 3 back, 4 left) the cells a doorway may lie in. Ends: the sides a gate's passage
-		-- opens on. Cost: of the castle size. Health: of a wall's. Slant: what it becomes turned by 45 degrees.
+		-- opens on. Hangs: no legs, so on the ground it needs a neighbour as well (monsters on foot walk under it and can't
+		-- break it: a tower on free bridges would be out of their reach). Cost: of the castle size.
+		-- Mounts: turrets go on its sides and its top ("All") or its top only ("Top"); Inset: studs kept free along the edge of
+		-- its top; Flat: studs in the middle of a side that are flat enough to hang one on. Health: of a wall's. Slant: what it becomes turned by 45 degrees.
 		Shapes = {
-			Wall = { Name = "Wall", Cells = { 24, 16, 6 }, Body = "Solid", Top = true, Cost = 1, Health = 1, Slant = "SlantWall" },
+			Wall = { Name = "Wall", Cells = { 24, 16, 6 }, Body = "Solid", Top = true, Mounts = "All", Cost = 1, Health = 1, Slant = "SlantWall" },
 			-- it fills a 4 x 4 unit corner: its two ends are exactly as wide as a wall and lie in the sides 4 and 3. Band: z - x in
 			-- cells, from the outer to the inner face (5.3 studs thick, so that the walk on it is as wide as on a wall)
-			SlantWall = { Name = "Slanted wall", Cells = { 24, 16, 24 }, Body = "Slant", Band = { -2, 8 }, Top = true, Cost = 1, Health = 1, Slant = "Wall" },
+			SlantWall = { Name = "Slanted wall", Cells = { 24, 16, 24 }, Body = "Slant", Band = { -2, 8 }, Top = true, Mounts = "All", Cost = 1, Health = 1, Slant = "Wall" },
 			Gate = {
-				Name = "Gate", Cells = { 24, 16, 12 }, Body = "Hollow", Top = true, Ground = true, Gate = true, Cost = 1, Health = 1.5,
+				Name = "Gate", Cells = { 24, 16, 12 }, Body = "Hollow", Top = true, Ground = true, Gate = true, Mounts = "All", Inset = 0.75, Cost = 1, Health = 1.5,
 				Inside = { 6, 0, 18, 12 }, Floor = 0, Ceiling = 13, Ends = { 1, 3 }, -- the passage: 9 studs wide, 9.75 high
 				Shaft = { 6, 1, 18, 11 }, -- where a ladder may go up (not under the battlements)
 				Doors = { { 6, 18 }, { 1, 11 }, { 6, 18 }, { 1, 11 } },
 			},
 			Room = {
-				Name = "Room", Cells = { 24, 16, 24 }, Body = "Hollow", Top = true, Cost = 1, Health = 1,
+				Name = "Room", Cells = { 24, 16, 24 }, Body = "Hollow", Top = true, Mounts = "All", Inset = 1.6, Cost = 1, Health = 1,
 				Inside = { 2, 2, 22, 22 }, Floor = 1, Ceiling = 15, Doors = { { 2, 22 }, { 2, 22 }, { 2, 22 }, { 2, 22 } },
 			},
 			-- Rows3: how far it reaches to each side of its middle, per 3 cubes along Z (what is solid; it is drawn rounder)
 			TowerRound = {
-				Name = "Round tower", Cells = { 24, 16, 24 }, Body = "Round", Rows3 = { 6, 9, 12, 12, 12, 12, 9, 6 }, Thick = 2, Top = true, Cost = 1, Health = 1,
+				Name = "Round tower", Cells = { 24, 16, 24 }, Body = "Round", Rows3 = { 6, 9, 12, 12, 12, 12, 9, 6 }, Thick = 2, Top = true, Mounts = "All", Inset = 2.7, Flat = 9, Cost = 1, Health = 1,
 				Floor = 1, Ceiling = 15, Doors = { { 7, 17 }, { 7, 17 }, { 7, 17 }, { 7, 17 } },
 			},
 			TowerSquare = {
-				Name = "Square tower", Cells = { 18, 16, 18 }, Body = "Hollow", Top = true, Cost = 1, Health = 0.9,
+				Name = "Square tower", Cells = { 18, 16, 18 }, Body = "Hollow", Top = true, Mounts = "All", Inset = 1.6, Cost = 1, Health = 0.9,
 				Inside = { 2, 2, 16, 16 }, Floor = 1, Ceiling = 15, Doors = { { 2, 16 }, { 2, 16 }, { 2, 16 }, { 2, 16 } },
 			},
-			Bridge = { Name = "Bridge", Cells = { 24, 16, 6 }, Body = "Arch", Deck = 13, Top = true, Cost = 1, Health = 0.6 },
+			Bridge = { Name = "Bridge", Cells = { 24, 16, 6 }, Body = "Arch", Deck = 13, Top = true, Hangs = true, Mounts = "Top", Cost = 1, Health = 0.6 },
 			Stairs = { Name = "Stairs", Cells = { 6, 16, 24 }, Body = "Stairs", Run = 18, Cost = 1, Health = 0.5 },
 		},
 	},

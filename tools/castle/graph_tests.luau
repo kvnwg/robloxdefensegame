@@ -59,10 +59,26 @@ do -- nothing stands on stairs, but something can lie on them
 	check(not ok and why == "Edge", "stairs hold nothing up")
 end
 
+-- a bridge has no legs: on the ground it needs a neighbour, and so does what stands on it
+do
+	local list = { P(1, "Bridge", 0, 0), P(2, "Room", 8, 0), P(3, "Wall", 0, 0, 1) }
+	local ix = Graph.Index({ list[1] })
+	local ok, why = Graph.Holds(Graph.Index({}), {}, list[1])
+	check(not ok and why == "Air", "a bridge alone on the ground")
+	check(next(Graph.Stand(ix)) == nil, "a bridge alone doesn't stand")
+	ix = Graph.Index(list)
+	local out = Graph.Stand(ix)
+	check(out[1] == 1 and out[2] == 0 and out[3] == 1, "a bridge at a room, a wall on the bridge")
+	check(#Graph.With(ix, 2) == 2, "both go with the room")
+	Graph.Take(ix, list[2])
+	local fell = Graph.Fall(ix)
+	check(#fell == 0 and list[1].Landed and list[1].Level == 0 and list[3].Level == 1, "it lies on the ground, the wall on it")
+end
+
 -- standing, worked out again from the picture: a part stands when it can be reached from the ground, one step at a time
 local function slow(ix)
 	local out = {}
-	for id, p in pairs(ix.Parts) do if p.Level == 0 then out[id] = 0 end end
+	for id, p in pairs(ix.Parts) do if p.Level == 0 and (p.Landed or p.Shape ~= "Bridge") then out[id] = 0 end end
 	for reach = 0, ST.Reach do
 		local again = true
 		while again do

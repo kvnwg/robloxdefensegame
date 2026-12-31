@@ -211,7 +211,7 @@ end
 local refreshPassages -- defined below (passages between rooms)
 
 local function refreshSeams(obj)
-	if not connectable(obj) then return end
+	if obj.Castle or not connectable(obj) then return end
 	local hb = obj.Model.PrimaryPart
 	if not hb then return end
 	local reach = Vector2.new(obj.Size.X, obj.Size.Z).Magnitude / 2 + 4
@@ -1154,7 +1154,7 @@ function PlacementService:Place(player, uid, spec, again: boolean?)
 	if spec.HostId ~= nil then
 		host = placed[spec.HostId]
 		if not host then return false, "That spot is gone" end
-		if host.Owner ~= player then return false, "You can only mount on your own rooms" end
+		if host.Owner ~= player and not host.Castle then return false, "You can only mount on your own rooms" end
 		result, reason = seatPlacement(item, host.Model, spec, nil, again)
 	else
 		local x, z, rot = tonumber(spec.X), tonumber(spec.Z), tonumber(spec.Rotation) or 0
@@ -1203,8 +1203,8 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 		end
 	end
 	obj.Dead = true
-	obj.Model:Destroy()
-	if not obj.Host and obj.Category == "Structure" then refreshSeamsAround(obj) end
+	if not obj.KeepModel then obj.Model:Destroy() end -- (KeepModel: a broken castle part comes back after the wave)
+	if not obj.Host and obj.Category == "Structure" and not obj.Castle then refreshSeamsAround(obj) end
 	if returnToOwner and obj.Owner and RunPlayerService:Get(obj.Owner) then
 		local e = obj.Entry
 		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
@@ -1221,6 +1221,32 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 	end
 	if not obj.Host then queueDecksNear(obj) end -- the rooms it stood over grow back
 end
+
+---------------------------------------------------------------- CASTLE PARTS (GameConfig.Castle.On, Services.CastleService)
+-- A castle part is a placed thing like the others, but the run's and not a player's (Owner = nil: no cap, bag, sale or
+-- checkpoint of its own here), with obj.Castle = its id and obj.Hit(obj, amount, src) in place of Damage. CastleService
+-- makes the model and the object, and keeps CFrame, Health, Blocker and Standing up to date; everything else (turrets on
+-- it, monsters at it, sight, shelter, hazards) goes the way of every structure. With the switch off there are none.
+function PlacementService:Adopt(obj)
+	placeOrder += 1
+	obj.Order = placeOrder
+	placed[obj.Id] = obj
+	sightChanged()
+	emit(addedListeners, obj)
+end
+function PlacementService:SightChanged() sightChanged() end
+function PlacementService:MovePlayersOut(cf: CFrame, size: Vector3, skip) movePlayersOut(cf, size, skip or {}) end
+-- a turret on the ground where a castle part is built up again: onto what stands there now (its top is at height y),
+-- else beside it, else into the bag, unhurt
+function PlacementService:PutOn(ch, y: number)
+	local d = recordOf(ch)
+	ch.Model:SetAttribute("Replaced", true)
+	self:Remove(ch, false)
+	d.CFrame += Vector3.new(0, y - (d.CFrame.Y - d.Size.Y / 2), 0)
+	d.Gentle = true
+	return self:DropTurret(d)
+end
+PlacementService.CastleHost = function(_id) return nil end -- CastleService: the placed thing of castle part id (checkpoints)
 
 ---------------------------------------------------------------- FALLING STACKS
 -- o lost what held it up: it drops straight down onto the highest thing below it (or the ground). It is rebuilt
@@ -1334,6 +1360,11 @@ function PlacementService:TakeMounted(obj)
 	return list
 end
 
+local TOP_SPOTS = { Vector3.zero }
+for _, r in ipairs({ 3, 6, 9 }) do
+	for i = 0, 7 do table.insert(TOP_SPOTS, Vector3.new(math.cos(i * math.pi / 4) * r, 0, math.sin(i * math.pi / 4) * r)) end
+end
+
 function PlacementService:DropTurret(d)
 	if not runActive() or not d.Owner or not RunPlayerService:Get(d.Owner) then return end
 	local x, z = d.CFrame.X, d.CFrame.Z
@@ -1353,7 +1384,7 @@ function PlacementService:DropTurret(d)
 		end
 	end
 	local result, host, slot
-	if below and below.Owner == d.Owner and below.Model.PrimaryPart then
+	if below and (below.Owner == d.Owner or below.Castle) and below.Model.PrimaryPart then
 		local slots = {}
 		for _, a in ipairs(below.Model.PrimaryPart:GetChildren()) do
 			if a:IsA("Attachment") and string.match(a.Name, "^Slot_Roof_") then table.insert(slots, a) end
@@ -1368,9 +1399,12 @@ function PlacementService:DropTurret(d)
 			if r then result, host, slot = r, below, a.Name break end
 		end
 		if not result then -- no free slot (a wall has none): anywhere on its top where it lands
-			local mount = PlacementRules.MountAt(d.Item, below.Model, Vector3.new(x, belowTop, z), Vector3.yAxis)
-			local r = mount and PlacementRules.MountPlacement(d.Item, below.Model, mount)
-			if r then result, host = r, below end
+			-- (on a castle part some of the top may have to stay free, a ladder or a doorway: then the next best spot)
+			for _, o in ipairs(below.Castle and TOP_SPOTS or { Vector3.zero }) do
+				local mount = PlacementRules.MountAt(d.Item, below.Model, Vector3.new(x, belowTop, z) + o, Vector3.yAxis)
+				local r = mount and PlacementRules.MountPlacement(d.Item, below.Model, mount)
+				if r then result, host = r, below break end
+			end
 		end
 	end
 	if not result then
@@ -1402,7 +1436,7 @@ function PlacementService:DropTurret(d)
 	movePlayersOut(bcf, bsize, {})
 	self:SyncLimits(d.Owner)
 	-- the same fall damage as a falling stack; a turret it breaks goes when it lands
-	local dmg = h > 0 and c.MaxHealth * math.clamp(h * (FALL.DamagePerStud or 0.025), 0, FALL.MaxDamageFrac or 0.5) or 0
+	local dmg = h > 0 and not d.Gentle and c.MaxHealth * math.clamp(h * (FALL.DamagePerStud or 0.025), 0, FALL.MaxDamageFrac or 0.5) or 0
 	if dmg > 0 and c.Health - dmg <= 0 then
 		task.delay(math.sqrt(2 * h / (FALL.Gravity or 110)), function()
 			if c.Dead then return end
@@ -1478,6 +1512,7 @@ local SINK_SIGHT_STEP = 0.5
 local sunkSinceSight = 0
 function PlacementService:Sink(drops)
 	local stacked = {}
+	for o in pairs(drops) do if o.Castle then drops[o] = nil end end -- (castle parts keep to their lattice: the mud only hurts them)
 	for _, o in pairs(placed) do
 		if drops[o] == nil and o.StackedOn ~= nil and isSurface(o) then table.insert(stacked, o) end
 	end
@@ -1688,7 +1723,7 @@ function PlacementService:Move(player, id, spec)
 	if spec.HostId ~= nil then
 		host = placed[spec.HostId]
 		if not host then return false, "That spot is gone" end
-		if host == obj or host.Owner ~= player then return false, "You can only mount on your own rooms" end
+		if host == obj or host.Owner ~= player and not host.Castle then return false, "You can only mount on your own rooms" end
 		result, reason = seatPlacement(item, host.Model, spec, ignore)
 	else
 		local x, z, rot = tonumber(spec.X), tonumber(spec.Z), tonumber(spec.Rotation) or 0
@@ -1810,7 +1845,7 @@ function PlacementService:SightPieces()
 		local list, by = {}, {}
 		for _, o in pairs(placed) do
 			if o.Category == "Structure" and not o.Host and not o.Dead and not o.Leaving then
-				local p = TurretSight.Piece(o.Id, o.CFrame, o.Size, o.Item, o.Kind, o.Cells)
+				local p = TurretSight.Piece(o.Id, o.CFrame, o.Size, o.Item, o.Kind, o.Cells, o.Standing)
 				table.insert(list, p)
 				by[o] = p
 			end
@@ -1833,6 +1868,7 @@ end
 
 function PlacementService:Damage(obj, amount: number, src)
 	if obj.Dead or amount <= 0 then return end
+	if obj.Hit then obj.Hit(obj, amount, src) return end -- a castle part
 	if obj.Cells then
 		if amount >= obj.Health then
 			for _, c in ipairs(obj.Cells) do c.Health = 0 end
@@ -1895,6 +1931,7 @@ function PlacementService:Serialize(player)
 			ItemId = obj.Entry.ItemId, Mutation = obj.Entry.Mutation, Trait = obj.Entry.Trait, SellValue = obj.Entry.SellValue,
 			HealthFrac = math.clamp(obj.Health / obj.MaxHealth, 0.01, 1), CellFracs = cellFracs(obj),
 			X = cf.X, Z = cf.Z, Rotation = math.deg(ry), Host = obj.Host and keyOf[obj.Host] or nil, Slot = obj.Slot,
+			Castle = obj.Host and obj.Host.Castle or nil, -- on that part of the castle (saved by CastleService, back before these)
 			Mount = obj.Mount and { Face = obj.Mount.Face, U = obj.Mount.U, V = obj.Mount.V } or nil,
 			BaseY = (not obj.Host) and (cf.Y - obj.Size.Y / 2 + sunkBy(obj)) or nil, -- keeps connected floors level
 			Stacked = obj.StackedOn ~= nil or nil,
@@ -1940,7 +1977,10 @@ function PlacementService:Restore(player, list, world: number?)
 				Act = type(e.Act) == "table" and e.Act or nil }
 			local host = e.Host and made[e.Host]
 			local result
-			if e.Host then
+			if type(e.Castle) == "number" then
+				host = self.CastleHost(e.Castle)
+				result = host and seatPlacement(item, host.Model, e, nil, true)
+			elseif e.Host then
 				result = host and seatPlacement(item, host.Model, e, nil, true)
 			else
 				result = PlacementRules.GroundPlacement(item, e.X, e.Z, e.Rotation or 0, nil, tonumber(e.BaseY), e.Stacked == true)
@@ -2281,6 +2321,7 @@ function PlacementService:ClearAll()
 	end
 	for _, obj in pairs(placed) do self:Remove(obj, false) end
 	clearing = false
+	if self.OnCleared then self.OnCleared() end -- (CastleService: the plan goes with it)
 end
 
 -- Flat distance from a point to the object's footprint rectangle, and the closest point on it.

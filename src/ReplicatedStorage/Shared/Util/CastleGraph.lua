@@ -9,7 +9,8 @@
 --   Below(ix, part) -> { [Id] = steps }, n                what lies right under it, and how many of its steps are over something
 --   Stand(ix) -> out              out[Id] = how many parts out from one held up from below it is (0 = stands on its own); nil =
 --                                 nothing holds it
---   Holds(ix, out, part) -> its out, or nil and why       the same question for one part that isn't in ix yet
+--   Holds(ix, out, part) -> its out, or nil and why       the same question for one part that isn't in ix yet. On the ground
+--                                 everything stands by itself but a bridge (Hangs): that needs a neighbour there too
 --   With(ix, Id) -> { Id }        every other part that loses its hold when this one goes
 --   Fall(ix) -> { { Id, From, To } }  parts nothing holds go straight down onto the highest part below them, or the ground
 --                                 (ix and the parts' Level are changed; Landed = true: it lies there as it fell). Lowest first
@@ -111,7 +112,8 @@ function CastleGraph.Below(ix, part)
 end
 
 function CastleGraph.Holds(ix, out, part)
-	if part.Level <= 0 then return 0 end
+	-- (a bridge has no legs: it can lie on the ground once it fell, it can't be put there)
+	if part.Level <= 0 and (part.Landed or not Grid.Shape(part.Shape).Hangs) then return 0 end
 	local best
 	local found, n = CastleGraph.Below(ix, part)
 	local all = #(Grid.Mask(part.Shape, part.Turn))

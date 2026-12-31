@@ -12,7 +12,8 @@
 --             Roof   a ladder from room A onto its own roof ("3^") Out    a door to the outside or into a yard ("3@2": side 2 of
 --             the shape). A gate's passage and stairs on the ground are ways out too: End ("3@1"), Steps ("9@1"); never shut.
 --       Shut ways are listed, but not open. Out doors are only there where a room has no other way in, or by hand (Open)
---     ways.Cuts[Id]     what CastleGrid.Solids takes for that part: doorways, hatches, gaps in the battlements
+--     ways.Cuts[Id]     what CastleGrid.Solids takes for that part: doorways, hatches, gaps in the battlements; each says of
+--                       which way it is (Key), and a hatch in the ceiling which of the part's own sides its ladder leans on (Lean)
 --     ways.Together(a, b) -> can one walk from node a to node b without going outside? Nodes: "i3" = in part 3, "d3" = on top
 --       of it (its largest walkable stretch), or any of ways.Nodes ("i3", "w2:1" a stretch of walk of storey 2, "y1" a yard)
 --     ways.Nodes = { name }      every room, every stretch of walk, every yard
@@ -444,10 +445,10 @@ function CastleWays.Of(ix, opts)
 		end
 		return nil
 	end
-	local function ownSquare(p, h)
+	local function ownSquare(p, h, way)
 		local ax, az = Grid.ToLocal(p, h[1], h[2])
 		local bx, bz = Grid.ToLocal(p, h[1] + HATCH, h[2] + HATCH)
-		return { math.min(ax, bx), math.min(az, bz) }
+		return { math.min(ax, bx), math.min(az, bz), Key = way.Key, Lean = way.Lean and Grid.LocalSide(way.Lean, p.Turn) or nil }
 	end
 	for _, q in ipairs(parts) do
 		if q.Level > 0 and hollow(B.Shapes[q.Shape]) then
@@ -469,8 +470,8 @@ function CastleWays.Of(ix, opts)
 					table.insert(hatches[p.Id], { h[1], h[2], true })
 					table.insert(hatches[q.Id], { h[1], h[2], false })
 					if not way.Shut then
-						table.insert(ways.Cuts[p.Id].Up, ownSquare(p, h))
-						table.insert(ways.Cuts[q.Id].Down, ownSquare(q, h))
+						table.insert(ways.Cuts[p.Id].Up, ownSquare(p, h, way))
+						table.insert(ways.Cuts[q.Id].Down, ownSquare(q, h, way))
 						join("i" .. p.Id, "i" .. q.Id)
 					end
 					break
@@ -480,9 +481,9 @@ function CastleWays.Of(ix, opts)
 	end
 
 	------------------------------------------------------------ now the doorways are cut
-	local function open(part, side, at)
+	local function open(part, side, at, way)
 		local own, from = toOwn(part, side, at, at + WIDE)
-		if not isEnd(part, side) then table.insert(ways.Cuts[part.Id].Doors, { own, from }) end
+		if not isEnd(part, side) then table.insert(ways.Cuts[part.Id].Doors, { own, from, Key = way.Key }) end
 	end
 	for _, p in ipairs(parts) do doors[p.Id] = {} end
 	for _, w in ipairs(wishes) do
@@ -493,8 +494,8 @@ function CastleWays.Of(ix, opts)
 			table.insert(doors[w.A.Id], { w.Side, at })
 			if w.B then table.insert(doors[w.B.Id], { OPPOSITE[w.Side], at }) end
 			if not way.Shut then
-				open(w.A, w.Side, at)
-				if w.B then open(w.B, OPPOSITE[w.Side], at) end
+				open(w.A, w.Side, at, way)
+				if w.B then open(w.B, OPPOSITE[w.Side], at, way) end
 				if w.To then
 					join("i" .. w.A.Id, w.To)
 				else
@@ -641,7 +642,7 @@ function CastleWays.Of(ix, opts)
 							local way = add({ Key = p.Id .. "^", Kind = "Roof", A = p.Id, Level = p.Level, X = h[1], Z = h[2], Lean = lean(p, h), To = n })
 							table.insert(hatches[p.Id], { h[1], h[2], true })
 							if not way.Shut then
-								table.insert(ways.Cuts[p.Id].Up, ownSquare(p, h))
+								table.insert(ways.Cuts[p.Id].Up, ownSquare(p, h, way))
 								join("i" .. p.Id, n)
 							end
 						end
@@ -680,7 +681,7 @@ function CastleWays.Of(ix, opts)
 	local function doorOut(p, own, side, at, to, asked)
 		local way = add({ Key = p.Id .. "@" .. own, Kind = "Out", A = p.Id, Level = 0, Side = side, At = at, To = to, ByHand = asked })
 		table.insert(doors[p.Id], { side, at })
-		if not way.Shut then open(p, side, at) end
+		if not way.Shut then open(p, side, at, way) end
 		join("i" .. p.Id, to, way.Shut) -- (also when it is shut: no other door is made in its place)
 		return way
 	end
@@ -792,7 +793,7 @@ function CastleWays.Of(ix, opts)
 					local bx, bz = Grid.ToLocal(p, c, d)
 					ax, bx, az, bz = math.min(ax, bx), math.max(ax, bx), math.min(az, bz), math.max(az, bz)
 					local size = B.Shapes[p.Shape].Cells
-					if bx > 0 and bz > 0 and ax < size[1] and az < size[3] then table.insert(ways.Cuts[p.Id].Free, { ax, az, bx, bz }) end
+					if bx > 0 and bz > 0 and ax < size[1] and az < size[3] then table.insert(ways.Cuts[p.Id].Free, { ax, az, bx, bz, Key = way.Key }) end
 				end
 			end
 		end

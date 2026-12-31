@@ -228,3 +228,35 @@ Tested by walking (a body 2 studs wide and 5.25 high that steps up 1.5 studs) th
 where every part has a way to the rest: 110,708 checks. What CastleWays says is open is open, every doorway is 4.5 studs wide, and in
 the 40 one gets from the first room to every room, every walk and the highest place (up to 60 studs) without going outside.
 About 30 ms for a castle of 60 parts without native code, once per change.
+
+**5. Blocking and crumbling** (`Util.CastleState`, `Util.CastleBody`, `Services.CastleService`; tests `state_tests.luau`,
+`service_tests.luau`). A part is one number of health and one placed thing of `PlacementService`, so turrets, sight, shelter, tides,
+lava and eruptions treat it like every structure:
+- **A tiny bit left is a whole wall to a monster.** Its solid box is as wide as the part until health is 0. A slanted wall's box
+  reaches into the corners at its two ends, so that nothing squeezes past.
+- **Shots go over a stump.** Turrets look over what stands: a part with half its health stops shots half as high (in eighths,
+  `Castle.Stumps`; looked at again at most twice a second, `SightEvery`). The drawing's last row stays as low as it was.
+- **At 0 it breaks.** What only it held up comes straight down with its turrets and the players on it and loses 2.5% of its health a
+  stud (30% a storey, at most 50%, as falling stacks); one that doesn't survive that breaks too. Turrets on a broken part drop and
+  can break by that fall. A bridge with nothing at either end breaks (it has no legs).
+- **A turret keeps its place.** Anywhere on the sides and the top (Part A), never before a doorway or over a ladder; where one
+  hangs, a doorway that would open behind it stays walled up. A pointed roof turns into a flat one while a turret stands on it.
+- **In a fight** new parts may be built, but not where something stood that comes back ("Something broken is in the way").
+  Nothing is moved, turned or taken down.
+- Hits are told to clients at most ten times a second, with the spot, so the cubes there go first.
+
+**6. Building back up** (`CastleState.Raise`; the same tests). When the wave ends every part is back where it was built, whole, free:
+broken ones appear with 0 health and fill up (the drawing takes `Data.CastleParts.Rebuild.Seconds`, 3 s), fallen ones go back up with
+their turrets and whoever stands on them. A turret that lies where a part comes back is lifted onto it; destroyed turrets stay gone;
+the others stay where they landed. A wall is solid again once nobody stands in it. Nothing heals during a wave.
+
+**7. Castle size and toughness** (numbers `Castle.Size`, `Castle.Tough`). 12 parts, one more every 2 waves cleared, at most 60 (wave
+96). Every part costs 1 (`Cost`), a broken one keeps its place. In co-op each player has an even share and changes only their own
+parts (anybody those of someone who left). Every wall has the same health, `Tough`; a part has `Health` times that (a
+gate 1.5, rooms, towers and walls 1, a square tower 0.9 because it is smaller, a bridge 0.6, stairs 0.5). `Tough` = 100 x N^0.45 x mutation x trait of the best structure rolled in this run ("1 in
+N"), 150 before the first; a better one counts from the next break on. That is about what one wall or room of the same odds has
+today. RunState shows `CastleSize`, `CastleUsed`, `CastleTough`.
+- **For the balance step** (`tools/balance`): the model counts structures by their slots (`sim.wave_slots`) and health; with the
+  switch on it has to count a castle instead: parts a side (size / open sides), health = Tough x share, whole at the start of every
+  wave. The numbers above are first guesses and deliberately low.
+

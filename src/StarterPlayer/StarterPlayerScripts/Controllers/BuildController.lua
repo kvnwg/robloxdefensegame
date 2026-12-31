@@ -707,7 +707,7 @@ local function evaluate(s)
 		s.ActiveMarker = tostring(spec.HostId) .. best.Name
 		hold = result and { Item = item, Host = best.Host, Result = result, Slot = best.Name }
 	elseif mount then
-		if hm:GetAttribute("Owner") == player.UserId then
+		if hm:GetAttribute("Owner") == player.UserId or hm:GetAttribute("CastleId") then -- (the castle is everybody's)
 			result, reason = PlacementRules.MountPlacement(item, hm, mount, s.Ignore)
 		else
 			reason = "You can only mount on your own structures"
