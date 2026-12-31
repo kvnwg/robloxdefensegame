@@ -3,6 +3,7 @@
 -- ones are only shoved along. At the end of its way, at a wall, on a boss or when nobody is left ahead it bursts: whoever is in
 -- it falls out there, as far along as its Grit lets it come, and everything around gets what the ball has left. At those who hover over
 -- its own building it rolls across the roof.
+-- At a castle's Forge (t:Served, only with GameConfig.Combos) it melts on its way and bursts as warm water: whoever it hits is wet, not frosted.
 -- Shows: Roll(ball number, from, seconds it falls, corners of its way (Util.ActPath), studs a second); Pick(ball number, the
 -- monsters it picked up (at most 12), its radius now), at most every 0.2 s; Burst(ball number, where, how wide, monsters hit).
 -- Piloted (Act.Pilot): one ball at a time, that goes where the pilot steers it, slides along walls and grows as it rolls (its DPS goes into it
@@ -45,7 +46,7 @@ local function burst(t, ball, at)
 		local a = i * 2.4
 		t:Back(m, at + V3(math.cos(a), 0, math.sin(a)) * (1 + 0.6 * i))
 	end
-	local n = t:Blast(at, wide, ball.Shot.Left, { Shot = ball.Shot, Kind = "Snow" })
+	local n = t:Blast(at, wide, ball.Shot.Left, { Shot = ball.Shot, Kind = t:Served("Forge") and "Water" or "Snow" })
 	t:Done(ball.Shot)
 	t:Show("Burst", ball.No, at, wide, n)
 	return n
@@ -60,7 +61,7 @@ local function pickUp(t, ball, at, dir, most, seconds, max): boolean
 			ball.Hit[m] = true
 			ball.Picked += 1
 			ball.R = math.min(ball.R + A.Wider, max)
-			t:Hurt(m, ball.Shot.Total * A.Pick, { Shot = ball.Shot, Kind = "Snow", From = at })
+			t:Hurt(m, ball.Shot.Total * A.Pick, { Shot = ball.Shot, Kind = t:Served("Forge") and "Water" or "Snow", From = at })
 			if m.Data.IsBoss then
 				boss = true
 			elseif m.Health > 0 and ball.Picked <= most then

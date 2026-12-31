@@ -3,9 +3,11 @@
 -- hordes with GameConfig.Combos on and off, beside the one that brings the coat (that one hurts nobody, it only does its thing).
 --   lune run tools/turrets/combo_bench.luau <giver> <taker> [-s<seeds>] [-v]     from the repo root
 --   lune run tools/turrets/combo_bench.luau all [-s<seeds>] [-f<from which>]    the list below
+--   giver: also a special room that serves the taker (Kitchen, Forge, Windmill: the real Services.CastleRooms), and several with + between
+--   them (Forge+Windmill, Kitchen+Tar); rooms = every room with every turret it serves
 --   WeatherJar:Thunder = what its player chose (Act.Ask). giver: a turret, or Tar, Water, Ice: a room that puts its coat on whoever is before the wall (part 2 of the plan)
 -- For wall heights 0, 8 and 24: bench.luau's horde. Limits: at least 1.1 times and at most 1.3 (two combos 1.6) on average; monsters are not
--- held, slowed or moved more than without (a tenth more is luck).
+-- held, slowed or moved more than without (a tenth more is luck). A room by itself: 1.1 to 1.3 (one that serves a single turret must be worth it).
 local process = require("@lune/process")
 local H = require("./harness")
 local DT = 1 / 30
@@ -17,7 +19,11 @@ local LIST = {
 	{ "Tar", "GiantToaster" }, { "Tar", "HotPotato" },
 	{ "GiantToaster", "TubeMan" }, { "GiantToaster", "PopcornPot" }, { "GiantToaster", "ChickenCoop" }, { "GiantToaster", "HotPotato" }, { "GiantToaster", "SpringGlove" },
 	{ "Water", "WeatherJar:Thunder" },
+	-- rooms and a pair
+	{ "Kitchen+Ice", "RockGoat", 1.6 }, { "Forge+Ice", "LogRoller", 1.6 }, { "Forge+Kitchen+Ice", "RockGoat", 1.6 }, { "Windmill+GiantToaster", "TubeMan", 1.6 },
+	{ "Forge+Windmill+GiantToaster", "PopcornPot", 1.6 }, { "Kitchen+GiantToaster", "ChickenCoop", 1.6 }, { "Windmill+Water", "WeatherJar:Thunder", 1.6 },
 }
+local SPECIAL = { Kitchen = "TimberShack", Forge = "ClayBrickWall", Windmill = "LogHut" } -- (which item it is)
 local seeds, verbose, who, first = 2, false, {}, 1
 for _, a in ipairs(process.args) do
 	if a:sub(1, 2) == "-s" then seeds = tonumber(a:sub(3)) elseif a:sub(1, 2) == "-f" then first = tonumber(a:sub(3)) elseif a == "-v" then verbose = true else table.insert(who, a) end
@@ -35,10 +41,25 @@ local function run(giver, taker, height, seed, on)
 	local host = height > 0 and wall or nil
 	local obj = W.Turret1(taker, { X = 0, Z = 0, Y = height, Host = host, Slot = host and 1 or nil })
 	if answer ~= "" then assert(W.Acts:Ask(obj.Owner, obj.Id, answer)) end
-	local room, by = ROOMS[giver], nil
-	if not room then by = W.Turret1(giver, { X = 11, Z = 0, Y = height, Host = host, Slot = host and 2 or nil }) end
+	local coats, special = {}, {}
+	for name in giver:gmatch("[^+]+") do
+		if ROOMS[name] then
+			table.insert(coats, { Name = name, Due = 0, table.unpack(ROOMS[name]) })
+		elseif SPECIAL[name] then
+			table.insert(special, name)
+		else
+			W.Turret1(name, { X = 11, Z = 0, Y = height, Host = host, Slot = host and 2 or nil })
+		end
+	end
 	W.Step(DT)
 	local t = W.Acts:Get(obj)
+	local Castle = on and #special > 0 and W.req("ServerScriptService/Services/CastleRooms")
+	if Castle then
+		local list = {}
+		local D = W.req("ReplicatedStorage/Shared/Data/CastleRooms")
+		for i, name in ipairs(special) do list[i] = { Id = i, Kind = name, R = D.Rooms[name], Item = SPECIAL[name], Serves = { obj }, Next = 0 } end
+		Castle:Use(list)
+	end
 	local Combos = W.req("ServerScriptService/Services/Combos")
 	local R = { Real = 0, Due = t._purse * dps, Held = 0, Alive = 0, Moved = 0, Through = 0, By = {} }
 	local damage, move = W.Enemy.Damage, W.Enemy.Move
@@ -59,7 +80,7 @@ local function run(giver, taker, height, seed, on)
 	for i = 1, 10 do table.insert(plan, { At = i * 4, Health = dps * 12, Size = 2 }) end
 	table.insert(plan, { At = 20, Health = dps * 40, Size = 4, Boss = true, Speed = 9 })
 	table.sort(plan, function(a, b) return a.At < b.At end)
-	local start, at, known, stood, nextCoat = W.Clock(), 1, {}, {}, 0
+	local start, at, known, stood = W.Clock(), 1, {}, {}
 	while W.Clock() - start < 75 do
 		local now = W.Clock() - start
 		while plan[at] and plan[at].At <= now do
@@ -67,15 +88,18 @@ local function run(giver, taker, height, seed, on)
 			at += 1
 			known[W.Spawn({ Health = p.Health, Size = p.Size, Boss = p.Boss, Speed = p.Speed, Offset = V3((at * 37 % 21) - 10, 0, 0) })] = true
 		end
-		if room and on and now >= nextCoat then
-			nextCoat = now + room[2]
-			for m in pairs(known) do
-				if m.Health > 0 and not m.Gone and m.Ground.Z > -5 - room[3] then
-					if room[1] == "Wet" then t:Soak(m, 5) else Combos.Coat(t, m, room[1]) end
-					m.CoatBy = giver
+		for _, room in ipairs(on and coats or {}) do
+			if now >= room.Due then
+				room.Due = now + room[2]
+				for m in pairs(known) do
+					if m.Health > 0 and not m.Gone and m.Ground.Z > -5 - room[3] then
+						if room[1] == "Wet" then t:Soak(m, 5) else Combos.Coat(t, m, room[1]) end
+						m.CoatBy = room.Name
+					end
 				end
 			end
 		end
+		if Castle then Castle:Step(W.Clock()) end
 		W.Step(DT)
 		for m in pairs(known) do
 			if not W.Enemy:IsAlive(m) then
@@ -142,7 +166,18 @@ local function pair(giver, taker, most)
 end
 if who[1] == "all" then
 	for i = first, #LIST do pair(LIST[i][1], LIST[i][2], LIST[i][3]) end
+elseif who[1] == "rooms" then
+	local Data = H.World({}).req("ReplicatedStorage/Shared/Data/Combos")
+	local GOES = { Kitchen = "Eats", Forge = "Solid", Windmill = "Light" }
+	for _, name in ipairs({ "Kitchen", "Forge", "Windmill" }) do
+		if not who[2] or who[2] == name then
+			local list = {}
+			for id, T in pairs(Data.Turrets) do if table.find(T.Goes, GOES[name]) then table.insert(list, id) end end
+			table.sort(list)
+			for i = first, #list do pair(name, list[i]) end
+		end
+	end
 else
-	pair(assert(who[1], "a giver"), (assert(who[2], "and a taker")))
+	pair(assert(who[1], "a giver"), (assert(who[2], "and a taker")), who[1]:find("+", 1, true) and 1.6 or nil)
 end
 print(bad == 0 and "all within the aims" or bad .. " to look at")

@@ -6,6 +6,7 @@
 --   W.Now, W.Step(dt), W.Place(id, cf) -> placed model, W.Monster(pos, facing, o) -> model, W.Send(model, name, args...)
 --   W.Made (Instances made so far), W.Sounds, W.Shakes, W.Puffs, W.Warns
 --   W.Combos = true before W.Start: with coats and set-offs (GameConfig.Combos)
+--   W.Castle() before W.Start: with a castle's special rooms (Controllers.CastleRoomsController)   W.Tag(inst, tag)
 --   W.OnWrite(inst, property, value), W.OnBulk(parts, cframes): called with every write and every BulkMoveTo
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -296,8 +297,21 @@ local SERVICES = {
 	RunService = { RenderStepped = render, Heartbeat = beat, IsStudio = function() return true end },
 	UserInputService = { TouchEnabled = false, MouseEnabled = true, KeyboardEnabled = true }, -- (W.Touch() = a phone)
 	-- (as the light of preview.js)
+	CollectionService = { GetTagged = function(_, tag) return table.clone(W.Tagged[tag] or {}) end,
+		GetInstanceAddedSignal = function(_, tag) return W.TagSignal(tag, "Added") end, GetInstanceRemovedSignal = function(_, tag) return W.TagSignal(tag, "Removed") end },
 	Lighting = { GetSunDirection = function() return roblox.Vector3.new(14, 44, -36).Unit end, GetMoonDirection = function() return roblox.Vector3.new(14, 44, -36).Unit end },
 }
+W.Tagged = {}
+local tags = {}
+function W.TagSignal(tag, what)
+	tags[tag .. what] = tags[tag .. what] or Signal()
+	return tags[tag .. what]
+end
+function W.Tag(inst, tag)
+	W.Tagged[tag] = W.Tagged[tag] or {}
+	table.insert(W.Tagged[tag], inst)
+	W.TagSignal(tag, "Added"):Fire(inst)
+end
 function W.Touch()
 	local u = SERVICES.UserInputService
 	u.TouchEnabled, u.MouseEnabled, u.KeyboardEnabled = true, false, false
@@ -380,6 +394,15 @@ function W.Real(name)
 	raw[m].Source = fs.readFile(raw[m].Path)
 end
 W.Controllers = controllers
+-- the special rooms of a castle (replay.luau's o.Castle): the real CastleRoomsController; the parts themselves aren't drawn here
+function W.Castle(drop)
+	W.Shared("Data", "GameConfig").Castle.On = true
+	local m = new("ModuleScript")
+	m.Name, m.Parent = "CastleCubesController", controllers
+	raw[m].Stub = { DropOf = drop or function() return 0 end }
+	W.Real("CastleRoomsController")
+	W.RoomsOn = true
+end
 W.Inside = { ISA = ISA, DEFAULT = DEFAULT, M = M, raw = raw, SERVICES = SERVICES, env = env, Beat = beat, RS = RS, Remotes = remotes }
 W.Shared = function(folder, name) return C.requireInst(C.shared[folder][name]) end
 
@@ -493,6 +516,10 @@ function W.Start(o)
 	end
 	if W.Combos then
 		local r = W.Require("EnemyHitReactController")
+		r.Start(r)
+	end
+	if W.RoomsOn then
+		local r = W.Require("CastleRoomsController")
 		r.Start(r)
 	end
 	W.Show.Start(W.Show)

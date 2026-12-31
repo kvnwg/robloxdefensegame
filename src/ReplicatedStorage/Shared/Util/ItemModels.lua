@@ -33,6 +33,8 @@
 --     Epic+ turrets listed in Data.TurretDesigns are built by Util.TurretDesigns (steampunk / fantasy / sci-fi /
 --     cosmic signature designs). Models with attribute Spin (deg/s, SpinAxis) or Bob (studs) are animated by
 --     TurretAimController.
+--   * Special rooms of the castle (Util.RoomRules Of: only with GameConfig.Castle.On and Combos): a wall, room, barricade or
+--     platform that is one now looks like it, in its own style, with its cook, its bellows, its sails ... (buildCastleRoom)
 --   * The new turrets (item.Act, 2026-12-31): Shared.TurretModels.<Id> builds the look with Util.TurretKit; model attribute
 --     Act; Attachments "Pivot_<group>" on the Hitbox; Controllers.TurretShowController poses them.
 
@@ -1500,6 +1502,31 @@ local function buildBarracks(item, model)
 	require(script.Parent:WaitForChild("BarracksModels")).Build(item, model, BARRACKS_KIT)
 end
 
+-- What it is with the castle on: a Kitchen, a Forge ... in a few boxes, like the ghost in your hand (Controllers.CastleGhost). For pictures and
+-- the reveal only: Services.CastleService builds the real one.
+local function buildCastleRoom(item, model, kind, R)
+	local Util = script.Parent
+	local RoomModels = require(Util:WaitForChild("RoomModels"))
+	local Parts = require(Data:WaitForChild("CastleParts"))
+	local cells = Parts.Build.Shapes[R.Shape].Cells
+	hitbox(model, V3(cells[1], cells[2], cells[3]) * Parts.Cube)
+	local serves = require(Util:WaitForChild("RoomRules")).Serves(item)
+	local function draw(list)
+		for _, b in ipairs(list) do
+			local p = b.Kind == "Wedge" and Instance.new("WedgePart") or nil
+			if p then
+				p.Name, p.Size, p.CFrame, p.Color, p.Material, p.Anchored = "Wedge", b.Size, b.CFrame, b.Color, SP, true
+				p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+				p.Parent = model
+			else
+				part(model, "Box", b.Size, b.CFrame, b.Color, b.Glow and MAT.Neon or SP, { transp = b.Clear })
+			end
+		end
+	end
+	draw(require(Util:WaitForChild("CastleSketch")).Of(R.Shape, item.Id, {}))
+	draw(RoomModels.Boxes(kind, RoomModels.Picture(kind, serves)))
+end
+
 -- Returns a Model (not parented) centered on the origin, or nil for unknown categories.
 function ItemModels.Build(item, mutationId: string?)
 	local model = Instance.new("Model")
@@ -1508,7 +1535,9 @@ function ItemModels.Build(item, mutationId: string?)
 		buildTurret(item, model)
 	elseif item.Category == "Structure" then
 		local k = item.Kind
-		if item.Fortress then buildFortress(item, model)
+		local room, R = require(script.Parent:WaitForChild("RoomRules")).Of(item)
+		if room then buildCastleRoom(item, model, room, R)
+		elseif item.Fortress then buildFortress(item, model)
 		elseif k == "Barracks" then buildBarracks(item, model)
 		elseif k == "Room" then buildRoom(item, model)
 		elseif k == "Platform" then buildPlatform(item, model)

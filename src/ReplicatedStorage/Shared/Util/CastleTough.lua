@@ -3,11 +3,13 @@
 --   Of(item, mutation, trait) -> what a wall takes if this is the best roll (rarer, mutated and sturdier ones: more)
 --   Write(item, mutation, trait) -> "ItemId|Mutation|Trait" (RunState CastleToughFrom, CastleNextFrom)      Read(that) -> item or nil, mutation, trait
 --   On() -> is the castle on?      Replaced(item) -> is it one of today's walls, barricades, rooms and platforms, which aren't placed any more?
+--       (the special rooms that are in the game are: Util.RoomRules)
 local Util = script.Parent
 local GameConfig = require(Util.Parent:WaitForChild("Data"):WaitForChild("GameConfig"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 local ItemStats = require(Util:WaitForChild("ItemStats"))
 local State = require(Util:WaitForChild("CastleState"))
+local Rooms = require(Util:WaitForChild("RoomRules"))
 
 local CastleTough = {}
 
@@ -30,7 +32,7 @@ function CastleTough.Read(from: string?)
 end
 
 function CastleTough.Replaced(item): boolean
-	return GameConfig.Castle.On == true and item ~= nil and item.Category == "Structure" and GameConfig.Castle.Replaces[item.Kind] == true
+	return GameConfig.Castle.On == true and item ~= nil and item.Category == "Structure" and GameConfig.Castle.Replaces[item.Kind] == true and Rooms.Of(item) == nil
 end
 
 return CastleTough

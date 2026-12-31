@@ -6,6 +6,9 @@
 --           attribute Coat = "Frosted <server time it ends>"). m.CoatBy = the item id of who brought it.
 --   Extra   what sets a coat off hits with opts.Extra = true: TurretActs pays that from the turret's combo purse (t._combo) and under
 --           the same hit limits. It sets nothing off itself, so nothing goes on for ever.
+--   Rooms   t.Obj.Rooms[room id] = { Item, Model } of the castle's special rooms that serve this turret (Services.CastleRooms sets it): Forge
+--           and Windmill work here with every hit (Landed), the Kitchen feeds it (Hungry, Feed; TurretActs asks Again after a go).
+--           On the room's model for clients: Beat (Forge), Blow (Windmill) = server time
 --   Shows   Combo(what, how, from, points, wide) in the turret's own name: "Shards", "Flare", "Gust", "Bolt", "Steam" (TurretFx.SetOffs)
 -- No combo holds, slows or moves a monster (Data.Grit).
 local RS = game:GetService("ReplicatedStorage")
@@ -15,6 +18,7 @@ local Cfg = require(Data:WaitForChild("Combos"))
 local ATTR = require(Data:WaitForChild("TurretShow")).Attr
 
 local P, SET, COATS = Cfg.Purse, Cfg.SetOff, Cfg.Coats
+local EXTRA = { Extra = true }
 local TELL = 0.1 -- seconds between two messages of one turret; what comes in between goes with the next
 local ICE = { Frosted = true, Iced = true }
 
@@ -143,7 +147,7 @@ function Combos.Coat(t, m, kind: string, seconds: number?)
 	if m.Health <= 0 then return end
 	local now = os.clock()
 	local was = Combos.CoatOf(m, now)
-	m.CoatBy = t.Item.Id
+	m.CoatBy, m.LitBy = t.Item.Id, nil
 	if kind == "Wet" or kind == "Burning" then
 		strip(m)
 		if kind == "Burning" then dry(m) else out(t, m) end
@@ -196,11 +200,96 @@ function Combos.Bolt(t, m, secs: number, room: number): number
 	return 1 + more / secs
 end
 
+---------------------------------------------------------------- the special rooms
+-- on the room's model, for clients: at most once every `gap` seconds
+local function mark(room, name: string, at: number, gap: number)
+	local now = os.clock()
+	if room.Model and now >= (room[name] or 0) then
+		room[name] = now + gap
+		room.Model:SetAttribute(name, workspace:GetServerTimeNow() + at)
+	end
+end
+
+-- Windmill: a gust takes what came down light since the last one, and lets it down again farther out, where most of them are.
+local function gust(t)
+	local c, S = purse(t), SET.Windmill
+	local g = c.Gust
+	c.Gust = nil
+	if not g or g.Sum <= 0 or not g.At then return end
+	local way = Vector3.new(g.At.X - t.Pos.X, 0, g.At.Z - t.Pos.Z)
+	way = way.Magnitude > 0.1 and way.Unit or t.Front
+	local land, most
+	for _, deg in ipairs(S.Turns) do
+		local p = g.At + CFrame.Angles(0, math.rad(deg), 0):VectorToWorldSpace(way) * S.Out
+		local n = #t:Near(p, S.Radius)
+		if not most or n > most then land, most = p, n end
+	end
+	land = t:Ground(land.X, land.Z)
+	tell(t, "Drift", nil, g.At, land, S.Radius)
+	t:Later(S.Fly, function()
+		local s = math.min(g.Sum * S.Part, c.Left * S.Spend)
+		if s >= P.Least then pay(c, "Windmill", g.Room.Item, os.clock(), t.Blast, t, land, S.Radius, s, EXTRA) end
+	end)
+end
+local function blow(t, c, room, at: Vector3, real: number, now: number)
+	local g = c.Gust
+	if not g then
+		g = { Sum = 0, W = 0, Room = room }
+		c.Gust = g
+	end
+	g.Sum += real
+	if not g.Due and now >= (c.WindAt or 0) and c.Left >= P.Least then
+		g.Due = true
+		c.WindAt = now + SET.Windmill.Every
+		mark(room, "Blow", SET.Windmill.Gather, 0.5)
+		t:Later(SET.Windmill.Gather, gust)
+	end
+	if g.Due then -- (where it came down just now)
+		g.W += real
+		g.At = g.At and g.At:Lerp(at, real / g.W) or at
+	end
+end
+
+-- Kitchen: would it eat?
+function Combos.Hungry(t): boolean
+	return #t._list > 0 and purse(t).Left >= SET.Kitchen.Hungry
+end
+-- It has eaten: what the combo purse holds pays for its next hits, and its next go comes twice. who = the item id of that Kitchen
+function Combos.Feed(t, who: string?)
+	local c = purse(t)
+	local s = math.min(c.Left, SET.Kitchen.Most)
+	local got = s * SET.Kitchen.Worth
+	pay(c, "Kitchen", who, os.clock(), function()
+		local _, take = Combos.Wallet(t, s)
+		take(got)
+	end)
+	c.Left = math.max(c.Left - (s - got), 0)
+	t._snack += got
+	c.Again = true
+end
+-- For TurretActs: it pays s seconds of a hit out of the snack
+function Combos.Ate(t, s: number)
+	local c = purse(t)
+	c.Fed = (c.Fed or 0) + s
+end
+-- For TurretActs, after a go: how long till the next one
+function Combos.Again(t, wait: number): number
+	local S = SET.Kitchen
+	t._combo.Again = nil
+	return math.min(math.max(wait * S.Again, S.Soon), wait)
+end
+
+---------------------------------------------------------------- hits, on
 -- A hit of the turret's own was made: real = seconds of its DPS it did to it, lost = those past its health.
 function Combos.Landed(t, m, opts, real: number, lost: number)
 	local c, now = purse(t), os.clock()
 	local own = math.max(real - lost - (c.Bolt or 0), 0)
 	c.Bolt = nil
+	if c.Fed then -- (what the Kitchen gave it isn't its own)
+		local fed = math.min(c.Fed, own)
+		own -= fed
+		c.Fed = c.Fed - fed > 1e-6 and c.Fed - fed or nil
+	end
 	c.Own += own
 	c.Left = math.min(c.Left + own * P.Rate * working(c, now), c.Hold)
 	if opts and opts.Tick then return end -- (a fire burning on)
@@ -213,6 +302,13 @@ function Combos.Landed(t, m, opts, real: number, lost: number)
 		table.insert(c.Wait, { Kind = "Shards", M = m, At = m.Position, Real = real, Iced = kind == "Iced", From = opts and opts.From or t.Pos, Who = m.CoatBy })
 	elseif force == "Wind" and kind == "Burning" and c.Left >= P.Least then
 		table.insert(c.Wait, { Kind = "Gust", M = m, At = m.Position, Real = real, From = opts and opts.From or t.Pos, Who = m.CoatBy })
+	end
+	local rooms = t.Obj.Rooms
+	if rooms then
+		if rooms.Forge and what ~= "Fire" and what ~= "Lightning" and m.Health > 0 then
+			table.insert(c.Wait, { Kind = "Hot", M = m, Real = real, Warm = what ~= nil and what ~= "Wind", Room = rooms.Forge })
+		end
+		if rooms.Windmill then blow(t, c, rooms.Windmill, m.Position, real, now) end
 	end
 	if m.Health <= 0 then
 		if what == "Fire" and kind == "Tarred" then fire(t, m, real, now) end -- (it goes up in flames all the same)
@@ -229,8 +325,6 @@ function Combos.Landed(t, m, opts, real: number, lost: number)
 		t:Soak(m, COATS.Wet.Seconds)
 	end
 end
-
-local EXTRA = { Extra = true }
 
 -- Those of a list near a point who may catch fire, the nearest first.
 local function dryOnes(t, at: Vector3, r: number, now: number, skip)
@@ -338,20 +432,44 @@ function SETTLE.Gust(t, c, list, now)
 	end
 end
 
+-- Forge: what it hit with was red hot. Snow and water from there are only warm: it hits harder, nothing burns.
+function SETTLE.Hot(t, c, list, now)
+	local S, total = SET.Forge, 0
+	for _, b in ipairs(list) do total += b.Real end
+	if c.Left < P.Least or total <= 0 then return end
+	mark(list[1].Room, "Beat", 0, 0.8)
+	local most = c.Left * S.Spend / total
+	local k = math.min(S.Part, most)
+	for _, b in ipairs(list) do
+		if b.M.Health > 0 and not b.M.Gone then
+			if b.Warm then
+				pay(c, "Forge", b.Room.Item, now, t.Hurt, t, b.M, b.Real * math.min(S.Warm, most), EXTRA)
+			elseif not fire(t, b.M, b.Real, now) then
+				pay(c, "Forge", b.Room.Item, now, t.Burn, t, b.M, b.Real * k, S.Over, EXTRA)
+				b.M.CoatBy, b.M.LitBy = b.Room.Item, t.Obj -- (LitBy: its own red hot hits don't set anything off for itself)
+			end
+		end
+	end
+end
+
 -- A hit, a share or a blast is over: what it set off happens now, all of it together.
 function Combos.Done(t)
 	local c = t._combo
 	if not c or #c.Wait == 0 or c.Busy then return end
 	c.Busy = true
-	local wait, by, now = c.Wait, {}, os.clock()
-	c.Wait = {}
-	for _, e in ipairs(wait) do
-		by[e.Kind] = by[e.Kind] or {}
-		table.insert(by[e.Kind], e)
-	end
-	for _, kind in ipairs({ "Shards", "Flare", "Gust" }) do
-		if by[kind] then SETTLE[kind](t, c, by[kind], now) end
-	end
+	local hot = false
+	repeat
+		local wait, by, now = c.Wait, {}, os.clock()
+		c.Wait = {}
+		for _, e in ipairs(wait) do
+			by[e.Kind] = by[e.Kind] or {}
+			table.insert(by[e.Kind], e)
+		end
+		for _, kind in ipairs({ "Shards", "Flare", "Gust", "Hot" }) do
+			if by[kind] then SETTLE[kind](t, c, by[kind], now) end
+		end
+		hot = by.Hot ~= nil and not hot -- (red hot on tar: it flares up now, not with the next hit)
+	until not hot or #c.Wait == 0
 	c.Busy = nil
 end
 
@@ -390,7 +508,7 @@ function Combos.Carry(t, m, opts, key: string)
 	local T = Cfg.Turrets[t.Item.Id]
 	local now = os.clock()
 	local kind = T and T.Throws and Combos.CoatOf(m, now)
-	if not kind then return opts end
+	if not kind or kind == "Burning" and m.LitBy == t.Obj then return opts end
 	local s = left(m, kind, now)
 	local o = type(opts) == "function" and { OnBack = opts } or table.clone(opts or {})
 	local fn = o[key]
@@ -407,7 +525,7 @@ end
 function Combos.FireAt(t, point: Vector3, r: number)
 	local now = os.clock()
 	for _, x in ipairs(t:Near(point, r)) do
-		if Combos.CoatOf(x, now) == "Burning" and not x.Gone and x.CoatBy ~= t.Item.Id then return x end
+		if Combos.CoatOf(x, now) == "Burning" and not x.Gone and x.CoatBy ~= t.Item.Id and x.LitBy ~= t.Obj then return x end
 	end
 	return nil
 end

@@ -45,7 +45,9 @@ function CastleHistory.Peek(h, back: boolean)
 		-- (clones: CastleState keeps what it is given)
 		local to
 		if back then to = c.From else to = c.To end
-		table.insert(list, { Id = c.Id, To = to and table.clone(to) or nil })
+		to = to and table.clone(to) or nil
+		if to and c.From and c.To and c.From.Room ~= c.To.Room then to.Room = to.Room or false end -- (it became a special room, or a plain one)
+		table.insert(list, { Id = c.Id, To = to })
 	end
 	return step, list
 end

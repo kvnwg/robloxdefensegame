@@ -46,7 +46,7 @@ local function touch()
 	end
 end
 
-local WATCH = { PartX = true, PartZ = true, PartLevel = true, PartTurn = true, PartNow = true, Shape = true, Style = true, Roof = true }
+local WATCH = { PartX = true, PartZ = true, PartLevel = true, PartTurn = true, PartNow = true, Shape = true, Style = true, Look = true, Roof = true, Room = true }
 local watched = setmetatable({}, { __mode = "k" })
 local function watch(m)
 	if m:GetAttribute("CastleId") == nil then return end
@@ -86,10 +86,17 @@ local function same(m, p)
 		and m:GetAttribute("PartLevel") == p.Level and m:GetAttribute("PartTurn") == p.Turn
 end
 
+-- the look it was given (Style is what it is drawn in: some looks aren't drawn yet)
+local function worn(m) return m:GetAttribute("Look") or m:GetAttribute("Style") end
+
 -- has what was asked for come?
 local function come(e)
 	if e.To == nil then return models[e.Id] == nil end
-	if e.Id and models[e.Id] then return same(models[e.Id], e.To) end
+	local m = e.Id and models[e.Id]
+	if m then -- (what stands: also in what it was asked to become. A new one may come in another look than asked for)
+		local to = e.To
+		return same(m, to) and (to.Style == nil or worn(m) == to.Style) and (to.Roof == nil or m:GetAttribute("Roof") == to.Roof) and (to.Room == nil or m:GetAttribute("Room") == to.Room)
+	end
 	for _, m in pairs(models) do if same(m, e.To) then return true end end
 	return false
 end
@@ -113,7 +120,7 @@ local function read()
 				local owner = m:GetAttribute("Builder")
 				local p = {
 					Id = id, Shape = m:GetAttribute("Shape"), X = m:GetAttribute("PartX"), Z = m:GetAttribute("PartZ"), Level = m:GetAttribute("PartLevel"),
-					Turn = m:GetAttribute("PartTurn"), Style = m:GetAttribute("Style"), Roof = m:GetAttribute("Roof"), Owner = owner, Builder = owner,
+					Turn = m:GetAttribute("PartTurn"), Style = worn(m), Roof = m:GetAttribute("Roof"), Room = m:GetAttribute("Room"), Owner = owner, Builder = owner,
 				}
 				models[id] = m
 				top = math.max(top, id)
@@ -139,6 +146,8 @@ local function read()
 				if c.To then
 					local p = table.clone(c.To)
 					p.Id = c.Id or c.Fresh
+					local was = c.Id and plan.Parts[c.Id]
+					if was then p.Style, p.Roof, p.Room, p.Owner = p.Style or was.Style, p.Roof or was.Roof, p.Room or was.Room, p.Owner or was.Owner end
 					p.Owner = p.Owner or player.UserId
 					p.Builder = p.Owner
 					put(plan, now, p)

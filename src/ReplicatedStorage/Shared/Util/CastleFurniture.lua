@@ -34,7 +34,7 @@
 --     A side that opens takes away only what stood in its way (and what must make room for that); the rest stays where it is.
 --     theme nil = Theme(seed), "" = an empty room; one that doesn't suit the shape is changed for one that does (ThemeFor).
 --   CastleFurniture.ThemeFor(shape, theme?, seed) -> the theme a part of that shape gets (Data.ThemesOf): a gate has its guard post, a tower
---     what fits into it; a special room's own theme always stays
+--     what fits into it; a special room's own theme always stays (Special, and AlsoOf: a workshop in the windmill)
 --   CastleFurniture.Theme(seed, neighbours?) -> the id of a theme that none of the neighbours ({ theme ids }) has
 --   CastleFurniture.Looks() -> every look a room can ask for (the bake script's list)
 --   CastleFurniture.Ids(), .Themes(all?) -> sorted lists (Themes: without the special rooms' own unless all)
@@ -239,7 +239,7 @@ end
 function CastleFurniture.ThemeFor(shape: string?, theme: string?, seed: any): string
 	local list = Data.ThemesOf[shape or "Room"]
 	if theme == "" or not list then return theme or CastleFurniture.Theme(seed) end
-	if theme and (table.find(list, theme) or Data.Themes[theme] and Data.Themes[theme].Special) then return theme end
+	if theme and (table.find(list, theme) or table.find(Data.AlsoOf[shape] or {}, theme) or Data.Themes[theme] and Data.Themes[theme].Special) then return theme end
 	return list[1 + floor(unit("theme", shape, whole(seed)) * #list)]
 end
 

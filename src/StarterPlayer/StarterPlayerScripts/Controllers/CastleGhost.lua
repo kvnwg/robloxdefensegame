@@ -6,7 +6,8 @@
 --       CastleGhost.Draw = function(part, cuts) -> such a list or nil: other ones for the part in your hand
 --       CastleGhost.Body = function(model, name, on) -> Model or nil: what is drawn of a part, to be lit (name = who wants it; on =
 --       false: no longer). Whoever draws the castle in cubes sets it, as they don't hang in the model
---   Parts(list)         the parts in your hand: { { Part, Cuts?, Ok } }: green where they go, red where they can't. They slide
+--   Parts(list)         the parts in your hand: { { Part, Cuts?, Loose?, Ok } } (Loose = where a special room's own things go, Util.RoomModels
+--                       ctx; without: as on its card): green where they go, red where they can't. They slide
 --                       there; new ones of a row come out of their middle. nil: none
 --   Design(list?, quarters)     a saved castle over its place: { { Part (as saved, not turned), State = "Good", "Later", "Bad" or nil (not
 --                       drawn), Bare = something stands on it } }, all of it turned round the middle of the map. Its parts come up in this
@@ -18,8 +19,9 @@
 --                       (teal), of those that close (red), a cross where one could expect a way and there is none (amber)
 --   Pegs(list?)         CastlePreview.Pegs: where turrets can hang
 --   Marks(list?)        { { CFrame, Size, Kind, Color } } frames as Ways draws them (the ways of a part you are changing)
+--   Glow(list?)         { { Model, Color } }: what goes with what is in your hand (Controllers.CastleLinks), each in its colour
 --   Point(models?)      the part under the pointer, white; Down(models?): what comes down, red
---   Land(list, opts) -> landing      parts drop in: { { Part, Cuts } }; opts.Ways = info: what shines once they are down;
+--   Land(list, opts) -> landing      parts drop in: { { Part, Cuts, Loose? } }; opts.Ways = info: what shines once they are down;
 --                       opts.Real = function(i) -> its real model or nil (hidden until the drop is over). landing.Refuse():
 --                       the server said no: they turn red and go
 --   Sides(spots?)       where the monsters come from ({ Vector3 }): red arrows on the ground that run in from the edge of the build area
@@ -31,11 +33,14 @@ local Shared = RS:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("Data"):WaitForChild("GameConfig"))
 local Data = require(Shared.Data:WaitForChild("CastleParts"))
 local BUILD = require(Shared.Data:WaitForChild("CastleBuild"))
+local LINKS = require(Shared.Data:WaitForChild("CastleRooms")).Links
 local Util = Shared:WaitForChild("Util")
 local Body = require(Util:WaitForChild("CastleBody"))
 local Grid = require(Util:WaitForChild("CastleGrid"))
 local Preview = require(Util:WaitForChild("CastlePreview"))
 local Sketch = require(Util:WaitForChild("CastleSketch"))
+local Rooms = require(Util:WaitForChild("RoomRules"))
+local RoomModels = require(Util:WaitForChild("RoomModels"))
 local UIKit = require(script.Parent.UIKit)
 
 local B, CUBE = Data.Build, Data.Cube
@@ -66,8 +71,13 @@ function CastleGhost.Boxes(shape, cuts, style, most)
 end
 CastleGhost.Draw, CastleGhost.Body = nil, nil
 
-local function boxesOf(part, cuts)
-	return CastleGhost.Draw and CastleGhost.Draw(part, cuts) or CastleGhost.Boxes(part.Shape, cuts, part.Style)
+local function boxesOf(part, cuts, loose)
+	local list = CastleGhost.Draw and CastleGhost.Draw(part, cuts) or CastleGhost.Boxes(part.Shape, cuts, part.Style)
+	local kind = Rooms.KindOf(part)
+	if not kind then return list end
+	list = table.clone(list) -- (with its cook, its bellows, its sails ...)
+	local more = RoomModels.Boxes(kind, loose or RoomModels.Picture(kind, Rooms.Serves((Rooms.Read(part.Room)))))
+	return table.move(more, 1, #more, #list + 1, list)
 end
 
 -- the outside of a shape in a few boxes
@@ -177,7 +187,7 @@ local function text(t)
 	table.sort(list)
 	return "{" .. table.concat(list, ",") .. "}"
 end
-local function sigOf(part, cuts) return part.Shape .. (part.Style or "") .. text(cuts) end
+local function sigOf(part, cuts, loose) return part.Shape .. (part.Style or "") .. text(cuts) .. (part.Room and part.Room .. text(loose) or "") end
 
 local function dress(b) -- its boxes, in its colours
 	local f = folders[b.State or b.Ok and "Good" or "Bad"]
@@ -191,7 +201,8 @@ local function dress(b) -- its boxes, in its colours
 		b.Parts[i] = p
 		if p.Parent ~= f.Model then p.Parent = f.Model end
 		p.Color = box.Color:Lerp(f.Color, f.Look.Tint)
-		p.Transparency = f.Look.See
+		p.Transparency = math.max(f.Look.See, box.Clear or 0)
+		p.Material = box.Glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	end
 	for i = #b.Parts, #b.Boxes + 1, -1 do
 		give(b.Parts[i])
@@ -227,8 +238,8 @@ local function flush()
 	end
 end
 
-local function newBody(part, cuts, ok)
-	local b = { Part = part, Parts = {}, Age = 0, Ok = ok, Sig = sigOf(part, cuts), Boxes = boxesOf(part, cuts), Scaled = true, High = B.Rows * CUBE }
+local function newBody(part, cuts, ok, loose)
+	local b = { Part = part, Parts = {}, Age = 0, Ok = ok, Sig = sigOf(part, cuts, loose), Boxes = boxesOf(part, cuts, loose), Scaled = true, High = B.Rows * CUBE }
 	dress(b)
 	return b
 end
@@ -263,13 +274,13 @@ function CastleGhost.Parts(list)
 		end
 		local ok = e.Ok ~= false
 		if not b then
-			b = newBody(e.Part, e.Cuts, ok)
+			b = newBody(e.Part, e.Cuts, ok, e.Loose)
 			b.Age = i == 1 and #list == 1 and 0 or -(i % 4) * 0.02
 		else
-			local sig = sigOf(e.Part, e.Cuts)
+			local sig = sigOf(e.Part, e.Cuts, e.Loose)
 			b.Part = e.Part
 			if sig ~= b.Sig or ok ~= b.Ok then
-				if sig ~= b.Sig then b.Boxes, b.Scaled = boxesOf(e.Part, e.Cuts), true end
+				if sig ~= b.Sig then b.Boxes, b.Scaled = boxesOf(e.Part, e.Cuts, e.Loose), true end
 				b.Sig, b.Ok = sig, ok
 				dress(b)
 			end
@@ -544,6 +555,15 @@ local function light(name, models, color, fill)
 	end
 end
 function CastleGhost.Point(models, color) light("Point", models, color or WHITE, 0.9) end
+function CastleGhost.Glow(list)
+	local models = {}
+	for i, e in ipairs(list or {}) do models[i] = e.Model end
+	light("Glow", models, WHITE, LINKS.Fill)
+	for i, e in ipairs(list or {}) do
+		local h = over.Glow[i]
+		h.FillColor, h.OutlineColor = e.Color, e.Color:Lerp(WHITE, 0.5)
+	end
+end
 local MOST = 16 -- (Roblox draws 31 Highlights at once, others need some)
 function CastleGhost.Down(models)
 	local list = {}
@@ -566,10 +586,10 @@ function CastleGhost.Land(list, opts)
 	open()
 	local La = { Bodies = {}, Age = 0, Ways = opts.Ways, Real = opts.Real, OnDown = opts.OnDown, Hidden = {}, Shone = false }
 	for i, e in ipairs(list) do
-		local b = newBody(e.Part, e.Cuts, true)
+		local b = newBody(e.Part, e.Cuts, true, e.Loose)
 		for k, p in ipairs(b.Parts) do
 			p.Parent = root -- (no outline: it is there now)
-			p.Color, p.Transparency = b.Boxes[k].Color, 0
+			p.Color, p.Transparency = b.Boxes[k].Color, b.Boxes[k].Clear or 0
 		end
 		b.CF = Body.Cells(e.Part)
 		La.Bodies[i] = b
