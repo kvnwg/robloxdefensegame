@@ -46,6 +46,16 @@ wave 65 alone, with only flyers left. Now what rolls or lands under a flyer reac
 that rises over a castle stays out of reach of things on the ground. The Tornado Jar also climbs over its own building to a crowd on the
 other side or over the roof; other walls still stop it.
 
+Two that lay something big beside the building missed whoever was over its roof or pressed against its wall: the Chess Master's board and the
+Pop-Up Book go up over the building when most hover there, and reach right up to the wall (`Util.ActAim` Over, Thick). Checked for all 54
+with one monster alone at a time, round and over an 8 stud building: 48 reach everybody.
+Left as they are, for whoever owns them:
+- Log Roller, Snowball Roller and Giant Yo-Yo miss a flyer that hovers over the middle of their own roof, Chicken Coop every lone flyer near
+  the building. (A new player whose three best reach no flyer: 0.3% at wave 8, none by wave 20.)
+- Giant Toaster: its two slices land 5 studs apart, one on either side of where it aims, so one small monster alone that stands still is never
+  hit. A slice straight at it when nobody else is near would do.
+- Rewind Clock: two spots right beside the clock itself.
+
 ## The trait Explosive
 On a new turret it is +10% damage, and its blasts reach 30% wider (old ones: +30% splash radius). The shows still draw the blast in its
 normal size.
