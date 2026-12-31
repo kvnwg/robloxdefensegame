@@ -81,12 +81,12 @@ function Show.Props.Face(k)
 	end)
 	k:Box(nil, "Nose", 0, 0.35, -0.9, 1.3, 2.4, 1.6, PALE)
 	k:Box(nil, "NoseTip", 0, -0.5, -1.3, 1.9, 1, 1.5, STONE)
-	k:Box(nil, "Lip", 0, -1.55, -0.55, 5.4, 0.7, 1.1, DARK)
+	k:Box(nil, "Lip", 0, -1.55, -0.57, 5.4, 0.7, 1.06, DARK)
 	k:Box(nil, "Throat", 0, -2.7, -0.1, 4.4, 2.2, 0.2, INK)
 	for i = 0, 3 do k:Box(nil, "Tooth", -1.65 + i * 1.1, -2.1, -0.55, 0.9, 0.7, 0.6, WHITE) end
 	for i = 0, 2 do k:Box("Jaw", "Tooth", -1.1 + i * 1.1, -2.55, -0.65, 0.85, 0.6, 0.6, WHITE) end
 	k:Box("Jaw", "JawBone", 0, -3.2, -0.6, 5, 1, 1.4, STONE)
-	k:Box("Jaw", "Chin", 0, -3.8, -0.5, 2.8, 0.7, 1.2, STONE2)
+	k:Box("Jaw", "Chin", 0, -3.8, -0.52, 2.8, 0.7, 1.16, STONE2)
 end
 
 ---------------------------------------------------------------- the arm

@@ -129,8 +129,8 @@ end
 function WantedPoster.Step(t, now)
 	local A = t.A
 	if not t.Named then
-		if now >= (t.Ask or 0) then
-			t.Ask = now + 0.3
+		if now >= (t.Glance or 0) then
+			t.Glance = now + 0.3
 			name(t)
 		end
 		return

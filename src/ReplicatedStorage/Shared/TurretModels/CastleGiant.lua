@@ -25,7 +25,7 @@ return function(k)
 	k:Box("Head", "PlateRim", SX - 0.12, 2.42, SZ, 2.5, 0.3, 2.75, RED, { rz = 12 })
 	k:Box("Head", "Plate", SX - 0.14, 2.74, SZ, 2.3, 0.5, 2.5, GOLD, { rz = 12 })
 	k:Box("Head", "Plate", SX - 0.2, 3.14, SZ, 1.6, 0.4, 1.8, GOLD, { rz = 12 })
-	k:Box("Head", "Moss", SX - 0.7, 1.35, SZ - 1.12, 0.5, 0.8, 0.14, C.Moss)
+	k:Box("Head", "Moss", SX - 0.73, 1.35, SZ - 1.12, 0.5, 0.8, 0.14, C.Moss)
 
 	k:Group("Swivel", "Head", SX, SY, SZ)
 	k:Tilt(SX, SY, SZ, 0, 70, 0) -- (from here on: written as if it bent straight back, to +Z)

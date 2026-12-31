@@ -23,7 +23,7 @@ return function(k, second)
 	k:Group("Head", nil, 0, b, 0)
 	k:Mirror(function(s)
 		k:Box("Head", "Post", s * 1.45, b + 2.6, 0.1, 0.66, 5.2, 1.3, WALL)
-		k:Box("Head", "PostFoot", s * 1.45, b + 0.35, 0.05, 0.86, 0.7, 1.5, GOLD)
+		k:Box("Head", "PostFoot", s * 1.45, b + 0.35, 0.03, 0.86, 0.7, 1.46, GOLD)
 		k:Box("Head", "Gable", s * 1.02, b + 6.75, 0.1, 2.35, 0.34, 1.6, GOLD, { rz = s * -24 })
 	end)
 	k:Box("Head", "Lintel", 0, b + 5.62, 0.1, 3.9, 1.1, 1.5, WALL)
@@ -62,8 +62,8 @@ return function(k, second)
 	for i = 1, 3 do
 		local y = b + 0.05 + (i - 1) * 0.13
 		k:Group("Mat" .. i, nil, 0, y, -0.95, { rx = -90 })
-		k:Box("Mat" .. i, "Fringe", 0, y, -1.4, 2.3, 0.9, 0.08, GOLD, { rx = -90 })
-		k:Box("Mat" .. i, "Mat", 0, y + 0.05, -1.4, 1.9, 0.9, 0.08, Color3.fromHex("d02846"), { rx = -90 })
+		k:Box("Mat" .. i, "Fringe", 0, y, -1.4, 2.3, 0.86, 0.08, GOLD, { rx = -90 })
+		k:Box("Mat" .. i, "Mat", 0, y + 0.05, -1.4, 1.9, 0.9, 0.12, Color3.fromHex("d02846"), { rx = -90 })
 	end
 	k:Muzzle(0, 3.2, -1.3)
 end
