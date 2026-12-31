@@ -3,13 +3,16 @@
 -- ManningController, PilotKit, PilotHud and TurretPilots.<Id> in the pretend client (world.luau, cockpit.luau), against the real server over a line of
 -- 50 ms: getting on and off leaves nothing behind, every press is answered at once, what the pilot sees is where the server has it, menus, no
 -- warnings; and that a turret without a way is still aimed in first person.
---   lune run tools/turrets/cockpit_tests.luau      from the repo root
+--   lune run tools/turrets/cockpit_tests.luau [Id...]      from the repo root (some ids: only those; all of them take minutes)
 local roblox = require("@lune/roblox")
+local process = require("@lune/process")
 local W = require("./world")
 local Cockpit = require("./cockpit")
 local Replay = require("./replay")
 local Enum, Vector3 = roblox.Enum, roblox.Vector3
 local DT = 1 / 60
+local WAYS = { "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman", "JackInTheBox", "HornetHive", "FrogKing" }
+if #process.args > 0 then WAYS = process.args end
 local passed, failed = 0, 0
 local function ok(cond, what, ...)
 	if cond then passed += 1 else
@@ -52,7 +55,7 @@ local function quiet(what, R)
 end
 
 ---------------------------------------------------------------- on and off
-for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman", "JackInTheBox", "HornetHive" }) do
+for _, id in ipairs(WAYS) do
 	print(id)
 	local R, run = start(id)
 	local cam, UIS, me = W.Camera, W.UIS, W.Player
@@ -172,7 +175,7 @@ do
 end
 
 ---------------------------------------------------------------- played by a robot with a mouse, then a thumb
-for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman", "JackInTheBox", "HornetHive" }) do
+for _, id in ipairs(WAYS) do
 	print(id .. ", played")
 	local best = {}
 	for _, how in ipairs({ "Idle", "Average", "Perfect" }) do
@@ -209,4 +212,4 @@ for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman
 end
 
 print(("%d passed, %d failed"):format(passed, failed))
-if failed > 0 then require("@lune/process").exit(1) end
+if failed > 0 then process.exit(1) end

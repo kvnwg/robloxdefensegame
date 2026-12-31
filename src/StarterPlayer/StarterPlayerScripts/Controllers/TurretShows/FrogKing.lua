@@ -4,6 +4,9 @@
 -- From the act (Services.Acts.FrogKing): Tongue(where, seconds till it is there); Bite(monsters, where each comes out, seconds till
 --   then); Lick(where); Burp(how many died in there); Leap(where to, seconds: gathering, in the air, lying there, back); Flop(where, how
 --   wide, hits). State: Fat = 0 to 1.
+-- With a pilot also: Lick(where, true) = only mud: he spits it out; Boing(where to, seconds: in the air, lying there, back) = bounces on from
+--   where he lies, head over heels.
+local Heads = require(script.Parent.Parent.TurretFx.Heads)
 local TONGUE, TONGUE2 = Color3.fromHex("ff7fb0"), Color3.fromHex("ff9cc4")
 local WATER = { Color3.fromHex("a9e2f7"), Color3.fromHex("5fa3d6"), Color3.fromHex("ffffff") }
 local MUD = { Color3.fromHex("8a6a44"), Color3.fromHex("6e4b26"), Color3.fromHex("7fae4a"), Color3.fromHex("5fa3d6") }
@@ -22,10 +25,31 @@ function Show.Props.Tip(k)
 	k:Lump(nil, "TongueTip", 0, 0, 0, 1.15, { TONGUE, TONGUE2 })
 end
 
+-- points at whoever his pilot would get now
+function Show.Props.Here(k)
+	k:Box(nil, "Here", 0, 1.5, 0, 0.62, 0.7, 0.62, TONGUE)
+	k:Box(nil, "Here", 0, 0.85, 0, 0.95, 0.95, 0.95, TONGUE2, { rz = 45 })
+end
+
 local function mouth(s) return s:Point("Top", 0, 3.42, -1.35) end
 
 function Show.Setup(s)
 	s.Fat, s.Open, s.Wide, s.Swell = 0, 0, 0, 1
+end
+
+-- (m = nil: nobody)
+function Show.Here(s, m, now)
+	if not m or not m.Parent then
+		if s.HereIs then s:Free(s.HereIs) end
+		s.HereIs = nil
+		return
+	end
+	s.HereIs = s.HereIs or s:Actor("Here", 1)
+	local a = s.HereIs
+	if not a then return end
+	local head, off, wide = Heads.Of(m)
+	a.CF = CF((head.CFrame * off).Position + V3(0, 0.25 + 0.3 * math.abs(sin(now * 7)), 0)) * ANG(0, now * 3, 0)
+	a.Size = math.clamp(wide * 0.55, 0.8, 2)
 end
 
 local function noTongue(s)
@@ -73,9 +97,20 @@ local function reel(s, at)
 	s:Later(BACK, function() s.Wide = 0 end)
 end
 
-function Show.On.Lick(s, at)
+function Show.On.Lick(s, at, mud)
 	reel(s, at)
-	s:Burst(at, { TONGUE, TONGUE2 }, 3, { Speed = 7, Size = 0.4 })
+	if not mud then
+		s:Burst(at, { TONGUE, TONGUE2 }, 3, { Speed = 7, Size = 0.4 })
+		return
+	end
+	s:Burst(at, MUD, 5, { Speed = 8, Size = 0.45 })
+	s:Later(BACK + 0.05, function() -- ptui
+		s.Wide = 0.6
+		s:Sound("FrogSpit", nil, { Speed = 1.35 })
+		s:Burst(mouth(s), MUD, 5, { Speed = 10, Size = 0.4 })
+		s:Play("Gulp", 0.3, function(k) s.Gulp = -0.8 * sin(k * math.pi) end, function() s.Gulp = 0 end)
+		s:Later(0.14, function() s.Wide = 0 end)
+	end)
 end
 
 function Show.On.Bite(s, list, lands, seconds)
@@ -146,17 +181,20 @@ local function swell(s, f)
 	end
 end
 
-function Show.On.Leap(s, to, crouch, air, lie, back)
+-- lies = he starts from where he lies on his belly (a bounce), not from his throne
+local function leap(s, to, crouch, air, lie, back, lies)
 	local g = s.Groups
+	local high = s.Model:GetAttribute("Piloting") and s.A.Pilot.High or 1
 	noTongue(s)
 	local all = crouch + air + lie + back
 	s.Away = true
-	s:Sound("FrogBurp", nil, { Speed = 1.35, Volume = 0.6 })
-	local home, flat
+	local home, from, flat
 	local function start()
 		if home then return end
-		home = g.Head.World
-		local d = V3(to.X - home.X, 0, to.Z - home.Z)
+		home = lies and s.Seat or g.Head.World
+		from = lies or home
+		s.Seat = home
+		local d = V3(to.X - from.X, 0, to.Z - from.Z)
 		flat = CFrame.lookAt(Vector3.zero, d.Magnitude > 0.5 and d or home.LookVector)
 	end
 	s:Play("Leap", all, function(k)
@@ -174,16 +212,25 @@ function Show.On.Leap(s, to, crouch, air, lie, back)
 		local down = CF(to + V3(0, 1.6 * HUGE * size, 0)) * flat * CF(0, 0, 1.9 * HUGE * size) * ANG(rad(-84), 0, 0)
 		if t < crouch + air then
 			local e = (t - crouch) / air
-			local p = home.Position:Lerp(down.Position, e) + V3(0, (9 + 0.2 * (to - home.Position).Magnitude) * 4 * e * (1 - e), 0)
-			local tip = math.clamp((e - 0.15) / 0.6, 0, 1)
 			g.Head.CF = CFrame.identity
-			s:Put("Head", CF(p) * flat * ANG(rad(24 - 108 * tip * tip * (3 - 2 * tip)), 0, 0))
-			spread(s, math.min(e * 3, 1))
-			s.Swell = 1 + (HUGE - 1) * e
+			if lies then -- head over heels about his middle
+				local mid = CF(0, 1.9 * HUGE * size, 0)
+				local p = lies.Position:Lerp(down.Position, e) + V3(0, high * (8 + 0.2 * (to - lies.Position).Magnitude) * 4 * e * (1 - e), 0)
+				s:Put("Head", CF(p) * flat * ANG(rad(-84), 0, 0) * mid * ANG(rad(-360) * e, 0, 0) * mid:Inverse())
+				spread(s, 1 - 0.7 * sin(e * math.pi))
+				s.Swell = HUGE * (1 - 0.18 * sin(e * math.pi))
+			else
+				local p = home.Position:Lerp(down.Position, e) + V3(0, high * (9 + 0.2 * (to - home.Position).Magnitude) * 4 * e * (1 - e), 0)
+				local tip = math.clamp((e - 0.15) / 0.6, 0, 1)
+				s:Put("Head", CF(p) * flat * ANG(rad(24 - 108 * tip * tip * (3 - 2 * tip)), 0, 0))
+				spread(s, math.min(e * 3, 1))
+				s.Swell = 1 + (HUGE - 1) * e
+			end
 			s:Spot("Shade", to + V3(0, 0.1, 0), s.A.Flop * (0.25 + 0.4 * e), INK, 0.75 - 0.35 * e)
 		elseif t < crouch + air + lie then
 			local e = (t - crouch - air) / lie
 			s:Spot("Shade")
+			s.Lies = down
 			s:Put("Head", down * CF(0, 0, -0.9 * size * sin(math.min(e * 2.2, 1) * math.pi) * (1 - e)))
 			spread(s, 1 + 0.12 * sin(e * 30) * (1 - e))
 			s.Swell = HUGE
@@ -200,10 +247,24 @@ function Show.On.Leap(s, to, crouch, air, lie, back)
 		s:Put("Head")
 		s:Spot("Shade")
 		spread(s, 0)
-		s.Away, s.Squat, s.Swell = false, 0, 1
+		s.Away, s.Squat, s.Swell, s.Lies = false, 0, 1, nil
 		s:Dust(s:Point(nil, 0, 1, -1), 4, WATER[1], 1.2)
 		s:Play("Hop", 0.35, function(k) s.Leap = sin(k * math.pi) * 0.7 end, function() s.Leap = 0 end)
 	end)
+end
+
+function Show.On.Leap(s, to, crouch, air, lie, back)
+	s:Sound("FrogBurp", nil, { Speed = 1.35, Volume = 0.6 })
+	leap(s, to, crouch, air, lie, back)
+end
+
+function Show.On.Boing(s, to, air, lie, back)
+	local from = s.Lies
+	if from then
+		s:Sound("JackBoing", from.Position, { Speed = 1.1 })
+		s:Dust(from.Position, 4, DUST, 2)
+	end
+	leap(s, to, 0, air, lie, back, from)
 end
 
 function Show.On.Flop(s, at, wide)
@@ -242,6 +303,7 @@ end
 
 function Show.Cleanup(s)
 	noTongue(s)
+	Show.Here(s)
 	s:Spot("Shade")
 end
 

@@ -73,3 +73,14 @@ the coop, there is nothing to wait for: it is as good as your sweep.
 - **Round 2:** you couldn't tell who had been stung already, which is the whole game: the bumps. The streak behind the swarm was all but
   invisible, and "BZZZZZT!" stood on the nest: it comes up left of it.
 - Open: whoever walks right under the nest is hidden behind it for the pilot.
+
+## The Frog King: you are the tongue, and the belly
+Click: the tongue shoots at whoever is nearest to the ring (a pink pointer hangs over them; a flyer goes first), and what stands beside them sticks
+to it, three at most. Nobody there: a mouthful of mud, PTUI. After ten he is full and the button says JUMP: the ring is as wide as his belly now, and
+the click sends him there. Click again as he lands, when the white ring has closed in on him, and he bounces on, head over heels, to where the ring
+is then; twice at most. So it is quick clicks, then one big aim, then two on the beat: no other way has the three.
+- **Round 1:** in the jump he flew over the camera and all you saw was his back: he jumps lower with a pilot and the camera goes back and up with
+  him. The ring he would bounce to and the ring that says when were both white: one is pink now. "SPLAT!" wiped away "BOING!".
+- **Round 2:** he took up a good third of the picture and the ring was lost between the feet of the crowd: the camera is further off and further to
+  the side, and the pointer says who it will be. He was full too seldom (13 bites, now 10).
+- Open: whoever walks right at the wall is behind him.

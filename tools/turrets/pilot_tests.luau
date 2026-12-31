@@ -675,6 +675,129 @@ if table.find(WAYS, "HornetHive") then
 	clean(W, "sweeping")
 end
 
+if table.find(WAYS, "FrogKing") then
+	print("snapping and jumping")
+	local W = world("FrogKing")
+	local t = W.T
+	local A = t.Item.Act
+	local P = A.Pilot
+	mount(W, t)
+	local act, got, hits = W.Acts:Get(t), {}, {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	W.Acts.Watch = function(o, m) if o.Obj == t then hits[m] = (hits[m] or 0) + 1 end end
+	local function all(name) local list = {} for _, e in ipairs(got) do if e[1] == name then table.insert(list, e) end end return list end
+	local n = 0
+	local function point(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	local function click(x, z)
+		n += 1
+		send(W, "ManButton", W.Player, true, n, x, z)
+		n += 1
+		send(W, "ManButton", W.Player, false, n, x, z)
+	end
+	local p = W.Pilots:Of(W.Player)
+
+	-- mud
+	point(10, -30)
+	steps(W, 0.3)
+	click(10, -30)
+	steps(W, 0.3)
+	ok(#all("Tongue") == 1 and #all("Lick") == 1 and all("Lick")[1][3] == true, "nobody there: a mouthful of mud")
+	ok(p.Skill == 0, "which costs nothing")
+	-- three beside each other (and enough others far away: only a share of all there are may be gone at once)
+	crowd(W, 30, 1e12, V3(40, 0, -90))
+	local three = {}
+	for i = 1, 3 do three[i] = W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(-10 + 1.6 * i, 0, -24) }) end
+	point(-7, -24)
+	steps(W, 0.5)
+	click(-7, -24)
+	steps(W, P.Tongue + 0.1)
+	local bite = all("Bite")[1]
+	ok(bite and #bite[2] == 3, "three that stand together stick to it (%d)", bite and #bite[2] or 0)
+	local gone = 0
+	for _, m in ipairs(three) do if m.Gone then gone += 1 end end
+	ok(gone == 3, "and are gone for a moment")
+	steps(W, A.Chew + 0.2)
+	for _, m in ipairs(three) do ok(m.Health > 0 and not m.Gone and hits[m] == 1, "chewed and back on the lane") end
+	ok(near(act.Eaten, 3 * A.Belly / P.Belly, 1e-6), "his belly knows (%.2f)", act.Eaten)
+	-- the same ones at once: they hold on, he licks one of them
+	click(-7, -24)
+	steps(W, 0.4)
+	ok(#all("Bite") == 1 and #all("Lick") == 2 and not all("Lick")[2][3], "nobody is eaten twice in a row")
+	-- clicking like mad is no faster
+	got = {}
+	for _ = 1, 60 do click(-7, -24) steps(W, 1 / 30) end
+	ok(#all("Tongue") <= math.ceil(2 / P.Every) + 1, "clicking like mad: a tongue every %.1f s (%d in 2 s)", P.Every, #all("Tongue"))
+
+	-- full: the jump, at most so far
+	steps(W, P.Every + 0.2)
+	act.Eaten = A.Belly
+	crowd(W, 12, 1e12, V3(0, 0, -24))
+	steps(W, 0.1)
+	got, hits = {}, {}
+	point(0, -48)
+	click(0, -48)
+	steps(W, 0.1)
+	local leap = all("Leap")[1]
+	ok(leap ~= nil and #all("Tongue") == 0, "full, a click is the jump")
+	ok(leap and math.sqrt((leap[2].X - act.Foot.X) ^ 2 + (leap[2].Z - act.Foot.Z) ^ 2) <= A.Leap + 0.1, "no farther than he can")
+	-- a click too soon does nothing; one as he lands bounces him on
+	click(0, -20)
+	steps(W, P.Crouch + P.Air - 0.1 - 0.12)
+	ok(#all("Flop") == 0 and #all("Boing") == 0 and act.Jump and not act.Jump.Want, "too soon for a bounce: nothing")
+	point(0, -24)
+	click(0, -24)
+	steps(W, 0.2)
+	local first = all("Boing")[1]
+	ok(#all("Flop") == 1 and first ~= nil and math.sqrt((first[2].X - act.Foot.X) ^ 2 + (first[2].Z - act.Foot.Z + 24) ^ 2) < 0.1, "down, and up again to where you point")
+	ok(act.Eaten == 0, "thin again")
+	local was = p.Skill
+	steps(W, P.Air)
+	ok(#all("Flop") == 2 and p.Skill > was and all("Flop")[2][4] >= 10, "the second landing hits the crowd (%d) and counts", all("Flop")[2] and all("Flop")[2][4] or 0)
+	click(0, -24)
+	steps(W, P.Air + 0.15)
+	ok(#all("Boing") == 2 and #all("Flop") == 3, "and once more")
+	click(0, -24)
+	steps(W, 0.1)
+	ok(#all("Boing") == 2, "twice at most")
+	-- home, and the tongue works again (a click on the way home waits for it)
+	steps(W, P.Lie)
+	click(-7, -24)
+	steps(W, P.Home + 0.2)
+	ok(#all("Tongue") == 1, "home, a tongue again (%d)", #all("Tongue"))
+
+	-- off in the middle of a jump: he still comes down, and goes on by himself
+	act.Eaten = A.Belly
+	steps(W, 1)
+	got = {}
+	click(0, -24)
+	steps(W, 0.2)
+	ok(#all("Leap") == 1, "up again")
+	W.Man:Dismount(W.Player)
+	steps(W, 0.8)
+	ok(#all("Flop") == 1 and #all("Tongue") == 0, "got off in the air: he lands")
+	steps(W, 4)
+	ok(#all("Tongue") > 0, "and eats by himself")
+	clean(W, "snapping")
+
+	-- a flyer is seen from above
+	W = world("FrogKing")
+	t = W.T
+	mount(W, t)
+	act, got, n = W.Acts:Get(t), {}, 0
+	local show2 = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show2(self, name, ...) end)
+	W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(1.5, 0, -24) })
+	local bird = W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(-1.5, 0, -24), Flying = true })
+	point(0.5, -24)
+	steps(W, 0.4)
+	click(0.5, -24)
+	steps(W, 0.3)
+	local caught = all("Bite")[1]
+	ok(caught and caught[2][1] == bird, "a flyer goes first")
+	clean(W, "a flyer")
+end
+
 if table.find(WAYS, "GiantToaster") then
 	print("toasting")
 	local W = world("GiantToaster")

@@ -234,6 +234,50 @@ function Brains.HornetHive(W, obj, how, rng)
 	end
 end
 
+-- a click a tongue, at the thickest bunch he hasn't just had; full: at the thickest crowd he can reach; and again as he lands
+function Brains.FrogKing(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, look, down, nextClick, aimed, bounced = nil, nil, 0, false, 0, nil, nil
+	local function click(now, wait) down, nextClick = true, now + wait end
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local A, P, J = t.A, t.A.Pilot, t.Jump
+		local full = t.Eaten >= A.Belly - 0.01
+		local kind = J and "Jump" .. J.N or full and "Full" or "Snap"
+		if now >= look or kind ~= aimed then
+			look, aimed = now + (perfect and 0.06 or 0.4), kind
+			local near = {}
+			for _, m in ipairs(t:Seen()) do
+				local mx, mz = m.Position.X - t.Foot.X, m.Position.Z - t.Foot.Z
+				local ok = not m.Gone
+				if J then ok = ok and (mx - J.X) ^ 2 + (mz - J.Z) ^ 2 < P.Far ^ 2
+				elseif full then ok = ok and mx * mx + mz * mz < (A.Leap + 4) ^ 2
+				else ok = ok and (t.Had[m] or 0) <= now and m.Radius <= A.Gulp end
+				if ok then table.insert(near, m) end
+			end
+			if #near == 0 then near = t:Seen() end
+			local bx, bz = thick(near, (J or full) and A.Flop * 0.8 or P.Sticky * 0.8)
+			if bx then
+				local off = perfect and 0 or (J or full) and 8 or 4.5
+				x, z = bx - t.Foot.X + off * (rng:NextNumber() - 0.5), bz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then return nil end
+		if down then
+			down = false
+		elseif J then
+			if bounced ~= J.Lands and now >= J.Lands + (perfect and -0.03 or -0.2 + 0.45 * rng:NextNumber()) then
+				bounced = J.Lands
+				if perfect or rng:NextNumber() < 0.6 then click(now, 0.2) end
+			end
+		elseif now >= nextClick and now >= (t.Busy or 0) then
+			click(now, perfect and P.Every or P.Every + 0.05 + 0.4 * rng:NextNumber())
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))
