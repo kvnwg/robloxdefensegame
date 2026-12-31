@@ -46,7 +46,7 @@ local DEFAULT = {
 }
 local EVENTS = {}
 for _, k in ipairs({ "AttributeChanged", "ChildAdded", "ChildRemoved", "OnClientEvent", "AncestryChanged", "MouseButton1Down", "Activated", "MouseEnter", "MouseLeave",
-	"InputBegan" }) do EVENTS[k] = true end
+	"InputBegan", "Triggered", "DescendantAdded", "DescendantRemoving" }) do EVENTS[k] = true end
 local M = {} -- methods
 local GUI = { Frame = true, TextLabel = true, TextButton = true, ImageLabel = true }
 local Mock = {}

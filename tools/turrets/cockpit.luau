@@ -6,6 +6,8 @@
 --   local P = Cockpit.On(W, R, "Average", { Seat, Seed })  gets on R's turret (replay.luau with Pilot = true); "Idle", "Average", "Perfect"
 --   P.Step(dt) before every W.Step(dt);  P.K = PilotKit's k;  P.Off();  P.Words = the words that came up;  P.Drag(dx, dy), P.Button(down)
 --   Cockpit.Gui(W) -> the ScreenGuis as plain tables for hud.js
+--   Cockpit.Open(W, { Manning = true }), then G = Cockpit.Man(W): the real Controllers.ManningController as well, with a body to sit there:
+--   G.On(R) = the server says you are on R's turret, G.Off(), G.Key(name, down), G.Asked = what it asked the server for (cockpit_tests.luau)
 -- Real: the scripts, the way's maths, the messages (over a line with Lag). Pretend: Roblox's own camera, layout, tweens, raycasts.
 local roblox = require("@lune/roblox")
 local Robot = require("./robot")
@@ -138,6 +140,91 @@ function Cockpit.Open(W, o)
 	b.Parent = roll
 end
 
+-- the player's body, and ManningController with what it needs of Roblox and of the other scripts
+function Cockpit.Man(W)
+	local I = W.Inside
+	local env, S, p = I.env, I.SERVICES, W.Player
+	local G = { Asked = {}, Buffs = {}, Binds = {}, Jumps = true, Building = false, Photo = false }
+	env.task.wait = function(s)
+		if not coroutine.isyieldable() then return end
+		local me = coroutine.running()
+		table.insert(W.Later, { At = W.Now + math.max(s or 0, 1e-3), Fn = function() assert(coroutine.resume(me)) end, Args = { n = 0 } })
+		coroutine.yield()
+	end
+	S.RunService.RenderStepped.Wait = function() env.task.wait(0) end
+	S.TweenService.GetValue = function(_, a, style, dir) return eased({ Style = style.Name, Dir = dir.Name }, a) end
+	S.ContextActionService = {
+		BindActionAtPriority = function(_, name, fn, _, prio, ...) G.Binds[name] = { Fn = fn, P = prio, Keys = { ... } } end,
+		UnbindAction = function(_, name) G.Binds[name] = nil end,
+	}
+	S.ProximityPromptService = { PromptShown = W.Signal(), PromptHidden = W.Signal() }
+	S.Players.GetPlayerByUserId = function(_, id) return id == p.UserId and p or nil end
+	local function add(class, name, parent)
+		local i = W.New(class)
+		i.Name, i.Parent = name, parent
+		return i
+	end
+	G.RunState = add("Folder", "RunState", I.RS)
+	G.RunState:SetAttribute("State", "Wave")
+	for _, name in ipairs({ "ManRequest", "ManAim", "ManShot", "ManRide", "RunRequest" }) do add("RemoteEvent", name, I.Remotes) end
+	I.DEFAULT.Attachment.WorldPosition = Vector3.zero -- (the prompts of turrets you don't stand at)
+	function G.Listen() -- (after every Replay: it says where messages go)
+		local send = W.OnServer
+		W.OnServer = function(name, ...)
+			if name == "ManRequest" or name == "RunRequest" then table.insert(G.Asked, (...)) elseif send then send(name, ...) end
+		end
+	end
+	G.Listen()
+	local char = add("Model", "Me", W.Workspace)
+	local hum, root = add("Humanoid", "Humanoid", char), add("Part", "HumanoidRootPart", char)
+	for k, v in pairs({ Health = 100, HipHeight = 2, AutomaticScalingEnabled = true, RigType = Enum.HumanoidRigType.R15, MoveDirection = Vector3.zero,
+		Died = W.Signal(), GetStateEnabled = function() return G.Jumps end, SetStateEnabled = function(_, _, on) G.Jumps = on end }) do hum[k] = v end
+	root.Size, root.CFrame, root.Anchored, char.PrimaryPart = Vector3.new(2, 2, 1), CFrame.new(0, 3, 30), false, root
+	for k, v in pairs({ Character = char, CharacterRemoving = W.Signal(), CameraMode = Enum.CameraMode.Classic, CameraMinZoomDistance = 0.5, CameraMaxZoomDistance = 128 }) do p[k] = v end
+	G.Hum, G.Root = hum, root
+	for _, name in ipairs({ "ManningController", "HumanShotFx" }) do W.Real(name) end
+	for name, stub in pairs({
+		BuildController = { IsBuilding = function() return G.Building end }, PhotoModeController = { IsOpen = function() return G.Photo end },
+		BuffTray = { Set = function(id, spec) G.Buffs[id] = spec end, Clear = function(id) G.Buffs[id] = nil end, Hold = function() end, Reveal = function() end },
+	}) do
+		local m = add("ModuleScript", name, W.Controllers)
+		I.raw[m].Stub = stub
+	end
+	W.OwnCamera = function()
+		local at = root.CFrame.Position + Vector3.new(0, 1.5, 0)
+		W.Camera.CFrame, W.Camera.Focus = CFrame.lookAt(at + Vector3.new(0, 5, 12), at), CFrame.new(at)
+	end
+	G.Kit = W.Require("PilotKit")
+	G.Man = W.Require("ManningController")
+	G.Man.Start(G.Man)
+	W.PilotMan = true -- (it has started the kit)
+	-- what Services.ManningService does and says
+	function G.On(R)
+		local m, seat = R.Model, R.Item.Act.Pilot and R.Item.Act.Pilot.Seat
+		local hb = m.PrimaryPart
+		m:SetAttribute("PlacedId", "T1")
+		m:SetAttribute("Category", "Turret")
+		m:SetAttribute("ManPivot", Vector3.zero)
+		if not m:GetAttribute("ManSeat") then m:SetAttribute("ManSeat", seat and Vector3.new(seat.X, seat.Y, seat.Z) or Vector3.new(0, 1, 3)) end
+		m:SetAttribute("MannedBy", p.UserId)
+		m.Parent = nil
+		m.Parent = W.Workspace.Placed -- (its id is there now)
+		root.Anchored = true
+		root.CFrame = hb.CFrame * CFrame.new(m:GetAttribute("ManSeat"))
+		p:SetAttribute("Manning", "T1")
+	end
+	function G.Off(R)
+		R.Model:SetAttribute("MannedBy", nil)
+		root.Anchored = false
+		p:SetAttribute("Manning", nil)
+	end
+	function G.Key(name, down)
+		local b = G.Binds[name]
+		return b and b.Fn(name, down and Enum.UserInputState.Begin or Enum.UserInputState.End, nil)
+	end
+	return G
+end
+
 -- gets on: what ManningController does before and after PilotKit.On
 function Cockpit.On(W, R, how, o)
 	o = o or {}
@@ -147,7 +234,7 @@ function Cockpit.On(W, R, how, o)
 	local P = { Words = {}, Seat = nil }
 	if not W.PilotOpen then
 		W.PilotOpen = true
-		Kit.Start({ GetOff = function() P.WantsOff = true end, BreakWaiting = function() return W.BreakWaiting == true end })
+		if not W.PilotMan then Kit.Start({ GetOff = function() P.WantsOff = true end, BreakWaiting = function() return W.BreakWaiting == true end }) end
 		local Hud = W.Require("PilotHud")
 		local word = Hud.Word
 		Hud.Word = function(t, c, big) table.insert(P.Words, { At = W.Now, Text = t, Color = c, Big = big }) word(t, c, big) end

@@ -1,0 +1,208 @@
+--!nocheck
+-- cockpit_tests.luau: the pilot's own side of turrets that are played their own way (docs/design-review/piloting/PLAN.md), on the game's own
+-- ManningController, PilotKit, PilotHud and TurretPilots.<Id> in the pretend client (world.luau, cockpit.luau), against the real server over a line of
+-- 50 ms: getting on and off leaves nothing behind, every press is answered at once, what the pilot sees is where the server has it, menus, no
+-- warnings; and that a turret without a way is still aimed in first person.
+--   lune run tools/turrets/cockpit_tests.luau      from the repo root
+local roblox = require("@lune/roblox")
+local W = require("./world")
+local Cockpit = require("./cockpit")
+local Replay = require("./replay")
+local Enum, Vector3 = roblox.Enum, roblox.Vector3
+local DT = 1 / 60
+local passed, failed = 0, 0
+local function ok(cond, what, ...)
+	if cond then passed += 1 else
+		failed += 1
+		print("  FAIL " .. what:format(...))
+	end
+end
+
+Cockpit.Open(W, { Manning = true })
+local function named(kind) -- an Instance of that name anywhere on the screen, shown or not
+	for _, d in ipairs(W.PlayerGui:GetDescendants()) do if d.Name == kind then return d end end
+	return nil
+end
+local G
+
+local function start(id, o)
+	local opts = { Height = 9, Pilot = true, Lag = 0.05, Mobs = 40, Gap = 0.15, Health = 3 }
+	for k, v in pairs(o or {}) do opts[k] = v end
+	local step, R = Replay(W, id, opts)
+	if G then G.Listen() else G = Cockpit.Man(W) end
+	local function run(seconds, fn)
+		for _ = 1, math.floor(seconds / DT + 0.5) do
+			if fn then fn() end
+			step(DT)
+			W.Step(DT)
+		end
+	end
+	return R, run
+end
+
+-- warnings since the last time this was asked
+local seen = 0
+local function quiet(what, R)
+	local new = {}
+	for i = seen + 1, #W.Warns do table.insert(new, tostring(W.Warns[i])) end
+	seen = #W.Warns
+	ok(#new == 0, "%s: %s", what, table.concat(new, " | "))
+	local p = R.Problems()
+	ok(#p == 0, "%s, the server: %s", what, table.concat(p, " | "))
+end
+
+---------------------------------------------------------------- on and off
+for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan" }) do
+	print(id)
+	local R, run = start(id)
+	local cam, UIS, me = W.Camera, W.UIS, W.Player
+	run(2)
+	cam.FieldOfView = 70
+	local own = cam.CFrame
+	G.On(R)
+	run(0.1)
+	ok(G.Man.IsManning() and G.Kit.Is(R.Model), "on it")
+	ok(G.Binds.ManFire and G.Binds.ManGetOff and G.Binds.ManStartWave, "the keys work")
+	ok(G.Jumps == false and UIS.MouseBehavior == Enum.MouseBehavior.LockCenter, "no jumping, the mouse is caught")
+	ok(G.Buffs.Manning and G.Buffs.Manning.Text == "1.5x", "the buff tray says 1.5x (%s)", tostring(G.Buffs.Manning and G.Buffs.Manning.Text))
+	run(0.6)
+	ok((cam.CFrame.Position - own.Position).Magnitude > 3, "the camera is the pilot's")
+	ok(R.Model.PrimaryPart.LocalTransparencyModifier == 0 and named("PilotUI") ~= nil, "you see the turret and the pilot's screen")
+	local hud = Cockpit.Gui(W)
+	local texts = {}
+	local function walk(e) if e.t and (e.tt or 0) < 1 then table.insert(texts, e.t) end for _, k in ipairs(e.kids) do walk(k) end end
+	for _, e in ipairs(hud) do walk(e) end
+	local all = table.concat(texts, " ")
+	ok(all:find(R.Item.Act.Pilot.Keys.Move, 1, true) ~= nil, "it says how to play it: %s", all)
+
+	-- a press is answered in the same frame, before the server has heard of it
+	if R.Item.Act.Pilot.Keys.Button then
+		run(1.5, function() UIS.Mouse += roblox.Vector2.new(2, 0) end)
+		local sounds, heard = #W.Sounds, 0
+		local send = W.OnServer
+		W.OnServer = function(name, ...) if name == "ManButton" then heard += 1 end send(name, ...) end
+		G.Key("ManFire", true)
+		G.Key("ManFire", false)
+		ok(#W.Sounds > sounds, "a press can be heard at once")
+		ok(heard == 2, "the server hears down and up (%d)", heard)
+		W.OnServer = send
+	end
+
+	-- a menu: the mouse is free, the button goes up, nothing is steered
+	G.Key("ManFire", true)
+	me:SetAttribute("MenuOpen", true)
+	run(0.1)
+	ok(UIS.MouseBehavior == Enum.MouseBehavior.Default, "a menu frees the mouse")
+	ok(G.Key("ManFire", true) == Enum.ContextActionResult.Pass, "and clicks belong to it")
+	me:SetAttribute("MenuOpen", false)
+	run(0.1)
+	ok(UIS.MouseBehavior == Enum.MouseBehavior.LockCenter, "and catches it again")
+
+	-- START WAVE in a break
+	G.RunState:SetAttribute("State", "Intermission")
+	run(0.3)
+	ok(G.Key("ManStartWave", true) == Enum.ContextActionResult.Sink and G.Asked[#G.Asked] == "NextWave", "Space starts the wave in a break")
+	G.RunState:SetAttribute("State", "Wave")
+	run(0.3)
+
+	-- off: E asks, the camera, the mouse, jumping and the bindings are as they were
+	G.Asked = {}
+	G.Key("ManGetOff", true)
+	ok(G.Asked[1] == "Dismount" and not G.Man.IsManning(), "E gets off")
+	G.Off(R)
+	run(1.2)
+	ok((cam.CFrame.Position - (G.Root.CFrame.Position + Vector3.new(0, 6.5, 12))).Magnitude < 0.1 and cam.FieldOfView == 70, "your own camera is back")
+	ok(UIS.MouseBehavior == Enum.MouseBehavior.Default and UIS.MouseIconEnabled ~= false and G.Jumps, "mouse and jumping too")
+	ok(next(G.Binds) == nil and G.Buffs.Manning == nil, "no key and no buff left")
+	ok(me.CameraMode == Enum.CameraMode.Classic and me.CameraMaxZoomDistance == 128 and me.CameraMinZoomDistance == 0.5, "zoom as before")
+	ok(R.Model.PrimaryPart.Parent ~= nil and not G.Kit.Is(R.Model), "the kit let go")
+
+	-- straight on again and off in the middle of the camera's way in
+	G.On(R)
+	run(0.1)
+	G.Off(R)
+	run(0.05)
+	G.On(R)
+	run(0.8)
+	ok(G.Man.IsManning() and UIS.MouseBehavior == Enum.MouseBehavior.LockCenter, "off and on again in a hurry")
+	-- building, photo mode, death, the turret gone: off by itself
+	G.Building = true
+	run(0.3)
+	ok(not G.Man.IsManning(), "building gets you off")
+	G.Building = false
+	G.Off(R)
+	run(0.5)
+	G.On(R)
+	run(0.3)
+	G.Hum.Died:Fire()
+	ok(not G.Man.IsManning(), "dying gets you off")
+	G.Off(R)
+	run(0.5)
+	G.On(R)
+	run(0.3)
+	quiet(id, R)
+	R.Stop() -- (the turret is destroyed under you)
+	W.Step(DT)
+	for _ = 1, 60 do W.Step(DT) end
+	ok(not G.Man.IsManning() and UIS.MouseBehavior == Enum.MouseBehavior.Default, "the turret gone gets you off")
+	G.Off(R)
+	for _ = 1, 60 do W.Step(DT) end
+end
+
+---------------------------------------------------------------- one without a way
+do
+	print("ChickenCoop: first person as before")
+	local R, run = start("ChickenCoop", { Pilot = false })
+	run(1)
+	G.On(R)
+	run(1.5)
+	ok(G.Man.IsManning() and not G.Kit.Is(R.Model), "on it, not the kit's")
+	ok(W.Player.CameraMode == Enum.CameraMode.LockFirstPerson, "first person")
+	ok(G.Buffs.Manning ~= nil and G.Binds.ManFire ~= nil, "buff and keys")
+	G.Key("ManGetOff", true)
+	G.Off(R)
+	run(1.2)
+	ok(W.Player.CameraMode == Enum.CameraMode.Classic and next(G.Binds) == nil, "and off")
+	quiet("ChickenCoop", R)
+	R.Stop()
+end
+
+---------------------------------------------------------------- played by a robot with a mouse, then a thumb
+for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan" }) do
+	print(id .. ", played")
+	local best = {}
+	for _, how in ipairs({ "Idle", "Average", "Perfect" }) do
+		local touch = how == "Perfect"
+		W.UIS.PreferredInput = touch and Enum.PreferredInput.Touch or Enum.PreferredInput.KeyboardAndMouse
+		local R, run = start(id)
+		run(1)
+		local P = Cockpit.On(W, R, how, { Touch = touch })
+		local words, worst, buried = #P.Words, 0, 0
+		best[how] = 0
+		run(12, function()
+			P.Step(DT)
+			local k = P.K
+			best[how] = math.max(best[how], k.Skill)
+			-- the snowball you steer against the server's
+			local mine, its = k.Ball, R.Act.Steered
+			if mine and its and mine.No == its.No and W.Now > its.From + 0.4 then worst = math.max(worst, math.sqrt((mine.X - its.X) ^ 2 + (mine.Z - its.Z) ^ 2)) end
+			if W.Camera.CFrame.Position.Y < 0.5 then buried += 1 end
+		end)
+		local most = 0
+		for _, m in ipairs(P.Buffs) do most = math.max(most, m) end
+		ok(most <= 2.25 + 1e-6, "%s: never over 2.25x (%.3f)", how, most)
+		ok(worst < 4, "%s: the ball is where the server has it (%.1f studs)", how, worst)
+		ok(buried == 0, "%s: the camera stays above ground", how)
+		if how == "Idle" then ok(most <= 1.5 + 1e-6 and #P.Words == words, "hands in the lap: 1.5x and no word") else ok(#P.Words > words, "%s: it says how it went", how) end
+		P.Off()
+		run(1)
+		quiet(id .. " " .. how, R)
+		R.Stop()
+		for _ = 1, 30 do W.Step(DT) end
+	end
+	ok(best.Idle == 0 and best.Average > 0.3 and best.Perfect > best.Average, "the better, the more: %.2f, %.2f, %.2f", best.Idle, best.Average, best.Perfect)
+	W.UIS.PreferredInput = Enum.PreferredInput.KeyboardAndMouse
+end
+
+print(("%d passed, %d failed"):format(passed, failed))
+if failed > 0 then require("@lune/process").exit(1) end
