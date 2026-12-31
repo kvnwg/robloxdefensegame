@@ -77,7 +77,16 @@ local stats = { Rooms = 0, Pieces = 0, Most = 0, Boxes = 0, Least = {}, Ways = 0
 local function look(shape, style, tier, seed, theme, ways, name)
 	local room = CP.Inside(shape, style, seed, ways)
 	room.Style, room.Tier = style, tier
+	local long, since = 0, 0 -- the longest it works without a place to wait (Pause)
+	room.Pause = function()
+		local now = os.clock()
+		long, since = max(long, now - since), now
+	end
+	local t0 = os.clock()
+	since = t0
 	local ok, items = pcall(CF.Room, room, theme, seed)
+	room.Pause()
+	local took = since - t0
 	checks += 1
 	if not ok then check(false, "error", name .. ": " .. tostring(items)) return end
 	local walls, cubes = stonesOf(shape, style, seed, ways)
@@ -85,9 +94,10 @@ local function look(shape, style, tier, seed, theme, ways, name)
 	local bottom, top = -room.Size.Y / 2 + room.Ground, room.Size.Y / 2 - room.Floor
 	stats.Rooms += 1
 	stats.Pieces += #items
-	local by = stats.By[shape] or { Rooms = 0, Pieces = 0, Least = 99, Hero = 0, Themes = {}, Boxes = 0 }
+	local by = stats.By[shape] or { Rooms = 0, Pieces = 0, Least = 99, Hero = 0, Themes = {}, Boxes = 0, Took = 0, Long = 0 }
 	stats.By[shape] = by
 	by.Rooms, by.Pieces, by.Least = by.Rooms + 1, by.Pieces + #items, min(by.Least, #items)
+	by.Took, by.Long = by.Took + took, max(by.Long, long)
 	local kind = CF.ThemeFor(shape, theme, seed)
 	by.Themes[kind] = (by.Themes[kind] or 0) + 1
 	local T = FData.Themes[kind]
@@ -340,8 +350,8 @@ for shape, b in pairs(stats.By) do
 	local names = {}
 	for id, n in pairs(b.Themes) do table.insert(names, id .. " " .. n) end
 	table.sort(names)
-	print(("  %-11s %3d insides, %.1f pieces on average, at least %d, at most %d boxes, the big piece in %d, a spiral in %d: %s"):format(shape, b.Rooms, b.Pieces / b.Rooms, b.Least, b.Boxes,
-		b.Hero, b.Spiral or 0, table.concat(names, ", ")))
+	print(("  %-11s %3d insides, %.1f pieces on average, at least %d, at most %d boxes, the big piece in %d, a spiral in %d; %.1f ms on average, %.1f ms without a pause: %s"):format(shape, b.Rooms, b.Pieces / b.Rooms, b.Least, b.Boxes,
+		b.Hero, b.Spiral or 0, b.Took / b.Rooms * 1000, b.Long * 1000, table.concat(names, ", ")))
 end
 print(("part %d of %d: %d insides, %d pieces, %d ways, %d checks, %.0f s"):format(PART, PARTS, stats.Rooms, stats.Pieces, stats.Ways, checks, os.clock() - began))
 print(bad == 0 and "ALL PASSED" or bad .. " FAILED")

@@ -435,8 +435,7 @@ local function isHero(theme, id)
 	end
 	return false
 end
-print(("rooms of %.4g x %.4g x %.4g studs inside%s"):format(TODAY.Size.X - 2 * TODAY.Wall, TODAY.Size.Y - TODAY.Ground - TODAY.Floor, TODAY.Size.Z - 2 * TODAY.Wall,
-	require("./load_furniture").Standin and " (Data.CastleParts still has the small ones: stand-in)" or ""))
+print(("rooms of %.4g x %.4g x %.4g studs inside"):format(TODAY.Size.X - 2 * TODAY.Wall, TODAY.Size.Y - TODAY.Ground - TODAY.Floor, TODAY.Size.Z - 2 * TODAY.Wall))
 for t, theme in ipairs(CF.Themes(true)) do
 	if mine(t) then
 		local own, without, where = 0, 0, {}
