@@ -321,7 +321,8 @@ the side and cut open floor by floor, with the doorways, the ladders and one wal
 
 **To try it in Studio** (`GameConfig.Castle.On = true`, a solo run, a break): ADMIN > TOOLS "Castle": *ring* and *eight sides* put a
 whole castle up part by part, *take down*, *report* (what stands, the monsters' maps and fields). "Hit structure 30%" and "Break
-structure" work on castle parts. While `Castle.Plain` is on the parts are the plain boxes one bumps into, redder as they are hurt.
+structure" work on castle parts. The parts are drawn in cubes (`Castle.Plain = false` since Part H); with `Castle.Plain = true` they
+are the plain boxes one bumps into, redder as they are hurt.
 The old structures still go beside it; the build screen is the next step, so parts can't be placed by hand yet but with the remote:
 `game.ReplicatedStorage.Remotes.CastleRequest:InvokeServer("Build", { Shape = "Wall", X = 0, Z = -20, Level = 0, Turn = 0 })`.
 
@@ -376,7 +377,7 @@ away again with the reason.
 - **Attributes on a part's model,** new: `Builder` (UserId), `BuiltAt` (server time), `PartNow` (the storey it lies on now, once it has
   fallen; nil before: `PartLevel`). RunState `CastleShut` and `CastleOpen`: the ways walled up or opened by hand. Player `CastleUndo`,
   `CastleRedo` (steps), on this client `CastleBuilding` (the screen is open).
-- `Castle.Plain` stays true until the cubes know all eight shapes; the shelf's pictures come from `CastleGhost.Boxes`.
+- `Castle.Plain` is false since the cubes know all eight shapes (Part H); the shelf's pictures come from `CastleGhost.Boxes`, which draws them like the cubes then.
 
 **Decisions:**
 - **A wall turned by 45 degrees is on the same card.** Seven cards, not eight: R turns the wall in eight steps.
