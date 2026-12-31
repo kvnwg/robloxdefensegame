@@ -7,8 +7,9 @@
 --     State = "Die=Ruby" (a state of the show the harness can't give: here it has no player's profile),
 --     Run = 26 (the player runs about among the monsters so many studs in front of the wall, and is drawn),
 --     Junk = { ids of items the player's full bag deleted }, Waves = how many waves it has stood already,
---     Tower = { x0, x1, height, z0, depth } (what it stands on instead of the wall), At = { x, y, z, yaw } (where it stands: on a tower's side),
+--     Tower = { x0, x1, height, z0, depth, battlements (studs, may be left out) } (what it stands on instead of the wall), At = { x, y, z, yaw } (where it stands: on a tower's side),
 --     With = { { Id, x, y, z, yaw, owner }, ... } (more turrets, of the player or of another one's UserId), Alive = at most so many monsters at once, Speed = the monsters', Lane = how wide they come,
+--     Over = 12 (so many more, flyers that hover over what it stands on),
 --     Next = 4 (so often, in seconds, the next wave starts), Night = true (RunState IsNight),
 --     Pilot = true (the player is on it, Services.PilotService listens: cockpit.luau) or "Average" (a robot on the server's side pilots it: what
 --       somebody else sees), Lag = 0.05 (seconds a message is on its way, here and there) })
@@ -124,7 +125,19 @@ return function(W, id, o)
 	local first = obj.Model:GetAttribute("Act_Boss")
 	if first then Bosses.Add(W, first) end
 
-	local mobs, made, start, dead, waves = {}, 0, W.Now, {}, 1
+	local stones = {}
+	local mobs, made, over, start, dead, waves = {}, 0, 0, W.Now, {}, 1
+	if tower[6] then -- battlements round the top of the tower, so many studs high
+		local x0, x1, y, z0, z1 = tower[1], tower[2], tower[3], tower[4], tower[4] + tower[5]
+		local function stone(x, z)
+			local p = W.New("Part")
+			p.Size, p.Color, p.Material = V3(2, tower[6], 2), roblox.Color3.fromHex("9a9a9a"), roblox.Enum.Material.SmoothPlastic
+			p.CFrame, p.Parent = CF(x, y + tower[6] / 2, z), W.Workspace.Map
+			table.insert(stones, p)
+		end
+		for x = x0 + 1, x1 - 1, 4 do stone(x, z0 + 1) stone(x, z1 - 1) end
+		for z = z0 + 5, z1 - 5, 4 do stone(x0 + 1, z) stone(x1 - 1, z) end
+	end
 	local body = {} -- the running player: { part, where on them }
 	if o.Run then
 		for _, e in ipairs({ { 0, 1, 0, 1.9, 2, 1, "22304f" }, { 0, 3, 0, 2, 2, 1, "ff8a2b" }, { -1.5, 3, 0, 1, 2, 1, "f2c095" }, { 1.5, 3, 0, 1, 2, 1, "f2c095" },
@@ -151,6 +164,7 @@ return function(W, id, o)
 		for _, e in ipairs(mobs) do e.M:Destroy() end
 		for _, e in ipairs(dead) do e.M:Destroy() end
 		for _, e in ipairs(body) do e[1]:Destroy() end
+		for _, p in ipairs(stones) do p:Destroy() end
 	end
 	return function(dt)
 		if o.Run then run(W.Now - start) end
@@ -159,6 +173,15 @@ return function(W, id, o)
 			S.RunState:SetAttribute("WaveLive", false)
 			S.RunState:SetAttribute("Wave", (o.Wave or 25) + waves - 1)
 			S.RunState:SetAttribute("WaveLive", true)
+		end
+		while over < (o.Over or 0) do
+			over += 1
+			local a, far = over * 2.4, (over / o.Over) ^ 0.5 * 0.42
+			local st = S.Spawn({ Health = dps * (o.Health or 1.5), Size = 1, Flying = true, Speed = 0.001,
+				At = s3((tower[1] + tower[2]) / 2 + math.cos(a) * far * (tower[2] - tower[1]), 0, tower[4] + tower[5] / 2 + math.sin(a) * far * tower[5]) })
+			local m = W.Monster(V3(0, 0, 0), math.pi, { Size = 1 })
+			mine[st.Model] = m
+			table.insert(mobs, { S = st, M = m, High = 2.4 })
 		end
 		while made < (o.Mobs or 24) and W.Now - start >= made * (o.Gap or 0.25) and #mobs < (o.Alive or math.huge) do
 			made += 1

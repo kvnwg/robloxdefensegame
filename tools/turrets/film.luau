@@ -235,7 +235,7 @@ if real then
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
 		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
 		Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
-		Next = tonumber(process.env.NEXT), Night = S.night, Pilot = how and (seen and how or true) or nil, Lag = how and 0.05 or nil })
+		Next = tonumber(process.env.NEXT), Over = tonumber(process.env.OVER), Night = S.night, Pilot = how and (seen and how or true) or nil, Lag = how and 0.05 or nil })
 	local body, seat = {}, how and R.Item.Act.Pilot.Seat
 	if how then -- the pilot, on their place
 		for _, e in ipairs({ { 0, 1, 0, 1.9, 2, 1, "22304f" }, { 0, 3, 0, 2, 2, 1, "ff8a2b" }, { -1.5, 3, 0, 1, 2, 1, "f2c095" }, { 1.5, 3, 0, 1, 2, 1, "f2c095" },

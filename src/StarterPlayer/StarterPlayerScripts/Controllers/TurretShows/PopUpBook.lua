@@ -27,10 +27,12 @@ local function towards(d, want, k)
 end
 
 ---------------------------------------------------------------- the big book
-local function place(s, b, u, v)
-	local p = b.CF * V3(u, 0, -v)
-	return s:Ground(p.X, p.Z)
+-- (it lies on the ground, or up over the building, where the act laid it)
+local function paper(s, b, p)
+	local g = s:Ground(p.X, p.Z)
+	return b.Up and V3(p.X, math.max(b.Up, g.Y), p.Z) or g
 end
+local function place(s, b, u, v) return paper(s, b, b.CF * V3(u, 0, -v)) end
 
 local function put(s, b, page, at) -- the cards and the star of a page, up from the moment `at` on
 	b.Page, b.PopAt, b.Down = page, at, nil
@@ -64,10 +66,10 @@ end
 local function open(s, cf, seconds)
 	if s.Book then s.Book.Gone = s.At table.insert(s.Shut, s.Book) end
 	local page = s.State.Page or s.A.Pages[1]
-	local a = s:Ground(cf.X, cf.Z)
+	local up = cf.Y > s:Ground(cf.X, cf.Z).Y + 2 and cf.Y or nil
 	local far = cf * V3(0, 0, -s.A.Deep)
-	local lie = CFrame.lookAt(a, s:Ground(far.X, far.Z)) -- (it lies on the slope there)
-	local b = { CF = lie, Mid = lie * CF(0, 0, -s.A.Deep / 2), T0 = s.At, D = seconds, L = s:Actor("HalfL", 1 / s.Scale), R = s:Actor("HalfR", 1 / s.Scale) }
+	local lie = up and cf or CFrame.lookAt(s:Ground(cf.X, cf.Z), s:Ground(far.X, far.Z)) -- (it lies on the slope there)
+	local b = { CF = lie, Up = up, Mid = lie * CF(0, 0, -s.A.Deep / 2), T0 = s.At, D = seconds, L = s:Actor("HalfL", 1 / s.Scale), R = s:Actor("HalfR", 1 / s.Scale) }
 	paint(s, b.L, page)
 	paint(s, b.R, page)
 	put(s, b, page, s.At + seconds * 0.8)
@@ -369,8 +371,9 @@ function STAR.Wolf(s, st, now, dt)
 			local a = rad(((st.No * 0.618) % 1 - 0.5) * 56)
 			local d = (st.D * cos(a) + side * sin(a))
 			local p = st.P + d * (8 + (st.No * 0.37) % 1 * 14)
-			s:Cube(s:Ground(p.X, p.Z) + UP * (1.5 + st.No % 3), 0.9, PAPER[st.No % 3 + 1], 0.55, { V = d * 52 + UP * 7, G = 14, Spin = 3 })
-			if st.No % 3 == 0 then s:Dust(s:Ground(p.X, p.Z) + UP, 1, WHITE, 3.6) end
+			p = V3(p.X, st.P.Y, p.Z)
+			s:Cube(p + UP * (1.5 + st.No % 3), 0.9, PAPER[st.No % 3 + 1], 0.55, { V = d * 52 + UP * 7, G = 14, Spin = 3 })
+			if st.No % 3 == 0 then s:Dust(p + UP, 1, WHITE, 3.6) end
 		end
 		if u >= 1 then
 			st.Job, st.Since = nil, now

@@ -1,9 +1,11 @@
--- Chess Master (Shared.Turrets.ChessMaster): lays a board of 8 x 8 squares over the lane, from the foot of the wall towards the thickest crowd, and
+-- Chess Master (Shared.Turrets.ChessMaster): lays a board of 8 x 8 squares over the lane, from the foot of the wall towards the thickest crowd (up
+-- over its own building when that is where they hover), and
 -- makes a move a second with one kind of man after the other, each time the one by the rules that hits the most. Men stand in each
 -- other's way as in chess, and walls stop the rook and the queen. If somewhere else there is far more to hit, the man is put there
 -- through the air. After the last of Act.Order comes checkmate, for everyone on the board, and all go home.
 -- Shows: Lay(where, which way, seconds): the board rolls out; Jump(numbers of the men, the squares they go to, seconds, by the rules?); Slide(number of the man, the corners of its way, seconds); Mate().
 -- Men: 1 to 4 the pawns, 5 the knight, 6 the rook, 7 the queen. State: Board = the middle of the board's near edge, looking along its files (nil: none).
+local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
 local ActPath = require(game:GetService("ReplicatedStorage").Shared.Util.ActPath)
 local V3 = Vector3.new
 local UP = Vector3.yAxis
@@ -29,11 +31,13 @@ local function home(t)
 	for i, at in ipairs(t.A.Home) do t.Men[i] = { F = at[1], R = at[2] } end
 end
 
+-- in front of the wall, or, for those who hover over its own building, up there with its middle under them
 local function lay(t, now, aim)
 	local dir = flat(aim - t.Foot)
 	dir = dir.Magnitude > 0.5 and dir.Unit or t.Front
-	local from = t:Edge(dir) + dir * 0.5
-	t.Board = { From = from, Dir = dir, Side = V3(-dir.Z, 0, dir.X) }
+	local up = ActAim.Over(t, aim)
+	local from = up and V3(aim.X, t.Foot.Y, aim.Z) - dir * (4 * t.A.Square) or t:Edge(dir) + dir * 0.5
+	t.Board = { From = from, Dir = dir, Side = V3(-dir.Z, 0, dir.X), Up = up }
 	t.Laid = now
 	home(t)
 	local cf = CFrame.lookAt(from, from + dir)
@@ -45,6 +49,7 @@ end
 local function on(t, p)
 	local b, S = t.Board, t.A.Square
 	local d = p - b.From
+	if b.Up and d.Y < 0 then return nil end -- (those on foot under it aren't on the board)
 	local f, r = math.floor(d:Dot(b.Side) / S + 4) + 1, math.floor(d:Dot(b.Dir) / S) + 1
 	if f >= 1 and f <= 8 and r >= 1 and r <= 8 then return f, r end
 	return nil
@@ -217,7 +222,7 @@ end
 ---------------------------------------------------------------- a move a second
 function ChessMaster.Act(t, now)
 	local A = t.A
-	local _, aim = t:Pick("Pack", 14)
+	local aim = ActAim.Thick(t, 14)
 	if not aim then return nil end
 	t.Idle = now + A.Stay
 	t:Aim(aim)

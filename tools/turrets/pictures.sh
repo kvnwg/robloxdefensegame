@@ -14,7 +14,8 @@
 #       NIGHT=1 before it: by night
 #       ASK=Snow before it: what its player chose on its card (Weather Jar)
 #       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)
-#       TOWER="-7,7,21,0,12" AT="-9.4,12,6,90" WITH="CastleGiant,9.4,12,6,-90": a tower (x0,x1,height,z0,depth) instead of the wall, where
+#       OVER=12 before it: so many flyers more, over what it stands on
+#       TOWER="-7,7,21,0,12" AT="-9.4,12,6,90" WITH="CastleGiant,9.4,12,6,-90": a tower (x0,x1,height,z0,depth[,height of its battlements]) instead of the wall, where
 #         it stands (x,y,z,yaw) and more turrets (Id,x,y,z,yaw;...).  HERO="x,y,z,yaw": the player.  LANE=2 SPEED=6: a wider, slower horde
 #   tools/turrets/pictures.sh pilot <Id> [seconds ...]    its pilot's own screen, desktop and phone -> <Id>_pilot.jpg, <Id>_pilot_phone.jpg, and what
 #       somebody else sees -> <Id>_pilot_seen.jpg.  HOW=Average (Idle, Perfect), ONLY=desktop (phone, seen), HEALTH, MOBS and so on as above

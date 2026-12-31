@@ -95,6 +95,48 @@ section("TornadoJar", "the tornado climbs over its own building, not through oth
 	try("a crowd behind somebody else's wall", { 0, -52 }, nil, 0.1, { X = 0, Z = -34, W = 90, H = 10, D = 4 })
 end)
 
+-- What lies beside the building (a chess board, a book) reaches nobody who hovers over its roof: it is laid up there when most of
+-- them are, and stays down when more stand round it.
+local function ownRoof(id, wave, what)
+	local function try(where, over, round)
+		local W = fresh({ Wave = wave })
+		local dps = W.DpsOf(id)
+		local hall = W.Wall({ X = 0, Z = 0, W = 24, H = 8, D = 24 })
+		W.Turret1(id, { X = 0, Z = 0, Y = 8, Host = hall, Slot = 1 })
+		local up, down = {}, {}
+		for i = 1, over do up[i] = W.Spawn({ Health = dps * 1e4, Speed = 0.001, Flying = true, Size = 0.7, At = V3((i % 3 - 1) * 4, 0, (i // 3 - 1) * 4) }) end
+		for i = 1, round do
+			local a = i / round * math.pi * 2
+			down[i] = W.Spawn({ Health = dps * 1e4, Speed = 0.001, At = V3(math.sin(a) * 20, 0, math.cos(a) * 20) })
+		end
+		steps(W, 15)
+		local high, low = lost(up) / dps / 15, lost(down) / dps / 15
+		if round == 0 then ok(high > 0.4, "%s%s: %.2f of its DPS", what, where, high)
+		else ok(low > 0.4, "%s%s: %.2f of its DPS on those round it", what, where, low) end
+		clean(W, id .. ", " .. what .. where)
+	end
+	try("flyers over its own roof", 8, 0)
+	try("a few of them, and a crowd round the building", 6, 24)
+end
+
+section("ChessMaster", "the board is laid up over the building when that is where they hover", function() ownRoof("ChessMaster", 25, "") end)
+
+section("PopUpBook", "so is the book, on every page, and the knight rides along the wall", function()
+	for i, name in ipairs({ "shark", "ship", "knight", "volcano", "dinosaur", "wolf" }) do ownRoof("PopUpBook", 24 + i, name .. ", ") end
+	local W = fresh({ Wave = 27 })
+	local dps = W.DpsOf("PopUpBook")
+	local hall = W.Wall({ X = 0, Z = 0, W = 24, H = 8, D = 24 })
+	W.Turret1("PopUpBook", { X = 0, Z = 0, Y = 8, Host = hall, Slot = 1 })
+	-- they press against the wall
+	local list = {}
+	for i = 1, 5 do list[i] = W.Spawn({ Health = dps * 0.1, Speed = 0.001, At = V3(-12 + i * 4, 0, -13.2) }) end
+	steps(W, 20)
+	local left = 0
+	for _, m in ipairs(list) do if W.Enemy:IsAlive(m) then left += 1 end end
+	ok(left == 0, "%d of 5 at the wall are still there after 20 s of the knight", left)
+	clean(W, "knight at the wall")
+end)
+
 section("CastleGiant", "two arms wake the tower", function()
 	local W = fresh()
 	local dps = W.DpsOf("CastleGiant")
