@@ -327,6 +327,7 @@ local function build(plan, pause)
 		local cos, sin = {}, {}
 		for f, info in pairs(frames) do cos[f], sin[f] = math.cos(info.Yaw), math.sin(info.Yaw) end
 		for i = 1, n do
+			if pause and i % 500 == 0 then pause() end
 			local x, z, f = X[i], Z[i], Stones[Of[i]].F
 			if f then
 				local info, a, b = frames[f], x + 0.5, z + 0.5
@@ -372,7 +373,7 @@ local function build(plan, pause)
 		return false
 	end
 	for i = 1, n do
-		if pause and i % 400 == 0 then pause() end
+		if pause and i % 100 == 0 then pause() end
 		local x, y, z, s = X[i], Y[i], Z[i], Of[i]
 		local k = keyOf(x, y, z) + (Stones[s].F or 0) * PER
 		local hang = Stones[s].Hang
@@ -1269,6 +1270,7 @@ local function riseOrder(cubes, pause)
 		local j = rests[i]
 		if j ~= 0 and t < key[j] + 0.02 then t = key[j] + 0.02 end
 		key[i] = t
+		if pause and k % 1000 == 0 then pause() end
 	end
 	for i = 1, n do list[i] = floor(key[i] * 100 + 0.5) * MOST + i end
 	if pause then pause() end
