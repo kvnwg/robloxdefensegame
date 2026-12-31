@@ -315,6 +315,7 @@ local function world(options)
 		Instance = { new = newInstance }, workspace = workspace, task = taskLib,
 		os = { clock = function()
 			looks += 1
+			if options.Real then return W.Now + os.clock() - (W.Began or os.clock()) end -- (what it really takes here, for probes)
 			return W.Now + (looks * COST.Look + W.Writes * COST.Write + W.Moves * COST.Move) * slow / 1000
 		end }, require = requireNode,
 		RaycastParams = { new = function() return {} end }, tostring = tostring,
@@ -357,6 +358,12 @@ local function world(options)
 	W.Controller, W.Test = requireNode(main), requireNode(serverTest)
 	W.Data, W.Util = requireNode(data.Kids.CastleParts), requireNode(util.Kids.CastleParts)
 	W.Pool, W.Movers, W.Draw = requireNode(folder.Kids.Pool), requireNode(folder.Kids.Movers), requireNode(folder.Kids.Draw)
+	W.Air = {} -- [part] = a cube in the air
+	local fall, fly, landed, give = W.Movers.Fall, W.Movers.Fly, W.Movers.Landed, W.Pool.Give
+	W.Movers.Fall = function(o, ...) W.Air[o.P] = true return fall(o, ...) end
+	W.Movers.Fly = function(o, ...) W.Air[o.P] = true return fly(o, ...) end
+	W.Movers.Landed = function(rec, i, o, to) W.Air[o.P] = nil return landed(rec, i, o, to) end
+	W.Pool.Give = function(o) W.Air[o.P] = nil return give(o) end
 	W.Furniture = util.Kids.CastleFurniture and requireNode(util.Kids.CastleFurniture)
 	if options.BakeFurniture then -- the real tool
 		local e = table.clone(env)
@@ -411,6 +418,7 @@ local function world(options)
 	function W:Frame(dt)
 		dt = dt or 1 / 60
 		W.Now += dt
+		W.Began = os.clock()
 		local due = {}
 		for i = #tasks, 1, -1 do
 			if tasks[i][1] <= W.Now then table.insert(due, 1, table.remove(tasks, i)) end
@@ -436,7 +444,7 @@ end
 
 ------------------------------------------------------------------------------------------ what is on the screen
 local AWAY = 6000
--- every box drawn near a castle part that stands upright, in the part's space, sorted into its cells:
+-- every box drawn near a castle part that stands upright (but cubes in the air: they may go through a wall), in the part's space, sorted into its cells:
 -- { x, y, z, half sizes, color, cosine and sine of its turn }
 local function boxesOf(W, rec)
 	local cube, n = W.Data.Cube, rec.Plan.Cells
@@ -446,7 +454,7 @@ local function boxesOf(W, rec)
 	local up, own = rec.CF.UpVector, yawOf(rec.CF)
 	for p in pairs(folder.Raw.Kids) do
 		local cf = p.CFrame
-		if cf and p.Name ~= "RoomLight" and cf.Position.Y < AWAY and cf.UpVector:Dot(up) > 0.99999 then
+		if cf and not W.Air[p] and p.Name ~= "RoomLight" and cf.Position.Y < AWAY and cf.UpVector:Dot(up) > 0.99999 then
 			local at = rec.CF:PointToObjectSpace(cf.Position)
 			if math.abs(at.X) < 20 and math.abs(at.Z) < 20 and math.abs(at.Y) < 24 then
 				local yaw = yawOf(cf) - own
@@ -1093,15 +1101,9 @@ end
 for _, q in ipairs({ { "baked", { Baked = true, Slow = 5 } }, { "boxes", { NoUnion = true, Slow = 5 } }, { "baked, phone", { Baked = true, Slow = 5, Phone = true } }, { "baked, performance", { Baked = true, Slow = 5, LowFx = true } } }) do
 	if not mine() then continue end
 	local W = world(q[2])
-	local loose = {}
-	local fall, fly, give = W.Movers.Fall, W.Movers.Fly, W.Pool.Give
-	W.Movers.Fall = function(o, ...) loose[o.P] = true return fall(o, ...) end
-	W.Movers.Fly = function(o, ...) loose[o.P] = true return fly(o, ...) end
-	W.Pool.Give = function(o) loose[o.P] = nil return give(o) end
+	local loose = W.Air
 	local fresh, show = {}, W.Draw.Show -- [rec] = what was ready has just been shown
 	W.Draw.Show = function(rec) fresh[rec] = true return show(rec) end
-	local landed = W.Movers.Landed
-	W.Movers.Landed = function(rec, i, o, to) loose[o.P] = nil return landed(rec, i, o, to) end
 	local all = {}
 	for k = 1, 6 do
 		local room = k % 5 < 3

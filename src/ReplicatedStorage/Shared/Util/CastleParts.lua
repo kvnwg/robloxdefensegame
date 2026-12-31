@@ -39,6 +39,7 @@
 --     so that nothing ever floats (see Supports). order.Last = how many of the last ones stay until 0 health
 --     hits = { Vector3 } and carried = { { Min, Max } } (the boxes of what stands on it or hangs on its sides), in studs
 --   CastleParts.Standing(order, healthFrac) -> how many cubes stand (0 only at 0 health)
+--   CastleParts.Stay(cubes, carried) -> order.Last without working out an order
 --   CastleParts.Count(n, last, healthFrac) -> the same from the numbers alone (all cubes, those that stay to the end)
 --   CastleParts.Rise(cubes, standing, pause?) -> the cubes that are missing, in the order they fly back in: from the ground
 --     up. (Worked out once per part; then cubes.Stay = how many stay until 0 health when nothing stands on it)
@@ -1058,6 +1059,14 @@ local function carriers(cubes, carried, present)
 	return deck, posts
 end
 
+-- how many cubes stay until 0 health: the last rows, and the posts under what stands on it
+function CastleParts.Stay(cubes, carried): number
+	local posts, n = nil, 0
+	if carried and #carried > 0 then _, posts = carriers(cubes, carried) elseif cubes.Stay then return cubes.Stay end
+	for i = 1, cubes.N do if cubes.Last[i] or posts and posts[i] then n += 1 end end
+	return n
+end
+
 function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }?, pause: (() -> ())?)
 	local n = cubes.N
 	local X, Y, Z = cubes.X, cubes.Y, cubes.Z
@@ -1081,6 +1090,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 	end
 	if hits and #hits > 0 then for i = 1, n do far[i] = sqrt(far[i]) end end
 
+	if pause then pause() end
 	-- what each cube rests on: a tree with its roots on the ground. A hanging cube rests on the neighbour farthest from
 	-- the hits, so a ceiling stays with the walls that still stand
 	local rests, reach, seq = table.create(n, 0), table.create(n, -1), table.create(n, 0)
@@ -1146,6 +1156,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 			r += 1
 		end
 	end
+	if pause then pause() end
 	local waiting = {}
 	for i = 1, known and 0 or n do
 		if not standing or standing[i] then
@@ -1172,6 +1183,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 	table.sort(waiting) -- from the bottom up
 	for k, v in ipairs(waiting) do waiting[k] = v % MOST end
 	for r = 0, most do
+		if pause and r % 2 == 1 then pause() end
 		local left = {}
 		for _, i in ipairs(waiting) do
 			local j = under[i]
@@ -1221,6 +1233,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 		end
 		key[i] = v
 	end
+	if pause then pause() end
 	for k = count, 1, -1 do -- nothing goes before what rests on it (whatever rests on a cube comes after it in seq)
 		local i = seq[k]
 		local j = rests[i]
@@ -1231,6 +1244,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 		local i = seq[k]
 		order[k] = floor(key[i] * 100 + 0.5) * MOST + i
 	end
+	if pause then pause() end
 	table.sort(order)
 	for k = 1, count do order[k] = order[k] % MOST end
 	-- a cube with nothing to rest on any more (it shouldn't happen) goes first
@@ -1257,6 +1271,7 @@ local function riseOrder(cubes, pause)
 		key[i] = t
 	end
 	for i = 1, n do list[i] = floor(key[i] * 100 + 0.5) * MOST + i end
+	if pause then pause() end
 	table.sort(list)
 	for i = 1, n do list[i] = list[i] % MOST end
 	return list

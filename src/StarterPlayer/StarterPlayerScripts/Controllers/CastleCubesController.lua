@@ -62,7 +62,7 @@ local rand = Random.new()
 local parts = {} -- [Model] = rec
 local busy = {} -- [rec] = true: something about it is changing
 local waiting = {} -- recs whose looks have to be worked out, first come first served
-local hungry = {} -- recs that have been hit and need their cubes: before those
+local hungry = {} -- recs that have been hit and need their cubes, or a new order for them to go in: before those
 local changing = {} -- [rec] = true: its new looks (rec.New) are worked out; it changes to them once their meshes are there
 local falling = {} -- [rec] = true
 local moved = {} -- [rec] = true: its box may be somewhere else, or it has just fallen
@@ -107,7 +107,7 @@ end
 --   in steps: Draw), Rising = it builds itself up, SetAt, SetMark = when what is quiet was merged, Lit = { { cube, until } } (just landed), Crooked, Order, Head = the next one to go, Rise = those to come, More = Draw
 --   is still getting its change ready (the screen shows it as it was before, and nothing else about it changes until then),
 --   Falls = cubes that fall once that is shown, Want = the looks it should have (arguments for CastleParts.Plan), New = { Plan,
---   Cubes?, Since }, Drop = studs it is over its place, Fall = { From, T }, Come = it is to come down from above, Held,
+--   Cubes?, Order?, Since }, Thinking = the job that works out its Order: it stays as it is meanwhile, Drop = studs it is over its place, Fall = { From, T }, Come = it is to come down from above, Held,
 --   Raised = rows its grate is up; the rest is Draw's }
 local falls = 0 -- cubes in all the Falls
 local function wipe(rec)
@@ -123,7 +123,7 @@ local function wipe(rec)
 	rec.Flying, rec.Built = 0, false
 end
 
-local function hunger(rec) -- it needs its cubes
+local function hunger(rec) -- it needs its cubes, or their order
 	if not rec.Hungry then
 		rec.Hungry = true
 		table.insert(hungry, rec)
@@ -169,11 +169,14 @@ local function addHit(rec)
 	rec.Stale = true
 end
 
--- the order the cubes go in from here on
-local function makeOrder(rec)
+-- The order the cubes go in from here on. It takes some ms, so it is worked out a little a frame (hunger, takeUp)
+local function orderOf(rec, cubes, there, pause)
 	if #rec.Hits == 0 then addHit(rec) end -- (hit in the same spot as before it was rebuilt: no change to hear of)
-	rec.Order = CastleParts.Order(rec.Cubes, rec.Hits, rec.Carry, rec.Count < rec.N and rec.Present or nil)
-	rec.Head, rec.OrderAt, rec.Stale, rec.Changed = 1, clock, false, false
+	rec.Stale = false
+	return CastleParts.Order(cubes, table.clone(rec.Hits), rec.Carry, there, pause)
+end
+local function setOrder(rec, order)
+	rec.Order, rec.Head, rec.OrderAt = order, 1, clock
 end
 
 local function wanted(rec, frac): number -- how many cubes stand at this health
@@ -181,7 +184,7 @@ local function wanted(rec, frac): number -- how many cubes stand at this health
 	if frac <= 0 then return 0 end
 	-- the last rows counted on the whole part, not on what stands: else it would change while cubes go and come
 	if not rec.Last then
-		rec.Last = #rec.Carry == 0 and rec.Cubes.Stay or CastleParts.Order(rec.Cubes, nil, rec.Carry).Last
+		rec.Last = CastleParts.Stay(rec.Cubes, rec.Carry)
 	end
 	return CastleParts.Count(rec.N, rec.Last, frac)
 end
@@ -210,13 +213,13 @@ local function drawNow(rec)
 	changing[rec] = nil
 	local n = rec.Plan.N
 	rec.N, rec.Count = n, n
-	rec.Order, rec.Last = nil, nil
+	rec.Order, rec.Last, rec.Thinking, rec.Changed = nil, nil, nil, false
 	table.clear(rec.Present)
 	if rec.Cubes then
 		for i = 1, n do rec.Present[i] = true end
 		local want = wanted(rec, health(rec))
 		if want < n then
-			makeOrder(rec)
+			setOrder(rec, not rec.Stale and new.Order or orderOf(rec, rec.Cubes))
 			if want == 0 then table.clear(rec.Present) end
 			for k = 1, n - want do rec.Present[rec.Order[k]] = nil end
 			rec.Head, rec.Count = n - want + 1, want
@@ -307,7 +310,15 @@ end
 -- picks the next `extra` cubes to go; those that will fly light up for a tick. dt = seconds since its last turn
 local function crumble(rec, extra, seen, dt)
 	rec.Rising = false
-	if not rec.Order or rec.Changed or (rec.Stale and clock - rec.OrderAt >= BR.HitsEvery) then makeOrder(rec) end
+	if not rec.Order or rec.Changed then
+		if extra < rec.Count then return hunger(rec) end
+		local all = { Last = 0 } -- all of it goes: in any order
+		for i in pairs(rec.Present) do table.insert(all, i) end
+		rec.Changed = false
+		setOrder(rec, all)
+	elseif rec.Stale and clock - rec.OrderAt >= BR.HitsEvery then
+		hunger(rec) -- (it goes on in the old order until then)
+	end
 	local lump = extra >= BR.Chunk * rec.N
 	local k = lump and extra or min(extra, max(1, ceil(extra * dt / BR.CatchUp)))
 	local list, order = {}, rec.Order
@@ -470,6 +481,10 @@ end
 
 -- one tick; returns true when the part is at rest
 local function tick(rec): boolean
+	if rec.Thinking then
+		if health(rec) > 0 then return false end
+		rec.Thinking = nil
+	end
 	local seen = onScreen(rec)
 	local dt = math.clamp(clock - rec.TickAt, BR.Tick, BR.Longest) -- (its turn comes later when there is a lot to do)
 	rec.TickAt = clock
@@ -497,12 +512,11 @@ local function tick(rec): boolean
 	if over > 0 and rec.Flying > 0 then over -= Movers.Recall(rec, over) end
 	if over > 0 then
 		crumble(rec, over, seen, dt)
-		if rec.Steps or #rec.Leaving > rec.N * BR.AtOnce then leave(rec, seen) end -- (not worth drawing what is left for one more tick)
+		if rec.Leaving and (rec.Steps or #rec.Leaving > rec.N * BR.AtOnce) then leave(rec, seen) end -- (not worth drawing what is left for one more tick)
 	elseif over < 0 then
 		build(rec, -over, seen, dt)
 	elseif rec.Count < rec.N and rec.Count > 0 and rec.Flying == 0 and #lit == 0 then
-		if not rec.Order or rec.Changed then makeOrder(rec) end
-		if not rec.Steps then crooked(rec) end
+		if not rec.Order or rec.Changed then hunger(rec) elseif not rec.Steps then crooked(rec) end
 	end
 	if rec.Improve then
 		rec.Improve = nil
@@ -625,8 +639,19 @@ local function takeUp() -- the next job
 	if rec then
 		rec.Hungry = nil
 		if parts[rec.Model] ~= rec then return end
-		local plan = rec.New and rec.New.Plan or rec.Plan
-		maker = { Rec = rec, Plan = plan, Thread = coroutine.create(function() return plan, fill(plan) end) }
+		local cubes, new = rec.Cubes, rec.New
+		if cubes and (not new or new.Cubes or health(rec) >= 1) then
+			local there = rec.Count < rec.N and table.clone(rec.Present) or nil
+			rec.Changed = false
+			maker = { Rec = rec, Cubes = cubes, Thread = coroutine.create(function() return orderOf(rec, cubes, there, pause) end) }
+			rec.Thinking = maker
+			return
+		end
+		local plan = new and new.Plan or rec.Plan
+		maker = { Rec = rec, Plan = plan, Thread = coroutine.create(function()
+			local all = fill(plan)
+			return plan, all, orderOf(rec, all, nil, pause)
+		end) }
 		return
 	end
 	rec = table.remove(waiting, 1)
@@ -637,7 +662,9 @@ local function takeUp() -- the next job
 		local plan = CastleParts.Plan(w[1], w[2], w[3], w[4], pause, w[5])
 		pause()
 		Bake.Load(plan)
-		return plan, health(rec) < 1 and fill(plan) or nil
+		if health(rec) >= 1 then return plan end
+		local all = fill(plan)
+		return plan, all, orderOf(rec, all, nil, pause)
 	end) }
 end
 
@@ -645,7 +672,7 @@ local function work()
 	while #hungry + #waiting > 0 or maker do
 		if not maker then takeUp() end
 		if maker then
-			local ok, plan, cubes = coroutine.resume(maker.Thread)
+			local ok, plan, cubes, order = coroutine.resume(maker.Thread)
 			if coroutine.status(maker.Thread) ~= "dead" then return end
 			local m = maker
 			local rec = m.Rec
@@ -653,22 +680,29 @@ local function work()
 			if not ok then error(plan) end
 			if parts[rec.Model] ~= rec then
 				-- it has gone meanwhile
+			elseif m.Cubes then
+				if rec.Thinking == m then
+					rec.Thinking = nil
+					if rec.Cubes == m.Cubes then setOrder(rec, plan) end -- (`plan` is the order here)
+					busy[rec] = true
+				end
 			elseif m.Want then
 				if m.Want ~= rec.Want then
 					-- it should look different by now: that is waiting its turn
 				elseif plan == rec.Plan and rec.Sec and not rec.Force then
 					rec.New, changing[rec] = nil, nil -- (nothing one sees has changed)
 				else
-					rec.New = { Plan = plan, Cubes = cubes, Since = clock }
+					rec.New = { Plan = plan, Cubes = cubes, Order = order, Since = clock }
 					rec.Force, changing[rec] = nil, true
 				end
 			elseif rec.New and rec.New.Plan == plan then
-				rec.New.Cubes = cubes
+				rec.New.Cubes, rec.New.Order = cubes, order
 			elseif rec.Plan == plan and not rec.Cubes then
 				rec.Cubes = cubes
 				for i = 1, rec.N do rec.Present[i] = true end
 				Draw.Open(rec)
-				rec.Order, rec.Rise = nil, nil
+				setOrder(rec, order)
+				rec.Rise, rec.Changed = nil, false
 			end
 		end
 		if os.clock() >= sliceEnd then return end
