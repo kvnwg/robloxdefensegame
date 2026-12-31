@@ -17,6 +17,7 @@
 --   k:Cut(seconds)     the camera goes over from where it is to what Step says from now on in so many seconds
 --   k:Aim(point)       the gun turns there with your hand, not a moment later when the server says so
 --   k:Word(text, colour, big, at)  at = a point of the world it hangs over (nil: where the way has room for its words); k:Sound(name, { Volume, Speed }), k:Buzz(name)
+--   k:Meter(value, from, to, at)  something to keep in balance: an upright gauge beside at, gold from from to to (0 to 1); nil: away
 --   k:Monsters()       those there are now: { { Position, R }, ... } (10 times a second); k:Wall(x, y, z, dx, dz, max, r) -> studs, normal
 --   k:Count(at, r)     how many of them are within r studs of a point of the ground
 --   k:Over(CAM)        the usual view: from behind and over the turret (Camera Back, Up, Side), looking where Yaw and Pitch say -> its CFrame,
@@ -211,6 +212,11 @@ end
 function Kit:Aim(point: Vector3)
 	TurretAimController.SetManned(self.Model, point)
 	TurretAimController.PoseNow(self.Model, self.Dt)
+end
+
+-- a gauge beside a point of the world: value 0 to 1, gold from `from` to `to`; nil: away
+function Kit:Meter(value: number?, from: number?, to: number?, at: Vector3?)
+	PilotHud.Meter(value, from, to, at)
 end
 
 function Kit:Word(text: string, colour, big: boolean?, at: Vector3?)

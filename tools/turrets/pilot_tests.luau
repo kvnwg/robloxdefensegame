@@ -845,6 +845,64 @@ if table.find(WAYS, "LogRoller") then
 	ok(#all("Drop") <= 2 / P.Next + 1, "30 presses in 2 s drop %d", #all("Drop"))
 end
 
+if table.find(WAYS, "PopcornPot") then
+	print("the fire")
+	local W = world("PopcornPot")
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local n = 0
+	local function button(down, held)
+		n += 1
+		send(W, "ManButton", W.Player, down, n, 0, -18, held)
+	end
+	local function rains(burnt) local l = {} for _, m in ipairs(got) do if m[1] == "Rain" and (m[5] == true) == burnt then table.insert(l, m) end end return l end
+	for i = 1, 14 do W.Spawn({ Health = 1e12, Speed = 0.001, At = V3((i % 4 - 1.5) * 3, 0, -13 - i // 4 * 3) }) end
+	-- cold: a kernel now and then
+	n += 1
+	send(W, "ManPilot", W.Player, n, 0, -18)
+	steps(W, 2.4)
+	local cold = rains(false)
+	ok(#cold >= 4 and #cold[#cold][3] == P.Drops[1] and act.Heat < 0.1, "nobody at the fire: %d kernel, heat %.2f", #cold[#cold][3], act.Heat)
+	ok(W.Pilots:Of(W.Player).Skill < 0.02, "and that is no art (%.2f)", W.Pilots:Of(W.Player).Skill)
+	-- held all the time: it goes up, once, and can again
+	table.clear(got)
+	button(true)
+	local at = W.Clock()
+	for _ = 1, 200 do if #rains(true) == 0 then steps(W, 1 / 30) end end
+	local burnt = rains(true)[1]
+	ok(burnt and #burnt[3] == P.Drops[3] and burnt.At - at > 1.5 and burnt.At - at < 4, "held on: it goes up after %.1f s", burnt and burnt.At - at or -1)
+	ok(math.abs(act.Heat - P.After) < 0.1, "and is cooler then (%.2f)", act.Heat)
+	button(false, 3)
+	-- kept in the gold
+	table.clear(got)
+	local down = false
+	for _ = 1, 30 * 6 do
+		local want = down and act.Heat < 0.7 or not down and act.Heat < 0.63
+		if want ~= down then down = want button(down, 0.3) end
+		steps(W, 1 / 30)
+	end
+	local golden = rains(false)
+	ok(#golden[#golden][3] == P.Drops[2] and golden[#golden][4] >= P.Good[1] and golden[#golden][4] <= P.Good[2], "in the gold: %d kernels at %.2f", #golden[#golden][3], golden[#golden][4])
+	ok(W.Pilots:Of(W.Player).Skill > 0.6, "and that counts (%.2f)", W.Pilots:Of(W.Player).Skill)
+	-- a client whose messages come late finds back to the same heat
+	local flame, heat = 0.2, 0.1
+	local flame2, heat2 = 0.9, 0.8
+	for i = 1, 240 do
+		local on = i // 12 % 3 ~= 0
+		flame, heat = M.Heat(flame, heat, on, 1 / 60, P.Heat)
+		flame2, heat2 = M.Heat(flame2, heat2, (i - 6) // 12 % 3 ~= 0, 1 / 60, P.Heat)
+	end
+	ok(math.abs(heat - heat2) < 0.1, "0.1 s late, and wrong at first: %.3f apart after 4 s", math.abs(heat - heat2))
+	local a, b = M.Heat(0.3, 0.3, true, 0.5, P.Heat)
+	local c, d = 0.3, 0.3
+	for _ = 1, 50 do c, d = M.Heat(c, d, true, 0.01, P.Heat) end
+	ok(math.abs(a - c) < 0.03 and math.abs(b - d) < 0.03, "the same in one step and in fifty")
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)

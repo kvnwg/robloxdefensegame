@@ -84,6 +84,19 @@ function PilotMath.Swing(since: number, seconds: number): number
 	return math.cos(since / seconds * TAU)
 end
 
+-- A pot on a fire: the flame follows the button, the heat follows the flame, both 0 to 1. H = { Flame = , Heat = } a second. What the server and the client
+-- work out for themselves comes together again within a second or two, whatever a message was late.
+function PilotMath.Heat(flame: number, heat: number, on: boolean, dt: number, H): (number, number)
+	for _ = 1, math.max(math.ceil(dt / 0.02), 1) do
+		local step = math.min(dt, 0.02)
+		dt -= step
+		flame += ((on and 1 or 0) - flame) * math.min(H.Flame * step, 1)
+		heat += (flame - heat) * math.min(H.Heat * step, 1)
+		if dt <= 0 then break end
+	end
+	return flame, heat
+end
+
 -- Skill after something that went `well` (0 to 1) and counts `weight` (0 to 1).
 function PilotMath.Score(skill: number, well: number, weight: number): number
 	return math.clamp(skill + (math.clamp(well, 0, 1) - skill) * math.clamp(weight, 0, 1), 0, 1)

@@ -283,6 +283,32 @@ function Brains.LogRoller(W, obj, how, rng)
 	end
 end
 
+-- keeps the fire: lets go when it is hot enough; an average one is late both ways and doesn't always follow the crowd
+function Brains.PopcornPot(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, look, down, nextAt, lo, hi = nil, nil, 0, false, 0, 0.63, 0.7
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look then
+			look = now + (perfect and 0.12 or 0.6)
+			local bx, bz = thick(t:Seen(), 6)
+			if bx then
+				local off = perfect and 0 or 7
+				x, z = bx - t.Foot.X + off * (rng:NextNumber() - 0.5), bz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then return nil end
+		local heat = t.Heat or P.After
+		if now >= nextAt and (down and heat > hi or not down and heat < lo) then
+			down, nextAt = not down, now + (perfect and 0.05 or 0.25)
+			if not perfect then lo, hi = 0.35 + 0.35 * rng:NextNumber(), 0.62 + 0.28 * rng:NextNumber() end
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

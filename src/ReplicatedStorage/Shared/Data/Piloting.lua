@@ -55,6 +55,7 @@ Piloting.Hud = {
 	From = 1.5, To = 2.25,      -- the ends of the gauge
 	Bump = 1.18,                -- the number jumps as it goes up a good step
 	Word = 34, WordWide = 420, WordBig = 1.35, WordSeconds = 0.75, WordGap = 20,
+	Meter = { Wide = 18, High = 104, Needle = 5, Over = 5, Off = 30 }, -- a gauge that stands beside what you aim at: its needle sticks out Over, Off pixels beside
 	Key = 24, Text = 13, KeyGap = 14, KeysGap = 6,
 	Gap = 14, GapPhone = 8,     -- over the roll bar
 	Settle = 4, Settled = 0.55, -- seconds until the keys dim, and how much
