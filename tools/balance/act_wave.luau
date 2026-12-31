@@ -3,13 +3,14 @@
 -- "New turrets"): the game's own RunManager sends the wave (count, cast, packs, Rush, the open sides, its boss), the game's own
 -- EnemyService walks it in and the game's own turrets fight it. Not in it: elites and monster powers, structures but the 8 stud
 -- building the turrets stand on, hits on the turrets, mutations, traits and upgrades (Mult stands for them). From the repo root:
---   lune run tools/balance/act_wave.luau <world> <wave> <Id,Id,...> [mult=1] [night=0] [seed=1] [stood=10] [limit=150]   (LEFT=1 before it: also who is left)
+--   lune run tools/balance/act_wave.luau <world> <wave> <Id,Id,...> [mult=1] [night=0] [seed=1] [stood=10] [limit=150] [at=0,11,0]   (LEFT=1 before it: also who is left)
+-- at: where the player stands (default: in the middle of the roof, 8 studs behind the first turret; 0,3,18 = on the ground behind the building). Flyers hover there.
 -- mult: every turret does so many times its damage. night=1: monsters as at night (DayNight). One JSON line: Seconds the wave took
 -- (null: it wasn't cleared in `limit` seconds), Twist, Came / Left monsters, Health = of all that came, Boss = seconds until the boss was dead.
 local process = require("@lune/process")
 local R = require("../waves/run_world")
 local V3 = R.rbx.Vector3.new
-local pos, A = {}, { mult = 1, night = 0, seed = 1, stood = 10, limit = 150 }
+local pos, A = {}, { mult = 1, night = 0, seed = 1, stood = 10, limit = 150, at = "0,11,0" }
 for _, a in ipairs(process.args) do
 	local k, v = a:match("^(%a+)=(.+)$")
 	if k then A[k] = tonumber(v) or v else table.insert(pos, a) end
@@ -18,7 +19,7 @@ local world, wave, ids = pos[1], tonumber(pos[2]), string.split(pos[3], ",")
 R.DT = 1 / 30
 
 local spawns = {}
-local W = R.Run({ World = world, Wave = wave - 1, Count = false, Seed = A.seed, Player = V3(0, 11, 0), Spawns = { Spawn1 = V3(0, 0, -480) },
+local W = R.Run({ World = world, Wave = wave - 1, Count = false, Seed = A.seed, Player = V3(table.unpack(string.split(A.at, ","))), Spawns = { Spawn1 = V3(0, 0, -480) },
 	Before = function(W)
 		-- (the bench has no monster powers; what a twist wave picks its monsters by must still be there)
 		local sets = {}
@@ -49,8 +50,9 @@ local W = R.Run({ World = world, Wave = wave - 1, Count = false, Seed = A.seed, 
 	end })
 W.Hurt = function() end
 W.Combat.HurtAll = function() end
-rawset(W.Root, "Position", V3(0, 11, 0))
-W.Root.CFrame = R.rbx.CFrame.new(V3(0, 11, 0))
+local at = V3(table.unpack(string.split(A.at, ",")))
+rawset(W.Root, "Position", at)
+W.Root.CFrame = R.rbx.CFrame.new(at)
 W.StartTurrets()
 local hall = W.Wall({ X = 0, Z = 0, W = 24, H = 8, D = 24 })
 local spots = { { 0, -8, 0 }, { 8, 0, -90 }, { -8, 0, 90 }, { 0, 8, 180 }, { 8, -8, 0 }, { -8, -8, 0 }, { 8, 8, 180 }, { -8, 8, 180 } }
