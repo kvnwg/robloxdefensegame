@@ -31,6 +31,10 @@ return {
 		-- and trait do to its health. Looks never count. (Per part between a room of today's fortresses, 40 to 80, and a wall
 		-- of today, 250; the balance model has to set it: tools/balance.)
 		Tough = { Start = 150, Base = 100, Exponent = 0.45 },
+		-- Today's structures of these kinds aren't placed any more: one builds the castle out of its own shapes instead, and the
+		-- best structure rolled is its toughness. They stay in the bag to be sold, and go first when it is full. The other kinds
+		-- (spiked rings, lightning fences, axe arches, bells, barracks) are placed as always, from the build screen.
+		Replaces = { Wall = true, Barricade = true, Room = true, Platform = true },
 		-- What stands of a part that is being broken, for turrets that look past it: in so many heights (Util.TurretSight), and
 		-- turrets look again at most every SightEvery seconds
 		Stumps = 8, SightEvery = 0.5,

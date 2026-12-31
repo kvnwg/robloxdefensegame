@@ -77,3 +77,27 @@ the ways light up after placing, DOORS, TAKE DOWN asked twice.
 - The plain boxes. Judge the castle itself when it is in cubes.
 - A phone's ghost at the far end of the castle is small; the building camera (point 5) is for that.
 - Smoothness, sounds, how the drop feels, the real Highlight line: only in Studio.
+
+# Second part: what you rolled, how tough it is, the camera
+
+## Plan
+
+**What you rolled stands on the same shelf.** Rings, fences, arches, bells and barracks are placed from here too. One more card at
+the right end of the shelf turns it over: PARTS or ROLLED. It lies where it lay, so the way back is the same press.
+- A card there is the thing itself: its 3D picture on a stage in the colour of its tier, how many of it, its name.
+- The number on the left says how many more of these you may place (the structure cap), as it says how many parts are left before.
+- Placing one is the same hand: point, turn, click, green or red, the reason at the thing. A click on one that stands picks it up.
+- Today's walls, barricades, rooms and platforms aren't placed any more. They stay in the bag to be sold and go first when it is full.
+
+**Toughness has a face.** Top right, where the HUD's right column is away: the structure your castle is as tough as, on the stage of its tier,
+and one big number: what a wall takes. A better roll: the number climbs in the break in which it starts to count, the picture turns over
+to the new one, a tick for each step. If you weren't looking (the screen was closed), it climbs when you open it. Outside the
+screen a small shield with the same number sits on the STRUCTURES button and climbs there. No pop-up.
+
+**The camera.** Building opens from above: the castle's middle in the middle of the screen, the side the monsters come from at the top.
+The keys that walk move the camera over the castle, the mouse turns and zooms it as always, your character waits where it stands.
+One button (V) goes back to walking: for rooms from inside. Leaving puts the camera back where it was.
+In a fight the screen opens walking, because then you have to see yourself.
+- **Floors:** what is above the floor you build on turns see-through, and the pointer goes through it.
+- **What you build against:** red arrows on the ground at the edge of the build area on every side monsters come from, and a pin at the
+  edge of the screen while that side is out of sight.

@@ -25,7 +25,8 @@
 --       Broke: the part and whatever fell and didn't survive it, in that order. Fell: storeys; their health is in st.Health
 --   Raise(st) -> { Back = { Id }, Home = { Id }, Healed = { Id } }     the break: everything as planned and whole again
 --       (Back: they were broken; Home: they lay lower), at the toughness of the best roll so far
---   Rolled(st, health, tier)      a structure was rolled: the best one counts from the next Raise on; st.Rich = the rarest
+--   Rolled(st, health, tier, from) -> is it the best one now?      a structure was rolled: the best one counts from the next
+--       Raise on (st.Best, st.From; what counts now: st.Tough, st.ToughFrom); from = whatever names it. st.Rich = the rarest
 --       tier so far (how richly the rooms are furnished, nothing else)
 --   ToughOf(n, mult) -> the toughness a structure of "1 in n" gives; mult = what its mutation and trait do to its health
 --   Resize(st, cleared), SizeAt(cleared)            waves cleared -> castle size
@@ -327,7 +328,7 @@ end
 
 function CastleState.Raise(st)
 	local ev = { Back = {}, Home = {}, Healed = {} }
-	st.Tough = st.Best
+	st.Tough, st.ToughFrom = st.Best, st.From
 	for _, id in ipairs(st.Order) do
 		local home, now = st.Plan.Parts[id], st.Now.Parts[id]
 		local max = CastleState.Max(st, id)
@@ -351,9 +352,11 @@ function CastleState.ToughOf(n: number, mult: number?): number
 	return C.Tough.Base * math.max(n, 1) ^ C.Tough.Exponent * (mult or 1)
 end
 
-function CastleState.Rolled(st, health: number, tier: number?)
-	if health == health and health > st.Best then st.Best = health end
+function CastleState.Rolled(st, health: number, tier: number?, from): boolean
 	if tier then st.Rich = math.max(st.Rich, tier) end
+	if health ~= health or health <= st.Best then return false end
+	st.Best, st.From = health, from
+	return true
 end
 
 return CastleState

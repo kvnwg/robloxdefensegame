@@ -1131,6 +1131,7 @@ function PlacementService:Place(player, uid, spec, again: boolean?)
 	if not entry then return false, "Item not in your inventory" end
 	local item = ItemCatalog.Get(entry.ItemId)
 	if not item or (item.Category ~= "Turret" and item.Category ~= "Structure") then return false, "That item can't be placed" end
+	if GameConfig.Castle.On and GameConfig.Castle.Replaces[item.Kind] then return false, "Build your castle from the STRUCTURES button" end
 	if self:CountFor(player) >= P.MaxPlacedPerPlayer then return false, "You have placed too many things" end
 	do
 		local maxT, maxS = require(script.Parent.LuckService):PlaceLimits(player)
@@ -1965,7 +1966,8 @@ end
 -- Re-creates placed things from Serialize data (no inventory needed). The ground comes first, then up the stacks (a
 -- fortress before what stands on its deck), then the turrets on their hosts, once the rooms under stacked pieces are
 -- cut down to the deck. An old turret (before GameConfig.NewTurrets) comes back as the new one that stands in for it in
--- this world (ItemCatalog.StandIn), at its place, or into the bag if that one doesn't fit there.
+-- this world (ItemCatalog.StandIn), at its place, or into the bag if that one doesn't fit there. With the castle on
+-- (GameConfig.Castle.On), the rooms and walls it takes the place of are gone and their turrets are in the bag.
 function PlacementService:Restore(player, list, world: number?)
 	local made = {}
 	local order = {}
@@ -1990,6 +1992,7 @@ function PlacementService:Restore(player, list, world: number?)
 			self:FlushDecks()
 		end
 		local item = ItemCatalog.Get(e.ItemId) or ItemCatalog.StandIn(e.ItemId, world)
+		if item and GameConfig.Castle.On and GameConfig.Castle.Replaces[item.Kind] then item = nil end
 		if item then
 			local entry = { ItemId = item.Id, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac),
 				CellFracs = type(e.CellFracs) == "table" and e.CellFracs or nil, Uid = HttpService:GenerateGUID(false),
