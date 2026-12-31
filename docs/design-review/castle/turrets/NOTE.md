@@ -258,3 +258,46 @@ were filmed from the wall from the start.
 ## Still to look at in Studio
 The board, the dial and the book on real hills (each rank of the board and the whole book follow the slope, the dial lies level); frame time at checkmate and in the
 chorus (about 150 parts moved in those frames); real monsters walking backwards on the hour; every sound.
+
+# Group 3a, first half: two Divines, two Celestials and a Cosmic (2026-12-31)
+`group-3a.jpg` (real sizes beside a Common, the phone, the wall's side), `group-3a-2.jpg` (Castle Giant, Two Doors), `group-3a-3.jpg` (Dragon Egg
+at four ages) and `group-3a-4.jpg` (Weather Jar's four weathers, Copycat), from the game's own scripts outside Studio. **Not seen in Studio
+yet**, and not heard.
+
+## Is it another league than a Common?
+- Standing still: twice to three times as tall as a player and a Tube Man, each on the foot of its tier (white band Divine, light blue Celestial,
+  violet with lilac stones Cosmic). The Copycat stands out most: it floats over an empty foot and is the only one that isn't a machine or a thing.
+- In a fight: a fist as big as a house out of the ground, a second building in the lane, a dragon that ends up circling the castle, a cloud with
+  a face over the whole crowd, a brush stroke as wide as the lane. A Tube Man slaps who stands next to it.
+- On the phone each has its own outline: raised arm, door with brows, egg, umbrella, cat with a long brush. In a fight, seen from the lane, the
+  Weather Jar is the smallest one: there the cloud does the talking, and it is often above the picture.
+
+## What the rounds changed
+- **Castle Giant.** 1: the arm bent straight back, from the front a pile of blocks: turned out to the side like a flexed arm, elbow and gold plate
+  read. 2: the arm into the ground looked like a plank behind the wall's edge: the elbow goes over the edge, the forearm straight down. 3 (two
+  of them): they missed each other's clap when out of step: the first one waits.
+- **Two Doors.** 1: the carpet lay with its gold underside up, dust balls were as big as monsters. 2: faces, sofa, bathtub and piano read at 45
+  studs; the joke is the crowd that comes flying out of the other door. 3: the mat's edges flickered.
+- **Dragon Egg.** 1: an egg of crossed blocks was a pagoda: round rings with spots. The fire as a beam washed out: a dense stream of cubes, small at
+  the mouth and big far out. 2: the hatchling wears the lid as a hat; horns in one piece looked like ears. 3 (52 waves, from the wall): it
+  flies overhead, the lane stays free.
+- **Weather Jar.** 1: eight flat panels were a pinwheel: a stepped shade with a frill; all four jars grey: a colour each. 2: wind was six thin beams
+  nobody saw, from a cloud with its back to you: it stands beside the lane, cheeks out, and its breath is drawn like a pen stroke with a curl.
+  Snow too thin, ice blocks too small: more flakes, whole monsters in ice with a cap of snow. 3: the sleeping cloud hung inside the umbrella.
+- **Copycat.** 1: brush and face were one lump: a brush as long as the cat, held out to the side. 2 (from the wall): after every stroke it hung
+  between you and the fight: it always flies beyond what it paints, so you see its face. The bucket stood on its own paw print: it bounces off
+  somebody's head and rolls away. 3: crossing strokes flickered, and with the crowd at the wall's foot they ran through the wall: they turn along
+  it. 4 (as a copy): it hung at eye height between the copy and its neighbour: smaller, over the copy's shoulder. 5: the copied cat's paw, the
+  chess men and the toast still had the real colours: everything a copy throws, stretches or burns is painted now too.
+- **Flicker** (`planes.luau`): put right in Castle Giant, Two Doors and Hungry Chest (straps, teeth); the others are clean.
+
+## Known
+- A dragon that sits (up to 40 waves) fills the left third of the picture when you stand right behind it. The lane stays free.
+- Lights and rings keep their real colours on a copy; its lamps show the Copycat's own tier.
+- The Dragon Egg is the only turret that keeps what it has grown when it is picked up. After 50 waves it does up to 1.42 of the DPS on its card; its
+  tag shows the DPS of the moment.
+
+## Still to look at in Studio
+The card's buttons (44 px) for the weather and for moving the second door, with a thumb; placing the second door on a hill, next to a building and
+with no room; the face that wakes in a real tower of the castle; the dragon's round over a big castle and what the camera makes of it; frame time
+with a Copycat beside the biggest shows; every sound (all from the game's own list: `Giant...`, `Door...`, `Dragon...`, `Weather...`, `Copycat...`).
