@@ -63,6 +63,7 @@ end
 
 -- A phone (844 x 390): where a point of the world is on it, and what lies there for the thumbs: the four menu tiles, the way's round button and GET OFF
 -- (as hud.js draws them, measured in Studio). What you have to look at mustn't be under them.
+local Hud = W.Require("PilotHud")
 local PHONE, TILES = { X = 844, Y = 390 }, { 66, 74, 168, 176 }
 local ROUND = { { 60, 328, 42 }, { 784, 334, 37 } }
 local GAUGE = { 333, 238, 513, 292 } -- the gauge and the key line under it
@@ -89,6 +90,11 @@ local LOOK = {
 	TubeMan = function(k) return k.S:Point(nil, 0, 6, 0) end,
 	RockGoat = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	WantedPoster = function(k) local b = k.S.Bandit return b and b.Hat and b.Hat.CF and b.Hat.CF.Position end,
+	GenieLamp = function(k)
+		local three, i = k.S.Three, k.S.Pick
+		return three and i and three[i] and three[i].CF and k.S.Open >= 1 and three[i].CF.Position or k.S:Point("Head", 0, 3, 0)
+	end,
+	GiantBathtub = function(k) return k.S.Rider and k.S.Rider.CF and k.S.Rider.CF.Position or k.S:Point(nil, 0, 3, 0) end,
 	SpringGlove = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	LogRoller = function(k) return k.S:Point(nil, -4.7, 4, 0) end,
 	GiantYoYo = function(k) return k.Yo and Vector3.new(k.Yo.X, k.Yo.Y + 2, k.Yo.Z) end,
@@ -223,6 +229,7 @@ for _, id in ipairs(WAYS) do
 	for _, how in ipairs({ "Idle", "Average", "Perfect" }) do
 		local touch = how == "Perfect"
 		W.UIS.PreferredInput = touch and Enum.PreferredInput.Touch or Enum.PreferredInput.KeyboardAndMouse
+		Cockpit.Screen(W, touch and roblox.Vector2.new(PHONE.X, PHONE.Y) or roblox.Vector2.new(1280, 720)) -- (the picture is framed by it)
 		local R, run = start(id)
 		run(1)
 		local P = Cockpit.On(W, R, how, { Touch = touch })
@@ -247,6 +254,10 @@ for _, id in ipairs(WAYS) do
 				end
 			end
 		end)
+		if touch then
+			local top = Hud.Top()
+			ok(top and math.abs(top - GAUGE[2]) < 8, "the gauge is where this test thinks it is (%s)", tostring(top))
+		end
 		local most = 0
 		for _, m in ipairs(P.Buffs) do most = math.max(most, m) end
 		ok(most <= 2.25 + 1e-6, "%s: never over 2.25x (%.3f)", how, most)
@@ -264,6 +275,7 @@ for _, id in ipairs(WAYS) do
 	-- (one best moment each is luck: who does more is measured by the bench, over 70 s)
 	ok(best.Idle == 0 and best.Average > 0.25 and best.Perfect > math.min(best.Average - 0.12, 0.7), "playing pays (their best moments; bench -pAll measures it over 70 s): %.2f, %.2f, %.2f", best.Idle, best.Average, best.Perfect)
 	W.UIS.PreferredInput = Enum.PreferredInput.KeyboardAndMouse
+	Cockpit.Screen(W, roblox.Vector2.new(1280, 720))
 end
 
 print(("%d passed, %d failed"):format(passed, failed))

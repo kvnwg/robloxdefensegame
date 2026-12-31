@@ -58,6 +58,9 @@ Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wan
   tilted and zoomed now so that the turret's foot stands just over the gauge and the crowd round the place you look at reaches up to the top
   (`PilotKit` `_fill`, `Data.Piloting.Camera.Fill`; a way says where it looks in `k.Far`). Words come up left of the turret unless a way says otherwise.
 - The phone check of `cockpit_tests.luau` counts the gauge too: what you play with mustn't lie under it.
+- That check had a hole until the Genie Lamp: it played with a thumb, but on a screen of desktop size, and only its sums were a phone's. It has a phone's
+  screen now (`Cockpit.Screen`), and checks that the gauge is where it thinks it is. All ways pass on it; only the Wanted Poster's bandit was off the
+  picture 5% of the time (its lens is 3 degrees wider now). The phone films always had the right size.
 
 **Rock Goat**
 - Round 1: half the picture was sky, the goat stood on the ring he aims with, the pilot in front of the crowd. The camera is 5 studs higher and

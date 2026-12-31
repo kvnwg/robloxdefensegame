@@ -48,7 +48,7 @@ return {
 			Apart = 0.07, Round = 13,
 			Hint = { 1.3, 2.7 },  -- seconds until it can't keep still any more (its hat jumps), and until it reaches for its gun (a red ring)
 			Score = { Found = 0.5, Late = 0.35, Shot = 0.04 },
-			Camera = { Back = 5, Up = 6.8, Side = 2.5, Low = -76, High = -14, Fov = 48 }, -- (from the sheriff, not from the middle)
+			Camera = { Back = 5, Up = 6.8, Side = 2.5, Low = -76, High = -14, Fov = 51 }, -- (from the sheriff, not from the middle)
 		},
 	},
 }
