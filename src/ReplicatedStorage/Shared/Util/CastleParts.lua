@@ -293,7 +293,12 @@ local function lastOf(cubes, i: number): boolean
 	local S = Data.Build.Shapes[cubes.Shape]
 	local st, y = cubes.Stones[cubes.Of[i]], cubes.Y[i]
 	local x, z, w, d = cubes.PX[i], cubes.PZ[i], cubes.Cells[1], cubes.Cells[3]
-	if S.Body == "Arch" then return y == S.Deck and (z == d // 2 or z == d // 2 - 1) end
+	if S.Body == "Arch" then -- a strip along the middle of the deck, and the legs it stands on with what is over them
+		if y > S.Deck then return false end
+		local under = y == S.Deck and cubes.Index[keyOf(cubes.X[i], y - 1, cubes.Z[i])] or i
+		if cubes.Looks[cubes.Sections[cubes.SectionOf[cubes.Of[under]]].Look].Name:sub(1, 4) == "Leg_" then return true end
+		return y == S.Deck and (z == d // 2 or z == d // 2 - 1)
+	end
 	if y > 1 then return false end
 	if S.Body == "Solid" then return z == d // 2 or z == d // 2 - 1 end
 	if S.Body == "Stairs" then return x == w // 2 or x == w // 2 - 1 end
@@ -354,7 +359,7 @@ local function build(plan, pause)
 		h = (h * 16807) % 2147483647
 		return h / 2147483647
 	end
-	-- a bridge stands on nothing: the parts at its ends carry it (cubes.Ends = which of them are there)
+	-- a bridge hangs from the parts at its ends (cubes.Ends = which of them are there), or stands on legs
 	local ends = S.Body == "Arch" and (cubes.Ends or { true, true }) or nil
 	for i = 1, n do
 		if pause and i % 400 == 0 then pause() end
@@ -362,7 +367,7 @@ local function build(plan, pause)
 		local k = keyOf(x, y, z) + (Stones[s].F or 0) * PER
 		local hang = Stones[s].Hang
 		local u = not hang and Index[k - KY] or 0
-		if ends then Root[i] = (ends[1] and x == 0) or (ends[2] and x == cubes.Cells[1] - 1) else Root[i] = y == 0 end
+		if ends then Root[i] = (ends[1] and x == 0) or (ends[2] and x == cubes.Cells[1] - 1) or y == 0 else Root[i] = y == 0 end
 		Under[i] = u
 		if u == 0 and not Root[i] then
 			local list = {}

@@ -12,7 +12,8 @@
 --     stands free), Rails, Covered, Free = where there are no battlements, Pointed = a roof,
 --     Joins = { [side] = { { a, b } } } = where a part of the same storey touches it (cells a to b - 1 along that side; nil = it
 --       stands alone), Eaves = where a roof reaches out (Util.CastleSeams; nil = all round), Walled = { { side, first cell } } =
---       doorways that were walled up, Bare = nothing on top at all
+--       doorways that were walled up, Legs = { { x, 0 or 1 } } = pairs of legs under a bridge, from x on (0) or up to it (1),
+--       Bare = nothing on top at all
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local Masonry = require(script.Parent:WaitForChild("CastleMasonry"))
@@ -444,6 +445,11 @@ function Shape.Bridge(add, styleName, _, ways, S)
 	for _, s in ipairs({ 4, 2 }) do
 		if ways.Joins == nil or joined(ways, s) then
 			add("Haunch_" .. styleName, function() return Masonry.Haunch(styleName) end, s == 2 and 2 or 0, s == 2 and S.Cells[1] or 0, s == 2 and S.Cells[3] or 0)
+		end
+	end
+	for _, leg in ipairs(ways.Legs or {}) do -- (a pair, one under each edge of the deck)
+		for _, turn in ipairs(leg[2] == 1 and { 1, 2 } or { 0, 3 }) do
+			add("Leg_" .. styleName, function() return Masonry.Leg(styleName) end, turn, leg[1], (turn == 2 or turn == 3) and S.Cells[3] or 0)
 		end
 	end
 end

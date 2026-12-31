@@ -933,6 +933,8 @@ end
 
 function CastleMasonry.Rim(styleName: string, long: number, phase: number)
 	local L = new(styleName, "Rim" .. long .. "." .. phase)
+	L.away(-1, ROWS, 0, -1, ROWS + 2, 0) -- (a tooth goes on into the next run without a gap)
+	L.away(long, ROWS, 0, long, ROWS + 2, 0)
 	teeth(styleName, long, function(u) return (u + phase) % 6 end, function(role, u0, u1, y0, y1, o) L.stone(role, u0, y0, 0, u1, y1, 0, o) end, L.cut)
 	L.Plan = { X = long > 12 and { 6, 12, 18 } or { 6 }, Z = {}, Rows = 6 }
 	L.Top = true
@@ -943,6 +945,8 @@ end
 function CastleMasonry.RimCorner(styleName: string)
 	local L = new(styleName, "RimCorner")
 	local y = ROWS
+	L.away(3, y, 0, 3, y + 2, 0)
+	L.away(0, y, 3, 0, y + 2, 3)
 	local function around(role, y0, y1, o) -- in two stones
 		L.stone(role, 0, y0, 0, 2, y1, 0, o)
 		L.stone(role, 0, y0, 1, 0, y1, 2, o)
@@ -1063,7 +1067,7 @@ function CastleMasonry.Cone(styleName: string)
 	for j = 0, 3 do
 		L.Frame(j + 1, facets[j])
 		L.stone("Eave", 0, ROWS, 0, WIDE - 1, ROWS, 0, { Inset = 0.02, Out = ALL })
-		L.stone("Eave", 0, ROWS + 1, 0, WIDE - 1, ROWS + 1, 0, { Inset = 0.05, Out = ALL })
+		L.stone("Eave", 0, ROWS + 1, 0, WIDE - 1, ROWS + 1, 0, { Inset = 0.13, Out = ALL }) -- (behind the lap of the first tiles)
 		for k = 0, RADIUS - 2 do
 			-- (steeper towards the point: two rows for a cube there)
 			local n = columnsAt(k)
@@ -1072,12 +1076,14 @@ function CastleMasonry.Cone(styleName: string)
 			local y1 = k >= 5 and y + 1 or y
 			local shade = (k + j) % 2 + 1
 			local rib = k % 4 == 3
+			-- (tiles lie higher and lower, never further back: one would look in between two steps)
+			local out = UP + LEFT + RIGHT
 			if n == 5 and not rib then
 				local at = a + 1 + (k + j) % 3
-				L.stone("Roof", a, y, k, at, y1, k, { Shade = shade, Inset = 0, Out = ALL })
-				L.stone("Roof", at + 1, y, k, b, y1, k, { Shade = 3 - shade, Inset = 0.09, Out = ALL })
+				L.stone("Roof", a, y, k, at, y1, k, { Shade = shade, Inset = 0, Out = out })
+				L.stone("Roof", at + 1, y, k, b, y1, k, { Shade = 3 - shade, Inset = 0.09, Out = out })
 			else
-				L.stone(rib and "RoofEdge" or "Roof", a, y, k, b, y1, k, { Shade = rib and 1 or shade, Inset = 0, Out = ALL })
+				L.stone(rib and "RoofEdge" or "Roof", a, y, k, b, y1, k, { Shade = rib and 1 or shade, Inset = 0, Out = out })
 			end
 		end
 	end
@@ -1278,6 +1284,17 @@ function CastleMasonry.Haunch(styleName: string)
 	return L
 end
 
+-- One leg of a bridge that stands on something: a post 2 x 2 cubes thick, from the part below up to the deck
+function CastleMasonry.Leg(styleName: string)
+	local L = new(styleName, "Leg")
+	L.away(0, P.Carry, 0, 1, P.Carry, 1)
+	quoined(L, styleName, 0, 0, 1, 1)
+	local role = ({ Stone = "Quoin", Timber = "Trim", Sandstone = "Wall", Marble = "Post" })[styleName]
+	for y = 0, P.String, 2 do L.stone(role, 1, y, 1, 1, min(y + 1, P.String), 1, { Inset = 0.06, Out = RIGHT + BACK, Shade = 1 }) end
+	L.Plan = { X = {}, Z = {}, Rows = 16 }
+	return L
+end
+
 local STAIRS = Data.Build.Shapes.Stairs
 function CastleMasonry.Stairs(styleName: string)
 	local L = new(styleName, "Stairs")
@@ -1335,6 +1352,16 @@ function CastleMasonry.GateFace(styleName: string)
 	local f = Lay.Face(L, { N = nx })
 	quoined(L, styleName, 0, 0, 1, 1, true, "X")
 	quoined(L, styleName, nx - 1, 0, -1, 1, true, "X")
+	-- a valance across the whole arch in the castle's colour, with a gold hem and points, and a shield in its middle: the gate is
+	-- known from far away, also with a tower on top of it
+	local mid = nx // 2 -- (its two middle cubes: mid - 1 and mid)
+	f.stone("ClothTrim", mid - 2, mid + 1, P.Carry, P.Band, { Inset = 0 })
+	f.stone("ClothTrim", mid - 1, mid, P.Carry - 1, P.Carry - 1, { Inset = 0.02 })
+	f.both("ClothTrim", POST - 1, mid - 1, P.Walk, P.Walk, { Inset = 0 }) -- the rod
+	for k, u in ipairs({ POST - 1, POST + 1, POST + 3 }) do
+		f.both("Cloth", u, u + 1, P.Carry, P.Band, { Inset = k == 2 and 0.12 or 0.07, Shade = k == 2 and 2 or 1 })
+		f.both(k == 2 and "ClothTrim" or "Cloth", u, u + 1, P.Carry - 1, P.Carry - 1, { Inset = k == 2 and 0.09 or 0.07, Shade = 1 })
+	end
 	-- the arch in two rows of stones, the outer one standing out
 	for k = 0, 1 do
 		local role, o = k == 0 and "Frame" or "Quoin", { Inset = k == 0 and 0.12 or 0 }

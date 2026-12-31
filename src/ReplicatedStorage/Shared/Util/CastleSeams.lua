@@ -9,6 +9,7 @@
 --         Eaves = { [side] = { { a, b } } }     where a pointed roof can reach out over that side (of a round tower: [1] = the
 --                                               facets that can, as 0 = the middle of the front .. 15, each { j, j + 1 })
 --         Walled = { { side, first cell } }     ways that were shut by hand
+--         Legs = { { x, 0 or 1 } }              a bridge that stands on something: a pair of legs from x on (0) or up to x (1)
 --   Text(looks) -> text, Read(text) -> looks or nil     the same, short
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
@@ -67,6 +68,19 @@ function CastleSeams.Of(ix, ways, id)
 			if S.Doors and S.Doors[s] then table.insert(looks.Walled, { s, a }) end
 		end
 	end
+	if S.Hangs and part.Level > 0 then
+		-- from the first to the last of its steps that something lies under; an end that joins a part has an arch there instead
+		local below, first, last = ix.At[part.Level - 1], nil, nil
+		for i = 0, S.Cells[1] / STEP - 1 do
+			for k = 0, S.Cells[3] / STEP - 1 do
+				local wx, wz = Grid.ToWorld(part, (i + 0.5) * STEP, (k + 0.5) * STEP)
+				if below and below[Grid.Key(floor(wx / STEP), floor(wz / STEP))] then first, last = first or i, i end
+			end
+		end
+		looks.Legs = {}
+		if first and not (first == 0 and looks.Joins[4]) then table.insert(looks.Legs, { first * STEP, 0 }) end
+		if last and not ((last + 1) * STEP == S.Cells[1] and looks.Joins[2]) then table.insert(looks.Legs, { (last + 1) * STEP, 1 }) end
+	end
 	if cuts.Pointed then
 		-- is there nothing at the part's storey, nor at the one above it, over the point (cells of the shape)?
 		local function free(x, z): boolean
@@ -107,7 +121,7 @@ end
 
 ---------------------------------------------------------------- as a text
 -- "D1.5,2.7;U14.14.3;N0.0;J1.9.15;R2.0.6;F0.0.6.6;C0.0,1.0;E1.0.24;W2.7;P": a letter, then its numbers
-local ORDER = { { "D", "Doors" }, { "W", "Walled" }, { "U", "Up" }, { "N", "Down" }, { "F", "Free" }, { "J", "Joins" }, { "R", "Rails" }, { "E", "Eaves" } }
+local ORDER = { { "D", "Doors" }, { "W", "Walled" }, { "U", "Up" }, { "N", "Down" }, { "F", "Free" }, { "L", "Legs" }, { "J", "Joins" }, { "R", "Rails" }, { "E", "Eaves" } }
 local SIDED = { Joins = true, Rails = true, Eaves = true }
 local function num(v: number): string
 	return ("%g"):format(floor(v * 10 + 0.5) / 10):gsub("%.", "'") -- (a half cube: 7'5)
