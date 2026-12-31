@@ -34,5 +34,33 @@ return {
 		Slows = 0.65,          -- snow: they walk this fast, for a second
 		Soaks = 3,             -- water: seconds they stay wet
 		LogsWider = 2.5,       -- logs: it reaches this much farther
+		-- piloted: you swing the storm about, heavy as it is, through whatever lies on the far side of the crowd: a campfire, a heap of snow, logs, a cow.
+		-- Each whirls along in it. With three in it, it is twice the storm: the next time it goes through the thick of them everything flies out
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "SWING IT" },
+			Crowd = 1.22,           -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 2.9, Y = 0, Z = 1.6 },
+			Speed = 30, Gain = 0.42, Soft = 9, -- studs a second; seconds until it has that (and until it has turned round); slower over the last studs
+			Leash = 24,            -- your hand is never farther ahead of it than so many studs
+			Ticks = 3,             -- hits a second
+			Things = { "F", "S", "L", "C" }, -- what lies about: a campfire, a heap of snow, a stack of logs, a cow
+			Beyond = 9,            -- studs from the storm's rim, on the far side of the thick of them, to the next one
+			Pick = 7.5,            -- it is in when it is so near (studs from its middle)
+			Lost = 9,              -- seconds until one nobody comes for is gone and another lies elsewhere
+			Next = 0.25,           -- seconds from one to the next
+			Holds = 3,             -- so many different ones: full
+			Thick = 0.6,           -- full, it lets go where so much of the thickest there is stands in it...
+			Late = 4,              -- ...or after so many seconds wherever anybody does
+			Save = 0.34, SaveMost = 7, -- so much of what it earns waits for that; seconds of its DPS at most
+			Burst = 15,            -- studs: as far as what flies out of it hits
+			Grace = 2,             -- seconds the gust waits, so that it comes with that
+			Share = 0.55, Most = 14, -- as good as it gets: so much of everybody in reach caught on the way to a thing, or so many (twice as many when all flies out)...
+			Quick = 2,             -- ...and there within so many seconds
+			Score = { Pick = 0.15, Burst = 0.3 }, -- how much each counts
+			Glide = { 44, 60 },    -- studs your hand moves it for a radian, across and away from you
+			Word = { X = 0.74, Y = 0.24 },
+			-- (By = studs further round to the side when they stand at the wall, or the jar is in the way; Off = the middle of the picture is so far to their left)
+			Camera = { Back = 42, Up = 36, Side = 14, By = 20, Near = 4, Off = 4, Turn = 1.2, Along = 2.2, Crowd = 0.7, Fov = 48, Low = -89, High = 89, Small = { Back = 39, Up = 34, Off = 7, Fov = 50 } },
+		},
 	},
 }

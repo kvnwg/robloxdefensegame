@@ -92,6 +92,7 @@ local LOOK = {
 	ChickenCoop = function(k) return k.Line and k.Line.Eggs[math.ceil(#k.Line.Eggs / 2)] end,
 	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	HauntedOrgan = function(k) return k.Spot end, -- (the key your hands are on)
+	TornadoJar = function(k) return k.Spot end, -- (where the storm stands)
 	JunkCannon = function(k) return k.S:Point(nil, 0, 4, 0) end,
 	FrogKing = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	HumanCannonball = function() return W.BodyRoot and W.BodyRoot.CFrame.Position end, -- (you)

@@ -111,4 +111,21 @@ function PilotMoves.OnSlab(list, fx: number, fz: number, yaw: number, from: numb
 	return out
 end
 
+-- Something heavy goes after the point x, z: s = { X, Z, Vx, Vz }. It needs `gain` seconds to come up to `speed` (and as long to turn round), and is
+-- slower over the last `soft` studs, so it swings past and comes back. The same at 30 and at 60 frames a second.
+function PilotMoves.Drift(s, x: number, z: number, dt: number, speed: number, gain: number, soft: number)
+	while dt > 1e-6 do
+		local d = math.min(dt, 1 / 60)
+		dt -= d
+		local dx, dz = x - s.X, z - s.Z
+		local far = math.sqrt(dx * dx + dz * dz)
+		local want = far > 1e-3 and speed * math.min(far / soft, 1) / far or 0
+		local k = 1 - math.exp(-d / gain)
+		s.Vx += (dx * want - s.Vx) * k
+		s.Vz += (dz * want - s.Vz) * k
+		s.X += s.Vx * d
+		s.Z += s.Vz * d
+	end
+end
+
 return PilotMoves

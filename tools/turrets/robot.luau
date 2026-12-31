@@ -791,6 +791,43 @@ end
 
 -- runs over the keys: on to the one with the most on it that has rested, and with all pipes lit over the whole keyboard in one go. Average: slower
 -- hands, looks up too seldom, doesn't always see that the pipes are lit
+-- (swings the storm through them to the next thing; an average hand is late, a bit off, and now and then forgets what it wanted there)
+function Brains.TornadoJar(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local look, gx, gz, X, Z = 0, 0, 0, nil, nil
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, F, list = t.A.Pilot, t.Storm, t:Seen()
+		if not X then X, Z = t.Front.X * 14, t.Front.Z * 14 end
+		if #list == 0 then return nil end
+		if now >= look then
+			look = now + (perfect and 0.06 or 0.42 + 0.3 * rng:NextNumber())
+			local bx, bz = thick(list, 8)
+			bx, bz = bx - t.Foot.X, bz - t.Foot.Z
+			local x, z = F and F.X or X, F and F.Z or Z
+			gx, gz = bx, bz
+			if F and F.Thing and (perfect or rng:NextNumber() > 0.12) then
+				-- (right through the thick of them, if that is on the way)
+				local dx, dz = F.Thing.X - x, F.Thing.Z - z
+				local far = math.max(math.sqrt(dx * dx + dz * dz), 1e-3)
+				local on = ((bx - x) * dx + (bz - z) * dz) / far
+				if not (perfect and on > 7 and on < far - 5) then gx, gz = F.Thing.X + dx / far * 5, F.Thing.Z + dz / far * 5 end
+			elseif perfect or F and F.Full then
+				local dx, dz = bx - x, bz - z
+				local far = math.max(math.sqrt(dx * dx + dz * dz), 1e-3)
+				gx, gz = bx + dx / far * 6, bz + dz / far * 6
+			end
+			if not perfect then gx, gz = gx + (rng:NextNumber() - 0.5) * 7, gz + (rng:NextNumber() - 0.5) * 7 end
+		end
+		local dx, dz = gx - X, gz - Z
+		local far = math.sqrt(dx * dx + dz * dz)
+		local go = math.min((perfect and 90 or 55) * dt / math.max(far, 1e-3), 1)
+		X, Z = X + dx * go, Z + dz * go
+		return { X = X + 0.5 * math.sin(now * 3), Y = Z + 0.5 * math.cos(now * 3) }
+	end
+end
+
 function Brains.HauntedOrgan(W, obj, how, rng)
 	local M, Moves = W.req("ReplicatedStorage/Shared/Util/PilotMath"), W.req("ReplicatedStorage/Shared/Util/PilotMoves")
 	local perfect = how == "Perfect"

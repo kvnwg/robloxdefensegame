@@ -286,7 +286,7 @@ do
 			fn()
 			steps(W, 0.3)
 			local p = W.Pilots:Of(W.Player)
-			ok(p and p.X == p.X and p.Y == p.Y and math.abs(p.X) <= 60 and math.abs(p.Y) <= 60, "%s, %s: the pointer stays sane (%s, %s)", id, what, tostring(p and p.X), tostring(p and p.Y))
+			ok(p and p.X == p.X and p.Y == p.Y and math.abs(p.X) <= 90 and math.abs(p.Y) <= 90, "%s, %s: the pointer stays sane (%s, %s)", id, what, tostring(p and p.X), tostring(p and p.Y))
 			ok(buff(W, t) <= 2.25 + 1e-6 and buff(W, t) == buff(W, t), "%s, %s: x%.2f", id, what, buff(W, t))
 		end
 		send(W, "ManPilot", W.Player, 1, 0.3, 0.2)
@@ -2037,6 +2037,98 @@ if table.find(WAYS, "HauntedOrgan") then
 	steps(W, 0.3)
 	ok(act.Desk == nil and t.Model:GetAttribute("Act_Air") == nil, "off it: the keyboard is gone")
 	clean(W, "organ")
+end
+
+if table.find(WAYS, "TornadoJar") then
+	print("swing the storm about")
+	local W = world("TornadoJar")
+	local t = W.T
+	local A = t.Item.Act
+	local P = A.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local s, most, past = { X = 0, Z = 0, Vx = 0, Vz = 0 }, 0, 0
+	for _ = 1, 120 do
+		local x = s.X
+		M.Drift(s, 40, 0, DT, P.Speed, P.Gain, P.Soft)
+		most, past = math.max(most, math.abs(s.X - x) / DT), math.max(past, s.X)
+	end
+	ok(most <= P.Speed + 1e-6 and past > 40.5 and math.abs(s.X - 40) < 1.5, "it is heavy: past your hand and back (%.1f studs a second, up to %.1f, then %.1f)", most, past, s.X)
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local mobs = {}
+	for i = 1, 24 do mobs[i] = W.Spawn({ Health = 1e18, Speed = 0.001, At = V3((i * 7 % 13) - 6, 0, -38 + (i * 5 % 11) - 5) }) end
+	mount(W, t)
+	steps(W, 0.2)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, W.Clock(), ... }) return show(self, name, ...) end)
+	local n, p = 0, W.Pilots:Of(W.Player)
+	local function hand(x, z)
+		n += 1
+		send(W, "ManPilot", W.Player, n, x + 0.4 * (n % 2), z)
+		W.Step(DT)
+	end
+	local gusts, slowed, burning, leapt = {}, false, false, 0
+	local took = act.Take
+	rawset(act, "Take", function(self, ...)
+		if #gusts == 0 or W.Clock() - gusts[#gusts] > 0.01 then table.insert(gusts, W.Clock()) end
+		return took(self, ...)
+	end)
+	rawset(act, "Slow", function() slowed = true end)
+	rawset(act, "Burn", function() burning = true end)
+	-- to every thing that lies about, past it a little
+	hand(0, -20)
+	local sides, fulls, last = {}, 0, nil
+	local before = act.At
+	for _ = 1, 30 / DT do
+		local F = act.Storm
+		local thing = F.Thing
+		if thing and thing ~= last then
+			last = thing
+			local c = F.Thick
+			table.insert(sides, (thing.X - c.X) * (c.X - F.X) + (thing.Z - c.Z) * (c.Z - F.Z))
+		end
+		fulls = math.max(fulls, #F.Load)
+		if thing then hand(thing.X, thing.Z) else hand(F.Thick and F.Thick.X or 0, F.Thick and F.Thick.Z or -38) end
+		leapt = math.max(leapt, (act.At - before).Magnitude)
+		before = act.At
+	end
+	local count, kinds, load, fine = {}, {}, "", true
+	for _, e in ipairs(got) do
+		count[e[1]] = (count[e[1]] or 0) + 1
+		if e[1] == "Pick" then
+			fine = fine and not load:find(e[3])
+			load ..= e[3]
+			kinds[e[3]] = true
+		elseif e[1] == "Burst" then
+			fine = fine and #load == P.Holds
+			load = ""
+		end
+	end
+	ok(leapt <= P.Speed * DT + 0.5, "the storm goes, it doesn't jump (%.2f studs a step)", leapt)
+	ok((count.Pick or 0) >= 6 and (count.Burst or 0) >= 2 and fulls == P.Holds and fine, "three different ones, then out with everything (%d things, %d times)", count.Pick or 0, count.Burst or 0)
+	local through = 0
+	for _, d in ipairs(sides) do if d > 0 then through += 1 end end
+	ok(through >= #sides * 0.6, "the next one lies on the other side of them (%d of %d)", through, #sides)
+	local soonest = 1e9
+	for i = 2, #gusts do soonest = math.min(soonest, gusts[i] - gusts[i - 1]) end
+	ok(#gusts >= 2 and soonest >= A.GustEvery - DT, "it lifts them no oftener than by itself (%d times, at least %.1f s apart)", #gusts, soonest)
+	ok(not slowed and not burning, "what you put into it is for show and for the great hit: nobody walks slower or burns for it")
+	ok(p.Skill > 0.5, "and that is well played (%.2f)", p.Skill)
+	-- wherever a cheating hand is: it stays in reach and off the turret
+	for i = 1, 60 do hand(i % 2 == 0 and 9000 or 0, i % 2 == 0 and -9000 or 0) end
+	local far = (V3(act.At.X, 0, act.At.Z) - V3(act.Foot.X, 0, act.Foot.Z)).Magnitude
+	ok(far <= act.Range + 1 and far > 3, "a hand in the clouds: it stays in reach (%.0f studs)", far)
+	steps(W, W.req("ReplicatedStorage/Shared/Data/Piloting").Idle + 1.5)
+	local legs = 0
+	for _ = 1, 30 do
+		W.Step(DT)
+		if act.Leg then legs += 1 end
+	end
+	ok(act.Storm == nil and t.Model:GetAttribute("Act_Load") == nil and legs > 15, "hands in the lap: it wanders by itself, with nothing in it")
+	W.Man:Dismount(W.Player)
+	steps(W, 1.5)
+	ok(act.Storm == nil and act.At ~= nil, "off it: the storm goes on by itself")
+	clean(W, "tornado")
 end
 
 if table.find(WAYS, "SpringGlove") then

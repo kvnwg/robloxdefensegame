@@ -381,6 +381,7 @@ Audio.Sfx = {
 	JarBlow      = { Id = id(137418155440140), Volume = 0.4, Speed = 1.35, Pitch = 0.1, Gap = 0.6 }, -- the same, softer: it wanders
 	JarGust      = { Id = id(137418155440140), Volume = 1, Speed = 0.7, Gap = 0.5, Layer = "JarSuck" }, -- the same, low: it swells
 	JarSuck      = { Id = id(1837834264), Volume = 0.3, Speed = 4.4, Gap = 0.5 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), very fast: and draws them up
+	JarCow       = { Id = id(6875748361), Volume = 0.45, Speed = 1.15, Pitch = 0.05, Gap = 0.4 },              -- Viking War Horn, a little high: a cow that is not amused
 	JarThud      = { Id = id(9113225986), Volume = 0.5, Speed = 0.85, Pitch = 0.12, Gap = 0.08, Pool = 5 }, -- Axe Impact Thuddy Hits (PSE): one comes down
 	JarTake      = { Id = id(9125640290), Volume = 0.7, Speed = 0.7, Gap = 0.3 },                    -- Magic Poofs (PSE), low: it took something in
 	JarShut      = { Id = id(9119912427), Volume = 0.6, Speed = 1.3, Gap = 0.3 },                    -- Table Impact Drop (PSE), higher: the lid shuts
