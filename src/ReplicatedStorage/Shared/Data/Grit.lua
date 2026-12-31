@@ -2,7 +2,7 @@
 -- too op, liuke for example being able to chain CC enimies later on wil make the game unfair"; contract in
 -- docs/design-review/castle/TURRET-BUILD.md "Not too strong"). Everything that stops, slows, pushes, pulls or throws a
 -- monster pays from it: hit stops (D22), war bells, frost, and every new turret that holds or moves. Util.Grit does the
--- maths, EnemyService (Hold, Move, Slow, Lure, Fling, Damage) is the only way in.
+-- maths, EnemyService (Hold, Move, Take, Slow, Lure, Fling, Damage) is the only way in. Tested: tools/turrets/grit_tests.luau.
 -- Each monster has two allowances that refill by themselves all the time:
 --   Hold  seconds it can still be made to stand (dance, slip, sleep, hit stops, and the time it spends in the air)
 --   Move  studs it can still be pushed, pulled or thrown

@@ -195,6 +195,7 @@ Written only when it changes; change it a few times a second at most. Times in i
 | Attribute | Value | Means |
 |---|---|---|
 | `HoldKind`, `HoldUntil` | string, server time | held: `Dance`, `Slip`, `Sleep`, `Stuck`, `Float`, `Shake`, `Bell`, or a new kind (one the client doesn't know shows as `Stuck`) |
+| `HoldKind` = `Gone`, `GoneKind`, `HoldUntil` | string, string, server time | taken off the lane by a turret (`t:Take`; GoneKind = how: `Eaten`, `Lifted`, ... the act's own word): hide the monster (its health bar and shadow too) until HoldKind changes or HoldUntil has passed, then show it again where it stands, hurt. If it gets `Dead` while it is gone it died in there: no ragdoll, the turret's own show ends it (bones, a burp) |
 | `ShrugAt` | server time | it shrugged off a hold or a move (Grit): a short shake, at most once a second |
 | `BurnUntil` | server time | on fire (damage every 0.5 s) |
 | `SoakUntil` | server time | soaked: drips; lightning hits it twice as hard; can't burn |

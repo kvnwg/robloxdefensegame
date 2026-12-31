@@ -12,7 +12,7 @@
 -- War bells (Lure) make ground monsters near them turn on the bell for a while; launch pads (Fling) throw monsters back
 -- in an arc (Data.Gadgets, StructureEffectService).
 -- Grit (Data.Grit, Util.Grit; user request 2026-12-31): one shared limit on everything that holds, slows or moves a
--- monster. Hold, Move, Slow, Fling, a bell's stop and the hit stop are the only ways to do it, and all of them pay from it.
+-- monster. Hold, Move, Take, Slow, Fling, a bell's stop and the hit stop are the only ways to do it, and all pay from it.
 -- Monster powers (Services.MonsterPowers, Data.MonsterPowers): EnemyService only offers hooks. SetPowers gives it the
 -- spawn / death / damage hooks; a monster's state.Drive moves it for a frame (a charge, a burrow, a lit fuse, a shooter
 -- standing to shoot); a Knock arc can carry OnLand (a leap); burrowed monsters are left out of GetEnemies(), so turrets,
@@ -28,6 +28,7 @@ local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Sh
 local Fx = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("Fx"))
 local HitReact = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("HitReact"))
 local HitReactRules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("HitReactRules"))
+local TurretActRules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("TurretActRules"))
 local Grit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("Grit"))
 local LaunchPadMath = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("LaunchPadMath"))
 local H = GameConfig.Hunt
@@ -45,7 +46,7 @@ local EnemyService = {}
 EnemyService.Died = Instance.new("BindableEvent") -- (enemyState, killedByPlayer: boolean, source)
 
 local enemies = {}   -- [model] = state
-local targetable = {} -- enemies minus the burrowed ones: what GetEnemies() gives turrets, soldiers and structures
+local targetable = {} -- enemies minus the burrowed and the taken ones (Take): what GetEnemies() gives turrets, soldiers and structures
 local count = 0
 local heldCount = 0  -- monsters a turret or a bell is holding now (state.Held): Data.Grit.Share limits them
 local waveNow = 1    -- RunState Wave, read once a frame (Grit refills slower in later waves)
@@ -425,12 +426,15 @@ end
 -- Deals damage. Returns true if this killed the enemy, and then what the hit had left past its health (after shields
 -- took their part: a turret's overkill carries only that on).
 -- source = { Player, CoinBonus, Kind? ("Turret" | "Mine"), From?, Single? } of whoever dealt the damage (optional).
+-- Taker = the placed turret that hits, when it may have taken the monster off the lane (Take).
 -- Single = a single shot (a turret's direct shot, a soldier's blow): a front shield (Shielded) blocks part of it when
 -- it comes from the front (From). A burrowed monster takes no damage (only math.huge: kill all).
 -- The client drives the health bar fill from the Health attribute (EnemyHealthBarController).
 function EnemyService:Damage(state, amount: number, source): (boolean, number?)
 	if not enemies[state.Model] or amount <= 0 then return false end
 	if state.Burrowed and amount ~= math.huge then return false end
+	-- taken (EnemyService:Take): only what took it can hurt it
+	if state.Gone and amount ~= math.huge and not (source and source.Taker ~= nil and source.Taker == state.Gone.By) then return false end
 	local shown, flags = amount, 0
 	if powers and state.Absorb then
 		-- monster powers: a Ward / Armored shield takes the hit first, a front shield blocks part of a single shot
@@ -508,7 +512,7 @@ end
 -- really stands from now: less when its grit runs short, 0 when it shrugs it off, when enough others are held already
 -- (Data.Grit.Share), or when it can't be held right now (in the air, underground, a Tank, a dash: NoStop).
 function EnemyService:Hold(state, kind: string, seconds: number, by): number
-	if not enemies[state.Model] or state.Burrowed or state.Knock or not (seconds > 0) then return 0 end
+	if not enemies[state.Model] or state.Burrowed or state.Knock or state.Gone or not (seconds > 0) then return 0 end
 	local now = os.clock()
 	local left = math.max((state.HoldUntil or 0) - now, 0)
 	if state.Frozen then return math.min(left, seconds) end -- a rare pull's freeze: it stands anyway
@@ -532,6 +536,64 @@ function EnemyService:Hold(state, kind: string, seconds: number, by): number
 		state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow() + got)
 	end
 	return got
+end
+
+-- Takes a monster off the lane (eaten, lifted, abducted, in the bin) for up to `seconds`, never longer than
+-- Data.TurretActRules Hit.MaxGone, paid like a hold. It is NOT a kill and does no damage: it stays alive, still counts for
+-- the wave, and comes back where it was when the time is over (onBack(state) then), whatever happens to the one that took
+-- it (Release brings it back early). While it is away nothing can target or hurt it but `by`, the placed turret that took
+-- it (source.Taker). Attributes for clients: HoldKind "Gone", HoldUntil and GoneKind = `kind`. Returns the seconds it is
+-- gone, or 0: bosses and Tanks are never taken, nor one in the air, underground or with no grit left.
+function EnemyService:Take(state, kind: string, seconds: number, by, onBack): number
+	if not enemies[state.Model] or state.Burrowed or state.Knock or state.Gone or state.Frozen or not (seconds > 0) then return 0 end
+	local now = os.clock()
+	if state.Data.IsBoss or state.NoStop or state.NoFling or (not state.Held and heldCount >= Grit.MaxHeld(count)) then
+		shrug(state, now)
+		return 0
+	end
+	local most = TurretActRules.Hit.MaxGone
+	local g, cost = gritOf(state, now)
+	local got = math.min(Grit.Hold(g, now, waveNow, cost, math.min(seconds, most), math.max((state.HoldUntil or 0) - now, 0)), most)
+	if got <= 0 then
+		shrug(state, now)
+		return 0
+	end
+	if powers and state.Drive then powers.Interrupt(state) end -- a charge or a fuse is cut short
+	if not state.Held then
+		state.Held = true
+		heldCount += 1
+	end
+	state.HoldUntil, state.HoldBy = math.max(state.HoldUntil or 0, now + got), by
+	state.Gone = { By = by, Until = now + got, OnBack = onBack }
+	targetable[state.Model] = nil
+	state.Model:SetAttribute("GoneKind", kind)
+	state.Model:SetAttribute("HoldKind", "Gone")
+	state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow() + got)
+	return got
+end
+
+-- A taken monster is back on the lane, where it was (a structure placed there meanwhile pushes it out: pushOut).
+local function comeBack(state, now)
+	local gone = state.Gone
+	state.Gone = nil
+	if not enemies[state.Model] then return end
+	targetable[state.Model] = state
+	state.HoldUntil = math.min(state.HoldUntil or now, now)
+	state.NextScan, state.NextRepath = 0, 0
+	state.Model:SetAttribute("HoldKind", nil)
+	state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow())
+	if gone.OnBack then
+		local ok, err = pcall(gone.OnBack, state)
+		if not ok then warn("[EnemyService] a taken monster's OnBack: " .. tostring(err)) end
+	end
+end
+
+-- Whatever `by` (a placed turret) has taken comes back at once: it is moved, sold, destroyed, or the run ends.
+function EnemyService:Release(by)
+	local now = os.clock()
+	for _, s in pairs(enemies) do
+		if s.Gone and s.Gone.By == by then comeBack(s, now) end
+	end
 end
 
 -- How many monsters are held now, and how many may be (the bench and the tests read it).
@@ -591,7 +653,7 @@ end
 -- takes; 0, 0 when it shrugs it off, nothing safe is near, or it can't be moved: bosses, Tanks (NoFling), in the air,
 -- underground. opts = { Over, Flip (turns a backflip), OnLand (fn(state) when it lands, if it is still alive) }.
 function EnemyService:Move(state, to: Vector3, arc: number, seconds: number, _by, opts): (number, number)
-	if not enemies[state.Model] or state.Knock or state.Burrowed or state.Frozen then return 0, 0 end
+	if not enemies[state.Model] or state.Knock or state.Burrowed or state.Frozen or state.Gone then return 0, 0 end
 	local now = os.clock()
 	if state.Data.IsBoss or state.NoFling then
 		shrug(state, now)
@@ -666,7 +728,7 @@ function EnemyService:Knockback(center: Vector3, radius: number, studs: number, 
 	for model, s in pairs(enemies) do
 		local d = s.Ground - center
 		local flatD = Vector3.new(d.X, 0, d.Z)
-		if s.Burrowed or (s.Knock and s.Knock.Arc) then continue end -- under the ground, or in the air
+		if s.Burrowed or s.Gone or (s.Knock and s.Knock.Arc) then continue end -- under the ground, taken, or in the air
 		if flatD.Magnitude <= radius or s.Frozen then
 			if powers and s.Drive then powers.Interrupt(s) end
 			local dir = flatD.Magnitude > 0.1 and flatD.Unit or Vector3.new(math.cos(n), 0, math.sin(n))
@@ -739,11 +801,12 @@ end
 -- attack until it has landed and lain still for `stun` seconds; pushOut leaves it alone in the air. Hunters look for
 -- their way again on landing. It pays from the monster's grit, all or nothing: too little left and it isn't thrown.
 function EnemyService:Fling(state, to: Vector3, arc: number, dur: number, stun: number?): boolean
-	if not enemies[state.Model] or state.Knock or state.Burrowed then return false end
+	if not enemies[state.Model] or state.Knock or state.Burrowed or state.Gone then return false end
 	if state.NoFling then -- a Tank can't be thrown (monster powers)
 		if powers and powers.Refused then powers.Refused(state, "Fling") end
 		return false
 	end
+	if state.Data.IsBoss then return false end -- (the pads leave bosses alone anyway; nothing else may throw one either)
 	local now = os.clock()
 	dur = math.max(dur, 0.1)
 	local studs, down = flat(to - state.Ground).Magnitude, dur + (stun or 0)
@@ -821,7 +884,7 @@ local function moveStraight(g: Vector3, goal: Vector3, move: number)
 end
 
 -- The monsters turrets, soldiers, structure effects, bells, pads and manned turrets may target: every live monster but
--- the burrowed ones. Read it, never change it.
+-- the burrowed ones and the ones something has taken off the lane (Take). Read it, never change it.
 function EnemyService:GetEnemies()
 	return targetable
 end
@@ -1064,7 +1127,7 @@ local function separate(dt)
 		s.SepR = r
 		if r > maxR then maxR = r end
 		if s.Knock and s.Knock.Arc then continue end -- thrown by a launch pad or leaping: in the air, out of the crowd
-		if s.Burrowed then continue end -- under the ground
+		if s.Burrowed or s.Gone then continue end -- under the ground, or taken off the lane
 		local g = s.Ground
 		local cx, cz = math.floor(g.X / cell), math.floor(g.Z / cell)
 		s.SepCX, s.SepCZ = cx, cz
@@ -1137,7 +1200,7 @@ end
 -- nothing. A few passes, for monsters between two footprints. Spiked rings (Round) are discs: pushed straight out
 -- from their middle.
 local function pushOut(s, list, now)
-	if s.Phase or s.Burrowed then return end
+	if s.Phase or s.Burrowed or s.Gone then return end
 	local g = s.Ground
 	local gx, gz = g.X, g.Z
 	local r = s.Radius or 2
@@ -1217,6 +1280,10 @@ local function step(dt)
 				s.Knock, s.Lift, s.Flip = nil, nil, nil
 				if kb.OnLand then kb.OnLand(s) end -- a leap lands (monster powers)
 			end
+		end
+		if s.Gone and now >= s.Gone.Until then -- (Take)
+			comeBack(s, now)
+			if not enemies[model] then continue end -- (what waited for it killed it)
 		end
 		if s.HoldUntil then
 			if now < s.HoldUntil then

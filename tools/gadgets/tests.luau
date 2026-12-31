@@ -237,13 +237,22 @@ do -- EnemyService:Lure / :Fling
 	local tp = placementProvider
 	T = 100
 	local liveL = {}
-	local envL = { EnemyService = {}, enemies = liveL, os = { clock = function() return T end } }
-	local src = "local solidProvider = ...\n" .. cut(enemySrc, "function EnemyService:Lure(", "-- Launch pads (StructureEffectService") ..
+	-- (Lure's stop and Fling pay from the monsters' grit since 2026-12-31: the real Grit block comes along)
+	local envL = { EnemyService = {}, enemies = liveL, targetable = {}, heldCount = 0, count = 100, waveNow = 1, Vector3 = roblox.Vector3,
+		os = { clock = function() return T end }, workspace = { GetServerTimeNow = function() return T end },
+		Grit = requireInst(shared.Util.Grit), LaunchPadMath = LPM, TurretActRules = requireInst(shared.Data.TurretActRules),
+		flat = function(v) return V3(v.X, 0, v.Z) end }
+	local src = cut(enemySrc, "local function gritOf(", "-- Things enemies attack (structures from PlacementService") .. "\nsolidProvider = ...\n"
+		.. cut(enemySrc, "function EnemyService:Lure(", "-- Launch pads (StructureEffectService") ..
 		cut(enemySrc, "function EnemyService:Fling(", "-- Who the enemies hunt") .. "\nreturn EnemyService, function(v) solidProvider = v end"
 	local ES, setSP = luau.load(src, { debugName = "EnemyService gadgets", environment = setmetatable(envL, { __index = _G }) })({ TP = tp })
-	local s = { Model = "m1", Data = {}, Ground = V3(0, 0, 0) }
-	local flyer = { Model = "m2", Data = { Flying = true }, Ground = V3(0, 0, 0) }
-	liveL.m1, liveL.m2 = s, flyer
+	local function live(st) -- a living monster; its model only takes attributes
+		st.Model = { SetAttribute = function() end }
+		liveL[st.Model] = st
+		return st
+	end
+	local s = live({ Data = {}, Ground = V3(0, 0, 0) })
+	local flyer = live({ Data = { Flying = true }, Ground = V3(0, 0, 0) })
 	check("A Lure flyer refused", ES:Lure(flyer, bell, 105) == false)
 	check("A Lure unknown monster refused", ES:Lure({ Model = "gone", Data = {} }, bell, 105) == false)
 	check("A Lure ok", ES:Lure(s, bell, 105, 0.5, 2.5) == true and s.LureObj == bell and s.LureUntil == 105 and s.NextScan == 0)
@@ -259,8 +268,7 @@ do -- EnemyService:Lure / :Fling
 	setSP({ TP = tp })
 	-- two bells: a monster answering one only follows another's call if that one is nearer
 	local far = thing("far bell", -40, 0, 8, 8, { Kind = "Bell" }) -- 36 studs away (the bell is 16)
-	local m = { Model = "m9", Data = {}, Ground = V3(0, 0, 0) }
-	liveL.m9 = m
+	local m = live({ Data = {}, Ground = V3(0, 0, 0) })
 	T = 300
 	ES:Lure(m, bell, T + 5)
 	check("A two bells: the far one's call is ignored", ES:Lure(m, far, T + 5) == false and m.LureObj == bell)
@@ -273,8 +281,7 @@ do -- EnemyService:Lure / :Fling
 	check("A two bells: the bell fell, the far one may call", ES:Lure(m, far, T + 5) == true and m.LureObj == far)
 	bell.Dead = nil
 	T = 200
-	local s2 = { Model = "m3", Data = {}, Ground = V3(5, 1, 5) }
-	liveL.m3 = s2
+	local s2 = live({ Data = {}, Ground = V3(5, 1, 5) })
 	check("A Fling ok", ES:Fling(s2, V3(5, 1, 30), 8, 0.6, 0.35) == true)
 	check("A Fling sets the arc", s2.Knock and s2.Knock.Arc == 8 and s2.Knock.From == V3(5, 1, 5) and s2.Knock.To == V3(5, 1, 30))
 	check("A Fling holds it until it lands + stun", math.abs(s2.HoldUntil - 200.95) < 1e-9, s2.HoldUntil)
