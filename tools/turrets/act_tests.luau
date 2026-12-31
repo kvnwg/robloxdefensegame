@@ -692,7 +692,7 @@ do
 	local want = { "Boot Clock Pan", "Pebble", "Block", "Cog", "Bomb", "Boot Clock Pan" }
 	for i, name in ipairs(want) do
 		ok(done[i * 2] == name, "junk %d is %s (%s)", i, name, tostring(done[i * 2]))
-		ok(near(done[i * 2 - 1], done[1], 0.12), "%s does as much as the others (%.2f, %.2f)", name, done[i * 2 - 1], done[1])
+		ok(near(done[i * 2 - 1], done[1], 0.03), "%s does as much as the others (%.2f, %.2f)", name, done[i * 2 - 1], done[1])
 	end
 end
 

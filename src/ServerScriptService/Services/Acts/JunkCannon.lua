@@ -1,7 +1,7 @@
 -- The Junk Cannon (Shared.Turrets.JunkCannon): lobs one piece of junk at a time into the crowd. It comes down, hits everybody round it
 -- and bounces on away from the castle, how often and how far depends on what it is. t:Junk() is the next item its owner's full
 -- bag deleted: a Common is a pebble, an Epic or rarer a bomb, else a block (a structure) or a cog (a turret). None: boots and pans.
--- The damage of a shot is always the same, shared out evenly over its bounces.
+-- The damage of a shot is always the same, shared out evenly over its bounces: the crowd where it first comes down sets it (shot.Of).
 -- Shows: Fire(what it is, the item's id or false, from, where it comes down each time, seconds in the barrel, seconds in the air,
 --   seconds between two bounces). State Full: how many items are waiting (0 to 4).
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -44,8 +44,11 @@ function JunkCannon.Act(t)
 	local shot = t:Shot(t:Budget(A.Every))
 	for i, p in ipairs(points) do
 		t:Later(A.Load + A.Fly + S.Gap * (i - 1), function()
-			-- (what one bounce couldn't use, the next ones have)
-			t:Blast(p, S.Radius, shot.Left / (#points - i + 1), { Shot = shot, Kind = "Junk", From = from })
+			if i == 1 then shot.Of = #t:Near(p, A.Around) end
+			-- shared by the bounces that find somebody; what one couldn't use, the next ones have
+			local more = 0
+			for j = i + 1, #points do if #t:Near(points[j], S.Radius) > 0 then more += 1 end end
+			t:Blast(p, S.Radius, shot.Left / (more + 1), { Shot = shot, Kind = "Junk", From = from })
 			if i == #points then t:Done(shot) end
 		end)
 	end

@@ -17,6 +17,7 @@ return {
 		Load = 0.2,           -- seconds a piece takes from the bag into the barrel
 		Fly = 0.7,            -- seconds in the air
 		High = 7,             -- studs the way goes up over a straight line
+		Around = 7.5,         -- studs round where it first comes down: how many stand there makes the shot stronger, the same for every sort
 		Bomb = 4,             -- from this rarity on (1 = Common, 4 = Epic) a deleted item is a bomb; a Common one is a pebble
 		-- what it fires: Bounces = the times it comes down, Radius = studs hit round each, Step = studs from one to the next, Gap = seconds
 		-- between them. A shot is worth the same whatever it is.
