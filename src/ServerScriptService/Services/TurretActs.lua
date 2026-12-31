@@ -422,7 +422,7 @@ end
 function T:Blast(point: Vector3, r: number, seconds: number, opts): (number, number)
 	local o = opts and table.clone(opts) or {}
 	o.From = o.From or point
-	return self:Share(self:Near(point, r), seconds, o)
+	return self:Share(self:Near(point, r * (self.Obj.Stats.Blast or 1)), seconds, o) -- (Blast: the trait Explosive)
 end
 
 -- Where a straight shot from its eye to a point ends (D38): at the first structure in the way, else at the point.

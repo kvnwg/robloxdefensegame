@@ -7,6 +7,8 @@
 -- Structures don't heal (user request 2026-12-19, "remove regen on structures"): Util.ItemStats gives them no Regen,
 -- Mending no longer rolls on them (an old structure that has it keeps the name), and StructureDescription is the
 -- text shown on a structure (not a barracks: there Regen is its soldiers' healing, which stays). Traits.DescriptionFor.
+-- Act: what it does and says instead on a new turret (an item with an Act; they have no Splash): its Modifiers replace the others,
+-- and Blast makes everything it blows up reach that much wider (TurretActs t:Blast).
 local Traits = {}
 
 Traits.List = {
@@ -17,7 +19,8 @@ Traits.List = {
 	{ Id = "Keen",      Name = "Keen",      Description = "+15% range",               Weight = 90,  AppliesTo = { "Turret", "Barracks" },             Modifiers = { Range = 1.15 } },
 	{ Id = "Ironclad",  Name = "Ironclad",  Description = "+40% health, +25% regen", StructureDescription = "+40% health", Weight = 90,  AppliesTo = { "Structure", "Barracks" },                    Modifiers = { Health = 1.4, Regen = 1.25 } },
 	{ Id = "Mending",   Name = "Mending",   Description = "Regenerates health, +50% regen", StructureDescription = "No effect: structures don't heal", Weight = 70, AppliesTo = { "Turret", "Barracks" },    Modifiers = { Regen = 1.5 } },
-	{ Id = "Explosive", Name = "Explosive", Description = "+30% splash radius",       Weight = 50,  AppliesTo = { "Turret" },                       Modifiers = { Splash = 1.3 } },
+	{ Id = "Explosive", Name = "Explosive", Description = "+30% splash radius",       Weight = 50,  AppliesTo = { "Turret" },                       Modifiers = { Splash = 1.3 },
+		Act = { Description = "+10% damage, and its blasts reach 30% wider", Modifiers = { Damage = 1.1, Blast = 1.3 } } },
 	{ Id = "Bulwark",   Name = "Bulwark",   Description = "+60% health, -10% damage", Weight = 40,  AppliesTo = { "Structure", "Turret", "Barracks" },          Modifiers = { Health = 1.6, Damage = 0.9 } },
 	{ Id = "Prosperous",Name = "Prosperous",Description = "+25% Coins from its kills",Weight = 30,  AppliesTo = { "Turret", "Barracks" },             Modifiers = { CoinBonus = 1.25 } },
 	{ Id = "Brutal",    Name = "Brutal",    Description = "+50% damage, -10% fire rate", Weight = 25, AppliesTo = { "Turret", "Barracks" },          Modifiers = { Damage = 1.5, FireRate = 0.9 } },
@@ -34,12 +37,13 @@ for _, t in ipairs(Traits.List) do
 	Traits.TotalWeight += t.Weight
 end
 
--- the text of a trait on an item: a structure (not a barracks) shows StructureDescription when there is one
+-- the text of a trait on an item: a structure (not a barracks) shows StructureDescription when there is one, a new turret Act's
 function Traits.DescriptionFor(trait, item)
 	if not trait then return nil end
 	if item and item.Category == "Structure" and item.TraitGroup ~= "Barracks" and trait.StructureDescription then
 		return trait.StructureDescription
 	end
+	if item and item.Act and trait.Act then return trait.Act.Description end
 	return trait.Description
 end
 

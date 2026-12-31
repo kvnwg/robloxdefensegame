@@ -514,6 +514,17 @@ do
 	ts.Acts = 0
 	steps(W, 20)
 	ok(near(ts.Acts, 20 * sw.Stats.FireRate, 0.06), "Swift acts %.1f times in 20 s (%d)", 20 * sw.Stats.FireRate, ts.Acts)
+	-- Explosive (the new turrets have no Splash): +10% damage, blasts 30% wider
+	local ex = W.Turret1("Gun", { Trait = "Explosive", X = 6 })
+	steps(W, 1)
+	local te = W.Acts:Get(ex)
+	ok(near(te.Dps, d * 1.1, 1e-9), "Explosive: 1.1x the DPS")
+	local mid = W.V3(0, 0, -60)
+	local m1 = W.Spawn({ Health = 1e9, At = W.V3(12, 0, -60), Speed = 0 })
+	W.Step(DT)
+	local edge = (m1.Position - mid).Magnitude - (m1.Radius or 2)
+	ok(t:Blast(mid, edge / 1.15, 0.1) == 0 and te:Blast(mid, edge / 1.15, 0.1) == 1, "Explosive: its blast reaches 1.3x as far")
+	W.Enemy:Despawn(m1)
 	clean(W, "gunner")
 
 	-- where it stands
