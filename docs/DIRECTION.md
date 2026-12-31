@@ -3,6 +3,14 @@
 Newest first. Each entry: the date, the user's words, what it means for the game, and what it changes in CLAUDE.md or
 `docs/design-review/castle/PROPOSAL.md`. Only decisions the user made go here, not ideas that were only talked about.
 
+## 2026-12-31: Monsters start from one side
+"right now the monsters just rush in from 4 different poihnts on the map, but i feel like it's just kind of brain dead with no
+strategy excpet just place down turrets", then "sure we cna do that" (the answer to "Should early waves come from only one
+side of the map?").
+- **Means:** early waves come from one side, a second side opens around wave 25, and all four are open near the end. Where
+  you build matters from the first wave, and it gets harder without new rules to learn.
+- **Changes:** CLAUDE.md D7 and "Map rules" (monsters use all four spawns from wave 1).
+
 ## 2026-12-31: The wave gamble is a fight, not a coin flip
 "wait no that was neber the gamble. it was always, u jump ahead 5 levels, and if u lose then u go back 10."
 - **Means:** you jump 5 waves ahead and fight that wave. Beat it and you carry on from there; lose and you go back 10 waves
