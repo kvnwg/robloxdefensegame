@@ -298,6 +298,10 @@ Audio.Sfx = {
 	PinBumper    = { Id = id(15675055424), Volume = 0.5, Speed = 0.8, Pitch = 0.06, Gap = 0.06 },      -- cute pop, low: a bumper kicks
 	PinWall      = { Id = id(9125819208), Volume = 0.45, Speed = 1.3, Pitch = 0.08, Gap = 0.08 },      -- metal clang: off a wall
 	PinFull      = { Id = id(3299794881), Volume = 0.55, Speed = 1.1, Pitch = 0.02, Gap = 1 },         -- reel ding: at full speed
+	CakeNote     = { Id = id(15675055424), Volume = 0.45, Speed = 1, Pitch = 0, Gap = 0.05 },          -- cute pop: one note of the birthday tune a rocket (the show tunes it)
+	CakeWhoosh   = { Id = id(12222065), Volume = 0.3, Speed = 1.6, Pitch = 0.08, Gap = 0.3 },          -- launching rocket, small and high
+	CakeBang     = { Id = id(138533090376585), Volume = 0.42, Speed = 1.5, Pitch = 0.14, Gap = 0.07 }, -- explosion, high: a firework
+	CakeCandle   = { Id = id(81200237742121), Volume = 0.5, Speed = 1.1, Pitch = 0.03, Gap = 0.5 },    -- chime: one more candle
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
