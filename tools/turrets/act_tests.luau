@@ -656,6 +656,16 @@ do
 	W3.Acts:Get(o4):Coins(1e6)
 	ok(near(paid(other), had, 1e-9) and near(paid(W3.Player), had, 1e-9), "each player has their own tenth (%d)", paid(other))
 	clean(W3, "coins")
+
+	-- what a full bag deletes: oldest first, only the owner's, only so many
+	local a = W3.Acts:Get(o3)
+	a.Owner, W3.Acts:Get(o5).Owner = W3.Player, other
+	ok(a:Junk() == nil, "nothing deleted: nothing to throw")
+	for i = 1, 20 do W3.Acts:Junk(W3.Player, "item" .. i) end
+	ok(W3.Acts:Get(o5):Junk() == nil, "a friend's junk isn't mine")
+	ok(a:Junk() == "item9" and a:Junk() == "item10", "the last 12, oldest first")
+	for _ = 1, 10 do a:Junk() end
+	ok(a:Junk() == nil, "each only once")
 end
 
 ---------------------------------------------------------------- shows
@@ -747,8 +757,12 @@ do
 		W.Turret:SetManned(obj, man)
 		steps(W, 5)
 		aim = V3(0, 1.5, -24)
-		local was = lost(list)
-		steps(W, 14)
+		local was, home = lost(list), {}
+		for _, m in ipairs(list) do home[m] = m.Ground end
+		for _ = 1, 7 do -- (these can't walk: whoever was thrown aside goes back to where the gunner aims)
+			steps(W, 2)
+			for m, at in pairs(home) do if not m.Gone and not m.Knock then m.Ground = at end end
+		end
 		local share = (lost(list) - was) / dps / 14
 		ok(share > 0.7 and share < 2.25 * 1.25 * 1.25 * 1.25, "%s manned does %.2f of its DPS", id, share)
 		W.Turret:SetManned(obj, nil)

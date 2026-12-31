@@ -77,7 +77,8 @@ function T:_place()
 	local front = V3(look.X, 0, look.Z)
 	if front.Magnitude < 0.1 then front = V3(0, 0, -1) end
 	self.Front = front.Unit
-	self.Height = math.max(0, self.Foot.Y - self:Edge(self.Front).Y)
+	self.Below = self:Edge(self.Front) -- (the ground in front of it: where something it drops lands, where monsters it lures go)
+	self.Height = math.max(0, self.Foot.Y - self.Below.Y)
 	self._height = self.A.Height and TurretRules.Height(self.Height) or 1
 end
 
@@ -495,6 +496,12 @@ function T:Back(m, to: Vector3?): boolean
 	return EnemyService:Back(m, self.Obj, to)
 end
 
+-- Lures it for up to s seconds: it goes for the ground in front of the turret (or `at`) and grabs at it, whatever it was doing.
+-- Returns the seconds it really does: 0 when it can resist (bosses, Tanks, flyers, ghosts, no grit left).
+function T:Tempt(m, s: number, at: Vector3?): number
+	return EnemyService:Tempt(m, self.Obj, at or self.Below, s)
+end
+
 ---------------------------------------------------------------- helpers and onlookers
 -- Sends out something that walks to monsters by itself (Services.TurretHelpers says what o holds). nil: no more may go out.
 function T:Send(o)
@@ -559,6 +566,20 @@ function T:Coins(n: number, at: Vector3?): number
 	local p = at or self.Foot
 	require(script.Parent.CoinDropService):Drop(owner, self:Ground(p.X, p.Z), amount, false)
 	return amount
+end
+
+-- The items a player's full bag deleted (RollService:DiscardOverflow), for turrets that throw them (the junk cannon). Only the
+-- id is kept, for its looks: it is gone from the bag, pays nothing and is saved nowhere. t:Junk() -> the oldest one, or nil.
+local junk = {} -- [player] = { item ids }
+function TurretActs:Junk(player, itemId: string)
+	local pile = junk[player] or {}
+	junk[player] = pile
+	table.insert(pile, itemId)
+	if #pile > Rules.Junk.Keep then table.remove(pile, 1) end
+end
+function T:Junk(): string?
+	local pile = junk[self.Owner]
+	return pile and table.remove(pile, 1) or nil
 end
 
 ---------------------------------------------------------------- show messages (Remotes.TurretShow; TURRET-BUILD.md "Show messages")
@@ -812,7 +833,7 @@ function TurretActs:Init()
 		if obj.Item.Act then add(obj) end
 	end)
 	PlacementService:OnRemoved(removed)
-	Players.PlayerRemoving:Connect(function(player) waiting[player] = nil end)
+	Players.PlayerRemoving:Connect(function(player) waiting[player], junk[player] = nil, nil end)
 	RunState:GetAttributeChangedSignal("WaveLive"):Connect(wave)
 	RunService.Heartbeat:Connect(function()
 		local ok, err = pcall(flushShows)

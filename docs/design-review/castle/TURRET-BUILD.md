@@ -127,6 +127,8 @@ bells, hit stops, all of it):
   be pushed back for good. Doors, rewinds, throws and waves of water all pay from it.
 - Slows don't add up (the strongest counts) and never go under 60% speed.
 - At most 30% of the monsters alive (at least 12) are held by turrets at one moment; the others walk on.
+- A lure (`t:Tempt`: the hungry chest) costs half a second of hold a second, so with nothing else on it a monster can be lured 60% of
+  the time at most, 36% at the last wave. It still walks, and what it touches on the way comes first (its wall takes the hits).
 - Bosses pay 3 times as much and are never lifted, moved, eaten or thrown; elites pay 1.5 times. Tanks can't be moved.
 - "Eaten", "abducted", "in the bin" is damage, not a kill (see Damage): a monster that survives comes back where it was, or where
   the act puts it down (`t:Take` with `To`): that way is paid from its move allowance, so it may get only part of it.
@@ -135,7 +137,8 @@ bells, hit stops, all of it):
 have 25% less, turrets that move them 10% less.
 - Growers start at 0.8x their DPS and end at 1.25x at most; picking one up starts it again. Height ("higher = harder") is the
   same: 0.8x on the ground, 1.25x from 24 studs up.
-- Coin turrets add at most 10% of the wave's Coins each, one of each kind per player.
+- Coin turrets add at most 10% of the wave's Coins each, one of each kind per player: `t:Coins` stops there however many of the kind
+  stand, are sold and placed again, and starts afresh with every wave.
 - Copycat copies at its own DPS, never a Copycat or Instant Replay. Instant Replay repeats at its own DPS and never repeats
   itself. WANTED counts double for one monster only, never a boss.
 - Summoned helpers share the soldiers' caps (D28): each counts as half a soldier, a turret has at most 8 out and may always have 2.
@@ -166,6 +169,9 @@ have 25% less, turrets that move them 10% less.
   t.Waves (waves it has stood), t.Front. All explained in "Writing an act".
   Added with group 1a: t:Back(m, to?) (lets go of one it took early), t:Send(o) / t:Helpers() / t:Room(most) / t:Dismiss(h) ("Helpers"),
   t:Watched(point, r) ("Is anybody looking").
+  Added with group 2a: t:Tempt(m, s, at?) -> seconds (a lure: it goes for the ground in front of the turret, t.Below, or `at`, whatever it was
+  doing; 0: it can resist, as bosses, Tanks, flyers and ghosts always do), t:Junk() -> the id of an item its owner's full bag deleted,
+  or nil (for its looks only).
 - `StarterPlayerScripts.Controllers.TurretShowController` (engine) and `Controllers.TurretShows.<Id>`:
   `return { Setup(s), On = { <name> = function(s, ...) end }, Step(s, dt, now)?, Cleanup(s)? }`. `s` has Model, Item, A, groups by name
   (posed with one BulkMoveTo a frame), s:Cube / s:Throw / s:Burst / s:Ring / s:Beam from pools with caps by quality setting,

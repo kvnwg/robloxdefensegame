@@ -90,6 +90,20 @@ function Grit.PayMove(g, cost: number, studs: number, seconds: number, held: num
 	g.Hold = math.max(0, g.Hold - math.max(seconds - (held or 0), 0) * cost)
 end
 
+-- Something wants to lure a monster for `want` seconds from now; `had` = seconds it is lured already. Pays the seconds it
+-- hadn't (a share of a hold each) and returns how long it is lured from now on, or 0: it can resist.
+function Grit.Lure(g, now: number, wave: number, cost: number, want: number, had: number?): number
+	Grit.Refill(g, now, wave)
+	local L = G.Lure
+	had = math.max(had or 0, 0)
+	want = math.max(want, L.Min)
+	if want <= had then return had end
+	local more = math.min(want - had, g.Hold / (L.Share * cost))
+	if had + more < L.Min then return had end
+	g.Hold -= more * L.Share * cost
+	return had + more
+end
+
 -- a slow never goes under the floor
 function Grit.Slow(factor: number): number
 	return math.clamp(factor, G.Slow.MinFactor, 1)

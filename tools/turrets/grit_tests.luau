@@ -303,6 +303,40 @@ do
 	W.Step(DT)
 	local bell = W.Wall({ X = 60, Z = -400, W = 4, H = 4, D = 4 })
 	check("bell: lures and stops", E:Lure(m, bell, W.Clock() + 5, 0.5, 2.5) and near(m.HoldUntil, W.Clock() + 0.5, 1e-6))
+	-- a chest they can't resist: they go there, it costs half a hold, they hit the wall they touch, then they walk on
+	local chest = { Name = "chest" }
+	for _ = 1, 20 * 30 do W.Step(DT) end
+	local t = W.Spawn({ Health = 100, Speed = 12, At = W.V3(0, 0, -300) })
+	W.Step(DT)
+	local spot = W.V3(25, 0, -290)
+	check("lure: 5 s of it", near(E:Tempt(t, chest, spot, 5), 5, 1e-6))
+	check("lure: costs half a hold", near(t.Grit.Hold, 0.5, 1e-6), t.Grit.Hold)
+	for _ = 1, 90 do W.Step(DT) end
+	check("lure: it is there", flat(W, t.Ground - spot) < 4, t.Ground)
+	check("lure: the nearer one keeps it", E:Tempt(t, { Name = "other" }, spot + W.V3(60, 0, 0), 5) == 0)
+	for _ = 1, 150 do W.Step(DT) end
+	check("lure: over, it walks on", t.Bait == nil and flat(W, t.Ground - spot) > 8, t.Ground)
+	local lured, all, z0 = 0, 0, t.Ground.Z
+	for _ = 1, 60 * 30 do
+		if E:Tempt(t, chest, t.Ground, 8) > 0 then lured += DT end
+		W.Step(DT)
+		all += DT
+	end
+	check("lure: never for good", lured / all < 0.72 and t.Ground.Z > z0 + 60, lured / all)
+	check("lure: not a boss, a flyer or a Tank", E:Tempt(W.Spawn({ Boss = true }), chest, spot, 5) == 0
+		and E:Tempt(W.Spawn({ Flying = true }), chest, spot, 5) == 0 and E:Tempt(W.Spawn({ NoStop = true }), chest, spot, 5) == 0)
+	local wall = W.Wall({ X = 0, Z = -340, W = 40, H = 10, D = 4 })
+	t = W.Spawn({ Health = 100, Speed = 12, At = W.V3(0, 0, -350) })
+	W.Step(DT)
+	E:Tempt(t, chest, W.V3(0, 0, -330), 5)
+	local hits = W.Hits
+	for _ = 1, 90 do W.Step(DT) end
+	check("lure: what it touches comes first", t.Target == wall and W.Hits > hits, W.Hits)
+	W.Remove(wall)
+	chest.Dead = true
+	W.Step(DT)
+	check("lure: the chest goes: over", t.Target == nil or t.Target.Obj ~= chest)
+
 	local g = W.Spawn({ Health = 100 })
 	W.Step(DT)
 	check("pad: throws 25 studs", E:Fling(g, g.Ground + W.V3(0, 0, -25), 8, 0.7, 0.25) and near(g.Knock.Arc, 8))
@@ -436,7 +470,7 @@ do
 		for tick = 1, T * 30 do
 			for _ = 1, r:NextInteger(0, 60) do
 				local s = list[r:NextInteger(1, 40)]
-				local op = r:NextInteger(1, 7)
+				local op = r:NextInteger(1, 8)
 				if op == 1 then E:Hold(s, "Dance", r:NextNumber(0, 5), op)
 				elseif op == 2 then E:Move(s, s.Ground + W.V3(r:NextNumber(-60, 60), 0, r:NextNumber(-60, 60)), r:NextNumber(0, 20), r:NextNumber(0, 3), op)
 				elseif op == 3 then E:Damage(s, 1, { Player = W.Player, Kind = "Turret" })
@@ -450,6 +484,7 @@ do
 					end
 				elseif op == 5 then E:Slow(s, r:NextNumber(0, 1.5), r:NextNumber(0, 4))
 				elseif op == 6 then E:Fling(s, s.Ground + W.V3(r:NextNumber(-20, 20), 0, r:NextNumber(-30, 5)), 8, 0.7, 0.3)
+				elseif op == 7 then E:Tempt(s, { Name = "chest" }, s.Ground + W.V3(r:NextNumber(-40, 40), 0, r:NextNumber(-40, 20)), r:NextNumber(0, 9))
 				else E:Release(op) end
 			end
 			local was = {}

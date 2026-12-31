@@ -524,7 +524,8 @@ function RollService:DiscardOverflow(player, newEntry)
 			if p < wp or (p == wp and e == newEntry) then weakest, wp = e, p end
 		end
 		if not weakest then break end
-		RunPlayerService:RemoveItems(player, { weakest.Uid })
+		if #RunPlayerService:RemoveItems(player, { weakest.Uid }) == 0 then break end
+		require(script.Parent.TurretActs):Junk(player, weakest.ItemId) -- (what the junk cannon fires: looks only)
 		local it = ItemCatalog.Get(weakest.ItemId)
 		info = { Name = it and it.Name or weakest.ItemId, Rarity = it and it.Rarity, IsNew = weakest == newEntry }
 	end
