@@ -240,6 +240,7 @@ for _, id in ipairs(WAYS) do
 		else
 			local second = W.Turret2(id, 14)
 			steps(W, 0.2)
+			while W.Acts:Get(t).Air and W.Acts:Get(t).Air.Trip do steps(W, DT) end -- (nobody climbs onto anything in the air)
 			ok(mount(W, second), "switch: on the other one")
 			ok(W.Player:GetAttribute("Manning") == second.Id and t.Model:GetAttribute("MannedBy") == nil, "switch: off the first")
 			W.Man:Dismount(W.Player, "asked")
@@ -1507,6 +1508,79 @@ if table.find(WAYS, "PaintPopper") then
 	steps(W, 3)
 	ok(act.Game == nil and count("Spit") > 0, "got off: it goes on by itself")
 	clean(W, "match three")
+end
+
+---------------------------------------------------------------- the Human Cannonball: you are the shot (how the body stays safe: ride_tests.luau)
+if table.find(WAYS, "HumanCannonball") then
+	print("human cannonball")
+	local W = world("HumanCannonball")
+	local t = W.T
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local mobs = crowd(W, 14, 1e12, V3(0, 0, -30))
+	mount(W, t)
+	local act, p = W.Acts:Get(t), W.Pilots:Of(W.Player)
+	local P, n, got = act.A.Pilot, 0, {}
+	local base = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return base(self, name, ...) end)
+	local function count(name) local c = 0 for _, g in ipairs(got) do if g[1] == name then c += 1 end end return c end
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end return nil end
+	local function at(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	local function tap(x, z)
+		n += 1
+		send(W, "ManButton", W.Player, true, n, x, z)
+		steps(W, DT)
+		n += 1
+		send(W, "ManButton", W.Player, false, n, x, z, DT)
+		steps(W, DT)
+	end
+	-- one flight with so many somersaults, the last one too late when `late`; -> what the landing did to them, its gauge before and after
+	local function flight(x, z, flips, late)
+		table.clear(got)
+		tap(x, z)
+		local before, skill = 0, p.Skill
+		for _, m in ipairs(mobs) do before += m.Health end
+		steps(W, 0.1, function() at(x + math.random() * 0.3, z) end)
+		for _ = 1, flips do
+			tap(x, z)
+			steps(W, P.Flip - DT, function() at(x + math.random() * 0.3, z) end)
+		end
+		if late then
+			steps(W, math.max(act.Air.Trip.Until - W.Clock() - 0.15, 0), function() at(x + math.random() * 0.3, z) end)
+			tap(x, z)
+		end
+		steps(W, 2.2, function() if act.Air.Trip then at(x + math.random() * 0.3, z) end end)
+		local after = 0
+		for _, m in ipairs(mobs) do after += m.Health end
+		return before - after, skill, p.Skill
+	end
+	steps(W, 1)
+	local dealt, was, is = flight(0, -30, 3)
+	local slam = last("Slam")
+	ok(count("Boom") == 1 and count("Slam") == 1 and slam[4] == 3 and slam[5] == true, "out, three somersaults, down on your feet")
+	ok(dealt > 0 and is > was, "a good one hurts them and counts (%.2f to %.2f)", was, is)
+	ok(W.Man:IsManning(W.Player) and act.Air.Trip == nil and t.Model:GetAttribute("Act_Out") == nil, "back in it, ready again")
+	p.Skill = 0
+	local _, a0, a1 = flight(0, -30, 0)
+	p.Skill = 0
+	local _, _, b1 = flight(0, -30, 3)
+	ok(b1 > a1 and a1 > a0, "without a somersault it counts less (%.2f, %.2f)", a1, b1)
+	p.Skill = 0
+	local flop, _, c1 = flight(0, -30, 1, true)
+	ok(last("Slam")[5] == false and flop > 0 and c1 < a1, "one you don't finish: a belly flop, which hurts them too (%.2f)", c1)
+	p.Skill = 0
+	local miss, _, d1 = flight(-45, 10, 3)
+	ok(count("Slam") == 1 and miss == 0 and d1 <= 0.01, "nobody there: a fine jump, and nothing for it (%.2f)", d1)
+	-- as quick as a hand can: not one trip on top of another
+	table.clear(got)
+	local from = W.Clock()
+	while W.Clock() < from + 6 do tap(math.random(), -30) end
+	ok(count("Boom") <= 6 / (P.Air[1] + P.Stay + P.Back) + 1 and count("Boom") >= 2, "hammered: one trip after the other (%d in 6 s)", count("Boom"))
+	ok(count("Cough") == 0, "and it never coughs without a reason")
+	-- hands off: the dummy goes, never the pilot
+	table.clear(got)
+	steps(W, 9)
+	ok(count("Fire") >= 2 and count("Boom") == 0 and last("Fire")[6] == false, "hands off: the dummy goes, you stay in it")
+	clean(W, "human cannonball")
 end
 
 -- each way has a brain for the robot and a file for the client

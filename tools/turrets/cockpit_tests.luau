@@ -11,7 +11,7 @@ local Cockpit = require("./cockpit")
 local Replay = require("./replay")
 local Enum, Vector3 = roblox.Enum, roblox.Vector3
 local DT = 1 / 60
-local WAYS = { "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman", "JackInTheBox", "HornetHive", "FrogKing", "MonsterFlinger", "JunkCannon", "HotPotato", "DiscoBall", "GardenGnomes", "PaintPopper" }
+local WAYS = { "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman", "JackInTheBox", "HornetHive", "FrogKing", "MonsterFlinger", "JunkCannon", "HotPotato", "DiscoBall", "GardenGnomes", "PaintPopper", "HumanCannonball" }
 if #process.args > 0 then WAYS = process.args end
 local passed, failed = 0, 0
 local function ok(cond, what, ...)
@@ -209,6 +209,89 @@ for _, id in ipairs(WAYS) do
 	end
 	ok(best.Idle == 0 and best.Average > 0.3 and best.Perfect > best.Average, "the better, the more: %.2f, %.2f, %.2f", best.Idle, best.Average, best.Perfect)
 	W.UIS.PreferredInput = Enum.PreferredInput.KeyboardAndMouse
+end
+
+---------------------------------------------------------------- you are the shot: your own body, on your screen, against where the server has it
+if table.find(WAYS, "HumanCannonball") then
+	print("your own flight")
+	local R, run = start("HumanCannonball")
+	run(1)
+	local P = Cockpit.On(W, R, "Idle", {})
+	local Fx, me = W.Require("HumanShotFx"), W.Player.UserId
+	local root = W.BodyRoot
+	local function both() run(DT, function() P.Step(DT) end) end
+	for _ = 1, 40 do
+		P.Drag(1, 0)
+		both()
+	end
+	local home, k = root.CFrame, P.K
+	ok(not Fx.Flying(me), "in the barrel")
+	P.Button(true)
+	both()
+	P.Button(false)
+	local ride = Fx.Of(me)
+	ok(ride ~= nil and ride.Mine and not ride.Sure, "you fly in the same frame, before the server knows")
+	local spot, worst, steepest, turned, last = nil, 0, 1, 0, root.CFrame.Position
+	local down, back = nil, nil
+	for i = 1, 200 do
+		if i == 14 or i == 36 then P.Button(true) elseif i == 16 or i == 38 then P.Button(false) end
+		P.Drag(i < 40 and 3 or 0.4, 0)
+		both()
+		local r = Fx.Of(me)
+		local at = root.CFrame.Position
+		worst = math.max(worst, (at - last).Magnitude)
+		last = at
+		if r and not r.Seat then
+			steepest = math.min(steepest, root.CFrame.UpVector.Y)
+			if r.Down then spot, down = at, down or r.Down end
+			local trip = R.Act.Air.Trip
+			if trip then turned = math.max(turned, #trip.Flips) end
+		elseif not r and spot then
+			back = i
+			break
+		end
+	end
+	ok(steepest < -0.5 and turned == 2, "head over heels, and the server counts it too (%.2f, %d)", steepest, turned)
+	ok(down == "Feet", "down on your feet (%s)", tostring(down))
+	ok(spot ~= nil and spot.Y < 4, "on the ground (%s)", tostring(spot))
+	ok(worst < 2.2, "no jump anywhere: at most %.1f studs in a frame", worst)
+	ok(back ~= nil and (root.CFrame.Position - home.Position).Magnitude < 3, "and back in the barrel (%s)", tostring(back))
+	-- it can't fire you: back in the barrel, a word
+	local words = #P.Words
+	local place = R.S.req("ServerScriptService/Services/HumanShot")
+	local was = place.Spot
+	place.Spot = function() return nil end
+	for _ = 1, 30 do both() end
+	P.Button(true)
+	both()
+	P.Button(false)
+	ok(Fx.Flying(me), "nowhere to land: off you go all the same")
+	for _ = 1, 30 do both() end
+	ok(not Fx.Flying(me) and (root.CFrame.Position - home.Position).Magnitude < 3 and #P.Words > words, "and are back at once, with a word")
+	place.Spot = was
+	-- the line is dead: back in the barrel after a moment
+	for _ = 1, 40 do both() end
+	local send = W.OnServer
+	W.OnServer = function() end
+	P.Button(true)
+	both()
+	P.Button(false)
+	for _ = 1, 24 do both() end
+	ok(Fx.Flying(me), "no word from the server yet: still flying")
+	for _ = 1, 16 do both() end
+	ok(not Fx.Flying(me) and (root.CFrame.Position - home.Position).Magnitude < 3, "none for 0.6 s: it never happened")
+	W.OnServer = send
+	-- got off in the air: it is over on your screen as soon as the server lets go of you
+	for _ = 1, 40 do both() end
+	P.Button(true)
+	both()
+	P.Button(false)
+	for _ = 1, 20 do both() end
+	P.Off()
+	for _ = 1, 3 do run(DT) end
+	ok(not Fx.Flying(me), "let go of: your body is yours again")
+	quiet("your own flight", R)
+	R.Stop()
 end
 
 print(("%d passed, %d failed"):format(passed, failed))

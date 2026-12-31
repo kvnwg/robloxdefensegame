@@ -171,7 +171,7 @@ have 25% less, turrets that move them 10% less.
   t:Watched(point, r) ("Is anybody looking").
   Added with group 2a: t:Tempt(m, s, at?) -> seconds (a lure: it goes for the ground in front of the turret, t.Below, or `at`, whatever it was
   doing; 0: it can resist, as bosses, Tanks, flyers and ghosts always do), t:Junk() -> the id of an item its owner's full bag deleted
-  or nil (for its looks only), and how many are left, t:Ride(at, arc, s) -> landing or nil (whoever is in it is the shot; needs `Act.Rider`).
+  or nil (for its looks only), and how many are left, t:Ride(at, arc, s) -> landing or nil (whoever is in it is the shot; needs `Act.Rider`), t:Trip(at, arc, s, o) -> trip or nil (its pilot is: out, down, and back into it on a rope; `Services.HumanShot`).
   Added with group 3a: t:Others(r, id?) (the same player's new turrets within r studs, nearest first; for turrets that work together),
   t:Outside(point, dir) -> point? (where the building a point is in ends), t:Copy(o, wait) ("Being another turret"). `Act.Keep = true`: what
   t:Grow has added stays when it is picked up and put down again (only the Dragon Egg; everybody else starts again).

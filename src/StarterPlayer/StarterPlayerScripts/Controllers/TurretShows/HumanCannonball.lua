@@ -3,6 +3,9 @@
 -- When a player climbed in (attribute ManTilt), there is no dummy in it; the flight of the player is drawn by Controllers.HumanShotFx.
 -- From the act (Services.Acts.HumanCannonball): Fire(where it comes down, where it bounces to or false, seconds in the air, studs
 --   high, is it a player, seconds to the next shot).
+-- Its pilot is the shot themselves, on a red bungee rope (state Out): Boom(seconds in the air), Slam(where, studs wide, somersaults, on their
+--   feet: else a belly flop), Home() (plop, back in it), Cough() (it can't fire them: black smoke).
+local Players = game:GetService("Players")
 local RideMath = require(game:GetService("ReplicatedStorage").Shared.Util.RideMath)
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local hex = Color3.fromHex
@@ -11,6 +14,7 @@ local BLUE, GOLD, SMOKE, EARTH, GRASS, SPARK = hex("3466d6"), hex("ffd66b"), hex
 local LIE = rad(40) -- how the barrel lies (TurretModels.HumanCannonball)
 local IN = V3(0, -sin(LIE), math.cos(LIE)) -- into it
 local SIZE = 1.15 -- of the dummy that flies
+local ROPE, ROPES = hex("e0453a"), 7 -- the bungee, in so many pieces
 
 local Show = { On = {}, Props = {} }
 
@@ -46,7 +50,8 @@ local function slam(s, at, r, big)
 	s:Dust(at + V3(0, 0.5, 0), big and 9 or 5, SMOKE, big and 2.6 or 1.8)
 end
 
-function Show.On.Fire(s, at, on, fly, high, you, every)
+-- bang: smoke, confetti, the barrel jumps back; the fuse burns again before the next
+local function bang(s, every)
 	local g = s.Groups
 	local mouth = s:Point("Barrel", 0, 5.3, -2.5)
 	s:Sound("DummyShot")
@@ -58,6 +63,84 @@ function Show.On.Fire(s, at, on, fly, high, you, every)
 		g.Barrel.Size = 1 + 0.07 * math.max(1 - k * 4, 0)
 	end)
 	s.Ready, s.Next = s.At + 0.55, s.At + every -- (the next one is up by then)
+end
+
+---------------------------------------------------------------- its pilot
+function Show.On.Boom(s, air) bang(s, air + 1) end
+
+function Show.On.Slam(s, at, r, flips, clean)
+	if clean then
+		slam(s, at, r, true)
+		for i = 1, math.min(flips, 4) do -- a gold ring for every somersault
+			s:Later(i * 0.07, function() s:Ring(at + V3(0, 0.4 * i, 0), r * (0.5 + 0.15 * i), 0.34, GOLD, 1) end)
+		end
+		if flips > 0 then s:Burst(at + V3(0, 1, 0), { GOLD, WHITE, RED }, 5 + 5 * math.min(flips, 4), { Speed = 26, Size = 0.45, Up = 1.4, Life = 0.9, Ground = at.Y }) end
+		return
+	end
+	-- SPLAT: flat on the belly, mud all round
+	s:Sound("FrogFlop", at, { Speed = 1.25, Volume = 0.8 })
+	s:Ring(at, r, 0.3, EARTH, 0.9)
+	s:Burst(at + V3(0, 0.3, 0), { EARTH, EARTH, GRASS }, 20, { Speed = 17, Size = 0.75, Up = 0.7, Ground = at.Y })
+	s:Dust(at + V3(0, 0.4, 0), 6, SMOKE, 2)
+end
+
+function Show.On.Home(s)
+	s:Sound("ToastPop", nil, { Speed = 0.8, Volume = 0.6 })
+	s:Dust(s:Point("Barrel", 0, 5.3, -2.5), 4, SMOKE, 1.1)
+	s:Play("Kick", 0.4, function(k)
+		local e = (1 - k) ^ 2 * math.cos(k * 14)
+		s.Groups.Barrel.CF = CF(IN * (0.7 * e * s.Scale))
+		s.Groups.Barrel.Size = 1 + 0.08 * e
+	end)
+end
+
+function Show.On.Cough(s)
+	local mouth = s:Point("Barrel", 0, 5.3, -2.5)
+	s:Sound("DicePuff")
+	s:Dust(mouth, 6, INK, 1.6)
+	s:Play("Kick", 0.45, function(k) s.Groups.Barrel.CF = CF(IN * (0.35 * sin(k * 9) * (1 - k) * s.Scale)) end)
+end
+
+-- who is out on the rope: the middle of their body, as it is drawn here
+local function out(s): CFrame?
+	if not s.State.Out then return nil end
+	local pl = Players:GetPlayerByUserId(s.Model:GetAttribute("MannedBy") or 0)
+	local root = pl and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+	return root and root.CFrame or nil
+end
+
+local function bungee(s, now)
+	local cf = out(s)
+	local mouth = s:Point("Barrel", 0, 4.6, -2.1)
+	if not cf or (cf.Position - mouth).Magnitude < 3 then
+		s:Rope("Bungee")
+		return
+	end
+	local belt = cf.Position
+	local far = (belt - mouth).Magnitude
+	local speed = s.Belt and (belt - s.Belt).Magnitude or 0
+	s.Belt = belt
+	local homeward = s.Far and far < s.Far -- pulled in: straight as a string. On the way out it swings behind them
+	s.Far = far
+	s.Slack = (s.Slack or 0) + ((homeward and 0 or 1) - (s.Slack or 0)) * 0.2
+	local side = V3(belt.Z - mouth.Z, 0, mouth.X - belt.X) / math.max(far, 1)
+	local pts = table.create(ROPES + 1)
+	for i = 0, ROPES do
+		local k = i / ROPES
+		local hang = 4 * k * (1 - k) * s.Slack
+		pts[i + 1] = mouth:Lerp(belt, k) + V3(0, -0.13 * far * hang, 0) + side * (sin(k * 9 - now * 13) * 0.8 * hang)
+	end
+	s:Rope("Bungee", pts, 0.24 * s.Scale, 0.24 * s.Scale, ROPE)
+	if not homeward and speed > 0.2 and now >= (s.Trail or 0) then -- two ribbons of smoke, as the dummy has
+		s.Trail = now + 0.05
+		s.Side = -(s.Side or 1)
+		s:Cube(CF(belt) * CF(0.5 * s.Side, -0.5, 0), 0.8, s.Side > 0 and RED or WHITE, 0.5)
+	end
+end
+
+---------------------------------------------------------------- its dummy
+function Show.On.Fire(s, at, on, fly, high, you, every)
+	bang(s, every)
 	if you then
 		s:Later(fly, function() slam(s, at, s.A.You, true) end)
 		return
@@ -143,6 +226,7 @@ function Show.Step(s, dt, now)
 		s.Fizz = now + 0.12
 		s:Cube(s:Point("Fuse", 0, 2.72, 1.92), 0.26 * sc, SPARK, 0.25)
 	end
+	bungee(s, now)
 	for i = #s.Out, 1, -1 do
 		local d = s.Out[i]
 		if flying(s, d, now) then

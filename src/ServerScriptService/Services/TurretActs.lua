@@ -250,6 +250,11 @@ function T:Ride(at: Vector3, arc: number, s: number): Vector3?
 	if spot then self._rider, self._riderDown = man, os.clock() + s + 0.1 end
 	return spot or nil
 end
+-- The same for its pilot (Act.Pilot), who comes back on a rope and stays on it: a trip (Services.HumanShot Trip has what o can be), or nil.
+function T:Trip(at: Vector3, arc: number, s: number, o)
+	local man = Kit.Manned(self.Obj)
+	return man and man.Trip and man.Trip(at, arc, s, o) or nil
+end
 
 ---------------------------------------------------------------- the purse
 -- Seconds are the act's own (at its data's pace). When the turret is faster than its data (Swift, augments, manning) it acts

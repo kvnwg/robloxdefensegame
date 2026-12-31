@@ -233,6 +233,7 @@ if real then
 			table.insert(body, { p, CF(e[1], e[2], e[3]) })
 		end
 	end
+	local rides = how and R.Item.Act.Rider and (seen and Cockpit.Body(W, R.Model, R.Item) or true) -- (the shot themselves)
 	local calm = tonumber(process.env.CALM) or 1.5 -- (seconds before the pilot gets on)
 	onStep = function(t, dt)
 		if how then
@@ -244,6 +245,10 @@ if real then
 			local k = R.Item.ModelScale or 1
 			local foot = hb.CFrame.Position - V(0, hb.Size.Y / 2, 0)
 			local at = roblox.CFrame.lookAt(foot, foot + V(look.X, 0, look.Z)) * CF(seat.X * k, seat.Y * k, seat.Z * k)
+			if rides then
+				local root = rides ~= true and rides() or pilot and pilot.Body()
+				if root then at = root * CF(0, -3, 0) end
+			end
 			for _, e in ipairs(body) do e[1].CFrame = at * e[2] end
 		end
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)

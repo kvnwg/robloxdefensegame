@@ -561,6 +561,55 @@ function Brains.PaintPopper(W, obj, how, rng)
 	end
 end
 
+-- fires itself at the thickest place as soon as it is back, steers after it, and turns over as often as there is time for; or it aims a bit off,
+-- turns over once or twice, and now and then once too often
+function Brains.HumanCannonball(W, obj, how, rng)
+	local Ride = W.req("ReplicatedStorage/Shared/Util/RideMath")
+	local perfect = how == "Perfect"
+	local x, z, gx, gz, look = nil, nil, nil, nil, 0
+	local off, off2, went, lasts, taps, upAt, wait = 0, 0, nil, 0, {}, 0, 0
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		dt = dt or 1 / 30
+		local P = t.A.Pilot
+		local trip = t.Air and t.Air.Trip
+		if now >= look then
+			look = now + (perfect and 0.06 or 0.2)
+			local bx, bz = thick(t:Seen(), t.A.You)
+			if bx then gx, gz = bx - t.Foot.X + off, bz - t.Foot.Z + off2 end
+		end
+		if not gx then return { X = 0.1 * rng:NextNumber(), Y = -25, Down = false } end
+		if not x then x, z = 0, -25 end
+		local far = math.sqrt((gx - x) ^ 2 + (gz - z) ^ 2)
+		local go = math.min((perfect and 60 or 26) * dt, far)
+		if far > 1e-3 then x, z = x + (gx - x) / far * go, z + (gz - z) / far * go end
+		local down = now < upAt
+		if went and (now > went + 0.5 and not trip) then
+			went, wait = nil, now + (perfect and 0.03 or 0.1 + 0.5 * rng:NextNumber())
+		end
+		if not went then
+			if now >= wait and #t:Seen() > 0 and far < (perfect and 3 or 9) then
+				went, lasts = now, Ride.Lasts(math.sqrt(x * x + z * z), t.Range, P.Air)
+				local n = math.floor((lasts - 0.12) / (P.Flip + 0.02))
+				if not perfect then n = math.min(1 + math.floor(3 * rng:NextNumber()), n + (rng:NextNumber() < 0.35 and 1 or 0)) end
+				taps = {}
+				local at = perfect and 0.1 or 0.15 + 0.2 * rng:NextNumber()
+				for i = 1, n do
+					taps[i] = went + at
+					at += P.Flip + (perfect and 0.02 or 0.02 + 0.12 * rng:NextNumber())
+				end
+				off, off2 = perfect and 0 or 9 * (rng:NextNumber() - 0.5), perfect and 0 or 9 * (rng:NextNumber() - 0.5)
+				upAt, down = now + 0.05, true
+			end
+		elseif taps[1] and now >= taps[1] and not down then
+			table.remove(taps, 1)
+			upAt, down = now + 0.05, true
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))
@@ -593,6 +642,32 @@ function Robot.Hands(W, player, think, lag)
 	end
 end
 
+-- For a turret that fires its pilot (Services.HumanShot, the game's own): a body in the barrel that can be put somewhere, and m.Trip as ManningService
+-- has it. m.Root is where the server has it.
+function Robot.Body(W, m)
+	W.Stub("CombatService", { PullShield = function() end })
+	local V3, CF, item, foot = W.V3, W.CFrame, m.Obj.Item, m.Obj.CFrame.Position
+	local rider, k = item.Act.Rider, item.ModelScale or 1
+	if m.Obj.Size then foot -= V3(0, m.Obj.Size.Y / 2, 0) end
+	local seat = CF.new(foot + V3((rider.X or 0) * k, rider.Y * k, rider.Z * k)) * CF.Angles(-math.rad(rider.Tilt or 0), 0, 0)
+	local place = m.Obj.Model.Parent
+	if not rawget(place, "GetPartBoundsInBox") then rawset(place, "GetPartBoundsInBox", function() return {} end) end
+	W.Stub("PlacementRules", { Overlaps = function() return false end })
+	m.Root = { Position = seat.Position, CFrame = seat, Anchored = true, Parent = true, SetNetworkOwner = function() end }
+	m.Character = { Parent = true, PivotTo = function(_, cf) m.Root.CFrame, m.Root.Position = cf, cf.Position end }
+	m.Hum = { Health = 100, Parent = true, Died = W.rbx.Signal() }
+	m.Seat = { RootUp = 3, RootCF = seat }
+	local Shot = W.req("ServerScriptService/Services/HumanShot")
+	if not W.ShotOn then
+		W.ShotOn = true
+		Shot.Init()
+	end
+	m.Trip = function(at, arc, s, more)
+		more.Leave = function() end
+		return Shot.Trip(m, at, arc, s, more)
+	end
+end
+
 function Robot.On(W, obj, how, o)
 	o = o or {}
 	local Pilots = W.req("ServerScriptService/Services/PilotService")
@@ -601,6 +676,7 @@ function Robot.On(W, obj, how, o)
 		Pilots:Init()
 	end
 	local m = { Player = obj.Owner, Obj = obj, Firing = false, FireRateMult = 1.5, DamageMult = 1.5, Pick = function() return nil, nil end }
+	if obj.Item.Act.Rider then Robot.Body(W, m) end
 	obj.Owner:SetAttribute("ManningRange", W.Turret:RangeOf(obj)) -- (as ManningService does)
 	Pilots:Begin(m)
 	assert(m.Pilot, obj.Item.Id .. " can't be piloted")
