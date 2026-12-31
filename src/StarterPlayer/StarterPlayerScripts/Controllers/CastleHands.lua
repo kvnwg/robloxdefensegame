@@ -22,7 +22,7 @@ local player = Players.LocalPlayer
 local COLORS = { UIKit.T.Color.Blue, UIKit.T.Color.Violet, UIKit.Orange, UIKit.Pink } -- (pink last: it is near the red of what can't go there)
 
 local told, asked, due = "", nil, 0 -- what the server has, the key it is of, when the next may go
-local drawn = {} -- [UserId] = text
+local drawn = {} -- [UserId] = the text and the colour it is drawn in
 
 local function tell(text)
 	if text == told then return end
@@ -58,8 +58,9 @@ function CastleHands.Step(onScreen)
 		if text ~= "" then
 			seen[p.UserId] = true
 			local color = CastleHands.Color(p)
-			if drawn[p.UserId] ~= text then
-				drawn[p.UserId] = text
+			local key = text .. color:ToHex()
+			if drawn[p.UserId] ~= key then
+				drawn[p.UserId] = key
 				Ghost.Other(p.UserId, color, CastleHand.Read(text))
 			end
 			local at = Ghost.OtherAt(p.UserId)

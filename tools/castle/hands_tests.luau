@@ -181,6 +181,10 @@ check("three colours", count == 3 and #labels() == 3, count .. " " .. #labels())
 table.remove(S.Players, table.find(S.Players, more[1]))
 C.Step(0.3)
 check("one leaves: their ghost goes", #group(more[1].UserId) == 0 and #labels() == 2)
+for _, p in ipairs({ friend, more[2] }) do
+	local _, l = group(p.UserId)
+	check("the colours move up: ghost and name still go together", l and l.FillColor == W.Require("CastleHands").Color(p), p.DisplayName)
+end
 
 ---------------------------------------------------------------- a saved castle where a friend's part stands: theirs stays, the rest goes up
 S.CS:Hand(friend, "")
