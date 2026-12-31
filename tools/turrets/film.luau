@@ -178,7 +178,7 @@ W.Camera.CFrame = roblox.CFrame.lookAt(V(table.unpack(S.cam)), V(table.unpack(S.
 W.Camera.FieldOfView = S.fov
 local onStep
 if real then
-	local step, R = require("./replay")(W, real, { Height = 9 })
+	local step, R = require("./replay")(W, real, { Height = 9, Health = tonumber(process.env.HEALTH) })
 	onStep = function(_, dt)
 		step(dt)
 		scene.R = R
