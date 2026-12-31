@@ -468,15 +468,16 @@ shot. Nothing in any of them changed a balance number.
   - **Glow cost at about 300 monsters:** +0.8 ms a frame (19.55 → 20.37 ms), so the one Highlight on
     `workspace.Enemies` stays; no PerMonster.
   - Not done: the "only stuck monsters left counts as cleared" case, and the row closing with a menu open on a phone.
+  - Still to shoot: the glow through a room wall from inside and from far away. The retake failed: Studio's 3D view
+    stopped drawing (black, also in Edit), so it waits for a Studio restart.
 
 ## Part 20 (2026-12-31, PC)
 ### 20a: turrets in the air (`sky-turrets/NOTE.md`, 5a126e6)
 - **The sky turrets** were `Workspace.IdxPreview`, a leftover preview model in the saved place with four turret models
   400 studs up: TinCanTosser (0, 400, 0), GumballGun (30, 400, 0), PebbleShooter (60, 400, 0), MudFlinger (90, 400, 0).
   They were not placed turrets.
-  - Deleted in Edit and the place saved; a search for anything over 150 studs up now finds nothing.
-  - **Please also save the place file** (File > Save to File): the deletion is in the file I opened, and Studio
-    crashed twice today.
+  - Deleted in Edit and saved to the place file (`save_place` writes the .rbxl). Over 150 studs up there is only
+    lobby scenery and map decor now.
 - Steps 2–11 pass:
   - sells and recalls drop turrets onto the structure below or the ground;
   - the admin "Floating turrets" lists and fixes a lifted one;
