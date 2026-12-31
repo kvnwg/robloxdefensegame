@@ -28,6 +28,8 @@
 --    (nil = no flash: off screen, too far, over budget). Then the ragdoll controller calls EndKill (own look back),
 --    copies it and hands the copy to FromWhite (white, easing back to its colours as it falls), or, with no ragdoll,
 --    FadeOut (it fades out where it stood, still white).
+-- Coat(model, paint) (2026-12-31, TurretFx.Coats): frost, tar, soot, water on a monster for a while. Its parts wear those colours, and
+--    everything above goes back to them instead of its own look, until Coat(model, nil).
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -347,6 +349,32 @@ function EnemyHitReactController.Restore(model: Instance)
 		endFlash(r, os.clock())
 	end
 	r.NextFlash = math.huge
+end
+
+-- paint(part, its own Color) -> its colour under this coat, or nil: this part keeps its own. paint = nil: the coat is off.
+-- (Unions wear it with UsePartColor, like the flash.)
+function EnemyHitReactController.Coat(model: Instance, paint: ((BasePart, Color3) -> Color3?)?)
+	local r = react[model]
+	if not r then
+		return
+	end
+	r.Parts = r.Parts or collect(model) -- (while it flashes they are there already, with its own look)
+	for _, e in ipairs(r.Parts) do
+		if e.Own == nil then
+			e.Own, e.OwnU = e.C, e.U
+		end
+		local c = paint and paint(e.P, e.Own)
+		e.C = c or e.Own
+		if e.OwnU ~= nil then
+			e.U = c ~= nil or e.OwnU
+		end
+		if not r.FlashAt then -- (white right now: it goes back to this colour by itself)
+			e.P.Color = e.C
+			if e.OwnU ~= nil then
+				e.P.UsePartColor = e.U
+			end
+		end
+	end
 end
 
 -- A monster was killed (EnemyRagdollController, as it dies): it turns white where it stands and holds its pose.

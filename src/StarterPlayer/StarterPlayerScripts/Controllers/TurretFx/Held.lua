@@ -8,7 +8,7 @@
 --   A show may draw it meanwhile (Held.Carry, s:Carry): hanging on a hook, flying through the air, half in a mouth. It is the
 --   monster itself, bent there from its Root, which the server leaves where it was until it comes back.
 --   ShrugAt: it shook a hold off (a short shake), so it doesn't look like a bug.
--- Also small flames on burning monsters, drips on soaked ones, and shrunk ones (TurretFx.Tiny). EnemyAnimController asks Of / Body / Joint for every
+-- Also small flames on burning monsters, drips on soaked ones, shrunk ones (TurretFx.Tiny) and coats (TurretFx.Coats). EnemyAnimController asks Of / Body / Joint for every
 -- monster it poses; monsters nothing holds cost one table look-up there.
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,6 +16,7 @@ local Show = require(RS.Shared.Data.TurretShow)
 local ShowMath = require(RS.Shared.Util.ShowMath)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 local Tiny = require(script.Parent.Tiny)
+local Coats = require(script.Parent.Coats)
 
 local CFG, ATTR = Show.Held, Show.Attr
 local ANG, CF = CFrame.Angles, CFrame.new
@@ -400,6 +401,7 @@ function Held.Step(dt: number)
 		end
 	end
 	Tiny.Step(workspace:GetServerTimeNow())
+	Coats.Step(dt, Held.Of)
 	markAcc += dt
 	if markAcc >= 1 / CFG.MarkHz then
 		markAcc = 0
@@ -419,6 +421,12 @@ function Held.Watch(model)
 		table.insert(list, model:GetAttributeChangedSignal(name):Connect(function() readMarks(model) end))
 	end
 	table.insert(list, model:GetAttributeChangedSignal(ATTR.Tiny):Connect(function() Tiny.Read(model) end))
+	if Coats.On then
+		for _, name in ipairs({ ATTR.Coat, ATTR.Burn, ATTR.Soak }) do
+			table.insert(list, model:GetAttributeChangedSignal(name):Connect(function() Coats.Read(model) end))
+		end
+		Coats.Read(model)
+	end
 	Held.Read(model)
 	readMarks(model)
 	Tiny.Read(model)
@@ -429,10 +437,12 @@ function Held.Unwatch(model)
 	watching[model] = nil
 	marked[model] = nil
 	Tiny.Drop(model)
+	Coats.Drop(model)
 	drop(model)
 end
 
 function Held.Start()
+	Coats.Start()
 	task.spawn(function()
 		local folder = workspace:WaitForChild("Enemies", math.huge)
 		folder.ChildAdded:Connect(Held.Watch)

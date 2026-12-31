@@ -115,6 +115,80 @@ SCENES.SnowballRoller = {
 	end,
 }
 
+-- the five coats of TurretFx.Coats beside a bare one, each on a small and a big goblin; the last ones are hit (white) and are bare again
+SCENES.Coats = {
+	At = { 0.9, 1.02, 1.3 },
+	Scene = { cam = { 3, 6.5, -17 }, at = { 0.4, 2.2, 0 }, fov = 40, light = { 0, 2, 0, 20 } },
+	Setup = function()
+		local list = {}
+		for i, coat in ipairs({ "None", "Frosted", "Iced", "Tarred", "Wet", "Burning" }) do
+			for k = 0, 1 do
+				local m = W.Monster(V(0, 0, 0), 0, { Size = k == 0 and 1 or 1.6 })
+				table.insert(list, { M = m, X = (i - 3.5) * -3.2 - k * 1.2, Z = k * 4.6, Coat = coat })
+			end
+		end
+		return function(t)
+			for _, e in ipairs(list) do
+				W.Go(e.M, V(e.X, 0, e.Z), 0.25)
+				if t > 0.1 and not e.On then
+					e.On = true
+					if e.Coat == "Wet" then e.M:SetAttribute("SoakUntil", W.Now + 1.1)
+					elseif e.Coat == "Burning" then e.M:SetAttribute("BurnUntil", W.Now + 1.1)
+					elseif e.Coat ~= "None" then e.M:SetAttribute("Coat", ("%s %.1f"):format(e.Coat, W.Now + 1.1)) end
+				end
+				if t > 1 and not e.Hit then
+					e.Hit = true
+					e.M:SetAttribute("Health", 50)
+				end
+			end
+		end
+	end,
+}
+
+-- one of the ways ice breaks, or another set-off (TurretFx.SetOffs), close by: WHAT=Row (Chip, Ring, Split, Flare, Gust, Bolt, Steam, Food), ICED=1
+SCENES.SetOffs = {
+	At = { 0.98, 1.06, 1.12, 1.2, 1.3, 1.42 },
+	Scene = { cam = { 11, 9, -17 }, at = { 0, 1.6, 0 }, fov = 46, light = { 0, 2, 0, 24 } },
+	Setup = function()
+		local what, iced = process.env.WHAT or "Row", process.env.ICED ~= nil
+		local ice = ({ Row = true, Chip = true, Ring = true, Split = true })[what]
+		local turret = W.Place(process.env.BY or "LogRoller", CF(0, 0, 30))
+		local list = {}
+		for i, at in ipairs({ { 0, 5 }, { -0.4, 0.5 }, { 0.5, -4 }, { -5, 2 }, { 5, 3 }, { 4.6, -3 }, { -4.6, -4.5 } }) do
+			list[i] = { M = W.Monster(V(0, 0, 0), 0, { Size = i == 2 and 1.3 or 1 }), X = at[1], Z = at[2] }
+		end
+		local n = (what == "Ring" or what == "Row") and 3 or what == "Flare" and 2 or 1
+		local first = n == 1 and 2 or 1
+		return function(t)
+			for i, e in ipairs(list) do
+				W.Go(e.M, V(e.X, 0, e.Z), 0)
+				if t > 0.1 and not e.On then
+					e.On = true
+					if i >= first and i < first + n then
+						if ice then e.M:SetAttribute("Coat", (iced and "Iced %.1f" or "Frosted %.1f"):format(W.Now + 6))
+						elseif what == "Flare" then e.M:SetAttribute("Coat", ("Tarred %.1f"):format(W.Now + 6))
+						elseif what == "Bolt" or what == "Steam" then e.M:SetAttribute("SoakUntil", W.Now + 6)
+						else e.M:SetAttribute("BurnUntil", W.Now + 6) end
+					end
+				end
+			end
+			if t > 1 and not list.Sent then
+				list.Sent = true
+				local points = {}
+				for i = first, first + n - 1 do
+					table.insert(points, list[i].M.PrimaryPart.Position)
+					if ice or what == "Flare" then list[i].M:SetAttribute("Coat", nil) end
+					if what == "Flare" then list[i].M:SetAttribute("BurnUntil", W.Now + 6) end
+					list[i].M:SetAttribute("Health", 50)
+				end
+				if what == "Gust" then points = { list[5].M.PrimaryPart.Position, list[6].M.PrimaryPart.Position } end
+				local from = what == "Gust" and list[2].M.PrimaryPart.Position or what == "Ring" and V(0, 2, 0.5) or V(0, 2, 30)
+				W.Send(turret, "Combo", ice and "Shards" or what, ice and what or nil, from, points, iced and 11 or 6)
+			end
+		end
+	end,
+}
+
 SCENES.DiscoBall = {
 	At = { 0.1, 1.2, 2.9, 3.15, 3.5, 4.1 },
 	Scene = { wall = { -18, 18, 9, 3, 6 }, cam = { 34, 19, -48 }, at = { 0, 9, -14 }, fov = 44, hero = { -11, 9, 6, 0.3 }, light = { 0, 4, -12, 46 } },
@@ -235,7 +309,8 @@ if real then
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
 		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
 		Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
-		Next = tonumber(process.env.NEXT), Night = S.night, Pilot = how and (seen and how or true) or nil, Lag = how and 0.05 or nil })
+		Next = tonumber(process.env.NEXT), Night = S.night, Combos = process.env.COMBOS ~= nil,
+		Coat = process.env.COAT and { process.env.COAT:match("^(%a+)"), tonumber(process.env.COAT:match(",(.+)$")) } or nil, Pilot = how and (seen and how or true) or nil, Lag = how and 0.05 or nil })
 	local body, seat = {}, how and R.Item.Act.Pilot.Seat
 	if how then -- the pilot, on their place
 		for _, e in ipairs({ { 0, 1, 0, 1.9, 2, 1, "22304f" }, { 0, 3, 0, 2, 2, 1, "ff8a2b" }, { -1.5, 3, 0, 1, 2, 1, "f2c095" }, { 1.5, 3, 0, 1, 2, 1, "f2c095" },
@@ -282,6 +357,7 @@ if real then
 		scene.R = R
 	end
 else
+	W.Combos = name == "Coats" or name == "SetOffs"
 	W.Start()
 	onStep = scene.Setup()
 end

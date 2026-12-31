@@ -1,9 +1,11 @@
 -- CastleGhost: what the build screen draws at the castle (helper, no Start; castle step 2, docs/design-review/castle/BUILD.md
 -- part G). Only on this player's screen, in workspace.ClientBuild. Colours: UIKit.T; numbers: Data.CastleBuild Ghost and Land.
 --
---   Boxes(shape, cuts, look?) -> { { Kind, CFrame, Size, Color } }   a part as plain boxes in the space of its cells (the pictures on
---       the shelf too). CastleGhost.Draw = function(part, cuts) -> such a list or nil: whoever draws the castle in cubes can
---       hand in finer ones (few: up to 24 parts of a row are drawn at once)
+--   Boxes(shape, cuts, style?, most?) -> { { Kind, CFrame, Size, Color } }   a part as few boxes in the space of its cells (the pictures on
+--       the shelf too): what is solid of it while GameConfig.Castle.Plain, else like the real one (Util.CastleSketch), at most `most` boxes.
+--       CastleGhost.Draw = function(part, cuts) -> such a list or nil: other ones for the part in your hand
+--       CastleGhost.Body = function(model, name, on) -> Model or nil: what is drawn of a part, to be lit (name = who wants it; on =
+--       false: no longer). Whoever draws the castle in cubes sets it, as they don't hang in the model
 --   Parts(list)         the parts in your hand: { { Part, Cuts?, Ok } }: green where they go, red where they can't. They slide
 --                       there; new ones of a row come out of their middle. nil: none
 --   Design(list?, quarters)     a saved castle over its place: { { Part (as saved, not turned), State = "Good", "Later", "Bad" or nil (not
@@ -33,6 +35,7 @@ local Util = Shared:WaitForChild("Util")
 local Body = require(Util:WaitForChild("CastleBody"))
 local Grid = require(Util:WaitForChild("CastleGrid"))
 local Preview = require(Util:WaitForChild("CastlePreview"))
+local Sketch = require(Util:WaitForChild("CastleSketch"))
 local UIKit = require(script.Parent.UIKit)
 
 local B, CUBE = Data.Build, Data.Cube
@@ -50,7 +53,8 @@ end
 ---------------------------------------------------------------- BOXES
 
 local WOOD, PATH = Color3.fromHex("8A6238"), Color3.fromHex("6D6A72")
-function CastleGhost.Boxes(shape, cuts)
+function CastleGhost.Boxes(shape, cuts, style, most)
+	if not GameConfig.Castle.Plain then return Sketch.Of(shape, style, cuts, most) end
 	local base = B.Plain[shape]
 	local col = Color3.fromRGB(base[1], base[2], base[3])
 	local list = {}
@@ -60,9 +64,10 @@ function CastleGhost.Boxes(shape, cuts)
 	end
 	return list
 end
-CastleGhost.Draw = nil
+CastleGhost.Draw, CastleGhost.Body = nil, nil
+
 local function boxesOf(part, cuts)
-	return CastleGhost.Draw and CastleGhost.Draw(part, cuts) or CastleGhost.Boxes(part.Shape, cuts)
+	return CastleGhost.Draw and CastleGhost.Draw(part, cuts) or CastleGhost.Boxes(part.Shape, cuts, part.Style)
 end
 
 -- the outside of a shape in a few boxes
@@ -72,9 +77,12 @@ function CastleGhost.Rough(shape, bare)
 	if rough[key] then return rough[key] end
 	local S = B.Shapes[shape]
 	local high = B.Rows * CUBE
-	local all, list = CastleGhost.Boxes(shape), {}
+	local plain = GameConfig.Castle.Plain
+	local all, list = CastleGhost.Boxes(shape, nil, nil, 12), {}
 	local function box(at, size, color) table.insert(list, { Kind = "Solid", CFrame = at, Size = size, Color = color }) end
-	if S.Body == "Slant" then
+	if not plain then
+		list = all
+	elseif S.Body == "Slant" then
 		local one = { Shape = shape, X = 0, Z = 0, Level = 0, Turn = 0 }
 		local cf, size = Body.Hitbox(one)
 		local mid = Body.Cells(one):ToObjectSpace(cf)
@@ -504,6 +512,14 @@ end
 ---------------------------------------------------------------- PARTS THAT STAND
 
 local over = {} -- [name] = { Highlight }
+local lit = {} -- [Highlight] = the model it lights
+local function adorn(h, who, m)
+	local was = lit[h]
+	if was == m then return end
+	if was and CastleGhost.Body then CastleGhost.Body(was, who, false) end
+	lit[h] = m
+	h.Adornee = m and CastleGhost.Body and CastleGhost.Body(m, who, true) or m
+end
 local function light(name, models, color, fill)
 	open()
 	local list = over[name] or {}
@@ -519,12 +535,12 @@ local function light(name, models, color, fill)
 			h.Parent = root
 			list[i] = h
 		end
-		if h.Adornee ~= m then h.Adornee = m end
+		adorn(h, name .. i, m)
 		h.Enabled = true
 	end
 	for i = #(models or {}) + 1, #list do
 		list[i].Enabled = false
-		list[i].Adornee = nil
+		adorn(list[i], name .. i, nil)
 	end
 end
 function CastleGhost.Point(models, color) light("Point", models, color or WHITE, 0.9) end

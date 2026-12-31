@@ -89,7 +89,7 @@ function CastlePicture.Castle(parent, plan, aspect, pause)
 	for i, part in ipairs(parts) do
 		pause()
 		local at = Body.Cells(part)
-		for _, b in ipairs(Ghost.Boxes(part.Shape, ways.Cuts[i])) do
+		for _, b in ipairs(Ghost.Boxes(part.Shape, ways.Cuts[i], part.Style, 16)) do
 			local p = box(b, at, vf)
 			local h = b.Size / 2
 			for n = 0, 7 do

@@ -12,6 +12,7 @@ local GOLD = { rgb(230, 179, 72), rgb(216, 164, 58) }
 local BOARDS = { rgb(176, 128, 78), rgb(161, 115, 67), rgb(188, 139, 87), rgb(168, 121, 72) }
 local DARK_WOOD = { rgb(112, 76, 43), rgb(100, 67, 37) }
 -- A ladder's rails and rungs, so that it reads on a small screen: pine where the woodwork is dark, dark rails where it isn't
+local IRON, IRON_POINT = { rgb(82, 82, 94), rgb(68, 68, 80) }, { rgb(166, 164, 172), rgb(150, 148, 158) } -- a gate's grate
 local PINE_LADDER, DARK_LADDER = { rgb(214, 158, 92), rgb(246, 212, 152) }, { rgb(104, 70, 40), rgb(238, 200, 136) }
 
 return {
@@ -48,7 +49,7 @@ return {
 	Groove = 0.045,
 	NoJoint = { Inner = true, Deck = true, Fill = true, Roof = true, RoofEdge = true, Merlon = true, Cap = true, Finial = true, Rail = true, Beam = true, Ladder = true },
 	Edge = 0.02, -- studs a stone's side lies back where nothing is beside it (its Inset counts for the way it faces)
-	Core = { Front = 0.5, Back = 0.06, Top = 0.16, Edge = 0.12, Shade = 0.42 }, -- the dark mortar behind the joints: studs behind
+	Core = { Front = 0.5, Back = 0.06, Top = 0.16, Edge = 0.12, Seam = 0.008, Shade = 0.42 }, -- the dark mortar behind the joints: studs behind
 	-- the face, before the back of its cube, under the top, from a broken edge; Shade = its colour against the wall's
 	Pane = { Front = 0.56, Back = 0.12 }, -- the same behind the panes of a window
 	Hung = { Beam = true, Ladder = true }, HungLap = 0.17, -- what is put up in a room: it reaches this many studs into what it touches
@@ -57,6 +58,7 @@ return {
 	LapIn = 0.006, -- studs the free sides of such a piece lie further in: never in one plane with what it reaches into (two colours
 	-- in one plane flicker)
 	Low = 0.36, -- studs: a flat stone's height (the caps of battlements)
+	FacetIn = 0.012, -- studs every other facet of a round tower lies lower, where two tops would lie in one plane
 
 	-- A part is drawn in sections of about 4 x 4 x 4 studs: only those that lose cubes are drawn stone by stone.
 	-- The cells along X and Z where a new section starts, and the rows of one section. (Side: a room's side, seen as the front one)
@@ -72,7 +74,7 @@ return {
 	RoleOf = {
 		Merlon = "Wall", Cap = "Trim", Frame = "Trim", Key = "Trim", Corbel = "Trim", Cornice = "Trim", Base = "Trim", Quoin = "Trim",
 		Post = "Trim", Deck = "Floor", FloorEdge = "Trim", Rail = "InnerBand", Beam = "InnerBand", Patch = "Wall", InnerTile = "InnerLow",
-		RoofEdge = "Roof", Eave = "Beam", Fill = "Base", Hood = "Trim", String = "Cornice",
+		RoofEdge = "Roof", Eave = "Beam", Fill = "Base", Hood = "Trim", String = "Cornice", Step = "Base", Pole = "InnerBand",
 	},
 	Material = { Default = "SmoothPlastic", Window = "Neon" },
 	Styles = {
@@ -90,7 +92,8 @@ return {
 			InnerLow = { rgb(178, 127, 76), rgb(165, 116, 67), rgb(189, 138, 85) }, InnerBand = DARK_WOOD, Ladder = PINE_LADDER,
 			Fill = { rgb(142, 100, 58), rgb(130, 90, 51) },
 			Roof = { rgb(208, 110, 61), rgb(194, 99, 53), rgb(222, 128, 76) }, RoofEdge = { rgb(150, 72, 38), rgb(140, 66, 34) },
-			Finial = GOLD, Window = { rgb(255, 208, 120), rgb(255, 199, 106) },
+			Cloth = { rgb(196, 62, 54), rgb(176, 52, 46) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
+			Finial = GOLD, Window = { rgb(240, 180, 92), rgb(226, 163, 78) },
 		},
 		Stone = {
 			Wall = { rgb(181, 177, 168), rgb(166, 162, 154), rgb(194, 189, 179), rgb(154, 150, 143) },
@@ -103,7 +106,8 @@ return {
 			InnerLow = { rgb(146, 102, 61), rgb(134, 93, 54), rgb(157, 111, 68) }, InnerBand = DARK_WOOD, Ladder = PINE_LADDER,
 			Fill = { rgb(134, 129, 122), rgb(121, 116, 109) },
 			Roof = { rgb(68, 119, 190), rgb(60, 107, 174), rgb(86, 138, 206) }, RoofEdge = { rgb(42, 79, 134), rgb(38, 72, 123) },
-			Eave = DARK_WOOD, Finial = GOLD, Window = { rgb(255, 212, 128), rgb(255, 203, 112) },
+			Grate = IRON, GratePoint = IRON_POINT,
+			Eave = DARK_WOOD, Finial = GOLD, Window = { rgb(240, 184, 100), rgb(226, 167, 84) },
 		},
 		Sandstone = {
 			Wall = { rgb(222, 182, 122), rgb(209, 166, 106), rgb(232, 195, 138), rgb(215, 174, 114) },
@@ -120,7 +124,8 @@ return {
 			InnerBand = { rgb(186, 112, 68), rgb(172, 101, 59) }, Ladder = DARK_LADDER,
 			Fill = { rgb(182, 138, 86), rgb(168, 126, 77) },
 			Roof = { rgb(48, 148, 147), rgb(42, 134, 135), rgb(66, 166, 163) }, RoofEdge = GOLD,
-			Eave = { rgb(186, 112, 68), rgb(172, 101, 59) }, Finial = GOLD, Window = { rgb(255, 201, 112), rgb(255, 191, 98) },
+			Cloth = { rgb(158, 48, 82), rgb(140, 40, 72) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
+			Eave = { rgb(186, 112, 68), rgb(172, 101, 59) }, Finial = GOLD, Window = { rgb(242, 176, 88), rgb(228, 158, 74) },
 		},
 		Marble = {
 			Wall = { rgb(238, 233, 222), rgb(227, 220, 206), rgb(246, 242, 233), rgb(232, 226, 212) },
@@ -134,7 +139,8 @@ return {
 			InnerLow = { rgb(248, 244, 236), rgb(240, 235, 225) }, InnerBand = GOLD, Ladder = DARK_LADDER, Beam = { rgb(250, 246, 239), rgb(242, 237, 228) },
 			Fill = { rgb(204, 196, 184), rgb(190, 182, 170) },
 			Roof = { rgb(224, 94, 118), rgb(208, 82, 106), rgb(238, 116, 138) }, RoofEdge = GOLD,
-			Eave = GOLD, Finial = GOLD, Window = { rgb(255, 220, 146), rgb(255, 212, 130) },
+			Cloth = { rgb(214, 80, 106), rgb(196, 68, 94) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
+			Eave = GOLD, Finial = GOLD, Window = { rgb(244, 194, 114), rgb(230, 177, 96) },
 		},
 	},
 
@@ -174,12 +180,35 @@ return {
 		Chunk = 0.12, -- this share of a part lost at once breaks out as one lump, pushed harder
 		HitsEvery = 0.35, -- a new hit changes the order at most this often
 		HitsKept = 5, HitApart = 2, -- the last hits that count, and how far apart (studs) they must be to count as two
-		Loose = 10, LooseTilt = 4, LooseShift = 0.05, -- the next cubes to go sit crooked (degrees, studs)
+		LooseTilt = 4, LooseShift = 0.05, -- the next cubes to go (Quality.Loose) sit crooked (degrees, studs)
+		Chips = 3, ChipEvery = 0.3, -- a hit its own cubes can't answer at once: so many loose ones fly off, at most this often
 		Share = 0.3, -- of the room left in the air, what one part may use in one tick; the rest of its cubes just go or come
 		AtOnce = 0.4, -- more than this share of a part in one go: without lighting up first
 		Spare = 45, Fill = 0.85, -- parts kept free under Quality.Singles; a broken section is drawn stone by stone while no more
 		-- than this share of the rest is used (stones break into more pieces later on)
+		Rising = 2, -- times Quality.Singles while a part builds itself up (after the wave: no monsters then)
+		-- What is quiet is merged again, broken as it is: all of a part that nothing has hit for Quiet seconds; every SetEvery
+		-- seconds, while it takes hits, all but the sections the next Ahead (share) of its cubes go from. When it saves SetFrom parts
+		Quiet = 1.2, SetEvery = 0.8, Ahead = 0.08, SetFrom = 6,
+		Step = 0.3, FarStep = 0.6, -- a part there is no room for single stones for changes this often at most; one that is too far away
+		CloseEvery = 0.4, CloseLeast = 25, -- how often "too far away" (Quality.Close) is set anew by the room there is, studs at least
 		Slice = 0.003, -- seconds a frame for all of this: what doesn't fit waits for the next frame, the longest waiting first
+		Forget = 12, -- seconds a part has to be whole and quiet until its single cubes go (1 to 2 MB each)
+	},
+	-- A whole part that comes down (what held it up broke) or goes back up after the wave, and how one arrives that somebody else
+	-- or a saved design puts up
+	Drop = {
+		Gravity = 110, Longest = 1.1, -- studs/s2; seconds at most
+		UpSeconds = 0.8, -- back up to its place
+		Dip = 0.5, DipSeconds = 0.22, -- studs it sinks in as it lands, and springs back
+		From = 14, Every = 0.05, -- arriving: from so many studs up, one after the other (seconds; the lowest first)
+		Fresh = 2, -- seconds after it was built that a part counts as new
+	},
+	-- What slides: a gate's grate and the bars in a doorway whose other side is down
+	Slide = {
+		Every = 0.12, -- seconds between two looks at who is near
+		Seconds = 0.45, -- all the way up or down
+		Near = 9, Clear = 16, -- in a fight it goes up for this player within Near studs, unless a monster is within Clear studs
 	},
 	Fall = {
 		Gravity = 62, -- studs/s2
@@ -197,33 +226,44 @@ return {
 	Fx = {
 		Far = 220, -- studs from the camera: farther (or off screen) cubes just go and come, no flying ones
 		Near = 40, -- closer than this counts as on screen
-		DustEvery = 0.12, DustPuffs = 6, Dust = 7, -- seconds between puffs, puffs that can hang at once, particles each
+		DustEvery = 0.12, DustPuffs = 12, Dust = 7, -- seconds between puffs, puffs that can hang at once, particles each
 		SoundEvery = 0.16,
 		BreakSound = "Break", BreakVolume = 0.6, -- names in Data.Audio.Sfx; volumes x theirs
 		BuildSound = "AssembleTick", BuildVolume = 0.5, DoneSound = "AssembleLock", DoneVolume = 0.6,
+		LandSound = "LogThud", LandVolume = 1, LandDust = 16, -- a whole part comes down
+		SlideSound = "AssembleStart", SlideVolume = 0.35, ClangSound = "AssembleLock", ClangVolume = 0.45, -- grates and bars
 	},
 
-	-- The meshes of whole parts and whole sections (Controllers.CastleCubes.Bake). They are made in Studio by
-	-- tools/castle/bake_looks.luau and kept in ReplicatedStorage; what isn't there is merged on the player's machine, section
-	-- by section, the way the monsters' parts are; if Roblox can't do that either, it is drawn as plain boxes.
+	-- The meshes of whole looks (Controllers.CastleCubes.Bake). They are made in Studio by tools/castle/bake_looks.luau and kept
+	-- in ReplicatedStorage; what isn't there is merged on the player's machine, the way the monsters' parts are, and so is
+	-- what is left of a broken part; if Roblox can't do that either, it is drawn as plain boxes.
 	-- (ADMIN > TOOLS "Cube test: baked / merged / boxes" goes through the three.)
 	Bake = {
 		Folder = "CastleLooks", -- in ReplicatedStorage
-		WholeFidelity = "Automatic", SectionFidelity = "Precise", -- RenderFidelity: Automatic = simpler far away
+		WholeFidelity = "Automatic", Fidelity = "Precise", -- RenderFidelity: Automatic = simpler far away; the second for what is merged here
 		Merge = true, -- merge on the player's machine what isn't baked
 		Most = 90, -- boxes in one merge (a piece of furniture with more becomes two parts)
-		Gap = 0.05, -- seconds between two of those
-		Slice = 0.002, -- seconds a frame for working out new looks
+		SetMost = 150, SoonMost = 80, -- the same for what is left of a broken part: at rest, and where it is being hit
+		Gap = 0.05, SoonGap = 0, -- seconds between two of those; when a part waits for it
+		Together = 3, -- merges under way at once when a part waits for them
+		SlowFrame = 1 / 40, Rest = 2, -- while frames take longer than this, a merge is followed by a rest of so many times its length
+		Patience = 60, -- the nearest part gets its merge first, but a second of waiting counts for so many studs
+		Slice = 0.002, Many = 6, ManySlice = 0.005, -- seconds a frame for working out new looks; with so many parts waiting
+		Wait = 6, -- seconds a part keeps its old looks at most while its new ones are being merged
+		-- which looks these are: tools/castle/looks_tests.luau works it out again and says what belongs here when a look has changed
+		Version = 0,
 	},
 
 	-- Caps by quality: High = the player's graphics slider at 8 or more, Low = Settings > Performance, Phone = touch only.
-	-- Singles = parts in broken sections (over it they are drawn in few rough boxes), Moving = cubes in the air (over it they
-	-- just go or come), Setup = parts placed a frame, Rooms = the nearest ones that are furnished, Hot / Dust = on or off
+	-- Singles = parts in broken sections: what is being hit is drawn stone by stone up to so many, over it a part crumbles in
+	-- steps, as one mesh (CastleCubes.Draw); Close = studs from the camera a part is drawn stone by stone at all, Loose = cubes
+	-- that sit crooked in a broken part, Moving = cubes in the air (over it they just go or come), Setup = parts placed a frame,
+	-- Rooms = the nearest ones that are furnished, Hot / Dust = on or off
 	Quality = {
-		High = { Singles = 3000, Moving = 280, Setup = 260, Rooms = 14, Hot = true, Dust = true },
-		Normal = { Singles = 2000, Moving = 180, Setup = 180, Rooms = 9, Hot = true, Dust = true },
-		Low = { Singles = 500, Moving = 50, Setup = 80, Rooms = 2, Hot = false, Dust = false },
-		Phone = { Singles = 700, Moving = 70, Setup = 80, Rooms = 4, Hot = true, Dust = true },
+		High = { Singles = 1800, Close = 170, Loose = 10, Moving = 280, Setup = 260, Rooms = 14, Hot = true, Dust = true },
+		Normal = { Singles = 1100, Close = 140, Loose = 6, Moving = 180, Setup = 180, Rooms = 9, Hot = true, Dust = true },
+		Low = { Singles = 130, Close = 60, Loose = 0, Moving = 50, Setup = 80, Rooms = 2, Hot = false, Dust = false },
+		Phone = { Singles = 400, Close = 90, Loose = 3, Moving = 70, Setup = 80, Rooms = 4, Hot = true, Dust = true },
 	},
 	-- Furniture in the rooms (Controllers.CastleCubes.Decor; the pieces: Data.CastleFurniture)
 	Decor = {
@@ -250,6 +290,7 @@ return {
 	Build = {
 		Step = 3, Unit = 6, Rows = 16, Levels = 8, -- (Levels: 8 storeys, 96 studs)
 		Door = { Width = 6, Top = 12 }, -- a doorway: cubes wide, and the row it reaches up to
+		FlatFace = 12, -- a round tower's side is flat for this many cubes where a part joins it
 		Hatch = 6, -- a hatch is this many cubes square
 		Ladder = 1.5, -- studs a ladder is wide and deep (a whole number of cubes)
 		Landing = 5, -- cubes in front of a doorway that a hatch keeps clear of (3.75 studs)
@@ -296,7 +337,7 @@ return {
 				Name = "Square tower", Cells = { 18, 16, 18 }, Body = "Hollow", Top = true, Mounts = "All", Inset = 1.6, Cost = 1, Health = 0.9,
 				Inside = { 2, 2, 16, 16 }, Floor = 1, Ceiling = 15, Doors = { { 2, 16 }, { 2, 16 }, { 2, 16 }, { 2, 16 } },
 			},
-			Bridge = { Name = "Bridge", Cells = { 24, 16, 6 }, Body = "Arch", Deck = 13, Top = true, Hangs = true, Mounts = "Top", Cost = 1, Health = 0.6 },
+			Bridge = { Name = "Bridge", Cells = { 24, 16, 6 }, Body = "Arch", Reach = 26, Deck = 13, Top = true, Hangs = true, Mounts = "Top", Cost = 1, Health = 0.6 },
 			Stairs = { Name = "Stairs", Cells = { 6, 16, 24 }, Body = "Stairs", Run = 18, Cost = 1, Health = 0.5 },
 		},		-- the colours of the plain boxes (GameConfig.Castle.Plain)
 		Plain = {
@@ -307,7 +348,8 @@ return {
 	},
 
 	-- ADMIN > TOOLS "Castle" (Services.CastleService Sample), and the picture docs/design-review/castle/step1.jpg:
-	-- { shape, X, Z, storey, quarter turns } in steps of 2.25 studs from the map centre, in building order
+	-- { shape, X, Z, storey, quarter turns, style, roof } in steps of 2.25 studs from the map centre, in building order (no style:
+	-- the player's own). Summit is also what the cube test puts up (Services.CastleTest)
 	Samples = {
 		-- four corner towers, walls between them, a gate, a keep in the yard, a bridge from it to the wall
 		Ring = {
@@ -328,6 +370,37 @@ return {
 			{ "TowerSquare", -6, -6, 1 }, { "TowerSquare", 0, -6, 1 }, { "TowerSquare", -6, 0, 1 }, { "TowerSquare", 0, 0, 1 },
 			{ "Room", -4, -4, 2 }, { "TowerRound", -4, -4, 3 }, { "TowerSquare", -16, -4, 1 }, { "TowerSquare", 10, -2, 1 },
 		},
+		-- 60 parts: a stone curtain wall with a tall gatehouse, slanted at the back, round a marble palace that climbs to one high
+		-- tower; bridges from the palace to the walls, stairs up from the yard
+		Summit = {
+			Open = { "29@1", "30@1" }, -- the doors of the palace (ways opened by hand: Util.CastlePlan)
+			{ "TowerRound", -26, -22, 0, 0, "Stone" }, { "Wall", -18, -19, 0, 0, "Stone" }, { "TowerSquare", -10, -22, 0, 0, "Stone" },
+			{ "Gate", -4, -21, 0, 0, "Stone" }, { "TowerSquare", 4, -22, 0, 0, "Stone" }, { "Wall", 10, -19, 0, 0, "Stone" },
+			{ "TowerRound", 18, -22, 0, 0, "Stone" },
+			{ "Wall", 22, -14, 0, 1, "Stone" }, { "Wall", 22, -6, 0, 1, "Stone" }, { "Wall", 22, 2, 0, 1, "Stone" }, { "SlantWall", 16, 10, 0, 3, "Stone" },
+			{ "Wall", 8, 16, 0, 0, "Stone" }, { "Wall", 0, 16, 0, 0, "Stone" }, { "Wall", -8, 16, 0, 0, "Stone" }, { "Wall", -16, 16, 0, 0, "Stone" },
+			{ "SlantWall", -24, 10, 0, 2, "Stone" }, { "Wall", -24, 2, 0, 1, "Stone" }, { "Wall", -24, -6, 0, 1, "Stone" }, { "Wall", -24, -14, 0, 1, "Stone" },
+			-- the gatehouse and the front towers
+			{ "TowerSquare", -10, -22, 1, 0, "Stone" }, { "TowerSquare", 4, -22, 1, 0, "Stone" }, { "Bridge", -4, -20, 1, 0, "Stone" },
+			{ "TowerSquare", -10, -22, 2, 0, "Timber", "Pointed" }, { "TowerSquare", 4, -22, 2, 0, "Timber", "Pointed" },
+			{ "TowerRound", -26, -22, 1, 0, "Stone" }, { "TowerRound", 18, -22, 1, 0, "Stone" },
+			{ "TowerRound", -26, -22, 2, 0, "Timber", "Pointed" }, { "TowerRound", 18, -22, 2, 0, "Timber", "Pointed" },
+			-- the palace
+			{ "Room", -8, -2, 0, 0, "Marble" }, { "Room", 0, -2, 0, 0, "Marble" }, { "Room", -8, 6, 0, 0, "Marble" }, { "Room", 0, 6, 0, 0, "Marble" },
+			{ "TowerSquare", -14, 1, 0, 0, "Marble" }, { "TowerSquare", 8, 1, 0, 0, "Marble" },
+			{ "Bridge", -22, 3, 0, 0, "Marble" }, { "Bridge", 14, 3, 0, 0, "Marble" },
+			{ "Room", -8, -2, 1, 0, "Marble" }, { "Room", 0, -2, 1, 0, "Marble" }, { "Room", -8, 6, 1, 0, "Marble" }, { "Room", 0, 6, 1, 0, "Marble" },
+			{ "TowerSquare", -14, 1, 1, 0, "Marble" }, { "TowerSquare", 8, 1, 1, 0, "Marble" },
+			{ "TowerSquare", -14, 1, 2, 0, "Marble" }, { "TowerSquare", 8, 1, 2, 0, "Marble" },
+			{ "TowerSquare", -14, 1, 3, 0, "Marble", "Pointed" }, { "TowerSquare", 8, 1, 3, 0, "Marble", "Pointed" },
+			{ "TowerSquare", -8, -2, 2, 0, "Marble", "Pointed" }, { "TowerSquare", 2, -2, 2, 0, "Marble", "Pointed" },
+			{ "Room", -4, 6, 2, 0, "Marble" }, { "Room", -4, 6, 3, 0, "Marble" }, { "TowerRound", -4, 6, 4, 0, "Marble" }, { "TowerRound", -4, 6, 5, 0, "Marble", "Pointed" },
+			-- the wall is higher at the back
+			{ "SlantWall", 16, 10, 1, 3, "Stone" }, { "SlantWall", -24, 10, 1, 2, "Stone" }, { "Wall", 8, 16, 1, 0, "Stone" }, { "Wall", 0, 16, 1, 0, "Stone" },
+			{ "Wall", -8, 16, 1, 0, "Stone" }, { "Wall", -16, 16, 1, 0, "Stone" },
+			-- up from the yard
+			{ "Stairs", 20, -12, 0, 0, "Stone" }, { "Stairs", -22, -12, 0, 0, "Stone" },
+		},
 	},
 
 	HighFrom = 8, -- the graphics slider from which "High" counts
@@ -341,15 +414,26 @@ return {
 		Step = 0.2, -- seconds between two hits
 		HitHeight = 3, -- studs above the part's foot: a monster's height
 		Settle = 12, -- whole and quiet first: the looks get merged, and the numbers to compare with
-		Crumble = 6, Hold = 3, HoldAt = 0.01, Gone = 2, Rebuild = 4, Rest = 2, -- seconds of each phase
+		Crumble = 6, Hold = 3, HoldAt = 0.01, Gone = 3, Rebuild = 4.5, Rest = 2, -- seconds of each phase
 		Rounds = 3,
-		-- 60 parts: a square of rooms and walls round the plaza
 		Empty = 3, -- seconds before they stand: the frame time without them
-		Side = 7, -- parts along one side between two corners (odd: a tower stands in the middle)
-		Towers = 5, MiddleTowers = 4, -- storeys of the corner towers and of those in the middle of a side
-		Styles = { "Stone", "Timber", "Sandstone", "Marble" }, -- one per side
+		Castle = "Summit", -- the 60 parts (Samples)
+		Breaking = 5, -- parts that take hits: those on the ground nearest to the player
+		Half = 3, HalfAt = 0.5, HalfHold = 6, -- then every third part of the castle is half broken for so long, and comes back
 		Tiers = { 1, 4, 7, 10, 2, 5, 8, 3, 6, 9 }, -- how rich the rooms are furnished, one after the other
-		Breaking = 5, -- parts that take hits
-		OneAway = 30, -- studs in front of the player for "one wall" and "rooms to walk in"
+		OneAway = 34, -- studs in front of the player for the two small ones; what they are, as in Samples, their front at the player:
+		-- a piece of wall and a gate, a tower with two rooms on top; the ground floor breaks, the rest falls
+		One = {
+			Break = { 1, 2, 3 },
+			{ "Gate", -4, 0, 0, 0, "Stone" }, { "Wall", 4, 1, 0, 0, "Stone" }, { "TowerSquare", -10, -1, 0, 0, "Stone" },
+			{ "TowerSquare", -10, -1, 1, 0, "Timber" }, { "TowerSquare", -10, -1, 2, 0, "Timber", "Pointed" },
+		},
+		-- rooms to walk through: a gate into a row of four, one per style, stairs up at the end, a tower with a ladder behind
+		Rooms = {
+			Open = { "2@1", "4@1" },
+			{ "Room", -16, 0, 0, 0, "Stone" }, { "Room", -8, 0, 0, 0, "Timber" }, { "Room", 0, 0, 0, 0, "Sandstone" }, { "Room", 8, 0, 0, 0, "Marble" },
+			{ "TowerRound", 0, 8, 0, 0, "Sandstone" }, { "TowerRound", 0, 8, 1, 0, "Sandstone", "Pointed" }, { "TowerSquare", -7, 8, 0, 0, "Timber" },
+			{ "TowerSquare", -7, 8, 1, 0, "Timber", "Pointed" }, { "Stairs", 16, 0, 0, 0, "Marble" },
+		},
 	},
 }

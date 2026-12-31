@@ -485,7 +485,28 @@ Plan, critique and pictures: `castle/build-screen/NOTE.md`; what it shares with 
 - **Friends' ghosts:** `Controllers.CastleHands`, `Util.CastleHand` (what a player holds as a short text, player attribute `CastleHand`, `Remotes.CastleHand`), a colour and a name each, only while your own screen is open.
 - **Bridge at a room's corner:** clicks on a step further in, where the door fits (`Castle.Snap.NoDoor`).
 - **More tests:** `design_tests.luau`, `hands_tests.luau` (both also `touch`).
-- **Not yet:** the cube looks, styles (LOOK is hidden), special rooms, the balance fit. Keep the switch off.
+- **Not yet:** styles (LOOK is hidden), special rooms, the balance fit. Keep the switch off.
+
+### Castle step 3: all eight shapes in cubes (2026-12-31, in `src/`, not in Studio yet; behind `Castle.On = false`, plain boxes until `Castle.Plain = false`; D39)
+Plan `castle/BUILD.md` Part H, critique and pictures `castle/looks/NOTE.md`. Wall, slanted wall, gate, room, round and square tower, bridge, stairs in stone, timber, sandstone and marble, with battlements, pointed
+roofs, doorways anywhere along a side, hatches with ladders, bars and lids while the neighbour is down, walled-up doorways; no window or battlement where parts touch.
+- **New:** `Util.CastleShapes`, `CastleLay`, `CastleSeams` (what lies round a part, as one text attribute), `CastleSketch` (a part in at most 40 boxes: ghost, shelf, saved castles, friends' ghosts),
+  `Controllers.CastleCubes.Bars`. `CastleService` writes `Seams`, `Bars`, `Lids`, `Carry` on each part.
+- **Never half done on screen:** a change is made ready out of sight and shown in one frame (before, a slow phone could show holes for up to 7.5 s).
+- **Meshes:** `tools/castle/bake_looks.luau` in Studio makes about 500 looks (12 to 15 MB, an estimate). What isn't baked is merged on the player's machine.
+- **Tests:** `cube_tests.luau k/10`, `controller_sim.luau k/200` (k = 2 to 56), pictures by `shapes_export`, `castles_export`, `sketch_export`.
+- **Few parts** (commit dd20fc0): only what is being hit is drawn stone by stone, the rest of a broken part is merged again about 2 s after its last hit; parts far away or over the limit crumble in bigger bites
+  (every 2 s, phone 4 s); chips and dust answer every hit at once. 60 parts, a third half broken: at rest 730 parts on Normal, 669 on a phone (was 4,628 and 4,041); six parts being hit 1,580 and 936.
+  Knobs: `Data.CastleParts` `Bake` and `Quality`. ADMIN "Cube test" prints what a merge really takes.
+- **Known:** towers and gates are empty inside (being furnished); bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000).
+
+### Turrets that work together: coats and set-offs (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Combos = false`)
+Plan, table of all 54 turrets, rooms and limits: `castle/COMBOS.md`; pictures `castle/combos/`. A monster wears one coat at a time (Burning, Wet, Frosted, Tarred); another turret sets it off: heavy things break the ice (a log in
+a row, the moon in a ring, a boulder in chips, the mousetrap in two), fire lights tar, wind and throws carry fire on, food beside a fire goes off at once, lightning jumps from wet ones.
+- **Code:** `Shared.Data.Combos` (every number, what each of the 54 is and does), `Services.Combos`, calls in `TurretActs` (`t:FireAt`, `t:Cooked`, `opts.Extra`), `TurretFx.Coats`, `TurretFx.SetOffs`, `EnemyHitReactController.Coat`.
+- **Strength:** paid from a purse of its own, one combo about 1.3x, all together at most 1.6x; piloting doesn't multiply it. Lightning on wet monsters is 2x today and about 1.3x with the switch on. Measure: `tools/turrets/combo_bench.luau`.
+- **Not measured:** what cubes on 300 walking monsters cost in Roblox.
+- **Next:** Kitchen, Forge, Windmill, Water Spout; the 55 structures we have become the eight rooms and also give their look.
 
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
 Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jpg` (plain boxes, not the look).
@@ -534,7 +555,22 @@ How, numbers and pictures: `castle/turrets/NOTE.md` "Many shows at once".
 The Fisherman (hook one, swing it, drop it on the others), Jack-in-the-Box (turn his handle in circles, POP), Hornet Hive (the swarm is your cursor), The Frog King (tongue, then JUMP and bounce).
 Films and critique: `docs/design-review/piloting/NOTE.md` "The Rares". New: `Util.PilotMoves` (something that goes after your pointer, the same on server and client), `Controllers.PilotAim` (camera
 over the shoulder, the spot in the middle), `TurretFx.Heads`, `k:Label(text)` (the button's word changes). With a pilot the hive needs 10 kills or 150 stings for a new hornet.
-- **Known:** on phones Jack's box lies partly under the menu tiles and the POP button (being fixed); the cap of 2.25x total damage comes with the next lot of ways.
+- **Known:** on phones Jack's box lies partly under the menu tiles and the POP button (being fixed); the hive is still off (1.34x idle without a wall, 2.35x perfect on a 24-stud wall).
+
+### Piloting: the other Commons and Uncommons (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+Rock Goat (hold for a run-up, the further the ring the bigger the boulder), Spring Glove (a line shows who you hit and where they fly), Giant Mousetrap (hold it open, let go before the cheese is gone), Log
+Roller (the fourth log sends them all rolling: TIMBER!), Popcorn Pot (keep the heat in the gold), Banana Monkey (he surfs from banana to banana), Giant Yo-Yo (a flail on a string), Chicken Coop (draw a line
+of corn, the hens lay along it, set the eggs off). 15 of 54 have their way now. Table of damage and critique: `docs/design-review/piloting/NOTE.md`.
+- **Total damage:** `Act.Pilot.Crowd` (the share paid for hitting many at once) makes the gauge true: about 1.5x idle, 2x average, at most about 2.25x perfect of the same turret with nobody on it. Measure
+  and set it with `bench.luau <Id> -pAll`.
+- **Phone check:** `cockpit_tests.luau` plays every way with a thumb on 844 x 390 and fails when what you play with lies under the menu tiles, the round button or GET OFF.
+- **Name traps** (a show field called `s.Big` stopped every turret show): the list at the end of `docs/design-review/piloting/PLAN.md`.
+
+### Piloting: Giant Cat, Baby Volcano, Hungry Chest (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+The cat runs after your laser dot and pounces when you hold it still; you pat the volcano's back until it burps over the ring; you sit in the chest's mouth, throw three coins as a trail and bite. Rules shared by
+server and client in `Util.PilotTricks` (Cat, Gas, Bite, Trail); big show parts in `TurretFx.CatRun` and `TurretFx.ChestMaw`; numbers in `Act.Pilot` of each turret (`Patience`: seconds of waiting that still count as
+playing, only the chest has it). 18 of 54 have their way now.
+- **Total damage** (`bench -pAll`): idle about 1.5x, average 1.9 to 2.1x, perfect 2.0 to 2.2x. The chest hardly rewards perfect hands (2.13 against 2.09).
 
 ### New turrets, group 3b, second half (2026-12-31, in `src/`, not in Studio yet; D40)
 MoonWinch, LandWhale, FlyingSaucer, StarBear (Cosmic), Playtime (Infinite); pictures and critique: `castle/turrets/group-3b-4.jpg`, `-5.jpg`, `-6.jpg`, `NOTE.md`. 50 of the 54 are

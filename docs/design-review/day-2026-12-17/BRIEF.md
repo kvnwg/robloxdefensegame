@@ -1059,9 +1059,29 @@ optimally"). All shows on a client share one budget, nothing is moved that can't
 **Check:** TESTING "Many turret shows at once". This part is about numbers: before / after frame times into `STUDIO.md`, desktop and phone.
 
 ## Part 37: castle step 2, saved castles and friends' ghosts (added 2026-12-31, after Part 36)
-FIXES line "but what i also want to give the players is freedom...". **Sync Parts 33 to 37 in one go:** `git diff --name-status b7c72df 5aee507 -- src` with the game stopped, then `verify_export.py`
+FIXES line "but what i also want to give the players is freedom...". **Sync Parts 33 to 41 in one go:** `git diff --name-status b7c72df eb38e91 -- src` with the game stopped, then `verify_export.py`
 (this replaces the ranges in those parts). New here: `Shared.Util.CastleHand`, `Controllers.CastleHands`, `Controllers.CastlePicture`. **`GameConfig.Castle.On` stays false** in what is saved.
 **Check:** TESTING "Castle step 2: the build screen" steps 17 to 19, desktop and phone, pictures `castle/build-screen/saved-desktop.jpg`, `saved-phone.jpg`, `friends.jpg`.
+
+## Part 38: piloting, the other Commons and Uncommons (added 2026-12-31, after Part 37)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it. its unique per turret...". Rock Goat, Spring Glove, Giant Mousetrap, Log Roller, Popcorn Pot, Banana Monkey, Giant Yo-Yo, Chicken
+Coop; also the gauge now tells the truth about damage. **Sync:** with Parts 33 to 37 (see there); eight new files in `Controllers.TurretPilots`. `NewTurrets` stays false.
+**Check:** TESTING "Piloting: the other Commons and Uncommons", desktop, phone and gamepad, filmed, at least two critique rounds. These are the ones every new player gets in the first hour: take the most care here.
+
+## Part 39: castle step 3, all shapes in cubes (added 2026-12-31, after Part 38)
+FIXES lines "i want theem to be made of voxels and actualyl crumble as they are being destroyed", "and then rebuild when they regen", "i want it to feel like a gaem where u can actualyl build a sick looking castle...".
+**Sync:** with Parts 33 to 38 (see Part 37). The 20 or so files of this part belong together (`CastleService` needs `CastleSeams`). Then run `tools/castle/bake_looks.luau` until it says "all baked" and save the place.
+What is saved keeps `Castle.On = false` and `Castle.Plain = true`.
+**Check:** TESTING "Castle step 3: all shapes in cubes", real screenshots into `castle/looks/`, desktop and phone, day and night, at least two critique rounds; numbers into `STUDIO.md`.
+
+## Part 40: piloting the Giant Cat, the Baby Volcano and the Hungry Chest (added 2026-12-31, after Part 39)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it...".
+**Sync:** with Parts 33 to 39 (see Part 37).
+**Check:** TESTING "Piloting the cat, the volcano and the chest", desktop and phone, real screenshots into `docs/design-review/piloting/`, at least two critique rounds.
+
+## Part 41: turrets that work together, step 1 (added 2026-12-31, after Part 40)
+FIXES line "the structures don't work togther  and neither do the turrets...". **Sync:** with Parts 33 to 40 (see Part 37). What is saved keeps `GameConfig.Combos = false`.
+**Check:** TESTING "Turrets that work together", desktop and phone, real screenshots into `castle/combos/`, at least two critique rounds; the cost of coats on 300 monsters into `STUDIO.md` first.
 
 The rest of the castle, the switch to the new turrets and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.

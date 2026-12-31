@@ -9,6 +9,8 @@
 --   hit limits    one hit does at most Data.TurretActRules Hit seconds of its DPS to one monster. Only health running out kills.
 --   Grit          every hold, move, slow and Take goes through EnemyService, which pays it from the monster's grit.
 --   show          t:Show is batched, capped and sent once a frame; t:Set is a model attribute.
+--   combos        coats on monsters and what sets them off (Services.Combos; only with GameConfig.Combos): a hit with opts.Extra = true
+--                 is paid from the turret's combo purse, hits as hard with a pilot as without, and sets nothing off itself.
 -- Range, sight (D38), weather, augments, upgrades, Rebirth Stats and manning (D27) are TurretService's (TurretService.Kit).
 -- An error in one act is reported once and never stops the others.
 local RS = game:GetService("ReplicatedStorage")
@@ -31,6 +33,7 @@ local TurretService = require(script.Parent.TurretService)
 local TurretHelpers = require(script.Parent.TurretHelpers)
 local TurretFilm = require(script.Parent.TurretFilm)
 local Onlookers = require(script.Parent.Onlookers)
+local Combos = require(script.Parent.Combos)
 local Kit = TurretService.Kit
 
 local RIDE = require(Data:WaitForChild("Manning")).Ride
@@ -295,6 +298,7 @@ end
 
 -- the seconds there are for a hit: at most `want` from the shot, or from the purse. pay(s) takes s of them (less than 0: back)
 local function wallet(t, want, opts)
+	if opts and opts.Extra then return Combos.Wallet(t, want) end
 	local shot = opts and opts.Shot
 	if shot then
 		local there = math.min(want, shot.Left)
@@ -306,19 +310,19 @@ end
 -- One hit of `secs` seconds of DPS (after the crowd factor). Returns the seconds the hit limit cut off, whether it killed, and
 -- what was left over past its health.
 local function strike(t, m, secs, opts)
-	local boss = m.Data.IsBoss
+	local boss, combos, extra = m.Data.IsBoss, Combos.On(), opts and opts.Extra
 	local cap = TurretRules.Cap(boss, m.Elite ~= nil)
 	local mult = 1
 	local kind = opts and opts.Kind and KINDS[opts.Kind]
 	if kind then
-		if kind.Soaked and os.clock() < (m.SoakUntil or 0) then mult = kind.Soaked end
+		if kind.Soaked and os.clock() < (m.SoakUntil or 0) then mult = combos and Combos.Bolt(t, m, secs, cap - secs) or kind.Soaked end
 		if kind.PutsOut then t:_putOut(m) end
 	end
 	local real = math.min(secs * mult, cap)
 	local cut = secs - real / mult
 	local source = { Player = t.Owner, CoinBonus = t.Obj.Stats.CoinBonus, Kind = "Turret", From = opts and opts.From or t.Pos,
 		Single = opts and opts.Single or nil, Taker = t.Obj }
-	local unit = t.Dps * (boss and t._boss or 1)
+	local unit = t.Dps * (boss and t._boss or 1) / (extra and t._boost or 1)
 	if real * unit <= 0 then return cut, false, 0 end
 	local killed, over = Kit.Hit(t.Obj, m, real * unit, source)
 	t._hitAt = os.clock()
@@ -327,8 +331,10 @@ local function strike(t, m, secs, opts)
 		if m.Health <= 0 then t._kills += 1 end
 	end
 	TurretFilm.Note(t, m.Position, real)
-	if TurretActs.Watch then TurretActs.Watch(t, m, real, killed) end
-	return cut, killed, killed and (over or 0) / unit or 0
+	if TurretActs.Watch then TurretActs.Watch(t, m, real, killed, opts) end
+	over = killed and (over or 0) / unit or 0
+	if combos and not extra then Combos.Landed(t, m, opts, real, over) end
+	return cut, killed, over
 end
 
 -- overkill hops on to the nearest monster, which may die and pass it on (D8 Spill); under the same hit limits
@@ -356,13 +362,14 @@ end
 -- Hits one monster with `seconds` of the turret's DPS, paid from the purse (or opts.Shot). It gets less when the purse has
 -- less, and never more than the hit limit (the rest goes back). Returns the seconds paid and whether it died.
 -- A monster that needed less leaves the rest in the shot, or it hops on (D8 Spill).
--- opts = { Shot, Kind ("Fire", "Lightning", ... Data.TurretActRules Kinds), Single (a front shield blocks part of it), From }
+-- opts = { Shot, Kind ("Fire", "Lightning", ... Data.TurretActRules Kinds), Single (a front shield blocks part of it), From,
+--   Extra (a combo's: see above) }
 function T:Hurt(m, seconds: number, opts): (number, boolean)
 	local taken = m.Gone and m.Gone.By == self.Obj and EnemyService:IsAlive(m)
 	if not (seconds > 0) or not (alive(m) or taken) then return 0, false end
 	local there, pay = wallet(self, seconds, opts)
 	if there <= 0 then return 0, false end
-	local shot, f = opts and opts.Shot, nil
+	local shot, extra, f = opts and opts.Shot, opts and opts.Extra, nil
 	if shot then
 		if shot.Hit[m] then f = TurretRules.Factor(math.max(shot.N, 1), self.A.Full, self._most) else
 			shot.Hit[m] = true
@@ -371,7 +378,7 @@ function T:Hurt(m, seconds: number, opts): (number, boolean)
 		end
 		if shot.Of then f = TurretRules.Factor(math.max(shot.Of, 1), self.A.Full, self._most) end
 	else
-		f = TurretRules.Factor(1, self.A.Full, self._most)
+		f = extra and 1 or TurretRules.Factor(1, self.A.Full, self._most)
 	end
 	pay(there)
 	local at = m.Position
@@ -379,8 +386,9 @@ function T:Hurt(m, seconds: number, opts): (number, boolean)
 	if cut > 0 then pay(-cut / f) end
 	if over > 0 then
 		-- what it didn't need: a boulder keeps it and rolls on with it; anything else hops to the next monster
-		if shot then pay(-over / f) else hop(self, at, over, { [m] = true }, opts) end
+		if shot or extra then pay(-over / f) else hop(self, at, over, { [m] = true }, opts) end
 	end
+	if not extra and Combos.On() then Combos.Done(self) end
 	return there - cut / f, killed
 end
 
@@ -394,14 +402,14 @@ function T:Share(list, seconds: number, opts): (number, number)
 	if n == 0 or not (seconds > 0) then return 0, 0 end
 	local there, pay = wallet(self, seconds, opts)
 	if there <= 0 then return 0, 0 end
-	local shot, f = opts and opts.Shot, nil
+	local shot, extra, f = opts and opts.Shot, opts and opts.Extra, nil
 	if shot then
 		for _, m in ipairs(hit) do
 			if not shot.Hit[m] then shot.Hit[m] = true shot.N += 1 end
 		end
 		f = TurretRules.Factor(math.max(shot.Of or shot.N, 1), self.A.Full, self._most)
 	else
-		f = TurretRules.Factor(n, self.A.Full, self._most)
+		f = extra and 1 or TurretRules.Factor(n, self.A.Full, self._most)
 	end
 	pay(there)
 	-- what each gets, in seconds after the factor; those at their limit leave the rest to the others
@@ -429,12 +437,15 @@ function T:Share(list, seconds: number, opts): (number, number)
 			local cut, killed, over = strike(self, m, get[i], opts)
 			total += cut
 			if killed then kills += 1 end
-			if over > 0 then hop(self, at, over, skip, opts) end
+			if over > 0 then
+				if extra then total += over else hop(self, at, over, skip, opts) end
+			end
 		else
 			total += get[i] -- (it died of an earlier one's overkill, or in an explosion)
 		end
 	end
 	if total > 1e-6 then pay(-total / f) end
+	if not extra and Combos.On() then Combos.Done(self) end
 	return n, kills
 end
 
@@ -462,18 +473,31 @@ function T:Line(a: Vector3, b: Vector3, width: number, seconds: number, opts): (
 end
 
 ---------------------------------------------------------------- fire and water
-local burning = {} -- [monster] = { [t] = { Left (seconds of DPS still to come), Ends } }
+local burning = {} -- [monster] = { [t] = { T = t, Left (seconds of DPS still to come), Ends, F (its factor) } }; a combo's under [t._combo], Extra = true
+local TICK, EXTRA = { Tick = true }, { Extra = true, Tick = true }
+
+-- the rest of a fire that is out goes back to where it came from
+local function back(rec)
+	if rec.Extra then Combos.Earn(rec.T, rec.Left) else rec.T:_earn(rec.Left / rec.F) end
+end
 
 -- Sets a monster on fire: `seconds` of the turret's DPS in all, spread over `over` seconds, paid now from the purse (or
 -- opts.Shot). One fire per turret and monster: lighting it again only tops it up. Soaked monsters don't burn.
 function T:Burn(m, seconds: number, over: number, opts): boolean
-	local now = os.clock()
-	if not alive(m) or (KINDS.Fire.NotSoaked and now < (m.SoakUntil or 0)) then return false end
-	local by = burning[m]
-	local rec = by and by[self]
+	local now, extra, combos = os.clock(), opts and opts.Extra, Combos.On()
+	if not alive(m) then return false end
+	if combos and not extra then
+		if Combos.Lit(self, m, seconds) then return false end -- (it only dried or thawed it)
+	elseif KINDS.Fire.NotSoaked and now < (m.SoakUntil or 0) then
+		return false
+	end
+	local by, key = burning[m], extra and self._combo or self
+	local rec = by and by[key]
 	local there, pay = wallet(self, seconds, opts)
 	local f = TurretRules.Factor(1, self.A.Full, self._most)
-	if opts and opts.Shot then
+	if extra then
+		f = 1
+	elseif opts and opts.Shot then
 		local shot = opts.Shot
 		if not shot.Hit[m] then shot.Hit[m] = true shot.N += 1 end
 		f = TurretRules.Factor(math.max(shot.Of or shot.N, 1), self.A.Full, self._most)
@@ -488,14 +512,18 @@ function T:Burn(m, seconds: number, over: number, opts): boolean
 		burning[m] = by
 	end
 	if not rec then
-		rec = { Left = 0, Ends = now }
-		by[self] = rec
+		rec = { T = self, Extra = extra, Left = 0, Ends = now }
+		by[key] = rec
 	end
 	rec.Left += need * f
 	rec.F = f
 	rec.Ends = math.max(rec.Ends, now + math.clamp(over, BURN.Min, BURN.Max))
 	m.BurnUntil = math.max(m.BurnUntil or 0, rec.Ends)
 	m.Model:SetAttribute("BurnUntil", workspace:GetServerTimeNow() + m.BurnUntil - now)
+	if combos then
+		Combos.Coat(self, m, "Burning")
+		if not extra then Combos.Done(self) end
+	end
 	return true
 end
 
@@ -503,7 +531,7 @@ function T:_putOut(m)
 	local by = burning[m]
 	if not by then return end
 	burning[m] = nil
-	for t, rec in pairs(by) do t:_earn(rec.Left / rec.F) end
+	for _, rec in pairs(by) do back(rec) end
 	m.BurnUntil = nil
 	m.Model:SetAttribute("BurnUntil", nil)
 end
@@ -515,23 +543,34 @@ function T:Soak(m, s: number)
 	local now = os.clock()
 	m.SoakUntil = math.max(m.SoakUntil or 0, now + s)
 	m.Model:SetAttribute("SoakUntil", workspace:GetServerTimeNow() + m.SoakUntil - now)
+	if Combos.On() then Combos.Coat(self, m, "Wet") end
+end
+
+-- A monster that burns within r studs of a point, or nil (always nil while GameConfig.Combos is off): food there goes off at once.
+-- t:Cooked(m, point, r, seconds) = what goes off there with it, on top of the `seconds` the act does anyway.
+function T:FireAt(point: Vector3, r: number)
+	return Combos.On() and Combos.FireAt(self, point, r) or nil
+end
+function T:Cooked(m, point: Vector3, r: number, seconds: number)
+	if Combos.On() then Combos.Cooked(self, m, point, r, seconds / self._rate) end
 end
 
 local function burnTick(now)
 	for m, by in pairs(burning) do
 		local dead = not EnemyService:IsAlive(m)
-		for t, rec in pairs(by) do
+		for key, rec in pairs(by) do
+			local t = rec.T
 			if dead or not live[t.Obj] then -- (what a copy lit goes on burning when it is something else by now)
-				t:_earn(rec.Left / rec.F)
-				by[t] = nil
+				back(rec)
+				by[key] = nil
 			elseif m.Gone or m.Burrowed then
 				rec.Ends += BURN.Tick -- (nothing burns in there: it goes on when the monster is back)
 			else
 				local ticks = math.max(1, math.floor((rec.Ends - now) / BURN.Tick + 0.5))
 				local s = rec.Left / ticks
 				rec.Left -= s
-				strike(t, m, s, nil)
-				if rec.Left <= 1e-6 then by[t] = nil end
+				strike(t, m, s, rec.Extra and EXTRA or TICK)
+				if rec.Left <= 1e-6 then by[key] = nil end
 			end
 		end
 		if next(by) == nil then burning[m] = nil end
@@ -547,6 +586,7 @@ end
 -- Pushes, pulls or throws it to a point, arc studs high at the top (0: it slides), in s seconds. Returns the studs it moves.
 -- opts = { Over (over walls its arc clears), Flip, OnLand (fn(m)) }
 function T:Move(m, to: Vector3, arc: number, s: number, opts): (number, number)
+	if Combos.On() then opts = Combos.Carry(self, m, opts, "OnLand") end
 	return EnemyService:Move(m, to, arc, s, self.Obj, opts)
 end
 function T:Slow(m, factor: number, s: number)
@@ -558,6 +598,7 @@ end
 -- the OnBack. The way there is paid from its Move allowance: it may get only part of it. Returns the seconds (0 when it can't)
 -- and where it will come out (nil while a function decides).
 function T:Take(m, kind: string, s: number, opts): (number, Vector3?)
+	if Combos.On() then opts = Combos.Carry(self, m, opts, "OnBack") end
 	return EnemyService:Take(m, kind, s, self.Obj, opts)
 end
 -- Lets go of one it took before its time is over: it comes out at `to` (a point; nil: where its Take said). false: it hasn't got it.
@@ -748,6 +789,7 @@ function T:_dpsNow()
 	local host = self._host -- (a copy does the DPS on its host's card, however grown or high what it copies is)
 	local factor = not host and (A.Grow or A.Height) and math.clamp((A.Grow and self._grown or 1) * self._height, g.From, g.To) or 1
 	self.Dps = (st.Damage or 0) * (st.FireRate or 0) * bonus * faster * (man and man.DamageMult or 1) * factor
+	self._boost = man and (man.FireRateMult or 1) * (man.DamageMult or 1) or 1 -- (not for what a combo adds)
 	self._boss = boss
 	self._rate = math.max(0.05, (st.FireRate or 0) * (host and host.A or A).Every * faster)
 	if self._copy then return end -- (the card shows the DPS of what it is at the moment)

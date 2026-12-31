@@ -5,6 +5,7 @@
 -- attributes), the clock, sound, camera shake, a flat floor. Particles are counted and drawn as puffs.
 --   W.Now, W.Step(dt), W.Place(id, cf) -> placed model, W.Monster(pos, facing, o) -> model, W.Send(model, name, args...)
 --   W.Made (Instances made so far), W.Sounds, W.Shakes, W.Puffs, W.Warns
+--   W.Combos = true before W.Start: with coats and set-offs (GameConfig.Combos)
 --   W.OnWrite(inst, property, value), W.OnBulk(parts, cframes): called with every write and every BulkMoveTo
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -35,7 +36,7 @@ W.Signal = Signal
 
 local ISA = {
 	Part = { "BasePart" }, WedgePart = { "BasePart" }, UnionOperation = { "BasePart" }, PointLight = { "Light" }, SpotLight = { "Light" },
-	Model = { "PVInstance" }, Motor6D = { "JointInstance" }, Frame = { "GuiObject" }, TextLabel = { "GuiObject" }, ImageLabel = { "GuiObject" },
+	Model = { "PVInstance" }, Motor6D = { "JointInstance" }, Weld = { "JointInstance" }, Frame = { "GuiObject" }, TextLabel = { "GuiObject" }, ImageLabel = { "GuiObject" },
 	TextButton = { "GuiObject", "GuiButton" }, UIListLayout = { "UIGridStyleLayout" },
 }
 local PART = { Size = Vector3.new(4, 1, 2), CFrame = CFrame.new(), Transparency = 0, LocalTransparencyModifier = 0, Color = Color3.new(0.6, 0.6, 0.6),
@@ -43,7 +44,7 @@ local PART = { Size = Vector3.new(4, 1, 2), CFrame = CFrame.new(), Transparency 
 local DEFAULT = {
 	Part = PART, WedgePart = PART, UnionOperation = PART,
 	Attachment = { CFrame = CFrame.new() }, Motor6D = { C0 = CFrame.new(), C1 = CFrame.new(), Transform = CFrame.new() },
-	Beam = { Enabled = true, Width0 = 1, Width1 = 1 }, ParticleEmitter = { Enabled = true },
+	Beam = { Enabled = true, Width0 = 1, Width1 = 1 }, ParticleEmitter = { Enabled = true }, Weld = { C0 = CFrame.new(), C1 = CFrame.new() },
 }
 local EVENTS = {}
 for _, k in ipairs({ "AttributeChanged", "ChildAdded", "ChildRemoved", "OnClientEvent", "AncestryChanged", "MouseButton1Down", "Activated", "MouseEnter", "MouseLeave",
@@ -95,9 +96,11 @@ Mock.__newindex = function(self, k, v)
 end
 Mock.__tostring = function(self) return raw[self].Props.Name end
 
+local loose = {} -- (Welds: a loose cube on a monster, TurretFx.Coats)
 local function new(class)
 	W.Made += 1
 	local self = setmetatable({}, Mock)
+	if class == "Weld" then table.insert(loose, self) end
 	raw[self] = { Class = class, Props = { ClassName = class, Name = class }, Kids = {}, Attrs = {}, Signals = {} }
 	return self
 end
@@ -474,6 +477,10 @@ end
 local Kit
 local turn = 0
 function W.Start(o)
+	if W.Combos then -- (coats on monsters go through the real hit flash: TurretFx.Coats)
+		W.Shared("Data", "GameConfig").Combos = true
+		W.Real("EnemyHitReactController")
+	end
 	Kit = W.Require("MonsterFx.Kit")
 	W.Show = W.Require("TurretShowController")
 	W.Pools = W.Require("TurretFx.Pools")
@@ -483,6 +490,10 @@ function W.Start(o)
 	if not (o and o.NoMonsters) then
 		local a = W.Require("EnemyAnimController")
 		a.Start(a)
+	end
+	if W.Combos then
+		local r = W.Require("EnemyHitReactController")
+		r.Start(r)
 	end
 	W.Show.Start(W.Show)
 end
@@ -508,6 +519,10 @@ function W.Step(dt)
 			raw[m].Solved = true
 			solve(m)
 		end
+	end
+	for _, w in ipairs(loose) do
+		local d = raw[w].Props
+		if d.Part0 and d.Part1 then raw[d.Part1].Props.CFrame = d.Part0.CFrame * w.C0 end
 	end
 end
 

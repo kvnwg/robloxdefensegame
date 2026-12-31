@@ -25,5 +25,34 @@ return {
 		Chew = 1.3,           -- seconds from the snap until they are back on the lane
 		Snap = 0.45,          -- share of its damage in the snap; the rest is chewing
 		Gold = 1,             -- extra Coins for each that dies in it (1 = what it was worth anyway)
+		-- piloted (Data.Piloting; Util.PilotTricks): its mouth lies wide open at the foot of your wall and you look out of it. Three gold coins on
+		-- the tongue: throw them, a trail that leads them in. The coins are out: the next press shuts it (so does one with the ring pulled
+		-- back to its teeth, once somebody is in).
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "AIM", Button = "COIN" },
+			Crowd = 1.2,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 3.4, Y = 0, Z = 0.6 },
+			Word = { X = 0.5, Y = 0.32 },
+			Off = 2.5,            -- studs from the wall's foot to the rim of the mouth
+			Rise = 0.35,          -- seconds until it lies open
+			Coins = 3,            -- on the tongue
+			Toss = 0.32,          -- seconds a coin flies
+			Lies = 7,             -- seconds it lies there at most
+			Patience = 5,         -- waiting for them to come is playing too: so many seconds after the last coin (Data.Piloting.Idle later it fights by itself)
+			Lure = { R = 15, Of = 60, Every = 0.25 }, -- studs a coin draws them from; how far round the mouth it looks; how often (seconds)
+			Pull = 8,             -- the ring pulled so near to the middle of the mouth, and somebody in it: a press shuts it before the coins are out
+			Chew = 1,             -- seconds from one bite until the mouth is open again
+			Spit = 8,             -- studs past its teeth it spits them out
+			Turn = 25, After = 0.35, -- it lies where you point: so many degrees past it for so many seconds, while no coin is out (or with the first coin)
+			Most = 4,             -- seconds of DPS it can save up for a bite
+			Good = 12,            -- so many in it: as good as it gets
+			Score = 0.34,
+			Glide = { 30, 44 },
+			-- (in its mouth: Back and Up in studs from the middle of it, looking at a point Far out; it turns so many degrees at most to the Sides,
+			-- the ring never goes further from the middle of the picture than Ring degrees, nor nearer than Near studs from the middle of the mouth;
+			-- Away = so much further back and up while it chews)
+			Camera = { Back = 5.5, Up = 12.5, Far = 30, Low = -89, High = 89, Fov = 64, Turn = 1.2, Loose = 22, Sides = 30, Ring = 40, Near = 6.5, Away = { 7, 10 },
+				Side = -8, See = 0.8 },
+		},
 	},
 }

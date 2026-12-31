@@ -16,6 +16,7 @@
 #       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)
 #       TOWER="-7,7,21,0,12" AT="-9.4,12,6,90" WITH="CastleGiant,9.4,12,6,-90": a tower (x0,x1,height,z0,depth) instead of the wall, where
 #         it stands (x,y,z,yaw) and more turrets (Id,x,y,z,yaw;...).  HERO="x,y,z,yaw": the player.  LANE=2 SPEED=6: a wider, slower horde
+#       COMBOS=1 before it: with GameConfig.Combos (coats on monsters and what sets them off).  COAT="Tarred,-30": that one on whoever comes past that Z
 #   tools/turrets/pictures.sh pilot <Id> [seconds ...]    its pilot's own screen, desktop and phone -> <Id>_pilot.jpg, <Id>_pilot_phone.jpg, and what
 #       somebody else sees -> <Id>_pilot_seen.jpg.  HOW=Average (Idle, Perfect), ONLY=desktop (phone, seen), HEALTH, MOBS and so on as above
 #       FONTS = the folder with Montserrat (npm i @fontsource/montserrat: node_modules/@fontsource/montserrat/files)
@@ -64,5 +65,5 @@ pilot)
 		frames=(); for ((i = 0; i < $#; i++)); do frames+=("$OUT/work/${id}_${as}_f$(printf %04d $i).jpg"); done
 		join "$OUT/${id}_pilot$end.jpg" ${ACROSS:-2} "${frames[@]}"
 	done ;;
-*) sed -n 2,25p "$0" ;;
+*) sed -n 2,26p "$0" ;;
 esac

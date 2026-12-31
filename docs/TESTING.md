@@ -1663,6 +1663,22 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### Turrets that work together (2026-12-31, `GameConfig.Combos`)
+Look: `docs/design-review/castle/combos/*.jpg`. For the test only: `GameConfig.NewTurrets = true`, `GameConfig.Combos = true`; both back afterwards.
+1. Snowball Roller beside a Log Roller: monsters turn white, the log breaks the ice in a row. With a Rock Goat, Yo-Yo or Mousetrap it breaks another way each time.
+2. Giant Toaster beside a Popcorn Pot, a Chicken Coop, a Tube Man: food beside a burning monster goes off at once; the slap carries the fire on.
+3. A coat goes back to its colour after a white hit flash, an elite keeps its mark, the red alert glow (0:30 left) still shows through walls.
+4. 300 monsters, half of them coated: frame time and part count, desktop, phone and Performance, with the switch on and off. This is the number we need first.
+5. Every new sound by ear (`Combo...` in `Data.Audio`). Both switches off: nothing of it left.
+
+### Castle step 3: all shapes in cubes (2026-12-31, D39)
+Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau` in Studio until it says "all baked", save the place. For the test only: `Castle.On = true`, `Castle.Plain = false`; both back afterwards.
+1. ADMIN > TOOLS "Castle: summit", "ring", "eight sides", each by day and by night, desktop and phone: next to `castles.jpg`. Do the windows glow but not blind? Does a joint shimmer from far away?
+2. Walk through the summit from the gate to the top: every doorway, hatch and ladder; nothing to get stuck on, the camera doesn't fight the walls.
+3. Let monsters break a wall, a room and the lower storey of a tower: cubes fall where they hit, one last row still holds them, the storey above drops. When the wave ends the cubes fly back.
+4. Never a hole or a flicker while something changes, also with the phone emulator and Settings > Performance.
+5. Frame times with 60 parts: at rest, with a third half broken, with 300 monsters. RenderCPUFrameTime and part counts into `STUDIO.md`. How big is the place file after the baking?
+
 ### Castle step 2: the build screen (2026-12-31, D39)
 Look: `docs/design-review/castle/build-screen/desktop.jpg`, `phone.jpg`. Set `GameConfig.Castle.On = true` for this test only, and back to false after it.
 1. Solo run, STRUCTURES (or B): the shelf comes up, roll bar and side tiles go, the wave card stays. DONE or B closes it and everything is back.
@@ -1747,6 +1763,21 @@ Look: `docs/design-review/piloting/fisherman-*.jpg`, `jack-*`, `hive-*`, `frog-*
 3. **Hornet Hive:** no button. Sweep the swarm over the lane: whoever it brushes gets a red bump and can't be stung again until it is gone.
 4. **The Frog King:** click: the tongue takes up to three. After ten the button says JUMP: aim, click, and click again as he lands to bounce on, twice at most.
 5. For the user to judge: how the circles feel on a phone, the timing of the bounce, all sounds.
+
+### Piloting the cat, the volcano and the chest (2026-12-31, D27, D40)
+Look: `docs/design-review/piloting/cat-*.jpg`, `volcano-*`, `chest-*`. In a wave of 30 or more; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. Giant Cat: circle the dot, then hold it still in the crowd: she wiggles, pounces and lies on them. Along your own wall she never runs into it.
+2. Baby Volcano: click fast: the cracks climb, the ring turns gold, it burps on the ring. Slow clicks only give hiccups. On a phone: fun or tiring?
+3. Hungry Chest: throw three coins from far to near: monsters follow them in, the teeth turn gold, BITE, whoever lives is spat out. Point far to one side: the mouth comes up there. Is the view from the mouth
+   comfortable for more than a minute?
+4. A second player watches each; frame time with 60 to 110 moving parts; every new sound by ear.
+
+### Piloting: the other Commons and Uncommons (2026-12-31, D27)
+Look: `docs/design-review/piloting/goat-*.jpg`, `glove-*`, `trap-*`, `logs-*`, `popcorn-*`, `monkey-*`, `yoyo-*`, `coop-*`. Steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. On each, in a fight, desktop and phone: one good move (the word comes up, the gauge rises), one bad one (funny, nothing lost), 3 seconds of nothing (it plays by itself at 1.5x), off with E.
+2. **Mousetrap:** place one and look away from it: all other turrets keep moving.
+3. **Log Roller** on a tower of two rooms and on the ground: the fourth log sends them off, from the tower much further.
+4. For the user to judge: how it feels, the sounds, whether the Yo-Yo's circles are comfortable with a thumb.
 
 ### New turrets: group 3b, second half (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b-4.jpg`, `group-3b-5.jpg`, `group-3b-6.jpg`. On a wall about 8 studs up, HEALTH slider so high that a horde

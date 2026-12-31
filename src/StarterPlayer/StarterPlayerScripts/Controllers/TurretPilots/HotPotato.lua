@@ -118,13 +118,14 @@ function Way.On.Bang(k, no, at, r, n, late)
 	local my = k.My
 	if not my.R or no ~= my.No then return end
 	k:Do("Bang", my.Key, at, r, n)
+	local crisp = n >= k.P.Throws and my.R.N < n -- (whoever got it was on fire already: GameConfig.Combos)
 	my.R, my.No, my.Free = nil, nil, k.Now + k.P.Next
 	local much = math.min(n / k.P.Throws, 1)
 	k:Kick(0.8 + 2.6 * much, (math.random() - 0.5) * 2, -0.2 - 0.5 * much)
 	k:Punch(-2 - 6 * much)
 	k:Buzz(much > 0.6 and "Burst" or "Light")
 	if k.Playing then
-		if n >= k.P.Throws then k:Word("MASHED!", C.Gold, true) elseif late and n <= 2 then k:Word("TOO SLOW!", WHITE) elseif n >= 4 then k:Word("BANG!", ORANGE) end
+		if crisp then k:Word("EXTRA CRISPY!", ORANGE, true) elseif n >= k.P.Throws then k:Word("MASHED!", C.Gold, true) elseif late and n <= 2 then k:Word("TOO SLOW!", WHITE) elseif n >= 4 then k:Word("BANG!", ORANGE) end
 	end
 	return true
 end

@@ -1,7 +1,7 @@
 --!nocheck
--- load.luau: loads Data.CastleParts, Util.CastleMasonry and Util.CastleParts (src/) outside Studio, for the tests and the
+-- load.luau: loads Data.CastleParts, Util.CastleParts and what it is made of (src/) outside Studio, for the tests and the
 -- pictures in this folder. Run those from the repo root.
---   load(vector3?) -> CastleParts, Data, Masonry      vector3 = plain Luau Vector3 (tools/castle/plain_math.luau) for timing
+--   load(vector3?) -> CastleParts, Data, Masonry, Shapes, Grid, Lay      vector3 = plain Luau Vector3 (tools/castle/plain_math.luau) for timing
 --   module(path, need, vector3?) -> one more module of src/: need[name] = what its require of <...>.name gives
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -9,8 +9,8 @@ local roblox = require("@lune/roblox")
 
 local M = {}
 M.Data = "src/ReplicatedStorage/Shared/Data/CastleParts.lua"
-M.Masonry = "src/ReplicatedStorage/Shared/Util/CastleMasonry.lua"
-M.Util = "src/ReplicatedStorage/Shared/Util/CastleParts.lua"
+M.Folder = "src/ReplicatedStorage/Shared/Util/"
+M.Order = { "CastleLay", "CastleGrid", "CastleMasonry", "CastleShapes", "CastleParts" } -- each needs only those before it
 
 local function run(path, env, vector3)
 	for k, v in pairs({ Color3 = roblox.Color3, Vector3 = vector3 or roblox.Vector3, CFrame = roblox.CFrame, Enum = roblox.Enum }) do env[k] = v end
@@ -34,9 +34,12 @@ function M.module(path, need, vector3)
 end
 
 function M.load(vector3)
-	local data = run(M.Data, {}, vector3)
-	local masonry = M.module(M.Masonry, { CastleParts = data }, vector3)
-	return M.module(M.Util, { CastleParts = data, CastleMasonry = masonry }, vector3), data, masonry
+	local need = { CastleParts = run(M.Data, {}, vector3) } -- (Data.CastleParts and Util.CastleParts: nobody here needs the second)
+	for _, name in ipairs(M.Order) do
+		local got = M.module(M.Folder .. name .. ".lua", need, vector3)
+		if name == "CastleParts" then return got, need.CastleParts, need.CastleMasonry, need.CastleShapes, need.CastleGrid, need.CastleLay end
+		need[name] = got
+	end
 end
 
 return M

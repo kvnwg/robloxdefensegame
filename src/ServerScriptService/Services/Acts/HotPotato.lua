@@ -1,11 +1,14 @@
 -- Hot Potato (Shared.Turrets.HotPotato): throws a ticking potato into the crowd. Whoever catches it burns his fingers and throws it to
 -- the nearest one that hasn't had it; every throw makes the bang stronger and wider. After Throws of them it goes off where it is.
+-- One that somebody else set on fire (t:FireAt, only with GameConfig.Combos) can't throw it on: it goes off in its hands, as wide as it gets.
 -- Shows: Toss(potato number, monster or false, where, seconds till it leaves the mitt, seconds in the air);
 --   Pass(potato number, monster or false, where, seconds in the air, throws so far); Bang(potato number, where, studs, throws).
 -- Piloted (Act.Pilot): a press throws it at whoever is nearest to the pointer, and every next one says who gets it next (t.Rally). Whoever has it
--- too long has it go off in their hands; after Pilot.Throws it is the last one's. The same Shows, and Lob for Toss.
-local Util = game:GetService("ReplicatedStorage").Shared.Util
-local ActAim, PilotMoves = require(Util.ActAim), require(Util.PilotMoves)
+-- too long has it go off in their hands; after Pilot.Throws it is the last one's (and at once in those of one that somebody else set on fire). The
+-- same Shows, and Lob for Toss.
+local Shared = game:GetService("ReplicatedStorage").Shared
+local ActAim, PilotMoves = require(Shared.Util.ActAim), require(Shared.Util.PilotMoves)
+local HOT = require(Shared.Data.Combos).SetOff.Food
 local V3 = Vector3.new
 local HotPotato = {}
 
@@ -57,7 +60,14 @@ function HotPotato.Step(t, now)
 				if p.M then
 					p.Air, p.At, p.Next = false, p.M.Position, now + A.Keep
 					p.Had[p.M] = true
+					local fire = t:FireAt(p.At, HOT.Hands)
 					t:Hurt(p.M, p.Shot.Total * A.Burn, { Shot = p.Shot, Kind = "Fire" })
+					if fire then
+						p.N = A.Throws
+						table.remove(t.Spuds, i)
+						t:Cooked(fire, p.At, A.Bang + A.Wider * p.N, p.Shot.Left)
+						bang(t, p)
+					end
 				else -- nobody there: it goes off where it lies
 					table.remove(t.Spuds, i)
 					bang(t, p)
@@ -130,9 +140,10 @@ local function pass(t, p, now: number)
 	on(t, R, m, now, P.Hand)
 end
 
-local function off(t, p, now: number, late: boolean)
+local function off(t, p, now: number, late: boolean, fire)
 	local P, R = t.A.Pilot, t.Rally
 	t.Rally, t.FreeAt = nil, now + P.Next
+	if fire then R.N = P.Throws end
 	local much = math.min(R.N / P.Throws, 1)
 	local r = P.Bang[1] + (P.Bang[2] - P.Bang[1]) * much
 	local near = t:Near(R.At, r)
@@ -142,6 +153,7 @@ local function off(t, p, now: number, late: boolean)
 	end
 	t:Show("Bang", R.No, R.At, r, R.N, late)
 	t:Feed(R.Shot, p:Due(t))
+	if fire then t:Cooked(fire, R.At, r, R.Shot.Left) end
 	t:Share(near, R.Shot.Left, { Shot = R.Shot, Kind = "Fire", From = R.At })
 	t:Done(R.Shot)
 end
@@ -172,6 +184,8 @@ function Pilot.Step(t, p, now)
 		if not R.M then return off(t, p, now, false) end -- nobody there: it goes off where it lies
 		R.Air, R.At, R.Caught = false, R.M.Position, now
 		R.Had[R.M] = true
+		local fire = t:FireAt(R.At, HOT.Hands)
+		if fire then return off(t, p, now, false, fire) end
 		R.Due = now + (R.N >= P.Throws and P.UhOh or P.Fuse[1] + (P.Fuse[2] - P.Fuse[1]) * R.N / P.Throws)
 		local due = p:Due(t)
 		t:Feed(R.Shot, due)
