@@ -504,8 +504,19 @@ return {
 		-- enemies start this far from the map centre along each gate route, out of a glowing rift (user request
 		-- 2026-12-14: spawn closer, not at the map edges; the gates stand at 480). nil = at the gates.
 		SpawnDistance = 240,
-		Rift = { Radius = 6, Shards = 11, Rocks = 7, MoteRate = 12, BurstCount = 14, LightRange = 18, LightBrightness = 2 },
+		-- Column: a soft pillar of light in the rift's colour, so an open side is seen from the plaza over the hills
+		-- (two beams that fade out upwards: a wide faint one and a thin core)
+		Rift = { Radius = 6, Shards = 11, Rocks = 7, MoteRate = 12, BurstCount = 14, LightRange = 18, LightBrightness = 2,
+			Column = { Height = 70, Width = 9, Transparency = 0.72, CoreWidth = 2.5, CoreTransparency = 0.45 } },
 	},
+
+	-- The sides monsters come from (user request 2026-12-31: "right now the monsters just rush in from 4 different poihnts on
+	-- the map, but i feel like it's just kind of brain dead with no strategy"; Util.SideRules, Services.SpawnSides). OpenAt:
+	-- the wave each side opens with. The first is drawn at random each run, each next one is a neighbour of the open ones;
+	-- a side that opened stays open. 26, 51 and 76 are the waves that bring a new cast (D35) and the ones after your new
+	-- turret and structure slot (D4), so a new side always comes with something new to hold it with. A world can have its
+	-- own: Worlds.<w>.Waves.SidesOpenAt.
+	Sides = { OpenAt = { 1, 26, 51, 76 } },
 
 	-- Structures that hurt monsters by doing something you can see (user request 2026-12-16, "i just need u to come
 	-- up with more creative ideas thatn just blocks of buildings"): Pendulum Axe Arches, Lightning Fences and Flame

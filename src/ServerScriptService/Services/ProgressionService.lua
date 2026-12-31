@@ -258,6 +258,7 @@ function ProgressionService:SaveCheckpoint(player, wave: number, quiet: boolean?
 		-- that offered an augment pick; both come back with it (RestoreCheckpoint)
 		Peak = tonumber(RunState:GetAttribute("WavePeak")) or 0,
 		AugmentsUpTo = tonumber(RunState:GetAttribute("AugmentsUpTo")) or 0,
+		Sides = require(script.Parent.SpawnSides):Serialize(), -- the sides monsters come from: their order, how many are open
 	}
 	d.Checkpoints[worldKey()] = cp
 	ownCheckpoint[player] = cp
@@ -313,6 +314,7 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 	local cpWave = tonumber(cp.Wave) or 0
 	RunState:SetAttribute("WavePeak", math.max(tonumber(cp.Peak) or 0, cpWave))
 	RunState:SetAttribute("AugmentsUpTo", tonumber(cp.AugmentsUpTo) or math.max(0, cpWave - 1))
+	require(script.Parent.SpawnSides):Keep(cp.Sides) -- the same sides (a checkpoint from before them: drawn anew)
 	return cp.Wave
 end
 

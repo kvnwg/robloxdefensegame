@@ -127,6 +127,7 @@ function WaveGamble:Jump(player)
 	startCooldown(player)
 	step("Jumped")
 	print(("[WaveGamble] %s jumps from wave %d to wave %d; lost, the run goes on at wave %d"):format(player.Name, from, to, back))
+	lazy("SpawnSides"):OpenFor(to) -- a side that wave brings opens now (before hold: the checkpoint has it too)
 	hold()
 	return { Ok = true, From = from, Wave = to, Back = back, ReadyAt = player:GetAttribute("GambleReadyAt") }
 end

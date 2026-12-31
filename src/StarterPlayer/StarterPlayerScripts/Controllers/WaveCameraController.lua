@@ -3,9 +3,9 @@
 -- "WaveStart"; it returns the sweep length in seconds (0 = no sweep) and BannerController shows the
 -- wave banner once IsActive() is false again.
 -- The camera (Scriptable) eases from the player up to a high view over the map centre that frames
--- every gate in workspace.Map.EnemySpawns (tall red beacons mark them), drifts a little, then eases
--- back to where it was (following the character if it moved) and is handed back to the default
--- camera (Custom). Any input (key, click, tap, gamepad button) skips it with a quick blend back.
+-- the rifts of the open sides (Util.SideRules; tall red beacons mark them; one open side: from the map centre to its
+-- rift), drifts a little, then eases back to where it was (following the character if it moved) and is handed back to the
+-- default camera (Custom). Any input (key, click, tap, gamepad button) skips it with a quick blend back.
 -- Not played: player attribute "WaveCameraOn" = false, boss waves (OnBossWaves), in build mode, with a
 -- menu panel or a roll reveal open, within RespawnGrace of spawning, dead, or with an enemy within
 -- SafeRadius of the player.
@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Fx = require(RS.Shared.Data.Fx)
+local SideRules = require(RS.Shared.Util.SideRules)
 
 local WaveCameraController = {}
 
@@ -77,10 +78,17 @@ local function enemyNear(pos, radius)
 	return false
 end
 
+-- where monsters come from: the open sides' rifts (every gate of the map when no run has set its sides)
 local function gatePositions()
+	local list = {}
+	local runState = RS:FindFirstChild("RunState")
+	for i in ipairs(runState and SideRules.OpenNames(runState) or {}) do
+		local at = SideRules.SpotOf(runState, i)
+		if at then table.insert(list, at) end
+	end
+	if #list > 0 then return list end
 	local map = workspace:FindFirstChild("Map")
 	local spawns = map and map:FindFirstChild("EnemySpawns")
-	local list = {}
 	if spawns then
 		for _, s in ipairs(spawns:GetChildren()) do
 			if s:IsA("BasePart") then
@@ -276,27 +284,18 @@ function WaveCameraController.Begin(payload): number
 	local cam = workspace.CurrentCamera
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 
-	-- centre of the map (the plaza if present) and the gate radius
+	-- centre of the map (the plaza if it is a model, else the origin: every map is built round it) and the rifts' radius
 	local map = workspace:FindFirstChild("Map")
 	local core = map and map:FindFirstChild("Plaza")
-	local center
-	if core and core:IsA("Model") then
-		center = core:GetPivot().Position
-	else
-		local sum = Vector3.zero
-		for _, g in ipairs(gates) do
-			sum += g
-		end
-		center = sum / #gates
-	end
+	local center = core and core:IsA("Model") and core:GetPivot().Position or Vector3.zero
 	local radius = 60
 	for _, g in ipairs(gates) do
 		radius = math.max(radius, (Vector3.new(g.X, center.Y, g.Z) - center).Magnitude)
 	end
 	local focus = center
-	if #gates == 1 then
-		focus = center:Lerp(gates[1], 0.6)
-		radius *= 0.6
+	if #gates == 1 then -- one side: from your base to its rift
+		focus = center:Lerp(gates[1], 0.5)
+		radius *= 0.75
 	end
 
 	-- view from the side the camera already faces, looking down at Pitch

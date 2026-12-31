@@ -43,8 +43,9 @@ function R.Run(o)
 	local at = rbx.Make("Part", "PlayerSpawn", map)
 	rawset(at, "CFrame", CFrame.new(V3(0, 0, 12)))
 	rawset(at, "Position", V3(0, 0, 12))
+	W.Gates = W.Gate.Parent -- (Map.EnemySpawns)
 	if o.Spawns then
-		local folder = W.Gate.Parent
+		local folder = W.Gates
 		W.Gate.Parent = nil
 		for name, pos in pairs(o.Spawns) do
 			local p = rbx.Make("Part", name, folder)
@@ -56,7 +57,7 @@ function R.Run(o)
 	-- the character
 	W.Lives = 0
 	local function body(pos)
-		local ch = rbx.Make("Model", "Tester", game)
+		local ch = rbx.Make("Model", "Tester", map.Parent) -- (in the workspace: monsters only hunt a player who is there)
 		local hum = rbx.Make("Humanoid", "Humanoid", ch)
 		rawset(hum, "Health", 100)
 		rawset(hum, "MaxHealth", 100)

@@ -29,6 +29,7 @@ local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Worlds = require(Data:WaitForChild("Worlds"))
 local Enemies = require(Data:WaitForChild("Enemies"))
 local WaveMath = require(RS.Shared.Util:WaitForChild("WaveMath"))
+local WaveGambleRules = require(RS.Shared.Util:WaitForChild("WaveGambleRules"))
 local WaveTwists = require(Data:WaitForChild("WaveTwists"))
 local Elites = require(Data:WaitForChild("Elites"))
 local Admin = require(Data:WaitForChild("Admin"))
@@ -43,6 +44,7 @@ local AugmentService = require(script.Parent.AugmentService)
 local MonsterPowers = require(script.Parent.MonsterPowers)
 local WaveClock = require(script.Parent.WaveClock)
 local WaveGamble = require(script.Parent.WaveGamble)
+local SpawnSides = require(script.Parent.SpawnSides) -- the sides of the map monsters come from
 local secondWindsUsed = 0 -- Second Wind augment uses this run
 local reviveUsed = false -- purchased revive, once per run
 local defeatPending = false -- every player is dead; deciding between revive and GameOver
@@ -193,7 +195,8 @@ local function runWave(id)
 		Wave = wave, IsBoss = isBoss, BossName = bossName, BossNames = names, Twist = waveTwist and waveTwist.Id or "",
 	})
 
-	local spawns = EnemyService:GetSpawns()
+	SpawnSides:OpenFor(wave) -- (opened in the break before; an admin start in the middle of things has them now)
+	local spawns = SpawnSides:Open() -- bosses, flyers and ghosts too
 	for _, b in ipairs(bosses) do
 		local stats = statsFor(b.Enemy)
 		stats.Health = math.max(1, math.floor(stats.Health * b.HealthMult))
@@ -260,6 +263,7 @@ local waveReady = {}
 -- AutoRoll.FirstRoundHoldMax seconds the hold lifts, so a stalled roll can never stall the run.
 local function intermission(id, seconds, holdBuff)
 	set("State", "Intermission")
+	SpawnSides:OpenFor(WaveGambleRules.NextWave(RunState)) -- a side the next wave brings opens now, where you can see it
 	table.clear(waveReady)
 	for _, p in ipairs(Players:GetPlayers()) do p:SetAttribute("WaveReady", nil) end
 	local autoSince = nil
@@ -420,6 +424,7 @@ local function runLoop(id)
 			EnemyService:ClearAll()
 			wave = skipTo - 1
 			skipTo = nil
+			SpawnSides:SetFor(wave + 1) -- the sides that wave has in a normal run
 		end
 		if jumpLost then -- (everyone went down in the break before the wave jumped to)
 			if not loseJump(id) then return end
@@ -536,6 +541,7 @@ function RunManager:StartRun(opts)
 	jumpLost, jumpBeat, allSpawned = nil, false, false
 	set("WavePeak", 0)
 	set("AugmentsUpTo", 0)
+	SpawnSides:Reset() -- no side yet; a CONTINUE keeps its checkpoint's (RestoreCheckpoint)
 	ProgressionService:NewRun() -- (the checkpoint in the save is an older run's, unless this run continues it)
 	local soloPlayer = playerCount == 1 and Players:GetPlayers()[1]
 	if opts.Continue and soloPlayer and ProgressionService:GetCheckpoint(soloPlayer, world.Order) then
@@ -551,6 +557,7 @@ function RunManager:StartRun(opts)
 	for _, p in ipairs(Players:GetPlayers()) do PlacementService:SyncLimits(p) end
 	CombatService:ResetRun() -- everyone alive at full health
 	EnemyService:PrecomputePaths() -- yields ~1-2 s; players can already roll
+	SpawnSides:Start(world, wave + 1) -- the first side opens (a CONTINUE: the ones it had)
 	print(("[RunManager] Run started: %s, %d player(s)"):format(world.Name, playerCount))
 	starting = false
 	task.spawn(runLoop, id)
@@ -580,6 +587,7 @@ function RunManager:StopToIdle()
 	set("Twist", "")
 	waveTwist, twistForced, forcedTwist = nil, false, nil
 	WaveGamble:Reset() -- (a run stopped in the middle of a jump was left: its checkpoint waits at the loss)
+	SpawnSides:Reset()
 	jumpLost, jumpBeat, allSpawned = nil, false, false
 	set("State", "Idle")
 end
@@ -764,7 +772,7 @@ local DEBUG = {
 			end
 		end
 	end,
-	-- SpawnEnemy "id [count] [spawnName]" -> count (default 1, max 30) of that enemy at one gate (or a random one);
+	-- SpawnEnemy "id [count] [spawnName]" -> count (default 1, max 30) of that enemy at one gate (or a random open one);
 	-- spawnName "near": in a row in front of the player who asked (monster variety: any monster by id near you)
 	SpawnEnemy = function(arg, player)
 		if type(arg) ~= "string" then return end
@@ -781,7 +789,7 @@ local DEBUG = {
 			end
 			return
 		end
-		local spawns = workspace.Map.EnemySpawns:GetChildren()
+		local spawns = SpawnSides:Open()
 		local part = type(spawnName) == "string" and workspace.Map.EnemySpawns:FindFirstChild(spawnName)
 		for _ = 1, math.clamp(tonumber(n) or 1, 1, 30) do
 			spawnEnemy(e, part and { part } or spawns)

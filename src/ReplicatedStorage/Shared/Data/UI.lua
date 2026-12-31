@@ -859,4 +859,23 @@ UI.MonsterAlert = {
 	PerMonster = 24, PickSeconds = 0.25,
 }
 
+-- A side of the map opens (Controllers.SideMarkerController, GameConfig.Sides, user request 2026-12-31): a red pin with the
+-- monsters' skull points at it for a few seconds, from the screen's edge while the rift is out of view, over the rift while
+-- it is in view. No text. Px (not scaled: it has to be seen on a phone as well), studs, seconds.
+UI.SideMarker = {
+	DisplayOrder = 3, -- under the HUD: it never covers a button
+	Seconds = 6, -- how long each pin stays; only the time you can see it counts (not behind a menu or a cutscene)
+	Size = 50, Inner = 38, Icon = 27, Tip = 24, TipOut = 21, Outline = 2.5, -- the pin: head, dark middle, skull, its point
+	Over = 16, -- studs over the rift
+	-- where it may be: this far in from each edge, clear of the HUD. Small: screens lower than SmallBelow px (phones)
+	Margin = { Left = 210, Right = 120, Top = 215, Bottom = 235 },
+	SmallMargin = { Left = 72, Right = 72, Top = 190, Bottom = 128 }, SmallBelow = 500,
+	Follow = 14, -- how fast it glides to where it should be (share a second, exponential)
+	Pulse = { Every = 1.2, Seconds = 0.7, Grow = 1.8 }, -- a ring that runs out from it
+	In = 0.26, Out = 0.16,
+	-- the rift itself opens: a ring runs over the ground, its pillar of light flares, sparks
+	Rift = { Ring = 70, RingSeconds = 0.9, Flare = 3.2, FlareSeconds = 0.9, Light = 6, Sparks = 60, Wait = 4 },
+	Sound = "RiftOpen",
+}
+
 return UI
