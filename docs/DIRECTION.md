@@ -62,7 +62,7 @@ The same for all of them:
 | Rock Goat | Hold to back up, let go to butt. The longer the run-up, the bigger the boulder |
 | Spring Glove | Line it up like pool: a line shows where the monster you punch will fly |
 | Giant Toaster | Watch the bread and let go when it's golden. Too early is only bread, too late is only smoke |
-| Mousetrap | You hold the bar open. A number counts who stands on it. Let go when it's full, before the cheese is gone |
+| Giant Mousetrap | You hold the bar open. A number counts who stands on it. Let go when it's full, before the cheese is gone |
 | Log Roller | Stack up to five logs, then cut the rope |
 | Popcorn Pot | Hold to heat it. Keep the needle in the yellow: too cold nothing pops, too hot it burns |
 | Banana Monkey | Throw them by hand. The peels stay, so lay a line of them across the lane |
@@ -76,8 +76,8 @@ The same for all of them:
 | Junk Cannon | Hold to suck up the junk on the lane, let go to fire it all at once |
 | Garden Gnomes | Hold your hands over your eyes: they only move when you can't see. Peek to point them somewhere |
 | Hot Potato | Tap who gets it next. Every throw makes the bang bigger; wait too long and it goes off in their hands |
-| Frog King | You are the tongue: tap a monster to snap it up. When he's full you pick where he belly-flops |
-| Monster Flinger | Grab one, whirl it round, let go when it points at the others |
+| The Frog King | You are the tongue: tap a monster to snap it up. When he's full you pick where he belly-flops |
+| The Monster Flinger | Grab one, whirl it round, let go when it points at the others |
 | Human Cannonball | You are the shot. Steer a little in the air and slam where you land |
 | Disco Ball | You're the DJ: tap on the beat. Eight in a row and everybody dances |
 | Giant Cat | You hold the laser pointer. The cat goes for the dot |
