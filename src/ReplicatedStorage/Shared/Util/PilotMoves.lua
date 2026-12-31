@@ -94,6 +94,41 @@ function PilotMoves.Slide(x: number, look: Vector3, dir: Vector3, P, dt: number)
 	return x + math.clamp(to - x, -P.Slide * dt, P.Slide * dt)
 end
 
+-- A ring drawn round a crowd (points { X, Z }): how many are in it, and how well it fits, 0 to 1: as many as there are to have (at most P.Full), and
+-- as little empty grass as can be (each fills P.Each square studs).
+local function fits(n: number, r: number, all: number, P): number
+	if n == 0 then return 0 end
+	local caught, full = math.min(n / math.min(all, P.Full), 1), math.min(n * P.Each / (math.pi * r * r), 1)
+	return 2 * caught * full / (caught + full)
+end
+function PilotMoves.Hoop(points, x: number, z: number, r: number, P): (number, number)
+	local n, r2 = 0, r * r
+	for _, p in ipairs(points) do if (p.X - x) ^ 2 + (p.Z - z) ^ 2 <= r2 then n += 1 end end
+	return n, fits(n, r, #points, P)
+end
+-- The best there is, from P.Least to P.Wide studs: how well it fits, its middle and its radius (nobody there: 0)
+local STEPS = 8
+function PilotMoves.BestHoop(points, P): (number, number, number, number)
+	local best, bx, bz, br = 0, 0, 0, P.Least
+	local grow = (P.Wide - P.Least) / STEPS
+	for i = 1, #points, math.max(1, #points // 30) do
+		local a, bins = points[i], table.create(STEPS + 1, 0)
+		for _, b in ipairs(points) do
+			local d = math.sqrt((b.X - a.X) ^ 2 + (b.Z - a.Z) ^ 2)
+			local k = math.max(math.ceil((d - P.Least) / grow - 1e-6), 0) + 1
+			if k <= STEPS + 1 then bins[k] += 1 end
+		end
+		local n = 0
+		for k = 1, STEPS + 1 do
+			n += bins[k]
+			local r = P.Least + grow * (k - 1)
+			local f = fits(n, r, #points, P)
+			if f > best then best, bx, bz, br = f, a.X, a.Z, r end
+		end
+	end
+	return best, bx, bz, br
+end
+
 -- where each note of a tune { pitch, length } begins, and where the last one ends
 function PilotMoves.Beats(tune): { number }
 	local at, list = 0, {}

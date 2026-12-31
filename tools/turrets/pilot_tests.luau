@@ -1271,6 +1271,96 @@ if table.find(WAYS, "GiantBathtub") then
 	clean(W, "bathtub")
 end
 
+if table.find(WAYS, "ShrinkLamp") then
+	print("a ring round them")
+	local W = world("ShrinkLamp")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	-- the sums: a tidy crowd of 13 within 6 studs, one far off
+	local points = { { X = 0, Z = 0 }, { X = 40, Z = 0 } }
+	for i = 1, 6 do
+		local a = i * math.pi / 3
+		table.insert(points, { X = 3 * math.cos(a), Z = 3 * math.sin(a) })
+		table.insert(points, { X = 6 * math.cos(a), Z = 6 * math.sin(a) })
+	end
+	local best, bx, bz, br = M.BestHoop(points, P)
+	local n, f = M.Hoop(points, 0, 0, 6.2, P)
+	local _, tight = M.Hoop(points, 0, 0, 3.1, P)
+	local _, loose = M.Hoop(points, 0, 0, 13, P)
+	ok(n == 13 and f > tight and f > loose, "the ring that fits is worth the most (%.2f; too small %.2f, too wide %.2f)", f, tight, loose)
+	ok(math.abs(bx) + math.abs(bz) < 0.1 and br >= 6 and br < 7.5 and f / best > 0.93, "and the best is found (%.1f studs)", br)
+	ok(M.BestHoop({}, P) == 0 and select(2, M.Hoop({}, 0, 0, 5, P)) == 0, "nobody there")
+
+	crowd(W, 26, 1e12, V3(0, 0, -30))
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function all(name) local list = {} for _, e in ipairs(got) do if e[1] == name then table.insert(list, e) end end return list end
+	local no, wag = 0, 0
+	local function at(x, z) no += 1 wag = 0.05 - wag send(W, "ManPilot", W.Player, no, x + wag - t.CFrame.X, z - t.CFrame.Z) end
+	local function button(down, x, z) no += 1 send(W, "ManButton", W.Player, down, no, x - t.CFrame.X, z - t.CFrame.Z, not down and 0.2 or nil) end
+	local function ring(x, z, r)
+		at(x, z)
+		button(true, x, z)
+		steps(W, 0.15)
+		at(x + r / 2, z)
+		steps(W, 0.1)
+		button(false, x + r, z)
+		steps(W, 0.1)
+	end
+	at(0, -30)
+	steps(W, 0.5)
+	table.clear(got)
+	local before = act.Obj.Model:GetAttribute("Act_Wide")
+	at(0, -30)
+	button(true, 0, -30)
+	steps(W, 0.1)
+	at(9, -30)
+	steps(W, 0.3)
+	ok(math.abs(before - P.Dim) <= 0.25 and act.Obj.Model:GetAttribute("Act_Wide") == 9, "everybody sees the ring open")
+	ok(#all("Zap") == 0, "nothing until you let go")
+	button(false, 9, -30)
+	steps(W, 0.1)
+	local z = all("Zap")[1]
+	ok(#all("Zap") == 1 and near(z[3], 9, 0.1) and z[4] >= 15 and z[5] > 0.5, "let go: zap, everybody in it (%d, a fit of %.2f)", z and z[4] or -1, z and z[5] or -1)
+	ok(#all("Shrink") == 1 and act.Count >= 15, "and they are tiny (%d)", act.Count)
+	ok(W.Pilots:Of(W.Player).Skill > 0, "that counts")
+	table.clear(got)
+	steps(W, 0.5)
+	ring(0, -30, 9)
+	z = all("Zap")
+	ok(#z == 1 and #z[1][7] <= P.Flat and #z[1][7] > 0, "once more: they are flat (%d squeak)", #z[1][7])
+	-- a hand that goes too far, and one that doesn't move
+	table.clear(got)
+	ring(0, -30, 40)
+	ring(0, -30, 0)
+	z = all("Zap")
+	ok(#z == 2 and z[1][3] == P.Wide and z[2][3] == P.Least, "never wider or smaller than it goes")
+	-- nobody in it
+	table.clear(got)
+	local skill = W.Pilots:Of(W.Player).Skill
+	ring(30, 20, 4)
+	z = all("Zap")[1]
+	ok(z and z[4] == 0 and #all("Shrink") == 0 and W.Pilots:Of(W.Player).Skill <= skill, "nobody in it: a flash in the grass")
+	-- letting go twice, or without a ring
+	table.clear(got)
+	button(false, 0, -30)
+	button(false, 5, -30)
+	steps(W, 0.1)
+	ok(#all("Zap") == 0, "no ring, no zap")
+	-- getting off in the middle of one
+	at(0, -30)
+	button(true, 0, -30)
+	steps(W, 0.1)
+	W.Man:Dismount(W.Player)
+	steps(W, 0.5)
+	ok(act.Hoop == nil and act.Obj.Model:GetAttribute("Act_Wide") == nil and #all("Zap") == 0, "off in the middle: no ring is left")
+	steps(W, 1)
+	ok(act.Spot ~= nil, "and it shines by itself again")
+	clean(W, "shrink lamp")
+end
+
 if table.find(WAYS, "Mousetrap") then
 	print("greed")
 	local W = world("Mousetrap")

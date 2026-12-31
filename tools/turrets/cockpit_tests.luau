@@ -94,6 +94,7 @@ local LOOK = {
 		local three, i = k.S.Three, k.S.Pick
 		return three and i and three[i] and three[i].CF and k.S.Open >= 1 and three[i].CF.Position or k.S:Point("Head", 0, 3, 0)
 	end,
+	ShrinkLamp = function(k) return k.S:Point(nil, 0, 4, 0) end,
 	GiantBathtub = function(k) return k.S.Rider and k.S.Rider.CF and k.S.Rider.CF.Position or k.S:Point(nil, 0, 3, 0) end,
 	SpringGlove = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	LogRoller = function(k) return k.S:Point(nil, -4.7, 4, 0) end,

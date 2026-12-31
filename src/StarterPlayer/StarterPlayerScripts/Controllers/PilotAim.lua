@@ -35,7 +35,7 @@ end
 
 -- The other way to point: a picture that (nearly) stands still, and your hand moves something over the ground in it, like a cursor. Act.Pilot.Glide =
 -- studs for a radian of your hand, across and away from you. Camera: Back, Up, Side; Loose = degrees it lets the thing wander off the middle,
--- Turn = how quickly it comes along then; See = it looks so much of the way out to it. k.Glide = { X, Z (studs from the foot), Look, Far }.
+-- Turn = how quickly it comes along then (not at all while k.Still); See = it looks so much of the way out to it. k.Glide = { X, Z (studs from the foot), Look, Far }.
 function PilotAim.Glide(k, dt: number): CFrame
 	local CAM, G = k.P.Camera, k.Glide
 	if not G then
@@ -54,12 +54,13 @@ function PilotAim.Glide(k, dt: number): CFrame
 	k.Spot = k.S:Ground(k.Foot.X + G.X, k.Foot.Z + G.Z)
 	k:Point(G.X, G.Z)
 	-- the picture comes along when it wanders off
-	if far > 4 then
+	local turn = k.Still and 0 or CAM.Turn
+	if far > 4 and turn > 0 then
 		local off = PilotMath.Wrap(PilotMath.Yaw(Vector3.new(G.X, 0, G.Z)) - G.Look)
 		local loose = math.rad(CAM.Loose or 0)
-		if math.abs(off) > loose then G.Look = PilotMath.Wrap(G.Look + (off - math.sign(off) * loose) * (1 - math.exp(-CAM.Turn * dt))) end
+		if math.abs(off) > loose then G.Look = PilotMath.Wrap(G.Look + (off - math.sign(off) * loose) * (1 - math.exp(-turn * dt))) end
 	end
-	G.Far += (math.max(far, 10) - G.Far) * (1 - math.exp(-CAM.Turn * dt))
+	G.Far += (math.max(far, 10) - G.Far) * (1 - math.exp(-turn * dt))
 	k.Yaw, k.Pitch = G.Look, 0
 	dir = PilotMath.Dir(G.Look)
 	local eye = k.Foot - dir * CAM.Back * k.Scale + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale) + Vector3.new(0, CAM.Up * k.Scale, 0)

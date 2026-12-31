@@ -627,6 +627,40 @@ function Brains.GenieLamp(W, obj, how, rng)
 end
 
 -- floods the thick of them, slides to where the next hop gets the most and hops as soon as it can; an average hand is slower and wide of it
+-- Shrink Lamp: presses in the middle of the best ring there is and pulls it open.
+function Brains.ShrinkLamp(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local at, r, side, from, till, wait, down = nil, 0, nil, 0, 0, 0, false
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if down then
+			local k = math.clamp((now - from) / (till - from), 0, 1)
+			local p = at + side * r * k
+			if now >= till + 0.06 then down, wait = false, now + (perfect and 0.12 or 0.25 + 0.5 * rng:NextNumber()) end
+			return { X = p.X - t.Foot.X, Y = p.Z - t.Foot.Z, Down = down }
+		end
+		if now < wait then return at and { X = at.X - t.Foot.X, Y = at.Z - t.Foot.Z, Down = false } or nil end
+		local points = {}
+		for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+		local best, x, z, wide = V.BestHoop(points, P)
+		if best <= 0 then return nil end
+		at = W.V3(x, 0, z)
+		if not perfect then
+			at += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 5
+			wide *= 0.8 + 0.6 * rng:NextNumber()
+		end
+		r = math.clamp(wide, P.Least, P.Wide)
+		local a = rng:NextNumber() * 2 * math.pi
+		side = W.V3(math.cos(a), 0, math.sin(a))
+		-- (outwards is where it may be out of reach)
+		if (at + side * r - W.V3(t.Foot.X, 0, t.Foot.Z)).Magnitude > (at - W.V3(t.Foot.X, 0, t.Foot.Z)).Magnitude then side = -side end
+		down, from, till = true, now + 0.05, now + 0.05 + (perfect and 0.35 or 0.5)
+		return { X = at.X - t.Foot.X, Y = at.Z - t.Foot.Z, Down = true }
+	end
+end
 function Brains.GiantBathtub(W, obj, how, rng)
 	local M, V = W.req("ReplicatedStorage/Shared/Util/PilotMath"), W.req("ReplicatedStorage/Shared/Util/PilotMoves")
 	local ActPath = W.req("ReplicatedStorage/Shared/Util/ActPath")
