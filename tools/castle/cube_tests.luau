@@ -518,16 +518,16 @@ local L = require("@lune/luau").load(require("@lune/fs").readFile("tools/castle/
 local LIMIT = 3 -- ms
 for _, l in ipairs({ { "Wall", "Stone", 1, "Battlements" }, { "Room", "Timber", 1, "Flat" }, { "Room", "Sandstone", 1, "Pointed" } }) do
 	-- a look nobody needed yet: how long in all, and the longest stretch between two pauses (best of a few runs)
-	local all, longest, orders1 = math.huge, math.huge, math.huge
+	local all, orders1, stretches = math.huge, math.huge, {}
 	local cubes, fresh
 	local hits = { L.Vector3.new(-2, -2, -6), L.Vector3.new(2, -2, -6), L.Vector3.new(0, -1, -6) }
 	for _ = 1, 10 do
 		fresh = loader.load(L.Vector3)
 		local start = os.clock()
-		local at, stretch = start, 0
-		local function pause()
-			local now = os.clock()
-			stretch = math.max(stretch, now - at)
+		local at, k = start, 0
+		local function pause() -- (each stretch at its best of all the runs: other programs on this machine don't count)
+			k += 1
+			stretches[k] = math.min(stretches[k] or math.huge, (os.clock() - at) * 1000)
 			at = os.clock()
 		end
 		cubes = fresh.Cubes(l[1], l[2], l[3], l[4], pause)
@@ -535,8 +535,8 @@ for _, l in ipairs({ { "Wall", "Stone", 1, "Battlements" }, { "Room", "Timber", 
 		for k in ipairs(cubes.Looks) do fresh.Print(cubes, k, pause) end -- (does it still fit what was baked?)
 		pause()
 		fresh.Rise(cubes, nil, pause)
-		stretch = math.max(stretch, os.clock() - at)
-		all, longest = math.min(all, (os.clock() - start) * 1000), math.min(longest, stretch * 1000)
+		pause()
+		all = math.min(all, (os.clock() - start) * 1000)
 		local a = os.clock()
 		fresh.Order(cubes, hits)
 		orders1 = math.min(orders1, (os.clock() - a) * 1000)
@@ -558,7 +558,7 @@ for _, l in ipairs({ { "Wall", "Stone", 1, "Battlements" }, { "Room", "Timber", 
 		["order the first time"] = orders1, ["rise"] = time(function() fresh.Rise(cubes, half) end),
 		["a section's mortar"] = time(function() fresh.Core(cubes, 1, half) end), ["a section in rough boxes"] = time(function() fresh.Plain(cubes, 1, half) end),
 		["a whole look in rough boxes"] = time(function() fresh.Plain(cubes, cubes.Looks[1].Sections) end),
-		["a section's mesh"] = time(function() fresh.Mesh(cubes, 1, 1) end), ["the longest stretch of a new look"] = longest,
+		["a section's mesh"] = time(function() fresh.Mesh(cubes, 1, 1) end), ["the longest stretch of a new look"] = math.max(table.unpack(stretches)),
 	}
 	local text = {}
 	for what, ms in pairs(t) do

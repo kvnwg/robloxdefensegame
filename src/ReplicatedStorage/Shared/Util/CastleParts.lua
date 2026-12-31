@@ -152,7 +152,7 @@ local function piece(shape, styleName, variant, roof, pause)
 		local below = roof and piece(shape, styleName, variant, nil, pause)
 		if pause then pause() end
 		local lay
-		if roof then lay = Masonry.Top(shape, styleName, roof) else lay = Masonry.Body(shape, styleName, variant) end
+		if roof then lay = Masonry.Top(shape, styleName, roof) else lay = Masonry.Body(shape, styleName, variant, pause) end
 		if pause then pause() end
 		p = finish(lay, name, shape, roof ~= nil, below and below.Lay, pause)
 		pieces[name] = pieces[name] or p

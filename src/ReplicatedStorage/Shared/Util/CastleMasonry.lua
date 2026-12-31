@@ -3,7 +3,7 @@
 -- plinths, buttresses, corbels, arched doors and windows, beams and braces, tiled roofs, panelled rooms), not as a finer grid.
 -- Only Util.CastleParts uses it.
 --
---   CastleMasonry.Body(shape, style, variant) -> lay    the part's box: walls, floor, ceiling, inside
+--   CastleMasonry.Body(shape, style, variant, pause?) -> lay    the part's box: walls, floor, ceiling, inside
 --   CastleMasonry.Top(shape, style, roof) -> lay        what rises above it: battlements or a pointed roof (nil for "Flat")
 --     lay.Stones[s] = { Role, Shade, Tint, Inset, Out, Low, X0, Y0, Z0, X1, Y1, Z1 }: a box of cells (0 = left, bottom, front)
 --       that looks like one stone. Out = the ways it faces (WAYS, added up): there it lies Inset studs back from its cells' edge.
@@ -596,7 +596,7 @@ local function wallBody(L, styleName, S)
 	end
 end
 
-local function roomBody(L, styleName, S)
+local function roomBody(L, styleName, S, pause)
 	local nx, ny, nz = S.Cells[1], S.Cells[2], S.Cells[3]
 	local lx, lz = nx - 1, nz - 1
 	for _, c in ipairs({ { 0, 0, 1, 1 }, { lx, 0, -1, 1 }, { lx, lz, -1, -1 }, { 0, lz, 1, -1 } }) do
@@ -614,12 +614,14 @@ local function roomBody(L, styleName, S)
 			f.stone("Base", (a + b) // 2 + 1, b, 0, 0, { Low = true })
 		end
 		Outside[styleName](f, side == 1 and "Door" or "Window")
+		if pause then pause() end
 	end
 	-- (the inner cubes in the corners belong to the beads)
 	for side = 1, 4 do inside(newFace(L, nx, nz, side, true), styleName, side == 1 and "Door" or "Window") end
 	for _, x in ipairs({ 1, lx - 1 }) do -- a bead down each corner, where two walls meet
 		for _, z in ipairs({ 1, lz - 1 }) do L.stone("InnerBand", x, 1, z, x, ny - 2, z, { Show = true }) end
 	end
+	if pause then pause() end
 	groundFloor(L, styleName, nx, nz)
 	for _, z in ipairs(S.Beams) do
 		local half = nx // 2
@@ -635,10 +637,10 @@ local function roomBody(L, styleName, S)
 	end
 end
 
-function CastleMasonry.Body(shape: string, styleName: string, variant: number)
+function CastleMasonry.Body(shape: string, styleName: string, variant: number, pause: (() -> ())?)
 	local L = newLay(styleName, shape .. styleName .. variant)
 	local S = Data.Shapes[shape]
-	if S.Hollow then roomBody(L, styleName, S) else wallBody(L, styleName, S) end
+	if S.Hollow then roomBody(L, styleName, S, pause) else wallBody(L, styleName, S) end
 	return L
 end
 
