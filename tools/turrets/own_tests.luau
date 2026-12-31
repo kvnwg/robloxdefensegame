@@ -518,5 +518,58 @@ section("BossOnALeash", "the last boss you beat, on a chain", function()
 	clean(W, "the leash")
 end)
 
+section("Turns", "the four biggest shows take turns on the lane", function()
+	-- for how long two of them are there at once, how often each comes, and what they do to the crowd
+	local function fight(wait)
+		local W = fresh()
+		local Cfg = W.req("ReplicatedStorage/Shared/Data/TurretShow").Turns
+		local was = Cfg.Wait
+		Cfg.Wait = wait
+		local now, there, came = 0, {}, { MoonWinch = 0, StarBear = 0, LandWhale = 0, Playtime = 0 }
+		W.Acts.WatchShow = function(t, name)
+			local A, id, secs = t.A, t.Item.Id, nil
+			if id == "MoonWinch" and name == "Drop" then secs = A.Hang + A.Fall + A.Lie
+			elseif id == "StarBear" and name == "Come" then secs = 60
+			elseif id == "LandWhale" and name == "Jump" then secs = A.Under + A.Air + A.Lie
+			elseif id == "Playtime" and name == "Tower" then secs = A.Lead + 3 * A.Block + A.Flick + A.Topple end
+			if secs then there[id], came[id] = now + secs, came[id] + 1 end
+			if id == "StarBear" and name == "Gone" then there[id] = 0 end
+		end
+		for i, id in ipairs({ "MoonWinch", "StarBear", "LandWhale", "Playtime" }) do W.Turret1(id, { X = i * 12 - 30, Z = 4, Y = 9 }) end
+		local list = crowd(W, 60, W.DpsOf("Playtime") * 1e4)
+		local two = 0
+		steps(W, 70, function()
+			now += DT
+			local n = 0
+			for _, till in pairs(there) do if till > now then n += 1 end end
+			if n > 1 then two += DT end
+		end)
+		Cfg.Wait = was
+		clean(W, "four big ones")
+		return two, came, lost(list)
+	end
+	local two, came, hurt = fight(4)
+	local was, _, before = fight(0)
+	print(("  two of them at once: %.1f s of 70, and %.1f s when nobody waits; damage x%.2f; they came %d, %d, %d and %d times"):format(two, was, hurt / before,
+		came.MoonWinch, came.StarBear, came.LandWhale, came.Playtime))
+	ok(two < was * 0.5, "they are there together less than half as long (%.1f s, before %.1f)", two, was)
+	for id, n in pairs(came) do ok(n >= 3, "%s still comes (%d)", id, n) end
+	ok(hurt > before * 0.93 and hurt < before * 1.07, "and nobody loses damage by it (x%.2f)", hurt / before)
+	-- on two sides of the castle they don't wait for each other, and one that is piloted never does
+	local W = fresh()
+	local Turns = W.req("ServerScriptService/Services/ActTurns")
+	local function one(man) return { Manned = function() return man end } end
+	local a, b, c, d = one(), one(), one(), one(V3(0, 0, 0))
+	ok(Turns.Ask(a, 0, V3(0, 0, -30), 20, 5), "the first may")
+	ok(not Turns.Ask(b, 1, V3(10, 0, -40), 20, 2) and Turns.Wanted(a, 1.5), "the second waits, and the first knows it")
+	ok(Turns.Ask(c, 1, V3(0, 0, 90), 20, 2), "one on another side doesn't")
+	ok(Turns.Ask(d, 1, V3(0, 0, -30), 20, 1), "one with a pilot doesn't")
+	ok(Turns.Ask(b, 5.6, V3(10, 0, -40), 20, 2), "it may when the first is over")
+	Turns.Stay(b, 6, V3(10, 0, -40), 30)
+	local waits = 0
+	for k = 0, 8 do if not Turns.Ask(a, 6 + k * 0.5, V3(0, 0, -30), 20, 5) then waits += 1 end end
+	ok(waits == 8, "and nobody waits longer than Turns.Wait (%d of 9 times no)", waits)
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed == 0 and 0 or 1)

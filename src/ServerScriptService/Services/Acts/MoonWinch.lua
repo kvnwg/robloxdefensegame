@@ -5,6 +5,7 @@
 --   Land(where, monsters hit). State: Down = how far it is, 0 (over the horizon) to 1 (over the lane); Night = is it wide.
 local RunState = game:GetService("ReplicatedStorage"):WaitForChild("RunState")
 local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
+local ActTurns = require(script.Parent.Parent.ActTurns)
 local V3 = Vector3.new
 local UP = Vector3.yAxis
 local MoonWinch = {}
@@ -71,6 +72,8 @@ local function drop(t, now, m, aim)
 	return all + A.Lie
 end
 
+function MoonWinch.Stop(t) ActTurns.Leave(t) end
+
 function MoonWinch.Act(t, now)
 	local A = t.A
 	local m, aim = t:Pick("Pack", wide(t))
@@ -84,7 +87,8 @@ function MoonWinch.Act(t, now)
 	if t.N >= A.Pulls then
 		return drop(t, now, m, aim)
 	end
-	t.N += 1
+	-- (one more pull and it hangs over the lane: is somebody else there? Then it stays where it is and they get stones)
+	if t.N < A.Pulls - 1 or ActTurns.Ask(t, now, clear(t, aim, wide(t)), wide(t), A.Every + A.Hang + A.Fall + A.Lie) then t.N += 1 end
 	t:Set("Down", math.floor(t.N / A.Pulls * 100 + 0.5) / 100)
 	t:Show("Pull", clear(t, aim, wide(t)), A.Every)
 	stones(t, t:Ground(aim.X, aim.Z), wide(t), A.Stones, t:Budget(A.Every) * A.StoneShare, A.StoneFly)

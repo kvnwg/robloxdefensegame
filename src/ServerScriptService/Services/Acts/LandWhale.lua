@@ -4,6 +4,7 @@
 -- Shows: Dive(where it comes up, seconds); Swim(from, to, seconds, part of the way after which it blows, deep?); Blow(where, monsters hit); Jump(from, the middle of the strip, which way,
 --   seconds under, in the air); Flop(where, which way, monsters hit); Home(from, seconds). State: Away = is it out there.
 local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
+local ActTurns = require(script.Parent.Parent.ActTurns)
 local V3 = Vector3.new
 local UP = Vector3.yAxis
 local LandWhale = {}
@@ -114,9 +115,11 @@ function LandWhale.Act(t, now)
 		t:Show("Dive", t.At, A.Out)
 		return A.Out
 	end
-	if now - t.Jumped >= A.JumpEvery - 0.1 then return jump(t, now, m, aim) end
+	if now - t.Jumped >= A.JumpEvery - 0.1 and ActTurns.Ask(t, now, aim, A.Long / 2, A.Under + A.Air + A.Lie) then return jump(t, now, m, aim) end
 	return swim(t, m, aim)
 end
+
+function LandWhale.Stop(t) ActTurns.Leave(t) end
 
 function LandWhale.Step(t, now)
 	if t.At and now > t.Idle then
