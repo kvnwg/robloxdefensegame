@@ -85,7 +85,7 @@ The model reads whichever turrets the game has. `dump_data.luau old` or `new` wr
 
 - **What their DPS means.** An old turret's DPS was for one monster, and a blast or a line did it to each monster it hit. A new turret's DPS is all it does a second, over everything it hits (`Data.TurretActRules`).
 - **What it gets done of it** was measured, not guessed: `act_share.luau` runs the game's own EnemyService, TurretService and acts, one turret at a time on a building in the middle, against monsters of 0.02 to 4 seconds of its DPS each, and against a lone boss. The model reads each turret's own curve (`model.act_share`); one that wasn't measured gets the middle of its tier.
-  - **Weak monsters** die faster than they come into reach, so there a turret does a small part of its DPS; on tough ones it does about all of it.
+  - **Weak monsters** (0.02 seconds of its DPS or less) cost a turret most of its DPS: a hit takes no more than a monster has. On tough ones it does about all of it. Weak ones were measured with new monsters at the edge of its reach the moment there was room (`flood`); walking in, they come slower than a strong turret kills them, and that says nothing about the turret.
   - **The pile:** a wave that is only just held is at your base within half a minute and then stands there until the last one dies (`tools/waves/arrival.luau`, "held"). How many stand there decides most of what a turret gets done, so it was measured for piles of 25, 50, 130 and 300; the model uses the wave's average, half its monsters (at most 300 are alive at once).
   - **The sides** monsters come from (`GameConfig.Sides`) hardly change it: with the same pile, one side gave the new turrets about what four did. The old ones' blasts, lines and auras count a denser crowd with fewer sides (`SideCrowd`: x3.2, x1.75, x1.25, x1).
 - **Ranking:** the best N are picked by the DPS on the card, as EQUIP BEST does (`Util.TurretPower`: no crowd factor for new turrets).
@@ -94,14 +94,16 @@ The model reads whichever turrets the game has. `dump_data.luau old` or `new` wr
 - **`Dps.Crowd`** (one number a tier) is fitted by `act_fit.py`: it plays the reference player of the old game and asks what the new turrets need to do as much, in that player's best N, as the model counted for the old ones on every wave that cost them 35% to 150% of their damage. So monsters keep about the strength they had, and spiked rings, barracks, traps and walls keep their place next to the turrets.
 - **The old turrets were counted too low.** Their crowd numbers (`BlastDensity` and so on) were measured on waves that were easily held. In a pile at the base the same bench gives blasts 1.5 to 3 times what the model counted, pierce lines 3 to 5 times, auras 5 to 15 times (single shots and lightning agree). So the real game near a wall was easier than the model said ("the game is still way too easy"). The new turrets are counted by what they were measured to do, so the targets below now hold in the game too.
 
-Run it all again when turrets are added or their acts change, before the tuner (about 50 minutes for 54 turrets; only the new ones can be measured by naming them instead of `new`):
+- **Turrets that live off the others** (Copycat, Instant Replay) pay every hit from their own DPS. Measured beside each other and beside Boss on a Leash (`act_share.luau <Id> with=<Id>,<Id>`), none did more of its DPS than alone (Instant Replay 1.21 and 1.25 alone, 1.05 and 1.21 with both; Copycat 1.13 and 1.19 alone).
+
+Run it all again when turrets are added or their acts change, before the tuner (about an hour for 54 turrets; only the new ones can be measured by naming them instead of `new`):
 
 ```bash
-lune run tools/balance/act_share.luau new boss > boss.jsonl; for p in 25 50 130; do lune run tools/balance/act_share.luau new sides=1 alive=$p health=0.07,0.25,1,4 seconds=30 > p$p.jsonl; done; lune run tools/balance/act_share.luau new sides=4 alive=300 health=0.02,0.07,0.25,1,4 seconds=30 > p300.jsonl
+lune run tools/balance/act_share.luau new boss > boss.jsonl; for p in 25 50 130; do lune run tools/balance/act_share.luau new sides=1 alive=$p health=0.07,0.25,1,4 seconds=30 > p$p.jsonl; done; lune run tools/balance/act_share.luau new sides=4 alive=300 health=0.02,0.07,0.25,1,4 seconds=30 > p300.jsonl; lune run tools/balance/act_share.luau new flood health=0.002,0.02 seconds=20 > flood.jsonl
 ```
 
 ```bash
-python3 tools/balance/act_share.py boss.jsonl p25.jsonl p50.jsonl p130.jsonl p300.jsonl
+python3 tools/balance/act_share.py boss.jsonl p25.jsonl p50.jsonl p130.jsonl p300.jsonl flood.jsonl
 ```
 
 ```bash

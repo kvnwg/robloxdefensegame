@@ -3,9 +3,9 @@
 -- "New turrets"): the game's own RunManager sends the wave (count, cast, packs, Rush, the open sides, its boss), the game's own
 -- EnemyService walks it in and the game's own turrets fight it. Not in it: elites and monster powers, structures but the 8 stud
 -- building the turrets stand on, hits on the turrets, mutations, traits and upgrades (Mult stands for them). From the repo root:
---   lune run tools/balance/act_wave.luau <world> <wave> <Id,Id,...> [mult=1] [night=0] [seed=1] [stood=10] [limit=150]
+--   lune run tools/balance/act_wave.luau <world> <wave> <Id,Id,...> [mult=1] [night=0] [seed=1] [stood=10] [limit=150]   (LEFT=1 before it: also who is left)
 -- mult: every turret does so many times its damage. night=1: monsters as at night (DayNight). One JSON line: Seconds the wave took
--- (null: it wasn't cleared in `limit` seconds), Came / Left monsters, Boss = seconds until the boss was dead.
+-- (null: it wasn't cleared in `limit` seconds), Twist, Came / Left monsters, Health = of all that came, Boss = seconds until the boss was dead.
 local process = require("@lune/process")
 local R = require("../waves/run_world")
 local V3 = R.rbx.Vector3.new
@@ -20,6 +20,17 @@ R.DT = 1 / 30
 local spawns = {}
 local W = R.Run({ World = world, Wave = wave - 1, Count = false, Seed = A.seed, Player = V3(0, 11, 0), Spawns = { Spawn1 = V3(0, 0, -480) },
 	Before = function(W)
+		-- (the bench has no monster powers; what a twist wave picks its monsters by must still be there)
+		local sets = {}
+		W.WaveMath.Abilities = function(enemy)
+			local set = sets[enemy]
+			if not set then
+				set = {}
+				for _, a in ipairs(enemy.Abilities or {}) do set[a] = true end
+				sets[enemy] = set
+			end
+			return set
+		end
 		local data, gates = W.req("ReplicatedStorage/Shared/Data/Worlds").ById[world], W.Gates
 		for _, c in ipairs(gates:GetChildren()) do c.Parent = nil end
 		for i, deg in ipairs(data.Map.SpawnAngles) do
@@ -52,6 +63,7 @@ for i, id in ipairs(ids) do
 	end
 end
 W.StartWave()
+local twist, health = W.A("Twist"), 0
 local t0, came, seen, bossAt, boss = W.Clock(), 0, {}, nil, nil
 while W.A("WaveLive") == true and W.Clock() - t0 < A.limit do
 	W.Step(R.DT)
@@ -60,13 +72,19 @@ while W.A("WaveLive") == true and W.Clock() - t0 < A.limit do
 		if not seen[s] then
 			seen[s] = true
 			came += 1
+			health += s.MaxHealth
 		end
 		if s.Data.IsBoss then boss, bossHere = true, true end
 	end
 	if boss and not bossHere and not bossAt then bossAt = W.Clock() - t0 end
 end
+if process.env.LEFT then -- (who is still there)
+	for _, m in pairs(W.Enemy:AllEnemies()) do
+		print(("%s%s  health %.2f  at %d %d, %d up"):format(m.Data.Name, m.Data.Flying and " (flies)" or "", m.Health / m.MaxHealth, m.Ground.X, m.Ground.Z, m.Position.Y))
+	end
+end
 local cleared = W.A("WaveLive") ~= true and W.A("State") ~= "GameOver"
 local problems = W.Problems()
 local function n(x) return x and tonumber(("%.1f"):format(x)) or "null" end
-print(('{"World":"%s","Wave":%d,"Ids":"%s","Mult":%s,"Night":%d,"Seconds":%s,"Came":%d,"Left":%d,"Boss":%s%s}'):format(world, wave, table.concat(ids, ","), A.mult,
-	A.night, cleared and n(W.Clock() - t0) or "null", came, W.Enemy:Count(), n(bossAt), #problems > 0 and (',"Bad":"' .. string.sub(problems[1], 1, 200):gsub('"', "'"):gsub("\n", " ") .. '"') or ""))
+print(('{"World":"%s","Wave":%d,"Ids":"%s","Mult":%s,"Night":%d,"Twist":"%s","Seconds":%s,"Came":%d,"Health":%.4g,"Left":%d,"Boss":%s%s}'):format(world, wave, table.concat(ids, ","), A.mult,
+	A.night, twist or "", cleared and n(W.Clock() - t0) or "null", came, health, W.Enemy:Count(), n(bossAt), #problems > 0 and (',"Bad":"' .. string.sub(problems[1], 1, 200):gsub('"', "'"):gsub("\n", " ") .. '"') or ""))

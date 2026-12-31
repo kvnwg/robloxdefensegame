@@ -4,7 +4,8 @@
   lune run tools/balance/act_share.luau new sides=1 alive=25 health=0.07,0.25,1,4 seconds=30 > b.jsonl   (alive=50 too)
   lune run tools/balance/act_share.luau new sides=1 alive=130 health=0.07,0.25,1,4 seconds=30 > c.jsonl
   lune run tools/balance/act_share.luau new sides=4 alive=300 health=0.02,0.07,0.25,1,4 seconds=30 > d.jsonl
-  python3 tools/balance/act_share.py a.jsonl b.jsonl c.jsonl d.jsonl   adds them (turrets measured again are replaced;
+  lune run tools/balance/act_share.luau new flood health=0.002,0.02 seconds=20 > e.jsonl
+  python3 tools/balance/act_share.py a.jsonl b.jsonl c.jsonl d.jsonl e.jsonl   adds them (turrets measured again are replaced;
                                                                        the same turret with other seeds is averaged)
   python3 tools/balance/act_share.py                                   only prints the table
 
@@ -37,12 +38,15 @@ def main():
                 if "Boss" in r:
                     t["Boss"] = r["Boss"]
                     continue
-                key = (r["Id"], str(r["Pile"]))
+                key = (r["Id"], "Flood" if r.get("Flood") else str(r["Pile"]))
                 if key not in fresh:
                     fresh[key] = {}
                 fresh[key].setdefault(r["H"], []).append(r["Share"])
-                t["Piles"][key[1]] = {"Sides": r["Sides"], "H": sorted(fresh[key]),
-                                      "Share": [float(f"{statistics.mean(fresh[key][h]):.3g}") for h in sorted(fresh[key])]}
+                curve = {"H": sorted(fresh[key]), "Share": [float(f"{statistics.mean(fresh[key][h]):.3g}") for h in sorted(fresh[key])]}
+                if r.get("Flood"):
+                    t["Flood"] = curve
+                else:
+                    t["Piles"][key[1]] = {"Sides": r["Sides"], **curve}
     if len(sys.argv) > 1:
         rows = [f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in
                 sorted(T.items(), key=lambda kv: (RARITY_ORDER.index(kv[1]["Tier"]), kv[0]))]
@@ -55,7 +59,7 @@ def main():
         for i, t in T.items():
             if t["Tier"] == tier:
                 print(f"{tier:10} {i:16} soft {t['Soft']:<5} boss {t['Boss']:<6}",
-                      "   ".join(f"{k}: " + " ".join(f"{x:5.2f}" for x in t["Piles"][k]["Share"]) for k in piles if k in t["Piles"]))
+                      "   ".join((["flood: " + " ".join(f"{x:5.2f}" for x in t["Flood"]["Share"])] if "Flood" in t else []) + [f"{k}: " + " ".join(f"{x:5.2f}" for x in t["Piles"][k]["Share"]) for k in piles if k in t["Piles"]]))
     for k in piles:
         H = next(t["Piles"][k]["H"] for t in T.values() if k in t["Piles"])
         some = [t for t in T.values() if k in t["Piles"] and t["Piles"][k]["H"] == H]

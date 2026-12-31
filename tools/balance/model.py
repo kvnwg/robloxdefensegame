@@ -128,6 +128,8 @@ class Item:
 class ActShare:
     """What the new turrets get done of the DPS of their odds, measured (act_share.luau) with the game's own acts: curves
     over how tough the monsters are for it, one for each size of the pile at the base, and its share against a lone boss.
+    Weak monsters (Flood) were measured with new ones at the edge of its reach the moment there was room: in the other
+    runs a strong turret killed them as they walked in, so those say how fast they walk, not how many it can kill.
     A turret that wasn't measured gets the middle of its tier, or of the tiers next to it."""
 
     def __init__(self, path=ACT_SHARE_JSON):
@@ -137,8 +139,7 @@ class ActShare:
     def of(self, item, soft):
         t = self.by.get(item.id)
         if t:
-            return [(math.log10(int(k)), np.log10(c["H"]), np.array(c["Share"], float))
-                    for k, c in sorted(t["Piles"].items(), key=lambda kc: int(kc[0]))], t["Boss"]
+            return self.curves(t["Piles"], t.get("Flood")), t["Boss"]
         order = list(RARITY_ORDER)
         near = sorted({x["Tier"] for x in self.by.values()},
                       key=lambda r: (abs(order.index(r) - order.index(item.rarity)), order.index(r)))
@@ -146,12 +147,34 @@ class ActShare:
             sys.exit("measured/act_share.json is missing: the new turrets need it (MODEL.md \"New turrets\")")
         some = [x for x in self.by.values() if x["Tier"] == near[0]]
         # (the others' own cut for holding or moving is taken out, this one's put in)
-        piles = []
-        for k in sorted(some[0]["Piles"], key=int):
-            H = some[0]["Piles"][k]["H"]
-            rows = [np.array(x["Piles"][k]["Share"], float) / x["Soft"] for x in some if k in x["Piles"] and x["Piles"][k]["H"] == H]
-            piles.append((math.log10(int(k)), np.log10(H), np.median(rows, axis=0) * soft))
-        return piles, float(np.median([x["Boss"] / x["Soft"] for x in some])) * soft
+        def middle(get):
+            H = get(some[0])["H"]
+            rows = [np.array(get(x)["Share"], float) / x["Soft"] for x in some if get(x) and get(x)["H"] == H]
+            return {"H": H, "Share": np.median(rows, axis=0) * soft}
+        piles = {k: middle(lambda x, k=k: x["Piles"].get(k)) for k in some[0]["Piles"]}
+        flood = middle(lambda x: x.get("Flood")) if some[0].get("Flood") else None
+        return self.curves(piles, flood), float(np.median([x["Boss"] / x["Soft"] for x in some])) * soft
+
+
+    @staticmethod
+    def curves(piles, flood):
+        """[(log10 pile, log10 H, share), ...], the smallest pile first. The flood stands in for the biggest pile's weak
+        monsters; a smaller pile goes on below its weakest ones as the biggest does."""
+        out = []
+        for k in sorted(piles, key=int, reverse=True):
+            H, share = np.log10(piles[k]["H"]), np.array(piles[k]["Share"], float)
+            if flood:
+                fh, fs = np.log10(flood["H"]), np.array(flood["Share"], float)
+                if out:
+                    big = out[0]
+                    low = big[1] < H[0] - 1e-9
+                    H, share = np.append(big[1][low], H), np.append(
+                        big[2][low] * share[0] / float(np.interp(H[0], big[1], big[2])), share)
+                else:
+                    tough = H > fh[-1] + 1e-9
+                    H, share = np.append(fh, H[tough]), np.append(fs, share[tough])
+            out.append((math.log10(int(k)), H, share))
+        return out[::-1]
 
 
 RARITY_ORDER = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Celestial", "Cosmic", "Infinite")
