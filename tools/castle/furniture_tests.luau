@@ -503,5 +503,102 @@ do
 	print(("  Piece the first time %.2f ms on average, %.1f ms at most; after that it is kept"):format((os.clock() - a) / m * 1000, slow * 1000))
 end
 
+---------------------------------------------------------------- 6. the bake script, in a made-up Studio
+print("bake script (made-up Studio: the calls, not the meshes)")
+do
+	local fs, luau = require("@lune/fs"), require("@lune/luau")
+	local alive, unions = 0, 0
+	local broken = {} -- looks whose union fails
+	local function inst(class)
+		local o, kids, attr, props = {}, {}, {}, { ClassName = class, Name = class }
+		if class == "Part" or class == "Union" then alive += 1 end
+		local m = {}
+		function m.GetChildren() return table.clone(kids) end
+		function m.FindFirstChild(_, name) for _, k in ipairs(kids) do if k.Name == name then return k end end return nil end
+		function m.SetAttribute(_, k, v) attr[k] = v end
+		function m.GetAttribute(_, k) return attr[k] end
+		function m.Destroy()
+			o.Parent = nil
+			if (class == "Part" or class == "Union") and not props.Gone then props.Gone = true alive -= 1 end
+			for _, k in ipairs(table.clone(kids)) do k:Destroy() end
+		end
+		return setmetatable(o, {
+			__index = function(_, k)
+				if k == "_kids" then return kids end
+				if k == "TriangleCount" and class ~= "Union" then error("no TriangleCount") end
+				return m[k] or props[k] or m.FindFirstChild(nil, k)
+			end,
+			__newindex = function(_, k, v)
+				if k == "Parent" then
+					if props.Parent then table.remove(props.Parent._kids, table.find(props.Parent._kids, o)) end
+					if v then table.insert(v._kids, o) end
+				end
+				props[k] = v
+			end,
+		})
+	end
+	local storage = inst("ReplicatedStorage")
+	local now = 0
+	local shared = { Util = { CastleFurniture = "util" }, Data = { CastleFurniture = "data" }, Destroy = function() end }
+	storage.Shared = { Clone = function() return shared end }
+	local geometry = { UnionAsync = function(_, first, rest, opts)
+		assert(first and #rest > 0 and opts.SplitApart == false)
+		unions += 1
+		now += 0.05
+		if broken[first.Color] then error("made-up failure") end
+		local u = inst("Union")
+		u.TriangleCount = 12 * (#rest + 1)
+		return { u }
+	end }
+	local out = {}
+	local function run()
+		out = {}
+		local env = setmetatable({
+			game = { GetService = function(_, n) return n == "ReplicatedStorage" and storage or geometry end },
+			Instance = { new = inst }, Enum = setmetatable({}, { __index = function() return setmetatable({}, { __index = function(_, k) return k end }) end }),
+			Vector3 = roblox.Vector3, CFrame = roblox.CFrame, task = { wait = function() end }, os = { clock = function() return now end },
+			require = function(x) return x == "util" and CF or Data end,
+			print = function(t) out[#out + 1] = t end, warn = function(t) out[#out + 1] = t end,
+		}, { __index = _G })
+		luau.load(fs.readFile("tools/castle/bake_furniture.luau"), { debugName = "bake", environment = env })()
+	end
+	local looks, boxes = CF.Looks(), 0
+	local solids, glows = 0, 0
+	for _, l in ipairs(looks) do
+		local p = CF.Piece(l.Id, l.Style, l.Tier)
+		if p.Look ~= l.Look then fail("bake", "Looks says " .. l.Look .. ", Piece " .. p.Look) end
+		boxes += #p.Boxes
+		local s, g = 0, 0
+		for _, b in ipairs(p.Boxes) do if b[8] then g = 1 else s = 1 end end
+		solids += s
+		glows += g
+	end
+	local runs = 0
+	repeat
+		run()
+		runs += 1
+	until runs > 50 or not string.find(out[#out], "run it again")
+	local home = storage:FindFirstChild(Data.Folder)
+	if #home:GetChildren() ~= #looks then fail("bake", #home:GetChildren() .. " looks made of " .. #looks) end
+	if alive ~= solids + glows then fail("bake", "parts left behind: " .. alive .. " instead of " .. solids + glows) end
+	-- again: nothing to do; an old look goes; one that changed is made again; a failure is told and leaves the rest alone
+	local before = unions
+	run()
+	if unions ~= before then fail("bake", "made again though nothing changed") end
+	local old = inst("Folder")
+	old.Name = "OldLook"
+	old.Parent = home
+	home:FindFirstChild(looks[1].Look):SetAttribute("Sum", 1)
+	run()
+	if home:FindFirstChild("OldLook") or unions > before + 2 or unions == before then fail("bake", "old or changed looks") end
+	local first = CF.Piece(looks[1].Id, looks[1].Style, looks[1].Tier)
+	home:FindFirstChild(looks[1].Look):SetAttribute("Sum", 1)
+	broken[first.Boxes[1][7]] = true
+	run()
+	if not string.find(table.concat(out, " "), "1 failed") or #home:GetChildren() ~= #looks then fail("bake", "a failure: " .. table.concat(out, " ")) end
+	print(("  %d looks a room can ask for (of all rooms, styles and tiers): %d meshes, %d boxes, at most %d triangles; %d runs; nothing left behind"):format(
+		#looks, solids + glows, boxes, boxes * 12, runs))
+end
+
 print(bad == 0 and "ALL PASSED" or (bad .. " FAILED"))
 if bad > 0 then process.exit(1) end

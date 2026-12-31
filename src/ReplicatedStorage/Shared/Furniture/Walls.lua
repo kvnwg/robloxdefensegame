@@ -95,4 +95,104 @@ return {
 			v.front(0, 0, 0, { "TTTTT", "TCACT", "TAAAT", "TCACT", "TCACT", ".TCT.", "..T.." }, { T = "trim", C = "cloth", A = "accent" }) v.box(1, 2, 1, 3, 4, 1, "wood-1")
 		end,
 	},
+	SleepyBats = { -- night shift
+		Mount = "Wall", Size = { 15, 4, 2 }, Over = true,
+		Draw = function(v)
+			v.box(0, 3, 1, 15, 1, 1, "wood")
+			for i = 0, 3 do
+				local x, c = i * 4, i % 2 == 0 and "purple" or "brown"
+				v.box(x, 1, 1, 3, 3, 1, c) v.box(x, 2, 0, 3, 1, 1, c .. "-2") v.box(x, 1, 0, 3, 1, 1, c) v.dot(x + 1, 3, 0, "tan") v.dot(x, 0, 1, c .. "-2") v.dot(x + 2, 0, 1, c .. "-2")
+				v.dot(x, 1, 0, i == 1 and "yellow" or "ink") v.dot(x + 2, 1, 0, i == 1 and "yellow" or "ink")
+			end
+			v.box(8, 0, 0, 3, 1, 2, "red") v.dot(9, 0, 0, "white")
+		end,
+	},
+	SwordfishOver = { -- it came with the door
+		Mount = "Wall", Size = { 16, 4, 3 }, Over = true,
+		Draw = function(v)
+			v.box(6, 0, 2, 7, 3, 1, "wood-1")
+			v.front(0, 0, 1, { "......bbb.....b.", ".....bbbbbbb.bb.", "nnnnbbibbbbbbbb.", "......wwwwww..bb" }, { b = "blue", i = "ink", w = "white", n = "bone" })
+			v.front(0, 0, 0, { "................", "......bbbbb.....", ".....bibbbbb....", ".......www......" }, { b = "blue", i = "ink", w = "white" }) v.dot(7, 1, 0, "white")
+		end,
+	},
+	GiantFork = { -- the ogre wants it back
+		Mount = "Wall", Size = { 16, 4, 3 }, Over = true,
+		Draw = function(v)
+			local b = v.box
+			b(0, 0, 1, 6, 1, 1, "steel") b(0, 3, 1, 6, 1, 1, "steel") b(5, 0, 1, 2, 4, 1, "steel") b(7, 1, 1, 2, 2, 1, "steel") b(9, 1, 1, 6, 2, 1, "wood") b(15, 1, 1, 1, 2, 1, "trim") b(9, 1, 1, 1, 2, 1, "trim")
+			v.ball(1, 0, 0, 4, 4, 3, "brown") b(1, 3, 0, 3, 1, 2, "red") v.dot(1, 2, 0, "red") v.dot(3, 2, 0, "red") b(12, 1, 2, 1, 2, 1, "iron") b(6, 1, 2, 1, 2, 1, "iron")
+		end,
+	},
+	IvyGarland = {
+		Mount = "Wall", Size = { 17, 4, 2 }, Over = true,
+		Draw = function(v)
+			v.front(0, 0, 1, { "ggg...........ggg", "gLggLg.....gLggLg", ".gggLggLggLgLggg.", "..L.g.ggLgg.g.L.." }, { g = "leaf", L = "green" })
+			v.dot(1, 2, 0, "pink") v.dot(4, 1, 0, "accent") v.dot(8, 1, 0, "pink") v.dot(12, 1, 0, "accent") v.dot(15, 2, 0, "pink") v.dot(6, 1, 0, "yellow") v.dot(10, 1, 0, "yellow")
+		end,
+	},
+	KnittingSpider = { -- a scarf for eight necks
+		Mount = "Wall", Size = { 5, 13, 3 },
+		Draw = function(v)
+			local b = v.box
+			b(2, 9, 2, 1, 4, 1, "white") b(1, 12, 2, 3, 1, 1, "white") b(1, 5, 1, 3, 4, 2, "purple") b(1, 6, 0, 3, 2, 1, "purple")
+			v.dot(1, 7, 0, "white") v.dot(3, 7, 0, "white") v.dot(1, 6, 0, "ink") v.dot(3, 6, 0, "ink") v.dot(2, 6, 0, "purple-1")
+			v.dot(0, 8, 2, "purple-2") v.dot(4, 8, 2, "purple-2") b(0, 6, 1, 1, 1, 2, "purple-2") b(4, 6, 1, 1, 1, 2, "purple-2") b(0, 4, 1, 1, 1, 2, "purple-2") b(4, 4, 1, 1, 1, 2, "purple-2")
+			b(1, 0, 2, 3, 5, 1, "red") b(1, 3, 2, 3, 1, 1, "white") b(1, 1, 2, 3, 1, 1, "white") v.dot(1, 5, 1, "steel") v.dot(3, 5, 1, "steel")
+		end,
+	},
+	OtherHalf = { -- of the one with the antlers
+		Mount = "Wall", Size = { 7, 9, 5 },
+		Draw = function(v)
+			local b = v.box
+			b(0, 1, 4, 7, 8, 1, "wood-1") b(0, 8, 4, 1, 1, 1, "trim") b(6, 8, 4, 1, 1, 1, "trim")
+			b(1, 3, 1, 5, 4, 3, "brown") b(2, 7, 1, 3, 1, 3, "brown") b(2, 3, 0, 3, 4, 1, "brown") v.front(2, 4, 0, { "w.w", "www", ".w." }, { w = "white" }) b(3, 6, 0, 1, 2, 1, "brown-2")
+			b(1, 1, 1, 2, 2, 2, "brown-1") b(4, 1, 1, 2, 2, 2, "brown-1") b(1, 0, 1, 2, 1, 2, "ink") b(4, 0, 1, 2, 1, 2, "ink")
+		end,
+	},
+	BirdHouse = { -- rent: one worm a week
+		Mount = "Wall", Size = { 5, 10, 5 },
+		Draw = function(v)
+			local b = v.box
+			b(1, 2, 1, 3, 5, 4, "wood+1") b(0, 6, 0, 5, 1, 5, "red") b(1, 7, 0, 3, 1, 5, "red") b(2, 8, 0, 1, 1, 5, "red-1") b(1, 4, 1, 3, 2, 1, "ink") b(1, 4, 1, 3, 1, 1, "yellow") b(1, 5, 1, 3, 1, 1, "yellow")
+			v.dot(1, 5, 1, "ink") v.dot(3, 5, 1, "ink") v.dot(2, 4, 0, "orange") b(2, 2, 0, 1, 1, 1, "wood-1") b(2, 0, 4, 1, 2, 1, "wood-1") v.dot(2, 3, 1, "white")
+		end,
+	},
+	ComplaintBox = { -- it reads them. It eats them
+		Mount = "Wall", Size = { 5, 9, 4 },
+		Draw = function(v)
+			local b = v.box
+			b(0, 1, 1, 5, 6, 3, "blue") b(0, 7, 0, 5, 1, 4, "blue-1") b(0, 4, 1, 5, 2, 1, "ink") v.dot(1, 5, 1, "goo") v.dot(3, 5, 1, "goo") b(0, 4, 1, 1, 1, 1, "white") v.dot(2, 4, 1, "white") v.dot(4, 4, 1, "white")
+			b(1, 1, 0, 3, 2, 1, "paper") v.dot(2, 2, 0, "red") v.dot(3, 3, 0, "paper") b(1, 8, 2, 2, 1, 1, "paper") b(1, 0, 1, 1, 1, 1, "paper-1")
+		end,
+	},
+	ButterflyBoard = {
+		Mount = "Wall", Size = { 5, 9, 2 },
+		Draw = function(v)
+			v.box(0, 0, 1, 5, 9, 1, "wood-1")
+			v.front(0, 0, 0, { ".....", "o.i.o", "ooioo", "yoioy", ".oio.", "p...p", "ppipp", "tpipt", "....." }, { o = "orange", y = "yellow", i = "ink", p = "purple", t = "pink" }) v.box(1, 5, 1, 3, 2, 1, "paper") v.box(1, 1, 1, 3, 2, 1, "paper")
+		end,
+	},
+	ServantBell = { -- please don't
+		Mount = "Wall", Size = { 5, 12, 5 },
+		Draw = function(v)
+			local b = v.box
+			b(1, 9, 4, 3, 3, 1, "wood-1") b(2, 11, 1, 1, 1, 3, "iron") b(2, 10, 1, 1, 1, 1, "iron") b(1, 8, 1, 3, 2, 3, "gold") b(1, 6, 1, 3, 2, 3, "gold") b(0, 5, 0, 5, 1, 5, "gold+1") b(0, 5, 4, 5, 1, 1, nil) b(1, 7, 1, 3, 1, 3, "gold-1") b(2, 4, 2, 1, 1, 1, "iron-1")
+			b(2, 1, 2, 1, 3, 1, "linen") b(2, 0, 2, 1, 1, 1, "red") b(2, 2, 2, 1, 1, 1, "red")
+		end,
+	},
+	AxeTarget = { -- nearly
+		Mount = "Wall", Size = { 5, 9, 4 },
+		Draw = function(v)
+			v.front(0, 1, 3, { ".www.", "wrrrw", "wrwrw", "wrrrw", ".www." }, { w = "white", r = "red" })
+			v.box(3, 5, 1, 1, 3, 2, "steel") v.box(3, 6, 0, 1, 1, 4, "steel+1") v.box(3, 1, 1, 1, 5, 1, "wood+1") v.dot(3, 0, 1, "trim") v.box(3, 7, 2, 1, 1, 1, "steel")
+		end,
+	},
+	TheatreMasks = { -- one of them has seen the bill
+		Mount = "Wall", Size = { 5, 12, 2 },
+		Draw = function(v)
+			v.box(1, 5, 1, 3, 2, 1, "cloth")
+			v.front(0, 6, 1, { "yyyyy", "yyyyy", "yyyyy", "yyyyy", "yyyyy", ".yyy." }, { y = "yellow" }) v.front(0, 6, 0, { "yyyyy", "yiyiy", "yyyyy", "iyyyi", "yiiiy", "....." }, { y = "yellow", i = "ink" })
+			v.front(0, 0, 1, { "bbbbb", "bbbbb", "bbbbb", "bbbbb", "bbbbb", ".bbb." }, { b = "sky" }) v.front(0, 0, 0, { "bbbbb", "bibib", "bwbbb", "biiib", "ibbbi", "....." }, { b = "sky", i = "ink", w = "blue" })
+		end,
+	},
 }

@@ -85,7 +85,8 @@ return {
 	},
 	Shared = { -- for every theme, when its own things leave a wall or a table bare
 		Wall = { "SlimePortrait", "AdmiralDuck", "CastlePainting", "SeaPainting", "HouseBanner", "CuckooClock", "CatClock", "HandCandle", "SmallShield",
-			"KnickKnacks", "PartyFlags", "OverDoorAntlers" },
+			"KnickKnacks", "PartyFlags", "OverDoorAntlers", "SleepyBats", "SwordfishOver", "GiantFork", "IvyGarland", "KnittingSpider", "OtherHalf",
+			"BirdHouse", "ComplaintBox", "ButterflyBoard", "ServantBell", "AxeTarget", "TheatreMasks" },
 		Top = { "HalfCake", "MugWithFace", "SleepyCat", "SkullCandle", "FruitBowl", "Teapot", "TinyTree", "SnowGlobe", { "JarOfFireflies", 3 }, "OpenTome" },
 	},
 
@@ -97,19 +98,19 @@ return {
 			Name = "Bedroom",
 			Hero = { { "StrawBed", 1, 2 }, { "CosyBed", 2, 4 }, { "PosterBed", 5, 7 }, { "StarBed", 8, 10 } },
 			Key = { "Nightstand", "Wardrobe", "BunnySlippers" }, Fill = { "Vanity", "BookPile", "PartyCactus", "TowelGhost" },
-			Wall = { "Curtains", "SeaPainting", "CuckooClock", "HouseBanner" },
-			Ceiling = { { "WheelChandelier", 1, 4 }, { "GoldChandelier", 5, 7 }, { "PaperDragon", 2, 6 }, { "FlyingBooks", 8, 10 }, { "GrumpyCloud", 8, 10 } }, Rug = { "RoundRug", "BearRug" },
+			Wall = { "Curtains", "CuckooClock", "KnittingSpider", "SleepyBats" },
+			Ceiling = { { "ToyAirship", 1, 7 }, { "WheelChandelier", 1, 4 }, { "GoldChandelier", 5, 7 }, { "PaperDragon", 2, 6 }, { "FlyingBooks", 8, 10 }, { "GrumpyCloud", 8, 10 } }, Rug = { "RoundRug", "BearRug" },
 		},
 		Kitchen = {
 			Name = "Kitchen",
 			Hero = { "CookHearth" }, Key = { "KitchenCounter", "PumpSink", "CheeseCupboard", "BreadBasket" }, Fill = { "BottleRack", { "CakeCart", 4 }, { "SkeletonWaiter", 5 } },
-			Wall = { "SpiceShelf", "Curtains", "CuckooClock" }, Ceiling = { "PanRack", "HerbRack", { "UpsideTea", 8 } }, Rug = { "WovenRug" },
+			Wall = { "SpiceShelf", "GiantFork", "ServantBell", "Curtains" }, Ceiling = { "BeeHive", "PanRack", "HerbRack", { "UpsideTea", 8 } }, Rug = { "EggRug", "WovenRug" },
 		},
 		Dining = {
 			Name = "Dining hall",
 			Hero = { "FeastTable" }, Key = { "OgreChair", "CakeCart", "SkeletonWaiter", "BreadBasket" }, Fill = { "BottleRack", "RoyalGong", "CheeseCupboard", { "Gramophone", 5 } },
-			Wall = { "BoarMount", "HouseBanner", "PartyFlags", "FishMount" },
-			Ceiling = { { "WheelChandelier", 1, 3 }, { "GoldChandelier", 4, 7 }, { "PaperDragon", 3, 6 }, { "UpsideTea", 8, 10 } }, Rug = { "WovenRug", "RoyalCarpet" },
+			Wall = { "BoarMount", "GiantFork", "ServantBell", "PartyFlags" },
+			Ceiling = { { "BoneChandelier", 4, 8 }, { "WheelChandelier", 1, 3 }, { "GoldChandelier", 4, 7 }, { "PaperDragon", 3, 6 }, { "UpsideTea", 8, 10 } }, Rug = { "CheckRug", "RoyalCarpet" },
 			Top = { "HalfCake", "Teapot", "FruitBowl", "MugWithFace" },
 		},
 		Library = {
@@ -122,39 +123,39 @@ return {
 		Armoury = {
 			Name = "Armoury",
 			Hero = { "WeaponRack" }, Key = { "ArmourStand", "TrainingDummy", "ArrowBasket" }, Fill = { "Grindstone", "FlagBucket", { "ClockworkKnight", 7 } },
-			Wall = { "SmallShield", "HelmetShelf", "ShieldWall", "HouseBanner" }, Ceiling = { { "WheelChandelier", 1, 5 }, { "GoldChandelier", 6, 10 } }, Rug = { "WovenRug", "BearRug" },
+			Wall = { "HelmetShelf", "ShieldWall", "AxeTarget", "HouseBanner" }, Ceiling = { "BoneChandelier", { "WheelChandelier", 1, 5 }, { "GoldChandelier", 6, 10 } }, Rug = { "WovenRug", "BearRug" },
 		},
 		Workshop = {
 			Name = "Workshop",
 			Hero = { "Workbench" }, Key = { "ClockworkKnight", "BeaverSaw", "Blueprint", "PaintPots" }, Fill = { "Grindstone", "SheepCatapult", { "Orrery", 7 } },
-			Wall = { "ToolWall", "CuckooClock", "KnickKnacks" }, Ceiling = { { "WheelChandelier", 1, 5 }, { "GoldChandelier", 6, 10 } }, Rug = { "WovenRug" },
+			Wall = { "ToolWall", "ComplaintBox", "BirdHouse" }, Ceiling = { "ToyAirship", { "WheelChandelier", 1, 5 }, { "GoldChandelier", 6, 10 } }, Rug = { "CheckRug" },
 			Top = { "MugWithFace", "SnowGlobe", "Teapot" },
 		},
 		Treasury = {
 			Name = "Treasury",
 			Hero = { "GoldPile" }, Key = { "MimicChest", "PiggyBank", "GemPedestal", "GoldenGoose" }, Fill = { "DuckScales", "CrownCushion", { "DragonNest", 6 } },
-			Wall = { "VaultDoor", "SlimePortrait", "HandCandle" }, Ceiling = { { "WheelChandelier", 1, 2 }, { "GoldChandelier", 3, 8 }, { "LittleGalaxy", 9, 10 } }, Rug = { "RoyalCarpet" },
+			Wall = { "VaultDoor", "SlimePortrait", "HandCandle" }, Ceiling = { { "BoneChandelier", 1, 6 }, { "WheelChandelier", 1, 2 }, { "GoldChandelier", 3, 8 }, { "LittleGalaxy", 9, 10 } }, Rug = { "RoyalCarpet", "TreasureRug" },
 		},
 		Alchemy = {
 			Name = "Alchemist's lab",
 			Hero = { "AlchemyBench" }, Key = { "Cauldron", "SpecimenShelf", "GlowShrooms" }, Fill = { { "WatchingBook", 3 }, "SnapPlant", "ScrollCabinet" },
-			Wall = { "PotionShelf", "HandCandle", "KnickKnacks" }, Ceiling = { "HerbRack" }, Rug = { { "WovenRug", 1, 4 }, { "RuneCircle", 5, 10 } },
+			Wall = { "PotionShelf", "ButterflyBoard", "SleepyBats" }, Ceiling = { "BeeHive", "HerbRack" }, Rug = { { "WovenRug", 1, 4 }, { "RuneCircle", 5, 10 } },
 			Top = { "SkullCandle", "JarOfFireflies", "OpenTome", "SleepyCat" },
 		},
 		Trophies = {
 			Name = "Trophy room",
 			Hero = { "DragonSkull" }, Key = { "PartyBear", "TrophyCase", "HeroBust" }, Fill = { "ReadingChair", { "MimicChest", 4 }, "ArmourStand", "GoldenGoose" },
-			Wall = { "SlimeMount", "BoarMount", "FishMount", "OverDoorAntlers" }, Ceiling = { { "WheelChandelier", 1, 5 }, { "GoldChandelier", 6, 10 } }, Rug = { "BearRug" },
+			Wall = { "SlimeMount", "FishMount", "OtherHalf", "OverDoorAntlers", "SwordfishOver" }, Ceiling = { { "WheelChandelier", 1, 5 }, { "GoldChandelier", 6, 10 } }, Rug = { "BearRug" },
 		},
 		Music = {
 			Name = "Music room",
 			Hero = { "SkeletonPiano", { "PipeOrgan", 6, 10 } }, Key = { "Harp", "DrumKit", "Gramophone", "TubaPlant" }, Fill = { "ReadingChair", "HornStand", "RoyalGong", "HeroBust" },
-			Wall = { "LuteWall", "Curtains", "SeaPainting", "PartyFlags" }, Ceiling = { { "WheelChandelier", 1, 4 }, { "GoldChandelier", 4, 8 }, { "LittleGalaxy", 9, 10 } }, Rug = { "RoundRug" },
+			Wall = { "LuteWall", "TheatreMasks", "Curtains", "PartyFlags" }, Ceiling = { { "PaperDragon", 1, 8 }, { "WheelChandelier", 1, 4 }, { "GoldChandelier", 4, 8 }, { "LittleGalaxy", 9, 10 } }, Rug = { "RoundRug", "CheckRug" },
 		},
 		Garden = {
 			Name = "Garden room",
 			Hero = { "FlowerBed", "FrogFountain" }, Key = { "SmilingSunflower", "PumpkinHouse", "SnapPlant", "PartyCactus" }, Fill = { "GlowShrooms", "FrogFountain", "TubaPlant" },
-			Wall = { "RoseTrellis", "PartyFlags", "FishMount" }, Ceiling = { "HangingFern", { "GrumpyCloud", 5 } }, Rug = { "WovenRug" },
+			Wall = { "RoseTrellis", "IvyGarland", "BirdHouse", "ButterflyBoard" }, Ceiling = { "BeeHive", "HangingFern", { "GrumpyCloud", 5 } }, Rug = { "WovenRug" },
 		},
 		Throne = {
 			Name = "Throne room",
@@ -164,40 +165,40 @@ return {
 		Bath = {
 			Name = "Bath",
 			Hero = { "ClawTub" }, Key = { "RoyalLoo", "WashStand", "TowelGhost" }, Fill = { "TowelLadder", { "RudeMirror", 4 }, "BunnySlippers", "PartyCactus" },
-			Wall = { "DuckShelf", "Curtains", "SeaPainting" }, Ceiling = { { "WheelChandelier", 1, 3 }, "HangingFern", { "GrumpyCloud", 4 } }, Rug = { "BathMat" },
+			Wall = { "DuckShelf", "SwordfishOver", "Curtains", "SeaPainting" }, Ceiling = { { "WheelChandelier", 1, 3 }, "HangingFern", { "GrumpyCloud", 4 } }, Rug = { "BathMat" },
 		},
 		War = {
 			Name = "War room",
 			Hero = { "MapTable" }, Key = { "SheepCatapult", "Spyglass", "TinArmy", "FlagBucket" }, Fill = { "ArmourStand", "ScrollCabinet", "WeaponRack" },
-			Wall = { "PlanBoard", "SmallShield", "HouseBanner", "ShieldWall" }, Ceiling = { { "WheelChandelier", 1, 5 }, { "GoldChandelier", 6, 10 } }, Rug = { "WovenRug", "RoyalCarpet" },
+			Wall = { "PlanBoard", "AxeTarget", "HouseBanner", "ShieldWall" }, Ceiling = { { "BoneChandelier", 3, 10 }, "ToyAirship", { "WheelChandelier", 1, 5 }, { "GoldChandelier", 6, 10 } }, Rug = { "TreasureRug", "WovenRug" },
 		},
 		Nursery = {
 			Name = "Dragon nursery",
 			Hero = { "DragonNest", "SingedCrib" }, Key = { "HatchingEgg", "RockingDragon", "BlockTower", "JackInTheBox" }, Fill = { "SingedCrib", "TinArmy", "BunnySlippers", "GoldenGoose" },
-			Wall = { "PartyFlags", "Curtains", "KnickKnacks", "CatClock" }, Ceiling = { "StarMobile", "PaperDragon" }, Rug = { "StarRug" },
+			Wall = { "PartyFlags", "Curtains", "KnickKnacks", "CatClock" }, Ceiling = { "ToyAirship", "StarMobile", "PaperDragon" }, Rug = { "StarRug" },
 		},
 		Wizard = {
 			Name = "Wizard's study",
 			Hero = { "WizardDesk" }, Key = { "Orrery", "OwlPerch", "WandStand", "RudeMirror" }, Fill = { "WatchingBook", "Bookcase", "Cauldron" },
-			Wall = { "PotionShelf", "HandCandle", "CuckooClock" }, Ceiling = { { "WheelChandelier", 1, 2 }, { "FlyingBooks", 3, 7 }, { "UpsideTea", 6, 10 }, { "LittleGalaxy", 8, 10 } }, Rug = { "RuneCircle" },
+			Wall = { "PotionShelf", "SleepyBats", "KnittingSpider", "ComplaintBox" }, Ceiling = { { "WheelChandelier", 1, 2 }, { "FlyingBooks", 3, 7 }, { "UpsideTea", 6, 10 }, { "LittleGalaxy", 8, 10 } }, Rug = { "RuneCircle" },
 			Top = { "SkullCandle", "OpenTome", "JarOfFireflies", "SnowGlobe" },
 		},
 		Observatory = {
 			Name = "Observatory",
 			Hero = { "Orrery" }, Key = { "Spyglass", "Globe", "MoonCheese", "ScrollCabinet" }, Fill = { "BookPile", "ReadingChair", "OwlPerch" },
-			Wall = { "PlanBoard", "CatClock", "CuckooClock", "Curtains" }, Ceiling = { { "StarMobile", 1, 4 }, { "LittleGalaxy", 5, 10 } }, Rug = { "StarRug" },
+			Wall = { "PlanBoard", "CatClock", "Curtains", "ButterflyBoard" }, Ceiling = { "ToyAirship", { "StarMobile", 1, 4 }, { "LittleGalaxy", 5, 10 } }, Rug = { "StarRug", "TreasureRug" },
 			Top = { "SnowGlobe", "MugWithFace", "OpenTome" },
 		},
 		-- the special rooms (PROPOSAL.md): asked for by name, never by chance
 		Forge = {
 			Name = "Forge", Special = true,
 			Hero = { "ForgeHearth" }, Key = { "Anvil", "SwordRowTrough", "Grindstone" }, Fill = { "WeaponRack", "ArmourStand", "ArrowBasket", "PaintPots" },
-			Wall = { "ToolWall", "SmallShield", "HelmetShelf" }, Ceiling = { "WheelChandelier" }, Rug = {},
+			Wall = { "ToolWall", "SmallShield", "HelmetShelf" }, Ceiling = { { "BoneChandelier", 4, 10 }, "WheelChandelier" }, Rug = {},
 		},
 		Barracks = {
 			Name = "Barracks", Special = true,
 			Hero = { "BunkBed" }, Key = { "CardTable", "WeaponRack", "TrainingDummy" }, Fill = { "ArrowBasket", "BottleRack", "WashStand", "ArmourStand", "FlagBucket" },
-			Wall = { "HelmetShelf", "SmallShield", "HouseBanner" }, Ceiling = { "SockLine" }, Rug = { "WovenRug", "BearRug" },
+			Wall = { "HelmetShelf", "AxeTarget", "SmallShield" }, Ceiling = { "SockLine" }, Rug = { "WovenRug", "BearRug" },
 		},
 		Storm = {
 			Name = "Storm Spire", Special = true,

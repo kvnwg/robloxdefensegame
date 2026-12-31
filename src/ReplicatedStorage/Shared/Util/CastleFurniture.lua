@@ -9,16 +9,19 @@
 --       (a rug: walk over it), Look = the name of its baked meshes in ReplicatedStorage.CastleFurniture }
 --     x, y, z = the middle of a box in studs from the middle of the side the piece is fixed by; its front is -Z, up is +Y.
 --   CastleFurniture.Look(id, style, tier) -> that name: styles and tiers that look the same share one
---   CastleFurniture.Room(room, theme?, seed) -> { { Id, Style, Tier, CF, Side, Cells } }
+--   CastleFurniture.Room(room, theme?, seed) -> { { Id, Style, Tier, CF, Side, Cells, On? } }
 --     room = { Size = Vector3, Wall, Floor = studs (Floor: the slab on top), Style, Tier, Open = { [side] = true }?, Hatch?, Ground? }
 --       sides: 1 = the front (-Z, the room's own door), 2 = right (+X), 3 = back (+Z), 4 = left (-X)
 --       Hatch = true (the usual spot, Data.Keep.Hatch) or { x, z, sx, sz } in studs in the part's space: free from the floor up
 --       Ground = studs the floor you walk on lies above the part's foot (0 when left out)
 --     CF = the piece's place in the part's space (the middle of its solid box, front -Z). Side = the wall it stands against or
---       hangs on, nil = none. Cells = { { x, y, z } }: the room's cells (Data.CastleParts.Cube studs, 0 = left, bottom, front) it
---       stands on, leans against or hangs from; cells the room has no cube in don't count.
+--       hangs on, nil = none. On = the piece a small thing stands on (it goes when that goes). Cells = { { x, y, z } }: the
+--       room's cells (Data.CastleParts.Cube studs, 0 = left, bottom, front) it stands on, leans against or hangs from; cells the
+--       room has no cube in don't count.
+--     A side that opens takes away only what stood in its way (and what must make room for that); the rest stays where it is.
 --     theme nil = Theme(seed), "" = an empty room.
 --   CastleFurniture.Theme(seed, neighbours?) -> the id of a theme that none of the neighbours ({ theme ids }) has
+--   CastleFurniture.Looks() -> every look a room can ask for (the bake script's list)
 --   CastleFurniture.Ids(), .Themes(all?) -> sorted lists (Themes: without the special rooms' own unless all)
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleFurniture"))
@@ -152,6 +155,43 @@ end
 function CastleFurniture.Look(id: string, style: string?, tier: any): string?
 	local piece = CastleFurniture.Piece(id, style, tier)
 	return piece and piece.Look
+end
+
+local STYLES = {}
+for style in pairs(Data.KitOf) do table.insert(STYLES, style) end
+table.sort(STYLES)
+
+-- Every look a room can ask for: { { Look, Id, Style, Tier } }, sorted (what the bake script makes)
+function CastleFurniture.Looks(): { any }
+	local tiers = {} -- [id] = { [rank] = a tier of it }
+	local function note(list)
+		for _, e in ipairs(list or {}) do
+			local own, from, to = e, 1, 10
+			if type(e) == "table" then own, from, to = e[1], e[2] or 1, e[3] or 10 end
+			for tier = from, to do
+				tiers[own] = tiers[own] or {}
+				tiers[own][rankOf(tier)] = tiers[own][rankOf(tier)] or tier
+			end
+		end
+	end
+	for _, T in pairs(Data.Themes) do
+		for _, list in pairs({ T.Hero, T.Key, T.Fill, T.Wall, T.Ceiling, T.Rug, T.Top or {} }) do note(list) end
+	end
+	for _, list in pairs(Data.Shared) do note(list) end
+	local list, have = {}, {}
+	for _, id in ipairs(ids) do
+		for rank = 1, 3 do
+			local tier = tiers[id] and tiers[id][rank]
+			for _, style in ipairs(tier and STYLES or {}) do
+				local look = CastleFurniture.Look(id, style, tier)
+				if not have[look] then
+					have[look] = true
+					table.insert(list, { Look = look, Id = id, Style = style, Tier = tier })
+				end
+			end
+		end
+	end
+	return list
 end
 
 function CastleFurniture.Ids(): { string } return table.clone(ids) end

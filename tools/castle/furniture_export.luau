@@ -1,6 +1,6 @@
 --!nocheck
 -- furniture_export.luau: castle furniture as JSON for furniture_render.js (docs/design-review/castle/furniture/). Repo root:
---   lune run tools/castle/furniture_export.luau pieces out.json [style tier [Group]]
+--   lune run tools/castle/furniture_export.luau pieces out.json [style|mix [tier [Group,Group]]]
 --   lune run tools/castle/furniture_export.luau rooms out.json "theme,style,tier,seed,open sides,hatch" ...
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -15,13 +15,24 @@ local function hex(c) return string.format("#%02x%02x%02x", math.floor(c.R * 255
 local r3 = function(n) return math.floor(n * 1000 + 0.5) / 1000 end
 
 if mode == "pieces" then
+	-- "mix" = every group in a style of its own, every piece in a tier it comes in
 	local list = {}
-	local style, tier, only = args[3] or "Timber", tonumber(args[4]) or args[4], args[5]
-	for _, id in ipairs(CF.Ids()) do
+	local style, tier, only = args[3] or "mix", tonumber(args[4]) or args[4], args[5]
+	local styles, comes, order = { "Timber", "Stone", "Sandstone", "Marble" }, {}, CF.Ids()
+	for _, l in ipairs(CF.Looks()) do
+		if not comes[l.Id] or Data.RankOf[l.Tier] == 2 then comes[l.Id] = comes[l.Id] and Data.RankOf[comes[l.Id]] == 2 and comes[l.Id] or l.Tier end
+	end
+	local function group(id) return table.find(Data.Groups, CF.Def(id).Group) end
+	if style == "mix" then
+		table.sort(order, function(a, b)
+			if group(a) ~= group(b) then return group(a) < group(b) end
+			return a < b
+		end)
+	end
+	for _, id in ipairs(order) do
 		local def = CF.Def(id)
 		if not only or table.find(string.split(only, ","), def.Group) then
-			local own = tier or def.Show or 1
-			local p = CF.Piece(id, def.ShowStyle or style, own)
+			local p = CF.Piece(id, style == "mix" and styles[group(id) % 4 + 1] or style, tier or comes[id])
 			local boxes = {}
 			for _, b in ipairs(p.Boxes) do
 				table.insert(boxes, { r3(b[1]), r3(b[2]), r3(b[3]), r3(b[4]), r3(b[5]), r3(b[6]), hex(b[7]), b[8] == true })

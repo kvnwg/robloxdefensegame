@@ -55,4 +55,33 @@ return {
 			b(5, 2, 1, 2, 2, 2, "sky") v.dot(7, 3, 1, "sky") b(5, 2, 1, 2, 1, 2, "brown") b(5, 2, 5, 3, 2, 3, "tan+2") b(5, 1, 5, 3, 1, 3, "pink") b(6, 0, 6, 1, 1, 1, "red") v.dot(2, 3, 1, "trim") v.dot(3, 3, 1, "trim")
 		end,
 	},
+	BoneChandelier = { -- volunteers only
+		Mount = "Ceiling", Size = { 11, 5, 11 }, Hold = { 1, 1 }, Sway = true,
+		Draw = function(v)
+			local b = v.box
+			b(5, 2, 5, 1, 3, 1, "iron") b(1, 1, 5, 9, 1, 1, "bone") b(5, 1, 1, 1, 1, 9, "bone")
+			for _, p in ipairs({ { 0, 4 }, { 8, 4 }, { 4, 0 }, { 4, 8 } }) do
+				b(p[1], 0, p[2], 3, 3, 3, "bone") b(p[1] + 1, 3, p[2] + 1, 1, 1, 1, "flame") b(p[1], 0, p[2], 3, 1, 3, "bone-1")
+			end
+			b(4, 1, 0, 1, 1, 1, "ink") b(6, 1, 0, 1, 1, 1, "ink") b(0, 1, 4, 1, 1, 1, "ink") b(0, 1, 6, 1, 1, 1, "ink") b(8, 1, 4, 1, 1, 1, "ink") b(10, 1, 4, 1, 1, 1, "ink") b(4, 1, 8, 1, 1, 1, "ink") b(6, 1, 8, 1, 1, 1, "ink") b(4, 0, 4, 3, 1, 3, "bone-1")
+		end,
+	},
+	ToyAirship = { -- the pilot is a mouse
+		Mount = "Ceiling", Size = { 11, 7, 6 }, Hold = { 1, 1 }, Sway = true,
+		Draw = function(v)
+			local b = v.box
+			b(4, 6, 2, 1, 1, 1, "linen") b(6, 6, 2, 1, 1, 1, "linen") b(1, 4, 1, 8, 2, 4, "cloth") b(2, 3, 0, 6, 3, 5, "cloth") b(3, 3, 0, 1, 3, 5, "linen") b(6, 3, 0, 1, 3, 5, "linen") b(0, 4, 2, 1, 1, 2, "trim") b(9, 3, 2, 2, 3, 1, "accent") b(9, 4, 0, 1, 1, 5, "accent")
+			b(3, 2, 1, 1, 1, 1, "wood-1") b(6, 2, 1, 1, 1, 1, "wood-1") b(3, 0, 1, 4, 2, 3, "wood") b(3, 1, 1, 4, 1, 3, "wood-1") b(7, 0, 2, 1, 2, 1, "trim") b(4, 1, 1, 2, 2, 2, "grey") v.dot(4, 2, 0, "pink") b(4, 2, 1, 1, 1, 1, "ink") v.dot(4, 2, 0, "grey") v.dot(5, 2, 1, "ink") v.dot(5, 2, 0, "pink") v.dot(5, 2, 0, "grey")
+		end,
+	},
+	BeeHive = { -- honey, and what guards it
+		Mount = "Ceiling", Size = { 9, 7, 9 }, Hold = { 1, 1 }, Sway = true,
+		Draw = function(v)
+			local b = v.box
+			b(4, 6, 4, 1, 1, 1, "wood-1") v.tube(2, 5, 2, 5, 1, 5, "straw", "y") v.tube(1, 3, 1, 7, 2, 7, "yellow-1", "y") v.tube(2, 1, 2, 5, 2, 5, "straw", "y") v.tube(3, 0, 3, 3, 1, 3, "yellow-1", "y") b(3, 3, 1, 3, 2, 1, "ink") b(4, 1, 1, 1, 2, 1, "orange")
+			for _, p in ipairs({ { 0, 4, 1 }, { 7, 2, 2 }, { 1, 1, 6 } }) do
+				b(p[1], p[2], p[3], 2, 1, 1, "yellow") v.dot(p[1], p[2], p[3], "ink") v.dot(p[1] + 1, p[2] + 1, p[3], "white")
+			end
+		end,
+	},
 }

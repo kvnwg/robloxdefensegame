@@ -102,6 +102,23 @@ Every room is furnished by itself, and it looks lived in. Not a gameplay thing: 
     Cells = { { x, y, z } } } }`; `room = { Size, Wall, Floor (studs), Style, Tier, Open = { [side] = true }, Hatch }`. `Cells` = the room's cells it
     stands on or hangs from; `Side` = which wall it belongs to.
   - `Theme(seed, neighbours) -> id`.
+  - **Small additions while building it** (all optional for the caller):
+    - Sides: 1 = front (-Z, the room's own door), 2 = right (+X), 3 = back (+Z), 4 = left (-X). `room.Hatch` = true (the usual spot,
+      `Data.CastleFurniture.Keep.Hatch`: 3 studs, back right corner) or `{ x, z, sx, sz }`; `room.Ground` = studs the inner floor lies
+      above the part's foot (0 when left out); `Tier` = a rarity's name or 1 to 10.
+    - `Piece` also gives `Look` (the name of its baked meshes; styles and tiers that look the same share one; `Look(id, style, tier)` gives
+      it alone, `Looks()` lists all) and `Flat = true` for a rug (walk over it, no fall).
+    - An item of `Room` that stands on another piece has `On` = that piece's id: it goes when that one goes. Its `Cells` are the same.
+      `Cells` count in `Data.CastleParts.Cube`, whatever that is; cells the room has no cube in don't count.
+    - A side that opens takes away only what stood in its way, and what must make room for that: call `Room` again with the same theme
+      and seed and the new `Open`; most pieces come back at the same place, so only the changed ones need to move.
+    - Only sides that are open (and always the front) keep their middle free; furniture may stand in the middle of a closed side.
+      `Data.CastleFurniture.Keep.AllSides = true` keeps all four free all the time (tested too, but a room then has no big piece).
+  - Themes with `Special = true` (`Forge`, `Barracks`, `Storm`) are for the special rooms: `Theme` never picks them, name them yourself.
+- **Baked meshes:** `ReplicatedStorage.CastleFurniture.<Look>` (Folder) > `Solid` (one union, colours per face) and `Glow` (Neon, only when
+  something glows). A part's own CFrame is its place seen from the piece's origin: `copy.CFrame = item.CF (in the world) * template.CFrame`.
+  Made by `tools/castle/bake_furniture.luau`. A look that isn't there is merged on the player's machine like the castle's looks, or drawn
+  from `Piece(...).Boxes`.
 - Drawing: `Controllers.CastleCubes.Decor` (new), called by `CastleCubesController`: `Decor.Set(rec)`, `Decor.Update(rec)` when cells went or came
   back, `Decor.Drop(rec)`. Attribute on a part: `Theme` (string; "" = none), `Tier`.
 
