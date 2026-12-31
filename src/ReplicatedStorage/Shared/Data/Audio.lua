@@ -301,6 +301,16 @@ Audio.Sfx = {
 	ShrinkPop    = { Id = id(15675055424), Volume = 0.3, Speed = 1.6, Pitch = 0.2, Gap = 0.08 },     -- Roblox_UI_Cute_Pop, high: one is small
 	ShrinkSqueak = { Id = id(72264591133889), Volume = 0.6, Speed = 2.1, Pitch = 0.2, Gap = 0.05, Pool = 5 }, -- ui-pop-sound, very high: squeak, underfoot
 	ShrinkFizz   = { Id = id(9125640290), Volume = 0.14, Speed = 1.7, Pitch = 0.2, Gap = 0.35 },     -- Magic Poofs (PSE), fast, soft: the light burns
+	DigSwing     = { Id = id(137081214744553), Volume = 0.6, Speed = 0.55, Pitch = 0.05, Gap = 0.2 }, -- whoosh, very low: the shovel comes round
+	DigWhack     = { Id = id(9125819208), Volume = 0.7, Speed = 0.8, Pitch = 0.1, Gap = 0.2, Layer = "LogThud" }, -- Robot Impact Metal Clangs (PSE): CLANG
+	DigScoop     = { Id = id(9119912427), Volume = 0.6, Speed = 0.7, Pitch = 0.08, Gap = 0.2 },      -- Table Impact Drop (PSE), low: into the earth
+	DigFling     = { Id = id(137081214744553), Volume = 0.45, Speed = 0.9, Pitch = 0.06, Gap = 0.2 }, -- whoosh: a gravestone goes
+	DigSmash     = { Id = id(1837830640), Volume = 0.6, Speed = 1.25, Pitch = 0.06, Gap = 0.15, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM), fast: and lands
+	DigRise      = { Id = id(9114858583), Volume = 0.7, Speed = 0.6, Gap = 0.3, Layer = "DigGroan" }, -- Ice Crackle Large Block Cracks (PSE), low: the earth opens
+	DigGroan     = { Id = id(9113980319), Volume = 0.35, Speed = 0.75, Pitch = 0.08, Gap = 0.3 },    -- Giant Crab Monster Roar Growl 1 (PSE), low: somebody gets up
+	DigClaw      = { Id = id(9119912427), Volume = 0.2, Speed = 2.6, Pitch = 0.25, Gap = 0.08, Pool = 5 }, -- Table Impact Drop (PSE), very fast: bones
+	DigRest      = { Id = id(9119912427), Volume = 0.4, Speed = 1.8, Pitch = 0.2, Gap = 0.1, Layer = "GeniePoof" }, -- the same: they fall to bits
+	DigCaw       = { Id = id(9113980319), Volume = 0.16, Speed = 2.5, Pitch = 0.1, Gap = 2 },        -- Giant Crab Monster Roar Growl 1 (PSE), very fast, soft: his crow
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
