@@ -1821,7 +1821,9 @@ Since the switch the DPS on the cards is the one in `castle/TURRET-BUILD.md`; th
 5. ADMIN > PROGRESS "set as new player", then play Grasslands from wave 1 with only your own rolls, once with AUTO WAVE and once with START: waves 1 to 9 take real shots but are won,
    the wave-10 boss is a fight, the run ends somewhere from wave 10 to 30. Save the play log (`tools/balance/playlog_extract.py`).
 6. One Divine turret alone (Castle Giant), ADMIN > PLAY wave 99 and wave 100, on a roof: both cleared inside the clock.
-7. Chess Master and Pop-Up Book on a roof with hornets or gnats over it (wave 65): the board and the book go up over the building; from the ground and from the wall it reads as meant.
+7. Log Roller, Snowball Roller, Giant Yo-Yo, Giant Toaster, Chicken Coop and Rewind Clock on a room's roof with flyers over the middle of that roof: they get hit. A Spring Glove in front of a crowd: most punches
+   land. One small monster left near a Giant Toaster: a slice goes straight at it.
+8. Chess Master and Pop-Up Book on a roof with hornets or gnats over it (wave 65): the board and the book go up over the building; from the ground and from the wall it reads as meant.
 
 ### New turrets: group 3a, first half (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3a.jpg`, `group-3a-2.jpg`, `group-3a-3.jpg`, `group-3a-4.jpg`. On a wall about 8 studs up, HEALTH slider so

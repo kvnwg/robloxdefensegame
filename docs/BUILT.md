@@ -611,6 +611,9 @@ built. Bench: 0.82 to 1.07 of their DPS on hordes, 0.59 to 0.72 against a lone b
 - **Alone:** every Divine or rarer turret cleared Grasslands waves 15, 65, 99 and 100 in the real wave code (321 runs, at night, from the roof and the ground).
 - **Reaching everybody:** what works along the ground also reaches a flyer above it (`TurretActs` touches). Chess Master and Pop-Up Book go up over their own roof when most hover there
   (`Util.ActAim` Over, Thick), the Tornado Jar climbs over its own building (`castle/turrets/over-the-roof.jpg`).
+- **Seven with blind spots, closed** (f9b852b): Giant Toaster sends a slice straight at a lone small monster; Log Roller, Snowball Roller, Giant Yo-Yo and Toaster also roll over roofs at flyers; a hen that can't
+  reach a flyer leaves her egg under it; the Rewind Clock's dial goes up on the roof too (`ActAim` Floor, Roof, Deck; `ChickenCoop.Flutter`). Spring Glove watches its target for 0.3 s (`Watch`) and leads by the
+  pace it saw: 18 to 22 of 22 punches land, was 1 to 3. All 54 now reach a lone monster everywhere round and over an 8 stud building.
 - The trait Explosive on a new turret: +10% damage and blasts 30% wider (`Traits` Act, `Stats.Blast`). `TurretPower.Placed` ranks a grown Dragon Egg by what it has grown to.
 - Tools: `tools/balance/act_fit.py`, `act_share.luau`; `tools/turrets/replay.luau`.
 - `Util.ItemCatalog`: with the switch on the 88 old turrets are only in `ItemCatalog.Old`, so every list, roll, bag and admin tab treats them as removed items; `StandIn(id, world)`

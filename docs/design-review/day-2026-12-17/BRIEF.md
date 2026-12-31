@@ -1102,6 +1102,10 @@ castle comes back): `git diff --name-status 5617466 5dd800b -- src` with the gam
 and save the place. What is saved keeps `Castle.On = false` and `Castle.Plain = true`.
 **Check:** TESTING "Castle: furnished towers and gates, and the rebuild", desktop and phone, day and night, real screenshots into `castle/furniture/`, at least two critique rounds; the merge time into `STUDIO.md`.
 
+## Part 45: seven new turrets lose their blind spots (added 2026-12-31, after Part 44)
+FIXES line "make them all unique and fun and crazy". **Sync:** with Part 43 or right after it, `git diff --name-status 5dd800b 6aa32cf -- src` (ActAim, seven acts, two data files). No new scripts.
+**Check:** TESTING "The switch from the old turrets to the new ones" step 7. The Spring Glove first: it is one of the first turrets a new player gets.
+
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 
