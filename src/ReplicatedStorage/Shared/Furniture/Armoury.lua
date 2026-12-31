@@ -76,13 +76,16 @@ return {
 	},
 	-- the workshop ------------------------------------------------------------------------------------------------
 	Workbench = { -- a clockwork duck nearly finished, the saw still in the plank
-		Mount = "Floor", Size = { 13, 11, 6 }, Solid = { 0, 0, 0, 13, 7, 6 }, Spot = "Middle", Tops = { { 9, 7, 2, 4, 4 } },
+		Mount = "Floor", Size = { 14, 21, 7 }, Solid = { 0, 0, 0, 14, 7, 7 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 0, 2, 5, 6, "wood-1") b(11, 0, 0, 2, 5, 6, "wood-1") b(0, 5, 0, 13, 2, 6, "wood+1") b(2, 1, 1, 9, 1, 5, "wood-1")
-			b(8, 2, 0, 3, 3, 5, "wood") b(9, 3, 0, 1, 1, 1, "trim") b(3, 2, 2, 3, 2, 3, "cloth") b(3, 2, 2, 3, 1, 3, "cloth-1")
+			b(0, 0, 0, 2, 5, 7, "wood-1") b(12, 0, 0, 2, 5, 7, "wood-1") b(0, 5, 0, 14, 2, 7, "wood+1") b(2, 1, 1, 10, 1, 6, "wood-1") b(9, 2, 0, 3, 3, 6, "wood") b(10, 3, 0, 1, 1, 1, "trim") b(3, 2, 2, 4, 2, 3, "cloth") b(3, 3, 2, 4, 1, 3, "cloth-1") b(4, 4, 3, 2, 1, 1, "iron")
 			b(0, 7, 0, 5, 1, 2, "tan+1") b(5, 7, 0, 1, 1, 2, "straw") v.dot(6, 6, 0, "straw") b(2, 8, 0, 1, 1, 1, "steel+1") b(2, 8, 1, 1, 2, 3, "steel+1") b(2, 8, 4, 1, 3, 1, "red")
-			b(5, 7, 3, 3, 2, 3, "yellow") b(5, 9, 4, 2, 2, 2, "yellow") v.dot(4, 9, 4, "orange") v.dot(5, 10, 4, "ink") b(8, 8, 4, 1, 1, 1, "trim") b(8, 9, 4, 1, 1, 1, "trim") v.dot(6, 8, 3, "trim") b(8, 7, 0, 2, 1, 1, "wood-2") v.dot(10, 7, 0, "iron")
+			-- the duck
+			b(5, 7, 2, 5, 3, 4, "yellow") b(4, 9, 3, 1, 2, 2, "yellow") b(8, 10, 2, 3, 3, 3, "yellow") b(11, 10, 3, 1, 1, 2, "orange") v.dot(10, 12, 2, "ink") b(6, 8, 1, 3, 1, 1, "trim") b(6, 8, 1, 1, 1, 1, "trim-1") b(6, 10, 3, 1, 2, 1, "trim") b(5, 12, 3, 3, 1, 1, "trim") b(8, 13, 3, 2, 1, 1, "copper") b(7, 9, 1, 1, 1, 1, "trim")
+			-- the board: everything has its place, and one thing is missing
+			b(0, 7, 6, 14, 13, 1, "wood-1") b(0, 20, 5, 14, 1, 2, "wood") b(0, 7, 6, 1, 13, 1, "wood") b(13, 7, 6, 1, 13, 1, "wood")
+			b(2, 13, 5, 1, 5, 1, "wood+2") b(1, 17, 5, 3, 2, 1, "steel") b(5, 15, 5, 4, 1, 1, "steel+1") b(5, 16, 5, 3, 1, 1, "steel+1") b(8, 16, 5, 1, 2, 1, "red") b(5, 18, 5, 4, 1, 1, "wood+2") v.front(10, 14, 6, { ".ww", "www", "ww." }, { w = "white" }) b(10, 18, 5, 1, 1, 1, "trim") b(12, 17, 5, 1, 2, 1, "iron") b(11, 13, 5, 2, 1, 1, "paper")
 		end,
 	},
 	ToolWall = { -- one tool is missing. It always is
@@ -131,6 +134,22 @@ return {
 			b(0, 0, 0, 3, 3, 3, "steel") b(0, 2, 0, 3, 1, 3, "red") v.dot(1, 1, 0, "red") b(3, 0, 1, 3, 3, 3, "steel-1") b(3, 2, 1, 3, 1, 3, "blue") v.dot(4, 1, 1, "blue") v.dot(4, 0, 1, "blue") b(1, 3, 1, 3, 3, 3, "steel") b(1, 5, 1, 3, 1, 3, "yellow") v.dot(1, 4, 1, "yellow") v.dot(3, 4, 1, "yellow") v.dot(3, 3, 1, "yellow")
 			b(1, 6, 1, 3, 3, 3, "white") b(1, 9, 1, 3, 2, 3, "white") v.dot(1, 11, 2, "white") v.dot(3, 11, 2, "pink") v.dot(1, 10, 1, "ink") v.dot(3, 10, 1, "ink") v.dot(2, 9, 1, "pink") b(1, 6, 1, 1, 1, 1, "blue") b(3, 6, 1, 1, 1, 1, "red") b(4, 6, 3, 1, 1, 1, "white") b(5, 6, 3, 1, 5, 1, "white") b(5, 10, 3, 1, 2, 1, "blue")
 			b(0, 3, 0, 1, 5, 1, "wood+1") b(0, 8, 0, 1, 1, 1, "trim") b(0, 9, 0, 1, 2, 1, "red") v.dot(5, 0, 0, "blue")
+		end,
+	},
+	ArmsWall = { -- the big sword is for show. The loaf is not
+		Mount = "Floor", Size = { 14, 25, 6 }, Solid = { 0, 0, 0, 14, 25, 6 }, Spot = "Middle", Cover = true,
+		Draw = function(v)
+			local b = v.box
+			b(0, 0, 0, 14, 1, 6, "wood-2") b(0, 1, 1, 14, 5, 5, "wood") b(0, 6, 0, 14, 1, 6, "wood+1") b(0, 7, 5, 14, 17, 1, "wood-1") for _, x in ipairs({ 0, 13 }) do b(x, 7, 4, 1, 17, 2, "wood") v.dot(x, 24, 4, "trim") end b(0, 23, 4, 14, 1, 2, "wood") b(5, 24, 4, 4, 1, 1, "trim") for _, x in ipairs({ 2, 6, 10 }) do b(x - 1, 2, 0, 4, 3, 1, "wood+1") v.dot(x, 3, 0, "trim") v.dot(x + 1, 3, 0, "trim") end
+			-- two halberds, crossed
+			for i = 0, 11 do local x = i // 1 b(1 + x, 8 + i, 4, 1, 2, 1, "wood+3") b(12 - x, 8 + i, 4, 1, 2, 1, "wood+3") end
+			b(10, 19, 3, 3, 3, 1, "steel") b(12, 18, 3, 1, 5, 1, "steel+1") b(1, 19, 3, 3, 3, 1, "steel") b(1, 18, 3, 1, 5, 1, "steel+1")
+			-- the sword
+			b(6, 9, 3, 2, 2, 2, "trim") b(6, 7, 3, 2, 1, 2, "trim+1") b(6, 8, 3, 2, 2, 1, "cloth") b(4, 11, 2, 6, 1, 3, "trim") b(4, 10, 2, 1, 1, 2, "trim+1") b(9, 10, 2, 1, 1, 2, "trim+1") b(6, 11, 1, 2, 1, 1, v.pick("cloth", "heart", "glow")) b(5, 12, 3, 4, 9, 1, "steel+1") b(6, 12, 2, 2, 8, 1, "steel+2") b(6, 21, 3, 2, 1, 1, "steel+1")
+			-- shields left and right
+			v.tube(0, 11, 2, 5, 5, 2, "cloth", "z") v.tube(1, 12, 1, 3, 3, 1, "trim", "z") v.dot(1, 14, 2, "accent") b(10, 11, 2, 4, 4, 2, "accent") b(11, 10, 2, 2, 1, 2, "accent") b(10, 14, 1, 4, 1, 1, "trim") b(11, 12, 1, 1, 1, 1, "ink") v.dot(13, 12, 1, "ink") b(11, 11, 1, 2, 1, 1, "red")
+			-- on the chest: a helmet somebody is in, a mace, the loaf
+			b(0, 7, 1, 4, 3, 3, "steel") b(0, 8, 1, 4, 1, 1, "ink") v.dot(1, 8, 1, "flame") v.dot(3, 8, 1, "flame") b(1, 10, 2, 2, 1, 1, "red") b(9, 7, 0, 5, 2, 2, "tan-1") b(9, 8, 0, 5, 1, 2, "tan+1") b(10, 8, 0, 1, 1, 1, "straw") b(12, 8, 0, 1, 1, 1, "straw") b(10, 7, 3, 2, 2, 1, "iron") b(12, 7, 3, 2, 1, 1, "wood+2")
 		end,
 	},
 }

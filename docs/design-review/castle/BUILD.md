@@ -82,14 +82,14 @@ Every room is furnished by itself, and it looks lived in. Not a gameplay thing: 
 - **On the walls and ceiling too:** banners, shields, paintings, shelves, clocks, hunting trophies, curtains, chandeliers, rugs on the
   floor. No plain barrels, crates and lamps standing about (user, 2026-12-31: "remove all boring structures like the barrells and
   lamps").
-- **Nothing in the way:** any side can open into the next room, so the middle 4.5 studs of every side are free up to 6 studs high
-  and 2 studs deep, and a way 3 studs wide joins them; the ladder and hatch spot is free (`Keep`). Things that stand or hang where
-  a door opens go away with the wall there. Players walk through small things; big pieces (bed, table, throne) are solid
+- **Nothing in the way:** any side can open into the next room: a side that opens is free 4.5 studs wide, 7.5 high and 2.5 deep, and
+  a way 4 studs wide joins the open sides, the ladder and the middle; the ladder's corner is free (`Keep`, sizes in Part E). Things
+  that stand or hang where a door opens go away with the wall there. Players walk through small things; big pieces (bed, table, throne) are solid
   boxes for players only.
 - **It breaks with the room:** a piece stands on or hangs from cells of the room. When most of them are gone, or the room is at 0, it
   tumbles as a whole, breaks into a few cubes and is gone; when they are back, it drops in again, last of all.
 - **Cheap:** cubes of 0.375 studs, each piece one or two merged meshes baked in Studio with the looks (`ReplicatedStorage.CastleFurniture`),
-  at most 14 pieces and 5,000 triangles a room, drawn only for rooms whose inside can be seen (camera inside, or within 45
+  at most 14 pieces and 5,000 triangles (416 boxes) a room, drawn only for rooms whose inside can be seen (camera inside, or within 45
   studs). No lights, except one soft light in the room the player stands in.
 
 **Names both builders share**
@@ -104,7 +104,8 @@ Every room is furnished by itself, and it looks lived in. Not a gameplay thing: 
   - `Theme(seed, neighbours) -> id`.
   - **Small additions while building it** (all optional for the caller):
     - Sides: 1 = front (-Z, the room's own door), 2 = right (+X), 3 = back (+Z), 4 = left (-X). `room.Hatch` = true (the usual spot,
-      `Data.CastleFurniture.Keep.Hatch`: 3 studs, back right corner) or `{ x, z, sx, sz }`; `room.Ground` = studs the inner floor lies
+      `Data.CastleFurniture.Keep.Hatch`: 4.5 studs, back right corner) or `{ x, z, sx, sz }` (`Inside(shape).HatchAt`); the short beam
+      along the hole is kept free too; `room.Ground` = studs the inner floor lies
       above the part's foot (0 when left out); `Tier` = a rarity's name or 1 to 10.
     - `Piece` also gives `Look` (the name of its baked meshes; styles and tiers that look the same share one; `Look(id, style, tier)` gives
       it alone, `Looks()` lists all) and `Flat = true` for a rug (walk over it, no fall).
@@ -119,8 +120,12 @@ Every room is furnished by itself, and it looks lived in. Not a gameplay thing: 
       gives both, with Size, Wall, Floor and Ground, so a change of the castle's rooms moves the furniture by itself.
     - `room.Pause` = a function `Room` calls now and then; it may wait a frame, so that furnishing a room doesn't cost one frame
       everything (`Decor` does that, `Data.CastleParts.Bake.Slice` seconds a frame).
-    - The doorways stay free 6 studs high, the 3-stud way through the room 5.25 (`Keep.WayHeight`; a player is 5): the ceiling is at 7.5
-      and its beams at 6.75, so a chandelier would fit nowhere otherwise.
+    - Doorways and ways are free 7.5 studs high (a player is 5 to 5.5); the ceiling is at 10.5 and its beams at 9.75, so what hangs
+      down is at most 3 studs high. Nothing hangs on the wall over an open doorway's arch either (`Keep.Hole`, 8.25 studs).
+    - Room for air: a room gets 5 to 7 things on the floor (`Count`), the first ones what its theme is known by. A theme's `Sets` say
+      what stands side by side (bed and side table, armchair and bookcase). A low big piece (`Island`: feast table, map
+      table, frog fountain) stands in the middle and the way goes round it. A long carpet (`Run`) lies the way that leads up to it.
+    - The big piece stays with every set of doors, the ladder included: missing in 0 of 6,800 tested rooms.
   - Themes with `Special = true` (`Forge`, `Barracks`, `Storm`) are for the special rooms: `Theme` never picks them, name them yourself.
 - **Baked meshes:** `ReplicatedStorage.CastleFurniture.<Look>` (Folder) > `Solid` (one union, colours per face) and `Glow` (Neon, only when
   something glows). Each part has the attribute `Off` (CFrame): `copy.CFrame = item.CF (in the world) * Off`.
