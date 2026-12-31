@@ -18,7 +18,7 @@ local STYLES = { "Timber", "Stone", "Sandstone", "Marble" }
 local TODAY = CastleParts.Inside("Room") -- the castle's own room (Data.CastleParts)
 local function today(style, tier, open, hatch) -- what Controllers.CastleCubes.Decor asks for
 	local room = table.clone(TODAY)
-	room.Style, room.Tier, room.Open, room.Hatch = style, tier, open or {}, hatch
+	room.Style, room.Tier, room.Open, room.Hatch = style, tier, open or {}, hatch and TODAY.HatchAt or hatch
 	return room
 end
 
@@ -294,7 +294,7 @@ local function check(room, theme, seed, name)
 			local sign = (s == 2 or s == 3) and 1 or -1
 			local n0, n1 = math.min(sign * n, sign * (n - 2.5)), math.max(sign * n, sign * (n - 2.5))
 			free((s == 1 or s == 3) and { -2.25, bottom, n0, 2.25, high, n1 } or { n0, bottom, -2.25, n1, high, 2.25 }, "side " .. s)
-			local e0, e1, hole = math.min(sign * n, sign * (n - 0.5)), math.max(sign * n, sign * (n - 0.5)), math.min(top, bottom + 8.25)
+			local e0, e1, hole = math.min(sign * n, sign * (n - 0.375)), math.max(sign * n, sign * (n - 0.375)), math.min(top, bottom + 8.25) -- (the arch over it: nothing hangs there)
 			free((s == 1 or s == 3) and { -2.25, bottom, e0, 2.25, hole, e1 } or { e0, bottom, -2.25, e1, hole, 2.25 }, "doorway " .. s)
 			local m = math.max(0, n - WAY / 2)
 			table.insert(starts, (s == 1 or s == 3) and { 0, sign * m } or { sign * m, 0 })
@@ -306,6 +306,7 @@ local function check(room, theme, seed, name)
 		local x, z = h and h[1] or hx - sx / 2, h and h[2] or hz - sz / 2
 		local corner = { x - sx / 2, bottom, z - sz / 2, x + sx / 2, top, z + sz / 2 }
 		free(corner, "ladder")
+		if room.Beams then free({ corner[1] - 0.75, top - room.Beams.Down, corner[3] - 0.75, corner[1], top, corner[6] }, "beam at the hatch") end
 		for _, t in ipairs(things) do
 			if t[4].Flat and hit(t[3], corner) then fail("rug on the hatch", name) end
 		end
@@ -387,13 +388,19 @@ if mine(4) then -- what Inside says is what the room is made of: no stone of it 
 	local stones, beams = 0, 0
 	for _, style in ipairs(STYLES) do
 		for seed = 1, Parts.Variants do
-			for _, roof in ipairs(Parts.Roofs) do
-				local cubes = CastleParts.Cubes("Room", style, seed, roof)
+			for n, roof in ipairs(Parts.Roofs) do
+				-- (the first as it stands alone, the next with doorways and a ladder on every side and up)
+				local ways = CastleParts.Ways and CastleParts.Ways(n == 1 and "1" or n == 2 and "1,2,3,4" or "1,3", n > 1, n == 3)
+				local ladder = { hx - 4.5, hz - 4.5 }
+				local cubes = CastleParts.Cubes("Room", style, seed, roof, nil, ways)
 				for n, st in ipairs(cubes.Stones) do
 					stones += 1
 					local x, y, z, sx, sy, sz = CastleParts.StoneFrame(cubes, n)
 					if math.abs(x) - sx / 2 < hx - E and math.abs(z) - sz / 2 < hz - E and y - sy / 2 < y1 - E and y + sy / 2 > y0 + E then
-						local own = false
+						local own = ways and ways.Hatch and st.Role == "Ladder" and x - sx / 2 > ladder[1] - E and z - sz / 2 > ladder[2] - E
+						if ways and ways.Hatch and st.Role == "Beam" then -- the short beam beside the hole: Room keeps it free too
+							own = own or x - sx / 2 > ladder[1] - 0.75 - E and x + sx / 2 < ladder[1] + E and z - sz / 2 > ladder[2] - 0.75 - E and y - sy / 2 > y1 - TODAY.Beams.Down - E
+						end
 						for _, b in ipairs(TODAY.Beams) do own = own or (z - sz / 2 > b[1] - E and z + sz / 2 < b[2] + E and y - sy / 2 > y1 - TODAY.Beams.Down - E) end
 						beams += own and 1 or 0
 						if not own then fail("a stone in the room", ("%s %s at %.2f %.2f %.2f"):format(style, st.Role, x, y, z)) end
@@ -415,6 +422,12 @@ end
 local moved, stayed, pushed = 0, 0, 0
 local twice, digest = 0, 7
 local function mix(s) for i = 1, #s, 3 do digest = (digest * 131 + string.byte(s, i)) % 2147483647 end end
+local hatchAt = { TODAY.Size.X / 2 - TODAY.Wall - 2.25, TODAY.Size.Z / 2 - TODAY.Wall - 2.25 } -- the usual place of the ladder: the back right corner
+if TODAY.HatchAt then
+	for k = 1, 4 do
+		if math.abs(TODAY.HatchAt[k] - (hatchAt[k] or 4.5)) > E then fail("the hatch is elsewhere", tostring(TODAY.HatchAt[k])) end
+	end
+end
 local MISSING = 0.02 -- at most this share of a theme's rooms may be without its big piece
 local function isHero(theme, id)
 	for _, h in ipairs(Data.Themes[theme].Hero) do
@@ -458,6 +471,14 @@ for t, theme in ipairs(CF.Themes(true)) do
 							end
 							-- the same again: the same
 							if (mask + hatch + tier + seed) % 11 == 0 then
+								if hatch == 1 then -- the ladder's place said in studs is the same as "the usual place"
+									local usual = table.clone(room)
+									usual.Hatch = room.Hatch == true and { hatchAt[1], hatchAt[2], 4.5, 4.5 } or true
+									local other = CF.Room(usual, theme, seed)
+									local same = #other == #items
+									for k, it in ipairs(items) do same = same and other[k].Id == it.Id and (other[k].CF.Position - it.CF.Position).Magnitude < E end
+									if not same then fail("the ladder's place said another way: another room", name) end
+								end
 								twice += 1
 								if text(CF.Room(room, theme, seed)) ~= text(items) then fail("not the same twice", name) end
 								local o = CF.Room(today(STYLES[(seed + tier + t + mask) % 4 + 1], tier, open, room.Hatch), theme, seed) -- a style only changes the colours

@@ -79,11 +79,12 @@ for i = 3, #args do
 	for n in string.gmatch(a[5] or "", "%d") do room.Open[tonumber(n)] = true end
 	room.Hatch = a[6] == "ladder" or nil
 	local items = CF.Room(room, theme, seed)
-	local cubes = CastleParts.Cubes("Room", style, seed, "Flat")
+	local ways = CastleParts.Ways and CastleParts.Ways(room.Open, room.Hatch)
+	local cubes = CastleParts.Cubes("Room", style, seed, "Flat", nil, ways)
 	local shell = {}
 	local hx, hz = room.Size.X / 2 - room.Wall, room.Size.Z / 2 - room.Wall
 	local function push(x, y, z, w, h, d, c, neon, role)
-		local tag = (role == "Beam" or y > room.Size.Y / 2 - room.Floor) and "top" or z < -hz and "wall1" or x > hx and "wall2" or z > hz and "wall3" or x < -hx and "wall4" or "floor"
+		local tag = role == "Ladder" and "ladder" or (role == "Beam" or y > room.Size.Y / 2 - room.Floor) and "top" or z < -hz and "wall1" or x > hx and "wall2" or z > hz and "wall3" or x < -hx and "wall4" or "floor"
 		table.insert(shell, { r3(x), r3(y), r3(z), r3(w), r3(h), r3(d), hex(c), neon == true, tag })
 	end
 	for k, section in ipairs(cubes.Sections) do
@@ -136,7 +137,7 @@ for i = 3, #args do
 	local y0, K = room.Ground - room.Size.Y / 2, Data.Keep
 	local w, far = K.Width / 2, math.max(room.Size.X, room.Size.Z)
 	for s = 2, 4 do
-		if room.Open[s] then
+		if room.Open[s] and not ways then
 			for _, o in ipairs({ { w, K.Height }, { w - 0.75, K.Height + 0.75 } }) do
 				if s == 3 then shell = cut(shell, -o[1], y0, hz - 0.01, o[1], y0 + o[2], far)
 				elseif s == 2 then shell = cut(shell, hx - 0.01, y0, -o[1], far, y0 + o[2], o[1])
@@ -144,7 +145,7 @@ for i = 3, #args do
 			end
 		end
 	end
-	if room.Hatch then
+	if room.Hatch and not ways then
 		shell = cut(shell, hx - K.Hatch.Size, room.Size.Y / 2 - room.Floor - (room.Beams.Down or 0), hz - K.Hatch.Size, hx, room.Size.Y / 2, hz)
 		local x, z, top = hx - K.Hatch.Size / 2, hz - 0.3, room.Size.Y / 2 + 1.5
 		local rail, rung = hex(CastleParts.Color(style, "Beam", 1)), "#c99a5e"

@@ -56,12 +56,12 @@ return {
 	-- What must stay free. Sides: 1 = the front (-Z, the room's own door), 2 = right (+X), 3 = back (+Z), 4 = left (-X).
 	Keep = {
 		Width = 4.5, Height = 7.5, Depth = 2.5, -- in the middle of a side that is open: this wide, high and deep
-		Hole = 8.25, Reveal = 0.75, -- the doorway itself reaches this high: nothing hangs in front of it (what sticks out this far)
+		Hole = 8.25, Reveal = 0.375, -- the doorway itself reaches this high: nothing hangs in front of it (what sticks out this far)
 		Way = 4, WayHeight = 7.5, -- a way this wide and high joins the open sides, the ladder and the middle of the room (a player is 4 wide
 		-- with the arms and 5 to 5.5 high). A table in the middle: the way goes round it
 		Front = true, -- side 1 always counts as open
 		AllSides = false, -- true = every side counts as open (then nothing ever stands in the middle of a wall: no bed, no table)
-		Hatch = { Size = 4.5, X = 1, Z = 1 }, -- Hatch = true, the ladder's own corner, from the floor to the ceiling: this big, X and Z from -1 to 1 between the walls (1, 1 = the back corner on the right)
+		Hatch = { Size = 4.5, X = 1, Z = 1, Beam = 0.75 }, -- Beam = the short beam beside the hole, this wide. Hatch = true: the ladder's own corner, from the floor to the ceiling: this big, X and Z from -1 to 1 between the walls (1, 1 = the back corner on the right)
 	},
 	Window = { Width = 3, From = 2.25, To = 7.5 }, -- a closed wall has one in the middle, this high above the floor (when the room
 	-- doesn't say): nothing hangs in front of it, and what stands there is low or the room's big piece

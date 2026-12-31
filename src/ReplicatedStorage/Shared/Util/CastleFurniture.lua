@@ -279,6 +279,10 @@ local function keepFree(R, open, hatch, around)
 		end
 		R.Hatch = { x - sx / 2, R.Bottom, z - sz / 2, x + sx / 2, R.Top, z + sz / 2 }
 		table.insert(free, R.Hatch)
+		if R.Under then -- the short beam along the hole in the ceiling, on the side of the room's middle
+			local side = x < 0 and x + sx / 2 or x - sx / 2 - K.Hatch.Beam
+			table.insert(free, { side, R.Under, z - sz / 2 - K.Hatch.Beam, side + K.Hatch.Beam, R.Top, z + sz / 2 })
+		end
 		-- from under the hatch straight to the middle line, then along it to the middle
 		if not around then
 			table.insert(free, { min(x, 0) - half, y0, z - half, max(x, 0) + half, y2, z + half })
@@ -526,7 +530,10 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 			{ -x, y0, -z, x, y1, -d }, { w, y0, -z, x, y1, z }, { -x, y0, d, x, y1, z }, { -x, y0, -z, -w, y1, z },
 		}
 		local need = { true, open[2] or hatch or Data.Keep.AllSides, open[3] or Data.Keep.AllSides, open[4] or Data.Keep.AllSides }
-		if type(hatch) == "table" then need = { true, true, true, true } end
+		if type(hatch) == "table" then -- beside the table: along that side; anywhere else: all round
+			local x = hatch[1]
+			need = { true, open[2] or x >= w or abs(x) < w or Data.Keep.AllSides, open[3] or abs(x) < w or Data.Keep.AllSides, open[4] or x < w or Data.Keep.AllSides }
+		end
 		if need[3] and not need[2] and not need[4] then need[unit(seed, "round") < 0.5 and 2 or 4] = true end
 		local list = {}
 		for s = 1, 4 do
@@ -758,11 +765,21 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 			local n = min(floorLeft, upTo - stands)
 			if n > 0 then floorLeft += some(list, n, stand, tag) - n end
 		end
+		local kept = 0 -- boxes of the rug and the ceiling piece this seed likes best: else the big ones never come
+		for _, w in ipairs({ { T.Rug, "rug", there.Rug }, { T.Ceiling, "ceiling", there.Ceiling } }) do
+			local first = w[3] == 0 and sorted(w[1], tier, seed, w[2])[1]
+			if first then
+				pause()
+				kept += #CastleFurniture.Piece(first.Id, room.Style, room.Tier).Boxes
+			end
+		end
 		piecesLeft -= Data.Limits.Kept -- held back for the walls, the ceiling and the floor
+		boxesLeft -= kept
 		stock(T.Key, L.FloorFirst - L.FillFirst, "key")
 		stock(T.Fill, L.FloorFirst, "fill")
 		stock(T.Key, L.FloorFirst, "key")
 		piecesLeft += Data.Limits.Kept
+		boxesLeft += kept
 		some(T.Rug, 1 - there.Rug, lay, "rug")
 		some(T.Ceiling, 1 - there.Ceiling, dangle, "ceiling")
 		wallLeft = some(T.Wall, wallLeft, hang, "wall")
