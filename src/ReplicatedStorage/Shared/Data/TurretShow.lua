@@ -41,6 +41,7 @@ return {
 		BackSeconds = 0.5,          -- the tumble it comes back with
 		BackHigh = 1.6,
 		LandSeconds = 0.45,         -- one a show carried to the end gets up again
+		Upside = { High = 14, Fall = 0.35 }, -- falling up (Snow Globe): studs; how much of the time each fall takes
 		ShrugSeconds = 0.35, ShrugBy = 0.13,
 		Marks = 14, MarkHz = 4, MarkRadius = 120, -- burning and soaked monsters: how many, how often, how near
 	},

@@ -234,7 +234,7 @@ do
 		m:SetAttribute("HoldUntil", W.Now + seconds)
 		m:SetAttribute("HoldKind", kind)
 	end
-	for _, kind in ipairs({ "Dance", "Slip", "Sleep", "Stuck", "Float", "Shake", "Bell", "Dizzy", "Freeze", "SomethingNew" }) do
+	for _, kind in ipairs({ "Dance", "Slip", "Sleep", "Stuck", "Float", "Shake", "Bell", "Dizzy", "Freeze", "Upside", "SomethingNew" }) do
 		local m = W.Monster(V(0, 0, -10))
 		run(0.2)
 		local body = m:FindFirstChild("Body")
