@@ -11,6 +11,7 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local W = require("./world")
 local ShowMath = W.Shared("Util", "ShowMath")
+local ActPath = W.Shared("Util", "ActPath")
 local V, CF = roblox.Vector3.new, roblox.CFrame.new
 local PI = math.pi
 
@@ -38,7 +39,7 @@ SCENES.RockGoat = {
 		local list = crowd({ -0.4, 2.4, -3.4, 0.6, 3.6, -2.2, 1.8 }, -7, 3.4)
 		local from, way = V(0, 11.6, 2.4), { V(0.2, 0, -13), V(0.6, 0, -32) }
 		local air, high = 0.42, 3.5
-		local roll = 2 * ShowMath.Length(way) / A.RollSpeed
+		local roll = 2 * ActPath.Length(way) / A.RollSpeed
 		local wound, thrown
 		return function(t, dt)
 			if t >= 0.1 and not wound then
