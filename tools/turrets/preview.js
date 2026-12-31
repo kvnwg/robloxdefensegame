@@ -129,7 +129,7 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
   look([13 * s, 11, -24 * s], [0, y + 1.6 * s, 0]); light(0, y, 0, 22);
 } else if (VIEW === 'phone') {
   // what a player sees on a phone: behind their character, 70 degrees, the turret on a wall top about 45 studs away
-  castle(-30, 30, 12, 4, 7.5, { crown: true, gap: [0, 4 + 9 * (ids.length - 1)] });
+  const W2 = 1.5 * Math.ceil(Math.max(30, 7.5 * ids.length + 3) / 1.5); castle(-W2, W2, 12, 4, 7.5, { crown: true, gap: [0, 4 + 9 * (ids.length - 1)] });
   ids.forEach((id, i) => turret(byId[id], ((ids.length - 1) / 2 - i) * 15, 12, 7.5));
   hero(0, 0, -30, Math.PI); for (let i = 0; i < 7; i++) goblin(rr(-22, 22), rr(-16, -4), Math.PI);
   look([4, 9, -43], [0, 9.5, 4], 50); light(0, 6, -6, 46);

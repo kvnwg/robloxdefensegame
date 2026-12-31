@@ -10,7 +10,7 @@ return {
 		Every = 1.8, Range = 54, Full = 7, Lob = true,
 		Tags = {
 			{ Key = "Burst", Label = "GROWS & BURSTS", Color = "Cyan", Detail = "Every monster a snowball meets makes it bigger; it bursts at the end of its way" },
-			{ Key = "Move", Label = "TAKES ALONG", Color = "Blue", Detail = "Monsters it picks up are carried a little way back" },
+			{ Key = "Move", Label = "TAKES ALONG", Color = "Blue", Detail = "Small monsters roll along inside the ball and fall out where it bursts" },
 		},
 		-- its own numbers
 		Balls = 2,            -- rolling at once: the next one waits until one has burst
@@ -19,8 +19,9 @@ return {
 		Radius = 1.4, RadiusMax = 4, Wider = 0.35, -- the ball, and how much wider each monster makes it
 		Ahead = 12,           -- with nobody new within this many studs ahead it has done its work and bursts
 		Pick = 0.08,          -- what a monster it picks up takes: this share of the ball
-		Carry = 7,            -- studs it takes a monster along (paid from the monster's Grit)
-		CarryMost = 6,        -- monsters it carries at most
+		CarrySize = 1.8,      -- monsters up to this radius roll along inside it, at most CarryMost...
+		CarryMost = 6,        -- ...(it takes them as far as their Grit pays for)
+		Carry = 7,            -- studs it shoves a bigger one
 		Burst = 6, BurstGrow = 0.5, -- studs around the end, and more for every monster picked up
 	},
 }

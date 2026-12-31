@@ -4,7 +4,7 @@
 --   lune run tools/turrets/bench.luau <Id|all> [more Ids] [-v] [-s<seed>]    from the repo root; -v lists its show messages
 -- For wall heights 0, 8 and 24: 300 small monsters (health = 1.5 s of its DPS), 10 big ones (8x) and a boss walk in over
 -- 45 s; those that stand at the wall for 7 s have got through. Then a lone boss, a crowd far tougher than the turret, and a
--- wave that is easy for it.
+-- wave that is easy for it. A turret with Shy in its data (Garden Gnomes) fights its horde once more with a player looking on.
 -- Limits: real DPS 0.75 to 1.25 of its number (lone boss at least 0.4); one hit at most 1.5 / 3 / 6 s of its DPS (small / elite /
 -- boss); never a monster gone with health left; something to see at least every 2 s; no errors.
 local process = require("@lune/process")
@@ -113,6 +113,10 @@ local function run(id, o)
 				Offset = V3((at * 37 % 21) - 10, 0, 0) })
 			known[m] = true
 		end
+		if o.Watched and now >= (R.LookAt or 0) then -- (somebody on the wall keeps his eyes on the lane)
+			R.LookAt = now + 0.4
+			W.Look(V3(0, o.Height + 6, 20), V3(0, 0, -30), 65)
+		end
 		W.Step(DT)
 		local alive = 0
 		for m in pairs(known) do
@@ -128,7 +132,7 @@ local function run(id, o)
 					gone[m] = nil
 				end
 				if m.Held then R.Held += DT end
-				if m.Ground.Z > -14 and (o.Kind == "Horde" or o.Kind == "Easy") then
+				if not m.Gone and m.Ground.Z > -14 and (o.Kind == "Horde" or o.Kind == "Easy") then
 					stood[m] = (stood[m] or 0) + DT
 					if stood[m] > (m.Data.IsBoss and 20 or 7) then
 						R.Through += 1
@@ -189,6 +193,13 @@ local function check(id, verbose)
 		print(("        held %.1f%% of the monsters' time (at most %d at once), moved %d studs in all; its code %.2f ms a second"):format(
 			100 * R.Held / math.max(R.Alive, 1e-6), R.MostHeld, R.Moved, 1000 * R.Cost / R.Time))
 		if verbose then for name, n in pairs(R.Shows) do print(("        show %s x%d"):format(name, n)) end end
+		problems(R)
+	end
+	local item = H.World().Catalog.Get(id)
+	if item.Act.Shy then -- (one that acts differently while somebody looks: both ways have to do its DPS)
+		local R = run(id, { Kind = "Horde", Height = 8, Seconds = 100, Watched = true })
+		row(R.Share >= 0.75 and R.Share <= 1.25, "looked at all the time (wall 8): does %.2f of its DPS; %d killed", R.Share, R.Kills)
+		row(R.Vanished == 0 and R.Early == 0 and R.Idle <= 2, "         %d gone with health left, longest time with nothing to see %.1f s", R.Vanished + R.Early, R.Idle)
 		problems(R)
 	end
 	local B = run(id, { Kind = "Boss", Height = 8, Seconds = 45 })

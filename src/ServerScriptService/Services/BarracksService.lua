@@ -34,6 +34,7 @@ local NumberFormat = require(RS.Shared.Util:WaitForChild("NumberFormat"))
 local EnemyService = require(script.Parent.EnemyService)
 local PlacementService = require(script.Parent.PlacementService)
 local SoldierModels = require(script.Parent.SoldierModels)
+local TurretHelpers = require(script.Parent.TurretHelpers)
 
 local F = Barracks.Fight
 local R = Barracks.Rally
@@ -136,6 +137,14 @@ local function playerCap()
 	if stress > 1 then return Barracks.MaxPerServer end
 	local owners = math.max(1, ownersCount())
 	return math.min(Barracks.MaxPerPlayer, math.max(Barracks.MinPerPlayer, math.floor(Barracks.MaxPerServer / owners)))
+end
+
+-- No room for one more soldier? The helpers of new turrets (chickens, gnomes) count too, and soldiers count for them; a
+-- player's helpers never take the last MinPerPlayer.
+TurretHelpers.Soldiers = function(owner) return aliveOf(owner), aliveCount end
+local function full(owner, capPlayer)
+	local his, all = TurretHelpers.Weight(owner)
+	return aliveCount + all >= Barracks.MaxPerServer or aliveOf(owner) >= math.max(capPlayer - his, math.min(Barracks.MinPerPlayer, capPlayer))
 end
 
 ------------------------------------------------------------------ soldiers
@@ -613,7 +622,7 @@ local function trainStep(sq, now, capPlayer)
 		return
 	end
 	if not sq.TrainEnd then
-		local capped = aliveCount >= Barracks.MaxPerServer or aliveOf(sq.Owner) >= capPlayer
+		local capped = full(sq.Owner, capPlayer)
 		if m and (m:GetAttribute("SquadCapped") == true) ~= capped then m:SetAttribute("SquadCapped", capped or nil) end
 		if capped then return end
 		local dur = sq.Muster > 0 and Barracks.MusterSeconds or sq.Stats.Train
@@ -625,7 +634,7 @@ local function trainStep(sq, now, capPlayer)
 		end
 	elseif now >= sq.TrainEnd then
 		-- a cap filled up while it trained: the soldier waits inside until there is room
-		if aliveCount >= Barracks.MaxPerServer or aliveOf(sq.Owner) >= capPlayer then
+		if full(sq.Owner, capPlayer) then
 			if m and m:GetAttribute("SquadCapped") ~= true then m:SetAttribute("SquadCapped", true) end
 			return
 		end

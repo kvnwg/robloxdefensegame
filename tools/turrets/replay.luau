@@ -3,9 +3,9 @@
 -- small horde, and everything it sends (messages, attributes, where the monsters are) is shown by the real client code
 -- (world.luau). film.luau uses it for "Real:<Id>", show_tests.luau to check that the act and the show speak the same language.
 --   local step, R = Replay(W, id, { Height = 9 (the wall it stands on, 0 = the ground), Mobs = 24, Health = seconds of its DPS each,
---     Gap = seconds between them, From = Z they come from, Mutation, Seed })
+--     Gap = seconds between them, From = Z they come from, Boss = true (the first one is a boss), Mutation, Seed })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
---   R.Act = the act's own table (its t), R.Stop()
+--   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
 local roblox = require("@lune/roblox")
 local V3, CF = roblox.Vector3.new, roblox.CFrame.new
@@ -29,6 +29,10 @@ return function(W, id, o)
 	model:SetAttribute("Mutation", o.Mutation)
 
 	local R = { Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems, Act = S.Acts:Get(obj) }
+	function R.Look(cf)
+		local p, d = cf.Position, cf.LookVector
+		S.LookRaw(s3(p.X, p.Y, p.Z), s3(d.X, d.Y, d.Z), 50)
+	end
 	local mine = {} -- server monster -> client model
 	local function conv(v)
 		if type(v) ~= "table" then return v end
@@ -71,8 +75,9 @@ return function(W, id, o)
 		while made < (o.Mobs or 24) and W.Now - start >= made * (o.Gap or 0.25) do
 			made += 1
 			local big = made % 9 == 5
-			local size = big and 1.7 or 1
-			local st = S.Spawn({ Health = dps * (o.Health or 1.5) * (big and 4 or 1), Size = size, Speed = o.Speed or 9, Offset = s3(made * 37 % 19 - 9, 0, 0) })
+			local boss = o.Boss and made == 1
+			local size = boss and 3 or big and 1.7 or 1
+			local st = S.Spawn({ Health = dps * (o.Health or 1.5) * (boss and 40 or big and 4 or 1), Size = size, Boss = boss or nil, Speed = o.Speed or 9, Offset = s3(made * 37 % 19 - 9, 0, 0) })
 			local m = W.Monster(V3(0, 0, 0), math.pi, { Size = size })
 			mine[st.Model] = m
 			table.insert(mobs, { S = st, M = m, High = 2.4 * size })
@@ -80,10 +85,13 @@ return function(W, id, o)
 		S.Step(dt)
 		for i = #mobs, 1, -1 do
 			local e = mobs[i]
-			local p = e.S.Model.PrimaryPart.CFrame
-			local look = p.LookVector
-			W.Go(e.M, V3(p.X, p.Y - e.High, p.Z), math.atan2(-look.X, -look.Z))
-			sync(e.S.Model, e.M, MONSTER)
+			local root = e.S.Model.PrimaryPart
+			local p = root and root.CFrame -- (none any more: it died and its body is gone)
+			if p then
+				local look = p.LookVector
+				W.Go(e.M, V3(p.X, p.Y - e.High, p.Z), math.atan2(-look.X, -look.Z))
+				sync(e.S.Model, e.M, MONSTER)
+			end
 			if not S.Enemy:IsAlive(e.S) then
 				R.Killed += 1
 				table.remove(mobs, i)

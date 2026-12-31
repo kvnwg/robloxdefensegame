@@ -171,12 +171,27 @@ for i = 3, #process.args do table.insert(at, tonumber(process.args[i])) end
 if #at == 0 then at = scene.At end
 
 local S = scene.Scene
+-- LOOK="x,y,z,fov" (the point to look at and how wide): closer to where it happens
+local look = process.env.LOOK and process.env.LOOK:split(",")
+if look then S.at, S.fov = { tonumber(look[1]), tonumber(look[2]), tonumber(look[3]) }, tonumber(look[4]) or S.fov end
 W.Camera.CFrame = roblox.CFrame.lookAt(V(table.unpack(S.cam)), V(table.unpack(S.at)))
 W.Camera.FieldOfView = S.fov
 local onStep
 if real then
-	local step, R = require("./replay")(W, real, { Height = 9 })
-	onStep = function(_, dt)
+	-- AWAY="1-2.5,4-5.5": in these seconds the camera looks the other way (Garden Gnomes), and the server is told so
+	local away = {}
+	for a, b in (process.env.AWAY or ""):gmatch("([%d.]+)%-([%d.]+)") do table.insert(away, { tonumber(a), tonumber(b) }) end
+	local here = W.Camera.CFrame
+	local there = here * CF(0, 0, 0) * roblox.CFrame.Angles(0, PI, 0)
+	local step, R = require("./replay")(W, real, { Height = 9, Health = tonumber(process.env.HEALTH),
+		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.BOSS) })
+	onStep = function(t, dt)
+		if #away > 0 then
+			local off = false
+			for _, a in ipairs(away) do off = off or t >= a[1] and t < a[2] end
+			W.Camera.CFrame = off and there or here
+			R.Look(W.Camera.CFrame)
+		end
 		step(dt)
 		scene.R = R
 	end

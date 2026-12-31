@@ -93,9 +93,14 @@ do
 	local on = H.World({ GameConfig = { NewTurrets = true } }).Catalog
 	for _, it in ipairs(on.All) do ok(it.Category ~= "Turret" or it.Act ~= nil, "switch on: %s is out", it.Id) end
 	ok(on.Get("PebbleShooter") ~= nil or on.Get("MagmaMortar") ~= nil, "switch on: old turrets in old saves still load")
-	local inPool = 0
-	for _, it in ipairs(on.PoolForWorld(1)) do if it.Act then inPool += 1 end end
-	ok(inPool == n, "switch on: %d of %d new turrets roll", inPool, n)
+	for w = 1, 8 do
+		local pool = on.PoolForWorld(w)
+		for _, it in ipairs(on.Everything) do
+			if it.Act then
+				ok((table.find(pool, it) ~= nil) == (it.World == nil or it.World == w), "switch on: %s rolls in its own worlds only (world %d)", it.Id, w)
+			end
+		end
+	end
 	-- the crowd factor of a series adds up
 	for _, full in ipairs({ 1, 3, 14 }) do
 		local sum = 0
@@ -205,8 +210,8 @@ local EATER = { Act = function(t, now)
 				t:Later(s * 0.5, function()
 					if t.Mouth == m then t:Hurt(m, 3) if m.Health <= 0 then t.Mouth = nil end end
 				end)
+				break -- (the first one may be the boss: on to the next)
 			end
-			break
 		end
 	end
 	return 0.3
@@ -269,6 +274,166 @@ do
 	steps(T, 60)
 	for i, m in ipairs(tough) do ok(T.Enemy:IsAlive(m) and m.Health > 0, "tough monster %d is alive after a minute", i) end
 	clean(T, "tough")
+end
+
+---------------------------------------------------------------- and putting them down somewhere else
+section("taken here, put down there")
+do
+	-- takes the nearest one, half of them back early with t:Back
+	local CRANE = { Act = function(t)
+		local m = t:Pick("Closest")
+		if not m then return nil end
+		t.N = (t.N or 0) + 1
+		local to = m.Ground + V3(0, 0, -14)
+		local s, at = t:Take(m, "Lifted", 1.2, { To = to, Over = true, Arc = 6, OnBack = function(x) t.Out = (t.Out or 0) + 1 t.Landed = x.Ground end })
+		if s > 0 then
+			t.Told, t.From, t.Got = at, m.Ground, (t.Got or 0) + 1
+			if t.N % 2 == 0 then
+				t:Later(0.4, function()
+					t.Early = (t.Early or 0) + (t:Back(m, m.Ground + V3(0, 0, -6)) and 1 or 0)
+					ok(t:Back(m) == false, "it can't let go twice")
+				end)
+			end
+		else
+			ok(at == nil, "nothing taken, nowhere to come out")
+		end
+		return 2
+	end }
+	local W = world(item("Crane", { Every = 2, Full = 1 }), CRANE)
+	local list = crowd(W, 6, 1e9)
+	local obj = W.Turret1("Crane", {})
+	local moved = 0
+	steps(W, 20, function()
+		local t = W.Acts:Get(obj)
+		if t and t.Landed then
+			if t.N % 2 == 1 then ok(t.Told and (t.Landed - t.Told).Magnitude < 0.6, "it comes out where the turret was told") end
+			moved = math.max(moved, (t.Landed - t.From).Magnitude)
+			t.Landed = nil
+		end
+	end)
+	local t = W.Acts:Get(obj)
+	ok((t.Got or 0) >= 6 and t.Out >= t.Got - 1, "%d taken, %d came out", t.Got or 0, t.Out or 0)
+	ok(moved > 5, "they came out somewhere else (%.1f studs)", moved)
+	ok((t.Early or 0) >= 2, "some earlier than it was taken for (%d)", t.Early or 0)
+	for i, m in ipairs(list) do ok(W.Enemy:IsAlive(m), "monster %d lives", i) end
+	local other = W.Turret1("Crane", { X = 40 })
+	local o2 = W.Acts:Get(other)
+	for _ = 1, 200 do W.Step(DT) if list[1].Gone or list[2].Gone then break end end
+	for _, m in ipairs(list) do if m.Gone and m.Gone.By == obj then ok(o2:Back(m) == false, "another turret can't let it out") end end
+	clean(W, "crane")
+end
+
+---------------------------------------------------------------- helpers
+section("helpers walk out, hit, fall and come home")
+do
+	local Barracks
+	local COOP = { Always = true, Act = function(t, now)
+		if not t:Room(t.A.Most) or t.Rest then return nil end
+		local shot = t:Shot(t:Budget(1))
+		local h = t:Send({ Say = "Run", Speed = 14, Life = t.A.Life or 6, Reach = 0.8, Hearts = t.A.Hearts, Most = t.A.Most, Delay = 0.3,
+			OnReach = function(_, m) t:Hurt(m, shot.Total * 0.25, { Shot = shot }) t.Pecks = (t.Pecks or 0) + 1 return 0.4 end,
+			OnFall = function(x) t.Fell = (t.Fell or 0) + 1 t:Done(shot) t.FellAt = x.At end,
+			OnHome = function(x) t.Came = (t.Came or 0) + 1 t.HomeAt = x.At t:Done(shot) end })
+		ok(h ~= nil, "Room said yes, so one goes out")
+		t.Sent = (t.Sent or 0) + 1
+		return 1
+	end }
+	local function coop(act, o) return world(item("Coop", act), COOP, o) end
+	-- nothing touches them: they peck and come home
+	local W = coop({ Most = 4, Life = 4 })
+	local list = crowd(W, 6, 1e9)
+	local obj = W.Turret1("Coop", { Y = 8, Host = W.Wall({ W = 20, H = 8, D = 6 }) })
+	local most, fast, last = 0, 0, {}
+	steps(W, 20, function()
+		local t = W.Acts:Get(obj)
+		most = math.max(most, #t:Helpers())
+		for _, h in ipairs(t:Helpers()) do
+			if last[h] then fast = math.max(fast, (h.At - last[h]).Magnitude / DT) end
+			last[h] = h.At
+			ok(h.At.Y == 0, "it walks on the ground")
+		end
+	end)
+	local t = W.Acts:Get(obj)
+	ok(most == 4, "at most as many as it wants (%d)", most)
+	ok(fast < 14 * 2.1 and fast > 10, "they walk at their speed (%.1f)", fast)
+	ok((t.Pecks or 0) > 20 and (t.Came or 0) >= 6 and not t.Fell, "%d pecks, %d came home", t.Pecks or 0, t.Came or 0)
+	ok(t.HomeAt and (t.HomeAt - t:Edge(t.Front)).Magnitude < 1, "home is where they came down")
+	ok(t._purse <= t._bank, "the purse holds")
+	-- it goes: they go too, and nothing runs on
+	W.Remove(obj)
+	ok(#t:Helpers() == 0, "sold: they are gone")
+	local pecks = t.Pecks
+	steps(W, 2)
+	ok(t.Pecks == pecks, "and don't hit any more")
+	clean(W, "coop")
+	-- monsters that touch them: they fall
+	W = coop({ Most = 4, Hearts = 0.6, Life = 20 }, { Seed = 2 })
+	crowd(W, 10, 1e9)
+	obj = W.Turret1("Coop", {})
+	steps(W, 12)
+	t = W.Acts:Get(obj)
+	ok((t.Fell or 0) >= 4 and (t.FellAt - V3(0, 0, -20)).Magnitude < 24, "%d fell among the monsters", t.Fell or 0)
+	-- a wall between: they stay on their side
+	W = coop({ Most = 4, Life = 6 }, { Seed = 3 })
+	crowd(W, 10, 1e9)
+	W.Wall({ Z = -12, W = 80, H = 8, D = 2 })
+	obj = W.Turret1("Coop", { Y = 20 })
+	local through = 0
+	steps(W, 10, function() for _, h in ipairs(W.Acts:Get(obj):Helpers()) do if h.At.Z < -11 then through += 1 end end end)
+	ok(through == 0, "none walks through a building")
+	clean(W, "coop behind a wall")
+	-- the soldiers' caps
+	W = coop({ Most = 8, Life = 60 }, { Seed = 4 })
+	Barracks = W.req("ReplicatedStorage/Shared/Data/Barracks")
+	local Helpers = W.req("ServerScriptService/Services/TurretHelpers")
+	local soldiers = 0
+	Helpers.Soldiers = function() return soldiers, soldiers end
+	crowd(W, 10, 1e9)
+	local a = W.Turret1("Coop", {})
+	steps(W, 12)
+	ok(#W.Acts:Get(a):Helpers() == 8, "alone it gets all it wants (%d)", #W.Acts:Get(a):Helpers())
+	ok(Helpers.Weight(W.Player) == 4, "8 count as 4 soldiers (%s)", tostring((Helpers.Weight(W.Player))))
+	soldiers = Barracks.MaxPerPlayer
+	local b = W.Turret1("Coop", { X = 12 })
+	steps(W, 12)
+	ok(#W.Acts:Get(b):Helpers() == 2, "with the soldiers' cap full: two, never fewer (%d)", #W.Acts:Get(b):Helpers())
+	clean(W, "caps")
+end
+
+---------------------------------------------------------------- onlookers
+section("is anybody looking")
+do
+	local W = world(item("Shy", {}), { Always = true, Act = function() return 1 end })
+	local obj = W.Turret1("Shy", {})
+	steps(W, 0.5)
+	local t = W.Acts:Get(obj)
+	local spot, V = V3(0, 0, -20), W.V3
+	-- (the player stands at Z 60; harness: his character faces +Z, away from it)
+	ok(not t:Watched(spot, 1), "his back is turned")
+	ok(t:Watched(V(0, 0, 100), 1), "without a camera his face counts")
+	W.Look(V(0, 20, 80), spot)
+	ok(t:Watched(spot, 1), "his camera looks there")
+	ok(not t:Watched(V(0, 0, 200), 1), "and not behind him")
+	W.Look(V(0, 20, 80), V(0, 20, 200))
+	ok(not t:Watched(spot, 1), "he looked away")
+	W.Look(V(0, 20, 80), spot)
+	steps(W, 2.3)
+	ok(not t:Watched(spot, 1), "an old report doesn't count for ever: his face again")
+	-- what a client may not say
+	for _, bad in ipairs({ { "x", V(0, 0, -1), 50 }, { V(0, 20, 80), V(0, 0, -9), 50 }, { V(0, 20, 80), V(0, 0, -1), 0 / 0 }, { V(0 / 0, 0, 0), V(0, 0, -1), 50 }, { V(0, 20, 80), nil, 50 }, {} }) do
+		W.LookRaw(table.unpack(bad, 1, 3))
+	end
+	ok(not t:Watched(spot, 1), "nonsense is ignored")
+	W.Look(V(0, 300, -20), spot)
+	ok(not t:Watched(spot, 1), "a camera far from its character doesn't count")
+	W.Look(V(0, 20, 80), spot, 400)
+	ok(not t:Watched(V(0, 0, 100), 1), "nobody sees all round himself")
+	steps(W, 1.1)
+	for _ = 1, 100 do W.Look(V(0, 20, 80), V(0, 20, 200)) end
+	W.Look(V(0, 20, 80), spot)
+	ok(not t:Watched(spot, 1), "a flood is cut off")
+	steps(W, 14)
+	clean(W, "onlookers")
 end
 
 ---------------------------------------------------------------- fire and water
@@ -513,6 +678,76 @@ do
 	ok(share >= 0.75 and share <= 1.25, "it runs and does %.2f of its DPS", share)
 	ok(W.Acts:Get(obj) ~= nil, "and keeps running")
 	clean(W, "example")
+end
+
+---------------------------------------------------------------- the real ones
+-- What the bench doesn't try: a gunner on it, the side of a wall, bought faster and better, moved and sold in the middle of its act,
+-- monsters that die at a touch, nobody there.
+section("every real turret: manned, on a wall's side, moved, sold")
+do
+	local ids = {}
+	for _, it in ipairs(H.World().Catalog.Everything) do if it.Act then table.insert(ids, it.Id) end end
+	table.sort(ids)
+	for n, id in ipairs(ids) do
+		local function fresh(o)
+			local W = H.World({ Wave = 25, Seed = n + (o and o.Seed or 0), Player = V3(0, 3, 60) })
+			W.StartTurrets()
+			local wall = W.Wall({ X = 0, Z = 3, W = 30, H = 12, D = 6 })
+			return W, wall
+		end
+		local function all(W, list, what, sell)
+			if sell then W.Remove(sell) end
+			steps(W, 2.6) -- (whoever was away is back)
+			for _, m in ipairs(list) do ok(not W.Enemy:IsAlive(m) or not m.Gone, "%s, %s: nobody stays away", id, what) end
+			clean(W, id .. ", " .. what)
+		end
+
+		-- a gunner who aims at the ground beside the crowd, then into it
+		local W, wall = fresh()
+		local dps = W.Catalog.Get(id).Stats.Damage * W.Catalog.Get(id).Stats.FireRate
+		local list = crowd(W, 30, dps * 1e4)
+		local obj = W.Turret1(id, { Z = 3, Y = 12, Host = wall, Slot = 1 })
+		steps(W, 0.2)
+		local aim = V3(14, 0, -45)
+		local man = { Firing = true, FireRateMult = 1.5, DamageMult = 1.5, Pick = function() return nil, aim end, OnShot = function() end }
+		W.Turret:SetManned(obj, man)
+		steps(W, 5)
+		aim = V3(0, 1.5, -24)
+		local was = lost(list)
+		steps(W, 14)
+		local share = (lost(list) - was) / dps / 14
+		ok(share > 0.7 and share < 2.25 * 1.25 * 1.25 * 1.25, "%s manned does %.2f of its DPS", id, share)
+		W.Turret:SetManned(obj, nil)
+		all(W, list, "manned", obj)
+
+		-- on the side of the wall, Golden and Swift, monsters that die at a touch and new ones
+		W, wall = fresh({ Seed = 100 })
+		list = crowd(W, 20, dps * 0.05)
+		obj = W.Turret1(id, { Z = -2, Y = 5, Host = wall, Mount = { Face = "Front", U = 0, V = 5 }, Trait = "Swift", Mutation = "Golden" })
+		steps(W, 8)
+		for _, m in ipairs(crowd(W, 20, dps * 0.05)) do table.insert(list, m) end
+		steps(W, 14)
+		local dead = 0
+		for _, m in ipairs(list) do if not W.Enemy:IsAlive(m) then dead += 1 end end
+		ok(dead >= 12, "%s on a wall's side kills %d of 40 weak ones in 22 s", id, dead)
+		all(W, list, "weak ones", obj)
+
+		-- moved again and again, at any moment of its act, then sold
+		W, wall = fresh({ Seed = 200 })
+		list = crowd(W, 20, dps * 1e4)
+		obj = W.Turret1(id, { Z = 3, Y = 12, Host = wall, Slot = 1 })
+		for i = 1, 12 do
+			steps(W, 0.4 + 0.27 * i)
+			local entry = obj.Entry
+			W.Remove(obj)
+			obj = W.Turret1(id, { Z = 3, Y = 12, Host = wall, Slot = 1, Entry = entry })
+		end
+		steps(W, 1.7)
+		W.Remove(obj)
+		was = lost(list)
+		all(W, list, "moved and sold")
+		ok(lost(list) - was < dps * 3, "%s: sold, it stops", id)
+	end
 end
 
 ---------------------------------------------------------------- an act that breaks

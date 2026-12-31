@@ -15,6 +15,10 @@
 --   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
 --   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
 --                there are too many. What rolls gets o.Way = the corners the act sent. s:Grow(throw, studs), s:End(throw), s:Stick(throw, prop, off, size) = one more prop on it
+--   s:Actor(prop, size)   a thing of show.Props you pose yourself every Step (a helper, a hornet) -> a, or nil when there are too
+--                many: a.CF = where it is in the world (nil: not drawn), a.Size, a.Groups.<Name>.CF for the k:Groups in it. s:Free(a) when it is over
+--   s:Rope(name, points, w0, w1, colour)    a rope, tongue or trunk through points of the world, w0 to w1 studs thick; s:Rope(name) = gone
+--   s:Carry(monster, seconds, fn(k, t, h))  draws a monster the act took (t:Take) meanwhile: fn -> the CFrame of its middle, nil: hidden
 --   s:Cube(at, size, colour, seconds, o)    a cube of its own (Pools.Cube)
 --   s:Burst(at, colours, n, { Speed, Size, Up, Life, Ground })   cubes flying apart
 --   s:Dust(at, n, colour, size), s:Spark(at, n, colour, size)    soft puffs, bright sparks
@@ -27,6 +31,8 @@ local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
 local Rules = require(RS.Shared.Data.TurretActRules)
 local Pools = require(script.Parent.Pools)
+local Actors = require(script.Parent.Actors)
+local Held = require(script.Parent.Held)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
 local Stage = {}
@@ -73,7 +79,7 @@ function Stage.new(model, item, show)
 	local s = setmetatable({
 		Model = model, Item = item, A = item.Act, Show = show, Hitbox = hitbox, Own = model:GetAttribute("Owner") == player.UserId,
 		Scale = item.ModelScale or 1, Look = Rules.ShowByTier[item.Rarity] or Rules.ShowByTier.Common, Low = Kit.Low(),
-		At = workspace:GetServerTimeNow(), State = {}, Plays = {}, Timers = {}, Spots = {}, Beams = {}, Load = {}, Acc = 0,
+		At = workspace:GetServerTimeNow(), State = {}, Plays = {}, Timers = {}, Spots = {}, Beams = {}, Actors = {}, Ropes = {}, Load = {}, Acc = 0,
 	}, Stage)
 	s.Groups, s.List = groupsOf(model, hitbox)
 	local lamps = {}
@@ -253,6 +259,39 @@ function Stage:Beam(name: string, from: Vector3?, to: Vector3?, w0: number?, w1:
 	beam.Enabled = true
 end
 
+---------------------------------------------------------------- helpers, ropes, carried monsters (TurretFx.Actors, TurretFx.Held)
+function Stage:Actor(prop: string, size: number?)
+	local a = Actors.New(self.Show.Props[prop], self.Item, self.Model:GetAttribute("Mutation") or "", (size or 1) * self.Scale)
+	if a then self.Actors[a] = true end
+	return a
+end
+
+function Stage:Free(actor)
+	if actor and self.Actors[actor] then
+		self.Actors[actor] = nil
+		Actors.Free(actor)
+	end
+end
+
+function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Color3?)
+	local r = self.Ropes[name]
+	if not points then
+		if r then Actors.FreeRope(r) end
+		self.Ropes[name] = nil
+		return
+	end
+	if not r then
+		r = Actors.Rope()
+		if not r then return end
+		self.Ropes[name] = r
+	end
+	r.P, r.W0, r.W1, r.C = points, w0 or 0.2, w1 or w0 or 0.2, colour
+end
+
+function Stage:Carry(monster, seconds: number, fn)
+	if monster then Held.Carry(monster, self.At, seconds, fn) end
+end
+
 ---------------------------------------------------------------- sound and camera
 function Stage:Sound(name: string, at: Vector3?, o)
 	at = at or self.Hitbox.Position
@@ -271,6 +310,7 @@ end
 
 ---------------------------------------------------------------- every frame
 -- What goes on whether it is seen or not: timers and plays.
+local going = {} -- the names of the plays of one frame
 function Stage:Time(now: number)
 	self.At = now
 	for i = #self.Timers, 1, -1 do
@@ -280,14 +320,20 @@ function Stage:Time(now: number)
 			e.Fn(self)
 		end
 	end
-	for name, a in pairs(self.Plays) do
-		local k = (now - a.T0) / a.D
-		if k >= 1 then
-			self.Plays[name] = nil
-			a.Fn(1, self)
-			if a.Done then a.Done(self) end
-		else
-			a.Fn(math.max(k, 0), self)
+	-- (from a list: a play may start or stop others, and a table can't be given new keys while it is walked)
+	table.clear(going)
+	for name in pairs(self.Plays) do table.insert(going, name) end
+	for _, name in ipairs(going) do
+		local a = self.Plays[name]
+		if a then
+			local k = (now - a.T0) / a.D
+			if k >= 1 then
+				self.Plays[name] = nil
+				a.Fn(1, self)
+				if a.Done then a.Done(self) end
+			else
+				a.Fn(math.max(k, 0), self)
+			end
 		end
 	end
 end
@@ -358,6 +404,8 @@ function Stage:Clear()
 	if self.Show.Cleanup then self.Show.Cleanup(self) end
 	table.clear(self.Plays)
 	table.clear(self.Timers)
+	for a in pairs(table.clone(self.Actors)) do self:Free(a) end
+	for name in pairs(table.clone(self.Ropes)) do self:Rope(name) end
 	self:Dark()
 end
 

@@ -128,7 +128,8 @@ bells, hit stops, all of it):
 - Slows don't add up (the strongest counts) and never go under 60% speed.
 - At most 30% of the monsters alive (at least 12) are held by turrets at one moment; the others walk on.
 - Bosses pay 3 times as much and are never lifted, moved, eaten or thrown; elites pay 1.5 times. Tanks can't be moved.
-- "Eaten", "abducted", "in the bin" is damage, not a kill (see Damage): a monster that survives comes back where it was.
+- "Eaten", "abducted", "in the bin" is damage, not a kill (see Damage): a monster that survives comes back where it was, or where
+  the act puts it down (`t:Take` with `To`): that way is paid from its move allowance, so it may get only part of it.
 - A monster that shrugs it off shows it (a short shake), so it doesn't look like a bug.
 **Strength follows the odds** (the DPS above, D8 formula), within 25%, measured by the bench below. Turrets that hold monsters
 have 25% less, turrets that move them 10% less.
@@ -137,7 +138,7 @@ have 25% less, turrets that move them 10% less.
 - Coin turrets add at most 10% of the wave's Coins each, one of each kind per player.
 - Copycat copies at its own DPS, never a Copycat or Instant Replay. Instant Replay repeats at its own DPS and never repeats
   itself. WANTED counts double for one monster only, never a boss.
-- Summoned helpers share the soldiers' caps (D28).
+- Summoned helpers share the soldiers' caps (D28): each counts as half a soldier, a turret has at most 8 out and may always have 2.
 
 ## Names both sides share
 - `ReplicatedStorage.Shared.Turrets.<Id>` (data, one ModuleScript per turret, so builders never edit the same file): the item
@@ -157,12 +158,14 @@ have 25% less, turrets that move them 10% less.
   `t` has: Obj, Item, A (= Item.Act), Owner, Pos (eye), Foot, Height (studs over the ground in front), Range, Rng, Dps (now, with every
   bonus), Manned() -> point?; t:Seen(radius?), t:Near(point, r), t:Hurt(m, seconds, opts) (damage in seconds of its DPS,
   paid from the purse, capped by `Hit`), t:Blast(point, r, seconds, opts), t:Line(a, b, width, seconds, opts) (`seconds` = in all, shared
-  over the monsters hit), t:Take(m, kind, s) (eaten, lifted, abducted: gone from the lane for s, then back out if it lives), t:Hold(m, kind, s) -> held, t:Move(m, to, arc, s) -> moved, t:Slow,
+  over the monsters hit), t:Take(m, kind, s, opts?) -> seconds, point (eaten, lifted, abducted: gone from the lane for s, then back out if it lives; "Taken and put down elsewhere"), t:Hold(m, kind, s) -> held, t:Move(m, to, arc, s) -> moved, t:Slow,
   t:Burn(m, seconds, over), t:Soak(m, s), t:Ground(x, z), t:Bounce(from, dir, max) -> hit, normal (walls), t:Aim(point), t:Later(s, fn)
   (dropped when it goes), t:Coins(n, at?) (n = monsters' worth), t:Show(name, ...) (to clients, batched), t:Set(name, value).
   Added while building the engine: t:Pick(how, radius) -> monster?, point (what to go for; the gunner's aim when manned), t:Budget(s),
   t:Shot(s) / t:Done(shot), t:Share(list, s), t:Along(a, b, width), t:Stop(point) (where a straight shot meets a wall; t:Line stops there by itself), t:Edge(dir), t:Path(from, dir, length, radius, bounces), t:Grow(k),
   t.Waves (waves it has stood), t.Front. All explained in "Writing an act".
+  Added with group 1a: t:Back(m, to?) (lets go of one it took early), t:Send(o) / t:Helpers() / t:Room(most) / t:Dismiss(h) ("Helpers"),
+  t:Watched(point, r) ("Is anybody looking").
 - `StarterPlayerScripts.Controllers.TurretShowController` (engine) and `Controllers.TurretShows.<Id>`:
   `return { Setup(s), On = { <name> = function(s, ...) end }, Step(s, dt, now)?, Cleanup(s)? }`. `s` has Model, Item, A, groups by name
   (posed with one BulkMoveTo a frame), s:Cube / s:Throw / s:Burst / s:Ring / s:Beam from pools with caps by quality setting,
@@ -184,7 +187,8 @@ Two files, named after the Id: the data `Shared/Turrets/<Id>.lua` (copy `RockGoa
 4. Something that hits monsters one after another (a boulder, a train): `local shot = t:Shot(t:Budget(A.Every))`, then
    `t:Hurt(m, part, { Shot = shot })` for each, `shot.Left` is what it still has, and `t:Done(shot)` when it is gone (the rest comes back).
 5. Hold and move only with `t:Hold`, `t:Move`, `t:Slow`, `t:Take`. They return what the monster's Grit allowed; 0 = it shrugged it off.
-   `t:Take(m, "Eaten", 2, function(m) ... end)`: hurt it while it is away with t:Hurt; it comes back by itself.
+   `t:Take(m, "Eaten", 2, function(m) ... end)`: hurt it while it is away with t:Hurt; it comes back by itself. Always write what
+   happens when it returns 0 (a boss, a Tank, one that was taken a moment ago): the frog licks it, the elephant slaps it.
 6. A tag with the Key "Hold" or "Move" in `Act.Tags` lowers its DPS (0.75 / 0.9): add it when the act does that.
 7. Fire: `t:Burn(m, s, over)`. Water: `t:Soak(m, s)`. `opts.Kind = "Snow"` puts fire out, `"Lightning"` hits soaked ones twice as hard.
 8. From a wall: `t:Edge(dir)` = the ground just outside the building. `t:Path(...)` = the corners of a rolling way, off walls; send them in
@@ -213,6 +217,36 @@ end
 
 return Popgun
 ```
+
+### Taken and put down elsewhere (`t:Take` with `To`)
+`local s, land = t:Take(m, "Hooked", 1.7, { To = point, Over = true, Arc = 14, OnBack = function(m) ... end })`
+- `s` = the seconds it really stays away (0: it can't be taken), `land` = where it will come out. **Use both in the show message**,
+  not what you asked for: Grit may give less, and a point in a wall, on a cliff or across a gap is moved to a safe one, like `t:Move`'s.
+- `To` may be `function(m) return point end`, asked when it comes back (a snowball that rolls on); `land` is nil then. nil from it: where it was.
+- `Over = true`: over buildings, `Arc` studs high; without it the first wall in the way ends it.
+- The distance is paid from its move allowance when it leaves (a function: when it comes back). Give the turret the "Move" tag, unless it
+  only puts them back where they were (the Frog King).
+- `t:Back(m, to?)` lets it go before its time. If the turret is sold or dies, whoever it had comes out by itself.
+- `TheFisherman` (one, lifted over the wall), `MonsterFlinger` (thrown: a blast, then hits along the skid) and `SnowballRoller` (several, `To` as a
+  function) are the ones to copy from. In the show `s:Carry(m, s, fn)` draws the real monster on its way.
+
+### Helpers (`Services.TurretHelpers`): things that walk out and fight
+Chickens, later the Grave Digger's dead and the boss on a leash. Straight lines, no physics, no Instances on the server.
+- `if t:Room(A.Hens) then local h = t:Send({ Say = "Hen", Speed = 15, Life = 9, Reach = 1.6, ... }) end`. It goes for the nearest monster on foot
+  that none of its friends goes for, does `OnReach(h, m)` there and again after the seconds that returns, then the next one, and comes
+  home after `Life` seconds. `Hearts` = seconds of monsters touching it until it falls (none: it can't fall), `OnFall(h)`, `OnHome(h)`.
+  Every field: above `TurretHelpers.Send`.
+- They hit with the turret's own `t:Hurt` and `t:Blast`: give each one a `t:Shot` when it leaves and `t:Done` it when it falls or is home.
+- They never stop a monster, and go only for ones on foot that the turret sees with no building between. For something that flies, a `t:Shot` and a show is enough
+  (`HornetHive`): no helper needed.
+- The show: `s.Hens = Walkers.New(s, "Hen", { Pose = ... })` in Setup, `s.Hens:Go(...)` for each message, `s.Hens:Step(dt, now)` in Step
+  (`TurretFx/Walkers.lua`; `ChickenCoop` is the one to copy from).
+
+### Is anybody looking (`t:Watched(point, r)`)
+True while any player's camera (or, without word from it, his character's face) is turned to a thing r studs big there, within 220 studs.
+Walls don't count. Clients report their camera 5 times a second (`LookController`, `Remotes.LookAt`), only while a turret asks. It is a
+client's word: use it for looks and fun, never for more damage. A turret that waits for it says `Shy = true` in its data; the bench then fights once
+more with somebody looking all the time, and it must do its DPS then too (`GardenGnomes` throw flowerpots from where they stand).
 
 ## Show messages (server to client)
 Two ways, both written by the engine (`Services.TurretActs`). An act calls `t:Show` for a moment and `t:Set` for a state.
@@ -244,7 +278,7 @@ Written only when it changes; change it a few times a second at most. Times in i
 | Attribute | Value | Means |
 |---|---|---|
 | `HoldKind`, `HoldUntil` | string, server time | held: `Dance`, `Slip`, `Sleep`, `Stuck`, `Float`, `Shake`, `Bell`, or a new kind (one the client doesn't know shows as `Stuck`) |
-| `HoldKind` = `Gone`, `GoneKind`, `HoldUntil` | string, string, server time | taken off the lane by a turret (`t:Take`; GoneKind = how: `Eaten`, `Lifted`, ... the act's own word): hide the monster (its health bar and shadow too) until HoldKind changes or HoldUntil has passed, then show it again where it stands, hurt. If it gets `Dead` while it is gone it died in there: no ragdoll, the turret's own show ends it (bones, a burp) |
+| `HoldKind` = `Gone`, `GoneKind`, `HoldUntil` | string, string, server time | taken off the lane by a turret (`t:Take`; GoneKind = how: `Eaten`, `Lifted`, ... the act's own word): hide the monster (its health bar and shadow too), or draw it where the show carries it (`s:Carry`), until HoldKind changes or HoldUntil has passed, then show it again where it stands, hurt. If it gets `Dead` while it is gone it died in there: no ragdoll, the turret's own show ends it (bones, a burp) |
 | `ShrugAt` | server time | it shrugged off a hold or a move (Grit): a short shake, at most once a second |
 | `BurnUntil` | server time | on fire (damage every 0.5 s) |
 | `SoakUntil` | server time | soaked: drips; lightning hits it twice as hard; can't burn |
@@ -313,7 +347,7 @@ end
 **The show**
 1. `Show.On.<Name>(s, ...)` for every `t:Show("Name", ...)` of the act, same arguments; `Show.OnSet.<Name>(s, value)` or `s.State.<Name>` for every
    `t:Set`. `Show.Step(s, dt, now)` = what it does between shots (breathe, chew, look round): it must never stand dead still.
-   `Show.Props.<Name>(k)` = a loose thing it throws, drawn round its own middle with the same `k`.
+   `Show.Props.<Name>(k)` = a loose thing it throws, drawn round its own middle with the same `k` (it may have groups: legs, wings).
 2. Pose groups with `s.Groups.<Name>.CF` (from their place at rest; multiply lengths by `s.Scale`) and `.Size` (0 hides). Everything goes out in one
    `BulkMoveTo` a frame, so never move, make or destroy a part yourself: props, cubes, rings and beams come from pools.
 3. Times count from the message (`s:Play`, `s:Later`, `s:Throw` know its server time), so every player sees the same. A message can get lost:
@@ -368,11 +402,18 @@ end
 return Show
 ```
 
+8. Things that live longer than a throw: `s:Actor("Hen", size)` = one of `Show.Props` you pose yourself every Step (`a.CF`, `a.Groups.<Name>.CF`),
+   `s:Free(a)` when it is over. `s:Rope("Line", points, w0, w1, colour)` = a line, a tongue or a trunk through points; `s:Rope("Line")` = gone.
+   `s:Carry(m, seconds, fn(k, t, h))` = where a monster that was taken is drawn meanwhile: the CFrame of its middle, nil = hidden (`h.Size` = how
+   big it is). It lands by itself.
+9. Your own fields in `s` must not have the names of the stage's functions (`s.End`, `s.Point`, `s.Room` ...) or lists (`s.Plays`, `s.State` ...).
+
 **Looking at it.** Pictures decide, not the code: look, write down what looks cheap, fix it, look again, at least twice.
 - `tools/turrets/pictures.sh look <Id> ...` draws it close by, beside a player at its real size, on a phone 45 studs away and on a
   wall side. `tools/turrets/pictures.sh fight <Id> [seconds ...]` lets its real act fight a small horde and draws the real show at
-  those moments. What it needs is at the top of the script.
+  those moments. What it needs is at the top of the script. Before `fight`: `LOOK="x,y,z,fov"` points the camera, `HEALTH=0.2` makes weak
+  monsters (kills), `BOSS=1` sends a lone boss (does what is too heavy look right?), `AWAY="1-2.5"` turns the player's back.
 - `lune run tools/turrets/model_tests.luau <Id>`: parts, names, foot, nobody's double, a handler for everything the act sends.
-  `lune run tools/turrets/show_tests.luau`: runs every act against its show; a wrong name or argument, a warning, or something left in
-  the air fails.
+  `lune run tools/turrets/show_tests.luau`: runs every act against its show, a horde and a lone boss; a wrong name or argument, a warning, or something left in
+  the air fails. `lune run tools/turrets/act_tests.luau` also puts every turret on a wall's side, mans it, moves it and sells it in mid-act.
 - Not seen outside Studio: how the sounds fit, particles and beams in the game's light, the real monsters.

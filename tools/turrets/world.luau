@@ -363,6 +363,7 @@ function W.Start(o)
 	Kit = W.Require("MonsterFx.Kit")
 	W.Show = W.Require("TurretShowController")
 	W.Pools = W.Require("TurretFx.Pools")
+	W.Actors = W.Require("TurretFx.Actors")
 	W.Held = W.Require("TurretFx.Held")
 	if not (o and o.NoMonsters) then
 		local a = W.Require("EnemyAnimController")

@@ -28,6 +28,8 @@ local PlacementService = require(script.Parent.PlacementService)
 local AugmentService = require(script.Parent.AugmentService)
 local LuckService = require(script.Parent.LuckService)
 local TurretService = require(script.Parent.TurretService)
+local TurretHelpers = require(script.Parent.TurretHelpers)
+local Onlookers = require(script.Parent.Onlookers)
 local Kit = TurretService.Kit
 
 local PURSE, SHOW, BURN, KINDS = Rules.Purse, Rules.Show, Rules.Burn, Rules.Kinds
@@ -481,9 +483,30 @@ function T:Slow(m, factor: number, s: number)
 	EnemyService:Slow(m, factor, s)
 end
 -- Takes it off the lane for up to s seconds (eaten, lifted, abducted); kind = the act's own word for clients. Nobody but this
--- turret can hurt it meanwhile; it comes back where it was if it lives: onBack(m). Returns the seconds, 0 when it can't.
-function T:Take(m, kind: string, s: number, onBack): number
-	return EnemyService:Take(m, kind, s, self.Obj, onBack)
+-- turret can hurt it meanwhile; if it lives it comes back out by itself. opts = { To (where: a point, or a function(m) asked
+-- when it comes back; without it: where it was), Over and Arc (over walls an arc that high clears), OnBack (fn(m)) }, or just
+-- the OnBack. The way there is paid from its Move allowance: it may get only part of it. Returns the seconds (0 when it can't)
+-- and where it will come out (nil while a function decides).
+function T:Take(m, kind: string, s: number, opts): (number, Vector3?)
+	return EnemyService:Take(m, kind, s, self.Obj, opts)
+end
+-- Lets go of one it took before its time is over: it comes out at `to` (a point; nil: where its Take said). false: it hasn't got it.
+function T:Back(m, to: Vector3?): boolean
+	return EnemyService:Back(m, self.Obj, to)
+end
+
+---------------------------------------------------------------- helpers and onlookers
+-- Sends out something that walks to monsters by itself (Services.TurretHelpers says what o holds). nil: no more may go out.
+function T:Send(o)
+	return TurretHelpers.Send(self, o)
+end
+-- Those that are out; t:Room(most): may one more go; t:Dismiss(h): that one is gone.
+function T:Helpers() return TurretHelpers.List(self) end
+function T:Room(most: number?): boolean return TurretHelpers.Room(self, most) end
+function T:Dismiss(h) TurretHelpers.Drop(self, h) end
+-- Does any player have the point (r studs round it) in view? (Services.Onlookers)
+function T:Watched(point: Vector3, r: number?): boolean
+	return Onlookers.Sees(point, r)
 end
 
 ---------------------------------------------------------------- the rest of t
@@ -696,6 +719,7 @@ local function removed(obj)
 	if not t then return end
 	live[obj] = nil
 	EnemyService:Release(obj) -- whatever it had eaten or lifted comes back out
+	TurretHelpers.Clear(t)
 	if t._act.Stop then safe(t, "Stop", t._act.Stop, t) end
 end
 
@@ -714,6 +738,7 @@ local function stepOne(t, now, dt)
 		end
 	end
 	local act = t._act
+	safe(t, "Helpers", TurretHelpers.Step, t, now, dt)
 	if act.Step then safe(t, "Step", act.Step, t, now, dt) end
 	local man = t._man
 	if man then -- the gunner's hitmarker
@@ -778,6 +803,7 @@ function TurretActs:Init()
 		showRemote.Name = "TurretShow"
 		showRemote.Parent = Remotes
 	end
+	Onlookers:Init()
 	PlacementService:OnAdded(function(obj)
 		if obj.Item.Act then add(obj) end
 	end)

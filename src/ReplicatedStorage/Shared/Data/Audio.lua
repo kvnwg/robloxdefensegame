@@ -192,6 +192,36 @@ Audio.Sfx = {
 	DiscoDrop    = { Id = id(9119872797), Volume = 0.75, Speed = 0.9, Gap = 0.5, Layer = "DiscoChime" }, -- Synth Whomps 8 (PSE): the beat drops
 	DiscoChime   = { Id = id(9116394545), Volume = 3, Speed = 1.2, Gap = 0.5 },                       -- Magic Glows chiming hits (PSE): the glitter over it
 
+	-- group 1a (2026-12-31): Chicken Coop, The Fisherman, Hornet Hive, Garden Gnomes, Frog King, Monster Flinger. Need a listen too
+	HenAngry     = { Id = id(9113980319), Volume = 0.55, Speed = 3.6, Pitch = 0.14, Gap = 0.3 },     -- Giant Crab Monster Roar Growl 1 (PSE), as fast as it goes: a squawk
+	HenPeck      = { Id = id(137727855471828), Volume = 0.35, Speed = 0.8, Pitch = 0.15, Gap = 0.07 }, -- "Tick", lower: a beak
+	HenDown      = { Id = id(9125640290), Volume = 0.45, Speed = 1.7, Pitch = 0.1, Gap = 0.15 },     -- Magic Poofs (PSE), fast: feathers
+	EggBang      = { Id = id(138533090376585), Volume = 0.35, Speed = 1.7, Pitch = 0.1, Gap = 0.12, Layer = "EggSplat" }, -- Explosion Blast Impact Boom, fast: an egg goes off
+	EggSplat     = { Id = id(72264591133889), Volume = 0.6, Speed = 0.55, Gap = 0.12 },              -- ui-pop-sound, low: the yolk
+	RodCast      = { Id = id(137081214744553), Volume = 0.5, Speed = 1.35, Pitch = 0.06, Gap = 0.2 }, -- whoosh, fast: the line flies out
+	RodHook      = { Id = id(3299794881), Volume = 0.4, Speed = 1.3, Gap = 0.2 },                    -- Slot Machine Stop: got one!
+	RodReel      = { Id = id(9116785204), Volume = 0.45, Speed = 1.5, Pitch = 0.05, Gap = 0.2 },     -- Metal Ratchet Small Ratchet Clicks 13 (PSE), fast: the reel
+	RodSnap      = { Id = id(136967567038278), Volume = 0.5, Speed = 1.2, Pitch = 0.08, Gap = 0.2 }, -- SFX_Bow_Shot_1: the line twangs
+	FishDrop     = { Id = id(9113225986), Volume = 0.6, Speed = 0.55, Pitch = 0.06, Gap = 0.12, Layer = "FishDust" }, -- Axe Impact Thuddy Hits (PSE), very low: a hard landing
+	FishDust     = { Id = id(9125869504), Volume = 0.4, Speed = 0.9, Gap = 0.12 },                   -- Rock Cracks Debris (PSE)
+	HiveBuzz     = { Id = id(9118920576), Volume = 0.35, Speed = 2.4, Pitch = 0.12, Gap = 0.25 },    -- Servo Motor 13 (PSE), very fast: hornets take off
+	HiveSting    = { Id = id(72264591133889), Volume = 0.3, Speed = 1.9, Pitch = 0.15, Gap = 0.05 }, -- ui-pop-sound, high: a sting
+	HiveGrow     = { Id = id(15675055424), Volume = 0.45, Speed = 0.7, Pitch = 0.05, Gap = 0.3 },    -- Roblox_UI_Cute_Pop, low: one more hornet
+	GnomeGiggle  = { Id = id(15675055424), Volume = 0.45, Speed = 1.5, Pitch = 0.2, Gap = 0.25 },    -- Roblox_UI_Cute_Pop, high: a gnome is up to something
+	GnomeWhack   = { Id = id(9113225986), Volume = 0.45, Speed = 1.15, Pitch = 0.1, Gap = 0.07 },    -- Axe Impact Thuddy Hits (PSE), fast: a garden tool on a shin
+	GnomeThrow   = { Id = id(137081214744553), Volume = 0.35, Speed = 1.6, Pitch = 0.12, Gap = 0.12 }, -- whoosh, fast
+	GnomePot     = { Id = id(118987440163311), Volume = 0.4, Speed = 0.8, Pitch = 0.1, Gap = 0.08 }, -- glass_shatter_01, low: a flower pot breaks
+	FrogTongue   = { Id = id(136967567038278), Volume = 0.5, Speed = 0.75, Pitch = 0.08, Gap = 0.12 }, -- SFX_Bow_Shot_1, low: the tongue shoots out
+	FrogGulp     = { Id = id(72264591133889), Volume = 0.65, Speed = 0.42, Pitch = 0.06, Gap = 0.12 }, -- ui-pop-sound, very low: gulp
+	FrogSpit     = { Id = id(9125640290), Volume = 0.5, Speed = 1.25, Pitch = 0.1, Gap = 0.12 },     -- Magic Poofs (PSE): spat out
+	FrogBurp     = { Id = id(9113980319), Volume = 0.7, Speed = 0.75, Pitch = 0.05, Gap = 0.8 },     -- Giant Crab Monster Roar Growl 1 (PSE), low: a royal burp
+	FrogFlop     = { Id = id(1837830640), Volume = 0.6, Speed = 0.95, Gap = 0.3, Layer = "FrogSplat" }, -- BOOM-Mid Boom 04 (APM): the belly
+	FrogSplat    = { Id = id(9125640290), Volume = 0.7, Speed = 0.5, Gap = 0.3 },                    -- Magic Poofs (PSE), low
+	FlingGrab    = { Id = id(6875748361), Volume = 0.35, Speed = 2, Pitch = 0.06, Gap = 0.5 },       -- Viking War Horn, fast: the elephant trumpets
+	FlingWhirl   = { Id = id(137081214744553), Volume = 0.45, Speed = 0.9, Pitch = 0.08, Gap = 0.15 }, -- whoosh: round it goes
+	FlingThrow   = { Id = id(137418155440140), Volume = 0.6, Speed = 1.8, Pitch = 0.05, Gap = 0.2 }, -- WX_Wind_Gust_Strong_02, fast: let go
+	FlingLand    = { Id = id(1837830640), Volume = 0.5, Speed = 1.25, Pitch = 0.05, Gap = 0.15, Layer = "FishDust" }, -- BOOM-Mid Boom 04 (APM), fast: it lands in the pack
+
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
 	Laser        = { Id = id(1624609598), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },          -- Laser Shot

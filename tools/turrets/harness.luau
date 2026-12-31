@@ -83,6 +83,8 @@ function H.World(o)
 	rawset(player, "UserId", 1)
 	local char = make("Model", "Tester")
 	local hrp = make("Part", "HumanoidRootPart", char)
+	-- (o.Look: the point his character faces; W.Look(from, to) is a report of his camera)
+	rawset(hrp, "CFrame", CFrame.lookAt(o.Player or V3(0, 3, 40), o.Look or V3(0, 3, 1000)))
 	rawset(hrp, "Position", o.Player or V3(0, 3, 40))
 	rawset(player, "Character", char)
 	char.Parent = game
@@ -317,6 +319,10 @@ function H.World(o)
 		if m.NoStop then s.NoStop, s.NoFling, s.NoLure = true, true, true end
 		return s
 	end
+	function W.Look(from, to, half, who)
+		remotes:WaitForChild("LookAt").OnServerEvent:Fire(who or player, from, (to - from).Unit, half or 50)
+	end
+	function W.LookRaw(...) remotes:WaitForChild("LookAt").OnServerEvent:Fire(player, ...) end
 	function W.Step(dt)
 		rbx.Advance(dt)
 		heartbeat:Fire(dt)
