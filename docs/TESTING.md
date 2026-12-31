@@ -1689,7 +1689,7 @@ high that a horde lives for 20 seconds.
    appears on the wall between them and now and then they clap. Sell one: the face goes. Two on different buildings: no face.
 3. **Two Doors:** after placing it asks for a spot for the second door in the lane (mouse, finger, gamepad; X = it finds one itself). Monsters go in at one and fly out of the
    other with furniture; nobody lands in a wall or building, bosses never go in, nobody who has health left is gone. Move it, CONTINUE: the second door is still there.
-4. **Dragon Egg:** ADMIN > PLAY jumps of waves age it: egg, hatched (5), out of the egg (from 15), flying (50). In the bag and back, and over a CONTINUE, it stays as old as it was.
+4. **Dragon Egg:** ADMIN > TOOLS "Turrets +10 waves old" ages it: egg, hatched (from 5), out of the egg, flying (50). In the bag and back, and over a CONTINUE, it stays as old as it was.
    Flying it never covers the lane from the wall.
 5. **Weather Jar:** click it: four buttons at least 44 px on a phone. Each weather shows its own cloud and the choice stays after a CONTINUE.
 6. **Copycat:** beside a Giant Cat it becomes a painted one, beside a Giant Toaster a painted toaster; take that one away and it is itself again. Its card keeps its own DPS. Beside

@@ -604,6 +604,11 @@ do
 	end
 	steps(W, 0.1)
 	ok(W.Acts:Get(mid).Fat == 1 and W.Acts:Get(mid).Waves == 1, "moving it five times in that wave doesn't make it grow (%d)", W.Acts:Get(mid).Fat)
+	-- the admin tool: ten waves older, only the admin's own
+	local n = W.Acts:Age(mid.Owner, 10)
+	steps(W, 0.1)
+	ok(n >= 1 and W.Acts:Get(mid).Waves == 11 and mid.Model:GetAttribute("DpsFactor") == 1.25 and mid.Entry.Act.W == 11, "ten waves older (%d)", W.Acts:Get(mid).Waves)
+	ok(W.Acts:Age({ Name = "Somebody else" }, 10) == 0 and W.Acts:Get(mid).Waves == 11, "not somebody else's")
 	clean(W, "waves")
 
 	local W3 = world(item("Bank", {}), { Act = function() return 1 end }, { More = { { item("Bank2", {}), { Act = function() return 1 end } } } })
