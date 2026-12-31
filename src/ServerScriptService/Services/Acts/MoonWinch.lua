@@ -47,11 +47,7 @@ end
 
 -- never on the castle: it comes down in front of it, its rim at the wall
 local function clear(t, aim, r)
-	local d = V3(aim.X - t.Foot.X, 0, aim.Z - t.Foot.Z)
-	local dir = d.Magnitude > 0.5 and d.Unit or t.Front
-	local e = t:Edge(dir) - t.Foot
-	local p = t.Foot + dir * math.max(d.Magnitude, V3(e.X, 0, e.Z).Magnitude + r * 0.86)
-	return t:Ground(p.X, p.Z)
+	return ActAim.Clear(t, aim, r * 0.86 + 1)
 end
 
 local function drop(t, now, m, aim)

@@ -25,7 +25,6 @@ local function pay(t, now, share)
 	return shot
 end
 
-local function edge(t, out) return flat(t:Edge(out) - t.Foot).Magnitude end
 
 ---------------------------------------------------------------- while it is drawn
 local function stars(t, now, m, aim)
@@ -57,20 +56,16 @@ end
 ---------------------------------------------------------------- the bear
 -- Its middle, moved out until none of it (looking along dir) is in the castle.
 local function clear(t, p, dir)
-	local A = t.A
-	local out = unit(flat(p - t.Foot), t.Front)
-	local need = edge(t, out) + A.Wide + (A.Long - A.Wide) * math.max(0, -dir:Dot(out))
-	local q = t.Foot + out * math.max(flat(p - t.Foot).Magnitude, need)
-	return t:Ground(q.X, q.Z)
+	return ActAim.Clear(t, p, t.A.Wide + 1, nil, dir * (t.A.Long - t.A.Wide))
 end
 
 local function come(t, now, m, aim)
 	local A = t.A
 	local c = m and ActAim.Crowd(t, m, A.ComeRadius, A.ComeTime) or aim
-	local out = unit(flat(c - t.Foot), t.Front)
-	t.Dir = -out
-	-- (too near for all of it: it comes down sideways)
-	if flat(c - t.Foot).Magnitude < edge(t, out) + A.Long then t.Dir = V3(-out.Z, 0, out.X) * t.Side end
+	t.Dir = -unit(flat(c - t.Foot), t.Front)
+	-- (too near the wall for all of it: it comes down along it)
+	local far, out = ActAim.Wall(t, c)
+	if far < A.Long + 1 then t.Dir = V3(-out.Z, 0, out.X) * t.Side end
 	t.Bear = clear(t, c, t.Dir)
 	t.Beats = 0
 	t:Show("Come", t.Bear, t.Dir, A.ComeTime)
@@ -87,10 +82,10 @@ local function walk(t, now, m, aim)
 	local A = t.A
 	local c = m and ActAim.Crowd(t, m, A.StepRadius, A.StepTime) or aim
 	local from = t.Bear
-	local out = unit(flat(c - t.Foot), t.Front)
+	local far, out = ActAim.Wall(t, c)
 	local man = t:Manned() ~= nil -- (a gunner: its paws stay where he points)
 	local want
-	if flat(c - t.Foot).Magnitude < edge(t, out) + A.Long + 4 then
+	if far < A.Long + 5 then
 		-- along the castle, to and fro past them
 		local side = V3(-out.Z, 0, out.X)
 		if flat(from - c):Dot(side) * t.Side > A.Stride * (man and 2.5 or 1.2) then t.Side = -t.Side end

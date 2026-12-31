@@ -20,20 +20,15 @@ end
 ---------------------------------------------------------------- the jump
 -- Pushes a strip out until all of it lies in front of the castle.
 local function clear(t, c, dir)
-	local A = t.A
-	local out = unit(flat(c - t.Foot), t.Front)
-	local edge = flat(t:Edge(out) - t.Foot).Magnitude
-	local far = flat(c - t.Foot).Magnitude
-	local need = edge + A.Wide * 0.5 * (1 - math.abs(out:Dot(dir))) + A.Long * 0.5 * math.abs(out:Dot(dir)) - 0.5
-	local p = t.Foot + out * math.max(far, need)
-	return t:Ground(p.X, p.Z)
+	local half = dir * (t.A.Long - t.A.Wide) * 0.5
+	return ActAim.Clear(t, c, t.A.Wide * 0.5 + 0.5, -half, half)
 end
 
 local function jump(t, now, m, aim)
 	local A = t.A
 	local wait_ = A.Under + A.Air
 	local c = m and ActAim.Crowd(t, m, A.Wide, wait_) or aim
-	local out = unit(flat(c - t.Foot), t.Front)
+	local _, out = ActAim.Wall(t, c)
 	-- across the lane when enough of them are there (from the wall you see all of it), else the way with the most of them, and then
 	-- towards the castle: it comes out far away, and you see its face
 	local best, bestN, mid

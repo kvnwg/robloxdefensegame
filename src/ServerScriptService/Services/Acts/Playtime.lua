@@ -27,10 +27,7 @@ end
 
 -- A point moved out until r studs round it are clear of the castle.
 local function clear(t, p, r)
-	local out = unit(flat(p - t.Foot), t.Front)
-	local need = flat(t:Edge(out) - t.Foot).Magnitude + r
-	local q = t.Foot + out * math.max(flat(p - t.Foot).Magnitude, need)
-	return t:Ground(q.X, q.Z)
+	return ActAim.Clear(t, p, r + 1)
 end
 
 local GAMES = {}
@@ -211,7 +208,7 @@ function GAMES.Tower(t, now, m, aim)
 	local man = t:Manned()
 	-- it stands: which way are most of them now?
 	t:Later(built + 0.05, function()
-		local out = unit(flat(at - t.Foot), t.Front)
+		local _, out = ActAim.Wall(t, at)
 		local dir, most
 		for i = 0, 7 do
 			local d = CFrame.Angles(0, i * math.pi / 4, 0) * out

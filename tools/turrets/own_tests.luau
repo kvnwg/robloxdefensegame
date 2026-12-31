@@ -571,5 +571,85 @@ section("Turns", "the four biggest shows take turns on the lane", function()
 	ok(waits == 8, "and nobody waits longer than Turns.Wait (%d of 9 times no)", waits)
 end)
 
+section("Clear", "nothing big comes down on the castle, wherever the crowd is", function()
+	-- a wide castle with a wing that stands forward on the right, and the crowd far over on one side of it
+	local WALLS = { { X = 0, Z = 20, W = 130, D = 40, H = 9 }, { X = 58, Z = -14, W = 14, D = 28, H = 9 } }
+	local function castle()
+		local W = fresh()
+		local first
+		for _, w in ipairs(WALLS) do
+			local wall = W.Wall(w)
+			first = first or wall
+		end
+		return W, first
+	end
+	local function flatTo(p) -- studs from the castle (0: on it)
+		local best = math.huge
+		for _, w in ipairs(WALLS) do
+			local dx, dz = math.max(math.abs(p.X - w.X) - w.W / 2, 0), math.max(math.abs(p.Z - w.Z) - w.D / 2, 0)
+			best = math.min(best, math.sqrt(dx * dx + dz * dz))
+		end
+		return best
+	end
+	local W, host = castle()
+	local Aim = W.req("ReplicatedStorage/Shared/Util/ActAim")
+	local obj = W.Turret1("MoonWinch", { X = -30, Z = 5, Y = 9, Host = host })
+	steps(W, 0.2)
+	local t = W.Acts:Get(obj)
+	local rng, near, far, behind = H.rbx.Random and H.rbx.Random.new(3), math.huge, 0, 0
+	local function any(lo, hi) return rng and rng:NextNumber(lo, hi) or lo + (hi - lo) * math.random() end
+	for _ = 1, 400 do
+		local p, r = V3(any(-90, 45), 0, any(-70, 2)), any(6, 26)
+		local way = any(0, 6.28)
+		local b = V3(math.cos(way), 0, math.sin(way)) * any(0, 25)
+		local q = Aim.Clear(t, p, r, -b, b)
+		for k = -1, 1, 0.1 do near = math.min(near, flatTo(q + b * k) - r) end
+		if q.Z > 0 and math.abs(q.X) < 65 then behind += 1 end
+		far = math.max(far, (V3(q.X, 0, q.Z) - p).Magnitude - r - b.Magnitude)
+	end
+	ok(near > -1, "of 400 of any size none lies on it (%.2f studs)", near)
+	ok(behind == 0, "none comes out behind it (%d)", behind)
+	print(("  moved at most %.0f studs more than it is wide"):format(far))
+	local q = Aim.Clear(t, V3(-30, 0, -4), 15)
+	ok(math.abs(q.X + 30) < 0.1 and math.abs(q.Z + 15) < 0.1, "straight in front of a wall its rim is at the wall (%.1f, %.1f)", q.X, q.Z)
+	q = Aim.Clear(t, V3(-30, 0, -40), 15)
+	ok(math.abs(q.Z + 40) < 0.1, "what is far enough stays where it is (%.1f)", q.Z)
+	-- the four of them against such a crowd
+	local W2, host2 = castle()
+	local low, seen = {}, {}
+	local function look(x, name, ...)
+		local A, id, p = x.A, x.Item.Id, { ... }
+		local list = {}
+		if id == "MoonWinch" and name == "Drop" then list = { { p[1], p[4] * 0.86 } }
+		elseif id == "StarBear" and name == "Come" then list = { { p[1], A.Wide }, { p[1] + p[2] * (A.Long - A.Wide), A.Wide } }
+		elseif id == "StarBear" and name == "Walk" then list = { { p[2], A.Wide }, { p[2] + p[3] * (A.Long - A.Wide), A.Wide } }
+		elseif id == "LandWhale" and name == "Jump" then
+			local half = p[3] * (A.Long - A.Wide) * 0.5
+			list = { { p[2] - half, A.Wide * 0.5 }, { p[2], A.Wide * 0.5 }, { p[2] + half, A.Wide * 0.5 } }
+		elseif id == "Playtime" and name == "Tower" then list = { { p[1], A.Off } } end
+		for _, e in ipairs(list) do
+			low[id] = math.min(low[id] or math.huge, flatTo(e[1]) - e[2])
+			seen[id] = (seen[id] or 0) + 1
+		end
+	end
+	local four = {}
+	for i, id in ipairs({ "MoonWinch", "StarBear", "LandWhale", "Playtime" }) do four[i] = W2.Turret1(id, { X = i * 12 - 60, Z = 5, Y = 9, Host = host2 }) end
+	for i = 1, 60 do W2.Spawn({ Health = W2.DpsOf("Playtime") * 1e4, Speed = 0.001, At = V3((i % 10) * 4 - 2, 0, -8 - (i // 10) * 5) }) end
+	steps(W2, 0.2)
+	for _, o in ipairs(four) do
+		local x = W2.Acts:Get(o)
+		local show = x.Show
+		x.Show = function(self, name, ...)
+			look(self, name, ...)
+			return show(self, name, ...)
+		end
+	end
+	steps(W2, 60)
+	clean(W2, "a crowd on one side")
+	for _, id in ipairs({ "MoonWinch", "StarBear", "LandWhale", "Playtime" }) do
+		ok((seen[id] or 0) > 0 and low[id] > -0.7, "%s keeps off the castle (%d times, nearest %.1f studs)", id, seen[id] or 0, low[id] or 0)
+	end
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed == 0 and 0 or 1)
