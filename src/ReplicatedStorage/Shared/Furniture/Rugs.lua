@@ -16,7 +16,7 @@ return {
 		end,
 	},
 	RoyalCarpet = { -- from the door to the throne
-		Mount = "Floor", Flat = true, Size = { 10, 1, 28 },
+		Mount = "Floor", Flat = true, Run = true, Size = { 10, 1, 28 },
 		Draw = function(v)
 			v.box(0, 0, 0, 10, 1, 28, "trim") v.box(1, 0, 0, 8, 1, 28, "cloth") for z = 2, 23, 7 do v.box(4, 0, z, 2, 1, 4, "trim+1") v.box(3, 0, z + 1, 4, 1, 2, "trim+1") v.box(4, 0, z + 1, 2, 1, 2, "cloth-1") end for z = 0, 27, 3 do v.dot(1, 0, z, "cloth-1") v.dot(8, 0, z, "cloth-1") end
 		end,

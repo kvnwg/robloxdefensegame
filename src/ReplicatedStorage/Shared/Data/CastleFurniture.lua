@@ -56,6 +56,7 @@ return {
 	-- What must stay free. Sides: 1 = the front (-Z, the room's own door), 2 = right (+X), 3 = back (+Z), 4 = left (-X).
 	Keep = {
 		Width = 4.5, Height = 7.5, Depth = 2.5, -- in the middle of a side that is open: this wide, high and deep
+		Hole = 8.25, Reveal = 0.75, -- the doorway itself reaches this high: nothing hangs in front of it (what sticks out this far)
 		Way = 4, WayHeight = 7.5, -- a way this wide and high joins the open sides, the ladder and the middle of the room (a player is 4 wide
 		-- with the arms and 5 to 5.5 high). A table in the middle: the way goes round it
 		Front = true, -- side 1 always counts as open

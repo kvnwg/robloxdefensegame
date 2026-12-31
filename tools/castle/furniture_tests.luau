@@ -294,6 +294,8 @@ local function check(room, theme, seed, name)
 			local sign = (s == 2 or s == 3) and 1 or -1
 			local n0, n1 = math.min(sign * n, sign * (n - 2.5)), math.max(sign * n, sign * (n - 2.5))
 			free((s == 1 or s == 3) and { -2.25, bottom, n0, 2.25, high, n1 } or { n0, bottom, -2.25, n1, high, 2.25 }, "side " .. s)
+			local e0, e1, hole = math.min(sign * n, sign * (n - 0.5)), math.max(sign * n, sign * (n - 0.5)), math.min(top, bottom + 8.25)
+			free((s == 1 or s == 3) and { -2.25, bottom, e0, 2.25, hole, e1 } or { e0, bottom, -2.25, e1, hole, 2.25 }, "doorway " .. s)
 			local m = math.max(0, n - WAY / 2)
 			table.insert(starts, (s == 1 or s == 3) and { 0, sign * m } or { sign * m, 0 })
 		end

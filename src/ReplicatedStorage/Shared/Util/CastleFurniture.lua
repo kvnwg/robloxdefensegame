@@ -263,6 +263,7 @@ local function keepFree(R, open, hatch, around)
 			R.Doors[s] = true
 			local far = ((s == 1 or s == 3) and R.HalfZ or R.HalfX)
 			table.insert(free, onSide(R, s, 0, K.Width, 0, K.Depth, y0, y1))
+			table.insert(free, onSide(R, s, 0, K.Width, 0, K.Reveal, y0, min(R.Top, R.Bottom + K.Hole)))
 			if not around then table.insert(free, onSide(R, s, 0, K.Way, 0, far + half, y0, y2)) end
 		end
 	end
@@ -663,8 +664,16 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 		for _, p in ipairs(placed) do
 			if p.Box[2] < R.Bottom + piece.Size.Y - EPS and p.Kind ~= "Island" then there[#there + 1] = p.Box end -- (a table goes on it)
 		end
+		local run -- a carpet that runs up to the room's big thing lies the way that stands
+		if defs[id].Run then
+			run = 1
+			for _, p in ipairs(placed) do
+				if p.Kind == "Hero" and (p.Side == 2 or p.Side == 4) then run = 2 end
+			end
+		end
 		for _, at in ipairs(NEAR) do -- nearest to the middle first
 			if at[5] >= bestScore then break end
+			if run and at[3] ~= run then continue end
 			local w, d = piece.Size.X, piece.Size.Z
 			if at[3] == 2 then w, d = d, w end
 			local x, z = at[1], at[2]
