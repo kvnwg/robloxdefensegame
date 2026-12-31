@@ -120,7 +120,7 @@ outside Studio. **Not seen in Studio yet**, and not heard.
   board: paper in a frame on two crossed beams.
 - **Genie Lamp.** 1: the lamp was a stack of coins, he was slim: a real belly and spout, broad shoulders. 2: his golden players were small:
   bigger. 3: from the lane the fist was a pile of pink boxes, then, with round rings, a layer cake: gaps between the fingers, knuckles that
-  stick out, a cuff with a stone, a wrist of round puffs of smoke.
+  stick out, a cuff with a stone. 4: its wrist of round puffs looked like ice cream: an arm that bends one way, thins and fades out.
 - **Giant Bathtub.** 1: the shower stuck in the duck's head, and the duck stayed at the wall while its wave rolled off (an error): it rides
   on the crest and grows to twice its size. 2 (phone): the wave was drawn wider than it hits: fitted.
 - **Shrink Lamp.** 1: bulb and lining white on white, green light on green grass: rings in the shade, yellow-green light, a white ring that
@@ -134,7 +134,6 @@ outside Studio. **Not seen in Studio yet**, and not heard.
 
 ## Known
 - Only 30% of the living monsters can be held at once (Data.Grit): in the Snow Globe some fall up and the rest stand in it and look on.
-- From the lane the genie's wrist of smoke is a little like ice cream (seen in still pictures only).
 - These eight were looked at from the wall, where the player stands, which found faults in three of them. The groups before were not.
 
 ## Still to look at in Studio
