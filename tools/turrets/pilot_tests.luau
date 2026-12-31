@@ -1973,8 +1973,9 @@ if table.find(WAYS, "SpringGlove") then
 	end
 	local most = 40 * DT / P.Next + 1
 	ok(count("Punch") >= 1 and count("Punch") <= most, "hammered it punches %d times in %.1f s", count("Punch"), 40 * DT)
-	steps(W, 1)
-	ok(count("Pow") == count("Punch") and count("Crash") >= 1 and W.Pilots:Of(W.Player).Skill > 0.03, "into the crowd: %d crash, and that counts (%.2f)", count("Crash"), W.Pilots:Of(W.Player).Skill)
+	local best = 0 -- (it runs out again after a while: the most there was)
+	steps(W, 1, function() best = math.max(best, W.Pilots:Of(W.Player).Skill) end)
+	ok(count("Pow") == count("Punch") and count("Crash") >= 1 and best > 0.03, "into the crowd: %d crash, and that counts (%.2f)", count("Crash"), best)
 	table.clear(got)
 	local empty = math.pi
 	while M.First(act:Seen(), t.CFrame.X, t.CFrame.Z, M.Dir(empty), 60, 3) do empty += 0.3 end
