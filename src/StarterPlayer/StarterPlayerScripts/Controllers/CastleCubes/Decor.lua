@@ -11,7 +11,7 @@
 -- Without the furniture module (or if it fails) rooms are empty; nothing else changes.
 --   Decor.Set(rec)            a part was drawn anew, or its Theme or Tier changed
 --   Decor.Update(rec, rest)   its cubes went or came back; rest = nothing about it is changing any more
---   Decor.Pose(rec)           it falls (rec.Drop), or is hidden or shown again (rec.Held)
+--   Decor.Pose(rec)           it falls (rec.Drop), or is hidden or shown again (rec.Held, rec.Faded)
 --   Decor.Moved(rec, by)      it lies somewhere else now
 --   Decor.Drop(rec)           the part is gone
 --   Decor.Step(dt) once a frame before Pool.Flush while Decor.Busy(); Decor.Wake = function() that makes that happen
@@ -68,7 +68,7 @@ end
 --   State = "there" | "gone", Copy = { o }?, From, Solid }
 local function place(pc, cf: CFrame)
 	local rec = pc.Rec
-	if rec.Held then cf = Pool.Away elseif rec.Drop ~= 0 then cf += Vector3.new(0, rec.Drop, 0) end
+	if rec.Held or rec.Faded then cf = Pool.Away elseif rec.Drop ~= 0 then cf += Vector3.new(0, rec.Drop, 0) end
 	for n, o in ipairs(pc.Copy) do Pool.Place(o, cf * pc.From[n].Off) end
 end
 

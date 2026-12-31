@@ -67,7 +67,7 @@ local function lay(b)
 		else
 			cf = b.CF * CFrame.new(0, p.Y + math.min(b.Up * TALL * CUBE, p.Lift), 0)
 		end
-		cf = rec.Held and Pool.Away or rec.CF * cf + Vector3.new(0, rec.Drop, 0)
+		cf = (rec.Held or rec.Faded) and Pool.Away or rec.CF * cf + Vector3.new(0, rec.Drop, 0)
 		for n, o in ipairs(p.Copy) do Pool.Place(o, cf * p.From[n].Off) end
 	end
 end

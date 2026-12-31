@@ -19,6 +19,7 @@
 --   Builder, BuiltAt        who built it (UserId), and when: a new part of somebody else, or of a design, comes down from above
 --                           (your own one has been dropped in by the build screen)
 --   Held                    (set on this machine by the build screen) nothing of it shows
+--   Fade (0..1)             (the same) how see-through it is; what stands in it doesn't show meanwhile
 --
 -- How it is drawn (CastleCubes.Draw): what is whole is a few meshes, baked in Studio or merged here (CastleCubes.Bake); where
 -- cubes go, that section of the part (about 4 x 4 x 4 studs) is drawn stone by stone, in the same places and colours. A part
@@ -767,7 +768,7 @@ local function add(model)
 	local rec = {
 		Model = model, Box = model:FindFirstChild("Frame") or box, Present = {}, Count = 0, N = 0, Flying = 0, Up = {}, Lit = {}, Crooked = {},
 		Put = {}, Off = {}, On = {}, Falls = {}, Hits = {}, Next = 0, TickAt = 0, Beat = rand:NextNumber(), OrderAt = 0, Conns = {}, Mark = 0,
-		Drop = 0, Raised = 0, Held = model:GetAttribute("Held") == true, FallAt = model:GetAttribute("FallAt"),
+		Drop = 0, Raised = 0, Held = model:GetAttribute("Held") == true, FallAt = model:GetAttribute("FallAt"), Faded = model:GetAttribute("Fade"),
 	}
 	parts[model] = rec
 	place(rec)
@@ -800,6 +801,8 @@ local function add(model)
 			Decor.Pose(rec)
 			Bars.Pose(rec)
 			wake()
+		elseif name == "Fade" then
+			Controller.Fade(model, model:GetAttribute("Fade") or 0)
 		elseif name == "FallAt" then
 			moved[rec] = true
 			wake()
@@ -862,6 +865,9 @@ function Controller.Fade(model, amount: number)
 	if not rec or (rec.Faded or 0) == amount then return end
 	rec.Faded = amount > 0 and amount or nil
 	Draw.Gather(rec)
+	Decor.Pose(rec)
+	Bars.Pose(rec)
+	wake()
 end
 
 ---------------------------------------------------------------- numbers
@@ -905,6 +911,14 @@ function Controller:Start()
 	CollectionService:GetInstanceAddedSignal(Data.Tag):Connect(add)
 	CollectionService:GetInstanceRemovedSignal(Data.Tag):Connect(remove)
 	for _, model in ipairs(CollectionService:GetTagged(Data.Tag)) do add(model) end
+	local ghost = script.Parent:FindFirstChild("CastleGhost") -- the build screen's outlines go round the cubes
+	if ghost then
+		require(ghost).Body = function(model, name, on)
+			if on then return Controller.Hold(model, name) end
+			Controller.Release(model, name)
+			return nil
+		end
+	end
 end
 
 return Controller

@@ -1712,6 +1712,78 @@ for _, how in ipairs({ { Name = "baked", Baked = true, Level = 10 }, { Name = "m
 	print(name .. ": a grate and bars go up and down, whole and broken; lids; nothing left")
 end
 
+------------------------------------------------------------------------------------------ 9. what the build screen does to parts
+for _, how in ipairs({ { Name = "baked", Baked = true, Level = 10 }, { Name = "boxes", NoUnion = true, Level = 10 } }) do
+	if not mine() then continue end
+	how.Furniture = "tools/castle/fake_furniture.luau"
+	local W = world(how)
+	local name = "held, faded, lit, " .. how.Name
+	person(W, 0, 3, 14)
+	local room = W:Part("Room", "Timber", 1, "Battlements", CFrame.new(0, 0, 0))
+	until_(W, 20, function() return atRest(W) end)
+	W:Run(1)
+	local rec, all = W.Recs[room], drawn(W)
+	check(W.Decor.Count() > 0 and all > 0, name .. ": nothing there")
+	local function things(fn) -- how many of the things it is drawn with aren't as fn wants them
+		local n = 0
+		for o in pairs(rec.On) do if not fn(o.P) then n += 1 end end
+		return n
+	end
+	-- hidden: nothing of it shows, also when it changes meanwhile
+	room:SetAttribute("Held", true)
+	W:Run(0.1)
+	check(drawn(W) == 0, ("%s: %d things of a hidden part on the screen"):format(name, drawn(W)))
+	hurt(room, 0.6, 1)
+	W:Run(3)
+	check(drawn(W) == 0, ("%s: %d things of a hidden part on the screen once it is broken"):format(name, drawn(W)))
+	room:SetAttribute("Held", nil)
+	W:Run(1)
+	right(W, room, name .. ": shown again", true)
+	-- see-through: all of it, what is drawn later too; its furniture doesn't show
+	room:SetAttribute("Fade", 0.6)
+	W:Run(0.1)
+	check(things(function(p) return p.LocalTransparencyModifier == 0.6 end) == 0, name .. ": not all of it is see-through")
+	hurt(room, 0.3, 2)
+	W:Run(3)
+	check(things(function(p) return p.LocalTransparencyModifier == 0.6 end) == 0, name .. ": what came later isn't see-through")
+	right(W, room, name .. ": see-through and broken", true)
+	room:SetAttribute("Health", 1000)
+	W:Run(6)
+	room:SetAttribute("Fade", nil)
+	until_(W, 20, function() return atRest(W) end)
+	W:Run(1)
+	check(things(function(p) return (p.LocalTransparencyModifier or 0) == 0 end) == 0, name .. ": it stays see-through")
+	check(drawn(W) == all, ("%s: %d things after it, %d before"):format(name, drawn(W), all))
+	-- lit: all of it hangs in one Model for as long as somebody wants that
+	local holder = W.Controller.Hold(room, "Point1")
+	check(holder ~= nil and W.Controller.Hold(room, "Down2") == holder, name .. ": two models")
+	W:Run(0.1)
+	check(things(function(p) return p.Parent == holder end) == 0, name .. ": not all of it is in its model")
+	hurt(room, 0.5, 1)
+	W:Run(2.5)
+	check(things(function(p) return p.Parent == holder end) == 0, name .. ": what came later isn't in its model")
+	W.Controller.Release(room, "Point1")
+	check(rec.Holder == holder, name .. ": let go too early")
+	W.Controller.Release(room, "Down2")
+	W:Run(0.1)
+	check(rec.Holder == nil and things(function(p) return p.Parent == W.Workspace:FindFirstChild("CastleCubes") end) == 0, name .. ": left in its model")
+	right(W, room, name .. ": let go", true)
+	-- gone while it is lit and see-through: what drew it is used again for the next one
+	W.Controller.Hold(room, "Point1")
+	room:SetAttribute("Fade", 0.4)
+	W:Run(0.2)
+	W:Remove(room)
+	W:Run(1)
+	check(drawn(W) == 0, ("%s: %d things left"):format(name, drawn(W)))
+	local next_ = W:Part("Room", "Timber", 1, "Battlements", CFrame.new(0, 0, 0), 0.6)
+	until_(W, 20, function() return atRest(W) end)
+	rec = W.Recs[next_]
+	right(W, next_, name .. ": the next one", true)
+	check(things(function(p) return (p.LocalTransparencyModifier or 0) == 0 and p.Parent == W.Workspace:FindFirstChild("CastleCubes") end) == 0, name .. ": the next one is see-through")
+	clean(W, name)
+	print(name .. ": done")
+end
+
 print(("a part was drawn as it should be at most %.1f s after the test asked"):format(longest))
 print(("part %d of %d, %d pieces of work: %d checks, %d failed"):format(PART, PARTS, taken, checks, failed))
 if failed > 0 then process.exit(1) end
