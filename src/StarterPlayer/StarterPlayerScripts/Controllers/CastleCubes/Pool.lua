@@ -8,11 +8,14 @@
 --   Pool.Wrap(part) -> o  a part of someone else's (a merged look): Place it, and Park it instead of giving it back
 local Pool = {}
 
+local Data = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("CastleParts"))
+local PLAIN, GLOW = (Enum.Material :: any)[Data.Material.Default], (Enum.Material :: any)[Data.Material.Window]
+
 local AWAY = CFrame.new(0, 12000, 0) -- parked parts: far above anything drawn
 local free, cooling = {}, {}
 local moveParts, moveTo, moves = {}, {}, 0
 local folder
-Pool.Made, Pool.Used = 0, 0
+Pool.Made, Pool.Used, Pool.Plain, Pool.Glow = 0, 0, PLAIN, GLOW
 
 function Pool.Folder()
 	if not folder or not folder.Parent then
@@ -32,7 +35,7 @@ function Pool.Take(sx: number, sy: number, sz: number, color: Color3, neon: bool
 		p.Name = "Cube"
 		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-		p.Material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		p.Material = neon and GLOW or PLAIN
 		p.Size, p.Color, p.CastShadow, p.CFrame = Vector3.new(sx, sy, sz), color, shadow, AWAY
 		p.Parent = Pool.Folder()
 		Pool.Made += 1
@@ -42,7 +45,7 @@ function Pool.Take(sx: number, sy: number, sz: number, color: Color3, neon: bool
 	Pool.Paint(o, color)
 	if o.Neon ~= neon then
 		o.Neon = neon
-		o.P.Material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		o.P.Material = neon and GLOW or PLAIN
 	end
 	Pool.Shade(o, shadow)
 	return o

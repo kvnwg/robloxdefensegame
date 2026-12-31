@@ -24,12 +24,16 @@ local function spin(most)
 	return (rand:NextNumber() * 2 - 1) * most
 end
 
+local function small(o)
+	return math.min(o.X, o.Y, o.Z)
+end
+
 function Movers.Fall(o, x, y, z, rot, floorY, vx, vy, vz, delay)
 	count += 1
 	list[count] = {
 		O = o, X = x, Y = y, Z = z, Rot = rot, Floor = floorY, VX = vx, VY = vy, VZ = vz, T = -(delay or 0),
 		A = 0, B = 0, C = 0, SA = spin(F.Spin), SB = spin(F.Spin), SC = spin(F.Spin),
-		SX = o.X, SY = o.Y, SZ = o.Z, Half = math.min(o.X, o.Y, o.Z) / 2, Shrunk = 0, Fresh = true,
+		SX = o.X, SY = o.Y, SZ = o.Z, Size = small(o) / 2, Half = small(o) / 2, Shrunk = 0, Fresh = true,
 	}
 end
 
@@ -41,6 +45,18 @@ function Movers.Fly(o, fromX, fromY, fromZ, to, delay, rec, cube)
 	}
 end
 
+local function remove(k)
+	list[k] = list[count]
+	list[count] = nil
+	count -= 1
+end
+
+local function flight(m, t: number) -- where a cube that flies in is after t seconds: fast off the ground, slows into its place
+	local u = t / B.Fly
+	local e = 1 - (1 - u) * (1 - u)
+	return m.X + (m.TX - m.X) * e, m.Y + (m.TY - m.Y) * e + 4 * u * (1 - u) * B.Arc, m.Z + (m.TZ - m.Z) * e
+end
+
 function Movers.Recall(rec, n: number): number
 	local done = 0
 	for k = count, 1, -1 do
@@ -48,12 +64,16 @@ function Movers.Recall(rec, n: number): number
 		local m = list[k]
 		if m.Rec == rec then
 			done += 1
-			m.Rec = nil
-			local u = math.clamp(m.T / B.Fly, 0, 1)
-			local x, y, z = m.X + (m.TX - m.X) * u, m.Y + (m.TY - m.Y) * u + 4 * u * (1 - u) * B.Arc, m.Z + (m.TZ - m.Z) * u
-			m.Floor, m.X, m.Y, m.Z, m.To = m.Y, x, y, z, nil
-			m.VX, m.VY, m.VZ, m.T, m.A, m.B, m.C = 0, 0, 0, 0, 0, 0, 0
-			m.SX, m.SY, m.SZ, m.Half, m.Shrunk = m.O.X, m.O.Y, m.O.Z, math.min(m.O.X, m.O.Y, m.O.Z) / 2, 0
+			if m.T < 0 then -- it hasn't come out of the ground yet
+				Pool.Give(m.O)
+				remove(k)
+			else -- it falls from where it is, turned as it is
+				local x, y, z = flight(m, m.T)
+				local left = B.Fly - m.T
+				m.Floor, m.X, m.Y, m.Z, m.To, m.Rec = m.Y + Data.Cube / 2, x, y, z, nil, nil
+				m.VX, m.VY, m.VZ, m.T, m.A, m.B, m.C = 0, 0, 0, 0, m.SA * left, m.SB * left, m.SC * left
+				m.SX, m.SY, m.SZ, m.Size, m.Half, m.Shrunk = m.O.X, m.O.Y, m.O.Z, small(m.O) / 2, small(m.O) / 2, 0
+			end
 			Movers.Lost(rec, m.Cube)
 		end
 	end
@@ -64,9 +84,7 @@ function Movers.Drop(rec)
 	for k = count, 1, -1 do
 		if list[k].Rec == rec then
 			Pool.Give(list[k].O)
-			list[k] = list[count]
-			list[count] = nil
-			count -= 1
+			remove(k)
 		end
 	end
 end
@@ -84,12 +102,6 @@ function Movers.Busy(): boolean
 	return count > 0 or #flashes > 0
 end
 
-local function remove(k)
-	list[k] = list[count]
-	list[count] = nil
-	count -= 1
-end
-
 function Movers.Step(dt: number)
 	local k = 1
 	while k <= count do
@@ -103,16 +115,13 @@ function Movers.Step(dt: number)
 				Pool.Place(m.O, CFrame.new(m.X, m.Y, m.Z) * m.Rot)
 			end
 		elseif m.To then
-			local u = t / B.Fly
-			if u >= 1 then
+			if t >= B.Fly then
 				gone = true
 				remove(k)
 				Movers.Landed(m.Rec, m.Cube, m.O, m.To)
 			else
-				local e = 1 - (1 - u) * (1 - u) -- fast off the ground, slows into its place
 				local left = B.Fly - t
-				Pool.Place(m.O, CFrame.new(m.X + (m.TX - m.X) * e, m.Y + (m.TY - m.Y) * e + 4 * u * (1 - u) * B.Arc, m.Z + (m.TZ - m.Z) * e)
-					* CFrame.Angles(m.SA * left, m.SB * left, m.SC * left) * m.Rot)
+				Pool.Place(m.O, CFrame.new(flight(m, t)) * CFrame.Angles(m.SA * left, m.SB * left, m.SC * left) * m.Rot)
 			end
 		elseif t >= F.Life then
 			Pool.Give(m.O)
@@ -125,7 +134,8 @@ function Movers.Step(dt: number)
 				m.Shrunk += 1
 				local s = step[2]
 				Pool.Resize(m.O, m.SX * s, m.SY * s, m.SZ * s)
-				m.Y -= m.Half * (1 - s) * (m.Still and 1 or 0)
+				m.Half = m.Size * s
+				if m.Still then m.Y = m.Floor + m.Half end
 				moved = true
 			end
 			if not m.Still then

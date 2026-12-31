@@ -7,14 +7,16 @@
 --     "Trim" | "Floor" | "Roof" | "Window" | "Merlon", Shade = which of the role's colours, Tint = -1..1, Stone = the
 --     block it is drawn in while the part is whole, Hang = it may hang from its neighbours (floors, roofs, lintels),
 --     Low = a doorstep: a flat stone, Data.StepHeight high }
---     cubes.Cells = { x, y, z } of the solid box, cubes.At(x, y, z) -> i, cubes.Stones[s] = { Role, Shade, Inset, Axes }
+--     cubes.Cells = { x, y, z } of the solid box, cubes.At(x, y, z) -> i, cubes.Stones[s] = { Role, Shade, Inset }
 --   CastleParts.Boxes(cubes, standing?) -> { { X, Y, Z, W, H, D, Stone, Cubes = { i, ... } } }: the blocks that draw the
 --     cubes (all, or those with standing[i]): each cube in exactly one
+--   CastleParts.Core(cubes, standing?) -> { { x, y, z, sx, sy, sz } }: the dark filling behind the joints
 --   CastleParts.Order(cubes, hits, carried, standing?) -> order: the order the standing cubes go in, first to go first,
 --     so that nothing ever floats (see Supports). order.Last = how many of the last ones stay until 0 health
 --     hits = { Vector3 } and carried = { { Min, Max } } (the boxes of what stands on it or hangs on its sides), both in
 --     studs in the part's space: the middle of its solid box, front = -Z
 --   CastleParts.Standing(order, healthFrac) -> how many cubes stand (0 only at 0 health)
+--   CastleParts.Count(n, last, healthFrac) -> the same from the numbers alone (all cubes, those that stay to the end)
 --   CastleParts.Rise(cubes, standing) -> the cubes that are missing, in the order they fly back in: from the ground up
 --   CastleParts.Supports(cubes, i, standing) -> what cube i may rest on (for tests; the rule is written there)
 --   CastleParts.BoxFrame(cubes, box) and CubeFrame(cubes, i) -> x, y, z, sx, sy, sz in studs in the part's space

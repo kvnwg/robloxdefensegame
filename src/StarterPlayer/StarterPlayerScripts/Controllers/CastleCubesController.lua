@@ -231,7 +231,7 @@ local function wipe(rec)
 	clearCopy(rec)
 	table.clear(rec.Up)
 	rec.Draw, rec.Open, rec.Leaving, rec.Rise, rec.CloseAt = nil, nil, nil, nil, nil
-	rec.Flying = 0
+	rec.Flying, rec.Redraw, rec.Built = 0, false, false
 end
 
 ---------------------------------------------------------------- reading the model
@@ -255,7 +255,7 @@ local function readCarry(rec)
 		end
 	end
 	rec.Carry = list
-	rec.Stale = true
+	rec.Stale, rec.Last = true, nil
 end
 
 local function addHit(rec)
@@ -283,8 +283,9 @@ end
 local function wanted(rec, frac): number -- how many cubes stand at this health
 	if frac >= 1 then return rec.N end
 	if frac <= 0 then return 0 end
-	if not rec.Order then makeOrder(rec) end
-	return CastleParts.Count(rec.N, rec.Order.Last, frac)
+	-- the last row counted on the whole part, not on what stands: else it would change while cubes go and come
+	if not rec.Last then rec.Last = CastleParts.Order(rec.Cubes, nil, rec.Carry).Last end
+	return CastleParts.Count(rec.N, rec.Last, frac)
 end
 
 -- as it stands right now, with no animation (first seen, moved, another look)
@@ -297,6 +298,7 @@ local function drawNow(rec)
 	table.clear(rec.Present)
 	for i = 1, n do rec.Present[i] = true end
 	local want = wanted(rec, health(rec))
+	if want < n then makeOrder(rec) end
 	if want == 0 then
 		table.clear(rec.Present)
 		rec.Count = 0
@@ -449,7 +451,7 @@ local function build(rec, missing, seen)
 		else
 			rec.Present[i] = true
 			rec.Count += 1
-			rec.Changed = true
+			rec.Changed, rec.Redraw = true, true
 			if rec.Draw == "cubes" and not rec.One[i] then drawCube(rec, i) end
 		end
 	end
@@ -483,11 +485,13 @@ end
 -- one tick; returns true when the part is at rest
 local function tick(rec): boolean
 	local seen = onScreen(rec)
-	local redraw = rec.Redraw
-	rec.Redraw = false
 	if rec.Leaving then
 		leave(rec, seen)
-		redraw = true
+		rec.Redraw = true
+	end
+	if rec.Redraw then -- before the next ones are picked: those stay on screen, lit up, for one tick more
+		rec.Redraw = false
+		if rec.Draw == "cubes" then drawCore(rec) elseif rec.Draw == "blocks" then drawBlocks(rec) end
 	end
 	local frac = health(rec)
 	local want = wanted(rec, frac)
@@ -502,12 +506,9 @@ local function tick(rec): boolean
 	elseif over < 0 then
 		openUp(rec)
 		if rec.Open then return false end
-		local before = rec.Count
 		build(rec, -over, seen)
-		redraw = redraw or rec.Count ~= before
 	end
 	if rec.Count == rec.N and rec.Flying == 0 and not rec.Leaving then
-		if redraw and rec.Draw == "blocks" then drawBlocks(rec) end
 		rec.CloseAt = rec.CloseAt or clock + FL.Step * (#FL.Land + 1) -- the last flash plays out first
 		if clock < rec.CloseAt then return false end
 		rec.CloseAt = nil
@@ -519,11 +520,8 @@ local function tick(rec): boolean
 		return true
 	end
 	rec.CloseAt = nil
-	if redraw then
-		if rec.Draw == "cubes" then drawCore(rec) else drawBlocks(rec) end
-	end
-	if rec.Draw == "cubes" and rec.Order and over >= 0 and rec.Flying == 0 then crooked(rec) end
-	return not rec.Leaving and rec.Flying == 0 and rec.Count == want
+	if rec.Draw == "cubes" and rec.Order and not rec.Changed and over >= 0 and rec.Flying == 0 then crooked(rec) end
+	return not rec.Leaving and not rec.Redraw and rec.Flying == 0 and rec.Count == want
 end
 
 ---------------------------------------------------------------- the frame
@@ -588,12 +586,11 @@ local function redo(rec) -- draw it from scratch, soon
 end
 
 -- Parts that take hits together tick in different frames: each has its own beat, a share of a tick
-local BEATS = 6
 local beat = 0
 local function touch(rec)
 	if not busy[rec] then
-		beat = (beat + 1) % BEATS
-		rec.Beat = beat / BEATS
+		beat = (beat + 1) % BR.Beats
+		rec.Beat = beat / BR.Beats
 		rec.Next = max(rec.Next, clock + BR.Tick * rec.Beat)
 		busy[rec] = true
 	end
@@ -606,6 +603,7 @@ ray.FilterType = Enum.RaycastFilterType.Include
 
 local function look(rec)
 	local m = rec.Model
+	rec.Last = nil
 	rec.Cubes = CastleParts.Cubes(m:GetAttribute("Shape") or "Wall", m:GetAttribute("Style"), m:GetAttribute("Seed"), m:GetAttribute("Roof"))
 end
 
@@ -629,13 +627,13 @@ local function remove(model)
 end
 
 local function add(model)
-	if parts[model] or not model:IsA("Model") then return end
+	if parts[model] or not model:IsA("Model") or not model:IsDescendantOf(workspace) then return end
 	local box = model.PrimaryPart
 	if not box then -- its box hasn't come yet
 		local c
 		c = model:GetPropertyChangedSignal("PrimaryPart"):Connect(function()
 			c:Disconnect()
-			if CollectionService:HasTag(model, Data.Tag) and model:IsDescendantOf(workspace) then add(model) end
+			if CollectionService:HasTag(model, Data.Tag) then add(model) end
 		end)
 		return
 	end
@@ -703,9 +701,7 @@ function Controller:Start()
 	end)
 	CollectionService:GetInstanceAddedSignal(Data.Tag):Connect(add)
 	CollectionService:GetInstanceRemovedSignal(Data.Tag):Connect(remove)
-	for _, model in ipairs(CollectionService:GetTagged(Data.Tag)) do
-		if model:IsDescendantOf(workspace) then add(model) end
-	end
+	for _, model in ipairs(CollectionService:GetTagged(Data.Tag)) do add(model) end
 end
 
 return Controller

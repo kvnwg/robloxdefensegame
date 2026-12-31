@@ -8,7 +8,7 @@ local FX = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts")).Fx
 
 local Fx = {}
 local puffs, nextPuff = {}, 1
-local dustAt, soundAt, buildAt = 0, 0, 0
+local dustAt, soundAt, buildAt, doneAt = 0, 0, 0, 0
 local audio = nil :: any
 
 local function play(name, at, volume, speed)
@@ -69,6 +69,9 @@ function Fx.Built(at: Vector3)
 end
 
 function Fx.Done(at: Vector3)
+	local now = os.clock()
+	if now - doneAt < FX.SoundEvery then return end
+	doneAt = now
 	play(FX.DoneSound, at, FX.DoneVolume, 1)
 end
 

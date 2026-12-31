@@ -24,7 +24,7 @@ local function newPart(x, y, z, sx, sy, sz, color, neon)
 	local p = Instance.new("Part")
 	p.Anchored, p.CanCollide = true, false
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	p.Material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	p.Material = neon and Pool.Glow or Pool.Plain
 	p.Color, p.Size, p.CFrame = color, Vector3.new(sx, sy, sz), CFrame.new(x, y, z)
 	return p
 end

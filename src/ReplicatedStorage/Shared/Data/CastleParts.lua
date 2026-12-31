@@ -110,6 +110,7 @@ return {
 	-- How a part follows its health (CastleCubesController)
 	Break = {
 		Tick = 0.1, -- a part changes this often (seconds); the cubes that go next light up for one tick first
+		Beats = 6, -- parts hit together change in turn, spread over this many moments of a tick
 		CatchUp = 0.2, -- seconds until what stands matches the health
 		Chunk = 0.12, -- this share of a part lost at once breaks out as one lump, pushed harder
 		HitsEvery = 0.25, -- a new hit changes the order at most this often

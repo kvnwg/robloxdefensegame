@@ -342,6 +342,11 @@ local function inPlace(W, m)
 	end
 	return n, twice, #cubes
 end
+local function sunk(W) -- the deepest a loose cube's middle lies under the ground while it falls (0 = the ground)
+	local low = 0
+	for _, p in ipairs((drawn(W))) do low = math.min(low, p.CFrame.Position.Y - math.min(p.Size.X, p.Size.Y, p.Size.Z) / 2) end
+	return low
+end
 local function clean(W, label)
 	check((W.Twice or 0) == 0, label .. ": " .. tostring(W.Twice) .. " parts moved twice in one frame")
 	check((W.DeadMoves or 0) == 0, label .. ": destroyed parts moved")
@@ -372,10 +377,11 @@ for _, case in ipairs({ { "Wall", "Battlements" }, { "Room", "Pointed" }, { "Roo
 	local cubes = W.Util.Cubes(case[1], "Stone", 1, case[2])
 	local last = W.Util.Order(cubes, {}, case[3] and { { Min = Vector3.new(-6, 4.5, -6), Max = Vector3.new(6, 13.5, 6) } } or {}).Last
 	local gapWorst = 0
+	local low = 0
 	for s = 1, 30 do
 		local share = 1 - 0.99 * s / 30
 		hurt(m, share, s // 3)
-		W:Run(0.2)
+		W:Run(0.2, function() low = math.min(low, sunk(W)) end)
 		if s % 5 == 0 then
 			local n, twice = inPlace(W, m)
 			local want = W.Util.Count(#cubes, last, share)
@@ -385,6 +391,7 @@ for _, case in ipairs({ { "Wall", "Battlements" }, { "Room", "Pointed" }, { "Roo
 		end
 	end
 	W:Run(3)
+	check(low > -0.05, ("%s: loose cubes sink %.2f studs into the ground"):format(label, -low))
 	local n = inPlace(W, m)
 	check(n == last, ("%s: %d cubes left at 1%%, want the last %d"):format(label, n, last))
 	check(W:Idle(), label .. ": still running during the hold")
@@ -430,7 +437,28 @@ do
 	local s = W.Controller.Stats()
 	check(s.LooksFailed == 1 and s.Blocks > 60 and s.Singles == 0, "blocks: not drawn in blocks")
 	local whole = s.Blocks
-	for k = 1, 30 do hurt(m, 1 - 0.99 * k / 30, k // 3) W:Run(0.2) end
+	-- a cube that has gone never shows in its place again while the part only loses health
+	local cubes = W.Util.Cubes("Room", "Timber", 2, "Pointed")
+	local went, blinks = {}, 0
+	local function watchBlink()
+		local straight = {}
+		for _, p in ipairs((drawn(W))) do
+			if p.CFrame.UpVector.Y > 0.99999 and p.CFrame.LookVector.Z < -0.99999 and p.Color ~= W.Util.Color("Timber", "Core", 1) then table.insert(straight, p) end
+		end
+		for i in ipairs(cubes) do
+			local x, y, z = W.Util.CubeFrame(cubes, i)
+			y += 4.5
+			local there = false
+			for _, p in ipairs(straight) do
+				local c, h = p.CFrame.Position, p.Size
+				if math.abs(c.X - x) < h.X / 2 and math.abs(c.Y - y) < h.Y / 2 and math.abs(c.Z - z) < h.Z / 2 then there = true break end
+			end
+			if there and went[i] then blinks += 1 end
+			if not there then went[i] = true end
+		end
+	end
+	for k = 1, 30 do hurt(m, 1 - 0.99 * k / 30, k // 3) W:Run(0.2, k % 6 < 2 and watchBlink or nil) if k % 6 == 1 then table.clear(went) end end
+	check(blinks == 0, "blocks: cubes blink: " .. blinks)
 	W:Run(3)
 	s = W.Controller.Stats()
 	check(s.Singles == 0 and s.Blocks > 0 and s.Blocks < 20, "blocks: " .. s.Blocks .. " blocks at 1%")
@@ -521,6 +549,44 @@ do
 	check(s.Blocks == 0 and s.Merged == 1 and s.Used == 0, "merged looks on: not merged")
 	W:Remove(e)
 	W:Run(0.2)
+	-- it carries something and is hit when half of it is back: it builds up to its last row and all four posts
+	W.OnScreen = true
+	W.Camera.CFrame = CFrame.new(0, 12, 30)
+	local f = W:Part("Room", "Stone", 1, "Flat", CFrame.new(0, 0, 0), 1, "-6,4.5,-6,6,13.5,6")
+	W:Run(2)
+	hurt(f, 0, 1)
+	W:Run(3)
+	f:SetAttribute("Health", 1000)
+	W:Run(1.4)
+	hurt(f, 0.01, 2)
+	W:Run(4)
+	check(inPlace(W, f) == 48, "hit half built, with something on top: " .. inPlace(W, f) .. " stand, want the last 48")
+	W:Remove(f)
+	W:Run(3)
+	-- a cube called back in the middle of its flight falls from where it is, one that hasn't left just goes
+	local P, M, rec = W.Pool, W.Movers, {}
+	local lost, landed = 0, M.Landed
+	local wasLost = M.Lost
+	M.Lost = function() lost += 1 end
+	local used = P.Used
+	local o, late = P.Take(1.4, 1.4, 1.4, roblox.Color3.new(1, 1, 1)), P.Take(1.4, 1.4, 1.4, roblox.Color3.new(1, 1, 1))
+	M.Fly(o, 0, -0.75, 0, CFrame.new(6, 8, 0), 0, rec, 1)
+	M.Fly(late, 0, -0.75, 0, CFrame.new(6, 8, 0), 1, rec, 2)
+	for _ = 1, 12 do M.Step(1 / 60) P.Flush() end
+	local before = o.P.CFrame.Position
+	check(M.Recall(rec, 2) == 2 and lost == 2, "called back: " .. lost .. " of 2")
+	M.Step(1 / 60)
+	P.Flush()
+	check((o.P.CFrame.Position - before).Magnitude < 0.2, ("called back: it jumps %.2f studs"):format((o.P.CFrame.Position - before).Magnitude))
+	check(late.P.CFrame.Position.Y > 6000 and M.Count() == 1, "called back before it left: it shows")
+	local lowest = 99
+	for _ = 1, 120 do
+		M.Step(1 / 60)
+		P.Flush()
+		lowest = math.min(lowest, o.P.CFrame.Position.Y - o.P.Size.Y / 2)
+	end
+	check(lowest > -0.05 and M.Count() == 0 and P.Used == used, ("called back: lowest %.2f, %d parts out"):format(lowest, P.Used - used))
+	M.Lost, M.Landed = wasLost, landed
 	clean(W, "the odd cases")
 	print("first seen damaged, removed, turned round, moved, off screen: done")
 end
