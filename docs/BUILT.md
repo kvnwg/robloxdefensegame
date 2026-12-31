@@ -466,6 +466,17 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, group 3a, first half (2026-12-31, in `src/`, not in Studio yet; D40)
+CastleGiant, TwoDoors (Divine), DragonEgg, WeatherJar (Celestial), Copycat (Cosmic); pictures and critique: `castle/turrets/group-3a.jpg` to `group-3a-4.jpg`, `NOTE.md`.
+45 of the 54 are built.
+- **Castle Giant:** an arm of stone that punches from under the ground. Two of one player's on the same tower (`t:Others`) wake it up: a face on the wall between them, and they clap.
+- **Two Doors:** the player places the second door in the lane (`Act.Ask` Spot). A carpet pulls them in at one, the other spits them out; paid from Grit's Move.
+- **Dragon Egg:** hatches after 5 waves, grows every 10, circles the castle from 50. How old it is goes along into the bag and the checkpoint (`Act.Keep`); a destroyed one is gone.
+- **Weather Jar:** a click on it picks hail, snow, wind or thunder (`Act.Ask` Pick).
+- **Copycat:** becomes the turret beside it (`t:Copy`) with its own DPS and purse; clients draw the copy (`TurretFx.Copies`, attributes `Copy`, `CopyShow`, `Copy_<name>`). Alone it paints.
+- Engine: `t:Others`, `t:Outside`, `t:Copy`, `Act.Keep`, `TurretActs:Ask` behind the RemoteFunction `Remotes.TurretAsk` (owner, distance and answer are checked by the server);
+  tests `tools/turrets/own_tests.luau`. Hot Potato and Hungry Chest got small touch-ups (easier to see on a phone, no flicker).
+
 ### New turrets, group 3b, first half (2026-12-31, in `src/`, not in Studio yet; D40)
 HauntedOrgan, TornadoJar (Divine), ChessMaster, RewindClock, PopUpBook (Celestial); pictures and critique: `castle/turrets/group-3b.jpg`, `group-3b-2.jpg`,
 `group-3b-3.jpg`, `NOTE.md`. Bench: 0.84 to 1.17 of their DPS on hordes, 0.52 to 0.69 against a lone boss.

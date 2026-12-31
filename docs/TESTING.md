@@ -1681,6 +1681,24 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### New turrets: group 3a, first half (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3a.jpg`, `group-3a-2.jpg`, `group-3a-3.jpg`, `group-3a-4.jpg`. On a wall about 8 studs up, HEALTH slider so
+high that a horde lives for 20 seconds.
+1. Cards: Castle Giant 229M DPS, Two Doors 976M (Divine), Dragon Egg 5.96B, Weather Jar 35.5B (Celestial), Copycat 604B (Cosmic).
+2. **Castle Giant:** it punches into the ground, a line of earth runs out and the fist comes up under them. Put a second one on the other side of the same tower: a face
+   appears on the wall between them and now and then they clap. Sell one: the face goes. Two on different buildings: no face.
+3. **Two Doors:** after placing it asks for a spot for the second door in the lane (mouse, finger, gamepad; X = it finds one itself). Monsters go in at one and fly out of the
+   other with furniture; nobody lands in a wall or building, bosses never go in, nobody who has health left is gone. Move it, CONTINUE: the second door is still there.
+4. **Dragon Egg:** ADMIN > PLAY jumps of waves age it: egg, hatched (5), out of the egg (from 15), flying (50). In the bag and back, and over a CONTINUE, it stays as old as it was.
+   Flying it never covers the lane from the wall.
+5. **Weather Jar:** click it: four buttons at least 44 px on a phone. Each weather shows its own cloud and the choice stays after a CONTINUE.
+6. **Copycat:** beside a Giant Cat it becomes a painted one, beside a Giant Toaster a painted toaster; take that one away and it is itself again. Its card keeps its own DPS. Beside
+   another Copycat: it paints. Man it (E) both ways.
+7. A second player sees the same (doors, face, copy) and can't choose for you: in co-op they click your Weather Jar and nothing changes.
+8. From the wall behind each one, desktop and phone: you still see the crowd. Sell or move each in the middle of its show: nothing is left lying about.
+9. Frame time with all five against 300 monsters, desktop and phone (the giant moves up to 180 parts, Copycat 156).
+10. **Sounds were picked by name only:** the user judges.
+
 ### New turrets: group 3b, first half (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b.jpg`, `group-3b-2.jpg`, `group-3b-3.jpg`. On a wall about 8 studs up, HEALTH slider so high that
 a horde lives for 20 seconds. Do each once on flat ground and once where the lane is hilly.
