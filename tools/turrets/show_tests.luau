@@ -423,7 +423,9 @@ do
 		for i, high in ipairs({ 9, 0, 9 }) do -- (the third time a lone boss: what does it do with what is too heavy?)
 			local step, R = Replay(W, id, { Height = high, Mobs = i == 3 and 1 or 30, Boss = i == 3 })
 			local most, limit, t0 = 0, 0, W.Now
+			local busy, moved = 0, W.Moved -- (the most parts moved in one frame)
 			run(18, function()
+				busy, moved = math.max(busy, W.Moved - moved), W.Moved
 				R.Now = W.Now - t0
 				if WHERE[id] then -- (asked before the server's next step: both are at the same moment)
 					local d, l = WHERE[id](R)
@@ -440,7 +442,7 @@ do
 			check(id .. " replay: no warnings", #W.Warns == 0, warned())
 			check(id .. " replay: no server errors", #R.Problems() == 0, table.concat(R.Problems(), " | "))
 			check(id .. " is drawn where it hits", most <= limit, string.format("%.2f studs off", most))
-			print(string.format("%s from %d studs up%s: %d messages, %d killed%s", id, high, i == 3 and ", a boss" or "", n, R.Killed, WHERE[id] and string.format(", at most %.2f studs off", most) or ""))
+			print(string.format("%s from %d studs up%s: %d messages, %d killed, at most %d parts moved in a frame%s", id, high, i == 3 and ", a boss" or "", n, R.Killed, busy, WHERE[id] and string.format(", at most %.2f studs off", most) or ""))
 			R.Stop()
 			run(4)
 			local throws, cubes = W.Pools.Counts()
