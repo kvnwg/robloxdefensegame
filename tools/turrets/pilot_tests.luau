@@ -1034,6 +1034,112 @@ if table.find(WAYS, "MonsterFlinger") then
 	clean(W, "the hammer throw")
 end
 
+if table.find(WAYS, "JunkCannon") then
+	print("vacuuming")
+	local W = world("JunkCannon")
+	local t = W.T
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local P = t.Item.Act.Pilot
+	mount(W, t)
+	steps(W, 3)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end return nil end
+	local n = 0
+	local function at(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	local function button(down, x, z) n += 1 send(W, "ManButton", W.Player, down, n, x, z) end
+	local p = W.Pilots:Of(W.Player)
+	at(0, -20)
+	W.Step(DT)
+	at(0.5, -20)
+	W.Step(DT)
+	local spill = last("Spill")
+	ok(spill ~= nil and #spill[4] == P.Pieces, "the first move spills its junk")
+	local reach, inside = 0, 0
+	for _, s in ipairs(spill[4]) do
+		reach = math.max(reach, math.sqrt((s.X - act.Foot.X) ^ 2 + (s.Z - act.Foot.Z) ^ 2))
+		if math.abs(s.X) < 30 and math.abs(s.Z) < 5 then inside += 1 end
+	end
+	ok(reach <= act.Range and inside == 0, "within reach (%.1f of %.1f), none in the wall (%d)", reach, act.Range, inside)
+	-- over every piece with the button down
+	local function sweep()
+		for i = 1, P.Pieces do
+			local c = act.Heap[i]
+			if not c.In then
+				for _ = 1, 4 do at(c.X - act.Foot.X + math.random(), c.Z - act.Foot.Z) W.Step(DT) end
+			end
+		end
+	end
+	local mobs = crowd(W, 14, 1e12, V3(4, 0, -28))
+	steps(W, P.Out, function() at(0, -20 + math.random()) end)
+	ok(#act.Heap.In == 0, "nothing goes up without the button")
+	button(true, 0, -20)
+	sweep()
+	local have = #act.Heap.In
+	ok(have >= P.Pieces - 1, "the draught takes what it passes over (%d of %d)", have, P.Pieces)
+	local told = {}
+	steps(W, 0.2)
+	for _, g in ipairs(got) do if g[1] == "Nozzle" then for _, i in ipairs(g[3]) do told[i] = true end end end
+	local many = 0
+	for _ in pairs(told) do many += 1 end
+	ok(many == #act.Heap.In, "and the clients hear of every piece (%d)", many)
+	at(4, -28)
+	W.Step(DT)
+	local fresh = true
+	for _, m in ipairs(mobs) do if m.Health < 1e12 then fresh = false end end
+	button(false, 4, -28)
+	W.Step(DT)
+	local salvo = last("Salvo")
+	ok(fresh and salvo ~= nil and #salvo[2] == have and #salvo[4] == have, "let go: all of it goes out")
+	ok(near(salvo[3].X, 4, 0.1) and near(salvo[3].Z, -28, 0.1), "where it points")
+	steps(W, P.Fly + P.Ripple + 0.1)
+	local hurt = 0
+	for _, m in ipairs(mobs) do if m.Health < 1e12 then hurt += 1 end end
+	ok(hurt >= 10 and p.Skill > 0.25, "on all of them (%d, %.2f)", hurt, p.Skill)
+	steps(W, P.Lie + 0.1, function() at(4, -28 + math.random()) end)
+	local lie = 0
+	for i = 1, P.Pieces do if not act.Heap[i].In and act.Heap[i].From <= W.Clock() then lie += 1 end end
+	ok(lie == P.Pieces, "and there it lies again (%d)", lie)
+	-- nothing in it
+	table.clear(got)
+	local skill = p.Skill
+	button(true, 0, 30)
+	at(0, 30)
+	W.Step(DT)
+	button(false, 0, 30)
+	W.Step(DT)
+	ok(last("Puff") ~= nil and last("Salvo") == nil and p.Skill < skill, "nothing in it: pfft")
+	-- too greedy: it sneezes, and draws on as long as the button is down
+	table.clear(got)
+	button(true, 4, -28)
+	sweep()
+	steps(W, P.Choke + 0.8, function() at(4 + math.random(), -28) end)
+	ok(last("Salvo") ~= nil and last("Salvo")[6] == true, "for too long: it has to sneeze")
+	ok(act.Heap.On ~= nil, "and draws on")
+	button(false, 4, -28)
+	steps(W, 0.1)
+	-- an item its owner's full bag deleted is in the next shot
+	table.clear(got)
+	local item = W.Catalog.Everything[1].Id
+	W.Acts:Junk(W.Player, item)
+	steps(W, 1.2, function() at(4 + math.random(), -28) end)
+	button(true, 4, -28)
+	sweep()
+	button(false, 4, -28)
+	W.Step(DT)
+	ok(last("Mine") ~= nil and last("Mine")[4] == item, "what your bag deleted comes along")
+	-- off it with something in the bag
+	steps(W, 1.2, function() at(4 + math.random(), -28) end)
+	button(true, 4, -28)
+	sweep()
+	table.clear(got)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 1)
+	ok(last("Salvo") ~= nil and last("Tidy") ~= nil and act.Heap == nil, "got off: out with it, and it is swept up")
+	clean(W, "vacuuming")
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)

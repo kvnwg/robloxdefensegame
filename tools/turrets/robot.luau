@@ -327,7 +327,7 @@ end
 -- sweeps up what lies about, the thickest heap first, then over to the crowd and lets go
 function Brains.JunkCannon(W, obj, how, rng)
 	local perfect = how == "Perfect"
-	local x, z, gx, gz, look, down, enough, most, upAt = 0, 0, nil, nil, 0, false, 10, 2.2, 0
+	local x, z, gx, gz, look, down, enough, most, upAt, aimed = 0, 0, nil, nil, 0, false, 11, 2.4, 0, false
 	return function(now, dt)
 		local t = W.Acts:Get(obj)
 		if not t then return nil end
@@ -340,10 +340,13 @@ function Brains.JunkCannon(W, obj, how, rng)
 			look = now + (perfect and 0.05 or 0.18)
 			local list = {}
 			if not full then
-				for i = 1, P.Pieces do if not L[i].In and now >= L[i].From then table.insert(list, { Position = W.V3(L[i].X, 0, L[i].Z) }) end end
+				for i = 1, P.Pieces do
+					if not L[i].In and now >= L[i].From - (perfect and 0.5 or 0) then table.insert(list, { Position = W.V3(L[i].X, 0, L[i].Z) }) end
+				end
 			end
-			if #list == 0 and n > 0 or full then list, full = t:Seen(), true end
-			if full then
+			aimed = #list == 0 and n > (perfect and 7 or 0) or full
+			if aimed then
+				list = t:Seen()
 				local bx, bz = thick(list, 8)
 				if bx then gx, gz = bx - t.Foot.X, bz - t.Foot.Z end
 			else
@@ -363,9 +366,9 @@ function Brains.JunkCannon(W, obj, how, rng)
 		local far = math.sqrt((gx - x) ^ 2 + (gz - z) ^ 2)
 		local go = math.min((perfect and 80 or 38) * dt, far)
 		if far > 1e-3 then x, z = x + (gx - x) / far * go, z + (gz - z) / far * go end
-		if down and full and n > 0 and far < (perfect and 1.5 or 4) and #t:Seen() > 0 then
-			down, upAt = false, now + (perfect and 0.1 or 0.15 + 0.3 * rng:NextNumber())
-			enough, most = perfect and 10 or 5 + math.floor(6 * rng:NextNumber()), perfect and 2.4 or 1.2 + 2.1 * rng:NextNumber()
+		if down and aimed and n > 0 and far < (perfect and 1.5 or 4) and #t:Seen() > 0 then
+			down, aimed, look, upAt = false, false, 0, now + (perfect and 0.1 or 0.15 + 0.3 * rng:NextNumber())
+			enough, most = perfect and 11 or 4 + math.floor(6 * rng:NextNumber()), perfect and 2.4 or 1.2 + 1.8 * rng:NextNumber()
 		elseif not down and now >= upAt then
 			down = true
 		end
