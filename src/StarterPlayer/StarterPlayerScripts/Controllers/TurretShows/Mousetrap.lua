@@ -32,7 +32,7 @@ local function flat(s, at: Vector3): CFrame
 	local p = s.Hitbox.Position
 	local away = Vector3.new(at.X - p.X, 0, at.Z - p.Z)
 	away = away.Magnitude > 0.1 and away.Unit or Vector3.zAxis
-	return CFrame.fromMatrix(at + UP * 0.24 * (s.Big or BIG) * s.Scale, away:Cross(-UP), away, -UP)
+	return CFrame.fromMatrix(at + UP * 0.24 * (s.TrapWide or BIG) * s.Scale, away:Cross(-UP), away, -UP)
 end
 
 local function leap(s, to: CFrame?, seconds: number, size: number, turns: number, done)
@@ -56,7 +56,7 @@ end
 
 function Show.On.Leap(s, to, fly, reach)
 	local g = s.Groups
-	s.Big = big(s, reach)
+	s.TrapWide = big(s, reach)
 	s.Last = s.At
 	s:Sound("TrapLever")
 	s:Play("Lever", 0.45, function(k)
@@ -65,7 +65,7 @@ function Show.On.Leap(s, to, fly, reach)
 		g.Mouse.CF = ANG(rad(-16) * u, 0, 0)
 	end)
 	s:Dust((s.Trap or s:Home("Trap")).Position, 4, DUST, 1)
-	leap(s, flat(s, to), fly, s.Big, 1, function()
+	leap(s, flat(s, to), fly, s.TrapWide, 1, function()
 		s:Sound("TrapLand", to)
 		s:Dust(to, 6, DUST, 1.2)
 	end)
@@ -73,10 +73,10 @@ end
 
 function Show.On.Snap(s, at, caught, reach)
 	s.Last = s.At
-	s.Big = big(s, reach)
+	s.TrapWide = big(s, reach)
 	s:Stop("Trap")
 	local cf = flat(s, at)
-	s.Trap, s.TrapSize = cf, s.Big
+	s.Trap, s.TrapSize = cf, s.TrapWide
 	local open0 = OPEN
 	local cracked, cranked
 	s:Play("Trap", SHUT + HELD + CRANK, function(k)
@@ -102,7 +102,7 @@ function Show.On.Snap(s, at, caught, reach)
 			s.Open = OPEN * math.floor(w * 7) / 7 -- (in clicks)
 		end
 		s.Trap = cf + UP * kick
-		lay(s, s.Trap, s.Big, s.Open)
+		lay(s, s.Trap, s.TrapWide, s.Open)
 	end)
 	-- the mouse is delighted
 	if caught > 0 then
