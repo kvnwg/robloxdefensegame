@@ -5,6 +5,7 @@ local fs, serde, process = require("@lune/fs"), require("@lune/serde"), require(
 local roblox = require("@lune/roblox")
 local C = require("./client")
 local V3, V2 = roblox.Vector3.new, roblox.Vector2.new
+local S = C.S
 local touch = process.args[2] == "touch"
 C.Open({ Size = touch and V2(812, 375) or V2(1280, 720), Touch = touch })
 local shots = {}
@@ -117,4 +118,48 @@ C.Point(V3(-14, 0, -26))
 C.Step(0.4)
 shot("move")
 C.Screen.Hold(nil)
+
+---------------------------------------------------------------- the other side: what was rolled
+S.State:SetAttribute("WaveLive", false)
+C.Give("Room", "Rare", { Roll = true })
+for _, e in ipairs({ { "Spikes", "Rare" }, { "Spikes", "Rare" }, { "Bell", "Epic" }, { "AxeArch", "Uncommon" }, { "ShockFence", "Epic" }, { "Barracks", "Mythic", "Golden" } }) do C.Give(e[1], e[2], { Mutation = e[3] }) end
+home()
+C.Step(3)
+C.Press("Flip")
+C.PointAt(640, 200)
+C.Step(0.5)
+shot("rolled")
+local function card(i)
+	local list = {}
+	for _, b in ipairs(C.Find("Shelf"):GetChildren()) do if b.Name == "Item" and b.Visible then table.insert(list, b) end end
+	table.sort(list, function(a, b) return a.Position.X.Offset < b.Position.X.Offset end)
+	return list[i]
+end
+C.Press(card(2))
+C.Point(V3(-6, 0, -40))
+C.Step(0.6)
+shot("ring")
+C.Point(V3(-14, 0, -14))
+C.Step(0.8)
+shot("ring-no")
+C.Point(V3(-6, 0, -40))
+C.Step(0.6)
+if touch then C.Press("Tick") else C.Click() end
+C.Step(0.4)
+C.Screen.Hold(nil)
+C.Point(V3(-6, 2, -40))
+C.Step(0.2)
+if not touch then C.Click() end
+C.Step(0.4)
+shot("thing")
+C.Screen.Hold(nil)
+C.Press("Flip")
+-- a better roll while one builds: the number climbs
+C.Step(0.5)
+C.Give("Wall", "Legendary", { Roll = true, Mutation = "Rainbow" })
+C.Step(1.05)
+shot("climb")
+C.Step(2)
+shot("tough")
+
 fs.writeFile(process.args[1], serde.encode("json", shots))

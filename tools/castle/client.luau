@@ -2,13 +2,15 @@
 -- client.luau: the castle's build screen outside Studio: the real CastleBuildController, CastleBuildUI, CastleGhost, CastleMirror and UIKit in
 -- the pretend client of tools/turrets/world.luau, asking the real CastleService of fake_server.luau over a line with Lag. From the repo root.
 --   local C = require("./client")
---   C.Open({ Size = Vector2, Touch = true })     once, first
+--   C.Open({ Size = Vector2, Touch = true, Above = true })     once, first (Above: the screen opens with its camera, as in the game; else C.Look is the camera)
 --   C.Step(seconds?)            time goes on, 60 times a second
 --   C.Look(from, at, fov?)      the camera (Vector3)          C.Point(v3) / C.PointAt(x, y)     the mouse (or the finger's tap) goes there
 --   C.Down(), C.Up(), C.Click()      the left button           C.Right()     a short right click          C.Key("R"), C.Hold(name, down)
 --   C.Press(guiObject)          a button on the screen        C.Find(name, under?)     one by its name, visible
 --   C.Give(kind, tier, o) -> Uid     something rolled in the bag (o: Mutation, Trait, Roll = true: it counts for the toughness)     C.Bag() sends it
+--   C.Walk = Vector3            what the keys that walk say (as the camera looks: 0, 0, -1 = on)     C.Body = where one stands     C.Moved = what the character was told last
 --   C.Touch(name, x, y) ...     see below                     C.Shot() -> what screen.js draws: { gui, boxes, frames, cam, ... }
+--   C.Rifts({ Vector3 })     the sides the monsters come from; the pins on them are the real SideMarkerController's
 --   C.Screen = CastleBuildController, C.Mirror, C.Ghost, C.S = fake_server, C.W = the pretend client, C.Me = the player on the server
 -- Pretend: rays against boxes, Highlights and adornments (kept, drawn by screen.js), TextService (a guess of Montserrat's widths).
 local roblox = require("@lune/roblox")
@@ -97,6 +99,19 @@ function C.Open(o)
 	players.GetPlayerByUserId = function(_, id) for _, p in ipairs(S.Players) do if p.UserId == id then return p end end return nil end
 	players.GetPlayers = function() return S.Players end
 	W.Player.CharacterRemoving = W.Signal()
+	local char = W.New("Model")
+	char.Name, char.Parent = "Me", W.Workspace
+	local hum, body = W.New("Humanoid"), W.New("Part")
+	hum.Name, hum.Parent, body.Name, body.Parent = "Humanoid", char, "HumanoidRootPart", char
+	C.Jumps = true
+	for k, v in pairs({ Health = 100, GetStateEnabled = function() return C.Jumps end, SetStateEnabled = function(_, _, on) C.Jumps = on end }) do hum[k] = v end
+	body.Size, body.CFrame, char.PrimaryPart = Vector3.new(2, 2, 1), CFrame.new(o.At or Vector3.new(0, 3, 24)), body
+	W.Player.Character, C.Hum, C.Body, C.Walk = char, hum, body, Vector3.zero
+	raw[W.Player].Props.Move = function(_, v) C.Moved = v end
+	local scripts, module = W.New("Folder"), W.New("ModuleScript")
+	scripts.Name, scripts.Parent, module.Name, module.Parent = "PlayerScripts", W.Player, "PlayerModule", scripts
+	raw[module].Stub = { GetControls = function() return { GetMoveVector = function() return C.Walk end } end }
+	uis.GetGamepadState = function() return C.Pad or {} end
 
 	local mock = getmetatable(W.Workspace)
 	local set = mock.__newindex
@@ -179,7 +194,7 @@ function C.Open(o)
 		error("no " .. action)
 	end
 	------------------------------------------------------------ rolled things: BuildController places them (its own bar is pretend)
-	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleGlyphs", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
+	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
 		"BuildController", "BuildGhost", "SightShade" }) do W.Real(name) end
 	local function stub(name, t)
 		local m = W.New("ModuleScript")
@@ -244,6 +259,28 @@ function C.Open(o)
 		end
 		error("no " .. tier .. " " .. kind)
 	end
+	function C.Rifts(list)
+		local f = W.Workspace:FindFirstChild("SpawnRifts")
+		if not f then
+			f = W.New("Folder")
+			f.Name, f.Parent = "SpawnRifts", W.Workspace
+			W.Player:SetAttribute("LoadingDone", true)
+			W.Require("SideMarkerController"):Start()
+		end
+		for i, at in ipairs(list) do
+			local m = W.New("Model")
+			m.Name, m.Parent = "Rift" .. i, f
+			for _, b in ipairs({ { "Hole", 12, 14, 2, "2a1038", 0 }, { "Rim", 14, 1, 14, "8f3bd0", 0 }, { "Column1", 5, 150, 5, "a64df0", 0.55 } }) do
+				local p = W.New("Part")
+				p.Name, p.Anchored, p.CanCollide, p.Transparency = b[1], true, false, b[6]
+				p.Size, p.CFrame, p.Color = Vector3.new(b[2], b[3], b[4]), CFrame.lookAt(at + Vector3.new(0, b[3] / 2, 0), Vector3.new(0, b[3] / 2, 0)), roblox.Color3.fromHex(b[5])
+				p.Parent = m
+				if b[1] == "Hole" then p.CFrame = CFrame.new(at) end
+			end
+			C.RunState:SetAttribute("Side" .. i .. "At", at)
+		end
+		C.RunState:SetAttribute("SidesOpen", #list)
+	end
 	C.Shakes = {}
 	for _, m in ipairs(W.Controllers:GetChildren()) do
 		if m.Name == "CameraShakeController" then raw[m].Stub = { Shake = function(i, s) table.insert(C.Shakes, { At = W.Now, I = i, S = s }) end } end
@@ -254,6 +291,7 @@ function C.Open(o)
 	C.Screen, C.Mirror, C.Ghost = W.Require("CastleBuildController"), W.Require("CastleMirror"), W.Require("CastleGhost")
 	W.Require("BuildController"):Start()
 	C.Screen.Start(C.Screen)
+	if not o.Above then C.Screen.View(false) end
 	W.Kit = W.Require("MonsterFx.Kit")
 	W.Start({ NoMonsters = true })
 	return C
@@ -439,6 +477,14 @@ function C.Shot()
 			while m and m ~= ws and not light[m] do m = m.Parent end
 			table.insert(out.boxes, boxOf(f, light[m] or 0, f.Transparency))
 		end
+	end
+	for _, f in ipairs(ws:FindFirstChild("SpawnRifts") and ws.SpawnRifts:GetDescendants() or {}) do
+		if f:IsA("BasePart") then table.insert(out.boxes, boxOf(f, 0, f.Transparency)) end
+	end
+	-- the player
+	local me, skin, shirt = C.Body.CFrame, "#f2c79a", "#3a76c4"
+	for _, b in ipairs({ { 0, 1.5, 0, 1.2, 1.2, 1.2, skin }, { 0, 0, 0, 2, 2, 1, shirt }, { -1.5, 0, 0, 1, 2, 1, skin }, { 1.5, 0, 0, 1, 2, 1, skin }, { -0.5, -2, 0, 1, 2, 1, "#33363f" }, { 0.5, -2, 0, 1, 2, 1, "#33363f" } }) do
+		table.insert(out.boxes, { g = 0, k = "b", m = cf(me * CFrame.new(b[1], b[2], b[3])), s = { b[4], b[5], b[6] }, c = b[7], t = 0 })
 	end
 	out.gui = Cockpit.Gui(W, function(o)
 		if o.ClassName ~= "ViewportFrame" then return nil end

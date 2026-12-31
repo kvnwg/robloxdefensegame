@@ -872,6 +872,7 @@ UI.SideMarker = {
 	-- where it may be: this far in from each edge, clear of the HUD. Small: screens lower than SmallBelow px (phones)
 	Margin = { Left = 210, Right = 120, Top = 215, Bottom = 235 },
 	SmallMargin = { Left = 72, Right = 72, Top = 200, Bottom = 140 }, SmallBelow = 500,
+	Build = { Left = 130, Right = 60, Top = 130, Bottom = 170 }, BuildSmall = { Left = 120, Right = 150, Top = 90, Bottom = 110 }, -- over the castle's build screen
 	Follow = 14, -- how fast it glides to where it should be (share a second, exponential)
 	Pulse = { Every = 1.2, Seconds = 0.7, Grow = 1.8 }, -- a ring that runs out from it
 	In = 0.26, Out = 0.16,

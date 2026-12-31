@@ -562,7 +562,7 @@ local function blocked(part, with)
 				local id = m:GetAttribute("PlacedId")
 				local ch = id and PlacementService:Get(id)
 				local on = ch and ch.Host and ch.Host.Castle
-				if not (on and (on == part.Id or with and with[on]) or with and id and with[id]) then return "A turret is in the way" end
+				if not (on and (on == part.Id or with and with[on]) or with and id and with[id]) then return Body.InTheWay(m) end
 			end
 		else
 			return "Something is in the way"

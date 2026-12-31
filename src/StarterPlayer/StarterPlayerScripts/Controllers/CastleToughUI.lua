@@ -137,7 +137,7 @@ function CastleToughUI.Card(parent)
 		box.Position, box.Size = UDim2.fromOffset(right, top), UDim2.fromOffset(size + SP.M + wide, h)
 		tile.Position, tile.Size = UDim2.new(1, -size / 2, 0, size / 2), UDim2.fromOffset(size, size)
 		tier.AnchorPoint = Vector2.new(0.5, 0.5)
-		tier.Position, tier.Size = UDim2.new(1, -size / 2, 0, size + 1), UDim2.fromOffset(size + 24, touch and 15 or 18 * k)
+		tier.Position, tier.Size = UDim2.new(1, -size / 2, 0, size + 1), UDim2.fromOffset(size - 4, touch and 15 or 18 * k)
 		local function line(l, y, high)
 			l.AnchorPoint, l.Position, l.Size = Vector2.new(1, 0), UDim2.new(1, -(size + SP.M), 0, y * h), UDim2.fromOffset(wide, high * h)
 		end

@@ -14,6 +14,7 @@
 --   Land(list, opts) -> landing      parts drop in: { { Part, Cuts } }; opts.Ways = info: what shines once they are down;
 --                       opts.Real = function(i) -> its real model or nil (hidden until the drop is over). landing.Refuse():
 --                       the server said no: they turn red and go
+--   Sides(spots?)       where the monsters come from ({ Vector3 }): red arrows on the ground that run in from the edge of the build area
 --   Step(dt)            every frame while there is anything (true: there is)
 --   Centre(part) -> the point over the middle of a part, for words
 local RS = game:GetService("ReplicatedStorage")
@@ -448,11 +449,50 @@ local function stepLanding(La, dt)
 	return gone
 end
 
+---------------------------------------------------------------- WHERE THE MONSTERS COME FROM
+
+local arrows, arrowAge = {}, 0 -- { Part, Row }
+function CastleGhost.Sides(spots)
+	for _, a in ipairs(arrows) do a.Part:Destroy() end
+	arrows, arrowAge = {}, 0
+	if not spots or #spots == 0 then return end
+	open()
+	local D = BUILD.Sides
+	local wide = #D.Shape[1]
+	for _, spot in ipairs(spots) do
+		local out = Vector3.new(spot.X, 0, spot.Z).Unit
+		for row = 1, D.Rows do
+			local cf = CFrame.lookAt(out * (D.At - (row - 1) * D.Apart), Vector3.zero) -- (it looks in)
+			for y, line in ipairs(D.Shape) do
+				for from, run in line:gmatch("()(#+)") do
+					local p = Instance.new("Part")
+					p.Name, p.Material, p.Color = "Side", Enum.Material.Neon, C.Red
+					p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+					p.Size = Vector3.new(#run * D.Block, D.High, D.Block)
+					p.CFrame = cf * CFrame.new((from - 1 + #run / 2 - wide / 2) * D.Block, D.High / 2, -(y - 0.5) * D.Block)
+					p.Transparency = D.Dim
+					p.Parent = root
+					table.insert(arrows, { Part = p, Row = row })
+				end
+			end
+		end
+	end
+end
+local function stepArrows(dt) -- the light runs in
+	local D = BUILD.Sides
+	arrowAge += dt
+	for _, a in ipairs(arrows) do
+		local t = (arrowAge / D.Every - (a.Row - 1) / (D.Rows + 1)) % 1
+		a.Part.Transparency = D.Bright + (D.Dim - D.Bright) * math.min(t * 1.6, 1)
+	end
+end
+
 ---------------------------------------------------------------- EVERY FRAME
 
 function CastleGhost.Step(dt)
 	if not root then return false end
-	local any = false
+	local any = #arrows > 0
+	if any then stepArrows(dt) end
 	local pull = 1 - math.exp(-dt * 3.2 / G.Slide)
 	for _, b in ipairs(hand) do
 		any = true
@@ -506,6 +546,7 @@ function CastleGhost.Clear()
 	for _, name in ipairs({ "Ways", "Pegs", "Marks" }) do clear(name) end
 	CastleGhost.Point(nil)
 	CastleGhost.Down(nil)
+	CastleGhost.Sides(nil)
 end
 
 function CastleGhost.Centre(part, up)

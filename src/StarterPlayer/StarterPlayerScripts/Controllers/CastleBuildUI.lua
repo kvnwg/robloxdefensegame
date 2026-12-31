@@ -143,6 +143,11 @@ function CastleBuildUI.Create(on)
 	local split = frame("Split", { BackgroundColor3 = C.Line, AnchorPoint = Vector2.new(0.5, 0.5) }, shelf)
 	local page = button("Page", C.Neutral, shelf, function() on.Page() end)
 	local pageText = UIKit.label(page, { Name = "Label", Max = 13, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -4, 0, 15), ZIndex = 6 })
+	local sockets = {} -- (where nothing lies yet: dents in the shelf)
+	for i = 1, SH.Page do
+		sockets[i] = frame("Socket", { BackgroundColor3 = C.Well, Visible = false }, shelf)
+		UIKit.corner(sockets[i], T.Radius.S)
+	end
 	local empty = UIKit.label(shelf, { Name = "Empty", Text = BUILD.Say.NoRolls, Max = 17, TextColor3 = C.TextDim, ZIndex = 5, Visible = false })
 
 	------------------------------------------------------------ a part that stands
@@ -198,6 +203,10 @@ function CastleBuildUI.Create(on)
 	local down = button("Down", C.Neutral, floors, function() on.Floor(-1) end)
 	local level = UIKit.label(floors, { Name = "Level", Text = "ALL", Max = 26, ZIndex = 5 })
 	local levelWord = UIKit.label(floors, { Name = "Word", Text = "FLOORS", Max = 13, TextColor3 = C.TextDim, ZIndex = 5 })
+	local eye = button("View", C.Neutral, nil, function() on.View() end) -- from above, or on foot: it shows the other one
+	local eyeWord = UIKit.label(eye, { Name = "Label", Max = 13, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -7), Size = UDim2.new(1, -4, 0, 14), ZIndex = 6 })
+	hints[eye] = UIKit.label(eye, { Name = "Key", Text = "V", Max = 13, Size = UDim2.fromOffset(16, 15), Position = UDim2.new(0, 4, 0, 2), TextColor3 = C.TextDim, ZIndex = 7 })
+	local above = false
 	local tick = button("Tick", C.Green, nil, function() on.Place() end)
 	tick.Visible = false
 
@@ -266,6 +275,7 @@ function CastleBuildUI.Create(on)
 		end
 		put(flip, w - pad - card, pad, card, card)
 		put(split, w - pad - card - apart - 1, pad + 4, 2, card - 8)
+		for i, s in ipairs(sockets) do put(s, pad + (i - 1) * (card + gap) + 3, pad + 3, card - 6, card - 6) end
 		put(page, pad + (n - 1) * (card + gap), pad, card, card)
 		regl(page, "Up", card * 0.34, { Position = UDim2.fromScale(0.5, 0.38) }).Rotation = 90
 		put(empty, pad + 8, pad, w - pad * 2 - card - apart * 2 - 16, card)
@@ -324,6 +334,12 @@ function CastleBuildUI.Create(on)
 		regl(up, "Up", side * 0.52)
 		local dg = regl(down, "Up", side * 0.52)
 		dg.Rotation = 180
+		if touch then
+			put(eye, W - right - SP.M - SIDE.TickTurn, tough.Frame.Size.Y.Offset + SP.M * 2 + 12, SIDE.TickTurn, SIDE.TickTurn)
+		else
+			put(eye, left + SP.S + 2, rest[floors][2] + fh + SP.M, fw, side + 8)
+		end
+		ui.View(above)
 		-- phone: the tick where the jump button was
 		if touch then
 			put(tick, W - right - SP.M - SIDE.Tick, H - SIDE.Tick - h - foot - SP.L, SIDE.Tick, SIDE.Tick)
@@ -412,6 +428,7 @@ function CastleBuildUI.Create(on)
 		page.Visible = yes and many > 1
 		pageText.Text = ("%d/%d"):format(rolled.Page, many)
 		empty.Visible = yes and #rolled.List == 0
+		for i, s in ipairs(sockets) do s.Visible = yes and #rolled.List > 0 and i > #rolled.List - (rolled.Page - 1) * fit and i <= fit end
 		-- the way over: on this side what lies on the other
 		flipRoom.Visible = yes
 		local first = not yes and rolled.List[1]
@@ -660,8 +677,14 @@ function CastleBuildUI.Create(on)
 	end
 
 	-- is a button (or its frame) under this point of the screen?
+	function ui.View(yes) -- true: from above now
+		above = yes
+		eyeWord.Text = yes and "ON FOOT" or "ABOVE"
+		if rest[eye] then regl(eye, yes and "Walk" or "Above", rest[eye][4] * 0.44, { Position = UDim2.fromScale(0.5, 0.38) }) end
+	end
+
 	function ui.Over(p)
-		for _, o in ipairs({ shelf, size, undo, redo, sell, turn, done, floors, tick }) do
+		for _, o in ipairs({ shelf, size, undo, redo, sell, turn, done, floors, eye, tick }) do
 			local r = rest[o]
 			if r and (o.Visible or o == shelf) and p.X >= r[1] - 6 and p.X <= r[1] + r[3] + 6 and p.Y >= r[2] - 6 and p.Y <= r[2] + r[4] + 6 then return true end
 		end
@@ -673,7 +696,7 @@ function CastleBuildUI.Create(on)
 		gui.Enabled = yes
 		if yes then
 			ui.Layout()
-			for _, o in ipairs({ shelf, floors }) do UIKit.popIn(o) end
+			for _, o in ipairs({ shelf, floors, eye }) do UIKit.popIn(o) end
 			cross.Visible = isPad()
 		end
 		tough.Show(yes)

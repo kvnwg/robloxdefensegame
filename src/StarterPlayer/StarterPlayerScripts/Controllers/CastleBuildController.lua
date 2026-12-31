@@ -12,13 +12,15 @@
 --   The last card of the shelf (8) turns it over to what was rolled and is placed as it is: rings, bells, arches, fences, barracks.
 --   One in your hand is BuildController's (Begin with this screen as opts.Screen): its rules, its ghost, this screen's hands. Nothing
 --   in your hand: a click on one of your own that stands (a turret too): MOVE, TO BAG; X: back into the bag.
+--   From above: the camera flies over the castle (CastleCamera; V or the button beside the floors: on foot and back). A break opens that
+--   way, a fight on foot; a hit in a fight brings you back to yourself. Over the floor one builds on everything is see-through.
 --   Phone: the grip under the ghost moves it, the one at its end pulls a row, a tap on the ground brings it there, the green tick places.
 --   Gamepad: the middle of the screen points. R2 places (hold and turn: a row), Y turns, X takes down, d-pad: floors and shapes,
 --   L1 and R1 undo and redo, B puts away and leaves.
 --
 -- PUBLIC: On() -> is this how one builds now?   IsOpen(), Open(shape?), Close(), Toggle()   and what the keys do (also for the tests):
 --   Hold(shape or nil), Turn(by?), Floor(by), Press(), Release(), Place(), Undo(back), Take(), Act(name), Aim(viewport point or nil),
---   Side(rolled?), Item(key)
+--   Side(rolled?), Item(key), View(above?)
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -40,10 +42,14 @@ local Body = require(Util:WaitForChild("CastleBody"))
 local Preview = require(Util:WaitForChild("CastlePreview"))
 local ItemStat = require(Util:WaitForChild("ItemStat"))
 local Tough = require(Util:WaitForChild("CastleTough"))
+local SideRules = require(Util:WaitForChild("SideRules"))
+local View = require(Util:WaitForChild("CastleView"))
 local UIKit = require(script.Parent.UIKit)
 local Mirror = require(script.Parent.CastleMirror)
 local Ghost = require(script.Parent.CastleGhost)
 local Build = require(script.Parent.BuildController)
+local Fade = require(script.Parent.CastleFade)
+local Camera = require(script.Parent.CastleCamera)
 
 local WORK, SAY, HANDLE = BUILD.Work, BUILD.Say, BUILD.Handle
 local LEVEL = Grid.LevelStuds
@@ -55,6 +61,9 @@ local ui = nil
 local S = nil -- while the screen is open: { Shape, Turn, Floor, Look, Sel, Carry, Hover, From (pressed here), Aim, ... }
 local lastShape, lastTurn = "Wall", 0
 local look = { Style = B.Styles[1], Roof = B.Roofs[1] } -- what new parts look like
+local above = true -- how one likes to build between waves
+local lastView = nil -- where the camera was over this castle
+local closed = 0 -- when the screen was closed
 local request
 
 function Controller.On() return GameConfig.Castle.On end
@@ -148,9 +157,11 @@ local function pointed(skip)
 	local at = screenPoint()
 	local ray = workspace.CurrentCamera:ViewportPointToRay(at.X, at.Y)
 	local list = { workspace.Terrain }
+	local parts = Mirror.State().Plan.Parts
 	for _, m in ipairs(workspace.Placed:GetChildren()) do
 		local id = m:GetAttribute("CastleId")
-		if id and not (skip and skip[id]) then table.insert(list, m) end
+		local over = id and S.Floor and parts[id] and parts[id].Level > S.Floor
+		if id and not over and not (skip and skip[id]) then table.insert(list, m) end
 	end
 	rayParams.FilterDescendantsInstances = list
 	local dir = ray.Direction.Unit * WORK.Reach
@@ -195,11 +206,20 @@ local function modelsOf(set)
 	return list
 end
 
-local function dim(on) -- the parts that are being moved: faint where they stand
-	for _, m in ipairs(S.Dim or {}) do
-		for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.LocalTransparencyModifier = on and 0.72 or 0 end end
+-- see-through: what is being moved, where it stands; and what is over the floor one builds on, with what hangs on it
+local function fade()
+	local with, floor = S.Carry and S.Carry.With, S.Floor
+	if not with and not floor then return Fade.Set(nil) end
+	local parts, want = Mirror.State().Plan.Parts, {}
+	for _, m in ipairs(workspace.Placed:GetChildren()) do
+		local id = m:GetAttribute("CastleId") or tonumber(string.match(m:GetAttribute("ManHost") or "", "^Castle(%d+)$"))
+		if id and with and with[id] then
+			want[m] = BUILD.Fade.Carry
+		elseif id and floor and parts[id] and parts[id].Level > floor then
+			want[m] = BUILD.Fade.Above
+		end
 	end
-	if not on then S.Dim = nil end
+	Fade.Set(want)
 end
 
 local function nothing() -- no ghost
@@ -218,17 +238,18 @@ local function evaluate(force)
 			if os.clock() < S.Quiet[1] and (screenPoint() - S.Quiet[2]).Magnitude < WORK.Pull then return end
 			S.Quiet = nil
 		end
-		if UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and not S.From and ui.Over(screenPoint()) then
+		if UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and not S.From and not S.First and ui.Over(screenPoint()) then
 			if S.R then nothing() end
 			return
 		end
 	end
+	if S.First and (S.From or S.Aim or (screenPoint() - S.First).Magnitude >= WORK.Pull) then S.First = nil end
 	local st = Mirror.State()
 	local carry = S.Carry
 	local skip = carry and carry.With
 	-- (a phone: where it was tapped or pulled to; it stays there while the camera goes round)
 	local pos = S.World
-	if S.Aim or not pos then pos = pointed(skip) end
+	if S.Aim or not pos then pos = S.First and Vector3.zero or pointed(skip) end
 	if UIS.PreferredInput == Enum.PreferredInput.Touch then S.World, S.Aim = pos, nil end
 	if not pos then
 		if not S.R then return end
@@ -355,8 +376,8 @@ function Controller.Place()
 		parts[i] = e.Id and { Id = e.Id, Shape = e.To.Shape, X = e.To.X, Z = e.To.Z, Level = e.To.Level, Turn = e.To.Turn } or wire(e.To)
 	end
 	if carry then
-		dim(false)
 		S.Carry, S.Hand = nil, true
+		fade()
 	end
 	S.From, S.Cache, S.Pull = nil, nil, nil
 	local token = Mirror.Expect(changes)
@@ -534,8 +555,7 @@ end
 local function pick(id, shape) -- into your hand
 	S.Carry = { Id = id, Shape = shape or Mirror.State().Plan.Parts[id].Shape, With = riders(id) }
 	S.Turn = Mirror.State().Plan.Parts[id].Turn
-	S.Dim = modelsOf(S.Carry.With)
-	dim(true)
+	fade()
 	choose(nil)
 	S.Hand = false
 	S.Seen = nil
@@ -696,8 +716,8 @@ function Controller.Hold(shape)
 		return putAway()
 	end
 	if S.Carry then
-		dim(false)
 		S.Carry = nil
+		fade()
 	end
 	choose(nil)
 	S.From, S.Cache, S.Pull, S.Seen, S.LastRow, S.Quiet = nil, nil, nil, nil, nil, nil
@@ -751,6 +771,8 @@ function Controller.Floor(by)
 		S.Floor = now and now > 0 and now - 1 or nil
 	end
 	S.Seen = nil
+	fade()
+	Camera.Rise(S.Floor and S.Floor * LEVEL or nil)
 	if S.Floor ~= now then sfx("RollTick", { Volume = 0.4, Speed = by > 0 and 1.1 or 0.9 }) end
 end
 
@@ -910,11 +932,20 @@ local function words()
 end
 
 local function step(dt)
+	Fade.Step(dt)
 	if not S then
-		if not Ghost.Step(dt) then RunService:UnbindFromRenderStep("CastleBuild") end
+		if not Ghost.Step(dt) and os.clock() > closed + BUILD.Fade.Seconds + 0.1 then RunService:UnbindFromRenderStep("CastleBuild") end
 		return
 	end
 	local st = Mirror.State()
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local health = hum and hum.Health or 0
+	if st.Fight and Camera.On() and health < (S.Health or 0) - 0.5 then Controller.View(false) end -- (something bites you: back to yourself)
+	S.Health = health
+	if (S.Floor or S.Carry) and os.clock() > (S.Faded or 0) then -- (parts come and go, turrets are hung up)
+		S.Faded = os.clock() + 0.1
+		fade()
+	end
 	if S.Rolled then
 		rolledStep()
 	elseif S.Shape or S.Carry then
@@ -1012,6 +1043,7 @@ local KEYS = {
 	{ "Away", { Enum.KeyCode.ButtonB, Enum.KeyCode.Backspace }, function()
 		if S.Shape or S.Carry or S.Sel or S.Rolled and (S.Thing or not S.Hand) then Controller.Hold(nil) else Controller.Close() end
 	end },
+	{ "View", { Enum.KeyCode.V, Enum.KeyCode.ButtonL3 }, function() Controller.View() end },
 	{ "Next", { Enum.KeyCode.DPadRight }, function() Controller.Step(1) end },
 	{ "Last", { Enum.KeyCode.DPadLeft }, function() Controller.Step(-1) end },
 }
@@ -1076,6 +1108,52 @@ local function bind(on)
 	end
 end
 
+---------------------------------------------------------------- FROM ABOVE
+
+-- no jumping on a phone while one builds (the tick stands where that button is, and this hides it), nor while the camera is up
+local jumper = nil -- { humanoid, could it jump before }
+local function jumping(on)
+	if on and jumper then
+		pcall(function() jumper[1]:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumper[2]) end)
+		jumper = nil
+	elseif not on and not jumper then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not hum then return end
+		jumper = { hum, hum:GetStateEnabled(Enum.HumanoidStateType.Jumping) ~= false }
+		pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false) end)
+	end
+end
+
+local function feet() jumping(not S or not Camera.On() and UIS.PreferredInput ~= Enum.PreferredInput.Touch) end
+
+local function sides()
+	local rs, list = runState(), {}
+	for i = 1, tonumber(rs:GetAttribute("SidesOpen")) or 0 do
+		local at = SideRules.SpotOf(rs, i)
+		if at then table.insert(list, at) end
+	end
+	return list
+end
+
+local function newView()
+	local cam = workspace.CurrentCamera
+	return View.Open(Mirror.State().Plan.Parts, sides(), { Fov = cam.FieldOfView, Aspect = cam.ViewportSize.X / math.max(cam.ViewportSize.Y, 1) })
+end
+
+function Controller.View(up) -- nil: the other one
+	if up == nil then up = not (S and Camera.On()) end
+	if not (S and Mirror.State().Fight) then above = up end
+	if not S or up == Camera.On() then return end
+	if up then
+		Camera.Rise(S.Floor and S.Floor * LEVEL or nil)
+		Camera.Enter(lastView or newView())
+	else
+		lastView = Camera.Leave()
+	end
+	feet()
+	ui.View(Camera.On())
+end
+
 ---------------------------------------------------------------- OPEN, CLOSE
 
 local hidden = {} -- guis that are off while the screen is open
@@ -1101,36 +1179,37 @@ local function others(off)
 	end
 end
 
--- phones: the tick stands where the jump button is, so there is no jumping while one builds (which hides that button)
-local jumper = nil -- { humanoid, could it jump before }
-local function jumping(on)
-	if on and jumper then
-		pcall(function() jumper[1]:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumper[2]) end)
-		jumper = nil
-	elseif not on and not jumper then
-		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if not hum then return end
-		jumper = { hum, hum:GetStateEnabled(Enum.HumanoidStateType.Jumping) ~= false }
-		pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false) end)
-	end
-end
-
 function Controller.Open(shape)
 	if S or not Controller.On() or not canBuild() or not request then return end
 	Mirror.Listen()
 	S = { Turn = lastTurn, Hand = true, Open = os.clock() }
-	if UIS.PreferredInput == Enum.PreferredInput.Touch then
+	local thumbs = UIS.PreferredInput == Enum.PreferredInput.Touch
+	local first = next(Mirror.State().Plan.Parts) == nil
+	if first then lastView = nil end
+	local v = lastView or newView()
+	if thumbs then
 		local vp = workspace.CurrentCamera.ViewportSize
 		S.Aim = Vector2.new(vp.X / 2, vp.Y * 0.42)
-		jumping(false)
 	end
 	player:SetAttribute("CastleBuilding", true)
 	others(true)
 	ui.Rolled(false)
 	ui.Show(true)
 	ui.Act(nil)
+	ui.View(false)
 	fill()
-	Controller.Hold(shape or lastShape)
+	Ghost.Sides(sides())
+	if above and not Mirror.State().Fight then
+		Controller.View(true)
+		-- (the camera is still on its way: the first ghost doesn't wait for it)
+		if thumbs then S.Aim, S.World = nil, first and Vector3.zero or v.Near end
+	end
+	feet()
+	if first then -- nothing stands yet: the first part hangs in the middle, across the way the monsters come
+		S.Turn = View.Quarter(v.Yaw)
+		if not thumbs then S.First = screenPoint() end
+	end
+	Controller.Hold(shape or first and "Wall" or lastShape)
 	bind(true)
 	sfx("BuildOpen")
 	RunService:BindToRenderStep("CastleBuild", Enum.RenderPriority.Camera.Value + 2, step)
@@ -1139,7 +1218,9 @@ end
 function Controller.Close()
 	if not S then return end
 	if S.Rolled then putAway() end
-	if S.Carry then dim(false) end
+	Fade.Set(nil)
+	lastView = Camera.Leave(not canBuild()) or lastView
+	closed = os.clock()
 	bind(false)
 	Ghost.Clear()
 	table.clear(jobs)
@@ -1149,7 +1230,7 @@ function Controller.Close()
 	ui.Words(nil)
 	ui.Show(false)
 	others(false)
-	jumping(true)
+	feet()
 	player:SetAttribute("CastleBuilding", nil)
 	sfx("BuildClose")
 end
@@ -1166,7 +1247,7 @@ function Controller:Start()
 	ui = require(script.Parent.CastleBuildUI).Create({
 		Shape = Controller.Pick, Turn = Controller.Turn, Undo = function() Controller.Undo(true) end, Redo = function() Controller.Undo(false) end,
 		Done = Controller.Close, Floor = Controller.Floor, Place = Controller.Place, Act = Controller.Act, Grip = onGrip, Mark = Controller.Mark,
-		Over = function() if S then Controller.Side(not S.Rolled) end end, Item = Controller.Item, Page = function() ui.Page() end,
+		View = function() Controller.View() end, Over = function() if S then Controller.Side(not S.Rolled) end end, Item = Controller.Item, Page = function() ui.Page() end,
 		Sell = function()
 			Controller.Close()
 			require(script.Parent.InventoryController).Toggle("Structure")
@@ -1190,7 +1271,7 @@ function Controller:Start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			Controller.Release()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 and right then
-			if os.clock() - right[1] < 0.25 and (UIS:GetMouseLocation() - right[2]).Magnitude < WORK.Pull then Controller.Hold(nil) end
+			if os.clock() - right[1] < 0.25 and (UIS:GetMouseLocation() - right[2]).Magnitude + (Camera.On() and Camera.Dragged() or 0) < WORK.Pull then Controller.Hold(nil) end
 			right = nil
 		end
 	end)
@@ -1211,7 +1292,12 @@ function Controller:Start()
 		end
 	end)
 	runState():GetAttributeChangedSignal("State"):Connect(function()
-		if S and not canBuild() then Controller.Close() end
+		if canBuild() then return end
+		if S then Controller.Close() end
+		lastView = nil -- (the next castle is another one)
+	end)
+	runState():GetAttributeChangedSignal("SidesOpen"):Connect(function()
+		task.defer(function() if S then Ghost.Sides(sides()) end end)
 	end)
 	player.CharacterRemoving:Connect(Controller.Close)
 end
