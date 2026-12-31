@@ -32,7 +32,7 @@ return {
 			Flop = 5,             -- a white one flops on
 			Smoke = 5.5,          -- studs round where a black one goes up in smoke
 			Score = { Golden = 0.25, Off = 0.5 },
-			Camera = { Back = 9.5, Up = 6.6, Side = 0, Low = -62, High = 12 },
+			Camera = { Back = 8.5, Up = 8, Side = -5.6, Low = -62, High = 8 },
 		},
 	},
 }

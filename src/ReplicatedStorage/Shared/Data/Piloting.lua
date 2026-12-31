@@ -29,25 +29,32 @@ Piloting.Skill = { Keep = 3, Fall = 0.12, IdleFall = 0.5 }
 Piloting.Camera = {
 	In = 0.4, Out = 0.35,       -- seconds from your own camera to the pilot's and back
 	Fov = 70,
-	Mouse = 0.0042,             -- radians a pixel, times your own mouse sensitivity
-	Touch = 0.0062,             -- radians a pixel of a thumb's drag
+	Tilt = 2.5, TiltSmall = 5, SmallScreen = 500, -- degrees it looks lower, so what you play with is above the gauge (phones: fewer pixels high)
+	Hop = 0.16, HopMax = 4,     -- a cut to somewhere else goes over things: so high, by how far it is
+	Mouse = 0.0072,             -- radians a pixel (Roblox's own camera: 0.0087; your sensitivity setting is in the pixels already)
+	Touch = 0.011,              -- radians a pixel of a thumb's drag
+	Pitch = 0.75,               -- up and down: so much of that
 	Stick = 2.6,                -- radians a second, stick pushed all the way
 	Keys = 2.4,                 -- radians a second with A / D or the arrow keys
+	DeadZone = 0.14,            -- of a stick
+	LeverMouse = 60, LeverTouch = 42, -- pixels from the middle of a lever to its end
 	Wall = 1.2,                 -- studs it stays off a wall
+	RaiseDeg = 14, RaiseSteps = 4, RaiseSpeed = 6, -- something in the way: it goes up over it, in steps of so many degrees
 	KickBack = 11, KickDamp = 7, -- how fast a kick and a punch of the lens die down (a second)
 }
 
 -- what the pilot reads (Controllers.PilotHud; sizes at HUD scale 1)
 Piloting.Hud = {
 	DisplayOrder = 8,           -- as the manning caption
-	Width = 230, Bar = 12,      -- the gauge
-	Number = 30, NumberWidth = 78,
-	Word = 30, WordSeconds = 0.75,
-	Key = 24, Text = 13, KeyGap = 14,
-	Gap = 14,                   -- over the roll bar
-	Settle = 4, Settled = 0.55, -- seconds until the keys dim, and how much
-	Button = 112, Margin = 28, GetOff = 70,
+	Width = 252, Height = 38, Glass = 0.4, -- the gauge's pill
+	Bar = 14, Number = 28, NumberWidth = 92,
 	From = 1.5, To = 2.25,      -- the ends of the gauge
+	Bump = 1.18,                -- the number jumps as it goes up a good step
+	Word = 34, WordWide = 420, WordBig = 1.35, WordSeconds = 0.75, WordGap = 20,
+	Key = 24, Text = 13, KeyGap = 14, KeysGap = 6,
+	Gap = 14, GapPhone = 8,     -- over the roll bar
+	Settle = 4, Settled = 0.55, -- seconds until the keys dim, and how much
+	Button = 112, Margin = 28, GetOff = 70, ButtonText = 24,
 }
 
 return Piloting
