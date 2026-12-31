@@ -3,13 +3,16 @@
 -- its eaves, and doorways walled up by hand. Plain maths, no Instances. The server writes it on the part's model as one short text
 -- (attribute "Seams", Services.CastleService), so every client draws the same castle without working it out again.
 --
---   Of(ix, ways, id) -> looks        ix = CastleGraph.Index of the castle at home, ways = CastleWays.Of(ix, ...). In the shape's own
+--   Of(ix, ways, id, bars) -> looks  bars = the part's CastleWays.Bars in a fight (a side that is broken open there is a doorway too),
+--       ix = CastleGraph.Index of the castle at home, ways = CastleWays.Of(ix, ...). In the shape's own
 --       space (cells), for Util.CastleParts: Doors, Up, Down, Rails, Covered, Free, Pointed as in CastleWays' Cuts, and
 --         Joins = { [side] = { { a, b } } }     where a part of the same storey touches it
 --         Eaves = { [side] = { { a, b } } }     where a pointed roof can reach out over that side (of a round tower: [1] = the
 --                                               facets that can, as 0 = the middle of the front .. 15, each { j, j + 1 })
 --         Walled = { { side, first cell } }     ways that were shut by hand
 --         Legs = { { x, 0 or 1 } }              a bridge that stands on something: a pair of legs from x on (0) or up to x (1)
+--   Carry(now, id, more) -> text     what stands on it right now (now = CastleGraph's index of what stands): the boxes over it, in studs
+--       from the middle of its box, "x0,y0,z0,x1,y1,z1;..", for Util.CastleParts.Order; more = further boxes { x0 .. z1 } (its turrets)
 --   Text(looks) -> text, Read(text) -> looks or nil     the same, short
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
@@ -52,10 +55,16 @@ local function stretches(n: number, has) -- { { a, b } }: has(i) for i from 0 to
 	return list
 end
 
-function CastleSeams.Of(ix, ways, id)
+function CastleSeams.Of(ix, ways, id, bars)
 	local part, cuts = ix.Parts[id], ways.Cuts[id]
 	local S = B.Shapes[part.Shape]
 	local looks = { Doors = cuts.Doors, Up = cuts.Up, Down = cuts.Down, Rails = cuts.Rails, Covered = cuts.Covered, Free = cuts.Free, Pointed = cuts.Pointed, Joins = {}, Walled = {} }
+	for _, b in ipairs(bars or {}) do
+		if b.Cut then
+			looks.Doors = table.clone(looks.Doors)
+			table.insert(looks.Doors, { b.Side, b.From })
+		end
+	end
 	for _, t in ipairs(Graph.Touching(ix, part)) do
 		local s, a, b = toOwn(part, t.Side, t.From * STEP, (t.From + t.Count) * STEP)
 		looks.Joins[s] = looks.Joins[s] or {}
@@ -117,6 +126,33 @@ function CastleSeams.Of(ix, ways, id)
 		end
 	end
 	return looks
+end
+
+function CastleSeams.Carry(now, id, more): string
+	local part, out = now.Parts[id], {}
+	local S = B.Shapes[part.Shape]
+	local half, top = { S.Cells[1] / 2, S.Cells[3] / 2 }, S.Cells[2] / 2 * Data.Cube
+	local over, own, own2 = {}, Grid.Size(part.Shape, part.Turn)
+	for x = part.X, part.X + own - 1 do
+		for z = part.Z, part.Z + own2 - 1 do
+			local other = now.At[part.Level + 1] and now.At[part.Level + 1][Grid.Key(x, z)]
+			if other and over[other] == nil then over[other] = Graph.Below(now, now.Parts[other])[id] ~= nil end
+		end
+	end
+	for other, on in pairs(over) do
+		if not on then continue end
+		local p = now.Parts[other]
+		local w, d = Grid.Size(p.Shape, p.Turn)
+		local ax, az = Grid.ToLocal(part, p.X * STEP, p.Z * STEP)
+		local bx, bz = Grid.ToLocal(part, (p.X + w) * STEP, (p.Z + d) * STEP)
+		-- (as far as it lies over this one)
+		local x0, x1 = max(min(ax, bx) - half[1], -half[1]) * Data.Cube, min(max(ax, bx) - half[1], half[1]) * Data.Cube
+		local z0, z1 = max(min(az, bz) - half[2], -half[2]) * Data.Cube, min(max(az, bz) - half[2], half[2]) * Data.Cube
+		table.insert(out, ("%g,%g,%g,%g,%g,%g"):format(x0, top, z0, x1, top + B.Rows * Data.Cube, z1))
+	end
+	for _, b in ipairs(more or {}) do table.insert(out, ("%.1f,%.1f,%.1f,%.1f,%.1f,%.1f"):format(table.unpack(b))) end
+	table.sort(out)
+	return table.concat(out, ";")
 end
 
 ---------------------------------------------------------------- as a text

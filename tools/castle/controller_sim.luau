@@ -65,6 +65,9 @@ local function check(ok, text)
 end
 
 ------------------------------------------------------------------------------------------ a made-up Roblox
+local function yawOf(cf): number -- as CFrame.Angles(0, yaw, 0)
+	return math.atan2(cf.LookVector.X * -1, -cf.LookVector.Z)
+end
 local COST = { Look = 0.03, Write = 0.002, Move = 0.0005 } -- ms
 local function world(options)
 	local looks, slow = 0, options.Slow or 1
@@ -197,9 +200,10 @@ local function world(options)
 		local list = table.clone(rest)
 		table.insert(list, 1, first)
 		for _, p in ipairs(list) do
-			local off = p.CFrame.Position - at.Position
+			local off, turn = at:PointToObjectSpace(p.CFrame.Position), yawOf(p.CFrame) - yawOf(at)
+			local c, s = math.cos(turn), math.sin(turn)
 			for _, b in ipairs(p.Boxes or { { 0, 0, 0, p.Size.X, p.Size.Y, p.Size.Z, p.Color } }) do
-				table.insert(boxes, { b[1] + off.X, b[2] + off.Y, b[3] + off.Z, b[4], b[5], b[6], b[7] })
+				table.insert(boxes, { b[1] * c + b[3] * s + off.X, b[2] + off.Y, b[3] * c - b[1] * s + off.Z, b[4], b[5], b[6], b[7], nil, (b[9] or 0) + turn })
 			end
 		end
 		u.Raw.P.CFrame, u.Raw.P.Material, u.Raw.P.Boxes, u.Raw.P.TriangleCount = at, first.Material, boxes, #boxes * 12
@@ -259,9 +263,10 @@ local function world(options)
 	local shared = node("Shared")
 	rs.Raw.Kids[shared] = true
 	local data, util = under(shared, "Data"), under(shared, "Util")
-	under(data, "CastleParts", "src/ReplicatedStorage/Shared/Data/CastleParts.lua")
-	under(util, "CastleParts", "src/ReplicatedStorage/Shared/Util/CastleParts.lua")
-	under(util, "CastleMasonry", "src/ReplicatedStorage/Shared/Util/CastleMasonry.lua")
+	for _, name in ipairs({ "CastleParts", "GameConfig" }) do under(data, name, "src/ReplicatedStorage/Shared/Data/" .. name .. ".lua") end
+	for _, name in ipairs({ "CastleParts", "CastleMasonry", "CastleLay", "CastleGrid", "CastleGraph", "CastleShapes", "CastleSeams", "CastleBody", "CastleWays", "MountMath" }) do
+		under(util, name, "src/ReplicatedStorage/Shared/Util/" .. name .. ".lua")
+	end
 	if options.Furniture then under(util, "CastleFurniture", options.Furniture) end
 	if options.Furniture and not options.Furniture:find("fake") then
 		under(data, "CastleFurniture", "src/ReplicatedStorage/Shared/Data/CastleFurniture.lua")
@@ -273,7 +278,7 @@ local function world(options)
 	services.ReplicatedStorage = rs
 	local controllers = node("Controllers")
 	local folder = under(controllers, "CastleCubes")
-	for _, n in ipairs({ "Pool", "Bake", "Draw", "Decor", "Movers", "Fx", "Meter" }) do under(folder, n, base .. "CastleCubes/" .. n .. ".lua") end
+	for _, n in ipairs({ "Pool", "Bake", "Draw", "Bars", "Decor", "Movers", "Fx", "Meter" }) do under(folder, n, base .. "CastleCubes/" .. n .. ".lua") end
 	local main = under(controllers, "CastleCubesController", base .. "CastleCubesController.lua")
 	W.Lines = {}
 	local runState = newInstance("Folder")
@@ -352,7 +357,7 @@ local function world(options)
 	local holder = newInstance("Folder")
 	holder.Parent = workspace
 	function W:Part(shape, style, seed, roof, cf, health, carry, ways) -- ways = { open sides, hatch, hole in the floor }
-		local n, cube = W.Data.Shapes[shape].Cells, W.Data.Cube
+		local n, cube = W.Data.Build.Shapes[shape].Cells, W.Data.Cube
 		local size = Vector3.new(n[1] * cube, n[2] * cube, n[3] * cube)
 		local m, box = newInstance("Model"), newInstance("Part")
 		box.Raw.P.Size, box.Raw.P.CFrame = size, cf * CFrame.new(0, size.Y / 2, 0)
@@ -395,27 +400,29 @@ end
 
 ------------------------------------------------------------------------------------------ what is on the screen
 local AWAY = 6000
--- every box drawn near a castle part that lies straight in it, in the part's space, sorted into its cells: { x, y, z, sx, sy, sz, color }
+-- every box drawn near a castle part that stands upright, in the part's space, sorted into its cells:
+-- { x, y, z, half sizes, color, cosine and sine of its turn }
 local function boxesOf(W, rec)
-	local cube, n = W.Data.Cube, rec.Cubes.Cells
+	local cube, n = W.Data.Cube, rec.Plan.Cells
 	local cells = {}
 	local folder = W.Workspace:FindFirstChild("CastleCubes")
 	if not folder then return cells end
-	local right, up, back = rec.CF.RightVector, rec.CF.UpVector, -rec.CF.LookVector
+	local up, own = rec.CF.UpVector, yawOf(rec.CF)
 	for p in pairs(folder.Raw.Kids) do
 		local cf = p.CFrame
-		-- (rx, rz) = its right side in the part's space: straight, or turned by quarters as the sides of a room are
-		local rx, rz = cf and cf.RightVector:Dot(right) or 0, cf and cf.RightVector:Dot(back) or 0
-		if cf and cf.Position.Y < AWAY and (math.abs(rx) > 0.99999 or math.abs(rz) > 0.99999) and cf.UpVector:Dot(up) > 0.99999 then
+		if cf and p.Name ~= "RoomLight" and cf.Position.Y < AWAY and cf.UpVector:Dot(up) > 0.99999 then
 			local at = rec.CF:PointToObjectSpace(cf.Position)
 			if math.abs(at.X) < 20 and math.abs(at.Z) < 20 and math.abs(at.Y) < 24 then
-				rx, rz = math.round(rx), math.round(rz)
+				local yaw = yawOf(cf) - own
+				local rc, rs = math.cos(yaw), math.sin(yaw)
 				for _, b in ipairs(p.Boxes or { { 0, 0, 0, p.Size.X, p.Size.Y, p.Size.Z, p.Color } }) do
-					local x, y, z = at.X + b[1] * rx - b[3] * rz, at.Y + b[2], at.Z + b[1] * rz + b[3] * rx
-					local box = { x, y, z, (rx ~= 0 and b[4] or b[6]) / 2, b[5] / 2, (rx ~= 0 and b[6] or b[4]) / 2, b[7] }
-					for cx = math.floor((x - box[4]) / cube + n[1] / 2), math.floor((x + box[4]) / cube + n[1] / 2) do
+					local x, y, z = at.X + b[1] * rc + b[3] * rs, at.Y + b[2], at.Z + b[3] * rc - b[1] * rs
+					local c, s = math.cos(yaw + (b[9] or 0)), math.sin(yaw + (b[9] or 0))
+					local box = { x, y, z, b[4] / 2, b[5] / 2, b[6] / 2, b[7], c, s }
+					local ex, ez = math.abs(c) * box[4] + math.abs(s) * box[6], math.abs(s) * box[4] + math.abs(c) * box[6]
+					for cx = math.floor((x - ex) / cube + n[1] / 2), math.floor((x + ex) / cube + n[1] / 2) do
 						for cy = math.floor((y - box[5]) / cube + n[2] / 2), math.floor((y + box[5]) / cube + n[2] / 2) do
-							for cz = math.floor((z - box[6]) / cube + n[3] / 2), math.floor((z + box[6]) / cube + n[3] / 2) do
+							for cz = math.floor((z - ez) / cube + n[3] / 2), math.floor((z + ez) / cube + n[3] / 2) do
 								local k = (cx + 8) + (cy + 8) * 64 + (cz + 8) * 4096
 								local list = cells[k]
 								if list then list[#list + 1] = box else cells[k] = { box } end
@@ -434,19 +441,23 @@ local WAYS = { { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 
 -- any box round its middle). No cube that has gone is drawn. -> { missing, doubled, ghosts, rough = cubes in rough boxes }
 local function look(W, m, colours)
 	local rec = W.Recs[m]
-	local cubes = rec.Cubes
+	local cubes = rec.Cubes or W.Util.Fill(rec.Plan) -- (a whole part has none in memory)
 	local cells, cube, n = boxesOf(W, rec), W.Data.Cube, cubes.Cells
 	local found = { Missing = 0, Doubled = 0, Ghosts = 0, Rough = 0, Seen = 0 }
 	local still = W.Movers.Count() == 0 and not rec.Leaving
-	local function hits(cx, cy, cz, px, py, pz, color, way, face, slack)
+	-- boxes round the point p (studs, in the part's space), of that colour, whose side that looks along `out` lies at `face`
+	local function hits(px, py, pz, color, out, face, slack)
 		local c, e = 0, slack or 1e-4
+		local cx, cy, cz = math.floor(px / cube + n[1] / 2), math.floor(py / cube + n[2] / 2), math.floor(pz / cube + n[3] / 2)
 		for _, b in ipairs(cells[(cx + 8) + (cy + 8) * 64 + (cz + 8) * 4096] or {}) do
-			if math.abs(b[1] - px) < b[4] + e and math.abs(b[2] - py) < b[5] + e and math.abs(b[3] - pz) < b[6] + e
+			local dx, dz = px - b[1], pz - b[3]
+			if math.abs(b[2] - py) < b[5] + e and math.abs(dx * b[8] - dz * b[9]) < b[4] + e and math.abs(dx * b[9] + dz * b[8]) < b[6] + e
 				and (not color or b[7] == color) then
 				local ok = true
-				if way then
-					local axis = (way + 1) // 2
-					ok = math.abs(b[axis] + b[axis + 3] * (way % 2 == 1 and -1 or 1) - face) < 2e-3
+				if out then
+					local lx, lz = math.abs(out[1] * b[8] - out[3] * b[9]), math.abs(out[1] * b[9] + out[3] * b[8])
+					local half = out[2] ~= 0 and b[5] or lx > lz and b[4] or b[6]
+					ok = (out[2] ~= 0 or math.max(lx, lz) > 0.9999) and math.abs(b[1] * out[1] + b[2] * out[2] + b[3] * out[3] + half - face) < 2e-3
 				end
 				if ok then c += 1 end
 			end
@@ -456,37 +467,41 @@ local function look(W, m, colours)
 	for i = 1, cubes.N do
 		local s = cubes.Of[i]
 		local st = cubes.Stones[s]
-		local x, y, z, sx, sy, sz = W.Util.CubeFrame(cubes, i)
+		local x, y, z, sx, sy, sz, yaw = W.Util.CubeFrame(cubes, i)
 		local cx, cy, cz = cubes.X[i], cubes.Y[i], cubes.Z[i]
-		if not rec.Present[i] then
-			if still and hits(cx, cy, cz, x, y, z) > 0 then found.Ghosts += 1 end
+		local k = cubes.SectionOf[s]
+		local l = cubes.Sections[k].Look
+		if cubes.Looks[l].Lift then y += math.min(rec.Raised, cubes.Looks[l].Lift) * cube end
+		if rec.Cubes and not rec.Present[i] then
+			if still and hits(x, y, z) > 0 then found.Ghosts += 1 end
 		elseif (not st.Hidden or rec.Shown[s]) and not rec.Crooked[i] then
 			found.Seen += 1
-			local k = cubes.SectionOf[s]
-			local l = cubes.Sections[k].Look
 			local whole = rec.Copy[l]
 			if rec.One[i] == nil and ((whole and whole.Rough) or rec.Sec[k].Mode == "rough" or (st.Hidden and rec.Sec[k].Laid)) then
 				found.Rough += 1
-				if hits(cx, cy, cz, x, y, z, nil, nil, nil, 0.1) == 0 then -- (rough boxes lie back at most 0.4)
+				if hits(x, y, z, nil, nil, nil, 0.1) == 0 then -- (rough boxes lie back at most 0.4)
 					found.Missing += 1
 					found.First = found.First or ("%s at %d,%d,%d (rough)"):format(st.Role, cx, cy, cz)
 				end
 			else
-				local px, py, pz, way, face = x, y, z, nil, nil
+				local px, py, pz, out, face = x, y, z, nil, nil
 				for w = 1, 6 do
 					local d = WAYS[w]
-					if st.Out // 2 ^ (w - 1) % 2 == 1 and not cubes.At(cx + d[1], cy + d[2], cz + d[3]) then
-						px, py, pz = x + d[1] * (sx / 2 - 0.02), y + d[2] * (sy / 2 - 0.02), z + d[3] * (sz / 2 - 0.02)
-						way, face = w, (w <= 2 and x + d[1] * sx / 2) or (w <= 4 and y + d[2] * sy / 2) or z + d[3] * sz / 2
+					if st.Out // 2 ^ (w - 1) % 2 == 1 and not cubes.At(cx + d[1], cy + d[2], cz + d[3], st.F) then
+						local half = (w <= 2 and sx or w <= 4 and sy or sz) / 2
+						local c, t = math.cos(yaw or 0), math.sin(yaw or 0)
+						out = { d[1] * c + d[3] * t, d[2], d[3] * c - d[1] * t }
+						px, py, pz = x + out[1] * (half - 0.02), y + out[2] * (half - 0.02), z + out[3] * (half - 0.02)
+						face = x * out[1] + y * out[2] + z * out[3] + half
 						break
 					end
 				end
 				local one = rec.One[i]
 				-- (nothing of it shows and it is in a mesh: the mesh leaves out what is behind the mortar)
-				local c = not way and (whole or rec.Sec[k].Mode == "mesh") and 1 or hits(cx, cy, cz, px, py, pz, colours and not (one and one.Flash) and W.Util.StoneColor(cubes, s) or nil, way, face)
+				local c = not out and (whole or rec.Sec[k].Mode == "mesh") and 1 or hits(px, py, pz, colours and not (one and one.Flash) and W.Util.StoneColor(cubes, s) or nil, out, face)
 				if c == 0 then
 					found.Missing += 1
-					found.First = found.First or ("%s at %d,%d,%d (%s)"):format(st.Role, cx, cy, cz, tostring(rec.Sec[k].Mode))
+					found.First = found.First or ("%s at %d,%d,%d%s (%s)"):format(st.Role, cx, cy, cz, st.F and " of grid " .. st.F or "", tostring(rec.Sec[k].Mode))
 				elseif c > 1 then
 					found.Doubled += 1
 					found.Twice = found.Twice or ("%s at %d,%d,%d (%s%s)"):format(st.Role, cx, cy, cz, tostring(rec.Sec[k].Mode), one and ", a cube of its own" or "")
@@ -499,7 +514,8 @@ end
 -- Is what this part should look like on the screen? (What there is no time for in a frame is drawn in the next ones, the
 -- longest waiting first.)
 local function done(rec)
-	return not rec.More and not rec.Queued and next(rec.DirtySec) == nil and next(rec.DirtyStone) == nil
+	return not rec.More and not rec.Queued and not rec.New and not rec.Hungry and next(rec.DirtySec) == nil and next(rec.DirtyStone) == nil
+		and (rec.Cubes ~= nil or rec.Model:GetAttribute("Health") == rec.Model:GetAttribute("MaxHealth"))
 end
 local PATIENCE = 60 -- seconds of the game
 local longest = 0 -- the longest wait

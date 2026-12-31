@@ -11,6 +11,8 @@
 -- Without the furniture module (or if it fails) rooms are empty; nothing else changes.
 --   Decor.Set(rec)            a part was drawn anew, or its Theme or Tier changed
 --   Decor.Update(rec, rest)   its cubes went or came back; rest = nothing about it is changing any more
+--   Decor.Pose(rec)           it falls (rec.Drop), or is hidden or shown again (rec.Held)
+--   Decor.Moved(rec, by)      it lies somewhere else now
 --   Decor.Drop(rec)           the part is gone
 --   Decor.Step(dt) once a frame before Pool.Flush while Decor.Busy(); Decor.Wake = function() that makes that happen
 --   Decor.Count() -> pieces drawn. Decor.Rooms, Decor.Moving = Data.CastleParts.Quality of this machine
@@ -62,8 +64,11 @@ local function ask(name: string, ...)
 end
 
 ---------------------------------------------------------------- one piece
--- pc = { Rec, Piece, CF = its place in the world, Cells = { cube }, State = "there" | "gone", Copy = { o }?, From, Solid }
+-- pc = { Rec, Piece, CF = its place in the world, Cells = { { x, y, z } }, Found = { cube } of them once the part has its cubes,
+--   State = "there" | "gone", Copy = { o }?, From, Solid }
 local function place(pc, cf: CFrame)
+	local rec = pc.Rec
+	if rec.Held then cf = Pool.Away elseif rec.Drop ~= 0 then cf += Vector3.new(0, rec.Drop, 0) end
 	for n, o in ipairs(pc.Copy) do Pool.Place(o, cf * pc.From[n].Off) end
 end
 
@@ -157,8 +162,8 @@ end
 -- What stands in a room is worked out over a few frames (Data.Bake.Slice seconds in each). false: the room went meanwhile
 local function furnish(room): boolean
 	local rec = room.Rec
-	local cubes, m = rec.Cubes, rec.Model
-	local inside = CastleParts.Inside(cubes.Shape)
+	local plan, m, ways = rec.Plan, rec.Model, room.Ways
+	local inside = ways and CastleParts.Inside(plan.Shape)
 	local pieces, began = {}, os.clock()
 	if not inside then
 		room.Pieces = pieces
@@ -170,7 +175,7 @@ local function furnish(room): boolean
 			began = os.clock()
 		end
 	end
-	local style, tier, ways = cubes.Style, m:GetAttribute("Tier") or 1, cubes.Ways
+	local style, tier = plan.Style, m:GetAttribute("Tier") or 1
 	local list = ask("Room", {
 		Size = inside.Size, Wall = inside.Wall, Floor = inside.Floor, Ground = inside.Ground, Window = inside.Window, Beams = inside.Beams,
 		Style = style, Tier = tier, Open = ways, Hatch = (ways.Hatch or ways.HatchBelow) and inside.HatchAt or nil, Pause = pause,
@@ -180,12 +185,7 @@ local function furnish(room): boolean
 		if rooms[rec] ~= room then return false end
 		local piece = ask("Piece", r.Id, r.Style, r.Tier)
 		if piece then
-			local cells = {}
-			for _, c in ipairs(r.Cells or {}) do
-				local i = cubes.At(c[1], c[2], c[3])
-				if i then table.insert(cells, i) end
-			end
-			table.insert(pieces, { Rec = rec, Piece = piece, CF = rec.CF * r.CF, Cells = cells, State = "there" })
+			table.insert(pieces, { Rec = rec, Piece = piece, CF = rec.CF * r.CF, Cells = r.Cells or {}, State = "there" })
 		end
 	end
 	if rooms[rec] ~= room then return false end
@@ -194,11 +194,18 @@ local function furnish(room): boolean
 end
 
 local function held(pc): number -- the share of what it stands on or hangs from that is there
-	local present, n = pc.Rec.Present, #pc.Cells
-	if pc.Rec.Count == 0 then return 0 end
+	local rec = pc.Rec
+	local present, cubes = rec.Present, rec.Cubes
+	if rec.Count == 0 then return 0 end
+	if not cubes then return 1 end -- (it is whole)
+	if pc.For ~= cubes then
+		pc.For, pc.Found = cubes, {}
+		for _, c in ipairs(pc.Cells) do table.insert(pc.Found, (cubes.At(c[1], c[2], c[3]))) end
+	end
+	local n = #pc.Found
 	if n == 0 then return pc.Rec.Count == pc.Rec.N and 1 or pc.Rec.Count / pc.Rec.N end
 	local here = 0
-	for _, i in ipairs(pc.Cells) do if present[i] then here += 1 end end
+	for _, i in ipairs(pc.Found) do if present[i] then here += 1 end end
 	return here / n
 end
 
@@ -333,11 +340,50 @@ function Decor.Drop(rec)
 	rooms[rec] = nil
 end
 
+-- The ways of a room as CastleFurniture wants them. nil: it can't furnish round those
+local function waysOf(rec)
+	local ways, n = rec.Ways, rec.Plan.Cells[1]
+	if rec.Plan.Shape ~= "Room" then return nil end
+	local out = {}
+	for _, d in ipairs(ways.Doors or {}) do
+		if d[2] ~= (n - Data.Build.Door.Width) // 2 then return nil end
+		out[d[1]] = true
+	end
+	for name, list in pairs({ Hatch = ways.Up or {}, HatchBelow = ways.Down or {} }) do
+		for _, h in ipairs(list) do
+			if h[1] ~= n - 2 - Data.Build.Hatch or h[2] ~= h[1] then return nil end
+			out[name] = true
+		end
+	end
+	return out
+end
+
 function Decor.Set(rec)
+	local m = rec.Model
+	local ways = waysOf(rec)
+	local key = ways and table.concat({ rec.Plan.Style, tostring(m:GetAttribute("Tier")), tostring(m:GetAttribute("Theme")), tostring(m:GetAttribute("Seed")),
+		tostring(ways[1]), tostring(ways[2]), tostring(ways[3]), tostring(ways[4]), tostring(ways.Hatch), tostring(ways.HatchBelow) }, "|")
+	if key and rooms[rec] and rooms[rec].Key == key then return end -- (only what lies round it has changed)
 	Decor.Drop(rec)
-	if not rec.Cubes.Hollow then return end
-	rooms[rec] = { Rec = rec, Shown = false }
+	if not key then return end
+	rooms[rec] = { Rec = rec, Shown = false, Key = key, Ways = ways }
 	watch()
+end
+
+function Decor.Pose(rec) -- it falls, or is hidden or shown again
+	local room = rooms[rec]
+	for _, pc in ipairs(room and room.Pieces or {}) do
+		if pc.Copy and not pc.Moves then place(pc, pc.CF) end
+	end
+end
+
+function Decor.Moved(rec, by: CFrame) -- it lies somewhere else
+	local room = rooms[rec]
+	for _, pc in ipairs(room and room.Pieces or {}) do
+		pc.CF = by * pc.CF
+		if pc.Solid then pc.Solid.CFrame = by * pc.Solid.CFrame end
+	end
+	Decor.Pose(rec)
 end
 
 function Decor.Update(rec, rest: boolean)

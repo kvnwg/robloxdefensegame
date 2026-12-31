@@ -5,6 +5,7 @@
 --     (placed twice in a frame, the last one counts; Resize -> true when it wasn't that size)
 --   Pool.Later(o, sx, sy, sz, color) -> true when it wasn't that size   Resize and Paint, but the part only changes with
 --   Pool.Settle(o)          (o.Shown = it is on the screen: CastleCubes.Draw's mark)
+--   Pool.Dress(o, holder?, faded?)   the part goes into that Model and is that see-through; without them as it was made
 --   Pool.Give(o)          back to the pool; it can be taken again at once
 --   Pool.Flush()          once a frame, after everything else
 --   Pool.Trim(keep, most)   destroys the free ones above `keep`, at most `most`; right after a Flush
@@ -101,6 +102,13 @@ function Pool.Place(o, cf: CFrame)
 	moves += 1
 	o.Frame, o.Slot = frame, moves
 	moveParts[moves], moveTo[moves] = o.P, cf
+end
+
+function Pool.Dress(o, holder: Instance?, faded: number?)
+	local to = holder or Pool.Folder()
+	if o.P.Parent ~= to then o.P.Parent = to end
+	o.P.LocalTransparencyModifier = faded or 0
+	o.Dressed = (holder or faded) and true or nil
 end
 
 function Pool.Wrap(part: BasePart)

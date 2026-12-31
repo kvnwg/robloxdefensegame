@@ -186,6 +186,22 @@ return {
 		Spare = 45, Fill = 0.85, -- parts kept free under Quality.Singles; a broken section is drawn stone by stone while no more
 		-- than this share of the rest is used (stones break into more pieces later on)
 		Slice = 0.003, -- seconds a frame for all of this: what doesn't fit waits for the next frame, the longest waiting first
+		Forget = 12, -- seconds a part has to be whole and quiet until its single cubes go (1 to 2 MB each)
+	},
+	-- A whole part that comes down (what held it up broke) or goes back up after the wave, and how one arrives that somebody else
+	-- or a saved design puts up
+	Drop = {
+		Gravity = 110, Longest = 1.1, -- studs/s2; seconds at most
+		UpSeconds = 0.8, -- back up to its place
+		Dip = 0.5, DipSeconds = 0.22, -- studs it sinks in as it lands, and springs back
+		From = 14, Every = 0.05, -- arriving: from so many studs up, one after the other (seconds; the lowest first)
+		Fresh = 2, -- seconds after it was built that a part counts as new
+	},
+	-- What slides: a gate's grate and the bars in a doorway whose other side is down
+	Slide = {
+		Every = 0.12, -- seconds between two looks at who is near
+		Seconds = 0.45, -- all the way up or down
+		Near = 9, Clear = 16, -- in a fight it goes up for this player within Near studs, unless a monster is within Clear studs
 	},
 	Fall = {
 		Gravity = 62, -- studs/s2
@@ -203,10 +219,12 @@ return {
 	Fx = {
 		Far = 220, -- studs from the camera: farther (or off screen) cubes just go and come, no flying ones
 		Near = 40, -- closer than this counts as on screen
-		DustEvery = 0.12, DustPuffs = 6, Dust = 7, -- seconds between puffs, puffs that can hang at once, particles each
+		DustEvery = 0.12, DustPuffs = 12, Dust = 7, -- seconds between puffs, puffs that can hang at once, particles each
 		SoundEvery = 0.16,
 		BreakSound = "Break", BreakVolume = 0.6, -- names in Data.Audio.Sfx; volumes x theirs
 		BuildSound = "AssembleTick", BuildVolume = 0.5, DoneSound = "AssembleLock", DoneVolume = 0.6,
+		LandSound = "LogThud", LandVolume = 1, LandDust = 16, -- a whole part comes down
+		SlideSound = "AssembleStart", SlideVolume = 0.35, ClangSound = "AssembleLock", ClangVolume = 0.45, -- grates and bars
 	},
 
 	-- The meshes of whole parts and whole sections (Controllers.CastleCubes.Bake). They are made in Studio by
@@ -219,7 +237,10 @@ return {
 		Merge = true, -- merge on the player's machine what isn't baked
 		Most = 90, -- boxes in one merge (a piece of furniture with more becomes two parts)
 		Gap = 0.05, -- seconds between two of those
-		Slice = 0.002, -- seconds a frame for working out new looks
+		Slice = 0.002, Many = 6, ManySlice = 0.005, -- seconds a frame for working out new looks; with so many parts waiting
+		Wait = 6, -- seconds a part keeps its old looks at most while its new ones are being merged
+		-- which looks these are: tools/castle/looks_tests.luau works it out again and says what belongs here when a look has changed
+		Version = 0,
 	},
 
 	-- Caps by quality: High = the player's graphics slider at 8 or more, Low = Settings > Performance, Phone = touch only.

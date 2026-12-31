@@ -33,6 +33,7 @@
 --     CastleParts.Print(plan, look, pause?) -> a number that changes when they change
 --   CastleParts.Plain(cubes, k, standing?, shown?, only?) -> the same as few boxes as possible, one per role: when nothing can be
 --     merged (only = just the hidden stones in shown, that a break beside them laid open)
+--     CastleParts.Rough(plan, look) -> the same for a whole look, in studs from the look's own corner
 --   CastleParts.Order(cubes, hits, carried, standing?, pause?) -> order: the order the standing cubes go in, first to go first,
 --     so that nothing ever floats (see Supports). order.Last = how many of the last ones stay until 0 health
 --     hits = { Vector3 } and carried = { { Min, Max } } (the boxes of what stands on it or hangs on its sides), in studs
@@ -898,6 +899,13 @@ function CastleParts.Plain(cubes, k: any, standing: { [number]: boolean }?, show
 		result[b] = { x, y, z, sx, sy, sz, CastleParts.Color(cubes.Style, role, 1), role == "Window", yaw }
 	end
 	return result
+end
+
+-- a whole look the same way, from the look's own corner like its meshes (the same list every time: don't change it)
+function CastleParts.Rough(plan, l: number)
+	local a = aloneOf(plan, l)
+	a.Rough = a.Rough or CastleParts.Plain(a, a.Looks[1].Sections)
+	return a.Rough
 end
 
 ---------------------------------------------------------------- crumbling

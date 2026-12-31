@@ -31,6 +31,7 @@
 -- UserId of who built it), BuiltAt (server time, when it was put there), Shape, Style, Roof (as it looks now: no pointed one under a turret), Seed, Theme, Tier, PartX, PartZ, PartLevel, PartTurn (at home), PartNow (the storey it lies on now),
 -- Health, MaxHealth, LastHit, Doors ("side:first cell;..."), Keep, Open, Hatch, HatchBelow, Ladders ("x,z,side;..."), Holes,
 -- Bars ("side:first cell:1 = a player gets through;..."), FallDrop and FallAt (studs, server time: it came down)
+-- For what is drawn: Seams (what lies round it: Util.CastleSeams), Carry (what stands on it), Lids (hatches whose ladder is down)
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -43,6 +44,7 @@ local Grid = require(Util:WaitForChild("CastleGrid"))
 local Graph = require(Util:WaitForChild("CastleGraph"))
 local Ways = require(Util:WaitForChild("CastleWays"))
 local State = require(Util:WaitForChild("CastleState"))
+local Seams = require(Util:WaitForChild("CastleSeams"))
 local Body = require(Util:WaitForChild("CastleBody"))
 local Plan = require(Util:WaitForChild("CastlePlan"))
 local History = require(Util:WaitForChild("CastleHistory"))
@@ -306,6 +308,21 @@ local function refresh()
 			m:SetAttribute("Ladders", table.concat(ladders, ";"))
 			m:SetAttribute("Holes", table.concat(holes, ";"))
 			m:SetAttribute("Bars", table.concat(shown, ";"))
+			-- for what is drawn (Controllers.CastleCubesController): lids on hatches whose ladder is down, what lies round it, and
+			-- what stands on it
+			local lids, load = {}, {}
+			for _, b in ipairs(list) do
+				for _, h in ipairs(b.Down and cuts.Down or {}) do
+					if h.Key == b.Key then table.insert(lids, ("%g,%g"):format(h[1], h[2])) end
+				end
+			end
+			for _, ch in ipairs(rec.Obj and turretsOn(rec) or {}) do
+				local at, half = rec.Cells.CFrame:PointToObjectSpace(ch.CFrame.Position), ch.Size / 2
+				table.insert(load, { at.X - half.X, at.Y - half.Y, at.Z - half.Z, at.X + half.X, at.Y + half.Y, at.Z + half.Z })
+			end
+			m:SetAttribute("Lids", table.concat(lids, ";"))
+			m:SetAttribute("Seams", Seams.Text(Seams.Of(ix, ways, id, list)))
+			if rec.Obj then m:SetAttribute("Carry", Seams.Carry(st.Now, id, load)) end
 			if rec.Obj then
 				local sig = text(cuts) .. text(list)
 				if sig ~= rec.Sig then build(rec, cuts, list, sig) end
