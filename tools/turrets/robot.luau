@@ -376,6 +376,85 @@ function Brains.JunkCannon(W, obj, how, rng)
 	end
 end
 
+-- throws it on as soon as somebody has it, and always to the thickest of those who haven't had it; or a while later, to anybody
+function Brains.HotPotato(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, at, down, click, who = nil, nil, nil, false, nil, nil
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, R = t.A.Pilot, t.Rally
+		local step = R and R.No .. "." .. R.N or "none"
+		if down then
+			down = false
+			return { X = x, Y = z, Down = false }
+		end
+		if step ~= at or not who or who.Health <= 0 then
+			at, who = step, nil
+			local list, fresh = R and t:Near(R.At, P.Reach) or t:Seen(), {}
+			for _, m in ipairs(list) do if m.Health > 0 and not (R and (m == R.M or R.Had[m])) then table.insert(fresh, m) end end
+			if #fresh == 0 then fresh = list end
+			if #fresh > 0 then
+				who = fresh[1 + math.floor(rng:NextNumber() * #fresh * 0.999)]
+				if perfect then
+					local bx, bz = thick(fresh, 9)
+					local best
+					for _, m in ipairs(fresh) do
+						local d = (m.Position.X - bx) ^ 2 + (m.Position.Z - bz) ^ 2
+						if d < (best or math.huge) then who, best = m, d end
+					end
+				end
+			end
+			click = now + (perfect and 0.14 or 0.28 + 0.55 * rng:NextNumber() + (rng:NextNumber() < 0.08 and 1 or 0))
+		end
+		if who then
+			local off = perfect and 0 or 1.5
+			x, z = who.Position.X - t.Foot.X + off * (rng:NextNumber() - 0.5), who.Position.Z - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+		end
+		if not x then return nil end
+		if click and now >= click then down, click = true, not R and now + 0.6 or nil end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
+-- taps on the beat with the light on the thickest place; or a little beside it, and sometimes not at all
+function Brains.DiscoBall(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local BPS = W.req("ReplicatedStorage/Shared/Data/TurretShow").Held.BeatsPerSecond
+	local perfect = how == "Perfect"
+	local x, z, look, down, beat, off = nil, nil, 0, false, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.6)
+			local bx, bz = thick(t:Seen(), P.Flash)
+			if bx then
+				local o = perfect and 0 or 9
+				x, z = bx - t.Foot.X + o * (rng:NextNumber() - 0.5), bz - t.Foot.Z + o * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then return nil end
+		local hear = now + 1e6 -- (the server's time: harness.luau)
+		if down then
+			down = false
+		else
+			if not beat then
+				local _, n = M.OffBeat(hear, BPS)
+				beat = n + 1
+			end
+			if hear >= beat / BPS + off then
+				down = perfect or rng:NextNumber() > 0.1
+				beat += 1
+				off = perfect and -0.01 or 0.07 * (rng:NextNumber() + rng:NextNumber() + rng:NextNumber() - 1.5) / 0.5
+				if hear >= beat / BPS + off then beat = nil end
+			end
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

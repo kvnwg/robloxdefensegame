@@ -11,7 +11,7 @@ local Cockpit = require("./cockpit")
 local Replay = require("./replay")
 local Enum, Vector3 = roblox.Enum, roblox.Vector3
 local DT = 1 / 60
-local WAYS = { "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman", "JackInTheBox", "HornetHive", "FrogKing", "MonsterFlinger", "JunkCannon" }
+local WAYS = { "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman", "JackInTheBox", "HornetHive", "FrogKing", "MonsterFlinger", "JunkCannon", "HotPotato" }
 if #process.args > 0 then WAYS = process.args end
 local passed, failed = 0, 0
 local function ok(cond, what, ...)

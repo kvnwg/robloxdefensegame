@@ -1140,6 +1140,95 @@ if table.find(WAYS, "JunkCannon") then
 	clean(W, "vacuuming")
 end
 
+if table.find(WAYS, "HotPotato") then
+	print("hot potato")
+	local W = world("HotPotato")
+	local t = W.T
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local P = t.Item.Act.Pilot
+	mount(W, t)
+	steps(W, 3)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end return nil end
+	local n = 0
+	local function at(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	local function press(x, z)
+		n += 1
+		send(W, "ManButton", W.Player, true, n, x, z)
+		n += 1
+		send(W, "ManButton", W.Player, false, n, x, z, 0.05)
+	end
+	local p = W.Pilots:Of(W.Player)
+	local function to(m) return m.Position.X - act.Foot.X, m.Position.Z - act.Foot.Z end
+	local mobs = {}
+	for i = 1, 12 do mobs[i] = crowd(W, 1, 1e12, V3(-12 + 4 * ((i - 1) % 4), 0, -20 - 4 * ((i - 1) // 4)))[1] end
+	at(0, -20)
+	W.Step(DT)
+	at(0.5, -20)
+	W.Step(DT)
+	-- the first
+	press(to(mobs[1]))
+	W.Step(DT)
+	ok(last("Lob") ~= nil and last("Lob")[3] == mobs[1].Model or last("Lob")[3] == mobs[1], "a press throws it at whoever the pointer is on")
+	steps(W, P.Windup + P.Fly + P.Hop + 0.05)
+	ok(act.Rally ~= nil and act.Rally.M == mobs[1] and not act.Rally.Air, "who has it then")
+	ok(mobs[1].Health < 1e12, "and burns their fingers")
+	-- on and on
+	for i = 2, P.Throws + 1 do
+		press(to(mobs[i]))
+		W.Step(DT)
+		ok(act.Rally ~= nil and act.Rally.M == mobs[i] and act.Rally.N == i - 1, "on to the next one (%d)", i - 1)
+		if not act.Rally then break end
+		if i <= P.Throws then steps(W, P.Hand + P.Hop + 0.05) end
+	end
+	ok(last("Pass")[6] == P.Throws, "the last throw (%d)", last("Pass")[6])
+	table.clear(got)
+	press(to(mobs[1]))
+	steps(W, P.Hand + P.UhOh + 0.1)
+	local bang = last("Bang")
+	ok(bang ~= nil and bang[5] == P.Throws and near(bang[4], P.Bang[2], 0.01) and not bang[6], "it is the last one's, and as big as it gets")
+	ok(p.Skill > 0.5, "well played (%.2f)", p.Skill)
+	-- a press while it flies counts when it is caught; the same one twice: they count as further away
+	steps(W, 1, function() at(5 + math.random(), -20) end)
+	press(to(mobs[1]))
+	W.Step(DT)
+	press(to(mobs[2]))
+	steps(W, P.Windup + P.Fly + P.Hop + 0.08)
+	ok(act.Rally ~= nil and act.Rally.N == 1 and act.Rally.M == mobs[2], "a press in good time")
+	-- too slow
+	table.clear(got)
+	local skill = p.Skill
+	steps(W, P.Hand + P.Fuse[1] + P.Slack + 0.2, function() at(5 + math.random(), -20) end)
+	bang = last("Bang")
+	ok(bang ~= nil and bang[6] == true and bang[5] == 1 and bang[4] < 6, "too slow: a small bang in their hands")
+	ok(p.Skill < skill, "which isn't worth much")
+	-- all alone they juggle it
+	for i = 2, 12 do W.Enemy:Despawn(mobs[i]) end
+	steps(W, P.Next + 0.1, function() at(5 + math.random(), -20) end)
+	press(to(mobs[1]))
+	steps(W, P.Windup + P.Fly + P.Hop + 0.05)
+	press(to(mobs[1]))
+	steps(W, P.Hand + 0.05)
+	ok(act.Rally ~= nil and act.Rally.N == 1 and act.Rally.M == mobs[1], "all alone they juggle it")
+	-- they are gone, and nobody is about: it goes off where it is
+	table.clear(got)
+	W.Enemy:Despawn(mobs[1])
+	steps(W, 0.2)
+	ok(act.Rally == nil and last("Bang") ~= nil, "nobody left: it goes off where it lies")
+	-- off it with one in the air
+	local one = crowd(W, 1, 1e12, V3(0, 0, -20))[1]
+	steps(W, P.Next + 0.1, function() at(5 + math.random(), -20) end)
+	press(to(one))
+	steps(W, 0.1)
+	table.clear(got)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 0.3)
+	ok(act.Rally == nil and last("Bang") ~= nil, "got off: it goes off")
+	clean(W, "hot potato")
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)
