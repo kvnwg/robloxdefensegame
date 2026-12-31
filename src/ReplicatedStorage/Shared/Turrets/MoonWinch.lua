@@ -19,7 +19,7 @@ return {
 		Night = 1.25,         -- by night it is this much bigger
 		Hang = 0.7,           -- seconds it hangs there and knows what is coming
 		Fall = 0.55,          -- seconds it falls
-		Lie = 1.1,            -- seconds it lies there, before it goes home
+		Lie = 0.75,           -- seconds it lies there, before it goes home (short: it hides who is behind it)
 		LandShare = 0.54,     -- of its DPS since the last time is for the landing; the stones have the rest
 		StoneShare = 0.64,    -- what one pull's stones spend (the purse sees to the sum)
 		Stones = 4, StoneRadius = 5, StoneFly = 0.95, -- stones a pull; studs round each; seconds one falls
