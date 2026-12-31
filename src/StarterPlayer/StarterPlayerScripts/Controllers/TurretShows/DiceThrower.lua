@@ -12,6 +12,7 @@ local PI, UP, V3 = math.pi, Vector3.yAxis, Vector3.new
 
 local HOT, FIRE = Color3.fromHex("fff3b0"), { Color3.fromHex("ffb02e"), Color3.fromHex("ff6a1f"), Color3.fromHex("ffe07a"), Color3.fromHex("5b4a52") }
 local SMOKE, DUST, GOLD = Color3.fromHex("6d6872"), Color3.fromHex("e2d8c0"), Color3.fromHex("ffd35f")
+local SAD = { Color3.fromHex("a9a5b0"), Color3.fromHex("8c8794") } -- the cloud a 1 makes
 local LIT = Color3.fromHex("ff7a1a")  -- a dot whose explosion went off
 local REST = 0.55      -- seconds the die lies there after its last explosion
 local ROLLS = 3        -- quarter turns it tumbles over the ground
@@ -133,8 +134,11 @@ local function boomAt(s, at, i, top)
 	local floor = s:Ground(at.X, at.Z)
 	if top == 1 then -- one sad puff
 		s:Sound("DicePuff", at)
-		s:Dust(floor + UP * 2, 8, SMOKE, 2.6)
-		s:Burst(floor + UP, { SMOKE }, 6, { Speed = 6, Up = 2, Size = 0.6, Life = 0.8, Ground = floor.Y })
+		for n = 0, 8 do -- (a little grey cloud: up it goes, stops, and sinks)
+			local out = CFrame.Angles(0, n * 2.4, 0) * Vector3.new(n < 3 and 0.7 or 2.1, 0, 0)
+			s:Cube(floor + UP * (n < 3 and 5 or 4) + out, n < 3 and 2.4 or 1.8, SAD[1 + n % 2], 1.3, { V = out * 0.3 + UP * 6, G = 7, Spin = 0.2, Shrink = true })
+		end
+		s:Dust(floor + UP * 2, 4, SMOKE, 2)
 		return
 	end
 	s:Sound("DiceBang", at, { Speed = 0.86 + 0.07 * i })
