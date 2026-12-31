@@ -32,6 +32,7 @@ local TurretHelpers = require(script.Parent.TurretHelpers)
 local Onlookers = require(script.Parent.Onlookers)
 local Kit = TurretService.Kit
 
+local RIDE = require(Data:WaitForChild("Manning")).Ride
 local PURSE, SHOW, BURN, KINDS = Rules.Purse, Rules.Show, Rules.Burn, Rules.Kinds
 local HOP2 = ((TurretRoles.Balance.Spill or {}).HopRange or 22) ^ 2
 local V3 = Vector3.new
@@ -196,6 +197,16 @@ function T:Manned(): Vector3?
 	if not man then return nil end
 	local m, at = man.Pick(self.Obj, self.Pos, self.Range, self:Seen())
 	return at or (m and m.Position) or nil
+end
+
+-- Shoots whoever is in it (Act.Rider, the human cannonball) to a point on the ground, arc studs high, in s seconds. The server picks
+-- the nearest safe spot (Services.HumanShot). Returns where they come down, or nil: nobody in it, or nowhere safe near there.
+-- Till they land it does the gunner's damage.
+function T:Ride(at: Vector3, arc: number, s: number): Vector3?
+	local man = Kit.Manned(self.Obj)
+	local spot = man and man.Ride and man.Ride(at, arc, s)
+	if spot then self._rider, self._riderDown = man, os.clock() + s + 0.1 end
+	return spot or nil
 end
 
 ---------------------------------------------------------------- the purse
@@ -663,6 +674,7 @@ end
 -- its DPS of the moment: the item's (mutation, trait), augments, upgrades, Rebirth Stats, the gunner, how grown, how high
 function T:_dpsNow()
 	local st, man, A = self.Obj.Stats, self._man, self.A
+	if not man and self._rider and os.clock() < self._riderDown then man = self._rider end
 	local bonus, boss = Kit.Bonus(self.Obj)
 	local faster = AugmentService:Mult(self.Owner, "TurretFireRate") * (man and man.FireRateMult or 1)
 	local g = Rules.Grow
@@ -772,6 +784,9 @@ local function stepOne(t, now, dt)
 			t._hits, t._kills = 0, 0
 		end
 		man = Kit.Manned(t.Obj)
+	end
+	if man and man.Ride and t._in ~= man then -- somebody climbed in: loaded in a moment
+		t._in, t._due = man, math.min(t._due, now + RIDE.Load)
 	end
 	if man and not man.Firing then return end -- it only acts while its gunner holds the trigger
 	if now >= t._due and (man or #t._list > 0 or t.A.Always) then

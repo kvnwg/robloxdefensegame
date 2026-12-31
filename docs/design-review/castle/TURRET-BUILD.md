@@ -171,7 +171,12 @@ have 25% less, turrets that move them 10% less.
   t:Watched(point, r) ("Is anybody looking").
   Added with group 2a: t:Tempt(m, s, at?) -> seconds (a lure: it goes for the ground in front of the turret, t.Below, or `at`, whatever it was
   doing; 0: it can resist, as bosses, Tanks, flyers and ghosts always do), t:Junk() -> the id of an item its owner's full bag deleted,
-  or nil (for its looks only).
+  or nil (for its looks only), t:Ride(at, arc, s) -> landing or nil (whoever is in it is the shot; needs `Act.Rider`).
+- **You are the shot** (`Act.Rider = { Y, Z, Tilt, Ring, Title, Prompt }`: where the body's middle is in the barrel at scale 1, how far it
+  leans, the size of the ring where you land, the words on the caption and the card): `Services.HumanShot` picks the nearest open ground
+  (nothing over it, room to stand, not steep, no water, on the map) and puts you there; `Controllers.HumanShotFx` flies you on every screen
+  by `Util.RideMath`; nobody can be hurt from the shot till 1.5 s after the landing. No safe ground near the aim: t:Ride gives nil and the
+  act fires its dummy. Numbers: `Data.Manning` Ride. Test: `tools/turrets/ride_tests.luau`.
 - `StarterPlayerScripts.Controllers.TurretShowController` (engine) and `Controllers.TurretShows.<Id>`:
   `return { Setup(s), On = { <name> = function(s, ...) end }, Step(s, dt, now)?, Cleanup(s)? }`. `s` has Model, Item, A, groups by name
   (posed with one BulkMoveTo a frame), s:Cube / s:Throw / s:Burst / s:Ring / s:Beam from pools with caps by quality setting,

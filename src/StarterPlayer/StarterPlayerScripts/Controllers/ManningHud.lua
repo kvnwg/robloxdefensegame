@@ -11,7 +11,8 @@
 --   * While a menu is open: the crosshair hides and a Modal button frees the mouse (first person locks it).
 --   * The MAN TURRET prompt card (a ProximityPrompt with Style Custom): a gold key cap (E, the gamepad button, or a
 --     turret icon on phones, where the card itself is the button) on a dark pill with what manning gives.
--- PUBLIC: Build(handlers), Show(), Hide(), Hints(), Visibility(), Shot(hits, kills), Crosshair(locked, outOfRange, dt),
+--   * In the human cannonball the caption's title and the card's word are its own (Act.Rider: Title, Prompt).
+-- PUBLIC: Build(handlers), Show(jump, title), Hide(), Hints(), Visibility(), Shot(hits, kills), Crosshair(locked, outOfRange, dt),
 --         PlaceCaption(), JumpRect(), ShowPrompt(prompt, inputType), HidePrompt(prompt, now)
 
 local Players = game:GetService("Players")
@@ -342,7 +343,7 @@ function ManningHud.Build(h)
 	}, cap)
 	UIKit.corner(pill, UIKit.T.Radius.M)
 	UIKit.stroke(pill, 2, C.Gold)
-	UIKit.label(pill, {
+	local title = UIKit.label(pill, {
 		Name = "Title", Text = "MANNING", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5),
 		Size = UDim2.new(1, -16, 0, K.Title + 2), Max = K.Title,
 	})
@@ -389,7 +390,7 @@ function ManningHud.Build(h)
 
 	ui = {
 		Gui = gui, Root = root, Center = center, Scale = scale, CrossPop = crossPop, Ticks = ticks, Dot = dot, Hit = hit,
-		HitScale = hitScale, HitBars = bars, Range = outOfRange, Caption = cap, Settle = settle, Pill = pill,
+		HitScale = hitScale, HitBars = bars, Range = outOfRange, Caption = cap, Settle = settle, Pill = pill, Title = title,
 		Hints = hints, Touch = touch, FireHolder = fireHolder, Fire = fire, OffHolder = offHolder, GetOff = getOff,
 		FreeMouse = freeMouse, CaptionAbove = false, HintItems = {}, HintToken = 0,
 	}
@@ -419,9 +420,11 @@ function ManningHud.Build(h)
 	end
 end
 
--- On the gun (after the camera locked in). jump: ManningHud.JumpRect() read before jumping was turned off.
-function ManningHud.Show(jump)
+-- On the gun (after the camera locked in). jump: ManningHud.JumpRect() read before jumping was turned off. title: what the
+-- caption says you are doing (nil: MANNING).
+function ManningHud.Show(jump, title)
 	if not ui then return end
+	ui.Title.Text = title or "MANNING"
 	shown = { Jump = jump, Icon = UIS.MouseIconEnabled }
 	showToken += 1
 	local token = showToken
@@ -554,7 +557,7 @@ function ManningHud.ShowPrompt(prompt, inputType)
 	UIKit.stroke(pill, 1.5, C.Ink).Transparency = P.GlassStroke
 	local textX = key - inset + math.floor(6 * s)
 	UIKit.label(pill, {
-		Name = "Title", Text = "MAN TURRET", Position = UDim2.fromOffset(textX, 0),
+		Name = "Title", Text = prompt.ActionText:upper(), Position = UDim2.fromOffset(textX, 0),
 		Size = UDim2.new(1, -textX - math.floor(8 * s), 1, 0), TextXAlignment = Enum.TextXAlignment.Left,
 		Max = math.floor((touch and P.TouchText or P.Text) * s),
 	})

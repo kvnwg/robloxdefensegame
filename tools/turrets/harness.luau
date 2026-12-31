@@ -6,7 +6,7 @@
 --   local H = require("./harness")
 --   local W = H.World({ Wave = 25, Seed = 1, Player = Vector3, Turrets = { test-only items }, GameConfig = { changes } })   a fresh server
 --   W.Enemy, W.Turret, W.Acts, W.Place, W.Catalog, W.req("ReplicatedStorage/Shared/Util/Grit"), W.V3
---   W.Step(dt)                     one frame
+--   W.Step(dt)                     one frame      W.Stub(name, table)   a stand-in for a module it doesn't run
 --   W.Spawn({ Health, Speed, Size, Boss, Elite, Flying, At, ... }) -> state
 --   W.Wall({ X, Z, W, H, D, BaseY }) -> placed structure      W.Turret1(id, { X, Z, Y, Host, Yaw, Mutation }) -> placed turret
 local fs = require("@lune/fs")
@@ -168,6 +168,9 @@ function H.World(o)
 		rawset(m, "File", folderPath .. "/" .. name)
 		cache[folderPath .. "/" .. name] = value
 	end
+
+	-- a stand-in for a module the harness doesn't run, by its name (before anything needs it)
+	function W.Stub(name, value) stubs[name] = value end
 
 	-- stand-ins
 	stubs.EnemyModels = {

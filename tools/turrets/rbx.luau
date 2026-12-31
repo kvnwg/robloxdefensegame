@@ -241,6 +241,14 @@ function IM.GetDescendants(t)
 	go(t)
 	return out
 end
+function IM.IsDescendantOf(t, a)
+	local p = rawget(t, PARENT)
+	while p do
+		if p == a then return true end
+		p = rawget(p, PARENT)
+	end
+	return false
+end
 function IM.GetFullName(t) return (rawget(t, PARENT) and IM.GetFullName(rawget(t, PARENT)) .. "." or "") .. t.Name end
 function IM.IsA(t, c)
 	local k = rawget(t, CLASS)
