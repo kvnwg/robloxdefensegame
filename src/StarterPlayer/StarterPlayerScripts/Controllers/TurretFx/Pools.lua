@@ -297,6 +297,13 @@ function Pools.Step(now: number, dt: number, parts, cframes)
 	stepCubes(parts, cframes)
 end
 
+-- every part in the air right now (TurretFx.Replay films them)
+function Pools.Each(fn)
+	for _, w in ipairs(throws) do
+		for _, e in ipairs(w.Prop.Parts) do fn(e.Part) end
+	end
+end
+
 function Pools.Counts(): (number, number)
 	return #throws, #cubes
 end

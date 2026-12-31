@@ -106,18 +106,18 @@ end
 
 ---------------------------------------------------------------- the big one
 local function gone(s)
-	local b = s.Big
+	local b = s.Over
 	if not b then return end
 	s:Free(b.A)
 	s:Spot("Shade")
-	s.Big = nil
+	s.Over = nil
 end
 
 function Show.On.Shake(s, at, warn, up)
 	gone(s)
 	s:Sound("GlobeFly")
 	s:Shake(0.3, 0.3)
-	s.Big = { A = s:Actor("Big", SMALL / s.Scale), At = at, From = s:Point("Globe", 0, 4.25, 0), T0 = s.At, Warn = warn, Up = up, Next = 0 }
+	s.Over = { A = s:Actor("Big", SMALL / s.Scale), At = at, From = s:Point("Globe", 0, 4.25, 0), T0 = s.At, Warn = warn, Up = up, Next = 0 }
 	s:Later(warn, function()
 		s:Sound("GlobeLand", at)
 		s:Sound("GlobeUp", at)
@@ -140,7 +140,7 @@ function Show.On.Bump(s, at, n)
 			s:Spark(at + V3(cos(a) * 9, 15, sin(a) * 9), 3, SNOW, 2.6)
 		end
 	end
-	if s.Big then s.Big.Bump = s.At end
+	if s.Over then s.Over.Bump = s.At end
 end
 function Show.On.Fall(s, at, n)
 	s:Sound("GlobeFall", at)
@@ -154,7 +154,7 @@ function Show.On.Fall(s, at, n)
 		s:Dust(p + UP, 1, SNOW, 3.6)
 	end
 	patch(s, at, s.A.Radius)
-	if s.Big then s.Big.Off = s.At end
+	if s.Over then s.Over.Off = s.At end
 end
 
 local function big(s, b, now)
@@ -200,10 +200,10 @@ end
 function Show.Step(s, dt, now)
 	local g, f = s.Groups, s.Scale
 	clouds(s, now)
-	if s.Big then big(s, s.Big, now) end
+	if s.Over then big(s, s.Over, now) end
 
 	-- the globe in its cradle: rocks, leans back, turns over, and on round home
-	local b = s.Big
+	local b = s.Over
 	local turn, wild = rad(5) * sin(now * 1.1), 1
 	if b then
 		local t = now - b.T0

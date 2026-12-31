@@ -50,12 +50,15 @@ function TurretRules.Apply(item, rarity)
 end
 
 -- A turret that becomes another one (the Copycat): `item` as `host` does it. What it does, how far it reaches and what it looks
--- like are item's; its DPS, its overkill and the size and trim of its rarity are host's.
+-- like are item's; its DPS, its overkill and the size and trim of its rarity are host's. A copy of a turret that holds or moves
+-- monsters hits softer, as that one does (copy.Soft = the share it keeps): a copy is never the better one.
 function TurretRules.CopyOf(item, host)
 	local copy = table.clone(item)
+	local holds, moves = TurretRules.Marks(item.Act)
+	copy.Soft = (holds and Rules.Dps.Soft.Hold or 1) * (moves and Rules.Dps.Soft.Move or 1)
 	copy.Stats = table.clone(item.Stats)
 	copy.Stats.Health = host.Stats.Health
-	copy.Stats.Damage = host.Stats.Damage * host.Stats.FireRate / item.Stats.FireRate
+	copy.Stats.Damage = host.Stats.Damage * host.Stats.FireRate / item.Stats.FireRate * copy.Soft
 	copy.Rarity, copy.ModelScale, copy.Spill = host.Rarity, host.ModelScale, host.Spill
 	return copy
 end

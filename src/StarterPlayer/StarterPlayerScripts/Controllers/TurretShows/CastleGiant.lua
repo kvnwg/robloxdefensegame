@@ -18,7 +18,7 @@ local L1, L2, FIST = 2.2, 2.28, 1.9
 local A1, A2 = -58, 14
 local SIDE = 70       -- degrees it is turned out to the side at rest
 local UP1, UP2, UPH = -28, -34, -44 -- ...and raised to strike
-local RIDGE = 4.6     -- studs from one piece of the ridge to the next
+local RIDGE = 5.2     -- studs from one piece of the ridge to the next
 local UPFOR = 0.62    -- seconds a fist stands
 local SINK = 0.34
 
@@ -44,7 +44,7 @@ function Show.Props.Fist(k) -- 7 studs tall at size 1, its knuckles to -Z
 	k:Box(nil, "Crest", 0, 4.6, 1.28, 0.95, 0.95, 0.2, RED, { rz = 45 })
 	k:Box(nil, "Knuckles", 0, 5.72, -0.7, 2.9, 0.2, 0.6, GOLD)
 	k:Box(nil, "Thumb", 0.7, 3.65, -1.25, 1.8, 0.7, 0.7, PALE, { rz = 7 })
-	rubble(k, 1.75, 7, 1)
+	rubble(k, 1.75, 5, 1.1)
 end
 function Show.Props.Palm(k) -- an open hand, its palm to -Z
 	k:Box(nil, "Arm", 0, 1.1, 0.2, 1.9, 2.6, 1.5, STONE)
@@ -148,7 +148,7 @@ function Show.On.Punch(s, from, wind, spots, times)
 			local at = s:Ground(p.X, p.Z)
 			s:Sound("GiantFist", at, { Speed = 1.1 - 0.12 * i })
 			s:Shake(0.55 + 0.15 * i, 0.3, at)
-			s:Burst(at + UP * 1.5, { STONE, EARTH, DARK }, 15, { Speed = 26, Up = 3, Size = 1, Life = 0.85, Ground = at.Y, Spread = 4 })
+			s:Burst(at + UP * 1.5, { STONE, EARTH, DARK }, 8, { Speed = 26, Up = 3, Size = 1.2, Life = 0.85, Ground = at.Y, Spread = 4 })
 			s:Dust(at + UP, 7, DUST, 3.6)
 			s:Ring(at, s.A.Radius, 0.32, PALE, 1.6)
 			if f then
@@ -254,7 +254,7 @@ local function ridges(s, now)
 				a = s:Actor("Ridge", 1 / s.Scale) or false
 				r.List[j] = a
 				local p = s:Ground(w[1].X, w[1].Z)
-				s:Burst(p + UP, { EARTH, STONE2 }, 3, { Speed = 13, Up = 3, Size = 0.6, Life = 0.6, Ground = p.Y })
+				s:Burst(p + UP, { EARTH, STONE2 }, 2, { Speed = 13, Up = 3, Size = 0.75, Life = 0.6, Ground = p.Y })
 				if j % 2 == 0 then
 					s:Dust(p + UP, 1, DUST, 2.6)
 					s:Sound("GiantQuake", p)
@@ -298,7 +298,7 @@ local function fists(s, now)
 		s:Sound("GiantClap", p)
 		s:Shake(1, 0.45, p)
 		s:Ring(c.At, s.A.ClapRadius * 1.3, 0.4, WHITE, 2.4)
-		s:Burst(p, { STONE, PALE, GOLD }, 22, { Speed = 30, Up = 1.6, Size = 0.9, Life = 0.9, Spread = 5 })
+		s:Burst(p, { STONE, PALE, GOLD }, 18, { Speed = 30, Up = 1.6, Size = 0.9, Life = 0.9, Spread = 5 })
 		s:Dust(p, 12, DUST, 4.6)
 	end
 	for i = 1, 2 do
@@ -348,7 +348,7 @@ function Show.Step(s, dt, now)
 				d.In = true
 				s:Sound("GiantPunch", d.At)
 				s:Shake(0.7, 0.3, d.At)
-				s:Burst(d.At + UP, { STONE, EARTH, DARK }, 14, { Speed = 20, Up = 3, Size = 0.85, Ground = d.At.Y, Spread = 3 })
+				s:Burst(d.At + UP, { STONE, EARTH, DARK }, 8, { Speed = 20, Up = 3, Size = 1.1, Ground = d.At.Y, Spread = 3 })
 				s:Dust(d.At + UP, 6, DUST, 3)
 				s:Ring(d.At, 8, 0.3, PALE, 1.6)
 			end
