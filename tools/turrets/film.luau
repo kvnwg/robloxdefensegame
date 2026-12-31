@@ -309,7 +309,7 @@ if real then
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
 		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
 		Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
-		Next = tonumber(process.env.NEXT), Night = S.night, Combos = process.env.COMBOS ~= nil,
+		Next = tonumber(process.env.NEXT), Over = tonumber(process.env.OVER), Night = S.night, Combos = process.env.COMBOS ~= nil,
 		Coat = process.env.COAT and { process.env.COAT:match("^(%a+)"), tonumber(process.env.COAT:match(",(.+)$")) } or nil, Pilot = how and (seen and how or true) or nil, Lag = how and 0.05 or nil })
 	local body, seat = {}, how and R.Item.Act.Pilot.Seat
 	if how then -- the pilot, on their place

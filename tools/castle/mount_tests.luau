@@ -141,6 +141,7 @@ local turrets, TIERS = {}, { "Common", "Uncommon", "Rare", "Epic", "Legendary", 
 for _, it in ipairs(ItemCatalog.All) do
 	if it.Category == "Turret" and (not turrets[it.Rarity] or not table.find(turrets[it.Rarity].Mounts, "Wall")) then turrets[it.Rarity] = it end
 end
+for i = 2, #TIERS do turrets[TIERS[i]] = turrets[TIERS[i]] or turrets[TIERS[i - 1]] end -- (a tier no turret has been built for yet)
 local small, big = turrets.Common, turrets.Infinite
 local function item(id) return ItemCatalog.ById[id] or error("no item " .. id) end
 local function firstOf(kind, rarity, fortress)

@@ -11,6 +11,9 @@
 --                                 (Data.TurretRoles.Balance.Crowd); lightning adds ChainFalloff^k of the hit for its
 --                                 k-th jump (GameConfig.Placement, as TurretService deals it)
 --   Power(item, mutation, trait)  Dps x Crowd (and the Dps): what the rankings sort by
+--   Placed(item, model)           Power of one that stands: a new turret that has grown (model attribute DpsFactor) counts
+--                                 with what it has grown to, one that hasn't yet as its card says (so the bar never
+--                                 offers to swap a young one back out)
 --   Quirks(item, stats?)          the turret's tags for the cards, the main one first:
 --                                 { Key, Label, Detail, Color (a UIKit colour name), Counted (the ranking counts it) }
 --   Tag(item, stats?)             the main tag's text with its crowd factor: "SPLASH x4.6", "CHAIN x3.2", "SINGLE"
@@ -79,6 +82,11 @@ end
 function TurretPower.Power(item, mutation, trait)
 	local dps, st = TurretPower.Dps(item, mutation, trait)
 	return dps * TurretPower.Crowd(item, st), dps
+end
+
+function TurretPower.Placed(item, model)
+	local power = TurretPower.Power(item, model:GetAttribute("Mutation"), model:GetAttribute("Trait"))
+	return power * math.max(1, item.Act and tonumber(model:GetAttribute("DpsFactor")) or 1)
 end
 
 -- the tags (main one first). Colours are UIKit colour names, so this module stays shared.

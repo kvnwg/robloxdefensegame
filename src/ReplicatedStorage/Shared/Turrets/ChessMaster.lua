@@ -17,6 +17,7 @@ return {
 		},
 		-- its own numbers
 		Square = 8,            -- studs; the board is eight by eight
+		Wall = 2,              -- studs behind the first rank that still count as on it: whoever is pressed against the wall
 		Lay = 0.9,             -- seconds to roll it out
 		Stay = 5,              -- seconds without anybody until he packs up
 		Again = 4,             -- he doesn't move the board again sooner

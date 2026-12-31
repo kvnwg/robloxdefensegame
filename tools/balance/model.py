@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import sys
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -21,8 +22,10 @@ import numpy as np
 from monsters import MonsterRules
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_JSON = os.path.join(HERE, "out", "data.json")
+DATA_JSON = os.environ.get("BALANCE_DATA") or os.path.join(HERE, "out", "data.json")
 CALIBRATION_JSON = os.path.join(HERE, "calibration.json")
+# what each new turret really gets done of its DPS (act_share.luau measures it, act_share.py writes the file)
+ACT_SHARE_JSON = os.path.join(HERE, "measured", "act_share.json")
 
 
 def load_json(path):
@@ -62,6 +65,14 @@ DEFAULT_CALIBRATION = {
     "PickupShare": 0.85,
     # monster powers: the few numbers the data can't give (monsters.DEFAULT_POWERS has them; any key here wins)
     "Powers": {},
+    # How many times denser the monsters come with this many sides of the map open (GameConfig.Sides, 2026-12-31;
+    # tools/waves/arrival.luau): the old turrets' blasts, lines and auras, whose densities were measured with four. The new
+    # ones hardly care (act_share.luau). False: count four sides on every wave, as the game was before that day.
+    "SideCrowd": {"1": 3.2, "2": 1.75, "3": 1.25, "4": 1.0},
+    # A place kept free for piloting turrets (being built 2026-12-31); like this it changes nothing. A player sits on
+    # their best turret Share of the time and it does Mult x as much meanwhile (D27's 1.5x fire rate x 1.5x damage
+    # isn't counted either: the model's player never mans a turret).
+    "Pilot": {"Share": 0.0, "Mult": 1.0},
 }
 
 
@@ -106,6 +117,67 @@ class Item:
     kind: str = ""
     role: str = ""
     name: str = ""
+    # a new turret (it has an Act): `dps` is all it does a second, over everything it hits
+    act: bool = False
+    planned: bool = False     # only in TURRET-BUILD.md so far
+    share: list | None = None # [(log10 of the pile, log10 of a monster's health in seconds of `unit`, share of `unit` done)]
+    boss_share: float = 1.0   # share of `unit` done to a lone boss
+    unit: float = 0.0         # the DPS of its odds before the cut for holding or moving monsters (Dps.Soft)
+
+
+class ActShare:
+    """What the new turrets get done of the DPS of their odds, measured (act_share.luau) with the game's own acts: curves
+    over how tough the monsters are for it, one for each size of the pile at the base, and its share against a lone boss.
+    Weak monsters (Flood) were measured with new ones at the edge of its reach the moment there was room: in the other
+    runs a strong turret killed them as they walked in, so those say how fast they walk, not how many it can kill.
+    A turret that wasn't measured gets the middle of its tier, or of the tiers next to it."""
+
+    def __init__(self, path=ACT_SHARE_JSON):
+        d = load_json(path) if os.path.exists(path) else {"Turrets": {}}
+        self.by = {k: t for k, t in d["Turrets"].items() if t["Piles"]}
+
+    def of(self, item, soft):
+        t = self.by.get(item.id)
+        if t:
+            return self.curves(t["Piles"], t.get("Flood")), t["Boss"]
+        order = list(RARITY_ORDER)
+        near = sorted({x["Tier"] for x in self.by.values()},
+                      key=lambda r: (abs(order.index(r) - order.index(item.rarity)), order.index(r)))
+        if not near:
+            sys.exit("measured/act_share.json is missing: the new turrets need it (MODEL.md \"New turrets\")")
+        some = [x for x in self.by.values() if x["Tier"] == near[0]]
+        # (the others' own cut for holding or moving is taken out, this one's put in)
+        def middle(get):
+            H = get(some[0])["H"]
+            rows = [np.array(get(x)["Share"], float) / x["Soft"] for x in some if get(x) and get(x)["H"] == H]
+            return {"H": H, "Share": np.median(rows, axis=0) * soft}
+        piles = {k: middle(lambda x, k=k: x["Piles"].get(k)) for k in some[0]["Piles"]}
+        flood = middle(lambda x: x.get("Flood")) if some[0].get("Flood") else None
+        return self.curves(piles, flood), float(np.median([x["Boss"] / x["Soft"] for x in some])) * soft
+
+
+    @staticmethod
+    def curves(piles, flood):
+        """[(log10 pile, log10 H, share), ...], the smallest pile first. The flood stands in for the biggest pile's weak
+        monsters; a smaller pile goes on below its weakest ones as the biggest does."""
+        out = []
+        for k in sorted(piles, key=int, reverse=True):
+            H, share = np.log10(piles[k]["H"]), np.array(piles[k]["Share"], float)
+            if flood:
+                fh, fs = np.log10(flood["H"]), np.array(flood["Share"], float)
+                if out:
+                    big = out[0]
+                    low = big[1] < H[0] - 1e-9
+                    H, share = np.append(big[1][low], H), np.append(
+                        big[2][low] * share[0] / float(np.interp(H[0], big[1], big[2])), share)
+                else:
+                    tough = H > fh[-1] + 1e-9
+                    H, share = np.append(fh, H[tough]), np.append(fs, share[tough])
+            out.append((math.log10(int(k)), H, share))
+        return out[::-1]
+
+
+RARITY_ORDER = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Celestial", "Cosmic", "Infinite")
 
 
 class GameData:
@@ -115,6 +187,7 @@ class GameData:
         gc = d["gameConfig"]
         self.gc = gc
         self.items: list[Item] = []
+        shares = None
         for it in d["items"]:
             st = it.get("Stats", {})
             w = it.get("World")
@@ -135,6 +208,13 @@ class GameData:
                 item.spill = int(it.get("Spill", 0) or 0)
                 item.primary = float(it.get("PrimaryMult", 1) or 1)
                 item.health = float(st.get("Health", 0) or 0)
+                if it.get("Act"):
+                    shares = shares or ActShare()
+                    keys = {t.get("Key") for t in it["Act"].get("Tags") or []}
+                    cut = d["turretActRules"]["Dps"]["Soft"]
+                    soft = (cut["Hold"] if "Hold" in keys else 1) * (cut["Move"] if "Move" in keys else 1)
+                    item.act, item.planned, item.unit = True, bool(it.get("Planned")), item.dps / soft
+                    item.share, item.boss_share = shares.of(item, soft)
             else:
                 item.health = float(st.get("Health", 0) or 0)
             self.items.append(item)
@@ -174,13 +254,13 @@ class GameData:
     def world(self, order: int):
         return self.worlds[order - 1]
 
-    def trait_dps_mean(self):
-        """Mean DPS factor of a turret's trait (weights as RollTrait picks them)."""
+    def trait_dps_mean(self, act=False):
+        """Mean DPS factor of a turret's trait (weights as RollTrait picks them); act: on a new turret."""
         tot, acc = 0.0, 0.0
         for t in self.traits:
             if "Turret" not in t["AppliesTo"]:
                 continue
-            m = t.get("Modifiers", {})
+            m = (act and t.get("Act") or t).get("Modifiers", {})
             f = m.get("Damage", 1) * m.get("FireRate", 1)
             tot += t["Weight"]
             acc += t["Weight"] * f
@@ -303,6 +383,37 @@ def horde_factor(item: Item, dmg: float, hp: float, cal, crowd: float = 1.0) -> 
     return hp / shots / dmg
 
 
+def act_share(item: Item, h: float, pile: float = 300) -> float:
+    """Share of `unit` a new turret does to a horde whose monsters have `h` seconds of it as health each, `pile` of them at the
+    base. Weaker ones than were measured: it kills as many a second as it did there, no more; tougher ones: as at the
+    toughest. Between two measured piles it goes with the logarithm of the pile, outside them it stays."""
+    lh, lp = math.log10(max(h, 1e-12)), math.log10(max(pile, 1))
+
+    def at(x, y):
+        return y[0] * 10 ** (lh - x[0]) if lh < x[0] else float(np.interp(lh, x, y))
+    curves = item.share
+    if lp <= curves[0][0]:
+        return at(*curves[0][1:])
+    for a, b in zip(curves, curves[1:]):
+        if lp <= b[0]:
+            t = (lp - a[0]) / (b[0] - a[0])
+            return (1 - t) * at(*a[1:]) + t * at(*b[1:])
+    return at(*curves[-1][1:])
+
+
+def turret_output(item: Item, mult: float, hp: float, cal, crowd: float = 1.0, shield: float = 0.0,
+                  boss_shield: float = 0.0, shield_mult: float = 1.0, rate_mult: float = 1.0, pile: float = 300):
+    """(what EQUIP BEST ranks it by, DPS that counts against the horde, DPS against a boss) of one turret at `mult` x its
+    damage. A new turret does what was measured (its hits are blasts, lines and touches: a front shield doesn't stop them)."""
+    dmg = item.damage * mult
+    rate = item.rate * rate_mult
+    if item.act:
+        unit = item.unit * mult * rate_mult
+        return dmg * rate, unit * act_share(item, hp / unit, pile), unit * item.boss_share
+    horde = dmg * rate * horde_factor(item, dmg, hp, cal, crowd) * shield_factor(item, shield, shield_mult)
+    return horde, horde, dmg * item.primary * rate * shield_factor(item, boss_shield, shield_mult)
+
+
 def single_shot(item: Item) -> bool:
     """A turret whose shots a front shield (Shielded) blocks: one target, no blast, no chain (pierce lines, auras,
     blasts and chains are area hits and do full damage; EnemyService Single)."""
@@ -359,8 +470,8 @@ class Defence:
         self.gd = gd
         self.rm = RollModel(gd, world_order)
         self.cal = cal
-        self.trait = gd.trait_dps_mean()
         self.turrets = [i for i in self.rm.pool if i.category == "Turret"]
+        self.trait = gd.trait_dps_mean(act=any(i.act for i in self.turrets))
         self.shield_mult = gd.monster_rules(cal).shield_mult()
         self._cache = {}
 
@@ -383,26 +494,27 @@ class Defence:
         return res
 
     def best(self, lo: Loadout, hp: float, boss_hp: float | None = None, shield: float = 0.0,
-             boss_shield: float = 0.0, crowd: float = 1.0):
-        """Expected (horde DPS, boss DPS) of your best `turrets` turrets, picked by horde DPS like EQUIP BEST.
+             boss_shield: float = 0.0, crowd: float = 1.0, pile: float = 300):
+        """Expected (horde DPS, boss DPS) of your best `turrets` turrets, picked like EQUIP BEST (turret_output).
         shield / boss_shield: share of the monsters' / bosses' health behind a front shield (single shots lose some);
-        crowd: how much denser the crowd is than on a normal wave (horde_factor)."""
+        crowd: how much denser the crowd is than on a normal wave (horde_factor); pile: how many monsters stand at the
+        base (act_share, the new turrets)."""
         outs, _, _ = self.outcomes(lo.luck, lo.mutation_mult)
         vals = []
         S = self.shield_mult
         for item, mm, p in outs:
-            dmg = item.damage * mm * self.trait * lo.dmg_mult
-            rate = item.rate * lo.rate_mult
-            horde = dmg * rate * horde_factor(item, dmg, hp, self.cal, crowd) * shield_factor(item, shield, S)
-            boss = dmg * item.primary * rate * shield_factor(item, boss_shield, S)
-            vals.append((horde, boss, p))
+            rank, horde, boss = turret_output(item, mm * self.trait * lo.dmg_mult, hp, self.cal, crowd, shield, boss_shield, S,
+                                              lo.rate_mult, pile)
+            vals.append((rank, horde, boss, p))
         vals.sort(key=lambda v: -v[0])
-        h = np.array([v[0] for v in vals])
-        b = np.array([v[1] for v in vals])
-        p = np.array([v[2] for v in vals])
+        h = np.array([v[1] for v in vals])
+        b = np.array([v[2] for v in vals])
+        p = np.array([v[3] for v in vals])
         tail = np.cumsum(p)  # P(a roll is at least this good)
         lam = lo.rolls * tail  # expected count of rolls at least this good
         horde_sum, boss_sum = 0.0, 0.0
+        P = self.cal["Pilot"]
+        pilot = 1 + P["Share"] * (P["Mult"] - 1)
         # k-th best: P(X_k >= v_j) = P(Poisson(lam_j) >= k)
         prev = np.zeros_like(lam)
         for k in range(1, lo.turrets + 1):
@@ -414,8 +526,9 @@ class Defence:
                 term = term * lam / (i + 1)
             ge = 1 - cdf
             dens = np.diff(np.concatenate(([0.0], ge)))
-            horde_sum += float((dens * h).sum())
-            boss_sum += float((dens * b).sum())
+            up = pilot if k == 1 else 1.0
+            horde_sum += up * float((dens * h).sum())
+            boss_sum += up * float((dens * b).sum())
             prev = ge
         return horde_sum, boss_sum
 
@@ -437,7 +550,8 @@ class Threat:
         self.scale = scale or {}
         # each wave's cast, twist, elites, bosses and powers (monsters.py; shapes are in base units, so the tuner's
         # scale doesn't touch them)
-        self.mr = gd.monster_rules(cal or load_calibration())
+        self.cal = cal or load_calibration()
+        self.mr = gd.monster_rules(self.cal)
 
     def health_growth(self):
         return self.scale.get("HealthGrowth", self.w["Waves"]["HealthGrowthPerWave"])
@@ -536,6 +650,14 @@ class Threat:
         else:
             seconds = total / per_sec  # the last wave spawns everything, at the normal pace
             spawned = total
+        # sides of the map the monsters come from (Util.SideRules.CountFor)
+        opens = W.get("SidesOpenAt") or (self.gd.gc.get("Sides") or {}).get("OpenAt")
+        thick = self.cal["SideCrowd"]
+        sides = max(1, sum(wave >= w for w in opens)) if opens and thick else 4
+        # how many stand at the base on average while a wave is only just held: they are all there within half a minute (as
+        # many as may be alive at once) and then get fewer until the last one dies (tools/waves/arrival.luau "held")
+        alive = self.H.get("MaxAlive", 300)
+        pile = spawned / 2 if spawned <= alive else alive - alive * alive / (2 * spawned)
         return {
             "seconds": seconds, "spawned": spawned, "hp_total": spawned * avg_hp * sh.power_mult,
             "avg_hp": avg_hp, "hp_rate": hp_rate, "n": n, "per_sec": per_sec, "interval": interval,
@@ -544,5 +666,6 @@ class Threat:
             "max_seconds": W.get("MaxWaveSeconds", 90), "total": total,
             "minion_hp": sh.minion_health * self.health_factor(wave, False, players) * sh.mix_scale,
             "shield": sh.shield, "nostop": sh.nostop, "boss_shield": sh.boss_shield, "boss_nostop": sh.boss_nostop,
-            "twist": sh.twist["Id"] if sh.twist else None, "power_mult": sh.power_mult, "crowd": sh.count_mult,
+            "twist": sh.twist["Id"] if sh.twist else None, "power_mult": sh.power_mult,
+            "crowd": sh.count_mult * (thick[str(sides)] if thick else 1), "sides": sides, "pile": pile,
         }

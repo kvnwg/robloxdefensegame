@@ -18,6 +18,9 @@ The user's ask: "a system thats genuinely smart to balance the strength of monst
 | `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult` and `Combat.FinalBossDamageTakenMult`. |
 | `spot_check.luau` | Runs the game's own `WaveMath` on the data in `src/` and prints the monster health and hits a Studio playtest should show. |
 | `roll_share.py` | What share of rolls lands on turrets and on each structure Kind at a given Luck. Run it before adding items: every new structure dilutes turret rolls. |
+| `act_share.luau`, `act_share.py` | Measure what each new turret gets done of its DPS, with the game's own code, and write `measured/act_share.json` ("New turrets" below). |
+| `act_wave.luau` | Plays one real wave (the game's RunManager, EnemyService and turrets) and says how long it took: the check on the model's load. |
+| `act_fit.py` | Fits the new turrets' DPS per tier (`Data.TurretActRules` `Dps.Crowd`) so they do as much to a horde as the old ones did. |
 | `calibration.json` (optional) | Replaces the model's guessed constants with numbers measured in Studio. |
 
 To run everything again after a data change, from the repo root:
@@ -75,6 +78,41 @@ From that the model knows, for any Luck, the chance of every item on one roll. O
 Because DPS ~ rarity^0.5 and rarity ~ Luck x rolls, your defence grows about as the square root of (Luck x rolls):
 - +20% Luck is about +9.5% defence.
 - Twice the roll speed is about +41%.
+
+### New turrets (since 2026-12-31, `GameConfig.NewTurrets`)
+
+The model reads whichever turrets the game has. `dump_data.luau old` or `new` writes the data with the switch the other way, and `BALANCE_DATA=<file>` makes every tool read that file instead of `out/data.json`, so both games can be compared without touching the switch. Turrets that are in the list of `TURRET-BUILD.md` but have no data module yet are added with their odds and the middle range of their tier (`Planned`); they drop out of that by themselves once the module exists.
+
+- **What their DPS means.** An old turret's DPS was for one monster, and a blast or a line did it to each monster it hit. A new turret's DPS is all it does a second, over everything it hits (`Data.TurretActRules`).
+- **What it gets done of it** was measured, not guessed: `act_share.luau` runs the game's own EnemyService, TurretService and acts, one turret at a time on a building in the middle, against monsters of 0.02 to 4 seconds of its DPS each, and against a lone boss. The model reads each turret's own curve (`model.act_share`); one that wasn't measured gets the middle of its tier.
+  - **Weak monsters** (0.02 seconds of its DPS or less) cost a turret most of its DPS: a hit takes no more than a monster has. On tough ones it does about all of it. Weak ones were measured with new monsters at the edge of its reach the moment there was room (`flood`); walking in, they come slower than a strong turret kills them, and that says nothing about the turret.
+  - **The pile:** a wave that is only just held is at your base within half a minute and then stands there until the last one dies (`tools/waves/arrival.luau`, "held"). How many stand there decides most of what a turret gets done, so it was measured for piles of 25, 50, 130 and 300; the model uses the wave's average, half its monsters (at most 300 are alive at once).
+  - **The sides** monsters come from (`GameConfig.Sides`) hardly change it: with the same pile, one side gave the new turrets about what four did. The old ones' blasts, lines and auras count a denser crowd with fewer sides (`SideCrowd`: x3.2, x1.75, x1.25, x1).
+- **Ranking:** the best N are picked by the DPS on the card, as EQUIP BEST does (`Util.TurretPower`: no crowd factor for new turrets).
+- **Front shields** stop single shots only; the new turrets hit with blasts, lines and touches, so shields don't count for them.
+- **Traits:** Explosive is +10% damage on them (and 30% wider blasts, which isn't counted).
+- **`Dps.Crowd`** (one number a tier) is fitted by `act_fit.py`: it plays the reference player of the old game and asks what the new turrets need to do as much, in that player's best N, as the model counted for the old ones on every wave that cost them 35% to 150% of their damage. So monsters keep about the strength they had, and spiked rings, barracks, traps and walls keep their place next to the turrets.
+- **The old turrets were counted too low.** Their crowd numbers (`BlastDensity` and so on) were measured on waves that were easily held. In a pile at the base the same bench gives blasts 1.5 to 3 times what the model counted, pierce lines 3 to 5 times, auras 5 to 15 times (single shots and lightning agree). So the real game near a wall was easier than the model said ("the game is still way too easy"). The new turrets are counted by what they were measured to do, so the targets below now hold in the game too.
+
+- **Turrets that live off the others** (Copycat, Instant Replay) pay every hit from their own DPS. Measured beside each other and beside Boss on a Leash (`act_share.luau <Id> with=<Id>,<Id>`), none did more of its DPS than alone (Instant Replay 1.21 and 1.25 alone, 1.05 and 1.21 with both; Copycat 1.13 and 1.19 alone).
+
+Run it all again when turrets are added or their acts change, before the tuner (about an hour for 54 turrets; only the new ones can be measured by naming them instead of `new`):
+
+```bash
+lune run tools/balance/act_share.luau new boss > boss.jsonl; for p in 25 50 130; do lune run tools/balance/act_share.luau new sides=1 alive=$p health=0.07,0.25,1,4 seconds=30 > p$p.jsonl; done; lune run tools/balance/act_share.luau new sides=4 alive=300 health=0.02,0.07,0.25,1,4 seconds=30 > p300.jsonl; lune run tools/balance/act_share.luau new flood health=0.002,0.02 seconds=20 > flood.jsonl
+```
+
+```bash
+python3 tools/balance/act_share.py boss.jsonl p25.jsonl p50.jsonl p130.jsonl p300.jsonl flood.jsonl
+```
+
+```bash
+lune run tools/balance/dump_data.luau old > old.json; lune run tools/balance/dump_data.luau new > new.json; python3 tools/balance/act_fit.py old.json new.json write
+```
+
+To check the model against the game, play a wave: `lune run tools/balance/act_wave.luau Grasslands 90 BabyVolcano,GiantCat,PartyCake [mult=2] [night=1]` prints the seconds until its last monster and its boss were dead (no elites, powers or hits on the turrets; `mult` stands for mutations and upgrades). The model's kill time was within a third of it for loadouts that only just hold or just don't; a strong one also has to wait for the monsters to walk in.
+
+A place is kept free for piloting turrets: `calibration.json` `Pilot` {`Share` 0, `Mult` 1} is a player who sits on their best turret `Share` of the time and makes it do `Mult` x as much. As it stands it changes nothing.
 
 ## 3. The monsters
 

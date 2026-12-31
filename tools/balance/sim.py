@@ -293,7 +293,7 @@ class Sim:
         lo = Loadout(luck=luck, rolls=item_rolls, turrets=self.turret_cap(p, wave), dmg_mult=self.dmg_mult(p),
                      mutation_mult=self.mutation_mult(p))
         horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None, th["shield"], th["boss_shield"],
-                                               th["crowd"])
+                                               th["crowd"], th["pile"])
         cut = self.cal["MechanicCut"].get(str(world), 1.0)
         horde, boss = horde * cut, boss * cut
         load = wave_load(th, horde, boss, self.cal, bosses=bosses)
@@ -302,7 +302,7 @@ class Sim:
             # the night part: tougher monsters (fewer of them die to one shot) that walk in faster
             hm, sm, share = dn
             hn, bn = self.defence[world].best(lo, th["avg_hp"] * hm, ((th["boss_hp"] or 0) * hm) or None, th["shield"],
-                                              th["boss_shield"], th["crowd"])
+                                              th["boss_shield"], th["crowd"], th["pile"])
             night = wave_load(th, hn * cut, bn * cut, self.cal, night=hm, bosses=bosses, speed=sm)
             load = (1 - share) * load + share * night
         return load <= 1.0, load, th, horde, boss, luck

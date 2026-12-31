@@ -16,6 +16,7 @@ function ItemStats.Compute(item, mutationId: string?, traitId: string?)
 	for k, v in pairs(item.Stats or {}) do out[k] = v end
 	out.Splash = item.Splash or 0
 	out.CoinBonus = 1
+	if item.Act then out.Blast = 1 end -- (new turrets: how much wider their blasts reach)
 	local trait = traitId and Traits.ById[traitId]
 	if item.Category == "Structure" then
 		out.Regen = nil
@@ -29,7 +30,7 @@ function ItemStats.Compute(item, mutationId: string?, traitId: string?)
 		end
 	end
 	if trait then
-		for k, mult in pairs(trait.Modifiers) do
+		for k, mult in pairs(item.Act and trait.Act and trait.Act.Modifiers or trait.Modifiers) do
 			if out[k] then out[k] *= mult end
 		end
 	end
