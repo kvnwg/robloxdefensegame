@@ -344,6 +344,15 @@ Audio.Sfx = {
 	JarThud      = { Id = id(9113225986), Volume = 0.5, Speed = 0.85, Pitch = 0.12, Gap = 0.08, Pool = 5 }, -- Axe Impact Thuddy Hits (PSE): one comes down
 	JarTake      = { Id = id(9125640290), Volume = 0.7, Speed = 0.7, Gap = 0.3 },                    -- Magic Poofs (PSE), low: it took something in
 	JarShut      = { Id = id(9119912427), Volume = 0.6, Speed = 1.3, Gap = 0.3 },                    -- Table Impact Drop (PSE), higher: the lid shuts
+	ChessLay     = { Id = id(9119912427), Volume = 0.7, Speed = 0.8, Gap = 0.4, Layer = "ChessPut" }, -- Table Impact Drop (PSE), low: the board folds out
+	ChessPut     = { Id = id(9119912427), Volume = 0.35, Speed = 2, Pitch = 0.06, Gap = 0.1 },       -- the same, fast: a man put down on the little board
+	ChessClock   = { Id = id(15675032796), Volume = 0.5, Speed = 0.8, Gap = 0.1 },                   -- Roblox_UI_Small_Click, low: he hits the clock
+	ChessStep    = { Id = id(9119912427), Volume = 0.5, Speed = 0.75, Pitch = 0.1, Gap = 0.06, Pool = 5 }, -- Table Impact Drop (PSE), low: a pawn as tall as a house
+	ChessLeap    = { Id = id(137418155440140), Volume = 0.5, Speed = 1.7, Gap = 0.3 },               -- WX_Wind_Gust_Strong_02, fast: the knight is in the air
+	ChessLand    = { Id = id(1837830640), Volume = 0.65, Speed = 1.2, Pitch = 0.05, Gap = 0.12, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM): and down
+	ChessCharge  = { Id = id(9116785204), Volume = 0.6, Speed = 0.6, Gap = 0.3, Layer = "ChessLeap" }, -- Metal Ratchet Small Ratchet Clicks (PSE), slow: the rook grinds off
+	ChessSweep   = { Id = id(137418155440140), Volume = 0.8, Speed = 1.4, Gap = 0.3 },               -- WX_Wind_Gust_Strong_02: the queen's skirts
+	ChessMate    = { Id = id(1837830640), Volume = 1, Speed = 0.8, Gap = 0.5, Layer = "GlobeFall" },  -- BOOM-Mid Boom 04 (APM), low: checkmate
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
