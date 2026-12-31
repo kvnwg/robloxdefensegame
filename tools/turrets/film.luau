@@ -3,6 +3,8 @@
 -- TurretFx.Held pose, and writes what is on screen at a few moments for preview.js (view "film"). From the repo root:
 --   lune run tools/turrets/film.luau out.json RockGoat [second second ...]
 -- A scene below stands in for the server's act: it sends the messages, moves the goblins and writes their HoldKind.
+--   lune run tools/turrets/film.luau out.json Real:RockGoat [second second ...]
+-- "Real:<Id>" needs no scene: the turret's own act fights a small horde (replay.luau). For every new turret.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
@@ -159,16 +161,28 @@ SCENES.Held = {
 
 ---------------------------------------------------------------- the camera takes it down
 local out, name = process.args[1], process.args[2]
-local scene = SCENES[name] or error("no scene " .. tostring(name))
+local real = name:match("^Real:(%w+)$")
+local scene = SCENES[name] or real and { At = { 2, 3, 4, 5, 6, 7 }, Real = real,
+	Scene = { wall = { -18, 18, 9, 0, 6 }, cam = { 33, 19, -44 }, at = { 0, 5, -14 }, fov = 44, hero = { -11, 9, 3, 0.3 }, light = { 0, 4, -14, 46 } } }
+	or error("no scene " .. tostring(name))
 local at = {}
 for i = 3, #process.args do table.insert(at, tonumber(process.args[i])) end
 if #at == 0 then at = scene.At end
 
-W.Start()
 local S = scene.Scene
 W.Camera.CFrame = roblox.CFrame.lookAt(V(table.unpack(S.cam)), V(table.unpack(S.at)))
 W.Camera.FieldOfView = S.fov
-local onStep = scene.Setup()
+local onStep
+if real then
+	local step, R = require("./replay")(W, real, { Height = 9 })
+	onStep = function(_, dt)
+		step(dt)
+		scene.R = R
+	end
+else
+	W.Start()
+	onStep = scene.Setup()
+end
 
 local numbers, parts, frames = {}, {}, {}
 local function comps(cf) return { cf:GetComponents() } end
@@ -222,3 +236,6 @@ fs.writeFile(out, serde.encode("json", { turrets = {}, film = { scene = S, parts
 local loud = {}
 for _, s in ipairs(W.Sounds) do loud[s.Name] = (loud[s.Name] or 0) + 1 end
 print(name, #frames .. " pictures", #parts .. " parts", #W.Warns .. " warnings", "sounds " .. serde.encode("json", loud))
+if scene.R then
+	print("the act: " .. scene.R.Killed .. " killed", "messages " .. serde.encode("json", scene.R.Got), table.concat(scene.R.Problems(), " | "))
+end

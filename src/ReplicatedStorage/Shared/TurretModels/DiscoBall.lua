@@ -29,7 +29,8 @@ return function(k)
 	k:Box("Head", "Bend", 0, 6.12, 1.05, 0.55, 1.5, 0.55, C.Gold, { rx = -32 })
 	k:Box("Head", "Bend", 0, 6.95, 0.1, 0.55, 1.6, 0.55, C.Gold, { rx = -68 })
 	k:Box("Head", "Boom", 0, 7.2, -1.15, 0.55, 0.55, 1.7, C.Gold)
-	k:Disc("Head", "Winch", 0, 7.2, -1.95, 1, 0.8, PINK, { axis = "X" })
+	k:Box("Head", "Star", 0, 7.2, -2.08, 0.92, 0.92, 0.24, PINK, { rz = 45 })
+	k:Box("Head", "Star", 0, 7.2, -2.1, 0.92, 0.92, 0.24, PINK)
 
 	-- the ball
 	k:Box("Head", "Hook", 0, 6.66, -1.95, 0.24, 0.5, 0.24, BLACK)

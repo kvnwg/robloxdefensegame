@@ -4,14 +4,14 @@
 --   corners of the way it rolls, seconds it rolls: it slows down evenly). Thump isn't needed: the boulder lands by itself.
 local RS = game:GetService("ReplicatedStorage")
 local ShowMath = require(RS.Shared.Util.ShowMath)
-local GREY = { Color3.fromHex("b3afa6"), Color3.fromHex("8d8a82"), Color3.fromHex("bfbab0") }
+local SAND = { Color3.fromHex("cf9660"), Color3.fromHex("bd834e"), Color3.fromHex("dca873") } -- (as in its model)
 local DUST = Color3.fromHex("cfc6b4")
 local ANG, rad = CFrame.Angles, math.rad
 
 local Show = { On = {}, Props = {} }
 
 function Show.Props.Boulder(k)
-	k:Lump(nil, "Boulder", 0, 0, 0, 1.35, k.C.Stone)
+	k:Lump(nil, "Boulder", 0, 0, 0, 1.35, SAND)
 end
 
 -- up on the hind legs (0 to 1), and how far the horns are down (0 to 1)
@@ -43,14 +43,14 @@ function Show.On.Rock(s, from, air, high, way, roll)
 	local function lands(at)
 		n += 1
 		s:Dust(at, n == 1 and 6 or 4, DUST, n == 1 and 1.4 or 1)
-		s:Burst(at, GREY, n == 1 and 4 or 2, { Speed = 9, Size = 0.35, Life = 0.6 })
+		s:Burst(at, SAND, n == 1 and 4 or 2, { Speed = 9, Size = 0.35, Life = 0.6 })
 		s:Sound("StoneBounce", at, { Speed = 0.94 + n * 0.06, Volume = 1.15 - n * 0.15 })
 	end
 	local rock = s:Throw("Boulder", points, times, { 0, high }, {
 		Radius = 0.62, Slow = { air, roll }, Hops = { 4, 1.8 }, OnHop = lands,
 		OnLeg = function(i, at) if i == 2 then lands(at) end end,
 		OnEnd = function(at)
-			s:Burst(at, GREY, 8, { Speed = 13, Size = 0.5 })
+			s:Burst(at, SAND, 8, { Speed = 13, Size = 0.5 })
 			s:Dust(at, 6, DUST, 1.2)
 			s:Sound("StoneBreak", at)
 		end,

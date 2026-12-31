@@ -4,6 +4,8 @@
 return function(k)
 	local C = k.C
 	local WOOL, SHADE, HORN, HORN2 = Color3.fromHex("fbf3e2"), Color3.fromHex("e3cfae"), Color3.fromHex("b98a4e"), Color3.fromHex("97683a")
+	-- its boulders are warm sandstone, so they stand out from the grey ledge and the castle wall
+	local SAND = { Color3.fromHex("cf9660"), Color3.fromHex("bd834e"), Color3.fromHex("dca873") }
 	local HOOF, EYE = Color3.fromHex("4a3d38"), Color3.fromHex("ffcf3a")
 
 	-- the ledge: rough slabs stacked askew, moss where nobody walks
@@ -18,7 +20,7 @@ return function(k)
 	k:Group("Head", nil, 0, 1.3, 0.3)
 	-- its next stone
 	k:Group("Boulder", "Head", 0, 1.45, -1.55)
-	k:Lump("Boulder", "Boulder", 0, 1.45, -1.55, 1.35, C.Stone)
+	k:Lump("Boulder", "Boulder", 0, 1.45, -1.55, 1.35, SAND)
 
 	-- the goat (written standing on y 1.73; bigger than life)
 	k:Zoom(1.16, 0, 4.42, 0.7)
