@@ -1,105 +1,152 @@
 -- CastleParts: the numbers of castle parts made of cubes (the castle rework, docs/design-review/castle/PROPOSAL.md and
--- BUILD.md part B; user requests 2026-12-31: "made of voxels and actualyl crumble as they are being destroyed", "and then
--- rebuild when they regen", "even if they are just a tiny bit left, they still need to be fully destroyed before the enemy
--- can move on from that piece"). Step 0, a test: nothing in the running game uses it but ADMIN > TOOLS "Cube test".
--- The maths: Util.CastleParts. The drawing: Controllers.CastleCubesController. The test: Services.CastleTest.
+-- BUILD.md parts B and C; user requests 2026-12-31: "made of voxels and actualyl crumble as they are being destroyed", "and
+-- then rebuild when they regen", "even if they are just a tiny bit left, they still need to be fully destroyed before the
+-- enemy can move on from that piece", "make the structures have more cubes"). A test so far: nothing in the running game
+-- uses it but ADMIN > TOOLS "Cube test".
+-- What the cubes of a part are and look like: Util.CastleMasonry. The maths: Util.CastleParts. The drawing:
+-- Controllers.CastleCubesController. The test: Services.CastleTest. The meshes: tools/castle/bake_looks.luau.
 -- Sizes are in cubes (Cells, rows) unless a line says studs.
 local rgb = Color3.fromRGB
 
+local GOLD = { rgb(230, 179, 72), rgb(216, 164, 58) }
+local BOARDS = { rgb(176, 128, 78), rgb(161, 115, 67), rgb(188, 139, 87), rgb(168, 121, 72) }
+local DARK_WOOD = { rgb(112, 76, 43), rgb(100, 67, 37) }
+
 return {
-	Tag = "CastlePart", -- CollectionService tag of a Model to draw; its PrimaryPart is the solid box (floor to walk)
-	Cube = 1.5, -- studs
-	Variants = 3, -- looks per shape and style (Seed picks one); each is worked out once and kept
+	Tag = "CastlePart", -- CollectionService tag of a Model to draw; its PrimaryPart is the part's box
+	Cube = 0.75, -- studs
+	Variants = 2, -- looks per shape and style (Seed picks one); each is worked out once and kept
 	LastFrac = 0.05, -- the last row along the ground stands from here down to 0 health
 
-	-- Cells = { along X, up, along Z }; the front (a room's door) is -Z. The box a player stands on is exactly this big;
-	-- battlements and roofs rise above it. Last = what stands to the very end: the Middle row of a solid wall, the whole
-	-- Ring of a room.
+	-- Cells = { along X, up, along Z }; the front (a room's door) is -Z. The part's box is exactly this big; battlements and
+	-- roofs rise above it. Last = what stands to the very end: the Middle rows of a solid wall, the whole Ring of a room.
+	-- A room is hollow: walls Thick cubes deep, a floor and a ceiling one cube thick, beams right under the ceiling.
 	Shapes = {
-		Wall = { Cells = { 8, 6, 3 }, Last = "Middle" },
+		Wall = { Cells = { 16, 12, 6 }, Last = "Middle" },
 		Room = {
-			Cells = { 8, 6, 8 }, Hollow = true, Last = "Ring",
-			Door = { Width = 2, Height = 4 },
-			Window = { Width = 2, Height = 2, Row = 2 }, -- in every wall but the door's
+			Cells = { 16, 12, 16 }, Hollow = true, Last = "Ring", Thick = 2,
+			-- the openings, in the middle of a side: cells across, the rows they reach over (the topmost one is an arch: Arch cells)
+			Door = { Width = 4, From = 1, To = 8, Arch = 2 },
+			Window = { Width = 4, From = 3, To = 7, Arch = 2 }, -- in every side but the door's
+			Beams = { 3, 6, 9, 12 }, -- the cells along Z they lie in
 		},
 	},
 	-- What is on top (model attribute Roof): battlements all round, a pointed roof, or nothing (a part stands on it)
 	Roofs = { "Battlements", "Pointed", "Flat" },
-	Eave = 1, -- cubes a pointed roof sticks out over the wall
+	Eave = 2, -- cubes a pointed roof sticks out over the wall
 
-	-- How the cubes of a whole part are merged into blocks, so it reads as masonry of cubes and not as a flat slab:
-	-- { wide, high, weight }. Neighbouring blocks never share a shade.
-	Blocks = {
-		Ashlar = { { 2, 1, 5 }, { 1, 1, 2 }, { 2, 2, 2 }, { 1, 2, 1 }, { 3, 1, 2 } },
-		Planks = { { 4, 1, 3 }, { 3, 1, 4 }, { 2, 1, 3 } },
-		Courses = { { 2, 1, 6 }, { 1, 1, 1 }, { 3, 1, 2 } },
-		Slabs = { { 2, 2, 5 }, { 3, 2, 2 }, { 2, 1, 2 }, { 1, 2, 1 } },
+	-- Cubes lie in stones (Util.CastleMasonry): boxes of a few cubes with one colour and one relief. A stone looks the same as one
+	-- box, as single cubes and in a mesh, so nothing changes when a part switches from one to the other.
+	-- Studs between neighbouring stones (the joints): half of it on each side; Joints = the roles that have none
+	Groove = 0.045,
+	NoJoint = { Inner = true, Deck = true, Fill = true, Roof = true, RoofEdge = true, Merlon = true, Cap = true, Finial = true, Rail = true, Beam = true, Leaf = true, Flower = true },
+	Edge = 0.02, -- studs a stone's side lies back where nothing is beside it (its Inset counts for the way it faces)
+	Core = { Front = 0.5, Back = 0.06, Top = 0.16, Edge = 0.12, Shade = 0.42 }, -- the dark mortar behind the joints: studs behind
+	-- the face, before the back of its cube, under the top, from a broken edge; Shade = its colour against the wall's
+	Pane = { Front = 0.56, Back = 0.12 }, -- the same behind the panes of a window
+	RoofLap = 0.3, -- studs a roof's step reaches down behind the step below it, so no daylight shows between them
+	TopLap = 0.12, -- studs battlements and roofs reach down into what they stand on
+	Low = 0.36, -- studs: a flat stone's height (a room's doorstep, the caps of battlements)
+
+	-- A part is drawn in sections of about 4 x 4 x 4 studs: only those that lose cubes are drawn stone by stone.
+	-- The cells along X and Z where a new section starts, and the rows of one section
+	Sections = {
+		Wall = { X = { 5, 11 }, Z = {}, Rows = 6 }, WallTop = { X = { 8 }, Z = {}, Rows = 6 },
+		Room = { X = { 5, 11 }, Z = { 5, 11 }, Rows = 6 }, RoomTop = { X = { 8 }, Z = { 8 }, Rows = 5 },
 	},
-	-- Studs the faces that show lie back from the part's own box: one of Relief per block and per cube, plus RoleInset, so
-	-- every edge catches the light and the trims stand out. Never past the box: parts that touch never overlap.
-	Relief = { 0, 0.05, 0.1 },
-	RoleInset = { Wall = 0.1, Window = 0.3, Merlon = 0.05, Floor = 0.03 },
-	Groove = 0.035, -- studs a cube is smaller on every side: the joints between cubes
-	RoleGroove = { Roof = 0 }, -- a roof has no filling behind it: open joints would let daylight through
-	CoreInset = 0.5, -- behind the joints lies a dark filling, this far inside; Core = its colour against the first wall colour
-	Core = 0.45,
-	RoofLap = 0.25, -- studs a roof's step reaches down behind the step below it, so no daylight shows between them
-	StepHeight = 0.3, -- a room's doorstep: flat stones this high
 
-	-- Styles: colours per role (blocks take one each at random, Tint varies a single cube a little) and
-	-- which blocks its walls are laid in.
+	-- Styles: colours per role; every stone takes one of its role's at random, never the one beside it. Tint: a stone is up to this much
+	-- lighter or darker. A role a style doesn't list takes RoleOf's.
+	Tint = 0.05,
+	RoleOf = {
+		Merlon = "Wall", Cap = "Trim", Frame = "Trim", Key = "Trim", Corbel = "Trim", Cornice = "Trim", Base = "Trim", Quoin = "Trim",
+		Post = "Trim", Deck = "Floor", FloorEdge = "Trim", Rail = "InnerBand", Beam = "InnerBand", Patch = "Wall", InnerTile = "InnerLow",
+		RoofEdge = "Roof", Eave = "Beam", Fill = "Base", Hood = "Trim",
+	},
+	Material = { Default = "SmoothPlastic", Window = "Neon" },
 	Styles = {
 		Timber = {
-			Blocks = "Planks",
-			Wall = { rgb(160, 112, 63), rgb(143, 98, 54), rgb(173, 123, 71), rgb(151, 104, 58) },
-			Trim = { rgb(99, 67, 31), rgb(110, 75, 38) },
-			Floor = { rgb(185, 138, 87), rgb(171, 125, 75) },
-			Roof = { rgb(200, 105, 58), rgb(180, 90, 47), rgb(190, 97, 52) },
-			Window = { rgb(255, 204, 120) },
+			Wall = { rgb(241, 227, 197), rgb(235, 219, 187), rgb(246, 233, 205) }, -- plaster
+			Base = { rgb(160, 155, 147), rgb(148, 143, 135), rgb(171, 166, 157) },
+			Trim = { rgb(112, 76, 43), rgb(101, 68, 37) }, -- beams
+			Plank = { rgb(168, 118, 67), rgb(152, 105, 58), rgb(181, 130, 76), rgb(160, 111, 62) },
+			Corbel = { rgb(196, 148, 92), rgb(184, 136, 82) }, -- the ends of the joists
+			Merlon = { rgb(168, 118, 67), rgb(152, 105, 58), rgb(181, 130, 76) },
+			Shutter = { rgb(82, 142, 98), rgb(72, 128, 87) },
+			Leaf = { rgb(104, 156, 72), rgb(88, 138, 60) }, Flower = { rgb(232, 88, 96), rgb(248, 200, 88), rgb(240, 240, 232) },
+			Floor = BOARDS, FloorEdge = DARK_WOOD,
+			Inner = { rgb(243, 226, 194), rgb(238, 220, 187) },
+			InnerLow = { rgb(178, 127, 76), rgb(165, 116, 67), rgb(189, 138, 85) }, InnerBand = DARK_WOOD,
+			Fill = { rgb(142, 100, 58), rgb(130, 90, 51) },
+			Roof = { rgb(208, 110, 61), rgb(194, 99, 53), rgb(222, 128, 76) }, RoofEdge = { rgb(150, 72, 38), rgb(140, 66, 34) },
+			Finial = GOLD, Window = { rgb(255, 208, 120), rgb(255, 199, 106) },
 		},
 		Stone = {
-			Blocks = "Ashlar",
-			Wall = { rgb(179, 175, 166), rgb(165, 161, 153), rgb(191, 186, 176), rgb(153, 149, 142) },
-			Trim = { rgb(216, 208, 191), rgb(205, 197, 179) },
-			Floor = { rgb(168, 123, 76), rgb(153, 112, 63) },
-			Roof = { rgb(63, 112, 180), rgb(54, 98, 159), rgb(58, 105, 170) },
-			Window = { rgb(255, 207, 122) },
+			Wall = { rgb(181, 177, 168), rgb(166, 162, 154), rgb(194, 189, 179), rgb(154, 150, 143) },
+			Base = { rgb(146, 142, 136), rgb(135, 131, 125), rgb(156, 152, 145) },
+			Trim = { rgb(220, 212, 195), rgb(208, 200, 182) },
+			Moss = { rgb(132, 158, 98), rgb(118, 145, 86), rgb(144, 168, 108) }, Slit = { rgb(44, 42, 48) },
+			Cloth = { rgb(58, 108, 182), rgb(50, 96, 166) }, ClothTrim = GOLD,
+			Floor = BOARDS, FloorEdge = { rgb(158, 154, 146), rgb(145, 141, 134), rgb(170, 165, 156) },
+			Inner = { rgb(236, 225, 201), rgb(231, 219, 194) },
+			InnerLow = { rgb(146, 102, 61), rgb(134, 93, 54), rgb(157, 111, 68) }, InnerBand = DARK_WOOD,
+			Fill = { rgb(134, 129, 122), rgb(121, 116, 109) },
+			Roof = { rgb(68, 119, 190), rgb(60, 107, 174), rgb(86, 138, 206) }, RoofEdge = { rgb(42, 79, 134), rgb(38, 72, 123) },
+			Eave = DARK_WOOD, Finial = GOLD, Window = { rgb(255, 212, 128), rgb(255, 203, 112) },
 		},
 		Sandstone = {
-			Blocks = "Courses",
-			Wall = { rgb(217, 176, 116), rgb(204, 160, 100), rgb(226, 188, 131), rgb(210, 168, 108) },
-			Trim = { rgb(178, 112, 66), rgb(166, 102, 58) },
-			Floor = { rgb(168, 123, 76), rgb(153, 112, 63) },
-			Roof = { rgb(46, 139, 139), rgb(38, 122, 124), rgb(42, 131, 132) },
-			Window = { rgb(255, 196, 110) },
+			Wall = { rgb(222, 182, 122), rgb(209, 166, 106), rgb(232, 195, 138), rgb(215, 174, 114) },
+			Base = { rgb(191, 147, 93), rgb(180, 136, 84), rgb(201, 157, 102) },
+			Trim = { rgb(186, 112, 68), rgb(172, 101, 59) },
+			Band = { rgb(44, 142, 142), rgb(38, 126, 128) }, Cream = { rgb(246, 230, 194), rgb(240, 222, 183) },
+			Cap = { rgb(246, 230, 194), rgb(240, 222, 183) },
+			Screen = { rgb(116, 74, 44), rgb(104, 65, 38) },
+			Floor = { rgb(238, 220, 182), rgb(230, 210, 170) }, FloorEdge = { rgb(44, 142, 142), rgb(38, 126, 128) },
+			FloorTile = { rgb(190, 116, 72), rgb(178, 106, 64) },
+			Deck = { rgb(224, 190, 136), rgb(214, 178, 122), rgb(232, 200, 148) },
+			Inner = { rgb(247, 226, 186), rgb(243, 220, 178) },
+			InnerLow = { rgb(44, 142, 142), rgb(38, 126, 128) }, InnerTile = { rgb(246, 234, 206), rgb(240, 226, 194) },
+			InnerBand = { rgb(186, 112, 68), rgb(172, 101, 59) },
+			Fill = { rgb(182, 138, 86), rgb(168, 126, 77) },
+			Roof = { rgb(48, 148, 147), rgb(42, 134, 135), rgb(66, 166, 163) }, RoofEdge = GOLD,
+			Eave = { rgb(186, 112, 68), rgb(172, 101, 59) }, Finial = GOLD, Window = { rgb(255, 201, 112), rgb(255, 191, 98) },
 		},
 		Marble = {
-			Blocks = "Slabs",
-			Wall = { rgb(236, 231, 220), rgb(224, 217, 202), rgb(244, 240, 231), rgb(230, 223, 209) },
-			Trim = { rgb(224, 174, 73), rgb(210, 159, 60) },
-			Floor = { rgb(185, 138, 87), rgb(171, 125, 75) },
-			Roof = { rgb(217, 86, 111), rgb(196, 71, 95), rgb(207, 79, 103) },
-			Window = { rgb(255, 214, 138) },
+			Wall = { rgb(238, 233, 222), rgb(227, 220, 206), rgb(246, 242, 233), rgb(232, 226, 212) },
+			Base = { rgb(206, 198, 186), rgb(194, 186, 174), rgb(216, 209, 197) },
+			Trim = GOLD, Post = { rgb(252, 249, 243), rgb(246, 242, 234) },
+			Merlon = { rgb(252, 249, 243), rgb(244, 239, 230) }, Rail = { rgb(252, 249, 243), rgb(244, 239, 230) },
+			Inlay = { rgb(222, 104, 128), rgb(208, 88, 112) },
+			Floor = { rgb(244, 240, 231), rgb(236, 230, 219) }, FloorEdge = GOLD, FloorTile = { rgb(214, 128, 144), rgb(204, 116, 133) },
+			Deck = { rgb(226, 219, 206), rgb(216, 208, 194), rgb(234, 228, 216) },
+			Inner = { rgb(238, 178, 186), rgb(234, 171, 180) },
+			InnerLow = { rgb(248, 244, 236), rgb(240, 235, 225) }, InnerBand = GOLD, Beam = { rgb(250, 246, 239), rgb(242, 237, 228) },
+			Fill = { rgb(204, 196, 184), rgb(190, 182, 170) },
+			Roof = { rgb(224, 94, 118), rgb(208, 82, 106), rgb(238, 116, 138) }, RoofEdge = GOLD,
+			Eave = GOLD, Finial = GOLD, Window = { rgb(255, 220, 146), rgb(255, 212, 130) },
 		},
 	},
-	-- Roles that aren't in a style's own list take another's: battlements are wall
-	RoleOf = { Merlon = "Wall" },
-	Material = { Default = "SmoothPlastic", Window = "Neon" },
-	Tint = 0.05, -- a single cube is up to this much lighter or darker than its block
+
+	-- When nothing can be merged at all, a part is drawn as few plain boxes, one per role: these roles count as another there
+	PlainAs = {
+		Moss = "Wall", Corbel = "Cornice", Quoin = "Frame", Key = "Frame", Hood = "Frame", Patch = "Inner", InnerTile = "InnerLow", Cream = "Band",
+		FloorTile = "Floor", FloorEdge = "Floor", Flower = "Leaf", Screen = "Window", RoofEdge = "Roof", Cap = "Merlon",
+	},
 
 	-- The order cubes go in (Util.CastleParts.Order), in cubes: far from the hits counts Spread a cube, low counts RowStep a
 	-- row. Spread over RowStep = how deep the bite where it is hit gets before the rest starts to go.
 	Crumble = {
-		Spread = 1.7, RowStep = 1.5, Ragged = 1.6,
+		Spread = 1.7, RowStep = 1.5, Ragged = 7, -- (Ragged: whole stones and clumps of them go sooner or later by up to this)
 		HitHeight = 0.35, -- height counts this much in the distance to a hit
-		BaseLate = 40, CarryLate = 200, LastLate = 1000, -- the bottom row, what carries something, the last row
-		RoofEarly = 4, -- roofs go this much sooner
-		Reach = 3, -- a floor or roof cube hangs at most this many cubes from one that rests on something
+		BaseLate = 100, CarryLate = 400, LastLate = 2000, -- the floor, what carries something, the last rows
+		TopEarly = 8, -- roofs and battlements go this much sooner
+		Reach = 6, -- a ceiling or roof cube hangs at most this many cubes from one that rests on something
+		PostWidth = 2, -- the posts that stay under something it carries, cubes thick
 	},
 
 	-- Building back up (Util.CastleParts.Rise): row by row, from the middle of a row outwards, a little ragged
 	Rebuild = {
-		RowStep = 6, Sweep = 0.35, Ragged = 2.5,
+		RowStep = 6, Sweep = 0.35, Ragged = 5,
 		Seconds = 3, -- from nothing to whole
 		Fly = 0.45, -- of those, the flight of one cube: out of the ground beside the part, in an arc, into its place
 		From = { 2, 6 }, -- studs outside the part it starts from
