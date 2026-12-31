@@ -15,6 +15,8 @@
 --     rest-pose muzzle in math and sets AimAt/AimTime); TurretAimController animates it on clients.
 --   * Rooms/platforms: Attachments "Slot_Roof_<n>" / "Slot_Wall_<n>" on the Hitbox; WorldCFrame =
 --     where a mounted turret's bottom-center sits, upright, LookVector outward.
+--   * ItemModels.Bracket: what holds a turret that hangs on a side of a structure or stands on the top of a wall (free
+--     mounts, GameConfig.Placement.Mounts; PlacementRules.BracketFor puts it in the turret's own model).
 --   * War bells and launch pads (Kind "Bell" / "LaunchPad", Data.Gadgets): built by Util.GadgetModels (a "Bell" Model swung
 --     about the Hitbox's "BellPivot" Attachment; a "Plate" Model that springs up), StructureFxController animates them.
 --   * Spiked rings (Kind "Spikes", GameConfig.Spikes; lanterns were removed 2026-12-16): spikes leaning out all round a
@@ -489,6 +491,18 @@ end
 
 ---------------------------------------------------------------- rooms
 
+-- A room's door by the room's width and height: how wide the opening is and how high it is. Its sill is DOOR_SILL
+-- above the room's floor (the floor slab). Also read by the free mounts: no turret in front of a door.
+local DOOR_SILL = 0.6
+local function doorSize(X: number, Y: number): (number, number)
+	return X >= 24 and 6 or 4, math.min(X >= 24 and 8 or 6, Y - 1.2 - 1.5)
+end
+-- -> the opening's width and its top edge above the floor the room stands on
+function ItemModels.Door(width: number, height: number): (number, number)
+	local w, h = doorSize(width, height)
+	return w, DOOR_SILL + h
+end
+
 local function roomSlots(hb, fp, roofCount, wallCount)
 	local top = fp.Y / 2
 	local roofSpots = { { 0, 0 }, { -fp.X / 4, 0 }, { fp.X / 4, 0 }, { 0, fp.Z / 4 } }
@@ -658,8 +672,7 @@ local function buildRoom(item, model)
 	part(model, "WallBack", V3(X - 2 * e, wallH, th), CF(0, wy, wz), L.Main, mm, SOLID)
 	part(model, "WallL", V3(th, wallH, Z - 2 * e), CF(-wx, wy, 0), L.Main, mm, SOLID)
 	part(model, "WallR", V3(th, wallH, Z - 2 * e), CF(wx, wy, 0), L.Main, mm, SOLID)
-	local doorW = X >= 24 and 6 or 4
-	local doorH = math.min(X >= 24 and 8 or 6, wallH - 1.5)
+	local doorW, doorH = doorSize(X, Y)
 	local sideW = (X - 2 * e - doorW) / 2
 	part(model, "WallF1", V3(sideW, wallH, th), CF(-X / 2 + e + sideW / 2, wy, -wz), L.Main, mm, SOLID)
 	part(model, "WallF2", V3(sideW, wallH, th), CF(X / 2 - e - sideW / 2, wy, -wz), L.Main, mm, SOLID)
@@ -1519,6 +1532,74 @@ function ItemModels.FortressCell(item, mutationId: string?, idx: number, decked:
 	local folder, slotCF = fortressRoom(item, idx, decked, frame)
 	tint(folder, nil, mutationId)
 	return folder, slotCF
+end
+
+---------------------------------------------------------------- brackets
+
+-- The bracket that holds a turret on a structure (free mounts, user request 2026-12-31, "let turrets stick to sides of
+-- walls"): a shelf as wide as the turret's foot on two corbels (struts on wooden structures), in the structure's own
+-- colours, so a bigger turret gets a bigger bracket. At most 8 parts, nothing solid, no lights.
+--   turretItem, hostItem; face = "+X", "-X", "+Z", "-Z" (it hangs there, its back at the wall) or "Top" (it stands on
+--   something thinner than itself: corbels on both sides)
+--   o = { Width = studs of wall behind it (corbels stay on it), Off = studs between the turret's back and the wall,
+--     Thick = how thick the structure is (Top) }
+-- Returns a Model "Bracket" (not parented) round the turret's floor: its pivot is the middle of the floor, the shelf's
+-- top at 0, the wall towards +Z.
+function ItemModels.Bracket(turretItem, hostItem, face: string, o)
+	o = o or {}
+	local B = GameConfig.Placement.Mounts.Bracket
+	local foot = ItemModels.Size(turretItem).X
+	local L = look(hostItem)
+	local wood = L.Style == "Wood"
+	local model = Instance.new("Model")
+	model.Name = "Bracket"
+	local S = math.clamp(foot * B.Shelf, B.ShelfMin, B.ShelfMax) -- (as MountMath.Drop)
+	local C = math.clamp(foot * B.Corbel, B.CorbelMin, B.CorbelMax)
+	local wide = o.Width or foot
+	local w = math.min(math.clamp(foot * 0.16, 0.7, 1.4), wide * 0.45) -- a corbel's width
+	local sx = math.max(math.min(foot * 0.3, wide / 2 - w / 2 - 0.05), w / 2)
+	local dark = darker(L.Frame, 0.85)
+	local shelfMat = wood and MAT.WoodPlanks or L.FrameMat
+	if face == "Top" then
+		local T = math.min(o.Thick or foot, foot)
+		part(model, "Shelf", V3(foot, S, foot), CF(0, -S / 2, 0), L.Frame, shelfMat)
+		for _, f in ipairs({ -1, 1 }) do
+			part(model, "Lip", V3(foot + 0.3, S * 0.6, 0.35), CF(0, -S * 0.5, f * foot / 2), L.Trim, L.TrimMat, SMALL)
+		end
+		-- a block down onto the wall (its battlements are lower than its hitbox), and beams across it that step back
+		-- to the wall on both sides
+		local deep = S + C * 0.8
+		part(model, "Saddle", V3(math.min(foot * 0.8, wide - 0.2), deep, T * 0.9), CF(0, -S * 0.5 - deep / 2, 0), dark, L.FrameMat)
+		for _, s in ipairs({ -1, 1 }) do
+			part(model, "Corbel", V3(w, C / 2, foot * 0.84), CF(s * sx, -S - C / 4, 0), dark, L.FrameMat, SMALL)
+			part(model, "Corbel", V3(w, C / 2, T + (foot - T) * 0.45), CF(s * sx, -S - C * 0.75, 0), dark, L.FrameMat, SMALL)
+		end
+	else
+		local off = o.Off or 0
+		local back = foot / 2 + off -- the wall's face
+		local into = B.Into
+		part(model, "Shelf", V3(foot, S, foot + off + into), CF(0, -S / 2, (off + into) / 2), L.Frame, shelfMat)
+		part(model, "Lip", V3(foot + 0.3, S * 0.6, 0.35), CF(0, -S * 0.5, -foot / 2), L.Trim, L.TrimMat, SMALL)
+		-- a plate on the wall behind it
+		part(model, "WallPlate", V3(math.min(foot * 0.85, wide), S + C + 0.3, 0.6), CF(0, -(S + C + 0.3) / 2 - 0.02, back + 0.15), L.Trim, L.TrimMat, SMALL)
+		for _, s in ipairs({ -1, 1 }) do
+			if wood then
+				-- a post on the wall and a strut from its foot out to the shelf
+				local run = foot * 0.72 + off
+				part(model, "Post", V3(w * 0.8, C + 0.1, 0.5), CF(s * sx, -S - C / 2, back - 0.3), dark, MAT.Wood, SMALL)
+				part(model, "Strut", V3(w * 0.7, w * 0.7, math.sqrt(run * run + C * C)), CF(s * sx, -S - C / 2, back - run / 2) * ANG(math.atan2(C, run), 0, 0), L.Frame, MAT.Wood, SMALL)
+			else
+				local a, b = foot * 0.74 + off + into, foot * 0.4 + off + into
+				part(model, "Corbel", V3(w, C / 2, a), CF(s * sx, -S - C / 4, back + into - a / 2), dark, L.FrameMat, SMALL)
+				part(model, "Corbel", V3(w, C / 2, b), CF(s * sx, -S - C * 0.75, back + into - b / 2), dark, L.FrameMat, SMALL)
+			end
+		end
+		if L.Tier.Order >= 3 then
+			part(model, "AccentStrip", V3(foot * 0.6, 0.14, 0.08), CF(0, -S * 0.5, -foot / 2 - 0.2), L.Accent, L.AccentMat, SMALL)
+		end
+	end
+	model.WorldPivot = CF()
+	return model
 end
 
 -- Hitbox size an item will have when placed.

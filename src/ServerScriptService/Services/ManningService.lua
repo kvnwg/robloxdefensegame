@@ -165,7 +165,8 @@ local function inReach(obj, hum, root)
 end
 
 -- Where you are put down: beside the turret on the floor it stands on (behind where you aimed first, then the
--- sides, then in front), clear of other placed things; else right behind it.
+-- sides, then in front), clear of other placed things. A turret high on a wall's side or top has no floor beside it
+-- (free mounts, 2026-12-31): then on what is under it, out from the wall first. Else right behind it.
 local function dismountSpot(m)
 	local s = m.Seat
 	local hbCF, size, floor = s.HbCF, s.Size, s.Floor
@@ -184,6 +185,17 @@ local function dismountSpot(m)
 			local fy = hit.Position.Y
 			if not PlacementRules.Overlaps(CFrame.new(p.X, fy + 2.7, p.Z), Vector3.new(2.6, 5, 2.6), m.Obj.Model) then
 				local at = Vector3.new(p.X, fy + s.RootUp + 0.1, p.Z)
+				return CFrame.lookAt(at, at + fwd)
+			end
+		end
+	end
+	if m.Obj.Host then
+		local look = Vector3.new(hbCF.LookVector.X, 0, hbCF.LookVector.Z).Unit -- away from the wall
+		for _, d in ipairs({ look, -look, look:Cross(Vector3.yAxis), Vector3.yAxis:Cross(look) }) do
+			local p = centre + d * out
+			local hit = workspace:Raycast(Vector3.new(p.X, floor + 1, p.Z), Vector3.new(0, -200, 0), solidParams)
+			if hit and not PlacementRules.Overlaps(CFrame.new(p.X, hit.Position.Y + 2.7, p.Z), Vector3.new(2.6, 5, 2.6), m.Obj.Model) then
+				local at = Vector3.new(p.X, hit.Position.Y + s.RootUp + 0.1, p.Z)
 				return CFrame.lookAt(at, at + fwd)
 			end
 		end

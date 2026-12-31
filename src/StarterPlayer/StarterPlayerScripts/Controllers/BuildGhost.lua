@@ -3,18 +3,22 @@
 -- down to the lowest ground when the spot is on a slope. The ghost glides to its target spot
 -- (Update(dt) every frame). Optional ring = { Radius, Color }: a flat disc + glowing edge under the
 -- ghost (turret range, wall / spiked ring attract radius). A turret's ring also shades its blind spots, the parts of
--- its range behind walls it can't shoot through (Controllers.SightShade, D38).
+-- its range behind walls it can't shoot through (Controllers.SightShade, D38). A turret on the side or the top of a wall
+-- shows the bracket it will hang on (PlacementRules.BracketFor).
 
 local RS = game:GetService("ReplicatedStorage")
 
 local ItemModels = require(RS.Shared.Util.ItemModels)
 local GameConfig = require(RS.Shared.Data.GameConfig)
+local PlacementRules = require(RS.Shared.Util.PlacementRules)
 local SightShade = require(script.Parent.SightShade)
 
 local EYE_UP = (GameConfig.Placement.Sight or {}).EyeUp or 1
 
 local VALID = Color3.fromRGB(90, 235, 110)
 local INVALID = Color3.fromRGB(240, 70, 70)
+
+local SEE_THROUGH = 0.45 -- the ghost's parts are at least this transparent
 
 local BuildGhost = {}
 BuildGhost.__index = BuildGhost
@@ -79,7 +83,7 @@ function BuildGhost.new(item, mutation, ring)
 		if d:IsA("BasePart") then
 			quiet(d)
 			if d ~= model.PrimaryPart then
-				d.Transparency = math.max(d.Transparency, 0.45)
+				d.Transparency = math.max(d.Transparency, SEE_THROUGH)
 			end
 		elseif d:IsA("BaseScript") then
 			d:Destroy()
@@ -118,13 +122,15 @@ end
 
 -- cf = Hitbox center. result = PlacementRules result (or nil when invalid). on (turrets): the structure whose slot it
 -- goes in, or the placed turret it would swap with (it stands where that one stands), for its ring's blind spots.
+-- hold (turrets on a structure): { Item, Host (its model), Result, Slot } -> shows the bracket it needs there, if any.
 -- Big jumps (first show, slot snaps far away) are instant; small moves glide in Update.
-function BuildGhost:Show(cf: CFrame, result, valid: boolean, on: Instance?)
+function BuildGhost:Show(cf: CFrame, result, valid: boolean, on: Instance?, hold)
 	local model = self.Model
 	if not self.Target or (cf.Position - self.Target.Position).Magnitude > 40 then
 		model:PivotTo(cf)
 	end
 	self.Target = cf
+	self:Hold(cf, hold)
 	local f = self.Foundation
 	if result and result.MinGround and (result.FoundationHeight or 0) > 0.2 then
 		f.Size = Vector3.new(result.Size.X, result.FoundationHeight, result.Size.Z)
@@ -145,6 +151,34 @@ function BuildGhost:Show(cf: CFrame, result, valid: boolean, on: Instance?)
 	if self.Shade then
 		self.Shade:Set({ Eye = cf.Position + Vector3.new(0, EYE_UP, 0), Range = self.RingRadius, Host = SightShade.HostOf(on) })
 	end
+end
+
+-- The bracket under a turret that hangs on a wall. It is part of the ghost (it glides along and shares its colour) and
+-- is built again only when the ghost comes to another structure or side.
+function BuildGhost:Hold(cf: CFrame, hold)
+	local key
+	if hold then
+		local m = hold.Result.Mount
+		key = table.concat({ tostring(hold.Host:GetAttribute("PlacedId")), m and m.Face or tostring(hold.Slot), tostring(hold.Result.Out or 0) }, "|")
+	end
+	if key == self.HoldKey then return end
+	self.HoldKey = key
+	if self.Bracket then
+		self.Bracket:Destroy()
+		self.Bracket = nil
+	end
+	local bracket = hold and PlacementRules.BracketFor(hold.Item, hold.Host, hold.Result, hold.Slot)
+	if not bracket then return end
+	for _, d in ipairs(bracket:GetDescendants()) do
+		if d:IsA("BasePart") then
+			quiet(d)
+			d.Transparency = SEE_THROUGH
+		end
+	end
+	-- (the ghost may still be gliding to cf)
+	bracket:PivotTo(self.Model:GetPivot() * cf:ToObjectSpace(bracket:GetPivot()))
+	bracket.Parent = self.Model
+	self.Bracket = bracket
 end
 
 function BuildGhost:Update(dt: number)
