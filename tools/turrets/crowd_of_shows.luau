@@ -239,7 +239,9 @@ end
 W.Start({ NoMonsters = true })
 local Replay = require("./replay")
 
+local made = {} -- new Instances in every 10 s: do the pools fill up, or does a show make new ones all the time?
 local function fight(who, eye)
+	table.clear(made)
 	table.clear(T)
 	T["(controller)"] = whole
 	for k in pairs(whole) do whole[k] = k == "No" and {} or 0 end
@@ -258,7 +260,10 @@ local function fight(who, eye)
 		step(1 / 60)
 		counting = W.Now - t0 >= WARM
 		frameMoved = 0
+		local had = W.Made
 		W.Step(1 / 60)
+		local tens = (W.Now - t0) // 10 + 1
+		made[tens] = (made[tens] or 0) + W.Made - had
 		if counting then
 			frames += 1
 			all += frameMoved
@@ -328,6 +333,9 @@ for _, name in ipairs(names) do
 end
 print(string.format("all: %.0f parts moved a frame, at most %d; %.1f writes a frame, %.1f new Instances a second, %.2f ms a frame (without the chunks of Kit.Chunks, which have their own limit)", all / frames, peak,
 	w / frames, n / (frames / 60), (whole.Ms + (T["(rings, chunks)"] and T["(rings, chunks)"].Ms or 0)) / frames))
+local tens = {}
+for i = 1, math.ceil(SECONDS / 10) do tens[i] = tostring(made[i] or 0) end
+print("new Instances in every 10 s of the fight: " .. table.concat(tens, ", "))
 print(string.format("at once at most: %d actors, %d ropes, %d throws, %d cubes", most[1], most[2], most[3], most[4]))
 local function top(t, per)
 	local l = {}
