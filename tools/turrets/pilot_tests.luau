@@ -2000,12 +2000,13 @@ if table.find(WAYS, "SpringGlove") then
 	end
 	local most = 40 * DT / P.Next + 1
 	ok(count("Punch") >= 1 and count("Punch") <= most, "hammered it punches %d times in %.1f s", count("Punch"), 40 * DT)
-	steps(W, 1)
+	local best = 0 -- (it runs out again after a while: the most there was)
+	steps(W, 1, function() best = math.max(best, W.Pilots:Of(W.Player).Skill) end)
 	local fewest = math.huge
 	for _, e in ipairs(got) do if e[1] == "Crash" then fewest = math.min(fewest, e[3]) end end
 	-- (this rack gives four punches into 6, 7, 4 or 5, and 5 of them: Skill 0.47 to 0.50)
-	ok(count("Pow") == 4 and count("Crash") == 4 and fewest >= 4 and W.Pilots:Of(W.Player).Skill > 0.4, "into the crowd: %d punches, %d crash into %d or more, and that counts (%.2f)",
-		count("Pow"), count("Crash"), fewest, W.Pilots:Of(W.Player).Skill)
+	ok(count("Pow") == 4 and count("Crash") == 4 and fewest >= 4 and best > 0.4, "into the crowd: %d punches, %d crash into %d or more, and that counts (%.2f)",
+		count("Pow"), count("Crash"), fewest, best)
 	table.clear(got)
 	local empty = math.pi
 	while M.First(act:Seen(), t.CFrame.X, t.CFrame.Z, M.Dir(empty), 60, 3) do empty += 0.3 end
