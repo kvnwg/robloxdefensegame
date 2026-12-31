@@ -1,0 +1,389 @@
+-- RoomModels: what is loose on a castle's special rooms (Data.CastleRooms): the cook in his hatch, the chimney, the bellows, the
+-- sails, the lions' heads. The room itself is a castle part like any other, in any look; these are what one knows it by. Plain
+-- boxes, sizes in cubes (0.75 studs) unless a line says studs; each thing is a group of its own with its own frame, so that it can
+-- move, and so that its look can be drawn anew without touching anything else. Plain maths, no Instances. Drawn by
+-- Controllers.CastleRoomsController (at the castle), Controllers.CastleGhost and Util.CastleSketch users (in your hand, cards).
+--
+--   Spots(kind, sides, doors, load, n) -> { { Side, U } }     where its things go on the outside: sides = its own sides that are free
+--       (Util.RoomRules Outer), doors = { { side, first cell } }, load = { { x0, y0, z0, x1, y1, z1 } } what hangs there (studs from the middle
+--       of the part), n = how many it may have. U = cubes from the middle of the side. A doorway or a turret in the way: beside it, or on
+--       the next side
+--   Corner(kind, free, load, last) -> 1..4 or 0    the corner of its roof for its chimney or tank (seen from above: 1 front left, 2 front
+--       right, 3 back right, 4 back left), clear of free = { { x0, z0, x1, z1 } } (cells) and of turrets; last = where it was. 0: no room
+--   Rect(kind, corner) -> { x0, z0, x1, z1 } or nil           that corner in cells (nobody hangs a turret there)
+--   Things(kind, ctx) -> { { Id, Frame = CFrame, Boxes = { { CFrame, Size, Color, Glow?, Clear?, Shine? } } } }     in the space of the part's cells
+--       (Util.CastleBody.Cells), studs. ctx = { Spots, Corner, Serves, Snacks = { snack names on the plates } }
+--   Picture(kind, serves) -> ctx                  as it is shown on a card and in your hand
+--   Boxes(kind, ctx) -> { box }                   all of them in the space of the part
+--   Snack(name) -> { box }                        what the cook throws, about its own middle
+--   Token(room id) -> { box }                     what stands beside a turret it serves: a bowl, embers, a little pinwheel (studs, foot = 0)
+--   Hand(kind, ctx) -> Vector3 (in the part's space)      where the cook's snack leaves
+local Shared = script.Parent.Parent
+local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleRooms"))
+local Parts = require(Shared.Data:WaitForChild("CastleParts"))
+local B, CUBE = Parts.Build, Parts.Cube
+local ROWS = B.Rows
+local rgb = Color3.fromRGB
+
+local RoomModels = {}
+
+-- Wall = the place its thing takes on a side: cubes wide, from row to row. Many: one on each side instead of one in all.
+-- Top = cubes square on a corner of the roof
+local PLACE = {
+	Kitchen = { Wall = { 12, 4, 15 }, Top = 5 },
+	Forge = { Wall = { 14, 0, 12 }, Top = 6 },
+	Windmill = { Wall = { 4, 10, 15 } },
+	WaterSpout = { Wall = { 6, 7, 14 }, Many = true, Top = 8 },
+}
+RoomModels.Place = PLACE
+
+local C = {
+	Brick = rgb(176, 84, 62), BrickDark = rgb(146, 66, 50), Soot = rgb(48, 42, 46), Wood = rgb(142, 96, 56), WoodDark = rgb(104, 68, 40),
+	WoodLight = rgb(196, 146, 90), Inside = rgb(70, 44, 34), Red = rgb(222, 62, 52), White = rgb(250, 246, 238), Skin = rgb(244, 190, 150),
+	Copper = rgb(214, 126, 74), CopperDark = rgb(176, 92, 52), Plate = rgb(238, 242, 250), Iron = rgb(62, 62, 74), IronLight = rgb(104, 104, 120),
+	Ember = rgb(255, 112, 32), Flame = rgb(255, 190, 70), Leather = rgb(150, 82, 48), Cloth = rgb(246, 236, 212), ClothShade = rgb(226, 206, 168),
+	Tile = rgb(46, 128, 214), TileDark = rgb(30, 96, 178), Water = rgb(118, 206, 255), Stone = rgb(206, 196, 178), Mane = rgb(178, 150, 104), ManeDark = rgb(148, 120, 80),
+	Dark = rgb(34, 30, 40), Moustache = rgb(74, 48, 34),
+}
+
+local function shapeOf(kind) return B.Shapes[Data.Rooms[kind].Shape].Cells end
+
+---------------------------------------------------------------- where things go
+
+-- cubes across a side, and how much of it is flat (a round tower)
+local function long(kind, side)
+	local cells = shapeOf(kind)
+	return (side == 1 or side == 3) and cells[1] or cells[3]
+end
+
+-- the outside of a side: its foot in the middle, looking out (its right = +X of the frame)
+local TURN = { 0, -math.pi / 2, math.pi, math.pi / 2 }
+local function face(kind, side, u)
+	local cells = shapeOf(kind)
+	local deep = (side == 1 or side == 3) and cells[3] or cells[1]
+	return CFrame.Angles(0, TURN[side], 0) * CFrame.new((u or 0) * CUBE, -ROWS / 2 * CUBE, -deep / 2 * CUBE)
+end
+
+local TRY = { 0, -3, 3, -5, 5, -7, 7 }
+function RoomModels.Spots(kind, sides, doors, load, n)
+	local P = PLACE[kind]
+	if not P then return {} end
+	local wide, y0, y1 = P.Wall[1], P.Wall[2], P.Wall[3]
+	local out = {}
+	for _, side in ipairs(sides) do
+		local l = long(kind, side)
+		local flat = B.Shapes[Data.Rooms[kind].Shape].Body == "Round" and B.FlatFace or l
+		local at = face(kind, side)
+		for _, u in ipairs(TRY) do
+			local ok = math.abs(u) + wide / 2 <= math.max(flat / 2 - 1, wide / 2)
+			for _, d in ipairs(ok and doors or {}) do
+				if d[1] == side and y0 < B.Door.Top then
+					-- (a cell counts from the corner with the smallest x or z; a side's frame may run the other way)
+					local mid = d[2] + B.Door.Width / 2 - l / 2
+					if side >= 3 then mid = -mid end
+					if math.abs(mid - u) < (wide + B.Door.Width) / 2 + 0.5 then ok = false end
+				end
+			end
+			for _, b in ipairs(ok and load or {}) do
+				-- its box seen from that side
+				local lo, hi = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+				for i = 0, 7 do
+					local p = at:PointToObjectSpace(Vector3.new(i % 2 == 0 and b[1] or b[4], i // 2 % 2 == 0 and b[2] or b[5], i // 4 == 0 and b[3] or b[6])) / CUBE
+					lo, hi = lo:Min(p), hi:Max(p)
+				end
+				if lo.Z < -0.2 and hi.Z > -8 and lo.X < u + wide / 2 and hi.X > u - wide / 2 and lo.Y < y1 and hi.Y > y0 then ok = false end
+			end
+			if ok then
+				table.insert(out, { Side = side, U = u })
+				break
+			end
+		end
+		if #out >= (P.Many and n or 1) then break end
+	end
+	return out
+end
+
+function RoomModels.Rect(kind, corner: number)
+	local P = PLACE[kind]
+	if not P or not P.Top or corner == 0 then return nil end
+	local cells, k = shapeOf(kind), P.Top
+	local x = (corner == 1 or corner == 4) and 0 or cells[1] - k
+	local z = corner <= 2 and 0 or cells[3] - k
+	return { x, z, x + k, z + k }
+end
+
+local CORNERS = { 3, 4, 2, 1 }
+function RoomModels.Corner(kind, free, load, last: number?)
+	local cells = shapeOf(kind)
+	local function open(corner)
+		local r = RoomModels.Rect(kind, corner)
+		if not r then return false end
+		for _, f in ipairs(free) do
+			if f[1] < r[3] and f[3] > r[1] and f[2] < r[4] and f[4] > r[2] then return false end
+		end
+		for _, b in ipairs(load) do -- (on the roof)
+			if b[2] > (ROWS / 2 - 1) * CUBE and b[1] / CUBE + cells[1] / 2 < r[3] - 1 and b[4] / CUBE + cells[1] / 2 > r[1] + 1
+				and b[3] / CUBE + cells[3] / 2 < r[4] - 1 and b[6] / CUBE + cells[3] / 2 > r[2] + 1 then return false end
+		end
+		return true
+	end
+	if last and last > 0 and open(last) then return last end
+	for _, corner in ipairs(CORNERS) do if open(corner) then return corner end end
+	return 0
+end
+
+---------------------------------------------------------------- boxes
+
+-- a group under construction: box(x0, y0, z0, x1, y1, z1, colour, more?) in cubes from its frame
+local function group(list, id, frame)
+	local g = { Id = id, Frame = frame, Boxes = {} }
+	table.insert(list, g)
+	return g, function(x0, y0, z0, x1, y1, z1, color, more)
+		local b = { CFrame = CFrame.new((x0 + x1) / 2 * CUBE, (y0 + y1) / 2 * CUBE, (z0 + z1) / 2 * CUBE), Size = Vector3.new(x1 - x0, y1 - y0, z1 - z0) * CUBE, Color = color }
+		if more then
+			if more.Turn then b.CFrame *= more.Turn end
+			b.Glow, b.Clear, b.Shine = more.Glow, more.Clear, more.Shine
+		end
+		table.insert(g.Boxes, b)
+		return b
+	end
+end
+local GLOW = { Glow = true }
+
+-- the corner of the roof: its middle, on the walk
+local function top(kind, corner)
+	local r, cells = RoomModels.Rect(kind, corner), shapeOf(kind)
+	return CFrame.new(((r[1] + r[3]) / 2 - cells[1] / 2) * CUBE, ROWS / 2 * CUBE, ((r[2] + r[4]) / 2 - cells[3] / 2) * CUBE)
+end
+
+local SNACKS = {
+	Bun = { { 0, 0, 0, 2, 1, 1.4, rgb(226, 158, 82) }, { 0, 0.7, 0, 1.5, 0.6, 1, rgb(242, 186, 110) } },
+	Cheese = { { 0, 0, 0, 1.8, 1.1, 1.4, rgb(255, 208, 70) }, { 0.4, 0.3, -0.72, 0.5, 0.5, 0.1, rgb(226, 160, 40) } },
+	Fish = { { 0, 0, 0, 2, 0.8, 0.6, rgb(120, 176, 214) }, { 1.3, 0, 0, 0.6, 1.3, 0.4, rgb(90, 142, 186) }, { -0.7, 0.2, 0, 0.25, 0.25, 0.7, rgb(24, 24, 32) } },
+	Banana = { { 0, -0.2, 0, 1.6, 0.6, 0.6, rgb(255, 222, 74) }, { -0.95, 0.2, 0, 0.6, 0.6, 0.6, rgb(255, 222, 74) }, { 0.95, 0.2, 0, 0.6, 0.6, 0.6, rgb(150, 104, 44) } },
+	Corn = { { 0, 0, 0, 1.9, 0.8, 0.8, rgb(255, 214, 66) }, { 0.9, 0, 0, 0.9, 1, 1, rgb(104, 176, 74) } },
+	Bone = { { 0, 0, 0, 1.8, 0.5, 0.5, rgb(250, 244, 226) }, { 1, 0, 0, 0.5, 1.2, 0.6, rgb(250, 244, 226) }, { -1, 0, 0, 0.5, 1.2, 0.6, rgb(250, 244, 226) } },
+	Potato = { { 0, 0, 0, 1.7, 1.2, 1.2, rgb(190, 132, 74) }, { 0.3, 0.3, -0.62, 0.3, 0.3, 0.1, rgb(120, 78, 44) } },
+	Cream = { { 0, -0.2, 0, 1.6, 0.9, 1.6, rgb(255, 250, 240) }, { 0, 0.5, 0, 0.9, 0.6, 0.9, rgb(255, 250, 240) }, { 0, 1, 0, 0.5, 0.5, 0.5, rgb(236, 58, 70) } },
+	Honey = { { 0, 0, 0, 1.4, 1.4, 1.4, rgb(255, 178, 40) }, { 0, 0.85, 0, 1.6, 0.4, 1.6, rgb(170, 108, 52) } },
+	Meat = { { 0, 0, 0, 1.6, 1.3, 1.1, rgb(196, 84, 60) }, { 1.1, 0, 0, 1, 0.4, 0.4, rgb(250, 244, 226) } },
+	Peanut = { { -0.5, 0, 0, 1, 1, 1, rgb(214, 164, 96) }, { 0.5, 0, 0, 1, 1, 1, rgb(226, 178, 110) } },
+	Pie = { { 0, -0.2, 0, 2, 0.7, 2, rgb(222, 150, 74) }, { 0, 0.3, 0, 1.5, 0.4, 1.5, rgb(190, 56, 74) } },
+}
+function RoomModels.Snack(name)
+	local out = {}
+	for i, s in ipairs(SNACKS[name] or SNACKS.Bun) do
+		out[i] = { CFrame = CFrame.new(s[1] * CUBE, s[2] * CUBE, s[3] * CUBE), Size = Vector3.new(s[4], s[5], s[6]) * CUBE, Color = s[7] }
+	end
+	return out
+end
+
+local BUILD = {}
+
+function BUILD.Kitchen(list, ctx)
+	local spot = ctx.Spots[1]
+	if spot then
+		local at = face("Kitchen", spot.Side, spot.U)
+		-- the hatch: a dark opening in a frame of wood, a striped awning over it, a sill with a plate for each it feeds
+		local _, box = group(list, "Hatch", at)
+		box(-5, 5, -0.35, 5, 12, 0.1, C.Inside)
+		for _, x in ipairs({ -5.5, 4.5 }) do box(x, 4.4, -0.7, x + 1, 12.6, 0.1, C.Wood) end
+		box(-5.5, 11.9, -0.8, 5.5, 12.9, 0.1, C.WoodDark)
+		box(-6, 4, -2.2, 6, 4.8, 0.1, C.WoodLight)
+		for _, x in ipairs({ -4.6, 3.8 }) do box(x, 3, -1.4, x + 0.8, 4, 0.1, C.WoodDark) end
+		for k = 0, 5 do
+			box(-6 + k * 2, 13, -3.2, -4 + k * 2, 13.7, 0.1, k % 2 == 0 and C.Red or C.White, { Turn = CFrame.Angles(math.rad(-20), 0, 0) })
+			box(-6 + k * 2, 11.6, -3.5, -4 + k * 2, 12.8, -3, k % 2 == 0 and C.Red or C.White)
+		end
+		-- copper pots on their hooks
+		for k, x in ipairs({ -3.9, 3.1 }) do
+			box(x, 10 - k * 0.3, -0.9, x + 1.6, 11.2 - k * 0.3, 0, k == 1 and C.Copper or C.CopperDark, { Shine = 0.35 })
+			box(x + 0.6, 11.2 - k * 0.3, -0.6, x + 1, 12, -0.2, C.Iron)
+		end
+		local n = math.max(ctx.Serves or 2, 1)
+		for i = 1, n do
+			local x = (i - (n + 1) / 2) * math.min(3.2, 11 / n)
+			local _, plate = group(list, "Plate" .. i, at * CFrame.new(x * CUBE, 4.8 * CUBE, -1.35 * CUBE))
+			plate(-1, 0, -0.75, 1, 0.3, 0.75, C.Plate)
+			if ctx.Snacks and ctx.Snacks[i] then
+				for _, b in ipairs(RoomModels.Snack(ctx.Snacks[i])) do
+					local g = list[#list]
+					table.insert(g.Boxes, { CFrame = CFrame.new(0, 0.72 * CUBE, 0) * CFrame.new(b.CFrame.Position * 0.8) * b.CFrame.Rotation, Size = b.Size * 0.8, Color = b.Color })
+				end
+			end
+		end
+		-- the cook: he looks out of it, his arm is a group of its own
+		local _, cook = group(list, "Cook", at * CFrame.new(0, 4.8 * CUBE, -0.6 * CUBE))
+		cook(-1.6, 0, -0.5, 1.6, 2.4, 0.4, C.White)
+		cook(-1.3, 2.4, -0.7, 1.3, 4.6, 0.4, C.Skin)
+		cook(-1.1, 2.9, -0.95, 1.1, 3.3, -0.65, C.Moustache)
+		for _, x in ipairs({ -0.8, 0.4 }) do cook(x, 3.7, -0.8, x + 0.4, 4.1, -0.65, C.Dark) end
+		cook(-0.25, 3.2, -1.1, 0.25, 3.7, -0.65, rgb(236, 160, 126))
+		cook(-1.4, 4.6, -0.8, 1.4, 5.2, 0.5, C.White)
+		cook(-1.7, 5.2, -1.1, 1.7, 6.6, 0.8, C.White)
+		local _, arm = group(list, "Arm", at * CFrame.new(1.7 * CUBE, 6.6 * CUBE, -0.8 * CUBE))
+		arm(-0.4, -0.4, -0.4, 0.5, 2.2, 0.4, C.White)
+		arm(-0.35, 2.2, -0.35, 0.45, 2.9, 0.35, C.Skin)
+	end
+	if ctx.Corner > 0 then -- a fat chimney
+		local at = top("Kitchen", ctx.Corner)
+		local _, box = group(list, "Chimney", at)
+		box(-1.8, 0, -1.8, 1.8, 6, 1.8, C.Brick)
+		for k = 0, 2 do box(-1.95, 0.6 + k * 2, -1.95, 1.95, 1.2 + k * 2, 1.95, C.BrickDark) end
+		box(-2.3, 6, -2.3, 2.3, 7, 2.3, C.BrickDark)
+		box(-1.3, 7, -1.3, 1.3, 7.1, 1.3, C.Soot)
+		group(list, "Smoke", at * CFrame.new(0, 7.2 * CUBE, 0))
+	elseif spot then -- (something stands on it: a pipe out of the wall)
+		local at = face("Kitchen", spot.Side, spot.U) * CFrame.new(5.2 * CUBE, 13.4 * CUBE, 0)
+		local _, box = group(list, "Chimney", at)
+		box(-0.7, 0, -1.8, 0.7, 1.4, 0, C.Iron)
+		box(-0.7, 0, -3, 0.7, 3, -1.6, C.Iron)
+		box(-1, 3, -3.3, 1, 3.6, -1.3, C.IronLight)
+		group(list, "Smoke", at * CFrame.new(0, 3.8 * CUBE, -2.3 * CUBE))
+	end
+end
+
+function BUILD.Forge(list, ctx)
+	local spot = ctx.Spots[1]
+	if spot then
+		local at = face("Forge", spot.Side, spot.U) * CFrame.new(-1.6 * CUBE, 0, 0)
+		-- its mouth: iron all round, fire inside
+		local _, box = group(list, "Mouth", at)
+		box(-4.6, 0, -1.1, -3.2, 8.4, 0.1, C.Iron)
+		box(3.2, 0, -1.1, 4.6, 8.4, 0.1, C.Iron)
+		box(-4.6, 8, -1.3, 4.6, 9.6, 0.1, C.Iron)
+		box(-3.4, 9.6, -0.9, 3.4, 10.6, 0.1, C.IronLight)
+		box(-5, 0, -1.8, 5, 1, 0.1, C.Iron)
+		for k = -1, 1 do box(k * 2 - 0.25, 6.2, -1.05, k * 2 + 0.25, 8, -0.7, C.IronLight) end
+		local _, fire = group(list, "Coals", at)
+		fire(-3.2, 1, -0.5, 3.2, 8, 0.1, C.Ember, GLOW)
+		fire(-2.4, 1, -0.8, 2.4, 3.4, -0.4, C.Flame, GLOW)
+		fire(-1.2, 3.2, -0.7, 0.8, 5, -0.4, C.Flame, GLOW)
+		-- the bellows beside it: two boards, leather between them
+		local by = at * CFrame.new(6.6 * CUBE, 1.4 * CUBE, -1.6 * CUBE)
+		local _, bag = group(list, "Bag", by)
+		bag(-1.5, 0, -1.3, 1.5, 3, 1.3, C.Leather)
+		local _, board = group(list, "Board", by * CFrame.new(0, 3 * CUBE, 0))
+		board(-1.8, 0, -1.6, 1.8, 0.6, 1.6, C.WoodLight)
+		board(-0.4, 0.6, -2.6, 0.4, 1.2, -0.6, C.WoodDark)
+		local _, foot = group(list, "Bench", by)
+		foot(-1.8, -1.4, -1.6, 1.8, 0, 1.6, C.WoodDark)
+		foot(-2.8, 0.2, -0.5, -1.5, 1.2, 0.5, C.IronLight)
+	end
+	local at = ctx.Corner > 0 and top("Forge", ctx.Corner) or spot and face("Forge", spot.Side, spot.U) * CFrame.new(-1.6 * CUBE, 10.6 * CUBE, -1.4 * CUBE)
+	if at then -- a square chimney, embers in its top
+		local k = ctx.Corner > 0 and 1 or 0.55
+		local _, box = group(list, "Chimney", at)
+		box(-2.3 * k, 0, -2.3 * k, 2.3 * k, 8 * k, 2.3 * k, C.Iron)
+		box(-2.8 * k, 5 * k, -2.8 * k, 2.8 * k, 6 * k, 2.8 * k, C.IronLight)
+		box(-2.8 * k, 8 * k, -2.8 * k, 2.8 * k, 9 * k, 2.8 * k, C.IronLight)
+		box(-1.8 * k, 9 * k, -1.8 * k, 1.8 * k, 9.2 * k, 1.8 * k, C.Ember, GLOW)
+		group(list, "Sparks", at * CFrame.new(0, 9.3 * k * CUBE, 0))
+	end
+end
+
+function BUILD.Windmill(list, ctx)
+	local spot = ctx.Spots[1]
+	if not spot then return end
+	local at = face("Windmill", spot.Side, spot.U) * CFrame.new(0, 12.5 * CUBE, 0)
+	local _, box = group(list, "Axle", at)
+	box(-1.6, -1.6, -0.8, 1.6, 1.6, 0.1, C.WoodDark)
+	box(-0.8, -0.8, -2.6, 0.8, 0.8, -0.8, C.Iron)
+	-- four sails of cloth on long arms, turning about the axle
+	local _, sail = group(list, "Sails", at * CFrame.new(0, 0, -2.2 * CUBE))
+	sail(-1.1, -1.1, -0.9, 1.1, 1.1, 0.4, C.Red)
+	for k = 0, 3 do
+		local turn = CFrame.Angles(0, 0, k * math.pi / 2)
+		local function arm(x0, y0, z0, x1, y1, z1, color)
+			local b = sail(x0, y0, z0, x1, y1, z1, color)
+			b.CFrame = turn * b.CFrame
+		end
+		arm(-0.35, 1, -0.5, 0.35, 12, 0.1, C.WoodDark)
+		for i = 0, 2 do arm(0.35, 2.6 + i * 3.1, -0.35, 3.9, 5.5 + i * 3.1, -0.1, i == 1 and C.ClothShade or C.Cloth) end
+		for i = 0, 3 do arm(0.35, 2.2 + i * 3.1, -0.5, 4.1, 2.6 + i * 3.1, 0, C.Wood) end
+	end
+end
+
+function BUILD.WaterSpout(list, ctx)
+	for i, spot in ipairs(ctx.Spots) do -- a stone lion looks out of every wall it wets
+		local at = face("WaterSpout", spot.Side, spot.U) * CFrame.new(0, 10.4 * CUBE, 0)
+		local _, box = group(list, "Lion" .. i, at)
+		box(-3, -2.8, -1, 3, 3, 0.1, C.Mane)
+		box(-2.4, 2.6, -0.9, 2.4, 3.6, 0.1, C.ManeDark)
+		box(-3.6, -1.8, -0.7, 3.6, 2, 0.1, C.ManeDark)
+		box(-1.9, -1.2, -2.1, 1.9, 1.9, -0.9, C.Stone)
+		box(-0.6, -0.4, -2.9, 0.6, 0.6, -2, C.Stone)
+		box(-0.45, 0.35, -3.05, 0.45, 0.75, -2.6, C.Dark)
+		for _, x in ipairs({ -1.4, 0.7 }) do box(x, 0.6, -2.25, x + 0.7, 1.2, -2.05, C.Dark) end
+		for _, x in ipairs({ -2.6, 1.6 }) do box(x, 2.2, -1.5, x + 1, 3.3, -0.6, C.Stone) end
+		-- its jaw and its cheeks, which fill before it spits
+		local _, jaw = group(list, "Jaw" .. i, at * CFrame.new(0, -0.8 * CUBE, -2.2 * CUBE))
+		jaw(-1.1, -0.9, -0.7, 1.1, -0.3, 0.8, C.Stone)
+		jaw(-0.8, -0.3, -0.6, 0.8, 0.2, 0.6, C.Water, { Glow = true })
+		local _, cheek = group(list, "Cheeks" .. i, at * CFrame.new(0, -0.3 * CUBE, -1.6 * CUBE))
+		for _, x in ipairs({ -2, 1.1 }) do cheek(x, -0.7, -0.6, x + 0.9, 0.7, 0.5, C.Stone) end
+	end
+	if ctx.Corner > 0 then -- the tank they drink from
+		local at = top("WaterSpout", ctx.Corner)
+		local _, box = group(list, "Tank", at)
+		for _, x in ipairs({ -3.4, 2.4 }) do for _, z in ipairs({ -3.4, 2.4 }) do box(x, 0, z, x + 1, 2, z + 1, C.Stone) end end
+		box(-3.6, 2, -3.6, 3.6, 6, 3.6, C.Tile)
+		box(-3.8, 3.4, -3.8, 3.8, 4.4, 3.8, C.TileDark)
+		box(-4, 6, -4, 4, 6.8, 4, C.White)
+		group(list, "Water", at * CFrame.new(0, 6.8 * CUBE, 0))
+		local g = list[#list]
+		table.insert(g.Boxes, { CFrame = CFrame.new(0, 0.1 * CUBE, 0), Size = Vector3.new(6.6, 0.3, 6.6) * CUBE, Color = C.Water, Glow = true })
+	end
+end
+
+function RoomModels.Things(kind, ctx)
+	local list = {}
+	if BUILD[kind] then BUILD[kind](list, ctx) end
+	return list
+end
+
+function RoomModels.Picture(kind, serves: number?)
+	local n = serves or 2
+	return { Spots = RoomModels.Spots(kind, { 1, 2, 4, 3 }, {}, {}, n), Corner = PLACE[kind] and PLACE[kind].Top and 3 or 0, Serves = n, Snacks = { "Bun" } }
+end
+
+function RoomModels.Boxes(kind, ctx)
+	local out = {}
+	for _, g in ipairs(RoomModels.Things(kind, ctx)) do
+		for _, b in ipairs(g.Boxes) do
+			table.insert(out, { Kind = "Solid", CFrame = g.Frame * b.CFrame, Size = b.Size, Color = b.Color, Glow = b.Glow, Clear = b.Clear })
+		end
+	end
+	return out
+end
+
+function RoomModels.Hand(kind, ctx): Vector3
+	local spot = ctx.Spots[1]
+	if not spot then return Vector3.new(0, ROWS / 2 * CUBE + 1, 0) end
+	return (face(kind, spot.Side, spot.U) * CFrame.new(1.7 * CUBE, 9.5 * CUBE, -1.6 * CUBE)).Position
+end
+
+-- beside the foot of a turret it serves (studs)
+local TOKENS = {
+	Kitchen = { { 0, 0.3, 0, 1.7, 0.6, 1.7, rgb(214, 74, 62) }, { 0, 0.62, 0, 1.3, 0.2, 1.3, rgb(255, 214, 120) } },
+	Forge = { { 0, 0.3, 0, 0.8, 0.6, 0.8, C.Ember, true }, { 0.75, 0.2, 0.2, 0.55, 0.4, 0.55, C.Soot }, { -0.6, 0.2, -0.35, 0.5, 0.4, 0.5, C.Flame, true }, { 0.15, 0.18, -0.75, 0.5, 0.36, 0.5, C.Ember, true } },
+	Windmill = { { 0, 0.9, 0, 0.18, 1.8, 0.18, C.Wood } },
+}
+function RoomModels.Token(kind)
+	local out = {}
+	for i, s in ipairs(TOKENS[kind] or {}) do
+		out[i] = { CFrame = CFrame.new(s[1], s[2], s[3]), Size = Vector3.new(s[4], s[5], s[6]), Color = s[7], Glow = s[8] }
+	end
+	return out
+end
+-- the pinwheel on its stick (turns about its own Z)
+function RoomModels.Pinwheel()
+	local out = {}
+	for k = 0, 3 do
+		local turn = CFrame.Angles(0, 0, k * math.pi / 2)
+		out[k + 1] = { CFrame = turn * CFrame.new(0.28, 0.45, 0), Size = Vector3.new(0.5, 0.75, 0.12), Color = k % 2 == 0 and C.Red or C.Cloth }
+	end
+	return { Frame = CFrame.new(0, 1.75, -0.18), Boxes = out }
+end
+
+return RoomModels

@@ -4,6 +4,7 @@
 --   * A monster wears one coat at a time (Coats). Who brings a coat gets nothing for it; who sets it off gets an extra hit.
 --   * Every extra hit is paid from the turret's combo purse (Purse), so all combos together have a hard top.
 --   * No combo holds, slows or moves a monster: that is Grit's (Data.Grit).
+--   * The special rooms of a castle (Data.CastleRooms) are combos too: SetOff Kitchen, Forge, Windmill.
 local Combos = {}
 
 ---------------------------------------------------------------- the coats
@@ -49,6 +50,16 @@ Combos.SetOff = {
 	Food = { Part = 0.5, Reach = 6, Spend = 0.5, Hands = 1, Rattle = 0.05, Fuse = 0.15 },
 	-- a thrown monster takes its coat along: whoever is near where it lands gets it too (a fire: Seconds of the thrower's DPS each)
 	Carry = { Radius = 5, To = 4, Seconds = 0.35, Over = 3, Spend = 0.5 },
+
+	-- The special rooms of a castle (Data.CastleRooms; plan part 11). They need no coat: whoever they serve gets it.
+	-- Kitchen: a snack puts the seconds of its combo purse (at most Most) into its own, and its next go is followed by another one after Again
+	-- of the usual wait (seconds: Soon at least, Late at most)
+	Kitchen = { Most = 3, Again = 0.35, Soon = 0.3, Late = 1.2 },
+	-- Forge: what it hits with is red hot: this much of the hit once more, burning Over seconds
+	Forge = { Part = 0.6, Over = 3, Spend = 0.4 },
+	-- Windmill: what came down light is blown on and comes down once more, Out studs farther from the turret: this much of what it did, over
+	-- everybody within Radius. At most every Every seconds; Gather = seconds it collects (the sails speed up), Fly = seconds in the air
+	Windmill = { Part = 0.6, Out = 10, Radius = 6, Every = 1.6, Gather = 0.4, Fly = 0.6, Spend = 0.6 },
 }
 Combos.FireRest = 0.5 -- seconds after a fire dried or thawed a monster until it can catch fire
 
@@ -124,6 +135,16 @@ Combos.Turrets = {
 	InstantReplay = { Goes = { Y } },
 	BossOnALeash = { Goes = { E, M }, Hits = "Heavy", Break = "Ring" },
 }
+
+-- What a turret brings, and what sets a coat off: for the lines one sees before something is placed (Util.RoomRules Pairs). A taker
+-- brings that coat itself, or its Hits, Food or Throws say so; Lightning: those here
+Combos.Brings = {
+	GiantToaster = "Burning", HotPotato = "Burning", DiscoBall = "Burning", BabyVolcano = "Burning", PartyCake = "Burning", DragonEgg = "Burning",
+	GiantBathtub = "Wet", LandWhale = "Wet", SnowballRoller = "Frosted", SnowGlobe = "Frosted",
+}
+Combos.Lightning = { WeatherJar = true }
+Combos.SetBy = { Burning = { "Wind", "Food", "Throws" }, Wet = { "Lightning", "Frosted" }, Frosted = { "Heavy" }, Tarred = { "Burning" } }
+Combos.CoatColours = { Burning = Color3.fromRGB(255, 128, 36), Wet = Color3.fromRGB(70, 170, 255), Frosted = Color3.fromRGB(190, 240, 255), Tarred = Color3.fromRGB(120, 92, 74) }
 
 ---------------------------------------------------------------- how it looks (Controllers.TurretFx.Coats, SetOffs)
 local function rgb(r: number, g: number, b: number) return Color3.fromRGB(r, g, b) end

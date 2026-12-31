@@ -17,7 +17,20 @@ R.Config = R.Game.Castle
 local UTIL = "src/ReplicatedStorage/Shared/Util/%s.lua"
 R.Screen = loader.module("src/ReplicatedStorage/Shared/Data/CastleBuild.lua", {})
 local got = { CastleParts = R.Data, GameConfig = R.Game, CastleBuild = R.Screen }
-for _, name in ipairs({ "CastleGrid", "CastleGraph", "CastleJoin", "CastleWays", "CastleState", "CastleBody", "CastleNav", "CastlePlan", "CastleSeams", "CastleHistory", "MountMath", "CastlePreview", "CastleSketch" }) do
+-- the special rooms: their data, and the real items (loaded when first asked for)
+for _, name in ipairs({ "Rarities", "Combos", "CastleRooms" }) do
+	got[name] = loader.module(("src/ReplicatedStorage/Shared/Data/%s.lua"):format(name), got)
+end
+R.RoomData, R.Combos = got.CastleRooms, got.Combos
+local catalog
+got.ItemCatalog = setmetatable({}, { __index = function(_, key)
+	if not catalog then
+		local L = require("../gadgets/loader")
+		catalog = L.requireInst(L.shared.Util.ItemCatalog)
+	end
+	return catalog[key]
+end })
+for _, name in ipairs({ "CastleStyle", "CastleGrid", "CastleGraph", "CastleJoin", "CastleWays", "CastleState", "CastleBody", "CastleNav", "RoomRules", "CastlePlan", "CastleSeams", "CastleHistory", "MountMath", "CastlePreview", "CastleSketch", "RoomModels" }) do
 	local path = UTIL:format(name)
 	if fs.isFile(path) then
 		got[name] = loader.module(path, got)

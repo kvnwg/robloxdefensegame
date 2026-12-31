@@ -1,0 +1,317 @@
+--!nocheck
+-- Tests of a castle's special rooms (docs/design-review/castle/COMBOS.md part 11): the data of the 55, whom they serve (Util.RoomRules),
+-- where their loose things go (Util.RoomModels), and what the real CastleService and PlacementService do with them: out of the bag
+-- and back, the structure slots, undo, saved castles, checkpoints of every kind, and nothing at all with the switches off.
+-- Run from the repo root: lune run tools/castle/room_tests.luau
+local process = require("@lune/process")
+local W = require("./fake_server")
+local PS, CS, State, flush = W.PS, W.CS, W.State, W.flush
+local shared = W.shared
+local V3 = W.roblox.Vector3.new
+local Data = W.require(shared.Data.CastleRooms)
+local Combos = W.require(shared.Data.Combos)
+local Parts = W.require(shared.Data.CastleParts)
+local Rules = W.require(shared.Util.RoomRules)
+local Style = W.require(shared.Util.CastleStyle)
+local Models = W.require(shared.Util.RoomModels)
+local Graph = W.require(shared.Util.CastleGraph)
+local Plan = W.require(shared.Util.CastlePlan)
+local Body = W.require(shared.Util.CastleBody)
+local Catalog = W.require(shared.Util.ItemCatalog)
+
+local checks, failed = 0, 0
+local function check(name, ok, detail)
+	checks += 1
+	if not ok then
+		failed += 1
+		print("FAIL " .. name .. (detail ~= nil and (": " .. tostring(detail)) or ""))
+	end
+	return ok
+end
+local function count(t) local n = 0 for _ in pairs(t) do n += 1 end return n end
+
+---------------------------------------------------------------- the 55
+do
+	local n, per = 0, {}
+	for _, it in ipairs(Catalog.All) do
+		if it.Category == "Structure" and W.Config.Castle.Replaces[it.Kind] then
+			n += 1
+			local e = Data.Items[it.Id]
+			if check("a room for " .. it.Id, e and Data.Rooms[e[1]]) then
+				per[e[1]] = (per[e[1]] or 0) + 1
+				check(it.Id .. " looks like one of the four", Style.Free(e[2]), e[2])
+			end
+		end
+	end
+	check("55 of them", n == 55 and count(Data.Items) == 55, n .. " / " .. count(Data.Items))
+	check("eight rooms, each with some", count(per) == 8 and #Data.Order == 8 and count(Data.Rooms) == 8)
+	local themes = W.require(shared.Data.CastleFurniture).Themes
+	for kind, R in pairs(Data.Rooms) do
+		check(kind .. " is a castle part", Parts.Build.Shapes[R.Shape] ~= nil)
+		check(kind .. " serves turrets or wets monsters", (R.Goes ~= nil) ~= (R.Coat ~= nil))
+		check(kind .. " has furniture", themes[R.Theme] ~= nil, R.Theme)
+		check(kind .. " has a role", type(R.Role) == "string" and #R.Role <= 34)
+		if R.Goes then
+			local fit = 0
+			for id in pairs(Combos.Turrets) do if Rules.Fits(kind, id) then fit += 1 end end
+			check(kind .. " has turrets to serve", fit >= 3, fit)
+		end
+	end
+	local low = Rules.Serves(Catalog.Get("TimberShack"))
+	check("a Common serves 2, an Epic 3, a Divine 4", low == 2 and Rules.Serves(Catalog.Get("CrystalBastion")) >= 3 and Rules.Serves(Catalog.Get("EternityCitadel")) == 4)
+end
+
+---------------------------------------------------------------- off: they are what they were
+W.Config.Combos = false
+check("without Combos no structure is a room", Rules.Of("TimberShack") == nil and Rules.Kind("TimberShack") == "Kitchen")
+W.Config.Combos = true
+check("with both switches it is", Rules.Of("TimberShack") == "Kitchen")
+check("one that isn't built yet isn't", Rules.Of("IronColossusWall") == nil)
+check("a turret isn't", Rules.Of("RockGoat") == nil)
+
+---------------------------------------------------------------- the text
+do
+	local e = { ItemId = "MarbleFortress", Mutation = "Golden", Trait = nil, SellValue = 1234.9 }
+	local text = Rules.Write(e)
+	local item, mutation, trait, worth = Rules.Read(text)
+	check("there and back", item and item.Id == "MarbleFortress" and mutation == "Golden" and trait == nil and worth == 1234)
+	check("as a bag entry", Rules.Entry(text).ItemId == "MarbleFortress" and Rules.Entry(text).Mutation == "Golden")
+	for _, bad in ipairs({ "", "X|||1", "RockGoat|||1", "MarbleFortress", "MarbleFortress|||-1", "MarbleFortress|||1|2", ("a"):rep(200), 5, {}, false }) do
+		check("no room: " .. tostring(bad), Rules.Read(bad) == nil and Rules.ShapeOf(bad) == nil)
+	end
+	check("the shape of a kitchen", Rules.ShapeOf(text) == "Room")
+end
+
+---------------------------------------------------------------- whom it serves
+local function K(id) return Rules.Write({ ItemId = id, SellValue = 1 }) end
+local function ixOf(list)
+	local ix = Graph.Index({})
+	for i, p in ipairs(list) do
+		Graph.Put(ix, { Id = i, Shape = p[1], X = p[2], Z = p[3], Level = p[4] or 0, Turn = p[5] or 0, Room = p[6] })
+	end
+	return ix
+end
+do
+	-- a kitchen (18 studs, 8 steps) with a wall on its right, a room on it and one far off
+	local ix = ixOf({ { "Room", 0, 0, 0, 0, K("TimberShack") }, { "Room", 8, 0 }, { "Room", 0, 0, 1 }, { "Room", 24, 0 }, { "Room", 0, 8, 0, 0, K("MarbleFortress") } })
+	local at = V3(9, 14, 9)
+	local reach = Rules.Reach(ix, ix.Parts[1])
+	check("it reaches what touches it and what stands on it", reach[1] and reach[2] and reach[3] and reach[5] and not reach[4])
+	local function t(id, item, on, x) return { Id = id, Item = item, On = on, At = at + V3(x or 0, 0, 0) } end
+	local of, by = Rules.Work(ix, { t("a", "RockGoat", 1, 9), t("b", "RockGoat", 2, 10), t("c", "RockGoat", 3, 1), t("d", "RockGoat", 4, 1), t("e", "SnowballRoller", 1), { Id = "f", Item = "RockGoat", At = at } })
+	check("the nearest two of a Common", #of[1] == 2 and of[1][1] == "c", table.concat(of[1], ","))
+	check("one of a kind is enough: the second kitchen takes who is left", by.a.Kitchen == 1 and by.c.Kitchen == 1 and (not by.b or by.b.Kitchen ~= 1))
+	check("nobody beside it, nobody far off, nobody who doesn't eat", not by.d and not by.e and not by.f)
+	check("copycat eats too, as itself", Rules.Fits("Kitchen", "Copycat") == (table.find(Combos.Turrets.Copycat.Goes, "Eats") ~= nil))
+	-- free sides of a spout
+	local ix2 = ixOf({ { "TowerSquare", 0, 0, 0, 0, K("StoneKeep") }, { "Wall", 6, 2 } })
+	local sides = Rules.Outer(ix2, ix2.Parts[1])
+	check("a side with something against it isn't free", #sides == 3 and not table.find(sides, 2), table.concat(sides, ","))
+	local wets = Rules.Wets(ix2, ix2.Parts[1])
+	check("a Common spout uses two, the front first", #wets == 2 and wets[1].Side == 1)
+	local w = wets[1]
+	check("16 studs out, on the ground", math.abs(w.Size.Z - 16) < 0.01 and math.abs(w.CFrame.Position.Y) < 0.01 and w.CFrame.LookVector.Z < -0.99, w.CFrame)
+	for turn = 0, 3 do -- turned: its front looks where the part looks
+		local ix3 = ixOf({ { "TowerSquare", 0, 0, 1, turn, K("StoneKeep") } })
+		local b = Rules.Wets(ix3, ix3.Parts[1])[1]
+		local want = Body.Cells(ix3.Parts[1]).LookVector
+		check("turned " .. turn, (b.CFrame.LookVector - want).Magnitude < 0.01 and math.abs(b.CFrame.Position.Y) < 0.01)
+	end
+	check("pairs: tar and a toaster", #Rules.Pairs("TarKettle", "GiantToaster") == 1 and Rules.Pairs("TarKettle", "GiantToaster")[1].Coat == "Tarred")
+	check("pairs: a goat behind snowballs", (Rules.Pairs("RockGoat", "SnowballRoller")[1] or {}).From == 2)
+	check("no pair: two goats", #Rules.Pairs("RockGoat", "RockGoat") == 0)
+end
+
+---------------------------------------------------------------- where its things go
+do
+	for kind, P in pairs(Models.Place) do
+		local ctx = Models.Picture(kind, 4)
+		check(kind .. " has its things", #Models.Boxes(kind, ctx) >= 10 and #Models.Boxes(kind, ctx) <= 90, #Models.Boxes(kind, ctx))
+		check(kind .. " finds a place on its front", ctx.Spots[1] and ctx.Spots[1].Side == 1 and ctx.Spots[1].U == 0)
+		local long = Parts.Build.Shapes[Data.Rooms[kind].Shape].Cells[1]
+		local door = (long - Parts.Build.Door.Width) / 2
+		local spots = Models.Spots(kind, { 1, 2, 4, 3 }, { { 1, door } }, {}, 1)
+		if P.Wall[2] < Parts.Build.Door.Top then
+			check(kind .. " keeps off a doorway", spots[1] and (spots[1].Side ~= 1 or math.abs(spots[1].U) >= (P.Wall[1] + Parts.Build.Door.Width) / 2))
+		end
+		-- every side: the door on the same spot of the world is avoided
+		for side = 1, 4 do
+			local a = Models.Spots(kind, { side }, { { side, 1 } }, {}, 1)[1]
+			if a and P.Wall[2] < Parts.Build.Door.Top then
+				local mid = 1 + Parts.Build.Door.Width / 2 - long / 2
+				if side >= 3 then mid = -mid end
+				check(kind .. " keeps off a door in the corner of side " .. side, math.abs(a.U - mid) >= (P.Wall[1] + Parts.Build.Door.Width) / 2, a.U .. " / " .. mid)
+			end
+		end
+		if P.Top then
+			check(kind .. " takes the back right corner", Models.Corner(kind, {}, {}) == 3)
+			check(kind .. " keeps off a ladder", Models.Corner(kind, { { long - 7, long - 7, long - 1, long - 1 } }, {}) ~= 3)
+			check(kind .. " gives way to what stands on it", Models.Corner(kind, { { 0, 0, long, long } }, {}) == 0)
+		end
+	end
+	for _, name in ipairs({ "Bun", "Cheese", "Fish", "Nothing" }) do check("a snack: " .. name, #Models.Snack(name) >= 2) end
+end
+
+---------------------------------------------------------------- the server
+local me = W.Player(1)
+local slots = 3
+W.fakes.LuckService.PlaceLimits = function() return 99, slots end
+W.saves[1] = { Index = { Items = { MarbleFortress = 1, TimberShack = 3 } } }
+local function bag() return W.bags[me].Inventory end
+local function have(id) local n = 0 for _, e in ipairs(bag()) do if e.ItemId == id then n += 1 end end return n end
+local function give(id, more)
+	local e = { ItemId = id, SellValue = 10 }
+	for k, v in pairs(more or {}) do e[k] = v end
+	return W.fakes.RunPlayerService:AddItem(me, e).Uid
+end
+local function build(shape, x, z, level, more)
+	local d = { Shape = shape, X = x, Z = z, Level = level or 0, Turn = 0 }
+	for k, v in pairs(more or {}) do d[k] = v end
+	local ok, why, id = CS:Build(me, d)
+	flush()
+	return ok and id, why
+end
+local function model(id) return CS:Rec(id).Model end
+local function wave(live) State:SetAttribute("State", live and "Wave" or "Intermission") State:SetAttribute("WaveLive", live) flush() end
+wave(false)
+
+local k = give("MarbleFortress", { Mutation = "Golden" })
+local id, why = build("Wall", 0, 0, 0, { Uid = k })
+check("a kitchen isn't a wall", not id and have("MarbleFortress") == 1, why)
+id, why = build("Room", 0, 0, 0, { Uid = k, Style = "MarbleFortress" })
+check("a kitchen goes up", id, why)
+check("out of the bag", have("MarbleFortress") == 0)
+check("its slot is taken", select(2, PS:CountKinds(me)) == 1 and me:GetAttribute("StructuresPlaced") == 1)
+check("it says what it is", Rules.KindOf({ Room = model(id):GetAttribute("Room") }) == "Kitchen" and model(id):GetAttribute("Theme") == "Kitchen")
+check("in marble, and it knows whose look it wears", model(id):GetAttribute("Style") == "Marble" and model(id):GetAttribute("Look") == "MarbleFortress")
+check("its hatch and its chimney have a place", model(id):GetAttribute("RoomSpots") ~= "" and model(id):GetAttribute("RoomTop") > 0, model(id):GetAttribute("RoomSpots"))
+check("no turret on the chimney's corner", string.find(model(id):GetAttribute("Keep"), "%d") ~= nil)
+check("used once only", not build("Room", 12, 0, 0, { Uid = k }))
+
+local ok = CS:Undo(me, true) flush()
+check("taken back: in the bag again, golden", ok and have("MarbleFortress") == 1 and bag()[1].Mutation == "Golden" and select(2, PS:CountKinds(me)) == 0)
+ok, why = CS:Undo(me, false) flush()
+check("done again: out of it", ok and have("MarbleFortress") == 0, why)
+ok = CS:Undo(me, true) flush()
+table.clear(bag())
+ok, why = CS:Undo(me, false) flush()
+check("not when it was sold meanwhile", not ok and why == "That room isn't in your bag any more", why)
+ok = CS:Undo(me, false) flush()
+check("and the second time that step is dropped", me:GetAttribute("CastleRedo") == 0)
+
+-- a plain room that stands becomes one
+local plain = build("Room", 0, 0, 0, { Style = "Timber" })
+local shack = give("TimberShack")
+ok, why = CS:Room(me, plain, shack) flush()
+check("a room that stands becomes a kitchen", ok and model(plain):GetAttribute("Room") ~= nil and have("TimberShack") == 0, why)
+local better = give("MarbleFortress")
+ok = CS:Room(me, plain, better) flush()
+check("a better one takes its place, the old one is in the bag", ok and have("TimberShack") == 1 and have("MarbleFortress") == 0 and select(2, PS:CountKinds(me)) == 1)
+CS:Undo(me, true) flush()
+CS:Undo(me, true) flush()
+check("taken back twice: a plain room", model(plain):GetAttribute("Room") == nil and model(plain):GetAttribute("RoomSpots") == nil and have("TimberShack") == 1 and have("MarbleFortress") == 1)
+CS:Undo(me, false) flush()
+check("and forth", model(plain):GetAttribute("Room") ~= nil and have("TimberShack") == 0)
+ok = CS:Move(me, plain, { X = 2, Z = 0, Level = 0, Turn = 1 }) flush()
+check("moved it stays one", ok and CS:State().Plan.Parts[plain].Room ~= nil and have("TimberShack") == 0)
+local other = give("ClayBrickWall")
+check("a wall that stands doesn't", not CS:Room(me, build("Wall", 20, 20), other))
+ok, why = CS:Take(me, plain) flush()
+check("taken down: in the bag", ok and have("TimberShack") == 1, why)
+
+-- the slots
+table.clear(bag())
+local ids = {}
+for i = 1, 3 do ids[i] = build("Room", (i - 1) * 8, 0, 0, { Uid = give("TimberShack") }) end
+check("three fit", ids[1] and ids[2] and ids[3])
+id, why = build("Room", 0, 8, 0, { Uid = give("ClayBrickWall") })
+check("a fourth doesn't", not id and why == "Every structure slot is taken", why)
+check("and is in the bag still", have("ClayBrickWall") == 1)
+ok = CS:Room(me, ids[1], bag()[1].Uid) flush()
+check("but it may take the place of one", ok and have("ClayBrickWall") == 0 and have("TimberShack") == 1)
+
+-- a fight: broken, and back after the wave
+wave(true)
+CS:Rec(ids[1]).Obj:Hit(1e9)
+flush()
+check("broken in a fight", CS:Rec(ids[1]).Obj == nil and select(2, PS:CountKinds(me)) == 3)
+wave(false)
+check("it stands again, still a forge", CS:Rec(ids[1]).Obj ~= nil and Rules.KindOf({ Room = model(ids[1]):GetAttribute("Room") }) == "Forge")
+
+-- saved castle: with what the bag has, else plain
+check("saved", CS:SaveDesign(me, 1))
+check("the save is only plain values", (function()
+	local function plainOnly(t) for a, b in pairs(t) do if type(b) == "table" then if not plainOnly(b) then return false end elseif type(b) ~= "string" and type(b) ~= "number" then return false end end return true end
+	return plainOnly(W.saves[1].CastleDesigns)
+end)())
+local cp = CS:Serialize()
+CS:Clear() PS:ClearAll() flush()
+table.clear(bag())
+give("MarbleFortress")
+give("BarnFortress")
+check("put up again", CS:PutUp(me, 1, 0, true))
+do local t = os.clock() while me:GetAttribute("CastleComing") and os.clock() - t < 3 do W.tick(1) end end -- (parts one after the other)
+do
+	local kinds = {}
+	for _, p in pairs(CS:State().Plan.Parts) do local kind = Rules.KindOf(p) or "plain" kinds[kind] = (kinds[kind] or 0) + 1 end
+	check("two kitchens out of the bag, the forge is a plain room (and the wall)", kinds.Kitchen == 2 and kinds.plain == 2 and #bag() == 0, tostring(kinds.Kitchen) .. " " .. tostring(kinds.plain))
+end
+CS:Undo(me, true) flush()
+check("the whole of it taken back: both in the bag", #bag() == 2, #bag())
+
+-- checkpoints
+CS:Clear() PS:ClearAll() flush()
+table.clear(bag())
+CS:Restore(me, cp) flush()
+do
+	local n = 0
+	for id2, p in pairs(CS:State().Plan.Parts) do if p.Room and model(id2):GetAttribute("Room") then n += 1 end end
+	check("a checkpoint brings them back", n == 3 and #bag() == 0, n)
+end
+CS:Clear() PS:ClearAll() flush()
+W.Config.Combos = false
+CS:Restore(me, cp) flush()
+do
+	local n = 0
+	for _, p in pairs(CS:State().Plan.Parts) do if p.Room then n += 1 end end
+	check("with Combos off: plain rooms, and all three in the bag", n == 0 and #bag() == 3 and count(CS:State().Plan.Parts) == 4, #bag())
+end
+CS:Clear() PS:ClearAll() flush()
+table.clear(bag())
+-- one placed the old way
+local old = { { ItemId = "TimberShack", X = 0, Z = 40, Rotation = 0, SellValue = 7, Trait = "Sturdy" }, { ItemId = "IronColossusWall", X = 40, Z = 0, Rotation = 0 } }
+PS:Restore(me, old, 1) flush()
+check("placed the old way, Castle on without Combos: gone, as before", count(PS:GetAll()) == 0 and #bag() == 0)
+W.Config.Combos = true
+PS:Restore(me, old, 1) flush()
+check("with both: the shack is a kitchen in the bag", count(PS:GetAll()) == 0 and #bag() == 1 and bag()[1].ItemId == "TimberShack" and bag()[1].Trait == "Sturdy", #bag())
+table.clear(bag())
+W.Config.Castle.On = false
+PS:Restore(me, old, 1) flush()
+check("with the castle off it stands as it always did", count(PS:GetAll()) == 2 and #bag() == 0)
+PS:ClearAll() flush()
+W.Config.Castle.On = true
+
+---------------------------------------------------------------- looks
+do
+	check("four for everybody", #Style.Owned(nil) == 4 and #Style.Owned({}) == 4)
+	local mine = Style.Owned({ MarbleFortress = 2, TimberShack = 1, RockGoat = 4, EternityCitadel = 0 })
+	check("and those one has rolled, the rarest first", #mine == 6 and mine[5] == "MarbleFortress" and mine[6] == "TimberShack", table.concat(mine, ","))
+	check("each is drawn as the nearest", Style.Drawn("MarbleFortress") == "Marble" and Style.Drawn("Nothing") == "Stone" and Style.Drawn(nil) == "Stone")
+	local wall = build("Wall", 0, 0, 0, { Style = "MarbleFortress" })
+	check("a wall may wear it", CS:State().Plan.Parts[wall].Style == "MarbleFortress" and model(wall):GetAttribute("Style") == "Marble")
+	local health = model(wall):GetAttribute("MaxHealth")
+	CS:Look(me, wall, { Style = "EternityCitadel" }) flush()
+	check("not one that was never rolled", CS:State().Plan.Parts[wall].Style == "MarbleFortress")
+	CS:Look(me, wall, { Style = "TimberShack" }) flush()
+	check("another one", model(wall):GetAttribute("Look") == "TimberShack" and model(wall):GetAttribute("Style") == "Timber")
+	check("a look is never stronger", model(wall):GetAttribute("MaxHealth") == health)
+	local plan = Plan.Clean(Plan.Pack(CS:State()))
+	check("saved with it", plan.Parts[1].Y == "TimberShack")
+	plan.Parts[1].Y, plan.Parts[1].M = "Rubbish", "TimberShack|||1"
+	plan = Plan.Clean(plan)
+	check("a spoilt save: the first look, no room in a wall", plan.Parts[1].Y == "Stone" and plan.Parts[1].M == nil)
+end
+
+print(("rooms: %d checks, %d failed"):format(checks, failed))
+if failed > 0 then process.exit(1) end
