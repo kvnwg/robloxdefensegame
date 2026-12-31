@@ -473,7 +473,14 @@ Plan, critique and pictures: `castle/build-screen/NOTE.md`; what it shares with 
 - **Shared:** `Util.CastlePreview` (what would come or close with a part), `Util.CastleHistory` (40 steps of undo). **Server:** `CastleService` Move, Turn, Undo; `PlacementService:Hang/HangBack`
   (turrets keep their mounts when a part moves).
 - **Tests:** `tools/castle/screen_tests.luau` (also `touch`), `preview_tests.luau`; pictures `screen_shots.luau`, `screen.js`.
-- **Not yet:** rings, fences, arches, bells and barracks can't be placed from it, old checkpoints aren't converted, no designs, no building camera, no ghosts of other players. Keep the switch off.
+- **What was rolled:** the shelf's last card turns it over (PARTS / ROLLED): rings, fences, arches, bells and barracks are placed, moved and bagged from here (`BuildController.Begin` / `BeginMove` with a
+  `Screen`). Walls, barricades, rooms and platforms can't be placed any more (`Castle.Replaces`, the server refuses too) and leave a full bag first. **Toughness** (`Util.CastleTough`, `CastleToughUI`): the best
+  structure rolled in the run, top right with its picture, a tag on the STRUCTURES button, "CASTLE 5.37K -> 695K" under the roll slot when a roll beats it. Old checkpoints: rolled walls and rooms go, turrets on
+  them are in the bag, the best structure in it is the toughness (`CastleService:FromOld`).
+- **Camera** (`CastleCamera`, `Util.CastleView`, `CastleFade`): from above between waves, on foot in a fight (a hit brings you back), V changes; floors above the chosen one turn see-through (model attribute `Fade`).
+- **Moved out of `InventoryController`, used with the switch off too:** `Controllers.ItemPicture` (an item's picture on its card), `Util.ItemStat` (its one number).
+- **More tests:** `rolled_tests.luau`, `view_tests.luau` (both also `touch`).
+- **Not yet:** saved designs on the shelf, ghosts of other players. Keep the switch off.
 
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
 Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jpg` (plain boxes, not the look).
