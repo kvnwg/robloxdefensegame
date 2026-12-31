@@ -97,12 +97,12 @@ end)
 
 -- What lies beside the building (a chess board, a book) reaches nobody who hovers over its roof: it is laid up there when most of
 -- them are, and stays down when more stand round it.
-local function ownRoof(id, wave, what)
+local function ownRoof(id, wave, what, z, high_, low_)
 	local function try(where, over, round)
 		local W = fresh({ Wave = wave })
 		local dps = W.DpsOf(id)
 		local hall = W.Wall({ X = 0, Z = 0, W = 24, H = 8, D = 24 })
-		W.Turret1(id, { X = 0, Z = 0, Y = 8, Host = hall, Slot = 1 })
+		W.Turret1(id, { X = 0, Z = z or 0, Y = 8, Host = hall, Slot = 1 })
 		local up, down = {}, {}
 		for i = 1, over do up[i] = W.Spawn({ Health = dps * 1e4, Speed = 0.001, Flying = true, Size = 0.7, At = V3((i % 3 - 1) * 4, 0, (i // 3 - 1) * 4) }) end
 		for i = 1, round do
@@ -111,8 +111,8 @@ local function ownRoof(id, wave, what)
 		end
 		steps(W, 15)
 		local high, low = lost(up) / dps / 15, lost(down) / dps / 15
-		if round == 0 then ok(high > 0.4, "%s%s: %.2f of its DPS", what, where, high)
-		else ok(low > 0.4, "%s%s: %.2f of its DPS on those round it", what, where, low) end
+		if round == 0 then ok(high > (high_ or 0.4), "%s%s: %.2f of its DPS", what, where, high)
+		else ok(low > (low_ or 0.4), "%s%s: %.2f of its DPS on those round it", what, where, low) end
 		clean(W, id .. ", " .. what .. where)
 	end
 	try("flyers over its own roof", 8, 0)
@@ -145,6 +145,80 @@ end
 section("ChessMaster", "the board is laid up over the building when that is where they hover, and nobody stands behind its first rank", function()
 	ownRoof("ChessMaster", 25, "")
 	everywhere("ChessMaster", 25)
+end)
+
+for id, what in pairs({ LogRoller = "the logs roll", SnowballRoller = "the balls roll", GiantYoYo = "the yo-yo goes", GiantToaster = "the toast rolls" }) do
+	section(id, what .. " over the roof when that is where they hover, and nobody anywhere is safe from it", function()
+		ownRoof(id, 25, "", -8, 0.4, id == "GiantYoYo" and 0.1) -- (one string, a ring of monsters: it meets two or three)
+		everywhere(id, 25)
+	end)
+end
+
+section("RewindClock", "the dial lies up there when it can't reach them from below", function()
+	ownRoof("RewindClock", 25, "")
+	everywhere("RewindClock", 25)
+end)
+
+section("ChickenCoop", "with only flyers about the hens flutter over and leave their eggs under them", function()
+	everywhere("ChickenCoop", 25)
+	local W = fresh()
+	local dps = W.DpsOf("ChickenCoop")
+	W.Turret1("ChickenCoop", { X = 0, Z = 0 })
+	local up = crowd(W, 4, dps * 1e4, { Flying = true, Size = 0.7 })
+	steps(W, 12)
+	ok((W.Said.Egg or 0) >= 4 and (W.Said.Run or 0) == 0, "%d eggs, %d runs", W.Said.Egg or 0, W.Said.Run or 0)
+	ok(lost(up) > dps * 4, "%.1f s of its DPS in 12 s", lost(up) / dps)
+	local walks = crowd(W, 2, dps * 1e4)
+	local was = W.Said.Egg
+	steps(W, 6)
+	ok((W.Said.Run or 0) >= 1 and lost(walks) > 0, "somebody on foot: they run again")
+	ok(W.Said.Egg <= was + 3, "and lay no more in the air")
+	clean(W, "chickens")
+end)
+
+section("GiantToaster", "one slice goes straight at whoever is alone", function()
+	local W = fresh()
+	local dps = W.DpsOf("GiantToaster")
+	W.Turret1("GiantToaster", { X = 0, Z = 0 })
+	for _, p in ipairs({ { 0, -20 }, { 9, -16 }, { -14, -3 } }) do
+		local m = W.Spawn({ Health = dps * 1e4, Speed = 0.001, Size = 0.7, At = V3(p[1], 0, p[2]) })
+		steps(W, 6)
+		ok(m.Health < m.MaxHealth, "one at %.1f, %.1f never gets a slice", p[1], p[2])
+		W.Enemy:Damage(m, 1e30)
+		steps(W, 3)
+	end
+	clean(W, "toast")
+end)
+
+section("SpringGlove", "it punches ahead by how fast they really get on", function()
+	-- how many of its punches hit somebody. One in four flies: it hovers round the player on the roof, looks at them and never gets on
+	-- (led by its walking speed, 19 of 20 punches went past it)
+	local function hits(n, flies)
+		local W = H.World({ Wave = 25, Seed = 1, Player = V3(0, 11, 0) })
+		W.StartTurrets()
+		local dps = W.Catalog.Get("SpringGlove").Stats.Damage * W.Catalog.Get("SpringGlove").Stats.FireRate
+		local hall = W.Wall({ X = 0, Z = 0, W = 24, H = 8, D = 24 })
+		local t = W.Acts:Get(W.Turret1("SpringGlove", { X = 0, Z = -8, Y = 8, Host = hall, Slot = 1 }))
+		local on, all, show = 0, 0, t.Show
+		t.Show = function(self, name, at, ...)
+			if name == "Pow" then
+				all += 1
+				on += at and 1 or 0
+			end
+			return show(self, name, at, ...)
+		end
+		for i = 1, n do
+			local fly = flies and i % 4 == 1
+			W.Spawn({ Health = dps * 1e4, Speed = 16, Flying = fly, Size = fly and 0.7 or 1, At = V3((i % 8 - 4) * 3, 0, -42 - i // 8 * 3) })
+		end
+		steps(W, 30)
+		clean(W, "glove")
+		return on / math.max(all, 1), all
+	end
+	for _, o in ipairs({ { 1, false, "one that walks" }, { 1, true, "one that flies" }, { 10, true, "ten" }, { 26, true, "a crowd" } }) do
+		local share, all = hits(o[1], o[2])
+		ok(all >= 15 and share >= 0.75, "%s: %.2f of %d punches hit somebody", o[3], share, all)
+	end
 end)
 
 section("PopUpBook", "so is the book, on every page, and the knight rides along the wall", function()

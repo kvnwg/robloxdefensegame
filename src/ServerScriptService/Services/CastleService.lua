@@ -836,7 +836,7 @@ local function newPart(player, want, n)
 	local S = Grid.Shape(part.Shape)
 	if want.Uid ~= nil then
 		if n > 1 or not intoRoom(player, part, want.Uid) then return nil end
-	elseif S and (S.Body == "Round" or S.Body == "Hollow") and not S.Ends then
+	elseif S and (S.Body == "Round" or S.Body == "Hollow") then -- (a gate becomes a guard post: Util.CastleFurniture.ThemeFor)
 		part.Theme = themeOf(part.Seed) or ""
 	end
 	return part

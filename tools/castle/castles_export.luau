@@ -1,7 +1,8 @@
 --!nocheck
 -- castles_export.luau: whole castles in cubes, as JSON for render.js. From the repo root:
 --   lune run tools/castle/castles_export.luau out.json Ring Star Mine 12:40 ...
--- Ring, Star = Data.CastleParts.Samples; 12:40 = a random castle, seed 12, 40 parts. One scene each, its parts drawn as the game
+-- Ring, Star = Data.CastleParts.Samples; 12:40 = a random castle, seed 12, 40 parts; "row=@Wall,0,0,0,0,Stone,,1;Gate,8,0" = these
+-- parts: shape, X, Z, level, turn, style, roof, seed. One scene each, its parts drawn as the game
 -- draws them (their looks after Util.CastleSeams), and prints what they cost.
 local fs, serde, process = require("@lune/fs"), require("@lune/serde"), require("@lune/process")
 local R = require("./rules")
@@ -17,7 +18,15 @@ for n = 2, #process.args do
 	local name, style = arg:match("^([^=]+)=?(.*)$")
 	local seed, count = name:match("(%d+):(%d+)")
 	local ix, parts, opts
-	if seed then ix, parts = Build(tonumber(seed), tonumber(count), { High = 0.4 }) else ix, parts, opts = Planned[name]() end
+	if style:sub(1, 1) == "@" then
+		parts, opts = {}, {}
+		for i, row in ipairs(string.split(style:sub(2), ";")) do
+			local a = string.split(row, ",")
+			parts[i] = { Id = i, Shape = a[1], X = tonumber(a[2]), Z = tonumber(a[3]), Level = tonumber(a[4]) or 0, Turn = tonumber(a[5]) or 0,
+				Style = a[6] ~= "" and a[6] or nil, Roof = a[7] ~= "" and a[7] or nil, Seed = tonumber(a[8]) }
+		end
+		ix, style = R.Graph.Index(parts), ""
+	elseif seed then ix, parts = Build(tonumber(seed), tonumber(count), { High = 0.4 }) else ix, parts, opts = Planned[name]() end
 	-- a roof on what nothing stands on and nobody needs to walk on
 	local over = {}
 	for _, p in ipairs(parts) do for id in pairs(R.Graph.Below(ix, p)) do over[id] = true end end

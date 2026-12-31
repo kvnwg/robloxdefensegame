@@ -1,5 +1,6 @@
 -- Spring Glove (Shared.Turrets.SpringGlove): pulls back, shoots out along a straight line (a wall stops it) and hits the monster
--- it went for; that one flies back and knocks into those behind it, who take the rest of the punch when it lands.
+-- it went for; that one flies back and knocks into those behind it, who take the rest of the punch when it lands. It punches ahead of whoever
+-- walks, by how fast they really get on: in a crowd that is hardly at all.
 -- Piloted (Act.Pilot): the pilot turns it and punches. The first monster on that line gets it (Util.PilotMath First), and it flies off to the side it
 -- wasn't hit on, like a ball on a pool table (Carom): into the thickest of the others, when it is well aimed.
 -- Shows: Punch(where to, seconds it pulls back, seconds it shoots out); Pow(where the glove hit, or false: nobody);
@@ -54,6 +55,38 @@ local function hit(t, shot, target, at, way: Vector3?, done)
 	crash(where) -- (too heavy, or down: the ones round it take the rest)
 end
 
+function SpringGlove.Start(t)
+	t.Was, t.Look = {}, 0
+end
+
+-- where everybody was a moment ago
+function SpringGlove.Step(t, now)
+	if now < t.Look then return end
+	t.Look = now + t.A.Watch / 2
+	local was = {}
+	for _, m in ipairs(t:Seen()) do
+		local w = t.Was[m]
+		-- (the last look but one: a step is short against how they push each other about)
+		was[m] = { At = m.Position, T = now, Before = w and { At = w.At, T = w.T } or nil }
+	end
+	t.Was = was
+end
+
+-- where a monster will be in so many seconds
+local function ahead(t, m, seconds): Vector3
+	if m.Target or not m.Facing then return m.Position end
+	local w = t.Was[m]
+	w = w and (w.Before or w)
+	local since = w and os.clock() - w.T or 0
+	local pace = m.Facing * m.Speed
+	if since > 0.05 then
+		local d = (m.Position - w.At) / since
+		pace = V3(d.X, 0, d.Z)
+		if pace.Magnitude > m.Speed then pace = pace.Unit * m.Speed end
+	end
+	return m.Position + pace * seconds
+end
+
 function SpringGlove.Act(t)
 	local A = t.A
 	local target, aim = t:Pick("First")
@@ -64,9 +97,7 @@ function SpringGlove.Act(t)
 	end
 	t:Aim(aim)
 	local fly = math.max((aim - t.Pos).Magnitude / A.Speed, 0.05)
-	-- ahead of a walking monster
-	if target and target.Facing and not target.Target then aim += target.Facing * (target.Speed * (A.Windup + fly)) end
-	aim = t:Stop(aim)
+	aim = t:Stop(target and ahead(t, target, A.Windup + fly) or aim)
 	t:Show("Punch", aim, A.Windup, fly)
 	t:Later(A.Windup + fly, function() hit(t, t:Shot(t:Budget(A.Every)), target, aim) end)
 	return A.Every
@@ -82,8 +113,7 @@ local function punch(t, p, now)
 	local m, side = PilotMath.First(t:Seen(), t.Foot.X, t.Foot.Z, dir, t.Range, P.Slack)
 	local aim = m and m.Position or t:Ground(t.Foot.X + dir.X * t.Range * 0.8, t.Foot.Z + dir.Z * t.Range * 0.8) + V3(0, 1.5, 0)
 	local fly = math.max((aim - t.Pos).Magnitude / A.Speed, 0.05)
-	if m and m.Facing and not m.Target then aim += m.Facing * (m.Speed * (P.Windup + fly)) end
-	aim = t:Stop(aim)
+	aim = t:Stop(m and ahead(t, m, P.Windup + fly) or aim)
 	t:Aim(t.Foot + dir * 30)
 	t.Ready, t.Want = now + P.Next, nil
 	local least = m and (m.Radius or 0) >= P.Heavy and P.Score.Heavy or 0

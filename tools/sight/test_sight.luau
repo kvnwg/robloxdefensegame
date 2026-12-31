@@ -222,29 +222,27 @@ do -- 12b. Sight.Joined (off by default): a turret on a room also shoots past th
 	check("joined: on, a joined room taller than the eye doesn't", set[tall] == nil)
 end
 
-do -- 13. mortars lob over walls (their role's Lob flag reaches every Mortar, and its quirk tags say so)
+do -- 13. who throws over walls (Lob) and who doesn't, and that the quirk tags say so. Old turrets: the Mortars. New ones: Act.Lob, and one
+	-- whose own tag already says it (Act.NoLobTag) needs no second
 	local ItemCatalog = L.require(L.shared.Util.ItemCatalog)
 	local TurretPower = L.require(L.shared.Util.TurretPower)
-	local mortars, lobbing, others = 0, 0, 0
-	local tagged = true
-	for _, item in ipairs(ItemCatalog.All) do
-		if item.Category == "Turret" then
-			if item.Role == "Mortar" then
-				mortars += 1
-				if item.Lob then lobbing += 1 end
-				local has = false
-				for _, q in ipairs(TurretPower.Quirks(item)) do
-					if q.Label == "LOBS" then has = true end
-				end
-				tagged = tagged and has
-			elseif item.Lob then
-				others += 1
-			end
+	local lobbing, wrong, untagged = 0, {}, {}
+	local function look(item)
+		if item.Category ~= "Turret" then return end
+		local should = item.Act and item.Act.Lob == true or not item.Act and item.Role == "Mortar"
+		if (item.Lob == true) ~= should then table.insert(wrong, item.Id) end
+		if not should then return end
+		lobbing += 1
+		local has = item.Act and item.Act.NoLobTag
+		for _, q in ipairs(TurretPower.Quirks(item)) do
+			if q.Label == "LOBS" or q.Label == "OVER WALLS" then has = true end
 		end
+		if not has then table.insert(untagged, item.Id) end
 	end
-	check(("every Mortar lobs (%d of %d)"):format(lobbing, mortars), mortars > 0 and lobbing == mortars)
-	check("every Mortar's quirk tags say LOBS", tagged)
-	check("no other turret lobs", others == 0)
+	for _, item in ipairs(ItemCatalog.All) do look(item) end
+	for _, item in pairs(ItemCatalog.Old) do look(item) end
+	check(("those that throw over walls do, no other (%d do) %s"):format(lobbing, table.concat(wrong, " ")), lobbing > 0 and #wrong == 0)
+	check("their quirk tags say so " .. table.concat(untagged, " "), #untagged == 0)
 	check("a spiked ring, launch pad, bell and brazier never block",
 		Sight.Mode({ Category = "Structure" }, "Spikes") == false and Sight.Mode({ Category = "Structure" }, "LaunchPad") == false
 			and Sight.Mode({ Category = "Structure" }, "Bell") == false and Sight.Mode({ Category = "Structure" }, "Brazier") == false)
