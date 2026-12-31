@@ -83,6 +83,22 @@ if (MODE === 'inside') {
   for (let i = 0; i < 3; i++) goblin(14 + i * 2.4, 7 + (i % 2) * 1.6, Math.PI); 
   cam.position.set(-7, 22, 66); cam.lookAt(.8, 11.2, 0);
 }
+if (MODE === 'turrets') {
+  // turrets on the sides, the wall walk, a tower top and the ground floor's roof
+  room(-17, 0, -4, 8, 6, 8, S); room(-17, 7, -4, 8, 6, 8, S); crown(-17, 14, -4, 8, 8, S); wall(-9, -2, 14, 6, S, null, 4); room(5, 0, -4, 8, 6, 8, K); room(5, 7, -4, 8, 5, 8, K); peak(5, 13, -4, 8, 8, K); room(13, 0, -4, 7, 5, 8, T); crown(13, 6, -4, 7, 8, T); build();
+  const G = (x, y, z, ry = 0, s = 1) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(s); extra.add(g); return g; };
+  const bracket = (x, y, z, w, d, c, c2) => { const g = G(x, y, z); B(g, 0, -.22, d / 2, w + .3, .44, d + .2, c); B(g, 0, -.52, d / 2 - .15, w - .1, .22, d - .3, c2); for (const s of [-1, 1]) { B(g, s * (w / 2 - .35), -1.05, .85, .42, .42, 2.1, c2, { rx: .72 }); B(g, s * (w / 2 - .35), -1.5, .2, .56, 1.7, .4, c); } return g; };
+  const blaster = (x, y, z, ry, s, c) => { const g = G(x, y, z, ry, s); B(g, 0, .22, 0, 1.9, .44, 1.9, '#474f5e'); B(g, 0, .8, 0, .8, .8, .8, '#2f3540'); B(g, 0, 1.65, 0, 1.5, 1.1, 1.7, c); for (const k of [-.32, .32]) { B(g, k, 1.7, 1.35, .36, .36, 1.4, '#39404d'); B(g, k, 1.7, 2.05, .5, .5, .28, '#ffcf5a'); } B(g, 0, 2.3, -.2, .7, .3, .9, '#e9edf4'); };
+  const ballista = (x, y, z, ry, s) => { const g = G(x, y, z, ry, s); B(g, 0, .22, 0, 2, .44, 2, '#5f3f22'); B(g, 0, .85, 0, .6, .95, .6, '#7d5732'); B(g, 0, 1.55, .3, .55, .45, 3.2, '#9a6a3c'); for (const k of [-1, 1]) { B(g, k * .9, 1.6, 1.25, 1.7, .3, .36, '#6b4726', { ry: k * .42 }); B(g, k * .8, 1.62, .45, .07, .07, 2, '#f0e6cf', { ry: k * -.85 }); } B(g, 0, 1.9, .9, .16, .16, 3, '#e8d9b5'); B(g, 0, 1.9, 2.5, .36, .3, .46, '#c9d0de'); };
+  const tesla = (x, y, z, s) => { const g = G(x, y, z, 0, s); B(g, 0, .25, 0, 2.2, .5, 2.2, '#474f5e'); B(g, 0, 1.7, 0, .6, 2.6, .6, '#8b5a33'); for (let i = 0; i < 4; i++) B(g, 0, .95 + i * .58, 0, 1.6 - i * .22, .24, 1.6 - i * .22, '#d98b45'); B(g, 0, 3.5, 0, 1.05, 1.05, 1.05, '#8fe3ff', { glow: 1 }); };
+  const frost = (x, y, z, ry, s) => { const g = G(x, y, z, ry, s); B(g, 0, .22, 0, 1.9, .44, 1.9, '#3f6f96'); B(g, 0, .8, 0, .8, .8, .8, '#2f567a'); B(g, 0, 1.65, .1, 1.4, 1.2, 1.5, '#a9e2f7'); B(g, 0, 1.7, 1.35, .7, .7, 1.3, '#e6fbff'); for (const k of [-.55, .55]) B(g, k, 2.5, -.2, .34, 1, .34, '#dff7ff', { rz: k * -.5 }); };
+  const logs = (x, y, z, s) => { const g = G(x, y, z, 0, s); B(g, 0, .3, 0, 3.6, .6, 3.4, '#6b4a2a'); for (const k of [-1, 1]) B(g, k * 1.65, 1.2, -.2, .32, 1.9, 3, '#7d5732'); B(g, 0, 1, 1.7, 3, .22, 2.2, '#9a6a3c', { rx: .36 }); for (const [yy, zz] of [[1.15, -.9], [1.15, .1], [1.95, -.4], [1.4, 1.5]]) { B(g, 0, yy, zz, 2.9, .82, .82, '#8b5a2f', { rx: .4 }); for (const k of [-.9, .9]) B(g, k, yy, zz, .22, .92, .92, '#3f434c', { rx: .4 }); } };
+  logs(-13, 14.6, .6, 1.25); bracket(-13, 9.4, 3.98, 3, 3, '#d0c7b5', '#8d877c'); blaster(-13, 9.4, 5.6, 0, 1.3, '#d9483b'); bracket(-14.9, 4.2, 3.98, 2.1, 2.1, '#d0c7b5', '#8d877c'); frost(-14.9, 4.2, 5, 0, .95);
+  ballista(-1.6, 6, 0, 0, 1.35); bracket(-5.6, 4.1, 1.98, 2.2, 2.2, '#d0c7b5', '#8d877c'); blaster(-5.6, 4.1, 3.1, 0, 1, '#f0a52c'); bracket(2.4, 4.1, 1.98, 2.2, 2.2, '#d0c7b5', '#8d877c'); frost(2.4, 4.1, 3.1, 0, 1);
+  bracket(9, 8.6, 3.98, 3.4, 3.4, '#e0ae49', '#b9b1a2'); ballista(9, 8.6, 5.7, 0, 1.5); tesla(16.5, 6.6, .4, 1.35); hero(-8, 6, 1, -.4);
+  R = rng(5); for (const [x, z] of [[-7, 10], [-3.6, 11.4], [-.4, 9.6], [3, 11.8], [6.4, 10], [10, 12], [-10.6, 12]]) goblin(x, z, Math.PI);
+  cam.position.set(-15, 22, 60); cam.lookAt(1.6, 8.8, 0);
+}
 let gobs = [], victims = [], bar;
 if (MODE === 'clip') {
   room(-14, 0, -4, 8, 6, 8, S); room(-14, 7, -4, 8, 6, 8, S); peak(-14, 14, -4, 8, 8, S); room(6, 0, -4, 8, 6, 8, S); peak(6, 7, -4, 8, 8, S);
