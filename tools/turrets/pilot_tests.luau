@@ -903,6 +903,73 @@ if table.find(WAYS, "PopcornPot") then
 	ok(math.abs(a - c) < 0.03 and math.abs(b - d) < 0.03, "the same in one step and in fifty")
 end
 
+if table.find(WAYS, "BananaMonkey") then
+	print("the monkey surfs")
+	local W = world("BananaMonkey")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local l = {} for _, m in ipairs(got) do if m[1] == name then table.insert(l, m) end end return l end
+	local n = 0
+	local function banana(x, z)
+		n += 1
+		send(W, "ManButton", W.Player, true, n, x, z)
+		n += 1
+		send(W, "ManButton", W.Player, false, n, x, z)
+	end
+	local function hurt(m) return 1e12 - m.Health end
+	local row = {}
+	for i = 1, 4 do row[i] = W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(-9 + i * 5, 0, -16) }) end
+	n += 1
+	send(W, "ManPilot", W.Player, n, -10, -16)
+	steps(W, 0.1)
+	ok(not act.Surf, "he waits on his palm")
+	banana(-10, -16)
+	steps(W, 0.1)
+	ok(#all("Leap") == 1 and act.Surf and act.Surf.Phase == "Leap", "a banana: he jumps after it")
+	banana(14, -16)
+	banana(14, -16)
+	steps(W, P.Next)
+	ok(#act.Surf.Queue == 1, "two at once are one (%d)", #act.Surf.Queue)
+	banana(14, -26)
+	steps(W, 0.16)
+	banana(0, -26)
+	steps(W, 0.04)
+	local q = act.Surf.Queue
+	ok(#q == P.Ahead and math.abs(q[1].X - q[2].X - 14) < 0.5, "never more than %d wait: the newest takes the place of the last (%d)", P.Ahead, #q)
+	local rows = hurt(row[1])
+	steps(W, 1.1)
+	local on = 0
+	for _, m in ipairs(row) do if hurt(m) > 0 then on += 1 end end
+	ok(on == 4, "he goes through all four on his way (%d; the first had %.0f before)", on, rows)
+	steps(W, 1.2)
+	ok(#all("Slide") >= 3 and W.Pilots:Of(W.Player).Skill > 0.02, "%d stretches, and it counts (%.2f)", #all("Slide"), W.Pilots:Of(W.Player).Skill)
+	-- no more bananas: he runs out, sits there, goes home
+	steps(W, P.Out + P.Dizzy + P.Home + 0.4)
+	local home = all("Home")[1]
+	ok(home and home[5] == false and not act.Surf, "without a banana he goes home")
+	-- a press on his way home is not lost
+	banana(-10, -16)
+	steps(W, P.Leap + P.Out + 0.1)
+	table.clear(got)
+	ok(act.Surf and act.Surf.Phase == "Home", "he is on his way home")
+	banana(6, -16)
+	steps(W, P.Dizzy + P.Home + 0.1)
+	ok(#all("Leap") == 1, "the banana thrown meanwhile is the next one (%d)", #all("Leap"))
+	-- pressed like mad
+	steps(W, 3)
+	table.clear(got)
+	for i = 1, 60 do banana(-10 + i % 2 * 20, -16) steps(W, 1 / 30) end
+	ok(#all("Dot") <= 2 / (P.Next * 0.7) + 1, "60 presses in 2 s throw %d", #all("Dot"))
+	-- nobody plays any more: he comes home, and the turret goes on by itself
+	steps(W, W.req("ReplicatedStorage/Shared/Data/Piloting").Idle + 1.5)
+	table.clear(got)
+	steps(W, 3)
+	ok(not act.Surf and #all("Toss") >= 1, "left alone he throws them himself again (%d)", #all("Toss"))
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)

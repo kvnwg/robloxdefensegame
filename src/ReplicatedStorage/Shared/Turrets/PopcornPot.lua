@@ -24,7 +24,7 @@ return {
 		-- golden popcorn. Too cold: a kernel now and then. Too hot: the whole pot goes up, black and all over the place
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "AIM", Button = "FIRE", Hold = true },
-			Crowd = 1.1,           -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.08,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 4.2, Y = 0.7, Z = -0.4 },
 			Heat = { Flame = 9, Heat = 0.95 }, -- how quick the flame follows the button, and the heat the flame (a second)
 			Good = { 0.56, 0.78 }, -- the gold of it

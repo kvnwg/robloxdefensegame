@@ -14,11 +14,12 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Spring Glove | `glove-desktop.jpg` | `glove-phone.jpg` | `glove-others.jpg` |
 | Log Roller | `logs-desktop.jpg` | `logs-phone.jpg` | `logs-others.jpg` |
 | Popcorn Pot | `popcorn-desktop.jpg` | `popcorn-phone.jpg` | `popcorn-others.jpg` |
+| Banana Monkey | `monkey-desktop.jpg` | `monkey-phone.jpg` | `monkey-others.jpg` |
 | Giant Mousetrap | `trap-desktop.jpg` | `trap-phone.jpg` | `trap-others.jpg` |
 
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
-Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8).
+Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey 2.7 4.3 4.9 5.8 7 8.2).
 
 ## What looked wrong, and what changed
 **Round 1**
@@ -74,6 +75,13 @@ Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8).
   beside the crowd (new in PilotHud, any way can use it); the ring only shows where it rains.
 - Round 2: the popcorn was small and white whatever you did. -> Bigger, and golden while the heat is right, so that a good moment is seen on the monsters by
   everybody.
+
+**Banana Monkey**
+- The first way (lay a row of peels across the lane, as in DIRECTION) didn't work: in a dense crowd somebody steps on every peel the moment it lands, so there never
+  was a row, and on walls it did no more than the monkey alone. -> The monkey surfs himself now, from banana to banana.
+- Round 1: a brown lump on his belly under the monsters. You couldn't find him. -> He stands on half a banana as his board, a yellow wake behind him, half as big again
+  as at home.
+- Round 2: he grew, but his face and arms didn't, so he had none. -> They grow with him, sunglasses first, and the camera comes closer while he is out.
 
 ## Still open
 - The word ("AVALANCHE!") lies over the crowd for 0.8 s on phones. Left so: it is what you just did.

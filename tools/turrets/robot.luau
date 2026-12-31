@@ -309,6 +309,42 @@ function Brains.PopcornPot(W, obj, how, rng)
 	end
 end
 
+-- joins the dots: the next banana where most of them are on the way there; an average one looks at few places and is late now and then
+function Brains.BananaMonkey(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, nextAt, down, had, late = nil, nil, 0, false, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, S = t.A.Pilot, t.Surf
+		if down then
+			down, nextAt = false, now + (perfect and 0.15 or 0.25)
+		elseif now >= nextAt then
+			local from
+			if not S then
+				local bx, bz = thick(t:Seen(), P.Splat + 1)
+				if bx then x, z, down = bx - t.Foot.X, bz - t.Foot.Z, true end
+			elseif S.Phase ~= "Home" and #S.Queue == 0 then
+				if had ~= S.N .. S.Phase then had, late = S.N .. S.Phase, now + (perfect and 0 or (S.Phase == "Out" and 0.9 or 0.35) * rng:NextNumber()) end
+				if S.Phase == "Out" and now >= late or S.Phase ~= "Out" and S.Till - now < (perfect and 0.3 or 0.1) and now >= late then
+					from = S.Way and S.Phase ~= "Out" and S.Way[#S.Way] or S.At
+				end
+			end
+			if from then
+				local best = -1
+				for i = 1, perfect and 32 or 5 do
+					local a, r = rng:NextNumber() * 6.28, 9 + 9 * rng:NextNumber()
+					local to = from + W.V3(math.cos(a) * r, 0, math.sin(a) * r)
+					local n = (to - t.Foot).Magnitude < t.Range and (t.Range > 0) and #t:Along(from, to, P.Wide) or -1
+					if n > best then best, x, z, down = n, to.X - t.Foot.X, to.Z - t.Foot.Z, true end
+				end
+			end
+		end
+		if not x then return nil end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))
