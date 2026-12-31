@@ -723,6 +723,12 @@ function CastleService:Row(player, wants)
 	opts.Some = true
 	local ev, why = doIt(player, list, opts)
 	if not ev then return false, why end
+	-- (quests: "Place structures"; taking down and building again doesn't count twice)
+	local n = State.Used(st)
+	if n > (st.Most or 0) then
+		require(script.Parent.Stats).Add(player, "StructuresPlaced", math.min(n - (st.Most or 0), #ev.Added))
+		st.Most = n
+	end
 	return true, "Built", ev.Added
 end
 

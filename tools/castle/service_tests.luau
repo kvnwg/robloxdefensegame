@@ -412,6 +412,69 @@ do
 	reset()
 end
 
+---------------------------------------------------------------- what is rolled: where the toughness comes from, what is still placed
+do
+	local Catalog = W.require(W.shared.Util.ItemCatalog)
+	local function item(kind, rarity) for _, it in ipairs(Catalog.All) do if it.Category == "Structure" and it.Kind == kind and (not rarity or it.Rarity == rarity) then return it end end end
+	local function from() return State:GetAttribute("CastleToughFrom") end
+	build("Room", 0, 0)
+	check("nothing rolled yet", from() == nil and State:GetAttribute("CastleTough") == C.Tough.Start and State:GetAttribute("CastleNext") == nil)
+	local wall, room = item("Wall", "Rare"), item("Room", "Mythic")
+	local r = CS:Rolled(wall, { Mutation = "Golden", Trait = "Sturdy" })
+	local first = State:GetAttribute("CastleTough")
+	check("the roll it comes from", from() == wall.Id .. "|Golden|Sturdy" and r and r.Now and r.From == C.Tough.Start and near(r.To, first))
+	check("a worse one says nothing", CS:Rolled(item("Wall", "Uncommon"), {}) == nil and from() == wall.Id .. "|Golden|Sturdy")
+	wave(true)
+	r = CS:Rolled(room, {})
+	check("a better one in a fight waits", r and not r.Now and from() == wall.Id .. "|Golden|Sturdy" and near(State:GetAttribute("CastleTough"), first)
+		and State:GetAttribute("CastleNextFrom") == room.Id .. "||" and near(State:GetAttribute("CastleNext"), r.To))
+	local saved = CS:Serialize()
+	wave(false)
+	check("and counts in the break", from() == room.Id .. "||" and near(State:GetAttribute("CastleTough"), r.To) and State:GetAttribute("CastleNext") == nil and State:GetAttribute("CastleNextFrom") == nil)
+	reset()
+	check("gone with the run", from() == nil and State:GetAttribute("CastleTough") == nil)
+	CS:Restore(me, saved)
+	flush()
+	check("saved with the run", from() == room.Id .. "||" and near(State:GetAttribute("CastleTough"), r.To) and count(CS:State().Plan.Parts) == 1)
+	reset()
+
+	-- walls, barricades, rooms and platforms aren't placed; everything else is
+	for _, kind in ipairs({ "Wall", "Barricade", "Room", "Platform" }) do
+		local ok, why = PS:Place(me, W.give(me, item(kind)), { X = 0, Z = 40, Rotation = 0 })
+		check(kind .. " isn't placed", not ok and why ~= nil, why)
+	end
+	check("they stay in the bag", #W.bags[me].Inventory == 4)
+	for i, kind in ipairs({ "Spikes", "Bell", "AxeArch", "ShockFence", "Barracks" }) do
+		local ok, why = PS:Place(me, W.give(me, item(kind, "Uncommon")), { X = -100 + i * 34, Z = 60, Rotation = 0 })
+		flush()
+		check(kind .. " is", ok, why)
+	end
+	reset()
+
+	-- a run saved before there were castles
+	local ring, gun = item("Spikes", "Uncommon"), W.item("Common")
+	local cp = {
+		Placed = {
+			{ ItemId = room.Id, Mutation = "Golden", X = 0, Z = 0, Rotation = 0, BaseY = 0, HealthFrac = 1 },
+			{ ItemId = gun.Id, Host = 1, Slot = "Slot_Roof_1", HealthFrac = 1 },
+			{ ItemId = wall.Id, X = 0, Z = 30, Rotation = 0, BaseY = 0, HealthFrac = 1 },
+			{ ItemId = gun.Id, Host = 3, Mount = { Face = "+Z", U = 0, V = 4 }, HealthFrac = 1 },
+			{ ItemId = ring.Id, X = 50, Z = 50, Rotation = 0, BaseY = 0, HealthFrac = 1 },
+			{ ItemId = gun.Id, X = -50, Z = 50, Rotation = 0, BaseY = 0, HealthFrac = 1 },
+		},
+		Inventory = { { ItemId = item("Wall", "Uncommon").Id } },
+	}
+	CS:FromOld(cp)
+	PS:Restore(me, cp.Placed, 1)
+	flush()
+	local kinds = {}
+	for _, o in pairs(PS:GetAll()) do kinds[o.Kind or o.Category] = (kinds[o.Kind or o.Category] or 0) + 1 end
+	check("its rooms and walls are gone, the rest stands", count(PS:GetAll()) == 2 and kinds.Spikes == 1)
+	check("their turrets are in the bag", #W.bags[me].Inventory == 2 and W.bags[me].Inventory[1].ItemId == gun.Id and W.bags[me].Inventory[2].ItemId == gun.Id)
+	check("the best of them is the castle's toughness", from() == room.Id .. "|Golden|")
+	reset()
+end
+
 ---------------------------------------------------------------- a big castle through three waves
 do
 	local R = require("./rules")
