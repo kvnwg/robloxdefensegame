@@ -285,8 +285,14 @@ function Cockpit.On(W, R, how, o)
 			UIS.Mouse += Vector2.new(dx, dy)
 		end
 	end
-	function P.Button(on)
-		if on ~= down then
+	local sides = { false, false }
+	function P.Button(on, side)
+		if side then
+			if on ~= sides[side] then
+				sides[side] = on
+				Kit.Button(on, side)
+			end
+		elseif on ~= down then
 			down = on
 			Kit.Button(on)
 		end
@@ -333,9 +339,16 @@ function Cockpit.On(W, R, how, o)
 		dx, dy = math.clamp(dx, -most, most), math.clamp(dy, -most, most)
 		if math.abs(dx) + math.abs(dy) > 0.2 then P.Drag(dx, dy) end
 		if k.P.Keys.Button then P.Button(h.Down) end
+		if k.P.Keys.Left then -- (two buttons)
+			P.Button(h.Left == true, 1)
+			P.Button(h.Right == true, 2)
+		end
 	end
 	function P.Off()
-		P.Button(false)
+		if P.K.P.Keys.Left then
+			P.Button(false, 1)
+			P.Button(false, 2)
+		else P.Button(false) end
 		P.Flying = false
 		Kit.Off()
 		Aim.SetManned(model, nil)

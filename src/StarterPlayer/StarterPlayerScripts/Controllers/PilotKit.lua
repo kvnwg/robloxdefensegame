@@ -11,6 +11,8 @@
 --   k.Yaw, k.Pitch     where you look (radians; Pitch 0 = level); k.Lever = -1 to 1; k.X, k.Y = the pointer the server gets:
 --                      Yaw and Lever set it by themselves, for Pointer = "Point" the way says k:Point(x, z) (studs from its foot)
 --   k.Held, k.HeldAt   the button; k:Let() = it goes up by itself; k.Playing = you did something in the last 3 seconds
+--   k.Sides            a way with two buttons (Act.Pilot.Keys.Left and Right): { left down?, right down? }; Press(k, side), Release(k, held, side),
+--                      Since(k, side) get the side: 1 = left, 2 = right; k:Let(side)
 --   k.Skill            how good you are (0 to 1, the server's); k.Now = server time of this frame; k.Range = the turret's, in studs
 --   k:Do(name, ...)    plays the show's own handler here and now, before the server knows
 --   k:Kick(pitch, roll, back)  a blow to the camera (degrees, degrees, studs); k:Punch(degrees) the lens, wider; both die down
@@ -31,6 +33,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
+local CAS = game:GetService("ContextActionService")
 
 local Cfg = require(RS.Shared.Data.Piloting)
 local PilotMath = require(RS.Shared.Util.PilotMath)
@@ -105,8 +108,10 @@ function Kit:_hands(dt: number)
 	if not free then return end
 	-- A / D and the arrow keys, either stick, the thumb stick on a phone (that one only the character knows of)
 	local side = 0
-	if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then side -= 1 end
-	if UIS:IsKeyDown(Enum.KeyCode.D) or UIS:IsKeyDown(Enum.KeyCode.Right) then side += 1 end
+	if not self.Two then -- (with two buttons those are the buttons)
+		if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then side -= 1 end
+		if UIS:IsKeyDown(Enum.KeyCode.D) or UIS:IsKeyDown(Enum.KeyCode.Right) then side += 1 end
+	end
 	local s1, s2 = sticks[Enum.KeyCode.Thumbstick1], sticks[Enum.KeyCode.Thumbstick2]
 	local stick = push(math.abs(s1.X) > math.abs(s2.X) and s1.X or s2.X)
 	if side == 0 and stick == 0 and UIS.PreferredInput == Enum.PreferredInput.Touch and self.Hum.MoveDirection.Magnitude > 0.05 then
@@ -156,14 +161,27 @@ function Kit:_send(now: number)
 	if remotes.ManPilot then remotes.ManPilot:FireServer(self:_number(), self.X, self.Y) end
 end
 
-function Kit:_button(down: boolean, held: number?)
+function Kit:_button(down: boolean, held: number?, side: number?)
 	self.MovedAt = os.clock()
 	self.SentX, self.SentY = self.X, self.Y
-	if remotes.ManButton then remotes.ManButton:FireServer(down, self:_number(), self.X, self.Y, held) end
+	if remotes.ManButton then remotes.ManButton:FireServer(down, self:_number(), self.X, self.Y, held, side) end
 end
 
--- the button goes up (you let go, a menu opened, or the way says so)
-function Kit:Let()
+-- the button goes up (you let go, a menu opened, or the way says so); with two: that one, or both
+function Kit:Let(side: number?)
+	if self.Two then
+		for i = 1, 2 do
+			if self.Sides[i] and (side == nil or side == i) then
+				self.Sides[i] = false
+				self.Held = self.Sides[1] or self.Sides[2]
+				local held = os.clock() - self.DownAt[i]
+				self:_button(false, held, i)
+				PilotHud.Press(false, i)
+				safe(self, "Release", self.Way.Release, self, held, i)
+			end
+		end
+		return
+	end
 	if not self.Held then return end
 	self.Held = false
 	local held = os.clock() - self.HeldAt
@@ -172,18 +190,53 @@ function Kit:Let()
 	safe(self, "Release", self.Way.Release, self, held)
 end
 
--- ManningController: click, R2 or the round button. Answers in this very frame.
-function PilotKit.Button(down: boolean)
+-- ManningController: click, R2 or the round button. Answers in this very frame. side: a way with two buttons (nil: the left one)
+function PilotKit.Button(down: boolean, side: number?)
 	local k = cur
-	if not k or not k.P.Keys.Button then return end
+	if not k then return end
+	if k.Two then side = side or 1 else side = nil end
+	if not k.Two and not k.P.Keys.Button then return end
 	if not down then
-		k:Let()
-	elseif not k.Held and not menuOpen() and not cutsceneUp() then
+		k:Let(side)
+	elseif not (k.Two and k.Sides[side] or not k.Two and k.Held) and not menuOpen() and not cutsceneUp() then
 		k.Held, k.HeldAt = true, os.clock()
-		k:_button(true, safe(k, "Since", k.Way.Since, k))
-		PilotHud.Press(true)
-		safe(k, "Press", k.Way.Press, k)
+		if side then k.Sides[side], k.DownAt[side] = true, k.HeldAt end
+		k:_button(true, safe(k, "Since", k.Way.Since, k, side), side)
+		PilotHud.Press(true, side)
+		safe(k, "Press", k.Way.Press, k, side)
 	end
+end
+
+-- two buttons: these keys go before ManningController's own (a click is the left one, not both)
+local SIDES = {
+	[Enum.UserInputType.MouseButton1] = 1, [Enum.KeyCode.A] = 1, [Enum.KeyCode.Left] = 1, [Enum.KeyCode.ButtonL2] = 1, [Enum.KeyCode.ButtonL1] = 1,
+	[Enum.UserInputType.MouseButton2] = 2, [Enum.KeyCode.D] = 2, [Enum.KeyCode.Right] = 2, [Enum.KeyCode.ButtonR2] = 2, [Enum.KeyCode.ButtonR1] = 2,
+}
+local function onTwo(_, state, input)
+	local side = input and (SIDES[input.KeyCode] or SIDES[input.UserInputType])
+	if not cur or not side then return Enum.ContextActionResult.Pass end
+	if state == Enum.UserInputState.Begin then
+		if menuOpen() then return Enum.ContextActionResult.Pass end
+		PilotKit.Button(true, side)
+	elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+		PilotKit.Button(false, side)
+	end
+	return Enum.ContextActionResult.Sink
+end
+local function bindTwo(on: boolean)
+	if not on then
+		CAS:UnbindAction("PilotTwo")
+		return
+	end
+	local keys = {}
+	for key in pairs(SIDES) do table.insert(keys, key) end
+	CAS:BindActionAtPriority("PilotTwo", onTwo, false, Enum.ContextActionPriority.High.Value + 1, table.unpack(keys))
+end
+-- a thumb on a phone: the half of the screen it comes down on
+local thumbs = {} -- [touch] = side
+local function thumbDown(input, side: number?)
+	thumbs[input] = side or (input.Position.X < workspace.CurrentCamera.ViewportSize.X / 2 and 1 or 2)
+	PilotKit.Button(true, thumbs[input])
 end
 
 ---------------------------------------------------------------- what a way calls
@@ -457,6 +510,7 @@ function PilotKit.On(c, item, way, o)
 		Model = c.Model, Hitbox = hb, Item = item, A = item.Act, P = item.Act.Pilot, Way = way, S = s, Show = s.Show, Scale = item.ModelScale or 1,
 		Foot = hb.Position - Vector3.new(0, hb.Size.Y / 2, 0), Hum = c.Hum, Building = c.Building or {}, OnBuff = o.Buff,
 		Yaw = PilotMath.Wrap(PilotMath.Yaw(look) + (c.Yaw or 0)), Pitch = math.rad(-24), Lever = 0, X = 0, Y = 0, Held = false, HeldAt = 0,
+		Two = item.Act.Pilot.Keys.Left ~= nil, Sides = { false, false }, DownAt = { 0, 0 },
 		N = 0, MovedAt = -math.huge, SentAt = 0, Again = 0, Playing = false, Skill = 0, Shown = 0, Told = -1,
 		KickP = 0, KickR = 0, KickZ = 0, Wide = 0, Raise = 0, RaiseTo = 0, LookAt = 0, List = {}, ListAt = 0, Now = workspace:GetServerTimeNow(),
 		Last = cam.CFrame, LastFov = cam.FieldOfView, Fov = cam.FieldOfView, Icon = UIS.MouseIconEnabled,
@@ -469,6 +523,8 @@ function PilotKit.On(c, item, way, o)
 	RunService:UnbindFromRenderStep("PilotOut")
 	cur = k
 	letGo()
+	table.clear(thumbs)
+	bindTwo(k.Two)
 	k:Cut(CAM.In)
 	s.Pilot = function(name, ...)
 		local fn = way.On and way.On[name]
@@ -487,6 +543,7 @@ function PilotKit.Off()
 	cur = nil
 	RunService:UnbindFromRenderStep("Pilot")
 	letGo()
+	if k.Two then bindTwo(false) end
 	safe(k, "Stop", k.Way.Stop, k)
 	if k.S then k.S.Pilot = nil end
 	PilotHud.Hide()
@@ -508,15 +565,19 @@ end
 
 function PilotKit.Start(handlers)
 	PilotHud.Build({
-		Down = function(input) -- (dragging on the round button points as well)
+		Down = function(input, side) -- (dragging on the round button points as well)
 			PilotKit.Drag(input)
+			if cur and cur.Two then return thumbDown(input, side) end
 			PilotKit.Button(true)
 			if cur then cur.Finger = input end
 		end,
 		GetOff = handlers.GetOff, BreakWaiting = handlers.BreakWaiting,
 	})
 	UIS.InputBegan:Connect(function(input, taken)
-		if cur and not taken and input.UserInputType == Enum.UserInputType.Touch and not menuOpen() then PilotKit.Drag(input) end
+		if cur and not taken and input.UserInputType == Enum.UserInputType.Touch and not menuOpen() then
+			PilotKit.Drag(input)
+			if cur.Two then thumbDown(input) end
+		end
 	end)
 	UIS.InputChanged:Connect(function(input)
 		if not cur then return end
@@ -533,6 +594,13 @@ function PilotKit.Start(handlers)
 	UIS.InputEnded:Connect(function(input)
 		drags[input] = nil
 		if sticks[input.KeyCode] then sticks[input.KeyCode] = Vector3.zero end
+		if thumbs[input] then
+			local side = thumbs[input]
+			thumbs[input] = nil
+			local still = false -- (another thumb on the same side)
+			for _, other in pairs(thumbs) do still = still or other == side end
+			if not still then PilotKit.Button(false, side) end
+		end
 		if cur and cur.Finger == input then
 			cur.Finger = nil
 			PilotKit.Button(false)
