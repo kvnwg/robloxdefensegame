@@ -430,6 +430,16 @@ Audio.Sfx = {
 	WhaleCall    = { Id = id(6875748361), Volume = 0.55, Speed = 0.9, Gap = 0.5 },                   -- Viking War Horn, a little slow: wheee
 	WhaleFlop    = { Id = id(1837830640), Volume = 1, Speed = 0.68, Gap = 0.4, Layer = "WhaleWash" }, -- BOOM-Mid Boom 04 (APM), low: flat on its belly
 	WhaleWash    = { Id = id(137418155440140), Volume = 0.9, Speed = 0.75, Gap = 0.4, Layer = "FrogSplat" }, -- WX_Wind_Gust_Strong_02, low: and what it throws up
+	SaucerFly    = { Id = id(137081214744553), Volume = 0.5, Speed = 0.7, Pitch = 0.1, Gap = 0.4 },  -- whoosh, slow: off to the next
+	SaucerBeam   = { Id = id(9125604415), Volume = 0.45, Speed = 1.3, Pitch = 0.05, Gap = 0.4, Layer = "SaucerLift" }, -- Heavenly Presence High Frequency Feedback Stings 10 (PSE), fast: beam on
+	SaucerLift   = { Id = id(15675046931), Volume = 0.5, Speed = 0.8, Gap = 0.4 },                   -- Roblox_UI_Sweep, slow: up they go
+	SaucerBonk   = { Id = id(72264591133889), Volume = 0.6, Speed = 0.55, Pitch = 0.1, Gap = 0.15, Layer = "SaucerKnock" }, -- ui-pop-sound, very low: a rubber hammer
+	SaucerKnock  = { Id = id(9119912427), Volume = 0.6, Speed = 1.1, Pitch = 0.1, Gap = 0.15 },      -- Table Impact Drop Leg On Wood Table 1 (PSE): bonk
+	SaucerZap    = { Id = id(9114277757), Volume = 0.5, Speed = 1.15, Pitch = 0.1, Gap = 0.15 },     -- Electric Zaps 12 (PSE): the shock test
+	SaucerPhoto  = { Id = id(15675059323), Volume = 0.7, Speed = 0.7, Pitch = 0.04, Gap = 0.15 },    -- Roblox_UI_Bright_Click, low: say cheese
+	SaucerDrop   = { Id = id(9119872797), Volume = 0.6, Speed = 1.2, Pitch = 0.08, Gap = 0.15 },     -- Synth Whomps 8 (PSE): they land
+	SaucerMoo    = { Id = id(6875748361), Volume = 0.55, Speed = 0.78, Pitch = 0.03, Gap = 1 },      -- Viking War Horn, slow: MOO
+	SaucerCow    = { Id = id(1837830640), Volume = 0.8, Speed = 1.1, Gap = 0.4, Layer = "SaucerMoo" }, -- BOOM-Mid Boom 04 (APM): a cow lands
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
