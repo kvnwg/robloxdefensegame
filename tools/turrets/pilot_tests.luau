@@ -172,9 +172,15 @@ for _, id in ipairs(WAYS) do
 	W.Acts.Watch = function(o) if o.Obj == t then hits += 1 end end
 	local shows = {}
 	W.Acts.WatchShow = function(_, name) shows[name] = (shows[name] or 0) + 1 end
+	-- (some turrets throw them out of their own reach: others come)
+	local function keep()
+		local a = W.Acts:Get(t)
+		if a and #a:Seen() < 8 then crowd(W, 6) end
+	end
 	steps(W, 0.2) -- (it is worked out anew with every look)
 	local lowest, highest = 9, 0
 	steps(W, 8, function()
+		keep()
 		local b = buff(W, t)
 		lowest, highest = math.min(lowest, b), math.max(highest, b)
 	end)
@@ -188,6 +194,7 @@ for _, id in ipairs(WAYS) do
 	local most, least = 0, 9
 	steps(W, 20, function(dt) -- (monsters come in no fixed order here: it isn't the same game twice)
 		hands(W.Clock(), dt)
+		keep()
 		local b = buff(W, t)
 		most, least = math.max(most, b), math.min(least, b)
 	end)
@@ -195,15 +202,20 @@ for _, id in ipairs(WAYS) do
 	ok(W.Acts:Get(t)._most == P.Crowd, "and that holds while it is played")
 	ok(most > 1.75, "%s: played well it gets near the top (x%.2f)", id, most)
 	ok(t.Model:GetAttribute("Piloting") == true and near(t.Model:GetAttribute("PilotSkill"), W.Pilots:Of(W.Player).Skill, 0.06), "clients see how good it goes")
-	local new = 0
-	for name in pairs(shows) do if not byItself[name] then new += 1 end end
+	local new, was, is = 0, 0, 0
+	for name, n in pairs(shows) do
+		if not byItself[name] then new += 1 end
+		is += n / 20
+	end
+	for _, n in pairs(byItself) do was += n / 8 end
+	if is > was * 1.5 then new += 1 end -- (the same, only far more of it: the glove)
 	ok(new > 0, "it does something else than by itself")
 	-- three seconds of nothing: by itself again
 	shows = {}
 	steps(W, 3.3)
 	ok(t.Model:GetAttribute("Piloting") == nil, "after 3 seconds of nothing it fights by itself")
 	shows = {}
-	steps(W, 6)
+	steps(W, 6, keep)
 	for name in pairs(byItself) do ok(shows[name] ~= nil, "by itself it does %s again", name) break end
 	ok(near(buff(W, t), 1.5, 1e-6), "and is back at 1.5x (x%.4f)", buff(W, t))
 	-- off
@@ -647,6 +659,45 @@ if table.find(WAYS, "RockGoat") then
 	steps(W, 3)
 	ok(last("Rolled") and last("Rolled")[2] == 0, "into the grass: nobody, and he sees stars")
 	clean(W, "goat")
+end
+
+if table.find(WAYS, "SpringGlove") then
+	print("pool")
+	local W = world("SpringGlove")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local dir = V3(0, 0, -1)
+	local function ball(x, z) return { Position = V3(x, 0, z), R = 2 } end
+	local one, two = ball(0.5, -10), ball(-0.5, -16)
+	local m, side, far = M.First({ two, one }, 0, 0, dir, 40, 0.5)
+	ok(m == one and far == 10 and side > 0, "the first on the line gets it, a bit to its left (%.2f)", side)
+	ok(M.Carom(dir, side, P.Side).X > 0.1 and M.Carom(dir, -side, P.Side).X < -0.1 and M.Carom(dir, 0, P.Side).Z == -1, "and flies off to the other side; hit in the middle, straight on")
+	ok(M.First({ one }, 0, 0, dir, 8, 0.5) == nil and M.First({ ball(4, -10) }, 0, 0, dir, 40, 0.5) == nil and M.First({ ball(0, 6) }, 0, 0, dir, 40, 0.5) == nil, "too far, beside it, behind it: nobody")
+	crowd(W, 14, 1e12, V3(0, 0, -20))
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function count(name) local c = 0 for _, e in ipairs(got) do if e[1] == name then c += 1 end end return c end
+	for i = 1, 40 do
+		send(W, "ManButton", W.Player, i % 2 == 1, i, 0, 0, 0.02)
+		W.Step(DT)
+	end
+	local most = 40 * DT / P.Next + 1
+	ok(count("Punch") >= 1 and count("Punch") <= most, "hammered it punches %d times in %.1f s", count("Punch"), 40 * DT)
+	steps(W, 1)
+	ok(count("Pow") == count("Punch") and count("Crash") >= 1 and W.Pilots:Of(W.Player).Skill > 0.03, "into the crowd: %d crash, and that counts (%.2f)", count("Crash"), W.Pilots:Of(W.Player).Skill)
+	table.clear(got)
+	local empty = math.pi
+	while M.First(act:Seen(), t.CFrame.X, t.CFrame.Z, M.Dir(empty), 60, 3) do empty += 0.3 end
+	send(W, "ManPilot", W.Player, 2000, empty, 0)
+	steps(W, 0.1)
+	send(W, "ManButton", W.Player, true, 2001, empty, 0)
+	steps(W, 0.5)
+	local said = nil
+	for _, e in ipairs(got) do if e[1] == "Pow" then said = e[2] end end
+	ok(count("Pow") == 1 and said == false, "nobody there: it says so (%d)", count("Pow"))
+	clean(W, "glove")
 end
 
 -- each way has a brain for the robot and a file for the client

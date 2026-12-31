@@ -85,6 +85,7 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
 | | Feeling | Pointer | Button | Good | Funny | By itself |
 |---|---|---|---|---|---|---|
 | Rock Goat | bowling: how much of a run-up for that distance | turns him | hold: he backs up and a ring runs out over the lane; let go: he charges. The further the ring, the bigger the boulder | the ring just in front of the crowd (gold): the boulder rolls on through them | a tap: a pebble. Into the grass: he sits down and sees stars | too long: his legs give in and off he goes |
+| Spring Glove | pool: which one do I hit, and on which side of it | turns it; your line stops at the first monster on it | a tap: POW | the one you hit flies off to the side you didn't hit it on, into the others (a second line and a ring show where; gold: two or more) | nobody on the line: it shoots out as far as it goes and comes home dizzy | - (big ones don't fly: the blow shakes those round them) |
 
 ## Tests and pictures
 - `tools/turrets/pilot_tests.luau`: the server: getting on and off, cheating clients, the buff, one test per way.

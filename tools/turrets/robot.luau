@@ -177,6 +177,52 @@ function Brains.RockGoat(W, obj, how, rng)
 	end
 end
 
+-- pool: which one to hit, and on which side of it, so that it flies into the thickest of the others
+function Brains.SpringGlove(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local yaw, look, nextAt, upAt = nil, 0, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look then
+			look = now + (perfect and 0.05 or 0.45)
+			local list, best = t:Seen(), -1
+			-- (an average one just goes for the crowd: the side it hits them on is luck)
+			local x, z = nil, nil
+			if not perfect then x, z = thick(list, 7) end
+			if x then yaw = M.Yaw(W.V3(x - t.Foot.X, 0, z - t.Foot.Z)) end
+			for i = 1, perfect and #list or 0, math.max(1, #list // 20) do
+				local a = list[i]
+				local dx, dz = a.Position.X - t.Foot.X, a.Position.Z - t.Foot.Z
+				local d = math.sqrt(dx * dx + dz * dz)
+				for s = -0.8, 0.8, 0.4 do
+					local want = M.Yaw(W.V3(dx, 0, dz)) + math.atan2(s * a.Radius, math.max(d, 1))
+					local dir = M.Dir(want)
+					local m, side = M.First(list, t.Foot.X, t.Foot.Z, dir, t.Range, P.Slack)
+					if m then
+						local way, n = M.Carom(dir, side, P.Side), 0
+						local far = m.Radius >= P.Heavy and 0 or P.Throw
+						local x, z = m.Position.X + way.X * far, m.Position.Z + way.Z * far
+						if far == 0 then n = 3 end
+						for _, b in ipairs(list) do
+							if b ~= m and (b.Position.X - x) ^ 2 + (b.Position.Z - z) ^ 2 <= (P.Crash + b.Radius) ^ 2 then n += 1 end
+						end
+						if n > best then best, yaw = n, want end
+					end
+				end
+			end
+			if yaw and not perfect then yaw += 0.35 * (rng:NextNumber() - 0.5) end
+		end
+		if not yaw then return nil end
+		if now >= nextAt and #t:Seen() > 0 then
+			nextAt, upAt = now + P.Next + (perfect and 0.02 or 0.35 * rng:NextNumber()), now + 0.08
+		end
+		return { X = yaw, Y = 0, Down = now < upAt }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

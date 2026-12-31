@@ -20,6 +20,7 @@
 --   k:Count(at, r)     how many of them are within r studs of a point of the ground
 --   k:Over(CAM)        the usual view: from behind and over the turret (Camera Back, Up, Side), looking where Yaw and Pitch say -> its CFrame,
 --                      and the place on the ground in the middle of it, never past the turret's range (also k.Spot)
+--   k:Lane(CAM, back)  another one, for what goes straight out: along Yaw, looking down at the lane CAM.Ahead studs out, however high it stands
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -262,6 +263,14 @@ function Kit:Over(view): (CFrame, Vector3)
 	if far > self.Range then x, z = x * self.Range / far, z * self.Range / far end
 	self.Spot = self.S:Ground(foot.X + x, foot.Z + z)
 	return cf, self.Spot
+end
+
+function Kit:Lane(view, back: number?): CFrame
+	local foot, k, dir = self.Foot, self.Scale, PilotMath.Dir(self.Yaw)
+	local side = Vector3.new(-dir.Z, 0, dir.X) * ((view.Side or 0) * k)
+	local far = foot + dir * view.Ahead + side * 0.3
+	local eye = foot - dir * ((view.Back + (back or 0)) * k) + side + Vector3.new(0, view.Up * k, 0)
+	return CFrame.lookAt(eye, self.S:Ground(far.X, far.Z)) * CFrame.Angles((self.Pitch - math.rad(-24)) * 0.5, 0, 0)
 end
 
 function Kit:Wall(x: number, y: number, z: number, dx: number, dz: number, max: number, r: number): (number?, number?, number?)

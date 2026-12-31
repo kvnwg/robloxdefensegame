@@ -22,5 +22,22 @@ return {
 		Arc = 2.6,      -- how high
 		Air = 0.4,      -- seconds in the air
 		Crash = 4,      -- studs round where it lands
+		-- piloted (Data.Piloting): pool. The first monster on your line takes the punch and flies off like a ball, to the side you don't hit it on
+		Pilot = {
+			Pointer = "Yaw", Keys = { Move = "AIM", Button = "PUNCH" },
+			Crowd = 1.18,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 4.4, Y = 0.7, Z = -0.4 },
+			Word = { X = 0.31, Y = 0.6 },
+			Windup = 0.06,        -- seconds it pulls back
+			Next = 0.45,          -- seconds between punches (a press before that is kept)
+			Slack = 0.5,          -- studs beside a monster the line may pass and still get it
+			Side = 62,            -- degrees it flies off when you only just touch it
+			Heavy = 4,            -- monsters this big (their radius, studs) don't fly: the blow goes to those round it
+			Fist = 0.45,          -- the share the one you hit takes: the rest is for those it is knocked into
+			Throw = 9, Crash = 4.4, -- as Throw and Crash: a shorter shot, which you can place
+			Full = 9,             -- monsters it has to knock over to be as good as it gets
+			Score = { Hit = 0.28, Miss = 0.15, Heavy = 0.75 }, -- (Heavy: how good it is to hit a big one, at least)
+			Camera = { Back = 9.5, Up = 13, Side = -4.2, Ahead = 19, Low = -45, High = 0, Fov = 66 },
+		},
 	},
 }

@@ -120,13 +120,7 @@ function Way.Step(k, dt)
 	k.S:Beam("RollsOn", at + dir * blast + up, stop + up, 1.1 * far, 0.3, colour, k.Held and 0.35 or 0.7)
 	-- the picture: from behind him, further back the longer the run-up
 	k.Lean = (k.Lean or 0) + ((k.Held and u or 0) - (k.Lean or 0)) * (1 - math.exp(-(k.Held and 8 or 14) * dt))
-	local s = k.Scale
-	local right = Vector3.new(-dir.Z, 0, dir.X)
-	local eye = k.Foot - dir * ((CAM.Back + CAM.Pull * k.Lean) * s) + right * (CAM.Side * s) + Vector3.new(0, CAM.Up * s, 0)
-	local far = k.Foot + dir * CAM.Ahead + right * (CAM.Side * s * 0.3)
-	local look = k.S:Ground(far.X, far.Z) -- (the lane, not the sky over it, however high he stands)
-	local cf = CFrame.lookAt(eye, look) * CFrame.Angles((k.Pitch - math.rad(-24)) * 0.5, 0, 0)
-	return cf, CAM.Fov + CAM.FovRun * k.Lean, k.Foot + Vector3.new(0, 5 * s, 0)
+	return k:Lane(CAM, CAM.Pull * k.Lean), CAM.Fov + CAM.FovRun * k.Lean, k.Foot + Vector3.new(0, 5 * k.Scale, 0)
 end
 
 function Way.Stop(k)

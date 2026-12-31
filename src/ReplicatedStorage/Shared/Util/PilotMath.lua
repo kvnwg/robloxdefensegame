@@ -51,6 +51,25 @@ function PilotMath.Roll(s, want: number, dt: number, speed: number, turn: number
 	return true
 end
 
+-- The first of a list ({ Position, R or Radius }) on a line over the ground from x, z along dir, at most reach studs out, slack studs wide -> it,
+-- how far beside its middle the line passes (-1 to 1, 1 = its middle is on the line's right), studs along the line.
+function PilotMath.First(list, x: number, z: number, dir: Vector3, reach: number, slack: number)
+	local best, side, far = nil, 0, math.huge
+	for _, m in ipairs(list) do
+		local dx, dz = m.Position.X - x, m.Position.Z - z
+		local on, off = dx * dir.X + dz * dir.Z, dz * dir.X - dx * dir.Z
+		local wide = (m.R or m.Radius or 2) + slack
+		if on > 0 and on < far and math.abs(off) <= wide and dx * dx + dz * dz <= reach * reach then best, side, far = m, off / wide, on end
+	end
+	return best, side, far
+end
+
+-- and where that one goes, hit from there, as a ball on a pool table: straight on through the middle, up to `most` degrees to its side
+function PilotMath.Carom(dir: Vector3, side: number, most: number): Vector3
+	local a = math.rad(side * most)
+	return dir * math.cos(a) + Vector3.new(-dir.Z, 0, dir.X) * math.sin(a)
+end
+
 -- Letting go at the right moment: W = { From, To (golden between these seconds), Early, Late (quite off before / after these) }, quick = everything is
 -- this much quicker. -> "Golden", "Early" or "Late"; how good, 0 to 1 (1 in the golden time, falling off to 0 at Early and Late).
 function PilotMath.Timing(held: number, W, quick: number?): (string, number)

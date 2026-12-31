@@ -106,7 +106,10 @@ function Show.On.Punch(s, to, windup, fly)
 end
 
 function Show.On.Pow(s, at)
-	if not at then return end
+	if not at then
+		s.Whiff = os.clock() -- (nobody there: it comes home dizzy)
+		return
+	end
 	s:Burst(at, STARS, 8, { Speed = 17, Size = 0.42, Life = 0.55 })
 	s:Spark(at, 5, STARS[1], 1.2)
 	s:Sound("GloveBell")
@@ -124,6 +127,11 @@ function Show.Step(s, _, now)
 	local jab = math.max(sin(now * 1.9) - 0.86, 0) * 7
 	s.Groups.Glove.CF = CFrame.new(0.5 * s.Scale * sin(now * 2.6), 0.25 * s.Scale * math.abs(sin(now * 5.2)), -0.5 * s.Scale * jab)
 		* ANG(rad(-10) - rad(38) * jab, 0, rad(-14) * sin(now * 2.6))
+	local dizzy = s.Whiff and (os.clock() - s.Whiff) / 1.1 or 1
+	if dizzy < 1 then -- round and round on its spring
+		local a, w = dizzy * 13, 1 - dizzy
+		s.Groups.Glove.CF *= CFrame.new(1.1 * s.Scale * w * sin(a), 0, 1.1 * s.Scale * w * math.cos(a)) * ANG(rad(24) * w * math.cos(a), 0, rad(-24) * w * sin(a))
+	end
 	spring(s, s:Home("Glove") * s.Groups.Glove.CF, 1)
 end
 
