@@ -52,6 +52,7 @@ return function(W, id, o)
 			out[i] = {}
 			for k, v in ipairs(msg) do out[i][k] = conv(v) end
 			R.Got[msg[2]] = (R.Got[msg[2]] or 0) + 1
+			R.Last = msg
 		end
 		table.insert(batches, { at, out })
 	end

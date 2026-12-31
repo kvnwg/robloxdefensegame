@@ -203,7 +203,12 @@ if real then
 	onStep = function(t, dt)
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
 			R.Said = R.Got[process.env.SAY]
-			print(string.format("%s at %.2f", process.env.SAY, t))
+			local what = {} -- (its numbers and words)
+			for i = 3, 10 do
+				local v = R.Last and R.Last[i]
+				if type(v) == "number" or type(v) == "string" then table.insert(what, type(v) == "number" and string.format("%.3g", v) or v) end
+			end
+			print(string.format("%s at %.2f (%s)", process.env.SAY, t, table.concat(what, " ")))
 		end
 		if #away > 0 then
 			local off = false
