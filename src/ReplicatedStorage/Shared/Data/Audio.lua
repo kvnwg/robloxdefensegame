@@ -448,6 +448,21 @@ Audio.Sfx = {
 	BearStep     = { Id = id(9119872797), Volume = 0.55, Speed = 1.05, Pitch = 0.08, Gap = 0.2 },    -- Synth Whomps 8 (PSE): a paw
 	BearPound    = { Id = id(1837830640), Volume = 0.9, Speed = 0.8, Gap = 0.4, Layer = "BearNote" }, -- BOOM-Mid Boom 04 (APM), low: both paws
 	BearGone     = { Id = id(9116394545), Volume = 0.6, Speed = 0.8, Gap = 0.5 },                    -- Magic Glows Soft Clusters Of Chiming Hits 1 (PSE), low: only stars are left
+	PlayPeek     = { Id = id(6875748361), Volume = 0.3, Speed = 1.45, Gap = 1, Layer = "PlayOoh" },   -- Viking War Horn, fast: ooooh, what's that?
+	PlayOoh      = { Id = id(1846902441), Volume = 0.3, Speed = 1.3, Gap = 1 },                      -- Drama Sting 7, choir (APM), high: a face as big as a hill
+	PlayGiggle   = { Id = id(15675055424), Volume = 0.6, Speed = 0.8, Gap = 0.05, Pool = 4 },        -- Roblox_UI_Cute_Pop, low (the show makes a run of them): a giant giggles
+	PlayCar      = { Id = id(9118920576), Volume = 0.6, Speed = 0.6, Pitch = 0.04, Gap = 0.3 },      -- Servo Motor 13 (PSE), low: brrrmm
+	PlayHonk     = { Id = id(6875748361), Volume = 0.45, Speed = 2.9, Gap = 0.1 },                   -- Viking War Horn, very fast: honk
+	PlayStomp    = { Id = id(9119912427), Volume = 0.9, Speed = 0.62, Pitch = 0.05, Gap = 0.12, Layer = "PlayBoom" }, -- Table Impact Drop Leg On Wood Table 1 (PSE), low: a toy on the table
+	PlayBoom     = { Id = id(1837830640), Volume = 0.55, Speed = 1.15, Pitch = 0.05, Gap = 0.12 },   -- BOOM-Mid Boom 04 (APM): and it is as big as a house
+	PlayRawr     = { Id = id(9113980319), Volume = 0.7, Speed = 1.45, Pitch = 0.1, Gap = 0.35 },     -- Giant Crab Monster Roar Growl 1 (PSE), fast: rawr
+	PlayFly      = { Id = id(9118920576), Volume = 0.5, Speed = 1.7, Gap = 0.5, Layer = "PlayWhee" }, -- Servo Motor 13 (PSE), high: nyeeeow
+	PlayWhee     = { Id = id(137081214744553), Volume = 0.5, Speed = 0.75, Gap = 0.5 },              -- whoosh, slow: up they go
+	PlayBlock    = { Id = id(9113225986), Volume = 0.8, Speed = 0.72, Pitch = 0.04, Gap = 0.12, Layer = "PlayBoom" }, -- Axe Impact on wood (PSE), low: a block on a block
+	PlayFlick    = { Id = id(72264591133889), Volume = 0.9, Speed = 0.7, Gap = 0.2 },                -- ui-pop-sound, low: flick
+	PlayCrash    = { Id = id(9119912427), Volume = 1, Speed = 0.8, Pitch = 0.1, Gap = 0.04, Pool = 4 }, -- Table Impact Drop (PSE): blocks everywhere
+	PlayThump    = { Id = id(1837830640), Volume = 1, Speed = 0.6, Gap = 0.4, Layer = "BellBoom" },  -- BOOM-Mid Boom 04 (APM), low: a flat hand on the table
+	PlayDoodle   = { Id = id(137081214744553), Volume = 0.25, Speed = 1.7, Gap = 0.5 },              -- whoosh, high and soft: crayons on your screen
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
