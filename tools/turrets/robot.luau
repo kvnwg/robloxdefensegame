@@ -578,6 +578,69 @@ function Brains.JackInTheBox(W, obj, how, rng)
 end
 
 -- sweeps from one bunch of monsters that aren't stung yet to the next
+-- Dice Thrower: shakes a moment, throws into the thickest crowd; then pushes the best side it can see up (the perfect one knows that two opposite sides
+-- make seven, and finds the shortest way to a six; the average one looks at what faces it, and pushes once or twice)
+function Brains.DiceThrower(W, obj, how, rng)
+	local DieRoll = W.req("ReplicatedStorage/Shared/Util/DieRoll")
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local x, z, upAt, downAt, L0, look, side, off = nil, nil, nil, 0, nil, 0, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local C, list = t.Toss, t:Seen()
+		local P = t.Item.Act.Pilot
+		local L = C and C.L
+		if L and now <= DieRoll.Over(L, P) then
+			local rest = DieRoll.Rest(L)
+			if L ~= L0 then L0, look, side = L, rest + (perfect and -0.12 or 0.18 + 0.25 * rng:NextNumber()), nil end
+			local cx, cz = DieRoll.At(L, now)
+			local d = M.Dir(L.Yaw)
+			local function hand(n) -- where the hand is for that side
+				local a, b = n == 1 and 1 or n == 3 and -1 or 0, n == 2 and 1 or n == 4 and -1 or 0
+				return cx + (d.X * a - d.Z * b) * 5, cz + (d.Z * a + d.X * b) * 5
+			end
+			if now < look then
+				local hx, hz = hand(3)
+				return { X = hx, Y = hz, Down = false, Since = now - L.T0 }
+			end
+			local b = L.Tips[#L.Tips]
+			local sides = DieRoll.Sides(b.Top, b.North)
+			if not side then
+				local best = perfect and -1 or b.Top
+				for n = 1, 4 do
+					local worth = DieRoll.Can(L, P, n) and sides[n] or -9
+					if perfect and worth > 0 and worth < 6 and #L.Tips - P.Rolls < P.Tips - 1 then -- (one more push from there)
+						local tt, nn = DieRoll.After(b.Top, b.North, n)
+						for _, w in ipairs(DieRoll.Sides(tt, nn)) do worth = math.max(worth, w - 0.5) end
+					end
+					if not perfect and (n == 1 or n == (P.Skew > 0 and 2 or 4)) then worth = 0 end -- (it doesn't see those)
+					if worth > best then best, side = worth, n end
+				end
+				downAt = now + (perfect and 0.05 or 0.16)
+				if not perfect and (b.Top >= 5 or rng:NextNumber() < 0.12) then side = nil look = now + 9 return { X = x, Y = z, Down = false, Since = now - L.T0 } end
+			end
+			if not side then return { X = x, Y = z, Down = false, Since = now - L.T0 } end
+			local hx, hz = hand(side)
+			local down = now >= downAt
+			if down then look, side = math.max(now, rest) + P.Tip + (perfect and -0.08 or 0.22 + 0.2 * rng:NextNumber()), nil end
+			return { X = hx, Y = hz, Down = down, Since = now - L.T0 }
+		end
+		if #list == 0 then return nil end
+		if not upAt then
+			x, z = thick(list, 11)
+			local wide = perfect and 0 or 7
+			x, z = x - t.Foot.X + wide * (rng:NextNumber() - 0.5), z - t.Foot.Z + wide * (rng:NextNumber() - 0.5)
+			upAt = now + (perfect and 0.3 or 0.45 + 0.3 * rng:NextNumber())
+		end
+		if now >= upAt then
+			upAt = nil
+			return { X = x, Y = z, Down = false, Since = L and now - L.T0 or nil }
+		end
+		return { X = x, Y = z, Down = now > upAt - (perfect and 0.2 or 0.3), Since = L and now - L.T0 or nil }
+	end
+end
+
 -- Party Cake: over the nearest ones that have no hat yet, while it holds; lets go when the stack is empty (the average one: when it thinks so)
 function Brains.PartyCake(W, obj, how, rng)
 	local perfect = how == "Perfect"

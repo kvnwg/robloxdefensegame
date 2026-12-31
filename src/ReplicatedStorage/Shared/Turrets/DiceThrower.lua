@@ -28,5 +28,31 @@ return {
 		Boom = 6,             -- studs of one explosion
 		-- what a throw spends, in parts of Every: Land when it comes down and Each for every explosion (3.5 on average: 1 in all)
 		Land = 0.23, Each = 0.22,
+		-- piloted: you shake the cup and throw, and then you cheat a little: a big hand tips the die onto a better side
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "AIM", Button = "SHAKE", Hold = true },
+			Crowd = 1.15,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 3.4, Y = 0, Z = 1.6 },
+			Word = { X = 0.5, Y = 0.26 },
+			Big = 1.25,           -- the die, next to the one it throws by itself
+			Speed = 52, Air = { 0.45, 0.8 }, -- studs a second through the air, but so many seconds
+			Skew = 24,            -- degrees it lies turned away from you, so that you see two of its sides
+			Rolls = 1,            -- so many times it goes over by itself
+			Tip = 0.24,           -- seconds to go over onto another side
+			Tips = 3,             -- so many pushes
+			Fuse = 1.15, More = 0.7, -- seconds it waits for your first push, and for another one
+			Early = 0.22,         -- seconds before it lies still that a push counts already
+			Near = 9,             -- it doesn't come closer to the turret than that
+			Hand = 6,             -- studs from its middle your hand goes at most
+			Late = 0.2,           -- the server waits so much longer: your push is on its way
+			Lead = 0.16, Apart = 0.085, -- its number counts: seconds to the first explosion, between two
+			Shares = { Land = 0.14, Tip = 0.07 }, -- of what it saved up: when it comes down, each time it goes over; the rest: its explosions
+			Few = 3,              -- a lower number than this leaves some of that for the next throw
+			Most = 5, Fill = 1.8, -- seconds of DPS it can save up for one throw, and how many a second
+			Strict = 2, Score = 0.4, -- how good: the number, 1 to 6, to that power; how much a throw counts
+			Glide = { 34, 46 },
+			Camera = { Back = 7, Up = 14, Side = -6.5, Low = -89, High = 89, Fov = 52, Turn = 1.6, Loose = 11, See = 0.95,
+				Die = { Back = 15, Up = 15, Fov = 46, Over = 3.2, In = 0.75, Soft = 7, Leave = 10 } }, -- while it lies there: from so far off, looking so far over it (the card), that much of the way there; you point farther off than Leave: back
+		},
 	},
 }
