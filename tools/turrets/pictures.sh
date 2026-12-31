@@ -4,6 +4,7 @@
 #   tools/turrets/pictures.sh fight <Id> [seconds ...]    its real act and show against a small horde   -> <Id>_fight.jpg
 #   tools/turrets/pictures.sh fight <Id>:24:close [...]   from a wall 24 studs high (0: the ground), nearer (or top, phone)
 #       LOOK="x,y,z,fov" before it: where the camera looks and how wide (default 0,5,-14,44; the wall is 36 wide, 9 high, at Z 0 to 6)
+#       CAM="x,y,z" before it: where the camera stands (behind the wall: 20,24,34)
 #       HEALTH=0.2 before it: how much health the horde has, in seconds of the turret's DPS each (default 1.5)
 #       BOSS=1 before it: the first one is a boss (the number: how many monsters come in all)
 #       JUNK="PebbleShooter,StoneKeep" before it: items the player's full bag deleted (Junk Cannon)

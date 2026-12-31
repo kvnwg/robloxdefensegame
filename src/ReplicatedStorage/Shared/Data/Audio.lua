@@ -286,6 +286,12 @@ Audio.Sfx = {
 	LavaTantrum  = { Id = id(9112823563), Volume = 0.6, Speed = 1.1, Pitch = 0.05, Gap = 0.5 },        -- lava rumble: it has had enough
 	LavaPlop     = { Id = id(9119912427), Volume = 0.4, Speed = 0.85, Pitch = 0.12, Gap = 0.08 },      -- Table Impact Drop (PSE), low: a lump lands
 	LavaErupt    = { Id = id(1837830640), Volume = 0.55, Speed = 0.9, Pitch = 0.05, Gap = 0.4 },       -- mid boom: up it goes
+	ChestBait    = { Id = id(9113849492), Volume = 0.55, Speed = 1.1, Pitch = 0.06, Gap = 0.2 },       -- coins clinking: free gold
+	ChestOpen    = { Id = id(9112823563), Volume = 0.5, Speed = 1.5, Pitch = 0.05, Gap = 0.4 },        -- lava rumble, fast: the ground opens
+	ChestSnap    = { Id = id(9113225986), Volume = 0.8, Speed = 0.6, Pitch = 0.05, Gap = 0.3 },        -- thud on wood, low: jaws as big as a barn door
+	ChestMunch   = { Id = id(9113225986), Volume = 0.4, Speed = 1.25, Pitch = 0.1, Gap = 0.12 },       -- thud on wood: munch
+	ChestSpit    = { Id = id(72264591133889), Volume = 0.45, Speed = 0.85, Pitch = 0.1, Gap = 0.05 },  -- pop, low: ptooey
+	ChestBurp    = { Id = id(9113980319), Volume = 0.35, Speed = 1.5, Pitch = 0.08, Gap = 0.4 },       -- creature roar, high: pardon
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

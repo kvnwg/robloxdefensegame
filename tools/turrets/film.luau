@@ -184,6 +184,7 @@ if real then S.wall, S.light = wall, { 0, 4, -14, 46 } end
 -- LOOK="x,y,z,fov" (the point to look at and how wide): closer to where it happens
 local look = process.env.LOOK and process.env.LOOK:split(",")
 if look then S.at, S.fov = { tonumber(look[1]), tonumber(look[2]), tonumber(look[3]) }, tonumber(look[4]) or S.fov end
+if process.env.CAM then S.cam = {} for n in process.env.CAM:gmatch("[-%d.]+") do table.insert(S.cam, tonumber(n)) end end
 W.Camera.CFrame = roblox.CFrame.lookAt(V(table.unpack(S.cam)), V(table.unpack(S.at)))
 W.Camera.FieldOfView = S.fov
 local onStep
