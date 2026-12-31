@@ -134,6 +134,40 @@ function Brains.TubeMan(W, obj, how, rng)
 	end
 end
 
+-- casts at the crowd, waits till it hangs high, puts it down where most of them are
+function Brains.TheFisherman(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, look, down, till, long = nil, nil, 0, false, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, line = t.A.Pilot, t.Fishing
+		local hangs = line and line.From and not line.Heavy
+		if now >= look then
+			look = now + (perfect and 0.06 or 0.45)
+			local near = {}
+			for _, m in ipairs(t:Seen()) do
+				if not m.Gone and (not hangs or (m.Position.X - line.Ox) ^ 2 + (m.Position.Z - line.Oz) ^ 2 < (P.Reach + 4) ^ 2) then table.insert(near, m) end
+			end
+			local bx, bz = thick(near, P.BlastHigh * 0.8)
+			if bx then
+				local off = perfect and 0 or 7
+				x, z = bx - t.Foot.X + off * (rng:NextNumber() - 0.5), bz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then return nil end
+		if not down then
+			if now >= till then
+				down, till = true, now + 0.5
+				long = perfect and P.Rise + 0.1 or 0.35 + 0.9 * rng:NextNumber()
+			end
+		elseif hangs and now - line.From >= long or now >= till and (not line or line.Heavy and line.Tugs >= P.Tugs) then
+			down, till = false, now + (perfect and 0.1 or 0.15 + 0.35 * rng:NextNumber())
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

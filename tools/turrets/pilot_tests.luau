@@ -117,10 +117,12 @@ local function clean(W, what)
 	local p = W.Problems()
 	ok(#p == 0, "%s: %s", what, table.concat(p, " | "))
 end
--- its DPS now against what it is with nobody on it
+-- its DPS now against what it is with nobody on it (what stands high or has grown is stronger by that)
 local function buff(W, t)
-	local st = t.Stats
-	return W.Acts:Get(t).Dps / (st.Damage * st.FireRate)
+	local G = W.req("ReplicatedStorage/Shared/Data/TurretActRules").Grow
+	local st, a = t.Stats, W.Acts:Get(t)
+	local own = (a.A.Height or a.A.Grow) and (a._height or 1) * (a.A.Grow and a._grown or 1) or 1
+	return a.Dps / (st.Damage * st.FireRate * math.clamp(own, G.From, G.To))
 end
 
 ---------------------------------------------------------------- the sums
@@ -448,6 +450,98 @@ if table.find(WAYS, "SnowballRoller") then
 	steps(W, 8)
 	ok(ball ~= nil and act.Steered == nil, "its pilot off, the ball rolls on and bursts")
 	clean(W, "snowball")
+end
+
+if table.find(WAYS, "TheFisherman") then
+	print("fishing")
+	local W = world("TheFisherman")
+	local t = W.T
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local P = t.Item.Act.Pilot
+	mount(W, t)
+	steps(W, 3)
+	-- one alone out there, and a crowd 16 studs to its right
+	local one = W.Spawn({ Health = 1e12, Size = 1.4, Speed = 0.001, At = V3(-8, 0, -28) })
+	local mobs = crowd(W, 9, 1e12, V3(8, 0, -28))
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end return nil end
+	local n = 0
+	local function at(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	local function button(down, x, z) n += 1 send(W, "ManButton", W.Player, down, n, x, z) end
+	local p = W.Pilots:Of(W.Player)
+	button(true, -8, -28)
+	steps(W, P.Cast + 0.1)
+	ok(one.Gone ~= nil and last("Hang") ~= nil and last("Hang")[2] == one, "a press hooks the one at the ring")
+	local health = mobs[1].Health
+	for i = 1, 20 do at(-8 + 16 * i / 20, -28) W.Step(DT) end
+	steps(W, 0.3)
+	ok(one.Gone ~= nil and mobs[1].Health == health, "it hangs there while the button is down, nobody is hurt")
+	ok(last("Track") ~= nil and last("Track")[2].X > 4, "over the ring (%.1f)", last("Track") and last("Track")[2].X or 0)
+	button(false, 8, -28)
+	steps(W, P.Fall + 0.15)
+	ok(one.Gone == nil and near(one.Ground.X, 8, 1.5), "let go: it is down where the ring was (%.1f)", one.Ground.X)
+	local hurt = 0
+	for _, m in ipairs(mobs) do if m.Health < 1e12 then hurt += 1 end end
+	ok(hurt >= 6 and one.Health < 1e12 and last("Drop")[4] == hurt, "it hurts itself and those under it (%d)", hurt)
+	ok(p.Skill > 0.25, "from high up on so many: that counts (%.2f)", p.Skill)
+	-- nobody there: a boot, and the closest get it
+	table.clear(got)
+	local before, skill = 0, p.Skill
+	for _, m in ipairs(mobs) do before += m.Health end
+	button(true, -20, -14)
+	steps(W, P.Cast + 0.1)
+	button(false, -20, -14)
+	ok(last("Boot") ~= nil and last("Hang") == nil, "nobody at the ring: an old boot")
+	steps(W, P.Boot + 0.1)
+	local after = one.Health
+	for _, m in ipairs(mobs) do after += m.Health end
+	ok(after < before + one.MaxHealth, "it still hits somebody")
+	ok(p.Skill < skill, "but that wasn't good (%.2f)", p.Skill)
+	-- held on to for too long: it slips off
+	table.clear(got)
+	steps(W, 4)
+	button(true, 8, -28)
+	steps(W, P.Cast + P.Hold + P.Fall + 0.2)
+	ok(last("Let") ~= nil and last("Let")[5] == true and last("Drop") ~= nil, "too long: it slips off by itself")
+	button(false, 8, -28)
+	-- its line is only so long
+	steps(W, 4)
+	local m
+	button(true, 8, -28)
+	steps(W, P.Cast + 0.1)
+	m = last("Hang")[2]
+	local from = last("Hang")[3]
+	at(-50, -28)
+	steps(W, 1)
+	button(false, -50, -28)
+	steps(W, 0.6)
+	local ground
+	ground = m.Ground
+	ok(ground and (ground - from).Magnitude <= P.Reach + 3, "it swings %.1f studs at most (%.1f)", P.Reach, ground and (ground - from).Magnitude or 0)
+	-- a boss: he only tugs
+	for _, e in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(e) end
+	local boss = W.Spawn({ Health = 1e15, Size = 4, Boss = true, Speed = 0.001, At = V3(0, 0, -30) })
+	steps(W, 0.5)
+	table.clear(got)
+	button(true, 0, -30)
+	steps(W, P.Cast + P.Tug * P.Tugs + 0.3)
+	local tugs = 0
+	for _, e in ipairs(got) do if e[1] == "Tug" then tugs += 1 end end
+	ok(tugs == P.Tugs and boss.Gone == nil and boss.Health < 1e15, "a boss is tugged at %d times", tugs)
+	button(false, 0, -30)
+	-- off it with one on the line: it comes down
+	W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(-10, 0, -20) })
+	steps(W, 0.5)
+	button(true, -10, -20)
+	steps(W, P.Cast + 0.4)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 1.5)
+	local gone = 0
+	for _, e in pairs(W.Enemy:GetEnemies()) do if e.Gone then gone += 1 end end
+	ok(act.Fishing == nil and gone <= 1, "got off with one on the line: it is let down")
+	clean(W, "fishing")
 end
 
 if table.find(WAYS, "GiantToaster") then

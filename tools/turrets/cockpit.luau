@@ -111,7 +111,7 @@ function Cockpit.Open(W, o)
 	function M:GetPlayers() return { W.Player } end
 
 	---------------------------------------------------------------- the scripts
-	for _, name in ipairs({ "UIKit", "PilotKit", "PilotHud", "ManningHud", "SightShade", "TurretAimController", "CameraShakeController", "AudioController",
+	for _, name in ipairs({ "UIKit", "PilotKit", "PilotHud", "PilotAim", "ManningHud", "SightShade", "TurretAimController", "CameraShakeController", "AudioController",
 		"HapticController" }) do W.Real(name) end
 	for name, stub in pairs({
 		AudioController = {

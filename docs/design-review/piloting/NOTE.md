@@ -37,3 +37,17 @@ Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot Snow
 ## Still open
 - The word ("AVALANCHE!") lies over the crowd for 0.8 s on phones. Left so: it is what you just did.
 - The gauge says 1.5x for a blink after a first golden toast, until the server's answer is there (about 0.1 s).
+
+# The Rares
+Films as above (made outside of Roblox, a robot with average hands plays). Shared by the ways that point at the ground: `Controllers.PilotAim`
+(the camera over the shoulder, the spot in the middle of the picture) and `Util.PilotMoves` (something that goes after your pointer, the same on
+the server and here).
+
+## The Fisherman: drag and drop
+Press with the ring on somebody, hold: it bites and hangs on your line, over wherever you swing the ring. The longer it is pulled up, the wider it
+lands. Let go over the thick of them. Too long and it slips off; nobody at the ring: an old boot; a boss: he tugs while you hold on.
+- **Round 1:** the crowd was a small patch in a wide meadow (the camera looks through a longer lens now: 58 instead of 70 degrees). The catch
+  up there got lost against the others: you couldn't tell what it would fall on. A thread hangs from it straight down to its shadow. The
+  same monster was hooked again and again, because it was the biggest: he sooner takes somebody else for 4 seconds.
+- **Round 2:** "WHOPPER!" stood on the ones it had just landed on: it comes up on the free side, left of him.
+- Open: the ring lies on the ground and the feet of a dense crowd hide the far half of it. The gold colour still shows.
