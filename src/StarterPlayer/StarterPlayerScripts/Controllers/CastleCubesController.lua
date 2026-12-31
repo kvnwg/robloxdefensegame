@@ -595,13 +595,14 @@ end
 
 ---------------------------------------------------------------- numbers
 function Controller.Stats()
-	local n = 0
+	local n, changing = 0, #waiting
 	for _ in pairs(parts) do n += 1 end
+	for rec in pairs(busy) do if not rec.Queued then changing += 1 end end
 	local ready, wait, failed, copies = Bake.Stats()
 	return {
 		Parts = n, Singles = Draw.Singles, Split = Draw.Split, Blocks = Draw.Blocks, Moving = Movers.Count(), Merged = copies,
 		LooksReady = ready, LooksWaiting = wait, LooksFailed = failed, Made = Pool.Made, Used = Pool.Used, Free = Pool.Free(),
-		Quality = qualityName, Running = connection ~= nil, Decor = Decor.Count(),
+		Quality = qualityName, Running = connection ~= nil, Busy = changing, Decor = Decor.Count(),
 	}
 end
 

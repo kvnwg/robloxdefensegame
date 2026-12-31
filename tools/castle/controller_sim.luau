@@ -11,6 +11,9 @@
 -- On the way: every standing cube you can see is drawn once, in its place and its colour, whatever draws it (so nothing moves
 -- or changes when a section switches), no cube that has gone is, no part is moved twice in one BulkMoveTo, nothing is moved
 -- after it was destroyed, and nothing runs once nothing changes.
+-- The controller works only a few ms a frame and does the rest in the next ones. Its os.clock is made up as well: every look at
+-- it costs Options.Look ms (0.05, or 0.6 = a machine that hardly gets anything done), so that never depends on how busy this
+-- machine is. A check of what is drawn waits until the part has nothing left to do (right) and fails if that never comes.
 -- The times it prints are the controller's own in Lune with plain-Luau vectors (tools/castle/plain_math.luau), no engine
 -- work in them: a guide, not the number the script profiler will show.
 local fs = require("@lune/fs")
@@ -63,6 +66,7 @@ end
 
 ------------------------------------------------------------------------------------------ a made-up Roblox
 local function world(options)
+	local fake, cost = 0, (options.Look or 0.05) / 1000
 	local W = { Now = 0, Moves = 0, Writes = 0, MaxMoves = 0 }
 	local tasks = {}
 	local function Signal()
@@ -283,7 +287,8 @@ local function world(options)
 		end }),
 		ColorSequence = roblox.ColorSequence, NumberSequence = roblox.NumberSequence, NumberRange = roblox.NumberRange,
 		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, Vector2 = roblox.Vector2,
-		Instance = { new = newInstance }, workspace = workspace, task = taskLib, require = requireNode,
+		Instance = { new = newInstance }, workspace = workspace, task = taskLib,
+		os = { clock = function() fake += cost return fake end }, require = requireNode,
 		RaycastParams = { new = function() return {} end }, tostring = tostring,
 		Random = { new = function()
 			local r = {}
@@ -486,11 +491,21 @@ local function look(W, m, colours)
 	end
 	return found
 end
+-- Is what this part should look like on the screen? (What there is no time for in a frame is drawn in the next ones, the
+-- longest waiting first.)
+local function done(rec)
+	return not rec.More and not rec.Queued and next(rec.DirtySec) == nil and next(rec.DirtyStone) == nil
+end
+local PATIENCE = 60 -- seconds of the game
+local longest = 0 -- the longest wait
 local function right(W, m, label, colours)
-	for _ = 1, 30 do -- (a change is drawn over a few frames when there is a lot to do: look when it is done)
-		if not W.Recs[m].More then break end
+	local t = 0
+	while t < PATIENCE and not done(W.Recs[m]) do
 		W:Frame()
+		t += 1 / 60
 	end
+	longest = math.max(longest, t)
+	check(done(W.Recs[m]), label .. ": still not drawn after " .. PATIENCE .. " s")
 	local f = look(W, m, colours)
 	check(f.Missing == 0, ("%s: %d standing cubes aren't drawn right, first %s"):format(label, f.Missing, tostring(f.First)))
 	check(f.Doubled == 0, ("%s: %d cubes drawn twice"):format(label, f.Doubled))
@@ -812,6 +827,7 @@ end
 for _, q in ipairs({
 	{ "High", { Level = 10, Baked = true } }, { "Normal", { Baked = true } }, { "Low", { LowFx = true, Baked = true } }, { "Phone", { Phone = true, Baked = true } },
 	{ "Normal", {}, "merged here" }, { "Normal", { NoUnion = true }, "boxes" }, { "Phone", { Phone = true, NoUnion = true }, "boxes" },
+	{ "Phone", { Phone = true, NoUnion = true, Look = 0.6 }, "boxes, slow" }, { "Normal", { Baked = true, Look = 0.6 }, "baked, slow" },
 }) do
 	if not mine() then continue end
 	local W = world(q[2])
@@ -821,22 +837,31 @@ for _, q in ipairs({
 	for k = 1, 60 do
 		local room = k % 5 < 3
 		local m = W:Part(room and "Room" or "Wall", ({ "Stone", "Timber", "Sandstone", "Marble" })[k % 4 + 1], k,
-			room and (k % 5 == 0 and "Pointed" or "Flat") or "Battlements", CFrame.new((k % 10) * 20 - 100, 0, -(k // 10) * 20), 1, nil, room and { ({ "", "1", "1,3", "1,2,4", "1,2,3,4" })[k % 7 % 5 + 1], k % 5 == 1, k % 4 == 3 } or nil)
+			room and (k % 5 == 0 and "Pointed" or "Flat") or "Battlements", CFrame.new((k % 10) * 24 - 120, 0, -(k // 10) * 24), 1, nil, room and { ({ "", "1", "1,3", "1,2,4", "1,2,3,4" })[k % 7 % 5 + 1], k % 5 == 1, k % 4 == 3 } or nil)
 		table.insert(all, m)
 		if k <= 5 then table.insert(breaking, m) end
 	end
-	local ready = until_(W, 40, function() local s = W.Controller.Stats() return s.Parts == 60 and s.LooksWaiting == 0 and next(W.Recs) ~= nil and W.Recs[all[60]] ~= nil and not W.Recs[all[60]].More end)
+	local most = { Singles = 0, Moving = 0, Split = 0, Blocks = 0, Used = 0 }
+	local function watch()
+		local s = W.Controller.Stats()
+		for k in pairs(most) do most[k] = math.max(most[k], s[k]) end
+	end
+	-- until the controller has nothing left to do and nothing flies (on a slow machine that takes longer, but it always comes)
+	local function settled(what, least)
+		W:Run(least, watch)
+		local t = until_(W, PATIENCE * 4, function() watch() local s = W.Controller.Stats() return s.Busy == 0 and s.Moving == 0 and s.LooksWaiting == 0 end)
+		local s = W.Controller.Stats()
+		check(s.Busy == 0 and s.Moving == 0, ("%s, %s: after %d s %d parts still change, %d cubes in the air"):format(label, what, t, s.Busy, s.Moving))
+		return t
+	end
+	local ready = settled("set up", 0.1)
 	W:Run(1)
 	local setup = { W.Worst * 1000, ready }
 	local quiet = W.Controller.Stats()
 	local cap = W.Data.Quality[q[1]]
 	check(quiet.Quality == q[1], "quality is " .. quiet.Quality .. ", want " .. q[1])
 	W.Worst, W.Spent, W.Frames, W.Writes, W.Moves, W.MaxMoves = 0, 0, 0, 0, 0, 0
-	local most = { Singles = 0, Moving = 0, Split = 0, Blocks = 0, Used = 0 }
-	local function watch()
-		local s = W.Controller.Stats()
-		for k in pairs(most) do most[k] = math.max(most[k], s[k]) end
-	end
+	for k in pairs(most) do most[k] = 0 end
 	for s = 1, 30 do
 		for i, m in ipairs(breaking) do hurt(m, 1 - 0.99 * s / 30, s // 3 + i) end
 		W:Run(0.2, watch)
@@ -846,7 +871,7 @@ for _, q in ipairs({
 	for _, m in ipairs(breaking) do m:SetAttribute("Health", 0) end
 	W:Run(2, watch)
 	for _, m in ipairs(breaking) do m:SetAttribute("Health", 1000) end
-	W:Run(5, watch)
+	settled("five back up", 5)
 	local frames, writes, worst, avg, moves = W.Frames, W.Writes, W.Worst, W.Spent / W.Frames, W.Moves
 	check(most.Moving <= cap.Moving, label .. ": " .. most.Moving .. " cubes in the air")
 	check(most.Singles <= cap.Singles * 1.05, label .. ": " .. most.Singles .. " parts in broken sections, the cap is " .. cap.Singles)
@@ -859,18 +884,18 @@ for _, q in ipairs({
 	-- all of them at once, straight to nothing and back: a lump, still in the caps
 	most.Moving, most.Singles, most.Blocks = 0, 0, 0
 	for i, m in ipairs(all) do hurt(m, 0, i) end
-	W:Run(4, watch)
+	local slow = settled("all gone", 4)
 	check(drawn(W) == 0, label .. ": " .. drawn(W) .. " parts left when all are gone")
 	for _, m in ipairs(all) do m:SetAttribute("Health", 1000) end
 	W:Run(1.5, watch)
 	-- half way they are told to stop: at rest everything is drawn exactly
 	for _, m in ipairs(all) do m:SetAttribute("Health", 500) end
-	W:Run(5, watch)
+	slow = math.max(slow, settled("half back", 5))
 	for k = 1, 60, 7 do right(W, all[k], label .. ", half back " .. k, true) end
 	for _, m in ipairs(all) do m:SetAttribute("Health", 1000) end
-	W:Run(8, watch)
+	slow = math.max(slow, settled("all back up", 8))
 	s = W.Controller.Stats()
-	print(("  all 60 at once: at most %d parts in broken sections, %d rough boxes, %d in the air"):format(most.Singles, most.Blocks - quiet.Blocks, most.Moving))
+	print(("  all 60 at once: at most %d parts in broken sections, %d rough boxes, %d in the air; behind by at most %.1f s"):format(most.Singles, most.Blocks - quiet.Blocks, most.Moving, slow))
 	check(most.Moving <= cap.Moving and s.Blocks == quiet.Blocks and s.Merged == quiet.Merged and s.Used == quiet.Used,
 		("%s: not back after all fell: %d air, blocks %d / %d, merged %d / %d, used %d / %d"):format(label, most.Moving, s.Blocks, quiet.Blocks, s.Merged, quiet.Merged, s.Used, quiet.Used))
 	-- (what a break lays open is drawn whatever the cap says, or you would look into a hollow wall: with sixty parts at once that is some)
@@ -1412,5 +1437,6 @@ for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Lev
 	print(("%-28s 8 rooms, %d pieces in %d parts (walls and all), %d solid; worst frame while 4 new rooms are furnished %.1f ms"):format(name, all, parts, solids, worst))
 end
 
+print(("a part was drawn as it should be at most %.1f s after the test asked"):format(longest))
 print(("part %d of %d, %d pieces of work: %d checks, %d failed"):format(PART, PARTS, taken, checks, failed))
 if failed > 0 then process.exit(1) end
