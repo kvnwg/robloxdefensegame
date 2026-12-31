@@ -367,6 +367,7 @@ function Show.Step(s, dt, now)
 	G.Cap.CF = ANG(0, 0, rad(7) * sin(now * 2.1) + rad(26) * hop)
 	G.Scope.CF = ANG(rad(5) * sin(now * 0.7) + rad(6) * s.Look1, rad(7) * sin(now * 0.43), 0)
 	G.Globe.CF = ANG(0, now * 0.9, 0)
+	G.Sign.CF = CF(0, 0.12 * sin(now * 1.1) * f, 0) * ANG(0, rad(9) * sin(now * 0.5), rad(4) * sin(now * 0.7) + rad(7) * joy * sin(now * 9))
 end
 
 function Show.Cleanup(s)
