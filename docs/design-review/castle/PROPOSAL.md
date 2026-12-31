@@ -1,4 +1,5 @@
-# The castle rework: proposal (2026-12-31, waiting for the user's yes)
+# The castle rework: plan (2026-12-31; the user answered "should I start building?" with one more ask, "make sure u add
+palces to actually put the turrets, let turrets stick to sides of walls": building starts with BUILD.md)
 
 User, 2026-12-31: "the structures don't work togther and neither do the turrets, i want them to compliment eachother",
 "it has to make sense, like a turret that drops logs that roll is increased damage by being higher up", "i want it to
@@ -61,6 +62,19 @@ means it fits, red means it doesn't. Let go and it clicks on, with a thud and a 
 
 (The game already makes doorways and ladders between rooms today, D11 "Ways between rooms". Walls, towers and bridges are
 new.)
+
+## Where turrets go (`turrets.jpg`)
+User, 2026-12-31: "make sure u add palces to actually put the turrets, let turrets stick to sides of walls".
+- **On the side of any wall.** Point at a wall, room or tower and the turret sticks there, at the height you point at, on a
+  bracket built from that part's own style. Every turret fits: bigger ones get a bigger bracket.
+- **On top of anything flat:** wall walks, gates, bridges, tower tops, flat roofs, anywhere on them. A turret wider than the
+  wall gets a small platform that sticks out, so you can still walk past it.
+- **On a pointed roof:** the roof turns into a flat deck with battlements round it, and back when the turret goes.
+- **Not there:** in front of a door, or where another part or turret is. The ghost turns red and says why.
+- **It belongs to the part.** Move the part and its turrets come along. While the part crumbles, the cubes that hold the
+  bracket go last. When it's gone, the turret drops to the ground or onto the part below.
+- **Height counts for turrets on the side too** (logs, arrows). Monsters on foot can't hit a turret that hangs above their heads.
+- How many turrets you may place doesn't change (3, +1 every 25 waves, +1 a rebirth).
 
 ## Cubes: crumbling and building back up (`crumble.mp4`)
 - **Everything is cubes,** about 1.5 studs each, like the monsters. A room with its roof is roughly 230 cubes, a wall about 150.
