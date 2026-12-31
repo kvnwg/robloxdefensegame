@@ -320,17 +320,18 @@ structure slot. With no spot left for another part, point at a plain room of you
 | Mutation, trait | count for the castle's toughness only, never for the combo |
 | A room that falls | its combos stop at once; it stands again when the wave ends |
 
-**Measured** (`tools/turrets/combo_bench.luau`, walls 0, 8 and 24; one turret to serve). Alone a room should be worth 1.2 to 1.25, together with a pair at most 1.6:
+**Measured** (`tools/turrets/combo_bench.luau`, walls 0, 8 and 24, with the turrets' strength since the switch; one turret to serve; one horde each, so
+± 0.05, the last one of the table over four). Alone a room should be worth 1.2 to 1.25, together with a pair at most 1.6:
 
 | Room | with one turret |
 |---|---|
-| Kitchen | Rock Goat 1.21, Chicken Coop 1.23, Banana Monkey 1.27, Dragon Egg 1.27, Land Whale 1.21, Two Doors 1.19, Boss on a Leash 1.21 |
-| Forge | Log Roller 1.19, Rock Goat 1.17, Yo-Yo 1.20, Popcorn 1.16, Spring Glove 1.24, Snowball Roller 1.19 |
-| Windmill | Tube Man 1.18, Paint Popper 1.18, Weather Jar 1.18, Popcorn 1.19 |
-| Two rooms or a room and a pair | Kitchen + Ice House + Goat 1.53, Forge + Ice House + Logs 1.46, Forge + Kitchen + Ice House + Goat 1.59, Windmill + Toaster + Tube Man 1.55, Forge + Windmill + Toaster + Popcorn 1.56, Kitchen + Toaster + Chickens 1.47, Windmill + Water Spout + Weather Jar 1.57 |
+| Kitchen | Rock Goat 1.21, Chicken Coop 1.20, Banana Monkey 1.25, Dragon Egg 1.28, Land Whale 1.15, Two Doors 1.18, Boss on a Leash 1.21 |
+| Forge | Log Roller 1.14, Rock Goat 1.15, Yo-Yo 1.19, Popcorn 1.13, Spring Glove 1.23, Snowball Roller 1.19 |
+| Windmill | Tube Man 1.20, Paint Popper 1.20, Weather Jar 1.22, Popcorn 1.23 |
+| Two rooms or a room and a pair | Kitchen + Ice House + Goat 1.48, Forge + Ice House + Logs 1.46, Forge + Kitchen + Ice House + Goat 1.58, Windmill + Toaster + Tube Man 1.54, Forge + Windmill + Toaster + Popcorn 1.54, Kitchen + Toaster + Chickens 1.49, Windmill + Water Spout + Weather Jar 1.58 |
 
 A room holds and moves nobody itself. A fed turret that throws or trips monsters has more goes, so it does that more often too (Boss on a Leash moves them
-40% more studs, Banana Monkey 20%; Two Doors holds them 2.6% of the time instead of 2.3%). Each monster pays every one of them from its own
+38% more studs, Banana Monkey 15%; Two Doors holds them 2.6% of the time instead of 2.3%). Each monster pays every one of them from its own
 Grit, with the same limit as ever.
 
 | Where | What |
