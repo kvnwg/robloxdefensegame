@@ -220,7 +220,7 @@ local function face(s, now)
 	a.Size = big
 	s.FaceCF = CFrame.lookAt(at, at + dir) * CF(0, 0.12 * sin(now * 1.4), (1 - out) * 2.2 * big - 0.1) * ANG(rad(2) * open, 0, rad(1.2) * sin(now * 40) * open)
 	a.CF = s.FaceCF
-	local g = a.Groups
+	local on = a.Groups
 	-- it looks where its arms strike, blinks, and frowns when it roars
 	local see = V3(0, 0, 0)
 	local d = s.Dive and s.FaceCF:PointToObjectSpace(s.Dive.At)
@@ -228,11 +228,11 @@ local function face(s, now)
 	s.See = (s.See or see):Lerp(see, 0.1)
 	local blink = (now % 3.7) < 0.16 and 1 or 0
 	local lid = math.max(blink, s.Shut * 0.86)
-	g.EyeL.CF, g.EyeR.CF = CF(s.See * big), CF(s.See * big)
+	on.EyeL.CF, on.EyeR.CF = CF(s.See * big), CF(s.See * big)
 	local low = -1.5 * lid - 0.55 * open
-	g.BrowL.CF = CF(0, low * big, 0) * ANG(0, 0, rad(-11) * open + rad(11) * s.Shut)
-	g.BrowR.CF = CF(0, low * big, 0) * ANG(0, 0, rad(11) * open - rad(11) * s.Shut)
-	g.Jaw.CF = CF(0, (-1.3 * open - 0.12 * (1 + sin(now * 1.4)) * (1 - open)) * big, 0)
+	on.BrowL.CF = CF(0, low * big, 0) * ANG(0, 0, rad(-11) * open + rad(11) * s.Shut)
+	on.BrowR.CF = CF(0, low * big, 0) * ANG(0, 0, rad(11) * open - rad(11) * s.Shut)
+	on.Jaw.CF = CF(0, (-1.3 * open - 0.12 * (1 + sin(now * 1.4)) * (1 - open)) * big, 0)
 	if open > 0.6 and now > (s.Breath or 0) then
 		s.Breath = now + 0.09
 		s:Dust(s.FaceCF * V3(0, -2.6 * big, -2.5), 1, WHITE, 3)

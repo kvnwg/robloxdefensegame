@@ -9,7 +9,7 @@ return function(k)
 	local PALE, DARK = { Color3.fromHex("fbf6ea"), Color3.fromHex("f5efe0") }, { Color3.fromHex("a69a85"), Color3.fromHex("978b76") }
 	local GOLD = { Color3.fromHex("f0bd4a"), Color3.fromHex("ffd35f") }
 	local RED = Color3.fromHex("d23a2e")
-	local SX, SY, SZ = -0.85, 2, 0.35 -- the shoulder
+	local SX, SY, SZ = -0.85, 2, 0.3 -- the shoulder
 
 	k:Slab(nil, "Court", 0, 0.36, 0, 3.7, 0.72, 3.7, DARK, { cap = Color3.fromHex("cfc4ac") })
 	k:Trim(0.36, 3.7, 3.7)
