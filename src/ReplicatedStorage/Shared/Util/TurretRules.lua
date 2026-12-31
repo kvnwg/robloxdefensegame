@@ -49,6 +49,17 @@ function TurretRules.Apply(item, rarity)
 	item.ModelScale = Rules.Size[rarity.Id] or 1
 end
 
+-- A turret that becomes another one (the Copycat): `item` as `host` does it. What it does, how far it reaches and what it looks
+-- like are item's; its DPS, its overkill and the size and trim of its rarity are host's.
+function TurretRules.CopyOf(item, host)
+	local copy = table.clone(item)
+	copy.Stats = table.clone(item.Stats)
+	copy.Stats.Health = host.Stats.Health
+	copy.Stats.Damage = host.Stats.Damage * host.Stats.FireRate / item.Stats.FireRate
+	copy.Rarity, copy.ModelScale, copy.Spill = host.Rarity, host.ModelScale, host.Spill
+	return copy
+end
+
 -- An act that hits n different monsters deals this times the seconds it spends: Low for one, High from Act.Full on.
 function TurretRules.Factor(n: number, full: number?): number
 	local P = Rules.Purse

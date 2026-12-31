@@ -48,8 +48,8 @@ function Show.Props.Jaws(k)
 	for s = -1, 1, 2 do
 		k:Box("Low", "Rim", s * 0.95, 0.02, 0, 0.16, 0.24, 1.8, GOLD)
 		k:Box("Low", "Rim", 0, 0.02, s * 0.85, 1.8, 0.24, 0.16, GOLD)
-		k:Box("Low", "Tooth", s * 0.93, 0.16, 0.32, 0.36, 0.36, 0.12, WHITE, { ry = 90, rz = 45 })
-		k:Box("Low", "Tooth", s * 0.93, 0.16, -0.3, 0.36, 0.36, 0.12, WHITE, { ry = 90, rz = 45 })
+		k:Box("Low", "Tooth", s * 0.945, 0.16, 0.32, 0.36, 0.36, 0.12, WHITE, { ry = 90, rz = 45 })
+		k:Box("Low", "Tooth", s * 0.945, 0.16, -0.3, 0.36, 0.36, 0.12, WHITE, { ry = 90, rz = 45 })
 	end
 	for i = -1.5, 1.5 do k:Box("Low", "Tooth", i * 0.5, 0.16, -0.84, 0.36, 0.36, 0.12, WHITE, { rz = 45 }) end
 	k:Group("Up", nil, 0, 0.12, 0.85)

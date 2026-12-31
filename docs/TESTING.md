@@ -1681,6 +1681,46 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### The switch from the old turrets to the new ones (2026-12-31, D40; only once a brief part turns it on)
+1. Before: a solo run with old turrets on the ground, on a roof and on a wall's side, a checkpoint (wave 25), then stop. Keep that save.
+2. `GameConfig.NewTurrets = true`, join: no old turret in the bag, Index, museum, ADMIN > ITEMS, hotbar or on the board. The TURRETS button shows the Frog King, desktop and phone.
+3. CONTINUE: where the old ones stood stand new ones of about the same odds; mutation and trait are kept.
+4. Roll 100 times: only new turrets and structures. Every card has a DPS.
+
+### New turrets: group 3a, first half (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3a.jpg`, `group-3a-2.jpg`, `group-3a-3.jpg`, `group-3a-4.jpg`. On a wall about 8 studs up, HEALTH slider so
+high that a horde lives for 20 seconds.
+1. Cards: Castle Giant 229M DPS, Two Doors 976M (Divine), Dragon Egg 5.96B, Weather Jar 35.5B (Celestial), Copycat 604B (Cosmic).
+2. **Castle Giant:** it punches into the ground, a line of earth runs out and the fist comes up under them. Put a second one on the other side of the same tower: a face
+   appears on the wall between them and now and then they clap. Sell one: the face goes. Two on different buildings: no face.
+3. **Two Doors:** after placing it asks for a spot for the second door in the lane (mouse, finger, gamepad; X = it finds one itself). Monsters go in at one and fly out of the
+   other with furniture; nobody lands in a wall or building, bosses never go in, nobody who has health left is gone. Move it, CONTINUE: the second door is still there.
+4. **Dragon Egg:** ADMIN > TOOLS "Turrets +10 waves old" ages it: egg, hatched (from 5), out of the egg, flying (50). In the bag and back, and over a CONTINUE, it stays as old as it was.
+   Flying it never covers the lane from the wall.
+5. **Weather Jar:** click it: four buttons at least 44 px on a phone. Each weather shows its own cloud and the choice stays after a CONTINUE.
+6. **Copycat:** beside a Giant Cat it becomes a painted one, beside a Giant Toaster a painted toaster; take that one away and it is itself again. Its card keeps its own DPS. Beside
+   another Copycat: it paints. Man it (E) both ways.
+7. A second player sees the same (doors, face, copy) and can't choose for you: in co-op they click your Weather Jar and nothing changes.
+8. From the wall behind each one, desktop and phone: you still see the crowd. Sell or move each in the middle of its show: nothing is left lying about.
+9. Frame time with all five against 300 monsters, desktop and phone (the giant moves up to 180 parts, Copycat 156).
+10. **Sounds were picked by name only:** the user judges.
+
+### New turrets: group 3b, first half (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b.jpg`, `group-3b-2.jpg`, `group-3b-3.jpg`. On a wall about 8 studs up, HEALTH slider so high that
+a horde lives for 20 seconds. Do each once on flat ground and once where the lane is hilly.
+1. Cards: Haunted Organ 2.02B DPS, Tornado Jar 3.2B (Divine), Chess Master 12.3B, Rewind Clock 22.8B, Pop-Up Book 83.2B (Celestial).
+2. **Haunted Organ:** notes fly out as ghosts and glide through the crowd, over walls; faster the closer they come; every tune ends with a choir down the lane.
+3. **Tornado Jar:** the tornado wanders among them, lifts at most 6 and drops them on the ground again (never into a wall or building), and goes home when nobody is left. With a
+   Baby Volcano, Giant Bathtub, Snowball Roller or Log Roller beside it, it takes in the fire, water, snow and logs.
+4. **Chess Master:** the board lies on the ground without flicker or holes in hills; the men move by the rules, walls stop rook and queen, every tenth move is checkmate.
+5. **Rewind Clock:** the hands hit who stands in their way; on the hour those on the dial walk backwards (legs too), then on again. Bosses stay. Three clocks at once: the horde still
+   reaches the walls (Grit).
+6. **Pop-Up Book:** another page every wave: shark, pirate ship, knight, volcano, dinosaur, wolf. It is laid again when the crowd is somewhere else.
+7. From the wall behind each one, desktop and phone: you still see the crowd. Player and other turrets on the board, dial or book: nothing sticks through them badly.
+8. Sell or move each in the middle of its show: board, dial, book, tornado and ghosts are gone. Man each (E), roof, wall side, checkpoint and CONTINUE.
+9. All five at once against 300 monsters: frame time against the same wave with five old turrets, desktop and phone, and with Settings > Performance.
+10. **Sounds were picked by name only:** the user judges.
+
 ### New turrets: group 2a (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-2a.jpg`, `group-2a-2.jpg`, `group-2a-3.jpg`. On a wall about 8 studs up, HEALTH slider so
 high that a horde lives for 20 seconds.

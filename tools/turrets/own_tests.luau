@@ -1,0 +1,348 @@
+--!nocheck
+-- own_tests.luau: what only one of the new turrets does, and the tests of every turret (act_tests, bench) can't see: two arms that wake
+-- a tower, a door that comes in two pieces, an egg that keeps what it is, weather you pick, a painter who becomes his neighbour.
+--   lune run tools/turrets/own_tests.luau [Id]      from the repo root
+local process = require("@lune/process")
+local H = require("./harness")
+local V3 = H.rbx.Vector3.new
+local DT = 1 / 30
+local only = process.args[1]
+local passed, failed = 0, 0
+local function ok(cond, what, ...)
+	if cond then passed += 1 else
+		failed += 1
+		print("  FAIL " .. what:format(...))
+	end
+end
+local function section(id, name, fn)
+	if only and only ~= id then return end
+	print(id .. ": " .. name)
+	fn()
+end
+local function fresh(o)
+	o = o or {}
+	local W = H.World({ Wave = o.Wave or 25, Seed = o.Seed or 1, Player = V3(0, 3, 60) })
+	W.StartTurrets()
+	W.Said = {}
+	W.Acts.WatchShow = function(_, name) W.Said[name] = (W.Said[name] or 0) + 1 end
+	W.DpsOf = function(id) local s = W.Catalog.Get(id).Stats return s.Damage * s.FireRate end
+	return W
+end
+local function steps(W, seconds, fn)
+	for _ = 1, math.floor(seconds / DT + 0.5) do
+		W.Step(DT)
+		if fn then fn() end
+	end
+end
+-- monsters that stand still in the lane
+local function crowd(W, n, health, o)
+	local out = {}
+	for i = 1, n do
+		local s = { Health = health, Speed = 0.001, At = V3(((i - 1) % 10) * 4 - 18, 0, -24 - math.floor((i - 1) / 10) * 5) }
+		for k, v in pairs(o or {}) do s[k] = v end
+		out[i] = W.Spawn(s)
+	end
+	return out
+end
+local function lost(list)
+	local n = 0
+	for _, m in ipairs(list) do n += m.MaxHealth - math.max(m.Health, 0) end
+	return n
+end
+local function clean(W, what)
+	local p = W.Problems()
+	ok(#p == 0, "%s: %s", what, table.concat(p, " | "))
+end
+local function state(obj, name) return obj.Model:GetAttribute("Act_" .. name) end
+
+section("CastleGiant", "two arms wake the tower", function()
+	local W = fresh()
+	local dps = W.DpsOf("CastleGiant")
+	local tower = W.Wall({ X = 0, Z = 8, W = 14, H = 21, D = 12 })
+	local side = { Face = "Left", U = 0, V = 9 }
+	local a = W.Turret1("CastleGiant", { X = -10.6, Y = 9, Z = 8, Yaw = 90, Host = tower, Mount = side })
+	local list = crowd(W, 30, dps * 1e4)
+	steps(W, 6)
+	ok(not state(a, "Awake") and (W.Said.Clap or 0) == 0, "one arm is only an arm")
+	local b = W.Turret1("CastleGiant", { X = 10.6, Y = 9, Z = 8, Yaw = -90, Host = tower, Mount = { Face = "Right", U = 0, V = 9 } })
+	steps(W, 1.5)
+	ok(state(a, "Awake") and state(b, "Awake"), "two are a giant")
+	local at, dir = state(a, "Face") or state(b, "Face"), state(a, "FaceDir") or state(b, "FaceDir")
+	ok(at and math.abs(at.X) < 0.5 and math.abs(at.Z - 2) < 0.3 and at.Y > 8 and at.Y < 20, "its face is on the front of the tower (%s)", tostring(at))
+	ok(dir and dir.Z < -0.99, "and looks at the monsters (%s)", tostring(dir))
+	ok(not (state(a, "Face") and state(b, "Face")), "there is one face")
+	local was = lost(list)
+	local home = {}
+	for _, m in ipairs(list) do home[m] = m.Ground end
+	for _ = 1, 15 do
+		steps(W, 2)
+		for m, p in pairs(home) do if not m.Gone and not m.Knock then m.Ground = p end end
+	end
+	local share = (lost(list) - was) / dps / 30
+	ok(share > 1.5 and share < 2.5, "two arms do %.2f of one's DPS", share)
+	ok((W.Said.Clap or 0) >= 2, "they clap (%d)", W.Said.Clap or 0)
+	W.Remove(b)
+	steps(W, 1.5)
+	ok(not state(a, "Awake") and not state(a, "Face"), "one arm gone, the tower sleeps again")
+	local claps = W.Said.Clap
+	steps(W, 8)
+	ok(W.Said.Clap == claps, "and there is nobody to clap with")
+	W.Remove(tower)
+	clean(W, "castle giant")
+
+	-- no tower between them, or one too far up: two arms
+	W = fresh()
+	local low = W.Turret1("CastleGiant", { X = -10, Z = 0 })
+	local far = W.Turret1("CastleGiant", { X = 10, Z = 0 })
+	crowd(W, 10, dps * 1e4)
+	steps(W, 3)
+	ok(not state(low, "Awake") and not state(far, "Awake"), "with no tower between them nothing wakes up")
+	clean(W, "castle giant, no tower")
+end)
+
+section("TwoDoors", "the second door", function()
+	local W = fresh()
+	local dps = W.DpsOf("TwoDoors")
+	local wall = W.Wall({ X = 0, Z = 3, W = 30, H = 12, D = 6 })
+	local shed = W.Wall({ X = 20, Z = -30, W = 10, H = 8, D = 10 })
+	local at = { Z = 3, Y = 12, Host = wall, Slot = 1 }
+	local obj = W.Turret1("TwoDoors", at)
+	local me = obj.Owner
+	steps(W, 0.5)
+	local door = state(obj, "Door")
+	ok(door and door.Y < 1 and door.Z < -8, "it stands in front of the wall by itself (%s)", tostring(door))
+	ok(W.Acts:Ask(me, obj.Id, { X = -12, Z = -40 }) and state(obj, "Door").X == -12, "the player says where")
+	local good, why = W.Acts:Ask(me, obj.Id, { X = 0, Z = -90 })
+	ok(not good and why == obj.Item.Act.Ask.Far, "not too far away (%s)", tostring(why))
+	good, why = W.Acts:Ask(me, obj.Id, { X = 20, Z = -30 })
+	ok(not good and why == obj.Item.Act.Ask.In, "not in a building (%s)", tostring(why))
+	ok(not W.Acts:Ask({}, obj.Id, { X = 0, Z = -30 }), "nobody else's")
+	for _, bad in ipairs({ { X = 0 / 0, Z = 0 }, { X = "a" }, 5, "x", { X = math.huge, Z = 0 } }) do ok(not W.Acts:Ask(me, obj.Id, bad), "nonsense") end
+	ok(not W.Acts:Ask(me, "nobody", { X = 0, Z = -30 }), "of a turret that is gone")
+	ok(state(obj, "Door").X == -12, "and it still stands where it was")
+	-- moved: the door stays; moved far away: it comes along
+	local entry = obj.Entry
+	W.Remove(obj)
+	obj = W.Turret1("TwoDoors", { X = 6, Z = 3, Y = 12, Host = wall, Slot = 1, Entry = entry })
+	steps(W, 0.2)
+	ok(state(obj, "Door").X == -12, "the turret moved a little: the door stays")
+	entry = obj.Entry
+	W.Remove(obj)
+	obj = W.Turret1("TwoDoors", { X = 100, Z = 40, Entry = entry })
+	steps(W, 0.2)
+	ok((state(obj, "Door") - V3(100, 0, 40)).Magnitude < 60, "far away: it comes along (%s)", tostring(state(obj, "Door")))
+	W.Remove(obj)
+	-- both doors work
+	W = fresh()
+	obj = W.Turret1("TwoDoors", { Z = 3 })
+	W.Shed = shed
+	local list = crowd(W, 30, dps * 1e4)
+	local blue = {}
+	W.Acts.WatchShow = nil
+	local t = W.Acts:Get(obj)
+	local show = t.Show
+	t.Show = function(self, name, ...)
+		if name == "Lick" then table.insert(blue, (...)) end
+		return show(self, name, ...)
+	end
+	steps(W, 20)
+	local n = 0
+	for _, b in ipairs(blue) do if b then n += 1 end end
+	ok(#blue >= 6 and math.abs(n - #blue / 2) <= 1, "they take turns (%d of %d)", n, #blue)
+	W.Remove(obj)
+	steps(W, 2.5)
+	for _, m in ipairs(list) do ok(not m.Gone, "nobody stays inside") end
+	clean(W, "two doors")
+end)
+
+section("DragonEgg", "from an egg to a dragon in the air", function()
+	local W = fresh()
+	local obj = W.Turret1("DragonEgg", { Z = 3 })
+	local A = obj.Item.Act
+	local function wave(n)
+		W.RunState:SetAttribute("Wave", n)
+		W.RunState:SetAttribute("WaveLive", true)
+		steps(W, 0.1)
+		W.RunState:SetAttribute("WaveLive", false)
+		steps(W, 0.1)
+	end
+	W.RunState:SetAttribute("WaveLive", false) -- (placed in wave 25: that one counts)
+	steps(W, 0.1)
+	local seen, entry = { [0] = state(obj, "Form") }, nil
+	for stood = 2, 51 do
+		wave(24 + stood)
+		seen[stood] = state(obj, "Form")
+		if stood == 17 then -- moved, or picked up and put down again: the entry goes with it
+			entry = obj.Entry
+			W.Remove(obj)
+			obj = W.Turret1("DragonEgg", { X = 9, Z = 3, Entry = entry })
+			ok(state(obj, "Form") == 2, "it is as big as it was (%s)", tostring(state(obj, "Form")))
+		end
+	end
+	ok(seen[0] == 0 and seen[4] == 0, "an egg for five waves")
+	for i, f in ipairs(A.Forms) do ok(seen[f.At] == i and (f.At == 50 or seen[f.At + 1] == i), "after %d waves it is %d (%s)", f.At, i, tostring(seen[f.At])) end
+	ok(math.abs((obj.Model:GetAttribute("DpsFactor") or 0) - 1.25) < 0.001, "and as strong as it gets (%s)", tostring(obj.Model:GetAttribute("DpsFactor")))
+	ok(A.Keep == true, "kept in the bag too")
+	W.Remove(obj)
+	local new = W.Turret1("DragonEgg", { Z = 3 })
+	steps(W, 0.1)
+	ok(state(new, "Form") == 0 and math.abs(new.Model:GetAttribute("DpsFactor") - 0.8) < 0.001, "a new one is an egg")
+	clean(W, "dragon")
+end)
+
+section("WeatherJar", "you pick the weather", function()
+	local A = fresh().Catalog.Get("WeatherJar").Act
+	local W = fresh()
+	local obj = W.Turret1("WeatherJar", { Z = 3 })
+	steps(W, 0.1)
+	local seen = {}
+	for n = 26, 30 do -- nobody has said anything: another one every wave
+		W.RunState:SetAttribute("WaveLive", false)
+		steps(W, 0.1)
+		ok(state(obj, "Rest") == true, "it rests between waves")
+		W.RunState:SetAttribute("Wave", n)
+		W.RunState:SetAttribute("WaveLive", true)
+		steps(W, 0.1)
+		table.insert(seen, state(obj, "Weather"))
+	end
+	ok(table.concat(seen, " ") == "Snow Wind Thunder Hail Snow", "by itself: %s", table.concat(seen, " "))
+	ok(W.Acts:Ask(obj.Owner, obj.Id, "Wind") and state(obj, "Weather") == "Wind", "you say wind, it is wind at once")
+	ok(not W.Acts:Ask(obj.Owner, obj.Id, "Frogs") and state(obj, "Weather") == "Wind", "it hasn't got frogs")
+	ok(not W.Acts:Ask(obj.Owner, obj.Id, { 1 }) and not W.Acts:Ask(nil, obj.Id, "Snow"), "nonsense and strangers are refused")
+	W.RunState:SetAttribute("WaveLive", false)
+	steps(W, 0.1)
+	W.RunState:SetAttribute("Wave", 31)
+	W.RunState:SetAttribute("WaveLive", true)
+	steps(W, 0.1)
+	ok(state(obj, "Weather") == "Wind", "and stays what you said")
+	local entry = obj.Entry
+	W.Remove(obj)
+	local again = W.Turret1("WeatherJar", { X = 9, Z = 3, Entry = entry })
+	ok(state(again, "Weather") == "Wind", "moved, or a checkpoint later: still (%s)", tostring(state(again, "Weather")))
+	clean(W, "picking")
+
+	for _, o in ipairs(A.Ask.Options) do
+		local w = fresh()
+		local list = crowd(w, 40, w.DpsOf("WeatherJar") * 50)
+		local jar = w.Turret1("WeatherJar", { Z = 3 })
+		w.Acts:Ask(jar.Owner, jar.Id, o.Id)
+		local from, slow, most, far = {}, 0, 0, 0
+		for i, m in ipairs(list) do from[i] = m.Position end
+		steps(w, 20, function()
+			local held = 0
+			for _, m in ipairs(list) do
+				if m.Model:GetAttribute("HoldKind") == "Freeze" and (m.Model:GetAttribute("HoldUntil") or 0) > H.rbx.Clock() + 1e6 then held += 1 end
+			end
+			most = math.max(most, held)
+		end)
+		for i, m in ipairs(list) do far = math.max(far, from[i].Z - m.Position.Z) end
+		local share = lost(list) / 20 / w.DpsOf("WeatherJar")
+		ok(share > 0.75 and share < 1.25, "%s does %.2f of its DPS", o.Id, share)
+		ok((w.Said[o.Id] or 0) >= 6, "%s: %d times", o.Id, w.Said[o.Id] or 0)
+		if o.Id == "Snow" then ok(most >= 1 and most <= A.Freezes, "snow freezes %d at once", most) else ok(most == 0, "only snow freezes") end
+		if o.Id == "Wind" then ok(far > 6, "wind blows them back (%.0f studs)", far) else ok(far < 2, "%s leaves them where they are (%.0f)", o.Id, far) end
+		clean(w, o.Id)
+	end
+end)
+
+section("Copycat", "it becomes its neighbour", function()
+	local W = fresh()
+	local dps, A = W.DpsOf("Copycat"), W.Catalog.Get("Copycat").Act
+	local list = crowd(W, 30, dps * 1e4)
+	local me = W.Turret1("Copycat", { Z = 3 })
+	local function is() return me.Model:GetAttribute("Copy") end
+	steps(W, 8)
+	ok(is() == nil and (W.Said.Stroke or 0) >= 3 and (W.Said.Bucket or 0) >= 1, "alone it paints")
+	local function does(seconds) -- its share of its own DPS, whatever it is; the neighbours' hits don't count
+		local got, hurt = 0, W.Enemy.Damage
+		function W.Enemy:Damage(m, amount, source)
+			local before = m.Health
+			local a, b = hurt(self, m, amount, source)
+			if source and source.Taker == me then got += before - math.max(m.Health, 0) end
+			return a, b
+		end
+		steps(W, seconds)
+		W.Enemy.Damage = hurt
+		return got / seconds / dps
+	end
+
+	-- a poor neighbour first, then one that is nearer
+	local tube = W.Turret1("TubeMan", { X = 14, Z = 3 })
+	W.Said = {}
+	steps(W, 1)
+	ok(is() == "TubeMan", "it is the Tube Man (%s)", tostring(is()))
+	ok(W.Said.Stroke == nil, "and doesn't paint")
+	ok(me.Model:GetAttribute("CopyShow") and me.Model:GetAttribute("CopyShow") ~= me.Model:GetAttribute("ShowId"), "its show has a number of its own")
+	steps(W, 1)
+	local share = does(12)
+	ok(share > 0.75 and share < 1.25, "a Tube Man with the DPS of a Copycat (%.2f)", share)
+	local cat = W.Turret1("GiantCat", { X = -9, Z = 3 })
+	steps(W, 1)
+	ok(is() == "GiantCat", "somebody nearer: now it is that (%s)", tostring(is()))
+
+	-- never a mirror in a mirror
+	local twin = W.Turret1("Copycat", { X = 0, Z = 11 })
+	steps(W, 1)
+	ok(is() == "GiantCat" and twin.Model:GetAttribute("Copy") ~= "Copycat", "two of them don't copy each other (%s, %s)", tostring(is()), tostring(twin.Model:GetAttribute("Copy")))
+	W.Remove(twin)
+
+	-- the neighbours go, one by one
+	W.Remove(cat)
+	steps(W, 1)
+	ok(is() == "TubeMan", "the cat is gone: the Tube Man again (%s)", tostring(is()))
+	W.Remove(tube)
+	W.Said = {}
+	steps(W, 9)
+	ok(is() == nil and me.Model:GetAttribute("CopyShow") == nil and (W.Said.Stroke or 0) >= 3, "nobody there: it paints again (%s)", tostring(is()))
+	for name in pairs(me.Model:GetAttributes()) do ok(name:sub(1, 5) ~= "Copy_", "%s is left behind", name) end
+
+	-- somebody else's, or too far away: no
+	local far = W.Turret1("GiantCat", { X = A.Beside + 8, Z = 3 })
+	steps(W, 1)
+	ok(is() == nil, "too far away to see (%s)", tostring(is()))
+	W.Remove(far)
+
+	-- what the player picks for the real one goes for the picture too
+	local jar = W.Turret1("WeatherJar", { X = 14, Z = 3 })
+	W.Acts:Ask(jar.Owner, jar.Id, "Wind")
+	steps(W, 1)
+	ok(is() == "WeatherJar" and me.Model:GetAttribute("Copy_Weather") == "Wind", "the same weather (%s)", tostring(me.Model:GetAttribute("Copy_Weather")))
+	W.Acts:Ask(jar.Owner, jar.Id, "Snow")
+	ok(me.Model:GetAttribute("Copy_Weather") == "Snow" and jar.Model:GetAttribute("Act_Weather") == "Snow", "both change at once (%s)", tostring(me.Model:GetAttribute("Copy_Weather")))
+	ok(me.Model:GetAttribute("Act_Weather") == nil, "under the name of a copy")
+	W.Remove(jar)
+
+	-- a grown dragon: grown, but no stronger than a Copycat; and the egg isn't touched
+	local egg = W.Turret1("DragonEgg", { X = 14, Z = 3, Entry = { ItemId = "DragonEgg", Act = { W = 50 } } })
+	steps(W, 1)
+	ok(is() == "DragonEgg" and me.Model:GetAttribute("Copy_Form") == egg.Model:GetAttribute("Act_Form"), "as grown as the real one (%s)", tostring(me.Model:GetAttribute("Copy_Form")))
+	steps(W, 1)
+	share = does(14)
+	ok(share > 0.75 and share < 1.25, "with the DPS of a Copycat (%.2f)", share)
+	W.Remove(egg)
+
+	-- a third arm wakes no castle giant
+	local tower = W.Wall({ X = 0, Z = 28, W = 14, H = 21, D = 12 })
+	local a = W.Turret1("CastleGiant", { X = -10.6, Y = 9, Z = 28, Yaw = 90, Host = tower, Mount = { Face = "Left", U = 0, V = 9 } })
+	local b = W.Turret1("Copycat", { X = 10.6, Y = 9, Z = 28, Yaw = -90, Host = tower, Mount = { Face = "Right", U = 0, V = 9 } })
+	steps(W, 2)
+	ok(b.Model:GetAttribute("Copy") == nil or not state(a, "Awake"), "an arm and a picture of an arm are no giant")
+	W.Remove(a)
+	W.Remove(b)
+
+	-- a gunner on it: the cat's paw goes where they point, and they hear of the hits; gone in the middle of it
+	W.Turret1("GiantCat", { X = 14, Z = 3 })
+	steps(W, 3)
+	local there, hits = V3(16, 0, -26), 0
+	for i = 1, 25 do W.Spawn({ Health = dps * 1e4, Speed = 0.001, At = there + V3((i % 5 - 2) * 2, 0, (i // 5 - 2) * 2) }) end
+	W.Turret:SetManned(me, { Firing = true, FireRateMult = 1.5, DamageMult = 1.5, Pick = function() return nil, there end, OnShot = function(_, e) hits += e.Hits end })
+	share = does(8)
+	ok(share > 1.1 and hits > 0, "manned it does more (%.2f, %d hits told)", share, hits)
+	W.Remove(me)
+	W.Said = {}
+	steps(W, 3)
+	clean(W, "copying")
+end)
+
+print(("%d passed, %d failed"):format(passed, failed))
+process.exit(failed == 0 and 0 or 1)

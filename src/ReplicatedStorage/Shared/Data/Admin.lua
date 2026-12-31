@@ -97,6 +97,8 @@ return {
 			{ "Soldier stress", "SoldierStress", 3 }, { "Clear soldiers", "ClearSoldiers" },
 			-- turrets in the air (PlacementService:FloatingTurrets; the Output lists each one and what was done)
 			{ "Floating turrets", "FloatingTurrets", "report" }, { "Drop floating turrets", "FloatingTurrets" },
+			-- the new turrets that grow (Services.TurretActs): as if yours had stood through ten more waves
+			{ "Turrets +10 waves old", "AgeTurrets", 10 },
 		} },
 		-- the castle rework's cube test (Services.CastleTest, Data.CastleParts.Test): parts made of cubes that crumble
 		-- and build back up, with the frame time in the Output once a second while it runs

@@ -16,7 +16,7 @@ return {
 		Gnomes = 4,
 		Speed = 34,           -- studs a second, unseen
 		Wide = 1.6,           -- studs round a gnome that count as the gnome when somebody looks
-		Ask = 0.2,            -- seconds between two looks at who is looking
+		Glance = 0.2,         -- seconds between two looks at who is looking
 		Reach = 2,            -- studs from the edge of its monster to where it stands, each on its own side
 		Whack = 4.5,          -- studs round it a whack hits
 		Pot = 5,              -- studs round where a pot bursts

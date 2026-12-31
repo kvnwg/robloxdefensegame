@@ -416,6 +416,7 @@ Audio.Sfx = {
 	BookStomp    = { Id = id(1837830640), Volume = 0.7, Speed = 0.95, Pitch = 0.05, Gap = 0.2, Layer = "BookBoom" }, -- BOOM-Mid Boom 04 (APM): stomp
 	BookBlow     = { Id = id(137418155440140), Volume = 0.9, Speed = 1.15, Pitch = 0.05, Gap = 0.4 }, -- WX_Wind_Gust_Strong_02: huff, and puff
 
+	-- group 3b, second half (2026-12-31): Moon Winch, Land Whale, Flying Saucer, Star Bear, Playtime. Need a listen too
 	MoonPull     = { Id = id(9116785204), Volume = 0.4, Speed = 1.1, Pitch = 0.05, Gap = 0.3 },      -- Metal Ratchet Small Ratchet Clicks (PSE): one pull at the chain
 	MoonStone    = { Id = id(9113225986), Volume = 0.5, Speed = 0.65, Pitch = 0.12, Gap = 0.06, Pool = 5 }, -- Axe Impact Thuddy Hits (PSE), low: a stone from up there
 	MoonHang     = { Id = id(1837834264), Volume = 0.6, Speed = 2.1, Gap = 0.5 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), fast: the chain gives
@@ -463,6 +464,51 @@ Audio.Sfx = {
 	PlayCrash    = { Id = id(9119912427), Volume = 1, Speed = 0.8, Pitch = 0.1, Gap = 0.04, Pool = 4 }, -- Table Impact Drop (PSE): blocks everywhere
 	PlayThump    = { Id = id(1837830640), Volume = 1, Speed = 0.6, Gap = 0.4, Layer = "BellBoom" },  -- BOOM-Mid Boom 04 (APM), low: a flat hand on the table
 	PlayDoodle   = { Id = id(137081214744553), Volume = 0.25, Speed = 1.7, Gap = 0.5 },              -- whoosh, high and soft: crayons on your screen
+
+	-- group 3a (2026-12-31): Castle Giant, Two Doors, Dragon Egg, Weather Jar, Copycat. Need a listen too
+	GiantSwing   = { Id = id(137081214744553), Volume = 0.6, Speed = 0.5, Pitch = 0.05, Gap = 0.2 }, -- whoosh, very low: an arm as thick as a tree goes up
+	GiantPunch   = { Id = id(9043342211), Volume = 0.8, Speed = 1.1, Pitch = 0.05, Gap = 0.2, Layer = "LogThud" }, -- SUB BOOM: into the ground
+	GiantQuake   = { Id = id(9119912427), Volume = 0.4, Speed = 0.6, Pitch = 0.15, Gap = 0.05 },     -- Table Impact Drop (PSE), low: the ground rears up
+	GiantFist    = { Id = id(1837830640), Volume = 0.8, Speed = 1, Pitch = 0.04, Gap = 0.1, Layer = "GiantStones" }, -- BOOM-Mid Boom 04 (APM): a fist comes out (each one deeper)
+	GiantStones  = { Id = id(9113225986), Volume = 0.6, Speed = 0.7, Pitch = 0.12, Gap = 0.1 },      -- Axe Impact Thuddy Hits (PSE), low: stones fall
+	GiantRise    = { Id = id(9112823563), Volume = 0.55, Speed = 1.3, Pitch = 0.06, Gap = 0.2 },     -- lava rumble, fast: stone grinds on stone
+	GiantWake    = { Id = id(9112823563), Volume = 0.8, Speed = 0.8, Gap = 1, Layer = "GiantRoar" }, -- lava rumble, low: the tower wakes up
+	GiantRoar    = { Id = id(9113980319), Volume = 0.7, Speed = 0.6, Pitch = 0.04, Gap = 0.5 },      -- Giant Crab Monster Roar Growl 1 (PSE), low: ROAR
+	GiantClap    = { Id = id(118395612976324), Volume = 0.8, Speed = 0.7, Gap = 0.3, Layer = "GiantPunch" }, -- Cannon Blast, low: two hands as big as houses
+	DoorOpen     = { Id = id(9125626478), Volume = 0.55, Speed = 0.9, Pitch = 0.1, Gap = 0.1 },     -- lever clunk: the latch, and it flies open
+	DoorCarpet   = { Id = id(137081214744553), Volume = 0.6, Speed = 0.9, Pitch = 0.08, Gap = 0.1 }, -- whoosh: the carpet shoots out
+	DoorBite     = { Id = id(9119912427), Volume = 0.5, Speed = 1.3, Pitch = 0.1, Gap = 0.1 },      -- Table Impact Drop (PSE), quick: got them
+	DoorSlam     = { Id = id(9113225986), Volume = 0.8, Speed = 0.9, Pitch = 0.06, Gap = 0.1 },     -- Axe Impact Thuddy Hits (PSE): SLAM
+	DoorSpit     = { Id = id(15675055424), Volume = 0.7, Speed = 0.5, Pitch = 0.06, Gap = 0.1, Layer = "DoorOpen" }, -- cute pop, low: bleurgh
+	DoorHeap     = { Id = id(1837830640), Volume = 0.65, Speed = 1.25, Pitch = 0.06, Gap = 0.1, Layer = "GiantStones" }, -- BOOM-Mid Boom 04 (APM): furniture lands
+	DoorPiano    = { Id = id(9125819208), Volume = 0.5, Speed = 0.6, Pitch = 0.05, Gap = 0.2 },     -- metal clang, low: all the strings at once
+	DragonSpit   = { Id = id(103148587203698), Volume = 0.6, Speed = 1.2, Pitch = 0.08, Gap = 0.2, Layer = "DragonWhoosh" }, -- lava bubbles: the egg spits
+	DragonWhoosh = { Id = id(12222065), Volume = 0.35, Speed = 1.5, Pitch = 0.08, Gap = 0.2 },      -- launching rocket, quick: sparks go up
+	DragonSpark  = { Id = id(9112823563), Volume = 0.3, Speed = 1.8, Pitch = 0.12, Gap = 0.08 },    -- lava rumble, high: one lands
+	DragonCrack  = { Id = id(9116785204), Volume = 0.6, Speed = 0.8, Pitch = 0.05, Gap = 0.3 },     -- ratchet, slow: the shell gives
+	DragonGrow   = { Id = id(118987440163311), Volume = 0.45, Speed = 0.8, Pitch = 0.05, Gap = 0.3 }, -- glass shatter, low: too big for its place
+	DragonRoar   = { Id = id(9113980319), Volume = 0.8, Speed = 1, Pitch = 0.06, Gap = 0.3 },       -- crab roar: a squeak at first, later not
+	DragonIn     = { Id = id(137418155440140), Volume = 0.45, Speed = 1.5, Pitch = 0.08, Gap = 0.2 }, -- wind gust: it takes a breath
+	DragonFire   = { Id = id(9112823563), Volume = 0.8, Speed = 1, Pitch = 0.05, Gap = 0.2, Layer = "DragonIn" }, -- lava rumble: fire
+	WeatherTurn  = { Id = id(9116785204), Volume = 0.45, Speed = 1.3, Pitch = 0.05, Gap = 0.3 },    -- ratchet: the tray turns to another jar
+	WeatherCork  = { Id = id(72264591133889), Volume = 0.5, Speed = 0.8, Pitch = 0.08, Gap = 0.2 }, -- pop: a cork jumps
+	WeatherHail  = { Id = id(118987440163311), Volume = 0.4, Speed = 1.35, Pitch = 0.15, Gap = 0.06 }, -- glass shatter, quick: a lump of ice
+	WeatherSnow  = { Id = id(137418155440140), Volume = 0.45, Speed = 0.75, Pitch = 0.05, Gap = 0.4 }, -- wind gust, low: a blizzard
+	WeatherFreeze = { Id = id(9116394545), Volume = 0.45, Speed = 1.5, Pitch = 0.05, Gap = 0.4 },   -- magic glows, high: they freeze
+	WeatherThaw  = { Id = id(118987440163311), Volume = 0.3, Speed = 0.9, Pitch = 0.1, Gap = 0.12 }, -- glass shatter: out of the ice
+	WeatherBreath = { Id = id(137081214744553), Volume = 0.4, Speed = 0.55, Pitch = 0.05, Gap = 0.4 }, -- whoosh, slow: it breathes in
+	WeatherWind  = { Id = id(137418155440140), Volume = 0.75, Speed = 1.2, Pitch = 0.06, Gap = 0.4 }, -- wind gust: and out
+	WeatherBolt  = { Id = id(9114277757), Volume = 0.6, Speed = 0.75, Pitch = 0.1, Gap = 0.08, Layer = "WeatherBoom" }, -- Electric Zaps 12 (PSE), lower
+	WeatherBoom  = { Id = id(9043342211), Volume = 0.55, Speed = 1.4, Pitch = 0.1, Gap = 0.15 },    -- SUB BOOM, quick: thunder
+	CopycatFly    = { Id = id(137081214744553), Volume = 0.4, Speed = 0.85, Pitch = 0.08, Gap = 0.2, Pool = 3 },   -- whoosh: off it goes
+	CopycatStroke = { Id = id(137418155440140), Volume = 0.6, Speed = 1.5, Pitch = 0.05, Gap = 0.2, Pool = 3 },    -- wind gust, quick: the brush over the lane
+	CopycatSplash = { Id = id(9125640290), Volume = 0.75, Speed = 0.7, Pitch = 0.05, Gap = 0.2, Layer = "CopycatThud", Pool = 3 }, -- magic poof, low: a bucket of paint
+	CopycatThud   = { Id = id(1837830640), Volume = 0.45, Speed = 1.3, Gap = 0.2, Pool = 3 },                        -- mid boom, under it
+	CopycatClonk  = { Id = id(9125819208), Volume = 0.45, Speed = 1.15, Pitch = 0.05, Gap = 0.2, Pool = 3 },        -- metal clang: and the bucket after it
+	CopycatWhirl  = { Id = id(81200237742121), Volume = 0.5, Speed = 1.15, Gap = 0.3, Pool = 2 },                    -- spin chime: it paints like mad
+	CopycatBecome = { Id = id(9125640290), Volume = 0.6, Speed = 1.15, Gap = 0.3, Layer = "CopycatTada", Pool = 2 }, -- magic poof: the picture gets up
+	CopycatTada   = { Id = id(9116394545), Volume = 0.45, Speed = 1.1, Gap = 0.3, Pool = 2 },                        -- magic glows, over it
+	CopycatDab    = { Id = id(15675055424), Volume = 0.22, Speed = 1.3, Pitch = 0.12, Gap = 0.2, Pool = 2 },         -- cute pop: a dab
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

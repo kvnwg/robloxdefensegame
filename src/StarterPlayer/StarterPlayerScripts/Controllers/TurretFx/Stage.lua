@@ -150,6 +150,7 @@ end
 
 function Stage:Colour(name: string, colour: Color3, actor, material)
 	local mutation = self.Model:GetAttribute("Mutation")
+	if self.Paint then colour = self.Paint(colour) end -- (a copy keeps to its painter's colours)
 	local function paint(p)
 		p.Color = colour
 		if material then p.Material = material end
@@ -201,6 +202,20 @@ function Stage:Room(n: number, life: number): number
 	return n
 end
 
+-- a thing of show.Props (a copy's: the same in its painter's colours, with free ones of its own)
+local painted = {} -- [paint][build function] = the painted one
+local function propOf(self, name: string)
+	local build, paint = self.Show.Props[name], self.Paint
+	if not paint or not build then return build end
+	local list = painted[paint] or {}
+	painted[paint] = list
+	list[build] = list[build] or function(k)
+		k.Paint = paint
+		build(k)
+	end
+	return list[build]
+end
+
 function Stage:Throw(prop: string, points, times, arcs, o)
 	if self.Gone then return nil end -- (sold with a banana in the air: it splats, but leaves no peel)
 	o = o or {}
@@ -208,7 +223,7 @@ function Stage:Throw(prop: string, points, times, arcs, o)
 	o.Mutation = self.Model:GetAttribute("Mutation")
 	o.Radius = o.Radius or 0.5
 	o.Studs = o.Studs or o.Radius * self.Scale
-	return Pools.Throw(self.Show.Props[prop], self.Item, points, times, arcs, o)
+	return Pools.Throw(propOf(self, prop), self.Item, points, times, arcs, o)
 end
 
 function Stage:Grow(throw, studs: number)
@@ -224,12 +239,12 @@ function Stage:End(throw)
 end
 
 function Stage:Stick(throw, prop: string, off: CFrame, size: number?)
-	if throw then Pools.Stick(throw, self.Show.Props[prop], self.Item, off, (size or 1) * self.Scale) end
+	if throw then Pools.Stick(throw, propOf(self, prop), self.Item, off, (size or 1) * self.Scale) end
 end
 
 function Stage:Cube(at, size: number, colour: Color3, seconds: number, o)
 	if self:Room(1, seconds) < 1 then return nil end
-	return Pools.Cube(typeof(at) == "CFrame" and at or CFrame.new(at), size, colour, seconds, o)
+	return Pools.Cube(typeof(at) == "CFrame" and at or CFrame.new(at), size, self.Paint and self.Paint(colour) or colour, seconds, o)
 end
 
 function Stage:Burst(at: Vector3, colours, n: number, o)
@@ -241,7 +256,7 @@ function Stage:Burst(at: Vector3, colours, n: number, o)
 	for i, c in ipairs(colours) do
 		local m = math.min(each, n - (i - 1) * each)
 		if m > 0 then
-			Kit.Chunks(at, m, { Speed = o.Speed or 16, Size = o.Size or 0.5, Up = o.Up, Life = life, Color = c, Ground = o.Ground, Spread = o.Spread })
+			Kit.Chunks(at, m, { Speed = o.Speed or 16, Size = o.Size or 0.5, Up = o.Up, Life = life, Color = self.Paint and self.Paint(c) or c, Ground = o.Ground, Spread = o.Spread })
 		end
 	end
 end
@@ -309,7 +324,7 @@ end
 
 ---------------------------------------------------------------- helpers, ropes, carried monsters (TurretFx.Actors, TurretFx.Held)
 function Stage:Actor(prop: string, size: number?)
-	local a = Actors.New(self.Show.Props[prop], self.Item, self.Model:GetAttribute("Mutation") or "", (size or 1) * self.Scale)
+	local a = Actors.New(propOf(self, prop), self.Item, self.Model:GetAttribute("Mutation") or "", (size or 1) * self.Scale)
 	if a then self.Actors[a] = true end
 	return a
 end
@@ -333,6 +348,7 @@ function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Colo
 		if not r then return end
 		self.Ropes[name] = r
 	end
+	if self.Paint and colour then colour = self.Paint(colour) end
 	r.P, r.W0, r.W1, r.C, r.Glow = points, w0 or 0.2, w1 or w0 or 0.2, colour, glow
 end
 

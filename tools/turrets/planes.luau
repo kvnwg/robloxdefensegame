@@ -1,6 +1,7 @@
 --!nocheck
 -- planes.luau: finds what flickers: two blocks of different colours in one group whose faces lie in one plane, in a turret's model
--- and in the things of its show (show.Props). Faces looking down are left out: nobody sees them. From the repo root:
+-- and in the things of its show (show.Props). Faces looking down, and faces another solid block of the same group covers, are left
+-- out: nobody sees them. From the repo root:
 --   lune run tools/turrets/planes.luau PopUpBook RewindClock
 -- Put it right by making one of the two 0.02 or more thicker, or moving it as much.
 local process = require("@lune/process")
@@ -11,6 +12,36 @@ local SAME, LEAST = 0.004, 0.03 -- studs apart that still count as one plane; sq
 local AXES = { "X", "Y", "Z" }
 
 local function block(e) return e.P.ClassName == "Part" and e.P.Shape.Name == "Block" end
+
+local function inside(e, p, more: number): boolean
+	local q = e.C:PointToObjectSpace(p)
+	local x, y, z = math.abs(q.X), math.abs(q.Y), math.abs(q.Z)
+	if block(e) then return x < e.S.X / 2 + more and y < e.S.Y / 2 + more and z < e.S.Z / 2 + more end
+	if e.P.ClassName ~= "Part" then return false end
+	if e.P.Shape.Name == "Ball" then return q.Magnitude < math.min(e.S.X, e.S.Y, e.S.Z) / 2 end
+	return e.P.Shape.Name == "Cylinder" and x < e.S.X / 2 and math.sqrt(y * y + z * z) < math.min(e.S.Y, e.S.Z) / 2
+end
+
+-- how many square studs a's face (ax, side) shares with b in the open: what no solid part of the same group covers
+local GRID = 40
+local function open(list, a, b, ax: string, side: number): number
+	local flat = {}
+	for _, o in ipairs(AXES) do if o ~= ax then table.insert(flat, o) end end
+	local n = 0
+	for i = 1, GRID do
+		for j = 1, GRID do
+			local at = { [flat[1]] = ((i - 0.5) / GRID - 0.5) * a.S[flat[1]], [flat[2]] = ((j - 0.5) / GRID - 0.5) * a.S[flat[2]], [ax] = side * a.S[ax] / 2 }
+			if not inside(b, a.C * roblox.Vector3.new(at.X, at.Y, at.Z), 0.006) then continue end
+			at[ax] += side * 0.012
+			local p, hidden = a.C * roblox.Vector3.new(at.X, at.Y, at.Z), false
+			for _, e in ipairs(list) do
+				if e ~= a and e ~= b and e.G == a.G and e.P.Transparency == 0 and inside(e, p, 0) then hidden = true; break end
+			end
+			if not hidden then n += 1 end
+		end
+	end
+	return n * a.S[flat[1]] * a.S[flat[2]] / (GRID * GRID)
+end
 
 -- list of { P = part, C = where it is, S = its size, G = its group }
 local function scan(label: string, list): number
@@ -36,6 +67,7 @@ local function scan(label: string, list): number
 								over *= math.max(0, math.min(a.S[o] / 2, rel.Position[o] + half) - math.max(-a.S[o] / 2, rel.Position[o] - half))
 							end
 						end
+						if over > LEAST then over = open(list, a, b, ax, side) end
 						if over > LEAST then
 							n += 1
 							print(string.format("  %s: %s and %s (group %s), %.2f square studs", label, a.P.Name, b.P.Name, tostring(a.G), over))

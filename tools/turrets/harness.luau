@@ -200,6 +200,7 @@ function H.World(o)
 	function Place:OnAdded(fn) table.insert(added, fn) end
 	function Place:OnRemoved(fn) table.insert(removed, fn) end
 	function Place:GetAll() return placed end
+	function Place:Get(id) for _, o in pairs(placed) do if o.Id == id then return o end end return nil end
 	function Place:SightVersion() return version end
 	local pieces
 	function Place:SightPieces()

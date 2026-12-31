@@ -9,6 +9,7 @@
 local RS = game:GetService("ReplicatedStorage")
 
 local ItemModels = require(RS.Shared.Util.ItemModels)
+local TurretKit = require(RS.Shared.Util.TurretKit)
 local GameConfig = require(RS.Shared.Data.GameConfig)
 local PlacementRules = require(RS.Shared.Util.PlacementRules)
 local SightShade = require(script.Parent.SightShade)
@@ -76,8 +77,29 @@ local function makeRing(radius: number, color: Color3)
 	return anchor, edge
 end
 
-function BuildGhost.new(item, mutation, ring)
-	local model = ItemModels.Build(item, mutation)
+-- The second piece of a turret (item.Act.Ask Kind "Spot": the other of the Two Doors): the prop its show stands there, as a model
+-- with a hitbox round it.
+function BuildGhost.Piece(item, mutation)
+	local ask = item.Act.Ask
+	local model = Instance.new("Model")
+	local box = Instance.new("Part")
+	box.Name, box.Size, box.Transparency = "Hitbox", ask.Size, 1
+	box.Parent = model
+	model.PrimaryPart = box
+	local props = require(script.Parent.TurretShows:FindFirstChild(item.Id)).Props
+	local f = item.ModelScale or 1
+	for _, e in ipairs(TurretKit.Prop(props[ask.Piece], item)) do
+		ItemModels.TintPart(e.Part, mutation or "")
+		e.Part.Size = e.Size * f
+		e.Part.CFrame = CFrame.new(e.Off.Position * f - Vector3.new(0, ask.Size.Y / 2, 0)) * e.Off.Rotation
+		e.Part.Parent = model
+	end
+	return model
+end
+
+-- piece: a model of its own to show instead of the item's (BuildGhost.Piece)
+function BuildGhost.new(item, mutation, ring, piece: Model?)
+	local model = piece or ItemModels.Build(item, mutation)
 	model.Name = "Ghost"
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
@@ -109,13 +131,13 @@ function BuildGhost.new(item, mutation, ring)
 	model.Parent = BuildGhost.Folder()
 	local self = setmetatable({
 		Model = model, Foundation = foundation, Highlight = hl, Target = nil, Valid = false,
-		HalfY = ItemModels.Size(item).Y / 2,
+		HalfY = piece and piece.PrimaryPart.Size.Y / 2 or ItemModels.Size(item).Y / 2,
 	}, BuildGhost)
 	if ring and (ring.Radius or 0) > 0 then
 		self.Ring, self.RingEdge = makeRing(ring.Radius, ring.Color or VALID)
 		self.RingColor = ring.Color or VALID
 		self.RingRadius = ring.Radius
-		if SightShade.ForItem(item) then self.Shade = SightShade.new(BuildGhost.Folder()) end
+		if not piece and SightShade.ForItem(item) then self.Shade = SightShade.new(BuildGhost.Folder()) end
 	end
 	return self
 end

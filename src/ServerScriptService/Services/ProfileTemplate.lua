@@ -25,7 +25,7 @@ return {
 	HighestClearedWorld = 0,     -- any run, co-op too (unlocks the next world)
 	HighestSoloClearedWorld = 0, -- solo runs only: the rebirth steps read this (user decision 2026-12-16, RebirthRules)
 	SoloRecordsVersion = 0,      -- 1 once an older save's records were copied into the solo ones (ProgressionService)
-	RemovedItemsVersion = 0,     -- the last removal cleared from the save: 1 lanterns, 2 props, braziers and pads (ProgressionService)
+	RemovedItemsVersion = 0,     -- the last removal cleared from the save: 1 lanterns, 2 props, braziers and pads, 3 the old turrets (ProgressionService)
 
 	-- Item Index: Id -> times rolled
 	Index = { Items = {}, Mutations = {}, Traits = {}, ClaimedRewards = {}, ItemMutations = {} }, -- ItemMutations[mutId][itemId] = count

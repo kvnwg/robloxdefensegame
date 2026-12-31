@@ -2,7 +2,7 @@
 -- with these ideas"; contract, the list and how to write an act: docs/design-review/castle/TURRET-BUILD.md).
 -- Every placed turret whose item has an Act (Shared.Turrets.<Id>) gets a table t and its act, Services.Acts.<Id>:
 --   Start(t), Act(t, now) -> seconds till the next one (nil: nothing to do), Step(t, now, dt)?, WaveStart(t, wave)?,
---   WaveEnd(t, wave)?, Stop(t)?, Save(t) -> table?, Load(t, saved)?
+--   WaveEnd(t, wave)?, Stop(t)?, Save(t) -> table?, Load(t, saved)?, Ask(t, answer)? (what the player chose: item.Act.Ask)
 -- The act decides what happens; the engine keeps the rules, so no act can break them:
 --   the purse     a turret earns 1 second of its DPS a second while monsters are in reach and pays every hit from it, so it
 --                 does its DPS and no more, whatever the act does. Seconds an act names are shared over what it hits.
@@ -125,6 +125,41 @@ function T:Path(from: Vector3, dir: Vector3, length: number, radius: number?, bo
 	return ActPath.Make(self._boxes, from, dir, length, {
 		R = radius or 1, Bounces = bounces or 0, GroundY = function(x, z) return EnemyService:GroundY(x, z) end,
 	})
+end
+
+-- How far out the structures reach that a point is in, along dir: the outside of the wall it looks out of (a face on a tower).
+-- nil: the point is in none.
+function T:Outside(point: Vector3, dir: Vector3): Vector3?
+	local d = V3(dir.X, 0, dir.Z).Unit
+	local out = nil
+	for _ = 1, 4 do -- (a tower of several pieces: from one into the next)
+		local before = out
+		local from = out and out - 0.2 or 0
+		for _, b in ipairs(self._boxes) do
+			if point.Y <= b.Y1 and point.Y >= b.Y0 then
+				local t0, t1 = ActPath.RayBox(b, point.X, point.Z, d.X, d.Z, 0)
+				if t0 and t0 <= from and t1 > (out or 0) then out = t1 end
+			end
+		end
+		if out == before then break end
+	end
+	return out and point + d * out or nil
+end
+
+-- The other new turrets of the same player that stand within r studs, the nearest first (their t; id: only that kind). For turrets that
+-- work together (two arms and a tower) or look at each other.
+function T:Others(r: number, id: string?)
+	local out = {}
+	if self._host then return out end -- (a copy works alone: two arms and a copy are no castle giant)
+	for _, o in pairs(live) do
+		if o ~= self and o.Owner == self.Owner and (id == nil or o.Item.Id == id) then
+			local d = (o.Foot - self.Foot).Magnitude
+			if d <= r then table.insert(out, { T = o, D = d }) end
+		end
+	end
+	table.sort(out, function(a, b) return a.D ~= b.D and a.D < b.D or a.D == b.D and a.T.ShowId < b.T.ShowId end)
+	for i, e in ipairs(out) do out[i] = e.T end
+	return out
 end
 
 ---------------------------------------------------------------- monsters: finding them
@@ -393,7 +428,7 @@ end
 -- Where a straight shot from its eye to a point ends (D38): at the first structure in the way, else at the point.
 function T:Stop(point: Vector3): Vector3
 	if self.Item.Lob then return point end
-	local k = TurretSight.FirstHit(Kit.View(self.Obj, Kit.Of(self.Obj), self.Range), point.X, point.Y, point.Z)
+	local k = TurretSight.FirstHit(self:_view(), point.X, point.Y, point.Z)
 	return k and self.Pos:Lerp(point, k) or point
 end
 
@@ -466,7 +501,7 @@ local function burnTick(now)
 	for m, by in pairs(burning) do
 		local dead = not EnemyService:IsAlive(m)
 		for t, rec in pairs(by) do
-			if dead or not live[t.Obj] then
+			if dead or not live[t.Obj] then -- (what a copy lit goes on burning when it is something else by now)
 				t:_earn(rec.Left / rec.F)
 				by[t] = nil
 			elseif m.Gone or m.Burrowed then
@@ -533,7 +568,14 @@ end
 ---------------------------------------------------------------- the rest of t
 -- Turns the turret (its model's group "Head") to a point. Returns its muzzle there, or its eye.
 function T:Aim(point: Vector3): Vector3
-	return TurretService:Aim(self.Obj, point) or self.Pos
+	local muzzle = TurretService:Aim(self.Obj, point)
+	local own = self._gun -- (a copy: where the turret it copies has its muzzle)
+	if own then
+		local rest = self.Obj.CFrame * own.Head
+		local p = rest:PointToObjectSpace(point)
+		muzzle = (rest * CFrame.Angles(0, math.atan2(-p.X, -p.Z), 0) * own.Muzzle).Position
+	end
+	return muzzle or self.Pos
 end
 
 -- Calls fn(t) in s seconds, unless the turret has gone by then.
@@ -541,9 +583,9 @@ function T:Later(s: number, fn)
 	table.insert(self._later, { At = os.clock() + s, Fn = fn })
 end
 
--- A state for clients: the attribute Act_<name> on its model.
+-- A state for clients: the attribute Act_<name> on its model (a copy's: Copy_<name>).
 function T:Set(name: string, value)
-	local key = "Act_" .. name
+	local key = (self._host and "Copy_" or "Act_") .. name
 	if self.Obj.Model:GetAttribute(key) ~= value then self.Obj.Model:SetAttribute(key, value) end
 end
 
@@ -683,12 +725,18 @@ function T:_dpsNow()
 	local bonus, boss = Kit.Bonus(self.Obj)
 	local faster = AugmentService:Mult(self.Owner, "TurretFireRate") * (man and man.FireRateMult or 1)
 	local g = Rules.Grow
-	local factor = (A.Grow or A.Height) and math.clamp((A.Grow and self._grown or 1) * self._height, g.From, g.To) or 1
+	local host = self._host -- (a copy does the DPS on its host's card, however grown or high what it copies is)
+	local factor = not host and (A.Grow or A.Height) and math.clamp((A.Grow and self._grown or 1) * self._height, g.From, g.To) or 1
 	self.Dps = (st.Damage or 0) * (st.FireRate or 0) * bonus * faster * (man and man.DamageMult or 1) * factor
 	self._boss = boss
-	self._rate = math.max(0.05, (st.FireRate or 0) * A.Every * faster)
+	self._rate = math.max(0.05, (st.FireRate or 0) * (host and host.A or A).Every * faster)
 	local shown = factor ~= 1 and math.floor(factor * 1000 + 0.5) / 1000 or nil
 	if self.Obj.Model:GetAttribute("DpsFactor") ~= shown then self.Obj.Model:SetAttribute("DpsFactor", shown) end
+end
+
+-- what it sees from where it stands (nil: everything, it lobs)
+function T:_view()
+	return Kit.View(self.Obj, Kit.Of(self.Obj), self.Range, self.Item.Lob == true)
 end
 
 function T:_look(now)
@@ -698,13 +746,13 @@ function T:_look(now)
 	if self._ver ~= PlacementService:SightVersion() then
 		self._ver = PlacementService:SightVersion()
 		self.Range = self.Range or obj.Stats.Range
-		Kit.View(obj, rec, self.Range) -- (brings rec.Pos up to date when the ground gave way)
+		self:_view() -- (brings rec.Pos up to date when the ground gave way)
 		self:_place()
 	end
 	self._man = Kit.Manned(obj)
-	self.Range = Kit.Range(obj, rec)
+	self.Range = Kit.Range(obj, rec) * self._reach
 	self:_dpsNow()
-	self._list = Kit.Visible(Kit.View(obj, rec, self.Range), Kit.InRange(self.Pos, self.Range))
+	self._list = Kit.Visible(self:_view(), Kit.InRange(self.Pos, self.Range))
 	self._lookAt = now
 end
 
@@ -715,7 +763,19 @@ local function startWave(t, n)
 	if t._act.WaveStart then safe(t, "WaveStart", t._act.WaveStart, t, n) end
 end
 
+-- a t: what a placed turret, or a copy one runs, needs to work
 local nextShowId = 0
+local function make(obj, item, act)
+	nextShowId += 1
+	local now, A = os.clock(), item.Act
+	local bank = math.min(A.Bank or PURSE.Bank, PURSE.MaxBank)
+	return setmetatable({
+		Obj = obj, Item = item, A = A, Owner = obj.Owner, Rng = Random.new(), ShowId = nextShowId, Waves = 0,
+		_act = act, _bank = bank, _purse = math.min(Rules.PlacedPurse, bank * PURSE.StartShare), _rate = 1, _reach = 1, _grown = TurretRules.Grown(0), _height = 1,
+		_due = now + 0.2, _lookAt = -1, _nextLook = 0, _list = {}, _later = {}, _hits = 0, _kills = 0, _hitAt = -1, _seenAt = -1, _showAt = -1, _shows = 0,
+	}, T)
+end
+
 local function add(obj)
 	local folder = script.Parent:FindFirstChild("Acts")
 	local module = folder and folder:FindFirstChild(obj.Item.Id)
@@ -728,17 +788,10 @@ local function add(obj)
 		warn(("[TurretActs] %s: %s"):format(obj.Item.Id, tostring(act)))
 		return
 	end
-	nextShowId += 1
-	local now, A = os.clock(), obj.Item.Act
-	local bank = math.min(A.Bank or PURSE.Bank, PURSE.MaxBank)
-	local t = setmetatable({
-		Obj = obj, Item = obj.Item, A = A, Owner = obj.Owner, Rng = Random.new(), ShowId = nextShowId, Waves = 0,
-		_act = act, _bank = bank, _purse = math.min(Rules.PlacedPurse, bank * PURSE.StartShare), _rate = 1, _grown = TurretRules.Grown(0), _height = 1,
-		_due = now + 0.2, _lookAt = -1, _nextLook = 0, _list = {}, _later = {}, _hits = 0, _kills = 0, _hitAt = -1, _seenAt = -1, _showAt = -1, _shows = 0,
-	}, T)
-	obj.Model:SetAttribute("ShowId", nextShowId)
+	local t = make(obj, obj.Item, act)
+	obj.Model:SetAttribute("ShowId", t.ShowId)
 	live[obj] = t
-	t:_look(now)
+	t:_look(os.clock())
 	local saved = type(obj.Entry) == "table" and type(obj.Entry.Act) == "table" and obj.Entry.Act or nil
 	if saved then t.Waves, t._wave = tonumber(saved.W) or 0, tonumber(saved.N) end
 	if act.Start then safe(t, "Start", act.Start, t) end
@@ -755,13 +808,74 @@ local function save(t)
 	end
 end
 
+local function stop(t)
+	EnemyService:Release(t.Obj) -- whatever it had eaten or lifted comes back out
+	TurretHelpers.Clear(t)
+	if t._act.Stop then safe(t, "Stop", t._act.Stop, t) end
+end
+
 local function removed(obj)
 	local t = live[obj]
 	if not t then return end
 	live[obj] = nil
-	EnemyService:Release(obj) -- whatever it had eaten or lifted comes back out
-	TurretHelpers.Clear(t)
-	if t._act.Stop then safe(t, "Stop", t._act.Stop, t) end
+	if t._copy then stop(t._copy) end
+	stop(t)
+end
+
+-- Becomes another turret (the Copycat): o = that one's t (from t:Others). From now on that turret's act runs here, with this one's
+-- DPS and purse, from where this one stands, as many waves old as that one, with what its player picked for it (Ask "Pick"); its first act
+-- comes in `wait` seconds. This turret's own Step goes on, its own Act doesn't. o = nil: itself again.
+-- Clients: the attributes Copy (the other's item id) and CopyShow (the copy's own ShowId), its states as Copy_<name>
+-- (Controllers.TurretFx.Copies draws it).
+function T:Copy(o, wait: number?)
+	local c, model = self._copy, self.Obj.Model
+	if c then
+		self._copy = nil
+		self._purse = math.min(c._purse, self._bank)
+		stop(c)
+		for name in pairs(model:GetAttributes()) do
+			if string.sub(name, 1, 5) == "Copy_" then model:SetAttribute(name, nil) end
+		end
+	end
+	if not o then
+		model:SetAttribute("Copy", nil)
+		model:SetAttribute("CopyShow", nil)
+		return
+	end
+	local act = o._act
+	c = make(self.Obj, TurretRules.CopyOf(o.Item, self.Item), act)
+	c._host, c._from, c._reach = self, o, o.Item.Stats.Range / self.Item.Stats.Range
+	c._purse = math.min(self._purse, c._bank)
+	c._due = os.clock() + (wait or 0.2)
+	c.Waves, c._wave = o.Waves, o._wave
+	local theirs = o.Obj.Model:FindFirstChild("Head")
+	local yaw = theirs and theirs.PrimaryPart
+	local muzzle = yaw and yaw:FindFirstChild("Muzzle")
+	if muzzle then -- (as big as this one: Rarity sets the size)
+		local k = self.Obj.Size.X / o.Obj.Size.X
+		local rest = o.Obj.CFrame:ToObjectSpace(o.Obj.CFrame.Rotation + yaw.Position)
+		c._gun = { Head = CFrame.new(rest.Position * k), Muzzle = CFrame.new(muzzle.Position * k) }
+	end
+	self._copy = c
+	c:_look(os.clock())
+	model:SetAttribute("Copy", o.Item.Id)
+	model:SetAttribute("CopyShow", c.ShowId)
+	if act.Start then safe(c, "Start", act.Start, c) end
+	local ask = c.A.Ask
+	if ask and ask.Kind == "Pick" and act.Save and act.Load then
+		local S = safe(o, "Save", act.Save, o)
+		if type(S) == "table" then safe(c, "Load", act.Load, c, S) end
+	end
+	if RunState:GetAttribute("WaveLive") == true and act.WaveStart then
+		safe(c, "WaveStart", act.WaveStart, c, tonumber(RunState:GetAttribute("Wave")) or 1) -- (its Waves has this one already)
+	end
+end
+
+-- does it still work? (a copy: as long as its host is that)
+local function runs(t)
+	local host = t._host
+	if host then return live[t.Obj] == host and host._copy == t end
+	return live[t.Obj] == t
 end
 
 local function stepOne(t, now, dt)
@@ -775,12 +889,13 @@ local function stepOne(t, now, dt)
 		if now >= l.At then
 			table.remove(t._later, i)
 			safe(t, "Later", l.Fn, t)
-			if live[t.Obj] ~= t then return end
+			if not runs(t) then return end
 		end
 	end
 	local act = t._act
 	safe(t, "Helpers", TurretHelpers.Step, t, now, dt)
 	if act.Step then safe(t, "Step", act.Step, t, now, dt) end
+	if t._copy then return stepOne(t._copy, now, dt) end -- (it is somebody else at the moment)
 	local man = t._man
 	if man then -- the gunner's hitmarker
 		if t._hits > 0 and now >= (t._toldAt or 0) then
@@ -826,19 +941,68 @@ end
 local function wave()
 	local on, n = RunState:GetAttribute("WaveLive") == true, tonumber(RunState:GetAttribute("Wave")) or 1
 	if on then coins.Wave = nil end -- (every wave has its own tenth, also the same number again: a new run, another world)
-	for _, t in pairs(live) do
+	local function tell(t)
 		if on then
 			t._purse = t._bank * PURSE.StartShare
 			startWave(t, n)
 		elseif t._act.WaveEnd then
 			safe(t, "WaveEnd", t._act.WaveEnd, t, n)
 		end
+	end
+	for _, t in pairs(live) do
+		tell(t)
+		if t._copy then tell(t._copy) end
 		save(t)
 	end
 end
 
 -- The t of a placed turret (other services, the tests).
 function TurretActs:Get(obj) return live[obj] end
+
+-- A turret that asks its player something (item.Act.Ask; SelectController's card, BuildController): here is the answer.
+--   Kind "Spot": { X, Z } = a place on the ground, at most Ask.Reach studs from its foot, in no building -> act.Ask(t, Vector3)
+--   Kind "Pick": the Id of one of Ask.Options -> act.Ask(t, id)
+-- Returns ok, message.
+function TurretActs:Ask(player, id, answer): (boolean, string?)
+	local obj = type(id) == "string" and PlacementService:Get(id)
+	local t = obj and live[obj]
+	local ask = t and t.A.Ask
+	if not ask or not t._act.Ask then return false, "It is gone" end
+	if obj.Owner ~= player then return false, "That isn't yours" end
+	if ask.Kind == "Spot" then
+		local x, z = type(answer) == "table" and tonumber(answer.X), type(answer) == "table" and tonumber(answer.Z)
+		if not x or not z or x ~= x or z ~= z then return false, "Bad position" end
+		if V3(x - t.Foot.X, 0, z - t.Foot.Z).Magnitude > ask.Reach then return false, ask.Far end
+		answer = t:Ground(x, z)
+		if t:Outside(answer + V3(0, 2, 0), t.Front) then return false, ask.In end
+	else
+		local found = nil
+		for _, o in ipairs(ask.Options) do if o.Id == answer then found = o.Id end end
+		if not found then return false, "Pick one of them" end
+		answer = found
+	end
+	safe(t, "Ask", t._act.Ask, t, answer)
+	save(t)
+	for _, h in pairs(live) do -- (whoever copies it does the same)
+		local c = h._copy
+		if c and c._from == t and ask.Kind == "Pick" then safe(c, "Ask", c._act.Ask, c, answer) end
+	end
+	return true
+end
+
+-- Admin TOOLS "Turrets +10 waves old": as if every new turret of this player had stood through n more waves (a volcano grows, an egg hatches).
+function TurretActs:Age(player, n: number): number
+	local count = 0
+	for obj, t in pairs(live) do
+		if obj.Owner == player then
+			for _ = 1, n do startWave(t, t._wave or 1) end
+			if t._copy then t._copy.Waves = t._copy._from.Waves end
+			save(t)
+			count += 1
+		end
+	end
+	return count
+end
 
 function TurretActs:Init()
 	local Remotes = RS:WaitForChild("Remotes")
@@ -847,6 +1011,13 @@ function TurretActs:Init()
 		showRemote = Instance.new("UnreliableRemoteEvent")
 		showRemote.Name = "TurretShow"
 		showRemote.Parent = Remotes
+	end
+	local ask = Remotes:FindFirstChild("TurretAsk") or Instance.new("RemoteFunction")
+	ask.Name = "TurretAsk"
+	ask.Parent = Remotes
+	ask.OnServerInvoke = function(player, id, answer)
+		if not require(script.Parent.RateLimit)(player, "TurretAsk", 0.2) then return false, "Slow down" end
+		return self:Ask(player, id, answer)
 	end
 	Onlookers:Init()
 	PlacementService:OnAdded(function(obj)

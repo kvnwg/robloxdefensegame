@@ -597,6 +597,12 @@ local monsterCursor = 0 -- SpawnMonster: where it is in monsterList()
 local DEBUG = {
 	KillAll = function() EnemyService:KillAll() end,
 	SkipWaves = function(n) skipWaves(math.clamp(tonumber(n) or 1, 1, 50)) end,
+	-- the new turrets of the admin get n waves older (what grows, grows)
+	AgeTurrets = function(n)
+		for _, p in ipairs(debugPlayers()) do
+			print(("[Debug] %d new turrets are %d waves older"):format(require(script.Parent.TurretActs):Age(p, math.clamp(tonumber(n) or 10, 1, 50)), n or 10))
+		end
+	end,
 	SkipToBoss = function()
 		local every = world.Waves.BossEvery
 		skipWaves((math.floor(wave / every) + 1) * every - wave)
@@ -657,7 +663,10 @@ local DEBUG = {
 	StackKit = function()
 		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
 		local kit = { "MoonstoneHall", "GraniteKeep", "EternityCitadel", "EternityCitadel", "MagmaRampart", "ClayBrickWall",
-			"SunstonePalace", "TimberShack", "PebbleShooter" }
+			"SunstonePalace", "TimberShack" }
+		for _, item in ipairs(ItemCatalog.PoolForWorld(1)) do -- and the commonest turret (the list is rarest first)
+			if item.Category == "Turret" then kit[9] = item.Id end
+		end
 		for _, p in ipairs(debugPlayers()) do
 			for _, id in ipairs(kit) do
 				if ItemCatalog.Get(id) then RunPlayerService:AddItem(p, { ItemId = id, Trait = "Sturdy", SellValue = 1 }) end

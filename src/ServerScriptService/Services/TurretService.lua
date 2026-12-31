@@ -51,14 +51,15 @@ local shotWatch = nil -- DEBUG: fn(obj, damagePerShot, isManned, now) after ever
 
 -- A turret's view (Util.TurretSight.View: the sight boxes around it in angle buckets), built again when a structure
 -- changes (PlacementService:SightVersion) or its range grows past what the view covers. nil: it sees everything (a
--- lobbing turret).
-local function viewOf(obj, t, range)
+-- lobbing turret). lob: does it fire over walls (nil: as its item; a Copycat as what it copies).
+local function viewOf(obj, t, range, lob)
 	local ver = PlacementService:SightVersion()
 	if t.PosVer ~= ver then -- (Swamp mud carries a structure's turrets down with it; PlacementService:Sink bumps the version)
 		t.PosVer = ver
 		t.Pos = obj.CFrame.Position + Vector3.new(0, EYE_UP, 0)
 	end
-	if obj.Item.Lob or SIGHT.Enabled == false then return nil end
+	if lob == nil then lob = obj.Item.Lob end
+	if lob or SIGHT.Enabled == false then return nil end
 	local v = t.View
 	if not v or t.ViewVer ~= ver or range > v.Reach then
 		local reach = range * (SIGHT.Margin or 1.25) + 8

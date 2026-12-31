@@ -172,6 +172,16 @@ have 25% less, turrets that move them 10% less.
   Added with group 2a: t:Tempt(m, s, at?) -> seconds (a lure: it goes for the ground in front of the turret, t.Below, or `at`, whatever it was
   doing; 0: it can resist, as bosses, Tanks, flyers and ghosts always do), t:Junk() -> the id of an item its owner's full bag deleted
   or nil (for its looks only), and how many are left, t:Ride(at, arc, s) -> landing or nil (whoever is in it is the shot; needs `Act.Rider`).
+  Added with group 3a: t:Others(r, id?) (the same player's new turrets within r studs, nearest first; for turrets that work together),
+  t:Outside(point, dir) -> point? (where the building a point is in ends), t:Copy(o, wait) ("Being another turret"). `Act.Keep = true`: what
+  t:Grow has added stays when it is picked up and put down again (only the Dragon Egg; everybody else starts again).
+- **Asking its player** (`Act.Ask`, answered by `Ask(t, answer)` of the act; checked in `TurretActs:Ask`, saved with it): Kind "Pick" = a row of
+  picture buttons on the turret's card (Weather Jar), Kind "Spot" = a second piece to put on the ground (Two Doors; asked right after placing,
+  and again from the card). Without an answer the turret must work on its own: it picks something itself. No act may use the name Ask otherwise.
+- **Being another turret** (Copycat): t:Copy(o, wait) runs the act of another turret with this one's DPS, purse and place; its states go out as
+  Copy_<name>, and `TurretFx.Copies` builds that turret's model and plays its show in the colours of `Act.Copies`. So every act takes its places
+  from `t` and every show its colours from k:Box / s:Colour. Test all: `bench.luau Copycat -c<Id>`.
+- `Show.Wide = studs`: how far from the turret its show has things that move (drawn while any of that is on screen; else 30 x its scale).
 - **You are the shot** (`Act.Rider = { Y, Z, Tilt, Ring, Title, Prompt }`: where the body's middle is in the barrel at scale 1, how far it
   leans, the size of the ring where you land, the words on the caption and the card): `Services.HumanShot` picks the nearest open ground
   (nothing over it, room to stand, not steep, no water, on the map) and puts you there; `Controllers.HumanShotFx` flies you on every screen
@@ -427,6 +437,9 @@ return Show
   those moments. What it needs is at the top of the script. Before `fight`: `LOOK="x,y,z,fov"` points the camera, `HEALTH=0.2` makes weak
   monsters (kills), `BOSS=1` sends a lone boss (does what is too heavy look right?), `AWAY="1-2.5"` turns the player's back.
   `CAM="16,24,20"` stands somewhere else: look from behind the wall too, that is where the player stands. `WAVES=8`: it has stood so many waves.
+  `WITH="GiantCat,14,12,0,0"` (Id,x,y,z,yaw) puts another turret beside it, `ASK=Snow` is what its player picked.
+- `tools/turrets/own_tests.luau <Id>`: what only this turret does (a second door that finds no room, an egg that is picked up). Add a section for
+  yours when it does something no other turret does. `tools/turrets/planes.luau <Id>`: two colours in one plane (they flicker).
 - `lune run tools/turrets/model_tests.luau <Id>`: parts, names, foot, nobody's double, a handler for everything the act sends.
   `lune run tools/turrets/show_tests.luau` (or a quarter of it: `1/4` to `4/4`): runs every act against its show, a horde and a lone boss; a wrong name or argument, a warning, or something left in
   the air fails. `lune run tools/turrets/act_tests.luau` also puts every turret on a wall's side, mans it, moves it and sells it in mid-act;

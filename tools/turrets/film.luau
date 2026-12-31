@@ -181,6 +181,17 @@ if #at == 0 then at = scene.At end
 
 local S = scene.Scene
 if real then S.wall, S.light = wall, { 0, 4, -14, 46 } end
+-- TOWER="x0,x1,height,z0,depth": it stands on that instead of the wall.  AT="x,y,z,yaw": where it stands (on the side of the tower: -90 or 90)
+-- WITH="CastleGiant,x,y,z,yaw;...": more turrets of the player
+local function fields(text)
+	local list = {}
+	for i, v in ipairs((text or ""):split(",")) do list[i] = tonumber(v) or v end
+	return text and list or nil
+end
+local tower, stand, with = fields(process.env.TOWER), fields(process.env.AT), {}
+for _, e in ipairs(process.env.WITH and process.env.WITH:split(";") or {}) do table.insert(with, fields(e)) end
+if tower then S.wall, S.hero = tower, { (tower[1] + tower[2]) / 2 - 2, tower[3], tower[4] + tower[5] / 2, 0.3 } end
+if process.env.HERO then S.hero = fields(process.env.HERO) end
 -- LOOK="x,y,z,fov" (the point to look at and how wide): closer to where it happens
 local look = process.env.LOOK and process.env.LOOK:split(",")
 -- NIGHT=1: by night (RunState IsNight, and a dark sky in the picture)
@@ -202,7 +213,9 @@ if real then
 	local step, R = require("./replay")(W, real, { Height = high, Health = tonumber(process.env.HEALTH),
 		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.MOBS or process.env.BOSS), Gap = tonumber(process.env.GAP),
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
-		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Next = tonumber(process.env.NEXT), Night = S.night })
+		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
+		Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
+		Next = tonumber(process.env.NEXT), Night = S.night })
 	onStep = function(t, dt)
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
 			R.Said = R.Got[process.env.SAY]

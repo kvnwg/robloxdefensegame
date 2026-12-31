@@ -297,10 +297,11 @@ function BuildUI.Create(callbacks)
 		return tray.Visible
 	end
 
-	function api.Show(item, mutation)
+	-- piece: the name of a turret's second piece (the blue one of the Two Doors) instead of the item's
+	function api.Show(item, mutation, piece: string?)
 		local mutText = UIKit.mutationInfo(mutation)
 		local tierInfo = UIKit.rarity(item.Rarity)
-		nameLabel.Text = (mutText and (mutText .. " ") or "") .. tostring(item.Name) .. "  ·  "
+		nameLabel.Text = (mutText and (mutText .. " ") or "") .. (piece or tostring(item.Name)) .. "  ·  "
 			.. string.upper((tierInfo and tierInfo.Name) or tostring(item.Rarity))
 		nameLabel.TextColor3 = UIKit.tierColor(item.Rarity)
 		RarityText.Apply(nameLabel, item.Rarity)

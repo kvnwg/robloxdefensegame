@@ -30,7 +30,10 @@
 --  * Stacking on a fortress (user request 2026-12-16): the ghost sits on the fortress's deck (PlacementRules.Snap), and
 --    the fortress's rooms under it are shown cut down to the deck, as the server will build them once it is placed
 --    (deckPreview: local copies from ItemModels.FortressCell; the real rooms are hidden for this client meanwhile).
--- The server decides: PlaceRequest:InvokeServer(uid, spec) -> ok, message.
+--  * A turret with a second piece (Act.Ask Kind "Spot": the Two Doors, 2026-12-31): once the turret stands, build mode
+--    goes on with that piece (Ask.Place), and its card's button (SelectController) starts it again: BeginSpot(model). It only
+--    goes on open ground near its turret. CANCEL leaves it where it is (its act stands it somewhere by itself), so it can't be lost.
+-- The server decides: PlaceRequest:InvokeServer(uid, spec) -> ok, message; TurretAsk:InvokeServer(placedId, { X, Z }) for a piece.
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -388,7 +391,9 @@ local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 
 local function refreshMarkers(s)
 	local wanted, keyParts = {}, {}
-	if s.Item.Category == "Turret" then
+	if s.Spot then
+		s.Slots = {}
+	elseif s.Item.Category == "Turret" then
 		s.Slots = freeSlots(s.Item, s.Ignore)
 		for i, slot in ipairs(s.Slots) do
 			if i > MAX_MARKERS then
@@ -609,8 +614,23 @@ local function snapGrid(v: number): number
 	return math.round(v / GRID) * GRID
 end
 
+-- the second piece of a turret (s.Spot): open ground, near enough
+local function evaluateSpot(s)
+	local ask, foot, at = s.Spot.Ask, s.Spot.Foot, s.Target
+	local far = Vector3.new(at.X - foot.X, 0, at.Z - foot.Z)
+	local why = nil
+	if far.Magnitude > ask.Reach then why = ask.Far
+	elseif s.HitModel then why = ask.In end
+	s.Valid, s.Reason = why == nil, why
+	s.Spec = s.Valid and { X = at.X, Z = at.Z } or nil
+	local pos = at + Vector3.new(0, ask.Size.Y / 2, 0)
+	s.Ghost:Show(far.Magnitude > 0.1 and CFrame.lookAt(pos, pos + far) or CFrame.new(pos), nil, s.Valid)
+	ui.SetStatus(s.Valid, s.Valid and "Good spot!" or why)
+end
+
 -- Decide where the item would go for the current target point. Sets s.Spec / s.Valid / s.Reason.
 local function evaluate(s)
+	if s.Spot then evaluateSpot(s) return end
 	local item, target = s.Item, s.Target
 	local size = ItemModels.Size(item)
 	local result, reason, spec, cf
@@ -834,7 +854,12 @@ local function newGhost(s)
 	if s.Ghost then
 		s.Ghost:Destroy()
 	end
-	s.Ghost = BuildGhost.new(s.Item, s.Entry.Mutation, ringFor(s.Item, s.Entry))
+	local ask = s.Spot and s.Spot.Ask
+	if ask then
+		s.Ghost = BuildGhost.new(s.Item, s.Entry.Mutation, { Radius = ask.Ring, Color = RING_COLOR.Range }, BuildGhost.Piece(s.Item, s.Entry.Mutation))
+	else
+		s.Ghost = BuildGhost.new(s.Item, s.Entry.Mutation, ringFor(s.Item, s.Entry))
+	end
 	s.GhostMutation = s.Entry.Mutation or ""
 end
 
@@ -902,7 +927,7 @@ function BuildController.Begin(entry, opts)
 		Entry = entry, Item = item, Rot = 0, Markers = {}, Slots = {}, Used = {},
 		LastCheck = 0, LastMarkers = 0, Valid = false, Busy = false,
 		Target = Vector3.zero, Drag = drag, DragPos = drag and opts.Point or nil,
-		Move = move, Ignore = move and move.Ignore or nil,
+		Move = move, Ignore = move and move.Ignore or nil, Spot = opts ~= nil and opts.Spot or nil,
 	}
 	if move then
 		-- the original stays where it is, faded, until the server moves it
@@ -921,9 +946,9 @@ function BuildController.Begin(entry, opts)
 	newGhost(s)
 	current = s
 	if not drag then
-		ui.Show(item, entry.Mutation)
+		ui.Show(item, entry.Mutation, s.Spot and s.Spot.Ask.Name)
 		ui.SetGrid(gridOn, GRID)
-		ui.SetCount(move and 1 or #sameItemEntries(s))
+		ui.SetCount((move or s.Spot) and 1 or #sameItemEntries(s))
 	end
 	setContext()
 	RunService:BindToRenderStep("BuildPreview", Enum.RenderPriority.Camera.Value + 1, step)
@@ -954,6 +979,40 @@ function BuildController.BeginMove(model)
 		end
 	end
 	BuildController.Begin(entry, { Move = { Id = id, Model = model, Ignore = ignore, Riders = riders } })
+end
+
+-- The second piece of one of your placed turrets (item.Act.Ask Kind "Spot"): pick where it stands. Nothing to lose: it
+-- stands somewhere already.
+function BuildController.BeginSpot(model)
+	local id = model and model:GetAttribute("PlacedId")
+	local item = id and ItemCatalog.ById[model:GetAttribute("ItemId") or ""]
+	local ask = item and item.Act and item.Act.Ask
+	local hb = model and model.PrimaryPart
+	if not ask or ask.Kind ~= "Spot" or not hb or model:GetAttribute("Owner") ~= player.UserId or not canBuild() then
+		return
+	end
+	local mut = model:GetAttribute("Mutation")
+	BuildController.Begin({ Uid = "spot:" .. id, ItemId = item.Id, Mutation = (mut ~= "" and mut) or nil },
+		{ Spot = { Id = id, Ask = ask, Foot = hb.Position - Vector3.new(0, hb.Size.Y / 2, 0) } })
+end
+
+-- A turret with a second piece was just placed near `at`: go on with that piece as soon as the turret is here.
+local function secondPiece(item, at: Vector3)
+	local ask = item.Act and item.Act.Ask
+	if not (ask and ask.Kind == "Spot" and ask.Place) then return end
+	task.spawn(function()
+		for _ = 1, 20 do
+			local pf = placedFolder()
+			for _, m in ipairs(pf and pf:GetChildren() or {}) do
+				local hb = m:IsA("Model") and m:GetAttribute("ItemId") == item.Id and m:GetAttribute("Owner") == player.UserId and m.PrimaryPart
+				if hb and (hb.Position - at).Magnitude < 4 then
+					if not current then BuildController.BeginSpot(m) end
+					return
+				end
+			end
+			task.wait(0.1)
+		end
+	end)
 end
 
 -- Groups of placeable bag items for the tray (one card per item + mutation).
@@ -1048,7 +1107,9 @@ function BuildController.Confirm()
 		spec.MoveId = s.Move.Id
 		uid = ""
 	end
-	local okCall, ok, message = pcall(placeRequest.InvokeServer, placeRequest, uid, spec)
+	local stands = s.Ghost.Target
+	local remote = s.Spot and RS.Remotes:FindFirstChild("TurretAsk") or placeRequest
+	local okCall, ok, message = pcall(remote.InvokeServer, remote, s.Spot and s.Spot.Id or uid, spec)
 	s.Busy = false
 	ui.SetBusy(false)
 	if okCall and ok then
@@ -1056,6 +1117,14 @@ function BuildController.Confirm()
 	end
 	if current ~= s then
 		return -- cancelled while waiting
+	end
+	if s.Spot then
+		if okCall and ok then
+			BuildController.Stop()
+		else
+			ui.Flash(okCall and tostring(message or "Can't place it here") or "Placing failed, try again")
+		end
+		return
 	end
 	if s.Move then
 		if okCall and ok then
@@ -1071,6 +1140,7 @@ function BuildController.Confirm()
 			require(script.Parent.NotifyController).Toast(okCall and tostring(message or "Can't place here") or "Placing failed, try again", "error")
 		end
 		BuildController.Stop()
+		if okCall and ok and stands and not spec.SwapId then secondPiece(s.Item, stands.Position) end
 		return
 	end
 	if okCall and ok then
@@ -1084,6 +1154,7 @@ function BuildController.Confirm()
 			end
 		end
 		BuildController.Stop()
+		if stands and not spec.SwapId then secondPiece(s.Item, stands.Position) end
 	else
 		ui.Flash(okCall and tostring(message or "Can't place here") or "Placing failed, try again")
 	end
@@ -1208,7 +1279,7 @@ function BuildController:Start()
 			ui.ShowTray(trayGroups(), pickFromTray)
 		end
 		local s = current
-		if not s or s.Move then
+		if not s or s.Move or s.Spot then
 			return
 		end
 		for _, e in ipairs(inventory) do

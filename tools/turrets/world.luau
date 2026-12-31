@@ -235,6 +235,7 @@ env.task = { spawn = function(f, ...) coroutine.wrap(f)(...) end, defer = functi
 
 local ROOT = "src/StarterPlayer/StarterPlayerScripts/Controllers"
 local STUBS = {
+	TurretAimController = { Track = function() end, Untrack = function() end }, -- (nobody turns a head here)
 	UIKit = {}, HitStopController = { Clock = function() return W.Now end, TimeScale = function() return 1 end },
 	AudioController = { PlayAt = function(name, pos, o) table.insert(W.Sounds, { At = W.Now, Name = name, Pos = pos, Volume = o and o.Volume or 1, Speed = o and o.Speed }) end },
 	CameraShakeController = { ShakeAt = function(pos, i, s, r) table.insert(W.Shakes, { At = W.Now, Pos = pos, Intensity = i, Seconds = s, Range = r }) end },

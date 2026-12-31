@@ -322,7 +322,8 @@ do
 	end
 	local at = V3(30, 0, -34)
 	local mobs = {}
-	for i = 1, 6 do mobs[i] = W.Spawn({ Health = 1e12, Speed = 0.001, At = at + V3(i * 2 - 7, 0, 0) }) end
+	-- (two rows of three: in one row of six they push each other so far apart that the last is out of the slam's reach)
+	for i = 1, 6 do mobs[i] = W.Spawn({ Health = 1e12, Speed = 0.001, At = at + V3((i - 1) % 3 * 4.5 - 4.5, 0, i <= 3 and -2.3 or 2.3) }) end
 	ok(mount(W, t), "you can climb in")
 	steps(W, 2, function() aim(W, t, at, false) end)
 	ok(#fires == 0 and W.Man:IsManning(W.Player), "it waits for you")

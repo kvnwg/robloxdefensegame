@@ -466,6 +466,38 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### Preparing the switch from the old turrets to the new ones (2026-12-31, in `src/`, not in Studio yet; D40)
+`docs/design-review/castle/SWITCH.md`. `GameConfig.NewTurrets` is still false; nothing visible changes until it is true.
+- `Util.ItemCatalog`: with the switch on the 88 old turrets are only in `ItemCatalog.Old`, so every list, roll, bag and admin tab treats them as removed items; `StandIn(id, world)`
+  = the turret of that world with the nearest odds.
+- Saves: `RemovedItemsVersion` 3 (only with the switch on) clears them from checkpoint bags, the Index and the rarest pull. Old turrets STANDING in a checkpoint come back as their
+  stand-in at the same place (`PlacementService:Restore(player, list, world)`), with mutation, trait and sell value. Claimed Index rewards stay.
+- `Util.PullCode`: the rarest-pull board names an item by a number made from its Id, no longer by its place in a list. Older rows show their odds until their player joins again.
+- The TURRETS button and header show the Frog King with the switch on (`castle/turrets/turrets-button.jpg`). Tests: `tools/turrets/switch_tests.luau` (switch on and off).
+
+### New turrets, group 3a, first half (2026-12-31, in `src/`, not in Studio yet; D40)
+CastleGiant, TwoDoors (Divine), DragonEgg, WeatherJar (Celestial), Copycat (Cosmic); pictures and critique: `castle/turrets/group-3a.jpg` to `group-3a-4.jpg`, `NOTE.md`.
+45 of the 54 are built.
+- **Castle Giant:** an arm of stone that punches from under the ground. Two of one player's on the same tower (`t:Others`) wake it up: a face on the wall between them, and they clap.
+- **Two Doors:** the player places the second door in the lane (`Act.Ask` Spot). A carpet pulls them in at one, the other spits them out; paid from Grit's Move.
+- **Dragon Egg:** hatches after 5 waves, grows every 10, circles the castle from 50. How old it is goes along into the bag and the checkpoint (`Act.Keep`); a destroyed one is gone.
+- **Weather Jar:** a click on it picks hail, snow, wind or thunder (`Act.Ask` Pick).
+- **Copycat:** becomes the turret beside it (`t:Copy`) with its own DPS and purse; clients draw the copy (`TurretFx.Copies`, attributes `Copy`, `CopyShow`, `Copy_<name>`). Alone it paints.
+- Engine: `t:Others`, `t:Outside`, `t:Copy`, `Act.Keep`, `TurretActs:Ask` behind the RemoteFunction `Remotes.TurretAsk` (owner, distance and answer are checked by the server);
+  tests `tools/turrets/own_tests.luau`. Hot Potato and Hungry Chest got small touch-ups (easier to see on a phone, no flicker).
+
+### New turrets, group 3b, first half (2026-12-31, in `src/`, not in Studio yet; D40)
+HauntedOrgan, TornadoJar (Divine), ChessMaster, RewindClock, PopUpBook (Celestial); pictures and critique: `castle/turrets/group-3b.jpg`, `group-3b-2.jpg`,
+`group-3b-3.jpg`, `NOTE.md`. Bench: 0.84 to 1.17 of their DPS on hordes, 0.52 to 0.69 against a lone boss.
+- **Shows as big as the lane, laid on the ground:** the chess board (64 x 64 studs), the clock's dial (56 across), the book (52 x 44, `TurretFx.PopUpPages`: six pages, one a wave
+  by the wave's number). They move when the crowd is somewhere else. At most 156 parts move in a frame (Ghost Train 206).
+- **Tornado Jar takes in what others leave:** burning monsters make it burn, soaked ones a waterspout, snowballs a blizzard, logs whirl along (looks and marks; it is paid from its
+  own DPS). It finds logs and snowballs through `TurretActs:Get`.
+- **Rewind Clock:** every 12 ticks those on the dial walk back the way they came, up to 24 studs, at most 30 at once, paid from Grit's Move; not bosses.
+- Tools: `tools/turrets/planes.luau <Id ...>` finds two colours in one plane where it can be seen (flicker; 39 of the 40 are clean, Hungry Chest is being fixed), `pair_tests.luau` runs two turrets together; `turret_tests` fails when an act's own
+  field has the name of an engine call.
+- Genie Lamp: the fist has a gold cuff and a fading arm of smoke.
+
 ### New turrets, the first 19 seen from the wall (2026-12-31, in `src/`, not in Studio yet; D40)
 The player stands behind the turrets, so every new one is also looked at from there (`CAM="20,24,34" tools/turrets/pictures.sh fight <Id>`); before and after:
 `castle/turrets/from-the-wall.jpg`. Eight had a blank or odd back; the shows of Spring Glove, Tube Man, Snowball Roller and Giant Yo-Yo went through the wall at close

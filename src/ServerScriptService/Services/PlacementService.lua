@@ -626,6 +626,11 @@ local function cellFracs(o)
 	return t
 end
 
+-- a turret that keeps what it has become in the bag too (Act.Keep: the dragon out of its egg)
+local function keptAct(o)
+	return o.Item.Act and o.Item.Act.Keep and o.Entry.Act or nil
+end
+
 local function sumCells(o)
 	local s = 0
 	for _, c in ipairs(o.Cells) do
@@ -1204,7 +1209,7 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 		local e = obj.Entry
 		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
 			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(obj),
-			RunStatId = e.RunStatId }) -- placed again later, it keeps its Run Stats damage (RunStatsService)
+			RunStatId = e.RunStatId, Act = keptAct(obj) }) -- placed again later, it keeps its Run Stats damage (RunStatsService)
 	end
 	emit(removedListeners, obj)
 	if obj.Owner then task.defer(function() self:SyncLimits(obj.Owner) end) end
@@ -1632,7 +1637,7 @@ function PlacementService:Swap(player, uid, placedId)
 	local e = o.Entry
 	local back = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
 		HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(o),
-		RunStatId = e.RunStatId } -- keeps its Run Stats damage (RunStatsService)
+		RunStatId = e.RunStatId, Act = keptAct(o) } -- keeps its Run Stats damage (RunStatsService)
 	self:Remove(o, false)
 	local ok, msg = self:Place(player, uid, spec, true)
 	local returned = RunPlayerService:AddItem(player, back)
@@ -1903,8 +1908,9 @@ end
 
 -- Re-creates placed things from Serialize data (no inventory needed). The ground comes first, then up the stacks (a
 -- fortress before what stands on its deck), then the turrets on their hosts, once the rooms under stacked pieces are
--- cut down to the deck.
-function PlacementService:Restore(player, list)
+-- cut down to the deck. An old turret (before GameConfig.NewTurrets) comes back as the new one that stands in for it in
+-- this world (ItemCatalog.StandIn), at its place, or into the bag if that one doesn't fit there.
+function PlacementService:Restore(player, list, world: number?)
 	local made = {}
 	local order = {}
 	for i, e in ipairs(list) do
@@ -1927,9 +1933,9 @@ function PlacementService:Restore(player, list)
 			decked = true
 			self:FlushDecks()
 		end
-		local item = ItemCatalog.Get(e.ItemId)
+		local item = ItemCatalog.Get(e.ItemId) or ItemCatalog.StandIn(e.ItemId, world)
 		if item then
-			local entry = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac),
+			local entry = { ItemId = item.Id, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac),
 				CellFracs = type(e.CellFracs) == "table" and e.CellFracs or nil, Uid = HttpService:GenerateGUID(false),
 				Act = type(e.Act) == "table" and e.Act or nil }
 			local host = e.Host and made[e.Host]
