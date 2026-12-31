@@ -278,6 +278,10 @@ function Body.Timber(f, what, at, orn)
 			f.stone("Trim", m + 3 - i, m + 3 - i, P.Low + i, P.Low + i, soft)
 		end
 		f.course("Trim", P.Mid, 1, 3, 5, soft)
+	elseif f.Round then -- a facet of a round tower: one post (the next facet has the other), a rail, one brace, by turns / and \
+		f.stone("Trim", 0, 0, P.Low, P.High, beam)
+		slant(f.Round % 2 == 1 and 1 or f.N - 1, f.Round % 2 == 1 and 1 or -1, P.Low, P.Mid - P.Low)
+		f.stone("Trim", 1, f.N - 1, P.Mid, P.Mid, soft)
 	elseif f.N >= 3 then -- a panel between two posts, a rail across, braces
 		f.both("Trim", 0, 0, P.Low, P.High, beam)
 		if f.N >= 5 then
@@ -658,6 +662,7 @@ end
 
 local function facet(L, styleName, j, what, orn)
 	local f, g = Lay.Face(L, { N = WIDE }), Lay.Face(L, { N = WIDE, Z = 1, Out = BACK })
+	f.Round = j
 	Body[styleName](f, what, 1, orn)
 	Crown[styleName](f)
 	inside(g, styleName, what, 1)

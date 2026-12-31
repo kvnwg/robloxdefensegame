@@ -53,13 +53,14 @@ do -- what the castle code uses and that file doesn't have
 end
 
 local process = require("@lune/process")
-local PART, PARTS = (process.args[1] or "1/1"):match("^(%d+)/(%d+)$")
+local FILM = process.args[1] == "film" -- film out.json: no checks, but moments of a fight for the Ring castle as scenes for render.js
+local PART, PARTS = (FILM and "1/9999" or process.args[1] or "1/1"):match("^(%d+)/(%d+)$")
 PART, PARTS = tonumber(PART), tonumber(PARTS)
 assert(PART and PART >= 1 and PART <= PARTS, "the argument is k/n, such as 2/4")
 local turn, taken = 0, 0
 local function mine() -- is the next piece of work this share's?
 	turn += 1
-	local yes = turn % PARTS == PART - 1
+	local yes = not FILM and turn % PARTS == PART - 1
 	if yes then taken += 1 end
 	return yes
 end
@@ -1710,6 +1711,77 @@ for _, how in ipairs({ { Name = "baked", Baked = true, Level = 10 }, { Name = "m
 	check(drawn(W) == 0 and W:Idle(), ("%s: %d things left at the end"):format(name, drawn(W)))
 	clean(W, name)
 	print(name .. ": a grate and bars go up and down, whole and broken; lids; nothing left")
+end
+
+if FILM then
+	local W = world({ Level = 10 })
+	W.OnScreen = true
+	W.Camera.CFrame = CFrame.new(0, 42, 100)
+	local rows, scenes = W.Data.Samples[process.args[3] or "Ring"], {}
+	local own = {}
+	for i, q in ipairs(rows) do own[i] = { table.unpack(q, 1, 7) } end
+	own.Open = rows.Open
+	for _, i in ipairs({ 20, 21, 22, 23 }) do if process.args[3] == nil then own[i][7] = "Pointed" end end
+	local models = W:Castle(own)
+	until_(W, 60, function() return atRest(W) end)
+	local function shot(name)
+		local out = {}
+		for p in pairs(W.Workspace:FindFirstChild("CastleCubes").Raw.Kids) do
+			local cf = p.CFrame
+			if cf and p.Name ~= "RoomLight" and p.ClassName ~= "Folder" and p.Transparency ~= 1 and cf.Position.Y < AWAY then
+				local right, up, back = cf.RightVector, cf.UpVector, -cf.LookVector
+				local x, y, z = math.asin(math.clamp(-back.Y, -1, 1)), math.atan2(back.X, back.Z), math.atan2(right.Y, up.Y)
+				if math.abs(x) + math.abs(z) < 1e-4 then x, z = nil, nil end
+				for _, b in ipairs(p.Boxes or { { 0, 0, 0, p.Size.X, p.Size.Y, p.Size.Z, p.Color } }) do
+					local at = cf * Vector3.new(b[1], b[2], b[3])
+					local c = b[7]
+					table.insert(out, { at.X, at.Y, at.Z, b[4], b[5], b[6], ("#%02x%02x%02x"):format(c.R * 255 + 0.5, c.G * 255 + 0.5, c.B * 255 + 0.5), p.Material == W.Pool.Glow, y + (b[9] or 0), x, z })
+				end
+			end
+		end
+		scenes[name] = out
+		print(name, #out)
+	end
+	shot("Whole")
+	local hit = { 1, 2, 3, 4, 5, 22, 23 }
+	for k, i in ipairs(hit) do hurt(models[i], ({ 0.5, 0.35, 0.6, 0.2, 0.45, 0.6, 0.5 })[k], k) end
+	W:Run(0.3)
+	shot("Hit")
+	W:Run(0.35)
+	shot("Hit2")
+	W:Run(4)
+	shot("Broken")
+	models[2]:SetAttribute("Health", 10)
+	W:Run(4)
+	shot("Bit")
+	-- the tower's lower half breaks, and what stands on it comes down
+	hurt(models[1], 0, 1)
+	W:Run(0.55)
+	shot("Topple")
+	local up = models[21]
+	up:SetAttribute("FallDrop", 12)
+	up:SetAttribute("FallAt", W.Workspace:GetServerTimeNow())
+	up.PrimaryPart.CFrame *= CFrame.new(0, -12, 0)
+	W:Run(0.32)
+	shot("Fall")
+	W:Run(0.3)
+	shot("Land")
+	W:Run(4)
+	shot("Down")
+	up:SetAttribute("FallDrop", -12)
+	up:SetAttribute("FallAt", W.Workspace:GetServerTimeNow())
+	up.PrimaryPart.CFrame *= CFrame.new(0, 12, 0)
+	for _, i in ipairs(hit) do models[i]:SetAttribute("Health", 1000) end
+	W:Run(0.6)
+	shot("Back1")
+	W:Run(0.8)
+	shot("Back2")
+	W:Run(0.8)
+	shot("Back3")
+	W:Run(6)
+	shot("Again")
+	require("@lune/fs").writeFile(process.args[2], require("@lune/serde").encode("json", scenes))
+	process.exit(0)
 end
 
 ------------------------------------------------------------------------------------------ 9. what the build screen does to parts

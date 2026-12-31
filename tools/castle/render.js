@@ -2,6 +2,7 @@
 // light, sun shadows, nothing else) so it doesn't look better than the game will. three and playwright stay out of the
 // repo: `npm i three@0.169` in a scratch folder, then
 //   NODE_PATH=$(npm root -g) node tools/castle/render.js <scratch folder> <castle.json> "scene|out.jpg|w|h|cam|target|fov|men|night" ...
+// a box = x, y, z, size, colour, glows, its turn (and its tilts)
 // men = "x,z,y;..." figures as big as a player; night = 1: moonlight, only what glows is bright
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [root, json, ...shots] = process.argv.slice(2);
@@ -16,7 +17,7 @@ const g = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshStandardMaterial({
 const unit = new T.BoxGeometry(1, 1, 1), UP = new T.Vector3(0, 1, 0);
 for (const neon of [false, true]) { const L = S.boxes.filter(b => b[7] === neon); if (!L.length) continue;
   const m = new T.InstancedMesh(unit, neon ? new T.MeshBasicMaterial({ toneMapped: false }) : new T.MeshStandardMaterial({ roughness: .9 }), L.length), M = new T.Matrix4(), q = new T.Quaternion();
-  L.forEach((b, i) => { m.setMatrixAt(i, M.compose(new T.Vector3(b[0], b[1], b[2]), b[8] ? q.setFromAxisAngle(UP, b[8]) : q.identity(), new T.Vector3(b[3], b[4], b[5]))); m.setColorAt(i, new T.Color(b[6])); }); m.castShadow = !neon; m.receiveShadow = !neon; m.frustumCulled = false; scene.add(m); }
+  L.forEach((b, i) => { m.setMatrixAt(i, M.compose(new T.Vector3(b[0], b[1], b[2]), b[9] || b[10] ? q.setFromEuler(new T.Euler(b[9], b[8], b[10], 'YXZ')) : b[8] ? q.setFromAxisAngle(UP, b[8]) : q.identity(), new T.Vector3(b[3], b[4], b[5]))); m.setColorAt(i, new T.Color(b[6])); }); m.castShadow = !neon; m.receiveShadow = !neon; m.frustumCulled = false; scene.add(m); }
 const man = (x, z, y = 0) => { const B = (px, py, pz, w, h, d, c) => { const m = new T.Mesh(unit, new T.MeshStandardMaterial({ color: c, roughness: .8 })); m.position.set(x + px, y + py, z + pz); m.scale.set(w, h, d); m.castShadow = m.receiveShadow = true; scene.add(m); }; B(-.5, 1, 0, .95, 2, 1, '#2b3a55'); B(.5, 1, 0, .95, 2, 1, '#2b3a55'); B(0, 3, 0, 2, 2, 1, '#ff8a1f'); B(-1.5, 3, 0, .95, 2, 1, '#f2c095'); B(1.5, 3, 0, .95, 2, 1, '#f2c095'); B(0, 4.6, 0, 1.2, 1.2, 1.2, '#f2c095'); };
 for (const p of S.men || []) man(...p);
 const cam = new T.PerspectiveCamera(S.fov, W / H, .5, 900); cam.position.set(...S.cam); cam.lookAt(...S.at);
