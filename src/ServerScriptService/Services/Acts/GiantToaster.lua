@@ -1,5 +1,6 @@
 -- Giant Toaster (Shared.Turrets.GiantToaster): the lever goes down, two slices pop out and fly side by side into the crowd, where
--- they roll on along the ground. Whoever they roll into gets a knock and burns.
+-- they roll on along the ground (or over a roof, at those who hover there). Whoever they roll into gets a knock and burns. When both would pass
+-- whoever they are for, one goes straight at them.
 -- Shows: Push(seconds until they pop); Pop(from, seconds in the air, how high, the way each rolls: from, to, from, to, seconds
 --   they roll). A slice rolls over everybody, only a wall stops it.
 -- Piloted (Act.Pilot): the pilot holds the lever down and lets go. Golden: burning slices that roll far, and the next bread toasts quicker.
@@ -8,6 +9,7 @@
 -- Shows: Down(how much quicker it toasts); Toast("Golden" | "Early" | "Late", from, seconds in the air, how high, the ways, seconds they roll,
 --   golden ones in a row).
 local RS = game:GetService("ReplicatedStorage")
+local ActAim = require(RS.Shared.Util.ActAim)
 local ActPath = require(RS.Shared.Util.ActPath)
 local PilotMath = require(RS.Shared.Util.PilotMath)
 local V3 = Vector3.new
@@ -15,6 +17,25 @@ local GiantToaster = {}
 
 function GiantToaster.Start(t)
 	t.Toast = {}
+end
+
+-- would the pair meet anybody round here, so far to the side?
+local function meets(t, mid, dir, side, roll, shift): boolean
+	local A = t.A
+	for i = -1, 1, 2 do
+		local at = mid + side * (shift + i * A.Apart / 2) + V3(0, A.Radius, 0)
+		if #t:Along(at - dir * roll * 0.35, at + dir * roll * 0.65, 2 * A.Radius) > 0 then return true end
+	end
+	return false
+end
+
+-- the way of a slice for whoever is at `at`: it comes down `back` studs before them
+local function rolls(t, at, dir, back, roll)
+	local A = t.A
+	local floor, built = ActAim.Floor(t, at)
+	if not built then return t:Path(t:Ground(at.X - dir.X * back, at.Z - dir.Z * back), dir, roll, A.Radius, 0) end
+	local from = ActAim.Floor(t, at - dir * back)
+	return ActAim.Roof(t, math.abs(from.Y - floor.Y) < 0.6 and from or floor, dir, roll, A.Radius)
 end
 
 -- two slices off to a point, roll = studs they go on; kind: how a piloted one was toasted. Returns what the show needs.
@@ -27,13 +48,15 @@ local function send(t, target, aim, seconds, roll, kind)
 	if target and target.Facing and not target.Target then off += target.Facing * (target.Speed * air) end
 	local dir = off.Magnitude > 0.5 and off.Unit or t.Front
 	local side = V3(-dir.Z, 0, dir.X)
+	local mid = ActAim.Floor(t, aim)
+	local shift = target and not meets(t, mid, dir, side, roll, 0) and A.Apart / 2 or 0
 	-- they come down a little before the crowd's middle and roll through it
 	local far = math.max(off.Magnitude - roll * 0.35, 2)
 	local shot = t:Shot(t:Budget(seconds))
 	local now, ways = os.clock(), {}
 	for i = -1, 1, 2 do
-		local at = muzzle + dir * far + side * (i * A.Apart / 2)
-		local way = t:Path(t:Ground(at.X, at.Z), dir, roll, A.Radius, 0)
+		local at = V3(muzzle.X, aim.Y, muzzle.Z) + dir * off.Magnitude + side * (shift + i * A.Apart / 2)
+		local way = rolls(t, at, dir, off.Magnitude - far, roll)
 		table.insert(ways, way[1])
 		table.insert(ways, way[#way])
 		table.insert(t.Toast, { Shot = shot, Way = way, Length = ActPath.Length(way), Lands = now + air, Kind = kind })
@@ -48,7 +71,7 @@ end
 
 function GiantToaster.Act(t)
 	local A = t.A
-	local target, aim = t:Pick("Pack", 7)
+	local aim, target = ActAim.Thick(t, 7)
 	if not aim then return nil end
 	t:Aim(aim)
 	t:Show("Push", A.Push)

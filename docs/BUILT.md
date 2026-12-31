@@ -498,7 +498,11 @@ roofs, doorways anywhere along a side, hatches with ladders, bars and lids while
 - **Few parts** (commit dd20fc0): only what is being hit is drawn stone by stone, the rest of a broken part is merged again about 2 s after its last hit; parts far away or over the limit crumble in bigger bites
   (every 2 s, phone 4 s); chips and dust answer every hit at once. 60 parts, a third half broken: at rest 730 parts on Normal, 669 on a phone (was 4,628 and 4,041); six parts being hit 1,580 and 936.
   Knobs: `Data.CastleParts` `Bake` and `Quality`. ADMIN "Cube test" prints what a merge really takes.
-- **Known:** towers and gates are empty inside (being furnished); bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000).
+- **Furnished towers and gates** (6876c0c; `Shared.Furniture.Tower`, `Guard`; `castle/furniture/towers.jpg`): round doorways and hatches, ways at least 4 studs wide; a gate gets a guard post against its side
+  walls. No barrels, crates, lamps or lanterns: `furniture_tests` fails any. Stone brackets under what sticks out, six faces of wall by seed, gold on marble only at foot, windows, doors and top.
+- **Rebuild after a wave** (same commit; dd20fc0 had two faults): parts with room come back stone by stone, the others a wall, floor or roof at a time, all of 20 parts in about 2.5 s; a broken part far away
+  can't freeze any more. `inside_tests.luau` lays out every tower and gate; `tools/castle/bake_furniture.luau` bakes the furniture. 145 looks a style, 580 in all.
+- **Known:** bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000).
 
 ### Turrets that work together: coats and set-offs (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Combos = false`)
 Plan, table of all 54 turrets, rooms and limits: `castle/COMBOS.md`; pictures `castle/combos/`. A monster wears one coat at a time (Burning, Wet, Frosted, Tarred); another turret sets it off: heavy things break the ice (a log in
@@ -607,6 +611,9 @@ built. Bench: 0.82 to 1.07 of their DPS on hordes, 0.59 to 0.72 against a lone b
 - **Alone:** every Divine or rarer turret cleared Grasslands waves 15, 65, 99 and 100 in the real wave code (321 runs, at night, from the roof and the ground).
 - **Reaching everybody:** what works along the ground also reaches a flyer above it (`TurretActs` touches). Chess Master and Pop-Up Book go up over their own roof when most hover there
   (`Util.ActAim` Over, Thick), the Tornado Jar climbs over its own building (`castle/turrets/over-the-roof.jpg`).
+- **Seven with blind spots, closed** (f9b852b): Giant Toaster sends a slice straight at a lone small monster; Log Roller, Snowball Roller, Giant Yo-Yo and Toaster also roll over roofs at flyers; a hen that can't
+  reach a flyer leaves her egg under it; the Rewind Clock's dial goes up on the roof too (`ActAim` Floor, Roof, Deck; `ChickenCoop.Flutter`). Spring Glove watches its target for 0.3 s (`Watch`) and leads by the
+  pace it saw: 18 to 22 of 22 punches land, was 1 to 3. All 54 now reach a lone monster everywhere round and over an 8 stud building.
 - The trait Explosive on a new turret: +10% damage and blasts 30% wider (`Traits` Act, `Stats.Blast`). `TurretPower.Placed` ranks a grown Dragon Egg by what it has grown to.
 - Tools: `tools/balance/act_fit.py`, `act_share.luau`; `tools/turrets/replay.luau`.
 - `Util.ItemCatalog`: with the switch on the 88 old turrets are only in `ItemCatalog.Old`, so every list, roll, bag and admin tab treats them as removed items; `StandIn(id, world)`

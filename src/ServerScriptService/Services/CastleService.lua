@@ -717,7 +717,7 @@ local function newPart(player, want, n)
 	part.Style, part.Roof = lookOf(want, part)
 	part.Seed = st.Next + n - 1
 	local S = Grid.Shape(part.Shape)
-	if S and (S.Body == "Round" or S.Body == "Hollow") and not S.Ends then
+	if S and (S.Body == "Round" or S.Body == "Hollow") then -- (a gate becomes a guard post: Util.CastleFurniture.ThemeFor)
 		part.Theme = themeOf(part.Seed) or ""
 	end
 	return part

@@ -69,6 +69,9 @@ local moved = {} -- [rec] = true: its box may be somewhere else, or it has just 
 local connection, wake = nil, nil
 local clock = 0 -- seconds this has run
 local quality = Data.Quality.Normal
+local builders, under = 0, 0 -- parts that build themselves up or wait for their turn; those that have begun
+local turns = 0 -- (see turn)
+local behind = 0 -- seconds the part that has waited longest for its tick is late
 
 ---------------------------------------------------------------- quality
 local qualityName, qualityAt = "Normal", -math.huge
@@ -109,6 +112,9 @@ end
 --   Falls = cubes that fall once that is shown, Want = the looks it should have (arguments for CastleParts.Plan), New = { Plan,
 --   Cubes?, Order?, Since }, Thinking = the job that works out its Order: it stays as it is meanwhile, Drop = studs it is over its place, Fall = { From, T }, Come = it is to come down from above, Held,
 --   Raised = rows its grate is up; the rest is Draw's }
+--   while it builds itself up (turn, build): Asked = since when it wants to, Turn = its place in the line, Begun, ByLook = look by
+--   look (Looks = those to come, Lacks = { [look] = true }), InSteps = like one that is hit, Late = its ticks come late, Rise,
+--   RiseHead, RiseTime, Owed = cubes (by look: the share of the time) it is due
 local falls = 0 -- cubes in all the Falls
 local function wipe(rec)
 	Movers.Drop(rec)
@@ -309,7 +315,7 @@ end
 
 -- picks the next `extra` cubes to go; those that will fly light up for a tick. dt = seconds since its last turn
 local function crumble(rec, extra, seen, dt)
-	rec.Rising = false
+	rec.Rising, rec.Asked = false, nil
 	if not rec.Order or rec.Changed then
 		if extra < rec.Count then return hunger(rec) end
 		local all = { Last = 0 } -- all of it goes: in any order
@@ -391,50 +397,152 @@ local function crooked(rec) -- the next ones to go sit loose
 	end
 end
 
-local function build(rec, missing, seen, dt)
-	rec.Rising = true
-	for i in pairs(rec.Crooked) do -- what sat loose sits right again
-		Draw.Back(rec, i)
-		rec.Crooked[i] = nil
+-- How a broken part builds itself up: stone by stone where there is room for that, the nearest first; where there is none (a whole
+-- castle comes back after the wave, a phone) look by look, each at once and with a few of its cubes flying in. Those start one
+-- after the other. -> true: it is its turn
+local function turn(rec, missing, seen): boolean
+	if not rec.Asked then
+		rec.Asked = clock
+		rec.Turn, rec.Late, rec.Begun = turns, false, false
+		turns = (turns + 0.618) % 1
 	end
-	local cubes = rec.Cubes
-	if not rec.Rise then
-		local there = table.clone(rec.Present)
-		for i in pairs(rec.Up) do there[i] = true end
-		rec.Rise, rec.RiseHead, rec.Owed = CastleParts.Rise(cubes, there), 1, 0
-		rec.Rate = #rec.Rise / max(RB.Seconds - RB.Fly, 0.1)
+	local waited = clock - rec.Asked
+	rec.ByLook, rec.InSteps = false, false
+	if behind > RB.Late and under >= RB.AtOnce and not rec.Begun then return false end
+	if rec.Full or rec.Late or not seen then rec.ByLook = true return true end
+	if waited < rec.Away / RB.Spread then return false end
+	if Draw.Fits(rec) then return true end
+	rec.ByLook = waited >= RB.Wait * rec.Turn
+	return rec.ByLook
+end
+
+local function lookOf(rec, i): number
+	return rec.Plan.Sections[rec.Cubes.SectionOf[rec.Cubes.Of[i]]].Look
+end
+
+local function looksOf(rec) -- those it lacks something of, in the order their last cube would come: { { cubes, Look, End = share of the time } }
+	local at, list, all = {}, {}, 0
+	for n, i in ipairs(rec.Rise) do
+		local l = lookOf(rec, i)
+		local own = at[l]
+		if not own then
+			own = { Look = l }
+			at[l] = own
+			list[#list + 1] = own
+		end
+		own[#own + 1], own.Last = i, n
 	end
-	rec.Owed += rec.Rate * dt
-	local k = min(missing, floor(rec.Owed), #rec.Rise - rec.RiseHead + 1)
-	rec.Owed -= k
-	-- (a cube that has landed is a part of its own for a while, longer on a slow machine: no more fly than there is room for then)
-	local fly = rec.Full and 0 or min(flyers(k, seen), max(0, Draw.Most * BR.Rising - Draw.Singles - Movers.Count()))
-	local cells = cubes.Cells
-	for q = 1, k do
-		local i = rec.Rise[rec.RiseHead]
-		rec.RiseHead += 1
-		if flies(q, k, fly) then
-			local o = Draw.CubePart(rec, i, false)
-			-- out of the ground outside the nearest side
-			local lx, lz = (cubes.PX[i] + 0.5 - cells[1] / 2) * CUBE, (cubes.PZ[i] + 0.5 - cells[3] / 2) * CUBE
-			local hx, hz = cells[1] * CUBE / 2, cells[3] * CUBE / 2
-			local far = rand:NextNumber(RB.From[1], RB.From[2])
-			if hx - math.abs(lx) < hz - math.abs(lz) then
-				lx = (lx < 0 and -1 or 1) * (hx + far)
-			else
-				lz = (lz < 0 and -1 or 1) * (hz + far)
-			end
-			local from = rec.CF * Vector3.new(lx + rand:NextNumber(-1, 1), 0, lz + rand:NextNumber(-1, 1))
-			rec.Up[i] = true
-			rec.Flying += 1
-			Movers.Fly(o, from.X, rec.Floor - CUBE / 2, from.Z, Draw.CubeCF(rec, i), rand:NextNumber() * BR.Tick, rec, i)
-		else
-			rec.Present[i] = true
-			rec.Count += 1
-			rec.Changed = true
+	table.sort(list, function(a, b) return a.Last < b.Last end)
+	for _, own in ipairs(list) do -- (a big one takes longer than a small one, but not as much as it is bigger)
+		all += math.sqrt(#own)
+		own.End = all
+	end
+	for _, own in ipairs(list) do own.End /= all end
+	return list
+end
+
+-- What sat loose sits right again. In a look that is to come (rec.Lacks) it does so with that look: until then it would only be
+-- more stones of its own to draw
+local function straight(rec)
+	for i in pairs(rec.Crooked) do
+		if not rec.Lacks or not rec.Lacks[lookOf(rec, i)] then
 			Draw.Back(rec, i)
+			rec.Crooked[i] = nil
 		end
 	end
+end
+
+local function flyIn(rec, i, delay, owner) -- a cube comes out of the ground outside the nearest side
+	local cubes = rec.Cubes
+	local cells = cubes.Cells
+	local o = Draw.CubePart(rec, i, false)
+	local lx, lz = (cubes.PX[i] + 0.5 - cells[1] / 2) * CUBE, (cubes.PZ[i] + 0.5 - cells[3] / 2) * CUBE
+	local hx, hz = cells[1] * CUBE / 2, cells[3] * CUBE / 2
+	local far = rand:NextNumber(RB.From[1], RB.From[2])
+	if hx - math.abs(lx) < hz - math.abs(lz) then
+		lx = (lx < 0 and -1 or 1) * (hx + far)
+	else
+		lz = (lz < 0 and -1 or 1) * (hz + far)
+	end
+	local from = rec.CF * Vector3.new(lx + rand:NextNumber(-1, 1), 0, lz + rand:NextNumber(-1, 1))
+	Movers.Fly(o, from.X, rec.Floor - CUBE / 2, from.Z, Draw.CubeCF(rec, i), delay, owner, i)
+end
+
+local function comes(rec, i)
+	rec.Present[i] = true
+	rec.Count += 1
+	rec.Changed = true
+	Draw.Back(rec, i)
+end
+
+local function build(rec, missing, seen, dt)
+	rec.Rising = true
+	if not rec.Asked then Draw.Raise(rec) end
+	local cubes = rec.Cubes
+	if dt >= RB.Late then rec.Late = true end -- (a slow machine doesn't get round to all of them: stone by stone is too much)
+	if (rec.Full or rec.Late) and not rec.ByLook and not rec.InSteps and rec.Flying == 0 then rec.Rise = nil end
+	if not rec.Rise then
+		if not turn(rec, missing, seen) then return end
+		local there = table.clone(rec.Present)
+		for i in pairs(rec.Up) do there[i] = true end
+		rec.Rise, rec.RiseHead, rec.Owed, rec.Looks, rec.Lacks = CastleParts.Rise(cubes, there), 1, 0, nil, nil
+		if rec.ByLook then
+			rec.Looks = looksOf(rec)
+			-- (its health isn't all back, and what is doesn't make one look: in steps, like one that is hit)
+			if #rec.Looks == 0 or #rec.Looks[1] > missing then rec.ByLook, rec.Looks, rec.InSteps = false, nil, true end
+		end
+		if rec.Looks then
+			rec.Lacks = {}
+			for _, own in ipairs(rec.Looks) do rec.Lacks[own.Look] = true end
+		end
+		under += 1
+		rec.Begun = true
+		rec.RiseTime = max((builders > RB.Few and RB.Quick or RB.Seconds) - RB.Fly, 0.1)
+	end
+	if rec.InSteps then rec.Rising = false end
+	local time, k = rec.RiseTime, 0
+	if rec.Looks then
+		rec.Owed += dt / time -- (the share of the time that is over)
+		local own = rec.Looks[rec.RiseHead]
+		while own and rec.Owed >= own.End and #own <= missing - k do
+			for _, i in ipairs(own) do comes(rec, i) end
+			rec.Lacks[own.Look] = nil
+			k += #own
+			rec.RiseHead += 1
+			own = rec.Looks[rec.RiseHead]
+		end
+		if own and #own > missing - k then rec.Rise = nil end
+		for n = rec.RiseHead, #rec.Looks do -- those that come next: a few cubes get there with them
+			own = rec.Looks[n]
+			local left = (own.End - rec.Owed) * time
+			if left > RB.Fly + BR.Tick then break end
+			if not own.Out then
+				own.Out = true
+				local fly = flyers(#own, seen)
+				for q, i in ipairs(own) do
+					if flies(q, #own, fly) then flyIn(rec, i, max(0, left - RB.Fly) + rand:NextNumber() * BR.Tick, nil) end
+				end
+			end
+		end
+	else
+		rec.Owed += #rec.Rise / time * dt
+		k = min(missing, floor(rec.Owed), #rec.Rise - rec.RiseHead + 1)
+		rec.Owed -= k
+		-- (a cube that has landed is a part of its own for a while, longer on a slow machine: no more fly than there is room for then)
+		local fly = (rec.Full or rec.Late or rec.InSteps) and 0 or min(flyers(k, seen), max(0, Draw.Most * BR.Rising - Draw.Singles - Movers.Count()))
+		for q = 1, k do
+			local i = rec.Rise[rec.RiseHead]
+			rec.RiseHead += 1
+			if flies(q, k, fly) then
+				rec.Up[i] = true
+				rec.Flying += 1
+				flyIn(rec, i, rand:NextNumber() * BR.Tick, rec)
+			else
+				comes(rec, i)
+			end
+		end
+	end
+	straight(rec)
 	rec.Built = true
 	if seen and k > 0 then Fx.Built(rec.CF.Position) end
 end
@@ -533,7 +641,8 @@ local function tick(rec): boolean
 		end
 		return false
 	end
-	rec.Rising = false
+	rec.Rising, rec.Asked = false, nil
+	if #rec.Old > 0 then return false end -- (drawn anew where it isn't whole)
 	if rec.Count < rec.N and rec.Count > 0 and rec.SetMark ~= rec.Mark then
 		local mark = rec.Mark
 		rec.SetMark = mark
@@ -758,7 +867,14 @@ local function step(dt: number)
 		-- (what waits for a mesh of what is left of it doesn't wait any longer when nothing is left)
 		if rec.Sec and (not rec.More or rec.Full or rec.Waiting and rec.Count > 0 and health(rec) <= 0) and not rec.Fall and clock >= rec.Next then due[#due + 1] = rec end
 	end
+	builders, under = 0, 0
+	for rec in pairs(busy) do
+		if rec.Asked then builders += 1 end
+		if rec.Asked and rec.Rise then under += 1 end
+	end
+	if builders == 0 then turns = 0 end
 	if #due > 1 then table.sort(due, late) end
+	behind = due[1] and clock - due[1].Next or 0
 	for _, rec in ipairs(due) do
 		if os.clock() > Draw.Till then break end
 		rec.Next = clock + (rec.Steps and (rec.Dull and BR.FarStep or BR.Step) or BR.Tick)

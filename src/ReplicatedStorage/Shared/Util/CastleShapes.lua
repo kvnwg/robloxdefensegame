@@ -5,15 +5,17 @@
 --   CastleShapes.Of(shape, style, variant, ways) -> { { Name, Lay = function(pause?) -> what it is laid as, Turn, X, Z, Top?, Lift? } }
 --     A look is turned round its cell corner 0, 0 by quarter turns (front to right side to back) and then moved by X, Z cells: Place
 --     Top = it rises above the part. Lift = the rows it can slide up (a gate's grate)
+--   CastleShapes.Variant(shape, seed) -> variant     which of its looks a part has, by its number (attribute Seed)
 --   CastleShapes.Place(entry, x, z) -> x, z          a point of the look (cells) -> of the part
 --   CastleShapes.Frames(shape) -> { [f] = frame }    the turned grids of a part (Util.CastleLay), nil when it has none
+--   CastleShapes.Openings(shape, style, variant, ways) -> its doorways and windows as seen from inside, for the furniture
 --   ways = what Util.CastleWays works out for a part (Cuts), and what lies beside it (Util.CastleSeams), in the part's own space:
 --     Doors = { { side, first cell } }, Up, Down = hatches { { x, z, Lean = } } (Lean: the side its ladder leans on, nil = it
 --     stands free), Rails, Covered, Free = where there are no battlements, Pointed = a roof,
 --     Joins = { [side] = { { a, b } } } = where a part of the same storey touches it (cells a to b - 1 along that side; nil = it
 --       stands alone), Eaves = where a roof reaches out (Util.CastleSeams; nil = all round), Walled = { { side, first cell } } =
 --       doorways that were walled up, Legs = { { x, 0 or 1 } } = pairs of legs under a bridge, from x on (0) or up to it (1),
---       Bare = nothing on top at all
+--       Bare = nothing on top at all, Juts = where the part over it sticks out, High = it doesn't stand on the ground
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local Masonry = require(script.Parent:WaitForChild("CastleMasonry"))
@@ -382,8 +384,60 @@ end
 
 ---------------------------------------------------------------- the shapes
 local Shape = {}
+local doorsOn
 
-local function doorsOn(ways, s: number, w: number, d: number)
+-- brackets under a part that sticks out over this one
+local function jetties(add, styleName: string, ways, S)
+	local w, d = S.Cells[1], S.Cells[3]
+	for s = 1, 4 do
+		local n = (s == 1 or s == 3) and w or d
+		for _, j in ipairs(ways.Juts and ways.Juts[s] or {}) do
+			local long = j[2] - j[1]
+			local from = fromLeft(s, j[1], long, w, d)
+			local far, deep, name, same = {}, 0, {}, 0
+			for u = 0, long - 1 do
+				local r = j[3]
+				if j[4] then -- a round tower's edge
+					local t = from + u + 0.5 - (s <= 2 and j[4] or n - j[4])
+					r = min(r, max(0, floor(math.sqrt(max(0, B.Shapes.TowerRound.Cells[1] ^ 2 / 4 - t * t)) - j[5] - 0.2)))
+				end
+				if r == far[u] then same += 1 else
+					if u > 0 then table.insert(name, same .. "x" .. far[u]) end
+					same = 1
+				end
+				far[u + 1], deep = r, max(deep, r)
+			end
+			if deep == 0 then continue end
+			table.insert(name, same .. "x" .. far[long])
+			-- where the brackets are: none before a doorway; beside a gate's arch, not over it
+			local a, b, list, posts = max(from, 0), min(from + long, n), {}, {}
+			if S.Gate and (s == 1 or s == 3) then
+				list = { 0, 4, n - 6, n - 2 }
+			else
+				local count = b - a < 5 and 1 or max(2, floor((b - a) / 6 + 0.5) + 1)
+				for k = 1, count do list[k] = count == 1 and a or a + floor((b - a - 2) * (k - 1) / (count - 1) + 0.5) end
+			end
+			for _, u in ipairs(list) do
+				local free = u >= a and u + 2 <= b and far[u - from + 1] > 0 and far[u - from + 2] > 0
+				for _, door in ipairs(doorsOn(ways, s, w, d)) do free = free and (u + 2 < door[1] or u > door[1] + (door.Wide or DOOR)) end
+				if free then table.insert(posts, u - from) end
+			end
+			local before = false -- does the slab of the side before come round the corner?
+			for _, k in ipairs(ways.Juts[(s + 2) % 4 + 1] or {}) do
+				local p = (s + 2) % 4 + 1
+				before = before or from == 0 and not k[4] and (p <= 2 and k[2] > ((p == 1) and w or d) or p > 2 and k[1] < 0)
+			end
+			local turn, x, z = onSide(s, from, w, d)
+			local px, pz = place(turn, x, z, 0, -deep)
+			local wall = min(long, n - from)
+			add(("Jetty%s_%s_%s%s%s"):format(table.concat(name, "."), styleName, table.concat(posts, "."), wall < long and "E" .. long - wall or "", before and "J" or ""), function()
+				return Masonry.Jetty(styleName, far, posts, wall, before)
+			end, turn, px, pz)
+		end
+	end
+end
+
+function doorsOn(ways, s: number, w: number, d: number)
 	local list = {}
 	for _, door in ipairs(ways.Doors or {}) do
 		if door[1] == s then table.insert(list, { fromLeft(s, door[2], DOOR, w, d) }) end
@@ -504,6 +558,33 @@ function Shape.Gate(add, styleName, _, ways, S)
 	ladders(add, styleName, ways, 0)
 end
 
+-- the looks that go down to the foot of a wall
+local FOOT = { "Side", "Corner", "Bay", "Facet", "Arc", "Flat", "Wall", "Slant", "GateFace", "GatePost", "Leg", "Stairs" }
+local function raised(list, styleName: string) -- a part that stands on another one: Data.Upper
+	local other = Data.Upper[styleName]
+	for _, e in ipairs(other and list or {}) do
+		local down = false
+		for _, name in ipairs(FOOT) do down = down or e.Name:sub(1, #name) == name end
+		if down then
+			local lay = e.Lay
+			e.Name ..= "_High"
+			e.Lay = function(pause)
+				local L = lay(pause)
+				for _, st in ipairs(L.Stones) do
+					local role = other[st.Role]
+					if role then st.Role, st.Shade = role, (st.Shade - 1) % L.colors(role) + 1 end
+				end
+				return L
+			end
+		end
+	end
+end
+
+-- which of its looks a part has, by its number
+function CastleShapes.Variant(shape: string, seed: any): number
+	return floor(math.abs(tonumber(seed) or 0)) % (shape == "Wall" and Data.Faces or Data.Variants)
+end
+
 function CastleShapes.Of(shape: string, styleName: string, variant: number, ways)
 	local S = B.Shapes[shape]
 	local list = {}
@@ -514,6 +595,8 @@ function CastleShapes.Of(shape: string, styleName: string, variant: number, ways
 	end
 	ways = table.clone(ways or {})
 	Shape[shape](add, styleName, variant, ways, S)
+	if ways.High then raised(list, styleName) end
+	jetties(add, styleName, ways, S)
 	if ways.Bare then return list end
 	if ways.Pointed then pointed(add, styleName, shape, ways) else rim(add, styleName, shape, ways) end
 	if S.Gate and not ways.Pointed then -- flags on the two front corners, when there are battlements to stand behind
@@ -528,6 +611,44 @@ function CastleShapes.Of(shape: string, styleName: string, variant: number, ways
 		if corners[1] then add("GateFlag_" .. styleName, function() return Masonry.GateFlag(styleName) end, 1, S.Cells[1], 0, true) end
 	end
 	return list
+end
+
+---------------------------------------------------------------- what a room's inside has
+-- The doorways and windows of each side as they are laid (above): Openings[side] = { Doors = { { middle, wide, Walled = } }, Windows =
+-- { { middle, wide, first row, last row } } }: cells from the side's middle, to the right as one sees it from INSIDE; Flat[side]
+-- = true: a round tower's straight sides
+function CastleShapes.Openings(shape: string, styleName: string, variant: number, ways)
+	local S = B.Shapes[shape]
+	local w, d = S.Cells[1], S.Cells[3]
+	local out, flats = {}, {}
+	for s = 1, 4 do
+		local n, at = (s == 1 or s == 3) and w or d, { Doors = {}, Windows = {} }
+		out[s] = at
+		local function add(list, u, wide, a, b) -- (from the left as seen from outside)
+			local e = { n / 2 - u - wide / 2, wide, a, b }
+			table.insert(list, e)
+			return e
+		end
+		if S.Ends and table.find(S.Ends, s) then continue end -- (a gate's passage is open there)
+		local doors = doorsOn(ways, s, w, d)
+		if S.Body == "Round" then
+			flats[s] = doors[1] ~= nil or joined(ways, s) or nil
+			local O = Masonry.Openings.Slim
+			if not flats[s] then add(at.Windows, (n - O.Width) / 2, O.Width, O.From, O.To) end
+			doors = { doors[1] }
+		elseif S.Gate then
+			local first = nil -- (it has one a side, an open one before a walled one)
+			for _, door in ipairs(doors) do if not first or first.Walled and not door.Walled then first = door end end
+			doors = { first }
+		else
+			local O = Masonry.Openings.Window
+			for _, b in ipairs(baysOf(styleName, n, doors, besideOn(ways, s, w, d), variant)) do
+				if b[1] == "Window" then add(at.Windows, b[3] + (b[2] - O.Width) // 2, O.Width, O.From, O.To) end
+			end
+		end
+		for _, door in ipairs(doors) do add(at.Doors, door[1], door.Wide or DOOR).Walled = door.Walled end
+	end
+	return out, S.Body == "Round" and flats or nil
 end
 
 -- the turned grids of a part: [f] = { X, Z, Yaw, Edge }

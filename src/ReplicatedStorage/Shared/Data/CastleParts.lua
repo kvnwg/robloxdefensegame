@@ -18,7 +18,8 @@ local PINE_LADDER, DARK_LADDER = { rgb(214, 158, 92), rgb(246, 212, 152) }, { rg
 return {
 	Tag = "CastlePart", -- CollectionService tag of a Model to draw; its PrimaryPart is the part's box
 	Cube = 0.75, -- studs
-	Variants = 2, -- looks of a wall and of a room's side, per style (Seed picks them)
+	Variants = 2, -- looks of a room's side and of a slanted wall, per style (Seed picks them)
+	Faces = 6, -- looks of a straight wall (Util.CastleMasonry: FACES): five in a row, built one after the other, are all different
 	LastFrac = 0.05, -- the last row along the ground stands from here down to 0 health
 
 	-- Cells = { along X, up, along Z }; the front is -Z. The part's box is exactly this big; battlements and roofs rise above it.
@@ -55,6 +56,7 @@ return {
 	Hung = { Beam = true, Ladder = true }, HungLap = 0.17, -- what is put up in a room: it reaches this many studs into what it touches
 	RoofLap = 0.3, -- studs a roof's step reaches down behind the step below it, so no daylight shows between them
 	TopLap = 0.08, -- studs battlements and roofs reach down into what they stand on
+	LapJoint = 0.035, -- how far the sides of a stone lie back that reaches into a wall (brackets): never in one plane with that wall's joints
 	LapIn = 0.006, -- studs the free sides of such a piece lie further in: never in one plane with what it reaches into (two colours
 	-- in one plane flicker)
 	Low = 0.36, -- studs: a flat stone's height (the caps of battlements)
@@ -77,6 +79,8 @@ return {
 		RoofEdge = "Roof", Eave = "Beam", Fill = "Base", Hood = "Trim", String = "Cornice", Step = "Base", Pole = "InnerBand",
 	},
 	Material = { Default = "SmoothPlastic", Window = "Neon" },
+	-- roles that look like another one in a part that doesn't stand on the ground
+	Upper = { Marble = { Foot = "Base" } },
 	Styles = {
 		Timber = {
 			Wall = { rgb(241, 227, 197), rgb(235, 219, 187), rgb(246, 233, 205) }, -- plaster
@@ -130,7 +134,8 @@ return {
 		Marble = {
 			Wall = { rgb(238, 233, 222), rgb(227, 220, 206), rgb(246, 242, 233), rgb(232, 226, 212) },
 			Base = { rgb(206, 198, 186), rgb(194, 186, 174), rgb(216, 209, 197) },
-			Trim = GOLD, Post = { rgb(252, 249, 243), rgb(246, 242, 234) },
+			Trim = GOLD, Post = { rgb(252, 249, 243), rgb(246, 242, 234) }, Foot = GOLD, -- (gold: its foot on the ground, windows and doors, the top)
+			Cornice = { rgb(248, 245, 238), rgb(238, 233, 223) }, Corbel = { rgb(248, 245, 238), rgb(238, 233, 223) },
 			Merlon = { rgb(252, 249, 243), rgb(244, 239, 230) }, Rail = { rgb(252, 249, 243), rgb(244, 239, 230) },
 			Inlay = { rgb(222, 104, 128), rgb(208, 88, 112) },
 			Floor = { rgb(244, 240, 231), rgb(236, 230, 219) }, FloorEdge = GOLD, FloorTile = { rgb(214, 128, 144), rgb(204, 116, 133) },
@@ -165,6 +170,10 @@ return {
 	Rebuild = {
 		RowStep = 6, Sweep = 0.35, Ragged = 5,
 		Seconds = 3, -- from nothing to whole
+		Few = 3, Quick = 1.6, -- so many build themselves up at once like that; when there are more (the wave is over) each is quicker,
+		Spread = 250, -- the nearest first: studs from the camera a second,
+		Wait = 1.3, -- and one there is no room for (stone by stone) waits so many seconds at most, then it goes look by look,
+		Late = 0.4, AtOnce = 3, -- a slow machine (parts get their turn so many seconds late): no more than so many at once then, look by look
 		Fly = 0.45, -- of those, the flight of one cube: out of the ground beside the part, in an arc, into its place
 		From = { 2, 6 }, -- studs outside the part it starts from
 		Arc = 4, -- studs the arc rises above the straight line
@@ -187,6 +196,7 @@ return {
 		Spare = 45, Fill = 0.85, -- parts kept free under Quality.Singles; a broken section is drawn stone by stone while no more
 		-- than this share of the rest is used (stones break into more pieces later on)
 		Rising = 2, -- times Quality.Singles while a part builds itself up (after the wave: no monsters then)
+		Pieces = 1.35, -- parts a stone is drawn with while its cubes come, on average
 		-- What is quiet is merged again, broken as it is: all of a part that nothing has hit for Quiet seconds; every SetEvery
 		-- seconds, while it takes hits, all but the sections the next Ahead (share) of its cubes go from. When it saves SetFrom parts
 		Quiet = 1.2, SetEvery = 0.8, Ahead = 0.08, SetFrom = 6,
@@ -322,6 +332,7 @@ return {
 				Name = "Gate", Cells = { 24, 16, 12 }, Body = "Hollow", Top = true, Ground = true, Gate = true, Mounts = "All", Inset = 0.75, Cost = 1, Health = 1.5,
 				Inside = { 6, 0, 18, 12 }, Floor = 0, Ceiling = 13, Ends = { 1, 3 }, -- the passage: 9 studs wide, 9.75 high
 				Shaft = { 6, 1, 18, 11 }, -- where a ladder may go up (not under the battlements)
+				Reach = 18, -- (Crumble.Reach) what sticks out over its arch hangs from the brackets beside it
 				Doors = { { 6, 18 }, { 1, 11 }, { 6, 18 }, { 1, 11 } },
 			},
 			Room = {

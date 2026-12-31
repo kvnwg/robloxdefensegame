@@ -49,27 +49,6 @@ end
 
 -- the castle's room as its stones are drawn (Util.CastleParts), each with the side it belongs to: "wall1" to "wall4", "floor"
 -- or "top" (ceiling and beams), so that the picture can leave some out
-local function cut(boxes, x0, y0, z0, x1, y1, z1) -- takes a box out of boxes { x, y, z, w, h, d, ... }
-	local out = {}
-	for _, b in ipairs(boxes) do
-		local lo, hi = { b[1] - b[4] / 2, b[2] - b[5] / 2, b[3] - b[6] / 2 }, { b[1] + b[4] / 2, b[2] + b[5] / 2, b[3] + b[6] / 2 }
-		local a, z = { x0, y0, z0 }, { x1, y1, z1 }
-		local apart = false
-		for k = 1, 3 do apart = apart or lo[k] >= z[k] - 1e-3 or hi[k] <= a[k] + 1e-3 end
-		if apart then out[#out + 1] = b else
-			local function keep(l, h)
-				local c = table.clone(b)
-				for k = 1, 3 do c[k], c[k + 3] = (l[k] + h[k]) / 2, h[k] - l[k] end
-				out[#out + 1] = c
-			end
-			for k = 1, 3 do
-				if lo[k] < a[k] - 1e-3 then local h = table.clone(hi) h[k] = a[k] keep(lo, h) lo[k] = a[k] end
-				if hi[k] > z[k] + 1e-3 then local l = table.clone(lo) l[k] = z[k] keep(l, hi) hi[k] = z[k] end
-			end
-		end
-	end
-	return out
-end
 local rooms = {}
 for i = 3, #args do
 	local a = string.split(args[i], ",")
@@ -79,7 +58,7 @@ for i = 3, #args do
 	for n in string.gmatch(a[5] or "", "%d") do room.Open[tonumber(n)] = true end
 	room.Hatch = a[6] == "ladder" or nil
 	local items = CF.Room(room, theme, seed)
-	local ways = CastleParts.Ways and CastleParts.Ways(room.Open, room.Hatch)
+	local ways = CastleParts.Ways(room.Open, room.Hatch)
 	local cubes = CastleParts.Cubes("Room", style, seed, "Flat", nil, ways)
 	local shell = {}
 	local hx, hz = room.Size.X / 2 - room.Wall, room.Size.Z / 2 - room.Wall
@@ -96,61 +75,6 @@ for i = 3, #args do
 			end
 		end
 		for _, b in ipairs(CastleParts.Core(cubes, k)) do push(b[1], b[2], b[3], b[4], b[5], b[6], CastleParts.Color(style, "Core", 1)) end
-	end
-	if require("./load_furniture").Standin then -- (the small room's masonry stops short of the higher ceiling: more of its top row)
-		local top, ceiling, row = -99, room.Size.Y / 2 - room.Floor, {}
-		for _, b in ipairs(shell) do
-			if b[9] == "wall4" and b[2] < ceiling then top = math.max(top, b[2] + b[5] / 2) end
-		end
-		for _, b in ipairs(shell) do
-			if b[9] == "wall4" and b[2] + b[5] / 2 > top - 0.05 then row[#row + 1] = b[7] end
-		end
-		local often, main = {}, nil -- mostly the colour that row has most, now and then the next stone's
-		for _, c in ipairs(row) do
-			often[c] = (often[c] or 0) + 1
-			if not main or often[c] > often[main] then main = c end
-		end
-		for i, c in ipairs(row) do
-			local d = 0
-			for k = 2, 6, 2 do d += math.abs(tonumber(string.sub(c, k, k + 1), 16) - tonumber(string.sub(main, k, k + 1), 16)) end
-			if d > 60 then row[i] = main end
-		end
-		local rows, t, n = math.floor((ceiling - top) / 0.75 + 0.5), room.Wall, 0
-		for k = 1, rows do
-			local h = (ceiling - top) / rows
-			local y = top + (k - 0.5) * h
-			for _, side in ipairs({ { 0, -hz - t / 2, room.Size.X, 1 }, { 0, hz + t / 2, room.Size.X, 1 }, { hx + t / 2, 0, hz * 2, 2 }, { -hx - t / 2, 0, hz * 2, 2 } }) do
-				local at, long = -side[3] / 2 - k % 2 * 0.75, 0
-				while at < side[3] / 2 do
-					n += 1
-					long = 1.5 + n * 7 % 3 * 0.375
-					local from, to = math.max(at, -side[3] / 2), math.min(at + long, side[3] / 2)
-					local x, z, c = side[4] == 1 and (from + to) / 2 or side[1], side[4] == 1 and side[2] or (from + to) / 2, row[n * 5 % #row + 1]
-					local tag = z < -hz and "wall1" or x > hx and "wall2" or z > hz and "wall3" or "wall4"
-					table.insert(shell, { r3(x), r3(y), r3(z), side[4] == 1 and r3(to - from) or t, r3(h), side[4] == 1 and t or r3(to - from), c, false, tag })
-					at += long
-				end
-			end
-		end
-	end
-	-- stand-ins for what the castle builds itself: doorways in the other open sides, the hole and the ladder
-	local y0, K = room.Ground - room.Size.Y / 2, Data.Keep
-	local w, far = K.Width / 2, math.max(room.Size.X, room.Size.Z)
-	for s = 2, 4 do
-		if room.Open[s] and not ways then
-			for _, o in ipairs({ { w, K.Height }, { w - 0.75, K.Height + 0.75 } }) do
-				if s == 3 then shell = cut(shell, -o[1], y0, hz - 0.01, o[1], y0 + o[2], far)
-				elseif s == 2 then shell = cut(shell, hx - 0.01, y0, -o[1], far, y0 + o[2], o[1])
-				else shell = cut(shell, -far, y0, -o[1], 0.01 - hx, y0 + o[2], o[1]) end
-			end
-		end
-	end
-	if room.Hatch and not ways then
-		shell = cut(shell, hx - K.Hatch.Size, room.Size.Y / 2 - room.Floor - (room.Beams.Down or 0), hz - K.Hatch.Size, hx, room.Size.Y / 2, hz)
-		local x, z, top = hx - K.Hatch.Size / 2, hz - 0.3, room.Size.Y / 2 + 1.5
-		local rail, rung = hex(CastleParts.Color(style, "Beam", 1)), "#c99a5e"
-		for _, side in ipairs({ -1, 1 }) do table.insert(shell, { r3(x + side * 1.1), (y0 + top) / 2, z, 0.4, top - y0, 0.4, rail, false, "ladder" }) end
-		for y = y0 + 0.9, top - 0.3, 1.05 do table.insert(shell, { x, r3(y), z, 1.9, 0.3, 0.3, rung, false, "ladder" }) end
 	end
 	local boxes = 0
 	local list = {}

@@ -7,7 +7,7 @@
 -- merged on this machine, plain boxes when nothing can be merged), with doorways on any side and hatches; damaged parts seen for the first time stand still at their
 -- state; removed, moved, restyled, turned round half way; 60 parts with 5 breaking within the caps of every quality; every
 -- pooled part is given back; the admin test; the furniture hook with the pieces of fake_furniture.luau and without any; the
--- real furniture (Util.CastleFurniture, baked by the real tools/castle/bake_furniture.luau) in eight rooms next to each other.
+-- real furniture (Util.CastleFurniture, baked by the real tools/castle/bake_furniture.luau) in eight rooms, towers and gates.
 -- On the way: every standing cube you can see is drawn once, in its place and its colour, whatever draws it (so nothing moves
 -- or changes when a section switches), no cube that has gone is, no part is moved twice in one BulkMoveTo, nothing is moved
 -- after it was destroyed, and nothing runs once nothing changes.
@@ -208,6 +208,8 @@ local function world(options)
 	function geometry:UnionAsync(first, rest, opts) -- what it gives remembers its boxes, from its own CFrame
 		if options.NoUnion then error("Unable to cast Instance to Union") end
 		W.Unions = (W.Unions or 0) + 1
+		local y = first.Size and first.Size.Y / 0.375
+		if y and math.abs(y - math.floor(y + 0.5)) < 1e-3 then W.PieceUnions = (W.PieceUnions or 0) + 1 end -- (whole furniture cubes: a stone is a joint smaller)
 		if options.FailUnion and options.FailUnion(W.Unions) then error("made to fail") end
 		local u, boxes = newInstance("UnionOperation"), {}
 		local at = first.CFrame
@@ -225,7 +227,7 @@ local function world(options)
 		local ms = (UNION.Base + UNION.Box * #boxes) * (options.Phone and UNION.Phone or 1) * slow
 		W.UnionMs = (W.UnionMs or 0) + ms
 		W.UnionTill = math.max(W.UnionTill or 0, W.Now) + ms / 1000 -- (one after the other, however many are asked for at once)
-		taskLib.wait(W.UnionTill - W.Now)
+		if not W.Swift then taskLib.wait(W.UnionTill - W.Now) end
 		return { u }
 	end
 	local services = {
@@ -345,7 +347,7 @@ local function world(options)
 			table.clear(tasks)
 		until coroutine.status(co) == "dead"
 		env.print = function(t) table.insert(W.Lines, t) end
-		W.Unions, W.UnionMs, W.UnionTill = 0, 0, 0
+		W.Unions, W.UnionMs, W.UnionTill, W.PieceUnions = 0, 0, 0, nil
 	end
 	W.Storage = rs
 	local Decor = requireNode(folder.Kids.Decor)
@@ -377,7 +379,7 @@ local function world(options)
 			if not ok then error("bake_furniture: " .. tostring(why)) end
 			table.clear(tasks)
 		until coroutine.status(co) == "dead"
-		W.Unions, W.UnionMs, W.UnionTill = 0, 0, 0
+		W.Unions, W.UnionMs, W.UnionTill, W.PieceUnions = 0, 0, 0, nil
 	end
 
 	local holder = newInstance("Folder")
@@ -521,6 +523,10 @@ local function look(W, m, colours)
 			for _, cy in ipairs({ math.floor(y), math.ceil(y) }) do slid[cubes.X[i] .. "," .. cy .. "," .. cubes.Z[i]] = true end
 		end
 	end
+	local under = {} -- the sections whose old mesh lies under what a part that builds itself up has got since: the same stones twice
+	for _, set in ipairs(rec.Rising and rec.Old or {}) do
+		for k in pairs(set.In) do under[k] = true end
+	end
 	for i = 1, cubes.N do
 		local s = cubes.Of[i]
 		local st = cubes.Stones[s]
@@ -558,11 +564,11 @@ local function look(W, m, colours)
 				end
 				local one = rec.One[i]
 				-- (nothing of it shows and it is in a mesh: the mesh leaves out what is behind the mortar)
-				local c = not out and (whole or rec.Sec[k].Mode == "set" or rec.Sec[k].Mode == "mesh") and 1 or hits(px, py, pz, colours and not (one and one.Flash) and W.Util.StoneColor(cubes, s) or nil, out, face)
+				local c = not out and (whole or under[k] or rec.Sec[k].Mode == "set" or rec.Sec[k].Mode == "mesh") and 1 or hits(px, py, pz, colours and not (one and one.Flash) and W.Util.StoneColor(cubes, s) or nil, out, face)
 				if c == 0 then
 					found.Missing += 1
 					found.First = found.First or ("%s at %d,%d,%d%s (%s)"):format(st.Role, cx, cy, cz, st.F and " of grid " .. st.F or "", tostring(rec.Sec[k].Mode))
-				elseif c > 1 then
+				elseif c > (under[k] and 2 or 1) then
 					found.Doubled += 1
 					found.Twice = found.Twice or ("%s at %d,%d,%d (%s%s)"):format(st.Role, cx, cy, cz, tostring(rec.Sec[k].Mode), one and ", a cube of its own" or "")
 				end
@@ -591,6 +597,8 @@ local function right(W, m, label, colours)
 	check(f.Missing == 0, ("%s: %d standing cubes aren't drawn right, first %s"):format(label, f.Missing, tostring(f.First)))
 	check(f.Doubled == 0, ("%s: %d cubes drawn twice, first %s"):format(label, f.Doubled, tostring(f.Twice)))
 	check(f.Ghosts == 0, ("%s: %d cubes drawn that have gone, first %s"):format(label, f.Ghosts, tostring(f.Ghost)))
+	local rec = W.Recs[m]
+	check(rec.Rising or not rec.Old or #rec.Old == 0, label .. ": the mesh of what it was is still there")
 	return f
 end
 local function drawn(W) -- parts on the screen
@@ -910,6 +918,23 @@ if mine() then
 	check(W.Recs[f].Count == stay, "hit half built, with something on top: " .. W.Recs[f].Count .. " stand, want the last " .. stay)
 	W:Remove(f)
 	W:Run(3)
+	-- far away what is left becomes a mesh with every hit. A section that is one box needs no merge and is
+	-- done at once (here all of them are), and the part must not wait for it then
+	W.Swift = true
+	W.Camera.CFrame = CFrame.new(0, 12, 260)
+	f = W:Part("TowerRound", "Stone", 3, "Flat", CFrame.new(0, 0, 0), 0.6)
+	W:Run(1)
+	local was = W.Controller.Stats().Merges
+	for k = 1, 16 do
+		hurt(f, 0.6 - k * 0.02, k)
+		W:Run(0.7)
+		right(W, f, "far away, hit " .. k, true)
+	end
+	check(W.Recs[f].Dull and W.Controller.Stats().Merges > was + 16, ("far away: %d merges"):format(W.Controller.Stats().Merges - was))
+	W:Remove(f)
+	W.Swift = nil
+	W.Camera.CFrame = CFrame.new(0, 12, 30)
+	W:Run(3)
 	-- a cube called back in the middle of its flight falls from where it is, one that hasn't left just goes
 	local P, M, rec2 = W.Pool, W.Movers, {}
 	local lost = 0
@@ -942,6 +967,8 @@ end
 -- Parts on the screen (what flies counted) with a third of the sixty half broken, at most: while six of them are being hit, and
 -- at rest; not where nothing can be merged
 local AIM = { High = { 2500, 900 }, Normal = { 2000, 900 }, Phone = { 1100, 800 }, Low = { 800, 700 } }
+-- Seconds a part that builds itself up shows nothing new at most, when all that is broken does so at once
+local GROWS = { High = 0.8, Normal = 0.8, Phone = 1.2, Low = 1.5 }
 for _, q in ipairs({
 	{ "High", { Level = 10, Baked = true } }, { "Normal", { Baked = true } }, { "Low", { LowFx = true, Baked = true } }, { "Phone", { Phone = true, Baked = true } },
 	{ "Normal", {}, "merged here" }, { "Normal", { NoUnion = true }, "boxes" }, { "Phone", { Phone = true, NoUnion = true }, "boxes" },
@@ -963,8 +990,17 @@ for _, q in ipairs({
 	end
 	-- how long a part that is hit shows nothing of it at most
 	local owed, behind = {}, 0
+	-- [rec] = { when one that builds itself up last showed more of itself, how much, has it begun }; the longest that took once it
+	-- had begun; the longest until it did; the longest that nothing of the castle grew
+	local grows, stood, began, still, grewAt = {}, 0, 0, 0, 0
 	local show = W.Draw.Show
 	W.Draw.Show = function(rec)
+		local own = grows[rec]
+		if own and rec.Count > own[2] then
+			if own[3] then stood = math.max(stood, W.Now - own[1]) else began = math.max(began, W.Now - own[1]) end
+			still, grewAt = math.max(still, W.Now - grewAt), W.Now
+			grows[rec] = rec.Count < rec.N and { W.Now, rec.Count, true } or nil
+		end
 		if owed[rec] then behind = math.max(behind, W.Now - owed[rec]) end
 		owed[rec] = nil
 		return show(rec)
@@ -1052,6 +1088,23 @@ for _, q in ipairs({
 	W:Run(1)
 	settled("six more broken", 0.1)
 	for k = 3, 60, 9 do right(W, all[k], label .. ", a third half broken " .. k, true) end
+	-- the wave is over: all that is broken builds itself up at once, and one sees every part of it grow
+	most.Singles, most.All = 0, 0
+	local merged = W.Controller.Stats().Merges
+	for k = 3, 60, 3 do
+		all[k]:SetAttribute("Health", 1000)
+		grows[W.Recs[all[k]]] = { W.Now, W.Recs[all[k]].Count }
+	end
+	grewAt = W.Now
+	W.Worst, W.Spent, W.Frames = 0, 0, 0
+	local up = until_(W, 30, function() watch() return next(grows) == nil end)
+	print(("  the wave is over, twenty build themselves up: whole after %.1f s; the last begins after %.1f s, from then on each shows more of itself every %.1f s or sooner, and something of the castle every %.1f s; at most %d parts, %d of them in broken sections; %d merges, %.2f ms a frame"):format(
+		up, began, stood, still, most.All, most.Singles, W.Controller.Stats().Merges - merged, W.Spent / W.Frames * 1000))
+	local times = q[2].Slow and 3 or 1
+	check(stood <= GROWS[q[1]] * times, ("%s, twenty build themselves up: one stands still for %.1f s"):format(label, stood))
+	check(still <= 0.5 * times and began <= 2.5 * times and up <= 5 * times, ("%s, twenty build themselves up: nothing grows for %.1f s, the last begins after %.1f s, whole after %.1f s"):format(label, still, began, up))
+	check(most.Singles <= cap.Singles * W.Data.Break.Rising * 1.05, label .. ", twenty build themselves up: " .. most.Singles .. " parts in broken sections")
+	settled("twenty whole again", 0.1)
 	-- all of them at once, straight to nothing and back: a lump, still in the caps
 	most.Moving, most.Singles, most.Blocks = 0, 0, 0
 	for i, m in ipairs(all) do hurt(m, 0, i) end
@@ -1369,7 +1422,7 @@ for _, how in ipairs({ { Name = "merged pieces", Baked = true }, { Name = "piece
 	W:Run(0.5)
 	check(W.Decor.Count() == 4 and #F.Asked == 1, ("%s: %d pieces, %d rooms asked for"):format(name, W.Decor.Count(), #F.Asked))
 	local a = F.Asked[1]
-	check(a[2] == "Hall" and a[3] == 1 and a[1].Tier == 7 and a[1].Style == "Stone" and a[1].Size == Vector3.new(18, 12, 18) and a[1].Ground == 0.75 and a[1].Open[1] == true,
+	check(a[2] == "Hall" and a[3] == 1 and a[1].Tier == 7 and a[1].Style == "Stone" and a[1].Size == Vector3.new(18, 12, 18) and a[1].Ground == 0.75 and #a[1].Openings[1].Doors == 1,
 		name .. ": the room is described wrong")
 	check(off(near) == 0, name .. ": " .. off(near) .. " boxes aren't in their places")
 	check(#kids(folder(), "FurnitureSolid") == 1, name .. ": the chest isn't solid")
@@ -1494,7 +1547,7 @@ if mine() then -- many rooms: only so many at once, the nearest ones
 	print("furniture: near rooms only, swings, falls, comes back last, solid for the player, a light, themes, none")
 end
 
------------------------------------------------------------------------------------------- 7. the real furniture in the real rooms
+------------------------------------------------------------------------------------------ 7. the real furniture in real rooms, towers and gates
 local function sides(text) -- "1,3" -> { [1] = true, [3] = true }
 	local list = {}
 	for n in text:gmatch("%d") do list[tonumber(n)] = true end
@@ -1509,29 +1562,36 @@ for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Lev
 	local function folder() return W.Workspace:FindFirstChild("CastleCubes") end
 	person(W, 0, 3, 60)
 	local rooms, STYLES = {}, { "Timber", "Stone", "Sandstone", "Marble" }
+	local OTHER = { -- [k] = { shape, what lies round it (Util.CastleSeams) }; the others are rooms with doors in the middle
+		[2] = { "TowerRound", "D1.9,3.9;U13.13" }, [3] = { "TowerSquare", "D1.6,2.6" }, [4] = { "Gate", "D2.3" }, [6] = { "TowerRound", "D1.7,2.11;U5.5" }, [7] = { "TowerSquare", "D3.2,4.10;U10.2" },
+	}
 	for k = 1, 8 do
-		local m = W:Part("Room", STYLES[k % 4 + 1], k, "Flat", CFrame.new(-27 + (k - 1) % 4 * 18, 0, (k - 1) // 4 * -18) * CFrame.Angles(0, k * math.pi / 2, 0), 1, nil,
-			{ ({ "1", "1,3", "1,2", "1,2,4" })[(k - 1) % 4 + 1], k % 3 == 0, k % 4 == 0 })
+		local o = OTHER[k]
+		local m = W:Part(o and o[1] or "Room", STYLES[k % 4 + 1], k, "Flat", CFrame.new(-27 + (k - 1) % 4 * 18, 0, (k - 1) // 4 * -18) * CFrame.Angles(0, k * math.pi / 2, 0), 1, nil,
+			not o and { ({ "1", "1,3", "1,2", "1,2,4" })[(k - 1) % 4 + 1], k % 3 == 0, k % 4 == 0 } or nil, o and { Seams = o[2] } or nil)
 		m:SetAttribute("Tier", ({ 1, 4, 7, 10, 2, 5, 8, 3 })[k])
 		table.insert(rooms, m)
 	end
+	until_(W, 5, function()
+		for _, m in ipairs(rooms) do if not W.Recs[m] then return false end end
+		return true
+	end)
 	local want = {} -- what has to stand in a room: { pieces, boxes, solid ones }
 	for _, m in ipairs(rooms) do
-		local room = table.clone(W.Util.Inside("Room"))
-		room.Style, room.Tier, room.Open = m:GetAttribute("Style"), m:GetAttribute("Tier"), sides(m:GetAttribute("Open"))
-		if m:GetAttribute("Hatch") or m:GetAttribute("HatchBelow") then room.Hatch = room.HatchAt end
+		local room = table.clone(W.Util.Inside(m:GetAttribute("Shape"), m:GetAttribute("Style"), m:GetAttribute("Seed"), W.Recs[m].Ways))
+		room.Style, room.Tier = m:GetAttribute("Style"), m:GetAttribute("Tier")
 		local list = F.Room(room, nil, m:GetAttribute("Seed"))
 		local solids, boxes = 0, {}
 		for _, r in ipairs(list) do
 			local p = F.Piece(r.Id, r.Style, r.Tier)
-			if p.Solid then solids += 1 end
+			if p.Solid and not r.Soft then solids += 1 end
 			for _, b in ipairs(p.Boxes) do table.insert(boxes, { m.PrimaryPart.CFrame * r.CF * CFrame.new(b[1], b[2], b[3]), b[4], b[5], b[6], b[7], b[8] == true }) end
 		end
 		want[m] = { #list, boxes, solids }
 	end
-	local function key(at, y, color, neon)
-		local function n(v) return math.floor(v / 0.0125 + 0.5) end
-		return ("%d %d %d %d %d %s"):format(n(at.X), n(at.Y), n(at.Z), n(y), math.floor(color.R * 255 + 0.5) * 65536 + math.floor(color.G * 255 + 0.5) * 256 + math.floor(color.B * 255 + 0.5), neon and "glows" or "")
+	local function key(at, y, color, neon, dx, dy, dz)
+		local function n(v, d) return math.floor(v / 0.0125 + 0.5) + (d or 0) end
+		return ("%d %d %d %d %d %s"):format(n(at.X, dx), n(at.Y, dy), n(at.Z, dz), n(y), math.floor(color.R * 255 + 0.5) * 65536 + math.floor(color.G * 255 + 0.5) * 256 + math.floor(color.B * 255 + 0.5), neon and "glows" or "")
 	end
 	local function off(m) -- places where its boxes aren't drawn as often as they should be, in their colour and material
 		local seen, bad = {}, 0
@@ -1550,8 +1610,16 @@ for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Lev
 			local k = key(b[1].Position, b[3], b[5], b[6])
 			ask[k] = (ask[k] or 0) + 1
 		end
+		local near = {} -- (a place on the edge of two steps, in a round tower: the one beside it counts too)
+		for _, b in ipairs(want[m][2]) do
+			local k = key(b[1].Position, b[3], b[5], b[6])
+			if seen[k] ~= ask[k] and not near[k] then
+				near[k] = 0
+				for x = -1, 1 do for y = -1, 1 do for z = -1, 1 do near[k] += seen[key(b[1].Position, b[3], b[5], b[6], x, y, z)] or 0 end end end
+			end
+		end
 		for k, n in pairs(ask) do
-			if seen[k] ~= n then bad += 1 end
+			if seen[k] ~= n and near[k] ~= n then bad += 1 end
 		end
 		return bad
 	end
@@ -1571,13 +1639,14 @@ for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Lev
 	end)
 	W:Run(0.5)
 	check(W.Decor.Count() == all, ("%s: %d pieces, want %d"):format(name, W.Decor.Count(), all))
-	for _, m in ipairs(rooms) do check(off(m) == 0, ("%s: %d of %d boxes in the %s aren't right"):format(name, off(m), #want[m][2], m:GetAttribute("Style"))) end
+	for _, m in ipairs(rooms) do check(off(m) == 0, ("%s: %d of %d boxes in the %s %s aren't right"):format(name, off(m), #want[m][2], m:GetAttribute("Style"), m:GetAttribute("Shape"))) end
 	check(#kids(folder(), "FurnitureSolid") == solids, ("%s: %d solid, want %d"):format(name, #kids(folder(), "FurnitureSolid"), solids))
 	check(W:Idle() and W.Warned == nil or how.NoUnion, name .. ": still running, or a warning: " .. tostring(W.Warned))
-	check(how.NoUnion or (W.Unions or 0) == 0 or not how.BakeFurniture, name .. ": merges " .. tostring(W.Unions) .. " although they are baked")
+	check(how.NoUnion or (W.PieceUnions ~= nil) == (how.BakeFurniture == nil), name .. ": merges " .. tostring(W.PieceUnions) .. " pieces of furniture")
 	-- in through one doorway and out through every other one, and to the ladder: nothing solid in the way of a character (2.4
-	-- wide, 5 high)
+	-- wide, 5 high). (Towers and gates: inside_tests.luau)
 	for _, m in ipairs(rooms) do
+		if m:GetAttribute("Shape") ~= "Room" then continue end
 		local list = {}
 		for _, p in ipairs(kids(folder(), "FurnitureSolid")) do
 			local at = m.PrimaryPart.CFrame:PointToObjectSpace(p.CFrame.Position)
@@ -1642,7 +1711,9 @@ for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Lev
 	check(W.Decor.Count() == 0, name .. ": drawn far off")
 	local V = world({ Baked = true, Level = 10, Furniture = how.Furniture })
 	person(V, 0, 3, 40)
-	for k = 1, 4 do V:Part("Room", STYLES[k], k + 20, "Flat", CFrame.new(-27 + k * 18, 0, 0)):SetAttribute("Tier", k * 2) end
+	for k = 1, 4 do
+		V:Part(({ "Room", "TowerRound", "Gate", "TowerSquare" })[k], STYLES[k], k + 20, "Flat", CFrame.new(-27 + k * 18, 0, 0), 1, nil, nil, k > 1 and { Seams = "D2.3" } or nil):SetAttribute("Tier", k * 2)
+	end
 	V.Camera.CFrame = CFrame.new(0, 12, 400)
 	until_(V, 5, function() return atRest(V) end)
 	V.Camera.CFrame = CFrame.new(0, 12, 30)
@@ -1652,7 +1723,7 @@ for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Lev
 		if came == 0 and V.Decor.Count() > 0 then came = n end
 	end
 	for _, m in ipairs(rooms) do m.Parent = nil end
-	print(("%-28s 8 rooms, %d pieces in %d parts (walls and all), %d solid; worst frame while 4 new rooms are furnished %.1f ms"):format(name, all, parts, solids, worst))
+	print(("%-28s 8 rooms, towers and gates, %d pieces in %d parts (walls and all), %d solid; worst frame while 4 new rooms are furnished %.1f ms"):format(name, all, parts, solids, worst))
 end
 
 ------------------------------------------------------------------------------------------ 8. grates, bars and lids
