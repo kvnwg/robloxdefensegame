@@ -310,6 +310,7 @@ end
 
 ---------------------------------------------------------------- every frame
 -- What goes on whether it is seen or not: timers and plays.
+local going = {} -- the names of the plays of one frame
 function Stage:Time(now: number)
 	self.At = now
 	for i = #self.Timers, 1, -1 do
@@ -319,14 +320,20 @@ function Stage:Time(now: number)
 			e.Fn(self)
 		end
 	end
-	for name, a in pairs(self.Plays) do
-		local k = (now - a.T0) / a.D
-		if k >= 1 then
-			self.Plays[name] = nil
-			a.Fn(1, self)
-			if a.Done then a.Done(self) end
-		else
-			a.Fn(math.max(k, 0), self)
+	-- (from a list: a play may start or stop others, and a table can't be given new keys while it is walked)
+	table.clear(going)
+	for name in pairs(self.Plays) do table.insert(going, name) end
+	for _, name in ipairs(going) do
+		local a = self.Plays[name]
+		if a then
+			local k = (now - a.T0) / a.D
+			if k >= 1 then
+				self.Plays[name] = nil
+				a.Fn(1, self)
+				if a.Done then a.Done(self) end
+			else
+				a.Fn(math.max(k, 0), self)
+			end
 		end
 	end
 end

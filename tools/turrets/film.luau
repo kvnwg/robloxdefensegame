@@ -183,7 +183,8 @@ if real then
 	for a, b in (process.env.AWAY or ""):gmatch("([%d.]+)%-([%d.]+)") do table.insert(away, { tonumber(a), tonumber(b) }) end
 	local here = W.Camera.CFrame
 	local there = here * CF(0, 0, 0) * roblox.CFrame.Angles(0, PI, 0)
-	local step, R = require("./replay")(W, real, { Height = 9, Health = tonumber(process.env.HEALTH) })
+	local step, R = require("./replay")(W, real, { Height = 9, Health = tonumber(process.env.HEALTH),
+		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.BOSS) })
 	onStep = function(t, dt)
 		if #away > 0 then
 			local off = false

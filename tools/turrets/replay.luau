@@ -3,7 +3,7 @@
 -- small horde, and everything it sends (messages, attributes, where the monsters are) is shown by the real client code
 -- (world.luau). film.luau uses it for "Real:<Id>", show_tests.luau to check that the act and the show speak the same language.
 --   local step, R = Replay(W, id, { Height = 9 (the wall it stands on, 0 = the ground), Mobs = 24, Health = seconds of its DPS each,
---     Gap = seconds between them, From = Z they come from, Mutation, Seed })
+--     Gap = seconds between them, From = Z they come from, Boss = true (the first one is a boss), Mutation, Seed })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
@@ -75,8 +75,9 @@ return function(W, id, o)
 		while made < (o.Mobs or 24) and W.Now - start >= made * (o.Gap or 0.25) do
 			made += 1
 			local big = made % 9 == 5
-			local size = big and 1.7 or 1
-			local st = S.Spawn({ Health = dps * (o.Health or 1.5) * (big and 4 or 1), Size = size, Speed = o.Speed or 9, Offset = s3(made * 37 % 19 - 9, 0, 0) })
+			local boss = o.Boss and made == 1
+			local size = boss and 3 or big and 1.7 or 1
+			local st = S.Spawn({ Health = dps * (o.Health or 1.5) * (boss and 40 or big and 4 or 1), Size = size, Boss = boss or nil, Speed = o.Speed or 9, Offset = s3(made * 37 % 19 - 9, 0, 0) })
 			local m = W.Monster(V3(0, 0, 0), math.pi, { Size = size })
 			mine[st.Model] = m
 			table.insert(mobs, { S = st, M = m, High = 2.4 * size })
