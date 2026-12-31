@@ -5,8 +5,8 @@ return function(k)
 	local C = k.C
 	local PEEL, PEEL2 = { Color3.fromHex("d69c56"), Color3.fromHex("cd924c"), Color3.fromHex("dda562") }, Color3.fromHex("9c6431")
 	local INSIDE, BUTTER, BUTTER2 = Color3.fromHex("ffeeb4"), Color3.fromHex("ffd83d"), Color3.fromHex("ffe884")
-	local FOIL, FOIL2, FOIL3 = Color3.fromHex("d5dde8"), Color3.fromHex("b7c2d1"), Color3.fromHex("eef3fa")
-	local MITT, MITT2, HOT, HOT2 = Color3.fromHex("e0453a"), Color3.fromHex("fbf6ea"), Color3.fromHex("ff6a2b"), Color3.fromHex("ffb347")
+	local FOIL, FOIL2, FOIL3 = Color3.fromHex("e4eefc"), Color3.fromHex("c3d6f0"), Color3.fromHex("ffffff")
+	local MITT, MITT2, HOT, HOT2 = Color3.fromHex("e0453a"), Color3.fromHex("fbf6ea"), Color3.fromHex("ff5a1f"), Color3.fromHex("ffd23a")
 
 	-- a grill with coals
 	k:Box(nil, "Grill", 0, 0.42, 0, 3.7, 0.84, 3.7, C.DarkStone)
@@ -57,8 +57,9 @@ return function(k)
 		k:Box(a, "Thumb", s * 0.98, 2.68, -1.6, 0.36, 0.55, 0.62, MITT, { rz = s * 14 })
 	end)
 	k:Group("Spud", "Head", 1.6, 3.35, -1.85)
-	k:Box("Spud", "Hot", 1.6, 3.35, -1.85, 1.05, 0.72, 0.7, HOT)
-	k:Box("Spud", "Hot", 1.55, 3.4, -1.85, 0.72, 0.95, 0.8, HOT)
-	k:Box("Spud", "Glow", 1.75, 3.38, -1.85, 0.12, 0.88, 0.84, HOT2, { mat = Enum.Material.Neon, rz = -16 })
+	local HOTTEST = { mat = Enum.Material.Neon } -- (seen across the map: the one glowing thing on it)
+	k:Box("Spud", "Hot", 1.6, 3.4, -1.85, 1.35, 0.92, 0.88, HOT, HOTTEST)
+	k:Box("Spud", "Hot", 1.55, 3.45, -1.85, 0.92, 1.22, 1, HOT, HOTTEST)
+	k:Box("Spud", "Glow", 1.78, 3.43, -1.85, 0.18, 1.12, 1.08, HOT2, { mat = Enum.Material.Neon, rz = -16 })
 	k:Muzzle(0, 3.4, -2)
 end
