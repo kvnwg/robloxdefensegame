@@ -8,7 +8,7 @@ return {
 	Mounts = { "Ground", "Roof", "Wall" },
 	Act = {
 		Label = "Bananas", Blurb = "Bananas splat; monsters slip on the peels and slide into each other",
-		Every = 1.2, Range = 44, Full = 3, Lob = true,
+		Every = 1.2, Bank = 6, Range = 44, Full = 3, Lob = true, -- (Bank: what waits in peels nobody steps on comes back)
 		Tags = {
 			{ Key = "Hold", Label = "SLIPPERY", Color = "Yellow", Detail = "The first monster to step on a peel slips and slides into the next one" },
 		},
@@ -29,7 +29,7 @@ return {
 		-- everybody on the way, as long as there is always another. So the pilot joins up dots through the crowd, quicker than he slides
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "AIM", Button = "BANANA" },
-			Crowd = 0.92,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 0.97,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 4.2, Y = 0.7, Z = -0.4 },
 			Next = 0.2,            -- seconds between two bananas
 			Ahead = 2,             -- bananas waiting for him at most: one more takes the place of the last

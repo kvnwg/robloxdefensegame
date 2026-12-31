@@ -21,7 +21,7 @@ return {
 		-- are on it, the sooner the cheese is gone, and then it snaps by itself on whoever is still there
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "AIM", Button = "BAIT", Hold = true },
-			Crowd = 1.04,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.02,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 4.2, Y = 0.7, Z = -0.4 },
 			Word = { X = 0.31, Y = 0.55 },
 			Fly = 0.3,            -- seconds it is in the air
