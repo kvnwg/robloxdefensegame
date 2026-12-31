@@ -528,6 +528,43 @@ do
 	m:Destroy()
 end
 
+---------------------------------------------------------------- H2: the film of Instant Replay (TurretFx.Replay)
+do
+	local Replay = W.Require("TurretFx.Replay")
+	W.Camera.CFrame = CF(0, 14, -34) * roblox.CFrame.Angles(0, math.pi, 0) * roblox.CFrame.Angles(math.rad(-14), 0, 0)
+	local goat = W.Place("RockGoat", CF(0, 0, 0))
+	run(2)
+	local _, pictures = Replay.Counts()
+	check("nobody films: no film", pictures == 0, pictures)
+	local film, monster = W.Place("InstantReplay", CF(12, 0, 0)), W.Monster(V(0, 0, -20))
+	W.Send(film, "Echo", { monster, monster }, 0.6, 0.1)
+	run(0.3)
+	local lit = Replay.Counts()
+	check("two echoes of one monster", lit > 2 and lit <= 2 * Cfg.Replay.Body, lit)
+	run(1.2)
+	check("and they go", Replay.Counts() == 0, (Replay.Counts()))
+	W.Send(goat, "Rock", V(0, 3, -3), 0.4, 3.5, { V(0, 0, -14), V(1, 0, -26) }, 1.6)
+	run(2.2)
+	W.Send(film, "Replay", 2.4, 0.5, 1.8, V(0, 0, -14))
+	run(0.4)
+	check("not before the clapperboard shuts", Replay.Counts() == 0, (Replay.Counts()))
+	local most = 0
+	run(1.2, function() most = math.max(most, (Replay.Counts())) end)
+	check("the rock flies again in light", most > 0 and most < 40, most) -- (the goat's rock: neither the projector's own things nor what stands still)
+	W.Send(film, "Flash", V(0, 0, -14))
+	run(1.5)
+	local left, on = Replay.Counts()
+	check("the reel ends, filming goes on", left == 0 and on > 20 and on < 40, left .. ", " .. on)
+	film:Destroy()
+	run(1.5)
+	left, on = Replay.Counts()
+	check("it is gone: no film, no light", left == 0 and on == 0, left .. ", " .. on)
+	goat:Destroy()
+	monster:Destroy()
+	check("film: no warnings", #W.Warns == 0, warned())
+	run(1)
+end
+
 ---------------------------------------------------------------- I
 do
 	local function hold(m, seconds)

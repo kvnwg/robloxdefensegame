@@ -482,6 +482,16 @@ Audio.Sfx = {
 	HoleStar      = { Id = id(9116394545), Volume = 5, Speed = 1.1, Gap = 0.2, Pool = 2 },                          -- Magic Glows chiming hits (PSE): the star is on its way
 	HoleStarHit   = { Id = id(138533090376585), Volume = 0.6, Speed = 1.15, Pitch = 0.05, Gap = 0.2, Layer = "HoleStar", Pool = 2 }, -- Explosion Blast Impact Boom: it lands
 
+	ReplayRoll    = { Id = id(9118920576), Volume = 0.34, Speed = 0.85, Pitch = 0.05, Gap = 0.3, Pool = 2 },        -- Servo Motor 13 (PSE): the projector runs
+	ReplayBump    = { Id = id(9043342211), Volume = 0.4, Speed = 1.8, Pitch = 0.1, Gap = 0.05, Layer = "ReplayPuff", Pool = 4 }, -- SUB BOOM, quick: one runs into itself
+	ReplayPuff    = { Id = id(15675055424), Volume = 0.35, Speed = 1.2, Pitch = 0.1, Gap = 0.05, Pool = 4 },        -- cute pop over it
+	ReplayRewind  = { Id = id(1837834264), Volume = 0.5, Speed = 3.4, Gap = 0.5, Layer = "ReplayWind" },            -- REVERSE HARD STOP-Noise Build 03 (APM), fast: everything is wound back
+	ReplayWind    = { Id = id(9116785204), Volume = 0.5, Speed = 2, Gap = 0.5 },                                    -- Metal Ratchet Small Ratchet Clicks 13 (PSE), very fast
+	ReplayClap    = { Id = id(9113225986), Volume = 0.9, Speed = 0.8, Gap = 0.3, Layer = "ReplayBoard" },           -- Axe Impact Thuddy Hits (PSE), low: CLAP, two boards
+	ReplayBoard   = { Id = id(9043342211), Volume = 0.6, Speed = 1.3, Gap = 0.3 },                                  -- SUB BOOM under it
+	ReplayPlay    = { Id = id(9118920576), Volume = 0.4, Speed = 0.7, Gap = 0.4 },                                  -- Servo Motor 13 (PSE), slower: the film runs
+	ReplayFlash   = { Id = id(138533090376585), Volume = 0.7, Speed = 0.95, Gap = 0.3, Layer = "HoleBoom" },        -- Explosion Blast Impact Boom: the end of the reel
+
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
 	Laser        = { Id = id(1624609598), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },          -- Laser Shot

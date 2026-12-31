@@ -65,6 +65,7 @@ function Show.On.Eat(s, list, lands, gone, eat)
 	o.Eat, o.Till, o.Full = s.At, s.At + eat, #list
 	s:Sound("HoleSuck", o.At, { Speed = 1 })
 	if o.Meal == 3 then s:Lens(eat + s.A.Quiet + 0.25, { Grey = 0.8, Tint = hex("ebe3ff"), Contrast = 0.1 }) end
+	s:Later(eat + 0.1, function() s:Sound("HoleGulp", o.Over) end)
 	s.Noodles = {}
 	local n = #list
 	for i, m in ipairs(list) do

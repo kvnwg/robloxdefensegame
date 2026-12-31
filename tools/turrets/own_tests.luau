@@ -419,5 +419,47 @@ section("PocketBlackHole", "who was eaten comes out again", function()
 	clean(W, "eating")
 end)
 
+section("InstantReplay", "what the others did happens again, with its own DPS", function()
+	local W = fresh()
+	local dps = W.DpsOf("InstantReplay")
+	local list = crowd(W, 30, dps * 1e5)
+	local me = W.Turret1("InstantReplay", { Z = 3 })
+	local twin = W.Turret1("InstantReplay", { X = 16, Z = 3 })
+	steps(W, 16)
+	ok((W.Said.Echo or 0) >= 6 and not W.Said.Replay, "two of them and nobody else: only old footage, never a film of a film")
+	W.Remove(twin)
+
+	-- a turret far weaker than it on one side: that is where the light hits
+	local goat = W.Turret1("RockGoat", { X = -10, Z = 3 })
+	W.Said = {}
+	local got, by, hurt = 0, {}, W.Enemy.Damage
+	function W.Enemy:Damage(m, amount, source)
+		local before = m.Health
+		local a, b = hurt(self, m, amount, source)
+		if source and source.Taker == me then
+			got += before - math.max(m.Health, 0)
+			by[m] = (by[m] or 0) + 1
+		end
+		return a, b
+	end
+	steps(W, 34)
+	W.Enemy.Damage = hurt
+	ok((W.Said.Replay or 0) >= 3 and W.Said.Flash >= 3, "it plays what the goat did (%d)", W.Said.Replay or 0)
+	local share = got / 34 / dps
+	ok(share > 0.75 and share < 1.25, "and does its own DPS with it, not the goat's (%.2f)", share)
+	local some = 0
+	for _ in pairs(by) do some += 1 end
+	ok(some >= 20, "nearly everybody gets some of it (%d)", some)
+
+	-- with the goat gone the film is empty again
+	W.Remove(goat)
+	steps(W, 9)
+	W.Said = {}
+	steps(W, 12)
+	ok(not W.Said.Replay and (W.Said.Echo or 0) >= 4, "nothing on the film: old footage again")
+	ok(lost(list) > 0, "they are hurt")
+	clean(W, "the film")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed == 0 and 0 or 1)
