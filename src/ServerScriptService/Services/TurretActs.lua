@@ -1,0 +1,782 @@
+-- TurretActs: the engine of the new turrets (user requests 2026-12-31: "make turrets unique", "replace all previous turrets
+-- with these ideas"; contract, the list and how to write an act: docs/design-review/castle/TURRET-BUILD.md).
+-- Every placed turret whose item has an Act (Shared.Turrets.<Id>) gets a table t and its act, Services.Acts.<Id>:
+--   Start(t), Act(t, now) -> seconds till the next one (nil: nothing to do), Step(t, now, dt)?, WaveStart(t, wave)?,
+--   WaveEnd(t, wave)?, Stop(t)?, Save(t) -> table?, Load(t, saved)?
+-- The act decides what happens; the engine keeps the rules, so no act can break them:
+--   the purse     a turret earns 1 second of its DPS a second while monsters are in reach and pays every hit from it, so it
+--                 does its DPS and no more, whatever the act does. Seconds an act names are shared over what it hits.
+--   hit limits    one hit does at most Data.TurretActRules Hit seconds of its DPS to one monster. Only health running out kills.
+--   Grit          every hold, move, slow and Take goes through EnemyService, which pays it from the monster's grit.
+--   show          t:Show is batched, capped and sent once a frame; t:Set is a model attribute.
+-- Range, sight (D38), weather, augments, upgrades, Rebirth Stats and manning (D27) are TurretService's (TurretService.Kit).
+-- An error in one act is reported once and never stops the others.
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local Shared = RS:WaitForChild("Shared")
+local Data, Util = Shared:WaitForChild("Data"), Shared:WaitForChild("Util")
+local Rules = require(Data:WaitForChild("TurretActRules"))
+local TurretRoles = require(Data:WaitForChild("TurretRoles"))
+local TurretRules = require(Util:WaitForChild("TurretRules"))
+local ActPath = require(Util:WaitForChild("ActPath"))
+local RunState = RS:WaitForChild("RunState")
+
+local EnemyService = require(script.Parent.EnemyService)
+local PlacementService = require(script.Parent.PlacementService)
+local AugmentService = require(script.Parent.AugmentService)
+local LuckService = require(script.Parent.LuckService)
+local TurretService = require(script.Parent.TurretService)
+local Kit = TurretService.Kit
+
+local PURSE, SHOW, BURN, KINDS = Rules.Purse, Rules.Show, Rules.Burn, Rules.Kinds
+local HOP2 = ((TurretRoles.Balance.Spill or {}).HopRange or 22) ^ 2
+local V3 = Vector3.new
+
+local TurretActs = {}
+local live = {} -- [placed turret] = t
+local T = {}    -- what an act can do (t:...)
+T.__index = T
+
+local function alive(m) return m ~= nil and EnemyService:GetEnemies()[m.Model] == m end
+
+-- a call into an act: an error is reported once per turret kind and message, and doesn't stop anything else
+local told = {}
+local function safe(t, what, fn, ...)
+	local ok, a = pcall(fn, ...)
+	if ok then return a end
+	local key = t.Item.Id .. what .. tostring(a)
+	if not told[key] then
+		told[key] = true
+		warn(("[TurretActs] %s.%s: %s"):format(t.Item.Id, what, tostring(a)))
+	end
+	return nil
+end
+
+---------------------------------------------------------------- where it stands
+-- Pos (its eye) comes from TurretService. Foot = the middle of its foot; Height = studs from there down to the ground in
+-- front of it, past the building it stands on or hangs from (its front, or the outside of the wall it hangs on).
+function T:_place()
+	local obj = self.Obj
+	local cf, size = obj.CFrame, obj.Size
+	self.Pos = Kit.Of(obj).Pos
+	self.Foot = cf.Position - V3(0, size.Y / 2, 0)
+	local pieces = PlacementService:SightPieces()
+	local boxes, skip = {}, nil
+	for _, p in ipairs(pieces) do for _, b in ipairs(p.Boxes) do table.insert(boxes, b) end end
+	local own = PlacementService:SightSkip(obj)
+	if own then
+		skip = {}
+		for p in pairs(own) do skip[p.Key] = true end
+	end
+	self._boxes, self._skip = boxes, skip
+	local look = cf.LookVector
+	local front = V3(look.X, 0, look.Z)
+	if front.Magnitude < 0.1 then front = V3(0, 0, -1) end
+	self.Front = front.Unit
+	self.Height = math.max(0, self.Foot.Y - self:Edge(self.Front).Y)
+	self._height = self.A.Height and TurretRules.Height(self.Height) or 1
+end
+
+-- The ground just outside what the turret stands on or hangs from, in a direction: where something it drops lands.
+function T:Edge(dir: Vector3): Vector3
+	local d = V3(dir.X, 0, dir.Z)
+	d = d.Magnitude > 1e-3 and d.Unit or self.Front
+	local f = self.Foot
+	local out = math.max(self.Obj.Size.X, self.Obj.Size.Z) / 2
+	if self._skip then
+		for _ = 1, 3 do -- (a stack: past every piece under it, one after the other)
+			local before = out
+			for _, b in ipairs(self._boxes) do
+				if self._skip[b.Key] then
+					local t0, t1 = ActPath.RayBox(b, f.X, f.Z, d.X, d.Z, 0.5)
+					if t0 and t0 <= out + 1 and t1 > out then out = t1 end
+				end
+			end
+			if out == before then break end
+		end
+	end
+	return self:Ground(f.X + d.X * (out + 1), f.Z + d.Z * (out + 1))
+end
+
+function T:Ground(x: number, z: number): Vector3
+	return V3(x, EnemyService:GroundY(x, z), z)
+end
+
+-- Something flying flat along dir from a point: does it meet a structure within max studs? -> where, the wall's normal (flat)
+-- (what the turret stands on doesn't count), or nil.
+function T:Bounce(from: Vector3, dir: Vector3, max: number, radius: number?): (Vector3?, Vector3?)
+	local d = V3(dir.X, 0, dir.Z)
+	if d.Magnitude < 1e-6 then return nil, nil end
+	d = d.Unit
+	local s, nx, nz = ActPath.Ray(self._boxes, from.X, from.Y, from.Z, d.X, d.Z, max, radius, self._skip)
+	if not s then return nil, nil end
+	return from + d * s, V3(nx, 0, nz)
+end
+
+-- The corners of a path `length` studs over the ground (Util.ActPath), bouncing off walls at most `bounces` times, then
+-- ending at the next one. Send them in a show message: the client's ActPath.At gives the same spots.
+function T:Path(from: Vector3, dir: Vector3, length: number, radius: number?, bounces: number?)
+	return ActPath.Make(self._boxes, from, dir, length, {
+		R = radius or 1, Bounces = bounces or 0, GroundY = function(x, z) return EnemyService:GroundY(x, z) end,
+	})
+end
+
+---------------------------------------------------------------- monsters: finding them
+-- What it can reach now: monsters in range it sees (every one in range when it lobs), looked up afresh when the last look is
+-- older than a moment. radius: only those nearer than that. The list is yours.
+function T:Seen(radius: number?)
+	local now = os.clock()
+	if now - self._lookAt > 0.1 then self:_look(now) end
+	local out, r2, p = {}, (radius or math.huge) ^ 2, self.Pos
+	for _, m in ipairs(self._list) do
+		if alive(m) then
+			local dx, dz = m.Position.X - p.X, m.Position.Z - p.Z
+			if dx * dx + dz * dz <= r2 then table.insert(out, m) end
+		end
+	end
+	return out
+end
+
+-- is any part of the monster within r studs of (x, y, z)?
+local function touches(m, x, y, z, r)
+	local p = m.Position
+	local dx, dz = p.X - x, p.Z - z
+	local h = m.Height or 2
+	local low, high = p.Y - (m.Data.Flying and (m.Radius or 2) or h), p.Y + h * 0.8
+	local dy = y < low and low - y or y > high and y - high or 0
+	local reach = r + (m.Radius or 2)
+	return dx * dx + dz * dz <= reach * reach and dy <= r
+end
+
+-- Every monster with some part within r studs of a point (walls don't matter here).
+function T:Near(point: Vector3, r: number)
+	local out, x, y, z = {}, point.X, point.Y, point.Z
+	for _, m in pairs(EnemyService:GetEnemies()) do
+		if touches(m, x, y, z, r) then table.insert(out, m) end
+	end
+	return out
+end
+
+-- Every monster within width / 2 studs of the line from a to b.
+function T:Along(a: Vector3, b: Vector3, width: number)
+	local out = {}
+	local dx, dz = b.X - a.X, b.Z - a.Z
+	local len2 = math.max(dx * dx + dz * dz, 1e-6)
+	for _, m in pairs(EnemyService:GetEnemies()) do
+		local p = m.Position
+		local k = math.clamp(((p.X - a.X) * dx + (p.Z - a.Z) * dz) / len2, 0, 1)
+		if touches(m, a.X + dx * k, a.Y + (b.Y - a.Y) * k, a.Z + dz * k, width / 2) then table.insert(out, m) end
+	end
+	return out
+end
+
+-- What the act goes for: a monster (nil when a gunner aims at none) and the point to aim at (nil: nothing to do).
+-- how = "First" (the furthest along, the default), "Closest" (a boss first), "Strongest" or "Pack" (the middle of the biggest
+-- crowd, radius studs wide). Manned (D27) it is always what the gunner aims at.
+function T:Pick(how: string?, radius: number?)
+	local man = Kit.Manned(self.Obj)
+	local list = self:Seen()
+	if man then
+		local m, at = man.Pick(self.Obj, self.Pos, self.Range, list)
+		return m, at or (m and m.Position) or nil
+	end
+	if #list == 0 then return nil, nil end
+	local m = Kit.Pick(list, how or "First", self.Pos, radius or 0)
+	return m, m and m.Position or nil
+end
+
+-- Where the gunner aims, or nil when nobody mans it.
+function T:Manned(): Vector3?
+	local man = Kit.Manned(self.Obj)
+	if not man then return nil end
+	local m, at = man.Pick(self.Obj, self.Pos, self.Range, self:Seen())
+	return at or (m and m.Position) or nil
+end
+
+---------------------------------------------------------------- the purse
+-- Seconds are the act's own (at its data's pace). When the turret is faster than its data (Swift, augments, manning) it acts
+-- that much oftener and pays that much less of its purse each time: _rate; its Dps already has the extra speed in it.
+
+-- How many seconds to spend on this act: the `seconds` it is worth, plus half of what the purse has over half full (hits that
+-- found nobody come back to it), at most twice as many.
+function T:Budget(seconds: number): number
+	local over = self._purse * self._rate - seconds - self._bank * self._rate * 0.5
+	return seconds + math.clamp(over * 0.5, 0, seconds)
+end
+
+-- Takes up to `seconds` out of the purse for one thing that hits several monsters one after another (a boulder, a rolling
+-- ball): shot.Left is what it still has. Hits given { Shot = shot } are paid from it, and count together for Act.Full.
+-- t:Done(shot) gives back what is left; call it when the thing is gone.
+function T:Shot(seconds: number)
+	local pay = math.min(seconds / self._rate, self._purse)
+	self._purse -= pay
+	local s = pay * self._rate
+	return { Left = s, Total = s, N = 0, Hit = {}, Rate = self._rate }
+end
+function T:Done(shot)
+	self:_earn(shot.Left / shot.Rate)
+	shot.Left = 0
+end
+function T:_earn(seconds)
+	self._purse = math.clamp(self._purse + seconds, 0, self._bank)
+end
+
+-- the seconds there are for a hit: at most `want` from the shot, or from the purse. pay(s) takes s of them (less than 0: back)
+local function wallet(t, want, opts)
+	local shot = opts and opts.Shot
+	if shot then
+		local there = math.min(want, shot.Left)
+		return there / shot.Rate, function(s) shot.Left = math.max(shot.Left - s * shot.Rate, 0) end
+	end
+	return math.min(want / t._rate, t._purse), function(s) t:_earn(-s) end
+end
+
+-- One hit of `secs` seconds of DPS (after the crowd factor). Returns the seconds the hit limit cut off, whether it killed, and
+-- what was left over past its health.
+local function strike(t, m, secs, opts)
+	local boss = m.Data.IsBoss
+	local cap = TurretRules.Cap(boss, m.Elite ~= nil)
+	local mult = 1
+	local kind = opts and opts.Kind and KINDS[opts.Kind]
+	if kind then
+		if kind.Soaked and os.clock() < (m.SoakUntil or 0) then mult = kind.Soaked end
+		if kind.PutsOut then t:_putOut(m) end
+	end
+	local real = math.min(secs * mult, cap)
+	local cut = secs - real / mult
+	local source = { Player = t.Owner, CoinBonus = t.Obj.Stats.CoinBonus, Kind = "Turret", From = opts and opts.From or t.Pos,
+		Single = opts and opts.Single or nil, Taker = t.Obj }
+	local unit = t.Dps * (boss and t._boss or 1)
+	if real * unit <= 0 then return cut, false, 0 end
+	local killed, over = Kit.Hit(t.Obj, m, real * unit, source)
+	t._hitAt = os.clock()
+	if t._man then
+		t._hits += 1
+		if m.Health <= 0 then t._kills += 1 end
+	end
+	if TurretActs.Watch then TurretActs.Watch(t, m, real, killed) end
+	return cut, killed, killed and (over or 0) / unit or 0
+end
+
+-- overkill hops on to the nearest monster, which may die and pass it on (D8 Spill); under the same hit limits
+local function hop(t, from, secs, skip, opts)
+	local pool = t.Item.Lob and EnemyService:GetEnemies() or t._list -- (only onto what it sees, D38)
+	for _ = 1, t.Item.Spill or 0 do
+		if secs <= 1e-4 then return end
+		local best, bestD
+		for _, m in pairs(pool) do
+			if not skip[m] and alive(m) then
+				local dx, dz = m.Position.X - from.X, m.Position.Z - from.Z
+				local d = dx * dx + dz * dz
+				if d < (bestD or HOP2) then best, bestD = m, d end
+			end
+		end
+		if not best then return end
+		skip[best] = true
+		from = best.Position
+		local _, killed, over = strike(t, best, secs, opts)
+		if not killed then return end
+		secs = over
+	end
+end
+
+-- Hits one monster with `seconds` of the turret's DPS, paid from the purse (or opts.Shot). It gets less when the purse has
+-- less, and never more than the hit limit (the rest goes back). Returns the seconds paid and whether it died.
+-- opts = { Shot, Kind ("Fire", "Lightning", ... Data.TurretActRules Kinds), Single (a front shield blocks part of it), From }
+function T:Hurt(m, seconds: number, opts): (number, boolean)
+	local taken = m.Gone and m.Gone.By == self.Obj and EnemyService:IsAlive(m)
+	if not (seconds > 0) or not (alive(m) or taken) then return 0, false end
+	local there, pay = wallet(self, seconds, opts)
+	if there <= 0 then return 0, false end
+	local shot, f = opts and opts.Shot, nil
+	if shot then
+		if shot.Hit[m] then f = TurretRules.Factor(math.max(shot.N, 1), self.A.Full) else
+			shot.Hit[m] = true
+			shot.N += 1
+			f = TurretRules.NextFactor(shot.N, self.A.Full)
+		end
+	else
+		f = TurretRules.Factor(1, self.A.Full)
+	end
+	pay(there)
+	local at = m.Position
+	local cut, killed, over = strike(self, m, there * f, opts)
+	if cut > 0 then pay(-cut / f) end
+	if over > 0 then hop(self, at, over, { [m] = true }, opts) end
+	return there - cut / f, killed
+end
+
+-- Shares `seconds` of DPS out over a list of monsters: the same for each, the more monsters the better the turret does for its
+-- money (Act.Full), nobody more than the hit limit (what that cuts off goes to the others, the rest back). opts as Hurt.
+-- Returns how many it hit and how many of them died.
+function T:Share(list, seconds: number, opts): (number, number)
+	local hit = {}
+	for _, m in ipairs(list) do if alive(m) then table.insert(hit, m) end end
+	local n = #hit
+	if n == 0 or not (seconds > 0) then return 0, 0 end
+	local there, pay = wallet(self, seconds, opts)
+	if there <= 0 then return 0, 0 end
+	local shot, f = opts and opts.Shot, nil
+	if shot then
+		for _, m in ipairs(hit) do
+			if not shot.Hit[m] then shot.Hit[m] = true shot.N += 1 end
+		end
+		f = TurretRules.Factor(math.max(shot.N, 1), self.A.Full)
+	else
+		f = TurretRules.Factor(n, self.A.Full)
+	end
+	pay(there)
+	-- what each gets, in seconds after the factor; those at their limit leave the rest to the others
+	local total, get, open = there * f, table.create(n, 0), n
+	for _ = 1, 4 do
+		if total <= 1e-6 or open == 0 then break end
+		local each, left = total / open, 0
+		open = 0
+		for i, m in ipairs(hit) do
+			local cap = TurretRules.Cap(m.Data.IsBoss, m.Elite ~= nil)
+			if get[i] < cap then
+				local g = math.min(each, cap - get[i])
+				get[i] += g
+				left += each - g
+				if get[i] < cap then open += 1 end
+			end
+		end
+		total = left
+	end
+	local kills, skip = 0, {}
+	for _, m in ipairs(hit) do skip[m] = true end
+	for i, m in ipairs(hit) do
+		if alive(m) then
+			local at = m.Position
+			local cut, killed, over = strike(self, m, get[i], opts)
+			total += cut
+			if killed then kills += 1 end
+			if over > 0 then hop(self, at, over, skip, opts) end
+		else
+			total += get[i] -- (it died of an earlier one's overkill, or in an explosion)
+		end
+	end
+	if total > 1e-6 then pay(-total / f) end
+	return n, kills
+end
+
+-- Everything within r studs of a point, `seconds` of DPS in all. Returns how many it hit and how many died.
+function T:Blast(point: Vector3, r: number, seconds: number, opts): (number, number)
+	local o = opts and table.clone(opts) or {}
+	o.From = o.From or point
+	return self:Share(self:Near(point, r), seconds, o)
+end
+
+-- Everything within width / 2 studs of the line from a to b, `seconds` in all.
+function T:Line(a: Vector3, b: Vector3, width: number, seconds: number, opts): (number, number)
+	local o = opts and table.clone(opts) or {}
+	o.From = o.From or a
+	return self:Share(self:Along(a, b, width), seconds, o)
+end
+
+---------------------------------------------------------------- fire and water
+local burning = {} -- [monster] = { [t] = { Left (seconds of DPS still to come), Ends } }
+
+-- Sets a monster on fire: `seconds` of the turret's DPS in all, spread over `over` seconds, paid now from the purse (or
+-- opts.Shot). One fire per turret and monster: lighting it again only tops it up. Soaked monsters don't burn.
+function T:Burn(m, seconds: number, over: number, opts): boolean
+	local now = os.clock()
+	if not alive(m) or (KINDS.Fire.NotSoaked and now < (m.SoakUntil or 0)) then return false end
+	local by = burning[m]
+	local rec = by and by[self]
+	local there, pay = wallet(self, seconds, opts)
+	local f = TurretRules.Factor(1, self.A.Full)
+	if opts and opts.Shot then
+		local shot = opts.Shot
+		if not shot.Hit[m] then shot.Hit[m] = true shot.N += 1 end
+		f = TurretRules.Factor(shot.N, self.A.Full)
+	elseif opts and opts.Of then
+		f = TurretRules.Factor(opts.Of, self.A.Full) -- lit as one of so many (a wave of fire)
+	end
+	local need = math.min(there, math.max(there - (rec and rec.Left / f or 0), 0))
+	if need <= 0 and not rec then return false end
+	pay(need)
+	if not by then
+		by = {}
+		burning[m] = by
+	end
+	if not rec then
+		rec = { Left = 0, Ends = now }
+		by[self] = rec
+	end
+	rec.Left += need * f
+	rec.F = f
+	rec.Ends = math.max(rec.Ends, now + math.clamp(over, BURN.Min, BURN.Max))
+	m.BurnUntil = math.max(m.BurnUntil or 0, rec.Ends)
+	m.Model:SetAttribute("BurnUntil", workspace:GetServerTimeNow() + m.BurnUntil - now)
+	return true
+end
+
+function T:_putOut(m)
+	local by = burning[m]
+	if not by then return end
+	burning[m] = nil
+	for t, rec in pairs(by) do t:_earn(rec.Left / rec.F) end
+	m.BurnUntil = nil
+	m.Model:SetAttribute("BurnUntil", nil)
+end
+
+-- Soaks a monster for s seconds: it can't burn, and lightning hits it harder (Data.TurretActRules Kinds).
+function T:Soak(m, s: number)
+	if not alive(m) then return end
+	self:_putOut(m)
+	local now = os.clock()
+	m.SoakUntil = math.max(m.SoakUntil or 0, now + s)
+	m.Model:SetAttribute("SoakUntil", workspace:GetServerTimeNow() + m.SoakUntil - now)
+end
+
+local function burnTick(now)
+	for m, by in pairs(burning) do
+		local dead = not EnemyService:IsAlive(m)
+		for t, rec in pairs(by) do
+			if dead or not live[t.Obj] then
+				t:_earn(rec.Left / rec.F)
+				by[t] = nil
+			elseif m.Gone or m.Burrowed then
+				rec.Ends += BURN.Tick -- (nothing burns in there: it goes on when the monster is back)
+			else
+				local ticks = math.max(1, math.floor((rec.Ends - now) / BURN.Tick + 0.5))
+				local s = rec.Left / ticks
+				rec.Left -= s
+				strike(t, m, s, nil)
+				if rec.Left <= 1e-6 then by[t] = nil end
+			end
+		end
+		if next(by) == nil then burning[m] = nil end
+	end
+end
+
+---------------------------------------------------------------- holding and moving (all of it paid from the monster's Grit)
+-- Makes a monster stand for up to s seconds (kind: "Dance", "Slip", "Sleep", "Stuck", "Float", "Shake"). Returns the seconds it
+-- really does: 0 when it shrugs it off.
+function T:Hold(m, kind: string, s: number): number
+	return EnemyService:Hold(m, kind, s, self.Obj)
+end
+-- Pushes, pulls or throws it to a point, arc studs high at the top (0: it slides), in s seconds. Returns the studs it moves.
+-- opts = { Over (over walls its arc clears), Flip, OnLand (fn(m)) }
+function T:Move(m, to: Vector3, arc: number, s: number, opts): (number, number)
+	return EnemyService:Move(m, to, arc, s, self.Obj, opts)
+end
+function T:Slow(m, factor: number, s: number)
+	EnemyService:Slow(m, factor, s)
+end
+-- Takes it off the lane for up to s seconds (eaten, lifted, abducted); kind = the act's own word for clients. Nobody but this
+-- turret can hurt it meanwhile; it comes back where it was if it lives: onBack(m). Returns the seconds, 0 when it can't.
+function T:Take(m, kind: string, s: number, onBack): number
+	return EnemyService:Take(m, kind, s, self.Obj, onBack)
+end
+
+---------------------------------------------------------------- the rest of t
+-- Turns the turret (its model's group "Head") to a point. Returns its muzzle there, or its eye.
+function T:Aim(point: Vector3): Vector3
+	return TurretService:Aim(self.Obj, point) or self.Pos
+end
+
+-- Calls fn(t) in s seconds, unless the turret has gone by then.
+function T:Later(s: number, fn)
+	table.insert(self._later, { At = os.clock() + s, Fn = fn })
+end
+
+-- A state for clients: the attribute Act_<name> on its model.
+function T:Set(name: string, value)
+	local key = "Act_" .. name
+	if self.Obj.Model:GetAttribute(key) ~= value then self.Obj.Model:SetAttribute(key, value) end
+end
+
+-- How grown it is, k = 0 (as placed) to 1 (as big as it gets): Data.TurretActRules Grow of its DPS. Clients show the DPS of the
+-- moment from the model attribute DpsFactor.
+function T:Grow(k: number)
+	self._grown = TurretRules.Grown(k)
+	self:_dpsNow()
+end
+
+-- Extra Coins on the ground at a point: n = monsters' worth (1 = an average monster of this wave). All of a player's turrets of
+-- this kind together pay at most Data.TurretActRules Coins.WaveShare of the wave. Returns the Coins dropped.
+local coins = { Wave = nil, Used = {} } -- this wave's: Unit, Most (before the player's multipliers), Used["userId:item id"]
+function T:Coins(n: number, at: Vector3?): number
+	local owner = self.Owner
+	if not owner or not (n > 0) then return 0 end
+	local wave = math.max(1, tonumber(RunState:GetAttribute("Wave")) or 1)
+	if coins.Wave ~= wave then
+		local Worlds = require(Data:WaitForChild("Worlds"))
+		local world = Worlds.List[tonumber(RunState:GetAttribute("WorldOrder")) or 1] or Worlds.List[1]
+		local kills = require(Util:WaitForChild("CoinsByWave")).Wave(world, wave)
+		coins = { Wave = wave, Used = {}, Most = kills * Rules.Coins.WaveShare,
+			Unit = kills / math.max(1, require(Util:WaitForChild("WaveMath")).WaveCount(world, wave)) }
+	end
+	local key = owner.UserId .. ":" .. self.Item.Id
+	local give = math.min(n * coins.Unit, coins.Most - (coins.Used[key] or 0))
+	if give <= 0 then return 0 end
+	coins.Used[key] = (coins.Used[key] or 0) + give
+	local amount = math.floor(give * LuckService:CoinMultiplier(owner) * AugmentService:Mult(owner, "CoinMult") + 0.5)
+	if amount < 1 then return 0 end
+	local p = at or self.Foot
+	require(script.Parent.CoinDropService):Drop(owner, self:Ground(p.X, p.Z), amount, false)
+	return amount
+end
+
+---------------------------------------------------------------- show messages (Remotes.TurretShow; TURRET-BUILD.md "Show messages")
+local showRemote
+local outbox = {} -- { At, Pos, Size, Msg }
+-- bytes of a value in a remote's packet, about
+local function sizeOf(v)
+	local ty = typeof(v)
+	if ty == "number" then return 9 elseif ty == "boolean" then return 2 elseif ty == "string" then return #v + 2
+	elseif ty == "Vector3" then return 13 elseif ty == "Instance" then return 10
+	elseif ty == "table" then
+		local n = 3
+		for _, x in ipairs(v) do n += sizeOf(x) end
+		return n
+	end
+	return 2
+end
+
+-- Tells clients something happened: the show's On[name](s, ...). Numbers, short strings, booleans, points, a monster (its state
+-- or its Model) or a list of at most 12 of those. It can get lost: send how long things take, never a "stop".
+function T:Show(name: string, ...)
+	local now = os.clock()
+	if now - self._showAt >= 1 then self._showAt, self._shows = now, 0 end
+	self._seenAt = now
+	if self._shows >= SHOW.PerTurret then return end
+	self._shows += 1
+	local msg, args = { self.ShowId, name }, table.pack(...)
+	local size = 11 + #name + 5
+	for i = 1, args.n do
+		local v = args[i]
+		if type(v) == "table" and typeof(v) == "table" then
+			if v.Model then v = v.Model else
+				local list = {}
+				for k = 1, math.min(#v, SHOW.MaxList) do
+					local x = v[k]
+					list[k] = type(x) == "table" and typeof(x) == "table" and x.Model or x
+				end
+				v = list
+			end
+		elseif v == nil then
+			v = false
+		end
+		msg[i + 2] = v
+		size += sizeOf(v)
+	end
+	table.insert(outbox, { At = now, Pos = self.Pos, Size = size, Msg = msg })
+	if TurretActs.WatchShow then TurretActs.WatchShow(self, name, size) end
+end
+
+-- once a frame: each player near enough gets what fits, in order; the rest waits a moment, then is dropped
+local waiting = {} -- [player] = queue
+local function flushShows()
+	local now, stamp = os.clock(), workspace:GetServerTimeNow()
+	if #outbox == 0 and next(waiting) == nil then return end
+	for _, player in ipairs(Players:GetPlayers()) do
+		local q = waiting[player] or {}
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		for _, e in ipairs(outbox) do
+			if root and (root.Position - e.Pos).Magnitude <= SHOW.Distance then table.insert(q, e) end
+		end
+		local list, size, rest = {}, 9, {}
+		for _, e in ipairs(q) do
+			if #rest == 0 and size + e.Size <= SHOW.BytesPerFrame then
+				size += e.Size
+				table.insert(list, e.Msg)
+			elseif now - e.At < SHOW.MaxWait then
+				table.insert(rest, e)
+			end
+		end
+		waiting[player] = #rest > 0 and rest or nil
+		if #list > 0 then showRemote:FireClient(player, stamp, list) end
+	end
+	table.clear(outbox)
+end
+
+---------------------------------------------------------------- the engine
+-- its DPS of the moment: the item's (mutation, trait), augments, upgrades, Rebirth Stats, the gunner, how grown, how high
+function T:_dpsNow()
+	local st, man, A = self.Obj.Stats, self._man, self.A
+	local bonus, boss = Kit.Bonus(self.Obj)
+	local faster = AugmentService:Mult(self.Owner, "TurretFireRate") * (man and man.FireRateMult or 1)
+	local g = Rules.Grow
+	local factor = (A.Grow or A.Height) and math.clamp((A.Grow and self._grown or 1) * self._height, g.From, g.To) or 1
+	self.Dps = (st.Damage or 0) * (st.FireRate or 0) * bonus * faster * (man and man.DamageMult or 1) * factor
+	self._boss = boss
+	self._rate = math.max(0.05, (st.FireRate or 0) * A.Every * faster)
+	local shown = factor ~= 1 and math.floor(factor * 1000 + 0.5) / 1000 or nil
+	if self.Obj.Model:GetAttribute("DpsFactor") ~= shown then self.Obj.Model:SetAttribute("DpsFactor", shown) end
+end
+
+function T:_look(now)
+	local obj = self.Obj
+	local rec = Kit.Of(obj)
+	if not rec then return end
+	if self._ver ~= PlacementService:SightVersion() then
+		self._ver = PlacementService:SightVersion()
+		self.Range = self.Range or obj.Stats.Range
+		Kit.View(obj, rec, self.Range) -- (brings rec.Pos up to date when the ground gave way)
+		self:_place()
+	end
+	self._man = Kit.Manned(obj)
+	self.Range = Kit.Range(obj, rec)
+	self:_dpsNow()
+	self._list = Kit.Visible(Kit.View(obj, rec, self.Range), Kit.InRange(self.Pos, self.Range))
+	self._lookAt = now
+end
+
+local nextShowId = 0
+local function add(obj)
+	local folder = script.Parent:FindFirstChild("Acts")
+	local module = folder and folder:FindFirstChild(obj.Item.Id)
+	if not module then
+		warn("[TurretActs] no act for " .. obj.Item.Id)
+		return
+	end
+	local ok, act = pcall(require, module)
+	if not ok then
+		warn(("[TurretActs] %s: %s"):format(obj.Item.Id, tostring(act)))
+		return
+	end
+	nextShowId += 1
+	local now, A = os.clock(), obj.Item.Act
+	local bank = math.min(A.Bank or PURSE.Bank, PURSE.MaxBank)
+	local t = setmetatable({
+		Obj = obj, Item = obj.Item, A = A, Owner = obj.Owner, Rng = Random.new(), ShowId = nextShowId, Waves = 0,
+		_act = act, _bank = bank, _purse = math.min(Rules.PlacedPurse, bank * PURSE.StartShare), _rate = 1, _grown = TurretRules.Grown(0), _height = 1,
+		_due = now + 0.2, _lookAt = -1, _nextLook = 0, _list = {}, _later = {}, _hits = 0, _kills = 0, _hitAt = -1, _seenAt = -1, _showAt = -1, _shows = 0,
+	}, T)
+	obj.Model:SetAttribute("ShowId", nextShowId)
+	live[obj] = t
+	t:_look(now)
+	local saved = type(obj.Entry) == "table" and type(obj.Entry.Act) == "table" and obj.Entry.Act or nil
+	if saved then t.Waves = tonumber(saved.W) or 0 end
+	if act.Start then safe(t, "Start", act.Start, t) end
+	if saved and type(saved.S) == "table" and act.Load then safe(t, "Load", act.Load, t, saved.S) end
+	if act.WaveStart and RunState:GetAttribute("WaveLive") == true then
+		safe(t, "WaveStart", act.WaveStart, t, tonumber(RunState:GetAttribute("Wave")) or 1) -- (placed in the middle of a wave)
+	end
+end
+
+-- What a turret keeps when it is moved, falls or is in a checkpoint (its entry's Act; picking it up starts it again)
+local function save(t)
+	local S = t._act.Save and safe(t, "Save", t._act.Save, t) or nil
+	if type(t.Obj.Entry) == "table" and (t._act.Save or t.Waves > 0) then
+		t.Obj.Entry.Act = { W = t.Waves, S = type(S) == "table" and S or nil }
+	end
+end
+
+local function removed(obj)
+	local t = live[obj]
+	if not t then return end
+	live[obj] = nil
+	EnemyService:Release(obj) -- whatever it had eaten or lifted comes back out
+	if t._act.Stop then safe(t, "Stop", t._act.Stop, t) end
+end
+
+local function stepOne(t, now, dt)
+	if now >= t._nextLook then
+		t._nextLook = now + Rules.Look
+		t:_look(now)
+	end
+	if #t._list > 0 then t._purse = math.min(t._purse + dt, t._bank) end
+	for i = #t._later, 1, -1 do
+		local l = t._later[i]
+		if now >= l.At then
+			table.remove(t._later, i)
+			safe(t, "Later", l.Fn, t)
+			if live[t.Obj] ~= t then return end
+		end
+	end
+	local act = t._act
+	if act.Step then safe(t, "Step", act.Step, t, now, dt) end
+	local man = t._man
+	if man then -- the gunner's hitmarker
+		if t._hits > 0 and now >= (t._toldAt or 0) then
+			t._toldAt = now + 0.1
+			if man.OnShot then man.OnShot(t.Obj, { Hits = t._hits, Kills = t._kills }) end
+			t._hits, t._kills = 0, 0
+		end
+		man = Kit.Manned(t.Obj)
+	end
+	if man and not man.Firing then return end -- it only acts while its gunner holds the trigger
+	if now >= t._due and (man or #t._list > 0 or t.A.Always) then
+		local wait = act.Act and safe(t, "Act", act.Act, t, now)
+		if type(wait) == "number" and wait > 0 then
+			wait /= t._rate
+			if now - t._due > wait then t._due = now end -- (an exact clock, as the old turrets; after a rest it starts now)
+			t._due += wait
+		else
+			t._due = now + Rules.Idle
+		end
+	end
+end
+
+local nextBurn, nextSave = 0, 0
+local function step(now, dt)
+	for _, t in pairs(live) do
+		local ok, err = pcall(stepOne, t, now, dt)
+		if not ok then safe(t, "engine", error, err) end
+	end
+	if now >= nextBurn then
+		nextBurn = now + BURN.Tick
+		burnTick(now)
+	end
+	if now >= nextSave then
+		nextSave = now + 1
+		for _, t in pairs(live) do save(t) end
+	end
+end
+
+-- a wave starts or ends (RunState WaveLive)
+local function wave()
+	local on, n = RunState:GetAttribute("WaveLive") == true, tonumber(RunState:GetAttribute("Wave")) or 1
+	for _, t in pairs(live) do
+		if on then
+			t._purse = t._bank * PURSE.StartShare
+			t.Waves += 1
+		end
+		local fn = on and t._act.WaveStart or not on and t._act.WaveEnd
+		if fn then safe(t, on and "WaveStart" or "WaveEnd", fn, t, n) end
+		save(t)
+	end
+end
+
+-- The t of a placed turret (other services, the tests).
+function TurretActs:Get(obj) return live[obj] end
+
+function TurretActs:Init()
+	local Remotes = RS:WaitForChild("Remotes")
+	showRemote = Remotes:FindFirstChild("TurretShow")
+	if not showRemote then
+		showRemote = Instance.new("UnreliableRemoteEvent")
+		showRemote.Name = "TurretShow"
+		showRemote.Parent = Remotes
+	end
+	PlacementService:OnAdded(function(obj)
+		if obj.Item.Act then add(obj) end
+	end)
+	PlacementService:OnRemoved(removed)
+	Players.PlayerRemoving:Connect(function(player) waiting[player] = nil end)
+	RunState:GetAttributeChangedSignal("WaveLive"):Connect(wave)
+	RunService.Heartbeat:Connect(function()
+		local ok, err = pcall(flushShows)
+		if not ok then
+			table.clear(outbox)
+			warn("[TurretActs] show: " .. tostring(err))
+		end
+	end)
+	task.spawn(function()
+		local last = os.clock()
+		while true do
+			task.wait(Rules.Tick)
+			local now = os.clock()
+			step(now, math.min(now - last, 0.1))
+			last = now
+		end
+	end)
+end
+
+return TurretActs

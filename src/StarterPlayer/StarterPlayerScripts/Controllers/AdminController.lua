@@ -472,7 +472,7 @@ local function buildItems(page)
 		end
 		local tier = tiers[tierIdx]
 		local shown, total = 0, 0
-		for _, item in ipairs(ItemCatalog.All) do
+		for _, item in ipairs(ItemCatalog.Everything) do
 			local okKind = (kind == "All" and (item.Category == "Turret" or item.Category == "Structure")) or item.Category == kind
 			if okKind and (not tier or item.Rarity == tier.Id)
 				and (query == "" or string.find(string.lower(item.Name), query, 1, true)) then

@@ -11,6 +11,8 @@
 -- Sight (D38, Util.TurretSight): a turret only hits monsters it can see. Structures between them block (not the one it
 -- stands on, nor what holds that one up); a pierce line stops at the first wall, a manned shot at a wall lands there.
 -- Blasts still spread where they land and lightning still jumps. Lobbing turrets (item.Lob, the Mortar) fire over walls.
+-- The new turrets (item.Act, Data under Shared.Turrets) are run by Services.TurretActs: this script only knows where they
+-- are (RangeOf, Aim, the neighbour augment, Powered) and lends its sight, range, bonuses and damage (TurretService.Kit).
 
 local RS = game:GetService("ReplicatedStorage")
 local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
@@ -276,6 +278,28 @@ local function spillOn(obj, from, budget, hops, list, skip, bossMult, source)
 	return out
 end
 
+-- What a turret's damage is multiplied by: augments, the upgrade tree and the Rebirth Stats (solo); and against bosses too.
+local function bonusOf(obj)
+	local owner = obj.Owner
+	return AugmentService:Mult(owner, "TurretDamage") * (1 + LuckService:UpgradeValue(owner, "TurretDamage"))
+		* (1 + (owner and LuckService:RebirthStat(owner, "Damage") or 0)), AugmentService:Mult(owner, "BossDamage")
+end
+
+-- Its range right now: weather, augments.
+local function rangeNow(obj, t)
+	local range = (obj.Stats.Range or 30) * require(script.Parent.WeatherService):TurretRangeMult(t.Pos) * AugmentService:Mult(obj.Owner, "TurretRange")
+	local syn = AugmentService:Has(obj.Owner, "TurretRangePerNeighbor")
+	if syn then
+		local n = 0
+		for other, ot in pairs(turrets) do
+			if other ~= obj and (ot.Pos - t.Pos).Magnitude <= syn.Params.Radius then n += 1 end
+		end
+		range *= 1 + math.min(syn.Params.MaxPct, n * syn.Params.RangePctPerTurret)
+	end
+	t.Range = range
+	return range
+end
+
 -- aim (manned turrets): where the gunner aims; target may then be nil (a shot at the ground or into the air). man: the
 -- manned state (DamageMult). Returns the damage per shot (for the DEBUG shot log).
 local function fire(obj, t, target, list, range, aim, man)
@@ -291,10 +315,8 @@ local function fire(obj, t, target, list, range, aim, man)
 	end
 	local hits = { aim or target.Position }
 	local mode, width = nil, nil
-	local dmg = (stats.Damage or 0) * AugmentService:Mult(obj.Owner, "TurretDamage")
-		* (1 + LuckService:UpgradeValue(obj.Owner, "TurretDamage"))
-		* (1 + (obj.Owner and require(script.Parent.LuckService):RebirthStat(obj.Owner, "Damage") or 0)) -- Rebirth Stats (solo)
-	local bossMult = AugmentService:Mult(obj.Owner, "BossDamage")
+	local bonus, bossMult = bonusOf(obj)
+	local dmg = (stats.Damage or 0) * bonus
 	if man then dmg *= man.DamageMult end -- manned: Data.Manning.DamageMult as hard
 	local primary = item.PrimaryMult or 1 -- the aimed-at enemy takes the full single-target hit
 	local function shotOn(s) return dmg * (s.Data.IsBoss and bossMult or 1) * (s == target and primary or 1) end
@@ -442,21 +464,13 @@ end
 local function tickTurrets(now)
 	tally = nil
 	for obj, t in pairs(turrets) do
+		if obj.Item.Act then continue end -- (Services.TurretActs)
 		local man = manned[obj]
 		if man and not man.Firing then
 			continue -- manned: it only fires while its gunner holds the trigger
 		end
 		if now >= t.NextFire and (man ~= nil or now >= (t.NextScan or 0)) then
-			local range = (obj.Stats.Range or 30) * require(script.Parent.WeatherService):TurretRangeMult(t.Pos) * AugmentService:Mult(obj.Owner, "TurretRange")
-			local syn = AugmentService:Has(obj.Owner, "TurretRangePerNeighbor")
-			if syn then
-				local n = 0
-				for other, ot in pairs(turrets) do
-					if other ~= obj and (ot.Pos - t.Pos).Magnitude <= syn.Params.Radius then n += 1 end
-				end
-				range *= 1 + math.min(syn.Params.MaxPct, n * syn.Params.RangePctPerTurret)
-			end
-			t.Range = range
+			local range = rangeNow(obj, t)
 			local list = visible(viewOf(obj, t, range), inRange(t.Pos, range)) -- (only what it can see, D38)
 			local enemy, aimAt -- manned: the monster on the gunner's aim (or none) and the point aimed at (ManningService)
 			if man then
@@ -529,6 +543,16 @@ function TurretService:RangeOf(obj)
 	local t = turrets[obj]
 	return (t and t.Range) or (obj.Stats and obj.Stats.Range) or 30
 end
+
+-- What Services.TurretActs shares with the old turrets, so sight, range, bonuses and damage are the same code for both.
+TurretService.Kit = {
+	Of = function(obj) return turrets[obj] end,          -- its record { Pos (the eye), Range, ... }
+	Manned = function(obj) return manned[obj] end,       -- the gunner's state, or nil
+	Range = rangeNow, View = viewOf, Visible = visible, InRange = inRange,
+	Bonus = bonusOf,
+	Pick = function(list, how, pos, radius) return pick(list, how, pos, { Splash = radius }) end, -- First, Closest, Strongest, Pack
+	Hit = hitOnly,                                       -- (obj, s, amount, source) -> killed, over; counts Run Stats and Kills
+}
 
 -- DEBUG: fn(obj, damagePerShot, isManned, now) after every turret shot; nil stops it.
 function TurretService:WatchShots(fn)
