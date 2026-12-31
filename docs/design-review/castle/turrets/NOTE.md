@@ -344,3 +344,52 @@ scripts outside Studio. **Not seen in Studio yet**, and not heard. The crayons a
 The face and the piece of night against real hills, fog and the rifts (225 to 235 studs out: do they stand on the horizon, or behind a hill?);
 the crayons on a real screen and on a phone's notch; everything on low graphics; the moon's light by night; the glass effect while you
 run; every sound.
+
+# Group 3a, second half: four Infinites (2026-12-31)
+`group-3a-5.jpg` (real sizes beside a Common and a Divine, six bosses at home, the phone, the wall's side), `group-3a-6.jpg` (The Cursor, Pocket
+Black Hole) and `group-3a-7.jpg` (Instant Replay, Boss on a Leash with seven bosses), from the game's own scripts outside Studio. **Not seen in
+Studio yet**, and not heard.
+
+## Is it another league than a Celestial or a Cosmic?
+Every one does something to the game itself, not only to the field in front of the castle, and for a second it takes the whole picture
+(`s:Lens`: the owner's screen only, at most every 7 seconds, no zoom, not with Performance on):
+- **The Cursor** treats the lane as a desktop: a mouse pointer as big as a house drags a box round the crowd, picks it up and drops it in the
+  bin. Every third time it hangs: the colours fade, the pointer turns to a waiting wheel, windows pop up in a row and fall over like dominoes.
+- **Pocket Black Hole** hops out of a jeans pocket, slurps monsters up like spaghetti and gets fatter with each of three meals; at the third the
+  colour drains from the world until it burps out a star.
+- **Instant Replay** is about your own castle: the lights go down, the picture is a strip of film, and what your other turrets did in the last
+  seconds happens again as light, where it happened.
+- **Boss on a Leash** is about your own run: the last boss you beat, with its real model, sits on a doghouse in a blue collar. It charges until
+  the chain snaps tight, sweeps the lane on it, and every third time it grows back to the size it was.
+
+## What the rounds changed
+- **The Cursor.** 1: when it hung the pointer stood in front of the windows: it stands beside the row. The tint was too strong, the windows
+  were solid: glass panes, you see the crowd through them. 2 (from the wall): the box's fill hid who was in it: lighter.
+- **Pocket Black Hole.** 1: its disc crossed its eyes, the noodles were too short to see, the lines on the ground looked like the legs of an octopus:
+  a tilted disc, monsters stretched out to the end of the noodle, a net with rounds that slide up. 2: the ring looked like candy: colours of
+  heat. Its star had two eyes and looked like a character from another game: a white-hot star with rays and no face. 3 (from the wall): it hid
+  the crowd: smaller, higher, and never nearer than 34 studs. 4 (a phone in the lane): you saw nothing but black under it: it turns to glass.
+- **Instant Replay.** 1: old film and light had the same amber, so the light didn't show, and a filmed paw was one bright blot: the world goes
+  dusky blue, the light orange, and filmed blocks keep their light and dark. 2: the clapperboard had stripes on one side only.
+- **Boss on a Leash.** 1: the collar was a red disc across its face: an open blue band with gold studs and a tag. With the crowd at the castle's foot it
+  ran through its own wall: it runs out and along it. The chain hung in the air while it was thrown on its back. 2: thin bosses were tiny:
+  each fits its place by its own shape. The chain was a thread: thicker, and gold when it is tight. 3: the big moment was olive green and dark:
+  dusk. 4: its name hung over its face: a bone at the side of the screen where it isn't. 5 (a phone in the lane): glass, like the black hole.
+
+## Small decisions
+- The Cursor clicks on bosses and Tanks, the black hole only squeezes them, and the chain doesn't trip them.
+- Instant Replay films no other Instant Replay. Alone it shows old footage: monsters run into themselves. Each player sees the film their own
+  screen saw; the server decides who is hit.
+- Boss on a Leash shows the last boss that fell in a run you were in (not one that another monster called), and keeps it in your save. Until you
+  have beaten one it is the first boss of the world. Which boss it is changes nothing about its DPS. A new one moves in at its next charge.
+- Its chain makes monsters trip, so it counts as a turret that moves them: 10% less DPS (55.9T on its card), and every trip pays from Grit.
+
+## Known
+- The bone with the name hangs under the wave card and stays clear of the roll slot in the pictures; nobody has seen it with the real HUD yet.
+- A baked boss is about 10 to 25 parts that move with their root; they come on top of the at most 103 the show moves.
+
+## Still to look at in Studio
+The boss copy with its baked unions (does everything stay on its joint when it runs, sits and changes size?); how smooth `ScaleTo` is while it
+grows; the last boss after leaving and joining again; the four looks of the screen by night, in a sandstorm and with the red glow of the wave
+clock; the bone beside the wave card and on a phone's notch; frame time with Instant Replay between the biggest shows; every sound (all from the
+game's own list: `Cursor...`, `Hole...`, `Replay...`, `Pet...`).

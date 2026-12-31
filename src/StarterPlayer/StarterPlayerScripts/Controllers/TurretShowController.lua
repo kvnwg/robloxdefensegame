@@ -17,7 +17,10 @@ local Stage = require(script.Parent.TurretFx.Stage)
 local Pools = require(script.Parent.TurretFx.Pools)
 local Actors = require(script.Parent.TurretFx.Actors)
 local Held = require(script.Parent.TurretFx.Held)
+local Pets = require(script.Parent.TurretFx.Pets)
 local Copies = require(script.Parent.TurretFx.Copies)
+local Lens = require(script.Parent.TurretFx.Lens)
+local Replay = require(script.Parent.TurretFx.Replay)
 local Kit = require(script.Parent.MonsterFx.Kit)
 
 local TurretShowController = {}
@@ -121,7 +124,7 @@ function TurretShowController.Step(dt: number)
 		s.Low = Kit.Low()
 		run("Play", s, s.Time, s, now)
 		local big = s.Big -- (its show's thing that is somewhere else, a moon or a whale: it goes on while that is in view)
-		if Kit.Near(at, Cfg.Far) and (Kit.Seen(at, math.max(30 * s.Scale, s.Show.Wide or 0)) or big and Kit.Seen(big.At, big.R)) then
+		if Kit.Near(at, Cfg.Far) and (Kit.Seen(at, math.max(30 * s.Scale, s.Show.Wide or 0)) or big and big.R and Kit.Seen(big.At, big.R)) then
 			s.Acc += dt
 			if Kit.Near(at, Cfg.Near) or s.Acc >= 1 / Cfg.FarHz then
 				if s.Show.Step then run("Step", s, s.Show.Step, s, s.Acc, now) end
@@ -136,6 +139,9 @@ function TurretShowController.Step(dt: number)
 	end
 	Pools.Step(now, dt, parts, cframes)
 	Actors.Step(parts, cframes)
+	Pets.Step(parts, cframes)
+	Replay.Step(now, byModel, parts, cframes)
+	Lens.Step(now)
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 	end

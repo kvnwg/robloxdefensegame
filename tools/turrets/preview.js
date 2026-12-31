@@ -183,4 +183,32 @@ const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(s
 const ao = new GTAOPass(scene, cam, W, H); ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.1 }); composer.addPass(ao);
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), .16, .4, 1)); composer.addPass(new OutputPass()); composer.addPass(new SMAAPass(W, H));
 window.draw = i => { if (step) step(i); composer.render(); };
+// what TurretFx.Lens does to the whole picture (about as Roblox's ColorCorrection and two bars would)
+window.lens = (canvas, i) => {
+  const o = data.film && data.film.frames[i] && data.film.frames[i].lens; if (!o) return canvas;
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = canvas.width; c.height = canvas.height;
+  x.drawImage(canvas, 0, 0); const im = x.getImageData(0, 0, c.width, c.height), a = im.data, m = (1 + o.contrast * o.k), q = 127.5 - (127.5 + 255 * o.dark * o.k) * m, g = o.grey * o.k;
+  for (let j = 0; j < a.length; j += 4) { // (Brightness is added, then Contrast about the middle, then Saturation)
+    const R = Math.min(Math.max(a[j] * m + q, 0), 255), G = Math.min(Math.max(a[j + 1] * m + q, 0), 255), B = Math.min(Math.max(a[j + 2] * m + q, 0), 255), l = (R * .3 + G * .59 + B * .11) * g;
+    a[j] = R * (1 - g) + l; a[j + 1] = G * (1 - g) + l; a[j + 2] = B * (1 - g) + l;
+  }
+  x.putImageData(im, 0, 0);
+  x.globalCompositeOperation = 'multiply'; x.globalAlpha = o.k; x.fillStyle = '#' + o.tint; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.fillStyle = '#0c0b10'; const h = o.bars * o.k * c.height; x.fillRect(0, 0, c.width, h); x.fillRect(0, c.height - h, c.width, h);
+  if (o.run != null) { // (the bars as a strip of film: TurretFx.Lens HOLES, PITCH)
+    x.fillStyle = '#e8dec8'; const P = 1.2 / 18, r = ((o.run % 1) + 1) % 1;
+    for (let n = 0; n < 18; n++) for (const y of [h / 2, c.height - h / 2]) { x.beginPath(); x.roundRect(((n + .5 + r - 1) * P - .225 * P) * c.width, y - h * .21, .45 * P * c.width, h * .42, 5); x.fill(); }
+  }
+  if (o.tag) { // (TurretFx.Lens buildTag: a bone on a chain, in pixels of a 1280 x 720 screen)
+    const T = o.tag, f = Math.min(Math.max(Math.min(c.height / 720, c.width / 1100), .5), 1.4), box = (x0, y0, w, h, r, col) => { x.fillStyle = '#' + col; x.beginPath(); x.roundRect(x0 - w / 2, y0 - h / 2, w, h, r); x.fill(); };
+    x.save(); x.translate(T.x * c.width, T.y * T.down * c.height - T.links * 34 * f - (1 - T.down) * T.h * f); x.rotate(T.turn * Math.PI / 180); x.scale(f, f);
+    for (let i = -3; i <= T.links; i++) { const y = (i - .5) * 34 - T.h * .35; if (i & 1) { x.strokeStyle = '#' + T.chain; x.lineWidth = 7; x.beginPath(); x.roundRect(-14.5, y - 23.5, 29, 47, 14); x.stroke(); } else { box(0, y, 14, 46, 7, T.edge); box(0, y, 8, 40, 4, T.chain); } }
+    const y = T.links * 34;
+    for (const [col, e] of [[T.edge, 12], [T.bone, 0]]) { box(0, y, T.w * .8, T.h * .62 + e, 8, col); for (const sx of [-1, 1]) for (const sy of [-1, 1]) box(sx * T.w * .41, y + sy * T.h * .24, T.h * .52 + e, T.h * .52 + e, 99, col); }
+    const text = (s, y0, w, h, col) => { let n = h; x.font = `900 ${n}px Montserrat, Arial Black, Arial`; const m = x.measureText(s).width; if (m > w) { n *= w / m; x.font = `900 ${n}px Montserrat, Arial Black, Arial`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#' + col; x.fillText(s, 0, y0); };
+    text(T.name, y - T.h * .09, T.w * .82, T.h * .32, T.ink); text(T.sub, y + T.h * .18, T.w * .7, T.h * .18, T.subc);
+    x.restore();
+  }
+  return c;
+};
 window.draw(0); window.done = true;

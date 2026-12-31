@@ -81,7 +81,7 @@ Mock.__newindex = function(self, k, v)
 		if v and raw[v].Signals.ChildAdded then raw[v].Signals.ChildAdded:Fire(self) end
 		return
 	end
-	if k == "Position" and not GUI[d.Class] then
+	if k == "Position" and typeof(v) ~= "UDim2" and not GUI[d.Class] then -- (a gui's is only kept)
 		d.Props.CFrame = CFrame.new(v) * (self.CFrame or CFrame.new()).Rotation
 		return
 	end
@@ -157,6 +157,39 @@ function M:ScaleTo(k)
 	end
 	for _, w in ipairs(d.Welds or {}) do w.Off = by(w.Off) end
 end
+-- (a model with joints is solved every step wherever it stands: W.Rig, and every Clone of one)
+local rigs = setmetatable({}, { __mode = "k" })
+function W.Rig(m, joints, welds)
+	raw[m].Joints, raw[m].Welds = joints, welds
+	rigs[m] = true
+end
+function M:Clone()
+	local map = {}
+	local function twin(i)
+		local d = raw[i]
+		local c = new(d.Class)
+		map[i] = c
+		local e = raw[c]
+		for k, v in pairs(d.Props) do if k ~= "Parent" then e.Props[k] = v end end
+		for k, v in pairs(d.Attrs) do e.Attrs[k] = v end
+		e.Scale = d.Scale
+		for _, kid in ipairs(d.Kids) do twin(kid).Parent = c end
+		return c
+	end
+	local c = twin(self)
+	for i, n in pairs(map) do
+		for _, k in ipairs({ "PrimaryPart", "Part0", "Part1" }) do
+			if map[raw[i].Props[k]] then raw[n].Props[k] = map[raw[i].Props[k]] end
+		end
+		if raw[i].Joints then
+			local joints, welds = {}, {}
+			for _, j in ipairs(raw[i].Joints) do table.insert(joints, { J = map[j.J], P0 = map[j.P0], P1 = map[j.P1] }) end
+			for _, w in ipairs(raw[i].Welds) do table.insert(welds, { P = map[w.P], To = map[w.To], Off = w.Off }) end
+			W.Rig(n, joints, welds)
+		end
+	end
+	return c
+end
 function M:Emit(n) -- a ParticleEmitter: kept as a puff for the pictures
 	table.insert(W.Puffs, { At = W.Now, Pos = self.Parent.CFrame.Position, N = n, Size = self.Size.Keypoints[1].Value, To = self.Size.Keypoints[#self.Size.Keypoints].Value,
 		Life = self.Lifetime.Max, Color = self.Color.Keypoints[1].Value, Spark = self.LightEmission > 0.5 })
@@ -220,7 +253,7 @@ end
 ---------------------------------------------------------------- the game's scripts
 local ws, RS, remotes = new("Workspace"), new("ReplicatedStorage"), new("Folder")
 ws.Name, remotes.Name, remotes.Parent = "Workspace", "Remotes", RS
-W.Workspace = ws
+W.Workspace, W.RS = ws, RS
 for _, name in ipairs({ "Placed", "Enemies", "Map" }) do
 	local f = new("Folder")
 	f.Name, f.Parent = name, ws
@@ -234,8 +267,9 @@ remote.Name, remote.Parent = "TurretShow", remotes
 W.Remote = remote
 local player = new("Player")
 player.UserId = 7
-player.PlayerGui = new("Folder") -- (shows that draw over the screen: TurretFx.Crayon)
-player.PlayerGui.Parent = player
+local gui = new("PlayerGui") -- (shows that draw over the screen: TurretFx.Crayon, Lens)
+gui.Parent = player
+player.PlayerGui = gui
 W.Player = player
 local render, beat = Signal(), Signal()
 
@@ -406,7 +440,7 @@ function W.Monster(pos, facing, o)
 	end
 	weld(part("Nose", 0, 2.62, -0.75, 0.3, 0.3, 0.3, Color3.fromHex("5b9030")), head)
 	for k, v in pairs({ Rig = "Walk", Scale = s, Stride = 4.5, RootHeight = high, Radius = 0.8 * s, Heavy = false, Squash = false, Clips = false, Health = 100 }) do m:SetAttribute(k, v) end
-	raw[m].Joints, raw[m].Welds = joints, welds
+	W.Rig(m, joints, welds)
 	m.Parent = ws.Enemies
 	return m
 end
@@ -448,7 +482,7 @@ function W.Step(dt)
 	if W.Bound then W.Bound(dt) end -- (BindToRenderStep: cockpit.luau)
 	render:Fire(dt)
 	Kit.Step(W.Now, dt)
-	for _, m in ipairs(ws.Enemies:GetChildren()) do solve(m) end
+	for m in pairs(rigs) do if m:IsDescendantOf(ws) then solve(m) end end
 end
 
 return W

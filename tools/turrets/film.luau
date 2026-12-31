@@ -305,7 +305,24 @@ local function shot()
 			end
 		end
 	end
-	local frame = { parts = list, rings = rings, beams = beams, puffs = puffs }
+	local lens = nil -- (the whole picture: TurretFx.Lens)
+	if W.Require then
+		local k, look = W.Require("TurretFx.Lens").Now(W.Now)
+		if look then
+			local t = look.Tint
+			lens = { k = k, grey = look.Grey or 0, dark = look.Dark or 0, contrast = look.Contrast or 0, bars = look.Bars or 0, run = look.Strip and W.Require("TurretFx.Lens").Run(W.Now - W.Require("TurretFx.Lens").Since(), look.Strip) or nil, tint = t and t:ToHex() or "ffffff" }
+		end
+	end
+	if lens then -- (its name on a bone)
+		local L = W.Require("TurretFx.Lens")
+		local _, look = L.Now(W.Now)
+		if look.Tag then
+			local T, down, turn = W.Shared("Data", "TurretShow").Lens.Tag, L.Hang(W.Now - L.Since(), L.Long())
+			lens.tag = { name = look.Tag.Name, sub = look.Tag.Sub, down = down, turn = turn, x = L.TagX(), y = T.Y, w = T.Wide, h = T.High, links = T.Links,
+				bone = T.Bone:ToHex(), edge = T.Edge:ToHex(), ink = T.Ink:ToHex(), subc = T.Sub:ToHex(), chain = T.Chain:ToHex() }
+		end
+	end
+	local frame = { parts = list, rings = rings, beams = beams, puffs = puffs, lens = lens }
 	if how and not seen then
 		frame.see = pilot and W.Shared("Data", "Manning").SeeThrough.Alpha or 0
 		frame.cam, frame.gui = { cf = comps(W.Camera.CFrame), fov = W.Camera.FieldOfView }, Cockpit.Gui(W)

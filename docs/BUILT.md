@@ -466,6 +466,18 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, group 3a, second half: all 54 are built (2026-12-31, in `src/`, not in Studio yet; D40)
+The Cursor, Pocket Black Hole, Instant Replay, Boss on a Leash (Infinite); pictures `castle/turrets/group-3a-5.jpg` to `-7.jpg`, critique in `NOTE.md`, new engine calls in
+`TURRET-BUILD.md`. Bench: 0.92 to 1.15 of their DPS on hordes, 0.57 to 0.75 against a lone boss; nobody gone with health left. Each changes the owner's whole picture for about a second
+(`TurretFx.Lens`: own turret only, at most every 7 s, off with Settings > Performance).
+- **Boss on a Leash** wears the last boss you beat (`Services.BossPets`, saved as `Stats.LastBoss`, client `TurretFx.Pets`; all 54 bosses work; until then the first world's). Only its
+  look changes, never its DPS.
+- **Instant Replay** plays what your other turrets just did again, in light (`Services.TurretFilm`, client `TurretFx.Replay`); it never films another Instant Replay.
+- Castle Giant moves at most 150 parts now. A Copycat copy of a turret that holds monsters does 25% less, of one that moves them 10% less.
+- **Bug fixed (d7ef4e8):** the engine's `s.Big` (group 3b) had the name of a field in Dragon Egg, Giant Cat and Snow Globe: with one of those out of view every turret's show
+  stopped. `s.Big` belongs to the engine; `show_tests` looks away in the middle of each show now.
+- Shows over 150 moving parts: Baby Volcano 247, Ghost Train 215, Giant Bathtub 188, Dice Thrower 173, Moon Winch 164, Copycat and Chess Master 156, Haunted Organ 155.
+
 ### Piloting: the engine and the first three ways (2026-12-31, in `src/`, not in Studio yet; D27, D40)
 Contract `docs/design-review/piloting/PLAN.md` ("A new way, step by step"), films and critique `NOTE.md` there. Built: Snowball Roller, Giant Toaster, Wobbly Tube Man.
 - **Server:** `Services.PilotService` makes one pilot per gunner of a turret with `Act.Pilot` (checks `ManPilot` (unreliable, 20 a second) and `ManButton`, keeps Skill, runs

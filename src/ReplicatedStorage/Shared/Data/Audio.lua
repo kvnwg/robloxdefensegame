@@ -509,6 +509,52 @@ Audio.Sfx = {
 	CopycatBecome = { Id = id(9125640290), Volume = 0.6, Speed = 1.15, Gap = 0.3, Layer = "CopycatTada", Pool = 2 }, -- magic poof: the picture gets up
 	CopycatTada   = { Id = id(9116394545), Volume = 0.45, Speed = 1.1, Gap = 0.3, Pool = 2 },                        -- magic glows, over it
 	CopycatDab    = { Id = id(15675055424), Volume = 0.22, Speed = 1.3, Pitch = 0.12, Gap = 0.2, Pool = 2 },         -- cute pop: a dab
+	-- group 3a, second half (2026-12-31): The Cursor, Pocket Black Hole, Instant Replay, Boss on a Leash. Need a listen too
+	CursorClick   = { Id = id(15675059323), Volume = 0.8, Speed = 0.8, Pitch = 0.04, Gap = 0.06, Pool = 3 },        -- UI Bright Click, lower: a click as big as a house
+	CursorDrag    = { Id = id(15675046931), Volume = 0.6, Speed = 0.8, Pitch = 0.05, Gap = 0.2, Pool = 2 },         -- UI Sweep: the box is pulled open
+	CursorPick    = { Id = id(15675055424), Volume = 0.6, Speed = 0.8, Pitch = 0.05, Gap = 0.2, Layer = "CursorFly", Pool = 2 }, -- cute pop: picked up
+	CursorFly     = { Id = id(15675028888), Volume = 0.5, Speed = 0.8, Pitch = 0.06, Gap = 0.2, Pool = 2 },         -- UI Whoosh 02, low: off to the bin
+	CursorBin     = { Id = id(9113225986), Volume = 0.9, Speed = 0.7, Pitch = 0.05, Gap = 0.2, Layer = "CursorLid", Pool = 2 }, -- Axe Impact Thuddy Hits (PSE), low: the lid slams
+	CursorLid     = { Id = id(9125819208), Volume = 0.7, Speed = 0.75, Pitch = 0.05, Gap = 0.2, Pool = 2 },         -- metal clang, low, over it
+	CursorOut     = { Id = id(72264591133889), Volume = 0.6, Speed = 0.7, Pitch = 0.05, Gap = 0.2, Pool = 2 },      -- pop, low: out they come
+	CursorError   = { Id = id(87519554692663), Volume = 0.55, Speed = 1, Pitch = 0.02, Gap = 0.05, Pool = 4 },      -- ui-simple-negative-error: a window pops up (each one higher)
+	CursorHang    = { Id = id(140043289814504), Volume = 0.5, Speed = 0.8, Gap = 0.4, Pool = 2 },                   -- white-noise glitch: it hangs
+	CursorTip     = { Id = id(9119912427), Volume = 0.6, Speed = 0.6, Pitch = 0.08, Gap = 0.05, Layer = "CursorThud", Pool = 4 }, -- Table Impact Drop (PSE), low: a window falls flat
+	CursorThud    = { Id = id(9043342211), Volume = 0.45, Speed = 1.5, Pitch = 0.08, Gap = 0.08, Pool = 3 },        -- SUB BOOM, quick, under it
+	HoleHop       = { Id = id(15675055424), Volume = 0.55, Speed = 0.7, Pitch = 0.05, Gap = 0.2, Layer = "HoleFly", Pool = 2 },  -- cute pop, low: out of the pocket
+	HoleFly       = { Id = id(137081214744553), Volume = 0.4, Speed = 0.6, Pitch = 0.05, Gap = 0.2, Pool = 2 },     -- whoosh, slowed
+	HoleSuck      = { Id = id(1837834264), Volume = 0.55, Speed = 2.6, Gap = 0.4, Pool = 2 },                       -- REVERSE HARD STOP-Noise Build 03 (APM), sped up: everything is pulled in, and stops dead
+	HoleSlurp     = { Id = id(72264591133889), Volume = 0.45, Speed = 0.55, Pitch = 0.12, Gap = 0.05, Pool = 5 },   -- pop, low: one more noodle is gone
+	HoleGulp      = { Id = id(9119872797), Volume = 0.5, Speed = 0.6, Gap = 0.3, Pool = 2 },                        -- Synth Whomps 8 (PSE), low: gulp, in the quiet
+	HoleBurp      = { Id = id(9113980319), Volume = 1.6, Speed = 0.7, Pitch = 0.05, Gap = 0.4, Layer = "HoleBoom", Pool = 2 }, -- Giant Crab Growl 1 (PSE), deep: the burp
+	HoleBoom      = { Id = id(1837830640), Volume = 0.8, Speed = 0.9, Gap = 0.4, Pool = 2 },                        -- BOOM-Mid Boom 04 (APM) under it
+	HoleStar      = { Id = id(9116394545), Volume = 5, Speed = 1.1, Gap = 0.2, Pool = 2 },                          -- Magic Glows chiming hits (PSE): the star is on its way
+	HoleStarHit   = { Id = id(138533090376585), Volume = 0.6, Speed = 1.15, Pitch = 0.05, Gap = 0.2, Layer = "HoleStar", Pool = 2 }, -- Explosion Blast Impact Boom: it lands
+
+	ReplayRoll    = { Id = id(9118920576), Volume = 0.34, Speed = 0.85, Pitch = 0.05, Gap = 0.3, Pool = 2 },        -- Servo Motor 13 (PSE): the projector runs
+	ReplayBump    = { Id = id(9043342211), Volume = 0.4, Speed = 1.8, Pitch = 0.1, Gap = 0.05, Layer = "ReplayPuff", Pool = 4 }, -- SUB BOOM, quick: one runs into itself
+	ReplayPuff    = { Id = id(15675055424), Volume = 0.35, Speed = 1.2, Pitch = 0.1, Gap = 0.05, Pool = 4 },        -- cute pop over it
+	ReplayRewind  = { Id = id(1837834264), Volume = 0.5, Speed = 3.4, Gap = 0.5, Layer = "ReplayWind" },            -- REVERSE HARD STOP-Noise Build 03 (APM), fast: everything is wound back
+	ReplayWind    = { Id = id(9116785204), Volume = 0.5, Speed = 2, Gap = 0.5 },                                    -- Metal Ratchet Small Ratchet Clicks 13 (PSE), very fast
+	ReplayClap    = { Id = id(9113225986), Volume = 0.9, Speed = 0.8, Gap = 0.3, Layer = "ReplayBoard" },           -- Axe Impact Thuddy Hits (PSE), low: CLAP, two boards
+	ReplayBoard   = { Id = id(9043342211), Volume = 0.6, Speed = 1.3, Gap = 0.3 },                                  -- SUB BOOM under it
+	ReplayPlay    = { Id = id(9118920576), Volume = 0.4, Speed = 0.7, Gap = 0.4 },                                  -- Servo Motor 13 (PSE), slower: the film runs
+	ReplayFlash   = { Id = id(138533090376585), Volume = 0.7, Speed = 0.95, Gap = 0.3, Layer = "HoleBoom" },        -- Explosion Blast Impact Boom: the end of the reel
+	PetBark       = { Id = id(9113980319), Volume = 0.9, Speed = 1.45, Pitch = 0.06, Gap = 0.3, Pool = 2 },          -- Giant Crab Growl 1 (PSE), fast: WOOF
+	PetRattle     = { Id = id(9116785204), Volume = 0.6, Speed = 1.1, Pitch = 0.06, Gap = 0.4 },                     -- Metal Ratchet Small Ratchet Clicks 13 (PSE): the chain runs out
+	PetClang      = { Id = id(9125819208), Volume = 1.1, Speed = 0.62, Pitch = 0.04, Gap = 0.4, Layer = "PetTwang" }, -- metal clang, low: the chain is out
+	PetTwang      = { Id = id(9125819208), Volume = 0.6, Speed = 1.5, Gap = 0.4 },                                   -- metal clang, high, over it
+	PetThud       = { Id = id(1837830640), Volume = 0.9, Speed = 1.05, Pitch = 0.05, Gap = 0.3 },                    -- BOOM-Mid Boom 04 (APM): on its back
+	PetWhoosh     = { Id = id(137081214744553), Volume = 0.6, Speed = 0.7, Pitch = 0.06, Gap = 0.2 },                -- whoosh, low: off to the side
+	PetSweep      = { Id = id(137081214744553), Volume = 1, Speed = 0.45, Pitch = 0.04, Gap = 0.4, Layer = "PetRattle" }, -- whoosh, very low: the chain comes through
+	PetGrow       = { Id = id(9112823563), Volume = 0.9, Speed = 1, Gap = 0.1, Layer = "PetPump", Pool = 3 },        -- lava rumble: it grows
+	PetPump       = { Id = id(9043342211), Volume = 0.9, Speed = 0.8, Gap = 0.1, Pool = 3 },                         -- SUB BOOM under it
+	PetRoar       = { Id = id(9113980319), Volume = 2.4, Speed = 0.72, Gap = 1 },                                    -- Giant Crab Growl 1 (PSE), deep: the roar you know from its wave
+	PetSlam       = { Id = id(1837830640), Volume = 1.4, Speed = 0.7, Gap = 0.5, Layer = "HoleBoom" },               -- BOOM-Mid Boom 04 (APM), low, and an explosion
+	PetShrink     = { Id = id(12222065), Volume = 0.35, Speed = 1.7, Gap = 0.5 },                                    -- launching rocket, high: pfffff, the air goes out
+	PetHome       = { Id = id(15675055424), Volume = 0.6, Speed = 0.6, Pitch = 0.06, Gap = 0.4 },                    -- cute pop, low: onto the cushion
+	PetShake      = { Id = id(9116785204), Volume = 0.5, Speed = 1.7, Gap = 0.5 },                                   -- ratchet clicks, fast: collar and chain when it shakes itself
+	PetNew        = { Id = id(15675043410), Volume = 0.6, Gap = 1 },                                                 -- Roblox_UI_Tonal_Stinger: a new boss on the leash
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
