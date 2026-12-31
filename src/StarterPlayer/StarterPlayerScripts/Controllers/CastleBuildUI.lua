@@ -144,7 +144,7 @@ function CastleBuildUI.Create(on)
 	local shelf = plate("Shelf")
 	local cards = {}
 	for i, id in ipairs(SH.Order) do
-		local c = button(id, C.Raised, shelf, function() on.Shape(id) end)
+		local c = button(id, C.Neutral, shelf, function() on.Shape(id) end)
 		c:FindFirstChildOfClass("UIStroke").Color = C.Ink
 		local pic = picture(c, id)
 		local key = UIKit.label(c, { Name = "Key", Text = tostring(i), Max = 13, Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 4, 0, 3), TextColor3 = C.TextDim, ZIndex = 6 })
@@ -276,7 +276,8 @@ function CastleBuildUI.Create(on)
 		regl(redo, "Undo", side * 0.56, { Mirror = true })
 		for _, l in pairs(hints) do l.Visible = not touch and not isPad() end
 		-- the part's own buttons lie where the shelf is
-		local names = { "Move", "Turn", "Doors", "Look", "Take" }
+		local names = on.Look and { "Move", "Turn", "Doors", "Look", "Take" } or { "Move", "Turn", "Doors", "Take" }
+		acts.Look.Button.Visible = on.Look ~= nil -- (styles and roofs: when the shapes are drawn in cubes)
 		local aw = (w - pad * 2 - gap * (#names - 1)) / (#names + 0.35)
 		put(row, x0, y0, w, h)
 		local ax = pad
@@ -319,7 +320,7 @@ function CastleBuildUI.Create(on)
 		for shape, c in pairs(cards) do
 			local mine = shape == id
 			local b, r = c.Button, rest[c.Button]
-			b.BackgroundColor3 = mine and C.Gold or C.Raised
+			b.BackgroundColor3 = mine and C.Gold or C.Neutral
 			b.ZIndex = mine and 3 or 2
 			TweenService:Create(b, T.Motion.Release, { Position = UDim2.fromOffset(r[1] + r[3] / 2, r[2] + r[4] / 2 - (mine and SH.Up * k or 0)) }):Play()
 			c.Key.TextColor3 = mine and WHITE or C.TextDim
@@ -327,7 +328,7 @@ function CastleBuildUI.Create(on)
 		name.Visible = any and not act
 		if any then
 			local r, f = rest[cards[id].Button], rest[shelf]
-			name.Text = string.upper(B.Shapes[id].Name)
+			name.Text, name.TextColor3 = string.upper(B.Shapes[id].Name), C.Gold
 			put(name, f[1] + r[1] + r[3] / 2 - 110, f[2] + r[2] - SH.Up * k - 32 * k, 220, 28 * k)
 			UIKit.punch(name, 0.6, 0.16)
 		end
@@ -372,10 +373,14 @@ function CastleBuildUI.Create(on)
 		act = info
 		row.Visible, shelf.Visible = info ~= nil, info == nil
 		if info and not was then UIKit.popIn(row) elseif was and not info then ui.Hold(held) end
-		name.Visible = held ~= nil and not info
+		name.Visible = held ~= nil or info ~= nil
 		if not info then return end
+		-- its name over the middle
+		local f = rest[shelf]
+		name.Text, name.TextColor3 = string.upper(B.Shapes[info.Shape].Name), WHITE
+		put(name, f[1] + f[3] / 2 - 110, f[2] - 32 * k, 220, 28 * k)
 		for id, e in pairs(acts) do
-			local can = not info.Fight and (id ~= "Turn" or info.CanTurn ~= false) and (id ~= "Look" or on.Look ~= nil)
+			local can = not info.Fight and (id ~= "Turn" or info.CanTurn ~= false) 
 			e.Button.BackgroundColor3 = not can and C.NeutralDeep or id == "Doors" and info.Doors and C.Teal or e.Color
 			e.Label.TextColor3 = can and WHITE or C.TextFaint
 			local g = e.Button:FindFirstChild("Glyph")
@@ -392,7 +397,8 @@ function CastleBuildUI.Create(on)
 		if g then paint(g, state and WHITE or C.TextFaint) end
 	end
 
-	local KIND = { No = Color3.fromHex("FF8A8D"), Know = C.Gold, Say = WHITE }
+	local KIND = { No = WHITE, Know = C.Gold, Say = WHITE } -- (as the labels of buttons: white in the dark red)
+	local EDGE = { No = C.RedDeep }
 	function ui.Words(text, kind)
 		if text == lineText and kind == lineKind then return end
 		lineText, lineKind = text, kind
@@ -413,7 +419,7 @@ function CastleBuildUI.Create(on)
 				Name = "Word", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, e[2] + e[3] / 2, 0.5, 0), Size = UDim2.fromOffset(e[3] + 8, px * 1.25),
 				FontFace = UIKit.Fonts.Display, TextSize = px, Text = e[1], TextColor3 = KIND[kind] or WHITE, ZIndex = 9,
 			}, line)
-			new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Color = C.Ink, Thickness = 2.5, LineJoinMode = Enum.LineJoinMode.Round }, l)
+			new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Color = EDGE[kind] or C.Ink, Thickness = 3, LineJoinMode = Enum.LineJoinMode.Round }, l)
 			local s = new("UIScale", { Scale = 0 }, l)
 			TweenService:Create(s, TweenInfo.new(WORDS.Grow, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, (i - 1) * WORDS.Each), { Scale = 1 }):Play()
 		end
@@ -440,13 +446,27 @@ function CastleBuildUI.Create(on)
 	-- the ways of a part, to wall up or open: { { Point, Open } }
 	local marks = {}
 	function ui.Marks(list)
+		-- (from far away they would lie on each other: pushed apart)
+		for _ = 1, 6 do
+			for i, a in ipairs(list or {}) do
+				for j = i + 1, #list do
+					local b = list[j]
+					local d = b.Point - a.Point
+					local far = d.Magnitude
+					if far < BUILD.Mark.Apart then
+						local push = (far > 1 and d / far or Vector2.new(math.cos(i * 2.4), math.sin(i * 2.4))) * (BUILD.Mark.Apart - far) / 2
+						a.Point, b.Point = a.Point - push, b.Point + push
+					end
+				end
+			end
+		end
 		for i = 1, math.max(#marks, #(list or {})) do
 			local e = list and list[i]
 			local m = marks[i]
 			if e and not m then
 				m = button("Way" .. i, C.Teal, nil, function() on.Mark(i) end)
 				m.AnchorPoint = Vector2.new(0.5, 0.5)
-				m.Size = UDim2.fromOffset(T.Touch, T.Touch)
+				m.Size = UDim2.fromOffset(BUILD.Mark.Size, BUILD.Mark.Size)
 				glyph(m, "Door", T.Touch * 0.52)
 				glyph(m, "Close", T.Touch * 0.4).Name = "Shut"
 				marks[i] = m
@@ -460,6 +480,15 @@ function CastleBuildUI.Create(on)
 				end
 			end
 		end
+	end
+
+	-- is a button (or its frame) under this point of the screen?
+	function ui.Over(p)
+		for _, o in ipairs({ shelf, size, undo, redo, turn, done, floors, tick }) do
+			local r = rest[o]
+			if r and (o.Visible or o == shelf) and p.X >= r[1] - 6 and p.X <= r[1] + r[3] + 6 and p.Y >= r[2] - 6 and p.Y <= r[2] + r[4] + 6 then return true end
+		end
+		return false
 	end
 
 	function ui.Show(yes)

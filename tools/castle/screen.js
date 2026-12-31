@@ -7,7 +7,7 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
 const [root, json, outDir, ...only] = process.argv.slice(2);
 const page = `<!doctype html><meta charset=utf8><style>body{margin:0;overflow:hidden;background:#000}canvas{display:block}</style><script type=importmap>{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script><script type=module>
 import * as T from 'three';
-const S = window.S, W = S.cam.w, H = S.cam.h;
+const S = window.S, W = S.cam.w, H = S.cam.h; for (const k of ['boxes', 'frames', 'lights', 'views', 'gui', 'men']) S[k] = Object.values(S[k] || {}); // (Lua writes an empty list as {})
 const mat = m => new T.Matrix4().set(m[3], m[6], m[9], m[0], m[4], m[7], m[10], m[1], m[5], m[8], m[11], m[2], 0, 0, 0, 1);
 const unit = new T.BoxGeometry(1, 1, 1);
 const wedge = (() => { const g = new T.BufferGeometry(), A = [-.5,-.5,-.5], B = [.5,-.5,-.5], C = [.5,-.5,.5], D = [-.5,-.5,.5], E = [.5,.5,.5], F = [-.5,.5,.5];

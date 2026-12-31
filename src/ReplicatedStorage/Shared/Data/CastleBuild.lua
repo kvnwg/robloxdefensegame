@@ -14,6 +14,7 @@ return {
 	},
 	-- how the screen is worked (CastleBuildController)
 	Work = {
+		Quiet = 0.45, -- seconds after one is placed until the next ghost shows where the pointer still is (at once when it moves)
 		Budget = 0.0025, -- seconds a frame for working out the ways
 		Rest = 0.05, -- the ghost stood this long: now its ways are worked out
 		Move = 0.3, -- studs the pointer has to move before the spot is looked for again
@@ -27,9 +28,9 @@ return {
 	Ghost = {
 		Slide = 0.08, -- seconds the ghost takes to where it clicks on (it is all but there)
 		Grow = 0.14, From = 0.7, -- a part of a row, a frame, a mark comes out of its middle: seconds, from this size on
-		See = 0.18, -- how see-through it is
-		Tint = 0.28, -- how much of the green or red is in its colours
-		Fill = 0.86, -- Highlight.FillTransparency
+		-- where it can go it looks like the real thing in a green line, where it can't it is red all over
+		Good = { See = 0.22, Tint = 0.1, Fill = 0.93 }, -- how see-through it is, how much green is in its colours, Highlight.FillTransparency
+		Bad = { See = 0.3, Tint = 0.6, Fill = 0.75 },
 		Door = 0.42, Reveal = 0.3, Open = 0.62, -- studs: how thick the frame of a doorway is, how far it stands out of the wall; how see-through the light in it is
 		Peg = 1.1, PegOut = 0.35, PegSee = 0.15, -- a mark for a turret (a small one, white): studs wide, studs thick its plate
 		Cross = 3, CrossThick = 0.55, -- the mark where there is no way
@@ -51,7 +52,8 @@ return {
 		Views = { Bridge = { Pitch = 14 }, Stairs = { Yaw = 235 } },
 	},
 	Side = { Button = 52, TouchButton = 46, Tick = 78, TickTurn = 56, Size = 118 },
-	Words = { Size = 20, TouchSize = 16, Each = 0.045, Grow = 0.16, Gap = 0.28, Up = 26 }, -- a line at the part: its words come one after the other
+	Words = { Size = 22, TouchSize = 17, Each = 0.045, Grow = 0.16, Gap = 0.3, Up = 26 }, -- a line at the part: its words come one after the other
+	Mark = { Size = 44, Apart = 52 }, -- a way that can be tapped; so far apart on the screen, whatever the camera does
 	Handle = { Size = 58, Below = 74, Finger = 78 }, -- phone: the grip under the ghost; the ghost stands this far over the finger
 	-- pictures of small squares, white with an ink edge (the icon pack has none of these)
 	Glyphs = {

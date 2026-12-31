@@ -78,12 +78,12 @@ local function open()
 		m.Name = name
 		local h = Instance.new("Highlight")
 		h.FillColor, h.OutlineColor = color, color:Lerp(WHITE, 0.35)
-		h.FillTransparency, h.OutlineTransparency = G.Fill, 0
+		h.FillTransparency, h.OutlineTransparency = G[name].Fill, 0
 		h.DepthMode = Enum.HighlightDepthMode.Occluded
 		h.Adornee, h.Enabled = m, false
 		h.Parent = m
 		m.Parent = root
-		folders[name] = { Model = m, Light = h, Color = color, N = 0 }
+		folders[name] = { Model = m, Light = h, Color = color, Look = G[name] }
 	end
 	anchor = Instance.new("Part") -- (what the frames hang on: they are drawn over everything)
 	anchor.Name, anchor.Transparency, anchor.Anchored = "Frames", 1, true
@@ -137,8 +137,8 @@ local function dress(b) -- its boxes, in its colours
 		if not p then p = take(box.Kind, f.Model) end
 		b.Parts[i] = p
 		if p.Parent ~= f.Model then p.Parent = f.Model end
-		p.Color = box.Color:Lerp(f.Color, G.Tint)
-		p.Transparency = G.See
+		p.Color = box.Color:Lerp(f.Color, f.Look.Tint)
+		p.Transparency = f.Look.See
 	end
 	for i = #b.Parts, #b.Boxes + 1, -1 do
 		give(b.Parts[i])

@@ -16,6 +16,7 @@
 -- PUBLIC: On() -> is this how one builds now?   IsOpen(), Open(shape?), Close(), Toggle()   and what the keys do (also for the tests):
 --   Hold(shape or nil), Turn(by?), Floor(by), Press(), Release(), Place(), Undo(back), Take(), Act(name), Aim(viewport point or nil)
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -204,10 +205,23 @@ local function placeKey(p) return ("%s,%d,%d,%d,%d"):format(p.Shape, p.X, p.Z, p
 
 -- the ghost for where the pointer is now
 local function evaluate(force)
+	if not force then
+		if S.Quiet then
+			if os.clock() < S.Quiet[1] and (screenPoint() - S.Quiet[2]).Magnitude < WORK.Pull then return end
+			S.Quiet = nil
+		end
+		if UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and not S.From and ui.Over(screenPoint()) then
+			if S.R then nothing() end
+			return
+		end
+	end
 	local st = Mirror.State()
 	local carry = S.Carry
 	local skip = carry and carry.With
-	local pos = pointed(skip)
+	-- (a phone: where it was tapped or pulled to; it stays there while the camera goes round)
+	local pos = S.World
+	if S.Aim or not pos then pos = pointed(skip) end
+	if UIS.PreferredInput == Enum.PreferredInput.Touch then S.World, S.Aim = pos, nil end
 	if not pos then
 		if not S.R then return end
 		return nothing()
@@ -352,6 +366,7 @@ function Controller.Place()
 	end)
 	nothing()
 	S.LastRow = nil
+	S.Quiet = { os.clock() + WORK.Quiet, screenPoint() }
 	if carry then ui.Hold(nil) end
 end
 
@@ -513,7 +528,7 @@ function Controller.Hold(shape)
 		S.Carry = nil
 	end
 	choose(nil)
-	S.From, S.Cache, S.Pull, S.Seen, S.LastRow = nil, nil, nil, nil, nil
+	S.From, S.Cache, S.Pull, S.Seen, S.LastRow, S.Quiet = nil, nil, nil, nil, nil, nil
 	S.Shape, S.Hand = shape, shape == nil
 	nothing()
 	if shape then
@@ -599,17 +614,14 @@ local function onGrip(name, phase, at)
 	S.Grip = name
 	if name == "Move" then
 		S.From, S.Cache, S.Pull = nil, nil, nil
-		S.Aim = at - Vector2.new(0, HANDLE.Finger)
+		S.Aim = at - Vector2.new(0, HANDLE.Finger) -- (over the finger)
 	else
 		if not S.From then
 			evaluate(true)
-			S.From, S.Cache, S.Home = S.Seen, {}, S.Aim
+			S.From, S.Cache = S.Seen, {}
 		end
-		local was = S.Aim
 		S.Aim = at - Vector2.new(0, HANDLE.Finger * 0.4)
-		S.Pull = nil
-		local pos = pointed()
-		S.Aim, S.Pull = was, pos -- (the row reaches there; the ghost stays)
+		S.Pull, S.Aim = pointed() or S.Pull, nil -- (the row reaches there; its first part stays)
 	end
 end
 
@@ -631,6 +643,7 @@ local function hover()
 	end
 	local id
 	if not UIS.TouchEnabled or UIS.PreferredInput ~= Enum.PreferredInput.Touch then _, id = pointed() end
+	if id and ui.Over(screenPoint()) then id = nil end
 	if id ~= S.Hover or S.Pointed ~= S.Sel then
 		S.Hover, S.Pointed = id, S.Sel
 		local list = {}
@@ -653,7 +666,7 @@ local function chosen() -- the buttons of the part that is chosen
 		return
 	end
 	S.Shown = true
-	ui.Act({ Count = 1 + #Graph.With(st.Plan, id), Sure = S.Sure ~= nil, Doors = S.Doors, Fight = st.Fight })
+	ui.Act({ Count = 1 + #Graph.With(st.Plan, id), Shape = st.Plan.Parts[id].Shape, Sure = S.Sure ~= nil, Doors = S.Doors, Fight = st.Fight })
 	if S.Doors then
 		job("Doors", function()
 			if not Mirror.Ways(pause) then
@@ -925,9 +938,10 @@ function Controller:Start()
 	end)
 	UIS.TouchTapInWorld:Connect(function(at, processed)
 		if not S or processed then return end
-		S.Aim = at
+		S.Aim = at + GuiService:GetGuiInset()
 		if S.Hand then
 			local _, id = pointed()
+			S.Aim = nil
 			choose(id ~= S.Sel and id or nil)
 		else
 			S.From, S.Cache, S.Pull = nil, nil, nil
