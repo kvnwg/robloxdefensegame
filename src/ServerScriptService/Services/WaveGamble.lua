@@ -1,22 +1,28 @@
--- WaveGamble (user request 2026-12-19, "allow them to gamble levels foward. they can jump forward 5 levels, but if
--- they lose they go back ten levels. and there's a 5 minute cooldown on the gamble"; docs/design-review/wave-gamble/):
--- in a solo run's break a coin flip moves the run. Win: the next wave is GameConfig.WaveGamble.Forward waves later.
--- Lose: it is Back waves earlier (RunManager:ShiftWave). Either way the gamble then waits CooldownSeconds of real time.
--- The rules (when it is offered, the stakes near the last wave) are Util.WaveGambleRules, shared with the GAMBLE chip
--- (Controllers.WaveGambleController).
--- Remotes.WaveGamble (RemoteFunction): ("Flip") -> { Ok = true, Won, Shift, From, To, ReadyAt }
+-- WaveGamble (user requests 2026-12-19, "allow them to gamble levels foward. they can jump forward 5 levels, but if
+-- they lose they go back ten levels. and there's a 5 minute cooldown on the gamble", and 2026-12-31, "wait no that was
+-- neber the gamble. it was always, u jump ahead 5 levels, and if u lose then u go back 10."; docs/design-review/
+-- wave-gamble/PLAN.md): in a solo run's break the player can jump ahead. The next wave is then GameConfig.WaveGamble.
+-- Forward after the last one cleared, and that wave decides it: cleared, the run goes on from there; lost (every player
+-- down, or the wave clock ran out), the run doesn't end but goes on Back waves before where it was pressed.
+-- This service keeps the jump (RunState Gamble*, see Util.WaveGambleRules, the rules shared with the JUMP chip of
+-- Controllers.WaveGambleController); RunManager fights the wave and says how it went:
+--   Wave()                the wave jumped to, or nil (RunManager's next wave; a defeat in it is a lost jump)
+--   Back()                the wave the run goes on at if it is lost
+--   Beat() / Lost()       how it went         Void() an admin jumped to another wave     Reset() a run starts or stops
+-- Remotes.WaveGamble (RemoteFunction): ("Jump") -> { Ok = true, From, Wave, Back, ReadyAt }
 --                                              or { Ok = false, Reason } (a WaveGambleRules.Why reason, "Cooldown",
---                                                 "Loading", "Slow", "Error")
--- The cooldown is kept in the save (GambleReadyAt, os.time), so leaving and coming back doesn't reset it. The player
--- attribute GambleReadyAt mirrors it in server time (workspace:GetServerTimeNow) for the chip's countdown; 0 = ready.
--- What a gamble does to the rest of the run:
---   * skipped waves pay nothing and give no rolls (they are never played: no WavePassed, no wave-clear Coins)
---   * replayed waves pay again, but a boss wave offers its augment pick once a run (RunState AugmentsUpTo, RunManager)
---   * the run keeps the turret and structure slots of the highest wave it reached (RunState WavePeak, D4)
---   * the checkpoint moves with the run when it would otherwise undo the gamble (moveCheckpoint below)
--- RunState GambleShift (+5 / -10) and GambleAt (server time) tell the play log (Services.PlayLog) a gamble happened.
--- Admin TOOLS (Data.Admin.Tools "Wave gamble", RunManager DEBUG GambleForce / GambleCooldown): force the next flip,
--- clear the cooldown.
+--                                                 "Down", "Loading", "Slow", "Error")
+-- The cooldown is kept in the save (GambleReadyAt, os.time), from the press and again from how the wave went, so
+-- leaving in between doesn't skip it. The player attribute GambleReadyAt mirrors it in server time
+-- (workspace:GetServerTimeNow) for the chip's countdown; 0 = ready.
+-- What a jump does to the rest of the run:
+--   * the waves jumped over are never played: no rolls, no Coins, no records, no augment pick of a boss among them
+--   * the jump alone counts for nothing: records, rebirth steps, slots (D4) and the checkpoint follow the wave once it
+--     is beaten (ProgressionService:WavePassed, LuckService:WaveSlots)
+--   * after a loss the replayed waves pay again, but a boss wave offers its augment pick once a run (RunState
+--     AugmentsUpTo, RunManager), and the run keeps the slots of the highest wave it cleared (RunState WavePeak)
+--   * leaving is no way out: hold() below
+-- Admin TOOLS (Data.Admin.Tools "Wave gamble", RunManager DEBUG GambleReady / GambleLose / GambleBeat).
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 
@@ -31,11 +37,12 @@ local Remotes = RS:WaitForChild("Remotes")
 
 local WaveGamble = {}
 
-local rng = Random.new()
-local forced = {} -- [player] = "Win" | "Lose": the admin TOOLS decide the player's next flip
+-- the jump that is on: { Player, From, Wave, Back, Held = the checkpoint it moved out of the way (hold) }
+local jump = nil
 
-local function lazy(name) return require(script.Parent[name]) end -- RunManager, ProgressionService
+local function lazy(name) return require(script.Parent[name]) end -- ProgressionService, CombatService
 local function now() return workspace:GetServerTimeNow() end
+local function set(key, value) RunState:SetAttribute(key, value) end
 
 local function refuse(reason) return { Ok = false, Reason = reason } end
 
@@ -46,69 +53,129 @@ local function mirror(player, d)
 	player:SetAttribute("GambleReadyAt", left > 0 and now() + left or 0)
 end
 
--- The checkpoint moves with the run when it would otherwise undo the gamble (solo runs save one every
--- GameConfig.Run.CheckpointEvery waves):
---   * a win past a checkpoint wave (23 -> 28 skips 25, which never saves) saves it where the run lands
---   * a loss that lands below this run's checkpoint saves it there, so leaving and CONTINUE can't undo the loss.
---     This run's checkpoint is never above the wave the run is at, so one above the wave the gamble left belongs to
---     an older run (the player started a new one) and is left alone.
--- Quietly: the flip has its own sound (SaveCheckpoint's "Checkpoint saved" chime would follow a loss).
-local function moveCheckpoint(player, from, to)
-	local every = tonumber(GameConfig.Run.CheckpointEvery) or 0
-	if every <= 0 or not player.Parent then return end
-	local ProgressionService = lazy("ProgressionService")
-	local cp = ProgressionService:GetCheckpoint(player, tonumber(RunState:GetAttribute("WorldOrder")) or 1)
-	local cpWave = cp and tonumber(cp.Wave)
-	local passed = to > from and math.floor(to / every) > math.floor(from / every)
-	local undone = to < from and cpWave ~= nil and cpWave > to and cpWave <= from
-	if passed or undone then
-		ProgressionService:SaveCheckpoint(player, to, true)
+local function startCooldown(player)
+	local d = DataService:GetData(player)
+	if not d then return end
+	d.GambleReadyAt = os.time() + math.max(0, tonumber(Rules.Config().CooldownSeconds) or 300)
+	mirror(player, d)
+end
+
+-- GambleAt last: whoever listens to it (the chip, the play log) finds the rest written
+local function step(name)
+	set("GambleStep", name)
+	set("GambleAt", now())
+end
+
+-- Leaving in the middle of a jump must not undo the loss: when this run's own checkpoint would let a CONTINUE start
+-- later than a loss does, the checkpoint is saved again at the press where a loss lands, with the run as it stands. So
+-- leaving is losing: CONTINUE then starts at the wave a loss goes back to. The checkpoint it replaces waits in
+-- jump.Held and comes back when the wave is beaten. A checkpoint below that wave stays (leaving costs more than
+-- losing), and one of an older run isn't touched. Quietly: no "Checkpoint saved".
+local function lossWave() return math.max(1, jump.Back - 1) end -- (the last wave cleared after a loss)
+-- (Spawned: saving yields, and the run must not wait for it.)
+local function save(player, wave)
+	task.spawn(function() lazy("ProgressionService"):SaveCheckpoint(player, wave, true) end)
+end
+local function putBack(j)
+	task.spawn(function() lazy("ProgressionService"):PutCheckpoint(j.Player, j.Held) end)
+end
+local function hold()
+	if (tonumber(GameConfig.Run.CheckpointEvery) or 0) <= 0 then return end
+	local cp = lazy("ProgressionService"):OwnCheckpoint(jump.Player)
+	if cp and (tonumber(cp.Wave) or 0) > lossWave() then
+		jump.Held = cp
+		save(jump.Player, lossWave())
 	end
 end
 
-function WaveGamble:Flip(player)
-	local G = Rules.Config()
+-- The jump is over; its numbers (GambleFrom, GambleBack) stay for the card's moment and the play log.
+local function finish(name)
+	local j = jump
+	jump = nil
+	set("GambleWave", 0)
+	step(name)
+	return j
+end
+
+function WaveGamble:Wave(): number?
+	return jump and jump.Wave or nil
+end
+
+function WaveGamble:Back(): number?
+	return jump and jump.Back or nil
+end
+
+function WaveGamble:Jump(player)
 	local d = DataService:GetData(player)
 	if not d then return refuse("Loading") end
 	local why = Rules.Why(Rules.Context(RunState, #Players:GetPlayers(), now()))
-	if why then return refuse(why) end
+	if why or jump then return refuse(why or "On") end
+	-- down in the break, with a revive being decided: a jump must not turn that defeat into a lost jump
+	if not lazy("CombatService"):IsAlive(player) then return refuse("Down") end
 	if (tonumber(d.GambleReadyAt) or 0) > os.time() then
 		mirror(player, d)
 		return refuse("Cooldown")
 	end
 	local from = math.floor(tonumber(RunState:GetAttribute("Wave")) or 0)
-	local up, down = Rules.Stakes(from)
-	local force = forced[player]
-	forced[player] = nil
-	local won
-	if force == "Win" then
-		won = true
-	elseif force == "Lose" then
-		won = false
-	else
-		won = rng:NextNumber() < (tonumber(G.WinChance) or 0.5)
-	end
-	local to = lazy("RunManager"):ShiftWave(won and up or -down)
-	if not to then
-		forced[player] = force -- the break ended first: a forced result waits for the next flip
-		return refuse("NotBreak")
-	end
-	d.GambleReadyAt = os.time() + math.max(0, tonumber(G.CooldownSeconds) or 300)
-	mirror(player, d)
-	RunState:SetAttribute("GambleShift", to - from)
-	RunState:SetAttribute("GambleAt", now())
-	print(("[WaveGamble] %s %s the flip%s: wave %d -> %d (the next wave is %d), ready again in %ds"):format(
-		player.Name, won and "won" or "lost", force and " (forced by the admin TOOLS)" or "", from, to, to + 1,
-		tonumber(G.CooldownSeconds) or 300))
-	task.spawn(moveCheckpoint, player, from, to)
-	return { Ok = true, Won = won, Shift = to - from, From = from, To = to, ReadyAt = player:GetAttribute("GambleReadyAt") }
+	local to, back = Rules.Stakes(from)
+	jump = { Player = player, From = from, Wave = to, Back = back }
+	-- the highest wave this run cleared keeps its slots through a loss (LuckService:WaveSlots)
+	set("WavePeak", math.max(tonumber(RunState:GetAttribute("WavePeak")) or 0, from))
+	set("GambleFrom", from)
+	set("GambleBack", back)
+	set("GambleWave", to)
+	startCooldown(player)
+	step("Jumped")
+	print(("[WaveGamble] %s jumps from wave %d to wave %d; lost, the run goes on at wave %d"):format(player.Name, from, to, back))
+	lazy("SpawnSides"):OpenFor(to) -- a side that wave brings opens now (before hold: the checkpoint has it too)
+	hold()
+	return { Ok = true, From = from, Wave = to, Back = back, ReadyAt = player:GetAttribute("GambleReadyAt") }
 end
 
--- Admin TOOLS: "Win" or "Lose" decides the player's next flip (anything else clears it)
-function WaveGamble:Force(player, result)
-	forced[player] = (result == "Win" or result == "Lose") and result or nil
-	print(("[WaveGamble] %s's next flip: %s"):format(player.Name,
-		forced[player] and ("forced to " .. string.lower(forced[player])) or "a fair flip"))
+-- The wave jumped to is cleared: the run goes on from it. Its checkpoint: every CheckpointEvery waves as always
+-- (ProgressionService:WavePassed); a jump over such a wave (23 -> 28) saves it where the run is now; else the one
+-- hold() moved comes back.
+function WaveGamble:Beat()
+	if not jump then return end
+	local j = finish("Beat")
+	startCooldown(j.Player)
+	print(("[WaveGamble] %s beat wave %d: the run goes on from there"):format(j.Player.Name, j.Wave))
+	local every = tonumber(GameConfig.Run.CheckpointEvery) or 0
+	if every <= 0 or not j.Player.Parent then return end
+	if math.floor(j.Wave / every) > math.floor(j.From / every) then
+		if j.Wave % every ~= 0 then save(j.Player, j.Wave) end
+	elseif j.Held then
+		putBack(j)
+	end
+end
+
+-- The wave jumped to is lost: RunManager has set the run back (RunState Wave) and goes on at Back(). The checkpoint
+-- hold() moved is saved again with the run as it stands now (what the lost wave destroyed stays destroyed).
+function WaveGamble:Lost()
+	if not jump then return end
+	local held, at = jump.Held, lossWave()
+	local j = finish("Lost")
+	startCooldown(j.Player)
+	print(("[WaveGamble] %s lost wave %d: the run goes on at wave %d"):format(j.Player.Name, j.Wave, j.Back))
+	if held and j.Player.Parent then save(j.Player, at) end
+end
+
+-- An admin jumped to another wave (TOOLS): the jump is off, neither won nor lost.
+function WaveGamble:Void()
+	if not jump then return end
+	local j = finish("Void")
+	if j.Held and j.Player.Parent then putBack(j) end
+	print("[WaveGamble] the jump is off (an admin jump)")
+end
+
+-- A run starts or stops. A run stopped in the middle of a jump is one the player left: the checkpoint stays moved.
+function WaveGamble:Reset()
+	jump = nil
+	set("GambleWave", 0)
+	set("GambleFrom", 0)
+	set("GambleBack", 0)
+	set("GambleHold", false)
+	set("GambleStep", "")
 end
 
 -- Admin TOOLS: the gamble is ready again now
@@ -127,11 +194,11 @@ function WaveGamble:Init()
 		remote.Parent = Remotes
 	end
 	remote.OnServerInvoke = function(player, action)
-		if action ~= "Flip" then return refuse("Unknown") end
+		if action ~= "Jump" then return refuse("Unknown") end
 		if not RateLimit(player, "WaveGamble", tonumber(Rules.Config().RequestGap) or 0.5) then return refuse("Slow") end
-		local ok, res = pcall(self.Flip, self, player)
+		local ok, res = pcall(self.Jump, self, player)
 		if not ok then
-			warn("[WaveGamble] flip failed: " .. tostring(res))
+			warn("[WaveGamble] jump failed: " .. tostring(res))
 			return refuse("Error")
 		end
 		return res
@@ -143,7 +210,6 @@ function WaveGamble:Init()
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p:GetAttribute("DataLoaded") then mirror(p, DataService:GetData(p)) end
 	end
-	Players.PlayerRemoving:Connect(function(p) forced[p] = nil end)
 end
 
 return WaveGamble

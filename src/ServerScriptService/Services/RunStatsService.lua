@@ -393,11 +393,14 @@ function RunStatsService:Init()
 		end
 	end)
 
-	RunState:GetAttributeChangedSignal("Wave"):Connect(function()
-		if run and not run.EndedAt then
+	-- the wave reached; one jumped to (Services.WaveGamble) counts once it is beaten
+	local function waveReached()
+		if run and not run.EndedAt and (tonumber(RunState:GetAttribute("GambleWave")) or 0) <= 0 then
 			run.Wave = math.max(run.Wave, tonumber(RunState:GetAttribute("Wave")) or 0)
 		end
-	end)
+	end
+	RunState:GetAttributeChangedSignal("Wave"):Connect(waveReached)
+	RunState:GetAttributeChangedSignal("GambleWave"):Connect(waveReached)
 	RunState:GetAttributeChangedSignal("State"):Connect(function()
 		local st = RunState:GetAttribute("State")
 		if run and not run.EndedAt and (st == "GameOver" or st == "Cleared" or st == "Idle") then
