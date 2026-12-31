@@ -128,7 +128,7 @@ return {
 			InnerBand = { rgb(186, 112, 68), rgb(172, 101, 59) }, Ladder = DARK_LADDER,
 			Fill = { rgb(182, 138, 86), rgb(168, 126, 77) },
 			Roof = { rgb(48, 148, 147), rgb(42, 134, 135), rgb(66, 166, 163) }, RoofEdge = GOLD,
-			Cloth = { rgb(158, 48, 82), rgb(140, 40, 72) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
+			Cloth = { rgb(196, 62, 54), rgb(176, 52, 46) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
 			Eave = { rgb(186, 112, 68), rgb(172, 101, 59) }, Finial = GOLD, Window = { rgb(242, 176, 88), rgb(228, 158, 74) },
 		},
 		Marble = {

@@ -2,7 +2,8 @@
 -- castles_export.luau: whole castles in cubes, as JSON for render.js. From the repo root:
 --   lune run tools/castle/castles_export.luau out.json Ring Star Mine 12:40 ...
 -- Ring, Star = Data.CastleParts.Samples; 12:40 = a random castle, seed 12, 40 parts; "row=@Wall,0,0,0,0,Stone,,1;Gate,8,0" = these
--- parts: shape, X, Z, level, turn, style, roof, seed. One scene each, its parts drawn as the game
+-- parts: shape, X, Z, level, turn, style, roof, seed, what it wears (Util.CastleTrim: "Dome/Red/Blue/Star"). A style can be the id of a
+-- rolled structure (its look), and a whole castle's has what all of it wears behind a "+": Star=Marble+Dome/Red. One scene each, its parts drawn as the game
 -- draws them (their looks after Util.CastleSeams), and prints what they cost.
 local fs, serde, process = require("@lune/fs"), require("@lune/serde"), require("@lune/process")
 local R = require("./rules")
@@ -23,7 +24,7 @@ for n = 2, #process.args do
 		for i, row in ipairs(string.split(style:sub(2), ";")) do
 			local a = string.split(row, ",")
 			parts[i] = { Id = i, Shape = a[1], X = tonumber(a[2]), Z = tonumber(a[3]), Level = tonumber(a[4]) or 0, Turn = tonumber(a[5]) or 0,
-				Style = a[6] ~= "" and a[6] or nil, Roof = a[7] ~= "" and a[7] or nil, Seed = tonumber(a[8]) }
+				Style = a[6] ~= "" and a[6] or nil, Roof = a[7] ~= "" and a[7] or nil, Seed = tonumber(a[8]), Trim = a[9] }
 		end
 		ix, style = R.Graph.Index(parts), ""
 	elseif seed then ix, parts = Build(tonumber(seed), tonumber(count), { High = 0.4 }) else ix, parts, opts = Planned[name]() end
@@ -36,13 +37,18 @@ for n = 2, #process.args do
 	end
 	local ways = R.Ways.Of(ix, opts or {})
 	local out, names, boxes = {}, {}, 0
+	local all
+	style, all = style:match("^([^+]*)%+?(.*)$")
 	local different = 0
 	for i, p in ipairs(parts) do
 		local looks = R.Seams.Read(R.Seams.Text(R.Seams.Of(ix, ways, p.Id)))
 		local x, y, z = R.Grid.Centre(p)
 		local w, d = R.Grid.Size(p.Shape, p.Turn)
 		x, z = (p.X + w / 2) * STEP * CUBE, (p.Z + d / 2) * STEP * CUBE
-		local plan, count = Draw.Part(out, { Shape = p.Shape, Style = p.Style or (style ~= "" and style) or "Stone", Seed = p.Seed or i, Ways = looks,
+		local worn = p.Style or (style ~= "" and style) or "Stone"
+		looks = looks or {}
+		looks.Trim = R.Trim.Of(worn, p.Trim or all)
+		local plan, count = Draw.Part(out, { Shape = p.Shape, Style = R.Style.Drawn(worn), Seed = p.Seed or i, Ways = looks,
 			At = { x, p.Level * ROWS * CUBE, z }, Turn = p.Turn }, "mesh")
 		boxes += count
 		for _, l in ipairs(plan.Looks) do
