@@ -555,7 +555,15 @@ How, numbers and pictures: `castle/turrets/NOTE.md` "Many shows at once".
 The Fisherman (hook one, swing it, drop it on the others), Jack-in-the-Box (turn his handle in circles, POP), Hornet Hive (the swarm is your cursor), The Frog King (tongue, then JUMP and bounce).
 Films and critique: `docs/design-review/piloting/NOTE.md` "The Rares". New: `Util.PilotMoves` (something that goes after your pointer, the same on server and client), `Controllers.PilotAim` (camera
 over the shoulder, the spot in the middle), `TurretFx.Heads`, `k:Label(text)` (the button's word changes). With a pilot the hive needs 10 kills or 150 stings for a new hornet.
-- **Known:** on phones Jack's box lies partly under the menu tiles and the POP button (being fixed); the hive is still off (1.34x idle without a wall, 2.35x perfect on a 24-stud wall).
+- Jack's box is clear of the buttons on phones now, and the hive's numbers are right (it grows differently with a pilot: `Pilot.Hatch`); see the next entry.
+
+### Piloting: the last seven Rares (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+Monster Flinger (whirl one round, let go at the arrow), Junk Cannon (a vacuum cleaner that shoots), Hot Potato (say who gets it next, eight times), Disco Ball (tap on the beat, eight lamps = the drop), Garden
+Gnomes (gloves over your eyes, they only move unseen), Paint Popper (match three with a chameleon), Human Cannonball (you are the shot, somersaults, a bungee back). All 11 Rares done, 25 of 54.
+- **The Cannonball's body:** the pilot stays on the turret and makes round trips (`Services.HumanShot` Trip, `t:Trip`, `HumanShotFx`): the server steers and lands them on safe ground, dying, selling the turret, the run
+  ending or another script moving them each have an answer (table in `docs/design-review/piloting/NOTE.md`). They can hardly be hurt while they keep firing (`Pilot.Load`).
+- **Shared:** `PilotAim.Cam` (`Camera.Small`: another camera on phones), aim rings drawn over the monsters' feet (`s:Spot(..., over)`).
+- **Total damage** (`bench -pAll`): idle 1.42 to 1.61x, average 1.78 to 2.06x, perfect 1.97 to 2.28x.
 
 ### Piloting: the other Commons and Uncommons (2026-12-31, in `src/`, not in Studio yet; D27, D40)
 Rock Goat (hold for a run-up, the further the ring the bigger the boulder), Spring Glove (a line shows who you hit and where they fly), Giant Mousetrap (hold it open, let go before the cheese is gone), Log
