@@ -190,6 +190,50 @@ function Brains.JackInTheBox(W, obj, how, rng)
 	end
 end
 
+-- sweeps from one bunch of monsters that aren't stung yet to the next
+function Brains.HornetHive(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, gx, gz, look = nil, nil, 0, 0, 0
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		dt = dt or 1 / 30
+		local F = t.Flight
+		local mx, mz = F and F.X or 0, F and F.Z or 0
+		if now >= look then
+			look = now + (perfect and 0.08 or 0.3 + 0.25 * rng:NextNumber())
+			local best, bx, bz = 0, nil, nil
+			local list = t:Seen()
+			for i = 1, #list, math.max(1, #list // 40) do
+				local a = list[i]
+				if not F or (F.Stung[a] or 0) <= now + 0.1 then
+					local n = 0
+					for _, b in ipairs(list) do
+						if (not F or (F.Stung[b] or 0) <= now + 0.1) and (b.Position.X - a.Position.X) ^ 2 + (b.Position.Z - a.Position.Z) ^ 2 < 25 then n += 1 end
+					end
+					local far = math.sqrt((a.Position.X - t.Foot.X - mx) ^ 2 + (a.Position.Z - t.Foot.Z - mz) ^ 2)
+					local s = n / (6 + far)
+					if s > best then best, bx, bz = s, a.Position.X - t.Foot.X, a.Position.Z - t.Foot.Z end
+				end
+			end
+			if bx then
+				local off = perfect and 0 or 6
+				gx, gz = bx + off * (rng:NextNumber() - 0.5), bz + off * (rng:NextNumber() - 0.5)
+				-- (on through them, not up to them)
+				local d = math.max(math.sqrt((gx - mx) ^ 2 + (gz - mz) ^ 2), 1)
+				gx, gz = gx + (gx - mx) / d * 3, gz + (gz - mz) / d * 3
+				if not x then x, z = gx, gz end
+			end
+		end
+		if not x then return nil end
+		-- a hand goes only so fast
+		local far = math.sqrt((gx - x) ^ 2 + (gz - z) ^ 2)
+		local go = math.min((perfect and 85 or 32) * dt, far)
+		if far > 1e-3 then x, z = x + (gx - x) / far * go, z + (gz - z) / far * go end
+		return { X = x, Y = z, Down = false }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

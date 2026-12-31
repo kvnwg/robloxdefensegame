@@ -1,5 +1,5 @@
 -- PilotAim: what the ways that point at a place on the ground share (Controllers.TurretPilots; Act.Pilot.Pointer = "Point"): the camera over the
--- shoulder and the spot in the middle of the picture. Act.Pilot.Camera: Back, Up, Side = studs from the turret's foot at scale 1.
+-- shoulder and the spot in the middle of the picture (Look), or a picture that stands still and a cursor on the ground (Glide). Act.Pilot.Camera: Back, Up, Side = studs from the turret's foot at scale 1.
 local RS = game:GetService("ReplicatedStorage")
 local PilotMath = require(RS.Shared.Util.PilotMath)
 
@@ -29,6 +29,39 @@ function PilotAim.Look(k, more: number?): CFrame
 	k.Spot = PilotAim.Ground(k, eye, cf.LookVector)
 	k:Point(k.Spot.X - k.Foot.X, k.Spot.Z - k.Foot.Z)
 	return cf
+end
+
+-- The other way to point: a picture that (nearly) stands still, and your hand moves something over the ground in it, like a cursor. Act.Pilot.Glide =
+-- studs for a radian of your hand, across and away from you. Camera: Back, Up, Side; Loose = degrees it lets the thing wander off the middle,
+-- Turn = how quickly it comes along then; See = it looks so much of the way out to it. k.Glide = { X, Z (studs from the foot), Look, Far }.
+function PilotAim.Glide(k, dt: number): CFrame
+	local CAM, G = k.P.Camera, k.Glide
+	if not G then
+		local dir = PilotMath.Dir(k.Yaw)
+		G = { X = dir.X * k.Range * 0.45, Z = dir.Z * k.Range * 0.45, Look = k.Yaw, Far = k.Range * 0.45 }
+		k.Glide = G
+	end
+	-- your hand
+	local right, up = -PilotMath.Wrap(k.Yaw - G.Look), k.Pitch
+	local dir = PilotMath.Dir(G.Look)
+	local gx, gz = right * k.P.Glide[1], up * k.P.Glide[2]
+	G.X += -dir.Z * gx + dir.X * gz
+	G.Z += dir.X * gx + dir.Z * gz
+	local far = math.sqrt(G.X * G.X + G.Z * G.Z)
+	if far > k.Range then G.X, G.Z, far = G.X * k.Range / far, G.Z * k.Range / far, k.Range end
+	k.Spot = k.S:Ground(k.Foot.X + G.X, k.Foot.Z + G.Z)
+	k:Point(G.X, G.Z)
+	-- the picture comes along when it wanders off
+	if far > 4 then
+		local off = PilotMath.Wrap(PilotMath.Yaw(Vector3.new(G.X, 0, G.Z)) - G.Look)
+		local loose = math.rad(CAM.Loose or 0)
+		if math.abs(off) > loose then G.Look = PilotMath.Wrap(G.Look + (off - math.sign(off) * loose) * (1 - math.exp(-CAM.Turn * dt))) end
+	end
+	G.Far += (math.max(far, 10) - G.Far) * (1 - math.exp(-CAM.Turn * dt))
+	k.Yaw, k.Pitch = G.Look, 0
+	dir = PilotMath.Dir(G.Look)
+	local eye = k.Foot - dir * CAM.Back * k.Scale + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale) + Vector3.new(0, CAM.Up * k.Scale, 0)
+	return CFrame.lookAt(eye, Vector3.new(k.Foot.X, k.Spot.Y, k.Foot.Z) + dir * G.Far * (CAM.See or 1))
 end
 
 -- so far off, a ring is drawn so much thicker

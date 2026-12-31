@@ -627,6 +627,54 @@ if table.find(WAYS, "JackInTheBox") then
 	clean(W, "cranking")
 end
 
+if table.find(WAYS, "HornetHive") then
+	print("sweeping")
+	local M = H.World().req("ReplicatedStorage/Shared/Util/PilotMoves")
+	ok(near(M.Off(3, 4, 0, 0, 6, 0), 4) and near(M.Off(9, 4, 0, 0, 6, 0), 5) and near(M.Off(1, 0, 1, 1, 1, 1), 1), "how far off its way")
+	local W = world("HornetHive")
+	local t = W.T
+	local P = t.Item.Act.Pilot
+	mount(W, t)
+	steps(W, 3)
+	-- a row of monsters, one of them off to the side
+	local row = {}
+	for i = 1, 6 do row[i] = W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(-15 + 5 * i, 0, -26) }) end
+	local off = W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(0, 0, -40) })
+	local hits, act, got = {}, W.Acts:Get(t), {}
+	local n = 0
+	local function at(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	at(-18, -26)
+	steps(W, 0.8)
+	W.Acts.Watch = function(o, m) if o.Obj == t then hits[m] = (hits[m] or 0) + 1 end end
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, name) return show(self, name, ...) end)
+	-- once along the row
+	for i = 1, 24 do at(-18 + 1.6 * i, -26) steps(W, 1 / 30) end
+	steps(W, 0.3)
+	local stung = 0
+	for _, m in ipairs(row) do stung += hits[m] or 0 end
+	ok(stung == 6 and not hits[off], "swept along the row: each of them once (%d), nobody else", stung)
+	ok(table.find(got, "Jab") ~= nil and table.find(got, "Track") ~= nil, "others see it")
+	local p = W.Pilots:Of(W.Player)
+	ok(p.Skill > 0.02, "that counts (%.2f)", p.Skill)
+	-- standing on one of them: now and then, not all the time
+	steps(W, 1.5)
+	at(0, -40)
+	hits = {}
+	steps(W, 2.4)
+	ok(hits[off] and hits[off] >= 2 and hits[off] <= 3, "hovering over one: again every %.1f s (%d)", P.Again, hits[off] or 0)
+	-- it goes only so fast
+	at(-40, -10)
+	steps(W, 0.1)
+	ok(act.Flight and act.Flight.X > -14, "there is no jumping across the map (%.1f)", act.Flight and act.Flight.X or 0)
+	-- a kill adds a hornet
+	W.Spawn({ Health = 1, Speed = 0.001, At = V3(-40, 0, -10) })
+	local before = act.Kills
+	steps(W, 1.5)
+	ok(act.Kills == before + 1, "a kill adds one (%d)", act.Kills)
+	clean(W, "sweeping")
+end
+
 if table.find(WAYS, "GiantToaster") then
 	print("toasting")
 	local W = world("GiantToaster")

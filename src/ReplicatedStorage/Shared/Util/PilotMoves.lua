@@ -44,4 +44,12 @@ function PilotMoves.Beats(tune): { number }
 	return list
 end
 
+-- how far a point is from the way from (ax, az) to (bx, bz)
+function PilotMoves.Off(x: number, z: number, ax: number, az: number, bx: number, bz: number): number
+	local dx, dz = bx - ax, bz - az
+	local l2 = dx * dx + dz * dz
+	local k = l2 > 1e-9 and math.clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1) or 0
+	return math.sqrt((x - ax - dx * k) ^ 2 + (z - az - dz * k) ^ 2)
+end
+
 return PilotMoves

@@ -62,3 +62,14 @@ crowd, the ring shows where and how wide.
 - **Round 2:** he yelled for so long that the next tune had to wait. With a pilot he is back after 0.95 s instead of 1.45. While he is
   out a press only rattles the lid (it did nothing, which felt broken).
 - Open: on a phone the round button covers a corner of the box. The handle stays free.
+
+## Hornet Hive: the swarm is your cursor
+No button. The picture stands still and your hand sweeps the swarm over the lane, like a cursor. The hornets come after it in a string; whoever
+they brush is stung and gets a red bump on the head, and can't be stung again until it is gone (1.1 seconds). So you are always on to those
+without one. Every kill is a hornet more and the swarm gets wider. Unlike the laser dot of the cat (which sends her somewhere) and the whistle of
+the coop, there is nothing to wait for: it is as good as your sweep.
+- **Round 1:** the camera over the shoulder swam about with every sweep, and the nest stood in front of the lane. The picture stands still now
+  and only comes along when the swarm wanders off (`PilotAim.Glide`), with the nest at the bottom right. The hornets were specks: 1.6 times as big.
+- **Round 2:** you couldn't tell who had been stung already, which is the whole game: the bumps. The streak behind the swarm was all but
+  invisible, and "BZZZZZT!" stood on the nest: it comes up left of it.
+- Open: whoever walks right under the nest is hidden behind it for the pilot.

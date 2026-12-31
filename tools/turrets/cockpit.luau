@@ -298,6 +298,10 @@ function Cockpit.On(W, R, how, o)
 			P.Hand = (P.Hand or 0) + h.Round * dt * math.pi * 2
 			local r = (o.Touch and 34 or 52) * math.pi * 2 * h.Round * dt
 			dx, dy = -math.sin(P.Hand) * r, math.cos(P.Hand) * r
+		elseif k.Glide then -- (a cursor on the ground)
+			local gx, gz, look = h.X - k.Glide.X, h.Y - k.Glide.Z, PilotMath.Dir(k.Glide.Look)
+			dx = (gx * -look.Z + gz * look.X) / k.P.Glide[1] / px * ease
+			dy = -(gx * look.X + gz * look.Z) / k.P.Glide[2] / (px * cam.Pitch) * ease
 		elseif k.P.Pointer == "Yaw" then
 			dx = PilotMath.Wrap(k.Yaw - h.X) / px * ease
 		elseif k.P.Pointer == "Point" then

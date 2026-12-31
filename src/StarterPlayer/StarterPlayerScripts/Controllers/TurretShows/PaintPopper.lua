@@ -3,6 +3,7 @@
 -- eyes never look the same way.
 -- From the act (Services.Acts.PaintPopper): Spit(colour, monster or false, seconds in the air, where); Splat(colour, monster);
 --   Pop(colour, the monsters that pop, the next colour).
+local Heads = require(script.Parent.Parent.TurretFx.Heads)
 local ANG, rad, sin = CFrame.Angles, math.rad, math.sin
 local UP = Vector3.yAxis
 local SKIN = { Color3.fromHex("f0402f"), Color3.fromHex("2f86f0"), Color3.fromHex("ffcf2e") }
@@ -34,22 +35,6 @@ end
 for i = 1, 3 do
 	Show.Props["Blob" .. i] = blob(i)
 	Show.Props["Coat" .. i] = coat(i)
-end
-
--- a monster's head: the part that is high up and wide, the middle of its top (from the part), and how big a coat it needs
-local function head(m)
-	local root = m.PrimaryPart
-	local best, bestV, top, wide = root, -math.huge, 0, 1
-	for _, p in ipairs(m:GetDescendants()) do
-		if p:IsA("BasePart") and p.Transparency < 0.9 then
-			local rel, size = root.CFrame:ToObjectSpace(p.CFrame), p.Size
-			local half = (math.abs(rel.RightVector.Y) * size.X + math.abs(rel.UpVector.Y) * size.Y + math.abs(rel.LookVector.Y) * size.Z) / 2
-			local across = (math.abs(rel.RightVector.X) * size.X + math.abs(rel.UpVector.X) * size.Y + math.abs(rel.LookVector.X) * size.Z)
-			local v = rel.Position.Y + half + across * 0.6
-			if v > bestV then best, bestV, top, wide = p, v, half, across end
-		end
-	end
-	return best, best.CFrame:ToObjectSpace(CFrame.new(best.Position + UP * top) * root.CFrame.Rotation), wide * 0.56
 end
 
 local function wear(s, colour: number)
@@ -90,7 +75,8 @@ function Show.On.Splat(s, colour, m)
 		return
 	end
 	if on then s:End(on.T) end
-	local part, off, size = head(m)
+	local part, off, wide = Heads.Of(m)
+	local size = wide * 0.56
 	local at = m.PrimaryPart.Position
 	local t = s:Throw("Coat" .. colour, { at, at }, { 0, s.A.Dry }, { 0, 0 }, {
 		Radius = 1, Studs = size * 1.35, On = part, Off = off,

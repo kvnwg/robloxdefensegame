@@ -1,6 +1,9 @@
 -- Hornet Hive (Shared.Turrets.HornetHive): every hornet flies at a monster and stings it, the weakest of the pack first; with more
 -- hornets than monsters several go for the same one. Every kill adds a hornet (t:Grow) until the wave is over.
 -- Shows: Sting(monsters, one for each hornet, seconds till the first sting); after that one every Act.Apart. State: Swarm = hornets now.
+-- Piloted (Act.Pilot): the swarm goes where the pointer is and stings whoever it brushes, nobody twice within Again seconds.
+-- Shows: Track(where it is), 6 times a second while it moves; Jab(monsters it stung in the last beat).
+local PilotMoves = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMoves)
 local HornetHive = {}
 
 local function swarm(t, kills)
@@ -48,5 +51,71 @@ end
 
 function HornetHive.Save(t) return { K = t.Kills } end
 function HornetHive.Load(t, saved) swarm(t, tonumber(saved.K) or 0) end
+
+---------------------------------------------------------------- piloted
+local Pilot = {}
+HornetHive.Pilot = Pilot
+
+-- t.Flight = { X, Z = the first of them (studs from the foot), Stung = { [monster] = until }, New = brushed since the last beat, Beat, Shot, Till =
+--   the end of this sweep, Tell, Said }
+function Pilot.Start(t, _)
+	local f = t.Front * 6
+	t.Flight = { X = f.X, Z = f.Z, Stung = {}, New = {}, Beat = 0, Till = 0, Tell = 0 }
+end
+
+local function beat(t, p, F)
+	local P = t.A.Pilot
+	local n = #F.New
+	if n > 0 then
+		local hit, kills = t:Share(F.New, F.Shot.Left, { Shot = F.Shot, Kind = "Sting" })
+		if kills > 0 then swarm(t, t.Kills + kills) end
+		if hit > 0 then t:Show("Jab", n > 12 and table.move(F.New, 1, 12, 1, {}) or F.New) end
+	end
+	-- how many could it have stung?
+	local now, fresh = os.clock(), n
+	for _, m in ipairs(t:Seen()) do if (F.Stung[m] or 0) <= now then fresh += 1 end end
+	if fresh > 0 then p:Score(n / math.clamp(fresh * P.Share, 1, P.Good), P.Score) end
+	F.New = {}
+end
+
+function Pilot.Step(t, p, now, dt)
+	local P, F = t.A.Pilot, t.Flight
+	local ax, az = F.X, F.Z
+	PilotMoves.Follow(F, p.X, p.Y, dt, P.Fly, P.Soft)
+	local foot = t.Foot
+	t:Aim(t:Ground(foot.X + F.X, foot.Z + F.Z))
+	F.Shot = F.Shot or t:Shot(0)
+	if F.Shot.Left < P.Most * t._rate then t:Feed(F.Shot, dt * t._rate) end
+	if now >= F.Till then -- (a new sweep: what is left goes on into it)
+		F.Till, F.Shot.N, F.Shot.Hit = now + P.Sweep, 0, {}
+		for m, till in pairs(F.Stung) do if till <= now then F.Stung[m] = nil end end
+	end
+	p.PaidAt = now
+	local r = P.Touch + P.Wider * (t.A.Hornets + t.Kills)
+	for _, m in ipairs(t:Seen()) do
+		if (F.Stung[m] or 0) <= now and not m.Gone
+			and PilotMoves.Off(m.Position.X - foot.X, m.Position.Z - foot.Z, ax, az, F.X, F.Z) <= r + (m.Radius or 1) then
+			F.Stung[m] = now + (m.Data.IsBoss and P.AgainBoss or P.Again)
+			table.insert(F.New, m)
+		end
+	end
+	if now >= F.Beat then
+		F.Beat = now + P.Beat
+		beat(t, p, F)
+	end
+	if now >= F.Tell then
+		F.Tell = now + 0.16
+		local at = t:Ground(foot.X + F.X, foot.Z + F.Z)
+		if not F.Said or (F.Said - at).Magnitude > 0.4 then
+			F.Said = at
+			t:Show("Track", at)
+		end
+	end
+end
+
+function Pilot.Rest(t)
+	if t.Flight and t.Flight.Shot then t:Done(t.Flight.Shot) end
+	t.Flight = nil
+end
 
 return HornetHive
