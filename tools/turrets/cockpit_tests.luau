@@ -117,7 +117,8 @@ local LOOK = {
 	BananaMonkey = function(k) local g = k.S.Groups.Monkey return k.S.Surf and g.To and g.To.Position end,
 }
 
-local JUST = { Wet = true, Haunt = true, Soul = true, Shade = true, Patch = true } -- (puddles, a glow behind it, a ghost at work, snow: nothing to aim with)
+local JUST = { Wet = true, Haunt = true, Soul = true, Shade = true, Patch = true, Furrow = true, Shaft = true }
+-- (puddles, a glow behind it, a ghost at work, snow, what a thrown one ploughed up: nothing to aim with; the light over a grave far behind him: the ring Grave<n> is what he digs at)
 
 ---------------------------------------------------------------- on and off
 for _, id in ipairs(WAYS) do

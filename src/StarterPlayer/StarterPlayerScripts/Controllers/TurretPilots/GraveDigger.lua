@@ -5,6 +5,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local PilotMath = require(RS.Shared.Util.PilotMath)
 local PilotMoves = require(RS.Shared.Util.PilotMoves)
+local PilotAim = require(script.Parent.Parent.PilotAim)
 local UIKit = require(script.Parent.Parent.UIKit)
 local C = UIKit.T.Color
 local WHITE, GOLD, GHOST = Color3.fromHex("ffffff"), Color3.fromHex("ffcf33"), Color3.fromHex("6dffa6")
@@ -96,7 +97,7 @@ end
 
 ---------------------------------------------------------------- every frame
 function Way.Step(k, dt)
-	local my, P, CAM, s = k.My, k.P, k.P.Camera, k.S
+	local my, P, CAM, s = k.My, k.P, PilotAim.Cam(k), k.S
 	local M, G = s.Man, k.Glide
 	-- your hand moves the point over the ground, like a cursor
 	local dir = PilotMath.Dir(G.Look)
@@ -146,6 +147,8 @@ function Way.Step(k, dt)
 		dir = PilotMath.Dir(G.Look)
 	end
 	local at = M.At + (k.Spot - M.At) * Vector3.new(0.3, 0, 0.3)
+	-- (your hand between him and the lower edge of the picture: that comes along, out from under the gauge)
+	at -= dir * math.max((M.At - k.Spot):Dot(dir), 0) * 0.35
 	-- (a grave that waits near him comes into the picture; close to the castle it looks down over the wall)
 	local wait = nearest(k, M.At, CAM.Grave)
 	if wait then at += (wait - M.At) * Vector3.new(0.35, 0, 0.35) end

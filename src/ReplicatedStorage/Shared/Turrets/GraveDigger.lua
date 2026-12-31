@@ -43,7 +43,8 @@ return {
 			Word = { X = 0.77, Y = 0.34 }, -- where its words come up, shares of the screen (beside him, he is tall)
 			Tell = 0.12,          -- seconds between two words to the others where he is
 			Glide = { 30, 38 },   -- studs the point goes for a radian of your hand: across, and away from you
-			Camera = { Back = 23, Up = 26, CloseBack = 14, CloseUp = 34, Ahead = -2, Grave = 16, Follow = 7, Turn = 1.1, Low = -89, High = 89, Fov = 54 },
+			Camera = { Back = 23, Up = 26, CloseBack = 14, CloseUp = 34, Ahead = -2, Grave = 16, Follow = 7, Turn = 1.1, Low = -89, High = 89, Fov = 54,
+				Small = { Ahead = -4, Fov = 57 } },
 		},
 	},
 }

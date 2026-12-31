@@ -385,7 +385,8 @@ Being on one of these should feel like an event. Films as above.
 | Ghost Train | 1 | 1.49 / 1.52 / 1.50 | 2.04 / 2.04 / 2.07 | 2.11 / 2.11 / 2.17 |
 | Grave Digger | 1.25 | 1.51 / 1.50 / 1.50 | 1.96 / 1.91 / 2.19 | 1.97 / 1.93 / 2.21 |
 | Castle Giant | 1.2 | 1.53 / 1.54 / 1.54 | 1.79 / 2.08 / 2.09 | 2.02 / 2.26 / 2.25 |
-| Snow Globe (measured with Crowd 1, before it went to 1.05) | 1 | 1.40 / 1.43 / 1.42 | 2.05 / 2.04 / 2.04 | 2.10 / 2.05 / 2.09 |
+| Snow Globe | 1.02 | 1.40 / 1.43 / 1.43 | 2.09 / 2.07 / 2.09 | 2.12 / 2.12 / 2.11 |
+| Two Doors | 1.19 | 1.55 / 1.50 / 1.51 | 1.92 / 1.97 / 1.96 | 2.14 / 2.10 / 2.11 |
 
 ## Wanted Poster: find the bandit
 Again and again somebody in the crowd puts on a black hat and a red mask. Find it and shoot first: both guns go off, ten bullets, with everything your

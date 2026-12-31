@@ -114,7 +114,7 @@ function Pilot.Start(t)
 end
 function Pilot.Rest(t, p)
 	if t.Hand then bang(t, p, os.clock()) end
-	t.Want, t.Next = nil, os.clock() + 2
+	t.Want, t.Next = nil, os.clock() + 0.4
 end
 
 function Pilot.Press(t, p, now)
