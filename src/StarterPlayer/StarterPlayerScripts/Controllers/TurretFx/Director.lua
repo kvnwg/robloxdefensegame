@@ -3,7 +3,7 @@
 -- cheaper, step by step (Budget.Levels), until it fits: other players' turrets before yours, far and out of the way ones before near
 -- ones, common ones before rare ones. The turret you pilot (its model's attribute MannedBy) never does.
 --   Cheaper is: fewer loose cubes and puffs of dust, small movements in coarser steps, and the whole show moved in every second or
---   third frame only. Never: a show or a part of it that is missing, or anything that is late or elsewhere: messages and timers come in
+--   third frame only (never the third one on a client with few frames a second). Never: a show or a part of it that is missing, or anything that is late or elsewhere: messages and timers come in
 --   their frame, what flies or rolls (Pools) and the rings that run out are moved in every one, and a warning (s:Spot) is always drawn
 --   from the server's clock.
 --   A show keeps what it began with until its next one (or Budget.Wait seconds), and comes back up only after Budget.Calm seconds.
@@ -24,6 +24,7 @@ local Duty = {}
 Duty.__index = Duty
 local player = Players.LocalPlayer
 local frame, acc = 0, 0
+local slow, beat = false, 1 / 60 -- (is this a client with few frames a second? the mean time of one)
 local all = {} -- (placed model -> stage, as TurretShowController has them)
 
 -- Those that are posed in every second or third frame take turns, so that no frame has them all: which turn is the emptiest?
@@ -47,7 +48,9 @@ end
 
 -- how much of its full cost a show still has at a level
 local function share(level: number): number
-	return level == 0 and 1 or LEVELS[level].Costs
+	if level == 0 then return 1 end
+	local L = LEVELS[level]
+	return slow and L.Slow or L.Costs
 end
 
 local function set(d, level: number)
@@ -55,6 +58,7 @@ local function set(d, level: number)
 	d.Mean *= change
 	d.Cost *= change
 	d.Level, d.Every, d.Cubes, d.Coarse = level, L and L.Every or 1, L and L.Cubes or 1, L and L.Coarse or 1
+	if slow then d.Every = math.min(d.Every, B.SlowEvery) end
 	d.Phase = d.Every > 1 and turnFor(d, d.Every) or 0
 end
 
@@ -150,6 +154,10 @@ end
 function Director.Frame(stages, dt: number, now: number)
 	frame += 1
 	all = stages
+	beat += (math.min(dt, 0.2) - beat) * math.min(dt, 1)
+	local was = slow
+	slow = beat * B.SlowFps > (was and 0.85 or 1)
+	if slow ~= was then for _, s in pairs(stages) do set(s.Duty, s.Duty.Level) end end
 	-- (what each moved lately, a frame; it falls slowly: a show is reckoned with what it needs while it goes on)
 	local new, down = math.min(dt * 7, 1), math.exp(-dt / B.Memory)
 	for _, s in pairs(stages) do

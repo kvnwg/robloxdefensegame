@@ -16,8 +16,9 @@ return {
 		Levels = {
 			{ Every = 1, Cubes = 0.5, Coarse = 3, Costs = 0.8 },
 			{ Every = 2, Cubes = 0.35, Coarse = 3, Costs = 0.42 },
-			{ Every = 3, Cubes = 0.2, Coarse = 4, Costs = 0.28 },
+			{ Every = 3, Cubes = 0.2, Coarse = 4, Costs = 0.28, Slow = 0.4 },
 		},
+		SlowFps = 40, SlowEvery = 2, -- under so many frames a second (most phones) nothing is posed less than every second one; Slow = what it costs then
 		OwnMost = 2,          -- your own turrets never go further than this
 		PerStud = 10, PerTier = 60, -- who is more important, of two players' turrets in view: nearer by so many points a stud, rarer by so many a tier
 		Every = 0.25,         -- seconds between two looks at who pays
@@ -57,6 +58,10 @@ return {
 		Body = 5,                -- blocks one monster's echo is made of
 		Jump = 45,               -- studs from one picture to the next: farther than that it is another thing
 	},
+
+	-- The biggest shows take turns on the lane (Services.ActTurns): seconds one waits at most until the others are done, seconds between
+	-- two of them, seconds after which one that doesn't ask any more is forgotten
+	Turns = { Wait = 4, Gap = 0.2, Forget = 2.5 },
 
 	-- a boss of the game as a turret's animal (s:Pet; Controllers.TurretFx.Pets). At Size 1 it fits into Wide x High x Long studs.
 	Pets = {
