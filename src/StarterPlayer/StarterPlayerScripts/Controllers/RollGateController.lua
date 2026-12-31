@@ -22,6 +22,7 @@ local Monetization = require(ReplicatedStorage.Shared.Data.Monetization)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
 local RP = require(ReplicatedStorage.Shared.Data.RollPresentation)
 local RollGate = require(ReplicatedStorage.Shared.Util.RollGate)
+local WaveGambleRules = require(ReplicatedStorage.Shared.Util.WaveGambleRules)
 local UIKit = require(script.Parent.UIKit)
 
 local RollGateController = {}
@@ -463,7 +464,7 @@ function RollGateController:Start()
 			elseif why == "BuffUsed" then
 				-- the buff's break is before wave 1, or before the next wave after a checkpoint CONTINUE (it said
 				-- "at wave 1" there until 2026-12-17)
-				msg = ST.Texts.AtWave:format((tonumber(runState:GetAttribute("Wave")) or 0) + 1)
+				msg = ST.Texts.AtWave:format(WaveGambleRules.NextWave(runState)) -- (a wave gamble's jump: that wave)
 			else
 				msg = ST.Texts.Next
 			end

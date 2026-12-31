@@ -29,6 +29,7 @@ local RollMath = require(Util:WaitForChild("RollMath"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 local PullMoment = require(Util:WaitForChild("PullMoment"))
 local RollGate = require(Util:WaitForChild("RollGate"))
+local WaveGambleRules = require(Util:WaitForChild("WaveGambleRules"))
 
 local DataService = require(script.Parent.DataService)
 local LuckService = require(script.Parent.LuckService)
@@ -77,7 +78,7 @@ local BREAK_NOTES = {
 -- the wave the buff's break leads to: wave 1, or the next one after a checkpoint CONTINUE (the texts said "wave 1"
 -- there too until 2026-12-17)
 local function nextWave()
-	return (tonumber(RunState:GetAttribute("Wave")) or 0) + 1
+	return WaveGambleRules.NextWave(RunState) -- (a wave gamble's jump: the wave jumped to)
 end
 local function breakNote(player, why)
 	local t = os.clock()

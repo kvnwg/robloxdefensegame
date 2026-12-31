@@ -82,10 +82,11 @@ return {
 			{ "Pull 1 in 1K", "ForcePull", 1e3 }, { "Pull 1 in 10K", "ForcePull", 1e4 }, { "Pull 1 in 1M", "ForcePull", 1e6 },
 			{ "Pull 1 in 1B", "ForcePull", 1e9 },
 		} },
-		-- the wave gamble (Services.WaveGamble, GameConfig.WaveGamble): decide your next flip, or end its 5-minute wait
+		-- the wave gamble (Services.WaveGamble, GameConfig.WaveGamble): end its 5-minute wait, or decide the wave you
+		-- jumped to while it is being fought
 		{ Title = "Wave gamble", List = {
-			{ "Gamble: win next", "GambleForce", "Win" }, { "Gamble: lose next", "GambleForce", "Lose" },
-			{ "Gamble: ready now", "GambleCooldown" },
+			{ "Gamble: ready now", "GambleReady" }, { "Gamble: lose this wave", "GambleLose" },
+			{ "Gamble: beat this wave", "GambleBeat" },
 		} },
 		{ Title = "Potions", List = {
 			{ "Potion drops 100%", "PotionChance" }, { "Drop Luck potion", "DropPotion", "Luck" },
@@ -97,6 +98,8 @@ return {
 			{ "Soldier stress", "SoldierStress", 3 }, { "Clear soldiers", "ClearSoldiers" },
 			-- turrets in the air (PlacementService:FloatingTurrets; the Output lists each one and what was done)
 			{ "Floating turrets", "FloatingTurrets", "report" }, { "Drop floating turrets", "FloatingTurrets" },
+			-- the new turrets that grow (Services.TurretActs): as if yours had stood through ten more waves
+			{ "Turrets +10 waves old", "AgeTurrets", 10 },
 		} },
 		-- the castle rework's cube test (Services.CastleTest, Data.CastleParts.Test): parts made of cubes that crumble
 		-- and build back up, with the frame time in the Output once a second while it runs

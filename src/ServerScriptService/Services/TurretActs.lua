@@ -994,6 +994,20 @@ function TurretActs:Ask(player, id, answer): (boolean, string?)
 	return true
 end
 
+-- Admin TOOLS "Turrets +10 waves old": as if every new turret of this player had stood through n more waves (a volcano grows, an egg hatches).
+function TurretActs:Age(player, n: number): number
+	local count = 0
+	for obj, t in pairs(live) do
+		if obj.Owner == player then
+			for _ = 1, n do startWave(t, t._wave or 1) end
+			if t._copy then t._copy.Waves = t._copy._from.Waves end
+			save(t)
+			count += 1
+		end
+	end
+	return count
+end
+
 function TurretActs:Init()
 	local Remotes = RS:WaitForChild("Remotes")
 	showRemote = Remotes:FindFirstChild("TurretShow")

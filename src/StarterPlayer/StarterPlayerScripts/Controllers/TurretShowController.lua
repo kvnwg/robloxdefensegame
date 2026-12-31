@@ -114,7 +114,8 @@ function TurretShowController.Step(dt: number)
 		local at = s.Hitbox.Position -- (Show.Wide = how far from it its show has things that move: a second door, a dragon in the air)
 		s.Low = Kit.Low()
 		run("Play", s, s.Time, s, now)
-		if Kit.Near(at, Cfg.Far) and Kit.Seen(at, math.max(30 * s.Scale, s.Show.Wide or 0)) then
+		local big = s.Big -- (its show's thing that is somewhere else, a moon or a whale: it goes on while that is in view)
+		if Kit.Near(at, Cfg.Far) and (Kit.Seen(at, math.max(30 * s.Scale, s.Show.Wide or 0)) or big and Kit.Seen(big.At, big.R)) then
 			s.Acc += dt
 			if Kit.Near(at, Cfg.Near) or s.Acc >= 1 / Cfg.FarHz then
 				if s.Show.Step then run("Step", s, s.Show.Step, s, s.Acc, now) end

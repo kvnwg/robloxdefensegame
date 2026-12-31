@@ -416,6 +416,55 @@ Audio.Sfx = {
 	BookStomp    = { Id = id(1837830640), Volume = 0.7, Speed = 0.95, Pitch = 0.05, Gap = 0.2, Layer = "BookBoom" }, -- BOOM-Mid Boom 04 (APM): stomp
 	BookBlow     = { Id = id(137418155440140), Volume = 0.9, Speed = 1.15, Pitch = 0.05, Gap = 0.4 }, -- WX_Wind_Gust_Strong_02: huff, and puff
 
+	-- group 3b, second half (2026-12-31): Moon Winch, Land Whale, Flying Saucer, Star Bear, Playtime. Need a listen too
+	MoonPull     = { Id = id(9116785204), Volume = 0.4, Speed = 1.1, Pitch = 0.05, Gap = 0.3 },      -- Metal Ratchet Small Ratchet Clicks (PSE): one pull at the chain
+	MoonStone    = { Id = id(9113225986), Volume = 0.5, Speed = 0.65, Pitch = 0.12, Gap = 0.06, Pool = 5 }, -- Axe Impact Thuddy Hits (PSE), low: a stone from up there
+	MoonHang     = { Id = id(1837834264), Volume = 0.6, Speed = 2.1, Gap = 0.5 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), fast: the chain gives
+	MoonLand     = { Id = id(1837830640), Volume = 1, Speed = 0.55, Gap = 0.5, Layer = "MoonQuake" }, -- BOOM-Mid Boom 04 (APM), very low: the moon is down
+	MoonQuake    = { Id = id(9125484526), Volume = 0.9, Speed = 0.7, Gap = 0.5, Layer = "GlobeFall" }, -- Deep Hits Big Reverberant Booms (PSE), low
+	MoonHome     = { Id = id(137418155440140), Volume = 0.6, Speed = 0.6, Gap = 0.5 },               -- WX_Wind_Gust_Strong_02, very low: and off home
+	WhaleSong    = { Id = id(6875748361), Volume = 0.4, Speed = 0.62, Pitch = 0.08, Gap = 3 },       -- Viking War Horn, slow: it sings
+	WhaleDive    = { Id = id(9125640290), Volume = 0.8, Speed = 0.5, Pitch = 0.08, Gap = 0.3 },      -- Magic Poofs (PSE), very low: under it goes
+	WhaleBlow    = { Id = id(137418155440140), Volume = 0.6, Speed = 1.9, Pitch = 0.1, Gap = 0.2 },  -- WX_Wind_Gust_Strong_02, very fast: it blows
+	WhaleRumble  = { Id = id(1837834264), Volume = 0.7, Speed = 2.6, Gap = 0.5 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), fast: the ground swells
+	WhaleLeap    = { Id = id(137418155440140), Volume = 1, Speed = 0.95, Gap = 0.4, Layer = "WhaleCall" }, -- WX_Wind_Gust_Strong_02: out it comes
+	WhaleCall    = { Id = id(6875748361), Volume = 0.55, Speed = 0.9, Gap = 0.5 },                   -- Viking War Horn, a little slow: wheee
+	WhaleFlop    = { Id = id(1837830640), Volume = 1, Speed = 0.68, Gap = 0.4, Layer = "WhaleWash" }, -- BOOM-Mid Boom 04 (APM), low: flat on its belly
+	WhaleWash    = { Id = id(137418155440140), Volume = 0.9, Speed = 0.75, Gap = 0.4, Layer = "FrogSplat" }, -- WX_Wind_Gust_Strong_02, low: and what it throws up
+	SaucerFly    = { Id = id(137081214744553), Volume = 0.5, Speed = 0.7, Pitch = 0.1, Gap = 0.4 },  -- whoosh, slow: off to the next
+	SaucerBeam   = { Id = id(9125604415), Volume = 0.45, Speed = 1.3, Pitch = 0.05, Gap = 0.4, Layer = "SaucerLift" }, -- Heavenly Presence High Frequency Feedback Stings 10 (PSE), fast: beam on
+	SaucerLift   = { Id = id(15675046931), Volume = 0.5, Speed = 0.8, Gap = 0.4 },                   -- Roblox_UI_Sweep, slow: up they go
+	SaucerBonk   = { Id = id(72264591133889), Volume = 0.6, Speed = 0.55, Pitch = 0.1, Gap = 0.15, Layer = "SaucerKnock" }, -- ui-pop-sound, very low: a rubber hammer
+	SaucerKnock  = { Id = id(9119912427), Volume = 0.6, Speed = 1.1, Pitch = 0.1, Gap = 0.15 },      -- Table Impact Drop Leg On Wood Table 1 (PSE): bonk
+	SaucerZap    = { Id = id(9114277757), Volume = 0.5, Speed = 1.15, Pitch = 0.1, Gap = 0.15 },     -- Electric Zaps 12 (PSE): the shock test
+	SaucerPhoto  = { Id = id(15675059323), Volume = 0.7, Speed = 0.7, Pitch = 0.04, Gap = 0.15 },    -- Roblox_UI_Bright_Click, low: say cheese
+	SaucerDrop   = { Id = id(9119872797), Volume = 0.6, Speed = 1.2, Pitch = 0.08, Gap = 0.15 },     -- Synth Whomps 8 (PSE): they land
+	SaucerMoo    = { Id = id(6875748361), Volume = 0.55, Speed = 0.78, Pitch = 0.03, Gap = 1 },      -- Viking War Horn, slow: MOO
+	SaucerCow    = { Id = id(1837830640), Volume = 0.8, Speed = 1.1, Gap = 0.4, Layer = "SaucerMoo" }, -- BOOM-Mid Boom 04 (APM): a cow lands
+	BearNote     = { Id = id(9116394545), Volume = 0.45, Speed = 1.2, Gap = 0.05, Pool = 4 },        -- Magic Glows Soft Clusters Of Chiming Hits 1 (PSE): a line is drawn (each a little higher)
+	BearStar     = { Id = id(9125640290), Volume = 0.3, Speed = 1.6, Pitch = 0.2, Gap = 0.06, Pool = 4 }, -- Magic Poofs (PSE), fast: a star comes down
+	BearCome     = { Id = id(1846902441), Volume = 0.35, Speed = 1.15, Gap = 1 },                    -- Drama Sting 7, choir (APM): it steps down
+	BearLand     = { Id = id(9119872797), Volume = 0.8, Speed = 0.8, Gap = 0.3, Layer = "BearRoar" }, -- Synth Whomps 8 (PSE), low: four paws at once
+	BearRoar     = { Id = id(9113980319), Volume = 0.8, Speed = 0.62, Pitch = 0.05, Gap = 0.5 },     -- Giant Crab Monster Roar Growl 1 (PSE), slow: a very big bear
+	BearStep     = { Id = id(9119872797), Volume = 0.55, Speed = 1.05, Pitch = 0.08, Gap = 0.2 },    -- Synth Whomps 8 (PSE): a paw
+	BearPound    = { Id = id(1837830640), Volume = 0.9, Speed = 0.8, Gap = 0.4, Layer = "BearNote" }, -- BOOM-Mid Boom 04 (APM), low: both paws
+	BearGone     = { Id = id(9116394545), Volume = 0.6, Speed = 0.8, Gap = 0.5 },                    -- Magic Glows Soft Clusters Of Chiming Hits 1 (PSE), low: only stars are left
+	PlayPeek     = { Id = id(6875748361), Volume = 0.3, Speed = 1.45, Gap = 1, Layer = "PlayOoh" },   -- Viking War Horn, fast: ooooh, what's that?
+	PlayOoh      = { Id = id(1846902441), Volume = 0.3, Speed = 1.3, Gap = 1 },                      -- Drama Sting 7, choir (APM), high: a face as big as a hill
+	PlayGiggle   = { Id = id(15675055424), Volume = 0.6, Speed = 0.8, Gap = 0.05, Pool = 4 },        -- Roblox_UI_Cute_Pop, low (the show makes a run of them): a giant giggles
+	PlayCar      = { Id = id(9118920576), Volume = 0.6, Speed = 0.6, Pitch = 0.04, Gap = 0.3 },      -- Servo Motor 13 (PSE), low: brrrmm
+	PlayHonk     = { Id = id(6875748361), Volume = 0.45, Speed = 2.9, Gap = 0.1 },                   -- Viking War Horn, very fast: honk
+	PlayStomp    = { Id = id(9119912427), Volume = 0.9, Speed = 0.62, Pitch = 0.05, Gap = 0.12, Layer = "PlayBoom" }, -- Table Impact Drop Leg On Wood Table 1 (PSE), low: a toy on the table
+	PlayBoom     = { Id = id(1837830640), Volume = 0.55, Speed = 1.15, Pitch = 0.05, Gap = 0.12 },   -- BOOM-Mid Boom 04 (APM): and it is as big as a house
+	PlayRawr     = { Id = id(9113980319), Volume = 0.7, Speed = 1.45, Pitch = 0.1, Gap = 0.35 },     -- Giant Crab Monster Roar Growl 1 (PSE), fast: rawr
+	PlayFly      = { Id = id(9118920576), Volume = 0.5, Speed = 1.7, Gap = 0.5, Layer = "PlayWhee" }, -- Servo Motor 13 (PSE), high: nyeeeow
+	PlayWhee     = { Id = id(137081214744553), Volume = 0.5, Speed = 0.75, Gap = 0.5 },              -- whoosh, slow: up they go
+	PlayBlock    = { Id = id(9113225986), Volume = 0.8, Speed = 0.72, Pitch = 0.04, Gap = 0.12, Layer = "PlayBoom" }, -- Axe Impact on wood (PSE), low: a block on a block
+	PlayFlick    = { Id = id(72264591133889), Volume = 0.9, Speed = 0.7, Gap = 0.2 },                -- ui-pop-sound, low: flick
+	PlayCrash    = { Id = id(9119912427), Volume = 1, Speed = 0.8, Pitch = 0.1, Gap = 0.04, Pool = 4 }, -- Table Impact Drop (PSE): blocks everywhere
+	PlayThump    = { Id = id(1837830640), Volume = 1, Speed = 0.6, Gap = 0.4, Layer = "BellBoom" },  -- BOOM-Mid Boom 04 (APM), low: a flat hand on the table
+	PlayDoodle   = { Id = id(137081214744553), Volume = 0.25, Speed = 1.7, Gap = 0.5 },              -- whoosh, high and soft: crayons on your screen
+
 	-- group 3a (2026-12-31): Castle Giant, Two Doors, Dragon Egg, Weather Jar, Copycat. Need a listen too
 	GiantSwing   = { Id = id(137081214744553), Volume = 0.6, Speed = 0.5, Pitch = 0.05, Gap = 0.2 }, -- whoosh, very low: an arm as thick as a tree goes up
 	GiantPunch   = { Id = id(9043342211), Volume = 0.8, Speed = 1.1, Pitch = 0.05, Gap = 0.2, Layer = "LogThud" }, -- SUB BOOM: into the ground
@@ -523,6 +572,7 @@ Audio.Sfx = {
 	AugmentPick  = { Id = id(3406813517), Volume = 0.6, Speed = 1.15 },                      -- Power_Up
 	Revive       = { Id = id(9116394545), Volume = 0.8, Speed = 0.85 },                      -- Magic Glows (PSE), lower
 	Gust         = { Id = id(137418155440140), Volume = 0.6 },                               -- WX_Wind_Gust_Strong_02
+	RiftOpen     = { Id = id(9125869504), Volume = 0.8, Speed = 0.6, Gap = 1, Layer = "Gust" }, -- Rock Cracks Debris (PSE), low, and a wind: a side of the map opens (SideMarkerController)
 	BossStinger  = { Id = id(9125484526), Volume = 0.75, Gap = 1, Layer = "BossStingerHit" },  -- Deep Hits Big Reverberant Booms Rumbling Tail 1 (PSE)
 	BossStingerHit = { Id = id(1837830640), Volume = 0.55, Gap = 1 },                         -- BOOM-Mid Boom 04 (APM)
 	-------------------------------------------------------------- rare-pull cutscenes (Controllers.PullCutscene)

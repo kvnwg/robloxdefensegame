@@ -9,7 +9,7 @@
 --     Junk = { ids of items the player's full bag deleted }, Waves = how many waves it has stood already,
 --     Tower = { x0, x1, height, z0, depth } (what it stands on instead of the wall), At = { x, y, z, yaw } (where it stands: on a tower's side),
 --     With = { { Id, x, y, z, yaw }, ... } (more turrets of the player), Speed = the monsters', Lane = how wide they come,
---     Next = 4 (so often, in seconds, the next wave starts) })
+--     Next = 4 (so often, in seconds, the next wave starts), Night = true (RunState IsNight) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
@@ -32,6 +32,7 @@ return function(W, id, o)
 	local high = o.Height or 9
 	local S = Harness.World({ Wave = o.Wave or 25, Seed = o.Seed or 1, Player = Harness.rbx.Vector3.new(0, high + 3, 60), Gate = Harness.rbx.Vector3.new(0, 0, o.From or -60) })
 	local s3 = S.V3
+	if o.Night then S.RunState:SetAttribute("IsNight", true) end
 	S.StartTurrets()
 	local tower = o.Tower or { -18, 18, high, 0, 6 }
 	local wall = tower[3] > 0 and S.Wall({ X = (tower[1] + tower[2]) / 2, Z = tower[4] + tower[5] / 2, W = tower[2] - tower[1], H = tower[3], D = tower[5] }) or nil

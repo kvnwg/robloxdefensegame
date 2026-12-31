@@ -194,6 +194,8 @@ if tower then S.wall, S.hero = tower, { (tower[1] + tower[2]) / 2 - 2, tower[3],
 if process.env.HERO then S.hero = fields(process.env.HERO) end
 -- LOOK="x,y,z,fov" (the point to look at and how wide): closer to where it happens
 local look = process.env.LOOK and process.env.LOOK:split(",")
+-- NIGHT=1: by night (RunState IsNight, and a dark sky in the picture)
+S.night = process.env.NIGHT ~= nil or nil
 if look then S.at, S.fov = { tonumber(look[1]), tonumber(look[2]), tonumber(look[3]) }, tonumber(look[4]) or S.fov end
 -- CAM="x,y,z": the camera stands there (CAM="9,19,24" = what the player on the wall sees)
 local stands = process.env.CAM and process.env.CAM:split(",")
@@ -213,7 +215,7 @@ if real then
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
 		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
 		Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
-		Next = tonumber(process.env.NEXT) })
+		Next = tonumber(process.env.NEXT), Night = S.night })
 	onStep = function(t, dt)
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
 			R.Said = R.Got[process.env.SAY]

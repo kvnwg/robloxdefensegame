@@ -1,5 +1,9 @@
 # Wave gamble: review notes (Studio, 2026-12-31)
 
+**2026-12-31: the coin flip below is gone.** The user: "wait no that was neber the gamble. it was always, u jump ahead 5
+levels, and if u lose then u go back 10." You now fight the wave you jump to (`PLAN.md`). `fight.jpg` is a drawing of the new
+chip and wave card, not a screenshot; the pictures and checks below show the coin version of 2026-12-19 and stay as history.
+
 FIXES line (2026-12-19): "allow them to gamble levels foward. they can jump forward 5 levels, but if they lose they go
 back ten levels. and there's a 5 minute cooldown on the gamble". D37 in CLAUDE.md, the plan in `PLAN.md`, the checks in
 TESTING "Wave gamble". Checked in the brief's Part 20b (`../day-2026-12-17/STUDIO.md`).

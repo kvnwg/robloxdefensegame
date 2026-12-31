@@ -7,7 +7,7 @@ local fs = require("@lune/fs")
 local H = require("./harness")
 local V3 = H.rbx.Vector3.new
 local DT = 1 / 30
-local STAY = { TheFisherman = 6 } -- (2.3 s from his cast till it falls)
+local STAY = { TheFisherman = 6, FlyingSaucer = 6 } -- (2.3 s from his cast till it falls; a trip of the saucer takes 2 to 3)
 local passed, failed = 0, 0
 local function ok(cond, what, ...)
 	if cond then passed += 1 else

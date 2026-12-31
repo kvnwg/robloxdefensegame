@@ -65,7 +65,7 @@ end
 ---------------------------------------------------------------- the data
 section("numbers and the switch")
 do
-	local W = H.World()
+	local W = H.World({ GameConfig = { NewTurrets = false } })
 	local C = W.Catalog
 	local R = W.req("ReplicatedStorage/Shared/Util/TurretRules")
 	local P = W.req("ReplicatedStorage/Shared/Util/TurretPower")
@@ -92,7 +92,7 @@ do
 	ok(near(C.Get("DiscoBall").Stats.Damage * C.Get("DiscoBall").Stats.FireRate, 254e3, 1e-2), "DiscoBall does 254K")
 	local on = H.World({ GameConfig = { NewTurrets = true } }).Catalog
 	for _, it in ipairs(on.All) do ok(it.Category ~= "Turret" or it.Act ~= nil, "switch on: %s is out", it.Id) end
-	ok(on.Get("PebbleShooter") ~= nil or on.Get("MagmaMortar") ~= nil, "switch on: old turrets in old saves still load")
+	ok(on.Get("PebbleShooter") == nil and on.Old.PebbleShooter ~= nil, "switch on: the old turrets are out (switch_tests.luau)")
 	for w = 1, 8 do
 		local pool = on.PoolForWorld(w)
 		for _, it in ipairs(on.Everything) do
@@ -604,6 +604,11 @@ do
 	end
 	steps(W, 0.1)
 	ok(W.Acts:Get(mid).Fat == 1 and W.Acts:Get(mid).Waves == 1, "moving it five times in that wave doesn't make it grow (%d)", W.Acts:Get(mid).Fat)
+	-- the admin tool: ten waves older, only the admin's own
+	local n = W.Acts:Age(mid.Owner, 10)
+	steps(W, 0.1)
+	ok(n >= 1 and W.Acts:Get(mid).Waves == 11 and mid.Model:GetAttribute("DpsFactor") == 1.25 and mid.Entry.Act.W == 11, "ten waves older (%d)", W.Acts:Get(mid).Waves)
+	ok(W.Acts:Age({ Name = "Somebody else" }, 10) == 0 and W.Acts:Get(mid).Waves == 11, "not somebody else's")
 	clean(W, "waves")
 
 	local W3 = world(item("Bank", {}), { Act = function() return 1 end }, { More = { { item("Bank2", {}), { Act = function() return 1 end } } } })
@@ -669,7 +674,7 @@ do
 
 	-- the junk cannon: what it is only changes its looks and bounces, never what it does
 	local done = {}
-	for _, bag in ipairs({ {}, { "PebbleShooter" }, { "StoneKeep" }, { "SparkCoil" }, { "HawkEyeSniper" }, { "NoSuchItem" } }) do
+	for _, bag in ipairs({ {}, { "RockGoat" }, { "StoneKeep" }, { "SnowballRoller" }, { "HotPotato" }, { "NoSuchItem" } }) do
 		local W4 = H.World({ Wave = 25, Seed = 3, Player = V3(0, 3, 60), GameConfig = { NewTurrets = true } })
 		local sorts = {}
 		W4.rbx.OnSend = function(name, _, l)
