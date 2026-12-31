@@ -102,6 +102,50 @@ Every room is furnished by itself, and it looks lived in. Not a gameplay thing: 
     Cells = { { x, y, z } } } }`; `room = { Size, Wall, Floor (studs), Style, Tier, Open = { [side] = true }, Hatch }`. `Cells` = the room's cells it
     stands on or hangs from; `Side` = which wall it belongs to.
   - `Theme(seed, neighbours) -> id`.
+  - **Small additions while building it** (all optional for the caller):
+    - Sides: 1 = front (-Z, the room's own door), 2 = right (+X), 3 = back (+Z), 4 = left (-X). `room.Hatch` = true (the usual spot,
+      `Data.CastleFurniture.Keep.Hatch`: 3 studs, back right corner) or `{ x, z, sx, sz }`; `room.Ground` = studs the inner floor lies
+      above the part's foot (0 when left out); `Tier` = a rarity's name or 1 to 10.
+    - `Piece` also gives `Look` (the name of its baked meshes; styles and tiers that look the same share one; `Look(id, style, tier)` gives
+      it alone, `Looks()` lists all) and `Flat = true` for a rug (walk over it, no fall).
+    - An item of `Room` that stands on another piece has `On` = that piece's id: it goes when that one goes. Its `Cells` are the same.
+      `Cells` count in `Data.CastleParts.Cube`, whatever that is; cells the room has no cube in don't count.
+    - A side that opens takes away only what stood in its way, and what must make room for that: call `Room` again with the same theme
+      and seed and the new `Open`; most pieces come back at the same place, so only the changed ones need to move.
+    - Only sides that are open (and always the front) keep their middle free; furniture may stand in the middle of a closed side.
+      `Data.CastleFurniture.Keep.AllSides = true` keeps all four free all the time (tested too, but a room then has no big piece).
+    - `room.Window = { Width, From, To }` (studs above the floor; pictures and shelves keep off the glass) and `room.Beams = { Down,
+      { from Z, to Z }, ... }` (ceiling beams: tall pieces end under them, what hangs goes up between them). `Util.CastleParts.Inside(shape)`
+      gives both, with Size, Wall, Floor and Ground, so a change of the castle's rooms moves the furniture by itself.
+    - `room.Pause` = a function `Room` calls now and then; it may wait a frame, so that furnishing a room doesn't cost one frame
+      everything (`Decor` does that, `Data.CastleParts.Bake.Slice` seconds a frame).
+    - The doorways stay free 6 studs high, the 3-stud way through the room 5.25 (`Keep.WayHeight`; a player is 5): the ceiling is at 7.5
+      and its beams at 6.75, so a chandelier would fit nowhere otherwise.
+  - Themes with `Special = true` (`Forge`, `Barracks`, `Storm`) are for the special rooms: `Theme` never picks them, name them yourself.
+- **Baked meshes:** `ReplicatedStorage.CastleFurniture.<Look>` (Folder) > `Solid` (one union, colours per face) and `Glow` (Neon, only when
+  something glows). Each part has the attribute `Off` (CFrame): `copy.CFrame = item.CF (in the world) * Off`.
+  Made by `tools/castle/bake_furniture.luau`. A look that isn't there is merged on the player's machine like the castle's looks, or drawn
+  from `Piece(...).Boxes`.
 - Drawing: `Controllers.CastleCubes.Decor` (new), called by `CastleCubesController`: `Decor.Set(rec)`, `Decor.Update(rec)` when cells went or came
   back, `Decor.Drop(rec)`. Attribute on a part: `Theme` (string; "" = none), `Tier`.
 
+## Part E: bigger rooms (user, 2026-12-31: "it6 might be too cramped, that it wouldnt be able to put the ladder and door?", "please feel free to just make bigger rooms")
+The user is right: 9 x 9 studs inside with 3-stud doors is too tight for furniture, doors on more than one side and a ladder.
+- **Sizes** (`Data.CastleParts.Shapes`, cubes of 0.75 studs; both builders use exactly these numbers):
+
+  | | Before | Now |
+  |---|---|---|
+  | Room outside | 16 x 12 x 16 cells = 12 x 9 x 12 studs | **24 x 16 x 24 cells = 18 x 12 x 18 studs** (along X, up, along Z) |
+  | Room inside | 9 x 9 studs, 7.5 high | **15 x 15 studs, 10.5 high** |
+  | Doorway | 4 cells = 3 studs wide, 6 high | **6 cells = 4.5 studs wide**, rows 1 to 11 (Arch 2) = 8.25 high, on any side that opens |
+  | Window | 4 cells, rows 3 to 7 | **4 cells, rows 4 to 10** (Arch 2), one in the middle of a closed side |
+  | Beams | cells 3, 6, 9, 12 | **cells 4, 9, 14, 19** |
+  | Hatch and ladder | 3 x 3 studs | **4.5 x 4.5 studs** in the back right corner (6 x 6 cells) |
+  | Wall | 16 x 12 x 6 cells | **24 x 16 x 6 cells** = 18 x 12 x 4.5 studs, so it lines up with a room, floor for floor |
+
+  Walls stay 2 cubes thick round a room, the floor and the ceiling 1.
+- **Ways:** every open side is free 4.5 studs wide, 7.5 high and 2.5 deep; a way at least **4 studs** wide and 7.5 high joins the open sides, the ladder
+  and the middle of the room. (A player is 4 wide with the arms and 5 to 5.5 high.)
+- **What the space is for:** air to walk and turn the camera in, not more clutter. The room's big piece stays with every set of doors, the ladder
+  included (at most 2 in 100 rooms without it); furniture stands along the walls and in the corners, a table or a rug may take the middle.
+- **Budgets:** a room at most 18,000 triangles and 24 drawn parts (furniture apart), a wall 12,000 and 14; furniture as in Part D.

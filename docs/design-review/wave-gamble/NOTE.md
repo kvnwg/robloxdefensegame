@@ -9,10 +9,10 @@ TESTING "Wave gamble". Checked in the brief's Part 20b (`../day-2026-12-17/STUDI
   a box. The hover tip's text is right.
 - **Step 2:** the first tap turns it gold ("CLICK AGAIN TO FLIP", "50/50: +5 waves or −10 waves"). It goes back after 4 s.
 - **Step 3:** a forced win. While the coin spins, the wave card keeps WAVE 12 and START WAVE 13, then counts to 17 and
-  START WAVE 18. Output: `[WaveGamble] koldion5 won the flip (forced by the admin TOOLS): wave 97 -> 99 (the next wave
+  START WAVE 18. Output: `[WaveGamble] p1 won the flip (forced by the admin TOOLS): wave 97 -> 99 (the next wave
   is 100), ready again in 300s` (and the same for 12 → 17).
 - **Step 4:** afterwards the chip is grey with a countdown ("3:17"), and a tap only shakes it.
-- **Step 5:** a forced loss. Output: `[WaveGamble] koldion5 lost the flip (forced by the admin TOOLS): wave 20 -> 10
+- **Step 5:** a forced loss. Output: `[WaveGamble] p1 lost the flip (forced by the admin TOOLS): wave 20 -> 10
   (the next wave is 11), ready again in 300s`. Round 1 found four leaks here (below), now fixed.
 - **Step 7:** hidden in the break after wave 9, during a wave, and in a fresh run at wave 10. The break after wave 97
   says "+2".
