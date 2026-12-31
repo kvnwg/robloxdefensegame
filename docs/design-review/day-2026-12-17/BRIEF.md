@@ -916,19 +916,31 @@ in a real run come with step 1.
 The look changes soon (much smaller cubes, furnished rooms: `docs/design-review/castle/BUILD.md` parts C and D), so in this part spend
 no time on polishing colours: what counts is whether merging works and what it costs.
 
-## Part 24: the engine of the new turrets (NOT ready, don't sync yet; added 2026-12-31)
-The server half is in `src/` (merge `4088d40`): the engine, the shared limit on holding and moving monsters (Grit), one DPS per
-turret, and Rock Goat, Snowball Roller and Disco Ball. Their models and effects are still being built; when they are in, this part
-gets its sync list and its checks. Until then these 24 scripts in `src/` are ahead of Studio, and `verify_export` says so:
-- Data `GameConfig`, `Grit`, `TurretActRules`; Shared `Turrets/*`; Util `ActPath`, `Grit`, `ItemCatalog`, `TurretPower`, `TurretRules`;
-- `Main`; Services `Acts/*`, `EnemyService`, `ManningService`, `PlacementService`, `TurretActs`, `TurretService`;
-- Controllers `AdminController`, `IndexPanel`, `SelectController`, `TurretTagController`.
+## Part 24: the new turrets' engine and the first three, ready to sync (added 2026-12-31)
+FIXES lines: "replace all previous turrets with these ideas" / "let's implement thej", "make them all unique and fun and crazy", "every turret
+needs a dps as well", "some should be commons and other swill be mythics", "some of the options here just isntakill any mob", "make sure
+they don't get too op". What it is: BUILT "New turrets, step 1"; rules and list: `docs/design-review/castle/TURRET-BUILD.md`; how the
+three should look: `docs/design-review/castle/turrets/engine-3.jpg`. Do Parts 21 to 23 first. **Leave `GameConfig.NewTurrets = false`**: the old
+turrets keep rolling, the new ones only come from ADMIN > ITEMS.
 
-**Don't copy these from Studio back into `src/`** (that would throw the new code away). If you fix something in one of them for
-another part, make the same small change in `src/` by hand.
+**Sync all of it in one go, from git as it is now** (they need each other; half of it makes the game wait for ever while it loads), then
+`python tools/verify_export.py`:
+- Shared: Data `Audio`, `GameConfig`, `Grit` (new), `TurretActRules` (new), `TurretShow` (new); two new plain **Folders** `Turrets` and `TurretModels`
+  beside Data and Util, each with `RockGoat`, `SnowballRoller`, `DiscoBall`; Util `ActPath`, `Grit`, `ShowMath`, `TurretKit`, `TurretRules` (all new),
+  `ItemCatalog`, `ItemModels`, `MonsterGait`, `TurretPower`;
+- Server: `Main`; Services `TurretActs` (new), the new plain Folder `Acts` with the same three names, `EnemyService`, `ManningService`,
+  `PlacementService`, `TurretService`;
+- Controllers: new plain Folders `TurretFx` (`Stage`, `Pools`, `Held`) and `TurretShows` (the three); `TurretShowController` (new);
+  `AdminController`, `EnemyAnimController`, `EnemyHealthBarController`, `EnemyRagdollController`, `IndexPanel`, `SelectController`,
+  `TierVfxController`, `TurretAimController`, `TurretTagController`.
+
+**Check:** TESTING "New turrets: engine and the first three", steps 1 to 12, desktop and phone. This is visual work: film each of the three
+against a wave into `docs/design-review/castle/turrets/`, at least two critique rounds in our light, and write what you changed in `STUDIO.md`. Listen
+to nothing but note which sounds play at the wrong moment; the user judges how they sound. If you change a script, copy it back into
+`src/`. The FIXES lines stay open until all 54 are in. The other 51 are being written; don't build any of them in Studio.
 
 The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
-Build nothing of them in Studio until a part here lists them.
+Build nothing else of them in Studio until a part here lists it.
 
 ## Last: tell the user
 In plain words:
