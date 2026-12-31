@@ -5,7 +5,7 @@
 --     L.Stones[s] = { Role, Shade, Tint, Inset, Out, Low, Show, F, X0, Y0, Z0, X1, Y1, Z1 }: a box of cells (from 0 = left,
 --       bottom, front of the look) that looks like one stone. Out = the ways it faces (Ways, added up): there it lies Inset
 --       studs back from its cells' edge. Low = a flat stone; Show = it shows although cubes lie all round it; Hang = cloth: it
---       hangs from what is beside or over it
+--       hangs from what is beside or over it; Lap = studs it reaches back (+z) into the wall of another look
 --     L.At[Key(x, y, z) + F * PerFrame] = the stone in a cell, or Away (a cube of another look is there), or Hold (stays empty)
 --     L.Frame(f) = from now on cells are those of frame f. 0 = straight, as the look lies; the others are grids turned to any
 --       angle (the facets of a round tower, a slanted wall): L.Frames[f] = { X, Z = where its cell corner 0, 0 is in straight
@@ -30,7 +30,7 @@ CastleLay.All, CastleLay.Sideways = 63, 1 + 2 + 16 + 32
 local HOLD, AWAY = -1, -2
 CastleLay.Away = AWAY
 
--- cells from -4 to 59 along each way, frames from 0 on
+-- cells from -4 to 59 up, any 64 in a row along x and z (what sticks out of a part: from -12 on), frames from 0 on
 local PER_FRAME = 64 * 64 * 64
 CastleLay.PerFrame = PER_FRAME
 function CastleLay.Key(x: number, y: number, z: number): number
@@ -125,7 +125,7 @@ function CastleLay.New(styleName: string, seedText: string)
 		lastOf[role] = shade
 		local stone = {
 			Role = role, Shade = shade, Tint = o.Tint or rand() * 2 - 1, Inset = o.Inset or 0, Out = o.Out or 0, Low = o.Low or nil, Show = o.Show or nil,
-			Hang = o.Hang or nil,
+			Hang = o.Hang or nil, Lap = o.Lap or nil,
 			F = frame, X0 = x0, Y0 = y0, Z0 = z0, X1 = x1, Y1 = y1, Z1 = z1,
 		}
 		table.insert(L.Stones, stone)

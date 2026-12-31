@@ -123,6 +123,11 @@ local function finish(lay, name: string, pause)
 				back = 0
 			elseif hung and holds then
 				back = -Data.HungLap
+			elseif any and seam and st.Lap and way == 6 then
+				back = -st.Lap
+			elseif st.Lap then
+				open[way] = not any
+				back = not any and has(st.Out, WAY[way]) and st.Inset or Data.LapJoint
 			elseif any then
 				back = hung and Data.LapIn or (seam or Data.NoJoint[st.Role]) and 0 or joint -- (no joint all the way up where two looks meet)
 			else
@@ -210,7 +215,7 @@ local function placed(p, look)
 		for id, st in ipairs(p.Lay.Stones) do
 			local new = {
 				Role = st.Role, Shade = st.Shade, Tint = st.Tint, Inset = st.Inset, Low = st.Low, Hidden = st.Hidden,
-				Hang = st.Hang, Y0 = st.Y0, Y1 = st.Y1, Top = p.Top, Hung = Data.Hung[st.Role],
+				Hang = st.Hang, Lap = st.Lap, Y0 = st.Y0, Y1 = st.Y1, Top = p.Top, Hung = Data.Hung[st.Role],
 			}
 			if st.F then -- (a turned grid keeps its cells: it is another one)
 				new.F, new.Off, new.Out = Shapes.TurnedFrame(st.F, look.Turn), st.Off, st.Out
@@ -460,7 +465,7 @@ local FRONT, NONE = CastleParts.Ways(nil), {}
 local function named(shape: string, style: string?, seed: number?, roof: string?, ways: any)
 	local shapeName = Data.Build.Shapes[shape] and shape or "Wall"
 	local styleName = style and Data.Styles[style] and style or "Stone"
-	local variant = floor(abs(tonumber(seed) or 0)) % Data.Variants
+	local variant = Shapes.Variant(shapeName, seed)
 	ways = table.clone(ways or (shapeName == "Room" and FRONT or NONE))
 	if roof then
 		local body = Data.Build.Shapes[shapeName].Body
@@ -555,7 +560,7 @@ function CastleParts.Inside(shape: string, style: string?, seed: number?, ways: 
 		out.HatchAt = not round and hatch(I[3] - H, I[4] - H) or nil
 	end
 	if ways then
-		local openings, flat = Shapes.Openings(shape, style or "Stone", floor(abs(tonumber(seed) or 0)) % Data.Variants, ways)
+		local openings, flat = Shapes.Openings(shape, style or "Stone", Shapes.Variant(shape, seed), ways)
 		out.Openings, out.Flat, out.Hatches, out.Cross = {}, flat, {}, {}
 		for s, o in ipairs(openings) do
 			local side = { Doors = {}, Windows = {} }
@@ -693,7 +698,7 @@ local function plateOf(cubes, i: number): number
 	if count == 0 or count > 2 then return 0 end
 	if st.Role == "Window" then return 64 + set end
 	if set == 3 or set == 12 or set == 48 then return 0 end -- (one cube thick and seen from both sides: a grate's bars)
-	if st.Inset > Data.Core.Front - 0.05 then return 0 end
+	if st.Inset > Data.Core.Front - 0.05 or st.Lap then return 0 end -- (brackets: one looks at them from all sides)
 	if not has(set, WAY[4]) then -- the walk's rim: its top shows, no mortar
 		local up = cubes.Over[i]
 		if up == 0 or (up > 0 and stones[Of[up]].Top) then return 0 end
