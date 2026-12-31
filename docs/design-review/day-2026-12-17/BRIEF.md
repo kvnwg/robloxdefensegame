@@ -871,8 +871,8 @@ going past 5 at 30 fps) and measure again before anything else), and step 10's s
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
 ## Part 21: boring structures removed, ready to sync (added 2026-12-31)
-**Where to take the scripts of Parts 21, 22 and 23 from: commit `a3e9ae0`, not the newest version** (`git show a3e9ae0:<path>`).
-"From git as it is now" in these three parts means that commit. The scripts changed after it belong to the new turrets (Part 24)
+**Where to take the scripts of Parts 21 and 22 from: commit `a3e9ae0`, not the newest version** (`git show a3e9ae0:<path>`).
+"From git as it is now" in these two parts means that commit (Part 23: commit `28051cf`, Part 24: commit `98322db`). The scripts changed after it belong to the new turrets (Part 24)
 and need each other: a newer `ItemCatalog` without the rest makes the game wait for ever while it loads.
 
 FIXES line: "please remove all boring structures like the barrells and lamps and jump pads". What went and why: D39 in
@@ -897,24 +897,29 @@ least two critique rounds on the brackets (small, middle and big turret on wood,
 in `docs/design-review/castle/mounts/`. Then move the FIXES line to Done with the proof. If a bracket looks cheap, fix it in
 `ItemModels.Bracket` (at most 8 parts) and copy it back to `src/`.
 
-## Part 23: the cube test for the castle, ready to sync (added 2026-12-31)
-FIXES lines: "i want theem to be made of voxels and actualyl crumble as they are being destroyed", "and then rebuild when they regen",
-"even if they are just a tiny bit left, they still need to be fully destroyed before the enemy can move on from that piece". This
-is only a test with an admin button: it decides how the real castle parts are drawn. What it is: BUILT "Castle rework, step 0".
+## Part 23: the cube test for the castle, now with small cubes, ready to sync (added 2026-12-31, rewritten the same day)
+**This replaces the first version of Part 23** (2-stud cubes, commit `a3e9ae0`), also if your start message still names that commit: if you
+haven't synced the old one, skip it; if you have, this goes over it.
+FIXES lines: "make the structures have more cubes", "i want theem to be made of voxels and actualyl crumble as they are being destroyed", "and
+then rebuild when they regen", "even if they are just a tiny bit left, they still need to be fully destroyed before the enemy can move on
+from that piece". This is only a test with an admin button: it decides how the real castle parts are drawn. What it is: BUILT "Castle
+rework, step 0"; how it should look: `docs/design-review/castle/cubes-fine.jpg`.
 
-**Sync** (11 scripts, 9 new), each from git as it is now, in this order:
-- Data: `CastleParts` (new), `Admin`; Util: `CastleParts` (new);
-- Controllers: the **Folder** `CastleCubes` (new, a plain Folder, not a script) with `Pool`, `Bake`, `Movers`, `Fx`, `Meter`; then
-  `CastleCubesController` (new);
-- Services: `CastleTest` (new), `RunManager`.
+**Sync** (14 scripts), all from commit `28051cf` (`git show 28051cf:<path>`), in this order:
+- Data `CastleParts` (new); Util `CastleMasonry` (new), `CastleParts` (new);
+- Controllers: the plain **Folder** `CastleCubes` (new) with `Pool`, `Bake`, `Draw`, `Decor`, `Movers`, `Fx`, `Meter`; then `CastleCubesController` (new);
+- Services `CastleTest` (new); Data `Admin`; Services `RunManager`.
 
-**Check:** TESTING "Cube test", steps 1 to 10. Write in `STUDIO.md`: did merging work (looks ready / failed, any warning, any
-crash), and the frame, script, physics and render numbers for baseline, whole, crumbling and with 300 monsters, on desktop,
-phone and Low. **If a run crashes the client or merging fails, set `Data.CastleParts.Bake.Enabled = false`, measure again and say so.**
-Film "one wall" from the player's camera (desktop and phone) into `docs/design-review/castle/cubes/`. The FIXES lines stay open: blocking and rebuilding
-in a real run come with step 1.
-The look changes soon (much smaller cubes, furnished rooms: `docs/design-review/castle/BUILD.md` parts C and D), so in this part spend
-no time on polishing colours: what counts is whether merging works and what it costs.
+**Then bake the looks, in Edit mode:** run `tools/castle/bake_looks.luau` (whole file, command bar or MCP). It works 40 s at a time: again until it
+says "all baked" (28 looks). Write down its triangles, any look that failed, and how much bigger the place file gets. The meshes live in
+the place (`ReplicatedStorage.CastleLooks`), so ask the user to save it.
+
+**Check:** TESTING "Cube test", steps 1 to 12. Write in `STUDIO.md`: did baking work, did merging on the client work, and the frame, script,
+physics and render numbers for baseline, whole, crumbling and with 300 monsters, for baked / merged / boxes, on desktop, phone and Low.
+**If a run crashes the client or merging fails, set `Data.CastleParts.Bake.Enabled = false`, measure again and say so.** This is visual work: at
+least two critique rounds in our light on the four styles, outside and inside, desktop and phone; film "one wall" and "rooms to walk in" into
+`docs/design-review/castle/cubes/`. The rooms are empty until the furniture comes. The FIXES lines stay open: blocking and rebuilding in a real
+run come with step 1.
 
 ## Part 24: the new turrets' engine and the first three, ready to sync (added 2026-12-31)
 FIXES lines: "replace all previous turrets with these ideas" / "let's implement thej", "make them all unique and fun and crazy", "every turret
@@ -923,7 +928,7 @@ they don't get too op". What it is: BUILT "New turrets, step 1"; rules and list:
 three should look: `docs/design-review/castle/turrets/engine-3.jpg`. Do Parts 21 to 23 first. **Leave `GameConfig.NewTurrets = false`**: the old
 turrets keep rolling, the new ones only come from ADMIN > ITEMS.
 
-**Sync all of it in one go, from git as it is now** (they need each other; half of it makes the game wait for ever while it loads), then
+**Sync all of it in one go, from commit `98322db`** (they need each other; half of it makes the game wait for ever while it loads), then
 `python tools/verify_export.py`:
 - Shared: Data `Audio`, `GameConfig`, `Grit` (new), `TurretActRules` (new), `TurretShow` (new); two new plain **Folders** `Turrets` and `TurretModels`
   beside Data and Util, each with `RockGoat`, `SnowballRoller`, `DiscoBall`; Util `ActPath`, `Grit`, `ShowMath`, `TurretKit`, `TurretRules` (all new),
