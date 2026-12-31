@@ -12,6 +12,7 @@ local serde = require("@lune/serde")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local W = require("./world")
+local Crowd = require("./crowd")
 local ShowMath = W.Shared("Util", "ShowMath")
 local ActPath = W.Shared("Util", "ActPath")
 local V, CF = roblox.Vector3.new, roblox.CFrame.new
@@ -202,6 +203,17 @@ local stands = process.env.CAM and process.env.CAM:split(",")
 if stands then S.cam = { tonumber(stands[1]), tonumber(stands[2]), tonumber(stands[3]) } end
 W.Camera.CFrame = roblox.CFrame.lookAt(V(table.unpack(S.cam)), V(table.unpack(S.at)))
 W.Camera.FieldOfView = S.fov
+-- CROWD=b: many turrets at once (crowd.luau) instead of this one, seen from the wall.  PHONE=1: on a phone.  LOW=1: Settings > Performance
+if process.env.LOW then W.Player:SetAttribute("LowFx", true) end
+if process.env.PHONE then
+	W.Touch()
+	W.Camera.ViewportSize = roblox.Vector2.new(844, 390)
+end
+if process.env.CROWD then
+	Crowd.Camera(W, process.env.CROWD)
+	local eye, to = W.Camera.CFrame.Position, Crowd.AT
+	S.cam, S.at, S.fov, S.wall, S.hero = { eye.X, eye.Y, eye.Z }, { to.X, to.Y, to.Z }, 70, { -76, 76, 9, 0, 40 }, { 3, 9, eye.Z - 14, 0.3 }
+end
 local onStep
 if real then
 	-- RUN="26": the player runs about so many studs in front of the wall
@@ -210,12 +222,17 @@ if real then
 	for a, b in (process.env.AWAY or ""):gmatch("([%d.]+)%-([%d.]+)") do table.insert(away, { tonumber(a), tonumber(b) }) end
 	local here = W.Camera.CFrame
 	local there = here * CF(0, 0, 0) * roblox.CFrame.Angles(0, PI, 0)
-	local step, R = require("./replay")(W, real, { Height = high, Health = tonumber(process.env.HEALTH),
-		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.MOBS or process.env.BOSS), Gap = tonumber(process.env.GAP),
-		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
-		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
-		Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
-		Next = tonumber(process.env.NEXT), Night = S.night })
+	local step, R
+	if process.env.CROWD then
+		step, R = require("./replay")(W, Crowd.Fight(W, process.env.CROWD))
+	else
+		step, R = require("./replay")(W, real, { Height = high, Health = tonumber(process.env.HEALTH),
+			Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.MOBS or process.env.BOSS), Gap = tonumber(process.env.GAP),
+			From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
+			Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
+			Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
+			Next = tonumber(process.env.NEXT), Night = S.night })
+	end
 	onStep = function(t, dt)
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
 			R.Said = R.Got[process.env.SAY]

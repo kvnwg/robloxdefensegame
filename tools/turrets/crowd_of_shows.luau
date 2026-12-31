@@ -2,7 +2,7 @@
 -- crowd_of_shows.luau: what many turret shows at once cost a player's client (user: "also the game is so laggy. can u make it
 -- run more optimally"). The real acts fight a wave 90 horde (300 monsters at once) and the real client code draws them, as in replay.luau. From the repo root:
 --   lune run tools/turrets/crowd_of_shows.luau each [1/4]      every show alone for 18 s, the heaviest first (in 4 parts)
---   lune run tools/turrets/crowd_of_shows.luau a [low] [phone] [seconds]    the 6 heaviest shows, all yours, for 60 s
+--   lune run tools/turrets/crowd_of_shows.luau a [low] [phone] [cover] [seconds]    the 6 heaviest shows, all yours, for 60 s
 --   lune run tools/turrets/crowd_of_shows.luau b [low] [phone] [seconds]    4 players with 6 each, mixed, two alike among them
 -- low = Settings > Performance, full = with no budget (every show complete, whatever it costs). For every show and helper it says:
 --   moved     parts in the frame's BulkMoveTo: the average and the most of any frame; wasted = of those, the ones already in that place,
@@ -10,12 +10,15 @@
 --   writes    other properties written (sizes, colours, see-through, rings, beams) a frame
 --   new       Instances made a second (after the first 10 s)
 --   ms        script time a frame here. Lune is not Roblox: only good for comparing shows with each other, and before with after
--- What Roblox needs to draw it all can't be measured here: docs/design-review/castle/NOTE.md, "Many shows at once".
+-- cover = also how much of the crowd in front of the wall is hidden behind what the shows do there (seen from the wall, the turrets
+--             themselves don't count): on average, by each show, and for how long more than half of it is.
+-- What Roblox needs to draw it all can't be measured here: docs/design-review/castle/turrets/NOTE.md, "Many shows at once".
 local process = require("@lune/process")
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local W = require("./world")
 local V, CF = roblox.Vector3.new, roblox.CFrame.new
+local Crowd = require("./crowd")
 local clock = os.clock
 
 local what = process.args[1] or "a"
@@ -24,26 +27,6 @@ for i = 2, #process.args do opt[process.args[i]] = true end
 local SECONDS, WARM = what == "each" and 18 or 60, what == "each" and 6 or 10
 for i = 2, #process.args do SECONDS = tonumber(process.args[i]) or SECONDS end
 if SECONDS <= WARM then WARM = SECONDS / 3 end
-
----------------------------------------------------------------- who stands where
--- (x, z of six turrets on the wall, 9 studs up; the lane is in front of it, Z < 0)
-local MINE = { { -6, 5 }, { 6, 5 }, { -18, 5 }, { 18, 5 }, { -30, 5 }, { 30, 5 } }
-local BEHIND = { { -30, 19 }, { -18, 19 }, { -6, 19 }, { 6, 19 }, { 18, 19 }, { 30, 19 } }
--- (the castle's two wings stand forward on both sides of the lane, their turrets look across it: { x, z, yaw })
-local LEFT = { { -42, -10, -50 }, { -42, -24, -70 }, { -42, -38, -90 }, { -55, -10, -50 }, { -55, -24, -70 }, { -55, -38, -90 } }
-local RIGHT = { { 42, -10, 50 }, { 42, -24, 70 }, { 42, -38, 90 }, { 55, -10, 50 }, { 55, -24, 70 }, { 55, -38, 90 } }
-local HEAVY = { "BabyVolcano", "HornetHive", "HauntedOrgan", "Playtime", "MoonWinch", "StarBear" }
-local CROWD = {
-	a = { { 7, MINE, HEAVY } },
-	b = {
-		{ 7, MINE, { "BabyVolcano", "GenieLamp", "HauntedOrgan", "Playtime", "MoonWinch", "GiantCat" } },
-		{ 8, BEHIND, { "LandWhale", "StarBear", "SnowGlobe", "HauntedOrgan", "PopUpBook", "TornadoJar" } }, -- (the organ twice)
-		{ 9, LEFT, { "HungryChest", "HotPotato", "HornetHive", "ChessMaster", "FlyingSaucer", "RockGoat" } },
-		{ 10, RIGHT, { "GraveDigger", "PartyCake", "GhostTrain", "CastleGiant", "PopcornPot", "SnowballRoller" } },
-	},
-}
-local HEALTH = 0.5 -- of each monster, in seconds of the strongest turret's DPS: a crowd that presses on, so every turret has work all the time
-local EYE = { a = CF(9, 19, 27), b = CF(9, 24, 45) } -- 24 studs behind your own turrets, on the wall
 
 ---------------------------------------------------------------- counting
 local cur                                    -- whose code runs: "Playtime", or a helper's name
@@ -72,8 +55,13 @@ local function timed(name, fn)
 	end
 end
 local writes = {} -- [property] = how often
-W.OnWrite = function(_, k)
+local sized = {} -- [part's kind: whose] = its sizes written
+W.OnWrite = function(p, k)
 	if counting and cur and k ~= "Parent" then
+		if k == "Size" then
+			local key = (kind[p] or "?") .. ": " .. (owner[p] or p.Name)
+			sized[key] = (sized[key] or 0) + 1
+		end
 		row(cur).Writes += 1
 		writes[k] = (writes[k] or 0) + 1
 	end
@@ -91,7 +79,7 @@ end
 W.OnBulk = function(parts, cfs)
 	if not counting then return end
 	local t0 = clock()
-	frameMoved += #parts
+	for _, p in ipairs(parts) do if p.Name ~= "Chunk" then frameMoved += 1 end end
 	tick += 1
 	local look = tick % 5 == 0
 	for i, p in ipairs(parts) do
@@ -175,6 +163,68 @@ local function wrapShow(id)
 	for _, k in ipairs({ "On", "OnSet" }) do for name, fn in pairs(show[k] or {}) do show[k][name] = timed(id, fn) end end
 end
 
+---------------------------------------------------------------- what hides the crowd
+local cover = { N = 0, Sum = 0, By = {}, Half = 0, Long = 0, Run = 0, Two = 0, Line = {} }
+local EVERY = 6 -- frames
+local function look()
+	local eye = W.Camera.CFrame.Position
+	local things = {}
+	for _, p in ipairs(Kit.Folder():GetDescendants()) do
+		if owner[p] and p.Transparency < 0.5 and kind[p] ~= "cube" and p.CFrame.Position.Y > -500 and p.Size.Magnitude > 1.2 then
+			table.insert(things, { p, p.CFrame:PointToObjectSpace(eye), p.Size / 2, owner[p], p.Shape == roblox.Enum.PartType.Ball })
+		end
+	end
+	local all, hid, by = 0, 0, {}
+	for _, m in ipairs(W.Workspace.Enemies:GetChildren()) do
+		local root = m.PrimaryPart
+		local at = root and root.CFrame.Position
+		if at and at.Z > -70 and at.Z < 0 and seen(at) then
+			all += 1
+			local head, got = at + V(0, 1, 0), {}
+			for _, t in ipairs(things) do
+				if not got[t[4]] then
+					local a, d, h = t[2], t[1].CFrame:PointToObjectSpace(head) - t[2], t[3]
+					local from, to = 0, 1
+					if t[5] then
+						local k = math.clamp(-a:Dot(d) / d:Dot(d), 0, 1)
+						if (a + d * k).Magnitude > h.X then to = -1 end
+					else
+						for _, x in ipairs({ "X", "Y", "Z" }) do
+							local s, v, w = a[x], d[x], h[x]
+							if math.abs(v) < 1e-6 then
+								if math.abs(s) > w then to = -1 end
+							else
+								local p, q = (-w - s) / v, (w - s) / v
+								from, to = math.max(from, math.min(p, q)), math.min(to, math.max(p, q))
+							end
+						end
+					end
+					if from < to then got[t[4]] = true end
+				end
+			end
+			if next(got) then hid += 1 end
+			for id in pairs(got) do by[id] = (by[id] or 0) + 1 end
+		end
+	end
+	if all < 5 then return end
+	cover.N += 1
+	cover.Sum += hid / all
+	local big = 0
+	for id, n in pairs(by) do
+		cover.By[id] = (cover.By[id] or 0) + n / all
+		if n / all > 0.15 then big += 1 end
+	end
+	if big > 1 then cover.Two += 1 end
+	if hid / all > 0.5 then
+		cover.Half += 1
+		cover.Run += 1
+		cover.Long = math.max(cover.Long, cover.Run)
+	else
+		cover.Run = 0
+	end
+	table.insert(cover.Line, math.floor(hid / all * 9.99))
+end
+
 ---------------------------------------------------------------- a fight
 W.SolveEvery = 8 -- (the goblins' own joints aren't what is measured here)
 if opt.low then W.Player:SetAttribute("LowFx", true) end
@@ -189,31 +239,19 @@ end
 W.Start({ NoMonsters = true })
 local Replay = require("./replay")
 
-local function dps(id)
-	local st = W.Shared("Util", "ItemCatalog").ById[id].Stats
-	return st.Damage * st.FireRate
-end
-
-local function fight(crowd, eye, lane)
+local function fight(who, eye)
 	table.clear(T)
 	T["(controller)"] = whole
 	for k in pairs(whole) do whole[k] = k == "No" and {} or 0 end
 	table.clear(kinds)
 	table.clear(writes)
 	peak, all, frames = 0, 0, 0
-	local first, with, strongest = nil, {}, 0
-	for _, p in ipairs(crowd) do
-		for i, id in ipairs(p[3]) do
-			wrapShow(id)
-			strongest = math.max(strongest, dps(id))
-			local x, z = p[2][i][1], p[2][i][2]
-			if first then table.insert(with, { id, x, 9, z, p[2][i][3] or 0, p[1] }) else first = { id, { x, 9, z, 0 } } end
-		end
+	for _, p in ipairs(Crowd.List[who] or who) do
+		for _, id in ipairs(p[3]) do wrapShow(id) end
 	end
-	W.Camera.CFrame = roblox.CFrame.lookAt(eye.Position, V(0, 4, -28))
-	W.Camera.FieldOfView = 70
-	local step, R = Replay(W, first[1], { Wave = 90, Height = 9, Tower = { -76, 76, 9, 0, 40 }, At = first[2], With = with, From = -110, Lane = lane, Speed = 11,
-		Mobs = 1e5, Alive = what == "each" and 100 or 300, Gap = 1 / 15, Health = HEALTH * strongest / dps(first[1]) })
+	Crowd.Camera(W, eye)
+	local id, options = Crowd.Fight(W, who, { Alive = what == "each" and 100 or 300 })
+	local step, R = Replay(W, id, options)
 	local t0, wall = W.Now, clock()
 	while W.Now - t0 < SECONDS do
 		counting = false
@@ -237,6 +275,7 @@ local function fight(crowd, eye, lane)
 				end
 			end
 			for _, r in pairs(T) do r.Peak, r.Now = math.max(r.Peak, r.Now), 0 end
+			if opt.cover and frames % EVERY == 0 then look() end
 		end
 	end
 	counting = false
@@ -266,7 +305,7 @@ if what == "each" then
 	for n, f in ipairs(fs.readDir("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretShows")) do
 		local id = f:match("^(%w+)")
 		if n % parts == part % parts then
-			fight({ { 7, MINE, { id } } }, EYE.a, 1)
+			fight({ { 7, Crowd.MINE, { id } } }, "a")
 			local r = row(id)
 			for _, h in ipairs({ "Chunk" }) do if T[h] then r.Moved += T[h].Moved end end
 			line(id, r)
@@ -276,7 +315,7 @@ if what == "each" then
 	return
 end
 
-local took = fight(assert(CROWD[what], "a, b or each"), EYE[what], what == "b" and 3 or 2)
+local took = fight(Crowd.List[what] and what or error("a, b or each"), what)
 print(string.format("%s%s%s: %d s of a fight (the first %d not counted), %.0f s to work out", what, opt.low and ", Settings > Performance" or "", (opt.phone and ", a phone" or "") .. (opt.full and ", no budget" or ""), SECONDS, WARM, took))
 print(HEAD)
 local names = {}
@@ -287,7 +326,7 @@ for _, name in ipairs(names) do
 	line(name, T[name])
 	if name ~= "(controller)" then w += T[name].Writes n += T[name].New end
 end
-print(string.format("all: %.0f parts moved a frame, at most %d; %.1f writes a frame, %.1f new Instances a second, %.2f ms a frame", all / frames, peak,
+print(string.format("all: %.0f parts moved a frame, at most %d; %.1f writes a frame, %.1f new Instances a second, %.2f ms a frame (without the chunks of Kit.Chunks, which have their own limit)", all / frames, peak,
 	w / frames, n / (frames / 60), (whole.Ms + (T["(rings, chunks)"] and T["(rings, chunks)"].Ms or 0)) / frames))
 print(string.format("at once at most: %d actors, %d ropes, %d throws, %d cubes", most[1], most[2], most[3], most[4]))
 local function top(t, per)
@@ -300,6 +339,13 @@ local function top(t, per)
 end
 table.sort(each)
 print(string.format("half of the frames moved up to %d, 95 of 100 up to %d", each[math.ceil(#each / 2)] or 0, each[math.ceil(#each * 0.95)] or 0))
+if opt.cover then
+	local sec = EVERY / 60
+	print(string.format("of the crowd in front of the wall %.0f%% hidden on average; more than half of it for %.1f s a minute, at most %.1f s at a stretch; two at once in the way for %.1f s a minute",
+		cover.Sum / cover.N * 100, cover.Half / cover.N * 60, cover.Long * sec, cover.Two / cover.N * 60))
+	print("by whom: " .. top(cover.By, cover.N / 100))
+	print("every " .. sec .. " s, tenths of it: " .. table.concat(cover.Line))
+end
 for _, name in ipairs(names) do refused(name, T[name]) end
 local list = {}
 for key, l in pairs(levels) do
@@ -310,3 +356,4 @@ table.sort(list)
 print("made cheaper (% of the time complete / level 1 / 2 / 3): " .. (#list > 0 and table.concat(list, ", ") or "none"))
 print("moved, by kind: " .. top(kinds, frames))
 print("written, by property: " .. top(writes, frames))
+print("sizes written: " .. top(sized, frames))
