@@ -155,8 +155,10 @@ end
 
 -- lays its coins from the thickest of them to the mouth, one after another, waits until they are in and bites
 function Brains.HungryChest(W, obj, how, rng)
+	local Tricks = W.req("ReplicatedStorage/Shared/Util/PilotTricks")
 	local perfect = how == "Perfect"
 	local down, nextAt, x, z, most, mostAt, aimed = false, 0, 0, -30, 0, 0, nil
+	local full, late = 0.6, 1.5 -- (the average hand shuts it when about so many of the teeth shine, and not at the best moment)
 	return function(now)
 		local t = W.Acts:Get(obj)
 		local P = t and t.Item.Act.Pilot
@@ -175,8 +177,11 @@ function Brains.HungryChest(W, obj, how, rng)
 		if now < M.Open or now < nextAt then return { X = x, Y = z, Down = false } end
 		local n = #t:Near(M.At, t.A.Bite)
 		if n > most or #M.Coins == 0 then most, mostAt = n, now end
+		local first = nil -- (who has been in there longest)
+		for _, since in pairs(M.In) do first = math.min(first or since, since) end
 		local laid = #M.Coins
-		local c = laid >= P.Coins and (n >= P.Good or n > 0 and (now - mostAt > (perfect and 0.4 or 0.2) or n < most - 2) or now > M.Coins[laid].Down + 3)
+		local c = laid >= P.Coins and (perfect and first and now - first > P.Ripe or not perfect and (n >= Tricks.Mouthful(#t:Near(M.At, P.Lure.Of), P) * full and first and now - first > late or n > 0 and n < most - 2) or now > M.Coins[laid].Down + 3)
+		if laid >= P.Coins then aimed = nil end -- (that was the last one: another press would shut it)
 		if aimed then -- (the ring is there: now)
 			if now < aimed then return { X = x, Y = z, Down = false } end
 			aimed, down = nil, true
@@ -206,7 +211,7 @@ function Brains.HungryChest(W, obj, how, rng)
 			z = M.At.Z + dz / d * far - t.Foot.Z + off * (rng:NextNumber() - 0.5)
 			aimed = now + (perfect and 0.17 or 0.25)
 		elseif c then
-			most = 0
+			most, full, late = 0, 0.4 + 0.45 * rng:NextNumber(), 0.6 + 2.6 * rng:NextNumber()
 			nextAt = now + 0.2
 			down = true
 		end

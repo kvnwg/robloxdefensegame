@@ -21,7 +21,7 @@ local Way = { On = {} }
 function Way.Start(k)
 	k.Glide = nil
 	-- Maw = { At, Yaw, Coins } once it lies there; Open = when it can do the next thing; Want = a press that waits
-	k.My = { Open = 0, X = nil, Z = nil, Look = k.Yaw, In = 0 }
+	k.My = { Open = 0, X = nil, Z = nil, Look = k.Yaw, In = 0, Full = 1 }
 	k.S.Mine = true
 end
 
@@ -78,13 +78,17 @@ function Way.On.Coin(k, to, toss, n)
 	return k.Playing
 end
 
+function Way.On.Ripe(k, on)
+	k:Buzz(on and "PlaceTick" or "Error")
+end
+
 function Way.On.Snap(k, at, _, _, _, _, n)
 	local M = k.My.Maw
 	if not k.Playing or not M or (at - M.At).Magnitude > 1 then return end
 	local my, now = k.My, k.S.At
 	if now - (my.BitAt or -9) > k.P.Chew * 0.8 then M.Coins, my.Open, my.BitAt = {}, now + k.P.Chew, now end
-	k:Punch(3 + 9 * math.min(n / k.P.Good, 1))
-	if n >= k.P.Good then
+	k:Punch(3 + 9 * math.min(n / k.My.Full, 1))
+	if n >= math.max(k.My.Full, 6) then
 		k:Word("MOUTHFUL!", C.Gold, true)
 	elseif n >= 4 then
 		k:Word("CHOMP!", C.Gold)
@@ -103,9 +107,12 @@ local function gums(k, cf)
 	elseif t < BLINK[2] then y = -OVER
 	elseif t < BLINK[3] then y = -OVER + (OVER + AWAY) * (t - BLINK[2]) / (BLINK[3] - BLINK[2])
 	else y = AWAY * math.clamp((k.P.Chew - t) / 0.15, 0, 1) end
-	-- (it can hardly wait: the more are in it, the lower they hang, and with a mouthful they tremble)
-	local water = t > k.P.Chew and math.min(my.In / k.P.Good, 1) or 0
-	y -= 0.55 * water + (water == 1 and 0.07 * math.sin(k.Now * 41) or 0)
+	-- (the more are in it, the lower they hang; when it can hardly wait any more they come down a bit and tremble)
+	local water = t > k.P.Chew and math.min(my.In / my.Full, 1) or 0
+	local ripe = k.S.Maw and k.S.Maw.Ripe
+	my.Ripe = my.Ripe or 0
+	my.Ripe += ((ripe and t > k.P.Chew and 1 or 0) - my.Ripe) * 0.25
+	y -= 0.35 * water + 0.55 * my.Ripe + 0.08 * my.Ripe * math.sin(k.Now * 41)
 	my.Gums.Size = 1
 	my.Gums.CF = cf * CFrame.new(0, TIPS + y + 0.05 * math.sin(k.Now * 1.7), -GUMS)
 end
@@ -168,8 +175,10 @@ function Way.Step(k, dt)
 	if last and now < last.Down + P.Patience then k.MovedAt = math.max(k.MovedAt, os.clock() - Piloting.Idle + 0.5) end -- (waiting for them to come is playing too)
 	-- how many are in it: its teeth
 	local n = now >= my.Open and k:Count(M.At, k.A.Bite) or 0
-	s.Maw.In = n / P.Good * ChestMaw.Teeth
-	if n > my.In and now >= my.Open then k:Sound("AssembleTick", { Volume = 0.6, Speed = 0.9 + 0.07 * math.min(n, 14) }) end
+	my.Full = math.max(PilotTricks.Mouthful(k:Count(M.At, P.Lure.Of), P), 3)
+	s.Maw.In = n / my.Full * ChestMaw.Teeth
+	if n > my.In and now >= my.Open then k:Sound("AssembleTick", { Volume = 0.6, Speed = 0.9 + 0.07 * math.min(n, 14) })
+	elseif n < my.In and now >= my.Open then k:Sound("AssembleTick", { Volume = 0.5, Speed = 0.6 }) end -- (that one has had enough, and climbs out)
 	my.In = n
 	if my.Want and now >= my.Open then act(k, now) end
 	local bite = PilotTricks.Bite(#M.Coins, n, fx, fz, P)
@@ -207,7 +216,7 @@ function Way.Step(k, dt)
 	end
 	-- its upper teeth, over your eyes; they come down with the bite
 	gums(k, cf)
-	return cf, CAM.Fov - 5 * math.min(n / P.Good, 1), M.At + Vector3.new(0, 4, 0)
+	return cf, CAM.Fov - 5 * math.min(n / my.Full, 1), M.At + Vector3.new(0, 4, 0)
 end
 
 function Way.Stop(k)

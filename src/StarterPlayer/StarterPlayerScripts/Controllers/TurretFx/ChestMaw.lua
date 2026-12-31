@@ -3,7 +3,7 @@
 -- spits out who still lives and opens again, and the coins fly back.
 --   Props(show)       the things it needs, into show.Props
 --   Lie(s, at, yaw)   it comes up there; at = nil: it goes back into the ground
---   Coin(s, to, toss) the next coin flies there; Bite(s) it shuts, now; Snap(s, list, lands, seconds) those it has in it, and when they come out
+--   Coin(s, to, toss) the next coin flies there; Lick(s) the first one is in it; Ripe(s, on) it can hardly wait; Bite(s) it shuts, now; Snap(s, list, lands, seconds) those it has in it, and when they come out
 --   Mouth(s)          where things fly out of it; Step(s, dt, now); Cleanup(s)
 -- s.Maw = { A, At, Turn, T0 (up from), Down?, ShutAt, Coins = { { A, Out? = { From, To, T0, Toss }, Back? } }, In = teeth that shine (the pilot's own client sets it) }
 -- s.Mine = this client is its pilot.
@@ -148,9 +148,23 @@ function ChestMaw.Coin(s, to, toss)
 	end
 end
 
+-- the first one is in it: the tongue ripples
+function ChestMaw.Lick(s)
+	s.Maw.LickAt = s.At
+	s:Sound("ChestMunch", s.Maw.At, { Speed = 1.35, Volume = 0.7 })
+end
+
+-- it can hardly wait: lid and tongue tremble till it shuts (false: the first one climbed out again)
+function ChestMaw.Ripe(s, on)
+	local M = s.Maw
+	M.Ripe = on and s.At or nil
+	s:Sound(on and "ChestMunch" or "ChestSpit", M.At, { Speed = on and 1.6 or 0.6 })
+	if on then s:Burst(up(s, M, 0, 0.3, -0.9), { WHITE, hex("56b8ec") }, 6, { Speed = 8, Size = 0.4 }) end -- (its mouth waters)
+end
+
 function ChestMaw.Bite(s)
 	local M = s.Maw
-	M.ShutAt = s.At
+	M.ShutAt, M.Ripe = s.At, nil
 	s:Later(SHUT * 0.8, function()
 		if s.Maw ~= M then return end
 		local at, wide = M.At, s.A.Bite
@@ -207,6 +221,10 @@ function ChestMaw.Step(s, dt, now)
 	local gape, t = ChestMaw.Gape(s, now), now - M.ShutAt
 	local chewing = gape == 0
 	local lid, tilt, hop = WIDE * gape * k + 1.5 * sin(now * 1.7) * gape, 0, 0
+	if M.Ripe then
+		lid -= 7 + 2.2 * sin(now * 38)
+		tilt = rad(0.8) * sin(now * 31)
+	end
 	if chewing then
 		local c = t * 13
 		lid = 15 * math.abs(sin(c))
@@ -223,7 +241,9 @@ function ChestMaw.Step(s, dt, now)
 	-- (it swings right through its pilot's eyes: away with it for that moment, the teeth before your eyes do the biting)
 	M.A.Groups.Up.CF = s.Mine and lid > 20 and lid < WIDE - 2.5 and CF(0, -400, 0) or ANG(rad(lid), 0, 0)
 	-- the tongue waits outside; it is pulled in for the bite
-	M.A.Groups.Tongue.CF = CF(0, 0, 0.75 * (1 - gape) * R) * ANG(rad(1.2) * sin(now * 2.3), rad(2.5) * sin(now * 1.6), 0)
+	local l = math.min((now - (M.LickAt or -9)) / 0.4, 1)
+	local lick = sin(l * math.pi) + (M.Ripe and 0.25 * sin(now * 33) or 0)
+	M.A.Groups.Tongue.CF = CF(0, 0, 0.75 * (1 - gape) * R) * ANG(rad(1.2) * sin(now * 2.3) + rad(9) * lick, rad(2.5) * sin(now * 1.6), 0)
 	-- a tooth shines for so many in it
 	local lit = math.clamp(math.floor(M.In + 1e-6), 0, TEETH)
 	if lit ~= M.Lit then

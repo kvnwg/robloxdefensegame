@@ -95,26 +95,30 @@ local function turn(t, p, now, after)
 	end
 end
 
--- t.Maw = { At, Yaw, Coins = { { At, Down, Ends }, ... }, Shot = what it has saved, Open = when it opens again, Want = a press that waits }
+-- t.Maw = { At, Yaw, Coins = { { At, Down, Ends }, ... }, Shot = what it has saved, Open = when it opens again, Want = a press that waits, In = { [monster] = since when it is in there }, Off = { [monster] = till when it has had enough },
+--   Lick = the first one is in it, Ripe = it can hardly wait any more: now is the moment }
 function Pilot.Start(t, p)
-	t.Maw = { Coins = {}, Shot = t:Shot(0), Open = os.clock() + t.A.Pilot.Rise, NextLure = 0 }
+	t.Maw = { Coins = {}, Shot = t:Shot(0), Open = os.clock() + t.A.Pilot.Rise, NextLure = 0, In = {}, Off = {} }
 	lie(t, PilotMath.Yaw(Vector3.new(p.X, 0, p.Y)))
 end
 
 local function shut(t, p, C, now)
 	local A, P = t.A, t.A.Pilot
-	local there = math.min(#t:Seen(), P.Good)
-	local saved = math.min(C.Shot.Total > 0 and C.Shot.Left / (P.Most * t._rate) or 0, 1)
+	local there = PilotTricks.Mouthful(#t:Near(C.At, P.Lure.Of), P)
+	local any, first = #t:Seen() > 0, now -- (since when the first one has been in it)
+	for _, m in ipairs(t:Near(C.At, A.Bite)) do first = math.min(first, C.In[m] or now) end
 	local dir = PilotMath.Dir(C.Yaw)
 	local side = Vector3.new(-dir.Z, 0, dir.X)
 	local at = C.At
 	local n = snap(t, at, C.Shot, function(_, i)
 		return at + dir * (A.Bite + P.Spit) + side * ((i % 2 == 0 and 1 or -1) * i * 1.3)
 	end)
-	C.Shot, C.Coins, C.Want = t:Shot(0), {}, nil
+	C.Shot, C.Coins, C.Want, C.Ripe, C.Lick = t:Shot(0), {}, nil, nil, nil
+	table.clear(C.In)
+	table.clear(C.Off)
 	C.Open = now + P.Chew
 	p.PaidAt = now
-	if there > 0 then p:Score(n / math.max(there, 1) * (0.35 + 0.65 * saved), P.Score) end
+	if any then p:Score(math.min(n / there, 1) ^ P.Strict * PilotTricks.Ripe(now - first, P), P.Score) end
 end
 
 function Pilot.Press(t, p, now)
@@ -143,9 +147,33 @@ function Pilot.Step(t, p, now, dt)
 	-- everyone goes from coin to coin, always nearer to the mouth, and in
 	if now < C.NextLure or now < C.Open then return end
 	C.NextLure = now + P.Lure.Every
+	local first = now
 	for _, m in ipairs(t:Near(C.At, P.Lure.Of)) do
+		local dx, dz = m.Ground.X - C.At.X, m.Ground.Z - C.At.Z
+		local far = math.sqrt(dx * dx + dz * dz)
 		local x, z = PilotTricks.Trail(m.Ground.X, m.Ground.Z, C, now, P)
+		-- (who has stood in it for so long finds that there is nothing to eat, and climbs out again)
+		if far > A.Bite then C.In[m] = nil else
+			C.In[m] = C.In[m] or now
+			if now - C.In[m] > P.Bored then
+				C.In[m], C.Off[m] = nil, now + P.Off2
+				if C.Ripe then C.Ripe = false t:Show("Ripe", false) end
+			else first = math.min(first, C.In[m]) end
+		end
+		if (C.Off[m] or 0) > now then
+			local d = PilotMath.Dir(C.Yaw)
+			local out = far > 1 and Vector3.new(dx / far, 0, dz / far) or d
+			x, z = C.At.X + (out.X + d.X) * (A.Bite + 9), C.At.Z + (out.Z + d.Z) * (A.Bite + 9)
+		end
 		if x then t:Tempt(m, P.Lure.Every * 2, t:Ground(x, z)) end
+	end
+	if first < now and not C.Lick then
+		C.Lick = true
+		t:Show("Lick")
+	end
+	if C.Ripe == nil and now - first >= P.Ripe - P.Lure.Every then
+		C.Ripe = true
+		t:Show("Ripe", true)
 	end
 end
 
