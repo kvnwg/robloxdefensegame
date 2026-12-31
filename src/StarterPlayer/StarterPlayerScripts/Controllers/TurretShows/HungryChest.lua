@@ -70,7 +70,7 @@ end
 
 function Show.Setup(s) s.Lid, s.Want, s.Bulge, s.Quick = 0, 0, 0, 9 end
 
-local function mouth(s) return s:Point("Head", 0, 4.4, -1.2) end
+local function mouth(s) return s:Point("Head", 0, 5.4, -1.2) end
 
 function Show.On.Bait(s, at, toss, wait, wide)
 	s.Want, s.Quick = 26, 26
@@ -180,7 +180,7 @@ function Show.Step(s, dt, now)
 	g.Eyes.CF = CF(0.12 * sin(now * 0.8) * sc, 0, 0)
 	if now >= (s.NextGlint or 0) and s.Lid > -10 then
 		s.NextGlint = now + 0.7
-		s:Spark(s:Point("Gold", sin(now * 5) * 1.3, 4.3, -0.6), 1, GOLD, 0.8)
+		s:Spark(s:Point("Gold", sin(now * 5) * 1.3, 5.3, -0.6), 1, GOLD, 0.8)
 	end
 	-- the jaws in the ground
 	for i = #(s.Jaws or {}), 1, -1 do
