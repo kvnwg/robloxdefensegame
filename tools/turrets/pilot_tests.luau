@@ -1229,6 +1229,105 @@ if table.find(WAYS, "HotPotato") then
 	clean(W, "hot potato")
 end
 
+if table.find(WAYS, "DiscoBall") then
+	print("on the beat")
+	local W = world("DiscoBall")
+	local t = W.T
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local P = t.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local BPS = W.req("ReplicatedStorage/Shared/Data/TurretShow").Held.BeatsPerSecond
+	local off, no = M.OffBeat(10.1, 2)
+	ok(near(off, 0.1, 1e-9) and no == 20, "how far beside the beat")
+	off, no = M.OffBeat(10.4, 2)
+	ok(near(off, -0.1, 1e-9) and no == 21, "and before the next one")
+	mount(W, t)
+	steps(W, 3)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end return nil end
+	local n = 0
+	local function at(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	local p = W.Pilots:Of(W.Player)
+	local function press()
+		n += 1
+		send(W, "ManButton", W.Player, true, n, 0.5, -24)
+		n += 1
+		send(W, "ManButton", W.Player, false, n, 0.5, -24, 0.05)
+		W.Step(DT)
+	end
+	-- to the next beat, and so many seconds past it (with the lag it is used to)
+	local function beat(late)
+		repeat
+			at(0.5 + 0.3 * math.random(), -24)
+			W.Step(DT)
+			local d = M.OffBeat(W.Clock() + 1e6 + DT - (act.Desk and act.Desk.Lag or 0.06) - late, BPS)
+		until math.abs(d) <= DT * 0.51
+	end
+	at(0, -24)
+	W.Step(DT)
+	local mobs = crowd(W, 14, 1e12, V3(0, 0, -24))
+	steps(W, 1.5, function() at(0.5 + 0.3 * math.random(), -24) end)
+	ok((act.Spot - V3(0.5, act.Spot.Y, -24)).Magnitude < 1.5, "the ball goes where you point")
+	ok(t.Model:GetAttribute("Act_Lamps") == 0, "no lamp yet")
+	for i = 1, P.Lamps - 1 do
+		beat(0)
+		press()
+		ok(act.Desk.N == i, "on the beat: lamp %d (%d)", i, act.Desk.N)
+	end
+	ok(last("Tap")[3] == true and last("Tap")[2] == P.Lamps - 1, "everybody hears it")
+	local hurt = 0
+	for _, m in ipairs(mobs) do if m.Health < 1e12 then hurt += 1 end end
+	ok(hurt == 14, "and all of them get the flash (%d)", hurt)
+	beat(0)
+	press()
+	ok(last("Drop") ~= nil and #last("Drop")[3] > 0 and act.Desk.N == 0, "the eighth: the beat drops and they dance")
+	local dance = 0
+	for _, m in ipairs(mobs) do if m.Model:GetAttribute("HoldKind") == "Dance" and m.Held then dance += 1 end end
+	ok(dance > 0 and dance < #mobs, "which their Grit pays for, and never all at once (%d of %d)", dance, #mobs)
+	ok(p.Skill > 0.5, "well played (%.2f)", p.Skill)
+	-- a bar when every tap is right
+	table.clear(got)
+	beat(0.22)
+	press()
+	ok(last("Tap") ~= nil and last("Tap")[3] == true, "after the drop every tap is right")
+	steps(W, P.Party / BPS, function() at(0.5 + 0.3 * math.random(), -24) end)
+	for i = 1, 4 do beat(0) press() end
+	ok(act.Desk.N == 4, "four again (%d)", act.Desk.N)
+	-- beside it
+	local skill = p.Skill
+	beat(0.24)
+	press()
+	ok(last("Tap")[3] == false and act.Desk.N == 4 - P.Scratch, "beside the beat it screeches (%d)", act.Desk.N)
+	ok(p.Skill < skill, "which isn't good")
+	beat(0)
+	press()
+	press()
+	ok(last("Tap")[3] == false and act.Desk.N == 5 - 2 * P.Scratch, "twice on one beat neither (%d)", act.Desk.N)
+	-- a beat nobody taps
+	beat(0)
+	press()
+	local lit = act.Desk.N
+	table.clear(got)
+	steps(W, 1 / BPS + P.Late + 0.1, function() at(0.5 + 0.3 * math.random(), -24) end)
+	ok(act.Desk.N == math.max(lit - P.Miss, 0) and last("Beat") ~= nil, "a beat without a tap: a lamp goes out (%d to %d)", lit, act.Desk.N)
+	-- far away: a late line learns
+	act.Desk.Lag = 0.06
+	for i = 1, 10 do
+		repeat
+			at(0.5 + 0.3 * math.random(), -24)
+			W.Step(DT)
+		until math.abs((M.OffBeat(W.Clock() + 1e6 + DT - 0.17, BPS))) <= DT * 0.51
+		press()
+	end
+	ok(act.Desk.Lag > 0.13 and act.Desk.Lag <= P.Lag[2], "it learns how late your taps come (%.2f)", act.Desk.Lag)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 0.3)
+	ok(act.Desk == nil and t.Model:GetAttribute("Act_Lamps") == nil, "got off: the lamps go out")
+	clean(W, "on the beat")
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)

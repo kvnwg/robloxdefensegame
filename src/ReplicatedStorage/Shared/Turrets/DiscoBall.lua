@@ -22,5 +22,27 @@ return {
 		DropWarn = 1,         -- seconds the music builds up before it (clients see it coming)
 		DropShare = 1.5,      -- seconds of its DPS the drop itself spends over everyone in the light
 		Dance = 1.4,          -- seconds they dance
+		-- piloted (Data.Piloting): you're the DJ. The ball goes where you point; tap on the beat, eight in a row and the beat drops
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "LIGHTS", Button = "ON THE BEAT" },
+			Crowd = 1.25,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 3.3, Y = 0, Z = 1.2 },
+			Word = { X = 0.74, Y = 0.4 }, -- where the words come up
+			Fly = 30, Soft = 5,   -- studs a second the ball follows your pointer; softly over the last studs
+			Flash = 13,           -- studs round the point under the ball that a tap on the beat hits; the eight lamps stand round it
+			Good = 0.12,          -- a tap may be so many seconds beside the beat (Data.TurretShow Held.BeatsPerSecond)...
+			Sharp = 0.05,         -- ...and this near it is spot on
+			Late = 0.15,          -- on the server, which gets it a little later: how much later (Lag) it learns from your taps
+			Lag = { 0.06, 0.2 },  -- seconds: at first, and at most
+			Lamps = 8,            -- so many in a row
+			Scratch = 2, Miss = 1, -- lamps that go out for a tap beside the beat, and for a beat without one
+			Save = 0.3,           -- so much of what it earns goes into the drop
+			Party = 4,            -- beats after the drop when every tap is right
+			Most = 12,            -- so many hit: as good as it gets
+			Score = { Tap = 0.12, Scratch = 0.08, Miss = 0.06, Drop = 0.25 }, -- how much each counts
+			Fair = 0.75,          -- how good a tap is that is on the beat, but not sharp
+			Glide = { 26, 40 },   -- studs the pointer goes for a radian of your hand: across, and away from you
+			Camera = { Back = 9, Up = 15, Side = -6, Low = -89, High = 89, Fov = 58, Turn = 1.4, Loose = 12, See = 0.9 },
+		},
 	},
 }

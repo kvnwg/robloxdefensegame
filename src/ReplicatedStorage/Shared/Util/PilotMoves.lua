@@ -44,6 +44,12 @@ function PilotMoves.Beats(tune): { number }
 	return list
 end
 
+-- a beat that goes on for ever, `perSecond` of them: how many seconds `at` is after the nearest one (below 0: before it), and the number of that one
+function PilotMoves.OffBeat(at: number, perSecond: number): (number, number)
+	local n = math.floor(at * perSecond + 0.5)
+	return at - n / perSecond, n
+end
+
 -- how far a point is from the way from (ax, az) to (bx, bz)
 function PilotMoves.Off(x: number, z: number, ax: number, az: number, bx: number, bz: number): number
 	local dx, dz = bx - ax, bz - az
