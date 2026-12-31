@@ -19,7 +19,9 @@ return {
 		-- piloted (Data.Piloting): he is swung left and right like a swing you pump; an arm slaps whoever is on that side
 		Pilot = {
 			Pointer = "Lever", Keys = { Move = "LEFT - RIGHT" },
-			Seat = { X = 5, Y = 0.7, Z = 0.4 }, -- a good step aside: he leans over that way
+			Crowd = 1.07,           -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 8.5, Y = 0.7, Z = 0.4 }, -- well out of the way: he leans over there and throws his arms about
+			Word = { X = 0.27, Y = 0.56 }, -- beside him, on the free side
 			Over = 0.3,           -- the lever this far over: he goes to that side
 			Swing = 0.3, SwingQuick = 0.22, -- seconds until the arm is down; with the best swing
 			Early = 0.07,         -- turned round more than this before the arm is down: a knot
@@ -30,7 +32,7 @@ return {
 			Turn = 1.1,           -- radians a second he turns to the crowd by himself
 			Nobody = 17,          -- studs out he slaps when nobody is on that side
 			Score = { InTime = 0.17, Slow = 0.14, SlowIs = 0.35, Knot = 0.45 }, -- how much each counts; how good a slow one is
-			Camera = { Back = 11.5, Up = 12.5, Ahead = 15, Low = -2, Lean = 5, Sway = 1.6 },
+			Camera = { Back = 11.5, Up = 13.5, Ahead = 15, Low = -2, Lean = 5, Sway = 1.6 },
 		},
 	},
 }

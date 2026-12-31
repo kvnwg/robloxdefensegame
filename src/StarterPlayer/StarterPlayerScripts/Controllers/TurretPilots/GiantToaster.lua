@@ -14,26 +14,10 @@ local Way = { On = {} }
 
 function Way.Start(k)
 	k.Row = 0
-	k.Spot = nil
 end
 
 local function quick(k): number
 	return 1 + k.P.Quick * math.min(k.Row, k.P.QuickMost)
-end
-
--- where on the ground the middle of the picture is, never past its range
-local function aim(k, eye: Vector3, look: Vector3): Vector3
-	local x, z
-	local floor = k.Spot and k.Spot.Y or k.S:Ground(k.Foot.X, k.Foot.Z).Y
-	if look.Y < -0.01 then
-		local far = (eye.Y - floor) / -look.Y
-		x, z = eye.X + look.X * far - k.Foot.X, eye.Z + look.Z * far - k.Foot.Z
-	else
-		x, z = look.X * 1e3, look.Z * 1e3
-	end
-	local far = math.sqrt(x * x + z * z)
-	if far > k.Range then x, z = x * k.Range / far, z * k.Range / far end
-	return k.S:Ground(k.Foot.X + x, k.Foot.Z + z)
 end
 
 function Way.Press(k)
@@ -92,13 +76,9 @@ function Way.On.Down() return true end
 
 function Way.Step(k)
 	local P, CAM = k.P, k.P.Camera
-	local dir = PilotMath.Dir(k.Yaw)
 	-- past its left side: the middle, where the ring is, stays free
-	local eye = k.Foot - dir * (CAM.Back * k.Scale) + Vector3.new(-dir.Z, 0, dir.X) * (CAM.Side * k.Scale) + Vector3.new(0, CAM.Up * k.Scale, 0)
-	local look = CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles(k.Pitch, 0, 0)
-	local cf = look.Rotation + eye
-	-- the ring: where you look, on the ground
-	k.Spot = aim(k, eye, cf.LookVector)
+	local cf = k:Over(CAM)
+	local eye = cf.Position
 	k:Point(k.Spot.X - k.Foot.X, k.Spot.Z - k.Foot.Z)
 	k:Aim(k.Spot)
 	local far = 1 + (k.Spot - eye).Magnitude / 40 -- (far off it is drawn thicker)

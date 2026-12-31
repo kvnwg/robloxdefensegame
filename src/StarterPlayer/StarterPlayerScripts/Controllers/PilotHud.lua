@@ -5,6 +5,7 @@
 --     In a break SPACE START WAVE is one of them (the mouse is locked).
 --   * Over the pill a short word when something went well or wrong ("GOLDEN!", "BURNT").
 --   * Phones: a gold round button bottom left with the way's word, GET OFF where the jump button is, "DRAG STEER" as the only key.
+--   * Ways with something to keep in balance: a slim upright meter beside what you aim at (Meter), gold where it should be.
 --   * While a menu is open a Modal button frees the mouse.
 -- PUBLIC: Build(handlers), Show(P, jump), Hide(), Step(skill, playing, dt), Word(text, color, big), Label(text), Press(down), Hints(), Place(), Visibility()
 local Players = game:GetService("Players")
@@ -39,11 +40,15 @@ function PilotHud.Place()
 	local s = UIKit.hudScale(vp)
 	ui.Scale.Scale = s
 	ui.WordScale.Scale = s
+	ui.MeterScale.Scale = s
 	local bottom = math.min(ManningHud.BarTop(), vp.Y) - (isTouch() and H.GapPhone or H.Gap) * s
+	if ui.WordAt then return end -- (a word that hangs over something in the world: Follow has it)
 	if ui.Bottom ~= bottom then
 		ui.Bottom = bottom
 		ui.Dock.Position = UDim2.new(0.5, 0, 0, bottom)
-		ui.WordHolder.Position = UDim2.new(0.5, 0, 0, bottom - (H.Height + H.KeysGap + H.Key + H.WordGap) * s)
+		-- its words: over the gauge, or where this way has room for them
+		local at = shown and shown.P.Word
+		ui.WordHolder.Position = at and UDim2.fromScale(at.X, at.Y) or UDim2.new(0.5, 0, 0, bottom - (H.Height + H.KeysGap + H.Key + H.WordGap) * s)
 	end
 end
 
@@ -151,6 +156,39 @@ function PilotHud.Hints()
 end
 
 ---------------------------------------------------------------- the gauge, the word, the button
+-- what stands at a point of the world (a word, the meter): PilotKit calls this once the camera is where it goes this frame
+function PilotHud.Follow()
+	if not ui then return end
+	local cam = workspace.CurrentCamera
+	local vp = cam.ViewportSize
+	if ui.WordAt then
+		local p, seen = cam:WorldToViewportPoint(ui.WordAt)
+		if seen then ui.WordHolder.Position = UDim2.fromScale(math.clamp(p.X / vp.X, 0.1, 0.9), math.clamp(p.Y / vp.Y, 0.16, 0.8)) end
+	end
+	if ui.MeterAt then
+		local p, seen = cam:WorldToViewportPoint(ui.MeterAt)
+		ui.Meter.Visible = seen
+		if seen then
+			ui.Meter.Position = UDim2.new(math.clamp(p.X / vp.X, 0.1, 0.85), H.Meter.Off * ui.MeterScale.Scale, math.clamp(p.Y / vp.Y, 0.2, 0.7), 0)
+		end
+	end
+end
+
+-- a gauge beside a point of the world: value 0 to 1, gold from `from` to `to`; nil: put it away
+function PilotHud.Meter(value: number?, from: number?, to: number?, at: Vector3?)
+	if not ui then return end
+	ui.MeterAt = value and at or nil
+	if not value then
+		ui.Meter.Visible = false
+		return
+	end
+	local colour = value < from and C.Blue or value > to and C.Red or C.Gold
+	ui.MeterZone.Position, ui.MeterZone.Size = UDim2.fromScale(0, 1 - to), UDim2.fromScale(1, to - from)
+	ui.MeterFill.Size, ui.MeterFill.BackgroundColor3 = UDim2.fromScale(1, value), colour
+	ui.MeterNeedle.Position = UDim2.fromScale(0.5, 1 - value)
+	ui.MeterZone.BackgroundTransparency = colour == C.Gold and 0 or 0.35
+end
+
 -- every frame: skill 0 to 1 as it is shown, playing = you did something in the last 3 seconds
 function PilotHud.Step(skill: number, playing: boolean, dt: number)
 	if not ui or not shown then return end
@@ -187,8 +225,12 @@ function PilotHud.Step(skill: number, playing: boolean, dt: number)
 	end
 end
 
-function PilotHud.Word(text: string, color, big: boolean?)
+-- at: over this point of the world (nil: where this way has its words)
+function PilotHud.Word(text: string, color, big: boolean?, at: Vector3?)
 	if not ui or not shown then return end
+	if ui.WordAt and not at then ui.Bottom = nil end
+	ui.WordAt = at
+	if not at then PilotHud.Place() end
 	wordToken += 1
 	local token = wordToken
 	local l, sc = ui.Word, ui.WordPop
@@ -210,6 +252,7 @@ end
 function PilotHud.Press(down: boolean)
 	if not ui or not isTouch() then return end
 	local M = UIKit.T.Motion
+	ui.Down = down
 	TweenService:Create(ui.ActScale, down and M.Press or M.Release, { Scale = down and 0.88 or 1 }):Play()
 end
 
@@ -222,7 +265,11 @@ function PilotHud.Label(text: string?)
 	ui.Act.Text = text
 	PilotHud.Hints()
 	ui.Playing = nil -- (they are bright again, and settle again)
-	if ui.Touch.Visible then UIKit.popIn(ui.ActHolder) end
+	if ui.Touch.Visible then
+		-- it swells and settles: never smaller, a thumb may be on its way
+		ui.ActScale.Scale = 1.18
+		TweenService:Create(ui.ActScale, UIKit.T.Motion.Release, { Scale = ui.Down and 0.88 or 1 }):Play()
+	end
 end
 
 ---------------------------------------------------------------- what shows now
@@ -286,6 +333,27 @@ function PilotHud.Build(h)
 	})
 	local wordPop = UIKit.new("UIScale", { Name = "Pop" }, word)
 
+	-- the meter
+	local M = H.Meter
+	local meter = UIKit.new("Frame", {
+		Name = "Meter", AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(M.Wide, M.High), BackgroundColor3 = C.Ink, BackgroundTransparency = H.Glass,
+		BorderSizePixel = 0, Visible = false, Active = false,
+	}, root)
+	UIKit.corner(meter, UIKit.T.Radius.S)
+	UIKit.stroke(meter, 2, C.Ink)
+	local meterScale = UIKit.new("UIScale", { Name = "HudScale" }, meter)
+	local track = UIKit.new("Frame", {
+		Name = "Track", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -8, 1, -10), Active = false,
+	}, meter)
+	local meterFill = UIKit.new("Frame", {
+		Name = "Fill", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundTransparency = 0.45, BorderSizePixel = 0, Active = false,
+	}, track)
+	local zone = UIKit.new("Frame", { Name = "Zone", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Active = false }, track)
+	local needle = UIKit.new("Frame", {
+		Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(1, 8 + M.Over * 2, 0, M.Needle), BackgroundColor3 = C.Text, BorderSizePixel = 0, Active = false,
+	}, track)
+	UIKit.stroke(needle, 2, C.Ink)
+
 	-- phones
 	local touch = UIKit.new("Frame", { Name = "Touch", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Active = false }, root)
 	local actHolder, act = ManningHud.RoundButton(touch, "Act", "", C.Gold, H.ButtonText)
@@ -299,6 +367,7 @@ function PilotHud.Build(h)
 		Gui = gui, Root = root, Dock = dock, Scale = scale, Pill = pill, Number = number, NumberScale = numberScale, Fill = fill, Hints = hints,
 		WordHolder = wordHolder, WordScale = wordScale, Word = word, WordPop = wordPop, Touch = touch, ActHolder = actHolder, Act = act, ActScale = actScale,
 		OffHolder = offHolder, FreeMouse = freeMouse, HintItems = {}, High = 0, Bump = 0,
+		Meter = meter, MeterScale = meterScale, MeterFill = meterFill, MeterZone = zone, MeterNeedle = needle,
 	}
 	act.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.Touch and handlers.Down then handlers.Down(input) end
@@ -326,9 +395,10 @@ function PilotHud.Show(P, jump)
 	if not ui then return end
 	shown = { P = P, Jump = jump, Label = P.Keys.Button or "" }
 	ui.High, ui.Bump, ui.Text, ui.Playing, ui.Bottom = 0, 0, nil, nil, nil
-	ui.Word.Visible = false
+	ui.Word.Visible, ui.WordAt = false, nil
+	PilotHud.Meter(nil)
 	ui.Act.Text = shown.Label
-	ui.ActScale.Scale = 1
+	ui.ActScale.Scale, ui.Down = 1, false
 	PilotHud.Hints()
 	PilotHud.Place()
 	layoutTouch()
@@ -347,6 +417,7 @@ function PilotHud.Hide()
 	hintToken += 1
 	wordToken += 1
 	ui.Word.Visible, ui.Touch.Visible, ui.FreeMouse.Visible = false, false, false
+	PilotHud.Meter(nil)
 	local token = hintToken
 	UIKit.popOut(ui.Pill, function() end)
 	task.delay(0.12, function()
