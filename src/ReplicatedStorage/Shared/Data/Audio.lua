@@ -336,6 +336,14 @@ Audio.Sfx = {
 	OrganChord   = { Id = id(6875748361), Volume = 0.45, Speed = 1.35, Gap = 0.3, Layer = "OrganChord2" }, -- Viking War Horn, faster: all the stops out
 	OrganChord2  = { Id = id(6875748361), Volume = 0.35, Speed = 2.02, Gap = 0.3 },                  -- the same, a fifth higher
 	OrganRide    = { Id = id(137418155440140), Volume = 0.7, Speed = 1.2, Gap = 0.5 },               -- WX_Wind_Gust_Strong_02: they are off
+	JarOpen      = { Id = id(9125819208), Volume = 0.45, Speed = 1.5, Gap = 0.3, Layer = "JarWind" }, -- Robot Impact Metal Clangs (PSE), high: the lid flies open
+	JarWind      = { Id = id(137418155440140), Volume = 0.9, Speed = 0.9, Gap = 0.4 },               -- WX_Wind_Gust_Strong_02: and out it comes
+	JarBlow      = { Id = id(137418155440140), Volume = 0.4, Speed = 1.35, Pitch = 0.1, Gap = 0.6 }, -- the same, softer: it wanders
+	JarGust      = { Id = id(137418155440140), Volume = 1, Speed = 0.7, Gap = 0.5, Layer = "JarSuck" }, -- the same, low: it swells
+	JarSuck      = { Id = id(1837834264), Volume = 0.3, Speed = 4.4, Gap = 0.5 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), very fast: and draws them up
+	JarThud      = { Id = id(9113225986), Volume = 0.5, Speed = 0.85, Pitch = 0.12, Gap = 0.08, Pool = 5 }, -- Axe Impact Thuddy Hits (PSE): one comes down
+	JarTake      = { Id = id(9125640290), Volume = 0.7, Speed = 0.7, Gap = 0.3 },                    -- Magic Poofs (PSE), low: it took something in
+	JarShut      = { Id = id(9119912427), Volume = 0.6, Speed = 1.3, Gap = 0.3 },                    -- Table Impact Drop (PSE), higher: the lid shuts
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
