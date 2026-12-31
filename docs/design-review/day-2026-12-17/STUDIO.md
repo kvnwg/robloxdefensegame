@@ -428,3 +428,110 @@ See `../monster-variety/studio/NOTE.md`.
    - All in `tools/balance/measured/`, each with its `-runs.csv`.
 
 Nothing is left to do in Studio for these parts. The 2-player co-op tests and every check by ear are the user's.
+
+## Part 19: the 2026-12-19 asks, checked in Studio (2026-12-30/31, PC)
+Synced first (Studio matched git apart from the Part 24 scripts, which stay untouched). The notes have every step and
+shot. Nothing in any of them changed a balance number.
+
+- **Quirk pills and best placed** (`turret-quirks/NOTE.md`): all steps pass.
+  - The hotbar ranks Jolly Cracker "SPLASH x4.3" 1.1K DPS before a "SINGLE" 1.57K DPS turret, and its tooltip reads
+    "Ranked by its damage in a crowd: 1.1K DPS x4.3 = 4.67K".
+  - Round 1 found two faults, both fixed in f9b67ff:
+    - "YOUR BEST 3 ARE PLACED" showed with an empty bag; the "NO TURRETS IN YOUR BAG" notice now wins.
+    - On a phone in landscape the TURRETS panel cut off the card's DPS row and PLACE; the cards now scale to fit a
+      short screen.
+- **Damage dealt on the card:** the Range row reads "24.8K dealt" with a trophy, and it equals Run Stats (44.7K =
+  44.7K).
+  - Placed again after a pick-up, the card started at 2,799,184 (2,753,014 at pick-up), not 0.
+  - Moved, it went from 3,060,394 to 3,183,784 and kept climbing.
+- **RECALL ALL** (`recall-all/NOTE.md`): steps 3–11 pass.
+  - Recalled 3; the stack comes down top first and the roof turret falls to the ground.
+  - "Bag fits 1 of 3" recalls the most valuable; a full bag dims the button; the armed tap times out or reverts on
+    close; "Slow down" when pressed too fast; recall works while manning.
+  - The portrait header overlap of round 1 was fixed in a712ea7 and checked in round 2 on the iPhone in portrait.
+  - Co-op step 12 not done.
+  - **No turret was lost** in any recall or fall test: bag + placed always added up.
+- **Turrets fall off sold, picked-up and moved structures:** all 5 steps pass (clip `recall-all/sell-bottom-of-stack.mp4`).
+  - Each fall costs fall damage, and one turret broke on its 4th fall in a row (question for the user).
+- **No structure regen** (`no-regen/NOTE.md`):
+  - Hit 30%, an Infinite wall room stayed at 90% and a Divine brazier and a Cosmic bell at 70.0% after 61 s.
+  - Health at 0 s and 60 s was the same; a Knights' Hold barracks was the same 15 s after its hit.
+  - Cards and tooltips show no regen ("Ironclad: +40% health", "Trait: +100% health").
+  - A Mending turret heals 1.5% a second (2.4 a second on 160 health).
+  - Barracks soldiers hurt to 95% were back to 100% within 4.5 s of standing idle.
+- **Wave clock** (`wave-clock/NOTE.md`):
+  - The clock row, its tooltip and the cleared START strip are as designed; red at 0:30 with the glow through walls.
+  - It paused through a 1 in 10K cutscene (held 1:42 for 9.3 s, then counted on) and through the revive offer
+    ("1:53 PAUSED"), and the run then ended "Defeated", not TIME'S UP.
+  - TIME'S UP, the stuck-monster removal at 0:00, NO CLOCK and 2:30 on wave 100 checked; the phone row is legible
+    at 0.85 scale.
+  - **Glow cost at about 300 monsters:** +0.8 ms a frame (19.55 → 20.37 ms), so the one Highlight on
+    `workspace.Enemies` stays; no PerMonster.
+  - Not done: the "only stuck monsters left counts as cleared" case, and the row closing with a menu open on a phone.
+
+## Part 20 (2026-12-31, PC)
+### 20a: turrets in the air (`sky-turrets/NOTE.md`, 5a126e6)
+- **The sky turrets** were `Workspace.IdxPreview`, a leftover preview model in the saved place with four turret models
+  400 studs up: TinCanTosser (0, 400, 0), GumballGun (30, 400, 0), PebbleShooter (60, 400, 0), MudFlinger (90, 400, 0).
+  They were not placed turrets.
+  - Deleted in Edit and the place saved; a search for anything over 150 studs up now finds nothing.
+  - **Please also save the place file** (File > Save to File): the deletion is in the file I opened, and Studio
+    crashed twice today.
+- Steps 2–11 pass:
+  - sells and recalls drop turrets onto the structure below or the ground;
+  - the admin "Floating turrets" lists and fixes a lifted one;
+  - the wave-start check put one back: one "[PlacementService] floating check: PrismLancer (...) at (36, 34, 36): its
+    model is 20.0 studs off its spot: mounted on its slot again", and no warning at the next wave start with wall,
+    ring, fortress-roof and stacked turrets;
+  - Swamp mud takes turrets and the stacked keep down with it (gap 0.000);
+  - CONTINUE keeps heights and damage;
+  - a fortress room's turret moves to a free room;
+  - the CATACLYSM skip catches once.
+- **Found:** the mud also hurts structures on a platform (46% left after 2 minutes, though the design says a platform
+  keeps them safe). With no regen, every Swamp structure is gone about 4 minutes after it is placed (question for the
+  user).
+
+### 20b: wave gamble (`wave-gamble/NOTE.md`)
+- Steps 1–5 and 7–12 pass. The two Output lines:
+  - `[WaveGamble] koldion5 won the flip (forced by the admin TOOLS): wave 97 -> 99 (the next wave is 100), ready again in 300s`
+  - `[WaveGamble] koldion5 lost the flip (forced by the admin TOOLS): wave 20 -> 10 (the next wave is 11), ready again in 300s`
+- **The chip after critique** (fixes 48244d8, 36c47cc):
+  - The health bar held the old wave's numbers while the coin spun; it used to give the answer away.
+  - Roblox's own red health overlay, which flashed at a loss, is off (the game has its own red edge).
+  - The result text no longer shows one stale frame.
+  - The first tap closes the hover tip.
+  - Layout and colours unchanged.
+- In portrait the HUD's top row is crowded (Claim over the wave card). It was so before the gamble.
+
+### 20c: turret sight (`turret-sight/NOTE.md`, d90cc9a)
+- **The shaded ring after critique:** at 50% the black shade washed out over the ring's Neon disc from above and at
+  night, so it is 35% now (`Sight.Ring.Transparency` 0.35, in Studio and in src by hand, since GameConfig is a Part 24
+  file). It reads at a glance by day, at night and on the phone.
+- **Where the Archer started firing:** I tested with a Legendary Prism Lancer (single target, range 103) instead of an
+  Archer; the rule is the same for every straight-firing role. It started firing as each monster crossed the shadow's edge: the nearest hits were 0.1 studs
+  outside it. 202 hits, all outside the shadow; 95 monsters inside it unhurt.
+- Ballista lines stop at the wall; Cannon blasts spill past it; the Mortar lobs, shows no shade and lists LOBS.
+- The shade changed 0.75 s after a fortress room fell.
+- **Cost:** TurretSight 8.0 ms/s of server time with 287 monsters and 13 turrets, and no MaxTests warning.
+- Not tested: wall-slot turrets, platform, ring, arch and fence shadows, manning behind a wall, and Swamp mud.
+
+### 20d: monster walk (`monster-walk/NOTE.md`, caba184 and 7f37dfd)
+- **Profiler, the controller's ms a second, old (adce390) → new:**
+
+  | Setup | Old | New | Change |
+  |---|---|---|---|
+  | Lane | 9.1 | 13.6 | +48% |
+  | Base | 9.3 | 9.8 | +5% |
+  | Crowd, ~300 monsters | 44.4 | 47.8 | +8% |
+
+- The lane is over the 10% because monsters 150–400 studs up the lane now step instead of sliding: about 0.09 ms a
+  frame (question for the user).
+- Legs in the standing pose while moving: 2.0% (under 70 studs), 2.8% (70–150), 4.9% (150–400).
+- Six clips in `monster-walk/`: rift, mid range, near hits, boar charge, crowd, camera away and back.
+
+Cleanup:
+- my playtests are stopped and the device simulator is off;
+- `ZZTestHelpers_DeleteMe` is deleted;
+- `EnemyAnimController` in Edit matches git;
+- `Sight.Enabled` is true and the shade 0.35;
+- the place is saved (`save_place`).
