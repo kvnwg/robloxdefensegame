@@ -466,7 +466,8 @@ do
 			run(4)
 			local throws, cubes = W.Pools.Counts()
 			local actors, ropes = W.Actors.Counts()
-			check(id .. " replay: all back in the pools", throws == 0 and cubes == 0 and actors == 0 and ropes == 0, throws .. ", " .. cubes .. ", " .. actors .. ", " .. ropes)
+			local pets = W.Require("TurretFx.Pets").Counts()
+			check(id .. " replay: all back in the pools", throws == 0 and cubes == 0 and actors == 0 and ropes == 0 and pets == 0, throws .. ", " .. cubes .. ", " .. actors .. ", " .. ropes .. ", " .. pets)
 		end
 	end
 end
@@ -563,6 +564,77 @@ do
 	monster:Destroy()
 	check("film: no warnings", #W.Warns == 0, warned())
 	run(1)
+end
+
+---------------------------------------------------------------- H3: every boss of the game as a pet (TurretFx.Pets, Boss on a Leash)
+do
+	local Bosses, Pets = require("./bosses"), W.Require("TurretFx.Pets")
+	local S = W.Shared("Data", "TurretShow").Pets
+	local n, bad, few = 0, {}, {}
+	W.Camera.CFrame = CF(0, 14, -34) * roblox.CFrame.Angles(0, math.pi, 0)
+	for _, w in ipairs(W.Shared("Data", "Worlds").List) do
+		for _, b in ipairs(w.Bosses) do
+			for _, id in ipairs(b.EnemyIds or { b.EnemyId }) do
+				if not few[id] then
+					few[id] = true
+					n += 1
+					Bosses.Add(W, id)
+					local p = Pets.New(id)
+					local function fits(size)
+						local neck = p:Solve()
+						local at = neck.Position
+						local wide, high = p.Extent.X * p.Drawn, p.Extent.Y * p.Drawn
+						if at ~= at or at.Magnitude > 40 * size or p.Girth <= 0.3 or p.Girth > 8 * size
+							or wide > S.Wide * S.Over * size * 1.06 or high > S.High * S.Over * size * 1.06 then table.insert(bad, id) end
+					end
+					p.CF = CF(0, 0, 0)
+					for _, pose in ipairs({ { Sit = 1 }, { Go = 1, Run = 0.3 }, { Limp = 1 }, { Paws = 1.5, Nod = 0.5, Size = 3 } }) do
+						p.Sit, p.Go, p.Run, p.Limp, p.Paws, p.Nod, p.Size = 0, 0, 0, 0, 0, 0, 1
+						for k, v in pairs(pose) do p[k] = v end
+						fits(p.Size)
+						W.Step(1 / 30)
+					end
+					Pets.Free(p)
+				end
+			end
+		end
+	end
+	check("every boss can be a pet (" .. n .. ")", n > 40 and #bad == 0, table.concat(bad, " "))
+	check("a boss this client hasn't got: none", Pets.New("NoSuchBoss") == nil)
+	-- one after the other on one chain, each in the middle of everything
+	local dog = W.Place("BossOnALeash", CF(0, 0, 0))
+	run(0.2)
+	check("no boss yet: eyes in the door", Pets.Counts() == 0 and #W.Warns == 0, warned())
+	local at = V(0, 0, -74)
+	for i, id in ipairs({ "TuskMatriarch", "SlimeMonarch", "GreatSandWyrm", "VerdantColossus", "FrostWatcher", "MagmaCrab" }) do
+		dog:SetAttribute("Act_Boss", id)
+		run(0.1)
+		check(id .. " is there", Pets.Counts() == 1, Pets.Counts())
+		if i % 2 == 0 then
+			W.Send(dog, "Big", V(4, 0, -40), 2.26)
+			run(1.8)
+			W.Send(dog, "Roar")
+			run(0.4)
+			W.Send(dog, "Slam", V(4, 0, -40))
+			run(0.9)
+		else
+			W.Send(dog, "Sic", at)
+			run(1)
+			W.Send(dog, "Clang")
+			run(0.5)
+			W.Send(dog, "Round", 180, 214, 130)
+			run(1.1)
+		end
+		if i < 4 then
+			W.Send(dog, "Home")
+			run(1.2)
+		end
+	end
+	check("the leash: no warnings", #W.Warns == 0, warned())
+	dog:Destroy()
+	run(3)
+	local actors, ropes = W.Actors.Counts()
+	check("the leash: all gone", Pets.Counts() == 0 and actors == 0 and ropes == 0, Pets.Counts() .. ", " .. actors .. ", " .. ropes)
 end
 
 ---------------------------------------------------------------- I

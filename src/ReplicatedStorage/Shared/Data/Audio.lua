@@ -491,6 +491,21 @@ Audio.Sfx = {
 	ReplayBoard   = { Id = id(9043342211), Volume = 0.6, Speed = 1.3, Gap = 0.3 },                                  -- SUB BOOM under it
 	ReplayPlay    = { Id = id(9118920576), Volume = 0.4, Speed = 0.7, Gap = 0.4 },                                  -- Servo Motor 13 (PSE), slower: the film runs
 	ReplayFlash   = { Id = id(138533090376585), Volume = 0.7, Speed = 0.95, Gap = 0.3, Layer = "HoleBoom" },        -- Explosion Blast Impact Boom: the end of the reel
+	PetBark       = { Id = id(9113980319), Volume = 0.9, Speed = 1.45, Pitch = 0.06, Gap = 0.3, Pool = 2 },          -- Giant Crab Growl 1 (PSE), fast: WOOF
+	PetRattle     = { Id = id(9116785204), Volume = 0.6, Speed = 1.1, Pitch = 0.06, Gap = 0.4 },                     -- Metal Ratchet Small Ratchet Clicks 13 (PSE): the chain runs out
+	PetClang      = { Id = id(9125819208), Volume = 1.1, Speed = 0.62, Pitch = 0.04, Gap = 0.4, Layer = "PetTwang" }, -- metal clang, low: the chain is out
+	PetTwang      = { Id = id(9125819208), Volume = 0.6, Speed = 1.5, Gap = 0.4 },                                   -- metal clang, high, over it
+	PetThud       = { Id = id(1837830640), Volume = 0.9, Speed = 1.05, Pitch = 0.05, Gap = 0.3 },                    -- BOOM-Mid Boom 04 (APM): on its back
+	PetWhoosh     = { Id = id(137081214744553), Volume = 0.6, Speed = 0.7, Pitch = 0.06, Gap = 0.2 },                -- whoosh, low: off to the side
+	PetSweep      = { Id = id(137081214744553), Volume = 1, Speed = 0.45, Pitch = 0.04, Gap = 0.4, Layer = "PetRattle" }, -- whoosh, very low: the chain comes through
+	PetGrow       = { Id = id(9112823563), Volume = 0.9, Speed = 1, Gap = 0.1, Layer = "PetPump", Pool = 3 },        -- lava rumble: it grows
+	PetPump       = { Id = id(9043342211), Volume = 0.9, Speed = 0.8, Gap = 0.1, Pool = 3 },                         -- SUB BOOM under it
+	PetRoar       = { Id = id(9113980319), Volume = 2.4, Speed = 0.72, Gap = 1 },                                    -- Giant Crab Growl 1 (PSE), deep: the roar you know from its wave
+	PetSlam       = { Id = id(1837830640), Volume = 1.4, Speed = 0.7, Gap = 0.5, Layer = "HoleBoom" },               -- BOOM-Mid Boom 04 (APM), low, and an explosion
+	PetShrink     = { Id = id(12222065), Volume = 0.35, Speed = 1.7, Gap = 0.5 },                                    -- launching rocket, high: pfffff, the air goes out
+	PetHome       = { Id = id(15675055424), Volume = 0.6, Speed = 0.6, Pitch = 0.06, Gap = 0.4 },                    -- cute pop, low: onto the cushion
+	PetShake      = { Id = id(9116785204), Volume = 0.5, Speed = 1.7, Gap = 0.5 },                                   -- ratchet clicks, fast: collar and chain when it shakes itself
+	PetNew        = { Id = id(15675043410), Volume = 0.6, Gap = 1 },                                                 -- Roblox_UI_Tonal_Stinger: a new boss on the leash
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

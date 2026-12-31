@@ -461,5 +461,62 @@ section("InstantReplay", "what the others did happens again, with its own DPS", 
 	clean(W, "the film")
 end)
 
+section("BossOnALeash", "the last boss you beat, on a chain", function()
+	local W = fresh()
+	local Pets = W.req("ServerScriptService/Services/BossPets")
+	local Enemies = W.req("ReplicatedStorage/Shared/Data/Enemies")
+	Pets:Init()
+	W.Profile = { Stats = { LastBoss = "" } }
+	local dps = W.DpsOf("BossOnALeash")
+	local A = W.Catalog.Get("BossOnALeash").Act
+	local dog = W.Turret1("BossOnALeash", {})
+	W.Step(DT)
+	local first = state(dog, "Boss")
+	ok(Enemies.ById[first] and Enemies.ById[first].IsBoss, "nobody beaten: the world's first boss (%s)", tostring(first))
+	local list = crowd(W, 40, dps * 1e5)
+	local far = W.Spawn({ Health = dps * 1e5, Speed = 0.001, At = V3(0, 0, -(A.Chain + A.Reach + 12)) })
+	local boss = W.Spawn({ Health = dps * 1e5, Speed = 0.001, At = V3(0, 0, -40), Boss = true })
+	local at, moved = boss.Position, false
+	local tripped, longest, air = {}, 0, {}
+	steps(W, A.Every * 2 + 1, function()
+		moved = moved or (boss.Position - at).Magnitude > 1
+		for _, m in ipairs(list) do
+			if m.Fling or m.Position.Y > 4 then
+				tripped[m] = true
+				air[m] = (air[m] or 0) + DT
+				longest = math.max(longest, air[m])
+			else
+				air[m] = 0
+			end
+		end
+	end)
+	local n = 0
+	for _ in pairs(tripped) do n += 1 end
+	ok(n >= 3 and n <= 2 * 10 * A.Trip, "the chain trips some of them (%d)", n)
+	ok(longest < 1, "and they are down again within a second (%.2f)", longest)
+	ok(not moved and boss.Health < boss.MaxHealth, "a boss is hit, and stays where it is")
+	ok(far.Health == far.MaxHealth, "nobody past the end of its chain is hit by the first two")
+	ok(W.Said.Sic == 3 or W.Said.Sic == 2 and W.Said.Big == 1, "twice it charges (%d)", W.Said.Sic or 0)
+	steps(W, A.BigEvery)
+	ok(W.Said.Big == 1 and W.Said.Slam == 1, "the third time it is as big as it was")
+
+	-- a boss falls: that one is on the chain from the next act on, and still in the next run
+	local other = first == "GoblinChief" and "GrizzlyAlpha" or "GoblinChief"
+	W.Enemy.Died:Fire({ Data = Enemies.ById[other], Extra = "Summon" }, true)
+	steps(W, 7)
+	ok(state(dog, "Boss") == first, "a boss another monster called doesn't count")
+	W.Enemy.Died:Fire({ Data = Enemies.ById[other] }, false)
+	steps(W, 7)
+	ok(state(dog, "Boss") == first, "nor one that wasn't beaten")
+	W.Enemy.Died:Fire({ Data = Enemies.ById[other] }, true)
+	steps(W, 7)
+	ok(state(dog, "Boss") == other and W.Profile.Stats.LastBoss == other, "the one that falls is on the chain, and in the save (%s)", tostring(state(dog, "Boss")))
+	W.Player:SetAttribute("LastBoss", nil)
+	ok(Pets.Of(W.Player) == other, "the next run remembers it")
+	W.Profile.Stats.LastBoss = "NoSuchBoss"
+	ok(Pets.Of(W.Player) == first, "one that is gone from the game: the first boss again")
+	clean(W, "the leash")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed == 0 and 0 or 1)
