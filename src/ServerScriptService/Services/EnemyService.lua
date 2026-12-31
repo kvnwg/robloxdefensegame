@@ -11,6 +11,8 @@
 -- swing; its attack timer waits), then it can't be stopped again for a while, so a horde under fire still moves.
 -- War bells (Lure) make ground monsters near them turn on the bell for a while; launch pads (Fling) throw monsters back
 -- in an arc (Data.Gadgets, StructureEffectService).
+-- Grit (Data.Grit, Util.Grit; user request 2026-12-31): one shared limit on everything that holds, slows or moves a
+-- monster. Hold, Move, Slow, Fling, a bell's stop and the hit stop are the only ways to do it, and all of them pay from it.
 -- Monster powers (Services.MonsterPowers, Data.MonsterPowers): EnemyService only offers hooks. SetPowers gives it the
 -- spawn / death / damage hooks; a monster's state.Drive moves it for a frame (a charge, a burrow, a lit fuse, a shooter
 -- standing to shoot); a Knock arc can carry OnLand (a leap); burrowed monsters are left out of GetEnemies(), so turrets,
@@ -26,6 +28,8 @@ local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Sh
 local Fx = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("Fx"))
 local HitReact = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("HitReact"))
 local HitReactRules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("HitReactRules"))
+local Grit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("Grit"))
+local LaunchPadMath = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("LaunchPadMath"))
 local H = GameConfig.Hunt
 
 local RunState = RS:WaitForChild("RunState")
@@ -43,6 +47,8 @@ EnemyService.Died = Instance.new("BindableEvent") -- (enemyState, killedByPlayer
 local enemies = {}   -- [model] = state
 local targetable = {} -- enemies minus the burrowed ones: what GetEnemies() gives turrets, soldiers and structures
 local count = 0
+local heldCount = 0  -- monsters a turret or a bell is holding now (state.Held): Data.Grit.Share limits them
+local waveNow = 1    -- RunState Wave, read once a frame (Grit refills slower in later waves)
 local reserved = 0   -- monsters a power is about to spawn (a split, a summon): the wave waits for them too
 local pathCache = {} -- [spawnPart] = { Vector3 } ground points
 local folder
@@ -333,6 +339,10 @@ local function remove(state, killedByPlayer, source)
 	enemies[state.Model] = nil
 	targetable[state.Model] = nil
 	setCount(count - 1)
+	if state.Held then
+		state.Held = nil
+		heldCount -= 1
+	end
 	local model = state.Model
 	if killedByPlayer and dyingFolder then
 		-- Clients ragdoll a copy (EnemyRagdollController) and hide the original. The model leaves workspace.Enemies
@@ -444,7 +454,8 @@ function EnemyService:Damage(state, amount: number, source): (boolean, number?)
 	if HitReact.Enabled and HitReactRules.SourceStops(HitReact, source) then
 		local now = os.clock()
 		local stopUntil, immuneUntil = HitReactRules.TryStop(HitReact, now, state.ImmuneUntil, state.Data.IsBoss, state.NoStop)
-		if stopUntil then
+		-- it pays from the monster's grit (only the top half of it), unless it is held longer than that anyway
+		if stopUntil and stopUntil > (state.HoldUntil or 0) and self:PayStop(state, stopUntil - now) then
 			state.StopUntil, state.ImmuneUntil = stopUntil, immuneUntil
 			state.NextAttack = math.max(state.NextAttack, now) + (stopUntil - now)
 		end
@@ -465,12 +476,164 @@ function EnemyService:RefreshBossHud()
 	updateBossHud()
 end
 
--- Slows an enemy (factor < 1) for a while; the strongest active slow wins.
+---------------------------------------------------------------- Grit: holding, slowing and moving monsters (Data.Grit)
+-- The only ways to stop, slow or move a monster, for turrets, bells, pads and hit stops alike. Each pays from the
+-- monster's own allowances (state.Grit, made the first time something works on it), so no mix of them can keep it from
+-- walking for good. A monster that has none left shrugs it off (attribute ShrugAt, a short shake on clients).
+local function gritOf(state, now)
+	local g = state.Grit
+	if not g then
+		g = Grit.New(now, state.Speed)
+		state.Grit = g
+		state.GritCost = Grit.Cost(state.Data.IsBoss, state.Elite ~= nil)
+	end
+	return g, state.GritCost
+end
+
+local function shrug(state, now)
+	if now < (state.NextShrug or 0) then return end
+	state.NextShrug = now + (Grit.Data.ShrugEvery or 1)
+	state.Model:SetAttribute("ShrugAt", workspace:GetServerTimeNow())
+end
+
+-- A hit stop (Damage) of `seconds`: true when the monster's grit lets it happen.
+function EnemyService:PayStop(state, seconds: number): boolean
+	local now = os.clock()
+	local g, cost = gritOf(state, now)
+	return Grit.Stop(g, now, waveNow, cost, seconds)
+end
+
+-- Makes a monster stand (dance, slip, sleep, ...) for up to `seconds`; `kind` tells clients how it looks (attributes
+-- HoldKind and HoldUntil, server time), `by` = what holds it (kept as state.HoldBy while it does). Returns the seconds it
+-- really stands from now: less when its grit runs short, 0 when it shrugs it off, when enough others are held already
+-- (Data.Grit.Share), or when it can't be held right now (in the air, underground, a Tank, a dash: NoStop).
+function EnemyService:Hold(state, kind: string, seconds: number, by): number
+	if not enemies[state.Model] or state.Burrowed or state.Knock or not (seconds > 0) then return 0 end
+	local now = os.clock()
+	local left = math.max((state.HoldUntil or 0) - now, 0)
+	if state.Frozen then return math.min(left, seconds) end -- a rare pull's freeze: it stands anyway
+	if state.NoStop or (not state.Held and heldCount >= Grit.MaxHeld(count)) then
+		shrug(state, now)
+		return 0
+	end
+	local g, cost = gritOf(state, now)
+	local got = Grit.Hold(g, now, waveNow, cost, seconds, left)
+	if got <= 0 then
+		shrug(state, now)
+		return 0
+	end
+	if not state.Held then
+		state.Held = true
+		heldCount += 1
+	end
+	if got > left then
+		state.HoldUntil, state.HoldBy = now + got, by
+		state.Model:SetAttribute("HoldKind", kind)
+		state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow() + got)
+	end
+	return got
+end
+
+-- How many monsters are held now, and how many may be (the bench and the tests read it).
+function EnemyService:HeldCount(): (number, number)
+	return heldCount, Grit.MaxHeld(count)
+end
+
+-- Slows an enemy (factor < 1) for a while; the strongest active slow wins, and none goes under Data.Grit.Slow.
 function EnemyService:Slow(state, factor: number, duration: number)
 	local now = os.clock()
+	factor = Grit.Slow(factor)
 	if now > state.SlowUntil or factor < state.SlowFactor then state.SlowFactor = factor end
 	state.SlowUntil = math.max(state.SlowUntil, now + duration)
 end
+
+-- Back on the ground after a move: a monster still on its gate route goes on from the point nearest to where it is now
+-- (never one it hadn't nearly reached), a hunter looks for its way again.
+local ROUTE_BACK, ROUTE_ON = 14, 4 -- route points looked at behind and ahead of the one it was walking to
+local function backOnRoute(s)
+	s.Chase, s.NextRepath = nil, 0
+	if s.Hunting or #s.Points < 2 then return end
+	local g, best, bestD = s.Ground, s.Index, math.huge
+	for i = math.max(2, s.Index - ROUTE_BACK), math.min(#s.Points, s.Index + ROUTE_ON) do
+		local dx, dz = s.Points[i].X + s.Offset.X - g.X, s.Points[i].Z + s.Offset.Z - g.Z
+		local d = dx * dx + dz * dz
+		if d < bestD then best, bestD = i, d end
+	end
+	local nxt = s.Points[best + 1]
+	if nxt and flat(nxt + s.Offset - g).Magnitude < flat(nxt - s.Points[best]).Magnitude then best += 1 end
+	s.Index = best
+end
+
+-- The footprints a move of `dist` studs from g could meet: none for ghosts, only rooms for flyers. over = true: it may
+-- fly over what its arc clears (their Top is filled in).
+local solidProvider
+local function solidsNear(s, g, dist, over)
+	local out = {}
+	if s.Phase or not solidProvider then return out end
+	for _, b in ipairs(solidProvider.Solids()) do
+		if b.Room or not s.Data.Flying then
+			local dx, dz, r = b.X - g.X, b.Z - g.Z, b.Reach + (s.Radius or 2) + dist + 1
+			if dx * dx + dz * dz < r * r then
+				if over then
+					local o = b.Obj
+					b.Top = o and o.CFrame and o.Size and o.CFrame.Y + o.Size.Y / 2 or math.huge
+				end
+				table.insert(out, b)
+			end
+		end
+	end
+	return out
+end
+
+-- Pushes, pulls or throws a monster to `to` (on the ground) in `seconds`, `arc` studs high at the top (0: it slides).
+-- It gets as far as its grit allows and to a safe spot: never into or through a placed structure (opts.Over = true: over
+-- the ones its arc clears), at most Data.Grit.Move.MaxClimb up or down. Returns the studs it moves and the seconds that
+-- takes; 0, 0 when it shrugs it off, nothing safe is near, or it can't be moved: bosses, Tanks (NoFling), in the air,
+-- underground. opts = { Over, Flip (turns a backflip), OnLand (fn(state) when it lands, if it is still alive) }.
+function EnemyService:Move(state, to: Vector3, arc: number, seconds: number, _by, opts): (number, number)
+	if not enemies[state.Model] or state.Knock or state.Burrowed or state.Frozen then return 0, 0 end
+	local now = os.clock()
+	if state.Data.IsBoss or state.NoFling then
+		shrug(state, now)
+		if state.NoFling and powers and powers.Refused then powers.Refused(state, "Fling") end
+		return 0, 0
+	end
+	local from, d = state.Ground, flat(to - state.Ground)
+	local dist, held = d.Magnitude, math.max((state.HoldUntil or 0) - now, 0)
+	local g, cost = gritOf(state, now)
+	local studs, secs = Grit.CanMove(g, now, waveNow, cost, dist, seconds, held)
+	local over = opts and opts.Over
+	local land = secs > 0 and from or nil
+	if land and studs > 0 then
+		local M = Grit.Data.Move
+		local r = (state.Radius or 2) - 0.25 -- (one that hits a wall stands right against it: it can still be thrown off)
+		local got
+		land, got, arc = LaunchPadMath.FlingLanding(from, d.Unit, studs, {
+			MinDist = math.min(M.Min, studs), Radius = r, MaxRadius = math.max(M.MaxRadius, flat(from).Magnitude),
+			MaxClimb = M.MaxClimb, Solids = solidsNear(state, from, studs, over),
+			GroundY = function(x, z) return EnemyService:GroundY(x, z) end,
+			ArcFrac = (arc or 0) / dist, ArcMin = 0, ArcMax = math.huge,
+		})
+		if land then studs, secs = got, math.max(secs * got / studs, M.MinSeconds) end
+	end
+	if not land then
+		shrug(state, now)
+		return 0, 0
+	end
+	Grit.PayMove(g, cost, studs, secs, held)
+	if powers and state.Drive then powers.Interrupt(state) end -- a charge or a fuse is cut short
+	local onLand = opts and opts.OnLand
+	state.Knock = {
+		From = from, To = land, T0 = now, Dur = secs, Arc = arc or 0, Flip = opts and opts.Flip or nil,
+		OnLand = function(s)
+			backOnRoute(s)
+			if onLand then onLand(s) end
+		end,
+	}
+	state.HoldUntil = math.max(state.HoldUntil or 0, now + secs)
+	return studs, secs
+end
+---------------------------------------------------------------- end of the Grit block
 
 -- Things enemies attack (structures from PlacementService, players in reach from CombatService).
 -- provider = { Find(state) -> target?, Distance(target, groundPos) -> studs, ClosestPoint(target, groundPos) -> Vector3,
@@ -480,6 +643,8 @@ end
 local providers = {}
 -- Rare-pull CATACLYSM (Shared.Util.PullMoment, RollService): time stops for monsters within `radius` of `center`
 -- for `seconds`: they don't move or attack, and the model's Frozen attribute lets clients tint them.
+-- Freeze and Knockback are a moment of the game (a rare pull's cutscene, once in an hour or so), not a turret: they don't
+-- pay from the monsters' grit and aren't limited by it. Nothing else may use them.
 function EnemyService:Freeze(center: Vector3, radius: number, seconds: number): number
 	local now, n = os.clock(), 0
 	for model, s in pairs(enemies) do
@@ -535,7 +700,6 @@ end
 
 -- Footprints monsters can't enter (PlacementService): { Solids() -> { { CF, X, Z, HX, HZ, Reach, Obj, Room } },
 -- TP = the structure target provider }. See pushOut.
-local solidProvider
 function EnemyService:SetSolidProvider(provider)
 	solidProvider = provider
 end
@@ -563,27 +727,37 @@ function EnemyService:Lure(state, obj, untilTime: number, stop: number?, stopImm
 	if stop and stop > 0 then
 		local now = os.clock()
 		if now >= (state.LureStopImmune or 0) then
-			state.HoldUntil = math.max(state.HoldUntil or 0, now + stop)
-			state.LureStopImmune = now + stop + (stopImmune or 2.5)
+			local held = self:Hold(state, "Bell", stop, obj) -- (pays from its grit like every hold)
+			if held > 0 then state.LureStopImmune = now + held + (stopImmune or 2.5) end
 		end
 	end
 	return true
 end
 
 -- Launch pads (StructureEffectService, Data.Gadgets.LaunchPad): throws a monster from where it stands to `to` (on the
--- ground) in `dur` seconds, arc studs high at the top, turning a backflip. It can't move or attack until it has landed
--- and lain still for `stun` seconds; pushOut leaves it alone in the air. Hunters look for their way again on landing.
+-- ground, a spot the pad has checked) in `dur` seconds, arc studs high at the top, turning a backflip. It can't move or
+-- attack until it has landed and lain still for `stun` seconds; pushOut leaves it alone in the air. Hunters look for
+-- their way again on landing. It pays from the monster's grit, all or nothing: too little left and it isn't thrown.
 function EnemyService:Fling(state, to: Vector3, arc: number, dur: number, stun: number?): boolean
 	if not enemies[state.Model] or state.Knock or state.Burrowed then return false end
 	if state.NoFling then -- a Tank can't be thrown (monster powers)
 		if powers and powers.Refused then powers.Refused(state, "Fling") end
 		return false
 	end
-	if powers and state.Drive then powers.Interrupt(state) end -- a charge or a fuse is cut short
 	local now = os.clock()
 	dur = math.max(dur, 0.1)
+	local studs, down = flat(to - state.Ground).Magnitude, dur + (stun or 0)
+	local held = math.max((state.HoldUntil or 0) - now, 0)
+	local g, cost = gritOf(state, now)
+	local ok, secs = Grit.CanMove(g, now, waveNow, cost, studs, down, held)
+	if ok < studs - 1e-6 or secs < down - 1e-6 then
+		shrug(state, now)
+		return false
+	end
+	Grit.PayMove(g, cost, studs, down, held)
+	if powers and state.Drive then powers.Interrupt(state) end -- a charge or a fuse is cut short
 	state.Knock = { From = state.Ground, To = to, T0 = now, Dur = dur, Arc = arc, Flip = true }
-	state.HoldUntil = math.max(state.HoldUntil or 0, now + dur + (stun or 0))
+	state.HoldUntil = math.max(state.HoldUntil or 0, now + down)
 	state.NextRepath = now + dur
 	return true
 end
@@ -1020,6 +1194,7 @@ local rushOn, rushCheck = false, 0
 
 local function step(dt)
 	local now = os.clock()
+	waveNow = tonumber(RunState:GetAttribute("Wave")) or 1
 	local budget = H.MaxRepathsPerFrame
 	local parts, cframes = {}, {}
 	if RUSH and RUSH.FarSpeedMult and now >= rushCheck then
@@ -1047,7 +1222,11 @@ local function step(dt)
 			if now < s.HoldUntil then
 				continue
 			end
-			s.HoldUntil = nil
+			s.HoldUntil, s.HoldBy = nil, nil
+			if s.Held then
+				s.Held = nil
+				heldCount -= 1
+			end
 			if s.Frozen then
 				s.Frozen = false
 				model:SetAttribute("Frozen", nil)
