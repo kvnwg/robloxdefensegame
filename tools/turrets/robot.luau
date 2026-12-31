@@ -3,6 +3,7 @@
 -- pilot_tests and the films. A brain looks at the real server's monsters and says where it wants the pointer and whether it holds the button.
 --   local Robot = require("./robot")
 --   local think = Robot.Brain(W, obj, "Idle" | "Average" | "Perfect", seed) ; think(now, dt) -> { X, Y, Down, Since } or nil (hands in the lap)
+--     (two buttons: { X, Y, Left, Right, Since } instead of Down)
 --   local r = Robot.On(W, obj, how, { Lag = 0.06, Seed }) -> gets on (without ManningService); r.Step(dt), r.Off(), r.Pilot
 -- Average = a player who is all right at it: reacts late, aims a bit off, times it so-so.
 local Robot = {}
@@ -693,11 +694,21 @@ end
 function Robot.Hands(W, player, think, lag)
 	local remotes = W.Remotes
 	local n, last, wire, was, downAt = 0, nil, {}, false, 0
+	local two = { false, false, At = {} }
 	local nextSend = 0
 	return function(now, dt)
 		local h = think(now, dt)
 		if h then
-			if h.Down ~= was then
+			for side, name in ipairs({ "Left", "Right" }) do
+				local on = h[name]
+				if on ~= nil and on ~= two[side] then
+					two[side] = on
+					n += 1
+					if on then two.At[side] = now end
+					table.insert(wire, { At = now + lag, Name = "ManButton", on, n, h.X, h.Y, on and h.Since or not on and now - two.At[side] or nil, side })
+				end
+			end
+			if h.Down ~= nil and h.Down ~= was then
 				was = h.Down
 				n += 1
 				if was then downAt = now end
@@ -711,7 +722,7 @@ function Robot.Hands(W, player, think, lag)
 		end
 		while wire[1] and wire[1].At <= now do
 			local e = table.remove(wire, 1)
-			remotes[e.Name].OnServerEvent:Fire(player, table.unpack(e, 1, 5))
+			remotes[e.Name].OnServerEvent:Fire(player, table.unpack(e, 1, 6))
 		end
 	end
 end

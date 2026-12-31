@@ -5,6 +5,7 @@
 --     In a break SPACE START WAVE is one of them (the mouse is locked).
 --   * Over the pill a short word when something went well or wrong ("GOLDEN!", "BURNT").
 --   * Phones: a gold round button bottom left with the way's word, GET OFF where the jump button is, "DRAG STEER" as the only key.
+--   * Two buttons (Act.Pilot.Keys.Left, Right): one round button for each thumb, GET OFF over the right one; anywhere on that half works.
 --   * Ways with something to keep in balance: a slim upright meter beside what you aim at (Meter), gold where it should be.
 --   * While a menu is open a Modal button frees the mouse.
 -- PUBLIC: Build(handlers), Show(P, jump), Hide(), Step(skill, playing, dt), Word(text, color, big), Label(text), Press(down), Hints(), Place(), Visibility()
@@ -63,6 +64,11 @@ local function layoutTouch()
 	local size, margin = H.Button * s, H.Margin * s
 	ui.ActHolder.Size = UDim2.fromOffset(size, size)
 	ui.ActHolder.Position = UDim2.fromOffset(math.max(vp.X - jc.X, margin + size / 2), math.min(jc.Y, vp.Y - margin - size / 2))
+	if shown and shown.P.Keys.Left then -- (the other one is where jump is, GET OFF over it, out of a hasty thumb's way)
+		local x, y = vp.X - ui.ActHolder.Position.X.Offset, ui.ActHolder.Position.Y.Offset
+		ui.TwoHolder.Size, ui.TwoHolder.Position = ui.ActHolder.Size, UDim2.fromOffset(x, y)
+		ui.OffHolder.Position = UDim2.fromOffset(x, y - size / 2 - H.OffGap * s - off / 2)
+	end
 end
 
 ---------------------------------------------------------------- the keys
@@ -121,6 +127,34 @@ function PilotHud.Hints()
 	end
 	local K = shown.P.Keys
 	local waiting = handlers.BreakWaiting and handlers.BreakWaiting()
+	if K.Left then
+		if isTouch() then
+			key("TAP", true)
+			word(K.Two)
+			return
+		end
+		if isPad() then
+			image(Enum.KeyCode.ButtonL2)
+			image(Enum.KeyCode.ButtonR2)
+			word(K.Two)
+			if waiting then
+				image(Enum.KeyCode.ButtonY)
+				word("START WAVE")
+			end
+			image(Enum.KeyCode.ButtonX)
+		else
+			key("LEFT CLICK", true)
+			key("RIGHT CLICK", true)
+			word(K.Two)
+			if waiting then
+				key("SPACE")
+				word("START WAVE")
+			end
+			key("E")
+		end
+		word("GET OFF")
+		return
+	end
 	if isTouch() then
 		key("DRAG", true)
 		word(K.Move)
@@ -249,11 +283,11 @@ function PilotHud.Word(text: string, color, big: boolean?, at: Vector3?)
 end
 
 -- the round button goes down with the finger and springs back
-function PilotHud.Press(down: boolean)
+function PilotHud.Press(down: boolean, side: number?)
 	if not ui or not isTouch() then return end
 	local M = UIKit.T.Motion
-	ui.Down = down
-	TweenService:Create(ui.ActScale, down and M.Press or M.Release, { Scale = down and 0.88 or 1 }):Play()
+	if side ~= 2 then ui.Down = down end
+	TweenService:Create(side == 2 and ui.TwoScale or ui.ActScale, down and M.Press or M.Release, { Scale = down and 0.88 or 1 }):Play()
 end
 
 -- what the button does right now (nil: what Act.Pilot.Keys says)
@@ -280,7 +314,9 @@ function PilotHud.Visibility()
 	ui.Dock.Visible = on and not menu and player:GetAttribute("HudHidden") ~= true
 	ui.WordHolder.Visible = ui.Dock.Visible
 	ui.Touch.Visible = on and isTouch() and not menu
-	ui.ActHolder.Visible = shown ~= nil and shown.P.Keys.Button ~= nil
+	ui.ActHolder.Visible = shown ~= nil and (shown.P.Keys.Button or shown.P.Keys.Left) ~= nil
+	ui.TwoHolder.Visible = shown ~= nil and shown.P.Keys.Left ~= nil
+	for _, o in ipairs(ui.Halves) do o.Visible = ui.TwoHolder.Visible end
 	ui.FreeMouse.Visible = on and menu and not isTouch()
 	if on and not isTouch() then UIS.MouseIconEnabled = menu end
 end
@@ -356,8 +392,18 @@ function PilotHud.Build(h)
 
 	-- phones
 	local touch = UIKit.new("Frame", { Name = "Touch", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Active = false }, root)
+	-- (two buttons: a thumb needn't look for them; under the round ones, over the walking stick)
+	local halves = {}
+	for side = 1, 2 do
+		halves[side] = UIKit.new("TextButton", {
+			Name = "Half" .. side, BackgroundTransparency = 1, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(side - 1, 1),
+			Position = UDim2.fromScale(side - 1, 1), Size = UDim2.fromScale(H.Halves.Wide, 1 - H.Halves.Top), Visible = false,
+		}, touch)
+	end
 	local actHolder, act = ManningHud.RoundButton(touch, "Act", "", C.Gold, H.ButtonText)
 	local actScale = UIKit.new("UIScale", { Name = "PilotPress" }, act)
+	local twoHolder, two = ManningHud.RoundButton(touch, "Two", "", C.Gold, H.ButtonText)
+	local twoScale = UIKit.new("UIScale", { Name = "PilotPress" }, two)
 	local offHolder, getOff = ManningHud.RoundButton(touch, "GetOff", "GET OFF", C.Neutral, 16)
 	local freeMouse = UIKit.new("TextButton", {
 		Name = "FreeMouse", Modal = true, BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(1, 1), Visible = false,
@@ -366,12 +412,17 @@ function PilotHud.Build(h)
 	ui = {
 		Gui = gui, Root = root, Dock = dock, Scale = scale, Pill = pill, Number = number, NumberScale = numberScale, Fill = fill, Hints = hints,
 		WordHolder = wordHolder, WordScale = wordScale, Word = word, WordPop = wordPop, Touch = touch, ActHolder = actHolder, Act = act, ActScale = actScale,
-		OffHolder = offHolder, FreeMouse = freeMouse, HintItems = {}, High = 0, Bump = 0,
+		Halves = halves, TwoHolder = twoHolder, Two = two, TwoScale = twoScale, OffHolder = offHolder, FreeMouse = freeMouse, HintItems = {}, High = 0, Bump = 0,
 		Meter = meter, MeterScale = meterScale, MeterFill = meterFill, MeterZone = zone, MeterNeedle = needle,
 	}
 	act.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch and handlers.Down then handlers.Down(input) end
+		if input.UserInputType == Enum.UserInputType.Touch and handlers.Down then handlers.Down(input, 1) end
 	end)
+	for side, o in ipairs({ halves[1], halves[2], two }) do
+		o.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch and handlers.Down then handlers.Down(input, math.min(side, 2)) end
+		end)
+	end
 	getOff.Activated:Connect(function()
 		if handlers.GetOff then handlers.GetOff() end
 	end)
@@ -393,12 +444,12 @@ end
 -- P = the turret's Act.Pilot; jump = ManningHud.JumpRect() from before jumping went off
 function PilotHud.Show(P, jump)
 	if not ui then return end
-	shown = { P = P, Jump = jump, Label = P.Keys.Button or "" }
+	shown = { P = P, Jump = jump, Label = P.Keys.Button or P.Keys.Left or "" }
 	ui.High, ui.Bump, ui.Text, ui.Playing, ui.Bottom = 0, 0, nil, nil, nil
 	ui.Word.Visible, ui.WordAt = false, nil
 	PilotHud.Meter(nil)
-	ui.Act.Text = shown.Label
-	ui.ActScale.Scale, ui.Down = 1, false
+	ui.Act.Text, ui.Two.Text = shown.Label, P.Keys.Right or ""
+	ui.ActScale.Scale, ui.TwoScale.Scale, ui.Down = 1, 1, false
 	PilotHud.Hints()
 	PilotHud.Place()
 	layoutTouch()
@@ -407,6 +458,7 @@ function PilotHud.Show(P, jump)
 	UIKit.popIn(ui.Pill)
 	if ui.Touch.Visible then
 		UIKit.popIn(ui.ActHolder)
+		if P.Keys.Left then UIKit.popIn(ui.TwoHolder) end
 		UIKit.popIn(ui.OffHolder)
 	end
 end
