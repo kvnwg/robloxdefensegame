@@ -195,6 +195,57 @@ if (MODE === 'grow') {
     cam.position.set(-35, 30, 76); cam.lookAt(.4, 11.4, 0); for (let i = 0; i < 26; i++) goblin(rr(-11, 11), rr(21, 32), 3.14 + rr(-.3, .3));
   }
 }
+// ---- picture 3: the same kit, three players
+Object.assign(MAT, {
+  sand: { wall: '#dcb878', alt: ['#e6c68c', '#cfa866', '#d8b274', '#ecd09a'], trim: '#f6e7c4', roof: '#1f9d94', roof2: '#17837b', cloth: '#e8622c', glow: '#ffcf72', kind: 'matte' },
+  ice: { wall: '#a9d8ee', alt: ['#bfe6f7', '#93c9e4', '#d3f0fb', '#a2d3ea'], trim: '#f4fbff', roof: '#4b7fd1', roof2: '#3c6bb8', cloth: '#ffffff', glow: '#e9fbff', kind: 'gloss' },
+  marble: { wall: '#ece7dd', alt: ['#f5f1e8', '#ddd6c8', '#e8e2d5'], trim: '#e2b04a', roof: '#d9566f', roof2: '#bd4259', cloth: '#d9566f', glow: '#ffd98a', kind: 'matte' },
+});
+function ring(x, y0, z, r, h, m) {
+  const cyl = new THREE.CylinderGeometry(r - .1, r - .1, h, 24); mesh(cyl, '#' + C(m.wall).multiplyScalar(.72).getHexString(), m.kind, x, y0 + h / 2, z);
+  const n = Math.max(1, Math.round(h / .62)), hh = h / n, k = Math.max(10, Math.round(6.283 * r / 1.05));
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const a = (j + (i % 2) / 2) / k * 6.283, t = .22 + R() * .09, seam = m.seam && R() < .03; box(x + Math.sin(a) * (r - .02), y0 + (i + .5) * hh, z + Math.cos(a) * (r - .02), 6.283 * r / k - .04, hh - .055, t, seam ? m.seam : pick(m.alt), seam ? 'glow' : m.kind, 0, a, 0); }
+}
+const disc = (x, y, z, r, h, col, kind) => mesh(new THREE.CylinderGeometry(r, r, h, 24), col, kind, x, y, z);
+function rtower(x, z, r, floors, m, o = {}) {
+  let y = o.y0 || 0; const fh = 3.1; if (!y) disc(x, .25, z, r + .4, .5, m.trim, m.kind); else mesh(new THREE.CylinderGeometry(r + .25, r * .25, 1.9, 24), m.trim, m.kind, x, y - .95, z);
+  for (let f = 0; f < floors; f++) { ring(x, y, z, r, fh, m); y += fh; disc(x, y, z, r + .22, .26, m.trim, m.kind); for (const a of o.win || [-.55, .5, 1.5]) at(x, y - fh * .45, z, a, () => win(0, 0, r - .06, [0, 1], m, .44, 1.1)); }
+  const R2 = r + .5; disc(x, y + .3, z, R2, .4, m.wall, m.kind); y += .5;
+  if (o.top !== 'cone' || o.cren) { const k = Math.round(R2 * 3.6); for (let j = 0; j < k; j++) { const a = j / k * 6.283; box(x + Math.sin(a) * (R2 - .2), y + .3, z + Math.cos(a) * (R2 - .2), 6.283 * R2 / k * .56, .66, .4, m.wall, m.kind, 0, a); } }
+  if (o.top === 'cone') { const h = o.rh || r * 3; const n = Math.round(h / .42); for (let i = 0; i < n; i++) { const t = i / n, rr0 = (r + .75) * (1 - t) ** 1.12; if (rr0 < .06) break; mesh(new THREE.CylinderGeometry(rr0 * .95, rr0, h / n * 1.05, 20), i % 2 ? m.roof : m.roof2, m.kind === 'gloss' ? 'gloss' : 'matte', x, y + (i + .5) * h / n, z, { flat: true }); } flag(x, y + h - .5, z, m, .9); y += h; }
+  if (o.top === 'dome') { disc(x, y + .4, z, r * .82, .8, m.wall, m.kind); mesh(new THREE.SphereGeometry(r * .98, 24, 14, 0, 6.283, 0, 1.75), m.roof, 'gloss', x, y + .95, z, { s: [1, 1.16, 1] }); for (let j = 0; j < 8; j++) at(x, y + .95, z, j * .785, () => { const t = new THREE.TorusGeometry(r, .06, 6, 16, 1.57); mesh(t, m.trim, 'metal', 0, 0, 0, { s: [1, 1.17, 1] }); }); mesh(new THREE.ConeGeometry(.16, 1.5, 8), '#ffd45a', 'metal', x, y + .95 + r * 1.14 + .6, z); y += 1 + r * 1.2; }
+  return y;
+}
+function bridge(x0, z0, x1, z1, y, m, roofed) {
+  const L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(-(z1 - z0), x1 - x0);
+  at((x0 + x1) / 2, y, (z0 + z1) / 2, a, () => { box(0, 0, 0, L, .5, 2, m.trim, m.kind); for (const s of [-1, 1]) { box(0, .55, s * .85, L, .7, .28, m.wall, m.kind); const n = Math.max(2, Math.round(L / 1.3)); for (let i = 0; i < n; i++) box(-L / 2 + (i + .5) * L / n, 1.1, s * .85, L / n * .5, .5, .34, m.wall, m.kind); }
+    const n = 12; for (let i = 0; i < n; i++) { const u = -1 + 2 * (i + .5) / n, d = .3 + 1.9 * (1 - Math.sqrt(1 - u * u * .98)) ; box(u * L / 2, -.2 - d / 2, 0, L / n * 1.02, d, 1.5, pick(m.alt), m.kind); }
+    if (roofed) { for (const s of [-1, 1]) for (let i = 0; i <= 3; i++) box(-L / 2 + i * L / 3, 1.7, s * .8, .2, 2.4, .2, m.trim, m.kind); for (let i = 0; i < 4; i++) box(0, 3 + i * .3, 0, L, .32, 2.5 - i * .62, i % 2 ? m.roof : m.roof2); } });
+}
+function stair(x, z, ry, n, m) { at(x, 0, z, ry, () => { for (let i = 0; i < n; i++) box(0, (i + 1) * .19, -i * .5, 2.4, (i + 1) * .38, .52, i % 2 ? m.wall : m.alt[0], m.kind); }); }
+if (MODE === 'free') {
+  land(75); const st = Q.get('stage');
+  if (st === '1') { // tall: a crooked bunch of spires joined high up
+    const a = MAT.astral, b = MAT.obsidian, p = { ...a, wall: '#cfc3ee', alt: ['#dcd2f5', '#c0b2e6', '#d3c8f0'] };
+    rtower(0, -3, 3, 8, a, { top: 'cone', rh: 11 }); rtower(-6.8, 1, 2, 6, p, { top: 'cone', rh: 7 }); rtower(6.4, 1.6, 1.9, 4, p, { top: 'cone', rh: 6.5 }); rtower(3.4, -8, 1.7, 9, p, { top: 'cone', rh: 6 }); rtower(-4, 6.4, 1.6, 2, a, { top: 'cone', rh: 5 }); 
+    rtower(3.2, -1.2, 1.25, 2, a, { y0: 17, top: 'cone', rh: 5 }); rtower(-2.9, -1, 1.1, 1, p, { y0: 21, top: 'cone', rh: 4 }); rtower(-8.7, 2.4, .95, 1, a, { y0: 12.5, top: 'cone', rh: 3.6 });
+    bridge(-5.2, .2, -2.6, -1.6, 14.2, a, true); bridge(4.9, .7, 2.6, -1, 9.4, a, true); bridge(-6, 2.8, -4.6, 5, 5.2, p); gate(2.6, 7, a, false); wall(-2.6, 6.6, -2.2, 6.8, p, 3.2);
+    glowLight(0, 9, 7, 0x9f7cff, 90, 26); cam.position.set(-30, 23, 80); cam.lookAt(-.4, 17.4, 0); for (let i = 0; i < 12; i++) goblin(rr(-4, 9), rr(14, 21), 3.14 + rr(-.3, .3));
+  }
+  if (st === '2') { // wide: a low eight-sided fort with domes
+    const m = MAT.sand, r = 14, P = [...Array(8)].map((_, i) => { const a = Math.PI / 8 + i * Math.PI / 4; return [Math.sin(a) * r, Math.cos(a) * r]; });
+    P.forEach(([x, z], i) => { rtower(x, z, 1.9, i % 2 ? 1 : 2, m, { top: 'dome' }); const [x1, z1] = P[(i + 1) % 8], L = Math.hypot(x1 - x, z1 - z), ux = (x1 - x) / L, uz = (z1 - z) / L; if (i !== 7) wall(x + ux * 1.7, z + uz * 1.7, x1 - ux * 1.7, z1 - uz * 1.7, m, 3); });
+    gate(0, 12.9, m, false); rtower(0, -1, 4.4, 2, m, { top: 'dome', win: [-1, -.35, .35, 1] }); for (const s of [-1, 1]) { rtower(s * 6.6, -2, 1.3, 4, m, { top: 'dome' }); bridge(s * 5.5, -1.7, s * 4, -1.3, 6, m); }
+    stair(0, 6.4, 0, 6, m); cam.position.set(-27, 27, 62); cam.lookAt(.4, 4.4, 0); for (let i = 0; i < 14; i++) goblin(rr(-8, 8), rr(20, 28), 3.14 + rr(-.3, .3));
+  }
+  if (st === '3') { // lopsided: rooms piled on one another, every one from something else
+    const t = MAT.timber, s = MAT.stone, i = MAT.ice, o = MAT.obsidian, q = MAT.marble; const room = (x, y, z, w, h, d, m, ws = 1, prop = false) => { masonry(x, y, z, w, h, d, m); box(x, y + h, z, w + .4, .28, d + .4, m.trim, m.kind); box(x, y + .1, z, w + .3, .24, d + .3, m.trim, m.kind); for (let k = 0; k < ws; k++) win(x - w / 2 + (k + .5) * w / ws, y + h * .52, z + d / 2, [0, 1], m, .5, 1.1); win(x - w / 2, y + h * .52, z, [-1, 0], m, .5, 1.1); win(x + w / 2, y + h * .52, z, [1, 0], m, .5, 1.1); if (prop) for (const k of [-1, 1]) box(x + k * (w / 2 - .5), y - .9, z + d / 2 - .8, .34, 2.3, .34, MAT.timber.trim, 'matte', .7); };
+    room(-2, 0, 0, 9, 4, 7.4, s, 3); room(-4, 4.1, .8, 6.4, 3.6, 7, t, 2, true); room(-2.4, 7.8, .2, 7.6, 3.2, 5.6, q, 3); room(-5.4, 11.1, .6, 4.4, 3.4, 4.6, i, 1, true); room(-5, 14.6, .4, 5.4, 3, 5, t, 2); roof(-5, 17.7, .4, 6.4, 5.4, t); flag(-5, 22.4, .4, t, 1.4);
+    rtower(1.6, 0, 1.7, 2, o, { y0: 11.2, top: 'cone', rh: 5.4 }); rtower(7.6, 1, 2.2, 5, i, { top: 'cone', rh: 6.4 }); bridge(5.8, .8, 1.6, .4, 9.4, t, true); rtower(1.8, 3, 1, 1, q, { y0: 5.6, top: 'cone', rh: 3.4 });
+    wall(9.4, 1.8, 14.4, 5, o, 3.6); tower(16, 6.2, 1, o, { top: 'roof', rh: 3.4 }); wall(-6.7, 1.6, -11, 5, s, 3.2); rtower(-12.6, 6, 1.7, 1, q, { top: 'dome' }); at(0, 0, 0, 0, () => gate(4.2, 9, s, false)); wall(-.6, 9, -11, 7, t, 3); wall(9, 8.8, 14.4, 7, q, 3);
+    glowLight(12, 4, 9, 0xff6a20, 50, 14); cam.position.set(-26, 21, 60); cam.lookAt(1.6, 9.8, 0); for (let k = 0; k < 13; k++) goblin(rr(-6, 13), rr(16, 23), 3.14 + rr(-.3, .3));
+  }
+}
 // ---- picture 2: the combos
 if (MODE === 'combo') {
   land(80); const m = MAT.stone, h = 12;

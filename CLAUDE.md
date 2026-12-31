@@ -662,7 +662,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
   - **jump pads:** the 5 launch pads.
 - Saves: `RemovedItemsVersion` 2 clears them from old checkpoint bags and the Index once; a CONTINUE skips placed ones and gives their turrets back. Never add junk props like these again.
 - The brazier and launch pad code (handlers, `LaunchPadController`, `LaunchPadMath`, `GameConfig.Traps.Brazier`) stays unused until the castle rework, which rewrites those files.
-- **The castle rework** ("i want it to feel like a gaem where u can actualyl build a sick looking castle", "propose them to me") is only a proposal until the user says yes: `docs/design-review/castle/PROPOSAL.md`. Don't build it before that.
+- **The castle rework** ("i want it to feel like a gaem where u can actualyl build a sick looking castle", "propose them to me") is only a proposal until the user says yes: `docs/design-review/castle/PROPOSAL.md`. Don't build it before that. It must leave players free to build their own shape and look (user, 2026-12-31: "what i also want to give the players is freedom. where they can build their unique looking castles as well"): looks stay apart from strength, and nothing may push everyone to the same castle.
 
 ## Map rules (all worlds)
 
