@@ -215,7 +215,10 @@ function Show.On.Down(s, quick)
 		if u >= T.From and not golden then
 			golden = true
 			s:Sound("ToastDing")
-			for i = 1, 2 do s:Spark(s:Point("T" .. i, 0, 4.7, i == 1 and -0.42 or 0.42), 6, FLAME, 1.3) end
+			for i = 1, 2 do
+				local slot = "T" .. i
+				s:Spark(s:Point(slot, 0, 4.7, i == 1 and -0.42 or 0.42), 6, FLAME, 1.3)
+			end
 		end
 		if u >= T.To and u >= smoke then
 			smoke = u + 0.09
@@ -247,7 +250,7 @@ end
 function Show.Redirect(s, from, air, high, ways, roll)
 	for i, toast in pairs(s.Slices or {}) do
 		local a, b = ways[i * 2 - 1], ways[i * 2]
-		s:Aim(toast, { from, a }, { 0, air }, { 0, high }, { Way = { a, b }, Roll = roll })
+		s:Redirect(toast, { from, a }, { 0, air }, { 0, high }, { Way = { a, b }, Roll = roll })
 	end
 end
 

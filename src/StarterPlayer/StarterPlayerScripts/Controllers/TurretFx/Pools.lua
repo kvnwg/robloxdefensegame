@@ -90,7 +90,7 @@ end
 
 -- Sends a throw on to somewhere else in the middle of it, without a jump (a pilot's own client threw it at once, the server says a moment
 -- later where to exactly): points, times, arcs, At and Way as for Throw.
-function Pools.Aim(throw, points, times, arcs, o)
+function Pools.Redirect(throw, points, times, arcs, o)
 	throw.P, throw.T, throw.H, throw.At = points, times, arcs, o.At
 	throw.O.Way, throw.O.Roll, throw.O.Length = o.Way, o.Roll, ActPath.Length(o.Way)
 	throw.Leg, throw.Bend = math.min(throw.Leg, #points), true

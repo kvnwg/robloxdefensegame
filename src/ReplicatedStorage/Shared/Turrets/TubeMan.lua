@@ -19,7 +19,7 @@ return {
 		-- piloted (Data.Piloting): he is swung left and right like a swing you pump; an arm slaps whoever is on that side
 		Pilot = {
 			Pointer = "Lever", Keys = { Move = "LEFT - RIGHT" },
-			Seat = { X = 5, Y = 0.7, Z = 0.4 },
+			Seat = { X = 5, Y = 0.7, Z = 0.4 }, -- a good step aside: he leans over that way
 			Over = 0.3,           -- the lever this far over: he goes to that side
 			Swing = 0.3, SwingQuick = 0.22, -- seconds until the arm is down; with the best swing
 			Early = 0.07,         -- turned round more than this before the arm is down: a knot
