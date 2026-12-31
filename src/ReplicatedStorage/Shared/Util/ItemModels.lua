@@ -33,12 +33,15 @@
 --     Epic+ turrets listed in Data.TurretDesigns are built by Util.TurretDesigns (steampunk / fantasy / sci-fi /
 --     cosmic signature designs). Models with attribute Spin (deg/s, SpinAxis) or Bob (studs) are animated by
 --     TurretAimController.
+--   * The new turrets (item.Act, 2026-12-31): Shared.TurretModels.<Id> builds the look with Util.TurretKit; model attribute
+--     Act; Attachments "Pivot_<group>" on the Hitbox; Controllers.TurretShowController poses them.
 
 local Data = script.Parent.Parent:WaitForChild("Data")
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Mutations = require(Data:WaitForChild("Mutations"))
 local Rarities = require(Data:WaitForChild("Rarities"))
 local TurretDesigns = require(script.Parent:WaitForChild("TurretDesigns"))
+local TurretKit = require(script.Parent:WaitForChild("TurretKit"))
 
 local ItemModels = {}
 
@@ -448,6 +451,7 @@ local KIT = {
 local function buildTurret(item, model)
 	local size = GameConfig.Placement.TurretSize
 	hitbox(model, size)
+	if item.Act and TurretKit.Build(item, model) then return end -- a new turret: its own look (Shared.TurretModels.<Id>)
 	local L = look(item)
 	local t = L.Tier
 	local c = item.Color
@@ -1442,15 +1446,23 @@ local TRAP_KIT = {
 ---------------------------------------------------------------- mutation look
 
 -- the mutation's colour wash over the visible parts of container (Golden turns them to polished metal)
+local function tintPart(p, m)
+	if p.Transparency < 1 and p.Material ~= Enum.Material.Neon then
+		p.Color = p.Color:Lerp(m.Color, 0.35)
+		if m.Id == "Golden" then p.Material = Enum.Material.Metal p.Reflectance = 0.15 end
+	end
+end
 local function tint(container, hb, mutationId)
 	local m = mutationId and Mutations.ById[mutationId]
 	if not m then return end
 	for _, p in ipairs(container:GetDescendants()) do
-		if p:IsA("BasePart") and p ~= hb and p.Transparency < 1 and p.Material ~= Enum.Material.Neon then
-			p.Color = p.Color:Lerp(m.Color, 0.35)
-			if m.Id == "Golden" then p.Material = Enum.Material.Metal p.Reflectance = 0.15 end
-		end
+		if p:IsA("BasePart") and p ~= hb then tintPart(p, m) end
 	end
+end
+-- the same wash on one loose part (what a new turret throws: TurretFx.Pools)
+function ItemModels.TintPart(p, mutationId: string?)
+	local m = mutationId and Mutations.ById[mutationId]
+	if m then tintPart(p, m) end
 end
 
 local function addMutationEffect(model, mutationId)

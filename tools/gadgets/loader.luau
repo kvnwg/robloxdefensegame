@@ -108,4 +108,5 @@ env.game = setmetatable({}, { __index = function(t, k)
 end })
 env.workspace = {}
 
-return { requireInst = requireInst, shared = shared, env = env, roblox = roblox, luau = luau, fs = fs, patch = patch }
+return { requireInst = requireInst, shared = shared, env = env, roblox = roblox, luau = luau, fs = fs, patch = patch,
+	files = FILES } -- files: [path] = source; a test may add a module here before it is asked for

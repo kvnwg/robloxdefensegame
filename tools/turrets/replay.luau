@@ -1,0 +1,104 @@
+--!nocheck
+-- replay.luau: the server and a client at once, outside Studio: the real act (Services.Acts.<Id> in harness.luau) fights a
+-- small horde, and everything it sends (messages, attributes, where the monsters are) is shown by the real client code
+-- (world.luau). film.luau uses it for "Real:<Id>", show_tests.luau to check that the act and the show speak the same language.
+--   local step, R = Replay(W, id, { Height = 9 (the wall it stands on, 0 = the ground), Mobs = 24, Health = seconds of its DPS each,
+--     Gap = seconds between them, From = Z they come from, Mutation, Seed })
+--   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
+--   R.Act = the act's own table (its t), R.Stop()
+local Harness = require("./harness")
+local roblox = require("@lune/roblox")
+local V3, CF = roblox.Vector3.new, roblox.CFrame.new
+
+return function(W, id, o)
+	o = o or {}
+	local high = o.Height or 9
+	local S = Harness.World({ Wave = o.Wave or 25, Seed = o.Seed or 1, Player = Harness.rbx.Vector3.new(0, high + 3, 60), Gate = Harness.rbx.Vector3.new(0, 0, o.From or -60) })
+	local s3 = S.V3
+	S.StartTurrets()
+	local wall = high > 0 and S.Wall({ X = 0, Z = 3, W = 36, H = high, D = 6 }) or nil
+	local obj = S.Turret1(id, { X = 0, Z = 3, Y = high, Host = wall, Mutation = o.Mutation })
+	local item = obj.Item
+	local dps = item.Stats.Damage * item.Stats.FireRate
+	-- one clock for both sides (a second replay goes on from the first)
+	local late = W.Now - S.rbx.Clock() - 1e6
+	if late > 0 then S.rbx.Advance(late) end
+	W.Now = S.rbx.Clock() + 1e6
+	if not W.Show then W.Start() end
+	local model = W.Place(id, CF(0, high, 3), { Act = item.Act, ModelScale = item.ModelScale, Rarity = item.Rarity })
+	model:SetAttribute("Mutation", o.Mutation)
+
+	local R = { Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems, Act = S.Acts:Get(obj) }
+	local mine = {} -- server monster -> client model
+	local function conv(v)
+		if type(v) ~= "table" then return v end
+		if v.X and v.Y and v.Z then return V3(v.X, v.Y, v.Z) end
+		if v.IsA then return mine[v] or false end -- (a monster's model; false: this client hasn't got it)
+		local list = {}
+		for i, x in ipairs(v) do list[i] = conv(x) end
+		return list
+	end
+	local batches = {}
+	S.rbx.OnSend = function(remote, at, list)
+		if remote ~= "TurretShow" then return end
+		local out = {}
+		for i, msg in ipairs(list) do
+			out[i] = {}
+			for k, v in ipairs(msg) do out[i][k] = conv(v) end
+			R.Got[msg[2]] = (R.Got[msg[2]] or 0) + 1
+		end
+		table.insert(batches, { at, out })
+	end
+	local function sync(from, to, names)
+		for k, v in pairs(from:GetAttributes()) do
+			if not names or names[k] or string.sub(k, 1, 4) == "Act_" then to:SetAttribute(k, conv(v)) end
+		end
+		for k in pairs(to:GetAttributes()) do
+			if (names and names[k] or string.sub(k, 1, 4) == "Act_") and from:GetAttribute(k) == nil then to:SetAttribute(k, nil) end
+		end
+	end
+	local TURRET = { ShowId = true, AimAt = true, AimTime = true, DpsFactor = true }
+	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true }
+
+	local mobs, made, start, dead = {}, 0, W.Now, {}
+	function R.Stop()
+		S.rbx.OnSend = nil
+		model:Destroy()
+		for _, e in ipairs(mobs) do e.M:Destroy() end
+		for _, e in ipairs(dead) do e.M:Destroy() end
+	end
+	return function(dt)
+		while made < (o.Mobs or 24) and W.Now - start >= made * (o.Gap or 0.25) do
+			made += 1
+			local big = made % 9 == 5
+			local size = big and 1.7 or 1
+			local st = S.Spawn({ Health = dps * (o.Health or 1.5) * (big and 4 or 1), Size = size, Speed = o.Speed or 9, Offset = s3(made * 37 % 19 - 9, 0, 0) })
+			local m = W.Monster(V3(0, 0, 0), math.pi, { Size = size })
+			mine[st.Model] = m
+			table.insert(mobs, { S = st, M = m, High = 2.4 * size })
+		end
+		S.Step(dt)
+		for i = #mobs, 1, -1 do
+			local e = mobs[i]
+			local p = e.S.Model.PrimaryPart.CFrame
+			local look = p.LookVector
+			W.Go(e.M, V3(p.X, p.Y - e.High, p.Z), math.atan2(-look.X, -look.Z))
+			sync(e.S.Model, e.M, MONSTER)
+			if not S.Enemy:IsAlive(e.S) then
+				R.Killed += 1
+				table.remove(mobs, i)
+				table.insert(dead, { M = e.M, At = W.Now + 0.4 }) -- (the game's ragdoll isn't here: it just goes)
+				e.M:SetAttribute("Dead", true)
+			end
+		end
+		for i = #dead, 1, -1 do
+			if W.Now >= dead[i].At then
+				dead[i].M:Destroy()
+				table.remove(dead, i)
+			end
+		end
+		sync(obj.Model, model, TURRET)
+		for _, b in ipairs(batches) do W.Remote.OnClientEvent:Fire(b[1], b[2]) end
+		table.clear(batches)
+	end, R
+end
