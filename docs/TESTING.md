@@ -1521,7 +1521,11 @@ there's a 5 minute cooldown on the gamble". Tuning: `GameConfig.WaveGamble` (rul
 4. After about 1.6 s the chip is grey with "4:58" counting down. A tap shakes it no with the soft error sound; nothing
    else happens.
 5. A new admin run at wave 13, "Gamble: ready now", "Gamble: lose next", two taps: "−10 WAVES" in red, the glass
-   shatter, a heavy buzz and a shake; the card counts down to WAVE 2, START WAVE 3.
+   shatter, a heavy buzz and a shake; the card counts down to WAVE 2, START WAVE 3. Nothing gives the result away
+   while the coin spins (film it and step through the frames): the health bar keeps its old numbers until the card
+   shows the new wave, no red screen edge (Roblox's own health overlay is off, `PolishFxController`), and the result
+   chip reads "−10 WAVES" from its first frame (after a win through the chip it once showed "+5 WAVES" in red for a
+   frame). The hover tip goes away on the first tap.
 6. Leave and come back while it counts down: with real saves (published, Studio access to API services on) Stop and
    Play again; else Test > Clients and Servers: close the player's window and add a player to the same server. In a new
    admin run at wave 13 the chip shows the countdown where it was, not 5:00.
