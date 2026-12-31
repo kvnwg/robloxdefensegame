@@ -6,7 +6,8 @@
 --   Pack(st, owner) -> plan       st = CastleState; owner = only this player's parts (nil: all). plan = { V = 1, Parts = { { S =
 --       shape, X, Z, L = level, T = turn, Y = style, R = roof, D = seed, F = theme, I = Id } } in an order they can be built in,
 --       Sizes = { [shape] = { steps wide, deep } } as they were then, Shut = { way }, Open = { way } }; a way's name with the
---       parts' places in the list in place of their Ids ("3-7", "2@4")
+--       parts' places in the list in place of their Ids ("3-7", "2@4"). Front = 0..3, which way the monsters came from first
+--       (as a part's Turn; CastleService sets it), so that it can be turned to where they come from in another run
 --   Clean(plan) -> plan or nil    a copy with nothing in it but what belongs there (what comes out of a save), in an order it can be
 --       built in. A save outlives the game it was made in: a shape that is gone or has another size now, a storey too high, a
 --       place too far out, and what can't stand without those, is left out; an unknown style or roof becomes the first one.
@@ -145,6 +146,7 @@ function CastlePlan.Clean(plan)
 	end
 	if #out.Parts == 0 then return nil end
 	out.Sizes = sizesOf(out.Parts)
+	out.Front = whole(plan.Front, 0, 3) and plan.Front or nil
 	for _, k in ipairs({ "Shut", "Open" }) do
 		local list = type(plan[k]) == "table" and plan[k] or {}
 		for i = 1, MOST * 8 do
@@ -191,7 +193,7 @@ function CastlePlan.Room(plan, ix, may)
 end
 
 function CastlePlan.Turned(plan, quarters: number)
-	local out = { V = plan.V, Sizes = plan.Sizes, Parts = {}, Shut = table.clone(plan.Shut), Open = table.clone(plan.Open) }
+	local out = { V = plan.V, Sizes = plan.Sizes, Front = plan.Front and (plan.Front + quarters) % 4, Parts = {}, Shut = table.clone(plan.Shut), Open = table.clone(plan.Open) }
 	for i, p in ipairs(plan.Parts) do
 		local q = table.clone(p)
 		for _ = 1, quarters % 4 do

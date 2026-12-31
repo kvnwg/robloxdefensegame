@@ -15,6 +15,9 @@
 --   Ways(st, look, before, pause) -> info   before = CastleWays.Of the castle as it is. info = { Ways = CastleWays.Of it then,
 --       New = { way } that open, Gone = { way } that close, None = { { Id, With, Why, Pos } } where one could expect a way and there
 --       is none, Pos = { x, y, z } studs }
+--   Design(st, plan, opts) -> look          a saved castle (CastlePlan) where it would go. opts = Try's, and May(id) = may this player take that
+--       part down?, Keep = true: nothing comes down for it (it is going up already), With = {} gets the Ids of Down, Pause. look = { State = { [i] = "Here" it stands, "Now", "Later"
+--       (the castle isn't big enough yet) or "No" }, Here, Now, Later, No = how many, Down = { Id } what is in its way, Why = why that can't go }
 --   Frame(ways, way) -> { Kind = "Door" | "Ladder", CFrame, Size } where that way is in the world (front = -Z of the CFrame = out)
 --   Side(part, side) -> the same for a doorway in the middle of a side of the shape (1 front, 2 right, 3 back, 4 left)
 --   Long(part) -> studs from its left end to its right end
@@ -28,6 +31,7 @@ local Join = require(script.Parent:WaitForChild("CastleJoin"))
 local State = require(script.Parent:WaitForChild("CastleState"))
 local CastleWays = require(script.Parent:WaitForChild("CastleWays"))
 local Body = require(script.Parent:WaitForChild("CastleBody"))
+local Plan = require(script.Parent:WaitForChild("CastlePlan"))
 local MountMath = require(script.Parent:WaitForChild("MountMath"))
 local LOOK = require(Shared.Data:WaitForChild("CastleBuild")).Preview
 
@@ -150,6 +154,48 @@ function CastlePreview.Try(st, list, opts)
 	for _, p in pairs(ev.Plan.Parts) do look.Used += B.Shapes[p.Shape].Cost end
 	for _, l in ipairs({ ev.Added, ev.Moved }) do
 		for _, id in ipairs(l) do look.Parts[id] = ev.Plan.Parts[id] end
+	end
+	return look
+end
+
+function CastlePreview.Design(st, plan, opts)
+	local look = { State = {}, Here = 0, Now = 0, Later = 0, No = 0, Down = {} }
+	local pause = opts.Pause or function() end
+	if not opts.Keep then
+		local list, why = Plan.Room(plan, st.Plan, opts.May)
+		look.Down, look.Why = list or {}, why
+	end
+	local ix = Graph.Copy(st.Plan)
+	for _, id in ipairs(look.Down) do
+		Graph.Take(ix, ix.Parts[id])
+		if opts.With then opts.With[id] = true end
+	end
+	local there, used, mine = {}, 0, 0
+	for _, p in pairs(ix.Parts) do
+		there[Plan.Place(p)] = true
+		used += B.Shapes[p.Shape].Cost
+		if p.Owner == opts.Owner then mine += B.Shapes[p.Shape].Cost end
+	end
+	local left = math.min(st.Size - used, opts.Share and opts.Share - mine or math.huge)
+	local held = Graph.Stand(ix)
+	local check = { Radius = opts.Radius, Blocked = opts.Blocked, Out = held }
+	for i in ipairs(plan.Parts) do
+		pause()
+		local part = Plan.Part(plan, i)
+		local state = "Here"
+		if not there[Plan.Place(part)] then
+			part.Id = -i
+			local ok, far = Join.Check(ix, part, check)
+			state = "No"
+			if ok then
+				Graph.Put(ix, part)
+				held[part.Id] = far
+				left -= B.Shapes[part.Shape].Cost
+				state = left >= 0 and "Now" or "Later"
+			end
+		end
+		look.State[i] = state
+		look[state] += 1
 	end
 	return look
 end

@@ -190,11 +190,14 @@ function C.Open(o)
 		elseif action == "Way" then return CS:Way(me, d.Key, d.Shut)
 		elseif action == "Look" then return CS:Look(me, d.Id, d)
 		elseif action == "Undo" then return CS:Undo(me, true)
-		elseif action == "Redo" then return CS:Undo(me, false) end
+		elseif action == "Redo" then return CS:Undo(me, false)
+		elseif action == "Save" then return CS:SaveDesign(me, d.Slot)
+		elseif action == "Put" then return CS:PutUp(me, d.Slot, d.Turn, d.Clear)
+		elseif action == "Designs" then return CS:Designs(me) end
 		error("no " .. action)
 	end
 	------------------------------------------------------------ rolled things: BuildController places them (its own bar is pretend)
-	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
+	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastlePicture", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
 		"BuildController", "BuildGhost", "SightShade" }) do W.Real(name) end
 	local function stub(name, t)
 		local m = W.New("ModuleScript")
@@ -346,7 +349,7 @@ function C.Sync()
 		end
 	end
 	for _, k in ipairs({ "State", "WaveLive", "CastleUsed", "CastleSize", "CastleShut", "CastleOpen", "CastleToughFrom", "CastleNext", "CastleNextFrom", "CastleTough" }) do C.RunState:SetAttribute(k, S.State:GetAttribute(k)) end
-	for _, k in ipairs({ "CastleUndo", "CastleRedo", "CastleComing", "StructuresPlaced", "StructureLimit", "InventoryMax" }) do W.Player:SetAttribute(k, C.Me:GetAttribute(k)) end
+	for _, k in ipairs({ "CastleUndo", "CastleRedo", "CastleComing", "CastleDesign", "StructuresPlaced", "StructureLimit", "InventoryMax" }) do W.Player:SetAttribute(k, C.Me:GetAttribute(k)) end
 end
 function C.Ruins()
 	for id, rec in pairs(S.CS:State() and S.CS:State().Plan.Parts or {}) do
@@ -360,6 +363,10 @@ end
 function C.Step(s)
 	for _ = 1, math.max(math.floor((s or 1 / 60) * 60 + 0.5), 1) do
 		S.time = W.Now
+		if C.Me:GetAttribute("CastleComing") and W.Now >= (C.Ticked or 0) then -- (a design goes up in the service's own loop)
+			C.Ticked = W.Now + 0.1
+			S.tick()
+		end
 		S.flush()
 		C.Sync()
 		W.Step(1 / 60)
@@ -488,7 +495,7 @@ function C.Shot()
 	end
 	out.gui = Cockpit.Gui(W, function(o)
 		if o.ClassName ~= "ViewportFrame" then return nil end
-		local v = { boxes = {}, m = cf(o.CurrentCamera.CFrame), fov = o.CurrentCamera.FieldOfView }
+		local v = { boxes = {}, m = cf(o.CurrentCamera.CFrame), fov = o.CurrentCamera.FieldOfView, w = o.AbsoluteSize.X, h = o.AbsoluteSize.Y }
 		for _, p in ipairs(o:GetDescendants()) do if p:IsA("BasePart") and p.Transparency < 0.95 then table.insert(v.boxes, boxOf(p, 0, p.Transparency)) end end
 		table.insert(out.views, v)
 		return #out.views

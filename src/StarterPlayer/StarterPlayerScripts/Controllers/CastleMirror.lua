@@ -11,7 +11,8 @@
 --   Model(id) -> its model or nil          Broken(id) -> does it lie in ruins?
 --   Find(part) -> the model that stands exactly there, or nil
 --   Blocked(with) -> function(part) -> why or nil      what else stands there (as the server asks): turrets, the roll station
---                                 with = { [part id] = true } parts whose turrets come along
+--                                 with = { [part id] = true } parts whose turrets come along; lift = true: one's own turrets
+--                                 are in nobody's way (a design takes them up with it)
 --   Expect(list) -> token         { { Id?, To } } as CastleState.Change takes it: asked for, not there yet
 --   Settle(token, ok)             the server answered
 --   Mine(id) -> may this player change it?       Options(with) -> opts for CastleState.Try
@@ -26,6 +27,7 @@ local Graph = require(Util:WaitForChild("CastleGraph"))
 local State = require(Util:WaitForChild("CastleState"))
 local CastleWays = require(Util:WaitForChild("CastleWays"))
 local Body = require(Util:WaitForChild("CastleBody"))
+local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 
 local player = Players.LocalPlayer
 local CastleMirror = {}
@@ -181,7 +183,7 @@ function CastleMirror.Find(part)
 end
 
 local params
-function CastleMirror.Blocked(with)
+function CastleMirror.Blocked(with, lift)
 	return function(part)
 		local cf, size = Body.Hitbox(part)
 		params = params or OverlapParams.new()
@@ -197,7 +199,9 @@ function CastleMirror.Blocked(with)
 			if m and m.Parent == placed then
 				if m.PrimaryPart == p and not Body.Of(m) then
 					local host = tonumber(string.match(m:GetAttribute("ManHost") or "", "^Castle(%d+)$"))
-					if not (host and with and with[host]) then return Body.InTheWay(m) end
+					local item = lift and m:GetAttribute("Owner") == player.UserId and ItemCatalog.Get(m:GetAttribute("ItemId") or "")
+					local up = item and item.Category == "Turret"
+					if not (up or host and with and with[host]) then return Body.InTheWay(m) end
 				end
 			else
 				return "Something is in the way"

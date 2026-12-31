@@ -49,6 +49,8 @@ local Ways = require(Util:WaitForChild("CastleWays"))
 local State = require(Util:WaitForChild("CastleState"))
 local Body = require(Util:WaitForChild("CastleBody"))
 local Plan = require(Util:WaitForChild("CastlePlan"))
+local View = require(Util:WaitForChild("CastleView"))
+local SideRules = require(Util:WaitForChild("SideRules"))
 local History = require(Util:WaitForChild("CastleHistory"))
 local MountMath = require(Util:WaitForChild("MountMath"))
 local ItemModels = require(Util:WaitForChild("ItemModels"))
@@ -869,6 +871,15 @@ local function slotOf(slot)
 	return type(slot) == "number" and slot == math.floor(slot) and slot >= 1 and slot <= C.Designs and tostring(slot) or nil
 end
 
+-- CastleComing = how many parts of a design are still to come, CastleDesign = which one: "slot:quarters turned"
+local function coming(player, design)
+	local n = design and #design.Plan.Parts or 0
+	for _ in pairs(design and design.Ids or {}) do n -= 1 end
+	player:SetAttribute("CastleComing", n > 0 and n or nil)
+	player:SetAttribute("CastleDesign", n > 0 and design.Name or nil)
+	return n
+end
+
 -- the whole castle, whoever built which part of it
 function CastleService:SaveDesign(player, slot)
 	local key, all = slotOf(slot), saved(player)
@@ -876,7 +887,14 @@ function CastleService:SaveDesign(player, slot)
 	local plan = st and Plan.Pack(st)
 	if not plan or #plan.Parts == 0 then return false, "There is nothing to save yet" end
 	for _, p in ipairs(plan.Parts) do p.I = nil end
+	local from = SideRules.SpotOf(RunState, 1) -- (where the monsters come from first in this run)
+	plan.Front = from and View.Quarter(View.Heading(from.X, from.Z)) or nil
 	all[key] = plan
+	local up = designs[player.UserId]
+	if up and string.match(up.Name or "", "^%d+") == key then -- (the one that was saved there before)
+		designs[player.UserId] = nil
+		coming(player, nil)
+	end
 	return true, ("Saved: %d parts"):format(#plan.Parts), Plan.Clean(plan)
 end
 
@@ -885,15 +903,6 @@ function CastleService:Designs(player)
 	if not all then return false, "Not loaded yet" end
 	for i = 1, C.Designs do out[i] = Plan.Clean(all[tostring(i)]) or false end
 	return true, out
-end
-
--- CastleComing = how many parts of a design are still to come, CastleDesign = which one: "slot:quarters turned"
-local function coming(player, design)
-	local n = design and #design.Plan.Parts or 0
-	for _ in pairs(design and design.Ids or {}) do n -= 1 end
-	player:SetAttribute("CastleComing", n > 0 and n or nil)
-	player:SetAttribute("CastleDesign", n > 0 and design.Name or nil)
-	return n
 end
 
 local function putUp(player, plan, name, clear)
