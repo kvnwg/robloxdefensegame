@@ -3,7 +3,8 @@
 -- ManningController, PilotKit, PilotHud and TurretPilots.<Id> in the pretend client (world.luau, cockpit.luau), against the real server over a line of
 -- 50 ms: getting on and off leaves nothing behind, every press is answered at once, what the pilot sees is where the server has it, menus, no
 -- warnings; and that a turret without a way is still aimed in first person.
---   lune run tools/turrets/cockpit_tests.luau [Id...]      from the repo root (some ids: only those; all of them take minutes)
+--   lune run tools/turrets/cockpit_tests.luau [Id...] [-s<seed>]      from the repo root (some ids: only those; all of them take minutes; another
+--   seed: another hand on it, robot.luau)
 local roblox = require("@lune/roblox")
 local process = require("@lune/process")
 local W = require("./world")
@@ -11,8 +12,6 @@ local Cockpit = require("./cockpit")
 local Replay = require("./replay")
 local Enum, Vector3 = roblox.Enum, roblox.Vector3
 local DT = 1 / 60
-local WAYS = { "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman", "JackInTheBox", "HornetHive", "FrogKing" }
-if #process.args > 0 then WAYS = process.args end
 local passed, failed = 0, 0
 local function ok(cond, what, ...)
 	if cond then passed += 1 else
@@ -22,7 +21,10 @@ local function ok(cond, what, ...)
 end
 
 -- every turret with a way of its own (or those named on the command line)
-local WAYS = table.clone(require("@lune/process").args)
+local WAYS, SEED = {}, nil
+for _, a in ipairs(process.args) do
+	if a:match("^%-s%d+$") then SEED = tonumber(a:sub(3)) else table.insert(WAYS, a) end
+end
 if #WAYS == 0 then
 	for _, f in ipairs(require("@lune/fs").readDir("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots")) do table.insert(WAYS, (f:gsub("%.lua$", ""))) end
 	table.sort(WAYS)
@@ -94,6 +96,7 @@ local LOOK = {
 		local three, i = k.S.Three, k.S.Pick
 		return three and i and three[i] and three[i].CF and k.S.Open >= 1 and three[i].CF.Position or k.S:Point("Head", 0, 3, 0)
 	end,
+	GhostTrain = function(k) local S = k.S.Snake return S and S.Own and k.Now > S.Born + 0.9 and S.At + Vector3.new(0, 3, 0) end,
 	ShrinkLamp = function(k) return k.S:Point(nil, 0, 4, 0) end,
 	GiantBathtub = function(k) return k.S.Rider and k.S.Rider.CF and k.S.Rider.CF.Position or k.S:Point(nil, 0, 3, 0) end,
 	SpringGlove = function(k) return k.S:Point(nil, 0, 3, 0) end,
@@ -235,7 +238,7 @@ for _, id in ipairs(WAYS) do
 		Cockpit.Screen(W, touch and roblox.Vector2.new(PHONE.X, PHONE.Y) or roblox.Vector2.new(1280, 720)) -- (the picture is framed by it)
 		local R, run = start(id)
 		run(1)
-		local P = Cockpit.On(W, R, how, { Touch = touch })
+		local P = Cockpit.On(W, R, how, { Touch = touch, Seed = SEED })
 		local words, worst, buried, frames, hidden = #P.Words, 0, 0, 0, {}
 		best[how] = 0
 		run(12, function()

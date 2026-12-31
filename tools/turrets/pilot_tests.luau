@@ -1361,6 +1361,122 @@ if table.find(WAYS, "ShrinkLamp") then
 	clean(W, "shrink lamp")
 end
 
+if table.find(WAYS, "GhostTrain") then
+	print("a train and its loops")
+	local W = world("GhostTrain")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	-- the sums: once round a circle of 9 studs
+	local function round(r, turn)
+		local S = M.Rails(V3(r, 0, 0), 0, P)
+		local first
+		for i = 1, 400 do
+			local a = i / 400 * turn
+			if M.Lay(S, V3(r * math.cos(a), 0, r * math.sin(a)), P) then first = first or M.Loop(S, P.Close, P) end
+			if first then break end
+		end
+		return S, first
+	end
+	local S, first = round(9, math.pi * 2)
+	ok(first ~= nil, "once round closes a loop")
+	local x, z, area, wide = M.Land(S, first)
+	ok(math.abs(x) < 1.5 and math.abs(z) < 1.5 and area > 200 and area < 270 and near(wide, 9, 1.5), "the land in it: %.0f square studs", area)
+	ok(M.Inside(S, first, 0, 0) and M.Inside(S, first, 5, -4) and not M.Inside(S, first, 12, 0) and not M.Inside(S, first, 8, 8), "who is in it")
+	ok(select(2, round(9, math.pi * 1.5)) == nil, "three quarters round: open")
+	S = M.Rails(V3(0, 0, 0), 0, P)
+	local far, straight = 0, false
+	for i = 1, 600 do -- a hand that points off the edge for 10 seconds
+		local nx, nz = M.Drive(S, 0, P.Fast, 1 / 60, P, 0, 0, 80)
+		if M.Lay(S, V3(nx, 0, nz), P) and M.Loop(S, P.Close, P) then straight = true end
+		far = math.max(far, math.sqrt(nx * nx + nz * nz))
+	end
+	ok(far < 81 and far > 60, "at the end of its reach it comes round by itself (%.1f studs out)", far)
+	ok(#S.Trail <= P.Track / P.Lay + 1, "and the old track goes")
+
+	local list = crowd(W, 14, 1e12, V3(0, 0, -30))
+	local apart = W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(30, 0, -60) })
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local l = {} for _, e in ipairs(got) do if e[1] == name then table.insert(l, e) end end return l end
+	local no = 0
+	local function at(x, z) no += 1 send(W, "ManPilot", W.Player, no, x - t.CFrame.X, z - t.CFrame.Z) end
+	-- round and round x, z for so many seconds, as its pilot's client does
+	local function loops(x, z, r, seconds, speed)
+		local a, last = math.pi / 2, 0
+		steps(W, seconds, function(dt)
+			a += speed / r * dt
+			last += dt
+			if last >= 0.05 then last = 0 at(x + r * math.cos(a), z + r * math.sin(a)) end
+		end)
+	end
+	steps(W, 0.5)
+	ok(#all("Depart") == 0 and act.Snake == nil, "it waits for your hand")
+	at(1, 1)
+	steps(W, 0.3)
+	ok(#all("Depart") == 1 and act.Snake ~= nil and act.Obj.Model:GetAttribute("Act_Cars") == P.Wagons[1], "off it goes, with %d wagons", P.Wagons[1])
+	-- a client that says it is far away
+	local from = act.Snake.At
+	at(60, -30)
+	steps(W, 0.5)
+	local went = (act.Snake.At - from).Magnitude
+	ok(went <= P.Fast * 1.15 * 0.6 + 0.5 and went > 5, "never faster than it can go (%.0f studs in half a second)", went)
+	steps(W, 1.5)
+	local function lost(m) return m.MaxHealth - m.Health end
+	table.clear(got)
+	local skill, before = W.Pilots:Of(W.Player).Skill, lost(apart)
+	loops(0, -30, 10, 4.6, 30)
+	local l = all("Loop")
+	ok(#l >= 1 and #l <= 2, "round them once: a loop (%d)", #l)
+	ok(l[1] and l[1][4] >= 10 and l[1][5] > 0.6, "with %d in it, a good one (%.2f)", l[1] and l[1][4] or 0, l[1] and l[1][5] or 0)
+	ok(W.Pilots:Of(W.Player).Skill > skill, "that counts")
+	local hurt, runs = 0, 0
+	for _, m in ipairs(list) do if lost(m) > 0 then hurt += 1 end end
+	ok(hurt >= 10 and lost(apart) == before, "who is in it is haunted (%d), who isn't isn't", hurt)
+	for _, e in ipairs(all("Hit")) do runs += #e[2] end
+	-- the same ones over and over are worth less
+	loops(0, -30, 10, 5, 30)
+	l = all("Loop")
+	local again, less = 0, 0
+	for i = 2, #l do
+		if l[i - 1][5] > 0.6 and l[i].At - l[i - 1].At < P.Dizzy - 0.1 then
+			again += 1
+			if l[i][5] <= 0.35 then less += 1 end
+		end
+	end
+	ok(again >= 1 and less == again, "the same ones again at once: less (%d of %d)", less, again)
+	-- through the middle of them: run over
+	table.clear(got)
+	for i = 0, 40 do
+		at(0, -48 + i * 1.5)
+		steps(W, 0.05)
+	end
+	for _, e in ipairs(all("Hit")) do runs += #e[2] end
+	ok(runs >= 5, "it runs over who is in its way (%d)", runs)
+	loops(0, -30, 7, 6, 30)
+	ok((act.Obj.Model:GetAttribute("Act_Cars") or 0) > P.Wagons[1] and act.Obj.Model:GetAttribute("Act_Cars") <= P.Wagons[2], "more wagons (%s)",
+		tostring(act.Obj.Model:GetAttribute("Act_Cars")))
+	-- round nobody
+	table.clear(got)
+	loops(-40, -20, 9, 4, 30)
+	l = all("Loop")
+	ok(#l >= 1 and l[#l][4] == 0 and l[#l][5] == 0, "round nobody: nobody got on")
+	-- the hand rests: it ends, the turret goes on by itself
+	steps(W, 3.6)
+	ok(act.Snake == nil and act.Obj.Model:GetAttribute("Act_Nose") == nil and act.Obj.Model:GetAttribute("Act_Cars") == nil, "a hand that rests: it is gone")
+	table.clear(got)
+	steps(W, 14)
+	ok(#all("Horn") >= 1 and #all("Ghosts") >= 1, "and the turret sends its own again")
+	at(3, 1)
+	steps(W, 0.3)
+	ok(act.Snake ~= nil, "a hand again: there it is")
+	W.Man:Dismount(W.Player)
+	steps(W, 0.3)
+	ok(act.Snake == nil and act.Obj.Model:GetAttribute("Act_Nose") == nil, "off: it is gone")
+	clean(W, "ghost train")
+end
+
 if table.find(WAYS, "Mousetrap") then
 	print("greed")
 	local W = world("Mousetrap")

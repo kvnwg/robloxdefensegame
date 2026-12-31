@@ -129,6 +129,87 @@ function PilotMoves.BestHoop(points, P): (number, number, number, number)
 	return best, bx, bz, br
 end
 
+-- A train on a track that is laid as it goes: S = { At (where its nose is), Yaw, V (studs a second), Trail (the points it came by, about P.Lay studs
+-- apart, the last one the newest), Gone (studs in all), Mark (from this point of the trail on its track counts for a loop) }.
+function PilotMoves.Rails(at: Vector3, yaw: number, P)
+	return { At = at, Yaw = yaw, V = P.Speed, Trail = { at }, Gone = 0, Mark = 1 }
+end
+-- it is here now: true when that is another point of the trail
+function PilotMoves.Lay(S, at: Vector3, P): boolean
+	local last = S.Trail[#S.Trail]
+	S.Gone += (at - S.At).Magnitude
+	S.At = at
+	if (at - last).Magnitude < P.Lay then return false end
+	table.insert(S.Trail, at)
+	if #S.Trail * P.Lay > P.Track then
+		table.remove(S.Trail, 1)
+		S.Mark = math.max(S.Mark - 1, 1)
+	end
+	return true
+end
+-- Drives on for dt seconds: turns towards `want` (yaw), wider the faster it goes. At the end of its reach (limit studs round fx, fz) it goes round
+-- along the edge while your hand pulls it out, and never turns back over it.
+local function short(d: number): number return (d + math.pi) % (2 * math.pi) - math.pi end
+function PilotMoves.Drive(S, want: number, speed: number, dt: number, P, fx: number, fz: number, limit: number): (number, number)
+	S.V += math.clamp(speed - S.V, -P.Brake * dt, P.Steam * dt)
+	local x, z = S.At.X - fx, S.At.Z - fz
+	local far = math.max(math.sqrt(x * x + z * z), 1e-3)
+	local rx, rz = x / far, z / far
+	local dx, dz = -math.sin(want), -math.cos(want)
+	local over = (far - (limit - P.Bend)) / P.Bend
+	if over > 0 and dx * rx + dz * rz > 0 then
+		if not S.Side then -- (the way round it leans already, or your hand does)
+			local hx, hz = -math.sin(S.Yaw), -math.cos(S.Yaw)
+			S.Side = (hz + 1.5 * dz) * rx - (hx + 1.5 * dx) * rz >= 0 and 1 or -1
+		end
+		want = math.atan2(rz * S.Side + rx * over, rz * over - rx * S.Side)
+	else
+		S.Side = nil
+	end
+	local d = short(want - S.Yaw)
+	if over > 0 and math.abs(d) > 2 then
+		local home = short(math.atan2(rx, rz) - S.Yaw)
+		if d * home < 0 then d += home > 0 and 2 * math.pi or -2 * math.pi end
+	end
+	local most = S.V / (P.Tight * math.max(S.V / P.Speed, 0.6)) * dt
+	S.Yaw += math.clamp(d, -most, most)
+	return S.At.X - math.sin(S.Yaw) * S.V * dt, S.At.Z - math.cos(S.Yaw) * S.V * dt
+end
+-- Does its newest point close a loop: within `near` studs of the track it laid before (not the last P.Skip studs)? -> the first point of it, or nil
+function PilotMoves.Loop(S, near: number, P): number?
+	local T = S.Trail
+	local at = T[#T]
+	for i = #T - math.ceil(P.Skip / P.Lay), S.Mark + 1, -1 do
+		if PilotMoves.Off(at.X, at.Z, T[i - 1].X, T[i - 1].Z, T[i].X, T[i].Z) <= near then return i end
+	end
+	return nil
+end
+-- the land inside: the middle, square studs, and studs from the middle to the furthest point of the track
+function PilotMoves.Land(S, first: number): (number, number, number, number)
+	local T = S.Trail
+	local n, x, z, area = #T, 0, 0, 0
+	for i = first, n do
+		local a, b = T[i], T[i < n and i + 1 or first]
+		area += a.X * b.Z - b.X * a.Z
+		x, z = x + a.X, z + a.Z
+	end
+	local c = n - first + 1
+	x, z = x / c, z / c
+	local r = 0
+	for i = first, n do r = math.max(r, math.sqrt((T[i].X - x) ^ 2 + (T[i].Z - z) ^ 2)) end
+	return x, z, math.abs(area) / 2, r
+end
+function PilotMoves.Inside(S, first: number, x: number, z: number): boolean
+	local T, inside = S.Trail, false
+	local j = #T
+	for i = first, #T do
+		local a, b = T[i], T[j]
+		if (a.Z > z) ~= (b.Z > z) and x < (b.X - a.X) * (z - a.Z) / (b.Z - a.Z) + a.X then inside = not inside end
+		j = i
+	end
+	return inside
+end
+
 -- where each note of a tune { pitch, length } begins, and where the last one ends
 function PilotMoves.Beats(tune): { number }
 	local at, list = 0, {}

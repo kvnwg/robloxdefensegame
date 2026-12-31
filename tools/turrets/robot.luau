@@ -627,6 +627,73 @@ function Brains.GenieLamp(W, obj, how, rng)
 end
 
 -- floods the thick of them, slides to where the next hop gets the most and hops as soon as it can; an average hand is slower and wide of it
+-- Ghost Train: drives round the thickest of them until the track closes, then on to the next. (It has the train, as the pilot's client does.)
+function Brains.GhostTrain(W, obj, how, rng)
+	local V, M = W.req("ReplicatedStorage/Shared/Util/PilotMoves"), W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local S, last, mid, r, side, swept, before, lookAt, off = nil, nil, nil, 9, 1, 0, nil, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if not t.Snake then
+			S = nil
+			return { X = 1 + (now * 3) % 2, Y = 1 } -- (a hand on the mouse)
+		end
+		if not S then S, last, mid = V.Rails(t.Snake.At, t.Snake.Yaw, P), now, nil end
+		local real = W.Nose -- (cockpit.luau: a real client drives it)
+		if real then
+			S.At, S.Yaw = W.V3(real.At.X, real.At.Y, real.At.Z), real.Yaw
+			S.Closed = S.Real ~= nil and real.Mark > S.Real
+			S.Real = real.Mark
+		end
+		local dt = math.clamp(now - last, 0, 0.1)
+		last = now
+		if not mid and now >= lookAt then
+			lookAt = now + 0.1
+			local points = {}
+			for _, m in ipairs(t:Seen(t.Range - 14)) do if now >= (t.Snake.Dizzy[m] or 0) - 1 then table.insert(points, m.Position) end end
+			local best = V.Spots(points, 9, 1)[1]
+			if best then
+				-- they walk on until the track is closed
+				local on = W.V3(t.Foot.X - best.X, 0, t.Foot.Z - best.Z)
+				mid = W.V3(best.X, 0, best.Z) + (on.Magnitude > 6 and on.Unit * (perfect and 4 or 2) or on * 0)
+				if not perfect then mid += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 9 end
+				r, swept, before = perfect and 9 or 8 + 4 * rng:NextNumber(), 0, nil
+				local to = mid - S.At
+				local dir = M.Dir(S.Yaw)
+				side = -dir.Z * to.X + dir.X * to.Z > 0 and 1 or -1 -- (the middle on its right: clockwise)
+			end
+		end
+		local want, fast = S.Yaw, false
+		if mid then
+			local rel = W.V3(S.At.X - mid.X, 0, S.At.Z - mid.Z)
+			local far = math.max(rel.Magnitude, 0.1)
+			local out = rel / far
+			local round = W.V3(-out.Z, 0, out.X) * side
+			if far > r * 1.5 then
+				fast = perfect
+				want = M.Yaw(-out + round * math.min(r / far, 0.9) * 1.1)
+			else
+				local a = math.atan2(out.Z, out.X)
+				if before then swept += M.Wrap(a - before) * side end
+				before = a
+				want = M.Yaw(round + out * math.clamp((r - far) / 5, -0.8, 0.8) + out * (swept > 5.4 and 0.9 or 0))
+				if swept > 7.6 or S.Closed then mid = nil end
+			end
+			if not perfect and now >= off then off = now + 0.3 end
+			if not perfect then want += 0.35 * math.sin(now * 5.3) end
+		end
+		if real then return { X = 1, Y = 1, Go = want, Down = fast } end
+		local x, z = V.Drive(S, want, fast and P.Fast or P.Speed, dt, P, t.Foot.X, t.Foot.Z, t.Range - 1)
+		S.Closed = false
+		if V.Lay(S, W.V3(x, S.At.Y, z), P) then
+			local first = V.Loop(S, P.Close, P)
+			if first and select(3, V.Land(S, first)) >= P.Small then S.Mark, S.Closed = #S.Trail, true end
+		end
+		return { X = S.At.X - t.Foot.X, Y = S.At.Z - t.Foot.Z, Down = fast }
+	end
+end
 -- Shrink Lamp: presses in the middle of the best ring there is and pulls it open.
 function Brains.ShrinkLamp(W, obj, how, rng)
 	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")

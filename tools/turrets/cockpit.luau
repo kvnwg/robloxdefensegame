@@ -295,6 +295,7 @@ function Cockpit.On(W, R, how, o)
 		local k = P.K
 		late += dt
 		if late < (o.Wait or 0.5) then return end -- (a moment to look round)
+		R.S.Nose = k.S.Snake and k.S.Snake.Own and not k.S.Snake.Ends and k.S.Snake or nil -- (Ghost Train: where the train is, is the client's word)
 		local h = think(R.S.Clock(), dt)
 		if not h then return end
 		local px = o.Touch and cam.Touch or cam.Mouse
@@ -309,6 +310,14 @@ function Cockpit.On(W, R, how, o)
 			local gx, gz, look = h.X - k.Glide.X, h.Y - k.Glide.Z, PilotMath.Dir(k.Glide.Look)
 			dx = (gx * -look.Z + gz * look.X) / k.P.Glide[1] / px * ease
 			dy = -(gx * look.X + gz * look.Z) / k.P.Glide[2] / (px * cam.Pitch) * ease
+		elseif k.P.Rein then -- (a hand that pulls, seen from above)
+			local my = k.My
+			if my.Aim and h.Go then
+				local to, look = PilotMath.Dir(h.Go) * k.P.Rein, PilotMath.Dir(my.Look)
+				local gx, gz = to.X - my.Aim.X, to.Z - my.Aim.Z
+				dx = (gx * -look.Z + gz * look.X) / k.P.Glide[1] / px * ease
+				dy = -(gx * look.X + gz * look.Z) / k.P.Glide[2] / (px * cam.Pitch) * ease
+			else dx = 3 end
 		elseif k.P.Pointer == "Yaw" then
 			dx = PilotMath.Wrap(k.Yaw - h.X) / px * ease
 		elseif k.P.Pointer == "Point" then
