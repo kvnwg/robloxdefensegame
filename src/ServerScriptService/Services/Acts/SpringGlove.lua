@@ -2,6 +2,7 @@
 -- it went for; that one flies back and knocks into those behind it, who take the rest of the punch when it lands.
 -- Shows: Punch(where to, seconds it pulls back, seconds it shoots out); Pow(where the glove hit, or false: nobody);
 --   Crash(where the monster landed, how many it knocked into).
+local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
 local V3 = Vector3.new
 local SpringGlove = {}
 
@@ -33,6 +34,10 @@ function SpringGlove.Act(t)
 	local A = t.A
 	local target, aim = t:Pick("First")
 	if not aim then return nil end
+	if not target then -- (its gunner points at the ground: whoever is nearest there)
+		target = ActAim.Grab(t, aim, A.Grab)
+		aim = target and target.Position or aim
+	end
 	t:Aim(aim)
 	local fly = math.max((aim - t.Pos).Magnitude / A.Speed, 0.05)
 	-- ahead of a walking monster

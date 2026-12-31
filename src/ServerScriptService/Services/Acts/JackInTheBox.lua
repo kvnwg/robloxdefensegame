@@ -2,6 +2,7 @@
 -- (sooner with monsters at its feet, or when its gunner lets go) all it saved up goes into the pop over the thickest crowd.
 -- Shows: Note(which, where it lands, seconds in the air); Pop(where, studs round it, seconds until Jack is there, 0 to 1 of the
 --   tune played, monsters that run).
+local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
 local V3 = Vector3.new
 local JackInTheBox = {}
 
@@ -48,6 +49,8 @@ function JackInTheBox.Act(t, now)
 	if not t:Manned() then
 		local seen = t:Seen()
 		if #seen > 0 then m = seen[t.Rng:NextInteger(1, #seen)] end
+	elseif not m then -- (its gunner points at the ground: whoever is nearest there)
+		m = ActAim.Grab(t, aim, A.Radius[1])
 	end
 	local at = m and m.Position + (m.Facing and not m.Target and m.Facing * (m.Speed * A.Fly) or Vector3.zero) or aim
 	local which = t.At

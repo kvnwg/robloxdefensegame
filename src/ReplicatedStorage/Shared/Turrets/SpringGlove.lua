@@ -17,6 +17,7 @@ return {
 		Speed = 110,    -- studs a second it shoots out
 		Fist = 0.6,     -- the share of a punch the monster it hits takes; the rest goes to those it lands among
 		Wide = 1.6,     -- the glove, studs from its middle
+		Grab = 5,       -- manned: it takes whoever is this near to where the gunner points
 		Throw = 11,     -- studs the monster flies back (paid from its Grit)
 		Arc = 2.6,      -- how high
 		Air = 0.4,      -- seconds in the air
