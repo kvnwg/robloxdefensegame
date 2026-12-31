@@ -52,7 +52,7 @@ return {
 		Views = { Bridge = { Pitch = 14 }, Stairs = { Yaw = 235 } },
 	},
 	Side = { Button = 52, TouchButton = 46, Tick = 78, TickTurn = 56, Size = 118 },
-	Words = { Size = 22, TouchSize = 17, Each = 0.045, Grow = 0.16, Gap = 0.3, Up = 26 }, -- a line at the part: its words come one after the other
+	Words = { Size = 22, TouchSize = 17, Each = 0.045, Grow = 0.16, Gap = 0.36, Up = 26 }, -- a line at the part: its words come one after the other
 	Mark = { Size = 44, Apart = 52 }, -- a way that can be tapped; so far apart on the screen, whatever the camera does
 	Handle = { Size = 58, Below = 74, Finger = 78 }, -- phone: the grip under the ghost; the ghost stands this far over the finger
 	-- pictures of small squares, white with an ink edge (the icon pack has none of these)

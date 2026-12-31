@@ -225,6 +225,59 @@ do
 	check(told({ Shape = "TowerRound", X = 2, Z = 2, Level = 1, Turn = 0 }, P.Why.Shaft), "a round tower on four square ones: no ladder")
 end
 
+---------------------------------------------------------------- turned where it stands, with all it holds
+do
+	local turned, refused = 0, 0
+	for seed = 1, 40 do
+		local _, list = Build(seed * 97, 24, { High = 0.45 })
+		local st = mirror(list)
+		for _, p in ipairs(list) do
+			local by = random(1, B.Shapes[p.Shape].Slant and 7 or 3)
+			local moves, look = P.Turn(st, p.Id, by, {})
+			check(#moves == 1 + #Graph.With(st.Plan, p.Id), "all it holds comes along")
+			check(st.Plan.Parts[p.Id] == p, "nothing is changed by asking")
+			if look.Ok then
+				turned += 1
+				local shape, turn = Join.Turned(p.Shape, p.Turn, by)
+				local first
+				for _, m in ipairs(moves) do if m.Id == p.Id then first = m.To end end
+				check(first.Shape == shape and first.Turn == turn and first.Level == p.Level, "turned, on its storey")
+				local x, _, z = G.Centre(p)
+				local x2, _, z2 = G.Centre(first)
+				check(math.abs(x - x2) <= (LOOK.TurnReach + 1) * STEP and math.abs(z - z2) <= (LOOK.TurnReach + 1) * STEP, "about where it was")
+				check(count(look.Plan.Parts) == #list and #Graph.Fall(look.Plan) == 0, "nothing is lost, nothing hangs in the air")
+			else
+				refused += 1
+				check(type(look.Why) == "string", "or why not")
+			end
+		end
+	end
+	check(turned > 300 and refused > 20, "enough of both: " .. turned .. " / " .. refused)
+	-- where a door in a side would be: on that side, in its middle
+	for turn = 0, 3 do
+		for side = 1, 4 do
+			local part = { Id = 1, Shape = "Room", X = 0, Z = 0, Level = 1, Turn = turn }
+			local f = P.Side(part, side)
+			local x, _, z = G.Centre(part)
+			local d = f.CFrame.Position - R.V3(x, f.CFrame.Position.Y, z)
+			local lx, lz = 0, 0
+			for i = 1, 4 do if G.LocalSide(i, turn) == side then lx, lz = ({ 0, 1, 0, -1 })[i], ({ -1, 0, 1, 0 })[i] end end
+			check(d.X * lx + d.Z * lz > 6 and math.abs(d.X * lz) + math.abs(d.Z * lx) < 0.01, "side " .. side .. " turned " .. turn)
+		end
+	end
+	-- may a way be changed?
+	local st = mirror({ { Id = 1, Shape = "Room", X = 0, Z = 0, Level = 0, Turn = 0, Owner = 1 }, { Id = 2, Shape = "Room", X = 8, Z = 0, Level = 0, Turn = 0, Owner = 2 } })
+	local ways = Ways.Of(st.Plan, st.Shut, st.Open)
+	local key
+	for k, w in pairs(ways.ByKey) do if w.Kind == "Door" and w.B then key = k end end
+	local function mine(who) return function(id) return st.Plan.Parts[id].Owner == who end end
+	check(key and State.CanWay(st, ways, key, true, mine(1)) and State.CanWay(st, ways, key, true, mine(2)), "either side may wall it up")
+	check(not State.CanWay(st, ways, key, true, mine(3)), "nobody else")
+	check(next(st.Shut) == nil, "asking changes nothing")
+	check(State.CanWay(st, ways, "1@3", false, mine(1)) and not State.CanWay(st, ways, "1@3", false, mine(2)), "a door to the outside: only one's own part")
+	check(not State.CanWay(st, ways, "9@3", false) and not State.CanWay(st, ways, "x", false) and not State.CanWay(st, ways, nil, false), "nothing there")
+end
+
 ---------------------------------------------------------------- cost
 do
 	local ix, list = Build(4242, 60, { High = 0.5 })

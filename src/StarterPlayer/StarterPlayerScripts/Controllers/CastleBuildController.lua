@@ -701,7 +701,12 @@ local function words()
 	if not at and p then at = Ghost.Centre(p, 3) end
 	if at then
 		local s, on = toScreen(at)
-		if on then return ui.WordsAt(s) end
+		if on then
+			local mid = at - Vector3.new(0, LEVEL / 2, 0)
+			local wide = (toScreen(mid + workspace.CurrentCamera.CFrame.RightVector * (p and Preview.Long(p) or 9) * 0.62) - toScreen(mid)).Magnitude
+			local m = toScreen(mid)
+			return ui.WordsAt(s, { m.X - wide, m.X + wide, m.Y })
+		end
 	end
 	local vp = workspace.CurrentCamera.ViewportSize
 	ui.WordsAt(Vector2.new(vp.X / 2, vp.Y))
@@ -754,9 +759,10 @@ local function step(dt)
 		ui.Marks(list)
 	end
 	if ui.IsTouch() then
-		local good = R ~= nil and R.Ok and #R.Send > 0
-		if good ~= S.TickSig then
-			S.TickSig = good
+		local good = not S.Hand and (R ~= nil and R.Ok and #R.Send > 0) -- (nil: nothing in the hand)
+		if S.Hand then good = nil end
+		if tostring(good) ~= S.TickSig then
+			S.TickSig = tostring(good)
 			ui.Tick(good)
 		end
 		local move, pull
@@ -871,6 +877,20 @@ local function others(off)
 	end
 end
 
+-- phones: the tick stands where the jump button is, so there is no jumping while one builds (which hides that button)
+local jumper = nil -- { humanoid, could it jump before }
+local function jumping(on)
+	if on and jumper then
+		pcall(function() jumper[1]:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumper[2]) end)
+		jumper = nil
+	elseif not on and not jumper then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not hum then return end
+		jumper = { hum, hum:GetStateEnabled(Enum.HumanoidStateType.Jumping) ~= false }
+		pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false) end)
+	end
+end
+
 function Controller.Open(shape)
 	if S or not Controller.On() or not canBuild() or not request then return end
 	Mirror.Listen()
@@ -878,6 +898,7 @@ function Controller.Open(shape)
 	if UIS.PreferredInput == Enum.PreferredInput.Touch then
 		local vp = workspace.CurrentCamera.ViewportSize
 		S.Aim = Vector2.new(vp.X / 2, vp.Y * 0.42)
+		jumping(false)
 	end
 	player:SetAttribute("CastleBuilding", true)
 	others(true)
@@ -901,6 +922,7 @@ function Controller.Close()
 	ui.Words(nil)
 	ui.Show(false)
 	others(false)
+	jumping(true)
 	player:SetAttribute("CastleBuilding", nil)
 	sfx("BuildClose")
 end

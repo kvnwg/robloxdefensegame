@@ -38,10 +38,10 @@ local key = Grid.Key
 local CastlePreview = {}
 
 CastlePreview.Why = {
-	Corner = "No door at the corner: one step in",
+	Corner = "No door at the corner: move it in a bit",
 	Ladder = "A ladder is in the way of a door",
 	Shaft = "No room for a ladder up",
-	Walk = "No door onto the walk: one step in",
+	Walk = "No door here: move it in a bit",
 	Up = "No way in here yet",
 }
 local WHY = CastlePreview.Why

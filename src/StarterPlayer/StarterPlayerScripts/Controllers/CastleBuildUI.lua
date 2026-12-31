@@ -106,7 +106,7 @@ function CastleBuildUI.Create(on)
 	local safe = new("ScreenGui", { Name = "CastleBuildSafe", ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets }, pg) -- (empty: it only says where a phone's screen is safe)
 	local ui = { Gui = gui }
 	local touch, k = false, 1 -- how it is laid out now
-	local held, act = nil, nil
+	local held, act, ticked = nil, nil, nil
 
 	local function frame(name, props, parent)
 		local p = { Name = name, BackgroundColor3 = C.Panel, BorderSizePixel = 0 }
@@ -168,7 +168,7 @@ function CastleBuildUI.Create(on)
 	------------------------------------------------------------ the size
 	local size = frame("Size", { BackgroundTransparency = 1 })
 	local number = UIKit.label(size, { Name = "Left", Max = 60, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5 })
-	local word = UIKit.label(size, { Name = "Word", Text = "LEFT", Max = 15, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.TextDim, ZIndex = 5 })
+	local word = UIKit.label(size, { Name = "Word", Text = "PARTS LEFT", Max = 15, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.TextDim, ZIndex = 5 })
 	local track = frame("Track", { BackgroundColor3 = C.Well }, size)
 	UIKit.corner(track, T.Radius.XS)
 	UIKit.stroke(track, T.Stroke.Outline, C.Ink)
@@ -263,7 +263,6 @@ function CastleBuildUI.Create(on)
 		put(word, 0, big - 3, numW, h * 0.2)
 		put(track, numW * 0.2, h - math.max(8, 10 * k), numW * 0.8, math.max(6, 8 * k))
 		local x, y = x0 + w + SP.M * k, y0 + (h - side) / 2
-		turn.Visible = not touch
 		if not touch then
 			put(turn, x, y, side, side)
 			x += side + SP.S
@@ -286,7 +285,8 @@ function CastleBuildUI.Create(on)
 			local mine = id == "Take" and aw * 1.35 or aw
 			put(e.Button, ax, pad, mine, card)
 			ax += mine + gap
-			regl(e.Button, e.Glyph, card * 0.36, { Position = UDim2.new(0.5, 0, 0.36, 0) })
+			regl(e.Button, e.Glyph, card * 0.36, { Position = UDim2.new(0.5, 0, touch and 0.3 or 0.36, 0) })
+			e.Label.Position = UDim2.new(0.5, 0, 1, touch and -5 or -8)
 		end
 		-- floors: beside the left edge, over the thumb
 		local fw, fh = side + pad * 2, side * 2 + pad * 2 + 48
@@ -299,16 +299,15 @@ function CastleBuildUI.Create(on)
 		local dg = regl(down, "Up", side * 0.52)
 		dg.Rotation = 180
 		-- phone: the tick where the jump button was
-		tick.Visible = touch
 		if touch then
 			put(tick, W - right - SP.M - SIDE.Tick, H - SIDE.Tick - h - foot - SP.L, SIDE.Tick, SIDE.Tick)
 			regl(tick, "Tick", SIDE.Tick * 0.52, { EdgeColor = C.GreenDeep })
-			turn.Visible = true
 			put(turn, W - right - SP.M - SIDE.Tick - SP.S - SIDE.TickTurn, H - SIDE.TickTurn - h - foot - SP.L, SIDE.TickTurn, SIDE.TickTurn)
 			regl(turn, "Turn", SIDE.TickTurn * 0.5)
 		end
 		local inset = vp.Y * BUILD.Work.Pointer
 		cross.Position = UDim2.fromOffset(W / 2, inset)
+		ui.Tick(ticked)
 		ui.Hold(held)
 		lineText = nil
 	end
@@ -392,6 +391,9 @@ function CastleBuildUI.Create(on)
 	end
 
 	function ui.Tick(state) -- true: it goes here; false: not here; nil: nothing in hand
+		ticked = state
+		tick.Visible = touch and state ~= nil -- (nothing in hand: nothing to place, nothing to turn)
+		turn.Visible = not touch or state ~= nil
 		tick.BackgroundColor3 = state and C.Green or C.NeutralDeep
 		local g = tick:FindFirstChild("Glyph")
 		if g then paint(g, state and WHITE or C.TextFaint) end
@@ -424,12 +426,18 @@ function CastleBuildUI.Create(on)
 			TweenService:Create(s, TweenInfo.new(WORDS.Grow, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, (i - 1) * WORDS.Each), { Scale = 1 }):Play()
 		end
 	end
-	function ui.WordsAt(p)
+	function ui.WordsAt(p, side) -- over the point p; no room there: beside the part (side: { left, right, middle } on the screen)
 		if not line.Visible then return end
 		local vp = gui.AbsoluteSize
 		local half = line.Size.X.Offset / 2
 		-- (never over the shelf, never out of the screen)
-		line.Position = UDim2.fromOffset(math.clamp(p.X, half + SP.M, math.max(vp.X - half - SP.M, half + SP.M)), math.clamp(p.Y - WORDS.Up * k, 92, rest[shelf][2] - 56 * k))
+		local top = touch and 78 or 92 -- (the wave card)
+		if side and p.Y - WORDS.Up * k < top then
+			local x = side[2] + half + SP.M
+			if x + half > vp.X - SP.M then x = side[1] - half - SP.M end
+			p = Vector2.new(x, math.max(side[3], top) + WORDS.Up * k)
+		end
+		line.Position = UDim2.fromOffset(math.clamp(p.X, half + SP.M, math.max(vp.X - half - SP.M, half + SP.M)), math.clamp(p.Y - WORDS.Up * k, top, rest[shelf][2] - 56 * k))
 	end
 	function ui.Nope() -- one wanted to place it all the same
 		local s = line:FindFirstChildOfClass("UIScale") or new("UIScale", { Scale = 1 }, line)
@@ -439,6 +447,12 @@ function CastleBuildUI.Create(on)
 
 	function ui.Grips(move, pull)
 		moveGrip.Visible, pullGrip.Visible = move ~= nil, pull ~= nil
+		if move then -- (never over the shelf and the name on it, never off the screen)
+			local vp, r = gui.AbsoluteSize, HANDLE.Size / 2 + SP.XS
+			local low = rest[shelf][2] - (SH.Up + 30) * k - r
+			move = Vector2.new(math.clamp(move.X, r, vp.X - r), math.clamp(move.Y, r, low))
+			if pull then pull = Vector2.new(math.clamp(pull.X, r, vp.X - r), math.clamp(pull.Y, r, low)) end
+		end
 		if move then moveGrip.Position = UDim2.fromOffset(move.X, move.Y) end
 		if pull then pullGrip.Position = UDim2.fromOffset(pull.X, pull.Y) end
 	end
