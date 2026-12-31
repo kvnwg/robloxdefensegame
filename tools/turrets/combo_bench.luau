@@ -1,0 +1,148 @@
+--!nocheck
+-- combo_bench.luau: what a combo is worth (Services.Combos; aims: docs/design-review/castle/COMBOS.md part 6). The same turret fights the same
+-- hordes with GameConfig.Combos on and off, beside the one that brings the coat (that one hurts nobody, it only does its thing).
+--   lune run tools/turrets/combo_bench.luau <giver> <taker> [-s<seeds>] [-v]     from the repo root
+--   lune run tools/turrets/combo_bench.luau all [-s<seeds>] [-f<from which>]    the list below
+--   WeatherJar:Thunder = what its player chose (Act.Ask). giver: a turret, or Tar, Water, Ice: a room that puts its coat on whoever is before the wall (part 2 of the plan)
+-- For wall heights 0, 8 and 24: bench.luau's horde. Limits: at least 1.1 times and at most 1.3 (two combos 1.6) on average; monsters are not
+-- held, slowed or moved more than without (a tenth more is luck).
+local process = require("@lune/process")
+local H = require("./harness")
+local DT = 1 / 30
+local ROOMS = { Tar = { "Tarred", 9, 10 }, Water = { "Wet", 6, 16 }, Ice = { "Frosted", 7, 16 } } -- coat, every so many seconds, studs before the wall
+-- giver, taker, how much more at most (nil: 1.3)
+local LIST = {
+	{ "SnowballRoller", "LogRoller" }, { "SnowballRoller", "RockGoat" }, { "SnowballRoller", "GiantYoYo" }, { "SnowballRoller", "Mousetrap" },
+	{ "Ice", "LogRoller" }, { "Ice", "RockGoat" }, { "Ice", "FrogKing" }, { "SnowGlobe", "MoonWinch" },
+	{ "Tar", "GiantToaster" }, { "Tar", "HotPotato" },
+	{ "GiantToaster", "TubeMan" }, { "GiantToaster", "PopcornPot" }, { "GiantToaster", "ChickenCoop" }, { "GiantToaster", "HotPotato" }, { "GiantToaster", "SpringGlove" },
+	{ "Water", "WeatherJar:Thunder" },
+}
+local seeds, verbose, who, first = 2, false, {}, 1
+for _, a in ipairs(process.args) do
+	if a:sub(1, 2) == "-s" then seeds = tonumber(a:sub(3)) elseif a:sub(1, 2) == "-f" then first = tonumber(a:sub(3)) elseif a == "-v" then verbose = true else table.insert(who, a) end
+end
+
+local function run(giver, taker, height, seed, on)
+	local answer
+	taker, answer = taker:match("^(%a+):?(%a*)$")
+	local W = H.World({ Wave = 25, Seed = seed, Player = H.rbx.Vector3.new(0, 3, 60), GameConfig = { Combos = on } })
+	local V3 = W.V3
+	W.StartTurrets()
+	local item = assert(W.Catalog.Get(taker), "no turret " .. taker)
+	local dps = item.Stats.Damage * item.Stats.FireRate
+	local wall = W.Wall({ X = 0, Z = height > 0 and 0 or 12, W = 60, H = math.max(height, 8), D = 10 })
+	local host = height > 0 and wall or nil
+	local obj = W.Turret1(taker, { X = 0, Z = 0, Y = height, Host = host, Slot = host and 1 or nil })
+	if answer ~= "" then assert(W.Acts:Ask(obj.Owner, obj.Id, answer)) end
+	local room, by = ROOMS[giver], nil
+	if not room then by = W.Turret1(giver, { X = 11, Z = 0, Y = height, Host = host, Slot = host and 2 or nil }) end
+	W.Step(DT)
+	local t = W.Acts:Get(obj)
+	local Combos = W.req("ServerScriptService/Services/Combos")
+	local R = { Real = 0, Due = t._purse * dps, Held = 0, Alive = 0, Moved = 0, Through = 0, By = {} }
+	local damage, move = W.Enemy.Damage, W.Enemy.Move
+	function W.Enemy:Damage(m, amount, source)
+		if not source or source.Taker ~= obj then return false, 0 end
+		local before = m.Health
+		local a, b = damage(self, m, amount, source)
+		R.Real += before - math.max(m.Health, 0)
+		return a, b
+	end
+	function W.Enemy:Move(...)
+		local studs, secs = move(self, ...)
+		R.Moved += studs or 0
+		return studs, secs
+	end
+	local plan = {}
+	for i = 1, 300 do table.insert(plan, { At = (i - 1) * 0.15, Health = dps * 1.5 }) end
+	for i = 1, 10 do table.insert(plan, { At = i * 4, Health = dps * 12, Size = 2 }) end
+	table.insert(plan, { At = 20, Health = dps * 40, Size = 4, Boss = true, Speed = 9 })
+	table.sort(plan, function(a, b) return a.At < b.At end)
+	local start, at, known, stood, nextCoat = W.Clock(), 1, {}, {}, 0
+	while W.Clock() - start < 75 do
+		local now = W.Clock() - start
+		while plan[at] and plan[at].At <= now do
+			local p = plan[at]
+			at += 1
+			known[W.Spawn({ Health = p.Health, Size = p.Size, Boss = p.Boss, Speed = p.Speed, Offset = V3((at * 37 % 21) - 10, 0, 0) })] = true
+		end
+		if room and on and now >= nextCoat then
+			nextCoat = now + room[2]
+			for m in pairs(known) do
+				if m.Health > 0 and not m.Gone and m.Ground.Z > -5 - room[3] then
+					if room[1] == "Wet" then t:Soak(m, 5) else Combos.Coat(t, m, room[1]) end
+					m.CoatBy = giver
+				end
+			end
+		end
+		W.Step(DT)
+		for m in pairs(known) do
+			if not W.Enemy:IsAlive(m) then
+				known[m] = nil
+			else
+				R.Alive += DT
+				if m.Held then R.Held += DT end
+				if not m.Gone and m.Ground.Z > -14 then
+					stood[m] = (stood[m] or 0) + DT
+					if stood[m] > (m.Data.IsBoss and 20 or 7) then
+						R.Through += 1
+						known[m] = nil
+						W.Enemy:Despawn(m)
+					end
+				end
+			end
+		end
+		if #t._list > 0 then R.Due += t.Dps * DT end
+		if at > #plan and next(known) == nil then break end
+	end
+	R.Share = R.Real / R.Due
+	R.HeldShare = R.Held / math.max(R.Alive, 1e-6)
+	local c = t._combo
+	if c then
+		R.Extra, R.Own = c.Extra, c.Own
+		for k, v in pairs(c.By) do R.By[k] = v end
+	end
+	for _, p in ipairs(W.Problems()) do error(p) end
+	return R
+end
+
+local bad = 0
+local function pair(giver, taker, most)
+	local sum = { On = 0, Off = 0, HOn = 0, HOff = 0, MOn = 0, MOff = 0, Extra = 0, Own = 0 }
+	local rows, by = {}, {}
+	for _, h in ipairs({ 0, 8, 24 }) do
+		local a, b = 0, 0
+		for s = 1, seeds do
+			local on, off = run(giver, taker, h, s, true), run(giver, taker, h, s, false)
+			a += on.Share
+			b += off.Share
+			sum.HOn += on.HeldShare
+			sum.HOff += off.HeldShare
+			sum.MOn += on.Moved
+			sum.MOff += off.Moved
+			sum.Extra += on.Extra or 0
+			sum.Own += on.Own or 0
+			for k, v in pairs(on.By) do by[k] = (by[k] or 0) + v end
+		end
+		sum.On += a
+		sum.Off += b
+		table.insert(rows, ("%.2f"):format(a / b))
+		if verbose then print(("    wall %2d: %.2f of its DPS with, %.2f without"):format(h, a / seeds, b / seeds)) end
+	end
+	local n = seeds * 3
+	local x = sum.On / sum.Off
+	local ok = x >= 1.1 and x <= (most or 1.3) + 0.02
+	local grit = sum.HOn <= sum.HOff * 1.1 + 0.005 * n and sum.MOn <= sum.MOff * 1.1 + 5 * n
+	if not ok or not grit then bad += 1 end
+	local what = {}
+	for k, v in pairs(by) do table.insert(what, ("%s %.0f%%"):format(k, 100 * v / math.max(sum.Extra, 1e-9))) end
+	print(("%s %-15s + %-15s x%.2f (wall 0, 8, 24: %s)  extra %.2f of its own  %s  held %.1f%% (%.1f%% without), moved %.0f (%.0f) studs%s"):format(ok and "ok  " or "LOOK", giver, taker, x,
+		table.concat(rows, " "), sum.Extra / math.max(sum.Own, 1e-9), table.concat(what, ", "), 100 * sum.HOn / n, 100 * sum.HOff / n, sum.MOn / n, sum.MOff / n, grit and "" or "  GRIT?"))
+end
+if who[1] == "all" then
+	for i = first, #LIST do pair(LIST[i][1], LIST[i][2], LIST[i][3]) end
+else
+	pair(assert(who[1], "a giver"), (assert(who[2], "and a taker")))
+end
+print(bad == 0 and "all within the aims" or bad .. " to look at")
