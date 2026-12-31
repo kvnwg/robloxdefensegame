@@ -14,6 +14,14 @@ return {
 	Castle = {
 		On = false,
 		BuildRadius = 100, -- studs from the map centre a part may reach (every world is flat out to Map.CoreFlatRadius, 110)
+		-- What holds a part up (Util.CastleGraph). A part on the ground stands. Higher up it stands on parts that stand, with at
+		-- least Half of it over them, or it hangs on standing neighbours it touches over MinJoin steps (2.25 studs each), at
+		-- most Reach parts out from one that is held up from below (so two towers can be 4 bridges, 72 studs, apart).
+		Stand = { Half = 0.5, MinJoin = 2, Reach = 2 },
+		-- Where a part goes when you point (Util.CastleJoin.Spot): it clicks onto a part within Range studs of the pointer. Among
+		-- the spots near it the best is the nearest, where touching a part more (up to 3), lying in the middle of a side or flush
+		-- with its corner, and standing the way it was turned count as this many studs nearer.
+		Snap = { Range = 14, Touch = 2, Line = 1.5, Turned = 6 },
 	},
 
 	-- Difficulty: multiplier = 1 + PerExtraPlayer * (players - 1). Enemy health only.

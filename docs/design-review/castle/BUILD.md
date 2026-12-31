@@ -186,3 +186,18 @@ each costs 1 of the castle size:
 
 `CastleGrid.Solids(shape, cuts)` gives what is solid as boxes (1 to 30 a part, and its battlements), with doorways, hatches and
 gaps in the battlements cut out. The server makes its invisible collision from them and the tests walk through them.
+
+**2. Joining** (`Util.CastleJoin`; numbers `Castle.Snap`; test `join_tests.luau`). `Spot(ix, shape, x, y, z, turn)` is what the
+build preview asks with the point under the pointer: the best place within 14 studs, on a side (its corners, its middle, unit
+steps from both corners) or on top (lined up, or up to half over the edge), green with its place or red with one line why.
+Touching more parts, lying in the middle or flush with a corner and staying the way it was turned count as a few studs nearer; a
+part turns by itself only where that is clearly better (a wall into a gap). `Check(ix, part)` is the rule alone, and the server
+asks it again. 2 ms a look in a castle of 60 parts without native code: ask when the pointer has moved, not every frame.
+
+**3. Standing** (`Util.CastleGraph`; numbers `Castle.Stand`; test `graph_tests.luau`).
+- A part stands on the ground, or on parts that stand with at least half of it over them, or it hangs on a neighbour it touches,
+  at most 2 parts out from what is held up from below (counted on upwards too, so nothing grows out over the edge forever).
+- When a part goes, whatever nothing holds any more falls straight down onto the highest part below it, or the ground (D9 "Falling
+  stacks"): a tower whose ground floor breaks sinks one storey and has to be broken again. It lies there as it fell, even with a
+  corner on something, until that goes too or the castle is built back up. All in the lattice, so nothing ever overlaps.
+- `With(ix, id)` names what would come down with a part, for the preview of taking it down.
