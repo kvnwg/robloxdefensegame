@@ -22,7 +22,8 @@
 --   Fade (0..1)             (the same) how see-through it is; what stands in it doesn't show meanwhile
 --
 -- How it is drawn (CastleCubes.Draw): what is whole is a few meshes, baked in Studio or merged here (CastleCubes.Bake); where
--- cubes go, that section of the part (about 4 x 4 x 4 studs) is drawn stone by stone, in the same places and colours. A part
+-- cubes go right now, that piece of the part is drawn stone by stone, in the same places and colours; what has been quiet for a
+-- moment (Break.Quiet) is merged again, broken as it is. So a castle full of holes costs hardly more than a whole one. A part
 -- follows its health: cubes light up, fall and bounce away (CastleCubes.Movers), the last rows stand until 0. When the health
 -- comes back, cubes fly in from the ground up. What stands in a room (CastleCubes.Decor) goes and comes with it. A part that is
 -- already damaged when this client first sees it is drawn as it stands, with no animation. A part that is whole has no single
@@ -65,12 +66,22 @@ local hungry = {} -- recs that have been hit and need their cubes: before those
 local changing = {} -- [rec] = true: its new looks (rec.New) are worked out; it changes to them once their meshes are there
 local falling = {} -- [rec] = true
 local moved = {} -- [rec] = true: its box may be somewhere else, or it has just fallen
-local connection = nil
+local connection, wake = nil, nil
 local clock = 0 -- seconds this has run
 local quality = Data.Quality.Normal
 
 ---------------------------------------------------------------- quality
 local qualityName, qualityAt = "Normal", -math.huge
+-- Up to where parts are drawn stone by stone: Quality.Close, less while there is no room for all of them, so the nearest have it
+local close, closeAt = 0, 0
+local function readClose()
+	if clock < closeAt then return end
+	closeAt = clock + BR.CloseEvery
+	if close == 0 or close > quality.Close then close = quality.Close end
+	local full = Draw.Singles / Draw.Most
+	if full > BR.Fill then close = max(close * 0.85, BR.CloseLeast) elseif full < BR.Fill * 0.7 then close = min(close * 1.15, quality.Close) end
+end
+
 local function readQuality()
 	if clock - qualityAt < 2 then return end
 	qualityAt = clock
@@ -92,7 +103,8 @@ end
 -- rec = { Model, Box, CF, Floor = the ground's height, Plan, Cubes = its single cubes (nil while it is whole and quiet), N = how
 --   many, Present = { [cube] = true } (only with Cubes) and Count = what stands (a cube about to go counts as gone, one that
 --   flies in doesn't stand yet), Up = { [cube] = true } and Flying = those that fly in, Leaving = { cubes that go at the next
---   tick }, Lit = { { cube, until } } (just landed), Crooked, Order, Head = the next one to go, Rise = those to come, More = Draw
+--   tick }, Dull = too far away for single stones, Steps = no room for them the last time it changed (it crumbles
+--   in steps: Draw), Rising = it builds itself up, SetAt, SetMark = when what is quiet was merged, Lit = { { cube, until } } (just landed), Crooked, Order, Head = the next one to go, Rise = those to come, More = Draw
 --   is still getting its change ready (the screen shows it as it was before, and nothing else about it changes until then),
 --   Falls = cubes that fall once that is shown, Want = the looks it should have (arguments for CastleParts.Plan), New = { Plan,
 --   Cubes?, Since }, Drop = studs it is over its place, Fall = { From, T }, Come = it is to come down from above, Held,
@@ -115,7 +127,6 @@ local function hunger(rec) -- it needs its cubes
 	if not rec.Hungry then
 		rec.Hungry = true
 		table.insert(hungry, rec)
-		Bake.Hurry((rec.New or rec).Plan)
 	end
 end
 
@@ -202,7 +213,6 @@ local function drawNow(rec)
 	rec.Order, rec.Last = nil, nil
 	table.clear(rec.Present)
 	if rec.Cubes then
-		Bake.Hurry(rec.Plan)
 		for i = 1, n do rec.Present[i] = true end
 		local want = wanted(rec, health(rec))
 		if want < n then
@@ -226,6 +236,7 @@ local function onScreen(rec): boolean
 	if not cam then return false end
 	local at = rec.CF.Position
 	local away = (cam.CFrame.Position - at).Magnitude
+	rec.Away, rec.Dull = away, away > close
 	if away > Data.Fx.Far then return false end
 	if away < Data.Fx.Near then return true end
 	local _, seen = cam:WorldToViewportPoint(at)
@@ -269,8 +280,33 @@ local function throw(rec, i, lump, delay)
 	end
 end
 
+-- A hit that no cube of its own can answer yet (they are being worked out, or merged): a few chips fly off where it landed
+local function chip(rec)
+	local frac = health(rec)
+	local less = frac < (rec.Health or 1)
+	rec.Health = frac
+	if not less or rec.Held or rec.Cubes and rec.Sec and not rec.More or clock - (rec.ChipAt or -1) < BR.ChipEvery or not onScreen(rec) then return end
+	rec.ChipAt = clock
+	local at = rec.Model:GetAttribute("LastHit")
+	local size = rec.Box.Size
+	at = typeof(at) == "Vector3" and at or Vector3.new(0, 0, -size.Z / 2)
+	local x, z = at.X / size.X, at.Z / size.Z
+	local out = if math.abs(x) > math.abs(z) then Vector3.new(math.sign(x), 0, 0) else Vector3.new(0, 0, math.sign(z))
+	local style = rec.Want and rec.Want[2] or "Stone"
+	for n = 1, min(BR.Chips, quality.Moving - Movers.Count() - falls) do
+		local s = CUBE * rand:NextNumber(0.6, 1)
+		local cf = rec.CF * CFrame.new(at + out * CUBE + Vector3.new(rand:NextNumber(-1, 1), rand:NextNumber(-0.6, 1), rand:NextNumber(-1, 1)))
+		local dir = rec.CF:VectorToWorldSpace(out * rand:NextNumber(FA.Out[1], FA.Out[2]) + Vector3.new(rand:NextNumber(-2, 2), 0, rand:NextNumber(-2, 2)))
+		local o = Pool.Take(s, s, s, CastleParts.Color(style, "Wall", n), false, false)
+		o.Shown = true
+		Movers.Fall(o, cf.X, cf.Y, cf.Z, cf.Rotation, rec.Floor, dir.X, rand:NextNumber(FA.Up[1], FA.Up[2]), dir.Z, 0)
+	end
+	Fx.Broke(rec.CF * at, 1, false, quality.Dust)
+end
+
 -- picks the next `extra` cubes to go; those that will fly light up for a tick. dt = seconds since its last turn
 local function crumble(rec, extra, seen, dt)
+	rec.Rising = false
 	if not rec.Order or rec.Changed or (rec.Stale and clock - rec.OrderAt >= BR.HitsEvery) then makeOrder(rec) end
 	local lump = extra >= BR.Chunk * rec.N
 	local k = lump and extra or min(extra, max(1, ceil(extra * dt / BR.CatchUp)))
@@ -286,7 +322,7 @@ local function crumble(rec, extra, seen, dt)
 	end
 	local n = #list
 	local fly = flyers(n, seen)
-	for q, i in ipairs(list) do
+	for q, i in ipairs(rec.Steps and {} or list) do
 		if flies(q, n, fly) and (rec.One[i] or Draw.Singles < Draw.Most) then
 			local o = Draw.Single(rec, i)
 			if quality.Hot then Pool.Paint(o, o.C:Lerp(FL.Color, FL.Hot)) end
@@ -333,7 +369,7 @@ local function leave(rec, seen)
 end
 
 local function crooked(rec) -- the next ones to go sit loose
-	for k = rec.Head, min(rec.Head + BR.Loose - 1, #rec.Order - rec.Order.Last) do
+	for k = rec.Head, min(rec.Head + quality.Loose - 1, #rec.Order - rec.Order.Last) do
 		local i = rec.Order[k]
 		if not rec.Crooked[i] and rec.Solid[i] and Draw.Singles < Draw.Most then
 			rec.Crooked[i] = true
@@ -345,6 +381,7 @@ local function crooked(rec) -- the next ones to go sit loose
 end
 
 local function build(rec, missing, seen, dt)
+	rec.Rising = true
 	for i in pairs(rec.Crooked) do -- what sat loose sits right again
 		Draw.Back(rec, i)
 		rec.Crooked[i] = nil
@@ -360,7 +397,7 @@ local function build(rec, missing, seen, dt)
 	local k = min(missing, floor(rec.Owed), #rec.Rise - rec.RiseHead + 1)
 	rec.Owed -= k
 	-- (a cube that has landed is a part of its own for a while, longer on a slow machine: no more fly than there is room for then)
-	local fly = min(flyers(k, seen), max(0, Draw.Most - Draw.Singles - Movers.Count()))
+	local fly = rec.Full and 0 or min(flyers(k, seen), max(0, Draw.Most * BR.Rising - Draw.Singles - Movers.Count()))
 	local cells = cubes.Cells
 	for q = 1, k do
 		local i = rec.Rise[rec.RiseHead]
@@ -410,6 +447,27 @@ Movers.Lost = function(rec, i)
 	rec.Rise = nil
 end
 
+-- Which sections the next cubes go from (or come to): Ahead of its cubes. The rest of a broken part is merged meanwhile
+Draw.Front = function(rec)
+	local cubes, front = rec.Cubes, {}
+	local list, head = rec.Order, rec.Head
+	if rec.Rising and rec.Rise then list, head = rec.Rise, rec.RiseHead end
+	for k = head or 1, list and min(head + floor(BR.Ahead * rec.N), #list) or 0 do
+		local i = list[k]
+		front[cubes.SectionOf[cubes.Of[i]]] = true
+		for _, s in ipairs(cubes.Covers[i] or {}) do front[cubes.SectionOf[s]] = true end
+	end
+	return front
+end
+
+Draw.Ready = function(rec) -- what it waited for has been merged
+	if parts[rec.Model] == rec then
+		busy[rec], rec.SetMark = true, nil
+		if not connection then rec.Next = clock end
+		wake()
+	end
+end
+
 -- one tick; returns true when the part is at rest
 local function tick(rec): boolean
 	local seen = onScreen(rec)
@@ -439,21 +497,36 @@ local function tick(rec): boolean
 	if over > 0 and rec.Flying > 0 then over -= Movers.Recall(rec, over) end
 	if over > 0 then
 		crumble(rec, over, seen, dt)
-		if #rec.Leaving > rec.N * BR.AtOnce then leave(rec, seen) end -- (not worth drawing what is left for one more tick)
+		if rec.Steps or #rec.Leaving > rec.N * BR.AtOnce then leave(rec, seen) end -- (not worth drawing what is left for one more tick)
 	elseif over < 0 then
 		build(rec, -over, seen, dt)
 	elseif rec.Count < rec.N and rec.Count > 0 and rec.Flying == 0 and #lit == 0 then
 		if not rec.Order or rec.Changed then makeOrder(rec) end
-		crooked(rec)
+		if not rec.Steps then crooked(rec) end
 	end
 	if rec.Improve then
 		rec.Improve = nil
 		Draw.Improve(rec)
 	end
+	rec.Steps = false
 	refresh(rec)
 	local rest = not rec.Leaving and rec.Flying == 0 and #lit == 0 and rec.Count == want
 	Decor.Update(rec, rest)
-	if not rest then return false end
+	if not rest then
+		if clock >= rec.SetAt and not rec.More and not rec.Rising then
+			rec.SetAt = clock + BR.SetEvery
+			Draw.Settle(rec)
+		end
+		return false
+	end
+	rec.Rising = false
+	if rec.Count < rec.N and rec.Count > 0 and rec.SetMark ~= rec.Mark then
+		local mark = rec.Mark
+		rec.SetMark = mark
+		task.delay(BR.Quiet, function()
+			if parts[rec.Model] == rec and rec.Mark == mark and rec.Cubes and rec.Count < rec.N and not rec.More then Draw.Settle(rec, true) end
+		end)
+	end
 	if rec.Count == rec.N then
 		if rec.Built and seen then Fx.Done(rec.CF.Position) end
 		rec.Built = false
@@ -563,7 +636,7 @@ local function takeUp() -- the next job
 	maker = { Rec = rec, Want = w, Thread = coroutine.create(function()
 		local plan = CastleParts.Plan(w[1], w[2], w[3], w[4], pause, w[5])
 		pause()
-		Bake.Load(plan, pause)
+		Bake.Load(plan)
 		return plan, health(rec) < 1 and fill(plan) or nil
 	end) }
 end
@@ -625,9 +698,10 @@ local function step(dt: number)
 	local began = os.clock()
 	clock += dt
 	readQuality()
+	readClose()
 	Draw.Budget, Draw.Till = quality.Setup, began + BR.Slice
 	for rec in pairs(busy) do -- what is half ready first
-		if rec.More then due[#due + 1] = rec end
+		if rec.More and not rec.Full then due[#due + 1] = rec end
 	end
 	if #due > 1 then table.sort(due, late) end
 	for _, rec in ipairs(due) do
@@ -647,12 +721,13 @@ local function step(dt: number)
 	end
 	change()
 	for rec in pairs(busy) do
-		if rec.Sec and not rec.More and not rec.Fall and clock >= rec.Next then due[#due + 1] = rec end
+		-- (what waits for a mesh of what is left of it doesn't wait any longer when nothing is left)
+		if rec.Sec and (not rec.More or rec.Full or rec.Waiting and rec.Count > 0 and health(rec) <= 0) and not rec.Fall and clock >= rec.Next then due[#due + 1] = rec end
 	end
 	if #due > 1 then table.sort(due, late) end
 	for _, rec in ipairs(due) do
 		if os.clock() > Draw.Till then break end
-		rec.Next = clock + BR.Tick
+		rec.Next = clock + (rec.Steps and (rec.Dull and BR.FarStep or BR.Step) or BR.Tick)
 		if tick(rec) and not rec.More then busy[rec] = nil end
 	end
 	table.clear(due)
@@ -661,6 +736,7 @@ local function step(dt: number)
 	Movers.Step(dt)
 	local writes = Pool.Flush()
 	Pool.Trim(max(Data.Pool.Keep, quality.Singles), Data.Pool.TrimAFrame)
+	Bake.Step(dt, next(busy) == nil)
 	if meter then meter(dt, os.clock() - began, writes) end
 	if next(busy) == nil and next(changing) == nil and next(falling) == nil and #waiting + #hungry == 0 and not maker
 		and not Movers.Busy() and not Decor.Busy() and not Bars.Busy() and writes == 0 and not meter then
@@ -677,7 +753,7 @@ local function step(dt: number)
 	end
 end
 
-local function wake()
+function wake()
 	if not connection then
 		quietSince += 1
 		connection = RunService.Heartbeat:Connect(step)
@@ -768,9 +844,10 @@ local function add(model)
 	local rec = {
 		Model = model, Box = model:FindFirstChild("Frame") or box, Present = {}, Count = 0, N = 0, Flying = 0, Up = {}, Lit = {}, Crooked = {},
 		Put = {}, Off = {}, On = {}, Falls = {}, Hits = {}, Next = 0, TickAt = 0, Beat = rand:NextNumber(), OrderAt = 0, Conns = {}, Mark = 0,
-		Drop = 0, Raised = 0, Held = model:GetAttribute("Held") == true, FallAt = model:GetAttribute("FallAt"), Faded = model:GetAttribute("Fade"),
+		Drop = 0, Raised = 0, SetAt = 0,  Held = model:GetAttribute("Held") == true, FallAt = model:GetAttribute("FallAt"), Faded = model:GetAttribute("Fade"),
 	}
 	parts[model] = rec
+	rec.Health = health(rec)
 	place(rec)
 	readCarry(rec)
 	addHit(rec)
@@ -784,6 +861,7 @@ local function add(model)
 	end
 	table.insert(rec.Conns, model.AttributeChanged:Connect(function(name)
 		if name == "Health" or name == "MaxHealth" then
+			chip(rec)
 			touch(rec)
 		elseif name == "LastHit" then
 			addHit(rec)
@@ -826,7 +904,13 @@ Bake.Ready = function(name) -- the parts that waited for this mesh
 		if rec.Sec then
 			for l, own in ipairs(rec.Plan.Looks) do
 				local copy = rec.Copy[l]
-				if own.Name == name and (not copy or copy.Rough) then
+				if own.Name == name and copy == nil and Bake.Whole(rec.Plan, l) then -- broken: one of its sections, maybe
+					Draw.Look(rec, l)
+					if not busy[rec] then
+						busy[rec], rec.Next = true, clock
+						wake()
+					end
+				elseif own.Name == name and (not copy or copy.Rough) then
 					rec.Improve = true
 					touch(rec)
 				end
@@ -879,10 +963,10 @@ function Controller.Stats()
 	end
 	for _ in pairs(busy) do some += 1 end
 	for rec in pairs(changing) do if not busy[rec] then some += 1 end end
-	local ready, wait, failed, copies, later = Bake.Stats()
+	local ready, wait, failed, copies, later, merges, merge = Bake.Stats()
 	return {
 		Parts = n, Singles = Draw.Singles, Split = Draw.Split, Blocks = Draw.Blocks, Moving = Movers.Count(), Merged = copies,
-		LooksReady = ready, LooksWaiting = wait, LooksFailed = failed, SectionsWaiting = later, Made = Pool.Made, Used = Pool.Used, Free = Pool.Free(),
+		Sets = Draw.Sets, LooksReady = ready, LooksWaiting = wait, LooksFailed = failed, SetsWaiting = later, Merges = merges, MergeMs = merge, Made = Pool.Made, Used = Pool.Used, Free = Pool.Free(),
 		Quality = qualityName, Running = connection ~= nil, Busy = some, Filled = filled, Decor = Decor.Count(),
 	}
 end

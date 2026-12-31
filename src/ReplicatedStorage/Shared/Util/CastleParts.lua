@@ -31,6 +31,7 @@
 --   CastleParts.Mesh(plan, look, section?) -> solid, glow: the boxes { x, y, z, sx, sy, sz, Color3, [9] = yaw } a mesh of that look
 --     (or only of its section of that number) is merged from, in studs from the look's own corner
 --     CastleParts.Print(plan, look, pause?) -> a number that changes when they change
+--     CastleParts.Remains(cubes, sections, standing, shown, only?, pause?) -> the same of what is left of a broken look
 --   CastleParts.Plain(cubes, k, standing?, shown?, only?) -> the same as few boxes as possible, one per role: when nothing can be
 --     merged (only = just the hidden stones in shown, that a break beside them laid open)
 --     CastleParts.Rough(plan, look) -> the same for a whole look, in studs from the look's own corner
@@ -771,7 +772,8 @@ end
 ---------------------------------------------------------------- what the meshes are merged from
 -- A stone with mortar behind it ends just before the mortar: you can't see that, and the two never cut into each other,
 -- which would cost triangles. But a stone with a free side or back (beside a door, at the end of a wall, a window's screen) shows all of its depth.
-local function meshFrame(cubes, s: number)
+-- standing = its cubes that stand, when some of the part are gone: what one looks into there shows all of its depth too.
+local function meshFrame(cubes, s: number, standing: { [number]: boolean }?)
 	local st = cubes.Stones[s]
 	local ax, ay, az, bx, by, bz = frame(cubes, st, st.X0, st.Y0, st.Z0, st.X1, st.Y1, st.Z1)
 	local front, gap, n, base = Data.Core.Front, 0.01, st.F and NOWHERE or cubes.Cells, (st.F or 0) * PER
@@ -786,7 +788,7 @@ local function meshFrame(cubes, s: number)
 		for way = 1, 6 do
 			if g ~= 0 and way ~= out and not (way == 3 and st.Y0 == 0) then
 				local j = index[key + STEP[way]]
-				if not j or j > 0 and (way + 1) // 2 ~= (out + 1) // 2 and cubes.Stones[cubes.Of[j]].Off[out] > cut then g = 0 end
+				if not j or j > 0 and (standing and not standing[j] or (way + 1) // 2 ~= (out + 1) // 2 and cubes.Stones[cubes.Of[j]].Off[out] > cut) then g = 0 end
 			end
 		end
 		if g == 0 then break end
@@ -844,6 +846,43 @@ function CastleParts.Mesh(plan, look: number, section: number?, pause: (() -> ()
 		table.insert(solid, b)
 	end
 	if pause then pause() end
+	return solid, glow
+end
+
+-- the same for what is left of a look that is broken, or of some of its sections (all of one look), in studs from the middle of the
+-- part: every stone as it is drawn by itself. only = just the hidden stones that a break beside them laid open
+function CastleParts.Remains(cubes, sections: { number }, standing: { [number]: boolean }, shown: { [number]: boolean }, only: boolean?, pause: (() -> ())?)
+	local solid, glow = {}, {}
+	for _, k in ipairs(sections) do
+		for _, s in ipairs(cubes.Sections[k].Stones) do
+			local st = cubes.Stones[s]
+			if st.Hidden and shown[s] or not st.Hidden and not only then
+				local whole = not st.Hidden
+				for i = cubes.First[s], cubes.First[s + 1] - 1 do
+					if not standing[i] then whole = false break end
+				end
+				local list, color = st.Role == "Window" and glow or solid, CastleParts.StoneColor(cubes, s)
+				for _, box in ipairs(whole and { false } or CastleParts.StoneBoxes(cubes, s, standing)) do
+					local x, y, z, sx, sy, sz, yaw
+					if box then
+						x, y, z, sx, sy, sz, yaw = CastleParts.StoneFrame(cubes, s, box)
+					else
+						x, y, z, sx, sy, sz, yaw = meshFrame(cubes, s, standing)
+					end
+					list[#list + 1] = { x, y, z, sx, sy, sz, color, [9] = yaw }
+				end
+			end
+		end
+		if pause then pause() end
+	end
+	if not only then
+		local dark = CastleParts.Color(cubes.Style, "Core", 1)
+		for _, b in ipairs(coreOf(cubes, sections, standing)) do
+			b[7] = dark
+			solid[#solid + 1] = b
+		end
+		if pause then pause() end
+	end
 	return solid, glow
 end
 

@@ -180,11 +180,18 @@ return {
 		Chunk = 0.12, -- this share of a part lost at once breaks out as one lump, pushed harder
 		HitsEvery = 0.35, -- a new hit changes the order at most this often
 		HitsKept = 5, HitApart = 2, -- the last hits that count, and how far apart (studs) they must be to count as two
-		Loose = 10, LooseTilt = 4, LooseShift = 0.05, -- the next cubes to go sit crooked (degrees, studs)
+		LooseTilt = 4, LooseShift = 0.05, -- the next cubes to go (Quality.Loose) sit crooked (degrees, studs)
+		Chips = 3, ChipEvery = 0.3, -- a hit its own cubes can't answer at once: so many loose ones fly off, at most this often
 		Share = 0.3, -- of the room left in the air, what one part may use in one tick; the rest of its cubes just go or come
 		AtOnce = 0.4, -- more than this share of a part in one go: without lighting up first
 		Spare = 45, Fill = 0.85, -- parts kept free under Quality.Singles; a broken section is drawn stone by stone while no more
 		-- than this share of the rest is used (stones break into more pieces later on)
+		Rising = 2, -- times Quality.Singles while a part builds itself up (after the wave: no monsters then)
+		-- What is quiet is merged again, broken as it is: all of a part that nothing has hit for Quiet seconds; every SetEvery
+		-- seconds, while it takes hits, all but the sections the next Ahead (share) of its cubes go from. When it saves SetFrom parts
+		Quiet = 1.2, SetEvery = 0.8, Ahead = 0.08, SetFrom = 6,
+		Step = 0.3, FarStep = 0.6, -- a part there is no room for single stones for changes this often at most; one that is too far away
+		CloseEvery = 0.4, CloseLeast = 25, -- how often "too far away" (Quality.Close) is set anew by the room there is, studs at least
 		Slice = 0.003, -- seconds a frame for all of this: what doesn't fit waits for the next frame, the longest waiting first
 		Forget = 12, -- seconds a part has to be whole and quiet until its single cubes go (1 to 2 MB each)
 	},
@@ -227,16 +234,20 @@ return {
 		SlideSound = "AssembleStart", SlideVolume = 0.35, ClangSound = "AssembleLock", ClangVolume = 0.45, -- grates and bars
 	},
 
-	-- The meshes of whole parts and whole sections (Controllers.CastleCubes.Bake). They are made in Studio by
-	-- tools/castle/bake_looks.luau and kept in ReplicatedStorage; what isn't there is merged on the player's machine, section
-	-- by section, the way the monsters' parts are; if Roblox can't do that either, it is drawn as plain boxes.
+	-- The meshes of whole looks (Controllers.CastleCubes.Bake). They are made in Studio by tools/castle/bake_looks.luau and kept
+	-- in ReplicatedStorage; what isn't there is merged on the player's machine, the way the monsters' parts are, and so is
+	-- what is left of a broken part; if Roblox can't do that either, it is drawn as plain boxes.
 	-- (ADMIN > TOOLS "Cube test: baked / merged / boxes" goes through the three.)
 	Bake = {
 		Folder = "CastleLooks", -- in ReplicatedStorage
-		WholeFidelity = "Automatic", SectionFidelity = "Precise", -- RenderFidelity: Automatic = simpler far away
+		WholeFidelity = "Automatic", Fidelity = "Precise", -- RenderFidelity: Automatic = simpler far away; the second for what is merged here
 		Merge = true, -- merge on the player's machine what isn't baked
 		Most = 90, -- boxes in one merge (a piece of furniture with more becomes two parts)
-		Gap = 0.05, -- seconds between two of those
+		SetMost = 150, SoonMost = 80, -- the same for what is left of a broken part: at rest, and where it is being hit
+		Gap = 0.05, SoonGap = 0, -- seconds between two of those; when a part waits for it
+		Together = 3, -- merges under way at once when a part waits for them
+		SlowFrame = 1 / 40, Rest = 2, -- while frames take longer than this, a merge is followed by a rest of so many times its length
+		Patience = 60, -- the nearest part gets its merge first, but a second of waiting counts for so many studs
 		Slice = 0.002, Many = 6, ManySlice = 0.005, -- seconds a frame for working out new looks; with so many parts waiting
 		Wait = 6, -- seconds a part keeps its old looks at most while its new ones are being merged
 		-- which looks these are: tools/castle/looks_tests.luau works it out again and says what belongs here when a look has changed
@@ -244,13 +255,15 @@ return {
 	},
 
 	-- Caps by quality: High = the player's graphics slider at 8 or more, Low = Settings > Performance, Phone = touch only.
-	-- Singles = parts in broken sections (over it they are drawn in few rough boxes), Moving = cubes in the air (over it they
-	-- just go or come), Setup = parts placed a frame, Rooms = the nearest ones that are furnished, Hot / Dust = on or off
+	-- Singles = parts in broken sections: what is being hit is drawn stone by stone up to so many, over it a part crumbles in
+	-- steps, as one mesh (CastleCubes.Draw); Close = studs from the camera a part is drawn stone by stone at all, Loose = cubes
+	-- that sit crooked in a broken part, Moving = cubes in the air (over it they just go or come), Setup = parts placed a frame,
+	-- Rooms = the nearest ones that are furnished, Hot / Dust = on or off
 	Quality = {
-		High = { Singles = 3000, Moving = 280, Setup = 260, Rooms = 14, Hot = true, Dust = true },
-		Normal = { Singles = 2000, Moving = 180, Setup = 180, Rooms = 9, Hot = true, Dust = true },
-		Low = { Singles = 500, Moving = 50, Setup = 80, Rooms = 2, Hot = false, Dust = false },
-		Phone = { Singles = 700, Moving = 70, Setup = 80, Rooms = 4, Hot = true, Dust = true },
+		High = { Singles = 1800, Close = 170, Loose = 10, Moving = 280, Setup = 260, Rooms = 14, Hot = true, Dust = true },
+		Normal = { Singles = 1100, Close = 140, Loose = 6, Moving = 180, Setup = 180, Rooms = 9, Hot = true, Dust = true },
+		Low = { Singles = 130, Close = 60, Loose = 0, Moving = 50, Setup = 80, Rooms = 2, Hot = false, Dust = false },
+		Phone = { Singles = 400, Close = 90, Loose = 3, Moving = 70, Setup = 80, Rooms = 4, Hot = true, Dust = true },
 	},
 	-- Furniture in the rooms (Controllers.CastleCubes.Decor; the pieces: Data.CastleFurniture)
 	Decor = {
