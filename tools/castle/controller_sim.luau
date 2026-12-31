@@ -1006,6 +1006,7 @@ for _, how in ipairs({ { Name = "merged pieces", Baked = true }, { Name = "piece
 	check(#kids(folder(), "FurnitureSolid") == 1, name .. ": the chest isn't solid")
 	check(kids(folder(), "FurnitureSolid")[1].CanCollide == true and lights() == 0, name .. ": solid or light wrong")
 	check(W:Idle(), name .. ": still running while nothing changes")
+	check((W.Controller.Stats().Used == 0) == (how.NoUnion == nil), name .. ": " .. W.Controller.Stats().Used .. " single boxes at rest")
 	local writes = W.Writes
 	W:Run(1)
 	check(W.Writes == writes, name .. ": writes while nothing changes")

@@ -515,14 +515,27 @@ end
 
 ---------------------------------------------------------------- what the meshes are merged from
 -- A stone with mortar behind it ends just before the mortar: you can't see that, and the two never cut into each other,
--- which would cost triangles.
+-- which would cost triangles. But a stone with a free side or back (beside a door, at the end of a wall, a window's screen) shows all of its depth.
 local function meshFrame(cubes, s: number)
 	local st = cubes.Stones[s]
 	local ax, ay, az, bx, by, bz = frame(cubes, st, st.X0, st.Y0, st.Z0, st.X1, st.Y1, st.Z1)
-	local plates = platesOf(cubes)
-	local g = plates[st.Cubes[1]]
-	for _, i in ipairs(st.Cubes) do if plates[i] ~= g then g = 0 break end end
 	local front, gap, n = Data.Core.Front, 0.01, cubes.Cells
+	local plates, index = platesOf(cubes), cubes.Index
+	local g = plates[st.Cubes[1]]
+	local out = table.find(WAY, g)
+	if not out then g = 0 end
+	local cut = (out == 4 and Data.Core.Top or front) - gap
+	for _, i in ipairs(st.Cubes) do
+		if g ~= 0 and plates[i] ~= g then g = 0 end
+		local key = g ~= 0 and keyOf(cubes.X[i], cubes.Y[i], cubes.Z[i])
+		for way = 1, 6 do
+			if g ~= 0 and way ~= out and not (way == 3 and st.Y0 == 0) then
+				local j = index[key + STEP[way]]
+				if not j or (way + 1) // 2 ~= (out + 1) // 2 and cubes.Stones[cubes.Of[j]].Off[out] > cut then g = 0 end
+			end
+		end
+		if g == 0 then break end
+	end
 	if g == WAY[1] then bx = (st.X0 - n[1] / 2) * CUBE + front - gap
 	elseif g == WAY[2] then ax = (st.X1 + 1 - n[1] / 2) * CUBE - front + gap
 	elseif g == WAY[4] then ay = (st.Y1 + 1 - n[2] / 2) * CUBE - Data.Core.Top + gap

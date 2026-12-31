@@ -4,7 +4,8 @@
 -- Every shape, style, variant and roof:
 --   the cubes (how many, no cell twice, the same on every machine), stones and sections (each cube in one stone, each stone in
 --   one section, none empty), a room's inside (free, the door open, beams under the ceiling)
---   what is drawn: a stone, its pieces and its single cubes fill the same box; the mesh has every stone that shows and nothing
+--   what is drawn: a stone, its pieces and its single cubes fill the same box; a part looks the same as one mesh, as the meshes
+--   of its sections and as stones (rays); the mesh has every stone that shows and nothing
 --   that sticks out, is too thin or lies in one plane with another colour (that would flicker); rough boxes cover the same cells
 --   crumbling, with hits from several sides and with and without something on top: nothing ever floats, what stands matches the
 --   health, it starts where it is hit, what carries goes late, the last row spans the part and is what is left at 5% and 1%
@@ -197,6 +198,57 @@ for _, l in ipairs(LOOKS) do
 		end
 	end
 	check(flicker == 0, ("%s: %d places with two colours in one plane, first at %s"):format(name, flicker, tostring(first)))
+
+	-- the same to the eye, as stones, as a mesh of each section and as one mesh: what a ray from outside, or from inside a
+	-- room, meets first
+	if l[3] == 1 then
+		local ways = { {}, {}, {} }
+		local function put(way, b, color) table.insert(ways[way], { b[1], b[2], b[3], b[4], b[5], b[6], tostring(color) }) end
+		for k, section in ipairs(cubes.Sections) do
+			for _, s in ipairs(section.Stones) do
+				if not cubes.Stones[s].Hidden then put(1, { CP.StoneFrame(cubes, s) }, CP.StoneColor(cubes, s)) end
+			end
+			for _, b in ipairs(CP.Core(cubes, k)) do put(1, b, CP.Color(l[2], "Core", 1)) end
+			for _, list in ipairs({ CP.Mesh(cubes, section.Look, k) }) do for _, b in ipairs(list) do put(2, b, b[7]) end end
+		end
+		for look in ipairs(cubes.Looks) do for _, list in ipairs({ CP.Mesh(cubes, look) }) do for _, b in ipairs(list) do put(3, b, b[7]) end end end
+		local function meets(list, o, d)
+			local best, color = math.huge, "nothing"
+			for _, b in ipairs(list) do
+				local t0, t1 = 0, best
+				for a = 1, 3 do
+					local p, q = (b[a] - b[a + 3] / 2 - o[a]) / d[a], (b[a] + b[a + 3] / 2 - o[a]) / d[a]
+					t0, t1 = math.max(t0, math.min(p, q)), math.min(t1, math.max(p, q))
+					if t0 >= t1 then break end
+				end
+				if t0 < t1 and t0 > 0 then best, color = t0, b[7] end
+			end
+			return color
+		end
+		local r = 7
+		local function rnd()
+			r = (r * 16807) % 2147483647
+			return r / 2147483647 - 0.5
+		end
+		local RAYS, broken, whole = 1500, 0, 0
+		for ray = 1, RAYS do
+			local o, to
+			if l[1] == "Room" and ray % 2 == 0 then
+				o, to = { rnd() * 8, rnd() * 5, rnd() * 8 }, { rnd() * 30, rnd() * 30, rnd() * 30 }
+			else
+				local a, e = rnd() * 6.283, 0.5 + rnd() * 1.2
+				o = { 30 * math.cos(a) * math.cos(e), 30 * math.sin(e), 30 * math.sin(a) * math.cos(e) }
+				to = { rnd() * 2 * hx, rnd() * 2 * hy, rnd() * 2 * hz }
+			end
+			local d = { to[1] - o[1] + 1e-7, to[2] - o[2] + 1e-7, to[3] - o[3] + 1e-7 }
+			local a, b, c = meets(ways[1], o, d), meets(ways[2], o, d), meets(ways[3], o, d)
+			if a ~= b then broken += 1 end
+			if b ~= c then whole += 1 end
+		end
+		-- (a few rays end deep in a joint, where stones have a side and a mesh has mortar)
+		check(broken <= RAYS * 0.005, ("%s: a section looks different once it is stones: %d of %d rays"):format(name, broken, RAYS))
+		check(whole <= RAYS * 0.002, ("%s: a part looks different once it is sections: %d of %d rays"):format(name, whole, RAYS))
+	end
 
 	-- rough boxes: whole and with holes, over the same cells
 	local rough = 0

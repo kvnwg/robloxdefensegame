@@ -39,7 +39,7 @@ return {
 	-- box, as single cubes and in a mesh, so nothing changes when a part switches from one to the other.
 	-- Studs between neighbouring stones (the joints): half of it on each side; Joints = the roles that have none
 	Groove = 0.045,
-	NoJoint = { Inner = true, Deck = true, Fill = true, Roof = true, RoofEdge = true, Merlon = true, Cap = true, Finial = true, Rail = true, Beam = true, Leaf = true, Flower = true },
+	NoJoint = { Inner = true, Deck = true, Fill = true, Roof = true, RoofEdge = true, Merlon = true, Cap = true, Finial = true, Rail = true, Beam = true },
 	Edge = 0.02, -- studs a stone's side lies back where nothing is beside it (its Inset counts for the way it faces)
 	Core = { Front = 0.5, Back = 0.06, Top = 0.16, Edge = 0.12, Shade = 0.42 }, -- the dark mortar behind the joints: studs behind
 	-- the face, before the back of its cube, under the top, from a broken edge; Shade = its colour against the wall's

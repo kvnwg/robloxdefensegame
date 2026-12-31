@@ -13,6 +13,7 @@
 --   Bake.Take(template) -> o          a copy (Pool.Wrap): place it at the part's CFrame * template.Off
 --   Bake.Give(template, o)            back
 --   Bake.Ready = function(name)       called when all of a look's sections have become ready
+--   Bake.PieceReady = function(look)  the same for a piece of furniture
 --   Bake.Forget()                     look again for all of them (the test's switch)
 --   Bake.Stats() -> looks ready, sections waiting, sections failed, copies in use
 -- workspace attribute CubeBake (the test's switch): nil = as above, "Merge" = as if nothing was baked, "Boxes" = no meshes.
@@ -23,7 +24,7 @@ local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local CastleParts = require(Shared:WaitForChild("Util"):WaitForChild("CastleParts"))
 local Pool = require(script.Parent:WaitForChild("Pool"))
 
-local Bake = { Ready = nil :: any }
+local Bake = { Ready = nil :: any, PieceReady = nil :: any }
 local B = Data.Bake
 
 local looks = {} -- [look name] = { Whole = { template }?, Sections = { [local number] = { template } } }
@@ -230,7 +231,10 @@ function Bake.Piece(piece)
 					for _, b in ipairs(piece.Boxes) do table.insert(b[8] and glow or solid, b) end
 					return solid, glow
 				end,
-				Done = function(list) own.List = list end,
+				Done = function(list)
+					own.List = list
+					if Bake.PieceReady then Bake.PieceReady(name or piece) end
+				end,
 			})
 		end
 	end

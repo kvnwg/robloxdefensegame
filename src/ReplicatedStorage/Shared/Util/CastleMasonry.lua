@@ -522,8 +522,8 @@ local function inside(f, styleName, kind)
 	else
 		f.boards("InnerLow", lo, hi, 1, 3, { Inset = 0.08 }) -- panelling
 		f.course("InnerBand", lo, hi, 4, 1, 4, 6, { Inset = 0.03 })
-		local u = lo + 1 + floor(rand() * (hi - lo - 4)) -- the stones show through where plaster fell off
-		for _, m in ipairs({ { 0, 7, 1 }, { 2, 7, 0 }, { 1, 8, 1 } }) do
+		local u = rand() < 0.5 and lo or hi - 2 -- the stones show through where plaster fell off, beside the opening's frame
+		for _, m in ipairs({ { 0, 7, 1 }, { 1, 8, 1 } }) do
 			f.stone("Patch", u + m[1], u + m[1] + m[3], m[2], m[2], { Inset = 0.16 })
 		end
 		f.course("InnerBand", lo, hi, 10, 1, 4, 6, { Inset = 0.03 })

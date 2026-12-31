@@ -67,14 +67,17 @@ local function place(pc, cf: CFrame)
 	for n, o in ipairs(pc.Copy) do Pool.Place(o, cf * pc.From[n].Off) end
 end
 
-local function hide(pc)
-	if pc.Copy then
-		for n, o in ipairs(pc.Copy) do
-			if pc.From[n].Part then Bake.Give(pc.From[n], o) else Pool.Give(o) end
-		end
-		pc.Copy, pc.From = nil, nil
-		drawn -= 1
+local function strip(pc)
+	if not pc.Copy then return end
+	for n, o in ipairs(pc.Copy) do
+		if pc.From[n].Part then Bake.Give(pc.From[n], o) else Pool.Give(o) end
 	end
+	pc.Copy, pc.From = nil, nil
+	drawn -= 1
+end
+
+local function hide(pc)
+	strip(pc)
 	if pc.Solid then
 		pc.Solid:Destroy()
 		pc.Solid = nil
@@ -99,6 +102,16 @@ local function show(pc): number
 	drawn += 1
 	place(pc, pc.CF)
 	return #from
+end
+
+-- the meshes of a piece have just been merged: from now on it isn't drawn box by box
+Bake.PieceReady = function(look)
+	for _, room in pairs(rooms) do
+		for _, pc in ipairs(room.Pieces or {}) do
+			if pc.Copy and (pc.Piece.Look or pc.Piece) == look then table.insert(toPlace, pc) end
+		end
+	end
+	if #toPlace > 0 and Decor.Wake then Decor.Wake() end
 end
 
 local function move(pc, kind: string, delay: number?)
@@ -330,7 +343,14 @@ function Decor.Step(dt: number)
 	local n = 0
 	while #toPlace > 0 and n < D.PerFrame do
 		local pc = table.remove(toPlace)
-		if not pc.Over and pc.State == "there" and rooms[pc.Rec] and rooms[pc.Rec].Shown then n += show(pc) end
+		if not pc.Over and rooms[pc.Rec] and rooms[pc.Rec].Shown then
+			if pc.Copy and not pc.From[1].Part then
+				strip(pc)
+				n += show(pc)
+			elseif pc.State == "there" then
+				n += show(pc)
+			end
+		end
 	end
 	for k = #moving, 1, -1 do
 		local pc = moving[k]
