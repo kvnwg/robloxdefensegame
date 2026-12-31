@@ -498,7 +498,11 @@ roofs, doorways anywhere along a side, hatches with ladders, bars and lids while
 - **Few parts** (commit dd20fc0): only what is being hit is drawn stone by stone, the rest of a broken part is merged again about 2 s after its last hit; parts far away or over the limit crumble in bigger bites
   (every 2 s, phone 4 s); chips and dust answer every hit at once. 60 parts, a third half broken: at rest 730 parts on Normal, 669 on a phone (was 4,628 and 4,041); six parts being hit 1,580 and 936.
   Knobs: `Data.CastleParts` `Bake` and `Quality`. ADMIN "Cube test" prints what a merge really takes.
-- **Known:** towers and gates are empty inside (being furnished); bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000).
+- **Furnished towers and gates** (6876c0c; `Shared.Furniture.Tower`, `Guard`; `castle/furniture/towers.jpg`): round doorways and hatches, ways at least 4 studs wide; a gate gets a guard post against its side
+  walls. No barrels, crates, lamps or lanterns: `furniture_tests` fails any. Stone brackets under what sticks out, six faces of wall by seed, gold on marble only at foot, windows, doors and top.
+- **Rebuild after a wave** (same commit; dd20fc0 had two faults): parts with room come back stone by stone, the others a wall, floor or roof at a time, all of 20 parts in about 2.5 s; a broken part far away
+  can't freeze any more. `inside_tests.luau` lays out every tower and gate; `tools/castle/bake_furniture.luau` bakes the furniture. 145 looks a style, 580 in all.
+- **Known:** bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000).
 
 ### Turrets that work together: coats and set-offs (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Combos = false`)
 Plan, table of all 54 turrets, rooms and limits: `castle/COMBOS.md`; pictures `castle/combos/`. A monster wears one coat at a time (Burning, Wet, Frosted, Tarred); another turret sets it off: heavy things break the ice (a log in

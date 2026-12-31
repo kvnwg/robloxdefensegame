@@ -1072,7 +1072,7 @@ Coop; also the gauge now tells the truth about damage. **Sync:** with Parts 33 t
 FIXES lines "i want theem to be made of voxels and actualyl crumble as they are being destroyed", "and then rebuild when they regen", "i want it to feel like a gaem where u can actualyl build a sick looking castle...".
 **Sync:** with Parts 33 to 38 (see Part 37). The 20 or so files of this part belong together (`CastleService` needs `CastleSeams`). Then run `tools/castle/bake_looks.luau` until it says "all baked" and save the place.
 What is saved keeps `Castle.On = false` and `Castle.Plain = true`.
-**Check:** TESTING "Castle step 3: all shapes in cubes", real screenshots into `castle/looks/`, desktop and phone, day and night, at least two critique rounds; numbers into `STUDIO.md`.
+(Part 44's castle files first.) **Check:** TESTING "Castle step 3: all shapes in cubes", real screenshots into `castle/looks/`, desktop and phone, day and night, at least two critique rounds; numbers into `STUDIO.md`.
 
 ## Part 40: piloting the Giant Cat, the Baby Volcano and the Hungry Chest (added 2026-12-31, after Part 39)
 FIXES line "for 2 u give them the ability to pilot a turret that buffs it...".
@@ -1095,6 +1095,12 @@ saved has `GameConfig.NewTurrets = true`.
 balance model (`castle/SWITCH.md` part B).
 **Check:** TESTING "The switch from the old turrets to the new ones", all steps, desktop and phone; the play logs of the two fresh runs into `tools/balance/measured/`; a picture of the bag, the Index and the
 hotbar with only new turrets into `castle/turrets/`, at least two critique rounds. Into `STUDIO.md`: the wave each fresh run ended on, and anything that errors.
+
+## Part 44: furnished towers and gates, and a better rebuild (added 2026-12-31, after Part 43)
+FIXES lines "and also add furniture and decorations and stuff inside, voxel", "and then rebuild when they regen". **Sync these castle files before you check Part 39** (it fixes two faults in how a broken
+castle comes back): `git diff --name-status 5617466 5dd800b -- src` with the game stopped, then `verify_export.py`. Then `tools/castle/bake_looks.luau` until "all baked" and `tools/castle/bake_furniture.luau`,
+and save the place. What is saved keeps `Castle.On = false` and `Castle.Plain = true`.
+**Check:** TESTING "Castle: furnished towers and gates, and the rebuild", desktop and phone, day and night, real screenshots into `castle/furniture/`, at least two critique rounds; the merge time into `STUDIO.md`.
 
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.

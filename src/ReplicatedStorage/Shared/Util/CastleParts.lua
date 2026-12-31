@@ -44,13 +44,15 @@
 --   CastleParts.Rise(cubes, standing, pause?) -> the cubes that are missing, in the order they fly back in: from the ground
 --     up. (Worked out once per part; then cubes.Stay = how many stay until 0 health when nothing stands on it)
 --   CastleParts.Supports(cubes, i, standing) -> what cube i may rest on (for tests; the rule is written there)
+--   CastleParts.Within(cubes, cf, size, list) -> list with the cubes in that box added (what furniture against a round wall hangs on)
 --   CastleParts.Color(style, role, shade, tint) -> Color3
---   CastleParts.Inside(shape) -> { Size, Wall, Floor, Ground, Window, Beams, HatchAt } in studs, nil for a solid part: what a
---     room's inside is like. Window = { Width, From, To } (of the glass, above the floor), Beams = { Down, { from Z, to Z }, ... },
---     HatchAt = { x, z, sx, sz } (its middle and size, where a room has one)
+--   CastleParts.Inside(shape, style?, seed?, ways?) -> what a part is like inside, in studs, nil for one that has no inside:
+--     { Shape, Size, Wall, WallZ, Floor, Ground, Window, Beams, HatchAt, Round, Ends, Keep, Hooks } and with its ways { Openings, Flat,
+--     Hatches, Cross }: Util.CastleFurniture says what each is
 local Data = require(script.Parent.Parent:WaitForChild("Data"):WaitForChild("CastleParts"))
 local Lay = require(script.Parent:WaitForChild("CastleLay"))
 local Shapes = require(script.Parent:WaitForChild("CastleShapes"))
+local Masonry = require(script.Parent:WaitForChild("CastleMasonry"))
 
 local CastleParts = {}
 
@@ -121,6 +123,11 @@ local function finish(lay, name: string, pause)
 				back = 0
 			elseif hung and holds then
 				back = -Data.HungLap
+			elseif any and seam and st.Lap and way == 6 then
+				back = -st.Lap
+			elseif st.Lap then
+				open[way] = not any
+				back = not any and has(st.Out, WAY[way]) and st.Inset or Data.LapJoint
 			elseif any then
 				back = hung and Data.LapIn or (seam or Data.NoJoint[st.Role]) and 0 or joint -- (no joint all the way up where two looks meet)
 			else
@@ -208,7 +215,7 @@ local function placed(p, look)
 		for id, st in ipairs(p.Lay.Stones) do
 			local new = {
 				Role = st.Role, Shade = st.Shade, Tint = st.Tint, Inset = st.Inset, Low = st.Low, Hidden = st.Hidden,
-				Hang = st.Hang, Y0 = st.Y0, Y1 = st.Y1, Top = p.Top, Hung = Data.Hung[st.Role],
+				Hang = st.Hang, Lap = st.Lap, Y0 = st.Y0, Y1 = st.Y1, Top = p.Top, Hung = Data.Hung[st.Role],
 			}
 			if st.F then -- (a turned grid keeps its cells: it is another one)
 				new.F, new.Off, new.Out = Shapes.TurnedFrame(st.F, look.Turn), st.Off, st.Out
@@ -458,7 +465,7 @@ local FRONT, NONE = CastleParts.Ways(nil), {}
 local function named(shape: string, style: string?, seed: number?, roof: string?, ways: any)
 	local shapeName = Data.Build.Shapes[shape] and shape or "Wall"
 	local styleName = style and Data.Styles[style] and style or "Stone"
-	local variant = floor(abs(tonumber(seed) or 0)) % Data.Variants
+	local variant = Shapes.Variant(shapeName, seed)
 	ways = table.clone(ways or (shapeName == "Room" and FRONT or NONE))
 	if roof then
 		local body = Data.Build.Shapes[shapeName].Body
@@ -520,23 +527,61 @@ function CastleParts.LookAt(plan, l: number): (number, number, number, number)
 	return (look.X - n[1] / 2) * CUBE, -n[2] / 2 * CUBE, (look.Z - n[3] / 2) * CUBE, look.Turn
 end
 
-function CastleParts.Inside(shape: string)
-	local S = Data.Shapes[shape]
-	if not S or not S.Hollow then return nil end
-	local window = S.Window and { Width = S.Window.Width * CUBE, From = (S.Window.From - 1) * CUBE, To = S.Window.To * CUBE }
-	local beams = { Down = CUBE }
-	local H, hatch = S.Hatch, nil
-	if H then
-		local function span(cells, n) return ((cells[1] + cells[2] + 1) / 2 - n / 2) * CUBE, (cells[2] + 1 - cells[1]) * CUBE end
-		local x, sx = span(H.X, S.Cells[1])
-		local z, sz = span(H.Z, S.Cells[3])
-		hatch = { x, z, sx, sz }
+-- What Util.CastleFurniture asks for: the inside of a part in studs, from the middle of its box; nil: it has none. Without ways:
+-- the plain room, its window, and the hatch in the back right corner (HatchAt). With them (as CastleShapes.Of takes them) also
+-- Openings, Flat, Hatches, Cross as they really are
+function CastleParts.Inside(shape: string, style: string?, seed: number?, ways: any)
+	local S = Data.Build.Shapes[shape]
+	if not S or S.Body ~= "Hollow" and S.Body ~= "Round" then return nil end
+	local n, round = S.Cells, S.Body == "Round"
+	local I = S.Inside or { S.Thick, S.Thick, n[1] - S.Thick, n[3] - S.Thick }
+	local function at(cell, axis) return (cell - n[axis] / 2) * CUBE end
+	local beams = nil
+	if not S.Gate then
+		beams = { Down = CUBE }
+		for k, z in ipairs(Masonry.Beams[n[3]] or {}) do beams[k] = { at(z, 3), at(z + 1, 3) } end
 	end
-	for n, z in ipairs(S.Beams or {}) do beams[n] = { (z - S.Cells[3] / 2) * CUBE, (z + 1 - S.Cells[3] / 2) * CUBE } end
-	return {
-		Size = Vector3.new(S.Cells[1], S.Cells[2], S.Cells[3]) * CUBE,
-		Wall = S.Thick * CUBE, Floor = CUBE, Ground = CUBE, Window = window, Beams = #beams > 0 and beams or nil, HatchAt = hatch,
+	local O = round and Masonry.Openings.Slim or Masonry.Openings.Window
+	local size = Vector3.new(n[1], n[2], n[3]) * CUBE
+	local out = {
+		Shape = shape, Size = size, Wall = I[1] * CUBE, WallZ = I[2] * CUBE, Floor = (n[2] - S.Ceiling) * CUBE, Ground = S.Floor * CUBE,
+		Window = { Width = O.Width * CUBE, From = (O.From - S.Floor) * CUBE, To = (O.To + 1 - S.Floor) * CUBE }, Beams = beams, Round = round or nil,
 	}
+	local H = Data.Build.Hatch
+	local function hatch(x, z) return { at(x + H / 2, 1), at(z + H / 2, 3), H * CUBE, H * CUBE } end
+	if S.Gate then
+		-- open at both ends: nothing under the grate (it comes down in the third row of cubes) nor in the arch behind. What hangs
+		-- from the ceiling hangs from one of its heavy beams
+		out.Ends = { [1] = true, [3] = true }
+		out.Keep = { { at(I[1], 1), -size.Y / 2, at(0, 3), at(I[3], 1), size.Y / 2, at(3.3, 3) }, { at(I[1], 1), -size.Y / 2, at(n[3] - 1.2, 3), at(I[3], 1), size.Y / 2, at(n[3], 3) } }
+		out.Hooks = {}
+		for z = 4, n[3] - 4, 3 do table.insert(out.Hooks, at(z + 0.5, 3)) end
+	else
+		out.HatchAt = not round and hatch(I[3] - H, I[4] - H) or nil
+	end
+	if ways then
+		local openings, flat = Shapes.Openings(shape, style or "Stone", Shapes.Variant(shape, seed), ways)
+		out.Openings, out.Flat, out.Hatches, out.Cross = {}, flat, {}, {}
+		for s, o in ipairs(openings) do
+			local side = { Doors = {}, Windows = {} }
+			for k, e in ipairs(o.Doors) do side.Doors[k] = { e[1] * CUBE, e[2] * CUBE, Walled = e.Walled } end
+			for k, e in ipairs(o.Windows) do side.Windows[k] = { e[1] * CUBE, e[2] * CUBE, (e[3] - S.Floor) * CUBE, (e[4] + 1 - S.Floor) * CUBE } end
+			out.Openings[s] = side
+		end
+		local seen = {}
+		for _, list in ipairs({ ways.Up or {}, ways.Down or {} }) do
+			for _, h in ipairs(list) do
+				if not seen[h[1] * 64 + h[2]] then
+					seen[h[1] * 64 + h[2]] = true
+					table.insert(out.Hatches, hatch(h[1], h[2]))
+				end
+			end
+		end
+		for _, c in ipairs(beams and Masonry.CrossBeams(n[1], n[3], ways.Up or {}, round) or {}) do
+			table.insert(out.Cross, { at(c[1], 1), at(c[2], 3), at(c[1] + 1, 1), at(c[3] + 1, 3) })
+		end
+	end
+	return out
 end
 
 ---------------------------------------------------------------- sizes in studs
@@ -575,6 +620,26 @@ function CastleParts.StoneFrame(cubes, s: number, box)
 	local st = cubes.Stones[s]
 	if box then return middle(cubes, st.F, frame(cubes, st, box[1], box[2], box[3], box[4], box[5], box[6])) end
 	return middle(cubes, st.F, frame(cubes, st, st.X0, st.Y0, st.Z0, st.X1, st.Y1, st.Z1))
+end
+
+-- The cubes whose middles lie in a turned box (cf, size in the part's space), into list. For a whole part: hundreds of stones, few
+-- of them near
+function CastleParts.Within(cubes, cf: CFrame, size: Vector3, list: { number }): { number }
+	local at, half = cf.Position, size / 2
+	local right, back = cf.RightVector, -cf.LookVector
+	local reach = sqrt(half.X * half.X + half.Z * half.Z)
+	for s = 1, #cubes.Stones do
+		local x, y, z, w, h, d = CastleParts.StoneFrame(cubes, s)
+		local dx, dz = x - at.X, z - at.Z
+		if abs(y - at.Y) < half.Y + h / 2 and sqrt(dx * dx + dz * dz) < reach + sqrt(w * w + d * d) / 2 then
+			for i = cubes.First[s], cubes.First[s + 1] - 1 do
+				local cx, cy, cz = CastleParts.CubeFrame(cubes, i)
+				dx, dz = cx - at.X, cz - at.Z
+				if abs(cy - at.Y) <= half.Y and abs(dx * right.X + dz * right.Z) <= half.X and abs(dx * back.X + dz * back.Z) <= half.Z then table.insert(list, i) end
+			end
+		end
+	end
+	return list
 end
 
 function CastleParts.StoneBoxes(cubes, s: number, standing: { [number]: boolean })
@@ -633,7 +698,7 @@ local function plateOf(cubes, i: number): number
 	if count == 0 or count > 2 then return 0 end
 	if st.Role == "Window" then return 64 + set end
 	if set == 3 or set == 12 or set == 48 then return 0 end -- (one cube thick and seen from both sides: a grate's bars)
-	if st.Inset > Data.Core.Front - 0.05 then return 0 end
+	if st.Inset > Data.Core.Front - 0.05 or st.Lap then return 0 end -- (brackets: one looks at them from all sides)
 	if not has(set, WAY[4]) then -- the walk's rim: its top shows, no mortar
 		local up = cubes.Over[i]
 		if up == 0 or (up > 0 and stones[Of[up]].Top) then return 0 end

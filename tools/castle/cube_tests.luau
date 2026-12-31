@@ -72,6 +72,16 @@ for _, name in ipairs({ "Ring", "Star", "Summit" }) do
 	local ix, list, opts = Planned[name]()
 	castle(name, ix, list, opts, name ~= "Summit" and STYLES or nil)
 end
+do -- parts that stick out over the one below, over every side and corner, and next to a neighbour
+	local rows = {
+		{ "Gate", 0, 2 }, { "Room", 0, 0, 1 }, { "Wall", 12, 0 }, { "Room", 11, -1, 1 }, { "Wall", 24, 0 }, { "Wall", 24, 6 }, { "Room", 24, 0, 1 },
+		{ "TowerSquare", 36, 0 }, { "Room", 35, -1, 1 }, { "Room", 48, 0 }, { "Room", 45, -3, 1 }, { "TowerSquare", 60, 0 }, { "TowerRound", 59, -1, 1 },
+		{ "Gate", 72, 2 }, { "TowerRound", 72, 0, 1 }, { "Wall", 84, 0, 0, 1 }, { "Wall", 86, 0 }, { "Room", 84, -2, 1 }, { "Gate", 98, 0, 0, 1 }, { "Room", 96, 0, 1 },
+	}
+	local list = {}
+	for i, r in ipairs(rows) do list[i] = { Id = i, Shape = r[1], X = r[2], Z = r[3], Level = r[4] or 0, Turn = r[5] or 0, Roof = i % 3 == 0 and "Pointed" or "Battlements" } end
+	castle("Jetties", R.Graph.Index(list), list, nil, STYLES)
+end
 for seed = 1, 4 do
 	local ix, list = Random(seed * 11, 35, { High = 0.45 })
 	for i, p in ipairs(list) do if i % 3 == 0 then p.Roof = "Pointed" end end
@@ -82,7 +92,7 @@ local LOOKS = {} -- { Shape, Style, Seed, Roof, Looks, Name }
 for _, shape in ipairs(B.Order) do
 	local body = B.Shapes[shape].Body
 	for s, style in ipairs(STYLES) do
-		for seed = 1, Data.Variants do
+		for seed = 1, shape == "Wall" and Data.Faces or Data.Variants do
 			for _, roof in ipairs({ "Battlements", "Pointed", "Flat" }) do
 				if roof == "Battlements" or roof == "Flat" and s == seed or roof == "Pointed" and (body == "Hollow" or body == "Round") then
 					table.insert(LOOKS, { Shape = shape, Style = style, Seed = seed, Roof = roof, Alone = true, Name = table.concat({ shape, style, tostring(seed), roof }, " ") })
@@ -343,12 +353,13 @@ for number, l in ipairs(LOOKS) do
 	check(coverOff == 0, name .. ": " .. coverOff .. " broken stones aren't what stands of them")
 	check(thin == 0 and low == 0, ("%s: %d stones too thin (%s), %d in the ground"):format(name, thin, tostring(whose), low))
 
-	local boxes, parts = {}, 0
+	local boxes, parts, held = {}, 0, 0 -- (held = the boxes of the brackets under what sticks out over it: on top of its budget)
 	local sections = {}
 	for look, own in ipairs(cubes.Looks) do
 		local whole = placed(cubes, look)
 		parts += 1 + (#placed(cubes, look, nil, 2) > 0 and 1 or 0)
 		table.move(whole, 1, #whole, #boxes + 1, boxes)
+		if own.Name:sub(1, 5) == "Jetty" then held += #whole end
 		for q, k in ipairs(own.Sections) do
 			sections[k] = placed(cubes, look, q)
 			local flat = 0
@@ -357,7 +368,7 @@ for number, l in ipairs(LOOKS) do
 		end
 	end
 	local budget = BUDGET[l.Shape] or ROOM
-	check(#boxes * 12 <= budget[1] * 1.1, ("%s: %d triangles"):format(name, #boxes * 12))
+	check((#boxes - held) * 12 <= budget[1] * 1.1 and held * 12 <= 3000, ("%s: %d triangles, %d of them brackets"):format(name, #boxes * 12, held * 12))
 	do -- (also out of a castle: the parts beside it may be down)
 		local count, at = flickers(boxes)
 		check(count == 0, ("%s: %d places with two colours in one plane:\n        %s"):format(name, count, at))

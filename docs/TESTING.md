@@ -1671,6 +1671,15 @@ Look: `docs/design-review/castle/combos/*.jpg`. For the test only: `GameConfig.N
 4. 300 monsters, half of them coated: frame time and part count, desktop, phone and Performance, with the switch on and off. This is the number we need first.
 5. Every new sound by ear (`Combo...` in `Data.Audio`). Both switches off: nothing of it left.
 
+### Castle: furnished towers and gates, and the rebuild (2026-12-31, D39; brief Part 44)
+With `Castle.On = true` and `Castle.Plain = false` in the test only. First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.
+1. Walk through a round tower, a square tower (three storeys, ladder up through each) and a gate, desktop and phone: every one is furnished, no two alike, you never get stuck, the camera doesn't press
+   against a wall. No barrel, crate, lamp or lantern anywhere.
+2. Break about 20 parts of a 60-part castle in a wave (HEALTH and DAMAGE sliders), then let the wave end: every part comes back in front of you within about 3 s, none stands still and then pops up whole,
+   also seen from far away. Film it on desktop, phone and with Performance on.
+3. A row of five walls: no two next to each other the same. Brackets under battlements that stick out break and come back with their wall.
+4. ADMIN "Cube test" prints what one merge really takes (the simulator guessed 28 ms): into `STUDIO.md`.
+
 ### Castle step 3: all shapes in cubes (2026-12-31, D39)
 Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau` in Studio until it says "all baked", save the place. For the test only: `Castle.On = true`, `Castle.Plain = false`; both back afterwards.
 1. ADMIN > TOOLS "Castle: summit", "ring", "eight sides", each by day and by night, desktop and phone: next to `castles.jpg`. Do the windows glow but not blind? Does a joint shimmer from far away?
