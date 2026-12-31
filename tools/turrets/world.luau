@@ -5,6 +5,7 @@
 -- attributes), the clock, sound, camera shake, a flat floor. Particles are counted and drawn as puffs.
 --   W.Now, W.Step(dt), W.Place(id, cf) -> placed model, W.Monster(pos, facing, o) -> model, W.Send(model, name, args...)
 --   W.Made (Instances made so far), W.Sounds, W.Shakes, W.Puffs, W.Warns
+--   W.OnWrite(inst, property, value), W.OnBulk(parts, cframes): called with every write and every BulkMoveTo
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local serde = require("@lune/serde")
@@ -80,6 +81,7 @@ Mock.__newindex = function(self, k, v)
 		d.Props.CFrame = CFrame.new(v) * (self.CFrame or CFrame.new()).Rotation
 		return
 	end
+	if W.OnWrite then W.OnWrite(self, k, v) end -- (crowd_of_shows.luau counts them)
 	d.Props[k] = v
 end
 Mock.__tostring = function(self) return raw[self].Props.Name end
@@ -156,6 +158,7 @@ function M:GetServerTimeNow() return W.Now end
 function M:BulkMoveTo(parts, cfs)
 	W.Bulk += 1
 	W.Moved += #parts
+	if W.OnBulk then W.OnBulk(parts, cfs) end
 	for i, p in ipairs(parts) do raw[p].Props.CFrame = cfs[i] end
 end
 function M:Raycast(from, dir)
@@ -220,7 +223,12 @@ RS.Shared = C.shared
 local SERVICES = {
 	ReplicatedStorage = RS, Players = { LocalPlayer = player, GetPlayers = function() return { player } end },
 	RunService = { RenderStepped = render, Heartbeat = beat, IsStudio = function() return true end },
+	UserInputService = { TouchEnabled = false, MouseEnabled = true, KeyboardEnabled = true }, -- (W.Touch() = a phone)
 }
+function W.Touch()
+	local u = SERVICES.UserInputService
+	u.TouchEnabled, u.MouseEnabled, u.KeyboardEnabled = true, false, false
+end
 local env = C.env
 env.game = { GetService = function(_, n) return SERVICES[n] or error("no service " .. n) end }
 env.workspace = ws
@@ -294,7 +302,7 @@ local ItemModels = L.requireInst(L.shared.Util.ItemModels)
 local Catalog = W.Shared("Util", "ItemCatalog")
 local shows = 0
 
--- A placed turret (its foot on y): cf = where its foot stands and faces.
+-- A placed turret (its foot on y): cf = where its foot stands and faces. o = changes to its item, o.Owner = another player's UserId.
 function W.Place(id, cf, o)
 	local item = table.clone(Stub.Item(id))
 	for k, v in pairs(o or {}) do item[k] = v end
@@ -305,7 +313,7 @@ function W.Place(id, cf, o)
 	model:SetAttribute("Act", true)
 	model:SetAttribute("ItemId", id)
 	model:SetAttribute("ShowId", shows)
-	model:SetAttribute("Owner", player.UserId)
+	model:SetAttribute("Owner", o and o.Owner or player.UserId)
 	model.Parent = ws.Placed
 	return model, item
 end
@@ -381,6 +389,7 @@ end
 
 ---------------------------------------------------------------- the clock
 local Kit
+local turn = 0
 function W.Start(o)
 	Kit = W.Require("MonsterFx.Kit")
 	W.Show = W.Require("TurretShowController")
@@ -400,7 +409,13 @@ function W.Step(dt)
 	beat:Fire(dt)
 	render:Fire(dt)
 	Kit.Step(W.Now, dt)
-	for _, m in ipairs(ws.Enemies:GetChildren()) do solve(m) end
+	turn += 1
+	for i, m in ipairs(ws.Enemies:GetChildren()) do -- (W.SolveEvery = 8: each only every eighth frame, for crowds that are counted and not looked at)
+		if not W.SolveEvery or i % W.SolveEvery == turn % W.SolveEvery or not raw[m].Solved then
+			raw[m].Solved = true
+			solve(m)
+		end
+	end
 end
 
 return W

@@ -8,7 +8,7 @@
 --     Run = 26 (the player runs about among the monsters so many studs in front of the wall, and is drawn),
 --     Junk = { ids of items the player's full bag deleted }, Waves = how many waves it has stood already,
 --     Tower = { x0, x1, height, z0, depth } (what it stands on instead of the wall), At = { x, y, z, yaw } (where it stands: on a tower's side),
---     With = { { Id, x, y, z, yaw }, ... } (more turrets of the player), Speed = the monsters', Lane = how wide they come,
+--     With = { { Id, x, y, z, yaw, owner }, ... } (more turrets, of the player or of another one's UserId), Alive = at most so many monsters at once, Speed = the monsters', Lane = how wide they come,
 --     Next = 4 (so often, in seconds, the next wave starts), Night = true (RunState IsNight) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
@@ -53,7 +53,7 @@ return function(W, id, o)
 	for _, e in ipairs(o.With or {}) do
 		local b = S.Turret1(e[1], { X = e[2], Z = e[4], Y = e[3], Yaw = e[5] or 0, Host = e[3] > 0 and wall or nil })
 		local it = b.Item
-		table.insert(others, { b, (W.Place(e[1], CF(e[2], e[3], e[4]) * roblox.CFrame.Angles(0, math.rad(e[5] or 0), 0), { Act = real(it.Act), ModelScale = it.ModelScale, Rarity = it.Rarity })) })
+		table.insert(others, { b, (W.Place(e[1], CF(e[2], e[3], e[4]) * roblox.CFrame.Angles(0, math.rad(e[5] or 0), 0), { Act = real(it.Act), ModelScale = it.ModelScale, Rarity = it.Rarity, Owner = e[6] })) })
 	end
 
 	local R = { Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems, Act = S.Acts:Get(obj), S = S, Others = others }
@@ -131,7 +131,7 @@ return function(W, id, o)
 			S.RunState:SetAttribute("Wave", (o.Wave or 25) + waves - 1)
 			S.RunState:SetAttribute("WaveLive", true)
 		end
-		while made < (o.Mobs or 24) and W.Now - start >= made * (o.Gap or 0.25) do
+		while made < (o.Mobs or 24) and W.Now - start >= made * (o.Gap or 0.25) and #mobs < (o.Alive or math.huge) do
 			made += 1
 			local big = made % 9 == 5
 			local boss = o.Boss and made == 1
