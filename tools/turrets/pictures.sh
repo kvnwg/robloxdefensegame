@@ -7,6 +7,7 @@
 #       HEALTH=0.2 before it: how much health the horde has, in seconds of the turret's DPS each (default 1.5)
 #       BOSS=1 before it: the first one is a boss (the number: how many monsters come in all)
 #       JUNK="PebbleShooter,StoneKeep" before it: items the player's full bag deleted (Junk Cannon)
+#       WAVES=8 before it: it has stood so many waves already (Baby Volcano, Party Cake)
 #       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)
 # Needs: lune, node with playwright (global), three (npm i three), python3 with Pillow. Set
 #   LUNE = the lune program (default: lune)   THREE_DIR = the folder with node_modules/three
