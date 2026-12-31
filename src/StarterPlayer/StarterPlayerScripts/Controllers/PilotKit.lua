@@ -420,8 +420,8 @@ function Kit:_fill(cf: CFrame, fov: number, far: Vector3, size: Vector2, dt: num
 	if round then near = math.min(near or round, round) end
 	if near then low = math.min(low, near) end
 	local high = math.max(up(far + dir * F.Beyond + Vector3.new(0, F.Head, 0)), up(foot + Vector3.new(0, self.Hitbox.Size.Y * 1.25, 0)))
-	local a = 2 * ((PilotHud.Top() or size.Y * 0.7) - F.Gap) / size.Y - 1
 	local small = size.Y < CAM.SmallScreen
+	local a = 2 * ((PilotHud.Top() or size.Y * 0.7) - (small and F.GapSmall or F.Gap)) / size.Y - 1
 	local b = 1 - 2 * (small and F.TopSmall or F.Top)
 	local least, most = math.tan(math.rad(F.FovMin) / 2), math.tan(math.rad(fov + (small and F.WiderSmall or F.Wider)) / 2)
 	for _ = 1, 12 do

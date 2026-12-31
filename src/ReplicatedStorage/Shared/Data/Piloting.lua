@@ -38,10 +38,10 @@ Piloting.Camera = {
 	Tilt = 2.5, TiltSmall = 5, SmallScreen = 500, -- degrees it looks lower, so what you play with is above the gauge (phones: fewer pixels high)
 	-- The usual views (Kit:Over, Kit:Lane, PilotAim.Look, PilotAim.Glide) fill the picture instead: tilted and zoomed until the turret stands just over the
 	-- gauge and the crowd reaches up to Top (share of the screen from above; TopSmall on phones, under the wave card). Gap = pixels between the gauge
-	-- and its foot, Front = how far its foot sticks out towards you, Beyond = studs past where you aim (both at scale 1), Head = how high things are
+	-- and its foot (GapSmall on phones), Front = how far its foot sticks out towards you, Beyond = studs past where you aim (both at scale 1), Head = how high things are
 	-- there, FovMin = never closer than this, Wider = and at most so many degrees wider than the way says (WiderSmall on phones), Follow = how quickly (a second),
 	-- Over = and how quickly from these views to a camera of its own
-	Fill = { Top = 0.17, TopSmall = 0.24, Gap = 6, Front = 2.4, Beyond = 11, Head = 5, FovMin = 47, Wider = 4, WiderSmall = 14, Follow = 7, Over = 10 },
+	Fill = { Top = 0.17, TopSmall = 0.24, Gap = 6, GapSmall = 15, Front = 2.4, Beyond = 11, Head = 5, FovMin = 47, Wider = 4, WiderSmall = 14, Follow = 7, Over = 10 },
 	Hop = 0.16, HopMax = 4,     -- a cut to somewhere else goes over things: so high, by how far it is
 	Mouse = 0.0072,             -- radians a pixel (Roblox's own camera: 0.0087; your sensitivity setting is in the pixels already)
 	Touch = 0.011,              -- radians a pixel of a thumb's drag

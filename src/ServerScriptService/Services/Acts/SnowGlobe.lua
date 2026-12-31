@@ -2,10 +2,13 @@
 -- comes down over the thickest of it and the lane in there is upside down: who his Grit lets go falls up (held, kind "Upside",
 -- drawn by TurretFx.Held), bumps his head on the glass, and falls down again. The ground stays where it is. Who is too heavy
 -- (bosses, Tanks) gets the same hits from the snow.
--- Shows: Snow(from, to, seconds); Flurry(where, monsters hit); Shake(where, seconds until it turns over, seconds they are up); Bump(where, monsters hit);
+-- Piloted (Act.Pilot): the pilot puts the globe over a place (the button goes down: down is up), shakes it (Util.PilotMoves Shake), and lets go: bang. All
+-- that isn't used up by the shaking goes into the bang.
+-- Shows: Grab(where), Rattle(to which side: x, z; how many shakes), Bang(where, monsters under it, shakes, how good); Snow(from, to, seconds); Flurry(where, monsters hit); Shake(where, seconds until it turns over, seconds they are up); Bump(where, monsters hit);
 --   Fall(where, monsters hit).
 local V3 = Vector3.new
-local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
+local Util = game:GetService("ReplicatedStorage").Shared.Util
+local ActAim, PilotMoves = require(Util.ActAim), require(Util.PilotMoves)
 local SnowGlobe = {}
 
 function SnowGlobe.Start(t)
@@ -60,6 +63,84 @@ function SnowGlobe.Act(t, now)
 		t:Show("Flurry", at, (t:Blast(at + V3(0, 1, 0), A.SnowRadius, spend, { Kind = "Snow", From = at + V3(0, 20, 0) })))
 	end)
 	return A.Every
+end
+
+---------------------------------------------------------------- piloted
+local Pilot = {}
+SnowGlobe.Pilot = Pilot
+
+local function under(t, at)
+	return t:Near(at + V3(0, 1, 0), t.A.Radius)
+end
+
+local function grab(t, p, now)
+	local P, at = t.A.Pilot, p:Spot(t)
+	local G = { At = at, From = now, Hand = {}, Shakes = 0, NextAt = 0, Save = 0, Up = {} }
+	PilotMoves.Shake(G.Hand, p.X, p.Y, P.Stroke)
+	t.Hand, t.Want = G, nil
+	t:Aim(at)
+	t:Show("Grab", at)
+	for _, m in ipairs(under(t, at)) do
+		if t:Hold(m, "Globe", P.Up + P.Fall) > 0 then table.insert(G.Up, m) end
+	end
+end
+
+-- as many as the best place within reach has
+local function most(t)
+	local points = {}
+	for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+	local _, n = PilotMoves.Spots(points, t.A.Radius, 1)
+	return math.clamp(n, 1, t.A.Pilot.Full)
+end
+
+local function bang(t, p, now)
+	local G, A, P = t.Hand, t.A, t.A.Pilot
+	t.Hand, t.Ready = nil, now + P.Fall + P.Next
+	for _, m in ipairs(G.Up) do if m.Health > 0 then t:Unhold(m, P.Fall) end end
+	local n = 0
+	for _, m in ipairs(under(t, G.At)) do if (m.Position - G.At).Magnitude <= A.Radius + 1 then n += 1 end end
+	local good = math.min(n / most(t), 1) * (0.3 + 0.7 * math.min(G.Shakes / P.Shakes, 1))
+	t:Show("Bang", G.At, n, G.Shakes, math.round(good * 100) / 100)
+	local shot = t:Shot(t:Budget(p:Due(t) + G.Save))
+	t:Later(P.Fall, function()
+		t:Share(living(under(t, G.At)), shot.Left, { Shot = shot, Kind = "Snow", From = G.At + V3(0, 30, 0) })
+		t:Done(shot)
+	end)
+	if p.Playing then p:Score(good, n > 0 and P.Score.Slam or P.Score.Miss) end
+end
+
+function Pilot.Start(t)
+	t.Hand, t.Want, t.Ready = nil, nil, 0
+end
+function Pilot.Rest(t, p)
+	if t.Hand then bang(t, p, os.clock()) end
+	t.Want, t.Next = nil, os.clock() + 2
+end
+
+function Pilot.Press(t, p, now)
+	if t.Hand then return end
+	if now >= t.Ready then grab(t, p, now) else t.Want = now end
+end
+function Pilot.Release(t, p, now)
+	t.Want = nil
+	if t.Hand then t.Hand.Let = true end
+end
+
+function Pilot.Step(t, p, now)
+	local P, G = t.A.Pilot, t.Hand
+	if not G then
+		if t.Want and now >= t.Ready then grab(t, p, now) else t:Aim(p:Spot(t)) end
+		return
+	end
+	if PilotMoves.Shake(G.Hand, p.X, p.Y, P.Stroke) and now >= G.NextAt and G.Shakes < 3 * P.Shakes then
+		G.Shakes += 1
+		G.NextAt = now + P.Gap
+		t:Show("Rattle", math.round(G.Hand.X * 100) / 100, math.round(G.Hand.Z * 100) / 100, G.Shakes)
+		local due = p:Due(t)
+		G.Save += due * (1 - P.Rattle)
+		t:Share(living(under(t, G.At)), t:Budget(due * P.Rattle), { Kind = "Snow", From = G.At + V3(0, 15, 0) })
+	end
+	if G.Let and now >= G.From + P.Least or now >= G.From + P.Up then bang(t, p, now) end
 end
 
 return SnowGlobe

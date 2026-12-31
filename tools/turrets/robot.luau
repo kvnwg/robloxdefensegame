@@ -1135,6 +1135,44 @@ function Brains.GraveDigger(W, obj, how, rng)
 	end
 end
 
+function Brains.SnowGlobe(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local look, at, from, till, way, there, hand = 0, nil, nil, 0, nil, 0, nil
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local A, P = t.A, t.A.Pilot
+		if from then
+			-- to and fro
+			local s = now - from
+			if now >= till then from, look = nil, now + (perfect and 0.05 or 0.2 + 0.4 * rng:NextNumber()) end
+			local x = (perfect and 5 or 4.4) * math.sin(math.max(s - 0.05, 0) * (perfect and 21 or 12))
+			return { X = at.X - t.Foot.X + way.X * x, Y = at.Z - t.Foot.Z + way.Z * x, Down = from ~= nil }
+		end
+		if now >= look then
+			look = now + (perfect and 0.12 or 0.6)
+			local points = {}
+			for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+			local best = V.Spots(points, A.Radius, 1)[1]
+			at = best and W.V3(best.X, 0, best.Z) or nil
+			if at and not perfect then at += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 14 end
+			if at then -- (the hand has to get there first)
+				there = now + (at - (hand or t.Foot + t.Front * 30)).Magnitude / (perfect and 220 or 110)
+				hand = at
+			end
+		end
+		if not at then return nil end
+		if now >= there and now >= (t.Ready or 0) - 0.02 and not t.Hand then
+			local a = rng:NextNumber() * 2 * math.pi
+			way = W.V3(math.cos(a), 0, math.sin(a))
+			from, till = now, now + (perfect and 1.1 or 0.8 + 0.8 * rng:NextNumber())
+			return { X = at.X - t.Foot.X, Y = at.Z - t.Foot.Z, Down = true }
+		end
+		return { X = at.X - t.Foot.X, Y = at.Z - t.Foot.Z, Down = false }
+	end
+end
+
 function Brains.CastleGiant(W, obj, how, rng)
 	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
 	local perfect = how == "Perfect"

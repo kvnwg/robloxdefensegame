@@ -93,6 +93,27 @@ function PilotMoves.Stroke(s, x: number, least: number): boolean
 	return false
 end
 
+-- Shaking, whichever way: true each time the hand has turned round and come `least` studs back (and the first time it goes that far). s = { } keeps
+-- where it turned round last (A) and how far it has got from there (B); s.X, s.Z = the way of the last one.
+function PilotMoves.Shake(s, x: number, z: number, least: number): boolean
+	if not s.Ax then s.Ax, s.Az, s.Bx, s.Bz, s.X, s.Z = x, z, x, z, 0, 0 end
+	local far = (s.Bx - s.Ax) ^ 2 + (s.Bz - s.Az) ^ 2
+	local out = (x - s.Ax) ^ 2 + (z - s.Az) ^ 2
+	local dx, dz = x - s.Bx, z - s.Bz
+	local back = dx * dx + dz * dz
+	if s.Off and out <= far and back >= least * least then
+		s.Ax, s.Az, s.Bx, s.Bz = s.Bx, s.Bz, x, z
+	elseif not s.Off and out >= least * least then
+		s.Off, s.Bx, s.Bz, dx, dz = true, x, z, x - s.Ax, z - s.Az
+	else
+		if out > far then s.Bx, s.Bz = x, z end
+		return false
+	end
+	local d = math.sqrt(dx * dx + dz * dz)
+	s.X, s.Z = dx / d, dz / d
+	return true
+end
+
 -- Where `count` rounds of radius r catch the most: the thickest spot, then the thickest of those that are left, and so on. points = a list of
 -- { X, Z }. Returns the spots { { X, Z, N } } and how many they catch in all.
 function PilotMoves.Spots(points, r: number, count: number): ({ any }, number)

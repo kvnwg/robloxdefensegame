@@ -2320,6 +2320,122 @@ if table.find(WAYS, "ShrinkLamp") then
 	clean(W, "shrink lamp")
 end
 
+if table.find(WAYS, "SnowGlobe") then
+	print("upside down")
+	local W = world("SnowGlobe")
+	local t, A = W.T, W.T.Item.Act
+	local P = A.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local s, n = {}, 0
+	for i = 0, 200 do if M.Shake(s, 5 * math.sin(i * 0.1), 3, 2.6) then n += 1 end end
+	ok(n == 7, "to and fro: one a turn (%d)", n)
+	s, n = {}, 0
+	for i = 0, 200 do if M.Shake(s, i * 0.5, 0, 2.6) then n += 1 end end
+	ok(n == 1, "off in one direction isn't shaking (%d)", n)
+	s, n = {}, 0
+	for i = 0, 200 do if M.Shake(s, math.sin(i), math.cos(i), 2.6) then n += 1 end end
+	ok(n == 0, "nor is a hand that trembles (%d)", n)
+	s, n = {}, 0
+	for i = 0, 126 do if M.Shake(s, 5 * math.sin(i * 0.1), 5 * math.cos(i * 0.1), 2.6) then n += 1 end end
+	ok(n >= 3 and n <= 5, "round and round is (%d)", n)
+
+	local list = crowd(W, 24, 1e13, V3(0, 0, -40))
+	local boss = W.Spawn({ Health = 1e14, Speed = 0.001, At = V3(2, 0, -44), Boss = true })
+	local alone = W.Spawn({ Health = 1e13, Speed = 0.001, At = V3(45, 0, 0) })
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local l = {} for _, e in ipairs(got) do if e[1] == name then table.insert(l, e) end end return l end
+	local no = 0
+	local function at(x, z) no += 1 send(W, "ManPilot", W.Player, no, x - t.CFrame.X, z - t.CFrame.Z) end
+	local function button(down, x, z) no += 1 send(W, "ManButton", W.Player, down, no, x - t.CFrame.X, z - t.CFrame.Z, not down and 0.2 or nil) end
+	local function up() local c = 0 for _, m in ipairs(list) do if m.Held and m.Model:GetAttribute("HoldKind") == "Globe" then c += 1 end end return c end
+	local function lost() local c = 0 for _, m in ipairs(list) do c += m.MaxHealth - m.Health end return c end
+	local function shake(x, z, times)
+		for i = 1, times do at(x + (i % 2 == 0 and 4 or -4), z) steps(W, 0.12) end
+	end
+	local function skill() return W.Pilots:Of(W.Player).Skill end
+	at(0, -40)
+	steps(W, 0.5)
+	table.clear(got)
+	button(true, 0, -40)
+	steps(W, 0.1)
+	ok(#all("Grab") == 1 and up() >= 8, "over them: they fall up (%d)", up())
+	local mob = 0
+	for _, m in ipairs(list) do if m.Held then mob = math.max(mob, m.HoldUntil - W.Clock()) end end
+	ok((boss.Held and boss.HoldUntil - W.Clock() or 0) < mob - 0.4, "a boss comes down much sooner (%.2f s, the others %.2f)", boss.Held and boss.HoldUntil - W.Clock() or 0, mob)
+	local before = lost()
+	shake(0, -40, 7)
+	ok(#all("Rattle") >= 5 and lost() > before, "shaken: they bump about in there (%d)", #all("Rattle"))
+	ok(#all("Bang") == 0, "and it stays up there while you hold it")
+	before = lost()
+	button(false, 0, -40)
+	steps(W, 0.1)
+	local b = all("Bang")[1]
+	ok(b and b[3] >= 15 and b[4] >= 5 and b[5] > 0.9, "let go: down it comes, a full storm (%d, %d, %.2f)", b and b[3] or -1, b and b[4] or -1, b and b[5] or -1)
+	steps(W, 0.3)
+	ok(lost() > before and up() == 0, "they are on their feet, and hurt")
+	ok(alone.Health == alone.MaxHealth, "nobody else")
+	local good = skill()
+	ok(good > 0.2, "that counts (%.2f)", good)
+	-- somewhere else than where you put it
+	table.clear(got)
+	at(0, -40)
+	steps(W, 0.5)
+	button(true, 0, -40)
+	steps(W, 0.1)
+	at(30, 10)
+	steps(W, 0.4)
+	button(false, 30, 10)
+	steps(W, 0.5)
+	b = all("Bang")[1]
+	ok(b and flat3(b[2] - V3(0, 0, -40)) < 0.5 and b[5] < 0.6, "it stays over the place you put it on, and hardly shaken is hardly a storm (%.2f)", b and b[5] or -1)
+	-- too long
+	table.clear(got)
+	steps(W, 0.5)
+	at(0, -40)
+	button(true, 0, -40)
+	shake(0, -40, 20)
+	ok(#all("Grab") == 1 and #all("Bang") == 1 and all("Bang")[1].At - all("Grab")[1].At < P.Up + 0.1, "held too long: it slips (%.2f s)", all("Bang")[1] and all("Bang")[1].At - all("Grab")[1].At or -1)
+	button(false, 0, -40)
+	-- pressed early
+	table.clear(got)
+	steps(W, 1)
+	at(0, -40)
+	button(true, 0, -40)
+	steps(W, 0.4)
+	button(false, 0, -40)
+	steps(W, 0.1)
+	button(true, 0, -40)
+	steps(W, 0.2)
+	ok(#all("Grab") == 1, "not again at once")
+	steps(W, 0.5)
+	ok(#all("Grab") == 2, "but it doesn't forget the press")
+	button(false, 0, -40)
+	steps(W, 0.6)
+	-- where nobody is
+	table.clear(got)
+	at(-45, 0)
+	steps(W, 0.6)
+	local was = skill()
+	button(true, -45, 0)
+	steps(W, 0.5)
+	button(false, -45, 0)
+	steps(W, 0.6)
+	b = all("Bang")[1]
+	ok(b and b[3] == 0 and skill() < was, "nobody home")
+	-- hands off in the middle of it
+	table.clear(got)
+	at(0, -40)
+	button(true, 0, -40)
+	steps(W, 1)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 2)
+	ok(act.Hand == nil and up() == 0, "off in the middle of it: nobody stays up there")
+	clean(W, "upside down")
+end
+
 if table.find(WAYS, "CastleGiant") then
 	print("two fists")
 	local W = world("CastleGiant")

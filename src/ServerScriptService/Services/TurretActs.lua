@@ -583,6 +583,10 @@ end
 function T:Hold(m, kind: string, s: number): number
 	return EnemyService:Hold(m, kind, s, self.Obj)
 end
+-- Lets go of one it holds: it stands for at most s seconds more, and the rest of its Grit is its own again.
+function T:Unhold(m, s: number)
+	EnemyService:Unhold(m, self.Obj, s)
+end
 -- Pushes, pulls or throws it to a point, arc studs high at the top (0: it slides), in s seconds. Returns the studs it moves.
 -- opts = { Over (over walls its arc clears), Flip, OnLand (fn(m)) }
 function T:Move(m, to: Vector3, arc: number, s: number, opts): (number, number)

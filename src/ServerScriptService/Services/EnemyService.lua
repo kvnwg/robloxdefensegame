@@ -597,6 +597,17 @@ function EnemyService:Hold(state, kind: string, seconds: number, by): number
 	return got
 end
 
+-- `by` lets go of one it holds before the time is over: it stands for at most `seconds` more, and what it didn't stand goes back to its grit.
+function EnemyService:Unhold(state, by, seconds: number)
+	local now = os.clock()
+	local left = (state.HoldUntil or 0) - now
+	if state.HoldBy ~= by or state.Gone or state.Knock or state.Frozen or left <= seconds then return end
+	local g, cost = gritOf(state, now)
+	Grit.Back(g, cost, left - seconds)
+	state.HoldUntil = now + seconds
+	state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow() + seconds)
+end
+
 -- Where a taken monster comes back out: opts.To of its Take, paid from its Move allowance like any move (the time is paid
 -- already); with too little of it left it gets only part of the way, with none, or no safe spot: nil, it stays where it was.
 local function wayOut(state, opts, to, now)
