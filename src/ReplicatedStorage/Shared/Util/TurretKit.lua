@@ -184,9 +184,11 @@ end
 function TurretKit:Lump(group, name, x, y, z, across, colour, o)
 	local a, b, c = across, across * 0.9, across * 0.52
 	local w = across * 0.66
+	-- (each a hair smaller than the one before: two of them in one plane, in two shades, would flicker)
+	local b2, b3 = b * 0.985, b * 0.97
 	self:Box(group, name, x, y, z, b, b, w, colour, o)
-	self:Box(group, name, x, y, z, b, w, b, colour, o)
-	self:Box(group, name, x, y, z, w, b, b, colour, o)
+	self:Box(group, name, x, y, z, b2, w, b2, colour, o)
+	self:Box(group, name, x, y, z, w, b3, b3, colour, o)
 	self:Box(group, name, x, y, z, a, c, c, colour, o)
 	self:Box(group, name, x, y, z, c, a, c, colour, o)
 	return self:Box(group, name, x, y, z, c, c, a, colour, o)
@@ -267,7 +269,7 @@ function TurretKit:Trim(y: number, w: number, d: number, o)
 		if o.round then cx, cz = cx * 0.71, cz * 0.71 end
 		for _, sx in ipairs({ -1, 1 }) do
 			for _, sz in ipairs({ -1, 1 }) do
-				self:Box(nil, "TierCorner", sx * cx, y, sz * cz, 0.5, h + 0.42, 0.5, gold, { solid = false, shadow = false, ry = o.round and sx * sz * 45 or 0 })
+				self:Box(nil, "TierCorner", sx * cx, y + 0.02, sz * cz, 0.5, h + 0.45, 0.5, gold, { solid = false, shadow = false, ry = o.round and sx * sz * 45 or 0 })
 			end
 		end
 	end

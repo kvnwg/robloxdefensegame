@@ -33,7 +33,7 @@ return function(k)
 	k:Box("Gate", "Bar", 0, 2.5, -1.6, 2.6, 0.34, 0.28, C.Red)
 
 	-- the snowman, on a step behind the ball
-	k:Slab("Head", "Step", 0, 3, 1.4, 2.4, 0.4, 1.2, C.Wood)
+	k:Slab("Head", "Step", 0, 3, 1.4, 2.56, 0.4, 1.2, C.Wood)
 	k:Group("Man", "Head", 0, 3.2, 1.4)
 	k:Box("Man", "Belly", 0, 3.8, 1.4, 1.5, 0.95, 1.1, C.Snow)
 	k:Box("Man", "Belly", 0, 3.8, 1.4, 1.2, 1.2, 1.3, C.Snow)

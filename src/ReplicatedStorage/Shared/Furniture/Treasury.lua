@@ -1,17 +1,18 @@
 -- Furniture: the treasury. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) as seen from the front.
 return {
 	GoldPile = { -- somebody went in for the crown and nearly made it out
-		Mount = "Floor", Size = { 13, 11, 8 }, Solid = { 1, 0, 1, 10, 5, 7 }, Spot = "Middle",
+		Mount = "Floor", Size = { 14, 15, 13 }, Solid = { 1, 0, 2, 11, 5, 11 }, Spot = "Corner",
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 0, 13, 1, 8, "gold-1") b(1, 1, 0, 11, 1, 8, "gold") b(1, 2, 1, 10, 1, 7, "gold+1") b(2, 3, 2, 8, 1, 6, "gold") b(3, 4, 3, 6, 1, 5, "gold+1") b(4, 5, 4, 4, 1, 4, "gold")
-			v.cut(0, 0, 0, 1, 1, 2) v.cut(12, 0, 0, 1, 1, 1) v.cut(1, 1, 0, 1, 1, 1) v.cut(11, 1, 0, 1, 1, 3) v.cut(9, 3, 2, 1, 1, 2)
-			-- crown
-			b(4, 6, 4, 4, 1, 4, "trim+1") b(4, 7, 4, 4, 1, 4, "trim+1") v.cut(5, 6, 5, 2, 2, 2) for _, p in ipairs({ { 4, 4 }, { 7, 4 }, { 4, 7 }, { 7, 7 } }) do b(p[1], 8, p[2], 1, 1, 1, "trim+1") end b(5, 7, 4, 2, 1, 1, "red")
-			-- the arm
-			b(10, 2, 3, 1, 5, 1, "bone") b(9, 6, 3, 3, 1, 1, "bone") v.dot(9, 7, 3, "bone") v.dot(11, 7, 3, "bone") v.dot(10, 7, 3, "gold+2") v.dot(10, 8, 3, "gold+2") v.dot(10, 4, 3, "bone-2")
-			-- sword, goblet, gems
-			b(2, 3, 4, 1, 7, 1, "steel+1") b(1, 8, 4, 3, 1, 1, "trim-1") b(2, 9, 4, 1, 2, 1, "purple") b(1, 2, 1, 1, 1, 1, "heart") b(5, 2, 0, 1, 1, 1, "spark") b(7, 4, 2, 2, 1, 1, "goo") b(8, 2, 0, 2, 1, 1, "violet") b(11, 1, 5, 1, 2, 2, "accent")
+			b(1, 0, 0, 11, 1, 13, "gold-1") b(0, 0, 2, 14, 1, 11, "gold-1") b(0, 1, 3, 13, 1, 10, "gold") b(2, 1, 1, 9, 1, 3, "gold") b(1, 2, 3, 11, 1, 10, "gold+1") b(3, 2, 2, 6, 1, 1, "gold+1") b(1, 3, 4, 10, 1, 9, "gold") b(2, 4, 5, 9, 1, 8, "gold+1") b(3, 5, 6, 8, 1, 7, "gold") b(4, 6, 7, 6, 1, 6, "gold+1") b(4, 7, 8, 6, 1, 5, "gold")
+			-- the crown on top
+			b(5, 8, 8, 5, 2, 4, "trim+1") v.cut(6, 9, 9, 3, 1, 2) for _, p in ipairs({ { 5, 8 }, { 7, 8 }, { 9, 8 }, { 5, 11 }, { 7, 11 }, { 9, 11 } }) do b(p[1], 10, p[2], 1, 2, 1, "trim+1") v.dot(p[1], 12, p[2], "red") end b(6, 8, 8, 1, 1, 1, "heart") b(8, 8, 8, 1, 1, 1, "spark")
+			-- the arm that reached for it, the boots that belong to it
+			b(3, 6, 7, 1, 4, 1, "bone") b(2, 10, 7, 3, 1, 1, "bone") v.dot(2, 11, 7, "bone") v.dot(4, 11, 7, "bone") v.dot(3, 11, 7, "gold+2") v.dot(3, 12, 7, "gold+2") b(9, 1, 0, 1, 2, 2, "brown") b(11, 1, 1, 1, 2, 2, "brown") b(9, 1, 0, 1, 1, 1, "brown-1")
+			-- a chest that gave up, a sword, a shield, a duck
+			b(0, 1, 4, 4, 3, 4, "brown") b(0, 4, 4, 4, 1, 4, "gold+1") b(0, 4, 8, 4, 3, 1, "brown") b(0, 1, 4, 1, 3, 1, "copper") b(3, 1, 4, 1, 3, 1, "copper") b(0, 6, 8, 4, 1, 1, "copper") b(1, 5, 6, 1, 1, 1, "violet") b(2, 5, 6, 1, 1, 1, "goo")
+			b(11, 3, 7, 1, 8, 1, "steel+1") b(10, 9, 7, 3, 1, 1, "trim-1") b(11, 10, 7, 1, 2, 1, "purple") b(12, 1, 8, 1, 5, 4, "cloth") b(13, 2, 9, 1, 3, 2, "trim")
+			b(5, 3, 2, 2, 2, 2, "yellow") b(5, 5, 2, 1, 1, 1, "yellow") v.dot(5, 5, 1, "orange") b(4, 1, 1, 1, 1, 1, "heart") b(7, 2, 1, 2, 1, 1, "spark") b(8, 4, 4, 2, 1, 1, "violet") b(2, 1, 1, 1, 1, 1, "goo") b(9, 3, 3, 1, 2, 1, "copper") b(1, 1, 1, 1, 1, 1, "gold+2") b(6, 1, 0, 1, 1, 1, "gold+2")
 		end,
 	},
 	MimicChest = { -- please don't pat it

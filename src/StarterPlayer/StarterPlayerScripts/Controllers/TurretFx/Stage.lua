@@ -25,7 +25,8 @@
 --                s:Stick(throw, prop, off, size) = one more prop on it
 --   s:Actor(prop, size)   a thing of show.Props you pose yourself every Step (a helper, a hornet) -> a, or nil when there are too
 --                many: a.CF = where it is in the world (nil: not drawn), a.Size, a.Groups.<Name>.CF for the k:Groups in it. s:Free(a) when it is over
---   s:Rope(name, points, w0, w1, colour)    a rope, tongue or trunk through points of the world, w0 to w1 studs thick; s:Rope(name) = gone
+--   s:Rope(name, points, w0, w1, colour, glow)    a rope, tongue or trunk through points of the world, w0 to w1 studs thick (glow: a line
+--                of light); s:Rope(name) = gone
 --   s:Carry(monster, seconds, fn(k, t, h))  draws a monster the act took (t:Take) meanwhile: fn -> the CFrame of its middle, nil: hidden
 --   s:Cube(at, size, colour, seconds, o)    a cube of its own (Pools.Cube)
 --   s:Burst(at, colours, n, { Speed, Size, Up, Life, Ground })   cubes flying apart
@@ -319,7 +320,7 @@ function Stage:Free(actor)
 	end
 end
 
-function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Color3?)
+function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Color3?, glow: boolean?)
 	local r = self.Ropes[name]
 	if not points then
 		if r then Actors.FreeRope(r) end
@@ -331,7 +332,7 @@ function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Colo
 		if not r then return end
 		self.Ropes[name] = r
 	end
-	r.P, r.W0, r.W1, r.C = points, w0 or 0.2, w1 or w0 or 0.2, colour
+	r.P, r.W0, r.W1, r.C, r.Glow = points, w0 or 0.2, w1 or w0 or 0.2, colour, glow
 end
 
 function Stage:Carry(monster, seconds: number, fn)

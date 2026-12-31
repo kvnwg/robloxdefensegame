@@ -1,16 +1,19 @@
 -- Furniture: the throne room. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) from the front.
 return {
 	FrogThrone = { -- His Majesty is waiting for a kiss
-		Mount = "Floor", Size = { 12, 18, 8 }, Solid = { 0, 0, 0, 12, 6, 8 }, Spot = "Middle", Cover = true,
+		Mount = "Floor", Size = { 14, 26, 11 }, Solid = { 0, 0, 2, 14, 6, 9 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 0, 12, 1, 8, "rock") b(1, 1, 1, 10, 1, 7, "rock+1") b(4, 1, 0, 4, 1, 8, "cloth") b(4, 0, 0, 4, 1, 1, "cloth")
-			b(2, 2, 2, 8, 3, 6, "wood") b(3, 5, 2, 6, 1, 5, "cloth") b(2, 5, 2, 1, 2, 5, "trim") b(9, 5, 2, 1, 2, 5, "trim") b(2, 2, 2, 8, 1, 1, "trim") v.dot(2, 7, 2, "trim+1") v.dot(9, 7, 2, "trim+1")
-			b(2, 5, 7, 8, 11, 1, "wood") b(3, 6, 6, 6, 9, 1, "cloth") b(2, 6, 6, 1, 11, 2, "trim") b(9, 6, 6, 1, 11, 2, "trim") b(2, 15, 6, 8, 1, 2, "trim") b(4, 16, 6, 4, 1, 2, "trim") b(5, 17, 6, 2, 1, 2, v.pick("cloth", "heart", "glow")) v.dot(2, 17, 6, "trim+1") v.dot(9, 17, 6, "trim+1")
-			if v.unreal() then b(0, 10, 7, 1, 5, 1, "glow") b(11, 10, 7, 1, 5, 1, "glow") b(0, 1, 0, 1, 1, 1, "glow") b(11, 1, 0, 1, 1, 1, "glow") end
-			-- the frog
-			b(4, 6, 3, 4, 3, 3, "green") b(4, 6, 2, 1, 1, 2, "green-1") b(7, 6, 2, 1, 1, 2, "green-1") b(5, 6, 3, 2, 2, 1, "green+3") b(4, 9, 3, 4, 2, 3, "green") b(4, 9, 3, 4, 1, 1, "green+3") b(4, 11, 3, 1, 1, 1, "white") b(7, 11, 3, 1, 1, 1, "white") b(5, 11, 4, 2, 1, 2, "gold") v.dot(5, 12, 4, "gold") v.dot(6, 12, 5, "gold") b(4, 9, 2, 4, 1, 1, "red-1") v.cut(4, 9, 2, 4, 1, 1)
-			v.dot(4, 11, 4, "green") v.dot(7, 11, 4, "green") b(4, 11, 2, 1, 1, 1, "ink") b(7, 11, 2, 1, 1, 1, "ink")
+			b(0, 0, 0, 14, 1, 11, "rock") b(1, 1, 2, 12, 1, 9, "rock+1") b(4, 0, 0, 6, 1, 11, "cloth") b(4, 1, 2, 6, 1, 9, "cloth") b(4, 0, 0, 1, 1, 2, "trim") b(9, 0, 0, 1, 1, 2, "trim")
+			b(1, 2, 4, 12, 4, 7, "wood") b(2, 2, 4, 10, 1, 1, "trim") b(3, 6, 4, 8, 1, 6, "cloth") b(1, 6, 4, 2, 2, 7, "wood") b(11, 6, 4, 2, 2, 7, "wood") b(1, 8, 4, 2, 1, 7, "trim") b(11, 8, 4, 2, 1, 7, "trim") b(1, 8, 4, 2, 1, 1, "trim+1") b(11, 8, 4, 2, 1, 1, "trim+1")
+			b(2, 7, 10, 10, 14, 1, "wood") b(3, 7, 9, 8, 13, 1, "cloth") for _, p in ipairs({ { 4, 18 }, { 9, 18 }, { 3, 15 }, { 10, 15 }, { 3, 12 }, { 10, 12 } }) do v.dot(p[1], p[2], 9, "trim") end
+			b(1, 9, 9, 1, 14, 2, "trim") b(12, 9, 9, 1, 14, 2, "trim") b(2, 20, 9, 10, 2, 2, "trim") b(3, 22, 9, 8, 1, 2, "trim") b(5, 23, 9, 4, 1, 2, "trim") b(6, 24, 9, 2, 2, 2, "trim+1") b(1, 23, 9, 1, 2, 2, "trim+1") b(12, 23, 9, 1, 2, 2, "trim+1") b(6, 20, 8, 2, 2, 1, v.pick("cloth", "heart", "glow"))
+			if v.unreal() then for _, x in ipairs({ 0, 13 }) do b(x, 11, 10, 1, 9, 1, "glow") b(x, 1, 3, 1, 1, 7, "glow") end end
+			-- the frog, his cape, his sceptre, and a fly that hasn't noticed
+			b(4, 7, 5, 6, 5, 4, "green") b(5, 7, 4, 4, 4, 1, "green+3") b(3, 7, 3, 2, 1, 3, "green-1") b(9, 7, 3, 2, 1, 3, "green-1") b(3, 8, 6, 1, 5, 3, "red") b(10, 8, 6, 1, 5, 3, "red") b(3, 12, 5, 8, 1, 1, "white")
+			b(3, 9, 4, 1, 1, 3, "green-1") b(10, 9, 3, 1, 1, 4, "green-1") b(11, 9, 3, 1, 8, 1, "trim") b(11, 17, 3, 1, 1, 1, "heart") b(11, 9, 3, 1, 1, 1, "green-1")
+			b(4, 12, 4, 6, 3, 5, "green") b(4, 12, 4, 6, 1, 1, "green+3") b(4, 13, 4, 6, 1, 1, "green-2") b(4, 15, 4, 2, 2, 2, "green") b(8, 15, 4, 2, 2, 2, "green") b(4, 15, 3, 2, 1, 1, "white") b(8, 15, 3, 2, 1, 1, "white") b(5, 15, 3, 1, 1, 1, "ink") b(8, 15, 3, 1, 1, 1, "ink") b(5, 15, 6, 4, 2, 3, "gold") v.cut(6, 16, 6, 2, 1, 3) b(6, 16, 6, 1, 1, 1, "red")
+			b(6, 13, 2, 1, 1, 2, "pink") b(6, 14, 1, 1, 1, 1, "soot")
 		end,
 	},
 	CrownCushion = {

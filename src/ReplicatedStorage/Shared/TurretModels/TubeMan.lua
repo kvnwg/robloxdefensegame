@@ -64,7 +64,7 @@ return function(k)
 				k:Group(hand, name, ex, ey, 0, { rz = -a })
 				for f = -1, 1 do
 					local b = rad(a + f * 26)
-					k:Box(hand, "Finger", ex + sin(b) * 0.36, ey + cos(b) * 0.36, 0, 0.22, 0.85, 0.22, HAIR[f % 2 + 1], { rz = -(a + f * 26) })
+					k:Box(hand, "Finger", ex + sin(b) * 0.36, ey + cos(b) * 0.36, 0, 0.22, 0.85, 0.2 + f % 2 * 0.05, HAIR[f % 2 + 1], { rz = -(a + f * 26) })
 				end
 			end
 			ax, ay, outer = ex, ey, name

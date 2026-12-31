@@ -1629,14 +1629,15 @@ indicator shows their blind spots". Tuning: `GameConfig.Placement.Sight`.
    with a Pebble Shooter on its roof. The Output prints "removed items cleared from the save", CONTINUE has no error,
    the tent is gone and the Pebble Shooter is in the bag. Undo the edit.
 
-### Cube test: castle parts that crumble and build back up (castle rework, step 0, 2026-12-31, small cubes)
-Admin only (ADMIN > TOOLS > "Cube test"); normal play has no such parts. What it should look like: `docs/design-review/castle/cubes-fine.jpg`.
-Monsters walk through the parts; rooms don't open into each other yet. Both come in step 1.
-1. Once, in Edit mode: run `tools/castle/bake_looks.luau` again and again until it says "all baked" (28 looks), then save the place. Again after
+### Cube test: castle parts that crumble and build back up (castle rework, step 0, 2026-12-31, small cubes, bigger rooms)
+Admin only (ADMIN > TOOLS > "Cube test"); normal play has no such parts. What it should look like: `docs/design-review/castle/rooms-bigger.jpg`,
+the furniture `castle/furniture/bigger.jpg`. Monsters walk through the parts; that comes in step 1.
+1. Once, in Edit mode: run `tools/castle/bake_looks.luau` again and again until it says "all baked" (52 looks), then `tools/castle/bake_furniture.luau`
+   (1,668 looks: first with `MOST = 100`, write down the time and how much bigger the place file gets, then all), then save the place. Again after
    any change to the looks (out-of-date meshes are left out, with a warning).
 2. Start a Grasslands run, leave the middle empty and stand about 80 studs out, looking at the plaza. TOOLS > "Cube test: 60 parts"
    (about 72 s). The Output prints a `[Cubes]` line every second; the first 3 s ("nothing there yet") are the baseline.
-3. The "whole" lines say `merged` about 128, `blocks 0`, `0 failed`, up to 28 looks ready, and `0 waiting` before the crumbling starts.
+3. The "whole" lines say `merged` about 400, `blocks 0`, `0 failed`, up to 52 looks ready, and `0 waiting` before the crumbling starts.
 4. Frame time over the baseline, desktop: whole at most 1 ms, crumbling and building up at most 3 ms on average, no frame over
    33 ms; script at most 1 ms on average, 5 ms worst. If Studio holds the window at 15 fps, compare the physics, render and
    heartbeat numbers at the end of the line instead.
@@ -1644,8 +1645,14 @@ Monsters walk through the parts; rooms don't open into each other yet. Both come
 6. Settings > Performance on: the line says `Low`; at most 500 single cubes, 50 in the air.
 7. "Cube test: baked / merged / boxes" goes round the three ways to draw: compare looks and frame time in each (merged: a wall about 8
    parts, a room 24 to 33). Leave it on baked.
-8. "Cube test: rooms to walk in": four rooms, one per style. Walk in through each door: a real floor, walls and ceiling, nothing flickers,
-   you don't stick, and the camera is usable inside.
+8. "Cube test: rooms to walk in": four furnished rooms in a row, one per style, joined by doorways; behind the third one a room with a ladder up to a room on
+   top. Walk through all six, desktop and phone:
+   - a real floor, walls and ceiling, nothing flickers, you never stick, also not between the furniture; every way is wide enough;
+   - up the ladder and down again without getting stuck in the hatch;
+   - the camera stays usable: not pressed against walls, beams or the chandelier;
+   - each room is furnished, no two next to each other alike, nothing in front of a doorway, the ladder or under the hatch;
+   - frame time while the rooms get furnished, and with all six in view.
+8b. Break a furnished room and let it build back up: the furniture tumbles with it and comes back last; nothing floats beside a doorway or hatch.
 9. "Cube test: one wall" (about 81 s), filmed on desktop and phone: stones go where it is hit, nothing floats, at 1% the wall's last
    row spans its full width, the lower room's ring and four corner posts stand until 0, everything comes back from the ground up. The
    part doesn't change its look or colour at the moment it starts to break.
@@ -1673,6 +1680,22 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 11. Phone emulator and Settings > Performance: you can tell the three apart from 45 studs.
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
+
+### New turrets: group 3b, first half (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b.jpg`, `group-3b-2.jpg`, `group-3b-3.jpg`. On a wall about 8 studs up, HEALTH slider so high that
+a horde lives for 20 seconds. Do each once on flat ground and once where the lane is hilly.
+1. Cards: Haunted Organ 2.02B DPS, Tornado Jar 3.2B (Divine), Chess Master 12.3B, Rewind Clock 22.8B, Pop-Up Book 83.2B (Celestial).
+2. **Haunted Organ:** notes fly out as ghosts and glide through the crowd, over walls; faster the closer they come; every tune ends with a choir down the lane.
+3. **Tornado Jar:** the tornado wanders among them, lifts at most 6 and drops them on the ground again (never into a wall or building), and goes home when nobody is left. With a
+   Baby Volcano, Giant Bathtub, Snowball Roller or Log Roller beside it, it takes in the fire, water, snow and logs.
+4. **Chess Master:** the board lies on the ground without flicker or holes in hills; the men move by the rules, walls stop rook and queen, every tenth move is checkmate.
+5. **Rewind Clock:** the hands hit who stands in their way; on the hour those on the dial walk backwards (legs too), then on again. Bosses stay. Three clocks at once: the horde still
+   reaches the walls (Grit).
+6. **Pop-Up Book:** another page every wave: shark, pirate ship, knight, volcano, dinosaur, wolf. It is laid again when the crowd is somewhere else.
+7. From the wall behind each one, desktop and phone: you still see the crowd. Player and other turrets on the board, dial or book: nothing sticks through them badly.
+8. Sell or move each in the middle of its show: board, dial, book, tornado and ghosts are gone. Man each (E), roof, wall side, checkpoint and CONTINUE.
+9. All five at once against 300 monsters: frame time against the same wave with five old turrets, desktop and phone, and with Settings > Performance.
+10. **Sounds were picked by name only:** the user judges.
 
 ### New turrets: group 2a (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-2a.jpg`, `group-2a-2.jpg`, `group-2a-3.jpg`. On a wall about 8 studs up, HEALTH slider so

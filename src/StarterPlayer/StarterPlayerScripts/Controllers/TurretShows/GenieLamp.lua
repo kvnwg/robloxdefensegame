@@ -14,7 +14,8 @@ local SKY = 34         -- studs up in the air where it forms
 local STAY = 0.3       -- seconds the fist stays down
 local ANVIL = 1.5      -- of the anvil (its prop is 4.6 long)
 local LIE = 1          -- seconds an anvil lies there
-local WRIST = { { 7.2, 0.3 }, { 6, -0.9 }, { 4.9, 0.7 }, { 3.7, -0.5 }, { 2.4, 0.6 } } -- of the fist: puffs of smoke, how wide and how far aside
+local ARM = { { 0.1, 11, 6.4, 5, -3, 0 }, { 0.7, 15, 5.3, 4.6, -10, 0 }, { 1.9, 18.8, 4.2, 4.6, -20, 0.2 }, { 3.8, 22.2, 3, 4.4, -32, 0.45 }, { 6.3, 24.9, 1.8, 3.8, -46, 0.65 } }
+	-- the arm of the fist, from the cuff up: x, y, how thick, how long, its tilt, how see-through
 local PLUM = Color3.fromHex("a8336f")
 local MINE = { Fist = 0.17, Anvils = 0.44, You = 0.5 }  -- how big the wish over his head is
 local PROP = { Fist = "Fist", Anvils = "Anvil", You = "You" }
@@ -33,8 +34,8 @@ function Show.Props.Fist(k) -- a punch straight down: knuckles below, the finger
 	k:Box(nil, "Thumb", 1.2, 5.9, -4.7, 6.8, 2.1, 2, BLUSH, { rz = -14 })
 	k:Box(nil, "Cuff", 0, 7.9, 0.6, 8.8, 1.9, 6.6, GOLD)
 	k:Box(nil, "Stone", 0, 7.9, 4, 1.7, 1.7, 0.8, k.C.Red, { rz = 45 })
-	for i, r in ipairs(WRIST) do
-		k:Ball(nil, "Smoke", r[2], 8.2 + i * 2, 0.6 - r[2] * 0.4, r[1], ROSE:Lerp(PALE, i / #WRIST))
+	for i, a in ipairs(ARM) do -- (it bends one way only and gets thinner and thinner: an arm, not a pile)
+		k:Box(nil, "Arm", a[1], a[2], 0.6, a[3], a[4], a[3] * 0.85, ROSE:Lerp(PALE, (i - 1) / 4), { rz = a[5], transp = a[6] })
 	end
 end
 function Show.Props.Anvil(k)
@@ -64,9 +65,9 @@ end
 function Show.Props.Palm(k) -- an open hand of smoke, its palm to +X, its fingers up
 	k:Box(nil, "Palm", -0.5, 2, 0, 1, 2.6, 3, ROSE)
 	for i = 0, 3 do k:Box(nil, "Finger", -0.5, 4.2, -1.14 + i * 0.76, 0.8, 2.1 - (i % 3 == 0 and 0.5 or 0), 0.66, i % 2 == 0 and BLUSH or ROSE) end
-	k:Box(nil, "Thumb", -0.4, 2.7, -1.9, 0.8, 0.8, 1.3, BLUSH, { rx = 30 })
+	k:Box(nil, "Thumb", -0.36, 2.7, -1.9, 0.8, 0.8, 1.3, BLUSH, { rx = 30 })
 	k:Box(nil, "Cuff", -0.5, 0.5, 0, 1.5, 0.7, 3.4, GOLD)
-	k:Box(nil, "Smoke", -0.6, -0.4, 0, 1.3, 1.2, 2.2, PALE)
+	k:Box(nil, "Smoke", -0.55, -0.4, 0, 1.3, 1.2, 2.2, PALE)
 end
 
 local function puff(s, at, n, size)

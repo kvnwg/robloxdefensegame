@@ -1,16 +1,20 @@
 -- Furniture: the bath. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) as seen from the front.
 return {
 	ClawTub = { -- toes at one end, a duck in the middle, somebody singing at the other
-		Mount = "Floor", Size = { 13, 11, 8 }, Solid = { 0, 0, 0, 13, 7, 8 }, Spot = "Middle",
+		Mount = "Floor", Size = { 14, 22, 11 }, Solid = { 0, 0, 0, 14, 8, 11 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
-			for _, x in ipairs({ 1, 10 }) do for _, z in ipairs({ 1, 6 }) do b(x, 0, z, 2, 2, 1, "trim") end end
-			b(1, 2, 1, 11, 1, 6, "white") b(0, 3, 0, 13, 3, 8, "white") b(0, 6, 0, 13, 1, 8, "white") b(0, 5, 0, 13, 1, 1, "cloth") b(1, 6, 1, 11, 1, 6, "water")
-			b(2, 6, 1, 3, 2, 3, "white") b(6, 6, 4, 4, 2, 3, "white") b(3, 6, 4, 3, 2, 3, "white-1") b(8, 6, 1, 2, 1, 2, "white") v.dot(5, 8, 5, "white") v.dot(9, 8, 5, "white")
-			b(1, 7, 3, 2, 3, 3, "skin") v.dot(2, 9, 3, "ink") v.dot(1, 8, 2, "skin") b(1, 9, 3, 2, 2, 3, "brown") v.dot(2, 9, 3, "ink") v.dot(2, 7, 3, "red") v.cut(1, 8, 2, 1, 1, 1)
-			b(10, 7, 2, 1, 2, 1, "skin") b(10, 7, 4, 1, 2, 1, "skin") b(10, 9, 2, 1, 1, 1, "skin+1")
-			b(5, 7, 2, 2, 1, 2, "yellow") b(6, 8, 2, 1, 1, 2, "yellow") v.dot(7, 8, 2, "orange") v.dot(6, 8, 2, "ink") b(5, 8, 3, 1, 1, 1, "yellow")
-			b(12, 7, 3, 1, 2, 1, "trim") b(11, 8, 3, 1, 1, 1, "trim") v.dot(11, 7, 3, "sky")
+			for _, x in ipairs({ 1, 11 }) do for _, z in ipairs({ 1, 8 }) do b(x, 0, z, 2, 2, 2, "trim") end end
+			b(1, 2, 1, 12, 1, 9, "white") b(0, 3, 0, 14, 4, 11, "white") b(0, 7, 0, 14, 1, 11, "white+1") b(0, 5, 0, 14, 1, 11, "cloth") b(1, 7, 1, 12, 1, 9, "water")
+			for _, p in ipairs({ { 2, 1, 4, 2, 3 }, { 6, 6, 5, 2, 4 }, { 3, 5, 3, 3, 4 }, { 9, 1, 3, 1, 3 }, { 10, 6, 2, 1, 3 }, { 6, 2, 2, 1, 2 } }) do b(p[1], 7, p[2], p[3], 1 + p[4], p[5], p[4] == 3 and "white-1" or "white") end
+			b(1, 7, 1, 1, 2, 2, "white") v.dot(7, 10, 7, "white") v.dot(4, 9, 0, "white") b(3, 6, 0, 1, 1, 1, "white") b(3, 5, 0, 1, 1, 1, "white")
+			-- the singer, with a brush for a microphone
+			b(1, 8, 4, 3, 5, 4, "skin") b(1, 11, 4, 3, 3, 4, "brown") b(1, 10, 4, 3, 2, 3, "skin") b(2, 12, 3, 2, 1, 1, "skin") b(2, 11, 3, 1, 1, 1, "ink") b(3, 11, 3, 1, 1, 1, "skin") b(2, 10, 3, 2, 1, 1, "red") b(1, 12, 4, 3, 1, 3, "skin") b(1, 13, 4, 3, 1, 4, "brown") b(1, 14, 5, 2, 1, 2, "white") b(4, 8, 3, 1, 2, 1, "skin") b(4, 10, 3, 1, 2, 1, "wood+2") v.dot(4, 12, 3, "white")
+			b(11, 8, 3, 1, 3, 1, "skin") b(11, 8, 6, 1, 3, 1, "skin") b(11, 10, 2, 1, 1, 1, "skin+1") b(11, 10, 7, 1, 1, 1, "skin+1")
+			-- the duck
+			b(7, 8, 2, 4, 2, 3, "yellow") b(8, 10, 2, 2, 2, 2, "yellow") b(10, 10, 2, 1, 1, 2, "orange") v.dot(9, 11, 2, "ink") b(7, 10, 3, 1, 1, 1, "yellow")
+			-- the shower
+			b(13, 8, 8, 1, 12, 1, "copper") b(9, 20, 8, 5, 1, 1, "copper") b(8, 18, 6, 4, 1, 4, "trim") b(9, 19, 7, 2, 1, 2, "trim") b(13, 9, 7, 1, 2, 1, "red") for _, p in ipairs({ { 8, 6, 15 }, { 10, 9, 14 }, { 11, 7, 16 }, { 9, 8, 12 } }) do b(p[1], p[3], p[2], 1, 2, 1, "sky") end b(13, 21, 8, 1, 1, 1, "trim")
 		end,
 	},
 	RoyalLoo = { -- occupied for the length of one chapter, by the look of it

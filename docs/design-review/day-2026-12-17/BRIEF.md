@@ -870,22 +870,23 @@ and PhysicsStepTimeMs is not higher; if it is higher, raise `Fx.MonsterWalk.FarD
 going past 5 at 30 fps) and measure again before anything else), and step 10's seven clips. Save the clips (or quick
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
-## Parts 21 to 25: one sync for all of them (rewritten 2026-12-31; this replaces every older note on which commit to take)
-The five parts below are all in `src/` and need each other's newest scripts, so put them into Studio **together, in one go**, not part by
-part. If your start message names other commits (`a3e9ae0`, `28051cf`, `98322db`), this section goes before it.
+## Parts 22 to 27: one sync for all of them (rewritten 2026-12-31; this replaces every older note on which commit to take)
+Part 21 is done. The parts below are all in `src/` and need each other's newest scripts, so put them into Studio **together, in one go**, not part
+by part. If your start message says "Parts 21 to 24", "21 to 25" or names other commits (`a3e9ae0`, `28051cf`, `98322db`, `15cd0a8`, `e4a07d7`, `7e1fa6d`, `d5c8be4`), this section goes before it.
 1. **First bring Studio's own changes home:** export and run `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes
    into `src/` and gets committed. Nothing of yours may be overwritten.
-2. **Take `src/` as it is at commit `15cd0a8`**, plus what the PC itself changed after it. `git diff --name-status 306f74a^ 15cd0a8 -- src` is the full
-   list: every changed script and every new one. Take nothing the cloud session pushed later, unless a part here names it.
-3. New plain **Folders** (not scripts): `Shared.Turrets`, `Shared.TurretModels`, `Services.Acts`, `Controllers.CastleCubes`, `Controllers.TurretFx`,
-   `Controllers.TurretShows`. The remotes `TurretShow` and `LookAt` are made by the server.
+2. **Take `src/` as it is at commit `5daa2a0`**, plus what the PC itself changed after it. `git diff --name-status 306f74a^ 5daa2a0 -- src` is the full
+   list: every changed script and every new one. If you already took `15cd0a8`, take the rest: `git diff --name-status 15cd0a8 5daa2a0 -- src`. Take nothing
+   the cloud session pushed later, unless a part here names it.
+3. New plain **Folders** (not scripts): `Shared.Turrets`, `Shared.TurretModels`, `Shared.Furniture`, `Services.Acts`, `Controllers.CastleCubes`,
+   `Controllers.TurretFx`, `Controllers.TurretShows`. The remotes `TurretShow`, `LookAt` and `ManRide` are made by the server.
 4. Do it with the game stopped, then run `verify_export.py` again: no difference left except what step 2 leaves out. Half of it makes the game
    wait for ever while it loads.
-5. Start the game: it loads with no error and no "infinite yield", a wave runs, the old turrets shoot. Only then go through the parts' checks,
-   21 to 25. If it doesn't load, say so and fix that first.
+5. Start the game: it loads with no error and no "infinite yield", a wave runs, the old turrets shoot. Only then go through the parts' checks, in this order:
+   22, 24, 25, 27, 26. If it doesn't load, say so and fix that first.
 6. **`GameConfig.NewTurrets` stays false**: the old turrets keep rolling; new ones only come from ADMIN > ITEMS.
-7. **Leave Part 23 (the cube test) for later** (added 2026-12-31): the user asked for bigger rooms, so those scripts are changing. Its scripts may be synced
-   with the rest, but don't bake the looks and don't run its checks yet; it comes back as Part 26 with its own commit.
+7. **Part 23 is now Part 26** (bigger rooms, furniture): skip 23.
+8. Commit and push after every part, so that nothing is lost if the PC goes off, and write in `STUDIO.md` which part is done.
 
 ## Part 21: boring structures removed, ready to sync (added 2026-12-31)
 FIXES line: "please remove all boring structures like the barrells and lamps and jump pads". What went and why: D39 in
@@ -910,27 +911,7 @@ least two critique rounds on the brackets (small, middle and big turret on wood,
 in `docs/design-review/castle/mounts/`. Then move the FIXES line to Done with the proof. If a bracket looks cheap, fix it in
 `ItemModels.Bracket` (at most 8 parts) and copy it back to `src/`.
 
-## Part 23: the cube test for the castle, now with small cubes, ready to sync (added 2026-12-31, rewritten the same day)
-FIXES lines: "make the structures have more cubes", "i want theem to be made of voxels and actualyl crumble as they are being destroyed", "and
-then rebuild when they regen", "even if they are just a tiny bit left, they still need to be fully destroyed before the enemy can move on
-from that piece". This is only a test with an admin button: it decides how the real castle parts are drawn. What it is: BUILT "Castle
-rework, step 0"; how it should look: `docs/design-review/castle/cubes-fine.jpg`.
-
-**What it is made of** (14 scripts; synced above):
-- Data `CastleParts` (new); Util `CastleMasonry` (new), `CastleParts` (new);
-- Controllers: the plain **Folder** `CastleCubes` (new) with `Pool`, `Bake`, `Draw`, `Decor`, `Movers`, `Fx`, `Meter`; then `CastleCubesController` (new);
-- Services `CastleTest` (new); Data `Admin`; Services `RunManager`.
-
-**Then bake the looks, in Edit mode:** run `tools/castle/bake_looks.luau` (whole file, command bar or MCP). It works 40 s at a time: again until it
-says "all baked" (28 looks). Write down its triangles, any look that failed, and how much bigger the place file gets. The meshes live in
-the place (`ReplicatedStorage.CastleLooks`), so ask the user to save it.
-
-**Check:** TESTING "Cube test", steps 1 to 12. Write in `STUDIO.md`: did baking work, did merging on the client work, and the frame, script,
-physics and render numbers for baseline, whole, crumbling and with 300 monsters, for baked / merged / boxes, on desktop, phone and Low.
-**If a run crashes the client or merging fails, set `Data.CastleParts.Bake.Enabled = false`, measure again and say so.** This is visual work: at
-least two critique rounds in our light on the four styles, outside and inside, desktop and phone; film "one wall" and "rooms to walk in" into
-`docs/design-review/castle/cubes/`. The rooms are empty until the furniture comes. The FIXES lines stay open: blocking and rebuilding in a real
-run come with step 1.
+## Part 23: replaced by Part 26 (bigger rooms, 2026-12-31)
 
 ## Part 24: the new turrets' engine and the first three, ready to sync (added 2026-12-31)
 FIXES lines: "replace all previous turrets with these ideas" / "let's implement thej", "make them all unique and fun and crazy", "every turret
@@ -963,7 +944,49 @@ The pictures and `NOTE.md` (what their builders thought of them) are in `docs/de
 1a" and "group 1b". They are synced above; only from ADMIN > ITEMS.
 
 **Check:** TESTING "New turrets: group 1a" and "group 1b", desktop and phone, filmed like the first three (at least two critique rounds in our
-light; several in one film is fine). The other 35 are being written; don't build any of them in Studio.
+light; several in one film is fine). Sixteen more: Part 27.
+
+## Part 26: the cube test for the castle: small cubes, bigger rooms, furniture (added 2026-12-31, replaces Part 23)
+FIXES lines: "it6 might be too cramped, that it wouldnt be able to put the ladder and door?", "also please feel free to just make bigger rooms", "make the
+structures have more cubes", "and also add furniture and decorations and stuff inside, voxel", "i want theem to be made of voxels and actualyl crumble as
+they are being destroyed", "and then rebuild when they regen", "even if they are just a tiny bit left, they still need to be fully destroyed before the enemy can
+move on from that piece". This is only a test with an admin button: it decides how the real castle parts are drawn. What it is: BUILT "Castle rework, step 0"; how
+it should look: `docs/design-review/castle/rooms-bigger.jpg` and `castle/furniture/bigger.jpg`.
+
+**What it is made of** (synced above):
+- Data `CastleParts`, `CastleFurniture`, `Admin`; Util `CastleMasonry`, `CastleParts`, `CastleFurniture`; the plain Folder `Shared.Furniture` with `Canvas` and 19 groups;
+- Controllers: the plain Folder `CastleCubes` with `Pool`, `Bake`, `Draw`, `Decor`, `Movers`, `Fx`, `Meter`; `CastleCubesController`;
+- Services `CastleTest`, `RunManager`.
+
+**Then bake, in Edit mode** (whole file, command bar or MCP; both go on where they stopped):
+1. `tools/castle/bake_looks.luau`, again and again until it says "all baked" (52 looks). Before that a room is drawn in up to 80 parts, so judge no lag yet.
+2. `tools/castle/bake_furniture.luau` with `MOST = 100` first: write down the time, any look that failed and how much bigger the place file gets. If all 1,668 looks
+   would take over an hour or add over 100 MB, stop at the 100 and say so; else set `MOST = nil` and go on until all are baked.
+3. The meshes live in the place (`ReplicatedStorage.CastleLooks`, `CastleFurniture`), so ask the user to save it (File > Save).
+
+**Check:** TESTING "Cube test", steps 1 to 12. Write in `STUDIO.md`: did baking work, did merging on the client work, and the frame, script,
+physics and render numbers for baseline, whole, crumbling and with 300 monsters, for baked / merged / boxes, on desktop, phone and Low; and for the six rooms with
+furniture. **If a run crashes the client or merging fails, set `Data.CastleParts.Bake.Enabled = false`, measure again and say so.** This is visual work: at least two
+critique rounds in our light on the four styles and the furnished rooms, outside and inside, desktop and phone; film "one wall" and "rooms to walk in" into
+`docs/design-review/castle/cubes/`. The two room lines move to Done when you walked through all six rooms and up the ladder without sticking, on desktop and phone. The
+others stay open: blocking and rebuilding in a real run come with step 1.
+
+## Part 27: twenty-one more new turrets, ready to check (added 2026-12-31)
+Same FIXES lines as Part 24.
+- **Group 2a:** Junk Cannon, Hot Potato, Human Cannonball (Epic), Giant Cat, Baby Volcano, Hungry Chest, Pinball Cannon, Party Cake (Legendary). Look: `group-2a.jpg`,
+  `group-2a-2.jpg`, `group-2a-3.jpg`.
+- **Group 2b:** Dice Thrower, Wanted Poster, Genie Lamp, Giant Bathtub, Shrink Lamp, Grave Digger (Mythic), Ghost Train, Snow Globe (Divine). Look: `group-2b.jpg`,
+  `group-2b-2.jpg`.
+- **Group 3b, first half:** Haunted Organ, Tornado Jar (Divine), Chess Master, Rewind Clock, Pop-Up Book (Celestial). Look: `group-3b.jpg`, `group-3b-2.jpg`,
+  `group-3b-3.jpg`.
+
+The first nineteen (Parts 24 and 25) were changed after their pictures: their backs are finished and four shows go over the wall's edge now; look: `from-the-wall.jpg`. In
+Studio look at every new turret from the wall behind it too, and for faces that flicker.
+
+They are synced above; only from ADMIN > ITEMS. **Check:** TESTING "New turrets: group 2a", "group 2b" and "group 3b", desktop and phone, filmed like the others, at least two critique
+rounds in our light. Take the most care with what only Studio can show: being shot out of the Human Cannonball (camera, landing, phone, gamepad, a second player
+watching), monsters made small by the Shrink Lamp, the big glass globe over a horde, the Ghost Train's frame time, the Pinball Cannon's damage numbers, and the chess board, the
+clock's dial and the open book on real ground with hills. The other 14 are being written; don't build any of them in Studio.
 
 The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.

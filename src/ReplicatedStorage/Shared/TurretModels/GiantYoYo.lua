@@ -6,9 +6,9 @@ return function(k)
 	local BLUE, PALE = Color3.fromHex("2f7fd6"), Color3.fromHex("ffffff")
 
 	-- what it stands on: a circus drum
-	k:Disc(nil, "Drum", 0, 0.6, 0.15, 3.5, 1.2, C.Red)
+	k:Disc(nil, "Drum", 0, 0.6, 0, 3.5, 1.2, C.Red)
 	k:Trim(0.62, 3.5, 3.5, { round = true })
-	k:Disc(nil, "DrumTop", 0, 1.26, 0.15, 3.2, 0.16, C.Yellow)
+	k:Disc(nil, "DrumTop", 0, 1.26, 0, 3.2, 0.16, C.Yellow)
 	k:Disc(nil, "Hole", 0, 1.36, 0.6, 1.9, 0.08, C.Ink)
 
 	k:Group("Head", nil, 0, 1.2, 0)

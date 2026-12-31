@@ -21,7 +21,7 @@ return function(k)
 	k:Box("Body", "Top", 0, 3.56, 0, 2.7, 0.2, 1.8, SHADE)
 	k:Mirror(function(s)
 		k:Box("Body", "Slot", 0, 3.65, s * 0.42, 2.1, 0.08, 0.5, C.Ink)
-		k:Box("Body", "Glow", 0, 3.67, s * 0.62, 2, 0.08, 0.12, C.Orange, { glow = true })
+		k:Box("Body", "Glow", 0, 3.67, s * 0.64, 2, 0.08, 0.12, C.Orange, { glow = true })
 	end)
 
 	-- the face: not amused
@@ -33,6 +33,12 @@ return function(k)
 	k:Box("Body", "Mouth", 0, 1.96, -1.1, 0.95, 0.2, 0.12, C.Ink)
 	k:Mirror(function(s) k:Box("Body", "Corner", s * 0.52, 1.88, -1.1, 0.2, 0.3, 0.12, C.Ink) end)
 
+	-- its back: slits for the heat, a red dial, and the flex that hangs down
+	for i = 0, 2 do k:Box("Body", "Vent", -0.35, 3.05 - i * 0.34, 1.06, 1.7, 0.16, 0.08, C.DarkIron) end
+	k:Disc("Body", "Dial", 1.02, 2.72, 1.08, 0.62, 0.16, C.Red, { axis = "Z" })
+	k:Box("Body", "Mark", 1.02, 2.84, 1.17, 0.1, 0.3, 0.06, C.White)
+	k:Box("Body", "Socket", 0.95, 1.95, 1.1, 0.44, 0.34, 0.2, C.Ink)
+	k:Box("Body", "Flex", 0.95, 1.5, 1.2, 0.15, 0.95, 0.15, C.Ink)
 	k:Group("Lever", "Body", 1.9, 2.9, 0)
 	k:Box("Lever", "Knob", 2, 2.9, 0, 0.5, 0.36, 0.8, C.Ink)
 

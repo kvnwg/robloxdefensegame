@@ -148,6 +148,14 @@ if #ids == 0 then
 	for _, f in ipairs(fs.readDir("src/ReplicatedStorage/Shared/Turrets")) do table.insert(ids, (f:gsub("%.lua$", ""))) end
 	table.sort(ids)
 end
+-- an act keeps its own things in t: a name the engine already uses for a function (t:Ride, t:Take, ...) would hide that function
+local taken = {}
+for name in fs.readFile("src/ServerScriptService/Services/TurretActs.lua"):gmatch("function %a+:(%u%a*)") do taken[name] = true end
+for _, id in ipairs(ids) do
+	for name in fs.readFile("src/ServerScriptService/Services/Acts/" .. id .. ".lua"):gmatch("%f[%w]t%.(%u%a*)%s*[,=][^=]") do
+		ok(not taken[name], "%s: t.%s is a function of the engine, call it something else", id, name)
+	end
+end
 for _, id in ipairs(ids) do check(id) end
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed > 0 and 1 or 0)
