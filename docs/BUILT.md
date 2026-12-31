@@ -495,7 +495,8 @@ roofs, doorways anywhere along a side, hatches with ladders, bars and lids while
 - **Never half done on screen:** a change is made ready out of sight and shown in one frame (before, a slow phone could show holes for up to 7.5 s).
 - **Meshes:** `tools/castle/bake_looks.luau` in Studio makes about 500 looks (12 to 15 MB, an estimate). What isn't baked is merged on the player's machine.
 - **Tests:** `cube_tests.luau k/10`, `controller_sim.luau k/200` (k = 2 to 56), pictures by `shapes_export`, `castles_export`, `sketch_export`.
-- **Known:** 4,000 to 4,900 parts while a third of a 60-part castle is half broken (being cut); towers and gates are empty inside; bridge legs aren't solid.
+- **Known:** 4,000 to 4,900 parts while a third of a 60-part castle is half broken (being cut); towers and gates are empty inside; bridge legs aren't solid. One bridge in marble next to certain parts draws a leg and an arch in the same place
+  (`cube_tests` 2/10 and 4/10 fail on it; being fixed).
 
 ### Turrets and castle that work together: the plan (2026-12-31, not built)
 `castle/COMBOS.md`: monsters wear one coat at a time (Burning, Wet, Frosted, Tarred) that another turret sets off; eight special rooms (Kitchen, Forge, Windmill, Storm Spire, Observatory, Water Spout, Ice House, Tar
