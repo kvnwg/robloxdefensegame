@@ -3,7 +3,7 @@
 --   * Bottom middle, over the roll bar: a slim pill with the multiplier (1.5x to 2.25x) and a bar of how good you are; under it the keys
 --     in a word each ("MOUSE STEER", "CLICK BURST", "E GET OFF"), which dim after a moment and come back bright when you do nothing.
 --     In a break SPACE START WAVE is one of them (the mouse is locked).
---   * Over the pill a short word when something went well or wrong ("GOLDEN!", "BURNT").
+--   * Beside the turret a short word when something went well or wrong ("GOLDEN!", "BURNT").
 --   * Phones: a gold round button bottom left with the way's word, GET OFF where the jump button is, "DRAG STEER" as the only key.
 --   * Ways with something to keep in balance: a slim upright meter beside what you aim at (Meter), gold where it should be.
 --   * While a menu is open a Modal button frees the mouse.
@@ -46,10 +46,15 @@ function PilotHud.Place()
 	if ui.Bottom ~= bottom then
 		ui.Bottom = bottom
 		ui.Dock.Position = UDim2.new(0.5, 0, 0, bottom)
-		-- its words: over the gauge, or where this way has room for them
-		local at = shown and shown.P.Word
-		ui.WordHolder.Position = at and UDim2.fromScale(at.X, at.Y) or UDim2.new(0.5, 0, 0, bottom - (H.Height + H.KeysGap + H.Key + H.WordGap) * s)
+		-- its words: where this way has room for them
+		local at = shown and shown.P.Word or H.WordAt
+		ui.WordHolder.Position = UDim2.fromScale(at.X, at.Y)
 	end
+end
+
+-- where the gauge begins, pixels from the top (PilotKit keeps the turret over it)
+function PilotHud.Top(): number?
+	return ui and ui.Bottom and ui.Bottom - (H.Height + H.KeysGap + H.Key) * ui.Scale.Scale
 end
 
 local function layoutTouch()

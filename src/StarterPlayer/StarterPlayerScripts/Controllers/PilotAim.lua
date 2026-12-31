@@ -18,15 +18,17 @@ function PilotAim.Ground(k, eye: Vector3, look: Vector3): Vector3
 	return k.S:Ground(k.Foot.X + x, k.Foot.Z + z)
 end
 
--- the eye behind and over the turret (more = studs further back and up) looking along k.Yaw and k.Pitch; sets k.Spot and the pointer.
-function PilotAim.Look(k, more: number?): CFrame
+-- the eye behind and over the turret (more = studs further back and up; foot = somebody on it instead) looking along k.Yaw and k.Pitch; sets
+-- k.Spot and the pointer.
+function PilotAim.Look(k, more: number?, foot: Vector3?): CFrame
 	local CAM = k.P.Camera
 	local dir = PilotMath.Dir(k.Yaw)
 	more = more or 0
-	local eye = k.Foot - dir * (CAM.Back * k.Scale + more) + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale)
+	local eye = (foot or k.Foot) - dir * (CAM.Back * k.Scale + more) + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale)
 		+ Vector3.new(0, CAM.Up * k.Scale + more * 0.6, 0)
 	local cf = (CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles(k.Pitch, 0, 0)).Rotation + eye
 	k.Spot = PilotAim.Ground(k, eye, cf.LookVector)
+	k.Far = k.Spot
 	k:Point(k.Spot.X - k.Foot.X, k.Spot.Z - k.Foot.Z)
 	return cf
 end
@@ -61,7 +63,9 @@ function PilotAim.Glide(k, dt: number): CFrame
 	k.Yaw, k.Pitch = G.Look, 0
 	dir = PilotMath.Dir(G.Look)
 	local eye = k.Foot - dir * CAM.Back * k.Scale + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale) + Vector3.new(0, CAM.Up * k.Scale, 0)
-	return CFrame.lookAt(eye, Vector3.new(k.Foot.X, k.Spot.Y, k.Foot.Z) + dir * G.Far * (CAM.See or 1))
+	local see = Vector3.new(k.Foot.X, k.Spot.Y, k.Foot.Z) + dir * G.Far
+	k.Far = see
+	return CFrame.lookAt(eye, see + dir * G.Far * ((CAM.See or 1) - 1))
 end
 
 -- so far off, a ring is drawn so much thicker
