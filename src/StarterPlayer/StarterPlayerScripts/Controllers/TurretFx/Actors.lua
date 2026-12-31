@@ -54,7 +54,7 @@ function Actors.Free(a)
 	if not live[a] then return end
 	live[a] = nil
 	count -= 1
-	local keep = #a.Pool < Cfg.SpareProps
+	local keep = #a.Pool < Cfg.SpareActors
 	for _, e in ipairs(a.Parts) do
 		if keep then e.Part.CFrame = FAR else e.Part:Destroy() end
 	end

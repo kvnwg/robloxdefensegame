@@ -28,6 +28,8 @@ local PlacementService = require(script.Parent.PlacementService)
 local AugmentService = require(script.Parent.AugmentService)
 local LuckService = require(script.Parent.LuckService)
 local TurretService = require(script.Parent.TurretService)
+local TurretHelpers = require(script.Parent.TurretHelpers)
+local Onlookers = require(script.Parent.Onlookers)
 local Kit = TurretService.Kit
 
 local PURSE, SHOW, BURN, KINDS = Rules.Purse, Rules.Show, Rules.Burn, Rules.Kinds
@@ -493,6 +495,20 @@ function T:Back(m, to: Vector3?): boolean
 	return EnemyService:Back(m, self.Obj, to)
 end
 
+---------------------------------------------------------------- helpers and onlookers
+-- Sends out something that walks to monsters by itself (Services.TurretHelpers says what o holds). nil: no more may go out.
+function T:Send(o)
+	return TurretHelpers.Send(self, o)
+end
+-- Those that are out; t:Room(most): may one more go; t:Dismiss(h): that one is gone.
+function T:Helpers() return TurretHelpers.List(self) end
+function T:Room(most: number?): boolean return TurretHelpers.Room(self, most) end
+function T:Dismiss(h) TurretHelpers.Drop(self, h) end
+-- Does any player have the point (r studs round it) in view? (Services.Onlookers)
+function T:Watched(point: Vector3, r: number?): boolean
+	return Onlookers.Sees(point, r)
+end
+
 ---------------------------------------------------------------- the rest of t
 -- Turns the turret (its model's group "Head") to a point. Returns its muzzle there, or its eye.
 function T:Aim(point: Vector3): Vector3
@@ -703,6 +719,7 @@ local function removed(obj)
 	if not t then return end
 	live[obj] = nil
 	EnemyService:Release(obj) -- whatever it had eaten or lifted comes back out
+	TurretHelpers.Clear(t)
 	if t._act.Stop then safe(t, "Stop", t._act.Stop, t) end
 end
 
@@ -721,6 +738,7 @@ local function stepOne(t, now, dt)
 		end
 	end
 	local act = t._act
+	safe(t, "Helpers", TurretHelpers.Step, t, now, dt)
 	if act.Step then safe(t, "Step", act.Step, t, now, dt) end
 	local man = t._man
 	if man then -- the gunner's hitmarker
@@ -785,6 +803,7 @@ function TurretActs:Init()
 		showRemote.Name = "TurretShow"
 		showRemote.Parent = Remotes
 	end
+	Onlookers:Init()
 	PlacementService:OnAdded(function(obj)
 		if obj.Item.Act then add(obj) end
 	end)

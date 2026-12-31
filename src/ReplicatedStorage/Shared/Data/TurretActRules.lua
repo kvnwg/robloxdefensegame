@@ -84,6 +84,29 @@ return {
 	-- one kind of a player together pay at most this share of the wave's kill Coins
 	Coins = { WaveShare = 0.1 },
 
+	-- what comes out of a turret on its own feet (Services.TurretHelpers: chickens, gnomes)
+	Helpers = {
+		Cost = 0.5,         -- one counts as this much of a soldier in the soldiers' caps (Data.Barracks MaxPerPlayer / MaxPerServer)
+		Least = 2,          -- a turret may always have this many out, whatever the caps say
+		PerTurret = 8,      -- and never more than this
+		Apart = 12,         -- a monster another helper goes for counts as this many studs farther away
+		Touch = 1.2,        -- a monster within this many studs hurts one that has Hearts...
+		Feel = 0.25,        -- ...counted this often (seconds)
+		Boss = 4,           -- a boss counts as this many monsters
+		Ask = 0.35,         -- seconds between looking for a monster when there is none
+		HomeSeconds = 4,    -- clients take a helper away this long after its time, should the last message get lost
+	},
+	-- is anybody looking (Services.Onlookers, LookController)
+	Eyes = {
+		Hz = 5,             -- reports a second from a moving camera
+		Fresh = 2,          -- a report counts for this long, then the character's face does
+		Forget = 10,        -- nobody asked for this long: clients stop sending
+		FromHead = 140,     -- studs a camera can be from its character
+		Far = 220,          -- farther off nobody sees whether a gnome moves
+		HalfMin = 30, HalfMax = 65, -- degrees from the middle of the view to its edge
+		Facing = 60,        -- the same for a character's face
+	},
+
 	-- show messages (Remotes.TurretShow; format in TURRET-BUILD.md "Show messages")
 	Show = {
 		BytesPerFrame = 800,  -- for one player (an unreliable event holds under 1000)

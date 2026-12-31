@@ -150,10 +150,15 @@ for _, id in ipairs(ids) do
 	local path = SHOWS .. id .. ".lua"
 	if fs.isFile(path) then
 		local src = fs.readFile(path)
+		-- (groups of the loose things it draws itself count too: k:Group in its Props)
+		local own = {}
+		for line in src:gmatch("[^\n]+") do
+			if line:find("k:Group(", 1, true) then for name in line:gmatch('"(%u%w*)"') do own[name] = true end end
+		end
 		for _, pat in ipairs({ "Groups%.(%u%w*)", "%f[%w]g%.(%u%w*)", 'Point%("(%u%w*)"', 'Put%("(%u%w*)"' }) do
 			for name in src:gmatch(pat) do
 				if name == "CF" or name == "Size" or name == "Parts" then continue end -- (g is one group there, not all of them)
-				check(id .. " show", groups[name], "no group " .. name .. " in the model")
+				check(id .. " show", groups[name] or own[name], "no group " .. name .. " in the model")
 			end
 		end
 		for name in src:gmatch('Sound%("(%w+)"') do

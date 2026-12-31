@@ -171,6 +171,9 @@ for i = 3, #process.args do table.insert(at, tonumber(process.args[i])) end
 if #at == 0 then at = scene.At end
 
 local S = scene.Scene
+-- LOOK="x,y,z,fov" (the point to look at and how wide): closer to where it happens
+local look = process.env.LOOK and process.env.LOOK:split(",")
+if look then S.at, S.fov = { tonumber(look[1]), tonumber(look[2]), tonumber(look[3]) }, tonumber(look[4]) or S.fov end
 W.Camera.CFrame = roblox.CFrame.lookAt(V(table.unpack(S.cam)), V(table.unpack(S.at)))
 W.Camera.FieldOfView = S.fov
 local onStep

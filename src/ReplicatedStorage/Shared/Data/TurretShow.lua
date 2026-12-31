@@ -14,6 +14,7 @@ return {
 	MaxBeams = 40,         -- beams of light at once, all turrets together
 	SpareProps = 12,       -- thrown things of one kind kept for the next throw
 	MaxActors = 90,        -- helpers and other posed things (s:Actor) at once, all turrets together (Low: x LowShare)
+	SpareActors = 24,      -- of one kind kept
 	MaxRopes = 30,         -- ropes, tongues and trunks (s:Rope) at once, all turrets together
 
 	-- the running lamps on the foot of a Mythic or rarer turret (TurretKit:Trim)
