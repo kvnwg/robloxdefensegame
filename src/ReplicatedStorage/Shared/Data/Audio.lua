@@ -271,6 +271,9 @@ Audio.Sfx = {
 	JunkClang    = { Id = id(9125819208), Volume = 0.4, Speed = 1.7, Pitch = 0.12, Gap = 0.06 },     -- Robot Impact Metal Clangs (PSE), fast: a pan
 	JunkRing     = { Id = id(2415965014), Volume = 0.35, Speed = 1.25, Pitch = 0.06, Gap = 0.12, Layer = "JunkThud" }, -- ding-ding: the alarm clock
 	JunkBoom     = { Id = id(138533090376585), Volume = 0.5, Speed = 1.15, Pitch = 0.06, Gap = 0.1 }, -- Explosion Blast Impact Boom: a rare one goes up
+	PotatoToss   = { Id = id(15675055424), Volume = 0.4, Speed = 0.95, Pitch = 0.08, Gap = 0.06 },    -- cute pop: off it goes
+	PotatoTick   = { Id = id(137727855471828), Volume = 0.22, Speed = 1.1, Pitch = 0.02, Gap = 0.05 }, -- tick: faster and higher with every throw
+	PotatoBang   = { Id = id(1837830640), Volume = 0.55, Speed = 1.1, Pitch = 0.06, Gap = 0.1 },      -- mid boom, deeper the more throws
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
