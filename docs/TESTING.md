@@ -1782,6 +1782,15 @@ Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,canno
 4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
 5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
 
+### Piloting the pinball, the cake and the dice (2026-12-31, D27, D40)
+Look: `docs/design-review/piloting/pinball-*.jpg`, `cake-*`, `dice-*`, `chest-ripe.jpg`. In a wave of 30 or more, desktop and phone; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. **Pinball Cannon:** left and right click (A and D, L2 and R2, the two round buttons or either half of a phone) move that flipper at once. Five flips in a row give three balls, a lost ball is followed by the next.
+   On a phone the left half also lies over the walking stick: getting off must give it back.
+2. **Party Cake:** hold and sweep: one hat per monster, each a note higher. Let go: the rockets fly. The whole stack given away says MAKE A WISH!
+3. **Dice Thrower:** hold, let go, then tap: the side the hand is on comes up and matches the card over the die; a six goes off at once.
+4. **Hungry Chest:** three coins, wait until it trembles, bite. Wait longer and some climb out.
+5. For the user to judge: three balls at once on a phone, the view from the chest's mouth, the new sounds.
+
 ### Piloting the cat, the volcano and the chest (2026-12-31, D27, D40)
 Look: `docs/design-review/piloting/cat-*.jpg`, `volcano-*`, `chest-*`. In a wave of 30 or more; steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. Giant Cat: circle the dot, then hold it still in the crowd: she wiggles, pounces and lies on them. Along your own wall she never runs into it.

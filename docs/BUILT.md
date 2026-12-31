@@ -578,6 +578,16 @@ of corn, the hens lay along it, set the eggs off). 15 of 54 have their way now. 
 - **Phone check:** `cockpit_tests.luau` plays every way with a thumb on 844 x 390 and fails when what you play with lies under the menu tiles, the round button or GET OFF.
 - **Name traps** (a show field called `s.Big` stopped every turret show): the list at the end of `docs/design-review/piloting/PLAN.md`.
 
+### Piloting: Pinball Cannon, Party Cake, Dice Thrower (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+Two flippers and a ball you keep alive (five flips in a row = three balls); a stack of party hats, one per head, a rocket per hat when you let go; a die as big as a hut you shake, throw and push over with a big glove
+(at most three pushes, a six goes off at once; nothing staked, no odds shown). 28 of 54 have their way now.
+- **Shared maths, server and client:** `Util.PinTable`, `Util.HatLine`, `Util.DieRoll`, so your own press shows at once. Shows: `TurretFx.PinLane`, `PartyHats`, `BigDie`.
+- **Two buttons:** `Act.Pilot.Keys = { Left, Right, Two }`: left and right click, A and D, L2 and R2, the two halves of a phone. `Press`, `Release` and `Since` get the side (1 left, 2 right), `p.Sides` which are down.
+- `k:Label(text, tap)`: CLICK instead of HOLD CLICK for a button that only needs a tap now.
+- **Hungry Chest reworked:** a bite at once is worth about a seventh of a ripe one; after 2 s lid, tongue and gums tremble: now; after 2.8 s the first ones climb out (`PilotTricks.Mouthful`, `Ripe`).
+- **Pinball Cannon with nobody on it:** a ball that got behind a wall goes home instead of bouncing there for nothing.
+- **Total damage** (`bench -pAll`): idle about 1.5x, average 1.9 to 2.1x, perfect 2.0 to 2.2x. The Pinball Cannon varies by about 0.1 from run to run.
+
 ### Piloting: Giant Cat, Baby Volcano, Hungry Chest (2026-12-31, in `src/`, not in Studio yet; D27, D40)
 The cat runs after your laser dot and pounces when you hold it still; you pat the volcano's back until it burps over the ring; you sit in the chest's mouth, throw three coins as a trail and bite. Rules shared by
 server and client in `Util.PilotTricks` (Cat, Gas, Bite, Trail); big show parts in `TurretFx.CatRun` and `TurretFx.ChestMaw`; numbers in `Act.Pilot` of each turret (`Patience`: seconds of waiting that still count as

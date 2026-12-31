@@ -1106,6 +1106,11 @@ and save the place. What is saved keeps `Castle.On = false` and `Castle.Plain = 
 FIXES line "make them all unique and fun and crazy". **Sync:** with Part 43 or right after it, `git diff --name-status 5dd800b 6aa32cf -- src` (ActAim, seven acts, two data files). No new scripts.
 **Check:** TESTING "The switch from the old turrets to the new ones" step 7. The Spring Glove first: it is one of the first turrets a new player gets.
 
+## Part 46: piloting the Pinball Cannon, the Party Cake and the Dice Thrower (added 2026-12-31, after Part 45)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it". **Sync:** after Parts 42 and 43, `git diff --name-status b74544e 8e7e432 -- src`. New scripts: `Shared/Util/` PinTable, HatLine, DieRoll;
+`Controllers/TurretFx/` PinLane, PartyHats, BigDie; `Controllers/TurretPilots/` PinballCannon, PartyCake, DiceThrower. The Hungry Chest changes too.
+**Check:** TESTING "Piloting the pinball, the cake and the dice", real screenshots into `docs/design-review/piloting/`, desktop and phone, day and night, at least two critique rounds.
+
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 
