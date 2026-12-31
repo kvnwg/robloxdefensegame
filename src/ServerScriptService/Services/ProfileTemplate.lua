@@ -41,6 +41,8 @@ return {
 	LuckySpin = { LastSpinAt = 0 },
 	GambleReadyAt = 0,    -- os.time() the wave gamble is ready again (Services.WaveGamble; 5 min after a jump)
 
+	CastleDesigns = {},   -- "1" to "3" -> a saved castle (Util.CastlePlan); only filled while GameConfig.Castle.On
+
 	-- Solo checkpoints: world number as string -> saved run state
 	Checkpoints = {},
 

@@ -8,7 +8,8 @@
 --       broken); st.Tough = the health of a wall; st.Size = how many parts it may have; st.Fight = a wave is on
 --   Max(st, Id)                   a part's health when whole            Used(st) -> how much of the size is taken (broken parts too)
 --   Can(st, part, opts) -> true or false, why       opts = CastleJoin.Check's, and Owner, Share = at most so many of the owner's
---   Add(st, part, opts) -> Id or nil, why           part = { Shape, X, Z, Level, Turn, ... }; what else is in it is kept (looks)
+--   Add(st, part, opts) -> Id or nil, why           part = { Shape, X, Z, Level, Turn, ... }; what else is in it is kept (looks);
+--       opts.Id = the Id it had (a checkpoint)
 --   Move(st, Id, to, opts) -> true or nil, why      to = { Shape?, X, Z, Level, Turn }. Only between waves, like Take
 --   Take(st, Id) -> { Id } or nil, why              it and all that only it held up (Graph.With), out of the plan
 --   Way(st, ways, key, shut, may) -> true or nil, why       a way walled up or opened by hand (st.Shut, st.Open)
@@ -95,10 +96,11 @@ end
 
 function CastleState.Add(st, part, opts)
 	local p = table.clone(part)
-	p.Id, p.Landed = st.Next, nil
+	local asked = opts and opts.Id
+	p.Id, p.Landed = asked and not st.Plan.Parts[asked] and asked or st.Next, nil
 	local ok, why = CastleState.Can(st, p, opts)
 	if not ok then return nil, why end
-	st.Next += 1
+	st.Next = math.max(st.Next, p.Id + 1)
 	Graph.Put(st.Plan, p)
 	Graph.Put(st.Now, table.clone(p))
 	table.insert(st.Order, p.Id)

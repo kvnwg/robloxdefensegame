@@ -287,3 +287,17 @@ by cube (where there is a way nothing is broken, where there is none something i
 **Cost with 300 monsters and 60 parts** (Lune, compiled, its vectors are plain tables, a busy machine): the monsters' own step 5.3 to
 6 ms a frame at the walls against 4.6 without a castle, the ways 0.01 ms while nothing changes, 0.3 ms on average (at most 2) in the
 second after a part has gone, 0.2 to 0.4 while a player runs about in the open. The true figures only Studio can show.
+
+**9. Saving** (`Util.CastlePlan`; test `plan_tests.luau`).
+- **Checkpoint:** the plan (broken parts too), what was walled up by hand and the best structure roll go into the run's checkpoint;
+  CONTINUE puts it all up whole, then its turrets. The wave gamble moves it like the rest.
+- **Three designs** in the profile (`CastleDesigns`): save what you have built, and put it up again in a later run. It grows part
+  by part (0.12 s each) in an order in which everything has something to stand on, as far as the castle's size goes, and on in the
+  next breaks. It can be turned by quarters, because the monsters come from another side in every run (D41). A part that is
+  taken down stays down; what is in the way is left out until there is room. In co-op a design holds one's own parts only.
+- Every part of a save goes through the same rules as one a player places; what doesn't belong in it is cut out. A castle of 60
+  parts is about 6 KB.
+- For clients: `CastleRequest("Save", { Slot })`, `("Put", { Slot, Turn })` (Slot 0 stops), `("Designs")` -> three plans or false;
+  player attribute `CastleComing` = parts still to come.
+- **Left for the switch step:** a checkpoint from before the castle still holds today's structures. PROPOSAL: they go, their turrets
+  come back to the bag.

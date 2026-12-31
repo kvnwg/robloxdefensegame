@@ -10,8 +10,13 @@
 --       between waves only (Build: also in a fight, where nothing stands or stood), free, as often as one likes
 --   CastleService:Rolled(item, entry)    a structure was rolled (RollService): the best one of the run is the castle's toughness
 --   CastleService:State() -> Util.CastleState of this run or nil       CastleService:Ways() -> CastleWays.Of the castle at home
+--   CastleService:SaveDesign(player, slot), :PutUp(player, slot, quarters), :Designs(player)      a player's three saved designs
+--       (profile CastleDesigns): what they built, put up again part by part between waves, as far as the castle's size goes, on
+--       in the next breaks; turned by quarters, because monsters come from another side in every run. Slot 0: stop
+--   CastleService:Serialize() / :Restore(player, saved)      the castle in the run's checkpoint (ProgressionService)
 --   CastleService:Version() goes up when what stands or lies changes (Util.CastleNav works monsters' ways out again)
---   Remotes.CastleRequest(action, data): the same for clients ("Build", "Move", "Take", "Look", "Way")
+--   Remotes.CastleRequest(action, data): the same for clients ("Build", "Move", "Take", "Look", "Way", "Save", "Put",
+--       "Designs"). Player attribute CastleComing = parts of a design still to come
 --
 -- A standing part is a model in workspace.Placed and a placed thing of PlacementService (:Adopt), so turrets go on it, monsters
 -- attack it and it shelters like any structure. A broken one waits in workspace.CastleRuins with Health 0 until the wave is
@@ -33,6 +38,7 @@ local Graph = require(Util:WaitForChild("CastleGraph"))
 local Ways = require(Util:WaitForChild("CastleWays"))
 local State = require(Util:WaitForChild("CastleState"))
 local Body = require(Util:WaitForChild("CastleBody"))
+local Plan = require(Util:WaitForChild("CastlePlan"))
 local MountMath = require(Util:WaitForChild("MountMath"))
 local ItemModels = require(Util:WaitForChild("ItemModels"))
 local ItemStats = require(Util:WaitForChild("ItemStats"))
@@ -53,6 +59,7 @@ local queued = false
 local redo = false -- the ways have to be worked out again
 local looks = nil -- the parts as findWays saw them (their roofs)
 local waiting = {} -- [Part] = true: solid once nobody stands in it
+local designs = {} -- [UserId] = { Plan, Ids = { [i] = Id }, Next, Told = { [way] = true }, Due, Wait }: being put up
 local hurt = {} -- [rec] = true: its health has changed since the last tick
 
 function CastleService:State() return st end
@@ -630,10 +637,145 @@ function CastleService:Way(player, key, shut)
 	return true, shut and "Walled up" or "Opened"
 end
 
+---------------------------------------------------------------- SAVED: DESIGNS, CHECKPOINTS
+
+local function saved(player)
+	local d = require(script.Parent.DataService):GetData(player)
+	if d and type(d.CastleDesigns) ~= "table" then d.CastleDesigns = {} end
+	return d and d.CastleDesigns
+end
+
+local function slotOf(slot)
+	return type(slot) == "number" and slot == math.floor(slot) and slot >= 1 and slot <= C.Designs and tostring(slot) or nil
+end
+
+function CastleService:SaveDesign(player, slot)
+	local key, all = slotOf(slot), saved(player)
+	if not key or not all then return false, "Bad request" end
+	if not st or State.Used(st, player.UserId) == 0 then return false, "There is nothing to save yet" end
+	local plan = Plan.Pack(st, player.UserId)
+	for _, p in ipairs(plan.Parts) do p.I = nil end
+	all[key] = plan
+	return true, ("Saved: %d parts"):format(#plan.Parts)
+end
+
+function CastleService:Designs(player)
+	local all, out = saved(player), {}
+	for i = 1, C.Designs do out[i] = all and Plan.Clean(all[tostring(i)]) or false end
+	return true, out
+end
+
+local function coming(player, design)
+	local n = design and #design.Plan.Parts or 0
+	for _ in pairs(design and design.Ids or {}) do n -= 1 end
+	player:SetAttribute("CastleComing", n > 0 and n or nil)
+	return n
+end
+
+function CastleService:PutUp(player, slot, quarters)
+	if slot == 0 then
+		designs[player.UserId] = nil
+		coming(player, nil)
+		return true, "Stopped"
+	end
+	if not running() then return false, "No run in progress" end
+	castle()
+	if st.Fight then return false, State.Why.Fight end
+	local key, all = slotOf(slot), saved(player)
+	local plan = key and all and Plan.Clean(all[key])
+	if not plan then return false, "Nothing is saved there" end
+	if type(quarters) == "number" and quarters == math.floor(quarters) then plan = Plan.Turned(plan, quarters % 4) end
+	local design = { Plan = plan, Ids = {}, Next = 1, Told = {}, Due = 0 }
+	local there = {} -- (parts of it that stand already)
+	for id, p in pairs(st.Plan.Parts) do there[("%s,%d,%d,%d,%d"):format(p.Shape, p.X, p.Z, p.Level, p.Turn)] = id end
+	for i, p in ipairs(plan.Parts) do design.Ids[i] = there[("%s,%d,%d,%d,%d"):format(p.S, p.X, p.Z, p.L, p.T)] end
+	designs[player.UserId] = design
+	local n = coming(player, design)
+	return true, n == 0 and "It stands already" or ("%d parts are going up"):format(n), n
+end
+
+-- the ways that were walled up or opened by hand, as soon as their parts stand (once: the player may change them again)
+local function tellWays(plan, ids, told)
+	local shut, open = Plan.Keys(plan, ids)
+	for name, set in pairs({ Shut = shut, Open = open }) do
+		for way in pairs(set) do
+			if not told[way] then st[name][way], told[way] = true, true end
+		end
+	end
+end
+
+-- the next part of a design, one after the other so that one sees it grow
+local function putNext(uid, design, now)
+	local player = Players:GetPlayerByUserId(uid)
+	if not player then designs[uid] = nil return end
+	local state = version .. ":" .. st.Size
+	if now < design.Due or design.Wait == state then return end
+	design.Due = now + C.DesignEvery
+	local parts = design.Plan.Parts
+	local opts = options(player)
+	for _ = 1, #parts do
+		local i = design.Next
+		design.Next = i % #parts + 1
+		if not design.Ids[i] then
+			local part = Plan.Part(design.Plan, i)
+			part.Owner = uid
+			local id, why = State.Add(st, part, opts)
+			if id then
+				design.Ids[i] = id
+				raiseNew(id)
+				tellWays(design.Plan, design.Ids, design.Told)
+				changed(true)
+				if coming(player, design) == 0 then designs[uid] = nil end
+				return
+			elseif why == State.Why.Full or why == State.Why.Share then
+				design.Next = i
+				break
+			end
+		end
+	end
+	design.Wait = state -- (nothing more fits: again when the castle is bigger or something has changed)
+end
+
+function CastleService:Serialize()
+	if not st or not next(st.Plan.Parts) and st.Best <= C.Tough.Start then return nil end
+	local plan = Plan.Pack(st)
+	plan.Best, plan.Rich = st.Best, st.Rich
+	return plan
+end
+
+-- into a fresh run, before its turrets (they look for their part by its Id)
+function CastleService:Restore(player, from)
+	if not C.On or type(from) ~= "table" then return end
+	castle()
+	if type(from.Best) == "number" and from.Best == from.Best and from.Best < math.huge then st.Best = math.max(st.Best, from.Best) end
+	if type(from.Rich) == "number" then st.Rich = math.clamp(math.floor(from.Rich), 1, #Rarities.List) end
+	st.Tough = st.Best
+	RunState:SetAttribute("CastleTough", st.Tough)
+	local plan = Plan.Clean(from)
+	if not plan then return end
+	st.Size = C.Size.Max -- (the run's wave isn't set yet)
+	local ids = {}
+	for _ = 1, 3 do
+		for i, p in ipairs(plan.Parts) do
+			if not ids[i] then
+				local part = Plan.Part(plan, i)
+				part.Owner = player.UserId
+				ids[i] = State.Add(st, part, { Id = p.I })
+				if ids[i] then raiseNew(ids[i]) end
+			end
+		end
+	end
+	tellWays(plan, ids, {})
+	resize()
+	changed(true)
+end
+
 ---------------------------------------------------------------- THE RUN
 
 function CastleService:Clear()
 	st, ways, looks, redo = nil, nil, nil, false
+	table.clear(designs)
+	for _, pl in ipairs(Players:GetPlayers()) do pl:SetAttribute("CastleComing", nil) end
 	for _, rec in pairs(recs) do rec.Model:Destroy() end
 	table.clear(recs)
 	table.clear(hurt)
@@ -648,6 +790,9 @@ local ACTIONS = {
 	Take = function(player, d) return CastleService:Take(player, d.Id) end,
 	Look = function(player, d) return CastleService:Look(player, d.Id, d) end,
 	Way = function(player, d) return CastleService:Way(player, d.Key, d.Shut) end,
+	Save = function(player, d) return CastleService:SaveDesign(player, d.Slot) end,
+	Put = function(player, d) return CastleService:PutUp(player, d.Slot, d.Turn) end,
+	Designs = function(player) return CastleService:Designs(player) end,
 }
 
 function CastleService:Init()
@@ -674,6 +819,7 @@ function CastleService:Init()
 		if live == st.Fight then return end
 		st.Fight = live
 		if not live and running() then raise() end
+		for _, design in pairs(designs) do design.Wait = nil end -- (what was in the way may be gone)
 	end)
 
 	for _, name in ipairs({ "Wave", "WaveLive", "Mode", "GambleWave" }) do
@@ -697,6 +843,9 @@ function CastleService:Init()
 		while true do
 			task.wait(C.Tick)
 			if next(hurt) or sightDue then tell() end
+			if st and not st.Fight and next(designs) and running() then
+				for uid, design in pairs(table.clone(designs)) do putNext(uid, design, os.clock()) end
+			end
 			for p in pairs(waiting) do
 				if not p.Parent then
 					waiting[p] = nil
