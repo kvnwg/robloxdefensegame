@@ -50,7 +50,8 @@ local function fit(size): number
 end
 
 -- nil: this client hasn't got that boss (yet)
-function Pets.New(id: string, mutation: string?, paint)
+-- duty = its stage's (TurretFx.Director)
+function Pets.New(id: string, mutation: string?, paint, duty)
 	local folder = RS:FindFirstChild("BossPets")
 	local made = folder and folder:FindFirstChild(id)
 	if not made or not made.PrimaryPart then return nil end
@@ -61,7 +62,7 @@ function Pets.New(id: string, mutation: string?, paint)
 	local root = m.PrimaryPart
 	local lo, hi = bounds(m, root)
 	local size = hi - lo
-	local p = setmetatable({ Id = id, Model = m, Root = root, Name = made:GetAttribute("BossName") or id, Lo = lo, Mid = (lo + hi) / 2,
+	local p = setmetatable({ Duty = duty or { Moved = 0 }, Id = id, Model = m, Root = root, Name = made:GetAttribute("BossName") or id, Lo = lo, Mid = (lo + hi) / 2,
 		Fit = fit(size), Extent = size, Real = size.Y, Scale0 = m:GetScale(), Drawn = 0, Parts = n,
 		Size = 1, Run = 0, Go = 0, Sit = 0, Paws = 0, Nod = 0, Turn = 0, Wag = 0, Limp = 0, Joints = {}, Seen = {}, T0 = Kit.Clock() }, Pets)
 	-- its joints, from the root outwards
@@ -236,6 +237,7 @@ end
 function Pets.Step(parts, cframes)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	for p in pairs(live) do
+		if p.Duty.Rest then continue end -- (its stage does nothing in this frame either)
 		local near = p.CF and Kit.Near(p.CF.Position, Cfg.Far)
 		if near then
 			if not p.Fresh then p:Solve() end
@@ -251,6 +253,7 @@ function Pets.Step(parts, cframes)
 		local at = near and p.At or FAR
 		if at ~= p.WasAt then
 			p.WasAt = at
+			p.Duty.Moved += p.Parts -- (one root, but all of it moves)
 			table.insert(parts, p.Root)
 			table.insert(cframes, at)
 		end

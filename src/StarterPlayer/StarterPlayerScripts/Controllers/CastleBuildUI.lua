@@ -1,13 +1,16 @@
 -- CastleBuildUI: the buttons of the castle's build screen (helper for CastleBuildController, no Start; castle step 2; the plan and
 -- why it looks this way: docs/design-review/castle/build-screen/NOTE.md). Tokens: UIKit.T; sizes and glyphs: Data.CastleBuild.
---   * Bottom centre: the shelf, a picture of each shape; the one in your hand stands up out of it in gold. In its place, when a
---     part that stands is chosen: MOVE, TURN, DOORS, LOOK, TAKE DOWN.
---   * Left of it: how many parts the castle still has room for; while you aim, what is left once this is placed.
---   * Right of it: undo, redo, DONE. Left edge: the floor you build on. Phones: a big green tick and TURN at the right edge,
+--   * Bottom centre: the shelf, a picture of each shape; the one in your hand stands up out of it in gold. Its last card turns it
+--     over to what was rolled and is placed as it is (rings, fences, arches, bells, barracks), and back. In its place, when
+--     something that stands is chosen: MOVE, TURN, DOORS, LOOK, TAKE DOWN (a rolled thing: MOVE, TO BAG).
+--   * Left of it: how many parts the castle still has room for; while you aim, what is left once this is placed. Of rolled things: slots.
+--   * Top right: how tough the castle is and the roll it comes from (CastleToughUI).
+--   * Right of it: undo, redo, DONE (with rolled things: SELL, DONE). Left edge: the floor you build on. Phones: a big green tick and TURN at the right edge,
 --     and grips at the ghost itself (move it, pull a row out of it).
 --   * At the part: one line, its words one after the other. Red: why it can't go there. Amber: worth knowing.
 -- PUBLIC: Create(callbacks) -> ui. callbacks: Shape(id), Turn(), Undo(), Redo(), Done(), Floor(by), Place(), Act(name), Grip(name, phase,
---   point), Mark(i). ui: Show(on), Layout(), Hold(id or nil), Size(left, after, size), Past(undo, redo), Floor(level or nil),
+--   point), Mark(i), Over(), Item(key), Page(), Sell(). ui: Rolled(on), Items(list of { Key, Item, Mutation, Count, Stat, Unit }), HoldItem(key),
+--   Thing(info or nil: { Item, Mutation }), Show(on), Layout(), Hold(id or nil), Size(left, after, size), Past(undo, redo), Floor(level or nil),
 --   Act(info or nil), Tick(state), Words(text or nil, kind), WordsAt(point), Nope(), Grips(move, pull), Marks(list), Over(point) ->
 --   is one of its buttons there?
 local GuiService = game:GetService("GuiService")
@@ -22,54 +25,20 @@ local B = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts")).Build
 local BUILD = require(Shared.Data:WaitForChild("CastleBuild"))
 local UIKit = require(script.Parent.UIKit)
 local CastleGhost = require(script.Parent.CastleGhost)
+local Glyphs = require(script.Parent.CastleGlyphs)
+local ToughUI = require(script.Parent.CastleToughUI)
+local ItemPicture = require(script.Parent.ItemPicture)
 
 local T, C, SP = UIKit.T, UIKit.T.Color, UIKit.T.Space
 local SH, SIDE, WORDS, HANDLE = BUILD.Shelf, BUILD.Side, BUILD.Words, BUILD.Handle
 local new = UIKit.new
 local WHITE = C.Text
+local glyph, paint = Glyphs.Draw, Glyphs.Paint
 
 local CastleBuildUI = {}
 
 local function isTouch() return UIS.PreferredInput == Enum.PreferredInput.Touch end
 local function isPad() return UIS.PreferredInput == Enum.PreferredInput.Gamepad end
-
----------------------------------------------------------------- GLYPHS
-
--- a picture of small squares, white with an ink edge, px high; mirrored: the other way round
-local function glyph(parent, name, px, o)
-	o = o or {}
-	local rows = BUILD.Glyphs[name]
-	local wide = #rows[1]
-	local cell = math.max(math.floor(px / math.max(#rows, wide) + 0.5), 1) -- (whole pixels: no seams)
-	local box = new("Frame", {
-		Name = "Glyph", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = o.Position or UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(cell * wide, cell * #rows), ZIndex = o.ZIndex or 5,
-	}, parent)
-	local edge = o.Edge or 2
-	for y, row in ipairs(rows) do
-		if o.Mirror then row = string.reverse(row) end
-		local x = 1
-		while x <= wide do
-			local e = x
-			while string.sub(row, e, e) == "#" do e += 1 end
-			if e > x then
-				local at, size = UDim2.fromOffset((x - 1) * cell, (y - 1) * cell), UDim2.fromOffset((e - x) * cell, cell)
-				new("Frame", { Name = "Edge", BorderSizePixel = 0, BackgroundColor3 = o.EdgeColor or C.Ink, Position = at - UDim2.fromOffset(edge, edge),
-					Size = size + UDim2.fromOffset(edge * 2, edge * 2), ZIndex = box.ZIndex }, box)
-				new("Frame", { Name = "Dot", BorderSizePixel = 0, BackgroundColor3 = o.Color or WHITE, Position = at, Size = size, ZIndex = box.ZIndex + 1 }, box)
-				x = e
-			else
-				x += 1
-			end
-		end
-	end
-	return box
-end
-CastleBuildUI.Glyph = glyph
-
-local function paint(box, color)
-	for _, d in ipairs(box:GetChildren()) do if d.Name == "Dot" then d.BackgroundColor3 = color end end
-end
 
 ---------------------------------------------------------------- PICTURES OF THE SHAPES
 
@@ -143,6 +112,7 @@ function CastleBuildUI.Create(on)
 	------------------------------------------------------------ the shelf
 	local shelf = plate("Shelf")
 	local cards = {}
+	local rolled = { On = false, List = {}, Cards = {}, Page = 1 } -- what was rolled; Cards[key] = its card, built when it is first seen
 	for i, id in ipairs(SH.Order) do
 		local c = button(id, C.Neutral, shelf, function() on.Shape(id) end)
 		c:FindFirstChildOfClass("UIStroke").Color = C.Ink
@@ -151,6 +121,34 @@ function CastleBuildUI.Create(on)
 		cards[id] = { Button = c, Picture = pic, Key = key, Index = i }
 	end
 	local name = UIKit.label(gui, { Name = "ShapeName", Max = 22, Size = UDim2.fromOffset(220, 26), ZIndex = 6, TextColor3 = C.Gold })
+	local stat = UIKit.label(gui, { Name = "ItemStat", Max = 15, Size = UDim2.fromOffset(220, 18), ZIndex = 6, TextColor3 = C.TextDim, Visible = false })
+	-- the last card: the other side of the shelf
+	local flip = button("Flip", C.Neutral, shelf, function() on.Over() end)
+	local flipRoom = picture(flip, "Room")
+	local flipWord = UIKit.label(flip, { Name = "Label", Max = 13, AnchorPoint = Vector2.new(0.5, 1), ZIndex = 7 })
+	local function badge(parent, badgeName)
+		local f = frame(badgeName, { BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 8 }, parent)
+		UIKit.corner(f, 11)
+		UIKit.stroke(f, 2, WHITE)
+		local l = UIKit.label(f, { Name = "Count", Max = 14, Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2), ZIndex = 9 })
+		return function(n, at)
+			f.Visible = n > 0
+			l.Text = tostring(n)
+			f.Size = UDim2.fromOffset(12 + #l.Text * 9, 21)
+			f.Position = at
+		end
+	end
+	local flipCount = badge(flip, "Badge")
+	local flipKey = UIKit.label(flip, { Name = "Key", Text = tostring(#SH.Order + 1), Max = 13, Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 4, 0, 3), TextColor3 = C.TextDim, ZIndex = 8 })
+	local split = frame("Split", { BackgroundColor3 = C.Line, AnchorPoint = Vector2.new(0.5, 0.5) }, shelf)
+	local page = button("Page", C.Neutral, shelf, function() on.Page() end)
+	local pageText = UIKit.label(page, { Name = "Label", Max = 13, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -4, 0, 15), ZIndex = 6 })
+	local sockets = {} -- (where nothing lies yet: dents in the shelf)
+	for i = 1, SH.Page do
+		sockets[i] = frame("Socket", { BackgroundColor3 = C.Well, Visible = false }, shelf)
+		UIKit.corner(sockets[i], T.Radius.S)
+	end
+	local empty = UIKit.label(shelf, { Name = "Empty", Text = BUILD.Say.NoRolls, Max = 17, TextColor3 = C.TextDim, ZIndex = 5, Visible = false })
 
 	------------------------------------------------------------ a part that stands
 	local row = plate("Part")
@@ -163,6 +161,15 @@ function CastleBuildUI.Create(on)
 		local b = button(a[1], a[4], row, function() on.Act(a[1]) end)
 		local l = UIKit.label(b, { Name = "Label", Text = a[2], Max = 14, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -8, 0, 16), ZIndex = 6 })
 		acts[a[1]] = { Button = b, Label = l, Text = a[2], Glyph = a[3], Color = a[4] }
+	end
+
+	-- a rolled thing that stands
+	local two = plate("Thing")
+	two.Visible = false
+	local doing = {}
+	for _, a in ipairs({ { "ThingMove", "MOVE", "Move" }, { "ThingBag", "TO BAG", "Bag" } }) do
+		local b = button(a[1], C.Neutral, two, function() on.Act(a[1]) end)
+		doing[a[1]] = { Button = b, Glyph = a[3], Label = UIKit.label(b, { Name = "Label", Text = a[2], Max = 14, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.new(1, -8, 0, 16), ZIndex = 6 }) }
 	end
 
 	------------------------------------------------------------ the size
@@ -187,11 +194,19 @@ function CastleBuildUI.Create(on)
 	for b, text in pairs({ [undo] = "Z", [redo] = "Y", [turn] = "R", [done] = "B" }) do
 		hints[b] = UIKit.label(b, { Name = "Key", Text = text, Max = 13, Size = UDim2.fromOffset(16, 15), Position = UDim2.new(0, 4, 0, 2), TextColor3 = C.TextDim, ZIndex = 7 })
 	end
+	local sell = button("Sell", C.Neutral, nil, function() on.Sell() end) -- (rolled things: where undo and redo are)
+	sell.Text = "SELL"
+	sell.Visible = false
+	local tough = ToughUI.Card(gui)
 	local floors = plate("Floors")
 	local up = button("Up", C.Neutral, floors, function() on.Floor(1) end)
 	local down = button("Down", C.Neutral, floors, function() on.Floor(-1) end)
 	local level = UIKit.label(floors, { Name = "Level", Text = "ALL", Max = 26, ZIndex = 5 })
 	local levelWord = UIKit.label(floors, { Name = "Word", Text = "FLOORS", Max = 13, TextColor3 = C.TextDim, ZIndex = 5 })
+	local eye = button("View", C.Neutral, nil, function() on.View() end) -- from above, or on foot: it shows the other one
+	local eyeWord = UIKit.label(eye, { Name = "Label", Max = 13, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -7), Size = UDim2.new(1, -4, 0, 14), ZIndex = 6 })
+	hints[eye] = UIKit.label(eye, { Name = "Key", Text = "V", Max = 13, Size = UDim2.fromOffset(16, 15), Position = UDim2.new(0, 4, 0, 2), TextColor3 = C.TextDim, ZIndex = 7 })
+	local above = false
 	local tick = button("Tick", C.Green, nil, function() on.Place() end)
 	tick.Visible = false
 
@@ -239,15 +254,17 @@ function CastleBuildUI.Create(on)
 		local left = math.max(safe.AbsolutePosition.X, 0)
 		local right = math.max(W - safe.AbsolutePosition.X - safe.AbsoluteSize.X, 0)
 		local n = #SH.Order
-		local gap, pad, foot = SH.Gap * k, SH.Pad * k, SH.Bottom * k
-		local card = touch and math.max(SH.TouchCard * k, T.Touch) or SH.Card * k
+		local gap, pad, foot, apart = SH.Gap * k, SH.Pad * k, SH.Bottom * k, SH.Apart * k
 		local side = touch and SIDE.TouchButton or math.max(SIDE.Button * k, T.Touch)
-		local w = n * card + (n - 1) * gap + pad * 2
-		local h = card + pad * 2
 		-- the number, the shelf and the three buttons are one group in the middle
 		local numW = SIDE.Size * (touch and 0.72 or k)
 		local doneW = side * 1.75
 		local rightW = side * (touch and 2 or 3) + doneW + SP.S * (touch and 2 or 3)
+		local room = W - left - right - SP.S * 2 - SP.M * k * 2 - numW - rightW
+		local card = (room - pad * 2 - (n - 1) * gap - apart * 2) / (n + 1)
+		card = touch and math.clamp(card, T.Touch, math.max(SH.TouchCard * k, T.Touch)) or math.min(card, SH.Card * k)
+		local w = (n + 1) * card + (n - 1) * gap + apart * 2 + pad * 2
+		local h = card + pad * 2
 		local x0 = math.max((W - w) / 2, left + SP.S + numW + SP.M * k)
 		x0 = math.min(x0, W - right - SP.S - rightW - SP.M * k - w)
 		local y0 = H - foot - h
@@ -256,6 +273,15 @@ function CastleBuildUI.Create(on)
 			put(c.Button, pad + (c.Index - 1) * (card + gap), pad, card, card)
 			c.Key.Visible = not touch and not isPad()
 		end
+		put(flip, w - pad - card, pad, card, card)
+		put(split, w - pad - card - apart - 1, pad + 4, 2, card - 8)
+		for i, s in ipairs(sockets) do put(s, pad + (i - 1) * (card + gap) + 3, pad + 3, card - 6, card - 6) end
+		put(page, pad + (n - 1) * (card + gap), pad, card, card)
+		regl(page, "Up", card * 0.34, { Position = UDim2.fromScale(0.5, 0.38) }).Rotation = 90
+		put(empty, pad + 8, pad, w - pad * 2 - card - apart * 2 - 16, card)
+		flipWord.Position, flipWord.Size = UDim2.new(0.5, 0, 1, touch and -2 or -4), UDim2.new(1, -4, 0, touch and 12 or 15)
+		flipKey.Visible = not touch and not isPad()
+		rolled.Size, rolled.Pad, rolled.Gap = card, pad, gap
 		put(size, x0 - SP.M * k - numW, y0, numW, h)
 		local big = h * 0.62
 		put(number, 0, -2, numW, big)
@@ -271,6 +297,7 @@ function CastleBuildUI.Create(on)
 		put(undo, x, y, side, side)
 		put(redo, x + side + SP.S, y, side, side)
 		put(done, x + (side + SP.S) * 2, y, doneW, side)
+		put(sell, x, y, side * 2 + SP.S, side)
 		regl(undo, "Undo", side * 0.56)
 		regl(redo, "Undo", side * 0.56, { Mirror = true })
 		for _, l in pairs(hints) do l.Visible = not touch and not isPad() end
@@ -288,6 +315,15 @@ function CastleBuildUI.Create(on)
 			regl(e.Button, e.Glyph, card * 0.36, { Position = UDim2.new(0.5, 0, touch and 0.3 or 0.36, 0) })
 			e.Label.Position = UDim2.new(0.5, 0, 1, touch and -5 or -8)
 		end
+		local tw = (card * 1.7) * 2 + gap + pad * 2
+		put(two, x0 + (w - tw) / 2, y0, tw, h)
+		for i, id in ipairs({ "ThingMove", "ThingBag" }) do
+			local e = doing[id]
+			put(e.Button, pad + (i - 1) * (card * 1.7 + gap), pad, card * 1.7, card)
+			regl(e.Button, e.Glyph, card * 0.36, { Position = UDim2.new(0.5, 0, touch and 0.3 or 0.36, 0) })
+			e.Label.Position = UDim2.new(0.5, 0, 1, touch and -5 or -8)
+		end
+		tough.Layout(W - right - SP.M, SP.M, k, touch)
 		-- floors: beside the left edge, over the thumb
 		local fw, fh = side + pad * 2, side * 2 + pad * 2 + 48
 		put(floors, left + SP.S + 2, touch and math.max(64, H * 0.16) or H * 0.42 - fh / 2, fw, fh)
@@ -298,6 +334,12 @@ function CastleBuildUI.Create(on)
 		regl(up, "Up", side * 0.52)
 		local dg = regl(down, "Up", side * 0.52)
 		dg.Rotation = 180
+		if touch then
+			put(eye, W - right - SP.M - SIDE.TickTurn, tough.Frame.Size.Y.Offset + SP.M * 2 + 12, SIDE.TickTurn, SIDE.TickTurn)
+		else
+			put(eye, left + SP.S + 2, rest[floors][2] + fh + SP.M, fw, side + 8)
+		end
+		ui.View(above)
 		-- phone: the tick where the jump button was
 		if touch then
 			put(tick, W - right - SP.M - SIDE.Tick, H - SIDE.Tick - h - foot - SP.L, SIDE.Tick, SIDE.Tick)
@@ -308,11 +350,147 @@ function CastleBuildUI.Create(on)
 		local inset = vp.Y * BUILD.Work.Pointer
 		cross.Position = UDim2.fromOffset(W / 2, inset)
 		ui.Tick(ticked)
-		ui.Hold(held)
+		ui.Rolled(rolled.On)
+		if rolled.On then ui.HoldItem(rolled.Held) else ui.Hold(held) end
 		lineText = nil
 	end
 
 	------------------------------------------------------------ what is shown
+	-- the card of a rolled thing: its picture on the stage of its tier
+	local function itemCard(e)
+		local c = rolled.Cards[e.Key]
+		if c then return c end
+		local b = button("Item", C.Neutral, shelf, function() on.Item(e.Key) end)
+		b:FindFirstChildOfClass("UIStroke").Color = C.Ink
+		local in2 = SH.Stage
+		c = { Button = b, Stage = ItemPicture.Stage(b, e.Item, e.Mutation, { Position = UDim2.fromOffset(in2, in2), Size = UDim2.new(1, -in2 * 2, 1, -in2 * 2), ZIndex = 3 }), Badge = badge(b, "Badge") }
+		rolled.Cards[e.Key] = c
+		return c
+	end
+	local function pages() local n = #rolled.List return n <= SH.Page and 1 or math.ceil(n / (SH.Page - 1)) end
+	function ui.Items(list)
+		rolled.List = list
+		local seen, n = {}, 0
+		for _, e in ipairs(list) do
+			seen[e.Key] = true
+			n += e.Count
+		end
+		for key, c in pairs(rolled.Cards) do
+			if not seen[key] then
+				rest[c.Button] = nil
+				local i = table.find(buttons, c.Button)
+				if i then table.remove(buttons, i) end
+				c.Button:Destroy()
+				rolled.Cards[key] = nil
+			end
+		end
+		rolled.Count = n
+		ui.Rolled(rolled.On)
+		if rolled.On and not two.Visible then ui.HoldItem(rolled.Held) end -- (its card may lie elsewhere now)
+	end
+	function ui.At(i) -- the key of card i on this page; "Page": the one that turns it
+		if pages() > 1 and i >= SH.Page then return "Page" end
+		local e = rolled.List[(rolled.Page - 1) * (SH.Page - 1) + i]
+		return e and e.Key
+	end
+	function ui.Page(to) -- nil: the next one
+		rolled.Page = to or rolled.Page % pages() + 1
+		ui.Rolled(rolled.On)
+	end
+	function ui.PageOf(key)
+		local i = 1
+		for j, e in ipairs(rolled.List) do if e.Key == key then i = j end end
+		return pages() == 1 and 1 or math.ceil(i / (SH.Page - 1))
+	end
+	function ui.Rolled(yes) -- which side of the shelf is up
+		local turned = rolled.On ~= yes
+		rolled.On = yes
+		rolled.Page = math.clamp(rolled.Page, 1, pages())
+		for _, c in pairs(cards) do c.Button.Visible = not yes end
+		local many = pages()
+		local fit = many == 1 and SH.Page or SH.Page - 1
+		local shown = {}
+		if yes and rolled.Size then
+			for i = 1, fit do
+				local e = rolled.List[(rolled.Page - 1) * fit + i]
+				if e then
+					local c = itemCard(e)
+					shown[e.Key] = true
+					local mine = rolled.Held == e.Key
+					put(c.Button, rolled.Pad + (i - 1) * (rolled.Size + rolled.Gap), rolled.Pad - (mine and SH.Up * k or 0), rolled.Size, rolled.Size)
+					c.Button.BackgroundColor3 = mine and C.Gold or C.Neutral
+					c.Button.ZIndex = mine and 3 or 2
+					c.Badge(e.Count > 1 and e.Count or 0, UDim2.new(1, -8, 0, 5))
+				end
+			end
+		end
+		for key, c in pairs(rolled.Cards) do c.Button.Visible = shown[key] == true end
+		page.Visible = yes and many > 1
+		pageText.Text = ("%d/%d"):format(rolled.Page, many)
+		empty.Visible = yes and #rolled.List == 0
+		for i, s in ipairs(sockets) do s.Visible = yes and #rolled.List > 0 and i > #rolled.List - (rolled.Page - 1) * fit and i <= fit end
+		-- the way over: on this side what lies on the other
+		flipRoom.Visible = yes
+		local first = not yes and rolled.List[1]
+		if rolled.FlipKey ~= (first and first.Key) then
+			rolled.FlipKey = first and first.Key
+			local old = flip:FindFirstChild("Stage")
+			if old then old:Destroy() end
+			if first then ItemPicture.Stage(flip, first.Item, first.Mutation, { Position = UDim2.fromOffset(SH.Stage, SH.Stage), Size = UDim2.new(1, -SH.Stage * 2, 1, -SH.Stage * 2), ZIndex = 3 }) end
+		end
+		local g = flip:FindFirstChild("Glyph")
+		if g then g:Destroy() end
+		if not yes and not first and rolled.Size then glyph(flip, "Bag", rolled.Size * 0.42, { Color = C.TextFaint, Position = UDim2.fromScale(0.5, 0.42) }) end
+		flipWord.Text = yes and "PARTS" or "ROLLED"
+		flipCount(not yes and rolled.Count or 0, UDim2.new(1, -6, 0, 4))
+		undo.Visible, redo.Visible, sell.Visible = not yes, not yes, yes
+		floors.Visible = not yes
+		if turned then
+			ui.HoldItem(nil)
+			if yes then name.Visible = false else ui.Hold(held) end
+			UIKit.popIn(shelf)
+		end
+	end
+	local function title(item, mutation, x, y) -- the name of a rolled thing in its tier's colour, and its number
+		name.Text, name.TextColor3 = ItemPicture.Name(item, mutation), UIKit.tierColor(item.Rarity)
+		put(name, x - 160, y - 32 * k, 320, 28 * k)
+		name.Visible = true
+	end
+	function ui.HoldItem(key)
+		local other = rolled.Held ~= key
+		rolled.Held = key
+		stat.Visible = false
+		if not rolled.On then return end
+		if key and other then rolled.Page = ui.PageOf(key) end
+		ui.Rolled(true)
+		name.Visible = false
+		for _, e in ipairs(key and rolled.List or {}) do
+			if e.Key == key and rolled.Cards[key] and rolled.Cards[key].Button.Visible then
+				local r, f = rest[rolled.Cards[key].Button], rest[shelf]
+				local x, y = f[1] + r[1] + r[3] / 2, f[2] + r[2]
+				if e.Stat then
+					stat.Text, stat.Visible = e.Unit .. " " .. e.Stat, true
+					put(stat, x - 110, y - 20 * k, 220, 17 * k)
+					y -= 17 * k
+				end
+				title(e.Item, e.Mutation, x, y)
+				if other then UIKit.punch(name, 0.6, 0.16) end
+			end
+		end
+	end
+	function ui.Thing(info) -- a rolled thing that stands is chosen
+		local was = two.Visible
+		two.Visible = info ~= nil
+		shelf.Visible = info == nil
+		if info then
+			if not was then UIKit.popIn(two) end
+			stat.Visible = false
+			title(info.Item, info.Mutation, rest[shelf][1] + rest[shelf][3] / 2, rest[shelf][2])
+		elseif was then
+			ui.HoldItem(nil)
+		end
+	end
+
 	function ui.Hold(id)
 		held = id
 		local any = id ~= nil and cards[id] ~= nil
@@ -334,7 +512,8 @@ function CastleBuildUI.Create(on)
 	end
 
 	local shownLeft = nil
-	function ui.Size(left, after, total)
+	function ui.Size(left, after, total, what)
+		word.Text = what
 		local show = after or left
 		number.TextColor3 = show < 0 and C.Red or after and after ~= left and C.Green or left <= 0 and C.Red or WHITE
 		number.Text = tostring(math.max(show, 0))
@@ -386,7 +565,8 @@ function CastleBuildUI.Create(on)
 			if g then paint(g, can and WHITE or C.TextFaint) end
 		end
 		local t = acts.Take
-		t.Label.Text = info.Sure and ("ALL %d DOWN?"):format(info.Count) or info.Count > 1 and ("TAKE DOWN %d"):format(info.Count) or t.Text
+		-- (a phone's button is small: the hammer says what it does)
+		t.Label.Text = info.Sure and (touch and "ALL %d?" or "ALL %d DOWN?"):format(info.Count) or info.Count > 1 and (touch and "TAKE %d" or "TAKE DOWN %d"):format(info.Count) or touch and "TAKE" or t.Text
 		if info.Sure then UIKit.punch(t.Button, 1.08, 0.16) end
 	end
 
@@ -445,11 +625,12 @@ function CastleBuildUI.Create(on)
 		TweenService:Create(s, T.Motion.Open, { Scale = 1 }):Play()
 	end
 
-	function ui.Grips(move, pull)
+	function ui.Grips(move, pull, beside) -- (beside: where the first one goes when there is no room for it under the ghost)
 		moveGrip.Visible, pullGrip.Visible = move ~= nil, pull ~= nil
 		if move then -- (never over the shelf and the name on it, never off the screen)
 			local vp, r = gui.AbsoluteSize, HANDLE.Size / 2 + SP.XS
-			local low = rest[shelf][2] - (SH.Up + 30) * k - r
+			local low = rest[shelf][2] - (SH.Up + (rolled.On and 46 or 30)) * k - r -- (what was rolled has two lines)
+			if beside and move.Y > low + 4 then move = beside end
 			move = Vector2.new(math.clamp(move.X, r, vp.X - r), math.clamp(move.Y, r, low))
 			if pull then pull = Vector2.new(math.clamp(pull.X, r, vp.X - r), math.clamp(pull.Y, r, low)) end
 		end
@@ -497,8 +678,14 @@ function CastleBuildUI.Create(on)
 	end
 
 	-- is a button (or its frame) under this point of the screen?
+	function ui.View(yes) -- true: from above now
+		above = yes
+		eyeWord.Text = yes and "ON FOOT" or "ABOVE"
+		if rest[eye] then regl(eye, yes and "Walk" or "Above", rest[eye][4] * 0.44, { Position = UDim2.fromScale(0.5, 0.38) }) end
+	end
+
 	function ui.Over(p)
-		for _, o in ipairs({ shelf, size, undo, redo, turn, done, floors, tick }) do
+		for _, o in ipairs({ shelf, size, undo, redo, sell, turn, done, floors, eye, tick }) do
 			local r = rest[o]
 			if r and (o.Visible or o == shelf) and p.X >= r[1] - 6 and p.X <= r[1] + r[3] + 6 and p.Y >= r[2] - 6 and p.Y <= r[2] + r[4] + 6 then return true end
 		end
@@ -510,9 +697,10 @@ function CastleBuildUI.Create(on)
 		gui.Enabled = yes
 		if yes then
 			ui.Layout()
-			for _, o in ipairs({ shelf, floors }) do UIKit.popIn(o) end
+			for _, o in ipairs({ shelf, floors, eye }) do UIKit.popIn(o) end
 			cross.Visible = isPad()
 		end
+		tough.Show(yes)
 	end
 
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function() if gui.Enabled then ui.Layout() end end)

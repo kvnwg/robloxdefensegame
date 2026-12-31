@@ -137,7 +137,7 @@ for _, at in ipairs({ { -3, 3 }, { 3, 3 }, { 3, -3 }, { -3, -3 } }) do -- (a lad
 	if not ok then ok, why = PS:Place(me, W.give(me, gun), { HostId = "Castle" .. up, Mount = { Face = "Top", U = at[1], V = at[2] } }) end
 end
 check(ok, "a turret on the tower: " .. tostring(why))
-CS:Rolled({ Category = "Structure", Chance = 5e4, Rarity = "Epic" }, {})
+CS:Rolled({ Id = "Test", Category = "Structure", Chance = 5e4, Rarity = "Epic" }, {})
 W.flush()
 local tough = CS:State().Tough
 RS:SetAttribute("State", "Wave")

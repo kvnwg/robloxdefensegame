@@ -15,6 +15,7 @@
 --       and first cell of every doorway) and Keep ("x0,z0,x1,z1;...", cells of its top in front of a door or over a ladder)
 --   HostOf(shape, style, doors, keep) -> host, item       the same from the two texts
 --   Sides(list), Rects(list)      those two texts, from CastleGrid.Solids' cuts
+--   InTheWay(model) -> text       why no part goes where that placed thing stands
 --   Standing(share) -> 0..1       how high a part with that share of its health stands, for turrets (GameConfig.Castle.Stumps)
 local Shared = script.Parent.Parent
 local C = require(Shared:WaitForChild("Data"):WaitForChild("GameConfig")).Castle
@@ -221,6 +222,13 @@ function CastleBody.Host(model)
 		hosts[model] = was
 	end
 	return was.Host, item
+end
+
+-- why a part can't go where a placed thing (a turret, a ring ...) stands
+function CastleBody.InTheWay(model): string
+	local item = require(script.Parent:WaitForChild("ItemCatalog")).Get(model:GetAttribute("ItemId") or "")
+	if not item or item.Category == "Turret" then return "A turret is in the way" end
+	return "Move the " .. item.Name .. " first"
 end
 
 return CastleBody

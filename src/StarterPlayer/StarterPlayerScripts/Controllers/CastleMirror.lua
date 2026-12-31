@@ -197,7 +197,7 @@ function CastleMirror.Blocked(with)
 			if m and m.Parent == placed then
 				if m.PrimaryPart == p and not Body.Of(m) then
 					local host = tonumber(string.match(m:GetAttribute("ManHost") or "", "^Castle(%d+)$"))
-					if not (host and with and with[host]) then return "A turret is in the way" end
+					if not (host and with and with[host]) then return Body.InTheWay(m) end
 				end
 			else
 				return "Something is in the way"

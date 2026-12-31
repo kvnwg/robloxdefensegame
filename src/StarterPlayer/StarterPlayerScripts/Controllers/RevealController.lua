@@ -3158,6 +3158,34 @@ function RevealController:Start()
 		end)
 	end
 
+	-- This roll makes the castle tougher (RollResult Castle = { From, To, Now }, GameConfig.Castle.On): the number climbs
+	-- under it, silently like every landing.
+	local castleToken = 0
+	local function castleFx(info)
+		castleToken += 1
+		local my = castleToken
+		task.delay(0.25, function()
+			local late = os.clock() + 14
+			while protected() and os.clock() < late do task.wait(0.2) end -- (after its cutscene)
+			if my ~= castleToken or not content.Parent then return end
+			local function text(n) return "CASTLE  " .. NumberFormat.Short(math.floor(n + 0.5)) end
+			local label = UIKit.label(anchor, {
+				Name = "CastleLabel", Text = text(info.From or 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1.5, 0),
+				Size = UDim2.new(0, 280, 0, 26), TextColor3 = UIKit.T.Color.Gold, Max = 22, ZIndex = 41,
+			})
+			UIKit.punch(label, 0.3, 0.22)
+			UIKit.tweenNumber(label, info.From or 0, info.To or 0, text, 0.7, 0.2)
+			task.wait(0.95)
+			UIKit.punch(label, 1.2, 0.2)
+			task.wait(0.75)
+			tween(label, 0.3, { TextTransparency = 1 })
+			local st = label:FindFirstChildOfClass("UIStroke")
+			if st then tween(st, 0.3, { Transparency = 1 }) end
+			task.wait(0.35)
+			label:Destroy()
+		end)
+	end
+
 	rollResult.OnClientEvent:Connect(function(result)
 		if type(result) ~= "table" then
 			return
@@ -3168,7 +3196,8 @@ function RevealController:Start()
 					showMultiplier(result)
 				else
 					showItem(result)
-					if result.Discarded then discardFx(result) end
+					local castle = result.Castle or type(result.Twin) == "table" and result.Twin.Castle
+					if castle then castleFx(castle) elseif result.Discarded then discardFx(result) end
 				end
 			end)
 			if not ok then

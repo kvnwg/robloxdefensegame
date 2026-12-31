@@ -13,6 +13,7 @@
 --   CastleService:Undo(player, back) -> true or false, message       the last thing this player did taken back (back = true),
 --       or done again; turrets that lost their place by it hang where they hung (Util.CastleHistory, GameConfig.Castle.Steps)
 --   CastleService:Rolled(item, entry)    a structure was rolled (RollService): the best one of the run is the castle's toughness
+--   CastleService:FromOld(checkpoint)    a checkpoint from before there were castles: the best structure in it counts
 --   CastleService:State() -> Util.CastleState of this run or nil       CastleService:Ways() -> CastleWays.Of the castle at home
 --   CastleService:SaveDesign(player, slot), :PutUp(player, slot, quarters), :Designs(player)      a player's three saved designs
 --       (profile CastleDesigns): what they built, put up again part by part between waves, as far as the castle's size goes, on
@@ -21,8 +22,9 @@
 --   CastleService:Version() goes up when what stands or lies changes (Util.CastleNav works monsters' ways out again)
 --   Remotes.CastleRequest(action, data): the same for clients ("Build", "Row" { List }, "Move", "Group" { List }, "Take", "Look",
 --       "Way", "Undo", "Redo", "Save", "Put", "Designs"). Player attributes CastleComing = parts of a design still to come,
---       CastleUndo, CastleRedo = steps to take back / to do again. RunState CastleUsed, CastleSize, CastleTough, CastleShut and
---       CastleOpen (ways walled up or opened by hand, "3-7;4@2")
+--       CastleUndo, CastleRedo = steps to take back / to do again. RunState CastleUsed, CastleSize, CastleShut and
+--       CastleOpen (ways walled up or opened by hand, "3-7;4@2"), CastleTough = what a wall takes, CastleToughFrom = the roll it
+--       comes from ("ItemId|Mutation|Trait", nil: none yet), CastleNext and CastleNextFrom = a better one that counts after this wave
 --
 -- A standing part is a model in workspace.Placed and a placed thing of PlacementService (:Adopt), so turrets go on it, monsters
 -- attack it and it shelters like any structure. A broken one waits in workspace.CastleRuins with Health 0 until the wave is
@@ -50,7 +52,8 @@ local Plan = require(Util:WaitForChild("CastlePlan"))
 local History = require(Util:WaitForChild("CastleHistory"))
 local MountMath = require(Util:WaitForChild("MountMath"))
 local ItemModels = require(Util:WaitForChild("ItemModels"))
-local ItemStats = require(Util:WaitForChild("ItemStats"))
+local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
+local Tough = require(Util:WaitForChild("CastleTough"))
 local Rarities = require(Shared.Data:WaitForChild("Rarities"))
 local PlacementService = require(script.Parent:WaitForChild("PlacementService"))
 
@@ -449,6 +452,14 @@ local function topAt(pos): number
 	return top
 end
 
+local function tellTough()
+	RunState:SetAttribute("CastleToughFrom", st.ToughFrom)
+	RunState:SetAttribute("CastleTough", st.Tough) -- (last: whoever listens finds where it comes from)
+	local more = st.Best > st.Tough
+	RunState:SetAttribute("CastleNextFrom", more and st.From or nil)
+	RunState:SetAttribute("CastleNext", more and st.Best or nil)
+end
+
 local function raise()
 	local ev = State.Raise(st)
 	for _, id in ipairs(ev.Home) do -- (their turrets go up with them)
@@ -489,7 +500,7 @@ local function raise()
 		end
 	end
 	for ch in pairs(lift) do PlacementService:PutOn(ch, topAt(ch.CFrame.Position)) end
-	RunState:SetAttribute("CastleTough", st.Tough)
+	tellTough()
 	if #ev.Back + #ev.Home > 0 or redo then
 		PlacementService:SightChanged()
 		changed(true)
@@ -516,22 +527,27 @@ local function castle()
 	if not st then
 		st = State.New(0)
 		st.Fight = RunState:GetAttribute("WaveLive") == true
-		RunState:SetAttribute("CastleTough", st.Tough)
+		tellTough()
 		RunState:SetAttribute("CastleUsed", 0)
 		resize()
 	end
 	return st
 end
 
+local function count(item, entry)
+	castle()
+	local tier, rich, before = Rarities.ById[item.Rarity], st.Rich, st.Best
+	local better = State.Rolled(st, Tough.Of(item, entry.Mutation, entry.Trait), tier and tier.Order, Tough.Write(item, entry.Mutation, entry.Trait))
+	if not st.Fight and (better or st.Rich > rich) then CastleService.Raise() elseif better then tellTough() end
+	return better and { From = before, To = st.Best, Now = not st.Fight } or nil
+end
+
 -- A structure was rolled: the best one of the run makes the whole castle as tough as it is, from the next break on (at once
 -- while there is no fight). Its rarity also says how richly the rooms are furnished.
+-- -> what it makes of the castle, when it is the best one so far: { From, To, Now = it counts already }, else nil
 function CastleService:Rolled(item, entry)
-	if not running() then return end
-	castle()
-	local mult = ItemStats.Compute({ Category = "Structure", Stats = { Health = 1 } }, entry.Mutation, entry.Trait).Health
-	local tier, rich = Rarities.ById[item.Rarity], st.Rich
-	State.Rolled(st, State.ToughOf(item.Chance, mult), tier and tier.Order)
-	if not st.Fight and (st.Best > st.Tough or st.Rich > rich) then CastleService.Raise() end
+	if not running() then return nil end
+	return count(item, entry)
 end
 
 -- something that isn't of the castle stands there: a turret, the roll station, a gate
@@ -553,7 +569,7 @@ local function blocked(part, with)
 				local id = m:GetAttribute("PlacedId")
 				local ch = id and PlacementService:Get(id)
 				local on = ch and ch.Host and ch.Host.Castle
-				if not (on and (on == part.Id or with and with[on]) or with and id and with[id]) then return "A turret is in the way" end
+				if not (on and (on == part.Id or with and with[on]) or with and id and with[id]) then return Body.InTheWay(m) end
 			end
 		else
 			return "Something is in the way"
@@ -713,6 +729,12 @@ function CastleService:Row(player, wants)
 	opts.Some = true
 	local ev, why = doIt(player, list, opts)
 	if not ev then return false, why end
+	-- (quests: "Place structures"; taking down and building again doesn't count twice)
+	local n = State.Used(st)
+	if n > (st.Most or 0) then
+		require(script.Parent.Stats).Add(player, "StructuresPlaced", math.min(n - (st.Most or 0), #ev.Added))
+		st.Most = n
+	end
 	return true, "Built", ev.Added
 end
 
@@ -982,7 +1004,7 @@ end
 function CastleService:Serialize()
 	if not st or not next(st.Plan.Parts) and st.Best <= C.Tough.Start then return nil end
 	local plan = Plan.Pack(st)
-	plan.Best, plan.Rich = st.Best, st.Rich
+	plan.Best, plan.Rich, plan.BestFrom = st.Best, st.Rich, st.From
 	return plan
 end
 
@@ -990,10 +1012,12 @@ end
 function CastleService:Restore(player, from)
 	if not C.On or type(from) ~= "table" then return end
 	castle()
-	if type(from.Best) == "number" and from.Best == from.Best and from.Best < math.huge then st.Best = math.max(st.Best, from.Best) end
+	if type(from.Best) == "number" and from.Best == from.Best and from.Best < math.huge and from.Best > st.Best then
+		st.Best, st.From = from.Best, type(from.BestFrom) == "string" and from.BestFrom or nil
+	end
 	if type(from.Rich) == "number" then st.Rich = math.clamp(math.floor(from.Rich), 1, #Rarities.List) end
-	st.Tough = st.Best
-	RunState:SetAttribute("CastleTough", st.Tough)
+	st.Tough, st.ToughFrom = st.Best, st.From
+	tellTough()
 	local plan = Plan.Clean(from)
 	if not plan then return end
 	st.Size = C.Size.Max -- (the run's wave isn't set yet)
@@ -1013,6 +1037,19 @@ function CastleService:Restore(player, from)
 	changed(true)
 end
 
+-- A checkpoint from before there were castles (ProgressionService, instead of Restore): its rooms and walls go
+-- (PlacementService:Restore), but the best structure in it, placed or in the bag, is how tough the castle starts.
+function CastleService:FromOld(cp)
+	if not C.On or type(cp) ~= "table" then return end
+	castle()
+	for _, list in ipairs({ cp.Placed or {}, cp.Inventory or {} }) do
+		for _, e in ipairs(list) do
+			local item = type(e) == "table" and ItemCatalog.Get(e.ItemId)
+			if item and item.Category == "Structure" then count(item, e) end
+		end
+	end
+end
+
 ---------------------------------------------------------------- THE RUN
 
 function CastleService:Clear()
@@ -1028,7 +1065,7 @@ function CastleService:Clear()
 	table.clear(hurt)
 	table.clear(waiting)
 	version += 1
-	for _, name in ipairs({ "CastleUsed", "CastleSize", "CastleTough", "CastleShut", "CastleOpen" }) do RunState:SetAttribute(name, nil) end
+	for _, name in ipairs({ "CastleUsed", "CastleSize", "CastleTough", "CastleToughFrom", "CastleNext", "CastleNextFrom", "CastleShut", "CastleOpen" }) do RunState:SetAttribute(name, nil) end
 end
 
 local ACTIONS = {
