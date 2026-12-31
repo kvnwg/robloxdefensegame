@@ -133,7 +133,8 @@ local function make(self, class, shape, group, name, x, y, z, size, colour, o, a
 	end
 	cf = self:Lean(cf)
 	p.CFrame = axis and cf * axis or cf
-	p.Color = self:Shade(colour)
+	local c = self:Shade(colour)
+	p.Color = self.Paint and self.Paint(c) or c -- (Paint: a copy's things, in its painter's colours; TurretFx.Stage)
 	p.Material = o.glow and NEON or o.mat or SP
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p.Anchored, p.CanQuery, p.CanTouch = true, false, false

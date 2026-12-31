@@ -24,13 +24,15 @@ local function folder()
 	return f
 end
 
--- the host's colours, by how bright a part was
+-- the host's colours, by how bright a part was (one painter for each list of colours: the things of its shows are kept by it)
+local painters = {}
 local function painter(paint)
-	return function(c: Color3): Color3
+	painters[paint] = painters[paint] or function(c: Color3): Color3
 		local light = c.R * 0.3 + c.G * 0.59 + c.B * 0.11
 		for _, e in ipairs(paint) do if light <= e[1] then return e[2] end end
 		return paint[#paint][2]
 	end
+	return painters[paint]
 end
 
 local function place(e, k)

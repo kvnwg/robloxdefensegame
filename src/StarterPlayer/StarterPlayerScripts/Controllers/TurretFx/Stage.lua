@@ -200,6 +200,20 @@ function Stage:Room(n: number, life: number): number
 	return n
 end
 
+-- a thing of show.Props (a copy's: the same in its painter's colours, with free ones of its own)
+local painted = {} -- [paint][build function] = the painted one
+local function propOf(self, name: string)
+	local build, paint = self.Show.Props[name], self.Paint
+	if not paint or not build then return build end
+	local list = painted[paint] or {}
+	painted[paint] = list
+	list[build] = list[build] or function(k)
+		k.Paint = paint
+		build(k)
+	end
+	return list[build]
+end
+
 function Stage:Throw(prop: string, points, times, arcs, o)
 	if self.Gone then return nil end -- (sold with a banana in the air: it splats, but leaves no peel)
 	o = o or {}
@@ -207,7 +221,7 @@ function Stage:Throw(prop: string, points, times, arcs, o)
 	o.Mutation = self.Model:GetAttribute("Mutation")
 	o.Radius = o.Radius or 0.5
 	o.Studs = o.Studs or o.Radius * self.Scale
-	return Pools.Throw(self.Show.Props[prop], self.Item, points, times, arcs, o)
+	return Pools.Throw(propOf(self, prop), self.Item, points, times, arcs, o)
 end
 
 function Stage:Grow(throw, studs: number)
@@ -223,7 +237,7 @@ function Stage:End(throw)
 end
 
 function Stage:Stick(throw, prop: string, off: CFrame, size: number?)
-	if throw then Pools.Stick(throw, self.Show.Props[prop], self.Item, off, (size or 1) * self.Scale) end
+	if throw then Pools.Stick(throw, propOf(self, prop), self.Item, off, (size or 1) * self.Scale) end
 end
 
 function Stage:Cube(at, size: number, colour: Color3, seconds: number, o)
@@ -308,7 +322,7 @@ end
 
 ---------------------------------------------------------------- helpers, ropes, carried monsters (TurretFx.Actors, TurretFx.Held)
 function Stage:Actor(prop: string, size: number?)
-	local a = Actors.New(self.Show.Props[prop], self.Item, self.Model:GetAttribute("Mutation") or "", (size or 1) * self.Scale)
+	local a = Actors.New(propOf(self, prop), self.Item, self.Model:GetAttribute("Mutation") or "", (size or 1) * self.Scale)
 	if a then self.Actors[a] = true end
 	return a
 end
