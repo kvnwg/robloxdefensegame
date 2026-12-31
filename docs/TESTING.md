@@ -1674,6 +1674,26 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### New turrets: group 2b (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-2b.jpg` and `group-2b-2.jpg`. On a wall about 8 studs up, HEALTH slider so high that a horde lives
+for 20 seconds (they are strong).
+1. Cards: Dice Thrower 8.35M DPS, Wanted Poster 16.4M, Genie Lamp 26M, Giant Bathtub 32M, Shrink Lamp 66.3M, Grave Digger 116M (Mythic); Ghost Train 526M,
+   Snow Globe 595M (Divine). Beside a Common they are clearly bigger and richer, the Divines most of all.
+2. **Dice Thrower:** the die looks like the one you have equipped (change it: the next throw changes); the number on top = the explosions; a six throws again.
+3. **Wanted Poster:** one monster a wave wears the star, never a boss; it runs, all hits on it count double, and it leaves about 10x the gold. At high noon
+   he hits a dozen. Sell him while one is WANTED: the star goes and it walks at its old speed.
+4. **Genie Lamp:** three waves in a row: fist, anvils, three golden copies of you (your own look). Each wish only for its wave.
+5. **Giant Bathtub:** the wave carries monsters back, never into a wall or building; bosses stay standing. The duck rides along.
+6. **Shrink Lamp:** tiny monsters keep their legs and proportions, walk with quick little steps and grow back to exactly their size, also when they are hit,
+   die or the lamp is sold. Run over them: a squeak and a hit, once each. A boss only shrinks a little.
+7. **Grave Digger:** every tenth monster that dies near him gets up as bones and fights until the wave ends; at most 8.
+8. **Ghost Train:** it runs where you turned the tunnel; walls stop it; sell it while the train runs: nothing stays behind.
+9. **Snow Globe:** monsters in the circle fall up and land again where they were; not one hangs in the air or ends in a wall; you can still see the fight through
+   the glass, also standing inside it.
+10. From the wall behind each one, desktop and phone: it doesn't hide the fight. Man each (E), move, sell, wall side, roof, checkpoint and CONTINUE.
+11. All eight at once against 300 monsters: frame time against the same wave with eight old turrets, desktop and phone, and with Settings > Performance.
+12. **Sounds were picked by name only:** the user judges.
+
 ### New turrets: group 1b (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-1b.jpg` and `group-1b-2.jpg`. On a wall about 8 studs up, Grasslands from wave 5.
 1. Cards: Tube Man 58.6 DPS, Spring Glove 72.1, Giant Toaster 96.1, Giant Mousetrap 115 (Common); Log Roller 162, Popcorn Pot 199, Banana Monkey 206,

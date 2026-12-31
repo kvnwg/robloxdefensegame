@@ -466,6 +466,18 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, group 2b (2026-12-31, in `src/`, not in Studio yet; D40)
+DiceThrower, WantedPoster, GenieLamp (World 2), GiantBathtub, ShrinkLamp, GraveDigger (Mythic), GhostTrain, SnowGlobe (World 3) (Divine); pictures and
+critique: `castle/turrets/group-2b.jpg`, `group-2b-2.jpg`, `NOTE.md`. Bench: 0.80 to 1.21 of their DPS on hordes, 0.50 to 0.78 against a lone boss.
+- **Extra damage on one monster** (WANTED x2, tiny ones x1.5, whoever hits them): the act watches its health and pays the extra from the turret's own purse,
+  so it is part of its DPS. WANTED also sets the monster's `Speed` (x1.35) and puts it back.
+- **Shrinking:** model attributes `TinyUntil` / `TinyTo`; `TurretFx.Tiny` draws it, `EnemyAnimController` walks it (`TinyNow`); it is paid from Grit
+  (`EnemyService:PayStop`), at most 24 tiny at once a lamp.
+- `Data.DiceLooks`: the thrown die is painted like the die its owner has equipped. Nothing is staked.
+- `Util.TurretKit`: `k:Tilt` / `k:Turn` (draw a thing upright, then lean the whole of it). Tiers show on the model: Mythics 9 to 12.5 studs, Divines bigger,
+  on a trimmed foot with a small scene.
+- Banana Monkey: a gunner who points between two monsters hits the nearer one (he did 0.3 to 0.7 of his DPS when manned; 1.6 to 2.2 now).
+
 ### New turrets, group 1b (2026-12-31, in `src/`, not in Studio yet; D40)
 TubeMan, SpringGlove, GiantToaster, Mousetrap (Common), LogRoller, PopcornPot, BananaMonkey, GiantYoYo (Uncommon), JackInTheBox, PaintPopper (Rare);
 pictures and critique: `castle/turrets/group-1b.jpg`, `group-1b-2.jpg`, `NOTE.md`. New for all shows and acts:
