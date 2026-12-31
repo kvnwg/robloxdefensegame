@@ -480,7 +480,12 @@ Plan, critique and pictures: `castle/build-screen/NOTE.md`; what it shares with 
 - **Camera** (`CastleCamera`, `Util.CastleView`, `CastleFade`): from above between waves, on foot in a fight (a hit brings you back), V changes; floors above the chosen one turn see-through (model attribute `Fade`).
 - **Moved out of `InventoryController`, used with the switch off too:** `Controllers.ItemPicture` (an item's picture on its card), `Util.ItemStat` (its one number).
 - **More tests:** `rolled_tests.luau`, `view_tests.luau` (both also `touch`).
-- **Not yet:** saved designs on the shelf, ghosts of other players. Keep the switch off.
+- **Saved castles:** the shelf's SAVED side, three cards with a picture (`CastlePicture`); BUILD IT puts one up part by part, turned by quarters, the rest follows as the castle size grows; what is in its way
+  comes down after a second tap. Kept in the profile (`CastleDesigns`, `Util.CastlePlan`); a shape a later version doesn't know is left out.
+- **Friends' ghosts:** `Controllers.CastleHands`, `Util.CastleHand` (what a player holds as a short text, player attribute `CastleHand`, `Remotes.CastleHand`), a colour and a name each, only while your own screen is open.
+- **Bridge at a room's corner:** clicks on a step further in, where the door fits (`Castle.Snap.NoDoor`).
+- **More tests:** `design_tests.luau`, `hands_tests.luau` (both also `touch`).
+- **Not yet:** the cube looks, styles (LOOK is hidden), special rooms, the balance fit. Keep the switch off.
 
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
 Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jpg` (plain boxes, not the look).
