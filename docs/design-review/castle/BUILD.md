@@ -496,13 +496,34 @@ this a slow phone could show holes for up to 7.5 s and cubes twice (flicker) for
 **Meshes.** Whole parts are a few meshes. Baked in Studio: every shape on its own and all of `Data.CastleParts.Samples`, about 500 looks (an estimate: 12 to 15 MB in the
 place). What isn't baked is merged on the player's machine while it goes up, and drawn in plain boxes until then.
 
+**Few parts, also when it is broken** (user: "also the game is so laggy. can u make it run more optimally"). Only what is being hit right now is drawn stone by stone. The rest of a broken part, and all of
+it 2 to 3 s after its last hit, is merged into a few meshes, broken as it is (`Draw.Settle`, `Bake.Set`). A part far from the camera, or one there is no room for (`Quality.Singles`), crumbles in steps of
+merged pieces; a hit it can't answer at once throws up to 3 loose chips, so every hit shows. The heavy sums (which cube goes next, the boxes of a merge) are spread over frames: they pause about every ms.
+The Summit (60 parts, 161,756 cubes) with every third part half broken, parts on the screen, measured with the real drawing code outside Roblox:
+
+| | High | Normal | Phone | Performance |
+|---|---|---|---|---|
+| before, nobody hitting | - | 4,628 | 4,041 | 3,965 |
+| now, nobody hitting | 805 | 730 | 669 | 628 |
+| six of them being hit: on average / at most | 1,992 / 2,357 | 1,580 / 1,709 | 936 / 1,012 | 718 / 749 |
+| all twenty being hit: at most | 2,576 | 1,819 | 1,012 | 949 |
+| a part that is hit changes at least every (six / twenty hit) | 0.3 / 2.0 s | 0.5 / 2.2 s | 1.6 / 4.0 s | 0.7 / 2.0 s |
+
+- Whole it is 595 parts baked, 892 merged on the machine. If nothing is baked **and** nothing can be merged it is up to 17,400 plain boxes: so bake.
+- After the wave, while everything flies back: up to 2,770 (Normal) and 1,290 (Phone) for about 3 s.
+- 300 monsters (250 hits a second on 20 parts) cost no more than 20: a part's work follows how much of it goes, not how often it is hit. Normal 1,853 parts at most, Phone 1,144.
+- First chip in the frame of the hit. First stone of the part itself after 0.18 s on Normal (at worst 0.27) and 0.27 s on a phone (at worst 0.67); hit again: 0.06 and 0.11 s.
+- Memory: a look whose cubes are in use 1.2 MB on average (round tower 1.9, bridge 0.3), shared by equal parts, given back 12 s after the part is whole. A third broken: about 25 MB, all 60: 66 MB. The plans: 14 MB.
+- Triangles of a whole part (at most, 12 a box): wall 4,900, slanted wall 8,600, gate 9,000, room 16,200, round tower 18,600, square tower 13,000, bridge 3,300, stairs 4,300.
+- What a merge (`UnionAsync`) costs on a real machine only Studio can say: the test counts 5 ms and 0.15 ms a box; ADMIN "Cube test" prints the real number ("merges of .. ms").
+
 **What the rules leave open** (not bent, for whoever owns them):
 - A bridge's legs are only drawn: one can walk through them.
 - A slanted wall cuts off the corner of a stair beside it (its solid does too). It looks natural.
 - A room (18 deep) on a gate (9 deep) hangs over by 4.5 studs at both ends.
 
 **Tests** (Lune, from the repo root): `cube_tests.luau k/10` (every shape, style and roof, the parts of the three samples and four random castles: what stands matches the health, nothing floats, the last row spans the whole width, the ways
-are free, no flicker), `controller_sim.luau k/200` with k = 2 to 56 (the real drawing code with a made-up clock: fast, slow, phone, 60 parts, meshes late or missing), `controller_sim.luau film out.json` (the pictures of a fight).
+are free, no flicker), `controller_sim.luau k/200` with k = 2 to 56 (the real drawing code with a made-up clock: fast, slow, phone, 60 parts, meshes late or missing; it fails when the Summit needs more parts than its `AIM`), `controller_sim.luau film out.json` (the pictures of a fight).
 **Pictures:** `shapes_export`, `castles_export`, `sketch_export`, each gives a file for `render.js`.
 **In Studio:** sync the files, run `tools/castle/bake_looks.luau` until it says "all baked", save the place; ADMIN TOOLS "Castle: ring", "Castle: eight sides", "Castle: summit".
 

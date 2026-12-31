@@ -172,8 +172,8 @@ for _, job in ipairs(jobs) do
 		local parts = 0
 		for n in ipairs(SECTIONS and plan.Looks[l].Sections or {}) do
 			local sol, glo = CastleParts.Mesh(plan, l, n)
-			add("S" .. n, sol, false, B.SectionFidelity)
-			add("G" .. n, glo, true, B.SectionFidelity)
+			add("S" .. n, sol, false, B.Fidelity)
+			add("G" .. n, glo, true, B.Fidelity)
 			parts += (#sol > 0 and 1 or 0) + (#glo > 0 and 1 or 0)
 		end
 		if #missing > 0 then

@@ -5,6 +5,9 @@
 -- From the act (Services.Acts.HungryChest): Bait(where, seconds in the air, seconds it lies there, how wide the jaws are);
 --   Snap(where, how wide, those it swallowed, where each comes out, seconds till then, monsters bitten); Burp(how many died, how many
 --   Coins they left).
+-- Piloted its mouth lies open in the lane all the time (Controllers.TurretFx.ChestMaw): Maw(where, the way it looks), Maw() = gone; Coin(where, seconds in
+--   the air); Snap and Burp come out of that one then.
+local ChestMaw = require(script.Parent.Parent.TurretFx.ChestMaw)
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local hex = Color3.fromHex
 local WOOD, WOOD2, DARK, GOLD, GOLD2 = hex("a3622f"), hex("8a4f25"), hex("2a1620"), hex("f7ca45"), hex("f0b429")
@@ -18,6 +21,7 @@ local GONE = 0.75  -- seconds after the snap until the jaws are back in the grou
 local SPIT = 0.5   -- seconds a monster flies out again
 
 local Show = { On = {}, Props = {} }
+ChestMaw.Props(Show.Props)
 
 function Show.Props.Loot(k) -- 1.2 high, its middle at 0
 	k:Box(nil, "Gold", 0, -0.44, 0, 1.7, 0.36, 1.5, GOLD, { ry = 12 })
@@ -70,7 +74,11 @@ end
 
 function Show.Setup(s) s.Lid, s.Want, s.Bulge, s.Quick = 0, 0, 0, 9 end
 
-local function mouth(s) return s:Point("Head", 0, 5.4, -1.2) end
+local function mouth(s) return s.Maw and ChestMaw.Mouth(s) or s:Point("Head", 0, 5.4, -1.2) end
+
+function Show.On.Maw(s, at, yaw) ChestMaw.Lie(s, at, yaw) end
+function Show.On.Coin(s, to, toss) if s.Maw then ChestMaw.Coin(s, to, toss) end end
+function Show.On.Bite(s) if s.Maw then ChestMaw.Bite(s) end end -- (its pilot's own client: before the server knows)
 
 function Show.On.Bait(s, at, toss, wait, wide)
 	s.Want, s.Quick = 26, 26
@@ -104,6 +112,13 @@ end
 
 function Show.On.Snap(s, at, wide, list, lands, seconds, n)
 	s:Spot("Glow")
+	if s.Maw and (at - s.Maw.At).Magnitude < 1 then -- (not the one it was at by itself when somebody got on)
+		if not s.Mine then ChestMaw.Bite(s) end
+		ChestMaw.Snap(s, list, lands, seconds)
+		s.Want, s.Quick, s.ChewTill = -OPEN, 60, s.At + s.A.Pilot.Chew * 0.8 -- (the chest on the wall chews with it)
+		s:Later(s.A.Pilot.Chew * 0.8, function() s.Want, s.Quick = 0, 14 end)
+		return
+	end
 	s:Sound("ChestSnap", at)
 	s:Ring(at, wide * 1.35, 0.35, DUST, 2)
 	s:Burst(at + V3(0, 1, 0), { GOLD, GOLD2, EARTH[1], WHITE }, 26, { Speed = 26, Size = 0.85, Ground = at.Y })
@@ -153,6 +168,7 @@ function Show.On.Burp(s, dead, coins)
 end
 
 function Show.Step(s, dt, now)
+	ChestMaw.Step(s, dt, now)
 	local g, sc = s.Groups, s.Scale
 	-- the lid: where it wants to be, munching while its mouth is full
 	local want = s.Want
@@ -209,6 +225,7 @@ function Show.Step(s, dt, now)
 end
 
 function Show.Cleanup(s)
+	ChestMaw.Cleanup(s)
 	s:Spot("Glow")
 end
 
