@@ -43,5 +43,11 @@ Roblox (`tools/castle/render.js`), from the same cubes and the same code, in pla
   what is about to come down.
 - Towers and the gate are **empty inside**: next.
 
+## Fewer parts (the user: "also the game is so laggy")
+A castle of 60 parts, a third of it half broken, was 4,000 to 4,900 parts; now 630 to 805 while nobody hits it and 720 to 2,000 while six parts are being hit (table in `../BUILD.md` part H). What it costs in looks:
+- **Near and in a normal fight: nothing.** A merged piece has the same stones and colours as the loose ones, it only takes their place.
+- **Far away, or with twenty parts under attack at once, a part crumbles in steps:** a bite of stones every 2 s (phone 4 s) and not stone by stone. Chips and dust fly at every hit, so it doesn't stand still.
+- **A graphics slider at 8 or more** keeps close to 2,000 parts while six parts are hit: there the falling stones are the point.
+
 ## Only Studio can show
 Bloom on the windows, real shadows, how heavy the thud feels, whether the joints shimmer far away on a phone, frame times.

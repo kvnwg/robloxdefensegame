@@ -1,25 +1,31 @@
 -- CastleCubes.Bake: the meshes castle parts are drawn with. A part is put together from looks (a wall; a stretch of a room's side, its
--- corners, floor and ceiling; what is on top: Util.CastleShapes, plan.Looks), and a look is there as a whole and section by section.
+-- corners, floor and ceiling; what is on top: Util.CastleShapes, plan.Looks), and a whole look is one mesh.
 -- Where the meshes come from, best first:
---   1. baked in Studio: ReplicatedStorage.CastleLooks.<look> with the parts Whole, WholeGlow, S<n>, G<n> (n = the section's
---      number in its look; Glow and G = its windows), made by tools/castle/bake_looks.luau. The folder's attribute Version says
---      which version of the maths they were made from: if that isn't Data's, they are left alone and the Output says so,
---   2. merged on this player's machine, one after the other (GeometryService:UnionAsync): whole looks first, their sections when
---      nothing else waits (until then a broken look is drawn stone by stone),
+--   1. baked in Studio: ReplicatedStorage.CastleLooks.<look> with the parts Whole and WholeGlow (its windows), if the script was
+--      told to also S<n> and G<n>, one section each; made by tools/castle/bake_looks.luau. The folder's attribute Version says which version of the maths they were made from: if that
+--      isn't Data's, they are left alone and the Output says so,
+--   2. merged on this player's machine, one after the other (GeometryService:UnionAsync),
 --   3. none: the look is drawn in rough boxes (CastleCubes.Draw), as it is until it is merged.
---   Bake.Load(plan, pause?)           finds the looks' meshes, or puts them in the queue to be merged
+-- What is left of a broken look is merged here too, once it is quiet: a set (Bake.Set). So only what is being hit is drawn stone
+-- by stone.
+--   Bake.Load(plan)                   finds the looks' meshes, or puts them in the queue to be merged
 --   Bake.Whole(plan, look) -> list of templates or nil
---   Bake.Section(plan, k) -> the same for one section ({} = nothing in it shows)
---   Bake.Detail(plan, look) -> true when the look is there: as a whole, or all of its sections
---   Bake.All(plan) -> true when all of its looks are, or it is no use to wait for them
---   Bake.Hurry(plan)                  a part that is hit: its sections are merged before anything else
---   Bake.Piece(piece) -> the same for a piece of furniture (baked in ReplicatedStorage.CastleFurniture.<Look>)
+--   Bake.Section(plan, k, soon?) -> the same of one whole section of a look that is broken; it is merged the first time it is asked for
+--   Bake.All(plan) -> true when all of its looks are there, or it is no use to wait for them
+--   Bake.Piece(piece) -> the same as Whole for a piece of furniture (baked in ReplicatedStorage.CastleFurniture.<Look>)
 --   Bake.Take(template) -> o          a copy (Pool.Wrap): place it at the part's CFrame * the look's place * template.Off
 --   Bake.Give(o)                      back (o.From = its template)
---   Bake.Ready = function(name)       called when a look has become ready, and again when the last of its sections has
+--   Bake.Sets() -> true when sets can be made
+--   Bake.Set(job) -> job              job = { Boxes = function(pause) -> solid, glow or nil when nobody wants it any more, Done =
+--                                     function(list) with { { O = o, Off } } (each the only one of its kind: Take isn't needed) or nil
+--                                     when it failed, Soon = something waits for it: before everything else, Gone = set it to call
+--                                     it off (then Done never comes), Away = studs from the camera }
+--   Bake.Step(dt, calm)               every frame: calm = nothing waits for a merge
+--   Bake.Hurry(job)                   it is Soon from now on
+--   Bake.Ready = function(name)       called when a look has become ready
 --   Bake.PieceReady = function(look), Bake.BarsReady   the same for a piece of furniture, and of what shuts a doorway
 --   Bake.Forget()                     look again for all of them (the test's switch)
---   Bake.Stats() -> looks ready, looks and pieces waiting, merges failed, copies in use, sections waiting
+--   Bake.Stats() -> looks ready, looks and pieces waiting, merges failed, copies in use, sets waiting, merges done, ms of one
 -- workspace attribute CubeBake (the test's switch): nil = as above, "Merge" = as if nothing was baked, "Boxes" = no meshes.
 local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,10 +37,14 @@ local Pool = require(script.Parent:WaitForChild("Pool"))
 local Bake = { Ready = nil :: any, PieceReady = nil :: any }
 local B = Data.Bake
 
-local looks = {} -- [look name] = { Whole = { template }?, Sections = { [local number] = { template } } }
+local looks = {} -- [look name] = { Whole = { template }?, Rough = there will be none, Sections = { [local number] = { template },
+-- false = it can't be merged }, Jobs = { [local number] = its job } }
 local pieces = {} -- furniture: [Look] = { List = { template }? }
-local queue, later, running, round = {}, {}, false, 0 -- (later = the sections)
+local first, queue, later, running, round = {}, {}, {}, 0, 0 -- (running = merges at once; first = what a part waits for, later = what is quiet)
 local ready, failed, used = 0, 0, 0
+local molds = {} -- lists of parts a merge is made from, used again and again
+local merges, spent, bad = 0, 0, 0 -- bad = sets that failed one after the other
+local frame, last = 1 / 60, 0 -- seconds a frame takes lately, and the last merge took
 
 local function template(part: BasePart, off: CFrame)
 	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, true
@@ -42,43 +52,58 @@ local function template(part: BasePart, off: CFrame)
 end
 
 ---------------------------------------------------------------- merging here
-local function newPart(b, neon: boolean)
-	local p = Instance.new("Part")
-	p.Anchored, p.CanCollide = true, false
-	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+local function shape(p: Part, b, neon: boolean)
 	p.Material = neon and Pool.Glow or Pool.Plain
 	p.Color, p.Size = b[7], Vector3.new(b[4], b[5], b[6])
 	p.CFrame = b[9] and CFrame.new(b[1], b[2], b[3]) * CFrame.Angles(0, b[9], 0) or CFrame.new(b[1], b[2], b[3])
 	return p
 end
+local function newPart(): Part
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide = true, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	return p
+end
 
 -- boxes -> one part, or nil and why not
 local function merge(boxes, neon: boolean)
-	local first = newPart(boxes[1], neon)
-	if #boxes == 1 then return first end
-	local rest = {}
-	for i = 2, #boxes do rest[i - 1] = newPart(boxes[i], neon) end
+	if #boxes == 1 then return shape(newPart(), boxes[1], neon) end
+	local own, rest = table.remove(molds) or {}, {}
+	for i, b in ipairs(boxes) do
+		own[i] = own[i] or newPart()
+		shape(own[i], b, neon)
+		if i > 1 then rest[i - 1] = own[i] end
+	end
+	local began = os.clock()
 	local ok, res = pcall(function()
-		return GeometryService:UnionAsync(first, rest, {
+		return GeometryService:UnionAsync(own[1], rest, {
 			CollisionFidelity = Enum.CollisionFidelity.Box,
-			RenderFidelity = (Enum.RenderFidelity :: any)[B.SectionFidelity],
+			RenderFidelity = (Enum.RenderFidelity :: any)[B.Fidelity],
 			SplitApart = false,
 		})
 	end)
-	first:Destroy()
-	for _, p in ipairs(rest) do p:Destroy() end
+	merges += 1
+	last = os.clock() - began
+	spent += last
+	table.insert(molds, own)
 	local made = ok and type(res) == "table" and res[1] or nil
 	if not made then return nil, tostring(res) end
 	made.UsePartColor = false
 	return made
 end
 
+local function rest(gap: number)
+	if frame > B.SlowFrame then gap = math.max(gap, last * B.Rest) end
+	if gap > 0 then task.wait(gap) end
+end
+
 -- solid and glowing boxes -> templates, or nil and why not
-local function mergeAll(solid, glow)
+local function mergeAll(solid, glow, most: number, gap: number)
 	local list = {}
 	for n, boxes in ipairs({ solid, glow }) do
-		for first = 1, #boxes, B.Most do
-			local part, why = merge(table.move(boxes, first, math.min(first + B.Most - 1, #boxes), 1, {}), n == 2)
+		for from = 1, #boxes, most do
+			if #list > 0 then rest(gap) end
+			local part, why = merge(table.move(boxes, from, math.min(from + most - 1, #boxes), 1, {}), n == 2)
 			if not part then
 				for _, t in ipairs(list) do t.Part:Destroy() end
 				return nil, why
@@ -89,37 +114,115 @@ local function mergeAll(solid, glow)
 	return list
 end
 
--- jobs: { Name, Boxes = function() -> solid, glow, Done = function(templates or nil) }
-local function work(mine: number)
-	while (#queue > 0 or #later > 0) and round == mine do
-		local job = table.remove(#queue > 0 and queue or later, 1)
-		local ok, list, why = pcall(function() return mergeAll(job.Boxes()) end)
-		if round ~= mine then return end
-		if ok and list then
-			job.Done(list)
-		else
-			failed += 1
-			job.Done(nil)
-			if failed <= 3 then
-				warn(("[CastleCubes] couldn't merge a piece of %s: %s (drawn in boxes)"):format(job.Name, tostring(ok and why or list)))
-			end
-		end
-		task.wait(B.Gap)
+local function foremost(): number -- of those a part waits for: the nearest to the camera, but a second of waiting counts for Patience studs
+	local now, best, least = os.clock(), 1, math.huge
+	for n, job in ipairs(first) do
+		local v = (job.Away or 0) + (job.Since - now) * B.Patience
+		if v < least then best, least = n, v end
 	end
-	running = false
+	return best
 end
 
-local function line(job, last: boolean?)
-	table.insert(last and later or queue, job)
-	if not running then
-		running = true
+-- jobs: { Name, Boxes = function(pause) -> solid, glow, Done = function(templates or nil), Gone, Set }
+local function work(mine: number)
+	local till = 0
+	local function pause() -- (working out the boxes is spread over frames)
+		if os.clock() >= till then
+			task.wait()
+			till = os.clock() + B.Slice
+		end
+	end
+	while round == mine and #first + #queue + #later > 0 do
+		local list = #first > 0 and first or #queue > 0 and queue or later
+		local job = table.remove(list, list == first and foremost() or 1)
+		if job.Gone then continue end
+		local gap = job.Soon and B.SoonGap or B.Gap
+		till = os.clock() + B.Slice
+		local ok, made, why = pcall(function()
+			local solid, glow = job.Boxes(pause)
+			if not solid or job.Gone then return nil, "gone" end
+			return mergeAll(solid, glow, job.Set and B.SetMost or B.Most, gap)
+		end)
+		if job.Gone or why == "gone" or round ~= mine then
+			for _, t in ipairs(ok and made or {}) do t.Part:Destroy() end
+			if round ~= mine then break end
+			if not job.Gone and job.Lost then job.Lost() end
+			continue
+		end
+		if ok and made then
+			if job.Set then bad = 0 end
+			job.Done(made)
+		else
+			failed += 1
+			if job.Set then bad += 1 end
+			job.Done(nil)
+			if failed <= 3 then
+				warn(("[CastleCubes] couldn't merge a piece of %s: %s (drawn in boxes)"):format(job.Name, tostring(ok and why or made)))
+			end
+		end
+		rest(gap)
+	end
+	if round == mine then running -= 1 end
+end
+
+local function line(job, list)
+	table.insert(list or queue, job)
+	job.Since = os.clock()
+	if running < (job.Soon and B.Together or 1) then
+		running += 1
 		task.spawn(work, round)
+	end
+end
+
+function Bake.Sets(): boolean
+	return B.Merge and bad < 3 and workspace:GetAttribute("CubeBake") ~= "Boxes"
+end
+
+function Bake.Set(job)
+	local done = job.Done
+	job.Set, job.Name = true, "a broken part"
+	job.Done = function(list)
+		if not list then return done(nil) end
+		local own = {}
+		for n, t in ipairs(list) do
+			local o = Pool.Wrap(t.Part)
+			t.Over, o.From = true, t -- (nobody else has it: it goes when it is given back)
+			t.Part.Name, t.Part.CFrame = "Set", Pool.Away
+			t.Part.Parent = Pool.Folder()
+			used += 1
+			own[n] = { O = o, Off = t.Off }
+		end
+		done(own)
+	end
+	line(job, job.Soon and first or later)
+	return job
+end
+
+function Bake.Step(dt: number, calm: boolean) -- every frame; calm = nothing waits for a merge any more
+	frame += (math.min(dt, 0.2) - frame) * 0.1
+	if calm and #first > 0 then
+		for _, job in ipairs(first) do
+			job.Soon = false
+			table.insert(later, job)
+		end
+		table.clear(first)
+	end
+end
+
+function Bake.Hurry(job) -- something waits for it now
+	if job.Soon then return end
+	job.Soon = true
+	local at = table.find(later, job)
+	if at then
+		table.remove(later, at)
+		job.Since = os.clock()
+		table.insert(first, job)
 	end
 end
 
 ---------------------------------------------------------------- what was baked in Studio
 local complained = false
-local function fromStudio(plan, l: number, name: string)
+local function fromStudio(own, name: string)
 	local folder = ReplicatedStorage:FindFirstChild(B.Folder)
 	if folder and folder:GetAttribute("Version") ~= B.Version then
 		if not complained then warn("[CastleCubes] the baked looks are out of date: run tools/castle/bake_looks.luau in Studio again") end
@@ -133,82 +236,42 @@ local function fromStudio(plan, l: number, name: string)
 		local off = part and part:GetAttribute("Off")
 		return part and typeof(off) == "CFrame" and template(part :: BasePart, off) or nil
 	end
-	local look = { Sections = {}, Left = 0 }
 	local whole = get("Whole")
-	if whole then look.Whole = { whole, get("WholeGlow") } end
-	for n = 1, #plan.Looks[l].Sections do
+	if not whole then return nil end
+	local look = { Whole = { whole, get("WholeGlow") }, Sections = {}, Jobs = {} }
+	for n = 1, #own.Sections do
 		local solid, glow = get("S" .. n), get("G" .. n)
 		if solid or glow then look.Sections[n] = solid and { solid, glow } or { glow } end
 	end
 	return look
 end
 
-function Bake.Load(plan, pause: (() -> ())?)
+function Bake.Load(plan)
 	for l, own in ipairs(plan.Looks) do
 		local name = own.Name
 		if not looks[name] then
 			local mode = workspace:GetAttribute("CubeBake")
-			local look = mode == nil and fromStudio(plan, l, name) or nil
-			look = look or { Sections = {}, Left = 0 }
-			looks[name] = looks[name] or look
-			look = looks[name]
-			if mode == "Boxes" or not B.Merge then
-				look.Left, look.Rough = 1, true -- (it will never be there)
+			local look = mode == nil and fromStudio(own, name) or { Sections = {}, Jobs = {} }
+			looks[name] = look
+			if look.Whole then
+				ready += 1
+			elseif mode == "Boxes" or not B.Merge then
+				look.Rough = true
 			else
-				if look.Whole then
-					ready += 1
-				else
-					line({
-						Name = name,
-						Boxes = function() return CastleParts.Mesh(plan, l) end,
-						Done = function(list)
-							look.Whole = list
-							look.Rough = not list -- (nobody waits for its sections)
-							if not list then return end
-							ready += 1
-							if Bake.Ready then Bake.Ready(name) end
-						end,
-					})
-				end
-				for n in ipairs(own.Sections) do
-					if not look.Sections[n] then -- (also what is missing of a baked look)
-						look.Left += 1
-						line({
-							Name = name,
-							Boxes = function() return CastleParts.Mesh(plan, l, n) end,
-							Done = function(list)
-								look.Sections[n] = list
-								if not list then return end
-								look.Left -= 1
-								if look.Left == 0 then
-									if not look.Whole then ready += 1 end
-									if Bake.Ready then Bake.Ready(name) end
-								end
-							end,
-						}, true)
-					end
-				end
+				line({
+					Name = name,
+					Boxes = function(pause) return CastleParts.Mesh(plan, l, nil, pause) end,
+					Done = function(list)
+						look.Whole = list
+						look.Rough = not list
+						if not list then return end
+						ready += 1
+						if Bake.Ready then Bake.Ready(name) end
+					end,
+				})
 			end
 		end
 	end
-end
-
-function Bake.Hurry(plan) -- this part breaks: its sections come first
-	if #later == 0 then return end
-	local names, mine, rest = {}, {}, {}
-	for _, look in ipairs(plan.Looks) do names[look.Name] = true end
-	for _, job in ipairs(later) do table.insert(names[job.Name] and mine or rest, job) end
-	if #mine == 0 then return end
-	table.move(mine, 1, #mine, #queue + 1, queue)
-	later = rest
-end
-
-function Bake.All(plan): boolean
-	for l in ipairs(plan.Looks) do
-		local look = looks[plan.Looks[l].Name]
-		if not Bake.Detail(plan, l) and not (look and look.Rough) then return false end
-	end
-	return true
 end
 
 function Bake.Whole(plan, l: number)
@@ -216,22 +279,44 @@ function Bake.Whole(plan, l: number)
 	return look and look.Whole
 end
 
-function Bake.Section(plan, k: number)
-	local section = plan.Sections[k]
-	local look = looks[plan.Looks[section.Look].Name]
-	return look and look.Sections[section.Local]
+-- One section by itself, every cube of it standing, while its look is broken: a list of templates; nil = it is being merged from now
+-- on (Bake.Ready says when it is there; soon = something waits for it); false = there won't be one
+function Bake.Section(plan, k: number, soon: boolean?)
+	local n, l = plan.Sections[k].Local, plan.Sections[k].Look
+	local look = looks[plan.Looks[l].Name]
+	if not look then return false end
+	local list = look.Sections[n]
+	if list ~= nil then return list end
+	if not Bake.Sets() then return false end
+	local job = look.Jobs[n]
+	if job then
+		if soon then Bake.Hurry(job) end
+		return nil
+	end
+	local name = plan.Looks[l].Name
+	job = { Name = name, Soon = soon, Set = true, Boxes = function(pause) return CastleParts.Mesh(plan, l, n, pause) end }
+	job.Done = function(made)
+		look.Jobs[n], look.Sections[n] = nil, made or false
+		if looks[name] == look and Bake.Ready then Bake.Ready(name) end
+	end
+	look.Jobs[n] = job
+	line(job, soon and first or later)
+	return nil
 end
 
-function Bake.Detail(plan, l: number): boolean
-	local look = looks[plan.Looks[l].Name]
-	return look ~= nil and (look.Whole ~= nil or look.Left == 0)
+function Bake.All(plan): boolean
+	for l in ipairs(plan.Looks) do
+		local look = looks[plan.Looks[l].Name]
+		if not (look and (look.Whole or look.Rough)) then return false end
+	end
+	return true
 end
 
 local function each(fn) -- every template there is
 	for _, look in pairs(looks) do
 		for _, t in ipairs(look.Whole or {}) do fn(t) end
 		for _, list in pairs(look.Sections) do
-			for _, t in ipairs(list) do fn(t) end
+			for _, t in ipairs(list or {}) do fn(t) end
 		end
 	end
 	for _, own in pairs(pieces) do
@@ -244,6 +329,11 @@ function Bake.Trim() -- copies nobody uses (the meshes themselves are kept)
 		for _, o in ipairs(t.Free) do o.P:Destroy() end
 		table.clear(t.Free)
 	end)
+	if running > 0 then return end
+	for _, own in ipairs(molds) do
+		for _, p in ipairs(own) do p:Destroy() end
+	end
+	table.clear(molds)
 end
 
 -- a piece of furniture (Util.CastleFurniture.Piece): its templates, or nil while there are none
@@ -285,14 +375,13 @@ end
 
 function Bake.Forget()
 	round += 1
-	running = false
+	running = 0
 	Bake.Trim()
 	each(function(t) t.Over = true end)
 	table.clear(looks)
 	table.clear(pieces)
-	table.clear(queue)
-	table.clear(later)
-	ready, failed = 0, 0
+	first, queue, later = {}, {}, {}
+	ready, failed, bad = 0, 0, 0
 end
 
 ---------------------------------------------------------------- copies
@@ -312,16 +401,13 @@ end
 function Bake.Give(o)
 	local t = o.From
 	used -= 1
-	if t.Over then
-		o.P:Destroy()
-		return
-	end
+	if t.Over then return Pool.Scrap(o) end
 	Pool.Park(o)
 	table.insert(t.Free, o)
 end
 
 function Bake.Stats()
-	return ready, #queue, failed, used, #later + (running and 1 or 0)
+	return ready, #queue, failed, used, #first + #later + running, merges, merges > 0 and spent / merges * 1000 or 0
 end
 
 return Bake

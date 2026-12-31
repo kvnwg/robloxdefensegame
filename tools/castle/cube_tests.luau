@@ -874,8 +874,30 @@ for _, l in ipairs({ { Shape = "Wall", Style = "Stone" }, { Shape = "SlantWall",
 		end
 		return best * 1000
 	end
+	-- (an order is spread over frames too)
+	local function longest(there)
+		local best, worst = {}, math.huge
+		for try = 1, 200 do
+			local last, k = os.clock(), 0
+			local function rest()
+				k += 1
+				best[k] = math.min(best[k] or math.huge, os.clock() - last)
+				last = os.clock()
+			end
+			fresh.Order(cubes, hits, nil, there, rest)
+			rest()
+			if try % 20 == 0 then
+				worst = 0
+				for _, v in ipairs(best) do worst = math.max(worst, v) end
+				if worst * 1000 < LIMIT * 0.7 then break end
+				task.wait(0.5)
+			end
+		end
+		return worst * 1000
+	end
+	print(("  %s %s: an order in one go %.2f ms, of a half %.2f"):format(l.Shape, l.Roof, time(function() fresh.Order(cubes, hits) end), time(function() fresh.Order(cubes, hits, nil, half) end)))
 	local t = {
-		["order"] = time(function() fresh.Order(cubes, hits) end), ["order of a half"] = time(function() fresh.Order(cubes, hits, nil, half) end),
+		["the longest stretch of an order"] = longest(nil), ["the longest stretch of an order of a half"] = longest(half),
 		["a section's mortar"] = time(function() fresh.Core(cubes, 1, half) end), ["a section in rough boxes"] = time(function() fresh.Plain(cubes, 1, half) end),
 		["a section's mesh"] = time(function() fresh.Mesh(cubes, 1, 1) end), ["the longest stretch of a new part"] = far,
 	}

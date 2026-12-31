@@ -2,8 +2,8 @@
 
 User, 2026-12-31: "the structures don't work togther and neither do the turrets, i want them to compliment eachother ... like a
 sepcific type of turret might be buffed by a certain type of tower ... but it has to make sense". It takes the place of the material,
-room and turret tables in `PROPOSAL.md`, which were made for the old turrets. **Nothing here is built;** what the engine has already
-is marked *(is there)*.
+room and turret tables in `PROPOSAL.md`, which were made for the old turrets. **Built so far: step 1, the coats and what sets them off
+(part 10), behind `GameConfig.Combos = false`.** The rooms aren't. What the engine had before is marked *(is there)*.
 
 Three rules carry all of it:
 1. **Look at it and you can guess it.** An animal gets fed by the Kitchen, metal takes the lightning, wet and cold makes ice.
@@ -240,3 +240,59 @@ stand again when the wave ends like the rest of the castle. Barracks, bells, arc
 **Order, behind `Castle.On`:** 1. the coats (Frosted, then Tarred), the combo purse and its tests: the whole table of part 1, limits,
 Grit. 2. Kitchen, Forge, Windmill, Water Spout as plain boxes: the four a new player meets first, and one of each sort. 3. the lines in
 the ghost, the cards. 4. the bench for each combo and the three castles. 5. Storm Spire, Ice House, Tar Kettle, Observatory.
+
+## 10. Step 1: what is built (2026-12-31)
+
+Everything waits for `GameConfig.Combos = true`. It needs no castle. With it off no line of `Services/Combos` runs (tested for all 54).
+The special rooms will need `Castle.On` as well.
+
+| Where | What |
+|---|---|
+| `Shared/Data/Combos` | all numbers: coats, purse, set-offs, `Goes` / `Hits` / `Break` for the 54 turrets, how coats look, how much may be drawn |
+| `Services/Combos` | the coats, the combo purse, what sets a coat off |
+| `Services/TurretActs` | only calls it: where a hit lands, a blast is over, something is lit, soaked or thrown; new for acts: `t:FireAt`, `t:Cooked` |
+| `Controllers/TurretFx/Coats` | the colour of every coated monster in view, cubes on the nearest 26 (phone 14, Performance 8) |
+| `Controllers/TurretFx/SetOffs` | ice that breaks, flare, gust, bolt, steam, food; 90 pieces at once at most (phone 50, Performance 24) |
+
+**How ice breaks** (`Break` in the data, so the 26 heavy ones don't all look the same): **Row**, a log ploughs through: spikes of ice
+stand up to both sides behind it; **Ring**, the moon, the whale: a crown of spikes jumps up all round; **Chip**, boulder, yo-yo: one
+after another, and its spikes run on behind each; **Split**, the mousetrap: the whole block falls apart in two halves.
+
+**Food:** a kernel beside a burning monster sets off its whole handful in a rattle; an egg there goes off at once; a potato can't be thrown on
+by one that burns already and goes off in its hands, as wide as with all its throws. The fire has to be somebody else's.
+
+**Measured** (`tools/turrets/combo_bench.luau`: the same hordes with and without, walls 0, 8 and 24):
+
+| Pair | times as strong | aim |
+|---|---|---|
+| Snowball + Log Roller / Rock Goat / Yo-Yo / Mousetrap | 1.30 / 1.29 / 1.32 / 1.31 | 1.25, 1.3 at most |
+| Ice House (made up in the bench) + Log Roller / Rock Goat / Frog King | 1.25 / 1.25 / 1.29 | 1.25 |
+| Snow Globe + Moon Winch | 1.34 | 1.25 |
+| Tar Kettle (made up) + Toaster / Hot Potato | 1.18 / 1.21 | 1.25 |
+| Toaster + Tube Man / Popcorn / Chickens / Hot Potato / Spring Glove | 1.27 / 1.30 / 1.29 / 1.23 / 1.15 | 1.15 |
+| Water Spout (made up) + Weather Jar on thunder | 1.30 | 1.3 |
+
+The purse is the hard top: a combo pays out 0.30 of what the turret does by itself, whoever plays it; a little over 1.3 is kills that waste
+less. Monsters are held, slowed and moved no more than without (the bench checks it). Changed after measuring: the first flare was only
+worth 1.07, so now it hits at once and then burns; a thrown burning monster lights 4 instead of 3.
+
+**Many monsters** (`coat_cost.luau`, 300 walking, 60 new coats a second): desktop about 137 cubes on monsters and 53 property changes a
+frame, phone 66 and 46, Performance 23 and 32; all 300 frosted in one frame: at most 154. The cubes are welded to the monster, so no script moves them.
+They come off the budget of the turrets' shows. **What Lune can't say:** what welding a cube to a walking monster costs in Roblox. That is the
+first thing to measure in Studio.
+
+**Stays as it was:** the white flash of a hit goes over the coat and back to it (D22), a dying monster falls in its coat, elites keep
+their ring and badge (D35), the red glow of the clock lies over it (D36; it is a Highlight and doesn't touch colours).
+
+Pictures: `combos/snowball-log.jpg`, `combos/toaster-tar.jpg`, each also `-phone.jpg`; `combos/ice.jpg` the four ways
+(row, ring, chip, split); `combos/set-offs.jpg` flare, gust, bolt, steam, food; `combos/coats.jpg`, also with the white flash of a hit.
+How to look: `COMBOS=1` with `tools/turrets/pictures.sh`; scenes `Coats` and `SetOffs` in `film.luau`.
+
+First round of criticism: icicles like antennas, tar like a belt, shards so small that nobody saw them. Second round: the flame looked
+like a party hat, lightning on a wet one was nearly invisible, the trail of a boulder's ice began beside the wrong monster, flares hid each
+other when a whole lane goes up. All changed. Still weak: the gust on a single monster is small, and one hardly sees food go off behind a
+crowd; both have to be judged in Studio.
+
+**The legs of a bridge** (they are drawn, one walks through them): left that way. They stand on the walk of the part below, a pair of
+1.5 studs with 1.5 studs between them. Solid, they would shut the walk under the bridge for a player, and with it a way the castle rules
+count as open.

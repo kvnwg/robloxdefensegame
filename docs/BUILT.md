@@ -495,13 +495,18 @@ roofs, doorways anywhere along a side, hatches with ladders, bars and lids while
 - **Never half done on screen:** a change is made ready out of sight and shown in one frame (before, a slow phone could show holes for up to 7.5 s).
 - **Meshes:** `tools/castle/bake_looks.luau` in Studio makes about 500 looks (12 to 15 MB, an estimate). What isn't baked is merged on the player's machine.
 - **Tests:** `cube_tests.luau k/10`, `controller_sim.luau k/200` (k = 2 to 56), pictures by `shapes_export`, `castles_export`, `sketch_export`.
-- **Known:** 4,000 to 4,900 parts while a third of a 60-part castle is half broken (being cut); towers and gates are empty inside; bridge legs aren't solid. One bridge in marble next to certain parts draws a leg and an arch in the same place
-  (`cube_tests` 2/10 and 4/10 fail on it; being fixed).
+- **Few parts** (commit dd20fc0): only what is being hit is drawn stone by stone, the rest of a broken part is merged again about 2 s after its last hit; parts far away or over the limit crumble in bigger bites
+  (every 2 s, phone 4 s); chips and dust answer every hit at once. 60 parts, a third half broken: at rest 730 parts on Normal, 669 on a phone (was 4,628 and 4,041); six parts being hit 1,580 and 936.
+  Knobs: `Data.CastleParts` `Bake` and `Quality`. ADMIN "Cube test" prints what a merge really takes.
+- **Known:** towers and gates are empty inside (being furnished); bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000).
 
-### Turrets and castle that work together: the plan (2026-12-31, not built)
-`castle/COMBOS.md`: monsters wear one coat at a time (Burning, Wet, Frosted, Tarred) that another turret sets off; eight special rooms (Kitchen, Forge, Windmill, Storm Spire, Observatory, Water Spout, Ice House, Tar
-Kettle) made from the 55 structures we have, each still giving its look too; every one of the 54 turrets goes with something; an extra hit is paid from a small purse (one combo at most 1.3x, all together 1.6x). Behind
-`GameConfig.Combos`.
+### Turrets that work together: coats and set-offs (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Combos = false`)
+Plan, table of all 54 turrets, rooms and limits: `castle/COMBOS.md`; pictures `castle/combos/`. A monster wears one coat at a time (Burning, Wet, Frosted, Tarred); another turret sets it off: heavy things break the ice (a log in
+a row, the moon in a ring, a boulder in chips, the mousetrap in two), fire lights tar, wind and throws carry fire on, food beside a fire goes off at once, lightning jumps from wet ones.
+- **Code:** `Shared.Data.Combos` (every number, what each of the 54 is and does), `Services.Combos`, calls in `TurretActs` (`t:FireAt`, `t:Cooked`, `opts.Extra`), `TurretFx.Coats`, `TurretFx.SetOffs`, `EnemyHitReactController.Coat`.
+- **Strength:** paid from a purse of its own, one combo about 1.3x, all together at most 1.6x; piloting doesn't multiply it. Lightning on wet monsters is 2x today and about 1.3x with the switch on. Measure: `tools/turrets/combo_bench.luau`.
+- **Not measured:** what cubes on 300 walking monsters cost in Roblox.
+- **Next:** Kitchen, Forge, Windmill, Water Spout; the 55 structures we have become the eight rooms and also give their look.
 
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
 Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jpg` (plain boxes, not the look).
