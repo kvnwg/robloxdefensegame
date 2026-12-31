@@ -5,7 +5,7 @@
 --   Cockpit.Open(W, { Size = Vector2, Touch = true })      before W.Start (and before Replay): the scripts and what they need of Roblox
 --   local P = Cockpit.On(W, R, "Average", { Seat, Seed })  gets on R's turret (replay.luau with Pilot = true); "Idle", "Average", "Perfect"
 --   P.Step(dt) before every W.Step(dt);  P.K = PilotKit's k;  P.Off();  P.Words = the words that came up;  P.Drag(dx, dy), P.Button(down)
---   Cockpit.Gui(W) -> the ScreenGuis as plain tables for hud.js
+--   Cockpit.Gui(W, view?) -> the ScreenGuis as plain tables for hud.js
 --   Cockpit.Open(W, { Manning = true }), then G = Cockpit.Man(W): the real Controllers.ManningController as well, with a body to sit there:
 --   G.On(R) = the server says you are on R's turret, G.Off(), G.Key(name, down), G.Asked = what it asked the server for (cockpit_tests.luau)
 -- Real: the scripts, the way's maths, the messages (over a line with Lag). Pretend: Roblox's own camera, layout, tweens, raycasts.
@@ -329,7 +329,7 @@ end
 
 ---------------------------------------------------------------- the screen, for hud.js
 local function u(v) return { v.X.Scale, v.X.Offset, v.Y.Scale, v.Y.Offset } end
-local function look(W, o)
+local function look(W, o, view)
 	local raw = W.Inside.raw
 	if not o.Visible then return nil end
 	local e = { n = o.Name, k = o.ClassName, p = u(o.Position), s = u(o.Size), a = { o.AnchorPoint.X, o.AnchorPoint.Y }, b = o.BackgroundColor3:ToHex(), bt = o.BackgroundTransparency, z = o.ZIndex,
@@ -340,6 +340,7 @@ local function look(W, o)
 	elseif o.ClassName == "ImageLabel" then
 		e.img, e.it = o.Image, o.ImageTransparency
 	end
+	if view then e.view = view(o) end -- (tools/castle/client.luau: its ViewportFrames)
 	for _, c in ipairs(raw[o].Kids) do
 		local k = c.ClassName
 		if k == "UICorner" then e.round = { c.CornerRadius.Scale, c.CornerRadius.Offset }
@@ -354,18 +355,18 @@ local function look(W, o)
 		elseif k == "UIListLayout" then e.list = c.Padding and c.Padding.Offset or 0
 		elseif k == "UIGradient" then e.lip = 1 - c.Color.Keypoints[4].Time
 		elseif c:IsA("GuiObject") then
-			local kid = look(W, c)
+			local kid = look(W, c, view)
 			if kid then table.insert(e.kids, kid) end
 		end
 	end
 	return e
 end
-function Cockpit.Gui(W)
+function Cockpit.Gui(W, view)
 	local list = {}
 	for _, g in ipairs(W.PlayerGui:GetChildren()) do
 		if g.ClassName == "ScreenGui" and g.Enabled ~= false and g.Name ~= "RollUI" then
 			for _, o in ipairs(g:GetChildren()) do
-				local e = o:IsA("GuiObject") and look(W, o)
+				local e = o:IsA("GuiObject") and look(W, o, view)
 				if e then table.insert(list, e) end
 			end
 		end

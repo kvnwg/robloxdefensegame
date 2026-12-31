@@ -1,0 +1,77 @@
+-- CastleBuild: the numbers of the castle's build screen (castle step 2, docs/design-review/castle/BUILD.md part G). Colours, corners,
+-- strokes and type come from UIKit.T; what is here is only this screen's. Used by Util.CastlePreview and the controllers
+-- CastleBuildController (what you do), CastleBuildUI (the buttons), CastleGhost (what is drawn at the castle), CastleMirror.
+-- Pixels are at UIKit.hudScale 1; studs and seconds as they are.
+return {
+	-- what is worked out before a part is placed (Util.CastlePreview)
+	Preview = {
+		RowFrom = 12, -- studs one has to pull before a wall becomes a row
+		RowKeep = 0.06, -- how much nearer another direction has to be before a row swings over to it
+		RowRound = 0.35, -- a part of the row appears when the pointer is this far (of a part) before its end
+		RowMost = 24, -- parts in one row
+		PegFoot = 4, PegEvery = 9, PegHigh = 6, -- the marks where a turret can hang: for a turret this wide, so far apart, so high
+		TurnReach = 3, -- steps a part may shift when it is turned where it stands
+	},
+	-- how the screen is worked (CastleBuildController)
+	Work = {
+		Quiet = 0.45, -- seconds after one is placed until the next ghost shows where the pointer still is (at once when it moves)
+		Budget = 0.0025, -- seconds a frame for working out the ways
+		Rest = 0.05, -- the ghost stood this long: now its ways are worked out
+		Move = 0.3, -- studs the pointer has to move before the spot is looked for again
+		Pull = 8, -- pixels: less is a click, not a drag
+		Reach = 600, -- studs the pointer reaches
+		Wait = 4, -- seconds until a part the server never sent is given up
+		Gap = 0.1, -- seconds between two requests (a little more than GameConfig.Castle.RequestGap)
+		Confirm = 3, -- seconds TAKE DOWN waits for the second press when more than one part comes down
+		Pointer = 0.44, -- gamepad: the middle of the screen, this far down
+	},
+	Ghost = {
+		Slide = 0.08, -- seconds the ghost takes to where it clicks on (it is all but there)
+		Grow = 0.14, From = 0.7, -- a part of a row, a frame, a mark comes out of its middle: seconds, from this size on
+		-- where it can go it looks like the real thing in a green line, where it can't it is red all over
+		Good = { See = 0.22, Tint = 0.1, Fill = 0.93 }, -- how see-through it is, how much green is in its colours, Highlight.FillTransparency
+		Bad = { See = 0.3, Tint = 0.6, Fill = 0.75 },
+		Door = 0.42, Reveal = 0.3, Open = 0.62, -- studs: how thick the frame of a doorway is, how far it stands out of the wall; how see-through the light in it is
+		Peg = 1.1, PegOut = 0.35, PegSee = 0.15, -- a mark for a turret (a small one, white): studs wide, studs thick its plate
+		Cross = 3, CrossThick = 0.55, -- the mark where there is no way
+	},
+	Land = {
+		Drop = 5, Seconds = 0.16, Each = 0.035, -- studs a part drops, seconds it takes, seconds between two of a row
+		Squash = 0.07, Down = 0.05, Up = 0.12, -- how much it gives, seconds down and up again
+		Ways = 1.15, WaysIn = 0.12, -- seconds the ways it opened shine, seconds a frame takes to come
+		No = 0.35, -- seconds a refused part takes to go
+		Shake = 0.12, -- how much of a shake: CameraShakeController.Shake
+	},
+	-- the buttons (CastleBuildUI)
+	Shelf = {
+		Order = { "Wall", "Gate", "Room", "TowerRound", "TowerSquare", "Bridge", "Stairs" },
+		Card = 74, Gap = 6, Pad = 7, Bottom = 12, Up = 16, -- Up: how far the one in your hand stands out of the shelf
+		TouchCard = 52,
+		-- each picture: which way it stands (degrees), from how high, how near
+		View = { Yaw = 205, Pitch = 24, Fov = 26, Fit = 0.8 },
+		Views = { Bridge = { Pitch = 14 }, Stairs = { Yaw = 235 } },
+	},
+	Side = { Button = 52, TouchButton = 46, Tick = 78, TickTurn = 56, Size = 118 },
+	Words = { Size = 22, TouchSize = 17, Each = 0.045, Grow = 0.16, Gap = 0.36, Up = 26 }, -- a line at the part: its words come one after the other
+	Mark = { Size = 44, Apart = 52 }, -- a way that can be tapped; so far apart on the screen, whatever the camera does
+	Handle = { Size = 58, Below = 74, Finger = 78 }, -- phone: the grip under the ghost; the ghost stands this far over the finger
+	-- pictures of small squares, white with an ink edge (the icon pack has none of these)
+	Glyphs = {
+		Undo = { "..#.......", ".##.......", "########..", ".##....##.", "..#.....##", "........##", "........##", ".......##.", "..######.." },
+		Turn = { "...####.##", "..##..####", ".##....###", "##....####", "##........", "##......##", ".##....##.", "..##..##..", "...####..." },
+		Up = { "....##....", "...####...", "..######..", ".########.", "...####...", "...####...", "...####..." },
+		Tick = { "........##", ".......###", "......###.", "##...###..", "###.###...", ".#####....", "..###.....", "...#......" },
+		Close = { "##....##", "###..###", ".######.", "..####..", "..####..", ".######.", "###..###", "##....##" },
+		Door = { ".######.", "##....##", "#......#", "#......#", "#......#", "#....#.#", "#......#", "#......#", "#......#" },
+		Move = { "....##....", "...####...", "....##....", ".#..##..#.", "##########", "##########", ".#..##..#.", "....##....", "...####...", "....##...." },
+		Pull = { "......#...", "......##..", "#########.", "##########", "#########.", "......##..", "......#..." },
+		Hammer = { "..#####...", ".########.", ".########.", "..#####.#.", "....##....", "....##....", "....##....", "....##....", "....##...." },
+		Look = { "......##..", ".....####.", "....####..", "...####...", "..####....", ".####.....", "####......", "###......." },
+		Castle = { "##.##.##", "##.##.##", "########", ".######.", ".######.", ".##..##.", ".##..##.", ".##..##." },
+	},
+	-- what is said (short; at the part it is about)
+	Say = {
+		Full = "Castle full: clear waves for more", -- (the long line of the server is for whoever has no number on the screen)
+		Fight = "Only between waves", Yours = "Someone else built that", Slow = "Try again",
+	},
+}

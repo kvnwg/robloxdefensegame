@@ -2,8 +2,9 @@
 -- another"; castle step 1, docs/design-review/castle/BUILD.md part F). Worked out anew from the parts whenever the castle is
 -- changed (never in a fight); plain maths, the same on the server, in the build preview and in the tests.
 --
---   Of(ix, { Shut = { [Key] = true }?, Open = { [Key] = true }? }) -> ways       ix = CastleGraph.Index of the parts at home; a
---       part may have Roof = "Pointed" (no walk on it while nothing stands on it)
+--   Of(ix, { Shut = { [Key] = true }?, Open = { [Key] = true }?, Pause = function()? }) -> ways       ix = CastleGraph.Index of the
+--       parts at home; a part may have Roof = "Pointed" (no walk on it while nothing stands on it). Pause is called every little
+--       while (about 0.5 ms of work): the build screen spreads the work over frames with it
 --     ways.List = { way }, ways.ByKey[Key] = way
 --       way = { Key, Kind, A, B, Level, Side, At, Shut }      Side = the side of the world of A it goes through, At = the first of
 --             its 6 cells along that side (cubes from the map centre); a hatch has X, Z instead (its first cells) and Lean
@@ -16,6 +17,7 @@
 --                       which way it is (Key), and a hatch in the ceiling which of the part's own sides its ladder leans on (Lean)
 --     ways.Together(a, b) -> can one walk from node a to node b without going outside? Nodes: "i3" = in part 3, "d3" = on top
 --       of it (its largest walkable stretch), or any of ways.Nodes ("i3", "w2:1" a stretch of walk of storey 2, "y1" a yard)
+--     ways.Reached(a) -> does one get to node a from outside at all?
 --     ways.Nodes = { name }      every room, every stretch of walk, every yard
 --   Bars(ways, where, now) -> { [Id] = { bar } }     in a fight: where(id) = nil when that part is broken, else how many storeys
 --       it fell; now = CastleGraph.Index of what stands. bar = { Key, Side, From, Pass, Cut? } or { Key, Down = true }: a doorway
@@ -138,6 +140,7 @@ local OPPOSITE = { 3, 4, 1, 2 }
 function CastleWays.Of(ix, opts)
 	opts = opts or {}
 	local shut, byHand = opts.Shut or {}, opts.Open or {}
+	local pause = opts.Pause or function() end
 	local ways = { List = {}, ByKey = {}, Cuts = {}, Nodes = {}, Parts = {} }
 	local parts = {}
 	for _, p in pairs(ix.Parts) do table.insert(parts, p) end
@@ -248,6 +251,7 @@ function CastleWays.Of(ix, opts)
 	end
 	for level = 1, top do
 		local set = walk[level]
+		pause()
 		if set then
 			local of, start = flood(function(x, z) return set[key(x, z)] ~= nil end, "w" .. level .. ":", function(x, z)
 				local id = set[key(x, z)]
@@ -261,6 +265,7 @@ function CastleWays.Of(ix, opts)
 			stretch[level] = of
 		end
 	end
+	pause()
 	-- the ground: the grass around, and the yards that are walled in
 	local ground = ix.At[0] or {}
 	local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
@@ -283,6 +288,7 @@ function CastleWays.Of(ix, opts)
 		end
 		stretch[0] = of
 	end
+	pause()
 	for _, p in ipairs(parts) do
 		if hollow(B.Shapes[p.Shape]) then node("i" .. p.Id) end
 	end
@@ -381,7 +387,9 @@ function CastleWays.Of(ix, opts)
 			end
 		end
 	end
-	for _, w in ipairs(wishes) do
+	pause()
+	for i, w in ipairs(wishes) do
+		if i % 8 == 0 then pause() end
 		w.At = doorway(w.A, w.Side, w.B, w.Lo, w.Hi)
 		if w.At then
 			table.insert(doors[w.A.Id], { w.Side, w.At })
@@ -452,6 +460,7 @@ function CastleWays.Of(ix, opts)
 	end
 	for _, q in ipairs(parts) do
 		if q.Level > 0 and hollow(B.Shapes[q.Shape]) then
+			pause()
 			local under = {}
 			for id, steps in pairs((Graph.Below(ix, q))) do
 				local p = ix.Parts[id]
@@ -580,6 +589,7 @@ function CastleWays.Of(ix, opts)
 		local level = p.Level + 1
 		local set, of = walk[level], stretch[level]
 		if hollow(B.Shapes[p.Shape]) and set and of then
+			pause()
 			-- the stretches of its own roof
 			local seen = {}
 			for _, c in ipairs((Grid.TopMask(p.Shape, p.Turn))) do
@@ -701,6 +711,7 @@ function CastleWays.Of(ix, opts)
 	-- whatever has no way out yet gets one: into a yard that has a way out, else to the grass, else into another yard; then
 	-- every yard nothing leads into gets a door too. The front of the oldest room first
 	while true do
+		pause()
 		local best, bestScore
 		for i, p in ipairs(rooms) do
 			local me, out = find("i" .. p.Id), find("out")
@@ -723,7 +734,8 @@ function CastleWays.Of(ix, opts)
 
 	------------------------------------------------------------ gaps in the battlements
 	-- none stand between two walks one can cross between, nor against the wall of a part that stands beside the walk
-	for _, p in ipairs(parts) do
+	for i, p in ipairs(parts) do
+		if i % 4 == 0 then pause() end
 		local level = p.Level + 1
 		local set, of = walk[level], stretch[level]
 		if set and of then
@@ -775,6 +787,7 @@ function CastleWays.Of(ix, opts)
 		end
 	end
 
+	pause()
 	-- nor in front of a doorway, or where a ladder comes up
 	for _, way in ipairs(ways.List) do
 		if not way.Shut and (way.Kind == "Walk" or way.Kind == "Roof") then
@@ -820,6 +833,10 @@ function CastleWays.Of(ix, opts)
 	end
 	ways.Top = topOf
 	ways.Stretch, ways.Walk = stretch, walk
+	function ways.Reached(a)
+		a = topOf[a] or a
+		return root[a] ~= nil and find(a) == find("out")
+	end
 	function ways.Together(a, b)
 		a, b = topOf[a] or a, topOf[b] or b
 		return root[a] ~= nil and root[b] ~= nil and find(a, inside) == find(b, inside)
