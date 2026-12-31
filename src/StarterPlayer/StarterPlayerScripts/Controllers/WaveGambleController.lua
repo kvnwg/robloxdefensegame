@@ -425,10 +425,16 @@ function WaveGambleController:Start()
 		return front
 	end
 
+	local function resultText(res, up, down)
+		local won = res.Won == true
+		local shift = math.abs(math.floor(tonumber(res.Shift) or (won and up or -down)))
+		return won and X.Win:format(waves(shift, true)) or X.Lose:format(MINUS, waves(shift, true)), shift
+	end
+
 	local function landed(res, from, up, down)
 		stopSpin()
 		local won = res.Won == true
-		local shift = math.abs(math.floor(tonumber(res.Shift) or (won and up or -down)))
+		local text, shift = resultText(res, up, down)
 		state = "Result"
 		setHeight()
 		title.Visible, well.Visible, line1.Visible, line2.Visible, drain.Visible = false, false, false, false, false
@@ -445,7 +451,7 @@ function WaveGambleController:Start()
 		-- the chip takes the result's colour, with the result in words
 		local color = won and C.Green or C.Red
 		paint(color)
-		big.Text = won and X.Win:format(waves(shift, true)) or X.Lose:format(MINUS, waves(shift, true))
+		big.Text = text
 		big.TextColor3 = WHITE
 		if bigStroke then bigStroke.Color = ink(color) end
 		big.Visible = true
@@ -515,6 +521,9 @@ function WaveGambleController:Start()
 					if stop % 2 ~= want then stop += 1 end
 					if stop < h + 1 then stop += 2 end
 					land = { T = t, H = h, To = stop, D = 2 * (stop - h) / F.Speed }
+					-- the result's words go in now, while the label is hidden: a label shown in the same frame its
+					-- text changes drew the old text for one frame (a loss showed the last win's "+5 WAVES" in red)
+					big.Text = (resultText(answer, up, down))
 				elseif t > F.MaxWait then
 					refused()
 					return
@@ -576,6 +585,7 @@ function WaveGambleController:Start()
 	end
 
 	local function tap()
+		UIKit.hideTooltip(body) -- (the hover tip would cover the armed chip's stakes line and the coin)
 		if state == "Ready" then
 			arm()
 		elseif state == "Armed" then
