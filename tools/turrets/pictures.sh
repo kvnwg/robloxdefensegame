@@ -11,6 +11,7 @@
 #       BOSS=1 before it: the first one is a boss (the number: how many monsters come in all)
 #       JUNK="PebbleShooter,StoneKeep" before it: items the player's full bag deleted (Junk Cannon)
 #       WAVES=8 before it: it has stood so many waves already (Baby Volcano, Party Cake)
+#       NIGHT=1 before it: by night
 #       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)
 # Needs: lune, node with playwright (global), three (npm i three), python3 with Pillow. Set
 #   LUNE = the lune program (default: lune)   THREE_DIR = the folder with node_modules/three
@@ -46,5 +47,5 @@ fight)
 	node tools/turrets/preview_shot.js "$OUT/work/$id.json" "film||$OUT/work/${id}_f%.jpg|900|600|0:$(($# - 1)):1" > /dev/null
 	frames=(); for ((i = 0; i < $#; i++)); do frames+=("$OUT/work/${id}_f$(printf %04d $i).jpg"); done
 	join "$OUT/${id}_fight.jpg" 3 "${frames[@]}" ;;
-*) sed -n 2,17p "$0" ;;
+*) sed -n 2,18p "$0" ;;
 esac

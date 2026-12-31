@@ -183,6 +183,8 @@ local S = scene.Scene
 if real then S.wall, S.light = wall, { 0, 4, -14, 46 } end
 -- LOOK="x,y,z,fov" (the point to look at and how wide): closer to where it happens
 local look = process.env.LOOK and process.env.LOOK:split(",")
+-- NIGHT=1: by night (RunState IsNight, and a dark sky in the picture)
+S.night = process.env.NIGHT ~= nil or nil
 if look then S.at, S.fov = { tonumber(look[1]), tonumber(look[2]), tonumber(look[3]) }, tonumber(look[4]) or S.fov end
 -- CAM="x,y,z": the camera stands there (CAM="9,19,24" = what the player on the wall sees)
 local stands = process.env.CAM and process.env.CAM:split(",")
@@ -200,7 +202,7 @@ if real then
 	local step, R = require("./replay")(W, real, { Height = high, Health = tonumber(process.env.HEALTH),
 		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.MOBS or process.env.BOSS), Gap = tonumber(process.env.GAP),
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
-		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Next = tonumber(process.env.NEXT) })
+		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Next = tonumber(process.env.NEXT), Night = S.night })
 	onStep = function(t, dt)
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
 			R.Said = R.Got[process.env.SAY]

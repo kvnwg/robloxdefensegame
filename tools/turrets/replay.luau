@@ -7,7 +7,7 @@
 --     State = "Die=Ruby" (a state of the show the harness can't give: here it has no player's profile),
 --     Run = 26 (the player runs about among the monsters so many studs in front of the wall, and is drawn),
 --     Junk = { ids of items the player's full bag deleted }, Waves = how many waves it has stood already,
---     Next = 4 (so often, in seconds, the next wave starts) })
+--     Next = 4 (so often, in seconds, the next wave starts), Night = true (RunState IsNight) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
@@ -19,6 +19,7 @@ return function(W, id, o)
 	local high = o.Height or 9
 	local S = Harness.World({ Wave = o.Wave or 25, Seed = o.Seed or 1, Player = Harness.rbx.Vector3.new(0, high + 3, 60), Gate = Harness.rbx.Vector3.new(0, 0, o.From or -60) })
 	local s3 = S.V3
+	if o.Night then S.RunState:SetAttribute("IsNight", true) end
 	S.StartTurrets()
 	local wall = high > 0 and S.Wall({ X = 0, Z = 3, W = 36, H = high, D = 6 }) or nil
 	local obj = S.Turret1(id, { X = 0, Z = 3, Y = high, Host = wall, Mutation = o.Mutation,
