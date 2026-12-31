@@ -46,7 +46,7 @@ L.forEach((it, i) => {
       scene.background = new T.Color('#a9d3f0');
       add(scene, it.shell.map(b => b.slice(0, 8))); add(scene, [[0, 4.1, 0, hx * 2, .7, hz * 2, '#a87b4c', false]]); for (let k = -1; k <= 1; k++) add(scene, [[0, 3.6, k * 3, hx * 2 - 3, .35, .5, '#6b4226', false]].slice(0, 0));
       add(scene, it.items.flatMap(p => p.boxes));
-      scene.add(new T.HemisphereLight(0xfff4e2, 0xb89a74, 1.9)); const p = new T.PointLight(0xffe0b0, 34, 30, 1.6); p.position.set(0, 1.6, -1); p.castShadow = true; p.shadow.mapSize.set(1024, 1024); p.shadow.bias = -.004; p.shadow.normalBias = .05; scene.add(p);
+      scene.add(new T.HemisphereLight(0xfff4e2, 0xb89a74, 1.9)); const p = new T.PointLight(0xffe0b0, 17, 30, 1.2); p.position.set(.9, -.2, -2.6); p.castShadow = true; p.shadow.mapSize.set(1024, 1024); p.shadow.bias = -.004; p.shadow.normalBias = .05; scene.add(p);
       cam = new T.PerspectiveCamera(70, CW / CH, .1, 100); cam.position.set(0, .2, -hz - .3); cam.lookAt(0, -1.1, hz);
       label(i, '<span style="background:#2b2533;color:#fff;padding:3px 10px;border-radius:6px">' + it.theme + ', ' + it.style + ', ' + it.tier + '</span>', 12);
     }

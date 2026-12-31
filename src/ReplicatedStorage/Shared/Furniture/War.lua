@@ -12,16 +12,16 @@ return {
 		end,
 	},
 	SheepCatapult = { -- morale is mixed
-		Mount = "Floor", Size = { 8, 13, 9 }, Solid = { 0, 0, 0, 8, 6, 9 },
+		Mount = "Floor", Size = { 8, 13, 8 }, Solid = { 0, 0, 0, 8, 6, 8 },
 		Draw = function(v)
 			local b = v.box
-			for _, x in ipairs({ 0, 6 }) do b(x, 0, 0, 2, 2, 2, "wood-1") b(x, 0, 7, 2, 2, 2, "wood-1") b(x, 2, 0, 1, 1, 9, "wood") b(x + 1, 2, 0, 1, 1, 9, "wood") b(x, 3, 3, 2, 4, 1, "wood") v.dot(x == 0 and 0 or 7, 1, 0, "trim") v.dot(x == 0 and 0 or 7, 1, 8, "trim") end
-			b(2, 2, 0, 4, 1, 1, "wood") b(2, 2, 8, 4, 1, 1, "wood") b(0, 7, 3, 8, 1, 1, "trim") b(3, 4, 2, 2, 1, 2, "wood+1") b(3, 5, 4, 2, 1, 2, "wood+1") b(3, 6, 6, 2, 1, 1, "wood+1") b(2, 6, 6, 4, 1, 3, "wood-1")
-			b(2, 7, 5, 4, 3, 4, "white") b(2, 10, 6, 4, 1, 2, "white-1") b(3, 8, 4, 2, 2, 1, "soot") v.dot(3, 9, 3, "white") v.dot(4, 9, 3, "white") v.cut(3, 9, 3, 2, 1, 1) v.dot(3, 9, 4, "white") v.dot(4, 9, 4, "white") b(3, 10, 5, 2, 1, 1, "white") b(2, 9, 4, 1, 1, 1, "soot") b(5, 9, 4, 1, 1, 1, "soot") b(3, 11, 5, 2, 1, 2, "iron") 
+			for _, x in ipairs({ 0, 6 }) do b(x, 0, 0, 2, 2, 2, "wood-1") b(x, 0, 6, 2, 2, 2, "wood-1") b(x, 2, 0, 1, 1, 8, "wood") b(x + 1, 2, 0, 1, 1, 8, "wood") b(x, 3, 2, 2, 4, 1, "wood") v.dot(x == 0 and 0 or 7, 1, 0, "trim") v.dot(x == 0 and 0 or 7, 1, 7, "trim") end
+			b(2, 2, 0, 4, 1, 1, "wood") b(2, 2, 7, 4, 1, 1, "wood") b(0, 7, 2, 8, 1, 1, "trim") b(3, 3, 1, 2, 1, 2, "wood+1") b(3, 4, 2, 2, 1, 2, "wood+1") b(3, 5, 4, 2, 1, 2, "wood+1") b(2, 6, 4, 4, 1, 4, "wood-1")
+			b(2, 7, 4, 4, 3, 4, "white") b(2, 10, 5, 4, 1, 2, "white-1") b(3, 8, 3, 2, 2, 1, "soot") v.dot(3, 9, 3, "white") v.dot(4, 9, 3, "white") b(3, 10, 4, 2, 1, 1, "white") b(2, 9, 3, 1, 1, 1, "soot") b(5, 9, 3, 1, 1, 1, "soot") b(3, 11, 4, 2, 1, 2, "iron") b(2, 10, 4, 4, 1, 3, "white-1") b(3, 11, 4, 2, 2, 2, "iron") b(2, 11, 4, 4, 1, 3, "iron")
 		end,
 	},
 	Spyglass = { -- pointed at the neighbours
-		Mount = "Floor", Size = { 7, 16, 8 },
+		Mount = "Floor", Size = { 7, 16, 8 }, Solid = { 1, 0, 1, 5, 9, 6 },
 		Draw = function(v)
 			local b = v.box
 			b(3, 6, 3, 1, 3, 1, "trim") b(2, 6, 3, 3, 1, 1, "wood-1")

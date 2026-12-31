@@ -33,12 +33,14 @@ return {
 			b(0, 8, 0, 3, 1, 3, "trim") b(0, 9, 0, 1, 2, 1, "sky") b(2, 9, 1, 1, 1, 1, "pink") b(3, 9, 1, 4, 1, 1, "red")
 		end,
 	},
-	SlimeMount = { -- as surprised as the hunter was
-		Mount = "Wall", Size = { 7, 9, 5 },
+	SlimeMount = { -- the antlers are borrowed
+		Mount = "Wall", Size = { 7, 11, 5 },
 		Draw = function(v)
 			local b = v.box
 			b(0, 0, 4, 7, 9, 1, "wood-1") b(1, 1, 3, 5, 7, 1, "wood") b(2, 0, 3, 3, 1, 1, "trim")
-			b(1, 2, 0, 5, 5, 3, "slime") b(2, 7, 1, 3, 1, 2, "slime+1") b(1, 2, 0, 5, 1, 3, "slime-1") b(1, 5, 0, 2, 1, 1, "white") b(4, 5, 0, 2, 1, 1, "white") v.dot(2, 5, 0, "ink") v.dot(4, 5, 0, "ink") b(3, 3, 0, 1, 2, 1, "ink") v.dot(1, 6, 0, "slime+2") v.dot(2, 1, 1, "slime")
+			b(1, 2, 0, 5, 4, 3, "slime") b(2, 6, 0, 3, 1, 3, "slime+1") b(2, 1, 1, 3, 1, 2, "slime-1") b(2, 4, 0, 1, 2, 1, "white") b(4, 4, 0, 1, 2, 1, "white") v.dot(2, 4, 0, "ink") v.dot(4, 4, 0, "ink")
+			b(2, 3, 0, 3, 1, 1, "ink") b(3, 2, 0, 1, 2, 1, "pink") v.dot(1, 5, 0, "slime+3")
+			for _, s in ipairs({ { 1, 0 }, { 5, 6 } }) do b(s[1], 6, 1, 1, 3, 1, "bone") b(s[2], 8, 1, 1, 3, 1, "bone") v.dot(s[1], 10, 1, "bone") end
 		end,
 	},
 	BoarMount = {
@@ -50,11 +52,11 @@ return {
 		end,
 	},
 	FishMount = { -- sings if you walk past
-		Mount = "Wall", Size = { 7, 13, 3 },
+		Mount = "Wall", Size = { 7, 8, 3 },
 		Draw = function(v)
-			v.box(0, 0, 2, 7, 13, 1, "wood-1") v.box(1, 1, 2, 5, 11, 1, "wood+1")
-			v.front(1, 0, 0, { "tt.tt", ".ttt.", "..t..", ".tts.", "ottts", "ottts", "otttt", ".tttt", ".wttw", ".itti", ".trrt", "..rr." }, { t = "teal", s = "teal+2", o = "orange", w = "white", i = "ink", r = "red" }, 2)
-			v.dot(3, 12, 0, "trim")
+			v.box(0, 0, 2, 7, 8, 1, "wood-1") v.box(1, 1, 2, 5, 6, 1, "wood+1") v.box(2, 0, 1, 3, 1, 1, "trim")
+			v.front(0, 1, 0, { "..ooo..", ".tttt.o", "tWWttoo", "tWittoo", "rrttto.", ".rwwt.o" }, { t = "teal", W = "white", i = "ink", o = "orange", r = "red", w = "teal+3" }, 2)
+			v.dot(4, 3, 0, "orange+1")
 		end,
 	},
 	HeroBust = { -- the moustache was added later

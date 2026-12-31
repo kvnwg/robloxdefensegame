@@ -4,7 +4,7 @@ return {
 	WovenRug = {
 		Mount = "Floor", Flat = true, Size = { 12, 1, 9 },
 		Draw = function(v)
-			v.plan(0, 0, 0, { "l.l.l.l.l.l.", "CCCCCCCCCCCC", "CAAAAAAAAAAC", "CACCACCACCAC", "CAACAACAACAC", "CACCACCACCAC", "CAAAAAAAAAAC", "CCCCCCCCCCCC", "l.l.l.l.l.l." }, { C = "cloth", A = "accent", l = "linen" })
+			v.plan(0, 0, 0, { "l.l.l.l.l.l.", "CCCCCCCCCCCC", "CAAAAAAAAAAC", "CAACAAAACAAC", "CACTCAACTCAC", "CAACAAAACAAC", "CAAAAAAAAAAC", "CCCCCCCCCCCC", ".l.l.l.l.l.l" }, { C = "cloth", A = "accent", T = "trim", l = "linen" })
 		end,
 	},
 	RoundRug = {

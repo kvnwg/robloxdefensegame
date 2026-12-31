@@ -72,6 +72,7 @@ return {
 		Above = 0.9, CrowdWall = 0.6, SharedWall = 2,
 		CeilingSpots = { { 0, 0 }, { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { 0, 1 } }, -- from -1 to 1 between the walls
 		RugTries = 6, RugTurn = 0.3,
+		FloorFirst = 3, -- so many things stand on the floor before the walls get theirs
 		CountedFor = 9, -- Count is for a room of 9 x 9 studs inside; a bigger one gets more
 	},
 	-- One room, all pieces together. 5,000 triangles = 416 boxes at 12 each; Kept = places held back for walls, ceiling and rug.
@@ -97,18 +98,18 @@ return {
 			Hero = { { "StrawBed", 1, 2 }, { "CosyBed", 2, 4 }, { "PosterBed", 5, 7 }, { "StarBed", 8, 10 } },
 			Key = { "Nightstand", "Wardrobe", "BunnySlippers" }, Fill = { "Vanity", "BookPile", "PartyCactus", "TowelGhost" },
 			Wall = { "Curtains", "SeaPainting", "CuckooClock", "HouseBanner" },
-			Ceiling = { { "WheelChandelier", 1, 4 }, { "GoldChandelier", 5, 7 }, { "FlyingBooks", 8, 10 } }, Rug = { "RoundRug", "BearRug" },
+			Ceiling = { { "WheelChandelier", 1, 4 }, { "GoldChandelier", 5, 7 }, { "PaperDragon", 2, 6 }, { "FlyingBooks", 8, 10 }, { "GrumpyCloud", 8, 10 } }, Rug = { "RoundRug", "BearRug" },
 		},
 		Kitchen = {
 			Name = "Kitchen",
 			Hero = { "CookHearth" }, Key = { "KitchenCounter", "PumpSink", "CheeseCupboard", "BreadBasket" }, Fill = { "BottleRack", { "CakeCart", 4 }, { "SkeletonWaiter", 5 } },
-			Wall = { "SpiceShelf", "Curtains", "CuckooClock" }, Ceiling = { "PanRack", "HerbRack" }, Rug = { "WovenRug" },
+			Wall = { "SpiceShelf", "Curtains", "CuckooClock" }, Ceiling = { "PanRack", "HerbRack", { "UpsideTea", 8 } }, Rug = { "WovenRug" },
 		},
 		Dining = {
 			Name = "Dining hall",
 			Hero = { "FeastTable" }, Key = { "OgreChair", "CakeCart", "SkeletonWaiter", "BreadBasket" }, Fill = { "BottleRack", "RoyalGong", "CheeseCupboard", { "Gramophone", 5 } },
 			Wall = { "BoarMount", "HouseBanner", "PartyFlags", "FishMount" },
-			Ceiling = { { "WheelChandelier", 1, 4 }, { "GoldChandelier", 4, 8 }, { "LittleGalaxy", 9, 10 } }, Rug = { "WovenRug", "RoyalCarpet" },
+			Ceiling = { { "WheelChandelier", 1, 3 }, { "GoldChandelier", 4, 7 }, { "PaperDragon", 3, 6 }, { "UpsideTea", 8, 10 } }, Rug = { "WovenRug", "RoyalCarpet" },
 			Top = { "HalfCake", "Teapot", "FruitBowl", "MugWithFace" },
 		},
 		Library = {
@@ -153,7 +154,7 @@ return {
 		Garden = {
 			Name = "Garden room",
 			Hero = { "FlowerBed", "FrogFountain" }, Key = { "SmilingSunflower", "PumpkinHouse", "SnapPlant", "PartyCactus" }, Fill = { "GlowShrooms", "FrogFountain", "TubaPlant" },
-			Wall = { "RoseTrellis", "PartyFlags", "FishMount" }, Ceiling = { "HangingFern" }, Rug = { "WovenRug" },
+			Wall = { "RoseTrellis", "PartyFlags", "FishMount" }, Ceiling = { "HangingFern", { "GrumpyCloud", 5 } }, Rug = { "WovenRug" },
 		},
 		Throne = {
 			Name = "Throne room",
@@ -163,7 +164,7 @@ return {
 		Bath = {
 			Name = "Bath",
 			Hero = { "ClawTub" }, Key = { "RoyalLoo", "WashStand", "TowelGhost" }, Fill = { "TowelLadder", { "RudeMirror", 4 }, "BunnySlippers", "PartyCactus" },
-			Wall = { "DuckShelf", "Curtains", "SeaPainting" }, Ceiling = { { "WheelChandelier", 1, 3 }, "HangingFern" }, Rug = { "BathMat" },
+			Wall = { "DuckShelf", "Curtains", "SeaPainting" }, Ceiling = { { "WheelChandelier", 1, 3 }, "HangingFern", { "GrumpyCloud", 4 } }, Rug = { "BathMat" },
 		},
 		War = {
 			Name = "War room",
@@ -173,12 +174,12 @@ return {
 		Nursery = {
 			Name = "Dragon nursery",
 			Hero = { "DragonNest", "SingedCrib" }, Key = { "HatchingEgg", "RockingDragon", "BlockTower", "JackInTheBox" }, Fill = { "SingedCrib", "TinArmy", "BunnySlippers", "GoldenGoose" },
-			Wall = { "PartyFlags", "Curtains", "KnickKnacks", "CatClock" }, Ceiling = { "StarMobile" }, Rug = { "StarRug" },
+			Wall = { "PartyFlags", "Curtains", "KnickKnacks", "CatClock" }, Ceiling = { "StarMobile", "PaperDragon" }, Rug = { "StarRug" },
 		},
 		Wizard = {
 			Name = "Wizard's study",
 			Hero = { "WizardDesk" }, Key = { "Orrery", "OwlPerch", "WandStand", "RudeMirror" }, Fill = { "WatchingBook", "Bookcase", "Cauldron" },
-			Wall = { "PotionShelf", "HandCandle", "CuckooClock" }, Ceiling = { { "WheelChandelier", 1, 2 }, { "FlyingBooks", 3, 7 }, { "LittleGalaxy", 8, 10 } }, Rug = { "RuneCircle" },
+			Wall = { "PotionShelf", "HandCandle", "CuckooClock" }, Ceiling = { { "WheelChandelier", 1, 2 }, { "FlyingBooks", 3, 7 }, { "UpsideTea", 6, 10 }, { "LittleGalaxy", 8, 10 } }, Rug = { "RuneCircle" },
 			Top = { "SkullCandle", "OpenTome", "JarOfFireflies", "SnowGlobe" },
 		},
 		Observatory = {
@@ -190,18 +191,18 @@ return {
 		-- the special rooms (PROPOSAL.md): asked for by name, never by chance
 		Forge = {
 			Name = "Forge", Special = true,
-			Hero = { "ForgeHearth" }, Key = { "Anvil", "SwordRowTrough", "Grindstone" }, Fill = { "WeaponRack", "ArmourStand" },
+			Hero = { "ForgeHearth" }, Key = { "Anvil", "SwordRowTrough", "Grindstone" }, Fill = { "WeaponRack", "ArmourStand", "ArrowBasket", "PaintPots" },
 			Wall = { "ToolWall", "SmallShield", "HelmetShelf" }, Ceiling = { "WheelChandelier" }, Rug = {},
 		},
 		Barracks = {
 			Name = "Barracks", Special = true,
-			Hero = { "BunkBed" }, Key = { "CardTable", "WeaponRack", "TrainingDummy" }, Fill = { "ArrowBasket", "BottleRack", "WashStand" },
+			Hero = { "BunkBed" }, Key = { "CardTable", "WeaponRack", "TrainingDummy" }, Fill = { "ArrowBasket", "BottleRack", "WashStand", "ArmourStand", "FlagBucket" },
 			Wall = { "HelmetShelf", "SmallShield", "HouseBanner" }, Ceiling = { "SockLine" }, Rug = { "WovenRug", "BearRug" },
 		},
 		Storm = {
 			Name = "Storm Spire", Special = true,
-			Hero = { "StormCoil" }, Key = { "JarBattery", "Workbench", "Spyglass" }, Fill = { "Blueprint", "ClockworkKnight", "GlowShrooms" },
-			Wall = { "PlanBoard", "ToolWall", "PotionShelf" }, Ceiling = { { "WheelChandelier", 1, 4 }, { "LittleGalaxy", 5, 10 } }, Rug = { "RuneCircle" },
+			Hero = { "StormCoil" }, Key = { "JarBattery", "Workbench", "Spyglass" }, Fill = { "Blueprint", "ClockworkKnight", "GlowShrooms", "WandStand", "GemPedestal" },
+			Wall = { "PlanBoard", "ToolWall", "PotionShelf" }, Ceiling = { "GrumpyCloud" }, Rug = { "RuneCircle" },
 		},
 	},
 }

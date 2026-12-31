@@ -26,12 +26,12 @@ return {
 		end,
 	},
 	PiggyBank = { -- knows about the hammer
-		Mount = "Floor", Size = { 8, 9, 9 }, Solid = { 1, 1, 1, 6, 7, 7 },
+		Mount = "Floor", Size = { 8, 9, 8 }, Solid = { 1, 1, 1, 6, 7, 7 },
 		Draw = function(v)
 			local b = v.box
-			b(1, 0, 2, 2, 2, 2, "pink-1") b(5, 0, 2, 2, 2, 2, "pink-1") b(1, 0, 6, 2, 2, 2, "pink-1") b(5, 0, 6, 2, 2, 2, "pink-1")
-			v.ball(0, 1, 1, 8, 8, 8, "pink") b(2, 3, 0, 4, 2, 2, "pink+1") v.dot(3, 4, 0, "pink-2") v.dot(4, 4, 0, "pink-2") b(1, 5, 1, 2, 2, 1, "white") b(5, 5, 1, 2, 2, 1, "white") v.dot(2, 5, 0, "ink") v.dot(5, 5, 0, "ink")
-			b(0, 7, 2, 2, 2, 1, "pink-1") b(6, 7, 2, 2, 2, 1, "pink-1") b(3, 8, 4, 2, 1, 3, "ink") b(3, 8, 4, 1, 1, 3, "gold")
+			b(1, 0, 2, 2, 2, 2, "pink-1") b(5, 0, 2, 2, 2, 2, "pink-1") b(1, 0, 5, 2, 2, 2, "pink-1") b(5, 0, 5, 2, 2, 2, "pink-1")
+			v.ball(0, 1, 1, 8, 8, 7, "pink") b(2, 3, 0, 4, 2, 2, "pink+1") v.dot(3, 4, 0, "pink-2") v.dot(4, 4, 0, "pink-2") b(1, 5, 1, 2, 2, 1, "white") b(5, 5, 1, 2, 2, 1, "white") v.dot(2, 5, 1, "ink") v.dot(5, 5, 1, "ink")
+			b(0, 7, 2, 2, 2, 1, "pink-1") b(6, 7, 2, 2, 2, 1, "pink-1") b(3, 8, 3, 2, 1, 3, "ink") b(3, 8, 3, 1, 1, 3, "gold")
 			v.dot(1, 4, 1, "sky")
 		end,
 	},
@@ -45,7 +45,7 @@ return {
 		end,
 	},
 	DuckScales = { -- one rubber duck outweighs the lot
-		Mount = "Floor", Size = { 12, 14, 5 },
+		Mount = "Floor", Size = { 12, 14, 5 }, Solid = { 4, 0, 0, 4, 13, 5 },
 		Draw = function(v)
 			local b = v.box
 			b(4, 0, 0, 4, 1, 5, "wood-1") b(5, 1, 1, 2, 1, 3, "trim") b(5, 2, 2, 2, 9, 1, "trim") b(5, 11, 1, 2, 2, 3, "trim+1") v.dot(5, 13, 2, "red") v.dot(6, 13, 2, "red")

@@ -18,12 +18,41 @@ return {
 		end,
 	},
 	LittleGalaxy = { -- turns once a year. Nobody has seen it move
-		Mount = "Ceiling", Size = { 14, 4, 14 }, Hold = { 4, 4 }, Sway = true,
+		Mount = "Ceiling", Size = { 11, 4, 11 }, Hold = { 4, 4 }, Sway = true,
 		Draw = function(v)
-			v.plan(0, 1, 0, {
-				".....ggg......", "...gg...v.....", "..g...vvv.....", ".g...v.....g..", ".g..v...v...g.", "g..v..sss.v..g", "g..v.ssssv.v.g", "g.v.vssss.v..g", "g..v.sss..v..g", ".g...v...v..g.", "..g.....v...g.", ".....vvv...g..", ".....v...gg...", "......ggg.....",
-			}, { g = "glow", v = "violet", s = "star" })
-			v.box(6, 2, 6, 2, 1, 2, "star") v.box(6, 0, 6, 2, 1, 2, "star") v.box(2, 0, 9, 2, 2, 2, "blue") v.dot(2, 1, 9, "green") v.box(10, 0, 3, 2, 2, 2, "accent") v.dot(9, 0, 4, "trim") v.dot(12, 0, 3, "trim") v.dot(4, 3, 2, "star") v.dot(11, 3, 10, "star") v.dot(1, 2, 3, "star")
+			v.plan(0, 1, 0, { ".....vv....", ".......v...", "...ggg..v..", "..g...g..v.", ".g..ssg..v.", "g..vsss.v..", "g..v.ss.v..", ".g..v..v...", "..g..vv....", "...gg......", "..........." }, { g = "glow", v = "violet", s = "star" })
+			v.box(4, 0, 4, 2, 3, 2, "star") v.box(0, 1, 0, 2, 2, 2, "blue") v.dot(1, 2, 0, "green") v.dot(0, 1, 1, "green") v.box(8, 0, 8, 2, 2, 2, "accent") v.box(7, 0, 9, 4, 1, 1, "trim") v.cut(8, 0, 9, 2, 1, 1) v.box(8, 0, 9, 2, 1, 1, "accent")
+			v.dot(3, 3, 8, "star") v.dot(9, 2, 1, "star") v.dot(5, 3, 5, "star") v.dot(1, 0, 8, "star")
+		end,
+	},
+	GrumpyCloud = { -- waters whatever stands under it, whether asked to or not
+		Mount = "Ceiling", Size = { 9, 6, 6 }, Hold = { 5, 3 },
+		Draw = function(v)
+			local b = v.box
+			b(1, 2, 0, 7, 3, 5, "white") b(0, 2, 1, 9, 2, 4, "white") b(2, 5, 1, 5, 1, 4, "white") b(1, 2, 1, 7, 1, 5, "grey+2") b(0, 2, 1, 9, 1, 4, "grey+2")
+			v.front(1, 2, 0, { "i.....i", "wi...iw", "..iii.." }, { i = "ink", w = "white+1" })
+			for _, p in ipairs({ { 1, 1, 2 }, { 3, 0, 1 }, { 5, 1, 4 }, { 7, 0, 3 }, { 2, 0, 4 } }) do v.dot(p[1], p[2], p[3], "water") end
+			b(6, 1, 1, 2, 1, 1, "flame") v.dot(6, 0, 1, "flame")
+		end,
+	},
+	PaperDragon = { -- made in class. Everybody painted one piece
+		Mount = "Ceiling", Size = { 15, 7, 4 }, Hold = { 13, 1 }, Sway = true,
+		Draw = function(v)
+			local b = v.box
+			for i, y in ipairs({ 2, 2, 3, 3, 2, 1, 1, 1, 2, 3, 3 }) do
+				b(3 + i, y, 1, 1, 2, 2, (i - 1) // 2 % 2 == 0 and "red" or "orange") if i % 2 == 0 then v.dot(3 + i, y + 2, 1, "yellow") end
+			end
+			b(14, 5, 1, 1, 1, 1, "yellow") v.dot(13, 5, 1, "yellow") b(0, 1, 0, 4, 3, 3, "red") b(0, 4, 0, 4, 1, 3, "orange") b(0, 3, 0, 1, 1, 1, "white") b(3, 3, 0, 1, 1, 1, "white") v.dot(1, 3, 0, "ink") v.dot(2, 3, 0, "ink")
+			b(0, 1, 0, 4, 1, 1, "white") v.dot(1, 1, 0, "red-2") v.dot(3, 1, 0, "red-2") b(1, 0, 0, 2, 1, 1, "yellow") b(0, 5, 1, 1, 1, 1, "yellow") b(3, 5, 1, 1, 1, 1, "yellow") b(2, 5, 2, 1, 2, 1, "paper") b(8, 5, 2, 1, 2, 1, "paper") v.dot(8, 4, 2, "paper") v.dot(8, 3, 2, "paper") b(13, 5, 2, 1, 2, 1, "paper")
+		end,
+	},
+	UpsideTea = { -- tea is at four. Mind the ceiling
+		Mount = "Ceiling", Size = { 9, 6, 9 }, Hold = { 3, 3 },
+		Draw = function(v)
+			local b = v.box
+			b(3, 5, 3, 3, 1, 3, "wood") b(1, 4, 0, 7, 1, 9, "cloth") b(0, 4, 1, 9, 1, 7, "cloth") b(2, 4, 2, 5, 1, 5, "accent")
+			b(1, 1, 3, 3, 3, 3, "white") b(1, 2, 3, 3, 1, 3, "pink") b(2, 0, 4, 1, 1, 1, "trim") b(4, 2, 4, 1, 1, 1, "white") v.dot(0, 2, 4, "white") v.dot(0, 1, 4, "white")
+			b(5, 2, 1, 2, 2, 2, "sky") v.dot(7, 3, 1, "sky") b(5, 2, 1, 2, 1, 2, "brown") b(5, 2, 5, 3, 2, 3, "tan+2") b(5, 1, 5, 3, 1, 3, "pink") b(6, 0, 6, 1, 1, 1, "red") v.dot(2, 3, 1, "trim") v.dot(3, 3, 1, "trim")
 		end,
 	},
 }

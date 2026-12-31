@@ -12,7 +12,7 @@ return {
 		end,
 	},
 	SmilingSunflower = {
-		Mount = "Floor", Size = { 9, 18, 5 },
+		Mount = "Floor", Size = { 9, 18, 5 }, Solid = { 2, 0, 0, 5, 5, 5 },
 		Draw = function(v)
 			local b = v.box
 			b(2, 0, 0, 5, 1, 5, "cloth-1") b(2, 1, 0, 5, 3, 5, "cloth") b(2, 3, 0, 5, 1, 5, "accent") b(3, 4, 1, 3, 1, 3, "soil") b(4, 4, 2, 1, 7, 1, "leaf") b(2, 6, 2, 2, 1, 1, "leaf+1") b(1, 7, 2, 2, 1, 1, "leaf+1") b(5, 8, 2, 2, 1, 1, "leaf+1") b(6, 9, 2, 2, 1, 1, "leaf+1")

@@ -70,7 +70,7 @@ return {
 		end,
 	},
 	CakeCart = { -- three floors of cake and one fork that couldn't wait
-		Mount = "Floor", Size = { 7, 16, 7 },
+		Mount = "Floor", Size = { 7, 16, 7 }, Solid = { 0, 0, 0, 7, 14, 7 },
 		Draw = function(v)
 			local b = v.box
 			for _, x in ipairs({ 0, 5 }) do b(x, 0, 0, 2, 2, 1, "trim") b(x, 0, 6, 2, 2, 1, "trim") end

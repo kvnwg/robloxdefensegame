@@ -100,7 +100,7 @@ return {
 		end,
 	},
 	Vanity = { -- a mirror that is making faces
-		Mount = "Floor", Size = { 8, 15, 5 },
+		Mount = "Floor", Size = { 8, 15, 5 }, Solid = { 0, 0, 0, 8, 7, 5 },
 		Draw = function(v)
 			local b = v.box
 			v.legs(0, 0, 8, 5, 4, "wood-1") b(0, 4, 0, 8, 2, 5, "wood") b(1, 4, 0, 2, 1, 1, "trim") b(5, 4, 0, 2, 1, 1, "trim") b(0, 6, 0, 8, 1, 5, "wood+1")

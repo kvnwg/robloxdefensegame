@@ -13,14 +13,14 @@ return {
 		end,
 	},
 	Cauldron = { -- the frog is the test subject and also the assistant
-		Mount = "Floor", Size = { 9, 12, 9 }, Solid = { 0, 0, 0, 9, 7, 9 },
+		Mount = "Floor", Size = { 8, 12, 8 }, Solid = { 0, 0, 0, 8, 7, 8 },
 		Draw = function(v)
 			local b = v.box
-			b(2, 0, 1, 5, 1, 1, "wood-1") b(1, 0, 4, 7, 1, 1, "wood-2") b(3, 0, 6, 3, 1, 1, "wood-1") b(3, 1, 2, 3, 1, 4, "fire") v.dot(4, 1, 1, "flame") b(3, 1, 3, 1, 1, 1, "flame")
-			v.tube(0, 2, 0, 9, 4, 9, "soot", "y") v.tube(1, 6, 1, 7, 1, 7, "soot+1", "y") v.tube(2, 6, 2, 5, 1, 5, "goo", "y") v.tube(1, 1, 1, 7, 1, 7, "soot", "y") b(3, 1, 0, 3, 1, 4, "fire")
-			b(3, 7, 3, 1, 1, 1, "goo") b(5, 7, 5, 1, 1, 1, "goo") v.dot(4, 9, 4, "goo") b(5, 7, 3, 1, 1, 1, "white") v.dot(5, 7, 2, "ink")
-			b(6, 7, 5, 1, 5, 1, "wood+1") b(0, 4, 3, 1, 1, 3, "trim") b(8, 4, 3, 1, 1, 3, "trim") v.dot(4, 4, 0, "trim") v.dot(3, 4, 0, "trim") v.dot(5, 4, 0, "trim") v.dot(4, 3, 0, "trim")
-			b(0, 7, 1, 3, 2, 3, "green") b(0, 9, 1, 1, 1, 1, "white") v.dot(2, 9, 1, "white") b(0, 7, 1, 3, 1, 1, "green+2") v.dot(0, 9, 2, "green") v.dot(2, 9, 2, "green") v.cut(0, 7, 3, 1, 1, 1)
+			b(1, 0, 1, 6, 1, 1, "wood-1") b(2, 0, 3, 4, 1, 1, "wood-2") b(1, 0, 6, 6, 1, 1, "wood-1") b(3, 0, 0, 1, 1, 8, "wood") b(2, 1, 0, 4, 1, 3, "fire") b(3, 1, 0, 1, 1, 1, "flame") v.dot(4, 2, 0, "flame")
+			v.tube(1, 1, 1, 6, 1, 6, "soot", "y") v.tube(0, 2, 0, 8, 4, 8, "soot", "y") v.tube(1, 6, 1, 6, 1, 6, "soot+1", "y") v.tube(2, 6, 2, 4, 1, 4, "goo", "y") b(3, 1, 0, 2, 1, 1, "fire") b(2, 1, 1, 4, 1, 1, "fire")
+			b(3, 7, 2, 1, 1, 1, "goo") b(5, 7, 3, 1, 1, 1, "white") v.dot(5, 7, 2, "ink") v.dot(4, 8, 3, "goo") v.dot(4, 7, 3, "goo")
+			b(5, 7, 5, 1, 5, 1, "wood+1") b(0, 4, 3, 1, 1, 2, "trim") b(7, 4, 3, 1, 1, 2, "trim") b(3, 3, 0, 2, 2, 1, "trim") v.dot(3, 4, 0, "ink") v.dot(4, 4, 0, "ink")
+			b(0, 7, 2, 3, 2, 3, "green") v.dot(1, 6, 3, "soot+1") b(0, 6, 3, 1, 1, 2, "soot+1") b(0, 9, 2, 1, 1, 1, "white") v.dot(2, 9, 2, "white") b(0, 7, 2, 3, 1, 1, "green+2") v.dot(0, 9, 3, "green") v.dot(2, 9, 3, "green")
 		end,
 	},
 	SpecimenShelf = { -- a brain with a bow, a tentacle that waves, an eye that follows
@@ -45,14 +45,14 @@ return {
 		end,
 	},
 	PotionShelf = {
-		Mount = "Wall", Size = { 7, 14, 3 }, At = 4.3,
+		Mount = "Wall", Size = { 7, 15, 3 }, At = 4.3,
 		Draw = function(v)
 			local b = v.box
 			for _, y in ipairs({ 0, 5, 10 }) do b(0, y, 0, 7, 1, 3, "wood") end b(0, 0, 2, 7, 14, 1, "wood-2") b(0, 0, 2, 1, 14, 1, "wood-1") b(6, 0, 2, 1, 14, 1, "wood-1")
 			local function flask(x, y, c, w) b(x, y, 0, w, 2, 2, c) b(x + w // 2, y + 2, 0, 1, 1, 1, "sky") v.dot(x + w // 2, y + 3, 0, "wood+2") end
 			flask(0, 1, "goo", 3) flask(4, 1, "heart", 2) v.dot(6, 1, 0, "bone")
 			flask(1, 6, "violet", 2) b(4, 6, 0, 1, 2, 1, "flame") v.dot(4, 8, 0, "wood+2") b(6, 6, 0, 1, 3, 1, "teal")
-			b(0, 11, 0, 2, 2, 2, "bone") v.dot(0, 11, 0, "ink") v.dot(1, 12, 0, "ink") v.dot(0, 12, 0, "ink") v.dot(0, 11, 0, "bone-1") flask(3, 11, "spark", 3) v.cut(4, 14, 0, 1, 1, 1)
+			b(0, 11, 0, 2, 2, 2, "bone") v.dot(1, 11, 0, "bone-1") v.dot(1, 12, 0, "ink") v.dot(0, 12, 0, "ink") v.dot(0, 11, 0, "bone-1") flask(3, 11, "spark", 3)
 		end,
 	},
 	HerbRack = { -- the third bundle is a bat

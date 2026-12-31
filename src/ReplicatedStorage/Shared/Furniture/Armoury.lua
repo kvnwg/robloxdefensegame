@@ -35,14 +35,14 @@ return {
 		end,
 	},
 	Grindstone = {
-		Mount = "Floor", Size = { 7, 11, 9 }, Solid = { 0, 0, 1, 7, 8, 7 },
+		Mount = "Floor", Size = { 7, 11, 8 }, Solid = { 0, 0, 1, 7, 8, 7 },
 		Draw = function(v)
 			local b = v.box
 			for _, x in ipairs({ 1, 5 }) do b(x, 0, 2, 1, 6, 1, "wood-1") b(x, 0, 6, 1, 6, 1, "wood-1") b(x, 5, 2, 1, 1, 5, "wood") end
 			b(1, 1, 4, 5, 1, 1, "wood-1")
 			v.tube(2, 2, 1, 3, 7, 7, "stone", "x") v.tube(2, 4, 3, 3, 3, 3, "stone-2", "x") b(0, 5, 4, 7, 1, 1, "trim") b(0, 3, 4, 1, 3, 1, "trim")
 			-- the sword on it, sparks
-			b(3, 9, 0, 1, 1, 6, "steel+1") b(2, 9, 6, 3, 1, 1, "trim") b(3, 9, 7, 1, 1, 2, "wood-2") v.dot(3, 9, 2, "flame") v.dot(2, 10, 3, "flame") v.dot(4, 10, 1, "fire") v.dot(5, 9, 2, "flame") v.dot(1, 8, 1, "fire")
+			b(3, 9, 0, 1, 1, 5, "steel+1") b(2, 9, 5, 3, 1, 1, "trim") b(3, 9, 6, 1, 1, 2, "wood-2") v.dot(3, 9, 1, "flame") v.dot(2, 10, 2, "flame") v.dot(4, 10, 0, "fire") v.dot(4, 9, 1, "flame")
 		end,
 	},
 	ArrowBasket = { -- arrows by the dozen and one bow that is too big for anybody

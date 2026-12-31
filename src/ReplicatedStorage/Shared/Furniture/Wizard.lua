@@ -12,13 +12,13 @@ return {
 		end,
 	},
 	Orrery = { -- the small one that wobbles is home
-		Mount = "Floor", Size = { 11, 15, 11 }, Solid = { 3, 0, 3, 5, 7, 5 },
+		Mount = "Floor", Size = { 11, 15, 8 }, Solid = { 3, 0, 1, 5, 7, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(3, 0, 3, 5, 1, 5, "wood-1") b(4, 1, 4, 3, 1, 3, "wood") b(5, 2, 5, 1, 5, 1, "trim") b(4, 7, 4, 3, 1, 3, "trim")
-			b(4, 9, 4, 3, 3, 3, "flame") b(5, 8, 5, 1, 5, 1, "flame") b(5, 8, 5, 1, 1, 1, "trim")
-			b(0, 8, 5, 4, 1, 1, "trim") b(0, 9, 4, 2, 2, 2, "blue") v.dot(0, 10, 4, "green") b(7, 7, 5, 4, 1, 1, "trim") b(9, 8, 5, 2, 2, 2, "red") b(5, 7, 0, 1, 1, 4, "trim") b(5, 8, 0, 1, 1, 1, "accent") b(5, 8, 7, 1, 1, 4, "trim") b(4, 9, 8, 3, 3, 3, "tan") b(3, 10, 8, 5, 1, 3, "accent") b(4, 9, 8, 3, 1, 3, "tan-1")
-			b(5, 13, 5, 1, 1, 1, "trim") b(6, 13, 5, 3, 1, 1, "trim") b(8, 14, 5, 1, 1, 1, "white")
+			b(3, 0, 1, 5, 1, 5, "wood-1") b(4, 1, 2, 3, 1, 3, "wood") b(5, 2, 3, 1, 5, 1, "trim") b(4, 7, 2, 3, 1, 3, "trim") b(5, 8, 3, 1, 1, 1, "trim")
+			b(4, 9, 2, 3, 3, 3, "flame") b(5, 12, 3, 1, 1, 1, "fire") b(3, 10, 3, 1, 1, 1, "fire") b(7, 10, 3, 1, 1, 1, "fire") v.dot(4, 12, 3, "flame") v.dot(6, 12, 3, "flame") v.cut(4, 12, 3, 1, 1, 1) v.cut(6, 12, 3, 1, 1, 1) b(5, 10, 1, 1, 1, 1, "fire")
+			b(0, 8, 3, 4, 1, 1, "trim") b(0, 9, 2, 2, 2, 2, "blue") v.dot(0, 10, 2, "green") b(7, 7, 3, 4, 1, 1, "trim") b(9, 8, 2, 2, 2, 2, "red") b(5, 7, 0, 1, 1, 2, "trim") b(5, 8, 0, 1, 1, 1, "accent") b(5, 7, 5, 1, 1, 2, "trim") b(5, 8, 6, 1, 1, 1, "trim")
+			b(4, 9, 5, 3, 3, 3, "tan") b(3, 10, 5, 5, 1, 3, "accent") b(5, 13, 3, 1, 1, 1, "trim") b(6, 13, 3, 3, 1, 1, "trim") b(8, 14, 3, 1, 1, 1, "white")
 		end,
 	},
 	RudeMirror = { -- not you, it says

@@ -23,7 +23,7 @@ return {
 		end,
 	},
 	WashStand = {
-		Mount = "Floor", Size = { 8, 17, 6 },
+		Mount = "Floor", Size = { 8, 17, 6 }, Solid = { 0, 0, 0, 8, 8, 6 },
 		Draw = function(v)
 			local b = v.box
 			v.legs(0, 1, 8, 5, 6, "wood-1") b(0, 2, 1, 8, 1, 5, "wood") b(0, 6, 1, 8, 1, 5, "wood+1") b(1, 7, 1, 5, 2, 4, "white") b(1, 8, 1, 5, 1, 4, "cloth") b(2, 8, 2, 3, 1, 2, "water")

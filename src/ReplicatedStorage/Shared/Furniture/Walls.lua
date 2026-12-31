@@ -7,7 +7,7 @@ return {
 		Mount = "Wall", Size = { 7, 10, 2 },
 		Draw = function(v)
 			frame(v, 7, 10, "trim")
-			v.front(1, 1, 1, { "bybyb", "byyyb", "bsssb", "sssss", "wisiw", "sssss", "skkks", "ccycc" }, { b = "wood-2", y = "gold", s = "slime", w = "white", i = "ink", k = "ink", c = "red" })
+			v.front(1, 1, 1, { "bybyb", "byyyb", "bsssb", "swsws", "sisis", "sssss", "sipis", "ccycc" }, { b = "wood-2", y = "gold", s = "slime", w = "white", i = "ink", p = "pink", c = "red" })
 		end,
 	},
 	AdmiralDuck = { -- never lost a battle. Never went to one
@@ -24,17 +24,17 @@ return {
 			v.front(1, 1, 1, { "sssssssssyy", "ssrssssssyy", "ssrssrsssss", "sgggsgssmss", "sgkgggsmmms", "lggkgglmmml", "llllppllvvl" }, { s = "sky", y = "yellow", r = "red", g = "stone+1", k = "ink", m = "purple", l = "green", p = "tan", v = "leaf" })
 		end,
 	},
-	SeaPainting = { -- something has eaten the front half of the ship
+	SeaPainting = { -- the ship is fine. The sea is not
 		Mount = "Wall", Size = { 7, 11, 2 },
 		Draw = function(v)
 			frame(v, 7, 11, "wood")
-			v.front(1, 1, 1, { "ooyyo", "owyyo", "owwoo", "owwoo", "obooo", "bbbpp", "bbpwp", "tppip", "ttppp" }, { o = "orange", w = "white", y = "yellow", b = "brown", p = "purple", i = "ink", t = "teal" })
+			v.front(1, 1, 1, { "osoyy", "owoyy", "owwoo", "owwwp", "osoop", "bbbbp", "tbbtp", "ttppp", "tptpt" }, { o = "orange", w = "white", y = "yellow", s = "brown-2", b = "brown", p = "purple", t = "teal" })
 		end,
 	},
 	HouseBanner = { -- a tower, because it is one
 		Mount = "Wall", Size = { 5, 13, 2 }, Sway = true,
 		Draw = function(v)
-			v.box(0, 12, 0, 5, 1, 1, "wood-1") v.front(0, 0, 1, { "CCCCC", "ACACA", "AAAAA", "CAIAC", "CAAAC", "CAAAC", "AAAAA", "CCCCC", "TTTTT", "CCCCC", "CC.CC", "C...C" }, { C = "cloth", A = "accent", I = "ink", T = "trim" })
+			v.box(0, 12, 0, 5, 1, 1, "wood-1") v.front(0, 0, 1, { "TTTTT", "CCCCC", "ACACA", "AAAAA", "CAAAC", "CAIAC", "CAIAC", "CCCCC", "TTTTT", "CCCCC", "CC.CC", "C...C" }, { C = "cloth", A = "accent", I = "ink", T = "trim" })
 			v.dot(0, 12, 1, "trim") v.dot(4, 12, 1, "trim")
 		end,
 	},

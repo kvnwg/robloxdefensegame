@@ -41,7 +41,7 @@ return {
 		end,
 	},
 	DrumKit = { -- the big one is smiling because it knows what is coming
-		Mount = "Floor", Size = { 13, 11, 8 },
+		Mount = "Floor", Size = { 13, 11, 8 }, Solid = { 3, 0, 1, 7, 7, 5 },
 		Draw = function(v)
 			local b = v.box
 			v.tube(3, 0, 1, 7, 7, 5, "cloth", "z") v.tube(3, 0, 1, 7, 7, 1, "trim", "z") v.tube(4, 1, 0, 5, 5, 1, "white", "z") v.dot(5, 4, 0, "ink") v.dot(7, 4, 0, "ink") b(5, 2, 0, 3, 1, 1, "ink") b(6, 2, 0, 1, 1, 1, "red")
