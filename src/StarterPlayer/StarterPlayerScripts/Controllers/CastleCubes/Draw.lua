@@ -113,6 +113,13 @@ local function drawStone(rec, s): number
 end
 
 ---------------------------------------------------------------- sections
+local function clearLaid(sec) -- (see drawLaid)
+	if not sec.Laid then return end
+	for _, o in ipairs(sec.Laid) do Pool.Give(o) end
+	Draw.Blocks -= #sec.Laid
+	sec.Laid = nil
+end
+
 local function clearSection(rec, k, sec) -- all it shows but the hidden stones that a break beside it laid open
 	if sec.Copy then
 		for n, o in ipairs(sec.Copy) do Bake.Give(sec.From[n], o) end
@@ -128,13 +135,22 @@ local function clearSection(rec, k, sec) -- all it shows but the hidden stones t
 		count(rec, -#sec.Core)
 		sec.Core = nil
 	end
-	if sec.Mode == "stones" then
+	if sec.Mode == "stones" or sec.Mode == "rough" then
 		for _, s in ipairs(rec.Cubes.Sections[k].Stones) do
-			clearStone(rec, s)
-			if rec.Shown[s] then rec.DirtyStone[s] = true end -- (a mesh doesn't have them)
+			if rec.Shown[s] then rec.DirtyStone[s] = true else clearStone(rec, s) end -- (a mesh doesn't have them)
 		end
 	end
 	sec.Mode = nil
+end
+
+local function toRough(rec, k, sec) -- from now on boxes draw everything that is in it
+	clearSection(rec, k, sec)
+	clearLaid(sec)
+	for _, s in ipairs(rec.Cubes.Sections[k].Stones) do
+		clearStone(rec, s)
+		rec.DirtyStone[s] = nil
+	end
+	sec.Mode = "rough"
 end
 
 local function drawBoxes(rec, k, sec, standing): number
@@ -146,11 +162,32 @@ local function drawBoxes(rec, k, sec, standing): number
 	return touched
 end
 
+-- The hidden stones of a whole section that a break beside it laid open, when there is no room for a part for each of them:
+-- all of them as a few rough boxes
+local function drawLaid(rec, k, sec): number
+	for _, s in ipairs(rec.Cubes.Sections[k].Stones) do
+		if rec.Shown[s] then
+			clearStone(rec, s)
+			rec.DirtyStone[s] = nil
+		end
+	end
+	local list = sec.Laid or {}
+	local was = #list
+	local touched = fit(rec, list, CastleParts.Plain(rec.Cubes, k, rec.Solid, rec.Shown, true))
+	sec.Laid = list
+	Draw.Blocks += #list - was
+	return touched
+end
+
 local function drawSection(rec, k): number
 	local cubes, sec = rec.Cubes, rec.Sec[k]
 	local section = cubes.Sections[k]
 	local n = rec.Left[k]
-	if rec.Copy[section.Look] or n == 0 then -- drawn as a whole, or gone
+	if n == 0 then
+		toRough(rec, k, sec)
+		sec.Mode = nil
+		return 0
+	elseif rec.Copy[section.Look] then -- drawn as a whole
 		clearSection(rec, k, sec)
 		return 0
 	end
@@ -167,10 +204,7 @@ local function drawSection(rec, k): number
 		end
 		return #from
 	elseif not detail then
-		if sec.Mode ~= "rough" then
-			clearSection(rec, k, sec)
-			sec.Mode = "rough"
-		end
+		if sec.Mode ~= "rough" then toRough(rec, k, sec) end
 	elseif sec.Mode ~= "stones" and sec.Mode ~= "rough" then
 		clearSection(rec, k, sec)
 		if Draw.Singles + section.Visible <= Draw.Most * Data.Break.Fill then
@@ -181,12 +215,12 @@ local function drawSection(rec, k): number
 					placed += drawStone(rec, s)
 				end
 			end
+			clearLaid(sec)
 		else
-			sec.Mode = "rough"
+			toRough(rec, k, sec)
 		end
 	elseif sec.Mode == "stones" and Draw.Singles > Draw.Most then
-		clearSection(rec, k, sec)
-		sec.Mode = "rough"
+		toRough(rec, k, sec)
 	end
 	if sec.Mode == "rough" then return drawBoxes(rec, k, sec, rec.Solid) end
 	local core, was = sec.Core or {}, sec.Core and #sec.Core or 0
@@ -368,7 +402,10 @@ function Draw.Refresh(rec): boolean
 	local whole = true
 	for l, look in ipairs(cubes.Looks) do whole = whole and rec.LookLeft[l] == look.N end
 	if whole then -- nothing is laid open any more
-		for s in pairs(rec.Shown) do clearStone(rec, s) end
+		for s in pairs(rec.Shown) do
+			clearStone(rec, s)
+			clearLaid(rec.Sec[cubes.SectionOf[s]])
+		end
 		table.clear(rec.Shown)
 		table.clear(rec.DirtyStone)
 		return true
@@ -378,12 +415,15 @@ function Draw.Refresh(rec): boolean
 		rec.DirtyStone[s] = nil
 		local st = cubes.Stones[s]
 		local k = cubes.SectionOf[s]
-		local mode = rec.Sec[k].Mode
+		local sec = rec.Sec[k]
+		local mode = sec.Mode
 		if mode == "rough" or (mode == nil and not rec.Copy[cubes.Sections[k].Look]) then
 			clearStone(rec, s)
 		elseif mode == "stones" and Draw.Singles > Draw.Most then -- (no room for more pieces: this section gets rough boxes)
 			rec.DirtyStone[s], rec.DirtySec[k] = true, true -- (or this stone, if there is room by then)
 			return false
+		elseif mode ~= "stones" and rec.Shown[s] and (sec.Laid or Draw.Singles > Draw.Most) then
+			Draw.Budget -= drawLaid(rec, k, sec)
 		elseif mode == "stones" and not st.Hidden or rec.Shown[s] then
 			Draw.Budget -= drawStone(rec, s)
 		end
@@ -399,7 +439,10 @@ function Draw.Wipe(rec)
 			list[l] = nil
 		end
 	end
-	for k, sec in ipairs(rec.Sec) do clearSection(rec, k, sec) end
+	for k, sec in ipairs(rec.Sec) do
+		clearSection(rec, k, sec)
+		clearLaid(sec)
+	end
 	for s in pairs(rec.Stone) do clearStone(rec, s) end
 	for i, o in pairs(rec.One) do
 		Pool.Give(o)

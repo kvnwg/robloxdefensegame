@@ -62,7 +62,7 @@ local function add(scene, what, px, py, pz, turns, health, hits, carried, keep)
 					if standing or not st.Hidden then
 						local color, neon = CastleParts.StoneColor(cubes, s), st.Role == "Window"
 						if MODE == "cubes" then
-							for _, i in ipairs(st.Cubes) do
+							for i = cubes.First[s], cubes.First[s + 1] - 1 do
 								if not standing or standing[i] then
 									local x, y, z, sx, sy, sz = CastleParts.CubeFrame(cubes, i)
 									push(x, y, z, sx, sy, sz, color, neon)
@@ -100,7 +100,7 @@ for i, st in ipairs(STYLES) do
 	-- inside, the roof and the front cut away; seen from above without a ceiling, two doors and the ladder; as a player sees it
 	add("cut" .. st, ("Room %s 1 Flat 2 up"):format(st), 0, 0, 0, 0, 1, nil, nil, function(c, k) return c.Z[k] >= 2 and (c.Y[k] < 14 or c.Z[k] > 12) end)
 	add("open" .. st, ("Room %s 1 Flat 1,2 up"):format(st), 0, 0, 0, 0, 1, nil, nil, noLid)
-	add("inside" .. st, ("Room %s 1 Flat 2,3 up down"):format(st), 0, 0, 0)
+	add("inside" .. st, ("Room %s 1 Flat 2,3 up"):format(st), 0, 0, 0)
 end
 add("whole", "Wall Stone 1 Battlements", -W, 0, 0)
 add("whole", "Room Stone 1 Pointed", 0, 0, 0)

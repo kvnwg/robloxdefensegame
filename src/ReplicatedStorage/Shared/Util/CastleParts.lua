@@ -26,9 +26,10 @@
 --     its section k) is merged from, before it is turned (CastleParts.Turned(box, turn) -> the box in its place);
 --     CastleParts.Print(cubes, look, pause?) -> a number that changes when they change
 --   CastleParts.Looks() -> { { Name, Cubes, Look } }: every look there is, once
---   CastleParts.Plain(cubes, k, standing?, shown?) -> the same as few boxes as possible, one per role: when nothing can be merged
+--   CastleParts.Plain(cubes, k, standing?, shown?, only?) -> the same as few boxes as possible, one per role: when nothing can be
+--     merged (only = just the hidden stones in shown, that a break beside them laid open)
 --   cubes.Covers[i] = the hidden stones that show once cube i is gone, or false
---   CastleParts.Order(cubes, hits, carried, standing?) -> order: the order the standing cubes go in, first to go first,
+--   CastleParts.Order(cubes, hits, carried, standing?, pause?) -> order: the order the standing cubes go in, first to go first,
 --     so that nothing ever floats (see Supports). order.Last = how many of the last ones stay until 0 health
 --     hits = { Vector3 } and carried = { { Min, Max } } (the boxes of what stands on it or hangs on its sides), in studs
 --   CastleParts.Standing(order, healthFrac) -> how many cubes stand (0 only at 0 health)
@@ -756,12 +757,12 @@ end
 -- One box per role as far as it reaches, in the role's first colour: the last way out, when nothing can be merged, or for a
 -- broken section when there is no room for all its stones (then `standing` = its cubes, `shown` = hidden stones that show).
 -- k = a section, or a list of them (what they share is one box then)
-function CastleParts.Plain(cubes, k: any, standing: { [number]: boolean }?, shown: { [number]: boolean }?)
+function CastleParts.Plain(cubes, k: any, standing: { [number]: boolean }?, shown: { [number]: boolean }?, only: boolean?)
 	local group, list, sample = {}, {}, {}
 	for _, section in ipairs(type(k) == "table" and k or { k }) do
 		for _, s in ipairs(cubes.Sections[section].Stones) do
 			local st = cubes.Stones[s]
-			if not st.Hidden or (shown and shown[s]) then
+			if not st.Hidden and not only or (st.Hidden and shown and shown[s]) then
 				local role = Data.PlainAs[st.Role] or st.Role
 				local g = st.Low and role .. "|low" or role
 				sample[g] = sample[g] or { st, role }
