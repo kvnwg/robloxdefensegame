@@ -143,12 +143,14 @@ function TornadoJar.Act(t, now)
 	local from = t.At
 	local d = flat((m and ActAim.Lead(m, 1) or aim) - from)
 	local side = V3(-d.Z, 0, d.X)
-	local through = d.Magnitude >= 6
-	if not through then
+	local through = false
+	if d.Magnitude < 6 then
 		-- it is there: round and round in it
 		t.Round = (t.Round or 0) + t.Rng:NextNumber(1.2, 2.4)
 		d = V3(math.cos(t.Round), 0, math.sin(t.Round)) * t.Rng:NextNumber(5, 9)
 	else
+		-- it climbs over its building only to clearly more of them than it has round it here
+		through = #t:Near(from + UP * A.Radius, A.Radius) * A.ClimbFor <= #t:Near(aim, A.Radius)
 		d += unit(side, t.Front) * t.Rng:NextNumber(-5, 5)
 	end
 	t.At = go(t, from, d, through)
