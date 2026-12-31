@@ -954,7 +954,7 @@ if table.find(WAYS, "HornetHive") then
 	steps(W, 0.1)
 	ok(act.Flight and act.Flight.X > -14, "there is no jumping across the map (%.1f)", act.Flight and act.Flight.X or 0)
 	-- stings bring hornets too, and a kill brings less than it does without a pilot (it kills far more now)
-	steps(W, 1.2) -- (it has flown past the row)
+	steps(W, 1.2) -- (first the last sting of the one before is paid: it can come due just as they leave)
 	at(-40.5, -10)
 	W.Spawn({ Health = 1, Speed = 0.001, At = V3(-40, 0, -10) })
 	local before = act.Kills
