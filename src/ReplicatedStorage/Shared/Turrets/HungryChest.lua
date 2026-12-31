@@ -30,7 +30,7 @@ return {
 		-- back to its teeth, once somebody is in).
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "AIM", Button = "COIN" },
-			Crowd = 1.27,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.25,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 3.4, Y = 0, Z = 0.6 },
 			Word = { X = 0.5, Y = 0.32 },
 			Off = 2.5,            -- studs from the wall's foot to the rim of the mouth

@@ -50,8 +50,9 @@ function PinballCannon.Act(t, now)
 		start = math.max(start, t.HomeAt or 0)
 		from, t.N, t.Had, t.Dir, t.BumpersAt = muzzle, 0, {}, Vector3.zero, {}
 	end
-	local shot = t:Shot(t:Budget(A.Every))
-	local long = A.Every / shot.Rate
+	-- (faster or not: a run is a second of bounces, or it would meet fewer of them each time and pay for fewer: Act.Full)
+	local shot = t:Shot(t:Budget(A.Every * t._rate))
+	local long = A.Every
 	local run = { From = start, At = {}, When = {}, Off = {}, Shot = shot, K = 1, Worth = 0, N0 = t.N }
 	local seen = t:Seen()
 	local at, clock, dir = from, 0, t.Dir

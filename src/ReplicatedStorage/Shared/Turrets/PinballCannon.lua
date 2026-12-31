@@ -33,7 +33,7 @@ return {
 		-- ball rolls along a flipper to its tip; where it is when you flip says where it goes (a line shows it). Past both: TILT!, the next one.
 		Pilot = {
 			Pointer = "Yaw", Keys = { Left = "LEFT", Right = "RIGHT", Two = "FLIPPERS" },
-			Crowd = 1.2,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.18,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 3.6, Y = 0, Z = 1.6 },
 			Word = { X = 0.5, Y = 0.3 },
 			Off = 1.5,            -- studs from the wall's foot to the table
