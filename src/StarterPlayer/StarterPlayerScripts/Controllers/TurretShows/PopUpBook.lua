@@ -29,8 +29,8 @@ end
 ---------------------------------------------------------------- the big book
 -- (it lies on the ground, or up over the building, where the act laid it)
 local function paper(s, b, p)
-	local g = s:Ground(p.X, p.Z)
-	return b.Up and V3(p.X, math.max(b.Up, g.Y), p.Z) or g
+	local ground = s:Ground(p.X, p.Z)
+	return b.Up and V3(p.X, math.max(b.Up, ground.Y), p.Z) or ground
 end
 local function place(s, b, u, v) return paper(s, b, b.CF * V3(u, 0, -v)) end
 
