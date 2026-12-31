@@ -87,9 +87,12 @@ do
 		end
 	end
 	ok(n >= 3 and old == 88, "%d new turrets, %d old ones", n, old)
-	ok(near(C.Get("RockGoat").Stats.Damage * C.Get("RockGoat").Stats.FireRate, 70.33, 1e-3), "RockGoat does 70.33")
-	ok(near(C.Get("SnowballRoller").Stats.Damage * C.Get("SnowballRoller").Stats.FireRate, 481.33, 1e-3), "SnowballRoller does 481.33")
-	ok(near(C.Get("DiscoBall").Stats.Damage * C.Get("DiscoBall").Stats.FireRate, 254e3, 1e-2), "DiscoBall does 254K")
+	-- by hand: 11 x 2 x 1.5 = 33, x odds ^ 0.45, x 5 from Legendary, x the tier's number (the balance model fits it), x 0.9 moves / 0.75 holds
+	local crowd = W.req("ReplicatedStorage/Shared/Data/TurretActRules").Dps.Crowd
+	for id, dps in pairs({ RockGoat = 33 * 3 ^ 0.45 * crowd.Common, SnowballRoller = 33 * 150 ^ 0.45 * crowd.Rare * 0.9, DiscoBall = 33 * 2e6 ^ 0.45 * 5 * crowd.Legendary * 0.75 }) do
+		local s = C.Get(id).Stats
+		ok(near(s.Damage * s.FireRate, dps, 1e-6), "%s does %.4g (%.4g)", id, dps, s.Damage * s.FireRate)
+	end
 	local on = H.World({ GameConfig = { NewTurrets = true } }).Catalog
 	for _, it in ipairs(on.All) do ok(it.Category ~= "Turret" or it.Act ~= nil, "switch on: %s is out", it.Id) end
 	ok(on.Get("PebbleShooter") == nil and on.Old.PebbleShooter ~= nil, "switch on: the old turrets are out (switch_tests.luau)")

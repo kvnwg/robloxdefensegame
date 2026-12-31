@@ -1,6 +1,9 @@
 """Balance report: what the tuned numbers do, next to the game as it is now.
 
-    python3 tools/balance/report.py      # reads out/tuned.json; writes docs/design-review/balance/REPORT.md + charts
+    python3 tools/balance/report.py [now.json]     # reads out/tuned.json; writes docs/design-review/balance/REPORT.md + charts
+
+now.json: a dump of the game as players have it, when out/data.json already holds something new next to the tuned numbers
+(2026-12-31: the new turrets). Without it *now* is out/data.json.
 
 Every number comes from the model (model.py), the player simulation (sim.py) and the tuner's output (tune.py).
 """
@@ -12,6 +15,7 @@ import math
 import os
 import re
 import statistics
+import sys
 
 from model import (HERE, Defence, GameData, Loadout, act_share, load_calibration, load_json, turret_output, wave_load,
                    wave_needs)
@@ -153,6 +157,8 @@ def Threat_scale_now(gd, k):
 class Report:
     def __init__(self):
         self.gd = GameData()
+        self.now_path = sys.argv[1] if len(sys.argv) > 1 else None
+        self.gd_now = GameData(self.now_path) if self.now_path else self.gd
         self.cal = load_calibration()
         tuned = load_json(TUNED_JSON)
         self.targets = tuned["targets"]
@@ -165,6 +171,7 @@ class Report:
         self.knobs = tuned["knobs"]
         self.tuned_meta = tuned
         self.defence = {k: Defence(self.gd, k, self.cal) for k in range(1, 9)}
+        self.defence_now = {k: Defence(self.gd_now, k, self.cal) for k in range(1, 9)} if self.now_path else self.defence
         self.md = []
         self.rs_fair, self.rs_new = self.rs_proposal()
         self.acts = [i for i in self.gd.items if i.act]  # the new turrets (GameConfig.NewTurrets)
@@ -184,7 +191,7 @@ class Report:
         return Sim(self.gd, self.cal, policy, scales=self.scales(), knobs=self.sim_knobs(roll_speed), defence=self.defence)
 
     def current(self, policy):
-        return Sim(self.gd, self.cal, policy, defence=self.defence)
+        return Sim(self.gd_now, self.cal, policy, defence=self.defence_now)
 
     def journey(self, make, max_h, rebirths=5, branch_factor=2.0, passes=None):
         s = make(Policy(max_hours=max_h, max_rebirths=rebirths, passes=passes or {}))
@@ -605,13 +612,15 @@ class Report:
         k = int(sc.get("World", 1))
         night = tune_lib.night_mult(self.gd, k) if sc.get("Night", True) else 1.0
         sim = Sim(self.gd, self.cal, defence=self.defence)
-        now_scale = {x: v for x, v in Threat_scale_now(self.gd, k).items()}
+        sim_now = Sim(self.gd_now, self.cal, defence=self.defence_now)
+        now_scale = {x: v for x, v in Threat_scale_now(self.gd_now, k).items()}
         rows = []
         for tier in tune_lib.TIERS[tune_lib.TIERS.index("Legendary"):]:
             its = [i for i in tune_lib.solo_turrets(self.gd, k, tier) if i.rarity == tier]
             if not its:
                 continue
-            old = tune_lib.solo_worst(sim, k, its, now_scale, night=night)
+            were = [i for i in tune_lib.solo_turrets(self.gd_now, k, tier) if i.rarity == tier]
+            old = tune_lib.solo_worst(sim_now, k, were, now_scale, night=night)
             new = tune_lib.solo_worst(sim, k, its, S_new[k], night=night)
             ok = "yes" if new[0] <= 1 else "no"
             rows.append([tier, len(its), new[2].name, f"wave {old[1]}: {old[0]:.2f}", f"wave {new[1]}: {new[0]:.2f}", ok])
@@ -1073,15 +1082,16 @@ class Report:
         clear_old, clear_new = ev_old.get("clear W8"), ev_new.get("clear W8")
         walls = ", ".join(f"{reb(b['cycle'])}: {where(b['P'])}" for b in self.br_new)
         out = ["## In short\n"]
+        here = " (before the change)" if self.now_path else " (the data in `src/`)"
         if clear_old:
-            out.append(f"- **The game now** (the data in `src/`): the reference player clears all 8 worlds in "
+            out.append(f"- **The game now**{here}: the reference player clears all 8 worlds in "
                        f"{clear_old:.1f} h.\n")
         else:
             best = max((y for _, y in self.line_old), default=0)
             rebs = sum(1 for e in self.s_old.events if e["event"].startswith("rebirth"))
-            out.append(f"- **The game now** (the data in `src/`): the reference player gets stuck at {where(best)} "
+            out.append(f"- **The game now**{here}: the reference player gets stuck at {where(best)} "
                        f"with {reb(rebs)} and never clears all 8 worlds. "
-                       + ("That is the new turrets against monsters that were fitted to the old ones" if self.acts else
+                       + ("That is the new turrets against monsters that were fitted to the old ones" if self.acts and not self.now_path else
                           "The data was tuned before the model's latest inputs (the measurements in `calibration.json` and "
                           "the game changes since)") + "; the tuned numbers below take them in.\n")
         out.append("- **Tuned:** rebirths at " + ", ".join(f"{t:.1f}" for t in self.t_new[:5]) + " h (targets "
@@ -1203,7 +1213,8 @@ class Report:
         self.h(1, "Balance report")
         self.p("Written by `tools/balance/report.py` from the tuned numbers in `tools/balance/out/tuned.json` "
                "(targets: `tools/balance/targets.json`). How the model works: `MODEL.md`. *Now* is the game data "
-               "in `tools/balance/out/data.json` (dumped from `src/`), *tuned* the proposal.")
+               + ("before the change these numbers are for: the old turrets and the monsters fitted to them" if self.now_path else
+                  "in `tools/balance/out/data.json` (dumped from `src/`)") + ", *tuned* the proposal.")
         at = len(self.md)
         self.section_journey()
         self.section_monsters()
