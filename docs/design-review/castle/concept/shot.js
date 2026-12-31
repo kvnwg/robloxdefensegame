@@ -1,0 +1,5 @@
+const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
+const srv=http.createServer((q,s)=>{const f=path.join(__dirname,decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/,'/index.html'));if(!f.startsWith(__dirname)||!fs.existsSync(f)){s.writeHead(404);return s.end()}s.writeHead(200,{'content-type':f.endsWith('.js')?'text/javascript':'text/html'});fs.createReadStream(f).pipe(s)}).listen(0,async()=>{
+const port=srv.address().port,b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+for(const a of process.argv.slice(2)){const[q,out,w,h]=a.split('|');const p=await b.newPage({viewport:{width:+w,height:+h}});p.on('console',m=>m.type()==='error'&&console.log('ERR',m.text()));p.on('pageerror',e=>console.log('PAGE',e.message));const t=Date.now();await p.goto(`http://localhost:${port}/?${q}&w=${w}&h=${h}`);await p.waitForFunction('window.done',null,{timeout:400000});await p.waitForTimeout(500);await p.screenshot({path:out});console.log(out,await p.evaluate('window.boxes'),(Date.now()-t)/1000);await p.close()}
+await b.close();srv.close()});

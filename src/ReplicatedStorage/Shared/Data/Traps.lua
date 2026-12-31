@@ -5,7 +5,8 @@ Data.Structures (ItemCatalog loads both; these are Category "Structure", so they
 roll structure traits).
   Kind "AxeArch"     Pendulum Axe Arch: a heavy axe swings across the opening and chops monsters walking under it.
   Kind "ShockFence"  Lightning Fence: two pylons; monsters crossing the line between them get zapped (fliers too).
-  Kind "Brazier"     Flame Brazier: bursts in a ring of fire that runs out across the ground.
+  (Kind "Brazier", the flame braziers, was removed on 2026-12-31: "please remove all boring structures like the
+  barrells and lamps and jump pads". The Brazier code stays unused until the castle rework decides on it.)
 Fields: Id, Name, Category, Chance, World (nil = every world, number = exclusive to that world), Description, Color,
 Kind, Style (the look: Wood, Stone, Metal, Magma, Marble, Crystal, Ice, Sky), Stats = { Health, Regen }.
 Size, swing / zap / burst timing and the damage come from GameConfig.Traps by tier (Util.TrapRules); Health is 0.8x
@@ -13,13 +14,6 @@ Size, swing / zap / burst timing and the damage come from GameConfig.Traps by ti
 ]]
 
 return {
-	{
-		Id = "IronFireBowl", Name = "Iron Fire Bowl", Category = "Structure", Chance = 7, World = nil,
-		Description = "An iron fire bowl. Every few seconds it bursts and fire runs out across the ground.",
-		Color = Color3.fromRGB(96, 98, 112),
-		Kind = "Brazier", Stats = { Health = 360, Regen = 0 }, Shelter = false, Snap = false,
-		Style = "Metal",
-	},
 	{
 		Id = "ChoppingArch", Name = "Chopping Arch", Category = "Structure", Chance = 28, World = nil,
 		Description = "A timber arch with a woodcutter's axe swinging under it. Monsters walk in; not all walk out.",
@@ -39,13 +33,6 @@ return {
 		Description = "A stone gate with an iron blade that never stops swinging.",
 		Color = Color3.fromRGB(132, 128, 140),
 		Kind = "AxeArch", Stats = { Health = 10300, Regen = 0 }, Shelter = false, Snap = false,
-		Style = "Stone",
-	},
-	{
-		Id = "SunforgeBrazier", Name = "Sunforge Brazier", Category = "Structure", Chance = 1.5e+5, World = 2,
-		Description = "A sandstone brazier lit from the desert sun. Its ring of fire runs far.",
-		Color = Color3.fromRGB(210, 154, 92),
-		Kind = "Brazier", Stats = { Health = 33200, Regen = 0 }, Shelter = false, Snap = false,
 		Style = "Stone",
 	},
 	{
@@ -70,25 +57,11 @@ return {
 		Style = "Ice",
 	},
 	{
-		Id = "DragonfireBrazier", Name = "Dragonfire Brazier", Category = "Structure", Chance = 9e+10, World = nil,
-		Description = "Dragonfire in a basalt bowl. Every burst sends out two rings of fire.",
-		Color = Color3.fromRGB(255, 96, 40),
-		Kind = "Brazier", Stats = { Health = 1.39e+7, Regen = 0 }, Shelter = false, Snap = false,
-		Style = "Magma",
-	},
-	{
 		Id = "TempestSpires", Name = "Tempest Spires", Category = "Structure", Chance = 5e+13, World = nil,
 		Description = "Two spires that pull a thunderstorm down between them.",
 		Color = Color3.fromRGB(150, 170, 255),
 		Kind = "ShockFence", Stats = { Health = 2.46e+8, Regen = 0 }, Shelter = false, Snap = false,
 		Style = "Sky",
-	},
-	{
-		Id = "PhoenixBrazier", Name = "Phoenix Brazier", Category = "Structure", Chance = 8e+14, World = nil,
-		Description = "A phoenix feather burns in its bowl. Its rings of fire keep coming back.",
-		Color = Color3.fromRGB(255, 214, 120),
-		Kind = "Brazier", Stats = { Health = 8.65e+8, Regen = 0 }, Shelter = false, Snap = false,
-		Style = "Marble",
 	},
 	{
 		Id = "TwinMoonArch", Name = "Twin Moon Arch", Category = "Structure", Chance = 4e+16, World = nil,
@@ -109,13 +82,6 @@ return {
 		Description = "A crystal arch whose blades have swung since before time began.",
 		Color = Color3.fromRGB(52, 44, 92),
 		Kind = "AxeArch", Stats = { Health = 9e+12, Regen = 0 }, Shelter = false, Snap = false,
-		Style = "Crystal",
-	},
-	{
-		Id = "EverflameBrazier", Name = "Everflame Brazier", Category = "Structure", Chance = 8e+23, World = nil,
-		Description = "The first flame, still burning. Its rings of fire sweep the ground clean.",
-		Color = Color3.fromRGB(255, 240, 222),
-		Kind = "Brazier", Stats = { Health = 1.05e+13, Regen = 0 }, Shelter = false, Snap = false,
 		Style = "Crystal",
 	},
 }

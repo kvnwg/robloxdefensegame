@@ -192,7 +192,7 @@ How to test each feature in Studio, moved out of `CLAUDE.md` on 2026-12-15. Add 
 ### No Core (enemies hunt players)
 1. Press Play, start a solo Grasslands run. There is no Core in the plaza; the wave card's bar shows your health (e.g. "100 / 100").
 2. Wave 1: enemies walk in from the gates toward the centre, then chase you. Run somewhere else on the map: they follow (re-pathing around things), and hit you when they reach you (red screen edge, hurt sound, bar drops). Out of combat your health regenerates.
-3. Place a turret: it kills enemies as before. Put a Wooden Fence on an enemy route ~200 studs out: enemies passing within its attract radius stop and attack it. Wall yourself in with structures: enemies attack the structure in their way.
+3. Place a turret: it kills enemies as before. Put a Clay Brick Wall on an enemy route ~200 studs out: enemies passing within its attract radius stop and attack it. Wall yourself in with structures: enemies attack the structure in their way.
 4. Wave 8+: Gnat Swarm flyers fly straight at you and attack. In Haunted Forest ghosts walk straight through walls toward you.
 5. DEBUG > **Hurt me 25%** x3: below 25% health the screen edge pulses and a heartbeat plays. **Kill me** in solo: "You were defeated!" revive card for 12 s, then DEFEATED game over (respawn after it).
 6. SHOP > TEST **Revive**, restart, **Kill me**: you are revived at once with a ForceField ("REVIVED" banner). **Kill me** again: game over (one revive per run).
@@ -608,11 +608,11 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 1. Press Play: the lobby PLAY button, the PLAY menu header and PLAY SOLO show a flat cartoon steel sword (gold guard, brown grip, thick outline), not the fire sword.
 
 ### Sell unused turrets and structures (2026-12-15)
-1. Press Play, PLAY SOLO. From the client command bar give yourself `MeteorHammer`, three `PebbleShooter`, a `RivetGun`, a `StoneKeep`, a `TimberShack` and two `WoodenFence`, about a second apart (`game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "PebbleShooter")`). Place the Meteor Hammer.
+1. Press Play, PLAY SOLO. From the client command bar give yourself `MeteorHammer`, three `PebbleShooter`, a `RivetGun`, a `StoneKeep`, a `LogHut` and two `TimberShack`, about a second apart (`game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "PebbleShooter")`). Place the Meteor Hammer.
 2. Open TURRETS: the bottom-right button reads "Sell 2 unused". Your turret cap is 3: the placed Meteor Hammer, the Rivet Gun and one Pebble Shooter make your lineup, and the other two Pebble Shooters are unused.
 3. Tap it: those two cards get a red outline and the button turns gold, "Confirm: +2 Coins". Wait 4 s: it goes back to grey and the outlines go.
 4. Tap it twice: "Sold 2 items for 2 Coins", the two cards go, and the button reads "None unused", dimmed.
-5. Open STRUCTURES: "Sell 1 unused" (one Wooden Fence: the Stone Keep, the Timber Shack and the other fence are your best 3).
+5. Open STRUCTURES: "Sell 1 unused" (one Timber Shack: the Stone Keep, the Log Hut and the other shack are your best 3).
 
 ### Full bag deletes the weakest item (2026-12-15)
 1. Press Play, PLAY SOLO, pause Auto Roll (AUTO OFF). Give yourself four strong turrets from the client command bar, about a second apart: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "MeteorHammer")`.
@@ -625,7 +625,7 @@ Screenshot each step at desktop size and on Test > Device > iPhone into `docs/de
 1. Press Play, PLAY SOLO. Give yourself a Timber Shack (`GiveItem`, `TimberShack`) and place it on the plaza. Walk inside it.
 2. Spawn goblins and bats from the client command bar: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("SpawnEnemy", "ThistleWalker 20 Spawn1")`, then `"GnatSwarm 10 Spawn1"`.
 3. They crowd around the shack and hit it from outside; none walks or flies through its walls or door. The shack's health bar drops. Once it is destroyed, they come for you.
-4. Place a Wooden Fence across their path: goblins stop at it and chew through it, and bats fly over it.
+4. Place a Clay Brick Wall across their path: goblins stop at it and chew through it, and bats fly over it.
 5. Haunted Forest: ghosts still walk straight through rooms.
 
 ### Rare-pull cutscenes (2026-12-15)
@@ -748,7 +748,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 3. Pick the Keep up: the towers spring back up with dust and a clunk.
 4. Place an Eternity Citadel and another centred on it: the top one stands at 12 studs, the keep and towers under it are cut down.
 5. Stack a Timber Shack across the Hall's two middle rooms. In front of one middle door press **Hit structure 30%**: that room falls and the shack stays up. Do the same on the other side: the shack drops to the ground.
-6. Hall, Keep on it, Wooden Fence on the Keep, Pebble Shooter on a Keep room. Beside the Hall press **Break structure**: the Keep falls with its turret and the fence lands on it again.
+6. Hall, Keep on it, Clay Brick Wall on the Keep, Pebble Shooter on a Keep room. Beside the Hall press **Break structure**: the Keep falls with its turret and the wall lands on it again.
 7. A Pebble Shooter on a Hall tower, then the shack on the Hall a little toward it: the tower is cut down and the turret slides down with it. Pick the shack up: both come back up.
 8. Sunstone Palace on a Timber Shack. Stand inside the shack and START WAVE: monsters walk under the palace and only hit the shack. When the shack goes, the palace falls and blocks them.
 9. Build a stack before wave 25, let the checkpoint save, Kill me, CONTINUE: the stack comes back the same (Stack report before and after).
@@ -879,6 +879,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 7. Range and damage (user asks 2026-12-17, "bigger range for the soldiers to walk up to enemies" and "should also do more damage"): a Footman Hall's soldiers walk out for monsters up to 40 studs from their line (Common 36 … Infinite 56; was 18 … 28) and chase 16 studs past that before walking back (was 8). Its tag and bag card read twice the SQUAD DPS they did (`Data.Barracks.DpsFrac` 1.2, was 0.6), and the 10-second Output totals show about twice the damage at the same wave.
 
 ### War bells and launch pads (2026-12-16)
+(The launch pads were removed on 2026-12-31, D39: skip every step about a Spring Board, a pad or `CometPad`.)
 1. Press Play, PLAY SOLO. DEBUG SetWave 20, START WAVE. From the client command bar give items: `game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", "WatchBell")` (also `ThunderclapBell`, `StarfallBell`, `SpringBoard`, `CometPad`, `StoneKeep`).
 2. Place the Watch Bell on a road about 60 studs out (the ghost shows a 32-stud ring). Every ~6.5 s it swings, a gold ring runs out over the ground, a deep toll sounds and "!" pops over monsters; ground monsters in the ring turn and attack it, flyers don't. Every 5 s the Output prints `[StructureEffectService] Watch Bell (Uncommon) of <you>: rang N times in 5 s, lured M monsters (B bosses briefly), stopped S`. The Thunderclap Bell also stops monsters for half a second; a boss turns for ~1.6 s, then goes on.
 3. Monsters touching a wall attack the wall first; monsters fighting a barracks' soldiers keep fighting them; with two bells they go to the nearer one.
@@ -889,6 +890,7 @@ Full checks: `docs/design-review/roll-gating/BRIEF.md`.
 8. **Every monster thrown** (2026-12-17): put a Spring Board in a busy road in a wave of 300: no ground monster crosses it without being thrown, many at once in a dense pack (step 5 is now "every one, not up to 3"); a thrown monster can't be thrown again for 1 s after it lands. Screenshot of a pad mid-throw with several monsters in the air. Server Heartbeat time stays flat (`Stats` HeartbeatTimeMs before and with the pad).
 
 ### Axe arches, lightning fences, flame braziers (2026-12-16)
+(The braziers were removed on 2026-12-31, D39: skip every step about them.)
 1. Press Play, PLAY SOLO. The Index has 206 items (with the war bells and launch pads).
 2. DEBUG SetWave 20, START WAVE. From the client command bar: `for _, id in ipairs({ "ChoppingArch", "CopperCoilFence", "IronFireBowl" }) do game.ReplicatedStorage.Remotes.DebugRequest:FireServer("GiveItem", id) task.wait(0.35) end` (rarer ones: IronPendulumGate, StormPylons, CinderCleaverArch, AuroraPylons, DragonfireBrazier, TwinMoonArch, StarcurrentFence, EternalPendulum, EverflameBrazier).
 3. Axe arch: place it across a road so the road runs through the opening. The blade swings side to side; monsters walking under it are chopped as the head passes (sparks, a chop, orange numbers). Every 5 s the Output prints `[StructureEffectService] Chopping Arch (Uncommon) of <you>: X damage/s to N monsters, K kills in 5 s`. Monsters walk through the opening and only attack a leg they walk into. Twin Moon Arch and Eternal Pendulum have two blades a quarter swing apart.
@@ -1606,3 +1608,16 @@ indicator shows their blind spots". Tuning: `GameConfig.Placement.Sight`.
     and pausing; a Grizzly Brute walking in under fire; a Wild Boar charging; the crowd at the base; turning the
     camera away and back. Every moving monster steps, its feet keep pace, none slides in a standing pose.
 11. The Output has no errors.
+
+### Boring structures removed (2026-12-31, D39)
+1. Press Play. The Output has no errors. ADMIN > ITEMS, Structures: no Barrel Barricade, Crate Stack, Sandbag Wall, Hay
+   Bale Barricade, Wooden / Rope / Picket Fence, Snowman Sentinel, Tent Camp, no brazier or fire bowl, no launch pad.
+2. INDEX, Structures: none of the 19 has a tile, and the common-pool total is lower. World 1, 2, 3 and 5 exclusives lost
+   one or two each.
+3. Server command bar: `local C = require(game.ReplicatedStorage.Shared.Util.ItemCatalog) local n = 0 for _, i in C.All do
+   if i.Kind == "LaunchPad" or i.Kind == "Brazier" then n += 1 end end print(#C.All, n)` prints `187 0`.
+4. PLAY SOLO and let the 20 free rolls and a few waves of Auto Roll run: none of them lands or flicks past in the ticker.
+5. Old save: edit `ProfileTemplate` for one Play as in `docs/design-review/spike-rings/BRIEF.md` (Checks 3), with
+   `RemovedItemsVersion` 1, `BarrelBarricade` and `SpringBoard` in the Index and in a checkpoint's bag, and a placed `TentCamp`
+   with a Pebble Shooter on its roof. The Output prints "removed items cleared from the save", CONTINUE has no error,
+   the tent is gone and the Pebble Shooter is in the bag. Undo the edit.

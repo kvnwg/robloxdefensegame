@@ -117,32 +117,8 @@ Gadgets.Items = {
 		Description = "A crystal bell under a crown of stars. Nothing nearby can ignore it.",
 		Color = Color3.fromRGB(150, 226, 255), Kind = "Bell", Style = "Crystal",
 	},
-	-- launch pads
-	{
-		Id = "SpringBoard", Name = "Spring Board", Category = "Structure", Chance = 7.5, World = nil,
-		Description = "A plank on big springs. Step on it to fly onto a roof. Monsters get thrown back.",
-		Color = Color3.fromRGB(214, 160, 92), Kind = "LaunchPad", Style = "Wood",
-	},
-	{
-		Id = "CoilPad", Name = "Coil Pad", Category = "Structure", Chance = 1400, World = nil,
-		Description = "Steel coils under a riveted plate. Throws you higher and monsters further.",
-		Color = Color3.fromRGB(82, 172, 236), Kind = "LaunchPad", Style = "Metal",
-	},
-	{
-		Id = "GalePad", Name = "Gale Pad", Category = "Structure", Chance = 650000, World = nil,
-		Description = "A cloud-white pad with a gust trapped inside.",
-		Color = Color3.fromRGB(176, 232, 255), Kind = "LaunchPad", Style = "Sky",
-	},
-	{
-		Id = "EruptionPad", Name = "Eruption Pad", Category = "Structure", Chance = 4.5e7, World = 5,
-		Description = "A vent of living lava. Whatever steps on it goes up.",
-		Color = Color3.fromRGB(255, 118, 46), Kind = "LaunchPad", Style = "Magma",
-	},
-	{
-		Id = "CometPad", Name = "Comet Pad", Category = "Structure", Chance = 4e14, World = nil,
-		Description = "A golden star plate. It throws you like a comet and monsters like pebbles.",
-		Color = Color3.fromRGB(255, 214, 110), Kind = "LaunchPad", Style = "Crystal",
-	},
+	-- (no launch pads any more: user request 2026-12-31, "please remove all boring structures like the barrells and lamps
+	-- and jump pads". Their settings and code above and elsewhere stay unused until the castle rework decides on them.)
 }
 
 return Gadgets

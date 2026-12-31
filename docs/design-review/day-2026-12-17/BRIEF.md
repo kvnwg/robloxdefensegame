@@ -870,6 +870,18 @@ and PhysicsStepTimeMs is not higher; if it is higher, raise `Fx.MonsterWalk.FarD
 going past 5 at 30 fps) and measure again before anything else), and step 10's seven clips. Save the clips (or quick
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
+## Part 21: boring structures removed, ready to sync (added 2026-12-31)
+FIXES line: "please remove all boring structures like the barrells and lamps and jump pads". What went and why: D39 in
+CLAUDE.md. Do Parts 19 and 20 first; where one of their checks uses a removed structure, take another of the same tier.
+
+**Sync** (6 scripts, none new), each from git as it is now:
+- Data: `Structures`, `Traps`, `Gadgets`;
+- Services: `ProgressionService`, `ProfileTemplate`, `RunManager`.
+
+**Check, then move the FIXES line to Done with the proof:** TESTING "Boring structures removed" steps 1 to 5.
+
+Don't build anything from `docs/design-review/castle/PROPOSAL.md`: the user hasn't said yes to it.
+
 ## Last: tell the user
 In plain words:
 - how many old asks Part 1 found, and which;
@@ -898,6 +910,7 @@ In plain words:
   300 monsters (and whether you switched to PerMonster), and the structure health at 0 s and 60 s.
 - for Part 20: what the three sky turrets were (their paths, and where they came from if you can tell), that they are
   deleted and the place saved, any "floating check" warnings you saw, and the rest of Part 20 as it lands.
+- for Part 21: that the 19 structures are gone, and what the old-save check printed.
 - for 20b: how the gamble chip looked after your critique rounds and what you changed, and the two "[WaveGamble]"
   Output lines.
 - for 20c: how the shaded ring looked after your critique rounds and what you changed, where the Archer started firing

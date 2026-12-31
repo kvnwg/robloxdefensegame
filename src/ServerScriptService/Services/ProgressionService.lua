@@ -392,12 +392,13 @@ function ProgressionService:MigrateSoloRecords(player)
 	d.SoloRecordsVersion = 1
 end
 
--- Items taken out of the game (the lanterns, user request 2026-12-16 "remove the fucking lanterns") leave older saves
--- once (RemovedItemsVersion): their entries go from the solo checkpoints' bags and from the Index, and a rarest pull
+-- Items taken out of the game (version 1: the lanterns, user request 2026-12-16 "remove the fucking lanterns"; version 2:
+-- the barrels, crates, fences and other props, the braziers and the launch pads, 2026-12-31 "please remove all boring
+-- structures like the barrells and lamps and jump pads") leave older saves once a version (RemovedItemsVersion): their entries go from the solo checkpoints' bags and from the Index, and a rarest pull
 -- that no longer exists becomes the rarest Index item that does. Checkpoints' placed lists keep theirs (entries there are
 -- referenced by position; PlacementService:Restore skips unknown items), and RestoreCheckpoint skips unknown bag items
 -- anyway, so this only tidies the save.
-local REMOVED_ITEMS_VERSION = 1
+local REMOVED_ITEMS_VERSION = 2
 function ProgressionService:MigrateRemovedItems(player)
 	local d = DataService:GetData(player)
 	if not d or (tonumber(d.RemovedItemsVersion) or 0) >= REMOVED_ITEMS_VERSION then return end
@@ -487,7 +488,7 @@ function ProgressionService:Init()
 	local function onLoaded(player)
 		Wallet.Migrate(player) -- old Cash -> Coins, once (D17)
 		self:MigrateSoloRecords(player)
-		self:MigrateRemovedItems(player) -- lanterns (2026-12-16) out of old checkpoints and the Index, once
+		self:MigrateRemovedItems(player) -- removed items out of old checkpoints and the Index, once a version
 		self:MigrateUpgrades(player)
 		self:EnsureStartDice(player) -- the start dice (Iron equipped, 2026-12-18); the Send below shows them and the Luck
 		self:CheckIndex(player)

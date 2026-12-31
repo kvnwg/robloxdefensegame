@@ -34,8 +34,15 @@ local function loadWith(src, env, debugName)
 	return luau.load(src, { debugName = debugName, environment = setmetatable(env, { __index = _G }) })()
 end
 
-local ItemCatalog = requireInst(shared.Util.ItemCatalog)
 local Gadgets = requireInst(shared.Data.Gadgets)
+-- The launch pads left the game on 2026-12-31 (user request), but their code stays until the castle rework decides on
+-- it. These five stand in for them, so that code is still checked. They go in before ItemCatalog reads the list.
+for _, p in ipairs({ { "SpringBoard", 7.5, "Wood" }, { "CoilPad", 1400, "Metal" }, { "GalePad", 650000, "Sky" },
+	{ "EruptionPad", 4.5e7, "Magma" }, { "CometPad", 4e14, "Crystal" } }) do
+	table.insert(Gadgets.Items, { Id = p[1], Name = p[1], Category = "Structure", Chance = p[2], Description = "",
+		Color = roblox.Color3.fromRGB(214, 160, 92), Kind = "LaunchPad", Style = p[3] })
+end
+local ItemCatalog = requireInst(shared.Util.ItemCatalog)
 local GameConfig = requireInst(shared.Data.GameConfig)
 local LPM = requireInst(shared.Util.LaunchPadMath)
 local PAD, BELL = Gadgets.LaunchPad, Gadgets.Bell

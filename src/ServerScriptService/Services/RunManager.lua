@@ -648,7 +648,7 @@ local DEBUG = {
 	-- fortress stacking checks (docs/design-review/fortress-stacking/BRIEF.md): the structures to stack and a turret
 	StackKit = function()
 		local ItemCatalog = require(game:GetService("ReplicatedStorage").Shared.Util.ItemCatalog)
-		local kit = { "MoonstoneHall", "GraniteKeep", "EternityCitadel", "EternityCitadel", "MagmaRampart", "WoodenFence",
+		local kit = { "MoonstoneHall", "GraniteKeep", "EternityCitadel", "EternityCitadel", "MagmaRampart", "ClayBrickWall",
 			"SunstonePalace", "TimberShack", "PebbleShooter" }
 		for _, p in ipairs(debugPlayers()) do
 			for _, id in ipairs(kit) do

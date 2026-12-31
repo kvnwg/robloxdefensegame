@@ -2,7 +2,7 @@
 Structures data. Array ordered from most common to rarest.
 Tier is derived from Chance (1 in N) via Rarities.FromChance. Chance must be >= 2 to be rollable.
 Fields: Id, Name, Category, Chance, World (nil = every world, number = exclusive to that world), Description, Color (model main color),
-Kind (Wall|Barricade|Room|Platform|Spikes; traps/mines were removed 2026-12-14, lanterns 2026-12-16), Stats = { Health, AttractRadius, Regen }, Footprint (Vector3 studs),
+Kind (Wall|Barricade|Room|Platform|Spikes; traps/mines were removed 2026-12-14, lanterns 2026-12-16, barrels, crates, sandbags, hay, small fences, the snowman and the tent 2026-12-31), Stats = { Health, AttractRadius, Regen }, Footprint (Vector3 studs),
 -- (Regen is 0 everywhere: structures don't heal, user request 2026-12-19 "remove regen on structures"; Util.ItemStats
 -- also gives structures no regen from traits or mutations)
 Shelter (Room only, protects from weather), Snap (Room/Platform snap to neighbors), TurretSlots = { Roof, Wall } (Room only),
@@ -13,26 +13,12 @@ Stats are fixed numbers (about base * Chance^0.45) so older items become obsolet
 
 return {
 	{
-		Id = "WoodenFence", Name = "Wooden Fence", Category = "Structure", Chance = 2.5, World = nil,
-		Description = "A low fence that distracts nearby enemies.",
-		Color = Color3.fromRGB(190, 140, 80),
-		Kind = "Wall", Stats = { Health = 180, AttractRadius = 15, Regen = 0 },
-		Footprint = Vector3.new(8, 4, 1), Shelter = false, Snap = false,
-	},
-	{
 		Id = "TimberShack", Name = "Timber Shack", Category = "Structure", Chance = 4, World = nil,
 		Description = "A cozy little room with space for a turret on top.",
 		Color = Color3.fromRGB(170, 110, 60),
 		Kind = "Room", Stats = { Health = 370, AttractRadius = 0, Regen = 0 },
 		Footprint = Vector3.new(12, 8, 12), Shelter = true, Snap = true,
 		TurretSlots = { Roof = 1, Wall = 2 },
-	},
-	{
-		Id = "HayBaleBarricade", Name = "Hay Bale Barricade", Category = "Structure", Chance = 35, World = 1,
-		Description = "A grassland barricade that enemies love to chew on.",
-		Color = Color3.fromRGB(240, 210, 90),
-		Kind = "Barricade", Stats = { Health = 1200, AttractRadius = 30, Regen = 0 },
-		Footprint = Vector3.new(6, 3, 3), Shelter = false, Snap = false,
 	},
 	{
 		Id = "StoneKeep", Name = "Stone Keep", Category = "Structure", Chance = 85, World = nil,
@@ -123,20 +109,6 @@ return {
 	-- ===== Expansion (Phase 16) =====
 	-- Common
 	{
-		Id = "RopeFence", Name = "Rope Fence", Category = "Structure", Chance = 2, World = nil,
-		Description = "A saggy rope fence that still distracts raiders.",
-		Color = Color3.fromRGB(200, 170, 110),
-		Kind = "Wall", Stats = { Health = 342, AttractRadius = 12, Regen = 0 },
-		Footprint = Vector3.new(8, 4, 1), Shelter = false, Snap = false,
-	},
-	{
-		Id = "CrateStack", Name = "Crate Stack", Category = "Structure", Chance = 3, World = nil,
-		Description = "Stacked crates that enemies can't resist smashing.",
-		Color = Color3.fromRGB(190, 150, 90),
-		Kind = "Barricade", Stats = { Health = 492, AttractRadius = 18, Regen = 0 },
-		Footprint = Vector3.new(5, 3, 3), Shelter = false, Snap = false,
-	},
-	{
 		Id = "LogHut", Name = "Log Hut", Category = "Structure", Chance = 5, World = nil,
 		Description = "A snug log room with room for one turret.",
 		Color = Color3.fromRGB(150, 105, 60),
@@ -166,13 +138,6 @@ return {
 		Kind = "Room", Stats = { Health = 1740, AttractRadius = 0, Regen = 0 },
 		Footprint = Vector3.new(14, 9, 14), Shelter = true, Snap = true,
 		TurretSlots = { Roof = 2, Wall = 2 },
-	},
-	{
-		Id = "BarrelBarricade", Name = "Barrel Barricade", Category = "Structure", Chance = 70, World = nil,
-		Description = "A wall of barrels that draws attackers from afar.",
-		Color = Color3.fromRGB(160, 110, 60),
-		Kind = "Barricade", Stats = { Health = 2030, AttractRadius = 30, Regen = 0 },
-		Footprint = Vector3.new(7, 4, 3), Shelter = false, Snap = false,
 	},
 	-- Rare
 	{
@@ -320,31 +285,6 @@ return {
 	},
 	-- ===== Expansion 2 (weapons removed) =====
 	{
-		Id = "PicketFence", Name = "Picket Fence", Category = "Structure", Chance = 2, World = nil,
-		Description = "White pickets that look nice and distract raiders.",
-		Color = Color3.fromRGB(245, 240, 225),
-		Kind = "Wall", Stats = { Health = 342, AttractRadius = 12, Regen = 0 },
-		Footprint = Vector3.new(8, 4, 1), Shelter = false, Snap = false,
-		Style = "Wood",
-	},
-	{
-		Id = "SandbagWall", Name = "Sandbag Wall", Category = "Structure", Chance = 4, World = nil,
-		Description = "Heavy sandbags that enemies stop to tear apart.",
-		Color = Color3.fromRGB(200, 180, 130),
-		Kind = "Barricade", Stats = { Health = 467, AttractRadius = 26, Regen = 0 },
-		Footprint = Vector3.new(6, 3, 3), Shelter = false, Snap = false,
-		Style = "Wood",
-	},
-	{
-		Id = "TentCamp", Name = "Tent Camp", Category = "Structure", Chance = 30, World = nil,
-		Description = "A canvas tent with a spot for one turret.",
-		Color = Color3.fromRGB(220, 120, 90),
-		Kind = "Room", Stats = { Health = 1.16e+03, AttractRadius = 0, Regen = 0 },
-		Footprint = Vector3.new(12, 8, 12), Shelter = true, Snap = true,
-		TurretSlots = { Roof = 1, Wall = 2 },
-		Style = "Wood",
-	},
-	{
 		Id = "WatchtowerPost", Name = "Watchtower Post", Category = "Structure", Chance = 1.5e+03, World = nil,
 		Description = "A tall wooden deck with a view.",
 		Color = Color3.fromRGB(185, 140, 90),
@@ -368,13 +308,6 @@ return {
 		Kind = "Room", Stats = { Health = 4.42e+04, AttractRadius = 0, Regen = 0 },
 		Footprint = Vector3.new(18, 11, 18), Shelter = true, Snap = true,
 		TurretSlots = { Roof = 2, Wall = 4 },
-	},
-	{
-		Id = "SnowmanSentinel", Name = "Snowman Sentinel", Category = "Structure", Chance = 4e+05, World = 3,
-		Description = "A giant snowman wall that draws in the frostbitten.",
-		Color = Color3.fromRGB(245, 250, 255),
-		Kind = "Wall", Stats = { Health = 8.3e+04, AttractRadius = 54, Regen = 0 },
-		Footprint = Vector3.new(10, 7, 3), Shelter = false, Snap = false,
 	},
 	{
 		Id = "DriftwoodPontoon", Name = "Driftwood Pontoon", Category = "Structure", Chance = 2.5e+05, World = 6,
