@@ -1663,6 +1663,20 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### New turrets: group 3a, second half, the four last Infinites (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3a-5.jpg` to `-7.jpg`. HEALTH slider so high that a horde lives for 20 seconds, by day and by night.
+1. Cards: The Cursor 4T DPS, Pocket Black Hole 8.26T, Instant Replay 35.3T, Boss on a Leash 55.9T.
+2. **The Cursor:** drags a box round a crowd, lifts it, drops it in the bin; who lives climbs out. Every third time it hangs: colours fade, windows pop up and fall like dominoes.
+   A boss is clicked on, never binned.
+3. **Pocket Black Hole:** hops out of the pocket, slurps, gets fatter over three meals, burps out a star. A boss is only squeezed.
+4. **Instant Replay** beside a Castle Giant and a Giant Cat: what they just did happens again as light, where it happened. Alone: monsters run into themselves.
+5. **Boss on a Leash:** beat two different bosses: the pet is the last one, also after leaving and joining again (needs saving, see "Real saving"). Watch whether the boss's parts stay
+   on their joints while it runs, sits and changes size. The bone with its name must not touch the wave card or the roll slot, also on a phone with a notch.
+6. The whole-picture moments: own turret only, never two at once, off with Performance; also at night, in a sandstorm, with the wave clock's red glow and while piloting.
+7. Put a Dragon Egg, a Giant Cat and a Snow Globe down, look away in the middle of their shows and back: every show goes on (this was a bug).
+8. Frame time with all four against 300 monsters, desktop and phone, and with Performance on.
+9. **Sounds** (`Cursor...`, `Hole...`, `Replay...`, `Pet...`): picked by name only, the user judges.
+
 ### Piloting a turret its own way (2026-12-31, D27)
 Look: `docs/design-review/piloting/*.jpg`. Turrets from ADMIN > ITEMS.
 1. **Snowball Roller**, solo, E beside it: the camera goes behind the snowman (no first person, no crosshair). Bottom middle 1.5x with a bar, gold keys MOUSE STEER and CLICK BURST,
