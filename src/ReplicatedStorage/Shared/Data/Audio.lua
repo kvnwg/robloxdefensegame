@@ -405,6 +405,15 @@ Audio.Sfx = {
 	WeatherWind  = { Id = id(137418155440140), Volume = 0.75, Speed = 1.2, Pitch = 0.06, Gap = 0.4 }, -- wind gust: and out
 	WeatherBolt  = { Id = id(9114277757), Volume = 0.6, Speed = 0.75, Pitch = 0.1, Gap = 0.08, Layer = "WeatherBoom" }, -- Electric Zaps 12 (PSE), lower
 	WeatherBoom  = { Id = id(9043342211), Volume = 0.55, Speed = 1.4, Pitch = 0.1, Gap = 0.15 },    -- SUB BOOM, quick: thunder
+	CopycatFly    = { Id = id(137081214744553), Volume = 0.4, Speed = 0.85, Pitch = 0.08, Gap = 0.2, Pool = 3 },   -- whoosh: off it goes
+	CopycatStroke = { Id = id(137418155440140), Volume = 0.6, Speed = 1.5, Pitch = 0.05, Gap = 0.2, Pool = 3 },    -- wind gust, quick: the brush over the lane
+	CopycatSplash = { Id = id(9125640290), Volume = 0.75, Speed = 0.7, Pitch = 0.05, Gap = 0.2, Layer = "CopycatThud", Pool = 3 }, -- magic poof, low: a bucket of paint
+	CopycatThud   = { Id = id(1837830640), Volume = 0.45, Speed = 1.3, Gap = 0.2, Pool = 3 },                        -- mid boom, under it
+	CopycatClonk  = { Id = id(9125819208), Volume = 0.45, Speed = 1.15, Pitch = 0.05, Gap = 0.2, Pool = 3 },        -- metal clang: and the bucket after it
+	CopycatWhirl  = { Id = id(81200237742121), Volume = 0.5, Speed = 1.15, Gap = 0.3, Pool = 2 },                    -- spin chime: it paints like mad
+	CopycatBecome = { Id = id(9125640290), Volume = 0.6, Speed = 1.15, Gap = 0.3, Layer = "CopycatTada", Pool = 2 }, -- magic poof: the picture gets up
+	CopycatTada   = { Id = id(9116394545), Volume = 0.45, Speed = 1.1, Gap = 0.3, Pool = 2 },                        -- magic glows, over it
+	CopycatDab    = { Id = id(15675055424), Volume = 0.22, Speed = 1.3, Pitch = 0.12, Gap = 0.2, Pool = 2 },         -- cute pop: a dab
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

@@ -245,5 +245,104 @@ section("WeatherJar", "you pick the weather", function()
 	end
 end)
 
+section("Copycat", "it becomes its neighbour", function()
+	local W = fresh()
+	local dps, A = W.DpsOf("Copycat"), W.Catalog.Get("Copycat").Act
+	local list = crowd(W, 30, dps * 1e4)
+	local me = W.Turret1("Copycat", { Z = 3 })
+	local function is() return me.Model:GetAttribute("Copy") end
+	steps(W, 8)
+	ok(is() == nil and (W.Said.Stroke or 0) >= 3 and (W.Said.Bucket or 0) >= 1, "alone it paints")
+	local function does(seconds) -- its share of its own DPS, whatever it is; the neighbours' hits don't count
+		local got, hurt = 0, W.Enemy.Damage
+		function W.Enemy:Damage(m, amount, source)
+			local before = m.Health
+			local a, b = hurt(self, m, amount, source)
+			if source and source.Taker == me then got += before - math.max(m.Health, 0) end
+			return a, b
+		end
+		steps(W, seconds)
+		W.Enemy.Damage = hurt
+		return got / seconds / dps
+	end
+
+	-- a poor neighbour first, then one that is nearer
+	local tube = W.Turret1("TubeMan", { X = 14, Z = 3 })
+	W.Said = {}
+	steps(W, 1)
+	ok(is() == "TubeMan", "it is the Tube Man (%s)", tostring(is()))
+	ok(W.Said.Stroke == nil, "and doesn't paint")
+	ok(me.Model:GetAttribute("CopyShow") and me.Model:GetAttribute("CopyShow") ~= me.Model:GetAttribute("ShowId"), "its show has a number of its own")
+	steps(W, 1)
+	local share = does(12)
+	ok(share > 0.75 and share < 1.25, "a Tube Man with the DPS of a Copycat (%.2f)", share)
+	local cat = W.Turret1("GiantCat", { X = -9, Z = 3 })
+	steps(W, 1)
+	ok(is() == "GiantCat", "somebody nearer: now it is that (%s)", tostring(is()))
+
+	-- never a mirror in a mirror
+	local twin = W.Turret1("Copycat", { X = 0, Z = 11 })
+	steps(W, 1)
+	ok(is() == "GiantCat" and twin.Model:GetAttribute("Copy") ~= "Copycat", "two of them don't copy each other (%s, %s)", tostring(is()), tostring(twin.Model:GetAttribute("Copy")))
+	W.Remove(twin)
+
+	-- the neighbours go, one by one
+	W.Remove(cat)
+	steps(W, 1)
+	ok(is() == "TubeMan", "the cat is gone: the Tube Man again (%s)", tostring(is()))
+	W.Remove(tube)
+	W.Said = {}
+	steps(W, 9)
+	ok(is() == nil and me.Model:GetAttribute("CopyShow") == nil and (W.Said.Stroke or 0) >= 3, "nobody there: it paints again (%s)", tostring(is()))
+	for name in pairs(me.Model:GetAttributes()) do ok(name:sub(1, 5) ~= "Copy_", "%s is left behind", name) end
+
+	-- somebody else's, or too far away: no
+	local far = W.Turret1("GiantCat", { X = A.Beside + 8, Z = 3 })
+	steps(W, 1)
+	ok(is() == nil, "too far away to see (%s)", tostring(is()))
+	W.Remove(far)
+
+	-- what the player picks for the real one goes for the picture too
+	local jar = W.Turret1("WeatherJar", { X = 14, Z = 3 })
+	W.Acts:Ask(jar.Owner, jar.Id, "Wind")
+	steps(W, 1)
+	ok(is() == "WeatherJar" and me.Model:GetAttribute("Copy_Weather") == "Wind", "the same weather (%s)", tostring(me.Model:GetAttribute("Copy_Weather")))
+	W.Acts:Ask(jar.Owner, jar.Id, "Snow")
+	ok(me.Model:GetAttribute("Copy_Weather") == "Snow" and jar.Model:GetAttribute("Act_Weather") == "Snow", "both change at once (%s)", tostring(me.Model:GetAttribute("Copy_Weather")))
+	ok(me.Model:GetAttribute("Act_Weather") == nil, "under the name of a copy")
+	W.Remove(jar)
+
+	-- a grown dragon: grown, but no stronger than a Copycat; and the egg isn't touched
+	local egg = W.Turret1("DragonEgg", { X = 14, Z = 3, Entry = { ItemId = "DragonEgg", Act = { W = 50 } } })
+	steps(W, 1)
+	ok(is() == "DragonEgg" and me.Model:GetAttribute("Copy_Form") == egg.Model:GetAttribute("Act_Form"), "as grown as the real one (%s)", tostring(me.Model:GetAttribute("Copy_Form")))
+	steps(W, 1)
+	share = does(14)
+	ok(share > 0.75 and share < 1.25, "with the DPS of a Copycat (%.2f)", share)
+	W.Remove(egg)
+
+	-- a third arm wakes no castle giant
+	local tower = W.Wall({ X = 0, Z = 28, W = 14, H = 21, D = 12 })
+	local a = W.Turret1("CastleGiant", { X = -10.6, Y = 9, Z = 28, Yaw = 90, Host = tower, Mount = { Face = "Left", U = 0, V = 9 } })
+	local b = W.Turret1("Copycat", { X = 10.6, Y = 9, Z = 28, Yaw = -90, Host = tower, Mount = { Face = "Right", U = 0, V = 9 } })
+	steps(W, 2)
+	ok(b.Model:GetAttribute("Copy") == nil or not state(a, "Awake"), "an arm and a picture of an arm are no giant")
+	W.Remove(a)
+	W.Remove(b)
+
+	-- a gunner on it: the cat's paw goes where they point, and they hear of the hits; gone in the middle of it
+	W.Turret1("GiantCat", { X = 14, Z = 3 })
+	steps(W, 3)
+	local there, hits = V3(16, 0, -26), 0
+	for i = 1, 25 do W.Spawn({ Health = dps * 1e4, Speed = 0.001, At = there + V3((i % 5 - 2) * 2, 0, (i // 5 - 2) * 2) }) end
+	W.Turret:SetManned(me, { Firing = true, FireRateMult = 1.5, DamageMult = 1.5, Pick = function() return nil, there end, OnShot = function(_, e) hits += e.Hits end })
+	share = does(8)
+	ok(share > 1.1 and hits > 0, "manned it does more (%.2f, %d hits told)", share, hits)
+	W.Remove(me)
+	W.Said = {}
+	steps(W, 3)
+	clean(W, "copying")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed == 0 and 0 or 1)
