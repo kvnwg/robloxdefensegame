@@ -279,7 +279,7 @@ function SETTLE.Shards(t, c, list, now)
 	end
 end
 
--- The tarred one flares up with everybody round it; other tarred ones among them flare up as well.
+-- The tarred one flares up with everybody round it: a hit at once, and then they burn; other tarred ones among them flare up as well.
 function SETTLE.Flare(t, c, list, now)
 	local S = SET.Flare
 	local hit, order, from = {}, {}, {}
@@ -310,7 +310,11 @@ function SETTLE.Flare(t, c, list, now)
 	for _, x in ipairs(order) do total += hit[x].Real end
 	if total <= 0 then return end
 	local k = math.min(S.Part, c.Left * S.Spend / total)
-	for _, x in ipairs(order) do pay(c, "Flare", hit[x].Who, now, t.Burn, t, x, hit[x].Real * k, S.Over, EXTRA) end
+	for _, x in ipairs(order) do
+		local b, at = hit[x], x.Position
+		if S.Now > 0 then pay(c, "Flare", b.Who, now, t.Hurt, t, x, b.Real * k * S.Now, { Extra = true, From = b.At or at }) end
+		pay(c, "Flare", b.Who, now, t.Burn, t, x, b.Real * k * (1 - S.Now), S.Over, EXTRA) -- (nothing for one that is dead)
+	end
 end
 
 -- The fire is blown on to those behind it.
@@ -398,11 +402,12 @@ function Combos.Carry(t, m, opts, key: string)
 end
 
 ---------------------------------------------------------------- food
--- A monster that burns within r studs of a point, or nil (food beside it goes off: PopcornPot, ChickenCoop, HotPotato).
+-- A monster that burns within r studs of a point, or nil (food beside it goes off: PopcornPot, ChickenCoop, HotPotato). Somebody else's
+-- fire: what a hot potato lit itself doesn't count.
 function Combos.FireAt(t, point: Vector3, r: number)
 	local now = os.clock()
 	for _, x in ipairs(t:Near(point, r)) do
-		if Combos.CoatOf(x, now) == "Burning" and not x.Gone then return x end
+		if Combos.CoatOf(x, now) == "Burning" and not x.Gone and x.CoatBy ~= t.Item.Id then return x end
 	end
 	return nil
 end

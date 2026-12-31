@@ -37,16 +37,18 @@ Combos.Purse = {
 Combos.SetOff = {
 	-- heavy on ice: shards hit everybody round it (nobody there: it takes them itself)
 	Shards = { Part = 0.5, Radius = 6, IcedRadius = 11, Spend = 0.3 },
-	-- fire on tar: it flares up, over everybody round it; whoever is tarred as well flares up too, Chain of them at most
-	Flare = { Part = 0.5, Radius = 6, Over = 4, Spend = 0.5, Chain = 10 },
+	-- fire on tar: it flares up, over everybody round it; whoever is tarred as well flares up too, Chain of them at most. Tar comes seldom, so
+	-- it takes nearly all there is in the purse; Now = this share at once, the rest burns Over seconds
+	Flare = { Part = 1, Radius = 6, Now = 0.5, Over = 3, Spend = 0.85, Chain = 10 },
 	-- wind on fire: it blows on to the next To behind it
 	Gust = { Part = 0.6, To = 2, Radius = 11, Over = 3, Spend = 0.4 },
 	-- lightning on wet: the hit once more on top
 	Bolt = { Part = 1, Spend = 0.6 },
-	-- food beside a fire goes off at once: this much on top (the acts that have food: t:Fire)
-	Food = { Part = 0.5, Reach = 6, Spend = 0.5 },
+	-- food beside somebody else's fire goes off at once: this much on top (the acts that have food: t:FireAt, t:Cooked). Reach = studs from
+	-- the fire, Hands = from the potato to who holds it; Rattle = seconds from kernel to kernel, Fuse = of an egg
+	Food = { Part = 0.5, Reach = 6, Spend = 0.5, Hands = 1, Rattle = 0.05, Fuse = 0.15 },
 	-- a thrown monster takes its coat along: whoever is near where it lands gets it too (a fire: Seconds of the thrower's DPS each)
-	Carry = { Radius = 5, To = 3, Seconds = 0.2, Over = 3, Spend = 0.4 },
+	Carry = { Radius = 5, To = 4, Seconds = 0.35, Over = 3, Spend = 0.5 },
 }
 Combos.FireRest = 0.5 -- seconds after a fire dried or thawed a monster until it can catch fire
 
