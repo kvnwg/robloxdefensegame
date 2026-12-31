@@ -26,6 +26,7 @@
 --   k:Lane(CAM, back)  another one, for what goes straight out: along Yaw, looking down at the lane CAM.Ahead studs out, however high it stands
 --   k.Far              these views (and PilotAim's) are tilted and zoomed to fill the picture from the turret, just over the gauge, to the crowd round this
 --                      point (Data.Piloting.Camera.Fill; fov = the widest); a way that has a camera of its own sets it, or nil after one of them: as it says
+--   k.Also             (a way sets it) a second place that mustn't slip under the gauge or out of these views, however near its wall it lies
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -360,6 +361,8 @@ function Kit:_fill(cf: CFrame, fov: number, far: Vector3, size: Vector2, dt: num
 		return math.atan2(at.Y, math.max(-at.Z, 0.1))
 	end
 	local low = up(foot - dir * F.Front * self.Scale)
+	local near = self.Also and math.min(up(self.Also - dir * F.Front), up((self.Spot or far) - dir * F.Front)) -- (at the foot of its wall: lower than itself)
+	if near then low = math.min(low, near) end
 	local high = math.max(up(far + dir * F.Beyond + Vector3.new(0, F.Head, 0)), up(foot + Vector3.new(0, self.Hitbox.Size.Y * 1.25, 0)))
 	local a = 2 * ((PilotHud.Top() or size.Y * 0.7) - F.Gap) / size.Y - 1
 	local small = size.Y < CAM.SmallScreen
@@ -371,6 +374,7 @@ function Kit:_fill(cf: CFrame, fov: number, far: Vector3, size: Vector2, dt: num
 	end
 	local t = most
 	local tilt = (low + math.atan(a * t) + high - math.atan(b * t)) / 2
+	if near then tilt = math.min(tilt, near + math.atan(a * t)) end -- (no room for all of it: the far end goes)
 	local k = (self.FillNow or not self.Tilted) and 1 or 1 - math.exp(-F.Follow * dt)
 	self.FillNow = false
 	self.Tilted, self.Zoomed = (self.Tilted or 0) + (tilt - (self.Tilted or 0)) * k, (self.Zoomed or 0) + (t - (self.Zoomed or 0)) * k
