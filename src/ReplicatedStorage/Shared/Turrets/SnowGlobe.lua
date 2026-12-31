@@ -25,7 +25,7 @@ return {
 		-- piloted (Data.Piloting): you hold it. Put the globe over them, shake it as hard as you can, and bang it down again
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "AIM", Button = "GRAB", Hold = true }, Shake = "SHAKE!",
-			Crowd = 1.05,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.02,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 4.6, Y = 0, Z = 1 },
 			Up = 1.5,             -- seconds they are up in it at most (as their Grit allows); then it goes down by itself
 			Least = 0.32,         -- seconds it takes to come down over them and turn over: nobody can bang it down before that

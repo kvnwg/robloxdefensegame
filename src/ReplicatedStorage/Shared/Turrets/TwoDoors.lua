@@ -32,7 +32,7 @@ return {
 		-- bottom, out at the top: as long as one is over the other they fall round and round, faster and faster. Then pull the blue one away over the others
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "2ND DOOR", Button = "TRAPDOOR" },
-			Crowd = 1.15,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.19,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 4.2, Y = 0, Z = 1 },
 			High = 19,            -- studs over the grass the blue door hangs
 			Fly = 140, Soft = 5,  -- studs a second it follows your pointer; softly over the last studs
