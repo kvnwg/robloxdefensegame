@@ -802,10 +802,29 @@ function EnemyService:AddTargetProvider(provider)
 	table.insert(providers, provider)
 end
 
+-- A lure (Tempt): state.Bait = { Obj = the turret that lures it, At = the point on the ground it goes to, Until }. A target
+-- like any other: the monster walks there and grabs at it. It only hurts the turret when that stands on the ground (up on a
+-- wall there is nothing in reach: what it touches there is the wall, and that comes first anyway).
+local BAIT = {
+	Distance = function(b, g) return flat(b.At - g).Magnitude end,
+	ClosestPoint = function(b) return b.At end,
+	Alive = function(b) return not b.Obj.Dead and os.clock() < b.Until end,
+	Damage = function(b, amount, s)
+		if b.Obj.Blocker and solidProvider then solidProvider.TP.Damage(b.Obj, amount, s) end
+	end,
+}
 local function findTarget(state)
+	local bait = state.Bait
+	if bait and not BAIT.Alive(bait) then state.Bait, bait = nil, nil end
 	for _, p in ipairs(providers) do
 		if not (p.SkipFlying and state.Data.Flying) then
 			local t = p.Find(state)
+			if bait and solidProvider and p == solidProvider.TP then
+				-- as a war bell's: after what it touches, before a decoy and a player in reach; of two calls the nearer one
+				local d = t and p.Distance(t, state.Ground)
+				if t and (d <= (state.Radius or 2) + 0.75 or t == state.LureObj and d < BAIT.Distance(bait, state.Ground)) then return t, p end
+				return bait, BAIT
+			end
 			if t then return t, p end
 		end
 	end
@@ -846,6 +865,28 @@ function EnemyService:Lure(state, obj, untilTime: number, stop: number?, stopImm
 		end
 	end
 	return true
+end
+
+-- A turret that monsters can't resist (the hungry chest): a ground monster goes for the point `at` on the ground by `obj` for
+-- up to `seconds`, whatever it was doing, ranked as a ringing bell (Lure): after a structure it touches and a soldier next to
+-- it, before a player in reach. It pays from the monster's grit (Data.Grit.Lure), so nothing keeps a horde busy for good.
+-- Returns the seconds it goes for it from now: 0 when it can resist. Bosses, Tanks, flyers and ghosts always can.
+function EnemyService:Tempt(state, obj, at: Vector3, seconds: number): number
+	if not enemies[state.Model] or state.Data.IsBoss or state.Data.Flying or state.Phase or not (seconds > 0) then return 0 end
+	if state.NoLure or state.Burrowed or state.Gone or state.Frozen then
+		if state.NoLure and powers and powers.Refused then powers.Refused(state, "Lure") end
+		return 0
+	end
+	local now = os.clock()
+	local cur = state.Bait and BAIT.Alive(state.Bait) and state.Bait or nil
+	if cur and cur.Obj ~= obj and flat(cur.At - state.Ground).Magnitude <= flat(at - state.Ground).Magnitude then return 0 end
+	local had = cur and cur.Until - now or 0
+	local g, cost = gritOf(state, now)
+	local got = Grit.Lure(g, now, waveNow, cost, seconds, had)
+	if got <= 0 then return 0 end
+	state.Bait = { Obj = obj, At = at, Until = now + got }
+	if not cur or cur.Obj ~= obj then state.NextScan = 0 end -- turn at once
+	return got
 end
 
 -- Launch pads (StructureEffectService, Data.Gadgets.LaunchPad): throws a monster from where it stands to `to` (on the

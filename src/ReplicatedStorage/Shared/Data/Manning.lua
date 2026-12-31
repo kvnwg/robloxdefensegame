@@ -93,6 +93,19 @@ Manning.Camera = {
 	CollideMargin = 0.5, -- the eye stays this far in front of a wall behind the turret
 }
 
+-- the human cannonball (an act with Rider in its data: Services.HumanShot): its gunner sits in the barrel and is the shot
+Manning.Ride = {
+	Load = 0.35,      -- seconds after climbing in before it can fire
+	Shield = 1.5,     -- nobody can be hurt in the air, nor for this long after the landing
+	-- a safe landing: the nearest open ground to the aim, tried every Step studs up to Search studs from it
+	Search = 18, Step = 3,
+	Sky = 120,        -- nothing solid may be over it: looked for from this many studs up
+	Climb = 6,        -- the ground there may be this much higher or lower than where you aimed (not up on a rock or a tree)
+	Steep = 0.75,     -- and no steeper than this (the up part of the ground's normal)
+	MaxRadius = 420,  -- studs from the map centre
+	HoldOn = 1.5,     -- seconds clients keep the body at the landing should the server's word come late
+}
+
 -- phones: dragging on the FIRE button also aims (degrees per pixel)
 Manning.Touch = { DragYaw = 0.28, DragPitch = 0.22 }
 

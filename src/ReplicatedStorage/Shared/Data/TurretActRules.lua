@@ -84,6 +84,9 @@ return {
 	-- one kind of a player together pay at most this share of the wave's kill Coins
 	Coins = { WaveShare = 0.1 },
 
+	-- what a player's full bag deleted (t:Junk, the junk cannon): so many are kept for it, newest first in, oldest first out
+	Junk = { Keep = 12 },
+
 	-- what comes out of a turret on its own feet (Services.TurretHelpers: chickens, gnomes)
 	Helpers = {
 		Cost = 0.5,         -- one counts as this much of a soldier in the soldiers' caps (Data.Barracks MaxPerPlayer / MaxPerServer)

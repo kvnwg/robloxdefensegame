@@ -621,7 +621,79 @@ do
 	ok(W3.Acts:Get(o5):Coins(1e6) > 0, "another kind has its own tenth")
 	W3.RunState:SetAttribute("Wave", 26)
 	ok(W3.Acts:Get(o3):Coins(1) > 0 and W3.Coins[1].FromKill == false, "and a new wave a new one")
+	-- sold and placed again it isn't a new one; many small ones add up to no more than the tenth; a second player has their own
+	local function tenth(n)
+		table.clear(W3.Coins)
+		W3.RunState:SetAttribute("WaveLive", false)
+		W3.RunState:SetAttribute("Wave", n)
+		W3.RunState:SetAttribute("WaveLive", true)
+		return CBW.Wave(Worlds.List[1], n) * 0.1
+	end
+	local function paid(who)
+		local s = 0
+		for _, c in ipairs(W3.Coins) do if not who or c.Player == who then s += c.Amount end end
+		return s
+	end
+	for _, n in ipairs({ 1, 10, 60, 99 }) do
+		local most = tenth(n)
+		for _ = 1, 6 do
+			for _ = 1, 400 do W3.Acts:Get(o3):Coins(0.6) W3.Acts:Get(o4):Coins(2) end
+			local entry = o3.Entry
+			W3.Remove(o3)
+			o3 = W3.Turret1(o4.Item.Id, { X = -8, Entry = entry })
+		end
+		ok(paid() <= most + 1 and paid() > most * 0.6, "wave %d: 4800 small finds and 6 sales pay %d of %.1f", n, paid(), most)
+	end
+	local most = tenth(60)
+	W3.Acts:Get(o3):Coins(1e6)
+	local had = paid()
+	most = tenth(60)
+	W3.Acts:Get(o3):Coins(1e6)
+	ok(had > most * 0.9 and near(paid(), had, 1e-9), "the same wave number in another run has its own tenth (%d, %d)", had, paid())
+	local other = H.rbx.Make("Player", "Friend")
+	rawset(other, "UserId", 2)
+	W3.Acts:Get(o4).Owner = other
+	W3.Acts:Get(o4):Coins(1e6)
+	ok(near(paid(other), had, 1e-9) and near(paid(W3.Player), had, 1e-9), "each player has their own tenth (%d)", paid(other))
 	clean(W3, "coins")
+
+	-- what a full bag deletes: oldest first, only the owner's, only so many
+	local a = W3.Acts:Get(o3)
+	a.Owner, W3.Acts:Get(o5).Owner = W3.Player, other
+	ok(a:Junk() == nil, "nothing deleted: nothing to throw")
+	for i = 1, 20 do W3.Acts:Junk(W3.Player, "item" .. i) end
+	ok(W3.Acts:Get(o5):Junk() == nil, "a friend's junk isn't mine")
+	ok(a:Junk() == "item9" and a:Junk() == "item10", "the last 12, oldest first")
+	for _ = 1, 10 do a:Junk() end
+	ok(a:Junk() == nil, "each only once")
+
+	-- the junk cannon: what it is only changes its looks and bounces, never what it does
+	local done = {}
+	for _, bag in ipairs({ {}, { "PebbleShooter" }, { "StoneKeep" }, { "SparkCoil" }, { "HawkEyeSniper" }, { "NoSuchItem" } }) do
+		local W4 = H.World({ Wave = 25, Seed = 3, Player = V3(0, 3, 60), GameConfig = { NewTurrets = true } })
+		local sorts = {}
+		W4.rbx.OnSend = function(name, _, l)
+			for _, msg in ipairs(name == "TurretShow" and l or {}) do if msg[2] == "Fire" then sorts[msg[3]] = true end end
+		end
+		W4.StartTurrets()
+		W4.Turret1("JunkCannon", { X = 0, Z = 0 })
+		local mobs = crowd(W4, 40, 1e12)
+		steps(W4, 20, function() if #bag > 0 then W4.Acts:Junk(W4.Player, bag[1]) end end)
+		local st = W4.Catalog.Get("JunkCannon").Stats
+		local d = lost(mobs) / 20 / (st.Damage * st.FireRate)
+		table.insert(done, d)
+		local names = {}
+		for k in pairs(sorts) do table.insert(names, k) end
+		table.sort(names)
+		table.insert(done, table.concat(names, " "))
+		W4.rbx.OnSend = nil
+		clean(W4, "junk cannon")
+	end
+	local want = { "Boot Clock Pan", "Pebble", "Block", "Cog", "Bomb", "Boot Clock Pan" }
+	for i, name in ipairs(want) do
+		ok(done[i * 2] == name, "junk %d is %s (%s)", i, name, tostring(done[i * 2]))
+		ok(near(done[i * 2 - 1], done[1], 0.03), "%s does as much as the others (%.2f, %.2f)", name, done[i * 2 - 1], done[1])
+	end
 end
 
 ---------------------------------------------------------------- shows
@@ -713,8 +785,12 @@ do
 		W.Turret:SetManned(obj, man)
 		steps(W, 5)
 		aim = V3(0, 1.5, -24)
-		local was = lost(list)
-		steps(W, 14)
+		local was, home = lost(list), {}
+		for _, m in ipairs(list) do home[m] = m.Ground end
+		for _ = 1, 7 do -- (these can't walk: whoever was thrown aside goes back to where the gunner aims)
+			steps(W, 2)
+			for m, at in pairs(home) do if not m.Gone and not m.Knock then m.Ground = at end end
+		end
 		local share = (lost(list) - was) / dps / 14
 		ok(share > 0.7 and share < 2.25 * 1.25 * 1.25 * 1.25, "%s manned does %.2f of its DPS", id, share)
 		W.Turret:SetManned(obj, nil)

@@ -1674,6 +1674,27 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### New turrets: group 2a (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-2a.jpg`, `group-2a-2.jpg`, `group-2a-3.jpg`. On a wall about 8 studs up, HEALTH slider so
+high that a horde lives for 20 seconds.
+1. Cards: Junk Cannon 7.5K DPS, Hot Potato 16.8K, Human Cannonball 42.3K (Epic); Giant Cat 759K, Baby Volcano 1.3M, Hungry Chest 1.78M, Pinball Cannon 2.98M,
+   Party Cake 4.73M (Legendary).
+2. **Junk Cannon:** with a full bag it fires the items the bag deletes, in their rarity's colour; without, boots, pans and clocks.
+3. **Hot Potato:** the monsters throw it to each other, the ticking gets faster, then a bang. A lone boss juggles it.
+4. **Human Cannonball:** E beside it: you sit in the barrel; aim: a ring shows where you land; fire: you fly, slam and stand up with control back, and gold in reach
+   comes to you. Aim at a roof, a wall, water, the map's edge and a hill: you always land on open ground, never stuck. You can't be hurt in the air. Die, sell the
+   cannon or end the run mid-flight: you are never left hanging. Desktop, phone, gamepad; with 2 players the other one sees you fly.
+5. **Giant Cat:** swats, dozes, jumps down on a crowd and goes back to its cushion; those under it that live walk on.
+6. **Baby Volcano** (Volcano): pools stay and burn; every wave it stands its tag's DPS grows (about 1.5x after 8 waves); a CONTINUE keeps it.
+7. **Hungry Chest:** monsters near it leave their way for the gold, not bosses; the jaws close; who still lives is spat out; the dead leave extra gold, at
+   most a tenth of the wave's Coins (two chests of the same player share that tenth).
+8. **Pinball Cannon:** the ball never stops during a wave, bounces off walls and bumpers. About 100 hits a second: frame time, and are the damage numbers too many?
+9. **Party Cake:** one more candle and rocket for every wave stood, at most 20; the rockets play the birthday tune.
+10. Hold a crowd with chest, cat and Disco Ball together at wave 60+: the horde still reaches the walls (Grit).
+11. Man each (E), move, sell, wall side, roof, checkpoint and CONTINUE.
+12. All eight at once against 300 monsters: frame time against the same wave with eight old turrets, desktop and phone.
+13. **Sounds were picked by name only:** the user judges.
+
 ### New turrets: group 2b (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-2b.jpg` and `group-2b-2.jpg`. On a wall about 8 studs up, HEALTH slider so high that a horde lives
 for 20 seconds (they are strong).

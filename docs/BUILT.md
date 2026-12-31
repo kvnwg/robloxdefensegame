@@ -466,6 +466,20 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, group 2a (2026-12-31, in `src/`, not in Studio yet; D40)
+JunkCannon, HotPotato, HumanCannonball (Epic), GiantCat, BabyVolcano (World 5), HungryChest, PinballCannon, PartyCake (Legendary); pictures and critique:
+`castle/turrets/group-2a.jpg`, `group-2a-2.jpg`, `group-2a-3.jpg`, `NOTE.md`. Bench: 0.94 to 1.18 of their DPS on hordes, 0.62 to 0.76 against a lone boss.
+New in the engine (how to use: TURRET-BUILD.md):
+- **The player as the shot** (`t:Ride`, `Act.Rider`; `Services.HumanShot`, `Controllers.HumanShotFx`, `Util.RideMath`, `Data.Manning` Ride; remote `ManRide`):
+  E puts you in the barrel, fire shoots you where you aim. The server picks the nearest safe spot (open ground under the sky, no water, roof or slope, on the
+  map), holds the body until it lands and nothing can hurt you until 1.5 s after.
+- **Lure** (`t:Tempt`, `EnemyService:Tempt`, `Data.Grit` Lure): ranked like a ringing bell (D29), paid from Grit; bosses, Tanks, flyers and ghosts resist.
+- **Your full bag's junk** (`t:Junk`): `RollService:DiscardOverflow` hands over the deleted item's id, at most 12 kept. Looks only: every shot does the same.
+- **Extra Coins** (`t:Coins`): at most a tenth of a wave's Coins for each kind of turret and player, a fresh tenth every wave.
+- **Growing turrets** (`Act.Grow`, waves stood kept in bag and checkpoint): their tag shows the DPS of the moment; fully grown against a crowd Baby Volcano and
+  Party Cake do about 1.4x their card, new ones 0.86x and 0.94x.
+- `shot.Of = n`: a shot that counts as hitting n however many each bounce finds.
+
 ### New turrets, group 2b (2026-12-31, in `src/`, not in Studio yet; D40)
 DiceThrower, WantedPoster, GenieLamp (World 2), GiantBathtub, ShrinkLamp, GraveDigger (Mythic), GhostTrain, SnowGlobe (World 3) (Divine); pictures and
 critique: `castle/turrets/group-2b.jpg`, `group-2b-2.jpg`, `NOTE.md`. Bench: 0.80 to 1.21 of their DPS on hordes, 0.50 to 0.78 against a lone boss.

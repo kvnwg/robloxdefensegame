@@ -199,7 +199,8 @@ if real then
 	local there = here * CF(0, 0, 0) * roblox.CFrame.Angles(0, PI, 0)
 	local step, R = require("./replay")(W, real, { Height = high, Health = tonumber(process.env.HEALTH),
 		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.MOBS or process.env.BOSS), Gap = tonumber(process.env.GAP),
-		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN) })
+		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
+		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES) })
 	onStep = function(t, dt)
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
 			R.Said = R.Got[process.env.SAY]
