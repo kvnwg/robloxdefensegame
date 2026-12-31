@@ -9,7 +9,8 @@
 --   Pool.Give(o)          back to the pool; it can be taken again at once
 --   Pool.Flush()          once a frame, after everything else
 --   Pool.Trim(keep, most)   destroys the free ones above `keep`, at most `most`; right after a Flush
---   Pool.Wrap(part) -> o  a part of someone else's (a merged look): Place it, and Park it instead of giving it back
+--   Pool.Wrap(part) -> o  a part of someone else's (a merged look): Place it, and Park it instead of giving it back, or Scrap
+--                         it: it is destroyed at the end of the frame
 local Pool = {}
 
 local Data = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("CastleParts"))
@@ -18,6 +19,7 @@ local PLAIN, GLOW = (Enum.Material :: any)[Data.Material.Default], (Enum.Materia
 local AWAY = CFrame.new(0, 12000, 0) -- parked parts: far above anything drawn
 local free = {}
 local moveParts, moveTo, moves = {}, {}, 0
+local scrap = {}
 local frame = 0
 local folder
 Pool.Made, Pool.Used, Pool.Plain, Pool.Glow, Pool.Away = 0, 0, PLAIN, GLOW, AWAY
@@ -117,6 +119,10 @@ end
 function Pool.Park(o)
 	Pool.Place(o, AWAY)
 end
+function Pool.Scrap(o)
+	Pool.Place(o, AWAY)
+	scrap[#scrap + 1] = o.P
+end
 
 function Pool.Give(o)
 	Pool.Settle(o)
@@ -133,6 +139,10 @@ function Pool.Flush(): number
 		table.clear(moveParts)
 		table.clear(moveTo)
 		moves = 0
+	end
+	for i = #scrap, 1, -1 do
+		scrap[i]:Destroy()
+		scrap[i] = nil
 	end
 	frame += 1
 	return n

@@ -154,9 +154,13 @@ local function side(add, styleName: string, n: number, s: number, doors, beside,
 	end
 	if name then
 		local turn, x, z = onSide(s, 0, n, n)
-		add(("Side%d_%s_%s_%d"):format(n, styleName, name, v), function()
+		add(("Side%d_%s_%s_%d"):format(n, styleName, name, v), function(pause)
 			local parts = { { Masonry.Corner(styleName) }, { Masonry.Crown(styleName, n) } }
-			for _, b in ipairs(bays) do table.insert(parts, { Masonry.Bay(styleName, b[1], b[2], b[4], b[5], b[6]), 0, b[3] }) end
+			for _, b in ipairs(bays) do
+				if pause then pause() end
+				table.insert(parts, { Masonry.Bay(styleName, b[1], b[2], b[4], b[5], b[6]), 0, b[3] })
+			end
+			if pause then pause() end
 			return together(styleName, { X = n > 18 and { 7, 15 } or { 5, 12 }, Z = {}, Rows = 6 }, parts)
 		end, turn, x, z)
 		return

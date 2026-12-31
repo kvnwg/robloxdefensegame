@@ -397,8 +397,8 @@ if mine(4) then -- what Inside says is what the room is made of: no stone of it 
 					stones += 1
 					local x, y, z, sx, sy, sz = CastleParts.StoneFrame(cubes, n)
 					if math.abs(x) - sx / 2 < hx - E and math.abs(z) - sz / 2 < hz - E and y - sy / 2 < y1 - E and y + sy / 2 > y0 + E then
-						local own = ways and ways.Hatch and st.Role == "Ladder" and x - sx / 2 > ladder[1] - E and z - sz / 2 > ladder[2] - E
-						if ways and ways.Hatch and st.Role == "Beam" then -- the short beam beside the hole: Room keeps it free too
+						local own = ways and ways.Up[1] and st.Role == "Ladder" and x - sx / 2 > ladder[1] - E and z - sz / 2 > ladder[2] - E
+						if ways and ways.Up[1] and st.Role == "Beam" then -- the short beam beside the hole: Room keeps it free too
 							own = own or x - sx / 2 > ladder[1] - 0.75 - E and x + sx / 2 < ladder[1] + E and z - sz / 2 > ladder[2] - 0.75 - E and y - sy / 2 > y1 - TODAY.Beams.Down - E
 						end
 						for _, b in ipairs(TODAY.Beams) do own = own or (z - sz / 2 > b[1] - E and z + sz / 2 < b[2] + E and y - sy / 2 > y1 - TODAY.Beams.Down - E) end

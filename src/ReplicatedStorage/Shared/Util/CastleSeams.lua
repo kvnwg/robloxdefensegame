@@ -68,7 +68,8 @@ local function joined(ix, part, side: number): boolean? -- does a part of its st
 	return nil
 end
 -- the legs of a bridge: under the first and the last of its steps that something lies under; an end that joins a part has an arch
--- there instead
+-- there instead (ARCH cubes long: no leg within it either)
+local ARCH = 7
 local function legsOf(ix, part, joins)
 	local S, below, first, last = B.Shapes[part.Shape], ix.At[part.Level - 1], nil, nil
 	for i = 0, S.Cells[1] / STEP - 1 do
@@ -77,9 +78,16 @@ local function legsOf(ix, part, joins)
 			if below and below[Grid.Key(floor(wx / STEP), floor(wz / STEP))] then first, last = first or i, i end
 		end
 	end
-	local legs = {}
-	if first and not (first == 0 and joins[4]) then table.insert(legs, { first * STEP, 0 }) end
-	if last and not ((last + 1) * STEP == S.Cells[1] and joins[2]) then table.insert(legs, { (last + 1) * STEP, 1 }) end
+	local legs, n = {}, S.Cells[1]
+	local function leg(x, side) -- a pair of legs from x on (side 0) or up to x (1)
+		local from = x - side * LEG
+		local arched = joins[4] and from < ARCH or joins[2] and from + LEG > n - ARCH
+		if not arched and not (legs[1] and from < legs[1][1] + LEG) then table.insert(legs, { x, side }) end
+	end
+	if first then
+		leg(first * STEP, 0)
+		leg((last + 1) * STEP, 1)
+	end
 	return legs
 end
 
