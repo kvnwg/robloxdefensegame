@@ -36,8 +36,10 @@ return function(W, id, o)
 		S.LookRaw(s3(p.X, p.Y, p.Z), s3(d.X, d.Y, d.Z), 50)
 	end
 	local mine = {} -- server monster -> client model
-	local function conv(v)
+	local conv
+	function conv(v)
 		if type(v) ~= "table" then return v end
+		if v.LookVector then return roblox.CFrame.lookAt(conv(v.Position), conv(v.Position + v.LookVector)) end -- (upright ones)
 		if v.X and v.Y and v.Z then return V3(v.X, v.Y, v.Z) end
 		if v.IsA then return mine[v] or false end -- (a monster's model; false: this client hasn't got it)
 		local list = {}
