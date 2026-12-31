@@ -440,6 +440,14 @@ Audio.Sfx = {
 	SaucerDrop   = { Id = id(9119872797), Volume = 0.6, Speed = 1.2, Pitch = 0.08, Gap = 0.15 },     -- Synth Whomps 8 (PSE): they land
 	SaucerMoo    = { Id = id(6875748361), Volume = 0.55, Speed = 0.78, Pitch = 0.03, Gap = 1 },      -- Viking War Horn, slow: MOO
 	SaucerCow    = { Id = id(1837830640), Volume = 0.8, Speed = 1.1, Gap = 0.4, Layer = "SaucerMoo" }, -- BOOM-Mid Boom 04 (APM): a cow lands
+	BearNote     = { Id = id(9116394545), Volume = 0.45, Speed = 1.2, Gap = 0.05, Pool = 4 },        -- Magic Glows Soft Clusters Of Chiming Hits 1 (PSE): a line is drawn (each a little higher)
+	BearStar     = { Id = id(9125640290), Volume = 0.3, Speed = 1.6, Pitch = 0.2, Gap = 0.06, Pool = 4 }, -- Magic Poofs (PSE), fast: a star comes down
+	BearCome     = { Id = id(1846902441), Volume = 0.35, Speed = 1.15, Gap = 1 },                    -- Drama Sting 7, choir (APM): it steps down
+	BearLand     = { Id = id(9119872797), Volume = 0.8, Speed = 0.8, Gap = 0.3, Layer = "BearRoar" }, -- Synth Whomps 8 (PSE), low: four paws at once
+	BearRoar     = { Id = id(9113980319), Volume = 0.8, Speed = 0.62, Pitch = 0.05, Gap = 0.5 },     -- Giant Crab Monster Roar Growl 1 (PSE), slow: a very big bear
+	BearStep     = { Id = id(9119872797), Volume = 0.55, Speed = 1.05, Pitch = 0.08, Gap = 0.2 },    -- Synth Whomps 8 (PSE): a paw
+	BearPound    = { Id = id(1837830640), Volume = 0.9, Speed = 0.8, Gap = 0.4, Layer = "BearNote" }, -- BOOM-Mid Boom 04 (APM), low: both paws
+	BearGone     = { Id = id(9116394545), Volume = 0.6, Speed = 0.8, Gap = 0.5 },                    -- Magic Glows Soft Clusters Of Chiming Hits 1 (PSE), low: only stars are left
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
