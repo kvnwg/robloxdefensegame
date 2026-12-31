@@ -12,8 +12,8 @@
 -- or changes when a section switches), no cube that has gone is, no part is moved twice in one BulkMoveTo, nothing is moved
 -- after it was destroyed, and nothing runs once nothing changes.
 -- The controller works only a few ms a frame and does the rest in the next ones. Its os.clock is made up as well: every look at
--- it costs Options.Look ms (0.05, or 0.6 = a machine that hardly gets anything done), so that never depends on how busy this
--- machine is. A check of what is drawn waits until the part has nothing left to do (right) and fails if that never comes.
+-- it and every property it writes costs a little time (COST), Options.Slow times as much on a slow machine. So how much it gets
+-- done in a frame never depends on how busy this machine is. A check of what is drawn waits until the part has nothing left to do (right) and fails if that never comes.
 -- The times it prints are the controller's own in Lune with plain-Luau vectors (tools/castle/plain_math.luau), no engine
 -- work in them: a guide, not the number the script profiler will show.
 local fs = require("@lune/fs")
@@ -65,8 +65,9 @@ local function check(ok, text)
 end
 
 ------------------------------------------------------------------------------------------ a made-up Roblox
+local COST = { Look = 0.03, Write = 0.002, Move = 0.0005 } -- ms
 local function world(options)
-	local fake, cost = 0, (options.Look or 0.05) / 1000
+	local looks, slow = 0, options.Slow or 1
 	local W = { Now = 0, Moves = 0, Writes = 0, MaxMoves = 0 }
 	local tasks = {}
 	local function Signal()
@@ -288,7 +289,10 @@ local function world(options)
 		ColorSequence = roblox.ColorSequence, NumberSequence = roblox.NumberSequence, NumberRange = roblox.NumberRange,
 		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, Vector2 = roblox.Vector2,
 		Instance = { new = newInstance }, workspace = workspace, task = taskLib,
-		os = { clock = function() fake += cost return fake end }, require = requireNode,
+		os = { clock = function()
+			looks += 1
+			return (looks * COST.Look + W.Writes * COST.Write + W.Moves * COST.Move) * slow / 1000
+		end }, require = requireNode,
 		RaycastParams = { new = function() return {} end }, tostring = tostring,
 		Random = { new = function()
 			local r = {}
@@ -460,7 +464,7 @@ local function look(W, m, colours)
 			found.Seen += 1
 			local k = cubes.SectionOf[s]
 			local l = cubes.Sections[k].Look
-			local whole = rec.Copy[l] or rec.Old[l]
+			local whole = rec.Copy[l]
 			if rec.One[i] == nil and ((whole and whole.Rough) or rec.Sec[k].Mode == "rough" or (st.Hidden and rec.Sec[k].Laid)) then
 				found.Rough += 1
 				if hits(cx, cy, cz, x, y, z, nil, nil, nil, 0.1) == 0 then -- (rough boxes lie back at most 0.4)
@@ -485,6 +489,7 @@ local function look(W, m, colours)
 					found.First = found.First or ("%s at %d,%d,%d (%s)"):format(st.Role, cx, cy, cz, tostring(rec.Sec[k].Mode))
 				elseif c > 1 then
 					found.Doubled += 1
+					found.Twice = found.Twice or ("%s at %d,%d,%d (%s%s)"):format(st.Role, cx, cy, cz, tostring(rec.Sec[k].Mode), one and ", a cube of its own" or "")
 				end
 			end
 		end
@@ -508,7 +513,7 @@ local function right(W, m, label, colours)
 	check(done(W.Recs[m]), label .. ": still not drawn after " .. PATIENCE .. " s")
 	local f = look(W, m, colours)
 	check(f.Missing == 0, ("%s: %d standing cubes aren't drawn right, first %s"):format(label, f.Missing, tostring(f.First)))
-	check(f.Doubled == 0, ("%s: %d cubes drawn twice"):format(label, f.Doubled))
+	check(f.Doubled == 0, ("%s: %d cubes drawn twice, first %s"):format(label, f.Doubled, tostring(f.Twice)))
 	check(f.Ghosts == 0, ("%s: %d cubes drawn that have gone"):format(label, f.Ghosts))
 	return f
 end
@@ -827,7 +832,7 @@ end
 for _, q in ipairs({
 	{ "High", { Level = 10, Baked = true } }, { "Normal", { Baked = true } }, { "Low", { LowFx = true, Baked = true } }, { "Phone", { Phone = true, Baked = true } },
 	{ "Normal", {}, "merged here" }, { "Normal", { NoUnion = true }, "boxes" }, { "Phone", { Phone = true, NoUnion = true }, "boxes" },
-	{ "Phone", { Phone = true, NoUnion = true, Look = 0.6 }, "boxes, slow" }, { "Normal", { Baked = true, Look = 0.6 }, "baked, slow" },
+	{ "Phone", { Phone = true, NoUnion = true, Slow = 5 }, "boxes, slow" }, { "Normal", { Baked = true, Slow = 5 }, "baked, slow" },
 }) do
 	if not mine() then continue end
 	local W = world(q[2])
@@ -909,6 +914,101 @@ for _, q in ipairs({
 	W:Run(W.Data.Pool.TrimAfter + 1)
 	check(W.Controller.Stats().Made == 0, label .. ": parts kept after the clear")
 	clean(W, label)
+end
+
+------------------------------------------------------------------------------------------ 4b. what one sees in between
+-- On a machine 5 times slower a change takes many frames. Until it is ready the part must look as it did: none of what it is
+-- drawn with goes, comes, moves or changes its colour, but for cubes that fall and cubes that land. Then all of it is there at
+-- once: each standing cube is drawn once, none is missing (one would look through the wall), none is there twice (it would
+-- flicker).
+local function lying(W, m, loose, one) -- everything drawn at this part that isn't in the air or a cube of its own: [part] = { cframe, size, color }
+	local rec, all = W.Recs[m], {}
+	for _, o in pairs(rec.One) do one[o.P] = true end
+	for p in pairs(W.Workspace:FindFirstChild("CastleCubes").Raw.Kids) do
+		if p.CFrame and p.CFrame.Position.Y < AWAY and not one[p] and not loose[p] then
+			local at = rec.CF:PointToObjectSpace(p.CFrame.Position)
+			if math.abs(at.X) < 12 and math.abs(at.Z) < 16 then all[p] = { p.CFrame, p.Size, p.Color } end
+		end
+	end
+	return all
+end
+for _, q in ipairs({ { "baked", { Baked = true, Slow = 5 } }, { "boxes", { NoUnion = true, Slow = 5 } }, { "baked, phone", { Baked = true, Slow = 5, Phone = true } }, { "baked, performance", { Baked = true, Slow = 5, LowFx = true } } }) do
+	if not mine() then continue end
+	local W = world(q[2])
+	local loose = {}
+	local fall, fly, give = W.Movers.Fall, W.Movers.Fly, W.Pool.Give
+	W.Movers.Fall = function(o, ...) loose[o.P] = true return fall(o, ...) end
+	W.Movers.Fly = function(o, ...) loose[o.P] = true return fly(o, ...) end
+	W.Pool.Give = function(o) loose[o.P] = nil return give(o) end
+	local fresh, show = {}, W.Draw.Show -- [rec] = what was ready has just been shown
+	W.Draw.Show = function(rec) fresh[rec] = true return show(rec) end
+	local landed = W.Movers.Landed
+	W.Movers.Landed = function(rec, i, o, to) loose[o.P] = nil return landed(rec, i, o, to) end
+	local all = {}
+	for k = 1, 6 do
+		local room = k % 5 < 3
+		table.insert(all, W:Part(room and "Room" or "Wall", ({ "Stone", "Timber", "Sandstone", "Marble" })[k % 4 + 1], k,
+			room and (k % 5 == 0 and "Pointed" or "Flat") or "Battlements", CFrame.new(k * 24 - 84, 0, 0), 1, nil, room and { ({ "", "1", "1,3", "1,2,4" })[k % 4 + 1], k % 5 == 1, k % 4 == 3 } or nil))
+	end
+	until_(W, 120, function() local s = W.Controller.Stats() return s.Parts == 6 and s.Busy == 0 and s.LooksWaiting == 0 end)
+	local was, ones, since, longestWait, shown, held, bad = {}, {}, {}, 0, 0, 0, {} -- ones[m] = the cubes of their own since it was last shown
+	local function wrong(what, m, at, p)
+		if p then at = ("%s, size %s, at %s"):format(p.Name, tostring(p.Size), tostring(W.Recs[m].CF:PointToObjectSpace(p.CFrame.Position))) end
+		bad[what] = bad[what] or { N = 0, First = tostring(at) }
+		bad[what].N += 1
+	end
+	local n = 0
+	local function every()
+		n += 1
+		for k, m in ipairs(all) do
+			local rec = W.Recs[m]
+			if not done(rec) then
+				held += 1
+				since[m] = since[m] or W.Now
+				longestWait = math.max(longestWait, W.Now - since[m])
+				if fresh[rec] then was[m] = nil end -- (and the next change has begun in the same frame)
+				if was[m] then
+					local now = lying(W, m, loose, ones[m])
+					for p, b in pairs(was[m]) do
+						local c = now[p]
+						if not c then wrong("gone before the rest was ready", m, nil, p)
+						elseif c[1] ~= b[1] or c[2] ~= b[2] or c[3] ~= b[3] then wrong("changed before the rest was ready", m, nil, p) end
+					end
+					for p in pairs(now) do if not was[m][p] then wrong("there before the rest was ready", m, nil, p) end end
+				end
+			elseif since[m] or (n + k) % 20 == 0 then -- it has just changed (and now and then one that hasn't)
+				since[m] = nil
+				shown += 1
+				local f = look(W, m, true)
+				if f.Missing > 0 then wrong("cubes missing", m, f.First) end
+				if f.Doubled > 0 then wrong("cubes twice", m, f.Doubled .. ", " .. f.Twice) end
+				if f.Ghosts > 0 then wrong("cubes that have gone", m, f.Ghosts) end
+			end
+			if done(rec) or fresh[rec] then
+				fresh[rec], ones[m] = nil, {}
+				was[m] = lying(W, m, loose, ones[m])
+			end
+		end
+	end
+	for s = 1, 6 do
+		for i, m in ipairs(all) do hurt(m, 1 - 0.15 * s, s // 2 + i) end
+		W:Run(0.2, every)
+	end
+	for _, m in ipairs(all) do m:SetAttribute("Health", 1000) end
+	W:Run(1.2, every)
+	for i, m in ipairs(all) do hurt(m, 0.4, i) end
+	W:Run(1, every)
+	for i, m in ipairs(all) do -- (another doorway, half broken: the old look stays until the new one is ready)
+		if i % 5 < 3 then m:SetAttribute("Open", "1,4") end
+	end
+	W:Run(1, every)
+	for _, m in ipairs(all) do m:SetAttribute("Health", 1000) end
+	W:Run(4, every)
+	for _, what in ipairs({ "gone before the rest was ready", "changed before the rest was ready", "there before the rest was ready", "cubes missing", "cubes twice", "cubes that have gone" }) do
+		check(bad[what] == nil, ("5 times slower, %s, in between: %s, %d times, first %s"):format(q[1], what, bad[what] and bad[what].N or 0, bad[what] and bad[what].First or ""))
+	end
+	check(held > 150, "5 times slower, " .. q[1] .. ": hardly ever behind (" .. held .. "), this shows nothing")
+	print(("5 times slower, %s, 6 parts at once: a change was up to %.2f s in the making; looked %d times while one was, %d times when it was there"):format(q[1], longestWait, held, shown))
 end
 
 ------------------------------------------------------------------------------------------ 5. the admin test itself
