@@ -220,7 +220,7 @@ local function pickFor(m, pos, range, list)
 	local point = ManningAim.Ahead(ManningAim.Point(origin, dir, m.GroundT, A.MaxStuds), pos, dir, 2)
 	if ManningAim.FlatDistance(point, pos) <= range then return nil, point end
 	local obj = m.Obj
-	if (obj.Stats.Splash or 0) > 0 or obj.Item.Hit == "Aura" then
+	if (obj.Stats.Splash or 0) > 0 or obj.Item.Hit == "Aura" or obj.Item.Act then -- (a new turret's act goes to a spot on the ground)
 		local c = ManningAim.ClampFlat(point, pos, range)
 		local hit = workspace:Raycast(Vector3.new(c.X, pos.Y + 60, c.Z), Vector3.new(0, -260, 0), groundParams)
 		return nil, hit and hit.Position or Vector3.new(c.X, pos.Y - 1, c.Z)

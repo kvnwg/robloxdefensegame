@@ -1,0 +1,537 @@
+--!nocheck
+-- act_tests.luau: the rules every new turret plays by (Services.TurretActs, Util.TurretRules, ItemCatalog, ActPath), tested with
+-- made-up acts that try to break them: one that spends everything at once, one that eats monsters, one full of errors.
+--   lune run tools/turrets/act_tests.luau      from the repo root
+local process = require("@lune/process")
+local H = require("./harness")
+local V3 = H.rbx.Vector3.new
+local DT = 1 / 30
+local passed, failed = 0, 0
+local function ok(cond, what, ...)
+	if cond then passed += 1 else
+		failed += 1
+		print("  FAIL " .. what:format(...))
+	end
+end
+local function near(a, b, tol) return math.abs(a - b) <= (tol or 1e-6) * math.max(1, math.abs(b)) end
+local function section(name) print(name) end
+
+local function item(id, act, o)
+	o = o or {}
+	local A = { Every = 1, Range = 60, Full = 5, Lob = true, Tags = { { Key = "Test", Label = "TEST", Detail = "Test", Color = "Grey" } } }
+	for k, v in pairs(act or {}) do A[k] = v end
+	return { Id = id, Name = id, Category = "Turret", Chance = o.Chance or 1000, Description = "Test", Color = H.rbx.Color3.fromRGB(1, 2, 3),
+		Mounts = { "Ground", "Roof", "Wall" }, Act = A }
+end
+-- a world with one made-up turret; act = its act module
+local function world(it, act, o)
+	o = o or {}
+	local list = { it }
+	for _, x in ipairs(o.More or {}) do table.insert(list, x[1]) end
+	local W = H.World({ Wave = o.Wave or 25, Seed = o.Seed or 1, Turrets = list, GameConfig = o.GameConfig, Player = V3(0, 3, 60) })
+	W.Module("ServerScriptService/Services/Acts", it.Id, act)
+	for _, x in ipairs(o.More or {}) do W.Module("ServerScriptService/Services/Acts", x[1].Id, x[2]) end
+	W.StartTurrets()
+	W.Rules = W.req("ReplicatedStorage/Shared/Util/TurretRules")
+	W.DpsOf = function(id) local s = W.Catalog.Get(id).Stats return s.Damage * s.FireRate end
+	return W
+end
+local function steps(W, seconds, fn)
+	for _ = 1, math.floor(seconds / DT + 0.5) do
+		W.Step(DT)
+		if fn then fn() end
+	end
+end
+local function clean(W, what)
+	local p = W.Problems()
+	ok(#p == 0, "%s: %s", what, table.concat(p, " | "))
+end
+-- monsters that stand still in reach
+local function crowd(W, n, health, o)
+	local out = {}
+	for i = 1, n do
+		local s = { Health = health, Speed = 0.001, At = V3(((i - 1) % 10) * 4 - 18, 0, -20 - math.floor((i - 1) / 10) * 4) }
+		for k, v in pairs(o or {}) do s[k] = v end
+		out[i] = W.Spawn(s)
+	end
+	return out
+end
+local function lost(list)
+	local n = 0
+	for _, m in ipairs(list) do n += m.MaxHealth - math.max(m.Health, 0) end
+	return n
+end
+
+---------------------------------------------------------------- the data
+section("numbers and the switch")
+do
+	local W = H.World()
+	local C = W.Catalog
+	local R = W.req("ReplicatedStorage/Shared/Util/TurretRules")
+	local P = W.req("ReplicatedStorage/Shared/Util/TurretPower")
+	local n, old = 0, 0
+	for _, it in ipairs(C.Everything) do
+		if it.Act then
+			n += 1
+			ok(near(it.Stats.Damage * it.Stats.FireRate, R.Dps(it.Chance, it.Rarity, R.Marks(it.Act)), 1e-12), "%s: Damage x FireRate is its DPS", it.Id)
+			ok(near(it.Stats.FireRate, 1 / it.Act.Every), "%s: one act every Every seconds", it.Id)
+			ok(P.Crowd(it) == 1 and near(P.Power(it), it.Stats.Damage * it.Stats.FireRate, 1e-9), "%s: ranked by its DPS alone", it.Id)
+			local q = P.Quirks(it)
+			ok(#q >= 1 and q[1].Label and q[1].Detail and q[1].Color and not q[1].Counted, "%s has a tag without a factor", it.Id)
+			ok(it.Stats.Range > 0 and it.Stats.Health > 0 and it.ModelScale > 0 and it.RoleLabel and it.RoleBlurb, "%s has range, health, size, label", it.Id)
+			ok(C.Get(it.Id) == it and table.find(C.All, it) == nil and table.find(C.PoolForWorld(1), it) == nil, "%s exists but can't be rolled", it.Id)
+			ok(W.req("ServerScriptService/Services/Acts/" .. it.Id).Act ~= nil, "%s has its act", it.Id)
+		elseif it.Category == "Turret" then
+			old += 1
+			ok(table.find(C.All, it) ~= nil, "%s still rolls", it.Id)
+		end
+	end
+	ok(n >= 3 and old == 88, "%d new turrets, %d old ones", n, old)
+	ok(near(C.Get("RockGoat").Stats.Damage * C.Get("RockGoat").Stats.FireRate, 70.33, 1e-3), "RockGoat does 70.33")
+	ok(near(C.Get("SnowballRoller").Stats.Damage * C.Get("SnowballRoller").Stats.FireRate, 481.33, 1e-3), "SnowballRoller does 481.33")
+	ok(near(C.Get("DiscoBall").Stats.Damage * C.Get("DiscoBall").Stats.FireRate, 254e3, 1e-2), "DiscoBall does 254K")
+	local on = H.World({ GameConfig = { NewTurrets = true } }).Catalog
+	for _, it in ipairs(on.All) do ok(it.Category ~= "Turret" or it.Act ~= nil, "switch on: %s is out", it.Id) end
+	ok(on.Get("PebbleShooter") ~= nil or on.Get("MagmaMortar") ~= nil, "switch on: old turrets in old saves still load")
+	local inPool = 0
+	for _, it in ipairs(on.PoolForWorld(1)) do if it.Act then inPool += 1 end end
+	ok(inPool == n, "switch on: %d of %d new turrets roll", inPool, n)
+	-- the crowd factor of a series adds up
+	for _, full in ipairs({ 1, 3, 14 }) do
+		local sum = 0
+		for k = 1, 30 do
+			sum += R.NextFactor(k, full)
+			ok(near(sum, k * R.Factor(k, full), 1e-9), "NextFactor sums up (%d of %d)", k, full)
+		end
+	end
+end
+
+---------------------------------------------------------------- the purse and the hit limits
+section("the purse: a greedy act gets no more than its DPS")
+for _, case in ipairs({ { 1, 1 }, { 5, 5 }, { 40, 5 }, { 40, 40 } }) do
+	local n, full = case[1], case[2]
+	local W = world(item("Greedy", { Every = 0.1, Full = full, Bank = 20 }), { Act = function(t)
+		t:Share(t:Seen(), 100)
+		for _, m in ipairs(t:Seen()) do t:Hurt(m, 100) end
+		t:Blast(V3(0, 0, -20), 60, 100)
+		return 0.1
+	end })
+	local list = crowd(W, n, 1e12)
+	local obj = W.Turret1("Greedy", {})
+	steps(W, 40)
+	local share = lost(list) / W.DpsOf("Greedy") / 41
+	ok(share <= 1.25 + 1e-3 and share > 0.7, "greedy, %d monsters (Full %d): %.3f of its DPS", n, full, share)
+	ok(near(obj.RunStat.Damage, lost(list), 1e-6), "Run Stats counts what landed (%s, %s)", obj.RunStat.Damage, lost(list))
+	clean(W, "greedy")
+end
+do
+	section("hit limits")
+	for _, k in ipairs({ { "Normal", {}, 1.5 }, { "Elite", { Elite = "Armored" }, 3 }, { "Boss", { Boss = true }, 6 } }) do
+		local W = world(item("Slow", { Every = 10, Bank = 20, Full = 1 }), { Act = function(t)
+			local m = t:Pick("First")
+			t.Was = t._purse
+			t.Paid = t:Hurt(m, 20)
+			return 10
+		end })
+		local m = crowd(W, 1, 1e12, k[2])[1]
+		local obj = W.Turret1("Slow", {})
+		steps(W, 9)
+		m.Health = m.MaxHealth
+		local most = 0
+		local before = m.Health
+		steps(W, 15, function()
+			most = math.max(most, before - m.Health)
+			before = m.Health
+		end)
+		ok(near(most / W.DpsOf("Slow"), k[3], 1e-6), "%s: one hit does %.3f s, limit %s", k[1], most / W.DpsOf("Slow"), k[3])
+		local t = W.Acts:Get(obj)
+		ok(near(t.Was - t.Paid, t.Was - k[3] / 1.25, 1e-6), "%s: what the limit cut off stays in the purse (paid %.2f)", k[1], t.Paid)
+		clean(W, "limits")
+	end
+	-- a blast shares: the same for each, what one can't take goes to the others
+	local W = world(item("Blaster", { Every = 5, Bank = 20, Full = 4 }), { Act = function(t)
+		if t._purse < 6 then return nil end
+		t.N = t:Blast(V3(0, 0, -20), 60, 6)
+		return 60
+	end })
+	local list = crowd(W, 4, 1e12)
+	list[5] = W.Spawn({ Health = 1e12, Speed = 0.001, Boss = true, At = V3(0, 0, -30) })
+	local obj = W.Turret1("Blaster", {})
+	steps(W, 12)
+	local d = W.DpsOf("Blaster")
+	ok(W.Acts:Get(obj).N == 5, "the blast hits all five")
+	ok(near(lost(list) / d, 7.5, 1e-6), "6 s over 5 monsters with Full 4 lands 7.5 s (%.4f)", lost(list) / d)
+	for i = 1, 4 do ok(near((1e12 - list[i].Health) / d, 1.5, 1e-6), "each its 1.5 s") end
+	clean(W, "blast")
+	-- a straight line ends at a wall, unless the turret lobs (D38)
+	for _, lob in ipairs({ false, true }) do
+		local L = world(item("Lance", { Every = 1, Lob = lob, Full = 1 }), { Act = function(t)
+			t.Saw = #t:Seen()
+			t:Line(t.Pos, V3(0, t.Pos.Y, -58), 4, 1)
+			return 1
+		end })
+		local front = L.Spawn({ Health = 1e12, Speed = 0.001, At = V3(0, 0, -20) })
+		local behind = L.Spawn({ Health = 1e12, Speed = 0.001, At = V3(0, 0, -45) })
+		L.Wall({ X = 0, Z = -32, W = 30, H = 14, D = 4 })
+		local o = L.Turret1("Lance", {})
+		steps(L, 5)
+		ok(front.Health < 1e12 and (behind.Health < 1e12) == lob, "a line %s", lob and "over the wall hits both" or "stops at the wall")
+		ok(L.Acts:Get(o).Saw == (lob and 2 or 1), "it sees %d", L.Acts:Get(o).Saw)
+		clean(L, "line")
+	end
+	-- overkill hops, and stays under the limits
+	local W2 = world(item("Hopper", { Every = 1, Bank = 20, Full = 1 }, { Chance = 2e6 }), { Act = function(t)
+		t:Hurt(t:Pick("First"), 1.2)
+		return 1
+	end })
+	local dd = W2.DpsOf("Hopper")
+	local weak = crowd(W2, 30, dd * 0.1)
+	W2.Turret1("Hopper", {})
+	steps(W2, 1.2)
+	local dead = 0
+	for _, m in ipairs(weak) do if m.Health <= 0 then dead += 1 end end
+	ok(dead >= 5, "a Legendary's 1.2 s kills %d weak monsters by hopping on", dead)
+	clean(W2, "hops")
+end
+
+---------------------------------------------------------------- taking monsters off the lane
+section("eaten is a hit, not a kill")
+local EATER = { Act = function(t, now)
+	for _, m in ipairs(t:Seen()) do
+		if not t.Mouth and m.Health > 0 then
+			local s = t:Take(m, "Eaten", 5, function(x) t.Out = (t.Out or 0) + 1 t.Mouth = nil t.LastOut = x end)
+			if s > 0 then
+				t.Mouth, t.Longest = m, math.max(t.Longest or 0, s)
+				t:Later(s * 0.5, function()
+					if t.Mouth == m then t:Hurt(m, 3) if m.Health <= 0 then t.Mouth = nil end end
+				end)
+			end
+			break
+		end
+	end
+	return 0.3
+end }
+do
+	local W = world(item("Eater", { Every = 0.3, Full = 1, Bank = 5 }), EATER)
+	local d = W.DpsOf("Eater")
+	local list = crowd(W, 12, d * 10)
+	local boss = W.Spawn({ Health = d * 100, Boss = true, Speed = 0.001, At = V3(0, 0, -12) })
+	local obj = W.Turret1("Eater", {})
+	local t
+	local where = {}
+	for _, m in ipairs(list) do where[m] = m.Ground end
+	local goneLong, now0 = {}, W.Clock()
+	steps(W, 30, function()
+		t = W.Acts:Get(obj)
+		for _, m in ipairs(list) do
+			if m.Gone then
+				goneLong[m] = (goneLong[m] or 0) + DT
+				if goneLong[m] > 2.1 then ok(false, "gone for more than 2 s") goneLong[m] = 0 end
+				local other = W.Enemy:Damage(m, 1, { Player = W.Player })
+				ok(other == false, "nobody else can hurt it in there")
+			else
+				goneLong[m] = 0
+			end
+		end
+	end)
+	ok(boss.Gone == nil and boss.Health == boss.MaxHealth, "the boss is never eaten")
+	ok((t.Out or 0) >= 5, "%d came back out", t.Out or 0)
+	for i, m in ipairs(list) do
+		ok(W.Enemy:IsAlive(m) or m.Health <= 0, "monster %d isn't gone with health left", i)
+		if m.Health > 0 then ok((m.Ground - where[m]).Magnitude < 12, "it is back where it was (%.1f studs off)", (m.Ground - where[m]).Magnitude) end
+		ok(m.MaxHealth - m.Health < d * 10 or m.Health <= 0, "alive or dead by its health")
+	end
+	-- the turret goes while it has one in its mouth
+	local full
+	for _ = 1, 600 do
+		W.Step(DT)
+		if t.Mouth and t.Mouth.Gone then full = t.Mouth break end
+	end
+	ok(full ~= nil, "it has one in its mouth")
+	W.Remove(obj)
+	ok(full and full.Gone == nil and W.Enemy:IsAlive(full) and W.Enemy:GetEnemies()[full.Model] == full, "sold with its mouth full: the monster is back at once")
+	-- the run ends with one inside
+	local obj2 = W.Turret1("Eater", {})
+	for _ = 1, 600 do
+		W.Step(DT)
+		local t2 = W.Acts:Get(obj2)
+		if t2.Mouth and t2.Mouth.Gone then break end
+	end
+	W.Enemy:ClearAll()
+	steps(W, 4)
+	ok(W.Enemy:Count() == 0 and W.Enemy:HeldCount() == 0, "the run ends with one inside: nothing is left behind")
+	clean(W, "eater")
+	-- far too tough for it: nothing dies
+	local T = world(item("Eater", { Every = 0.3, Full = 1, Bank = 5 }), EATER, { Seed = 3 })
+	local tough = {}
+	for i = 1, 40 do tough[i] = T.Spawn({ Health = T.DpsOf("Eater") * 100, Speed = 12, Offset = V3(i % 9 - 4, 0, 0) }) end
+	T.Turret1("Eater", {})
+	steps(T, 60)
+	for i, m in ipairs(tough) do ok(T.Enemy:IsAlive(m) and m.Health > 0, "tough monster %d is alive after a minute", i) end
+	clean(T, "tough")
+end
+
+---------------------------------------------------------------- fire and water
+section("fire and water")
+do
+	local W = world(item("Fire", { Every = 60, Full = 1, Bank = 5 }), { Act = function(t)
+		if t._purse < 4 then return nil end
+		t.Lit = {}
+		for i, m in ipairs(t:Seen()) do t.Lit[i] = t:Burn(m, 1, 3) end
+		return 60
+	end })
+	local list = crowd(W, 2, 1e12)
+	W.Spawn({ Health = 1e9, Speed = 0.001, At = V3(0, 0, -55) })
+	local obj = W.Turret1("Fire", {})
+	steps(W, 5)
+	local d = W.DpsOf("Fire")
+	ok(list[1].Model:GetAttribute("BurnUntil") ~= nil, "clients see it burn")
+	steps(W, 4)
+	ok(near(lost({ list[1] }) / d, 1.25, 1e-6), "a fire of 1 s does its 1 s x1.25 (%.3f)", lost({ list[1] }) / d)
+	local t = W.Acts:Get(obj)
+	-- soaked: put out, the rest comes back, can't be lit again; lightning hits twice as hard
+	t._purse = 5
+	ok(t:Burn(list[2], 2, 4) == true and near(t._purse, 3, 1e-6), "2 s taken from the purse for it")
+	local h = list[2].Health
+	t:Soak(list[2], 3)
+	ok(near(t._purse, 5, 1e-6), "put out before it hurt: all of it comes back (%.2f)", t._purse)
+	ok(list[2].Model:GetAttribute("BurnUntil") == nil and list[2].Model:GetAttribute("SoakUntil") ~= nil, "wet, not burning")
+	ok(t:Burn(list[2], 1, 2) == false, "a wet one doesn't burn")
+	t:Hurt(list[2], 0.4, { Kind = "Lightning" })
+	ok(near((h - list[2].Health) / d, 1, 1e-6), "0.4 s of lightning on a wet one: 0.4 x1.25 x2 = 1 s (%.3f)", (h - list[2].Health) / d)
+	h = list[2].Health
+	t:Hurt(list[2], 2, { Kind = "Lightning" })
+	ok(near((h - list[2].Health) / d, 1.5, 1e-6), "and never over the hit limit")
+	clean(W, "fire")
+end
+
+---------------------------------------------------------------- manning, traits, height
+section("the gunner, traits, height")
+do
+	local function counter() return { Act = function(t)
+		t.Acts = (t.Acts or 0) + 1
+		local m, at = t:Pick("First")
+		t.At = at
+		if m then t:Hurt(m, 1) elseif at then t:Blast(at, 6, 1) end
+		return 1
+	end } end
+	local W = world(item("Gun", { Every = 1, Full = 1, Bank = 3 }), counter())
+	local list = crowd(W, 30, 1e12)
+	local obj = W.Turret1("Gun", {})
+	steps(W, 20)
+	local t = W.Acts:Get(obj)
+	local d = W.DpsOf("Gun")
+	ok(t.Acts >= 19 and t.Acts <= 21, "acts once a second (%d in 20 s)", t.Acts)
+	ok(near(lost(list) / d / 20, 1.25, 0.08), "alone %.2f of its DPS", lost(list) / d / 20)
+	local shots, aim = 0, V3(8, 0, -28)
+	local man = { Firing = false, FireRateMult = 1.5, DamageMult = 1.5, Pick = function() return nil, aim end, OnShot = function(_, s) shots += s.Hits end }
+	W.Turret:SetManned(obj, man)
+	t.Acts = 0
+	steps(W, 5)
+	ok(t.Acts == 0, "waits while the gunner doesn't fire (%d)", t.Acts)
+	man.Firing = true
+	steps(W, 1)
+	t.Acts = 0
+	local before = lost(list)
+	steps(W, 20)
+	ok(t.Acts >= 29 and t.Acts <= 31, "manned: 1.5x as often (%d in 20 s)", t.Acts)
+	ok(near((lost(list) - before) / d / 20, 1.25 * 2.25, 0.08), "manned: 2.25x the damage (%.2f)", (lost(list) - before) / d / 20)
+	ok(t.At == aim and shots > 30, "it goes where the gunner aims, and the hitmarker counts (%d)", shots)
+	ok(t:Manned() == aim, "t:Manned() is the aim")
+	W.Turret:SetManned(obj, nil)
+	steps(W, 1)
+	ok(t:Manned() == nil, "nobody on it")
+	-- a trait and a mutation
+	local sw = W.Turret1("Gun", { Trait = "Swift", Mutation = "Golden", X = 3 })
+	steps(W, 1)
+	local ts = W.Acts:Get(sw)
+	ok(near(ts.Dps, sw.Stats.Damage * sw.Stats.FireRate, 1e-9) and ts.Dps > d * 2, "Golden and Swift count (x%.2f)", ts.Dps / d)
+	ts.Acts = 0
+	steps(W, 20)
+	ok(near(ts.Acts, 20 * sw.Stats.FireRate, 0.06), "Swift acts %.1f times in 20 s (%d)", 20 * sw.Stats.FireRate, ts.Acts)
+	clean(W, "gunner")
+
+	-- where it stands
+	local H2 = world(item("High", { Height = true }), { Act = function() return nil end })
+	local function at(o)
+		local x = H2.Turret1("High", o)
+		H2.Step(DT)
+		return H2.Acts:Get(x), x
+	end
+	local g = at({ X = 100 })
+	ok(near(g.Height, 0) and near(g.Obj.Model:GetAttribute("DpsFactor"), 0.8), "on the ground: 0 studs, x0.8")
+	local tall = H2.Wall({ X = 0, Z = 0, W = 30, H = 24, D = 10 })
+	local roof = at({ X = 0, Y = 24, Host = tall, Slot = 1 })
+	ok(near(roof.Height, 24) and near(roof.Obj.Model:GetAttribute("DpsFactor") or 0, 1.25), "on a 24 stud wall: %.1f studs, x1.25", roof.Height)
+	ok(roof:Edge(V3(0, 0, -1)).Z < -5 and roof:Edge(V3(0, 0, -1)).Y == 0, "it drops things in front of the wall (%s)", roof:Edge(V3(0, 0, -1)).Z)
+	ok(roof:Edge(V3(1, 0, 0)).X > 15, "or beside it")
+	local side = at({ X = 0, Y = 12, Z = -7.5, Host = tall, Mount = { Face = "Front", U = 0, V = 12 } })
+	ok(near(side.Height, 12) and near(side._height, 1.025), "on the side of the wall, 12 up: %.1f studs, x%.3f", side.Height, side._height)
+	ok(side.Foot.Z == -7.5 and side.Foot.Y == 12, "its foot is on the wall's side")
+	local low = H2.Wall({ X = 60, Z = 0, W = 20, H = 8, D = 20 })
+	local up = H2.Wall({ X = 60, Z = 0, W = 8, H = 8, D = 8, BaseY = 8 })
+	up.Host = nil
+	local stack = at({ X = 60, Y = 16, Host = up, Slot = 1 })
+	ok(near(stack.Height, 16) and stack:Edge(V3(0, 0, -1)).Z < -10, "on a stack: past the wide piece under it (%.1f studs, edge %.1f)", stack.Height, stack:Edge(V3(0, 0, -1)).Z)
+	-- bounces: its own building doesn't count, another wall does
+	local other = H2.Wall({ X = 0, Z = -40, W = 30, H = 10, D = 4 })
+	H2.Step(DT) steps(H2, 0.5)
+	local p, n = roof:Bounce(V3(0, 2, -8), V3(0, 0, -1), 100)
+	ok(p and near(p.Z, -38, 1e-3) and near(n.Z, 1), "a flat throw meets the wall at -38 (%s)", p and p.Z)
+	ok(roof:Bounce(V3(0, 12, -8), V3(0, 0, -1), 100) == nil, "over it, nothing")
+	ok(roof:Bounce(V3(0, 2, 0), V3(0, 0, 1), 100) == nil, "its own building doesn't stop it")
+	local way = roof:Path(V3(0, 0, -8), V3(0, 0, -1), 40, 1, 1)
+	ok(#way == 3 and near(way[2].Z, -37, 0.01) and way[3].Z > way[2].Z, "a path bounces back off it (%d corners)", #way)
+	local AP = H2.req("ReplicatedStorage/Shared/Util/ActPath")
+	ok(near(AP.Length(way), 40, 0.01), "and stays 40 studs long (%.2f)", AP.Length(way))
+	ok((AP.At(way, 29) - way[2]).Magnitude < 0.2 and (AP.At(way, 99) - way[3]).Magnitude < 1e-6, "At walks along it")
+	other.Dead = false
+	low.Dead = false
+	H2.Remove(other)
+	steps(H2, 0.5)
+	ok(roof:Bounce(V3(0, 2, -8), V3(0, 0, -1), 100) == nil, "the wall is gone: nothing to bounce off")
+	clean(H2, "height")
+end
+
+---------------------------------------------------------------- waves, saving, Coins
+section("waves, saves, Coins")
+do
+	local log = {}
+	local act = { Start = function(t) t.Fat = 0 end, Act = function() return 1 end,
+		WaveStart = function(t, n) table.insert(log, "start" .. n) t.Fat += 1 t:Grow(t.Fat / 4) end, WaveEnd = function(_, n) table.insert(log, "end" .. n) end,
+		Save = function(t) return { Fat = t.Fat } end, Load = function(t, s) t.Fat = s.Fat t:Grow(t.Fat / 4) end, Stop = function() table.insert(log, "stop") end }
+	local W = world(item("Pig", { Grow = true }), act)
+	W.RunState:SetAttribute("WaveLive", false)
+	local obj = W.Turret1("Pig", {})
+	local t = W.Acts:Get(obj)
+	steps(W, 0.5)
+	ok(near(obj.Model:GetAttribute("DpsFactor"), 0.8) and near(t.Dps, W.DpsOf("Pig") * 0.8), "a grower starts at x0.8")
+	for i = 1, 4 do
+		W.RunState:SetAttribute("Wave", 25 + i)
+		W.RunState:SetAttribute("WaveLive", true)
+		steps(W, 0.2)
+		W.RunState:SetAttribute("WaveLive", false)
+	end
+	ok(table.concat(log, " ") == "start26 end26 start27 end27 start28 end28 start29 end29", "WaveStart and WaveEnd: %s", table.concat(log, " "))
+	ok(t.Waves == 4 and (obj.Model:GetAttribute("DpsFactor") or 1) == 1.25, "full grown after 4 waves: x%s", obj.Model:GetAttribute("DpsFactor"))
+	ok(obj.Entry.Act and obj.Entry.Act.W == 4 and obj.Entry.Act.S.Fat == 4, "kept in its entry")
+	local entry = obj.Entry
+	W.Remove(obj)
+	ok(log[#log] == "stop", "Stop when it goes")
+	-- moved, fallen or out of a checkpoint: a new model with the kept entry
+	local again = W.Turret1("Pig", { Entry = entry })
+	steps(W, 0.1)
+	ok(W.Acts:Get(again).Waves == 4 and W.Acts:Get(again).Fat == 4 and again.Model:GetAttribute("DpsFactor") == 1.25, "moved: as grown as before")
+	ok(near(W.Acts:Get(again)._purse, 1, 0.01), "but moving it doesn't fill its purse (%.2f)", W.Acts:Get(again)._purse)
+	local fresh = W.Turret1("Pig", {})
+	steps(W, 0.1)
+	ok(W.Acts:Get(fresh).Waves == 0 and fresh.Model:GetAttribute("DpsFactor") == 0.8, "out of the bag: it starts again")
+	-- placed in the middle of a wave: the wave counts
+	W.RunState:SetAttribute("WaveLive", true)
+	local mid = W.Turret1("Pig", {})
+	steps(W, 0.1)
+	ok(W.Acts:Get(mid).Fat == 1, "placed in the middle of a wave it gets its WaveStart")
+	for _ = 1, 5 do
+		steps(W, 0.1)
+		local e = mid.Entry
+		W.Remove(mid)
+		mid = W.Turret1("Pig", { Entry = e })
+	end
+	steps(W, 0.1)
+	ok(W.Acts:Get(mid).Fat == 1 and W.Acts:Get(mid).Waves == 1, "moving it five times in that wave doesn't make it grow (%d)", W.Acts:Get(mid).Fat)
+	clean(W, "waves")
+
+	local W3 = world(item("Bank", {}), { Act = function() return 1 end }, { More = { { item("Bank2", {}), { Act = function() return 1 end } } } })
+	local o3, o4, o5 = W3.Turret1("Bank", {}), W3.Turret1("Bank", { X = 5 }), W3.Turret1("Bank2", { X = 10 })
+	local CBW = W3.req("ReplicatedStorage/Shared/Util/CoinsByWave")
+	local Worlds = W3.req("ReplicatedStorage/Shared/Data/Worlds")
+	local kills = CBW.Wave(Worlds.List[1], 25)
+	local one = W3.Acts:Get(o3):Coins(1)
+	ok(one >= 0 and one < kills * 0.1, "one monster's worth: %d Coins (the wave pays %d)", one, kills)
+	W3.Acts:Get(o3):Coins(1e6)
+	W3.Acts:Get(o4):Coins(1e6)
+	local sum = 0
+	for _, c in ipairs(W3.Coins) do sum += c.Amount end
+	ok(near(sum, kills * 0.1, 0.02), "two of a kind together pay at most a tenth of the wave: %d of %d", sum, kills)
+	ok(W3.Acts:Get(o5):Coins(1e6) > 0, "another kind has its own tenth")
+	W3.RunState:SetAttribute("Wave", 26)
+	ok(W3.Acts:Get(o3):Coins(1) > 0 and W3.Coins[1].FromKill == false, "and a new wave a new one")
+	clean(W3, "coins")
+end
+
+---------------------------------------------------------------- shows
+section("show messages")
+do
+	local chatty = { Act = function(t)
+		for _ = 1, 4 do t:Show("Spam", V3(1, 2, 3), t:Seen(), "hello", nil, 1.5) end
+		return 0.1
+	end }
+	local W = world(item("Chatty", { Every = 0.1 }), chatty)
+	crowd(W, 30, 1e12)
+	local got, frames, per = 0, 0, {}
+	H.rbx.OnSend = function(remote, stamp, list)
+		if remote ~= "TurretShow" then return end
+		frames += 1
+		local size = 9
+		for _, m in ipairs(list) do
+			got += 1
+			per[m[1]] = (per[m[1]] or 0) + 1
+			ok(type(m[1]) == "number" and m[2] == "Spam", "id and name")
+			ok(#m[4] <= 12 and m[4][1].Name ~= nil and m[4][1].Data == nil, "a list of at most 12 Models")
+			ok(m[6] == false and m[7] == 1.5, "nil arrives as false")
+			size += 11 + 4 + 5 + 13 + (3 + 10 * #m[4]) + 7 + 2 + 9
+		end
+		ok(size <= 800, "a batch of %d bytes", size)
+		ok(type(stamp) == "number", "server time first")
+	end
+	for i = 1, 12 do W.Turret1("Chatty", { X = i * 4 - 24 }) end
+	steps(W, 10)
+	ok(got > 100, "%d messages in %d batches", got, frames)
+	for id, n in pairs(per) do ok(n <= 15 * 11, "turret %d: %d messages in 10 s", id, n) end
+	local sent = 0
+	H.rbx.OnSend = function(remote) if remote == "TurretShow" then sent += 1 end end
+	rawset(W.Root, "Position", V3(0, 3, 900))
+	steps(W, 0.5)
+	sent = 0
+	steps(W, 2)
+	ok(sent == 0, "nobody within 600 studs: nothing is sent (%d)", sent)
+	H.rbx.OnSend = nil
+	clean(W, "shows")
+end
+
+---------------------------------------------------------------- the example in TURRET-BUILD.md "Writing an act"
+section("the example in the contract")
+do
+	local doc = require("@lune/fs").readFile("docs/design-review/castle/TURRET-BUILD.md")
+	local code = doc:match("```lua\n(.-)```")
+	local pop = require("@lune/luau").load(code, { debugName = "Popgun" })()
+	local W = world(item("Popgun", { Every = 1.2, Blast = 7, Fly = 0.6 }), pop)
+	local list = crowd(W, 20, 1e12)
+	local obj = W.Turret1("Popgun", {})
+	steps(W, 40)
+	local share = lost(list) / W.DpsOf("Popgun") / 41
+	ok(share >= 0.75 and share <= 1.25, "it runs and does %.2f of its DPS", share)
+	ok(W.Acts:Get(obj) ~= nil, "and keeps running")
+	clean(W, "example")
+end
+
+---------------------------------------------------------------- an act that breaks
+section("errors stay where they are")
+do
+	local W = world(item("Broken", {}), { Start = function() error("start") end, Act = function() error("act") end, Step = function(t) return t.Nothing.Here end,
+		WaveStart = function() error("wave") end, Stop = function() error("stop") end, Save = function() error("save") end },
+		{ More = { { item("Fine", {}), { Act = function(t) t.Acts = (t.Acts or 0) + 1 return 1 end } }, { item("NoAct", {}), { Act = function() return "soon" end } } } })
+	crowd(W, 3, 1e9)
+	local bad, fine = W.Turret1("Broken", {}), W.Turret1("Fine", { X = 5 })
+	W.Turret1("NoAct", { X = 9 })
+	steps(W, 10)
+	ok(W.Acts:Get(fine).Acts >= 9, "the others go on (%d)", W.Acts:Get(fine).Acts)
+	W.Remove(bad)
+	local n, most = 0, 0
+	for _, c in pairs(W.Warnings) do n += 1 most = math.max(most, c) end
+	ok(n >= 5 and most == 1, "each error is reported once (%d kinds, at most %d times)", n, most)
+	ok(next(H.rbx.Errors) == nil, "and none gets out")
+end
+
+print(("%d passed, %d failed"):format(passed, failed))
+process.exit(failed == 0 and 0 or 1)

@@ -1,0 +1,242 @@
+--!nocheck
+-- film.luau: plays a turret's real show in the pretend client of world.luau, with goblins that the real EnemyAnimController and
+-- TurretFx.Held pose, and writes what is on screen at a few moments for preview.js (view "film"). From the repo root:
+--   lune run tools/turrets/film.luau out.json RockGoat [second second ...]
+-- A scene below stands in for the server's act: it sends the messages, moves the goblins and writes their HoldKind.
+--   lune run tools/turrets/film.luau out.json Real:RockGoat [second second ...]
+-- "Real:<Id>" needs no scene: the turret's own act fights a small horde (replay.luau). For every new turret.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local W = require("./world")
+local ShowMath = W.Shared("Util", "ShowMath")
+local ActPath = W.Shared("Util", "ActPath")
+local V, CF = roblox.Vector3.new, roblox.CFrame.new
+local PI = math.pi
+
+local function hold(m, kind, seconds)
+	m:SetAttribute("HoldUntil", W.Now + seconds)
+	m:SetAttribute("HoldKind", kind)
+end
+
+-- { Scene = what preview.js builds, At = seconds to draw, Setup() -> fn(t, dt) }
+local SCENES = {}
+
+-- goblins that walk at the wall
+local function crowd(spots, from, gap)
+	local list = {}
+	for i, x in ipairs(spots) do list[i] = { M = W.Monster(V(0, 0, 0)), X = x, Z = from - i * gap } end
+	return list
+end
+
+SCENES.RockGoat = {
+	At = { 0.28, 0.42, 0.52, 0.8, 1.25, 1.75 },
+	Scene = { wall = { -18, 18, 9, 1.8, 6 }, cam = { 25, 13, -29 }, at = { 0, 5.4, -9.5 }, fov = 38, hero = { -8, 9, 5, 0.3 } },
+	Setup = function()
+		local goat, item = W.Place("RockGoat", CF(0, 9, 4.4))
+		local A = item.Act
+		local list = crowd({ -0.4, 2.4, -3.4, 0.6, 3.6, -2.2, 1.8 }, -7, 3.4)
+		local from, way = V(0, 11.6, 2.4), { V(0.2, 0, -13), V(0.6, 0, -32) }
+		local air, high = 0.42, 3.5
+		local roll = 2 * ActPath.Length(way) / A.RollSpeed
+		local wound, thrown
+		return function(t, dt)
+			if t >= 0.1 and not wound then
+				wound = t
+				W.Send(goat, "Butt", way[1], A.Windup)
+			end
+			if wound and not thrown and t >= wound + A.Windup then
+				thrown = t
+				W.Send(goat, "Rock", from, air, high, way, roll)
+			end
+			for _, g in ipairs(list) do
+				if thrown and t > thrown + air and not g.Hit then
+					local u = math.min((t - thrown - air) / roll, 1)
+					local at = way[1]:Lerp(way[2], u * (2 - u))
+					if (at - V(g.X, 0, g.Z)).Magnitude < A.Radius + 1 then
+						g.Hit = true
+						hold(g.M, "Slip", 1.1)
+					end
+				end
+				if not g.Hit then g.Z += 5 * dt end
+				W.Go(g.M, V(g.X, 0, g.Z), PI)
+			end
+		end
+	end,
+}
+
+SCENES.SnowballRoller = {
+	At = { 0.16, 0.42, 0.9, 1.4, 1.85, 2.24 },
+	Scene = { cam = { 38, 17, -40 }, at = { 0, 3, -24 }, fov = 50, hero = { -7, 0, 2, 0.3 }, light = { 0, 2, -14, 38 } },
+	Setup = function()
+		local turret, item = W.Place("SnowballRoller", CF(0, 0, 0))
+		local A = item.Act
+		local list = crowd({ 0, 1.2, -1, 3.8, 0.5, -5, 1, -1.2, 0.4 }, -8, 3)
+		local from, way = V(0, 2.3, -3.1), { V(0, 0, -4.4), V(0, 0, -4.4 - 36) }
+		local falls, r, picked, sent, burst = 0.25 + math.sqrt(2.3 / 60), A.Radius, 0, nil, false
+		return function(t, dt)
+			if t >= 0.1 and not sent then
+				sent = t
+				W.Send(turret, "Roll", 1, from, falls, way, A.Speed)
+			end
+			local d = sent and (t - sent - falls) * A.Speed or -1
+			local z = way[1].Z - math.max(d, 0)
+			for _, g in ipairs(list) do
+				if d >= 0 and not g.In and not burst and (V(g.X, 0, g.Z) - V(0, 0, z)).Magnitude < r + 0.8 then
+					g.In = true
+					picked += 1
+					r = math.min(r + A.Wider, A.RadiusMax)
+					hold(g.M, "Gone", 2)
+					W.Send(turret, "Pick", 1, { g.M }, r)
+				end
+				if g.In and not burst then g.Z, g.X = z, 0 elseif not g.In then g.Z += 5 * dt end
+				if not (g.In and burst) then W.Go(g.M, V(g.X, 0, g.Z), PI) end
+			end
+			if not burst and d >= 36 then
+				burst = true
+				local n = 0
+				for _, g in ipairs(list) do
+					if g.In then
+						n += 1
+						W.Go(g.M, V(math.cos(n * 1.9) * 4, 0, z + math.sin(n * 1.9) * 4), PI + n)
+						g.M:SetAttribute("HoldKind", nil)
+						g.M:SetAttribute("HoldUntil", W.Now)
+					end
+				end
+				W.Send(turret, "Burst", 1, V(0, r, z), A.Burst + A.BurstGrow * picked, picked)
+			end
+		end
+	end,
+}
+
+SCENES.DiscoBall = {
+	At = { 0.1, 1.2, 2.9, 3.15, 3.5, 4.1 },
+	Scene = { wall = { -18, 18, 9, 3, 6 }, cam = { 34, 19, -48 }, at = { 0, 9, -14 }, fov = 44, hero = { -11, 9, 6, 0.3 }, light = { 0, 4, -12, 46 } },
+	Setup = function()
+		local turret, item = W.Place("DiscoBall", CF(0, 9, 6))
+		local A = item.Act
+		local floor = V(0, 0, -22)
+		local list, dropped, beat = {}, false, 0.1
+		for i = 1, 14 do
+			list[i] = { M = W.Monster(V(0, 0, 0), 0, { Size = i == 5 and 1.6 or 1 }), X = ({ -8, -3.5, 1, 6, 0, 9, -10, -5, 4.5, 8, -1, 3, 13, -14 })[i],
+				Z = ({ -24, -20, -25, -21, -31, -28, -32, -36, -36, -37, -40, -17, -24, -27 })[i] }
+		end
+		turret:SetAttribute("Act_Ball", floor + V(0, A.Hang, 0))
+		turret:SetAttribute("Act_Drop", W.Now + 3)
+		return function(t, dt)
+			if t >= beat then
+				beat += A.Every
+				W.Send(turret, "Beat", 6)
+			end
+			if t >= 3 and not dropped then
+				dropped = true
+				for _, g in ipairs(list) do hold(g.M, "Dance", A.Dance) end
+				W.Send(turret, "Drop", floor, { list[1].M, list[2].M })
+			end
+			for _, g in ipairs(list) do
+				if not dropped then g.Z += 3 * dt end
+				W.Go(g.M, V(g.X, 0, g.Z), PI)
+			end
+		end
+	end,
+}
+
+-- every way of being held, side by side (and a boar on its hind legs is left to Studio)
+SCENES.Held = {
+	At = { 0.1, 0.4, 0.75, 1.3, 1.62, 1.8 },
+	Scene = { cam = { 0, 9, -25 }, at = { 0, 2.2, 1 }, fov = 34, light = { 0, 2, 0, 20 } },
+	Setup = function()
+		local kinds = { "Dance", "Dance", "Dance", "Dance", "Float", "Gone", "Slip", "Sleep", "Stuck", "Bell", "Dizzy", "Shake" }
+		local list, on = {}, false
+		for i, k in ipairs(kinds) do list[i] = { M = W.Monster(V(0, 0, 0)), Kind = k, X = (2.5 - (i - 1) % 6) * 3.9, Z = i > 6 and -3 or 4 } end
+		return function(t)
+			for _, g in ipairs(list) do W.Go(g.M, V(g.X, 0, g.Z), 0) end
+			if not on then
+				on = true
+				for _, g in ipairs(list) do hold(g.M, g.Kind, 1.5) end
+			end
+		end
+	end,
+}
+
+---------------------------------------------------------------- the camera takes it down
+local out, name = process.args[1], process.args[2]
+local real = name:match("^Real:(%w+)$")
+local scene = SCENES[name] or real and { At = { 2, 3, 4, 5, 6, 7 }, Real = real,
+	Scene = { wall = { -18, 18, 9, 0, 6 }, cam = { 33, 19, -44 }, at = { 0, 5, -14 }, fov = 44, hero = { -11, 9, 3, 0.3 }, light = { 0, 4, -14, 46 } } }
+	or error("no scene " .. tostring(name))
+local at = {}
+for i = 3, #process.args do table.insert(at, tonumber(process.args[i])) end
+if #at == 0 then at = scene.At end
+
+local S = scene.Scene
+W.Camera.CFrame = roblox.CFrame.lookAt(V(table.unpack(S.cam)), V(table.unpack(S.at)))
+W.Camera.FieldOfView = S.fov
+local onStep
+if real then
+	local step, R = require("./replay")(W, real, { Height = 9 })
+	onStep = function(_, dt)
+		step(dt)
+		scene.R = R
+	end
+else
+	W.Start()
+	onStep = scene.Setup()
+end
+
+local numbers, parts, frames = {}, {}, {}
+local function comps(cf) return { cf:GetComponents() } end
+local function shot()
+	local list = {}
+	for _, d in ipairs(W.Workspace:GetDescendants()) do
+		if d:IsA("BasePart") and d.CFrame.Position.Y > -500 then
+			local t = 1 - (1 - d.Transparency) * (1 - d.LocalTransparencyModifier)
+			if t < 0.99 and d.Name ~= "Anchor" then
+				if not numbers[d] then
+					table.insert(parts, { k = d.ClassName == "Part" and d.Shape.Name or d.ClassName, cf = comps(d.CFrame), s = { 1, 1, 1 }, c = d.Color:ToHex(), m = d.Material.Name, t = 0, r = d.Reflectance })
+					numbers[d] = #parts - 1
+				end
+				table.insert(list, { numbers[d], comps(d.CFrame), { d.Size.X, d.Size.Y, d.Size.Z }, d.Color:ToHex(), t })
+			end
+		end
+	end
+	local rings, beams, puffs = {}, {}, {}
+	for _, d in ipairs(W.Workspace:GetDescendants()) do
+		if d.ClassName == "CylinderHandleAdornment" and d.Visible then
+			local p = d.CFrame.Position
+			table.insert(rings, { p.X, p.Y, p.Z, d.Radius, d.InnerRadius or 0, d.Color3:ToHex(), d.Transparency })
+		elseif d.ClassName == "Beam" and d.Enabled then
+			local a, b = d.Attachment0.CFrame.Position, d.Attachment1.CFrame.Position
+			table.insert(beams, { { a.X, a.Y, a.Z }, { b.X, b.Y, b.Z }, d.Width0, d.Width1, d.Color.Keypoints[1].Value:ToHex(), d.Transparency.Keypoints[1].Value, d.Transparency.Keypoints[2].Value })
+		end
+	end
+	for i, p in ipairs(W.Puffs) do
+		local k = (W.Now - p.At) / p.Life
+		if k >= 0 and k < 1 and not p.Spark then
+			for n = 1, math.min(p.N, 6) do -- (a guess at Roblox's particles: soft balls drifting off)
+				local a = i * 2.4 + n * 2.1
+				local far = (1 - (1 - k) ^ 2) * p.To * 0.9
+				table.insert(puffs, { p.Pos.X + math.cos(a) * far, p.Pos.Y + 0.3 + (n % 3) * 0.35 * p.To * k, p.Pos.Z + math.sin(a) * far, p.Size + (p.To - p.Size) * k, p.Color:ToHex(), 0.45 + 0.55 * k })
+			end
+		end
+	end
+	table.insert(frames, { parts = list, rings = rings, beams = beams, puffs = puffs })
+end
+
+local start, n = W.Now, 1
+while n <= #at do
+	onStep(W.Now - start, 1 / 60)
+	W.Step(1 / 60)
+	if W.Now - start >= at[n] then
+		shot()
+		n += 1
+	end
+end
+fs.writeFile(out, serde.encode("json", { turrets = {}, film = { scene = S, parts = parts, frames = frames } }))
+local loud = {}
+for _, s in ipairs(W.Sounds) do loud[s.Name] = (loud[s.Name] or 0) + 1 end
+print(name, #frames .. " pictures", #parts .. " parts", #W.Warns .. " warnings", "sounds " .. serde.encode("json", loud))
+if scene.R then
+	print("the act: " .. scene.R.Killed .. " killed", "messages " .. serde.encode("json", scene.R.Got), table.concat(scene.R.Problems(), " | "))
+end

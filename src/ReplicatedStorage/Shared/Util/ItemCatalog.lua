@@ -2,6 +2,9 @@
 -- Adds each item's Rarity (from its Chance), turret role stats (Data.TurretRoles), turret size and design
 -- (Data.TurretDesigns: ModelScale, Design), fortress grids and spiked-ring stats (GameConfig.Placement.Fortress /
 -- GameConfig.Spikes) and builds per-world roll pools.
+-- New turrets (Shared.Turrets, one module each, with an Act instead of a Role): their numbers come from Util.TurretRules.
+-- ById knows every item; All (the pools, the Index, the museum, collection counts) only what is in the game now (InGame:
+-- GameConfig.NewTurrets decides between the old turrets and the new ones); Everything has the rest too (admin).
 -- Group: what the player sees the item as ("Turret" or "Structure"; the old mines were removed 2026-12-14, and
 -- Data.Traps holds structures: axe arches, lightning fences, flame braziers).
 
@@ -142,17 +145,32 @@ end
 
 ItemCatalog.ById = {}
 ItemCatalog.All = {}
+ItemCatalog.Everything = {}
+
+-- Can this item be rolled and collected now? The old turrets or the new ones, never both.
+function ItemCatalog.InGame(item): boolean
+	return item.Category ~= "Turret" or (item.Act ~= nil) == (GameConfig.NewTurrets == true)
+end
 
 -- Axe arches, lightning fences and flame braziers (Data.Traps): their shapes and damage come from Util.TrapRules
 local TrapRules = require(script.Parent:WaitForChild("TrapRules"))
 
-for _, moduleName in ipairs(CATEGORY_MODULES) do
-	local list = require(Data:WaitForChild(moduleName))
+local TurretRules = require(script.Parent:WaitForChild("TurretRules"))
+local lists = {}
+for _, moduleName in ipairs(CATEGORY_MODULES) do table.insert(lists, require(Data:WaitForChild(moduleName))) end
+do -- the new turrets: every module in Shared.Turrets
+	local folder, list = script.Parent.Parent:FindFirstChild("Turrets"), {}
+	for _, m in ipairs(folder and folder:GetChildren() or {}) do table.insert(list, require(m)) end
+	table.sort(list, function(a, b) return a.Chance < b.Chance end)
+	table.insert(lists, list)
+end
+
+for _, list in ipairs(lists) do
 	for _, item in ipairs(list.Items or list) do
 		assert(not ItemCatalog.ById[item.Id], "Duplicate item Id: " .. tostring(item.Id))
 		local rarity = Rarities.FromChance(item.Chance)
 		item.Rarity = rarity.Id
-		if item.Category == "Turret" then applyRole(item, rarity) end
+		if item.Act then TurretRules.Apply(item, rarity) elseif item.Category == "Turret" then applyRole(item, rarity) end
 		item.Group = item.Category
 		if item.Category == "Structure" then
 			applyFortress(item, rarity)
@@ -163,12 +181,14 @@ for _, moduleName in ipairs(CATEGORY_MODULES) do
 		-- Barracks: the building's size by tier, its own trait list and its squad's stats (Util.BarracksMath)
 		if item.Kind == "Barracks" then require(script.Parent:WaitForChild("BarracksMath")).Apply(item, rarity) end
 		ItemCatalog.ById[item.Id] = item
-		table.insert(ItemCatalog.All, item)
+		table.insert(ItemCatalog.Everything, item)
+		if ItemCatalog.InGame(item) then table.insert(ItemCatalog.All, item) end
 	end
 end
 
 -- Rarest first: the order rolls are checked in.
 table.sort(ItemCatalog.All, function(a, b) return a.Chance > b.Chance end)
+table.sort(ItemCatalog.Everything, function(a, b) return a.Chance > b.Chance end)
 
 -- Items rollable in a world: global items plus that world's exclusives. Rarest first.
 local poolCache = {}

@@ -77,6 +77,16 @@ local function node(path, name, parent)
 	local inst
 	inst = setmetatable({ __path = path, Name = name, Parent = parent }, { __index = function(t, k)
 		if k == "WaitForChild" or k == "FindFirstChild" then return function(self, child) return self[child] end end
+		if k == "GetChildren" then
+			return function(self)
+				local out = {}
+				for p in pairs(FILES) do
+					local dir, base = p:match("^(.*)/([^/]+)%.lua$")
+					if dir == path then table.insert(out, self[base]) end
+				end
+				return out
+			end
+		end
 		if isDir then
 			local sub = path .. "/" .. k
 			if DIRS[sub] or FILES[sub .. ".lua"] then

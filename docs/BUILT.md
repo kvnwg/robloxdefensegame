@@ -466,6 +466,24 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, step 1: the engine and the first three (2026-12-31, in `src/`, not in Studio yet; D40, `docs/design-review/castle/TURRET-BUILD.md`)
+Switched off: `GameConfig.NewTurrets = false` (old turrets roll; `ItemCatalog.InGame` / `All` / `Everything`). A new turret is four small modules
+with the same name: `Shared.Turrets.<Id>` (data), `Shared.TurretModels.<Id>` (look), `Services.Acts.<Id>` (what it does), `Controllers.TurretShows.<Id>`
+(what you see). How to write one: TURRET-BUILD "Writing an act" and "Writing a model and a show".
+- **Damage** (`Data.TurretActRules`, `Util.TurretRules`): one DPS from the odds; `Services.TurretActs` pays every hit from the turret's purse (1 s of
+  DPS a second while monsters are in reach) and caps one hit at 1.5 s of DPS a monster (elite 3, boss 6). `Stats.Damage x FireRate` = the DPS, so cards,
+  hotbar and rankings read it like before; `DpsFactor` (model attribute) = growing or standing high.
+- **Grit** (`Data.Grit`, `Util.Grit`, in `EnemyService`): `Hold`, `Move`, `Take`, `Slow`, `Fling`, bells and hit stops all pay from one allowance per
+  monster. This changes the running game too: under steady fire monsters stop less than before, most in late waves.
+- **Shows:** `t:Show(name, ...)` goes to clients in batches (`Remotes.TurretShow`, unreliable); `Controllers.TurretShowController` runs the show with
+  pooled parts (`TurretFx.Stage`, `Pools`) and poses held monsters (`TurretFx.Held`: dance, slip, sleep, gone ...). `Util.ActPath` = the same path on both sides.
+- **Look by rarity:** `Util.TurretKit` builds the blocks and the foot (`Trim`: bare stone, painted band, gold corners from Epic, running lamps from
+  Mythic), size from `TurretActRules.Size`; `ShowByTier` limits how big a show may be. No crystals or halo on new turrets.
+- **Tests** (Lune, no Studio): `tools/turrets/act_tests.luau`, `grit_tests.luau`, `bench.luau all`, `model_tests.luau`, `show_tests.luau` (runs the real acts through the
+  real shows), `dps_table.luau`; pictures: `pictures.sh look|fight <Id>`.
+- For the switch: old entries of the rarest-pull leaderboard number items by their place in `ItemCatalog.All`; the balance model's `HitStopBoss` doesn't
+  know that bosses stop less.
+
 ### Castle rework, step 0: parts made of cubes (2026-12-31, in `src/`, not in Studio yet; `docs/design-review/castle/BUILD.md` part B)
 A test only: ADMIN > TOOLS "Cube test". Walls and rooms made of 2-stud cubes that crumble where they are hit and build back up.
 - `Data.CastleParts`: every number (shapes, 4 styles, timings, caps per quality, the test's layout). `Util.CastleParts`: the maths with no

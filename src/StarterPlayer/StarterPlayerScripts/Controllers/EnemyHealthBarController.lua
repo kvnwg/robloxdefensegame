@@ -11,6 +11,7 @@ local GameConfig = require(RS.Shared.Data.GameConfig)
 
 local SHOW_DISTANCE = (GameConfig.HealthBars and GameConfig.HealthBars.EnemyShowDistance) or 150
 local EASE = 12 -- higher = faster catch-up
+local HOLD_KIND = require(RS.Shared.Data.TurretShow).Attr.Kind -- "Gone": eaten or lifted by a turret, nothing to show
 
 local GREEN = Color3.fromRGB(110, 235, 90)
 local YELLOW = Color3.fromRGB(255, 210, 70)
@@ -51,6 +52,7 @@ function EnemyHealthBarController:Start()
 			local elite = model:GetAttribute("Elite")
 			local always = boss or (type(elite) == "string" and elite ~= "")
 			gui.Enabled = (always or (f < 0.999 and hp > 0)) and model:GetAttribute("Burrowed") ~= true
+				and model:GetAttribute(HOLD_KIND) ~= "Gone"
 			if math.abs(bar.Shown - f) > 0.001 then
 				moving[model] = bar
 			end
@@ -68,6 +70,7 @@ function EnemyHealthBarController:Start()
 		model:GetAttributeChangedSignal("MaxHealth"):Connect(update)
 		model:GetAttributeChangedSignal("Elite"):Connect(update)
 		model:GetAttributeChangedSignal("Burrowed"):Connect(update)
+		model:GetAttributeChangedSignal(HOLD_KIND):Connect(update)
 		model.AncestryChanged:Connect(function()
 			if not model.Parent then
 				moving[model] = nil

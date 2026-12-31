@@ -326,6 +326,7 @@ local function fallNow(model)
 end
 
 local function die(model)
+	if model:GetAttribute("HoldKind") == "Gone" then hideOriginal(model) return end -- (eaten: it died in there, TurretFx.Held)
 	local pause = killFlash(model)
 	if not pause then
 		fallNow(model)

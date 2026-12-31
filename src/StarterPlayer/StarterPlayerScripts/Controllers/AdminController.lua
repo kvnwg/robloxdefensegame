@@ -406,7 +406,7 @@ local function buildItems(page)
 	local c1 = card(page, 1, nil, nil)
 	local l1 = line(c1, 1)
 	local kindW = 128
-	local search = input(l1, 1, UDim2.new(1, -(kindW * 3 + GAP * 3 + SLACK), 0, H), "Search " .. #ItemCatalog.All .. " items")
+	local search = input(l1, 1, UDim2.new(1, -(kindW * 3 + GAP * 3 + SLACK), 0, H), "Search " .. #ItemCatalog.Everything .. " items")
 	local kindBtns = {}
 	local rebuild
 	for i, k in ipairs(KINDS) do
@@ -472,7 +472,7 @@ local function buildItems(page)
 		end
 		local tier = tiers[tierIdx]
 		local shown, total = 0, 0
-		for _, item in ipairs(ItemCatalog.All) do
+		for _, item in ipairs(ItemCatalog.Everything) do
 			local okKind = (kind == "All" and (item.Category == "Turret" or item.Category == "Structure")) or item.Category == kind
 			if okKind and (not tier or item.Rarity == tier.Id)
 				and (query == "" or string.find(string.lower(item.Name), query, 1, true)) then

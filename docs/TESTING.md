@@ -1521,7 +1521,11 @@ there's a 5 minute cooldown on the gamble". Tuning: `GameConfig.WaveGamble` (rul
 4. After about 1.6 s the chip is grey with "4:58" counting down. A tap shakes it no with the soft error sound; nothing
    else happens.
 5. A new admin run at wave 13, "Gamble: ready now", "Gamble: lose next", two taps: "−10 WAVES" in red, the glass
-   shatter, a heavy buzz and a shake; the card counts down to WAVE 2, START WAVE 3.
+   shatter, a heavy buzz and a shake; the card counts down to WAVE 2, START WAVE 3. Nothing gives the result away
+   while the coin spins (film it and step through the frames): the health bar keeps its old numbers until the card
+   shows the new wave, no red screen edge (Roblox's own health overlay is off, `PolishFxController`), and the result
+   chip reads "−10 WAVES" from its first frame (after a win through the chip it once showed "+5 WAVES" in red for a
+   frame). The hover tip goes away on the first tap.
 6. Leave and come back while it counts down: with real saves (published, Studio access to API services on) Stop and
    Play again; else Test > Clients and Servers: close the player's window and add a player to the same server. In a new
    admin run at wave 13 the chip shows the countdown where it was, not 5:00.
@@ -1641,6 +1645,27 @@ Rooms in this test are solid boxes and monsters walk through the parts; doors, j
 8. Stand on a wall that isn't breaking: you don't fall through.
 9. The 60 parts again during a wave with about 300 monsters: at most 3 ms over the same wave without them.
 10. "Cube test: clear"; then start the test again and end the run: everything goes both times and the `[Cubes]` lines stop.
+
+### New turrets: engine and the first three (2026-12-31, D40)
+Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/design-review/castle/turrets/engine-3.jpg`.
+1. Start the game: no error, no "infinite yield"; old turrets roll, place and shoot as before; no new turret rolls or shows in the Index.
+2. ADMIN > ITEMS, search "Rock Goat", "Snowball Roller", "Disco Ball": each shows its picture and one DPS (70, 481, 254K). Bag, hotbar and
+   turret card show that DPS, no "x5.3", and their tag; the card has no fire rate.
+3. Grasslands, wave 5, Rock Goat on the ground: it butts boulders that bounce, roll into monsters and break. Put it on a high wall: the
+   DPS on its tag goes up (0.8x on the ground to 1.25x from 24 studs) and the boulders go further.
+4. Snowball Roller: the ball grows with each monster it picks up and bursts at the end.
+5. Disco Ball: it flies out over the crowd, its beams burn what they sweep over, and on the drop everyone in the light dances, then walks on.
+6. What you see is where it hits: numbers pop up where the boulder, the ball and the beams are, not beside them.
+7. Damage dealt over a wave with enough monsters (HEALTH slider x10) divided by the seconds monsters were in reach: 0.75 to 1.4 of the DPS
+   on its tag.
+8. No instant kill: HEALTH slider x50, any of the three: no hit takes a whole monster.
+9. Not too strong: wave 60, six Disco Balls and two war bells: monsters keep coming and reach the walls, a boss never stands still for
+   long. A monster that shrugs it off shakes for a moment.
+10. Place each on the ground, a roof and a wall side; man each (E): the act goes where you aim; move, sell, pick up; leave at a checkpoint
+    and CONTINUE: they are back.
+11. Phone emulator and Settings > Performance: you can tell the three apart from 45 studs.
+12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
+    script on the server; nothing left hanging in the air after the wave.
 
 ### Turrets on the sides and tops of structures (2026-12-31, castle build part A)
 Items from ADMIN > ITEMS during a run: small = Pebble Shooter, middle = Hornet Swarm Hive, big = Omega Paradox Engine. All steps on desktop, then 2 to 6 and 9 on the phone emulator (finger drag from the hotbar, and tap then PLACE).

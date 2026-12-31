@@ -1,0 +1,35 @@
+-- TurretShow: the client side of the new turrets (Controllers.TurretShowController and its Folder TurretFx): who is posed how
+-- often, how many loose things there may be, and how a held monster looks. What each rarity may show is TurretActRules.ShowByTier.
+return {
+	-- a turret is posed every frame up to Near studs from the camera, FarHz times a second up to Far, and not at all past it
+	-- or when it is out of view (then only its throws go on)
+	Near = 90,
+	Far = 260,
+	FarHz = 15,
+	ThrowFar = 340,        -- things in the air are drawn up to here
+
+	LowShare = 0.4,        -- Settings > Performance: this much of every budget
+	MaxThrows = 60,        -- things flying or rolling at once, all turrets together (Low: x LowShare)
+	MaxCubes = 160,        -- single cubes (s:Cube) at once, all turrets together
+	MaxBeams = 40,         -- beams of light at once, all turrets together
+	SpareProps = 12,       -- thrown things of one kind kept for the next throw
+
+	-- the running lamps on the foot of a Mythic or rarer turret (TurretKit:Trim)
+	Lamps = { Hz = 7, Dim = 0.55 }, -- steps a second; how dark the others are
+
+	-- What the server writes on a monster (docs/design-review/castle/TURRET-BUILD.md, "Show messages"). The only place these
+	-- names are written on the client.
+	Attr = { Kind = "HoldKind", Until = "HoldUntil", Shrug = "ShrugAt", Burn = "BurnUntil", Soak = "SoakUntil" },
+
+	-- How held monsters look (Controllers.TurretFx.Held). Times in seconds, lengths x the monster's size, angles in degrees.
+	Held = {
+		In = 0.16, Out = 0.2,       -- easing into and out of the pose
+		BeatsPerSecond = 2,         -- one beat for every dancer (and the disco), counted from server time
+		Unknown = "Stuck",          -- a kind this client doesn't know is shown as this one
+		GoneMax = 2.6,              -- a monster hidden longer than this is shown whatever the server says
+		BackSeconds = 0.5,          -- the tumble it comes back with
+		BackHigh = 1.6,
+		ShrugSeconds = 0.35, ShrugBy = 0.13,
+		Marks = 14, MarkHz = 4, MarkRadius = 120, -- burning and soaked monsters: how many, how often, how near
+	},
+}
