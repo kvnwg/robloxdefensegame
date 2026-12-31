@@ -1663,6 +1663,21 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### New turrets: group 3b, second half (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b-4.jpg`, `group-3b-5.jpg`, `group-3b-6.jpg`. On a wall about 8 studs up, HEALTH slider so high that a horde
+lives for 20 seconds, by day and by night.
+1. Cards: Moon Winch 142B DPS, Land Whale 293B, Flying Saucer 1.01T, Star Bear 1.98T (Cosmic), Playtime 17T (Infinite).
+2. **Moon Winch:** the rabbit runs, the moon comes down on its chain and lands on them; at night it is bigger and gives light. It hides those behind it for about a second at most.
+3. **Land Whale:** a hump runs under the lane, then it jumps out of the ground across it. Nothing is left in the ground, also on slopes.
+4. **Flying Saucer:** beams up at most 9, drops them on the ground again (never into a wall); now and then a cow. Flyers too.
+5. **Star Bear:** a bear is drawn between stars on a piece of night, steps down and walks the lane.
+6. **Playtime:** the face over the horizon: does it look right against the real hills, fog and rifts from all four sides, or is it behind a hill? The hand with dinosaur, car, aeroplane
+   and blocks; a boss gets poked. The crayon frame: only on the owner's screen, under the HUD, clear of a phone's notch, not with Performance on.
+7. Stand in the lane under the whale, bear and moon: they turn to glass on your screen, the others see them solid.
+8. From the wall behind each one, desktop and phone: you still see the crowd. Sell or move each in the middle of its show: nothing is left. Man each (E).
+9. Frame time with all five against 300 monsters, desktop and phone, and with Performance on.
+10. **Sounds were picked by name only:** the user judges.
+
 ### The switch from the old turrets to the new ones (2026-12-31, D40; only once a brief part turns it on)
 1. Before: a solo run with old turrets on the ground, on a roof and on a wall's side, a checkpoint (wave 25), then stop. Keep that save.
 2. `GameConfig.NewTurrets = true`, join: no old turret in the bag, Index, museum, ADMIN > ITEMS, hotbar or on the board. The TURRETS button shows the Frog King, desktop and phone.

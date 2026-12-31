@@ -301,3 +301,46 @@ yet**, and not heard.
 The card's buttons (44 px) for the weather and for moving the second door, with a thumb; placing the second door on a hill, next to a building and
 with no room; the face that wakes in a real tower of the castle; the dragon's round over a big castle and what the camera makes of it; frame time
 with a Copycat beside the biggest shows; every sound (all from the game's own list: `Giant...`, `Door...`, `Dragon...`, `Weather...`, `Copycat...`).
+
+# Group 3b, second half: four Cosmics and an Infinite (2026-12-31)
+`group-3b-4.jpg` (real sizes beside a Common and a Celestial, the phone, Playtime), `group-3b-5.jpg` (Playtime's crayons, a boss, two at once,
+Moon Winch) and `group-3b-6.jpg` (Land Whale, Flying Saucer, Star Bear, and what you see when you stand in the lane), from the game's own
+scripts outside Studio. **Not seen in Studio yet**, and not heard. The crayons are drawn over a picture with the script's own strokes.
+
+## Is it another league than a Celestial?
+- A Celestial lays something over the field in front of the castle. A Cosmic comes from outside it: the moon over the horizon, a whale out of
+  the ground, a saucer out of the sky, a bear out of the stars. Each is 34 to 50 studs of one thing, not more things.
+- Playtime (Infinite) is the horizon itself: a child's face as big as a hill looks over it, 235 studs out, and its arm reaches over the whole
+  lane. It plays with the monsters: a dinosaur, a car, an aeroplane they ride on, a tower of blocks. When the tower falls it thumps the table
+  and draws on your screen with crayons for a second (edges and corners only, under the HUD, your own turret only, not with Performance on).
+
+## What the rounds changed
+- **Moon Winch.** 1: the moon landed on the wall, the frame hid the rabbit from behind: it comes down in front of the wall, an open frame. 2 (by
+  night): dark eyes on a bright moon: they shine; it sees stars. 3: reads from the horizon to the landing. 4: it lay in the way too long: it
+  lies there a third less.
+- **Land Whale.** 1: from the wall its tail filled the picture: it jumps across the lane or towards the castle. 2: no face from the front, a
+  jagged line at its mouth: eyes forward, lips that stand out, lower jumps. 3: reads from everywhere.
+- **Flying Saucer.** 1: small far out, its pilot lost in the dome, nothing stayed where it had been: 42 studs wide, clearer glass, a crop
+  circle. 2: its lights sat where nobody under it sees them: round the edge. 3: a thinner beam, so the tool reads.
+- **Star Bear.** 1: the idea held, the first bear didn't (a heap of glass boxes with a cat's ears): built again, nearly solid night, a hump, a
+  low head, small stars all over. 2: round ears, a paler muzzle. 3: by night the best of the Cosmics. 4 (beside the others): the turret was
+  smaller than a Celestial: the cub stands on more books, and four stars with lines between them hang over it.
+- **Playtime.** 1: the biggest thing in the game from the first picture, and it hides nobody; the arm on the turret stood up like a chimney, the
+  crown was cut off. 2: its hand came down on the castle, the tower hid the crowd at its foot, shut eyes were bare squares: hand and tower
+  farther out, laughing eyes. 3: reads by day and by night. 4: its finger missed the boss, the dinosaur jumped on empty grass: it presses on
+  the boss's head, and each jump is chosen as it goes.
+- **Two at once.** A painted copy of the child stood in the child, Star Bear's night could too: what stands on the horizon now stands side by
+  side (`s:Horizon`).
+- **Standing in the lane.** The bear walking over you blacked out the screen: what is bigger than you and comes close turns to glass on your own
+  screen (`a.Clear`: bear, whale, moon, the child's toys).
+
+## Known
+- Seen from the wall the moon hides who is behind it for about a second when it has landed, the whale for about half a second, and Playtime's
+  tower a strip ten studs wide for about two seconds.
+- Moon Winch moves up to 164 parts in its busiest frame (chain, stones and what it throws up); the others stay under 150.
+- On a gun the crowd games of Playtime stay where you point, so it gains 1.57 of the 2.25 (Star Bear 1.75, Flying Saucer 1.77).
+
+## Still to look at in Studio
+The face and the piece of night against real hills, fog and the rifts (225 to 235 studs out: do they stand on the horizon, or behind a hill?);
+the crayons on a real screen and on a phone's notch; everything on low graphics; the moon's light by night; the glass effect while you
+run; every sound.

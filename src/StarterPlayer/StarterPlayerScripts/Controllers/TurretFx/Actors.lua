@@ -50,8 +50,20 @@ function Actors.New(build, item, mutation: string, size: number)
 	return a
 end
 
+-- a.Clear = { At = its middle (in the prop), R = studs }: whoever stands closer to that than R sees through it, so a bear that walks over
+-- you in the lane doesn't black out your screen. Nobody else sees a difference.
+local SEE = 0.82 -- how much, right beside it
+local function clearer(a, k)
+	k = math.floor(k * 8 + 0.5) / 8 * SEE -- (in steps: written only when it changes)
+	if k == (a.Through or 0) then return end
+	a.Through = k
+	for _, e in ipairs(a.Parts) do e.Part.LocalTransparencyModifier = k end
+end
+
 function Actors.Free(a)
 	if not live[a] then return end
+	clearer(a, 0)
+	a.Clear = nil
 	live[a] = nil
 	count -= 1
 	local keep = #a.Pool < Cfg.SpareActors
@@ -152,7 +164,12 @@ end
 
 ---------------------------------------------------------------- every frame
 function Actors.Step(parts, cframes)
-	for a in pairs(live) do pose(a, parts, cframes) end
+	local eye = workspace.CurrentCamera.CFrame.Position
+	for a in pairs(live) do
+		pose(a, parts, cframes)
+		local c = a.Clear
+		if c and a.CF then clearer(a, math.clamp((c.R - (a.CF * c.At - eye).Magnitude) / (c.R * 0.3), 0, 1)) end
+	end
 	for r in pairs(ropes) do poseRope(r, parts, cframes) end
 end
 

@@ -466,6 +466,15 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, group 3b, second half (2026-12-31, in `src/`, not in Studio yet; D40)
+MoonWinch, LandWhale, FlyingSaucer, StarBear (Cosmic), Playtime (Infinite); pictures and critique: `castle/turrets/group-3b-4.jpg`, `-5.jpg`, `-6.jpg`, `NOTE.md`. 50 of the 54 are
+built. Bench: 0.82 to 1.07 of their DPS on hordes, 0.59 to 0.72 against a lone boss; nobody gone with health left.
+- **Playtime:** a child's face as big as a hill over the horizon (235 studs out), its hand plays with the monsters; a crayon frame on the owner's screen for a second when the tower
+  falls (`TurretFx.Crayon`, `s:Screen`; never with Settings > Performance, at most once in 40 s). The **Moon Winch**'s moon is a quarter bigger at night.
+- Client: `s.Big` (a show goes on while its far-off thing is in view), `s:Horizon(dir, half)` (things on the horizon stand side by side), `a.Clear` (something huge that comes close
+  turns to glass on your own screen). `NIGHT=1 tools/turrets/pictures.sh` films by night.
+- The Moon Winch moves up to 164 parts for a moment.
+
 ### Wave gamble as a fight, and monsters from one side (2026-12-31, in `src/`, not in Studio yet; D37, D41)
 - **Wave gamble as a fight** (43d1944; replaces the 2026-12-19 coin flip): `GameConfig.WaveGamble`, `Util.WaveGambleRules`, `Services.WaveGamble` (Jump, Beat, Lost, checkpoint hold),
   `RunManager` loseJump, `CombatService:BackToSpawn`, `ProgressionService` OwnCheckpoint and PutCheckpoint; RunState `GambleWave/From/Back/Step/At/Hold`. Drawing

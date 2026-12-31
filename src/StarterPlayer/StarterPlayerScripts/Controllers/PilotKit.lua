@@ -1,0 +1,463 @@
+-- PilotKit: you on a turret that is played its own way (user request 2026-12-31: "each turret has a different way the player pilots it";
+-- contract: docs/design-review/piloting/PLAN.md, numbers: Data.Piloting and the turret's Act.Pilot). ManningController gets you on and
+-- off (D27) and hands over to this when the turret has a way: Controllers.TurretPilots.<Id>. This has the camera, the pointer (mouse, thumb,
+-- sticks, A / D), the button, the sending (Services.PilotService) and the screen (PilotHud); the way says what they mean.
+--
+-- A way: { Start(k), Step(k, dt) -> camera CFrame, field of view, the point that must stay in sight; Press(k), Release(k, held), Stop(k),
+--   On = { <Show message> = fn(k, args...) } }   On gets the server's messages for this turret first; true = "I have shown that already"
+-- What it works with, k:
+--   k.S, k.Show        the turret's stage (TurretFx.Stage) and its show module; k.A, k.P = Item.Act and Act.Pilot; k.Foot, k.Scale
+--   k.Yaw, k.Pitch     where you look (radians; Pitch 0 = level); k.Lever = -1 to 1; k.X, k.Y = the pointer the server gets:
+--                      Yaw and Lever set it by themselves, for Pointer = "Point" the way says k:Point(x, z) (studs from its foot)
+--   k.Held, k.HeldAt   the button; k:Let() = it goes up by itself; k.Playing = you did something in the last 3 seconds
+--   k.Skill            how good you are (0 to 1, the server's); k.Now = server time of this frame; k.Range = the turret's, in studs
+--   k:Do(name, ...)    plays the show's own handler here and now, before the server knows
+--   k:Kick(pitch, roll, back)  a blow to the camera (degrees, degrees, studs); k:Punch(degrees) the lens, wider; both die down
+--   k:Cut(seconds)     the camera goes over from where it is to what Step says from now on in so many seconds
+--   k:Aim(point)       the gun turns there with your hand, not a moment later when the server says so
+--   k:Word(text, colour, big), k:Sound(name, { Volume, Speed }), k:Buzz(name)
+--   k:Monsters()       those there are now: { { Position, R }, ... } (10 times a second); k:Wall(x, y, z, dx, dz, max, r) -> studs, normal
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+
+local Cfg = require(RS.Shared.Data.Piloting)
+local PilotMath = require(RS.Shared.Util.PilotMath)
+local ActPath = require(RS.Shared.Util.ActPath)
+local UIKit = require(script.Parent.UIKit)
+local PilotHud = require(script.Parent.PilotHud)
+local SightShade = require(script.Parent.SightShade)
+local TurretAimController = require(script.Parent.TurretAimController)
+local TurretShowController = require(script.Parent.TurretShowController)
+local CameraShakeController = require(script.Parent.CameraShakeController)
+local AudioController = require(script.Parent.AudioController)
+local HapticController = require(script.Parent.HapticController)
+
+local PilotKit = {}
+local Kit = {}
+Kit.__index = Kit
+
+local player = Players.LocalPlayer
+local CAM, SEND = Cfg.Camera, Cfg.Send
+local C = UIKit.T.Color
+local cur = nil      -- the k of the turret you are on
+local out = 0        -- bumps when the camera on its way back has to stop
+local remotes = {}
+
+local function menuOpen() return player:GetAttribute("MenuOpen") == true end
+local function cutsceneUp() return player:GetAttribute("CutsceneUp") == true end
+
+-- a call into a way: an error is written once and stops nothing
+local told = {}
+local function safe(k, what: string, fn, ...)
+	if not fn then return nil end
+	local r = table.pack(pcall(fn, ...))
+	if r[1] then return table.unpack(r, 2, r.n) end
+	local key = k.Item.Id .. " " .. what
+	if not told[key] then
+		told[key] = true
+		warn("[PilotKit] " .. key .. ": " .. tostring(r[2]))
+	end
+	return nil
+end
+
+---------------------------------------------------------------- hands
+local drags = {}  -- [touch] = where it was last
+local moved = { X = 0, Y = 0 } -- pixels thumbs were dragged since the last frame
+local sticks = { [Enum.KeyCode.Thumbstick1] = Vector3.zero, [Enum.KeyCode.Thumbstick2] = Vector3.zero }
+
+local function letGo()
+	table.clear(drags)
+	moved.X, moved.Y = 0, 0
+end
+
+-- a finger that points: anywhere but on a button or the walking stick, or on the round button itself
+function PilotKit.Drag(input)
+	if cur then drags[input] = input.Position end
+end
+
+local function push(v: number): number
+	local a = math.abs(v)
+	if a < CAM.DeadZone then return 0 end
+	return math.sign(v) * ((a - CAM.DeadZone) / (1 - CAM.DeadZone)) ^ 1.4
+end
+
+-- how far something that turns was turned this frame: radians to the right and up; and the lever
+function Kit:_hands(dt: number)
+	local free = not menuOpen() and not cutsceneUp()
+	if UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		UIS.MouseBehavior = free and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
+	end
+	local mouse = UIS:GetMouseDelta()
+	local dx, dy = moved.X, moved.Y
+	moved.X, moved.Y = 0, 0
+	if not free then return end
+	-- A / D and the arrow keys, either stick, the thumb stick on a phone (that one only the character knows of)
+	local side = 0
+	if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then side -= 1 end
+	if UIS:IsKeyDown(Enum.KeyCode.D) or UIS:IsKeyDown(Enum.KeyCode.Right) then side += 1 end
+	local s1, s2 = sticks[Enum.KeyCode.Thumbstick1], sticks[Enum.KeyCode.Thumbstick2]
+	local stick = push(math.abs(s1.X) > math.abs(s2.X) and s1.X or s2.X)
+	if side == 0 and stick == 0 and UIS.PreferredInput == Enum.PreferredInput.Touch and self.Hum.MoveDirection.Magnitude > 0.05 then
+		stick = push(workspace.CurrentCamera.CFrame.RightVector:Dot(self.Hum.MoveDirection))
+	end
+	local right = mouse.X * CAM.Mouse + dx * CAM.Touch + (side * CAM.Keys + stick * CAM.Stick) * dt
+	local up = -(mouse.Y * CAM.Mouse + dy * CAM.Touch) * CAM.Pitch + push(s2.Y) * CAM.Stick * 0.6 * dt
+	self.Yaw = PilotMath.Wrap(self.Yaw - right)
+	self.Pitch = math.clamp(self.Pitch + up, math.rad(self.P.Camera.Low or -80), math.rad(self.P.Camera.High or 60))
+	if side ~= 0 then
+		self.Lever = side
+	elseif stick ~= 0 then
+		self.Lever = stick
+	else
+		self.Lever = math.clamp(self.Lever + mouse.X / CAM.LeverMouse + dx / CAM.LeverTouch, -1, 1)
+	end
+end
+
+---------------------------------------------------------------- what the server hears
+function Kit:_number(): number
+	self.N += 1
+	return self.N
+end
+
+local function apart(kind: string, x: number, y: number, x2: number, y2: number): number
+	if kind == "Yaw" then return math.abs(PilotMath.Wrap(x - x2)) end
+	return math.sqrt((x - x2) ^ 2 + (y - y2) ^ 2)
+end
+
+-- the pointer goes out when it moved, 20 times a second at most; a lever that went over at once. It is said twice more after that: a
+-- message of this kind can get lost.
+function Kit:_send(now: number)
+	local kind = self.P.Pointer
+	if not self.SentX then self.SentX, self.SentY = self.X, self.Y end -- (a place on the ground: where it was before you did anything)
+	local far = apart(kind, self.X, self.Y, self.SentX, self.SentY)
+	local over = self.P.Over
+	local crossed = over and (self.X > over) ~= (self.SentX > over) or over and (self.X < -over) ~= (self.SentX < -over)
+	if far >= SEND.Moved[kind] then
+		if not crossed and now - self.SentAt < 1 / SEND.Hz then return end
+		self.Again, self.MovedAt = 2, now
+	elseif self.Again <= 0 or now - self.SentAt < 2 / SEND.Hz then
+		return
+	else
+		self.Again -= 1
+	end
+	self.SentX, self.SentY, self.SentAt = self.X, self.Y, now
+	if remotes.ManPilot then remotes.ManPilot:FireServer(self:_number(), self.X, self.Y) end
+end
+
+function Kit:_button(down: boolean, held: number?)
+	self.MovedAt = os.clock()
+	self.SentX, self.SentY = self.X, self.Y
+	if remotes.ManButton then remotes.ManButton:FireServer(down, self:_number(), self.X, self.Y, held) end
+end
+
+-- the button goes up (you let go, a menu opened, or the way says so)
+function Kit:Let()
+	if not self.Held then return end
+	self.Held = false
+	local held = os.clock() - self.HeldAt
+	self:_button(false, held)
+	PilotHud.Press(false)
+	safe(self, "Release", self.Way.Release, self, held)
+end
+
+-- ManningController: click, R2 or the round button. Answers in this very frame.
+function PilotKit.Button(down: boolean)
+	local k = cur
+	if not k or not k.P.Keys.Button then return end
+	if not down then
+		k:Let()
+	elseif not k.Held and not menuOpen() and not cutsceneUp() then
+		k.Held, k.HeldAt = true, os.clock()
+		k:_button(true)
+		PilotHud.Press(true)
+		safe(k, "Press", k.Way.Press, k)
+	end
+end
+
+---------------------------------------------------------------- what a way calls
+function Kit:Point(x: number, z: number)
+	self.X, self.Y = x, z
+end
+
+function Kit:Do(name: string, ...)
+	local s = self.S
+	s.At = workspace:GetServerTimeNow()
+	safe(self, "Do " .. name, s.Show.On[name], s, ...)
+end
+
+function Kit:Kick(pitch: number?, roll: number?, back: number?)
+	if player:GetAttribute("CameraShakeOn") == false then return end
+	self.KickP += pitch or 0
+	self.KickR += roll or 0
+	self.KickZ += back or 0
+end
+
+function Kit:Punch(degrees: number)
+	self.Wide += degrees
+end
+
+function Kit:Cut(seconds: number)
+	self.LookAt, self.RaiseNow = 0, true
+	self.From, self.FromFov, self.FromAt, self.FromFor = self.Last, self.LastFov, os.clock(), seconds
+end
+
+function Kit:Aim(point: Vector3)
+	TurretAimController.SetManned(self.Model, point)
+	TurretAimController.PoseNow(self.Model, self.Dt)
+end
+
+function Kit:Word(text: string, colour, big: boolean?)
+	PilotHud.Word(text, colour or C.Gold, big)
+end
+
+function Kit:Sound(name: string, o)
+	AudioController.Play(name, o)
+end
+
+function Kit:Buzz(name: string)
+	HapticController.Play(name)
+end
+
+function Kit:Monsters()
+	local now = os.clock()
+	if now - self.ListAt < 0.1 then return self.List end
+	self.ListAt = now
+	table.clear(self.List)
+	local folder = workspace:FindFirstChild("Enemies")
+	for _, m in ipairs(folder and folder:GetChildren() or self.List) do
+		local root = m:IsA("Model") and m.PrimaryPart
+		if root and (tonumber(m:GetAttribute("Health")) or 1) > 0 then
+			table.insert(self.List, { Position = root.Position, R = tonumber(m:GetAttribute("Radius")) or 2, Model = m })
+		end
+	end
+	return self.List
+end
+
+function Kit:Wall(x: number, y: number, z: number, dx: number, dz: number, max: number, r: number): (number?, number?, number?)
+	local best, bx, bz = nil, nil, nil
+	for _, piece in ipairs((SightShade.Pieces())) do
+		local d, nx, nz = ActPath.Ray(piece.Boxes, x, y, z, dx, dz, best or max, r)
+		if d then best, bx, bz = d, nx, nz end
+	end
+	return best, bx, bz
+end
+
+---------------------------------------------------------------- the camera
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.RespectCanCollide = true
+
+function Kit:_through()
+	local list = { self.Model }
+	for _, m in ipairs(self.Building) do table.insert(list, m) end -- (the building under you is see-through, as when manning)
+	for _, p in ipairs(Players:GetPlayers()) do if p.Character then table.insert(list, p.Character) end end
+	for _, name in ipairs({ "Enemies", "DyingEnemies", "ClientFx", "MonsterFx" }) do
+		local f = workspace:FindFirstChild(name)
+		if f then table.insert(list, f) end
+	end
+	rayParams.FilterDescendantsInstances = list
+end
+
+-- something between the camera and what it looks at: it goes up over it (and only when that doesn't help, nearer)
+function Kit:_clear(cf: CFrame, focus: Vector3, now: number, dt: number): CFrame
+	local off = cf.Position - focus
+	local far = off.Magnitude
+	if far < 1 then return cf end
+	local flat = Vector3.new(off.X, 0, off.Z)
+	local axis = flat.Magnitude > 0.1 and Vector3.yAxis:Cross(flat.Unit) or Vector3.xAxis
+	local function up(k: number): Vector3
+		local steep = math.asin(math.clamp(off.Y / far, -1, 1))
+		local a = math.min(math.rad(CAM.RaiseDeg) * k, math.rad(84) - steep)
+		return CFrame.fromAxisAngle(axis, -math.max(a, 0)) * off
+	end
+	if now >= self.LookAt then
+		self.LookAt = now + 0.08
+		self:_through()
+		self.RaiseTo = CAM.RaiseSteps
+		for i = 0, CAM.RaiseSteps do
+			if not workspace:Raycast(focus, up(i), rayParams) then
+				self.RaiseTo = i
+				break
+			end
+		end
+	end
+	self.Raise += (self.RaiseTo - self.Raise) * (self.RaiseNow and 1 or math.min(dt * CAM.RaiseSpeed, 1))
+	self.RaiseNow = false
+	if self.Raise < 0.01 and self.RaiseTo == 0 then return cf end
+	local way = up(self.Raise)
+	local hit = workspace:Raycast(focus, way, rayParams)
+	if hit then way = way.Unit * math.max(hit.Distance - CAM.Wall, 1.5) end
+	-- (from higher up it looks nearer, so what it is about stays in the middle)
+	local at = cf.Position + cf.LookVector * far * 1.3
+	return CFrame.lookAt(focus + way, at:Lerp(focus, 0.7 * self.Raise / CAM.RaiseSteps))
+end
+
+local function ease(k: number): number return k * k * (3 - 2 * k) end
+
+-- after the game's own camera (which goes on underneath: it takes over again from where you look when you get off)
+local function step(dt: number)
+	local k = cur
+	if not k or not k.Hitbox.Parent then return end
+	dt = math.min(dt, 0.1)
+	local now, cam = os.clock(), workspace.CurrentCamera
+	k.Now, k.Dt = workspace:GetServerTimeNow(), dt
+	k:_hands(dt)
+	if k.P.Pointer == "Yaw" then k.X = k.Yaw elseif k.P.Pointer == "Lever" then k.X = k.Lever end
+	k.Range = tonumber(player:GetAttribute("ManningRange")) or k.A.Range
+	if k.SentX and apart(k.P.Pointer, k.X, k.Y, k.SentX, k.SentY) >= SEND.Moved[k.P.Pointer] then k.MovedAt = now end
+	k.Playing = now - k.MovedAt < Cfg.Idle
+	local cf, fov, focus = safe(k, "Step", k.Way.Step, k, dt)
+	k:_send(now)
+	local fall = math.exp(-CAM.KickBack * dt)
+	k.KickP *= fall
+	k.KickR *= fall
+	k.KickZ *= fall
+	k.Wide *= math.exp(-CAM.KickDamp * dt)
+	k.Shown += ((tonumber(k.Model:GetAttribute("PilotSkill")) or 0) - k.Shown) * math.min(dt * 9, 1)
+	k.Skill = tonumber(k.Model:GetAttribute("PilotSkill")) or 0
+	PilotHud.Step(k.Shown, k.Playing, dt)
+	if k.OnBuff and math.abs(k.Shown - k.Told) > 0.03 then
+		k.Told = k.Shown
+		k.OnBuff(PilotMath.Buff(k.Skill))
+	end
+	if not cf or cam.CameraType ~= Enum.CameraType.Custom or cutsceneUp() then return end
+	if focus then cf = k:_clear(cf, focus, now, dt) end
+	fov = fov or CAM.Fov
+	cf *= CFrame.Angles(math.rad(-(cam.ViewportSize.Y < CAM.SmallScreen and CAM.TiltSmall or CAM.Tilt)), 0, 0) -- (up, out from under the gauge)
+	if k.From then
+		local a = (now - k.FromAt) / k.FromFor
+		if a >= 1 then k.From = nil else
+			local far = (cf.Position - k.From.Position).Magnitude
+			cf = k.From:Lerp(cf, ease(a)) + Vector3.new(0, math.min(far * CAM.Hop, CAM.HopMax) * math.sin(math.pi * a), 0)
+			fov = k.FromFov + (fov - k.FromFov) * ease(a)
+		end
+	end
+	k.Last, k.LastFov = cf, fov
+	cam.CFrame = cf * CFrame.new(0, 0, k.KickZ) * CFrame.Angles(math.rad(k.KickP), 0, math.rad(k.KickR)) * CameraShakeController.Offset
+	cam.FieldOfView = math.clamp(fov + k.Wide, 40, 105)
+end
+
+---------------------------------------------------------------- on and off (ManningController)
+-- its way, nil when it is aimed in first person like the old ones
+function PilotKit.WayOf(item)
+	if not (item and item.Act and item.Act.Pilot) then return nil end
+	local module = script.Parent.TurretPilots:FindFirstChild(item.Id)
+	if not module then return nil end
+	local ok, way = pcall(require, module)
+	if ok and type(way) == "table" then return way end
+	warn("[PilotKit] " .. item.Id .. ": " .. tostring(way))
+	return nil
+end
+
+function PilotKit.Is(model): boolean return cur ~= nil and cur.Model == model end
+PilotKit.Hints, PilotKit.Place = PilotHud.Hints, PilotHud.Place -- (the break began or ended; the roll bar moved)
+
+-- c = ManningController's record of the gun; o = { Jump = the phone's jump button (ManningHud.JumpRect), Buff = fn(multiplier) as it changes }
+function PilotKit.On(c, item, way, o)
+	local s = TurretShowController.StageOf(c.Model)
+	if not s then return false end
+	local hb, cam = c.Hitbox, workspace.CurrentCamera
+	local look = hb.CFrame.LookVector
+	local k = setmetatable({
+		Model = c.Model, Hitbox = hb, Item = item, A = item.Act, P = item.Act.Pilot, Way = way, S = s, Show = s.Show, Scale = item.ModelScale or 1,
+		Foot = hb.Position - Vector3.new(0, hb.Size.Y / 2, 0), Hum = c.Hum, Building = c.Building or {}, OnBuff = o.Buff,
+		Yaw = PilotMath.Wrap(PilotMath.Yaw(look) + (c.Yaw or 0)), Pitch = math.rad(-24), Lever = 0, X = 0, Y = 0, Held = false, HeldAt = 0,
+		N = 0, MovedAt = -math.huge, SentAt = 0, Again = 0, Playing = false, Skill = 0, Shown = 0, Told = -1,
+		KickP = 0, KickR = 0, KickZ = 0, Wide = 0, Raise = 0, RaiseTo = 0, LookAt = 0, List = {}, ListAt = 0, Now = workspace:GetServerTimeNow(),
+		Last = cam.CFrame, LastFov = cam.FieldOfView, Fov = cam.FieldOfView, Icon = UIS.MouseIconEnabled,
+	}, Kit)
+	if k.P.Pointer ~= "Point" then
+		k.X = k.P.Pointer == "Yaw" and k.Yaw or 0
+		k.SentX, k.SentY = k.X, 0
+	end
+	out += 1
+	RunService:UnbindFromRenderStep("PilotOut")
+	cur = k
+	letGo()
+	k:Cut(CAM.In)
+	s.Pilot = function(name, ...)
+		local fn = way.On and way.On[name]
+		return fn ~= nil and safe(k, "On " .. name, fn, k, ...) == true
+	end
+	safe(k, "Start", way.Start, k)
+	PilotHud.Show(k.P, o.Jump)
+	RunService:BindToRenderStep("Pilot", Enum.RenderPriority.Camera.Value + 2, step)
+	return true
+end
+
+-- off it: your own camera comes back from where this one was
+function PilotKit.Off()
+	local k = cur
+	if not k then return end
+	cur = nil
+	RunService:UnbindFromRenderStep("Pilot")
+	letGo()
+	safe(k, "Stop", k.Way.Stop, k)
+	if k.S then k.S.Pilot = nil end
+	PilotHud.Hide()
+	UIS.MouseBehavior = Enum.MouseBehavior.Default
+	UIS.MouseIconEnabled = k.Icon ~= false
+	out += 1
+	local my, t0, cam = out, os.clock(), workspace.CurrentCamera
+	RunService:BindToRenderStep("PilotOut", Enum.RenderPriority.Camera.Value + 2, function()
+		local a = (os.clock() - t0) / CAM.Out
+		if my ~= out or a >= 1 or cam.CameraType ~= Enum.CameraType.Custom then
+			RunService:UnbindFromRenderStep("PilotOut")
+			if my == out then cam.FieldOfView = k.Fov end
+			return
+		end
+		cam.CFrame = k.Last:Lerp(cam.CFrame, ease(a))
+		cam.FieldOfView = k.LastFov + (k.Fov - k.LastFov) * ease(a)
+	end)
+end
+
+function PilotKit.Start(handlers)
+	PilotHud.Build({
+		Down = function(input) -- (dragging on the round button points as well)
+			PilotKit.Drag(input)
+			PilotKit.Button(true)
+			if cur then cur.Finger = input end
+		end,
+		GetOff = handlers.GetOff, BreakWaiting = handlers.BreakWaiting,
+	})
+	UIS.InputBegan:Connect(function(input, taken)
+		if cur and not taken and input.UserInputType == Enum.UserInputType.Touch and not menuOpen() then PilotKit.Drag(input) end
+	end)
+	UIS.InputChanged:Connect(function(input)
+		if not cur then return end
+		local was = drags[input]
+		if was then
+			local d = input.Position - was
+			drags[input] = input.Position
+			moved.X += d.X
+			moved.Y += d.Y
+		elseif sticks[input.KeyCode] then
+			sticks[input.KeyCode] = input.Position
+		end
+	end)
+	UIS.InputEnded:Connect(function(input)
+		drags[input] = nil
+		if sticks[input.KeyCode] then sticks[input.KeyCode] = Vector3.zero end
+		if cur and cur.Finger == input then
+			cur.Finger = nil
+			PilotKit.Button(false)
+		end
+	end)
+	for _, name in ipairs({ "MenuOpen", "CutsceneUp" }) do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			if cur and (menuOpen() or cutsceneUp()) then
+				letGo()
+				cur:Let()
+			end
+		end)
+	end
+	task.spawn(function()
+		local r = RS:WaitForChild("Remotes")
+		remotes.ManPilot = r:WaitForChild("ManPilot", math.huge)
+		remotes.ManButton = r:WaitForChild("ManButton", math.huge)
+	end)
+end
+
+return PilotKit
