@@ -106,7 +106,7 @@ local function chargeDrive(s, now, dt)
 		local o = b.Obj
 		if not (st.Hit and st.Hit[o]) and not o.Dead and K.BoxDist(b, g) <= (s.Radius or 2) then
 			K.HitStructure(o, s.StructureDamage * c.HitMult, s, g)
-			if c.Plough and not b.Room then
+			if c.Plough and not b.Room and not b.Castle then
 				st.Hit = st.Hit or {}
 				st.Hit[o] = true
 				K.Fx({ K = "Impact", P = g, Z = s.Data.Size or 1 })

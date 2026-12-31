@@ -519,6 +519,7 @@ end
 -- The footprints a move of `dist` studs from g could meet: none for ghosts, only rooms for flyers. over = true: it may
 -- fly over what its arc clears (their Top is filled in).
 local solidProvider
+local castle -- Services.CastleHunt (SetCastle): leads monsters round and into a castle; nil without one (GameConfig.Castle.On)
 local function solidsNear(s, g, dist, over)
 	local out = {}
 	if s.Phase or not solidProvider then return out end
@@ -815,9 +816,11 @@ local BAIT = {
 local function findTarget(state)
 	local bait = state.Bait
 	if bait and not BAIT.Alive(bait) then state.Bait, bait = nil, nil end
+	if bait and castle and castle.Behind(state, bait, BAIT) then bait = nil end
 	for _, p in ipairs(providers) do
 		if not (p.SkipFlying and state.Data.Flying) then
 			local t = p.Find(state)
+			if t and castle and castle.Behind(state, t, p) then t = nil end -- (a castle wall stands between them)
 			if bait and solidProvider and p == solidProvider.TP then
 				-- as a war bell's: after what it touches, before a decoy and a player in reach; of two calls the nearer one
 				local d = t and p.Distance(t, state.Ground)
@@ -834,6 +837,12 @@ end
 -- TP = the structure target provider }. See pushOut.
 function EnemyService:SetSolidProvider(provider)
 	solidProvider = provider
+end
+
+-- Services.CastleHunt says where monsters go when there is a castle (its hooks are listed there). -> the structures' provider
+function EnemyService:SetCastle(hooks)
+	castle = hooks
+	return solidProvider and solidProvider.TP
 end
 
 -- War bells (StructureEffectService, Data.Gadgets.Bell): a ringing bell makes a ground monster turn on it until untilTime
@@ -1298,10 +1307,13 @@ local function pushOut(s, list, now)
 	local r = s.Radius or 2
 	local flying = s.Data.Flying or s.RoomsOnly -- a ploughing boss's charge (monster powers) only stops at rooms
 	local blocker
+	local n = #list
+	if list.Castle and castle and (s.Data.Flying or not castle.Near(g, r)) then n = list.Castle - 1 end -- (castle parts come last)
 	for _ = 1, 3 do
 		local moved = false
-		for _, b in ipairs(list) do
-			if b.Room or not flying then
+		for i = 1, n do
+			local b = list[i]
+			if b.Room or not flying or b.Castle and s.RoomsOnly then
 				local dx, dz = gx - b.X, gz - b.Z
 				local reach = b.Reach + r
 				if b.Round and dx * dx + dz * dz < reach * reach then
@@ -1331,6 +1343,7 @@ local function pushOut(s, list, now)
 	end
 	if blocker then
 		s.Ground = Vector3.new(gx, EnemyService:GroundY(gx, gz), gz)
+		if blocker.Castle then s.CastleAt = blocker return end -- (what it breaks of a castle: Services.CastleHunt)
 		s.BlockedUntil = now + 0.5
 		if s.TP ~= solidProvider.TP or not s.Target then
 			s.Target, s.TP = blocker, solidProvider.TP
@@ -1406,6 +1419,7 @@ local function step(dt)
 		if s.Target and not s.TP.Alive(s.Target, s) then s.Target = nil end
 		if now >= s.NextScan then
 			s.NextScan = now + 0.25
+			if castle then castle.Look(s, g, now) end
 			if #providers > 0 then
 				local t, tp = findTarget(s)
 				-- a monster held outside a room keeps hitting the room, not the player inside it
@@ -1447,7 +1461,14 @@ local function step(dt)
 				end
 			end
 		end
-		if not busy and not s.Hunting then
+		local aim = castle and not busy and castle.Walk(s, g, now)
+		if aim then -- led round, or up to what it has to break
+			local face
+			g, face = moveStraight(g, aim, speed * dt)
+			if face then s.Facing = face end
+			s.Hunting, s.Chase, s.NextRepath = true, nil, 0
+		end
+		if not busy and not aim and not s.Hunting then
 			-- walking in from the gate along the cached route
 			if s.Index > #s.Points then
 				s.Hunting = true
@@ -1476,7 +1497,7 @@ local function step(dt)
 				if fd.Magnitude > 0.05 then s.Facing = fd.Unit end
 			end
 		end
-		if not busy and s.Hunting then
+		if not busy and not aim and s.Hunting then
 			if s.HuntRoot and not (huntProvider and huntProvider.Alive(s.HuntRoot)) then
 				s.HuntRoot = nil
 				s.Chase = nil
@@ -1512,6 +1533,7 @@ local function step(dt)
 				end
 			end
 		end
+		if castle and s.Data.Flying then castle.Fly(s, g, dt) end
 		s.Bob += dt * (busy and 10 or 8)
 		-- monster-kit enemies walk with their own clips / body pose on the client: no extra ground bob here
 		s.BobY = s.Data.Flying and math.sin(s.Bob * 0.4) * 0.8 or (s.Data.Kit and 0 or math.abs(math.sin(s.Bob)) * 0.4 * s.Data.Size)
@@ -1536,7 +1558,7 @@ local function step(dt)
 	if solids and #solids == 0 then solids = nil end
 	for _, s in pairs(enemies) do
 		if solids and not (s.Knock and s.Knock.Arc) then pushOut(s, solids, now) end
-		s.Position = s.Ground + Vector3.new(0, s.Height + (s.Lift or 0) - (s.Sink or 0), 0)
+		s.Position = s.Ground + Vector3.new(0, s.Height + (s.Lift or 0) - (s.Sink or 0) + (s.Over or 0), 0)
 		local move = true
 		s.Far = false
 		if #playerSpots > 0 then
