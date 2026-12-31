@@ -1505,45 +1505,27 @@ glows red through walls; at 0:00 with monsters alive the run is lost (TIME'S UP)
     user's three are deleted and the place is saved).
 11. The Output has no errors.
 
-### Wave gamble (2026-12-19, D37)
-"allow them to gamble levels foward. they can jump forward 5 levels, but if they lose they go back ten levels. and
-there's a 5 minute cooldown on the gamble". Tuning: `GameConfig.WaveGamble` (rules), `Data.UI.WaveGamble` (the chip).
-1. Admin PLAY: a solo Grasslands run at wave 13 (it opens the break after wave 12), AUTO WAVE off. The first break
-   holds for the 20 free rolls (TOOLS > Run "First Round Buff 3" shortens it): no chip meanwhile. Then the GAMBLE chip
-   springs in under the wave card: a gold coin with a twinkle, GAMBLE, and "+5 50/50 −10" (the "−" draws as a minus,
-   not a box). It never covers START WAVE 13. Hover it (long press on a phone): the odds, the stakes and the 5:00 wait.
-2. One tap: the chip turns gold, "CLICK AGAIN TO FLIP" ("TAP ..." on a phone, "PRESS ..." on a gamepad) over "50/50:
-   +5 waves or −10 waves", with a bar running out over 4 s. Let it run out: it goes back.
-3. TOOLS > Wave gamble "Gamble: win next", then two taps: the coin flies up and spins (green "+5" and red "−10" faces, a
-   tick each half turn) and lands on "+5" with a squash: "+5 WAVES" in green and the level-up sound. While it spun the
-   card still read WAVE 12 and START WAVE 13; then it counts to WAVE 17, START WAVE 18. Output: "[WaveGamble] <you>
-   won the flip (forced by the admin TOOLS): wave 12 -> 17 (the next wave is 18), ready again in 300s".
-4. After about 1.6 s the chip is grey with "4:58" counting down. A tap shakes it no with the soft error sound; nothing
-   else happens.
-5. A new admin run at wave 13, "Gamble: ready now", "Gamble: lose next", two taps: "−10 WAVES" in red, the glass
-   shatter, a heavy buzz and a shake; the card counts down to WAVE 2, START WAVE 3. Nothing gives the result away
-   while the coin spins (film it and step through the frames): the health bar keeps its old numbers until the card
-   shows the new wave, no red screen edge (Roblox's own health overlay is off, `PolishFxController`), and the result
-   chip reads "−10 WAVES" from its first frame (after a win through the chip it once showed "+5 WAVES" in red for a
-   frame). The hover tip goes away on the first tap.
-6. Leave and come back while it counts down: with real saves (published, Studio access to API services on) Stop and
-   Play again; else Test > Clients and Servers: close the player's window and add a player to the same server. In a new
-   admin run at wave 13 the chip shows the countdown where it was, not 5:00.
-7. Not offered: an admin run at wave 10 (the break after 9); during a wave; during the augment pick after a boss wave
-   (it shows once the pick is made); with AUTO WAVE on, the last 2.5 s of the countdown (it tucks away); an admin run
-   at wave 100 (the break after 99); co-op (Test > Clients and Servers, 2 players in a party run); on a phone while a
-   menu is open. At wave 98 (the break after 97) it offers "+2": a win makes the next wave 100.
-8. Augment picks: an admin run at wave 20; clear it (KILL ALL) and pick an augment; "Gamble: ready now", "Gamble: lose
-   next", flip (wave 10); PLAY "jump to wave" 20 and KILL ALL: no pick this time. Jump to 30, KILL ALL: the pick shows.
-9. Slots: an admin run at wave 30: EQUIP BEST reads "Turrets n/4" (the wave-25 slot). Force a loss (wave 19): still
-   n/4, and the turret hotbar keeps its 4th slot.
-10. Checkpoints: an admin run at wave 25; clear wave 25 (KILL ALL; the checkpoint saves). Force a loss (wave 15), back
-    to the lobby: PLAY > SOLO > Grasslands reads "CONTINUE · 15"; CONTINUE: the break after wave 15, with the 4th
-    turret slot. An admin run at wave 24, force a win (wave 28): the lobby reads "CONTINUE · 28".
-11. The wave clock (D36) after a flip: the next wave gets 2:00 as usual; a win that makes the next wave 100 gives it
-    2:30.
-12. Play log: the row of the wave after each flip has "+5" or "-10" in its last column, `gamble`.
-13. Screenshots of the chip ready, armed, mid-flip, won, lost and counting down, on desktop and phone.
+### Wave gamble: a fight, not a coin (2026-12-31, D37; replaces the 2026-12-19 steps)
+"wait no that was neber the gamble. it was always, u jump ahead 5 levels, and if u lose then u go back 10." Tuning: `GameConfig.WaveGamble`, `Data.UI.WaveGamble`. Look:
+`docs/design-review/wave-gamble/fight.jpg`.
+1. ADMIN > PLAY, solo Grasslands at wave 21 (opens the break after 20), AUTO off. After the free rolls the chip reads "JUMP TO WAVE 25, LOSE: BACK TO 10". No coin or odds anywhere.
+2. One press: gold, "CLICK AGAIN TO JUMP", runs out after 4 s. Two presses: the card counts to 25, START WAVE 25, the chip folds into "LOSE: BACK TO 10".
+3. TOOLS "Gamble: beat this wave" during the wave: green card, "WAVE 25 BEATEN", next is 26, the chip counts 5:00.
+4. New run, "Gamble: ready now", jump, then die for real: red card, back at the spawn alive, START WAVE 10, no game over card. Repeat with "Clock to 0:05".
+5. Lose a normal wave: the run ends as before.
+6. Clear wave 25, jump, leave, CONTINUE: it starts at the wave a loss goes back to.
+7. No chip in co-op, after wave 10, or after wave 98. Phone too.
+
+### Monsters from one side (2026-12-31, D41)
+Tuning: `GameConfig.Sides`, `Data.UI.SideMarker`. Look: `docs/design-review/wave-sides/sides.jpg`.
+1. New Grasslands run: one rift with a pillar of light, three dark gates, the pin points at the rift for 6 s (turn round: it follows; down means behind you). Everything in waves 1 to
+   5 comes from there.
+2. Admin start at wave 25, KILL ALL: in the break a neighbouring side opens (ring, flare, sound, gate lights up, pin). Wave 26 uses both.
+3. Jump to 51 and 76: 3, then 4 sides. Jump to 5: one side again.
+4. Waves 10 and 30: the boss comes from an open side. The wave camera frames the open rifts.
+5. Clear wave 50, back to the lobby, CONTINUE: the same sides.
+6. After wave 24, jump to 29 (gamble): the second side opens at once; lose: it stays open.
+7. Waves 20 and 25 in each of worlds 1 to 5: no jam on the lane, well inside the clock; note frame times on a phone. Look at pillars and gates by day and by night.
 
 ### Turret sight (2026-12-19, D38)
 "make it so that turrets cant shoot through walls, except for the structure they're standing on, make sure their range

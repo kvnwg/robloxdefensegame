@@ -998,6 +998,15 @@ just check that the lobby's rarest-pull board, the Index and a CONTINUE work as 
 placing the second door (mouse, finger, gamepad), the four weather buttons on a phone, the painted copy beside a real turret, the giant's face on a real tower, and the dragon
 circling the castle (ADMIN > TOOLS "Turrets +10 waves old" makes it grow). Write the result in `STUDIO.md` and go on to the next part, if there is one.
 
+## Part 29: the wave gamble is a fight, and monsters start from one side (added 2026-12-31, after Part 28)
+FIXES lines: "wait no that was neber the gamble. it was always, u jump ahead 5 levels, and if u lose then u go back 10." and "right now the monsters just rush in from 4 different poihnts
+on the map ...", "sure we cna do that". Rules: CLAUDE.md D37 and D41. Look (drawings): `docs/design-review/wave-gamble/fight.jpg`, `docs/design-review/wave-sides/sides.jpg`.
+**Sync:** `git diff --name-status 3814d63 edebd5a -- src`, in one go with the game stopped, then `verify_export.py`. New scripts: `Shared.Util.SideRules`, `Services.SpawnSides`,
+`Controllers.SideMarkerController`. Old checkpoints without sides must still load.
+**Check:** TESTING "Wave gamble: a fight, not a coin" and "Monsters from one side", desktop and phone, day and night, at least two critique rounds on the chip, the pin, the pillar of
+light and the opening of a side. Measure frame times with a whole wave on one lane (waves 25 and 50). Waves 1 to 25 are easier than before with the old turrets; that is known, don't
+change numbers for it: the new balance comes with the new turrets.
+
 The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 
