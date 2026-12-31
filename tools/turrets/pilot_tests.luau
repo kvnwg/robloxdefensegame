@@ -667,11 +667,15 @@ if table.find(WAYS, "HornetHive") then
 	at(-40, -10)
 	steps(W, 0.1)
 	ok(act.Flight and act.Flight.X > -14, "there is no jumping across the map (%.1f)", act.Flight and act.Flight.X or 0)
-	-- a kill adds a hornet
+	-- stings bring hornets too, and a kill brings less than it does without a pilot (it kills far more now)
 	W.Spawn({ Health = 1, Speed = 0.001, At = V3(-40, 0, -10) })
 	local before = act.Kills
 	steps(W, 1.5)
-	ok(act.Kills == before + 1, "a kill adds one (%d)", act.Kills)
+	ok(near(act.Kills, before + 1 / P.Hatch + 1 / P.Stings, 1e-6), "a kill counts (%.3f)", act.Kills - before)
+	act.Kills = 0.99
+	W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(-40, 0, -10) })
+	steps(W, 3)
+	ok(act.Kills > 1 and t.Model:GetAttribute("Act_Swarm") == t.Item.Act.Hornets + 1, "and so do stings: one more hornet (%.3f)", act.Kills)
 	clean(W, "sweeping")
 end
 
@@ -750,7 +754,7 @@ if table.find(WAYS, "FrogKing") then
 	steps(W, 0.2)
 	local first = all("Boing")[1]
 	ok(#all("Flop") == 1 and first ~= nil and math.sqrt((first[2].X - act.Foot.X) ^ 2 + (first[2].Z - act.Foot.Z + 24) ^ 2) < 0.1, "down, and up again to where you point")
-	ok(act.Eaten == 0, "thin again")
+	ok(act.Eaten == A.Belly, "still fat: that is what he bounces on")
 	local was = p.Skill
 	steps(W, P.Air)
 	ok(#all("Flop") == 2 and p.Skill > was and all("Flop")[2][4] >= 10, "the second landing hits the crowd (%d) and counts", all("Flop")[2] and all("Flop")[2][4] or 0)
@@ -759,7 +763,7 @@ if table.find(WAYS, "FrogKing") then
 	ok(#all("Boing") == 2 and #all("Flop") == 3, "and once more")
 	click(0, -24)
 	steps(W, 0.1)
-	ok(#all("Boing") == 2, "twice at most")
+	ok(#all("Boing") == 2 and act.Eaten == 0, "twice at most, then he is thin again")
 	-- home, and the tongue works again (a click on the way home waits for it)
 	steps(W, P.Lie)
 	click(-7, -24)

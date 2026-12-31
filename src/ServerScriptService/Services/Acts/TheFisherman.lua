@@ -29,11 +29,16 @@ local function choose(t, now, near)
 	return best
 end
 
+-- seconds in the air: quicker when he fishes quicker (somebody is on him), or the next bite would come while this one still hangs there
+local function reel(t): number
+	return t.A.Reel / math.max(t._rate, 1)
+end
+
 -- where the crowd will be when it comes down (they walk on meanwhile)
 local function crowd(t)
 	local m, at = t:Pick("Pack", t.A.Blast)
 	if not at then return nil end
-	if m and not t:Manned() and not m.Target and m.Facing then at += m.Facing * m.Speed * t.A.Reel end
+	if m and not t:Manned() and not m.Target and m.Facing then at += m.Facing * m.Speed * reel(t) end
 	return t:Ground(at.X, at.Z)
 end
 
@@ -54,7 +59,7 @@ local function bite(t, m, at)
 	if not m then t:Show("Miss") return end
 	local shot = t:Shot(t:Budget(A.Every))
 	local from = m.Position
-	local s, land = t:Take(m, "Hooked", A.Reel, { To = crowd(t) or m.Ground, Over = true, Arc = A.High,
+	local s, land = t:Take(m, "Hooked", reel(t), { To = crowd(t) or m.Ground, Over = true, Arc = A.High,
 		OnBack = function(x) landed(t, shot, x) end })
 	if s > 0 then
 		t.Had[m] = now + A.Again
@@ -138,7 +143,11 @@ local function lands(t, p, line, m)
 	local n = t:Share(others, shot.Left, { Shot = shot, Kind = "Drop", From = at })
 	t:Done(shot)
 	t:Show("Drop", at, r, n)
-	if p.Playing then p:Score(math.min(#others / P.Good, 1) * (0.4 + 0.6 * up), P.Score.Drop) end
+	if p.Playing then -- (as good as the best place there was, if that is a crowd worth it)
+		local _, thick = t:Pick("Pack", r)
+		local most = thick and #t:Near(thick, r) or 0
+		p:Score(math.min(#others / math.max(most, P.Good), 1) ^ P.Score.Sharp * (0.2 + 0.8 * up), P.Score.Drop)
+	end
 end
 
 local function hook(t, p, now)

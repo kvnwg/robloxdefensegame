@@ -108,7 +108,7 @@ local function leap(t)
 	t.Busy = os.clock() + A.Crouch + A.Air + A.Lie + A.Home
 	t:Show("Leap", to, A.Crouch, A.Air, A.Lie, A.Home)
 	t:Later(A.Crouch + A.Air, function()
-		local n = t:Blast(to, A.Flop, math.max(t:Budget(A.Bank * 0.5), 1), { Kind = "Flop" })
+		local n = t:Blast(to, A.Flop, math.max(t:Budget(A.Bank * 0.5 * math.max(t._rate, 1)), 1), { Kind = "Flop" })
 		t:Show("Flop", to, A.Flop, n)
 		fat(t, 0)
 	end)
@@ -198,8 +198,9 @@ land = function(t, p, J, to)
 	t.Saved -= pay
 	local n = t:Blast(to, A.Flop, pay, { Kind = "Flop" })
 	t:Show("Flop", to, A.Flop, n)
-	fat(t, 0)
 	J.Down = true
+	-- (a fat frog bounces: he is only thin again when he can't any more)
+	if not p.Playing or J.N >= P.Bounces then fat(t, 0) end
 	if p.Playing then
 		p:Score(math.min(n / math.clamp(#t:Seen(), 1, P.Good), 1) * (P.First + (1 - P.First) * J.N / P.Bounces), P.Score.Flop)
 		if J.Want then bounce(t, p, J, os.clock()) end
@@ -221,6 +222,8 @@ end
 
 function Pilot.Step(t, p, now)
 	local A, P = t.A, t.A.Pilot
+	local J = t.Jump
+	if J and J.Down and t.Eaten > 0 and now >= J.Lands + P.Lie then fat(t, 0) end
 	if now < (t.Busy or 0) then return end
 	t.Jump = nil
 	t:Aim(t:Ground(t.Foot.X + p.X, t.Foot.Z + p.Y))
@@ -246,7 +249,10 @@ end
 
 function Pilot.Rest(t)
 	t.Want = nil
-	if t.Jump then t.Jump.Want = nil end
+	if t.Jump then
+		t.Jump.Want = nil
+		if t.Jump.Down then fat(t, 0) end
+	end
 end
 
 return FrogKing

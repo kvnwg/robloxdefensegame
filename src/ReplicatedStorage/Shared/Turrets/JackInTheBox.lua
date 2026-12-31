@@ -34,7 +34,7 @@ return {
 		-- piloted (Data.Piloting): you are the handle. Round and round plays the tune; POP lets him out, and so does the end of it
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "ROUND AND ROUND", Button = "POP" },
-			Crowd = 1,            -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 0.95,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = -3.3, Y = 0, Z = 0.8 }, -- on the other side of the box: the handle is yours
 			Studs = 5,            -- a turn is so far on the line to the server (Util.PilotMoves Round)
 			Eighths = 6,          -- eighths of the tune in a turn: a whole tune is 6 turns

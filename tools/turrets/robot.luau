@@ -151,7 +151,7 @@ function Brains.TheFisherman(W, obj, how, rng)
 			end
 			local bx, bz = thick(near, P.BlastHigh * 0.8)
 			if bx then
-				local off = perfect and 0 or 7
+				local off = perfect and 0 or 12
 				x, z = bx - t.Foot.X + off * (rng:NextNumber() - 0.5), bz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
 			end
 		end

@@ -29,7 +29,7 @@ return {
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "LOOK", Button = "SNAP" },
 			Jump = "JUMP", Bounce = "BOUNCE", -- the button when he is full, and while he can bounce on
-			Crowd = 1,            -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.2,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 3.6, Y = 0, Z = 0.4 },
 			Word = { X = 0.3, Y = 0.58 }, -- where the words come up
 			Every = 0.4,          -- seconds from one tongue to the next (a click sooner waits for it)

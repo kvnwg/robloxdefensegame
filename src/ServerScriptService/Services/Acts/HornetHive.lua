@@ -1,7 +1,8 @@
 -- Hornet Hive (Shared.Turrets.HornetHive): every hornet flies at a monster and stings it, the weakest of the pack first; with more
 -- hornets than monsters several go for the same one. Every kill adds a hornet (t:Grow) until the wave is over.
 -- Shows: Sting(monsters, one for each hornet, seconds till the first sting); after that one every Act.Apart. State: Swarm = hornets now.
--- Piloted (Act.Pilot): the swarm goes where the pointer is and stings whoever it brushes, nobody twice within Again seconds.
+-- Piloted (Act.Pilot): the swarm goes where the pointer is and stings whoever it brushes, nobody twice within Again seconds; stings make it
+-- grow too.
 -- Shows: Track(where it is), 6 times a second while it moves; Jab(monsters it stung in the last beat).
 local PilotMoves = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMoves)
 local HornetHive = {}
@@ -9,8 +10,13 @@ local HornetHive = {}
 local function swarm(t, kills)
 	local A = t.A
 	t.Kills = math.clamp(kills, 0, A.Most - A.Hornets)
-	t:Set("Swarm", A.Hornets + t.Kills)
+	t:Set("Swarm", A.Hornets + math.floor(t.Kills))
 	t:Grow(t.Kills / (A.Most - A.Hornets))
+end
+
+-- (with somebody on it it kills far more: without this its growing would double what that is worth)
+local function hatch(t, kills)
+	swarm(t, t.Kills + kills / (t._man and t.A.Pilot.Hatch or 1))
 end
 
 function HornetHive.Start(t) swarm(t, 0) end
@@ -27,7 +33,7 @@ function HornetHive.Act(t)
 		prey = { first }
 	end
 	table.sort(prey, function(a, b) return a.Health < b.Health end)
-	local n = A.Hornets + t.Kills
+	local n = A.Hornets + math.floor(t.Kills)
 	local list = table.create(n)
 	for i = 1, n do list[i] = prey[(i - 1) % #prey + 1] end
 	t:Aim(aim)
@@ -41,7 +47,7 @@ function HornetHive.Act(t)
 			if m.Health <= 0 or m.Gone then m = t:Near(aim, A.Pack)[1] end -- (somebody was quicker: the next one)
 			if m then
 				local _, killed = t:Hurt(m, each, { Shot = shot, Kind = "Sting" })
-				if killed then swarm(t, t.Kills + 1) end
+				if killed then hatch(t, 1) end
 			end
 			if i == n then t:Done(shot) end
 		end)
@@ -68,7 +74,7 @@ local function beat(t, p, F)
 	local n = #F.New
 	if n > 0 then
 		local hit, kills = t:Share(F.New, F.Shot.Left, { Shot = F.Shot, Kind = "Sting" })
-		if kills > 0 then swarm(t, t.Kills + kills) end
+		hatch(t, kills + hit * P.Hatch / P.Stings)
 		if hit > 0 then t:Show("Jab", n > 12 and table.move(F.New, 1, 12, 1, {}) or F.New) end
 	end
 	-- how many could it have stung?
