@@ -29,6 +29,8 @@
 --                s:Stick(throw, prop, off, size) = one more prop on it
 --   s:Actor(prop, size)   a thing of show.Props you pose yourself every Step (a helper, a hornet) -> a, or nil when there are too
 --                many: a.CF = where it is in the world (nil: not drawn), a.Size, a.Groups.<Name>.CF for the k:Groups in it. s:Free(a) when it is over
+--                a.Clear = { At = its middle in the prop, R = studs }: whoever is closer to it than R sees through it. For what walks or
+--                lands in the lane and is bigger than a player
 --   s:Rope(name, points, w0, w1, colour, glow)    a rope, tongue or trunk through points of the world, w0 to w1 studs thick (glow: a line
 --                of light); s:Rope(name) = gone
 --   s:Carry(monster, seconds, fn(k, t, h))  draws a monster the act took (t:Take) meanwhile: fn -> the CFrame of its middle, nil: hidden

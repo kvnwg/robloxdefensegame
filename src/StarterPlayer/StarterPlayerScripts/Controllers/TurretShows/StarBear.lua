@@ -133,6 +133,7 @@ local function bear(s, at, dir)
 	local b = s.Bear
 	if not b then
 		b = { A = s:Actor("Bear", 1 / s.Scale), P = at, Dir = dir, Pitch = 0, Lift = 0 }
+		if b.A then b.A.Clear = { At = UP * 12, R = 30 } end -- (it walks over whoever stands in the lane)
 		s.Bear = b
 	end
 	return b

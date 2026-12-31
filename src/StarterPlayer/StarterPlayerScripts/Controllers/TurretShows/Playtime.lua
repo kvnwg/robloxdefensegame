@@ -231,7 +231,11 @@ local function game_(s, kind, at)
 	s.Game = e
 	return e, c
 end
-local function toy(s, prop) return s:Actor(prop, 1 / s.Scale) end
+local function toy(s, prop)
+	local a = s:Actor(prop, 1 / s.Scale)
+	if a then a.Clear = { At = UP * 6, R = 20 } end -- (you stand in the lane, and a dinosaur lands on you)
+	return a
+end
 local function lands(s, at, r, colour, n)
 	s:Ring(at, r, 0.4, colour or CREAM, 2.4)
 	for i = 1, n or 4 do

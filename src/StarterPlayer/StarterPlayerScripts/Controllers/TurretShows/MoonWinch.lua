@@ -260,6 +260,7 @@ function Show.Step(s, dt, now)
 	d = s.Dropped
 	if not s.Moon then s.Moon = s:Actor("Moon", 1 / s.Scale) end
 	local a = s.Moon
+	if a and not a.Clear then a.Clear = { At = V3(0, 0, 0), R = BUILT + 15 } end -- (for whoever stands in the lane when it lands)
 	local tip = s:Point("Head", 0, 6.1, -2.9)
 	if a then
 		local shines = s.State.Night == true

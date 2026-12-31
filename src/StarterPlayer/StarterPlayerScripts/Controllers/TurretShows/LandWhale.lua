@@ -81,6 +81,7 @@ local function whale(s)
 	local w = s.Whale
 	if not w then
 		w = { A = s:Actor("Whale", 1 / s.Scale), Y = DEEP, Face = V3(0, 0, -1), NextRing = 0, NextTurf = 0 }
+		if w.A then w.A.Clear = { At = V3(0, 0, 0), R = 30 } end -- (it lands on whoever stands in the lane)
 		s.Whale = w
 	end
 	return w
