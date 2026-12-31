@@ -103,7 +103,9 @@ real crowd, within 25%, measured by the bench below. Turrets that hold or move h
 - `ReplicatedStorage.Shared.TurretModels.<Id>`: `return function(k)` builds the look with the kit `Util.TurretKit`
   (`k:Box(group, name, x, y, z, w, h, d, colour, opts)`, `k:Disc`, `k:Ball`, `k:Group(name, parent, x, y, z)` = a part that moves about that
   pivot, `k:Muzzle(x, y, z)`; a group named "Head" turns to the aim as now). Origin: middle of the foot; front is -Z.
-- `ServerScriptService.Services.TurretActs` (engine) and `Services.TurretActs.<Id>` (acts):
+- `ServerScriptService.Services.TurretActs` (engine, one ModuleScript) and the acts in the plain Folder beside it,
+  `ServerScriptService.Services.Acts.<Id>` (in the repo `Services/TurretActs.lua` and `Services/Acts/<Id>.lua`, the way
+  `MonsterPowers.lua` has its `Powers` folder; this used to say `Services.TurretActs.<Id>`):
   `return { Start(t), Act(t, now) -> seconds till the next one or nil, Step(t, now, dt)?, WaveStart(t, n)?, WaveEnd(t, n)?, Stop(t)?,
   Save(t) -> table?, Load(t, saved)? }`.
   `t` has: Obj, Item, A (= Item.Act), Owner, Pos (eye), Foot, Height (studs over the ground in front), Range, Rng, Dps (now, with every
@@ -118,6 +120,42 @@ real crowd, within 25%, measured by the bench below. Turrets that hold or move h
 - `tools/turrets/bench.luau <Id|all>` (Lune): runs an act against a made-up horde walking in (300 small, a few big, one boss; wall
   heights 0, 8 and 24) and prints: real strength against its odds (target 0.75 to 1.25), longest idle time, how long monsters
   were held and moved, monsters that got through, errors, cost per second. `tools/turrets/preview.*` draws a model to a picture.
+
+## Show messages (server to client)
+Two ways, both written by the engine (`Services.TurretActs`). An act calls `t:Show` for a moment and `t:Set` for a state.
+
+**Moments: `t:Show("Name", ...)`**, for things that happen once (a throw, a bang, a bounce).
+- Remote: `ReplicatedStorage.Remotes.TurretShow`, an `UnreliableRemoteEvent`, server to client only. The server makes it when it
+  starts (as `MonsterFx`), so the client uses `Remotes:WaitForChild("TurretShow")`.
+- One batch a frame at most: `OnClientEvent(at, list)`. `at` = `workspace:GetServerTimeNow()` when it was sent; `list` = an array
+  of messages `{ showId, name, arg1, arg2, ... }` in the order they happened.
+- `showId`: a whole number, the attribute `ShowId` on the placed model. A turret that is moved, swapped or falls is a new model with
+  a new `ShowId`. The client keeps a map ShowId -> `s`; a message for an id it doesn't have is dropped.
+- The client calls `On[name](s, arg1, arg2, ...)`; `s.At` = `at` (so a throw that lands in 0.8 s ends at `s.At + 0.8`). A name with
+  no handler is ignored.
+- Arguments: numbers, strings (short), booleans, Vector3 (world points), a monster's Model (nil on a client that hasn't got it:
+  check it; fall back on a point sent beside it), or an array of at most 12 of those. nil arrives as `false`. No other tables.
+- Caps (`Data.TurretActRules.Show`): under 800 bytes a frame for each player (the rest waits a frame, at most 0.25 s, then is
+  dropped), at most 15 messages a second for one turret, only to players within 600 studs of it.
+- It can get lost, and nothing that matters may hang on it: no "start" without its own end time. Send how long it takes
+  (`t:Show("Throw", from, to, 0.8)`), never a "Stop" the client has to wait for.
+
+**States: `t:Set("Name", value)`** = the attribute `Act_Name` on the placed model (number, string, boolean, Vector3; nil clears it), for
+what a player must surely see and a late joiner too: how fat the frog is, how far down the moon, whether the beat is on.
+Written only when it changes; change it a few times a second at most. Times in it are server time.
+
+**Aim: `t:Aim(point)`** = the attributes `AimAt` / `AimTime`, as the old turrets (the group "Head" turns to it).
+
+**On monsters** (model attributes, for the engines on both sides, whatever turret did it):
+
+| Attribute | Value | Means |
+|---|---|---|
+| `HoldKind`, `HoldUntil` | string, server time | held: `Dance`, `Slip`, `Sleep`, `Stuck`, `Float`, `Shake`, `Bell`, or a new kind (one the client doesn't know shows as `Stuck`) |
+| `ShrugAt` | server time | it shrugged off a hold or a move (Grit): a short shake, at most once a second |
+| `BurnUntil` | server time | on fire (damage every 0.5 s) |
+| `SoakUntil` | server time | soaked: drips; lightning hits it twice as hard; can't burn |
+
+A monster that is moved needs nothing: the server moves its model (thrown in an arc, or sliding).
 
 ## Order
 1. Engine and Grit; the kit, the previews and the show controller; 3 turrets that prove them (RockGoat, DiscoBall, SnowballRoller).
