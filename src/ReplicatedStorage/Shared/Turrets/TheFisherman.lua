@@ -25,7 +25,7 @@ return {
 		-- piloted (Data.Piloting): press where the hook goes, hold on and swing your catch over the others, let go
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "SWING", Button = "HOOK", Hold = true },
-			Crowd = 1.05,           -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.07,           -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 3.4, Y = 0.7, Z = 1.2 }, -- beside his jetty
 			Word = { X = 0.27, Y = 0.56 }, -- on the free side, not on who it lands on
 			Cast = 0.28,          -- seconds from the press till the hook is there
