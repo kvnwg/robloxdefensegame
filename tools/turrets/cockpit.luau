@@ -353,7 +353,12 @@ local function look(W, o, view)
 			local function pad(v) return v and { v.Scale, v.Offset } or { 0, 0 } end
 			e.pad = { pad(c.PaddingLeft), pad(c.PaddingRight), pad(c.PaddingTop), pad(c.PaddingBottom) }
 		elseif k == "UIListLayout" then e.list = c.Padding and c.Padding.Offset or 0
-		elseif k == "UIGradient" then e.lip = 1 - c.Color.Keypoints[4].Time
+		elseif k == "UIGradient" and (c.Name == "Lip" or c.Name == "Bevel") then e.lip = 1 - c.Color.Keypoints[4].Time
+		elseif k == "UIGradient" and c.Enabled ~= false then -- any other: { rotation, { time, colour }, { time, transparency } }
+			local cs, ts = {}, {}
+			for i, p in ipairs(c.Color and c.Color.Keypoints or {}) do cs[i] = { p.Time, p.Value:ToHex() } end
+			for i, p in ipairs(c.Transparency and c.Transparency.Keypoints or {}) do ts[i] = { p.Time, p.Value } end
+			e.grad = { c.Rotation or 0, cs, ts }
 		elseif c:IsA("GuiObject") then
 			local kid = look(W, c, view)
 			if kid then table.insert(e.kids, kid) end

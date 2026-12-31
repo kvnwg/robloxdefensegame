@@ -12,7 +12,8 @@ const mat = m => new T.Matrix4().set(m[3], m[6], m[9], m[0], m[4], m[7], m[10], 
 const unit = new T.BoxGeometry(1, 1, 1);
 const wedge = (() => { const g = new T.BufferGeometry(), A = [-.5,-.5,-.5], B = [.5,-.5,-.5], C = [.5,-.5,.5], D = [-.5,-.5,.5], E = [.5,.5,.5], F = [-.5,.5,.5];
   g.setAttribute('position', new T.Float32BufferAttribute([A,B,C,A,C,D, D,C,E,D,E,F, A,F,E,A,E,B, A,D,F, B,E,C].flat(), 3)); g.computeVertexNormals(); return g; })();
-const mesh = (b, material) => { const m = new T.Mesh(b.k === 'w' ? wedge : unit, material); m.matrixAutoUpdate = false; m.matrix.copy(mat(b.m)).multiply(new T.Matrix4().makeScale(...b.s)); return m; };
+const tube = new T.CylinderGeometry(.5, .5, 1, 24).rotateZ(Math.PI / 2), ball = new T.SphereGeometry(.5, 20, 14); // (Roblox's cylinders lie along X)
+const mesh = (b, material) => { const m = new T.Mesh({ w: wedge, c: tube, s: ball }[b.k] || unit, material); m.matrixAutoUpdate = false; m.matrix.copy(mat(b.m)).multiply(new T.Matrix4().makeScale(...b.s)); return m; };
 const sky = () => { const s = new T.Scene(); s.background = new T.Color('#a9d3f0'); s.fog = new T.Fog('#c4e0f2', 220, 700); s.add(new T.HemisphereLight(0xdcebff, 0x8d9a62, 1.7));
   const sun = new T.DirectionalLight(0xffedcf, 2.6); sun.position.set(-60, 90, -75); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 300 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; s.add(sun); return s; };
 const camera = (c, w, h) => { const k = new T.PerspectiveCamera(c.fov, w / h, .5, 1500); k.matrixAutoUpdate = false; k.matrix.copy(mat(c.m)); k.matrixWorld.copy(k.matrix); k.matrixWorldInverse.copy(k.matrix).invert(); k.matrixWorldAutoUpdate = false; return k; };

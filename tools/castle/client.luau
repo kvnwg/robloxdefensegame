@@ -7,6 +7,7 @@
 --   C.Look(from, at, fov?)      the camera (Vector3)          C.Point(v3) / C.PointAt(x, y)     the mouse (or the finger's tap) goes there
 --   C.Down(), C.Up(), C.Click()      the left button           C.Right()     a short right click          C.Key("R"), C.Hold(name, down)
 --   C.Press(guiObject)          a button on the screen        C.Find(name, under?)     one by its name, visible
+--   C.Give(kind, tier, o) -> Uid     something rolled in the bag (o: Mutation, Trait, Roll = true: it counts for the toughness)     C.Bag() sends it
 --   C.Touch(name, x, y) ...     see below                     C.Shot() -> what screen.js draws: { gui, boxes, frames, cam, ... }
 --   C.Screen = CastleBuildController, C.Mirror, C.Ghost, C.S = fake_server, C.W = the pretend client, C.Me = the player on the server
 -- Pretend: rays against boxes, Highlights and adornments (kept, drawn by screen.js), TextService (a guess of Montserrat's widths).
@@ -30,19 +31,22 @@ local function wide(text, size)
 end
 
 ---------------------------------------------------------------- rays and boxes
-local function boxHit(from, dir, cf, size) -- how far along dir (0..1) it goes in
+local AXIS = { X = Vector3.new(1, 0, 0), Y = Vector3.new(0, 1, 0), Z = Vector3.new(0, 0, 1) }
+local function boxHit(from, dir, cf, size) -- how far along dir (0..1) it goes in, and through which side
 	local o, d = cf:PointToObjectSpace(from), cf:VectorToObjectSpace(dir)
 	local h = size / 2
-	local a, z = 0, 1
+	local a, z, side = 0, 1, nil
 	for _, k in ipairs({ "X", "Y", "Z" }) do
 		if math.abs(d[k]) < 1e-9 then
 			if math.abs(o[k]) > h[k] then return nil end
 		else
 			local p, q = (-h[k] - o[k]) / d[k], (h[k] - o[k]) / d[k]
-			a, z = math.max(a, math.min(p, q)), math.min(z, math.max(p, q))
+			if math.min(p, q) > a then a, side = math.min(p, q), AXIS[k] * (d[k] > 0 and -1 or 1) end
+			z = math.min(z, math.max(p, q))
 		end
 	end
-	return a > 0 and a <= z and a or nil
+	if a <= 0 or a > z then return nil end
+	return a, cf:VectorToWorldSpace(side)
 end
 local function boxesMeet(cfA, sA, cfB, sB) -- (turned about Y only)
 	if math.abs(cfA.Y - cfB.Y) >= (sA.Y + sB.Y) / 2 then return false end
@@ -76,9 +80,12 @@ function C.Open(o)
 	uis.At = o.Size and o.Size / 2 or Vector2.new(640, 360)
 	function uis:GetMouseLocation() return self.At end
 	uis.TouchTapInWorld, uis.TouchEnabled = W.Signal(), o.Touch == true
+	uis.TouchStarted, uis.TouchMoved, uis.TouchEnded = W.Signal(), W.Signal(), W.Signal()
 	local font = setmetatable({}, { __index = function(_, k) return k end })
 	env.Enum = setmetatable({ Font = font }, { __index = Enum })
 	env.OverlapParams = env.RaycastParams
+	local typeOf = env.typeof
+	env.typeof = function(v) return type(v) == "table" and raw[v] and "Instance" or typeOf(v) end
 	SERVICES.TextService = { GetTextSize = function(_, text, size) return Vector2.new(wide(text, size), size * 1.2) end }
 	C.Binds = {}
 	SERVICES.ContextActionService = {
@@ -113,13 +120,13 @@ function C.Open(o)
 		return Vector3.new(x, y, z), z > 0 and x >= 0 and y >= 0 and x <= vp.X and y <= vp.Y
 	end
 	function M:Raycast(from, dir, params)
-		local first, on = nil, nil
+		local first, on, normal = nil, nil, AXIS.Y
 		if from.Y > 0 and from.Y + dir.Y < 0 then first, on = from.Y / -dir.Y, W.Workspace.Terrain end
 		for _, p in ipairs(asked(params)) do
-			local t = boxHit(from, dir, p.CFrame, p.Size)
-			if t and (not first or t < first) then first, on = t, p end
+			local t, side = boxHit(from, dir, p.CFrame, p.Size)
+			if t and (not first or t < first) then first, on, normal = t, p, side end
 		end
-		return first and { Position = from + dir * first, Instance = on, Distance = dir.Magnitude * first } or nil
+		return first and { Position = from + dir * first, Instance = on, Normal = normal, Distance = dir.Magnitude * first } or nil
 	end
 	function M:GetPartBoundsInBox(cf, size, params)
 		local out = {}
@@ -171,7 +178,72 @@ function C.Open(o)
 		elseif action == "Redo" then return CS:Undo(me, false) end
 		error("no " .. action)
 	end
-	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleBuildUI", "CastleBuildController" }) do W.Real(name) end
+	------------------------------------------------------------ rolled things: BuildController places them (its own bar is pretend)
+	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleGlyphs", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
+		"BuildController", "BuildGhost", "SightShade" }) do W.Real(name) end
+	local function stub(name, t)
+		local m = W.New("ModuleScript")
+		m.Name, m.Parent = name, W.Controllers
+		raw[m].Stub = t
+	end
+	stub("NotifyController", { Toast = function() end })
+	stub("InventoryController", { Toggle = function(kind) C.Panel = kind end })
+	stub("BuildUI", { Create = function()
+		return setmetatable({ TrayVisible = function() return false end }, { __index = function(_, k) return function() C.BarUsed = C.BarUsed or k ~= "HideTray" and k or nil end end })
+	end })
+	local models, real = W.Shared("Util", "ItemModels"), S.require(S.shared.Util.ItemModels)
+	models.Build = function(item, mutation) return W.Copy(real.Build(item, mutation)) end -- (built with Lune's Instances, shown with pretend ones)
+	local inputs = W.New("Folder")
+	inputs.Name, inputs.Parent = "Inputs", I.RS
+	for context, list in pairs({ BuildContext = { "Rotate", "Cancel", "Confirm", "ToggleGrid" }, PlayContext = { "ToggleBuild" } }) do
+		local f = W.New("Folder")
+		f.Name, f.Parent = context, inputs
+		for _, name in ipairs(list) do
+			local a = W.New("Folder")
+			a.Name, a.Parent, a.Pressed = name, f, W.Signal()
+		end
+	end
+	for _, name in ipairs({ "InventoryUpdate", "PickupRequest", "PlaceRequest" }) do
+		local r = W.New("RemoteEvent")
+		r.Name, r.Parent = name, I.Remotes
+	end
+	raw[I.Remotes.PlaceRequest].Props.InvokeServer = function(_, uid, spec)
+		table.insert(C.Asked, { At = W.Now, Action = "Place", Data = spec })
+		env.task.wait(C.Lag / 2)
+		local ok, message
+		if spec.MoveId then ok, message = S.PS:Move(C.Me, spec.MoveId, spec) else ok, message = S.PS:Place(C.Me, uid, spec) end
+		S.flush()
+		C.Bag()
+		env.task.wait(C.Lag / 2)
+		if not ok then table.insert(C.Refused, { Action = "Place", Why = message }) end
+		return ok, message
+	end
+	W.OnServer = function(name, id)
+		if name ~= "PickupRequest" then return end
+		table.insert(C.Asked, { At = W.Now, Action = "Pickup", Data = id })
+		S.PS:Pickup(C.Me, id)
+		C.Bag()
+	end
+	S.fakes.LuckService.PlaceLimits = function() return 3, 3 end
+	C.Me:SetAttribute("InventoryMax", 30)
+	function C.Bag()
+		local list = {}
+		for i, e in ipairs(S.bags[C.Me].Inventory) do list[i] = table.clone(e) end
+		I.Remotes.InventoryUpdate.OnClientEvent:Fire(list)
+	end
+	local Catalog = S.require(S.shared.Util.ItemCatalog)
+	function C.Give(kind, tier, o)
+		o = o or {}
+		for _, it in ipairs(Catalog.All) do
+			if it.Kind == kind and it.Rarity == tier and it.Category == "Structure" then
+				local e = S.fakes.RunPlayerService:AddItem(C.Me, { ItemId = it.Id, SellValue = 1, Mutation = o.Mutation, Trait = o.Trait })
+				if o.Roll then S.CS:Rolled(it, e) end
+				C.Bag()
+				return e.Uid, it
+			end
+		end
+		error("no " .. tier .. " " .. kind)
+	end
 	C.Shakes = {}
 	for _, m in ipairs(W.Controllers:GetChildren()) do
 		if m.Name == "CameraShakeController" then raw[m].Stub = { Shake = function(i, s) table.insert(C.Shakes, { At = W.Now, I = i, S = s }) end } end
@@ -180,6 +252,7 @@ function C.Open(o)
 	S.State:SetAttribute("State", "Intermission") -- (a run begins)
 	C.Sync()
 	C.Screen, C.Mirror, C.Ghost = W.Require("CastleBuildController"), W.Require("CastleMirror"), W.Require("CastleGhost")
+	W.Require("BuildController"):Start()
 	C.Screen.Start(C.Screen)
 	W.Kit = W.Require("MonsterFx.Kit")
 	W.Start({ NoMonsters = true })
@@ -234,8 +307,8 @@ function C.Sync()
 			twins[m] = nil
 		end
 	end
-	for _, k in ipairs({ "State", "WaveLive", "CastleUsed", "CastleSize", "CastleShut", "CastleOpen", "CastleTough" }) do C.RunState:SetAttribute(k, S.State:GetAttribute(k)) end
-	for _, k in ipairs({ "CastleUndo", "CastleRedo", "CastleComing" }) do W.Player:SetAttribute(k, C.Me:GetAttribute(k)) end
+	for _, k in ipairs({ "State", "WaveLive", "CastleUsed", "CastleSize", "CastleShut", "CastleOpen", "CastleToughFrom", "CastleNext", "CastleNextFrom", "CastleTough" }) do C.RunState:SetAttribute(k, S.State:GetAttribute(k)) end
+	for _, k in ipairs({ "CastleUndo", "CastleRedo", "CastleComing", "StructuresPlaced", "StructureLimit", "InventoryMax" }) do W.Player:SetAttribute(k, C.Me:GetAttribute(k)) end
 end
 function C.Ruins()
 	for id, rec in pairs(S.CS:State() and S.CS:State().Plan.Parts or {}) do
@@ -325,8 +398,9 @@ end
 
 ---------------------------------------------------------------- the picture
 local function cf(c) return { c.X, c.Y, c.Z, c.RightVector.X, c.RightVector.Y, c.RightVector.Z, c.UpVector.X, c.UpVector.Y, c.UpVector.Z, -c.LookVector.X, -c.LookVector.Y, -c.LookVector.Z } end
+local ROUND = { Cylinder = "c", Ball = "s" }
 local function boxOf(p, group, see)
-	return { g = group, k = p.ClassName == "WedgePart" and "w" or "b", m = cf(p.CFrame), s = { p.Size.X, p.Size.Y, p.Size.Z }, c = "#" .. p.Color:ToHex(), t = see }
+	return { g = group, k = p.ClassName == "WedgePart" and "w" or p.Shape and ROUND[p.Shape.Name] or "b", m = cf(p.CFrame), s = { p.Size.X, p.Size.Y, p.Size.Z }, c = "#" .. p.Color:ToHex(), t = see }
 end
 function C.Shot()
 	local ws = W.Workspace
@@ -360,12 +434,16 @@ function C.Shot()
 		end
 	end
 	for _, f in ipairs(build and build:GetDescendants() or {}) do
-		if f:IsA("BasePart") and f.Transparency < 0.99 then table.insert(out.boxes, boxOf(f, light[f.Parent] or 0, f.Transparency)) end
+		if f:IsA("BasePart") and f.Transparency < 0.99 then
+			local m = f.Parent
+			while m and m ~= ws and not light[m] do m = m.Parent end
+			table.insert(out.boxes, boxOf(f, light[m] or 0, f.Transparency))
+		end
 	end
 	out.gui = Cockpit.Gui(W, function(o)
 		if o.ClassName ~= "ViewportFrame" then return nil end
 		local v = { boxes = {}, m = cf(o.CurrentCamera.CFrame), fov = o.CurrentCamera.FieldOfView }
-		for _, p in ipairs(o:GetChildren()) do if p:IsA("BasePart") then table.insert(v.boxes, boxOf(p, 0, 0)) end end
+		for _, p in ipairs(o:GetDescendants()) do if p:IsA("BasePart") and p.Transparency < 0.95 then table.insert(v.boxes, boxOf(p, 0, p.Transparency)) end end
 		table.insert(out.views, v)
 		return #out.views
 	end)

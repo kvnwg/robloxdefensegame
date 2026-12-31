@@ -33,6 +33,11 @@
 --  * A turret with a second piece (Act.Ask Kind "Spot": the Two Doors, 2026-12-31): once the turret stands, build mode
 --    goes on with that piece (Ask.Place), and its card's button (SelectController) starts it again: BeginSpot(model). It only
 --    goes on open ground near its turret. CANCEL leaves it where it is (its act stands it somewhere by itself), so it can't be lost.
+--  * In the castle's build screen (CastleBuildController, GameConfig.Castle.On): Begin(entry, { Screen = s }) and
+--    BeginMove(model, s) place and move a ring, a bell, a barracks ... under that screen's own pointer and keys, without the
+--    build bar, its keys and its camera. s has what this file asks of BuildUI (Show, Hide, SetStatus(valid, text),
+--    SetCount(n), SetBusy(on), SetGrid(on, size), Flash(text, good)) and Ray() -> where it points, nil: the ghost stays.
+--    Stop(true) puts only that away; Stop() closes the castle's screen too.
 -- The server decides: PlaceRequest:InvokeServer(uid, spec) -> ok, message; TurretAsk:InvokeServer(placedId, { X, Z }) for a piece.
 
 local Players = game:GetService("Players")
@@ -73,7 +78,9 @@ local RING_COLOR = {
 
 local BuildController = {}
 local current = nil -- active build session (nil when not building)
-local ui, context, placeRequest
+local bar -- BuildUI
+local ui -- what shows this session: the bar, or the castle's build screen (opts.Screen)
+local context, placeRequest
 local inventory = {}
 local gridOn = P.GridSnapDefault ~= false
 local player = Players.LocalPlayer
@@ -203,7 +210,7 @@ local function updateBuildCamera(active)
 end
 
 local function setContext()
-	local active = current ~= nil or (ui ~= nil and ui.TrayVisible())
+	local active = current ~= nil and not current.Screen or (bar ~= nil and bar.TrayVisible())
 	if context then
 		context.Enabled = active
 	end
@@ -260,8 +267,7 @@ end
 -- What the pointer is on: point, surface normal, placed model (nil: the ground). For a turret a fortress is looked at
 -- room by room: its hitbox is as high as its highest tower, so without this the pointer stops in the air over its low
 -- rooms, its fallen ones and whatever stands on its deck.
-local function lookAt(s)
-	local ray = targetRay(s)
+local function lookAt(s, ray)
 	local from = ray.Origin
 	local hit = castRay(ray, s.Ignore)
 	local m = hit and hitModel(hit)
@@ -786,7 +792,7 @@ end
 -- rested (REST_SECONDS) and stays there. Until 2026-12-17 the way down to PLACE (over open ground) dragged the
 -- ghost along under it, so PLACE dropped a piece meant for a fortress deck on the ground in front of it.
 local function pointerOnButton(s)
-	if s.DragPos or preferred() ~= Enum.PreferredInput.KeyboardAndMouse then return false end
+	if s.DragPos or s.Screen or preferred() ~= Enum.PreferredInput.KeyboardAndMouse then return false end
 	local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	if not pg then return false end
 	local m = UIS:GetMouseLocation()
@@ -825,7 +831,18 @@ local function step(dt)
 		return
 	end
 	s.OnButton = false
-	local point, normal, hm = lookAt(s)
+	local ray
+	if s.Screen then ray = s.Screen.Ray() else ray = targetRay(s) end
+	if not ray then -- (the castle's screen: the pointer is on a button, a finger isn't on the ghost)
+		-- (once it was somewhere: turned, or pointed at too short after the last look)
+		local since = now - s.LastCheck
+		if s.HitNormal and (s.Rot ~= s.LastRot or s.Target ~= s.LastPos and since >= CHECK_INTERVAL or since >= FORCE_INTERVAL) then
+			s.LastPos, s.LastRot, s.LastCheck = s.Target, s.Rot, now
+			evaluate(s)
+		end
+		return
+	end
+	local point, normal, hm = lookAt(s, ray)
 	if not point then
 		ui.SetStatus(false, "Point at the ground")
 		s.Valid, s.Spec = false, nil
@@ -893,12 +910,12 @@ function BuildController.Preview()
 	return s.Item, s.Ghost.Target, s.Valid
 end
 
-function BuildController.Stop()
-	local c = castle()
+function BuildController.Stop(only: boolean?)
+	local c = only ~= true and castle()
 	if c then c.Close() end
 	local s = current
-	if ui then
-		ui.HideTray(s ~= nil)
+	if bar then
+		bar.HideTray(s ~= nil and not s.Screen)
 	end
 	if not s then
 		setContext()
@@ -919,6 +936,19 @@ function BuildController.Stop()
 	end
 	setContext()
 	ui.Hide()
+	ui = bar
+end
+
+-- this session is over (its castle screen stays open)
+local function finish(s)
+	BuildController.Stop(s.Screen ~= nil)
+end
+
+-- what the castle's build screen has in its hand: the bag entry, and is it one that stands already?
+function BuildController.Held()
+	local s = current
+	if not (s and s.Screen) then return nil end
+	return s.Entry, s.Move ~= nil
 end
 
 function BuildController.Begin(entry, opts)
@@ -926,15 +956,20 @@ function BuildController.Begin(entry, opts)
 	if not item or (item.Category ~= "Turret" and item.Category ~= "Structure") then
 		return
 	end
-	if current then
-		BuildController.Stop()
+	if GameConfig.Castle.On and GameConfig.Castle.Replaces[item.Kind] then
+		return -- (the castle takes its place)
+	end
+	local screen = opts ~= nil and opts.Screen or nil
+	if current or castle() and not screen then
+		BuildController.Stop(screen ~= nil)
 	end
 	local drag = opts ~= nil and opts.Drag == true
 	local move = opts ~= nil and opts.Move or nil
+	ui = screen or bar
 	local s = {
 		Entry = entry, Item = item, Rot = 0, Markers = {}, Slots = {}, Used = {},
 		LastCheck = 0, LastMarkers = 0, Valid = false, Busy = false,
-		Target = Vector3.zero, Drag = drag, DragPos = drag and opts.Point or nil,
+		Target = Vector3.zero, Drag = drag, DragPos = drag and opts.Point or nil, Screen = screen,
 		Move = move, Ignore = move and move.Ignore or nil, Spot = opts ~= nil and opts.Spot or nil,
 	}
 	if move then
@@ -965,7 +1000,7 @@ end
 -- MOVE on the select card (user request 2026-12-14): place one of your placed things somewhere else. The
 -- preview looks through the thing itself and the turrets mounted on it; PlacementService:Move keeps its health
 -- and kills and moves mounted turrets along.
-function BuildController.BeginMove(model)
+function BuildController.BeginMove(model, screen)
 	local id = model and model:GetAttribute("PlacedId")
 	local item = id and ItemCatalog.ById[model:GetAttribute("ItemId") or ""]
 	if not item or model:GetAttribute("Owner") ~= player.UserId or not canBuild() then
@@ -986,7 +1021,7 @@ function BuildController.BeginMove(model)
 			end
 		end
 	end
-	BuildController.Begin(entry, { Move = { Id = id, Model = model, Ignore = ignore, Riders = riders } })
+	BuildController.Begin(entry, { Move = { Id = id, Model = model, Ignore = ignore, Riders = riders }, Screen = screen })
 end
 
 -- The second piece of one of your placed turrets (item.Act.Ask Kind "Spot"): pick where it stands. Nothing to lose: it
@@ -1023,16 +1058,16 @@ local function secondPiece(item, at: Vector3)
 	end)
 end
 
--- Groups of placeable bag items for the tray (one card per item + mutation).
-local function trayGroups()
+-- Groups of placeable bag items for the tray (one card per item + mutation). keep(item): only these.
+local function trayGroups(keep)
 	local groups, byKey = {}, {}
 	for _, e in ipairs(inventory) do
 		local it = ItemCatalog.ById[e.ItemId]
-		if it and (it.Category == "Turret" or it.Category == "Structure") then
+		if it and (it.Category == "Turret" or it.Category == "Structure") and (not keep or keep(it)) then
 			local key = tostring(e.ItemId) .. "|" .. tostring(e.Mutation or "")
 			local g = byKey[key]
 			if not g then
-				g = { Item = it, Entry = e, Count = 0 }
+				g = { Item = it, Entry = e, Count = 0, Key = key }
 				byKey[key] = g
 				table.insert(groups, g)
 			end
@@ -1057,6 +1092,8 @@ local function trayGroups()
 	return groups
 end
 
+BuildController.Groups = trayGroups -- (for the castle's build screen)
+
 local function pickFromTray(g)
 	if canBuild() then
 		BuildController.Begin(g.Entry)
@@ -1067,14 +1104,14 @@ function BuildController.OpenTray()
 	if not canBuild() then
 		return
 	end
-	ui.ShowTray(trayGroups(), pickFromTray)
+	bar.ShowTray(trayGroups(), pickFromTray)
 	setContext()
 end
 
 -- BUILD button / B: opens the tray; closes the tray or leaves build mode if either is open.
 function BuildController.ToggleTray()
 	local c = castle()
-	if current or ui.TrayVisible() then
+	if current or bar.TrayVisible() then
 		BuildController.Stop()
 	elseif c then
 		c.Toggle()
@@ -1131,7 +1168,7 @@ function BuildController.Confirm()
 	end
 	if s.Spot then
 		if okCall and ok then
-			BuildController.Stop()
+			finish(s)
 		else
 			ui.Flash(okCall and tostring(message or "Can't place it here") or "Placing failed, try again")
 		end
@@ -1140,7 +1177,7 @@ function BuildController.Confirm()
 	if s.Move then
 		if okCall and ok then
 			require(script.Parent.NotifyController).Toast(tostring(message or "Moved"), "success")
-			BuildController.Stop()
+			finish(s)
 		else
 			ui.Flash(okCall and tostring(message or "Can't move it here") or "Moving failed, try again")
 		end
@@ -1150,7 +1187,7 @@ function BuildController.Confirm()
 		if not (okCall and ok) then
 			require(script.Parent.NotifyController).Toast(okCall and tostring(message or "Can't place here") or "Placing failed, try again", "error")
 		end
-		BuildController.Stop()
+		finish(s)
 		if okCall and ok and stands and not spec.SwapId then secondPiece(s.Item, stands.Position) end
 		return
 	end
@@ -1160,11 +1197,11 @@ function BuildController.Confirm()
 			local nextEntries = sameItemEntries(s)
 			if nextEntries[1] then
 				continueWith(s, nextEntries[1])
-				ui.Flash("Placed! " .. #nextEntries .. " more in your bag")
+				ui.Flash("Placed! " .. #nextEntries .. " more in your bag", true)
 				return
 			end
 		end
-		BuildController.Stop()
+		finish(s)
 		if stands and not spec.SwapId then secondPiece(s.Item, stands.Position) end
 	else
 		ui.Flash(okCall and tostring(message or "Can't place here") or "Placing failed, try again")
@@ -1219,13 +1256,14 @@ end
 function BuildController:Start()
 	local remotes = RS:WaitForChild("Remotes")
 	placeRequest = remotes:WaitForChild("PlaceRequest")
-	ui = BuildUI.Create({
+	bar = BuildUI.Create({
 		OnPlace = BuildController.Confirm,
 		OnRotate = BuildController.Rotate,
 		OnCancel = BuildController.Stop,
 		OnGrid = BuildController.ToggleGrid,
 		OnTrayClose = BuildController.Stop,
 	})
+	ui = bar
 
 	local inputs = RS:WaitForChild("Inputs")
 	context = inputs:WaitForChild("BuildContext", 10)
@@ -1253,7 +1291,7 @@ function BuildController:Start()
 
 	-- Left click places (PC). Clicks on UI are game-processed and ignored.
 	UIS.InputBegan:Connect(function(input, processed)
-		if current and not processed and input.UserInputType == Enum.UserInputType.MouseButton1
+		if current and not current.Screen and not processed and input.UserInputType == Enum.UserInputType.MouseButton1
 			and preferred() ~= Enum.PreferredInput.Touch then
 			task.spawn(BuildController.Confirm)
 		end
@@ -1286,8 +1324,8 @@ function BuildController:Start()
 	-- Keep a copy of the bag. If the item being placed left it, continue with another copy or stop.
 	remotes:WaitForChild("InventoryUpdate").OnClientEvent:Connect(function(list)
 		inventory = type(list) == "table" and list or {}
-		if ui.TrayVisible() and not current then
-			ui.ShowTray(trayGroups(), pickFromTray)
+		if bar.TrayVisible() and not current then
+			bar.ShowTray(trayGroups(), pickFromTray)
 		end
 		local s = current
 		if not s or s.Move or s.Spot then
@@ -1304,7 +1342,7 @@ function BuildController:Start()
 		if nextEntries[1] and not s.Busy then
 			continueWith(s, nextEntries[1])
 		elseif not s.Busy then
-			BuildController.Stop()
+			finish(s)
 		end
 	end)
 	local runState = RS:WaitForChild("RunState")

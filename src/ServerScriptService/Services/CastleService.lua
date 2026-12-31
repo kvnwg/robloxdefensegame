@@ -51,7 +51,7 @@ local History = require(Util:WaitForChild("CastleHistory"))
 local MountMath = require(Util:WaitForChild("MountMath"))
 local ItemModels = require(Util:WaitForChild("ItemModels"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
-local ItemStats = require(Util:WaitForChild("ItemStats"))
+local Tough = require(Util:WaitForChild("CastleTough"))
 local Rarities = require(Shared.Data:WaitForChild("Rarities"))
 local PlacementService = require(script.Parent:WaitForChild("PlacementService"))
 
@@ -529,9 +529,8 @@ end
 
 local function count(item, entry)
 	castle()
-	local mult = ItemStats.Compute({ Category = "Structure", Stats = { Health = 1 } }, entry.Mutation, entry.Trait).Health
 	local tier, rich, before = Rarities.ById[item.Rarity], st.Rich, st.Best
-	local better = State.Rolled(st, State.ToughOf(item.Chance, mult), tier and tier.Order, ("%s|%s|%s"):format(item.Id, entry.Mutation or "", entry.Trait or ""))
+	local better = State.Rolled(st, Tough.Of(item, entry.Mutation, entry.Trait), tier and tier.Order, Tough.Write(item, entry.Mutation, entry.Trait))
 	if not st.Fight and (better or st.Rich > rich) then CastleService.Raise() elseif better then tellTough() end
 	return better and { From = before, To = st.Best, Now = not st.Fight } or nil
 end

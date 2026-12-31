@@ -46,12 +46,21 @@ return {
 	Shelf = {
 		Order = { "Wall", "Gate", "Room", "TowerRound", "TowerSquare", "Bridge", "Stairs" },
 		Card = 74, Gap = 6, Pad = 7, Bottom = 12, Up = 16, -- Up: how far the one in your hand stands out of the shelf
-		TouchCard = 52,
+		TouchCard = 52, -- (as wide as there is room for, never under UIKit.T.Touch)
+		-- the last card turns the shelf over to what was rolled and is placed as it is: so many of it at once, the rest on the next page
+		Page = 7, Apart = 10, Stage = 4, -- pixels between that card and the others; the frame round an item's picture
 		-- each picture: which way it stands (degrees), from how high, how near
 		View = { Yaw = 205, Pitch = 24, Fov = 26, Fit = 0.8 },
 		Views = { Bridge = { Pitch = 14 }, Stairs = { Yaw = 235 } },
 	},
 	Side = { Button = 52, TouchButton = 46, Tick = 78, TickTurn = 56, Size = 118 },
+	-- the castle's toughness (CastleToughUI): top right the best roll and its number, small on the STRUCTURES button
+	Tough = {
+		Tile = 84, TouchTile = 58, Text = 250, TouchText = 190, Number = 44, -- pixels: the picture, how long the text beside it may be, the number
+		Wait = 0.4, Climb = 1, Tick = 0.075, -- seconds until it climbs once one looks, seconds it climbs, seconds between two ticks
+		Turn = 0.12, -- seconds the picture takes to go and to come
+		Tag = 22, -- pixels: the one on STRUCTURES
+	},
 	Words = { Size = 22, TouchSize = 17, Each = 0.045, Grow = 0.16, Gap = 0.36, Up = 26 }, -- a line at the part: its words come one after the other
 	Mark = { Size = 44, Apart = 52 }, -- a way that can be tapped; so far apart on the screen, whatever the camera does
 	Handle = { Size = 58, Below = 74, Finger = 78 }, -- phone: the grip under the ghost; the ghost stands this far over the finger
@@ -67,11 +76,15 @@ return {
 		Pull = { "......#...", "......##..", "#########.", "##########", "#########.", "......##..", "......#..." },
 		Hammer = { "..#####...", ".########.", ".########.", "..#####.#.", "....##....", "....##....", "....##....", "....##....", "....##...." },
 		Look = { "......##..", ".....####.", "....####..", "...####...", "..####....", ".####.....", "####......", "###......." },
+		Shield = { "##########", "##########", "####..####", "###....###", "###....###", ".###..###.", ".########.", "..######..", "....##...." },
+		Bag = { "...####...", "..##..##..", "..##..##..", ".########.", "##########", "##########", "##########", "##########", ".########." },
 		Castle = { "##.##.##", "##.##.##", "########", ".######.", ".######.", ".##..##.", ".##..##.", ".##..##." },
 	},
 	-- what is said (short; at the part it is about)
 	Say = {
 		Full = "Castle full: clear waves for more", -- (the long line of the server is for whoever has no number on the screen)
 		Fight = "Only between waves", Yours = "Someone else built that", Slow = "Try again",
+		Slots = "No slot left: take one back first", SlotsLeft = "SLOTS LEFT", PartsLeft = "PARTS LEFT", BagFull = "Your bag is full", -- (slots: the structure cap, GameConfig.Placement.Limits)
+		NoRolls = "ROLL RINGS, BELLS, ARCHES, FENCES AND BARRACKS", First = "ROLL STRUCTURES FOR MORE", Later = "%s AFTER THIS WAVE", Best = "BEST ROLL: %s",
 	},
 }
