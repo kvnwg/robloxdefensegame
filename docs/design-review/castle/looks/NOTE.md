@@ -53,8 +53,9 @@ Four of the five are solved in round 3. What stays:
 5. **The first brackets** were too fine a stair (a step a cube). -> fewer, bolder steps, and a third of the triangles.
 6. **Towers and the gate are furnished** (`../furniture/towers.jpg`): a library round the wall of a round tower, a lookout and a pigeon post in square ones, a guard post in the gate.
 
-7. **The same braces on timber towers and rooms:** round a tower the short ones were a row of hooks under a rail. -> one brace a facet, from corner to corner, by turns
-   / and \: the zigzag of a half-timbered tower, and it belongs to the walls beside it.
+7. **Timber towers and rooms still had the old short braces**, a row of hooks under a rail. First try, one brace a facet from corner to corner: worse, on four columns
+   it is a flash of lightning. -> a round tower gets posts, a rail and warm boards below it: calm, and a face of its own next to the crossed walls. Rooms get a brace
+   only where a panel is as wide as a bay of a wall, a rail in the narrower ones.
 8. **A turret under an overhang stood in a bracket** (`bracket-turret.jpg`, the gun is a stand-in of a few boxes). -> the bracket makes room: none where a turret hangs, nor right beside it, as long as it reaches up that high
    (`Seams` letter `G`). The slab over it stays, so the room above still looks held. What sticks out more than 9 studs is held for its first 9.
 

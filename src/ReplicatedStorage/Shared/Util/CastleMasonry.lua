@@ -310,12 +310,13 @@ function Body.Timber(f, what, at, orn)
 				for u = bay[1], bay[2], 3 do f.stone("Trim", u, min(u + 2, bay[2]), P.Mid, P.Mid, soft) end
 			end
 		end
-	elseif f.Round then -- a facet of a round tower: one post (the next facet has the other) and one brace, by turns / and \
-		f.stone("Trim", 0, 0, P.Low, P.High, beam)
-		brace(1, f.N - 1, f.Round % 2 == 1 and 1 or -1)
-	elseif f.N >= 3 then -- a panel between two posts: one brace, or where there is no room for it a rail across
+	elseif f.Round then -- a facet of a round tower: one post (the next facet has the other), a rail, boards below it (too narrow for
+		f.stone("Trim", 0, 0, P.Low, P.High, beam) -- braces: over the whole height they look like lightning, over half of it like hooks)
+		f.stone("Trim", 1, f.N - 1, P.Mid, P.Mid, soft)
+		for u = 1, f.N - 1, 2 do f.stone("Plank", u, min(u + 1, f.N - 1), P.Low, P.Mid - 1, { Inset = 0.2 }) end
+	elseif f.N >= 3 then -- a panel between two posts: one brace, or where it is narrower than a bay of a wall a rail across
 		f.both("Trim", 0, 0, P.Low, P.High, beam)
-		if f.N >= 6 then brace(1, f.N - 2, orn == "B" and 1 or -1) else f.course("Trim", P.Mid, 1, 3, 5, soft) end
+		if f.N >= 7 then brace(1, f.N - 2, orn == "B" and 1 or -1) else f.course("Trim", P.Mid, 1, 3, 5, soft) end
 	elseif f.N == 1 then
 		f.stone("Trim", 0, 0, P.Low, P.High, beam)
 	end
