@@ -3,10 +3,14 @@
 -- puff. A pawn on the board walks as many fields as were thrown.
 -- From the act (Services.Acts.DiceThrower): Rattle(where, seconds); Die(no, from, seconds in the air, way, seconds it tumbles,
 --   top number); Land(no, hits); Boom(no, where, which, hits). State: Die = the Id of the owner's die.
+--   Piloted (TurretFx.BigDie, Util.DieRoll): Shake(on or off); Toss(no, x, z, top, far side) a bigger one that rolls over; Tip(no, side) a big hand
+--   pushes it onto another side; Go(no, top) it counts, and jumps; then Boom.
 local RS = game:GetService("ReplicatedStorage")
 local ActPath = require(RS.Shared.Util.ActPath)
 local Looks = require(RS.Shared.Data.DiceLooks)
 local Dice = require(RS.Shared.Data.Dice)
+local DieRoll = require(RS.Shared.Util.DieRoll)
+local BigDie = require(script.Parent.Parent.TurretFx.BigDie)
 local ANG, rad, sin, cos = CFrame.Angles, math.rad, math.sin, math.cos
 local PI, UP, V3 = math.pi, Vector3.yAxis, Vector3.new
 
@@ -30,6 +34,7 @@ local PIPS = {
 }
 local TOP = { CFrame.identity, ANG(PI / 2, 0, 0), ANG(0, 0, PI / 2), ANG(0, 0, -PI / 2), ANG(-PI / 2, 0, 0), ANG(PI, 0, 0) }
 
+BigDie.Props(Show.Props, PIPS)
 function Show.Props.Die(k) -- 1 stud wide; opposite sides make seven
 	for _, size in ipairs({ { 1, 0.84, 0.84 }, { 0.84, 1, 0.84 }, { 0.84, 0.84, 1 } }) do
 		k:Box(nil, "Skin", 0, 0, 0, size[1], size[2], size[3], k.C.Steel[1])
@@ -102,22 +107,26 @@ local function walk(s, n)
 	end)
 end
 
-function Show.On.Die(s, no, from, air, way, tumble, top)
+-- the cup throws: back a little, over the front, and slowly up again; the next die pops up out of the bottom
+local function tipCup(s)
 	local g = s.Groups
 	s:Sound("DiceThrow")
 	s:Stop("Rattle")
 	g.Die.Size = 0
 	s:Play("Throw", 0.62, function(k)
-		-- back a little, over the front, and slowly up again
 		local e = k < 0.14 and k / 0.14 * 0.15 or k < 0.3 and 0.15 - (k - 0.14) / 0.16 * 1.15 or -math.cos((k - 0.3) / 0.7 * PI / 2)
 		g.Cup.CF = ANG(rad(62) * e, 0, 0)
 	end)
-	s:Later(0.75, function() -- the next one pops up out of the bottom
+	s:Later(0.75, function()
 		s:Play("Next", 0.4, function(k)
 			g.Die.Size = math.min(k * 1.4, 1)
 			g.Die.CF = CFrame.new(0, (-1.3 * (1 - k) + 1.6 * sin(k * PI) * k) * s.Scale, 0) * ANG(0, k * PI * 2, 0)
 		end, function() g.Die.Size = 1 end)
 	end)
+end
+
+function Show.On.Die(s, no, from, air, way, tumble, top)
+	tipCup(s)
 	walk(s, top)
 	local a = s:Actor("Die", s.A.Size)
 	if not a then return end
@@ -128,6 +137,83 @@ function Show.On.Die(s, no, from, air, way, tumble, top)
 	flat = flat.Magnitude > 0.1 and flat.Unit or V3(0, 0, -1)
 	s.Dice[no] = { A = a, From = from, Air = air, Way = way, Tumble = tumble, Top = top, T0 = s.At, Long = ActPath.Length(way), Half = s.A.Size * s.Scale / 2,
 		Full = a.Size, Axis = UP:Cross(flat).Unit, Rest = CFrame.lookAt(Vector3.zero, flat) * ANG(0, (no * 2.3) % 0.7 - 0.35, 0) * TOP[top], High = 5 + (way[1] - from).Magnitude * 0.14 }
+end
+
+---------------------------------------------------------------- piloted
+function Show.On.Shake(s, on)
+	if not on then
+		s:Stop("Rattle")
+		s.Shaken = nil
+		return
+	end
+	s.Shaken = 0
+	s:Play("Rattle", 60, function(_, st)
+		-- (up and down in the cup, and every knock can be heard)
+		local t = (st.At - (st.ShakeAt or st.At)) * 21
+		local n = math.floor(t / PI)
+		if n > (st.Shaken or 0) then
+			st.Shaken = n
+			st:Sound("DiceRattle", nil, { Speed = 0.92 + 0.05 * (n % 4) })
+		end
+		st.Groups.Cup.CF = CFrame.new(0, 0.34 * st.Scale * sin(t), 0) * ANG(rad(17) + rad(6) * cos(t * 0.5), 0, rad(9) * sin(t * 0.5))
+		st.Groups.Die.CF = CFrame.new(0, 0.7 * st.Scale * math.max(-cos(t), 0), 0) * ANG(0, t * 0.2, rad(16) * sin(t * 0.7))
+	end)
+	s.ShakeAt = s.At
+	s:Sound("DiceShake")
+end
+
+-- how the pilot's next die will come down: the numbers on top and on its far side
+function Show.Next(s)
+	local roll = tonumber(s.State.Roll) or 12
+	return math.floor(roll / 10), roll % 10
+end
+
+function Show.On.Toss(s, no, x, z, top, north, L)
+	local P = s.A.Pilot
+	L = type(L) == "table" and L or DieRoll.New(P, x, z, top, north, s.At, s.A.Size * s.Scale * P.Big)
+	tipCup(s)
+	local a = s:Actor("Die", 1)
+	if not a then return end
+	paint(s, a)
+	a.CF = nil
+	local hb = s.Hitbox
+	local lies = s:Ground(hb.Position.X + L.X, hb.Position.Z + L.Z)
+	local d = BigDie.Toss(s, L, a, V3(hb.Position.X, lies.Y, hb.Position.Z))
+	-- (its dots have to be read from where the pilot sits: a dark die is painted lighter)
+	local skin = look(s).Skin
+	s:Colour("Skin", skin:Lerp(Color3.new(1, 1, 1), 0.62), a)
+	s.Dice[no] = d
+	return d
+end
+
+-- (for the others: the pilot's own hand is there all the time)
+function Show.On.Tip(s, no, side)
+	local d = s.Dice[no]
+	if not d or not d.L then return end
+	local tip = DieRoll.Add(d.L, side, s.At, s.A.Pilot.Tip)
+	d.Push, d.Side = tip.At, side
+end
+
+local function light(s, d) -- the number on top glows
+	for _, e in ipairs(d.A.Parts) do
+		if e.Part.Name == "Pip" .. d.Top then
+			e.Part.Color = d.Top == 1 and SMOKE or GOLD
+			e.Part.Material = Enum.Material.Neon
+		end
+	end
+end
+function Show.On.Go(s, no, top)
+	local d = s.Dice[no]
+	if not d or not d.L or d.Gone then return end
+	d.Gone = s.At
+	local last = d.L.Tips[#d.L.Tips]
+	if last and last.Top ~= top then -- (a push of the pilot's got lost on the way here)
+		last.Top, last.North = top, top % 6 + 1 ~= 7 - top and top % 6 + 1 or (top + 1) % 6 + 1
+	end
+	d.Top = top
+	light(s, d)
+	walk(s, top)
+	if top == 6 then s:Spark(d.At + UP * 5, 16, GOLD, 2.2) end
 end
 
 local function boomAt(s, at, i, top)
@@ -209,27 +295,37 @@ end
 
 function Show.Step(s, _, now)
 	local g = s.Groups
+	local hand = nil
 	for no, d in pairs(s.Dice) do
 		local t = now - d.T0
-		local at, left, grow = place(d, t)
+		local at, left, grow, turned
+		if d.L then
+			turned, grow = BigDie.Pose(s, d, now)
+			at = turned.Position
+			if d.Gone and not d.Kick then -- it crouches before it goes off
+				at -= UP * 0.5 * sin(math.min((now - d.Gone) / 0.2, 1) * PI)
+			end
+			if d.Push and now - d.Push < 0.32 then hand = d end
+		else at, left, grow = place(d, t) end
 		d.At = at
 		local size = grow
 		if d.Kick then -- it jumps with every explosion; a 1 sinks its head
 			local u = (now - d.Kick) / 0.16
-			if u < 1 and d.Top > 1 then at += UP * 1.1 * sin(u * PI) end
+			if u < 1 and d.Top > 1 then at += UP * (d.L and 1.8 or 1.1) * sin(u * PI) end
 		end
 		if d.Ends and now > d.Ends then
 			size = 1 - (now - d.Ends) / 0.22
 		end
-		if size <= 0 or t > d.Air + d.Tumble + 4 then
+		if size <= 0 or t > (d.L and 9 or d.Air + d.Tumble + 4) then
 			s:Dust(at, 5, look(s).Skin, 1.8)
 			s:Free(d.A)
 			s.Dice[no] = nil
 		else
 			d.A.Size = d.Full * size
-			d.A.CF = CFrame.new(at) * CFrame.fromAxisAngle(d.Axis, -left) * d.Rest
+			d.A.CF = turned and turned.Rotation + at or CFrame.new(at) * CFrame.fromAxisAngle(d.Axis, -left) * d.Rest
 		end
 	end
+	if not s.Mine then BigDie.Hand(s, hand, hand and hand.Side, now, hand and hand.Push) end -- (the pilot's own screen moves it itself)
 	-- between throws the cup swings and its die can't sit still
 	if not s.Plays.Rattle and not s.Plays.Throw then g.Cup.CF = ANG(rad(4) * sin(now * 1.9), 0, rad(2.5) * sin(now * 1.3)) end
 	if not s.Plays.Rattle and not s.Plays.Next and g.Die.Size > 0 then
@@ -241,6 +337,8 @@ end
 function Show.Cleanup(s)
 	for _, d in pairs(s.Dice) do s:Free(d.A) end
 	s.Dice = {}
+	BigDie.Hand(s)
+	BigDie.Card(s)
 end
 
 return Show

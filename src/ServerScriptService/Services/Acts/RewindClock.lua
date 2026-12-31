@@ -2,8 +2,10 @@
 -- it jump Act.Turn degrees on, and whoever is where they pass is hit. After Act.Ticks of them time runs backwards for a moment: the
 -- hands turn back and hit again, and those on the dial, or past it already, walk back the way they came (paid from their Grit: never bosses, never
 -- farther than it lets them). It remembers their way itself: a point every 3 studs.
+-- Whoever hovers over its own building out of reach of a dial beside it gets one up there (Dial.Up), which isn't for those on foot below.
 -- Shows: Lay(middle, the way 12 points, seconds); Tick(number, 1 to Act.Ticks, some of those in the way); Rewind(number of the tick it starts from, some of those who walk back).
 -- State: Dial = its middle, looking to 12 (nil: none). After tick n the long hand is at n x Act.Turn degrees, clockwise from 12.
+local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
 local V3 = Vector3.new
 local RewindClock = {}
 
@@ -25,10 +27,18 @@ local function lay(t, now, aim)
 	local edge = flat(t:Edge(dir) - t.Foot).Magnitude
 	local at = t.Foot + dir * math.clamp(d.Magnitude - (t.Wish and 0 or A.Lead), edge + A.Dial * 0.45, math.max(t.Range - A.Dial * 0.4, edge + A.Dial * 0.45))
 	at = t:Ground(at.X, at.Z)
-	t.Dial = { At = at, Dir = dir, Side = V3(-dir.Z, 0, dir.X) }
+	local up = ActAim.Over(t, aim) and flat(at - aim).Magnitude > A.Dial * 0.9
+	if up then at = V3(aim.X, t.Foot.Y, aim.Z) end
+	t.Dial = { At = at, Dir = dir, Side = V3(-dir.Z, 0, dir.X), Up = up }
 	t.Laid, t.N, t.Been = now, 0, {}
 	t:Set("Dial", CFrame.lookAt(at, at + dir))
 	t:Show("Lay", at, dir, A.Lay)
+end
+
+-- from the middle of the dial to a monster, flat
+local function off(t, m)
+	local D = t.Dial
+	return D.Up and m.Position.Y < D.At.Y and V3(1e4, 0, 0) or flat(m.Position - D.At)
 end
 
 -- who the hands pass on their way from one place to another (degrees)
@@ -36,7 +46,7 @@ local function swept(t, from, to)
 	local A, D, out = t.A, t.Dial, {}
 	local lo, wide = math.min(from, to), math.abs(to - from)
 	for _, m in ipairs(t:Seen()) do
-		local d = flat(m.Position - D.At)
+		local d = off(t, m)
 		local r = d.Magnitude
 		if r < A.Dial + 1 then
 			-- (a boss is so wide that a hand meets it sooner)
@@ -61,7 +71,7 @@ local function remember(t)
 	for _, m in ipairs(t:Seen()) do
 		local p = flat(m.Position)
 		local w = t.Ways[m] or {}
-		if t.Dial and (p - flat(t.Dial.At)).Magnitude < t.A.Dial then t.Been[m] = true end
+		if t.Dial and off(t, m).Magnitude < t.A.Dial then t.Been[m] = true end
 		if not w[1] or (w[#w] - p).Magnitude > 3 then
 			table.insert(w, p)
 			if #w > 14 then table.remove(w, 1) end
@@ -98,7 +108,7 @@ end
 ----------------------------------------------------------------
 function RewindClock.Act(t, now)
 	local A = t.A
-	local _, aim = t:Pick("Pack", 16)
+	local aim = ActAim.Thick(t, 16)
 	if not aim then return nil end
 	t.Idle = now + A.Stay
 	t:Aim(aim)
@@ -106,13 +116,13 @@ function RewindClock.Act(t, now)
 	local D = t.Dial
 	if D and now - t.Laid > A.Again and (t.N == 0 or now - t.Laid > A.Again * 2) then
 		-- is it still in the right place?
-		local on, off = 0, 0
+		local on, past = 0, 0
 		for _, m in ipairs(t:Seen()) do
 			if near(t, m) then
-				if flat(m.Position - D.At).Magnitude < A.Dial then on += 1 else off += 1 end
+				if off(t, m).Magnitude < A.Dial then on += 1 else past += 1 end
 			end
 		end
-		if on == 0 or off > on * (t.N == 0 and 1 or 3) or t.Wish and flat(t.Wish - D.At).Magnitude > A.Dial * 0.75 then D = nil end
+		if on == 0 or past > on * (t.N == 0 and 1 or 3) or t.Wish and flat(t.Wish - D.At).Magnitude > A.Dial * 0.75 then D = nil end
 	end
 	if not D then
 		lay(t, now, aim)

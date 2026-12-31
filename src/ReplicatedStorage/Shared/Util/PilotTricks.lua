@@ -170,6 +170,16 @@ function PilotTricks.Bite(coins: number, inside: number, dx: number, dz: number,
 	return coins >= P.Coins or inside > 0 and dx * dx + dz * dz <= P.Pull * P.Pull
 end
 
+-- a mouthful: so many of those who stand round it (within P.Lure.Of)
+function PilotTricks.Mouthful(around: number, P): number
+	return math.clamp(math.floor(around * P.Share), 1, P.Good)
+end
+
+-- how good the moment is, P.Soon to 1: the first one in it has stood there for `wait` seconds (after P.Bored seconds he climbs out again)
+function PilotTricks.Ripe(wait: number, P): number
+	return P.Soon + (1 - P.Soon) * math.clamp(wait / P.Ripe, 0, 1) ^ 2
+end
+
 -- Where somebody at x, z goes: to the nearest coin (or into the mouth M.At) that is no further than P.Lure.R from them and lies nearer to the
 -- mouth than they are; nil: they don't care. M.Coins = { { X, Z, Down }, ... }
 function PilotTricks.Trail(x: number, z: number, M, now: number, P): (number?, number?)

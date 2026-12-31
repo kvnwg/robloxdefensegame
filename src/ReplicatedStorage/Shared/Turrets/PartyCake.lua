@@ -21,5 +21,24 @@ return {
 		Fly = 1.05,           -- seconds up and down again
 		Blast = { 8.5, 5.5 }, -- studs a rocket's bang reaches: with one candle (a big one), and with all of them
 		Around = 11,          -- studs round the aim they come down in when a gunner aims it
+		-- piloted: everybody gets a party hat, and every hat gets a candle (Services.Acts.PartyCake .Pilot, Controllers.TurretPilots.PartyCake)
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "SWEEP", Button = "HATS", Hold = true },
+			Crowd = 1.18,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 3.2, Y = 0, Z = 1.8 },
+			Word = { X = 0.5, Y = 0.3 },
+			Hats = { 8, 20 },     -- so many in a stack in its first wave, and with all its candles
+			Wears = { Boss = 6, Elite = 2 }, -- so many fit on one of those
+			Touch = 2.6,          -- studs round your hand
+			Every = 0.085,        -- seconds between two hats that drop (a note of the tune each)
+			Hand = 90, Soft = 5,  -- your hand on the server: studs a second, softly over the last few studs
+			Burn = 3.4,           -- seconds from the first hat until the candles go by themselves
+			Lead = 0.12, Gap = 0.075, Fly = 0.75, -- let go: seconds to the first rocket, between two of them, in the air
+			Again = 0.3,          -- seconds until the next stack is there
+			Most = 5, Fill = 1.6, -- seconds of DPS it can save up for one go, and how many a second
+			Strict = 2.6, Score = 0.4, -- how good: the share of the hats that you gave away, to that power; how much a go counts
+			Glide = { 34, 46 },
+			Camera = { Back = 5.5, Up = 13, Side = -7.5, Low = -89, High = 89, Fov = 48, Turn = 1.6, Loose = 11, See = 1 },
+		},
 	},
 }

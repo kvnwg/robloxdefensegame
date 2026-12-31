@@ -8,7 +8,7 @@
 --   * Two buttons (Act.Pilot.Keys.Left, Right): one round button for each thumb, GET OFF over the right one; anywhere on that half works.
 --   * Ways with something to keep in balance: a slim upright meter beside what you aim at (Meter), gold where it should be.
 --   * While a menu is open a Modal button frees the mouse.
--- PUBLIC: Build(handlers), Show(P, jump), Hide(), Step(skill, playing, dt), Word(text, color, big), Label(text), Press(down), Hints(), Place(), Visibility()
+-- PUBLIC: Build(handlers), Show(P, jump), Hide(), Step(skill, playing, dt), Word(text, color, big), Label(text, tap), Press(down), Hints(), Place(), Visibility()
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local UIS = game:GetService("UserInputService")
@@ -170,7 +170,7 @@ function PilotHud.Hints()
 		word(K.Move)
 		if K.Button then
 			image(Enum.KeyCode.ButtonR2)
-			word(K.Hold and "HOLD: " .. shown.Label or shown.Label)
+			word(K.Hold and not shown.Tap and "HOLD: " .. shown.Label or shown.Label)
 		end
 		if waiting then
 			image(Enum.KeyCode.ButtonY)
@@ -183,7 +183,7 @@ function PilotHud.Hints()
 	key("MOUSE", true)
 	word(K.Move)
 	if K.Button then
-		key(K.Hold and "HOLD CLICK" or "CLICK", true)
+		key(K.Hold and not shown.Tap and "HOLD CLICK" or "CLICK", true)
 		word(shown.Label)
 	end
 	if waiting then
@@ -295,12 +295,13 @@ function PilotHud.Press(down: boolean, side: number?)
 	TweenService:Create(side == 2 and ui.TwoScale or ui.ActScale, down and M.Press or M.Release, { Scale = down and 0.88 or 1 }):Play()
 end
 
--- what the button does right now (nil: what Act.Pilot.Keys says)
-function PilotHud.Label(text: string?)
+-- what the button does right now (nil: what Act.Pilot.Keys says); tap: only a tap now, also when Keys.Hold says it is held
+function PilotHud.Label(text: string?, tap: boolean?)
 	if not ui or not shown then return end
 	text = text or shown.P.Keys.Button or shown.P.Keys.Left or ""
-	if text == shown.Label then return end
-	shown.Label = text
+	tap = tap == true
+	if text == shown.Label and tap == (shown.Tap == true) then return end
+	shown.Label, shown.Tap = text, tap
 	ui.Act.Text = text
 	PilotHud.Hints()
 	ui.Playing = nil -- (they are bright again, and settle again)

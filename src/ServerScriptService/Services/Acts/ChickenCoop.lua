@@ -1,21 +1,55 @@
 -- Chicken Coop (Shared.Turrets.ChickenCoop): lets a chicken out every couple of seconds. It runs to the nearest monster and pecks;
 -- monsters that tread on it make it fall, and the egg it leaves goes off with everything the chicken still had. One that lives
--- through its time runs home, and what it had left goes back into the purse.
+-- through its time runs home, and what it had left goes back into the purse. With nobody on foot about she flutters over to one that flies, can't
+-- reach it, and is so angry that she leaves the egg under it.
 -- Shows: Hop(chicken's number, from the hatch, to the ground, seconds); Run(number, from, a monster or its home, studs a second,
 -- seconds it stays out at most) for every new way (Services.TurretHelpers); Egg(number, where, seconds till it goes off); Bang(where, how wide, hits).
 -- An egg beside a monster that somebody else set on fire (t:FireAt, only with GameConfig.Combos) goes off at once, and harder.
 -- Piloted (Act.Pilot) the hens run a line the pilot draws (t.Trail) and leave an egg at each of its points.
 -- Shows: Rush(the points of the line, seconds until they are at the first, seconds along it); Crack(monsters it hits, seconds from bang to bang).
 local Shared = game:GetService("ReplicatedStorage").Shared
+local ActAim = require(Shared.Util.ActAim)
 local PilotMath = require(Shared.Util.PilotMath)
 local HOT = require(Shared.Data.Combos).SetOff.Food
 local V3 = Vector3.new
 local ChickenCoop = {}
 
+local function egg(t, no, at, shot)
+	local A = t.A
+	local fuse = t:FireAt(at, HOT.Reach) and HOT.Fuse or A.Fuse
+	t:Show("Egg", no, at, fuse)
+	t:Later(fuse, function()
+		local fire = t:FireAt(at, HOT.Reach)
+		if fire then t:Cooked(fire, at, A.Blast, shot.Left) end
+		local n = t:Blast(at, A.Blast, shot.Left, { Shot = shot, Kind = "Egg" })
+		t:Done(shot)
+		t:Show("Bang", at, A.Blast, n)
+	end)
+end
+
+local function flutter(t, m)
+	local A = t.A
+	local hatch = t:Aim(m.Position)
+	local air = A.Out + (m.Position - hatch).Magnitude / A.Flutter
+	local under = ActAim.Floor(t, ActAim.Lead(m, air + A.Fuse))
+	local shot = t:Shot(t:Budget(A.Every))
+	t.Flown = (t.Flown or 0) - 1 -- (those on foot count up)
+	local no = t.Flown
+	t:Show("Hop", no, hatch, under, air)
+	t:Later(air, function() egg(t, no, under, shot) end)
+	return A.Every
+end
+
 function ChickenCoop.Act(t)
 	local A = t.A
-	local _, aim = t:Pick("Closest")
-	if not aim or not t:Room(A.Hens) then return nil end
+	local m, aim = t:Pick("Closest")
+	if not aim then return nil end
+	if m and m.Data.Flying then
+		local walks = false
+		for _, o in ipairs(t:Seen()) do walks = walks or not o.Data.Flying end
+		if not walks then return flutter(t, m) end
+	end
+	if not t:Room(A.Hens) then return nil end
 	local hatch = t:Aim(aim)
 	local foot = t:Edge(aim - t.Foot)
 	local out = A.Out + math.max(t.Foot.Y - foot.Y, 0) / A.Fall
@@ -26,18 +60,7 @@ function ChickenCoop.Act(t)
 			t:Hurt(m, peck, { Shot = shot, Kind = "Peck" })
 			return m.Health > 0 and A.PeckEvery or 0
 		end,
-		OnFall = function(h)
-			local at = h.At
-			local fuse = t:FireAt(at, HOT.Reach) and HOT.Fuse or A.Fuse
-			t:Show("Egg", h.No, at, fuse)
-			t:Later(fuse, function()
-				local fire = t:FireAt(at, HOT.Reach)
-				if fire then t:Cooked(fire, at, A.Blast, shot.Left) end
-				local n = t:Blast(at, A.Blast, shot.Left, { Shot = shot, Kind = "Egg" })
-				t:Done(shot)
-				t:Show("Bang", at, A.Blast, n)
-			end)
-		end,
+		OnFall = function(h) egg(t, h.No, h.At, shot) end,
 		OnHome = function() t:Done(shot) end,
 	})
 	if not h then

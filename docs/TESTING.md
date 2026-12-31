@@ -1782,6 +1782,15 @@ Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,canno
 4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
 5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
 
+### Piloting the pinball, the cake and the dice (2026-12-31, D27, D40)
+Look: `docs/design-review/piloting/pinball-*.jpg`, `cake-*`, `dice-*`, `chest-ripe.jpg`. In a wave of 30 or more, desktop and phone; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. **Pinball Cannon:** left and right click (A and D, L2 and R2, the two round buttons or either half of a phone) move that flipper at once. Five flips in a row give three balls, a lost ball is followed by the next.
+   On a phone the left half also lies over the walking stick: getting off must give it back.
+2. **Party Cake:** hold and sweep: one hat per monster, each a note higher. Let go: the rockets fly. The whole stack given away says MAKE A WISH!
+3. **Dice Thrower:** hold, let go, then tap: the side the hand is on comes up and matches the card over the die; a six goes off at once.
+4. **Hungry Chest:** three coins, wait until it trembles, bite. Wait longer and some climb out.
+5. For the user to judge: three balls at once on a phone, the view from the chest's mouth, the new sounds.
+
 ### Piloting the cat, the volcano and the chest (2026-12-31, D27, D40)
 Look: `docs/design-review/piloting/cat-*.jpg`, `volcano-*`, `chest-*`. In a wave of 30 or more; steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. Giant Cat: circle the dot, then hold it still in the crowd: she wiggles, pounces and lies on them. Along your own wall she never runs into it.
@@ -1821,7 +1830,9 @@ Since the switch the DPS on the cards is the one in `castle/TURRET-BUILD.md`; th
 5. ADMIN > PROGRESS "set as new player", then play Grasslands from wave 1 with only your own rolls, once with AUTO WAVE and once with START: waves 1 to 9 take real shots but are won,
    the wave-10 boss is a fight, the run ends somewhere from wave 10 to 30. Save the play log (`tools/balance/playlog_extract.py`).
 6. One Divine turret alone (Castle Giant), ADMIN > PLAY wave 99 and wave 100, on a roof: both cleared inside the clock.
-7. Chess Master and Pop-Up Book on a roof with hornets or gnats over it (wave 65): the board and the book go up over the building; from the ground and from the wall it reads as meant.
+7. Log Roller, Snowball Roller, Giant Yo-Yo, Giant Toaster, Chicken Coop and Rewind Clock on a room's roof with flyers over the middle of that roof: they get hit. A Spring Glove in front of a crowd: most punches
+   land. One small monster left near a Giant Toaster: a slice goes straight at it.
+8. Chess Master and Pop-Up Book on a roof with hornets or gnats over it (wave 65): the board and the book go up over the building; from the ground and from the wall it reads as meant.
 
 ### New turrets: group 3a, first half (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3a.jpg`, `group-3a-2.jpg`, `group-3a-3.jpg`, `group-3a-4.jpg`. On a wall about 8 studs up, HEALTH slider so
