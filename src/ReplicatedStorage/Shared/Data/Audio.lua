@@ -263,6 +263,16 @@ Audio.Sfx = {
 	FlingThrow   = { Id = id(137418155440140), Volume = 0.6, Speed = 1.8, Pitch = 0.05, Gap = 0.2 }, -- WX_Wind_Gust_Strong_02, fast: let go
 	FlingLand    = { Id = id(1837830640), Volume = 0.5, Speed = 1.25, Pitch = 0.05, Gap = 0.15, Layer = "FishDust" }, -- BOOM-Mid Boom 04 (APM), fast: it lands in the pack
 
+	-- group 2b (2026-12-31): Dice Thrower, Wanted Poster, Genie Lamp, Giant Bathtub, Shrink Lamp, Grave Digger, Ghost Train, Snow Globe.
+	-- Need a listen too
+	DiceRattle   = { Id = id(9119912427), Volume = 0.4, Speed = 2.1, Pitch = 0.2, Gap = 0.05, Layer = "DiceShake" }, -- Table Impact Drop (PSE), very fast: a die in a cup
+	DiceShake    = { Id = id(9116785204), Volume = 0.4, Speed = 0.8, Pitch = 0.08, Gap = 0.2 },      -- Metal Ratchet Small Ratchet Clicks (PSE), low: rattle, rattle
+	DiceThrow    = { Id = id(137081214744553), Volume = 0.6, Speed = 0.7, Pitch = 0.05, Gap = 0.2 }, -- whoosh, low: out it goes
+	DiceLand     = { Id = id(1837830640), Volume = 0.6, Speed = 1.15, Pitch = 0.05, Gap = 0.15, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM): as heavy as it looks
+	DiceBang     = { Id = id(138533090376585), Volume = 0.5, Pitch = 0.04, Gap = 0.05, Pool = 6 },   -- Explosion Blast Impact Boom: each one a little higher
+	DicePuff     = { Id = id(9125640290), Volume = 0.6, Speed = 0.55, Gap = 0.2 },                   -- Magic Poofs (PSE), low: one sad puff
+	DiceAgain    = { Id = id(15675055424), Volume = 0.6, Speed = 0.8, Gap = 0.3 },                   -- Roblox_UI_Cute_Pop: a six, again!
+
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
 	Laser        = { Id = id(1624609598), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },          -- Laser Shot
