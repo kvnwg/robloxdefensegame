@@ -1681,7 +1681,11 @@ Look: `docs/design-review/castle/build-screen/desktop.jpg`, `phone.jpg`. Set `Ga
 14. **Toughness:** ADMIN > ITEMS a Rare, then a Legendary structure: the number climbs, the picture changes; roll one that is better: "CASTLE a -> b" under the roll slot.
 15. **ROLLED (key 8):** place, move and bag a ring and a bell. A rolled wall can't be placed; SELL UNUSED takes it.
 16. CONTINUE an old checkpoint with rolled walls and turrets on them: walls gone, turrets in the bag, rings where they stood.
-17. **Switch off again:** the TURRETS and STRUCTURES panels (pictures, numbers, SELL UNUSED), normal placing, dragging from the hotbar and MOVE are exactly as before (their code was moved).
+17. **Saved castles (key 9):** build a few parts, tap an empty card: its picture shows your castle. Take it down, tap the card, turn it, BUILD IT: it goes up part by part; what is beyond the castle size stays
+    white and follows after later waves. With other parts in its place it asks twice. Close the screen with a castle in the hand and open it again: no card is gold.
+18. **Bridge:** a tower of two rooms, point a bridge at its corner: it clicks on a step in, and you can walk out of the upper room onto it.
+19. **Two players** (Test > Clients and Servers), both with the screen open: each sees the other's ghost and name, moving smoothly; it goes when the other closes the screen, leaves, or the run ends.
+20. **Switch off again:** the TURRETS and STRUCTURES panels (pictures, numbers, SELL UNUSED), normal placing, dragging from the hotbar and MOVE are exactly as before (their code was moved).
 
 ### Castle step 1: the rules (2026-12-31, D39)
 Look: `docs/design-review/castle/step1.jpg`. It shows plain boxes on purpose.

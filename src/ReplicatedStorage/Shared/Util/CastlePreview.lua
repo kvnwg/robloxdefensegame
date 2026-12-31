@@ -15,6 +15,9 @@
 --   Ways(st, look, before, pause) -> info   before = CastleWays.Of the castle as it is. info = { Ways = CastleWays.Of it then,
 --       New = { way } that open, Gone = { way } that close, None = { { Id, With, Why, Pos } } where one could expect a way and there
 --       is none, Pos = { x, y, z } studs }
+--   Design(st, plan, opts) -> look          a saved castle (CastlePlan) where it would go. opts = Try's, and May(id) = may this player take that
+--       part down?, Keep = true: nothing comes down for it (it is going up already), With = {} gets the Ids of Down, Pause. look = { State = { [i] = "Here" it stands, "Now", "Later"
+--       (the castle isn't big enough yet) or "No" }, Here, Now, Later, No = how many, Down = { Id } what is in its way, Why = why that can't go }
 --   Frame(ways, way) -> { Kind = "Door" | "Ladder", CFrame, Size } where that way is in the world (front = -Z of the CFrame = out)
 --   Side(part, side) -> the same for a doorway in the middle of a side of the shape (1 front, 2 right, 3 back, 4 left)
 --   Long(part) -> studs from its left end to its right end
@@ -28,6 +31,7 @@ local Join = require(script.Parent:WaitForChild("CastleJoin"))
 local State = require(script.Parent:WaitForChild("CastleState"))
 local CastleWays = require(script.Parent:WaitForChild("CastleWays"))
 local Body = require(script.Parent:WaitForChild("CastleBody"))
+local Plan = require(script.Parent:WaitForChild("CastlePlan"))
 local MountMath = require(script.Parent:WaitForChild("MountMath"))
 local LOOK = require(Shared.Data:WaitForChild("CastleBuild")).Preview
 
@@ -42,6 +46,7 @@ CastlePreview.Why = {
 	Ladder = "A ladder is in the way of a door",
 	Shaft = "No room for a ladder up",
 	Walk = "No door here: move it in a bit",
+	Onto = "No door onto the walk beside it",
 	Up = "No way in here yet",
 }
 local WHY = CastlePreview.Why
@@ -154,6 +159,48 @@ function CastlePreview.Try(st, list, opts)
 	return look
 end
 
+function CastlePreview.Design(st, plan, opts)
+	local look = { State = {}, Here = 0, Now = 0, Later = 0, No = 0, Down = {} }
+	local pause = opts.Pause or function() end
+	if not opts.Keep then
+		local list, why = Plan.Room(plan, st.Plan, opts.May)
+		look.Down, look.Why = list or {}, why
+	end
+	local ix = Graph.Copy(st.Plan)
+	for _, id in ipairs(look.Down) do
+		Graph.Take(ix, ix.Parts[id])
+		if opts.With then opts.With[id] = true end
+	end
+	local there, used, mine = {}, 0, 0
+	for _, p in pairs(ix.Parts) do
+		there[Plan.Place(p)] = true
+		used += B.Shapes[p.Shape].Cost
+		if p.Owner == opts.Owner then mine += B.Shapes[p.Shape].Cost end
+	end
+	local left = math.min(st.Size - used, opts.Share and opts.Share - mine or math.huge)
+	local held = Graph.Stand(ix)
+	local check = { Radius = opts.Radius, Blocked = opts.Blocked, Out = held }
+	for i in ipairs(plan.Parts) do
+		pause()
+		local part = Plan.Part(plan, i)
+		local state = "Here"
+		if not there[Plan.Place(part)] then
+			part.Id = -i
+			local ok, far = Join.Check(ix, part, check)
+			state = "No"
+			if ok then
+				Graph.Put(ix, part)
+				held[part.Id] = far
+				left -= B.Shapes[part.Shape].Cost
+				state = left >= 0 and "Now" or "Later"
+			end
+		end
+		look.State[i] = state
+		look[state] += 1
+	end
+	return look
+end
+
 local near = {} -- { x, z } steps, the nearest first
 for x = -LOOK.TurnReach, LOOK.TurnReach do
 	for z = -LOOK.TurnReach, LOOK.TurnReach do table.insert(near, { x, z }) end
@@ -183,16 +230,7 @@ end
 local function place(w) return ("%s:%s:%s:%s:%s"):format(w.Key, tostring(w.Side), tostring(w.At), tostring(w.X), tostring(w.Z)) end
 
 -- the cells along a side of the world where a doorway of this part may lie
-local function range(part, side)
-	local S = B.Shapes[part.Shape]
-	local r = S.Doors and S.Doors[Grid.LocalSide(side, part.Turn)]
-	if not r then return nil end
-	local w, d = Grid.Size(part.Shape, part.Turn)
-	local long = ((side == 1 or side == 3) and w or d) * B.Step
-	local start = ((side == 1 or side == 3) and part.X or part.Z) * B.Step
-	-- (the same from both ends for every shape there is, so the turn doesn't matter)
-	return start + math.min(r[1], long - r[2]), start + math.max(r[2], long - r[1])
-end
+local range = Grid.DoorRange
 
 local function beside(part, side, from, count) -- the middle of where two sides meet, at a door's height (studs)
 	local w, d = Grid.Size(part.Shape, part.Turn)
@@ -229,6 +267,20 @@ function CastlePreview.Ways(st, look, before, pause)
 	end
 	local function none(id, with, why, pos) table.insert(info.None, { Id = id, With = with, Why = why, Pos = pos }) end
 	local asked = {}
+	local function bare(p) -- can one walk on it, all of it?
+		if not B.Shapes[p.Shape].Top or ways.Cuts[p.Id].Pointed then return false end
+		local at = ix.At[p.Level + 1]
+		for _, c in ipairs(at and Grid.Mask(p.Shape, p.Turn) or {}) do
+			if at[key(p.X + c[1], p.Z + c[2])] then return false end
+		end
+		return true
+	end
+	local function onto(a, b) -- is there a door from room a onto the walk on b?
+		for _, w in ipairs(ways.List) do
+			if w.Kind == "Walk" and w.A == a and (w.B == b or ways.Together("i" .. a, "d" .. b)) then return true end
+		end
+		return false
+	end
 	for id, p in pairs(look.Parts) do
 		local mine = hollow(p.Shape)
 		for _, t in ipairs(Graph.Touching(ix, p)) do
@@ -264,20 +316,21 @@ function CastlePreview.Ways(st, look, before, pause)
 		-- its walk beside a room one storey up (a bridge to a tower)
 		local up = table.clone(p)
 		up.Level += 1
-		local bare = B.Shapes[p.Shape].Top == true and not ways.Cuts[id].Pointed
-		for _, c in ipairs(bare and Grid.Mask(p.Shape, p.Turn) or {}) do
-			local at = ix.At[up.Level]
-			if at and at[key(p.X + c[1], p.Z + c[2])] then bare = false end
-		end
-		if bare then
+		if bare(p) then
 			for _, t in ipairs(Graph.Touching(ix, up)) do
+				if hollow(ix.Parts[t.Id].Shape) and t.Id ~= id and not onto(t.Id, id) then
+					none(id, t.Id, WHY.Walk, beside(up, t.Side, t.From, t.Count))
+				end
+			end
+		end
+		-- and the other way round: a storey put on a tower, level with the walks beside it
+		if mine and p.Level > 0 then
+			local low = table.clone(p)
+			low.Level -= 1
+			for _, t in ipairs(Graph.Touching(ix, low)) do
 				local q = ix.Parts[t.Id]
-				if hollow(q.Shape) and t.Id ~= id then
-					local found = false
-					for _, w in ipairs(ways.List) do if w.Kind == "Walk" and w.A == q.Id then found = found or w.B == id or ways.Together("i" .. q.Id, "d" .. id) end end
-					if not found then
-						none(id, q.Id, WHY.Walk, beside(up, t.Side, t.From, t.Count))
-					end
+				if not look.Parts[t.Id] and not hollow(q.Shape) and bare(q) and not onto(id, t.Id) then
+					none(id, t.Id, WHY.Onto, beside(p, t.Side, t.From, t.Count))
 				end
 			end
 		end

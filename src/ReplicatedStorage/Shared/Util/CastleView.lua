@@ -4,7 +4,8 @@
 --
 --   Open(parts, sides, o) -> view     how it opens: the castle in the middle (nothing built: the plaza), the side the monsters come
 --                                     from ahead. parts = CastleGraph plan's Parts, sides = { Vector3 where a rift is },
---                                     o = { Fov (degrees), Aspect (wide / high) }
+--                                     o = { Fov (degrees), Aspect (wide / high), Yaw, Pitch (nil: from where it is best),
+--                                     Down (0..1: how much of the lower half is free; the castle lies in the middle of what is) }
 --                                     (view.Near: a point on the ground before the castle, on the side one looks from)
 --   Move(view, input, dt)             input = { X, Z (-1..1, as the camera looks), Fast?, Yaw, Pitch (radians to turn), Zoom (times),
 --                                     Y (the height it goes to) }
@@ -28,16 +29,30 @@ function CastleView.At(v, clear: number?): CFrame
 	return CFrame.new(v.X, v.Y, v.Z) * CFrame.Angles(0, v.Yaw, 0) * CFrame.Angles(v.Pitch, 0, 0) * CFrame.new(0, 0, clear and min(v.Zoom, clear) or v.Zoom)
 end
 
--- is all of the box on the part of the screen that is free?
-local function fits(v, lo, hi, tall, aspect)
+-- where the box lies on the screen (-1..1): how far out to a side, its lowest and its highest point; nil: it is partly behind one
+local function span(v, lo, hi, tall, aspect)
 	local cf = CastleView.At(v)
+	local wide, low, high = 0, math.huge, -math.huge
 	for i = 0, 7 do
 		local p = cf:PointToObjectSpace(Vector3.new(i % 2 == 0 and lo.X or hi.X, math.floor(i / 2) % 2 == 0 and lo.Y or hi.Y, i < 4 and lo.Z or hi.Z))
-		if p.Z > -1 then return false end
+		if p.Z > -1 then return nil end
 		local x, y = p.X / (-p.Z * tall * aspect), p.Y / (-p.Z * tall)
-		if math.abs(x) > V.Fit.Wide or y > V.Fit.Up or y < -V.Fit.Down then return false end
+		wide, low, high = max(wide, math.abs(x)), min(low, y), max(high, y)
 	end
-	return true
+	return wide, low, high
+end
+-- is all of it on the part that is free? (with down given the view first slides so that it lies in the middle of that part)
+local function fits(v, lo, hi, tall, aspect, down)
+	local up = down and V.Fit.Saved or V.Fit.Up
+	local wide, low, high = span(v, lo, hi, tall, aspect)
+	for _ = 1, down and wide and 3 or 0 do
+		local off = ((low + high) - (up - down)) / 2 * v.Zoom * tall / max(-math.sin(v.Pitch), 0.2)
+		v.X -= math.sin(v.Yaw) * off
+		v.Z -= math.cos(v.Yaw) * off
+		wide, low, high = span(v, lo, hi, tall, aspect)
+		if not wide then return false end
+	end
+	return wide and wide <= V.Fit.Wide and high <= up + 0.02 and low >= -(down or V.Fit.Down) - 0.02
 end
 
 function CastleView.Open(parts, sides, o)
@@ -55,11 +70,11 @@ function CastleView.Open(parts, sides, o)
 		z += s.Z / far
 	end
 	if #sides > 0 and x * x + z * z < 0.05 then x, z = sides[1].X, sides[1].Z end
-	local v = { X = 0, Y = V.Over, Z = 0, Yaw = #sides > 0 and CastleView.Heading(x, z) or 0, Pitch = rad(V.Pitch.First), Zoom = V.Zoom.First, VX = 0, VZ = 0 }
+	local v = { X = 0, Y = V.Over, Z = 0, Yaw = o.Yaw or #sides > 0 and CastleView.Heading(x, z) or 0, Pitch = o.Pitch or rad(V.Pitch.First), Zoom = V.Zoom.First, VX = 0, VZ = 0 }
 	if lo then
 		v.X, v.Y, v.Z = (lo.X + hi.X) / 2, max((lo.Y + hi.Y) / 2 * 0.7, V.Over), (lo.Z + hi.Z) / 2
 		local tall = math.tan(rad(o.Fov) / 2)
-		while v.Zoom < V.Zoom.Max and not fits(v, lo, hi, tall, o.Aspect) do v.Zoom = min(v.Zoom + 3, V.Zoom.Max) end
+		while v.Zoom < V.Zoom.Max and not fits(v, lo, hi, tall, o.Aspect, o.Down) do v.Zoom = min(v.Zoom + 3, V.Zoom.Max) end
 	end
 	v.Want = v.Zoom
 	-- a point just before it, on the side one looks from

@@ -5,6 +5,7 @@
 -- Util.CastleView, numbers: Data.CastleBuild.View.
 --
 --   Enter(view)      up, from where the camera is now; view = CastleView.Open(...) or the last one (Leave returns it)
+--   Go(view)         while it is up: over to another view        Now() -> the view it has, nil: it isn't up
 --   Leave(now?) -> view    back to where the camera was, over the character; now = at once
 --   On()             is it up there?     Rise(y)  the height one builds at
 --   Dragged()        pixels it was turned since the button went down (a short click is something else)
@@ -189,6 +190,12 @@ function CastleCamera.Enter(to)
 	cam.CameraType = Enum.CameraType.Scriptable
 	RunService:BindToRenderStep(NAME, Enum.RenderPriority.Camera.Value, step) -- (a shake comes on top of it, then the ghosts look through it)
 	RunService:BindToRenderStep(FEET, Enum.RenderPriority.Input.Value + 1, function() player:Move(Vector3.zero, false) end) -- (the character stays)
+end
+
+function CastleCamera.Now() return CastleCamera.On() and view or nil end
+function CastleCamera.Go(to)
+	if not CastleCamera.On() then return end
+	view, move = to, { From = workspace.CurrentCamera.CFrame, Age = 0 }
 end
 
 function CastleCamera.Leave(now)

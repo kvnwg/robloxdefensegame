@@ -364,14 +364,14 @@ function T:Hurt(m, seconds: number, opts): (number, boolean)
 	if there <= 0 then return 0, false end
 	local shot, f = opts and opts.Shot, nil
 	if shot then
-		if shot.Hit[m] then f = TurretRules.Factor(math.max(shot.N, 1), self.A.Full) else
+		if shot.Hit[m] then f = TurretRules.Factor(math.max(shot.N, 1), self.A.Full, self._most) else
 			shot.Hit[m] = true
 			shot.N += 1
-			f = TurretRules.NextFactor(shot.N, self.A.Full)
+			f = TurretRules.NextFactor(shot.N, self.A.Full, self._most)
 		end
-		if shot.Of then f = TurretRules.Factor(math.max(shot.Of, 1), self.A.Full) end
+		if shot.Of then f = TurretRules.Factor(math.max(shot.Of, 1), self.A.Full, self._most) end
 	else
-		f = TurretRules.Factor(1, self.A.Full)
+		f = TurretRules.Factor(1, self.A.Full, self._most)
 	end
 	pay(there)
 	local at = m.Position
@@ -399,9 +399,9 @@ function T:Share(list, seconds: number, opts): (number, number)
 		for _, m in ipairs(hit) do
 			if not shot.Hit[m] then shot.Hit[m] = true shot.N += 1 end
 		end
-		f = TurretRules.Factor(math.max(shot.Of or shot.N, 1), self.A.Full)
+		f = TurretRules.Factor(math.max(shot.Of or shot.N, 1), self.A.Full, self._most)
 	else
-		f = TurretRules.Factor(n, self.A.Full)
+		f = TurretRules.Factor(n, self.A.Full, self._most)
 	end
 	pay(there)
 	-- what each gets, in seconds after the factor; those at their limit leave the rest to the others
@@ -472,13 +472,13 @@ function T:Burn(m, seconds: number, over: number, opts): boolean
 	local by = burning[m]
 	local rec = by and by[self]
 	local there, pay = wallet(self, seconds, opts)
-	local f = TurretRules.Factor(1, self.A.Full)
+	local f = TurretRules.Factor(1, self.A.Full, self._most)
 	if opts and opts.Shot then
 		local shot = opts.Shot
 		if not shot.Hit[m] then shot.Hit[m] = true shot.N += 1 end
-		f = TurretRules.Factor(math.max(shot.Of or shot.N, 1), self.A.Full)
+		f = TurretRules.Factor(math.max(shot.Of or shot.N, 1), self.A.Full, self._most)
 	elseif opts and opts.Of then
-		f = TurretRules.Factor(opts.Of, self.A.Full) -- lit as one of so many (a wave of fire)
+		f = TurretRules.Factor(opts.Of, self.A.Full, self._most) -- lit as one of so many (a wave of fire)
 	end
 	local need = math.min(there, math.max(there - (rec and rec.Left / f or 0), 0))
 	if need <= 0 and not rec then return false end

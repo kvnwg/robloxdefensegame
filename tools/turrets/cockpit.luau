@@ -287,7 +287,7 @@ function Cockpit.On(W, R, how, o)
 		if not W.PilotMan then Kit.Start({ GetOff = function() P.WantsOff = true end, BreakWaiting = function() return W.BreakWaiting == true end }) end
 		local Hud = W.Require("PilotHud")
 		local word = Hud.Word
-		Hud.Word = function(t, c, big) table.insert(P.Words, { At = W.Now, Text = t, Color = c, Big = big }) word(t, c, big) end
+		Hud.Word = function(t, c, big, at) table.insert(P.Words, { At = W.Now, Text = t, Color = c, Big = big }) word(t, c, big, at) end
 		W.PilotWords = P.Words
 	end
 	P.Words = W.PilotWords
