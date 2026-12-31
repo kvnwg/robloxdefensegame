@@ -252,6 +252,7 @@ end
 function PilotHud.Press(down: boolean)
 	if not ui or not isTouch() then return end
 	local M = UIKit.T.Motion
+	ui.Down = down
 	TweenService:Create(ui.ActScale, down and M.Press or M.Release, { Scale = down and 0.88 or 1 }):Play()
 end
 
@@ -264,7 +265,11 @@ function PilotHud.Label(text: string?)
 	ui.Act.Text = text
 	PilotHud.Hints()
 	ui.Playing = nil -- (they are bright again, and settle again)
-	if ui.Touch.Visible then UIKit.popIn(ui.ActHolder) end
+	if ui.Touch.Visible then
+		-- it swells and settles: never smaller, a thumb may be on its way
+		ui.ActScale.Scale = 1.18
+		TweenService:Create(ui.ActScale, UIKit.T.Motion.Release, { Scale = ui.Down and 0.88 or 1 }):Play()
+	end
 end
 
 ---------------------------------------------------------------- what shows now
@@ -393,7 +398,7 @@ function PilotHud.Show(P, jump)
 	ui.Word.Visible, ui.WordAt = false, nil
 	PilotHud.Meter(nil)
 	ui.Act.Text = shown.Label
-	ui.ActScale.Scale = 1
+	ui.ActScale.Scale, ui.Down = 1, false
 	PilotHud.Hints()
 	PilotHud.Place()
 	layoutTouch()
