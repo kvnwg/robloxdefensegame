@@ -1,7 +1,8 @@
 -- Snowball Roller (Shared.Turrets.SnowballRoller): lets a ball drop to the ground in front of the building and roll at the
 -- crowd. A monster it meets is hurt a little and makes it bigger; small ones are really in the ball from then on (t:Take), big
 -- ones are only shoved along. At the end of its way, at a wall, on a boss or when nobody is left ahead it bursts: whoever is in
--- it falls out there, as far along as its Grit lets it come, and everything around gets what the ball has left.
+-- it falls out there, as far along as its Grit lets it come, and everything around gets what the ball has left. At those who hover over
+-- its own building it rolls across the roof.
 -- Shows: Roll(ball number, from, seconds it falls, corners of its way (Util.ActPath), studs a second); Pick(ball number, the
 -- monsters it picked up (at most 12), its radius now), at most every 0.2 s; Burst(ball number, where, how wide, monsters hit).
 -- Piloted (Act.Pilot): one ball at a time, that goes where the pilot steers it, slides along walls and grows as it rolls (its DPS goes into it
@@ -10,6 +11,7 @@
 -- Shows: Steer(ball number, from, seconds it falls, where it lands, yaw, speed); Track(ball number, where, yaw, radius, monsters in it) every
 -- Tell seconds; Burst as above.
 local RS = game:GetService("ReplicatedStorage")
+local ActAim = require(RS.Shared.Util.ActAim)
 local ActPath = require(RS.Shared.Util.ActPath)
 local PilotMath = require(RS.Shared.Util.PilotMath)
 local V3 = Vector3.new
@@ -22,12 +24,12 @@ end
 function SnowballRoller.Act(t, now)
 	local A = t.A
 	if #t.Balls >= A.Balls then return nil end
-	local _, aim = t:Pick("Pack", 8)
+	local aim = ActAim.Thick(t, 8)
 	if not aim then return nil end
 	local muzzle = t:Aim(aim)
-	local dir = V3(aim.X - t.Foot.X, 0, aim.Z - t.Foot.Z)
-	local from = t:Edge(dir)
-	local way = t:Path(from, V3(aim.X - from.X, 0, aim.Z - from.Z), A.Length, A.Radius, 0)
+	local way = ActAim.Deck(t, aim, A.Length, A.Radius)
+	local from = way and way[1] or t:Edge(aim - t.Foot)
+	way = way or t:Path(from, aim - from, A.Length, A.Radius, 0)
 	local falls = 0.25 + math.sqrt(math.max(muzzle.Y - from.Y, 0) / 60)
 	t.Made += 1
 	table.insert(t.Balls, { No = t.Made, Shot = t:Shot(t:Budget(A.Every)), Way = way, Length = ActPath.Length(way), From = now + falls,
