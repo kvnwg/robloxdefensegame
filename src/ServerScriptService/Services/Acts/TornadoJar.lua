@@ -1,5 +1,5 @@
 -- Tornado Jar (Shared.Turrets.TornadoJar): lets the tornado out when somebody comes, then moves it on in legs of a second towards the
--- thickest crowd, or round in it; it stops at walls. It hits everybody in it a few times a second. Every GustEvery seconds it
+-- thickest crowd, or round in it; it stops at walls, but climbs over the building its jar stands on. It hits everybody in it a few times a second. Every GustEvery seconds it
 -- lifts some of them (t:Take) and throws them back up the lane, where they and those they fall on are hurt.
 -- What it takes in: a monster somebody else set alight or soaked, a snowball or a log rolling through it. The ball bursts there and
 -- the log breaks (their turret gets back what they had left to do), and the tornado has fire, water, snow or logs in it for a while.
@@ -106,6 +106,32 @@ local function gust(t, now, at, seconds)
 end
 
 ---------------------------------------------------------------- its way
+-- studs from a point out to the edge of its own building (less than 0: over it)
+local function outside(t, p)
+	local d = flat(p - t.Foot)
+	return d.Magnitude - flat(t:Edge(unit(d, t.Front)) - t.Foot).Magnitude
+end
+
+-- One leg along d: where it ends. The walls of others stop it; its own building doesn't, if that is what lies between it and them
+-- (`through`): it climbs over it, to those who hover up there or down to those on the other side. t.Up = it is up there.
+local function go(t, from, d, through, time)
+	local A = t.A
+	local far = math.min(d.Magnitude, A.Speed * time)
+	if not t.Up then
+		local way = t:Path(from, d, far, 2, 0)
+		local to = way[#way]
+		if not through or flat(to - from).Magnitude > far / 2 or outside(t, from) > A.Climbs then return to end
+	end
+	local to = from + unit(d, t.Front) * far
+	t.Up = outside(t, to) < 0
+	if t.Up then return V3(to.X, t.Foot.Y, to.Z) end
+	local foot = t:Edge(unit(flat(to - t.Foot), t.Front))
+	local rest = flat(to - foot)
+	if rest.Magnitude < 1 then return foot end
+	local way = t:Path(foot, rest, rest.Magnitude, 2, 0)
+	return way[#way]
+end
+
 function TornadoJar.Act(t, now)
 	local A = t.A
 	local m, aim = t:Pick("Pack", A.Radius)
@@ -123,16 +149,18 @@ function TornadoJar.Act(t, now)
 	local from = t.At
 	local d = flat((m and ActAim.Lead(m, 1) or aim) - from)
 	local side = V3(-d.Z, 0, d.X)
+	local through = false
 	if d.Magnitude < 6 then
 		-- it is there: round and round in it
 		t.Round = (t.Round or 0) + t.Rng:NextNumber(1.2, 2.4)
 		d = V3(math.cos(t.Round), 0, math.sin(t.Round)) * t.Rng:NextNumber(5, 9)
 	else
+		-- it climbs over its building only to clearly more of them than it has round it here
+		through = #t:Near(from + UP * A.Radius, A.Radius) * A.ClimbFor <= #t:Near(aim, A.Radius)
 		d += unit(side, t.Front) * t.Rng:NextNumber(-5, 5)
 	end
 	local time = A.Every / math.max(t._rate, 1) -- (a faster one is called that much oftener: shorter legs)
-	local way = t:Path(from, d, math.min(d.Magnitude, A.Speed * time), 2, 0)
-	t.At = way[#way]
+	t.At = go(t, from, d, through, time)
 	takeIn(t, now, from)
 	if now - t.Gusted >= A.GustEvery then gust(t, now, from) end
 	t.Leg = { From = from, To = t.At, T0 = now, Time = time, Shot = t:Shot(t:Budget(A.Every)), Tick = 0 }
@@ -178,7 +206,7 @@ function TornadoJar.Step(t, now)
 	end
 	if t.At and now > t.Idle and not leg then
 		t:Show("Home", t.At, A.Out)
-		t.At, t.Mix = nil, {}
+		t.At, t.Up, t.Mix = nil, nil, {}
 		if t.Word ~= "" then
 			t.Word = ""
 			t:Set("Mix", "")
@@ -264,13 +292,10 @@ function Pilot.Step(t, p, now, dt)
 	if now < F.From then return end
 	-- where it goes
 	PilotMoves.Drift(F, p.X, p.Y, dt, P.Speed, P.Gain, P.Soft)
-	local out = math.sqrt(F.X * F.X + F.Z * F.Z)
-	if out < 24 then -- (never into what the turret stands on)
-		local dir = out > 0.1 and V3(F.X / out, 0, F.Z / out) or t.Front
-		local edge = flat(t:Edge(dir) - t.Foot).Magnitude + 3
-		if out < edge then F.X, F.Z = dir.X * edge, dir.Z * edge end
-	end
 	local at = t:Ground(t.Foot.X + F.X, t.Foot.Z + F.Z)
+	-- (it goes over whatever is in its way: over the jar's own building it is up on the roof, with those who hover there)
+	t.Up = outside(t, at) < 0
+	if t.Up then at = V3(at.X, t.Foot.Y, at.Z) end
 	t.At, t.Idle = at, now + A.Stay
 	t:Aim(at)
 	if now >= F.Look then

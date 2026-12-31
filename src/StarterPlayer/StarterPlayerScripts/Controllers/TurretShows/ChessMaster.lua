@@ -89,7 +89,12 @@ local function upright(p, cf)
 	return CFrame.fromMatrix(p, cf.RightVector, UP, cf.RightVector:Cross(UP))
 end
 
-local function floor(s, p) return s:Ground(p.X, p.Z) + UP * 0.25 end
+-- (the board lies on the ground, each rank on its own, or up over the building, where the act laid it)
+local function height(s, x, z)
+	local y = s:Ground(x, z).Y
+	return s.Up and math.max(s.Board.Y, y) or y
+end
+local function floor(s, p) return V3(p.X, height(s, p.X, p.Z) + 0.25, p.Z) end
 
 local function shut(s)
 	for _, r in ipairs(s.Ranks) do s:Free(r.A) end
@@ -102,11 +107,12 @@ end
 local function open(s, cf, seconds)
 	shut(s)
 	s.Board, s.OpenAt, s.Gone, s.Kick = cf, s.At, nil, nil
+	s.Up = cf.Y > s:Ground(cf.X, cf.Z).Y + 2
 	local S = s.A.Square
 	local step = math.max(seconds - FOLD, 0) / 7
 	for r = 1, 8 do
 		local near, mid = cf * V3(0, 0, -(r - 1) * S), cf * V3(0, 0, -(r - 0.5) * S)
-		local edge = upright(V3(near.X, s:Ground(mid.X, mid.Z).Y, near.Z), cf) -- (each rank lies on its own ground)
+		local edge = upright(V3(near.X, height(s, mid.X, mid.Z), near.Z), cf)
 		local a = s:Actor("Rank", 1 / s.Scale)
 		if a then
 			-- (every other one the other way round, so dark comes to lie next to light)

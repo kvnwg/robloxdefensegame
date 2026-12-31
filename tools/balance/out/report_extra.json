@@ -1,5 +1,5 @@
 {
- "StructureDamageMult": 0.057,
+ "StructureDamageMult": 0.032,
  "RollSpeedCosts": [
   30.0,
   300.0,
@@ -14,7 +14,7 @@
   "Grasslands": 250000,
   "Desert": 600000000,
   "Snow": 1000000000000,
-  "Swamp": 7500000000000,
+  "Swamp": 15000000000000.0,
   "Volcano": 400000000000000,
   "OceanIslands": 6000000000000000,
   "HauntedForest": 3000000000000000000,

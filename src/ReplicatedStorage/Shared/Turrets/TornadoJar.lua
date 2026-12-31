@@ -18,6 +18,8 @@ return {
 		-- its own numbers
 		Out = 0.9,             -- seconds from the jar down to the lane
 		Speed = 19,            -- studs a second
+		Climbs = 4,            -- studs from its own building at most to climb over it...
+		ClimbFor = 2,          -- ...to a crowd so many times the one it is in
 		Radius = 8.5,          -- studs from its middle
 		Ticks = 3,             -- hits a second
 		Stay = 3,              -- seconds without anybody until it goes home

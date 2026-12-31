@@ -667,6 +667,11 @@ class Tuner:
             log(f"round {rnd + 1}: difficulty curve")
             self.fit_curve()
             self.damp(before)
+            # what the game gets is rounded: prices and hours are fitted to that (a run clears its last boss or it doesn't;
+            # rounding only at the end once moved the 5th rebirth from 28.8 to 38.6 h, 2026-12-31)
+            for k in range(1, 9):
+                if k not in self.k.pinned:
+                    self.k.world[k].update(written(self.k.world[k]))
             before = self.k.scales()
             self.probe = self.sim()
             for k in range(1, 9):

@@ -18,6 +18,9 @@ The user's ask: "a system thats genuinely smart to balance the strength of monst
 | `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult` and `Combat.FinalBossDamageTakenMult`. |
 | `spot_check.luau` | Runs the game's own `WaveMath` on the data in `src/` and prints the monster health and hits a Studio playtest should show. |
 | `roll_share.py` | What share of rolls lands on turrets and on each structure Kind at a given Luck. Run it before adding items: every new structure dilutes turret rolls. |
+| `act_share.luau`, `act_share.py` | Measure what each new turret gets done of its DPS, with the game's own code, and write `measured/act_share.json` ("New turrets" below). |
+| `act_wave.luau` | Plays one real wave (the game's RunManager, EnemyService and turrets) and says how long it took: the check on the model's load. |
+| `act_fit.py` | Fits the new turrets' DPS per tier (`Data.TurretActRules` `Dps.Crowd`) so they do as much to a horde as the old ones did. |
 | `calibration.json` (optional) | Replaces the model's guessed constants with numbers measured in Studio. |
 
 To run everything again after a data change, from the repo root:
@@ -46,7 +49,7 @@ lune run tools/balance/dump_data.luau > tools/balance/out/data.json
 lune run tools/balance/spot_check.luau
 ```
 
-The tuner takes about 7 minutes, the report about 2. The second dump makes `out/data.json` the applied game, so the next report compares against it. Check it: a simulated player on the applied data with no tuning on top reaches the same rebirth hours as the report (it did on 2026-12-18, after the Grasslands climb: 0.50, 2.54, 6.84, 19.77, 27.92 h on both). The tuner saves its numbers rounded as `apply.py` writes them, so the report runs exactly the game's numbers: rounding alone (Desert monsters 0.4% weaker) once moved the 3rd rebirth from 7.2 to 6.5 h.
+The tuner takes about 20 minutes, the report about 5. The second dump makes `out/data.json` the applied game, so the next report compares against it. Check it: a simulated player on the applied data with no tuning on top reaches the same rebirth hours as the report (it did on 2026-12-31, with the new turrets: 0.82, 3.33, 6.96, 14.34, 27.40 h on both). The tuner saves its numbers rounded as `apply.py` writes them, so the report runs exactly the game's numbers: rounding alone (Desert monsters 0.4% weaker) once moved the 3rd rebirth from 7.2 to 6.5 h.
 
 ## 1. Rolls
 
@@ -76,6 +79,41 @@ Because DPS ~ rarity^0.5 and rarity ~ Luck x rolls, your defence grows about as 
 - +20% Luck is about +9.5% defence.
 - Twice the roll speed is about +41%.
 
+### New turrets (since 2026-12-31, `GameConfig.NewTurrets`)
+
+The model reads whichever turrets the game has. `dump_data.luau old` or `new` writes the data with the switch the other way, and `BALANCE_DATA=<file>` makes every tool read that file instead of `out/data.json`, so both games can be compared without touching the switch. Turrets that are in the list of `TURRET-BUILD.md` but have no data module yet are added with their odds and the middle range of their tier (`Planned`); they drop out of that by themselves once the module exists.
+
+- **What their DPS means.** An old turret's DPS was for one monster, and a blast or a line did it to each monster it hit. A new turret's DPS is all it does a second, over everything it hits (`Data.TurretActRules`).
+- **What it gets done of it** was measured, not guessed: `act_share.luau` runs the game's own EnemyService, TurretService and acts, one turret at a time on a building in the middle, against monsters of 0.02 to 4 seconds of its DPS each, and against a lone boss. The model reads each turret's own curve (`model.act_share`); one that wasn't measured gets the middle of its tier.
+  - **Weak monsters** (0.02 seconds of its DPS or less) cost a turret most of its DPS: a hit takes no more than a monster has. On tough ones it does about all of it. Weak ones were measured with new monsters at the edge of its reach the moment there was room (`flood`); walking in, they come slower than a strong turret kills them, and that says nothing about the turret.
+  - **The pile:** a wave that is only just held is at your base within half a minute and then stands there until the last one dies (`tools/waves/arrival.luau`, "held"). How many stand there decides most of what a turret gets done, so it was measured for piles of 25, 50, 130 and 300; the model uses the wave's average, half its monsters (at most 300 are alive at once).
+  - **The sides** monsters come from (`GameConfig.Sides`) hardly change it: with the same pile, one side gave the new turrets about what four did. The old ones' blasts, lines and auras count a denser crowd with fewer sides (`SideCrowd`: x3.2, x1.75, x1.25, x1).
+- **Ranking:** the best N are picked by the DPS on the card, as EQUIP BEST does (`Util.TurretPower`: no crowd factor for new turrets).
+- **Front shields** stop single shots only; the new turrets hit with blasts, lines and touches, so shields don't count for them.
+- **Traits:** Explosive is +10% damage on them (and 30% wider blasts, which isn't counted).
+- **`Dps.Crowd`** (one number a tier) is fitted by `act_fit.py`: it plays the reference player of the old game and asks what the new turrets need to do as much, in that player's best N, as the model counted for the old ones on every wave that cost them 35% to 150% of their damage. So monsters keep about the strength they had, and spiked rings, barracks, traps and walls keep their place next to the turrets.
+- **The old turrets were counted too low.** Their crowd numbers (`BlastDensity` and so on) were measured on waves that were easily held. In a pile at the base the same bench gives blasts 1.5 to 3 times what the model counted, pierce lines 3 to 5 times, auras 5 to 15 times (single shots and lightning agree). So the real game near a wall was easier than the model said ("the game is still way too easy"). The new turrets are counted by what they were measured to do, so the targets below now hold in the game too.
+
+- **Turrets that live off the others** (Copycat, Instant Replay) pay every hit from their own DPS. Measured beside each other and beside Boss on a Leash (`act_share.luau <Id> with=<Id>,<Id>`), none did more of its DPS than alone (Instant Replay 1.21 and 1.25 alone, 1.05 and 1.21 with both; Copycat 1.13 and 1.19 alone).
+
+Run it all again when turrets are added or their acts change, before the tuner (about an hour for 54 turrets; only the new ones can be measured by naming them instead of `new`):
+
+```bash
+lune run tools/balance/act_share.luau new boss > boss.jsonl; for p in 25 50 130; do lune run tools/balance/act_share.luau new sides=1 alive=$p health=0.07,0.25,1,4 seconds=30 > p$p.jsonl; done; lune run tools/balance/act_share.luau new sides=4 alive=300 health=0.02,0.07,0.25,1,4 seconds=30 > p300.jsonl; lune run tools/balance/act_share.luau new flood health=0.002,0.02 seconds=20 > flood.jsonl
+```
+
+```bash
+python3 tools/balance/act_share.py boss.jsonl p25.jsonl p50.jsonl p130.jsonl p300.jsonl flood.jsonl
+```
+
+```bash
+lune run tools/balance/dump_data.luau old > old.json; lune run tools/balance/dump_data.luau new > new.json; python3 tools/balance/act_fit.py old.json new.json write
+```
+
+To check the model against the game, play a wave: `lune run tools/balance/act_wave.luau Grasslands 90 BabyVolcano,GiantCat,PartyCake [mult=2] [night=1]` prints the seconds until its last monster and its boss were dead (no elites, powers or hits on the turrets; `mult` stands for mutations and upgrades). The model's kill time was within a third of it for loadouts that only just hold or just don't; a strong one also has to wait for the monsters to walk in.
+
+A place is kept free for piloting turrets: `calibration.json` `Pilot` {`Share` 0, `Mult` 1} is a player who sits on their best turret `Share` of the time and makes it do `Mult` x as much. As it stands it changes nothing.
+
 ## 3. The monsters
 
 For every world and wave, the model works out, as `WaveMath` and `RunManager` do:
@@ -104,7 +142,7 @@ For every world and wave, the model works out, as `WaveMath` and `RunManager` do
 
 **A wave holds** when your turrets kill the wave's monster health within the spawn window plus 20 seconds of slack, and the boss within 25 seconds (the minions it calls, and the heals and shields it gives, within the same 25 seconds by your horde damage).
 
-**Hit stop (D22):** every hit stops a monster for 0.2 s, and then it can't be stopped again for 0.4 s (bosses 1.2 s). Under steady fire a monster walks and swings at least 2/3 as fast (a boss 6/7). Slower monsters reach your base later, so the model gives the defence 20% more slack (`HitStopSlack` 1.2) and a boss 15% more time under fire (`HitStopBoss` 1.15).
+**Hit stop (D22):** every hit stops a monster for 0.2 s, and then it can't be stopped again for 0.4 s (bosses 1.2 s). Under steady fire a monster walks and swings at least 2/3 as fast (a boss 6/7). Slower monsters reach your base later, so the model gives the defence more slack (`HitStopSlack`) and a boss more time under fire (`HitStopBoss`). Since the new turrets, stops, holds and pushes are all paid from one budget a monster (Grit, `Data.Grit`), tighter in later waves and for bosses: worked out from its numbers that is 15% more slack and 8% more time (1.15 and 1.08 in `calibration.json`; 1.2 and 1.15 before). Not measured in Studio yet.
 
 **Night (Grasslands, since 2026-12-18):** monsters that spawn at night have `NightEnemyHealthMult` (1.25) x health and walk `NightEnemySpeedMult` (1.1) x as fast, for `NightFraction` (40%) of the 240 s day (`Mechanics.DayNight`; a run starts at 10% of the day, so the first night comes 2 minutes in). A wave's night load is the same wave with 1.25x monster health (so fewer of them die to one shot, worked out again by `Defence.best`) and the slack and the boss's time under fire divided by 1.1 (they reach you sooner). The model counts every wave as 40% night (`Sim.daynight`, `Sim.wave_check`, `tune_lib.hold`): load = 0.6 x the day load + 0.4 x the night load. Why a share: when a wave falls at night depends on how long the waves take and when START is pressed, so it is random, and the share is the waves' average. A run doesn't average: a boss spawns at its wave's start, all in the day or all at night, so a wave near load 1 that falls in a night is lost and one by day held. `tools/balance/night_spread.py` plays the model's day and night loads through random clocks (section 8): for the new player the 40% share ends the first run at the wave-30 boss, runs with AUTO WAVE on mostly end a wave or two before it, and runs where START is pressed by hand end at the first boss or twist wave over load 1 at night that falls in a night (the wave-20 boss in 56% of them). `calibration.json` "NightShare" replaces the 40% once the play log's `night` column has measured it. `SoloClear` is checked at full night (the worst case).
 
@@ -195,11 +233,11 @@ A few constants can't be read from the data, so they are first guesses:
 - the 25 seconds a boss is under fire;
 - how much each world's weather or darkness cuts your defence;
 - how much of the gold on the ground a player picks up (85%);
-- how much the hit stop slows a wave down (`HitStopSlack` 1.2, `HitStopBoss` 1.15);
+- how much the hit stop slows a wave down (`HitStopSlack` 1.15, `HitStopBoss` 1.08);
 - the potions: the model counts their expected time running, while a real player gets them in lucky streaks;
 - how many monsters stand in reach of each structure that fights (`structure_dps.py`; the model leaves those structures out, section 4);
 - what the monster powers add (section 3): how many monsters a healer or warder reaches and how much of it gets used, how often a front shield faces the shot, what burrowing costs. The admin TOOLS "Power log" counts how often each power goes off in a run; the play log rows show how hard the waves with them were;
-- how far a real new player gets. The model's fresh player starts as every new profile does since 2026-12-18: the Iron die and 300 Coins, which it spends on Luck I and Roll Speed I. Counting the nights by their 40% share it first loses at the Grasslands wave-30 boss (the same by day; with every wave at night, at the wave-20 boss). But a run doesn't average its nights: a boss spawns at its wave's start, in the day or at night, and a wave's monsters by its clock. `tools/balance/night_spread.py` plays the model's own day and night loads through random clocks: with START pressed by hand (2 to 20 s into each break) 56% of first runs end at the wave-20 boss (its night load is 1.06) and 39% at the wave-25 SIEGE (1.02); with AUTO WAVE on, 97% end at waves 28 and 29. The `NightShare` guess below sets the model's middle; the spread around it is that wide. (Before the Iron start a brand-new player kept the free Wooden die and, by the model, lost at the wave-10 boss.) On the numbers before 2026-12-18 the Studio bot (Wooden, Luck 1 to 3, no upgrades) lost at waves 22 to 31 (2026-12-17) and 16 and 26 (2026-12-18). The play log (`Services.PlayLog`, D20) records real runs wave by wave, with the share of each wave's monsters that spawned at night (`night`).
+- how far a real new player gets. The model's fresh player starts as every new profile does since 2026-12-18: the Iron die and 300 Coins, which it spends on Luck I and Roll Speed I. Counting the nights by their 40% share it first loses at the Grasslands wave-30 boss (the same by day; with every wave at night, at the wave-20 boss). But a run doesn't average its nights: a boss spawns at its wave's start, in the day or at night, and a wave's monsters by its clock. `tools/balance/night_spread.py` plays the model's own day and night loads through random clocks: with START pressed by hand (2 to 20 s into each break) 71% of first runs end at the wave-20 boss, 13% at wave 29 and 16% at the wave-30 boss; with AUTO WAVE on, 87% end at wave 29 and 13% at the wave-30 boss (the numbers of the switch to the new turrets, 2026-12-31). Luck spreads it more: with real dice instead of the average bag, a third of the first runs end at the wave-10 boss and half by wave 20. The `NightShare` guess below sets the model's middle; the spread around it is that wide. (Before the Iron start a brand-new player kept the free Wooden die and, by the model, lost at the wave-10 boss.) On the numbers before 2026-12-18 the Studio bot (Wooden, Luck 1 to 3, no upgrades) lost at waves 22 to 31 (2026-12-17) and 16 and 26 (2026-12-18). The play log (`Services.PlayLog`, D20) records real runs wave by wave, with the share of each wave's monsters that spawned at night (`night`).
 - the night share. Every Grasslands wave carries `NightShare` (default `NightFraction`, 40%) of the night penalty. Real waves fall in the day or at night by the run's clock (see above); a share measured from play logs (`night` column) goes in `calibration.json` "NightShare".
 - where players really die. Recomputed with the model's own formula, the bot's run 2 (2026-12-18, old numbers) died at a load of only 0.41 (0.73 at its real spawn pace), and its run 1 died at wave 16 after monsters destroyed 6 of its turrets. The model keeps every turret and doesn't count the player's own health, so load 1 comes later than real deaths. Task: count turret losses (and calibrate the load at which players die) from play logs.
 

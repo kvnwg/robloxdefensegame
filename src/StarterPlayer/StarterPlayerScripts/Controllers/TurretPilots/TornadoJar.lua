@@ -15,8 +15,9 @@ local NAMES = { F = { "FIRE!", Color3.fromHex("ff8a2e") }, S = { "SNOW!", Color3
 local Way = { On = {} }
 
 function Way.Start(k)
-	-- F = where it is and how fast it goes (studs from the foot), Look = which way the picture looks, At = where its middle is, Beat = the next hits
-	k.My = { F = nil, Look = k.Yaw, At = nil, Beat = 0, Word = 0 }
+	-- F = where it is and how fast it goes (studs from the foot), Look = which way the picture looks, At = where its middle is, Beat = the next hits,
+	-- Roof = how high over the ground the server has it, High = here, a moment later
+	k.My = { F = nil, Look = k.Yaw, At = nil, Beat = 0, Word = 0, Roof = 0, High = 0 }
 	k.Glide = nil
 end
 
@@ -24,6 +25,7 @@ end
 function Way.On.Go(k, _, to)
 	local F = k.My.F
 	if not F or not k.Playing then return end
+	k.My.Roof = to.Y - k.S:Ground(to.X, to.Z).Y -- (it climbs over its own building)
 	-- (mine is a little ahead of the server's: only if it is far off, or it stands still)
 	local dx, dz = to.X - k.Foot.X - F.X, to.Z - k.Foot.Z - F.Z
 	local far = math.sqrt(dx * dx + dz * dz)
@@ -79,7 +81,8 @@ function Way.Step(k, dt)
 	elseif s.Foot then
 		F.X, F.Z, F.Vx, F.Vz = s.Foot.X - foot.X, s.Foot.Z - foot.Z, 0, 0
 	end
-	local at = s:Ground(foot.X + F.X, foot.Z + F.Z)
+	my.High += (my.Roof - my.High) * (1 - math.exp(-9 * dt))
+	local at = s:Ground(foot.X + F.X, foot.Z + F.Z) + UP * my.High
 	s.Mine = k.Playing and out and at or nil
 	k.Spot = at
 	if k.Playing and out then

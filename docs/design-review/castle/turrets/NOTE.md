@@ -486,3 +486,7 @@ TurretShowController, not the frame time:
 3. Turn round quickly in the middle of a fight: do shows at the edge of the picture come a frame late (then `Eye.Wider` 1.12 -> 1.25)? Do shadows
    of things over the picture stay on the lane?
 4. Walk away from the wall and back with 24: can you see a show change between complete and simpler?
+
+## Over their own roof (2026-12-31)
+
+`over-the-roof.jpg` (drawn outside Studio): the Chess Master's board and the Pop-Up Book lie on the building they stand on, like a carpet on the deck, when most of the monsters hover there (rows 1 and 2: from the player's camera, with battlements and two more turrets; rows 3 and 4: from the ground). Before, both lay beside the building and reached nobody over its roof. Act and show use the same height (`Util.ActAim` Over and Thick). The board hangs over the edge of a small building: nobody can walk on that part.

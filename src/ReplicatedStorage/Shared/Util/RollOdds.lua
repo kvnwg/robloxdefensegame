@@ -9,6 +9,7 @@ local Rarities = require(Data:WaitForChild("Rarities"))
 local Mutations = require(Data:WaitForChild("Mutations"))
 local Traits = require(Data:WaitForChild("Traits"))
 local RollMultipliers = require(Data:WaitForChild("RollMultipliers"))
+local GameConfig = require(Data:WaitForChild("GameConfig"))
 
 local RollOdds = {}
 
@@ -96,8 +97,9 @@ function RollOdds.TraitProbs(category: string)
 	end
 	for _, t in ipairs(Traits.List) do
 		if table.find(t.AppliesTo, category) then
-			-- a structure's list shows its structure text (structures don't heal: Traits.DescriptionFor)
-			local text = (category == "Structure" and t.StructureDescription) or t.Description
+			-- a structure's list shows its structure text (structures don't heal: Traits.DescriptionFor), the new turrets' theirs
+			local text = (category == "Structure" and t.StructureDescription)
+				or (category == "Turret" and GameConfig.NewTurrets and t.Act and t.Act.Description) or t.Description
 			table.insert(list, { Id = t.Id, Name = t.Name, Description = text, P = t.Weight / total })
 		end
 	end

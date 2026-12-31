@@ -36,7 +36,7 @@ def parts(s, p, world, wave, item_rolls, bosses):
     out = []
     for night, speed in ((1.0, 1.0), (hm, sm)):
         horde, boss = s.defence[world].best(lo, th["avg_hp"] * night, ((th["boss_hp"] or 0) * night) or None,
-                                            th["shield"], th["boss_shield"], th["crowd"])
+                                            th["shield"], th["boss_shield"], th["crowd"], th["pile"])
         need_h, need_b = wave_needs(th, s.cal, night, bosses, speed)
         out += [need_h / max(horde * cut, 1e-9), (need_b / max(boss * cut, 1e-9) if need_b else 0.0)]
     return th, out

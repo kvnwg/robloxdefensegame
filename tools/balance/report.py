@@ -1,6 +1,9 @@
 """Balance report: what the tuned numbers do, next to the game as it is now.
 
-    python3 tools/balance/report.py      # reads out/tuned.json; writes docs/design-review/balance/REPORT.md + charts
+    python3 tools/balance/report.py [now.json]     # reads out/tuned.json; writes docs/design-review/balance/REPORT.md + charts
+
+now.json: a dump of the game as players have it, when out/data.json already holds something new next to the tuned numbers
+(2026-12-31: the new turrets). Without it *now* is out/data.json.
 
 Every number comes from the model (model.py), the player simulation (sim.py) and the tuner's output (tune.py).
 """
@@ -11,8 +14,11 @@ import json
 import math
 import os
 import re
+import statistics
+import sys
 
-from model import HERE, Defence, GameData, Loadout, load_calibration, load_json, shield_factor, wave_load, wave_needs
+from model import (HERE, Defence, GameData, Loadout, act_share, load_calibration, load_json, turret_output, wave_load,
+                   wave_needs)
 from sim import Policy, Profile, Sim, hours, wave_slots
 from svgchart import BLUES, INK2, SERIES, Chart
 import night_spread
@@ -59,7 +65,7 @@ class CoopSim(Sim):
         lo = Loadout(luck=luck, rolls=item_rolls * self.players, turrets=self.turret_cap(p, wave) * self.players,
                      dmg_mult=self.dmg_mult(p), mutation_mult=1.0)
         horde, boss = self.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None, th["shield"], th["boss_shield"],
-                                               th["crowd"])
+                                               th["crowd"], th["pile"])
         cut = self.cal["MechanicCut"].get(str(world), 1.0)
         horde, boss = horde * cut, boss * cut
         load = wave_load(th, horde, boss, self.cal, bosses=bosses)
@@ -151,6 +157,8 @@ def Threat_scale_now(gd, k):
 class Report:
     def __init__(self):
         self.gd = GameData()
+        self.now_path = sys.argv[1] if len(sys.argv) > 1 else None
+        self.gd_now = GameData(self.now_path) if self.now_path else self.gd
         self.cal = load_calibration()
         tuned = load_json(TUNED_JSON)
         self.targets = tuned["targets"]
@@ -163,8 +171,10 @@ class Report:
         self.knobs = tuned["knobs"]
         self.tuned_meta = tuned
         self.defence = {k: Defence(self.gd, k, self.cal) for k in range(1, 9)}
+        self.defence_now = {k: Defence(self.gd_now, k, self.cal) for k in range(1, 9)} if self.now_path else self.defence
         self.md = []
         self.rs_fair, self.rs_new = self.rs_proposal()
+        self.acts = [i for i in self.gd.items if i.act]  # the new turrets (GameConfig.NewTurrets)
 
     # --- sims -----------------------------------------------------------------------------------------------------
     def scales(self):
@@ -181,7 +191,7 @@ class Report:
         return Sim(self.gd, self.cal, policy, scales=self.scales(), knobs=self.sim_knobs(roll_speed), defence=self.defence)
 
     def current(self, policy):
-        return Sim(self.gd, self.cal, policy, defence=self.defence)
+        return Sim(self.gd_now, self.cal, policy, defence=self.defence_now)
 
     def journey(self, make, max_h, rebirths=5, branch_factor=2.0, passes=None):
         s = make(Policy(max_hours=max_h, max_rebirths=rebirths, passes=passes or {}))
@@ -488,7 +498,33 @@ class Report:
             self.solo_table(S_new)
         else:
             self.strong_turrets(S_new[1])
+        if self.acts:
+            self.act_table()
         self.section_variety()
+
+    def act_table(self):
+        """What the new turrets do of their DPS, by tier (measured/act_share.json)."""
+        self.h(3, "The new turrets")
+        self.p("A new turret's DPS is all the damage it does a second, over everything it hits (`Data.TurretActRules`), while an "
+               "old one's was for one monster. `Dps.Crowd` in it was fitted so the best new turrets of a bag do as much to a "
+               "horde as the best old ones did (`act_fit.py`), so monsters, walls, barracks and spiked rings keep their place "
+               "next to them. How much of its DPS each turret gets done was measured with the game's own code (`act_share.luau`): "
+               "less on monsters it kills at a touch, about all of it on tough ones. *Health* is a monster's health in seconds of "
+               "the turret's DPS; 130 monsters stand at the base here, about a wave 25 to 30 that is only just held.")
+        H = [0.07, 0.25, 1, 4]
+        rows = []
+        for tier in tune_lib.TIERS:
+            its = [i for i in self.acts if i.rarity == tier]
+            if not its:
+                continue
+            mid = lambda f: statistics.median(f(i) for i in its)
+            rows.append([tier, len(its), f"{num(min(i.dps for i in its))} to {num(max(i.dps for i in its))}"]
+                        + [f"{mid(lambda i: act_share(i, h, 130) * i.unit / i.dps):.2f}" for h in H]
+                        + [f"{mid(lambda i: i.boss_share * i.unit / i.dps):.2f}"])
+        self.table(["Tier", "Turrets", "DPS"] + [f"Health {h:g}" for h in H] + ["Lone boss"], rows)
+        planned = [i.name for i in self.acts if i.planned]
+        if planned:
+            self.p(f"Not built yet, counted by their odds and the middle of their tier: {', '.join(planned)}.")
 
     def section_variety(self):
         """Monster variety (user, 2026-12-18: "also i need more monster variance" and "please balance accordingly"):
@@ -576,13 +612,15 @@ class Report:
         k = int(sc.get("World", 1))
         night = tune_lib.night_mult(self.gd, k) if sc.get("Night", True) else 1.0
         sim = Sim(self.gd, self.cal, defence=self.defence)
-        now_scale = {x: v for x, v in Threat_scale_now(self.gd, k).items()}
+        sim_now = Sim(self.gd_now, self.cal, defence=self.defence_now)
+        now_scale = {x: v for x, v in Threat_scale_now(self.gd_now, k).items()}
         rows = []
         for tier in tune_lib.TIERS[tune_lib.TIERS.index("Legendary"):]:
             its = [i for i in tune_lib.solo_turrets(self.gd, k, tier) if i.rarity == tier]
             if not its:
                 continue
-            old = tune_lib.solo_worst(sim, k, its, now_scale, night=night)
+            were = [i for i in tune_lib.solo_turrets(self.gd_now, k, tier) if i.rarity == tier]
+            old = tune_lib.solo_worst(sim_now, k, were, now_scale, night=night)
             new = tune_lib.solo_worst(sim, k, its, S_new[k], night=night)
             ok = "yes" if new[0] <= 1 else "no"
             rows.append([tier, len(its), new[2].name, f"wave {old[1]}: {old[0]:.2f}", f"wave {new[1]}: {new[0]:.2f}", ok])
@@ -599,7 +637,7 @@ class Report:
     def strong_turrets(self, scale_new):
         """One Legendary-or-rarer turret alone on Grasslands: seconds of pure damage to kill wave 99's monsters and
         the last boss, slowest turret of each tier (user ask 2026-12-15)."""
-        from model import Threat, horde_factor
+        from model import Threat
         tiers = ["Legendary", "Mythic", "Divine", "Celestial", "Cosmic", "Infinite"]
         th_old, th_new = Threat(self.gd, 1, {}), Threat(self.gd, 1, scale_new)
 
@@ -607,10 +645,9 @@ class Report:
 
         def secs(th, it):
             w99, w100 = th.wave(99), th.wave(100)
-            horde = w99["hp_total"] / (it.dps * horde_factor(it, it.damage, w99["avg_hp"], self.cal, w99["crowd"])
-                                       * shield_factor(it, w99["shield"], S))
-            boss = w100["boss_hp"] / (it.dps * min(it.primary, 3) * shield_factor(it, w100["boss_shield"], S))
-            return horde, boss
+            out = turret_output(it, 1.0, w99["avg_hp"], self.cal, w99["crowd"], w99["shield"], w100["boss_shield"], S,
+                                pile=w99["pile"])
+            return w99["hp_total"] / out[1], w100["boss_hp"] / out[2]
 
         def t(x):
             return f"{x:.0f} s" if x < 120 else (f"{x / 60:.0f} min" if x < 7200 else f"{x / 3600:.1f} h")
@@ -889,7 +926,7 @@ class Report:
         """The items added for the gaps, and when the reference player first has the Luck to roll them in a run."""
         by_id = {i.id: i for i in self.gd.items}
         new = [by_id[i] for i in NEW_ITEMS if i in by_id]
-        if not new:
+        if not new or self.acts:  # (with the new turrets, 2026-12-31, their list closed the gaps itself)
             return
         self.p(f"**{len(new)} new items fill the stretches that were flat before** (they are in the data, so every "
                "number in this report already counts them). Each is a role that hits crowds, so it raises your "
@@ -900,7 +937,7 @@ class Report:
             first = next((x for x in self.s_new.samples if x["luck"] * 3000.0 >= it.chance), None)
             reach = (f"{hours(first['t']):.1f} h, {self.gd.world(first['world'])['Name']}, {reb(first['rebirths'])}"
                      if first else "after rebirth 5")
-            what = it.role if it.category == "Turret" else it.kind
+            what = (it.role or "-") if it.category == "Turret" else it.kind
             rows.append([it.name or it.id, it.category, what, it.rarity, f"1 in {num(it.chance)}", reach])
         self.table(["Item", "Category", "Role / kind", "Tier", "Odds", "In reach"], rows,
                    ["---", "---", "---", "---", "--:", "---"])
@@ -1045,17 +1082,18 @@ class Report:
         clear_old, clear_new = ev_old.get("clear W8"), ev_new.get("clear W8")
         walls = ", ".join(f"{reb(b['cycle'])}: {where(b['P'])}" for b in self.br_new)
         out = ["## In short\n"]
+        here = " (before the change)" if self.now_path else " (the data in `src/`)"
         if clear_old:
-            out.append(f"- **The game now** (the data in `src/`): the reference player clears all 8 worlds in "
+            out.append(f"- **The game now**{here}: the reference player clears all 8 worlds in "
                        f"{clear_old:.1f} h.\n")
         else:
             best = max((y for _, y in self.line_old), default=0)
             rebs = sum(1 for e in self.s_old.events if e["event"].startswith("rebirth"))
-            out.append(f"- **The game now** (the data in `src/`): the reference player gets stuck at {where(best)} "
-                       f"with {reb(rebs)} and never clears all 8 worlds. The data was tuned before the model's latest "
-                       "inputs (the Studio measurements in `calibration.json`: since 2026-12-17, laser lines and auras "
-                       "hit far fewer monsters than the model guessed, and the game changes since); the tuned numbers "
-                       "below take them in.\n")
+            out.append(f"- **The game now**{here}: the reference player gets stuck at {where(best)} "
+                       f"with {reb(rebs)} and never clears all 8 worlds. "
+                       + ("That is the new turrets against monsters that were fitted to the old ones" if self.acts and not self.now_path else
+                          "The data was tuned before the model's latest inputs (the measurements in `calibration.json` and "
+                          "the game changes since)") + "; the tuned numbers below take them in.\n")
         out.append("- **Tuned:** rebirths at " + ", ".join(f"{t:.1f}" for t in self.t_new[:5]) + " h (targets "
                    + ", ".join("-" if t is None else f"{t:g}" for t in self.targets["RebirthHours"]) + "), all 8 worlds in "
                    + (f"{clear_new:.0f} h" if clear_new else "more than the run") + ". Skip a rebirth and you hit "
@@ -1134,13 +1172,18 @@ class Report:
             out.append(f"- **Worlds {min(self.coming_soon())}–8 are COMING SOON** in the game today, so until they "
                        f"open you get {n} rebirths (at {t_last:.1f} h) and {name} is the end"
                        + (f" (cleared at {clear:.1f} h)" if clear else "") + " (section 1).\n")
+        if self.acts:
+            out.append(f"- **The {len(self.acts)} new turrets** ('replace all previous turrets with these ideas', 2026-12-31) are "
+                       "what the reference player rolls and places, each counted with what it was measured to do with its DPS "
+                       "(end of section 2).\n")
         out.append("- **What changes:** dice need rebirths (each rebirth unlocks the next group) and get new "
                    "prices; every world " + ("after Grasslands " if 1 in self.pinned else "") + "gets a monster "
                    "strength (HealthMult, growth a wave, boss health); monsters "
                    "hit walls and rooms harder as they get stronger (`StructureDamageMult` "
                    f"{getattr(self, 'struct_mult', 1):g}); Roll Speed gets cheaper; co-op presets get the Luck a "
-                   f"party needs; {len([i for i in NEW_ITEMS if any(x.id == i for x in self.gd.items)])} new items "
-                   "fill the flat stretches of the item ladder.\n")
+                   "party needs" + ("" if self.acts else
+                                    f"; {len([i for i in NEW_ITEMS if any(x.id == i for x in self.gd.items)])} new items "
+                                    "fill the flat stretches of the item ladder") + ".\n")
         out.append("- **Decided 2026-12-16:** "
                    + (f"the last boss takes {self.final_hits} hits to kill you (section 5); " if self.final_hits else "")
                    + "the rebirth steps count your solo records only, and co-op clears still unlock worlds (section 8).\n")
@@ -1170,7 +1213,8 @@ class Report:
         self.h(1, "Balance report")
         self.p("Written by `tools/balance/report.py` from the tuned numbers in `tools/balance/out/tuned.json` "
                "(targets: `tools/balance/targets.json`). How the model works: `MODEL.md`. *Now* is the game data "
-               "in `tools/balance/out/data.json` (dumped from `src/`), *tuned* the proposal.")
+               + ("before the change these numbers are for: the old turrets and the monsters fitted to them" if self.now_path else
+                  "in `tools/balance/out/data.json` (dumped from `src/`)") + ", *tuned* the proposal.")
         at = len(self.md)
         self.section_journey()
         self.section_monsters()
