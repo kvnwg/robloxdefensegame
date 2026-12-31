@@ -129,29 +129,32 @@ local function pose(a, parts, cframes)
 	if Kit.Near(cf.Position, Cfg.Near) then a.Duty.Live = true end
 	a.Was, a.WasSize, a.WasStretch = cf, f, wide
 	sizes(a, f)
+	if a.CutF ~= f or a.CutWide ~= wide then -- (where everything is on it at this size; reckoned again only while it grows)
+		a.CutF, a.CutWide = f, wide
+		for _, g in ipairs(a.List) do g.Cut = CFrame.new(g.Rel.Position * f) * g.Rel.Rotation end
+		for _, e in ipairs(a.Parts) do e.Cut = CFrame.new(e.Off.Position * f * wide) * e.Off.Rotation end
+	end
 	for _, g in ipairs(a.List) do
-		local rel = g.Rel
 		g.Still = still and g.Was == g.CF and (not g.Outer or g.Outer.Still)
 		g.Was = g.CF
-		if not g.Still then g.World = (g.Outer and g.Outer.World or cf) * CFrame.new(rel.Position * f) * rel.Rotation * g.CF end
+		if not g.Still then g.World = (g.Outer and g.Outer.World or cf) * g.Cut * g.CF end
 		if fresh then Eye.Forget(g) end
 		g.Go = Eye.Moved(g, g.World, g.Reach * f, small)
 	end
 	if fresh then Eye.Forget(a) end
 	local go = (fresh or not still) and Eye.Moved(a, cf, a.Rim * f, small)
-	local big = a.Reach * f > HALF and wide == ONE
+	local big = a.Reach * f > HALF and wide == ONE and not Eye.Holds(cf.Position, a.Reach * f * 1.2)
 	for _, e in ipairs(a.Parts) do
 		local moved = go
 		if e.G then moved = e.G.Go end
 		if not moved and not e.Out then continue end
-		local off = e.Off
-		local at = (e.G and e.G.World or cf) * CFrame.new(off.Position * f * wide)
+		local at = (e.G and e.G.World or cf) * e.Cut
 		-- (a big one is often half out of the picture, a bear as high as a tower: only what is in it is moved)
 		if big and not Eye.Sees(at.Position, e.Half * f) and not (e.Shades and Eye.Shades(at.Position, e.Half * f)) then
 			if e.Out then continue end
 			e.Out, at = true, FAR
 		else
-			e.Out, at = nil, at * off.Rotation
+			e.Out = nil
 		end
 		table.insert(parts, e.Part)
 		table.insert(cframes, at)

@@ -34,6 +34,7 @@ local function takeProp(build, item, mutation: string)
 		ItemModels.TintPart(e.Part, mutation)
 		e.Part.CFrame = FAR
 		e.Part.Parent = Kit.Folder()
+		e.Cut = e.Off
 	end
 	return prop
 end
@@ -50,7 +51,10 @@ end
 local function resize(prop, f: number)
 	if math.abs(f - prop.Factor) < 0.04 * prop.Factor then return end
 	prop.Factor = f
-	for _, e in ipairs(prop.Parts) do e.Part.Size = e.Size * f end
+	for _, e in ipairs(prop.Parts) do
+		e.Part.Size = e.Size * f
+		e.Cut = CFrame.new(e.Off.Position * f) * e.Off.Rotation -- (where it is on it at this size)
+	end
 end
 
 ---------------------------------------------------------------- throws
@@ -121,11 +125,10 @@ local function endThrow(i: number)
 	throws[#throws] = nil
 end
 
-local function put(prop, cf: CFrame, f: number, parts, cframes)
+local function put(prop, cf: CFrame, parts, cframes)
 	for _, e in ipairs(prop.Parts) do
 		table.insert(parts, e.Part)
-		local off = e.Off
-		table.insert(cframes, cf * CFrame.new(off.Position * f) * off.Rotation)
+		table.insert(cframes, cf == FAR and FAR or cf * e.Cut)
 	end
 end
 
@@ -213,16 +216,16 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 			w.Shown = true
 			if was ~= w.Prop.Factor then Eye.Forget(w) end
 			if Eye.Moved(w, cf, r, Eye.Small(mid)) then
-				put(w.Prop, cf, w.Prop.Factor, parts, cframes)
+				put(w.Prop, cf, parts, cframes)
 				for _, e in ipairs(w.Extra) do
-					put(e.Prop, cf * CFrame.new(e.Off.Position * f) * e.Off.Rotation, e.Prop.Factor, parts, cframes)
+					put(e.Prop, cf * CFrame.new(e.Off.Position * f) * e.Off.Rotation, parts, cframes)
 				end
 			end
 		elseif w.Shown then
 			w.Shown = false
 			Eye.Forget(w)
-			put(w.Prop, FAR, 1, parts, cframes)
-			for _, e in ipairs(w.Extra) do put(e.Prop, FAR, 1, parts, cframes) end
+			put(w.Prop, FAR, parts, cframes)
+			for _, e in ipairs(w.Extra) do put(e.Prop, FAR, parts, cframes) end
 		end
 		o.Duty.Moved += #parts - n
 		i += 1
