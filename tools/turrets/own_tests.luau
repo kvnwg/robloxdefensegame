@@ -355,5 +355,37 @@ section("Copycat", "it becomes its neighbour", function()
 	clean(W, "copying")
 end)
 
+section("TheCursor", "who goes in the bin comes out of it", function()
+	local W = fresh()
+	local dps = W.DpsOf("TheCursor")
+	local A = W.Catalog.Get("TheCursor").Act
+	local obj = W.Turret1("TheCursor", {})
+	local list = crowd(W, 20, dps * 1e4)
+	local boss = W.Spawn({ Health = dps * 1e4, Speed = 0.001, At = V3(4, 0, -32), Boss = true })
+	local home, most, bossAway = {}, 0, false
+	for _, m in ipairs(list) do home[m] = m.Ground end
+	local was = {}
+	steps(W, A.Go + A.Drag + 0.9, function()
+		local n = 0
+		for _, m in ipairs(list) do if m.Held then n += 1; was[m] = true end end
+		most = math.max(most, n)
+		bossAway = bossAway or boss.Held ~= nil
+	end)
+	ok(most > 0 and most <= A.Files, "some of them are picked up, at most %d (%d)", A.Files, most)
+	ok(not bossAway, "a boss is too heavy")
+	ok(lost({ boss }) > 0, "so it is clicked")
+	steps(W, A.Stay + 0.3)
+	local back, moved = 0, 0
+	for m in pairs(was) do
+		if not m.Held and not m.Gone and m.Health > 0 then back += 1 end
+		if (m.Ground - home[m]).Magnitude > 4 then moved += 1 end
+	end
+	ok(back == most and moved == most, "all of them are out again, beside the bin (%d, %d of %d)", back, moved, most)
+	W.Said = {}
+	steps(W, A.Every * 6)
+	ok((W.Said.Hang or 0) == 2 and (W.Said.Tip or 0) == 2 and (W.Said.Drag or 0) >= 4, "every third time it hangs (%d of %d)", W.Said.Hang or 0, (W.Said.Drag or 0) + (W.Said.Hang or 0))
+	clean(W, "binned")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed == 0 and 0 or 1)

@@ -460,6 +460,18 @@ Audio.Sfx = {
 	CopycatBecome = { Id = id(9125640290), Volume = 0.6, Speed = 1.15, Gap = 0.3, Layer = "CopycatTada", Pool = 2 }, -- magic poof: the picture gets up
 	CopycatTada   = { Id = id(9116394545), Volume = 0.45, Speed = 1.1, Gap = 0.3, Pool = 2 },                        -- magic glows, over it
 	CopycatDab    = { Id = id(15675055424), Volume = 0.22, Speed = 1.3, Pitch = 0.12, Gap = 0.2, Pool = 2 },         -- cute pop: a dab
+	-- group 3a, second half (2026-12-31): The Cursor, Pocket Black Hole, Instant Replay, Boss on a Leash. Need a listen too
+	CursorClick   = { Id = id(15675059323), Volume = 0.8, Speed = 0.8, Pitch = 0.04, Gap = 0.06, Pool = 3 },        -- UI Bright Click, lower: a click as big as a house
+	CursorDrag    = { Id = id(15675046931), Volume = 0.6, Speed = 0.8, Pitch = 0.05, Gap = 0.2, Pool = 2 },         -- UI Sweep: the box is pulled open
+	CursorPick    = { Id = id(15675055424), Volume = 0.6, Speed = 0.8, Pitch = 0.05, Gap = 0.2, Layer = "CursorFly", Pool = 2 }, -- cute pop: picked up
+	CursorFly     = { Id = id(15675028888), Volume = 0.5, Speed = 0.8, Pitch = 0.06, Gap = 0.2, Pool = 2 },         -- UI Whoosh 02, low: off to the bin
+	CursorBin     = { Id = id(9113225986), Volume = 0.9, Speed = 0.7, Pitch = 0.05, Gap = 0.2, Layer = "CursorLid", Pool = 2 }, -- Axe Impact Thuddy Hits (PSE), low: the lid slams
+	CursorLid     = { Id = id(9125819208), Volume = 0.7, Speed = 0.75, Pitch = 0.05, Gap = 0.2, Pool = 2 },         -- metal clang, low, over it
+	CursorOut     = { Id = id(72264591133889), Volume = 0.6, Speed = 0.7, Pitch = 0.05, Gap = 0.2, Pool = 2 },      -- pop, low: out they come
+	CursorError   = { Id = id(87519554692663), Volume = 0.55, Speed = 1, Pitch = 0.02, Gap = 0.05, Pool = 4 },      -- ui-simple-negative-error: a window pops up (each one higher)
+	CursorHang    = { Id = id(140043289814504), Volume = 0.5, Speed = 0.8, Gap = 0.4, Pool = 2 },                   -- white-noise glitch: it hangs
+	CursorTip     = { Id = id(9119912427), Volume = 0.6, Speed = 0.6, Pitch = 0.08, Gap = 0.05, Layer = "CursorThud", Pool = 4 }, -- Table Impact Drop (PSE), low: a window falls flat
+	CursorThud    = { Id = id(9043342211), Volume = 0.45, Speed = 1.5, Pitch = 0.08, Gap = 0.08, Pool = 3 },        -- SUB BOOM, quick, under it
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
