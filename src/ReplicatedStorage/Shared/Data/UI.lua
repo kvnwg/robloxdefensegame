@@ -620,6 +620,9 @@ UI.Bag = {
 	-- turret cards: a row taller, for the quirk tag under the rarity line (user request 2026-12-19, "turrets should
 	-- say their quriks, like splash damage, vs electric"; Util.TurretPower, as on the turret hotbar)
 	TurretCard = Vector2.new(150, 194),
+	-- short screens (a phone held sideways): the cards shrink until one whole card fits the grid's height, never below
+	-- this (InventoryController fitCards)
+	MinCardScale = 0.72,
 	Quirk = { Height = 16, Gap = 2, TextSize = 11, Pad = 6, BackAlpha = 0.3, StrokeAlpha = 0.25, TextLighten = 0.2 },
 	-- the card's stat (user request 2026-12-15, "show the dps and rarity of the turret"): turrets DPS, structures
 	-- health, a big number in the bottom-left under a small caption; it shrinks (down to MinSize) only when a very
