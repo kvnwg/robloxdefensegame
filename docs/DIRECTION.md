@@ -1,7 +1,23 @@
 # Direction: what was decided about where the game goes
 
 Newest first. Each entry: the date, the user's words, what it means for the game, and what it changes in CLAUDE.md or
-`docs/design-review/castle/PROPOSAL.md`. Only decisions the user made go here, not ideas that were only talked about.
+`docs/design-review/castle/PROPOSAL.md`. Decisions the user made come first. Ideas that wait for the user's word are in the
+last part, "Proposed, not decided".
+
+## 2026-12-31: Every turret has its own way to be piloted
+"for 2 u give them the ability to pilot a turret that buffs it. its unique per turret. each turret has a different way the player
+pilots it." (2: "You don't do much in a fight", from the list of design problems.)
+- **Means:** getting on a turret is no longer the same gun every time. Each of the 54 new turrets plays its own way, and being on
+  it makes it stronger. That is what you do during a fight, and it is what the doors, ladders and rooms of the castle are for: you
+  run through it to the turret that needs you.
+- **Changes:** CLAUDE.md D27 (the same first person aim and a flat 1.5x / 1.5x for every turret) and rule 5 in
+  `castle/TURRET-BUILD.md` ("Manned every turret does something sensible with the aim"). Getting on with E, right beside your own
+  turret, stays. The ways themselves are proposed: "How each turret is piloted", in the last part.
+
+## 2026-12-31: Nobody has to see your castle
+"for 3, its fine. no one needs to see ur castle"
+- **Means:** no showing off castles in the lobby and no visiting other players' castles.
+- **Changes:** PROPOSAL.md, "Freedom", the last line ("your best castle stands in the lobby in small") is off.
 
 ## 2026-12-31: Monsters start from one side
 "right now the monsters just rush in from 4 different poihnts on the map, but i feel like it's just kind of brain dead with no
@@ -25,3 +41,107 @@ every wave you beat?", with copies that level up and saving a Luck badge as the 
   they do now. The strategy has to come from building and from the waves, not from choosing rolls.
 - **Changes:** nothing in CLAUDE.md (D1, D2, D3 and D3a stand). What a structure roll gives (PROPOSAL.md, rule 3) wasn't
   part of the question and is still open.
+
+# Proposed, not decided
+
+## How each turret is piloted (2026-12-31, for "each turret has a different way the player pilots it")
+The same for all of them:
+- **Two things to do at most:** move (mouse, drag, stick) and one button (tap or hold), so it works on a phone. Only the Pinball Cannon
+  and the Castle Giant have a left and a right button. One or two gold keys on screen say what they do ("DRAG steer").
+- **Nobody on it:** it fights by itself, as now. If you sit there and do nothing for 3 seconds it goes on by itself too.
+- **The buff:** 1.5x as strong just for being on it, up to 2.25x when you play it well. 2.25x is what manning gives today
+  (1.5x as fast, 1.5x as hard), so it never gets stronger than it can be now.
+- **The camera is part of it:** behind the snowball, on the train, over the chess board. Not always first person any more.
+- The limits of the new turrets stay: no instant kills, one shared limit for holding and moving monsters (Grit).
+- **Order:** the 10 Commons and Uncommons first, because everyone has those in their first hours, and the Snowball Roller. Until a turret
+  has its own way, E works as it does now.
+
+| Turret | How you pilot it |
+|---|---|
+| Wobbly Tube Man | Swing him left and right. He slaps whoever is on that side, harder the longer you keep the swing going |
+| Rock Goat | Hold to back up, let go to butt. The longer the run-up, the bigger the boulder |
+| Spring Glove | Line it up like pool: a line shows where the monster you punch will fly |
+| Giant Toaster | Watch the bread and let go when it's golden. Too early is only bread, too late is only smoke |
+| Giant Mousetrap | You hold the bar open. A number counts who stands on it. Let go when it's full, before the cheese is gone |
+| Log Roller | Stack up to five logs, then cut the rope |
+| Popcorn Pot | Hold to heat it. Keep the needle in the yellow: too cold nothing pops, too hot it burns |
+| Banana Monkey | Throw them by hand. The peels stay, so lay a line of them across the lane |
+| Giant Yo-Yo | Throw it out and swing it round on its string before you pull it back |
+| Chicken Coop | Whistle and the chickens run where you point. Whistle again and all their eggs go off |
+| Snowball Roller | Steer the ball. Whoever you hit gets stuck in it. Burst it where it's busiest |
+| The Fisherman | Cast, hook, reel in, and drop your catch on the others |
+| Jack-in-the-Box | Turn the handle round and round. Let go and it pops: the longer the tune, the bigger the pop |
+| Paint Popper | You choose red, blue or yellow. Get three of one colour side by side |
+| Hornet Hive | The swarm follows your pointer. Sweep it through the crowd |
+| Junk Cannon | Hold to suck up the junk on the lane, let go to fire it all at once |
+| Garden Gnomes | Hold your hands over your eyes: they only move when you can't see. Peek to point them somewhere |
+| Hot Potato | Tap who gets it next. Every throw makes the bang bigger; wait too long and it goes off in their hands |
+| The Frog King | You are the tongue: tap a monster to snap it up. When he's full you pick where he belly-flops |
+| The Monster Flinger | Grab one, whirl it round, let go when it points at the others |
+| Human Cannonball | You are the shot. Steer a little in the air and slam where you land |
+| Disco Ball | You're the DJ: tap on the beat. Eight in a row and everybody dances |
+| Giant Cat | You hold the laser pointer. The cat goes for the dot |
+| Baby Volcano | Pat its back, fast. The more pats, the bigger the burp, and you choose where it lands |
+| Hungry Chest | Throw coins to lay a trail to its mouth, then slam the lid |
+| Pinball Cannon | Two flippers at the foot of your wall, left and right. Don't let the ball past |
+| Party Cake | Sweep over monsters to mark them, one for each candle. Let go: a rocket each |
+| Dice Thrower | One nudge: tap just as it lands to tip it onto a better side |
+| Wanted Poster | Find the wanted one hiding in the crowd and shoot first |
+| Genie Lamp | Rub the lamp, then choose one of three wishes |
+| Giant Bathtub | Ride the rubber duck down the flood. Hop to squash |
+| Shrink Lamp | Focus the light: wide for many, narrow to make a big one tiny |
+| Grave Digger | Walk about as him: shovel who comes near and dig up the grave you want |
+| Castle Giant | Your two buttons are its two fists. Both at once: it grabs |
+| Ghost Train | You drive it. The track goes where you steer. Hold to go faster |
+| Snow Globe | Hold it upside down, shake it, and put it back down hard |
+| Two Doors | Carry the exit door around while they walk in. High up in the air works best |
+| Haunted Organ | Slide over the keys: low notes are big slow ghosts, high notes small fast ones |
+| Tornado Jar | Lead the tornado through fire, snow and logs to load it up, then through the crowd |
+| Dragon Egg | Sit on the egg and it hatches sooner. After that you ride the dragon |
+| Chess Master | Your move: pick a piece, pick a square |
+| Rewind Clock | Turn the giant hands yourself: forwards they mow the lane, backwards the monsters walk back |
+| Weather Jar | Swipe for wind, tap for lightning, hold for hail |
+| Pop-Up Book | Pull the paper tab in and out: the shark bites, the ship fires, the knight charges |
+| Moon Winch | Swing the moon on its chain like a wrecking ball |
+| Land Whale | Dive under the lane. You see them from below: pick a spot and jump |
+| Copycat | Point at any turret you own: now you pilot a painted copy of that one |
+| Flying Saucer | Fly it. Beam them up, carry them off, let go |
+| Star Bear | Join the stars with one line. The better you draw the bear, the bigger it is |
+| The Cursor | It's your own mouse: drag a box round them and drop them in the bin |
+| Pocket Black Hole | Hold to pull them in. Let go before it's too full and it spits a star where you aim |
+| Playtime | Flick them across the lane like marbles |
+| Instant Replay | Wind your castle's last seconds back, pick the best moment and play it again |
+| Boss on a Leash | You are the boss you beat: walk out there and slam |
+
+## Playing with friends: one castle, a side each (2026-12-31, for "can u come up with a system for playing with friends then")
+Now: in a party nobody's dice, upgrades or rebirths count, you can only roll beside a hut, there are no saves, and nobody can join once
+it has started (CLAUDE.md D5).
+1. **One castle.** Everyone builds on the same one. Bag, Coins and turret spots stay your own.
+2. **A side each.** A run starts with as many sides open as there are players. The other sides open later, as when you play alone. The
+   wave is split over the open sides (monsters still get 75% more health for each extra player). When a side breaks, the others run over.
+3. **Your own things count:** dice, upgrades, rebirths. Everyone rolls with the best Luck in the group, so a new friend is useful at once
+   and a strong one loses nothing.
+4. **Turrets for two.** Human Cannonball: one aims, the other one flies. Castle Giant: an arm each. Ghost Train: one drives, one shovels coal.
+   Giant Bathtub: one tips it, one rides the duck. Moon Winch: one swings it, one lets the chain out.
+5. **Roll anywhere.** The roll hut goes: you can't hold your side and stand at a hut.
+6. **Give a turret to a friend** from your bag. It is only theirs for this run, like everything you roll.
+7. **Join and leave any time.** A friend in the lobby can join a run that is going and gets free rolls to catch up. When someone leaves, the
+   run goes on and their side closes with the next wave.
+8. **It saves every 25 waves** for the whole group, like alone.
+9. **Bring a friend to your world,** also one they haven't unlocked. They earn Coins as in their own best world, and it doesn't unlock yours.
+10. **Nobody waits for one player:** when more than half are ready, a 10 second countdown starts the next wave.
+
+Stays: 2 to 4 players, rebirth steps count alone only (user, 2026-12-16), the wave gamble is for playing alone.
+To check when it's built: the balance model (the co-op presets go), how fast a new player fills the Index with a strong friend's Luck, and that
+accounts that may not use paid random items can't be given turrets that came from them.
+
+## The tutorial (2026-12-31, only a sketch; the user asked "how good at u at designing tutorials")
+About 2 minutes, by doing, no texts to read. It comes last, because piloting and the one-side start change what it has to teach.
+1. You start on your castle with monsters on their way. No lobby, no menu.
+2. Your first roll is always a Snowball Roller. A glowing spot shows where it goes.
+3. Get on it and steer the ball into them.
+4. They smash a wall. The wave ends and it builds itself back up.
+5. One big rare pull with the whole show, and the real game starts.
+
+Dice, upgrades and rebirths each show up when you can use them for the first time, never all at once. Every step is counted (Roblox has
+funnel events for this), so we see where players quit. Before it's done, three people who never played it try it while nobody helps them.
