@@ -17,7 +17,7 @@ R.Config = R.Game.Castle
 local UTIL = "src/ReplicatedStorage/Shared/Util/%s.lua"
 R.Screen = loader.module("src/ReplicatedStorage/Shared/Data/CastleBuild.lua", {})
 local got = { CastleParts = R.Data, GameConfig = R.Game, CastleBuild = R.Screen }
-for _, name in ipairs({ "CastleGrid", "CastleGraph", "CastleJoin", "CastleWays", "CastleState", "CastleBody", "CastleNav", "CastlePlan", "CastleSeams", "CastleHistory", "MountMath", "CastlePreview" }) do
+for _, name in ipairs({ "CastleGrid", "CastleGraph", "CastleJoin", "CastleWays", "CastleState", "CastleBody", "CastleNav", "CastlePlan", "CastleSeams", "CastleHistory", "MountMath", "CastlePreview", "CastleSketch" }) do
 	local path = UTIL:format(name)
 	if fs.isFile(path) then
 		got[name] = loader.module(path, got)
