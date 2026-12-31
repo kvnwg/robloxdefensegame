@@ -1672,7 +1672,7 @@ Look: `docs/design-review/castle/combos/*.jpg`. For the test only: `GameConfig.N
 5. Every new sound by ear (`Combo...` in `Data.Audio`). Both switches off: nothing of it left.
 
 ### Castle: furnished towers and gates, and the rebuild (2026-12-31, D39; brief Part 44)
-With `Castle.On = true` and `Castle.Plain = false` in the test only. First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.
+With `Castle.On = true` in the test only (`Castle.Plain` is false in `src/` now). First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.
 1. Walk through a round tower, a square tower (three storeys, ladder up through each) and a gate, desktop and phone: every one is furnished, no two alike, you never get stuck, the camera doesn't press
    against a wall. No barrel, crate, lamp or lantern anywhere.
 2. Break about 20 parts of a 60-part castle in a wave (HEALTH and DAMAGE sliders), then let the wave end: every part comes back in front of you within about 3 s, none stands still and then pops up whole,
@@ -1681,7 +1681,7 @@ With `Castle.On = true` and `Castle.Plain = false` in the test only. First `tool
 4. ADMIN "Cube test" prints what one merge really takes (the simulator guessed 28 ms): into `STUDIO.md`.
 
 ### Castle step 3: all shapes in cubes (2026-12-31, D39)
-Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau` in Studio until it says "all baked", save the place. For the test only: `Castle.On = true`, `Castle.Plain = false`; both back afterwards.
+Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau` in Studio until it says "all baked", save the place. For the test only: `Castle.On = true`, back afterwards. The Output must not say that the baked looks are out of date. Hang a turret on a side with something sticking out over it: no bracket goes through it.
 1. ADMIN > TOOLS "Castle: summit", "ring", "eight sides", each by day and by night, desktop and phone: next to `castles.jpg`. Do the windows glow but not blind? Does a joint shimmer from far away?
 2. Walk through the summit from the gate to the top: every doorway, hatch and ladder; nothing to get stuck on, the camera doesn't fight the walls.
 3. Let monsters break a wall, a room and the lower storey of a tower: cubes fall where they hit, one last row still holds them, the storey above drops. When the wave ends the cubes fly back.
@@ -1781,6 +1781,15 @@ Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,canno
 3. Disco Ball and Gnomes with 100 ms of delay (Studio network settings): on the beat counts as on the beat, letting go at "!" is fair.
 4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
 5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
+
+### Piloting the pinball, the cake and the dice (2026-12-31, D27, D40)
+Look: `docs/design-review/piloting/pinball-*.jpg`, `cake-*`, `dice-*`, `chest-ripe.jpg`. In a wave of 30 or more, desktop and phone; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. **Pinball Cannon:** left and right click (A and D, L2 and R2, the two round buttons or either half of a phone) move that flipper at once. Five flips in a row give three balls, a lost ball is followed by the next.
+   On a phone the left half also lies over the walking stick: getting off must give it back.
+2. **Party Cake:** hold and sweep: one hat per monster, each a note higher. Let go: the rockets fly. The whole stack given away says MAKE A WISH!
+3. **Dice Thrower:** hold, let go, then tap: the side the hand is on comes up and matches the card over the die; a six goes off at once.
+4. **Hungry Chest:** three coins, wait until it trembles, bite. Wait longer and some climb out.
+5. For the user to judge: three balls at once on a phone, the view from the chest's mouth, the new sounds.
 
 ### Piloting the cat, the volcano and the chest (2026-12-31, D27, D40)
 Look: `docs/design-review/piloting/cat-*.jpg`, `volcano-*`, `chest-*`. In a wave of 30 or more; steps 4 to 8 of "Piloting a turret its own way" hold here too.

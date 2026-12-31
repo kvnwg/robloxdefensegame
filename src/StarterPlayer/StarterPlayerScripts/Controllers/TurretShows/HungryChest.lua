@@ -78,6 +78,8 @@ local function mouth(s) return s.Maw and ChestMaw.Mouth(s) or s:Point("Head", 0,
 
 function Show.On.Maw(s, at, yaw) ChestMaw.Lie(s, at, yaw) end
 function Show.On.Coin(s, to, toss) if s.Maw then ChestMaw.Coin(s, to, toss) end end
+function Show.On.Lick(s) if s.Maw then ChestMaw.Lick(s) end end
+function Show.On.Ripe(s, on) if s.Maw then ChestMaw.Ripe(s, on) end end
 function Show.On.Bite(s) if s.Maw then ChestMaw.Bite(s) end end -- (its pilot's own client: before the server knows)
 
 function Show.On.Bait(s, at, toss, wait, wide)

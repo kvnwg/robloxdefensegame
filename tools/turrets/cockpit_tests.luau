@@ -90,6 +90,7 @@ local LOOK = {
 	LogRoller = function(k) return k.S:Point(nil, -4.7, 4, 0) end,
 	GiantYoYo = function(k) return k.Yo and Vector3.new(k.Yo.X, k.Yo.Y + 2, k.Yo.Z) end,
 	ChickenCoop = function(k) return k.Line and k.Line.Eggs[math.ceil(#k.Line.Eggs / 2)] end,
+	DiceThrower = function(k) return k.Lies and k.Lies.At end,
 	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	JunkCannon = function(k) return k.S:Point(nil, 0, 4, 0) end,
 	FrogKing = function(k) return k.S:Point(nil, 0, 3, 0) end,
@@ -122,16 +123,18 @@ for _, id in ipairs(WAYS) do
 	local function walk(e) if e.t and (e.tt or 0) < 1 then table.insert(texts, e.t) end for _, k in ipairs(e.kids) do walk(k) end end
 	for _, e in ipairs(hud) do walk(e) end
 	local all = table.concat(texts, " ")
-	ok(all:find(R.Item.Act.Pilot.Keys.Move, 1, true) ~= nil, "it says how to play it: %s", all)
+	ok(all:find(R.Item.Act.Pilot.Keys.Move or R.Item.Act.Pilot.Keys.Two, 1, true) ~= nil, "it says how to play it: %s", all)
 
 	-- a press is answered in the same frame, before the server has heard of it
-	if R.Item.Act.Pilot.Keys.Button then
+	if R.Item.Act.Pilot.Keys.Button or R.Item.Act.Pilot.Keys.Left then
+		local key = R.Item.Act.Pilot.Keys.Left and "PilotTwo" or "ManFire"
 		run(1.5, function() UIS.Mouse += roblox.Vector2.new(2, 0) end)
 		local sounds, heard = #W.Sounds, 0
 		local send = W.OnServer
 		W.OnServer = function(name, ...) if name == "ManButton" then heard += 1 end send(name, ...) end
-		G.Key("ManFire", true)
-		G.Key("ManFire", false)
+		local which = { KeyCode = Enum.KeyCode.A, UserInputType = Enum.UserInputType.Keyboard }
+		G.Key(key, true, which)
+		G.Key(key, false, which)
 		ok(#W.Sounds > sounds, "a press can be heard at once")
 		ok(heard == 2, "the server hears down and up (%d)", heard)
 		W.OnServer = send

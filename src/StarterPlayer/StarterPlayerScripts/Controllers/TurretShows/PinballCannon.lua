@@ -4,6 +4,9 @@
 -- on its own table, off its own two little bumpers: it never stops.
 -- From the act (Services.Acts.PinballCannon): Run(seconds till it starts, where from, points, when (seconds from its start), what off (one
 --   letter each: M, W, B), the monsters of the M's, bounces before it, fresh out of the cannon); Home(where from, seconds).
+-- Piloted the lane is the table (TurretFx.PinLane): Table(where, yaw, how wide), Table() = gone; Flap(side); Pin(which ball, seconds till it starts, where
+--   from, points, when, what off, monsters, flips in a row, how it comes down).
+local PinLane = require(script.Parent.Parent.TurretFx.PinLane)
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local hex = Color3.fromHex
 local RED, BLUE, CREAM, GOLD, STEEL = hex("e63a3a"), hex("4a90e2"), hex("fff3df"), hex("ffc93a"), hex("dfe7f2")
@@ -15,6 +18,7 @@ local STAY = 1.6   -- seconds a bumper stays up after its last kick
 local TAIL = 5     -- pieces of its tail
 
 local Show = { On = {}, Props = {} }
+PinLane.Props(Show.Props)
 
 function Show.Props.Ball(k) -- 2 across
 	k:Ball(nil, "Steel", 0, 0, 0, 2, STEEL, { refl = 0.35 })
@@ -134,6 +138,18 @@ local function bang(s, hop, now)
 	end
 end
 
+local TOOLS = { Bang = bang, Pop = pop, Heat = heat }
+
+function Show.On.Table(s, at, yaw, wide)
+	PinLane.Lay(s, at, yaw, wide)
+	s.Track, s.HomeT, s.Heat = {}, nil, 0
+end
+function Show.On.Flap(s, side) PinLane.Flap(s, side) end
+function Show.On.Pin(s, id, wait, from, points, when, kinds, mobs, row, drop)
+	if row == 0 and wait >= 0 then s:Later(wait, shoot) end
+	PinLane.Pin(s, TOOLS, id, wait, from, points, when, kinds, mobs, row, drop)
+end
+
 local function bulbs(s, now)
 	local lit = math.clamp(math.floor(s.Heat / FULL * 5 + 0.01), 0, 5)
 	local dark = now < (s.Party or 0) and now * 8 % 2 < 1 or false
@@ -182,7 +198,8 @@ function Show.Step(s, dt, now)
 			s:Sound("PinHit")
 		end
 	end
-	local out = pos ~= nil or #s.Track > 0
+	PinLane.Step(s, TOOLS, now)
+	local out = pos ~= nil or #s.Track > 0 or s.Lane ~= nil
 	if pos and not s.Ball then s.Ball = s:Actor("Ball", s.A.Radius) end
 	if s.Ball and not pos then
 		s:Free(s.Ball)
@@ -255,6 +272,7 @@ function Show.Step(s, dt, now)
 end
 
 function Show.Cleanup(s)
+	PinLane.Cleanup(s)
 	if s.Ball then s:Free(s.Ball) end
 	for _, b in ipairs(s.Bumps) do s:Free(b.A) end
 	s:Rope("Tail")

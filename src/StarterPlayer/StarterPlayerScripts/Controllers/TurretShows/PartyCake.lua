@@ -3,6 +3,9 @@
 -- out of the icing. With every wave it gets one more, with a shower of confetti: the tune gets longer.
 -- From the act (Services.Acts.PartyCake): Fire(number of the first candle, who each one is after (monster or false), where that is, seconds
 --   till that first one goes, seconds between two, seconds in the air, how wide a bang is). State Candles = how many it has (1 to 20).
+--   Piloted: Hats(number of the first one, who gets one each) party hats on their heads (TurretFx.PartyHats), Hats() = they fall off; Party(as Fire)
+--   the rockets for them.
+local PartyHats = require(script.Parent.Parent.TurretFx.PartyHats)
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local hex = Color3.fromHex
 local WAX = { hex("e8413f"), hex("3f8fe8"), hex("8a55d6"), hex("ff8a2b"), hex("3fb85a") } -- as in the model
@@ -15,6 +18,7 @@ local TUNE = { G, G, A, G, C, B, G, G, A, G, D, C, G, G, G2, E, C, B, A, F }
 local BACK = 0.75 -- seconds after a candle has gone until there is a new one
 
 local Show = { On = {}, OnSet = {}, Props = {} }
+PartyHats.Props(Show.Props)
 
 for i = 1, 5 do -- a candle with fins, 2 long, its nose up
 	Show.Props["Rocket" .. i] = function(k)
@@ -62,7 +66,7 @@ local function whereIs(r)
 	return r.To
 end
 
-function Show.On.Fire(s, first, mobs, points, wait, gap, fly, wide)
+local function fire(s, party, first, mobs, points, wait, gap, fly, wide)
 	for i, p in ipairs(points) do
 		local no = first + i - 1
 		local colour = (no - 1) % 5 + 1
@@ -79,11 +83,25 @@ function Show.On.Fire(s, first, mobs, points, wait, gap, fly, wide)
 			local out = V3(from.X - s.Hitbox.Position.X, 0, from.Z - s.Hitbox.Position.Z)
 			local a = s:Actor("Rocket" .. colour, 0)
 			table.insert(s.Rockets, { A = a or nil, M = mobs and mobs[i] or nil, To = p, High = p.Y - floor.Y > 4, From = from, T0 = s.At, T1 = s.At + fly,
-				Out = out * 2.4, Up = 13 + 5 * (no * 0.618 % 1), Spin = no * 2.4, C = colour, R = wide,
+				Party = party, No = no, Out = out * 2.4, Up = 13 + 5 * (no * 0.618 % 1), Spin = no * 2.4, C = colour, R = wide,
 				Size = (0.72 + 0.075 * math.max(wide - 5.5, 0)) * s.Scale, Next = 0 })
 		end)
 	end
 end
+
+-- piloted: a hat each, with a note of the tune
+function Show.On.Hats(s, first, mobs)
+	if not first then PartyHats.Off(s) return end
+	for i, m in ipairs(mobs) do
+		if m then
+			local no = first + i - 1
+			PartyHats.Give(s, no, m, s:Point("Top", 0, 6.4, 0))
+			s:Sound("CakeNote", nil, { Speed = TUNE[(no - 1) % MOST + 1] })
+		end
+	end
+end
+function Show.On.Fire(s, ...) fire(s, false, ...) end
+function Show.On.Party(s, ...) fire(s, true, ...) end
 
 local function burst(s, r)
 	local p = r.To + V3(0, 1.2, 0)
@@ -94,6 +112,10 @@ local function burst(s, r)
 	if a then table.insert(s.Flashes, { A = a, At = p + V3(0, 1.8, 0), T0 = r.T1, R = r.R * 0.7, Turn = r.Spin }) end
 	s:Spark(p, 4 + math.floor(4 * big), PALE[r.C], 1.5)
 	s:Ring(r.High and p or s:Ground(p.X, p.Z), r.R, 0.3, WAX[r.C], 1 + 0.5 * big)
+	if r.Party then
+		PartyHats.Off(s, r.M)
+		if s.OnBang then s.OnBang(r.No) end -- (the pilot's own camera)
+	end
 end
 
 local function bend(a, b, c, d, k) -- (a curve through the air)
@@ -116,7 +138,7 @@ function Show.Step(s, dt, now)
 	for i = 1, MOST do
 		local c = g["C" .. i]
 		local size = 0
-		if i <= s.N then
+		if i <= math.max(s.N, s.Extra or 0) then
 			local back = now - (s.GoneTill[i] or -9)
 			if back >= 0 then
 				local k = math.min(back / 0.3, 1)
@@ -126,6 +148,7 @@ function Show.Step(s, dt, now)
 		c.Size = size
 		c.CF = ANG(rad(5) * sin(now * 3.3 + i), 0, rad(5) * sin(now * 2.7 + i * 1.7))
 	end
+	PartyHats.Step(s, dt, now)
 	-- the flashes of their bangs
 	for i = #s.Flashes, 1, -1 do
 		local f = s.Flashes[i]
@@ -180,6 +203,7 @@ function Show.Cleanup(s)
 	for _, f in ipairs(s.Flashes) do s:Free(f.A) end
 	table.clear(s.Rockets)
 	table.clear(s.Flashes)
+	PartyHats.Cleanup(s)
 end
 
 return Show

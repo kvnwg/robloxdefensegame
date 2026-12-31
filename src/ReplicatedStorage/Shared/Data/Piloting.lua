@@ -5,6 +5,8 @@
 -- are in Act.Pilot:
 --   Pointer  "Yaw" (where to, radians in the world), "Point" (a place on the ground, studs from its foot) or "Lever" (-1 to 1)
 --   Keys     { Move = "STEER", Button = "BURST", Hold = true? }   the words next to the keys (no Button: it has none)
+--            or { Left = "LEFT", Right = "RIGHT", Two = "FLIPPERS" }: two buttons, one for each hand (left and right click, A and D, L2 and
+--            R2, the left and the right half of a phone). Press and Release get the side as well: 1 = left, 2 = right
 --   Crowd    the most it is paid for hitting many at once while it is played (TurretActRules Purse High, 1.25, for the others). A pilot hits more
 --            monsters than the turret does by itself; set so that it does what its gauge says: 1.5x to 2.25x of what it does with nobody
 --            on it (tools/turrets/bench.luau <Id> -pAll measures it and says what it should be)
@@ -60,6 +62,8 @@ Piloting.Hud = {
 	Gap = 14, GapPhone = 8,     -- over the roll bar
 	Settle = 4, Settled = 0.55, -- seconds until the keys dim, and how much
 	Button = 112, Margin = 28, GetOff = 70, ButtonText = 24,
+	OffGap = 14,                -- (two buttons: the right one is where jump is, GET OFF so much over it)
+	Halves = { Wide = 0.36, Top = 0.47 }, -- and a thumb counts anywhere so far in from the side and below so much of the screen
 }
 
 return Piloting

@@ -39,6 +39,7 @@ function Cockpit.Open(W, o)
 	env.TweenInfo = { new = function(t, style, dir) return { Time = t or 1, Style = style and style.Name or "Quad", Dir = dir and dir.Name or "Out" } end }
 	env.Random = { new = function(seed) return rbx.Random.new(seed or 5) end }
 	local tweens = {}
+	S.ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end } -- (Cockpit.Man has a real one)
 	S.TweenService = { Create = function(_, obj, info, goals)
 		local tw = { Completed = W.Signal() }
 		function tw.Completed:Once(fn) local c; c = self:Connect(function(...) c:Disconnect() fn(...) end) return c end
@@ -227,9 +228,9 @@ function Cockpit.Man(W)
 		root.Anchored = false
 		p:SetAttribute("Manning", nil)
 	end
-	function G.Key(name, down)
+	function G.Key(name, down, input) -- (input: which key it was, for an action with several)
 		local b = G.Binds[name]
-		return b and b.Fn(name, down and Enum.UserInputState.Begin or Enum.UserInputState.End, nil)
+		return b and b.Fn(name, down and Enum.UserInputState.Begin or Enum.UserInputState.End, input)
 	end
 	return G
 end
@@ -332,8 +333,14 @@ function Cockpit.On(W, R, how, o)
 			UIS.Mouse += Vector2.new(dx, dy)
 		end
 	end
-	function P.Button(on)
-		if on ~= down then
+	local sides = { false, false }
+	function P.Button(on, side)
+		if side then
+			if on ~= sides[side] then
+				sides[side] = on
+				Kit.Button(on, side)
+			end
+		elseif on ~= down then
 			down = on
 			Kit.Button(on)
 		end
@@ -373,9 +380,16 @@ function Cockpit.On(W, R, how, o)
 		dx, dy = math.clamp(dx, -most, most), math.clamp(dy, -most, most)
 		if math.abs(dx) + math.abs(dy) > 0.2 then P.Drag(dx, dy) end
 		if k.P.Keys.Button then P.Button(h.Down) end
+		if k.P.Keys.Left then -- (two buttons)
+			P.Button(h.Left == true, 1)
+			P.Button(h.Right == true, 2)
+		end
 	end
 	function P.Off()
-		P.Button(false)
+		if P.K.P.Keys.Left then
+			P.Button(false, 1)
+			P.Button(false, 2)
+		else P.Button(false) end
 		P.Flying = false
 		Kit.Off()
 		Aim.SetManned(model, nil)

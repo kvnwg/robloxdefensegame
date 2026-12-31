@@ -30,7 +30,7 @@ return {
 		-- back to its teeth, once somebody is in).
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "AIM", Button = "COIN" },
-			Crowd = 1.2,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.25,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 3.4, Y = 0, Z = 0.6 },
 			Word = { X = 0.5, Y = 0.32 },
 			Off = 2.5,            -- studs from the wall's foot to the rim of the mouth
@@ -41,12 +41,15 @@ return {
 			Patience = 5,         -- waiting for them to come is playing too: so many seconds after the last coin (Data.Piloting.Idle later it fights by itself)
 			Lure = { R = 15, Of = 60, Every = 0.25 }, -- studs a coin draws them from; how far round the mouth it looks; how often (seconds)
 			Pull = 8,             -- the ring pulled so near to the middle of the mouth, and somebody in it: a press shuts it before the coins are out
-			Chew = 1,             -- seconds from one bite until the mouth is open again
+			Chew = 0.9,           -- seconds from one bite until the mouth is open again
 			Spit = 8,             -- studs past its teeth it spits them out
 			Turn = 25, After = 0.35, -- it lies where you point: so many degrees past it for so many seconds, while no coin is out (or with the first coin)
 			Most = 4,             -- seconds of DPS it can save up for a bite
-			Good = 12,            -- so many in it: as good as it gets
-			Score = 0.34,
+			Good = 24, Share = 0.5, -- a mouthful: that share of everybody round it, and never more than Good
+			Strict = 1.2,         -- how good a bite is: how full it is, to that power
+			Bored = 2.8, Off2 = 2.2, -- who has stood in it for so many seconds climbs out again, and stays away for so many
+			Ripe = 2.1, Soon = 0.15, -- the best moment: when the first one has stood in it for so long; a bite at once is worth so much of that
+			Score = 0.6,
 			Glide = { 30, 44 },
 			-- (in its mouth: Back and Up in studs from the middle of it, looking at a point Far out; it turns so many degrees at most to the Sides,
 			-- the ring never goes further from the middle of the picture than Ring degrees, nor nearer than Near studs from the middle of the mouth;

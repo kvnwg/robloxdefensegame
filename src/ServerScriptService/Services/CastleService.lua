@@ -106,7 +106,7 @@ local function invisible(name, class)
 	return p
 end
 
--- Castle.Plain: the boxes themselves, redder the more they are hurt, until the cubes know every shape
+-- Castle.Plain: the boxes themselves, redder the more they are hurt
 local function paint(rec, p)
 	local c, hp = Data.Build.Plain[rec.Model:GetAttribute("Shape")], rec.Obj and rec.Obj.Health / rec.Obj.MaxHealth or 1
 	p.Transparency = p.Name == "Bars" and 0.4 or 0
