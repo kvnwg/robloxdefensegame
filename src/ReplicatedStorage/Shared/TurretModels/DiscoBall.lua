@@ -40,6 +40,14 @@ return function(k)
 	k:Group("Ball", "Flyer", 0, 4.5, -1.95)
 	k:Disc("Ball", "Cap", 0, 6.12, -1.95, 1, 0.3, C.Gold)
 	k:Facets("Ball", "Mirror", 0, 4.5, -1.95, 3.1, 6, 10, MIRROR, BLACK, { refl = 0.2 })
+	-- (the 5 blocks of a row cross in the middle: each a hair thinner than the one before, or their tops flicker)
+	local n = 0
+	for _, p in ipairs(k:Parent("Ball"):GetChildren()) do
+		if p.Name == "Mirror" and p.Shape == Enum.PartType.Block then
+			p.Size -= Vector3.new(0, n % 5 * 0.014, 0)
+			n += 1
+		end
+	end
 	-- its shades: two stars
 	k:Group("Shades", "Flyer", 0, 4.75, -3.3)
 	k:Mirror(function(s)
