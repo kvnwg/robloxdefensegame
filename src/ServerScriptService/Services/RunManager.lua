@@ -606,6 +606,14 @@ local DEBUG = {
 		CombatService:HurtAll(math.clamp(tonumber(fraction) or 0.25, 0, 1), debugOnly)
 	end,
 	ToggleNight = function() DayNightService:Toggle() end,
+	-- the castle rework's cube test (step 0, Services.CastleTest): "Ring" = 60 parts, "One" = a wall and two rooms in
+	-- front of the admin, "Merged" = merged looks on / off, "Clear"
+	CubeTest = function(what, player)
+		local CastleTest = require(script.Parent.CastleTest)
+		local fn = ({ Ring = CastleTest.Ring, One = CastleTest.One, Merged = CastleTest.Merged, Clear = CastleTest.Clear })[what]
+		if not fn then return false end
+		return fn(player)
+	end,
 	-- prints every player's numbers for this run (the Run Stats panel's numbers) to the Output
 	RunStats = function() require(script.Parent.RunStatsService):Print() end,
 	-- starts wave n at once (forward or back; for testing a wave again and again)

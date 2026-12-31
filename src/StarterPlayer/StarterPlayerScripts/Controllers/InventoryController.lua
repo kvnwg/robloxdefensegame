@@ -209,6 +209,69 @@ function InventoryController:Start()
 	end
 	local rerollBusy = false
 
+	-- a narrow panel (a phone held upright) has no room for the title and the bag line side by side: the bag line then
+	-- sits under the title, both left-aligned (UI.Bag.HeaderLine). Back side by side once the header is HeaderLine.Back
+	-- px wider than where it stacked; while side by side, a longer title or line is measured again.
+	local HL = BAG.HeaderLine or {}
+	local lineStacked, stackedAtW = false, 0
+	local lineWide = { Anchor = rerollLabel.AnchorPoint, Pos = rerollLabel.Position, Size = rerollLabel.Size }
+	local titleWide = {}
+	for cat, h in pairs(headers) do titleWide[cat] = { Pos = h.Title.Position, Size = h.Title.Size } end
+	local function applyHeaderLine()
+		for cat, h in pairs(headers) do
+			local tw = titleWide[cat]
+			if lineStacked then
+				h.Title.Position = UDim2.new(tw.Pos.X.Scale, tw.Pos.X.Offset, 0, HL.TitleTop or 4)
+				h.Title.Size = UDim2.new(tw.Size.X.Scale, tw.Size.X.Offset, 0, HL.TitleHeight or 26)
+			else
+				h.Title.Position, h.Title.Size = tw.Pos, tw.Size
+			end
+		end
+		if lineStacked then
+			local tw = titleWide[filter]
+			rerollLabel.AnchorPoint = Vector2.zero
+			rerollLabel.Position = UDim2.new(0, tw.Pos.X.Offset, 0, HL.LineTop or 30)
+			rerollLabel.Size = UDim2.new(tw.Size.X.Scale, tw.Size.X.Offset, 0, HL.LineHeight or 15)
+			rerollLabel.TextXAlignment = Enum.TextXAlignment.Left
+		else
+			rerollLabel.AnchorPoint, rerollLabel.Position, rerollLabel.Size = lineWide.Anchor, lineWide.Pos, lineWide.Size
+			rerollLabel.TextXAlignment = Enum.TextXAlignment.Right
+		end
+	end
+	local fitQueued = false
+	local function fitHeaderLine()
+		fitQueued = false
+		local h = headers[filter]
+		local w = h and h.Bar.AbsoluteSize.X or 0
+		if w <= 0 then return end
+		if lineStacked then
+			if w <= stackedAtW + (HL.Back or 40) then return end
+			lineStacked = false
+			applyHeaderLine()
+			fitQueued = true
+			task.defer(fitHeaderLine) -- measure again once the side-by-side layout has its text sizes
+			return
+		end
+		local t = h.Title
+		local titleRight = t.AbsolutePosition.X + t.TextBounds.X
+		local lineLeft = rerollLabel.AbsolutePosition.X + rerollLabel.AbsoluteSize.X - rerollLabel.TextBounds.X
+		if titleRight + (HL.Gap or 10) > lineLeft then
+			lineStacked, stackedAtW = true, w
+			applyHeaderLine()
+		end
+	end
+	local function queueHeaderFit()
+		if fitQueued then return end
+		fitQueued = true
+		task.defer(fitHeaderLine)
+	end
+	rerollLabel:GetPropertyChangedSignal("Text"):Connect(queueHeaderFit)
+	rerollLabel:GetPropertyChangedSignal("AbsoluteSize"):Connect(queueHeaderFit)
+	for _, h in pairs(headers) do
+		h.Title:GetPropertyChangedSignal("Text"):Connect(queueHeaderFit)
+		h.Bar:GetPropertyChangedSignal("AbsoluteSize"):Connect(queueHeaderFit)
+	end
+
 	-- Grid (no tab row: each kind has its own button on the roll bar)
 	local scroll = UIKit.new("ScrollingFrame", {
 		Name = "Grid", Position = UDim2.new(0, TK.Space.M, 0, 62), Size = UDim2.new(1, -TK.Space.M * 2, 1, -130),
@@ -834,6 +897,8 @@ function InventoryController:Start()
 		end
 		headerBar, title = headers[filter].Bar, headers[filter].Title
 		rerollLabel.Parent = headerBar
+		applyHeaderLine()
+		queueHeaderFit()
 		panel:SetAttribute("ThemeColor", headers[filter].Color)
 		emptyLabel.Text = KINDS[filter].Empty
 		rebuild()

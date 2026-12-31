@@ -1149,6 +1149,10 @@ function HUDController:Start()
 
 	---------------------------------------------------------------- run-state logic
 	local lastBossWave = false
+	-- the wave gamble's coin: your max health grows with the wave, so the bar keeps the numbers it had when the coin
+	-- went up until the card shows the new wave (WaveShown cleared), at most HOLD_HP_MAX seconds
+	local heldHp, heldAt = nil, 0
+	local HOLD_HP_MAX = 6
 	local function refresh()
 		local state = runState:GetAttribute("State") or "Idle"
 		local lobby = runState:GetAttribute("Mode") == "Lobby" and state == "Idle"
@@ -1183,6 +1187,15 @@ function HUDController:Start()
 		local ch = player.Character
 		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
 		local hp, maxHp = hum and math.max(0, hum.Health) or 0, math.max(1, hum and hum.MaxHealth or 1)
+		if player:GetAttribute("WaveShown") ~= nil and hp > 0 then
+			if not heldHp then
+				heldHp, heldAt = { hp, maxHp }, os.clock()
+				task.delay(HOLD_HP_MAX + 0.05, refresh)
+			end
+			if os.clock() - heldAt < HOLD_HP_MAX then hp, maxHp = heldHp[1], heldHp[2] end
+		else
+			heldHp = nil
+		end
 		local f = math.clamp(hp / maxHp, 0, 1)
 		barFill.Size = UDim2.new(f, 0, 1, 0)
 		barFill.BackgroundColor3 = healthColor(f)

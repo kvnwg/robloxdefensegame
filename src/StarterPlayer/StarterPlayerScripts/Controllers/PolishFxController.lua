@@ -447,18 +447,20 @@ function PolishFxController:Start()
 		if not hum then
 			return
 		end
-		local last = hum.Health
+		local last, lastMax = hum.Health, hum.MaxHealth
 		healthFrac = hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1
 		hum.HealthChanged:Connect(function(h)
 			local max = hum.MaxHealth
 			if max > 0 then
 				local drop = last - h
-				if drop > 0 and inRun then
+				-- a lower max health (the server sets MaxHealth first, CombatService) is a rescale, not a hit: the wave
+				-- gamble's loss lowers it, and the red flash gave the result away before the coin landed
+				if drop > 0 and inRun and max >= lastMax - 1e-6 then
 					onPlayerHit(drop / max)
 				end
 				healthFrac = math.clamp(h / max, 0, 1)
 			end
-			last = h
+			last, lastMax = h, max
 		end)
 	end
 	player.CharacterAdded:Connect(function(ch)
