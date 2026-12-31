@@ -1663,6 +1663,51 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### New turrets: group 3a, second half, the four last Infinites (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3a-5.jpg` to `-7.jpg`. HEALTH slider so high that a horde lives for 20 seconds, by day and by night.
+1. Cards: The Cursor 4T DPS, Pocket Black Hole 8.26T, Instant Replay 35.3T, Boss on a Leash 55.9T.
+2. **The Cursor:** drags a box round a crowd, lifts it, drops it in the bin; who lives climbs out. Every third time it hangs: colours fade, windows pop up and fall like dominoes.
+   A boss is clicked on, never binned.
+3. **Pocket Black Hole:** hops out of the pocket, slurps, gets fatter over three meals, burps out a star. A boss is only squeezed.
+4. **Instant Replay** beside a Castle Giant and a Giant Cat: what they just did happens again as light, where it happened. Alone: monsters run into themselves.
+5. **Boss on a Leash:** beat two different bosses: the pet is the last one, also after leaving and joining again (needs saving, see "Real saving"). Watch whether the boss's parts stay
+   on their joints while it runs, sits and changes size. The bone with its name must not touch the wave card or the roll slot, also on a phone with a notch.
+6. The whole-picture moments: own turret only, never two at once, off with Performance; also at night, in a sandstorm, with the wave clock's red glow and while piloting.
+7. Put a Dragon Egg, a Giant Cat and a Snow Globe down, look away in the middle of their shows and back: every show goes on (this was a bug).
+8. Frame time with all four against 300 monsters, desktop and phone, and with Performance on.
+9. **Sounds** (`Cursor...`, `Hole...`, `Replay...`, `Pet...`): picked by name only, the user judges.
+
+### Piloting a turret its own way (2026-12-31, D27)
+Look: `docs/design-review/piloting/*.jpg`. Turrets from ADMIN > ITEMS.
+1. **Snowball Roller**, solo, E beside it: the camera goes behind the snowman (no first person, no crosshair). Bottom middle 1.5x with a bar, gold keys MOUSE STEER and CLICK BURST,
+   dark E GET OFF. In a wave the ball turns with the mouse at once and grows; click in the thick of a crowd: it bursts in the same frame and the number rises. Burst with nobody
+   there: a sad puff, the number falls.
+2. **Giant Toaster:** hold, let go when the bread is golden: GOLDEN!, the toast lands on the ring. Too early: white and floppy. Too late: black and smoke. Golden after golden is quicker.
+3. **Wobbly Tube Man:** mouse left and right. Back just after he slaps down: longer arms, quicker. Too hasty: a knot.
+4. Hands off for 3 seconds: it fights by itself and the number goes back to 1.5x. Move: it is yours again. It never shows over 2.25x.
+5. Get off with E, by dying, by selling the turret, by build mode and by the run ending: camera, mouse, walking and the wall under you are as before each time. Menus free the mouse;
+   Space starts the wave in a break.
+6. Phone (Device emulator) and gamepad: a thumb steers, the round gold button does the deed, GET OFF is where jump is; the walking stick and the button don't get in each other's way.
+7. Two test clients: the other sees the ball roll smoothly, the bread and the swings, and the pilot beside the turret.
+8. Jitter: do ball and camera move in the same frame, also with a slow connection (Network > Incoming Replication Lag 0.1)?
+9. **Old and other new turrets** (no way of their own): E is first person exactly as before. The human cannonball too.
+10. How it feels (weight of the ball, timing of the toast, kicks, sounds, buzz) is for the user to judge.
+
+### New turrets: group 3b, second half (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b-4.jpg`, `group-3b-5.jpg`, `group-3b-6.jpg`. On a wall about 8 studs up, HEALTH slider so high that a horde
+lives for 20 seconds, by day and by night.
+1. Cards: Moon Winch 142B DPS, Land Whale 293B, Flying Saucer 1.01T, Star Bear 1.98T (Cosmic), Playtime 17T (Infinite).
+2. **Moon Winch:** the rabbit runs, the moon comes down on its chain and lands on them; at night it is bigger and gives light. It hides those behind it for about a second at most.
+3. **Land Whale:** a hump runs under the lane, then it jumps out of the ground across it. Nothing is left in the ground, also on slopes.
+4. **Flying Saucer:** beams up at most 9, drops them on the ground again (never into a wall); now and then a cow. Flyers too.
+5. **Star Bear:** a bear is drawn between stars on a piece of night, steps down and walks the lane.
+6. **Playtime:** the face over the horizon: does it look right against the real hills, fog and rifts from all four sides, or is it behind a hill? The hand with dinosaur, car, aeroplane
+   and blocks; a boss gets poked. The crayon frame: only on the owner's screen, under the HUD, clear of a phone's notch, not with Performance on.
+7. Stand in the lane under the whale, bear and moon: they turn to glass on your screen, the others see them solid.
+8. From the wall behind each one, desktop and phone: you still see the crowd. Sell or move each in the middle of its show: nothing is left. Man each (E).
+9. Frame time with all five against 300 monsters, desktop and phone, and with Performance on.
+10. **Sounds were picked by name only:** the user judges.
+
 ### The switch from the old turrets to the new ones (2026-12-31, D40; only once a brief part turns it on)
 1. Before: a solo run with old turrets on the ground, on a roof and on a wall's side, a checkpoint (wave 25), then stop. Keep that save.
 2. `GameConfig.NewTurrets = true`, join: no old turret in the bag, Index, museum, ADMIN > ITEMS, hotbar or on the board. The TURRETS button shows the Frog King, desktop and phone.

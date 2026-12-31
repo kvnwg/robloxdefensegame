@@ -40,6 +40,35 @@ return {
 	SpareActors = 24,      -- of one kind kept
 	MaxRopes = 70,         -- ropes, tongues and trunks (s:Rope) at once, all turrets together
 
+	-- the whole picture for a moment (s:Lens, Controllers.TurretFx.Lens; Infinite only): seconds to fade in and out, seconds between
+	-- two of them, whichever turrets start them, and the cinema bars (behind the HUD), as a strip of film with holes
+	Lens = { In = 0.18, Out = 0.35, Gap = 7, Order = -10, BarColour = Color3.fromRGB(12, 11, 16), HoleColour = Color3.fromRGB(232, 222, 200),
+		-- a bone with a name on a chain that drops in from the top (look.Tag): where (share of the screen's width), how far down its
+		-- middle hangs (share of the height), seconds it falls and is pulled up again, degrees and speed it swings
+		Tag = { X = 0.22, Y = 0.34, In = 0.3, Out = 0.22, Swing = 15, Hz = 1.5, Calm = 2.4, Wide = 330, High = 104, Links = 6,
+			Bone = Color3.fromRGB(255, 233, 178), Edge = Color3.fromRGB(58, 32, 20), Ink = Color3.fromRGB(74, 38, 22), Sub = Color3.fromRGB(196, 44, 52), Chain = Color3.fromRGB(240, 181, 69) } },
+
+	-- the last seconds again as light (s:Film, s:Replay, s:Echo; Controllers.TurretFx.Replay)
+	Replay = {
+		Hz = 10, Seconds = 3.2,  -- pictures a second, and how far back they go
+		MaxFilmed = 110,         -- parts on one picture
+		MaxLit = 84,             -- blocks of light at once, all reels and echoes together (Low: x LowShare)
+		Small = 0.8,             -- studs: anything smaller isn't filmed
+		Body = 5,                -- blocks one monster's echo is made of
+		Jump = 45,               -- studs from one picture to the next: farther than that it is another thing
+	},
+
+	-- a boss of the game as a turret's animal (s:Pet; Controllers.TurretFx.Pets). At Size 1 it fits into Wide x High x Long studs.
+	Pets = {
+		Wide = 10, High = 8.5, Long = 12, Over = 1.3, -- (up to so much more in one direction, when it is thin in the others)
+		AllFours = 58,           -- degrees one that walks upright bends down to run on all fours
+		Stride = 0.85,           -- radians the legs swing at a gallop
+		Sit = 0.62, SitUpright = 0.72, -- how far it lowers itself to sit, x the length of its legs
+		Step = 0.05,             -- its size is written again when it changed by this much
+		Far = 340,               -- studs from the camera: not drawn past it
+		Clear = 6,               -- whoever is closer to it than this sees through it
+	},
+
 	-- the running lamps on the foot of a Mythic or rarer turret (TurretKit:Trim)
 	Lamps = { Hz = 7, Dim = 0.55 }, -- steps a second; how dark the others are
 

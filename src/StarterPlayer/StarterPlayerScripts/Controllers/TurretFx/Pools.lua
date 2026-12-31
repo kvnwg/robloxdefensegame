@@ -64,6 +64,7 @@ local throws = {}
 --     the server has it; Slow = true: it slows down evenly to a stop, or a number: the share of its speed it loses (a log a
 --     wall stops half way). OnLand(point) as it comes down on the way,
 --   Upright = true: it never rolls, it stays as Turn has it (a note of music),
+--   Steer = fn(now, dt) -> the point of the ground it is over, asked every frame once it is down (what a pilot steers; nil: its time is over),
 --   On = a part (a monster's head), Off = where on it (a CFrame): it sits there until its time is over or the part is gone
 --     (points and arcs don't matter then; a splat of paint),
 --   Hops = { n, high }: small bounces on the way, n of them, the first `high` studs, each lower; OnHop(point) at each,
@@ -87,6 +88,14 @@ end
 -- What rolls hops over something: `high` studs up and down again in `seconds`.
 function Pools.Hop(throw, high: number, seconds: number)
 	throw.JumpAt, throw.JumpHigh, throw.JumpFor = Kit.Clock(), high, seconds
+end
+
+-- Sends a throw on to somewhere else in the middle of it, without a jump (a pilot's own client threw it at once, the server says a moment
+-- later where to exactly): points, times, arcs, At and Way as for Throw.
+function Pools.Redirect(throw, points, times, arcs, o)
+	throw.P, throw.T, throw.H, throw.At = points, times, arcs, o.At
+	throw.O.Way, throw.O.Roll, throw.O.Length = o.Way, o.Roll, ActPath.Length(o.Way)
+	throw.Leg, throw.Bend = math.min(throw.Leg, #points), true
 end
 
 -- Ends a throw now, where it is (OnEnd is called).
@@ -136,7 +145,15 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 			if reached == #w.P then break end
 		end
 		-- it leaves from its middle and touches the ground with its underside
-		local up = r * (o.Way and (leg == #w.P and k or 0) or leg > 2 and 1 or k)
+		local up = r * ((o.Way or o.Steer) and (leg == #w.P and k or 0) or leg > 2 and 1 or k)
+		if o.Steer and over and t < math.huge then
+			if not w.Landed then
+				w.Landed = true
+				if o.OnLand then o.OnLand(at) end
+			end
+			local to = o.Steer(now, dt)
+			at, up, over = to or w.Ground or at, r, to == nil
+		end
 		if o.Way and over then
 			k = math.min((t - w.T[#w.T]) / math.max(o.Roll, 1e-3), 1)
 			over = k >= 1
@@ -175,6 +192,14 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 		local was = w.Prop.Factor
 		resize(w.Prop, f)
 		local mid = at + UP * up
+		if w.Bend then -- (sent on: from where it was drawn last it eases over to its new way)
+			w.Bend, w.Shift = nil, w.Last - mid
+		end
+		if w.Shift then
+			w.Shift *= math.exp(-9 * dt)
+			mid += w.Shift
+			if w.Shift.Magnitude < 0.05 then w.Shift = nil end
+		end
 		local move = mid - w.Last
 		local flat = Vector3.new(move.X, 0, move.Z)
 		if flat.Magnitude > 1e-3 and not o.Upright and not root then
@@ -289,6 +314,13 @@ end
 function Pools.Step(now: number, dt: number, parts, cframes)
 	stepThrows(now, dt, parts, cframes)
 	stepCubes(parts, cframes)
+end
+
+-- every part in the air right now (TurretFx.Replay films them)
+function Pools.Each(fn)
+	for _, w in ipairs(throws) do
+		for _, e in ipairs(w.Prop.Parts) do fn(e.Part) end
+	end
 end
 
 function Pools.Counts(): (number, number)

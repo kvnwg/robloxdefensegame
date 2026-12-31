@@ -10,7 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Fx = require(RS.Shared.Data.Fx)
 
-local CameraShakeController = {}
+local CameraShakeController = { Offset = CFrame.identity } -- Offset: this frame's shake, for a camera that is written after it (PilotKit)
 
 local shakes = {} -- { Intensity, Start, Duration }
 local bound = false
@@ -33,6 +33,7 @@ local function step()
 			amount = math.max(amount, s.Intensity * a * a)
 		end
 	end
+	CameraShakeController.Offset = CFrame.identity
 	if #shakes == 0 then
 		RunService:UnbindFromRenderStep("FxCameraShake")
 		bound = false
@@ -49,7 +50,9 @@ local function step()
 	local y = math.noise(seed + 10, t) * 2
 	local r = math.noise(seed + 20, t) * 2
 	local m = cfg.MaxIntensity * amount
-	cam.CFrame = cam.CFrame * CFrame.new(x * m, y * m, 0) * CFrame.Angles(0, 0, math.rad(r * cfg.MaxAngle * amount))
+	local offset = CFrame.new(x * m, y * m, 0) * CFrame.Angles(0, 0, math.rad(r * cfg.MaxAngle * amount))
+	CameraShakeController.Offset = offset
+	cam.CFrame = cam.CFrame * offset
 end
 
 function CameraShakeController.Shake(intensity: number, duration: number)

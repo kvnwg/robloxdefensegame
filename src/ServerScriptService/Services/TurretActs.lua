@@ -29,6 +29,7 @@ local AugmentService = require(script.Parent.AugmentService)
 local LuckService = require(script.Parent.LuckService)
 local TurretService = require(script.Parent.TurretService)
 local TurretHelpers = require(script.Parent.TurretHelpers)
+local TurretFilm = require(script.Parent.TurretFilm)
 local Onlookers = require(script.Parent.Onlookers)
 local Kit = TurretService.Kit
 
@@ -109,12 +110,12 @@ function T:Ground(x: number, z: number): Vector3
 end
 
 -- Something flying flat along dir from a point: does it meet a structure within max studs? -> where, the wall's normal (flat)
--- (what the turret stands on doesn't count), or nil.
-function T:Bounce(from: Vector3, dir: Vector3, max: number, radius: number?): (Vector3?, Vector3?)
+-- (what the turret stands on doesn't count, unless all), or nil.
+function T:Bounce(from: Vector3, dir: Vector3, max: number, radius: number?, all: boolean?): (Vector3?, Vector3?)
 	local d = V3(dir.X, 0, dir.Z)
 	if d.Magnitude < 1e-6 then return nil, nil end
 	d = d.Unit
-	local s, nx, nz = ActPath.Ray(self._boxes, from.X, from.Y, from.Z, d.X, d.Z, max, radius, self._skip)
+	local s, nx, nz = ActPath.Ray(self._boxes, from.X, from.Y, from.Z, d.X, d.Z, max, radius, not all and self._skip or nil)
 	if not s then return nil, nil end
 	return from + d * s, V3(nx, 0, nz)
 end
@@ -211,12 +212,18 @@ function T:Along(a: Vector3, b: Vector3, width: number)
 	return out
 end
 
+-- Who aims it by hand (D27), or nil. A pilot who plays it its own way (Services.PilotService) doesn't: when its Act runs, it is by itself.
+local function gunner(t)
+	local man = Kit.Manned(t.Obj)
+	return man and not man.Pilot and man or nil
+end
+
 -- What the act goes for: a monster (nil when a gunner aims at none) and the point to aim at (nil: nothing to do).
 -- how = "First" (the furthest along, the default), "Closest" (a boss first), "Strongest" or "Pack" (the middle of the biggest
--- crowd, radius studs wide). Manned (D27) it is always what the gunner aims at.
-function T:Pick(how: string?, radius: number?)
-	local man = Kit.Manned(self.Obj)
-	local list = self:Seen()
+-- crowd, radius studs wide), out of those in reach or, with `among`, out of these. Manned (D27) it is always what the gunner aims at.
+function T:Pick(how: string?, radius: number?, among)
+	local man = gunner(self)
+	local list = among or self:Seen()
 	if man then
 		local m, at = man.Pick(self.Obj, self.Pos, self.Range, list)
 		return m, at or (m and m.Position) or nil
@@ -228,7 +235,7 @@ end
 
 -- Where the gunner aims, or nil when nobody mans it.
 function T:Manned(): Vector3?
-	local man = Kit.Manned(self.Obj)
+	local man = gunner(self)
 	if not man then return nil end
 	local m, at = man.Pick(self.Obj, self.Pos, self.Range, self:Seen())
 	return at or (m and m.Position) or nil
@@ -270,6 +277,13 @@ function T:Done(shot)
 	self:_earn(shot.Left / shot.Rate)
 	shot.Left = 0
 end
+-- Puts up to `seconds` more into a shot that is still on its way (a ball its pilot rolls for as long as they like).
+function T:Feed(shot, seconds: number)
+	local pay = math.min(seconds / self._rate, self._purse)
+	self._purse -= pay
+	shot.Left += pay * shot.Rate
+	shot.Total += pay * shot.Rate
+end
 function T:_earn(seconds)
 	self._purse = math.clamp(self._purse + seconds, 0, self._bank)
 end
@@ -307,6 +321,7 @@ local function strike(t, m, secs, opts)
 		t._hits += 1
 		if m.Health <= 0 then t._kills += 1 end
 	end
+	TurretFilm.Note(t, m.Position, real)
 	if TurretActs.Watch then TurretActs.Watch(t, m, real, killed) end
 	return cut, killed, killed and (over or 0) / unit or 0
 end
@@ -730,7 +745,9 @@ function T:_dpsNow()
 	self.Dps = (st.Damage or 0) * (st.FireRate or 0) * bonus * faster * (man and man.DamageMult or 1) * factor
 	self._boss = boss
 	self._rate = math.max(0.05, (st.FireRate or 0) * (host and host.A or A).Every * faster)
-	local shown = factor ~= 1 and math.floor(factor * 1000 + 0.5) / 1000 or nil
+	if self._copy then return end -- (the card shows the DPS of what it is at the moment)
+	local share = host and self.Item.Soft or factor
+	local shown = share ~= 1 and math.floor(share * 1000 + 0.5) / 1000 or nil
 	if self.Obj.Model:GetAttribute("DpsFactor") ~= shown then self.Obj.Model:SetAttribute("DpsFactor", shown) end
 end
 
@@ -823,7 +840,7 @@ local function removed(obj)
 end
 
 -- Becomes another turret (the Copycat): o = that one's t (from t:Others). From now on that turret's act runs here, with this one's
--- DPS and purse, from where this one stands, as many waves old as that one, with what its player picked for it (Ask "Pick"); its first act
+-- DPS (less Util.TurretRules CopyOf's Soft when that one holds or moves monsters) and purse, from where this one stands, as many waves old as that one, with what its player picked for it (Ask "Pick"); its first act
 -- comes in `wait` seconds. This turret's own Step goes on, its own Act doesn't. o = nil: itself again.
 -- Clients: the attributes Copy (the other's item id) and CopyShow (the copy's own ShowId), its states as Copy_<name>
 -- (Controllers.TurretFx.Copies draws it).
@@ -904,6 +921,13 @@ local function stepOne(t, now, dt)
 			t._hits, t._kills = 0, 0
 		end
 		man = Kit.Manned(t.Obj)
+	end
+	if man and man.Pilot then -- its own way of being piloted; while its pilot does nothing it fights by itself
+		if man.Pilot:Step(t, now, dt) then
+			t._due = math.max(t._due, now + Rules.Idle)
+			return
+		end
+		man = nil
 	end
 	if man and man.Ride and t._in ~= man then -- somebody climbed in: loaded in a moment
 		t._in, t._due = man, math.min(t._due, now + RIDE.Load)

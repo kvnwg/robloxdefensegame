@@ -26,13 +26,15 @@
 --   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
 --   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
 --                there are too many. What rolls gets o.Way = the corners the act sent. s:Grow(throw, studs), s:Hop(throw, high, seconds), s:End(throw),
---                s:Stick(throw, prop, off, size) = one more prop on it
+--                s:Stick(throw, prop, off, size) = one more prop on it, s:Redirect(throw, points, times, arcs, o) = on to somewhere else from where it is
 --   s:Actor(prop, size)   a thing of show.Props you pose yourself every Step (a helper, a hornet) -> a, or nil when there are too
---                many: a.CF = where it is in the world (nil: not drawn), a.Size, a.Groups.<Name>.CF for the k:Groups in it. s:Free(a) when it is over
+--                many: a.CF = where it is in the world (nil: not drawn), a.Size, a.Stretch (a Vector3: a sheet pulled open), a.Groups.<Name>.CF for the k:Groups in it. s:Free(a) when it is over
 --                a.Clear = { At = its middle in the prop, R = studs }: whoever is closer to it than R sees through it. For what walks or
 --                lands in the lane and is bigger than a player
---   s:Rope(name, points, w0, w1, colour, glow)    a rope, tongue or trunk through points of the world, w0 to w1 studs thick (glow: a line
---                of light); s:Rope(name) = gone
+--   s:Rope(name, points, w0, w1, colour, glow, links)    a rope, tongue or trunk through points of the world, w0 to w1 studs thick (glow: a line
+--                of light; links: a chain, one link from each point to the next); s:Rope(name) = gone
+--   s:Pet(enemyId)   a boss of the game as your animal, posed every Step (TurretFx.Pets lists what you set) -> p, or nil when this
+--                client hasn't got its model yet (the server's Services.BossPets sends it): ask again. s:FreePet(p) when it is over
 --   s:Carry(monster, seconds, fn(k, t, h))  draws a monster the act took (t:Take) meanwhile: fn -> the CFrame of its middle, nil: hidden
 --   s:Cube(at, size, colour, seconds, o)    a cube of its own (Pools.Cube)
 --   s:Burst(at, colours, n, { Speed, Size, Up, Life, Ground })   cubes flying apart
@@ -42,6 +44,10 @@
 --                     radius of the hole in its middle (a ring)
 --   s:Beam(name, from, to, width0, width1, colour, transparency)   the same for a beam of light; s:Beam(name) ends it
 --   s:Sound(name, at, { Volume, Speed }), s:Shake(strength 0-1, seconds, at), s:Screen() -> may it draw over the screen
+--   s:Lens(seconds, { Grey, Tint, Dark, Contrast, Bars, Tag })   the whole picture looks different for a moment (TurretFx.Lens; Infinite only)
+--   s:Film() every Step: the last seconds are filmed (TurretFx.Replay; Act.Films: this turret isn't on it itself). Then
+--                s:Replay(wait, window, seconds, look) = the last `window` seconds of all turrets here once more in light, in `seconds`;
+--                s:Echo(monster, ago, seconds, look) = a monster as it was `ago` seconds ago runs its way again and into itself
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
@@ -52,6 +58,9 @@ local Director = require(script.Parent.Director)
 local Pools = require(script.Parent.Pools)
 local Actors = require(script.Parent.Actors)
 local Held = require(script.Parent.Held)
+local Lens = require(script.Parent.Lens)
+local Replay = require(script.Parent.Replay)
+local Pets = require(script.Parent.Pets)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
 local Stage = {}
@@ -100,7 +109,7 @@ function Stage.new(model, item, show)
 	local s = setmetatable({
 		Model = model, Item = item, A = item.Act, Show = show, Hitbox = hitbox, Own = model:GetAttribute("Owner") == player.UserId,
 		Scale = item.ModelScale or 1, Look = Rules.ShowByTier[item.Rarity] or Rules.ShowByTier.Common, Low = Kit.Low(),
-		At = workspace:GetServerTimeNow(), State = {}, Plays = {}, Timers = {}, Spots = {}, SpotWas = {}, Beams = {}, Actors = {}, Ropes = {}, Load = {}, Acc = 0,
+		At = workspace:GetServerTimeNow(), State = {}, Plays = {}, Timers = {}, Spots = {}, SpotWas = {}, Beams = {}, Actors = {}, Ropes = {}, Pets = {}, Load = {}, Acc = 0,
 		Duty = Director.New(model, item),
 	}, Stage)
 	s.Groups, s.List = groupsOf(model, hitbox)
@@ -246,6 +255,12 @@ function Stage:Hop(throw, high: number, seconds: number)
 	if throw and not throw.Done then Pools.Hop(throw, high, seconds) end
 end
 
+function Stage:Redirect(throw, points, times, arcs, o)
+	if not throw or throw.Done then return end
+	o.At = o.At or self.At
+	Pools.Redirect(throw, points, times, arcs, o)
+end
+
 function Stage:End(throw)
 	if throw then Pools.End(throw) end
 end
@@ -342,7 +357,7 @@ function Stage:Beam(name: string, from: Vector3?, to: Vector3?, w0: number?, w1:
 	if not b.On then b.On, beam.Enabled = true, true end
 end
 
----------------------------------------------------------------- helpers, ropes, carried monsters (TurretFx.Actors, TurretFx.Held)
+---------------------------------------------------------------- helpers, ropes, pets, carried monsters (TurretFx.Actors, Pets, Held)
 function Stage:Actor(prop: string, size: number?)
 	local a = Actors.New(propOf(self, prop), self.Item, self.Model:GetAttribute("Mutation") or "", (size or 1) * self.Scale, self.Duty)
 	if a then self.Actors[a] = true end
@@ -356,7 +371,7 @@ function Stage:Free(actor)
 	end
 end
 
-function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Color3?, glow: boolean?)
+function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Color3?, glow: boolean?, links: boolean?)
 	local r = self.Ropes[name]
 	if not points then
 		if r then Actors.FreeRope(r) end
@@ -369,7 +384,20 @@ function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Colo
 		self.Ropes[name] = r
 	end
 	if self.Paint and colour then colour = self.Paint(colour) end
-	r.P, r.W0, r.W1, r.C, r.Glow = points, w0 or 0.2, w1 or w0 or 0.2, colour, glow
+	r.P, r.W0, r.W1, r.C, r.Glow, r.Links = points, w0 or 0.2, w1 or w0 or 0.2, colour, glow, links
+end
+
+function Stage:Pet(id: string)
+	local p = not self.Gone and Pets.New(id, self.Model:GetAttribute("Mutation"), self.Paint, self.Duty)
+	if p then self.Pets[p] = true end
+	return p or nil
+end
+
+function Stage:FreePet(p)
+	if p and self.Pets[p] then
+		self.Pets[p] = nil
+		Pets.Free(p)
+	end
 end
 
 function Stage:Carry(monster, seconds: number, fn)
@@ -390,6 +418,23 @@ end
 
 function Stage:Screen(): boolean
 	return self.Look.Screen and self.Own and not self.Low
+end
+
+function Stage:Lens(seconds: number, look): boolean
+	return self:Screen() and Kit.Near(self.Hitbox.Position, self.Look.Reach) and Lens.Start(self.At, seconds, look)
+end
+
+---------------------------------------------------------------- film (TurretFx.Replay)
+function Stage:Film()
+	Replay.Keep(self.At)
+end
+
+function Stage:Replay(wait: number, window: number, seconds: number, look)
+	Replay.Play(self.At, wait, window, seconds, look)
+end
+
+function Stage:Echo(monster, ago: number, seconds: number, look): boolean
+	return monster and Replay.Echo(self.At, monster, ago, seconds, look)
 end
 
 ---------------------------------------------------------------- every frame
@@ -541,6 +586,7 @@ function Stage:Clear()
 	table.clear(self.Timers)
 	for a in pairs(table.clone(self.Actors)) do self:Free(a) end
 	for name in pairs(table.clone(self.Ropes)) do self:Rope(name) end
+	for p in pairs(table.clone(self.Pets)) do self:FreePet(p) end
 	self:Dark()
 end
 

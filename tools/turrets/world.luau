@@ -15,7 +15,7 @@ local L = require("../gadgets/loader")
 local Stub = require("./stub")
 local CFrame, Vector3, Color3, Enum = roblox.CFrame, roblox.Vector3, roblox.Color3, roblox.Enum
 
-local W = { Now = 1000, Made = 0, Sounds = {}, Shakes = {}, Puffs = {}, Warns = {}, Bulk = 0, Moved = 0, FloorY = 0 }
+local W = { Now = 1000, Made = 0, Sounds = {}, Shakes = {}, Puffs = {}, Warns = {}, Bulk = 0, Moved = 0, FloorY = 0, Boxes = {} }
 
 ---------------------------------------------------------------- signals and Instances
 local function Signal()
@@ -35,7 +35,8 @@ W.Signal = Signal
 
 local ISA = {
 	Part = { "BasePart" }, WedgePart = { "BasePart" }, UnionOperation = { "BasePart" }, PointLight = { "Light" }, SpotLight = { "Light" },
-	Model = { "PVInstance" }, Motor6D = { "JointInstance" },
+	Model = { "PVInstance" }, Motor6D = { "JointInstance" }, Frame = { "GuiObject" }, TextLabel = { "GuiObject" }, ImageLabel = { "GuiObject" },
+	TextButton = { "GuiObject", "GuiButton" }, UIListLayout = { "UIGridStyleLayout" },
 }
 local PART = { Size = Vector3.new(4, 1, 2), CFrame = CFrame.new(), Transparency = 0, LocalTransparencyModifier = 0, Color = Color3.new(0.6, 0.6, 0.6),
 	Material = Enum.Material.Plastic, Shape = Enum.PartType.Block, Reflectance = 0 }
@@ -44,7 +45,11 @@ local DEFAULT = {
 	Attachment = { CFrame = CFrame.new() }, Motor6D = { C0 = CFrame.new(), C1 = CFrame.new(), Transform = CFrame.new() },
 	Beam = { Enabled = true, Width0 = 1, Width1 = 1 }, ParticleEmitter = { Enabled = true },
 }
+local EVENTS = {}
+for _, k in ipairs({ "AttributeChanged", "ChildAdded", "ChildRemoved", "OnClientEvent", "AncestryChanged", "MouseButton1Down", "Activated", "MouseEnter", "MouseLeave",
+	"InputBegan", "Triggered", "DescendantAdded", "DescendantRemoving" }) do EVENTS[k] = true end
 local M = {} -- methods
+local GUI = { Frame = true, TextLabel = true, TextButton = true, ImageLabel = true }
 local Mock = {}
 local raw = setmetatable({}, { __mode = "k" }) -- instance -> its table
 
@@ -54,7 +59,7 @@ Mock.__index = function(self, k)
 	local v = d.Props[k]
 	if v ~= nil then return v end
 	if k == "Position" and d.Props.CFrame then return d.Props.CFrame.Position end
-	if k == "AttributeChanged" or k == "ChildAdded" or k == "ChildRemoved" or k == "OnClientEvent" or k == "AncestryChanged" then
+	if EVENTS[k] then
 		d.Signals[k] = d.Signals[k] or Signal()
 		return d.Signals[k]
 	end
@@ -77,12 +82,16 @@ Mock.__newindex = function(self, k, v)
 		if v and raw[v].Signals.ChildAdded then raw[v].Signals.ChildAdded:Fire(self) end
 		return
 	end
-	if k == "Position" and d.Class ~= "Frame" then
+	if k == "Position" and typeof(v) ~= "UDim2" and not GUI[d.Class] then -- (a gui's is only kept)
 		d.Props.CFrame = CFrame.new(v) * (self.CFrame or CFrame.new()).Rotation
 		return
 	end
 	if W.OnWrite then W.OnWrite(self, k, v) end -- (crowd_of_shows.luau counts them)
 	d.Props[k] = v
+	if next(d.Signals) then
+		local s = d.Signals["A_P_" .. k]
+		if s then s:Fire() end
+	end
 end
 Mock.__tostring = function(self) return raw[self].Props.Name end
 
@@ -150,6 +159,39 @@ function M:ScaleTo(k)
 	end
 	for _, w in ipairs(d.Welds or {}) do w.Off = by(w.Off) end
 end
+-- (a model with joints is solved every step wherever it stands: W.Rig, and every Clone of one)
+local rigs = setmetatable({}, { __mode = "k" })
+function W.Rig(m, joints, welds)
+	raw[m].Joints, raw[m].Welds = joints, welds
+	rigs[m] = true
+end
+function M:Clone()
+	local map = {}
+	local function twin(i)
+		local d = raw[i]
+		local c = new(d.Class)
+		map[i] = c
+		local e = raw[c]
+		for k, v in pairs(d.Props) do if k ~= "Parent" then e.Props[k] = v end end
+		for k, v in pairs(d.Attrs) do e.Attrs[k] = v end
+		e.Scale = d.Scale
+		for _, kid in ipairs(d.Kids) do twin(kid).Parent = c end
+		return c
+	end
+	local c = twin(self)
+	for i, n in pairs(map) do
+		for _, k in ipairs({ "PrimaryPart", "Part0", "Part1" }) do
+			if map[raw[i].Props[k]] then raw[n].Props[k] = map[raw[i].Props[k]] end
+		end
+		if raw[i].Joints then
+			local joints, welds = {}, {}
+			for _, j in ipairs(raw[i].Joints) do table.insert(joints, { J = map[j.J], P0 = map[j.P0], P1 = map[j.P1] }) end
+			for _, w in ipairs(raw[i].Welds) do table.insert(welds, { P = map[w.P], To = map[w.To], Off = w.Off }) end
+			W.Rig(n, joints, welds)
+		end
+	end
+	return c
+end
 function M:Emit(n) -- a ParticleEmitter: kept as a puff for the pictures
 	table.insert(W.Puffs, { At = W.Now, Pos = self.Parent.CFrame.Position, N = n, Size = self.Size.Keypoints[1].Value, To = self.Size.Keypoints[#self.Size.Keypoints].Value,
 		Life = self.Lifetime.Max, Color = self.Color.Keypoints[1].Value, Spark = self.LightEmission > 0.5 })
@@ -161,10 +203,28 @@ function M:BulkMoveTo(parts, cfs)
 	if W.OnBulk then W.OnBulk(parts, cfs) end
 	for i, p in ipairs(parts) do raw[p].Props.CFrame = cfs[i] end
 end
+-- (the floor, and W.Boxes: { x0, x1, y0, y1, z0, z1 } each)
 function M:Raycast(from, dir)
 	local y = W.FloorAt and W.FloorAt(from) or W.FloorY
-	return from.Y + dir.Y < y and from.Y >= y and { Position = Vector3.new(from.X, y, from.Z) } or nil
+	local first = from.Y + dir.Y < y and from.Y >= y and (from.Y - y) / -dir.Y or nil
+	for _, b in ipairs(W.Boxes) do
+		local a, z = 0, first or 1
+		for i, e in ipairs({ { from.X, dir.X }, { from.Y, dir.Y }, { from.Z, dir.Z } }) do
+			local lo, hi = b[i * 2 - 1], b[i * 2]
+			if math.abs(e[2]) < 1e-9 then
+				if e[1] < lo or e[1] > hi then z = -1 end
+			else
+				local p, q = (lo - e[1]) / e[2], (hi - e[1]) / e[2]
+				a, z = math.max(a, math.min(p, q)), math.min(z, math.max(p, q))
+			end
+		end
+		if a > 0 and a <= z then first = a end -- (from inside one: nothing, as in Roblox)
+	end
+	if not first then return nil end
+	local floor = from.Y + dir.Y * first <= y + 1e-6
+	return { Position = floor and Vector3.new(from.X + dir.X * first, y, from.Z + dir.Z * first) or from + dir * first, Distance = dir.Magnitude * first }
 end
+function M:FireServer(...) if W.OnServer then W.OnServer(self.Name, ...) end end
 W.New = new
 
 -- an Instance built with the real builders (Lune's), as a pretend one
@@ -196,7 +256,7 @@ end
 ---------------------------------------------------------------- the game's scripts
 local ws, RS, remotes = new("Workspace"), new("ReplicatedStorage"), new("Folder")
 ws.Name, remotes.Name, remotes.Parent = "Workspace", "Remotes", RS
-W.Workspace = ws
+W.Workspace, W.RS = ws, RS
 for _, name in ipairs({ "Placed", "Enemies", "Map" }) do
 	local f = new("Folder")
 	f.Name, f.Parent = name, ws
@@ -210,8 +270,9 @@ remote.Name, remote.Parent = "TurretShow", remotes
 W.Remote = remote
 local player = new("Player")
 player.UserId = 7
-player.PlayerGui = new("Folder") -- (shows that draw over the screen: TurretFx.Crayon)
-player.PlayerGui.Parent = player
+local gui = new("PlayerGui") -- (shows that draw over the screen: TurretFx.Crayon, Lens)
+gui.Parent = player
+player.PlayerGui = gui
 W.Player = player
 local render, beat = Signal(), Signal()
 
@@ -224,6 +285,8 @@ local SERVICES = {
 	ReplicatedStorage = RS, Players = { LocalPlayer = player, GetPlayers = function() return { player } end },
 	RunService = { RenderStepped = render, Heartbeat = beat, IsStudio = function() return true end },
 	UserInputService = { TouchEnabled = false, MouseEnabled = true, KeyboardEnabled = true }, -- (W.Touch() = a phone)
+	-- (as the light of preview.js)
+	Lighting = { GetSunDirection = function() return roblox.Vector3.new(14, 44, -36).Unit end, GetMoonDirection = function() return roblox.Vector3.new(14, 44, -36).Unit end },
 }
 function W.Touch()
 	local u = SERVICES.UserInputService
@@ -239,7 +302,9 @@ env.warn = function(...)
 end
 env.os = setmetatable({ clock = function() return W.Now end }, { __index = os })
 env.task = { spawn = function(f, ...) coroutine.wrap(f)(...) end, defer = function(f, ...) coroutine.wrap(f)(...) end,
-	wait = function() if coroutine.isyieldable() then coroutine.yield() end end, delay = function() end }
+	wait = function() if coroutine.isyieldable() then coroutine.yield() end end,
+	delay = function(s, f, ...) table.insert(W.Later, { At = W.Now + (s or 0), Fn = f, Args = table.pack(...) }) end }
+W.Later = {}
 
 local ROOT = "src/StarterPlayer/StarterPlayerScripts/Controllers"
 local STUBS = {
@@ -295,6 +360,17 @@ function W.AddShow(id, source)
 	m.Name, m.Parent = id, controllers:WaitForChild("TurretShows")
 	raw[m].Path, raw[m].Source = id, source
 end
+-- the real script instead of a pretend one, or one that isn't loaded here (cockpit.luau). Before W.Start.
+function W.Real(name)
+	local old = controllers:FindFirstChild(name)
+	if old then old:Destroy() end
+	local m = new("ModuleScript")
+	m.Name, m.Parent = name, controllers
+	raw[m].Path = ROOT .. "/" .. name .. ".lua"
+	raw[m].Source = fs.readFile(raw[m].Path)
+end
+W.Controllers = controllers
+W.Inside = { ISA = ISA, DEFAULT = DEFAULT, M = M, raw = raw, SERVICES = SERVICES, env = env, Beat = beat, RS = RS, Remotes = remotes }
 W.Shared = function(folder, name) return C.requireInst(C.shared[folder][name]) end
 
 ---------------------------------------------------------------- turrets and monsters
@@ -374,7 +450,7 @@ function W.Monster(pos, facing, o)
 	end
 	weld(part("Nose", 0, 2.62, -0.75, 0.3, 0.3, 0.3, Color3.fromHex("5b9030")), head)
 	for k, v in pairs({ Rig = "Walk", Scale = s, Stride = 4.5, RootHeight = high, Radius = 0.8 * s, Heavy = false, Squash = false, Clips = false, Health = 100 }) do m:SetAttribute(k, v) end
-	raw[m].Joints, raw[m].Welds = joints, welds
+	W.Rig(m, joints, welds)
 	m.Parent = ws.Enemies
 	return m
 end
@@ -407,11 +483,21 @@ function W.Step(dt)
 	W.Now += dt
 	Kit.Frame() -- (MonsterFxController does this in the game)
 	beat:Fire(dt)
+	for i = #W.Later, 1, -1 do
+		local e = W.Later[i]
+		if e.At <= W.Now then
+			table.remove(W.Later, i)
+			e.Fn(table.unpack(e.Args, 1, e.Args.n))
+		end
+	end
+	if W.Bound then W.Bound(dt) end -- (BindToRenderStep: cockpit.luau)
 	render:Fire(dt)
 	Kit.Step(W.Now, dt)
 	turn += 1
-	for i, m in ipairs(ws.Enemies:GetChildren()) do -- (W.SolveEvery = 8: each only every eighth frame, for crowds that are counted and not looked at)
-		if not W.SolveEvery or i % W.SolveEvery == turn % W.SolveEvery or not raw[m].Solved then
+	local i = 0
+	for m in pairs(rigs) do -- (W.SolveEvery = 8: each only every eighth frame, for crowds that are counted and not looked at)
+		i += 1
+		if (not W.SolveEvery or i % W.SolveEvery == turn % W.SolveEvery or not raw[m].Solved) and m:IsDescendantOf(ws) then
 			raw[m].Solved = true
 			solve(m)
 		end

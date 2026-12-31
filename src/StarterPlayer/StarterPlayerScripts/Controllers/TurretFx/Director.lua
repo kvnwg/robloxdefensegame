@@ -87,6 +87,12 @@ function Director.Begin(s)
 	if d.Want ~= d.Level and next(s.Plays) == nil then set(d, d.Want) end
 end
 
+-- n parts were moved in this frame for no stage in particular (the light of TurretFx.Replay): the budget has that much less for the rest.
+local others = 0
+function Director.Other(n: number)
+	others = math.max(n, others - 4)
+end
+
 ---------------------------------------------------------------- who pays
 local list = {}
 local function before(a, b) -- the more important one first
@@ -101,7 +107,7 @@ end
 
 local function decide(stages, now: number)
 	table.clear(list)
-	local total = 0
+	local total = others
 	for _, s in pairs(stages) do
 		local d = s.Duty
 		d.Rank, d.Next = rank(s, d), 0

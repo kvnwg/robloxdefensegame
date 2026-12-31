@@ -1007,7 +1007,29 @@ on the map ...", "sure we cna do that". Rules: CLAUDE.md D37 and D41. Look (draw
 light and the opening of a side. Measure frame times with a whole wave on one lane (waves 25 and 50). Waves 1 to 25 are easier than before with the old turrets; that is known, don't
 change numbers for it: the new balance comes with the new turrets.
 
-The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
+## Part 30: five more new turrets (added 2026-12-31, after Part 29)
+Same FIXES lines as Part 24. **Moon Winch, Land Whale, Flying Saucer, Star Bear** (Cosmic), **Playtime** (Infinite). Look: `docs/design-review/castle/turrets/group-3b-4.jpg` to
+`group-3b-6.jpg`. **Sync together with Parts 31 and 32** (see Part 32: this part alone has a bug). New besides the turrets' own files:
+`Controllers.TurretFx.Crayon`. `NewTurrets` stays false.
+**Check:** TESTING "New turrets: group 3b, second half", desktop and phone, day and night, filmed, at least two critique rounds. Take the most care with what only Studio can show: the
+child's face and the piece of night far out against the real hills and fog in worlds 1 to 5, the crayon frame, and the frame times.
+
+## Part 31: piloting a turret its own way, the first three (added 2026-12-31, after Part 30)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it...". Snowball Roller, Giant Toaster and Wobbly Tube Man are played instead of aimed. Contract:
+`docs/design-review/piloting/PLAN.md`; look: the films beside it. **Sync together with Parts 30 and 32** (see Part 32).
+New: `Shared.Data.Piloting`, `Shared.Util.PilotMath`, `Services.PilotService`, `Controllers.PilotKit`, `Controllers.PilotHud`, the Folder `Controllers.TurretPilots`. The two remotes
+are made by the server.
+**Check:** TESTING "Piloting a turret its own way", desktop, phone and gamepad, filmed, at least two critique rounds. Take the most care with how it feels: a press must be answered in
+the same frame and the ball must not jitter. Manning the turrets without a way of their own must be exactly as before.
+
+## Part 32: the last four Infinites, and a bug fix that belongs to Part 30 (added 2026-12-31)
+Same FIXES lines as Part 24. **The Cursor, Pocket Black Hole, Instant Replay, Boss on a Leash.** Look: `docs/design-review/castle/turrets/group-3a-5.jpg` to `-7.jpg`.
+**Sync Parts 30, 31 and 32 in one go:** `git diff --name-status edebd5a b7c72df -- src` with the game stopped, then `verify_export.py`. Part 30 alone has a bug that stops every
+turret's show while a Dragon Egg, Giant Cat or Snow Globe is out of view; it is fixed here. New: `Services.BossPets`, `Services.TurretFilm`, `Controllers.TurretFx.Lens`, `Pets` and
+`Replay`; `Main.server` starts BossPets after TurretActs; `ProfileTemplate` has `Stats.LastBoss`. `NewTurrets` stays false.
+**Check:** TESTING "New turrets: group 3a, second half", desktop and phone, day and night, filmed, at least two critique rounds.
+
+The rest of the castle, the switch to the new turrets and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 
 ## Last: tell the user

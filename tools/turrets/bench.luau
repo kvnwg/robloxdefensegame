@@ -1,10 +1,11 @@
 --!nocheck
 -- bench.luau: what a new turret really does (docs/design-review/castle/TURRET-BUILD.md "Names both sides share"). Runs its real act
 -- through the real engine, EnemyService and Grit (harness.luau) against made-up hordes, and checks it against its number.
---   lune run tools/turrets/bench.luau <Id|all> [more Ids] [-v] [-s<seed>] [-w<wave>] [-g<waves>] [-a<answer>] [-c<Id>]    from the repo root; -v lists
+--   lune run tools/turrets/bench.luau <Id|all> [more Ids] [-v] [-s<seed>] [-w<wave>] [-g<waves>] [-a<answer>] [-c<Id>] [-p<How>]    from the repo root; -v lists
 --   its show messages; -w: another wave than 25 (Genie Lamp: another wish); -g20: it has stood twenty waves already (turrets that grow);
 --   -aSnow: what its player chose (Act.Ask: the Weather Jar); -cGiantCat: that turret stands beside it (and hurts nobody): the Copycat
---   becomes it, and is measured with what that one does
+--   becomes it, and is measured with what that one does; -pIdle, -pAverage, -pPerfect: a robot pilots it its own way (robot.luau): how much more than its
+--   card it does then (at most 2.25 times), and how good the robot was on average
 -- For wall heights 0, 8 and 24: 300 small monsters (health = 1.5 s of its DPS), 10 big ones (8x) and a boss walk in over
 -- 45 s; those that stand at the wall for 7 s have got through. Then a lone boss, a crowd far tougher than the turret, and a
 -- wave that is easy for it. A turret with Shy in its data (Garden Gnomes) fights its horde once more with a player looking on.
@@ -12,10 +13,11 @@
 -- boss); never a monster gone with health left; something to see at least every 2 s; no errors.
 local process = require("@lune/process")
 local H = require("./harness")
+local Robot = require("./robot")
 local realClock = os.clock
 local DT = 1 / 30
 
-local bad, seed, waveNo, grown, answer, beside = 0, 1, 25, nil, nil, nil
+local bad, seed, waveNo, grown, answer, beside, pilot = 0, 1, 25, nil, nil, nil, nil
 local function row(ok, fmt, ...)
 	if not ok then bad += 1 end
 	print((ok and "  ok    " or "  FAIL  ") .. fmt:format(...))
@@ -64,6 +66,8 @@ local function run(id, o)
 		t = assert(t._copy, id .. " doesn't become " .. beside)
 	end
 	R.Due = t._purse * dps -- (the second of DPS a turret comes with)
+	local robot = pilot and Robot.On(W, obj, pilot, { Seed = o.Seed or seed })
+	R.Skill = 0
 
 	-- every hit, as EnemyService gets it
 	local hitsOn, lastSeen = {}, nil
@@ -74,7 +78,8 @@ local function run(id, o)
 		if beside and not mine then return false, 0 end
 		local a, b = damage(self, m, amount, source)
 		if mine and m.Health < before then
-			local s = amount / (dps * (obj.Model:GetAttribute("DpsFactor") or 1))
+			local unit = pilot and t.Dps or dps * (obj.Model:GetAttribute("DpsFactor") or 1) -- (a second of its DPS, as it is now)
+			local s = amount / unit
 			local kind = m.Data.IsBoss and "Boss" or m.Elite and "Elite" or "Normal"
 			R.Hard[kind] = math.max(R.Hard[kind], s)
 			R.Real += before - math.max(m.Health, 0)
@@ -85,7 +90,7 @@ local function run(id, o)
 				R.Kills += 1
 				R.Fewest = math.min(R.Fewest, hitsOn[m])
 				-- dead after fewer hits than its health is worth?
-				if hitsOn[m] < math.floor(m.MaxHealth / (dps * (obj.Model:GetAttribute("DpsFactor") or 1)) / W.req("ReplicatedStorage/Shared/Util/TurretRules").Cap(m.Data.IsBoss, m.Elite ~= nil) + 1e-6) then R.Early += 1 end
+				if hitsOn[m] < math.floor(m.MaxHealth / unit / (pilot and 1.5 or 1) / W.req("ReplicatedStorage/Shared/Util/TurretRules").Cap(m.Data.IsBoss, m.Elite ~= nil) + 1e-6) then R.Early += 1 end
 			end
 		end
 		return a, b
@@ -131,6 +136,7 @@ local function run(id, o)
 			R.LookAt = now + 0.4
 			W.Look(V3(0, o.Height + 6, 20), V3(0, 0, -30), 65)
 		end
+		if robot then robot.Step(DT) end
 		W.Step(DT)
 		local alive = 0
 		for m in pairs(known) do
@@ -161,6 +167,11 @@ local function run(id, o)
 		if #t._list > 0 then
 			R.Reach += DT
 			R.Due += t.Dps * DT
+			if robot then
+				local x = t.Dps / dps / (obj.Model:GetAttribute("DpsFactor") or 1)
+				R.Skill += x * DT
+				R.MaxBuff, R.MinBuff = math.max(R.MaxBuff or x, x), math.min(R.MinBuff or x, x)
+			end
 			lastSeen = lastSeen or W.Clock()
 			R.Idle = math.max(R.Idle, W.Clock() - lastSeen)
 		else
@@ -199,6 +210,10 @@ local function check(id, verbose)
 		end
 		row(R.Share >= 0.75 and R.Share <= 1.25, "wall %2d: does %.2f of its DPS%s over %d s with monsters in reach; %d killed, %d got through",
 			h, R.Share, R.Factor ~= 1 and (" of the moment (x%.2f up there: %.2f of its card)"):format(R.Factor, R.Card) or "", R.Reach, R.Kills, R.Through)
+		if pilot then
+			row(R.MinBuff >= 1.5 - 1e-6 and R.MaxBuff <= 2.25 + 1e-6, "         %s pilot: its DPS x%.2f on average (%.2f to %.2f), so it does %.2f times its card with the crowd counted",
+				pilot, R.Skill / math.max(R.Reach, DT), R.MinBuff, R.MaxBuff, R.Card)
+		end
 		row(R.Hard.Normal <= 1.5 + 1e-6 and R.Hard.Elite <= 3 + 1e-6 and R.Hard.Boss <= 6 + 1e-6,
 			"         hardest hit %.2f s of DPS (elite %.2f, boss %.2f), %.1f hits a second", R.Hard.Normal, R.Hard.Elite, R.Hard.Boss, R.Hits / math.max(R.Reach, 1))
 		row(R.Vanished == 0 and R.Early == 0, "         %d gone with health left", R.Vanished + R.Early)
@@ -233,12 +248,12 @@ end
 
 local ids, verbose = {}, false
 for _, a in ipairs(process.args) do
-	if a == "-v" then verbose = true elseif a:match("^%-s%d+$") then seed = tonumber(a:sub(3)) elseif a:match("^%-w%d+$") then waveNo = tonumber(a:sub(3)) elseif a:match("^%-g%d+$") then grown = tonumber(a:sub(3)) elseif a:match("^%-a%w+$") then answer = a:sub(3) elseif a:match("^%-c%w+$") then beside = a:sub(3) elseif a == "all" then
+	if a == "-v" then verbose = true elseif a:match("^%-s%d+$") then seed = tonumber(a:sub(3)) elseif a:match("^%-w%d+$") then waveNo = tonumber(a:sub(3)) elseif a:match("^%-g%d+$") then grown = tonumber(a:sub(3)) elseif a:match("^%-a%w+$") then answer = a:sub(3) elseif a:match("^%-c%w+$") then beside = a:sub(3) elseif a:match("^%-p%w+$") then pilot = a:sub(3) elseif a == "all" then
 		for _, item in ipairs(H.World().Catalog.Everything) do if item.Act then table.insert(ids, 1, item.Id) end end
 	else table.insert(ids, a) end
 end
 if #ids == 0 then
-	print("usage: lune run tools/turrets/bench.luau <Id|all> [-v] [-s<seed>] [-w<wave>] [-g<waves>] [-a<answer>] [-c<Id>]")
+	print("usage: lune run tools/turrets/bench.luau <Id|all> [-v] [-s<seed>] [-w<wave>] [-g<waves>] [-a<answer>] [-c<Id>] [-p<How>]")
 	process.exit(1)
 end
 for _, id in ipairs(ids) do check(id, verbose) end

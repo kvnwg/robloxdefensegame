@@ -14,6 +14,7 @@
 --   * In the human cannonball the caption's title and the card's word are its own (Act.Rider: Title, Prompt).
 -- PUBLIC: Build(handlers), Show(jump, title), Hide(), Hints(), Visibility(), Shot(hits, kills), Crosshair(locked, outOfRange, dt),
 --         PlaceCaption(), JumpRect(), ShowPrompt(prompt, inputType), HidePrompt(prompt, now)
+--         for PilotHud (a turret with its own way): BarTop(), RoundButton(parent, name, text, color, maxText), JumpSpot(vp, jump)
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -52,8 +53,8 @@ local function subText()
 end
 
 ---------------------------------------------------------------- where things are on screen
--- the top of the roll bar / turret hotbar (math.huge when it isn't shown)
-local function barTop()
+-- the top of the roll bar / turret hotbar, note: and of the "Rolling resumes next wave" pill over it (math.huge when it isn't shown)
+local function barTop(note: boolean?)
 	local pg = player:FindFirstChild("PlayerGui")
 	local roll = pg and pg:FindFirstChild("RollUI")
 	local bar = roll and roll:IsA("ScreenGui") and roll.Enabled and roll:FindFirstChild("Bar")
@@ -63,11 +64,15 @@ local function barTop()
 	if hot and hot:IsA("GuiObject") and hot.Visible and hot.AbsoluteSize.Y > 4 then
 		top = math.min(top, hot.AbsolutePosition.Y)
 	end
+	local pill = note and bar:FindFirstChild("RollGateNote")
+	if pill and pill.Visible and pill.AbsoluteSize.Y > 4 then top = math.min(top, pill.AbsolutePosition.Y) end
 	if not roll.IgnoreGuiInset and roll.ScreenInsets ~= Enum.ScreenInsets.None then
 		top += GuiService:GetGuiInset().Y
 	end
 	return top
 end
+
+function ManningHud.BarTop() return barTop(true) end
 
 -- The phone jump button's top-left corner and size on screen (our gui ignores the inset), nil if it isn't shown.
 -- Read it before jumping is turned off: that hides the button.
@@ -103,11 +108,10 @@ local function roundButton(parent, name, text, color, maxText)
 	return holder, b
 end
 
-local function layoutTouch()
-	local vp = ui.Gui.AbsoluteSize
-	if vp.X < 10 then vp = workspace.CurrentCamera.ViewportSize end
-	local s = UIKit.hudScale(vp)
-	local jump = shown and shown.Jump
+ManningHud.RoundButton = roundButton
+
+-- the middle and the size of the jump button on a screen of vp pixels (jump: JumpRect, nil: where it usually is)
+function ManningHud.JumpSpot(vp, jump)
 	local jp, js
 	if jump then
 		jp, js = jump.Pos, jump.Size
@@ -118,7 +122,14 @@ local function layoutTouch()
 		jp = Vector2.new(vp.X - fb.Right, vp.Y - fb.Bottom)
 		js = Vector2.new(fb.Size, fb.Size)
 	end
-	local jc = jp + js / 2
+	return jp + js / 2, js
+end
+
+local function layoutTouch()
+	local vp = ui.Gui.AbsoluteSize
+	if vp.X < 10 then vp = workspace.CurrentCamera.ViewportSize end
+	local s = UIKit.hudScale(vp)
+	local jc, js = ManningHud.JumpSpot(vp, shown and shown.Jump)
 	-- GET OFF: on the jump button's spot, at least its size
 	local off = math.max(UIM.GetOff.Size * s, math.min(js.X, js.Y))
 	ui.OffHolder.Size = UDim2.fromOffset(off, off)

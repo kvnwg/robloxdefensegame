@@ -209,6 +209,23 @@ do
 		s:Shake(1, 0.3)
 		check(r.Id .. " shake", (#W.Shakes > n) == (r.Order >= 6), #W.Shakes - n)
 		check(r.Id .. " screen", s:Screen() == (r.Id == "Infinite"))
+		-- the lens: only what may draw over the screen; it fades in, is over in time, and then there is none for a while
+		local Lens = W.Require("TurretFx.Lens")
+		s.At = W.Now
+		local on = s:Lens(1, { Grey = 0.5, Bars = 0.1 })
+		check(r.Id .. " lens", (on == true) == (r.Id == "Infinite"), on)
+		if on then
+			local k0, _ = Lens.Now(W.Now)
+			local k1, look1 = Lens.Now(W.Now + 0.5)
+			local _, look2 = Lens.Now(W.Now + 1)
+			check("the lens fades in and ends", k0 == 0 and k1 == 1 and look1.Grey == 0.5 and look2 == nil)
+			check("no second one right after it", s:Lens(1, {}) == false)
+			run(0.5)
+			local cc = W.Camera:FindFirstChild("TurretLens")
+			check("it drains the colour", cc and cc.Enabled and cc.Saturation < -0.45, cc and cc.Saturation)
+			run(0.7)
+			check("and is off again", cc and not cc.Enabled)
+		end
 		m:SetAttribute("Owner", 12345)
 		local other = Stage.new(m, item, {})
 		n = #W.Shakes
@@ -429,6 +446,7 @@ do
 		for i, high in ipairs(BY_WAVE[id] and { 9, 0, 9, 9 } or { 9, 0, 9 }) do
 			local step, R = Replay(W, id, { Height = high, Mobs = i == 3 and 1 or 30, Boss = i == 3, Health = i == 4 and 8 or nil, Next = i == 4 and 18 / BY_WAVE[id] or nil })
 			local most, limit, t0 = 0, 0, W.Now
+			local away = false
 			local busy, moved = 0, W.Moved -- (the most parts moved in one frame)
 			run(18, function()
 				busy, moved = math.max(busy, W.Moved - moved), W.Moved
@@ -438,6 +456,10 @@ do
 					most, limit = math.max(most, d), l
 				end
 				step(1 / 60)
+				if i == 2 and not WHERE[id] and (R.Now > 7 and R.Now < 8.5) ~= away then -- (and what if you look the other way in the middle of it)
+					away = not away
+					W.Camera.CFrame *= roblox.CFrame.Angles(0, math.pi, 0)
+				end
 			end)
 			local n = 0
 			for name, times in pairs(R.Got) do
@@ -453,7 +475,8 @@ do
 			run(4)
 			local throws, cubes = W.Pools.Counts()
 			local actors, ropes = W.Actors.Counts()
-			check(id .. " replay: all back in the pools", throws == 0 and cubes == 0 and actors == 0 and ropes == 0, throws .. ", " .. cubes .. ", " .. actors .. ", " .. ropes)
+			local pets = W.Require("TurretFx.Pets").Counts()
+			check(id .. " replay: all back in the pools", throws == 0 and cubes == 0 and actors == 0 and ropes == 0 and pets == 0, throws .. ", " .. cubes .. ", " .. actors .. ", " .. ropes .. ", " .. pets)
 		end
 	end
 end
@@ -516,6 +539,115 @@ do
 	check("the example in the document: it is heard", #W.Sounds - sounds == 6, #W.Sounds - sounds)
 	check("the example in the document: all back in the pools", throws == 0 and cubes == 0, throws .. ", " .. cubes)
 	m:Destroy()
+end
+
+---------------------------------------------------------------- H2: the film of Instant Replay (TurretFx.Replay)
+do
+	local Replay = W.Require("TurretFx.Replay")
+	W.Camera.CFrame = CF(0, 14, -34) * roblox.CFrame.Angles(0, math.pi, 0) * roblox.CFrame.Angles(math.rad(-14), 0, 0)
+	local goat = W.Place("RockGoat", CF(0, 0, 0))
+	run(2)
+	local _, pictures = Replay.Counts()
+	check("nobody films: no film", pictures == 0, pictures)
+	local film, monster = W.Place("InstantReplay", CF(12, 0, 0)), W.Monster(V(0, 0, -20))
+	W.Send(film, "Echo", { monster, monster }, 0.6, 0.1)
+	run(0.3)
+	local lit = Replay.Counts()
+	check("two echoes of one monster", lit > 2 and lit <= 2 * Cfg.Replay.Body, lit)
+	run(1.2)
+	check("and they go", Replay.Counts() == 0, (Replay.Counts()))
+	W.Send(goat, "Rock", V(0, 3, -3), 0.4, 3.5, { V(0, 0, -14), V(1, 0, -26) }, 1.6)
+	run(2.2)
+	W.Send(film, "Replay", 2.4, 0.5, 1.8, V(0, 0, -14))
+	run(0.4)
+	check("not before the clapperboard shuts", Replay.Counts() == 0, (Replay.Counts()))
+	local most = 0
+	run(1.2, function() most = math.max(most, (Replay.Counts())) end)
+	check("the rock flies again in light", most > 0 and most < 40, most) -- (the goat's rock: neither the projector's own things nor what stands still)
+	W.Send(film, "Flash", V(0, 0, -14))
+	run(1.5)
+	local left, on = Replay.Counts()
+	check("the reel ends, filming goes on", left == 0 and on > 20 and on < 40, left .. ", " .. on)
+	film:Destroy()
+	run(1.5)
+	left, on = Replay.Counts()
+	check("it is gone: no film, no light", left == 0 and on == 0, left .. ", " .. on)
+	goat:Destroy()
+	monster:Destroy()
+	check("film: no warnings", #W.Warns == 0, warned())
+	run(1)
+end
+
+---------------------------------------------------------------- H3: every boss of the game as a pet (TurretFx.Pets, Boss on a Leash)
+do
+	local Bosses, Pets = require("./bosses"), W.Require("TurretFx.Pets")
+	local S = W.Shared("Data", "TurretShow").Pets
+	local n, bad, few = 0, {}, {}
+	W.Camera.CFrame = CF(0, 14, -34) * roblox.CFrame.Angles(0, math.pi, 0)
+	for _, w in ipairs(W.Shared("Data", "Worlds").List) do
+		for _, b in ipairs(w.Bosses) do
+			for _, id in ipairs(b.EnemyIds or { b.EnemyId }) do
+				if not few[id] then
+					few[id] = true
+					n += 1
+					Bosses.Add(W, id)
+					local p = Pets.New(id)
+					local function fits(size)
+						local neck = p:Solve()
+						local at = neck.Position
+						local wide, high = p.Extent.X * p.Drawn, p.Extent.Y * p.Drawn
+						if at ~= at or at.Magnitude > 40 * size or p.Girth <= 0.3 or p.Girth > 8 * size
+							or wide > S.Wide * S.Over * size * 1.06 or high > S.High * S.Over * size * 1.06 then table.insert(bad, id) end
+					end
+					p.CF = CF(0, 0, 0)
+					for _, pose in ipairs({ { Sit = 1 }, { Go = 1, Run = 0.3 }, { Limp = 1 }, { Paws = 1.5, Nod = 0.5, Size = 3 } }) do
+						p.Sit, p.Go, p.Run, p.Limp, p.Paws, p.Nod, p.Size = 0, 0, 0, 0, 0, 0, 1
+						for k, v in pairs(pose) do p[k] = v end
+						fits(p.Size)
+						W.Step(1 / 30)
+					end
+					Pets.Free(p)
+				end
+			end
+		end
+	end
+	print(n .. " bosses can be pets")
+	check("every boss can be a pet (" .. n .. ")", n > 40 and #bad == 0, table.concat(bad, " "))
+	check("a boss this client hasn't got: none", Pets.New("NoSuchBoss") == nil)
+	-- one after the other on one chain, each in the middle of everything
+	local dog = W.Place("BossOnALeash", CF(0, 0, 0))
+	run(0.2)
+	check("no boss yet: eyes in the door", Pets.Counts() == 0 and #W.Warns == 0, warned())
+	local at = V(0, 0, -74)
+	for i, id in ipairs({ "TuskMatriarch", "SlimeMonarch", "GreatSandWyrm", "VerdantColossus", "FrostWatcher", "MagmaCrab" }) do
+		dog:SetAttribute("Act_Boss", id)
+		run(0.1)
+		check(id .. " is there", Pets.Counts() == 1, Pets.Counts())
+		if i % 2 == 0 then
+			W.Send(dog, "Big", V(4, 0, -40), 2.26)
+			run(1.8)
+			W.Send(dog, "Roar")
+			run(0.4)
+			W.Send(dog, "Slam", V(4, 0, -40))
+			run(0.9)
+		else
+			W.Send(dog, "Sic", at)
+			run(1)
+			W.Send(dog, "Clang")
+			run(0.5)
+			W.Send(dog, "Round", 180, 214, 130)
+			run(1.1)
+		end
+		if i < 4 then
+			W.Send(dog, "Home")
+			run(1.2)
+		end
+	end
+	check("the leash: no warnings", #W.Warns == 0, warned())
+	dog:Destroy()
+	run(3)
+	local actors, ropes = W.Actors.Counts()
+	check("the leash: all gone", Pets.Counts() == 0 and actors == 0 and ropes == 0, Pets.Counts() .. ", " .. actors .. ", " .. ropes)
 end
 
 ---------------------------------------------------------------- I

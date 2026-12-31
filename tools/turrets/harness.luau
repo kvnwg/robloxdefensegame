@@ -73,6 +73,7 @@ function H.World(o)
 	local RS, SSS = services.ReplicatedStorage, services.ServerScriptService
 	services.ServerStorage = make("Folder", "ServerStorage", game)
 	local remotes = make("Folder", "Remotes", RS)
+	W.Remotes = remotes
 	for _, n in ipairs({ "TurretFx", "DamageFx", "MonsterFx", "Notify" }) do make("RemoteEvent", n, remotes) end
 	local runState = make("Folder", "RunState", RS)
 	for k, v in pairs({ Wave = o.Wave or 1, State = "Wave", WaveLive = true, Mode = "Run", World = 1, PlayersInRun = 1 }) do runState:SetAttribute(k, v) end
@@ -186,6 +187,7 @@ function H.World(o)
 		RootHeight = function(e) return e.Flying and 8 + 2 * e.Size or 2.4 * e.Size end,
 		Radius = function(e) return 1.3 * e.Size end,
 	}
+	stubs.DataService = { GetData = function() return W.Profile end } -- (nobody's, unless a test sets it)
 	stubs.SpawnRifts = { Place = function() end, Burst = function() end, Clear = function() end }
 	stubs.AugmentService = { Mult = function() return 1 end, Has = function() return nil end, ParamMult = function() return 1 end }
 	stubs.LuckService = { UpgradeValue = function() return 0 end, RebirthStat = function() return 0 end, CoinMultiplier = function() return 1 end }

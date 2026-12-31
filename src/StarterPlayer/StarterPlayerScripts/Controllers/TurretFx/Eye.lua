@@ -2,11 +2,13 @@
 -- so that only what changes on the screen costs anything: what is out of the picture, or moved less than about a pixel since it was
 -- last put somewhere, stays where it is. Numbers: Data.TurretShow Eye.
 local RS = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
 local Cfg = require(RS.Shared.Data.TurretShow).Eye
 
 local Eye = {}
 local at, look, side, up = Vector3.zero, Vector3.zAxis, Vector3.xAxis, Vector3.yAxis
 local tanX, tanY, slantX, slantY, pixel = 1, 1, 1.5, 1.5, 0.001
+local sun = nil -- (to the sun or the moon, 1 stud up; nil: no shadows worth it)
 
 -- once a frame, before anything is posed
 function Eye.Frame()
@@ -19,6 +21,9 @@ function Eye.Frame()
 	tanY = half * Cfg.Wider
 	tanX = tanY * view.X / math.max(view.Y, 1)
 	slantX, slantY = math.sqrt(1 + tanX * tanX), math.sqrt(1 + tanY * tanY)
+	local d = Lighting:GetSunDirection()
+	if d.Y < 0.15 then d = Lighting:GetMoonDirection() end
+	sun = d.Y >= 0.15 and d / d.Y or nil
 end
 
 -- Is any of a ball of r studs round p in the picture (a little wider than it is: the camera may turn before this frame is drawn)?
@@ -27,6 +32,11 @@ function Eye.Sees(p: Vector3, r: number): boolean
 	local d = p - at
 	local z = d:Dot(look)
 	return z > -r and math.abs(d:Dot(side)) < z * tanX + r * slantX and math.abs(d:Dot(up)) < z * tanY + r * slantY
+end
+
+-- Is its shadow on the ground in the picture? (A moon that leaves it at the top keeps its shadow on the lane.)
+function Eye.Shades(p: Vector3, r: number): boolean
+	return sun ~= nil and p.Y > r and Eye.Sees(p - sun * p.Y, r)
 end
 
 -- how many studs something at p may move before anybody sees it

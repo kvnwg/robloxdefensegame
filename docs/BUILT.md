@@ -466,6 +466,38 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, group 3a, second half: all 54 are built (2026-12-31, in `src/`, not in Studio yet; D40)
+The Cursor, Pocket Black Hole, Instant Replay, Boss on a Leash (Infinite); pictures `castle/turrets/group-3a-5.jpg` to `-7.jpg`, critique in `NOTE.md`, new engine calls in
+`TURRET-BUILD.md`. Bench: 0.92 to 1.15 of their DPS on hordes, 0.57 to 0.75 against a lone boss; nobody gone with health left. Each changes the owner's whole picture for about a second
+(`TurretFx.Lens`: own turret only, at most every 7 s, off with Settings > Performance).
+- **Boss on a Leash** wears the last boss you beat (`Services.BossPets`, saved as `Stats.LastBoss`, client `TurretFx.Pets`; all 54 bosses work; until then the first world's). Only its
+  look changes, never its DPS.
+- **Instant Replay** plays what your other turrets just did again, in light (`Services.TurretFilm`, client `TurretFx.Replay`); it never films another Instant Replay.
+- Castle Giant moves at most 150 parts now. A Copycat copy of a turret that holds monsters does 25% less, of one that moves them 10% less.
+- **Bug fixed (d7ef4e8):** the engine's `s.Big` (group 3b) had the name of a field in Dragon Egg, Giant Cat and Snow Globe: with one of those out of view every turret's show
+  stopped. `s.Big` belongs to the engine; `show_tests` looks away in the middle of each show now.
+- Shows over 150 moving parts: Baby Volcano 247, Ghost Train 215, Giant Bathtub 188, Dice Thrower 173, Moon Winch 164, Copycat and Chess Master 156, Haunted Organ 155.
+
+### Piloting: the engine and the first three ways (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+Contract `docs/design-review/piloting/PLAN.md` ("A new way, step by step"), films and critique `NOTE.md` there. Built: Snowball Roller, Giant Toaster, Wobbly Tube Man.
+- **Server:** `Services.PilotService` makes one pilot per gunner of a turret with `Act.Pilot` (checks `ManPilot` (unreliable, 20 a second) and `ManButton`, keeps Skill, runs
+  `Services.Acts.<Id>.Pilot` = Start, Step, Press, Release, Rest); `ManningService` begins and ends it, `TurretActs` asks it every step. New in `TurretActs`: `t:Feed`,
+  `t:Pick(how, radius, among)`, `t:Bounce(..., all)`. Numbers: `Data.Piloting` and each turret's `Act.Pilot`; shared maths `Util.PilotMath`.
+- **Client:** `ManningController` hands over to `Controllers.PilotKit` (camera, input, kick, words), `PilotHud` (gauge, keys, phone buttons) and `Controllers.TurretPilots.<Id>`;
+  the pilot's own client runs steered things ahead and is pulled to the server's track. `TurretFx` `s:Redirect` sends a thrown thing on to somewhere else.
+- **Tools:** `pilot_tests.luau` (server), `cockpit_tests.luau` (the pilot's side with the real ManningController), `robot.luau` (idle, average and perfect players), bench `-pIdle`,
+  `-pAverage`, `-pPerfect`, films `pictures.sh pilot <Id>`.
+- **Known:** total damage of a perfect player is above 2.25x (Toaster up to 2.76x, Tube Man 2.66x the same turret with nobody on it); being brought down with the next eight.
+
+### New turrets, group 3b, second half (2026-12-31, in `src/`, not in Studio yet; D40)
+MoonWinch, LandWhale, FlyingSaucer, StarBear (Cosmic), Playtime (Infinite); pictures and critique: `castle/turrets/group-3b-4.jpg`, `-5.jpg`, `-6.jpg`, `NOTE.md`. 50 of the 54 are
+built. Bench: 0.82 to 1.07 of their DPS on hordes, 0.59 to 0.72 against a lone boss; nobody gone with health left.
+- **Playtime:** a child's face as big as a hill over the horizon (235 studs out), its hand plays with the monsters; a crayon frame on the owner's screen for a second when the tower
+  falls (`TurretFx.Crayon`, `s:Screen`; never with Settings > Performance, at most once in 40 s). The **Moon Winch**'s moon is a quarter bigger at night.
+- Client: `s.Big` (a show goes on while its far-off thing is in view), `s:Horizon(dir, half)` (things on the horizon stand side by side), `a.Clear` (something huge that comes close
+  turns to glass on your own screen). `NIGHT=1 tools/turrets/pictures.sh` films by night.
+- The Moon Winch moves up to 164 parts for a moment.
+
 ### Wave gamble as a fight, and monsters from one side (2026-12-31, in `src/`, not in Studio yet; D37, D41)
 - **Wave gamble as a fight** (43d1944; replaces the 2026-12-19 coin flip): `GameConfig.WaveGamble`, `Util.WaveGambleRules`, `Services.WaveGamble` (Jump, Beat, Lost, checkpoint hold),
   `RunManager` loseJump, `CombatService:BackToSpawn`, `ProgressionService` OwnCheckpoint and PutCheckpoint; RunState `GambleWave/From/Back/Step/At/Hold`. Drawing

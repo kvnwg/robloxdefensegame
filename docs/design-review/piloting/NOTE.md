@@ -1,0 +1,39 @@
+# Piloting: pictures of the first three
+
+**These are films made outside of Roblox.** The game's own scripts run in a pretend client on plain Lune (the act on the server, the show, the
+pilot's camera, the HUD), three.js draws the parts, and a browser draws the HUD tree the scripts built, in Montserrat. Light, grass, particles and the
+monsters are stand-ins, the grey boxes only mark where the rest of the HUD is, and nobody has played it yet. How it feels, sounds and
+runs can only be seen in Studio. A robot with average hands plays in them (50 ms from the server).
+
+| | Pilot, desktop | Pilot, phone | Another player |
+|---|---|---|---|
+| Snowball Roller | `snowball-desktop.jpg` | `snowball-phone.jpg` | `snowball-others.jpg` |
+| Giant Toaster | `toaster-desktop.jpg` | `toaster-phone.jpg` | `toaster-others.jpg` |
+| Wobbly Tube Man | `tubeman-desktop.jpg` | `tubeman-phone.jpg` | `tubeman-others.jpg` |
+
+Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
+3.6 5.2, Tube Man 2 2.6 3 3.3 5 7).
+
+## What looked wrong, and what changed
+**Round 1**
+- Turret and pilot stood in the middle of the picture, on top of the crowd. The toaster's camera went to its left, the pilot of the tube man
+  beside him.
+- The snowball's camera sat so low that the crowd hid the ball. It is higher, and higher still the bigger the ball gets.
+- A wall under the turret filled the lower half: the camera now treats the building under you as see-through, as manning does.
+- The keys were all dark and read as decoration. What you play with is gold now, GET OFF and START WAVE stay dark.
+- The multiplier jumped about as its digits changed. It has a fixed width.
+
+**Round 2**
+- At the start of a throw the ball filled the screen. The camera now stays behind the snowman, watches it drop, and goes after it once it lies on
+  the ground.
+- The biggest ball hid everything in front of it: it grows to 4 studs instead of 5.
+- After a burst you saw the grass where the ball had been. The camera rises now, so you see who flies.
+
+**Round 3**
+- The action sat behind the gauge, worst on phones. The picture is tilted a little (more on small screens), so it sits above it.
+- The cut back from the ball went straight through the snowman. Long cuts go over things in an arc.
+- The pilot covered the tube man each time he leaned to that side: another step to the side.
+
+## Still open
+- The word ("AVALANCHE!") lies over the crowd for 0.8 s on phones. Left so: it is what you just did.
+- The gauge says 1.5x for a blink after a first golden toast, until the server's answer is there (about 0.1 s).

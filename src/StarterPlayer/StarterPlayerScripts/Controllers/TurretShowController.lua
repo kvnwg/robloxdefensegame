@@ -6,6 +6,7 @@
 --   * One loop: every show's Step(s, dt, now), the poses, everything in the air, and one BulkMoveTo for all of it.
 --   * Held monsters (dancing, slipping, gone): TurretFx.Held.
 --   * Many shows at once keep to one budget of parts moved in a frame: TurretFx.Director says who is posed when; TurretFx.Eye what can be seen.
+--   * The turret you pilot (Controllers.PilotKit): its messages go to s.Pilot(name, args...) first; true = its pilot has shown that already.
 --   * A turret that becomes another one (the Copycat): TurretFx.Copies builds that one here, and its show plays as well.
 -- A turret with an Act and no show still turns, throws nothing and gives no error. Numbers: Data.TurretShow, TurretActRules.ShowByTier.
 local RS = game:GetService("ReplicatedStorage")
@@ -19,7 +20,10 @@ local Stage = require(script.Parent.TurretFx.Stage)
 local Pools = require(script.Parent.TurretFx.Pools)
 local Actors = require(script.Parent.TurretFx.Actors)
 local Held = require(script.Parent.TurretFx.Held)
+local Pets = require(script.Parent.TurretFx.Pets)
 local Copies = require(script.Parent.TurretFx.Copies)
+local Lens = require(script.Parent.TurretFx.Lens)
+local Replay = require(script.Parent.TurretFx.Replay)
 local Kit = require(script.Parent.MonsterFx.Kit)
 
 local TurretShowController = {}
@@ -96,9 +100,17 @@ function TurretShowController.Read(at: number, list)
 		if fn then
 			s.At = at
 			Director.Begin(s)
-			run(msg[2], s, fn, s, table.unpack(msg, 3))
+			local shown = false
+			if s.Pilot then run(msg[2], s, function() shown = s.Pilot(table.unpack(msg, 2)) end) end
+			if not shown then run(msg[2], s, fn, s, table.unpack(msg, 3)) end
 		end
 	end
+end
+
+-- the stage of a placed turret (nil: it can have none)
+function TurretShowController.StageOf(model)
+	track(model)
+	return byModel[model]
 end
 
 ---------------------------------------------------------------- the loop
@@ -121,7 +133,7 @@ function TurretShowController.Step(dt: number)
 		run("Play", s, s.Time, s, now, not go)
 		if not go then continue end
 		local big = s.Big -- (its show's thing that is somewhere else, a moon or a whale: it goes on while that is in view)
-		if Kit.Near(at, Cfg.Far) and (Kit.Seen(at, math.max(30 * s.Scale, s.Show.Wide or 0)) or big and big.At and Kit.Seen(big.At, big.R)) then
+		if Kit.Near(at, Cfg.Far) and (Kit.Seen(at, math.max(30 * s.Scale, s.Show.Wide or 0)) or big and big.R and Kit.Seen(big.At, big.R)) then
 			if s.Show.Step then run("Step", s, s.Show.Step, s, s.Acc, now) end
 			local n = #parts
 			s:Pose(parts, cframes)
@@ -135,6 +147,11 @@ function TurretShowController.Step(dt: number)
 	end
 	Pools.Step(now, dt, parts, cframes)
 	Actors.Step(parts, cframes)
+	Pets.Step(parts, cframes)
+	local n = #parts
+	Replay.Step(now, byModel, parts, cframes)
+	Director.Other(#parts - n)
+	Lens.Step(now)
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 	end

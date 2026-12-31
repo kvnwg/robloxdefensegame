@@ -23,7 +23,7 @@ scene.add(new THREE.HemisphereLight(0xcfe4ff, 0xa3a97a, 1.75));
 const sun = new THREE.DirectionalLight(0xffe8c4, 2.7); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04;
 scene.add(sun, sun.target);
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
-renderer.setSize(W, H); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(W, H); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; document.body.append(renderer.domElement);
 const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
 
@@ -149,15 +149,19 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
 } else if (VIEW === 'film') {
   // film.luau's frames: every moving part's place at every frame, and the scene it asks for
   const f = data.film, S = f.scene;
-  if (S.wall) castle(...S.wall); if (S.hero) hero(...S.hero);
+  let wallIs = null; if (S.wall) { castle(...S.wall); wallIs = scene.children.at(-1); } if (S.hero) hero(...S.hero);
   const meshes = f.parts.map(p => addPart(scene, p)), I = new THREE.Matrix4(), fx = new THREE.Group(); scene.add(fx);
   const soft = (c, t, o = {}) => new THREE.MeshBasicMaterial({ color: '#' + c, transparent: true, opacity: 1 - t, depthWrite: false, side: THREE.DoubleSide, ...o });
+  if (f.frames[0].gui) await import('./hud.js');
+  const fly = c => { cam.matrixAutoUpdate = false; cam.matrix.copy(M4(c.cf)); cam.matrix.decompose(cam.position, cam.quaternion, cam.scale); cam.updateMatrixWorld(true); cam.fov = c.fov; cam.updateProjectionMatrix(); };
   step = i => {
-    const fr = f.frames[i]; meshes.forEach(m => { m.visible = false; }); fx.clear();
+    const fr = f.frames[i]; if (fr.cam) fly(fr.cam); if (fr.gui) window.hud(fr.gui, f.touch);
+    if (wallIs && fr.cam) Object.assign(wallIs.material, { transparent: fr.see > 0, opacity: 1 - fr.see, depthWrite: !(fr.see > 0) }); // (ManningController: the building under you turns see-through)
+    meshes.forEach(m => { m.visible = false; }); fx.clear();
     for (const [x, y, z, r, ri, c, t] of Object.values(fr.rings)) { const m = new THREE.Mesh(new THREE.RingGeometry(ri, r, 56), soft(c, t)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); fx.add(m); }
     for (const [x, y, z, r, c, t] of Object.values(fr.puffs)) { const m = new THREE.Mesh(ball, soft(c, Math.min(t + .25, 1))); m.scale.setScalar(r); m.position.set(x, y, z); fx.add(m); }
     for (const [a, b, w0, w1, c, t0, t1] of Object.values(fr.beams)) { // a flat band turned to the camera, wide at its far end
-      const A = new THREE.Vector3(...a), Z = new THREE.Vector3(...b), side = Z.clone().sub(A).cross(new THREE.Vector3(...S.cam).sub(A)).normalize(), q = [], col = [], C = new THREE.Color('#' + c);
+      const A = new THREE.Vector3(...a), Z = new THREE.Vector3(...b), side = Z.clone().sub(A).cross(cam.position.clone().sub(A)).normalize(), q = [], col = [], C = new THREE.Color('#' + c);
       for (const [p, w, t] of [[A, w0, t0], [Z, w1, t1]]) for (const s of [-1, 1]) { const v = p.clone().addScaledVector(side, s * w / 2); q.push(v.x, v.y, v.z); col.push(C.r, C.g, C.b, 1 - t); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals();
       fx.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
@@ -168,7 +172,7 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
       if (c !== p.c || Math.abs(t - p.t) > .01) m.material = material({ ...p, c, t: Math.round(t * 20) / 20 });
     }
   };
-  look(S.cam, S.at, S.fov || 40); light(...(S.light || [0, 4, -10, 34]));
+  if (!f.frames[0].cam) look(S.cam, S.at, S.fov || 40); light(...(S.light || [0, 4, -10, 34]));
   if (S.night) { // (about the light of the Grasslands' night)
     scene.background = new THREE.Color('#16204a'); scene.fog.color.set(0x24305e); sun.color.set(0xa9bcff); sun.intensity = 1.1;
     scene.traverse(o => { if (o.isHemisphereLight) { o.color.set(0x8fa4ff); o.groundColor.set(0x31406a); o.intensity = 2; } });
@@ -179,4 +183,32 @@ const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(s
 const ao = new GTAOPass(scene, cam, W, H); ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.1 }); composer.addPass(ao);
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), .16, .4, 1)); composer.addPass(new OutputPass()); composer.addPass(new SMAAPass(W, H));
 window.draw = i => { if (step) step(i); composer.render(); };
+// what TurretFx.Lens does to the whole picture (about as Roblox's ColorCorrection and two bars would)
+window.lens = (canvas, i) => {
+  const o = data.film && data.film.frames[i] && data.film.frames[i].lens; if (!o) return canvas;
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = canvas.width; c.height = canvas.height;
+  x.drawImage(canvas, 0, 0); const im = x.getImageData(0, 0, c.width, c.height), a = im.data, m = (1 + o.contrast * o.k), q = 127.5 - (127.5 + 255 * o.dark * o.k) * m, g = o.grey * o.k;
+  for (let j = 0; j < a.length; j += 4) { // (Brightness is added, then Contrast about the middle, then Saturation)
+    const R = Math.min(Math.max(a[j] * m + q, 0), 255), G = Math.min(Math.max(a[j + 1] * m + q, 0), 255), B = Math.min(Math.max(a[j + 2] * m + q, 0), 255), l = (R * .3 + G * .59 + B * .11) * g;
+    a[j] = R * (1 - g) + l; a[j + 1] = G * (1 - g) + l; a[j + 2] = B * (1 - g) + l;
+  }
+  x.putImageData(im, 0, 0);
+  x.globalCompositeOperation = 'multiply'; x.globalAlpha = o.k; x.fillStyle = '#' + o.tint; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.fillStyle = '#0c0b10'; const h = o.bars * o.k * c.height; x.fillRect(0, 0, c.width, h); x.fillRect(0, c.height - h, c.width, h);
+  if (o.run != null) { // (the bars as a strip of film: TurretFx.Lens HOLES, PITCH)
+    x.fillStyle = '#e8dec8'; const P = 1.2 / 18, r = ((o.run % 1) + 1) % 1;
+    for (let n = 0; n < 18; n++) for (const y of [h / 2, c.height - h / 2]) { x.beginPath(); x.roundRect(((n + .5 + r - 1) * P - .225 * P) * c.width, y - h * .21, .45 * P * c.width, h * .42, 5); x.fill(); }
+  }
+  if (o.tag) { // (TurretFx.Lens buildTag: a bone on a chain, in pixels of a 1280 x 720 screen)
+    const T = o.tag, f = Math.min(Math.max(Math.min(c.height / 720, c.width / 1100), .5), 1.4), box = (x0, y0, w, h, r, col) => { x.fillStyle = '#' + col; x.beginPath(); x.roundRect(x0 - w / 2, y0 - h / 2, w, h, r); x.fill(); };
+    x.save(); x.translate(T.x * c.width, T.y * T.down * c.height - T.links * 34 * f - (1 - T.down) * T.h * f); x.rotate(T.turn * Math.PI / 180); x.scale(f, f);
+    for (let i = -3; i <= T.links; i++) { const y = (i - .5) * 34 - T.h * .35; if (i & 1) { x.strokeStyle = '#' + T.chain; x.lineWidth = 7; x.beginPath(); x.roundRect(-14.5, y - 23.5, 29, 47, 14); x.stroke(); } else { box(0, y, 14, 46, 7, T.edge); box(0, y, 8, 40, 4, T.chain); } }
+    const y = T.links * 34;
+    for (const [col, e] of [[T.edge, 12], [T.bone, 0]]) { box(0, y, T.w * .8, T.h * .62 + e, 8, col); for (const sx of [-1, 1]) for (const sy of [-1, 1]) box(sx * T.w * .41, y + sy * T.h * .24, T.h * .52 + e, T.h * .52 + e, 99, col); }
+    const text = (s, y0, w, h, col) => { let n = h; x.font = `900 ${n}px Montserrat, Arial Black, Arial`; const m = x.measureText(s).width; if (m > w) { n *= w / m; x.font = `900 ${n}px Montserrat, Arial Black, Arial`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#' + col; x.fillText(s, 0, y0); };
+    text(T.name, y - T.h * .09, T.w * .82, T.h * .32, T.ink); text(T.sub, y + T.h * .18, T.w * .7, T.h * .18, T.subc);
+    x.restore();
+  }
+  return c;
+};
 window.draw(0); window.done = true;
