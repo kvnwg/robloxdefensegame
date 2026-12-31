@@ -4,12 +4,14 @@
 -- The server only sets attributes; Controllers.CastleCubesController draws. Numbers: Data.CastleParts.Test.
 --   CastleTest.Ring(player)   60 parts: a square of walls and towers round the plaza, 5 of them breaking
 --   CastleTest.One(player)    a wall and a room with a room on top, in front of the player, both breaking (to film)
---   CastleTest.Rooms(player)  four rooms side by side, one per style, that stay whole: to walk in and look round
+--   CastleTest.Rooms(player)  rooms that stay whole, to walk through: four in a row, one per style, joined by doorways, and
+--                             behind the third one a room with a ladder up to a room on top of it
 --   CastleTest.Merged()       how whole parts are drawn, for comparing: baked meshes, merged on this machine, plain boxes
 --                             (workspace attribute CubeBake, see Controllers.CastleCubes.Bake)
 --   CastleTest.Clear()        everything away; also when a run starts or ends
 -- While it runs, workspace attribute CubeTest = the phase; clients print their numbers once a second meanwhile.
--- A room is hollow: its floor, ceiling and walls are solid boxes of their own, the door is open.
+-- A room is hollow: its floor, ceiling and walls are solid boxes of their own, its doorways and hatches are open. The ladder
+-- is an invisible TrussPart behind the one that is drawn.
 -- Monsters ignore the parts in this step (they don't block, and paths go through them).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -36,27 +38,46 @@ local function sizeOf(shape: string): Vector3
 	return Vector3.new(c[1], c[2], c[3]) * CUBE
 end
 
--- the solid boxes of a part: { middle, size } in studs in its space
-local function solids(shape: string)
+-- The solid boxes of a part: { middle, size } in studs in its space. ways = { Open, Hatch, HatchBelow }: as its attributes
+local function solids(shape: string, ways)
 	local S = Data.Shapes[shape]
 	local size = sizeOf(shape)
 	if not S.Hollow then return { { Vector3.zero, size } } end
-	local h, wall, slab, door = size / 2, S.Thick * CUBE, CUBE, S.Door
+	local h, wall, door = size / 2, S.Thick * CUBE, S.Door
+	local low, high = -h.Y + CUBE, h.Y - CUBE
 	local list = {}
-	local function add(x0, y0, z0, x1, y1, z1)
+	local function add(x0, y0, z0, x1, y1, z1, turn: number?)
+		for _ = 1, turn or 0 do x0, z0, x1, z1 = -z1, x0, -z0, x1 end -- (a quarter turn: the front becomes the right side)
+		if x1 - x0 < 0.01 or z1 - z0 < 0.01 then return end
 		local a, b = Vector3.new(x0, y0, z0), Vector3.new(x1, y1, z1)
 		table.insert(list, { (a + b) / 2, b - a })
 	end
-	local low, high = -h.Y + slab, h.Y - slab
-	add(-h.X, -h.Y, -h.Z, h.X, low, h.Z) -- the floor
-	add(-h.X, high, -h.Z, h.X, h.Y, h.Z) -- the ceiling
-	add(-h.X, low, -h.Z, -h.X + wall, high, h.Z)
-	add(h.X - wall, low, -h.Z, h.X, high, h.Z)
-	add(-h.X + wall, low, h.Z - wall, h.X - wall, high, h.Z)
-	local w, top = door.Width * CUBE / 2, -h.Y + (door.To + 1) * CUBE -- the front, with the doorway
-	add(-h.X + wall, low, -h.Z, -w, high, -h.Z + wall)
-	add(w, low, -h.Z, h.X - wall, high, -h.Z + wall)
-	add(-w, top, -h.Z, w, high, -h.Z + wall)
+	-- the floor and the ceiling, round the hole for a ladder
+	local H = S.Hatch
+	local hx0, hx1 = H.X[1] * CUBE - h.X, (H.X[2] + 1) * CUBE - h.X
+	local hz0, hz1 = H.Z[1] * CUBE - h.Z, (H.Z[2] + 1) * CUBE - h.Z
+	for _, slab in ipairs({ { -h.Y, low, ways.HatchBelow }, { high, h.Y, ways.Hatch } }) do
+		local y0, y1 = slab[1], slab[2]
+		if slab[3] then
+			add(-h.X, y0, -h.Z, hx0, y1, h.Z)
+			add(hx1, y0, -h.Z, h.X, y1, h.Z)
+			add(hx0, y0, -h.Z, hx1, y1, hz0)
+			add(hx0, y0, hz1, hx1, y1, h.Z)
+		else
+			add(-h.X, y0, -h.Z, h.X, y1, h.Z)
+		end
+	end
+	-- the four sides, each from its left corner to where the next one begins
+	local w, top = door.Width * CUBE / 2, -h.Y + (door.To + 1) * CUBE
+	for side = 1, 4 do
+		if (ways.Open or "1"):find(tostring(side)) then
+			add(-h.X, low, -h.Z, -w, high, -h.Z + wall, side - 1)
+			add(w, low, -h.Z, h.X - wall, high, -h.Z + wall, side - 1)
+			add(-w, top, -h.Z, w, high, -h.Z + wall, side - 1)
+		else
+			add(-h.X, low, -h.Z, h.X - wall, high, -h.Z + wall, side - 1)
+		end
+	end
 	return list
 end
 
@@ -69,8 +90,10 @@ local function themeOf(seed: number): string?
 	return lastTheme
 end
 
--- one part: `foot` = the middle of its underside, front = -Z
-local function part(shape: string, style: string, seed: number, roof: string, foot: CFrame, carries: boolean?)
+-- One part: `foot` = the middle of its underside, front = -Z. ways = { Open = "1,3", Hatch, HatchBelow }: how you get into a room
+-- and up (Controllers.CastleCubesController), nil = the front door; carries = a room of the same size stands on it
+local function part(shape: string, style: string, seed: number, roof: string, foot: CFrame, ways: any, carries: boolean?)
+	ways = ways or {}
 	local size = sizeOf(shape)
 	local model = Instance.new("Model")
 	model.Name = "Castle" .. shape
@@ -83,7 +106,7 @@ local function part(shape: string, style: string, seed: number, roof: string, fo
 	box.Anchored, box.CanCollide, box.CanTouch, box.CanQuery, box.CastShadow = true, false, false, false, false
 	box.Parent = model
 	model.PrimaryPart = box
-	for _, b in ipairs(solids(shape)) do
+	for _, b in ipairs(solids(shape, ways)) do
 		local p = Instance.new("Part")
 		p.Name = "Solid"
 		p.Size, p.CFrame, p.Transparency = b[2], box.CFrame * CFrame.new(b[1]), 1
@@ -97,13 +120,26 @@ local function part(shape: string, style: string, seed: number, roof: string, fo
 	model:SetAttribute("Style", style)
 	model:SetAttribute("Seed", seed)
 	model:SetAttribute("Roof", roof)
+	model:SetAttribute("Open", ways.Open)
+	model:SetAttribute("Hatch", ways.Hatch)
+	model:SetAttribute("HatchBelow", ways.HatchBelow)
+	if ways.Hatch then -- up to the top of the floor above
+		local H = Data.Shapes[shape].Hatch
+		local truss = Instance.new("TrussPart")
+		truss.Name = "Ladder"
+		truss.Size = Vector3.new(2, size.Y, 2)
+		truss.CFrame = box.CFrame * CFrame.new((H.X[1] + H.X[2] + 1) / 2 * CUBE - size.X / 2, CUBE, (H.Z[2] + 1) * CUBE - size.Z / 2)
+		truss.Transparency = 1
+		truss.Anchored, truss.CanTouch, truss.CanQuery, truss.CastShadow = true, false, false, false
+		truss.Parent = model
+	end
 	if Data.Shapes[shape].Hollow then
 		model:SetAttribute("Theme", themeOf(seed))
 		model:SetAttribute("Tier", T.Tiers[(seed - 1) % #T.Tiers + 1])
 	end
 	model:SetAttribute("MaxHealth", MAX_HEALTH)
 	model:SetAttribute("Health", MAX_HEALTH)
-	if carries then -- a room of the same size stands on it
+	if carries then
 		local h = size / 2
 		model:SetAttribute("Carry", ("%g,%g,%g,%g,%g,%g"):format(-h.X, h.Y, -h.Z, h.X, h.Y + size.Y, h.Z))
 	end
@@ -244,7 +280,7 @@ function CastleTest.Ring(player: Player?): (any, string?)
 			local top
 			for k = 1, storeys do
 				seed += 1
-				top = part("Room", style, seed, k == storeys and roof or "Flat", foot * CFrame.new(0, (k - 1) * sizeOf("Room").Y, 0), k < storeys)
+				top = part("Room", style, seed, k == storeys and roof or "Flat", foot * CFrame.new(0, (k - 1) * sizeOf("Room").Y, 0), { Open = k == 1 and "1,3" or "" }, k < storeys)
 			end
 			return top
 		end
@@ -301,8 +337,8 @@ function CastleTest.One(player: Player?): (any, string?)
 	local mine = start()
 	local w = sizeOf("Room").X
 	local wall = part("Wall", "Stone", 1, "Battlements", foot * CFrame.new(w / 2, 0, 0))
-	local room = part("Room", "Stone", 2, "Flat", foot * CFrame.new(-w / 2, 0, 0), true)
-	local top = part("Room", "Timber", 1, "Pointed", foot * CFrame.new(-w / 2, sizeOf("Room").Y, 0))
+	local room = part("Room", "Stone", 2, "Flat", foot * CFrame.new(-w / 2, 0, 0), { Open = "1,3", Hatch = true }, true)
+	local top = part("Room", "Timber", 1, "Pointed", foot * CFrame.new(-w / 2, sizeOf("Room").Y, 0), { Open = "", HatchBelow = true })
 	task.spawn(rounds, mine, { wall, room }, { [room] = top })
 	return "Cube test: a wall and two rooms in front of you"
 end
@@ -311,12 +347,15 @@ function CastleTest.Rooms(player: Player?): (any, string?)
 	local foot = before(player, T.OneAway)
 	if not foot then return false, "Your character isn't there" end
 	start()
-	local w = sizeOf("Room").X
-	for k, style in ipairs(T.Styles) do
-		part("Room", style, k, k % 2 == 1 and "Battlements" or "Pointed", foot * CFrame.new((k - (#T.Styles + 1) / 2) * w, 0, 0))
+	local size = sizeOf("Room")
+	local function at(x: number, up: number, back: number) return foot * CFrame.new((x - (#T.Styles + 1) / 2) * size.X, up * size.Y, back * size.Z) end
+	for k, style in ipairs(T.Styles) do -- (the first and the last have a door to the outside too)
+		part("Room", style, k, "Battlements", at(k, 0, 0), { Open = ({ "1,2", "2,4", "2,3,4", "1,4" })[k] or "1" })
 	end
+	part("Room", T.Styles[3], 5, "Flat", at(3, 0, 1), { Open = "1", Hatch = true }, true)
+	part("Room", T.Styles[3], 6, "Pointed", at(3, 1, 1), { Open = "", HatchBelow = true })
 	phase("rooms to walk in")
-	return "Cube test: four rooms in front of you; they stay until \"Cube test: clear\""
+	return "Cube test: rooms to walk through in front of you, a ladder in the one behind; they stay until \"Cube test: clear\""
 end
 
 function CastleTest.Merged(): string

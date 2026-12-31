@@ -1,6 +1,6 @@
 -- CastleCubes.Draw: puts on screen what stands of a castle part. CastleCubesController decides which cubes stand and moves
 -- them; this draws the result, with as few parts as it can:
---   a look (the body, what is on top of it) of which every cube stands      = its whole mesh (CastleCubes.Bake)
+--   a look (a wall, one side of a room, its floor ..) of which every cube stands = its whole mesh (CastleCubes.Bake)
 --   one that lost cubes, or that is only there in sections                  = its sections, each on its own:
 --     every cube of the section stands                                      = "mesh"
 --     some are gone (or this section has no mesh)                           = "stones": a box per stone, a few for a broken one;
@@ -26,6 +26,12 @@ local Bake = require(script.Parent:WaitForChild("Bake"))
 
 local Draw = { Budget = 0, Till = 0, Most = 0, Singles = 0, Blocks = 0, Split = 0 }
 -- Singles = parts in broken sections, Split = castle parts that have any, Blocks = rough boxes
+
+local TURN = {} -- the sides of a room are one mesh turned round: by quarter turns
+for turn = 0, 3 do
+	local c, s = ({ 1, 0, -1, 0 })[turn + 1], ({ 0, 1, 0, -1 })[turn + 1]
+	TURN[turn] = CFrame.new(0, 0, 0, c, 0, -s, 0, 1, 0, s, 0, c)
+end
 
 local function cubeCF(rec, i)
 	local x, y, z = CastleParts.CubeFrame(rec.Cubes, i)
@@ -149,14 +155,15 @@ local function drawSection(rec, k): number
 		return 0
 	end
 	local detail, placed = Bake.Detail(cubes, section.Look), 0
-	local from = detail and n == #section.Cubes and Bake.Section(cubes, k)
+	local from = detail and n == section.N and Bake.Section(cubes, k)
 	if from then
 		if sec.Mode == "mesh" then return 0 end
 		clearSection(rec, k, sec)
 		sec.Mode, sec.From, sec.Copy = "mesh", from, {}
+		local at = rec.CF * TURN[cubes.Looks[section.Look].Turn]
 		for c, t in ipairs(from) do
 			sec.Copy[c] = Bake.Take(t)
-			Pool.Place(sec.Copy[c], rec.CF * t.Off)
+			Pool.Place(sec.Copy[c], at * t.Off)
 		end
 		return #from
 	elseif not detail then
@@ -195,9 +202,10 @@ local function takeWhole(rec, l)
 	local from = Bake.Whole(rec.Cubes, l)
 	if from then
 		copy.From = from
+		local at = rec.CF * TURN[rec.Cubes.Looks[l].Turn]
 		for n, t in ipairs(from) do
 			copy[n] = Bake.Take(t)
-			Pool.Place(copy[n], rec.CF * t.Off)
+			Pool.Place(copy[n], at * t.Off)
 		end
 	elseif not Bake.Detail(rec.Cubes, l) then
 		copy.Rough = true
@@ -220,7 +228,7 @@ end
 ---------------------------------------------------------------- what changed
 local function lookOf(rec, i): (number, number, number)
 	local s = rec.Cubes.Of[i]
-	local k = rec.Cubes.Stones[s].Section
+	local k = rec.Cubes.SectionOf[s]
 	return s, k, rec.Cubes.Sections[k].Look
 end
 
@@ -230,7 +238,7 @@ local function open(rec, i) -- the hidden stones behind a cube that is gone have
 		for _, s in ipairs(list) do
 			if not rec.Shown[s] then
 				rec.Shown[s] = true
-				rec.DirtyStone[s], rec.DirtySec[rec.Cubes.Stones[s].Section] = true, true
+				rec.DirtyStone[s], rec.DirtySec[rec.Cubes.SectionOf[s]] = true, true
 			end
 		end
 	end
@@ -293,7 +301,7 @@ function Draw.Start(rec)
 	for l in ipairs(cubes.Looks) do rec.LookLeft[l] = 0 end
 	for k, section in ipairs(cubes.Sections) do
 		local n = 0
-		for _, i in ipairs(section.Cubes) do
+		for i = section.From, section.To do
 			if rec.Present[i] then
 				rec.Solid[i] = true
 				n += 1
@@ -369,11 +377,12 @@ function Draw.Refresh(rec): boolean
 		if over() then return false end
 		rec.DirtyStone[s] = nil
 		local st = cubes.Stones[s]
-		local mode = rec.Sec[st.Section].Mode
-		if mode == "rough" or (mode == nil and not rec.Copy[cubes.Sections[st.Section].Look]) then
+		local k = cubes.SectionOf[s]
+		local mode = rec.Sec[k].Mode
+		if mode == "rough" or (mode == nil and not rec.Copy[cubes.Sections[k].Look]) then
 			clearStone(rec, s)
 		elseif mode == "stones" and Draw.Singles > Draw.Most then -- (no room for more pieces: this section gets rough boxes)
-			rec.DirtyStone[s], rec.DirtySec[st.Section] = true, true -- (or this stone, if there is room by then)
+			rec.DirtyStone[s], rec.DirtySec[k] = true, true -- (or this stone, if there is room by then)
 			return false
 		elseif mode == "stones" and not st.Hidden or rec.Shown[s] then
 			Draw.Budget -= drawStone(rec, s)

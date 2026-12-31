@@ -3,22 +3,29 @@
 -- crumbles, how it builds itself back up. The same shape, style, seed and roof give the same part on every machine.
 -- Tests: tools/castle/cube_tests.luau.
 --
---   CastleParts.Cubes(shape, style, seed, roof, pause?) -> cubes   (worked out once per look and kept: don't change it;
---     pause() is called now and then while it works, so a caller can spread it over frames)
+--   CastleParts.Cubes(shape, style, seed, roof, pause?, ways?) -> cubes   (worked out once and shared while anybody has it: don't
+--     change it; pause() is called now and then while it works, so a caller can spread it over frames)
+--     ways = how you get in and out of a room (nil = the front door only): { [side] = true where there is a doorway (1 = front, 2 =
+--       right, 3 = back, 4 = left), Hatch = true (a ladder up through its ceiling), HatchBelow = true (a hole in its floor, where
+--       the ladder of the room below comes up) }. CastleParts.Ways(open, hatch, below) makes it from the attributes ("1,3", true)
 --     cubes.N = how many; cubes.X, .Y, .Z[i] = cube i's cell (0 = the part's left, bottom, front; a roof's eave goes past it)
 --     cubes.Of[i] = its stone; cubes.At(x, y, z) -> i
---     cubes.Stones[s] = { Role, Shade, Tint, X0 .. Z1 = its cells, Cubes = { i }, Section, Hidden = nothing of it shows while
---       the part is whole, Low = a flat stone }: a stone is one box with one colour, so it looks the same as one box, as single
---       cubes and in a mesh
---     cubes.Sections[k] = { Look, Local, Stones = { s }, Cubes = { i }, Visible }: what is drawn as one piece (whole stones
---       only; Visible = how many of them show while the part is whole)
---     cubes.Looks = { { Name, Sections = { k }, N = its cubes } }: the body and what is on top of it, each with meshes of its own
+--     cubes.Stones[s] = { Role, Shade, Tint, X0 .. Z1 = its cells, Hidden = nothing of it shows while the part is whole, Low =
+--       a flat stone }: a stone is one box with one colour, so it looks the same as one box, as single cubes and in a mesh. Its
+--       cubes are First[s] to First[s + 1] - 1, its section is SectionOf[s]. (Shared by all parts that have it: don't change it)
+--     cubes.Sections[k] = { Look, Local, Stones = { s }, From, To, N, Visible }: what is drawn as one piece (whole stones only):
+--       cubes From to To, N of them; Visible = how many of its stones show while the part is whole
+--     cubes.Looks = { { Name, Sections = { k }, N = its cubes, Turn } }: what it is put together from, each with meshes of its own:
+--       a wall or a room's four sides, floor and ceiling, and what is on top. So a doorway or a hatch costs one more look, not a
+--       new room. A room's sides are one look turned round: Turn = quarter turns from the front to the right side, to the back ..
 --   CastleParts.CubeFrame(cubes, i) -> x, y, z, sx, sy, sz in studs in the part's space (middle of its box, front = -Z)
 --   CastleParts.StoneFrame(cubes, s, box?) -> the same for a stone, or for a box { x0, y0, z0, x1, y1, z1 } of its cells
 --   CastleParts.StoneBoxes(cubes, s, standing) -> boxes of cells that cover what stands of the stone ({} = nothing)
 --   CastleParts.Core(cubes, k, standing?) -> { { x, y, z, sx, sy, sz } }: section k's dark mortar behind the joints
 --   CastleParts.Mesh(cubes, look, k?) -> solid, glow: the boxes { x, y, z, sx, sy, sz, Color3 } a mesh of that look (or only of
---     its section k) is merged from; CastleParts.Print(cubes, look, pause?) -> a number that changes when they change
+--     its section k) is merged from, before it is turned (CastleParts.Turned(box, turn) -> the box in its place);
+--     CastleParts.Print(cubes, look, pause?) -> a number that changes when they change
+--   CastleParts.Looks() -> { { Name, Cubes, Look } }: every look there is, once
 --   CastleParts.Plain(cubes, k, standing?, shown?) -> the same as few boxes as possible, one per role: when nothing can be merged
 --   cubes.Covers[i] = the hidden stones that show once cube i is gone, or false
 --   CastleParts.Order(cubes, hits, carried, standing?) -> order: the order the standing cubes go in, first to go first,
@@ -30,8 +37,9 @@
 --     up. (Worked out once per look; then cubes.Stay = how many stay until 0 health when nothing stands on it)
 --   CastleParts.Supports(cubes, i, standing) -> what cube i may rest on (for tests; the rule is written there)
 --   CastleParts.Color(style, role, shade, tint) -> Color3
---   CastleParts.Inside(shape) -> { Size, Wall, Floor, Ground, Window, Beams } in studs, nil for a solid part: what a room's
---     inside is like. Window = { Width, From, To } (of the glass, above the floor), Beams = { Down, { from Z, to Z }, ... }
+--   CastleParts.Inside(shape) -> { Size, Wall, Floor, Ground, Window, Beams, HatchAt } in studs, nil for a solid part: what a
+--     room's inside is like. Window = { Width, From, To } (of the glass, above the floor), Beams = { Down, { from Z, to Z }, ... },
+--     HatchAt = { x, z, sx, sz } (its middle and size, where a room has one)
 local Data = require(script.Parent.Parent:WaitForChild("Data"):WaitForChild("CastleParts"))
 local Masonry = require(script.Parent:WaitForChild("CastleMasonry"))
 
@@ -43,26 +51,28 @@ local keyOf = Masonry.Key
 local KX, KY, KZ = 1, 64, 64 * 64 -- one cell on, up, back in a key
 local STEP = { -KX, KX, -KY, KY, -KZ, KZ } -- the six ways, in the order of Masonry.Ways' bits
 local WAY = { 1, 2, 4, 8, 16, 32 }
-local MOST = 4096 -- cubes a part may have
+local MOST = 8192 -- cubes a part may have (a room with a pointed roof: about 5,000)
+local AWAY = Masonry.Away
 
 local function has(set: number, way: number): boolean
 	return set // way % 2 == 1
 end
 
----------------------------------------------------------------- a body or a top: stones, how far each lies back, sections
--- below = the lay it stands on (a top), nil for a body
-local function finish(lay, name: string, shape: string, top: boolean, below, pause)
-	local S = Data.Shapes[shape]
-	local cells = S.Cells
+---------------------------------------------------------------- one look: its stones, how far each lies back, its sections
+-- plan = Data.CastleParts.Sections' numbers. o.Top = it rises above the part, whose Top row is all there where o.Under(x, z) says so;
+-- o.Ends = its ends are cut off flat (a wall: the next one joins there)
+local ANY = {} -- what stands for a stone of another look
+local function finish(lay, name: string, plan, o, pause)
+	local cells = o.Cells
 	local at, stones = lay.At, lay.Stones
-	local under = below and below.At
-	local ends = not S.Hollow and not top -- a wall's ends are its full length: the next wall joins there
-	local plan = Data.Sections[shape .. (top and "Top" or "")]
+	local top, ends, under = o.Top == true, o.Ends, o.Under
 	local groups, list = {}, {}
 	local joint = Data.Groove / 2
+	local Hung = Data.Hung
 
 	local function stoneAt(k)
 		local s = at[k]
+		if s == AWAY then return ANY end
 		return s and s > 0 and stones[s] or nil
 	end
 	for id, st in ipairs(stones) do
@@ -70,6 +80,7 @@ local function finish(lay, name: string, shape: string, top: boolean, below, pau
 		local x0, y0, z0, x1, y1, z1 = st.X0, st.Y0, st.Z0, st.X1, st.Y1, st.Z1
 		local off = table.create(6, 0)
 		local covered = true
+		local hung = Hung[st.Role]
 		local first = keyOf(x0, y0, z0)
 		local w, h, d = x1 - x0, y1 - y0, z1 - z0
 		for way = 1, 6 do
@@ -85,13 +96,16 @@ local function finish(lay, name: string, shape: string, top: boolean, below, pau
 				a, b, sa, sb = w, h, KX, KY
 				if way == 6 then base += d * KZ end
 			end
-			local any, every = false, true
+			local any, every, holds, seam = false, true, false, true
 			for p = 0, a do
 				for q = 0, b do
 					local n = stoneAt(base + p * sa + q * sb)
-					if n then
+					-- (a wall looks the same with and without a beam or a ladder on it: they are put up, see Data.Hung)
+					if n and (hung or not Hung[n.Role]) then
 						any = true
 						if n.Low then every = false end
+						if not Hung[n.Role] then holds = true end
+						if n ~= ANY then seam = false end
 					else
 						every = false
 					end
@@ -102,8 +116,10 @@ local function finish(lay, name: string, shape: string, top: boolean, below, pau
 			local back
 			if ground or (ends and ((way == 1 and x0 == 0) or (way == 2 and x1 == cells[1] - 1))) then
 				back = 0
+			elseif hung and holds then
+				back = -Data.HungLap
 			elseif any then
-				back = Data.NoJoint[st.Role] and 0 or joint
+				back = (seam or Data.NoJoint[st.Role]) and 0 or joint -- (no joint all the way up where two looks meet)
 			elseif has(st.Out, WAY[way]) then
 				back = st.Inset
 			else
@@ -115,15 +131,14 @@ local function finish(lay, name: string, shape: string, top: boolean, below, pau
 				elseif under then
 					for p = 0, a do
 						for q = 0, b do
-							local s = under[base + p * sa + q * sb]
-							if s and s > 0 then back = -Data.TopLap end
+							if under(x0 + p, z0 + q) then back = -Data.TopLap end
 						end
 					end
 				end
 			end
 			off[way] = back
 		end
-		if off[3] < 0 then
+		if top and off[3] < 0 then
 			for _, way in ipairs({ 1, 2, 5, 6 }) do if off[way] > 0 then off[way] += Data.LapIn end end
 		end
 		st.Off, st.Hidden = off, covered and not st.Low and not st.Show
@@ -145,78 +160,154 @@ local function finish(lay, name: string, shape: string, top: boolean, below, pau
 	return { Name = name, Lay = lay, Sections = list, Top = top }
 end
 
-local pieces = {} -- [name] = a finished body or top
-local function piece(shape, styleName, variant, roof, pause)
-	local name = roof and ("%s_%s_%s"):format(shape, styleName, roof) or ("%s_%s_%d"):format(shape, styleName, variant)
+local pieces = {} -- [name] = a finished look
+local function piece(name: string, plan: string, o, lay, pause)
 	local p = pieces[name]
 	if not p then
-		local below = roof and piece(shape, styleName, variant, nil, pause)
 		if pause then pause() end
-		local lay
-		if roof then lay = Masonry.Top(shape, styleName, roof) else lay = Masonry.Body(shape, styleName, variant, pause) end
+		local laid = lay()
 		if pause then pause() end
-		p = finish(lay, name, shape, roof ~= nil, below and below.Lay, pause)
-		pieces[name] = pieces[name] or p
+		p = finish(laid, name, Data.Sections[plan], o, pause)
+		p.Turned = {}
+		pieces[name] = pieces[name] or p -- (another caller may have been faster while this one paused)
 		p = pieces[name]
 	end
 	return p
 end
 
----------------------------------------------------------------- the cubes of a whole part
-local function build(shape: string, styleName: string, variant: number, roof: string, pause)
+-- what a part is put together from: { { piece, quarter turns } }
+local function looksOf(shape: string, styleName: string, variant: number, roof: string, ways, pause)
 	local S = Data.Shapes[shape]
 	local cells = S.Cells
-	local NX, NY, NZ = cells[1], cells[2], cells[3]
-	local body = piece(shape, styleName, variant, nil, pause)
-	local looks = { body }
-	if roof ~= "Flat" then table.insert(looks, piece(shape, styleName, variant, roof, pause)) end
+	local list = {}
+	local function add(name, plan, o, lay, turn)
+		o.Cells = cells
+		table.insert(list, { piece(name, plan, o, lay, pause), turn or 0 })
+	end
+	if S.Hollow then
+		for side = 1, 4 do -- (no two sides that meet are the same)
+			local kind, v = ways[side] and "Door" or "Window", (side + variant) % Data.Variants + 1
+			add(("Side_%s_%s_%d"):format(styleName, kind, v), "Side", {}, function() return Masonry.Side(styleName, kind, v, pause) end, side - 1)
+		end
+		add(ways.HatchBelow and "Floor_" .. styleName .. "_Hatch" or "Floor_" .. styleName, "Floor", {}, function() return Masonry.Floor(styleName, ways.HatchBelow) end)
+		add(ways.Hatch and "Ceiling_" .. styleName .. "_Hatch" or "Ceiling_" .. styleName, "Ceiling", {}, function() return Masonry.Ceiling(styleName, ways.Hatch) end)
+	else
+		add(("%s_%s_%d"):format(shape, styleName, variant + 1), shape, { Ends = true }, function() return Masonry.Wall(styleName, variant, pause) end)
+	end
+	if roof ~= "Flat" then
+		add(("%s_%s_%s"):format(shape, styleName, roof), shape .. "Top", {
+			Top = true, Under = function(x, z) return x >= 0 and z >= 0 and x < cells[1] and z < cells[3] end, -- (it stands on the rim: never over the hatch)
+		}, function() return Masonry.Top(shape, styleName, roof) end)
+	end
+	return list
+end
 
+-- A quarter turn takes the front to the right side: cell (x, z) of a square of n -> (n - 1 - z, x), and the ways like this
+local TURN = { 5, 6, 3, 4, 2, 1 }
+local function turnedWays(st, turn: number)
+	local off, out = st.Off, st.Out
+	for _ = 1, turn do
+		local o, set = table.create(6, 0), 0
+		for way = 1, 6 do
+			o[TURN[way]] = off[way]
+			if has(out, WAY[way]) then set += WAY[TURN[way]] end
+		end
+		off, out = o, set
+	end
+	return off, out
+end
+local function turnedCells(st, turn: number, n: number)
+	local x0, z0, x1, z1 = st.X0, st.Z0, st.X1, st.Z1
+	for _ = 1, turn do x0, z0, x1, z1 = n - 1 - z1, x0, n - 1 - z0, x1 end
+	return x0, z0, x1, z1
+end
+function CastleParts.Turned(b, turn: number)
+	local x, z, sx, sz = b[1], b[3], b[4], b[6]
+	for _ = 1, turn do x, z, sx, sz = -z, x, sz, sx end
+	return { x, b[2], z, sx, b[5], sz, b[7], b[8] }
+end
+
+-- The stones of a piece in their place; made once per piece and turn and shared by all the parts that have it: don't change them
+local function turnedStones(p, turn: number, n: number)
+	local list = p.Turned[turn]
+	if not list then
+		list = {}
+		for id, st in ipairs(p.Lay.Stones) do
+			local off, out = turnedWays(st, turn)
+			local x0, z0, x1, z1 = turnedCells(st, turn, n)
+			list[id] = {
+				Role = st.Role, Shade = st.Shade, Tint = st.Tint, Inset = st.Inset, Out = out, Low = st.Low, Off = off, Hidden = st.Hidden,
+				X0 = x0, Y0 = st.Y0, Z0 = z0, X1 = x1, Y1 = st.Y1, Z1 = z1, Top = p.Top, Hung = Data.Hung[st.Role],
+			}
+		end
+		p.Turned[turn] = list
+	end
+	return list
+end
+
+---------------------------------------------------------------- the cubes of a whole part
+-- cubes of these looks: { { piece, quarter turns } }. away = also the cells where other looks are (Index: AWAY)
+local function assemble(cells, styleName: string, looks, away: boolean, pause)
+	local NX = cells[1]
 	local cubes = {
-		Shape = shape, Style = styleName, Roof = roof, Hollow = S.Hollow == true, Cells = { NX, NY, NZ }, Tallest = 0,
-		X = {}, Y = {}, Z = {}, Of = {}, Stones = {}, Sections = {}, Looks = {}, Index = {}, N = 0,
+		Style = styleName, Cells = cells, Tallest = 0,
+		X = {}, Y = {}, Z = {}, Of = {}, Stones = {}, First = { 1 }, SectionOf = {}, Sections = {}, Looks = {}, Index = {}, N = 0,
 	}
-	local X, Y, Z, Of, Index = cubes.X, cubes.Y, cubes.Z, cubes.Of, cubes.Index
-	local n = 0
-	for l, p in ipairs(looks) do
-		local look = { Name = p.Name, Sections = {}, Top = p.Top, N = 0 }
+	local X, Y, Z, Of, Index, Stones, First = cubes.X, cubes.Y, cubes.Z, cubes.Of, cubes.Index, cubes.Stones, cubes.First
+	local n, s = 0, 0
+	for l, entry in ipairs(looks) do
+		local p, turn = entry[1], entry[2]
+		local look = { Name = p.Name, Sections = {}, Top = p.Top, Turn = turn, Piece = p, N = 0 }
 		cubes.Looks[l] = look
+		local turned = turnedStones(p, turn, NX)
 		for localIndex, g in ipairs(p.Sections) do
-			local section = { Look = l, Local = localIndex, Stones = {}, Cubes = {}, Visible = 0 }
+			local section = { Look = l, Local = localIndex, Stones = {}, From = n + 1, To = 0, N = 0, Visible = 0 }
 			table.insert(cubes.Sections, section)
 			local k = #cubes.Sections
 			table.insert(look.Sections, k)
 			for _, id in ipairs(g.Stones) do
-				local st = p.Lay.Stones[id]
-				local s = #cubes.Stones + 1
-				local own = {
-					Role = st.Role, Shade = st.Shade, Tint = st.Tint, Inset = st.Inset, Out = st.Out, Low = st.Low, Off = st.Off, Hidden = st.Hidden,
-					X0 = st.X0, Y0 = st.Y0, Z0 = st.Z0, X1 = st.X1, Y1 = st.Y1, Z1 = st.Z1, Section = k, Top = p.Top, Cubes = {},
-				}
-				cubes.Stones[s] = own
+				local st = turned[id]
+				s += 1
+				Stones[s], cubes.SectionOf[s] = st, k
 				table.insert(section.Stones, s)
-				if not own.Hidden then section.Visible += 1 end
+				if not st.Hidden then section.Visible += 1 end
 				for y = st.Y0, st.Y1 do
 					for z = st.Z0, st.Z1 do
 						for x = st.X0, st.X1 do
 							n += 1
 							X[n], Y[n], Z[n], Of[n] = x, y, z, s
 							Index[keyOf(x, y, z)] = n
-							table.insert(own.Cubes, n)
-							table.insert(section.Cubes, n)
-							if y > cubes.Tallest then cubes.Tallest = y end
 						end
 					end
 				end
+				First[s + 1] = n + 1
+				if st.Y1 > cubes.Tallest then cubes.Tallest = st.Y1 end
 			end
-			look.N += #section.Cubes
+			section.To, section.N = n, n + 1 - section.From
+			look.N += section.N
+			if pause then pause() end
+		end
+		if away then
+			for key, s in pairs(p.Lay.At) do if s == AWAY then Index[key] = AWAY end end
 		end
 	end
 	assert(n < MOST, "too many cubes in a part")
 	cubes.N = n
+	cubes.Over = table.create(n, 0)
+	for i = 1, n do cubes.Over[i] = Index[keyOf(X[i], Y[i], Z[i]) + KY] or 0 end
 	if pause then pause() end
+	return cubes
+end
+
+local function build(shape: string, styleName: string, variant: number, roof: string, ways, pause)
+	local S = Data.Shapes[shape]
+	local NX, NY, NZ = S.Cells[1], S.Cells[2], S.Cells[3]
+	local cubes: any = assemble(S.Cells, styleName, looksOf(shape, styleName, variant, roof, ways, pause), false, pause)
+	cubes.Shape, cubes.Roof, cubes.Hollow, cubes.Ways = shape, roof, S.Hollow == true, ways
+	local n, X, Y, Z, Of, Index, Over = cubes.N, cubes.X, cubes.Y, cubes.Z, cubes.Of, cubes.Index, cubes.Over
 
 	-- links the crumbling needs: what is under and over a cube; what a cube with nothing under it hangs from; a roof's steps
-	local Under, Over, Beside, Steps = table.create(n, 0), table.create(n, 0), table.create(n, false), table.create(n, false)
+	local Under, Beside, Steps = table.create(n, 0), table.create(n, false), table.create(n, false)
 	local Last, Noise = table.create(n, false), table.create(n, 0)
 	local stoneNoise = {}
 	local seed = 17
@@ -232,7 +323,7 @@ local function build(shape: string, styleName: string, variant: number, roof: st
 		local x, y, z = X[i], Y[i], Z[i]
 		local k = keyOf(x, y, z)
 		local u = Index[k - KY] or 0
-		Under[i], Over[i] = u, Index[k + KY] or 0
+		Under[i] = u
 		if u == 0 and y > 0 then
 			local list = {}
 			for _, d in ipairs({ KX, -KX, KZ, -KZ }) do
@@ -263,8 +354,9 @@ local function build(shape: string, styleName: string, variant: number, roof: st
 	-- the hidden stones a cube covers: they have to be drawn once it is gone
 	local Covers = table.create(n, false)
 	for s, st in ipairs(cubes.Stones) do
+		if pause and s % 100 == 0 then pause() end
 		if st.Hidden then
-			for _, i in ipairs(st.Cubes) do
+			for i = cubes.First[s], cubes.First[s + 1] - 1 do
 				local k = keyOf(X[i], Y[i], Z[i])
 				for _, d in ipairs(STEP) do
 					local j = Index[k + d]
@@ -277,26 +369,72 @@ local function build(shape: string, styleName: string, variant: number, roof: st
 		end
 	end
 	cubes.Covers = Covers
-	cubes.Under, cubes.Over, cubes.Beside, cubes.Steps, cubes.Last, cubes.Noise = Under, Over, Beside, Steps, Last, Noise
+	cubes.Under, cubes.Beside, cubes.Steps, cubes.Last, cubes.Noise = Under, Beside, Steps, Last, Noise
 	cubes.At = function(x, y, z) return Index[keyOf(x, y, z)] end
 	return cubes
 end
 
-local cache = {}
-function CastleParts.Cubes(shape: string, style: string?, seed: number?, roof: string?, pause: (() -> ())?)
+-- open = the sides with a doorway, as a text ("1,3"; "" = none; nil = the front) or as a set; see the top
+function CastleParts.Ways(open: any, hatch: boolean?, below: boolean?)
+	local ways = { Hatch = hatch == true or nil, HatchBelow = below == true or nil }
+	if type(open) == "table" then
+		for side = 1, 4 do ways[side] = open[side] and true or nil end
+	elseif type(open) == "string" then
+		for side in open:gmatch("[1-4]") do ways[tonumber(side) :: number] = true end
+	else
+		ways[1] = true
+	end
+	return ways
+end
+
+local cache = setmetatable({}, { __mode = "v" }) -- (what no part on this machine has any more may go: a whole room is big)
+local FRONT = CastleParts.Ways(nil)
+function CastleParts.Cubes(shape: string, style: string?, seed: number?, roof: string?, pause: (() -> ())?, ways: any)
 	local shapeName = Data.Shapes[shape] and shape or "Wall"
 	local styleName = style and Data.Styles[style] and style or "Stone"
 	local roofName = roof and table.find(Data.Roofs, roof) and roof or Data.Roofs[1]
-	if roofName == "Pointed" and not Data.Shapes[shapeName].Hollow then roofName = Data.Roofs[1] end
+	local hollow = Data.Shapes[shapeName].Hollow
+	if roofName == "Pointed" and not hollow then roofName = Data.Roofs[1] end
 	local variant = floor(abs(tonumber(seed) or 0)) % Data.Variants
+	ways = ways or FRONT
 	local key = shapeName .. "|" .. styleName .. "|" .. variant .. "|" .. roofName
+	if hollow then
+		for side = 1, 4 do key ..= ways[side] and "|D" or "|W" end
+		key ..= (ways.Hatch and "|H" or "|-") .. (ways.HatchBelow and "|B" or "|-")
+	end
 	local cubes = cache[key]
 	if not cubes then
-		cubes = build(shapeName, styleName, variant, roofName, pause)
+		cubes = build(shapeName, styleName, variant, roofName, ways, pause)
 		cache[key] = cache[key] or cubes -- (another caller may have been faster while this one paused)
 		cubes = cache[key]
 	end
 	return cubes
+end
+
+function CastleParts.Looks()
+	local list, seen = {}, {}
+	local closed, open = CastleParts.Ways(""), CastleParts.Ways("1,2,3,4", true, true)
+	for shape, S in pairs(Data.Shapes) do
+		for styleName in pairs(Data.Styles) do
+			for variant = 1, Data.Variants do
+				for _, roof in ipairs(Data.Roofs) do
+					for _, ways in ipairs(S.Hollow and { closed, open } or { FRONT }) do
+						if S.Hollow or roof ~= "Pointed" then
+							local cubes = CastleParts.Cubes(shape, styleName, variant, roof, nil, ways)
+							for l, look in ipairs(cubes.Looks) do
+								if not seen[look.Name] then
+									seen[look.Name] = true
+									table.insert(list, { Name = look.Name, Cubes = cubes, Look = l })
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.Name < b.Name end)
+	return list
 end
 
 function CastleParts.Inside(shape: string)
@@ -304,10 +442,17 @@ function CastleParts.Inside(shape: string)
 	if not S or not S.Hollow then return nil end
 	local window = S.Window and { Width = S.Window.Width * CUBE, From = (S.Window.From - 1) * CUBE, To = S.Window.To * CUBE }
 	local beams = { Down = CUBE }
+	local H, hatch = S.Hatch, nil
+	if H then
+		local function span(cells, n) return ((cells[1] + cells[2] + 1) / 2 - n / 2) * CUBE, (cells[2] + 1 - cells[1]) * CUBE end
+		local x, sx = span(H.X, S.Cells[1])
+		local z, sz = span(H.Z, S.Cells[3])
+		hatch = { x, z, sx, sz }
+	end
 	for n, z in ipairs(S.Beams or {}) do beams[n] = { (z - S.Cells[3] / 2) * CUBE, (z + 1 - S.Cells[3] / 2) * CUBE } end
 	return {
 		Size = Vector3.new(S.Cells[1], S.Cells[2], S.Cells[3]) * CUBE,
-		Wall = S.Thick * CUBE, Floor = CUBE, Ground = CUBE, Window = window, Beams = #beams > 0 and beams or nil,
+		Wall = S.Thick * CUBE, Floor = CUBE, Ground = CUBE, Window = window, Beams = #beams > 0 and beams or nil, HatchAt = hatch,
 	}
 end
 
@@ -342,16 +487,16 @@ end
 
 function CastleParts.StoneBoxes(cubes, s: number, standing: { [number]: boolean })
 	local st = cubes.Stones[s]
-	local here = 0
-	for _, i in ipairs(st.Cubes) do if standing[i] then here += 1 end end
+	local here, first, last = 0, cubes.First[s], cubes.First[s + 1] - 1
+	for i = first, last do if standing[i] then here += 1 end end
 	if here == 0 then return {} end
-	if here == #st.Cubes then return { { st.X0, st.Y0, st.Z0, st.X1, st.Y1, st.Z1 } } end
+	if here == last + 1 - first then return { { st.X0, st.Y0, st.Z0, st.X1, st.Y1, st.Z1 } } end
 	local index, used, boxes = cubes.Index, {}, {}
 	local function open(x, y, z)
 		local i = index[keyOf(x, y, z)]
 		return standing[i] and not used[i]
 	end
-	for _, i in ipairs(st.Cubes) do -- (rows from below, then along Z, then X: the first free cube is a box's first corner)
+	for i = first, last do -- (rows from below, then along Z, then X: the first free cube is a box's first corner)
 		if standing[i] and not used[i] then
 			local x, y, z = cubes.X[i], cubes.Y[i], cubes.Z[i]
 			local x1, y1, z1 = x, y, z
@@ -379,7 +524,7 @@ end
 -- 64 the dark strips between a window's panes (+ the way they look)
 local function plateOf(cubes, i: number): number
 	local st = cubes.Stones[cubes.Of[i]]
-	if st.Out == 0 or st.Top or st.Low or (Data.NoJoint[st.Role] and st.Role ~= "Window") then return 0 end
+	if st.Out == 0 or st.Top or st.Hung or st.Low or (Data.NoJoint[st.Role] and st.Role ~= "Window") then return 0 end
 	if st.Out == WAY[4] and st.Y0 == 0 then return WAY[4] end -- the floor, under the walls too
 	local k = keyOf(cubes.X[i], cubes.Y[i], cubes.Z[i])
 	local index, stones, Of = cubes.Index, cubes.Stones, cubes.Of
@@ -387,7 +532,7 @@ local function plateOf(cubes, i: number): number
 	for way = 1, 6 do
 		if has(st.Out, WAY[way]) then
 			local j = index[k + STEP[way]]
-			if not j or stones[Of[j]].Top then
+			if not j or (j > 0 and (stones[Of[j]].Top or stones[Of[j]].Hung)) then
 				set += WAY[way]
 				count += 1
 			end
@@ -398,7 +543,7 @@ local function plateOf(cubes, i: number): number
 	if st.Inset > Data.Core.Front - 0.05 then return 0 end
 	if not has(set, WAY[4]) then -- the walk's rim: its top shows, no mortar
 		local up = cubes.Over[i]
-		if up == 0 or stones[Of[up]].Top then return 0 end
+		if up == 0 or (up > 0 and stones[Of[up]].Top) then return 0 end
 	end
 	return set
 end
@@ -446,11 +591,16 @@ local function merge(cubes, list, group)
 	return boxes
 end
 
+local function lookOf(cubes, i: number): number
+	return cubes.Sections[cubes.SectionOf[cubes.Of[i]]].Look
+end
+
 local function coreOf(cubes, sections: { number }, standing: { [number]: boolean }?)
 	local plates, index = platesOf(cubes), cubes.Index
+	local own = cubes.Sections[sections[1]].Look -- (all of them are of one look)
 	local group, list = {}, {}
 	for _, k in ipairs(sections) do
-		for _, i in ipairs(cubes.Sections[k].Cubes) do
+		for i = cubes.Sections[k].From, cubes.Sections[k].To do
 			if plates[i] ~= 0 and (not standing or standing[i]) then
 				group[i] = plates[i]
 				list[#list + 1] = i
@@ -479,7 +629,8 @@ local function coreOf(cubes, sections: { number }, standing: { [number]: boolean
 							local v = axis == 1 and p or axis == 2 and q or r
 							if v == (way == w0 and a or z) then
 								local j = index[keyOf(p, q, r) + STEP[way]]
-								if not j or (standing and not standing[j]) or plates[j] == 0 then
+								-- (in another look there is always something behind it)
+								if not j or (j > 0 and ((standing and not standing[j]) or (plates[j] == 0 and lookOf(cubes, j) == own))) then
 									return (way == 3 and a == 0) and 0 or C.Edge
 								end
 							end
@@ -525,17 +676,17 @@ local function meshFrame(cubes, s: number)
 	local ax, ay, az, bx, by, bz = frame(cubes, st, st.X0, st.Y0, st.Z0, st.X1, st.Y1, st.Z1)
 	local front, gap, n = Data.Core.Front, 0.01, cubes.Cells
 	local plates, index = platesOf(cubes), cubes.Index
-	local g = plates[st.Cubes[1]]
+	local g = plates[cubes.First[s]]
 	local out = table.find(WAY, g)
 	if not out then g = 0 end
 	local cut = (out == 4 and Data.Core.Top or front) - gap
-	for _, i in ipairs(st.Cubes) do
+	for i = cubes.First[s], cubes.First[s + 1] - 1 do
 		if g ~= 0 and plates[i] ~= g then g = 0 end
 		local key = g ~= 0 and keyOf(cubes.X[i], cubes.Y[i], cubes.Z[i])
 		for way = 1, 6 do
 			if g ~= 0 and way ~= out and not (way == 3 and st.Y0 == 0) then
 				local j = index[key + STEP[way]]
-				if not j or (way + 1) // 2 ~= (out + 1) // 2 and cubes.Stones[cubes.Of[j]].Off[out] > cut then g = 0 end
+				if not j or j > 0 and (way + 1) // 2 ~= (out + 1) // 2 and cubes.Stones[cubes.Of[j]].Off[out] > cut then g = 0 end
 			end
 		end
 		if g == 0 then break end
@@ -548,25 +699,41 @@ local function meshFrame(cubes, s: number)
 	return middle(ax, ay, az, bx, by, bz)
 end
 
+-- the cubes of one look alone, as it was laid: what its meshes are made from
+local alone = setmetatable({}, { __mode = "v" })
+local lastAlone -- (asked for section by section: the last one is kept)
+local function aloneOf(cubes, look: number, pause)
+	local own = cubes.Looks[look]
+	local a = alone[own.Name]
+	if not a then
+		a = assemble(cubes.Cells, cubes.Style, { { own.Piece, 0 } }, true, pause)
+		alone[own.Name] = a
+	end
+	lastAlone = a
+	return a
+end
+
 function CastleParts.Mesh(cubes, look: number, k: number?, pause: (() -> ())?)
+	local a = aloneOf(cubes, look, pause)
 	local solid, glow = {}, {}
-	local sections = k and { k } or cubes.Looks[look].Sections
+	local sections = k and { cubes.Sections[k].Local } or a.Looks[1].Sections
+	if pause then pause() end
 	for _, section in ipairs(sections) do
-		if pause then pause() end
-		for _, s in ipairs(cubes.Sections[section].Stones) do
-			local st = cubes.Stones[s]
+		for _, s in ipairs(a.Sections[section].Stones) do
+			local st = a.Stones[s]
 			if not st.Hidden then
-				local x, y, z, sx, sy, sz = meshFrame(cubes, s)
-				table.insert(st.Role == "Window" and glow or solid, { x, y, z, sx, sy, sz, CastleParts.StoneColor(cubes, s) })
+				local x, y, z, sx, sy, sz = meshFrame(a, s)
+				table.insert(st.Role == "Window" and glow or solid, { x, y, z, sx, sy, sz, CastleParts.StoneColor(a, s) })
 			end
 		end
+		if pause then pause() end
 	end
-	local dark = CastleParts.Color(cubes.Style, "Core", 1)
-	if pause then pause() end
-	for _, b in ipairs(coreOf(cubes, sections)) do -- (over the whole part: a joint's mortar runs on through the sections)
+	local dark = CastleParts.Color(a.Style, "Core", 1)
+	for _, b in ipairs(coreOf(a, sections)) do -- (over the whole look: a joint's mortar runs on through the sections)
 		b[7] = dark
 		table.insert(solid, b)
 	end
+	if pause then pause() end
 	return solid, glow
 end
 
@@ -598,7 +765,7 @@ function CastleParts.Plain(cubes, k: any, standing: { [number]: boolean }?, show
 				local role = Data.PlainAs[st.Role] or st.Role
 				local g = st.Low and role .. "|low" or role
 				sample[g] = sample[g] or { st, role }
-				for _, i in ipairs(st.Cubes) do
+				for i = cubes.First[s], cubes.First[s + 1] - 1 do
 					if not standing or standing[i] then
 						group[i] = g
 						list[#list + 1] = i
@@ -726,7 +893,7 @@ local function carriers(cubes, carried, present)
 	return deck, posts
 end
 
-function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }?)
+function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }?, pause: (() -> ())?)
 	local n = cubes.N
 	local X, Y, Z = cubes.X, cubes.Y, cubes.Z
 	local under, over, beside, steps = cubes.Under, cubes.Over, cubes.Beside, cubes.Steps
@@ -751,6 +918,27 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 	-- the hits, so a ceiling stays with the walls that still stand
 	local rests, reach, seq = table.create(n, 0), table.create(n, -1), table.create(n, 0)
 	local count = 0
+	local known = not deck and not standing and cubes.Known -- the whole part: who can rest on whom was worked out the first time
+	if known then
+		seq, count = known.Seq, n
+		local out = known.Reach
+		for k = 1, n do
+			local i = seq[k]
+			local best = under[i]
+			if best == 0 and Y[i] > 0 then
+				for _, j in ipairs(steps[i] or {}) do
+					if reach[j] >= 0 and (best == 0 or far[j] > far[best]) then best = j end
+				end
+				if best == 0 then
+					local r = out[i]
+					for _, j in ipairs(beside[i]) do
+						if reach[j] >= 0 and reach[j] < r and (best == 0 or far[j] > far[best]) then best = j end
+					end
+				end
+			end
+			rests[i], reach[i] = best, out[i]
+		end
+	end
 	if deck then
 		for i in pairs(posts) do
 			if Y[i] == 0 then
@@ -792,7 +980,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 		end
 	end
 	local waiting = {}
-	for i = 1, n do
+	for i = 1, known and 0 or n do
 		if not standing or standing[i] then
 			if Y[i] == 0 then
 				if reach[i] < 0 then
@@ -810,9 +998,10 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 			end
 		end
 	end
-	for i = 1, n do
+	for i = 1, known and 0 or n do
 		if reach[i] < 0 and (not standing or standing[i]) then waiting[#waiting + 1] = Y[i] * MOST + i end
 	end
+	if pause then pause() end
 	table.sort(waiting) -- from the bottom up
 	for k, v in ipairs(waiting) do waiting[k] = v % MOST end
 	for r = 0, C.Reach do
@@ -845,7 +1034,9 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 		waiting = left
 		if #waiting == 0 then break end
 	end
+	if count == n and not deck and not standing and not known then cubes.Known = { Seq = seq, Reach = reach } end
 
+	if pause then pause() end
 	-- when each goes: nearest to the hits first, higher first; the floor late, what carries later, the last rows last
 	local key = table.create(n, 0)
 	local noise, last, tallest, NY = cubes.Noise, cubes.Last, cubes.Tallest, cells[2]
@@ -883,7 +1074,7 @@ end
 
 -- The order a part's cubes are laid in: row by row from the ground, each after what it rests on, sweeping along the row.
 local function riseOrder(cubes, pause)
-	local whole = CastleParts.Order(cubes)
+	local whole = CastleParts.Order(cubes, nil, nil, nil, pause)
 	cubes.Stay = whole.Last
 	if pause then pause() end
 	local rests, reach = whole.Rests, whole.Reach

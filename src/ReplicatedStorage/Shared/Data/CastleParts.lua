@@ -1,8 +1,8 @@
 -- CastleParts: the numbers of castle parts made of cubes (the castle rework, docs/design-review/castle/PROPOSAL.md and
 -- BUILD.md parts B and C; user requests 2026-12-31: "made of voxels and actualyl crumble as they are being destroyed", "and
 -- then rebuild when they regen", "even if they are just a tiny bit left, they still need to be fully destroyed before the
--- enemy can move on from that piece", "make the structures have more cubes"). A test so far: nothing in the running game
--- uses it but ADMIN > TOOLS "Cube test".
+-- enemy can move on from that piece", "make the structures have more cubes", "please feel free to just make bigger rooms"). A
+-- test so far: nothing in the running game uses it but ADMIN > TOOLS "Cube test".
 -- What the cubes of a part are and look like: Util.CastleMasonry. The maths: Util.CastleParts. The drawing:
 -- Controllers.CastleCubesController. The test: Services.CastleTest. The meshes: tools/castle/bake_looks.luau.
 -- Sizes are in cubes (Cells, rows) unless a line says studs.
@@ -15,20 +15,25 @@ local DARK_WOOD = { rgb(112, 76, 43), rgb(100, 67, 37) }
 return {
 	Tag = "CastlePart", -- CollectionService tag of a Model to draw; its PrimaryPart is the part's box
 	Cube = 0.75, -- studs
-	Variants = 2, -- looks per shape and style (Seed picks one); each is worked out once and kept
+	Variants = 2, -- looks of a wall and of a room's side, per style (Seed picks them)
 	LastFrac = 0.05, -- the last row along the ground stands from here down to 0 health
 
-	-- Cells = { along X, up, along Z }; the front (a room's door) is -Z. The part's box is exactly this big; battlements and
-	-- roofs rise above it. Last = what stands to the very end: the Middle rows of a solid wall, the whole Ring of a room.
-	-- A room is hollow: walls Thick cubes deep, a floor and a ceiling one cube thick, beams right under the ceiling.
+	-- Cells = { along X, up, along Z }; the front is -Z. The part's box is exactly this big; battlements and roofs rise above it.
+	-- Last = what stands to the very end: the Middle rows of a solid wall, the whole Ring of a room.
+	-- A room is hollow and square: walls Thick cubes deep, a floor and a ceiling one cube thick, beams right under the ceiling.
+	-- Its sides: 1 = front (-Z), 2 = right (+X), 3 = back (+Z), 4 = left (-X). Every one can have a doorway (model attribute
+	-- Open) and has a window when it doesn't. (docs/design-review/castle/BUILD.md part E: Data.CastleFurniture counts on these)
 	Shapes = {
-		Wall = { Cells = { 16, 12, 6 }, Last = "Middle" },
+		Wall = { Cells = { 24, 16, 6 }, Last = "Middle" },
 		Room = {
-			Cells = { 16, 12, 16 }, Hollow = true, Last = "Ring", Thick = 2,
+			Cells = { 24, 16, 24 }, Hollow = true, Last = "Ring", Thick = 2,
 			-- the openings, in the middle of a side: cells across, the rows they reach over (the topmost one is an arch: Arch cells)
-			Door = { Width = 4, From = 1, To = 8, Arch = 2 },
-			Window = { Width = 4, From = 3, To = 7, Arch = 2 }, -- in every side but the door's
-			Beams = { 3, 6, 9, 12 }, -- the cells along Z they lie in
+			Door = { Width = 6, From = 1, To = 11, Arch = 2 },
+			Window = { Width = 4, From = 4, To = 10, Arch = 2 },
+			Beams = { 4, 9, 14, 19 }, -- the cells along Z they lie in
+			-- the way up, in the back right corner: a hole through the ceiling (attribute Hatch) or the floor (HatchBelow: the ladder
+			-- of the room below comes up there), first and last cell; the ladder on the back wall, a rung every Step rows
+			Hatch = { X = { 16, 21 }, Z = { 16, 21 }, Ladder = { 17, 20 }, Step = 2 },
 		},
 	},
 	-- What is on top (model attribute Roof): battlements all round, a pointed roof, or nothing (a part stands on it)
@@ -39,22 +44,24 @@ return {
 	-- box, as single cubes and in a mesh, so nothing changes when a part switches from one to the other.
 	-- Studs between neighbouring stones (the joints): half of it on each side; Joints = the roles that have none
 	Groove = 0.045,
-	NoJoint = { Inner = true, Deck = true, Fill = true, Roof = true, RoofEdge = true, Merlon = true, Cap = true, Finial = true, Rail = true, Beam = true },
+	NoJoint = { Inner = true, Deck = true, Fill = true, Roof = true, RoofEdge = true, Merlon = true, Cap = true, Finial = true, Rail = true, Beam = true, Ladder = true },
 	Edge = 0.02, -- studs a stone's side lies back where nothing is beside it (its Inset counts for the way it faces)
 	Core = { Front = 0.5, Back = 0.06, Top = 0.16, Edge = 0.12, Shade = 0.42 }, -- the dark mortar behind the joints: studs behind
 	-- the face, before the back of its cube, under the top, from a broken edge; Shade = its colour against the wall's
 	Pane = { Front = 0.56, Back = 0.12 }, -- the same behind the panes of a window
+	Hung = { Beam = true, Ladder = true }, HungLap = 0.17, -- what is put up in a room: it reaches this many studs into what it touches
 	RoofLap = 0.3, -- studs a roof's step reaches down behind the step below it, so no daylight shows between them
-	TopLap = 0.12, -- studs battlements and roofs reach down into what they stand on
+	TopLap = 0.08, -- studs battlements and roofs reach down into what they stand on
 	LapIn = 0.006, -- studs the free sides of such a piece lie further in: never in one plane with what it reaches into (two colours
 	-- in one plane flicker)
-	Low = 0.36, -- studs: a flat stone's height (a room's doorstep, the caps of battlements)
+	Low = 0.36, -- studs: a flat stone's height (the caps of battlements)
 
 	-- A part is drawn in sections of about 4 x 4 x 4 studs: only those that lose cubes are drawn stone by stone.
-	-- The cells along X and Z where a new section starts, and the rows of one section
+	-- The cells along X and Z where a new section starts, and the rows of one section. (Side: a room's side, seen as the front one)
 	Sections = {
-		Wall = { X = { 5, 11 }, Z = {}, Rows = 6 }, WallTop = { X = { 8 }, Z = {}, Rows = 6 },
-		Room = { X = { 5, 11 }, Z = { 5, 11 }, Rows = 6 }, RoomTop = { X = { 8 }, Z = { 8 }, Rows = 5 },
+		Wall = { X = { 6, 12, 18 }, Z = {}, Rows = 6 }, WallTop = { X = { 12 }, Z = {}, Rows = 6 },
+		Side = { X = { 7, 15 }, Z = {}, Rows = 6 }, Floor = { X = { 8, 15 }, Z = { 8, 15 }, Rows = 6 }, Ceiling = { X = { 8, 15 }, Z = { 8, 15 }, Rows = 6 },
+		RoomTop = { X = { 8, 16 }, Z = { 8, 16 }, Rows = 6 },
 	},
 
 	-- Styles: colours per role; every stone takes one of its role's at random, never the one beside it. Tint: a stone is up to this much
@@ -63,7 +70,7 @@ return {
 	RoleOf = {
 		Merlon = "Wall", Cap = "Trim", Frame = "Trim", Key = "Trim", Corbel = "Trim", Cornice = "Trim", Base = "Trim", Quoin = "Trim",
 		Post = "Trim", Deck = "Floor", FloorEdge = "Trim", Rail = "InnerBand", Beam = "InnerBand", Patch = "Wall", InnerTile = "InnerLow",
-		RoofEdge = "Roof", Eave = "Beam", Fill = "Base", Hood = "Trim",
+		RoofEdge = "Roof", Eave = "Beam", Fill = "Base", Hood = "Trim", String = "Cornice", Ladder = "InnerBand",
 	},
 	Material = { Default = "SmoothPlastic", Window = "Neon" },
 	Styles = {
@@ -142,7 +149,7 @@ return {
 		HitHeight = 0.35, -- height counts this much in the distance to a hit
 		BaseLate = 100, CarryLate = 400, LastLate = 2000, -- the floor, what carries something, the last rows
 		TopEarly = 8, -- roofs and battlements go this much sooner
-		Reach = 8, -- a ceiling or roof cube hangs at most this many cubes from one that rests on something (whole rooms need 7)
+		Reach = 14, -- a ceiling or roof cube hangs at most this many cubes from one that rests on something (whole rooms need 13)
 		PostWidth = 2, -- the posts that stay under something it carries, cubes thick
 	},
 
@@ -230,7 +237,7 @@ return {
 		DropFrom = { Floor = CFrame.new(0, 2.5, 0), Wall = CFrame.new(0, 1.5, 0), Ceiling = CFrame.new(0, -1.2, 0) },
 		SwaySeconds = 1.6, SwaySpeed = 7, SwayTurn = 0.12, -- what hangs loose swings when the room is hit (radians)
 		-- the one soft light, in the room the player stands in while more than From of it stands; Up = studs over its middle
-		Light = { Color = rgb(255, 214, 160), Brightness = 0.9, Range = 16, Up = 1.5, From = 0.5 },
+		Light = { Color = rgb(255, 214, 160), Brightness = 0.9, Range = 20, Up = 2, From = 0.5 },
 	},
 
 	HighFrom = 8, -- the graphics slider from which "High" counts
@@ -253,6 +260,6 @@ return {
 		Styles = { "Stone", "Timber", "Sandstone", "Marble" }, -- one per side
 		Tiers = { 1, 4, 7, 10, 2, 5, 8, 3, 6, 9 }, -- how rich the rooms are furnished, one after the other
 		Breaking = 5, -- parts that take hits
-		OneAway = 24, -- studs in front of the player for "one wall" and "rooms to walk in"
+		OneAway = 30, -- studs in front of the player for "one wall" and "rooms to walk in"
 	},
 }
