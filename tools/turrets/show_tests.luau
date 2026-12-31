@@ -3,6 +3,7 @@
 -- TurretFx, the shows and the real EnemyAnimController. Run from the repo root:
 --   lune run tools/turrets/show_tests.luau        all of it (2 minutes), or in 4 parts at the same time (each half a minute):
 --   for i in 1 2 3 4; do lune run tools/turrets/show_tests.luau $i/4 & done; wait
+--   lune run tools/turrets/show_tests.luau <Id> [Id ...]    G for these turrets only
 --   A. messages: unknown turrets and names are skipped, one bad message doesn't stop the rest
 --   B. the first three shows with their act's messages: no warning, everything comes down again, no Instance made once warm
 --   C. one BulkMoveTo a frame for all turrets; far ones less often, ones out of view not at all
@@ -23,6 +24,9 @@ local Rules = W.Shared("Data", "TurretActRules")
 
 local PART, PARTS = (process.args[1] or "1/1"):match("^(%d+)/(%d+)$")
 PART, PARTS = tonumber(PART), tonumber(PARTS)
+local ONLY = not PART and {} or nil -- (Ids: only their part of G)
+for _, id in ipairs(ONLY and process.args or {}) do ONLY[id] = true end
+PART, PARTS = PART or 1, PARTS or 1
 local pass, fail = 0, 0
 local function check(name, cond, detail)
 	if cond then pass += 1 return end
@@ -386,8 +390,8 @@ do
 	local acts = fs.readDir("src/ServerScriptService/Services/Acts")
 	table.sort(acts)
 	for n, f in ipairs(acts) do
-		if n % PARTS ~= PART % PARTS then continue end -- (each part takes its share of the turrets)
 		local id = f:match("^(%w+)%.lua$")
+		if ONLY and not ONLY[id] or n % PARTS ~= PART % PARTS then continue end -- (each part takes its share of the turrets)
 		local show = fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretShows/" .. id .. ".lua") and W.Require("TurretShows." .. id)
 		if not show then print("(" .. id .. " has an act and no show yet)") continue end
 		for i, high in ipairs({ 9, 0, 9 }) do -- (the third time a lone boss: what does it do with what is too heavy?)

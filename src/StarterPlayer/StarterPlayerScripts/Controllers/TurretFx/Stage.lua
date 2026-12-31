@@ -16,7 +16,8 @@
 --   s:Home(group)         where it would be now had nobody Put it (its shoulder), a CFrame
 --   s:Play(name, seconds, fn(k, s), done)   fn every frame with k from 0 to 1, then done(s). A new one with that name replaces it
 --   s:Later(seconds, fn(s))
---   s:Colour(name, colour)      every part of the model with that Name gets the colour (as its mutation tints it): a chameleon
+--   s:Colour(name, colour, actor, material)   every part of the model with that Name gets the colour (as its mutation tints it): a
+--                chameleon. With an actor (s:Actor): that one's parts, they keep it until painted again. material: optional
 --   s:Point(group, x, y, z)     a point of the model at rest (as in its TurretModels module), where it is in the world now
 --   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
 --   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
@@ -143,13 +144,19 @@ function Stage:Home(group: string): CFrame
 	return (g.Outer and g.Outer.World or self.Hitbox.CFrame) * g.Rel
 end
 
-function Stage:Colour(name: string, colour: Color3)
+function Stage:Colour(name: string, colour: Color3, actor, material)
 	local mutation = self.Model:GetAttribute("Mutation")
+	local function paint(p)
+		p.Color = colour
+		if material then p.Material = material end
+		ItemModels.TintPart(p, mutation)
+	end
+	if actor then
+		for _, e in ipairs(actor.Parts) do if e.Part.Name == name then paint(e.Part) end end
+		return
+	end
 	for _, d in ipairs(self.Model:GetDescendants()) do
-		if d.Name == name and d:IsA("BasePart") then
-			d.Color = colour
-			ItemModels.TintPart(d, mutation)
-		end
+		if d.Name == name and d:IsA("BasePart") then paint(d) end
 	end
 end
 

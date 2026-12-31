@@ -3,7 +3,8 @@
 -- small horde, and everything it sends (messages, attributes, where the monsters are) is shown by the real client code
 -- (world.luau). film.luau uses it for "Real:<Id>", show_tests.luau to check that the act and the show speak the same language.
 --   local step, R = Replay(W, id, { Height = 9 (the wall it stands on, 0 = the ground), Mobs = 24, Health = seconds of its DPS each,
---     Gap = seconds between them, From = Z they come from, Boss = true (the first one is a boss), Mutation, Seed })
+--     Gap = seconds between them, From = Z they come from, Boss = true (the first one is a boss), Mutation, Seed, Wave,
+--     State = "Die=Ruby" (a state of the show the harness can't give: here it has no player's profile) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
@@ -62,7 +63,9 @@ return function(W, id, o)
 		end
 	end
 	local TURRET = { ShowId = true, AimAt = true, AimTime = true, DpsFactor = true }
-	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true }
+	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true,
+		TinyUntil = true, TinyTo = true }
+	local forced, value = (o.State or ""):match("^(%w+)=(%w+)$")
 
 	local mobs, made, start, dead = {}, 0, W.Now, {}
 	function R.Stop()
@@ -105,6 +108,7 @@ return function(W, id, o)
 				table.remove(dead, i)
 			end
 		end
+		if forced then obj.Model:SetAttribute("Act_" .. forced, value) end
 		sync(obj.Model, model, TURRET)
 		for _, b in ipairs(batches) do W.Remote.OnClientEvent:Fire(b[1], b[2]) end
 		table.clear(batches)
