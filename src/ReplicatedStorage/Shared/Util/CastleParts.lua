@@ -31,6 +31,7 @@
 --   CastleParts.Mesh(plan, look, section?) -> solid, glow: the boxes { x, y, z, sx, sy, sz, Color3, [9] = yaw } a mesh of that look
 --     (or only of its section of that number) is merged from, in studs from the look's own corner
 --     CastleParts.Print(plan, look, pause?) -> a number that changes when they change
+--     CastleParts.Remains(cubes, sections, standing, shown, only?, pause?) -> the same of what is left of a broken look
 --   CastleParts.Plain(cubes, k, standing?, shown?, only?) -> the same as few boxes as possible, one per role: when nothing can be
 --     merged (only = just the hidden stones in shown, that a break beside them laid open)
 --     CastleParts.Rough(plan, look) -> the same for a whole look, in studs from the look's own corner
@@ -38,6 +39,7 @@
 --     so that nothing ever floats (see Supports). order.Last = how many of the last ones stay until 0 health
 --     hits = { Vector3 } and carried = { { Min, Max } } (the boxes of what stands on it or hangs on its sides), in studs
 --   CastleParts.Standing(order, healthFrac) -> how many cubes stand (0 only at 0 health)
+--   CastleParts.Stay(cubes, carried) -> order.Last without working out an order
 --   CastleParts.Count(n, last, healthFrac) -> the same from the numbers alone (all cubes, those that stay to the end)
 --   CastleParts.Rise(cubes, standing, pause?) -> the cubes that are missing, in the order they fly back in: from the ground
 --     up. (Worked out once per part; then cubes.Stay = how many stay until 0 health when nothing stands on it)
@@ -325,6 +327,7 @@ local function build(plan, pause)
 		local cos, sin = {}, {}
 		for f, info in pairs(frames) do cos[f], sin[f] = math.cos(info.Yaw), math.sin(info.Yaw) end
 		for i = 1, n do
+			if pause and i % 500 == 0 then pause() end
 			local x, z, f = X[i], Z[i], Stones[Of[i]].F
 			if f then
 				local info, a, b = frames[f], x + 0.5, z + 0.5
@@ -370,7 +373,7 @@ local function build(plan, pause)
 		return false
 	end
 	for i = 1, n do
-		if pause and i % 400 == 0 then pause() end
+		if pause and i % 100 == 0 then pause() end
 		local x, y, z, s = X[i], Y[i], Z[i], Of[i]
 		local k = keyOf(x, y, z) + (Stones[s].F or 0) * PER
 		local hang = Stones[s].Hang
@@ -771,7 +774,8 @@ end
 ---------------------------------------------------------------- what the meshes are merged from
 -- A stone with mortar behind it ends just before the mortar: you can't see that, and the two never cut into each other,
 -- which would cost triangles. But a stone with a free side or back (beside a door, at the end of a wall, a window's screen) shows all of its depth.
-local function meshFrame(cubes, s: number)
+-- standing = its cubes that stand, when some of the part are gone: what one looks into there shows all of its depth too.
+local function meshFrame(cubes, s: number, standing: { [number]: boolean }?)
 	local st = cubes.Stones[s]
 	local ax, ay, az, bx, by, bz = frame(cubes, st, st.X0, st.Y0, st.Z0, st.X1, st.Y1, st.Z1)
 	local front, gap, n, base = Data.Core.Front, 0.01, st.F and NOWHERE or cubes.Cells, (st.F or 0) * PER
@@ -786,7 +790,7 @@ local function meshFrame(cubes, s: number)
 		for way = 1, 6 do
 			if g ~= 0 and way ~= out and not (way == 3 and st.Y0 == 0) then
 				local j = index[key + STEP[way]]
-				if not j or j > 0 and (way + 1) // 2 ~= (out + 1) // 2 and cubes.Stones[cubes.Of[j]].Off[out] > cut then g = 0 end
+				if not j or j > 0 and (standing and not standing[j] or (way + 1) // 2 ~= (out + 1) // 2 and cubes.Stones[cubes.Of[j]].Off[out] > cut) then g = 0 end
 			end
 		end
 		if g == 0 then break end
@@ -844,6 +848,43 @@ function CastleParts.Mesh(plan, look: number, section: number?, pause: (() -> ()
 		table.insert(solid, b)
 	end
 	if pause then pause() end
+	return solid, glow
+end
+
+-- the same for what is left of a look that is broken, or of some of its sections (all of one look), in studs from the middle of the
+-- part: every stone as it is drawn by itself. only = just the hidden stones that a break beside them laid open
+function CastleParts.Remains(cubes, sections: { number }, standing: { [number]: boolean }, shown: { [number]: boolean }, only: boolean?, pause: (() -> ())?)
+	local solid, glow = {}, {}
+	for _, k in ipairs(sections) do
+		for _, s in ipairs(cubes.Sections[k].Stones) do
+			local st = cubes.Stones[s]
+			if st.Hidden and shown[s] or not st.Hidden and not only then
+				local whole = not st.Hidden
+				for i = cubes.First[s], cubes.First[s + 1] - 1 do
+					if not standing[i] then whole = false break end
+				end
+				local list, color = st.Role == "Window" and glow or solid, CastleParts.StoneColor(cubes, s)
+				for _, box in ipairs(whole and { false } or CastleParts.StoneBoxes(cubes, s, standing)) do
+					local x, y, z, sx, sy, sz, yaw
+					if box then
+						x, y, z, sx, sy, sz, yaw = CastleParts.StoneFrame(cubes, s, box)
+					else
+						x, y, z, sx, sy, sz, yaw = meshFrame(cubes, s, standing)
+					end
+					list[#list + 1] = { x, y, z, sx, sy, sz, color, [9] = yaw }
+				end
+			end
+		end
+		if pause then pause() end
+	end
+	if not only then
+		local dark = CastleParts.Color(cubes.Style, "Core", 1)
+		for _, b in ipairs(coreOf(cubes, sections, standing)) do
+			b[7] = dark
+			solid[#solid + 1] = b
+		end
+		if pause then pause() end
+	end
 	return solid, glow
 end
 
@@ -1019,6 +1060,14 @@ local function carriers(cubes, carried, present)
 	return deck, posts
 end
 
+-- how many cubes stay until 0 health: the last rows, and the posts under what stands on it
+function CastleParts.Stay(cubes, carried): number
+	local posts, n = nil, 0
+	if carried and #carried > 0 then _, posts = carriers(cubes, carried) elseif cubes.Stay then return cubes.Stay end
+	for i = 1, cubes.N do if cubes.Last[i] or posts and posts[i] then n += 1 end end
+	return n
+end
+
 function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }?, pause: (() -> ())?)
 	local n = cubes.N
 	local X, Y, Z = cubes.X, cubes.Y, cubes.Z
@@ -1042,6 +1091,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 	end
 	if hits and #hits > 0 then for i = 1, n do far[i] = sqrt(far[i]) end end
 
+	if pause then pause() end
 	-- what each cube rests on: a tree with its roots on the ground. A hanging cube rests on the neighbour farthest from
 	-- the hits, so a ceiling stays with the walls that still stand
 	local rests, reach, seq = table.create(n, 0), table.create(n, -1), table.create(n, 0)
@@ -1107,6 +1157,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 			r += 1
 		end
 	end
+	if pause then pause() end
 	local waiting = {}
 	for i = 1, known and 0 or n do
 		if not standing or standing[i] then
@@ -1133,6 +1184,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 	table.sort(waiting) -- from the bottom up
 	for k, v in ipairs(waiting) do waiting[k] = v % MOST end
 	for r = 0, most do
+		if pause and r % 2 == 1 then pause() end
 		local left = {}
 		for _, i in ipairs(waiting) do
 			local j = under[i]
@@ -1182,6 +1234,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 		end
 		key[i] = v
 	end
+	if pause then pause() end
 	for k = count, 1, -1 do -- nothing goes before what rests on it (whatever rests on a cube comes after it in seq)
 		local i = seq[k]
 		local j = rests[i]
@@ -1192,6 +1245,7 @@ function CastleParts.Order(cubes, hits, carried, standing: { [number]: boolean }
 		local i = seq[k]
 		order[k] = floor(key[i] * 100 + 0.5) * MOST + i
 	end
+	if pause then pause() end
 	table.sort(order)
 	for k = 1, count do order[k] = order[k] % MOST end
 	-- a cube with nothing to rest on any more (it shouldn't happen) goes first
@@ -1216,8 +1270,10 @@ local function riseOrder(cubes, pause)
 		local j = rests[i]
 		if j ~= 0 and t < key[j] + 0.02 then t = key[j] + 0.02 end
 		key[i] = t
+		if pause and k % 1000 == 0 then pause() end
 	end
 	for i = 1, n do list[i] = floor(key[i] * 100 + 0.5) * MOST + i end
+	if pause then pause() end
 	table.sort(list)
 	for i = 1, n do list[i] = list[i] % MOST end
 	return list

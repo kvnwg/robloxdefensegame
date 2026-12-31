@@ -495,7 +495,10 @@ roofs, doorways anywhere along a side, hatches with ladders, bars and lids while
 - **Never half done on screen:** a change is made ready out of sight and shown in one frame (before, a slow phone could show holes for up to 7.5 s).
 - **Meshes:** `tools/castle/bake_looks.luau` in Studio makes about 500 looks (12 to 15 MB, an estimate). What isn't baked is merged on the player's machine.
 - **Tests:** `cube_tests.luau k/10`, `controller_sim.luau k/200` (k = 2 to 56), pictures by `shapes_export`, `castles_export`, `sketch_export`.
-- **Known:** 4,000 to 4,900 parts while a third of a 60-part castle is half broken (being cut); towers and gates are empty inside; bridge legs aren't solid.
+- **Few parts** (commit dd20fc0): only what is being hit is drawn stone by stone, the rest of a broken part is merged again about 2 s after its last hit; parts far away or over the limit crumble in bigger bites
+  (every 2 s, phone 4 s); chips and dust answer every hit at once. 60 parts, a third half broken: at rest 730 parts on Normal, 669 on a phone (was 4,628 and 4,041); six parts being hit 1,580 and 936.
+  Knobs: `Data.CastleParts` `Bake` and `Quality`. ADMIN "Cube test" prints what a merge really takes.
+- **Known:** towers and gates are empty inside (being furnished); bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000).
 
 ### Turrets and castle that work together: the plan (2026-12-31, not built)
 `castle/COMBOS.md`: monsters wear one coat at a time (Burning, Wet, Frosted, Tarred) that another turret sets off; eight special rooms (Kitchen, Forge, Windmill, Storm Spire, Observatory, Water Spout, Ice House, Tar
@@ -559,6 +562,12 @@ of corn, the hens lay along it, set the eggs off). 15 of 54 have their way now. 
   and set it with `bench.luau <Id> -pAll`.
 - **Phone check:** `cockpit_tests.luau` plays every way with a thumb on 844 x 390 and fails when what you play with lies under the menu tiles, the round button or GET OFF.
 - **Name traps** (a show field called `s.Big` stopped every turret show): the list at the end of `docs/design-review/piloting/PLAN.md`.
+
+### Piloting: Giant Cat, Baby Volcano, Hungry Chest (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+The cat runs after your laser dot and pounces when you hold it still; you pat the volcano's back until it burps over the ring; you sit in the chest's mouth, throw three coins as a trail and bite. Rules shared by
+server and client in `Util.PilotTricks` (Cat, Gas, Bite, Trail); big show parts in `TurretFx.CatRun` and `TurretFx.ChestMaw`; numbers in `Act.Pilot` of each turret (`Patience`: seconds of waiting that still count as
+playing, only the chest has it). 18 of 54 have their way now.
+- **Total damage** (`bench -pAll`): idle about 1.5x, average 1.9 to 2.1x, perfect 2.0 to 2.2x. The chest hardly rewards perfect hands (2.13 against 2.09).
 
 ### New turrets, group 3b, second half (2026-12-31, in `src/`, not in Studio yet; D40)
 MoonWinch, LandWhale, FlyingSaucer, StarBear (Cosmic), Playtime (Infinite); pictures and critique: `castle/turrets/group-3b-4.jpg`, `-5.jpg`, `-6.jpg`, `NOTE.md`. 50 of the 54 are
