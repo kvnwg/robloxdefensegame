@@ -220,6 +220,13 @@ do
 	end
 	check(told({ Shape = "Bridge", X = 8, Z = 0, Level = 0, Turn = 0 }, P.Why.Walk), "a bridge at the very corner: no door")
 	check(not told({ Shape = "Bridge", X = 8, Z = 1, Level = 0, Turn = 0 }, P.Why.Walk), "one step in: a door")
+	local spot = R.Join.Spot(st.Plan, "Bridge", 27, 0, 2.25, 0, {}) -- (pointed at that very corner)
+	local bad, look = told({ Shape = "Bridge", X = spot.X, Z = spot.Z, Level = spot.Level, Turn = spot.Turn }, P.Why.Walk)
+	check(spot.X == 8 and spot.Z == 1 and not bad and look.Ok, "pointed at the corner it clicks on a step in, and nothing is said")
+	st = mirror({ { Id = 1, Shape = "Room", X = 0, Z = 0, Level = 0, Turn = 0 }, { Id = 2, Shape = "Wall", X = 8, Z = 0, Level = 0, Turn = 0 } })
+	check(told({ Shape = "Room", X = 0, Z = 0, Level = 1, Turn = 0 }, P.Why.Onto), "a storey put on a tower with a wall flush at its corner: no door onto that wall")
+	st = mirror({ { Id = 1, Shape = "Room", X = 0, Z = 0, Level = 0, Turn = 0 }, { Id = 2, Shape = "Wall", X = 8, Z = 3, Level = 0, Turn = 0 } })
+	check(not told({ Shape = "Room", X = 0, Z = 0, Level = 1, Turn = 0 }, P.Why.Onto), "at the middle of its side: a door, nothing to say")
 	st = mirror({ { Id = 1, Shape = "TowerSquare", X = 0, Z = 0, Level = 0, Turn = 0 }, { Id = 2, Shape = "TowerSquare", X = 6, Z = 0, Level = 0, Turn = 0 },
 		{ Id = 3, Shape = "TowerSquare", X = 0, Z = 6, Level = 0, Turn = 0 }, { Id = 4, Shape = "TowerSquare", X = 6, Z = 6, Level = 0, Turn = 0 } })
 	check(told({ Shape = "TowerRound", X = 2, Z = 2, Level = 1, Turn = 0 }, P.Why.Shaft), "a round tower on four square ones: no ladder")

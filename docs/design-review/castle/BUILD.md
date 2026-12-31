@@ -320,7 +320,7 @@ The old structures still go beside it; the build screen is the next step, so par
   the ghost put into a `Graph.Copy` to show the new doorways before one lets go, `Graph.With` for what would come down.
   Requests: `Build`, `Move`, `Take`, `Look`, `Way`, `Save`, `Put`, `Designs`. RunState `CastleSize`, `CastleUsed`, `CastleTough`; player
   `CastleComing`; the model attributes `CastleId`, `Health`, `MaxHealth`. It has to say where there is no way: a bridge needs to lie at
-  least 2.25 studs from a room's corner to get a door, and a round tower in the middle of four square ones has no room for a
+  least 2.25 studs from a room's corner to get a door (since 2026-12-31 `Join.Spot` puts it there by itself, Part G), and a round tower in the middle of four square ones has no room for a
   ladder. A click on a wall towards the yard opens a door there (`Way`); by itself a yard gets one only when nothing else leads in.
 - **The cubes' looks of the new shapes.** `Draw` knows Wall and Room; it needs the slanted wall, gate, round and square tower,
   bridge and stairs from the same `CastleGrid.Solids`, and has to read `Doors`, `Ladders`, `Holes`, `Bars` and `Keep` (places, not just
@@ -450,3 +450,9 @@ other versions and spoilt ones, keys, gamepad, and that nothing overlaps or is t
 - Rolled things (rings, bells) in their hand don't show.
 
 **Tests** `hands_tests` and `hands_tests touch`: the text there and back, spoilt texts and noise, the server's limits, one and three other players, what is sent and how often, somebody leaves, the end of the run, a saved castle where a friend's part stands.
+
+### A bridge at a room's corner
+A doorway needs 4.5 studs, and the corner post of the room leaves 3 of the bridge's width there, so flush with the corner there was no door, and that is where one points first when joining a tower to a wall. A narrower door would be
+tighter than the 4 studs every way has to have. So **the bridge clicks on a step (2.25 studs) further in by itself**, where the door fits: at rooms, square towers and gates a step in, at a round tower in the middle (`CastleJoin` noDoor,
+`GameConfig.Castle.Snap.NoDoor`). It looks at the storey the bridge leads into, or, while that isn't built yet, at the one below. Who points past the corner still gets it flush, with the line "No door here: move it in a bit".
+A wall that stands flush with a tower's corner stays flush (that is how castles look); a storey put on that tower says "No door onto the walk beside it".
