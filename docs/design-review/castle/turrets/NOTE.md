@@ -292,7 +292,7 @@ yet**, and not heard.
 - **Flicker** (`planes.luau`): put right in Castle Giant, Two Doors and Hungry Chest (straps, teeth); the others are clean.
 
 ## Known
-- A dragon that sits (up to 40 waves) fills the left third of the picture when you stand right behind it. The lane stays free.
+- A big dragon that still sits (its last form before it flies at 50 waves) fills the left third of the picture when you stand right behind it. The lane stays free.
 - Lights and rings keep their real colours on a copy; its lamps show the Copycat's own tier.
 - The Dragon Egg is the only turret that keeps what it has grown when it is picked up. After 50 waves it does up to 1.42 of the DPS on its card; its
   tag shows the DPS of the moment.
