@@ -1,59 +1,16 @@
 --!nocheck
--- luau_math.luau: Vector3 and CFrame written in plain Luau, for tools/anim/controller_sim.luau (its default; --lune-math
--- uses Lune's own).
+-- luau_math.luau: Vector3 and CFrame for tools/anim/controller_sim.luau (its default; --lune-math uses Lune's own).
 -- Lune's Vector3 and CFrame are userdata from Rust: reading pos.X there costs ~0.07 us and a subtraction ~0.19 us,
--- where Roblox's Vector3 is a native Luau value (a few ns). Plain tables come much closer to Roblox's costs, so the
--- controller's own time measured with these says more about what the script profiler will show. Only what the
--- monster animation code and the sim use is here. Conventions follow Roblox: CFrame.Angles(x, y, z) = Rx * Ry * Rz,
--- LookVector = -Z column, UpVector = Y column.
+-- where Roblox's Vector3 is a native Luau value (a few ns). So Vector3 here is Luau's own native `vector` (vector.create:
+-- arithmetic and .X / .Y / .Z cost what they cost in Roblox, no table per value). Its metatable is frozen in Lune, so it
+-- has no .Magnitude, :Dot, .Unit or :Cross: the sim reads those through M.mag / M.dot, and rewrites `(...).Magnitude` and
+-- `(...):Dot(...)` in a controller's source into vector.magnitude / vector.dot (the same work, a native call in Roblox).
+-- CFrame is plain Luau: CFrame.Angles costs ~0.7 us here, several times Roblox's userdata built in C (the sim's
+-- --stub-cframe brackets it from below). Only what the monster animation code and the sim use is here. Conventions
+-- follow Roblox: CFrame.Angles(x, y, z) = Rx * Ry * Rz, LookVector = -Z column, UpVector = Y column.
 local M = {}
 
-local V = {}
-local function dot(a, b)
-	return a.X * b.X + a.Y * b.Y + a.Z * b.Z
-end
-local function cross(a, b)
-	return setmetatable({ X = a.Y * b.Z - a.Z * b.Y, Y = a.Z * b.X - a.X * b.Z, Z = a.X * b.Y - a.Y * b.X }, V)
-end
-V.__index = function(v, k)
-	if k == "Magnitude" then
-		return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
-	elseif k == "Unit" then
-		local m = math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
-		return setmetatable({ X = v.X / m, Y = v.Y / m, Z = v.Z / m }, V)
-	elseif k == "Dot" then
-		return dot -- one function, as Roblox's method (a new closure per call would cost what Roblox doesn't)
-	elseif k == "Cross" then
-		return cross
-	end
-	return nil
-end
-local function vec(x, y, z)
-	return setmetatable({ X = x, Y = y, Z = z }, V)
-end
-V.__add = function(a, b)
-	return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
-end
-V.__sub = function(a, b)
-	return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z)
-end
-V.__mul = function(a, b)
-	if type(a) == "number" then
-		return vec(a * b.X, a * b.Y, a * b.Z)
-	elseif type(b) == "number" then
-		return vec(a.X * b, a.Y * b, a.Z * b)
-	end
-	return vec(a.X * b.X, a.Y * b.Y, a.Z * b.Z)
-end
-V.__div = function(a, b)
-	return vec(a.X / b, a.Y / b, a.Z / b)
-end
-V.__unm = function(a)
-	return vec(-a.X, -a.Y, -a.Z)
-end
-V.__eq = function(a, b)
-	return a.X == b.X and a.Y == b.Y and a.Z == b.Z
-end
+local vec = vector.create
 M.Vector3 = {
 	new = function(x, y, z)
 		return vec(x or 0, y or 0, z or 0)
@@ -64,6 +21,8 @@ M.Vector3 = {
 	yAxis = vec(0, 1, 0),
 	zAxis = vec(0, 0, 1),
 }
+M.mag = vector.magnitude
+M.dot = vector.dot
 
 -- a CFrame: position x, y, z and rotation rows r00..r22
 local C = {}
@@ -89,7 +48,7 @@ C.__index = function(m, k)
 	return nil
 end
 C.__mul = function(a, b)
-	if getmetatable(b) == V then
+	if type(b) == "vector" then
 		return vec(
 			a.r00 * b.X + a.r01 * b.Y + a.r02 * b.Z + a.x,
 			a.r10 * b.X + a.r11 * b.Y + a.r12 * b.Z + a.y,
@@ -126,7 +85,7 @@ end
 M.CFrame = {
 	identity = cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1),
 	new = function(x, y, z)
-		if type(x) == "table" then
+		if type(x) == "vector" then
 			return cf(x.X, x.Y, x.Z, 1, 0, 0, 0, 1, 0, 0, 0, 1)
 		end
 		return cf(x or 0, y or 0, z or 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
@@ -134,9 +93,9 @@ M.CFrame = {
 	Angles = angles,
 	fromEulerAnglesXYZ = angles,
 	lookAt = function(eye, target)
-		local look = (target - eye).Unit
-		local right = look:Cross(vec(0, 1, 0)).Unit
-		local up = right:Cross(look)
+		local look = vector.normalize(target - eye)
+		local right = vector.normalize(vector.cross(look, vec(0, 1, 0)))
+		local up = vector.cross(right, look)
 		return cf(eye.X, eye.Y, eye.Z, right.X, up.X, -look.X, right.Y, up.Y, -look.Y, right.Z, up.Z, -look.Z)
 	end,
 }
