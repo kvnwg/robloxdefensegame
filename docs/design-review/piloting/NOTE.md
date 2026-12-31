@@ -380,6 +380,8 @@ Being on one of these should feel like an event. Films as above.
 | Giant Bathtub | 0.96 | 1.60 / 1.55 / 1.56 | 1.94 / 2.00 / 2.08 | 2.17 / 2.14 / 2.16 |
 | Shrink Lamp | 1.22 | 1.50 / 1.50 / 1.50 | 2.04 / 2.07 / 2.07 | 2.16 / 2.15 / 2.14 |
 | Ghost Train | 1 | 1.49 / 1.52 / 1.50 | 2.04 / 2.04 / 2.07 | 2.11 / 2.11 / 2.17 |
+| Grave Digger | 1.25 | 1.51 / 1.50 / 1.50 | 1.96 / 1.91 / 2.19 | 1.97 / 1.93 / 2.21 |
+| Castle Giant | 1.2 | 1.53 / 1.54 / 1.54 | 1.79 / 2.08 / 2.09 | 2.02 / 2.26 / 2.25 |
 
 ## Wanted Poster: find the bandit
 Again and again somebody in the crowd puts on a black hat and a red mask. Find it and shoot first: both guns go off, ten bullets, with everything your
@@ -468,7 +470,7 @@ two up a little more. After four you read NOW BOTH!: press both and the open han
 - **Snowball Roller:** now and then your ball was up to 10 studs from where the server had it. Two reasons, neither has to do with frame times: what pulls your ball
   over to the server's could push it into a wall, and whoever is inside a wall doesn't meet it any more (yours rolled through, the server's slid along); and with
   the hand turned right round, yours could turn left and the server's right. -> The pull stops at walls and is spread over all frames (before: a jerk 8 times a
-  second), and the ball goes round the way your hand went. 14 runs: 1.4 to 2.4 studs apart at the most (before: 1.9 to 3.7, once 10.4).
+  second), and the ball goes round the way your hand went. 28 runs: 1.3 to 2.4 studs apart at the most (before: 1.9 to 3.7, once 10.4).
 - **Chicken Coop on a phone:** with the corn drawn from in front of the coop to behind it one end was outside of the picture. -> The farther apart the two ends, the
   higher the camera; and no pointer (`PilotAim.Glide`) goes farther back than the lower edge of the picture.
 - **Every way:** a press counts where you pointed when you pressed, also when the next move came in the same frame (`PilotService`).
