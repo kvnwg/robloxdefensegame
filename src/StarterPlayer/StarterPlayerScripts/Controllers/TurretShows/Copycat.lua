@@ -78,10 +78,10 @@ function Show.Setup(s)
 end
 
 ---------------------------------------------------------------- strokes
-local function wash(s, e) -- a stroke goes: it bursts into cubes, or sinks into the grass
+local function wash(s, e, seconds) -- a stroke goes: it bursts into cubes, or sinks into the grass
 	if e.Gone then return end
 	e.Gone = true
-	s:Play("Wash" .. e.No, 0.35, function(k) e.Sink = k end, function()
+	s:Play("Wash" .. e.No, seconds or 0.35, function(k) e.Sink = k end, function()
 		s:Free(e.A)
 		s.Strokes[e.No] = nil
 	end)
@@ -182,11 +182,11 @@ function Show.On.Bucket(s, at, fall)
 		s:Ring(at, s.A.Splash, 0.4, LIGHT[VIOLET], 3)
 		s:Shake(0.8, 0.4, at)
 		s:Sound("CopycatSplash", at)
-		for n, e in pairs(s.Strokes) do -- the picture is finished: it jumps off the ground
-			s:Later(0.06 * n, function()
+		for n, e in pairs(s.Strokes) do -- the picture is finished: it jumps off the ground, one stroke after another (never all their parts at once)
+			s:Later(0.05 + 0.2 * (n - 1), function()
 				if e.Gone or s.Gone then return end
 				for i = 1, 5 do s:Burst(e.From:Lerp(e.To, (i - 0.5) / 5) + UP, { e.Colour, LIGHT[e.Colour] }, 5, { Speed = 20, Size = 0.95, Up = 2, Life = 0.8, Ground = e.From.Y }) end
-				wash(s, e)
+				wash(s, e, 0.2)
 			end)
 		end
 	end)
