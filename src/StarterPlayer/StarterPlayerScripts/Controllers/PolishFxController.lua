@@ -398,8 +398,8 @@ end
 ------------------------------------------------------------------ start
 function PolishFxController:Start()
 	-- Roblox's own health bar and red hurt overlay off: the wave card shows your health and the red edge below is ours
-	-- (D7). Roblox's overlay doubled every hit and flashed whenever max health went down: the wave gamble's loss
-	-- lowers it, so it gave the result away while the coin was still spinning.
+	-- (D7). Roblox's overlay doubled every hit and flashed whenever max health went down, as when a lost wave gamble
+	-- moves the run back.
 	pcall(game:GetService("StarterGui").SetCoreGuiEnabled, game:GetService("StarterGui"), Enum.CoreGuiType.Health, false)
 
 	-- Enemies
@@ -458,8 +458,8 @@ function PolishFxController:Start()
 			local max = hum.MaxHealth
 			if max > 0 then
 				local drop = last - h
-				-- a lower max health (the server sets MaxHealth first, CombatService) is a rescale, not a hit: the wave
-				-- gamble's loss lowers it, and the red flash gave the result away before the coin landed
+				-- a lower max health (the server sets MaxHealth first, CombatService) is a rescale, not a hit: a lost wave
+				-- gamble moves the run back, and your max health with it
 				if drop > 0 and inRun and max >= lastMax - 1e-6 then
 					onPlayerHit(drop / max)
 				end
