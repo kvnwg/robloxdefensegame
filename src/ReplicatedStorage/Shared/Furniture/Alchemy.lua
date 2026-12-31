@@ -56,10 +56,10 @@ return {
 		end,
 	},
 	HerbRack = { -- the third bundle is a bat
-		Mount = "Ceiling", Size = { 12, 7, 4 }, Hold = { 10, 1 }, Sway = true,
+		Mount = "Ceiling", Size = { 12, 6, 4 }, Hold = { 10, 1 }, Sway = true,
 		Draw = function(v)
 			local b = v.box
-			b(1, 6, 1, 1, 1, 1, "wood-1") b(10, 6, 1, 1, 1, 1, "wood-1") b(0, 5, 1, 12, 1, 1, "wood")
+			b(0, 5, 1, 12, 1, 1, "wood")
 			b(1, 4, 1, 1, 1, 1, "straw") b(0, 1, 0, 3, 3, 3, "leaf") b(0, 1, 0, 1, 1, 1, "leaf-1") b(4, 4, 1, 1, 1, 1, "straw") b(3, 2, 1, 2, 2, 2, "purple") b(4, 1, 1, 1, 1, 1, "purple-1")
 			b(6, 2, 0, 2, 3, 2, "soot") b(5, 1, 0, 1, 3, 2, "purple-2") b(8, 1, 0, 1, 3, 2, "purple-2") v.dot(6, 1, 0, "soot") v.dot(7, 1, 0, "soot") v.dot(6, 2, 0, "yellow") v.dot(7, 2, 0, "yellow")
 			b(10, 3, 1, 1, 2, 1, "straw") b(9, 2, 0, 3, 2, 3, "red") b(10, 1, 1, 1, 1, 1, "white")

@@ -165,7 +165,6 @@ local function text(list)
 end
 
 local stats = { rooms = 0, most = 0, boxes = 0, least = 99, bySides = {}, hero = {}, heroOf = {} }
-local shows = {}
 local function check(room, theme, seed, name)
 	local ok, items = pcall(CF.Room, room, theme, seed)
 	if not ok then fail("error", name .. ": " .. tostring(items)) return {} end
@@ -177,7 +176,6 @@ local function check(room, theme, seed, name)
 	for i, it in ipairs(items) do
 		local bs, all, p = boxesOf(it)
 		boxes += #bs
-		shows[it.Id] = (shows[it.Id] or 0) + 1
 		things[i] = { it, bs, all, p }
 		if all[1] < -hx - E or all[4] > hx + E or all[3] < -hz - E or all[6] > hz + E or all[2] < bottom - E or all[5] > top + E then
 			fail("outside the room", name .. ": " .. it.Id)
@@ -398,13 +396,25 @@ for _, all in ipairs({ false, true }) do
 end
 Data.Keep.AllSides = false
 Parts.Cube = 1.5
-do
-	local never = {}
-	for _, id in ipairs(CF.Ids()) do
-		if not shows[id] then never[#never + 1] = id end
+do -- every piece must come: 40 more seeds a theme and tier, only the front open
+	local rooms, seen = 0, {}
+	for _, theme in ipairs(CF.Themes(true)) do
+		for tier = 1, 10 do
+			for seed = 1, 40 do
+				rooms += 1
+				local style = ({ "Timber", "Stone", "Sandstone", "Marble" })[seed % 4 + 1]
+				for _, p in ipairs(CF.Room({ Size = roblox.Vector3.new(12, 9, 12), Wall = 1.5, Floor = 0.75, Style = style, Tier = tier }, theme, FROM * 1000 + seed * 7 + tier)) do
+					seen[p.Id] = (seen[p.Id] or 0) + 1
+				end
+			end
+		end
 	end
-	print("  pieces that never stood in one of them: " .. (#never > 0 and table.concat(never, ", ") or "none"))
-	if #never > 0 and SEEDS > 1 then fail("never in a room", table.concat(never, ", ")) end
+	local never, rare = {}, nil
+	for _, id in ipairs(CF.Ids()) do
+		if not seen[id] then never[#never + 1] = id elseif not rare or seen[id] < seen[rare] then rare = id end
+	end
+	print(("  every piece comes in %d rooms with one door: %s (the rarest: %s, %d times)"):format(rooms, #never == 0 and "yes" or "NO", rare, seen[rare]))
+	if #never > 0 then fail("never in a room", table.concat(never, ", ")) end
 end
 print(("  %d rooms, at most %d pieces and %d boxes (%d triangles); %d worked out twice and in 4 styles"):format(stats.rooms, stats.most, stats.boxes, stats.boxes * 12, twice))
 for sides = 1, 4 do

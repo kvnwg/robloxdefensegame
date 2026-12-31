@@ -33,13 +33,13 @@ return {
 		end,
 	},
 	TowelLadder = {
-		Mount = "Floor", Size = { 8, 14, 4 },
+		Mount = "Floor", Size = { 6, 14, 4 },
 		Draw = function(v)
 			local b = v.box
-			for _, x in ipairs({ 0, 7 }) do b(x, 0, 0, 1, 4, 1, "wood") b(x, 4, 1, 1, 5, 1, "wood") b(x, 9, 2, 1, 5, 1, "wood") end
-			b(1, 3, 0, 6, 1, 1, "wood-1") b(1, 7, 1, 6, 1, 1, "wood-1") b(1, 12, 2, 6, 1, 1, "wood-1")
-			b(1, 8, 1, 4, 5, 1, "cloth") b(1, 9, 1, 4, 1, 1, "white") b(1, 13, 2, 4, 1, 1, "cloth") b(3, 4, 0, 4, 4, 1, "white") b(3, 5, 0, 4, 1, 1, "accent") b(3, 8, 1, 4, 1, 1, "white")
-			b(1, 1, 0, 1, 2, 1, "pink") b(4, 1, 0, 1, 2, 1, "yellow") b(5, 0, 1, 2, 2, 2, "brown") v.dot(5, 2, 1, "sky")
+			for _, x in ipairs({ 0, 5 }) do b(x, 0, 0, 1, 4, 1, "wood") b(x, 4, 1, 1, 5, 1, "wood") b(x, 9, 2, 1, 5, 1, "wood") end
+			b(1, 3, 0, 4, 1, 1, "wood-1") b(1, 7, 1, 4, 1, 1, "wood-1") b(1, 12, 2, 4, 1, 1, "wood-1")
+			b(1, 8, 1, 3, 5, 1, "cloth") b(1, 9, 1, 3, 1, 1, "white") b(1, 13, 2, 3, 1, 1, "cloth") b(2, 4, 0, 3, 4, 1, "white") b(2, 5, 0, 3, 1, 1, "accent") b(2, 8, 1, 3, 1, 1, "white")
+			b(1, 1, 0, 1, 2, 1, "pink") b(3, 0, 1, 2, 2, 2, "yellow") v.dot(3, 2, 1, "orange") b(4, 2, 1, 1, 2, 2, "yellow") v.dot(4, 3, 1, "ink")
 		end,
 	},
 	DuckShelf = { -- strictly by rank

@@ -18,10 +18,10 @@ return {
 		end,
 	},
 	CastlePainting = {
-		Mount = "Wall", Size = { 13, 9, 2 },
+		Mount = "Wall", Size = { 7, 10, 2 },
 		Draw = function(v)
-			frame(v, 13, 9, "trim")
-			v.front(1, 1, 1, { "sssssssssyy", "ssrssssssyy", "ssrssrsssss", "sgggsgssmss", "sgkgggsmmms", "lggkgglmmml", "llllppllvvl" }, { s = "sky", y = "yellow", r = "red", g = "stone+1", k = "ink", m = "purple", l = "green", p = "tan", v = "leaf" })
+			frame(v, 7, 10, "trim")
+			v.front(1, 1, 1, { "syysr", "ryyss", "gsgsg", "ggggg", "gkgkg", "ggggg", "ggkgg", "llpll" }, { s = "sky", y = "yellow", r = "red", g = "stone+1", k = "ink", l = "leaf", p = "tan" })
 		end,
 	},
 	SeaPainting = { -- the ship is fine. The sea is not
@@ -47,10 +47,10 @@ return {
 		end,
 	},
 	Curtains = { -- round the window; they go when a door opens there
-		Mount = "Wall", Size = { 16, 13, 2 }, Window = 4.6, Sway = true,
+		Mount = "Wall", Size = { 12, 8, 2 }, Window = 5.7, Sway = true,
 		Draw = function(v)
-			v.box(0, 12, 0, 16, 1, 1, "wood-1") v.dot(0, 12, 1, "trim") v.dot(15, 12, 1, "trim") v.box(1, 11, 0, 14, 1, 2, "cloth")
-			v.front(1, 0, 1, { "CKCC......CCKC", "CKC........CKC", "CKC........CKC", "CKC........CKC", "CK..........KC", "TT..........TT", "CKC........CKC", "CKC........CKC", "CKC........CKC", "CKC........CKC", "AAA........AAA" }, { C = "cloth", K = "cloth-1", T = "trim", A = "accent" })
+			v.box(0, 7, 0, 12, 1, 1, "wood-1") v.dot(0, 7, 1, "trim") v.dot(11, 7, 1, "trim") v.box(1, 6, 0, 10, 1, 2, "cloth")
+			v.front(1, 0, 1, { "CKC....CKC", "CK......KC", "TT......TT", "CK......KC", "CKC....CKC", "AAA....AAA" }, { C = "cloth", K = "cloth-1", T = "trim", A = "accent" })
 		end,
 	},
 	PartyFlags = {

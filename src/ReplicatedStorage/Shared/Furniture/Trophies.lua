@@ -23,14 +23,14 @@ return {
 		end,
 	},
 	PartyBear = { -- stuffed, but it has not let that spoil the evening
-		Mount = "Floor", Size = { 10, 18, 7 }, Solid = { 1, 0, 1, 8, 14, 6 },
+		Mount = "Floor", Size = { 8, 18, 6 }, Solid = { 0, 0, 0, 8, 14, 6 },
 		Draw = function(v)
 			local b = v.box
-			b(1, 0, 1, 8, 1, 6, "wood-1") b(2, 1, 2, 2, 3, 4, "brown-1") b(6, 1, 2, 2, 3, 4, "brown-1") b(2, 1, 1, 2, 1, 1, "brown-1") b(6, 1, 1, 2, 1, 1, "brown-1")
-			b(2, 4, 2, 6, 6, 4, "brown") b(3, 5, 1, 4, 4, 1, "tan") b(1, 7, 1, 1, 3, 3, "brown") b(8, 7, 1, 1, 3, 3, "brown") b(0, 7, 0, 2, 1, 2, "brown-1") b(8, 7, 0, 2, 1, 2, "brown-1")
-			b(3, 10, 1, 4, 4, 4, "brown") b(4, 10, 0, 2, 2, 1, "tan") v.dot(4, 11, 0, "ink") v.dot(5, 11, 0, "ink") v.dot(3, 12, 1, "ink") v.dot(6, 12, 1, "ink") b(2, 13, 2, 1, 2, 1, "brown") b(7, 13, 2, 1, 2, 1, "brown")
-			b(3, 14, 1, 4, 1, 4, "cloth") b(4, 15, 2, 2, 1, 2, "accent") b(4, 16, 2, 2, 1, 2, "cloth") v.dot(4, 17, 2, "white") v.dot(5, 17, 2, "white")
-			b(0, 8, 0, 3, 1, 3, "trim") b(0, 9, 0, 1, 2, 1, "sky") b(2, 9, 1, 1, 1, 1, "pink") b(3, 9, 1, 4, 1, 1, "red")
+			b(0, 0, 0, 8, 1, 6, "wood-1") b(1, 1, 2, 2, 3, 3, "brown-1") b(5, 1, 2, 2, 3, 3, "brown-1") b(1, 1, 1, 2, 1, 1, "brown-1") b(5, 1, 1, 2, 1, 1, "brown-1")
+			b(1, 4, 2, 6, 6, 4, "brown") b(2, 5, 1, 4, 4, 1, "tan") b(0, 7, 1, 1, 3, 3, "brown") b(7, 7, 1, 1, 3, 3, "brown") b(0, 7, 0, 2, 1, 2, "brown-1") b(6, 7, 0, 2, 1, 2, "brown-1")
+			b(2, 10, 1, 4, 4, 4, "brown") b(3, 10, 0, 2, 2, 1, "tan") v.dot(3, 11, 0, "ink") v.dot(4, 11, 0, "ink") v.dot(2, 12, 1, "ink") v.dot(5, 12, 1, "ink") b(1, 13, 2, 1, 2, 1, "brown") b(6, 13, 2, 1, 2, 1, "brown")
+			b(2, 14, 1, 4, 1, 4, "cloth") b(3, 15, 2, 2, 1, 2, "accent") b(3, 16, 2, 2, 1, 2, "cloth") v.dot(3, 17, 2, "white") v.dot(4, 17, 2, "white")
+			b(0, 8, 0, 2, 1, 2, "trim") b(0, 9, 0, 1, 2, 1, "sky") b(1, 9, 1, 1, 1, 1, "pink") b(2, 9, 1, 4, 1, 1, "red")
 		end,
 	},
 	SlimeMount = { -- the antlers are borrowed

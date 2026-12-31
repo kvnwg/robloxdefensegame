@@ -17,14 +17,14 @@ return {
 		end,
 	},
 	KitchenCounter = { -- a cake with a bite out of it, a fish that has seen better days, a mouse at home in the cupboard
-		Mount = "Floor", Size = { 12, 11, 6 }, Solid = { 0, 0, 0, 12, 7, 6 }, Spot = "Middle", Tops = { { 9, 7, 1, 3, 4 } },
+		Mount = "Floor", Size = { 12, 11, 6 }, Solid = { 0, 0, 0, 12, 7, 6 }, Spot = "Middle", Tops = { { 8, 7, 1, 4, 4 } },
 		Draw = function(v)
 			local b = v.box
 			b(0, 0, 1, 12, 1, 5, "wood-2") b(0, 1, 0, 12, 5, 6, "wood") b(0, 6, 0, 12, 1, 6, "rock+1")
 			b(1, 2, 0, 3, 3, 1, "cloth") b(5, 2, 0, 3, 3, 1, "cloth") b(9, 1, 0, 2, 3, 1, "ink") v.dot(3, 3, 0, "trim") v.dot(5, 3, 0, "trim")
 			v.dot(9, 1, 0, "grey") v.dot(9, 2, 0, "pink") -- the mouse
 			b(0, 7, 1, 5, 1, 4, "white") b(1, 8, 1, 4, 2, 4, "pink") b(1, 10, 1, 4, 1, 4, "white") b(1, 9, 1, 4, 1, 4, "bone") b(3, 8, 1, 2, 3, 2, "brown") v.cut(4, 8, 1, 1, 3, 2) v.cut(3, 10, 1, 1, 1, 2) v.dot(2, 10, 3, "red")
-			b(5, 7, 0, 4, 1, 3, "wood+2") b(5, 8, 1, 3, 1, 1, "sky-1") v.dot(8, 8, 0, "sky-1") v.dot(8, 8, 2, "sky-1") v.dot(5, 8, 1, "ink")
+			b(5, 7, 0, 3, 1, 3, "wood+2") b(5, 8, 1, 2, 1, 1, "sky-1") v.dot(7, 8, 0, "sky-1") v.dot(7, 8, 2, "sky-1") v.dot(5, 8, 1, "ink")
 			b(6, 7, 4, 2, 3, 2, "copper") b(6, 10, 4, 2, 1, 2, "green")
 		end,
 	},
@@ -57,13 +57,13 @@ return {
 		end,
 	},
 	FeastTable = { -- a boar with an apple, a pie, goblets, and a table cloth that has been through things
-		Mount = "Floor", Size = { 13, 11, 8 }, Solid = { 0, 0, 0, 13, 6, 8 }, Spot = "Middle", Tops = { { 0, 6, 2, 3, 4 } }, Island = true,
+		Mount = "Floor", Size = { 13, 11, 8 }, Solid = { 0, 0, 0, 13, 6, 8 }, Spot = "Middle", Tops = { { 0, 6, 2, 4, 4 } }, Island = true,
 		Draw = function(v)
 			local b = v.box
 			v.legs(0, 0, 13, 8, 5, "wood-1") b(0, 5, 0, 13, 1, 8, "wood")
 			b(3, 5, 0, 8, 1, 8, "cloth") b(3, 3, 0, 8, 2, 1, "cloth") v.front(3, 2, 0, { "C.CC.CC." }, { C = "trim" })
 			b(1, 4, 1, 12, 1, 6, "wood-2")
-			b(4, 6, 1, 7, 1, 6, "trim+1") b(5, 7, 2, 5, 3, 4, "brown") b(5, 7, 2, 5, 1, 4, "brown-1") b(3, 7, 3, 2, 2, 2, "brown+1") v.dot(3, 9, 3, "brown") v.dot(3, 9, 4, "brown") b(3, 7, 2, 1, 1, 1, "red") v.dot(4, 9, 2, "ink")
+			b(4, 6, 1, 7, 1, 6, "trim+1") b(6, 7, 2, 4, 3, 4, "brown") b(6, 7, 2, 4, 1, 4, "brown-1") b(4, 7, 3, 2, 2, 2, "brown+1") v.dot(5, 9, 3, "brown") v.dot(5, 9, 4, "brown") b(4, 7, 2, 1, 1, 1, "red") v.dot(5, 8, 2, "ink")
 			b(6, 7, 1, 3, 1, 1, "green") b(10, 7, 5, 1, 1, 1, "green") b(9, 10, 3, 1, 1, 2, "bone")
 			b(11, 6, 1, 2, 1, 3, "tan") b(11, 7, 1, 2, 1, 3, "tan+1") v.dot(12, 7, 2, "red") v.cut(11, 6, 1, 1, 2, 1)
 			b(12, 6, 5, 1, 2, 1, "trim") v.dot(12, 8, 5, "purple") b(11, 6, 6, 1, 3, 1, "white") v.dot(11, 9, 6, "flame")

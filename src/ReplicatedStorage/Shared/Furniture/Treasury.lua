@@ -45,14 +45,14 @@ return {
 		end,
 	},
 	DuckScales = { -- one rubber duck outweighs the lot
-		Mount = "Floor", Size = { 12, 14, 5 }, Solid = { 4, 0, 0, 4, 13, 5 },
+		Mount = "Floor", Size = { 8, 15, 5 }, Solid = { 2, 0, 0, 4, 13, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(4, 0, 0, 4, 1, 5, "wood-1") b(5, 1, 1, 2, 1, 3, "trim") b(5, 2, 2, 2, 9, 1, "trim") b(5, 11, 1, 2, 2, 3, "trim+1") v.dot(5, 13, 2, "red") v.dot(6, 13, 2, "red")
-			b(2, 11, 2, 4, 1, 1, "trim") b(1, 12, 2, 2, 1, 1, "trim") b(6, 10, 2, 3, 1, 1, "trim") b(9, 9, 2, 2, 1, 1, "trim")
-			b(1, 8, 2, 1, 4, 1, "iron") b(10, 5, 2, 1, 4, 1, "iron") b(0, 7, 0, 4, 1, 5, "trim+1") b(8, 4, 0, 4, 1, 5, "trim+1")
-			b(0, 8, 1, 4, 1, 3, "gold") b(0, 9, 1, 1, 1, 2, "gold+1") b(2, 9, 1, 2, 1, 2, "gold+1") v.dot(2, 10, 1, "gold")
-			b(9, 5, 1, 3, 2, 3, "yellow") b(8, 6, 1, 2, 2, 2, "yellow+1") v.dot(8, 7, 0, "ink") b(8, 6, 0, 1, 1, 1, "orange") v.cut(8, 7, 0, 1, 1, 1) v.dot(8, 7, 1, "ink")
+			b(2, 0, 0, 4, 1, 5, "wood-1") b(3, 1, 1, 2, 1, 3, "wood") b(3, 2, 2, 2, 10, 1, "trim") b(3, 12, 1, 2, 2, 3, "trim+1") v.dot(3, 14, 2, "red") v.dot(4, 14, 2, "red")
+			b(1, 13, 2, 2, 1, 1, "trim") b(0, 13, 2, 1, 1, 1, "trim") b(5, 12, 2, 2, 1, 1, "trim") b(6, 11, 2, 2, 1, 1, "trim")
+			b(1, 9, 3, 1, 4, 1, "iron") b(6, 6, 3, 1, 5, 1, "iron") b(0, 8, 0, 3, 1, 5, "trim+1") b(5, 5, 0, 3, 1, 5, "trim+1")
+			b(0, 9, 1, 3, 1, 2, "gold") b(0, 10, 1, 1, 1, 1, "gold+1") b(2, 10, 2, 1, 1, 1, "gold+1")
+			b(5, 6, 0, 3, 2, 3, "yellow") b(5, 8, 0, 3, 2, 2, "yellow+1") v.dot(5, 9, 0, "ink") v.dot(7, 9, 0, "ink") v.dot(6, 8, 0, "orange")
 		end,
 	},
 	VaultDoor = { -- a safe in the wall. The door has been open since lunch

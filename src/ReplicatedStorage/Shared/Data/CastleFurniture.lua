@@ -111,7 +111,7 @@ return {
 			Hero = { "FeastTable" }, Key = { "OgreChair", "CakeCart", "SkeletonWaiter", "BreadBasket" }, Fill = { "BottleRack", "RoyalGong", "CheeseCupboard", { "Gramophone", 5 } },
 			Wall = { "BoarMount", "GiantFork", "ServantBell", "PartyFlags" },
 			Ceiling = { { "BoneChandelier", 4, 8 }, { "WheelChandelier", 1, 3 }, { "GoldChandelier", 4, 7 }, { "PaperDragon", 3, 6 }, { "UpsideTea", 8, 10 } }, Rug = { "CheckRug", "RoyalCarpet" },
-			Top = { "HalfCake", "Teapot", "FruitBowl", "MugWithFace" },
+			Top = { "HalfCake", "Teapot", "FruitBowl", "SleepyCat" },
 		},
 		Library = {
 			Name = "Library",
@@ -149,7 +149,7 @@ return {
 		},
 		Music = {
 			Name = "Music room",
-			Hero = { "SkeletonPiano", { "PipeOrgan", 6, 10 } }, Key = { "Harp", "DrumKit", "Gramophone", "TubaPlant" }, Fill = { "ReadingChair", "HornStand", "RoyalGong", "HeroBust" },
+			Hero = { "SkeletonPiano", { "DrumKit", 1, 5 }, { "PipeOrgan", 6, 10 } }, Key = { "Harp", "Gramophone", "TubaPlant" }, Fill = { "ReadingChair", "HornStand", "RoyalGong", "HeroBust" },
 			Wall = { "LuteWall", "TheatreMasks", "Curtains", "PartyFlags" }, Ceiling = { { "PaperDragon", 1, 8 }, { "WheelChandelier", 1, 4 }, { "GoldChandelier", 4, 8 }, { "LittleGalaxy", 9, 10 } }, Rug = { "RoundRug", "CheckRug" },
 		},
 		Garden = {
@@ -160,7 +160,7 @@ return {
 		Throne = {
 			Name = "Throne room",
 			Hero = { "FrogThrone" }, Key = { "HornStand", "CrownCushion", "ArmourStand" }, Fill = { "RoyalGong", "GemPedestal", { "Harp", 4 } },
-			Wall = { "RoyalBanner", "Curtains", "SlimePortrait" }, Ceiling = { { "WheelChandelier", 1, 2 }, { "GoldChandelier", 3, 8 }, { "LittleGalaxy", 9, 10 } }, Rug = { "RoyalCarpet" },
+			Wall = { "RoyalBanner", "Curtains", "SlimePortrait", "CastlePainting" }, Ceiling = { { "WheelChandelier", 1, 2 }, { "GoldChandelier", 3, 8 }, { "LittleGalaxy", 9, 10 } }, Rug = { "RoyalCarpet" },
 		},
 		Bath = {
 			Name = "Bath",

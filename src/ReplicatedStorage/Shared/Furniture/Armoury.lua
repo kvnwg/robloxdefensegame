@@ -58,13 +58,10 @@ return {
 		end,
 	},
 	ShieldWall = {
-		Mount = "Wall", Size = { 11, 11, 2 },
+		Mount = "Wall", Size = { 7, 11, 3 },
 		Draw = function(v)
-			v.front(0, 0, 1, {
-				"s.........s", "ss.......ss", ".ss.....ss.", "..ss...ss..", "...ss.ss...", "....sss....", "...ss.ss...", ".t.s...s.t.", "..t.....t..", ".w.t...t.w.", "w.........w",
-			}, { s = "steel+1", t = "trim", w = "wood-1" })
-			v.front(2, 2, 0, { "TTTTTTT", "TCCACCT", "TCCACCT", "TAAAAAT", "TCCACCT", ".TCACT.", "..TTT.." }, { T = "trim", C = "cloth", A = "accent" })
-			v.box(3, 2, 1, 5, 7, 1, "wood-1")
+			v.front(0, 0, 2, { "ss...ss", "sss.sss", "ss...ss", ".w...w.", "..w.w..", "...w...", "..w.w..", ".w...w.", ".w...w.", "w.....w", "t.....t" }, { s = "steel+1", t = "trim", w = "wood" })
+			v.front(1, 2, 1, { ".TTT.", "TCCCT", "TCCCT", "TCCCT", ".TTT." }, { T = "trim", C = "cloth" }) v.front(1, 2, 0, { ".....", "..A..", ".ATA.", "..A..", "....." }, { T = "trim+1", A = "accent" })
 		end,
 	},
 	HelmetShelf = { -- a knight's, a raider's, and the cook's best saucepan

@@ -55,10 +55,10 @@ return {
 		end,
 	},
 	StarMobile = { -- sheep, moon, sheep, star
-		Mount = "Ceiling", Size = { 10, 7, 10 }, Hold = { 1, 1 }, Sway = true,
+		Mount = "Ceiling", Size = { 10, 6, 10 }, Hold = { 1, 1 }, Sway = true,
 		Draw = function(v)
 			local b = v.box
-			b(4, 5, 4, 1, 2, 1, "white") b(0, 5, 4, 10, 1, 1, "wood+1") b(4, 5, 0, 1, 1, 10, "wood+1")
+			b(0, 5, 4, 10, 1, 1, "wood+1") b(4, 5, 0, 1, 1, 10, "wood+1") b(4, 5, 4, 1, 1, 1, "white")
 			v.dot(0, 4, 4, "white") b(0, 2, 3, 2, 2, 3, "white") v.dot(0, 3, 3, "ink") v.dot(9, 4, 4, "white") b(8, 2, 3, 2, 2, 3, "white") v.dot(9, 3, 3, "ink")
 			v.dot(4, 4, 0, "white") v.front(3, 1, 0, { ".mm", "mm.", ".mm" }, { m = "star" }) v.dot(4, 4, 9, "white") b(3, 2, 9, 3, 1, 1, "flame") b(4, 1, 9, 1, 3, 1, "flame") b(4, 3, 4, 1, 2, 1, "white") b(4, 2, 4, 1, 1, 1, "cloth")
 		end,
