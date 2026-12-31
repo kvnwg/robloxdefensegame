@@ -63,17 +63,19 @@ function TurretRules.CopyOf(item, host)
 	return copy
 end
 
--- An act that hits n different monsters deals this times the seconds it spends: Low for one, High from Act.Full on.
-function TurretRules.Factor(n: number, full: number?): number
+-- An act that hits n different monsters deals this times the seconds it spends: Low for one, High from Act.Full on. most: never more
+-- than this (a turret that is piloted, Act.Pilot.Crowd).
+function TurretRules.Factor(n: number, full: number?, most: number?): number
 	local P = Rules.Purse
-	if not full or full <= 1 then return P.High end
-	return P.Low + (P.High - P.Low) * math.clamp((n - 1) / (full - 1), 0, 1)
+	local f = P.High
+	if full and full > 1 then f = P.Low + (P.High - P.Low) * math.clamp((n - 1) / (full - 1), 0, 1) end
+	return most and math.min(f, most) or f
 end
 
 -- The same for something that hits its monsters one after another (a rolling boulder): what the n-th one gets, so that after
 -- any number of equal hits their sum is n x Factor(n).
-function TurretRules.NextFactor(n: number, full: number?): number
-	return n * TurretRules.Factor(n, full) - (n - 1) * TurretRules.Factor(n - 1, full)
+function TurretRules.NextFactor(n: number, full: number?, most: number?): number
+	return n * TurretRules.Factor(n, full, most) - (n - 1) * TurretRules.Factor(n - 1, full, most)
 end
 
 -- the most one hit may do to one monster, in seconds of the turret's DPS

@@ -1,13 +1,19 @@
 -- CastleGhost: what the build screen draws at the castle (helper, no Start; castle step 2, docs/design-review/castle/BUILD.md
 -- part G). Only on this player's screen, in workspace.ClientBuild. Colours: UIKit.T; numbers: Data.CastleBuild Ghost and Land.
 --
---   Boxes(shape, cuts, style?) -> { { Kind, CFrame, Size, Color } }   a part as few boxes in the space of its cells (the pictures on
---       the shelf too): what is solid of it while GameConfig.Castle.Plain, else like the real one (Util.CastleSketch).
+--   Boxes(shape, cuts, style?, most?) -> { { Kind, CFrame, Size, Color } }   a part as few boxes in the space of its cells (the pictures on
+--       the shelf too): what is solid of it while GameConfig.Castle.Plain, else like the real one (Util.CastleSketch), at most `most` boxes.
 --       CastleGhost.Draw = function(part, cuts) -> such a list or nil: other ones for the part in your hand
 --       CastleGhost.Body = function(model, name, on) -> Model or nil: what is drawn of a part, to be lit (name = who wants it; on =
 --       false: no longer). Whoever draws the castle in cubes sets it, as they don't hang in the model
 --   Parts(list)         the parts in your hand: { { Part, Cuts?, Ok } }: green where they go, red where they can't. They slide
 --                       there; new ones of a row come out of their middle. nil: none
+--   Design(list?, quarters)     a saved castle over its place: { { Part (as saved, not turned), State = "Good", "Later", "Bad" or nil (not
+--                       drawn), Bare = something stands on it } }, all of it turned round the middle of the map. Its parts come up in this
+--                       order; it swings when the quarters change. nil: none
+--   Other(key, color, list?)     what another player has in their hand ({ parts }), in that colour, faint; one part slides. nil: nothing
+--   OtherAt(key) -> Vector3 or nil      the point over the middle of it (over several parts: as high as they are on average)
+--   Rough(shape, bare) -> boxes like Boxes, only a few: the outside, no doorways; bare: nothing round its roof
 --   Ways(info?)         { New, Gone, None } of CastlePreview.Ways, with info.Ways: frames of the doorways and ladders that will come
 --                       (teal), of those that close (red), a cross where one could expect a way and there is none (amber)
 --   Pegs(list?)         CastlePreview.Pegs: where turrets can hang
@@ -47,8 +53,8 @@ end
 ---------------------------------------------------------------- BOXES
 
 local WOOD, PATH = Color3.fromHex("8A6238"), Color3.fromHex("6D6A72")
-function CastleGhost.Boxes(shape, cuts, style)
-	if not GameConfig.Castle.Plain then return Sketch.Of(shape, style, cuts) end
+function CastleGhost.Boxes(shape, cuts, style, most)
+	if not GameConfig.Castle.Plain then return Sketch.Of(shape, style, cuts, most) end
 	local base = B.Plain[shape]
 	local col = Color3.fromRGB(base[1], base[2], base[3])
 	local list = {}
@@ -64,9 +70,62 @@ local function boxesOf(part, cuts)
 	return CastleGhost.Draw and CastleGhost.Draw(part, cuts) or CastleGhost.Boxes(part.Shape, cuts, part.Style)
 end
 
+-- the outside of a shape in a few boxes
+local rough = {}
+function CastleGhost.Rough(shape, bare)
+	local key = shape .. (bare and "-" or "")
+	if rough[key] then return rough[key] end
+	local S = B.Shapes[shape]
+	local high = B.Rows * CUBE
+	local plain = GameConfig.Castle.Plain
+	local all, list = CastleGhost.Boxes(shape, nil, nil, 12), {}
+	local function box(at, size, color) table.insert(list, { Kind = "Solid", CFrame = at, Size = size, Color = color }) end
+	if not plain then
+		list = all
+	elseif S.Body == "Slant" then
+		local one = { Shape = shape, X = 0, Z = 0, Level = 0, Turn = 0 }
+		local cf, size = Body.Hitbox(one)
+		local mid = Body.Cells(one):ToObjectSpace(cf)
+		box(mid, size, all[1].Color)
+		for _, side in ipairs({ -1, 1 }) do
+			box(mid * CFrame.new(0, high / 2 + CUBE * 1.5, side * (size.Z - CUBE) / 2), Vector3.new(size.X, CUBE * 3, CUBE), all[1].Color:Lerp(WHITE, 0.22))
+		end
+	else
+		for _, b in ipairs(all) do
+			local round = b.CFrame.Y > high / 2
+			if (S.Body == "Hollow" or S.Body == "Round") and not S.Gate then
+				if round then
+					table.insert(list, b)
+				elseif b.CFrame.Y < 0 and b.Size.Y < 1 then -- (its floor, as high as all of it)
+					box(CFrame.new(b.CFrame.X, 0, b.CFrame.Z), Vector3.new(b.Size.X, high, b.Size.Z), b.Color)
+				end
+			else
+				table.insert(list, b)
+			end
+		end
+	end
+	if bare then
+		for i = #list, 1, -1 do if list[i].CFrame.Y > high / 2 then table.remove(list, i) end end
+	end
+	rough[key] = list
+	return list
+end
+
 ---------------------------------------------------------------- PARTS TO DRAW WITH
 
 local root, folders, anchor
+local function group(name, color, look) -- what goes in there gets that colour and one line round all of it
+	local m = Instance.new("Model")
+	m.Name = tostring(name)
+	local h = Instance.new("Highlight")
+	h.FillColor, h.OutlineColor = color, color:Lerp(WHITE, look.Pale or 0.35)
+	h.FillTransparency, h.OutlineTransparency = look.Fill, look.Line or 0
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.Adornee, h.Enabled = m, false
+	h.Parent = m
+	m.Parent = root
+	folders[name] = { Model = m, Light = h, Color = color, Look = look }
+end
 local function open()
 	if root and root.Parent then return end
 	local f = workspace:FindFirstChild("ClientBuild")
@@ -78,18 +137,7 @@ local function open()
 	root = Instance.new("Folder")
 	root.Name = "Castle"
 	folders = {}
-	for name, color in pairs({ Good = C.Green, Bad = C.Red }) do
-		local m = Instance.new("Model")
-		m.Name = name
-		local h = Instance.new("Highlight")
-		h.FillColor, h.OutlineColor = color, color:Lerp(WHITE, 0.35)
-		h.FillTransparency, h.OutlineTransparency = G[name].Fill, 0
-		h.DepthMode = Enum.HighlightDepthMode.Occluded
-		h.Adornee, h.Enabled = m, false
-		h.Parent = m
-		m.Parent = root
-		folders[name] = { Model = m, Light = h, Color = color, Look = G[name] }
-	end
+	for name, color in pairs({ Good = C.Green, Bad = C.Red, Later = WHITE }) do group(name, color, G[name]) end
 	anchor = Instance.new("Part") -- (what the frames hang on: they are drawn over everything)
 	anchor.Name, anchor.Transparency, anchor.Anchored = "Frames", 1, true
 	anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = false, false, false
@@ -132,7 +180,7 @@ end
 local function sigOf(part, cuts) return part.Shape .. (part.Style or "") .. text(cuts) end
 
 local function dress(b) -- its boxes, in its colours
-	local f = folders[b.Ok and "Good" or "Bad"]
+	local f = folders[b.State or b.Ok and "Good" or "Bad"]
 	for i, box in ipairs(b.Boxes) do
 		local p = b.Parts[i]
 		if p and (p.ClassName == "WedgePart") ~= (box.Kind == "Wedge") then
@@ -190,12 +238,11 @@ local function drop(b)
 end
 
 local function lights()
-	local good, bad = false, false
-	for _, b in ipairs(hand) do
-		if b.Ok then good = true else bad = true end
+	for _, f in pairs(folders) do
+		local any = false
+		for _, m in ipairs(f.Model:GetChildren()) do if m:IsA("BasePart") then any = true break end end
+		if f.Light.Enabled ~= any then f.Light.Enabled = any end
 	end
-	for _, m in ipairs(folders.Bad.Model:GetChildren()) do if m:IsA("BasePart") then bad = true break end end
-	folders.Good.Light.Enabled, folders.Bad.Light.Enabled = good, bad
 end
 
 local function samePlace(a, b) return a.X == b.X and a.Z == b.Z and a.Level == b.Level and a.Turn == b.Turn and a.Shape == b.Shape end
@@ -231,6 +278,140 @@ function CastleGhost.Parts(list)
 	end
 	for _, b in pairs(was) do drop(b) end
 	lights()
+end
+
+---------------------------------------------------------------- A SAVED CASTLE
+
+local whole = nil -- { Bodies = { [i] = body }, Angle, From, To, Age }
+local D = BUILD.Design
+function CastleGhost.Design(list, quarters)
+	if not list then
+		for _, b in pairs(whole and whole.Bodies or {}) do drop(b) end
+		if whole then lights() end
+		whole = nil
+		return
+	end
+	open()
+	local to = quarters * math.pi / 2
+	if not whole then
+		whole = { Bodies = {}, Angle = to, From = to, To = to, Age = 0, Late = 0 }
+	elseif whole.To ~= to then
+		-- (the shorter way round, on from where it is)
+		local by = (to - whole.Angle + math.pi) % (2 * math.pi) - math.pi
+		whole.From, whole.To, whole.Age, whole.Angle = to - by, to, 0, to - by
+	end
+	local was, late = whole.Bodies, 0
+	whole.Bodies = {}
+	for i, e in ipairs(list) do
+		if e.State then
+			local b
+			for k, o in pairs(was) do
+				if samePlace(o.Part, e.Part) then
+					b = o
+					was[k] = nil
+					break
+				end
+			end
+			if not b then
+				b = { Part = e.Part, Parts = {}, Age = -late * D.Each, State = e.State, Boxes = CastleGhost.Rough(e.Part.Shape, e.Bare), Scaled = true, High = B.Rows * CUBE, Home = Body.Cells(e.Part) }
+				late += 1
+			elseif b.State ~= e.State then
+				b.State = e.State
+				if #b.Parts > 0 then dress(b) end
+			end
+			whole.Bodies[i] = b
+		end
+	end
+	for _, b in pairs(was) do drop(b) end
+	lights()
+end
+
+local function stepDesign(dt)
+	local turns = whole.Angle ~= whole.To
+	if turns then
+		whole.Age += dt
+		local k = math.min(whole.Age / D.Swing, 1)
+		whole.Angle = k >= 1 and whole.To or whole.From + (whole.To - whole.From) * back(k)
+	end
+	local round, new = CFrame.Angles(0, whole.Angle, 0), false
+	for _, b in pairs(whole.Bodies) do
+		b.Age += dt
+		if b.Age >= 0 then
+			if #b.Parts == 0 then
+				dress(b)
+				new = true
+			end
+			if turns or not b.Still then
+				local k = math.clamp(b.Age / G.Grow, 0, 1)
+				b.Still = k >= 1
+				lay(b, round * b.Home, k >= 1 and 1 or G.From + (1 - G.From) * back(k))
+			end
+		end
+	end
+	if new then lights() end
+end
+
+local others = {} -- [key] = { bodies }
+function CastleGhost.Other(key, color, list)
+	local was = others[key] or {}
+	if not list or #list == 0 then
+		for _, b in ipairs(was) do drop(b) end
+		others[key] = nil
+		if folders then lights() end
+		return
+	end
+	open()
+	if not folders[key] or folders[key].Color ~= color then
+		if folders[key] then
+			for _, b in ipairs(was) do drop(b) end
+			was = {}
+			folders[key].Model:Destroy()
+		end
+		group(key, color, G.Other)
+	end
+	local now, one = {}, #list == 1 and #was == 1 and was[1].Part.Shape == list[1].Shape
+	for i, part in ipairs(list) do
+		local b
+		for k, o in pairs(was) do
+			if one or samePlace(o.Part, part) then
+				b = o
+				was[k] = nil
+				break
+			end
+		end
+		if not b then
+			b = { Parts = {}, Age = 0, State = key, Boxes = CastleGhost.Rough(part.Shape), Scaled = true, High = B.Rows * CUBE }
+			dress(b)
+		end
+		b.Part, b.Home, b.Still = part, Body.Cells(part), false
+		b.CF = one and b.CF or b.Home
+		now[i] = b
+	end
+	for _, b in pairs(was) do drop(b) end
+	others[key] = now
+	lights()
+end
+function CastleGhost.OtherAt(key)
+	local list = others[key]
+	if not list then return nil end
+	local x, z, top = 0, 0, 0
+	for _, b in ipairs(list) do
+		x += b.CF.X / #list
+		z += b.CF.Z / #list
+		top += (b.CF.Y + b.High / 2) / #list
+	end
+	return Vector3.new(x, top + 2, z)
+end
+local function stepOther(list, dt)
+	for _, b in ipairs(list) do
+		if not b.Still then
+			b.Age += dt
+			b.CF = b.CF:Lerp(b.Home, 1 - math.exp(-dt * 3.2 / G.Other.Slide))
+			local k = math.clamp(b.Age / G.Grow, 0, 1)
+			if k >= 1 and (b.CF.Position - b.Home.Position).Magnitude < 0.03 and b.CF.LookVector:Dot(b.Home.LookVector) > 0.9999 then b.CF, b.Still = b.Home, true end
+			lay(b, b.CF, k >= 1 and 1 or G.From + (1 - G.From) * back(k))
+		end
+	end
 end
 
 ---------------------------------------------------------------- FRAMES, MARKS
@@ -518,6 +699,14 @@ function CastleGhost.Step(dt)
 		local k = math.clamp(b.Age / G.Grow, 0, 1)
 		lay(b, b.CF, k >= 1 and 1 or G.From + (1 - G.From) * back(k))
 	end
+	if whole then
+		any = true
+		stepDesign(dt)
+	end
+	for _, list in pairs(others) do
+		any = true
+		stepOther(list, dt)
+	end
 	for i = #landings, 1, -1 do
 		any = true
 		if stepLanding(landings[i], dt) then
@@ -555,6 +744,7 @@ end
 function CastleGhost.Clear()
 	if not root then return end
 	CastleGhost.Parts(nil)
+	CastleGhost.Design(nil)
 	for _, name in ipairs({ "Ways", "Pegs", "Marks" }) do clear(name) end
 	CastleGhost.Point(nil)
 	CastleGhost.Down(nil)

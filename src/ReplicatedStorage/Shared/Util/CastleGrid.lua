@@ -16,6 +16,7 @@
 --   Box(part) -> x0, y0, z0, x1, y1, z1                   studs
 --   WorldSide(side, turn), LocalSide(side, turn)          a side of the shape <-> the side of the world it looks to
 --   ToWorld(part, x, z) -> X, Z   ToLocal(part, X, Z)     cells of the shape <-> cells of the world (points, not cubes)
+--   DoorRange(part, side) -> a, b                         the cells along a side of the world a doorway may take, or nil
 --   Outer(shape, cx, cz), Inner(shape, cx, cz)            is this cube column (0-based) inside its walls / in its room?
 --   Solids(shape, cuts) -> { box }                        what is solid, in cubes in the shape's own space:
 --       box = { x0, y0, z0, x1, y1, z1, Yaw = radians about its middle?, Ramp = true (up towards +z)?, Rail = true? }
@@ -76,6 +77,22 @@ function CastleGrid.ToWorld(part, x, z)
 	local c = B.Shapes[part.Shape].Cells
 	local a, b = turned(x, z, c[1], c[3], part.Turn)
 	return part.X * STEP + a, part.Z * STEP + b
+end
+
+function CastleGrid.DoorRange(part, side)
+	local S = B.Shapes[part.Shape]
+	local own = CastleGrid.LocalSide(side, part.Turn)
+	local r = S.Doors and S.Doors[own]
+	if not r then return nil end
+	local w, d = S.Cells[1], S.Cells[3]
+	local function point(a)
+		local x, z = a, a
+		if own == 1 then z = 0 elseif own == 3 then z = d elseif own == 2 then x = w else x = 0 end
+		local wx, wz = CastleGrid.ToWorld(part, x, z)
+		return (side == 1 or side == 3) and wx or wz
+	end
+	local a, b = point(r[1]), point(r[2])
+	return math.min(a, b), math.max(a, b)
 end
 
 function CastleGrid.ToLocal(part, x, z)

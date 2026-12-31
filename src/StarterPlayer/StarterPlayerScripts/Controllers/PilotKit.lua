@@ -4,8 +4,9 @@
 -- sticks, A / D), the button, the sending (Services.PilotService) and the screen (PilotHud); the way says what they mean.
 --
 -- A way: { Start(k), Step(k, dt) -> camera CFrame, field of view, the point that must stay in sight; Press(k), Release(k, held), Stop(k),
+--   Since(k) -> seconds (when a press is about a moment: how long ago what you see began; the server's Press gets it),
 --   On = { <Show message> = fn(k, args...) } }   On gets the server's messages for this turret first; true = "I have shown that already"
--- What it works with, k:
+-- What it works with, k (a way keeps its own things in it too, but not under the kit's names: see k = setmetatable below):
 --   k.S, k.Show        the turret's stage (TurretFx.Stage) and its show module; k.A, k.P = Item.Act and Act.Pilot; k.Foot, k.Scale
 --   k.Yaw, k.Pitch     where you look (radians; Pitch 0 = level); k.Lever = -1 to 1; k.X, k.Y = the pointer the server gets:
 --                      Yaw and Lever set it by themselves, for Pointer = "Point" the way says k:Point(x, z) (studs from its foot)
@@ -16,8 +17,13 @@
 --   k:Cut(seconds)     the camera goes over from where it is to what Step says from now on in so many seconds
 --   k:Aim(point)       the gun turns there with your hand, not a moment later when the server says so
 --   k:Label(text)      the button does something else now ("JUMP" instead of "SNAP"); nil: Act.Pilot.Keys.Button again
---   k:Word(text, colour, big), k:Sound(name, { Volume, Speed }), k:Buzz(name)
+--   k:Word(text, colour, big, at)  at = a point of the world it hangs over (nil: where the way has room for its words); k:Sound(name, { Volume, Speed }), k:Buzz(name)
+--   k:Meter(value, from, to, at)  something to keep in balance: an upright gauge beside at, gold from from to to (0 to 1); nil: away
 --   k:Monsters()       those there are now: { { Position, R }, ... } (10 times a second); k:Wall(x, y, z, dx, dz, max, r) -> studs, normal
+--   k:Count(at, r)     how many of them are within r studs of a point of the ground
+--   k:Over(CAM)        the usual view: from behind and over the turret (Camera Back, Up, Side), looking where Yaw and Pitch say -> its CFrame,
+--                      and the place on the ground in the middle of it, never past the turret's range (also k.Spot)
+--   k:Lane(CAM, back)  another one, for what goes straight out: along Yaw, looking down at the lane CAM.Ahead studs out, however high it stands
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -171,7 +177,7 @@ function PilotKit.Button(down: boolean)
 		k:Let()
 	elseif not k.Held and not menuOpen() and not cutsceneUp() then
 		k.Held, k.HeldAt = true, os.clock()
-		k:_button(true)
+		k:_button(true, safe(k, "Since", k.Way.Since, k))
 		PilotHud.Press(true)
 		safe(k, "Press", k.Way.Press, k)
 	end
@@ -209,8 +215,13 @@ function Kit:Aim(point: Vector3)
 	TurretAimController.PoseNow(self.Model, self.Dt)
 end
 
-function Kit:Word(text: string, colour, big: boolean?)
-	PilotHud.Word(text, colour or C.Gold, big)
+-- a gauge beside a point of the world: value 0 to 1, gold from `from` to `to`; nil: away
+function Kit:Meter(value: number?, from: number?, to: number?, at: Vector3?)
+	PilotHud.Meter(value, from, to, at)
+end
+
+function Kit:Word(text: string, colour, big: boolean?, at: Vector3?)
+	PilotHud.Word(text, colour or C.Gold, big, at)
 end
 
 function Kit:Label(text: string?)
@@ -238,6 +249,40 @@ function Kit:Monsters()
 		end
 	end
 	return self.List
+end
+
+function Kit:Count(at: Vector3, r: number): number
+	local n = 0
+	for _, m in ipairs(self:Monsters()) do
+		local dx, dz = m.Position.X - at.X, m.Position.Z - at.Z
+		if dx * dx + dz * dz <= (r + m.R) ^ 2 then n += 1 end
+	end
+	return n
+end
+
+function Kit:Over(view): (CFrame, Vector3)
+	local foot, k = self.Foot, self.Scale
+	local dir = PilotMath.Dir(self.Yaw)
+	local eye = foot - dir * (view.Back * k) + Vector3.new(-dir.Z, 0, dir.X) * ((view.Side or 0) * k) + Vector3.new(0, view.Up * k, 0)
+	local cf = (CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles(self.Pitch, 0, 0)).Rotation + eye
+	local look = cf.LookVector
+	local x, z = look.X * 1e3, look.Z * 1e3
+	if look.Y < -0.01 then
+		local far = (eye.Y - (self.Spot and self.Spot.Y or self.S:Ground(foot.X, foot.Z).Y)) / -look.Y
+		x, z = eye.X + look.X * far - foot.X, eye.Z + look.Z * far - foot.Z
+	end
+	local far = math.sqrt(x * x + z * z)
+	if far > self.Range then x, z = x * self.Range / far, z * self.Range / far end
+	self.Spot = self.S:Ground(foot.X + x, foot.Z + z)
+	return cf, self.Spot
+end
+
+function Kit:Lane(view, back: number?): CFrame
+	local foot, k, dir = self.Foot, self.Scale, PilotMath.Dir(self.Yaw)
+	local side = Vector3.new(-dir.Z, 0, dir.X) * ((view.Side or 0) * k)
+	local far = foot + dir * view.Ahead + side * 0.3
+	local eye = foot - dir * ((view.Back + (back or 0)) * k) + side + Vector3.new(0, view.Up * k, 0)
+	return CFrame.lookAt(eye, self.S:Ground(far.X, far.Z)) * CFrame.Angles((self.Pitch - math.rad(-24)) * 0.5, 0, 0)
 end
 
 function Kit:Wall(x: number, y: number, z: number, dx: number, dz: number, max: number, r: number): (number?, number?, number?)
@@ -342,6 +387,7 @@ local function step(dt: number)
 	k.Last, k.LastFov = cf, fov
 	cam.CFrame = cf * CFrame.new(0, 0, k.KickZ) * CFrame.Angles(math.rad(k.KickP), 0, math.rad(k.KickR)) * CameraShakeController.Offset
 	cam.FieldOfView = math.clamp(fov + k.Wide, 40, 105)
+	PilotHud.Follow()
 end
 
 ---------------------------------------------------------------- on and off (ManningController)

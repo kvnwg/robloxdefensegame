@@ -183,6 +183,7 @@ local function service(name, fix, raw)
 	e.TEST_FOLDER = placed
 	e.Instance = { new = function(class)
 		if class == "RemoteFunction" then return {} end
+		if class == "RemoteEvent" then return { OnServerEvent = { Connect = function(_, f) W.OnHand = f end } } end -- (CastleHand)
 		if class == "BindableEvent" then return { Event = { Connect = function() end }, Fire = function() end } end
 		return roblox.Instance.new(class)
 	end }

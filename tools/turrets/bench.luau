@@ -5,7 +5,7 @@
 --   its show messages; -w: another wave than 25 (Genie Lamp: another wish); -g20: it has stood twenty waves already (turrets that grow);
 --   -aSnow: what its player chose (Act.Ask: the Weather Jar); -cGiantCat: that turret stands beside it (and hurts nobody): the Copycat
 --   becomes it, and is measured with what that one does; -pIdle, -pAverage, -pPerfect: a robot pilots it its own way (robot.luau): how much more than its
---   card it does then (at most 2.25 times), and how good the robot was on average
+--   card it does then (at most 2.25 times), and how good the robot was on average; -pAll: only a table of all three against nobody on it
 -- For wall heights 0, 8 and 24: 300 small monsters (health = 1.5 s of its DPS), 10 big ones (8x) and a boss walk in over
 -- 45 s; those that stand at the wall for 7 s have got through. Then a lone boss, a crowd far tougher than the turret, and a
 -- wave that is easy for it. A turret with Shy in its data (Garden Gnomes) fights its horde once more with a player looking on.
@@ -246,6 +246,45 @@ local function check(id, verbose)
 	print(("        (%.0f s to run)"):format(realClock() - t0))
 end
 
+-- What piloting is worth (-pAll): its damage against the same turret with nobody on it, for the robot that does nothing, the average and the
+-- perfect one, over so many hordes each. User, 2026-12-31: at most 2.25x, whatever it hits (5% more is luck).
+local LIMITS = { Idle = { 1.4, 1.6 }, Average = { 1.72, 2.12 }, Perfect = { 1.95, 2.25 * 1.05 } }
+local function compare(id, seeds)
+	local act = H.World().Catalog.Get(id).Act
+	local crowd = act.Pilot.Crowd
+	local all, did, said = 0, 0, 0
+	print(("%s (Act.Pilot.Crowd %s)"):format(id, tostring(crowd)))
+	for _, h in ipairs({ 0, 8, 24 }) do
+		local got, buff = {}, {}
+		for _, how in ipairs({ "Nobody", "Idle", "Average", "Perfect" }) do
+			pilot = how ~= "Nobody" and how or nil
+			local a, b = 0, 0
+			for s = 1, seeds do
+				local R = run(id, { Kind = "Horde", Height = h, Seconds = 70, Seed = seed + s - 1 })
+				-- (standing high counts for both and is taken out; what one grows by in the fight is part of what it does: Factor is that at the end only)
+				a, b = a + R.Card / (act.Grow and 1 or R.Factor or 1) / seeds, b + R.Skill / math.max(R.Reach, DT) / seeds
+				problems(R)
+				if R.MaxBuff and R.MaxBuff > 2.25 + 1e-6 or R.Vanished + R.Early > 0 or R.Lost > 0 or R.Idle > 2.2 then
+					row(false, "%s, wall %d: buff up to %.3f, %d gone with health left, %d shows over the limit, nothing to see for %.1f s", how, h, R.MaxBuff or 0, R.Vanished + R.Early, R.Lost, R.Idle)
+				end
+			end
+			got[how], buff[how] = a, b
+		end
+		all += got.Nobody / 3
+		local line = ("wall %2d: by itself %.2f of its DPS"):format(h, got.Nobody)
+		local fine = true
+		for _, how in ipairs({ "Idle", "Average", "Perfect" }) do
+			local x = got[how] / got.Nobody
+			line ..= ("; %s %.2fx (gauge %.2fx)"):format(how:lower(), x, buff[how])
+			fine = fine and x >= LIMITS[how][1] and x <= LIMITS[how][2]
+			if how ~= "Idle" then did, said = did + x, said + buff[how] end
+		end
+		row(fine and got.Perfect >= got.Average, "%s", line)
+	end
+	row(crowd and math.abs(did / said - 1) < 0.04, "played it does %.2f of what its gauge says (by itself %.2f of its DPS): Act.Pilot.Crowd should be about %.2f",
+		did / said, all, (crowd or all) * said / did)
+end
+
 local ids, verbose = {}, false
 for _, a in ipairs(process.args) do
 	if a == "-v" then verbose = true elseif a:match("^%-s%d+$") then seed = tonumber(a:sub(3)) elseif a:match("^%-w%d+$") then waveNo = tonumber(a:sub(3)) elseif a:match("^%-g%d+$") then grown = tonumber(a:sub(3)) elseif a:match("^%-a%w+$") then answer = a:sub(3) elseif a:match("^%-c%w+$") then beside = a:sub(3) elseif a:match("^%-p%w+$") then pilot = a:sub(3) elseif a == "all" then
@@ -256,6 +295,7 @@ if #ids == 0 then
 	print("usage: lune run tools/turrets/bench.luau <Id|all> [-v] [-s<seed>] [-w<wave>] [-g<waves>] [-a<answer>] [-c<Id>] [-p<How>]")
 	process.exit(1)
 end
-for _, id in ipairs(ids) do check(id, verbose) end
+local table_ = pilot == "All"
+for _, id in ipairs(ids) do if table_ then compare(id, 2) else check(id, verbose) end end
 print(bad == 0 and "all good" or (bad .. " checks failed"))
 process.exit(bad == 0 and 0 or 1)

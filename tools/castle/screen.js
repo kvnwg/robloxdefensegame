@@ -20,7 +20,7 @@ const sky = night => { const s = new T.Scene(); s.background = new T.Color(night
 const camera = (c, w, h) => { const k = new T.PerspectiveCamera(c.fov, w / h, .5, 1500); k.matrixAutoUpdate = false; k.matrix.copy(mat(c.m)); k.matrixWorld.copy(k.matrix); k.matrixWorldInverse.copy(k.matrix).invert(); k.matrixWorldAutoUpdate = false; return k; };
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.LinearToneMapping; r.toneMappingExposure = .82; r.setPixelRatio(window.devicePixelRatio);
 // the shelf's pictures
-window.views = (S.views || []).map(v => { r.setSize(150, 150, false); const s = sky(); s.background = null; s.fog = null; r.setClearColor(0, 0); for (const b of v.boxes) s.add(mesh(b, new T.MeshStandardMaterial({ color: b.c, roughness: .9 }))); r.render(s, camera(v, 150, 150)); return r.domElement.toDataURL(); });
+window.views = (S.views || []).map(v => { const vw = Math.round((v.w || 150) * 2), vh = Math.round((v.h || 150) * 2); r.setSize(vw, vh, false); const s = sky(); s.background = null; s.fog = null; r.setClearColor(0, 0); for (const b of v.boxes) s.add(mesh(b, new T.MeshStandardMaterial({ color: b.c, roughness: .9 }))); r.render(s, camera(v, vw, vh)); return r.domElement.toDataURL(); });
 r.setSize(W, H); document.body.appendChild(r.domElement);
 const cam = camera(S.cam, W, H), world = sky(S.night), solid = [], groups = S.lights.map(() => []);
 const g = new T.Mesh(new T.PlaneGeometry(2400, 2400), new T.MeshStandardMaterial({ color: '#79b356', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; world.add(g);

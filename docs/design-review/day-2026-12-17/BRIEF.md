@@ -1048,7 +1048,7 @@ FIXES lines "i want it to feel like a gaem where u can actualyl build a sick loo
 `docs/design-review/castle/build-screen/`. **Sync Parts 33, 34 and 35 in one go:** `git diff --name-status b7c72df 35e6b5d -- src` with the game stopped, then `verify_export.py`.
 **`GameConfig.Castle.On` stays false** in what is saved.
 **Check:** TESTING "Castle step 2: the build screen" with the switch on, desktop, phone and gamepad, real screenshots into `castle/build-screen/`, at least two critique rounds (the pictures there were
-drawn by a browser). The castle itself is still plain boxes. Then the switch back to false, and STRUCTURES and B open what they do today. Step 17 matters most: the bag panels' pictures and numbers and parts of
+drawn by a browser). The castle itself is still plain boxes. Then the switch back to false, and STRUCTURES and B open what they do today. Step 20 matters most: the bag panels' pictures and numbers and parts of
 normal placing were moved to other modules, and those run with the switch off.
 
 ## Part 36: many turret shows at once (added 2026-12-31, after Part 35)
@@ -1057,6 +1057,16 @@ optimally"). All shows on a client share one budget, nothing is moved that can't
 `docs/design-review/castle/turrets/NOTE.md` "Many shows at once". **Sync:** `git diff --name-status 35e6b5d 2ad27c0 -- src` with the game stopped, then `verify_export.py`. New: `Services.ActTurns`,
 `TurretFx.Eye`, `TurretFx.Director`. `NewTurrets` stays false.
 **Check:** TESTING "Many turret shows at once". This part is about numbers: before / after frame times into `STUDIO.md`, desktop and phone.
+
+## Part 37: castle step 2, saved castles and friends' ghosts (added 2026-12-31, after Part 36)
+FIXES line "but what i also want to give the players is freedom...". **Sync Parts 33 to 38 in one go:** `git diff --name-status b7c72df 5a62c35 -- src` with the game stopped, then `verify_export.py`
+(this replaces the ranges in those parts). New here: `Shared.Util.CastleHand`, `Controllers.CastleHands`, `Controllers.CastlePicture`. **`GameConfig.Castle.On` stays false** in what is saved.
+**Check:** TESTING "Castle step 2: the build screen" steps 17 to 19, desktop and phone, pictures `castle/build-screen/saved-desktop.jpg`, `saved-phone.jpg`, `friends.jpg`.
+
+## Part 38: piloting, the other Commons and Uncommons (added 2026-12-31, after Part 37)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it. its unique per turret...". Rock Goat, Spring Glove, Giant Mousetrap, Log Roller, Popcorn Pot, Banana Monkey, Giant Yo-Yo, Chicken
+Coop; also the gauge now tells the truth about damage. **Sync:** with Parts 33 to 37 (see there); eight new files in `Controllers.TurretPilots`. `NewTurrets` stays false.
+**Check:** TESTING "Piloting: the other Commons and Uncommons", desktop, phone and gamepad, filmed, at least two critique rounds. These are the ones every new player gets in the first hour: take the most care here.
 
 The rest of the castle, the switch to the new turrets and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
