@@ -8,6 +8,11 @@ return {
 	-- what goes with it: docs/design-review/castle/SWITCH.md.
 	NewTurrets = false,
 
+	-- What the turrets do together (user request 2026-12-31, "i want them to compliment eachother"; docs/design-review/castle/COMBOS.md,
+	-- Data.Combos). false: fire, water, lightning and everything else work as they always did. true: coats, what sets them off, and
+	-- the combo purse that pays for it (Services.Combos). The special rooms of a castle need this and Castle.On.
+	Combos = false,
+
 	-- Building your own castle (user requests 2026-12-31; docs/design-review/castle/PROPOSAL.md, BUILD.md part F). false:
 	-- nothing of it runs, structures work as they always did. true: Services.CastleService builds, breaks and rebuilds
 	-- castles out of the shapes in Data.CastleParts.Build.
