@@ -3,7 +3,8 @@
 -- small horde, and everything it sends (messages, attributes, where the monsters are) is shown by the real client code
 -- (world.luau). film.luau uses it for "Real:<Id>", show_tests.luau to check that the act and the show speak the same language.
 --   local step, R = Replay(W, id, { Height = 9 (the wall it stands on, 0 = the ground), Mobs = 24, Health = seconds of its DPS each,
---     Gap = seconds between them, From = Z they come from, Boss = true (the first one is a boss), Mutation, Seed })
+--     Gap = seconds between them, From = Z they come from, Boss = true (the first one is a boss), Mutation, Seed,
+--     Junk = { ids of items the player's full bag deleted } })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
@@ -18,6 +19,7 @@ return function(W, id, o)
 	S.StartTurrets()
 	local wall = high > 0 and S.Wall({ X = 0, Z = 3, W = 36, H = high, D = 6 }) or nil
 	local obj = S.Turret1(id, { X = 0, Z = 3, Y = high, Host = wall, Mutation = o.Mutation })
+	for _, junk in ipairs(o.Junk or {}) do S.Acts:Junk(S.Player, junk) end
 	local item = obj.Item
 	local dps = item.Stats.Damage * item.Stats.FireRate
 	-- one clock for both sides (a second replay goes on from the first)

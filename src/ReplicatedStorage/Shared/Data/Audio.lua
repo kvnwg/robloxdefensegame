@@ -263,6 +263,15 @@ Audio.Sfx = {
 	FlingThrow   = { Id = id(137418155440140), Volume = 0.6, Speed = 1.8, Pitch = 0.05, Gap = 0.2 }, -- WX_Wind_Gust_Strong_02, fast: let go
 	FlingLand    = { Id = id(1837830640), Volume = 0.5, Speed = 1.25, Pitch = 0.05, Gap = 0.15, Layer = "FishDust" }, -- BOOM-Mid Boom 04 (APM), fast: it lands in the pack
 
+	-- group 2a (2026-12-31): Junk Cannon, Hot Potato, Human Cannonball, Giant Cat, Baby Volcano, Hungry Chest, Pinball Cannon, Party
+	-- Cake. Need a listen too
+	JunkLoad     = { Id = id(9120098454), Volume = 0.4, Speed = 1.3, Pitch = 0.12, Gap = 0.15 },     -- Toggle Switch Metal Industrial (PSE): clunk, down the pipe
+	JunkFire     = { Id = id(118395612976324), Volume = 0.38, Speed = 1.3, Pitch = 0.1, Gap = 0.12 }, -- Cannon Blast, higher: a trumpet of a cannon
+	JunkThud     = { Id = id(9119912427), Volume = 0.5, Speed = 1, Pitch = 0.12, Gap = 0.05 },       -- Table Impact Drop (PSE): a boot, a stone
+	JunkClang    = { Id = id(9125819208), Volume = 0.4, Speed = 1.7, Pitch = 0.12, Gap = 0.06 },     -- Robot Impact Metal Clangs (PSE), fast: a pan
+	JunkRing     = { Id = id(2415965014), Volume = 0.35, Speed = 1.25, Pitch = 0.06, Gap = 0.12, Layer = "JunkThud" }, -- ding-ding: the alarm clock
+	JunkBoom     = { Id = id(138533090376585), Volume = 0.5, Speed = 1.15, Pitch = 0.06, Gap = 0.1 }, -- Explosion Blast Impact Boom: a rare one goes up
+
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
 	Laser        = { Id = id(1624609598), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },          -- Laser Shot

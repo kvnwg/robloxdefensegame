@@ -580,7 +580,8 @@ function T:Coins(n: number, at: Vector3?): number
 end
 
 -- The items a player's full bag deleted (RollService:DiscardOverflow), for turrets that throw them (the junk cannon). Only the
--- id is kept, for its looks: it is gone from the bag, pays nothing and is saved nowhere. t:Junk() -> the oldest one, or nil.
+-- id is kept, for its looks: it is gone from the bag, pays nothing and is saved nowhere. t:Junk() -> the oldest one or nil, and how
+-- many are left.
 local junk = {} -- [player] = { item ids }
 function TurretActs:Junk(player, itemId: string)
 	local pile = junk[player] or {}
@@ -588,9 +589,10 @@ function TurretActs:Junk(player, itemId: string)
 	table.insert(pile, itemId)
 	if #pile > Rules.Junk.Keep then table.remove(pile, 1) end
 end
-function T:Junk(): string?
+function T:Junk(): (string?, number)
 	local pile = junk[self.Owner]
-	return pile and table.remove(pile, 1) or nil
+	if not pile then return nil, 0 end
+	return table.remove(pile, 1), #pile
 end
 
 ---------------------------------------------------------------- show messages (Remotes.TurretShow; TURRET-BUILD.md "Show messages")

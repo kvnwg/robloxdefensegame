@@ -666,6 +666,34 @@ do
 	ok(a:Junk() == "item9" and a:Junk() == "item10", "the last 12, oldest first")
 	for _ = 1, 10 do a:Junk() end
 	ok(a:Junk() == nil, "each only once")
+
+	-- the junk cannon: what it is only changes its looks and bounces, never what it does
+	local done = {}
+	for _, bag in ipairs({ {}, { "PebbleShooter" }, { "StoneKeep" }, { "SparkCoil" }, { "HawkEyeSniper" }, { "NoSuchItem" } }) do
+		local W4 = H.World({ Wave = 25, Seed = 3, Player = V3(0, 3, 60), GameConfig = { NewTurrets = true } })
+		local sorts = {}
+		W4.rbx.OnSend = function(name, _, l)
+			for _, msg in ipairs(name == "TurretShow" and l or {}) do if msg[2] == "Fire" then sorts[msg[3]] = true end end
+		end
+		W4.StartTurrets()
+		W4.Turret1("JunkCannon", { X = 0, Z = 0 })
+		local mobs = crowd(W4, 40, 1e12)
+		steps(W4, 20, function() if #bag > 0 then W4.Acts:Junk(W4.Player, bag[1]) end end)
+		local st = W4.Catalog.Get("JunkCannon").Stats
+		local d = lost(mobs) / 20 / (st.Damage * st.FireRate)
+		table.insert(done, d)
+		local names = {}
+		for k in pairs(sorts) do table.insert(names, k) end
+		table.sort(names)
+		table.insert(done, table.concat(names, " "))
+		W4.rbx.OnSend = nil
+		clean(W4, "junk cannon")
+	end
+	local want = { "Boot Clock Pan", "Pebble", "Block", "Cog", "Bomb", "Boot Clock Pan" }
+	for i, name in ipairs(want) do
+		ok(done[i * 2] == name, "junk %d is %s (%s)", i, name, tostring(done[i * 2]))
+		ok(near(done[i * 2 - 1], done[1], 0.12), "%s does as much as the others (%.2f, %.2f)", name, done[i * 2 - 1], done[1])
+	end
 end
 
 ---------------------------------------------------------------- shows

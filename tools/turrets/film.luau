@@ -194,7 +194,7 @@ if real then
 	local here = W.Camera.CFrame
 	local there = here * CF(0, 0, 0) * roblox.CFrame.Angles(0, PI, 0)
 	local step, R = require("./replay")(W, real, { Height = high, Health = tonumber(process.env.HEALTH),
-		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.BOSS) })
+		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.BOSS), Junk = process.env.JUNK and process.env.JUNK:split(",") })
 	onStep = function(t, dt)
 		if #away > 0 then
 			local off = false

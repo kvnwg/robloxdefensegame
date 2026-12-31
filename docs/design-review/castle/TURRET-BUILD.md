@@ -170,8 +170,8 @@ have 25% less, turrets that move them 10% less.
   Added with group 1a: t:Back(m, to?) (lets go of one it took early), t:Send(o) / t:Helpers() / t:Room(most) / t:Dismiss(h) ("Helpers"),
   t:Watched(point, r) ("Is anybody looking").
   Added with group 2a: t:Tempt(m, s, at?) -> seconds (a lure: it goes for the ground in front of the turret, t.Below, or `at`, whatever it was
-  doing; 0: it can resist, as bosses, Tanks, flyers and ghosts always do), t:Junk() -> the id of an item its owner's full bag deleted,
-  or nil (for its looks only), t:Ride(at, arc, s) -> landing or nil (whoever is in it is the shot; needs `Act.Rider`).
+  doing; 0: it can resist, as bosses, Tanks, flyers and ghosts always do), t:Junk() -> the id of an item its owner's full bag deleted
+  or nil (for its looks only), and how many are left, t:Ride(at, arc, s) -> landing or nil (whoever is in it is the shot; needs `Act.Rider`).
 - **You are the shot** (`Act.Rider = { Y, Z, Tilt, Ring, Title, Prompt }`: where the body's middle is in the barrel at scale 1, how far it
   leans, the size of the ring where you land, the words on the caption and the card): `Services.HumanShot` picks the nearest open ground
   (nothing over it, room to stand, not steep, no water, on the map) and puts you there; `Controllers.HumanShotFx` flies you on every screen
