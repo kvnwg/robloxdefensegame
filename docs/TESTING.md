@@ -1621,3 +1621,20 @@ indicator shows their blind spots". Tuning: `GameConfig.Placement.Sight`.
    `RemovedItemsVersion` 1, `BarrelBarricade` and `SpringBoard` in the Index and in a checkpoint's bag, and a placed `TentCamp`
    with a Pebble Shooter on its roof. The Output prints "removed items cleared from the save", CONTINUE has no error,
    the tent is gone and the Pebble Shooter is in the bag. Undo the edit.
+
+### Turrets on the sides and tops of structures (2026-12-31, castle build part A)
+Items from ADMIN > ITEMS during a run: small = Pebble Shooter, middle = Hornet Swarm Hive, big = Omega Paradox Engine. All steps on desktop, then 2 to 6 and 9 on the phone emulator (finger drag from the hotbar, and tap then PLACE).
+1. Start a solo run. Place a Stone Keep and a Clay Brick Wall.
+2. Point the small turret at a side of the keep and move up and down: the ghost follows the height, shows its bracket and is green. Place it; then the middle one on another side, the big one on the back. Look closely: nothing clips at the wall or the bracket.
+3. Point at the front door: red, "That would block the door". Next to a placed turret: red, "Too close to another turret".
+4. One turret on the roof between the slots (no bracket), one on top of the brick wall (small platform, the battlements under it hide). Pick that one up: the battlements come back.
+5. Point near a glowing slot: the ghost snaps into it.
+6. Click a side turret: its range ring lies at its floor, blind spots shaded behind other structures only. Start a wave: it shoots past its own building.
+7. Point the big turret at the small side turret: a swap; the big one hangs at the same height, or as near as it fits.
+8. Press E beside or under a side turret, then get off: you land on the ground, not in the wall.
+9. MOVE the keep: its turrets come along. MOVE it so that a side turret would sit in another room: red, "A turret on it would hit something there".
+10. Place a Worldsmith Fortress with turrets high on a corner tower's side, on a low roof and on a tower's roof. Stack a wall over that tower: it drops to the deck and its side turret slides down with it.
+11. TOOLS "Hit structure 30%" until a room falls: its turrets drop. TOOLS "Floating turrets" finds none.
+12. Sell the keep: its turrets fall to the ground.
+13. Reach a checkpoint, leave, CONTINUE: every side turret is back in place.
+14. A wave of 300 monsters: frame time with and without 6 side turrets.

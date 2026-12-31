@@ -225,11 +225,19 @@ function InventoryController:Start()
 		local c = (kind == "Turret" and BAG.TurretCard) or BAG.Card or Vector2.new(150, 168)
 		return UDim2.fromOffset(c.X, c.Y)
 	end
+	-- the cards sit in a frame of their own with a UIScale: on a short screen (a phone held sideways) the grid is
+	-- shorter than a card, so the cards shrink just enough for one whole card to show (fitCards below; 1 elsewhere).
+	-- Since the quirk row (2026-12-19) a turret card is 194 tall and the grid on an iPhone landscape 181: the card's
+	-- DPS and PLACE sat below the fold.
+	local cardsFrame = UIKit.new("Frame", {
+		Name = "Cards", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y,
+	}, scroll)
+	local cardScale = UIKit.new("UIScale", { Name = "FitScale", Scale = 1 }, cardsFrame)
 	local grid = UIKit.new("UIGridLayout", {
 		CellSize = cellFor(filter),
 		CellPadding = UDim2.fromOffset(BAG.Gap or 8, BAG.Gap or 8), SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-	}, scroll)
+	}, cardsFrame)
 	local emptyLabel = UIKit.label(panel, {
 		Name = "Empty", Text = KINDS[filter].Empty, AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.8, 0, 0, 40), Visible = false, Max = 20, ZIndex = 2,
@@ -300,8 +308,29 @@ function InventoryController:Start()
 		end
 		scroll.Size = UDim2.new(1, -M * 2, 1, -(scroll.Position.Y.Offset + bottom + rows * h + (rows - 1) * gap + gap))
 	end
+	-- the card scale: the grid's height (without the open animation's UIScale) over one card and the grid's padding,
+	-- at most 1 and at least Bag.MinCardScale
+	local function fitCards()
+		local gh = gui.AbsoluteSize.Y
+		if gh <= 0 then return end
+		local ph = math.clamp(gh * panel.Size.Y.Scale + panel.Size.Y.Offset, sizeLimit.MinSize.Y,
+			math.max(sizeLimit.MinSize.Y, sizeLimit.MaxSize.Y))
+		local visible = ph * scroll.Size.Y.Scale + scroll.Size.Y.Offset - 12 -- the grid's padding, top and bottom
+		local cell = cellFor(filter).Y.Offset
+		local s = math.clamp(visible / cell, BAG.MinCardScale or 0.72, 1)
+		s = math.floor(s * 100) / 100
+		if math.abs(cardScale.Scale - s) > 0.005 then
+			cardScale.Scale = s
+		end
+		cardsFrame.Size = UDim2.fromScale(1 / cardScale.Scale, 0) -- as wide as the grid once scaled
+	end
 	layoutBar()
-	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBar)
+	fitCards()
+	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		layoutBar()
+		fitCards()
+	end)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCards)
 
 	local unusedArmed = 0 -- os.clock() until which the second tap sells
 	local doomed = {} -- [uid] = true while SELL UNUSED waits for its second tap: those cards show red
@@ -583,7 +612,7 @@ function InventoryController:Start()
 		local card = UIKit.new("TextButton", {
 			Name = "Item", Text = "", AutoButtonColor = false, LayoutOrder = i,
 			BackgroundColor3 = TK.Color.Raised:Lerp(tierColor, 0.07),
-		}, scroll)
+		}, cardsFrame)
 		rec.Card = card
 		UIKit.corner(card, TK.Radius.M)
 		local rst = UIKit.new("UIStroke", { Thickness = 2, Color = tierColor, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
@@ -799,6 +828,7 @@ function InventoryController:Start()
 		end
 		filter = category
 		grid.CellSize = cellFor(filter)
+		fitCards()
 		for cat, h in pairs(headers) do
 			h.Bar.Visible = cat == filter
 		end

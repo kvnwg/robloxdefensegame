@@ -629,6 +629,11 @@ end
 
 function TurretHotbarController.EquipBest()
 	local list = bagTurrets()
+	if #list == 0 then
+		-- an empty bag says so first, also when every slot is used (D4: "NO TURRETS IN YOUR BAG" with an empty bag)
+		TurretHotbarController.Notice("Empty")
+		return false
+	end
 	local w = weakestPlaced()
 	if w then
 		-- every turret slot is used: only turrets that beat your weakest placed one are worth the bar
@@ -643,9 +648,6 @@ function TurretHotbarController.EquipBest()
 			return false
 		end
 		list = ups
-	elseif #list == 0 then
-		TurretHotbarController.Notice("Empty")
-		return false
 	end
 	local n = slotCount()
 	for i = 1, n do

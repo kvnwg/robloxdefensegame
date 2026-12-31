@@ -55,16 +55,9 @@ local function applyRole(item, rarity)
 	-- the aimed-at enemy of an area role takes the full single-target hit
 	local area = r.Splash or r.Chains or item.Hit ~= "Single"
 	item.PrimaryMult = area and math.min(1 / r.DpsMult, B.PrimaryMax or 3) or 1
-	-- size by rarity (Data.TurretDesigns): rarer turrets are bigger; big ones can't hang on walls
+	-- size by rarity (Data.TurretDesigns): rarer turrets are bigger (every size can hang on a wall, Placement.Mounts)
 	item.ModelScale = TurretDesigns.Scale[rarity.Id] or 1
 	item.Design = TurretDesigns.ById[item.Id]
-	if item.ModelScale > TurretDesigns.WallMountMaxScale and item.Mounts then
-		local m = {}
-		for _, k in ipairs(item.Mounts) do
-			if k ~= "Wall" then table.insert(m, k) end
-		end
-		item.Mounts = m
-	end
 end
 -- Fortresses (GameConfig.Placement.Fortress): rare walls, barricades and rooms are a grid of rooms. Sets item.Fortress
 -- { Nx, Nz, Cell, Deck, Cells = { { X, Z, H, Tower, Keep, Weight, Face } } } (X/Z: local centre, Face: door yaw in
