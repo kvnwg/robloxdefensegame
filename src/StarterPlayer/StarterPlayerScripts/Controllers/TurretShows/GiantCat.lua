@@ -3,6 +3,8 @@
 -- lies down on the crowd, purring, before it goes back to its cushion.
 -- From the act (Services.Acts.GiantCat): Swat(where, seconds till it hits, is it asleep, which paw (1 or -1)); Jump(where to, seconds:
 --   wiggling, in the air, lying there, going home). State Asleep.
+-- Piloted she is down in the lane, on four legs, after the dot of a laser: Out, Track, Bat, Pounce, Home (TurretFx.CatRun).
+local CatRun = require(script.Parent.Parent.TurretFx.CatRun)
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local hex = Color3.fromHex
 local CLAW, DUST, EARTH, GRASS = hex("fffbe8"), hex("e3d9b8"), hex("8f6236"), hex("7fae4a")
@@ -12,7 +14,7 @@ local BACK = 0.34 -- seconds the paw takes home
 local HUGE = 2.3  -- so many times its size it is when it lands: it has to cover a crowd
 local LIMBS = { "Body", "Skull", "EarL", "EarR", "Lids", "Pupils", "ArmL", "ArmR", "PawL", "PawR", "Tail", "Tail2" }
 
-local Show = { On = {}, Props = {} }
+local Show = { On = {}, Props = { Runner = CatRun.Build, Dot = CatRun.Dot, Pen = CatRun.Pen } }
 
 function Show.Props.Zed(k)
 	k:Box(nil, "Z", 0, 0.55, 0, 1.2, 0.3, 0.3, ZED)
@@ -221,8 +223,29 @@ function Show.On.Jump(s, to, wiggle, air, lie, back)
 	end)
 end
 
+---------------------------------------------------------------- piloted: her cushion is empty
+function Show.On.Out(s, at, yaw, seconds)
+	-- (whatever she was at)
+	s:Stop("Jump")
+	s:Put("Head")
+	s:Spot("Shade")
+	noPaw(s)
+	s.Leap, s.Paw, s.Size = nil, nil, 1
+	s.Groups.Head.CF = CFrame.identity
+	for _, z in ipairs(s.Zeds) do s:Free(z.A) end
+	table.clear(s.Zeds)
+	CatRun.Out(s, at, yaw, seconds)
+	if s.Cat then for _, name in ipairs(LIMBS) do s.Groups[name].Size = 0 end end
+end
+Show.On.Track, Show.On.Pounce, Show.On.Bat, Show.On.Home = CatRun.Track, CatRun.Pounce, CatRun.Bat, CatRun.Home
+
 function Show.Step(s, dt, now)
 	local g, sc = s.Groups, s.Scale
+	if s.Cat then
+		if CatRun.Step(s, dt, now) then return end
+		for _, name in ipairs(LIMBS) do g[name].Size = 1 end
+		s.Big = nil
+	end
 	local L, asleep = s.Leap, s.State.Asleep and not s.Leap
 	local shut = (asleep or L and L.Purr) and 1 or L and -0.6 or now % 4.1 < 0.14 and 1 or 0
 	s.Shut += (shut - s.Shut) * math.min(dt * 12, 1)
