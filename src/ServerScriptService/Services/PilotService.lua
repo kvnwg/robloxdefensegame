@@ -90,6 +90,7 @@ function P:_play(t, on: boolean)
 	if self.Playing == on then return end
 	self.Playing = on
 	self.PaidAt = os.clock()
+	t._most = on and self.Data.Crowd or nil -- (what the buff shows is what it does: a pilot hits more at once than it does by itself)
 	if not on then self.Held = false end
 	local model = self.Man.Obj.Model
 	if model then model:SetAttribute("Piloting", on or nil) end

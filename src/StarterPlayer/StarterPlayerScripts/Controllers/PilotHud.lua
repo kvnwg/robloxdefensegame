@@ -43,7 +43,9 @@ function PilotHud.Place()
 	if ui.Bottom ~= bottom then
 		ui.Bottom = bottom
 		ui.Dock.Position = UDim2.new(0.5, 0, 0, bottom)
-		ui.WordHolder.Position = UDim2.new(0.5, 0, 0, bottom - (H.Height + H.KeysGap + H.Key + H.WordGap) * s)
+		-- its words: over the gauge, or where this way has room for them
+		local at = shown and shown.P.Word
+		ui.WordHolder.Position = at and UDim2.fromScale(at.X, at.Y) or UDim2.new(0.5, 0, 0, bottom - (H.Height + H.KeysGap + H.Key + H.WordGap) * s)
 	end
 end
 

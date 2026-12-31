@@ -34,6 +34,10 @@ Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot Snow
 - The cut back from the ball went straight through the snowman. Long cuts go over things in an arc.
 - The pilot covered the tube man each time he leaned to that side: another step to the side.
 
+**Round 4** (after a look by somebody else)
+- The pilot still covered the tube man when he leaned over, and "IN THE SWING!" lay on his body. The pilot stands 8.5 studs to the side now,
+  still on the wall, and the word comes up on the free side (`Act.Pilot.Word`).
+
 ## Still open
 - The word ("AVALANCHE!") lies over the crowd for 0.8 s on phones. Left so: it is what you just did.
 - The gauge says 1.5x for a blink after a first golden toast, until the server's answer is there (about 0.1 s).

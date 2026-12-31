@@ -161,6 +161,7 @@ for _, id in ipairs(WAYS) do
 	ok(on, "you can get on (%s)", tostring(why))
 	ok(root.Anchored and W.Player:GetAttribute("Manning") == t.Id and t.Model:GetAttribute("MannedBy") == 1, "you stand at it and clients know")
 	local P = t.Item.Act.Pilot
+	ok(type(P.Crowd) == "number" and P.Crowd >= 0.8 and P.Crowd <= 1.25, "its pay for hitting many has a ceiling (Act.Pilot.Crowd %s)", tostring(P.Crowd))
 	local seat, k = t.Model:GetAttribute("ManSeat"), t.Item.ModelScale or 1
 	ok(near(seat.X, P.Seat.X * k) and near(seat.Z, P.Seat.Z * k), "at the place its data says")
 
@@ -189,6 +190,7 @@ for _, id in ipairs(WAYS) do
 		most, least = math.max(most, b), math.min(least, b)
 	end)
 	ok(most <= 2.25 + 1e-6 and least >= 1.5 - 1e-6, "played it stays between 1.5x and 2.25x (x%.4f to x%.4f)", least, most)
+	ok(W.Acts:Get(t)._most == P.Crowd, "and that holds while it is played")
 	ok(most > 1.75, "%s: played well it gets near the top (x%.2f)", id, most)
 	ok(t.Model:GetAttribute("Piloting") == true and near(t.Model:GetAttribute("PilotSkill"), W.Pilots:Of(W.Player).Skill, 0.06), "clients see how good it goes")
 	local new = 0
@@ -207,7 +209,7 @@ for _, id in ipairs(WAYS) do
 	steps(W, 1)
 	ok(not root.Anchored and W.Player:GetAttribute("Manning") == nil and t.Model:GetAttribute("MannedBy") == nil and t.Model:GetAttribute("PilotSkill") == nil
 		and t.Model:GetAttribute("Piloting") == nil, "off again, nothing left behind")
-	ok(near(buff(W, t), 1, 1e-6), "its own DPS again (x%.3f)", buff(W, t))
+	ok(near(buff(W, t), 1, 1e-6) and W.Acts:Get(t)._most == nil, "its own DPS again (x%.3f)", buff(W, t))
 	hits = 0
 	steps(W, 5)
 	ok(hits > 0, "and it fights on")

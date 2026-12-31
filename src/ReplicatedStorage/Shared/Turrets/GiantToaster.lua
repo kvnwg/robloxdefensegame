@@ -23,6 +23,7 @@ return {
 		-- piloted (Data.Piloting): hold the lever down, let go while the bread is golden
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "AIM", Button = "TOAST", Hold = true },
+			Crowd = 1,              -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 3.3, Y = 0.7, Z = 0.2 }, -- by the lever
 			Timing = { Early = 0.5, From = 0.92, To = 1.34, Late = 1.75 }, -- seconds: white, golden from, to, black
 			Burnt = 2.1,          -- seconds until it pops by itself

@@ -10,8 +10,11 @@ contract those ways are written against, and the first three: Snowball Roller, G
 - **Input:** a pointer (mouse, thumb drag, either stick, A / D) and at most one button (click, R2, the round button on phones), tap or
   hold. Pinball Cannon and Castle Giant get two buttons later.
 - **Buff:** 1.5x for being on it, up to 2.25x played well. One number per pilot, `Skill` 0 to 1, that every way feeds with its own
-  meaning. `Dps x 1.5 (rate) x (1 + 0.5 Skill)`: never more, whatever a client sends. Purse, hit limits, Grit and the crowd
-  factor stay `TurretActs`'.
+  meaning. `Dps x 1.5 (rate) x (1 + 0.5 Skill)`: never more, whatever a client sends. Purse, hit limits and Grit stay `TurretActs`'.
+- **The gauge is what you get:** 1.5x to 2.25x of what the same turret does with nobody on it, in damage dealt. A pilot also hits more
+  monsters at once than the turret does by itself, and the crowd factor (0.8 to 1.25) would pay for that a second time. So while it is
+  played that factor has a ceiling, one number per way: `Act.Pilot.Crowd`. Every hit you see stays; each only pays a little less.
+  `tools/turrets/bench.luau <Id> -pAll` measures it against nobody on it and says what the number should be.
 - **Nothing done for 3 seconds:** the turret fights by itself at 1.5x, Skill runs out. The next move takes it over again.
 - **Bad timing is funny, not a penalty:** a miss still pays its share of the DPS, it only loses Skill, and it has a joke of its own.
 - **The pilot's press is answered in the same frame** on their own screen, before the server knows of it.
@@ -56,6 +59,10 @@ the gauge, and long cuts fly over things, not through them. A way only says wher
 **Steered things** move on the server at a limited speed and turn. The pilot's client runs the same `PilotMath` ahead of it and is
 pulled towards the server's track when they differ; everybody else gets the track about 8 times a second.
 
+**What a client reads when it has to choose what to draw:** the turret you pilot must always be complete. `stage.Pilot ~= nil` (a field of
+its `TurretFx.Stage`) or, from outside, `PilotKit.Is(model)`: true from getting on to getting off, on this client only. Not the
+model attribute `Piloting`: that one is about the hands (gone after 3 seconds of nothing) and everybody sees it.
+
 ## On screen
 Bottom middle, over the roll bar: the multiplier (a big gold number, 1.5x to 2.25x) with a slim bar, 252 px wide in all, under it the
 keys in words of one or two: gold for what you play with ("MOUSE steer", "CLICK burst"), dark for the rest ("E get off", START WAVE in a
@@ -79,14 +86,15 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
 - `tools/turrets/cockpit_tests.luau`: the pilot's side with the game's own ManningController, against the real server over a 50 ms line:
   nothing left behind after getting off, a press heard in the same frame, menus, START WAVE, the ball where the server has it.
 - `tools/turrets/bench.luau <Id> -pIdle | -pAverage | -pPerfect`: a robot pilot instead of nobody (`robot.luau`): 1.50 exactly, about
-  1.9 to 2.1, at most 2.25.
+  1.9 to 2.1, at most 2.25. `-pAll`: the table that counts, damage against the same turret with nobody on it, walls of 0, 8 and 24 studs.
 - `tools/turrets/pictures.sh pilot <Id> [seconds]`: films from the pilot's own camera, desktop and phone, with the game's real HUD code
   drawn over them, plus what a second player sees (`NOTE.md` beside this).
 
 ## A new way, step by step
 1. `Act.Pilot` in `Shared/Turrets/<Id>.lua` (copy the nearest of the three), `.Pilot` in `Services/Acts/<Id>.lua`.
 2. The robot's hands in `tools/turrets/robot.luau` (`Brains.<Id>`: what it sees and does, average and perfect), then `bench -p...`:
-   idle exactly 1.50, average near 2, perfect never over 2.25. A test of its own in `pilot_tests.luau`.
+   idle exactly 1.50, average near 2, perfect never over 2.25. Then `bench -pAll` and set `Act.Pilot.Crowd` to what it says. A test of its own
+   in `pilot_tests.luau`.
 3. `Controllers/TurretPilots/<Id>.lua`, its id in the lists of `cockpit_tests.luau`; `pictures.sh pilot <Id>`, look, fix, again.
 
 ## Order after these three
