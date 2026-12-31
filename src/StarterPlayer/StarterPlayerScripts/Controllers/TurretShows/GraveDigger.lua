@@ -296,14 +296,14 @@ function Show.On.Whirl(s, at, n)
 end
 
 local function sunk(s, no, dug)
-	local g = s.Stones[no]
-	if not g then return end
+	local grave = s.Stones[no]
+	if not grave then return end
 	if dug then
-		s:Sound("DigSmash", g.At)
-		s:Burst(g.At + UP * 1.5, STONE, 9, { Speed = 17, Up = 3, Size = 0.7, Life = 0.7 })
-		s:Ring(g.At, 7, 0.3, GHOST, 1.4)
+		s:Sound("DigSmash", grave.At)
+		s:Burst(grave.At + UP * 1.5, STONE, 9, { Speed = 17, Up = 3, Size = 0.7, Life = 0.7 })
+		s:Ring(grave.At, 7, 0.3, GHOST, 1.4)
 	end
-	g.Gone = dug and s.At or s.At + 0.5
+	grave.Gone = dug and s.At or s.At + 0.5
 end
 
 -- a grave: the stone shoots up out of the earth, and green light comes from under it once it can be dug up
@@ -322,26 +322,26 @@ function Show.On.Sunk(s, no)
 end
 
 local function stones(s, now)
-	for no, g in pairs(s.Stones) do
-		local t = now - g.T0
-		if g.Gone and now >= g.Gone then
-			s:Free(g.A)
+	for no, grave in pairs(s.Stones) do
+		local t = now - grave.T0
+		if grave.Gone and now >= grave.Gone then
+			s:Free(grave.A)
 			s:Spot("Grave" .. no)
 			s:Beam("Grave" .. no)
 			s.Stones[no] = nil
 		else
 			local up = math.min(t / 0.22, 1)
 			up = 1 + 2.7 * (up - 1) ^ 3 + 1.7 * (up - 1) ^ 2 -- (a little too far, and back)
-			if g.Gone then up *= (g.Gone - now) / 0.5 end
+			if grave.Gone then up *= (grave.Gone - now) / 0.5 end
 			local ripe = math.clamp((t - s.A.Pilot.Ripe) / 0.3, 0, 1)
 			local h = 0.62 * GRAVE * s.Scale
 			-- (ripe: something knocks from below)
 			local knock = ripe > 0 and math.max(sin(now * 9 + no), 0) ^ 8 or 0
-			g.A.CF = CF(g.At + UP * (h - (1 - up) * 3 * GRAVE * s.Scale + 0.35 * knock)) * g.Turn * ANG(0, 0, rad(7) * knock)
+			grave.A.CF = CF(grave.At + UP * (h - (1 - up) * 3 * GRAVE * s.Scale + 0.35 * knock)) * grave.Turn * ANG(0, 0, rad(7) * knock)
 			if ripe > 0 then
 				local r = (2.6 + 0.25 * sin(now * 5 + no)) * ripe
-				s:Spot("Grave" .. no, g.At, r, GHOST, 0.35)
-				s:Beam("Grave" .. no, g.At, g.At + UP * 12 * ripe, 2.4 * ripe, 0.4, GHOST, 0.6)
+				s:Spot("Grave" .. no, grave.At, r, GHOST, 0.35)
+				s:Beam("Grave" .. no, grave.At, grave.At + UP * 12 * ripe, 2.4 * ripe, 0.4, GHOST, 0.6)
 			end
 		end
 	end
