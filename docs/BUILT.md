@@ -466,6 +466,22 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### Castle step 2: the build screen (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
+Plan, critique and pictures: `castle/build-screen/NOTE.md`; what it shares with the cube looks: `castle/BUILD.md` Part G. With the switch on, STRUCTURES and B open it instead of the panel and the tray.
+- **Client:** `Controllers.CastleBuildController` (tools, mouse, thumb, gamepad), `CastleBuildUI` (shelf of shapes, PARTS LEFT, floor stepper, actions), `CastleGhost` (the see-through part, doorways,
+  ladders, turret places, the drop), `CastleMirror` (what the server says stands, and what was asked for but isn't answered yet). Numbers `Data.CastleBuild`.
+- **Shared:** `Util.CastlePreview` (what would come or close with a part), `Util.CastleHistory` (40 steps of undo). **Server:** `CastleService` Move, Turn, Undo; `PlacementService:Hang/HangBack`
+  (turrets keep their mounts when a part moves).
+- **Tests:** `tools/castle/screen_tests.luau` (also `touch`), `preview_tests.luau`; pictures `screen_shots.luau`, `screen.js`.
+- **What was rolled:** the shelf's last card turns it over (PARTS / ROLLED): rings, fences, arches, bells and barracks are placed, moved and bagged from here (`BuildController.Begin` / `BeginMove` with a
+  `Screen`). Walls, barricades, rooms and platforms can't be placed any more (`Castle.Replaces`, the server refuses too) and leave a full bag first. **Toughness** (`Util.CastleTough`, `CastleToughUI`): the best
+  structure rolled in the run, top right with its picture, a tag on the STRUCTURES button, "CASTLE 5.37K -> 695K" under the roll slot when a roll beats it. Old checkpoints: rolled walls and rooms go, turrets on
+  them are in the bag, the best structure in it is the toughness (`CastleService:FromOld`).
+- **Camera** (`CastleCamera`, `Util.CastleView`, `CastleFade`): from above between waves, on foot in a fight (a hit brings you back), V changes; floors above the chosen one turn see-through (model attribute `Fade`).
+- **Moved out of `InventoryController`, used with the switch off too:** `Controllers.ItemPicture` (an item's picture on its card), `Util.ItemStat` (its one number).
+- **More tests:** `rolled_tests.luau`, `view_tests.luau` (both also `touch`).
+- **Not yet:** saved designs on the shelf, ghosts of other players. Keep the switch off.
+
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
 Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jpg` (plain boxes, not the look).
 - **Shared:** `Data.CastleParts.Build` (the eight shapes), `GameConfig.Castle`, `Util.CastleGrid` (lattice, what is solid), `CastleJoin` (snapping, `Spot` and `Check`), `CastleGraph` (what stands,

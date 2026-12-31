@@ -208,8 +208,10 @@ function A.Give(player, arg)
 	if n <= 0 then return false, "Bag full: CLEAR BAG or sell first" end
 	for _ = 1, n do
 		local trait = fixed or RollMath.RollTrait(group, rng)
-		RunPlayerService:AddItem(player, { ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,
+		local entry = RunPlayerService:AddItem(player, { ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,
 			SellValue = sellValue(item, mutation) })
+		-- (as if it was rolled: a better structure makes the castle tougher)
+		if GameConfig.Castle.On and item.Category == "Structure" then require(script.Parent.CastleService):Rolled(item, entry) end
 	end
 	return true, ("%s%s x%d in your bag"):format(mutation and (mutation.Name .. " ") or "", item.Name, n)
 end

@@ -1663,6 +1663,26 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### Castle step 2: the build screen (2026-12-31, D39)
+Look: `docs/design-review/castle/build-screen/desktop.jpg`, `phone.jpg`. Set `GameConfig.Castle.On = true` for this test only, and back to false after it.
+1. Solo run, STRUCTURES (or B): the shelf comes up, roll bar and side tiles go, the wave card stays. DONE or B closes it and everything is back.
+2. Pick a room (3), point beside another: it snaps with a tick, green line, teal door frames. Click: it drops in with a thud, its doorways shine for a moment, the next room is in your hand.
+3. Red: point far out ("Too far from the middle"), into another part, up in the air. The words stand at the part, nothing pops up elsewhere.
+4. Press on a wall and pull: a row, PARTS LEFT counts down while you pull. Z takes the whole row back, Y brings it again.
+5. Empty hand (right click), click a room with another on top: MOVE takes both along, turrets too. TAKE DOWN shows both in red and asks once more. DOORS: wall one up, open it again, walk through.
+6. In a wave: only new parts can be placed.
+7. Phone (Device emulator, then a real one): the gold grip moves the part above the thumb, the second grip pulls the row, the green tick places. Nothing sits under a thumb, no jump by mistake.
+8. Gamepad: R2 places, the d-pad picks floors and shapes.
+9. No MAN TURRET card or other prompt while building. Frame time with 60 parts, desktop and phone.
+10. How the snap, the drop and the sounds feel is for the user to judge.
+11. **First opening, nothing built:** the camera is above, a green wall hangs in the middle of the plaza, red arrows and a pin show where the monsters come from. Click: it stands.
+12. **Camera:** fly, turn, zoom, V down and up; the character stands still; DONE: the camera is over you as before. Start a wave while above and get hit: you are on foot again. A rare-pull cutscene while above.
+13. **Floors:** two storeys, floor 1: the upper one is see-through, you can point through it.
+14. **Toughness:** ADMIN > ITEMS a Rare, then a Legendary structure: the number climbs, the picture changes; roll one that is better: "CASTLE a -> b" under the roll slot.
+15. **ROLLED (key 8):** place, move and bag a ring and a bell. A rolled wall can't be placed; SELL UNUSED takes it.
+16. CONTINUE an old checkpoint with rolled walls and turrets on them: walls gone, turrets in the bag, rings where they stood.
+17. **Switch off again:** the TURRETS and STRUCTURES panels (pictures, numbers, SELL UNUSED), normal placing, dragging from the hotbar and MOVE are exactly as before (their code was moved).
+
 ### Castle step 1: the rules (2026-12-31, D39)
 Look: `docs/design-review/castle/step1.jpg`. It shows plain boxes on purpose.
 1. **Switch off** (`GameConfig.Castle.On = false`, as it comes): walls, rooms, fortresses, rings, turrets on them, checkpoints and monsters are exactly as before.

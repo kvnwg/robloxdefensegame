@@ -113,14 +113,14 @@ function CastleJoin.Spot(ix, shape, x, y, z, turn, opts)
 	local sx, sz = x / STEP, z / STEP -- the pointer in steps
 	local best, bestScore
 	local tried = {}
-	local function try(px, pz, t, line, asked)
+	local function try(px, pz, t, line, asked, on)
 		local k = Grid.Key(px, pz) * 4 + t
 		if tried[k] and (tried[k] == 2 or not line) then return end
 		tried[k] = line and 2 or 1
 		local w, d = Grid.Size(shape, t)
 		local dist = math.sqrt((px + w / 2 - sx) ^ 2 + (pz + d / 2 - sz) ^ 2) * STEP
 		if dist > SNAP.Range + math.max(w, d) / 2 * STEP then return end
-		local score = dist - (line and SNAP.Line or 0) + (asked and 0 or SNAP.Turned) - 3 * SNAP.Touch
+		local score = dist - (line and SNAP.Line or 0) - (on and SNAP.On or 0) + (asked and 0 or SNAP.Turned) - 3 * SNAP.Touch
 		if bestScore and score >= bestScore then return end -- (even with every bonus it can't win)
 		local part = { Id = opts.Id, Shape = shape, X = px, Z = pz, Level = level, Turn = t }
 		local ok, out = CastleJoin.Check(ix, part, check)
@@ -136,6 +136,7 @@ function CastleJoin.Spot(ix, shape, x, y, z, turn, opts)
 	end
 	local function around(t, asked)
 		local w, d = Grid.Size(shape, t)
+		local function goesOn(q, qw, qd) return w ~= d and qw ~= qd and (w > d) == (qw > qd) and q.Shape ~= "Stairs" and shape ~= "Stairs" end
 		for _, q in pairs(ix.Parts) do
 			if q.Id ~= opts.Id and (q.Level == level or q.Level == level - 1) then
 				local qw, qd = Grid.Size(q.Shape, q.Turn)
@@ -146,13 +147,16 @@ function CastleJoin.Spot(ix, shape, x, y, z, turn, opts)
 					along(xs, q.X, qw, w, sx - w / 2)
 					along(zs, q.Z, qd, d, sz - d / 2)
 					if q.Level == level then
+						local line = goesOn(q, qw, qd)
 						for _, a in ipairs(xs) do
-							try(a[1], q.Z - d, t, a[2], asked)
-							try(a[1], q.Z + qd, t, a[2], asked)
+							local on = line and d > w and a[1] * 2 + w == q.X * 2 + qw
+							try(a[1], q.Z - d, t, a[2], asked, on)
+							try(a[1], q.Z + qd, t, a[2], asked, on)
 						end
 						for _, a in ipairs(zs) do
-							try(q.X - w, a[1], t, a[2], asked)
-							try(q.X + qw, a[1], t, a[2], asked)
+							local on = line and w > d and a[1] * 2 + d == q.Z * 2 + qd
+							try(q.X - w, a[1], t, a[2], asked, on)
+							try(q.X + qw, a[1], t, a[2], asked, on)
 						end
 					else
 						-- on top of it: lined up in both directions, or in steps, over the edge as far as it holds
