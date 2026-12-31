@@ -90,6 +90,43 @@ function Brains.SnowballRoller(W, obj, how, rng)
 	end
 end
 
+-- teases the cat with the dot, back and forth over the crowd, then holds it still on the thick of them
+function Brains.GiantCat(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, look, at, stay, patience = 0, 0, 0, nil, nil, 1
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, C = t.A.Pilot, t.Cat
+		local list = t:Seen()
+		if #list == 0 and not C then return nil end
+		local cx, cz = thick(list, 9)
+		if not cx then cx, cz = t.Foot.X + t.Front.X * 24, t.Foot.Z + t.Front.Z * 24 end
+		cx, cz = cx - t.Foot.X, cz - t.Foot.Z
+		local ready = C and C.Do == "Run" and C.Tease >= (perfect and 0.98 or patience)
+		if ready then
+			if not stay then
+				local off = perfect and 0 or 7
+				stay = { cx + off * (rng:NextNumber() - 0.5), cz + off * (rng:NextNumber() - 0.5) }
+			end
+			return { X = stay[1], Y = stay[2], Down = false }
+		end
+		if stay then
+			stay, look = nil, 0
+			patience = 0.45 + 0.6 * rng:NextNumber()
+		end
+		if C and (C.Do == "Wiggle" or C.Do == "Air") then return { X = x, Y = z, Down = false } end
+		-- round and across
+		if now >= look then
+			look = now + (perfect and 0.22 or 0.4)
+			local r = perfect and 9 or 12
+			local a = rng:NextNumber() * 6.28
+			x, z = cx + math.cos(a) * r, cz + math.sin(a) * r * 0.7
+		end
+		return { X = x, Y = z, Down = false }
+	end
+end
+
 function Brains.GiantToaster(W, obj, how, rng)
 	local perfect = how == "Perfect"
 	local x, z, look, down, till = nil, nil, 0, false, 0
@@ -131,43 +168,6 @@ function Brains.TubeMan(W, obj, how, rng)
 			turnAt = now + swing + (perfect and 0.1 or -0.12 + 0.75 * rng:NextNumber())
 		end
 		return { X = side, Y = 0, Down = false }
-	end
-end
-
--- teases the cat with the dot, back and forth over the crowd, then holds it still on the thick of them
-function Brains.GiantCat(W, obj, how, rng)
-	local perfect = how == "Perfect"
-	local x, z, look, at, stay, patience = 0, 0, 0, nil, nil, 1
-	return function(now)
-		local t = W.Acts:Get(obj)
-		if not t then return nil end
-		local P, C = t.A.Pilot, t.Cat
-		local list = t:Seen()
-		if #list == 0 and not C then return nil end
-		local cx, cz = thick(list, 9)
-		if not cx then cx, cz = t.Foot.X + t.Front.X * 24, t.Foot.Z + t.Front.Z * 24 end
-		cx, cz = cx - t.Foot.X, cz - t.Foot.Z
-		local ready = C and C.Do == "Run" and C.Tease >= (perfect and 0.98 or patience)
-		if ready then
-			if not stay then
-				local off = perfect and 0 or 7
-				stay = { cx + off * (rng:NextNumber() - 0.5), cz + off * (rng:NextNumber() - 0.5) }
-			end
-			return { X = stay[1], Y = stay[2], Down = false }
-		end
-		if stay then
-			stay, look = nil, 0
-			patience = 0.45 + 0.6 * rng:NextNumber()
-		end
-		if C and (C.Do == "Wiggle" or C.Do == "Air") then return { X = x, Y = z, Down = false } end
-		-- round and across
-		if now >= look then
-			look = now + (perfect and 0.22 or 0.4)
-			local r = perfect and 9 or 12
-			local a = rng:NextNumber() * 6.28
-			x, z = cx + math.cos(a) * r, cz + math.sin(a) * r * 0.7
-		end
-		return { X = x, Y = z, Down = false }
 	end
 end
 

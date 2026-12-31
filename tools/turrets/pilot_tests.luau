@@ -368,6 +368,92 @@ local function count(list, name)
 	return n
 end
 
+if table.find(WAYS, "GiantCat") then
+	print("the laser pointer")
+	local W = world("GiantCat")
+	local t = W.T
+	local P = t.Item.Act.Pilot
+	mount(W, t)
+	local list = shown(W)
+	local n = 0
+	local function dot(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	local act = W.Acts:Get(t)
+	dot(0, -20)
+	W.Step(DT)
+	dot(0, -21)
+	W.Step(DT)
+	ok(count(list, "Out") == 1 and act.Cat ~= nil and act.Cat.Do == "Down", "the first move brings her down")
+	steps(W, P.Down + 0.1)
+	-- after the dot: as fast as she can and no faster, past it when it turns, round and back
+	local C, fastest, past = act.Cat, 0, 0
+	local wasX, wasZ = C.X, C.Z
+	for i = 1, 75 do
+		dot(i < 38 and 20 or -20, -26 + 3 * (i % 2)) -- (it never stands still)
+		W.Step(DT)
+		fastest = math.max(fastest, math.sqrt((C.X - wasX) ^ 2 + (C.Z - wasZ) ^ 2) / DT)
+		wasX, wasZ = C.X, C.Z
+		if i >= 38 then past = math.max(past, C.X) end
+	end
+	ok(fastest <= P.Run * 1.05 and fastest > P.Run * 0.6, "she runs %.1f studs a second at the most", fastest)
+	ok(C.X < 5, "and is on her way back (%.1f)", C.X)
+	-- a dot that hardly moves is no fun: she stands at it and does nothing
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	steps(W, 1, function() dot(-20 + 0.4 * math.random(), -26) end)
+	list = shown(W)
+	C.Tease, C.Ran = 0, 0
+	steps(W, 1.5, function() dot(-20 + 0.4 * math.random(), -26) end)
+	ok(count(list, "Pounce") == 0, "not teased she doesn't jump")
+	-- teased, then held still on a crowd: a jump on all of them
+	local mobs = crowd(W, 12, 1e12, V3(6, 0, -28))
+	for i = 1, 75 do
+		local a = i * 0.35
+		dot(6 + math.cos(a) * 10, -28 + math.sin(a) * 7)
+		W.Step(DT)
+	end
+	ok(C.Tease > 0.95, "teased all the way (%.2f)", C.Tease)
+	ok(count(list, "Bat") >= 3, "swatting as she runs (%d)", count(list, "Bat"))
+	local before = {}
+	for i, m in ipairs(mobs) do before[i] = m.Health end
+	local skill, landed = W.Pilots:Of(W.Player).Skill, 0
+	local swats
+	steps(W, 0.24 + 0.05 + P.Wiggle + P.AirMost + 0.5, function()
+		dot(6 + 0.3 * math.random(), -28)
+		if C.Do == "Wiggle" and not swats then
+			swats = true
+			for i, m in ipairs(mobs) do before[i] = m.Health end
+		end
+	end)
+	for i, m in ipairs(mobs) do if m.Health < before[i] then landed += 1 end end
+	ok(count(list, "Pounce") == 1 and C.Do == "Lie", "held still: she wiggles and jumps")
+	ok(landed >= 10, "on all of them (%d of 12)", landed)
+	ok(W.Pilots:Of(W.Player).Skill > skill + 0.15, "and that counts (%.2f, was %.2f)", W.Pilots:Of(W.Player).Skill, skill)
+	-- she stays there, purring, till the dot runs
+	steps(W, 1, function() dot(6 + 0.3 * math.random(), -28) end)
+	ok(C.Do == "Lie", "she stays")
+	steps(W, 0.3, function() dot(-10, -30) end)
+	ok(C.Do == "Run", "till the dot runs off")
+	-- at its own wall, and behind it: she never is in it
+	local into = false
+	for i = 1, 260 do
+		dot(12 * math.sin(i * 0.12), i % 90 < 60 and 2 * math.cos(i * 0.2) or 12)
+		W.Step(DT)
+		if math.abs(C.X) < 30 and math.abs(C.Z) < 5 + P.Body - 0.3 then into = true end
+	end
+	ok(not into, "teased along the wall she never runs or jumps into it")
+	-- got off: home, and in a while she swats from her cushion again
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 0.2)
+	ok(act.Cat == nil and count(list, "Home") == 1, "off her: she goes home")
+	list = shown(W)
+	steps(W, P.Home - 0.35)
+	ok(count(list, "Swat") == 0, "on her way she doesn't swat from the cushion")
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	crowd(W, 12)
+	steps(W, 5)
+	ok(count(list, "Swat") >= 1, "then she does (%d)", count(list, "Swat"))
+	clean(W, "cat")
+end
+
 if table.find(WAYS, "SnowballRoller") then
 	print("steering the snowball")
 	local W = world("SnowballRoller")
@@ -928,92 +1014,6 @@ if table.find(WAYS, "TubeMan") then
 	end
 	ok(M.Wrap(act.Way) < -0.8, "he turns to the crowd by himself (%.2f)", act.Way)
 	clean(W, "tube man")
-end
-
-if table.find(WAYS, "GiantCat") then
-	print("the laser pointer")
-	local W = world("GiantCat")
-	local t = W.T
-	local P = t.Item.Act.Pilot
-	mount(W, t)
-	local list = shown(W)
-	local n = 0
-	local function dot(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
-	local act = W.Acts:Get(t)
-	dot(0, -20)
-	W.Step(DT)
-	dot(0, -21)
-	W.Step(DT)
-	ok(count(list, "Out") == 1 and act.Cat ~= nil and act.Cat.Do == "Down", "the first move brings her down")
-	steps(W, P.Down + 0.1)
-	-- after the dot: as fast as she can and no faster, past it when it turns, round and back
-	local C, fastest, past = act.Cat, 0, 0
-	local wasX, wasZ = C.X, C.Z
-	for i = 1, 75 do
-		dot(i < 38 and 20 or -20, -26 + 3 * (i % 2)) -- (it never stands still)
-		W.Step(DT)
-		fastest = math.max(fastest, math.sqrt((C.X - wasX) ^ 2 + (C.Z - wasZ) ^ 2) / DT)
-		wasX, wasZ = C.X, C.Z
-		if i >= 38 then past = math.max(past, C.X) end
-	end
-	ok(fastest <= P.Run * 1.05 and fastest > P.Run * 0.6, "she runs %.1f studs a second at the most", fastest)
-	ok(C.X < 5, "and is on her way back (%.1f)", C.X)
-	-- a dot that hardly moves is no fun: she stands at it and does nothing
-	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
-	steps(W, 1, function() dot(-20 + 0.4 * math.random(), -26) end)
-	list = shown(W)
-	C.Tease, C.Ran = 0, 0
-	steps(W, 1.5, function() dot(-20 + 0.4 * math.random(), -26) end)
-	ok(count(list, "Pounce") == 0, "not teased she doesn't jump")
-	-- teased, then held still on a crowd: a jump on all of them
-	local mobs = crowd(W, 12, 1e12, V3(6, 0, -28))
-	for i = 1, 75 do
-		local a = i * 0.35
-		dot(6 + math.cos(a) * 10, -28 + math.sin(a) * 7)
-		W.Step(DT)
-	end
-	ok(C.Tease > 0.95, "teased all the way (%.2f)", C.Tease)
-	ok(count(list, "Bat") >= 3, "swatting as she runs (%d)", count(list, "Bat"))
-	local before = {}
-	for i, m in ipairs(mobs) do before[i] = m.Health end
-	local skill, landed = W.Pilots:Of(W.Player).Skill, 0
-	local swats
-	steps(W, 0.24 + 0.05 + P.Wiggle + P.AirMost + 0.5, function()
-		dot(6 + 0.3 * math.random(), -28)
-		if C.Do == "Wiggle" and not swats then
-			swats = true
-			for i, m in ipairs(mobs) do before[i] = m.Health end
-		end
-	end)
-	for i, m in ipairs(mobs) do if m.Health < before[i] then landed += 1 end end
-	ok(count(list, "Pounce") == 1 and C.Do == "Lie", "held still: she wiggles and jumps")
-	ok(landed >= 10, "on all of them (%d of 12)", landed)
-	ok(W.Pilots:Of(W.Player).Skill > skill + 0.15, "and that counts (%.2f, was %.2f)", W.Pilots:Of(W.Player).Skill, skill)
-	-- she stays there, purring, till the dot runs
-	steps(W, 1, function() dot(6 + 0.3 * math.random(), -28) end)
-	ok(C.Do == "Lie", "she stays")
-	steps(W, 0.3, function() dot(-10, -30) end)
-	ok(C.Do == "Run", "till the dot runs off")
-	-- at its own wall, and behind it: she never is in it
-	local into = false
-	for i = 1, 260 do
-		dot(12 * math.sin(i * 0.12), i % 90 < 60 and 2 * math.cos(i * 0.2) or 12)
-		W.Step(DT)
-		if math.abs(C.X) < 30 and math.abs(C.Z) < 5 + P.Body - 0.3 then into = true end
-	end
-	ok(not into, "teased along the wall she never runs or jumps into it")
-	-- got off: home, and in a while she swats from her cushion again
-	W.Man:Dismount(W.Player, "asked")
-	steps(W, 0.2)
-	ok(act.Cat == nil and count(list, "Home") == 1, "off her: she goes home")
-	list = shown(W)
-	steps(W, P.Home - 0.35)
-	ok(count(list, "Swat") == 0, "on her way she doesn't swat from the cushion")
-	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
-	crowd(W, 12)
-	steps(W, 5)
-	ok(count(list, "Swat") >= 1, "then she does (%d)", count(list, "Swat"))
-	clean(W, "cat")
 end
 
 -- each way has a brain for the robot and a file for the client
