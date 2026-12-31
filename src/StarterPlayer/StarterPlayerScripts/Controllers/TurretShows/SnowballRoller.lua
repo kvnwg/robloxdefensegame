@@ -58,13 +58,16 @@ function Show.On.Roll(s, no, from, falls, way, speed)
 	local rest = s:Point("Ball", 0, 3.35, -0.55) -- (it starts where the resting one lies, not at the muzzle)
 	local ball = { Picked = 0, Radius = A.Radius }
 	local puffs = 0
-	ball.Throw = s:Throw("Ball", { rest, from, way[1] }, { 0, falls * 0.35, falls }, { 0, 0, 0.8 }, {
-		Radius = BALL, Studs = A.Radius, Way = way, Roll = ActPath.Length(way) / speed, Hops = { 3, 0.5 },
+	-- down the chute, on out past the wall's edge, then straight down, faster and faster
+	local lip = Vector3.new(way[1].X, from.Y, way[1].Z)
+	ball.Throw = s:Throw("Ball", { rest, from, lip, way[1] }, { 0, falls * 0.3, falls * 0.42, falls }, { 0, 0, 0, math.max(from.Y - way[1].Y, 0) / 4 }, {
+		Radius = BALL, Studs = math.min(BALL * s.Scale, A.Radius), Way = way, Roll = ActPath.Length(way) / speed, Hops = { 3, 0.5 },
 		OnHop = function(at) s:Dust(at, 3, PUFF, 1) end,
 		OnLand = function(at)
 			s:Dust(at, 5, PUFF, 1.2)
 			s:Sound("SnowCrunch", at)
 			ball.Down = true
+			s:Grow(ball.Throw, ball.Radius) -- (as big as the resting one so far: it fits the chute and clears the wall)
 		end,
 		OnEnd = function(at)
 			local r = ball.Radius

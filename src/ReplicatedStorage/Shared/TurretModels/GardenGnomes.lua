@@ -15,12 +15,19 @@ return function(k)
 	k:Group("Door", nil, -0.45, 1.9, 0.2)
 	k:Disc("Door", "Door", 0, 1.95, 0.2, 1.05, 0.16, C.Wood, { axis = "Z" })
 	k:Box("Door", "Knob", 0.3, 1.95, 0.08, 0.17, 0.17, 0.12, C.Gold)
+	-- at the back a round window with the light on
+	k:Disc(nil, "Frame", 0, 2.2, 1.68, 1.15, 0.14, C.Wood[1], { axis = "Z" })
+	k:Disc(nil, "Pane", 0, 2.2, 1.7, 0.86, 0.16, C.Yellow, { axis = "Z" })
+	k:Box(nil, "Bar", 0, 2.2, 1.76, 0.12, 0.9, 0.1, C.Wood[1])
+	k:Box(nil, "Bar", 0, 2.2, 1.76, 0.9, 0.12, 0.1, C.Wood[1])
 	k:Group("Cap", nil, 0, 3.3, 0.85)
 	k:Box("Cap", "Brim", 0, 3.65, 0.8, 3.4, 0.72, 2.7, CAP)
 	k:Box("Cap", "Hat", 0, 4.28, 0.85, 2.4, 0.6, 2, CAP2)
 	k:Box("Cap", "Dot", -0.95, 3.68, -0.58, 0.72, 0.5, 0.1, C.White)
 	k:Box("Cap", "Dot", 0.85, 3.68, -0.58, 0.55, 0.42, 0.1, C.White)
 	k:Box("Cap", "Dot", 1.72, 3.68, 0.7, 0.1, 0.48, 0.9, C.White)
+
+	k:Box("Cap", "Dot", -0.75, 3.68, 2.17, 0.95, 0.48, 0.1, C.White)
 
 	-- a gnome: boots, coat, a beard down to them, a nose, and a hat three times as high as his brain
 	local function gnome(g, beard, x, y, z, coat)
@@ -51,7 +58,7 @@ return function(k)
 		k:Group(g, nil, x, 0.8, z)
 		gnome(g, g, x, 0.8, z, coats[i])
 		k:Box(g, "Handle", x + 0.62, 1.72, z - 0.15, 0.14, 1.8, 0.14, C.PaleWood)
-		if i == 1 then k:Box(g, tools[i], x + 0.62, 2.8, z - 0.15, 0.44, 0.6, 0.13, C.Steel)
+		if i == 1 then k:Box(g, tools[i], x + 0.62, 2.8, z - 0.15, 0.44, 0.6, 0.18, C.Steel)
 		elseif i == 2 then k:Box(g, tools[i], x + 0.62, 2.68, z - 0.15, 0.85, 0.24, 0.3, C.Gold)
 		else k:Box(g, tools[i], x + 0.62, 2.68, z - 0.15, 0.44, 0.46, 0.85, C.Yellow) end
 	end

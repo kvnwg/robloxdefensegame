@@ -173,8 +173,49 @@ outside Studio. **Not seen in Studio yet**, and not heard.
 ## Known
 - Only 30% of the living monsters can be held at once (Data.Grit): in the Snow Globe some fall up and the rest stand in it and look on.
 - From the lane the genie's wrist of smoke is a little like ice cream (seen in still pictures only).
-- These eight were looked at from the wall, where the player stands, which found faults in three of them. The groups before were not.
+- These eight were looked at from the wall, where the player stands, which found faults in three of them. The groups before: "Seen from the wall" below.
 
 ## Still to look at in Studio
 Real monsters made small (union parts, moving pictures on their joints) and what that costs with 40 of them; the big glass globe over a real
 horde (many see-through parts in front of each other); the train's frame time; how it feels to stand under the globe; every sound.
+
+# Seen from the wall (the first 19)
+
+`from-the-wall.jpg`. The first 19 were only ever looked at from the lane. The player stands on the wall behind them, so all 19 were filmed
+from behind and above it (`CAM="9,19,24"`), 6 moments each, before and after the changes; then, changed, close by, at a player's height and
+at phone size (844 x 390). How they fight (acts, data) is untouched.
+
+## The show went wrong up on a wall
+- **Spring Glove.** At somebody right under the wall the glove punched down through its own ring and the wall. It now rises over the ropes,
+  goes out over the edge and comes down on him. It also kept its weaving pose while it punched, so every punch was a little crooked.
+- **Tube Man.** At close monsters the arm lay on the wall and ran through it: the elbow now goes out over the edge.
+- **Snowball Roller.** The ball fell through its own chute, the frame and the wall: it rolls down the chute, off the end and over the edge,
+  as big as the ball that waited there, and grows where it lands.
+- **Giant Yo-Yo.** The string bent 90 degrees in the air: it is straight, and bends only over the wall's real edge when that is in its way.
+
+## A blank or odd back
+- **Mousetrap.** One bare plank: two battens and a big painted piece of cheese. The mouse has a tail. (A round mouse head came first; it
+  looked like a famous cartoon mouse, so it went.)
+- **Giant Toaster.** A bare grey sheet: vents, a red dial, a socket and its flex.
+- **Jack-in-the-Box.** Two bare purple boards: the diamonds go right through box and lid.
+- **Chicken Coop.** A bare red wall: a window with straw and an egg in it.
+- **Hornet Hive.** A bare trunk: a yellow warning sign.
+- **Garden Gnomes.** A bare stem: a round lit window, and a white dot on the back of the cap.
+- **Paint Popper.** A plain box: its spots run on down its back.
+- **Banana Monkey.** The tail looked like the handle of a mug: an open curl. One palm leaf hung in the air: all hang from the trunk (this one
+  shows from the front too).
+- **Giant Yo-Yo.** Its green rarity band was missing at the back: it goes all the way round.
+
+## Only flicker (two faces in one plane), or nothing
+- Flicker put right, nothing else to see: Rock Goat, Log Roller, Popcorn Pot, Frog King, Disco Ball. (Also in most of those above.)
+- Nothing wrong: The Fisherman, Monster Flinger.
+- A coat of arms on the Frog King's cape was tried and taken off again: a plain royal cape is enough.
+- The rarity band shows from behind on all 19, and none hides the lane from a player who stands beside it.
+
+## Known
+- `TurretKit:Lump` crosses three boxes of the same size, so in lumps of several shades (the goat's boulder, the snowballs) faces of two
+  shades still lie in one plane and can flicker. It is a shared file, so it was left: each box a little smaller (1, 0.985, 0.97) would do.
+- The show doesn't know how wide a building is: from the middle of a roof wider than about 13 studs the Tube Man's arm can still touch
+  the edge at close monsters.
+- The gnome chief is off his mushroom in some pictures: that is his hop when he gives the sign.
+- Pictures of the preview only. To look at in Studio: flicker, and the four changed shows from a real wall.

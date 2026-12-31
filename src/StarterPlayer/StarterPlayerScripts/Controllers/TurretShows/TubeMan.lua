@@ -8,15 +8,22 @@ local DUST = Color3.fromHex("e6dcc6")
 local STREAMERS = { Color3.fromHex("ffd23a"), Color3.fromHex("5fa3d6") }
 local LONG = { 1, 1, 1, 0.85 } -- the pieces of an arm, as in the model
 local LIE, BACK = 0.16, 0.3          -- seconds an arm lies there, and takes to come home
+local CLEAR = 6.5                    -- studs out from him where a wall's edge can be in the way
 
 local Show = { On = {} }
 
 -- An arm goes from the shoulder up over his head or the wall's edge, down to where it lies flat (bend), and on to the hand:
--- high = how far up it bends, thick = how fat it is.
+-- high = how far up it bends, thick = how fat it is. From a wall it goes out over the edge before it drops (s.Edge = how high).
 local function lay(s, side, bend, hand, high, thick)
 	local from = s:Home(side .. 1).Position
 	local way = bend - from
-	local p = { from + way * 0.2 + UP * high, from + way * 0.68 + UP * high * 0.75, bend, hand }
+	local elbow = from + way * 0.68 + UP * high * 0.75
+	local out = Vector3.new(way.X, 0, way.Z).Magnitude
+	if s.Edge and out > 0.1 and bend.Y < s.Edge and out * 0.68 < CLEAR then
+		local far = math.max(out * 0.68, math.min(out, 5))
+		elbow = Vector3.new(from.X + way.X * far / out, math.max(elbow.Y, s.Edge + 0.6 * thick), from.Z + way.Z * far / out)
+	end
+	local p = { from + way * 0.2 + UP * high, elbow, bend, hand }
 	for i = 1, 4 do
 		s:Reach(side .. i, from, p[i], LONG[i])
 		s.Groups[side .. i].Size = thick
@@ -44,7 +51,15 @@ function Show.On.Flop(s, arm, hand, bend, swing)
 	hand += lift
 	bend += lift
 	local flat = Vector3.new(hand.X - first.X, 0, hand.Z - first.Z)
-	flat = flat.Magnitude > 0.1 and flat.Unit or Vector3.zAxis
+	local off = flat.Magnitude
+	flat = off > 0.1 and flat.Unit or Vector3.zAxis
+	-- up on a wall: less of the arm lies flat when the monster is right under him, or it would lie in the wall
+	local foot = s:Point(nil, 0, 0, 0).Y
+	s.Edge = foot - hand.Y > 3 and foot or nil
+	if s.Edge then
+		local lies = Vector3.new(hand.X - bend.X, 0, hand.Z - bend.Z).Magnitude
+		bend = hand - flat * math.min(lies, math.max(off - CLEAR, 1.2))
+	end
 	-- it swings up over his head first, then comes down like a whip: the hand last
 	local upBend, upHand = UP * 2.6 - flat * 0.5, UP * (4 + far * 0.2) + flat * 2
 	s:Sound("TubeFlop")

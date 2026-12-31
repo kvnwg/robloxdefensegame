@@ -13,8 +13,13 @@ local BIG = 1.6           -- how big it is at the end of a punch
 
 local Show = { On = {} }
 
--- the spring runs from the canvas into the cuff: a square coil
-local function spring(s, glove: CFrame, size: number)
+-- a bend from a to b that pulls towards c, u = 0 to 1: where, and the way it goes there
+local function curve(a: Vector3, c: Vector3, b: Vector3, u: number): (Vector3, Vector3)
+	return a:Lerp(c, u):Lerp(c:Lerp(b, u), u), (c - a) * (1 - u) + (b - c) * u
+end
+
+-- the spring runs from the canvas into the cuff: a square coil. over = a point it bends towards on its way (nil: straight)
+local function spring(s, glove: CFrame, size: number, over: Vector3?)
 	local foot = s:Point("Head", 0, 1.1, 0.2)
 	local to = glove.Position
 	local way = to - foot
@@ -24,7 +29,17 @@ local function spring(s, glove: CFrame, size: number)
 	local was = foot
 	for i = 1, BARS do
 		local a = rad(45 + i * 90)
-		local p = i == BARS and to or at * Vector3.new(math.cos(a) * r, math.sin(a) * r, -far * i / BARS)
+		local x, y = math.cos(a) * r, math.sin(a) * r
+		local p
+		if i == BARS then
+			p = to
+		elseif over then
+			local mid, dir = curve(foot, over, to, i / BARS)
+			local side = Vector3.new(way.X, 0, way.Z).Unit:Cross(UP)
+			p = mid + side * x + side:Cross(dir.Unit) * y
+		else
+			p = at * Vector3.new(x, y, -far * i / BARS)
+		end
 		s:Reach("S" .. i, was, p, BAR)
 		s.Groups["S" .. i].Size = size
 		was = p
@@ -36,22 +51,34 @@ function Show.On.Punch(s, to, windup, fly)
 	s:Sound("GloveWind")
 	local whole = windup + fly + HOLD + BACK
 	local hit
+	local bob = g.Glove.CF -- (it weaved to somewhere: that goes as it pulls back, or it would punch crooked)
 	s:Play("Punch", whole, function(k)
 		local t = k * whole
 		local home = s:Home("Glove")
 		local rest = home.Position
-		local look = CFrame.lookAt(rest, to) * OUT
+		-- straight at it; from a wall at somebody right under it: out over the edge first, then down on his head
+		local flat = Vector3.new(to.X - rest.X, 0, to.Z - rest.Z)
+		local steep = flat.Magnitude < 0.1 and 0 or math.clamp((16 - flat.Magnitude) / 5, 0, 1) * math.clamp((rest.Y - to.Y - 5) / 4, 0, 1)
+		local start = rest + UP * 1.4 * s.Scale * steep -- (lying down it clears the ropes)
+		local over = start:Lerp(to, 0.5):Lerp(Vector3.new(to.X, start.Y, to.Z), steep)
 		-- (its cuff stops short, so the knuckles are where they hit)
-		local out = to - (to - rest).Unit * 2.4 * s.Scale * BIG
+		local out = to - (to - over).Unit * 2.4 * s.Scale * BIG
+		over = start:Lerp(out, 0.5):Lerp(over, steep)
+		local function pose(u) -- where the glove is on that way, knuckles first
+			local at, dir = curve(start, over, out, u)
+			if steep == 0 then return CFrame.lookAt(at, at + dir) * OUT end
+			local side = flat.Unit:Cross(UP)
+			return CFrame.fromMatrix(at, side, side:Cross(dir.Unit)) * OUT
+		end
 		local size, thin, cf = 1, 1, nil
 		if t < windup then
 			-- back and down, squeezed
 			local u = 1 - (1 - t / windup) ^ 2
-			cf = home:Lerp(look, u) * CFrame.new(0, -1.1 * s.Scale * u, 0)
+			cf = home:Lerp(pose(0), u) * CFrame.new(0, -1.1 * s.Scale * u, 0)
 			size = 1 - 0.08 * u
 		elseif t < windup + fly + HOLD then
 			local u = math.min((t - windup) / fly, 1)
-			cf = look.Rotation + rest:Lerp(out, u)
+			cf = pose(u)
 			size = 1 + (BIG - 1) * u
 			thin = 1 + 0.5 * u
 			if u >= 1 and not hit then
@@ -62,13 +89,16 @@ function Show.On.Punch(s, to, windup, fly)
 			local u = (t - windup - fly - HOLD) / BACK
 			local e = 1 - (1 - u) ^ 3
 			-- past home and shaking
-			cf = (look.Rotation + out:Lerp(rest, e)):Lerp(home, e) * ANG(0, 0, rad(16) * sin(u * 22) * (1 - u))
+			cf = pose(1 - e):Lerp(home, e) * ANG(0, 0, rad(16) * sin(u * 22) * (1 - u))
 			size = BIG + (1 - BIG) * e
 			thin = 1 + 0.5 * (1 - e)
 		end
 		s:Put("Glove", cf)
+		g.Glove.CF = bob:Lerp(CFrame.identity, math.min(t / windup, 1))
 		g.Glove.Size = size
-		spring(s, cf, thin)
+		local at = cf.Position
+		local under = steep * math.clamp((start.Y - at.Y) / 4, 0, 1)
+		spring(s, cf, thin, under > 0 and s:Point("Head", 0, 1.1, 0.2):Lerp(at, 0.5):Lerp(Vector3.new(at.X, start.Y, at.Z), under) or nil)
 	end, function()
 		s:Put("Glove")
 		g.Glove.Size = 1

@@ -11,13 +11,18 @@ return function(k)
 	k:Trim(0.3, 3.7, 3.7)
 	-- the stump: thick roots, a trunk that leans back, a branch over the top
 	k:Box(nil, "Root", -0.75, 1, 1.05, 1.7, 0.6, 0.8, BARK, { ry = 24 })
-	k:Box(nil, "Root", 0.8, 1, 0.9, 1.6, 0.6, 0.8, BARK, { ry = -30 })
+	k:Box(nil, "Root", 0.8, 0.97, 0.9, 1.6, 0.6, 0.8, BARK, { ry = -30 })
 	k:Box(nil, "Trunk", 0, 2.4, 1.4, 1.35, 3.4, 1.2, BARK)
 	k:Box(nil, "Trunk", 0.1, 4.9, 1.45, 1.1, 2.4, 1, BARK, { rz = -5 })
 	k:Box(nil, "Knot", -0.72, 2.6, 1.2, 0.2, 0.7, 0.6, BARK2)
 	k:Box(nil, "Broken", 0.72, 5.55, 1.45, 1, 0.55, 0.55, BARK, { rz = 38 })
 	k:Box(nil, "Branch", 0.05, 6.35, 0.75, 0.85, 0.8, 2.1, BARK, { rx = 14 })
 	k:Box(nil, "Branch", 0, 6.7, -0.5, 0.65, 0.6, 1.6, BARK, { rx = 4 })
+	-- for whoever comes from behind: a sign on the trunk
+	k:Box(nil, "Sign", 0.02, 3.62, 2.06, 1.42, 1.42, 0.12, C.Ink, { rz = 45 })
+	k:Box(nil, "Sign", 0.02, 3.62, 2.12, 1.2, 1.2, 0.1, C.Yellow, { rz = 45 })
+	k:Box(nil, "Mark", 0.02, 3.8, 2.18, 0.26, 0.74, 0.08, C.Ink)
+	k:Box(nil, "Mark", 0.02, 3.18, 2.18, 0.26, 0.24, 0.08, C.Ink)
 	k:Group("Leaf", nil, 0, 6.8, -1.2)
 	k:Box("Leaf", "Leaf", -0.3, 7, -1.5, 0.95, 0.2, 0.7, C.Green, { ry = 30, rz = 14 })
 	k:Box("Leaf", "Leaf", 0.4, 7.05, -1.45, 0.85, 0.2, 0.6, C.Moss, { ry = -34, rz = -18 })
@@ -30,7 +35,7 @@ return function(k)
 	for i, l in ipairs(layers) do
 		local y, w, c = l[1], l[2], l[3]
 		k:Box("Nest", "Layer" .. i, 0, y, -0.35, w, 0.72, w * 0.62, c)
-		k:Box("Nest", "Layer" .. i, 0, y + 0.02, -0.35, w * 0.62, 0.68, w, c)
+		k:Box("Nest", "Layer" .. i, 0, y + 0.01, -0.35, w * 0.62, 0.66, w, c)
 	end
 	-- its face: a hole for a mouth, wide open, and two eyes that have had enough
 	k:Disc("Nest", "Rim", 0, 3.45, -1.92, 1.5, 0.3, CREAM, { axis = "Z" })
