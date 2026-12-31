@@ -392,6 +392,41 @@ do
 	end
 end
 
+---------------------------------------------------------------- G2: nobody ever sees a garden gnome move
+do
+	local Replay = require("./replay")
+	local here = CF(33, 19, -44) * roblox.CFrame.Angles(0, math.pi - 0.75, 0) * roblox.CFrame.Angles(math.rad(-20), 0, 0)
+	W.Camera.CFrame = here
+	local step, R = Replay(W, "GardenGnomes", { Height = 9, Mobs = 40, Health = 6 })
+	local function inView(at)
+		local cam = W.Camera.CFrame
+		local d = at - cam.Position
+		return d.Magnitude < 200 and d.Unit:Dot(cam.LookVector) > math.cos(math.rad(45))
+	end
+	local was, moved, caught, t0 = {}, 0, 0, W.Now
+	run(16, function()
+		local t = W.Now - t0
+		W.Camera.CFrame = t % 4 > 2.4 and here * roblox.CFrame.Angles(0, math.pi, 0) or here
+		R.Look(W.Camera.CFrame)
+		step(1 / 60)
+		for _, d in ipairs(W.Workspace:GetDescendants()) do
+			if d.Name == "GnomeCoat" then
+				local at, old = d.CFrame.Position, was[d]
+				if old and (at - old).Magnitude > 0.01 then
+					moved += 1
+					if inView(at) or inView(old) then caught += 1 end
+				end
+				was[d] = at
+			end
+		end
+	end)
+	check("gnomes get about", moved > 8, moved)
+	check("nobody ever sees one move", caught == 0, caught .. " of " .. moved)
+	check("gnomes: no warnings", #W.Warns == 0, warned())
+	R.Stop()
+	run(4)
+end
+
 ---------------------------------------------------------------- H
 do
 	local Example = require("./example")

@@ -4,6 +4,7 @@
 #   tools/turrets/pictures.sh fight <Id> [seconds ...]    its real act and show against a small horde   -> <Id>_fight.jpg
 #       LOOK="x,y,z,fov" before it: where the camera looks and how wide (default 0,5,-14,44; the wall is 36 wide, 9 high, at Z 0 to 6)
 #       HEALTH=0.2 before it: how much health the horde has, in seconds of the turret's DPS each (default 1.5)
+#       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)
 # Needs: lune, node with playwright (global), three (npm i three), python3 with Pillow. Set
 #   LUNE = the lune program (default: lune)   THREE_DIR = the folder with node_modules/three
 #   OUT = where pictures go (./pictures; what they are made of stays in its folder work and is written over next time)
@@ -38,5 +39,5 @@ fight)
 	node tools/turrets/preview_shot.js "$OUT/work/$id.json" "film||$OUT/work/${id}_f%.jpg|900|600|0:$(($# - 1)):1" > /dev/null
 	frames=(); for ((i = 0; i < $#; i++)); do frames+=("$OUT/work/${id}_f$(printf %04d $i).jpg"); done
 	join "$OUT/${id}_fight.jpg" 3 "${frames[@]}" ;;
-*) sed -n 2,10p "$0" ;;
+*) sed -n 2,11p "$0" ;;
 esac

@@ -5,7 +5,7 @@
 --   local step, R = Replay(W, id, { Height = 9 (the wall it stands on, 0 = the ground), Mobs = 24, Health = seconds of its DPS each,
 --     Gap = seconds between them, From = Z they come from, Mutation, Seed })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
---   R.Act = the act's own table (its t), R.Stop()
+--   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
 local roblox = require("@lune/roblox")
 local V3, CF = roblox.Vector3.new, roblox.CFrame.new
@@ -29,6 +29,10 @@ return function(W, id, o)
 	model:SetAttribute("Mutation", o.Mutation)
 
 	local R = { Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems, Act = S.Acts:Get(obj) }
+	function R.Look(cf)
+		local p, d = cf.Position, cf.LookVector
+		S.LookRaw(s3(p.X, p.Y, p.Z), s3(d.X, d.Y, d.Z), 50)
+	end
 	local mine = {} -- server monster -> client model
 	local function conv(v)
 		if type(v) ~= "table" then return v end
