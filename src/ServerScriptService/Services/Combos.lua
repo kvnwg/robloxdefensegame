@@ -1,0 +1,424 @@
+-- Combos: what the turrets do together (user request 2026-12-31: "i want them to compliment eachother and have interesting things";
+-- plan docs/design-review/castle/COMBOS.md, numbers Data.Combos). Everything here waits for GameConfig.Combos = true.
+-- Services.TurretActs calls it: Landed (a hit was made), Done (a hit, share or blast is over), Bolt (lightning on a wet one), Lit (a fire
+-- touches one), Coat (soaked, burning), Carry (one is thrown), Wallet and Earn (what an extra hit costs).
+--   Coats   one at a time on a monster: Burning (m.BurnUntil), Wet (m.SoakUntil), Frosted, Iced, Tarred (m.Coat, for clients the
+--           attribute Coat = "Frosted <server time it ends>"). m.CoatBy = the item id of who brought it.
+--   Extra   what sets a coat off hits with opts.Extra = true: TurretActs pays that from the turret's combo purse (t._combo) and under
+--           the same hit limits. It sets nothing off itself, so nothing goes on for ever.
+--   Shows   Combo(what, how, from, points, wide) in the turret's own name: "Shards", "Flare", "Gust", "Bolt", "Steam" (TurretFx.SetOffs)
+-- No combo holds, slows or moves a monster (Data.Grit).
+local RS = game:GetService("ReplicatedStorage")
+local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
+local GameConfig = require(Data:WaitForChild("GameConfig"))
+local Cfg = require(Data:WaitForChild("Combos"))
+local ATTR = require(Data:WaitForChild("TurretShow")).Attr
+
+local P, SET, COATS = Cfg.Purse, Cfg.SetOff, Cfg.Coats
+local TELL = 0.1 -- seconds between two messages of one turret; what comes in between goes with the next
+local ICE = { Frosted = true, Iced = true }
+
+local Combos = {}
+
+function Combos.On(): boolean return GameConfig.Combos == true end
+
+---------------------------------------------------------------- the purse
+-- c = { Left (seconds of its DPS), Hold, Own and Extra (seconds it did so far by itself, by combos), Used[combo] = when it last worked,
+--   By[combo] and With[item id of who brought the coat] = extra seconds, Wait = what is to be settled, Say = what clients aren't told yet }
+local function purse(t)
+	local c = t._combo
+	if not c then
+		c = { Left = P.Start, Hold = math.max(P.Hold, (t._bank or 0) * P.HoldBank), Own = 0, Extra = 0, Used = {}, By = {}, With = {}, Wait = {}, Say = {}, Told = -1 }
+		t._combo = c
+	end
+	return c
+end
+Combos.Of = purse
+
+-- how many combos worked for it lately (what its purse fills by)
+local function working(c, now)
+	local n = 0
+	for _, at in pairs(c.Used) do if now - at < P.Window then n += 1 end end
+	return math.clamp(n, 1, P.Most)
+end
+
+-- For TurretActs' wallet: the seconds there are for an extra hit, and how to take them (less than 0: back).
+function Combos.Wallet(t, want: number)
+	local c = purse(t)
+	return math.clamp(want, 0, c.Left), function(s)
+		c.Left = math.clamp(c.Left - s, 0, c.Hold)
+		c.Extra += s
+		if c.Now then c.By[c.Now] = (c.By[c.Now] or 0) + s end
+		if c.Who then c.With[c.Who] = (c.With[c.Who] or 0) + s end
+	end
+end
+
+-- an extra fire that was put out: the rest comes back
+function Combos.Earn(t, s: number)
+	local c = purse(t)
+	c.Left = math.min(c.Left + s, c.Hold)
+	c.Extra -= s
+end
+
+-- does things in the name of a combo (what they cost is written down for it and for whoever brought the coat)
+local function pay(c, combo: string, who: string?, now: number, fn, ...)
+	c.Used[combo] = now
+	c.Now, c.Who = combo, who
+	fn(...)
+	c.Now, c.Who = nil, nil
+end
+
+---------------------------------------------------------------- telling clients
+local function flush(t)
+	local c = purse(t)
+	c.Told, c.Later = os.clock(), nil
+	local voice = c.Voice
+	if not voice then -- (it speaks for the turret, but doesn't use up the turret's own messages)
+		voice = { Item = t.Item, Obj = t.Obj, ShowId = t.ShowId, _showAt = -1, _shows = 0 }
+		c.Voice = voice
+	end
+	voice.Pos = t.Pos
+	for _, e in pairs(c.Say) do t.Show(voice, "Combo", e.What, e.How, e.From, e.Points, e.Wide) end
+	table.clear(c.Say)
+end
+
+local function tell(t, what: string, how: string?, from: Vector3?, at: Vector3, wide: number?)
+	local c = purse(t)
+	local e = c.Say[what]
+	if not e then
+		e = { What = what, How = how, From = from, Points = {}, Wide = wide }
+		c.Say[what] = e
+	end
+	if #e.Points < 12 then table.insert(e.Points, at) end
+	if wide and wide > (e.Wide or 0) then e.Wide = wide end
+	if not c.Later then
+		c.Later = true
+		t:Later(math.max(c.Told + TELL - os.clock(), 0), flush)
+	end
+end
+
+---------------------------------------------------------------- the coats
+-- What a monster wears right now: "Burning", "Wet", "Frosted", "Iced", "Tarred" or nil.
+function Combos.CoatOf(m, now: number?): string?
+	now = now or os.clock()
+	local coat = m.Coat
+	if coat and now < coat.Until then return coat.Kind end
+	if now < (m.SoakUntil or 0) then return "Wet" end
+	if now < (m.BurnUntil or 0) then return "Burning" end
+	return nil
+end
+
+local function strip(m)
+	if not m.Coat then return end
+	m.Coat = nil
+	m.Model:SetAttribute(ATTR.Coat, nil)
+end
+
+local function dry(m)
+	if not m.SoakUntil then return end
+	m.SoakUntil = nil
+	m.Model:SetAttribute(ATTR.Soak, nil)
+end
+
+local function out(t, m)
+	t:_putOut(m)
+	if not m.BurnUntil then return end
+	m.BurnUntil = nil -- (it only wore the flames of a hit)
+	m.Model:SetAttribute(ATTR.Burn, nil)
+end
+
+-- seconds this coat of its lasts
+local function left(m, kind, now)
+	return (kind == "Burning" and m.BurnUntil or kind == "Wet" and m.SoakUntil or m.Coat.Until) - now
+end
+
+-- it only looks (and counts as) on fire: a hit that is hot, without a fire of its own
+local function light(m, s, now)
+	m.BurnUntil = now + s
+	m.Model:SetAttribute(ATTR.Burn, workspace:GetServerTimeNow() + s)
+end
+
+-- It wears this one from now on. (Burning and Wet: TurretActs has lit or soaked it already, here the others only go.)
+function Combos.Coat(t, m, kind: string, seconds: number?)
+	if m.Health <= 0 then return end
+	local now = os.clock()
+	local was = Combos.CoatOf(m, now)
+	m.CoatBy = t.Item.Id
+	if kind == "Wet" or kind == "Burning" then
+		strip(m)
+		if kind == "Burning" then dry(m) else out(t, m) end
+		return
+	end
+	if kind == "Frosted" and (was == "Wet" or was == "Iced") then kind = "Iced" end
+	out(t, m)
+	dry(m)
+	local ends = now + (seconds or COATS[kind].Seconds)
+	local coat = m.Coat
+	if coat and coat.Kind == kind and ends - coat.Until < 1 then return end -- (snow on snow: not written with every flake)
+	m.Coat = { Kind = kind, Until = ends }
+	m.Model:SetAttribute(ATTR.Coat, ("%s %.1f"):format(kind, workspace:GetServerTimeNow() + ends - now))
+end
+
+-- A fire touches it. true: it was used up (it dried a wet one, thawed a frosted one). base = the hit in seconds, for a flare.
+local function fire(t, m, base: number, now: number): boolean
+	if now < (m.NoFire or 0) then return true end
+	local kind = Combos.CoatOf(m, now)
+	if kind == "Wet" or ICE[kind] then
+		m.NoFire = now + Cfg.FireRest
+		tell(t, "Steam", kind, nil, m.Position)
+		if kind == "Wet" then dry(m) else t:Soak(m, COATS.Wet.Seconds) end
+		return true
+	elseif kind == "Tarred" then
+		strip(m)
+		table.insert(purse(t).Wait, { Kind = "Flare", M = m, At = m.Position, Real = base, Who = m.CoatBy })
+	end
+	return false
+end
+
+-- For TurretActs Burn, before it lights one. true: this fire is used up.
+function Combos.Lit(t, m, seconds: number): boolean
+	return fire(t, m, seconds, os.clock())
+end
+
+---------------------------------------------------------------- hits
+-- Lightning on a wet one: how many times as hard it hits. What is on top comes out of the combo purse. room = what the hit limit leaves.
+function Combos.Bolt(t, m, secs: number, room: number): number
+	local c = purse(t)
+	local more = math.min(secs * SET.Bolt.Part, room, c.Left * SET.Bolt.Spend)
+	if c.Left < P.Least or more <= 0 then return 1 end
+	pay(c, "Bolt", m.CoatBy, os.clock(), function()
+		local _, take = Combos.Wallet(t, more)
+		take(more)
+	end)
+	more /= t._boost or 1 -- (a pilot makes the hit stronger, not what comes on top)
+	c.Bolt = more
+	tell(t, "Bolt", nil, nil, m.Position)
+	return 1 + more / secs
+end
+
+-- A hit of the turret's own was made: real = seconds of its DPS it did to it, lost = those past its health.
+function Combos.Landed(t, m, opts, real: number, lost: number)
+	local c, now = purse(t), os.clock()
+	local own = math.max(real - lost - (c.Bolt or 0), 0)
+	c.Bolt = nil
+	c.Own += own
+	c.Left = math.min(c.Left + own * P.Rate * working(c, now), c.Hold)
+	if opts and opts.Tick then return end -- (a fire burning on)
+	local what = opts and opts.Kind and Cfg.Kinds[opts.Kind]
+	local force = Cfg.HitOf(t.Item.Id, opts and opts.Kind)
+	if what == "Wind" then force = "Wind" end
+	local kind = Combos.CoatOf(m, now)
+	if force == "Heavy" and ICE[kind] and c.Left >= P.Least then
+		strip(m)
+		table.insert(c.Wait, { Kind = "Shards", M = m, At = m.Position, Real = real, Iced = kind == "Iced", From = opts and opts.From or t.Pos, Who = m.CoatBy })
+	elseif force == "Wind" and kind == "Burning" and c.Left >= P.Least then
+		table.insert(c.Wait, { Kind = "Gust", M = m, At = m.Position, Real = real, From = opts and opts.From or t.Pos, Who = m.CoatBy })
+	end
+	if m.Health <= 0 then
+		if what == "Fire" and kind == "Tarred" then fire(t, m, real, now) end -- (it goes up in flames all the same)
+		return
+	end
+	if what == "Fire" then
+		if not fire(t, m, real, now) then
+			if now + COATS.Burning.Seconds > (m.BurnUntil or 0) + 0.5 then light(m, COATS.Burning.Seconds, now) end
+			Combos.Coat(t, m, "Burning")
+		end
+	elseif what == "Cold" then
+		Combos.Coat(t, m, "Frosted")
+	elseif what == "Water" then
+		t:Soak(m, COATS.Wet.Seconds)
+	end
+end
+
+local EXTRA = { Extra = true }
+
+-- Those of a list near a point who may catch fire, the nearest first.
+local function dryOnes(t, at: Vector3, r: number, now: number, skip)
+	local out = {}
+	for _, x in ipairs(t:Near(at, r)) do
+		local kind = Combos.CoatOf(x, now)
+		if x ~= skip and (kind == nil or kind == "Tarred") and now >= (x.NoFire or 0) and not x.Gone then
+			table.insert(out, { M = x, D = (x.Position - at).Magnitude, Tar = kind == "Tarred" })
+		end
+	end
+	table.sort(out, function(a, b) return a.D < b.D end)
+	return out
+end
+
+local SETTLE = {}
+
+-- Everybody near a broken one gets the shards of the nearest.
+function SETTLE.Shards(t, c, list, now)
+	local S = SET.Shards
+	local hit, total = {}, 0
+	for i = 1, math.min(#list, 40) do
+		local b = list[i]
+		local r, got = b.Iced and S.IcedRadius or S.Radius, false
+		for _, x in ipairs(t:Near(b.At, r)) do
+			if x ~= b.M and not x.Gone then
+				got = true
+				local d = (x.Position - b.At).Magnitude
+				if not hit[x] or d < hit[x].D then
+					total += b.Real - (hit[x] and hit[x].B.Real or 0)
+					hit[x] = { D = d, B = b }
+				end
+			end
+		end
+		if not got and b.M.Health > 0 and not hit[b.M] then -- (nobody there: into itself)
+			hit[b.M] = { D = 0, B = b }
+			total += b.Real
+		end
+	end
+	for _, b in ipairs(list) do
+		tell(t, "Shards", Cfg.Turrets[t.Item.Id].Break, b.From, b.At, b.Iced and S.IcedRadius or S.Radius)
+	end
+	if total <= 0 then return end
+	local k = math.min(S.Part, c.Left * (1 - (1 - S.Spend) ^ #list) / total)
+	for x, e in pairs(hit) do
+		pay(c, "Shards", e.B.Who, now, t.Hurt, t, x, e.B.Real * k, { Extra = true, From = e.B.At })
+	end
+end
+
+-- The tarred one flares up with everybody round it: a hit at once, and then they burn; other tarred ones among them flare up as well.
+function SETTLE.Flare(t, c, list, now)
+	local S = SET.Flare
+	local hit, order, from = {}, {}, {}
+	for _, b in ipairs(list) do
+		if not hit[b.M] then
+			hit[b.M] = b
+			if b.M.Health > 0 then table.insert(order, b.M) end
+			table.insert(from, b)
+		end
+	end
+	local i = 0
+	while i < #from do
+		i += 1
+		local b = from[i]
+		tell(t, "Flare", nil, nil, b.At, S.Radius)
+		for _, e in ipairs(dryOnes(t, b.At, S.Radius, now, b.M)) do
+			if not hit[e.M] then
+				hit[e.M] = b
+				table.insert(order, e.M)
+				if e.Tar and #from < S.Chain then
+					strip(e.M)
+					table.insert(from, { M = e.M, At = e.M.Position, Real = b.Real, Who = b.Who })
+				end
+			end
+		end
+	end
+	local total = 0
+	for _, x in ipairs(order) do total += hit[x].Real end
+	if total <= 0 then return end
+	local k = math.min(S.Part, c.Left * S.Spend / total)
+	for _, x in ipairs(order) do
+		local b, at = hit[x], x.Position
+		if S.Now > 0 then pay(c, "Flare", b.Who, now, t.Hurt, t, x, b.Real * k * S.Now, { Extra = true, From = b.At or at }) end
+		pay(c, "Flare", b.Who, now, t.Burn, t, x, b.Real * k * (1 - S.Now), S.Over, EXTRA) -- (nothing for one that is dead)
+	end
+end
+
+-- The fire is blown on to those behind it.
+function SETTLE.Gust(t, c, list, now)
+	local S = SET.Gust
+	for _, b in ipairs(list) do
+		local way = Vector3.new(b.At.X - t.Pos.X, 0, b.At.Z - t.Pos.Z)
+		way = way.Magnitude > 0.1 and way.Unit or t.Front
+		local to = {}
+		for _, e in ipairs(dryOnes(t, b.At, S.Radius, now, b.M)) do
+			local off = e.M.Position - b.At
+			if #to < S.To and off.X * way.X + off.Z * way.Z > -1 then table.insert(to, e.M) end
+		end
+		if #to > 0 then
+			local each = math.min(b.Real * S.Part, c.Left * S.Spend / #to)
+			for _, x in ipairs(to) do
+				tell(t, "Gust", nil, b.At, x.Position)
+				pay(c, "Gust", b.Who, now, t.Burn, t, x, each, S.Over, EXTRA)
+			end
+		end
+	end
+end
+
+-- A hit, a share or a blast is over: what it set off happens now, all of it together.
+function Combos.Done(t)
+	local c = t._combo
+	if not c or #c.Wait == 0 or c.Busy then return end
+	c.Busy = true
+	local wait, by, now = c.Wait, {}, os.clock()
+	c.Wait = {}
+	for _, e in ipairs(wait) do
+		by[e.Kind] = by[e.Kind] or {}
+		table.insert(by[e.Kind], e)
+	end
+	for _, kind in ipairs({ "Shards", "Flare", "Gust" }) do
+		if by[kind] then SETTLE[kind](t, c, by[kind], now) end
+	end
+	c.Busy = nil
+end
+
+---------------------------------------------------------------- thrown ones
+-- One that was thrown in a coat came down: it still wears it (s = the seconds it had left when it took off), and whoever is near
+-- there gets it too.
+function Combos.Thrown(t, m, kind: string, s: number)
+	local now, S = os.clock(), SET.Carry
+	if m.Health <= 0 then return end
+	if Combos.CoatOf(m, now) ~= kind then
+		if kind == "Burning" then light(m, s, now) elseif kind == "Wet" then t:Soak(m, s) else Combos.Coat(t, m, kind, s) end
+	end
+	if Combos.CoatOf(m, now) ~= kind then return end
+	local c, who, n = purse(t), m.CoatBy, 0
+	local list = t:Near(m.Position, S.Radius)
+	table.sort(list, function(a, b) return (a.Position - m.Position).Magnitude < (b.Position - m.Position).Magnitude end)
+	for _, x in ipairs(list) do
+		if n >= S.To then break end
+		if x ~= m and not x.Gone and Combos.CoatOf(x, now) ~= kind then
+			if kind == "Burning" then
+				local each = math.min(S.Seconds, c.Left * S.Spend / S.To)
+				pay(c, "Carry", who, now, t.Burn, t, x, each, S.Over, EXTRA)
+			elseif kind == "Wet" then
+				t:Soak(x, s)
+			else
+				Combos.Coat(t, x, kind, s)
+			end
+			x.CoatBy = who
+			n += 1
+		end
+	end
+end
+
+-- For TurretActs Move and Take: opts (or the function it comes back with), with that added. key = "OnLand" or "OnBack".
+function Combos.Carry(t, m, opts, key: string)
+	local T = Cfg.Turrets[t.Item.Id]
+	local now = os.clock()
+	local kind = T and T.Throws and Combos.CoatOf(m, now)
+	if not kind then return opts end
+	local s = left(m, kind, now)
+	local o = type(opts) == "function" and { OnBack = opts } or table.clone(opts or {})
+	local fn = o[key]
+	o[key] = function(x, ...)
+		if fn then fn(x, ...) end
+		Combos.Thrown(t, m, kind, s)
+	end
+	return o
+end
+
+---------------------------------------------------------------- food
+-- A monster that burns within r studs of a point, or nil (food beside it goes off: PopcornPot, ChickenCoop, HotPotato). Somebody else's
+-- fire: what a hot potato lit itself doesn't count.
+function Combos.FireAt(t, point: Vector3, r: number)
+	local now = os.clock()
+	for _, x in ipairs(t:Near(point, r)) do
+		if Combos.CoatOf(x, now) == "Burning" and not x.Gone and x.CoatBy ~= t.Item.Id then return x end
+	end
+	return nil
+end
+
+-- What goes off there hits harder: `seconds` = what it does anyway. Once more on top, out of the combo purse.
+function Combos.Cooked(t, by, point: Vector3, r: number, seconds: number)
+	local c, S = purse(t), SET.Food
+	if c.Left < P.Least then return end
+	local more = math.min(seconds * S.Part, c.Left * S.Spend)
+	pay(c, "Food", by and by.CoatBy, os.clock(), t.Blast, t, point, r, more, EXTRA)
+	tell(t, "Food", nil, nil, point, r)
+end
+
+return Combos

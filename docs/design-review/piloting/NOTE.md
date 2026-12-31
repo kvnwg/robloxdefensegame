@@ -27,12 +27,17 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Giant Bathtub | `bathtub-desktop.jpg` | `bathtub-phone.jpg` | `bathtub-others.jpg` |
 | Shrink Lamp | `lamp-desktop.jpg` | `lamp-phone.jpg` | `lamp-others.jpg` |
 | Ghost Train | `train-desktop.jpg` | `train-phone.jpg` | `train-others.jpg` |
+| Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
+| Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
+| Hungry Chest | `chest-desktop.jpg` | `chest-phone.jpg` | `chest-others.jpg` (night) |
 
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
 Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey 2.7 4.3 4.9 5.8 7 8.2,
 Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wanted Poster 2.6 3.6 4.4 5.1 5.4 6.2,
-Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2.4 2.8 3.2 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4).
+Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2.4 2.8 3.2 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
+Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
+Hungry Chest with HOW=Perfect 3 5 5.3 5.4 5.6 6.35). By night: `NIGHT=1`.
 
 ## What looked wrong, and what changed
 **Round 1**
@@ -200,6 +205,57 @@ is then; twice at most. So it is quick clicks, then one big aim, then two on the
 - **Round 2:** he took up a good third of the picture and the ring was lost between the feet of the crowd: the camera is further off and further to
   the side, and the pointer says who it will be. He was full too seldom (13 bites, now 10).
 - Open: whoever walks right at the wall is behind him.
+
+# The Epics: cat, volcano, chest
+Films as above. The rules both sides share (the cat's run and pounce, the pats, the trail of coins) are in `Util.PilotTricks`.
+
+| `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
+|---|---|---|---|---|
+| Giant Cat | 1.15 | 1.50 / 1.48 / 1.49 | 1.87 / 1.94 / 1.92 | 2.15 / 2.10 / 2.16 |
+| Baby Volcano | 1.24 | 1.53 / 1.51 / 1.51 | 1.98 / 1.95 / 1.94 | 2.20 / 2.07 / 2.09 |
+| Hungry Chest | 1.2 | 1.53 / 1.48 / 1.48 | 2.10 / 2.02 / 2.03 | 2.15 / 2.04 / 2.04 |
+
+## Giant Cat: you hold the laser pointer
+A thin red line and a dot: she runs after it, as big as a house. Keep it moving and she gets worked up (she can't catch it, the crouch gets
+deeper, the tail goes); hold it still on the thick of them and she pounces and lies on them. No button at all. The more you teased her, the wider she
+lands. She never goes where you point at once, so it is about leading her on, not about aiming.
+- **Round 1:** the laser was a thick yellow beam; at the start she sat in front of the camera and filled the picture; the wiggle before the
+  pounce was too short to see; the cushion swung her pilot about when it turned. -> A thin red line, the camera high over the cushion, a longer
+  crouch and a longer lie down, the cushion only looks at the dot.
+- **Round 2:** she ran into your own wall and landed in it. -> She keeps 4.6 studs off walls and comes down along them. The dot moves in jumps over
+  the network and she was never fully worked up: it counts bit by bit now. The low camera hid the foot of the wall: higher, and the building
+  is see-through.
+- **Round 3:** good on desktop, phone and by night.
+- Open: she sits in the picture for a blink when you get on. The dot can be under her; its ring stays in sight.
+
+## Baby Volcano: pat its back till it burps
+Every press is a pat with a big white glove. It swells, five cracks begin to glow from the pot up to the brim, it squeezes its mouth shut; the ring
+gets wider and turns gold. Stop, or fill it to the brim, and up it comes: HIC!, BURP! or BUUUURP!, over the ring you moved meanwhile. A full one takes about
+2 seconds of quick pats. The gauge is the baby itself, there is no bar.
+- **Round 1:** the cracks were too thin to see, its face looked at the camera and so its back and the glove were hidden, and the crowd was
+  behind it. -> Turned to the side, camera further left and higher.
+- **Round 2:** now its face was gone, and the cracks looked like collars. -> A little back again, thinner bands fitted to its steps, the
+  lava glows in its throat.
+- **Round 3:** a full burp took 3.4 seconds of clicking, which is work. -> Fewer, bigger pats. A longer lens, so the crowd fills more of the picture.
+- Open: a ring right at the foot of the wall can lie behind the baby.
+
+## Hungry Chest: you sit in its mouth
+Its mouth comes up at the foot of the wall, wide open, and you look out between the teeth, tongue out over the lane. Three gold coins lie on the rim: a
+press throws one to the ring. Whoever is near a coin runs to it, then to the next one nearer to you, and at last in over the tongue. For every
+monster and a half in it another tooth shines gold. The coins are out: now the button says BITE (or sooner, with the ring pulled back to the teeth).
+CHOMP, it chews, those who live fly out again, the coins hop back on the rim. Nobody in it: "OW, MY TONGUE!". It lies where you point: look
+past it for a moment and it dives and comes up there. Unlike the mousetrap nothing is held and nothing springs: you build a way in, then judge the moment.
+- **Round 1:** the whole chewing was a dark screen, and turning round you looked into the lid. -> The upper teeth only blink down over your
+  eyes, then you see the lid from outside; you can't turn further than 30 degrees past it.
+- **Round 2:** from there the lid was a plain brown wall over two thirds of the picture. -> The camera goes up and back while it chews, and the lid
+  has straps, rivets, grooves and a red gem. You see the whole thing hop and those who wait in front of it.
+- **Round 3:** measured on a phone the ring was off the screen 40% of the time, a crowd from the side left you staring at grass, and the last coin near
+  the teeth was taken for a bite. -> The ring stays in the picture, the mouth follows where you point, and an early bite needs
+  somebody in it.
+- **Round 4** (the bite, picture by picture): the lid swung right through your eyes, a few frames of plain gold. -> It is gone for that moment and only the teeth
+  before your eyes come down. A line that showed how far the jaws go lay behind the teeth where nobody saw it: out. Instead the upper teeth
+  hang lower the more are in, and tremble with a mouthful.
+- Open: whether looking out of a mouth feels good for longer than a minute can only be judged by playing it.
 
 # The Mythics and Divines
 Being on one of these should feel like an event. Films as above.

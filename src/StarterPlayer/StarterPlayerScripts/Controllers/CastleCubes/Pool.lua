@@ -3,10 +3,14 @@
 --   Pool.Take(sx, sy, sz, color, neon, shadow) -> o   o.P is the Part (parked until Pool.Place)
 --   Pool.Paint(o, color) / Pool.Resize(o, sx, sy, sz) / Pool.Shade(o, castsShadow) / Pool.Place(o, cframe)
 --     (placed twice in a frame, the last one counts; Resize -> true when it wasn't that size)
+--   Pool.Later(o, sx, sy, sz, color) -> true when it wasn't that size   Resize and Paint, but the part only changes with
+--   Pool.Settle(o)          (o.Shown = it is on the screen: CastleCubes.Draw's mark)
+--   Pool.Dress(o, holder?, faded?)   the part goes into that Model and is that see-through; without them as it was made
 --   Pool.Give(o)          back to the pool; it can be taken again at once
 --   Pool.Flush()          once a frame, after everything else
 --   Pool.Trim(keep, most)   destroys the free ones above `keep`, at most `most`; right after a Flush
---   Pool.Wrap(part) -> o  a part of someone else's (a merged look): Place it, and Park it instead of giving it back
+--   Pool.Wrap(part) -> o  a part of someone else's (a merged look): Place it, and Park it instead of giving it back, or Scrap
+--                         it: it is destroyed at the end of the frame
 local Pool = {}
 
 local Data = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("CastleParts"))
@@ -15,9 +19,10 @@ local PLAIN, GLOW = (Enum.Material :: any)[Data.Material.Default], (Enum.Materia
 local AWAY = CFrame.new(0, 12000, 0) -- parked parts: far above anything drawn
 local free = {}
 local moveParts, moveTo, moves = {}, {}, 0
+local scrap = {}
 local frame = 0
 local folder
-Pool.Made, Pool.Used, Pool.Plain, Pool.Glow = 0, 0, PLAIN, GLOW
+Pool.Made, Pool.Used, Pool.Plain, Pool.Glow, Pool.Away = 0, 0, PLAIN, GLOW, AWAY
 
 function Pool.Folder()
 	if not folder or not folder.Parent then
@@ -74,6 +79,23 @@ function Pool.Resize(o, sx: number, sy: number, sz: number): boolean
 	return true
 end
 
+function Pool.Later(o, sx: number, sy: number, sz: number, color: Color3): boolean
+	local new = o.X ~= sx or o.Y ~= sy or o.Z ~= sz
+	if new then o.X, o.Y, o.Z, o.NewSize = sx, sy, sz, true end
+	if o.C ~= color then o.C, o.NewColor = color, true end
+	return new
+end
+function Pool.Settle(o)
+	if o.NewSize then
+		o.NewSize = nil
+		o.P.Size = Vector3.new(o.X, o.Y, o.Z)
+	end
+	if o.NewColor then
+		o.NewColor = nil
+		o.P.Color = o.C
+	end
+end
+
 function Pool.Place(o, cf: CFrame)
 	if o.Frame == frame then -- (a part may be in one BulkMoveTo only once)
 		moveTo[o.Slot] = cf
@@ -84,17 +106,29 @@ function Pool.Place(o, cf: CFrame)
 	moveParts[moves], moveTo[moves] = o.P, cf
 end
 
+function Pool.Dress(o, holder: Instance?, faded: number?)
+	local to = holder or Pool.Folder()
+	if o.P.Parent ~= to then o.P.Parent = to end
+	o.P.LocalTransparencyModifier = faded or 0
+	o.Dressed = (holder or faded) and true or nil
+end
+
 function Pool.Wrap(part: BasePart)
 	return { P = part }
 end
 function Pool.Park(o)
 	Pool.Place(o, AWAY)
 end
+function Pool.Scrap(o)
+	Pool.Place(o, AWAY)
+	scrap[#scrap + 1] = o.P
+end
 
 function Pool.Give(o)
+	Pool.Settle(o)
 	Pool.Place(o, AWAY)
 	Pool.Used -= 1
-	o.Flash = nil
+	o.Flash, o.Shown = nil, nil
 	free[#free + 1] = o
 end
 
@@ -105,6 +139,10 @@ function Pool.Flush(): number
 		table.clear(moveParts)
 		table.clear(moveTo)
 		moves = 0
+	end
+	for i = #scrap, 1, -1 do
+		scrap[i]:Destroy()
+		scrap[i] = nil
 	end
 	frame += 1
 	return n

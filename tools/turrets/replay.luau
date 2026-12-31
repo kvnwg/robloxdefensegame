@@ -10,6 +10,7 @@
 --     Tower = { x0, x1, height, z0, depth } (what it stands on instead of the wall), At = { x, y, z, yaw } (where it stands: on a tower's side),
 --     With = { { Id, x, y, z, yaw, owner }, ... } (more turrets, of the player or of another one's UserId), Alive = at most so many monsters at once, Speed = the monsters', Lane = how wide they come,
 --     Next = 4 (so often, in seconds, the next wave starts), Night = true (RunState IsNight),
+--     Combos = true (GameConfig.Combos: what turrets do together), Coat = { "Tarred", z } (a coat on whoever comes past that Z, for one no turret brings),
 --     Pilot = true (the player is on it, Services.PilotService listens: cockpit.luau) or "Average" (a robot on the server's side pilots it: what
 --       somebody else sees), Lag = 0.05 (seconds a message is on its way, here and there) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
@@ -33,7 +34,8 @@ end
 return function(W, id, o)
 	o = o or {}
 	local high = o.Height or 9
-	local S = Harness.World({ Wave = o.Wave or 25, Seed = o.Seed or 1, Player = Harness.rbx.Vector3.new(0, high + 3, 60), Gate = Harness.rbx.Vector3.new(0, 0, o.From or -60) })
+	local S = Harness.World({ Wave = o.Wave or 25, Seed = o.Seed or 1, Player = Harness.rbx.Vector3.new(0, high + 3, 60), Gate = Harness.rbx.Vector3.new(0, 0, o.From or -60),
+		GameConfig = { Combos = o.Combos == true } })
 	local s3 = S.V3
 	if o.Night then S.RunState:SetAttribute("IsNight", true) end
 	S.StartTurrets()
@@ -50,7 +52,10 @@ return function(W, id, o)
 	local late = W.Now - S.rbx.Clock() - 1e6
 	if late > 0 then S.rbx.Advance(late) end
 	W.Now = S.rbx.Clock() + 1e6
-	if not W.Show then W.Start() end
+	if not W.Show then
+		W.Combos = o.Combos
+		W.Start()
+	end
 	local model = W.Place(id, CF(stand[1], stand[2], stand[3]) * roblox.CFrame.Angles(0, math.rad(stand[4]), 0), { Act = real(item.Act), ModelScale = item.ModelScale, Rarity = item.Rarity })
 	model:SetAttribute("Mutation", o.Mutation)
 	local others = {} -- { server's, client's }
@@ -117,7 +122,7 @@ return function(W, id, o)
 	end
 	local TURRET = { ShowId = true, AimAt = true, AimTime = true, DpsFactor = true, PilotSkill = true, Piloting = true, ManSeat = true }
 	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true,
-		TinyUntil = true, TinyTo = true }
+		TinyUntil = true, TinyTo = true, Coat = o.Combos, Health = o.Combos }
 	local forced, value = (o.State or ""):match("^(%w+)=(%w+)$")
 	-- (Boss on a Leash: the copies the server's BossPets makes are of the pretend server's empty monsters; these are the real ones)
 	if forced == "Boss" then Bosses.Add(W, value) end
@@ -184,6 +189,10 @@ return function(W, id, o)
 			if p then
 				local look = p.LookVector
 				W.Go(e.M, V3(p.X, p.Y - e.High, p.Z), math.atan2(-look.X, -look.Z))
+				if o.Coat and not e.Coat and p.Z > o.Coat[2] and e.S.Health > 0 then
+					e.Coat = true
+					S.req("ServerScriptService/Services/Combos").Coat(R.Act, e.S, o.Coat[1])
+				end
 				sync(e.S.Model, e.M, MONSTER)
 			end
 			if not S.Enemy:IsAlive(e.S) then

@@ -236,16 +236,18 @@ end
 local cubePool, cubes = {}, {}
 
 -- A cube that lives `seconds`: o = { V (studs a second), G (pull down), Spin (turns a second), Glow, Shrink (default true: it
--- gets smaller over the last third) }
+-- gets smaller over the last third), Box (a Vector3: no cube, but that many times `size` along its sides), Tip (radians a second it
+-- topples about the way it faces) }
 function Pools.Cube(at: CFrame, size: number, colour: Color3, seconds: number, o, duty)
 	if #cubes >= cap(duty.Own and Cfg.MaxCubes or Cfg.MaxCubes * 0.75) then return nil end
 	local p = table.remove(cubePool) or Kit.Part(Vector3.one)
 	p.Name = "ShowCube"
-	p.Size = Vector3.one * size
+	local box = o and o.Box or Vector3.one
+	p.Size = box * size
 	p.Color = colour
 	p.Material = o and o.Glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	local c = { P = p, CF = at, Size = size, Now = size, T0 = Kit.Clock(), D = seconds, V = o and o.V or Vector3.zero, G = o and o.G or 0,
-		Spin = o and o.Spin or 0, Shrink = not (o and o.Shrink == false), Duty = duty }
+		Spin = o and o.Spin or 0, Shrink = not (o and o.Shrink == false), Duty = duty, Box = box, Tip = o and o.Tip }
 	table.insert(cubes, c)
 	return c
 end
@@ -268,11 +270,12 @@ local function stepCubes(parts, cframes)
 			local want = c.Size * math.max(1 - (k - 0.65) / 0.35, 0.05)
 			if c.Now - want > c.Size * 0.12 then
 				c.Now = want
-				c.P.Size = Vector3.one * want
+				c.P.Size = c.Box * want
 			end
 		end
 		local cf = CFrame.new(c.CF.Position + c.V * t - UP * (0.5 * c.G * t * t)) * c.CF.Rotation
 		if c.Spin ~= 0 then cf *= CFrame.Angles(t * c.Spin * 6.28, t * c.Spin * 4.1, 0) end
+		if c.Tip then cf *= CFrame.Angles(0, 0, t * c.Tip) end
 		i += 1
 		if Eye.Sees(cf.Position, c.Size) then
 			if not Eye.Moved(c, cf, c.Size, Eye.Small(cf.Position)) then continue end

@@ -64,6 +64,7 @@ Step 0 had 152 cubes in a wall and 326 in a roofed room: it reads as big blocks.
 - **Whole parts are merged meshes, baked in Studio** the way the monsters' parts are (unions made once with a tool script that the
   Studio session runs, saved in `ReplicatedStorage.CastleLooks`), so nothing is merged on the player's machine; merging there
   stays as the fallback for a look that isn't baked, blocks as the last one.
+- (Since part H only whole looks are baked, not their sections: they doubled the size of the place.)
 - **A look is baked in sections** (about 4 x 4 x 4 studs): when a part is hit, only the sections that lose cubes turn into single
   cubes; the others stay merged. Nothing may change its look when it switches. Caps per quality stay (`Quality`), and a part far
   away or off screen just follows its health without single cubes.
@@ -456,3 +457,76 @@ A doorway needs 4.5 studs, and the corner post of the room leaves 3 of the bridg
 tighter than the 4 studs every way has to have. So **the bridge clicks on a step (2.25 studs) further in by itself**, where the door fits: at rooms, square towers and gates a step in, at a round tower in the middle (`CastleJoin` noDoor,
 `GameConfig.Castle.Snap.NoDoor`). It looks at the storey the bridge leads into, or, while that isn't built yet, at the one below. Who points past the corner still gets it flush, with the line "No door here: move it in a bit".
 A wall that stands flush with a tower's corner stays flush (that is how castles look); a storey put on that tower says "No door onto the walk beside it".
+
+## Part H: castle step 2, how the parts look (behind the same switch)
+Pictures and critique: `looks/NOTE.md`. All eight shapes of part F in cubes, in the four styles, with everything the ways ask for.
+
+**Files.** Util `CastleParts` (a part's cubes; what stands at which health, in which order), `CastleShapes` (which looks a part is put together
+from), `CastleMasonry` (the stonework), `CastleLay` (laying stones), `CastleSeams` (what lies round a part, as one text), `CastleSketch` (a part in at most
+40 boxes), `CastleFurniture`. Data `CastleParts`. Client `CastleCubesController` and its folder `CastleCubes` (`Draw`, `Bake`, `Bars`, `Decor`,
+`Movers`, `Pool`, `Meter`). Studio tool `tools/castle/bake_looks.luau`.
+
+**Who says what is drawn.** `CastleService` writes on each part's model, and only when it changes:
+
+| Attribute | What |
+|---|---|
+| `Shape`, `Style`, `Seed` | what it is |
+| `Seams` | one short text: doorways, hatches, battlements, what is walled up, where a neighbour touches it, where the eaves have room, a bridge's legs (`CastleSeams.Text` / `Read`) |
+| `Health`, `MaxHealth`, `LastHit` | how much of it stands, and where the cubes go first |
+| `Bars`, `Lids` | what shuts a doorway or a hatch while the part behind it is down |
+| `Carry` | what stands on it (those cubes go late) |
+| `FallDrop`, `FallAt` | it has fallen this many studs (less than 0: it goes back up) |
+| `Builder`, `BuiltAt` | a new part of somebody else comes down from above |
+| `Held`, `Fade` (only on this client, from the build screen) | not drawn; see-through, and what stands in it doesn't show |
+
+**One castle, not boxes side by side.** A side that a neighbour touches gets no window, no corner stones and no battlements there; the joint is flat. Two
+doorways that overlap become one wide one. A walled-up doorway keeps its frame, with rough stones in it. A bridge gets arches where it hangs on something
+and legs where it lies on something. Eaves stop where a neighbour stands. No two colours ever lie in one plane (that would flicker).
+
+**For the build screen:**
+- `CastleSketch.Of(shape, style, cuts, most?)` -> `{ { Kind, CFrame, Size, Color } }` in the space of the part's cells, what matters most first, at most 40 (`most`: 12 are
+  enough for a castle in a small picture). `CastleGhost.Boxes(shape, cuts, style, most)` gives it as soon as `Castle.Plain` is off, so the ghost, the drop, the
+  shelf, the pictures of saved castles (16 a part, in the colours of their styles) and `Rough` (12) use it already. A whole castle: 60 parts are about 1,200 boxes.
+- `CastleGhost.Body(model, name, on)` is set by `CastleCubesController`: the Model that holds what is drawn of a part while somebody lights it (`Hold` / `Release`), so an outline goes
+  round the cubes. Any number of names at once.
+
+**Never half done on the screen.** What changes at a part is made ready out of sight, over as many frames as the machine needs, and shown in one frame. Before
+this a slow phone could show holes for up to 7.5 s and cubes twice (flicker) for up to 2.4 s.
+
+**Meshes.** Whole parts are a few meshes. Baked in Studio: every shape on its own and all of `Data.CastleParts.Samples`, about 500 looks (an estimate: 12 to 15 MB in the
+place). What isn't baked is merged on the player's machine while it goes up, and drawn in plain boxes until then.
+
+**Few parts, also when it is broken** (user: "also the game is so laggy. can u make it run more optimally"). Only what is being hit right now is drawn stone by stone. The rest of a broken part, and all of
+it 2 to 3 s after its last hit, is merged into a few meshes, broken as it is (`Draw.Settle`, `Bake.Set`). A part far from the camera, or one there is no room for (`Quality.Singles`), crumbles in steps of
+merged pieces; a hit it can't answer at once throws up to 3 loose chips, so every hit shows. The heavy sums (which cube goes next, the boxes of a merge) are spread over frames: they pause about every ms.
+The Summit (60 parts, 161,756 cubes) with every third part half broken, parts on the screen, measured with the real drawing code outside Roblox:
+
+| | High | Normal | Phone | Performance |
+|---|---|---|---|---|
+| before, nobody hitting | - | 4,628 | 4,041 | 3,965 |
+| now, nobody hitting | 805 | 730 | 669 | 628 |
+| six of them being hit: on average / at most | 1,992 / 2,357 | 1,580 / 1,709 | 936 / 1,012 | 718 / 749 |
+| all twenty being hit: at most | 2,576 | 1,819 | 1,012 | 949 |
+| a part that is hit changes at least every (six / twenty hit) | 0.3 / 2.0 s | 0.5 / 2.2 s | 1.6 / 4.0 s | 0.7 / 2.0 s |
+
+- Whole it is 595 parts baked, 892 merged on the machine. If nothing is baked **and** nothing can be merged it is up to 17,400 plain boxes: so bake.
+- After the wave, while everything flies back: up to 2,770 (Normal) and 1,290 (Phone) for about 3 s.
+- 300 monsters (250 hits a second on 20 parts) cost no more than 20: a part's work follows how much of it goes, not how often it is hit. Normal 1,853 parts at most, Phone 1,144.
+- First chip in the frame of the hit. First stone of the part itself after 0.18 s on Normal (at worst 0.27) and 0.27 s on a phone (at worst 0.67); hit again: 0.06 and 0.11 s.
+- Memory: a look whose cubes are in use 1.2 MB on average (round tower 1.9, bridge 0.3), shared by equal parts, given back 12 s after the part is whole. A third broken: about 25 MB, all 60: 66 MB. The plans: 14 MB.
+- Triangles of a whole part (at most, 12 a box): wall 4,900, slanted wall 8,600, gate 9,000, room 16,200, round tower 18,600, square tower 13,000, bridge 3,300, stairs 4,300.
+- What a merge (`UnionAsync`) costs on a real machine only Studio can say: the test counts 5 ms and 0.15 ms a box; ADMIN "Cube test" prints the real number ("merges of .. ms").
+
+**What the rules leave open** (not bent, for whoever owns them):
+- A bridge's legs are only drawn: one can walk through them.
+- A slanted wall cuts off the corner of a stair beside it (its solid does too). It looks natural.
+- A room (18 deep) on a gate (9 deep) hangs over by 4.5 studs at both ends.
+
+**Tests** (Lune, from the repo root): `cube_tests.luau k/10` (every shape, style and roof, the parts of the three samples and four random castles: what stands matches the health, nothing floats, the last row spans the whole width, the ways
+are free, no flicker), `controller_sim.luau k/200` with k = 2 to 56 (the real drawing code with a made-up clock: fast, slow, phone, 60 parts, meshes late or missing; it fails when the Summit needs more parts than its `AIM`), `controller_sim.luau film out.json` (the pictures of a fight).
+**Pictures:** `shapes_export`, `castles_export`, `sketch_export`, each gives a file for `render.js`.
+**In Studio:** sync the files, run `tools/castle/bake_looks.luau` until it says "all baked", save the place; ADMIN TOOLS "Castle: ring", "Castle: eight sides", "Castle: summit".
+
+## Part I: turrets and castle work together (behind `GameConfig.Combos = false`)
+Plan, names, numbers and what is built: `COMBOS.md` (part 10). Step 1, the coats on monsters and what sets them off, needs no castle. The
+special rooms come next and need both switches.

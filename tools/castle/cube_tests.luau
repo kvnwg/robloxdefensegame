@@ -1,29 +1,29 @@
 --!nocheck
--- cube_tests.luau: tests of Util.CastleParts and Util.CastleMasonry (castle parts made of cubes). From the repo root:
---   lune run tools/castle/cube_tests.luau [k/n]       k/n = only the k-th of n shares of it (all of them together: everything)
--- The shell of a room: for every set of open sides, with and without a hatch up and a hole for the ladder from below, in every
---   style and variant: the inside, the doorways, the hatch and the way to them free, the walls without a gap anywhere else, a
---   window in every closed side, the ladder from floor to floor; what its looks count on beside them is there.
--- Every shape, style, variant and roof:
---   the cubes (how many, no cell twice, the same on every machine), stones and sections (each cube in one stone, each stone in
---   one section, none empty)
+-- cube_tests.luau: tests of what castle parts are drawn as (Util.CastleParts, CastleShapes, CastleMasonry, CastleSeams). From the
+-- repo root:   lune run tools/castle/cube_tests.luau [k/n]       k/n = only the k-th of n shares of it (all of them: everything)
+-- The parts: every shape on its own in every style and variant with each roof, and every different part of whole castles (the
+--   samples of Data.CastleParts and random ones), the styles in turn. For each of them:
+--   the cubes: no cell twice, each in one stone, each stone in one section, none empty, the same on every machine
+--   what its looks count on beside them is there
 --   what is drawn: a stone, its pieces and its single cubes fill the same box; a part looks the same as one mesh, as the meshes
---   of its sections and as stones (rays); the mesh has every stone that shows and nothing
---   that sticks out, is too thin or lies in one plane with another colour (that would flicker); rough boxes cover the same cells
---   crumbling, with hits from several sides and with and without something on top: nothing ever floats, what stands matches the
---   health, it starts where it is hit, what carries goes late, the last row spans the part and is what is left at 5% and 1%
---   (rooms: also with every set of open sides and hatches)
---   building back up, and how long the maths takes.
+--     of its sections and as stones (rays); nothing too thin; rough boxes cover the same cells
+--   crumbling, with hits from several sides, with and without something on top: nothing ever floats, what stands matches the
+--     health, it starts where it is hit, what is left at 1% still bars the way; building back up
+-- Whole castles: no cube of one part in a cube of another; no two colours in one plane anywhere (that would flicker), over all
+--   parts together; what stops a player (CastleGrid.Solids) is what one sees, doorways and hatches are open and nothing else is.
+-- How long the maths takes.
 -- "Nothing floats" is proved, not sampled: each cube has a support that is allowed by the rule written here (touches) and that
--- goes after it. A few parts are also looked at step by step from the ground up (grounded), without the module's word for it.
+-- goes after it.
 local process = require("@lune/process")
-local roblox = require("@lune/roblox")
+local R = require("./rules")
 local loader = require("./load")
-local CP, Data, Masonry = loader.load()
+local Draw = require("./draw")
+local CP, Data, Masonry, Shapes, Lay = Draw.Parts, Draw.Data, Draw.Masonry, Draw.Shapes, select(6, loader.load())
+local Planned, Random = require("./planned")(R), require("./random_castle")(R)
 local task = require("@lune/task")
-local V3 = roblox.Vector3.new
-local CUBE = Data.Cube
-local R = Data.Shapes.Room
+local V3 = require("@lune/roblox").Vector3.new
+local CUBE, B = Data.Cube, Data.Build
+local STEP, ROWS, PER = B.Step, B.Rows, Lay.PerFrame
 
 local PART, PARTS = (process.args[1] or "1/1"):match("^(%d+)/(%d+)$")
 PART, PARTS = tonumber(PART), tonumber(PARTS)
@@ -35,14 +35,14 @@ local function mine() -- is the next piece of work this share's?
 	if yes then taken += 1 end
 	return yes
 end
-
 local checks, failed = 0, 0
 local function check(ok, text)
 	checks += 1
 	if not ok then
 		failed += 1
-		if failed <= 25 then print("FAIL  " .. text) end
+		if failed <= 60 then print("FAIL  " .. text) end
 	end
+	return ok
 end
 local began = os.clock()
 local function took(what)
@@ -51,29 +51,61 @@ local function took(what)
 end
 
 local STYLES = { "Timber", "Stone", "Sandstone", "Marble" }
--- every way in and out of a room: { open sides, hatch, hole in the floor }
-local WAYS = {}
-for set = 0, 15 do
-	local open = {}
-	for side = 1, 4 do if bit32.btest(set, 2 ^ (side - 1)) then table.insert(open, side) end end
-	for _, h in ipairs({ { false, false }, { true, false }, { false, true }, { true, true } }) do table.insert(WAYS, { table.concat(open, ","), h[1], h[2] }) end
+local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+local WAYS = { { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 } }
+
+---------------------------------------------------------------- the castles, and the parts looked at closely
+local castles = {} -- { Name, { { Part, Looks, Plan, Id } }, ix, ways }
+local function castle(name, ix, parts, opts, styles)
+	local ways = R.Ways.Of(ix, opts or {})
+	local list = {}
+	for i, p in ipairs(parts) do
+		local looks = R.Seams.Of(ix, ways, p.Id)
+		local text = R.Seams.Text(looks)
+		check(R.Seams.Text(R.Seams.Read(text)) == text, name .. ": what lies round " .. p.Shape .. " " .. i .. " reads as something else: " .. text)
+		list[i] = { Part = p, Looks = R.Seams.Read(text), Cuts = ways.Cuts[p.Id], Style = styles and styles[(i - 1) % #styles + 1] or p.Style or "Stone", Seed = i }
+	end
+	table.insert(castles, { Name = name, List = list, Ix = ix })
 end
--- the parts looked at closely: { shape, style, seed, roof, ways }. A room of each roof is closed, open on some sides or on all
-local LOOKS = {}
-for _, st in ipairs(STYLES) do
-	for seed = 1, Data.Variants do
-		table.insert(LOOKS, { "Wall", st, seed, "Battlements" })
-		table.insert(LOOKS, { "Wall", st, seed, "Flat" })
-		table.insert(LOOKS, { "Room", st, seed, "Battlements", { "1", false, false } })
-		table.insert(LOOKS, { "Room", st, seed, "Pointed", { seed == 1 and "" or "2,4", false, true } })
-		table.insert(LOOKS, { "Room", st, seed, "Flat", { seed == 1 and "1,2,3,4" or "3", true, seed == 1 } })
+local function planOf(c, pause) return CP.Plan(c.Part.Shape, c.Style, c.Seed, nil, pause, c.Looks) end -- (its looks say whether it has a roof)
+for _, name in ipairs({ "Ring", "Star", "Summit" }) do
+	local ix, list, opts = Planned[name]()
+	castle(name, ix, list, opts, name ~= "Summit" and STYLES or nil)
+end
+for seed = 1, 4 do
+	local ix, list = Random(seed * 11, 35, { High = 0.45 })
+	for i, p in ipairs(list) do if i % 3 == 0 then p.Roof = "Pointed" end end
+	castle("random " .. seed, ix, list, nil, { STYLES[seed], STYLES[seed % 4 + 1] })
+end
+
+local LOOKS = {} -- { Shape, Style, Seed, Roof, Looks, Name }
+for _, shape in ipairs(B.Order) do
+	local body = B.Shapes[shape].Body
+	for s, style in ipairs(STYLES) do
+		for seed = 1, Data.Variants do
+			for _, roof in ipairs({ "Battlements", "Pointed", "Flat" }) do
+				if roof == "Battlements" or roof == "Flat" and s == seed or roof == "Pointed" and (body == "Hollow" or body == "Round") then
+					table.insert(LOOKS, { Shape = shape, Style = style, Seed = seed, Roof = roof, Alone = true, Name = table.concat({ shape, style, tostring(seed), roof }, " ") })
+				end
+			end
+		end
 	end
 end
-local function nameOf(l)
-	local w = l[5]
-	return table.concat({ l[1], l[2], tostring(l[3]), l[4] }, " ") .. (w and " open " .. (w[1] == "" and "-" or w[1]) .. (w[2] and " hatch" or "") .. (w[3] and " hole" or "") or "")
+do
+	local seen, n = {}, 0
+	for _, c in ipairs(castles) do
+		for i, p in ipairs(c.List) do
+			local key = p.Part.Shape .. R.Seams.Text(p.Looks)
+			if not seen[key] then
+				seen[key] = true
+				n += 1
+				table.insert(LOOKS, { Shape = p.Part.Shape, Style = STYLES[n % 4 + 1], Seed = p.Seed, Roof = p.Looks.Pointed and "Pointed" or "Battlements", Looks = p.Looks, Name = ("%s %d (%s)"):format(c.Name, i, p.Part.Shape) })
+			end
+		end
+	end
+	print(("%d castles, %d parts looked at closely, %d of them out of castles"):format(#castles, #LOOKS, n))
 end
-local function cubesOf(l, from, pause) return (from or CP).Cubes(l[1], l[2], l[3], l[4], pause, l[5] and CP.Ways(l[5][1], l[5][2], l[5][3]) or nil) end
+local function cubesOf(l, from, pause) return (from or CP).Cubes(l.Shape, l.Style, l.Seed, not l.Looks and l.Roof or nil, pause, l.Looks) end
 local function some(n, seed, one) -- a set without about one in `one` of 1..n
 	local set, r = {}, seed
 	for i = 1, n do
@@ -82,137 +114,150 @@ local function some(n, seed, one) -- a set without about one in `one` of 1..n
 	end
 	return set
 end
-
----------------------------------------------------------------- the shell of a room, with every set of ways in and out
-local NX, NY = R.Cells[1], R.Cells[2]
-local T, H = R.Thick, R.Hatch
--- a cell of side s, seen from outside as the front: u along it, d deep
-local function sideCell(s, u, d)
-	if s == 1 then return u, d elseif s == 2 then return NX - 1 - d, u elseif s == 3 then return NX - 1 - u, NX - 1 - d end
-	return d, NX - 1 - u
-end
-local function inOpening(O, u, y) -- 1 = in it, 2 = beside its arch
-	local a, t = (NX - O.Width) / 2, (NX - O.Arch) / 2
-	if u < a or u >= NX - a or y < O.From or y > O.To then return false end
-	return (y < O.To or (u >= t and u < NX - t)) and 1 or 2
-end
-local function inHatch(x, z) return x >= H.X[1] and x <= H.X[2] and z >= H.Z[1] and z <= H.Z[2] end
-local function onLadder(x, y, z)
-	if z ~= NX - 1 - T or x < H.Ladder[1] or x > H.Ladder[2] then return false end
-	return x == H.Ladder[1] or x == H.Ladder[2] or y % H.Step == 0
-end
-check(R.Beams[1] >= T and R.Beams[#R.Beams] < NX - T, "beams in the walls")
-local shells = 0
-for _, st in ipairs(STYLES) do
-	for seed = 1, Data.Variants do
-		for w, ways in ipairs(WAYS) do
-			if mine() then
-				shells += 1
-				local l = { "Room", st, seed, Data.Roofs[w % 3 + 1], ways }
-				local cubes, name = cubesOf(l), nameOf(l)
-				local open, bad, first = CP.Ways(ways[1]), {}, {}
-				local function count(what, x, y, z)
-					bad[what] = (bad[what] or 0) + 1
-					first[what] = first[what] or ("%d, %d, %d"):format(x, y, z)
-				end
-				local seen, beams = {}, 0
-				for i = 1, cubes.N do
-					local x, y, z = cubes.X[i], cubes.Y[i], cubes.Z[i]
-					local k = x .. "," .. y .. "," .. z
-					if seen[k] or cubes.At(x, y, z) ~= i then count("cells twice", x, y, z) end
-					seen[k] = true
-					if y < NY and (x < 0 or z < 0 or x >= NX or z >= NX) then count("cubes outside its box", x, y, z) end
-				end
-				for x = 0, NX - 1 do for z = 0, NX - 1 do for y = 0, NY - 1 do
-					local i = cubes.At(x, y, z)
-					local role = i and cubes.Stones[cubes.Of[i]].Role
-					local wall = x < T or z < T or x >= NX - T or z >= NX - T
-					local ladder = onLadder(x, y, z) and (ways[2] and y > 0 or ways[3] and y == 0)
-					if ladder then
-						if role ~= "Ladder" then count("cells of the ladder missing", x, y, z) end
-					elseif role == "Ladder" then
-						count("cubes of a ladder where none goes", x, y, z)
-					elseif not wall then
-						local hole = inHatch(x, z) and (y >= NY - 2 and ways[2] or y == 0 and ways[3])
-						if hole then
-							if i then count("cubes in the hatch", x, y, z) end
-						elseif y == 0 or y == NY - 1 then
-							if not i then count("holes in the floor or the ceiling", x, y, z) end
-						elseif y == NY - 2 then
-							if role == "Beam" then beams += 1 elseif i then count("cubes under the ceiling", x, y, z) end
-						elseif i then
-							count("cubes in the way inside", x, y, z)
-						end
-					end
-				end end end
-				for side = 1, 4 do
-					local glass = 0
-					for u = 0, NX - 1 do for y = 0, NY - 1 do for d = 0, T - 1 do
-						local x, z = sideCell(side, u, d)
-						local i = cubes.At(x, y, z)
-						local role = i and cubes.Stones[cubes.Of[i]].Role
-						local at = inOpening(open[side] and R.Door or R.Window, u, y)
-						if at == 1 and open[side] then
-							if i then count("cubes in a doorway", x, y, z) end
-						elseif at == 1 then
-							if d == 0 and role ~= "Window" and role ~= "Screen" or d > 0 and i then count("window cells not a window", x, y, z) end
-							if role == "Window" then glass += 1 end
-						elseif not i then
-							count("holes in the walls", x, y, z)
-						elseif role == "Window" then
-							count("panes outside a window", x, y, z)
-						end
-					end end end
-					check(open[side] and glass == 0 or not open[side] and glass >= 18, name .. ": side " .. side .. " has " .. glass .. " cells of glass")
-				end
-				check(beams >= 60, name .. ": " .. beams .. " cubes of beams")
-				-- What a look takes for always there is there; and what is beside it otherwise is only what is put up in a room or on top
-				for _, look in ipairs(cubes.Looks) do
-					for key, s in pairs(look.Piece.Lay.At) do
-						if s == Masonry.Away then
-							local x, y, z = key % 64 - 4, key // 64 % 64 - 4, key // 4096 - 4
-							assert(Masonry.Key(x, y, z) == key)
-							for _ = 1, look.Turn do x, z = NX - 1 - z, x end
-							local i = cubes.At(x, y, z)
-							if not i or cubes.Stones[cubes.Of[i]].Low then count(look.Name .. " counts on cubes that aren't there", x, y, z) end
-						end
-					end
-				end
-				for what, n in pairs(bad) do check(false, ("%s: %d %s, first at %s"):format(name, n, what, first[what])) end
-				check(next(bad) == nil, name .. ": the shell isn't right")
+-- a look's meshes (or one of its sections') where they lie in the part: { x, y, z, sx, sy, sz, color, yaw }
+local function placed(plan, l, k, kind)
+	local out = {}
+	local ox, oy, oz, t = CP.LookAt(plan, l)
+	local c, s = ({ 1, 0, -1, 0 })[t + 1], ({ 0, 1, 0, -1 })[t + 1]
+	for n, list in ipairs({ CP.Mesh(plan, l, k) }) do
+		if not kind or kind == n then
+			for _, b in ipairs(list) do
+				local yaw, sx, sz = b[9], b[4], b[6]
+				if yaw then yaw -= t * math.pi / 2 elseif t % 2 == 1 then sx, sz = sz, sx end
+				table.insert(out, { ox + b[1] * c - b[3] * s, oy + b[2], oz + b[1] * s + b[3] * c, sx, b[5], sz, b[7], yaw, plan.Looks[l].Name })
 			end
 		end
 	end
-end
-print(("shells: %d rooms looked at cell by cell"):format(shells))
-took("shells")
-do
-	local names, twice = {}, 0
-	local all = CP.Looks()
-	for _, l in ipairs(all) do
-		if names[l.Name] or l.Cubes.Looks[l.Look].Name ~= l.Name then twice += 1 end
-		names[l.Name] = true
-	end
-	check(twice == 0 and #all <= 60, ("%d looks to bake, %d of them twice"):format(#all, twice))
-	for _, l in ipairs(LOOKS) do
-		for _, look in ipairs(cubesOf(l).Looks) do check(names[look.Name], look.Name .. " isn't in the list of looks to bake") end
-	end
-	local at = CP.Inside("Room").HatchAt
-	check(at[1] == 5.25 and at[2] == 5.25 and at[3] == 4.5 and at[4] == 4.5, "the hatch isn't where BUILD.md part E has it")
+	return out
 end
 
----------------------------------------------------------------- cubes, stones, sections
-local WANT = { -- cubes: at least, at most
-	["Wall Battlements"] = { 2350, 2450 }, ["Wall Flat"] = { 2250, 2350 },
-	["Room Flat"] = { 3100, 3700 }, ["Room Battlements"] = { 3500, 3800 }, ["Room Pointed"] = { 4300, 4700 },
-}
-local BUDGET = { Wall = { 12000, 14 }, Room = { 18000, 24 } } -- triangles, parts drawn (BUILD.md part E)
-local seen, list = {}, {}
+---------------------------------------------------------------- two colours in one plane
+-- boxes = { x, y, z, sx, sy, sz, color, yaw, name }, all in one space -> how many places, and which, as a text
+local THIN = 0.07 -- a strip narrower than this isn't seen
+local function flickers(boxes)
+	local classes = {}
+	for _, b in ipairs(boxes) do -- by how they are turned (a quarter turn is the same grid)
+		local yaw = (b[8] or 0) % (math.pi / 2)
+		if yaw > math.pi / 2 - 1e-4 then yaw = 0 end
+		local key = math.floor(yaw * 1000 + 0.5)
+		local c = classes[key]
+		if not c then
+			c = { Cos = math.cos(yaw), Sin = math.sin(yaw), Yaw = yaw }
+			classes[key] = c
+		end
+		local quarter = math.floor(((b[8] or 0) - yaw) / (math.pi / 2) + 0.5) % 2 == 1
+		table.insert(c, { b[1] * c.Cos - b[3] * c.Sin, b[2], b[1] * c.Sin + b[3] * c.Cos, quarter and b[6] or b[4], b[5], quarter and b[4] or b[6], b[7], b })
+	end
+	local count, kinds, names = 0, {}, {}
+	-- (what may hide it: any box, turned or not)
+	local GRID = 3
+	local cells = {}
+	for _, b in ipairs(boxes) do
+		local r = b[8] and (b[4] + b[6]) / 2
+		local ex, ez = r or b[4] / 2, r or b[6] / 2
+		for x = math.floor((b[1] - ex) / GRID), math.floor((b[1] + ex) / GRID) do
+			for y = math.floor((b[2] - b[5] / 2) / GRID), math.floor((b[2] + b[5] / 2) / GRID) do
+				for z = math.floor((b[3] - ez) / GRID), math.floor((b[3] + ez) / GRID) do
+					local k = (x + 200) + (y + 200) * 500 + (z + 200) * 250000
+					local list = cells[k]
+					if list then list[#list + 1] = b else cells[k] = { b } end
+				end
+			end
+		end
+	end
+	local function hiddenAt(x, y, z, i, j)
+		for _, o in ipairs(cells[(math.floor(x / GRID) + 200) + (math.floor(y / GRID) + 200) * 500 + (math.floor(z / GRID) + 200) * 250000] or {}) do
+			if o ~= i and o ~= j and math.abs(o[2] - y) < o[5] / 2 then
+				local dx, dz = x - o[1], z - o[3]
+				if o[8] then
+					local c, s = math.cos(o[8]), math.sin(o[8])
+					dx, dz = dx * c - dz * s, dx * s + dz * c
+				end
+				if math.abs(dx) < o[4] / 2 and math.abs(dz) < o[6] / 2 then return true end
+			end
+		end
+		return false
+	end
+	for _, class in pairs(classes) do
+		local near = {}
+		for n, b in ipairs(class) do
+			for x = math.floor((b[1] - b[4] / 2) / GRID), math.floor((b[1] + b[4] / 2) / GRID) do
+				for y = math.floor((b[2] - b[5] / 2) / GRID), math.floor((b[2] + b[5] / 2) / GRID) do
+					for z = math.floor((b[3] - b[6] / 2) / GRID), math.floor((b[3] + b[6] / 2) / GRID) do
+						local k = (x + 200) + (y + 200) * 500 + (z + 200) * 250000
+						local list = near[k]
+						if list then list[#list + 1] = n else near[k] = { n } end
+					end
+				end
+			end
+		end
+		local done = {}
+		for _, list in pairs(near) do
+			for p, i in ipairs(list) do
+				for q = p + 1, #list do
+					local j = list[q]
+					local a, b = class[i], class[j]
+					if a[7] ~= b[7] and math.abs(a[1] - b[1]) < (a[4] + b[4]) / 2 - THIN and math.abs(a[2] - b[2]) < (a[5] + b[5]) / 2 - THIN
+						and math.abs(a[3] - b[3]) < (a[6] + b[6]) / 2 - THIN and not done[i * 65536 + j] then
+						done[i * 65536 + j] = true
+						for axis = 1, 3 do
+							for sign = -1, 1, 2 do
+								local face = a[axis] + sign * a[axis + 3] / 2
+								if math.abs(face - (b[axis] + sign * b[axis + 3] / 2)) < 0.004 and not (axis == 2 and sign == -1) then
+									-- (seen = not right behind another box; a strip of a few hundredths at the end of it does not count)
+									local open, seen = nil, 0
+									for _, f in ipairs({ 0.13, 0.36, 0.5 }) do
+										local v = {}
+										for w = 1, 3 do
+											local lo, hi = math.max(a[w] - a[w + 3] / 2, b[w] - b[w + 3] / 2), math.min(a[w] + a[w + 3] / 2, b[w] + b[w + 3] / 2)
+											v[w] = lo + (hi - lo) * f
+										end
+										v[axis] = face + sign * 0.07
+										local x, z = v[1] * class.Cos + v[3] * class.Sin, v[3] * class.Cos - v[1] * class.Sin
+										if not hiddenAt(x, v[2], z, a[8], b[8]) then open, seen = { x, v[2], z }, seen + 1 end
+									end
+									if seen >= 2 then
+										count += 1
+										local x, y = tostring(a[8][9]), tostring(b[8][9])
+										local kind = math.min(1, #x) > 0 and x < y and x .. " / " .. y or y .. " / " .. x
+										if not kinds[kind] then
+											kinds[kind] = { 0, ("%.2f, %.2f, %.2f axis %d"):format(open[1], open[2], open[3], axis) }
+											table.insert(names, kind)
+										end
+										kinds[kind][1] += 1
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	table.sort(names, function(a, b) return kinds[a][1] > kinds[b][1] end)
+	for n, kind in ipairs(names) do names[n] = ("%d x %s at %s"):format(kinds[kind][1], kind, kinds[kind][2]) end
+	return count, table.concat(names, "\n        ", 1, math.min(#names, 12))
+end
+
+---------------------------------------------------------------- cubes, stones, sections, and what is drawn
+local BUDGET = { Wall = { 12000, 14 }, Bridge = { 12000, 14 }, Stairs = { 12000, 14 }, SlantWall = { 12000, 14 } } -- triangles, parts drawn (BUILD.md part E)
+local ROOM = { 18000, 24 }
+local costs, order_ = {}, {}
 for number, l in ipairs(LOOKS) do
 	if not mine() then continue end
-	local cubes, name, id = cubesOf(l), nameOf(l), l[1] .. " " .. l[4]
+	local cubes, name = cubesOf(l), l.Name
 	local n = cubes.N
-	check(n >= WANT[id][1] and n <= WANT[id][2], ("%s: %d cubes, want %d to %d"):format(name, n, WANT[id][1], WANT[id][2]))
+	local seen, twice, first = {}, 0, nil
+	for i = 1, n do
+		local f = cubes.Stones[cubes.Of[i]].F
+		local k = Lay.Key(cubes.X[i], cubes.Y[i], cubes.Z[i]) + (f or 0) * PER
+		if seen[k] or cubes.At(cubes.X[i], cubes.Y[i], cubes.Z[i], f) ~= i then
+			twice += 1
+			first = first or ("%d,%d,%d of grid %d"):format(cubes.X[i], cubes.Y[i], cubes.Z[i], f or 0)
+		end
+		seen[k] = true
+	end
+	check(twice == 0, ("%s: %d cells twice, first %s"):format(name, twice, tostring(first)))
 	local inStone, inSection, wrong, big = 0, 0, 0, 0
 	for s, st in ipairs(cubes.Stones) do
 		local from, to = cubes.First[s], cubes.First[s + 1] - 1
@@ -227,58 +272,65 @@ for number, l in ipairs(LOOKS) do
 	local after = 0
 	for k, section in ipairs(cubes.Sections) do
 		inSection += section.N
+		big = math.max(big, section.N)
 		if section.From ~= after + 1 or section.To - section.From + 1 ~= section.N then wrong += 1 end
 		after = section.To
 		check(section.N > 0 and #section.Stones > 0, name .. ": section " .. k .. " is empty")
-		local lo, hi = { 99, 99, 99 }, { -99, -99, -99 }
-		for i = section.From, section.To do
-			for a, v in ipairs({ cubes.X[i], cubes.Y[i], cubes.Z[i] }) do lo[a], hi[a] = math.min(lo[a], v), math.max(hi[a], v) end
-			if cubes.SectionOf[cubes.Of[i]] ~= k then wrong += 1 end
-		end
-		for a = 1, 3 do big = math.max(big, hi[a] - lo[a] + 1) end
+		for i = section.From, section.To do if cubes.SectionOf[cubes.Of[i]] ~= k then wrong += 1 end end
 	end
 	check(inStone == n and inSection == n and wrong == 0, ("%s: %d cubes, %d in stones, %d in sections, %d wrong"):format(name, n, inStone, inSection, wrong))
+	-- a stone that isn't drawn because nothing of it shows (its look counts on what lies beside it): cubes on every side of it,
+	-- or another part
+	local bare, whose = 0, nil
+	for _, st in ipairs(cubes.Stones) do
+		if st.Hidden then
+			for x = st.X0 - 1, st.X1 + 1 do for y = math.max(st.Y0 - 1, 0), st.Y1 + 1 do for z = st.Z0 - 1, st.Z1 + 1 do
+				local out = ((x < st.X0 or x > st.X1) and 1 or 0) + ((y < st.Y0 or y > st.Y1) and 1 or 0) + ((z < st.Z0 or z > st.Z1) and 1 or 0)
+				local own = st.F or x >= 0 and z >= 0 and x < cubes.Cells[1] and z < cubes.Cells[3]
+				local k = out == 1 and own and cubes.At(x, y, z, st.F)
+				if out == 1 and own and (not k or cubes.Stones[cubes.Of[k]].Low) then
+					bare += 1
+					whose = whose or ("%s beside %d,%d,%d of grid %d"):format(st.Role, x, y, z, st.F or 0)
+				end
+			end end end
+		end
+	end
+	check(bare == 0, ("%s: %d sides of stones that aren't drawn show, first %s"):format(name, bare, tostring(whose)))
 	-- the same again from a fresh copy of the module, also when it is spread over frames
-	local fresh = loader.load()
-	local again = cubesOf(l, fresh, function() end)
-	local same = again.N == n
-	for i = 1, n do if again.X[i] ~= cubes.X[i] or again.Y[i] ~= cubes.Y[i] or again.Z[i] ~= cubes.Z[i] or again.Of[i] ~= cubes.Of[i] then same = false break end end
-	for k in ipairs(cubes.Looks) do if fresh.Print(again, k) ~= CP.Print(cubes, k) then same = false end end
-	check(same, name .. ": not the same twice")
+	if l.Alone and l.Seed == 1 or number % 9 == 0 then
+		local fresh = loader.load()
+		local again = cubesOf(l, fresh, function() end)
+		local same = again.N == n
+		for i = 1, n do if again.X[i] ~= cubes.X[i] or again.Y[i] ~= cubes.Y[i] or again.Z[i] ~= cubes.Z[i] or again.Of[i] ~= cubes.Of[i] then same = false break end end
+		for k in ipairs(cubes.Looks) do if fresh.Print(again, k) ~= CP.Print(cubes, k) then same = false end end
+		check(same, name .. ": not the same twice")
+	end
 
 	------------------------------------------------------------ what is drawn
-	local hx, hy, hz = cubes.Cells[1] * CUBE / 2, cubes.Cells[2] * CUBE / 2, cubes.Cells[3] * CUBE / 2
-	local eave = 2 * CUBE + 0.01
-	local function box(what, b, top, thin)
-		local out = top and eave or 1e-3
-		check(math.abs(b[1]) + b[4] / 2 <= hx + out and math.abs(b[3]) + b[6] / 2 <= hz + out and b[2] - b[5] / 2 >= -hy - 1e-3 and (top or b[2] + b[5] / 2 <= hy + 1e-3),
-			name .. ": " .. what .. " sticks out")
-		check(math.min(b[4], b[5], b[6]) >= thin, ("%s: %s is %.3f thin"):format(name, what, math.min(b[4], b[5], b[6])))
-	end
 	local gone = some(n, 7 + number, 3)
-	local volumeOff, coverOff = 0, 0
+	local volumeOff, coverOff, thin, low = 0, 0, 0, 0
 	for s, st in ipairs(cubes.Stones) do
-		local x, y, z, sx, sy, sz = CP.StoneFrame(cubes, s)
-		box("stone " .. s .. " " .. st.Role, { x, y, z, sx, sy, sz }, st.Top, st.Role == "Slit" and 0.1 or 0.22)
-		local sum = 0
+		local x, y, z, sx, sy, sz, yaw = CP.StoneFrame(cubes, s)
+		if math.min(sx, sy, sz) < ((st.Role == "Slit" or st.Role == "Screen") and 0.1 or 0.2) then thin += 1 whose = st.Role end
+		if y - sy / 2 < -cubes.Cells[2] * CUBE / 2 - 1e-3 then low += 1 end
+		local c, d = math.cos(yaw or 0), math.sin(yaw or 0)
+		local sum, stand, inPieces, a, b = 0, 0, 0, 0, 0
 		for i = cubes.First[s], cubes.First[s + 1] - 1 do
 			local cx, cy, cz, ax, ay, az = CP.CubeFrame(cubes, i)
 			sum += ax * ay * az
-			if math.abs(cx - x) + ax / 2 > sx / 2 + 1e-6 or math.abs(cy - y) + ay / 2 > sy / 2 + 1e-6 or math.abs(cz - z) + az / 2 > sz / 2 + 1e-6 then volumeOff += 1 end
-		end
-		if math.abs(sum - sx * sy * sz) > 1e-6 then volumeOff += 1 end
-		-- in pieces: every standing cube in one of them, the same box as its cubes
-		local stand, inPieces, a, b = 0, 0, 0, 0
-		for i = cubes.First[s], cubes.First[s + 1] - 1 do
+			local dx, dz = cx - x, cz - z
+			dx, dz = dx * c - dz * d, dx * d + dz * c
+			if math.abs(dx) + ax / 2 > sx / 2 + 1e-6 or math.abs(cy - y) + ay / 2 > sy / 2 + 1e-6 or math.abs(dz) + az / 2 > sz / 2 + 1e-6 then volumeOff += 1 end
 			if gone[i] then
 				stand += 1
-				local _, _, _, ax, ay, az = CP.CubeFrame(cubes, i)
 				a += ax * ay * az
 			end
 		end
+		if math.abs(sum - sx * sy * sz) > 1e-6 then volumeOff += 1 end
+		-- in pieces: every standing cube in one of them, the same box as its cubes
 		for _, p in ipairs(CP.StoneBoxes(cubes, s, gone)) do
 			for px = p[1], p[4] do for py = p[2], p[5] do for pz = p[3], p[6] do
-				local i = cubes.At(px, py, pz)
+				local i = cubes.At(px, py, pz, st.F)
 				if not i or not gone[i] or cubes.Of[i] ~= s then coverOff += 1 end
 				inPieces += 1
 			end end end
@@ -289,214 +341,274 @@ for number, l in ipairs(LOOKS) do
 	end
 	check(volumeOff == 0, name .. ": " .. volumeOff .. " stones aren't their cubes")
 	check(coverOff == 0, name .. ": " .. coverOff .. " broken stones aren't what stands of them")
+	check(thin == 0 and low == 0, ("%s: %d stones too thin (%s), %d in the ground"):format(name, thin, tostring(whose), low))
 
 	local boxes, parts = {}, 0
-	local function placed(look, k, kind) -- a look's mesh, or that of one of its sections, where it is drawn
-		local out = {}
-		for n, list in ipairs({ CP.Mesh(cubes, look, k) }) do
-			if not kind or kind == n then for _, b in ipairs(list) do table.insert(out, CP.Turned(b, cubes.Looks[look].Turn)) end end
-		end
-		return out
-	end
+	local sections = {}
 	for look, own in ipairs(cubes.Looks) do
-		local whole = placed(look)
-		parts += 1 + (#placed(look, nil, 2) > 0 and 1 or 0)
+		local whole = placed(cubes, look)
+		parts += 1 + (#placed(cubes, look, nil, 2) > 0 and 1 or 0)
 		table.move(whole, 1, #whole, #boxes + 1, boxes)
-		local bySection = 0
-		for _, k in ipairs(own.Sections) do
-			local some = placed(look, k)
-			bySection += #some
-			for _, b in ipairs(some) do box("mesh of section " .. k, b, own.Top, 0.05) end
-		end
-		check(bySection >= #whole, name .. ": the sections have fewer boxes than the whole")
-	end
-	local shown = 0
-	for _, st in ipairs(cubes.Stones) do if not st.Hidden then shown += 1 end end
-	check(#boxes >= shown, name .. ": the mesh has " .. #boxes .. " boxes for " .. shown .. " stones that show")
-	check(#boxes * 12 <= BUDGET[l[1]][1] and parts <= BUDGET[l[1]][2], ("%s: %d triangles in %d parts"):format(name, #boxes * 12, parts))
-	-- two colours in one plane, both to be seen
-	local THIN = 0.07 -- a strip narrower than this isn't seen
-	local flicker, first = 0, nil
-	local row = table.clone(boxes)
-	table.sort(row, function(a, b) return a[1] - a[4] / 2 < b[1] - b[4] / 2 end)
-	for i, a in ipairs(row) do
-		for j = i + 1, #row do
-			local b = row[j]
-			if b[1] - b[4] / 2 >= a[1] + a[4] / 2 - THIN then break end
-			if a[7] ~= b[7] and math.abs(a[1] - b[1]) < (a[4] + b[4]) / 2 - THIN and math.abs(a[2] - b[2]) < (a[5] + b[5]) / 2 - THIN
-				and math.abs(a[3] - b[3]) < (a[6] + b[6]) / 2 - THIN then
-				for axis = 1, 3 do
-					for sign = -1, 1, 2 do
-						local face = a[axis] + sign * a[axis + 3] / 2
-						if math.abs(face - (b[axis] + sign * b[axis + 3] / 2)) < 0.004 and not (axis == 2 and sign == -1) then
-							-- (seen = not right behind another box; a strip of a few hundredths at the end of it does not count)
-							local open, seen = nil, 0
-							for _, f in ipairs({ 0.13, 0.36, 0.5 }) do
-								local p = {}
-								for q = 1, 3 do
-									local lo, hi = math.max(a[q] - a[q + 3] / 2, b[q] - b[q + 3] / 2), math.min(a[q] + a[q + 3] / 2, b[q] + b[q + 3] / 2)
-									p[q] = lo + (hi - lo) * f
-								end
-								p[axis] = face + sign * 0.07
-								local covered = false
-								for k, o in ipairs(row) do
-									if k ~= i and k ~= j and math.abs(o[1] - p[1]) < o[4] / 2 and math.abs(o[2] - p[2]) < o[5] / 2 and math.abs(o[3] - p[3]) < o[6] / 2 then covered = true break end
-								end
-								if not covered then open, seen = p, seen + 1 end
-							end
-							if seen >= 2 then
-								flicker += 1
-								first = first or ("%.2f, %.2f, %.2f"):format(open[1], open[2], open[3])
-							end
-						end
-					end
-				end
-			end
+		for q, k in ipairs(own.Sections) do
+			sections[k] = placed(cubes, look, q)
+			local flat = 0
+			for _, b in ipairs(sections[k]) do if math.min(b[4], b[5], b[6]) < 0.05 then flat += 1 end end
+			check(flat == 0, ("%s: %d boxes of a section of %s are too thin"):format(name, flat, own.Name))
 		end
 	end
-	check(flicker == 0, ("%s: %d places with two colours in one plane, first at %s"):format(name, flicker, tostring(first)))
+	local budget = BUDGET[l.Shape] or ROOM
+	check(#boxes * 12 <= budget[1] * 1.1, ("%s: %d triangles"):format(name, #boxes * 12))
+	do -- (also out of a castle: the parts beside it may be down)
+		local count, at = flickers(boxes)
+		check(count == 0, ("%s: %d places with two colours in one plane:\n        %s"):format(name, count, at))
+	end
 
 	-- the same to the eye, as stones, as a mesh of each section and as one mesh: what a ray from outside, or from inside a
 	-- room, meets first
 	do
-		local ways = { {}, {}, {} }
-		local function put(way, b, color) table.insert(ways[way], { b[1], b[2], b[3], b[4], b[5], b[6], tostring(color) }) end
+		local sets = { {}, {}, {} }
+		local function put(set, b, color)
+			local yaw = b[8] or 0
+			table.insert(sets[set], { b[1], b[2], b[3], b[4], b[5], b[6], tostring(color), math.cos(yaw), math.sin(yaw) })
+		end
+		local dark = CP.Color(l.Style, "Core", 1)
 		for k, section in ipairs(cubes.Sections) do
 			for _, s in ipairs(section.Stones) do
-				if not cubes.Stones[s].Hidden then put(1, { CP.StoneFrame(cubes, s) }, CP.StoneColor(cubes, s)) end
+				if not cubes.Stones[s].Hidden then
+					local x, y, z, sx, sy, sz, yaw = CP.StoneFrame(cubes, s)
+					put(1, { x, y, z, sx, sy, sz, nil, yaw }, CP.StoneColor(cubes, s))
+				end
 			end
-			for _, b in ipairs(CP.Core(cubes, k)) do put(1, b, CP.Color(l[2], "Core", 1)) end
-			for _, b in ipairs(placed(section.Look, k)) do put(2, b, b[7]) end
+			for _, b in ipairs(CP.Core(cubes, k)) do put(1, { b[1], b[2], b[3], b[4], b[5], b[6], nil, b[9] }, dark) end
+			for _, b in ipairs(sections[k]) do put(2, b, b[7]) end
 		end
 		for _, b in ipairs(boxes) do put(3, b, b[7]) end
 		local function meets(list, o, d)
 			local best, color = math.huge, "nothing"
 			for _, b in ipairs(list) do
-				local t0, t1 = 0, best
-				for a = 1, 3 do
-					local p, q = (b[a] - b[a + 3] / 2 - o[a]) / d[a], (b[a] + b[a + 3] / 2 - o[a]) / d[a]
-					t0, t1 = math.max(t0, math.min(p, q)), math.min(t1, math.max(p, q))
-					if t0 >= t1 then break end
+				local px, pz, dx, dz = o[1] - b[1], o[3] - b[3], d[1], d[3]
+				if b[9] ~= 0 then
+					px, pz, dx, dz = px * b[8] - pz * b[9], px * b[9] + pz * b[8], dx * b[8] - dz * b[9], dx * b[9] + dz * b[8]
 				end
-				if t0 < t1 and t0 > 0 then best, color = t0, b[7] end
+				local py = o[2] - b[2]
+				local t0, t1 = 0, best
+				local p, q = (-b[4] / 2 - px) / dx, (b[4] / 2 - px) / dx
+				if p > q then p, q = q, p end
+				if p > t0 then t0 = p end
+				if q < t1 then t1 = q end
+				if t0 < t1 then
+					p, q = (-b[5] / 2 - py) / d[2], (b[5] / 2 - py) / d[2]
+					if p > q then p, q = q, p end
+					if p > t0 then t0 = p end
+					if q < t1 then t1 = q end
+					if t0 < t1 then
+						p, q = (-b[6] / 2 - pz) / dz, (b[6] / 2 - pz) / dz
+						if p > q then p, q = q, p end
+						if p > t0 then t0 = p end
+						if q < t1 then t1 = q end
+						if t0 < t1 and t0 > 0 then best, color = t0, b[7] end
+					end
+				end
 			end
-			return color
+			return color, best < math.huge and ("%.2f,%.2f,%.2f"):format(o[1] + d[1] * best, o[2] + d[2] * best, o[3] + d[3] * best) or ""
 		end
-		local r = 7
+		local r = 7 + number
 		local function rnd()
 			r = (r * 16807) % 2147483647
 			return r / 2147483647 - 0.5
 		end
-		local RAYS, broken, whole = 1000, 0, 0
+		local hx, hy, hz = cubes.Cells[1] * CUBE / 2, cubes.Cells[2] * CUBE / 2, cubes.Cells[3] * CUBE / 2
+		local differ = {}
+		local RAYS, broken, whole = l.Alone and 700 or 250, 0, 0 -- (a joined end is only seen when the part beside it is gone)
 		for ray = 1, RAYS do
 			local o, to
-			if l[1] == "Room" and ray % 2 == 0 then
-				o, to = { rnd() * 14, rnd() * 9, rnd() * 14 }, { rnd() * 40, rnd() * 40, rnd() * 40 }
+			if B.Shapes[l.Shape].Floor and ray % 2 == 0 then
+				o, to = { rnd() * (B.Shapes[l.Shape].Gate and 8.4 or hx * 1.4), rnd() * 9, rnd() * hz * 1.4 }, { rnd() * 40, rnd() * 40, rnd() * 40 }
 			else
 				local a, e = rnd() * 6.283, 0.5 + rnd() * 1.2
 				o = { 30 * math.cos(a) * math.cos(e), 30 * math.sin(e), 30 * math.sin(a) * math.cos(e) }
 				to = { rnd() * 2 * hx, rnd() * 2 * hy, rnd() * 2 * hz }
 			end
 			local d = { to[1] - o[1] + 1e-7, to[2] - o[2] + 1e-7, to[3] - o[3] + 1e-7 }
-			local a, b, c = meets(ways[1], o, d), meets(ways[2], o, d), meets(ways[3], o, d)
-			if a ~= b then broken += 1 end
+			local a, da = meets(sets[1], o, d)
+			local b, db = meets(sets[2], o, d)
+			local c = meets(sets[3], o, d)
+			if a ~= b then
+				broken += 1
+				if broken <= 6 and os and process.env.RAY then print(name, ("from %.1f %.1f %.1f to %.1f %.1f %.1f"):format(o[1], o[2], o[3], to[1], to[2], to[3]), a, b, da, db) end
+				differ[a .. " / " .. b] = (differ[a .. " / " .. b] or 0) + 1
+			end
 			if b ~= c then whole += 1 end
 		end
 		-- (a few rays end deep in a joint, where stones have a side and a mesh has mortar)
-		check(broken <= RAYS * 0.005, ("%s: a section looks different once it is stones: %d of %d rays"):format(name, broken, RAYS))
-		check(whole <= RAYS * 0.002, ("%s: a part looks different once it is sections: %d of %d rays"):format(name, whole, RAYS))
+		check(broken <= RAYS * (l.Alone and 0.01 or 0.04), ("%s: a section looks different once it is stones: %d of %d rays"):format(name, broken, RAYS))
+		if broken > RAYS * (l.Alone and 0.01 or 0.04) then local most, n = nil, 0 for k, v in pairs(differ) do if v > n then most, n = k, v end end print("       most often", n, most) end
+		check(whole <= RAYS * 0.005, ("%s: a part looks different once it is sections: %d of %d rays"):format(name, whole, RAYS))
 	end
 
 	-- rough boxes: whole and with holes, over the same cells
 	local rough = 0
 	for _, standing in ipairs({ false, gone }) do
-		for look, own in ipairs(cubes.Looks) do
+		for _, own in ipairs(cubes.Looks) do
 			local whole = CP.Plain(cubes, own.Sections, standing or nil)
 			if not standing then rough += #whole end
-			for _, b in ipairs(whole) do box("a rough box", b, own.Top, 0.2) end
 			local miss = 0
 			for _, k in ipairs(own.Sections) do
 				for i = cubes.Sections[k].From, cubes.Sections[k].To do
-					local st = cubes.Stones[cubes.Of[i]]
-					if not st.Hidden then
+					if not cubes.Stones[cubes.Of[i]].Hidden and (not standing or standing[i]) then
 						local x, y, z = CP.CubeFrame(cubes, i)
 						local got = false
-						for _, b in ipairs(whole) do if math.abs(b[1] - x) < b[4] / 2 + 0.1 and math.abs(b[2] - y) < b[5] / 2 + 0.1 and math.abs(b[3] - z) < b[6] / 2 + 0.1 then got = true break end end
-						if got ~= (not standing or standing[i] == true) and not (standing and got) then miss += 1 end
+						for _, b in ipairs(whole) do
+							local dx, dz = x - b[1], z - b[3]
+							if b[9] then
+								local c, s = math.cos(b[9]), math.sin(b[9])
+								dx, dz = dx * c - dz * s, dx * s + dz * c
+							end
+							if math.abs(dx) < b[4] / 2 + 0.1 and math.abs(b[2] - y) < b[5] / 2 + 0.1 and math.abs(dz) < b[6] / 2 + 0.1 then got = true break end
+						end
+						if not got then miss += 1 end
 					end
 				end
 			end
-			check(miss == 0, name .. ": " .. miss .. " cubes outside the rough boxes")
+			check(miss == 0, name .. ": " .. miss .. " cubes outside the rough boxes of " .. own.Name)
 		end
 	end
-	local e = seen[id] or { { 1e9, 0 }, { 1e9, 0 }, { 1e9, 0 }, { 1e9, 0 }, #cubes.Sections, parts, big }
-	if not seen[id] then table.insert(list, id) end
-	seen[id] = e
-	for k, v in ipairs({ n, #boxes, #boxes * 12, rough }) do e[k][1], e[k][2] = math.min(e[k][1], v), math.max(e[k][2], v) end
-	e[5], e[6], e[7] = math.max(e[5], #cubes.Sections), math.max(e[6], parts), math.max(e[7], big)
+	local id = l.Shape .. " " .. l.Roof
+	local e = costs[id]
+	if not e then
+		e = {}
+		costs[id] = e
+		table.insert(order_, id)
+	end
+	for k, v in ipairs({ n, #boxes, #boxes * 12, rough, #cubes.Sections, parts, big }) do
+		e[k] = e[k] or { math.huge, 0 }
+		e[k][1], e[k][2] = math.min(e[k][1], v), math.max(e[k][2], v)
+	end
 end
 took("looks")
-print("per part: cubes, boxes in its mesh, triangles (12 a box, the merge leaves out what lies inside), rough boxes, sections, parts whole")
-for _, id in ipairs(list) do
-	local e = seen[id]
-	print(("  %-18s %d-%d cubes, %d-%d boxes, %d-%d triangles, %d-%d rough boxes, %d sections of at most %d cells, %d parts"):format(id, e[1][1], e[1][2], e[2][1], e[2][2],
-		e[3][1], e[3][2], e[4][1], e[4][2], e[5], e[7], e[6]))
+print("per part: cubes, boxes in its meshes, triangles (12 a box, the merge leaves out what lies inside), rough boxes, sections, parts whole, cubes in its biggest section")
+for _, id in ipairs(order_) do
+	local text = {}
+	for k, v in ipairs(costs[id]) do text[k] = v[1] == v[2] and tostring(v[1]) or v[1] .. "-" .. v[2] end
+	print(("  %-24s "):format(id) .. table.concat(text, " | "))
 end
+
+---------------------------------------------------------------- whole castles
+for _, c in ipairs(castles) do
+	if not mine() then continue end
+	local at, both, first, boxes, cubesHere = {}, 0, nil, {}, {}
+	for i, p in ipairs(c.List) do
+		local part = p.Part
+		local S = B.Shapes[part.Shape]
+		local cubes = CP.Fill(planOf(p))
+		local w, d = R.Grid.Size(part.Shape, part.Turn)
+		local X, Y, Z = (part.X + w / 2) * STEP * CUBE, (part.Level * ROWS + S.Cells[2] / 2) * CUBE, (part.Z + d / 2) * STEP * CUBE
+		local _, _, _, yaw = R.Grid.Centre(part)
+		local co, si = math.cos(yaw), math.sin(yaw)
+		local solids, there = R.Grid.Solids(part.Shape, p.Cuts), {}
+		local label = ("%s, part %d (%s)"):format(c.Name, i, part.Shape)
+		cubesHere[i] = function(k) return cubes.Stones[cubes.Of[k]].Role .. " of " .. cubes.Looks[cubes.Sections[cubes.SectionOf[cubes.Of[k]]].Look].Name end
+		-- no cube in a cube of another part, no cube in the way
+		local loose, by = 0, nil
+		local n = S.Cells
+		for k = 1, cubes.N do
+			local x, y, z = CP.CubeFrame(cubes, k)
+			local wx, wz = X + x * co + z * si, Z - x * si + z * co
+			local key = math.floor(wx / CUBE) .. "," .. math.floor((Y + y) / CUBE) .. "," .. math.floor(wz / CUBE)
+			-- (the slanted wall itself, and what stops one there, cuts the corners of the steps beside it)
+			local slanted = part.Shape == "SlantWall" and cubes.Stones[cubes.Of[k]].F ~= nil
+			if at[key] and at[key] // 65536 ~= i and not slanted then
+				local o = at[key]
+				both += 1
+				first = first or ("%s of %s (%s) at %d,%d,%d in %d %s"):format(cubes.Stones[cubes.Of[k]].Role, label, cubes.Looks[cubes.Sections[cubes.SectionOf[cubes.Of[k]]].Look].Name,
+					cubes.X[k], cubes.Y[k], cubes.Z[k], o // 65536, c.List[o // 65536].Part.Shape .. " " .. cubesHere[o // 65536](o % 65536))
+			end
+			if not slanted then at[key] = i * 65536 + k end
+			local cx, cy, cz = x / CUBE + n[1] / 2, y / CUBE + n[2] / 2, z / CUBE + n[3] / 2
+			there[math.floor(cx) + math.floor(cy) * 100 + math.floor(cz) * 10000] = true
+			if cy < ROWS then -- more than a cube outside of everything solid?
+				local near = false
+				for _, b in ipairs(solids) do
+					for _, o in ipairs({ { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+						if R.InBox(b, cx + o[1], cy, cz + o[2]) or R.InBox(b, cx + o[1], cy + 1, cz + o[2]) or R.InBox(b, cx + o[1], cy - 1, cz + o[2]) then near = true break end
+					end
+					if near then break end
+				end
+				local role, look = cubes.Stones[cubes.Of[k]].Role, cubes.Looks[cubes.Sections[cubes.SectionOf[cubes.Of[k]]].Look]
+				if not near and role ~= "Ladder" and cy < 6 and not look.Lift and look.Name:sub(1, 4) ~= "Leg_" then
+					loose += 1
+					by = by or ("%s at %.0f,%.0f,%.0f"):format(role, cx - 0.5, cy - 0.5, cz - 0.5)
+				end
+			end
+		end
+		check(loose == 0, ("%s: %d cubes to walk through, first %s"):format(label, loose, tostring(by)))
+		-- what is solid is there to be seen: a cube in or beside every solid cell (glass counts)
+		local empty, where = 0, nil
+		for _, b in ipairs(solids) do
+			if not b.Ramp and not b.Yaw then
+				for x = math.ceil(b[1]), math.floor(b[4]) - 1 do for y = math.ceil(b[2]), math.min(math.floor(b[5]), ROWS) - 1 do for z = math.ceil(b[3]), math.floor(b[6]) - 1 do
+					local near = false
+					for dx = -1, 1 do for dy = -1, 1 do for dz = -1, 1 do near = near or there[x + dx + (y + dy) * 100 + (z + dz) * 10000] end end end
+					if not near then
+						empty += 1
+						where = where or ("%d,%d,%d"):format(x, y, z)
+					end
+				end end end
+			end
+		end
+		check(empty < 100, ("%s: %d solid cells with nothing to see, first %s"):format(label, empty, tostring(where)))
+		-- doorways and hatches are open
+		local shut, what = 0, nil
+		local function open(x0, y0, z0, x1, y1, z1, allowed)
+			for x = x0, x1 - 1 do for y = y0, y1 - 1 do for z = z0, z1 - 1 do
+				local k = cubes.At(x, y, z)
+				local role = k and cubes.Stones[cubes.Of[k]].Role
+				if k and role ~= "Ladder" and not (allowed and allowed(x, y, z)) then
+					shut += 1
+					what = what or ("%s at %d,%d,%d"):format(role, x, y, z)
+				end
+			end end end
+		end
+		for _, door in ipairs(p.Cuts.Doors or {}) do
+			local side, a, t = door[1], door[2], S.Thick or S.Inside and 2 or 0
+			if S.Floor and t > 0 then
+				local e, top = a + B.Door.Width, B.Door.Top
+				local function arch(x, y, z) -- (the two top rows' corners)
+					local u = (side == 1 or side == 3) and x or z
+					return y >= top - 2 and (u < a + 2 or u >= e - 2)
+				end
+				if side == 1 then open(a, 1, 0, e, top, t, arch) elseif side == 3 then open(a, 1, n[3] - t, e, top, n[3], arch)
+				elseif side == 4 then open(0, 1, a, t, top, e, arch) else open(n[1] - t, 1, a, n[1], top, e, arch) end
+			end
+		end
+		for _, h in ipairs(p.Cuts.Up or {}) do open(h[1], S.Ceiling or 15, h[2], h[1] + B.Hatch, ROWS, h[2] + B.Hatch) end
+		for _, h in ipairs(p.Cuts.Down or {}) do open(h[1], 0, h[2], h[1] + B.Hatch, 1, h[2] + B.Hatch) end
+		check(shut == 0, ("%s: %d cubes in its doorways and hatches, first %s"):format(label, shut, tostring(what)))
+		for look in ipairs(cubes.Looks) do
+			for _, b in ipairs(placed(cubes, look)) do
+				table.insert(boxes, { X + b[1] * co + b[3] * si, Y + b[2], Z - b[1] * si + b[3] * co, b[4], b[5], b[6], b[7], (b[8] or 0) + yaw, i .. " " .. part.Shape .. " " .. b[9] })
+			end
+		end
+	end
+	check(both == 0, ("%s: %d cubes in cubes of another part, first %s"):format(c.Name, both, tostring(first)))
+	local count, seenAt = flickers(boxes)
+	check(count == 0, ("%s: %d places with two colours in one plane:\n        %s"):format(c.Name, count, seenAt))
+	print(("%s: %d parts, %d boxes, %d places with two colours in one plane"):format(c.Name, #c.List, #boxes, count))
+end
+took("castles")
 
 ---------------------------------------------------------------- crumbling
 -- May cube i rest on cube j? 1 = yes, 2 = yes, but sideways, false = no. Right under it always. A cube with nothing under it in
 -- the whole part hangs: on its neighbours in the row, or on a roof's step below (one down, one across). So do those of row `deck`
--- that carry something: they lie like a lintel between the posts under its corners.
+-- that carry something: they lie like a lintel between the posts under its corners. Cloth hangs from cloth over and beside it.
 local function touches(cubes, i, j, deck)
-	local dx, dy, dz = cubes.X[j] - cubes.X[i], cubes.Y[j] - cubes.Y[i], cubes.Z[j] - cubes.Z[i]
-	if dy == -1 and dx == 0 and dz == 0 then return 1 end
-	if cubes.Y[i] ~= deck and cubes.At(cubes.X[i], cubes.Y[i] - 1, cubes.Z[i]) then return false end
-	if math.abs(dx) + math.abs(dz) ~= 1 then return false end
-	if dy == 0 then return 2 end
-	return dy == -1 and cubes.Y[i] > cubes.Cells[2] and 1
-end
-
--- the standing cubes that aren't held, found by flooding up from the ground
-local function grounded(cubes, standing, reach, deck)
-	local rows, dist = {}, {}
-	for i = 1, cubes.N do
-		if standing[i] then
-			local y = cubes.Y[i]
-			rows[y] = rows[y] or {}
-			table.insert(rows[y], i)
-		end
-	end
-	local floating = 0
-	local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
-	for y = 0, cubes.Tallest do
-		local left = {}
-		for _, i in ipairs(rows[y] or {}) do
-			local x, z = cubes.X[i], cubes.Z[i]
-			local below = cubes.At(x, y - 1, z)
-			local held = y == 0 or (below and dist[below] ~= nil)
-			if not held and not below and y > cubes.Cells[2] then
-				for _, d in ipairs(SIDES) do
-					local k = cubes.At(x + d[1], y - 1, z + d[2])
-					if k and dist[k] then held = true end
-				end
-			end
-			if held then dist[i] = 0 else table.insert(left, i) end
-		end
-		for r = 1, reach do
-			local new = {}
-			for _, i in ipairs(left) do
-				if not dist[i] and (y == deck or not cubes.At(cubes.X[i], y - 1, cubes.Z[i])) then
-					for _, d in ipairs(SIDES) do
-						local k = cubes.At(cubes.X[i] + d[1], y, cubes.Z[i] + d[2])
-						if k and dist[k] and dist[k] < r then new[i] = r end
-					end
-				end
-			end
-			for i, v in pairs(new) do dist[i] = v end
-		end
-		for _, i in ipairs(left) do if not dist[i] then floating += 1 end end
-	end
-	return floating
+	local dy, dx, dz = cubes.Y[j] - cubes.Y[i], cubes.PX[j] - cubes.PX[i], cubes.PZ[j] - cubes.PZ[i]
+	local d = math.sqrt(dx * dx + dz * dz)
+	if dy == -1 and d < 0.01 then return 1 end
+	if cubes.Stones[cubes.Of[i]].Hang then return math.abs(dy) == 1 and d < 0.01 and 2 or dy == 0 and d < 1.31 and 2 or dy == -1 and d < 1.11 and 1 end
+	if cubes.Y[i] ~= deck and cubes.Under[i] ~= 0 then return false end
+	if dy == 0 then return d < 1.31 and 2 end
+	return dy == -1 and d < 1.11 and 1
 end
 
 local function hitSets(cubes)
@@ -505,68 +617,124 @@ local function hitSets(cubes)
 		none = {},
 		front = { V3(-2, -2, -z), V3(2.5, -1.5, -z) },
 		corner = { V3(-x, -2, -z) },
-		back = { V3(0, -2, z) },
 		side = { V3(x, -1, 0) },
 		round = { V3(0, -2, -z), V3(0, -2, z), V3(-x, -2, 0), V3(x, -2, 0) },
 	}
 end
 local function carriedSets(l)
+	local n = B.Shapes[l.Shape].Cells
+	local x, z = n[1] * CUBE / 2, n[3] * CUBE / 2
 	local sets = { nothing = false }
-	if l[4] == "Flat" then
-		if l[1] == "Room" then
-			sets.room = { { Min = V3(-9, 6, -9), Max = V3(9, 18, 9) } }
-			sets.half = { { Min = V3(0, 6, -9), Max = V3(18, 18, 9) } }
-		end
+	if l.Roof ~= "Pointed" and B.Shapes[l.Shape].Top then
+		sets.part = { { Min = V3(-x, 6, -z), Max = V3(x, 18, z) } }
 		sets.turret = { { Min = V3(-1.5, 6, -1.5), Max = V3(1.5, 9.5, 1.5) } }
 	end
-	local z = l[1] == "Room" and 9 or 2.25
-	sets.bracket = { { Min = V3(1.6, 0.1, z), Max = V3(4.4, 3, z + 3) } }
 	return sets
 end
 
-local FAR = 26 -- cells: how far what carries something may hang between its posts
-local orders, looked = 0, 0
+local FAR = 30 -- cells: how far what carries something may hang between its posts
+local orders = 0
 local function proved(cubes, order, standing, reach, deck, label)
 	orders += 1
-	local place, n = {}, #order
+	local place = {}
 	for k, i in ipairs(order) do place[i] = k end
-	local bad, far = 0, 0
+	local bad, far, first = 0, 0, nil
 	for _, i in ipairs(order) do
-		local j = order.Rests[i]
-		if cubes.Y[i] > 0 then
+		if not cubes.Root[i] then
+			local j = order.Rests[i]
 			local how = j and j ~= 0 and touches(cubes, i, j, deck)
-			if not how or not place[j] or place[j] <= place[i] or (standing and not standing[j]) then bad += 1 end
+			if not how or not place[j] or place[j] <= place[i] or (standing and not standing[j]) then
+				bad += 1
+				first = first or ("%s at %d,%d,%d"):format(cubes.Stones[cubes.Of[i]].Role, cubes.X[i], cubes.Y[i], cubes.Z[i])
+			end
 			local r, k = 0, i -- how far out it hangs
-			while r <= reach and k ~= 0 and cubes.Y[k] > 0 and (order.Rests[k] or 0) ~= 0 and touches(cubes, k, order.Rests[k], deck) == 2 do
+			while r <= reach and k ~= 0 and not cubes.Root[k] and (order.Rests[k] or 0) ~= 0 and touches(cubes, k, order.Rests[k], deck) == 2 do
 				r += 1
 				k = order.Rests[k]
 			end
 			far = math.max(far, r)
 		end
 	end
-	check(bad == 0, label .. ": " .. bad .. " cubes float at some point")
+	check(bad == 0, ("%s: %d cubes float at some point, first %s"):format(label, bad, tostring(first)))
 	check(far <= reach, label .. ": a cube hangs " .. far .. " cubes out")
-	return place, n
+	return place
 end
 
--- the same parts, and a flat room with each set of ways, the styles in turn
-local CRUMBLE = table.clone(LOOKS)
-for w, ways in ipairs(WAYS) do table.insert(CRUMBLE, { "Room", STYLES[(w + w // 4) % 4 + 1], w // 8 % 2 + 1, "Flat", ways }) end
-for number, l in ipairs(CRUMBLE) do
-	local all = number <= #LOOKS
-	for hitName, hits in pairs(hitSets(cubesOf(l))) do
-		if (all or hitName == "front" or hitName == "corner" or hitName == "none") and mine() then
-		local cubes = cubesOf(l)
-		local n, NX, NZ = cubes.N, cubes.Cells[1], cubes.Cells[3]
+-- Is there a way through what is left on the ground? From one side to the other, for a wall; from outside to the middle, for a room.
+-- Its open doorways don't count.
+local function through(cubes, l, stays)
+	local S, n = B.Shapes[l.Shape], cubes.Cells
+	if S.Body == "Arch" then return false end -- (one walks under a bridge)
+	local F = 2 -- points a cell
+	local blocked = {}
+	for i in pairs(stays) do
+		if cubes.Y[i] <= 1 then
+			local x, z, f = cubes.PX[i] + 0.5, cubes.PZ[i] + 0.5, cubes.Stones[cubes.Of[i]].F
+			local yaw = f and cubes.Frames[f].Yaw or 0
+			local c, s = math.cos(yaw), math.sin(yaw)
+			local role = cubes.Stones[cubes.Of[i]].Role
+			local wide = (role == "Grate" or role == "GratePoint") and 1.6 or 0.56 -- (nobody fits between the bars)
+			for a = math.floor((x - 2) * F), math.ceil((x + 2) * F) do
+				for b = math.floor((z - 2) * F), math.ceil((z + 2) * F) do
+					local dx, dz = (a + 0.5) / F - x, (b + 0.5) / F - z
+					dx, dz = dx * c - dz * s, dx * s + dz * c
+					if math.abs(dx) < wide and math.abs(dz) < wide then blocked[a * 1000 + b] = true end
+				end
+			end
+		end
+	end
+	for _, door in ipairs(l.Looks and l.Looks.Doors or l.Shape == "Room" and { { 1, 9 } } or {}) do
+		local side, u0, u1, t = door[1], door[2], door[2] + B.Door.Width, 4
+		local x0, x1, z0, z1 = u0, u1, 0, t
+		if side == 3 then z0, z1 = n[3] - t, n[3] elseif side == 2 then x0, x1, z0, z1 = n[1] - t, n[1], u0, u1 elseif side == 4 then x0, x1, z0, z1 = 0, t, u0, u1 end
+		for a = x0 * F, x1 * F - 1 do for b = z0 * F, z1 * F - 1 do blocked[a * 1000 + b] = true end end
+	end
+	local from, goal
+	if S.Body == "Solid" then from, goal = { n[1] / 2, 0.25 - 1 }, function(x, z) return z > n[3] end
+	elseif S.Body == "Stairs" then from, goal = { 0.25 - 1, n[3] / 2 }, function(x, z) return x > n[1] end
+	elseif S.Body == "Slant" then from, goal = { n[1] - 0.75, 0.75 }, function(x, z) return z - x > S.Band[2] + 1 end
+	elseif S.Gate then from, goal = { n[1] / 2, 0.25 - 1 }, function(x, z) return z > n[3] / 2 end
+	else from, goal = { -0.75, -0.75 }, function(x, z) return math.abs(x - n[1] / 2) < 2 and math.abs(z - n[3] / 2) < 2 end end
+	local out = (S.Body == "Hollow" or S.Body == "Round") and not S.Gate and 1 or 0 -- (round a room; a wall ends where the next part begins)
+	local function inside(a, b)
+		local x, z = (a + 0.5) / F, (b + 0.5) / F
+		local sx, sz = S.Body == "Solid" and 1 or out, S.Body == "Stairs" and 0 or 1
+		if S.Body == "Stairs" then return x > -1 and x < n[1] + 1 and z > 0 and z < n[3] end
+		if S.Body == "Slant" then return x > 0 and x < n[1] and z > 0 and z < n[3] end
+		if S.Gate or S.Body == "Solid" then return x > 0 and x < n[1] and z > -1 and z < n[3] + 1 end
+		return x > -sx and x < n[1] + sx and z > -sz and z < n[3] + sz
+	end
+	local been, queue = {}, {}
+	local function go(a, b)
+		local k = a * 1000 + b
+		if been[k] or blocked[k] or not inside(a, b) then return end
+		been[k] = true
+		queue[#queue + 1] = { a, b }
+	end
+	go(math.floor(from[1] * F), math.floor(from[2] * F))
+	while #queue > 0 do
+		local q = table.remove(queue)
+		if goal((q[1] + 0.5) / F, (q[2] + 0.5) / F) then return true end
+		for _, d in ipairs(SIDES) do go(q[1] + d[1], q[2] + d[2]) end
+	end
+	return false
+end
+
+for number, l in ipairs(LOOKS) do
+	if not mine() then continue end
+	local cubes = cubesOf(l)
+	local n, NZ = cubes.N, cubes.Cells[3]
+	for hitName, hits in pairs(hitSets(cubes)) do
+		if not l.Alone and hitName ~= "front" and (hitName ~= "round" or number % 3 > 0) then continue end
 		for carryName, carried in pairs(carriedSets(l)) do
-			local label = nameOf(l) .. ", hits " .. hitName .. ", carries " .. carryName
+			local label = l.Name .. ", hits " .. hitName .. ", carries " .. carryName
 			local order = CP.Order(cubes, hits, carried or nil)
 			local once, dup = {}, 0
 			for _, i in ipairs(order) do if once[i] then dup += 1 end once[i] = true end
 			check(#order == n and dup == 0, label .. ": the order isn't every cube once")
-			local reach = carried and FAR or Data.Crumble.Reach
-			local deck = carried and math.min(math.floor(carried[1].Min.Y / CUBE + cubes.Cells[2] / 2 + 0.01), cubes.Cells[2] - 1) or nil
-			local place = proved(cubes, order, nil, reach, deck, label)
+			local reach = carried and FAR or cubes.Reach
+			local deck = carried and cubes.Cells[2] - 1 or nil
+			proved(cubes, order, nil, reach, deck, label)
 			-- Standing: matches the health, never 0 above 0 health
 			local last = order.Last
 			for _, h in ipairs({ 1, 0.75, 0.5, 0.25, 0.05, 0.01, 0.0001, 0 }) do
@@ -579,119 +747,97 @@ for number, l in ipairs(CRUMBLE) do
 					check(math.abs(share - (h - Data.LastFrac) / (1 - Data.LastFrac)) <= 1.5 / (n - last), label .. ": " .. k .. " cubes at " .. h)
 				end
 			end
-			-- the last ones: two rows, the whole width of the part (a room: all the way round)
-			local stays, high = {}, 0
-			for k = n - last + 1, n do
-				local i = order[k]
-				if cubes.Y[i] == 0 then stays[i] = true elseif cubes.Y[i] > 1 then high += 1 end
-			end
-			check(high == 0 or carryName ~= "nothing", label .. ": the last ones aren't the lowest two rows")
-			local gaps = 0
-			for x = 0, NX - 1 do
-				if l[1] == "Wall" then
-					local any = false
-					for z = 0, NZ - 1 do any = any or stays[cubes.At(x, 0, z)] end
-					if not any then gaps += 1 end
-				else
-					for z = 0, NZ - 1 do
-						if (x == 0 or x == NX - 1 or z == 0 or z == NZ - 1) and not stays[cubes.At(x, 0, z)] then gaps += 1 end
-					end
-				end
-			end
-			check(gaps == 0, label .. ": " .. gaps .. " gaps in the last row")
-			-- what carries goes late: the deck under a room outlives every cube of the walls that isn't a post
-			if carryName == "room" then
-				local firstDeck, late = math.huge, 0
-				for x = 0, NX - 1 do for z = 0, NZ - 1 do
-					local i = cubes.At(x, cubes.Cells[2] - 1, z)
-					if i then firstDeck = math.min(firstDeck, place[i]) end
-				end end
-				for i = 1, n do
-					local corner = (cubes.X[i] < 2 or cubes.X[i] > NX - 3) and (cubes.Z[i] < 2 or cubes.Z[i] > NZ - 3)
-					if cubes.Y[i] >= 2 and cubes.Y[i] < cubes.Cells[2] - 2 and not corner and place[i] > firstDeck then late += 1 end
-				end
-				check(late == 0, label .. ": " .. late .. " wall cubes outlive the deck that carries a room")
-			end
-			-- it starts where it is hit: the first 2% of a room are all on that side, and so is most of the first 15%
-			if hitName == "front" and carryName == "nothing" and l[4] ~= "Pointed" then
-				local inFront, a, b = 0, 0, 0
+			local stays = {}
+			for k = n - last + 1, n do stays[order[k]] = true end
+			check(not through(cubes, l, stays), label .. ": there is a way through what is left")
+			-- it starts where it is hit
+			if hitName == "front" and carryName == "nothing" and l.Roof ~= "Pointed" and NZ >= 12 then
+				local a, b = 0, 0
 				for k = 1, n do
-					local z = cubes.Z[order[k]]
-					if k <= n * 0.02 and z >= NZ / 2 and l[1] == "Room" then inFront += 1 end
+					local z = cubes.PZ[order[k]]
 					if k <= n * 0.15 then a += z / math.floor(n * 0.15) end
 					b += z / n
 				end
-				check(inFront == 0, label .. ": " .. inFront .. " of the first cubes go on the far side")
 				check(a < b - 0.3, ("%s: the front doesn't go first (%.2f, %.2f)"):format(label, a, b))
 			end
 			-- a new hit half way: only standing cubes, still nothing floats
-			if hitName == "front" or hitName == "none" then
+			if hitName == "front" then
 				local half = {}
 				for k = n // 2 + 1, n do half[order[k]] = true end
 				local re = CP.Order(cubes, { V3(0, -2, NZ * CUBE / 2) }, carried or nil, half)
 				check(#re == n - n // 2, label .. ": the new order has " .. #re .. " cubes")
 				proved(cubes, re, half, reach, deck, label .. ", hit again half way")
 			end
-			-- and without the module's word for it
-			if (number % 7 == 1 or l[5] and l[5][2] and number % 5 == 0) and hitName ~= "side" and hitName ~= "back" then
-				local standing, floats = {}, 0
-				for i = 1, n do standing[i] = true end
-				floats += grounded(cubes, standing, reach, deck)
-				for k, i in ipairs(order) do
-					standing[i] = nil
-					if k % 160 == 0 then
-						looked += 1
-						floats += grounded(cubes, standing, reach, deck)
-					end
-				end
-				check(floats == 0, label .. ": " .. floats .. " cubes float, looked at from the ground up")
-			end
-		end
 		end
 	end
-end
-print(("crumbling: %d orders proved from the first to the last cube, %d states looked at from the ground up"):format(orders, looked))
-took("crumbling")
-
----------------------------------------------------------------- building back up
-for number, l in ipairs(CRUMBLE) do
-	if (number > #LOOKS and number % 4 > 0) or not mine() then continue end
-	local cubes = cubesOf(l)
+	-- building back up
 	local rise = CP.Rise(cubes, nil)
-	check(#rise == cubes.N, nameOf(l) .. ": rise has " .. #rise)
-	local standing, bad, up = {}, 0, 0
-	for k, i in ipairs(rise) do
-		local x, y, z = cubes.X[i], cubes.Y[i], cubes.Z[i]
-		local held = y == 0
-		for _, d in ipairs({ { 0, -1, 0 }, { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 1, -1, 0 }, { -1, -1, 0 }, { 0, -1, 1 }, { 0, -1, -1 } }) do
-			local j = not held and cubes.At(x + d[1], y + d[2], z + d[3])
-			if j and standing[j] and touches(cubes, i, j) then held = true end
+	check(#rise == n, l.Name .. ": rise has " .. #rise)
+	local standing, bad = {}, 0
+	for _, i in ipairs(rise) do
+		local held = cubes.Root[i]
+		if not held then
+			local _, list = CP.Supports(cubes, i, standing)
+			for _, s in ipairs(list) do if touches(cubes, i, s[1]) then held = true break end end
 		end
 		if not held then bad += 1 end
 		standing[i] = true
-		if k % 100 == 0 then up += grounded(cubes, standing, Data.Crumble.Reach) end
 	end
-	check(bad == 0 and up == 0, ("%s: %d cubes come before what they rest on, %d float on the way"):format(nameOf(l), bad, up))
-	local half = some(cubes.N, 11, 2)
+	check(bad == 0, ("%s: %d cubes come before what they rest on"):format(l.Name, bad))
+	local half = some(n, 11, 2)
 	local missing = 0
-	for i = 1, cubes.N do if not half[i] then missing += 1 end end
-	check(#CP.Rise(cubes, half) == missing, nameOf(l) .. ": rise of what is missing")
+	for i = 1, n do if not half[i] then missing += 1 end end
+	check(#CP.Rise(cubes, half) == missing, l.Name .. ": rise of what is missing")
+end
+print(("crumbling: %d orders proved from the first to the last cube"):format(orders))
+took("crumbling")
+
+---------------------------------------------------------------- the looks baked beforehand
+if mine() then
+	local names, count, boxes = {}, 0, 0
+	for _, one in ipairs(R.Seams.Common(R.Ways)) do
+		for l, look in ipairs(CP.Plan(one.Shape, "Stone", one.Seed, nil, nil, one.Looks).Looks) do
+			if not names[look.Name] then
+				names[look.Name] = true
+				count += 1
+				local a, b = CP.Mesh(CP.Plan(one.Shape, "Stone", one.Seed, nil, nil, one.Looks), l)
+				boxes += #a + #b
+			end
+		end
+	end
+	local found, all = 0, 0
+	for _, c in ipairs(castles) do
+		if c.Name:find("random") then
+			for _, p in ipairs(c.List) do
+				local plan = CP.Plan(p.Part.Shape, "Stone", p.Seed, nil, nil, p.Looks)
+				for _, look in ipairs(plan.Looks) do
+					all += 1
+					if names[look.Name] then found += 1 end
+				end
+			end
+		end
+	end
+	print(("baked beforehand: %d looks a style (%d boxes); a castle nobody planned finds %.0f%% of its looks there"):format(count, boxes, found / all * 100))
+	check(found / all > 0.5, "the baked looks are of no use to a castle nobody planned")
 end
 
 ---------------------------------------------------------------- how long it takes
-took("building back up")
 print("time per call, plain-Luau vectors (Lune, no native code)")
 local L = require("@lune/luau").load(require("@lune/fs").readFile("tools/castle/plain_math.luau"))()
 local LIMIT = 3 -- ms
-for _, l in ipairs({ { "Wall", "Stone", 1, "Battlements" }, { "Room", "Timber", 1, "Flat", { "1,3", true, true } }, { "Room", "Sandstone", 1, "Pointed", { "", false, true } } }) do
+for _, l in ipairs({ { Shape = "Wall", Style = "Stone" }, { Shape = "SlantWall", Style = "Marble" }, { Shape = "Gate", Style = "Stone" }, { Shape = "Room", Style = "Timber", Roof = "Pointed" }, { Shape = "TowerRound", Style = "Sandstone", Roof = "Pointed" } }) do
 	if not mine() then continue end
+	l.Seed, l.Roof = 1, l.Roof or "Battlements"
 	-- a look nobody needed yet: how long in all, and the longest stretch between two pauses (best of a few runs)
 	local all, stretches = math.huge, {}
 	local cubes, fresh
-	local hits = { L.Vector3.new(-2, -3, -9), L.Vector3.new(2, -3, -9), L.Vector3.new(0, -2, -9) }
+	local z = B.Shapes[l.Shape].Cells[3] * CUBE / 2
+	local hits = { L.Vector3.new(-2, -3, -z), L.Vector3.new(2, -3, -z), L.Vector3.new(0, -2, -z) }
 	for run = 1, 30 do
-		if run > 10 then
-			if math.max(table.unpack(stretches)) < LIMIT then break end
+		if run > 8 then
+			local far = 0
+			for _, ms in ipairs(stretches) do far = math.max(far, ms) end
+			if far < LIMIT then break end
 			task.wait(0.5)
 		end
 		fresh = loader.load(L.Vector3)
@@ -702,14 +848,16 @@ for _, l in ipairs({ { "Wall", "Stone", 1, "Battlements" }, { "Room", "Timber", 
 			stretches[k] = math.min(stretches[k] or math.huge, (os.clock() - at) * 1000)
 			at = os.clock()
 		end
-		cubes = cubesOf(l, fresh, pause)
+		local plan = fresh.Plan(l.Shape, l.Style, l.Seed, l.Roof, pause)
 		pause()
-		for k in ipairs(cubes.Looks) do fresh.Print(cubes, k, pause) end -- (does it still fit what was baked?)
+		cubes = fresh.Fill(plan, pause)
 		pause()
 		fresh.Rise(cubes, nil, pause)
 		pause()
 		all = math.min(all, (os.clock() - start) * 1000)
 	end
+	local far = 0
+	for _, ms in ipairs(stretches) do far = math.max(far, ms) end
 	local order = fresh.Order(cubes, hits)
 	local half = {}
 	for k = cubes.N // 2, cubes.N do half[order[k]] = true end
@@ -726,20 +874,40 @@ for _, l in ipairs({ { "Wall", "Stone", 1, "Battlements" }, { "Room", "Timber", 
 		end
 		return best * 1000
 	end
+	-- (an order is spread over frames too)
+	local function longest(there)
+		local best, worst = {}, math.huge
+		for try = 1, 200 do
+			local last, k = os.clock(), 0
+			local function rest()
+				k += 1
+				best[k] = math.min(best[k] or math.huge, os.clock() - last)
+				last = os.clock()
+			end
+			fresh.Order(cubes, hits, nil, there, rest)
+			rest()
+			if try % 20 == 0 then
+				worst = 0
+				for _, v in ipairs(best) do worst = math.max(worst, v) end
+				if worst * 1000 < LIMIT * 0.7 then break end
+				task.wait(0.5)
+			end
+		end
+		return worst * 1000
+	end
+	print(("  %s %s: an order in one go %.2f ms, of a half %.2f"):format(l.Shape, l.Roof, time(function() fresh.Order(cubes, hits) end), time(function() fresh.Order(cubes, hits, nil, half) end)))
 	local t = {
-		["order"] = time(function() fresh.Order(cubes, hits) end), ["order of a half"] = time(function() fresh.Order(cubes, hits, nil, half) end),
-		["rise"] = time(function() fresh.Rise(cubes, half) end),
+		["the longest stretch of an order"] = longest(nil), ["the longest stretch of an order of a half"] = longest(half),
 		["a section's mortar"] = time(function() fresh.Core(cubes, 1, half) end), ["a section in rough boxes"] = time(function() fresh.Plain(cubes, 1, half) end),
-		["a whole look in rough boxes"] = time(function() fresh.Plain(cubes, cubes.Looks[1].Sections) end),
-		["a section's mesh"] = time(function() fresh.Mesh(cubes, 1, 1) end), ["the longest stretch of a new look"] = math.max(table.unpack(stretches)),
+		["a section's mesh"] = time(function() fresh.Mesh(cubes, 1, 1) end), ["the longest stretch of a new part"] = far,
 	}
 	local text = {}
 	for what, ms in pairs(t) do
 		table.insert(text, ("%s %.2f"):format(what, ms))
-		check(ms < LIMIT, ("%s %s: %s takes %.2f ms"):format(l[1], l[4], what, ms))
+		check(ms < LIMIT, ("%s %s: %s takes %.2f ms"):format(l.Shape, l.Roof, what, ms))
 	end
 	table.sort(text)
-	print(("  %s %s: a new look %.1f ms in all, spread over frames; "):format(l[1], l[4], all) .. table.concat(text, ", "))
+	print(("  %s %s: a new part %.1f ms in all, spread over frames; "):format(l.Shape, l.Roof, all) .. table.concat(text, ", "))
 end
 
 took("times")

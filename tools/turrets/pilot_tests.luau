@@ -216,7 +216,7 @@ for _, id in ipairs(WAYS) do
 	crowd(W, 12) -- (it may have chased the others away)
 	-- three seconds of nothing: by itself again
 	shows = {}
-	steps(W, 3.3)
+	steps(W, 3.3 + (P.Patience or 0)) -- (Patience: a way in which waiting is part of it)
 	ok(t.Model:GetAttribute("Piloting") == nil, "after 3 seconds of nothing it fights by itself")
 	shows = {}
 	steps(W, 6, keep)
@@ -382,6 +382,251 @@ local function count(list, name)
 	local n = 0
 	for _, e in ipairs(list) do if e.Name == name then n += 1 end end
 	return n
+end
+
+if table.find(WAYS, "GiantCat") then
+	print("the laser pointer")
+	local W = world("GiantCat")
+	local t = W.T
+	local P = t.Item.Act.Pilot
+	mount(W, t)
+	local list = shown(W)
+	local n = 0
+	local function dot(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	local act = W.Acts:Get(t)
+	dot(0, -20)
+	W.Step(DT)
+	dot(0, -21)
+	W.Step(DT)
+	ok(count(list, "Out") == 1 and act.Cat ~= nil and act.Cat.Do == "Down", "the first move brings her down")
+	steps(W, P.Down + 0.1)
+	-- after the dot: as fast as she can and no faster, past it when it turns, round and back
+	local C, fastest, past = act.Cat, 0, 0
+	local wasX, wasZ = C.X, C.Z
+	for i = 1, 75 do
+		dot(i < 38 and 20 or -20, -26 + 3 * (i % 2)) -- (it never stands still)
+		W.Step(DT)
+		fastest = math.max(fastest, math.sqrt((C.X - wasX) ^ 2 + (C.Z - wasZ) ^ 2) / DT)
+		wasX, wasZ = C.X, C.Z
+		if i >= 38 then past = math.max(past, C.X) end
+	end
+	ok(fastest <= P.Run * 1.05 and fastest > P.Run * 0.6, "she runs %.1f studs a second at the most", fastest)
+	ok(C.X < 5, "and is on her way back (%.1f)", C.X)
+	-- a dot that hardly moves is no fun: she stands at it and does nothing
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	steps(W, 1, function() dot(-20 + 0.4 * math.random(), -26) end)
+	list = shown(W)
+	C.Tease, C.Ran = 0, 0
+	steps(W, 1.5, function() dot(-20 + 0.4 * math.random(), -26) end)
+	ok(count(list, "Pounce") == 0, "not teased she doesn't jump")
+	-- teased, then held still on a crowd: a jump on all of them
+	local mobs = crowd(W, 12, 1e12, V3(6, 0, -28))
+	for i = 1, 75 do
+		local a = i * 0.35
+		dot(6 + math.cos(a) * 10, -28 + math.sin(a) * 7)
+		W.Step(DT)
+	end
+	ok(C.Tease > 0.95, "teased all the way (%.2f)", C.Tease)
+	ok(count(list, "Bat") >= 3, "swatting as she runs (%d)", count(list, "Bat"))
+	local before = {}
+	for i, m in ipairs(mobs) do before[i] = m.Health end
+	local skill, landed = W.Pilots:Of(W.Player).Skill, 0
+	local swats
+	steps(W, 0.24 + 0.05 + P.Wiggle + P.AirMost + 0.5, function()
+		dot(6 + 0.3 * math.random(), -28)
+		if C.Do == "Wiggle" and not swats then
+			swats = true
+			for i, m in ipairs(mobs) do before[i] = m.Health end
+		end
+	end)
+	for i, m in ipairs(mobs) do if m.Health < before[i] then landed += 1 end end
+	ok(count(list, "Pounce") == 1 and C.Do == "Lie", "held still: she wiggles and jumps")
+	ok(landed >= 10, "on all of them (%d of 12)", landed)
+	ok(W.Pilots:Of(W.Player).Skill > skill + 0.15, "and that counts (%.2f, was %.2f)", W.Pilots:Of(W.Player).Skill, skill)
+	-- she stays there, purring, till the dot runs
+	steps(W, 1, function() dot(6 + 0.3 * math.random(), -28) end)
+	ok(C.Do == "Lie", "she stays")
+	steps(W, 0.3, function() dot(-10, -30) end)
+	ok(C.Do == "Run", "till the dot runs off")
+	-- at its own wall, and behind it: she never is in it
+	local into = false
+	for i = 1, 260 do
+		dot(12 * math.sin(i * 0.12), i % 90 < 60 and 2 * math.cos(i * 0.2) or 12)
+		W.Step(DT)
+		if math.abs(C.X) < 30 and math.abs(C.Z) < 5 + P.Body - 0.3 then into = true end
+	end
+	ok(not into, "teased along the wall she never runs or jumps into it")
+	-- got off: home, and in a while she swats from her cushion again
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 0.2)
+	ok(act.Cat == nil and count(list, "Home") == 1, "off her: she goes home")
+	list = shown(W)
+	steps(W, P.Home - 0.35)
+	ok(count(list, "Swat") == 0, "on her way she doesn't swat from the cushion")
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	crowd(W, 12)
+	steps(W, 5)
+	ok(count(list, "Swat") >= 1, "then she does (%d)", count(list, "Swat"))
+	clean(W, "cat")
+end
+
+if table.find(WAYS, "BabyVolcano") then
+	print("burping a baby")
+	local W = world("BabyVolcano")
+	local t = W.T
+	local P, A = t.Item.Act.Pilot, t.Item.Act
+	mount(W, t)
+	local got = {}
+	local act = W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end return nil end
+	local mobs = crowd(W, 12, 1e12, V3(0, 0, -30))
+	local n = 0
+	local function button(down, x, z) n += 1 send(W, "ManButton", W.Player, down, n, x, z) end
+	-- so many pats, one every `gap` seconds
+	local function pats(count, gap, x, z)
+		for _ = 1, count do
+			button(true, x, z)
+			steps(W, gap / 2)
+			button(false, x, z)
+			steps(W, gap / 2)
+			if last("Burp") then return end
+		end
+	end
+	local p = W.Pilots:Of(W.Player)
+	-- one: a hiccup, and it doesn't count
+	pats(1, 0.16, 0, -30)
+	ok(last("Pat") ~= nil and act.Gas ~= nil, "a press is a pat")
+	table.clear(got) -- (whatever it threw before)
+	steps(W, P.Stop + P.Late + 0.1)
+	ok(last("Burp") ~= nil and #last("Burp")[2] <= 2 and last("Burp")[6] == false, "one pat: a hiccup")
+	steps(W, A.Fly + P.Swell + 0.2)
+	ok(p.Skill == 0, "that is worth nothing (%.2f)", p.Skill)
+	-- a few, then a stop
+	table.clear(got)
+	pats(6, 0.16, 0, -30)
+	ok(last("Burp") == nil, "it waits as long as it is patted")
+	steps(W, P.Stop + P.Late + 0.1)
+	local some = last("Burp") and #last("Burp")[2] or 0
+	ok(some >= 4 and some <= 6, "six pats and a stop: %d lumps", some)
+	steps(W, 2)
+	-- as fast as a hand can: full, and it doesn't wait for the stop
+	table.clear(got)
+	local skill = p.Skill
+	pats(20, 0.15, 0, -30)
+	local b = last("Burp")
+	ok(b ~= nil and #b[2] == P.Globs + P.GlobsMore and b[6] == true, "patted full it erupts by itself (%d lumps)", b and #b[2] or 0)
+	local far = 0
+	for _, at in ipairs(b and b[2] or {}) do far = math.max(far, math.sqrt(at.X ^ 2 + (at.Z + 30) ^ 2)) end
+	ok(far <= P.Around + 8, "all of it where the ring is (%.1f studs off at the most)", far)
+	local before = {}
+	for i, m in ipairs(mobs) do before[i] = m.Health end
+	steps(W, A.Fly + P.Swell + 0.7)
+	local hit = 0
+	for i, m in ipairs(mobs) do if m.Health < before[i] then hit += 1 end end
+	ok(hit >= 10 and p.Skill > skill + 0.1, "it hits %d of 12 and counts (%.2f, was %.2f)", hit, p.Skill, skill)
+	-- the pools burn on while it is patted again
+	for i, m in ipairs(mobs) do before[i] = m.Health end
+	steps(W, 1)
+	hit = 0
+	for i, m in ipairs(mobs) do if m.Health < before[i] then hit += 1 end end
+	ok(hit >= 6, "its pools burn %d of them", hit)
+	-- slow pats come to nothing
+	steps(W, 1)
+	table.clear(got)
+	local most = 0
+	for _ = 1, 8 do
+		button(true, 0, -30)
+		steps(W, 0.1)
+		button(false, 0, -30)
+		steps(W, 0.45)
+		most = math.max(most, last("Burp") and #last("Burp")[2] or 0)
+	end
+	ok(most <= 2, "patted slowly it only hiccups (%d lumps)", most)
+	-- a hundred clicks a second: no quicker than a hand
+	steps(W, 1)
+	table.clear(got)
+	local full, t0 = 0, W.Clock()
+	steps(W, 10, function() for i = 1, 4 do button(i % 2 == 1, 0, -30) end end)
+	for _, e in ipairs(got) do if e[1] == "Burp" and e[6] then full += 1 end end
+	ok(full <= 10 / (1 / (P.Pat * P.Quick)) + 1, "a clicking machine gets %d full ones in %.0f s", full, W.Clock() - t0)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 3)
+	ok(act.Gas == nil, "off it, nothing left behind")
+	clean(W, "baby")
+end
+
+if table.find(WAYS, "HungryChest") then
+	print("a trail of coins into a mouth")
+	local W = world("HungryChest")
+	local t = W.T
+	local P, A = t.Item.Act.Pilot, t.Item.Act
+	mount(W, t)
+	local got = {}
+	local act = W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end return nil end
+	local n = 0
+	local function button(x, z)
+		for _, down in ipairs({ true, false }) do n += 1 send(W, "ManButton", W.Player, down, n, x, z) steps(W, 0.04) end
+	end
+	n += 1
+	send(W, "ManPilot", W.Player, n, 0, -40)
+	steps(W, P.Rise + 0.1)
+	local M = act.Maw
+	ok(M ~= nil and last("Maw") ~= nil and M.At.Z < -A.Bite and math.abs(M.At.X) < 1, "its mouth lies in front of the wall")
+	ok(M.At.Z + A.Bite < 0 and M.At.Z > -30, "clear of it (%.1f studs out)", -M.At.Z)
+	-- nobody comes by himself
+	local far = M.At + V3(0, 0, -34)
+	local mobs = {}
+	for i = 1, 8 do mobs[i] = W.Spawn({ Health = 1e12, Speed = 9, At = far + V3((i % 4) * 2.4 - 3.6, 0, -math.floor(i / 4) * 2.4) }) end
+	local tempted = {}
+	local real = W.Enemy.Tempt
+	W.Enemy.Tempt = function(self, m, o, at, s) tempted[m] = at return real(self, m, o, at, s) end
+	steps(W, 0.4)
+	ok(next(tempted) == nil, "34 studs away nobody cares for its gold")
+	button(far.X, far.Z + 8)
+	ok(last("Coin") ~= nil and #M.Coins == 1, "a press throws a coin")
+	steps(W, P.Toss + 0.4)
+	local to = 0
+	for _, at in pairs(tempted) do if math.abs(at.Z - (far.Z + 8)) < 1 then to += 1 end end
+	ok(to >= 4, "%d of 8 come for it", to)
+	button(far.X, far.Z + 19)
+	button(far.X, far.Z + 21)
+	ok(#M.Coins == P.Coins and last("Snap") == nil, "three coins lie there")
+	steps(W, 3.5)
+	local inside = #act:Near(M.At, A.Bite)
+	ok(inside >= 5, "from coin to coin, and in: %d of 8", inside)
+	local before, p = {}, W.Pilots:Of(W.Player)
+	for i, m in ipairs(mobs) do before[i] = m.Health end
+	button(far.X, far.Z)
+	local s = last("Snap")
+	ok(s ~= nil and #M.Coins == 0 and #s[4] >= 1 and #s[4] <= A.Swallow, "the coins are out: a press shuts it (%d inside)", s and #s[4] or 0)
+	ok(p.Skill > 0, "and that counts (%.2f)", p.Skill)
+	-- it chews: a press waits
+	button(M.At.X, M.At.Z)
+	ok(#got > 0 and last("Snap") == s, "it can't bite while it chews")
+	steps(W, P.Chew + 0.6)
+	local hit = 0
+	for i, m in ipairs(mobs) do if m.Health < before[i] then hit += 1 end end
+	ok(hit >= 5, "%d are bitten", hit)
+	ok(last("Snap") ~= s or #M.Coins == 1, "but the press was kept")
+	-- pointing another way: the first coin of a trail turns it
+	while #M.Coins > 0 do button(far.X, far.Z) steps(W, 0.3) end
+	steps(W, P.Chew + 0.3)
+	local was = M.At
+	button(38, -4)
+	ok((M.At - was).Magnitude > 8 and M.At.X > 5, "it turns to where you throw the first coin (%.0f, %.0f)", M.At.X, M.At.Z)
+	was = M.At
+	button(0, -40)
+	ok(M.At == was, "and stays there for the rest of the trail")
+	W.Enemy.Tempt = real
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 3)
+	ok(act.Maw == nil and last("Maw")[2] == nil, "off it: the mouth goes back into the ground")
+	clean(W, "chest")
 end
 
 if table.find(WAYS, "SnowballRoller") then
