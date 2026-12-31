@@ -274,6 +274,9 @@ Audio.Sfx = {
 	PotatoToss   = { Id = id(15675055424), Volume = 0.4, Speed = 0.95, Pitch = 0.08, Gap = 0.06 },    -- cute pop: off it goes
 	PotatoTick   = { Id = id(137727855471828), Volume = 0.22, Speed = 1.1, Pitch = 0.02, Gap = 0.05 }, -- tick: faster and higher with every throw
 	PotatoBang   = { Id = id(1837830640), Volume = 0.55, Speed = 1.1, Pitch = 0.06, Gap = 0.1 },      -- mid boom, deeper the more throws
+	DummyShot    = { Id = id(118395612976324), Volume = 0.5, Speed = 0.95, Pitch = 0.05, Gap = 0.15, Layer = "DummyWhee" }, -- Cannon Blast: and off they go
+	DummyWhee    = { Id = id(137081214744553), Volume = 0.35, Speed = 0.8, Pitch = 0.06, Gap = 0.15 }, -- whoosh, long: through the air
+	DummySlam    = { Id = id(9113225986), Volume = 0.7, Speed = 0.8, Pitch = 0.08, Gap = 0.1 },        -- thud on wood, low: down
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

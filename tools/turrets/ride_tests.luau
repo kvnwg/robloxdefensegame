@@ -81,6 +81,7 @@ local function world(o)
 		return t
 	end
 	W.Rider, W.Plain = turret("Rider", -10), turret("Plain", 10)
+	if o.Real then W.Real = turret(o.Real, -10 + 20 * 2) end
 
 	-- the ground (o.Ground), and nothing beside the spots
 	local workspace = W.Rider.Model.Parent
@@ -309,6 +310,37 @@ do
 	W.Man:Dismount(W.Player, "asked")
 	ok(not W.Root.Anchored and W.Hum.AutoRotate and not W.Man:IsManning(W.Player), "off again")
 	clean(W, "the others")
+end
+
+---------------------------------------------------------------- the turret it is for
+print("the Human Cannonball")
+do
+	local W = world({ Real = "HumanCannonball" })
+	local t, fires = W.Real, {}
+	W.rbx.OnSend = function(name, _, list)
+		for _, msg in ipairs(name == "TurretShow" and list or {}) do if msg[2] == "Fire" then table.insert(fires, msg) end end
+	end
+	local at = V3(30, 0, -34)
+	local mobs = {}
+	for i = 1, 6 do mobs[i] = W.Spawn({ Health = 1e12, Speed = 0.001, At = at + V3(i * 2 - 7, 0, 0) }) end
+	ok(mount(W, t), "you can climb in")
+	steps(W, 2, function() aim(W, t, at, false) end)
+	ok(#fires == 0 and W.Man:IsManning(W.Player), "it waits for you")
+	hold(W, t, at, 0.6)
+	ok(#fires == 1 and fires[1][7] == true and near(fires[1][3], at, 6) and W.Shot.IsFlying(W.Player), "you are the shot")
+	steps(W, t.Item.Act.Fly)
+	local down = W.Root.Position
+	ok(not W.Shot.IsFlying(W.Player) and near(V3(down.X, 0, down.Z), V3(fires[1][3].X, 0, fires[1][3].Z), 0.2), "down where the slam is")
+	local lost, hurt = 0, 0
+	for _, m in ipairs(mobs) do
+		lost += m.MaxHealth - m.Health
+		if m.Health < m.MaxHealth then hurt += 1 end
+	end
+	ok(lost > 0 and hurt == 6, "the slam hits everybody round you (%d)", hurt)
+	steps(W, 6)
+	ok(#fires >= 3 and fires[2][7] == false, "then the dummy goes again (%d shots)", #fires)
+	W.rbx.OnSend = nil
+	clean(W, "the real one")
 end
 
 print(("%d passed, %d failed"):format(passed, failed))
