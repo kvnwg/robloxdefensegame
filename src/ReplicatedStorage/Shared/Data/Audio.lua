@@ -278,6 +278,13 @@ Audio.Sfx = {
 	WantedBang   = { Id = id(118395612976324), Volume = 0.3, Speed = 1.7, Pitch = 0.1, Gap = 0.05, Pool = 6 }, -- Cannon Blast, fast: he means it
 	WantedNew    = { Id = id(9114026047), Volume = 4, Speed = 1, Gap = 0.3 },                        -- Date Stamp Big Office Impact (PSE): stamped, WANTED
 	WantedPaid   = { Id = id(9121189379), Volume = 3, Speed = 0.9, Gap = 0.3, Layer = "Sell" },      -- coins clinking + Cash Register: the reward
+	GenieWish    = { Id = id(9116394545), Volume = 3, Speed = 1.05, Gap = 0.5, Layer = "GeniePoof" }, -- Magic Glows chiming hits (PSE): your wish is my command
+	GeniePoof    = { Id = id(9125640290), Volume = 0.5, Speed = 0.75, Pitch = 0.1, Gap = 0.1 },      -- Magic Poofs (PSE), low: out of thin air
+	GenieRise    = { Id = id(1837834264), Volume = 0.35, Speed = 5, Gap = 0.3 },                     -- REVERSE HARD STOP-Noise Build 03 (APM), very fast: it comes down (its stop meets the landing)
+	GenieFist    = { Id = id(1837830640), Volume = 0.9, Speed = 0.9, Pitch = 0.04, Gap = 0.2, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM): the fist
+	GenieClang   = { Id = id(9125819208), Volume = 0.6, Speed = 0.72, Pitch = 0.1, Gap = 0.06, Pool = 5 }, -- Robot Impact Metal Clangs (PSE), low: an anvil
+	GenieWhirl   = { Id = id(137081214744553), Volume = 0.3, Speed = 1.45, Pitch = 0.1, Gap = 0.12 }, -- whoosh, fast: two swords go round
+	GenieClap    = { Id = id(9113225986), Volume = 0.5, Speed = 1.1, Pitch = 0.06, Gap = 0.12 },     -- Axe Impact Thuddy Hits (PSE): CLAP
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
