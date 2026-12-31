@@ -50,8 +50,10 @@ return {
 			Look = 0.5,           -- how often he looks where the crowd is thickest
 			Hand = { Slow = 4, Least = 0.05 }, -- the middle of your circles drifts along so quickly (a second); a smaller circle (radians) turns nothing
 			Score = { Pop = 0.45, Note = 0.012 }, -- how much each counts
-			Handle = 1.45,        -- you see it so much bigger
-			Camera = { Back = 5.6, Up = 5.4, Side = 5.4, Low = -89, High = 89, Fov = 66, Turn = 2.2 },
+			Handle = 1.6,         -- you see it so much bigger
+			-- See: it looks at a place so much of the way out to them, Aside: beside it by so much of Side. Small: on a phone, where the box stands
+			-- between the menu tiles, POP and the gauge.
+			Camera = { Back = 10, Up = 8, Side = 8, See = 0.6, Aside = 0.5, Low = -89, High = 89, Fov = 66, Turn = 2.2, Small = { Back = 12.5, Up = 9.5, Side = 10.5, Aside = 0.55 } },
 		},
 	},
 }

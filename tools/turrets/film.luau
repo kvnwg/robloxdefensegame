@@ -309,7 +309,7 @@ if real then
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
 		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
 		Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
-		Next = tonumber(process.env.NEXT), Night = S.night, Combos = process.env.COMBOS ~= nil,
+		Next = tonumber(process.env.NEXT), Over = tonumber(process.env.OVER), Night = S.night, Combos = process.env.COMBOS ~= nil,
 		Coat = process.env.COAT and { process.env.COAT:match("^(%a+)"), tonumber(process.env.COAT:match(",(.+)$")) } or nil, Pilot = how and (seen and how or true) or nil, Lag = how and 0.05 or nil })
 	local body, seat = {}, how and R.Item.Act.Pilot.Seat
 	if how then -- the pilot, on their place
@@ -320,6 +320,7 @@ if real then
 			table.insert(body, { p, CF(e[1], e[2], e[3]) })
 		end
 	end
+	local rides = how and R.Item.Act.Rider and (seen and Cockpit.Body(W, R.Model, R.Item) or true) -- (the shot themselves)
 	local calm = tonumber(process.env.CALM) or 1.5 -- (seconds before the pilot gets on)
 	onStep = function(t, dt)
 		if how then
@@ -331,6 +332,10 @@ if real then
 			local k = R.Item.ModelScale or 1
 			local foot = hb.CFrame.Position - V(0, hb.Size.Y / 2, 0)
 			local at = roblox.CFrame.lookAt(foot, foot + V(look.X, 0, look.Z)) * CF(seat.X * k, seat.Y * k, seat.Z * k)
+			if rides then
+				local root = rides ~= true and rides() or pilot and pilot.Body()
+				if root then at = root * CF(0, -3, 0) end
+			end
 			for _, e in ipairs(body) do e[1].CFrame = at * e[2] end
 		end
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
@@ -377,7 +382,7 @@ local function shot()
 	for _, d in ipairs(W.Workspace:GetDescendants()) do
 		if d.ClassName == "CylinderHandleAdornment" and d.Visible then
 			local p = d.CFrame.Position
-			table.insert(rings, { p.X, p.Y, p.Z, d.Radius, d.InnerRadius or 0, d.Color3:ToHex(), d.Transparency })
+			table.insert(rings, { p.X, p.Y, p.Z, d.Radius, d.InnerRadius or 0, d.Color3:ToHex(), d.Transparency, d.AlwaysOnTop == true })
 		elseif d.ClassName == "Beam" and d.Enabled then
 			local a, b = d.Attachment0.CFrame.Position, d.Attachment1.CFrame.Position
 			table.insert(beams, { { a.X, a.Y, a.Z }, { b.X, b.Y, b.Z }, d.Width0, d.Width1, d.Color.Keypoints[1].Value:ToHex(), d.Transparency.Keypoints[1].Value, d.Transparency.Keypoints[2].Value })

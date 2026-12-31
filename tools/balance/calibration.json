@@ -4,6 +4,9 @@
   "LineDensity": 0.013,
   "AuraDensity": 0.0016,
   "PickupShare": 0.9,
+  "_hitstop": "Since Grit (Data.Grit) stops and holds are paid from one budget a monster. Worked out from its numbers, not measured in Studio: under steady fire a monster stands 30% of the time in early waves and 18% in late ones, a boss 10% to 6%, and a wave's walk and a boss's life are that much longer in the model (until 2026-12-31 the defaults 1.2 and 1.15, for the hit stop alone).",
+  "HitStopSlack": 1.15,
+  "HitStopBoss": 1.08,
   "StructureMeasured": {
     "BladedRing": {"Dps": 5004, "Mult": 1},
     "IronPendulumGate": {"Dps": 1227, "Mult": 1},

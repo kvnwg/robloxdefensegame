@@ -87,9 +87,12 @@ do
 		end
 	end
 	ok(n >= 3 and old == 88, "%d new turrets, %d old ones", n, old)
-	ok(near(C.Get("RockGoat").Stats.Damage * C.Get("RockGoat").Stats.FireRate, 70.33, 1e-3), "RockGoat does 70.33")
-	ok(near(C.Get("SnowballRoller").Stats.Damage * C.Get("SnowballRoller").Stats.FireRate, 481.33, 1e-3), "SnowballRoller does 481.33")
-	ok(near(C.Get("DiscoBall").Stats.Damage * C.Get("DiscoBall").Stats.FireRate, 254e3, 1e-2), "DiscoBall does 254K")
+	-- by hand: 11 x 2 x 1.5 = 33, x odds ^ 0.45, x 5 from Legendary, x the tier's number (the balance model fits it), x 0.9 moves / 0.75 holds
+	local crowd = W.req("ReplicatedStorage/Shared/Data/TurretActRules").Dps.Crowd
+	for id, dps in pairs({ RockGoat = 33 * 3 ^ 0.45 * crowd.Common, SnowballRoller = 33 * 150 ^ 0.45 * crowd.Rare * 0.9, DiscoBall = 33 * 2e6 ^ 0.45 * 5 * crowd.Legendary * 0.75 }) do
+		local s = C.Get(id).Stats
+		ok(near(s.Damage * s.FireRate, dps, 1e-6), "%s does %.4g (%.4g)", id, dps, s.Damage * s.FireRate)
+	end
 	local on = H.World({ GameConfig = { NewTurrets = true } }).Catalog
 	for _, it in ipairs(on.All) do ok(it.Category ~= "Turret" or it.Act ~= nil, "switch on: %s is out", it.Id) end
 	ok(on.Get("PebbleShooter") == nil and on.Old.PebbleShooter ~= nil, "switch on: the old turrets are out (switch_tests.luau)")
@@ -323,6 +326,43 @@ do
 	clean(W, "crane")
 end
 
+---------------------------------------------------------------- what flies
+section("under a flyer, and under one lifted over a castle")
+do
+	local W = world(item("Still", { Every = 1, Full = 1 }), { Act = function() return nil end })
+	W.Wall({ X = 0, Z = -40, W = 30, H = 9, D = 6 })
+	local obj = W.Turret1("Still", {})
+	steps(W, 0.2)
+	local t = W.Acts:Get(obj)
+	local fly = W.Spawn({ Flying = true, Size = 0.7, Speed = 0.001, Health = 1e9, At = V3(-20, 0, -20) })
+	W.Step(DT)
+	local foot = V3(fly.Position.X, 0, fly.Position.Z)
+	ok(fly.Position.Y > 8, "it hovers (%.1f up)", fly.Position.Y)
+	ok(table.find(t:Near(foot, 1), fly) ~= nil, "what rolls or lands under a flyer reaches it")
+	ok(table.find(t:Near(foot + V3(0, fly.Position.Y + 6, 0), 1), fly) == nil, "what goes by well over it doesn't")
+	ok(table.find(t:Near(foot + V3(8, 0, 0), 1), fly) == nil, "nor what is beside it")
+	-- over a castle it rises (CastleHunt sets Over): EnemyService puts it that much higher, off what is on the ground
+	local hovered = fly.Position.Y
+	fly.Over = 12
+	W.Step(DT)
+	foot = V3(fly.Position.X, 0, fly.Position.Z)
+	ok(fly.Position.Y > hovered + 10, "over a castle it flies higher (%.1f up)", fly.Position.Y)
+	ok(table.find(t:Near(foot, 3), fly) == nil, "nothing on the ground reaches a flyer over a castle")
+	ok(table.find(t:Near(foot + V3(0, 12, 0), 1), fly) ~= nil, "what goes by up there does")
+	fly.Over = nil
+	-- one on foot, thrown across the wall
+	local s = W.Spawn({ Speed = 0.001, Health = 1e9, At = V3(0, 0, -30) })
+	W.Step(DT)
+	W.Enemy:Move(s, V3(0, 0, -52), 14, 1, nil, { Over = true })
+	local top, reached = 0, false
+	steps(W, 1.2, function()
+		top = math.max(top, s.Lift or 0)
+		if (s.Lift or 0) > 4 and table.find(t:Near(V3(s.Position.X, 0, s.Position.Z), 2), s) then reached = true end
+	end)
+	ok(top > 6 and not reached, "thrown over the wall (%.1f up), nothing on the ground reaches it", top)
+	clean(W, "flyers")
+end
+
 ---------------------------------------------------------------- helpers
 section("helpers walk out, hit, fall and come home")
 do
@@ -514,6 +554,17 @@ do
 	ts.Acts = 0
 	steps(W, 20)
 	ok(near(ts.Acts, 20 * sw.Stats.FireRate, 0.06), "Swift acts %.1f times in 20 s (%d)", 20 * sw.Stats.FireRate, ts.Acts)
+	-- Explosive (the new turrets have no Splash): +10% damage, blasts 30% wider
+	local ex = W.Turret1("Gun", { Trait = "Explosive", X = 6 })
+	steps(W, 1)
+	local te = W.Acts:Get(ex)
+	ok(near(te.Dps, d * 1.1, 1e-9), "Explosive: 1.1x the DPS")
+	local mid = W.V3(0, 0, -60)
+	local m1 = W.Spawn({ Health = 1e9, At = W.V3(12, 0, -60), Speed = 0 })
+	W.Step(DT)
+	local edge = (m1.Position - mid).Magnitude - (m1.Radius or 2)
+	ok(t:Blast(mid, edge / 1.15, 0.1) == 0 and te:Blast(mid, edge / 1.15, 0.1) == 1, "Explosive: its blast reaches 1.3x as far")
+	W.Enemy:Despawn(m1)
 	clean(W, "gunner")
 
 	-- where it stands

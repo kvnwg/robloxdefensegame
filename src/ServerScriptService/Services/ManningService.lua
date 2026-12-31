@@ -12,7 +12,7 @@
 -- moved, fell), the run ends, or you are no longer at the gun. You are put down beside the turret on its floor.
 --
 -- The human cannonball (its Act has Rider): you sit in its barrel, and the shot is you (Services.HumanShot flies you and
--- puts you down; m.Ride, called by its act).
+-- puts you down; m.Ride, called by its act). With a way of its own (Act.Pilot) you stay on it: m.Trip, out and back on a rope.
 --
 -- A turret with a way of its own (its Act has Pilot): the same getting on and off, but what the player does there is
 -- Services.PilotService's; they stand where Act.Pilot.Seat says, and ManAim doesn't count.
@@ -323,7 +323,14 @@ function ManningService:Mount(player, id, force)
 	m.OnShot = function(_, shot)
 		if shotRemote and player.Parent and shot then shotRemote:FireClient(player, shot.Hits, shot.Kills) end
 	end
-	if rider then
+	if rider and obj.Item.Act.Pilot then
+		-- its way fires them, and they come back (nil: nowhere safe near there); while they are away the turret stays theirs
+		m.Trip = function(at, arc, seconds, o)
+			if byPlayer[player] ~= m then return nil end
+			o.Leave = function(why) self:Dismount(player, why) end
+			return HumanShot.Trip(m, at, arc, seconds, o)
+		end
+	elseif rider then
 		-- its act fires them at a point on the ground: returns where they come down, or nil (nowhere safe near it)
 		m.Ride = function(at, arc, seconds)
 			local spot = byPlayer[player] == m and HumanShot.Spot(at)
@@ -375,7 +382,7 @@ function ManningService:Dismount(player, reason)
 		player:SetAttribute("ManningRange", nil)
 	end
 	local ch, hum, root = m.Character, m.Hum, m.Root
-	if reason == "shot" then return end
+	if reason == "shot" or HumanShot.LetGo(player, reason) then return end
 	if reason == "left" or not (root and root.Parent and ch and ch.Parent) then return end
 	if reason ~= "died" and reason ~= "moved" and hum and hum.Health > 0 then
 		local ok, spot = pcall(dismountSpot, m)
@@ -404,6 +411,7 @@ local function checkOne(player, m)
 	local ch, _, root = aliveParts(player)
 	if not ch or ch ~= m.Character or root ~= m.Root then return ManningService:Dismount(player, "died") end
 	if not root.Anchored then return ManningService:Dismount(player, "moved") end
+	if HumanShot.IsFlying(player) then return end -- (a pilot out of the barrel: HumanShot knows where they should be)
 	-- clients turn the gunner around the yaw axis; the server keeps them at the rest seat, so anything else moved them
 	local l = m.Seat.RestPivot:PointToObjectSpace(root.Position)
 	local out = m.Seat.Seat

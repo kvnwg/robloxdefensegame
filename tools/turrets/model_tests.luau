@@ -27,6 +27,7 @@ local CALLS = {}
 for name in fs.readFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretFx/Stage.lua"):gmatch("\nfunction Stage:(%w+)") do CALLS[name] = true end
 local SHOWS = "src/StarterPlayer/StarterPlayerScripts/Controllers/TurretShows/"
 local ACTS = "src/ServerScriptService/Services/Acts/"
+local PILOTS = "src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/"
 
 local pass, fail = 0, 0
 local function check(name, cond, detail)
@@ -173,9 +174,12 @@ for _, id in ipairs(ids) do
 			for name in act:gmatch('t:Show%("(%w+)"') do
 				check(id .. " show", src:find("On%." .. name .. "%f[%W]") ~= nil, "no On." .. name .. ", which its act sends")
 			end
+			-- (its pilot's screen may be the one that reads it: the Paint Popper's colour)
+			local pilot = PILOTS .. id .. ".lua"
+			local all = src .. (fs.isFile(pilot) and fs.readFile(pilot) or "")
 			for name in act:gmatch('t:Set%("(%w+)"') do
-				check(id .. " show", src:find("OnSet%." .. name .. "%f[%W]") or src:find("State%." .. name .. "%f[%W]") or src:find("st%." .. name .. "%f[%W]"),
-					"never reads the state " .. name .. ", which its act sets")
+				check(id .. " show", all:find("OnSet%." .. name .. "%f[%W]") or all:find("State%." .. name .. "%f[%W]") or all:find("st%." .. name .. "%f[%W]"),
+					"nobody reads the state " .. name .. ", which its act sets")
 			end
 		end
 	elseif id ~= "Popgun" then

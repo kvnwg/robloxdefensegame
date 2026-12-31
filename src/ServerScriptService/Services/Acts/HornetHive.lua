@@ -14,9 +14,10 @@ local function swarm(t, kills)
 	t:Grow(t.Kills / (A.Most - A.Hornets))
 end
 
--- (with somebody on it it kills far more: without this its growing would double what that is worth)
+-- (with somebody on it it kills far more: it needs so many more for the next one, or its growing would count what that is worth twice)
 local function hatch(t, kills)
-	swarm(t, t.Kills + kills / (t._man and t.A.Pilot.Hatch or 1))
+	local p = t._man and t._man.Pilot
+	swarm(t, t.Kills + kills / (p and t.A.Pilot.Hatch[p.Playing and 2 or 1] or 1))
 end
 
 function HornetHive.Start(t) swarm(t, 0) end
@@ -74,7 +75,7 @@ local function beat(t, p, F)
 	local n = #F.New
 	if n > 0 then
 		local hit, kills = t:Share(F.New, F.Shot.Left, { Shot = F.Shot, Kind = "Sting" })
-		hatch(t, kills + hit * P.Hatch / P.Stings)
+		hatch(t, kills + hit * P.Hatch[2] / P.Stings)
 		if hit > 0 then t:Show("Jab", n > 12 and table.move(F.New, 1, 12, 1, {}) or F.New) end
 	end
 	-- how many could it have stung?

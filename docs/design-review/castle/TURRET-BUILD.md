@@ -8,60 +8,60 @@ Chance = 1 in N. H = holds monsters (stops, dances, slips), M = moves them, C = 
 
 | Tier | Id | Chance | DPS | What it does | Marks |
 |---|---|---|---|---|---|
-| Common | TubeMan | 2 | 58.6 | A wobbly tube man slaps everything round him, whichever way his arms flop | |
-| | RockGoat | 3 | 70.33 | A goat headbutts boulders off the wall; they bounce and roll. Higher = harder | |
-| | SpringGlove | 4 | 72.05 | A giant boxing glove on a spring punches one monster into the ones behind it | M |
-| | GiantToaster | 6 | 96.08 | Pops two slices of burning toast that spin through the crowd and set it on fire | |
-| | Mousetrap | 9 | 115.31 | Smells of cheese. SNAP: the bar slams down on everything under it, then it winds itself back up | |
-| Uncommon | LogRoller | 14 | 162.32 | Drops logs that roll out; further, faster and harder the higher it stands. Walls stop them | |
-| | PopcornPot | 22 | 198.93 | Throws kernels into the crowd; they pop one after another, faster the more monsters stand round them | |
-| | BananaMonkey | 45 | 205.88 | Throws bananas and eats some; every one hurts. Monsters slip and slide into each other | H |
-| | GiantYoYo | 60 | 312.44 | A yo-yo runs down the wall and back up; the taller the wall, the longer the string. Hits both ways | |
-| | ChickenCoop | 85 | 365.46 | Angry chickens run out and peck; one that falls leaves an egg that explodes | S |
-| Rare | SnowballRoller | 150 | 481.33 | A snowball picks up what it rolls over, grows, and bursts at the end | M |
-| | TheFisherman | 450 | 789.13 | Hooks the biggest monster, reels it up over the wall and drops it: a hard landing, not a kill. Higher = harder | M |
-| | JackInTheBox | 1.2K | 1.23K | Every note of the winding music stings; the longer it plays, the bigger the pop and the further they run | M |
-| | PaintPopper | 3K | 2.06K | Paints monsters red, blue or yellow. Three of one colour close together: POP | |
-| | HornetHive | 8K | 3.2K | Hornets sting and come home; every kill adds one until the wave ends | G S |
-| Epic | JunkCannon | 15K | 7.5K | Fires the items your full bag would delete; with none left it fires boots and pans | |
-| | GardenGnomes (W1) | 40K | 11.7K | Gnomes that only move when nobody looks at them. Look away and they are among the monsters | S |
-| | HotPotato | 90K | 16.8K | A ticking potato the monsters throw to each other; every throw makes the bang bigger | |
-| | FrogKing (W4) | 160K | 21.8K | The tongue snaps up monsters and fliers, chews and spits out what still lives; every bite makes him fatter; full, he belly-flops the lane | G |
-| | MonsterFlinger | 300K | 26K | Grabs a monster and throws it at the others. Bigger monster, bigger hit | M |
-| | HumanCannonball | 700K | 42.3K | Press E: you are the shot. You land with a slam and your gold flies to you. Empty, it fires a dummy | |
-| Legendary | DiscoBall | 2M | 254K | Hangs over the lane; its beams burn what they sweep over; when the beat drops, everyone in the light has to dance | H |
-| | GiantCat | 12M | 759K | Swats, dozes with one paw still batting, and now and then jumps down and lies on a crowd | |
-| | BabyVolcano (W5) | 40M | 1.3M | A little volcano in a flowerpot; burps lava that stays, angrier with every wave | G |
-| | HungryChest | 80M | 1.78M | Looks like treasure; monsters near it can't resist. It chomps them; the dead leave bones and some gold, the others are spat out chewed | C |
-| | PinballCannon | 250M | 2.98M | One steel ball that never stops; bounces off monsters and walls, faster with every bounce | |
-| | PartyCake | 700M | 4.73M | One candle for every wave it has stood (20 at most); every candle is a rocket | G |
-| Mythic | DiceThrower | 2B | 8.35M | Throws a giant die, painted like your own. The number on top is the number of explosions | |
-| | WantedPoster | 9B | 16.4M | The sheriff beside the poster never stops shooting. One monster a wave is WANTED: his and everyone's shots at it count double, it pays 10x, and it runs | C |
-| | GenieLamp (W2) | 25B | 26M | One wish a wave: a giant fist, a rain of anvils, three of you, ... | |
-| | GiantBathtub | 50B | 32M | Tips over: a wave of water with a giant rubber duck in it washes them back. Leaves them soaked | M |
-| | ShrinkLamp | 200B | 66.3M | Its light burns and shrinks monsters for a moment (tiny ones take more from everything); run over them and they squeak and take a hit | |
-| | GraveDigger | 700B | 116M | Swings his shovel at what comes near; every tenth monster killed near him gets up again and fights for you until the wave ends | S |
-| Divine | CastleGiant | 2T | 229M | Stone arms on the sides of a tower. One punches; with two the tower wakes up | M |
-| | GhostTrain | 10T | 526M | A tunnel on a wall; the horn, then a train runs down the lane. You choose the direction | |
-| | SnowGlobe (W3) | 25T | 595M | Shakes a round piece of the lane upside down: they fall up, then down | H |
-| | TwoDoors | 50T | 976M | In one door, out of the other. You place both; the doors bite whoever passes | M |
-| | HauntedOrgan | 200T | 2.02B | Every note is a ghost out of a pipe; plays faster the closer they come | |
-| | TornadoJar | 700T | 3.2B | A tornado wanders the lane; fire, snow or logs that get into it become part of it | M |
-| Celestial | DragonEgg | 2Qa | 5.96B | The egg is hot and spits sparks; it hatches after 5 waves, grows every 10, circles the castle by 50. If it breaks, it's gone | G |
-| | ChessMaster | 10Qa | 12.3B | A board the size of the lane: pawns step, a knight jumps, the rook charges, the queen sweeps | |
-| | RewindClock | 50Qa | 22.8B | Every tick of the clock hits; on the hour everything in range walks backwards past whatever just hit it, and it hits them again | M |
-| | WeatherJar | 200Qa | 35.5B | You pick the weather each wave: hail, snow, wind or thunder; all of it hurts | H |
-| | PopUpBook | 700Qa | 83.2B | A new page every wave: a shark, a pirate ship, a knight, a volcano, ... | |
-| Cosmic | MoonWinch | 2Qi | 142B | Winds the moon down all wave (moon dust and stones fall meanwhile), then it lands. Bigger at night | |
-| | LandWhale | 10Qi | 293B | The ground is water to it: it breaches under the biggest crowd and lands on them | |
-| | Copycat | 50Qi | 604B | A painter who becomes the turret beside it, at its own DPS; alone it throws paint | |
-| | FlyingSaucer | 200Qi | 1.01T | Beams monsters up, tests on them (that hurts) and drops them again. Sometimes it brings a cow back | M |
-| | StarBear | 700Qi | 1.98T | Draws lines between the stars; the bear steps down and walks the lane | |
-| Infinite | TheCursor | 2Sx | 4T | A giant mouse pointer clicks, drags a box round monsters and drops them in the bin; the lid slams, and who still lives climbs out | M |
-| | PocketBlackHole | 10Sx | 8.26T | Squeezes everything round it, gets heavier, and burps out a star; who still lives is thrown out again | M |
-| | Playtime | 50Sx | 17T | A giant child's hand comes out of the sky and plays with the monsters | M |
-| | InstantReplay | 200Sx | 35.3T | What your castle did in the last seconds happens again as light, at its own DPS | |
-| | BossOnALeash | 700Sx | 62.1T | The last boss you beat, on a chain, on your side; who the chain sweeps over trips | M S |
+| Common | TubeMan | 2 | 85.65 | A wobbly tube man slaps everything round him, whichever way his arms flop | |
+| | RockGoat | 3 | 102.8 | A goat headbutts boulders off the wall; they bounce and roll. Higher = harder | |
+| | SpringGlove | 4 | 105.3 | A giant boxing glove on a spring punches one monster into the ones behind it | M |
+| | GiantToaster | 6 | 140.42 | Pops two slices of burning toast that spin through the crowd and set it on fire | |
+| | Mousetrap | 9 | 168.53 | Smells of cheese. SNAP: the bar slams down on everything under it, then it winds itself back up | |
+| Uncommon | LogRoller | 14 | 238.06 | Drops logs that roll out; further, faster and harder the higher it stands. Walls stop them | |
+| | PopcornPot | 22 | 291.76 | Throws kernels into the crowd; they pop one after another, faster the more monsters stand round them | |
+| | BananaMonkey | 45 | 301.96 | Throws bananas and eats some; every one hurts. Monsters slip and slide into each other | H |
+| | GiantYoYo | 60 | 458.25 | A yo-yo runs down the wall and back up; the taller the wall, the longer the string. Hits both ways | |
+| | ChickenCoop | 85 | 536.01 | Angry chickens run out and peck; one that falls leaves an egg that explodes | S |
+| Rare | SnowballRoller | 150 | 707.84 | A snowball picks up what it rolls over, grows, and bursts at the end | M |
+| | TheFisherman | 450 | 1.16K | Hooks the biggest monster, reels it up over the wall and drops it: a hard landing, not a kill. Higher = harder | M |
+| | JackInTheBox | 1.2K | 1.8K | Every note of the winding music stings; the longer it plays, the bigger the pop and the further they run | M |
+| | PaintPopper | 3K | 3.03K | Paints monsters red, blue or yellow. Three of one colour close together: POP | |
+| | HornetHive | 8K | 4.71K | Hornets sting and come home; every kill adds one until the wave ends | G S |
+| Epic | JunkCannon | 15K | 10.2K | Fires the items your full bag would delete; with none left it fires boots and pans | |
+| | GardenGnomes (W1) | 40K | 15.9K | Gnomes that only move when nobody looks at them. Look away and they are among the monsters | S |
+| | HotPotato | 90K | 22.9K | A ticking potato the monsters throw to each other; every throw makes the bang bigger | |
+| | FrogKing (W4) | 160K | 29.7K | The tongue snaps up monsters and fliers, chews and spits out what still lives; every bite makes him fatter; full, he belly-flops the lane | G |
+| | MonsterFlinger | 300K | 35.5K | Grabs a monster and throws it at the others. Bigger monster, bigger hit | M |
+| | HumanCannonball | 700K | 57.8K | Press E: you are the shot. You land with a slam and your gold flies to you. Empty, it fires a dummy | |
+| Legendary | DiscoBall | 2M | 356K | Hangs over the lane; its beams burn what they sweep over; when the beat drops, everyone in the light has to dance | H |
+| | GiantCat | 12M | 1.06M | Swats, dozes with one paw still batting, and now and then jumps down and lies on a crowd | |
+| | BabyVolcano (W5) | 40M | 1.83M | A little volcano in a flowerpot; burps lava that stays, angrier with every wave | G |
+| | HungryChest | 80M | 2.5M | Looks like treasure; monsters near it can't resist. It chomps them; the dead leave bones and some gold, the others are spat out chewed | C |
+| | PinballCannon | 250M | 4.17M | One steel ball that never stops; bounces off monsters and walls, faster with every bounce | |
+| | PartyCake | 700M | 6.62M | One candle for every wave it has stood (20 at most); every candle is a rocket | G |
+| Mythic | DiceThrower | 2B | 12.4M | Throws a giant die, painted like your own. The number on top is the number of explosions | |
+| | WantedPoster | 9B | 24.4M | The sheriff beside the poster never stops shooting. One monster a wave is WANTED: his and everyone's shots at it count double, it pays 10x, and it runs | C |
+| | GenieLamp (W2) | 25B | 38.6M | One wish a wave: a giant fist, a rain of anvils, three of you, ... | |
+| | GiantBathtub | 50B | 47.5M | Tips over: a wave of water with a giant rubber duck in it washes them back. Leaves them soaked | M |
+| | ShrinkLamp | 200B | 98.4M | Its light burns and shrinks monsters for a moment (tiny ones take more from everything); run over them and they squeak and take a hit | |
+| | GraveDigger | 700B | 173M | Swings his shovel at what comes near; every tenth monster killed near him gets up again and fights for you until the wave ends | S |
+| Divine | CastleGiant | 2T | 285M | Stone arms on the sides of a tower. One punches; with two the tower wakes up | M |
+| | GhostTrain | 10T | 654M | A tunnel on a wall; the horn, then a train runs down the lane. You choose the direction | |
+| | SnowGlobe (W3) | 25T | 741M | Shakes a round piece of the lane upside down: they fall up, then down | H |
+| | TwoDoors | 50T | 1.21B | In one door, out of the other. You place both; the doors bite whoever passes | M |
+| | HauntedOrgan | 200T | 2.52B | Every note is a ghost out of a pipe; plays faster the closer they come | |
+| | TornadoJar | 700T | 3.98B | A tornado wanders the lane; fire, snow or logs that get into it become part of it | M |
+| Celestial | DragonEgg | 2Qa | 7.86B | The egg is hot and spits sparks; it hatches after 5 waves, grows every 10, circles the castle by 50. If it breaks, it's gone | G |
+| | ChessMaster | 10Qa | 16.2B | A board the size of the lane: pawns step, a knight jumps, the rook charges, the queen sweeps | |
+| | RewindClock | 50Qa | 30.1B | Every tick of the clock hits; on the hour everything in range walks backwards past whatever just hit it, and it hits them again | M |
+| | WeatherJar | 200Qa | 46.8B | You pick the weather each wave: hail, snow, wind or thunder; all of it hurts | H |
+| | PopUpBook | 700Qa | 110B | A new page every wave: a shark, a pirate ship, a knight, a volcano, ... | |
+| Cosmic | MoonWinch | 2Qi | 176B | Winds the moon down all wave (moon dust and stones fall meanwhile), then it lands. Bigger at night | |
+| | LandWhale | 10Qi | 363B | The ground is water to it: it breaches under the biggest crowd and lands on them | |
+| | Copycat | 50Qi | 749B | A painter who becomes the turret beside it, at its own DPS; alone it throws paint | |
+| | FlyingSaucer | 200Qi | 1.26T | Beams monsters up, tests on them (that hurts) and drops them again. Sometimes it brings a cow back | M |
+| | StarBear | 700Qi | 2.46T | Draws lines between the stars; the bear steps down and walks the lane | |
+| Infinite | TheCursor | 2Sx | 3.54T | A giant mouse pointer clicks, drags a box round monsters and drops them in the bin; the lid slams, and who still lives climbs out | M |
+| | PocketBlackHole | 10Sx | 7.31T | Squeezes everything round it, gets heavier, and burps out a star; who still lives is thrown out again | M |
+| | Playtime | 50Sx | 15.1T | A giant child's hand comes out of the sky and plays with the monsters | M |
+| | InstantReplay | 200Sx | 31.3T | What your castle did in the last seconds happens again as light, at its own DPS | |
+| | BossOnALeash | 700Sx | 49.5T | The last boss you beat, on a chain, on your side; who the chain sweeps over trips | M S |
 
 DPS is without mutation, trait or boosts, written by `lune run tools/turrets/dps_table.luau doc`, which also checks that every
 rarer turret has more. As a picture: `turret-list.jpg`.
@@ -171,7 +171,7 @@ have 25% less, turrets that move them 10% less.
   t:Watched(point, r) ("Is anybody looking").
   Added with group 2a: t:Tempt(m, s, at?) -> seconds (a lure: it goes for the ground in front of the turret, t.Below, or `at`, whatever it was
   doing; 0: it can resist, as bosses, Tanks, flyers and ghosts always do), t:Junk() -> the id of an item its owner's full bag deleted
-  or nil (for its looks only), and how many are left, t:Ride(at, arc, s) -> landing or nil (whoever is in it is the shot; needs `Act.Rider`).
+  or nil (for its looks only), and how many are left, t:Ride(at, arc, s) -> landing or nil (whoever is in it is the shot; needs `Act.Rider`), t:Trip(at, arc, s, o) -> trip or nil (its pilot is: out, down, and back into it on a rope; `Services.HumanShot`).
   Added with group 3a: t:Others(r, id?) (the same player's new turrets within r studs, nearest first; for turrets that work together),
   t:Outside(point, dir) -> point? (where the building a point is in ends), t:Copy(o, wait) ("Being another turret"). `Act.Keep = true`: what
   t:Grow has added stays when it is picked up and put down again (only the Dragon Egg; everybody else starts again).
