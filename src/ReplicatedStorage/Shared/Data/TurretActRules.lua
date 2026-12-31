@@ -28,9 +28,49 @@ return {
 
 	-- No instant kills: one hit never does more than this many seconds of the turret's DPS to one monster, whatever it looks
 	-- like (eaten, crushed, dropped, in the bin). Only running out of health kills. A monster that was taken away (eaten,
-	-- lifted, abducted) and has health left comes back out, hurt, within MaxGone seconds; that time is paid from its Grit.
-	Hit = { Normal = 1.5, Elite = 3, Boss = 6, MaxGone = 2 },
+	-- lifted, abducted) and has health left comes back out, hurt, within MaxGone seconds; that time is paid from its Grit, and
+	-- nothing takes it again for TakeAgain seconds.
+	Hit = { Normal = 1.5, Elite = 3, Boss = 6, MaxGone = 2, TakeAgain = 3 },
 
 	-- Growers (Act.Grow): share of the DPS they start with and the most they can reach; the card shows the DPS of the moment
-	Grow = { From = 0.8, To = 1.25 },
+	-- (model attribute DpsFactor). "Higher = harder" (Act.Height) is the same: From on the ground, To from Height studs up.
+	Grow = { From = 0.8, To = 1.25, Height = 24 },
+
+	-- model and hitbox size by rarity (ItemCatalog ModelScale; the old turrets' sizes are in Data.TurretDesigns)
+	Size = { Common = 1, Uncommon = 1.1, Rare = 1.2, Epic = 1.35, Legendary = 1.5, Mythic = 1.65, Divine = 1.8,
+		Celestial = 2, Cosmic = 2.2, Infinite = 2.4 },
+
+	-- health = Base x Chance ^ Exponent, as the old turrets', when a turret's data gives none (Stats.Health)
+	Health = { Base = 100, Exponent = 0.45 },
+
+	-- the engine's clocks (Services.TurretActs)
+	Tick = 1 / 30,      -- seconds between steps
+	Look = 0.2,         -- how often a turret looks which monsters it can reach (range, sight, its DPS of the moment)
+	Idle = 0.25,        -- an act that had nothing to do (Act returned nil) is asked again after this
+	PlacedPurse = 1,    -- seconds of DPS a turret has just after it is placed or moved (so moving one never refills it)
+
+	-- fire: damage every Tick seconds, paid from the turret's purse when it is lit
+	Burn = { Tick = 0.5, Min = 1, Max = 8 }, -- (Min / Max: seconds a fire may last)
+
+	-- what a hit's Kind does besides hurting (opts.Kind: "Fire", "Lightning", "Snow", "Water", "Ice", ...)
+	Kinds = {
+		Fire = { NotSoaked = true },   -- can't set a soaked monster on fire
+		Lightning = { Soaked = 2 },    -- hits a soaked monster this many times as hard (still under Hit's limits)
+		Snow = { PutsOut = true },     -- puts a burning monster out
+		Water = { PutsOut = true },
+		Ice = { PutsOut = true },
+	},
+
+	-- extra Coins (t:Coins): a turret counts in monsters' worth (1 = what an average monster of the wave pays); all turrets of
+	-- one kind of a player together pay at most this share of the wave's kill Coins
+	Coins = { WaveShare = 0.1 },
+
+	-- show messages (Remotes.TurretShow; format in TURRET-BUILD.md "Show messages")
+	Show = {
+		BytesPerFrame = 800,  -- for one player (an unreliable event holds under 1000)
+		MaxWait = 0.25,       -- seconds a message waits for room, then it is dropped
+		PerTurret = 15,       -- messages a second from one turret
+		Distance = 600,       -- studs from the player to the turret
+		MaxList = 12,         -- entries in one list argument
+	},
 }

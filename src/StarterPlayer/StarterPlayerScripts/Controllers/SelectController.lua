@@ -25,6 +25,7 @@ local NumberFormat = require(RS.Shared.Util.NumberFormat)
 local Traits = require(RS.Shared.Data.Traits)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
+local TurretTagController = require(script.Parent.TurretTagController)
 local BuildController = require(script.Parent.BuildController)
 local BuildGhost = require(script.Parent.BuildGhost)
 local SightShade = require(script.Parent.SightShade)
@@ -46,7 +47,7 @@ local SelectController = {}
 
 -- stat key -> Data.Icons key and tooltip text
 local STAT_ICONS = {
-	Damage = "Damage", FireRate = "FireRate", Dealt = "Trophy", Blast = "Range", Splash = "Damage",
+	Damage = "Damage", FireRate = "FireRate", Dps = "Damage", Dealt = "Trophy", Blast = "Range", Splash = "Damage",
 	Chains = "FireRate", Slow = "Frost", Regen = "Heart", Attract = "Range", Kills = "Kills",
 	Pierce = "Damage", Melt = "Damage", Spill = "Damage", SpikeDps = "Damage", SpikeTargets = "Damage",
 	SquadDps = "Damage", Soldiers = "Turret", Train = "Timer", -- a barracks (Data.Barracks)
@@ -55,7 +56,7 @@ local STAT_ICONS = {
 	TrapChains = "FireRate", TrapAir = "Range", TrapReach = "Range", TrapRings = "Range",      -- braziers (TrapRules.Rows)
 }
 local STAT_TIPS = {
-	Damage = "Damage per hit", FireRate = "Shots per second", Dealt = "Damage it has dealt this run",
+	Damage = "Damage per hit", FireRate = "Shots per second", Dps = "Damage a second, over everything it hits", Dealt = "Damage it has dealt this run",
 	Blast = "Explosion radius (studs)", Splash = "Splash damage radius", Chains = "Lightning jumps to this many enemies",
 	Slow = "Slows enemies it hits", Regen = "Health regenerated per second",
 	Pierce = "Every enemy in the shot's line takes the full hit", Melt = "Every enemy in range takes every hit",
@@ -314,6 +315,7 @@ function SelectController:Start()
 			hpBack.Visible = false
 		end
 		setStat("Kills", fmt(selected:GetAttribute("Kills") or 0) .. " kills")
+		if statLabels.Dps then setStat("Dps", fmt((TurretTagController.DpsOf(selected))) .. " DPS") end
 		local dealt = statLabels.Dealt
 		if dealt then
 			-- counts up to the server's number (it changes a few times a second while the turret fires); the first
@@ -366,8 +368,13 @@ function SelectController:Start()
 		end
 		local ringRadius, ringColor
 		if item.Category == "Turret" then
-			stat("Damage", "💥", fmt(stats.Damage) .. " dmg")
-			stat("FireRate", "⚡", fmt(stats.FireRate or 1) .. "/s")
+			if item.Act then
+				-- a new turret: its one number (refresh() keeps it live: growing, standing high)
+				stat("Dps", "💥", "")
+			else
+				stat("Damage", "💥", fmt(stats.Damage) .. " dmg")
+				stat("FireRate", "⚡", fmt(stats.FireRate or 1) .. "/s")
+			end
 			-- the damage it has dealt this run, in the place of its Range (user request 2026-12-19; the ring still shows
 			-- the range); refresh() keeps it live
 			stat("Dealt", "", dealtText(0))
@@ -381,7 +388,7 @@ function SelectController:Start()
 				stat("Pierce", "➤", "pierces")
 			elseif item.Hit == "Aura" then
 				stat("Melt", "✹", "hits all")
-			elseif (item.Spill or 0) > 0 then
+			elseif (item.Spill or 0) > 0 and not item.Act then
 				stat("Spill", "↯", "+" .. item.Spill .. " ricochet")
 			end
 			if item.Slow then
@@ -459,7 +466,7 @@ function SelectController:Start()
 		sellArmedUntil = 0
 		panel.Visible = true
 
-		for _, attr in ipairs({ "Health", "MaxHealth", "Kills", "SellValue", "DamageDealt" }) do
+		for _, attr in ipairs({ "Health", "MaxHealth", "Kills", "SellValue", "DamageDealt", "DpsFactor" }) do
 			table.insert(conns, model:GetAttributeChangedSignal(attr):Connect(refresh))
 		end
 		table.insert(conns, model.AncestryChanged:Connect(function()
