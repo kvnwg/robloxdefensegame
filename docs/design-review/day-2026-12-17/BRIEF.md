@@ -880,7 +880,21 @@ CLAUDE.md. Do Parts 19 and 20 first; where one of their checks uses a removed st
 
 **Check, then move the FIXES line to Done with the proof:** TESTING "Boring structures removed" steps 1 to 5.
 
-Don't build anything from `docs/design-review/castle/PROPOSAL.md`: the user hasn't said yes to it.
+## Part 22: turrets stick to the sides and tops of structures, ready to sync (added 2026-12-31)
+FIXES line: "make sure u add palces to actually put the turrets, let turrets stick to sides of walls". What it is:
+CLAUDE.md D4 "Turrets on wall sides and tops"; how it is built: `docs/design-review/castle/BUILD.md` part A.
+
+**Sync** (10 scripts, 1 new), each from git as it is now, MountMath and GameConfig together:
+- Data: `GameConfig`, `TurretDesigns`; Util: `MountMath` (new), `ItemCatalog`, `ItemModels`, `PlacementRules`;
+- Services: `PlacementService`, `ManningService`; Controllers: `BuildGhost`, `BuildController`.
+
+**Check:** TESTING "Turrets on the sides and tops of structures", steps 1 to 14, desktop and phone. This is visual work: at
+least two critique rounds on the brackets (small, middle and big turret on wood, stone and the Infinite fortress), final pictures
+in `docs/design-review/castle/mounts/`. Then move the FIXES line to Done with the proof. If a bracket looks cheap, fix it in
+`ItemModels.Bracket` (at most 8 parts) and copy it back to `src/`.
+
+The castle parts (cubes) and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
+Build nothing of them in Studio until a part here lists them.
 
 ## Last: tell the user
 In plain words:
@@ -911,6 +925,7 @@ In plain words:
 - for Part 20: what the three sky turrets were (their paths, and where they came from if you can tell), that they are
   deleted and the place saved, any "floating check" warnings you saw, and the rest of Part 20 as it lands.
 - for Part 21: that the 19 structures are gone, and what the old-save check printed.
+- for Part 22: pictures of turrets hanging on a wall, a room and a tower, and what you changed after your critique rounds.
 - for 20b: how the gamble chip looked after your critique rounds and what you changed, and the two "[WaveGamble]"
   Output lines.
 - for 20c: how the shaded ring looked after your critique rounds and what you changed, where the Archer started firing

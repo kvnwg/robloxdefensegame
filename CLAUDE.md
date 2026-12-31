@@ -269,6 +269,7 @@ Phase 20: Full QA. Playtest everything, find bugs, exploits and balance problems
 - Turret stats are fixed and scale with rarity. As players roll rarer turrets, the older ones become useless and get one-shot by late enemies, so players replace them.
 - Walls and fortress rooms count toward the structure cap.
 - **Any turret on any platform** (user request 2026-12-14): every turret can go on a roof slot (`Roof` is in every turret's `Mounts`). Platforms have a grid of roof slots (`ItemModels` buildPlatform): 2 × 2 under 19 studs, 3 × 3 from 19, plus a centre slot when the grid is even (for one big turret). A slot next to turrets that are already mounted says "Too close to another turret".
+- **Turrets on wall sides and tops** (user request 2026-12-31, "make sure u add palces to actually put the turrets, let turrets stick to sides of walls"): any turret, any size, on any outer side of a wall, barricade, room or fortress room at the height pointed at (on a bracket), or anywhere on the top; the slots stay and pull it in. Never over a door. It lives with its structure (moves, falls, is saved with it). `GameConfig.Placement.Mounts`, `docs/design-review/castle/BUILD.md` part A.
 
 ### D5. Co-op
 - Every player starts with a preset Luck (and other preset values) set by the world in the world data module. **All personal boosts are ignored in co-op**: dice, upgrade tree, rebirth, Index boosts and potions.
