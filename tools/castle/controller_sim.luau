@@ -1241,8 +1241,9 @@ if mine() then
 	for _, m in ipairs(list) do if m:GetAttribute("Health") < m:GetAttribute("MaxHealth") then table.insert(hurtNow, m) end end
 	check(#hurtNow == T.Breaking, #hurtNow .. " parts break")
 	for _, m in ipairs(hurtNow) do
-		local p = m.PrimaryPart.CFrame
-		check(p.Position.Y < 7 and ((p * m:GetAttribute("LastHit")) * Vector3.new(1, 0, 1)).Magnitude > (p.Position * Vector3.new(1, 0, 1)).Magnitude, "not hit from outside, on the ground")
+		local p, at = m.PrimaryPart.CFrame, m:GetAttribute("LastHit")
+		local side = math.abs(at.X) > m.PrimaryPart.Size.X / 2 - 0.01 and Vector3.new(at.X, 0, 0) or Vector3.new(0, 0, at.Z) -- (the middle of the side it is on)
+		check(p.Position.Y < 7 and ((p * side) * Vector3.new(1, 0, 1)).Magnitude > (p.Position * Vector3.new(1, 0, 1)).Magnitude, "not hit from outside, on the ground")
 		right(W, m, "the castle, crumbling", true)
 	end
 	-- down: what stood only on them falls (it is drawn falling, and lies right after it)
