@@ -326,6 +326,43 @@ do
 	clean(W, "crane")
 end
 
+---------------------------------------------------------------- what flies
+section("under a flyer, and under one lifted over a castle")
+do
+	local W = world(item("Still", { Every = 1, Full = 1 }), { Act = function() return nil end })
+	W.Wall({ X = 0, Z = -40, W = 30, H = 9, D = 6 })
+	local obj = W.Turret1("Still", {})
+	steps(W, 0.2)
+	local t = W.Acts:Get(obj)
+	local fly = W.Spawn({ Flying = true, Size = 0.7, Speed = 0.001, Health = 1e9, At = V3(-20, 0, -20) })
+	W.Step(DT)
+	local foot = V3(fly.Position.X, 0, fly.Position.Z)
+	ok(fly.Position.Y > 8, "it hovers (%.1f up)", fly.Position.Y)
+	ok(table.find(t:Near(foot, 1), fly) ~= nil, "what rolls or lands under a flyer reaches it")
+	ok(table.find(t:Near(foot + V3(0, fly.Position.Y + 6, 0), 1), fly) == nil, "what goes by well over it doesn't")
+	ok(table.find(t:Near(foot + V3(8, 0, 0), 1), fly) == nil, "nor what is beside it")
+	-- over a castle it rises (CastleHunt sets Over): EnemyService puts it that much higher, off what is on the ground
+	local hovered = fly.Position.Y
+	fly.Over = 12
+	W.Step(DT)
+	foot = V3(fly.Position.X, 0, fly.Position.Z)
+	ok(fly.Position.Y > hovered + 10, "over a castle it flies higher (%.1f up)", fly.Position.Y)
+	ok(table.find(t:Near(foot, 3), fly) == nil, "nothing on the ground reaches a flyer over a castle")
+	ok(table.find(t:Near(foot + V3(0, 12, 0), 1), fly) ~= nil, "what goes by up there does")
+	fly.Over = nil
+	-- one on foot, thrown across the wall
+	local s = W.Spawn({ Speed = 0.001, Health = 1e9, At = V3(0, 0, -30) })
+	W.Step(DT)
+	W.Enemy:Move(s, V3(0, 0, -52), 14, 1, nil, { Over = true })
+	local top, reached = 0, false
+	steps(W, 1.2, function()
+		top = math.max(top, s.Lift or 0)
+		if (s.Lift or 0) > 4 and table.find(t:Near(V3(s.Position.X, 0, s.Position.Z), 2), s) then reached = true end
+	end)
+	ok(top > 6 and not reached, "thrown over the wall (%.1f up), nothing on the ground reaches it", top)
+	clean(W, "flyers")
+end
+
 ---------------------------------------------------------------- helpers
 section("helpers walk out, hit, fall and come home")
 do

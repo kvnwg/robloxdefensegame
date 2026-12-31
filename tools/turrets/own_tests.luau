@@ -55,6 +55,17 @@ local function clean(W, what)
 end
 local function state(obj, name) return obj.Model:GetAttribute("Act_" .. name) end
 
+section("LogRoller", "a log rolls under a hornet and gets it", function()
+	local W = fresh()
+	local dps = W.DpsOf("LogRoller")
+	W.Turret1("LogRoller", { X = 0, Z = 0 })
+	local list = crowd(W, 4, dps * 1e4, { Flying = true, Size = 0.7 })
+	steps(W, 12)
+	ok(list[1].Position.Y > 8, "they hover (%.1f up)", list[1].Position.Y)
+	ok(lost(list) > dps * 3, "%.1f s of its DPS in 12 s", lost(list) / dps)
+	clean(W, "logs")
+end)
+
 section("CastleGiant", "two arms wake the tower", function()
 	local W = fresh()
 	local dps = W.DpsOf("CastleGiant")
