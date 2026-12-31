@@ -397,6 +397,11 @@ end
 
 ------------------------------------------------------------------ start
 function PolishFxController:Start()
+	-- Roblox's own health bar and red hurt overlay off: the wave card shows your health and the red edge below is ours
+	-- (D7). Roblox's overlay doubled every hit and flashed whenever max health went down: the wave gamble's loss
+	-- lowers it, so it gave the result away while the coin was still spinning.
+	pcall(game:GetService("StarterGui").SetCoreGuiEnabled, game:GetService("StarterGui"), Enum.CoreGuiType.Health, false)
+
 	-- Enemies
 	task.spawn(function()
 		local folder = workspace:WaitForChild("Enemies", 60)
