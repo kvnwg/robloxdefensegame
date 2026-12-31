@@ -16,6 +16,11 @@
 --   Wets(ix, part) -> { { Side, CFrame, Size } }  coat rooms: where it goes, a box in front of each side it uses, on the ground
 --   Pairs(a, b) -> { { From = 1 or 2, Coat } }    what two turrets (item ids) or a coat room (room id) do together: who brings
 --       the coat (From) that the other one sets off
+--   Links(ix or nil, turrets, parts, mine) -> { { From, To = { Part = id } or { Turret = turret }, Color, Far } }     what works with what, the
+--       nearest first, for what is in your hand: parts = { [part id] = true }, mine = { [turret id] = true }; turrets as Work has them, with
+--       Range; ix = the castle with what is in your hand (nil: only turrets). Always from the giver to the taker
+--   Label(item) -> "Kitchen", "Feeds hungry turrets"      what cards call it, nil for what isn't a room one can place now
+--   Stat(item) -> 3, "TURRETS FED"      the number on its card, nil for what isn't a room
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleRooms"))
 local GameConfig = require(Shared.Data:WaitForChild("GameConfig"))
@@ -215,6 +220,60 @@ function RoomRules.Pairs(a: string, b: string)
 	if x and setsOff(b, x) then table.insert(out, { From = 1, Coat = x }) end
 	if y and setsOff(a, y) then table.insert(out, { From = 2, Coat = y }) end
 	return out
+end
+
+---------------------------------------------------------------- before one is placed
+
+local function flat(v: Vector3): Vector3 return Vector3.new(v.X, 0, v.Z) end
+
+function RoomRules.Links(ix, turrets, parts, mine)
+	local out, byId = {}, {}
+	for _, t in ipairs(turrets) do byId[t.Id] = t end
+	for id, list in pairs(ix and RoomRules.Work(ix, turrets) or {}) do
+		local part = ix.Parts[id]
+		local kind = RoomRules.KindOf(part)
+		local R, at = Data.Rooms[kind], middle(part)
+		local function link(t)
+			if parts[id] or mine[t.Id] or t.On and parts[t.On] then
+				table.insert(out, { From = { Part = id }, To = { Turret = t }, Color = R.Color, Far = (t.At - at).Magnitude })
+			end
+		end
+		for _, t in ipairs(list) do link(byId[t]) end
+		if R.Coat then -- (whoever sets it off and reaches where it goes)
+			for _, t in ipairs(turrets) do
+				local near = false
+				for _, w in ipairs(setsOff(t.Item, R.Coat) and RoomRules.Wets(ix, part) or {}) do
+					near = near or flat(w.CFrame.Position - t.At).Magnitude <= (t.Range or 0) + R.Out / 2
+				end
+				if near then link(t) end
+			end
+		end
+	end
+	for _, a in ipairs(turrets) do
+		for _, b in ipairs(mine[a.Id] and turrets or {}) do
+			local far = flat(a.At - b.At).Magnitude
+			-- (two in your hand: once)
+			if a.Id ~= b.Id and not (mine[b.Id] and tostring(b.Id) < tostring(a.Id)) and far <= math.max(a.Range or 0, b.Range or 0) then
+				for _, p in ipairs(RoomRules.Pairs(a.Item, b.Item)) do
+					table.insert(out, { From = { Turret = p.From == 1 and a or b }, To = { Turret = p.From == 1 and b or a }, Color = Combos.CoatColours[p.Coat], Far = far })
+				end
+			end
+		end
+	end
+	table.sort(out, function(a, b) return a.Far < b.Far end)
+	return out
+end
+
+function RoomRules.Label(item)
+	local _, R = RoomRules.Of(item)
+	if not R then return nil end
+	return R.Name, R.Role
+end
+
+function RoomRules.Stat(item)
+	local _, R = RoomRules.Of(item)
+	if not R then return nil end
+	return RoomRules.Serves(item), R.Unit
 end
 
 return RoomRules

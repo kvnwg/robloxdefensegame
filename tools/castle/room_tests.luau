@@ -126,13 +126,14 @@ end
 do
 	for kind, P in pairs(Models.Place) do
 		local ctx = Models.Picture(kind, 4)
-		check(kind .. " has its things", #Models.Boxes(kind, ctx) >= 10 and #Models.Boxes(kind, ctx) <= 90, #Models.Boxes(kind, ctx))
+		check(kind .. " has its things", #Models.Boxes(kind, ctx) >= 10 and #Models.Boxes(kind, ctx) <= 105, -- (four lions)
+			 #Models.Boxes(kind, ctx))
 		check(kind .. " finds a place on its front", ctx.Spots[1] and ctx.Spots[1].Side == 1 and ctx.Spots[1].U == 0)
 		local long = Parts.Build.Shapes[Data.Rooms[kind].Shape].Cells[1]
 		local door = (long - Parts.Build.Door.Width) / 2
 		local spots = Models.Spots(kind, { 1, 2, 4, 3 }, { { 1, door } }, {}, 1)
 		if P.Wall[2] < Parts.Build.Door.Top then
-			check(kind .. " keeps off a doorway", spots[1] and (spots[1].Side ~= 1 or math.abs(spots[1].U) >= (P.Wall[1] + Parts.Build.Door.Width) / 2))
+			check(kind .. " keeps off a doorway", spots[1] and (spots[1].Side ~= 1 or math.abs(spots[1].U) >= ((P.Small and math.abs(spots[1].U) >= P.Small[2] and P.Small[1] or P.Wall[1]) + Parts.Build.Door.Width) / 2))
 		end
 		-- every side: the door on the same spot of the world is avoided
 		for side = 1, 4 do
@@ -291,6 +292,118 @@ PS:Restore(me, old, 1) flush()
 check("with the castle off it stands as it always did", count(PS:GetAll()) == 2 and #bag() == 0)
 PS:ClearAll() flush()
 W.Config.Castle.On = true
+
+---------------------------------------------------------------- at work: the real CastleRooms on this castle
+do
+	CS:Clear() PS:ClearAll() flush()
+	table.clear(bag())
+	slots = 9
+	local acts, fed, wet, horde, hungry = {}, {}, {}, {}, true
+	W.fakes.TurretActs = { Get = function(_, o) acts[o] = acts[o] or { Obj = o } return acts[o] end, Wet = function(_, m, seconds) wet[m] = seconds end }
+	W.fakes.Combos = { Hungry = function() return hungry end, Feed = function(t) fed[t.Obj] = (fed[t.Obj] or 0) + 1 end }
+	W.fakes.EnemyService.GetEnemies = function() return horde end
+	W.fakes.EnemyService.IsAlive = function() return true end
+	local run = W.L.env.game:GetService("RunService")
+	local beat
+	run.Heartbeat = { Connect = function(_, f) beat = f end }
+	W.Config.Combos = false
+	W.service("CastleRooms"):Init()
+	check("switches off: it doesn't even start", beat == nil)
+	W.Config.Combos = true
+	local CR = W.service("CastleRooms")
+	CR:Init()
+	check("both on: it runs", beat ~= nil)
+	W.time = 1000
+	local function pass(seconds)
+		for _ = 1, math.ceil(seconds / 0.1) do
+			W.time += 0.101
+			W.now += 0.101
+			beat()
+			flush()
+		end
+	end
+	local function turret(item, on, u, v)
+		local ok2, why2 = PS:Place(me, W.give(me, Catalog.Get(item)), { HostId = "Castle" .. on, Mount = { Face = "Top", U = u or 0, V = v or 0 } })
+		flush()
+		if not ok2 then return nil, why2 end
+		local best
+		for _, o in pairs(PS:GetAll()) do if o.Category == "Turret" and (not best or tonumber((string.gsub(tostring(o.Id), "%D", ""))) > tonumber((string.gsub(tostring(best.Id), "%D", "")))) then best = o end end
+		return best
+	end
+	local kitchen = build("Room", 0, 0, 0, { Uid = give("TimberShack") })
+	local wall1 = build("Wall", 8, 0)
+	local far = build("Wall", 30, 0)
+	local goat, whyG = turret("RockGoat", wall1)
+	local hens = turret("ChickenCoop", kitchen, -4, -4)
+	local toaster = turret("GiantToaster", kitchen, 4, -4)
+	local lone = turret("RockGoat", far)
+	check("four turrets stand", goat and hens and toaster and lone, whyG)
+	pass(0.3)
+	check("the kitchen serves the two hungry ones it touches", goat.Rooms and goat.Rooms.Kitchen and hens.Rooms and hens.Rooms.Kitchen and not toaster.Rooms and not lone.Rooms)
+	check("a client can tell", goat.Model:GetAttribute("Rooms") == "Kitchen" and #string.split(model(kitchen):GetAttribute("Serves") or "", ",") == 2 and toaster.Model:GetAttribute("Rooms") == nil)
+	pass(17)
+	check("each gets a snack in its turn", (fed[goat] or 0) >= 2 and (fed[hens] or 0) >= 2 and math.abs(fed[goat] - fed[hens]) <= 1 and not fed[toaster] and not fed[lone], (fed[goat] or 0) .. " / " .. (fed[hens] or 0))
+	check("the cook shows whom he throws what", string.find(model(kitchen):GetAttribute("Cook") or "", "|") ~= nil)
+	hungry = false
+	table.clear(fed)
+	pass(17)
+	check("nobody to shoot at: nobody is fed", next(fed) == nil)
+	hungry = true
+	-- the third hungry one: a Common kitchen has two plates
+	local third = turret("RockGoat", wall1, 5)
+	pass(0.3)
+	local n = 0
+	for _, o in ipairs({ goat, hens, third }) do if o and o.Rooms then n += 1 end end
+	check("two plates in a Common kitchen", third and n == 2, n)
+	-- it breaks in the fight and is there again after it
+	wave(true)
+	PS:Damage(CS:Rec(kitchen).Obj, 1e9) flush()
+	pass(0.3)
+	check("broken: it serves nobody", #CR:List() == 0 and not goat.Rooms and goat.Model:GetAttribute("Rooms") == nil)
+	table.clear(fed)
+	pass(10)
+	check("and no snack comes", next(fed) == nil)
+	wave(false)
+	pass(1.5)
+	check("the wave is over: it stands and serves again", #CR:List() == 1 and goat.Rooms and goat.Rooms.Kitchen ~= nil)
+	-- a second kitchen on the same wall counts once
+	local two = build("Room", 16, 0, 0, { Uid = give("BarnFortress") })
+	pass(0.3)
+	check("two kitchens: fed by one of them", two and #CR:List() == 2 and goat.Rooms and goat.Rooms.Kitchen and (function()
+		local times = 0
+		for _, r in ipairs(CR:List()) do for _, o in ipairs(r.Serves) do if o == goat then times += 1 end end end
+		return times == 1
+	end)())
+	-- a goat that is sold
+	PS:Remove(goat, false) flush()
+	pass(0.3)
+	check("who is gone isn't served", (function()
+		for _, r in ipairs(CR:List()) do for _, o in ipairs(r.Serves) do if o == goat then return false end end end
+		return true
+	end)())
+	-- the lions
+	CS:Clear() PS:ClearAll() flush()
+	table.clear(bag())
+	local tower = build("TowerSquare", 0, 0, 0, { Uid = give("StoneKeep") })
+	pass(0.3)
+	check("the spout has walls to spit from", tower and #CR:List() == 1 and #CR:List()[1].Wets == 2, tower and CR:List()[1] and #CR:List()[1].Wets)
+	pass(7)
+	check("nobody there: it doesn't spit", model(tower):GetAttribute("Spit") == nil and next(wet) == nil)
+	local near2, away = { Position = V3(0, 3, -14) }, { Position = V3(0, 3, -60) }
+	horde = { near2, away }
+	pass(2)
+	check("who stands before it is soaked", wet[near2] == Data.Rooms.WaterSpout.Seconds and not wet[away])
+	table.clear(wet)
+	pass(1)
+	check("not again at once", next(wet) == nil)
+	pass(6)
+	check("but soon", wet[near2] ~= nil)
+	CS:Clear() PS:ClearAll() flush()
+	table.clear(bag())
+	pass(0.3)
+	check("an empty castle has none", #CR:List() == 0)
+	slots, W.time = 3, nil
+end
 
 ---------------------------------------------------------------- looks
 do

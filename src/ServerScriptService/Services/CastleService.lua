@@ -268,17 +268,9 @@ end
 
 -- where a special room's loose things go (Util.RoomModels): clear of doorways, turrets, ladders and what stands on it
 local function dress(m, ix, part, cuts, doors, load)
-	local kind = Rooms.KindOf(part)
-	local free = table.clone(cuts.Free)
-	local cells = Grid.Shape(part.Shape).Cells
-	for x = 0, cells[1] - B.Step, B.Step do
-		for z = 0, cells[3] - B.Step, B.Step do
-			if cuts.Covered[Grid.Key(x / B.Step, z / B.Step)] then table.insert(free, { x, z, x + B.Step, z + B.Step }) end
-		end
-	end
-	local spots, out = RoomModels.Spots(kind, Rooms.Outer(ix, part), doors, load, Rooms.Serves((Rooms.Read(part.Room)))), {}
+	local kind, out = Rooms.KindOf(part), {}
+	local spots, corner = RoomModels.Dress(kind, Rooms.Outer(ix, part), Rooms.Serves((Rooms.Read(part.Room))), cuts, doors, load, m:GetAttribute("RoomTop"))
 	for i, s in ipairs(spots) do out[i] = s.Side .. ":" .. s.U end
-	local corner = RoomModels.Corner(kind, free, load, m:GetAttribute("RoomTop"))
 	m:SetAttribute("RoomSpots", table.concat(out, ";"))
 	m:SetAttribute("RoomTop", corner)
 	return RoomModels.Rect(kind, corner)

@@ -10,30 +10,29 @@ return {
 	-- How many turrets one serves (coat rooms: how many of its outer sides), by its rarity: { from this tier on, so many }
 	Serves = { { 1, 2 }, { 4, 3 }, { 7, 4 } },
 
-	-- Name, Role = what it does in a few words (cards). Shape = the castle part it is (Data.CastleParts.Build). Theme = how it is furnished
+	-- Name, Role = what it does in a few words (cards), Unit = what the number on its card counts. Shape = the castle part it is (Data.CastleParts.Build). Theme = how it is furnished
 	-- (Data.CastleFurniture). Goes = the turrets it serves (Data.Combos Turrets Goes), Coat = it puts that coat on monsters instead.
 	-- Color = of the line of cubes to what it works with, Light = its glow. Built = it is in the game (the others only count for toughness).
 	-- The strength of a room is in Data.Combos SetOff (Feed, Hot, Drift): it is paid from the combo purse of the turret.
 	Rooms = {
 		Kitchen = {
-			Name = "Kitchen", Role = "Feeds hungry turrets", Shape = "Room", Theme = "Kitchen", Goes = "Eats", Built = true,
+			Name = "Kitchen", Role = "Feeds hungry turrets", Unit = "TURRETS FED", Shape = "Room", Theme = "Kitchen", Goes = "Eats", Built = true,
 			Color = rgb(255, 205, 84), Light = rgb(255, 226, 150),
 			Every = 8,      -- seconds between two snacks for the same turret (several: in turn, each as often)
 			Wind = 0.45,    -- seconds the cook swings before it flies
 			Fly = 0.75,     -- seconds in the air (Arc = studs it rises over the straight way)
 			Arc = 7,
-			Least = 0.6,    -- a turret with less than this in its combo purse isn't hungry yet
 		},
 		Forge = {
-			Name = "Forge", Role = "Makes heavy things red hot", Shape = "Room", Theme = "Forge", Goes = "Solid", Built = true,
+			Name = "Forge", Role = "Makes heavy things red hot", Unit = "TURRETS HEATED", Shape = "Room", Theme = "Forge", Goes = "Solid", Built = true,
 			Color = rgb(255, 96, 40), Light = rgb(255, 150, 60),
 		},
 		Windmill = {
-			Name = "Windmill", Role = "Blows light things on", Shape = "TowerRound", Theme = "Workshop", Goes = "Light", Built = true,
+			Name = "Windmill", Role = "Blows light things on", Unit = "TURRETS HELPED", Shape = "TowerRound", Theme = "Workshop", Goes = "Light", Built = true,
 			Color = rgb(214, 244, 255), Light = rgb(240, 252, 255),
 		},
 		WaterSpout = {
-			Name = "Water Spout", Role = "Soaks monsters before it", Shape = "TowerSquare", Theme = "Bath", Coat = "Wet", Built = true,
+			Name = "Water Spout", Role = "Soaks monsters before it", Unit = "SIDES SOAKED", Shape = "TowerSquare", Theme = "Bath", Coat = "Wet", Built = true,
 			Color = rgb(70, 170, 255), Light = rgb(150, 214, 255),
 			Every = 6,      -- seconds between two spits
 			Swell = 0.7,    -- seconds its lions fill their cheeks before
@@ -93,5 +92,21 @@ return {
 		Most = 6, MostCubes = 90, MostCubesTouch = 50, -- lines, cubes at once
 		Glow = 0.55,             -- how see-through the glow round both ends is
 	},
-	See = 260, -- studs from the camera: what moves on a room moves up to here
+	-- What the cook throws whom (Util.RoomModels Snack); anybody else gets a bun
+	Snacks = {
+		RockGoat = "Pie", Mousetrap = "Cheese", BananaMonkey = "Banana", ChickenCoop = "Corn", TheFisherman = "Bun", HornetHive = "Honey",
+		GardenGnomes = "Pie", HotPotato = "Potato", FrogKing = "Honey", MonsterFlinger = "Meat", GiantCat = "Fish", HungryChest = "Meat", PartyCake = "Cream",
+		TwoDoors = "Meat", DragonEgg = "Meat",
+	},
+	-- How they are drawn (Controllers.CastleRoomsController). Studs from the camera
+	Draw = {
+		See = 260, Move = 150,   -- a room's loose things are there up to See, they move up to Move
+		Loose = { Desktop = 80, Phone = 40, Low = 14 }, -- cubes that fly about by themselves at once (smoke, water, crumbs)
+		-- a thing falls off when the room has less of its health left than this: what is on the roof first, what stands on the ground last;
+		-- and one that is hit itself when that hit took so much of the room's health (Near = studs from it)
+		Stands = { Top = 0.5, High = 0.35, Low = 0.18 }, Hit = 0.12, Near = 5,
+		Puff = 0.7,              -- seconds between two puffs of a chimney
+		Snack = 1.7,             -- how big a snack is in the air, x the one on the plate (one has to see it from the ground)
+		Turn = 24, Gale = 560,   -- degrees a second the sails turn: always, and when a gust comes
+	},
 }

@@ -262,7 +262,12 @@ end
 -- found nobody come back to it), at most twice as many.
 function T:Budget(seconds: number): number
 	local over = self._purse * self._rate - seconds - self._bank * self._rate * 0.5
-	return seconds + math.clamp(over * 0.5, 0, seconds)
+	seconds += math.clamp(over * 0.5, 0, seconds)
+	if self._snack > 0 then -- (fed: this go and the next one, which comes at once, are that much bigger)
+		self._bite = self._snack * (self._combo.Again and 0.5 or 1)
+		seconds += self._bite * self._rate
+	end
+	return seconds
 end
 
 -- Takes up to `seconds` out of the purse for one thing that hits several monsters one after another (a boulder, a rolling
@@ -271,8 +276,8 @@ end
 -- shot.Of = n (set it before the first hit): the whole shot counts as one that hits n, however many each of its hits finds. For things
 -- that differ in looks only (the junk cannon: a bomb and a pebble that skips do the same).
 function T:Shot(seconds: number)
-	local pay = math.min(seconds / self._rate, self._purse)
-	self._purse -= pay
+	local pay = math.min(seconds / self._rate, self._purse + self._snack)
+	self:_draw(pay)
 	local s = pay * self._rate
 	return { Left = s, Total = s, N = 0, Hit = {}, Rate = self._rate }
 end
@@ -282,10 +287,20 @@ function T:Done(shot)
 end
 -- Puts up to `seconds` more into a shot that is still on its way (a ball its pilot rolls for as long as they like).
 function T:Feed(shot, seconds: number)
-	local pay = math.min(seconds / self._rate, self._purse)
-	self._purse -= pay
+	local pay = math.min(seconds / self._rate, self._purse + self._snack)
+	self:_draw(pay)
 	shot.Left += pay * shot.Rate
 	shot.Total += pay * shot.Rate
+end
+-- (_snack: seconds the castle's Kitchen gave it, always 0 without one: Services.Combos Feed. _bite = so much of it goes into this one)
+function T:_draw(seconds)
+	if self._snack > 0 then
+		local s = math.min(self._snack, math.max(self._bite or 0, seconds - self._purse), seconds)
+		self._snack, self._bite = self._snack - s, nil
+		seconds -= s
+		if s > 0 then Combos.Ate(self, s) end
+	end
+	self._purse -= seconds
 end
 function T:_earn(seconds)
 	self._purse = math.clamp(self._purse + seconds, 0, self._bank)
@@ -299,7 +314,7 @@ local function wallet(t, want, opts)
 		local there = math.min(want, shot.Left)
 		return there / shot.Rate, function(s) shot.Left = math.max(shot.Left - s * shot.Rate, 0) end
 	end
-	return math.min(want / t._rate, t._purse), function(s) t:_earn(-s) end
+	return math.min(want / t._rate, t._purse + t._snack), function(s) if s > 0 and t._snack > 0 then t:_draw(s) else t:_earn(-s) end end
 end
 
 -- One hit of `secs` seconds of DPS (after the crowd factor). Returns the seconds the hit limit cut off, whether it killed, and
@@ -548,6 +563,11 @@ function T:FireAt(point: Vector3, r: number)
 end
 function T:Cooked(m, point: Vector3, r: number, seconds: number)
 	if Combos.On() then Combos.Cooked(self, m, point, r, seconds / self._rate) end
+end
+
+-- Which special room of the castle serves it (Data.CastleRooms: "Kitchen", "Forge", ...)? Always false while GameConfig.Combos is off.
+function T:Served(room: string): boolean
+	return Combos.On() and self.Obj.Rooms ~= nil and self.Obj.Rooms[room] ~= nil
 end
 
 local function burnTick(now)
@@ -830,7 +850,7 @@ local function make(obj, item, act)
 	local bank = math.min(A.Bank or PURSE.Bank, PURSE.MaxBank)
 	return setmetatable({
 		Obj = obj, Item = item, A = A, Owner = obj.Owner, Rng = Random.new(), ShowId = nextShowId, Waves = 0,
-		_act = act, _bank = bank, _purse = math.min(Rules.PlacedPurse, bank * PURSE.StartShare), _rate = 1, _reach = 1, _grown = TurretRules.Grown(0), _height = 1,
+		_act = act, _bank = bank, _purse = math.min(Rules.PlacedPurse, bank * PURSE.StartShare), _snack = 0, _rate = 1, _reach = 1, _grown = TurretRules.Grown(0), _height = 1,
 		_due = now + 0.2, _lookAt = -1, _nextLook = 0, _list = {}, _later = {}, _hits = 0, _kills = 0, _hitAt = -1, _seenAt = -1, _showAt = -1, _shows = 0,
 	}, T)
 end
@@ -979,6 +999,7 @@ local function stepOne(t, now, dt)
 		local wait = act.Act and safe(t, "Act", act.Act, t, now)
 		if type(wait) == "number" and wait > 0 then
 			wait /= t._rate
+			if t._combo and t._combo.Again then wait = Combos.Again(t, wait) end -- (fed by the Kitchen: a double go)
 			if now - t._due > wait then t._due = now end -- (an exact clock, as the old turrets; after a rest it starts now)
 			t._due += wait
 		else
@@ -1020,6 +1041,11 @@ local function wave()
 		if t._copy then tell(t._copy) end
 		save(t)
 	end
+end
+
+-- Soaks a monster without a turret (a castle's Water Spout: Services.CastleRooms). by = the item id it is put down to
+function TurretActs:Wet(m, seconds: number, by: string)
+	T.Soak({ Item = { Id = by }, _putOut = T._putOut }, m, seconds)
 end
 
 -- The t of a placed turret (other services, the tests).
