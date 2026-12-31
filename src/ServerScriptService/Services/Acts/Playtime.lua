@@ -7,6 +7,7 @@
 -- Shows: Peek(which way from the turret); Car(from, to); Dino(where it jumps to first); Jump(which one, where); Plane(where, where to, the monsters, where each lands,
 --   seconds for each); Poke(where); Tower(where); Fall(which way it will fall); Home().
 local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
+local ActTurns = require(script.Parent.Parent.ActTurns)
 local V3 = Vector3.new
 local UP = Vector3.yAxis
 local Playtime = {}
@@ -26,10 +27,7 @@ end
 
 -- A point moved out until r studs round it are clear of the castle.
 local function clear(t, p, r)
-	local out = unit(flat(p - t.Foot), t.Front)
-	local need = flat(t:Edge(out) - t.Foot).Magnitude + r
-	local q = t.Foot + out * math.max(flat(p - t.Foot).Magnitude, need)
-	return t:Ground(q.X, q.Z)
+	return ActAim.Clear(t, p, r + 1)
 end
 
 local GAMES = {}
@@ -210,7 +208,7 @@ function GAMES.Tower(t, now, m, aim)
 	local man = t:Manned()
 	-- it stands: which way are most of them now?
 	t:Later(built + 0.05, function()
-		local out = unit(flat(at - t.Foot), t.Front)
+		local _, out = ActAim.Wall(t, at)
 		local dir, most
 		for i = 0, 7 do
 			local d = CFrame.Angles(0, i * math.pi / 4, 0) * out
@@ -238,6 +236,20 @@ end
 
 local ORDER = { "Dino", "Car", "Plane", "Tower" }
 
+-- (the tower fills the lane: while another big show is there it plays something else first)
+local function which(t, now, aim): string
+	local A = t.A
+	local game_ = ORDER[t.Turn % #ORDER + 1]
+	if game_ == "Tower" and not ActTurns.Ask(t, now, aim, A.BlockRadius, A.Lead + 3 * A.Block + A.Flick + A.Topple) then
+		t.Extra = (t.Extra or 0) % 2 + 1
+		return ORDER[t.Extra]
+	end
+	t.Turn += 1
+	return game_
+end
+
+function Playtime.Stop(t) ActTurns.Leave(t) end
+
 function Playtime.Act(t, now)
 	local A = t.A
 	local m, aim = t:Pick("Pack", 11)
@@ -249,8 +261,7 @@ function Playtime.Act(t, now)
 		t:Show("Peek", unit(flat(aim - t.Foot), t.Front))
 		return A.Peek
 	end
-	t.Turn += 1
-	local secs = GAMES[ORDER[(t.Turn - 1) % #ORDER + 1]](t, now, m, aim)
+	local secs = GAMES[which(t, now, aim)](t, now, m, aim)
 	t.Idle = now + secs + A.Stay
 	return secs
 end

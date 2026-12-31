@@ -393,3 +393,96 @@ The boss copy with its baked unions (does everything stay on its joint when it r
 grows; the last boss after leaving and joining again; the four looks of the screen by night, in a sandstorm and with the red glow of the wave
 clock; the bone beside the wave card and on a phone's notch; frame time with Instant Replay between the biggest shows; every sound (all from the
 game's own list: `Cursor...`, `Hole...`, `Replay...`, `Pet...`).
+
+# Many shows at once (2026-12-31)
+"also the game is so laggy. can u make it run more optimally": every turret keeps to about 150 moving parts, but nothing limited all of them
+together. Now all shows on a client share one budget, nothing is moved that can't be seen, and the biggest shows take turns on the lane.
+`many-shows.jpg` (six turrets of one player from the wall, desktop), `many-shows-24.jpg` (four players with six each on one lane) and
+`many-shows-phone.jpg` (both on a phone, and on Performance). **Outside Studio**: parts and writes are counted, frame times are not known yet.
+
+## Before and after
+`lune run tools/turrets/crowd_of_shows.luau a|b [low|phone|full|cover] [seconds]`: a wave 90 horde of 300, (a) the six heaviest shows of one
+player (Baby Volcano, Playtime, Haunted Organ, Star Bear, Moon Winch, Hornet Hive), 60 s, (b) four players with six each, two Haunted
+Organs among them, 30 s; the first 10 s aren't counted. "95%" = 95 of 100 frames moved no more than that.
+
+| | Parts moved a frame, before | after | 95% of frames | Properties written a frame |
+|---|---|---|---|---|
+| a, desktop (3 runs) | 644 and 647 | **431 to 459** (about -32%) | 697 -> 515 to 540 | 113 -> 78 |
+| b, desktop (2 runs) | 1,608 | **743 and 746** (-54%) | 1,809 -> 874 | 350 -> 196 |
+| a, Performance | 608 | **300** (-51%) | 665 -> 391 | 90 -> 55 |
+| b, Performance | 1,184 | **462** (-61%) | 1,367 -> 659 | 210 -> 146 |
+| a, phone | (as desktop) | **383** | 467 | 77 |
+| b, phone | (as desktop) | **415** | 555 | 167 |
+
+- Of that, only leaving out what nobody can see brings a to 429 and b to 1,203 (`full`: no budget). So six shows never touch the budget: a single
+  one, and all six of yours, look exactly as in their pictures. The budget only cheapens the 24.
+- **Before, the caps took whole parts of shows away** (a train without wagons, on Performance: 36 helpers and 12 ropes for everybody). Nothing is
+  missing now, so "after" shows more than "before" did.
+- New Instances: about 860 in the first 20 s of a, while everything is made for the first time, then 3 to 28 in every 10 s. They are kept and used
+  again, before as after.
+- The time our scripts take, as Lune counts it, is about the same as before (8 to 11 ms in a, 17 to 21 in b, on a busy machine and with slow
+  stand-ins for Roblox's own CFrames, so the number itself means nothing): what is saved is what the engine does with moved and changed parts.
+
+**What costs the most.** Shows, parts a frame before: Baby Volcano 184, Playtime 121, Haunted Organ 110, Hornet Hive 106, Star Bear 103, Moon
+Winch 99, Genie Lamp 96, Ghost Train 92 (each alone). In b now: Haunted Organ 136 (two of them), Playtime 82, Moon Winch 79, Genie Lamp 67.
+Helpers: actors and ropes (half of all script time and more than a third of the writes), then rings (they wrote five properties each frame).
+
+**What was simply wasteful** and is gone: groups, helpers, rope pieces and cubes out of the picture or that moved less than about half a pixel
+were moved again every frame; big helpers were moved whole when only their feet were in the picture; rings wrote radius, colour and see-through
+in every frame although nothing changed that anybody could see; sizes were written in steps nobody sees; chunks that lie still were moved on.
+
+## Who gets simpler, when (`Data.TurretShow` Budget, `TurretFx.Director`)
+900 parts a frame on a desktop, 500 on a phone, 400 with Settings > Performance. While everything fits, everything is complete. When it doesn't:
+1. **Other players' shows first**, all of them one step before any takes two: far or out of the picture before near, common before rare. Step 1:
+   half of the loose cubes and dust, small movements in coarser steps. Step 2: a third of the cubes, posed every second frame. Step 3: a fifth,
+   every third frame (never on a client under 40 frames a second: there every second one is the least).
+2. **Then your own**, at most to step 2. (24 shows on Performance: all of them are at their last step and still move 462 a frame, not 400. They
+   don't get less than that, because then something would be missing. And several big ones that begin in the same moment go up to 12% over it for
+   a quarter of a second.)
+3. **The turret you pilot is always complete**, at once when you get on.
+- Never: a show or a part of it that is missing. What flies or rolls, rings that run out and warnings are moved in every frame from the server's
+  clock, so what hits is always where and when you see it.
+- A show keeps what it began with until its next one (3 s at the longest) and only gets more again after 2.5 calm seconds, so nothing flickers.
+
+## The biggest ones take turns (`Services.ActTurns`)
+The moon coming down, the bear, the whale and Playtime's tower of blocks ask for the lane first. While another one is there they do their
+smaller things once more and ask again, at most 4 s; one you pilot never waits. What they don't spend stays in their purse (damage x0.99 in the
+test, and two of the four are on the lane together for 3.8 s of 70 instead of 31.8). Two on different sides of the castle don't wait for each other. In a, from the wall:
+
+| Of the crowd in front of the wall | before | after |
+|---|---|---|
+| hidden on average | 38% | 32% |
+| more than half hidden, seconds a minute | 17.5 | 7.7 |
+| the longest such stretch | 4.5 s | 2.9 s (the bear, walking along the wall) |
+| two big ones in the way at once, seconds a minute | 18.1 | 12.5 |
+
+So yes, with six of your own you still see the crowd. **With 24 on one lane you don't:** 70 to 76% of it is behind something. No budget changes
+that; it takes the friends on a side of the castle each (`docs/DIRECTION.md`).
+
+## What the rounds changed
+1. **Six of your own, desktop.** All complete, but the moon, the hand, the bear and the blocks came on top of each other. How much of the crowd is
+   hidden is measured now (`cover`), and the big ones take turns.
+2. **The same again, and the 24.** Moon, tower and bear come one after another. The 24 are a fairground: whole, but nobody can follow the crowd.
+   A more see-through Star Bear fell apart into panes of glass, so it stays as it was and leaves after one round when another one waits.
+3. **Phone.** At 30 frames a second, every third frame would be ten pictures a second, which stutters: never less than every second frame there.
+4. **Six of your own, the last code.** With the crowd far over on one side the moon landed on the castle itself and the bear walked through the
+   turrets on it. One rule for all big things now (`ActAim.Clear`, `ActAim.Wall`): out by the shortest way until nothing built is under it, and
+   along the wall, not across it. `own_tests.luau Clear` tries 400 places round a castle with a wing.
+5. **Performance.** All six whole, fewer cubes round the lava, the stones and the bear; you have to look for the difference.
+
+## Known
+- 900, 500 and 400 parts, and "about half a pixel", are guesses until somebody has measured them in Studio and on a real phone. They are numbers
+  in `Data.TurretShow` (`Budget`, `Eye`), nothing else has to change.
+- The moon still fills the picture for about a second when it lands in front of you.
+- The turns are only asked for by Moon Winch, Star Bear, Land Whale and Playtime. Boss on a Leash, Tornado Jar and Pocket Black Hole could too
+  (`TURRET-BUILD.md`, "Writing an act", 11).
+
+## To measure in Studio
+Studio in front (it stops at 15 frames a second when it isn't), wave 90 with AUTO WAVE, the six of (a) from ADMIN > ITEMS, then 24 with two or
+more test players. Compare `Stats` RenderCPUFrameTime, PhysicsStepTimeMs and HeartbeatTimeMs, and `ScriptProfilerService` for
+TurretShowController, not the frame time:
+1. (a) with the budget as it is, and with `Budget.Desktop = 100`: what does a part cost? Then set 900 to what fits in about 3 ms.
+2. The same in the phone emulator, and once on a real phone, for 500; and Settings > Performance for 400.
+3. Turn round quickly in the middle of a fight: do shows at the edge of the picture come a frame late (then `Eye.Wider` 1.12 -> 1.25)? Do shadows
+   of things over the picture stay on the lane?
+4. Walk away from the wall and back with 24: can you see a show change between complete and simpler?

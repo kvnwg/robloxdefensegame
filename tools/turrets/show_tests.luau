@@ -1,9 +1,9 @@
 --!nocheck
 -- show_tests.luau: runs the client side of the new turrets in the pretend client of world.luau: the real TurretShowController,
 -- TurretFx, the shows and the real EnemyAnimController. Run from the repo root:
---   lune run tools/turrets/show_tests.luau        all of it (2 minutes), or in 4 parts at the same time (each half a minute):
---   for i in 1 2 3 4; do lune run tools/turrets/show_tests.luau $i/4 & done; wait
---   lune run tools/turrets/show_tests.luau <Id> [Id ...]    G for these turrets only
+--   lune run tools/turrets/show_tests.luau        all of it (3 minutes), or in 6 parts (each half a minute):
+--   for i in 1 2 3 4 5 6; do lune run tools/turrets/show_tests.luau $i/6; done
+--   lune run tools/turrets/show_tests.luau <Id> [Id ...]    G for these turrets only (J: only the crowds)
 --   A. messages: unknown turrets and names are skipped, one bad message doesn't stop the rest
 --   B. the first three shows with their act's messages: no warning, everything comes down again, no Instance made once warm
 --   C. one BulkMoveTo a frame for all turrets; far ones less often, ones out of view not at all
@@ -14,6 +14,7 @@
 --      handler, none warns, and what the server hits with is where the client draws it
 --   H. the example builders copy from TURRET-BUILD.md
 --   I. a carried monster is where the show says and comes down where the server puts it; actors and ropes
+--   J. many shows at once (crowd.luau): the budget is kept, yours are complete, no part of a show is missing, nothing is left lying about
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local W = require("./world")
@@ -409,17 +410,20 @@ do
 		end
 		return best
 	end
+	local Eye = W.Require("TurretFx.Eye")
+	local function inPicture(at) return Eye.Sees(V(at.X, 1, at.Z), 0) end -- (what is outside it isn't drawn)
 	local WHERE = { -- how far the server's thing is from the client's, now
 		RockGoat = function(R)
 			local most = 0
-			for _, r in ipairs(R.Act.Rocks) do if r.Landed and r.Ends > W.Now - 1e6 + 0.05 then most = math.max(most, drawn("Boulder", R.Model, r.At)) end end
+			for _, r in ipairs(R.Act.Rocks) do if r.Landed and r.Ends > W.Now - 1e6 + 0.05 and inPicture(r.At) then most = math.max(most, drawn("Boulder", R.Model, r.At)) end end
 			return most, 0.6
 		end,
 		SnowballRoller = function(R)
 			local most = 0
 			for _, b in ipairs(R.Act.Balls) do
 				local d = (W.Now - 1e6 - b.From) * R.Act.A.Speed
-				if d > 0 and d < b.Length then most = math.max(most, drawn("Snowball", R.Model, (W.Shared("Util", "ActPath").At(b.Way, d)))) end
+				local at = d > 0 and d < b.Length and W.Shared("Util", "ActPath").At(b.Way, d)
+				if at and inPicture(at) then most = math.max(most, drawn("Snowball", R.Model, at)) end
 			end
 			return most, 1
 		end,
@@ -487,7 +491,8 @@ do
 		local d = at - cam.Position
 		return d.Magnitude < 200 and d.Unit:Dot(cam.LookVector) > math.cos(math.rad(45))
 	end
-	local was, moved, caught, t0 = {}, 0, 0, W.Now
+	-- (out of the picture they are put away: TurretFx.Eye; what counts is one that is drawn in two frames, one after the other)
+	local was, last, moved, caught, t0 = {}, {}, 0, 0, W.Now
 	run(16, function()
 		local t = W.Now - t0
 		local before = W.Camera.CFrame
@@ -496,16 +501,18 @@ do
 		step(1 / 60)
 		for _, d in ipairs(W.Workspace:GetDescendants()) do
 			if d.Name == "GnomeCoat" then
-				local at, old = d.CFrame.Position, was[d]
+				local at, old, seen = d.CFrame.Position, was[d], last[d]
+				last[d] = at
+				if at.Y < -500 then continue end
 				if old and (at - old).Magnitude > 0.01 then
 					moved += 1
-					if inView(at, before) or inView(old, before) then caught += 1 end -- (it moved in the frame before: that one's camera)
+					if seen.Y > -500 and (inView(at, before) or inView(old, before)) then caught += 1 end -- (it moved in the frame before: that one's camera)
 				end
 				was[d] = at
 			end
 		end
 	end)
-	check("gnomes get about", moved > 8, moved)
+	check("gnomes get about", moved > 3, moved)
 	check("nobody ever sees one move", caught == 0, caught .. " of " .. moved)
 	check("gnomes: no warnings", #W.Warns == 0, warned())
 	R.Stop()
@@ -724,7 +731,7 @@ do
 	end
 	check("the second one is the first one again", W.Made == before, W.Made - before)
 	local list = {}
-	for i = 1, 200 do list[i] = st:Actor("Bird") or nil end
+	for i = 1, Cfg.MaxActors + 20 do list[i] = st:Actor("Bird") or nil end
 	check("not more than the cap", (W.Actors.Counts()) == Cfg.MaxActors, (W.Actors.Counts()))
 	st:Rope("line", { V(0, 0, 0), V(0, 3, 0), V(4, 3, 0) }, 0.4, 0.2)
 	run(0.1)
@@ -740,6 +747,161 @@ do
 	turret:Destroy()
 	run(0.2)
 	check("carried things: no warnings", #W.Warns == 0, warned())
+end
+
+---------------------------------------------------------------- J: many shows at once (TurretFx.Eye, TurretFx.Director)
+do
+	local Replay, Crowd = require("./replay"), require("./crowd")
+	local Kit = W.Require("MonsterFx.Kit")
+	local B = Cfg.Budget
+	local stages, refused = {}, {}
+	local new = Stage.new
+	Stage.new = function(...)
+		local s = new(...)
+		stages[s] = true
+		return s
+	end
+	for _, what in ipairs({ "Actor", "Throw", "Rope" }) do
+		local fn = Stage[what]
+		Stage[what] = function(s, a, points, ...)
+			local out = fn(s, a, points, ...)
+			local got = out
+			if what == "Rope" then got = s.Ropes[a] or not points end
+			if not got and not s.Gone then refused[s.Item.Id .. " " .. a] = true end
+			return out
+		end
+	end
+	local moved = 0
+	W.OnBulk = function(parts) for _, p in ipairs(parts) do if p.Name ~= "Chunk" then moved += 1 end end end
+	local function names(t)
+		local l = {}
+		for k, v in pairs(t) do table.insert(l, tostring(k) .. (v == true and "" or " " .. tostring(v))) end
+		table.sort(l)
+		return table.concat(l, ", ")
+	end
+	-- (how far a group of a turret is from where its show has it, in steps that can just be seen there)
+	local Eye = W.Require("TurretFx.Eye")
+	local function off(s)
+		local most = 0
+		for _, g in ipairs(s.List) do
+			if g.Drawn == 1 and g.DrawnLong == 1 and g.Parts[1] and Eye.Sees(g.World.Position, 0.1) then
+				local at = (g.World * g.Off[1]).Position
+				most = math.max(most, (g.Parts[1].CFrame.Position - at).Magnitude / Eye.Small(s.Hitbox.Position))
+			end
+		end
+		return most
+	end
+
+	-- who, seconds, budget it must keep to, o = { Low, Phone, Pilot = the turret you are on, Ground = nobody has a wall }
+	local function fight(who, seconds, budget, o)
+		local label = (who .. (o.Low and ", Performance" or "") .. (o.Pilot and ", on the " .. o.Pilot or ""))
+		table.clear(stages)
+		table.clear(refused)
+		W.Player:SetAttribute("LowFx", o.Low or nil)
+		Crowd.Camera(W, who)
+		local id, options = Crowd.Fight(W, who, { Alive = 60 })
+		local step, R = Replay(W, id, options)
+		local mean, over, frames, worst, t0 = 0, 0, 0, 0, W.Now
+		local cheaper, mine, jumps, far, was, playing = {}, {}, {}, 0, {}, {}
+		while W.Now - t0 < seconds do
+			step(1 / 60)
+			moved = 0
+			W.Step(1 / 60)
+			if o.Pilot and W.Now - t0 > 0.5 then
+				for s in pairs(stages) do if s.Own and s.Item.Id == o.Pilot then s.Model:SetAttribute("MannedBy", W.Player.UserId) end end
+			end
+			for s in pairs(stages) do
+				local d = s.Duty
+				if d.Level > 0 and W.Now - t0 > 1.5 then
+					local t = s.Own and mine or cheaper
+					t[s.Item.Id] = math.max(t[s.Item.Id] or 0, d.Level)
+				end
+				-- (it changes between two shows, or after Wait seconds)
+				if was[s] and was[s] ~= d.Level and playing[s] and W.Now - d.Since < B.Wait and d.Level > 0 then jumps[s.Item.Id] = true end
+				was[s], playing[s] = d.Level, next(s.Plays) ~= nil
+				if s.Shown and d.Level == 0 and not d.Rest then far = math.max(far, off(s)) end
+			end
+			mean += (moved - mean) * 1 / 15
+			if W.Now - t0 > 5 then
+				frames += 1
+				worst = math.max(worst, mean)
+				if moved > budget * 1.15 then over += 1 end
+			end
+		end
+		print(string.format("%s: up to %.0f parts a frame (mean of a quarter of a second), budget %d, %d of %d frames over it by more than 15%%; made cheaper: %s; of yours: %s",
+			label, worst, budget, over, frames, names(cheaper), names(mine)))
+		-- (several big ones that begin in the same moment go over it for a quarter of a second)
+		check(label .. ": the budget is kept", worst <= budget * 1.15 and over <= frames * 0.05, string.format("%.0f, %d frames over", worst, over))
+		check(label .. ": no part of a show is missing", next(refused) == nil, names(refused))
+		check(label .. ": a show keeps what it began with", next(jumps) == nil, names(jumps))
+		check(label .. ": what is drawn is where the show has it", far < 1.01, string.format("%.2f steps off", far))
+		check(label .. ": no warnings", #W.Warns == 0, warned())
+		check(label .. ": no server errors", #R.Problems() == 0, table.concat(R.Problems(), " | "))
+		R.Stop()
+		run(5)
+		local throws, cubes = W.Pools.Counts()
+		local actors, ropes = W.Actors.Counts()
+		check(label .. ": all back in the pools", throws + cubes + actors + ropes == 0, table.concat({ throws, cubes, actors, ropes }, ", "))
+		local left = {}
+		for _, p in ipairs(Kit.Folder():GetDescendants()) do
+			if p:IsA("BasePart") and p.Name ~= "Anchor" and p.CFrame.Position.Y > -500 and p.Transparency < 1 then left[p.Name] = (left[p.Name] or 0) + 1 end
+		end
+		check(label .. ": nothing is left lying about", next(left) == nil, names(left))
+		W.Player:SetAttribute("LowFx", nil)
+		return mine, cheaper
+	end
+
+	if PART == 2 % PARTS or ONLY and ONLY.J then
+		local mine = fight("a", 16, B.Desktop, {})
+		check("your own six are always complete", next(mine) == nil, names(mine))
+		local mine = fight("a", 16, B.Low, { Low = true, Pilot = "MoonWinch" })
+		check("the one you are on is complete, on Performance too", next(mine) ~= nil and mine.MoonWinch == nil, names(mine))
+	end
+	if PART == 3 % PARTS or ONLY and ONLY.J then
+		local mine, cheaper = fight("b", 16, B.Desktop, {})
+		check("among four players yours are complete, others' cheaper", next(mine) == nil and next(cheaper) ~= nil, names(mine))
+	end
+	if PART == 1 % PARTS or ONLY and ONLY.J then
+		-- with nothing to spend at all, what hits is still drawn where it hits
+		local most = B.Desktop
+		B.Desktop = 0
+		local ball, worst = 0, 0
+		table.clear(stages)
+		local id, options = "SnowballRoller", { Height = 9, Mobs = 30 }
+		local step, R = Replay(W, id, options)
+		W.Camera.CFrame = CF(26, 22, -48) * roblox.CFrame.Angles(0, math.pi - 0.5, 0) * roblox.CFrame.Angles(math.rad(-22), 0, 0)
+		run(12, function()
+			for _, b in ipairs(R.Act.Balls) do
+				local d = (W.Now - 1e6 - b.From) * R.Act.A.Speed
+				if d > 0 and d < b.Length then
+					local at, near = W.Shared("Util", "ActPath").At(b.Way, d), math.huge
+					for _, p in ipairs(Kit.Folder():GetDescendants()) do
+						if p.Name == "Snowball" and p:IsA("BasePart") then near = math.min(near, math.sqrt((p.CFrame.Position.X - at.X) ^ 2 + (p.CFrame.Position.Z - at.Z) ^ 2)) end
+					end
+					ball, worst = ball + 1, math.max(worst, near)
+				end
+			end
+			step(1 / 60)
+		end)
+		local level, every = 0, 0
+		for s in pairs(stages) do
+			level = math.max(level, s.Duty.Level)
+			s.Duty.Own = false -- (somebody else's now)
+		end
+		run(3, function() step(1 / 60) end)
+		for s in pairs(stages) do every = math.max(every, s.Duty.Every) end
+		check("somebody else's is posed in every third frame then", every == 3, every)
+		for _ = 1, 120 do step(1 / 30) W.Step(1 / 30) end
+		every = 0
+		for s in pairs(stages) do every = math.max(every, s.Duty.Every) end
+		check("but on a phone with 30 frames a second in every second one", every == 2, every)
+		check("your own never go below their last step", level == B.OwnMost, level)
+		check("a cheap ball rolls where it hits", ball > 60 and worst < 1, string.format("%d looks, %.2f studs off", ball, worst))
+		R.Stop()
+		run(4)
+		B.Desktop = most
+	end
+	W.OnBulk = nil
 end
 
 print(string.format("%d passed, %d failed", pass, fail))

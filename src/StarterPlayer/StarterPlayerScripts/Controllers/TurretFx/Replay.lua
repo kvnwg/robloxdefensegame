@@ -35,7 +35,7 @@ local function shoot(now: number, stages)
 				if a.Seen then for _, e in ipairs(a.Parts) do note(f, e.Part) end end
 			end
 			for _, r in pairs(s.Ropes) do
-				for i = 1, r.Used do note(f, r.Parts[i]) end
+				for i = 1, r.Used do if r.At[i] then note(f, r.Parts[i]) end end -- (those in the picture)
 			end
 			-- of the turret itself only what it reaches out with
 			local at, near = s.Hitbox.Position, s.Hitbox.Size.X * 0.8

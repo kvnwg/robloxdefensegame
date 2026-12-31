@@ -53,6 +53,8 @@ local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
 local Rules = require(RS.Shared.Data.TurretActRules)
 local ItemModels = require(RS.Shared.Util.ItemModels)
+local Eye = require(script.Parent.Eye)
+local Director = require(script.Parent.Director)
 local Pools = require(script.Parent.Pools)
 local Actors = require(script.Parent.Actors)
 local Held = require(script.Parent.Held)
@@ -78,7 +80,7 @@ local function groupsOf(model, hitbox)
 				local pivot = hitbox:FindFirstChild("Pivot_" .. ch.Name)
 				if pivot then
 					local rest = hitbox.CFrame * pivot.CFrame
-					local g = { Name = ch.Name, Model = ch, Outer = outer, Rest = rest, CF = CFrame.identity, Size = 1, Drawn = 1, DrawnLong = 1, Parts = {}, Off = {}, World = rest }
+					local g = { Name = ch.Name, Model = ch, Outer = outer, Rest = rest, CF = CFrame.identity, Size = 1, Drawn = 1, DrawnLong = 1, Parts = {}, Off = {}, World = rest, Reach = 0 }
 					g.Rel = (outer and outer.Rest or hitbox.CFrame):ToObjectSpace(rest)
 					if (ch.Name == "Head" and not outer) or (ch.Name == "Barrel" and outer and outer.Name == "Head") then g.Pivot = ch.PrimaryPart end
 					table.insert(list, g)
@@ -93,7 +95,9 @@ local function groupsOf(model, hitbox)
 		for _, p in ipairs(g.Model:GetChildren()) do
 			if p:IsA("BasePart") and p ~= g.Pivot then
 				table.insert(g.Parts, p)
-				table.insert(g.Off, g.Rest:ToObjectSpace(p.CFrame))
+				local off = g.Rest:ToObjectSpace(p.CFrame)
+				table.insert(g.Off, off)
+				g.Reach = math.max(g.Reach, off.Position.Magnitude + p.Size.Magnitude / 2)
 			end
 		end
 	end
@@ -105,9 +109,12 @@ function Stage.new(model, item, show)
 	local s = setmetatable({
 		Model = model, Item = item, A = item.Act, Show = show, Hitbox = hitbox, Own = model:GetAttribute("Owner") == player.UserId,
 		Scale = item.ModelScale or 1, Look = Rules.ShowByTier[item.Rarity] or Rules.ShowByTier.Common, Low = Kit.Low(),
-		At = workspace:GetServerTimeNow(), State = {}, Plays = {}, Timers = {}, Spots = {}, Beams = {}, Actors = {}, Ropes = {}, Pets = {}, Load = {}, Acc = 0,
+		At = workspace:GetServerTimeNow(), State = {}, Plays = {}, Timers = {}, Spots = {}, SpotWas = {}, Beams = {}, Actors = {}, Ropes = {}, Pets = {}, Load = {}, Acc = 0,
+		Duty = Director.New(model, item),
 	}, Stage)
 	s.Groups, s.List = groupsOf(model, hitbox)
+	s.Sphere = 0 -- (studs from the middle of the hitbox to the model's farthest corner, with some room to move)
+	for _, g in ipairs(s.List) do s.Sphere = math.max(s.Sphere, 1.2 * ((g.Rest.Position - hitbox.Position).Magnitude + g.Reach) + 1) end
 	local lamps = {}
 	for _, p in ipairs(model:GetChildren()) do
 		if p.Name == "TierLamp" then lamps[p:GetAttribute("N") or #lamps + 1] = { Part = p, On = p.Color, Off = p.Color:Lerp(Color3.new(0, 0, 0), Cfg.Lamps.Dim) } end
@@ -209,7 +216,7 @@ function Stage:Room(n: number, life: number): number
 		local e = self.Load[i]
 		if e[1] <= now then table.remove(self.Load, i) else used += e[2] end
 	end
-	n = math.min(n, math.floor(self.Look.Cubes * (self.Low and Cfg.LowShare or 1)) - used)
+	n = math.min(math.ceil(n * self.Duty.Cubes), math.floor(self.Look.Cubes * (self.Low and Cfg.LowShare or 1) * self.Duty.Cubes) - used)
 	if n <= 0 then return 0 end
 	table.insert(self.Load, { now + life, n })
 	return n
@@ -236,6 +243,7 @@ function Stage:Throw(prop: string, points, times, arcs, o)
 	o.Mutation = self.Model:GetAttribute("Mutation")
 	o.Radius = o.Radius or 0.5
 	o.Studs = o.Studs or o.Radius * self.Scale
+	o.Duty = self.Duty
 	return Pools.Throw(propOf(self, prop), self.Item, points, times, arcs, o)
 end
 
@@ -262,13 +270,14 @@ function Stage:Stick(throw, prop: string, off: CFrame, size: number?)
 end
 
 function Stage:Cube(at, size: number, colour: Color3, seconds: number, o)
-	if self:Room(1, seconds) < 1 then return nil end
-	return Pools.Cube(typeof(at) == "CFrame" and at or CFrame.new(at), size, self.Paint and self.Paint(colour) or colour, seconds, o)
+	if typeof(at) ~= "CFrame" then at = CFrame.new(at) end
+	if not Eye.Sees(at.Position, 8) or not self.Duty:Lets() or self:Room(1, seconds) < 1 then return nil end -- (none that nobody looks at)
+	return Pools.Cube(at, size, self.Paint and self.Paint(colour) or colour, seconds, o, self.Duty)
 end
 
 function Stage:Burst(at: Vector3, colours, n: number, o)
 	o = o or {}
-	if not Kit.Visible(at, 10) then return end
+	if not Kit.Visible(at, 10) or not Eye.Sees(at, 10) then return end
 	local life = o.Life or 0.9
 	n = self:Room(n, life)
 	local each = math.ceil(n / #colours)
@@ -281,11 +290,11 @@ function Stage:Burst(at: Vector3, colours, n: number, o)
 end
 
 function Stage:Dust(at: Vector3, n: number, colour: Color3, size: number?)
-	if Kit.Visible(at, 6) and Kit.Burst() then Kit.Emit("Dust", at, n, colour, size or 1) end
+	if Kit.Visible(at, 6) and self.Duty:Lets() and Kit.Burst() then Kit.Emit("Dust", at, n, colour, size or 1) end
 end
 
 function Stage:Spark(at: Vector3, n: number, colour: Color3, size: number?)
-	if Kit.Visible(at, 6) and Kit.Burst() then Kit.Emit("Spark", at, n, colour, size or 1) end
+	if Kit.Visible(at, 6) and self.Duty:Lets() and Kit.Burst() then Kit.Emit("Spark", at, n, colour, size or 1) end
 end
 
 function Stage:Ring(at: Vector3, radius: number, seconds: number, colour: Color3, width: number?)
@@ -304,14 +313,18 @@ function Stage:Spot(name: string, at: Vector3?, radius: number?, colour: Color3?
 	if not a then
 		a = Kit.Ring()
 		if not a then return end
-		a.Height = 0.16
+		a.Height, a.Visible = 0.16, true
 		self.Spots[name] = a
+		self.SpotWas[name] = {}
 	end
-	a.CFrame = Kit.Flat(at, at.Y + 0.14)
-	a.Radius, a.InnerRadius = radius, hole or 0
-	a.Color3 = colour
-	a.Transparency = transparency or 0.5
-	a.Visible = true
+	local was = self.SpotWas[name] -- (written only where something about it changed)
+	local small = Eye.Small(at)
+	hole, transparency = hole or 0, transparency or 0.5
+	if not was.At or (at - was.At).Magnitude > small then was.At, a.CFrame = at, Kit.Flat(at, at.Y + 0.14) end
+	if not was.R or math.abs(radius - was.R) > small then was.R, a.Radius = radius, radius end
+	if not was.H or math.abs(hole - was.H) > small then was.H, a.InnerRadius = hole, hole end
+	if was.C ~= colour then was.C, a.Color3 = colour, colour end
+	if not was.T or math.abs(transparency - was.T) > 0.008 then was.T, a.Transparency = transparency, transparency end
 end
 
 function Stage:Beam(name: string, from: Vector3?, to: Vector3?, w0: number?, w1: number?, colour: Color3?, transparency: number?)
@@ -326,7 +339,9 @@ function Stage:Beam(name: string, from: Vector3?, to: Vector3?, w0: number?, w1:
 		if not b then return end
 		self.Beams[name] = b
 	end
-	b.A0.Position, b.A1.Position = from, to
+	local small = Eye.Small(from)
+	if not b.From or (from - b.From).Magnitude > small then b.From, b.A0.Position = from, from end
+	if not b.To or (to - b.To).Magnitude > small then b.To, b.A1.Position = to, to end
 	local beam = b.Beam
 	if b.C ~= colour then
 		b.C = colour
@@ -337,13 +352,14 @@ function Stage:Beam(name: string, from: Vector3?, to: Vector3?, w0: number?, w1:
 		b.T = t
 		beam.Transparency = NumberSequence.new(t, math.min(t + 0.36, 1)) -- (gone where it lands: a spot of light takes over)
 	end
-	beam.Width0, beam.Width1 = w0, w1
-	beam.Enabled = true
+	if not b.W0 or math.abs(w0 - b.W0) > small then b.W0, beam.Width0 = w0, w0 end
+	if not b.W1 or math.abs(w1 - b.W1) > small then b.W1, beam.Width1 = w1, w1 end
+	if not b.On then b.On, beam.Enabled = true, true end
 end
 
 ---------------------------------------------------------------- helpers, ropes, pets, carried monsters (TurretFx.Actors, Pets, Held)
 function Stage:Actor(prop: string, size: number?)
-	local a = Actors.New(propOf(self, prop), self.Item, self.Model:GetAttribute("Mutation") or "", (size or 1) * self.Scale)
+	local a = Actors.New(propOf(self, prop), self.Item, self.Model:GetAttribute("Mutation") or "", (size or 1) * self.Scale, self.Duty)
 	if a then self.Actors[a] = true end
 	return a
 end
@@ -363,7 +379,7 @@ function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Colo
 		return
 	end
 	if not r then
-		r = Actors.Rope()
+		r = Actors.Rope(self.Duty)
 		if not r then return end
 		self.Ropes[name] = r
 	end
@@ -372,7 +388,7 @@ function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Colo
 end
 
 function Stage:Pet(id: string)
-	local p = not self.Gone and Pets.New(id, self.Model:GetAttribute("Mutation"), self.Paint)
+	local p = not self.Gone and Pets.New(id, self.Model:GetAttribute("Mutation"), self.Paint, self.Duty)
 	if p then self.Pets[p] = true end
 	return p or nil
 end
@@ -422,9 +438,9 @@ function Stage:Echo(monster, ago: number, seconds: number, look): boolean
 end
 
 ---------------------------------------------------------------- every frame
--- What goes on whether it is seen or not: timers and plays.
+-- What goes on whether it is seen or not: timers and plays. rest: only the timers (nothing of it is posed in this frame).
 local going = {} -- the names of the plays of one frame
-function Stage:Time(now: number)
+function Stage:Time(now: number, rest: boolean?)
 	self.At = now
 	for i = #self.Timers, 1, -1 do
 		local e = self.Timers[i]
@@ -433,6 +449,7 @@ function Stage:Time(now: number)
 			e.Fn(self)
 		end
 	end
+	if rest then return end
 	-- (from a list: a play may start or stop others, and a table can't be given new keys while it is walked)
 	table.clear(going)
 	for name in pairs(self.Plays) do table.insert(going, name) end
@@ -452,8 +469,11 @@ function Stage:Time(now: number)
 end
 
 -- Where every group is now; the parts of those that moved go on the frame's list.
+-- (And nobody pays for what can't be seen: a group that is out of the picture or hidden, or that moved less than about a pixel.)
 function Stage:Pose(parts, cframes)
 	local hb = self.Hitbox.CFrame
+	local whole = Eye.Sees(hb.Position, self.Sphere) -- (any of the model at its place is in the picture)
+	local small = Eye.Small(hb.Position) * self.Duty.Coarse
 	for _, g in ipairs(self.List) do
 		local world
 		if g.To then
@@ -470,8 +490,21 @@ function Stage:Pose(parts, cframes)
 		-- (part sizes are written in steps of 6%, lengths of 3%)
 		local resize = f ~= was and (f <= 0.02 or f == 1 or was <= 0.02 or math.abs(f - was) > 0.06 * was)
 			or l ~= lWas and (l == 1 or math.abs(l - lWas) > (g.Long and 0.03 or 0.06) * lWas)
-		if world ~= g.Last or resize then
-			g.Last = world
+		local hidden = f <= 0.02
+		if hidden and g.Drawn <= 0.02 then continue end
+		if not hidden and not Eye.Sees(world.Position, g.Reach * math.max(f, l)) then
+			-- (one that swung or flew out of the picture isn't left hanging where it was seen last)
+			if g.EyeP and (whole or (g.EyeP - hb.Position).Magnitude > self.Sphere) then
+				Eye.Forget(g)
+				for _, p in ipairs(g.Parts) do
+					table.insert(parts, p)
+					table.insert(cframes, Kit.FAR)
+				end
+			end
+			continue
+		end
+		if resize then Eye.Forget(g) end
+		if Eye.Moved(g, world, g.Reach * math.max(f, l), small) then
 			if resize then
 				if not g.Built then
 					g.Built, g.Along = {}, {}

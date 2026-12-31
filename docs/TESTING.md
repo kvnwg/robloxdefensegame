@@ -1726,6 +1726,15 @@ Look: `docs/design-review/piloting/*.jpg`. Turrets from ADMIN > ITEMS.
 9. **Old and other new turrets** (no way of their own): E is first person exactly as before. The human cannonball too.
 10. How it feels (weight of the ball, timing of the toast, kicks, sounds, buzz) is for the user to judge.
 
+### Many turret shows at once (2026-12-31, D40)
+Look: `docs/design-review/castle/turrets/many-shows.jpg`, `many-shows-24.jpg`, `many-shows-phone.jpg`. Studio window in front (else it stops at 15 fps), wave 90 with AUTO WAVE, from ADMIN > ITEMS: Baby
+Volcano, Playtime, Haunted Organ, Star Bear, Moon Winch, Hornet Hive. Read RenderCPUFrameTime, PhysicsStepTimeMs, HeartbeatTimeMs (Stats) and TurretShowController (ScriptProfiler), not the frame time.
+1. The same fight with `TurretShow.Budget.Desktop` 900 and 100: the difference is what a moved part costs. Set 900 to what fits into about 3 ms, write it into `STUDIO.md`.
+2. The same in the phone emulator and on a real phone (500), and with Settings > Performance (400).
+3. Turn round fast in a fight: shows at the edge of the picture must be there at once (else `Eye.Wider` 1.12 -> 1.25). Shadows stay on the lane.
+4. The moon, the bear, the whale and the tower come one after another, never on the castle, never through turrets.
+5. Four players' turrets (24): walk away and back. You shouldn't see a show change.
+
 ### Piloting: the first four Rares (2026-12-31, D27)
 Look: `docs/design-review/piloting/fisherman-*.jpg`, `jack-*`, `hive-*`, `frog-*`. Steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. **The Fisherman:** hold with the ring on somebody: he hangs on the line. Swing him over the thick of them, let go: he lands on the others, wider the longer he hung. Nobody there: an old boot. A boss only
