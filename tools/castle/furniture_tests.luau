@@ -38,7 +38,7 @@ if mine(3) then
 	print("pieces")
 	local used = {}
 	for _, T in pairs(Data.Themes) do
-		for _, list in ipairs({ T.Hero, T.Key, T.Fill, T.Wall, T.Ceiling, T.Rug, T.Top or {} }) do
+		for _, list in ipairs({ T.Hero, T.Key, T.Fill, T.Wall, T.Ceiling, T.Rug, T.Top or {}, T.Spiral and T.Spiral.Pieces or {} }) do
 			for _, e in ipairs(list) do
 				local id = type(e) == "table" and e[1] or e
 				used[id] = true
@@ -319,7 +319,7 @@ local function check(room, theme, seed, name)
 		for _, t in ipairs(things) do
 			if t[4].Mount == "Floor" and not t[4].Flat and t[1].Side == nil and not t[1].On then island = true end
 		end
-		if island then table.remove(starts, 1) end -- (a table in the middle: the way goes round it)
+		if island or hx < Data.Keep.Small then table.remove(starts, 1) end -- (a table in the middle: the way goes round it; in a small room the ways meet beside it)
 		local r, solid = WAY / 2, {}
 		for _, t in ipairs(things) do
 			if not t[4].Flat and t[3][2] < high - E then solid[#solid + 1] = t[3] end
@@ -435,8 +435,7 @@ local function isHero(theme, id)
 	end
 	return false
 end
-print(("rooms of %.4g x %.4g x %.4g studs inside%s"):format(TODAY.Size.X - 2 * TODAY.Wall, TODAY.Size.Y - TODAY.Ground - TODAY.Floor, TODAY.Size.Z - 2 * TODAY.Wall,
-	require("./load_furniture").Standin and " (Data.CastleParts still has the small ones: stand-in)" or ""))
+print(("rooms of %.4g x %.4g x %.4g studs inside"):format(TODAY.Size.X - 2 * TODAY.Wall, TODAY.Size.Y - TODAY.Ground - TODAY.Floor, TODAY.Size.Z - 2 * TODAY.Wall))
 for t, theme in ipairs(CF.Themes(true)) do
 	if mine(t) then
 		local own, without, where = 0, 0, {}

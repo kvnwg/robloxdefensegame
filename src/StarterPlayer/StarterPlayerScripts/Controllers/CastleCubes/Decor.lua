@@ -1,4 +1,4 @@
--- CastleCubes.Decor: what stands and hangs in castle rooms (docs/design-review/castle/BUILD.md part D; user, 2026-12-31: "and
+-- CastleCubes.Decor: what stands and hangs in castle rooms, towers and gates (docs/design-review/castle/BUILD.md part D; user, 2026-12-31: "and
 -- also add furniture and decorations and stuff inside, voxel"). Which pieces a room has and what they are made of comes from
 -- Shared.Util.CastleFurniture; this only draws them, on this player's machine:
 --   Only in rooms near the camera (Data.CastleParts.Decor.Near), the nearest ones first, so far-off rooms cost nothing.
@@ -6,7 +6,7 @@
 --   piece's place * its attribute Off), else merged here (CastleCubes.Bake), else its boxes.
 --   When most of the cubes it stands on or hangs from are gone, it tumbles, breaks into a few cubes and is gone. When they are
 --   all back and nothing flies in any more, it drops in again.
---   Its Solid box stops this player only (a part of this machine; monsters are the server's).
+--   Its Solid box stops this player only (a part of this machine; monsters are the server's). In a gate nothing stops anybody.
 --   One soft light in the room the player stands in.
 -- Without the furniture module (or if it fails) rooms are empty; nothing else changes.
 --   Decor.Set(rec)            a part was drawn anew, or its Theme or Tier changed
@@ -29,7 +29,7 @@ local Decor = { Wake = nil :: any, Rooms = 0, Moving = 0 }
 local D = Data.Decor
 local rand = Random.new()
 
-local rooms = {} -- [rec] = { Rec, Pieces = nil | { pc }, Shown, Inside }
+local rooms = {} -- [rec] = { Rec, Pieces = nil | { pc }, Shown, Inside = Util.CastleParts.Inside of it, Key }
 local moving = {} -- { pc = , Kind = "fall" | "drop" | "sway", T }
 local toPlace = {} -- pieces to draw, a few a frame
 local drawn, watching = 0, false
@@ -64,8 +64,8 @@ local function ask(name: string, ...)
 end
 
 ---------------------------------------------------------------- one piece
--- pc = { Rec, Piece, CF = its place in the world, Cells = { { x, y, z } }, Found = { cube } of them once the part has its cubes,
---   State = "there" | "gone", Copy = { o }?, From, Solid }
+-- pc = { Rec, Piece, CF = its place in the world, Cells = { { x, y, z } } and Back = { CFrame, size }? = what holds it, Found = { cube }
+--   of that once the part has its cubes, State = "there" | "gone", Copy = { o }?, From, Solid, Soft = never solid }
 local function place(pc, cf: CFrame)
 	local rec = pc.Rec
 	if rec.Held or rec.Faded then cf = Pool.Away elseif rec.Drop ~= 0 then cf += Vector3.new(0, rec.Drop, 0) end
@@ -127,7 +127,7 @@ end
 
 local function solid(pc) -- players bump into it, once nobody stands there
 	local b = pc.Piece.Solid
-	if not b or pc.Solid or pc.State ~= "there" or pc.Moves == "drop" then return end
+	if not b or pc.Soft or pc.Solid or pc.State ~= "there" or pc.Moves == "drop" then return end
 	local cf, size = pc.CF * CFrame.new(b[1], b[2], b[3]), Vector3.new(b[4], b[5], b[6])
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -162,30 +162,23 @@ end
 -- What stands in a room is worked out over a few frames (Data.Bake.Slice seconds in each). false: the room went meanwhile
 local function furnish(room): boolean
 	local rec = room.Rec
-	local plan, m, ways = rec.Plan, rec.Model, room.Ways
-	local inside = ways and CastleParts.Inside(plan.Shape)
+	local plan, m = rec.Plan, rec.Model
 	local pieces, began = {}, os.clock()
-	if not inside then
-		room.Pieces = pieces
-		return true
-	end
 	local function pause() -- (Room calls it now and then)
 		if os.clock() - began > Data.Bake.Slice then
 			task.wait()
 			began = os.clock()
 		end
 	end
-	local style, tier = plan.Style, m:GetAttribute("Tier") or 1
-	local list = ask("Room", {
-		Size = inside.Size, Wall = inside.Wall, Floor = inside.Floor, Ground = inside.Ground, Window = inside.Window, Beams = inside.Beams,
-		Style = style, Tier = tier, Open = ways, Hatch = (ways.Hatch or ways.HatchBelow) and inside.HatchAt or nil, Pause = pause,
-	}, m:GetAttribute("Theme"), m:GetAttribute("Seed") or 0)
+	local wanted = table.clone(room.Inside)
+	wanted.Style, wanted.Tier, wanted.Pause = plan.Style, m:GetAttribute("Tier") or 1, pause
+	local list = ask("Room", wanted, m:GetAttribute("Theme"), m:GetAttribute("Seed") or 0)
 	for _, r in ipairs(list or {}) do
 		pause()
 		if rooms[rec] ~= room then return false end
 		local piece = ask("Piece", r.Id, r.Style, r.Tier)
 		if piece then
-			table.insert(pieces, { Rec = rec, Piece = piece, CF = rec.CF * r.CF, Cells = r.Cells or {}, State = "there" })
+			table.insert(pieces, { Rec = rec, Piece = piece, CF = rec.CF * r.CF, Cells = r.Cells or {}, Back = r.Back, Soft = r.Soft, State = "there" })
 		end
 	end
 	if rooms[rec] ~= room then return false end
@@ -201,6 +194,7 @@ local function held(pc): number -- the share of what it stands on or hangs from 
 	if pc.For ~= cubes then
 		pc.For, pc.Found = cubes, {}
 		for _, c in ipairs(pc.Cells) do table.insert(pc.Found, (cubes.At(c[1], c[2], c[3]))) end
+		if pc.Back then CastleParts.Within(cubes, pc.Back[1], pc.Back[2], pc.Found) end
 	end
 	local n = #pc.Found
 	if n == 0 then return pc.Rec.Count == pc.Rec.N and 1 or pc.Rec.Count / pc.Rec.N end
@@ -340,33 +334,26 @@ function Decor.Drop(rec)
 	rooms[rec] = nil
 end
 
--- The ways of a room as CastleFurniture wants them. nil: it can't furnish round those
-local function waysOf(rec)
-	local ways, n = rec.Ways, rec.Plan.Cells[1]
-	if rec.Plan.Shape ~= "Room" then return nil end
-	local out = {}
-	for _, d in ipairs(ways.Doors or {}) do
-		if d[2] ~= (n - Data.Build.Door.Width) // 2 then return nil end
-		out[d[1]] = true
+-- All that says what stands in a part, as one text: a part drawn anew with the same key keeps its furniture
+local function keyOf(rec, inside): string
+	local m = rec.Model
+	local list = { rec.Plan.Shape, rec.Plan.Style, tostring(m:GetAttribute("Tier")), tostring(m:GetAttribute("Theme")), tostring(m:GetAttribute("Seed")) }
+	for s, side in ipairs(inside.Openings) do
+		table.insert(list, inside.Flat and inside.Flat[s] and "flat" or "-")
+		for _, d in ipairs(side.Doors) do table.insert(list, ("%s%.2f,%.2f"):format(d.Walled and "x" or "d", d[1], d[2])) end
+		for _, w in ipairs(side.Windows) do table.insert(list, ("w%.2f,%.2f,%.2f,%.2f"):format(w[1], w[2], w[3], w[4])) end
 	end
-	for name, list in pairs({ Hatch = ways.Up or {}, HatchBelow = ways.Down or {} }) do
-		for _, h in ipairs(list) do
-			if h[1] ~= n - 2 - Data.Build.Hatch or h[2] ~= h[1] then return nil end
-			out[name] = true
-		end
-	end
-	return out
+	for _, h in ipairs(inside.Hatches) do table.insert(list, ("h%.2f,%.2f"):format(h[1], h[2])) end
+	return table.concat(list, "|")
 end
 
 function Decor.Set(rec)
-	local m = rec.Model
-	local ways = waysOf(rec)
-	local key = ways and table.concat({ rec.Plan.Style, tostring(m:GetAttribute("Tier")), tostring(m:GetAttribute("Theme")), tostring(m:GetAttribute("Seed")),
-		tostring(ways[1]), tostring(ways[2]), tostring(ways[3]), tostring(ways[4]), tostring(ways.Hatch), tostring(ways.HatchBelow) }, "|")
+	local inside = CastleParts.Inside(rec.Plan.Shape, rec.Plan.Style, rec.Model:GetAttribute("Seed") or 0, rec.Ways or {})
+	local key = inside and keyOf(rec, inside)
 	if key and rooms[rec] and rooms[rec].Key == key then return end -- (only what lies round it has changed)
 	Decor.Drop(rec)
 	if not key then return end
-	rooms[rec] = { Rec = rec, Shown = false, Key = key, Ways = ways }
+	rooms[rec] = { Rec = rec, Shown = false, Key = key, Inside = inside }
 	watch()
 end
 
