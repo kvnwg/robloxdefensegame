@@ -23,6 +23,7 @@ return {
 		Wait = 4, -- seconds until a part the server never sent is given up
 		Gap = 0.1, -- seconds between two requests (a little more than GameConfig.Castle.RequestGap)
 		Confirm = 3, -- seconds TAKE DOWN waits for the second press when more than one part comes down
+		Twice = 0.6, -- seconds after BUILD IT in which a second press isn't STOP
 		Pointer = 0.44, -- gamepad: the middle of the screen, this far down
 	},
 	Ghost = {
@@ -31,10 +32,15 @@ return {
 		-- where it can go it looks like the real thing in a green line, where it can't it is red all over
 		Good = { See = 0.22, Tint = 0.1, Fill = 0.93 }, -- how see-through it is, how much green is in its colours, Highlight.FillTransparency
 		Bad = { See = 0.3, Tint = 0.6, Fill = 0.75 },
+		Later = { See = 0.66, Tint = 0.45, Fill = 1 }, -- of a saved castle: there is no room for it yet (white, a thin line)
+		Other = { See = 0.78, Tint = 0.6, Fill = 0.94, Pale = 0.2, Line = 0.1, Slide = 0.16 }, -- what another player has in their hand, in that player's colour (Line: how see-through the line round it is; Slide: seconds, it comes in steps)
 		Door = 0.42, Reveal = 0.3, Open = 0.62, -- studs: how thick the frame of a doorway is, how far it stands out of the wall; how see-through the light in it is
 		Peg = 1.1, PegOut = 0.35, PegSee = 0.15, -- a mark for a turret (a small one, white): studs wide, studs thick its plate
 		Cross = 3, CrossThick = 0.55, -- the mark where there is no way
 	},
+	-- a saved castle over the place where it goes: its parts come up one after the other, and all of it swings round when it is turned
+	Design = { Each = 0.014, Swing = 0.26 }, -- seconds between two parts, of a turn
+	Hands = { Every = 0.12, Name = 19, TouchName = 15 }, -- what is in your hand goes to the others at most so often (seconds); how big a name is
 	Land = {
 		Drop = 5, Seconds = 0.16, Each = 0.035, -- studs a part drops, seconds it takes, seconds between two of a row
 		Squash = 0.07, Down = 0.05, Up = 0.12, -- how much it gives, seconds down and up again
@@ -46,7 +52,7 @@ return {
 	View = {
 		Zoom = { First = 58, Min = 14, Max = 150 }, Steps = { 30, 60, 110 }, -- studs from the point it flies round; Steps: gamepad, the right stick pressed
 		Pitch = { First = -34, Low = -4, High = -86 }, -- degrees
-		Fit = { Wide = 0.7, Up = 0.62, Down = 0.42 }, -- a castle that stands fits in this share of the screen when it opens (the shelf is below)
+		Fit = { Wide = 0.7, Up = 0.62, Down = 0.42, Saved = 0.46 }, -- a castle that stands fits in this share of the screen when it opens (the shelf is below); Saved: Up for a saved one (under the pin where the monsters come from)
 		Over = 4, -- studs the point lies over the ground, or over the floor one builds on
 		Reach = 115, -- studs from the map centre that point may go
 		Speed = 0.9, Slowest = 24, Fast = 2, -- how much of its distance it flies a second, studs a second at least, times with Shift
@@ -74,7 +80,12 @@ return {
 		Page = 7, Apart = 10, Stage = 4, -- pixels between that card and the others; the frame round an item's picture
 		-- each picture: which way it stands (degrees), from how high, how near
 		View = { Yaw = 205, Pitch = 24, Fov = 26, Fit = 0.8 },
-		Views = { Bridge = { Pitch = 14 }, Stairs = { Yaw = 235 } },
+		Views = { Room = { Fit = 0.98 }, Bridge = { Pitch = 14 }, Stairs = { Yaw = 235 } },
+	},
+	-- the third side of the shelf: the saved castles, three wide cards, each with a picture of its own parts
+	Saved = {
+		High = 124, Gap = 8, -- pixels: a card (a phone: as high as SAVE and the two small cards need); between two
+		View = { Yaw = 205, Pitch = 32, Fov = 24, Fit = 0.93 }, -- the picture: from where (degrees), how much of the card it may fill
 	},
 	Side = { Button = 52, TouchButton = 46, Tick = 78, TickTurn = 56, Size = 118 },
 	-- the castle's toughness (CastleToughUI): top right the best roll and its number, small on the STRUCTURES button
@@ -103,6 +114,8 @@ return {
 		Look = { "......##..", ".....####.", "....####..", "...####...", "..####....", ".####.....", "####......", "###......." },
 		Shield = { "##########", "##########", "####..####", "###....###", "###....###", ".###..###.", ".########.", "..######..", "....##...." },
 		Bag = { "...####...", "..##..##..", "..##..##..", ".########.", "##########", "##########", "##########", "##########", ".########." },
+		Save = { "....##....", "....##....", "....##....", ".########.", "..######..", "...####...", "....##....", "##......##", "##......##", "##########" },
+		Plus = { "...##...", "...##...", "...##...", "########", "########", "...##...", "...##...", "...##..." },
 		Castle = { "##.##.##", "##.##.##", "########", ".######.", ".######.", ".##..##.", ".##..##.", ".##..##." },
 	},
 	-- what is said (short; at the part it is about)
@@ -110,6 +123,9 @@ return {
 		Full = "Castle full: clear waves for more", -- (the long line of the server is for whoever has no number on the screen)
 		Fight = "Only between waves", Yours = "Someone else built that", Slow = "Try again",
 		Slots = "No slot left: take one back first", SlotsLeft = "SLOTS LEFT", PartsLeft = "PARTS LEFT", BagFull = "Your bag is full", -- (slots: the structure cap, GameConfig.Placement.Limits)
+		-- saved castles
+		Parts = "%d PARTS", Some = "%d OF %d", Save = "SAVE", Empty = "EMPTY", SaveOver = "SAVE OVER?", Build = "BUILD IT", Stop = "STOP", Stands = "BUILT", Sure = "SURE?",
+		NoSave = "Build something first", More = "%d more as the castle grows", InWay = "%d in the way come down", Pick = "Pick the one to save over", SomeNo = "%d find no room here", NoRoom = "No room for it here",
 		NoRolls = "ROLL RINGS, BELLS, ARCHES, FENCES AND BARRACKS", First = "ROLL STRUCTURES FOR MORE", Later = "%s AFTER THIS WAVE", Best = "BEST ROLL: %s",
 	},
 }

@@ -103,16 +103,12 @@ local function quick(t): number
 	return 1 + P.Quick * math.min(t.Row, P.QuickMost)
 end
 
-local function spot(t, p): Vector3
-	return t:Ground(t.Foot.X + p.X, t.Foot.Z + p.Y)
-end
-
 local function let(t, p, held)
 	local P = t.A.Pilot
 	local kind = PilotMath.Timing(held, P.Timing, quick(t))
 	local golden = kind == "Golden"
 	t.Row = golden and t.Row + 1 or 0
-	local at, near = spot(t, p), {}
+	local at, near = p:Spot(t), {}
 	for _, m in ipairs(t:Seen()) do
 		local dx, dz = m.Position.X - at.X, m.Position.Z - at.Z
 		if dx * dx + dz * dz <= P.Snap * P.Snap then table.insert(near, m) end
@@ -133,7 +129,7 @@ function Pilot.Release(t, p, _, held)
 end
 
 function Pilot.Step(t, p, now)
-	t:Aim(spot(t, p))
+	t:Aim(p:Spot(t))
 	if p.Held and (now - p.HeldAt) * quick(t) >= t.A.Pilot.Burnt then -- forgotten: it pops by itself
 		p.Held = false
 		let(t, p, now - p.HeldAt)

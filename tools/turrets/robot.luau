@@ -2,7 +2,7 @@
 -- robot.luau: a robot that pilots a turret its own way (docs/design-review/piloting/PLAN.md): what a player's hands would do, for the bench,
 -- pilot_tests and the films. A brain looks at the real server's monsters and says where it wants the pointer and whether it holds the button.
 --   local Robot = require("./robot")
---   local think = Robot.Brain(W, obj, "Idle" | "Average" | "Perfect", seed) ; think(now, dt) -> { X, Y, Down } or nil (hands in the lap)
+--   local think = Robot.Brain(W, obj, "Idle" | "Average" | "Perfect", seed) ; think(now, dt) -> { X, Y, Down, Since } or nil (hands in the lap)
 --   local r = Robot.On(W, obj, how, { Lag = 0.06, Seed }) -> gets on (without ManningService); r.Step(dt), r.Off(), r.Pilot
 -- Average = a player who is all right at it: reacts late, aims a bit off, times it so-so.
 local Robot = {}
@@ -196,6 +196,217 @@ function Brains.TubeMan(W, obj, how, rng)
 	end
 end
 
+-- backs up until the ring lies at the near edge of the thickest crowd
+function Brains.RockGoat(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local yaw, look, down, till, hold = nil, 0, false, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look then
+			look = now + (perfect and 0.1 or 0.4)
+			-- the way with the most of them on it: far ones get a bigger boulder
+			local list, best = t:Seen(), 0
+			for i = 1, #list, math.max(1, #list // 24) do
+				local a = list[i].Position
+				local dx, dz = a.X - t.Foot.X, a.Z - t.Foot.Z
+				local d = math.sqrt(dx * dx + dz * dz)
+				local u = math.clamp((d - 2 - P.Near) / (t.Range - P.Near), 0, 1)
+				if d > 1 then
+					local n, r, roll = 0, P.Radius + (P.RadiusMost - P.Radius) * u, P.Roll + (P.RollMost - P.Roll) * u
+					for _, b in ipairs(list) do
+						local ex, ez = b.Position.X - t.Foot.X, b.Position.Z - t.Foot.Z
+						local on, off = (ex * dx + ez * dz) / d, math.abs(ex * dz - ez * dx) / d
+						if on > d - 3 and on < d + roll and off < r + b.Radius then n += 1 end
+					end
+					if n > best then
+						best, hold = n, u * P.RunUp
+						yaw = M.Yaw(W.V3(dx, 0, dz)) + (perfect and 0 or 0.3 * (rng:NextNumber() - 0.5))
+						if not perfect then hold += 0.7 * (rng:NextNumber() - 0.5) end
+					end
+				end
+			end
+		end
+		if not yaw then return nil end
+		if down then
+			if now >= till + math.max(hold, 0.1) then down, till = false, now + P.Next + (perfect and 0.05 or 0.1 + 0.4 * rng:NextNumber()) end
+		elseif now >= till then
+			down, till = true, now
+		end
+		return { X = yaw, Y = 0, Down = down }
+	end
+end
+
+-- pool: which one to hit, and on which side of it, so that it flies into the thickest of the others
+function Brains.SpringGlove(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local yaw, look, nextAt, upAt = nil, 0, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look then
+			look = now + (perfect and 0.05 or 0.45)
+			local list, best = t:Seen(), -1
+			-- (an average one just goes for the crowd: the side it hits them on is luck)
+			local x, z = nil, nil
+			if not perfect then x, z = thick(list, 7) end
+			if x then yaw = M.Yaw(W.V3(x - t.Foot.X, 0, z - t.Foot.Z)) end
+			for i = 1, perfect and #list or 0, math.max(1, #list // 20) do
+				local a = list[i]
+				local dx, dz = a.Position.X - t.Foot.X, a.Position.Z - t.Foot.Z
+				local d = math.sqrt(dx * dx + dz * dz)
+				for s = -0.8, 0.8, 0.4 do
+					local want = M.Yaw(W.V3(dx, 0, dz)) + math.atan2(s * a.Radius, math.max(d, 1))
+					local dir = M.Dir(want)
+					local m, side = M.First(list, t.Foot.X, t.Foot.Z, dir, t.Range, P.Slack)
+					if m then
+						local way, n = M.Carom(dir, side, P.Side), 0
+						local far = m.Radius >= P.Heavy and 0 or P.Throw
+						local x, z = m.Position.X + way.X * far, m.Position.Z + way.Z * far
+						if far == 0 then n = 3 end
+						for _, b in ipairs(list) do
+							if b ~= m and (b.Position.X - x) ^ 2 + (b.Position.Z - z) ^ 2 <= (P.Crash + b.Radius) ^ 2 then n += 1 end
+						end
+						if n > best then best, yaw = n, want end
+					end
+				end
+			end
+			if yaw and not perfect then yaw += 0.35 * (rng:NextNumber() - 0.5) end
+		end
+		if not yaw then return nil end
+		if now >= nextAt and #t:Seen() > 0 then
+			nextAt, upAt = now + P.Next + (perfect and 0.02 or 0.35 * rng:NextNumber()), now + 0.08
+		end
+		return { X = yaw, Y = 0, Down = now < upAt }
+	end
+end
+
+-- greed: the trap goes where they are about to be; an average one lets go too soon or too late
+function Brains.Mousetrap(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, look, down, since, best, hold, nextAt = nil, nil, 0, false, 0, 0, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look and not down then
+			look = now + (perfect and 0.1 or 0.4)
+			local bx, bz = thick(t:Seen(), P.Radius + 1)
+			if bx then
+				local off = perfect and 0 or 11
+				x, z = bx - t.Foot.X + off * (rng:NextNumber() - 0.5), bz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then return nil end
+		if down then
+			local trap = t.Trap and t.Trap.By and t.Trap
+			local n = trap and now >= trap.Down and #t:Near(trap.At, P.Radius) or 0
+			best = math.max(best, n)
+			local enough = n >= P.Full or trap and trap.Cheese < 0.12 or n < best
+			if perfect and (now - since > 0.35 and enough or now - since > 1.5) or not perfect and now - since > hold then
+				down, nextAt = false, now + (perfect and 0.1 or 0.2 + 0.4 * rng:NextNumber())
+			end
+		elseif now >= nextAt and #t:Seen() > 0 then
+			down, since, best, hold = true, now, 0, 0.3 + 1.8 * rng:NextNumber()
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
+-- a tower of logs: a press as the one on the hook comes past the middle; an average one is up to 0.15 s off
+function Brains.LogRoller(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local yaw, look, upAt, hung, at = nil, 0, 0, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.5)
+			local x, z = thick(t:Seen(), 8)
+			if x then yaw = M.Yaw(W.V3(x - t.Foot.X, 0, z - t.Foot.Z)) + (perfect and 0 or 0.3 * (rng:NextNumber() - 0.5)) end
+		end
+		if not yaw then return nil end
+		if not t.Hung then return { X = yaw, Y = 0, Down = now % 1 < 0.1 } end -- (the first press wakes the crane)
+		if t.Hung ~= hung then
+			hung = t.Hung
+			local n = #t.Pile + 1
+			local round = P.Swing[1] + (P.Swing[2] - P.Swing[1]) * (n - 1) / (P.Logs - 1)
+			at = round * (perfect and 0.25 or 0.25 + (rng:NextNumber() < 0.4 and 0.5 or 0)) + (perfect and 0.01 or 0.16) * (rng:NextNumber() + rng:NextNumber() - 1)
+		end
+		local since = now - t.Hung
+		if not t.Goes and since >= at and now > upAt then upAt = now + 0.08 end
+		return { X = yaw, Y = 0, Down = now < upAt, Since = since }
+	end
+end
+
+-- keeps the fire: lets go when it is hot enough; an average one is late both ways and doesn't always follow the crowd
+function Brains.PopcornPot(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, look, down, nextAt, lo, hi = nil, nil, 0, false, 0, 0.63, 0.7
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look then
+			look = now + (perfect and 0.12 or 0.6)
+			local bx, bz = thick(t:Seen(), 6)
+			if bx then
+				local off = perfect and 0 or 7
+				x, z = bx - t.Foot.X + off * (rng:NextNumber() - 0.5), bz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then return nil end
+		local heat = t.Heat or P.After
+		if now >= nextAt and (down and heat > hi or not down and heat < lo) then
+			down, nextAt = not down, now + (perfect and 0.05 or 0.25)
+			if not perfect then lo, hi = 0.35 + 0.35 * rng:NextNumber(), 0.62 + 0.28 * rng:NextNumber() end
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
+-- joins the dots: the next banana where most of them are on the way there; an average one looks at few places and is late now and then
+function Brains.BananaMonkey(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, nextAt, down, had, late = nil, nil, 0, false, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, S = t.A.Pilot, t.Surf
+		if down then
+			down, nextAt = false, now + (perfect and 0.15 or 0.25)
+		elseif now >= nextAt then
+			local from
+			if not S then
+				local bx, bz = thick(t:Seen(), P.Splat + 1)
+				if bx then x, z, down = bx - t.Foot.X, bz - t.Foot.Z, true end
+			elseif S.Phase ~= "Home" and #S.Queue == 0 then
+				if had ~= S.N .. S.Phase then had, late = S.N .. S.Phase, now + (perfect and 0 or (S.Phase == "Out" and 0.9 or 0.35) * rng:NextNumber()) end
+				if S.Phase == "Out" and now >= late or S.Phase ~= "Out" and S.Till - now < (perfect and 0.3 or 0.1) and now >= late then
+					from = S.Way and S.Phase ~= "Out" and S.Way[#S.Way] or S.At
+				end
+			end
+			if from then
+				local best = -1
+				for i = 1, perfect and 32 or 5 do
+					local a, r = rng:NextNumber() * 6.28, 9 + 9 * rng:NextNumber()
+					local to = from + W.V3(math.cos(a) * r, 0, math.sin(a) * r)
+					local n = (to - t.Foot).Magnitude < t.Range and (t.Range > 0) and #t:Along(from, to, P.Wide) or -1
+					if n > best then best, x, z, down = n, to.X - t.Foot.X, to.Z - t.Foot.Z, true end
+				end
+			end
+		end
+		if not x then return nil end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 -- casts at the crowd, waits till it hangs high, puts it down where most of them are
 function Brains.TheFisherman(W, obj, how, rng)
 	local perfect = how == "Perfect"
@@ -340,6 +551,78 @@ function Brains.FrogKing(W, obj, how, rng)
 	end
 end
 
+-- a flail: a small circle in the middle of them, about as quick as it swings by itself, and home when they stand in between or it runs down
+function Brains.GiantYoYo(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local look, cx, cz, since, letAt, wide, quick = 0, nil, nil, 0, 0, 5, 5
+	local down = false
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, F = t.A.Pilot, t.Fling
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.7)
+			local bx, bz = thick(t:Seen(), 9)
+			if bx then
+				bx, bz = bx - t.Foot.X, bz - t.Foot.Z
+				if not perfect then bx, bz = bx + 5 * (rng:NextNumber() - 0.5), bz + 5 * (rng:NextNumber() - 0.5) end
+				local k = cx and (perfect and 0.4 or 0.5) or 1
+				cx, cz = (cx or 0) + (bx - (cx or 0)) * k, (cz or 0) + (bz - (cz or 0)) * k
+			end
+		end
+		if not cx then return nil end
+		if not down and not F and now >= since then
+			down, since = true, now
+			letAt = nil
+			wide, quick = perfect and 5 or 2.5 + 2.5 * rng:NextNumber(), perfect and 5.6 or 3.8 + 2.6 * rng:NextNumber()
+		elseif down and F and not F.Home and now > F.From then
+			letAt = letAt or now + (perfect and P.Last - 0.35 or 2 + 3.4 * rng:NextNumber())
+			if now >= letAt or now > F.From + P.Last - 1.2 and perfect and #t:Along(F.At, F.Foot, 7) >= P.Full then down, since = false, now + (perfect and 0.05 or 0.35) end
+		elseif down and F and F.Home then
+			down, since = false, now + (perfect and 0.05 or 0.5)
+		end
+		local a = now * quick
+		return { X = cx + math.cos(a) * wide, Y = cz + math.sin(a) * wide, Down = down }
+	end
+end
+
+-- draws a line of corn through the thick of them, where they will be in a second, and presses again when they stand in the eggs
+function Brains.ChickenCoop(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local a, b, from, till, down, wait = nil, nil, 0, 0, false, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, L = t.A.Pilot, t.Trail
+		if down then
+			local k = math.clamp((now - from) / (till - from), 0, 1)
+			if now >= till + 0.07 then down, wait = false, now + (perfect and 0.3 or 0.5 + 0.9 * rng:NextNumber()) end
+			local at = a:Lerp(b, k)
+			return { X = at.X - t.Foot.X, Y = at.Z - t.Foot.Z, Down = down }
+		end
+		if now < wait or t.Want then return a and { X = b.X - t.Foot.X, Y = b.Z - t.Foot.Z, Down = false } or nil end
+		if L and not L.Went and now < L.Laid + (perfect and 0.35 or 0.1) then return b and { X = b.X - t.Foot.X, Y = b.Z - t.Foot.Z, Down = false } or nil end
+		local list = t:Seen()
+		local bx, bz = thick(list, 10)
+		if not bx then return nil end
+		-- they walk on meanwhile, towards the turret
+		local mid = W.V3(bx, 0, bz)
+		local on = W.V3(t.Foot.X, 0, t.Foot.Z) - mid
+		mid += on.Magnitude > 1 and on.Unit * math.min((perfect and 6 or 3) + 3 * rng:NextNumber(), on.Magnitude * 0.4) or on * 0
+		local long = (P.Most - 1) * P.Gap * (perfect and 1 or 0.6 + 0.3 * rng:NextNumber()) / 2
+		local best = -1
+		for i = 1, perfect and 12 or 2 do
+			local w = (i + rng:NextNumber()) / (perfect and 12 or 2) * math.pi
+			local d = W.V3(math.cos(w), 0, math.sin(w)) * long
+			local n = #t:Along(mid - d, mid + d, 2 * P.Radius)
+			if n > best then best, a, b = n, mid - d, mid + d end
+		end
+		if not perfect then a += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 6 end
+		down, from, till = true, now + 0.05, now + 0.05 + (perfect and 0.35 or 0.6)
+		return { X = a.X - t.Foot.X, Y = a.Z - t.Foot.Z, Down = true }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))
@@ -357,7 +640,7 @@ function Robot.Hands(W, player, think, lag)
 				was = h.Down
 				n += 1
 				if was then downAt = now end
-				table.insert(wire, { At = now + lag, Name = "ManButton", was, n, h.X, h.Y, not was and now - downAt or nil })
+				table.insert(wire, { At = now + lag, Name = "ManButton", was, n, h.X, h.Y, was and h.Since or not was and now - downAt or nil })
 			end
 			if now >= nextSend and (not last or last.X ~= h.X or last.Y ~= h.Y) then
 				nextSend, last = now + SEND, h

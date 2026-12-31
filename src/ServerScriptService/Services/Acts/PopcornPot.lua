@@ -1,13 +1,18 @@
 -- Popcorn Pot (Shared.Turrets.PopcornPot): throws a handful of kernels, each at the feet of one of the crowd. Then they pop one
 -- after another, the one with the most monsters round it first; the more monsters round the handful, the quicker.
--- Shows: Toss(handful number, seconds in the air, where each lands); Pop(handful number, which, monsters it hit); a handful
+-- Piloted (Act.Pilot): the pilot keeps the heat (Util.PilotMath Heat) and it rains where they point, a handful every Rain seconds; each kernel pops as
+-- it lands.
+-- Shows: Rain(seconds in the air, where each lands, heat 0 to 1, did it burn); Toss(handful number, seconds in the air, where each lands); Pop(handful number, which, monsters it hit); a handful
 --   still lying there after its time pops all at once.
-local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
+local RS = game:GetService("ReplicatedStorage")
+local ActAim = require(RS.Shared.Util.ActAim)
+local PilotMath = require(RS.Shared.Util.PilotMath)
 local V3 = Vector3.new
 local PopcornPot = {}
 
 function PopcornPot.Start(t)
 	t.Hands, t.Made = {}, 0
+	t.Rains = {}
 end
 
 function PopcornPot.Act(t, now)
@@ -37,6 +42,11 @@ end
 
 function PopcornPot.Step(t, now)
 	local A = t.A
+	while t.Rains[1] and now >= t.Rains[1].Down do
+		local rain = table.remove(t.Rains, 1)
+		for _, at in ipairs(rain.Points) do t:Blast(at, A.Pilot.Pop, rain.Shot.Total / #rain.Points, { Shot = rain.Shot }) end
+		t:Done(rain.Shot)
+	end
 	for i = #t.Hands, 1, -1 do
 		local hand = t.Hands[i]
 		if now >= hand.Next then
@@ -62,6 +72,59 @@ function PopcornPot.Step(t, now)
 				table.remove(t.Hands, i)
 			end
 		end
+	end
+end
+
+---------------------------------------------------------------- piloted
+local Pilot = {}
+PopcornPot.Pilot = Pilot
+
+function Pilot.Start(t)
+	t.Flame, t.Heat, t.NextRain = 0, t.A.Pilot.After, 0
+end
+
+-- a handful comes down round the pointer: at the feet of those in the ring first
+local function rain(t, p, now, burnt: boolean)
+	local P = t.A.Pilot
+	local spot = p:Spot(t)
+	local good = t.Heat >= P.Good[1]
+	local wide = burnt and P.Ring[2] or P.Ring[1] + (P.Ring[2] - P.Ring[1]) * t.Heat
+	local n = P.Drops[burnt and 3 or good and 2 or 1]
+	local crowd = t:Near(spot, wide)
+	local points = {}
+	local from = t.Rng:NextInteger(1, math.max(#crowd, 1))
+	for i = 1, n do
+		local at
+		if not burnt and i <= #crowd then
+			at = ActAim.Lead(crowd[(from + i - 2) % #crowd + 1], P.Fly)
+		else
+			local a, r = t.Rng:NextNumber() * 6.28, wide * math.sqrt(t.Rng:NextNumber())
+			at = spot + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		end
+		points[i] = t:Ground(at.X, at.Z)
+	end
+	t:Show("Rain", P.Fly, points, math.floor(t.Heat * 100 + 0.5) / 100, burnt)
+	table.insert(t.Rains, { Down = now + P.Fly, Points = points, Shot = t:Shot(t:Budget(p:Due(t))) })
+	t.NextRain = now + P.Rain
+	if burnt then
+		p:Score(0, P.Score.Burnt)
+	else
+		-- how near to the gold it is, and whom it rains on
+		local off = math.max(P.Good[1] - t.Heat, t.Heat - P.Good[2], 0)
+		local well = math.max(1 - off / 0.25, 0) * math.min(#crowd / math.clamp(#t:Seen(), 1, P.Full), 1)
+		p:Score(well, well >= p.Skill and P.Score.Good or P.Score.Bad)
+	end
+end
+
+function Pilot.Step(t, p, now, dt)
+	local P = t.A.Pilot
+	t:Aim(p:Spot(t))
+	t.Flame, t.Heat = PilotMath.Heat(t.Flame, t.Heat, p.Held, dt, P.Heat)
+	if t.Heat >= P.Burns then
+		rain(t, p, now, true)
+		t.Flame, t.Heat = 0, P.After
+	elseif now >= t.NextRain then
+		rain(t, p, now, false)
 	end
 end
 

@@ -76,22 +76,7 @@ local function overlap(a0, a1, b0, b1) return math.max(0, math.min(a1, b1) - mat
 
 ---------------------------------------------------------------- SIDES
 
--- the cells along a world side of the part that a doorway may take, or nil
-local function doorRange(part, side)
-	local S = B.Shapes[part.Shape]
-	local own = Grid.LocalSide(side, part.Turn)
-	local r = S.Doors and S.Doors[own]
-	if not r then return nil end
-	local w, d = S.Cells[1], S.Cells[3]
-	local function point(a)
-		local x, z = a, a
-		if own == 1 then z = 0 elseif own == 3 then z = d elseif own == 2 then x = w else x = 0 end
-		local wx, wz = Grid.ToWorld(part, x, z)
-		return (side == 1 or side == 3) and wx or wz
-	end
-	local a, b = point(r[1]), point(r[2])
-	return math.min(a, b), math.max(a, b)
-end
+local doorRange = Grid.DoorRange
 
 local function isEnd(part, side)
 	local S = B.Shapes[part.Shape]
