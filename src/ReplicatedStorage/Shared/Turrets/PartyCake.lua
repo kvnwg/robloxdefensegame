@@ -24,7 +24,7 @@ return {
 		-- piloted: everybody gets a party hat, and every hat gets a candle (Services.Acts.PartyCake .Pilot, Controllers.TurretPilots.PartyCake)
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "SWEEP", Button = "HATS", Hold = true },
-			Crowd = 1.1,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.18,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 3.2, Y = 0, Z = 1.8 },
 			Word = { X = 0.5, Y = 0.3 },
 			Hats = { 8, 20 },     -- so many in a stack in its first wave, and with all its candles
@@ -36,9 +36,9 @@ return {
 			Lead = 0.12, Gap = 0.075, Fly = 0.75, -- let go: seconds to the first rocket, between two of them, in the air
 			Again = 0.3,          -- seconds until the next stack is there
 			Most = 5, Fill = 1.6, -- seconds of DPS it can save up for one go, and how many a second
-			Strict = 1.5, Score = 0.4, -- how good: the share of the hats that you gave away, to that power; how much a go counts
+			Strict = 2.6, Score = 0.4, -- how good: the share of the hats that you gave away, to that power; how much a go counts
 			Glide = { 34, 46 },
-			Camera = { Back = 9, Up = 12.5, Side = -6, Low = -89, High = 89, Fov = 56, Turn = 1.4, Loose = 14, See = 0.9 },
+			Camera = { Back = 5.5, Up = 13, Side = -7.5, Low = -89, High = 89, Fov = 48, Turn = 1.6, Loose = 11, See = 1 },
 		},
 	},
 }

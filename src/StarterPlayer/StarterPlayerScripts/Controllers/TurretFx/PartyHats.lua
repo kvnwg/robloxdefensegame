@@ -15,9 +15,10 @@ local PALE = { hex("ffc9bf"), hex("cfe7ff"), hex("e2ccff"), hex("ffe39a"), hex("
 local CREAM, GOLD = hex("fff6e6"), hex("ffd257")
 local DROP = 0.2     -- seconds from the stack onto a head
 local HIGH = 1.55    -- a hat's height, 1 = as wide as it is from the middle to the rim
-local NEST = 0.36    -- so much of a hat shows under the next one in the stack
-local HANG = 1.7     -- studs the lowest one hangs over the ground
-local SIZE = 1.25    -- in the stack
+local NEST = 0.52    -- so much of a hat shows under the next one in the stack
+local TALL = 9       -- studs the stack is high at most (then they sit closer)
+local HANG = 5.4     -- studs the lowest one hangs over the ground: over their heads
+local SIZE = 1.7     -- in the stack
 local GRAVITY = 60
 
 local PartyHats = {}
@@ -44,7 +45,7 @@ function PartyHats.Stack(s, at, first, last)
 			s.Tower[i] = nil
 		end
 	end
-	s.TowerAt, s.TowerFirst, s.TowerLast = at, first, last
+	s.TowerAt, s.TowerFirst, s.TowerLast, s.TowerN = at, first, last, last
 	if not at then return end
 	for i = first, last do
 		if not s.Tower[i] then
@@ -91,13 +92,14 @@ function PartyHats.Step(s, dt: number, now: number)
 	-- the stack: the lowest one hangs from your hand, every other one goes after the one under it
 	if s.Tower and s.TowerAt then
 		local under, n = nil, 0
+		local step = math.min(NEST * HIGH * SIZE, TALL / math.max(s.TowerN or 1, 1))
 		for i = s.TowerFirst, s.TowerLast do
 			local h = s.Tower[i]
 			if h and now >= h.T0 then
 				n += 1
 				local to = under and under.P or s.TowerAt
 				local k = 1 - math.exp(-(under and 26 or 40) * dt)
-				local up = s.TowerAt.Y + HANG + (n - 1) * NEST * HIGH * SIZE + 0.18 * sin(now * 5)
+				local up = s.TowerAt.Y + HANG + (n - 1) * step + 0.18 * sin(now * 5)
 				h.P = V3(h.P.X + (to.X - h.P.X) * k, h.P.Y + (up - h.P.Y) * (1 - math.exp(-16 * dt)), h.P.Z + (to.Z - h.P.Z) * k)
 				-- (it leans the way the stack does)
 				local lean = under and h.P - under.P or V3(0, 1, 0)
