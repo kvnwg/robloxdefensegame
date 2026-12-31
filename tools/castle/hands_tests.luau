@@ -110,10 +110,11 @@ local b = mid(group())
 C.Step(1)
 local c = mid(group())
 check("it slides there", b.X > a.X + 0.5 and b.X < c.X - 0.5 and math.abs(c.X - a.X - 22.5) < 0.01, ("%.2f %.2f %.2f"):format(a.X, b.X, c.X))
-local still = #group()
+local function bulk() local n = 0 for _, p in ipairs(group()) do n += p.Size.X * p.Size.Y * p.Size.Z end return n end -- (not how many boxes: the sketches of two shapes can have as many)
+local still = bulk()
 S.CS:Hand(friend, Hand.Write({ { Shape = "TowerRound", X = 10, Z = 0, Level = 0, Turn = 0 } }))
 C.Step(0.3)
-check("another shape", #group() > 0 and #group() ~= still)
+check("another shape", #group() > 0 and math.abs(bulk() - still) > 1)
 local row = {}
 for i = 0, 7 do row[i + 1] = { Shape = "Wall", X = i * 8 - 28, Z = 0, Level = 0, Turn = 0 } end
 S.CS:Hand(friend, Hand.Write(row))
