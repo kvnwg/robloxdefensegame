@@ -11,7 +11,7 @@
 --
 -- It works for SECONDS at most and then says how many looks are left: run it again until it says "all baked". Looks that are
 -- there and haven't changed are skipped (attribute Sum), looks no piece has any more are removed. Nothing else is left behind.
--- Start over: delete ReplicatedStorage.CastleFurniture. All looks together are many (about 1,600): try MOST = 100 first and see
+-- Start over: delete ReplicatedStorage.CastleFurniture. All looks together are many (1,668): try MOST = 100 first and see
 -- how long it takes and how much bigger the place gets. Looks that STYLES, RANKS or MOST leave out stay as they are.
 local SECONDS = 60 -- a run (the MCP gives up on a long one)
 local STYLES = nil -- nil = all, or { Timber = true, Stone = true }

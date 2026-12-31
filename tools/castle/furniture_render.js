@@ -5,7 +5,7 @@
 //   ... rooms.json rooms out.jpg [columns] [cell px]      rooms cut open, from above at an angle
 //   ... rooms.json inside out.jpg [columns] [cell px]     from the eyes of a player who stands in the door
 //   ... sheet.json sheet out.jpg                          several of them on one sheet: { w, h, tiles: [{ file, n, mode, x, y, w, h, half,
-//       cut, men: [[x, z, turn]], eye: [x, y, z, x, y, z], label }], texts: [{ x, y, w, size, html }] }
+//       men: [[x, z, turn]], eye: [x, y, z, x, y, z], label }], texts: [{ x, y, w, size, html }] }
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [root, json, mode, out, cols = 10, cell = 220] = process.argv.slice(2);
 const page = `<!doctype html><meta charset=utf8><style>body{margin:0;background:#efe9dc;font:600 15px 'DejaVu Sans',sans-serif;color:#2b2533}#l{position:absolute;inset:0}#l div{position:absolute;text-align:center;white-space:nowrap}canvas{display:block}</style><div id=l></div><script type=importmap>{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script><script type=module>
