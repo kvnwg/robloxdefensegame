@@ -50,6 +50,7 @@ function Show.On.Hop(s, at, meal, go)
 	s.Hole = s:Actor("Big")
 	local d = V3(s.Hitbox.Position.X - at.X, 0, s.Hitbox.Position.Z - at.Z)
 	local size = s.A.Size[meal]
+	if s.Hole then s.Hole.Clear = { At = V3(0, 0, 0), R = size + 6 } end -- (whoever stands in the lane under it still sees the fight)
 	-- it hangs high over them, and never nearer than FAR to the castle: from your wall you see them under it
 	local out = d.Magnitude > 0.5 and -d.Unit or V3(0, 0, -1)
 	local over = at + UP * (size + 9) + out * math.max(FAR - d.Magnitude, 0)

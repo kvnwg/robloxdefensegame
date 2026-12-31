@@ -43,6 +43,7 @@ return {
 		Sit = 0.62, SitUpright = 0.72, -- how far it lowers itself to sit, x the length of its legs
 		Step = 0.05,             -- its size is written again when it changed by this much
 		Far = 340,               -- studs from the camera: not drawn past it
+		Clear = 6,               -- whoever is closer to it than this sees through it
 	},
 
 	-- the running lamps on the foot of a Mythic or rarer turret (TurretKit:Trim)

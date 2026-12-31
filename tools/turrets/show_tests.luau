@@ -442,6 +442,7 @@ do
 		for i, high in ipairs(BY_WAVE[id] and { 9, 0, 9, 9 } or { 9, 0, 9 }) do
 			local step, R = Replay(W, id, { Height = high, Mobs = i == 3 and 1 or 30, Boss = i == 3, Health = i == 4 and 8 or nil, Next = i == 4 and 18 / BY_WAVE[id] or nil })
 			local most, limit, t0 = 0, 0, W.Now
+			local away = false
 			local busy, moved = 0, W.Moved -- (the most parts moved in one frame)
 			run(18, function()
 				busy, moved = math.max(busy, W.Moved - moved), W.Moved
@@ -451,6 +452,10 @@ do
 					most, limit = math.max(most, d), l
 				end
 				step(1 / 60)
+				if i == 2 and not WHERE[id] and (R.Now > 7 and R.Now < 8.5) ~= away then -- (and what if you look the other way in the middle of it)
+					away = not away
+					W.Camera.CFrame *= roblox.CFrame.Angles(0, math.pi, 0)
+				end
 			end)
 			local n = 0
 			for name, times in pairs(R.Got) do

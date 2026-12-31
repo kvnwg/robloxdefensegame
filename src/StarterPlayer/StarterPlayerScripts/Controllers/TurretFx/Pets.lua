@@ -63,7 +63,7 @@ function Pets.New(id: string, mutation: string?, paint)
 	local size = hi - lo
 	local p = setmetatable({ Id = id, Model = m, Root = root, Name = made:GetAttribute("BossName") or id, Lo = lo, Mid = (lo + hi) / 2,
 		Fit = fit(size), Extent = size, Real = size.Y, Scale0 = m:GetScale(), Drawn = 0, Parts = n,
-		Size = 1, Run = 0, Go = 0, Sit = 0, Paws = 0, Nod = 0, Turn = 0, Wag = 0, Limp = 0, Joints = {}, T0 = Kit.Clock() }, Pets)
+		Size = 1, Run = 0, Go = 0, Sit = 0, Paws = 0, Nod = 0, Turn = 0, Wag = 0, Limp = 0, Joints = {}, Seen = {}, T0 = Kit.Clock() }, Pets)
 	-- its joints, from the root outwards
 	local byPart, list = {}, {}
 	for _, d in ipairs(m:GetDescendants()) do
@@ -114,6 +114,7 @@ function Pets.New(id: string, mutation: string?, paint)
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
 			if d.Transparency < 1 then
+				table.insert(p.Seen, d)
 				if paint then d.Color = paint(d.Color) end
 				ItemModels.TintPart(d, mutation or "")
 			end
@@ -220,11 +221,25 @@ function Pets.Solve(p): (CFrame, CFrame)
 	return neck, neck * n.T
 end
 
+-- Whoever stands right beside it sees through it (as with a.Clear in TurretFx.Actors): a boss as big as it was runs over the lane, and
+-- you may stand there.
+local function clearer(p, eye: Vector3)
+	local e = p.Extent
+	local r = math.max(e.X, e.Y, e.Z) * p.Drawn * 0.5 + Cfg.Clear
+	local away = (p.At * (p.Mid * p.Drawn) - eye).Magnitude
+	local k = math.floor(math.clamp((r - away) / (r * 0.3), 0, 1) * 8 + 0.5) / 8 * 0.82
+	if k == (p.Through or 0) then return end
+	p.Through = k
+	for _, d in ipairs(p.Seen) do d.LocalTransparencyModifier = k end
+end
+
 function Pets.Step(parts, cframes)
+	local eye = workspace.CurrentCamera.CFrame.Position
 	for p in pairs(live) do
 		local near = p.CF and Kit.Near(p.CF.Position, Cfg.Far)
 		if near then
 			if not p.Fresh then p:Solve() end
+			clearer(p, eye)
 			for _, j in ipairs(p.Joints) do
 				if j.Was ~= j.T then
 					j.Was = j.T
