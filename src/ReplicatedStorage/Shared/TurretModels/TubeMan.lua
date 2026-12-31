@@ -26,10 +26,10 @@ return function(k)
 	k:Group("Head", nil, 0, 0.9, 0)
 	-- the body
 	local x, y = 0, 0.85
-	x, y = piece("B1", "Head", x, y, -12, 1.15, 1.75, RED)
-	x, y = piece("B2", "B1", x, y, 6, 1.1, 1.62, ORANGE)
-	x, y = piece("B3", "B2", x, y, 22, 1.1, 1.52, RED)
-	x, y = piece("B4", "B3", x, y, 6, 1.1, 1.44, ORANGE)
+	x, y = piece("B1", "Head", x, y, -12, 0.95, 1.75, RED)
+	x, y = piece("B2", "B1", x, y, 6, 0.9, 1.62, ORANGE)
+	x, y = piece("B3", "B2", x, y, 22, 0.9, 1.52, RED)
+	x, y = piece("B4", "B3", x, y, 6, 0.9, 1.44, ORANGE)
 
 	-- the face (at u across it, v above its chin)
 	local lean = -10
@@ -53,11 +53,11 @@ return function(k)
 
 	-- the arms: +X up in the air, -X out and over
 	local cx, cy = x - 0.35, y - 0.5
-	for side, bends in pairs({ R = { 60, 30, -8, 18 }, L = { -76, -48, -100, -150 } }) do
+	for side, bends in pairs({ R = { 72, 42, 4, 26 }, L = { -76, -48, -100, -150 } }) do
 		local s = side == "R" and 1 or -1
 		local ax, ay, outer = cx + s * 0.6, cy, "B4"
 		for i, a in ipairs(bends) do
-			local name, long = side .. i, i == 4 and 1 or 1.15
+			local name, long = side .. i, i == 4 and 0.85 or 1
 			local ex, ey = piece(name, outer, ax, ay, a, long, 0.88 - i * 0.05, i % 2 == 1 and ORANGE or RED)
 			if i == 4 then -- three streamers for fingers
 				local hand = side .. 5
@@ -70,5 +70,5 @@ return function(k)
 			ax, ay, outer = ex, ey, name
 		end
 	end
-	k:Muzzle(0, 5, -0.8)
+	k:Muzzle(0, 4.4, -0.8)
 end

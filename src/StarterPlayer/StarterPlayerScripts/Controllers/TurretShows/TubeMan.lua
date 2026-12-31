@@ -6,7 +6,7 @@ local ANG, rad, sin = CFrame.Angles, math.rad, math.sin
 local UP = Vector3.yAxis
 local DUST = Color3.fromHex("e6dcc6")
 local STREAMERS = { Color3.fromHex("ffd23a"), Color3.fromHex("5fa3d6") }
-local LONG = { 1.15, 1.15, 1.15, 1 } -- the pieces of an arm, as in the model
+local LONG = { 1, 1, 1, 0.85 } -- the pieces of an arm, as in the model
 local LIE, BACK = 0.16, 0.3          -- seconds an arm lies there, and takes to come home
 
 local Show = { On = {} }
