@@ -20,11 +20,6 @@ local Show = { On = {}, Props = {} }
 
 function Show.Props.Big(k) -- (in studs, about its middle, right side up)
 	k:Ball(nil, "BigGlass", 0, 0, 0, WIDE, ICE, { transp = 0.87 })
-	for _, z in ipairs({ 1, -1 }) do -- (glints where they are up when it lies on its head, one for each side)
-		k:Tilt(0, 0, 0, z * 28, z > 0 and 215 or 35, 0)
-		k:Box(nil, "BigShine", 0, 0, -17.9, 1.5, 4.6, 0.3, SNOW, { rz = 24, transp = 0.5 })
-		k:Tilt()
-	end
 	k:Disc(nil, "BigRim", 0, -15.2, 0, 22, 2.4, GOLD, { axis = "Y" })
 	k:Disc(nil, "BigFoot", 0, -17.4, 0, 19, 3, ROYAL, { axis = "Y" })
 	k:Disc(nil, "BigRim", 0, -19.6, 0, 23, 2, GOLD, { axis = "Y" })
