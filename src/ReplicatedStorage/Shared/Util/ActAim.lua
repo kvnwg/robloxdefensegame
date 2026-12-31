@@ -5,8 +5,13 @@
 --   Clear(t, p, r, a?, b?) -> where something big can come down near p without lying on the castle: p moved out, the shortest way, until
 --     nothing that is built is within r studs of it (of the whole strip from p + a to p + b, when it is long).
 --   Over(t, p) -> is p above the building it stands on? Nothing that lies beside the building reaches who hovers there.
---   Thick(t, radius) -> where the thickest crowd is, for something big that is laid beside the building, or up over it.
+--   Thick(t, radius) -> where the thickest crowd is, for something big that is laid beside the building, or up over it; the monster in it.
+--   Floor(t, p) -> the place under p: on top of what is built there (below p), else on the ground; is it built?
+--   Roof(t, from, dir, length, r) -> the way (corners, Util.ActPath) of something r wide that rolls over the roofs at from's height: until they
+--     end, or something stands higher.
+--   Deck(t, p, length, r) -> that way over the roof it stands on, towards who hovers over it; nil: p isn't up there, it goes round by the ground.
 --   Wall(t, p) -> studs from p to the nearest wall, and the way straight off it: how something big walks along the castle.
+local ActPath = require(script.Parent:WaitForChild("ActPath"))
 local ActAim = {}
 local V3 = Vector3.new
 
@@ -42,16 +47,16 @@ end
 
 -- Whoever hovers over the building has all who stand round it for neighbours, so it is them only when more are up there than round it.
 -- A gunner says it themselves.
-function ActAim.Thick(t, radius: number): Vector3?
-	local _, aim = t:Pick("Pack", radius)
-	if not aim or t:Manned() or not ActAim.Over(t, aim) then return aim end
+function ActAim.Thick(t, radius: number): (Vector3?, any)
+	local m, aim = t:Pick("Pack", radius)
+	if not aim or t:Manned() or not ActAim.Over(t, aim) then return aim, m end
 	local round, up = {}, 0
 	for _, m in ipairs(t:Seen()) do
 		if ActAim.Over(t, m.Position) then up += 1 else table.insert(round, m) end
 	end
-	if up > #round then return aim end
-	_, aim = t:Pick("Pack", radius, round)
-	return aim
+	if up > #round then return aim, m end
+	m, aim = t:Pick("Pack", radius, round)
+	return aim, m
 end
 
 ---------------------------------------------------------------- off the castle
@@ -68,6 +73,45 @@ local function off(b, x: number, z: number): (number, number, number)
 	du, dv = math.max(du, 0) * su, math.max(dv, 0) * sv
 	local d = math.sqrt(du * du + dv * dv)
 	return d, (b.UX * du + b.VX * dv) / d, (b.UZ * du + b.VZ * dv) / d
+end
+
+local SAME = 0.6 -- roofs that differ by less are one
+function ActAim.Floor(t, p: Vector3): (Vector3, boolean)
+	local y
+	for _, b in ipairs(t._boxes) do
+		if b.Y1 <= p.Y and b.Y1 > (y or -math.huge) and off(b, p.X, p.Z) <= 0 then y = b.Y1 end
+	end
+	return y and V3(p.X, y, p.Z) or t:Ground(p.X, p.Z), y ~= nil
+end
+
+function ActAim.Roof(t, from: Vector3, dir: Vector3, length: number, r: number)
+	local d = V3(dir.X, 0, dir.Z).Unit
+	local far = 0
+	for _ = 1, 8 do -- (from one roof onto the next)
+		local before = far
+		for _, b in ipairs(t._boxes) do
+			if math.abs(b.Y1 - from.Y) < SAME then
+				local t0, t1 = ActPath.RayBox(b, from.X, from.Z, d.X, d.Z, 0)
+				if t0 and t0 <= far + SAME and t1 > far then far = t1 end
+			end
+		end
+		if far == before then break end
+	end
+	far = math.min(far, length)
+	return { from, from + d * (ActPath.Ray(t._boxes, from.X, from.Y + r, from.Z, d.X, d.Z, far, r) or far) }
+end
+
+function ActAim.Deck(t, p: Vector3, length: number, r: number)
+	local foot = t.Foot
+	if p.Y <= foot.Y then return nil end
+	local d = V3(p.X - foot.X, 0, p.Z - foot.Z)
+	local dir = d.Magnitude > 0.1 and d.Unit or t.Front
+	-- (from beside the turret, or from right under them)
+	local out = math.min(math.max(t.Obj.Size.X, t.Obj.Size.Z) / 2 + 0.7 * r, d.Magnitude)
+	local from, built = ActAim.Floor(t, foot + dir * out + V3(0, SAME, 0))
+	if not built or foot.Y - from.Y > SAME then return nil end
+	local way = ActAim.Roof(t, from, dir, length, r)
+	return out + (way[2] - from).Magnitude + r >= d.Magnitude and way or nil
 end
 
 function ActAim.Wall(t, p: Vector3): (number, Vector3)

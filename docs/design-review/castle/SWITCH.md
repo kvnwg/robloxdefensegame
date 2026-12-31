@@ -47,14 +47,15 @@ that rises over a castle stays out of reach of things on the ground. The Tornado
 other side or over the roof; other walls still stop it.
 
 Two that lay something big beside the building missed whoever was over its roof or pressed against its wall: the Chess Master's board and the
-Pop-Up Book go up over the building when most hover there, and reach right up to the wall (`Util.ActAim` Over, Thick). Checked for all 54
-with one monster alone at a time, round and over an 8 stud building: 48 reach everybody.
-Left as they are, for whoever owns them:
-- Log Roller, Snowball Roller and Giant Yo-Yo miss a flyer that hovers over the middle of their own roof, Chicken Coop every lone flyer near
-  the building. (A new player whose three best reach no flyer: 0.3% at wave 8, none by wave 20.)
-- Giant Toaster: its two slices land 5 studs apart, one on either side of where it aims, so one small monster alone that stands still is never
-  hit. A slice straight at it when nobody else is near would do.
-- Rewind Clock: two spots right beside the clock itself.
+Pop-Up Book go up over the building when most hover there, and reach right up to the wall (`Util.ActAim` Over, Thick). The last seven had
+holes of their own; now all 54 reach everybody, checked with one monster alone at a time, round and over an 8 stud building:
+- Log Roller, Snowball Roller, Giant Yo-Yo: what they send rolls across their own roof when most hover over it (`ActAim.Deck`); the string
+  runs out along the roof and back.
+- Chicken Coop: a hen that can't reach a flyer flutters up under it and drops an egg, which explodes there (`Flutter`).
+- Giant Toaster: with one small monster in reach, one of the two slices goes straight at it; they roll over roofs too.
+- Rewind Clock: its dial lies over the roof when its target is up there, and reaches right up to the clock.
+- Spring Glove: it punched ahead of a monster by the pace on its card, but in a crowd they get on far slower, so most punches went past. It now
+  watches them for `Watch` (0.3 s) and leads by the pace it saw: in the test 18 to 22 of 22 punches land (1 to 3 before).
 
 ## The trait Explosive
 On a new turret it is +10% damage, and its blasts reach 30% wider (old ones: +30% splash radius). The shows still draw the blast in its
