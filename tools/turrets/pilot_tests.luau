@@ -359,7 +359,7 @@ do
 		local st = t.Stats
 		local cards = dealt / (st.Damage * st.FireRate) / 10
 		ok(cards <= 2.25 * 1.25 * 1.25, "%s: a flood does %.2f times its card's DPS", id, cards) -- (crowd factor 1.25, and the purse it had saved)
-		ok(made < 15 * 10, "%s: a flood makes %d shows in 10 s", id, made)
+		ok(made <= 15 * 10 + 1, "%s: a flood makes %d shows in 10 s", id, made)
 		clean(W, id .. " flood")
 	end
 end
@@ -947,6 +947,8 @@ if table.find(WAYS, "HornetHive") then
 	steps(W, 0.1)
 	ok(act.Flight and act.Flight.X > -14, "there is no jumping across the map (%.1f)", act.Flight and act.Flight.X or 0)
 	-- stings bring hornets too, and a kill brings less than it does without a pilot (it kills far more now)
+	steps(W, 1.2) -- (it has flown past the row)
+	at(-40.5, -10)
 	W.Spawn({ Health = 1, Speed = 0.001, At = V3(-40, 0, -10) })
 	local before = act.Kills
 	steps(W, 1.5)

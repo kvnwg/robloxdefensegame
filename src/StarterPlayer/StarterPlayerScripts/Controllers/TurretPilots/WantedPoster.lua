@@ -106,7 +106,7 @@ function Way.Step(k, dt)
 	my.Wide = (my.Wide or r) + (r - (my.Wide or r)) * (1 - math.exp(-18 * dt))
 	local thick = 0.32 * PilotAim.Thick(k, cf, my.Ring)
 	k.S:Spot("Aim", my.Ring, my.Wide, WHITE, m and 0.05 or 0.35, my.Wide - thick)
-	return cf, k.P.Camera.Fov, sheriff + Vector3.new(0, 4 * k.Scale, 0)
+	return cf, PilotAim.Cam(k).Fov, sheriff + Vector3.new(0, 4 * k.Scale, 0)
 end
 
 function Way.Stop(k)
