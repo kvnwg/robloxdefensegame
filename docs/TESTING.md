@@ -1622,6 +1622,26 @@ indicator shows their blind spots". Tuning: `GameConfig.Placement.Sight`.
    with a Pebble Shooter on its roof. The Output prints "removed items cleared from the save", CONTINUE has no error,
    the tent is gone and the Pebble Shooter is in the bag. Undo the edit.
 
+### Cube test: castle parts that crumble and build back up (castle rework, step 0, 2026-12-31)
+Admin only (ADMIN > TOOLS > "Cube test"); normal play has no such parts. What it should look like: `docs/design-review/castle/cubes-step0.jpg`.
+Rooms in this test are solid boxes and monsters walk through the parts; doors, joining and blocking come in step 1.
+1. Start a Grasslands run, leave the middle empty and stand about 80 studs out, looking at the plaza. TOOLS > "Cube test: 60 parts"
+   (about 72 s). The Output prints a `[Cubes]` line every second; the first 3 s ("nothing there yet") are the baseline.
+2. The "whole" lines say `merged 60`, `blocks 0`, `0 failed`, and `0 waiting` before the crumbling starts. Looks still waiting: run the
+   test again (finished looks are kept). A "couldn't merge" warning means the parts are drawn in blocks: note it, it decides how
+   step 1 draws.
+3. Frame time over the baseline, desktop: whole at most 1 ms, crumbling and building up at most 3 ms on average, no frame over
+   33 ms; script at most 1 ms on average, 5 ms worst. If Studio holds the window at 15 fps, compare the physics, render and
+   heartbeat numbers at the end of the line instead.
+4. Phone emulator: the line says `Phone`; whole at most 2 ms over, crumbling at most 5 ms over; at most 700 single cubes, 70 in the air.
+5. Settings > Performance on: the line says `Low`; at most 500 single cubes, 50 in the air.
+6. "Cube test: merged looks on / off": compare the looks and the frame time. Leave it on.
+7. "Cube test: one wall" (about 81 s), filmed on desktop and phone: cubes go where it is hit, nothing floats, at 1% the wall's last
+   row spans its full width, the lower room's ring and four corner posts stand until 0, everything comes back from the ground up.
+8. Stand on a wall that isn't breaking: you don't fall through.
+9. The 60 parts again during a wave with about 300 monsters: at most 3 ms over the same wave without them.
+10. "Cube test: clear"; then start the test again and end the run: everything goes both times and the `[Cubes]` lines stop.
+
 ### Turrets on the sides and tops of structures (2026-12-31, castle build part A)
 Items from ADMIN > ITEMS during a run: small = Pebble Shooter, middle = Hornet Swarm Hive, big = Omega Paradox Engine. All steps on desktop, then 2 to 6 and 9 on the phone emulator (finger drag from the hotbar, and tap then PLACE).
 1. Start a solo run. Place a Stone Keep and a Clay Brick Wall.
