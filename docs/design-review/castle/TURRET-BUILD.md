@@ -64,7 +64,7 @@ Chance = 1 in N. H = holds monsters (stops, dances, slips), M = moves them, C = 
 | | BossOnALeash | 700Sx | 62.1T | The last boss you beat, on a chain, on your side | S |
 
 DPS is without mutation, trait or boosts, written by `lune run tools/turrets/dps_table.luau doc`, which also checks that every
-rarer turret has more.
+rarer turret has more. As a picture: `turret-list.jpg`.
 
 ## Rarity: what sets a Common apart from a Mythic
 User, 2026-12-31: "keep in mind some should be commons and other swill be mythics right. i need u to distinguish taht. which is
@@ -96,13 +96,16 @@ User, 2026-12-31: "every turret needs a dps as well".
   Hitting a good crowd is worth up to 1.25x, a lone straggler 0.8x.
 - **No instant kills.** One hit does at most 1.5 s of the turret's DPS to one monster (elite 3 s, boss 6 s). Eaten, binned,
   abducted, crushed, dropped: a hit like any other. Only health running out kills. One that was taken away and still lives comes
-  back out, hurt, within 2 s, and that time is paid from its Grit.
+  back out, hurt, within 2 s, and that time is paid from its Grit; nothing takes it again for 3 s (`Hit.TakeAgain`).
   So a Common needs 3 to 6 of its hardest hits for a wave 1 monster, and the same trick on a Mythic does a hundred thousand times
   as much. A strong turret still kills weak monsters in one hit: that is its DPS (Divine and rarer are meant to clear
   Grasslands alone, D20), and in a later world the same hit isn't enough.
 - **Every turret hurts by itself,** also the ones whose joke is something else (poster, clock, egg, copycat): their own damage is in
   the list above.
-- Overkill hops on to the next monster as today (D8 Spill), so a strong turret isn't wasted on small ones.
+- Overkill hops on to the next monster as today (D8 Spill), so a strong turret isn't wasted on small ones; a thing that rolls or
+  flies on (`t:Shot`) keeps it for the next monster it meets.
+- "The number of the moment": growers and "higher = harder" turrets carry the model attribute `DpsFactor` (0.8 to 1.25; none = 1).
+  Tags and the turret card multiply by it. So a high turret in a good crowd does up to 1.25 x 1.25 of the number on its bag card.
 
 ## Rules for every turret
 1. One sentence says what it does; you can see it from across the map; no two look or fight alike.
@@ -139,13 +142,16 @@ have 25% less, turrets that move them 10% less.
 ## Names both sides share
 - `ReplicatedStorage.Shared.Turrets.<Id>` (data, one ModuleScript per turret, so builders never edit the same file): the item
   fields of `Data.Turrets` (Id, Name, Category "Turret", Chance, World, Description, Color, Stats = { Health }, Mounts all three) plus
-  `Act = { Every, Range, RangePerTier, Full, Bank, Grow, Lob, Tags, ... its own numbers }`. `Data.Turrets` becomes the ordered list
-  that loads them. `Act` replaces `Role`; `ItemCatalog` still fills Stats.Range / FireRate (= 1 / Every) / Damage (= DPS x Every)
+  `Act = { Every, Range, RangePerTier, Full, Bank, Grow, Height, Lob, Always, Label, Blurb, Tags, ... its own numbers }`.
+  `ItemCatalog` loads every module in the folder (no list to keep). `GameConfig.NewTurrets` is the switch: false = the old
+  turrets roll, true = the new ones; `ItemCatalog.ById` and `Everything` always know both, `All` and the roll pools only those in the game. `Act` replaces `Role`; `ItemCatalog` still fills Stats.Range / FireRate (= 1 / Every) / Damage (= DPS x Every)
   and `Quirk` texts, so cards, hotbar, tags, Run Stats and the balance model keep working.
 - `ReplicatedStorage.Shared.TurretModels.<Id>`: `return function(k)` builds the look with the kit `Util.TurretKit`
   (`k:Box(group, name, x, y, z, w, h, d, colour, opts)`, `k:Disc`, `k:Ball`, `k:Group(name, parent, x, y, z)` = a part that moves about that
   pivot, `k:Muzzle(x, y, z)`; a group named "Head" turns to the aim as now). Origin: middle of the foot; front is -Z.
-- `ServerScriptService.Services.TurretActs` (engine) and `Services.TurretActs.<Id>` (acts):
+- `ServerScriptService.Services.TurretActs` (engine, one ModuleScript) and the acts in the plain Folder beside it,
+  `ServerScriptService.Services.Acts.<Id>` (in the repo `Services/TurretActs.lua` and `Services/Acts/<Id>.lua`, the way
+  `MonsterPowers.lua` has its `Powers` folder; this used to say `Services.TurretActs.<Id>`):
   `return { Start(t), Act(t, now) -> seconds till the next one or nil, Step(t, now, dt)?, WaveStart(t, n)?, WaveEnd(t, n)?, Stop(t)?,
   Save(t) -> table?, Load(t, saved)? }`.
   `t` has: Obj, Item, A (= Item.Act), Owner, Pos (eye), Foot, Height (studs over the ground in front), Range, Rng, Dps (now, with every
@@ -153,15 +159,97 @@ have 25% less, turrets that move them 10% less.
   paid from the purse, capped by `Hit`), t:Blast(point, r, seconds, opts), t:Line(a, b, width, seconds, opts) (`seconds` = in all, shared
   over the monsters hit), t:Take(m, kind, s) (eaten, lifted, abducted: gone from the lane for s, then back out if it lives), t:Hold(m, kind, s) -> held, t:Move(m, to, arc, s) -> moved, t:Slow,
   t:Burn(m, seconds, over), t:Soak(m, s), t:Ground(x, z), t:Bounce(from, dir, max) -> hit, normal (walls), t:Aim(point), t:Later(s, fn)
-  (dropped when it goes), t:Coins(n), t:Show(name, ...) (to clients, batched).
+  (dropped when it goes), t:Coins(n, at?) (n = monsters' worth), t:Show(name, ...) (to clients, batched), t:Set(name, value).
+  Added while building the engine: t:Pick(how, radius) -> monster?, point (what to go for; the gunner's aim when manned), t:Budget(s),
+  t:Shot(s) / t:Done(shot), t:Share(list, s), t:Along(a, b, width), t:Stop(point) (where a straight shot meets a wall; t:Line stops there by itself), t:Edge(dir), t:Path(from, dir, length, radius, bounces), t:Grow(k),
+  t.Waves (waves it has stood), t.Front. All explained in "Writing an act".
 - `StarterPlayerScripts.Controllers.TurretShowController` (engine) and `Controllers.TurretShows.<Id>`:
   `return { Setup(s), On = { <name> = function(s, ...) end }, Step(s, dt, now)?, Cleanup(s)? }`. `s` has Model, Item, A, groups by name
   (posed with one BulkMoveTo a frame), s:Cube / s:Throw / s:Burst / s:Ring / s:Beam from pools with caps by quality setting,
   s:Sound(name, at), s:Shake (own turrets), Low (Settings > Performance).
 - `tools/turrets/bench.luau <Id|all>` (Lune): runs an act against a made-up horde walking in (300 small, a few big, one boss; wall
-  heights 0, 8 and 24) and prints: real DPS against its number (target 0.75 to 1.25; against a lone boss at least 0.4), the hardest hit in seconds of
+  heights 0, 8 and 24) and prints: real DPS against its number of the moment (target 0.75 to 1.25; against a lone boss at least 0.4), the hardest hit in seconds of
   DPS (limit 1.5 / 3 / 6), monsters removed with health left (must be 0), longest idle time, how long monsters
   were held and moved, monsters that got through, errors, cost per second. `tools/turrets/preview.*` draws a model to a picture.
+
+## Writing an act
+Two files, named after the Id: the data `Shared/Turrets/<Id>.lua` (copy `RockGoat.lua`) and the act `Services/Acts/<Id>.lua`.
+1. `Act(t, now)` does one act and returns the seconds till the next (nil: nothing to do, asked again in 0.25 s). It is called when that
+   time is up and a monster is in reach (`Always = true` in the data: also without one). `Step(t, now, dt)` runs 30 times a second for
+   what is on its way. Keep your own things in t (`t.Rocks`, made in `Start`); fields that start with `_` are the engine's.
+2. Start with `local target, aim = t:Pick("First")` ("Closest", "Strongest", "Pack" with a radius). No aim: return nil. A manned turret
+   gets the gunner's point here, so manning works by itself (target can be nil then: go for the point).
+3. Damage is in **seconds of its DPS**, never in health. `t:Hurt(m, s)` one monster; `t:Blast(point, r, s)`, `t:Line(a, b, width, s)` and
+   `t:Share(list, s)` share s out over all they hit. Spend `t:Budget(A.Every)` an act: that is `Every` seconds, and more after misses.
+4. Something that hits monsters one after another (a boulder, a train): `local shot = t:Shot(t:Budget(A.Every))`, then
+   `t:Hurt(m, part, { Shot = shot })` for each, `shot.Left` is what it still has, and `t:Done(shot)` when it is gone (the rest comes back).
+5. Hold and move only with `t:Hold`, `t:Move`, `t:Slow`, `t:Take`. They return what the monster's Grit allowed; 0 = it shrugged it off.
+   `t:Take(m, "Eaten", 2, function(m) ... end)`: hurt it while it is away with t:Hurt; it comes back by itself.
+6. A tag with the Key "Hold" or "Move" in `Act.Tags` lowers its DPS (0.75 / 0.9): add it when the act does that.
+7. Fire: `t:Burn(m, s, over)`. Water: `t:Soak(m, s)`. `opts.Kind = "Snow"` puts fire out, `"Lightning"` hits soaked ones twice as hard.
+8. From a wall: `t:Edge(dir)` = the ground just outside the building. `t:Path(...)` = the corners of a rolling way, off walls; send them in
+   a show and both sides find the same spot with `ActPath.At(path, studs)`.
+9. Growers: `Grow = true` in the data and `t:Grow(0..1)`. "Higher = harder": `Height = true`. Return what to keep in `Save(t)` (a table of
+   plain numbers and strings), take it back in `Load(t, saved)`: it survives a move, a fall and a checkpoint.
+10. Say what happens with `t:Show("Name", ...)`, at least every 2 s in a fight, and list the shows in the act's header for the client
+   builder. Then `lune run tools/turrets/bench.luau <Id>` until it prints "all good", and `lune run tools/turrets/act_tests.luau`.
+
+```lua
+-- Popgun (Shared.Turrets.Popgun): lobs a cork that bangs in the crowd. Shows: Cork(from, to, seconds); Bang(where, monsters hit).
+local Popgun = {}
+
+function Popgun.Act(t)
+	local _, aim = t:Pick("Pack", t.A.Blast)
+	if not aim then return nil end
+	local from = t:Aim(aim) -- turns its Head there; the muzzle
+	local spend = t:Budget(t.A.Every)
+	t:Show("Cork", from, aim, t.A.Fly)
+	t:Later(t.A.Fly, function()
+		local n = t:Blast(aim, t.A.Blast, spend)
+		t:Show("Bang", aim, n)
+	end)
+	return t.A.Every
+end
+
+return Popgun
+```
+
+## Show messages (server to client)
+Two ways, both written by the engine (`Services.TurretActs`). An act calls `t:Show` for a moment and `t:Set` for a state.
+
+**Moments: `t:Show("Name", ...)`**, for things that happen once (a throw, a bang, a bounce).
+- Remote: `ReplicatedStorage.Remotes.TurretShow`, an `UnreliableRemoteEvent`, server to client only. The server makes it when it
+  starts (as `MonsterFx`), so the client uses `Remotes:WaitForChild("TurretShow")`.
+- One batch a frame at most: `OnClientEvent(at, list)`. `at` = `workspace:GetServerTimeNow()` when it was sent; `list` = an array
+  of messages `{ showId, name, arg1, arg2, ... }` in the order they happened.
+- `showId`: a whole number, the attribute `ShowId` on the placed model. A turret that is moved, swapped or falls is a new model with
+  a new `ShowId`. The client keeps a map ShowId -> `s`; a message for an id it doesn't have is dropped.
+- The client calls `On[name](s, arg1, arg2, ...)`; `s.At` = `at` (so a throw that lands in 0.8 s ends at `s.At + 0.8`). A name with
+  no handler is ignored.
+- Arguments: numbers, strings (short), booleans, Vector3 (world points), a monster's Model (nil on a client that hasn't got it:
+  check it; fall back on a point sent beside it), or an array of at most 12 of those. nil arrives as `false`. No other tables.
+- Caps (`Data.TurretActRules.Show`): under 800 bytes a frame for each player (the rest waits a frame, at most 0.25 s, then is
+  dropped), at most 15 messages a second for one turret, only to players within 600 studs of it.
+- It can get lost, and nothing that matters may hang on it: no "start" without its own end time. Send how long it takes
+  (`t:Show("Throw", from, to, 0.8)`), never a "Stop" the client has to wait for.
+
+**States: `t:Set("Name", value)`** = the attribute `Act_Name` on the placed model (number, string, boolean, Vector3; nil clears it), for
+what a player must surely see and a late joiner too: how fat the frog is, how far down the moon, whether the beat is on.
+Written only when it changes; change it a few times a second at most. Times in it are server time.
+
+**Aim: `t:Aim(point)`** = the attributes `AimAt` / `AimTime`, as the old turrets (the group "Head" turns to it).
+
+**On monsters** (model attributes, for the engines on both sides, whatever turret did it):
+
+| Attribute | Value | Means |
+|---|---|---|
+| `HoldKind`, `HoldUntil` | string, server time | held: `Dance`, `Slip`, `Sleep`, `Stuck`, `Float`, `Shake`, `Bell`, or a new kind (one the client doesn't know shows as `Stuck`) |
+| `HoldKind` = `Gone`, `GoneKind`, `HoldUntil` | string, string, server time | taken off the lane by a turret (`t:Take`; GoneKind = how: `Eaten`, `Lifted`, ... the act's own word): hide the monster (its health bar and shadow too) until HoldKind changes or HoldUntil has passed, then show it again where it stands, hurt. If it gets `Dead` while it is gone it died in there: no ragdoll, the turret's own show ends it (bones, a burp) |
+| `ShrugAt` | server time | it shrugged off a hold or a move (Grit): a short shake, at most once a second |
+| `BurnUntil` | server time | on fire (damage every 0.5 s) |
+| `SoakUntil` | server time | soaked: drips; lightning hits it twice as hard; can't burn |
+
+A monster that is moved needs nothing: the server moves its model (thrown in an arc, or sliding).
 
 ## Order
 1. Engine and Grit; the kit, the previews and the show controller; 3 turrets that prove them (RockGoat, DiscoBall, SnowballRoller).

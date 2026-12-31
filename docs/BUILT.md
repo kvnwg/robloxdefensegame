@@ -466,6 +466,22 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### Castle rework, step 0: parts made of cubes (2026-12-31, in `src/`, not in Studio yet; `docs/design-review/castle/BUILD.md` part B)
+A test only: ADMIN > TOOLS "Cube test". Walls and rooms made of 2-stud cubes that crumble where they are hit and build back up.
+- `Data.CastleParts`: every number (shapes, 4 styles, timings, caps per quality, the test's layout). `Util.CastleParts`: the maths with no
+  Instances: `Cubes` (a look), `Boxes` (few blocks for the same look), `Core` (dark filling behind the joints), `Order` (what goes
+  first: near the hit, top before bottom, nothing left floating, the last row and what carries something go last), `Count` (cubes
+  for a health), `Rise` (the way back, from the ground up).
+- A part is a Model tagged `CastlePart` with a solid box and attributes (`Shape Style Seed Roof Health MaxHealth LastHit Carry`). The server
+  only sets those; `Controllers.CastleCubesController` draws it on each client: whole = one merged mesh
+  (`CastleCubes.Bake`, `GeometryService:UnionAsync` on the client, never seen in Studio yet) or 20 to 120 blocks while that isn't
+  ready; hit = single cubes from a pool (`Pool`, one BulkMoveTo a frame), falling and flying cubes by simple sums (`Movers`), dust and
+  sounds (`Fx`), numbers for the test (`Meter`). It stops when nothing changes.
+- `Services.CastleTest`: the test itself (RunManager DEBUG `CubeTest`).
+- Tests: `tools/castle/cube_tests.luau` (61,155 checks), `tools/castle/controller_sim.luau` (about 13,000); pictures with `render.js`.
+- For step 1: rooms you can walk in, blocking monsters, joining; the window where a wall joins a room; a part that moves is
+  redrawn from scratch (too dear for slow sinking in Swamp mud).
+
 ## Progress
 
 - [x] Setup: Studio folder structure created

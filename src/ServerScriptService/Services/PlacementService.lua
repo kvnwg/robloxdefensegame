@@ -1893,6 +1893,7 @@ function PlacementService:Serialize(player)
 			Mount = obj.Mount and { Face = obj.Mount.Face, U = obj.Mount.U, V = obj.Mount.V } or nil,
 			BaseY = (not obj.Host) and (cf.Y - obj.Size.Y / 2 + sunkBy(obj)) or nil, -- keeps connected floors level
 			Stacked = obj.StackedOn ~= nil or nil,
+			Act = obj.Entry.Act, -- a new turret's own state (Services.TurretActs: waves stood, how far it has grown)
 		})
 		keyOf[obj] = #list
 	end
@@ -1929,7 +1930,8 @@ function PlacementService:Restore(player, list)
 		local item = ItemCatalog.Get(e.ItemId)
 		if item then
 			local entry = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac),
-				CellFracs = type(e.CellFracs) == "table" and e.CellFracs or nil, Uid = HttpService:GenerateGUID(false) }
+				CellFracs = type(e.CellFracs) == "table" and e.CellFracs or nil, Uid = HttpService:GenerateGUID(false),
+				Act = type(e.Act) == "table" and e.Act or nil }
 			local host = e.Host and made[e.Host]
 			local result
 			if e.Host then

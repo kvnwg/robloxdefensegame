@@ -1521,7 +1521,11 @@ there's a 5 minute cooldown on the gamble". Tuning: `GameConfig.WaveGamble` (rul
 4. After about 1.6 s the chip is grey with "4:58" counting down. A tap shakes it no with the soft error sound; nothing
    else happens.
 5. A new admin run at wave 13, "Gamble: ready now", "Gamble: lose next", two taps: "−10 WAVES" in red, the glass
-   shatter, a heavy buzz and a shake; the card counts down to WAVE 2, START WAVE 3.
+   shatter, a heavy buzz and a shake; the card counts down to WAVE 2, START WAVE 3. Nothing gives the result away
+   while the coin spins (film it and step through the frames): the health bar keeps its old numbers until the card
+   shows the new wave, no red screen edge (Roblox's own health overlay is off, `PolishFxController`), and the result
+   chip reads "−10 WAVES" from its first frame (after a win through the chip it once showed "+5 WAVES" in red for a
+   frame). The hover tip goes away on the first tap.
 6. Leave and come back while it counts down: with real saves (published, Studio access to API services on) Stop and
    Play again; else Test > Clients and Servers: close the player's window and add a player to the same server. In a new
    admin run at wave 13 the chip shows the countdown where it was, not 5:00.
@@ -1621,6 +1625,26 @@ indicator shows their blind spots". Tuning: `GameConfig.Placement.Sight`.
    `RemovedItemsVersion` 1, `BarrelBarricade` and `SpringBoard` in the Index and in a checkpoint's bag, and a placed `TentCamp`
    with a Pebble Shooter on its roof. The Output prints "removed items cleared from the save", CONTINUE has no error,
    the tent is gone and the Pebble Shooter is in the bag. Undo the edit.
+
+### Cube test: castle parts that crumble and build back up (castle rework, step 0, 2026-12-31)
+Admin only (ADMIN > TOOLS > "Cube test"); normal play has no such parts. What it should look like: `docs/design-review/castle/cubes-step0.jpg`.
+Rooms in this test are solid boxes and monsters walk through the parts; doors, joining and blocking come in step 1.
+1. Start a Grasslands run, leave the middle empty and stand about 80 studs out, looking at the plaza. TOOLS > "Cube test: 60 parts"
+   (about 72 s). The Output prints a `[Cubes]` line every second; the first 3 s ("nothing there yet") are the baseline.
+2. The "whole" lines say `merged 60`, `blocks 0`, `0 failed`, and `0 waiting` before the crumbling starts. Looks still waiting: run the
+   test again (finished looks are kept). A "couldn't merge" warning means the parts are drawn in blocks: note it, it decides how
+   step 1 draws.
+3. Frame time over the baseline, desktop: whole at most 1 ms, crumbling and building up at most 3 ms on average, no frame over
+   33 ms; script at most 1 ms on average, 5 ms worst. If Studio holds the window at 15 fps, compare the physics, render and
+   heartbeat numbers at the end of the line instead.
+4. Phone emulator: the line says `Phone`; whole at most 2 ms over, crumbling at most 5 ms over; at most 700 single cubes, 70 in the air.
+5. Settings > Performance on: the line says `Low`; at most 500 single cubes, 50 in the air.
+6. "Cube test: merged looks on / off": compare the looks and the frame time. Leave it on.
+7. "Cube test: one wall" (about 81 s), filmed on desktop and phone: cubes go where it is hit, nothing floats, at 1% the wall's last
+   row spans its full width, the lower room's ring and four corner posts stand until 0, everything comes back from the ground up.
+8. Stand on a wall that isn't breaking: you don't fall through.
+9. The 60 parts again during a wave with about 300 monsters: at most 3 ms over the same wave without them.
+10. "Cube test: clear"; then start the test again and end the run: everything goes both times and the `[Cubes]` lines stop.
 
 ### Turrets on the sides and tops of structures (2026-12-31, castle build part A)
 Items from ADMIN > ITEMS during a run: small = Pebble Shooter, middle = Hornet Swarm Hive, big = Omega Paradox Engine. All steps on desktop, then 2 to 6 and 9 on the phone emulator (finger drag from the hotbar, and tap then PLACE).

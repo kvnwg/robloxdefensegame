@@ -62,7 +62,14 @@ function TurretTagController.DpsOf(model)
 		if type(dps) == "number" then return dps, item end
 		return BarracksMath.Squad(item, model:GetAttribute("Mutation"), model:GetAttribute("Trait")).SquadDps or 0, item
 	end
-	return (st.Damage or 0) * (st.FireRate or 0), item
+	-- (DpsFactor: a new turret that grows or stands high does more or less than its card, Services.TurretActs)
+	return (st.Damage or 0) * (st.FireRate or 0) * (tonumber(model:GetAttribute("DpsFactor")) or 1), item
+end
+
+-- "254K DPS" at a tag's scale
+local function dpsText(dps, unit, scale)
+	return string.format('%s <font size="%d" color="%s">%s</font>', NumberFormat.Short(math.floor(dps + 0.5)),
+		math.floor(CFG.UnitSize * scale + 0.5), hex(CFG.UnitColor), unit)
 end
 
 local function make(model)
@@ -131,8 +138,7 @@ local function make(model)
 		local size = math.floor(CFG.DpsSize * SC + 0.5)
 		dpsLabel.Size = UDim2.new(1, 0, 0, size + 2)
 		dpsLabel.TextSize = size
-		dpsLabel.Text = string.format('%s <font size="%d" color="%s">%s</font>', NumberFormat.Short(math.floor(dps + 0.5)),
-			math.floor(CFG.UnitSize * SC + 0.5), hex(CFG.UnitColor), item.TrapUnit and ("PER " .. item.TrapUnit) or "DPS")
+		dpsLabel.Text = dpsText(dps, item.TrapUnit and ("PER " .. item.TrapUnit) or "DPS", SC)
 	else
 		-- what it is: WALL, ROOM, PLATFORM or BARRICADE
 		local what = string.upper(tostring(item.RoleLabel or item.Kind or item.Category)) -- (war bells, launch pads: RoleLabel)
@@ -213,7 +219,7 @@ local function make(model)
 	return {
 		Gui = bb, Root = root, Tier = tierLabel, Hp = hpBack, Fill = fill, Frac = 1, Scale = scale, Alpha = 1, Want = 1,
 		Lift = top + CFG.Lift, BaseLift = top + CFG.Lift, PxW = CFG.Width * SC, PxH = CFG.Height * SC + extraH, StW = CFG.StudsW * SC, StH = CFG.StudsH * SC,
-		Squad = squad,
+		Squad = squad, Dps = dpsLabel, Factor = model:GetAttribute("DpsFactor"),
 		Rank = ((tier and tier.Order) or 0) * 2 + (isTurret and 1 or 0),
 	}
 end
@@ -316,6 +322,11 @@ local function update()
 				if t.Gui.Adornee ~= hb then t.Gui.Adornee = hb end
 				refreshHealth(model, t)
 				refreshSquad(model, t)
+				local factor = model:GetAttribute("DpsFactor")
+				if factor ~= t.Factor then -- a new turret that grew: the DPS of the moment
+					t.Factor = factor
+					t.Dps.Text = dpsText(TurretTagController.DpsOf(model) or 0, "DPS", 1)
+				end
 				local carries = false
 				local half = hb.Size * 0.5
 				if cat == "Structure" then

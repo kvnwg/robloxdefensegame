@@ -871,6 +871,10 @@ going past 5 at 30 fps) and measure again before anything else), and step 10's s
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
 ## Part 21: boring structures removed, ready to sync (added 2026-12-31)
+**Where to take the scripts of Parts 21, 22 and 23 from: commit `a3e9ae0`, not the newest version** (`git show a3e9ae0:<path>`).
+"From git as it is now" in these three parts means that commit. The scripts changed after it belong to the new turrets (Part 24)
+and need each other: a newer `ItemCatalog` without the rest makes the game wait for ever while it loads.
+
 FIXES line: "please remove all boring structures like the barrells and lamps and jump pads". What went and why: D39 in
 CLAUDE.md. Do Parts 19 and 20 first; where one of their checks uses a removed structure, take another of the same tier.
 
@@ -893,7 +897,37 @@ least two critique rounds on the brackets (small, middle and big turret on wood,
 in `docs/design-review/castle/mounts/`. Then move the FIXES line to Done with the proof. If a bracket looks cheap, fix it in
 `ItemModels.Bracket` (at most 8 parts) and copy it back to `src/`.
 
-The castle parts (cubes) and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
+## Part 23: the cube test for the castle, ready to sync (added 2026-12-31)
+FIXES lines: "i want theem to be made of voxels and actualyl crumble as they are being destroyed", "and then rebuild when they regen",
+"even if they are just a tiny bit left, they still need to be fully destroyed before the enemy can move on from that piece". This
+is only a test with an admin button: it decides how the real castle parts are drawn. What it is: BUILT "Castle rework, step 0".
+
+**Sync** (11 scripts, 9 new), each from git as it is now, in this order:
+- Data: `CastleParts` (new), `Admin`; Util: `CastleParts` (new);
+- Controllers: the **Folder** `CastleCubes` (new, a plain Folder, not a script) with `Pool`, `Bake`, `Movers`, `Fx`, `Meter`; then
+  `CastleCubesController` (new);
+- Services: `CastleTest` (new), `RunManager`.
+
+**Check:** TESTING "Cube test", steps 1 to 10. Write in `STUDIO.md`: did merging work (looks ready / failed, any warning, any
+crash), and the frame, script, physics and render numbers for baseline, whole, crumbling and with 300 monsters, on desktop,
+phone and Low. **If a run crashes the client or merging fails, set `Data.CastleParts.Bake.Enabled = false`, measure again and say so.**
+Film "one wall" from the player's camera (desktop and phone) into `docs/design-review/castle/cubes/`. The FIXES lines stay open: blocking and rebuilding
+in a real run come with step 1.
+The look changes soon (much smaller cubes, furnished rooms: `docs/design-review/castle/BUILD.md` parts C and D), so in this part spend
+no time on polishing colours: what counts is whether merging works and what it costs.
+
+## Part 24: the engine of the new turrets (NOT ready, don't sync yet; added 2026-12-31)
+The server half is in `src/` (merge `4088d40`): the engine, the shared limit on holding and moving monsters (Grit), one DPS per
+turret, and Rock Goat, Snowball Roller and Disco Ball. Their models and effects are still being built; when they are in, this part
+gets its sync list and its checks. Until then these 24 scripts in `src/` are ahead of Studio, and `verify_export` says so:
+- Data `GameConfig`, `Grit`, `TurretActRules`; Shared `Turrets/*`; Util `ActPath`, `Grit`, `ItemCatalog`, `TurretPower`, `TurretRules`;
+- `Main`; Services `Acts/*`, `EnemyService`, `ManningService`, `PlacementService`, `TurretActs`, `TurretService`;
+- Controllers `AdminController`, `IndexPanel`, `SelectController`, `TurretTagController`.
+
+**Don't copy these from Studio back into `src/`** (that would throw the new code away). If you fix something in one of them for
+another part, make the same small change in `src/` by hand.
+
+The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
 Build nothing of them in Studio until a part here lists them.
 
 ## Last: tell the user
@@ -926,6 +960,8 @@ In plain words:
   deleted and the place saved, any "floating check" warnings you saw, and the rest of Part 20 as it lands.
 - for Part 21: that the 19 structures are gone, and what the old-save check printed.
 - for Part 22: pictures of turrets hanging on a wall, a room and a tower, and what you changed after your critique rounds.
+- for Part 23: a clip of the wall and tower crumbling and coming back, whether merging worked, and the frame cost of 60 parts
+  on desktop and phone.
 - for 20b: how the gamble chip looked after your critique rounds and what you changed, and the two "[WaveGamble]"
   Output lines.
 - for 20c: how the shaded ring looked after your critique rounds and what you changed, where the Archer started firing

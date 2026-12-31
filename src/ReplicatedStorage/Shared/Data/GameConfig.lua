@@ -1,6 +1,12 @@
 -- GameConfig: global tuning numbers. Balancing goes here, never in game logic.
 
 return {
+	-- The new turrets (user request 2026-12-31, "replace all previous turrets with these ideas"; Shared.Turrets,
+	-- docs/design-review/castle/TURRET-BUILD.md). false: the 88 old ones roll and show in the Index; the new ones exist
+	-- (ItemCatalog.ById, the admin's ITEMS tab, saves) but can't be rolled. true: the other way round. This one line is the
+	-- switch (ItemCatalog.InGame).
+	NewTurrets = false,
+
 	-- Difficulty: multiplier = 1 + PerExtraPlayer * (players - 1). Enemy health only.
 	Difficulty = {
 		PerExtraPlayer = 0.75,

@@ -98,6 +98,12 @@ return {
 			-- turrets in the air (PlacementService:FloatingTurrets; the Output lists each one and what was done)
 			{ "Floating turrets", "FloatingTurrets", "report" }, { "Drop floating turrets", "FloatingTurrets" },
 		} },
+		-- the castle rework's cube test (Services.CastleTest, Data.CastleParts.Test): parts made of cubes that crumble
+		-- and build back up, with the frame time in the Output once a second while it runs
+		{ Title = "Cube test", List = {
+			{ "Cube test: 60 parts", "CubeTest", "Ring" }, { "Cube test: one wall", "CubeTest", "One" },
+			{ "Cube test: merged looks on / off", "CubeTest", "Merged" }, { "Cube test: clear", "CubeTest", "Clear" },
+		} },
 		{ Title = "Hit stop", List = {
 			{ "Hit stop log", "WatchHitReact", "3" }, { "Hit stop poke", "WatchHitReact", "3 poke" },
 			{ "Hit stop boss", "WatchHitReact", "4 poke boss" },

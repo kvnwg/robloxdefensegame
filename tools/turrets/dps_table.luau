@@ -1,6 +1,6 @@
 --!nocheck
 -- dps_table.luau: the DPS of each new turret (docs/design-review/castle/TURRET-BUILD.md, "The list") from its odds, with the
--- game's own formula (Data.TurretRoles.Balance), and how many of its hardest hits (HitCap) a monster takes, solo, by day,
+-- game's own formula (Util.TurretRules), and how many of its hardest hits (HitCap) a monster takes, solo, by day,
 -- no mutation or trait. Run from the repo root:  lune run tools/turrets/dps_table.luau [doc|old]
 --   doc: write the DPS column of the list in TURRET-BUILD.md
 --   old: also what today's turrets of each tier do in a crowd (Util.TurretPower), to compare
@@ -11,18 +11,18 @@ local shared, req = L.shared, L.require
 local WaveMath = req(shared.Util.WaveMath)
 local Worlds = req(shared.Data.Worlds)
 local Rarities = req(shared.Data.Rarities)
-local B = req(shared.Data.TurretRoles).Balance
+local TurretRules = req(shared.Util.TurretRules) -- the game's own formula (ItemCatalog uses it too)
 local NF = req(shared.Util.NumberFormat)
 
 local Rules = req(shared.Data.TurretActRules)
-local HOLD, MOVE, HITCAP = Rules.Dps.Soft.Hold, Rules.Dps.Soft.Move, Rules.Hit.Normal
+local HITCAP = Rules.Hit.Normal
 local DOC = "docs/design-review/castle/TURRET-BUILD.md"
 local WAVES = { 1, 10, 25, 50, 75, 99 }
 
 local SUFFIX = { K = 1e3, M = 1e6, B = 1e9, T = 1e12, Qa = 1e15, Qi = 1e18, Sx = 1e21, Sp = 1e24 }
 local function base(chance)
 	local r = Rarities.FromChance(chance)
-	return B.BaseDps * chance ^ B.Exponent * ((B.TierDpsMult or {})[r.Id] or 1) * B.FireRateMult * B.DamageMult, r
+	return TurretRules.Base(chance, r.Id), r
 end
 
 if process.args[1] == "old" then
@@ -62,9 +62,9 @@ for line in (fs.readFile(DOC) .. "\n"):gmatch("([^\n]*)\n") do
 		local marks = rest:match("| ?([%u ]-) ?|$") or ""
 		if t ~= "" then tier = t end
 		local chance = tonumber(n) * (suf ~= "" and SUFFIX[suf] or 1)
-		local b, r = base(chance)
+		local _, r = base(chance)
 		if r.Id ~= tier then bad += 1; print(id .. " is listed as " .. tostring(tier) .. " but its odds make it " .. r.Id) end
-		local dps = b * Rules.Dps.Crowd[r.Id] * (marks:find("H") and HOLD or 1) * (marks:find("M") and MOVE or 1)
+		local dps = TurretRules.Dps(chance, r.Id, marks:find("H") ~= nil, marks:find("M") ~= nil)
 		local hits = {}
 		for i, h in ipairs(avg) do hits[i] = NF.Short(math.max(1, math.ceil(h / (dps * HITCAP)))) end
 		local under = prev and dps < prev
