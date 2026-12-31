@@ -119,7 +119,33 @@ local function ownRoof(id, wave, what)
 	try("a few of them, and a crowd round the building", 6, 24)
 end
 
-section("ChessMaster", "the board is laid up over the building when that is where they hover", function() ownRoof("ChessMaster", 25, "") end)
+-- one monster alone, at a time: over the roof, right at the wall (on foot, and hovering above that strip), a little further out
+local function everywhere(id, wave)
+	local W = fresh({ Wave = wave })
+	local dps = W.DpsOf(id)
+	local hall = W.Wall({ X = 0, Z = 0, W = 24, H = 8, D = 24 })
+	W.Turret1(id, { X = 0, Z = -8, Y = 8, Host = hall, Slot = 1 })
+	for _, p in ipairs({ { 0, 0 }, { 0, 10 }, { 0, -13.6 }, { 5, -13.6 }, { -10, -13.6 }, { 13.6, 0 }, { -13.6, -8 }, { -13.6, 6 }, { 0, 13.6 }, { 9, 13.6 }, { 0, -18 }, { 17, 17 } }) do
+		for _, fly in ipairs({ true, false }) do
+			if not fly and math.max(math.abs(p[1]), math.abs(p[2])) < 13 then continue end
+			local m = W.Spawn({ Health = dps * 0.3, Speed = 0.001, Flying = fly, Size = 0.7, At = V3(p[1], 0, p[2]) })
+			local t = 0
+			while W.Enemy:IsAlive(m) and t < 20 do
+				steps(W, 0.5)
+				t += 0.5
+			end
+			ok(not W.Enemy:IsAlive(m), "%s: one %s at %.1f, %.1f is never reached", id, fly and "that flies" or "on foot", p[1], p[2])
+			if W.Enemy:IsAlive(m) then W.Enemy:Damage(m, 1e30) end
+			steps(W, 6)
+		end
+	end
+	clean(W, "one alone")
+end
+
+section("ChessMaster", "the board is laid up over the building when that is where they hover, and nobody stands behind its first rank", function()
+	ownRoof("ChessMaster", 25, "")
+	everywhere("ChessMaster", 25)
+end)
 
 section("PopUpBook", "so is the book, on every page, and the knight rides along the wall", function()
 	for i, name in ipairs({ "shark", "ship", "knight", "volcano", "dinosaur", "wolf" }) do ownRoof("PopUpBook", 24 + i, name .. ", ") end
@@ -135,6 +161,7 @@ section("PopUpBook", "so is the book, on every page, and the knight rides along 
 	for _, m in ipairs(list) do if W.Enemy:IsAlive(m) then left += 1 end end
 	ok(left == 0, "%d of 5 at the wall are still there after 20 s of the knight", left)
 	clean(W, "knight at the wall")
+	everywhere("PopUpBook", 27)
 end)
 
 section("CastleGiant", "two arms wake the tower", function()

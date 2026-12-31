@@ -50,7 +50,9 @@ local function on(t, p)
 	local b, S = t.Board, t.A.Square
 	local d = p - b.From
 	if b.Up and d.Y < 0 then return nil end -- (those on foot under it aren't on the board)
-	local f, r = math.floor(d:Dot(b.Side) / S + 4) + 1, math.floor(d:Dot(b.Dir) / S) + 1
+	-- (whoever is pressed against the wall stands a step behind the first rank: that is on it too)
+	local far = d:Dot(b.Dir)
+	local f, r = math.floor(d:Dot(b.Side) / S + 4) + 1, math.floor((far > -t.A.Wall and math.max(far, 0) or far) / S) + 1
 	if f >= 1 and f <= 8 and r >= 1 and r <= 8 then return f, r end
 	return nil
 end
