@@ -13,6 +13,7 @@
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
+local Bosses = require("./bosses")
 local roblox = require("@lune/roblox")
 local V3, CF = roblox.Vector3.new, roblox.CFrame.new
 
@@ -95,6 +96,10 @@ return function(W, id, o)
 	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true,
 		TinyUntil = true, TinyTo = true }
 	local forced, value = (o.State or ""):match("^(%w+)=(%w+)$")
+	-- (Boss on a Leash: the copies the server's BossPets makes are of the pretend server's empty monsters; these are the real ones)
+	if forced == "Boss" then Bosses.Add(W, value) end
+	local first = obj.Model:GetAttribute("Act_Boss")
+	if first then Bosses.Add(W, first) end
 
 	local mobs, made, start, dead, waves = {}, 0, W.Now, {}, 1
 	local body = {} -- the running player: { part, where on them }

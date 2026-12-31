@@ -109,7 +109,7 @@ local function pose(a, parts, cframes)
 end
 
 ---------------------------------------------------------------- ropes
--- r.P = points of the world, r.W0 to r.W1 thick, r.C its colour, r.Glow: a line of light. One block a piece, a little over its ends so no gap shows.
+-- r.P = points of the world, r.W0 to r.W1 thick, r.C its colour, r.Glow: a line of light, r.Links: a chain. One block a piece, a little over its ends so no gap shows.
 local ropes, spareRopes, ropeCount = {}, {}, 0
 
 function Actors.Rope()
@@ -131,7 +131,47 @@ function Actors.FreeRope(r)
 	table.insert(spareRopes, r)
 end
 
+-- a chain (r.Links): a link from each point to the next, W0 studs wide: two bars seen from above, the next one on edge, in turns
+local SIDES = { -1, 1 }
+local function poseChain(r, parts, cframes)
+	local P, n, w = r.P, 0, r.W0
+	local mat = r.Glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	local function bar(size, cf)
+		n += 1
+		local p = r.Parts[n]
+		if not p then
+			p = Kit.Part(size)
+			p.Name = "ShowRope"
+			r.Parts[n] = p
+		end
+		if r.C and p.Color ~= r.C then p.Color = r.C end
+		if p.Material ~= mat then p.Material = mat end
+		local d = p.Size - size
+		if math.abs(d.X) + math.abs(d.Y) + math.abs(d.Z) > 0.08 * w then p.Size = size end
+		table.insert(parts, p)
+		table.insert(cframes, cf)
+	end
+	for i = 1, #P - 1 do
+		local a, b = P[i], P[i + 1]
+		local long = (b - a).Magnitude
+		if long > 1e-3 then
+			local cf = CFrame.lookAt((a + b) / 2, b, math.abs((b - a).Unit.Y) > 0.99 and Vector3.xAxis or Vector3.yAxis)
+			if i % 2 == 1 then
+				for _, s in ipairs(SIDES) do bar(Vector3.new(w * 0.32, w * 0.34, long + w * 0.45), cf * CFrame.new(s * w * 0.34, 0, 0)) end
+			else
+				bar(Vector3.new(w * 0.3, w * 0.95, long + w * 0.1), cf)
+			end
+		end
+	end
+	for i = n + 1, r.Used do
+		table.insert(parts, r.Parts[i])
+		table.insert(cframes, FAR)
+	end
+	r.Used = n
+end
+
 local function poseRope(r, parts, cframes)
+	if r.Links and r.P then return poseChain(r, parts, cframes) end
 	local P = r.P
 	local n = P and #P - 1 or 0
 	for i = 1, n do

@@ -191,6 +191,16 @@ window.lens = (canvas, i) => {
     x.fillStyle = '#e8dec8'; const P = 1.2 / 18, r = ((o.run % 1) + 1) % 1;
     for (let n = 0; n < 18; n++) for (const y of [h / 2, c.height - h / 2]) { x.beginPath(); x.roundRect(((n + .5 + r - 1) * P - .225 * P) * c.width, y - h * .21, .45 * P * c.width, h * .42, 5); x.fill(); }
   }
+  if (o.tag) { // (TurretFx.Lens buildTag: a bone on a chain, in pixels of a 1280 x 720 screen)
+    const T = o.tag, f = Math.min(Math.max(Math.min(c.height / 720, c.width / 1100), .5), 1.4), box = (x0, y0, w, h, r, col) => { x.fillStyle = '#' + col; x.beginPath(); x.roundRect(x0 - w / 2, y0 - h / 2, w, h, r); x.fill(); };
+    x.save(); x.translate(T.x * c.width, T.y * T.down * c.height - T.links * 34 * f - (1 - T.down) * T.h * f); x.rotate(T.turn * Math.PI / 180); x.scale(f, f);
+    for (let i = -3; i <= T.links; i++) { const y = (i - .5) * 34 - T.h * .35; if (i & 1) { x.strokeStyle = '#' + T.chain; x.lineWidth = 7; x.beginPath(); x.roundRect(-14.5, y - 23.5, 29, 47, 14); x.stroke(); } else { box(0, y, 14, 46, 7, T.edge); box(0, y, 8, 40, 4, T.chain); } }
+    const y = T.links * 34;
+    for (const [col, e] of [[T.edge, 12], [T.bone, 0]]) { box(0, y, T.w * .8, T.h * .62 + e, 8, col); for (const sx of [-1, 1]) for (const sy of [-1, 1]) box(sx * T.w * .41, y + sy * T.h * .24, T.h * .52 + e, T.h * .52 + e, 99, col); }
+    const text = (s, y0, w, h, col) => { let n = h; x.font = `900 ${n}px Montserrat, Arial Black, Arial`; const m = x.measureText(s).width; if (m > w) { n *= w / m; x.font = `900 ${n}px Montserrat, Arial Black, Arial`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#' + col; x.fillText(s, 0, y0); };
+    text(T.name, y - T.h * .09, T.w * .82, T.h * .32, T.ink); text(T.sub, y + T.h * .18, T.w * .7, T.h * .18, T.subc);
+    x.restore();
+  }
   return c;
 };
 window.draw(0); window.done = true;
