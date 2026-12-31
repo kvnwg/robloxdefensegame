@@ -5,22 +5,20 @@ local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
 local TurretKit = require(RS.Shared.Util.TurretKit)
 local ItemModels = require(RS.Shared.Util.ItemModels)
+local Eye = require(script.Parent.Eye)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
 local Actors = {}
 local FAR = Kit.FAR
 
-local function cap(n: number): number
-	return Kit.Low() and math.floor(n * Cfg.LowShare) or n
-end
-
 ---------------------------------------------------------------- actors
 local spare = {} -- [build function][mutation] = list of free ones
 local live, count = {}, 0
 
--- build = a function of show.Props; size = how big it is drawn (1 = as it is built).
-function Actors.New(build, item, mutation: string, size: number)
-	if count >= cap(Cfg.MaxActors) then return nil end
+-- build = a function of show.Props; size = how big it is drawn (1 = as it is built); duty = its stage's (TurretFx.Director).
+-- (Settings > Performance takes none away: a show without its train is no show. The director makes them cheaper instead.)
+function Actors.New(build, item, mutation: string, size: number, duty)
+	if count >= (duty.Own and Cfg.MaxActors or Cfg.MaxActors - Cfg.OwnActors) then return nil end
 	local kinds = spare[build] or {}
 	spare[build] = kinds
 	local pool = kinds[mutation] or {}
@@ -31,19 +29,26 @@ function Actors.New(build, item, mutation: string, size: number)
 		for _, g in ipairs(a.Parts.Groups) do
 			local e = { CF = CFrame.identity, Outer = a.Groups[g.Outer], World = CFrame.identity }
 			e.Rel = e.Outer and e.Outer.At:ToObjectSpace(g.At) or g.At
-			e.At = g.At
+			e.At, e.Reach = g.At, 0
 			a.Groups[g.Name] = e
 			table.insert(a.List, e)
 		end
+		a.Reach, a.Rim = 0, 0 -- (from its middle to its farthest corner: all of it, and what is in no group)
 		for _, e in ipairs(a.Parts) do
 			ItemModels.TintPart(e.Part, mutation)
 			e.G = a.Groups[e.Group]
+			local half = e.Size.Magnitude / 2
+			e.Half = half
+			a.Reach = math.max(a.Reach, e.Off.Position.Magnitude + half)
 			if e.G then e.Off = e.G.At:ToObjectSpace(e.Off) end
+			local rim = e.G or a
+			local key = e.G and "Reach" or "Rim"
+			rim[key] = math.max(rim[key], e.Off.Position.Magnitude + half)
 			e.Part.CFrame = FAR
 			e.Part.Parent = Kit.Folder()
 		end
 	end
-	a.CF, a.Size, a.Seen, a.Was = nil, size, false, nil
+	a.CF, a.Size, a.Seen, a.Was, a.Duty = nil, size, false, nil, duty
 	for _, g in ipairs(a.List) do g.CF, g.Was = CFrame.identity, nil end
 	live[a] = true
 	count += 1
@@ -68,28 +73,46 @@ function Actors.Free(a)
 	count -= 1
 	local keep = #a.Pool < Cfg.SpareActors
 	for _, e in ipairs(a.Parts) do
+		e.Out = nil
 		if keep then e.Part.CFrame = FAR else e.Part:Destroy() end
 	end
 	if keep then table.insert(a.Pool, a) end
 end
 
--- (what stands still isn't moved again)
+-- Is any of it in the picture? (A group may have wandered off from the rest: a fist that flies.)
+local function seen(a, cf, f)
+	local far = a.Reach * f * (a.Seen and 1.35 or 1.2)
+	if Eye.Sees(cf.Position, far) then return true end
+	local off = 0
+	for _, g in ipairs(a.List) do off += g.CF.Position.Magnitude end
+	return off > 1 and Eye.Sees(cf.Position, far + off)
+end
+
+local HALF = 8 -- studs from its middle to its farthest corner: bigger ones are looked at part by part
+-- (what stands still isn't moved again, nor what nobody could see move)
 local function pose(a, parts, cframes)
 	local cf, f = a.CF, a.Size
-	if not cf or f <= 0.02 or not Kit.Near(cf.Position, Cfg.ThrowFar) then
+	if not cf or f <= 0.02 or not Kit.Near(cf.Position, Cfg.ThrowFar) or not seen(a, cf, f) then
 		if a.Seen then
 			a.Seen, a.Was = false, nil
 			for _, e in ipairs(a.Parts) do
-				table.insert(parts, e.Part)
-				table.insert(cframes, FAR)
+				if not e.Out then
+					table.insert(parts, e.Part)
+					table.insert(cframes, FAR)
+				end
+				e.Out = nil
 			end
 		end
 		return
 	end
-	a.Seen = true
 	local still = a.Was == cf and a.WasSize == f
+	local small = Eye.Small(cf.Position) * a.Duty.Coarse
+	local fresh = not a.Seen or math.abs(f - a.PutSize) * a.Reach > small -- (all of it, whatever the groups say)
+	if fresh then a.PutSize = f end
+	a.Seen = true
+	if Kit.Near(cf.Position, Cfg.Near) then a.Duty.Live = true end
 	a.Was, a.WasSize = cf, f
-	if math.abs(f - a.Drawn) > 0.04 * a.Drawn then -- (sizes are written only when they changed enough to see)
+	if math.abs(f - a.Drawn) > 0.06 * a.Drawn then -- (sizes are written only when they changed enough to see)
 		a.Drawn = f
 		for _, e in ipairs(a.Parts) do e.Part.Size = e.Size * f end
 	end
@@ -98,16 +121,27 @@ local function pose(a, parts, cframes)
 		g.Still = still and g.Was == g.CF and (not g.Outer or g.Outer.Still)
 		g.Was = g.CF
 		if not g.Still then g.World = (g.Outer and g.Outer.World or cf) * CFrame.new(rel.Position * f) * rel.Rotation * g.CF end
+		if fresh then Eye.Forget(g) end
+		g.Go = Eye.Moved(g, g.World, g.Reach * f, small)
 	end
+	if fresh then Eye.Forget(a) end
+	local go = (fresh or not still) and Eye.Moved(a, cf, a.Rim * f, small)
+	local big = a.Reach * f > HALF
 	for _, e in ipairs(a.Parts) do
-		if e.G then
-			if e.G.Still then continue end
-		elseif still then
-			continue
-		end
+		local moved = go
+		if e.G then moved = e.G.Go end
+		if not moved and not e.Out then continue end
 		local off = e.Off
+		local at = (e.G and e.G.World or cf) * CFrame.new(off.Position * f)
+		-- (a big one is often half out of the picture, a bear as high as a tower: only what is in it is moved)
+		if big and not Eye.Sees(at.Position, e.Half * f) then
+			if e.Out then continue end
+			e.Out, at = true, FAR
+		else
+			e.Out, at = nil, at * off.Rotation
+		end
 		table.insert(parts, e.Part)
-		table.insert(cframes, (e.G and e.G.World or cf) * CFrame.new(off.Position * f) * off.Rotation)
+		table.insert(cframes, at)
 	end
 end
 
@@ -115,21 +149,22 @@ end
 -- r.P = points of the world, r.W0 to r.W1 thick, r.C its colour, r.Glow: a line of light. One block a piece, a little over its ends so no gap shows.
 local ropes, spareRopes, ropeCount = {}, {}, 0
 
-function Actors.Rope()
+function Actors.Rope(duty)
 	local r = table.remove(spareRopes)
 	if not r then
-		if ropeCount >= cap(Cfg.MaxRopes) then return nil end
+		if ropeCount >= Cfg.MaxRopes then return nil end
 		ropeCount += 1
-		r = { Parts = {}, Used = 0 }
+		r = { Parts = {}, At = {}, Used = 0 }
 	end
-	ropes[r] = true
+	ropes[r], r.Duty = true, duty
 	return r
 end
 
 function Actors.FreeRope(r)
 	if not ropes[r] then return end
 	ropes[r] = nil
-	for _, p in ipairs(r.Parts) do p.CFrame = FAR end
+	for i in pairs(r.At) do r.Parts[i].CFrame = FAR end
+	table.clear(r.At)
 	r.Used, r.P = 0, nil
 	table.insert(spareRopes, r)
 end
@@ -137,11 +172,21 @@ end
 local function poseRope(r, parts, cframes)
 	local P = r.P
 	local n = P and #P - 1 or 0
+	local small = n > 0 and Eye.Small(P[1]) * r.Duty.Coarse
 	for i = 1, n do
 		local a, b = P[i], P[i + 1]
 		local long = (b - a).Magnitude
 		local w = r.W0 + (r.W1 - r.W0) * (n > 1 and (i - 1) / (n - 1) or 0)
 		local p = r.Parts[i]
+		local put = r.At[i] -- (its two ends where it lies now; nil: put away)
+		if not Eye.Sees((a + b) / 2, long / 2 + w) then
+			if put then
+				r.At[i] = nil
+				table.insert(parts, p)
+				table.insert(cframes, FAR)
+			end
+			continue
+		end
 		if not p then
 			p = Kit.Part(Vector3.new(w, w, long))
 			p.Name = "ShowRope"
@@ -152,12 +197,17 @@ local function poseRope(r, parts, cframes)
 		if p.Material ~= mat then p.Material = mat end
 		local was, want = p.Size, long + w * 0.6
 		if math.abs(was.Z - want) > math.max(0.05 * want, 0.04) or math.abs(was.X - w) > 0.05 * w then p.Size = Vector3.new(w, w, want) end
+		if put and (a - put[1]).Magnitude + (b - put[2]).Magnitude < small then continue end
+		if put then put[1], put[2] = a, b else r.At[i] = { a, b } end
 		table.insert(parts, p)
 		table.insert(cframes, long > 1e-3 and CFrame.lookAt((a + b) / 2, b, math.abs((b - a).Unit.Y) > 0.99 and Vector3.xAxis or Vector3.yAxis) or FAR)
 	end
 	for i = n + 1, r.Used do
-		table.insert(parts, r.Parts[i])
-		table.insert(cframes, FAR)
+		if r.At[i] then
+			r.At[i] = nil
+			table.insert(parts, r.Parts[i])
+			table.insert(cframes, FAR)
+		end
 	end
 	r.Used = n
 end
@@ -166,11 +216,19 @@ end
 function Actors.Step(parts, cframes)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	for a in pairs(live) do
+		if a.Duty.Rest then continue end -- (its stage does nothing in this frame either)
+		local n = #parts
 		pose(a, parts, cframes)
+		a.Duty.Moved += #parts - n
 		local c = a.Clear
 		if c and a.CF then clearer(a, math.clamp((c.R - (a.CF * c.At - eye).Magnitude) / (c.R * 0.3), 0, 1)) end
 	end
-	for r in pairs(ropes) do poseRope(r, parts, cframes) end
+	for r in pairs(ropes) do
+		if r.Duty.Rest then continue end
+		local n = #parts
+		poseRope(r, parts, cframes)
+		r.Duty.Moved += #parts - n
+	end
 end
 
 function Actors.Counts(): (number, number)
