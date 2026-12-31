@@ -34,6 +34,8 @@
 --   Controller.Hold(model, who) -> Model or nil    a Model that holds all that is drawn of a part, for a Highlight's Adornee, until
 --                           Controller.Release(model, who)
 --   Controller.Fade(model, amount)    how see-through it is drawn (0 = as always, 1 = not at all)
+-- For the special rooms' loose things (CastleRoomsController):
+--   Controller.DropOf(model) -> studs    how far over its place it is still drawn while it falls
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -986,6 +988,12 @@ function Controller.Fade(model, amount: number)
 	Decor.Pose(rec)
 	Bars.Pose(rec)
 	wake()
+end
+
+-- how far over its place it is drawn while it falls (for what hangs on it: CastleRoomsController)
+function Controller.DropOf(model): number
+	local rec = parts[model]
+	return rec and rec.Drop or 0
 end
 
 ---------------------------------------------------------------- numbers

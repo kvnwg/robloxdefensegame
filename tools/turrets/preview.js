@@ -93,6 +93,25 @@ function castle(x0, x1, y1, z, deep = 6, o = {}) {
   list.forEach((c, i) => { m.setMatrixAt(i, q.makeScale(U * .985, U * .985, U * .985).setPosition(c[0], c[1], c[2])); m.setColorAt(i, new THREE.Color(c[3]).multiplyScalar(rr(.96, 1.04))); });
   m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
 }
+// a castle's parts as tools/castle/draw.luau has them: [x, y, z, sx, sy, sz, colour, glows, yaw]
+// broken(shares): of a part with that share of its health the stones go, the top ones first (only a stand-in: the game's own way is CastleCubes)
+function blocks(list) {
+  const meshes = [];
+  for (const glow of [false, true]) {
+    const own = list.filter(b => !!b[7] === glow); if (!own.length) continue;
+    const m = new THREE.InstancedMesh(box, glow ? new THREE.MeshBasicMaterial() : new THREE.MeshStandardMaterial({ roughness: .85 }), own.length), q = new THREE.Matrix4(), s = new THREE.Matrix4();
+    own.forEach((b, i) => { m.setMatrixAt(i, q.makeRotationY(b[8] || 0).setPosition(b[0], b[1], b[2]).multiply(s.makeScale(b[3], b[4], b[5]))); m.setColorAt(i, new THREE.Color(b[6])); });
+    m.castShadow = m.receiveShadow = !glow; m.frustumCulled = false; scene.add(m); meshes.push([m, own]);
+  }
+  const top = {}, foot = {}; for (const b of list) { top[b[9]] = Math.max(top[b[9]] ?? -1e9, b[1]); foot[b[9]] = Math.min(foot[b[9]] ?? 1e9, b[1]); }
+  const q = new THREE.Matrix4(), s = new THREE.Matrix4(), rand = rng(5), when = new Map(list.map(b => [b, .1 + .9 * (.7 * (b[1] - foot[b[9]]) / Math.max(top[b[9]] - foot[b[9]], 1) + .3 * rand())]));
+  return shares => {
+    for (const [m, own] of meshes) {
+      own.forEach((b, i) => { const h = shares[b[9]] ?? 1, k = h >= 1 || when.get(b) <= h ? 1 : 1e-4; m.setMatrixAt(i, q.makeRotationY(b[8] || 0).setPosition(b[0], b[1], b[2]).multiply(s.makeScale(b[3] * k, b[4] * k, b[5] * k))); });
+      m.instanceMatrix.needsUpdate = true;
+    }
+  };
+}
 // a player: 5 studs tall
 function hero(x, y, z, ry = 0) {
   const g = new THREE.Group(), S = '#f2c095', P = '#2b3a55', T = '#ff8a1f';
@@ -149,6 +168,7 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
 } else if (VIEW === 'film') {
   // film.luau's frames: every moving part's place at every frame, and the scene it asks for
   const f = data.film, S = f.scene;
+  const broken = S.boxes && blocks(S.boxes);
   let wallIs = null; if (S.wall) { castle(...S.wall); wallIs = scene.children.at(-1); } if (S.hero) hero(...S.hero);
   const meshes = f.parts.map(p => addPart(scene, p)), I = new THREE.Matrix4(), fx = new THREE.Group(); scene.add(fx);
   const soft = (c, t, o = {}) => new THREE.MeshBasicMaterial({ color: '#' + c, transparent: true, opacity: 1 - t, depthWrite: false, side: THREE.DoubleSide, ...o });
@@ -158,6 +178,7 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
     const fr = f.frames[i]; if (fr.cam) fly(fr.cam); if (fr.gui) window.hud(fr.gui, f.touch);
     if (wallIs && fr.cam) Object.assign(wallIs.material, { transparent: fr.see > 0, opacity: 1 - fr.see, depthWrite: !(fr.see > 0) }); // (ManningController: the building under you turns see-through)
     meshes.forEach(m => { m.visible = false; }); fx.clear();
+    if (fr.shares) broken(fr.shares);
     for (const [x, y, z, r, ri, c, t] of Object.values(fr.rings)) { const m = new THREE.Mesh(new THREE.RingGeometry(ri, r, 56), soft(c, t)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); fx.add(m); }
     for (const [x, y, z, r, c, t] of Object.values(fr.puffs)) { const m = new THREE.Mesh(ball, soft(c, Math.min(t + .25, 1))); m.scale.setScalar(r); m.position.set(x, y, z); fx.add(m); }
     for (const [a, b, w0, w1, c, t0, t1] of Object.values(fr.beams)) { // a flat band turned to the camera, wide at its far end

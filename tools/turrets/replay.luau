@@ -11,6 +11,8 @@
 --     With = { { Id, x, y, z, yaw, owner }, ... } (more turrets, of the player or of another one's UserId), Alive = at most so many monsters at once, Speed = the monsters', Lane = how wide they come,
 --     Next = 4 (so often, in seconds, the next wave starts), Night = true (RunState IsNight),
 --     Combos = true (GameConfig.Combos: what turrets do together), Coat = { "Tarred", z } (a coat on whoever comes past that Z, for one no turret brings),
+--     Castle = a scene of tools/castle/rooms_scenes.luau: its first turret is `id`, the others stand on it too, and its special rooms work
+--       (the real Services.CastleRooms and Controllers.CastleRoomsController). R.Health(part id, share): it has that share of its health, 0 = broken,
 --     Pilot = true (the player is on it, Services.PilotService listens: cockpit.luau) or "Average" (a robot on the server's side pilots it: what
 --       somebody else sees), Lag = 0.05 (seconds a message is on its way, here and there) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
@@ -33,15 +35,21 @@ end
 
 return function(W, id, o)
 	o = o or {}
-	local high = o.Height or 9
+	local C = o.Castle
+	local high = C and C.Turrets[1].Y or o.Height or 9
 	local S = Harness.World({ Wave = o.Wave or 25, Seed = o.Seed or 1, Player = Harness.rbx.Vector3.new(0, high + 3, 60), Gate = Harness.rbx.Vector3.new(0, 0, o.From or -60),
-		GameConfig = { Combos = o.Combos == true } })
+		GameConfig = { Combos = o.Combos == true or C ~= nil } })
 	local s3 = S.V3
 	if o.Night then S.RunState:SetAttribute("IsNight", true) end
 	S.StartTurrets()
 	local tower = o.Tower or { -18, 18, high, 0, 6 }
-	local wall = tower[3] > 0 and S.Wall({ X = (tower[1] + tower[2]) / 2, Z = tower[4] + tower[5] / 2, W = tower[2] - tower[1], H = tower[3], D = tower[5] }) or nil
-	local stand = o.At or { 0, high, 3, 0 }
+	local hosts = {} -- [part id of the castle] = placed structure
+	for i, b in ipairs(C and C.Solid or {}) do
+		hosts[i] = S.Wall(b)
+		hosts[i].Castle = i
+	end
+	local wall = C and hosts[C.Turrets[1].On] or tower[3] > 0 and S.Wall({ X = (tower[1] + tower[2]) / 2, Z = tower[4] + tower[5] / 2, W = tower[2] - tower[1], H = tower[3], D = tower[5] }) or nil
+	local stand = o.At or C and { C.Turrets[1].X, high, C.Turrets[1].Z, C.Turrets[1].Yaw } or { 0, high, 3, 0 }
 	local obj = S.Turret1(id, { X = stand[1], Z = stand[3], Y = stand[2], Yaw = stand[4], Host = wall, Mutation = o.Mutation,
 		Entry = o.Waves and { ItemId = id, Mutation = o.Mutation, Act = { W = o.Waves } } or nil })
 	if o.Ask then assert(S.Acts:Ask(obj.Owner, obj.Id, o.Ask), id .. " doesn't take " .. o.Ask) end
@@ -53,14 +61,17 @@ return function(W, id, o)
 	if late > 0 then S.rbx.Advance(late) end
 	W.Now = S.rbx.Clock() + 1e6
 	if not W.Show then
-		W.Combos = o.Combos
+		W.Combos = o.Combos or C ~= nil
+		if C then W.Castle() end
 		W.Start()
 	end
 	local model = W.Place(id, CF(stand[1], stand[2], stand[3]) * roblox.CFrame.Angles(0, math.rad(stand[4]), 0), { Act = real(item.Act), ModelScale = item.ModelScale, Rarity = item.Rarity })
 	model:SetAttribute("Mutation", o.Mutation)
 	local others = {} -- { server's, client's }
-	for _, e in ipairs(o.With or {}) do
-		local b = S.Turret1(e[1], { X = e[2], Z = e[4], Y = e[3], Yaw = e[5] or 0, Host = e[3] > 0 and wall or nil })
+	local with = table.clone(o.With or {})
+	for i, t in ipairs(C and C.Turrets or {}) do if i > 1 then table.insert(with, { t.Id, t.X, t.Y, t.Z, t.Yaw, On = t.On }) end end
+	for _, e in ipairs(with) do
+		local b = S.Turret1(e[1], { X = e[2], Z = e[4], Y = e[3], Yaw = e[5] or 0, Host = e.On and hosts[e.On] or e[3] > 0 and wall or nil })
 		local it = b.Item
 		table.insert(others, { b, (W.Place(e[1], CF(e[2], e[3], e[4]) * roblox.CFrame.Angles(0, math.rad(e[5] or 0), 0), { Act = real(it.Act), ModelScale = it.ModelScale, Rarity = it.Rarity, Owner = e[6] })) })
 	end
@@ -94,6 +105,68 @@ return function(W, id, o)
 		model:SetAttribute("ManHost", "Wall1")
 	end
 	W.Boxes = wall and { { tower[1], tower[2], 0, tower[3], tower[4], tower[4] + tower[5] } } or {}
+	-- the special rooms: whom they serve by the real rules, what they do by the real service, what one sees by the real controller
+	local Castle, rooms = nil, {} -- { server's model, client's model, part }
+	if C then
+		W.Boxes = {} -- (what stands on the ground: it isn't the ground)
+		local req = function(name) return S.req("ReplicatedStorage/Shared/" .. name) end
+		req("Data/GameConfig").Castle.On = true
+		local Rules, D, Graph = req("Util/RoomRules"), req("Data/CastleRooms"), req("Util/CastleGraph")
+		Castle = S.req("ServerScriptService/Services/CastleRooms")
+		local objs, turrets = {}, {}
+		for i, t in ipairs(C.Turrets) do
+			local ob = i == 1 and obj or others[#others - #C.Turrets + i][1]
+			objs[ob.Id] = ob
+			table.insert(turrets, { Id = ob.Id, Item = ob.Item.Id, On = t.On, At = ob.CFrame.Position })
+			local own = i == 1 and model or others[#others - #C.Turrets + i][2]
+			own:SetAttribute("PlacedId", ob.Id)
+		end
+		for i, b in ipairs(C.Solid) do -- (every part is drawn; a room has loose things)
+			local p = b.Part
+			local m, frame = W.New("Model"), W.New("Part")
+			frame.Name, frame.Transparency, frame.Size, frame.Parent = "Frame", 1, V3(b.W, b.H, b.D), m
+			if p.Turn % 2 == 1 then frame.Size = V3(b.D, b.H, b.W) end
+			frame.CFrame = CF(b.X, b.BaseY + b.H / 2, b.Z) * roblox.CFrame.Angles(0, p.Turn * math.pi / 2, 0)
+			m.PrimaryPart, m.Parent = frame, W.Workspace.Placed
+			m:SetAttribute("Health", 100)
+			m:SetAttribute("MaxHealth", 100)
+			if p.Room then
+				local spots, corner = C.Dress(p)
+				m:SetAttribute("Room", p.Room)
+				m:SetAttribute("RoomSpots", spots)
+				m:SetAttribute("RoomTop", corner)
+			end
+			W.Tag(m, "CastlePart")
+			rooms[i] = { hosts[i].Model, m, p }
+		end
+		local up = {} -- [part id] = false: it has broken
+		R.Shares = {} -- [part id] = its share, once it was told
+		function R.Work()
+			local ix, list = Graph.Index({}), {}
+			for i, p in ipairs(C.Parts) do if up[i] ~= false then Graph.Put(ix, p) end end
+			local of = Rules.Work(ix, turrets)
+			for id, ids in pairs(of) do
+				local p = C.Parts[id]
+				local kind = Rules.KindOf(p)
+				local r = { Id = id, Kind = kind, R = D.Rooms[kind], Item = (Rules.Read(p.Room)).Id, Model = hosts[id].Model, Obj = hosts[id], Serves = {}, Next = 0,
+					Wets = D.Rooms[kind].Coat and Rules.Wets(ix, p) or nil }
+				for i, tid in ipairs(ids) do r.Serves[i] = objs[tid] end
+				table.insert(list, r)
+			end
+			table.sort(list, function(a, b) return a.Id < b.Id end)
+			Castle:Use(list)
+		end
+		function R.Health(id, share)
+			rooms[id][2]:SetAttribute("Health", 100 * share)
+			R.Shares[tostring(id)] = share
+			if (up[id] ~= false) ~= (share > 0) then
+				up[id] = share > 0
+				R.Work()
+			end
+		end
+		R.Work()
+		R.Castle, R.Rooms = Castle, rooms
+	end
 	if o.Pilot then
 		R.Robot = Robot.On(S, obj, o.Pilot == true and "Idle" or o.Pilot, { Lag = lag, Seed = o.Seed })
 		-- (Services.ManningService says it to him)
@@ -120,7 +193,8 @@ return function(W, id, o)
 			if (names and names[k] or string.sub(k, 1, 4) == "Act_" or string.sub(k, 1, 4) == "Copy") and from:GetAttribute(k) == nil then to:SetAttribute(k, nil) end
 		end
 	end
-	local TURRET = { ShowId = true, AimAt = true, AimTime = true, DpsFactor = true, PilotSkill = true, Piloting = true, ManSeat = true }
+	local ROOM = { Serves = true, Cook = true, Spit = true, Wets = true, Beat = true, Blow = true }
+	local TURRET = { Rooms = C ~= nil or nil, ShowId = true, AimAt = true, AimTime = true, DpsFactor = true, PilotSkill = true, Piloting = true, ManSeat = true }
 	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true,
 		TinyUntil = true, TinyTo = true, Coat = o.Combos, Health = o.Combos }
 	local forced, value = (o.State or ""):match("^(%w+)=(%w+)$")
@@ -181,6 +255,7 @@ return function(W, id, o)
 			if remote then remote.OnServerEvent:Fire(S.Player, table.unpack(e[3], 1, e[3].n)) end
 		end
 		if R.Robot then R.Robot.Step(dt) end
+		if Castle then Castle:Step(S.rbx.Clock()) end
 		S.Step(dt)
 		for i = #mobs, 1, -1 do
 			local e = mobs[i]
@@ -211,6 +286,7 @@ return function(W, id, o)
 		if forced then obj.Model:SetAttribute("Act_" .. forced, value) end
 		sync(obj.Model, model, TURRET)
 		for _, e in ipairs(others) do sync(e[1].Model, e[2], TURRET) end
+		for _, e in ipairs(rooms) do sync(e[1], e[2], ROOM) end
 		while batches[1] and batches[1][3] <= W.Now do
 			local b = table.remove(batches, 1)
 			W.Remote.OnClientEvent:Fire(b[1], b[2])

@@ -241,6 +241,11 @@ SCENES.Held = {
 
 ---------------------------------------------------------------- the camera takes it down
 local out, name = process.args[1], process.args[2]
+-- "Castle:Kitchen" = a small castle with special rooms (tools/castle/rooms_scenes.luau: Kitchen, Forge, Windmill, WaterSpout, Four).
+--   FALL="3=0.4,5=0,8=1" with it: at those seconds its first special room (or number ROOM of its parts) has that share of its health
+local home = name:match("^Castle:(%w+)$")
+home = home and require("../castle/rooms_scenes")(require("../castle/rules"), home)
+if home then name = "Real:" .. home.Turrets[1].Id end
 local real, high, view = name:match("^Real:(%w+):?(%d*):?(%w*)$")
 high = tonumber(high) or 9
 local wall = high > 0 and { -18, 18, high, 0, 6 } or nil
@@ -258,6 +263,11 @@ if #at == 0 then at = scene.At end
 
 local S = scene.Scene
 if real then S.wall, S.light = wall, { 0, 4, -14, 46 } end
+if home then
+	local x, y, z = table.unpack(home.View.at)
+	S.wall, S.boxes, S.hero, S.light = nil, home.Boxes, home.View.hero, { x, 8, z - 6, home.View.wide or 46 }
+	S.cam, S.at, S.fov = home.View.cam, home.View.at, home.View.fov
+end
 -- TOWER="x0,x1,height,z0,depth": it stands on that instead of the wall.  AT="x,y,z,yaw": where it stands (on the side of the tower: -90 or 90)
 -- WITH="CastleGiant,x,y,z,yaw;...": more turrets of the player
 local function fields(text)
@@ -308,7 +318,7 @@ if real then
 		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.MOBS or process.env.BOSS), Gap = tonumber(process.env.GAP),
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
 		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
-		Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
+		Castle = home, Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
 		Next = tonumber(process.env.NEXT), Night = S.night, Combos = process.env.COMBOS ~= nil,
 		Coat = process.env.COAT and { process.env.COAT:match("^(%a+)"), tonumber(process.env.COAT:match(",(.+)$")) } or nil, Pilot = how and (seen and how or true) or nil, Lag = how and 0.05 or nil })
 	local body, seat = {}, how and R.Item.Act.Pilot.Seat
@@ -320,6 +330,9 @@ if real then
 			table.insert(body, { p, CF(e[1], e[2], e[3]) })
 		end
 	end
+	local falls, room = {}, tonumber(process.env.ROOM)
+	for a, b in (process.env.FALL or ""):gmatch("([%d.]+)=([%d.]+)") do table.insert(falls, { tonumber(a), tonumber(b) }) end
+	for i, p in ipairs(home and home.Parts or {}) do room = room or p.Room and i or nil end
 	local calm = tonumber(process.env.CALM) or 1.5 -- (seconds before the pilot gets on)
 	onStep = function(t, dt)
 		if how then
@@ -347,6 +360,12 @@ if real then
 			for _, a in ipairs(away) do off = off or t >= a[1] and t < a[2] end
 			W.Camera.CFrame = off and there or here
 			R.Look(W.Camera.CFrame)
+		end
+		for _, f in ipairs(home and falls or {}) do
+			if not f.Done and t >= f[1] then
+				f.Done = true
+				R.Health(room, f[2])
+			end
 		end
 		step(dt)
 		scene.R = R
@@ -410,7 +429,7 @@ local function shot()
 				bone = T.Bone:ToHex(), edge = T.Edge:ToHex(), ink = T.Ink:ToHex(), subc = T.Sub:ToHex(), chain = T.Chain:ToHex() }
 		end
 	end
-	local frame = { parts = list, rings = rings, beams = beams, puffs = puffs, lens = lens }
+	local frame = { parts = list, rings = rings, beams = beams, puffs = puffs, lens = lens, shares = home and next(scene.R.Shares) and table.clone(scene.R.Shares) or nil }
 	if how and not seen then
 		frame.see = pilot and W.Shared("Data", "Manning").SeeThrough.Alpha or 0
 		frame.cam, frame.gui = { cf = comps(W.Camera.CFrame), fov = W.Camera.FieldOfView }, Cockpit.Gui(W)

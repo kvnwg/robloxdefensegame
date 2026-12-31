@@ -91,6 +91,7 @@ function CF.lookAt(p, at)
 	x = x.Unit
 	return CF.fromMatrix(p, x, VM.Cross(z, x), z)
 end
+function CF.lookAlong(p, way) return CF.lookAt(p, p + way) end
 function CF.new(x, y, z, ...)
 	if x == nil then return cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1) end
 	if getmetatable(x) == V then
