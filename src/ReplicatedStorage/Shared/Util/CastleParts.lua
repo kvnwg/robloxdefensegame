@@ -30,7 +30,8 @@
 --     up. (Worked out once per look; then cubes.Stay = how many stay until 0 health when nothing stands on it)
 --   CastleParts.Supports(cubes, i, standing) -> what cube i may rest on (for tests; the rule is written there)
 --   CastleParts.Color(style, role, shade, tint) -> Color3
---   CastleParts.Inside(shape) -> { Size, Wall, Floor, Ground } in studs, nil for a solid part: what a room's inside is like
+--   CastleParts.Inside(shape) -> { Size, Wall, Floor, Ground, Window, Beams } in studs, nil for a solid part: what a room's
+--     inside is like. Window = { Width, From, To } (of the glass, above the floor), Beams = { Down, { from Z, to Z }, ... }
 local Data = require(script.Parent.Parent:WaitForChild("Data"):WaitForChild("CastleParts"))
 local Masonry = require(script.Parent:WaitForChild("CastleMasonry"))
 
@@ -301,9 +302,12 @@ end
 function CastleParts.Inside(shape: string)
 	local S = Data.Shapes[shape]
 	if not S or not S.Hollow then return nil end
+	local window = S.Window and { Width = S.Window.Width * CUBE, From = (S.Window.From - 1) * CUBE, To = S.Window.To * CUBE }
+	local beams = { Down = CUBE }
+	for n, z in ipairs(S.Beams or {}) do beams[n] = { (z - S.Cells[3] / 2) * CUBE, (z + 1 - S.Cells[3] / 2) * CUBE } end
 	return {
 		Size = Vector3.new(S.Cells[1], S.Cells[2], S.Cells[3]) * CUBE,
-		Wall = S.Thick * CUBE, Floor = CUBE, Ground = CUBE,
+		Wall = S.Thick * CUBE, Floor = CUBE, Ground = CUBE, Window = window, Beams = #beams > 0 and beams or nil,
 	}
 end
 
