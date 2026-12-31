@@ -1,5 +1,6 @@
 -- Log Roller (Shared.Turrets.LogRoller): a log goes over the edge, drops to the ground and rolls out, slowing down as it goes. It
--- rolls over everybody in its way, each once, and breaks into firewood at a wall, on a boss, or when its way ends.
+-- rolls over everybody in its way, each once, and breaks into firewood at a wall, on a boss, or when its way ends. At those who hover over its
+-- own building it rolls across the roof.
 -- Piloted (Act.Pilot): logs swing on a crane (Util.PilotMath Swing, its clock t.Hung), a press drops one on the pile. A straight pile of four rolls
 -- where the pilot points, two abreast; one that slips takes them all along, and they go where they like.
 -- Shows: Crane(on); Drop(which of the pile, how far off -1 to 1, does it slip); Timber({ { log number, seconds until it is down, corners, seconds it
@@ -24,10 +25,10 @@ local function strength(t): (number, number, number)
 	return A.Length[1] + (A.Length[2] - A.Length[1]) * high, A.Speed[1] + (A.Speed[2] - A.Speed[1]) * high, high
 end
 
--- a log comes down at a point in `falls` seconds and rolls along dir. Returns it, and what clients need of it.
-local function send(t, now, shot, from: Vector3, dir: Vector3, falls: number)
+-- a log comes down at a point in `falls` seconds and rolls along dir (or along `way`, over the roof). Returns it, and what clients need of it.
+local function send(t, now, shot, from: Vector3, dir: Vector3, falls: number, way)
 	local length, speed = strength(t)
-	local way = t:Path(from, dir, length, t.A.Radius, 0)
+	way = way or t:Path(from, dir, length, t.A.Radius, 0)
 	t.Made += 1
 	-- it would stand still a little past its length; a wall cuts it short, still fast
 	local far, still = ActPath.Length(way), length / 0.96
@@ -41,10 +42,17 @@ end
 function LogRoller.Act(t, now)
 	local A = t.A
 	if #t.Logs >= A.Logs then return nil end
-	local m, aim = t:Pick("Pack", 7)
+	local aim, m = ActAim.Thick(t, 7)
 	if not aim then return nil end
 	local muzzle = t:Aim(aim)
-	local _, speed, high = strength(t)
+	local length, speed, high = strength(t)
+	local function kick(...)
+		local _, l = send(t, now, t:Shot(t:Budget(A.Every)), ...)
+		t:Show("Kick", l[1], l[2], l[3], l[4], l[5], high)
+		return A.Every
+	end
+	local roof = ActAim.Deck(t, m and ActAim.Lead(m, 0.3 + (aim - t.Foot).Magnitude / speed) or aim, length, A.Radius)
+	if roof then return kick(roof[1], t.Front, 0.3, roof) end
 	local out = V3(aim.X - t.Foot.X, 0, aim.Z - t.Foot.Z)
 	local edge = t:Edge(out)
 	local from = edge + (out.Magnitude > 0.1 and out.Unit or t.Front) * (A.Radius * 0.7) -- (it falls clear of the wall)
@@ -52,9 +60,7 @@ function LogRoller.Act(t, now)
 	local falls = 0.3 + math.sqrt(math.max(muzzle.Y - from.Y, 0) / 60)
 	-- at where they will be when it gets there
 	if m then aim = ActAim.Lead(m, falls + (aim - from).Magnitude / speed) end
-	local _, m1 = send(t, now, t:Shot(t:Budget(A.Every)), from, V3(aim.X - from.X, 0, aim.Z - from.Z), falls)
-	t:Show("Kick", m1[1], m1[2], m1[3], m1[4], m1[5], high)
-	return A.Every
+	return kick(from, V3(aim.X - from.X, 0, aim.Z - from.Z), falls)
 end
 
 function LogRoller.Step(t, now)

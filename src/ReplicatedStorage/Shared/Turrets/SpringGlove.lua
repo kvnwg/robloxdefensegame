@@ -15,6 +15,7 @@ return {
 		-- its own numbers
 		Windup = 0.28,  -- seconds the glove pulls back first
 		Speed = 110,    -- studs a second it shoots out
+		Watch = 0.3,    -- seconds it looks how fast they get on before it punches ahead of them
 		Fist = 0.6,     -- the share of a punch the monster it hits takes; the rest goes to those it lands among
 		Wide = 1.6,     -- the glove, studs from its middle
 		Grab = 5,       -- manned: it takes whoever is this near to where the gunner points

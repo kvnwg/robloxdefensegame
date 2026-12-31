@@ -26,8 +26,11 @@
 --   Draw.Drop(rec, o)        a part the change does without
 --   Draw.Refresh(rec) -> done   gets ready what changed and shows it; false = Draw.Budget ran out: nothing has changed on the
 --                            screen yet, call it again next frame, and change nothing else until it says true (but Single with an o).
---                            rec.Waiting = it waits for a set (rec.Steps = it had to), rec.Full = there is no room and it builds
---                            itself up: go on with that
+--                            rec.Waiting = it waits for a set (rec.Steps = it had to), rec.Full = there is no room, and it builds
+--                            itself up stone by stone: go on look by look (rec.ByLook)
+--   Draw.Raise(rec)          it starts to build itself up (rec.Rising). What stands stays drawn as it is and the new stones come over
+--                            it (the same stones in the same colours), so nothing is merged, and only what grows costs parts
+--   Draw.Fits(rec) -> bool   is there room for it to do so stone by stone? (Those that do already are counted with all they will need)
 --   Draw.Improve(rec)        meshes it was waiting for may be there now / Draw.Look(rec, l)  a section of look l, which is broken
 --   Draw.Settle(rec, all?)   merges what is quiet: its broken sections but those that change next, or these too (all). Draw.Ready(rec)
 --                            is called when some of it is there: the next Refresh shows it
@@ -374,6 +377,54 @@ local function dropJob(rec, job)
 	for _, p in ipairs(job.Result or {}) do Bake.Give(p.O) end
 end
 
+-- What was merged of a part before it began to build itself up: rec.Old = { { List, In } }. It goes when the part is whole, or when
+-- it isn't building any more
+local function dropOld(rec)
+	for _, set in ipairs(rec.Old) do
+		for _, o in ipairs(set.List) do drop(rec, o) end
+		Draw.Sets -= #set.List
+		for k in pairs(set.In) do
+			if rec.Sec[k].Mode == nil then
+				rec.DirtySec[k] = true
+				for _, s in ipairs(rec.Cubes.Sections[k].Stones) do
+					if rec.Shown[s] then rec.DirtyStone[s] = true end
+				end
+			end
+		end
+	end
+	table.clear(rec.Old)
+end
+
+local risers = {} -- [rec] = parts it takes at most while it builds itself up stone by stone
+function Draw.Raise(rec)
+	risers[rec] = nil
+	if not Bake.Sets() then return end
+	for job in pairs(rec.Jobs) do dropJob(rec, job) end
+	for set in pairs(rec.Sets) do
+		for k in pairs(set.In) do rec.Sec[k].Mode, rec.Sec[k].Set = nil, nil end
+		table.insert(rec.Old, { List = set.List, In = set.In })
+	end
+	table.clear(rec.Sets)
+end
+
+function Draw.Fits(rec): boolean
+	if rec.Dull then return false end
+	local need, planned = 0, Draw.Singles
+	for k, section in ipairs(rec.Plan.Sections) do
+		if rec.Left[k] < section.N then need += section.Visible * Data.Break.Pieces end
+	end
+	for other, most in pairs(risers) do
+		if not other.Rising or other.ByLook or not other.Sec then
+			risers[other] = nil
+		elseif other ~= rec then
+			planned += math.max(0, most - other.Singles)
+		end
+	end
+	if planned + math.max(0, need - rec.Singles) > Draw.Most * Data.Break.Rising * Data.Break.Fill then return false end
+	risers[rec] = need
+	return true
+end
+
 local function install(rec, job) -- what was merged takes the place of what is drawn there
 	rec.Jobs[job] = nil
 	local set = { List = {}, In = job.In, Boxes = job.Size }
@@ -488,10 +539,10 @@ function Draw.Settle(rec, all: boolean?)
 end
 
 -- Is there room to draw what changed stone by stone? Else it has to become a set first. -> true: go on, false: wait for it. A part
--- that builds itself up waits for room instead (rec.Full), or until it is whole, which needs none
+-- that builds itself up merges nothing: it goes on look by look instead (rec.Full), and whole looks need no room
 local function room(rec): boolean
 	rec.Full = false
-	if not Bake.Sets() then return true end
+	if not Bake.Sets() or rec.Rising and rec.ByLook then return true end
 	local need, changed, whole = 0, {}, {}
 	for k in pairs(rec.DirtySec) do
 		local section, sec = rec.Plan.Sections[k], rec.Sec[k]
@@ -508,6 +559,7 @@ local function room(rec): boolean
 		rec.Full = true
 		return false
 	end
+	rec.Waiting, rec.Steps = true, true -- (before it asks: where only hidden cubes are left there is nothing to merge, and that is done at once)
 	local covered = {}
 	for job in pairs(rec.Jobs) do
 		for k in pairs(job.In) do covered[k] = job end
@@ -519,7 +571,6 @@ local function room(rec): boolean
 	end
 	table.sort(list)
 	ask(rec, list, true)
-	rec.Waiting, rec.Steps = true, true
 	return false
 end
 
@@ -647,7 +698,7 @@ function Draw.Start(rec)
 	rec.Solid, rec.Left, rec.LookLeft, rec.Sec, rec.Stone, rec.Shown, rec.One = {}, {}, {}, {}, {}, {}, {}
 	rec.Copy, rec.DirtyStone, rec.DirtySec, rec.Singles = {}, {}, {}, 0
 	rec.Ver, rec.Laid = table.create(#plan.Sections, 0), table.create(#plan.Sections, 0)
-	rec.Sets, rec.Jobs, rec.Waiting, rec.Full, rec.NoSets = {}, {}, false, false, nil
+	rec.Sets, rec.Jobs, rec.Old, rec.Waiting, rec.Full, rec.NoSets = {}, {}, {}, false, false, nil
 	for l in ipairs(plan.Looks) do rec.LookLeft[l] = 0 end
 	for k, section in ipairs(plan.Sections) do
 		local n = 0
@@ -735,6 +786,7 @@ function Draw.Refresh(rec): boolean
 			end
 		end
 	end
+	if whole or not rec.Rising then dropOld(rec) end
 	for set in pairs(rec.Sets) do
 		if whole or not same(rec, set) then dropSet(rec, set) end
 	end
@@ -776,6 +828,8 @@ function Draw.Wipe(rec)
 	for l in pairs(rec.Copy) do giveWhole(rec, l) end
 	for job in pairs(rec.Jobs) do dropJob(rec, job) end
 	for set in pairs(rec.Sets) do dropSet(rec, set) end
+	dropOld(rec)
+	risers[rec] = nil
 	for k, sec in ipairs(rec.Sec) do
 		clearSection(rec, k, sec)
 		clearLaid(rec, sec)

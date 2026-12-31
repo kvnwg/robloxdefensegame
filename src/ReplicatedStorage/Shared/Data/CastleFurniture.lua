@@ -8,7 +8,7 @@ return {
 	Cube = 0.375, -- a furniture cube (a quarter of the first castle cubes, half of the small ones)
 	RugStep = 0.12, -- a rug is one flat layer this high
 	Groups = { "Bedroom", "Kitchen", "Library", "Armoury", "Treasury", "Alchemy", "Trophies", "Music", "Garden", "Throne", "Bath", "War",
-		"Nursery", "Wizard", "Special", "Walls", "Ceilings", "Rugs", "Small" },
+		"Nursery", "Wizard", "Special", "Tower", "Guard", "Walls", "Ceilings", "Rugs", "Small" },
 	Folder = "CastleFurniture", -- ReplicatedStorage: the baked meshes (tools/castle/bake_furniture.luau)
 
 	-- Tiers look different in three steps (simple and warm, rich, unreal); what stands in the room follows the exact tier.
@@ -61,6 +61,9 @@ return {
 		-- with the arms and 5 to 5.5 high). A table in the middle: the way goes round it
 		Front = true, -- side 1 always counts as open
 		AllSides = false, -- true = every side counts as open (then nothing ever stands in the middle of a wall: no bed, no table)
+		Small = 6, -- a room not even this far from its middle to a wall: the ways may meet a little beside the middle
+		Flat = 7.8, -- the straight side of a round tower, as far as things go there (the round wall sets in beside it)
+		Passage = 5, -- a gate: this much stays free in the middle, all the way through
 		Hatch = { Size = 4.5, X = 1, Z = 1, Beam = 0.75 }, -- Beam = the short beam beside the hole, this wide. Hatch = true: the ladder's own corner, from the floor to the ceiling: this big, X and Z from -1 to 1 between the walls (1, 1 = the back corner on the right)
 	},
 	Window = { Width = 3, From = 2.25, To = 7.5 }, -- a closed wall has one in the middle, this high above the floor (when the room
@@ -81,7 +84,8 @@ return {
 		CountedFor = 15, -- Count is for a room of 15 x 15 studs inside; a bigger one gets more
 	},
 	-- One room, all pieces together. 5,000 triangles = 416 boxes at 12 each; Kept = places held back for walls, ceiling and rug.
-	Limits = { Pieces = 14, Boxes = 416, Kept = 4 },
+	-- Spiral = so many boxes more for a shelf that winds up a round tower.
+	Limits = { Pieces = 14, Boxes = 416, Kept = 4, Spiral = 130 },
 	-- How many of what, Common to Infinite
 	Count = {
 		Floor = { 5, 5, 6, 6, 6, 7, 7, 7, 7, 7 },
@@ -95,10 +99,18 @@ return {
 		Top = { "HalfCake", "MugWithFace", "SleepyCat", "SkullCandle", "FruitBowl", "Teapot", "TinyTree", "SnowGlobe", { "JarOfFireflies", 3 }, "OpenTome" },
 	},
 
+	-- What the towers and the gate can be (Util.CastleFurniture.ThemeFor); a room can be all that isn't Special and has no Of
+	ThemesOf = {
+		TowerRound = { "SpiralLibrary", "Observatory", "Pigeons", "Alchemy", "Lookout", "Wizard" },
+		TowerSquare = { "Lookout", "Library", "Pigeons", "Armoury", "Alchemy", "Workshop" },
+		Gate = { "Guard" },
+	},
 	-- What a room can be. An entry = "Piece" or { "Piece", from tier, to tier } (1 = Common, 10 = Infinite). Hero: the one big thing you
 	-- know the room by; Key: what belongs to it; Fill: what may stand there too; Rug and Ceiling: one of them. Sets: what stands next to
 	-- each other when it is there ("Hero" = the room's big thing). Special = only for the room of that name
-	-- (Theme never picks it).
+	-- (Theme never picks it). Of = only for towers or gates (ThemesOf). Own = nothing from Shared.
+	-- Spiral (round towers) = a shelf that winds up the wall, one of Pieces on each of the sixteen sides, the first From studs above
+	-- the floor, each at most Rise higher than the one before; with fewer than Least sides in a row the Hero stands there instead.
 	Themes = {
 		Bedroom = {
 			Name = "Bedroom",
@@ -211,6 +223,33 @@ return {
 			Wall = { "PlanBoard", "CatClock", "Curtains", "ButterflyBoard" }, Ceiling = { "ToyAirship", { "StarMobile", 1, 4 }, { "LittleGalaxy", 5, 10 } }, Rug = { "StarRug", "TreasureRug" },
 			Top = { "SnowGlobe", "MugWithFace", "OpenTome" },
 			Sets = { { "Hero", "ScrollCabinet" }, { "ReadingChair", "BookPile", "Globe" }, { "Orrery", "MoonCheese" } },
+		},
+		-- towers and gates
+		SpiralLibrary = {
+			Name = "Spiral library", Of = "Tower",
+			Spiral = { Pieces = { "SpiralBooks", "SpiralCat", "SpiralTomes", "SpiralGlobe", "SpiralReader", "SpiralMouse", "SpiralPotions" }, From = 0.9, Rise = 0.62, Least = 5 },
+			Hero = { "LadderCase" }, Key = { "ReadingChair", "BookPile", "OwlPerch" }, Fill = { "Globe", { "WatchingBook", 3 }, "ScrollCabinet" },
+			Wall = { "CuckooClock", "CatClock", "HandCandle" }, Ceiling = { { "WheelChandelier", 1, 3 }, { "FlyingBooks", 3, 10 } }, Rug = { "RoundRug", "StarRug" },
+			Top = { "OpenTome", "SleepyCat", "SkullCandle" },
+			Sets = { { "ReadingChair", "BookPile", "Globe" }, { "ScrollCabinet", "WatchingBook" } },
+		},
+		Lookout = {
+			Name = "Lookout", Of = "Tower",
+			Hero = { "LookoutDesk" }, Key = { "Spyglass", "SnackGull", "FlagBucket" }, Fill = { "ArrowBasket", "Globe", "WeaponRack", "ReadingChair" },
+			Wall = { "PlanBoard", "HandCandle", "SmallShield", "AxeTarget", "ServantBell" }, Ceiling = { "AlarmBell" }, Rug = { "TreasureRug", "WovenRug" },
+			Sets = { { "Hero", "SnackGull" }, { "Spyglass", "Globe" }, { "FlagBucket", "ArrowBasket", "WeaponRack" } },
+		},
+		Pigeons = {
+			Name = "Pigeon post", Of = "Tower",
+			Hero = { "PigeonPost" }, Key = { "LetterSacks", "ScrollCabinet", "OwlPerch" }, Fill = { "BookPile", "SnackGull", "ReadingChair", "Globe" },
+			Wall = { "BirdHouse", "ComplaintBox", "PlanBoard", "ServantBell" }, Ceiling = { "ToyAirship", "AlarmBell" }, Rug = { "RoundRug", "CheckRug" },
+			Sets = { { "Hero", "LetterSacks" }, { "ScrollCabinet", "OwlPerch" }, { "ReadingChair", "BookPile" } },
+		},
+		Guard = {
+			Name = "Guard post", Of = "Gate", Own = true,
+			Hero = { "NappingGuard" }, Key = { "GuardTable", "WeaponRack", "GuardStool" }, Fill = { "ArrowBasket", "FlagBucket" },
+			Wall = { "KeyHooks", "HouseBanner", "HandCandle", "SmallShield", "LongBanner", "ServantBell" }, Ceiling = { "SockLine" }, Rug = { "ShooMat" },
+			Sets = { { "GuardTable", "GuardStool" }, { "WeaponRack", "ArrowBasket", "FlagBucket" } },
 		},
 		-- the special rooms (PROPOSAL.md): asked for by name, never by chance
 		Forge = {

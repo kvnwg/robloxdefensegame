@@ -10,13 +10,14 @@ return {
 		Every = 2, Range = 46, Full = 4,
 		Tags = {
 			{ Key = "Helpers", Label = "CHICKENS", Color = "Gold", Detail = "Up to 4 chickens at once run out to the monsters and peck them" },
-			{ Key = "Blast", Label = "EGG BOMBS", Color = "Orange", Detail = "A chicken the monsters trample leaves an egg that explodes" },
+			{ Key = "Blast", Label = "EGG BOMBS", Color = "Orange", Detail = "A chicken that is trampled, or can't reach a flyer, leaves an egg that explodes" },
 		},
 		-- its own numbers
 		Hens = 4,             -- chickens out at once
 		Speed = 17,           -- studs a second
 		Out = 0.55,           -- seconds from the hatch to the ground (more from a wall: Fall studs a second)
 		Fall = 26,
+		Flutter = 24,         -- studs a second she flutters over to one that flies
 		Life = 9,             -- seconds a chicken stays out
 		Hearts = 2.2,         -- it falls after monsters trod on it for so long (every monster counts)
 		Reach = 0.7,          -- studs from a monster it pecks from
