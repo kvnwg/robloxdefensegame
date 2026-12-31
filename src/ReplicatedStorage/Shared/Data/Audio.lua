@@ -416,6 +416,13 @@ Audio.Sfx = {
 	BookStomp    = { Id = id(1837830640), Volume = 0.7, Speed = 0.95, Pitch = 0.05, Gap = 0.2, Layer = "BookBoom" }, -- BOOM-Mid Boom 04 (APM): stomp
 	BookBlow     = { Id = id(137418155440140), Volume = 0.9, Speed = 1.15, Pitch = 0.05, Gap = 0.4 }, -- WX_Wind_Gust_Strong_02: huff, and puff
 
+	MoonPull     = { Id = id(9116785204), Volume = 0.4, Speed = 1.1, Pitch = 0.05, Gap = 0.3 },      -- Metal Ratchet Small Ratchet Clicks (PSE): one pull at the chain
+	MoonStone    = { Id = id(9113225986), Volume = 0.5, Speed = 0.65, Pitch = 0.12, Gap = 0.06, Pool = 5 }, -- Axe Impact Thuddy Hits (PSE), low: a stone from up there
+	MoonHang     = { Id = id(1837834264), Volume = 0.6, Speed = 2.1, Gap = 0.5 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), fast: the chain gives
+	MoonLand     = { Id = id(1837830640), Volume = 1, Speed = 0.55, Gap = 0.5, Layer = "MoonQuake" }, -- BOOM-Mid Boom 04 (APM), very low: the moon is down
+	MoonQuake    = { Id = id(9125484526), Volume = 0.9, Speed = 0.7, Gap = 0.5, Layer = "GlobeFall" }, -- Deep Hits Big Reverberant Booms (PSE), low
+	MoonHome     = { Id = id(137418155440140), Volume = 0.6, Speed = 0.6, Gap = 0.5 },               -- WX_Wind_Gust_Strong_02, very low: and off home
+
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
 	Laser        = { Id = id(1624609598), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },          -- Laser Shot
