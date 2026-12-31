@@ -3,6 +3,7 @@
 -- Shows: Cast(corners of its way over the ground, seconds down the wall, out, on the spot, back to the wall, up the wall);
 --   Whack(monsters it just hit, at most 12), at most every 0.12 s.
 local ActPath = require(game:GetService("ReplicatedStorage").Shared.Util.ActPath)
+local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
 local V3 = Vector3.new
 local GiantYoYo = {}
 
@@ -11,8 +12,12 @@ function GiantYoYo.Act(t, now)
 	if t.Yo then return nil end
 	local high = math.clamp(t.Height / A.HighAt, 0, 1)
 	local length = A.String[1] + (A.String[2] - A.String[1]) * high
-	local _, aim = t:Pick("Pack", 6)
+	local m, aim = t:Pick("Pack", 6)
 	if not aim then return nil end
+	if m then -- (where the crowd will be when it gets there)
+		local far = V3(aim.X - t.Foot.X, 0, aim.Z - t.Foot.Z).Magnitude
+		aim = ActAim.Crowd(t, m, A.Throw, 0.22 + t.Height / A.Wall + A.Out * math.min(far / length, 1))
+	end
 	local muzzle = t:Aim(aim)
 	local dir = V3(aim.X - t.Foot.X, 0, aim.Z - t.Foot.Z)
 	local edge = t:Edge(dir)

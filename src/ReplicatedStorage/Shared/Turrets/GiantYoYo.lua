@@ -15,7 +15,7 @@ return {
 		HighAt = 24,
 		String = { 22, 42 },   -- studs it rolls out from the wall
 		Out = 0.62, Back = 0.5, -- seconds to the end of its string and back to the wall: the longer the string, the faster
-		Wall = 55,             -- studs a second down and up the wall
+		Wall = 85,             -- studs a second down and up the wall
 		Sleep = 0.35,          -- seconds it spins at the end
 		Radius = 1.7,          -- the yo-yo
 		Throw = 4.5,           -- studs round it that it hits while it spins there
