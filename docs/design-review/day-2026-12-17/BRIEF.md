@@ -990,8 +990,10 @@ clock's dial and the open book on real ground with hills. The other 14 are being
 
 ## Part 28: five more new turrets (added 2026-12-31, after Parts 22 to 27 are done)
 Same FIXES lines as Part 24. **Castle Giant, Two Doors** (Divine), **Dragon Egg, Weather Jar** (Celestial), **Copycat** (Cosmic). Look: `docs/design-review/castle/turrets/group-3a.jpg` to
-`group-3a-4.jpg`. **Sync:** what changed in `src/` between `5daa2a0` and `1d01158`: `git diff --name-status 5daa2a0 1d01158 -- src`, in one go with the game stopped, then
-`verify_export.py`. New: the server makes the RemoteFunction `TurretAsk`; `Controllers.TurretFx.Copies`. `NewTurrets` stays false.
+`group-3a-4.jpg`. **Sync:** what changed in `src/` between `5daa2a0` and `3814d63`: `git diff --name-status 5daa2a0 3814d63 -- src`, in one go with the game stopped, then
+`verify_export.py`. New: the server makes the RemoteFunction `TurretAsk`; `Controllers.TurretFx.Copies`. `NewTurrets` stays false. The same commit brings
+the preparation for the switch from the old turrets to the new ones (`castle/SWITCH.md`; new ModuleScript `Shared.Util.PullCode`): with the switch off nothing you can see changes, so
+just check that the lobby's rarest-pull board, the Index and a CONTINUE work as before.
 **Check:** TESTING "New turrets: group 3a, first half", desktop and phone, filmed, at least two critique rounds in our light. Take the most care with what only Studio can show:
 placing the second door (mouse, finger, gamepad), the four weather buttons on a phone, the painted copy beside a real turret, the giant's face on a real tower, and the dragon
 circling the castle (ADMIN > TOOLS "Turrets +10 waves old" makes it grow). Write the result in `STUDIO.md` and go on to the next part, if there is one.
