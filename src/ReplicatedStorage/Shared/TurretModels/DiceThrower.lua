@@ -30,7 +30,7 @@ return function(k)
 	k:Disc("Head", "Turntable", 0, 0.84, 0.1, 1.9, 0.24, DEEP)
 	k:Mirror(function(s)
 		k:Box("Head", "Post", s * 1.62, 2.25, 0.1, 0.34, 2.9, 0.62, GOLD, { rz = s * -4 })
-		k:Box("Head", "Yoke", s * 1.15, 0.9, 0.1, 1.2, 0.34, 0.62, GOLD)
+		k:Box("Head", "Yoke", s * 1.15, 0.9, 0.1, 1.2, 0.34, 0.68, GOLD)
 		k:Disc("Head", "Axle", s * 1.66, 3.45, 0.1, 0.86, 0.5, GOLD, { axis = "X" })
 	end)
 

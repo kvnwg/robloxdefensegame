@@ -22,12 +22,12 @@ function Show.Props.Bubble(k)
 end
 function Show.Props.Crest(k) -- one piece of the wave, rolling to -Z; y 0 is the ground
 	k:Box(nil, "Water", 0, 0.75, 0.9, 4.4, 1.7, 4.6, DEEP)
-	k:Box(nil, "Water", 0, 2, 0.2, 4.4, 1.5, 3, WATER, { rx = 12 })
-	k:Box(nil, "Water", 0, 3.1, -0.7, 4.4, 1.2, 1.9, LIGHT, { rx = 26 })
-	k:Box(nil, "Foam", 0, 3.75, -1.35, 4.4, 0.8, 1.5, FOAM, { rx = 30 })
+	k:Box(nil, "Water", 0, 2, 0.2, 4.34, 1.5, 3, WATER, { rx = 12 })
+	k:Box(nil, "Water", 0, 3.1, -0.7, 4.38, 1.2, 1.9, LIGHT, { rx = 26 })
+	k:Box(nil, "Foam", 0, 3.75, -1.35, 4.44, 0.8, 1.5, FOAM, { rx = 30 })
 	k:Box(nil, "Foam", 0.9, 2.9, -2.05, 1.5, 0.8, 0.8, FOAM, { rx = 40 })
 	k:Box(nil, "Foam", -0.7, 0.3, -1.9, 2.9, 0.7, 1.2, FOAM)
-	k:Box(nil, "Tail", 0, 0.12, 5.6, 4.4, 0.22, 6, LIGHT, { transp = 0.45 })
+	k:Box(nil, "Tail", 0, 0.12, 5.6, 4.36, 0.22, 6, LIGHT, { transp = 0.45 })
 end
 function Show.Props.Splash(k)
 	k:Box(nil, "Water", 0, 0, 0, 2, 2, 2, WATER)

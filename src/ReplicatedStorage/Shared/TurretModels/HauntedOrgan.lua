@@ -19,7 +19,7 @@ return function(k)
 	k:Box("Head", "Cornice", 0, 4.12, 0.4, 3.75, 0.28, 2.7, BRASS)
 	-- the grin
 	k:Box("Head", "Throat", 0, 2.35, -0.5, 3, 1.5, 0.3, C.Ink)
-	k:Box("Head", "Lip", 0, 1.35, -1.05, 3.62, 1, 1.4, WOOD)
+	k:Box("Head", "Lip", 0, 1.35, -1.08, 3.62, 1, 1.4, WOOD)
 	k:Box("Head", "Lip", 0, 3.02, -0.86, 3.3, 0.3, 0.62, BRASS)
 	for i = 1, 7 do
 		local x, g = (i - 4) * 0.43, "Key" .. i
@@ -49,7 +49,7 @@ return function(k)
 	k:Group("Wheel", "Head", 0, 2.45, 1.86)
 	k:Disc("Wheel", "Rim", 0, 2.45, 1.82, 2.3, 0.2, BRASS, { axis = "Z" })
 	k:Disc("Wheel", "RimIn", 0, 2.45, 1.87, 1.8, 0.2, DARK, { axis = "Z" })
-	for i = 0, 1 do k:Box("Wheel", "Spoke", 0, 2.45, 1.94, 2, 0.2, 0.16, BRASS, { rz = 45 + i * 90 }) end
+	for i = 0, 1 do k:Box("Wheel", "Spoke", 0, 2.45, 1.94, 2, 0.2, 0.16 - i * 0.03, BRASS, { rz = 45 + i * 90 }) end
 	k:Disc("Wheel", "Crank", 0.62, 3.07, 2.06, 0.34, 0.36, C.Red, { axis = "Z" })
 	-- nobody plays it
 	for _, h in ipairs({ { "GloveL", -1 }, { "GloveR", 1 } }) do

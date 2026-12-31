@@ -15,8 +15,8 @@ return function(k)
 	k:Box("Head", "Plinth", 0, 1.2, 0.2, 2.9, 0.96, 2.3, WOOD)
 	k:Box("Head", "Trunk", 0, 2.75, 0.45, 2.3, 2.2, 1.5, DEEP)
 	k:Box("Head", "Velvet", 0, 2.75, -0.32, 1.6, 2.1, 0.1, TEAL)
-	k:Mirror(function(s) k:Box("Head", "Post", s * 1.05, 2.75, -0.35, 0.42, 2.2, 0.5, WOOD) end)
-	k:Box("Head", "Shelf", 0, 3.95, 0.2, 3.1, 0.3, 2.3, GOLD)
+	k:Mirror(function(s) k:Box("Head", "Post", s * 1.05, 2.75, -0.35, 0.42, 2.28, 0.5, WOOD) end)
+	k:Box("Head", "Shelf", 0, 3.95, 0.2, 3.2, 0.3, 2.3, GOLD)
 	-- the pendulum
 	k:Group("Bob", "Head", 0, 3.8, -0.52)
 	k:Box("Bob", "Rod", 0, 3.1, -0.52, 0.16, 1.4, 0.12, GOLD)
@@ -41,7 +41,7 @@ return function(k)
 	k:Ball("Head", "Nose", 0, 5.4, -1.14, 0.44, GOLD)
 	-- the roof, and who lives under it
 	k:Box("Head", "Cornice", 0, 6.88, 0.25, 3.5, 0.3, 2.3, GOLD)
-	k:Mirror(function(s) k:Box("Head", "Roof", s * 0.92, 7.62, 0.3, 2.2, 0.34, 2.2, DEEP, { rz = s * -33 }) end)
+	k:Mirror(function(s) k:Box("Head", "Roof", s * 0.92, 7.62, 0.3, 2.2, 0.34, 2.46, DEEP, { rz = s * -33 }) end)
 	k:Box("Head", "Loft", 0, 7.4, 0.4, 1.3, 0.9, 1.7, TEAL)
 	k:Group("DoorL", "Head", -0.5, 7.4, -0.5)
 	k:Box("DoorL", "Door", -0.26, 7.4, -0.52, 0.5, 0.8, 0.12, WOOD)
@@ -56,7 +56,7 @@ return function(k)
 	for i, c in ipairs({ { "CogA", -0.42, 5.62, 1.05 }, { "CogB", 0.62, 4.92, 0.72 } }) do
 		k:Group(c[1], "Head", c[2], c[3], 1.4)
 		k:Disc(c[1], "Cog", c[2], c[3], 1.36, c[4] * 1.2, 0.2, GOLD, { axis = "Z" })
-		for n = 0, 2 do k:Box(c[1], "Teeth", c[2], c[3], 1.34, c[4] * 1.55, 0.24, 0.16, GOLD, { rz = n * 60 + i * 15 }) end
+		for n = 0, 2 do k:Box(c[1], "Teeth", c[2], c[3], 1.34, c[4] * 1.55, 0.24, 0.13 + n * 0.02, GOLD, { rz = n * 60 + i * 15 }) end
 	end
 	k:Group("Key", "Head", 0, 2.9, 1.3)
 	k:Disc("Key", "KeyRod", 0, 2.9, 1.4, 0.3, 0.6, GOLD, { axis = "Z" })

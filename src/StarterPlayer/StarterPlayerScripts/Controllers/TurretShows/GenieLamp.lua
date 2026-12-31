@@ -65,9 +65,9 @@ end
 function Show.Props.Palm(k) -- an open hand of smoke, its palm to +X, its fingers up
 	k:Box(nil, "Palm", -0.5, 2, 0, 1, 2.6, 3, ROSE)
 	for i = 0, 3 do k:Box(nil, "Finger", -0.5, 4.2, -1.14 + i * 0.76, 0.8, 2.1 - (i % 3 == 0 and 0.5 or 0), 0.66, i % 2 == 0 and BLUSH or ROSE) end
-	k:Box(nil, "Thumb", -0.4, 2.7, -1.9, 0.8, 0.8, 1.3, BLUSH, { rx = 30 })
+	k:Box(nil, "Thumb", -0.36, 2.7, -1.9, 0.8, 0.8, 1.3, BLUSH, { rx = 30 })
 	k:Box(nil, "Cuff", -0.5, 0.5, 0, 1.5, 0.7, 3.4, GOLD)
-	k:Box(nil, "Smoke", -0.6, -0.4, 0, 1.3, 1.2, 2.2, PALE)
+	k:Box(nil, "Smoke", -0.55, -0.4, 0, 1.3, 1.2, 2.2, PALE)
 end
 
 local function puff(s, at, n, size)

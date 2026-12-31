@@ -268,7 +268,7 @@ function TurretKit:Trim(y: number, w: number, d: number, o)
 		if o.round then cx, cz = cx * 0.71, cz * 0.71 end
 		for _, sx in ipairs({ -1, 1 }) do
 			for _, sz in ipairs({ -1, 1 }) do
-				self:Box(nil, "TierCorner", sx * cx, y, sz * cz, 0.5, h + 0.42, 0.5, gold, { solid = false, shadow = false, ry = o.round and sx * sz * 45 or 0 })
+				self:Box(nil, "TierCorner", sx * cx, y + 0.02, sz * cz, 0.5, h + 0.45, 0.5, gold, { solid = false, shadow = false, ry = o.round and sx * sz * 45 or 0 })
 			end
 		end
 	end

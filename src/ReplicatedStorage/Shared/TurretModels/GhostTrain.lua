@@ -27,7 +27,7 @@ return function(k)
 	end)
 	k:Round(6, 1.62, function(i, _, _, _)
 		local a = -78 + (i - 1) * 31.2
-		k:Box("Head", "Arch", math.sin(math.rad(a)) * 1.56, 3 + math.cos(math.rad(a)) * 1.56, -0.42, 0.88, 0.76, 1.3, PALE, { rz = -a })
+		k:Box("Head", "Arch", math.sin(math.rad(a)) * 1.56, 3 + math.cos(math.rad(a)) * 1.56, -0.42, 0.88, 0.76, 1.24 + i % 2 * 0.06, PALE, { rz = -a })
 	end)
 	k:Box("Head", "Nose", 0, 4.7, -0.72, 0.62, 0.96, 1, GOLD)
 	-- the brow of the station

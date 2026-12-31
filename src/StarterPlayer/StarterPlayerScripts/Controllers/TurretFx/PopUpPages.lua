@@ -61,8 +61,9 @@ local function hinge(k, x, z)
 	return name
 end
 -- a cut-out: the colour through and through, a white edge round it
-local function card(k, group, x, y, z, w, h, colour, rz)
-	k:Box(group, "Card", x, y, z, w, h, 0.6, colour, { rz = rz })
+-- (thick: other than 0.6 where two of them cross, or their faces flicker)
+local function card(k, group, x, y, z, w, h, colour, rz, thick)
+	k:Box(group, "Card", x, y, z, w, h, thick or 0.6, colour, { rz = rz })
 	k:Box(group, "Cut", x, y, z, w + 0.8, h + 0.8, 0.3, WHITE, { rz = rz })
 end
 local function round(k, group, x, y, z, across, colour)
@@ -83,7 +84,7 @@ end
 local function palm(k, x, z, high)
 	local g = hinge(k, x, z)
 	card(k, g, x, high / 2, z, 1.1, high, BARK, -4)
-	for i = -1, 1 do card(k, g, x + 0.3 + i * 2.5, high + 0.6 - math.abs(i) * 0.7, z + (i == 0 and 0.2 or 0), 5.2, 1.4, i == 0 and LEAF or DARKLEAF, -i * 28) end
+	for i = -1, 1 do card(k, g, x + 0.3 + i * 2.5, high + 0.6 - math.abs(i) * 0.7, z + (i == 0 and 0.24 or 0), 5.2, 1.4, i == 0 and LEAF or DARKLEAF, -i * 28, 0.7 + i * 0.04) end
 end
 local function tree(k, x, z, high)
 	local g = hinge(k, x, z)
@@ -121,7 +122,7 @@ function P.KnightSet(k)
 	for i, s in ipairs({ -1, 1 }) do
 		g = hinge(k, s * 11, -41.6)
 		card(k, g, s * 11, 5, -41.6, 5.4, 10, DARK)
-		k:Box(g, "Card", s * 11, 10, -41.6, 4.6, 4.6, 0.6, RED, { rz = 45 })
+		k:Box(g, "Card", s * 11, 10, -41.6, 4.6, 4.6, 0.72, RED, { rz = 45 })
 		k:Box(g, "Card", s * 11, 6.4, -41.6, 1.2, 2.2, 0.8, INK)
 		k:Box(g, "Flag", s * 11 + 1.4, 14.6, -41.6, 2.8, 1.5, 0.3, i == 1 and GOLD or SEA)
 		k:Box(g, "Card", s * 11, 14, -41.6, 0.35, 3.4, 0.35, WHITE)
@@ -134,8 +135,8 @@ function P.VolcanoSet(k)
 	-- streams of lava over the page, and what is left of a wood
 	local g = hinge(k, 8, -24)
 	k:Box(g, "Lava", 7, 0.05, -24, 16, 0.3, 2.2, LAVA, { glow = true, ry = 24 })
-	k:Box(g, "Lava", -4.6, 0.05, -17.6, 11, 0.3, 1.7, ORANGE, { glow = true, ry = 38 })
-	k:Box(g, "Lava", 12, 0.05, -13, 1.8, 0.3, 12, LAVA, { glow = true, ry = -16 })
+	k:Box(g, "Lava", -4.6, 0.05, -17.6, 11, 0.34, 1.7, ORANGE, { glow = true, ry = 38 })
+	k:Box(g, "Lava", 12, 0.05, -13, 1.8, 0.38, 12, LAVA, { glow = true, ry = -16 })
 	for i, t in ipairs({ { -20, -36, 6 }, { -14, -41, 4.6 }, { 22, -10, 4.4 } }) do
 		g = hinge(k, t[1], t[2])
 		card(k, g, t[1], t[3] / 2, t[2], 1, t[3], INK, 4 - i * 3)
@@ -150,7 +151,7 @@ function P.DinoSet(k)
 	palm(k, 21, -40, 8)
 	for i, f in ipairs({ { -22, -22 }, { 22.5, -18 } }) do
 		local g = hinge(k, f[1], f[2])
-		for j = -1, 1 do card(k, g, f[1] + j * 1.4, 1.9 - math.abs(j) * 0.4, f[2] + j * 0.15, 1.1, 4.2, j == 0 and LEAF or DARKLEAF, -j * 32) end
+		for j = -1, 1 do card(k, g, f[1] + j * 1.4, 1.9 - math.abs(j) * 0.4, f[2] + j * 0.2, 1.1, 4.2, j == 0 and LEAF or DARKLEAF, -j * 32, 0.62 + j * 0.05) end
 	end
 	-- the nest it looks after
 	local g = hinge(k, 18.5, -31)
