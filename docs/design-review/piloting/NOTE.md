@@ -1,4 +1,4 @@
-# Piloting: pictures of the first three
+# Piloting: the pictures
 
 **These are films made outside of Roblox.** The game's own scripts run in a pretend client on plain Lune (the act on the server, the show, the
 pilot's camera, the HUD), three.js draws the parts, and a browser draws the HUD tree the scripts built, in Montserrat. Light, grass, particles and the
@@ -10,9 +10,10 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Snowball Roller | `snowball-desktop.jpg` | `snowball-phone.jpg` | `snowball-others.jpg` |
 | Giant Toaster | `toaster-desktop.jpg` | `toaster-phone.jpg` | `toaster-others.jpg` |
 | Wobbly Tube Man | `tubeman-desktop.jpg` | `tubeman-phone.jpg` | `tubeman-others.jpg` |
+| Rock Goat | `goat-desktop.jpg` | `goat-phone.jpg` | `goat-others.jpg` |
 
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
-3.6 5.2, Tube Man 2 2.6 3 3.3 5 7).
+3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8).
 
 ## What looked wrong, and what changed
 **Round 1**
@@ -37,6 +38,11 @@ Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot Snow
 **Round 4** (after a look by somebody else)
 - The pilot still covered the tube man when he leaned over, and "IN THE SWING!" lay on his body. The pilot stands 8.5 studs to the side now,
   still on the wall, and the word comes up on the free side (`Act.Pilot.Word`).
+
+**Rock Goat**
+- Round 1: half the picture was sky, the goat stood on the ring he aims with, the pilot in front of the crowd. The camera is 5 studs higher and
+  looks down on the lane; pilot to the right edge.
+- Round 2: the line the boulder rolls along was a hair; the word lay over his back. Wider line, word on the free side.
 
 ## Still open
 - The word ("AVALANCHE!") lies over the crowd for 0.8 s on phones. Left so: it is what you just did.

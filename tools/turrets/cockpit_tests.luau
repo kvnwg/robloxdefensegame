@@ -18,6 +18,13 @@ local function ok(cond, what, ...)
 	end
 end
 
+-- every turret with a way of its own (or those named on the command line)
+local WAYS = table.clone(require("@lune/process").args)
+if #WAYS == 0 then
+	for _, f in ipairs(require("@lune/fs").readDir("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots")) do table.insert(WAYS, (f:gsub("%.lua$", ""))) end
+	table.sort(WAYS)
+end
+
 Cockpit.Open(W, { Manning = true })
 local function named(kind) -- an Instance of that name anywhere on the screen, shown or not
 	for _, d in ipairs(W.PlayerGui:GetDescendants()) do if d.Name == kind then return d end end
@@ -52,7 +59,7 @@ local function quiet(what, R)
 end
 
 ---------------------------------------------------------------- on and off
-for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan" }) do
+for _, id in ipairs(WAYS) do
 	print(id)
 	local R, run = start(id)
 	local cam, UIS, me = W.Camera, W.UIS, W.Player
@@ -155,8 +162,8 @@ end
 
 ---------------------------------------------------------------- one without a way
 do
-	print("ChickenCoop: first person as before")
-	local R, run = start("ChickenCoop", { Pilot = false })
+	print("JunkCannon: first person as before")
+	local R, run = start("JunkCannon", { Pilot = false })
 	run(1)
 	G.On(R)
 	run(1.5)
@@ -167,12 +174,12 @@ do
 	G.Off(R)
 	run(1.2)
 	ok(W.Player.CameraMode == Enum.CameraMode.Classic and next(G.Binds) == nil, "and off")
-	quiet("ChickenCoop", R)
+	quiet("JunkCannon", R)
 	R.Stop()
 end
 
 ---------------------------------------------------------------- played by a robot with a mouse, then a thumb
-for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan" }) do
+for _, id in ipairs(WAYS) do
 	print(id .. ", played")
 	local best = {}
 	for _, how in ipairs({ "Idle", "Average", "Perfect" }) do

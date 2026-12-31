@@ -81,6 +81,11 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
 | Funny | bursts with nobody there: a sad little puff | too early: white floppy bread; too late: black bricks, smoke, coughing | too hasty: he ties himself in a knot |
 | By itself | rolls to the end and bursts | burns, pops black | hangs down, goes back to flopping |
 
+## The other eight Commons and Uncommons
+| | Feeling | Pointer | Button | Good | Funny | By itself |
+|---|---|---|---|---|---|---|
+| Rock Goat | bowling: how much of a run-up for that distance | turns him | hold: he backs up and a ring runs out over the lane; let go: he charges. The further the ring, the bigger the boulder | the ring just in front of the crowd (gold): the boulder rolls on through them | a tap: a pebble. Into the grass: he sits down and sees stars | too long: his legs give in and off he goes |
+
 ## Tests and pictures
 - `tools/turrets/pilot_tests.luau`: the server: getting on and off, cheating clients, the buff, one test per way.
 - `tools/turrets/cockpit_tests.luau`: the pilot's side with the game's own ManningController, against the real server over a 50 ms line:
@@ -96,7 +101,3 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
    idle exactly 1.50, average near 2, perfect never over 2.25. Then `bench -pAll` and set `Act.Pilot.Crowd` to what it says. A test of its own
    in `pilot_tests.luau`.
 3. `Controllers/TurretPilots/<Id>.lua`, its id in the lists of `cockpit_tests.luau`; `pictures.sh pilot <Id>`, look, fix, again.
-
-## Order after these three
-The other Commons and Uncommons: Rock Goat, Spring Glove, Giant Mousetrap, Log Roller, Popcorn Pot, Banana Monkey, Giant Yo-Yo,
-Chicken Coop. Each is `Act.Pilot` in its data, `.Pilot` in its act and one file in `TurretPilots`; the kit should not have to change.

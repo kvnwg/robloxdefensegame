@@ -25,6 +25,7 @@ do
 	local W = H.World()
 	for _, item in ipairs(W.Catalog.Everything) do if item.Act and item.Act.Pilot then table.insert(WAYS, item.Id) end end
 	table.sort(WAYS)
+	if #process.args > 0 then WAYS = table.clone(process.args) end -- (only those named)
 end
 
 ---------------------------------------------------------------- a run with a wall and the turret on it
@@ -120,7 +121,8 @@ end
 -- its DPS now against what it is with nobody on it
 local function buff(W, t)
 	local st = t.Stats
-	return W.Acts:Get(t).Dps / (st.Damage * st.FireRate)
+	local a = W.Acts:Get(t)
+	return a.Dps / (st.Damage * st.FireRate) / a._height -- (from up here a goat is stronger anyway)
 end
 
 ---------------------------------------------------------------- the sums
@@ -333,7 +335,7 @@ end
 ---------------------------------------------------------------- turrets without a way of their own
 print("the others")
 do
-	local W = world("PopcornPot")
+	local W = world("JunkCannon")
 	local t = W.T
 	crowd(W, 12)
 	ok(mount(W, t), "on a turret without a way")
@@ -577,6 +579,74 @@ if table.find(WAYS, "TubeMan") then
 	end
 	ok(M.Wrap(act.Way) < -0.8, "he turns to the crowd by himself (%.2f)", act.Way)
 	clean(W, "tube man")
+end
+
+if table.find(WAYS, "RockGoat") then
+	print("the run-up")
+	local W = world("RockGoat")
+	local t = W.T
+	crowd(W, 14, 1e12, V3(0, 0, -30))
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local P, n = t.Item.Act.Pilot, 0
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end end
+	local function butt(seconds)
+		table.clear(got)
+		n += 1
+		send(W, "ManButton", W.Player, true, n, 0.001 * n, 0)
+		steps(W, seconds)
+		n += 1
+		send(W, "ManButton", W.Player, false, n, 0.001 * n, 0, seconds)
+		steps(W, 0.1)
+		local e = last("Run")
+		if not e then return nil end
+		local at = e[6][1]
+		return e[2], math.sqrt((at.X - t.CFrame.X) ^ 2 + (at.Z - t.CFrame.Z) ^ 2), e[8]
+	end
+	local u1, d1, r1 = butt(0.3)
+	steps(W, 1)
+	local u2, d2, r2 = butt(1.0)
+	ok(u1 and u2 and u1 < u2 and d1 < d2 and r1 < r2, "the longer the run-up, the further (%.0f, %.0f studs) and bigger (%.1f, %.1f)", d1 or 0, d2 or 0, r1 or 0, r2 or 0)
+	steps(W, 2.5)
+	ok(last("Rolled") and last("Rolled")[2] >= 4 and W.Pilots:Of(W.Player).Skill > 0.15, "into the crowd: %d hit, and that counts (%.2f)", last("Rolled") and last("Rolled")[2] or -1, W.Pilots:Of(W.Player).Skill)
+	-- held too long he goes by himself, as far as he can
+	table.clear(got)
+	n += 1
+	send(W, "ManButton", W.Player, true, n, 0.5, 0)
+	steps(W, P.RunUp + P.Wait + 0.2)
+	ok(last("Run") and last("Run")[2] == 1, "held too long he goes by himself")
+	n += 1
+	send(W, "ManButton", W.Player, false, n, 0.5, 0, 3)
+	table.clear(got)
+	steps(W, 0.2)
+	ok(last("Run") == nil, "and letting go then does nothing more")
+	steps(W, 1)
+	-- hammering the button doesn't make him quicker
+	table.clear(got)
+	for _ = 1, 60 do
+		n += 1
+		send(W, "ManButton", W.Player, n % 2 == 0, n, 0.1, 0)
+		W.Step(DT)
+	end
+	local runs = 0
+	for _, e in ipairs(got) do if e[1] == "Run" then runs += 1 end end
+	ok(runs <= 2 / P.Next + 1, "hammered he butts %d times in 2 s", runs)
+	-- nobody there: dizzy
+	steps(W, 3)
+	table.clear(got)
+	n = 2000
+	send(W, "ManPilot", W.Player, n, math.pi * 0.9, 0)
+	steps(W, 0.1)
+	n += 1
+	send(W, "ManButton", W.Player, true, n, math.pi * 0.9, 0)
+	steps(W, 0.8)
+	n += 1
+	send(W, "ManButton", W.Player, false, n, math.pi * 0.9, 0, 0.8)
+	steps(W, 3)
+	ok(last("Rolled") and last("Rolled")[2] == 0, "into the grass: nobody, and he sees stars")
+	clean(W, "goat")
 end
 
 -- each way has a brain for the robot and a file for the client

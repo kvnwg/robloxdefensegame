@@ -134,6 +134,49 @@ function Brains.TubeMan(W, obj, how, rng)
 	end
 end
 
+-- backs up until the ring lies at the near edge of the thickest crowd
+function Brains.RockGoat(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local yaw, look, down, till, hold = nil, 0, false, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look then
+			look = now + (perfect and 0.1 or 0.4)
+			-- the way with the most of them on it: far ones get a bigger boulder
+			local list, best = t:Seen(), 0
+			for i = 1, #list, math.max(1, #list // 24) do
+				local a = list[i].Position
+				local dx, dz = a.X - t.Foot.X, a.Z - t.Foot.Z
+				local d = math.sqrt(dx * dx + dz * dz)
+				local u = math.clamp((d - 2 - P.Near) / (t.Range - P.Near), 0, 1)
+				if d > 1 then
+					local n, r, roll = 0, P.Radius + (P.RadiusMost - P.Radius) * u, P.Roll + (P.RollMost - P.Roll) * u
+					for _, b in ipairs(list) do
+						local ex, ez = b.Position.X - t.Foot.X, b.Position.Z - t.Foot.Z
+						local on, off = (ex * dx + ez * dz) / d, math.abs(ex * dz - ez * dx) / d
+						if on > d - 3 and on < d + roll and off < r + b.Radius then n += 1 end
+					end
+					if n > best then
+						best, hold = n, u * P.RunUp
+						yaw = M.Yaw(W.V3(dx, 0, dz)) + (perfect and 0 or 0.3 * (rng:NextNumber() - 0.5))
+						if not perfect then hold += 0.7 * (rng:NextNumber() - 0.5) end
+					end
+				end
+			end
+		end
+		if not yaw then return nil end
+		if down then
+			if now >= till + math.max(hold, 0.1) then down, till = false, now + P.Next + (perfect and 0.05 or 0.1 + 0.4 * rng:NextNumber()) end
+		elseif now >= till then
+			down, till = true, now
+		end
+		return { X = yaw, Y = 0, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

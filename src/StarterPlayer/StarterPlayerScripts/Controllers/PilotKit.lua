@@ -17,6 +17,9 @@
 --   k:Aim(point)       the gun turns there with your hand, not a moment later when the server says so
 --   k:Word(text, colour, big), k:Sound(name, { Volume, Speed }), k:Buzz(name)
 --   k:Monsters()       those there are now: { { Position, R }, ... } (10 times a second); k:Wall(x, y, z, dx, dz, max, r) -> studs, normal
+--   k:Count(at, r)     how many of them are within r studs of a point of the ground
+--   k:Over(CAM)        the usual view: from behind and over the turret (Camera Back, Up, Side), looking where Yaw and Pitch say -> its CFrame,
+--                      and the place on the ground in the middle of it, never past the turret's range (also k.Spot)
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -233,6 +236,32 @@ function Kit:Monsters()
 		end
 	end
 	return self.List
+end
+
+function Kit:Count(at: Vector3, r: number): number
+	local n = 0
+	for _, m in ipairs(self:Monsters()) do
+		local dx, dz = m.Position.X - at.X, m.Position.Z - at.Z
+		if dx * dx + dz * dz <= (r + m.R) ^ 2 then n += 1 end
+	end
+	return n
+end
+
+function Kit:Over(view): (CFrame, Vector3)
+	local foot, k = self.Foot, self.Scale
+	local dir = PilotMath.Dir(self.Yaw)
+	local eye = foot - dir * (view.Back * k) + Vector3.new(-dir.Z, 0, dir.X) * ((view.Side or 0) * k) + Vector3.new(0, view.Up * k, 0)
+	local cf = (CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles(self.Pitch, 0, 0)).Rotation + eye
+	local look = cf.LookVector
+	local x, z = look.X * 1e3, look.Z * 1e3
+	if look.Y < -0.01 then
+		local far = (eye.Y - (self.Spot and self.Spot.Y or self.S:Ground(foot.X, foot.Z).Y)) / -look.Y
+		x, z = eye.X + look.X * far - foot.X, eye.Z + look.Z * far - foot.Z
+	end
+	local far = math.sqrt(x * x + z * z)
+	if far > self.Range then x, z = x * self.Range / far, z * self.Range / far end
+	self.Spot = self.S:Ground(foot.X + x, foot.Z + z)
+	return cf, self.Spot
 end
 
 function Kit:Wall(x: number, y: number, z: number, dx: number, dz: number, max: number, r: number): (number?, number?, number?)
