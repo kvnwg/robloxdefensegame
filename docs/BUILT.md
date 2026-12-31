@@ -499,6 +499,12 @@ Contract `docs/design-review/piloting/PLAN.md` ("A new way, step by step"), film
   `-pAverage`, `-pPerfect`, films `pictures.sh pilot <Id>`.
 - **Known:** total damage of a perfect player is above 2.25x (Toaster up to 2.76x, Tube Man 2.66x the same turret with nobody on it); being brought down with the next eight.
 
+### Piloting: the first four Rares (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+The Fisherman (hook one, swing it, drop it on the others), Jack-in-the-Box (turn his handle in circles, POP), Hornet Hive (the swarm is your cursor), The Frog King (tongue, then JUMP and bounce).
+Films and critique: `docs/design-review/piloting/NOTE.md` "The Rares". New: `Util.PilotMoves` (something that goes after your pointer, the same on server and client), `Controllers.PilotAim` (camera
+over the shoulder, the spot in the middle), `TurretFx.Heads`, `k:Label(text)` (the button's word changes). With a pilot the hive needs 10 kills or 150 stings for a new hornet.
+- **Known:** on phones Jack's box lies partly under the menu tiles and the POP button (being fixed); the cap of 2.25x total damage comes with the next lot of ways.
+
 ### New turrets, group 3b, second half (2026-12-31, in `src/`, not in Studio yet; D40)
 MoonWinch, LandWhale, FlyingSaucer, StarBear (Cosmic), Playtime (Infinite); pictures and critique: `castle/turrets/group-3b-4.jpg`, `-5.jpg`, `-6.jpg`, `NOTE.md`. 50 of the 54 are
 built. Bench: 0.82 to 1.07 of their DPS on hordes, 0.59 to 0.72 against a lone boss; nobody gone with health left.

@@ -1706,6 +1706,15 @@ Look: `docs/design-review/piloting/*.jpg`. Turrets from ADMIN > ITEMS.
 9. **Old and other new turrets** (no way of their own): E is first person exactly as before. The human cannonball too.
 10. How it feels (weight of the ball, timing of the toast, kicks, sounds, buzz) is for the user to judge.
 
+### Piloting: the first four Rares (2026-12-31, D27)
+Look: `docs/design-review/piloting/fisherman-*.jpg`, `jack-*`, `hive-*`, `frog-*`. Steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. **The Fisherman:** hold with the ring on somebody: he hangs on the line. Swing him over the thick of them, let go: he lands on the others, wider the longer he hung. Nobody there: an old boot. A boss only
+   gets tugged.
+2. **Jack-in-the-Box:** draw circles (mouse, thumb, stick): the handle goes round, every note stings somebody. POP lets him out; more of the tune, a bigger Jack.
+3. **Hornet Hive:** no button. Sweep the swarm over the lane: whoever it brushes gets a red bump and can't be stung again until it is gone.
+4. **The Frog King:** click: the tongue takes up to three. After ten the button says JUMP: aim, click, and click again as he lands to bounce on, twice at most.
+5. For the user to judge: how the circles feel on a phone, the timing of the bounce, all sounds.
+
 ### New turrets: group 3b, second half (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b-4.jpg`, `group-3b-5.jpg`, `group-3b-6.jpg`. On a wall about 8 studs up, HEALTH slider so high that a horde
 lives for 20 seconds, by day and by night.

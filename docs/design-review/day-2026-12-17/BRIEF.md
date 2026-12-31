@@ -1037,6 +1037,12 @@ for the test, and off again after it.
 **Check:** TESTING "Castle step 1: the rules", first step 1 (nothing may have changed with the switch off). It shows plain boxes on purpose: no critique of the look here, but of walking
 through it, the camera inside, and the frame times. Write the frame times into `STUDIO.md`.
 
+## Part 34: piloting, the next ways (added 2026-12-31, after Part 33)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it. its unique per turret...". **The Fisherman, Jack-in-the-Box, Hornet Hive, The Frog King.** Look:
+`docs/design-review/piloting/*.jpg`, what each does in `NOTE.md` "The Rares". **Sync:** `git diff --name-status 1094f99 81868df -- src` with the game stopped, then `verify_export.py`.
+More ways are on their way: this part's end commit moves on until you have started it. `NewTurrets` stays false (turrets come from ADMIN > ITEMS).
+**Check:** TESTING "Piloting: the first four Rares", desktop, phone and gamepad, filmed, at least two critique rounds.
+
 The rest of the castle, the switch to the new turrets and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 
