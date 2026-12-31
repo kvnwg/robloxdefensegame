@@ -109,4 +109,5 @@ end })
 env.workspace = {}
 
 return { requireInst = requireInst, shared = shared, env = env, roblox = roblox, luau = luau, fs = fs, patch = patch,
-	files = FILES } -- files: [path] = source; a test may add a module here before it is asked for
+	files = FILES, -- [path] = source; a test may add a module here before it is asked for
+	reset = function() table.clear(cache) end } -- every module loads anew: a fresh server (switch_tests.luau)
