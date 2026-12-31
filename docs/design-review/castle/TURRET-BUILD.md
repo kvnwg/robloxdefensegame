@@ -64,7 +64,7 @@ Chance = 1 in N. H = holds monsters (stops, dances, slips), M = moves them, C = 
 | | BossOnALeash | 700Sx | 62.1T | The last boss you beat, on a chain, on your side | S |
 
 DPS is without mutation, trait or boosts, written by `lune run tools/turrets/dps_table.luau doc`, which also checks that every
-rarer turret has more.
+rarer turret has more. As a picture: `turret-list.jpg`.
 
 ## Rarity: what sets a Common apart from a Mythic
 User, 2026-12-31: "keep in mind some should be commons and other swill be mythics right. i need u to distinguish taht. which is
