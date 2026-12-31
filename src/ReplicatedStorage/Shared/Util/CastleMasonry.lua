@@ -18,7 +18,8 @@
 --   On top: Rim(style, long, phase), RimCorner(style), RimRound(style, k), RimSlant(style, back, a, b), Roof(style, nx, nz),
 --     Eave(style, n), EaveCorner(style), Cone(style), ConeEave(style)
 --   Wall(style, variant, freeLeft, freeRight), Slant(style, variant), Bridge(style), Haunch(style), Stairs(style)
---   Jetty(style, far, posts, wall, joined)   stone brackets under a part that sticks out over this one
+--   Jetty(style, far, posts, wall, joined)   stone brackets under a part that sticks out over this one; JettyFoot(w) = the lowest
+--                                            row of one that reaches w cubes out
 --   GateFace(style), GatePost(style, door), GateTop(style, holes), Grate(style, k), GateCrest(style), GateFlag(style)
 --
 -- How it works: details are laid first, the plain wall fills what is left. The rows follow from the height and are the same for
@@ -252,9 +253,16 @@ end
 
 function Body.Timber(f, what, at, orn)
 	local beam, soft = { Inset = 0.08 }, { Inset = 0.14 }
-	-- a slanting beam over four rows, two cubes a step so that it holds together; way = 1 or -1
-	local function slant(u, way, y, rows)
-		for i = 0, rows - 1 do f.stone("Trim", u + way * i, u + way * i, y + i, min(y + i + 1, y + rows - 1), soft) end
+	-- a beam from corner to corner of the panel from column a to b, / (way 1) or \ (-1); each cube on overlaps the one before, so
+	-- that it holds together
+	local function brace(a, b, way)
+		local tall, wide = P.High - P.Low, b - a
+		for i = 0, wide do
+			local y0 = max(0, floor(tall * (i - 0.5) / wide + 0.5))
+			local y1 = min(tall, floor(tall * (i + 0.5) / wide + 0.5))
+			local u = way == 1 and a + i or b - i
+			f.stone("Trim", u, u, P.Low + y0, P.Low + y1, soft)
+		end
 	end
 	if what == "Door" then
 		local a, b, _, y1, ta, tb = opening(f, what, at)
@@ -292,39 +300,22 @@ function Body.Timber(f, what, at, orn)
 			f.stone("Trim", u, u, P.Low, P.High, beam)
 			f.stone("Trim", f.N - 1 - u, f.N - 1 - u, P.Low, P.High, beam)
 		end
-		local tall = P.High - P.Low
 		for k, bay in ipairs({ { 3, 7 }, { 9, f.N - 10 }, { f.N - 8, f.N - 4 } }) do
-			local kind, wide = orn:sub(k, k), bay[2] - bay[1]
-			local function brace(way) -- from corner to corner; each cube on overlaps the one before, so that it holds together
-				for i = 0, wide do
-					local y0 = max(0, floor(tall * (i - 0.5) / wide + 0.5))
-					local y1 = min(tall, floor(tall * (i + 0.5) / wide + 0.5))
-					local u = way == 1 and bay[1] + i or bay[2] - i
-					f.stone("Trim", u, u, P.Low + y0, P.Low + y1, soft)
-				end
-			end
+			local kind = orn:sub(k, k)
 			if kind == "X" or kind == "S" then
-				brace(k == 3 and -1 or 1)
-				if kind == "X" then brace(k == 3 and 1 or -1) end
+				brace(bay[1], bay[2], k == 3 and -1 or 1)
+				if kind == "X" then brace(bay[1], bay[2], k == 3 and 1 or -1) end
 			else
 				if kind == "B" then banner(f, (bay[1] + bay[2] + 1) // 2, P.High - 1, 7) end
 				for u = bay[1], bay[2], 3 do f.stone("Trim", u, min(u + 2, bay[2]), P.Mid, P.Mid, soft) end
 			end
 		end
-	elseif f.Round then -- a facet of a round tower: one post (the next facet has the other), a rail, one brace, by turns / and \
+	elseif f.Round then -- a facet of a round tower: one post (the next facet has the other) and one brace, by turns / and \
 		f.stone("Trim", 0, 0, P.Low, P.High, beam)
-		slant(f.Round % 2 == 1 and 1 or f.N - 1, f.Round % 2 == 1 and 1 or -1, P.Low, P.Mid - P.Low)
-		f.stone("Trim", 1, f.N - 1, P.Mid, P.Mid, soft)
-	elseif f.N >= 3 then -- a panel between two posts, a rail across, braces
+		brace(1, f.N - 1, f.Round % 2 == 1 and 1 or -1)
+	elseif f.N >= 3 then -- a panel between two posts: one brace, or where there is no room for it a rail across
 		f.both("Trim", 0, 0, P.Low, P.High, beam)
-		if f.N >= 6 then -- (a narrower one stays plain: a brace of three cubes looks like a hook)
-			local inner = f.N - 2
-			local rows = 4
-			local right = orn == "B"
-			slant(right and 1 or f.N - 2, right and 1 or -1, P.Low, rows)
-			if inner > 4 then slant(right and f.N - 2 or 1, right and -1 or 1, P.Mid + 1, rows) end -- (in a bay of four cubes two of them make an S)
-		end
-		f.course("Trim", P.Mid, 1, 3, 5, soft)
+		if f.N >= 6 then brace(1, f.N - 2, orn == "B" and 1 or -1) else f.course("Trim", P.Mid, 1, 3, 5, soft) end
 	elseif f.N == 1 then
 		f.stone("Trim", 0, 0, P.Low, P.High, beam)
 	end
@@ -1389,6 +1380,12 @@ local LAP = 0.437 -- studs into the wall (no face of a wall's stones lies that d
 -- A slab right under it, far[u + 1] cubes out from the wall in column u, and brackets of two cubes at the columns in posts, which
 -- step back to the wall below. Its cells: z = 0 is the outermost row, the wall comes after the last, behind the first `wall`
 -- columns (the others go on round its corner). joined = the slab of the side before comes round the corner to its left end
+local function step(w: number): number return w == 1 and 0 or floor(w * 0.62 + 0.5) end -- the next one down of a bracket w cubes long
+function CastleMasonry.JettyFoot(w: number): number -- the lowest row of such a bracket
+	local y = P.Band + 1
+	while w > 0 do w, y = step(w), y - 1 end
+	return y
+end
 function CastleMasonry.Jetty(styleName: string, far: { number }, posts: { number }, wall: number, joined: boolean?)
 	local L = new(styleName, "Jetty" .. #far .. "." .. #posts)
 	local n, deep = #far, 0
@@ -1402,7 +1399,7 @@ function CastleMasonry.Jetty(styleName: string, far: { number }, posts: { number
 		local w, y = min(far[u + 1], far[u + 2]), P.Band
 		local first = w
 		while w > 0 do
-			local next = w == 1 and 0 or floor(w * 0.62 + 0.5)
+			local next = step(w)
 			local to = wood and max(next - 1, 0) or 0 -- (a strut; of stone it is solid)
 			L.stone(role, u, y, deep - w, u + 1, y, deep - 1 - to, { Inset = 0.105, Out = ALL, Shade = 1 + (P.Band - y) % L.colors(role), Lap = LAP })
 			if y == P.Band and first > 2 then -- small stones beside its head: the slab looks carried by arches

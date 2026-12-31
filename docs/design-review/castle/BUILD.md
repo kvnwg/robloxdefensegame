@@ -488,11 +488,14 @@ from), `CastleMasonry` (the stonework), `CastleLay` (laying stones), `CastleSeam
 | `Builder`, `BuiltAt` | a new part of somebody else comes down from above |
 | `Held`, `Fade` (only on this client, from the build screen) | not drawn; see-through, and what stands in it doesn't show |
 
+**After any change of a look:** `lune run tools/castle/looks_tests.luau` says which number belongs in `Data.CastleParts.Bake.Version`; then bake again in Studio (614 looks, only the changed ones
+are made anew). Until then the game sees that the baked looks are old, says so in the Output and merges on the player's machine instead.
+
 **One castle, not boxes side by side.** A side that a neighbour touches gets no window, no corner stones and no battlements there; the joint is flat. Two
 doorways that overlap become one wide one. A walled-up doorway keeps its frame, with rough stones in it. A bridge gets arches where it hangs on something
 and legs where it lies on something. Eaves stop where a neighbour stands. No two colours ever lie in one plane (that would flicker).
 What sticks out over the part below rests on brackets: they belong to the lower part (`Seams` letter `T`, `CastleSeams` Juts, `CastleMasonry.Jetty`), are worked out so that two parts never
-build into the same space, and are only drawn (a turret on that wall may stand in one). `H` in `Seams` = not on the ground: marble then has no gold foot (`Data.CastleParts.Upper`). A straight
+build into the same space, are only drawn, and keep clear of a turret that hangs there (letter `G`, `CastleSeams` Guns). `H` in `Seams` = not on the ground: marble then has no gold foot (`Data.CastleParts.Upper`). A straight
 wall has six faces (`Data.CastleParts.Faces`, `CastleMasonry` FACES; a letter a bay, so a new one is one short word), everything else two.
 
 **For the build screen:**

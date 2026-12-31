@@ -53,7 +53,10 @@ Four of the five are solved in round 3. What stays:
 5. **The first brackets** were too fine a stair (a step a cube). -> fewer, bolder steps, and a third of the triangles.
 6. **Towers and the gate are furnished** (`../furniture/towers.jpg`): a library round the wall of a round tower, a lookout and a pigeon post in square ones, a guard post in the gate.
 
-Still open, small: the braces round a timber tower and in timber rooms are the old short ones; next to a wall with tall crosses they look a bit busy.
+7. **The same braces on timber towers and rooms:** round a tower the short ones were a row of hooks under a rail. -> one brace a facet, from corner to corner, by turns
+   / and \: the zigzag of a half-timbered tower, and it belongs to the walls beside it.
+8. **A turret under an overhang stood in a bracket** (`bracket-turret.jpg`, the gun is a stand-in of a few boxes). -> the bracket makes room: none where a turret hangs, nor right beside it, as long as it reaches up that high
+   (`Seams` letter `G`). The slab over it stays, so the room above still looks held. What sticks out more than 9 studs is held for its first 9.
 
 **The way back up (found in the new film, fixed):** with seven broken parts the last row of `film.jpg` showed ruins that didn't change for 1.7 s and then a whole castle in one frame. That is a pop, not
 "rebuild". Now walls and floors come back one after the other from the ground up, with cubes flying in, and no part stands still. The last row of `film.jpg` is the new way.

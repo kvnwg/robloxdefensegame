@@ -804,6 +804,54 @@ print(("crumbling: %d orders proved from the first to the last cube"):format(ord
 took("crumbling")
 
 ---------------------------------------------------------------- the looks baked beforehand
+---------------------------------------------------------------- a turret that hangs under what sticks out: no bracket in it
+if mine() then
+	local c = nil
+	for _, one in ipairs(castles) do if one.Name == "Jetties" then c = one end end
+	local ways, C, hung, less = R.Ways.Of(c.Ix, {}), Data.Cube, 0, 0
+	local function under(p, more) -- the brackets of a part (cells), how many cubes the slab over them has, and what is written on it
+		local drawn = R.Seams.Drawn(c.Ix, ways, p.Part.Id, nil, c.Ix, more)
+		local looks = R.Seams.Read(drawn.Seams)
+		check(R.Seams.Text(looks) == drawn.Seams, "a turret under brackets reads as something else: " .. drawn.Seams)
+		local cubes, list, slab = CP.Cubes(p.Part.Shape, "Stone", 1, nil, nil, looks), {}, 0
+		for i = 1, cubes.N do
+			if cubes.Stones[cubes.Of[i]].Lap then
+				if cubes.Y[i] < 15 then table.insert(list, { cubes.PX[i], cubes.Y[i], cubes.PZ[i] }) else slab += 1 end
+			end
+		end
+		return list, slab, drawn.Seams, looks
+	end
+	for _, p in ipairs(c.List) do
+		local all, slab, text, looks = under(p)
+		if #all == 0 then continue end
+		local n = B.Shapes[p.Part.Shape].Cells
+		local w, d = n[1] / 2 * C, n[3] / 2 * C
+		for s = 1, 4 do
+			if #(looks.Juts[s] or {}) == 0 then continue end
+			for _, at in ipairs({ -0.6, 0, 0.35 }) do
+				for _, high in ipairs({ -3.2, 2.5 }) do -- well below them, and up between them
+					local half, out = 1.6, 1.9
+					local x, z = at * w, at * d
+					if s == 1 then z = -d - out elseif s == 3 then z = d + out elseif s == 2 then x = w + out else x = -w - out end
+					local box = { x - half, high - half, z - half, x + half, high + half, z + half }
+					local list, slab2, text2 = under(p, { box })
+					hung += 1
+					local label = ("%s, a turret on side %d at %g, %g up"):format(p.Part.Shape, s, at, high)
+					for _, q in ipairs(list) do
+						local cx, cy, cz = q[1] * C - w, q[2] * C - n[2] / 2 * C, q[3] * C - d
+						if not check(cx + C <= box[1] + 0.01 or cx >= box[4] - 0.01 or cy + C <= box[2] + 0.01 or cy >= box[5] - 0.01 or cz + C <= box[3] + 0.01 or cz >= box[6] - 0.01, label .. ": a bracket goes through it") then break end
+					end
+					check(slab2 == slab, label .. ": the slab over the brackets has changed")
+					if high < 0 then check(#list == #all, label .. ": brackets are gone though it hangs below them") end
+					if #list < #all then less += 1 end
+				end
+			end
+		end
+	end
+	check(hung > 60 and less > 20, ("turrets under brackets: %d hung up, %d of them made room"):format(hung, less))
+	took("turrets under brackets")
+end
+
 if mine() then
 	local names, count, boxes = {}, 0, 0
 	for _, one in ipairs(R.Seams.Common(R.Ways)) do
