@@ -293,6 +293,11 @@ function BUILD.Forge(list, ctx)
 		fire(-3.2, 1, -0.5, 3.2, 8, 0.1, C.Ember, GLOW)
 		fire(-2.4, 1, -0.8, 2.4, 3.4, -0.4, C.Flame, GLOW)
 		fire(-1.2, 3.2, -0.7, 0.8, 5, -0.4, C.Flame, GLOW)
+		-- the stones round it are hot: embers in their joints
+		local _, vein = group(list, "Veins", at, size)
+		for _, v in ipairs({ { -5.9, 2.2, 0.45, 1.7 }, { -5.6, 5.4, 0.8, 0.45 }, { -5.8, 7.4, 0.45, 1.3 }, { -4.2, 10.6, 0.45, 1.5 }, { -2.2, 11.6, 1.5, 0.45 }, { 1.2, 11, 0.45, 1.2 }, { 2.6, 11.9, 1.2, 0.45 }, { 5.1, 6.6, 0.45, 1.6 } }) do
+			vein(v[1], v[2], -0.3, v[1] + v[3], v[2] + v[4], 0.1, C.Ember, GLOW)
+		end
 		-- the bellows beside it: two boards, leather between them
 		local by = at * CFrame.new(Vector3.new(6.6, 1.4, -1.6) * CUBE * size)
 		local _, bag = group(list, "Bag", by, size)

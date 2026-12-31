@@ -426,5 +426,67 @@ do
 	check("a spoilt save: the first look, no room in a wall", plan.Parts[1].Y == "Stone" and plan.Parts[1].M == nil)
 end
 
+---------------------------------------------------------------- what the build screen and the cards ask
+do
+	local function plan(list)
+		local ix = Graph.Index({})
+		for i, p in ipairs(list) do
+			local part = { Id = i, Shape = p[1], X = p[2], Z = p[3], Level = 0, Turn = 0, Style = "Stone", Room = p[4] and p[4] .. "|||1" or nil }
+			Graph.Put(ix, part)
+		end
+		return ix
+	end
+	local STEP = Parts.Build.Step * Parts.Cube
+	local function t(id, item, on, x, z, range) return { Id = id, Item = item, On = on, At = V3(x * STEP, 12, z * STEP), Range = range or 40 } end
+	local ix = plan({ { "Room", -4, 0, "TimberShack" }, { "Wall", 4, 0 } })
+	local goat, coop, log = t("a", "RockGoat", 2, 6, 0), t("b", "ChickenCoop", 1, 1, 0), t("c", "LogRoller", 2, 5, 0)
+	local links = Rules.Links(ix, { goat, coop, log }, { [1] = true }, {})
+	check("a Kitchen in the hand: a line to each it feeds", #links == 2, #links)
+	check("the nearest first", links[1] and links[1].To.Turret == coop and links[2].To.Turret == goat)
+	check("from the giver, in its colour", links[1] and links[1].From.Part == 1 and links[1].Color == Data.Rooms.Kitchen.Color)
+	links = Rules.Links(ix, { goat, coop, log }, {}, { a = true })
+	check("a goat in the hand: one line, from the Kitchen", #links == 1 and links[1].From.Part == 1 and links[1].To.Turret == goat, #links)
+	check("nothing in the hand: none", #Rules.Links(ix, { goat, coop, log }, {}, {}) == 0)
+	links = Rules.Links(plan({ { "Room", -4, 0, "TimberShack" }, { "Wall", 20, 0 } }), { t("a", "RockGoat", 2, 20, 0) }, { [1] = true }, {})
+	check("out of touch: no line", #links == 0)
+	-- two turrets by themselves
+	links = Rules.Links(nil, { t("s", "SnowballRoller", nil, 0, 0), t("l", "LogRoller", nil, 6, 0) }, {}, { s = true })
+	check("a snowball and a log: from who brings the coat", #links == 1 and links[1].From.Turret.Id == "s" and links[1].To.Turret.Id == "l", #links)
+	check("too far apart: none", #Rules.Links(nil, { t("s", "SnowballRoller", nil, 0, 0, 20), t("l", "LogRoller", nil, 60, 0, 20) }, {}, { s = true }) == 0)
+	links = Rules.Links(nil, { t("s", "SnowballRoller", nil, 0, 0), t("l", "LogRoller", nil, 6, 0) }, {}, { s = true, l = true })
+	check("both in the hand: still one", #links == 1, #links)
+
+	local name, role = Rules.Label("MarbleFortress")
+	check("a fortress reads Kitchen", name == "Kitchen" and role == Data.Rooms.Kitchen.Role)
+	check("one that isn't built yet reads as ever", Rules.Label("IronColossusWall") == nil and Rules.Label("RockGoat") == nil)
+	local n, unit = Rules.Stat(Catalog.Get("MarbleFortress"))
+	check("and says how many it feeds", n == Rules.Serves(Catalog.Get("MarbleFortress")) and type(unit) == "string", tostring(n) .. " " .. tostring(unit))
+
+	-- its things: never over a door, a hatch, a covered step or a turret
+	for kind, R in pairs(Data.Rooms) do
+		if R.Built then
+			local ctx = Models.Picture(kind, 2)
+			check(kind .. " has a picture", #Models.Boxes(kind, ctx) >= 8, #Models.Boxes(kind, ctx))
+			local cells = Parts.Build.Shapes[R.Shape].Cells
+			local covered = {}
+			for x = 0, cells[1], Parts.Build.Step do for z = 0, cells[3], Parts.Build.Step do covered[W.require(shared.Util.CastleGrid).Key(x / Parts.Build.Step, z / Parts.Build.Step)] = true end end
+			local spots, corner = Models.Dress(kind, {}, 2, { Covered = covered }, {}, {}, nil)
+			check(kind .. ": all shut in, nothing hangs in the way", #spots == 0 and corner == 0, #spots .. " " .. corner)
+			spots, corner = Models.Dress(kind, { 1, 2, 3, 4 }, 2, { Covered = {} }, {}, {}, nil)
+			check(kind .. ": in the open, all of it", #spots >= 1 and (Models.Place[kind].Top == nil or corner > 0), #spots .. " " .. corner)
+		end
+	end
+
+	-- its model: the castle part with the switches on, the old one with them off
+	local ItemModels = W.require(shared.Util.ItemModels)
+	local function blocks(id) return #ItemModels.Build(Catalog.Get(id)):GetDescendants() end
+	local on = blocks("MarbleFortress")
+	W.Config.Combos = false
+	local off = blocks("MarbleFortress")
+	check("no name either with the switch off", Rules.Label("MarbleFortress") == nil and Rules.Stat(Catalog.Get("MarbleFortress")) == nil)
+	W.Config.Combos = true
+	check("a card shows the Kitchen, not the old fortress", on > 20 and on ~= off and blocks("MarbleFortress") == on, on .. " / " .. off)
+end
+
 print(("rooms: %d checks, %d failed"):format(checks, failed))
 if failed > 0 then process.exit(1) end
