@@ -1556,8 +1556,10 @@ indicator shows their blind spots". Tuning: `GameConfig.Placement.Sight`.
 3. Stand 25 studs north of the wall and START WAVE. Monsters crowding round you behind the wall are not shot; each is
    shot as it comes out of the shadow (round an end, or a big one whose head shows over the wall). Where it starts
    firing matches the shadow's edge (film it from above).
-4. Swap in the Common wall: the shadow is short; small monsters right behind it are hidden, tall ones and those
-   farther back are shot over it.
+4. Swap in the Common wall: small monsters right behind it are hidden; flyers, tall ones (Grizzly Brutes) and those
+   close behind it whose heads show are shot over it. The shadow is short only for a turret whose eye (hitbox centre
+   + 1) is above the wall's top; a Prism Lancer's eye (5.0) is under a Clay Brick Wall's top (5.2), so its shadow runs
+   to the ring's edge, and that is right. The wall breaks within about 20 s at wave 30: hits after that don't count.
 5. Ballista behind the wall: its line ends at the wall's face. Cannon with its target at the wall's end: monsters
    behind the wall within the blast take damage. Tesla: lightning jumps over the wall.
 6. Mortar where the Archer was: its card tooltip lists LOBS, its ring has no shadow, its shells arc high over the wall
@@ -1572,7 +1574,8 @@ indicator shows their blind spots". Tuning: `GameConfig.Placement.Sight`.
     a spiked ring shoots out over it. Rings, launch pads, war bells and braziers cast no shadow; an axe arch and a
     lightning fence only behind their legs and pylons.
 11. Build tray: move the Archer's ghost round the wall: the shadow moves with the ring, no flicker, nothing left at
-    the map centre. Drag a hotbar card onto a room's roof slot: no shadow from that room.
+    the map centre. Drag a hotbar card onto a room's roof slot: no shadow from that room. (The ghost's ring is made of
+    handle adornments, which MCP screen captures don't draw: the shade shows in a capture, the ring only on screen.)
 12. Man a ground turret behind the wall: aim assist doesn't snap to monsters behind it; a shot at the wall hits the
     wall. Man a roof turret: its room fades and you shoot down past it; a room joined beside it stays solid.
 13. Admin PLAY: Swamp. A room with a roof turret near a wall; 2 minutes of mud: the turret keeps firing at what it

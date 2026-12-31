@@ -426,8 +426,8 @@ return {
 				PieceCache = 0.3,  -- seconds: the placed structures are read again at most this often
 				Lift = 0.12,       -- studs above the ring's plane (just over its disc)
 				Thickness = 0.04,
-				-- a dark see-through shade, like a shadow cast on the ring
-				Color = Color3.fromHex("0C0C0E"), Transparency = 0.5, Material = Enum.Material.SmoothPlastic,
+				-- a dark see-through shade, like a shadow cast on the ring (0.5 until 2026-12-31: too faint over the Neon disc)
+				Color = Color3.fromHex("0C0C0E"), Transparency = 0.35, Material = Enum.Material.SmoothPlastic,
 			},
 		},
 	},
