@@ -88,6 +88,23 @@ local function panes(f, a, b, y0, y1, ta, tb, screen)
 	end
 end
 
+-- An opening walled up by hand: rough stones between its jambs, a little further in than the wall, so that one sees where it was
+local function wallUp(L, f, g, at)
+	local a, b, y0, y1, ta, tb = openingOf("Door", at)
+	if f.Low then y0 = 0 end
+	for y = y0, y1 do for u = y == y1 and ta or a, y == y1 and tb or b do f.clear(u, y, 2) end end
+	for _, face in ipairs({ f, g }) do
+		for y = y0, y1, 2 do
+			local x0, x1 = y == y1 and ta or a, y == y1 and tb or b
+			local u = x0 - ((y - y0) // 2 % 2)
+			while u <= x1 do
+				if u + 1 >= x0 then face.stone("Base", max(u, x0), min(u + 1, x1), y, min(y + 1, max(y, y1 - 1)), { Inset = 0.36 + 0.04 * ((u + y) % 2) }) end
+				u += 2
+			end
+		end
+	end
+end
+
 -- jambs and an arch of stones round an opening, a keystone on top; from = the lowest row of the jambs
 local function arch(f, a, b, from, y1, ta, tb, inset)
 	f.post("Frame", a - 1, a - 1, from, y1 - 1, 1, 2, { Inset = inset })
@@ -457,14 +474,18 @@ end
 CastleMasonry.WindowBay = { Stone = 8, Timber = 10, Sandstone = 8, Marble = 8 }
 
 function CastleMasonry.Bay(styleName: string, kind: string, wide: number, left: number?, right: number?, orn: string?)
-	local at = kind == "Door" and left or kind == "Window" and (wide - OPEN.Window.Width) // 2 or 0
+	local walled = kind == "Walled"
+	local at = (kind == "Door" or walled) and left or kind == "Window" and (wide - OPEN.Window.Width) // 2 or 0
 	local L = new(styleName, ("Bay%s%d.%d.%d%s"):format(kind, wide, left or 0, right or 0, orn or ""))
 	L.away(-1, 0, 0, -1, P.String, 1)
 	L.away(wide, 0, 0, wide, P.String, 1)
 	L.away(0, P.Carry, 0, wide - 1, P.Carry, 1)
 	L.away(0, 0, 2, wide - 1, 0, 2) -- the floor
-	Body[styleName](Lay.Face(L, { N = wide }), kind, at, orn)
-	inside(Lay.Face(L, { N = wide, Z = 1, Out = BACK }), styleName, kind, at)
+	local f, g = Lay.Face(L, { N = wide }), Lay.Face(L, { N = wide, Z = 1, Out = BACK })
+	if walled then kind = "Door" end
+	Body[styleName](f, kind, at, orn)
+	inside(g, styleName, kind, at)
+	if walled then wallUp(L, f, g, at) end
 	-- the floor under it: it shows in a doorway
 	local a, b = at, at + OPEN.Door.Width - 1
 	if kind == "Door" then
@@ -663,7 +684,7 @@ function CastleMasonry.Arc(styleName: string, left: boolean, right: boolean, orn
 	return L
 end
 
-function CastleMasonry.Flat(styleName: string, left: number?)
+function CastleMasonry.Flat(styleName: string, left: number?, walled: boolean?)
 	local L = new(styleName, "Flat" .. (left or ""))
 	L.away(0, 0, 2, FLAT - 1, 0, 2)
 	for k = 1, 2 do -- it stands out from the round wall: its ends are dressed too
@@ -676,6 +697,7 @@ function CastleMasonry.Flat(styleName: string, left: number?)
 	Crown[styleName](f)
 	inside(g, styleName, left and "Door" or "Plain", left or 0)
 	cornice(g, styleName)
+	if left and walled then wallUp(L, f, g, left) end
 	L.stone("FloorEdge", 0, 0, 1, FLAT - 1, 0, 1, { Inset = 0.02, Out = UP })
 	L.stone("InnerBand", 0, P.Walk, 1, FLAT - 1, P.Walk, 1, { Inset = 0.02, Out = UP })
 	L.Plan = { X = { FLAT // 2 }, Z = {}, Rows = 7 }
@@ -1071,9 +1093,9 @@ function CastleMasonry.Cone(styleName: string)
 	L.Top = true
 	return L
 end
-function CastleMasonry.ConeEave(styleName: string)
+function CastleMasonry.ConeEave(styleName: string, only: number?)
 	local L = new(styleName, "ConeEave")
-	for j = 0, 3 do
+	for j = only or 0, only or 3 do
 		L.Frame(j + 1, facets[j])
 		L.away(0, ROWS, 0, WIDE - 1, ROWS + 1, 0)
 		L.stone("Eave", 0, ROWS, -2, WIDE - 1, ROWS, -2, { Inset = 0, Out = ALL, Shade = 1 })
@@ -1351,7 +1373,7 @@ function CastleMasonry.GateFace(styleName: string)
 end
 
 -- the left post behind that face: door = the first of its cubes (from the face on) that a doorway lies in, or nil
-function CastleMasonry.GatePost(styleName: string, door: number?)
+function CastleMasonry.GatePost(styleName: string, door: number?, walled: boolean?)
 	local L = new(styleName, "GatePost" .. (door or ""))
 	local nz = GATE.Cells[3] - 2
 	L.away(0, 0, -1, POST - 1, P.String, -1)
@@ -1364,8 +1386,9 @@ function CastleMasonry.GatePost(styleName: string, door: number?)
 		local f = Lay.Face(L, { N = nz, X = look == "Left" and 0 or POST - 1, Look = look })
 		f.Low = true
 		Body[styleName](f, door and "Door" or "Plain", door or 0, look == "Left" and "A" or nil)
+		if door and walled then wallUp(L, f, nil, door) end
 	end
-	if door then -- the way through it
+	if door and not walled then -- the way through it
 		local top = OPEN.Door.To
 		L.hold(1, 0, a, POST - 2, top - 1, b)
 		L.hold(1, top, a + 2, POST - 2, top, b - 2)

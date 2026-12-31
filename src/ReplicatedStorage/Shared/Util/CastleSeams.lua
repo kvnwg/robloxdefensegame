@@ -1,0 +1,176 @@
+-- CastleSeams: what lies round a castle part, for its looks: the ways through it and its battlements as the rules have them
+-- (Util.CastleWays), where another part touches it (no window there, a flat end, the arch of a bridge), where a roof has room for
+-- its eaves, and doorways walled up by hand. Plain maths, no Instances. The server writes it on the part's model as one short text
+-- (attribute "Seams", Services.CastleService), so every client draws the same castle without working it out again.
+--
+--   Of(ix, ways, id) -> looks        ix = CastleGraph.Index of the castle at home, ways = CastleWays.Of(ix, ...). In the shape's own
+--       space (cells), for Util.CastleParts: Doors, Up, Down, Rails, Covered, Free, Pointed as in CastleWays' Cuts, and
+--         Joins = { [side] = { { a, b } } }     where a part of the same storey touches it
+--         Eaves = { [side] = { { a, b } } }     where a pointed roof can reach out over that side (of a round tower: [1] = the
+--                                               facets that can, as 0 = the middle of the front .. 15, each { j, j + 1 })
+--         Walled = { { side, first cell } }     ways that were shut by hand
+--   Text(looks) -> text, Read(text) -> looks or nil     the same, short
+local Shared = script.Parent.Parent
+local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
+local Grid = require(script.Parent:WaitForChild("CastleGrid"))
+local Graph = require(script.Parent:WaitForChild("CastleGraph"))
+
+local CastleSeams = {}
+
+local B = Data.Build
+local STEP = B.Step
+local floor, min, max = math.floor, math.min, math.max
+local OPPOSITE = { 3, 4, 1, 2 }
+
+-- cells a to b along a side of the world -> the shape's own side, and the cells along that
+local function toOwn(part, side: number, a: number, b: number): (number, number, number)
+	local w, d = Grid.Size(part.Shape, part.Turn)
+	local x0, z0 = part.X * STEP, part.Z * STEP
+	local function own(v)
+		local x, z = v, v
+		if side == 1 then z = z0 elseif side == 3 then z = z0 + d * STEP elseif side == 2 then x = x0 + w * STEP else x = x0 end
+		return Grid.ToLocal(part, x, z)
+	end
+	local s = Grid.LocalSide(side, part.Turn)
+	local ax, az = own(a)
+	local bx, bz = own(b)
+	if s == 1 or s == 3 then return s, min(ax, bx), max(ax, bx) end
+	return s, min(az, bz), max(az, bz)
+end
+
+local function stretches(n: number, has) -- { { a, b } }: has(i) for i from 0 to n - 1, in steps
+	local list, from = {}, nil
+	for i = 0, n do
+		local on = i < n and has(i)
+		if on and not from then from = i end
+		if from and not on then
+			table.insert(list, { from * STEP, i * STEP })
+			from = nil
+		end
+	end
+	return list
+end
+
+function CastleSeams.Of(ix, ways, id)
+	local part, cuts = ix.Parts[id], ways.Cuts[id]
+	local S = B.Shapes[part.Shape]
+	local looks = { Doors = cuts.Doors, Up = cuts.Up, Down = cuts.Down, Rails = cuts.Rails, Covered = cuts.Covered, Free = cuts.Free, Pointed = cuts.Pointed, Joins = {}, Walled = {} }
+	for _, t in ipairs(Graph.Touching(ix, part)) do
+		local s, a, b = toOwn(part, t.Side, t.From * STEP, (t.From + t.Count) * STEP)
+		looks.Joins[s] = looks.Joins[s] or {}
+		table.insert(looks.Joins[s], { a, b })
+	end
+	for _, list in pairs(looks.Joins) do table.sort(list, function(p, q) return p[1] < q[1] end) end
+	for _, way in ipairs(ways.List) do
+		if way.Shut and way.Side and way.At and (way.A == id or way.B == id) and (way.Kind == "Door" or way.Kind == "Walk" and way.A == id or way.Kind == "Foot" and way.A == id) then
+			local s, a = toOwn(part, way.A == id and way.Side or OPPOSITE[way.Side], way.At, way.At + B.Door.Width)
+			if S.Doors and S.Doors[s] then table.insert(looks.Walled, { s, a }) end
+		end
+	end
+	if cuts.Pointed then
+		-- is there nothing at the part's storey, nor at the one above it, over the point (cells of the shape)?
+		local function free(x, z): boolean
+			local wx, wz = Grid.ToWorld(part, x, z)
+			local k = Grid.Key(floor(wx / STEP), floor(wz / STEP))
+			for level = part.Level, part.Level + 1 do
+				local at = ix.At[level]
+				if at and at[k] and at[k] ~= id then return false end
+			end
+			return true
+		end
+		local w, d, out = S.Cells[1], S.Cells[3], STEP / 2
+		looks.Eaves = {}
+		if S.Body == "Round" then
+			local list = {}
+			for j = 0, 15 do
+				local open = true
+				for _, turn in ipairs({ -0.35, 0, 0.35 }) do
+					local a = (j + turn) * math.pi / 8
+					open = open and free(w / 2 + math.sin(a) * (w / 2 + 1), d / 2 - math.cos(a) * (d / 2 + 1))
+				end
+				if open then table.insert(list, { j, j + 1 }) end
+			end
+			looks.Eaves[1] = list
+		else
+			for s = 1, 4 do
+				local n = ((s == 1 or s == 3) and w or d) / STEP
+				looks.Eaves[s] = stretches(n, function(i)
+					local at = (i + 0.5) * STEP
+					if s == 1 then return free(at, -out) elseif s == 3 then return free(at, d + out) elseif s == 2 then return free(w + out, at) end
+					return free(-out, at)
+				end)
+			end
+		end
+	end
+	return looks
+end
+
+---------------------------------------------------------------- as a text
+-- "D1.5,2.7;U14.14.3;N0.0;J1.9.15;R2.0.6;F0.0.6.6;C0.0,1.0;E1.0.24;W2.7;P": a letter, then its numbers
+local ORDER = { { "D", "Doors" }, { "W", "Walled" }, { "U", "Up" }, { "N", "Down" }, { "F", "Free" }, { "J", "Joins" }, { "R", "Rails" }, { "E", "Eaves" } }
+local SIDED = { Joins = true, Rails = true, Eaves = true }
+local function num(v: number): string
+	return ("%g"):format(floor(v * 10 + 0.5) / 10):gsub("%.", "'") -- (a half cube: 7'5)
+end
+
+function CastleSeams.Text(looks): string
+	local out = {}
+	for _, o in ipairs(ORDER) do
+		local value, list = looks[o[2]], {}
+		if value then
+			if SIDED[o[2]] then
+				for s = 1, 4 do for _, r in ipairs(value[s] or {}) do table.insert(list, s .. "." .. num(r[1]) .. "." .. num(r[2])) end end
+			else
+				for _, v in ipairs(value) do
+					local t = {}
+					for n, x in ipairs(v) do t[n] = num(x) end
+					if v.Lean then table.insert(t, tostring(v.Lean)) end
+					table.insert(list, table.concat(t, "."))
+				end
+				table.sort(list)
+			end
+			-- (joins and eaves say something when there are none, too)
+			if #list > 0 or o[2] == "Joins" or o[2] == "Eaves" then table.insert(out, o[1] .. table.concat(list, ",")) end
+		end
+	end
+	local covered = {}
+	for k in pairs(looks.Covered or {}) do table.insert(covered, ("%d.%d"):format(k // 1024 - 512, k % 1024 - 512)) end
+	if #covered > 0 then
+		table.sort(covered)
+		table.insert(out, "C" .. table.concat(covered, ","))
+	end
+	if looks.Pointed then table.insert(out, "P") end
+	return table.concat(out, ";")
+end
+
+function CastleSeams.Read(text: string?)
+	if type(text) ~= "string" then return nil end
+	local looks = { Doors = {}, Up = {}, Down = {}, Rails = {}, Covered = {}, Free = {}, Walled = {} }
+	local names = { C = "Covered" }
+	for _, o in ipairs(ORDER) do names[o[1]] = o[2] end
+	for _, piece in ipairs(string.split(text, ";")) do
+		local name = names[piece:sub(1, 1)]
+		if piece == "P" then
+			looks.Pointed = true
+		elseif name then
+			looks[name] = looks[name] or {}
+			local to = looks[name]
+			for item in piece:sub(2):gmatch("[^,]+") do
+				local v = {}
+				for n in item:gmatch("[^%.]+") do table.insert(v, tonumber((n:gsub("'", "."))) or 0) end
+				if name == "Covered" then
+					to[Grid.Key(v[1], v[2] or 0)] = true
+				elseif SIDED[name] then
+					to[v[1]] = to[v[1]] or {}
+					table.insert(to[v[1]], { v[2] or 0, v[3] or 0 })
+				else
+					if (name == "Up" or name == "Down") and v[3] then v = { v[1], v[2], Lean = v[3] } end
+					table.insert(to, v)
+				end
+			end
+		end
+	end
+	return looks
+end
+
+return CastleSeams
