@@ -175,4 +175,13 @@ const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(s
 const ao = new GTAOPass(scene, cam, W, H); ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.1 }); composer.addPass(ao);
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), .16, .4, 1)); composer.addPass(new OutputPass()); composer.addPass(new SMAAPass(W, H));
 window.draw = i => { if (step) step(i); composer.render(); };
+// what TurretFx.Lens does to the whole picture (about as Roblox's ColorCorrection and two bars would)
+window.lens = (canvas, i) => {
+  const o = data.film && data.film.frames[i] && data.film.frames[i].lens; if (!o) return canvas;
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = canvas.width; c.height = canvas.height;
+  x.filter = `saturate(${1 - o.grey * o.k}) contrast(${1 + o.contrast * o.k}) brightness(${1 - o.dark * o.k})`; x.drawImage(canvas, 0, 0); x.filter = 'none';
+  x.globalCompositeOperation = 'multiply'; x.globalAlpha = o.k; x.fillStyle = '#' + o.tint; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.fillStyle = '#0c0b10'; const h = o.bars * o.k * c.height; x.fillRect(0, 0, c.width, h); x.fillRect(0, c.height - h, c.width, h);
+  return c;
+};
 window.draw(0); window.done = true;

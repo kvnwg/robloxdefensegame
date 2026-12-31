@@ -274,7 +274,15 @@ local function shot()
 			end
 		end
 	end
-	table.insert(frames, { parts = list, rings = rings, beams = beams, puffs = puffs })
+	local lens = nil -- (the whole picture: TurretFx.Lens)
+	if W.Require then
+		local k, look = W.Require("TurretFx.Lens").Now(W.Now)
+		if look then
+			local t = look.Tint
+			lens = { k = k, grey = look.Grey or 0, dark = look.Dark or 0, contrast = look.Contrast or 0, bars = look.Bars or 0, tint = t and t:ToHex() or "ffffff" }
+		end
+	end
+	table.insert(frames, { parts = list, rings = rings, beams = beams, puffs = puffs, lens = lens })
 end
 
 local start, n = W.Now, 1

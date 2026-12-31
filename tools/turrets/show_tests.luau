@@ -208,6 +208,23 @@ do
 		s:Shake(1, 0.3)
 		check(r.Id .. " shake", (#W.Shakes > n) == (r.Order >= 6), #W.Shakes - n)
 		check(r.Id .. " screen", s:Screen() == (r.Id == "Infinite"))
+		-- the lens: only what may draw over the screen; it fades in, is over in time, and then there is none for a while
+		local Lens = W.Require("TurretFx.Lens")
+		s.At = W.Now
+		local on = s:Lens(1, { Grey = 0.5, Bars = 0.1 })
+		check(r.Id .. " lens", (on == true) == (r.Id == "Infinite"), on)
+		if on then
+			local k0, _ = Lens.Now(W.Now)
+			local k1, look1 = Lens.Now(W.Now + 0.5)
+			local _, look2 = Lens.Now(W.Now + 1)
+			check("the lens fades in and ends", k0 == 0 and k1 == 1 and look1.Grey == 0.5 and look2 == nil)
+			check("no second one right after it", s:Lens(1, {}) == false)
+			run(0.5)
+			local cc = W.Camera:FindFirstChild("TurretLens")
+			check("it drains the colour", cc and cc.Enabled and cc.Saturation < -0.45, cc and cc.Saturation)
+			run(0.7)
+			check("and is off again", cc and not cc.Enabled)
+		end
 		m:SetAttribute("Owner", 12345)
 		local other = Stage.new(m, item, {})
 		n = #W.Shakes

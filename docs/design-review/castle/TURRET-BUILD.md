@@ -379,6 +379,8 @@ end
    follows them with `ActPath.At`, so it is drawn where the server hits.
 5. Its rarity limits it by itself (`Data.TurretActRules.ShowByTier`, in `s.Look`): cubes in the air at once, how loud and how far its sounds are.
    `s:Shake` does nothing below Mythic, `s:Screen()` is true for Infinite only. Don't plan a Common show that needs more.
+   Infinite only as well: `s:Lens(seconds, { Grey, Tint, Dark, Contrast, Bars })` changes the whole picture for a moment (drained, tinted, darker, cinema bars): fades in and
+   out, one at a time, then none for `TurretShow.Lens.Gap` (7) seconds; it never touches the zoom, which the hit-stop and the cutscenes own.
 6. A wind-up (0.2 to 0.6 s), the hit, a settling down: squash, kick back, look pleased. One sound for each. Sound names are `Data.Audio.Sfx`: add
    new ones there, with ids the game already has.
 7. Held monsters (dancing, slipping, asleep, gone) need nothing from you: `TurretFx.Held` poses them from `HoldKind`. A new kind of holding gets
@@ -425,7 +427,7 @@ end
 return Show
 ```
 
-8. Things that live longer than a throw: `s:Actor("Hen", size)` = one of `Show.Props` you pose yourself every Step (`a.CF`, `a.Groups.<Name>.CF`),
+8. Things that live longer than a throw: `s:Actor("Hen", size)` = one of `Show.Props` you pose yourself every Step (`a.CF`, `a.Size`, `a.Stretch` = a Vector3 for a sheet that is pulled open, `a.Groups.<Name>.CF`),
    `s:Free(a)` when it is over. `s:Rope("Line", points, w0, w1, colour)` = a line, a tongue or a trunk through points; `s:Rope("Line")` = gone.
    `s:Carry(m, seconds, fn(k, t, h))` = where a monster that was taken is drawn meanwhile: the CFrame of its middle, nil = hidden (`h.Size` = how
    big it is). It lands by itself.

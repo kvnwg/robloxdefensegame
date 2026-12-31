@@ -17,6 +17,10 @@ return {
 	SpareActors = 24,      -- of one kind kept
 	MaxRopes = 30,         -- ropes, tongues and trunks (s:Rope) at once, all turrets together
 
+	-- the whole picture for a moment (s:Lens, Controllers.TurretFx.Lens; Infinite only): seconds to fade in and out, seconds between
+	-- two of them, whichever turrets start them, and the cinema bars (behind the HUD)
+	Lens = { In = 0.18, Out = 0.35, Gap = 7, Order = -10, BarColour = Color3.fromRGB(12, 11, 16) },
+
 	-- the running lamps on the foot of a Mythic or rarer turret (TurretKit:Trim)
 	Lamps = { Hz = 7, Dim = 0.55 }, -- steps a second; how dark the others are
 

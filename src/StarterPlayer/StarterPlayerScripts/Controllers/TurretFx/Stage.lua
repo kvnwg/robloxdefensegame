@@ -24,7 +24,7 @@
 --                there are too many. What rolls gets o.Way = the corners the act sent. s:Grow(throw, studs), s:Hop(throw, high, seconds), s:End(throw),
 --                s:Stick(throw, prop, off, size) = one more prop on it
 --   s:Actor(prop, size)   a thing of show.Props you pose yourself every Step (a helper, a hornet) -> a, or nil when there are too
---                many: a.CF = where it is in the world (nil: not drawn), a.Size, a.Groups.<Name>.CF for the k:Groups in it. s:Free(a) when it is over
+--                many: a.CF = where it is in the world (nil: not drawn), a.Size, a.Stretch (a Vector3: a sheet pulled open), a.Groups.<Name>.CF for the k:Groups in it. s:Free(a) when it is over
 --   s:Rope(name, points, w0, w1, colour, glow)    a rope, tongue or trunk through points of the world, w0 to w1 studs thick (glow: a line
 --                of light); s:Rope(name) = gone
 --   s:Carry(monster, seconds, fn(k, t, h))  draws a monster the act took (t:Take) meanwhile: fn -> the CFrame of its middle, nil: hidden
@@ -36,6 +36,7 @@
 --                     radius of the hole in its middle (a ring)
 --   s:Beam(name, from, to, width0, width1, colour, transparency)   the same for a beam of light; s:Beam(name) ends it
 --   s:Sound(name, at, { Volume, Speed }), s:Shake(strength 0-1, seconds, at), s:Screen() -> may it draw over the screen
+--   s:Lens(seconds, { Grey, Tint, Dark, Contrast, Bars })   the whole picture looks different for a moment (TurretFx.Lens; Infinite only)
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
@@ -44,6 +45,7 @@ local ItemModels = require(RS.Shared.Util.ItemModels)
 local Pools = require(script.Parent.Pools)
 local Actors = require(script.Parent.Actors)
 local Held = require(script.Parent.Held)
+local Lens = require(script.Parent.Lens)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
 local Stage = {}
@@ -368,6 +370,10 @@ end
 
 function Stage:Screen(): boolean
 	return self.Look.Screen and self.Own and not self.Low
+end
+
+function Stage:Lens(seconds: number, look): boolean
+	return self:Screen() and Kit.Near(self.Hitbox.Position, self.Look.Reach) and Lens.Start(self.At, seconds, look)
 end
 
 ---------------------------------------------------------------- every frame

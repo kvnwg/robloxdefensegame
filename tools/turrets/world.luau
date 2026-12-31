@@ -76,7 +76,7 @@ Mock.__newindex = function(self, k, v)
 		if v and raw[v].Signals.ChildAdded then raw[v].Signals.ChildAdded:Fire(self) end
 		return
 	end
-	if k == "Position" then
+	if k == "Position" and typeof(v) ~= "UDim2" then -- (a Frame's is only kept)
 		d.Props.CFrame = CFrame.new(v) * (self.CFrame or CFrame.new()).Rotation
 		return
 	end
@@ -207,6 +207,8 @@ remote.Name, remote.Parent = "TurretShow", remotes
 W.Remote = remote
 local player = new("Player")
 player.UserId = 7
+local gui = new("PlayerGui")
+gui.Parent = player
 W.Player = player
 local render, beat = Signal(), Signal()
 

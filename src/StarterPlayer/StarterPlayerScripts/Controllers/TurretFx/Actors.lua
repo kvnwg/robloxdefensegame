@@ -43,7 +43,7 @@ function Actors.New(build, item, mutation: string, size: number)
 			e.Part.Parent = Kit.Folder()
 		end
 	end
-	a.CF, a.Size, a.Seen, a.Was = nil, size, false, nil
+	a.CF, a.Size, a.Seen, a.Was, a.Stretch = nil, size, false, nil, nil
 	for _, g in ipairs(a.List) do g.CF, g.Was = CFrame.identity, nil end
 	live[a] = true
 	count += 1
@@ -61,6 +61,17 @@ function Actors.Free(a)
 	if keep then table.insert(a.Pool, a) end
 end
 
+-- a.Stretch = Vector3: that much wider, higher, deeper as well (a sheet that is pulled open). Only for things without groups whose
+-- parts aren't turned.
+local ONE = Vector3.one
+local function sizes(a, f)
+	local was, want = a.DrawnStretch or ONE, a.Stretch or ONE
+	local d = want - was
+	if math.abs(f - a.Drawn) <= 0.04 * a.Drawn and math.max(math.abs(d.X) / was.X, math.abs(d.Y) / was.Y, math.abs(d.Z) / was.Z) <= 0.04 then return end
+	a.Drawn, a.DrawnStretch = f, want -- (written only when they changed enough to see)
+	for _, e in ipairs(a.Parts) do e.Part.Size = e.Size * f * want end
+end
+
 -- (what stands still isn't moved again)
 local function pose(a, parts, cframes)
 	local cf, f = a.CF, a.Size
@@ -75,12 +86,10 @@ local function pose(a, parts, cframes)
 		return
 	end
 	a.Seen = true
-	local still = a.Was == cf and a.WasSize == f
-	a.Was, a.WasSize = cf, f
-	if math.abs(f - a.Drawn) > 0.04 * a.Drawn then -- (sizes are written only when they changed enough to see)
-		a.Drawn = f
-		for _, e in ipairs(a.Parts) do e.Part.Size = e.Size * f end
-	end
+	local wide = a.Stretch or ONE
+	local still = a.Was == cf and a.WasSize == f and a.WasStretch == wide
+	a.Was, a.WasSize, a.WasStretch = cf, f, wide
+	sizes(a, f)
 	for _, g in ipairs(a.List) do
 		local rel = g.Rel
 		g.Still = still and g.Was == g.CF and (not g.Outer or g.Outer.Still)
@@ -95,7 +104,7 @@ local function pose(a, parts, cframes)
 		end
 		local off = e.Off
 		table.insert(parts, e.Part)
-		table.insert(cframes, (e.G and e.G.World or cf) * CFrame.new(off.Position * f) * off.Rotation)
+		table.insert(cframes, (e.G and e.G.World or cf) * CFrame.new(off.Position * f * wide) * off.Rotation)
 	end
 end
 

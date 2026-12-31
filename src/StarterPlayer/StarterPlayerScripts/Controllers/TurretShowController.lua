@@ -17,6 +17,7 @@ local Pools = require(script.Parent.TurretFx.Pools)
 local Actors = require(script.Parent.TurretFx.Actors)
 local Held = require(script.Parent.TurretFx.Held)
 local Copies = require(script.Parent.TurretFx.Copies)
+local Lens = require(script.Parent.TurretFx.Lens)
 local Kit = require(script.Parent.MonsterFx.Kit)
 
 local TurretShowController = {}
@@ -126,6 +127,7 @@ function TurretShowController.Step(dt: number)
 	end
 	Pools.Step(now, dt, parts, cframes)
 	Actors.Step(parts, cframes)
+	Lens.Step(now)
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 	end
