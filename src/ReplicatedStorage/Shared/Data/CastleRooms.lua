@@ -85,9 +85,9 @@ return {
 
 	-- Before one is placed (Controllers.CastleLinks): a line of cubes from the giver to the taker. Studs and seconds
 	Links = {
-		Cube = 0.55, Gap = 1.5,  -- a cube's size, from cube to cube
+		Cube = 0.95, Gap = 2.2,  -- a cube's size, from cube to cube
 		Speed = 9,               -- studs a second they run along
-		Rise = 2.5,              -- how much the line bows up, plus Bow of its length
+		Rise = 4,                -- how much the line bows up, plus Bow of its length
 		Bow = 0.12,
 		Most = 6, MostCubes = 90, MostCubesTouch = 50, -- lines, cubes at once
 		Near = 0.16, Seconds = 0.22, -- a cube grows and shrinks over this share of the way; seconds until a new line has come out of its giver

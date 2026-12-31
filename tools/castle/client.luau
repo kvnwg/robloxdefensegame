@@ -82,7 +82,7 @@ function C.Open(o)
 	local config = W.Shared("Data", "GameConfig")
 	config.Castle.On = true
 	config.Combos, S.Config.Combos = o.Combos == true, o.Combos == true
-	if o.Drawn then config.Castle.Plain = false end
+	if o.Drawn then config.Castle.Plain, C.Drawn = false, true end
 	local uis = W.UIS
 	uis.At = o.Size and o.Size / 2 or Vector2.new(640, 360)
 	function uis:GetMouseLocation() return self.At end
@@ -476,9 +476,28 @@ function C.Shot()
 			table.insert(out.frames, { m = cf(h.CFrame), s = { h.Size.X, h.Size.Y, h.Size.Z }, c = "#" .. h.Color3:ToHex(), t = h.Transparency, z = h.ZIndex or 0 })
 		end
 	end
+	-- (Drawn: as the ghosts are, in its style and with what a special room has at its walls; else the boxes one bumps into)
+	local function drawn(m)
+		local id, body = m:GetAttribute("CastleId"), W.Shared("Util", "CastleBody")
+		local part = C.Mirror.State().Plan.Parts[id]
+		if not part then return end
+		local at, list = body.Cells(part), table.clone(W.Shared("Util", "CastleSketch").Of(part.Shape, m:GetAttribute("Style"), S.CS:Ways().Cuts[id]))
+		local kind = W.Shared("Util", "RoomRules").KindOf({ Room = m:GetAttribute("Room") })
+		if kind then
+			local spots = {}
+			for side, u in string.gmatch(m:GetAttribute("RoomSpots") or "", "(%d+):([%d%.%-]+)") do table.insert(spots, { Side = tonumber(side), U = tonumber(u) }) end
+			for _, b in ipairs(W.Shared("Util", "RoomModels").Boxes(kind, { Spots = spots, Corner = m:GetAttribute("RoomTop") or 0, Serves = #spots, Snacks = {} })) do table.insert(list, b) end
+		end
+		local see = m.PrimaryPart.LocalTransparencyModifier
+		for _, b in ipairs(see < 0.99 and list or {}) do
+			table.insert(out.boxes, { g = light[m] or 0, k = b.Kind == "Wedge" and "w" or "b", m = cf(at * b.CFrame), s = { b.Size.X, b.Size.Y, b.Size.Z }, c = "#" .. b.Color:ToHex(), t = 1 - (1 - see) * (1 - (b.Clear or 0)) })
+		end
+		return true
+	end
+	for _, f in ipairs(ws:FindFirstChild("CastleLinks") and ws.CastleLinks:GetChildren() or {}) do table.insert(out.boxes, boxOf(f, 0, f.Transparency)) end
 	for _, m in ipairs(ws.Placed:GetChildren()) do
 		local shape = m:GetAttribute("Shape")
-		for _, p in ipairs(m:GetDescendants()) do
+		for _, p in ipairs(shape and C.Drawn and drawn(m) and {} or m:GetDescendants()) do
 			if p:IsA("BasePart") then
 				local see = shape and (p.Name == "Hitbox" or p.Name == "Frame") and 1 or shape and 0 or p.Transparency
 				see = 1 - (1 - see) * (1 - p.LocalTransparencyModifier)

@@ -183,6 +183,7 @@ function CastleBuildUI.Create(on)
 		return { Button = b, Stage = stage }
 	end
 	local lookSplit = frame("Split", { BackgroundColor3 = C.Line, AnchorPoint = Vector2.new(0.5, 0.5) }, looks)
+	local dents = {}
 	local lookPage = button("LookPage", C.Neutral, looks, function()
 		wear.Page += 1
 		ui.Looks(wear.Info, true)
@@ -711,7 +712,7 @@ function CastleBuildUI.Create(on)
 		put(name, f[1] + f[3] / 2 - 110, f[2] - 32 * k, 220, 28 * k)
 		stat.Visible = info.Item ~= nil
 		if info.Item then -- (a special room: which one, and what it is)
-			stat.Text = info.Room
+			stat.Text = string.upper(info.Room)
 			put(stat, f[1] + f[3] / 2 - 160, f[2] - 20 * k, 320, 17 * k)
 			title(info.Item, info.Mutation, f[1] + f[3] / 2, f[2] - 17 * k)
 		end
@@ -778,6 +779,16 @@ function CastleBuildUI.Create(on)
 				c.Button.Visible = false
 			end
 			if i <= n then x += card + e.Gap end
+		end
+		local lie = #info.Styles - (wear.Page - 1) * each -- (where none lies on the last page: dents, as on the shelf)
+		for i = 1, math.max(n, #dents) do
+			local dent = i <= n and i > lie
+			if dent and not dents[i] then
+				dents[i] = frame("Socket", { BackgroundColor3 = C.Well }, looks)
+				UIKit.corner(dents[i], T.Radius.S)
+			end
+			if dents[i] then dents[i].Visible = dent end
+			if dent then put(dents[i], e.Pad + (i - 1) * (card + e.Gap) + 3, e.Pad + 3, card - 6, card - 6) end
 		end
 		lookPage.Visible = many > 1
 		if many > 1 then

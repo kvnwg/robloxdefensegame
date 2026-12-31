@@ -144,7 +144,7 @@ C.Point(at)
 C.Step(0.3)
 if not touch then C.Click() end
 C.Step(0.3)
-check("chosen: its own name", C.Find("Part") ~= nil and text("ShapeName") == "CLAY BRICK WALL" and text("ItemStat") == "Forge", tostring(text("ShapeName")) .. " / " .. tostring(text("ItemStat")))
+check("chosen: its own name", C.Find("Part") ~= nil and text("ShapeName") == "CLAY BRICK WALL" and text("ItemStat") == "FORGE \u{2022} MAKES HEAVY THINGS RED HOT", tostring(text("ShapeName")) .. " / " .. tostring(text("ItemStat")))
 check("and its lines", (Links.Count()) == 0 or (Links.Count()) >= 1)
 
 ---------------------------------------------------------------- LOOK

@@ -636,6 +636,25 @@ local function evaluateSpot(s)
 	ui.SetStatus(s.Valid, s.Valid and "Good spot!" or why)
 end
 
+local function castle()
+	return GameConfig.Castle.On and require(script.Parent.CastleBuildController) or nil
+end
+
+-- a pointed roof would hide the turret in your hand (it goes when one stands there): see-through as long as it is over it
+local roofed = nil
+local function open(host)
+	local m = host and host:GetAttribute("Roof") == "Pointed" and host or nil
+	if m == roofed then return end
+	roofed = m
+	local c = castle()
+	if not c or c.IsOpen() then return end -- (its screen has its own)
+	local Fade = require(script.Parent.CastleFade)
+	Fade.Set(m and { [m] = require(RS.Shared.Data.CastleBuild).Fade.Carry } or nil)
+	RunService:BindToRenderStep("BuildFade", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		if not Fade.Step(dt) then RunService:UnbindFromRenderStep("BuildFade") end
+	end)
+end
+
 -- the turret in your hand hangs at cf now (on = the castle part it hangs on): what it would work with there. nil: nowhere
 local function linked(s, cf, on, swapped)
 	if not GameConfig.Combos or s.Item.Category ~= "Turret" then return end
@@ -786,6 +805,7 @@ local function evaluate(s)
 	local host = best and best.Host or mount and hm or nil
 	s.Ghost:Show(cf, result, s.Valid, host, hold)
 	linked(s, s.Valid and cf or nil, host and host:GetAttribute("CastleId"))
+	open(item.Category == "Turret" and host or nil)
 	ui.SetStatus(s.Valid, s.Valid and "Good spot!" or tostring(reason or "Can't place here"))
 end
 
@@ -914,10 +934,6 @@ local function continueWith(s, entry)
 end
 
 -- the castle's build screen (castle step 2): with the switch on, B and STRUCTURES open it instead of the tray
-local function castle()
-	return GameConfig.Castle.On and require(script.Parent.CastleBuildController) or nil
-end
-
 function BuildController.IsBuilding(): boolean
 	local c = castle()
 	return current ~= nil or c ~= nil and c.IsOpen()
@@ -952,6 +968,7 @@ function BuildController.Stop(only: boolean?)
 	clearMarkers(s)
 	clearDeckPreview(s)
 	linked(s, nil)
+	open(nil)
 	s.Ghost:Destroy()
 	if s.SwapHL then
 		s.SwapHL:Destroy()

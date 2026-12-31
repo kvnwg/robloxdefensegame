@@ -1319,7 +1319,7 @@ local function chosen() -- the buttons of the part that is chosen
 	local room, mutation = nil, nil
 	if p.Room then room, mutation = Rooms.Read(p.Room) end
 	ui.Act({ Count = 1 + #Graph.With(st.Plan, id), Shape = p.Shape, Sure = S.Sure ~= nil, Doors = S.Doors, Looks = S.Looks, Fight = st.Fight,
-		Item = room, Mutation = mutation, Room = room and Rooms.Label(room) })
+		Item = room, Mutation = mutation, Room = room and table.concat({ Rooms.Label(room) }, " \u{2022} ") })
 	Links.Parts("Castle", st.Plan, { [id] = true })
 	if S.Looks and st.Fight then S.Looks = nil end
 	ui.Looks(S.Looks and { Shape = p.Shape, Style = p.Style, Roof = p.Roof, Styles = owned() } or nil)
