@@ -12,6 +12,10 @@
 --       opts.Id = the Id it had (a checkpoint)
 --   Move(st, Id, to, opts) -> true or nil, why      to = { Shape?, X, Z, Level, Turn }. Only between waves, like Take
 --   Take(st, Id) -> { Id } or nil, why              it and all that only it held up (Graph.With), out of the plan
+--   Change(st, { { Id?, To } }, opts) -> { Added, Moved, Taken = { Id } } or nil, why, Id     several at once, all of it or
+--       nothing: no Id (or one that isn't there: it had it before) = a new part, To = nil: it goes, else it moves there (its
+--       Style and Roof change with it when To has them). The order doesn't matter. opts.Some: new parts that don't fit are
+--       left out instead. A row of walls, a part with all that stands on it, undo and redo
 --   Way(st, ways, key, shut, may) -> true or nil, why       a way walled up or opened by hand (st.Shut, st.Open)
 --   Hit(st, Id, amount) -> nil (nothing there) or { Health = what is left, Broke = { Id }, Fell = { { Id, From, To } } }
 --       Broke: the part and whatever fell and didn't survive it, in that order. Fell: storeys; their health is in st.Health
@@ -72,82 +76,163 @@ end
 
 ---------------------------------------------------------------- BUILDING
 
+-- does this part (a new one, or one that was taken out of plan) go there? plan, now = what is built / what stands without it
+local function fits(st, plan, now, part, opts, out, outNow)
+	local ok, why = Join.Check(plan, part, { Radius = opts.Radius, Blocked = opts.Blocked, Out = out })
+	if not ok then
+		if st.Fight and why == Join.Why.Overlap and (Join.Check(now, part, { Radius = opts.Radius, Out = outNow })) then why = WHY.Broken end
+		return nil, why
+	end
+	local far = why
+	-- in a fight it also has to fit what stands at the moment
+	if st.Fight then
+		ok, why = Join.Check(now, part, { Radius = opts.Radius, Blocked = opts.Blocked, Out = outNow })
+		if not ok then return nil, why end
+	end
+	return far, why
+end
+
+local function room(st, part, opts, used, mine)
+	local cost = B.Shapes[part.Shape].Cost
+	if used + cost > st.Size then return false, WHY.Full end
+	if opts.Share and part.Owner == opts.Owner and mine + cost > opts.Share then return false, WHY.Share end
+	return true, cost
+end
+
 function CastleState.Can(st, part, opts)
 	opts = opts or {}
 	if not Join.Valid(part) then return false, Join.Why.Shape end
-	local new = st.Plan.Parts[part.Id] == nil
-	if new then
-		local cost = B.Shapes[part.Shape].Cost
-		if CastleState.Used(st) + cost > st.Size then return false, WHY.Full end
-		if opts.Share and CastleState.Used(st, opts.Owner) + cost > opts.Share then return false, WHY.Share end
-	end
-	local ok, why = Join.Check(st.Plan, part, opts)
-	if not ok then
-		if st.Fight and why == Join.Why.Overlap and (Join.Check(st.Now, part, { Radius = opts.Radius })) then why = WHY.Broken end
-		return false, why
-	end
-	-- in a fight it also has to fit what stands at the moment
-	if st.Fight then
-		ok, why = Join.Check(st.Now, part, { Radius = opts.Radius, Blocked = opts.Blocked })
+	if st.Plan.Parts[part.Id] == nil then
+		local ok, why = room(st, setmetatable({ Owner = opts.Owner }, { __index = part }), opts, CastleState.Used(st), opts.Share and CastleState.Used(st, opts.Owner) or 0)
 		if not ok then return false, why end
 	end
+	local ok, why = fits(st, st.Plan, st.Now, part, opts)
+	if not ok then return false, why end
 	return true
 end
 
-function CastleState.Add(st, part, opts)
-	local p = table.clone(part)
-	local asked = opts and opts.Id
-	p.Id, p.Landed = asked and not st.Plan.Parts[asked] and asked or st.Next, nil
-	local ok, why = CastleState.Can(st, p, opts)
-	if not ok then return nil, why end
-	st.Next = math.max(st.Next, p.Id + 1)
-	Graph.Put(st.Plan, p)
-	Graph.Put(st.Now, table.clone(p))
-	table.insert(st.Order, p.Id)
-	st.Health[p.Id] = CastleState.Max(st, p.Id)
-	return p.Id
+local PLACE = { "Shape", "X", "Z", "Level", "Turn" }
+function CastleState.Change(st, list, opts)
+	opts = opts or {}
+	local ev = { Added = {}, Moved = {}, Taken = {} }
+	local plan = Graph.Copy(st.Plan)
+	local left, old = {}, {}
+	local next_ = st.Next
+	for _, c in ipairs(list) do
+		local was = c.Id and st.Plan.Parts[c.Id]
+		if was then
+			if old[c.Id] then return nil, Join.Why.Shape end -- (the same one twice)
+			if st.Fight then return nil, WHY.Fight end
+			old[c.Id] = was
+			Graph.Take(plan, was)
+		elseif not c.To then
+			return nil, WHY.Gone
+		end
+		if c.To then
+			if not Join.Valid(c.To) then return nil, Join.Why.Shape, c.Id end
+			local p = table.clone(was or c.To)
+			if was then
+				for _, k in ipairs(PLACE) do p[k] = c.To[k] end
+				p.Style, p.Roof = c.To.Style or was.Style, c.To.Roof or was.Roof
+			else
+				p.Id = c.Id
+				if not p.Id then p.Id, next_ = next_, next_ + 1 end
+				p.Landed = nil
+			end
+			table.insert(left, p)
+		else
+			table.insert(ev.Taken, c.Id)
+		end
+	end
+	-- each goes in as soon as something holds it: round and round, whatever order they came in
+	local used, mine = 0, 0
+	for _, p in pairs(plan.Parts) do
+		used += B.Shapes[p.Shape].Cost
+		if p.Owner == opts.Owner then mine += B.Shapes[p.Shape].Cost end
+	end
+	local now = st.Fight and Graph.Copy(st.Now) or nil
+	local put = {}
+	local why, at
+	while #left > 0 do
+		local out, outNow = Graph.Stand(plan), now and Graph.Stand(now)
+		local wait = {}
+		why, at = nil, nil
+		for _, p in ipairs(left) do
+			local far, no, farNow
+			local ok, cost = true, B.Shapes[p.Shape].Cost
+			if not old[p.Id] then ok, cost = room(st, p, opts, used, mine) end
+			if ok then far, farNow = fits(st, plan, now, p, opts, out, outNow) end
+			if not ok then no = cost elseif not far then no = farNow end
+			if no then
+				table.insert(wait, p)
+				if not why then why, at = no, p.Id end
+			else
+				Graph.Put(plan, p)
+				out[p.Id] = far
+				if now then
+					Graph.Put(now, table.clone(p))
+					outNow[p.Id] = farNow
+				end
+				used += cost
+				if p.Owner == opts.Owner then mine += cost end
+				table.insert(put, p)
+			end
+		end
+		if #wait == #left then break end
+		left = wait
+	end
+	if #left > 0 and (not opts.Some or #put == 0) then return nil, why, at end
+	if next(old) then -- what stood on them or hung on them must stand without them
+		local out = Graph.Stand(plan)
+		for id in pairs(plan.Parts) do
+			if not out[id] then return nil, WHY.Holds, id end
+		end
+	end
+
+	st.Plan = plan
+	for id, p in pairs(old) do
+		if st.Now.Parts[id] then Graph.Take(st.Now, st.Now.Parts[id]) end
+		if not plan.Parts[id] then
+			st.Health[id] = nil
+			table.remove(st.Order, table.find(st.Order, id))
+		end
+	end
+	for _, p in ipairs(put) do
+		local was = old[p.Id]
+		Graph.Put(st.Now, table.clone(p))
+		if not was then table.insert(st.Order, p.Id) end
+		if not was or was.Shape ~= p.Shape then st.Health[p.Id] = CastleState.Max(st, p.Id) end
+		table.insert(was and ev.Moved or ev.Added, p.Id)
+		st.Next = math.max(st.Next, p.Id + 1)
+	end
+	return ev
 end
 
--- (between waves the plan and what stands are the same)
+function CastleState.Add(st, part, opts)
+	local asked = opts and opts.Id
+	local ev, why = CastleState.Change(st, { { Id = not (asked and st.Plan.Parts[asked]) and asked or nil, To = part } }, opts)
+	if not ev then return nil, why end
+	return ev.Added[1]
+end
+
 function CastleState.Move(st, id, to, opts)
 	local old = st.Plan.Parts[id]
 	if not old then return nil, WHY.Gone end
-	if st.Fight then return nil, WHY.Fight end
-	local p = table.clone(old)
-	p.Shape, p.X, p.Z, p.Level, p.Turn = to.Shape or old.Shape, to.X, to.Z, to.Level, to.Turn
-	if not Join.Valid(p) then return nil, Join.Why.Shape end
-	Graph.Take(st.Plan, old)
-	-- what it held up must stand without it, or on it where it is going
-	local ok, why = Join.Check(st.Plan, p, opts)
-	if ok then
-		Graph.Put(st.Plan, p)
-		local out = Graph.Stand(st.Plan)
-		for other in pairs(st.Plan.Parts) do
-			if not out[other] then ok, why = false, WHY.Holds end
-		end
-		if not ok then Graph.Take(st.Plan, p) end
-	end
-	if not ok then
-		Graph.Put(st.Plan, old)
-		return nil, why
-	end
-	Graph.Take(st.Now, st.Now.Parts[id])
-	Graph.Put(st.Now, table.clone(p))
-	if p.Shape ~= old.Shape then st.Health[id] = CastleState.Max(st, id) end
+	to = table.clone(to)
+	to.Shape = to.Shape or old.Shape
+	local ev, why = CastleState.Change(st, { { Id = id, To = to } }, opts)
+	if not ev then return nil, why end
 	return true
 end
 
 function CastleState.Take(st, id)
 	if not st.Plan.Parts[id] then return nil, WHY.Gone end
 	if st.Fight then return nil, WHY.Fight end
-	local ids = Graph.With(st.Plan, id)
+	local ids, list = Graph.With(st.Plan, id), {}
 	table.insert(ids, 1, id)
-	for _, i in ipairs(ids) do
-		Graph.Take(st.Plan, st.Plan.Parts[i])
-		if st.Now.Parts[i] then Graph.Take(st.Now, st.Now.Parts[i]) end
-		st.Health[i] = nil
-		table.remove(st.Order, table.find(st.Order, i))
-	end
+	for _, i in ipairs(ids) do table.insert(list, { Id = i }) end
+	local ev, why = CastleState.Change(st, list)
+	if not ev then return nil, why end
 	return ids
 end
 

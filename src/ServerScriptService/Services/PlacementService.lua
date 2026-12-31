@@ -1246,6 +1246,25 @@ function PlacementService:PutOn(ch, y: number)
 	d.Gentle = true
 	return self:DropTurret(d)
 end
+-- a turret taken off a part (a record of TakeOff) on free mount d.Mount of another host: nil when it doesn't fit there
+function PlacementService:Hang(d, host)
+	local r = d.Mount and not host.Dead and seatPlacement(d.Item, host.Model, d, nil, true)
+	if not r then return nil end
+	local c = spawnPlaced(d.Owner, d.Entry, d.Item, r, host, nil)
+	c.Kills = d.Kills or 0
+	c.Model:SetAttribute("Kills", c.Kills)
+	self:SyncLimits(d.Owner)
+	return c
+end
+-- a standing turret back onto a free mount (undo): it stays where it is when it doesn't fit there any more
+function PlacementService:HangBack(ch, host, mount)
+	local d = recordOf(ch)
+	d.Mount, d.Slot = mount, nil
+	if not seatPlacement(d.Item, host.Model, d, { ch.Model }, true) then return nil end
+	ch.Model:SetAttribute("Replaced", true)
+	self:Remove(ch, false)
+	return self:Hang(d, host)
+end
 PlacementService.CastleHost = function(_id) return nil end -- CastleService: the placed thing of castle part id (checkpoints)
 
 ---------------------------------------------------------------- FALLING STACKS
