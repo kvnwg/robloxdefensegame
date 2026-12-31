@@ -387,5 +387,37 @@ section("TheCursor", "who goes in the bin comes out of it", function()
 	clean(W, "binned")
 end)
 
+section("PocketBlackHole", "who was eaten comes out again", function()
+	local W = fresh()
+	local dps = W.DpsOf("PocketBlackHole")
+	local A = W.Catalog.Get("PocketBlackHole").Act
+	W.Turret1("PocketBlackHole", {})
+	local list = crowd(W, 40, dps * 1e5)
+	local boss = W.Spawn({ Health = dps * 1e5, Speed = 0.001, At = V3(0, 0, -30), Boss = true })
+	local eaten, most, bossAway, longest = {}, 0, false, 0
+	steps(W, A.Every * 6, function()
+		local n = 0
+		for _, m in ipairs(list) do
+			if m.Held then
+				n += 1
+				eaten[m] = (eaten[m] or 0) + DT
+			elseif eaten[m] then
+				longest = math.max(longest, eaten[m])
+				eaten[m] = 0
+			end
+		end
+		most = math.max(most, n)
+		bossAway = bossAway or boss.Held ~= nil
+	end)
+	ok(most > 4 and most <= A.Files[3], "never more than %d in its belly (%d)", A.Files[3], most)
+	ok(longest < 2.05, "nobody is gone longer than 2 seconds (%.2f)", longest)
+	ok(not bossAway and lost({ boss }) > 0, "a boss is squeezed, not eaten")
+	local back = 0
+	for _, m in ipairs(list) do if not m.Gone and m.Health > 0 then back += 1 end end
+	ok(back == #list, "all of them live and are here (%d of %d)", back, #list)
+	ok((W.Said.Burp or 0) >= 5 and W.Said.Star >= 5, "a burp and a star after each (%d, %d)", W.Said.Burp or 0, W.Said.Star or 0)
+	clean(W, "eating")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed == 0 and 0 or 1)

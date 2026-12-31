@@ -472,6 +472,15 @@ Audio.Sfx = {
 	CursorHang    = { Id = id(140043289814504), Volume = 0.5, Speed = 0.8, Gap = 0.4, Pool = 2 },                   -- white-noise glitch: it hangs
 	CursorTip     = { Id = id(9119912427), Volume = 0.6, Speed = 0.6, Pitch = 0.08, Gap = 0.05, Layer = "CursorThud", Pool = 4 }, -- Table Impact Drop (PSE), low: a window falls flat
 	CursorThud    = { Id = id(9043342211), Volume = 0.45, Speed = 1.5, Pitch = 0.08, Gap = 0.08, Pool = 3 },        -- SUB BOOM, quick, under it
+	HoleHop       = { Id = id(15675055424), Volume = 0.55, Speed = 0.7, Pitch = 0.05, Gap = 0.2, Layer = "HoleFly", Pool = 2 },  -- cute pop, low: out of the pocket
+	HoleFly       = { Id = id(137081214744553), Volume = 0.4, Speed = 0.6, Pitch = 0.05, Gap = 0.2, Pool = 2 },     -- whoosh, slowed
+	HoleSuck      = { Id = id(1837834264), Volume = 0.55, Speed = 2.6, Gap = 0.4, Pool = 2 },                       -- REVERSE HARD STOP-Noise Build 03 (APM), sped up: everything is pulled in, and stops dead
+	HoleSlurp     = { Id = id(72264591133889), Volume = 0.45, Speed = 0.55, Pitch = 0.12, Gap = 0.05, Pool = 5 },   -- pop, low: one more noodle is gone
+	HoleGulp      = { Id = id(9119872797), Volume = 0.5, Speed = 0.6, Gap = 0.3, Pool = 2 },                        -- Synth Whomps 8 (PSE), low: gulp, in the quiet
+	HoleBurp      = { Id = id(9113980319), Volume = 1.6, Speed = 0.7, Pitch = 0.05, Gap = 0.4, Layer = "HoleBoom", Pool = 2 }, -- Giant Crab Growl 1 (PSE), deep: the burp
+	HoleBoom      = { Id = id(1837830640), Volume = 0.8, Speed = 0.9, Gap = 0.4, Pool = 2 },                        -- BOOM-Mid Boom 04 (APM) under it
+	HoleStar      = { Id = id(9116394545), Volume = 5, Speed = 1.1, Gap = 0.2, Pool = 2 },                          -- Magic Glows chiming hits (PSE): the star is on its way
+	HoleStarHit   = { Id = id(138533090376585), Volume = 0.6, Speed = 1.15, Pitch = 0.05, Gap = 0.2, Layer = "HoleStar", Pool = 2 }, -- Explosion Blast Impact Boom: it lands
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
