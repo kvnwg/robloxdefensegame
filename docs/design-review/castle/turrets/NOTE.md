@@ -407,7 +407,7 @@ Organs among them, 30 s; the first 10 s aren't counted. "95%" = 95 of 100 frames
 
 | | Parts moved a frame, before | after | 95% of frames | Properties written a frame |
 |---|---|---|---|---|
-| a, desktop (3 runs) | 644 to 664 | **431 to 459** (about -32%) | 697 -> 515 to 540 | 113 -> 78 |
+| a, desktop (3 runs) | 644 and 647 | **431 to 459** (about -32%) | 697 -> 515 to 540 | 113 -> 78 |
 | b, desktop (2 runs) | 1,608 | **743 and 746** (-54%) | 1,809 -> 874 | 350 -> 196 |
 | a, Performance | 608 | **300** (-51%) | 665 -> 391 | 90 -> 55 |
 | b, Performance | 1,184 | **462** (-61%) | 1,367 -> 659 | 210 -> 146 |
