@@ -252,6 +252,7 @@ function ProgressionService:SaveCheckpoint(player, wave: number, quiet: boolean?
 	local cp = {
 		Wave = wave, Inventory = inv, -- Coins are in the wallet (D17), never restored from a checkpoint
 		Placed = PlacementService:Serialize(player),
+		Castle = GameConfig.Castle.On and require(script.Parent.CastleService):Serialize() or nil,
 		Augments = AugmentService:Serialize(player),
 		SavedAt = os.time(),
 		-- the wave gamble: a lost jump can save the checkpoint below the run's highest wave and its last boss wave
@@ -304,6 +305,10 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 		if type(e) == "table" and ItemCatalog.Get(e.ItemId) then RunPlayerService:AddItem(player, table.clone(e)) end
 	end
 	-- (older checkpoints also hold RunUpgrades, the levels of the removed Run Shop: ignored)
+	if GameConfig.Castle.On then -- (its turrets look for it)
+		local castle = require(script.Parent.CastleService)
+		if cp.Castle then castle:Restore(player, cp.Castle) else castle:FromOld(cp) end
+	end
 	PlacementService:Restore(player, cp.Placed or {}, worldOrder)
 	AugmentService:Restore(player, cp.Augments or {})
 	RunPlayerService:Sync(player)

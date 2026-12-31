@@ -8,6 +8,67 @@ return {
 	-- what goes with it: docs/design-review/castle/SWITCH.md.
 	NewTurrets = false,
 
+	-- Building your own castle (user requests 2026-12-31; docs/design-review/castle/PROPOSAL.md, BUILD.md part F). false:
+	-- nothing of it runs, structures work as they always did. true: Services.CastleService builds, breaks and rebuilds
+	-- castles out of the shapes in Data.CastleParts.Build.
+	Castle = {
+		On = false,
+		-- until the cubes know every shape (Data.CastleParts.Build): the parts are shown as the plain boxes one bumps into
+		Plain = true,
+		BuildRadius = 100, -- studs from the map centre a part may reach (every world is flat out to Map.CoreFlatRadius, 110)
+		-- What holds a part up (Util.CastleGraph). A part on the ground stands. Higher up it stands on parts that stand, with at
+		-- least Half of it over them, or it hangs on standing neighbours it touches over MinJoin steps (2.25 studs each), at
+		-- most Reach parts out from one that is held up from below (so two towers can be 4 bridges, 72 studs, apart).
+		Stand = { Half = 0.5, MinJoin = 2, Reach = 2 },
+		-- Where a part goes when you point (Util.CastleJoin.Spot): it clicks onto a part within Range studs of the pointer. Among
+		-- the spots near it the best is the nearest, where touching a part more (up to 3), lying in the middle of a side or flush
+		-- with its corner, and standing the way it was turned count as this many studs nearer.
+		-- On: a wall or a bridge that goes on from another one's end, in one line with it.
+		Snap = { Range = 14, Touch = 2, Line = 1.5, Turned = 6, On = 4 },
+		-- Castle size: how many parts a castle may have. Start, 1 more for every Every waves cleared in the run, at most Max.
+		Size = { Start = 12, Every = 2, Max = 60 },
+		-- Toughness: how much a wall can take (other shapes: x their Health in Data.CastleParts.Build). Start until the first
+		-- structure is rolled; then Base x N ^ Exponent of the best structure rolled in the run ("1 in N"), x what its mutation
+		-- and trait do to its health. Looks never count. (Per part between a room of today's fortresses, 40 to 80, and a wall
+		-- of today, 250; the balance model has to set it: tools/balance.)
+		Tough = { Start = 150, Base = 100, Exponent = 0.45 },
+		-- Today's structures of these kinds aren't placed any more: one builds the castle out of its own shapes instead, and the
+		-- best structure rolled is its toughness. They stay in the bag to be sold, and go first when it is full. The other kinds
+		-- (spiked rings, lightning fences, axe arches, bells, barracks) are placed as always, from the build screen.
+		Replaces = { Wall = true, Barricade = true, Room = true, Platform = true },
+		-- What stands of a part that is being broken, for turrets that look past it: in so many heights (Util.TurretSight), and
+		-- turrets look again at most every SightEvery seconds
+		Stumps = 8, SightEvery = 0.5,
+		BuildInFight = true, -- new parts may go up during a wave too, where the castle's size has room and nothing broken lies
+		KeepSlack = 1, -- studs a turret may stand into the place kept free before a doorway or over a ladder
+		Designs = 3, DesignEvery = 0.12, -- saved castles a player has; seconds between two parts of one that is being put up
+		HitHeight = 3, -- studs above a monster's feet: where its hits take the cubes out
+		Tick = 0.1, -- seconds between two reports of the parts' health to the players
+		RequestGap = 0.08, -- seconds between two of a player's building requests
+		Steps = 40, -- how many steps a player can take back (a whole row or design is one step)
+		-- Where monsters go (Util.CastleNav, Services.CastleHunt), within Radius studs of the map centre. In studs of walking: a
+		-- monster rather goes that far round than through a gate (Gate), a wall or room (Wall, and Weak more when it has a wall's
+		-- whole health, so of two walls the weaker one) or a turret in its way (Other). Half round the biggest castle is about
+		-- 300 studs: nobody breaks a wall while there is a way in or a gate, but a longer maze is broken through.
+		-- Yard: a yard counts with so many spots (2.25 studs apart). Up: higher than this over the ground a player is on the
+		-- castle, not beside it. Place: a player on open ground has moved on after so many steps (then the ways are worked out
+		-- anew). GateEnd: how many steps before a gate one looks whether it leads out. Big: monsters with a bigger radius need
+		-- three steps of room. Look: how far ahead a monster steers. Start: this near it takes on what it has to break.
+		-- Slack: studs of room round a turret.
+		Nav = {
+			Radius = 115, Gate = 360, Wall = 720, Weak = 40, Other = 700, Yard = 4, Up = 6, Place = 3, GateEnd = 1, Big = 2.6,
+			Look = 27, Start = 7, Slack = 0.8,
+			-- the server's side: seconds between two looks of a monster, of a player's place, and the least between two new
+			-- fields for a player who runs; work done a frame (new ways take about 45,000: 0.4 s)
+			Every = 0.25, PlaceEvery = 0.25, FieldEvery = 0.6, Work = 1800, Forget = 3,
+			-- a monster that couldn't move Jam studs for JamSeconds hits whatever it stands at
+			Jam = 2, JamSeconds = 2.5, There = 12, -- (There: studs from a player in the open that count as being with them)
+			Keep = 4, -- studs beyond its reach a monster may be pushed off before it lets go of a part
+			FlyAhead = 6, FlyUp = 40, FlyDown = 20, -- flyers over a castle: studs they look ahead, studs a second up and down
+			Direct = 25, -- a player this near on open ground is walked straight at
+		},
+	},
+
 	-- Difficulty: multiplier = 1 + PerExtraPlayer * (players - 1). Enemy health only.
 	Difficulty = {
 		PerExtraPlayer = 0.75,

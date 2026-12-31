@@ -3,6 +3,7 @@
 -- strategy"; Services.SpawnSides, Util.SideRules). In the break before the side's first wave its rift tears open (a ring over
 -- the ground, its pillar of light flares, sparks, a low crack) and a red pin with a monster's eyes points at it for a few
 -- seconds: from the screen's edge while the rift is out of view, over the rift while it is in view. No text, no toast (D34).
+-- While the castle's build screen is open (player attribute CastleBuilding) a pin stays on every open side: what one builds against.
 -- A run's first break shows the first side the same way, a CONTINUE all the open ones. The pin never takes a tap.
 -- RunState: SidesOpen, Side1At .. Side4At. Tuning: Data.UI.SideMarker.
 local Players = game:GetService("Players")
@@ -76,10 +77,13 @@ local function dropPin(i)
 	out:Play()
 end
 
+local function building() return player:GetAttribute("CastleBuilding") == true end
+
 -- where the pin for a rift at `at` belongs and which way it points (a unit vector on the screen)
 local function aim(cam, at): (Vector2, Vector2)
 	local vp = cam.ViewportSize
 	local m = vp.Y < CFG.SmallBelow and CFG.SmallMargin or CFG.Margin
+	if building() then m = vp.Y < CFG.SmallBelow and CFG.BuildSmall or CFG.Build end
 	local lo, hi = Vector2.new(m.Left, m.Top), Vector2.new(vp.X - m.Right, vp.Y - m.Bottom)
 	local p = cam:WorldToViewportPoint(at + Vector3.new(0, CFG.Over, 0))
 	local look = cam.CFrame.LookVector
@@ -93,7 +97,7 @@ end
 
 local function canSee()
 	return not (player:GetAttribute("MenuOpen") == true or player:GetAttribute("CutsceneUp") == true
-		or player:GetAttribute("HudHidden") == true or player:GetAttribute("BossCardUp") == true
+		or player:GetAttribute("HudHidden") == true and not building() or player:GetAttribute("BossCardUp") == true
 		or (player:GetAttribute("LoadingDone") ~= true and os.clock() - startedAt < 60)) -- (behind the loading screen)
 end
 
@@ -105,7 +109,7 @@ local function step(dt)
 	for i, pin in pairs(pins) do
 		local at = SideRules.SpotOf(runState, i)
 		pin.Seen += dt
-		if not at or pin.Seen >= CFG.Seconds then
+		if not at or pin.Seen >= CFG.Seconds and not building() then
 			dropPin(i)
 			continue
 		end
@@ -182,6 +186,15 @@ local function openRift(at)
 end
 
 ------------------------------------------------------------------ RunState
+local function build() -- the build screen opened: a pin on every open side
+	for i = 1, building() and shown or 0 do
+		if not pins[i] and SideRules.SpotOf(runState, i) then
+			pins[i] = buildPin(i)
+			pins[i].Seen = CFG.Seconds
+		end
+	end
+	if next(pins) then stepping = stepping or RunService.RenderStepped:Connect(step) end
+end
 local function refresh(quiet)
 	local open = tonumber(runState:GetAttribute("SidesOpen")) or 0
 	for i in pairs(pins) do
@@ -211,6 +224,7 @@ function SideMarkerController:Start()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
 	root = UIKit.new("Frame", { Name = "Root", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Active = false, Visible = false }, gui)
 	runState:GetAttributeChangedSignal("SidesOpen"):Connect(function() refresh(false) end)
+	player:GetAttributeChangedSignal("CastleBuilding"):Connect(build)
 	refresh(true) -- joined a run that is going: where its monsters come from
 end
 

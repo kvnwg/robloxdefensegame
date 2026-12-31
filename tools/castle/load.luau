@@ -13,7 +13,7 @@ M.Masonry = "src/ReplicatedStorage/Shared/Util/CastleMasonry.lua"
 M.Util = "src/ReplicatedStorage/Shared/Util/CastleParts.lua"
 
 local function run(path, env, vector3)
-	for k, v in pairs({ Color3 = roblox.Color3, Vector3 = vector3 or roblox.Vector3, CFrame = roblox.CFrame }) do env[k] = v end
+	for k, v in pairs({ Color3 = roblox.Color3, Vector3 = vector3 or roblox.Vector3, CFrame = roblox.CFrame, Enum = roblox.Enum }) do env[k] = v end
 	return luau.load(fs.readFile(path), { debugName = path, environment = setmetatable(env, { __index = _G }) })()
 end
 

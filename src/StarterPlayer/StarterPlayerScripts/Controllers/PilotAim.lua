@@ -1,0 +1,72 @@
+-- PilotAim: what the ways that point at a place on the ground share (Controllers.TurretPilots; Act.Pilot.Pointer = "Point"): the camera over the
+-- shoulder and the spot in the middle of the picture (Look), or a picture that stands still and a cursor on the ground (Glide). Act.Pilot.Camera: Back, Up, Side = studs from the turret's foot at scale 1.
+local RS = game:GetService("ReplicatedStorage")
+local PilotMath = require(RS.Shared.Util.PilotMath)
+
+local PilotAim = {}
+
+-- where on the ground a look from `eye` lands, never past the turret's range
+function PilotAim.Ground(k, eye: Vector3, look: Vector3): Vector3
+	local floor = k.Spot and k.Spot.Y or k.S:Ground(k.Foot.X, k.Foot.Z).Y
+	local x, z = look.X * 1e3, look.Z * 1e3
+	if look.Y < -0.01 then
+		local far = (eye.Y - floor) / -look.Y
+		x, z = eye.X + look.X * far - k.Foot.X, eye.Z + look.Z * far - k.Foot.Z
+	end
+	local far = math.sqrt(x * x + z * z)
+	if far > k.Range then x, z = x * k.Range / far, z * k.Range / far end
+	return k.S:Ground(k.Foot.X + x, k.Foot.Z + z)
+end
+
+-- the eye behind and over the turret (more = studs further back and up) looking along k.Yaw and k.Pitch; sets k.Spot and the pointer.
+function PilotAim.Look(k, more: number?): CFrame
+	local CAM = k.P.Camera
+	local dir = PilotMath.Dir(k.Yaw)
+	more = more or 0
+	local eye = k.Foot - dir * (CAM.Back * k.Scale + more) + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale)
+		+ Vector3.new(0, CAM.Up * k.Scale + more * 0.6, 0)
+	local cf = (CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles(k.Pitch, 0, 0)).Rotation + eye
+	k.Spot = PilotAim.Ground(k, eye, cf.LookVector)
+	k:Point(k.Spot.X - k.Foot.X, k.Spot.Z - k.Foot.Z)
+	return cf
+end
+
+-- The other way to point: a picture that (nearly) stands still, and your hand moves something over the ground in it, like a cursor. Act.Pilot.Glide =
+-- studs for a radian of your hand, across and away from you. Camera: Back, Up, Side; Loose = degrees it lets the thing wander off the middle,
+-- Turn = how quickly it comes along then; See = it looks so much of the way out to it. k.Glide = { X, Z (studs from the foot), Look, Far }.
+function PilotAim.Glide(k, dt: number): CFrame
+	local CAM, G = k.P.Camera, k.Glide
+	if not G then
+		local dir = PilotMath.Dir(k.Yaw)
+		G = { X = dir.X * k.Range * 0.45, Z = dir.Z * k.Range * 0.45, Look = k.Yaw, Far = k.Range * 0.45 }
+		k.Glide = G
+	end
+	-- your hand
+	local right, up = -PilotMath.Wrap(k.Yaw - G.Look), k.Pitch
+	local dir = PilotMath.Dir(G.Look)
+	local gx, gz = right * k.P.Glide[1], up * k.P.Glide[2]
+	G.X += -dir.Z * gx + dir.X * gz
+	G.Z += dir.X * gx + dir.Z * gz
+	local far = math.sqrt(G.X * G.X + G.Z * G.Z)
+	if far > k.Range then G.X, G.Z, far = G.X * k.Range / far, G.Z * k.Range / far, k.Range end
+	k.Spot = k.S:Ground(k.Foot.X + G.X, k.Foot.Z + G.Z)
+	k:Point(G.X, G.Z)
+	-- the picture comes along when it wanders off
+	if far > 4 then
+		local off = PilotMath.Wrap(PilotMath.Yaw(Vector3.new(G.X, 0, G.Z)) - G.Look)
+		local loose = math.rad(CAM.Loose or 0)
+		if math.abs(off) > loose then G.Look = PilotMath.Wrap(G.Look + (off - math.sign(off) * loose) * (1 - math.exp(-CAM.Turn * dt))) end
+	end
+	G.Far += (math.max(far, 10) - G.Far) * (1 - math.exp(-CAM.Turn * dt))
+	k.Yaw, k.Pitch = G.Look, 0
+	dir = PilotMath.Dir(G.Look)
+	local eye = k.Foot - dir * CAM.Back * k.Scale + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale) + Vector3.new(0, CAM.Up * k.Scale, 0)
+	return CFrame.lookAt(eye, Vector3.new(k.Foot.X, k.Spot.Y, k.Foot.Z) + dir * G.Far * (CAM.See or 1))
+end
+
+-- so far off, a ring is drawn so much thicker
+function PilotAim.Thick(k, cf: CFrame, at: Vector3): number
+	return 1 + (at - cf.Position).Magnitude / 40
+end
+
+return PilotAim

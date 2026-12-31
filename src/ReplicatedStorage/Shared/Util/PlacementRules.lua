@@ -33,6 +33,7 @@ local ItemModels = require(script.Parent:WaitForChild("ItemModels"))
 local FortressDeck = require(script.Parent:WaitForChild("FortressDeck"))
 local ItemCatalog = require(script.Parent:WaitForChild("ItemCatalog"))
 local MountMath = require(script.Parent:WaitForChild("MountMath"))
+local CastleBody = require(script.Parent:WaitForChild("CastleBody"))
 
 local P = GameConfig.Placement
 local PlacementRules = {}
@@ -260,6 +261,7 @@ end
 local function mountHost(model)
 	if typeof(model) ~= "Instance" or not model:IsA("Model") or not M.Enabled then return nil end
 	local hb = model.PrimaryPart
+	if hb and CastleBody.Of(model) then return CastleBody.Host(model) end -- a castle part (GameConfig.Castle.On)
 	local item = hb and ItemCatalog.ById[model:GetAttribute("ItemId") or ""]
 	local mode = item and item.Category == "Structure" and M.Kinds[item.Kind]
 	if not mode then return nil end
@@ -481,7 +483,7 @@ local function contacts(cf: CFrame, size: Vector3, ignore): number
 	local n, seen = 0, {}
 	for _, p in ipairs(workspace:GetPartBoundsInBox(cf, size + Vector3.new(0.4, -0.4, 0.4), op)) do
 		local m = p.Parent
-		if m and not seen[m] and m:IsA("Model") and m.PrimaryPart == p and C.Kinds[m:GetAttribute("Kind")] and not ignored(p, ignore) then
+		if m and not seen[m] and m:IsA("Model") and m.PrimaryPart == p and C.Kinds[m:GetAttribute("Kind")] and not CastleBody.Of(m) and not ignored(p, ignore) then
 			seen[m] = true
 			n += 1
 		end
@@ -497,7 +499,7 @@ function PlacementRules.Snap(item, x: number, z: number, rot: number, ignore)
 	local cands = {}
 	for _, m in ipairs(placed:GetChildren()) do
 		local hb = m:IsA("Model") and m.PrimaryPart
-		if hb and C.Kinds[m:GetAttribute("Kind")] and not ignored(hb, ignore) then
+		if hb and C.Kinds[m:GetAttribute("Kind")] and not CastleBody.Of(m) and not ignored(hb, ignore) then
 			local hcf, hs = hb.CFrame, hb.Size
 			local reach = (Vector2.new(hs.X, hs.Z).Magnitude + Vector2.new(size.X, size.Z).Magnitude) / 2 + C.Distance
 			if Vector2.new(hcf.X - x, hcf.Z - z).Magnitude <= reach then

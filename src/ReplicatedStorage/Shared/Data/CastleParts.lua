@@ -242,6 +242,94 @@ return {
 		Light = { Color = rgb(255, 214, 160), Brightness = 0.9, Range = 20, Up = 2, From = 0.5 },
 	},
 
+	-- WHAT CAN BE BUILT (castle step 1, docs/design-review/castle/BUILD.md part F; behind GameConfig.Castle.On). Everything
+	-- lies on one lattice round the map centre: Step cubes (2.25 studs) along X and Z, Rows cubes (12 studs) up. A part goes
+	-- on in steps of Unit cubes (4.5 studs = a wall's thickness = a doorway), or in the middle of a side; every size below is
+	-- a whole number of Steps, so parts always meet without gaps. The maths: Util.CastleGrid (lattice, what is solid),
+	-- CastleJoin (where a part may go), CastleGraph (what holds what up), CastleWays (doorways, hatches, walks).
+	Build = {
+		Step = 3, Unit = 6, Rows = 16, Levels = 8, -- (Levels: 8 storeys, 96 studs)
+		Door = { Width = 6, Top = 12 }, -- a doorway: cubes wide, and the row it reaches up to
+		Hatch = 6, -- a hatch is this many cubes square
+		Ladder = 1.5, -- studs a ladder is wide and deep (a whole number of cubes)
+		Landing = 5, -- cubes in front of a doorway that a hatch keeps clear of (3.75 studs)
+		Rail = { Thick = 1, High = 3 }, -- the battlements round a walk (what one bumps into; two of a wall's six cubes)
+		Order = { "Wall", "SlantWall", "Gate", "Room", "TowerRound", "TowerSquare", "Bridge", "Stairs" }, -- in the build bar
+		-- the looks everybody has, the first one when none is asked for; roofs; and the bracket a turret hangs on, per look
+		-- (Util.ItemModels: Style, Color)
+		Styles = { "Stone", "Timber", "Sandstone", "Marble" },
+		Roofs = { "Battlements", "Pointed" },
+		Brackets = {
+			Timber = { Style = "Wood", Color = rgb(168, 118, 67) }, Stone = { Style = "Stone", Color = rgb(160, 155, 147) },
+			Sandstone = { Style = "Stone", Color = rgb(222, 190, 134) }, Marble = { Style = "Marble", Color = rgb(236, 234, 228) },
+		},
+		-- Cells: { along X, up, along Z }, front = -Z, as above. Body: how it is made:
+		--   Solid, Slant (a wall at 45 degrees from its left end to its back end), Hollow, Round (hollow), Arch (only the walk
+		--   on top, open underneath), Stairs (up from the front to a landing at the back)
+		-- Top: one can walk on it and build on it (Stairs: only walk, on the landing). Ground: only on the ground.
+		-- Doors: per side (1 front, 2 right, 3 back, 4 left) the cells a doorway may lie in. Ends: the sides a gate's passage
+		-- opens on. Hangs: no legs, so on the ground it needs a neighbour as well (monsters on foot walk under it and can't
+		-- break it: a tower on free bridges would be out of their reach). Cost: of the castle size.
+		-- Mounts: turrets go on its sides and its top ("All") or its top only ("Top"); Inset: studs kept free along the edge of
+		-- its top; Flat: studs in the middle of a side that are flat enough to hang one on. Health: of a wall's. Slant: what it becomes turned by 45 degrees.
+		Shapes = {
+			Wall = { Name = "Wall", Cells = { 24, 16, 6 }, Body = "Solid", Top = true, Mounts = "All", Cost = 1, Health = 1, Slant = "SlantWall" },
+			-- it fills a 4 x 4 unit corner: its two ends are exactly as wide as a wall and lie in the sides 4 and 3. Band: z - x in
+			-- cells, from the outer to the inner face (5.3 studs thick, so that the walk on it is as wide as on a wall)
+			SlantWall = { Name = "Slanted wall", Cells = { 24, 16, 24 }, Body = "Slant", Band = { -2, 8 }, Top = true, Mounts = "All", Cost = 1, Health = 1, Slant = "Wall" },
+			Gate = {
+				Name = "Gate", Cells = { 24, 16, 12 }, Body = "Hollow", Top = true, Ground = true, Gate = true, Mounts = "All", Inset = 0.75, Cost = 1, Health = 1.5,
+				Inside = { 6, 0, 18, 12 }, Floor = 0, Ceiling = 13, Ends = { 1, 3 }, -- the passage: 9 studs wide, 9.75 high
+				Shaft = { 6, 1, 18, 11 }, -- where a ladder may go up (not under the battlements)
+				Doors = { { 6, 18 }, { 1, 11 }, { 6, 18 }, { 1, 11 } },
+			},
+			Room = {
+				Name = "Room", Cells = { 24, 16, 24 }, Body = "Hollow", Top = true, Mounts = "All", Inset = 1.6, Cost = 1, Health = 1,
+				Inside = { 2, 2, 22, 22 }, Floor = 1, Ceiling = 15, Doors = { { 2, 22 }, { 2, 22 }, { 2, 22 }, { 2, 22 } },
+			},
+			-- Rows3: how far it reaches to each side of its middle, per 3 cubes along Z (what is solid; it is drawn rounder)
+			TowerRound = {
+				Name = "Round tower", Cells = { 24, 16, 24 }, Body = "Round", Rows3 = { 6, 9, 12, 12, 12, 12, 9, 6 }, Thick = 2, Top = true, Mounts = "All", Inset = 2.7, Flat = 9, Cost = 1, Health = 1,
+				Floor = 1, Ceiling = 15, Doors = { { 7, 17 }, { 7, 17 }, { 7, 17 }, { 7, 17 } },
+			},
+			TowerSquare = {
+				Name = "Square tower", Cells = { 18, 16, 18 }, Body = "Hollow", Top = true, Mounts = "All", Inset = 1.6, Cost = 1, Health = 0.9,
+				Inside = { 2, 2, 16, 16 }, Floor = 1, Ceiling = 15, Doors = { { 2, 16 }, { 2, 16 }, { 2, 16 }, { 2, 16 } },
+			},
+			Bridge = { Name = "Bridge", Cells = { 24, 16, 6 }, Body = "Arch", Deck = 13, Top = true, Hangs = true, Mounts = "Top", Cost = 1, Health = 0.6 },
+			Stairs = { Name = "Stairs", Cells = { 6, 16, 24 }, Body = "Stairs", Run = 18, Cost = 1, Health = 0.5 },
+		},		-- the colours of the plain boxes (GameConfig.Castle.Plain)
+		Plain = {
+			Wall = { 201, 193, 178 }, SlantWall = { 201, 193, 178 }, Gate = { 185, 106, 82 }, Room = { 227, 207, 166 },
+			TowerRound = { 159, 179, 200 }, TowerSquare = { 134, 157, 181 }, Bridge = { 168, 131, 92 }, Stairs = { 183, 160, 128 },
+		},
+
+	},
+
+	-- ADMIN > TOOLS "Castle" (Services.CastleService Sample), and the picture docs/design-review/castle/step1.jpg:
+	-- { shape, X, Z, storey, quarter turns } in steps of 2.25 studs from the map centre, in building order
+	Samples = {
+		-- four corner towers, walls between them, a gate, a keep in the yard, a bridge from it to the wall
+		Ring = {
+			{ "TowerRound", -20, -20 }, { "Wall", -12, -17 }, { "Gate", -4, -18 }, { "Wall", 4, -17 }, { "TowerRound", 12, -20 },
+			{ "Wall", 15, -12, 0, 1 }, { "Wall", 15, -4, 0, 1 }, { "Wall", 15, 4, 0, 1 }, { "TowerRound", 12, 12 },
+			{ "Wall", 4, 15 }, { "Wall", -4, 15 }, { "Wall", -12, 15 }, { "TowerRound", -20, 12 },
+			{ "Wall", -17, 4, 0, 1 }, { "Wall", -17, -4, 0, 1 }, { "Wall", -17, -12, 0, 1 },
+			{ "Room", -4, -1 }, { "Room", -4, -1, 1 }, { "Bridge", -1, 7, 0, 1 }, { "TowerSquare", -3, 0, 2 },
+			{ "TowerRound", -20, -20, 1 }, { "TowerRound", 12, -20, 1 }, { "Room", -4, -20, 1 },
+		},
+		-- eight sides with slanted corners, a keep of four towers in the middle, a bridge to every side
+		Star = {
+			{ "SlantWall", 8, -16 }, { "SlantWall", 8, 8, 0, 3 }, { "SlantWall", -16, 8, 0, 2 }, { "SlantWall", -16, -16, 0, 1 },
+			{ "Gate", -8, -17 }, { "Wall", 0, -16 }, { "Wall", 14, -8, 0, 1 }, { "Wall", 14, 0, 0, 1 },
+			{ "Wall", 0, 14 }, { "Wall", -8, 14 }, { "Wall", -16, 0, 0, 1 }, { "Wall", -16, -8, 0, 1 },
+			{ "TowerSquare", -6, -6 }, { "TowerSquare", 0, -6 }, { "TowerSquare", -6, 0 }, { "TowerSquare", 0, 0 },
+			{ "Bridge", 6, 1 }, { "Bridge", -14, -3 }, { "Bridge", -3, 6, 0, 1 }, { "Bridge", 1, -14, 0, 1 },
+			{ "TowerSquare", -6, -6, 1 }, { "TowerSquare", 0, -6, 1 }, { "TowerSquare", -6, 0, 1 }, { "TowerSquare", 0, 0, 1 },
+			{ "Room", -4, -4, 2 }, { "TowerRound", -4, -4, 3 }, { "TowerSquare", -16, -4, 1 }, { "TowerSquare", 10, -2, 1 },
+		},
+	},
+
 	HighFrom = 8, -- the graphics slider from which "High" counts
 
 	-- parts kept for the next time: Keep once nothing has moved for TrimAfter seconds, until then as many as Quality.Singles

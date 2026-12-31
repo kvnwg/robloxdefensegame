@@ -155,7 +155,7 @@ local provider = {
 			local hum, root = humanoidOf(p)
 			if hum then
 				local d = flatDist(root.Position, state.Ground)
-				if d < bestD and math.abs(root.Position.Y - state.Ground.Y) < C.ReachHeight then best, bestD = p, d end
+				if d < bestD and math.abs(root.Position.Y - state.Ground.Y - (state.Over or 0)) < C.ReachHeight then best, bestD = p, d end
 			end
 		end
 		return best
@@ -174,7 +174,7 @@ local provider = {
 	Alive = function(player, state)
 		local hum, root = humanoidOf(player)
 		return hum ~= nil and flatDist(root.Position, state.Ground) <= C.LeashRadius
-			and math.abs(root.Position.Y - state.Ground.Y) < C.ReachHeight
+			and math.abs(root.Position.Y - state.Ground.Y - (state.Over or 0)) < C.ReachHeight -- (Over: a flyer over a castle)
 	end,
 }
 

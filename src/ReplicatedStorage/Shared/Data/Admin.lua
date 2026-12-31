@@ -108,6 +108,12 @@ return {
 			{ "Cube test: rooms to walk in", "CubeTest", "Rooms" }, { "Cube test: baked / merged / boxes", "CubeTest", "Merged" },
 			{ "Cube test: clear", "CubeTest", "Clear" },
 		} },
+		-- the castle's rules (Services.CastleService, only with GameConfig.Castle.On): a whole castle in the middle of the
+		-- map, part by part, in a break; what stands and how the monsters' ways are doing goes to the Output
+		{ Title = "Castle", List = {
+			{ "Castle: ring", "Castle", "Ring" }, { "Castle: eight sides", "Castle", "Star" }, { "Castle: take down", "Castle", "Clear" },
+			{ "Castle report (Output)", "Castle", "Report" },
+		} },
 		{ Title = "Hit stop", List = {
 			{ "Hit stop log", "WatchHitReact", "3" }, { "Hit stop poke", "WatchHitReact", "3 poke" },
 			{ "Hit stop boss", "WatchHitReact", "4 poke boss" },

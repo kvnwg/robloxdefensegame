@@ -12,6 +12,9 @@
 --   Door = { W, H }? (the way in through "-Z", H = the opening's top above the floor),
 --   Cells = a fortress's rooms { { Index, X, Z, Half, H (how high it stands now), Down, Face (degrees its door is turned
 --   from "-Z"), Door, Parapet (true: one sticks out under its roof) } }? }
+--   A castle part (Util.CastleBody.Host) has instead Doors = { { Face, U (its middle), W, H } }, as many as it has;
+--   Keep = { { x0, z0, x1, z1 } }: places on its top that stay free (in front of a door, over a ladder); Flat = how much of
+--   the middle of a side is flat enough to hang something on (a round tower)
 -- foot = the turret's width, tall = its height.
 --
 --   Clean(m) -> a mount with nothing else in it, or nil (what a client sends or a checkpoint holds)
@@ -106,6 +109,7 @@ function MountMath.Fit(host, foot: number, m)
 	end
 	local along, wide = x, w
 	if side.X ~= 0 then along, wide = z, d end
+	if host.Flat then wide = math.min(wide, host.Flat) end
 	local g = M.Grid or 1
 	local v = math.clamp(math.floor(m.V / g + 0.5) * g, math.min(M.MinHeight, h), h)
 	return { Face = m.Face, U = snap(m.U, along, (wide - foot) / 2), V = v }, cell
@@ -138,7 +142,16 @@ end
 
 function MountMath.OverDoor(host, m, foot: number): boolean
 	local side = SIDES[m.Face]
-	if not side then return false end
+	if not side then
+		for _, k in ipairs(host.Keep or {}) do
+			local r = foot / 2
+			if m.U + r > k[1] and m.U - r < k[3] and m.V + r > k[2] and m.V - r < k[4] then return true end
+		end
+		return false
+	end
+	for _, o in ipairs(host.Doors or {}) do
+		if o.Face == m.Face and math.abs(m.U - o.U) < foot / 2 + o.W / 2 + M.DoorMargin and m.V - MountMath.Drop(foot) < o.H then return true end
+	end
 	local door, at, yaw = host.Door, 0, 0 -- a plain room's door is in "-Z"
 	if host.Cells then
 		local cell = cellOf(host, m)
