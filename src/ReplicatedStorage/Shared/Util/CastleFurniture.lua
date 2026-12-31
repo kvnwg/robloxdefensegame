@@ -14,6 +14,9 @@
 --       sides: 1 = the front (-Z, the room's own door), 2 = right (+X), 3 = back (+Z), 4 = left (-X)
 --       Hatch = true (the usual spot, Data.Keep.Hatch) or { x, z, sx, sz } in studs in the part's space: free from the floor up
 --       Ground = studs the floor you walk on lies above the part's foot (0 when left out)
+--       Window = { Width, From, To } (studs above the floor; Data.Window when left out), Beams = { Down, { from Z, to Z }, ... }:
+--         under the ceiling, all across the room. Util.CastleParts.Inside(shape) gives all but Style, Tier, Open and Hatch.
+--       Pause = function() called now and then on the way: it may wait a frame, so that a room doesn't cost one frame everything
 --     CF = the piece's place in the part's space (the middle of its solid box, front -Z). Side = the wall it stands against or
 --       hangs on, nil = none. On = the piece a small thing stands on (it goes when that goes). Cells = { { x, y, z } }: the
 --       room's cells (Data.CastleParts.Cube studs, 0 = left, bottom, front) it stands on, leans against or hangs from; cells the
@@ -251,7 +254,7 @@ end
 local function keepFree(R, open, hatch)
 	local K = Data.Keep
 	local free = {}
-	local y0, y1 = R.Bottom, min(R.Top, R.Bottom + K.Height)
+	local y0, y1, y2 = R.Bottom, min(R.Top, R.Bottom + K.Height), min(R.Top, R.Bottom + K.WayHeight)
 	local half = K.Way / 2
 	R.Doors, R.Hatch = {}, nil
 	for s = 1, 4 do
@@ -259,10 +262,10 @@ local function keepFree(R, open, hatch)
 			R.Doors[s] = true
 			local far = ((s == 1 or s == 3) and R.HalfZ or R.HalfX)
 			table.insert(free, onSide(R, s, 0, K.Width, 0, K.Depth, y0, y1))
-			table.insert(free, onSide(R, s, 0, K.Way, 0, far + half, y0, y1))
+			table.insert(free, onSide(R, s, 0, K.Way, 0, far + half, y0, y2))
 		end
 	end
-	table.insert(free, { -half, y0, -half, half, y1, half })
+	table.insert(free, { -half, y0, -half, half, y2, half })
 	if hatch then
 		local x, z, sx, sz
 		if type(hatch) == "table" then
@@ -274,8 +277,8 @@ local function keepFree(R, open, hatch)
 		R.Hatch = { x - sx / 2, R.Bottom, z - sz / 2, x + sx / 2, R.Top, z + sz / 2 }
 		table.insert(free, R.Hatch)
 		-- from under the hatch straight to the middle line, then along it to the middle
-		table.insert(free, { min(x, 0) - half, y0, z - half, max(x, 0) + half, y1, z + half })
-		table.insert(free, { -half, y0, min(z, 0) - half, half, y1, max(z, 0) + half })
+		table.insert(free, { min(x, 0) - half, y0, z - half, max(x, 0) + half, y2, z + half })
+		table.insert(free, { -half, y0, min(z, 0) - half, half, y2, max(z, 0) + half })
 	end
 	return free
 end
@@ -347,10 +350,15 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 		Bottom = -size.Y / 2 + (room.Ground or 0), Top = size.Y / 2 - room.Floor,
 	}
 	if R.HalfX < 1 or R.HalfZ < 1 or R.Top - R.Bottom < 2 then return result end
+	local win, beams = room.Window or Data.Window, {}
+	R.Under = R.Top - Data.Layout.HeadGap -- how high what stands on the floor may reach
+	for n, b in ipairs(room.Beams or {}) do beams[n] = { -R.HalfX, R.Top - room.Beams.Down, b[1], R.HalfX, R.Top, b[2] } end
+	if #beams > 0 then R.Under = R.Top - room.Beams.Down end
 	local free = keepFree(R, {}, nil)
-	local tall = R.Top - R.Bottom
+	local tall = R.Under - R.Bottom
 	local L = Data.Layout
 	local placed, boxesLeft, piecesLeft = {}, Data.Limits.Boxes, Data.Limits.Pieces
+	local pause = room.Pause or function() end
 	local used, rings = {}, {}
 
 	local function clear(box, gap, flat) -- free of the ways and of what stands there already
@@ -382,6 +390,7 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 			list[#list + 1] = { u0 - g + EPS, u1 + g - EPS, box[2] - g + EPS, box[5] + g - EPS }
 		end
 		for _, k in ipairs(free) do look(k, 0) end
+		for _, k in ipairs(beams) do look(k, 0) end
 		for _, p in ipairs(placed) do look(p.Box, gap) end
 		return list
 	end
@@ -396,15 +405,15 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 	end
 	local function get(id) -- the piece, if there is still room for it in the budget
 		if piecesLeft <= 0 then return nil end
+		pause()
 		local piece = CastleFurniture.Piece(id, room.Style, room.Tier)
 		return #piece.Boxes <= boxesLeft and piece or nil
 	end
 
-	-- how much of a window (in the middle of a closed wall) a box w wide, y0 to y1, at u would hide
-	local function hides(side, u, w, y0, y1): boolean
-		local win = Data.Window
-		return side ~= 1 and not R.Doors[side] and abs(u) < (w + win.Width) / 2 - EPS
-			and y1 - R.Bottom > win.From + EPS and y0 - R.Bottom < win.To - EPS
+	-- how much of a window's height (in the middle of a closed wall) a box w wide, y0 to y1, at u would hide: 0 to 1
+	local function hides(side, u, w, y0, y1): number
+		if side == 1 or R.Doors[side] or abs(u) >= (w + win.Width) / 2 - EPS then return 0 end
+		return max(0, (min(y1 - R.Bottom, win.To) - max(y0 - R.Bottom, win.From) - EPS) / (win.To - win.From))
 	end
 
 	-- how what stands or hangs on side s already lies along it: { from, to, on the floor? }
@@ -427,7 +436,7 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 		if not piece then return false end
 		local def = defs[id]
 		local w, h, d = piece.Size.X, piece.Size.Y, piece.Size.Z
-		if h > tall - L.HeadGap then return false end
+		if h > tall + EPS then return false end
 		local y0, y1 = R.Bottom, R.Bottom + h
 		local best, bestU, bestScore = nil, nil, -math.huge
 		local own = hash(seed, themeId, id)
@@ -436,6 +445,7 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 			if s == 2 or s == 4 then half, deep = deep, half end
 			local reach = half - w / 2
 			if reach > -EPS and L.WallGap + d <= deep * 2 + EPS then
+				pause()
 				local luck = stir(own, s)
 				local walls, others = before(s, L.WallGap + d, L.Gap), along(s)
 				local n = floor(reach * 2 / L.Step + EPS)
@@ -455,7 +465,7 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 						if def.Spot == "Middle" and middle then score += L.Prefer end
 						if def.Spot ~= "Middle" and corner then score += L.Prefer end
 						if not corner and not middle then score -= L.Prefer end
-						if hides(s, u, w, y0, y1) and not def.Cover then score -= L.HideWindow end
+						if not def.Cover then score -= L.HideWindow * min(1, hides(s, u, w, y0, y1) * 1.5) end
 						for _, o in ipairs(others) do
 							if o[3] and u0 < o[2] + L.Beside and u1 > o[1] - L.Beside then score -= L.Crowd end
 						end
@@ -478,14 +488,14 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 	-- in the middle of a big room: with a way all round it
 	local function island(id): boolean
 		local piece = get(id)
-		if not piece or piece.Size.Y > tall - L.HeadGap then return false end
+		if not piece or piece.Size.Y > tall + EPS then return false end
 		local w, h, d = piece.Size.X, piece.Size.Y, piece.Size.Z
 		local way = Data.Keep.Way
 		if R.HalfX - w / 2 < way + L.IslandSide or R.HalfZ - d / 2 < way + L.IslandSide then return false end
 		local box = { -w / 2, R.Bottom, -d / 2, w / 2, R.Bottom + h, d / 2 }
 		if R.Hatch and meets(box, R.Hatch, way) then return false end
 		-- the ways meet in a ring round it instead of in the middle
-		local x, z, y1 = w / 2 + way, d / 2 + way, min(R.Top, R.Bottom + Data.Keep.Height)
+		local x, z, y1 = w / 2 + way, d / 2 + way, min(R.Top, R.Bottom + Data.Keep.WayHeight)
 		local ring = {
 			{ -x, R.Bottom, -z, x, y1, -d / 2 }, { -x, R.Bottom, d / 2, x, y1, z },
 			{ -x, R.Bottom, -z, -w / 2, y1, z }, { w / 2, R.Bottom, -z, x, y1, z },
@@ -508,8 +518,9 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 		local highest = R.Top - L.TopGap - h / 2
 		if def.Over then
 			ys[1] = highest
+			ys[2] = R.Under - h / 2
 		elseif def.Window then
-			ys[1] = min(highest, R.Bottom + def.Window)
+			ys[1] = min(highest, R.Under - h / 2, R.Bottom + def.Window)
 		else
 			local want = min(max(R.Bottom + (def.At or L.Eye), R.Bottom + h / 2 + L.HangLow), highest)
 			for k = 0, L.HangTries do
@@ -526,6 +537,7 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 			local reach = half - w / 2 - L.HangSide
 			if def.Over or def.Window then reach = min(0, half - w / 2 + EPS) end
 			if reach >= 0 and d <= deep * 2 and not (def.Window and (R.Doors[s] or s == 1)) then
+				pause()
 				local luck = stir(own, s)
 				local walls, others = before(s, d, def.Window and 0 or L.HangGap), along(s)
 				local n = floor(reach * 2 / L.Step + EPS)
@@ -534,7 +546,7 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 					local u0, u1 = u - w / 2, u + w / 2
 					for k, y in ipairs(ys) do
 						local y0, y1 = y - h / 2, y + h / 2
-						local ok = y0 >= R.Bottom and (def.Window or not hides(s, u, w, y0, y1))
+						local ok = y0 >= R.Bottom and (def.Window or hides(s, u, w, y0, y1) <= 0)
 						if ok then
 							for _, b in ipairs(walls) do
 								if u0 < b[2] and u1 > b[1] and y0 < b[4] and y1 > b[3] then ok = false break end
@@ -561,7 +573,25 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 		return true
 	end
 
-	-- under the ceiling
+	-- under the ceiling. Its neck (the top rows, Data.Layout.Neck deep) goes up between two beams
+	local gaps = {}
+	if #beams > 0 then
+		local at = -R.HalfZ
+		for n = 1, #beams + 1 do
+			local to = beams[n] and beams[n][3] or R.HalfZ
+			if to - at >= L.Neck - EPS then gaps[#gaps + 1] = (at + to) / 2 end
+			at = beams[n] and beams[n][6] or at
+		end
+	end
+	local function between(k, d): number? -- where along Z something d deep hangs that should hang at k (-1 to 1)
+		local z = k * max(0, R.HalfZ - d / 2 - L.HangSide)
+		if #beams == 0 then return z end
+		local best
+		for _, g in ipairs(gaps) do
+			if abs(g) + d / 2 <= R.HalfZ + EPS and (not best or abs(g - z) < abs(best - z) - EPS) then best = g end
+		end
+		return best
+	end
 	local function dangle(id): boolean
 		local piece = get(id)
 		if not piece then return false end
@@ -569,9 +599,9 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 		local best, bestScore = nil, -math.huge
 		for i, at in ipairs(L.CeilingSpots) do
 			local x = at[1] * max(0, R.HalfX - w / 2 - L.HangSide)
-			local z = at[2] * max(0, R.HalfZ - d / 2 - L.HangSide)
-			local box = { x - w / 2, R.Top - h, z - d / 2, x + w / 2, R.Top, z + d / 2 }
-			if clear(box, L.HangGap) then
+			local z = between(at[2], d)
+			local box = z and { x - w / 2, R.Top - h, z - d / 2, x + w / 2, R.Top, z + d / 2 }
+			if box and clear(box, L.HangGap) then
 				local score = unit(seed, id, i) * L.SpotLuck + (i == 1 and L.Prefer or 0)
 				if score > bestScore then best, bestScore = { box, x, z }, score end
 			end
@@ -631,7 +661,7 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 				local hx, hz = (turned and d or w) / 2, (turned and w or d) / 2
 				local p = cf.Position
 				local box = { p.X - hx, p.Y, p.Z - hz, p.X + hx, p.Y + h, p.Z + hz }
-				local ok = box[5] <= R.Top - EPS
+				local ok = box[5] <= R.Under + EPS
 				for _, o in ipairs(placed) do
 					if o ~= host and meets(box, o.Box, 0) then ok = false end
 				end

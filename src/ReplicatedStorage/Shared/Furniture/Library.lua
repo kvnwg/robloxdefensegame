@@ -1,31 +1,31 @@
 -- Furniture: the library. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) as seen from the front.
 return {
 	Bookcase = { -- a skull keeps the place between two books
-		Mount = "Floor", Size = { 8, 19, 4 }, Solid = true,
+		Mount = "Floor", Size = { 8, 18, 4 }, Solid = true,
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 0, 1, 18, 4, "wood") b(7, 0, 0, 1, 18, 4, "wood") b(1, 0, 3, 6, 18, 1, "wood-3")
-			for _, y in ipairs({ 1, 5, 9, 13, 17 }) do b(1, y, 0, 6, 1, 4, "wood+1") end
-			b(0, 0, 0, 8, 1, 4, "wood-1") b(0, 18, 0, 8, 1, 4, "wood-1") b(3, 18, 0, 2, 1, 1, "trim")
-			v.books(1, 2, 1, 6, 3, 2, 3) v.books(1, 6, 1, 6, 3, 2, 8) v.books(1, 14, 1, 6, 3, 2, 5) v.books(4, 10, 1, 3, 3, 2, 12)
-			b(1, 10, 0, 3, 3, 3, "bone") b(1, 11, 0, 1, 1, 1, "ink") b(3, 11, 0, 1, 1, 1, "ink") b(1, 10, 0, 1, 1, 1, "bone-2") v.dot(3, 10, 0, "bone-2")
+			b(0, 0, 0, 1, 17, 4, "wood") b(7, 0, 0, 1, 17, 4, "wood") b(1, 0, 3, 6, 17, 1, "wood-3")
+			for _, y in ipairs({ 4, 8, 12, 16 }) do b(1, y, 0, 6, 1, 4, "wood+1") end
+			b(0, 0, 0, 8, 1, 4, "wood-1") b(0, 17, 0, 8, 1, 4, "wood-1") b(3, 17, 0, 2, 1, 1, "trim")
+			v.books(1, 1, 1, 6, 3, 2, 3) v.books(1, 5, 1, 6, 3, 2, 8) v.books(1, 13, 1, 6, 3, 2, 5) v.books(4, 9, 1, 3, 3, 2, 12)
+			b(1, 9, 0, 3, 3, 3, "bone") b(1, 10, 0, 1, 1, 1, "ink") b(3, 10, 0, 1, 1, 1, "ink") b(1, 9, 0, 1, 1, 1, "bone-2") v.dot(3, 9, 0, "bone-2")
 		end,
 	},
 	LadderCase = { -- more books than anyone needs, a ladder on rails, a cat that lives on top
-		Mount = "Floor", Size = { 13, 19, 7 }, Solid = { 0, 0, 3, 13, 19, 4 }, Spot = "Middle", Cover = true,
+		Mount = "Floor", Size = { 13, 18, 7 }, Solid = { 0, 0, 3, 13, 18, 4 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
-			for _, x in ipairs({ 0, 6, 12 }) do b(x, 0, 3, 1, 16, 4, "wood") end
-			b(0, 0, 6, 13, 16, 1, "wood-3") b(0, 0, 3, 13, 1, 4, "wood-1") b(0, 15, 2, 13, 1, 5, "wood-1") b(0, 14, 2, 13, 1, 1, "trim")
-			for _, y in ipairs({ 4, 8, 12 }) do b(1, y, 3, 11, 1, 4, "wood+1") end
-			v.books(1, 1, 4, 5, 3, 2, 21) v.books(1, 5, 4, 5, 3, 2, 4) v.books(1, 9, 4, 5, 3, 2, 15) v.books(1, 13, 4, 5, 2, 2, 7)
-			v.books(7, 1, 4, 5, 3, 2, 31) v.books(7, 5, 4, 5, 3, 2, 18) v.books(7, 9, 4, 5, 3, 2, 9) v.books(7, 13, 4, 5, 2, 2, 26)
-			for _, x in ipairs({ 8, 11 }) do b(x, 0, 0, 1, 5, 1, "wood+2") b(x, 5, 1, 1, 9, 1, "wood+2") end
+			for _, x in ipairs({ 0, 6, 12 }) do b(x, 0, 3, 1, 15, 4, "wood") end
+			b(0, 0, 6, 13, 15, 1, "wood-3") b(0, 0, 3, 13, 1, 4, "wood-1") b(0, 14, 2, 13, 1, 5, "wood-1") b(0, 13, 2, 13, 1, 1, "trim")
+			for _, y in ipairs({ 3, 7, 11 }) do b(1, y, 3, 11, 1, 4, "wood+1") end
+			v.books(1, 1, 4, 5, 2, 2, 21) v.books(1, 4, 4, 5, 3, 2, 4) v.books(1, 8, 4, 5, 3, 2, 15) v.books(1, 12, 4, 5, 2, 2, 7)
+			v.books(7, 1, 4, 5, 2, 2, 31) v.books(7, 4, 4, 5, 3, 2, 18) v.books(7, 8, 4, 5, 3, 2, 9) v.books(7, 12, 4, 5, 2, 2, 26)
+			for _, x in ipairs({ 8, 11 }) do b(x, 0, 0, 1, 5, 1, "wood+2") b(x, 5, 1, 1, 8, 1, "wood+2") end
 			for _, y in ipairs({ 2, 4 }) do b(9, y, 0, 2, 1, 1, "wood+1") end
 			for _, y in ipairs({ 6, 8, 10, 12 }) do b(9, y, 1, 2, 1, 1, "wood+1") end
 			-- the cat
-			b(2, 16, 3, 4, 2, 2, "soot") b(1, 16, 3, 2, 2, 2, "soot") b(1, 18, 4, 1, 1, 1, "soot") v.dot(3, 18, 4, "soot") b(1, 17, 3, 1, 1, 1, "yellow") v.dot(2, 16, 3, "pink") b(6, 12, 2, 1, 5, 1, "soot")
-			b(9, 16, 4, 3, 1, 2, "cloth") b(9, 17, 4, 3, 1, 2, "accent")
+			b(2, 15, 3, 4, 2, 2, "soot") b(1, 15, 3, 2, 2, 2, "soot") b(1, 17, 4, 1, 1, 1, "soot") v.dot(3, 17, 4, "soot") b(1, 16, 3, 1, 1, 1, "yellow") v.dot(2, 15, 3, "pink") b(6, 11, 2, 1, 5, 1, "soot")
+			b(9, 15, 4, 3, 1, 2, "cloth") b(9, 16, 4, 3, 1, 2, "accent")
 		end,
 	},
 	ReadingChair = { -- wings to fall asleep between; the book fell asleep first
@@ -80,14 +80,14 @@ return {
 		end,
 	},
 	FlyingBooks = { -- they do this when nobody is reading
-		Mount = "Ceiling", Size = { 14, 5, 11 }, Sway = true, Hold = { 4, 4 },
+		Mount = "Ceiling", Size = { 14, 6, 9 }, Sway = true, Hold = { 4, 4 },
 		Draw = function(v)
 			local function book(x, y, z, c) -- wings up
 				v.box(x + 2, y, z, 1, 1, 4, c) v.box(x + 1, y + 1, z, 1, 1, 4, c) v.box(x + 3, y + 1, z, 1, 1, 4, c) v.box(x, y + 2, z, 1, 1, 4, c) v.box(x + 4, y + 2, z, 1, 1, 4, c)
 				v.box(x + 2, y + 1, z, 1, 1, 4, "paper") v.box(x + 1, y + 2, z, 1, 1, 4, "paper") v.box(x + 3, y + 2, z, 1, 1, 4, "paper")
 			end
-			book(0, 0, 0, "cloth") book(9, 1, 2, "accent") book(3, 2, 7, "red")
-			v.dot(7, 1, 1, "glow") v.dot(12, 0, 8, "glow") v.dot(1, 1, 6, "star") v.dot(9, 3, 9, "star") v.dot(7, 3, 4, "star")
+			book(0, 0, 0, "cloth") book(9, 1, 2, "accent") book(3, 1, 5, "red") v.dot(6, 5, 4, "star") v.dot(7, 4, 4, "glow")
+			v.dot(7, 1, 1, "glow") v.dot(12, 0, 8, "glow") v.dot(1, 1, 6, "star") v.dot(9, 3, 7, "star") v.dot(7, 3, 4, "star")
 		end,
 	},
 }

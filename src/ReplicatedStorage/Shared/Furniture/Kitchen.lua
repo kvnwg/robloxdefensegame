@@ -1,13 +1,13 @@
 -- Furniture: the kitchen and the dining hall. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep).
 return {
 	CookHearth = { -- a stone hearth with a stew pot over the fire and sausages drying on the hood
-		Mount = "Floor", Size = { 12, 19, 7 }, Solid = true, Spot = "Middle", Cover = true,
+		Mount = "Floor", Size = { 12, 18, 7 }, Solid = true, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
 			b(0, 0, 1, 12, 1, 6, "rock-2") b(0, 1, 2, 2, 8, 5, "rock") b(10, 1, 2, 2, 8, 5, "rock") b(2, 1, 6, 8, 8, 1, "soot")
 			b(0, 3, 2, 2, 1, 1, "rock-1") b(1, 6, 2, 1, 1, 1, "rock+1") b(10, 2, 2, 1, 1, 1, "rock+1") b(11, 5, 2, 1, 2, 1, "rock-1")
 			b(0, 9, 1, 12, 2, 6, "wood") b(0, 9, 1, 12, 1, 1, "wood-1")
-			b(1, 11, 2, 10, 3, 5, "rock") b(2, 14, 3, 8, 2, 4, "rock") b(3, 16, 4, 6, 3, 3, "rock") b(3, 12, 2, 2, 1, 1, "rock-1") b(7, 13, 2, 2, 1, 1, "rock+1") b(5, 17, 4, 2, 1, 1, "rock-1")
+			b(1, 11, 2, 10, 3, 5, "rock") b(2, 14, 3, 8, 2, 4, "rock") b(3, 16, 4, 6, 2, 3, "rock") b(3, 12, 2, 2, 1, 1, "rock-1") b(7, 13, 2, 2, 1, 1, "rock+1") b(5, 17, 4, 2, 1, 1, "rock-1")
 			-- fire, pot
 			b(3, 1, 3, 6, 1, 3, "wood-3") b(4, 2, 3, 4, 1, 2, "fire") b(5, 3, 4, 2, 1, 1, "flame") v.dot(3, 2, 4, "flame") v.dot(8, 3, 4, "fire")
 			b(3, 4, 2, 6, 3, 4, "iron") b(3, 7, 2, 6, 1, 4, "iron-1") b(4, 7, 3, 4, 1, 2, "orange") v.dot(5, 7, 3, "green") v.dot(7, 7, 4, "bone") b(8, 7, 3, 1, 2, 1, "wood+1")

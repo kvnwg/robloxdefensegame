@@ -2,11 +2,11 @@
 -- Furniture.Canvas. Size = cubes (wide, high, deep) as seen from the front.
 return {
 	ForgeHearth = {
-		Mount = "Floor", Size = { 13, 19, 8 }, Solid = { 0, 0, 1, 13, 19, 7 }, Spot = "Middle", Cover = true,
+		Mount = "Floor", Size = { 13, 18, 8 }, Solid = { 0, 0, 1, 13, 18, 7 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
 			b(0, 0, 1, 10, 6, 7, "rock-1") b(0, 5, 0, 10, 1, 8, "rock") b(1, 2, 1, 3, 2, 1, "rock+1") b(6, 1, 1, 2, 1, 1, "rock") b(5, 3, 1, 2, 1, 1, "rock+1") b(1, 6, 1, 8, 1, 6, "ember") b(2, 6, 2, 3, 2, 3, "fire") b(5, 7, 3, 3, 1, 2, "fire") b(3, 8, 3, 1, 1, 1, "flame") b(6, 7, 2, 1, 1, 1, "flame") b(1, 6, 1, 2, 1, 2, "soot") b(7, 6, 5, 2, 1, 2, "soot")
-			b(0, 6, 7, 10, 6, 1, "rock-2") b(0, 6, 4, 1, 6, 4, "rock-1") b(9, 6, 4, 1, 6, 4, "rock-1") b(0, 12, 2, 10, 2, 6, "iron") b(1, 14, 3, 8, 2, 5, "iron+1") b(3, 16, 4, 4, 3, 4, "rock") v.dot(2, 13, 2, "iron+2") v.dot(7, 13, 2, "iron+2")
+			b(0, 6, 7, 10, 6, 1, "rock-2") b(0, 6, 4, 1, 6, 4, "rock-1") b(9, 6, 4, 1, 6, 4, "rock-1") b(0, 12, 2, 10, 2, 6, "iron") b(1, 14, 3, 8, 2, 5, "iron+1") b(3, 16, 4, 4, 2, 4, "rock") v.dot(2, 13, 2, "iron+2") v.dot(7, 13, 2, "iron+2")
 			b(6, 7, 0, 1, 1, 3, "ember") b(6, 7, 0, 1, 1, 1, "steel")
 			b(10, 4, 3, 3, 1, 4, "wood") b(10, 5, 3, 3, 2, 4, "red-1") b(10, 7, 3, 3, 1, 4, "wood") b(12, 0, 3, 1, 4, 1, "wood-1") b(12, 0, 6, 1, 4, 1, "wood-1") b(12, 8, 4, 1, 1, 1, "wood+1") b(10, 0, 2, 2, 3, 3, "steel-1") b(10, 2, 2, 2, 1, 3, "water")
 		end,
@@ -53,12 +53,12 @@ return {
 		end,
 	},
 	StormCoil = {
-		Mount = "Floor", Size = { 11, 19, 8 }, Solid = { 2, 0, 0, 7, 14, 8 }, Spot = "Middle", Cover = true,
+		Mount = "Floor", Size = { 11, 18, 8 }, Solid = { 2, 0, 0, 7, 14, 8 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
 			v.tube(1, 0, 0, 9, 2, 8, "iron", "y") v.tube(1, 2, 0, 9, 1, 8, "trim", "y") b(4, 3, 3, 3, 10, 2, "soot") for y = 3, 11, 2 do v.tube(3, y, 1, 5, 1, 6, "copper", "y") end
 			v.tube(2, 13, 1, 7, 1, 6, "copper+1", "y") b(4, 14, 3, 3, 3, 3, "spark") b(5, 13, 4, 1, 5, 1, "spark") b(3, 15, 4, 5, 1, 1, "spark") b(5, 15, 2, 1, 1, 5, "white") v.cut(5, 15, 2, 1, 1, 1) v.cut(5, 15, 6, 1, 1, 1)
-			v.dot(2, 16, 3, "spark") v.dot(1, 17, 3, "spark") v.dot(1, 18, 3, "spark") v.dot(9, 14, 3, "spark") v.dot(10, 13, 3, "spark") v.dot(10, 12, 3, "spark") v.dot(9, 11, 3, "spark") v.dot(8, 17, 5, "spark") v.dot(9, 18, 5, "spark") b(3, 1, 0, 1, 1, 1, "heart") b(7, 1, 0, 1, 1, 1, "goo")
+			v.dot(2, 16, 3, "spark") v.dot(1, 17, 3, "spark") v.dot(0, 17, 3, "spark") v.dot(9, 14, 3, "spark") v.dot(10, 13, 3, "spark") v.dot(10, 12, 3, "spark") v.dot(9, 11, 3, "spark") v.dot(8, 17, 5, "spark") v.dot(9, 17, 5, "spark") b(3, 1, 0, 1, 1, 1, "heart") b(7, 1, 0, 1, 1, 1, "goo")
 		end,
 	},
 	JarBattery = { -- the pickles are in the one that doesn't hum

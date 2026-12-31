@@ -44,11 +44,11 @@ return {
 		end,
 	},
 	BoarMount = {
-		Mount = "Wall", Size = { 7, 9, 6 },
+		Mount = "Wall", Size = { 7, 9, 5 },
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 5, 7, 9, 1, "wood-1") b(1, 1, 4, 5, 7, 1, "wood") b(1, 2, 1, 5, 5, 3, "brown") b(2, 2, 0, 3, 2, 1, "pink") v.dot(2, 3, 0, "pink-2") v.dot(4, 3, 0, "pink-2") b(1, 2, 0, 1, 2, 1, "bone") b(5, 2, 0, 1, 2, 1, "bone")
-			v.dot(1, 5, 1, "ink") v.dot(5, 5, 1, "ink") b(0, 6, 2, 1, 2, 1, "brown-1") b(6, 6, 2, 1, 2, 1, "brown-1") b(3, 7, 1, 1, 1, 3, "soot") b(2, 5, 1, 1, 1, 1, "white") v.dot(4, 5, 1, "white") v.dot(3, 4, 1, "brown+1")
+			b(0, 0, 4, 7, 9, 1, "wood-1") b(1, 1, 3, 5, 7, 1, "wood") b(1, 2, 1, 5, 5, 2, "brown") b(2, 2, 0, 3, 2, 1, "pink") v.dot(2, 3, 0, "pink-2") v.dot(4, 3, 0, "pink-2") b(1, 2, 0, 1, 2, 1, "bone") b(5, 2, 0, 1, 2, 1, "bone")
+			v.dot(1, 5, 1, "ink") v.dot(5, 5, 1, "ink") b(0, 6, 2, 1, 2, 1, "brown-1") b(6, 6, 2, 1, 2, 1, "brown-1") b(3, 7, 1, 1, 1, 2, "soot") b(2, 5, 1, 1, 1, 1, "white") v.dot(4, 5, 1, "white") v.dot(3, 4, 1, "brown+1")
 		end,
 	},
 	FishMount = { -- sings if you walk past

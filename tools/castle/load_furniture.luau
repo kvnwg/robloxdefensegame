@@ -8,7 +8,7 @@ local roblox = require("@lune/roblox")
 local ROOT = "src/ReplicatedStorage/Shared"
 local M = {}
 
-function M.load()
+function M.load() -- -> Util.CastleFurniture, Data.CastleFurniture, Data.CastleParts, Furniture.Canvas, Util.CastleParts
 	local cache, node = {}, nil
 	local function run(inst)
 		local path = inst.Path .. ".lua"
@@ -25,7 +25,7 @@ function M.load()
 	end
 	local shared = node(ROOT)
 	local function get(folder, name) return run(shared:WaitForChild(folder):WaitForChild(name)) end
-	return get("Util", "CastleFurniture"), get("Data", "CastleFurniture"), get("Data", "CastleParts"), get("Furniture", "Canvas")
+	return get("Util", "CastleFurniture"), get("Data", "CastleFurniture"), get("Data", "CastleParts"), get("Furniture", "Canvas"), get("Util", "CastleParts")
 end
 
 return M

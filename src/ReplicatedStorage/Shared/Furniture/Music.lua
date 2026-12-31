@@ -14,7 +14,7 @@ return {
 		end,
 	},
 	PipeOrgan = {
-		Mount = "Floor", Size = { 13, 19, 7 }, Solid = true, Spot = "Middle", Cover = true,
+		Mount = "Floor", Size = { 13, 18, 7 }, Solid = true, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
 			b(0, 0, 3, 13, 8, 4, "wood") b(0, 7, 2, 13, 1, 5, "wood-1") b(0, 0, 3, 13, 1, 4, "wood-1") b(3, 3, 1, 7, 1, 3, "wood-1") b(3, 4, 1, 7, 1, 2, "white") b(3, 5, 2, 7, 1, 1, "white") for _, x in ipairs({ 4, 6, 7, 9 }) do v.dot(x, 4, 2, "ink") end b(3, 0, 1, 1, 3, 1, "wood-1") b(9, 0, 1, 1, 3, 1, "wood-1") b(5, 1, 2, 3, 1, 1, "trim")

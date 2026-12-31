@@ -47,10 +47,10 @@ return {
 		end,
 	},
 	Curtains = { -- round the window; they go when a door opens there
-		Mount = "Wall", Size = { 12, 8, 2 }, Window = 5.7, Sway = true,
+		Mount = "Wall", Size = { 12, 9, 2 }, Window = 5.1, Sway = true,
 		Draw = function(v)
-			v.box(0, 7, 0, 12, 1, 1, "wood-1") v.dot(0, 7, 1, "trim") v.dot(11, 7, 1, "trim") v.box(1, 6, 0, 10, 1, 2, "cloth")
-			v.front(1, 0, 1, { "CKC....CKC", "CK......KC", "TT......TT", "CK......KC", "CKC....CKC", "AAA....AAA" }, { C = "cloth", K = "cloth-1", T = "trim", A = "accent" })
+			v.box(0, 8, 0, 12, 1, 1, "wood-1") v.dot(0, 8, 1, "trim") v.dot(11, 8, 1, "trim") v.box(0, 7, 0, 12, 1, 2, "cloth") for x = 1, 10, 3 do v.box(x, 7, 0, 1, 1, 1, "cloth-1") end
+			v.front(0, 0, 1, { "CKC......CKC", "CKC......CKC", "CK........KC", "TT........TT", "CK........KC", "CKC......CKC", "AAA......AAA" }, { C = "cloth", K = "cloth-1", T = "trim", A = "accent" })
 		end,
 	},
 	PartyFlags = {

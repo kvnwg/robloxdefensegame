@@ -5,14 +5,20 @@
 -- The checks are written apart from the module: they look at the boxes that will be drawn, not at what Room believes.
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
-local CF, Data, Parts, Canvas = require("./load_furniture").load()
+local CF, Data, Parts, Canvas, CastleParts = require("./load_furniture").load()
 local V3 = roblox.Vector3.new
 local SEEDS, FROM = tonumber(process.args[1]) or 2, tonumber(process.args[2]) or 1
 local E = 1e-3
 local STYLES = { "Timber", "Stone", "Sandstone", "Marble" }
+local TODAY = CastleParts.Inside("Room") -- the castle's own room (Data.CastleParts)
+local function today(style, tier, open, hatch) -- what Controllers.CastleCubes.Decor asks for
+	local room = table.clone(TODAY)
+	room.Style, room.Tier, room.Open, room.Hatch = style, tier, open or {}, hatch
+	return room
+end
 
 -- pieces with cubes in the air on purpose: magic, sparks, steam, snoring
-local FLOAT = { "Anvil", "Cauldron", "DragonNest", "FlyingBooks", "FrogThrone", "GrumpyCloud", "LittleGalaxy", "MugWithFace", "StarBed", "StormCoil", "Grindstone" }
+local FLOAT = { "Anvil", "BeeHive", "Cauldron", "DragonNest", "FlyingBooks", "FrogThrone", "GrumpyCloud", "LittleGalaxy", "MugWithFace", "StarBed", "StormCoil", "Grindstone" }
 
 local bad, shown = 0, {}
 local function fail(kind, text)
@@ -78,6 +84,13 @@ do
 					fail("cube too many", id .. " " .. x .. "," .. y .. "," .. z)
 				end
 			end end end
+			if def.Mount == "Ceiling" then -- it goes up between two beams, and people walk under it
+				if H * Data.Cube > TODAY.Size.Y - TODAY.Ground - TODAY.Floor - Data.Keep.WayHeight + E then fail("hangs too low", id .. " " .. H) end
+				local neck, rows = Data.Layout.Neck / Data.Cube, TODAY.Beams.Down / Data.Cube
+				for z = 0, D - 1 do for y = H - rows, H - 1 do for x = 0, W - 1 do
+					if at(x, y, z) and math.abs(z + 0.5 - D / 2) + 0.5 > neck / 2 + E then fail("no room between the beams", id .. " " .. x .. "," .. y .. "," .. z) end
+				end end end
+			end
 			if v.outside > 0 then fail("drawn outside its size", id .. " rank " .. rank .. ": " .. v.outside) end
 			-- does every cube hang together with the side it is fixed by? (neighbours, also over an edge)
 			local seen, queue, reached = {}, {}, 0
@@ -173,12 +186,27 @@ local function check(room, theme, seed, name)
 	local bottom, top = -room.Size.Y / 2 + (room.Ground or 0), room.Size.Y / 2 - room.Floor
 	local boxes = 0
 	local things = {}
+	local beams = {}
+	for n, b in ipairs(room.Beams or {}) do beams[n] = { -hx, top - room.Beams.Down, b[1], hx, top, b[2] } end
 	for i, it in ipairs(items) do
 		local bs, all, p = boxesOf(it)
 		boxes += #bs
 		things[i] = { it, bs, all, p }
 		if all[1] < -hx - E or all[4] > hx + E or all[3] < -hz - E or all[6] > hz + E or all[2] < bottom - E or all[5] > top + E then
 			fail("outside the room", name .. ": " .. it.Id)
+		end
+		if all[5] > top - (room.Beams and room.Beams.Down or 0) + E then
+			for _, k in ipairs(beams) do
+				for _, b in ipairs(bs) do
+					if hit(b, k) then fail("in a beam", name .. ": " .. it.Id) break end
+				end
+			end
+		end
+		-- no picture in front of a window
+		local win, s = room.Window or Data.Window, it.Side
+		if p.Mount == "Wall" and s ~= 1 and not room.Open[s] and not Data.Keep.AllSides and not CF.Def(it.Id).Window then
+			local a, z0, z1 = win.Width / 2, bottom + win.From, bottom + win.To
+			if hit(all, s == 3 and { -a, z0, -99, a, z1, 99 } or { -99, z0, -a, 99, z1, a }) then fail("in front of a window", name .. ": " .. it.Id) end
 		end
 		-- it stands on or hangs from something
 		if it.On then
@@ -240,7 +268,7 @@ local function check(room, theme, seed, name)
 			if not t[4].Flat and hit(t[3], zone) then fail(what .. " blocked", name .. ": " .. t[1].Id) end
 		end
 	end
-	local high = math.min(top, bottom + 6)
+	local high, wayHigh = math.min(top, bottom + 6), math.min(top, bottom + 5.25)
 	local starts = { { 0, 0 } }
 	for s = 1, 4 do
 		if s == 1 or room.Open[s] or Data.Keep.AllSides then
@@ -262,7 +290,7 @@ local function check(room, theme, seed, name)
 		end
 		table.insert(starts, { x, z })
 	end
-	-- a square of 3 x 3 studs, 6 high, can be pushed from every opening to every other (a step of a quarter stud at a time)
+	-- a square of 3 x 3 studs, 5.25 high (a player is 5), can be pushed from every opening to every other (a step of a quarter stud at a time)
 	if hx >= 1.5 and hz >= 1.5 then
 		local island = false
 		for _, t in ipairs(things) do
@@ -283,7 +311,7 @@ local function check(room, theme, seed, name)
 		local blocked, W = {}, #xs
 		for _, t in ipairs(things) do
 			local b = t[3]
-			if not t[4].Flat and b[2] < high - E then
+			if not t[4].Flat and b[2] < wayHigh - E then
 				for k, z in ipairs(zs) do
 					if z + 1.5 > b[3] + E and z - 1.5 < b[6] - E then
 						for i, x in ipairs(xs) do
@@ -318,7 +346,36 @@ local function check(room, theme, seed, name)
 	return items, boxes
 end
 
-print("rooms of today (12 x 12 x 9), every theme, tier, set of open sides, with and without a hatch")
+print("rooms of today (Data.CastleParts), every theme, tier, set of open sides, with and without a hatch")
+do -- what Inside says is what the room is made of: no stone of it reaches into the space where furniture stands, but the beams
+	local hx, hz, y0, y1 = TODAY.Size.X / 2 - TODAY.Wall, TODAY.Size.Z / 2 - TODAY.Wall, TODAY.Ground - TODAY.Size.Y / 2, TODAY.Size.Y / 2 - TODAY.Floor
+	local stones, beams = 0, 0
+	for _, style in ipairs(STYLES) do
+		for seed = 1, Parts.Variants do
+			for _, roof in ipairs(Parts.Roofs) do
+				local cubes = CastleParts.Cubes("Room", style, seed, roof)
+				for n, st in ipairs(cubes.Stones) do
+					stones += 1
+					local x, y, z, sx, sy, sz = CastleParts.StoneFrame(cubes, n)
+					if math.abs(x) - sx / 2 < hx - E and math.abs(z) - sz / 2 < hz - E and y - sy / 2 < y1 - E and y + sy / 2 > y0 + E then
+						local own = false
+						for _, b in ipairs(TODAY.Beams) do own = own or (z - sz / 2 > b[1] - E and z + sz / 2 < b[2] + E and y - sy / 2 > y1 - TODAY.Beams.Down - E) end
+						beams += own and 1 or 0
+						if not own then fail("a stone in the room", ("%s %s at %.2f %.2f %.2f"):format(style, st.Role, x, y, z)) end
+					end
+					if st.Role == "Window" then
+						local u, w = math.abs(x) > math.abs(z) and z or x, math.abs(x) > math.abs(z) and sz or sx
+						if math.abs(u) + w / 2 > TODAY.Window.Width / 2 + E or y - sy / 2 < y0 + TODAY.Window.From - E or y + sy / 2 > y0 + TODAY.Window.To + E then
+							fail("the window is elsewhere", ("%s at %.2f %.2f"):format(style, u, y))
+						end
+					end
+				end
+			end
+		end
+	end
+	print(("  %.4g x %.4g x %.4g studs inside (high, wide, deep), %d beams; %d stones looked at: none in the way"):format(y1 - y0, hx * 2, hz * 2, #TODAY.Beams, stones))
+	if beams == 0 then fail("no beams", "Inside says there are") end
+end
 local moved, stayed, pushed = 0, 0, 0
 local heroLess, twice = 0, 0
 local digest = 7
@@ -331,21 +388,20 @@ for _, all in ipairs({ false, true }) do
 				local before = {}
 				for mask = 0, 15 do
 					for hatch = 0, 1 do
-						Parts.Cube = (seed + mask) % 2 == 0 and 0.75 or 1.5 -- (the small cubes are being built)
 						local open, sides = {}, 0
 						for s = 1, 4 do
 							if math.floor(mask / 2 ^ (s - 1)) % 2 == 1 then open[s] = true end
 							if s == 1 or open[s] or all then sides += 1 end
 						end
 						local style = STYLES[(seed + tier + t) % 4 + 1]
-						local room = { Size = V3(12, 9, 12), Wall = 1.5, Floor = tier % 2 == 0 and 0.75 or 1.5, Style = style, Tier = tier, Open = open, Hatch = hatch == 1 or nil }
+						local room = today(style, tier, open, hatch == 1 or nil)
 						local name = ("%s %s %d seed %d open %d hatch %d"):format(theme, style, tier, seed, mask, hatch)
 						local items, boxes = check(room, theme, seed, name)
 						mix(text(items))
 						local S = stats.bySides[sides] or { n = 0, sum = 0, least = 99, boxes = 0 }
 						stats.bySides[sides] = S
 						S.n, S.sum, S.least, S.boxes = S.n + 1, S.sum + #items, math.min(S.least, #items), S.boxes + (boxes or 0)
-						if #items < 4 then fail("a bare room", name .. ": " .. #items) end
+						if #items < ((hatch == 1 and sides >= 3) and 3 or 4) then fail("a bare room", name .. ": " .. #items) end
 						local hero = false
 						for _, it in ipairs(items) do
 							for _, h in ipairs(Data.Themes[theme].Hero) do
@@ -362,7 +418,7 @@ for _, all in ipairs({ false, true }) do
 							twice += 1
 							if text(CF.Room(room, theme, seed)) ~= text(items) then fail("not the same twice", name) end
 							for _, other in ipairs(STYLES) do -- a style only changes the colours
-								local o = CF.Room({ Size = room.Size, Wall = room.Wall, Floor = room.Floor, Style = other, Tier = tier, Open = open, Hatch = room.Hatch }, theme, seed)
+								local o = CF.Room(today(other, tier, open, room.Hatch), theme, seed)
 								if text(o) ~= text(items) then fail("the style moves things", name) end
 							end
 						end
@@ -395,7 +451,6 @@ for _, all in ipairs({ false, true }) do
 	end
 end
 Data.Keep.AllSides = false
-Parts.Cube = 1.5
 do -- every piece must come: 40 more seeds a theme and tier, only the front open
 	local rooms, seen = 0, {}
 	for _, theme in ipairs(CF.Themes(true)) do
@@ -403,7 +458,7 @@ do -- every piece must come: 40 more seeds a theme and tier, only the front open
 			for seed = 1, 40 do
 				rooms += 1
 				local style = ({ "Timber", "Stone", "Sandstone", "Marble" })[seed % 4 + 1]
-				for _, p in ipairs(CF.Room({ Size = roblox.Vector3.new(12, 9, 12), Wall = 1.5, Floor = 0.75, Style = style, Tier = tier }, theme, FROM * 1000 + seed * 7 + tier)) do
+				for _, p in ipairs(CF.Room(today(style, tier), theme, FROM * 1000 + seed * 7 + tier)) do
 					seen[p.Id] = (seen[p.Id] or 0) + 1
 				end
 			end
@@ -496,11 +551,44 @@ do
 	local worst = 0
 	for i = 1, 400 do
 		local a = os.clock()
-		CF.Room({ Size = V3(12, 9, 12), Wall = 1.5, Floor = 0.75, Style = "Stone", Tier = i % 10 + 1, Open = { [i % 4 + 1] = true } }, themes[i % #themes + 1], i)
+		CF.Room(today("Stone", i % 10 + 1, { true }), themes[i % #themes + 1], i)
 		worst = math.max(worst, os.clock() - a)
 		n += 1
 	end
 	print(("time here (Lune): Room %.2f ms on average, %.1f ms at most"):format((os.clock() - t0) / n * 1000, worst * 1000))
+	-- three rooms at a time, each waiting wherever it may: the same as in one go
+	local longest, waits, rooms = 0, 0, 0
+	for i = 1, 60 do
+		local work = {}
+		for k = 1, 3 do
+			local open = { true, [k + 1] = i % 2 == 0 or nil }
+			local theme, seed, tier = themes[(i + k) % #themes + 1], i * 3 + k, (i + k) % 10 + 1
+			local slow = today("Marble", tier, open, i % 5 == 0 or nil)
+			slow.Pause = coroutine.yield
+			local item = { Want = text(CF.Room(today("Marble", tier, open, i % 5 == 0 or nil), theme, seed)) }
+			item.Run = coroutine.create(function() item.Got = text(CF.Room(slow, theme, seed)) end)
+			table.insert(work, item)
+		end
+		local busy = true
+		while busy do
+			busy = false
+			for _, item in ipairs(work) do
+				if coroutine.status(item.Run) ~= "dead" then
+					busy = true
+					local a = os.clock()
+					local ok, why = coroutine.resume(item.Run)
+					longest = math.max(longest, os.clock() - a)
+					waits += 1
+					if not ok then fail("a room that waits", tostring(why)) end
+				end
+			end
+		end
+		for _, item in ipairs(work) do
+			rooms += 1
+			if item.Got ~= item.Want then fail("a room that waits", "not the same as in one go") end
+		end
+	end
+	print(("  with Pause: %.0f places to wait in a room, %.1f ms at most between two of them; the same rooms"):format(waits / rooms, longest * 1000))
 	local fresh = require("./load_furniture").load()
 	local a, m = os.clock(), 0
 	local slow = 0

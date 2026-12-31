@@ -5,7 +5,8 @@
 --
 -- What it makes: ReplicatedStorage.CastleFurniture (Folder) > one Folder per look, named like Piece(...).Look, with
 --   "Solid" = everything but what glows, one union, colours per face; "Glow" = what glows (Neon), only when there is any.
--- A part's own CFrame is its place seen from the piece's origin: put a copy at  pieceCF * template.CFrame.
+-- A part's attribute Off (a CFrame) is its place seen from the piece's origin: Controllers.CastleCubes.Decor puts a copy at
+-- pieceCF * Off.
 -- Same way as MonsterKitBake and CastleCubes.Bake: GeometryService:UnionAsync, UsePartColor off, the pieces it merges destroyed.
 --
 -- It works for SECONDS at most and then says how many looks are left: run it again until it says "all baked". Looks that are
@@ -123,6 +124,7 @@ for _, t in ipairs(todo) do
 		if #set[1] > 0 and not why then
 			local part, reason = merge(set[1], set[2])
 			if part then
+				part:SetAttribute("Off", part.CFrame)
 				part.Parent = folder
 			else
 				why = reason or "no result"

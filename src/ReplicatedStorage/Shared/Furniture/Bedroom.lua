@@ -35,11 +35,11 @@ return {
 		end,
 	},
 	PosterBed = { -- a four-poster with somebody in it: a nightcap at one end, two bare feet at the other
-		Mount = "Floor", Size = { 13, 19, 8 }, Solid = { 0, 0, 0, 13, 5, 8 }, Spot = "Corner",
+		Mount = "Floor", Size = { 13, 18, 8 }, Solid = { 0, 0, 0, 13, 5, 8 }, Spot = "Corner",
 		Draw = function(v)
 			local b = v.box
 			for _, x in ipairs({ 0, 12 }) do
-				for _, z in ipairs({ 0, 7 }) do b(x, 0, z, 1, 18, 1, "wood") v.dot(x, 18, z, "trim") v.dot(x, 9, z, "trim") end
+				for _, z in ipairs({ 0, 7 }) do b(x, 0, z, 1, 17, 1, "wood") v.dot(x, 17, z, "trim") v.dot(x, 9, z, "trim") end
 			end
 			b(0, 16, 0, 13, 1, 8, "wood-1") b(1, 17, 1, 11, 1, 6, "cloth-1")
 			v.front(0, 14, 0, { "CCCCCCCCCCCCC", "TCCTCCTCCTCCT" }, { C = "cloth", T = "trim" })
@@ -55,7 +55,7 @@ return {
 		end,
 	},
 	StarBed = { -- a moon for a headboard, a bed on light, a small galaxy turning over it
-		Mount = "Floor", Size = { 13, 19, 8 }, Solid = { 0, 0, 0, 13, 5, 8 }, Spot = "Corner",
+		Mount = "Floor", Size = { 13, 18, 8 }, Solid = { 0, 0, 0, 13, 5, 8 }, Spot = "Corner",
 		Draw = function(v)
 			local b = v.box
 			b(2, 0, 1, 9, 1, 6, "glow") b(1, 1, 0, 12, 2, 8, "wood") b(0, 2, 0, 13, 1, 8, "trim")

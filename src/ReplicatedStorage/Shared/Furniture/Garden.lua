@@ -62,8 +62,9 @@ return {
 		Mount = "Ceiling", Size = { 8, 6, 8 }, Hold = { 2, 2 }, Sway = true,
 		Draw = function(v)
 			local b = v.box
-			b(3, 5, 3, 2, 1, 2, "wood-1") b(2, 2, 2, 4, 2, 4, "accent") b(2, 1, 2, 4, 1, 4, "accent-1") b(1, 4, 1, 6, 1, 6, "leaf") b(2, 4, 2, 4, 1, 4, "leaf+1")
-			b(0, 3, 2, 1, 1, 3, "leaf") b(0, 1, 3, 1, 2, 1, "leaf") b(7, 3, 3, 1, 1, 3, "leaf") b(7, 1, 4, 1, 2, 1, "leaf") b(2, 3, 0, 3, 1, 1, "leaf") b(3, 0, 0, 1, 3, 1, "leaf") v.dot(3, 0, 0, "pink") b(4, 2, 7, 1, 2, 1, "leaf") v.dot(0, 0, 3, "pink") v.dot(7, 1, 4, "pink")
+			b(3, 5, 3, 2, 1, 2, "wood-1") for _, p in ipairs({ { 2, 2 }, { 5, 2 }, { 2, 5 }, { 5, 5 } }) do v.dot(p[1], 4, p[2], "linen-2") end
+			b(2, 2, 2, 4, 1, 4, "accent") b(2, 1, 2, 4, 1, 4, "accent-1") b(1, 3, 1, 6, 1, 6, "leaf") b(2, 3, 2, 4, 1, 4, "leaf+1")
+			b(0, 2, 2, 1, 1, 3, "leaf") b(0, 0, 3, 1, 2, 1, "leaf") b(7, 2, 3, 1, 1, 3, "leaf") b(7, 0, 4, 1, 2, 1, "leaf") b(2, 2, 0, 3, 1, 1, "leaf") b(3, 0, 0, 1, 2, 1, "leaf") v.dot(3, 0, 0, "pink") b(4, 1, 7, 1, 2, 1, "leaf") v.dot(0, 0, 3, "pink") v.dot(7, 0, 4, "pink")
 		end,
 	},
 	PartyCactus = { -- hug at your own risk

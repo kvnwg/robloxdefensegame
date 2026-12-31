@@ -1,12 +1,12 @@
 -- Furniture: the throne room. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) from the front.
 return {
 	FrogThrone = { -- His Majesty is waiting for a kiss
-		Mount = "Floor", Size = { 12, 19, 8 }, Solid = { 0, 0, 0, 12, 6, 8 }, Spot = "Middle", Cover = true,
+		Mount = "Floor", Size = { 12, 18, 8 }, Solid = { 0, 0, 0, 12, 6, 8 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
 			b(0, 0, 0, 12, 1, 8, "rock") b(1, 1, 1, 10, 1, 7, "rock+1") b(4, 1, 0, 4, 1, 8, "cloth") b(4, 0, 0, 4, 1, 1, "cloth")
 			b(2, 2, 2, 8, 3, 6, "wood") b(3, 5, 2, 6, 1, 5, "cloth") b(2, 5, 2, 1, 2, 5, "trim") b(9, 5, 2, 1, 2, 5, "trim") b(2, 2, 2, 8, 1, 1, "trim") v.dot(2, 7, 2, "trim+1") v.dot(9, 7, 2, "trim+1")
-			b(2, 5, 7, 8, 11, 1, "wood") b(3, 6, 6, 6, 9, 1, "cloth") b(2, 6, 6, 1, 11, 2, "trim") b(9, 6, 6, 1, 11, 2, "trim") b(2, 15, 6, 8, 1, 2, "trim") b(4, 16, 6, 4, 1, 2, "trim") b(5, 17, 6, 2, 1, 2, v.pick("cloth", "heart", "glow")) b(5, 18, 6, 2, 1, 1, "trim") v.dot(2, 17, 6, "trim+1") v.dot(9, 17, 6, "trim+1")
+			b(2, 5, 7, 8, 11, 1, "wood") b(3, 6, 6, 6, 9, 1, "cloth") b(2, 6, 6, 1, 11, 2, "trim") b(9, 6, 6, 1, 11, 2, "trim") b(2, 15, 6, 8, 1, 2, "trim") b(4, 16, 6, 4, 1, 2, "trim") b(5, 17, 6, 2, 1, 2, v.pick("cloth", "heart", "glow")) v.dot(2, 17, 6, "trim+1") v.dot(9, 17, 6, "trim+1")
 			if v.unreal() then b(0, 10, 7, 1, 5, 1, "glow") b(11, 10, 7, 1, 5, 1, "glow") b(0, 1, 0, 1, 1, 1, "glow") b(11, 1, 0, 1, 1, 1, "glow") end
 			-- the frog
 			b(4, 6, 3, 4, 3, 3, "green") b(4, 6, 2, 1, 1, 2, "green-1") b(7, 6, 2, 1, 1, 2, "green-1") b(5, 6, 3, 2, 2, 1, "green+3") b(4, 9, 3, 4, 2, 3, "green") b(4, 9, 3, 4, 1, 1, "green+3") b(4, 11, 3, 1, 1, 1, "white") b(7, 11, 3, 1, 1, 1, "white") b(5, 11, 4, 2, 1, 2, "gold") v.dot(5, 12, 4, "gold") v.dot(6, 12, 5, "gold") b(4, 9, 2, 4, 1, 1, "red-1") v.cut(4, 9, 2, 4, 1, 1)

@@ -56,12 +56,13 @@ return {
 	-- What must stay free. Sides: 1 = the front (-Z, the room's own door), 2 = right (+X), 3 = back (+Z), 4 = left (-X).
 	Keep = {
 		Width = 4.5, Height = 6, Depth = 2, -- in the middle of a side that is open: this wide, high and deep
-		Way = 3, -- a way this wide joins the open sides, the hatch and the middle of the room
+		Way = 3, WayHeight = 5.25, -- a way this wide and high (a player is 5) joins the open sides, the hatch and the middle of the room
 		Front = true, -- side 1 always counts as open
 		AllSides = false, -- true = every side counts as open (then nothing ever stands in the middle of a wall: no bed, no table)
 		Hatch = { Size = 3, X = 1, Z = 1 }, -- Hatch = true: this big, X and Z from -1 to 1 between the walls (1, 1 = the back corner on the right)
 	},
-	Window = { Width = 3.3, From = 2.7, To = 6.3 }, -- a closed wall has one in the middle, this high above the floor: seldom hidden
+	Window = { Width = 3, From = 1.5, To = 5.25 }, -- a closed wall has one in the middle, this high above the floor (when the room
+	-- doesn't say): nothing hangs in front of it, and what stands there is low or the room's big piece
 
 	Layout = {
 		Step = 0.375, WallGap = 0, Gap = 0.2, HeadGap = 0.3, -- against the walls: tried every Step studs, Gap between two pieces
@@ -70,7 +71,8 @@ return {
 		IslandSide = 1.6, -- a table goes in the middle when this much is left between the way round it and each wall
 		Eye = 4.7, HangSide = 0.15, HangLow = 1.4, HangGap = 0.12, TopGap = 0.25, HangTries = 6, HangStep = 0.375, HangDown = 3, HangOff = 0.12,
 		Above = 0.9, CrowdWall = 0.6, SharedWall = 2,
-		CeilingSpots = { { 0, 0 }, { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { 0, 1 } }, -- from -1 to 1 between the walls
+		Neck = 1.5, -- studs: a ceiling with beams; so deep is what hangs from it at most where the beams are
+		CeilingSpots = { { 0, 0 }, { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { 0, 1 }, { 0, -1 } }, -- from -1 to 1 between the walls
 		RugTries = 6, RugTurn = 0.3,
 		FloorFirst = 3, -- so many things stand on the floor before the walls get theirs
 		CountedFor = 9, -- Count is for a room of 9 x 9 studs inside; a bigger one gets more
@@ -97,7 +99,7 @@ return {
 		Bedroom = {
 			Name = "Bedroom",
 			Hero = { { "StrawBed", 1, 2 }, { "CosyBed", 2, 4 }, { "PosterBed", 5, 7 }, { "StarBed", 8, 10 } },
-			Key = { "Nightstand", "Wardrobe", "BunnySlippers" }, Fill = { "Vanity", "BookPile", "PartyCactus", "TowelGhost" },
+			Key = { "Nightstand", "Wardrobe", "Vanity", "BunnySlippers" }, Fill = { "BookPile", "PartyCactus", "TowelGhost" },
 			Wall = { "Curtains", "CuckooClock", "KnittingSpider", "SleepyBats" },
 			Ceiling = { { "ToyAirship", 1, 7 }, { "WheelChandelier", 1, 4 }, { "GoldChandelier", 5, 7 }, { "PaperDragon", 2, 6 }, { "FlyingBooks", 8, 10 }, { "GrumpyCloud", 8, 10 } }, Rug = { "RoundRug", "BearRug" },
 		},
@@ -133,7 +135,7 @@ return {
 		},
 		Treasury = {
 			Name = "Treasury",
-			Hero = { "GoldPile" }, Key = { "MimicChest", "PiggyBank", "GemPedestal", "GoldenGoose" }, Fill = { "DuckScales", "CrownCushion", { "DragonNest", 6 } },
+			Hero = { "GoldPile" }, Key = { "MimicChest", "PiggyBank", "GemPedestal", "DuckScales", "GoldenGoose" }, Fill = { "CrownCushion", { "DragonNest", 6 } },
 			Wall = { "VaultDoor", "SlimePortrait", "HandCandle" }, Ceiling = { { "BoneChandelier", 1, 6 }, { "WheelChandelier", 1, 2 }, { "GoldChandelier", 3, 8 }, { "LittleGalaxy", 9, 10 } }, Rug = { "RoyalCarpet", "TreasureRug" },
 		},
 		Alchemy = {
@@ -159,7 +161,7 @@ return {
 		},
 		Throne = {
 			Name = "Throne room",
-			Hero = { "FrogThrone" }, Key = { "HornStand", "CrownCushion", "ArmourStand" }, Fill = { "RoyalGong", "GemPedestal", { "Harp", 4 } },
+			Hero = { "FrogThrone" }, Key = { "RoyalGong", "HornStand", "CrownCushion", "ArmourStand" }, Fill = { "GemPedestal", { "Harp", 4 } },
 			Wall = { "RoyalBanner", "Curtains", "SlimePortrait", "CastlePainting" }, Ceiling = { { "WheelChandelier", 1, 2 }, { "GoldChandelier", 3, 8 }, { "LittleGalaxy", 9, 10 } }, Rug = { "RoyalCarpet" },
 		},
 		Bath = {

@@ -123,7 +123,8 @@ end
 
 M.CFrame = {
 	identity = cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1),
-	new = function(x, y, z)
+	new = function(x, y, z, a, ...) -- (a, ...: the nine numbers of the turn)
+		if a then return cf(x, y, z, a, ...) end
 		if type(x) == "table" then
 			return cf(x.X, x.Y, x.Z, 1, 0, 0, 0, 1, 0, 0, 0, 1)
 		end

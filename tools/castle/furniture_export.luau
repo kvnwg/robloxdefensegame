@@ -1,12 +1,12 @@
 --!nocheck
 -- furniture_export.luau: castle furniture as JSON for furniture_render.js (docs/design-review/castle/furniture/). Repo root:
 --   lune run tools/castle/furniture_export.luau pieces out.json [style|mix [tier [Group,Group]]]
---   lune run tools/castle/furniture_export.luau rooms out.json "theme,style,tier,seed,open sides,hatch" ...
+--   lune run tools/castle/furniture_export.luau rooms out.json "theme,style,tier,seed" ...      in the castle's own rooms
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
-local CF, Data, Parts = require("./load_furniture").load()
+local CF, Data, _, _, CastleParts = require("./load_furniture").load()
 local V3 = roblox.Vector3.new
 local args = process.args
 local mode, out = args[1], args[2]
@@ -46,53 +46,31 @@ if mode == "pieces" then
 	return
 end
 
--- a stand-in room: what BUILD.md part C describes, roughly (the real cubes are made elsewhere)
-local LOOK = {
-	Timber = { wall = "#efe0c0", band = "#8a5630", post = "#6b4226", floor = { "#b98a57", "#ab7d4b" }, out = "#8f6236", trim = "#63431f" },
-	Stone = { wall = "#d5d9e2", band = "#5f7fae", post = "#9aa0ad", floor = { "#a87b4c", "#99703f" }, out = "#a5a199", trim = "#d8d0bf" },
-	Sandstone = { wall = "#f0d6a8", band = "#b5663b", post = "#cf9a5c", floor = { "#c98f5a", "#ba8049" }, out = "#d9b074", trim = "#b27042" },
-	Marble = { wall = "#f4ecec", band = "#e3b04b", post = "#e6dfd1", floor = { "#d8c3a8", "#c9b192" }, out = "#ece7dc", trim = "#e0ae49" },
-}
+-- the castle's room as its stones are drawn (Util.CastleParts), each with the side it belongs to: "wall1" to "wall4", "floor"
+-- or "top" (ceiling and beams), so that the picture can leave some out
 local rooms = {}
 for i = 3, #args do
 	local a = string.split(args[i], ",")
 	local theme, style, tier, seed = a[1], a[2], tonumber(a[3]) or a[3], tonumber(a[4]) or 1
-	local open = {}
-	for d in string.gmatch(a[5] or "1", "%d") do open[tonumber(d)] = true end
-	local sx, sz = tonumber(a[7]) or 12, tonumber(a[8]) or 12
-	local room = { Size = V3(sx, 9, sz), Wall = 1.5, Floor = 0.75, Style = style, Tier = tier, Open = open, Hatch = a[6] == "h" or nil }
+	local room = table.clone(CastleParts.Inside("Room"))
+	room.Style, room.Tier, room.Open = style, tier, { true }
 	local items = CF.Room(room, theme, seed)
-	local L = LOOK[style]
+	local cubes = CastleParts.Cubes("Room", style, seed, "Flat")
 	local shell = {}
-	local function push(x, y, z, w, h, d, c, neon, tag) table.insert(shell, { x, y, z, w, h, d, c, neon == true, tag }) end
-	local hx, hz, y0, y1 = sx / 2 - 1.5, sz / 2 - 1.5, -4.5, 3.75
-	local nb = math.floor(hz * 2 / 0.75 + 0.5)
-	for k = 0, nb - 1 do push(0, y0 - 0.2, -hz + (k + 0.5) * 0.75, hx * 2, 0.4, 0.75, L.floor[k % 2 + 1], false, "floor") end
-	push(0, y0 - 0.3, 0, sx, 0.4, sz, L.trim, false, "floor")
-	-- walls: 1.5 thick, with a door (3 wide, 6 high) where a side is open and a window (3 x 3) where it isn't
-	for s = 1, 4 do
-		local along = (s == 1 or s == 3) and hx or hz
-		local wall = (s == 1 or s == 3) and hz or hx
-		local sign = (s == 3 or s == 2) and 1 or -1
-		local function seg(u0, u1, v0, v1, color, inset, thick, neon)
-			local n = wall + (inset or 0) + (thick or 1.5) / 2
-			local u, w = (u0 + u1) / 2, u1 - u0
-			if s == 1 or s == 3 then push(u, (v0 + v1) / 2, sign * n, w, v1 - v0, thick or 1.5, color, neon, "wall" .. s)
-			else push(sign * n, (v0 + v1) / 2, u, thick or 1.5, v1 - v0, w, color, neon, "wall" .. s) end
+	local hx, hz = room.Size.X / 2 - room.Wall, room.Size.Z / 2 - room.Wall
+	local function push(x, y, z, w, h, d, c, neon, role)
+		local tag = (role == "Beam" or y > room.Size.Y / 2 - room.Floor) and "top" or z < -hz and "wall1" or x > hx and "wall2" or z > hz and "wall3" or x < -hx and "wall4" or "floor"
+		table.insert(shell, { r3(x), r3(y), r3(z), r3(w), r3(h), r3(d), hex(c), neon == true, tag })
+	end
+	for k, section in ipairs(cubes.Sections) do
+		for _, s in ipairs(section.Stones) do
+			local st = cubes.Stones[s]
+			if not st.Hidden then
+				local x, y, z, w, h, d = CastleParts.StoneFrame(cubes, s)
+				push(x, y, z, w, h, d, CastleParts.StoneColor(cubes, s), st.Role == "Window", st.Role)
+			end
 		end
-		local e = (s == 1 or s == 3) and along + 1.5 or along
-		local g0, g1, h0, h1 = -1.5, 1.5, y0 + 3, y0 + 6
-		if open[s] then g0, g1, h0, h1 = -1.5, 1.5, y0, y0 + 6 end
-		seg(-e, g0, y0 - 0.3, 4.5, L.wall) seg(g1, e, y0 - 0.3, 4.5, L.wall)
-		seg(g0, g1, h1, 4.5, L.wall)
-		if not open[s] then
-			seg(g0, g1, y0 - 0.3, h0, L.wall)
-			seg(g0, g1, h0, h1, "#ffe2a0", 0.6, 0.3, true)
-			seg(-0.1, 0.1, h0, h1, L.band, 0.35, 0.2) seg(g0, g1, h0 + 1.4, h0 + 1.6, L.band, 0.35, 0.2)
-			seg(g0 - 0.2, g1 + 0.2, h0 - 0.2, h0, L.band, -0.12, 0.3)
-		end
-		-- a skirting, a band, posts in the corners
-		for _, r in ipairs({ { -along, g0 }, { g1, along } }) do seg(r[1], r[2], y0, y0 + 0.6, L.band, -0.06, 0.1) seg(r[1], r[2], y1 - 0.5, y1, L.band, -0.06, 0.1) end
+		for _, b in ipairs(CastleParts.Core(cubes, k)) do push(b[1], b[2], b[3], b[4], b[5], b[6], CastleParts.Color(style, "Core", 1)) end
 	end
 	local boxes = 0
 	local list = {}
@@ -112,6 +90,6 @@ for i = 3, #args do
 	local names = {}
 	for _, it in ipairs(items) do table.insert(names, it.Id) end
 	print(("%-10s %-9s %-9s seed %3d: %2d pieces, %3d boxes, %4d triangles: %s"):format(theme, style, tostring(a[3]), seed, #items, boxes, boxes * 12, table.concat(names, " ")))
-	table.insert(rooms, { theme = Data.Themes[theme].Name, style = style, tier = Data.Tiers[tier] or tier, shell = shell, items = list, size = { sx, 9, sz } })
+	table.insert(rooms, { theme = Data.Themes[theme].Name, style = style, tier = Data.Tiers[tier] or tier, shell = shell, items = list, floor = room.Ground - room.Size.Y / 2, wall = room.Wall, size = { room.Size.X, room.Size.Y, room.Size.Z } })
 end
 fs.writeFile(out, serde.encode("json", rooms))
