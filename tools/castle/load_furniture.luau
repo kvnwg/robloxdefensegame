@@ -25,6 +25,15 @@ function M.load() -- -> Util.CastleFurniture, Data.CastleFurniture, Data.CastleP
 	end
 	local shared = node(ROOT)
 	local function get(folder, name) return run(shared:WaitForChild(folder):WaitForChild(name)) end
+	-- the bigger room of BUILD.md part E, until Data.CastleParts has it (then this does nothing and can go)
+	local room = get("Data", "CastleParts").Shapes.Room
+	if room.Cells[1] == 16 then
+		room.Cells = { 24, 16, 24 }
+		room.Door = { Width = 6, From = 1, To = 11, Arch = 2 }
+		room.Window = { Width = 4, From = 4, To = 10, Arch = 2 }
+		room.Beams = { 4, 9, 14, 19 }
+		M.Standin = true
+	end
 	return get("Util", "CastleFurniture"), get("Data", "CastleFurniture"), get("Data", "CastleParts"), get("Furniture", "Canvas"), get("Util", "CastleParts")
 end
 

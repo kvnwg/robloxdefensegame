@@ -1,14 +1,20 @@
 -- Furniture: the war room. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) as seen from the front.
 return {
 	MapTable = { -- our castle, their camp, and where the cook lost his keys
-		Mount = "Floor", Size = { 13, 11, 8 }, Solid = { 0, 0, 0, 13, 6, 8 }, Spot = "Middle", Island = true,
+		Mount = "Floor", Size = { 18, 13, 14 }, Solid = { 0, 0, 0, 18, 7, 14 }, Island = true,
 		Draw = function(v)
 			local b = v.box
-			b(1, 0, 1, 2, 4, 6, "wood-1") b(10, 0, 1, 2, 4, 6, "wood-1") b(3, 1, 3, 7, 1, 2, "wood-1") b(0, 4, 0, 13, 1, 8, "wood") b(0, 5, 0, 13, 1, 8, "wood+1") b(3, 4, 0, 1, 1, 1, "trim") b(9, 4, 0, 1, 1, 1, "trim")
-			v.plan(1, 5, 1, { "ppppppppppp", "pggggwwgggp", "pgggGGwwggp", "pggrrggwggp", "pgggrrrrrgp", "ppppppppppp" }, { p = "paper", g = "green", G = "leaf", w = "water", r = "tan" })
-			b(2, 6, 4, 2, 2, 2, "stone+1") v.dot(2, 8, 4, "stone+1") v.dot(3, 8, 5, "stone+1") b(3, 8, 4, 1, 2, 1, "wood-1") v.dot(4, 9, 4, "blue") v.cut(4, 9, 4, 1, 1, 1) b(3, 9, 4, 2, 1, 1, "blue")
-			for _, p in ipairs({ { 9, 5 }, { 8, 2 }, { 11, 3 } }) do b(p[1], 6, p[2], 1, 1, 1, "soot") b(p[1], 7, p[2], 1, 1, 1, "red") end b(9, 6, 5, 1, 3, 1, "wood-1") b(10, 8, 5, 1, 1, 1, "red")
-			b(6, 6, 1, 1, 1, 1, "blue") b(5, 6, 2, 1, 1, 1, "blue") b(7, 6, 2, 1, 2, 1, "blue") b(11, 6, 6, 1, 3, 1, "white") v.dot(11, 9, 6, "flame") b(0, 6, 0, 1, 2, 1, "steel") b(1, 6, 6, 2, 1, 1, "gold")
+			for _, x in ipairs({ 2, 13 }) do b(x, 0, 3, 3, 4, 8, "wood-1") b(x, 0, 2, 3, 1, 10, "wood-2") end b(5, 1, 6, 8, 1, 2, "wood-1") b(1, 4, 1, 16, 1, 12, "wood") b(0, 5, 0, 18, 1, 14, "wood+1") for _, x in ipairs({ 3, 8, 13 }) do b(x, 4, 0, 2, 1, 1, "wood-1") end v.dot(3, 4, 0, "trim") v.dot(8, 4, 0, "trim") v.dot(13, 4, 0, "trim")
+			v.plan(1, 5, 1, {
+				"pppppppppppppppp", "pgggggggwwggpppp", "pggGGgggwwwggggp", "pgGGGGgggwwggggp", "pggGGgggggwwgggp", "pgggrrrrrrrrgggp", "pgggrggggggwwggp", "pggrrggpppggwwwp", "pgrrgggpkpgggwwp", "pggggggpppggggwp", "pppgggggggggpppp", "pppppppppppppppp",
+			}, { p = "paper", g = "green", G = "leaf", w = "water", r = "tan", k = "red" })
+			b(2, 6, 8, 5, 1, 3, "leaf") b(3, 7, 8, 3, 1, 2, "leaf-1") b(4, 8, 9, 1, 1, 1, "white") -- hills
+			-- the castle, with a mouse for a general
+			b(3, 6, 2, 4, 2, 3, "stone+1") for _, x in ipairs({ 3, 6 }) do b(x, 8, 2, 1, 2, 1, "stone+1") b(x, 8, 4, 1, 1, 1, "stone+1") v.dot(x, 10, 2, "blue") end b(4, 6, 2, 2, 1, 1, "wood-1") b(4, 8, 3, 2, 2, 2, "grey") b(4, 10, 3, 1, 1, 1, "grey") b(5, 10, 4, 1, 1, 1, "grey") b(4, 9, 2, 1, 1, 1, "ink") b(5, 9, 2, 1, 1, 1, "pink")
+			-- their camp, our soldiers
+			for i, p in ipairs({ { 12, 9 }, { 14, 7 }, { 11, 6 }, { 14, 10 } }) do b(p[1], 6, p[2], 1, 1, 1, "soot") b(p[1], 7, p[2], 1, i % 2 + 1, 1, "red") end b(12, 6, 10, 2, 2, 2, "red-1") b(12, 8, 10, 1, 1, 2, "red-1") b(15, 6, 8, 1, 6, 1, "wood-1") b(13, 10, 8, 2, 2, 1, "red") v.dot(15, 12, 8, "trim")
+			for _, p in ipairs({ { 8, 2 }, { 9, 4 }, { 10, 1 }, { 8, 5 } }) do b(p[1], 6, p[2], 1, 1, 1, "blue") b(p[1], 7, p[2], 1, 1, 1, "skin") end b(10, 6, 3, 1, 2, 2, "blue") b(10, 8, 3, 1, 1, 1, "blue")
+			b(0, 6, 11, 2, 1, 2, "trim") b(0, 7, 11, 1, 3, 1, "white") v.dot(0, 10, 11, "flame") b(15, 6, 1, 2, 1, 3, "paper") b(16, 7, 1, 1, 1, 1, "red") b(0, 6, 1, 1, 2, 1, "steel") b(0, 6, 5, 2, 1, 1, "gold") b(8, 6, 12, 3, 1, 1, "wood+3") b(13, 6, 3, 1, 2, 1, "accent") b(6, 2, 1, 4, 1, 3, "wood") v.legs(6, 1, 4, 3, 2, "wood-2") b(7, 3, 2, 2, 1, 1, "cloth")
 		end,
 	},
 	SheepCatapult = { -- morale is mixed
