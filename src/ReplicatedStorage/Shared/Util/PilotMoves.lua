@@ -22,4 +22,26 @@ function PilotMoves.Follow(s, x: number, z: number, dt: number, speed: number, s
 	return dx * k / dt, dz * k / dt
 end
 
+-- A handle that is only ever turned on: `x` runs round and round from -LAP / 2 to LAP / 2 (it goes over the line as a place on the ground, and
+-- a message may get lost). How far it came since `was`.
+PilotMoves.Lap = 40
+function PilotMoves.Round(x: number): number
+	return (x + PilotMoves.Lap / 2) % PilotMoves.Lap - PilotMoves.Lap / 2
+end
+function PilotMoves.Since(x: number, was: number): number
+	local d = (x - was) % PilotMoves.Lap
+	return d > PilotMoves.Lap - 1 and 0 or d -- (a hair back: rounding)
+end
+
+-- where each note of a tune { pitch, length } begins, and where the last one ends
+function PilotMoves.Beats(tune): { number }
+	local at, list = 0, {}
+	for i, note in ipairs(tune) do
+		list[i] = at
+		at += note[2]
+	end
+	list[#tune + 1] = at
+	return list
+end
+
 return PilotMoves

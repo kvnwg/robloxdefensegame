@@ -294,7 +294,11 @@ function Cockpit.On(W, R, how, o)
 		local most = (how == "Perfect" and 4200 or 2200) * dt * (o.Touch and 0.5 or 1)
 		local ease = math.min((how == "Perfect" and 30 or 12) * dt, 1)
 		local dx, dy = 0, 0
-		if k.P.Pointer == "Yaw" then
+		if h.Round then -- (round and round: so many turns a second)
+			P.Hand = (P.Hand or 0) + h.Round * dt * math.pi * 2
+			local r = (o.Touch and 34 or 52) * math.pi * 2 * h.Round * dt
+			dx, dy = -math.sin(P.Hand) * r, math.cos(P.Hand) * r
+		elseif k.P.Pointer == "Yaw" then
 			dx = PilotMath.Wrap(k.Yaw - h.X) / px * ease
 		elseif k.P.Pointer == "Point" then
 			-- turn to where the spot is, look down at how far it is

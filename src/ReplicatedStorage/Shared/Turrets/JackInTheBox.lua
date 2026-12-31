@@ -31,5 +31,26 @@ return {
 		Radius = { 5.5, 10 }, -- studs round the middle of the crowd that the pop reaches: after MinNotes, after the whole tune
 		Run = { 5, 13 },      -- studs they run
 		RunSpeed = 22,
+		-- piloted (Data.Piloting): you are the handle. Round and round plays the tune; POP lets him out, and so does the end of it
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "ROUND AND ROUND", Button = "POP" },
+			Crowd = 1,            -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = -3.3, Y = 0, Z = 0.8 }, -- on the other side of the box: the handle is yours
+			Studs = 5,            -- a turn is so far on the line to the server (Util.PilotMoves Round)
+			Eighths = 6,          -- eighths of the tune in a turn: a whole tune is 6 turns
+			Fast = 2.8,           -- turns a second at most, however fast the hand is
+			Good = 2.5,           -- turns a second that are as good as it gets
+			Fly = 0.22,           -- seconds a note flies
+			Slip = 0.7,           -- the handle stands still for so long: the spring lets go, he pops with what he has
+			Out = 0.95,           -- seconds from the pop until the next tune can begin...
+			Yell = 0.4, Home = 0.3, -- ...he yells so long, and is back so soon
+			Radius = { 3.5, 10.5 }, Run = { 3, 13 }, -- after one note and after the whole tune: studs the pop reaches, studs they run
+			Many = 6,             -- a pop on so many: as good as it gets
+			Look = 0.5,           -- how often he looks where the crowd is thickest
+			Hand = { Slow = 4, Least = 0.05 }, -- the middle of your circles drifts along so quickly (a second); a smaller circle (radians) turns nothing
+			Score = { Pop = 0.45, Note = 0.012 }, -- how much each counts
+			Handle = 1.45,        -- you see it so much bigger
+			Camera = { Back = 5.6, Up = 5.4, Side = 5.4, Low = -89, High = 89, Fov = 66, Turn = 2.2 },
+		},
 	},
 }

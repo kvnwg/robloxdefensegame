@@ -51,3 +51,14 @@ lands. Let go over the thick of them. Too long and it slips off; nobody at the r
   same monster was hooked again and again, because it was the biggest: he sooner takes somebody else for 4 seconds.
 - **Round 2:** "WHOPPER!" stood on the ones it had just landed on: it comes up on the free side, left of him.
 - Open: the ring lies on the ground and the feet of a dense crowd hide the far half of it. The gold colour still shows.
+
+## Jack-in-the-Box: you are the handle
+Draw circles with the mouse, a thumb or a stick, any size, either way round (A and D in turn, or shaking it, work too). The handle goes round with
+your hand and the tune is as fast as you turn; every note stings somebody. POP lets him out, and so does the end of the tune or a handle that
+stands still. The more of the tune, the bigger he is; the quicker you played it, the better it counts. Nothing is aimed: he goes for the thickest
+crowd, the ring shows where and how wide.
+- **Round 1:** the box filled the left half and the handle, which is all you play with, was a small thing at its edge, seen from behind.
+  The camera stands further to the side now, where you see it go round, and the pilot sees it 1.45 times as big.
+- **Round 2:** he yelled for so long that the next tune had to wait. With a pilot he is back after 0.95 s instead of 1.45. While he is
+  out a press only rattles the lid (it did nothing, which felt broken).
+- Open: on a phone the round button covers a corner of the box. The handle stays free.

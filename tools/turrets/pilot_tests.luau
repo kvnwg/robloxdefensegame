@@ -196,6 +196,7 @@ for _, id in ipairs(WAYS) do
 	local new = 0
 	for name in pairs(shows) do if not byItself[name] then new += 1 end end
 	ok(new > 0, "it does something else than by itself")
+	crowd(W, 12) -- (it may have chased the others away)
 	-- three seconds of nothing: by itself again
 	shows = {}
 	steps(W, 3.3)
@@ -542,6 +543,88 @@ if table.find(WAYS, "TheFisherman") then
 	for _, e in pairs(W.Enemy:GetEnemies()) do if e.Gone then gone += 1 end end
 	ok(act.Fishing == nil and gone <= 1, "got off with one on the line: it is let down")
 	clean(W, "fishing")
+end
+
+if table.find(WAYS, "JackInTheBox") then
+	print("cranking")
+	local M = H.World().req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local x, far = 0, 0
+	for i = 1, 400 do
+		local to = M.Round(i * 1.7)
+		ok(math.abs(to) <= 20, "round and round it stays in reach")
+		if i % 3 ~= 0 then -- (every third message is lost)
+			far += M.Since(to, x)
+			x = to
+		end
+	end
+	ok(near(far, 400 * 1.7, 1e-6), "no turn is lost with a message (%.2f)", far)
+	ok(M.Since(5, 5 + 1e-9) == 0, "standing still is no turn")
+
+	local W = world("JackInTheBox")
+	local t = W.T
+	local P, A = t.Item.Act.Pilot, t.Item.Act
+	mount(W, t)
+	local mobs = crowd(W, 9, 1e12, V3(4, 0, -26))
+	steps(W, 0.5)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function all(name) local list = {} for _, e in ipairs(got) do if e[1] == name then table.insert(list, e) end end return list end
+	local n, turned = 0, 0
+	local function crank(turns, speed) -- so many turns, 20 messages a second
+		for _ = 1, math.floor(turns / speed * 20 + 0.5) do
+			n += 1
+			turned += speed / 20
+			send(W, "ManPilot", W.Player, n, M.Round(turned * P.Studs), 0)
+			steps(W, 0.05)
+		end
+	end
+	local function button()
+		n += 1
+		send(W, "ManButton", W.Player, true, n, M.Round(turned * P.Studs), 0)
+		steps(W, 0.05)
+		n += 1
+		send(W, "ManButton", W.Player, false, n, M.Round(turned * P.Studs), 0)
+	end
+	local p = W.Pilots:Of(W.Player)
+	button()
+	ok(#all("Pop") == 0, "nothing in the spring: no pop")
+	crank(1, 2)
+	local few = #all("Note")
+	ok(few >= 3 and few <= 6, "a turn is some notes of the tune (%d)", few)
+	button()
+	steps(W, 0.1)
+	local small = all("Pop")[1]
+	ok(small and small[5] < 0.3 and small[3] < 6, "popped early he is small (%.2f, %.1f studs)", small and small[5] or -1, small and small[3] or -1)
+	crank(1, 2)
+	ok(#all("Pop") == 1, "while he is out there is no other pop")
+	steps(W, 2)
+	table.clear(got)
+	-- the whole tune, all by itself at the end; how far they run
+	local before = {}
+	for i, m in ipairs(mobs) do before[i] = m.Ground end
+	W.Pilots:Of(W.Player).Skill = 0
+	crank(6.6, 2.4)
+	steps(W, 0.6)
+	local pops = all("Pop")
+	ok(#all("Note") >= A.PopAt - 1 and #pops == 1 and pops[1][5] == 1 and near(pops[1][3], P.Radius[2]), "the whole tune: %d notes, and out he comes at its end (%d)", #all("Note"), #pops)
+	local ran = 0
+	for i, m in ipairs(mobs) do if (m.Ground - before[i]).Magnitude > 2 then ran += 1 end end
+	ok(ran >= 5, "they run (%d)", ran)
+	ok(p.Skill > 0.35, "that counts (%.2f)", p.Skill)
+	-- the handle stands still: the spring lets go
+	steps(W, 2.2)
+	table.clear(got)
+	crank(2.5, 2.4)
+	ok(#all("Pop") == 0, "not while you turn")
+	steps(W, P.Slip + 0.3)
+	ok(#all("Pop") == 1, "it stands still: out he comes")
+	-- hands of a machine: no faster than the handle goes
+	steps(W, 2.2)
+	table.clear(got)
+	crank(8, 30)
+	ok(#all("Note") <= 0.3 * P.Fast * 1.1 * P.Eighths + 2, "never faster than the handle can go (%d notes)", #all("Note"))
+	clean(W, "cranking")
 end
 
 if table.find(WAYS, "GiantToaster") then

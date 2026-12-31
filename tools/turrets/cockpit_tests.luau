@@ -52,7 +52,7 @@ local function quiet(what, R)
 end
 
 ---------------------------------------------------------------- on and off
-for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman" }) do
+for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman", "JackInTheBox" }) do
 	print(id)
 	local R, run = start(id)
 	local cam, UIS, me = W.Camera, W.UIS, W.Player
@@ -172,7 +172,7 @@ do
 end
 
 ---------------------------------------------------------------- played by a robot with a mouse, then a thumb
-for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman" }) do
+for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan", "TheFisherman", "JackInTheBox" }) do
 	print(id .. ", played")
 	local best = {}
 	for _, how in ipairs({ "Idle", "Average", "Perfect" }) do

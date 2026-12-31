@@ -168,6 +168,28 @@ function Brains.TheFisherman(W, obj, how, rng)
 	end
 end
 
+-- round and round; pops when many stand there and the tune is long enough
+function Brains.JackInTheBox(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local turned, speed, vary, down, stop, early = 0, 0, 0, false, 0, 0
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, wind = t.A.Pilot, t.Wind
+		if now >= vary then
+			vary = now + 0.7
+			speed = perfect and P.Fast or 1.3 + 0.9 * rng:NextNumber()
+			if not perfect and rng:NextNumber() < 0.08 then stop = now + 0.9 end -- (lost for a moment)
+			early = rng:NextNumber()
+		end
+		local on = now >= stop
+		if on and not (wind and now < wind.Out) then turned += speed * (dt or 1 / 30) end
+		down = not perfect and on and wind ~= nil and wind.Next > 12 and early < 0.12
+		return { X = M.Round(turned * P.Studs), Y = 0, Down = down, Round = on and speed or 0 }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))
