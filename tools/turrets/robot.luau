@@ -455,6 +455,42 @@ function Brains.DiscoBall(W, obj, how, rng)
 	end
 end
 
+-- looks where they are thickest, hands over the eyes, and looks again as soon as somebody there turns round (or a little too early, or too late)
+function Brains.GardenGnomes(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, shut, from, plan = nil, nil, nil, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, L = t.A.Pilot, t.Den
+		if shut then
+			local turn = L and L.At and L.Turn or nil
+			local out = turn and now - shut >= (plan < 0 and turn * -plan or turn + plan) or now - shut > 3
+			if out then shut, from = nil, now + (perfect and 0.3 or 0.5 + 0.5 * rng:NextNumber()) end
+			return { X = x, Y = z, Down = not out }
+		end
+		from = from or now + 0.3
+		if now >= from - 0.25 then
+			local bx, bz = thick(t:Seen(), P.Reach)
+			if bx and (perfect or now < from - 0.2) then
+				local o = perfect and 0 or 8
+				x, z = bx - t.Foot.X + o * (rng:NextNumber() - 0.5), bz - t.Foot.Z + o * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then
+			if now >= from then from = nil end
+			return nil
+		end
+		if now >= from then
+			shut = now
+			local r = rng:NextNumber()
+			plan = perfect and 0.22 or r < 0.22 and -(0.45 + 0.5 * rng:NextNumber()) or r > 0.92 and 1 or 0.3 + 0.3 * rng:NextNumber()
+			return { X = x, Y = z, Down = true }
+		end
+		return { X = x, Y = z, Down = false }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

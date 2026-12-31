@@ -1328,6 +1328,88 @@ if table.find(WAYS, "DiscoBall") then
 	clean(W, "on the beat")
 end
 
+if table.find(WAYS, "GardenGnomes") then
+	print("statues")
+	local W = world("GardenGnomes")
+	local t = W.T
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local P = t.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	mount(W, t)
+	steps(W, 3)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end return nil end
+	local n = 0
+	local function at(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	local p = W.Pilots:Of(W.Player)
+	local function press(x, z)
+		n += 1
+		send(W, "ManButton", W.Player, true, n, x, z)
+		W.Step(DT)
+	end
+	local function look(held, x, z)
+		n += 1
+		send(W, "ManButton", W.Player, false, n, x or 0, z or -24, held)
+		W.Step(DT)
+	end
+	at(0, -24)
+	W.Step(DT)
+	local mobs = crowd(W, 14, 1e12, V3(0, 0, -24))
+	for _, m in ipairs(crowd(W, 3, 1e12, V3(34, 0, -24))) do table.insert(mobs, m) end
+	local function hurt(from, to) local k = 0 for i = from, to do if mobs[i].Health < 1e12 then k += 1 end end return k end
+	steps(W, 0.4, function() at(math.random(), -24) end)
+	ok(hurt(1, 17) == 0, "while you look they do nothing")
+	-- eyes shut
+	press(0, -24)
+	local L = act.Den
+	ok(L.At ~= nil and last("Sneak") ~= nil and last("Sneak")[4] == L.Turn, "eyes shut: off they go, and everybody hears when somebody turns round (%.2f s)", L.Turn)
+	ok(L.Turn >= P.Turn[1] and L.Turn <= P.Turn[2], "which is anybody's guess")
+	steps(W, L.Come + 0.1)
+	ok(hurt(1, 14) >= 12 and hurt(15, 17) == 0, "they whack everybody there (%d), and nobody else (%d)", hurt(1, 14), hurt(15, 17))
+	steps(W, math.max(L.Turn + 0.2 - (W.Clock() - L.From), 0))
+	ok(L.At ~= nil, "they go on until you look")
+	look(L.Turn + 0.2)
+	local f = last("Freeze")
+	ok(f ~= nil and f[3] == 1 and #f[4] > 0 and #f[4] <= P.Pots, "just after somebody turned round: nobody has done anything (%d wear a pot)", f and #f[4] or -1)
+	ok(p.Skill > 0.3 and L.Row == 1, "well played (%.2f)", p.Skill)
+	local x, z = M.Scatter(2, #act.Gnomes, P.Stand)
+	ok((act.Gnomes[2].At - V3(x, act.Gnomes[2].At.Y, -24 + z)).Magnitude < 0.6, "they stand where every client puts them")
+	-- too early
+	local turn, skill
+	press(0, -24)
+	steps(W, 0.6)
+	look(0.6)
+	ok(last("Freeze")[3] == 0 and L.Row == 1, "too early: nothing lost")
+	-- somewhere else, and their hands come down by themselves when the word never comes
+	press(34, -24)
+	turn, skill = L.Turn, p.Skill
+	steps(W, turn + P.Grace + 0.35)
+	ok(last("Freeze")[3] == 2 and L.At == nil, "nobody looks for too long: they are caught")
+	ok(hurt(15, 17) == 3, "but the others had their share all the same (%d)", hurt(15, 17))
+	ok(p.Skill < skill and L.Row == 0, "which isn't good (%.2f to %.2f)", skill, p.Skill)
+	look(9, 34, -24)
+	ok(#got > 0 and last("Freeze")[3] == 2 and L.At == nil, "letting go after that is nothing")
+	-- nobody there
+	press(-46, 6)
+	turn = L.Turn
+	steps(W, turn + 0.2)
+	look(turn + 0.2, -46, 6)
+	ok(last("Freeze")[3] == 1 and #last("Freeze")[4] == 0 and L.Row == 0, "nobody there: nothing to be proud of")
+	-- looking for long: flowerpots
+	table.clear(got)
+	steps(W, P.Peek + 1, function() at(math.random(), -24) end)
+	ok(last("Gnomes") ~= nil and #last("Gnomes")[3] == #act.Gnomes, "eyes open for long: flowerpots")
+	-- off in the middle of it
+	press(0, -24)
+	steps(W, 0.5)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 0.2)
+	ok(act.Den == nil and act.Gnomes[1].At ~= nil, "got off: they stand there and go on by themselves")
+	clean(W, "statues")
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)
