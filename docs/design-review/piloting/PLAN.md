@@ -8,7 +8,7 @@ contract those ways are written against, and the first three: Snowball Roller, G
 - **On it:** getting on and off, who may, the MAN TURRET card, safety, death, selling, menus, START WAVE: as D27 (E, gamepad X, tap).
   A turret without a way of its own keeps D27's first person aim.
 - **Input:** a pointer (mouse, thumb drag, either stick, A / D) and at most one button (click, R2, the round button on phones), tap or
-  hold. Pinball Cannon and Castle Giant get two buttons later.
+  hold. Pinball Cannon and Castle Giant have two, one for each hand (`Keys.Left`, `Keys.Right`).
 - **Buff:** 1.5x for being on it, up to 2.25x played well. One number per pilot, `Skill` 0 to 1, that every way feeds with its own
   meaning. `Dps x 1.5 (rate) x (1 + 0.5 Skill)`: never more, whatever a client sends. Purse, hit limits and Grit stay `TurretActs`'.
 - **The gauge is what you get:** 1.5x to 2.25x of what the same turret does with nobody on it, in damage dealt. A pilot also hits more
@@ -102,6 +102,7 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
 | Giant Bathtub | surfing: you are the rubber duck | where the water goes; on the wave: slides the duck along the crest | a tap: tips the tub over; on the wave: a hop | the hop comes down on their heads, QUACK! x9 (a ring shows where, gold when it is worth it); where the wave ends a somersault into the thick of them, CANNONBALL x20! | nobody there: PLOP!, the duck lies in the water for a moment | - (without a hop it still rolls and jumps at the end) |
 | Shrink Lamp | drawing a lasso of light | puts the light down in the middle of them; pressed: pulls a ring open round that spot, with a live count over it | hold: pull the ring; let go: ZAP | as many as it can hold and no empty floor in it: PERFECT FIT! x27 (the ring is gold while it fits); round them a second time: MICROSCOPIC!, flat as coins | NOBODY IN IT, TOO WIDE, TOO SMALL: the lamp shakes its head; a wide ring is a weaker light | - |
 | Ghost Train | Snake with a ghost train, seen from above | pulls the train where you want it; it lays its track as it goes, through everybody and through walls | hold: full steam (faster, wider bends) | the track closes round them: everybody inside is haunted, ALL ABOARD! x14, three good ones in a row GHOST TOWN!; every 7 it runs over a wagon more | a loop round nobody: NOBODY GOT ON | your hand rests: it brakes and is gone |
+| Grave Digger | being him, on foot, a giant among them | walks him about in the lane | the shovel once all the way round; beside a grave: digs it up | five in one blow and one of them goes under: SIX FEET UNDER! x21; a second later somebody knocks under the stone (green light, the ring turns green), dig it up and it fights for you: RISE! | nobody there: ONLY WORMS | your hand rests: he jumps home and the graves close |
 
 ## Tests and pictures
 - `tools/turrets/pilot_tests.luau`: the server: getting on and off, cheating clients, the buff, one test per way.

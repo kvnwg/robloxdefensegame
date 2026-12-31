@@ -22,6 +22,52 @@ function PilotMoves.Follow(s, x: number, z: number, dt: number, speed: number, s
 	return dx * k / dt, dz * k / dt
 end
 
+-- Somebody on foot, s = { X, Z, VX, VZ }: goes after the point x, z, never harder than its legs allow (P.Speed, Quick = how soon it has that speed, Soft =
+-- studs before the point where it slows down), along walls: hit(x, z, dx, dz, max) -> studs to the next one and which way that looks (or nil).
+function PilotMoves.Walk(s, x: number, z: number, dt: number, P, hit)
+	local dx, dz = x - s.X, z - s.Z
+	local far = math.sqrt(dx * dx + dz * dz)
+	local go = far > 0.05 and math.min(P.Speed, far * P.Speed / P.Soft) / far or 0
+	local k = 1 - math.exp(-P.Quick * dt)
+	s.VX += (dx * go - s.VX) * k
+	s.VZ += (dz * go - s.VZ) * k
+	local mx, mz = s.VX * dt, s.VZ * dt
+	for _ = 1, 2 do
+		local left = math.sqrt(mx * mx + mz * mz)
+		if left < 1e-4 then return end
+		local d, nx, nz
+		if hit then d, nx, nz = hit(s.X, s.Z, mx / left, mz / left, left) end
+		if not d then
+			s.X += mx
+			s.Z += mz
+			return
+		end
+		d = math.max(d - 0.02, 0) / left
+		s.X += mx * d
+		s.Z += mz * d
+		-- what is left of the way, along the wall
+		mx, mz = mx * (1 - d), mz * (1 - d)
+		local into = mx * nx + mz * nz
+		mx -= nx * into
+		mz -= nz * into
+	end
+end
+
+-- For two hands left and right of a point: G = { X, Z }, seen from the turret's foot. Beside: so many studs right of it (left: less than 0); Clear: never
+-- nearer to the foot than so much.
+function PilotMoves.Beside(foot, G, off: number): Vector3
+	local dx, dz = G.X - foot.X, G.Z - foot.Z
+	local d = math.max(math.sqrt(dx * dx + dz * dz), 1e-3)
+	return Vector3.new(G.X - dz / d * off, 0, G.Z + dx / d * off)
+end
+function PilotMoves.Clear(foot, x: number, z: number, near: number): (number, number)
+	local dx, dz = x - foot.X, z - foot.Z
+	local d = math.sqrt(dx * dx + dz * dz)
+	if d >= near then return x, z end
+	if d < 0.1 then dx, dz, d = 0, -1, 1 end
+	return foot.X + dx * near / d, foot.Z + dz * near / d
+end
+
 -- A handle that is only ever turned on: `x` runs round and round from -LAP / 2 to LAP / 2 (it goes over the line as a place on the ground, and
 -- a message may get lost). How far it came since `was`.
 PilotMoves.Lap = 40

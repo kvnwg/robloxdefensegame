@@ -114,6 +114,7 @@ local function crowd(W, n, health, at)
 	end
 	return out
 end
+local function flat3(v) return math.sqrt(v.X * v.X + v.Z * v.Z) end
 local function clean(W, what)
 	local p = W.Problems()
 	ok(#p == 0, "%s: %s", what, table.concat(p, " | "))
@@ -285,7 +286,7 @@ do
 			fn()
 			steps(W, 0.3)
 			local p = W.Pilots:Of(W.Player)
-			ok(p and p.X == p.X and p.Y == p.Y and math.abs(p.X) <= 60 and math.abs(p.Y) <= 60, "%s, %s: the pointer stays sane (%s, %s)", id, what, tostring(p and p.X), tostring(p and p.Y))
+			ok(p and p.X == p.X and p.Y == p.Y and math.abs(p.X) <= 90 and math.abs(p.Y) <= 90, "%s, %s: the pointer stays sane (%s, %s)", id, what, tostring(p and p.X), tostring(p and p.Y))
 			ok(buff(W, t) <= 2.25 + 1e-6 and buff(W, t) == buff(W, t), "%s, %s: x%.2f", id, what, buff(W, t))
 		end
 		send(W, "ManPilot", W.Player, 1, 0.3, 0.2)
@@ -313,6 +314,19 @@ do
 		send(W, "ManPilot", W.Player, 5000, 0.5, 0)
 		send(W, "ManPilot", W.Player, 4000, -0.5, 0)
 		ok(near(p.X, 0.5), "%s: an old message doesn't count (%.2f)", id, p.X)
+		-- a press and the next move in the same frame: it counts where they pressed
+		local way, seen = W.Acts:Get(t)._act.Pilot, nil
+		if way.Press then
+			send(W, "ManButton", W.Player, false, 5001, 0.3, 0, 0, 1)
+			steps(W, 0.1)
+			local press = way.Press
+			rawset(way, "Press", function(a, b, ...) seen = seen or b.X return press(a, b, ...) end)
+			send(W, "ManButton", W.Player, true, 5002, 0.4, 0, nil, 1)
+			send(W, "ManPilot", W.Player, 5003, -0.7, 0)
+			steps(W, 0.1)
+			ok(seen and near(seen, 0.4) and near(p.X, -0.7), "%s: a press counts where they pointed when they pressed (%s, then %.2f)", id, tostring(seen), p.X)
+			rawset(way, "Press", press)
+		end
 		clean(W, id .. " cheats")
 	end
 	-- a thousand messages a second, for ten seconds: never quicker or stronger than a hand could be
@@ -334,11 +348,13 @@ do
 				n += 1
 				send(W, "ManPilot", W.Player, n, i % 2 == 0 and 1 or -1, i % 3)
 				n += 1
-				send(W, "ManButton", W.Player, i % 2 == 0, n, i % 2 == 0 and 1 or -1, 0, 1.1)
+				send(W, "ManButton", W.Player, i % 2 == 0, n, i % 2 == 0 and 1 or -1, 0, 1.1, i % 4 < 2 and 1 or 2)
 			end
 			worst = math.max(worst, buff(W, t))
 		end)
-		ok(took <= 10 * (60 + 14) + 80, "%s: of 20000 messages in 10 s it takes %d", id, took)
+		local S = W.req("ReplicatedStorage/Shared/Data/Piloting").Send
+		local most = S.Hz * 3 + S.Buttons * (t.Item.Act.Pilot.Keys.Left and 2 or 1)
+		ok(most <= 110 and took <= 11 * most, "%s: of 20000 messages in 10 s it takes %d", id, took)
 		ok(worst <= 2.25 + 1e-6, "%s: a flood is at most x%.2f", id, worst)
 		local st = t.Stats
 		local cards = dealt / (st.Damage * st.FireRate) / 10
@@ -1604,6 +1620,274 @@ if table.find(WAYS, "ShrinkLamp") then
 	steps(W, 1)
 	ok(act.Spot ~= nil, "and it shines by itself again")
 	clean(W, "shrink lamp")
+end
+
+if table.find(WAYS, "CastleGiant") then
+	print("two fists")
+	local W = world("CastleGiant")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local foot = V3(0, 0, 0)
+	ok(near(M.Beside(foot, { X = 0, Z = -20 }, 6).X, 6) and near(M.Beside(foot, { X = 0, Z = -20 }, -6).X, -6), "right is right and left is left")
+	ok(near(select(2, M.Clear(foot, 0, -3, 13)), -13) and near(select(2, M.Clear(foot, 0, -30, 13)), -30), "never nearer to its wall than so much")
+
+	local list = crowd(W, 24, 1e13, V3(0, 0, -34))
+	local boss = W.Spawn({ Health = 1e14, Speed = 0.001, At = V3(2, 0, -40), Boss = true })
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local l = {} for _, e in ipairs(got) do if e[1] == name then table.insert(l, e) end end return l end
+	local no = 0
+	local function at(x, z) no += 1 send(W, "ManPilot", W.Player, no, x - t.CFrame.X, z - t.CFrame.Z) end
+	local function key(side, down)
+		local p = W.Pilots:Of(W.Player)
+		no += 1
+		send(W, "ManButton", W.Player, down, no, p.X, p.Y, not down and 0.05 or nil, side)
+	end
+	local function tap(side) key(side, true) steps(W, 0.05) key(side, false) end
+	local function both(apart) key(1, true) steps(W, apart or 0) key(2, true) steps(W, 0.05) key(1, false) key(2, false) end
+	local function skill() return W.Pilots:Of(W.Player).Skill end
+	local function lost(m) return m.MaxHealth - m.Health end
+	local function sum() local s = 0 for _, m in ipairs(list) do s += lost(m) end return s end
+	steps(W, 0.5)
+	ok(#all("Arms") == 0 and act.Arms == nil, "they wait for your hand")
+	at(0, -34)
+	steps(W, 1)
+	ok(#all("Arms") == 1 and act.Arms and flat3(act.Arms.At - V3(0, 0, -34)) < 1.5, "up they come, and go where you point")
+	-- one, and the other
+	table.clear(got)
+	tap(1)
+	steps(W, 0.3)
+	local l = all("Slam")
+	ok(#l == 1 and l[1][2] == 1 and l[1][3].X < -3 and l[1][4] >= 3 and l[1][5] == 1, "left: the left one comes down, on the left (%s hit)", tostring(l[1] and l[1][4]))
+	tap(2)
+	steps(W, 0.3)
+	l = all("Slam")
+	ok(#l == 2 and l[2][2] == 2 and l[2][3].X > 3 and l[2][5] == 2, "right: the other, on the right: two in turn")
+	-- the same one again is worth less
+	at(0.5, -34)
+	steps(W, 0.3)
+	local before = skill()
+	tap(1) steps(W, 0.5)
+	local turn = skill() - before
+	before = skill()
+	tap(1) steps(W, 0.5)
+	ok(skill() - before < turn, "the same one twice: worth less (%.3f, %.3f)", skill() - before, turn)
+	ok(all("Slam")[4][5] == all("Slam")[3][5], "and they don't charge")
+	-- hammering
+	table.clear(got)
+	local from = W.Clock()
+	for i = 1, 30 do
+		if i % 4 == 0 then at(i % 8 == 0 and 0 or 0.5, -34) end
+		tap(i % 2 + 1)
+		steps(W, 0.09)
+	end
+	local most = 2 * math.ceil((W.Clock() - from) / P.Next) + 2
+	ok(#all("Slam") <= most and #all("Slam") >= 8, "hammering: no more than each fist can (%d in %.1f s)", #all("Slam"), W.Clock() - from)
+	-- four in turn, then both: the clap
+	steps(W, 1.2)
+	at(0, -34)
+	steps(W, 0.3)
+	act.Arms.Row, act.Arms.Last = 0, nil
+	table.clear(got)
+	for _, m in ipairs(crowd(W, 30, 1e13, V3(0, 0, -34))) do table.insert(list, m) end -- (the first ones have been knocked about)
+	for i = 1, P.Charge do
+		tap(i % 2 + 1)
+		steps(W, 0.3)
+	end
+	ok(act.Arms.Row >= P.Charge and act.Arms.Save > 0, "in turn: they glow (%d), and have put %.2f s aside", act.Arms.Row, act.Arms.Save)
+	table.clear(got)
+	steps(W, 0.3)
+	at(0.5, -34)
+	local save, had = act.Arms.Save, sum()
+	both(0.05)
+	steps(W, 0.5)
+	local c = all("Crush")
+	ok(#c == 1 and c[1][4] == true and c[1][3] >= 8 and #all("Slam") == 0, "both at once: a clap and no blow (%s hit)", tostring(c[1] and c[1][3]))
+	ok(sum() > had and act.Arms.Save == 0 and save > 0 and act.Arms.Row == 0, "and it pays out what was put aside")
+	ok(lost(boss) > 0 and flat3(boss.Ground - V3(2, 0, -40)) < 0.5, "a boss is hit and stands where he stood")
+	-- pressed 0.1 s too soon, both
+	steps(W, P.ClapNext - 0.7)
+	table.clear(got)
+	at(0, -34)
+	both()
+	steps(W, 0.8)
+	c = all("Crush")
+	ok(#c == 1 and c[1][4] == false and #all("Slam") == 0, "a little too soon: it still claps, but they don't glow")
+	-- where nobody is
+	for i = 1, 6 do at(-50 + i % 2, -20) steps(W, 0.25) end
+	table.clear(got)
+	before = skill()
+	tap(1)
+	steps(W, 0.3)
+	ok(all("Slam")[1] and all("Slam")[1][4] == 0 and skill() < before, "nobody there: ow")
+	-- far away and too near
+	for i = 1, 10 do at(900, -900 + (i % 2) * 90) steps(W, 0.25) end
+	ok(flat3(act.Arms.At - t.CFrame.Position) <= act.Range + 0.5, "never further than it reaches (%.0f)", flat3(act.Arms.At - t.CFrame.Position))
+	for i = 1, 10 do at(0.3 * (i % 2), -1) steps(W, 0.25) end
+	ok(flat3(act.Arms.At - t.CFrame.Position) >= P.Near - 0.5, "nor through its own wall (%.0f)", flat3(act.Arms.At - t.CFrame.Position))
+	-- the hand rests
+	table.clear(got)
+	steps(W, 3.6)
+	ok(act.Arms == nil and act.Obj.Model:GetAttribute("Act_Arms") == nil and #all("Arms") == 1 and all("Arms")[1][2] == nil, "a hand that rests: they go")
+	steps(W, 6)
+	ok(#all("Punch") >= 1, "and it punches by itself again")
+	at(3, -30)
+	steps(W, 1)
+	ok(act.Arms ~= nil, "a hand again: there they are")
+	tap(1)
+	W.Man:Dismount(W.Player)
+	steps(W, 0.5)
+	ok(act.Arms == nil and act.Obj.Model:GetAttribute("Act_Arms") == nil, "off in the middle of a blow: gone")
+	clean(W, "castle giant")
+end
+
+if table.find(WAYS, "GraveDigger") then
+	print("on foot, and his graves")
+	local W = world("GraveDigger")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	-- the sums: legs, and walls
+	local S, fast = { X = 0, Z = 0, VX = 0, VZ = 0 }, 0
+	for _ = 1, 120 do
+		local x = S.X
+		M.Walk(S, 30, 0, 1 / 60, P)
+		fast = math.max(fast, (S.X - x) * 60)
+	end
+	ok(fast <= P.Speed + 0.01 and fast > P.Speed * 0.9 and near(S.X, 30, 0.6) and math.abs(S.Z) < 1e-6, "he walks there, at %.0f studs a second at most, and stops", fast)
+	S = { X = 0, Z = 0, VX = 0, VZ = 0 }
+	local through = false
+	for _ = 1, 180 do
+		M.Walk(S, 20, 20, 1 / 60, P, function(x, _, dx, _, max) -- (a wall across x = 8)
+			local d = dx > 0.01 and (8 - x) / dx or nil
+			if d and d <= max then return math.max(d, 0), -1, 0 end
+			return nil
+		end)
+		if S.X > 8.01 then through = true end
+	end
+	ok(not through and S.Z > 18, "a wall: along it, never through (%.1f, %.1f)", S.X, S.Z)
+	local a = { X = 0, Z = 0, VX = 0, VZ = 0 }
+	for _ = 1, 30 do M.Walk(a, 30, 0, 1 / 30, P) end
+	local b = { X = 0, Z = 0, VX = 0, VZ = 0 }
+	for _ = 1, 60 do M.Walk(b, 30, 0, 1 / 60, P) end
+	ok(math.abs(a.X - b.X) < 1, "the server's 30 steps a second and the client's 60 come out alike (%.1f, %.1f)", a.X, b.X)
+
+	local list = crowd(W, 14, 1e12, V3(0, 0, -30))
+	local apart = W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(34, 0, -34) })
+	local boss = W.Spawn({ Health = 1e13, Speed = 0.001, At = V3(3, 0, -36), Boss = true })
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local l = {} for _, e in ipairs(got) do if e[1] == name then table.insert(l, e) end end return l end
+	local no = 0
+	local function at(x, z) no += 1 send(W, "ManPilot", W.Player, no, x - t.CFrame.X, z - t.CFrame.Z) end
+	local function press()
+		local p = W.Pilots:Of(W.Player)
+		no += 1
+		send(W, "ManButton", W.Player, true, no, p.X, p.Y)
+		steps(W, 0.06)
+		no += 1
+		send(W, "ManButton", W.Player, false, no, p.X, p.Y, 0.06)
+	end
+	local function lost(m) return m.MaxHealth - m.Health end
+	-- he stands at x, z (his hand moves a little, or the turret would fight by itself)
+	local function go(x, z, seconds)
+		local left = seconds
+		while left > 0 do
+			at(x + (no % 2) * 0.4, z)
+			steps(W, 0.25)
+			left -= 0.25
+		end
+	end
+	steps(W, 0.5)
+	ok(#all("Leap") == 0 and act.Walk == nil, "he waits for your hand")
+	at(0, -30)
+	steps(W, 0.1)
+	ok(#all("Leap") == 1 and all("Leap")[1][2] ~= nil, "down he jumps")
+	press()
+	ok(#all("Whirl") == 0, "no blow in the air")
+	steps(W, 0.5)
+	table.clear(got)
+	go(0, -30, 1.5)
+	ok((V3(act.Walk.X, 0, act.Walk.Z) - V3(0, 0, -30)).Magnitude < 1.5, "he walks to your point (%.1f, %.1f)", act.Walk.X, act.Walk.Z)
+	local says = act.Obj.Model:GetAttribute("Act_Walk")
+	ok(typeof(says) == "Vector3" or type(says) == "table" and math.abs(says.X - act.Walk.X) < 1, "and everybody hears where he is")
+	table.clear(got)
+	for _, m in ipairs(list) do m.Before = lost(m) end
+	apart.Before = lost(apart)
+	local bossAt = boss.Ground
+	press()
+	steps(W, 0.1)
+	local w, hurt = all("Whirl")[1], 0
+	for _, m in ipairs(list) do if lost(m) > m.Before then hurt += 1 end end
+	ok(w and w[3] == hurt + 1 and hurt == 14, "one blow, all round him: %d of 14 and the boss", hurt)
+	ok(lost(apart) == apart.Before, "who is further off isn't hit")
+	ok(W.Pilots:Of(W.Player).Skill > 0.1, "that counts")
+	ok(#all("Grave") == 1 and #act.Stones == 1, "so many at once: one goes under")
+	steps(W, 0.4)
+	ok((boss.Ground - bossAt).Magnitude < 0.5, "a boss isn't thrown")
+	-- the grave: not yet, then up
+	local stone = act.Stones[1]
+	table.clear(got)
+	go(stone.At.X, stone.At.Z, 0.4)
+	press()
+	ok(#all("Rise") == 0 and #all("Whirl") == 1 and all("Whirl")[1][4] == 0, "too fresh to be dug up")
+	go(stone.At.X, stone.At.Z, 1.2)
+	table.clear(got)
+	local up = #act:Helpers()
+	press()
+	ok(#all("Rise") >= 1 and all("Whirl")[1][4] >= 1 and #act:Helpers() > up, "dug up: somebody climbs out")
+	-- somebody who hammers the button
+	table.clear(got)
+	local from = W.Clock()
+	for _ = 1, 24 do
+		press()
+		steps(W, 0.04)
+	end
+	local most = math.ceil((W.Clock() - from) / P.Next) + 1
+	ok(#all("Whirl") <= most and #all("Whirl") >= most * 0.5, "hammering the button: no more than one every %.2f s (%d)", P.Next, #all("Whirl"))
+	ok(#act.Stones <= P.Most and #act:Helpers() <= act.A.Dead.Most, "at most %d graves (%d), %d of his dead (%d)", P.Most, #act.Stones, act.A.Dead.Most, #act:Helpers())
+	-- nobody there
+	go(-44, -4, 3)
+	table.clear(got)
+	local skill, sum = W.Pilots:Of(W.Player).Skill, 0
+	press()
+	ok(all("Whirl")[1] and all("Whirl")[1][3] == 0 and all("Whirl")[1][4] == 0 and W.Pilots:Of(W.Player).Skill < skill, "nobody there: only worms (%s)", tostring(all("Whirl")[1] and all("Whirl")[1][3]))
+	-- a point far away, or not a number
+	at(4000, -9000)
+	at(0 / 0, 5)
+	for i = 1, 12 do
+		at(300, -300 + (i % 2) * 40)
+		steps(W, 0.25)
+	end
+	ok(V3(act.Walk.X - t.CFrame.X, 0, act.Walk.Z - t.CFrame.Z).Magnitude <= act.Range + 0.5, "never further than he reaches (%.0f)", V3(act.Walk.X - t.CFrame.X, 0, act.Walk.Z - t.CFrame.Z).Magnitude)
+	-- every tenth that dies near him: a grave where it fell
+	go(0, -30, 3)
+	table.clear(got)
+	table.clear(act.Stones)
+	local E = W.req("ServerScriptService/Services/EnemyService")
+	for i = 1, act.A.Every10 * 2 do
+		local m = W.Spawn({ Health = 1, Speed = 0.001, At = V3(-20 + (i > 10 and 40 or 0), 0, -14) })
+		E:Damage(m, 10, W.Player)
+	end
+	ok(#all("Grave") == 2 and #all("Rise") == 0, "every tenth that dies near him gets a grave (%d)", #all("Grave"))
+	-- the hand rests: home he goes
+	table.clear(got)
+	steps(W, 3.6)
+	ok(act.Walk == nil and act.Obj.Model:GetAttribute("Act_Walk") == nil and #all("Leap") == 1 and all("Leap")[1][2] == nil and #act.Stones == 0,
+		"a hand that rests: he jumps home, the graves close")
+	table.clear(got)
+	steps(W, 5)
+	ok(#all("Swing") >= 2 and #all("Whirl") == 0, "and he works by himself again")
+	at(3, -20)
+	steps(W, 1)
+	ok(act.Walk ~= nil, "a hand again: down he comes")
+	W.Man:Dismount(W.Player)
+	steps(W, 0.3)
+	ok(act.Walk == nil and act.Obj.Model:GetAttribute("Act_Walk") == nil, "off: he is at home")
+	clean(W, "grave digger")
 end
 
 if table.find(WAYS, "GhostTrain") then

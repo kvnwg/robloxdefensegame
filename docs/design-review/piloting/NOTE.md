@@ -27,6 +27,7 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Giant Bathtub | `bathtub-desktop.jpg` | `bathtub-phone.jpg` | `bathtub-others.jpg` |
 | Shrink Lamp | `lamp-desktop.jpg` | `lamp-phone.jpg` | `lamp-others.jpg` |
 | Ghost Train | `train-desktop.jpg` | `train-phone.jpg` | `train-others.jpg` |
+| Grave Digger | `grave-desktop.jpg` | `grave-phone.jpg` | `grave-others.jpg` |
 | Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
 | Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
 | Hungry Chest | `chest-desktop.jpg` | `chest-phone.jpg` | `chest-others.jpg` (night) |
@@ -36,6 +37,7 @@ Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot Snow
 Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey 2.7 4.3 4.9 5.8 7 8.2,
 Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wanted Poster 2.6 3.6 4.4 5.1 5.4 6.2,
 Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2.4 2.8 3.2 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
+Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for the others,
 Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
 Hungry Chest with HOW=Perfect 3 5 5.3 5.4 5.6 6.35). By night: `NIGHT=1`.
 
@@ -322,3 +324,19 @@ faster"; the loops are new, without them it would have been the Snowball on rail
 - The train is where the pilot's own client has it, so it steers without delay. The server follows it no faster than a train can go, and decides who is
   run over and who is inside; a client that lies about the place gains nothing.
 - Open: whether the mouse feels like a rein or like ice (`Act.Pilot.Rein`, `Tight`, `Glide`), only Studio shows.
+
+## Grave Digger: on foot
+He jumps down from his graveyard and you walk him about among them, twice as tall as they are. One press and the shovel goes once all the way round. Hit five
+at once and one of them goes under; a second later something knocks under the stone and green light comes out. Dig there and it climbs out and fights for you,
+eight of them at most. So you go to and fro between the thickest crowd and your graves.
+- **Round 1:** near the castle its wall and his own graveyard filled the picture, the gravestones were as tall as he is, and the white streak of the shovel stayed
+  lying round him like a rope. -> Close to the castle the camera goes up and looks down over the wall; graves 0.85 as big; the streak is gone when the blow is.
+- **Round 2:** on a phone his hat was under the wave card, the words lay on his face, and the shaft of light over a riser covered half the picture from above. -> The camera
+  is higher, the words come up beside him, and his pilot sees a short shaft (everybody else the tall one).
+- **Its test found** that somebody who clicks 8 times a second lost some of the releases: the server took 14 messages of the button a second. It takes 24 now
+  (`Data.Piloting` Send.Buttons), and a flood of 20,000 still gains nothing.
+- **In the bench** his eight dead sent more messages than one turret may (15 a second). -> A dug up grave, the one it replaces and the dead who lies down for it go
+  along in the message of the riser, two graves in one blow at most, one message for all graves when the wave ends.
+- In the bench a perfect hand is hardly better than an average one here (the shovel reaches everybody near him), and against the same turret with nobody on it he does
+  more on a high wall (2.2x) than on a low one (1.9x): what he does himself is the same everywhere, by itself he throws less far from up there.
+- Open: graves he has walked away from can be outside of the picture; the nearest one within 16 studs is always in it.

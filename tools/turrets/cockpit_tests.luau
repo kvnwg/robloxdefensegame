@@ -96,6 +96,8 @@ local LOOK = {
 		local three, i = k.S.Three, k.S.Pick
 		return three and i and three[i] and three[i].CF and k.S.Open >= 1 and three[i].CF.Position or k.S:Point("Head", 0, 3, 0)
 	end,
+	CastleGiant = function(k) local M = k.S.Arms return M and M.Own and M.At + Vector3.new(0, 3, 0) end,
+	GraveDigger = function(k) local M = k.S.Man return M and M.Own and not M.Leap and M.At + Vector3.new(0, 5, 0) end,
 	GhostTrain = function(k) local S = k.S.Snake return S and S.Own and k.Now > S.Born + 0.9 and S.At + Vector3.new(0, 3, 0) end,
 	ShrinkLamp = function(k) return k.S:Point(nil, 0, 4, 0) end,
 	GiantBathtub = function(k) return k.S.Rider and k.S.Rider.CF and k.S.Rider.CF.Position or k.S:Point(nil, 0, 3, 0) end,
@@ -133,16 +135,18 @@ for _, id in ipairs(WAYS) do
 	local function walk(e) if e.t and (e.tt or 0) < 1 then table.insert(texts, e.t) end for _, k in ipairs(e.kids) do walk(k) end end
 	for _, e in ipairs(hud) do walk(e) end
 	local all = table.concat(texts, " ")
-	ok(all:find(R.Item.Act.Pilot.Keys.Move, 1, true) ~= nil, "it says how to play it: %s", all)
+	ok(all:find(R.Item.Act.Pilot.Keys.Move or R.Item.Act.Pilot.Keys.Two, 1, true) ~= nil, "it says how to play it: %s", all)
 
 	-- a press is answered in the same frame, before the server has heard of it
-	if R.Item.Act.Pilot.Keys.Button then
+	if R.Item.Act.Pilot.Keys.Button or R.Item.Act.Pilot.Keys.Left then
+		local key = R.Item.Act.Pilot.Keys.Left and "PilotTwo" or "ManFire"
 		run(1.5, function() UIS.Mouse += roblox.Vector2.new(2, 0) end)
 		local sounds, heard = #W.Sounds, 0
 		local send = W.OnServer
 		W.OnServer = function(name, ...) if name == "ManButton" then heard += 1 end send(name, ...) end
-		G.Key("ManFire", true)
-		G.Key("ManFire", false)
+		local which = { KeyCode = Enum.KeyCode.A, UserInputType = Enum.UserInputType.Keyboard }
+		G.Key(key, true, which)
+		G.Key(key, false, which)
 		ok(#W.Sounds > sounds, "a press can be heard at once")
 		ok(heard == 2, "the server hears down and up (%d)", heard)
 		W.OnServer = send
@@ -186,6 +190,18 @@ for _, id in ipairs(WAYS) do
 	G.On(R)
 	run(0.8)
 	ok(G.Man.IsManning() and UIS.MouseBehavior == Enum.MouseBehavior.LockCenter, "off and on again in a hurry")
+	-- on in the middle of whatever it does by itself just then
+	G.Off(R)
+	for i = 1, 10 do
+		run(0.5 + 0.37 * (i % 4))
+		G.On(R)
+		run(0.25)
+		G.Off(R)
+	end
+	quiet(id .. ", on at any moment", R)
+	run(0.5)
+	G.On(R)
+	run(0.3)
 	-- building, photo mode, death, the turret gone: off by itself
 	G.Building = true
 	run(0.3)
@@ -239,7 +255,7 @@ for _, id in ipairs(WAYS) do
 		local R, run = start(id)
 		run(1)
 		local P = Cockpit.On(W, R, how, { Touch = touch, Seed = SEED })
-		local words, worst, buried, frames, hidden = #P.Words, 0, 0, 0, {}
+		local words, worst, buried, frames, hidden, where1 = #P.Words, 0, 0, 0, {}, {}
 		best[how] = 0
 		run(12, function()
 			P.Step(DT)
@@ -253,10 +269,25 @@ for _, id in ipairs(WAYS) do
 				frames += 1
 				local list = {}
 				for name, ring in pairs(k.S.Spots) do if not JUST[name:match("%a+")] then list[name] = ring.CFrame.Position end end
+				if id == "GraveDigger" then -- (graves he has walked away from: he sees them when he comes back)
+					for name, p in pairs(list) do
+						local M = k.S.Man
+						if name:match("^Grave") and (not M or not M.Own or (p - M.At).Magnitude > k.P.Camera.Grave) then list[name] = nil end
+					end
+				end
 				list["what it plays with"] = LOOK[id] and LOOK[id](k) or nil
 				for name, p in pairs(list) do
 					local where = covered(p)
-					if where then hidden[name .. " " .. where] = (hidden[name .. " " .. where] or 0) + 1 end
+					if where then
+						local what = name .. " " .. where
+						hidden[what] = (hidden[what] or 0) + 1
+						if hidden[what] == 20 then -- (the way it was, for whoever has to find out why)
+							local x, y = onPhone(p)
+							local s = k.Spot or k.Foot
+							where1[what] = ("at %.0f, %.0f of the screen, %.0f, %.0f from the foot, the pointer at %.0f, %.0f, it looks %.0f degrees, fov %.0f%s"):format(x or -999, y or -999,
+								p.X - k.Foot.X, p.Z - k.Foot.Z, s.X - k.Foot.X, s.Z - k.Foot.Z, math.deg(k.Yaw), W.Camera.FieldOfView, k.Held and ", held" or "")
+						end
+					end
 				end
 			end
 		end)
@@ -269,7 +300,7 @@ for _, id in ipairs(WAYS) do
 		ok(most <= 2.25 + 1e-6, "%s: never over 2.25x (%.3f)", how, most)
 		ok(worst < 4, "%s: the ball is where the server has it (%.1f studs)", how, worst)
 		ok(not touch or frames > 300, "%d frames of it on a phone", frames)
-		for what, n in pairs(hidden) do ok(n / frames < 0.05, "on a phone: %s %.0f%% of the time", what, 100 * n / frames) end
+		for what, n in pairs(hidden) do ok(n / frames < 0.05, "on a phone: %s %.0f%% of the time (%s)", what, 100 * n / frames, where1[what] or "") end
 		ok(buried == 0, "%s: the camera stays above ground", how)
 		if how == "Idle" then ok(most <= 1.5 + 1e-6 and #P.Words == words, "hands in the lap: 1.5x and no word") else ok(#P.Words > words, "%s: it says how it went", how) end
 		P.Off()

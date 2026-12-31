@@ -752,6 +752,109 @@ end
 
 -- floods the thick of them, slides to where the next hop gets the most and hops as soon as it can; an average hand is slower and wide of it
 -- Ghost Train: drives round the thickest of them until the track closes, then on to the next. (It has the train, as the pilot's client does.)
+function Brains.GraveDigger(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local look, press, downTill, to, last, many = 0, 0, 0, nil, 0, 1
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, W0 = t.A.Pilot, t.Walk
+		if not W0 then return { X = t.Front.X * (22 + now * 2 % 2), Y = t.Front.Z * 22, Down = false } end
+		local at, down = W0.At, now < downTill
+		local function near(p, r)
+			local n = 0
+			for _, m in ipairs(t:Seen()) do if (m.Position.X - p.X) ^ 2 + (m.Position.Z - p.Z) ^ 2 <= (r + m.Radius) ^ 2 then n += 1 end end
+			return n
+		end
+		local function off(p) return math.sqrt((p.X - at.X) ^ 2 + (p.Z - at.Z) ^ 2) end
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.7)
+			local points = {}
+			for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+			local best, worth = nil, -1
+			for _, s in ipairs((V.Spots(points, P.Radius, perfect and 3 or 1))) do
+				local w = s.N / (1.2 + off(s) / P.Speed)
+				if w > worth then best, worth = s, w end
+			end
+			for _, s in ipairs(t.Stones) do
+				if now > s.Ripe - 0.5 then
+					local w = (near(s.At, P.Radius) + P.Worth * (perfect and 1 or 0.7)) / (1.2 + off(s.At) / P.Speed)
+					if w > worth then best, worth = { X = s.At.X, Z = s.At.Z, N = near(s.At, P.Radius) + P.Worth }, w end
+				end
+			end
+			if best then
+				to, many = W.V3(best.X, 0, best.Z), best.N
+				if not perfect then to += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 13 end
+			end
+		end
+		if to and not down and now >= press then
+			local n, grave = near(at, P.Radius), false
+			for _, s in ipairs(t.Stones) do grave = grave or now >= s.Ripe and off(s.At) <= P.DigIn - 1 end
+			-- (perfect hands wait for the good blow; others hit whoever is there)
+			local good = n + (grave and P.Worth or 0) >= many * (perfect and 0.9 or 0.6)
+			if good or n > 0 and now - last > (perfect and 2 or 0.9) then
+				downTill, last = now + 0.08, now
+				press = now + (perfect and P.Next or P.Next + 0.2 + 0.5 * rng:NextNumber())
+				down = true
+			end
+		end
+		return { X = (to and to.X or at.X) - t.Foot.X, Y = (to and to.Z or at.Z) - t.Foot.Z, Down = down }
+	end
+end
+
+function Brains.CastleGiant(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local look, best, most, press, side, up, since = 0, nil, 0, 0, 1, { 0, 0 }, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, G = t.A.Pilot, t.Arms
+		if not G then return { X = t.Front.X * (26 + now * 2 % 2), Y = t.Front.Z * 26, Left = false, Right = false } end
+		local glow = G.Row >= P.Charge
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.7)
+			local points = {}
+			for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+			local worth = -1
+			best, most = nil, 0
+			for _, s in ipairs((V.Spots(points, glow and t.A.ClapRadius or P.Radius, perfect and 3 or 1))) do
+				local w = s.N / (1 + math.sqrt((s.X - G.X) ^ 2 + (s.Z - G.Z) ^ 2) / P.Speed)
+				if w > worth then best, most, worth = s, s.N, w end
+			end
+			if best and not perfect then best = { X = best.X + (rng:NextNumber() - 0.5) * 10, Z = best.Z + (rng:NextNumber() - 0.5) * 10 } end
+		end
+		-- the middle of them; a good one sways, so that the fist whose turn it is comes down there
+		local to = best and W.V3(best.X, 0, best.Z)
+		if to and perfect and not glow then to = V.Beside(t.Foot, { X = best.X, Z = best.Z }, side == 1 and P.Out * 0.7 or -P.Out * 0.7) end
+		local function near(p, r)
+			local n = 0
+			for _, m in ipairs(t:Seen()) do if (m.Position.X - p.X) ^ 2 + (m.Position.Z - p.Z) ^ 2 <= r * r then n += 1 end end
+			return n
+		end
+		if to and now >= press then
+			if since == 0 then since = now end
+			local late = now - since > (perfect and 0.35 or 0.2)
+			if glow then
+				if now >= math.max(G.Ready[1], G.Ready[2]) and near(G, t.A.ClapRadius) >= (late and 1 or 0.85 * most) then
+					up[1], up[2], since = now + 0.08, now + 0.08, 0
+					press = now + P.ClapNext
+				end
+			else
+				local here = near(V.Beside(t.Foot, G, side == 1 and -P.Out or P.Out), P.Radius)
+				if here >= (late and 1 or 0.8 * most) then
+					if not perfect and rng:NextNumber() < 0.2 then side = 3 - side end -- (the wrong hand now and then)
+					up[side], since = now + 0.08, 0
+					side = 3 - side
+					press = now + (perfect and P.Next / 2 + 0.02 or 0.3 + 0.3 * rng:NextNumber())
+				end
+			end
+		end
+		return { X = (to and to.X or G.X) - t.Foot.X, Y = (to and to.Z or G.Z) - t.Foot.Z, Left = now < up[1], Right = now < up[2] }
+	end
+end
+
 function Brains.GhostTrain(W, obj, how, rng)
 	local V, M = W.req("ReplicatedStorage/Shared/Util/PilotMoves"), W.req("ReplicatedStorage/Shared/Util/PilotMath")
 	local perfect = how == "Perfect"
