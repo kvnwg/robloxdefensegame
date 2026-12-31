@@ -1051,6 +1051,13 @@ FIXES lines "i want it to feel like a gaem where u can actualyl build a sick loo
 drawn by a browser). The castle itself is still plain boxes. Then the switch back to false, and STRUCTURES and B open what they do today. Step 17 matters most: the bag panels' pictures and numbers and parts of
 normal placing were moved to other modules, and those run with the switch off.
 
+## Part 36: many turret shows at once (added 2026-12-31, after Part 35)
+FIXES line "is the game only laggy because its in studio? my mouse is so lagging" (and the user, to the PC: "also the game is so laggy. can u make it run more
+optimally"). All shows on a client share one budget, nothing is moved that can't be seen, the biggest shows take turns. How:
+`docs/design-review/castle/turrets/NOTE.md` "Many shows at once". **Sync:** `git diff --name-status 35e6b5d 2ad27c0 -- src` with the game stopped, then `verify_export.py`. New: `Services.ActTurns`,
+`TurretFx.Eye`, `TurretFx.Director`. `NewTurrets` stays false.
+**Check:** TESTING "Many turret shows at once". This part is about numbers: before / after frame times into `STUDIO.md`, desktop and phone.
+
 The rest of the castle, the switch to the new turrets and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 

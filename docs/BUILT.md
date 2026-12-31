@@ -515,6 +515,16 @@ Contract `docs/design-review/piloting/PLAN.md` ("A new way, step by step"), film
   `-pAverage`, `-pPerfect`, films `pictures.sh pilot <Id>`.
 - **Known:** total damage of a perfect player is above 2.25x (Toaster up to 2.76x, Tube Man 2.66x the same turret with nobody on it); being brought down with the next eight.
 
+### Many turret shows at once (2026-12-31, in `src/`, not in Studio yet; D40)
+How, numbers and pictures: `castle/turrets/NOTE.md` "Many shows at once".
+- **Budget:** all shows on a client share `Data.TurretShow.Budget` (parts moved a frame: 900 desktop, 500 phone, 400 with Performance). `TurretFx.Director` makes other players' shows simpler first (fewer
+  loose cubes, posed every 2nd or 3rd frame), then your own (at most step 2); the one you pilot never. The old caps took whole parts of shows away; they are only a stop now.
+- **Seen or not:** `TurretFx.Eye` leaves alone what is out of the picture or moved less than about half a pixel. `MonsterFx.Kit` writes a ring only where it changed and doesn't move chunks that lie still.
+- **Turns:** Moon Winch, Star Bear, Land Whale and Playtime's tower ask for the lane (`Services.ActTurns`), wait at most 4 s and do smaller things meanwhile; no damage is lost. They stay off the castle with
+  `ActAim.Clear` / `Wall`. Not yet: Boss on a Leash, Tornado Jar, Pocket Black Hole.
+- **Measured outside Studio** (wave 90, 300 monsters): six turrets of one player 645 -> about 445 parts a frame, 24 turrets of four players 1,608 -> about 745. The scripts themselves take as long as before.
+- **Test:** `tools/turrets/crowd_of_shows.luau a|b [low|phone|full|cover] [seconds]`.
+
 ### Piloting: the first four Rares (2026-12-31, in `src/`, not in Studio yet; D27, D40)
 The Fisherman (hook one, swing it, drop it on the others), Jack-in-the-Box (turn his handle in circles, POP), Hornet Hive (the swarm is your cursor), The Frog King (tongue, then JUMP and bounce).
 Films and critique: `docs/design-review/piloting/NOTE.md` "The Rares". New: `Util.PilotMoves` (something that goes after your pointer, the same on server and client), `Controllers.PilotAim` (camera
