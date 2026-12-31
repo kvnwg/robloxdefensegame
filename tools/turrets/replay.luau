@@ -5,7 +5,8 @@
 --   local step, R = Replay(W, id, { Height = 9 (the wall it stands on, 0 = the ground), Mobs = 24, Health = seconds of its DPS each,
 --     Gap = seconds between them, From = Z they come from, Boss = true (the first one is a boss), Mutation, Seed, Wave,
 --     State = "Die=Ruby" (a state of the show the harness can't give: here it has no player's profile),
---     Run = 26 (the player runs about among the monsters so many studs in front of the wall, and is drawn) })
+--     Run = 26 (the player runs about among the monsters so many studs in front of the wall, and is drawn),
+--     Next = 4 (so often, in seconds, the next wave starts) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
@@ -71,7 +72,7 @@ return function(W, id, o)
 		TinyUntil = true, TinyTo = true }
 	local forced, value = (o.State or ""):match("^(%w+)=(%w+)$")
 
-	local mobs, made, start, dead = {}, 0, W.Now, {}
+	local mobs, made, start, dead, waves = {}, 0, W.Now, {}, 1
 	local body = {} -- the running player: { part, where on them }
 	if o.Run then
 		for _, e in ipairs({ { 0, 1, 0, 1.9, 2, 1, "22304f" }, { 0, 3, 0, 2, 2, 1, "ff8a2b" }, { -1.5, 3, 0, 1, 2, 1, "f2c095" }, { 1.5, 3, 0, 1, 2, 1, "f2c095" },
@@ -98,6 +99,12 @@ return function(W, id, o)
 	end
 	return function(dt)
 		if o.Run then run(W.Now - start) end
+		if o.Next and W.Now - start >= o.Next * waves then
+			waves += 1
+			S.RunState:SetAttribute("WaveLive", false)
+			S.RunState:SetAttribute("Wave", (o.Wave or 25) + waves - 1)
+			S.RunState:SetAttribute("WaveLive", true)
+		end
 		while made < (o.Mobs or 24) and W.Now - start >= made * (o.Gap or 0.25) do
 			made += 1
 			local big = made % 9 == 5

@@ -5,7 +5,7 @@
 #   tools/turrets/pictures.sh fight <Id>:24:close [...]   from a wall 24 studs high (0: the ground), nearer (or top, phone)
 #       LOOK="x,y,z,fov" before it: where the camera looks and how wide (default 0,5,-14,44; the wall is 36 wide, 9 high, at Z 0 to 6)
 #       HEALTH=0.2 before it: how much health the horde has, in seconds of the turret's DPS each (default 1.5)
-#       MOBS=40 GAP=0.1 FROM=-60: how many monsters, seconds between two, the Z they come from.  WAVE=2, SEED=3
+#       MOBS=40 GAP=0.1 FROM=-60: how many monsters, seconds between two, the Z they come from.  WAVE=2, SEED=3, NEXT=4 (seconds until the next wave)
 #       STATE="Die=Ruby": a state of its show that only a real player's profile gives (Dice Thrower)
 #       BOSS=1 before it: the first one is a boss (the number: how many monsters come in all)
 #       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)
