@@ -3,14 +3,17 @@
 -- Then it goes off in a shower of mash and chips.
 -- From the act (Services.Acts.HotPotato): Toss(number, monster, where, seconds till it leaves the mitt, seconds in the air);
 --   Pass(number, monster, where, seconds in the air, throws so far); Bang(number, where, studs, throws).
+-- Piloted: Lob for Toss (the bang then reaches as far as Act.Pilot says). Whoever had it goes on smoking.
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local hex = Color3.fromHex
 local SKIN, SKIN2, CRACK, FIRE, SPARK = hex("f08a3c"), hex("e07a30"), hex("ffd23a"), hex("ff6a2b"), hex("ffe066")
 local RED, RED2 = hex("ff4a26"), hex("e2331c")
 local MASH, CHIPS, STEAM = hex("ffeeb4"), hex("ffc93a"), hex("fbf3e2")
+local SOOT = hex("4a4650")
 local WHITE, INK = hex("fbf6ea"), hex("2b2a33")
 local NEON = Enum.Material.Neon
 local BEAT = 0.42 -- seconds from one mitt to the other
+local SMOKERS = 5 -- so many of those who had it smoke
 
 local Show = { On = {}, Props = {} }
 
@@ -42,6 +45,13 @@ local function over(p, last)
 	return b.Position + V3(0, b.Size.Y * 0.5 + 1.3, 0)
 end
 
+-- how far the bang reaches after n throws
+local function wide(s, p): number
+	local P = s.A.Pilot
+	if p.Piloted then return P.Bang[1] + (P.Bang[2] - P.Bang[1]) * math.min(p.N / P.Throws, 1) end
+	return s.A.Bang + s.A.Wider * p.N
+end
+
 local function drop(s, no)
 	local p = s.Spuds[no]
 	if not p then return end
@@ -50,7 +60,7 @@ local function drop(s, no)
 	s.Spuds[no] = nil
 end
 
-function Show.On.Toss(s, no, m, at, wait, fly)
+function Show.On.Toss(s, no, m, at, wait, fly, piloted)
 	drop(s, no)
 	local g = s.Groups
 	s:Play("Swing", wait + 0.3, function(k)
@@ -71,15 +81,22 @@ function Show.On.Toss(s, no, m, at, wait, fly)
 		local from = s:Point("Head", 1.5, 4.2, -2.4)
 		s:Sound("PotatoToss", from)
 		s:Spark(from, 4, SPARK, 1)
-		s.Spuds[no] = { A = a, M = m or nil, At = at, From = from, T0 = s.At, T1 = s.At + fly, High = 6, N = 0, Pos = from, Fat = 0.7, Next = 0, Tick = 0, Ends = s.At + fly + 1.5 }
+		s.Spuds[no] = { A = a, M = m or nil, At = at, From = from, T0 = s.At, T1 = s.At + fly, High = 6, N = 0, Pos = from, Fat = 0.7, Next = 0, Tick = 0, Ends = s.At + fly + 1.5,
+			Had = { m or nil }, Sooty = 0, Piloted = piloted }
 	end)
 end
+
+function Show.On.Lob(s, no, m, at, wait, fly) Show.On.Toss(s, no, m, at, wait, fly, true) end
 
 function Show.On.Pass(s, no, m, at, seconds, n)
 	local p = s.Spuds[no]
 	if not p then return end
 	p.From, p.M, p.At, p.T0, p.T1, p.N = p.Pos, m or nil, at, s.At, s.At + seconds, n
 	p.High, p.Ends = 3.4, s.At + seconds + 1.5
+	if m then
+		table.insert(p.Had, m)
+		if #p.Had > SMOKERS then table.remove(p.Had, 1) end
+	end
 	if n >= 3 and not p.Red then
 		local a = s:Actor("Red", 0)
 		if a then
@@ -151,7 +168,14 @@ function Show.Step(s, _, now)
 			a.CF = face * ANG(k < 1 and -2 * math.pi * k or 0, 0, k < 1 and 0 or rad(11) * sin(now * 38))
 			a.Size = p.Fat * sc * (1 + 0.16 * (1 - beat) ^ 2)
 			local ground = s:Ground(pos.X, pos.Z)
-			s:Spot("Bang" .. no % 4, ground, s.A.Bang + s.A.Wider * p.N, p.Red and RED or SKIN, 0.86 - 0.03 * p.N)
+			s:Spot("Bang" .. no % 4, ground, wide(s, p), p.Red and RED or SKIN, 0.86 - 0.03 * p.N)
+			if now >= p.Sooty then
+				p.Sooty = now + 0.16
+				p.Smoke = (p.Smoke or 0) % math.max(#p.Had, 1) + 1
+				local m = p.Had[p.Smoke]
+				local b = m and m ~= p.M and m.Parent and m.PrimaryPart
+				if b then s:Cube(b.Position + V3(0, b.Size.Y * 0.5 + 0.3, 0), 0.75, SOOT, 0.7, { V = V3(0, 5, 0), G = 0 }) end
+			end
 			if now >= p.Next then
 				p.Next = now + 0.07
 				s:Cube(pos, 0.42 * p.Fat * sc, p.Red and RED or CRACK, 0.22)

@@ -1764,6 +1764,15 @@ Look: `docs/design-review/piloting/fisherman-*.jpg`, `jack-*`, `hive-*`, `frog-*
 4. **The Frog King:** click: the tongue takes up to three. After ten the button says JUMP: aim, click, and click again as he lands to bounce on, twice at most.
 5. For the user to judge: how the circles feel on a phone, the timing of the bounce, all sounds.
 
+### Piloting: the last seven Rares (2026-12-31, D27, D40)
+Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,cannonball}-*.jpg`. For the test only: `GameConfig.NewTurrets = true` (and back).
+1. **Human Cannonball first, in a test save:** fly, steer, 0 to 3 somersaults, belly flop, back on the bungee. Then in the air: press E, die (admin), sell or pick up the turret from a second player's screen, let the run end, open a
+   menu, enter photo mode. Every time you must end on open ground or beside the turret, able to run, never inside a wall or anchored. A second player sees the same flight.
+2. Gold near the landing spot comes to you, gold elsewhere doesn't.
+3. Disco Ball and Gnomes with 100 ms of delay (Studio network settings): on the beat counts as on the beat, letting go at "!" is fair.
+4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
+5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
+
 ### Piloting the cat, the volcano and the chest (2026-12-31, D27, D40)
 Look: `docs/design-review/piloting/cat-*.jpg`, `volcano-*`, `chest-*`. In a wave of 30 or more; steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. Giant Cat: circle the dot, then hold it still in the crowd: she wiggles, pounces and lies on them. Along your own wall she never runs into it.

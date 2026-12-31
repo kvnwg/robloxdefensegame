@@ -44,12 +44,52 @@ function PilotMoves.Beats(tune): { number }
 	return list
 end
 
+-- a beat that goes on for ever, `perSecond` of them: how many seconds `at` is after the nearest one (below 0: before it), and the number of that one
+function PilotMoves.OffBeat(at: number, perSecond: number): (number, number)
+	local n = math.floor(at * perSecond + 0.5)
+	return at - n / perSecond, n
+end
+
 -- how far a point is from the way from (ax, az) to (bx, bz)
 function PilotMoves.Off(x: number, z: number, ax: number, az: number, bx: number, bz: number): number
 	local dx, dz = bx - ax, bz - az
 	local l2 = dx * dx + dz * dz
 	local k = l2 > 1e-9 and math.clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1) or 0
 	return math.sqrt((x - ax - dx * k) ^ 2 + (z - az - dz * k) ^ 2)
+end
+
+-- n things thrown at one place: where the i-th comes down, studs from it, spread evenly over r studs round it
+function PilotMoves.Scatter(i: number, n: number, r: number): (number, number)
+	local a, d = i * 2.399963, r * math.sqrt((i - 0.5) / math.max(n, 1))
+	return math.cos(a) * d, math.sin(a) * d
+end
+
+-- something whirled round, faster and faster: how many times it has been round `t` seconds after it began, when it is round once after `once` seconds
+-- and twice after `twice`
+function PilotMoves.Turns(t: number, once: number, twice: number): number
+	local b = (2 / twice - 1 / once) / (twice - once)
+	return math.max(t, 0) * (1 / once - b * once + b * math.max(t, 0))
+end
+
+-- the thickest place (r studs round it) among those in a list of { Position } that stand within `half` radians of the way `yaw` goes from fx, fz, at
+-- most `range` studs out -> x, z, how many are there; nil: nobody stands that way
+function PilotMoves.Thickest(list, fx: number, fz: number, yaw: number, half: number, range: number, r: number): (number?, number?, number)
+	local dx, dz, cos = -math.sin(yaw), -math.cos(yaw), math.cos(half)
+	local near = {}
+	for _, m in ipairs(list) do
+		local x, z = m.Position.X - fx, m.Position.Z - fz
+		local d = math.sqrt(x * x + z * z)
+		if d <= range and x * dx + z * dz >= d * cos then table.insert(near, m.Position) end
+	end
+	local best, bx, bz = 0, nil, nil
+	for i = 1, #near, math.max(1, #near // 14) do
+		local n, x, z = 0, 0, 0
+		for _, p in ipairs(near) do
+			if (p.X - near[i].X) ^ 2 + (p.Z - near[i].Z) ^ 2 <= r * r then n, x, z = n + 1, x + p.X, z + p.Z end
+		end
+		if n > best then best, bx, bz = n, x / n, z / n end
+	end
+	return bx, bz, best
 end
 
 return PilotMoves
