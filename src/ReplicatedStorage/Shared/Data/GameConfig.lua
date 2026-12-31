@@ -6,7 +6,7 @@ return {
 	-- (ItemCatalog.ById, the admin's ITEMS tab, saves) but can't be rolled. true: the new ones roll and the old ones are out
 	-- of the game, also out of saves (ItemCatalog.Old, ProgressionService:MigrateRemovedItems). This one line is the switch;
 	-- what goes with it: docs/design-review/castle/SWITCH.md.
-	NewTurrets = false,
+	NewTurrets = true,
 
 	-- What the turrets do together (user request 2026-12-31, "i want them to compliment eachother"; docs/design-review/castle/COMBOS.md,
 	-- Data.Combos). false: fire, water, lightning and everything else work as they always did. true: coats, what sets them off, and
@@ -550,7 +550,7 @@ return {
 		DamageTakenMult = 0.4,    -- enemies deal this fraction of their Damage to players
 		BossDamageTakenMult = 0.25, -- bosses deal this fraction of their Damage to players
 		FinalBossDamageTakenMult = 0.097, -- the last boss (wave WavesToClear) deals this fraction of its Damage to players instead: 2 hits kill you with no Health upgrades, in every world (WaveMath.PlayerHitMult; balance model, targets FinalBossHits)
-		StructureDamageMult = 0.057, -- a monster's hit on placed things = its Damage x the world's monster strength x this (WaveMath.StructureDamage; balance model)
+		StructureDamageMult = 0.032, -- a monster's hit on placed things = its Damage x the world's monster strength x this (WaveMath.StructureDamage; balance model)
 		MaxDamageReduction = 0.8, -- cap for damage reduction augments (Iron Skin)
 		ReachHeight = 12,         -- enemies reach players within this height difference
 		ReviveShieldSeconds = 4,  -- ForceField after a revive / Second Wind
