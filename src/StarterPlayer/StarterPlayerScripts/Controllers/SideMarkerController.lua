@@ -1,7 +1,7 @@
 -- SideMarkerController: shows where the monsters will come from when a side of the map opens (user request 2026-12-31: "right
 -- now the monsters just rush in from 4 different poihnts on the map, but i feel like it's just kind of brain dead with no
 -- strategy"; Services.SpawnSides, Util.SideRules). In the break before the side's first wave its rift tears open (a ring over
--- the ground, its pillar of light flares, sparks, a low crack) and a red pin with the monsters' skull points at it for a few
+-- the ground, its pillar of light flares, sparks, a low crack) and a red pin with a monster's eyes points at it for a few
 -- seconds: from the screen's edge while the rift is out of view, over the rift while it is in view. No text, no toast (D34).
 -- A run's first break shows the first side the same way, a CONTINUE all the open ones. The pin never takes a tap.
 -- RunState: SidesOpen, Side1At .. Side4At. Tuning: Data.UI.SideMarker.
@@ -35,7 +35,8 @@ local function center(props)
 end
 
 ------------------------------------------------------------------ the pin
--- Two layers, dark under red, so the head and its point share one outline.
+-- A drop: a disc and a square of half its size in one quarter of it, turned to where it points, so its sides run on from the
+-- disc without a corner. Two layers, dark under red: the outline goes round both.
 local function buildPin(i)
 	local holder = UIKit.new("Frame", center({ Name = "Side" .. i, Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1 }), root)
 	local pop = UIKit.new("UIScale", { Scale = 0 }, holder)
@@ -45,18 +46,23 @@ local function buildPin(i)
 	ringStroke.Transparency = 1
 	local tips = {}
 	for layer, look in ipairs({ { CFG.Outline * 2, C.Ink }, { 0, C.Red } }) do
-		local size = CFG.Tip + look[1]
-		local tip = UIKit.new("Frame", center({ Name = "Tip" .. layer, Size = UDim2.fromOffset(size, size), BackgroundColor3 = look[2], ZIndex = layer * 2 }), holder)
-		UIKit.corner(tip, 4)
-		table.insert(tips, tip)
-		local head = UIKit.new("Frame", center({ Name = "Head" .. layer, Size = UDim2.fromOffset(CFG.Size + look[1], CFG.Size + look[1]),
-			BackgroundColor3 = look[2], ZIndex = layer * 2 }), holder)
+		local size = CFG.Size + look[1]
+		local tip = UIKit.new("Frame", center({ Name = "Tip" .. layer, Size = UDim2.fromOffset(size / 2, size / 2), BackgroundColor3 = look[2], ZIndex = layer * 2 }), holder)
+		UIKit.corner(tip, CFG.TipRadius)
+		table.insert(tips, { Frame = tip, Out = size / 4 * math.sqrt(2) })
+		local head = UIKit.new("Frame", center({ Name = "Head" .. layer, Size = UDim2.fromOffset(size, size), BackgroundColor3 = look[2], ZIndex = layer * 2 }), holder)
 		UIKit.corner(head, CFG.Size)
 	end
 	local inner = UIKit.new("Frame", center({ Name = "Inner", Size = UDim2.fromOffset(CFG.Inner, CFG.Inner), BackgroundColor3 = C.Well, ZIndex = 5 }), holder)
 	UIKit.corner(inner, CFG.Inner)
-	UIKit.icon(inner, "Enemies", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(CFG.Icon, CFG.Icon), ZIndex = 6 })
+	local E = CFG.Eye
+	for _, side in ipairs({ -1, 1 }) do
+		local eye = UIKit.new("Frame", center({ Name = "Eye", Size = UDim2.fromOffset(E.Size, E.Size), BackgroundColor3 = C.Gold, ZIndex = 6,
+			Position = UDim2.new(0.5, side * E.X, 0.5, E.Y) }), inner)
+		UIKit.corner(eye, E.Size)
+		UIKit.new("Frame", center({ Name = "Lid", Size = UDim2.fromOffset(E.LidWidth, E.LidHeight), BackgroundColor3 = C.Well, ZIndex = 7,
+			Position = UDim2.new(0.5, side * E.X, 0.5, E.Y + E.LidY), Rotation = -side * E.LidTurn }), inner)
+	end
 	TweenService:Create(pop, TweenInfo.new(CFG.In, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	return { Holder = holder, Pop = pop, Ring = ring, RingStroke = ringStroke, Tips = tips, Seen = 0, Pulse = 0 }
 end
@@ -110,8 +116,8 @@ local function step(dt)
 		pin.Dir = d.Magnitude > 1e-3 and d.Unit or dir
 		pin.Holder.Position = UDim2.fromOffset(pin.At.X, pin.At.Y)
 		for _, tip in ipairs(pin.Tips) do
-			tip.Position = UDim2.fromOffset(pin.Dir.X * CFG.TipOut, pin.Dir.Y * CFG.TipOut)
-			tip.Rotation = math.deg(math.atan2(pin.Dir.Y, pin.Dir.X)) + 45
+			tip.Frame.Position = UDim2.fromOffset(pin.Dir.X * tip.Out, pin.Dir.Y * tip.Out)
+			tip.Frame.Rotation = math.deg(math.atan2(pin.Dir.Y, pin.Dir.X)) + 45
 		end
 		local P = CFG.Pulse
 		pin.Pulse = (pin.Pulse + dt) % P.Every

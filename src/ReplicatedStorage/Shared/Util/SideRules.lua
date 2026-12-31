@@ -108,8 +108,7 @@ function SideRules.Pin(lo, hi, x: number, y: number, front: boolean, bearing: nu
 		local n = math.sqrt((x - mx) ^ 2 + (y - my) ^ 2)
 		if n > 1e-3 then dx, dy = (x - mx) / n, (y - my) / n end
 	end
-	local t = 1 / math.sqrt((dx / hx) ^ 2 + (dy / hy) ^ 2)
-	return mx + dx * t, my + dy * t, dx, dy
+	return mx + dx * hx, my + dy * hy, dx, dy -- (the oval by its angle, not along the ray: on wide screens the pin stays out at the side)
 end
 
 return SideRules
