@@ -284,16 +284,12 @@ function Body.Timber(f, what, at, orn)
 		f.stone("Trim", 1, f.N - 1, P.Mid, P.Mid, soft)
 	elseif f.N >= 3 then -- a panel between two posts, a rail across, braces
 		f.both("Trim", 0, 0, P.Low, P.High, beam)
-		if f.N >= 5 then
+		if f.N >= 6 then -- (a narrower one stays plain: a brace of three cubes looks like a hook)
 			local inner = f.N - 2
-			local rows = min(4, inner)
-			if orn == "B" then
-				slant(1, 1, P.Low, rows)
-				slant(f.N - 2, -1, P.Mid + 1, rows)
-			else
-				slant(f.N - 2, -1, P.Low, rows)
-				slant(1, 1, P.Mid + 1, rows)
-			end
+			local rows = 4
+			local right = orn == "B"
+			slant(right and 1 or f.N - 2, right and 1 or -1, P.Low, rows)
+			if inner > 4 then slant(right and f.N - 2 or 1, right and -1 or 1, P.Mid + 1, rows) end -- (in a bay of four cubes two of them make an S)
 		end
 		f.course("Trim", P.Mid, 1, 3, 5, soft)
 	elseif f.N == 1 then

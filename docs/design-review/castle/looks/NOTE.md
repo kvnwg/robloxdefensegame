@@ -10,6 +10,7 @@ Roblox (`tools/castle/render.js`), from the same cubes and the same code, in pla
 | `shapes.jpg` | every shape in the four styles: wall, slanted wall, gate, gate with a roof, room, round tower (roof, battlements, doorway), square tower (battlements, roof), bridge, stairs |
 | `castles.jpg` | Summit (60 parts, three styles in one castle) by day and at night, Star in marble, Ring in stone |
 | `player.jpg` | from the player's camera: before the gate, in the yard, on a phone before the gate and on the wall walk |
+| `ways.jpg` | from the wall walk into the room on the gate, and barred while the part behind it is down; the ladder's hatch open and with its lid; a doorway open and walled up, in three styles |
 | `film.jpg` | the real drawing code in a fight: whole; hit; 0.35 s later; half broken; a wall with 1% left; a tower's lower half gone; the upper half falls, lands, lies; the wave is over: 0.6, 1.4 and 2.2 s |
 | `sketch.jpg` | the light copies (at most 40 boxes a part) for the part in your hand and the small pictures |
 
@@ -29,6 +30,7 @@ Roblox (`tools/castle/render.js`), from the same cubes and the same code, in pla
    the cloth in the castle's colour. Tried and thrown away: an arch with stripes; next to the banners it was a muddle.
 3. **Round towers in timber were a pattern of S shapes.** -> one post a facet, a plain light panel above, one brace below, / and \ in
    turns. It reads as timber framing now, and is lighter.
+   The same beside a doorway: the narrow panels there stay plain.
 4. **The sketch of a gate** had a golden block on its head. -> a gable with a slim emblem, the same golden arch.
 
 ## Round 2: what still isn't right

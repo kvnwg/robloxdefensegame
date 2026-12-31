@@ -1743,6 +1743,16 @@ if FILM then
 		print(name, #out)
 	end
 	shot("Whole")
+	if not process.args[3] then -- the room on the gate and the keep, with the parts beside it and below it down: bars, a lid
+		local over, keep = models[23], models[18]
+		over:SetAttribute("Bars", "2:9:1;4:9:0")
+		keep:SetAttribute("Lids", "16,16")
+		W:Run(2)
+		shot("Barred")
+		over:SetAttribute("Bars", nil)
+		keep:SetAttribute("Lids", nil)
+		W:Run(2)
+	end
 	local hit = { 1, 2, 3, 4, 5, 22, 23 }
 	for k, i in ipairs(hit) do hurt(models[i], ({ 0.5, 0.35, 0.6, 0.2, 0.45, 0.6, 0.5 })[k], k) end
 	W:Run(0.3)
