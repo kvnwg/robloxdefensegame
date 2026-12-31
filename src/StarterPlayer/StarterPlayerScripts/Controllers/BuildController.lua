@@ -875,8 +875,14 @@ local function continueWith(s, entry)
 	ui.SetCount(#sameItemEntries(s))
 end
 
+-- the castle's build screen (castle step 2): with the switch on, B and STRUCTURES open it instead of the tray
+local function castle()
+	return GameConfig.Castle.On and require(script.Parent.CastleBuildController) or nil
+end
+
 function BuildController.IsBuilding(): boolean
-	return current ~= nil
+	local c = castle()
+	return current ~= nil or c ~= nil and c.IsOpen()
 end
 
 -- what is being placed and where: item, the ghost's target (its hitbox CFrame) and whether the spot is valid; nil when
@@ -888,6 +894,8 @@ function BuildController.Preview()
 end
 
 function BuildController.Stop()
+	local c = castle()
+	if c then c.Close() end
 	local s = current
 	if ui then
 		ui.HideTray(s ~= nil)
@@ -1065,8 +1073,11 @@ end
 
 -- BUILD button / B: opens the tray; closes the tray or leaves build mode if either is open.
 function BuildController.ToggleTray()
+	local c = castle()
 	if current or ui.TrayVisible() then
 		BuildController.Stop()
+	elseif c then
+		c.Toggle()
 	else
 		BuildController.OpenTray()
 	end

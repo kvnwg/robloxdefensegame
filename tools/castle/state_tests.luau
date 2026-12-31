@@ -69,6 +69,124 @@ do -- what others stand on can't be moved away, but turned under them it can sta
 	check(#State.Take(st, a) == 2 and count(st.Plan.Parts) == 0 and count(st.Now.Parts) == 0, "the lower room taken down takes the upper one along")
 end
 
+---------------------------------------------------------------- several at once, taken back, done again
+do
+	local History = R.History
+	local function same(st, was) -- the plan is what it was, and what stands is the plan
+		if count(st.Plan.Parts) ~= count(was) or count(st.Now.Parts) ~= count(was) or #st.Order ~= count(was) then return false end
+		for id, p in pairs(was) do
+			local q, n = st.Plan.Parts[id], st.Now.Parts[id]
+			if not q or not n or st.Health[id] ~= State.Max(st, id) or not table.find(st.Order, id) then return false end
+			for _, k in ipairs({ "Shape", "X", "Z", "Level", "Turn", "Style", "Owner" }) do if q[k] ~= p[k] or n[k] ~= p[k] then return false end end
+		end
+		local ix = Graph.Index(st.Plan.Parts)
+		for level, at in pairs(ix.At) do
+			for k, id in pairs(at) do if st.Plan.At[level][k] ~= id or st.Now.At[level][k] ~= id then return false end end
+		end
+		return true
+	end
+	for s = 1, 25 do
+		local _, list = Build(700 + s, 30, { High = 0.5 })
+		local st = State.New(200)
+		-- a whole castle in one go, in any order
+		local all = {}
+		for _, p in ipairs(list) do
+			local q = table.clone(p)
+			q.Id, q.Style, q.Owner = nil, "Stone", 1
+			table.insert(all, random(1, #all + 1), { To = q })
+		end
+		local ev, why = State.Change(st, all, { Owner = 1, Share = 60 })
+		check(ev and #ev.Added == #list and count(st.Plan.Parts) == #list, "a castle at once: " .. tostring(why))
+		check(select(2, next(all)).To.Id == nil, "what it was given stays as it was")
+		local h, steps = History.New(), {}
+		local plans = {}
+		local function snap() local o = {} for id, p in pairs(st.Plan.Parts) do o[id] = table.clone(p) end return o end
+		local function note(list2, opts)
+			local before, was = snap(), st.Plan
+			local e, w = State.Change(st, list2, opts)
+			if not e then
+				check(same(st, before), "nothing changed when it was refused (" .. tostring(w) .. ")")
+				return false
+			end
+			local step = { Parts = {} }
+			for _, id in ipairs(e.Taken) do table.insert(step.Parts, { Id = id, From = table.clone(was.Parts[id]) }) end
+			for _, id in ipairs(e.Moved) do table.insert(step.Parts, { Id = id, From = table.clone(was.Parts[id]), To = table.clone(st.Plan.Parts[id]) }) end
+			for _, id in ipairs(e.Added) do table.insert(step.Parts, { Id = id, To = table.clone(st.Plan.Parts[id]) }) end
+			History.Note(h, step)
+			table.insert(plans, before)
+			steps[#steps + 1] = step
+			return true
+		end
+		for _ = 1, 60 do
+			local ids = {}
+			for id in pairs(st.Plan.Parts) do table.insert(ids, id) end
+			table.sort(ids)
+			local id = ids[random(1, math.max(#ids, 1))]
+			local what = random(1, 4)
+			if what == 1 and id then -- down with all it holds
+				local l = { { Id = id } }
+				for _, i in ipairs(Graph.With(st.Plan, id)) do table.insert(l, random(1, #l + 1), { Id = i }) end
+				check(note(l), "a part and what stood on it")
+			elseif what == 2 and id then -- moved with all it holds
+				local dx, dz = random(1, 41) - 21, random(1, 41) - 21
+				local l = {}
+				local with = Graph.With(st.Plan, id)
+				table.insert(with, id)
+				for _, i in ipairs(with) do
+					local to = table.clone(st.Plan.Parts[i])
+					to.X, to.Z = to.X + dx, to.Z + dz
+					table.insert(l, random(1, #l + 1), { Id = i, To = to })
+				end
+				note(l)
+			elseif what == 3 then -- a row of walls
+				local x, z = random(1, 80) - 40, random(1, 80) - 40
+				local l = {}
+				for i = 1, random(1, 5) do l[i] = { To = { Shape = "Wall", X = x + i * 8, Z = z, Level = 0, Turn = 0, Style = "Marble", Owner = 1 } } end
+				local n = count(st.Plan.Parts)
+				if note(l, { Some = true }) then check(count(st.Plan.Parts) > n, "at least one") end
+			elseif id then -- another look
+				local to = table.clone(st.Plan.Parts[id])
+				to.Style = "Timber"
+				check(note({ { Id = id, To = to } }), "another look")
+			end
+			for i in pairs(st.Plan.Parts) do if not Graph.Stand(st.Plan)[i] then check(false, "everything is held up") end end
+		end
+		local last = snap()
+		local back = 0
+		while true do
+			local step, l = History.Peek(h, true)
+			if not step then break end
+			local e, w = State.Change(st, l, { Owner = 1 })
+			check(e, "taken back: " .. tostring(w))
+			History.Done(h, true)
+			back += 1
+			check(same(st, plans[#plans - back + 1]), "as it was before")
+		end
+		check(back == math.min(#plans, C.Steps) and back >= 20, "as many steps as there are, at most Steps (" .. back .. ")")
+		for i = 1, back do
+			local _, l = History.Peek(h, false)
+			local e, w = State.Change(st, l, { Owner = 1 })
+			check(e, "done again: " .. tostring(w))
+			History.Done(h, false)
+			check(same(st, plans[#plans - back + 1 + i] or last), "as it was after it")
+		end
+		check(#h.Redo == 0 and #h.Undo == back, "all of it done again")
+		-- never in a fight, but for new ones
+		st.Fight = true
+		local id = next(st.Plan.Parts)
+		check(id == nil or select(2, State.Change(st, { { Id = id } })) == State.Why.Fight, "nothing goes in a fight")
+	end
+	local h = History.New()
+	History.Note(h, { Parts = { { Id = 1, To = {} } } })
+	check(not History.Refused(h, true) and #h.Undo == 1 and History.Refused(h, true) and #h.Undo == 0, "nobody is stuck on a step")
+	-- the size counts for all of them together
+	local st = State.New(0)
+	local l = {}
+	for i = 1, 13 do l[i] = { To = { Shape = "Wall", X = -40 + (i % 7) * 8, Z = math.floor(i / 7) * 10, Level = 0, Turn = 0 } } end
+	check(select(2, State.Change(st, l)) == State.Why.Full and count(st.Plan.Parts) == 0, "13 are too many")
+	check(#State.Change(st, l, { Some = true }).Added == 12, "12 of them fit")
+end
+
 ---------------------------------------------------------------- whole fights
 local broke, fell, hits, raised = 0, 0, 0, 0
 for s = 1, 60 do

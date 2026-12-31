@@ -34,6 +34,7 @@ function draw(e, parent, inList) {
     s.background = rgba(e.b, e.bt);
     if (e.lip) s.backgroundImage = `linear-gradient(#0000,#00000012 42%,#00000024 ${100 - e.lip * 100}%,#00000066 ${100 - e.lip * 100}%)`;
   }
+  if (e.view) { s.backgroundImage = `url(${window.views[e.view - 1]})`; s.backgroundSize = '100% 100%'; } // (a ViewportFrame: tools/castle/screen.js)
   if (e.round) s.borderRadius = e.round[0] ? e.round[0] * 100 + '%' : e.round[1] + 'px';
   if (e.line) s.boxShadow = `0 0 0 ${e.line[1]}px ${rgba(e.line[0], e.line[2])}`;
   if (e.pad) s.padding = [e.pad[2], e.pad[1], e.pad[3], e.pad[0]].map(p => p[0] ? p[0] * 100 + '%' : p[1] + 'px').join(' ');
@@ -57,4 +58,4 @@ function rest(touch) { // where the rest of the HUD is
   block(W * .117 + (touch ? 66 : 20), 5, 264, 61, 'wave 25    1:32'); block(W - 260 * k, 5, 150, 48, 'claim');
   for (let i = 0; i < 4; i++) block(6 + (touch ? 60 : 0) + (i % 2) * 74 * k, (touch ? .19 : .4) * H + Math.floor(i / 2) * 74 * k, 68, 68, ['shop', 'index', 'upgrade', 'spin'][i]);
 }
-window.hud = (gui, touch) => { root.replaceChildren(); rest(touch); for (const e of Object.values(gui)) draw(e, root, false); };
+window.hud = (gui, touch, others = rest) => { root.replaceChildren(); others(touch, root); for (const e of Object.values(gui)) draw(e, root, false); };

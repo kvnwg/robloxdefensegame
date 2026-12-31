@@ -15,6 +15,7 @@
 --   k:Kick(pitch, roll, back)  a blow to the camera (degrees, degrees, studs); k:Punch(degrees) the lens, wider; both die down
 --   k:Cut(seconds)     the camera goes over from where it is to what Step says from now on in so many seconds
 --   k:Aim(point)       the gun turns there with your hand, not a moment later when the server says so
+--   k:Label(text)      the button does something else now ("JUMP" instead of "SNAP"); nil: Act.Pilot.Keys.Button again
 --   k:Word(text, colour, big), k:Sound(name, { Volume, Speed }), k:Buzz(name)
 --   k:Monsters()       those there are now: { { Position, R }, ... } (10 times a second); k:Wall(x, y, z, dx, dz, max, r) -> studs, normal
 local Players = game:GetService("Players")
@@ -210,6 +211,10 @@ end
 
 function Kit:Word(text: string, colour, big: boolean?)
 	PilotHud.Word(text, colour or C.Gold, big)
+end
+
+function Kit:Label(text: string?)
+	PilotHud.Label(text)
 end
 
 function Kit:Sound(name: string, o)
