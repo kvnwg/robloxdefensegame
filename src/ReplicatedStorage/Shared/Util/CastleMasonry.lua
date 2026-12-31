@@ -1,260 +1,45 @@
--- CastleMasonry: what the cubes of a castle part are laid as (no Instances; colours and sizes in Data.CastleParts). User
--- request 2026-12-31: "make the structures have more cubes": the small cubes show as masonry (stones of different sizes,
--- plinths, buttresses, corbels, arched doors and windows, beams and braces, tiled roofs, panelled rooms), not as a finer grid.
--- Only Util.CastleParts uses it.
+-- CastleMasonry: what the cubes of castle parts are laid as (no Instances; colours and sizes in Data.CastleParts). User requests
+-- 2026-12-31: "make the structures have more cubes", "i want it to feel like a gaem where u can actualyl build a sick looking
+-- castle": the small cubes show as masonry (stones of different sizes, plinths, corbels, arched doors and windows, beams and
+-- braces, tiled roofs, panelled rooms), not as a finer grid.
 --
---   CastleMasonry.Wall(style, variant, pause?) -> lay           a wall: both faces, the walk on top, rubble inside
---   CastleMasonry.Side(style, kind, variant, pause?) -> lay     one side of a room, with a "Door" or a "Window" in its middle, laid as
---     the front one. The other three are the same turned round. They go round a room like the sails of a windmill: a side has the
---     corner at its left and ends where the next side's corner begins
---   CastleMasonry.Floor(style, hole) -> lay                     a room's floor; hole = the ladder from below comes up through it
---   CastleMasonry.Ceiling(style, hatch) -> lay                  its ceiling with the beams; hatch = a hole in it, and the ladder up
---   CastleMasonry.Top(shape, style, roof) -> lay                what rises above a part: battlements or a pointed roof
---     lay.Stones[s] = { Role, Shade, Tint, Inset, Out, Low, X0, Y0, Z0, X1, Y1, Z1 }: a box of cells (0 = left, bottom, front)
---       that looks like one stone. Out = the ways it faces (WAYS, added up): there it lies Inset studs back from its cells' edge.
---       Show = it shows although cubes lie all round it
---     lay.At[key(x, y, z)] = the stone in a cell, or CastleMasonry.Away: a cube of another of these is always there. What the
---       others have beside a lay never depends on which of them it is, so any side goes with any floor, ceiling and other side.
+-- A part isn't laid as one: it is put together from looks (which ones and where: Util.CastleShapes), so a doorway anywhere, a hatch
+-- anywhere and a gap in the battlements cost a few more looks and not a new part. Each function here lays one (Util.CastleLay), in
+-- its own cells from 0 on, as if it faced the front (-Z). lay.Plan = where its sections begin, lay.Wall = it is a piece of a wall.
+--   Straight walls of rooms and towers, two cubes thick (rows 0 to 12, and 13 to 15 = the crown):
+--     Bay(style, kind, wide, left, right, orn, door)   a stretch of it (door = cubes, when its doorway is a wider one). kind "Door": a doorway with jambs `left` and `right` cubes wide;
+--       "Window" (WindowBay[style] wide); "Plain" with an ornament, "A" or "B", when there is room
+--     Corner(style)          2 x 2 cubes
+--     Crown(style, n)        of a side n long, laid like the sails of a windmill: from its left corner up to the next side's
+--   Round tower (16 flat facets, rows 0 to 15): Facet(style, orn) the one in the middle of a side; Arc(style, left, right) the
+--     three between the middles of two sides (left, right: that side is flat); Flat(style, left) a side that is flat, where a part
+--     joins: with a doorway whose jamb is `left` wide, or without one
+--   Floor(style, nx, nz, holes, round), Ceiling(...)   holes = { { x, z } }, the first cells of the hatches; Ladder(style, from, free)
+--   On top: Rim(style, long, phase), RimCorner(style), RimRound(style, k), RimSlant(style, back, a, b), Roof(style, nx, nz),
+--     Eave(style, n), EaveCorner(style), Cone(style), ConeEave(style)
+--   Wall(style, variant, freeLeft, freeRight), Slant(style, variant), Bridge(style), Haunch(style), Stairs(style)
+--   GateFace(style), GatePost(style, door), GateTop(style, holes), Grate(style, k), GateCrest(style), GateFlag(style)
 --
--- How it works: details are laid first, the plain wall fills what is left. A side of a part is a "face" with its own
--- coordinates: u along it, y up, d cubes deep (0 = the outer cube, 1 = the inner one of a room's wall).
--- The rows follow from the height (planOf) and are the same for every style and shape so that parts line up: the foot, the wall, a
--- string course (a door's keystone sits in it), what carries the top (corbels, joists), the band, the walk.
+-- How it works: details are laid first, the plain wall fills what is left. The rows follow from the height and are the same for
+-- every style and shape so that parts line up: the foot, the wall, a string course (a door's keystone sits in it), what carries
+-- the top (corbels, joists), the band, the walk.
 local Data = require(script.Parent.Parent:WaitForChild("Data"):WaitForChild("CastleParts"))
+local Lay = require(script.Parent:WaitForChild("CastleLay"))
 
 local CastleMasonry = {}
 
 local floor, min, max = math.floor, math.min, math.max
-local WAYS = { XMinus = 1, XPlus = 2, Down = 4, Up = 8, ZMinus = 16, ZPlus = 32 }
-local ALL, SIDEWAYS = 63, 1 + 2 + 16 + 32
-CastleMasonry.Ways = WAYS
+local WAYS, ALL, SIDEWAYS = Lay.Ways, Lay.All, Lay.Sideways
+local UP, DOWN, FRONT, BACK, LEFT, RIGHT = WAYS.Up, WAYS.Down, WAYS.ZMinus, WAYS.ZPlus, WAYS.XMinus, WAYS.XPlus
+CastleMasonry.Ways, CastleMasonry.Key, CastleMasonry.Away, CastleMasonry.ColorsOf = WAYS, Lay.Key, Lay.Away, Lay.ColorsOf
 
----------------------------------------------------------------- random numbers that are the same everywhere
-local function newRng(text: string)
-	local h = 17
-	for i = 1, #text do h = (h * 31 + string.byte(text, i)) % 1000003 end
-	local s = (h * 7919 + 104729) % 2147483646 + 1
-	local function unit(): number
-		s = (s * 16807) % 2147483647
-		return (s - 1) / 2147483646
-	end
-	for _ = 1, 3 do unit() end
-	return unit
-end
+local ROWS = Data.Build.Rows
+local P = { Foot = 3, Low = 3, High = ROWS - 5, String = ROWS - 4, Carry = ROWS - 3, Band = ROWS - 2, Walk = ROWS - 1 }
+P.Mid = (P.Low + P.High) // 2
+CastleMasonry.Rows = P
 
--- A role's colours in a style: its own, else those of the role it stands for (Data.RoleOf, step by step), else the wall's
-function CastleMasonry.ColorsOf(style, role: string)
-	while role and not style[role] do role = Data.RoleOf[role] end
-	return style[role or "Wall"]
-end
-
--- cells from -4 to 59 along each way
-function CastleMasonry.Key(x: number, y: number, z: number): number
-	return (x + 4) + 64 * ((y + 4) + 64 * (z + 4))
-end
-local keyOf = CastleMasonry.Key
-
----------------------------------------------------------------- laying stones
-local HOLD = -1 -- a cell that stays empty
-local AWAY = -2 -- a cell where a cube of another look is, whichever that is
-CastleMasonry.Away = AWAY
-
-local function newLay(styleName: string, seedText: string)
-	local L = { At = {}, Stones = {}, Rand = newRng(seedText), StyleName = styleName, Style = Data.Styles[styleName] }
-	local at, rand, style = L.At, L.Rand, L.Style
-	local lastOf = {}
-
-	function L.colors(role): number
-		return #CastleMasonry.ColorsOf(style, role)
-	end
-	function L.free(x, y, z): boolean
-		return at[keyOf(x, y, z)] == nil
-	end
-	local function mark(what, x0, y0, z0, x1, y1, z1)
-		for x = x0, x1 do for y = y0, y1 do for z = z0, z1 do at[keyOf(x, y, z)] = what end end end
-	end
-	function L.hold(...) mark(HOLD, ...) end
-	function L.away(...) mark(AWAY, ...) end
-	-- one stone over these cells; where some are taken, a few smaller ones over the free ones
-	function L.stone(role, x0, y0, z0, x1, y1, z1, o)
-		o = o or {}
-		if x0 > x1 then x0, x1 = x1, x0 end
-		if z0 > z1 then z0, z1 = z1, z0 end
-		local free, taken = 0, 0
-		for x = x0, x1 do
-			for y = y0, y1 do
-				for z = z0, z1 do
-					if at[keyOf(x, y, z)] == nil then free += 1 else taken += 1 end
-				end
-			end
-		end
-		if free == 0 then return nil end
-		if taken > 0 then
-			local function open(xa, ya, za, xb, yb, zb): boolean
-				for x = xa, xb do for y = ya, yb do for z = za, zb do if at[keyOf(x, y, z)] ~= nil then return false end end end end
-				return true
-			end
-			for x = x0, x1 do
-				for y = y0, y1 do
-					for z = z0, z1 do
-						if open(x, y, z, x, y, z) then
-							local xb, yb, zb = x, y, z
-							while yb < y1 and open(x, yb + 1, z, x, yb + 1, z) do yb += 1 end
-							while xb < x1 and open(xb + 1, y, z, xb + 1, yb, z) do xb += 1 end
-							while zb < z1 and open(x, y, zb + 1, xb, yb, zb + 1) do zb += 1 end
-							L.stone(role, x, y, z, xb, yb, zb, o)
-						end
-					end
-				end
-			end
-			return nil
-		end
-		local n = L.colors(role)
-		local shade = o.Shade
-		if not shade then
-			shade = 1 + floor(rand() * n)
-			if n > 1 and shade == lastOf[role] then shade = shade % n + 1 end
-		end
-		lastOf[role] = shade
-		local stone = {
-			Role = role, Shade = shade, Tint = o.Tint or rand() * 2 - 1, Inset = o.Inset or 0, Out = o.Out or 0, Low = o.Low or nil, Show = o.Show or nil,
-			X0 = x0, Y0 = y0, Z0 = z0, X1 = x1, Y1 = y1, Z1 = z1,
-		}
-		table.insert(L.Stones, stone)
-		local id = #L.Stones
-		for x = x0, x1 do for y = y0, y1 do for z = z0, z1 do at[keyOf(x, y, z)] = id end end end
-		return stone
-	end
-	function L.shadeAt(x, y, z): number?
-		local s = at[keyOf(x, y, z)]
-		return s and s > 0 and L.Stones[s].Shade or nil
-	end
-	-- lengths that add up to n, each from `least` to `most` (a rest too short goes to the one before)
-	function L.cut(n: number, least: number, most: number): { number }
-		local list = {}
-		while n > 0 do
-			local k = min(n, least + floor(rand() * (most - least + 1)))
-			if n - k > 0 and n - k < least then k = n <= most and n or max(least, n - least) end
-			table.insert(list, k)
-			n -= k
-		end
-		return list
-	end
-	return L
-end
-
--- One side of a part of nx by nz cells. shape "Wall": side 1 or 3, all of its length. "Side": a room's front, from its left corner
--- on; "Inside": the same seen from the room (the inner cubes).
--- F.N = its length; F.A to F.B = what lies between the corners; the corners themselves are Corner's (rows of the wall) or course's
-local function newFace(L, nx, nz, s, shape: string)
-	local room, layer = shape ~= "Wall", shape == "Inside" and 1 or 0
-	local F = { N = nx, L = L, A = room and 2 or 0, B = room and nx - 3 or nx - 1 }
-	local out = shape == "Inside" and WAYS.ZPlus or (s == 1 and WAYS.ZMinus or WAYS.ZPlus)
-	local function cell(u, d)
-		if s == 1 then return u, d end
-		return u, nz - 1 - d
-	end
-	function F.free(u, y, d): boolean
-		local x, z = cell(u, layer + (d or 0))
-		return u >= 0 and u < F.N and L.free(x, y, z)
-	end
-	-- o = { Inset, Shade, Low, D = first cube deep, Deep = how many cubes deep }
-	function F.stone(role, u0, u1, y0, y1, o)
-		o = o or {}
-		local d0 = layer + (o.D or 0)
-		local x0, z0 = cell(u0, d0)
-		local x1, z1 = cell(min(u1, F.N - 1), d0 + (o.Deep or 1) - 1)
-		return L.stone(role, x0, y0, z0, x1, y1, z1, { Inset = o.Inset, Shade = o.Shade, Low = o.Low, Out = o.Out or out })
-	end
-	-- the same at both ends of the side
-	function F.both(role, u0, u1, y0, y1, o)
-		F.stone(role, u0, u1, y0, y1, o)
-		F.stone(role, F.N - 1 - u1, F.N - 1 - u0, y0, y1, o)
-	end
-	function F.hold(u0, u1, y0, y1, deep)
-		local x0, z0 = cell(u0, 0)
-		local x1, z1 = cell(u1, deep - 1)
-		L.hold(min(x0, x1), y0, min(z0, z1), max(x0, x1), y1, max(z0, z1))
-	end
-	function F.clear(u, y, deep) -- cells that were held are free again
-		for d = 0, deep - 1 do
-			local x, z = cell(u, d)
-			L.At[keyOf(x, y, z)] = nil
-		end
-	end
-	function F.shade(u, y): number?
-		local x, z = cell(u, layer)
-		return L.shadeAt(x, y, z)
-	end
-	-- a course of stones all along the side, h rows high, wherever that many are free; a room's begins with a block round the corner
-	function F.course(role, y, h, least, most, o)
-		o = o or {}
-		local u, last = F.A, F.B
-		if shape == "Side" then
-			L.stone(role, 0, y, 0, 0, y + h - 1, 1, { Inset = o.Inset, Shade = o.Shade, Out = WAYS.XMinus + WAYS.ZMinus })
-			u = 1
-		end
-		local function open(at): boolean
-			for yy = y, y + h - 1 do if not F.free(at, yy) then return false end end
-			return true
-		end
-		while u <= last do
-			local k = 0
-			while u + k <= last and open(u + k) do k += 1 end
-			for _, w in ipairs(L.cut(k, least, most)) do
-				F.stone(role, u, u + w - 1, y, y + h - 1, o)
-				u += w
-			end
-			if k == 0 then u += 1 end
-		end
-	end
-	-- a post of stones one over the other
-	function F.post(role, u0, u1, y0, y1, least, most, o)
-		local y = y0
-		for _, k in ipairs(L.cut(y1 - y0 + 1, least, most)) do
-			F.stone(role, u0, u1, y, y + k - 1, o)
-			y += k
-		end
-	end
-	-- What is still free of rows y0..y1 becomes wall. blocks = { { wide, high, weight } }; insets: one at random per stone
-	function F.fill(role, y0, y1, blocks, insets)
-		local rand = L.Rand
-		local shades = L.colors(role)
-		local function fits(u, y, w, h): boolean
-			if u + w - 1 > F.B or y + h - 1 > y1 then return false end
-			for a = 0, w - 1 do
-				for c = 0, h - 1 do if not F.free(u + a, y + c) then return false end end
-			end
-			return true
-		end
-		for y = y0, y1 do
-			for u = F.A, F.B do
-				if F.free(u, y) then
-					local w, h = 1, 1
-					local can, total = {}, 0
-					for _, b in ipairs(blocks) do
-						if fits(u, y, b[1], b[2]) then
-							table.insert(can, b)
-							total += b[3]
-						end
-					end
-					local at = rand() * total
-					for _, b in ipairs(can) do
-						at -= b[3]
-						w, h = b[1], b[2]
-						if at <= 0 then break end
-					end
-					local shade = 1 + floor(rand() * shades)
-					for _ = 1, shades do -- never the shade of the stone beside it or under it
-						if shade ~= F.shade(u - 1, y) and shade ~= F.shade(u, y - 1) and shade ~= F.shade(u + w - 1, y - 1) then break end
-						shade = shade % shades + 1
-					end
-					F.stone(role, u, u + w - 1, y, y + h - 1, { Shade = shade, Inset = insets[1 + floor(rand() * #insets)] })
-				end
-			end
-		end
-	end
-	return F
+local function new(styleName: string, name: string)
+	return Lay.New(styleName, name .. styleName)
 end
 
 -- stones a wall is filled with: { wide, high, how often }
@@ -264,29 +49,25 @@ local SLABS = { { 3, 3, 4 }, { 4, 2, 3 }, { 3, 2, 4 }, { 2, 2, 3 }, { 1, 3, 2 },
 local PLASTER = { { 6, 3, 3 }, { 5, 3, 3 }, { 4, 3, 3 }, { 3, 3, 3 }, { 3, 2, 2 }, { 2, 3, 2 }, { 2, 2, 2 }, { 1, 3, 1 }, { 1, 2, 1 }, { 2, 1, 1 }, { 1, 1, 1 } }
 local PANEL = { { 6, 4, 4 }, { 6, 3, 4 }, { 4, 4, 3 }, { 4, 3, 3 }, { 3, 4, 3 }, { 3, 3, 3 }, { 2, 4, 2 }, { 2, 3, 2 }, { 3, 2, 1 }, { 2, 2, 1 }, { 1, 4, 0.3 }, { 1, 3, 0.3 }, { 1, 2, 0.2 }, { 2, 1, 0.2 }, { 1, 1, 0.1 } } -- (plaster inside)
 
--- The rows of a part ny cubes high: 0 to Foot - 1 the foot, Low to High the wall (Mid = its middle row), then one row each
-local function planOf(ny)
-	local P = { Foot = 3, Low = 3, High = ny - 5, String = ny - 4, Carry = ny - 3, Band = ny - 2, Walk = ny - 1 }
-	P.Mid = (P.Low + P.High) // 2
-	return P
-end
-
 ---------------------------------------------------------------- doors and windows
-local ROOM = Data.Shapes.Room
+-- how wide they are, the rows they reach over (the topmost one is an arch), and how much of the arch is open
+local OPEN = { Door = Data.Shapes.Room.Door, Window = Data.Shapes.Room.Window, Slim = { Width = 3, From = 4, To = 10, Arch = 1 } }
 
--- the cells of an opening: across [a, b], rows from .. to, the top row only [ta, tb]
-local function openingOf(kind: string, n: number)
-	local O = ROOM[kind]
-	local a = (n - O.Width) // 2
-	local ta = (n - O.Arch) // 2
-	return a, a + O.Width - 1, O.From, O.To, ta, ta + O.Arch - 1
+-- an opening from u = a on -> its first and last cell, its rows, the first and last cell of the arch
+local function openingOf(f, kind: string, a: number) -- (f.Wide = a doorway wider than usual)
+	local O = OPEN[kind]
+	local wide = kind == "Door" and f.Wide or O.Width
+	local open = O.Arch + wide - O.Width
+	local ta = a + (O.Width - O.Arch) // 2
+	return a, a + wide - 1, O.From, O.To, ta, ta + open - 1
 end
 
-local function opening(f, kind: string)
-	local a, b, y0, y1, ta, tb = openingOf(kind, f.N)
+local function opening(f, kind: string, at: number)
+	local a, b, y0, y1, ta, tb = openingOf(f, kind, at)
+	if f.Low then y0 = 0 end -- (a gate has no floor)
 	f.hold(a, b, y0, y1 - 1, 2)
 	f.hold(ta, tb, y1, y1, 2)
-	if kind == "Door" then -- the threshold, as high as the floor: rooms that join meet without a step
+	if kind == "Door" and not f.Low then -- the threshold, as high as the floor: rooms that join meet without a step
 		f.stone("Base", a, (a + b) // 2, 0, 0, { Inset = 0 })
 		f.stone("Base", (a + b) // 2 + 1, b, 0, 0, { Inset = 0 })
 	end
@@ -309,6 +90,23 @@ local function panes(f, a, b, y0, y1, ta, tb, screen)
 	end
 end
 
+-- An opening walled up by hand: rough stones between its jambs, a little further in than the wall, so that one sees where it was
+local function wallUp(L, f, g, at)
+	local a, b, y0, y1, ta, tb = openingOf(f, "Door", at)
+	if f.Low then y0 = 0 end
+	for y = y0, y1 do for u = y == y1 and ta or a, y == y1 and tb or b do f.clear(u, y, 2) end end
+	for _, face in ipairs({ f, g }) do
+		for y = y0, y1, 2 do
+			local x0, x1 = y == y1 and ta or a, y == y1 and tb or b
+			local u = x0 - ((y - y0) // 2 % 2)
+			while u <= x1 do
+				if u + 1 >= x0 then face.stone("Base", max(u, x0), min(u + 1, x1), y, min(y + 1, max(y, y1 - 1)), { Inset = 0.36 + 0.04 * ((u + y) % 2) }) end
+				u += 2
+			end
+		end
+	end
+end
+
 -- jambs and an arch of stones round an opening, a keystone on top; from = the lowest row of the jambs
 local function arch(f, a, b, from, y1, ta, tb, inset)
 	f.post("Frame", a - 1, a - 1, from, y1 - 1, 1, 2, { Inset = inset })
@@ -324,141 +122,40 @@ local function outerArch(f, role, a, b, y1, inset)
 	f.post(role, a - 2, a - 2, 0, y1 + 1, 1, 3, { Inset = inset })
 	f.post(role, b + 2, b + 2, 0, y1 + 1, 1, 3, { Inset = inset })
 end
+local function hood(f, a, b, y)
+	f.stone("Hood", a, (a + b) // 2, y, y, { Inset = 0 })
+	f.stone("Hood", (a + b) // 2 + 1, b, y, y, { Inset = 0 })
+end
 
----------------------------------------------------------------- the four styles, outside
--- Each lays what makes one side its own, then fills the rest. what = "Wall" (a wall's long side), "Door" or "Window" (a room's).
--- What stands beside an opening is laid once and mirrored (F.both), so a side reads as one design from afar.
-local Outside = {}
-
+---------------------------------------------------------------- ornaments
 -- a cross-shaped arrow slit in a panel of dressed stone, its middle at u, row y
 local function slit(f, u, y)
-	f.both("Slit", u, u, y - 2, y + 2, { Inset = 0.62 })
-	f.both("Slit", u - 1, u - 1, y, y, { Inset = 0.62 })
-	f.both("Slit", u + 1, u + 1, y, y, { Inset = 0.62 })
-	f.both("Trim", u - 1, u + 1, y - 3, y - 3, { Inset = 0.06 })
-	f.both("Trim", u - 1, u + 1, y + 3, y + 3, { Inset = 0.06 })
+	f.stone("Slit", u, u, y - 2, y + 2, { Inset = 0.62 })
 	for _, d in ipairs({ -1, 1 }) do
-		f.both("Trim", u + d, u + d, y - 2, y - 1, { Inset = 0.14 })
-		f.both("Trim", u + d, u + d, y + 1, y + 2, { Inset = 0.14 })
+		f.stone("Slit", u + d, u + d, y, y, { Inset = 0.62 })
+		f.stone("Trim", u - 1, u + 1, y + 3 * d, y + 3 * d, { Inset = 0.06 })
+		f.stone("Trim", u + d, u + d, y - 2, y - 1, { Inset = 0.14 })
+		f.stone("Trim", u + d, u + d, y + 1, y + 2, { Inset = 0.14 })
 	end
 end
 
-function Outside.Stone(f, what, P)
-	local rand = f.L.Rand
-	if what == "Door" then
-		local a, b, _, y1, ta, tb = opening(f, what)
-		arch(f, a, b, 0, y1, ta, tb, 0.16)
-		outerArch(f, "Quoin", a, b, y1, 0.02)
-		-- a banner on each side: gold rod, a gold mark on the cloth, a gold hem, two tails
-		local top = P.High - 1
-		local cloth, gold = { Inset = 0.1, Shade = 1 }, { Inset = 0.07 }
-		f.both("ClothTrim", 2, 6, top, top, { Inset = 0.02 })
-		f.both("Cloth", 3, 5, top - 1, top - 1, cloth)
-		f.both("Cloth", 3, 3, top - 3, top - 2, cloth)
-		f.both("ClothTrim", 4, 4, top - 3, top - 2, gold)
-		f.both("Cloth", 5, 5, top - 3, top - 2, cloth)
-		f.both("Cloth", 3, 5, top - 4, top - 4, cloth)
-		f.both("ClothTrim", 3, 5, top - 5, top - 5, gold)
-		f.both("Cloth", 3, 3, top - 6, top - 6, cloth)
-		f.both("Cloth", 5, 5, top - 6, top - 6, cloth)
-	elseif what == "Window" then
-		local a, b, y0, y1, ta, tb = opening(f, what)
-		f.stone("Hood", a - 2, (a + b) // 2, y0 - 1, y0 - 1, { Inset = 0 })
-		f.stone("Hood", (a + b) // 2 + 1, b + 2, y0 - 1, y0 - 1, { Inset = 0 })
-		arch(f, a, b, y0, y1, ta, tb, 0.05)
-		panes(f, a, b, y0, y1, ta, tb)
-		slit(f, 5, P.Mid)
-	else
-		for _, u in ipairs({ 2, f.N // 2 - 1, f.N - 4 }) do -- buttresses, stepping back at the top
-			f.post("Quoin", u, u + 1, P.Low - 1, P.High - 3, 1, 2, { Inset = 0.02 })
-			f.stone("Quoin", u, u + 1, P.High - 2, P.High - 1, { Inset = 0.13 })
-			f.stone("Quoin", u, u + 1, P.High, P.High, { Inset = 0.24 })
-		end
-		slit(f, 7, P.Mid)
+-- a banner, 3 cubes wide under a rod of 5, its middle at u: a gold mark on the cloth, a gold hem, two tails. top = the rod's row
+local function banner(f, u, top, long)
+	local cloth, gold = { Inset = 0.1, Shade = 1 }, { Inset = 0.07 }
+	local y = top - 1
+	f.stone("ClothTrim", u - 2, u + 2, top, top, { Inset = 0.02 })
+	f.stone("Cloth", u - 1, u + 1, y, y, cloth)
+	f.stone("Cloth", u - 1, u - 1, y - 2, y - 1, cloth)
+	f.stone("ClothTrim", u, u, y - 2, y - 1, gold)
+	f.stone("Cloth", u + 1, u + 1, y - 2, y - 1, cloth)
+	y -= 3
+	while top - y < long - 2 do
+		f.stone("Cloth", u - 1, u + 1, y, y, cloth)
+		y -= 1
 	end
-	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
-	f.course("Base", 2, 1, 2, 4, { Inset = 0.13 })
-	f.course("String", P.String, 1, 3, 5, { Inset = 0.12 })
-	for u = 2, f.B, 3 do f.stone("Corbel", u, u + 1, P.Carry, P.Carry, { Inset = 0.02 }) end
-	if f.A == 0 then f.stone("Corbel", 0, 0, P.Carry, P.Carry, { Inset = 0.02 }) end
-	f.course("Wall", P.Carry, 1, 1, 1, { Inset = 0.42, Shade = 4 })
-	f.course("Cornice", P.Band, 1, 3, 5, { Inset = 0 })
-	f.course("Wall", P.Walk, 1, 2, 4, { Inset = 0.06 })
-	-- moss: single cubes low on the wall, in a few clumps
-	for _ = 1, 3 do
-		local u = f.A + 1 + floor(rand() * (f.B - f.A - 3))
-		local turn = rand() < 0.5 and 1 or -1
-		for _, m in ipairs({ { 0, 0 }, { turn, 0 }, { turn, 1 }, { -turn, rand() < 0.5 and 0 or 3 }, { 2 * turn, 2 } }) do
-			local at, y = u + 1 + m[1], P.Low + m[2]
-			if at >= f.A and at <= f.B and f.free(at, y) then f.stone("Moss", at, at, y, y, { Inset = 0.2 + rand() * 0.08 }) end
-		end
-	end
-	f.fill("Wall", P.Low, P.High, ASHLAR, { 0.3, 0.34, 0.38, 0.3, 0.36, 0.22 })
-end
-
-function Outside.Timber(f, what, P)
-	local beam, soft = { Inset = 0.08 }, { Inset = 0.14 }
-	-- a slanting beam over four rows, two cubes a step so that it holds together; way = 1 or -1
-	local function slant(u, way, y)
-		for i = 0, 3 do f.both("Trim", u + way * i, u + way * i, y + i, min(y + i + 1, y + 3), soft) end
-	end
-	if what == "Door" then
-		local a, b, _, y1, ta, tb = opening(f, what)
-		f.both("Trim", a - 1, a - 1, 0, y1, { Inset = 0.02 })
-		f.stone("Trim", a, ta - 1, y1, y1, soft)
-		f.stone("Trim", tb + 1, b, y1, y1, soft)
-		f.stone("Trim", a - 1, (a + b) // 2, y1 + 1, y1 + 1, { Inset = 0 })
-		f.stone("Trim", (a + b) // 2 + 1, b + 1, y1 + 1, y1 + 1, { Inset = 0 })
-		-- the two leaves of the door stand open against the wall
-		local w = (b - a + 1) // 2
-		for _, y in ipairs({ 3, y1 - 3 }) do f.both("Trim", a - 1 - w, a - 2, y, y, { Inset = 0.04 }) end
-		for k = 0, w - 1 do
-			for _, r in ipairs({ { 0, 2 }, { 4, y1 - 4 }, { y1 - 2, y1 - 1 } }) do
-				f.both("Shutter", a - 2 - k, a - 2 - k, r[1], r[2], { Inset = 0.12, Shade = 1 + k % 2 })
-			end
-		end
-	elseif what == "Window" then
-		local a, b, y0, y1, ta, tb = opening(f, what)
-		-- a flower box under the window, shutters beside it
-		f.stone("Trim", a - 1, (a + b) // 2, y0 - 2, y0 - 2, { Inset = 0 })
-		f.stone("Trim", (a + b) // 2 + 1, b + 1, y0 - 2, y0 - 2, { Inset = 0 })
-		for u = a - 1, b + 1 do
-			local flower = u % 2 == 0
-			f.stone(flower and "Flower" or "Leaf", u, u, y0 - 1, y0 - 1, { Inset = flower and 0.04 or 0.12 })
-		end
-		panes(f, a, b, y0, y1, ta, tb)
-		f.both("Trim", a - 1, a - 1, y0, y1, soft)
-		f.stone("Trim", a, ta - 1, y1, y1, soft)
-		f.stone("Trim", tb + 1, b, y1, y1, soft)
-		f.stone("Trim", a - 1, b + 1, y1 + 1, y1 + 1, { Inset = 0.04 })
-		for k, r in ipairs({ { y0, y0 }, { y0 + 1, y0 + 2 }, { y0 + 3, y0 + 3 }, { y0 + 4, y1 - 1 }, { y1, y1 } }) do
-			f.both("Shutter", a - 3, a - 2, r[1], r[2], { Inset = k % 2 == 1 and 0.14 or 0.24, Shade = 1 + (k + 1) % 2 })
-		end
-		-- a post, and braces that meet at it
-		f.both("Trim", 6, 6, P.Low, P.High, beam)
-		slant(2, 1, P.Low)
-		slant(5, -1, P.Mid + 1)
-		f.both("Trim", 2, 5, P.Mid, P.Mid, soft)
-	else
-		for _, u in ipairs({ 2, 8 }) do f.both("Trim", u, u, P.Low, P.High, beam) end
-		slant(4, 1, P.Low)
-		slant(7, -1, P.Mid + 1)
-		-- a cross in the middle bay
-		local m = f.N // 2 - 2
-		for i = 0, 3 do
-			f.stone("Trim", m + i, m + i, P.Low + i, P.Low + i, soft)
-			f.stone("Trim", m + 3 - i, m + 3 - i, P.Low + i, P.Low + i, soft)
-		end
-		f.course("Trim", P.Mid, 1, 3, 5, soft)
-	end
-	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
-	f.course("Trim", 2, 1, 4, 6, { Inset = 0.04 })
-	f.course("Trim", P.String, 1, 4, 6, { Inset = 0.08 })
-	for u = 2, f.B, 3 do f.stone("Corbel", u, u, P.Carry, P.Carry, { Inset = 0 }) end -- the ends of the joists
-	f.course("Trim", P.Carry, 1, 2, 4, { Inset = 0.24 })
-	f.course("Plank", P.Band, 1, 2, 2, { Inset = 0.1 })
-	f.course("Trim", P.Walk, 1, 4, 6, { Inset = 0.02 })
-	f.fill("Wall", P.Low, P.High, PLASTER, { 0.36 })
+	f.stone("ClothTrim", u - 1, u + 1, y, y, gold)
+	f.stone("Cloth", u - 1, u - 1, y - 1, y - 1, cloth)
+	f.stone("Cloth", u + 1, u + 1, y - 1, y - 1, cloth)
 end
 
 -- a diamond of cubes round (u, y): roles by how far from its middle
@@ -467,12 +164,145 @@ local function diamond(f, u, y, roles, inset)
 	for dy = -r, r do
 		for du = -r, r do
 			local d = math.abs(du) + math.abs(dy)
-			if d <= r then f.both(roles[d + 1], u + du, u + du, y + dy, y + dy, { Inset = inset }) end
+			if d <= r then f.stone(roles[d + 1], u + du, u + du, y + dy, y + dy, { Inset = inset }) end
 		end
 	end
 end
 
-function Outside.Sandstone(f, what, P)
+local function moss(f, clumps)
+	local rand = f.L.Rand
+	for _ = 1, clumps do -- single cubes low on the wall
+		local u = f.A + floor(rand() * (f.B - f.A + 1))
+		local turn = rand() < 0.5 and 1 or -1
+		for _, m in ipairs({ { 0, 0 }, { turn, 0 }, { turn, 1 }, { -turn, rand() < 0.5 and 0 or 3 }, { 2 * turn, 2 } }) do
+			local at, y = u + m[1], P.Low + m[2]
+			if at >= f.A and at <= f.B and f.free(at, y) then f.stone("Moss", at, at, y, y, { Inset = 0.2 + rand() * 0.08 }) end
+		end
+	end
+end
+
+---------------------------------------------------------------- the four styles, outside
+-- Body[style](f, what, a, orn): rows 0 to 12. what = "Door", "Window" or "Slim" (from u = a on), "Plain", or "Wall" (a whole wall)
+local Body = {}
+
+function Body.Stone(f, what, at, orn)
+	local mid = (f.N - 1) // 2
+	if what == "Door" then
+		local a, b, _, y1, ta, tb = opening(f, what, at)
+		arch(f, a, b, 0, y1, ta, tb, 0.16)
+		outerArch(f, "Quoin", a, b, y1, 0.02)
+	elseif what == "Window" or what == "Slim" then
+		local a, b, y0, y1, ta, tb = opening(f, what, at)
+		hood(f, a - 2, b + 2, y0 - 1)
+		arch(f, a, b, y0, y1, ta, tb, 0.05)
+		panes(f, a, b, y0, y1, ta, tb)
+	elseif what == "Wall" then
+		local half = f.N // 2 - 1
+		for _, u in ipairs({ 2, half, f.N - 4 }) do -- buttresses, stepping back at the top (none beside a dressed end)
+			if u < f.A + 2 and f.A > 0 or u > f.B - 3 and f.B < f.N - 1 then continue end
+			f.post("Quoin", u, u + 1, P.Low - 1, P.High - 3, 1, 2, { Inset = 0.02 })
+			f.stone("Quoin", u, u + 1, P.High - 2, P.High - 1, { Inset = 0.13 })
+			f.stone("Quoin", u, u + 1, P.High, P.High, { Inset = 0.24 })
+		end
+		local u = (3 + half) // 2
+		if orn == "B" then
+			banner(f, u, P.High - 1, 7)
+			banner(f, f.N - 1 - u, P.High - 1, 7)
+		else
+			slit(f, u, P.Mid)
+			slit(f, f.N - 1 - u, P.Mid)
+		end
+	elseif orn == "A" then
+		slit(f, mid, P.Mid)
+	elseif orn == "B" then
+		banner(f, mid, P.High - 1, 7)
+	end
+	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
+	f.course("Base", 2, 1, 2, 4, { Inset = 0.13 })
+	f.course("String", P.String, 1, 3, 5, { Inset = 0.12 })
+	moss(f, f.N > 12 and 3 or f.N > 5 and 1 or 0)
+	f.fill("Wall", P.Low, P.High, ASHLAR, { 0.3, 0.34, 0.38, 0.3, 0.36, 0.22 })
+end
+
+function Body.Timber(f, what, at, orn)
+	local beam, soft = { Inset = 0.08 }, { Inset = 0.14 }
+	-- a slanting beam over four rows, two cubes a step so that it holds together; way = 1 or -1
+	local function slant(u, way, y, rows)
+		for i = 0, rows - 1 do f.stone("Trim", u + way * i, u + way * i, y + i, min(y + i + 1, y + rows - 1), soft) end
+	end
+	if what == "Door" then
+		local a, b, _, y1, ta, tb = opening(f, what, at)
+		f.both("Trim", a - 1, a - 1, 0, y1, { Inset = 0.02 })
+		f.stone("Trim", b + 1, b + 1, 0, y1, { Inset = 0.02 })
+		f.stone("Trim", a - 1, a - 1, 0, y1, { Inset = 0.02 })
+		f.stone("Trim", a, ta - 1, y1, y1, soft)
+		f.stone("Trim", tb + 1, b, y1, y1, soft)
+		f.stone("Trim", a - 1, (a + b) // 2, y1 + 1, y1 + 1, { Inset = 0 })
+		f.stone("Trim", (a + b) // 2 + 1, b + 1, y1 + 1, y1 + 1, { Inset = 0 })
+		for _, u in ipairs({ a - 2, b + 2 }) do -- a carved board beside each post
+			f.stone("Shutter", u, u, P.Foot, P.High, { Inset = 0.12, Shade = 1 })
+		end
+	elseif what == "Window" or what == "Slim" then
+		local a, b, y0, y1, ta, tb = opening(f, what, at)
+		-- a flower box under the window, shutters beside it
+		f.stone("Trim", a - 1, (a + b) // 2, y0 - 2, y0 - 2, { Inset = 0 })
+		f.stone("Trim", (a + b) // 2 + 1, b + 1, y0 - 2, y0 - 2, { Inset = 0 })
+		for u = a - 1, b + 1 do
+			local flower = u % 2 == 0
+			f.stone(flower and "Flower" or "Leaf", u, u, y0 - 1, y0 - 1, { Inset = flower and 0.04 or 0.12 })
+		end
+		panes(f, a, b, y0, y1, ta, tb)
+		for _, u in ipairs({ a - 1, b + 1 }) do f.stone("Trim", u, u, y0, y1, soft) end
+		f.stone("Trim", a, ta - 1, y1, y1, soft)
+		f.stone("Trim", tb + 1, b, y1, y1, soft)
+		f.stone("Trim", a - 1, b + 1, y1 + 1, y1 + 1, { Inset = 0.04 })
+		for k, r in ipairs({ { y0, y0 }, { y0 + 1, y0 + 2 }, { y0 + 3, y0 + 3 }, { y0 + 4, y1 - 1 }, { y1, y1 } }) do
+			for _, u in ipairs({ a - 3, b + 2 }) do
+				f.stone("Shutter", u, u + 1, r[1], r[2], { Inset = k % 2 == 1 and 0.14 or 0.24, Shade = 1 + (k + 1) % 2 })
+			end
+		end
+	elseif what == "Wall" then
+		for _, u in ipairs({ 2, 8 }) do
+			f.stone("Trim", u, u, P.Low, P.High, beam)
+			f.stone("Trim", f.N - 1 - u, f.N - 1 - u, P.Low, P.High, beam)
+		end
+		for _, d in ipairs({ -1, 1 }) do
+			local function at2(u) return d == 1 and u or f.N - 1 - u end
+			slant(at2(4), d, P.Low, 4)
+			slant(at2(7), -d, P.Mid + 1, 4)
+		end
+		-- a cross in each middle bay
+		local m = f.N // 2 - 2
+		for i = 0, 3 do
+			f.stone("Trim", m + i, m + i, P.Low + i, P.Low + i, soft)
+			f.stone("Trim", m + 3 - i, m + 3 - i, P.Low + i, P.Low + i, soft)
+		end
+		f.course("Trim", P.Mid, 1, 3, 5, soft)
+	elseif f.Round then -- a facet of a round tower: one post (the next facet has the other), a rail, one brace, by turns / and \
+		f.stone("Trim", 0, 0, P.Low, P.High, beam)
+		slant(f.Round % 2 == 1 and 1 or f.N - 1, f.Round % 2 == 1 and 1 or -1, P.Low, P.Mid - P.Low)
+		f.stone("Trim", 1, f.N - 1, P.Mid, P.Mid, soft)
+	elseif f.N >= 3 then -- a panel between two posts, a rail across, braces
+		f.both("Trim", 0, 0, P.Low, P.High, beam)
+		if f.N >= 6 then -- (a narrower one stays plain: a brace of three cubes looks like a hook)
+			local inner = f.N - 2
+			local rows = 4
+			local right = orn == "B"
+			slant(right and 1 or f.N - 2, right and 1 or -1, P.Low, rows)
+			if inner > 4 then slant(right and f.N - 2 or 1, right and -1 or 1, P.Mid + 1, rows) end -- (in a bay of four cubes two of them make an S)
+		end
+		f.course("Trim", P.Mid, 1, 3, 5, soft)
+	elseif f.N == 1 then
+		f.stone("Trim", 0, 0, P.Low, P.High, beam)
+	end
+	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
+	f.course("Trim", 2, 1, 4, 6, { Inset = 0.04 })
+	f.course("Trim", P.String, 1, 4, 6, { Inset = 0.08 })
+	f.fill("Wall", P.Low, P.High, PLASTER, { 0.36 })
+end
+
+function Body.Sandstone(f, what, at, orn)
+	local mid = (f.N - 1) // 2
 	if what == "Wall" then
 		-- a frieze of tiles: diamonds, one every six cubes
 		local y0, y1 = P.Mid - 1, P.Mid + 2
@@ -484,68 +314,196 @@ function Outside.Sandstone(f, what, P)
 		end
 		f.course("Trim", y0 - 1, 1, 3, 5, { Inset = 0.1 })
 		f.course("Trim", y1 + 1, 1, 3, 5, { Inset = 0.1 })
-	else
-		local a, b, y0, y1, ta, tb = opening(f, what)
+	elseif what ~= "Plain" then
+		local a, b, y0, y1, ta, tb = opening(f, what, at)
 		arch(f, a, b, what == "Door" and 0 or y0, y1, ta, tb, 0.05)
 		-- a tall tiled frame round it
-		for y = what == "Door" and 0 or y0 - 1, y1 + 1, 2 do f.both(y // 2 % 2 == 0 and "Band" or "Cream", a - 2, a - 2, y, min(y + 1, y1 + 1), { Inset = 0.16 }) end
-		diamond(f, what == "Door" and 4 or 5, P.Mid, { "Trim", "Cream", "Band" }, 0.18)
-		if what == "Window" then
-			f.stone("Hood", a - 1, (a + b) // 2, y0 - 1, y0 - 1, { Inset = 0 })
-			f.stone("Hood", (a + b) // 2 + 1, b + 1, y0 - 1, y0 - 1, { Inset = 0 })
+		for y = what == "Door" and 0 or y0 - 1, y1 + 1, 2 do
+			for _, u in ipairs({ a - 2, b + 2 }) do f.stone(y // 2 % 2 == 0 and "Band" or "Cream", u, u, y, min(y + 1, y1 + 1), { Inset = 0.16 }) end
+		end
+		if what ~= "Door" then
+			hood(f, a - 1, b + 1, y0 - 1)
 			panes(f, a, b, y0, y1, ta, tb, function(u, y) if y < P.Mid then return (u + y) % 2 == 0 end return nil end) -- a carved screen before the lower half
 		end
+	elseif orn == "A" then
+		diamond(f, mid, P.Mid, { "Trim", "Cream", "Band" }, 0.18)
+	elseif orn == "B" then -- a niche with a carved screen
+		for y = P.Mid - 2, P.Mid + 2 do
+			for u = mid - 1, mid + 1 do
+				if y < P.Mid + 2 or u == mid then f.stone("Screen", u, u, y, y, { Inset = (u + y) % 2 == 0 and 0.4 or 0.6 }) end
+			end
+		end
+		f.post("Trim", mid - 2, mid - 2, P.Mid - 2, P.Mid + 2, 1, 2, { Inset = 0.12 })
+		f.post("Trim", mid + 2, mid + 2, P.Mid - 2, P.Mid + 2, 1, 2, { Inset = 0.12 })
+		f.stone("Trim", mid - 1, mid + 1, P.Mid + 3, P.Mid + 3, { Inset = 0.08 })
+		f.stone("Trim", mid - 1, mid - 1, P.Mid + 2, P.Mid + 2, { Inset = 0.12 })
+		f.stone("Trim", mid + 1, mid + 1, P.Mid + 2, P.Mid + 2, { Inset = 0.12 })
+		f.stone("Hood", mid - 2, mid + 2, P.Mid - 3, P.Mid - 3, { Inset = 0 })
 	end
 	f.course("Base", 0, 2, 3, 5, { Inset = 0 })
 	f.course("Base", 2, 1, 3, 5, { Inset = 0.14 })
 	f.course("Trim", P.String, 1, 3, 5, { Inset = 0.12 })
-	for u = 2, f.B, 3 do f.stone("Cream", u, u + 1, P.Carry, P.Carry, { Inset = 0.04 }) end -- dentils
-	for u = 1, f.B, 3 do f.stone("Band", u, u, P.Carry, P.Carry, { Inset = 0.3 }) end
-	f.course("Cream", P.Carry, 1, 1, 1, { Inset = 0.04 })
-	f.course("Cornice", P.Band, 1, 3, 5, { Inset = 0 })
-	f.course("Wall", P.Walk, 1, 3, 5, { Inset = 0.05 })
 	f.fill("Wall", P.Low, P.High, COURSES, { 0.3, 0.34, 0.38 })
 end
 
-function Outside.Marble(f, what, P)
+function Body.Marble(f, what, at, orn)
+	local mid = (f.N - 1) // 2
 	local function pilaster(u) -- two flutes between gold
-		f.both("Trim", u, u + 1, P.Low, P.Low, { Inset = 0.02 })
-		f.both("Post", u, u, P.Low + 1, P.High - 1, { Inset = 0.1, Shade = 1 })
-		f.both("Post", u + 1, u + 1, P.Low + 1, P.High - 1, { Inset = 0.1, Shade = 1 })
-		f.both("Trim", u, u + 1, P.High, P.High, { Inset = 0.02 })
+		f.stone("Trim", u, u + 1, P.Low, P.Low, { Inset = 0.02 })
+		f.stone("Post", u, u, P.Low + 1, P.High - 1, { Inset = 0.1, Shade = 1 })
+		f.stone("Post", u + 1, u + 1, P.Low + 1, P.High - 1, { Inset = 0.1, Shade = 1 })
+		f.stone("Trim", u, u + 1, P.High, P.High, { Inset = 0.02 })
 	end
 	if what == "Wall" then
-		pilaster(2)
-		pilaster(f.N // 2 - 1)
-		diamond(f, 7, P.Mid, { "Trim", "Inlay", "Post", "Inlay" }, 0.16)
-	else
-		local a, b, y0, y1, ta, tb = opening(f, what)
+		local half = f.N // 2 - 1
+		for _, u in ipairs({ 2, half, f.N - 4 }) do
+			if not (u < f.A + 2 and f.A > 0 or u > f.B - 3 and f.B < f.N - 1) then pilaster(u) end
+		end
+		local u = (3 + half) // 2
+		diamond(f, u, P.Mid, { "Trim", "Inlay", "Post", "Inlay" }, 0.16)
+		diamond(f, f.N - 1 - u, P.Mid, { "Trim", "Inlay", "Post", "Inlay" }, 0.16)
+	elseif what ~= "Plain" then
+		local a, b, y0, y1, ta, tb = opening(f, what, at)
 		arch(f, a, b, what == "Door" and 0 or y0, y1, ta, tb, 0.05)
-		if what == "Window" then
-			f.stone("Hood", a - 2, (a + b) // 2, y0 - 1, y0 - 1, { Inset = 0 })
-			f.stone("Hood", (a + b) // 2 + 1, b + 2, y0 - 1, y0 - 1, { Inset = 0 })
+		if what ~= "Door" then
+			hood(f, a - 2, b + 2, y0 - 1)
 			panes(f, a, b, y0, y1, ta, tb)
-			diamond(f, 5, P.Mid, { "Trim", "Inlay", "Post" }, 0.16)
 		else
 			outerArch(f, "Post", a, b, y1, 0.02)
-			diamond(f, 4, P.Mid, { "Trim", "Inlay", "Post" }, 0.16)
 		end
+	elseif orn == "A" then
+		diamond(f, mid, P.Mid, { "Trim", "Inlay", "Post" }, 0.16)
+	elseif orn == "B" then
+		pilaster(mid)
 	end
 	f.course("Base", 0, 2, 3, 5, { Inset = 0 })
 	f.course("Trim", 2, 1, 4, 6, { Inset = 0.12 })
 	f.course("Post", P.String, 1, 3, 5, { Inset = 0.1 })
-	for u = 1, f.B, 4 do f.stone("Post", u, u + 1, P.Carry, P.Carry, { Inset = 0.06 }) end -- dentils
-	for u = 3, f.B, 4 do f.stone("Wall", u, u + 1, P.Carry, P.Carry, { Inset = 0.4 }) end
-	f.course("Wall", P.Carry, 1, 1, 1, { Inset = 0.4 })
-	f.course("Cornice", P.Band, 1, 4, 6, { Inset = 0 })
-	f.course("Post", P.Walk, 1, 3, 5, { Inset = 0.1 })
 	f.fill("Wall", P.Low, P.High, SLABS, { 0.3, 0.33, 0.36 })
 end
 
--- The corner of a room, two cubes wide on both sides: blocks that reach round it in turn, a thick post, or a column.
--- block(role, y0, y1, "X" | "Z" | "Both", inset, shade?): its long way; plain(role, y0, y1, "X" | "Z", inset) = the cube beside a short one
-local Corner = {
-	Stone = function(block, plain, P)
+-- Crown[style](f): rows 13 to 15, from f.A to f.B
+local Crown = {}
+-- what carries the band, every 3 cubes (on a facet of a round tower one on each side of its middle)
+local function brackets(f, role, wide, inset, first)
+	if f.N == 5 then
+		for _, u in ipairs({ 1, 3 }) do f.stone(role, u, u, P.Carry, P.Carry, { Inset = inset }) end
+	else
+		for u = first or 2, f.B, 3 do f.stone(role, u, min(u + wide - 1, f.B), P.Carry, P.Carry, { Inset = inset }) end
+	end
+end
+function Crown.Stone(f)
+	brackets(f, "Corbel", 2, 0.02)
+	f.course("Wall", P.Carry, 1, 1, 1, { Inset = 0.42, Shade = 4 })
+	f.course("Cornice", P.Band, 1, 3, 5, { Inset = 0 })
+	f.course("Wall", P.Walk, 1, 2, 4, { Inset = 0.06 })
+end
+function Crown.Timber(f)
+	brackets(f, "Corbel", 1, 0) -- the ends of the joists
+	f.course("Trim", P.Carry, 1, 2, 4, { Inset = 0.24 })
+	f.course("Plank", P.Band, 1, 2, 2, { Inset = 0.1 })
+	f.course("Trim", P.Walk, 1, 4, 6, { Inset = 0.02 })
+end
+function Crown.Sandstone(f)
+	brackets(f, "Cream", 2, 0.04) -- dentils
+	f.course("Band", P.Carry, 1, 1, 1, { Inset = 0.3 })
+	f.course("Cornice", P.Band, 1, 3, 5, { Inset = 0 })
+	f.course("Wall", P.Walk, 1, 3, 5, { Inset = 0.05 })
+end
+function Crown.Marble(f)
+	brackets(f, "Post", 2, 0.06) -- dentils
+	f.course("Wall", P.Carry, 1, 1, 1, { Inset = 0.4 })
+	f.course("Cornice", P.Band, 1, 4, 6, { Inset = 0 })
+	f.course("Post", P.Walk, 1, 3, 5, { Inset = 0.1 })
+end
+
+---------------------------------------------------------------- inside a room
+-- the inner cubes of a wall, rows 1 to 12: wainscot, a rail, plaster
+local RAIL = P.Low + 2
+local function inside(f, styleName, what, at)
+	local rand, lo, hi = f.L.Rand, f.A, f.B
+	if what ~= "Plain" then -- a wooden (or gold) frame round the opening
+		local a, b, y0, y1, ta, tb = openingOf(f, what, at)
+		for _, u in ipairs({ a - 1, b + 1 }) do f.stone("InnerBand", u, u, y0, y1, { Inset = 0 }) end
+		f.stone("InnerBand", a, ta - 1, y1, y1, { Inset = 0.04 })
+		f.stone("InnerBand", tb + 1, b, y1, y1, { Inset = 0.04 })
+		f.stone("InnerBand", a - 1, (a + b) // 2, y1 + 1, y1 + 1, { Inset = 0 })
+		f.stone("InnerBand", (a + b) // 2 + 1, b + 1, y1 + 1, y1 + 1, { Inset = 0 })
+		if what ~= "Door" then f.stone("InnerBand", a - 1, b + 1, y0 - 1, y0 - 1, { Inset = 0 }) end
+	end
+	local function panels(wide, high, inset) -- upright ones, wide cubes across
+		for u = lo, hi, wide do f.stone("InnerLow", u, min(u + wide - 1, hi), 1, high, { Inset = inset }) end
+	end
+	local mid = (lo + hi) // 2
+	if styleName == "Sandstone" then
+		for u = lo, hi, 2 do -- big tiles in two colours
+			for k = 0, 1 do f.stone(((u - lo) // 2 + k) % 2 == 0 and "InnerLow" or "InnerTile", u, min(u + 1, hi), 1 + 2 * k, 2 + 2 * k, { Inset = 0.08 }) end
+		end
+		f.course("InnerBand", RAIL, 1, 4, 6, { Inset = 0.04 })
+		f.course("InnerBand", P.String, 1, 4, 6, { Inset = 0.06 })
+	elseif styleName == "Marble" then
+		panels(2, RAIL - 1, 0.1)
+		f.course("InnerBand", RAIL, 1, 5, 7, { Inset = 0.04 })
+		if what == "Plain" and hi - lo >= 4 then f.stone("InnerLow", mid, mid + 1, RAIL + 1, P.String, { Inset = 0.06, Shade = 1 }) end -- white pilasters
+	elseif styleName == "Timber" then
+		for y = 1, RAIL - 1 do f.course("InnerLow", y, 1, 4, 7, { Inset = 0.08 }) end -- planks
+		f.course("InnerBand", RAIL, 1, 5, 7, { Inset = 0.03 })
+		if what == "Plain" and hi - lo >= 4 then f.stone("InnerBand", mid, mid, RAIL + 1, P.String, { Inset = 0.05 }) end
+	else
+		panels(2, RAIL - 2, 0.09) -- panelling with a frieze over it
+		f.course("InnerLow", RAIL - 1, 1, 4, 6, { Inset = 0.04 })
+		f.course("InnerBand", RAIL, 1, 5, 7, { Inset = 0.02 })
+		if what == "Plain" and hi - lo >= 5 then -- the stones show through where plaster fell off
+			local u = rand() < 0.5 and lo or hi - 2
+			f.stone("Patch", u, u + 1, RAIL + 3, RAIL + 3, { Inset = 0.16 })
+			f.stone("Patch", u + 1, u + 2, RAIL + 4, RAIL + 4, { Inset = 0.16 })
+		end
+	end
+	f.fill("Inner", 1, P.String, PANEL, { 0.12 })
+end
+-- the two rows under the ceiling
+local function cornice(f, styleName)
+	if styleName == "Sandstone" then
+		for u = f.A, f.B, 4 do f.stone((u - f.A) % 8 == 0 and "InnerLow" or "InnerTile", u, min(u + 3, f.B), P.Carry, P.Carry, { Inset = 0.1 }) end
+		f.course("InnerBand", P.Band, 1, 4, 6, { Inset = 0.03 })
+	else
+		f.course("InnerLow", P.Carry, 1, 4, 6, { Inset = styleName == "Marble" and 0.06 or 0.08 })
+		f.course("InnerBand", P.Band, 1, 5, 7, { Inset = 0.02 })
+	end
+end
+
+---------------------------------------------------------------- straight walls, two cubes thick
+CastleMasonry.WindowBay = { Stone = 8, Timber = 10, Sandstone = 8, Marble = 8 }
+
+function CastleMasonry.Bay(styleName: string, kind: string, wide: number, left: number?, right: number?, orn: string?, door: number?)
+	local walled = kind == "Walled"
+	local at = (kind == "Door" or walled) and left or kind == "Window" and (wide - OPEN.Window.Width) // 2 or 0
+	local L = new(styleName, ("Bay%s%d.%d.%d%s"):format(kind, wide, left or 0, right or 0, orn or ""))
+	L.away(-1, 0, 0, -1, P.String, 1)
+	L.away(wide, 0, 0, wide, P.String, 1)
+	L.away(0, P.Carry, 0, wide - 1, P.Carry, 1)
+	L.away(0, 0, 2, wide - 1, 0, 2) -- the floor
+	local f, g = Lay.Face(L, { N = wide }), Lay.Face(L, { N = wide, Z = 1, Out = BACK })
+	if walled then kind = "Door" end
+	f.Wide, g.Wide = door, door
+	Body[styleName](f, kind, at, orn)
+	inside(g, styleName, kind, at)
+	if walled then wallUp(L, f, g, at) end
+	-- the floor under it: it shows in a doorway
+	local a, b = at, at + (door or OPEN.Door.Width) - 1
+	if kind == "Door" then
+		L.stone("FloorEdge", a, 0, 1, (a + b) // 2, 0, 1, { Inset = 0.02, Out = UP, Show = true })
+		L.stone("FloorEdge", (a + b) // 2 + 1, 0, 1, b, 0, 1, { Inset = 0.02, Out = UP, Show = true })
+	end
+	L.stone("FloorEdge", 0, 0, 1, wide - 1, 0, 1, { Inset = 0.02, Out = UP, Show = true })
+	L.Plan = { X = wide > 8 and { wide // 2 } or {}, Z = {}, Rows = 7 }
+	return L
+end
+
+-- blocks that reach round the corner in turn, a thick post, or a column: block(role, y0, y1, "X" | "Z" | "Both", inset,
+-- shade?) = its long way; plain(role, y0, y1, "X" | "Z", inset) = the cube beside a short one
+local Quoins = {
+	Stone = function(block, plain)
 		local y, k = P.Low, 0
 		while y <= P.High do
 			local to = min(y + 1, P.High)
@@ -554,8 +512,8 @@ local Corner = {
 			y, k = to + 1, k + 1
 		end
 	end,
-	Timber = function(block, plain, P) block("Trim", P.Low, P.High, "Both", 0.03, 1) end,
-	Sandstone = function(block, plain, P)
+	Timber = function(block) block("Trim", P.Low, P.High, "Both", 0.03, 1) end,
+	Sandstone = function(block, plain)
 		local y, k = P.Low, 0
 		while y <= P.High do
 			local to, role = min(y + 1, P.High), k % 2 == 0 and "Wall" or "Base"
@@ -564,423 +522,1020 @@ local Corner = {
 			y, k = to + 1, k + 1
 		end
 	end,
-	Marble = function(block, plain, P)
+	Marble = function(block)
 		block("Trim", P.Low, P.Low, "Both", 0)
 		block("Post", P.Low + 1, P.High - 1, "Both", 0.06, 1)
 		block("Trim", P.High, P.High, "Both", 0)
 	end,
 }
-local function corner(L, styleName, P)
-	local around = WAYS.XMinus + WAYS.ZMinus
+-- foot and string course round a corner
+local CORNER_ROWS = {
+	Stone = { { 0, 1, "Base", 0 }, { 2, 2, "Base", 0.13 }, { P.String, P.String, "String", 0.12 } },
+	Timber = { { 0, 1, "Base", 0 }, { 2, 2, "Trim", 0.04 }, { P.String, P.String, "Trim", 0.08 } },
+	Sandstone = { { 0, 1, "Base", 0 }, { 2, 2, "Base", 0.14 }, { P.String, P.String, "Trim", 0.12 } },
+	Marble = { { 0, 1, "Base", 0 }, { 2, 2, "Trim", 0.12 }, { P.String, P.String, "Post", 0.1 } },
+}
+-- The dressed corner of a part: 2 x 2 cubes from (x, z) on, going on along sx and sz (1 or -1), as high as the walk.
+-- only = "X" or "Z": just the cubes in the row along that way (the others are laid with another look; the colours are the same)
+local TOPS = {
+	Stone = { { "Corbel", 0.02 }, { "Cornice", 0 }, { "Wall", 0.06 } }, Timber = { { "Trim", 0.02 }, { "Trim", 0.06 }, { "Trim", 0.02 } },
+	Sandstone = { { "Cream", 0.04 }, { "Cornice", 0 }, { "Wall", 0.05 } }, Marble = { { "Post", 0.06 }, { "Cornice", 0 }, { "Post", 0.1 } },
+}
+local function quoined(L, styleName: string, x: number, z: number, sx: number, sz: number, top: boolean?, only: string?)
+	local side, front = sx == 1 and LEFT or RIGHT, sz == 1 and FRONT or BACK
+	local function lay(role, x0, z0, x1, z1, y0, y1, o)
+		o.Shade, o.Tint = o.Shade or 1 + (y0 + (x1 ~= x0 and 1 or 0)) % L.colors(role), 0
+		if only == "X" then
+			if z0 ~= z then return end
+			z1 = z
+		elseif only == "Z" then
+			if z1 == z then return end
+			z0 = z1
+			o.Out = side
+		end
+		L.stone(role, x0, y0, z0, x1, y1, z1, o)
+	end
 	local function plain(role, y0, y1, way, inset, shade)
 		if way == "X" then
-			L.stone(role, 1, y0, 0, 1, y1, 0, { Inset = inset, Out = WAYS.ZMinus, Shade = shade })
+			lay(role, x + sx, z, x + sx, z, y0, y1, { Inset = inset, Out = front, Shade = shade })
 		else
-			L.stone(role, 0, y0, 1, 0, y1, 1, { Inset = inset, Out = WAYS.XMinus, Shade = shade })
+			lay(role, x, z + sz, x, z + sz, y0, y1, { Inset = inset, Out = side, Shade = shade })
 		end
 	end
 	local function block(role, y0, y1, way, inset, shade)
-		local o = { Inset = inset, Out = around, Shade = shade }
-		if way == "Z" then L.stone(role, 0, y0, 0, 0, y1, 1, o) else L.stone(role, 0, y0, 0, 1, y1, 0, o) end
+		local o = { Inset = inset, Out = side + front, Shade = shade }
+		if way == "Z" then lay(role, x, z, x, z + sz, y0, y1, o) else lay(role, x, z, x + sx, z, y0, y1, o) end
 		if way == "Both" then plain(role, y0, y1, "Z", inset, shade) end
 	end
-	Corner[styleName](block, plain, P)
+	Quoins[styleName](block, plain)
+	for k, r in ipairs(CORNER_ROWS[styleName]) do
+		block(r[3], r[1], r[2], k % 2 == 1 and "X" or "Z", r[4])
+		plain(r[3], r[1], r[2], k % 2 == 1 and "Z" or "X", r[4])
+	end
+	if top then
+		for k, t in ipairs(TOPS[styleName]) do lay(t[1], x, z, x, z, P.Carry + k - 1, P.Carry + k - 1, { Inset = t[2], Out = side + front }) end
+	end
 end
 
----------------------------------------------------------------- inside a room
--- the inner cubes of a side, from the floor to the ceiling: wainscot, a rail, plaster, a cornice
-local function inside(f, styleName, kind, P)
-	local rand, lo, hi = f.L.Rand, f.A, f.B
-	local rail, top = P.Low + 2, P.Band -- the rail; the row under the ceiling
-	-- a wooden (or gold) frame round the opening
-	local a, b, y0, y1, ta, tb = openingOf(kind, f.N)
-	f.both("InnerBand", a - 1, a - 1, y0, y1, { Inset = 0 })
-	f.both("InnerBand", a, ta - 1, y1, y1, { Inset = 0.04 })
-	f.stone("InnerBand", a - 1, (a + b) // 2, y1 + 1, y1 + 1, { Inset = 0 })
-	f.stone("InnerBand", (a + b) // 2 + 1, b + 1, y1 + 1, y1 + 1, { Inset = 0 })
-	if kind == "Window" then f.stone("InnerBand", a - 1, b + 1, y0 - 1, y0 - 1, { Inset = 0 }) end
-	local function panels(role, other, wide, high, inset) -- upright ones, wide cubes across
-		local n = 0
-		for u = lo, hi, wide do
-			n += 1
-			f.stone(n % 2 == 0 and other or role, u, min(u + wide - 1, hi), 1, high, { Inset = inset })
-		end
-	end
-	if styleName == "Sandstone" then
-		for u = lo, hi, 2 do -- big tiles in two colours
-			for k = 0, 1 do f.stone(((u - lo) // 2 + k) % 2 == 0 and "InnerLow" or "InnerTile", u, u + 1, 1 + 2 * k, 2 + 2 * k, { Inset = 0.08 }) end
-		end
-		f.course("InnerBand", rail, 1, 4, 6, { Inset = 0.04 })
-		f.course("InnerBand", top - 2, 1, 4, 6, { Inset = 0.06 })
-		for u = lo, hi, 4 do f.stone((u - lo) % 8 == 0 and "InnerLow" or "InnerTile", u, min(u + 3, hi), top - 1, top - 1, { Inset = 0.1 }) end
-		f.course("InnerBand", top, 1, 4, 6, { Inset = 0.03 })
-	elseif styleName == "Marble" then
-		panels("InnerLow", "InnerLow", 2, rail - 1, 0.1)
-		f.course("InnerBand", rail, 1, 5, 7, { Inset = 0.04 })
-		for _, u in ipairs({ 5 }) do f.both("InnerLow", u, u + 1, rail + 1, top - 2, { Inset = 0.06, Shade = 1 }) end -- white pilasters
-		f.course("InnerLow", top - 1, 1, 4, 6, { Inset = 0.06 })
-		f.course("InnerBand", top, 1, 5, 7, { Inset = 0.02 })
-	elseif styleName == "Timber" then
-		for y = 1, rail - 1 do f.course("InnerLow", y, 1, 4, 7, { Inset = 0.08 }) end -- planks
-		f.course("InnerBand", rail, 1, 5, 7, { Inset = 0.03 })
-		f.both("InnerBand", 5, 5, rail + 1, top - 2, { Inset = 0.05 })
-		f.course("InnerLow", top - 1, 1, 4, 7, { Inset = 0.08 })
-		f.course("InnerBand", top, 1, 5, 7, { Inset = 0.02 })
-	else
-		panels("InnerLow", "InnerLow", 2, rail - 2, 0.09) -- panelling with a frieze over it
-		f.course("InnerLow", rail - 1, 1, 4, 6, { Inset = 0.04 })
-		f.course("InnerBand", rail, 1, 5, 7, { Inset = 0.02 })
-		f.both("InnerBand", 5, 5, rail + 1, top - 2, { Inset = 0.05 })
-		for _, m in ipairs({ { 0, 3, 1 }, { 1, 4, 1 } }) do -- the stones show through where plaster fell off
-			local u = rand() < 0.5 and lo or hi - 2
-			f.stone("Patch", u + m[1], u + m[1] + m[3], rail + m[2], rail + m[2], { Inset = 0.16 })
-		end
-		f.course("InnerLow", top - 1, 1, 4, 6, { Inset = 0.08 })
-		f.course("InnerBand", top, 1, 5, 7, { Inset = 0.02 })
-	end
-	f.fill("Inner", 1, top, PANEL, { 0.12 })
+function CastleMasonry.Corner(styleName: string)
+	local L = new(styleName, "Corner")
+	L.away(2, 0, 0, 2, P.String, 1)
+	L.away(0, 0, 2, 1, P.String, 2)
+	L.away(0, P.Carry, 0, 1, P.Carry, 1)
+	quoined(L, styleName, 0, 0, 1, 1)
+	L.stone("InnerBand", 1, 0, 1, 1, P.String, 1, { Show = true }) -- a bead down the corner, where two walls meet
+	L.Plan = { X = {}, Z = {}, Rows = 7 }
+	return L
 end
 
----------------------------------------------------------------- a wall
-function CastleMasonry.Wall(styleName: string, variant: number, pause: (() -> ())?)
-	local L = newLay(styleName, "Wall" .. styleName .. variant)
-	local S = Data.Shapes.Wall
-	local nx, ny, nz = S.Cells[1], S.Cells[2], S.Cells[3]
-	local P = planOf(ny)
-	for _, side in ipairs({ 1, 3 }) do
-		Outside[styleName](newFace(L, nx, nz, side, "Wall"), "Wall", P)
-		if pause then pause() end
+-- One side of the ring under the walk, n cubes long: its left corner is its own, the last cube is the next side's
+function CastleMasonry.Crown(styleName: string, n: number)
+	local L = new(styleName, "Crown" .. n)
+	L.away(n - 1, P.Carry, 0, n - 1, P.Walk, 1)
+	L.away(n - 2, P.Carry, 1, n - 2, P.Walk, 1)
+	L.away(0, P.Carry, 1, 0, P.Walk, 1)
+	L.away(0, P.String, 0, n - 2, P.String, 1)
+	L.away(1, P.Walk, 1, n - 3, P.Walk, 1)
+	local f = Lay.Face(L, { N = n - 1 })
+	for k, t in ipairs(TOPS[styleName]) do -- a cube in the corner itself that faces both ways
+		L.stone(t[1], 0, P.Carry + k - 1, 0, 0, P.Carry + k - 1, 0, { Inset = t[2], Out = LEFT + FRONT })
 	end
-	-- the walk on top, boards or flags between the two rims
-	for z = 1, nz - 2 do
-		local x = 0
-		for _, w in ipairs(L.cut(nx, 4, 7)) do
-			L.stone("Deck", x, ny - 1, z, x + w - 1, ny - 1, z, { Inset = 0.06 + 0.03 * (z % 2), Out = WAYS.Up })
-			x += w
+	f.A = 1
+	Crown[styleName](f)
+	local g = Lay.Face(L, { N = n - 3, X = 1, Z = 1, Out = BACK })
+	g.stone("InnerBand", 0, 0, P.Carry, P.Band, { Show = true })
+	g.A = 1
+	cornice(g, styleName)
+	L.Plan = { X = { n // 3, 2 * n // 3 }, Z = {}, Rows = 16 }
+	return L
+end
+
+---------------------------------------------------------------- a round tower
+-- Sixteen flat sides, each a grid of its own turned to face outwards: five cubes wide, the outer ones cut to fit
+local ROUND = Data.Build.Shapes.TowerRound
+local RADIUS = ROUND.Cells[1] / 2 -- from its middle to a facet
+local FACETS = 16
+local EIGHTH = 2 * math.pi / FACETS
+local WIDE = 5
+CastleMasonry.Facets = FACETS
+
+local function facetWidth(depth: number): number -- of the facet's face that many cubes further in
+	return 2 * (RADIUS - depth) * math.tan(EIGHTH / 2)
+end
+-- how many cubes of a facet that many cubes further in has: five on the wall, less towards the point of the roof
+local function columnsAt(depth: number): number
+	local w = facetWidth(depth)
+	return w > 3.7 and 5 or w > 1.9 and 3 or 1
+end
+local function edgeOf(depth: number): (number, number, number)
+	local n = columnsAt(depth)
+	local first = (WIDE - n) // 2
+	return first, first + n - 1, (n - facetWidth(depth)) / 2
+end
+-- the grid of facet j: 0 = the middle of the front, then towards the right
+local facets = {}
+for j = -FACETS, FACETS do
+	local a = j * EIGHTH
+	local nx, nz = math.sin(a), -math.cos(a)
+	local tx, tz = math.cos(a), math.sin(a)
+	facets[j] = { X = RADIUS + nx * RADIUS - tx * WIDE / 2, Z = RADIUS + nz * RADIUS - tz * WIDE / 2, Yaw = -a, Edge = edgeOf }
+end
+CastleMasonry.FacetFrames = facets
+-- cells of facet j where the flat stretch of a side is (that side's middle is facet `at`); those at its very ends stay, inside its
+-- jambs, so that no daylight shows between the two
+local FLAT = Data.Build.FlatFace
+local function flatAway(L, j: number, at: number, y0: number, y1: number)
+	local info = facets[j - at]
+	local c, s = math.cos(info.Yaw), math.sin(info.Yaw)
+	for u = 0, WIDE - 1 do
+		for d = 0, 1 do
+			local x, z = u + 0.5, d + 0.5
+			local px, pz = info.X + x * c + z * s - RADIUS, info.Z - x * s + z * c
+			if math.abs(px) < FLAT / 2 - 0.6 and pz < RADIUS then L.away(u, y0, d, u, y1, d) end
 		end
 	end
-	-- rubble in between: you see it when the wall breaks open
-	for y = 0, ny - 2 do
-		for z = 1, nz - 2, 2 do
-			local x = 0
-			for _, w in ipairs(L.cut(nx, 2, 3)) do
-				L.stone("Fill", x, y, z, x + w - 1, y, z + 1, nil)
-				x += w
+end
+
+local function facet(L, styleName, j, what, orn)
+	local f, g = Lay.Face(L, { N = WIDE }), Lay.Face(L, { N = WIDE, Z = 1, Out = BACK })
+	f.Round = j
+	Body[styleName](f, what, 1, orn)
+	Crown[styleName](f)
+	inside(g, styleName, what, 1)
+	cornice(g, styleName)
+	L.stone("FloorEdge", 0, 0, 1, WIDE - 1, 0, 1, { Inset = 0.05, Out = UP, Show = true }) -- (lower than the floor that reaches into it)
+	L.stone("InnerBand", 0, P.Walk, 1, WIDE - 1, P.Walk, 1, { Inset = 0.02, Out = UP })
+end
+
+-- orn "Window", or what a Plain bay has
+function CastleMasonry.Facet(styleName: string, orn: string?)
+	local L = new(styleName, "Facet" .. (orn or ""))
+	L.Frame(1, facets[0])
+	if orn == "Window" then facet(L, styleName, 0, "Slim") else facet(L, styleName, 0, "Plain", orn) end
+	L.Plan = { X = {}, Z = {}, Rows = 7 }
+	return L
+end
+
+function CastleMasonry.Arc(styleName: string, left: boolean, right: boolean, orn: string?)
+	local L = new(styleName, "Arc" .. (orn or ""))
+	for j = 1, 3 do
+		L.Frame(j + 1, facets[j])
+		if left then flatAway(L, j, 0, 0, P.Walk) end
+		if right then flatAway(L, j, 4, 0, P.Walk) end
+		facet(L, styleName, j, "Plain", j == 2 and orn or nil)
+	end
+	L.Plan = { X = {}, Z = {}, Rows = 7 }
+	return L
+end
+
+function CastleMasonry.Flat(styleName: string, left: number?, walled: boolean?)
+	local L = new(styleName, "Flat" .. (left or ""))
+	L.away(0, 0, 2, FLAT - 1, 0, 2)
+	for k = 1, 2 do -- it stands out from the round wall: its ends are dressed too
+		local x, sx = k == 1 and 0 or FLAT - 1, k == 1 and 1 or -1
+		quoined(L, styleName, x, 0, sx, 1, false, "Z")
+		for n, t in ipairs(TOPS[styleName]) do L.stone(t[1], x, P.Carry + n - 1, 1, x, P.Carry + n - 1, 1, { Inset = t[2], Out = k == 1 and LEFT or RIGHT }) end
+	end
+	local f, g = Lay.Face(L, { N = FLAT }), Lay.Face(L, { N = FLAT, Z = 1, Out = BACK })
+	Body[styleName](f, left and "Door" or "Plain", left or 0, left == nil and "A" or nil)
+	Crown[styleName](f)
+	inside(g, styleName, left and "Door" or "Plain", left or 0)
+	cornice(g, styleName)
+	if left and walled then wallUp(L, f, g, left) end
+	L.stone("FloorEdge", 0, 0, 1, FLAT - 1, 0, 1, { Inset = 0.02, Out = UP, Show = true })
+	L.stone("InnerBand", 0, P.Walk, 1, FLAT - 1, P.Walk, 1, { Inset = 0.02, Out = UP })
+	L.Plan = { X = { FLAT // 2 }, Z = {}, Rows = 7 }
+	return L
+end
+
+---------------------------------------------------------------- floors, ceilings, ladders
+local HATCH = Data.Build.Hatch
+-- is the cell (x, z) part of a floor inside walls two cubes thick?
+local function insideOf(nx, nz, round: boolean?, slack: number)
+	if not round then return function(x, z) return x >= 2 - slack and z >= 2 - slack and x < nx - 2 + slack and z < nz - 2 + slack end end
+	-- (it reaches a little way into the round wall, between its facets)
+	local reach = RADIUS - 2 + 0.2
+	return function(x, z)
+		if x < 2 or z < 2 or x > nx - 3 or z > nz - 3 then return false end
+		local dx, dz = max(0, math.abs(x + 0.5 - RADIUS) - 0.5), max(0, math.abs(z + 0.5 - RADIUS) - 0.5)
+		return dx * dx + dz * dz < reach * reach
+	end
+end
+local function mask(L, y, nx, nz, inside)
+	for x = -1, nx do for z = -1, nz do if not inside(x, z) then L.hold(x, y, z, x, y, z) end end end
+end
+-- the holes for ladders in row y, with a rim along their open edges
+local function holes(L, y, list, inside, role, o)
+	for _, h in ipairs(list) do L.hold(h[1], y, h[2], h[1] + HATCH - 1, y, h[2] + HATCH - 1) end
+	for _, h in ipairs(list) do
+		local x0, z0, x1, z1 = h[1] - 1, h[2] - 1, h[1] + HATCH, h[2] + HATCH
+		for _, z in ipairs({ z0, z1 }) do
+			L.stone(role, x0, y, z, x0 + HATCH // 2, y, z, o)
+			L.stone(role, x0 + HATCH // 2 + 1, y, z, x1, y, z, o)
+		end
+		for _, x in ipairs({ x0, x1 }) do
+			L.stone(role, x, y, z0 + 1, x, y, z0 + HATCH // 2, o)
+			L.stone(role, x, y, z0 + HATCH // 2 + 1, x, y, z1 - 1, o)
+		end
+	end
+end
+local function thirds(n) return { n // 3, 2 * n // 3 } end
+
+-- Which board or tile lies where never depends on the holes (they are cut out of the finished floor), so only the sections with a
+-- hatch differ from those of the whole floor
+function CastleMasonry.Floor(styleName: string, nx: number, nz: number, list, round: boolean?)
+	local L = new(styleName, "Floor" .. nx .. (round and "Round" or ""))
+	local o = { Inset = 0.02, Out = UP }
+	local inside = insideOf(nx, nz, round, 0)
+	mask(L, 0, nx, nz, inside)
+	if not round then L.away(1, 0, 1, nx - 2, 0, 1) L.away(1, 0, nz - 2, nx - 2, 0, nz - 2) L.away(1, 0, 1, 1, 0, nz - 2) L.away(nx - 2, 0, 1, nx - 2, 0, nz - 2) end
+	holes(L, 0, list, inside, "FloorEdge", { Inset = 0.02, Out = UP, Shade = 1, Tint = 0 })
+	local random = Lay.Rng("Floor" .. styleName .. nx)
+	local shades = {}
+	local function shade(role) -- (its own random numbers: the same with and without a hole)
+		local n = L.colors(role)
+		local s = 1 + floor(random() * n)
+		if n > 1 and s == shades[role] then s = s % n + 1 end
+		shades[role] = s
+		return { Inset = 0.02, Out = UP, Shade = s, Tint = random() * 2 - 1 }
+	end
+	local function put(role, x0, z0, x1, z1)
+		L.stone(role, x0, 0, z0, x1, 0, z1, shade(role))
+	end
+	local k0 = round and 0 or 3
+	if not round then
+		for _, z in ipairs({ 2, nz - 3 }) do for x = 2, nx - 3, 4 do put("FloorEdge", x, z, min(x + 3, nx - 3), z) end end
+		for _, x in ipairs({ 2, nx - 3 }) do for z = 3, nz - 4, 4 do put("FloorEdge", x, z, x, min(z + 3, nz - 4)) end end
+	else -- a ring of dressed stones along the round wall
+		for x = 0, nx - 1 do
+			for z = 0, nz - 1 do
+				local dx, dz = x + 0.5 - nx / 2, z + 0.5 - nz / 2
+				if dx * dx + dz * dz > 8.6 * 8.6 and L.free(x, 0, z) then put("FloorEdge", x, z, x, z) end
 			end
 		end
-		if pause then pause() end
 	end
-	return L
-end
-
----------------------------------------------------------------- a room, in pieces
-local CELLS = ROOM.Cells
-local NX, NY, NZ = CELLS[1], CELLS[2], CELLS[3]
-assert(NX == NZ, "a room is square: its sides are one look, turned")
-
-function CastleMasonry.Side(styleName: string, kind: string, variant: number, pause: (() -> ())?)
-	local L = newLay(styleName, "Side" .. styleName .. kind .. variant)
-	local P, last = planOf(NY), NX - 1
-	local a, b = openingOf("Door", NX)
-	-- what is always there beside it: the next side's corner and the end of the one before; floor and ceiling over the inner
-	-- cubes (but for the sill in the middle, a door's or not); the floor behind the sill
-	L.away(last - 1, 0, 0, last, NY - 1, 1)
-	L.away(0, 0, 2, 1, NY - 1, 2)
-	L.away(1, 0, 1, a - 1, 0, 1)
-	L.away(b + 1, 0, 1, last - 2, 0, 1)
-	L.away(1, NY - 1, 1, last - 2, NY - 1, 1)
-	L.away(a, 0, 2, b, 0, 2)
-	corner(L, styleName, P)
-	L.stone("InnerBand", 1, 1, 1, 1, NY - 2, 1, { Show = true }) -- a bead down the corner, where two walls meet
-	Outside[styleName](newFace(L, NX, NZ, 1, "Side"), kind, P)
-	if pause then pause() end
-	inside(newFace(L, NX, NZ, 1, "Inside"), styleName, kind, P)
-	L.stone("FloorEdge", a, 0, 1, (a + b) // 2, 0, 1, { Inset = 0.02, Out = WAYS.Up })
-	L.stone("FloorEdge", (a + b) // 2 + 1, 0, 1, b, 0, 1, { Inset = 0.02, Out = WAYS.Up })
-	return L
-end
-
--- stones in a ring k cubes in from the walls, one row high
-local function border(L, y, k, role, least, most, o)
-	local x0, x1, z0, z1 = k, NX - 1 - k, k, NZ - 1 - k
-	for _, z in ipairs({ z0, z1 }) do
-		local x = x0
-		for _, w in ipairs(L.cut(x1 - x0 + 1, least, most)) do L.stone(role, x, y, z, x + w - 1, y, z, o) x += w end
-	end
-	for _, x in ipairs({ x0, x1 }) do
-		local z = z0 + 1
-		for _, w in ipairs(L.cut(z1 - z0 - 1, least, most)) do L.stone(role, x, y, z, x, y, z + w - 1, o) z += w end
-	end
-end
-
-local HATCH = ROOM.Hatch
-local LADDER_Z = NZ - 1 - ROOM.Thick
--- the hole for the ladder in row y, and a rim along its two open edges
-local function hole(L, y, role, o)
-	local x0, x1, z0, z1 = HATCH.X[1], HATCH.X[2], HATCH.Z[1], HATCH.Z[2]
-	L.hold(x0, y, z0, x1, y, z1)
-	L.stone(role, x0 - 1, y, z0 - 1, x0 - 1, y, z1, o)
-	L.stone(role, x0, y, z0 - 1, x1, y, z0 - 1, o)
-end
--- the ladder on the back wall, rows y0 to y1. Its rungs count from the floor, so the ladders of two storeys are one
-local function ladder(L, y0, y1)
-	local a, b = HATCH.Ladder[1], HATCH.Ladder[2]
-	local function piece(xa, xb, ya, yb, inset, shade) -- (shade: 1 = a rail's colour, 2 = a rung's)
-		for x = xa, xb do for y = ya, yb do L.At[keyOf(x, y, LADDER_Z)] = nil end end
-		L.stone("Ladder", xa, ya, LADDER_Z, xb, yb, LADDER_Z, { Inset = inset, Out = ALL, Shade = shade, Tint = 0 })
-	end
-	for _, x in ipairs({ a, b }) do
-		local y = y0
-		while y <= y1 do -- (in lengths, so that it breaks bit by bit)
-			local to = min(y1, y - y % 6 + 5)
-			piece(x, x, y, to, 0.18, 1)
-			y = to + 1
-		end
-	end
-	for y = y0, y1 do
-		if y % HATCH.Step == 0 then piece(a + 1, b - 1, y, y, 0.24, 2) end
-	end
-end
-
-function CastleMasonry.Floor(styleName: string, open: boolean)
-	local L = newLay(styleName, "Floor" .. styleName)
-	local a, b = openingOf("Door", NX)
-	local lx, lz = NX - 1, NZ - 1
-	-- what is always there: the outer ring, the sills of the four sides, the walls on the edge of the floor
-	for _, r in ipairs({ { 0, 0, lx, 0 }, { 0, lz, lx, lz }, { 0, 0, 0, lz }, { lx, 0, lx, lz }, { a, 1, b, 1 }, { a, lz - 1, b, lz - 1 }, { 1, a, 1, b }, { lx - 1, a, lx - 1, b } }) do
-		L.away(r[1], 0, r[2], r[3], 0, r[4])
-	end
-	for _, r in ipairs({ { 1, a - 1 }, { b + 1, lx - 1 } }) do -- (not in the middle: there may be a doorway)
-		for _, k in ipairs({ 1, lx - 1 }) do
-			L.away(r[1], 1, k, r[2], 1, k)
-			L.away(k, 1, r[1], k, 1, r[2])
-		end
-	end
-	local o = { Inset = 0.02, Out = WAYS.Up }
-	if open then
-		hole(L, 0, "FloorEdge", o)
-		ladder(L, 0, 0)
-	end
-	for _, r in ipairs({ { 1, a - 1 }, { b + 1, lx - 1 } }) do -- under the walls
-		L.stone("FloorEdge", r[1], 0, 1, r[2], 0, 1, o)
-		L.stone("FloorEdge", r[1], 0, lz - 1, r[2], 0, lz - 1, o)
-		local z0, z1 = max(r[1], 2), min(r[2], lz - 2)
-		L.stone("FloorEdge", 1, 0, z0, 1, 0, z1, o)
-		L.stone("FloorEdge", lx - 1, 0, z0, lx - 1, 0, z1, o)
-	end
-	border(L, 0, 2, "FloorEdge", 3, 5, o)
-	local x0, x1, z0, z1 = 3, NX - 4, 3, NZ - 4
+	local x0, x1, z0, z1 = k0, nx - 1 - k0, k0, nz - 1 - k0
 	if styleName == "Sandstone" then -- big tiles: a star in the middle, rings round it
-		local m = (NX - 1) / 2
+		local m = (nx - 1) / 2
 		for z = z0, z1, 2 do
 			for x = x0, x1, 2 do
 				local k = floor((math.abs(x + 0.5 - m) + math.abs(z + 0.5 - m)) / 2 + 0.5) % 4
-				L.stone(k == 0 and "FloorTile" or k == 2 and "FloorEdge" or "Floor", x, 0, z, x + 1, 0, z + 1, o)
+				put(k == 0 and "FloorTile" or k == 2 and "FloorEdge" or "Floor", x, z, min(x + 1, x1), min(z + 1, z1))
 			end
 		end
 	elseif styleName == "Marble" then
 		for z = z0, z1, 3 do
-			for x = x0, x1, 3 do
-				L.stone(((x - x0) // 3 + (z - z0) // 3) % 2 == 0 and "FloorTile" or "Floor", x, 0, z, x + 2, 0, z + 2, o)
-			end
+			for x = x0, x1, 3 do put(((x - x0) // 3 + (z - z0) // 3) % 2 == 0 and "FloorTile" or "Floor", x, z, min(x + 2, x1), min(z + 2, z1)) end
 		end
 	else
 		for z = z0, z1 do -- boards
 			local x = x0
-			for _, w in ipairs(L.cut(x1 - x0 + 1, 4, 7)) do L.stone("Floor", x, 0, z, x + w - 1, 0, z, o) x += w end
+			while x <= x1 do
+				local w = 4 + floor(random() * 4)
+				if x1 - (x + w - 1) < 3 then w = x1 - x + 1 end
+				put("Floor", x, z, x + w - 1, z)
+				x += w
+			end
 		end
 	end
+	L.Plan = { X = thirds(nx), Z = thirds(nz), Rows = 16 }
 	return L
 end
 
-function CastleMasonry.Ceiling(styleName: string, open: boolean)
-	local L = newLay(styleName, "Ceiling" .. styleName)
-	local lx, lz, y = NX - 1, NZ - 1, NY - 1
-	-- what is always there: the walk's rim round it, the walls under its edge (up to the hatch's floor, where the ladder is)
-	for _, r in ipairs({ { 0, 0, lx, 0 }, { 0, lz, lx, lz }, { 0, 0, 0, lz }, { lx, 0, lx, lz } }) do L.away(r[1], y, r[2], r[3], y, r[4]) end
-	for _, r in ipairs({ { 1, 1, lx - 1, 1 }, { 1, lz - 1, lx - 1, lz - 1 }, { 1, 1, 1, lz - 1 }, { lx - 1, 1, lx - 1, lz - 1 } }) do
-		L.away(r[1], y - 1, r[2], r[3], y - 1, r[4])
+CastleMasonry.Beams = { [24] = { 4, 9, 14, 19 }, [18] = { 5, 12 } } -- the cells along Z the ceiling's beams lie in, by its size
+
+function CastleMasonry.Ceiling(styleName: string, nx: number, nz: number, list, round: boolean?)
+	local L = new(styleName, "Ceiling" .. nx .. (round and "Round" or ""))
+	local y = P.Walk
+	local inside = insideOf(nx, nz, round, 1)
+	mask(L, y, nx, nz, inside)
+	if not round then -- the walk's rim round it, the walls under its edge
+		L.away(0, y, 0, nx - 1, y, 0) L.away(0, y, nz - 1, nx - 1, y, nz - 1) L.away(0, y, 0, 0, y, nz - 1) L.away(nx - 1, y, 0, nx - 1, y, nz - 1)
+		L.away(1, y - 1, 1, nx - 2, y - 1, 1) L.away(1, y - 1, nz - 2, nx - 2, y - 1, nz - 2)
+		L.away(1, y - 1, 1, 1, y - 1, nz - 2) L.away(nx - 2, y - 1, 1, nx - 2, y - 1, nz - 2)
 	end
-	local beam = { Inset = 0.06, Out = WAYS.Down, Shade = 1 }
-	local function along(z, x0, x1) -- a beam in two halves
-		local half = NX // 2
-		L.stone("Beam", x0, y - 1, z, min(half - 1, x1), y - 1, z, beam)
-		if x1 >= half then L.stone("Beam", half, y - 1, z, x1, y - 1, z, beam) end
+	-- the beams; one that a hatch cuts ends at a cross beam
+	local beam = { Inset = 0.06, Out = DOWN, Shade = 1, Tint = 0 }
+	local spanned = insideOf(nx, nz, round, 0)
+	local beams = CastleMasonry.Beams[nx]
+	local function cut(x, z)
+		for _, h in ipairs(list) do if x >= h[1] - 1 and x <= h[1] + HATCH and z >= h[2] and z < h[2] + HATCH then return h end end
+		return nil
 	end
-	if open then
-		L.away(HATCH.Ladder[1], 0, LADDER_Z, HATCH.Ladder[2], 0, LADDER_Z)
-		L.away(HATCH.Ladder[1], 1, lz - 1, HATCH.Ladder[2], y - 1, lz - 1)
-		hole(L, y, "FloorEdge", { Inset = 0.03, Out = WAYS.Up })
-		ladder(L, 1, y)
-		-- the beam it cuts ends at a cross beam
-		for _, z in ipairs(ROOM.Beams) do
-			local cut = z >= HATCH.Z[1] and z <= HATCH.Z[2]
-			along(z, 2, cut and HATCH.X[1] - 2 or NX - 3)
-			if cut then
-				local from = z
-				for _, other in ipairs(ROOM.Beams) do if other < HATCH.Z[1] then from = other + 1 end end
-				L.stone("Beam", HATCH.X[1] - 1, y - 1, from, HATCH.X[1] - 1, y - 1, NZ - 3, beam)
+	for _, z in ipairs(beams) do
+		local from
+		for x = 0, nx do
+			local free = x < nx and spanned(x, z) and not cut(x, z)
+			if free and not from then from = x end
+			if from and (not free or (x - from) >= 8) then
+				L.stone("Beam", from, y - 1, z, x - 1, y - 1, z, beam)
+				from = free and x or nil
 			end
 		end
-	else
-		for _, z in ipairs(ROOM.Beams) do along(z, 2, NX - 3) end
 	end
-	-- the ceiling, and the deck you walk on above it: boards, or flags two cubes deep
-	local deep = (styleName == "Sandstone" or styleName == "Marble") and 2 or 1
-	for z = 1, lz - 1, deep do
-		local x = 1
-		for _, w in ipairs(L.cut(NX - 2, 5, 8)) do
-			local o = { Inset = 0.06 + 0.03 * (z // deep % 2), Out = WAYS.Up }
-			-- (beside the hatch a board ends where it ends)
-			local from
-			for k = x, x + w do
-				local free = k < x + w and (L.free(k, y, z) or L.free(k, y, z + deep - 1))
-				if free and not from then from = k elseif not free and from then
-					L.stone("Deck", from, y, z, k - 1, y, z + deep - 1, o)
-					from = nil
-				end
+	for _, h in ipairs(list) do -- (from the beam before the hatch to the one behind it, or to the wall)
+		local hits = false
+		for _, z in ipairs(beams) do hits = hits or (z >= h[2] and z < h[2] + HATCH) end
+		if hits then
+			local a, b = h[2], h[2] + HATCH - 1
+			while spanned(h[1], a - 1) and not table.find(beams, a - 1) do a -= 1 end
+			while spanned(h[1], b + 1) and not table.find(beams, b + 1) do b += 1 end
+			for _, x in ipairs({ h[1] - 1, h[1] + HATCH }) do
+				if spanned(x, h[2]) then L.stone("Beam", x, y - 1, a, x, y - 1, b, beam) end
 			end
+		end
+	end
+	holes(L, y, list, inside, "FloorEdge", { Inset = 0.03, Out = UP, Shade = 1, Tint = 0 })
+	-- the ceiling, and the deck you walk on above it: boards, or flags two cubes deep
+	local random = Lay.Rng("Ceiling" .. styleName .. nx)
+	local deep = (styleName == "Sandstone" or styleName == "Marble") and 2 or 1
+	local colors, last = L.colors("Deck"), 0
+	for z = 0, nz - 1, deep do
+		local x = 0
+		while x < nx do
+			local w = min(5 + floor(random() * 4), nx - x)
+			if nx - x - w < 4 then w = nx - x end
+			local s = 1 + floor(random() * colors)
+			if s == last then s = s % colors + 1 end
+			last = s
+			L.stone("Deck", x, y, z, x + w - 1, y, min(z + deep - 1, nz - 1), { Inset = 0.06 + 0.03 * (z // deep % 2), Out = UP, Shade = s, Tint = random() * 2 - 1 })
 			x += w
 		end
 	end
+	L.Plan = { X = thirds(nx), Z = thirds(nz), Rows = 16 }
 	return L
 end
 
----------------------------------------------------------------- what is on top
--- all round the rim: spots = where a merlon starts and how wide it is
-local function battlements(L, styleName, nx, ny, nz, room)
-	local lx, lz = nx - 1, nz - 1
-	-- (a wall's go on in the next wall at the same steps)
-	local spots = room and { { 0, 3 }, { 5, 3 }, { nx // 2 - 2, 4 }, { nx - 8, 3 }, { nx - 3, 3 } } or { { 1, 4 }, { 7, 4 }, { nx - 11, 4 }, { nx - 5, 4 } }
-	local sides = room and { 1, 2, 3, 4 } or { 1, 3 }
-	for _, s in ipairs(sides) do
-		local n = (s == 1 or s == 3) and nx or nz
-		local first, last = 0, n - 1
-		if s == 2 or s == 4 then first, last = 1, n - 2 end -- (the corners belong to the front and the back)
-		local function rim(u0, u1, y0, y1, role, o)
-			u0, u1 = max(u0, first), min(u1, last)
-			if u0 > u1 then return end
-			local x0, z0, x1, z1
-			if s == 1 then x0, z0, x1, z1 = u0, 0, u1, 0 elseif s == 3 then x0, z0, x1, z1 = u0, lz, u1, lz
-			elseif s == 2 then x0, z0, x1, z1 = lx, u0, lx, u1 else x0, z0, x1, z1 = 0, u0, 0, u1 end
-			o.Out = o.Out or ALL
-			L.stone(role, x0, y0, z0, x1, y1, z1, o)
+-- The ladder in a hatch: its 6 x 6 cells, leaning on the back. from = its lowest row (0: a gate's), free = it stands in the middle.
+-- Its rungs count from the floor, so the ladders of two storeys are one; its top stands in the hole of the room above
+function CastleMasonry.Ladder(styleName: string, from: number, free: boolean?)
+	local L = new(styleName, "Ladder")
+	local z, a, b = free and 2 or HATCH - 1, 1, HATCH - 2
+	local function piece(xa, xb, ya, yb, inset, shade) -- (shade: 1 = a rail's colour, 2 = a rung's)
+		L.stone("Ladder", xa, ya, z, xb, yb, z, { Inset = inset, Out = ALL, Shade = shade, Tint = 0 })
+	end
+	for _, x in ipairs({ a, b }) do
+		local y = from
+		while y <= ROWS do -- (in lengths, so that it breaks bit by bit)
+			local to = min(ROWS, y - y % 6 + 5)
+			piece(x, x, y, to, 0.18, 1)
+			y = to + 1
 		end
-		local function low(role, least, most, o) -- a course all along
-			local u = first
-			for _, w in ipairs(L.cut(last - first + 1, least, most)) do
-				rim(u, u + w - 1, ny, ny, role, { Inset = o.Inset, Low = o.Low, Out = SIDEWAYS })
-				u += w
-			end
+	end
+	for y = from, ROWS do
+		if y % 2 == 0 then piece(a + 1, b - 1, y, y, 0.24, 2) end
+	end
+	L.Plan = { X = {}, Z = {}, Rows = 32 }
+	return L
+end
+
+---------------------------------------------------------------- battlements
+-- A run of them along the front, `long` cubes. place(u) = where cube u is in the six cubes that repeat, so that runs, corners and the
+-- walls beside them go on in the same steps. put(role, u0, u1, y0, y1, o)
+local function teeth(styleName, long, place, put, cut)
+	local y = ROWS
+	local function runs(from, to, fn) -- the stretches of cubes with from <= place <= to
+		local u = 0
+		while u < long do
+			local w = 0
+			while u + w < long and place(u + w) >= from and place(u + w) <= to do w += 1 end
+			if w > 0 then fn(u, u + w - 1) end
+			u += max(w, 1)
 		end
-		if styleName == "Sandstone" then
-			-- a low wall with stepped teeth on it
-			low("Merlon", 3, 5, { Inset = 0.08 })
-			for _, p in ipairs(spots) do
-				local u, w = p[1], p[2]
-				rim(u, u + w - 1, ny + 1, ny + 1, "Merlon", { Inset = 0.08 })
-				if room and u == 0 then rim(0, 1, ny + 2, ny + 2, "Cap", { Inset = 0.08 })
-				elseif room and u + w == n then rim(n - 2, n - 1, ny + 2, ny + 2, "Cap", { Inset = 0.08 })
-				elseif w == 3 then rim(u + 1, u + 1, ny + 2, ny + 2, "Cap", { Inset = 0.08 })
-				else rim(u + 1, u + 2, ny + 2, ny + 2, "Cap", { Inset = 0.08 }) end
-			end
-		elseif styleName == "Marble" then
-			-- a balustrade: posts with a gold ball, balusters, a rail
-			local posts = room and { 0, nx // 2 - 1, n - 2 } or { 2, nx // 2 - 1, n - 4 }
-			for _, u in ipairs(posts) do
-				rim(u, u + 1, ny, ny + 1, "Merlon", { Inset = 0.03 })
-				rim(u, u + 1, ny + 2, ny + 2, "Finial", { Inset = 0.16 })
-			end
-			local function open(k, y)
-				local x, z = k, 0
-				if s == 2 then x, z = lx, k elseif s == 3 then x, z = k, lz elseif s == 4 then x, z = 0, k end
-				return k >= first and k <= last and L.free(x, y, z)
-			end
-			local u = first
-			while u <= last do
-				local w = 0
-				while open(u + w, ny + 1) do w += 1 end
-				if w > 0 then
-					local from = u == 0 and 1 or u + w > n - 1 and 0 or 1 -- (every other cube, beginning away from the post)
-					for k = from, w - 1, 2 do rim(u + k, u + k, ny, ny, "Rail", { Inset = 0.16, Out = SIDEWAYS }) end
-					local at = u
-					for _, k in ipairs(L.cut(w, 3, 6)) do rim(at, at + k - 1, ny + 1, ny + 1, "Rail", { Inset = 0.06, Low = true }) at += k end
-				end
-				u += max(w, 1)
-			end
-		elseif styleName == "Timber" then
-			for _, p in ipairs(spots) do -- boards, the ones in the middle taller
-				for k = 0, p[2] - 1 do
-					local tall = p[2] == 4 and (k == 1 or k == 2) or p[2] == 3 and (room and p[1] == 0 and k == 0 or room and p[1] + 3 == n and k == 2 or p[1] > 0 and p[1] + 3 < n and k == 1)
-					rim(p[1] + k, p[1] + k, ny, ny + (tall and 2 or 1), "Merlon", { Inset = 0.1 })
-				end
-			end
-			low("Trim", 4, 6, { Inset = 0.2, Low = true }) -- a rail between them
-		else
-			for _, p in ipairs(spots) do
-				rim(p[1], p[1] + p[2] - 1, ny, ny + 1, "Merlon", { Inset = 0.1 })
-				rim(p[1], p[1] + p[2] - 1, ny + 2, ny + 2, "Cap", { Inset = 0, Low = true })
-			end
-			low("Merlon", 2, 3, { Inset = 0.16, Low = true })
+	end
+	local function low(role, least, most, o)
+		local u = 0
+		for _, w in ipairs(cut(long, least, most)) do
+			put(role, u, u + w - 1, y, y, o)
+			u += w
 		end
+	end
+	if styleName == "Sandstone" then -- a low wall with stepped teeth on it
+		low("Merlon", 3, 5, { Inset = 0.08, Out = SIDEWAYS })
+		runs(1, 4, function(a, b) put("Merlon", a, b, y + 1, y + 1, { Inset = 0.08, Out = ALL }) end)
+		runs(2, 3, function(a, b) put("Cap", a, b, y + 2, y + 2, { Inset = 0.08, Out = ALL }) end)
+	elseif styleName == "Marble" then -- a balustrade: posts with a gold ball, balusters, a rail
+		runs(2, 3, function(a, b)
+			put("Merlon", a, b, y, y + 1, { Inset = 0.03, Out = ALL })
+			put("Finial", a, b, y + 2, y + 2, { Inset = 0.16, Out = ALL })
+		end)
+		for _, m in ipairs({ 0, 5 }) do runs(m, m, function(a, b) put("Rail", a, b, y, y, { Inset = 0.16, Out = SIDEWAYS }) end) end
+		for _, m in ipairs({ { 0, 1 }, { 4, 5 } }) do
+			runs(m[1], m[2], function(a, b) put("Rail", a, b, y + 1, y + 1, { Inset = 0.06, Out = SIDEWAYS, Low = true }) end)
+		end
+	elseif styleName == "Timber" then -- boards, the ones in the middle taller, a rail between them
+		for m = 1, 4 do runs(m, m, function(a, b) put("Merlon", a, b, y, y + ((m == 2 or m == 3) and 2 or 1), { Inset = 0.1, Out = ALL }) end) end
+		low("Trim", 4, 6, { Inset = 0.2, Low = true, Out = SIDEWAYS })
+	else
+		runs(1, 4, function(a, b)
+			put("Merlon", a, b, y, y + 1, { Inset = 0.1, Out = ALL })
+			put("Cap", a, b, y + 2, y + 2, { Inset = 0, Low = true, Out = ALL })
+		end)
+		low("Merlon", 2, 3, { Inset = 0.16, Low = true, Out = SIDEWAYS })
 	end
 end
 
--- Rings of tiles, each a cube further in and a cube higher. The lowest lies on the wall and sticks out Eave cubes past it.
-local function pointed(L, nx, ny, nz)
-	local e = Data.Eave
-	local rand = L.Rand
+function CastleMasonry.Rim(styleName: string, long: number, phase: number)
+	local L = new(styleName, "Rim" .. long .. "." .. phase)
+	L.away(-1, ROWS, 0, -1, ROWS + 2, 0) -- (a tooth goes on into the next run without a gap)
+	L.away(long, ROWS, 0, long, ROWS + 2, 0)
+	teeth(styleName, long, function(u) return (u + phase) % 6 end, function(role, u0, u1, y0, y1, o) L.stone(role, u0, y0, 0, u1, y1, 0, o) end, L.cut)
+	L.Plan = { X = long > 12 and { 6, 12, 18 } or { 6 }, Z = {}, Rows = 6 }
+	L.Top = true
+	return L
+end
+
+-- the corner of a rim, three cubes each way; the runs beside it begin with phase 3
+function CastleMasonry.RimCorner(styleName: string)
+	local L = new(styleName, "RimCorner")
+	local y = ROWS
+	L.away(3, y, 0, 3, y + 2, 0)
+	L.away(0, y, 3, 0, y + 2, 3)
+	local function around(role, y0, y1, o) -- in two stones
+		L.stone(role, 0, y0, 0, 2, y1, 0, o)
+		L.stone(role, 0, y0, 1, 0, y1, 2, o)
+	end
+	if styleName == "Sandstone" then
+		around("Merlon", y, y + 1, { Inset = 0.08, Out = ALL })
+		L.stone("Cap", 0, y + 2, 0, 1, y + 2, 0, { Inset = 0.08, Out = ALL })
+		L.stone("Cap", 0, y + 2, 1, 0, y + 2, 1, { Inset = 0.08, Out = ALL })
+	elseif styleName == "Marble" then
+		L.stone("Merlon", 0, y, 0, 1, y + 1, 1, { Inset = 0.03, Out = ALL })
+		L.stone("Finial", 0, y + 2, 0, 1, y + 2, 1, { Inset = 0.16, Out = ALL })
+		L.stone("Rail", 2, y, 0, 2, y, 0, { Inset = 0.16, Out = SIDEWAYS })
+		L.stone("Rail", 0, y, 2, 0, y, 2, { Inset = 0.16, Out = SIDEWAYS })
+		L.stone("Rail", 2, y + 1, 0, 2, y + 1, 0, { Inset = 0.06, Out = SIDEWAYS, Low = true })
+		L.stone("Rail", 0, y + 1, 2, 0, y + 1, 2, { Inset = 0.06, Out = SIDEWAYS, Low = true })
+	elseif styleName == "Timber" then
+		L.stone("Trim", 0, y, 0, 0, y + 2, 0, { Inset = 0.03, Out = ALL, Shade = 1 })
+		for k = 1, 2 do
+			L.stone("Merlon", k, y, 0, k, y + 1, 0, { Inset = 0.1, Out = ALL })
+			L.stone("Merlon", 0, y, k, 0, y + 1, k, { Inset = 0.1, Out = ALL })
+		end
+	else
+		around("Merlon", y, y + 1, { Inset = 0.1, Out = ALL })
+		around("Cap", y + 2, y + 2, { Inset = 0, Low = true, Out = ALL })
+	end
+	L.Plan = { X = {}, Z = {}, Rows = 6 }
+	L.Top = true
+	return L
+end
+
+-- those of one facet of a round tower (k = 0 to 3 in its quarter): a tooth on every one
+local ON_FACET = { [0] = 0, 1, 2, 4, 5 } -- (five cubes: one of the middle two is missing)
+function CastleMasonry.RimRound(styleName: string, k: number)
+	local L = new(styleName, "RimRound" .. k)
+	L.Frame(k + 1, facets[k])
+	teeth(styleName, WIDE, function(u) return ON_FACET[u] end, function(role, u0, u1, y0, y1, o) L.stone(role, u0, y0, 0, u1, y1, 0, o) end, L.cut)
+	L.Plan = { X = {}, Z = {}, Rows = 6 }
+	L.Top = true
+	return L
+end
+
+---------------------------------------------------------------- roofs
+-- Rings of tiles, each a cube further in and a cube higher, over a part nx by nz. Its lowest rows, k = 0, lie on the wall; what
+-- sticks out over it are the eaves (Eave, EaveCorner), which a side may do without
+local function tiles(L, role, from, to, offset, insets, wide, fn)
+	local shades = L.colors(role)
+	local at, first, tile = from, true, offset
+	while at <= to do
+		local w = min(first and offset or wide, to - at + 1)
+		first = false
+		tile += 1
+		local shade = L.Rand() < 0.14 and shades or tile % 2 + 1
+		fn(at, at + w - 1, { Shade = min(shade, shades), Inset = insets[tile % #insets + 1], Out = ALL })
+		at += w
+	end
+end
+
+function CastleMasonry.Roof(styleName: string, nx: number, nz: number)
+	local L = new(styleName, ("Roof%dx%d"):format(nx, nz))
 	local function ring(k, y, role, offset, insets, wide)
 		local x0, x1, z0, z1 = k, nx - 1 - k, k, nz - 1 - k
-		local function edge(x, z) L.stone("RoofEdge", x, y, z, x, y, z, { Inset = 0, Out = ALL }) end
-		if role == "Roof" then
-			edge(x0, z0) edge(x1, z0) edge(x0, z1) edge(x1, z1)
-		end
-		local shades = L.colors(role)
-		local function row(fixed, alongX, from, to)
-			local at, first, tile = from, true, offset
-			while at <= to do
-				local w = min(first and offset or wide, to - at + 1)
-				first = false
-				tile += 1
-				local shade = rand() < 0.14 and shades or tile % 2 + 1
-				local o = { Shade = min(shade, shades), Inset = insets[tile % #insets + 1], Out = ALL }
-				if alongX then L.stone(role, at, y, fixed, at + w - 1, y, fixed, o) else L.stone(role, fixed, y, at, fixed, y, at + w - 1, o) end
-				at += w
-			end
-		end
 		local c = role == "Roof" and 1 or 0
-		row(z0, true, x0 + c, x1 - c)
-		row(z1, true, x0 + c, x1 - c)
-		row(x0, false, z0 + 1, z1 - 1)
-		row(x1, false, z0 + 1, z1 - 1)
+		if c == 1 then
+			for _, x in ipairs({ x0, x1 }) do for _, z in ipairs({ z0, z1 }) do L.stone("RoofEdge", x, y, z, x, y, z, { Inset = 0, Out = ALL }) end end
+		end
+		for _, z in ipairs({ z0, z1 }) do tiles(L, role, x0 + c, x1 - c, offset, insets, wide, function(a, b, o) L.stone(role, a, y, z, b, y, z, o) end) end
+		for _, x in ipairs({ x0, x1 }) do tiles(L, role, z0 + 1, z1 - 1, offset, insets, wide, function(a, b, o) L.stone(role, x, y, a, x, y, b, o) end) end
 	end
-	-- the eaves: a board all round, and what lies behind it as far as the wall
-	ring(-e, ny, "Eave", 4, { 0 }, 6)
-	for k = 1 - e, 0 do ring(k, ny, "Eave", 3 + 2 * (k % 2), { 0.1 }, 7) end
-	local i = 0
+	ring(0, ROWS, "Eave", 3, { 0.02 }, 7)
+	ring(0, ROWS + 1, "Eave", 5, { 0.05 }, 7)
+	local k = 0
 	while true do
-		local k, y = i - e + 1, ny + 1 + i
-		if k * 2 >= nx - 2 then
-			L.stone("RoofEdge", k, y, k, nx - 1 - k, y, nz - 1 - k, { Inset = 0, Out = ALL })
-			L.stone("Finial", nx // 2 - 1, y + 1, nz // 2 - 1, nx // 2, y + 1, nz // 2, { Inset = 0.3, Out = ALL })
-			L.stone("Finial", nx // 2 - 1, y + 2, nz // 2 - 1, nx // 2, y + 2, nz // 2, { Inset = 0.52, Out = ALL })
+		local y = ROWS + 2 + k
+		if k * 2 >= min(nx, nz) - 2 then
+			local a, b, c, d = k, nx - 1 - k, k, nz - 1 - k
+			L.stone("RoofEdge", a, y, c, b, y, d, { Inset = 0, Out = ALL })
+			-- a gold point on top, one at each end of a ridge
+			local ends = b - a > 3 and { { a, a + 1 }, { b - 1, b } } or { { nx // 2 - 1, nx // 2 } }
+			if d - c > 3 then ends = { { nx // 2 - 1, nx // 2 } } end
+			for _, e in ipairs(ends) do
+				L.stone("Finial", e[1], y + 1, nz // 2 - 1, e[2], y + 1, nz // 2, { Inset = 0.3, Out = ALL })
+				L.stone("Finial", e[1], y + 2, nz // 2 - 1, e[2], y + 2, nz // 2, { Inset = 0.52, Out = ALL })
+			end
 			break
 		end
-		ring(k, y, "Roof", 1 + (i * 2 + i // 2) % 4, { 0, 0.09 }, 4)
-		i += 1
+		ring(k, y, "Roof", 1 + ((k + 1) * 2 + (k + 1) // 2) % 4, { 0, 0.09 }, 4)
+		k += 1
 	end
+	L.Plan = { X = nx > 18 and { 8, 16 } or { 6, 12 }, Z = nz > 18 and { 8, 16 } or nz > 12 and { 6, 12 } or { 6 }, Rows = 6 }
+	L.Top = true
+	return L
 end
 
-function CastleMasonry.Top(shape: string, styleName: string, roof: string)
-	local L = newLay(styleName, shape .. styleName .. roof)
-	local S = Data.Shapes[shape]
-	local nx, ny, nz = S.Cells[1], S.Cells[2], S.Cells[3]
-	if roof == "Pointed" and S.Hollow then
-		pointed(L, nx, ny, nz)
-	else
-		battlements(L, styleName, nx, ny, nz, S.Hollow)
+-- along a side n long: a board, what lies behind it as far as the wall, the lowest row of tiles
+function CastleMasonry.Eave(styleName: string, n: number)
+	local L = new(styleName, "Eave" .. n)
+	L.away(0, ROWS, 0, n - 1, ROWS + 1, 0)
+	tiles(L, "Eave", 0, n - 1, 4, { 0 }, 6, function(a, b, o) L.stone("Eave", a, ROWS, -2, b, ROWS, -2, o) end)
+	tiles(L, "Eave", 0, n - 1, 5, { 0.12 }, 7, function(a, b, o) L.stone("Eave", a, ROWS, -1, b, ROWS, -1, o) end)
+	tiles(L, "Roof", 0, n - 1, 1, { 0, 0.09 }, 4, function(a, b, o) L.stone("Roof", a, ROWS + 1, -1, b, ROWS + 1, -1, o) end)
+	L.Plan = { X = thirds(n), Z = {}, Rows = 6 }
+	L.Top = true
+	return L
+end
+function CastleMasonry.EaveCorner(styleName: string)
+	local L = new(styleName, "EaveCorner")
+	L.stone("Eave", -2, ROWS, -2, -1, ROWS, -2, { Inset = 0, Out = ALL, Shade = 1 })
+	L.stone("Eave", -2, ROWS, -1, -1, ROWS, -1, { Inset = 0, Out = ALL, Shade = 1 })
+	L.stone("RoofEdge", -1, ROWS + 1, -1, -1, ROWS + 1, -1, { Inset = 0, Out = ALL })
+	L.Plan = { X = {}, Z = {}, Rows = 6 }
+	L.Top = true
+	return L
+end
+
+-- The roof of a round tower: a quarter of a cone
+function CastleMasonry.Cone(styleName: string)
+	local L = new(styleName, "Cone")
+	for j = 0, 3 do
+		L.Frame(j + 1, facets[j])
+		L.stone("Eave", 0, ROWS, 0, WIDE - 1, ROWS, 0, { Inset = 0.02, Out = ALL })
+		L.stone("Eave", 0, ROWS + 1, 0, WIDE - 1, ROWS + 1, 0, { Inset = 0.13, Out = ALL }) -- (behind the lap of the first tiles)
+		for k = 0, RADIUS - 2 do
+			-- (steeper towards the point: two rows for a cube there)
+			local n = columnsAt(k)
+			local a, b = (WIDE - n) // 2, (WIDE - n) // 2 + n - 1
+			local y = ROWS + 2 + k + max(0, k - 5)
+			local y1 = k >= 5 and y + 1 or y
+			local shade = (k + j) % 2 + 1
+			local rib = k % 4 == 3
+			-- (tiles lie higher and lower, never further back: one would look in between two steps)
+			local out = UP + LEFT + RIGHT
+			if n == 5 and not rib then
+				local at = a + 1 + (k + j) % 3
+				L.stone("Roof", a, y, k, at, y1, k, { Shade = shade, Inset = 0, Out = out })
+				L.stone("Roof", at + 1, y, k, b, y1, k, { Shade = 3 - shade, Inset = 0.09, Out = out })
+			else
+				L.stone(rib and "RoofEdge" or "Roof", a, y, k, b, y1, k, { Shade = rib and 1 or shade, Inset = 0, Out = out })
+			end
+		end
 	end
+	L.Frame(0)
+	local top = ROWS + 2 + (RADIUS - 1) + (RADIUS - 6)
+	local c = RADIUS -- the point: a quarter of it
+	L.stone("RoofEdge", c, top - 1, c - 1, c, top, c - 1, { Inset = 0, Out = RIGHT + FRONT + UP })
+	L.stone("Finial", c, top + 1, c - 1, c, top + 1, c - 1, { Inset = 0.1, Out = RIGHT + FRONT + UP })
+	L.stone("Finial", c, top + 2, c - 1, c, top + 3, c - 1, { Inset = 0.3, Out = RIGHT + FRONT + UP })
+	L.away(c - 1, top - 1, c - 1, c - 1, top + 3, c - 1)
+	L.away(c, top - 1, c, c, top + 3, c)
+	L.Plan = { X = {}, Z = {}, Rows = 8 }
+	L.Top = true
+	return L
+end
+function CastleMasonry.ConeEave(styleName: string, only: number?)
+	local L = new(styleName, "ConeEave")
+	for j = only or 0, only or 3 do
+		L.Frame(j + 1, facets[j])
+		L.away(0, ROWS, 0, WIDE - 1, ROWS + 1, 0)
+		L.stone("Eave", 0, ROWS, -2, WIDE - 1, ROWS, -2, { Inset = 0, Out = ALL, Shade = 1 })
+		L.stone("Eave", 0, ROWS, -1, WIDE - 1, ROWS, -1, { Inset = 0.12, Out = ALL, Shade = 1 })
+		L.stone("Roof", 0, ROWS + 1, -1, 2, ROWS + 1, -1, { Inset = 0, Out = ALL, Shade = 1 + j % 2 })
+		L.stone("Roof", 3, ROWS + 1, -1, WIDE - 1, ROWS + 1, -1, { Inset = 0.09, Out = ALL, Shade = 2 - j % 2 })
+	end
+	L.Plan = { X = {}, Z = {}, Rows = 6 }
+	L.Top = true
+	return L
+end
+
+---------------------------------------------------------------- solid parts: walls, stairs, bridges
+-- what nobody sees until it breaks: big stones in all cells of a box that are still free
+local function filled(L, x0, x1, y0, y1, z0, z1)
+	for y = y0, y1, 2 do
+		for z = z0, z1, 2 do
+			local x = x0
+			while x <= x1 do
+				local w = min(3 + floor(L.Rand() * 2), x1 - x + 1)
+				-- (at an end where a part joins they are drawn: that one may be down)
+				L.stone("Fill", x, y, z, x + w - 1, min(y + 1, y1), min(z + 1, z1), { Show = L.isAway(x - 1, y, z) or L.isAway(x + w, y, z) })
+				x += w
+			end
+		end
+	end
+end
+-- the walk on top: boards or flags across it
+local function walk(L, x0, x1, z0, z1, y, back)
+	local wide = (L.StyleName == "Sandstone" or L.StyleName == "Marble") and 3 or 1
+	local colors, last, n = L.colors("Deck"), 0, 0
+	for x = x0, x1, wide do
+		local s = 1 + floor(L.Rand() * colors)
+		if s == last then s = s % colors + 1 end
+		last, n = s, n + 1
+		L.stone("Deck", x, y, z0, min(x + wide - 1, x1), y, z1, { Inset = (back or 0.06) + 0.03 * (n % 2), Out = UP, Shade = s })
+	end
+end
+-- one end of a solid part that stands free: dressed corners, a narrow face between them
+local function freeEnd(L, styleName, k, nx, nz)
+	local x, sx = k == 1 and 0 or nx - 1, k == 1 and 1 or -1
+	quoined(L, styleName, x, 0, sx, 1, true)
+	quoined(L, styleName, x, nz - 1, sx, -1, true)
+	local f = Lay.Face(L, { N = nz, X = x, Look = k == 1 and "Left" or "Right" })
+	Body[styleName](f, "Plain", 0)
+	Crown[styleName](f)
+end
+
+local WALL = Data.Build.Shapes.Wall.Cells
+function CastleMasonry.Wall(styleName: string, variant: number, freeLeft: boolean?, freeRight: boolean?, pause: (() -> ())?)
+	local orn = variant % 2 == 0 and "A" or "B"
+	local L = new(styleName, "Wall" .. orn)
+	local nx, nz = WALL[1], WALL[3]
+	if freeLeft then freeEnd(L, styleName, 1, nx, nz) else L.away(-1, 0, 0, -1, P.Walk, nz - 1) end
+	if freeRight then freeEnd(L, styleName, 2, nx, nz) else L.away(nx, 0, 0, nx, P.Walk, nz - 1) end
+	for _, look in ipairs({ "Front", "Back" }) do
+		local f = Lay.Face(L, { N = nx, Z = look == "Back" and nz - 1 or 0, Look = look })
+		f.A, f.B = freeLeft and 2 or 0, freeRight and nx - 3 or nx - 1
+		Body[styleName](f, "Wall", 0, orn)
+		f.A, f.B = freeLeft and 1 or 0, freeRight and nx - 2 or nx - 1
+		Crown[styleName](f)
+		if pause then pause() end
+	end
+	filled(L, 0, nx - 1, 0, P.Band, 1, nz - 2)
+	walk(L, 0, nx - 1, 1, nz - 2, P.Walk)
+	L.Plan = { X = { 6, 12, 18 }, Z = {}, Rows = 6 }
+	return L
+end
+
+-- The slanted wall: a straight one in a grid turned by 45 degrees, between two dressed piers that lie straight and meet the next parts
+local SLANT = Data.Build.Shapes.SlantWall
+local LONG, DEEP, R = 28, 7, math.sqrt(0.5)
+local SLANTED = FACETS + 1 -- the number of its frame
+CastleMasonry.Slanted = SLANTED
+local slantFrame = {}
+do
+	local mid = (SLANT.Band[1] + SLANT.Band[2]) / 2
+	local mx = (SLANT.Cells[1] - mid) / 2
+	slantFrame.X = mx - R * LONG / 2 + R * DEEP / 2
+	slantFrame.Z = mx + mid - R * LONG / 2 - R * DEEP / 2
+	slantFrame.Yaw = -math.pi / 4
+end
+CastleMasonry.SlantFrame, CastleMasonry.SlantLong, CastleMasonry.SlantDeep = slantFrame, LONG, DEEP
+local PIERS = { { 0, 0, 2, 7 }, { 16, 21, 23, 23 } }
+local function slantHeld(u, d): boolean -- is that column outside the part's box, or in a pier?
+	local a, b = (u + 0.5) * R, (d + 0.5) * R
+	local x, z = slantFrame.X + a - b, slantFrame.Z + a + b
+	if x < 0.75 or z > SLANT.Cells[3] - 0.75 then return true end
+	for _, p in ipairs(PIERS) do
+		if x > p[1] and x < p[3] + 0.7 and z > p[2] and z < p[4] + 0.7 and x > p[1] - 1 and (p[1] == 0 or x > p[1] + 0.3) and (p[2] == 0 or z > p[2] + 0.3) then return true end
+	end
+	return false
+end
+
+function CastleMasonry.Slant(styleName: string, variant: number, pause: (() -> ())?)
+	local orn = variant % 2 == 0 and "A" or "B"
+	local L = new(styleName, "Slant" .. orn)
+	for _, p in ipairs(PIERS) do
+		local x0, z0, x1, z1 = p[1], p[2], p[3], p[4]
+		quoined(L, styleName, x0, z0, 1, 1, true)
+		quoined(L, styleName, x1, z1, -1, -1, true)
+		quoined(L, styleName, x0, z1, 1, -1, true)
+		quoined(L, styleName, x1, z0, -1, 1, true)
+		for _, look in ipairs({ "Front", "Right", "Back", "Left" }) do
+			local across = look == "Front" or look == "Back"
+			local f = Lay.Face(L, { N = across and x1 - x0 + 1 or z1 - z0 + 1, X = look == "Right" and x1 or x0, Z = look == "Back" and z1 or z0, Look = look })
+			Body[styleName](f, "Plain", 0)
+			Crown[styleName](f)
+		end
+		filled(L, x0, x1, 0, P.Band, z0, z1)
+		walk(L, x0, x1, z0, z1, P.Walk)
+		if pause then pause() end
+	end
+	L.Frame(SLANTED, slantFrame)
+	for u = 0, LONG - 1 do
+		for d = 0, DEEP - 1 do if slantHeld(u, d) then L.hold(u, 0, d, u, P.Walk, d) end end
+	end
+	for _, look in ipairs({ "Front", "Back" }) do
+		local f = Lay.Face(L, { N = LONG, Z = look == "Back" and DEEP - 1 or 0, Look = look })
+		Body[styleName](f, "Wall", 0, orn)
+		Crown[styleName](f)
+		if pause then pause() end
+	end
+	filled(L, 0, LONG - 1, 0, P.Band, 1, DEEP - 2)
+	walk(L, 0, LONG - 1, 1, DEEP - 2, P.Walk, 0.075)
+	L.Plan = { X = { 7, 14, 21 }, Z = {}, Rows = 6 }
+	return L
+end
+
+-- battlements along one of its two faces, over the cells a to b of its length
+function CastleMasonry.RimSlant(styleName: string, back: boolean, a: number, b: number)
+	local L = new(styleName, "RimSlant")
+	L.Frame(SLANTED, slantFrame)
+	local z = back and DEEP - 1 or 0
+	teeth(styleName, b - a + 1, function(u) return (u + a + 1) % 6 end, function(role, u0, u1, y0, y1, o) L.stone(role, u0 + a, y0, z, u1 + a, y1, z, o) end, L.cut)
+	L.Plan = { X = { 7, 14, 21 }, Z = {}, Rows = 6 }
+	L.Top = true
+	return L
+end
+
+local BRIDGE = Data.Build.Shapes.Bridge.Cells
+function CastleMasonry.Bridge(styleName: string, freeLeft: boolean?, freeRight: boolean?)
+	local L = new(styleName, "Bridge")
+	local nx, nz = BRIDGE[1], BRIDGE[3]
+	for k, free in ipairs({ freeLeft or false, freeRight or false }) do
+		local x = k == 1 and 0 or nx - 1
+		if free then Crown[styleName](Lay.Face(L, { N = nz, X = x, Look = k == 1 and "Left" or "Right" }))
+		else L.away(k == 1 and -1 or nx, P.Carry, 0, k == 1 and -1 or nx, P.Walk, nz - 1) end
+	end
+	for _, look in ipairs({ "Front", "Back" }) do Crown[styleName](Lay.Face(L, { N = nx, Z = look == "Back" and nz - 1 or 0, Look = look })) end
+	-- from below: beams across, boards between them
+	for x = 1, nx - 2, 5 do L.stone("Beam", x, P.Carry, 1, x + 1, P.Carry, nz - 2, { Inset = 0.04, Out = DOWN }) end
+	for x = 0, nx - 1, 2 do L.stone("Deck", x, P.Carry, 1, x + 1, P.Carry, nz - 2, { Inset = 0.24, Out = DOWN }) end
+	filled(L, 0, nx - 1, P.Band, P.Band, 1, nz - 2)
+	walk(L, 0, nx - 1, 1, nz - 2, P.Walk)
+	L.Plan = { X = { 6, 12, 18 }, Z = {}, Rows = 16 }
+	return L
+end
+-- what carries it where it joins a part: half an arch under its left end (Timber: a strut)
+function CastleMasonry.Haunch(styleName: string)
+	local L = new(styleName, "Haunch")
+	local nz = BRIDGE[3]
+	L.away(0, P.Carry, 0, 7, P.Carry, nz - 1)
+	if styleName == "Timber" then
+		for _, z in ipairs({ 0, nz - 1 }) do
+			for i = 0, 5 do L.stone("Trim", max(0, i - 1), P.String - 5 + i, z, i, P.String - 5 + i, z, { Inset = 0.1, Out = SIDEWAYS + DOWN }) end
+		end
+		L.stone("Trim", 0, P.String - 6, 0, 0, P.String - 6, nz - 1, { Inset = 0.04, Out = ALL })
+		L.stone("Trim", 5, P.String, 1, 5, P.String, nz - 2, { Inset = 0.14, Out = ALL })
+	else
+		for k, w in ipairs({ 7, 4, 3, 2, 1, 1 }) do
+			local y = P.String + 1 - k
+			local shade = k % 2 + 1
+			for _, z in ipairs({ 0, nz - 1 }) do -- the arch's own stones at its edge, wall over them
+				local edge = max(0, w - (k == 1 and 4 or 2))
+				L.stone("Frame", edge, y, z, w - 1, y, z, { Inset = 0.05, Out = SIDEWAYS + DOWN, Shade = shade })
+				if edge > 0 then L.stone("Wall", 0, y, z, edge - 1, y, z, { Inset = 0.3, Out = FRONT + BACK }) end
+			end
+			L.stone("Base", 0, y, 1, w - 1, y, nz - 2, { Inset = 0.12, Out = SIDEWAYS + DOWN, Shade = shade })
+		end
+	end
+	L.Plan = { X = {}, Z = {}, Rows = 16 }
+	return L
+end
+
+-- One leg of a bridge that stands on something: a post 2 x 2 cubes thick, from the part below up to the deck
+function CastleMasonry.Leg(styleName: string)
+	local L = new(styleName, "Leg")
+	L.away(0, P.Carry, 0, 1, P.Carry, 1)
+	quoined(L, styleName, 0, 0, 1, 1)
+	local role = ({ Stone = "Quoin", Timber = "Trim", Sandstone = "Wall", Marble = "Post" })[styleName]
+	for y = 0, P.String, 2 do L.stone(role, 1, y, 1, 1, min(y + 1, P.String), 1, { Inset = 0.06, Out = RIGHT + BACK, Shade = 1 }) end
+	L.Plan = { X = {}, Z = {}, Rows = 16 }
+	return L
+end
+
+local STAIRS = Data.Build.Shapes.Stairs
+function CastleMasonry.Stairs(styleName: string)
+	local L = new(styleName, "Stairs")
+	local nx, nz, run = STAIRS.Cells[1], STAIRS.Cells[3], STAIRS.Run
+	local function high(z): number -- rows under the step at z
+		return z >= run and ROWS or max(1, floor((z + 0.5) * ROWS / run + 0.5))
+	end
+	for z = 0, run - 1 do
+		L.hold(1, high(z), z, nx - 2, P.Walk, z)
+		for _, x in ipairs({ 0, nx - 1 }) do if high(z) + 1 <= P.Walk then L.hold(x, high(z) + 1, z, x, P.Walk, z) end end
+	end
+	for z = 0, run - 1 do
+		local y = high(z)
+		if y <= P.Walk then
+			for _, x in ipairs({ 0, nx - 1 }) do L.stone("Hood", x, y, z, x, y, z, { Inset = 0.03, Out = ALL }) end -- a coping up both sides
+			for _, x in ipairs({ 0, nx - 1 }) do L.stone("Frame", x, y - 1, z, x, y - 1, z, { Inset = 0.12, Out = (x == 0 and LEFT or RIGHT) + FRONT }) end
+		end
+		-- (it goes on down behind the step before it, so no daylight shows between them)
+		L.stone("Step", 1, max(y - 2, 0), z, nx - 2, y - 1, z, { Inset = 0.04, Out = UP + FRONT, Shade = 1 + z % 2 })
+	end
+	quoined(L, styleName, 0, nz - 1, 1, -1, true)
+	quoined(L, styleName, nx - 1, nz - 1, -1, -1, true)
+	for _, look in ipairs({ "Left", "Right" }) do
+		local x = look == "Left" and 0 or nx - 1
+		local top = Lay.Face(L, { N = nz - run, X = x, Z = run, Look = look })
+		Crown[styleName](top)
+		Body[styleName](Lay.Face(L, { N = 7, X = x, Z = run - 5, Look = look }), "Plain", 0, "A")
+		Body[styleName](Lay.Face(L, { N = nz, X = x, Look = look }), "Plain", 0)
+	end
+	local back = Lay.Face(L, { N = nx, Z = nz - 1, Look = "Back" })
+	Body[styleName](back, "Plain", 0)
+	Crown[styleName](back)
+	filled(L, 1, nx - 2, 0, P.Band, 0, nz - 2)
+	walk(L, 1, nx - 2, run, nz - 2, P.Walk)
+	L.Plan = { X = {}, Z = { 6, 12, 18 }, Rows = 6 }
+	return L
+end
+
+---------------------------------------------------------------- the gate
+local GATE = Data.Build.Shapes.Gate
+local POST, LAST = GATE.Inside[1], GATE.Inside[3] - 1 -- the passage: from POST to LAST
+local ARCH = { [GATE.Ceiling - 1] = 4, [GATE.Ceiling - 2] = 2, [GATE.Ceiling - 3] = 1 } -- cells closed on both sides of its topmost rows
+
+-- one end of it, a cube deep, with the big arch; the other end is the same turned round
+function CastleMasonry.GateFace(styleName: string)
+	local L = new(styleName, "GateFace")
+	local nx = GATE.Cells[1]
+	for y = 0, GATE.Ceiling - 1 do
+		local c = ARCH[y] or 0
+		L.hold(POST + c, y, 0, LAST - c, y, 0)
+	end
+	L.away(0, 0, 1, POST - 1, P.String, 1)
+	L.away(LAST + 1, 0, 1, nx - 1, P.String, 1)
+	L.away(0, P.Carry, 1, nx - 1, P.Walk, 1)
+	local f = Lay.Face(L, { N = nx })
+	quoined(L, styleName, 0, 0, 1, 1, true, "X")
+	quoined(L, styleName, nx - 1, 0, -1, 1, true, "X")
+	-- a valance across the whole arch in the castle's colour, with a gold hem and points, and a shield in its middle: the gate is
+	-- known from far away, also with a tower on top of it
+	local mid = nx // 2 -- (its two middle cubes: mid - 1 and mid)
+	f.stone("ClothTrim", mid - 2, mid + 1, P.Carry, P.Band, { Inset = 0 })
+	f.stone("ClothTrim", mid - 1, mid, P.Carry - 1, P.Carry - 1, { Inset = 0.02 })
+	f.both("ClothTrim", POST - 1, mid - 1, P.Walk, P.Walk, { Inset = 0 }) -- the rod
+	for k, u in ipairs({ POST - 1, POST + 1, POST + 3 }) do
+		f.both("Cloth", u, u + 1, P.Carry, P.Band, { Inset = k == 2 and 0.12 or 0.07, Shade = k == 2 and 2 or 1 })
+		f.both(k == 2 and "ClothTrim" or "Cloth", u, u + 1, P.Carry - 1, P.Carry - 1, { Inset = k == 2 and 0.09 or 0.07, Shade = 1 })
+	end
+	-- the arch in two rows of stones, the outer one standing out in gold in every style: no other opening of a castle has that
+	f.post("Frame", POST - 1, POST - 1, 0, GATE.Ceiling - 4, 1, 2, { Inset = 0.12 })
+	f.post("Frame", LAST + 1, LAST + 1, 0, GATE.Ceiling - 4, 1, 2, { Inset = 0.12 })
+	for y = 0, GATE.Ceiling - 3, 2 do
+		f.both(y == 0 and "Quoin" or "ClothTrim", POST - 2, POST - 2, y, min(y + 1, GATE.Ceiling - 3), { Inset = 0, Shade = 1 + y // 2 % 2 })
+	end
+	for y = GATE.Ceiling - 3, GATE.Ceiling - 1 do
+		local c = ARCH[y]
+		f.both("Frame", POST - 1, POST + c - 1, y, y, { Inset = 0.12 })
+	end
+	f.both("Quoin", POST - 1, POST + 1, GATE.Ceiling, GATE.Ceiling, { Inset = 0 })
+	f.both("Quoin", POST + 2, POST + 4, GATE.Ceiling, GATE.Ceiling, { Inset = 0, Shade = 2 })
+	f.stone("Key", nx // 2 - 1, nx // 2, GATE.Ceiling - 1, GATE.Ceiling + 1, { Inset = 0 })
+	-- a tall banner on each post
+	for _, u in ipairs({ 2, nx - 3 }) do
+		f.stone("ClothTrim", u - 1, u + 1, P.High, P.High, { Inset = 0.02 })
+		for y = P.High - 1, P.Low + 1, -1 do
+			local gold = y == P.Low + 2 or y == P.High - 3 or y == P.High - 4
+			if y == P.Low + 1 then
+				f.stone("Cloth", u - 1, u - 1, y, y, { Inset = 0.1, Shade = 1 })
+				f.stone("Cloth", u + 1, u + 1, y, y, { Inset = 0.1, Shade = 1 })
+			elseif y == P.High - 3 or y == P.High - 4 then
+				f.stone("Cloth", u - 1, u - 1, y, y, { Inset = 0.1, Shade = 1 })
+				f.stone("ClothTrim", u, u, y, y, { Inset = 0.07 })
+				f.stone("Cloth", u + 1, u + 1, y, y, { Inset = 0.1, Shade = 1 })
+			else
+				f.stone(gold and "ClothTrim" or "Cloth", u - 1, u + 1, y, y, { Inset = gold and 0.07 or 0.1, Shade = 1 })
+			end
+		end
+	end
+	Body[styleName](f, "Plain", 0)
+	f.A, f.B = 1, nx - 2
+	Crown[styleName](f)
+	L.Plan = { X = { 6, 12, 18 }, Z = {}, Rows = 7 }
+	return L
+end
+
+-- the left post behind that face: door = the first of its cubes (from the face on) that a doorway lies in, or nil
+function CastleMasonry.GatePost(styleName: string, door: number?, walled: boolean?)
+	local L = new(styleName, "GatePost" .. (door or ""))
+	local nz = GATE.Cells[3] - 2
+	L.away(0, 0, -1, POST - 1, P.String, -1)
+	L.away(0, 0, nz, POST - 1, P.String, nz)
+	L.away(0, P.Carry, 0, POST - 1, P.Carry, nz - 1)
+	quoined(L, styleName, 0, -1, 1, 1, false, "Z")
+	quoined(L, styleName, 0, nz, 1, -1, false, "Z")
+	local a, b = door or 0, (door or 0) + OPEN.Door.Width - 1
+	for _, look in ipairs({ "Left", "Right" }) do
+		local f = Lay.Face(L, { N = nz, X = look == "Left" and 0 or POST - 1, Look = look })
+		f.Low = true
+		Body[styleName](f, door and "Door" or "Plain", door or 0, look == "Left" and "A" or nil)
+		if door and walled then wallUp(L, f, nil, door) end
+	end
+	if door and not walled then -- the way through it
+		local top = OPEN.Door.To
+		L.hold(1, 0, a, POST - 2, top - 1, b)
+		L.hold(1, top, a + 2, POST - 2, top, b - 2)
+		for _, z in ipairs({ a - 1, b + 1 }) do
+			if z >= 0 and z < nz then
+				for y = 0, top - 1, 2 do L.stone("Frame", 1, y, z, POST - 2, min(y + 1, top - 1), z, { Inset = 0.14, Out = FRONT + BACK }) end
+			end
+		end
+		L.stone("Frame", 1, top, a, POST - 2, top, a + 1, { Inset = 0.14, Out = DOWN + BACK })
+		L.stone("Frame", 1, top, b - 1, POST - 2, top, b, { Inset = 0.14, Out = DOWN + FRONT })
+		L.stone("Frame", 1, top + 1, a, POST - 2, top + 1, b, { Inset = 0.14, Out = DOWN })
+	end
+	filled(L, 1, POST - 2, 0, P.String, 0, nz - 1)
+	L.Plan = { X = {}, Z = { 5 }, Rows = 7 }
+	return L
+end
+
+-- over the passage and the posts, between the two faces: rows 13 to 15. list = the hatches (cells of the gate)
+function CastleMasonry.GateTop(styleName: string, list)
+	local L = new(styleName, "GateTop")
+	local nx, nz = GATE.Cells[1], GATE.Cells[3] - 2
+	L.away(0, P.Carry, -1, nx - 1, P.Walk, -1)
+	L.away(0, P.Carry, nz, nx - 1, P.Walk, nz)
+	L.away(0, P.String, 0, POST - 1, P.String, nz - 1)
+	L.away(LAST + 1, P.String, 0, nx - 1, P.String, nz - 1)
+	local own = {}
+	for n, h in ipairs(list) do own[n] = { h[1], h[2] - 1 } end
+	local function all() return true end
+	for y = P.Carry, P.Band do for _, h in ipairs(own) do L.hold(h[1], y, h[2], h[1] + HATCH - 1, y, h[2] + HATCH - 1) end end
+	Crown[styleName](Lay.Face(L, { N = nz, Look = "Left" }))
+	Crown[styleName](Lay.Face(L, { N = nz, X = nx - 1, Look = "Right" }))
+	holes(L, P.Walk, own, all, "FloorEdge", { Inset = 0.03, Out = UP, Shade = 1, Tint = 0 })
+	for z = 0, nz - 1, 3 do -- heavy beams over the passage, boards between them
+		for x = POST, LAST, 6 do L.stone("Beam", x, P.Carry, z, x + 5, P.Carry, z, { Inset = 0.03, Out = DOWN, Shade = 1 }) end
+	end
+	for x = POST, LAST, 2 do L.stone("Deck", x, P.Carry, 0, x + 1, P.Carry, nz - 1, { Inset = 0.3, Out = DOWN }) end
+	filled(L, 1, nx - 2, P.Carry, P.Band, 0, nz - 1)
+	walk(L, 1, nx - 2, 0, nz - 1, P.Walk)
+	L.Plan = { X = { 6, 12, 18 }, Z = {}, Rows = 16 }
+	return L
+end
+
+-- The grate in the passage: strip k (1 = the lowest) of 4, each three rows high (they slide up into the masonry, one behind the
+-- other, when a player comes near)
+CastleMasonry.Grates = 4
+function CastleMasonry.Grate(styleName: string, k: number)
+	local L = new(styleName, "Grate" .. k)
+	local wide = LAST - POST + 1
+	local y0 = 3 * (k - 1)
+	local y1 = k == CastleMasonry.Grates and GATE.Ceiling - 1 or y0 + 2
+	for y = y0 + 1, y1, 3 do
+		for x = 0, wide - 1, 4 do L.stone("Grate", x, y, 0, x + 3, y, 0, { Inset = 0.14, Out = ALL, Shade = 1 }) end
+	end
+	for x = 1, wide - 2, 3 do
+		if k > 1 then L.away(x, y0 - 1, 0, x, y0 - 1, 0) end
+		if k < CastleMasonry.Grates then L.away(x, y1 + 1, 0, x, y1 + 1, 0) end
+		for _, y in ipairs({ y0, y0 + 2, y1 }) do
+			local point = y == 0
+			L.stone(point and "GratePoint" or "Grate", x, y, 0, x, y, 0, { Inset = point and 0.2 or 0.14, Out = ALL, Shade = 2 })
+		end
+	end
+	L.Plan = { X = {}, Z = {}, Rows = 16 }
+	return L
+end
+
+-- a gable over the arch, on the battlements' line, with an emblem: 12 cubes wide
+function CastleMasonry.GateCrest(styleName: string)
+	local L = new(styleName, "GateCrest")
+	local wide = LAST - POST + 1
+	local f = Lay.Face(L, { N = wide, Out = SIDEWAYS })
+	local y0 = ROWS
+	-- the outline: two steps in every row
+	local steps = { 0, 0, 0, 1, 2, 3, 4 }
+	for k, c in ipairs(steps) do
+		if steps[k + 1] and steps[k + 1] > c or not steps[k + 1] then
+			f.both("Cap", c, c, y0 + k - 1, y0 + k - 1, { Inset = 0, Out = ALL })
+		end
+	end
+	f.stone("Cap", 5, 6, y0 + #steps, y0 + #steps, { Inset = 0, Out = ALL })
+	f.stone("Finial", 5, 6, y0 + #steps + 1, y0 + #steps + 1, { Inset = 0.2, Out = ALL })
+	-- a shield with a cross
+	for y = y0 + 1, y0 + 5 do
+		local c = y == y0 + 1 and 5 or 4
+		for u = c, wide - 1 - c do
+			local gold = (y == y0 + 4) or (u == 5 or u == 6)
+			f.stone(gold and "ClothTrim" or "Cloth", u, u, y, y, { Inset = 0.02, Out = SIDEWAYS, Shade = 1 })
+		end
+	end
+	for k, c in ipairs(steps) do
+		f.stone("Merlon", c, wide - 1 - c, y0 + k - 1, y0 + k - 1, { Inset = 0.14, Out = ALL })
+	end
+	L.Plan = { X = { 6 }, Z = {}, Rows = 16 }
+	L.Top = true
+	return L
+end
+
+-- a flag on a pole, standing on the walk just inside a corner; it flies towards +x
+function CastleMasonry.GateFlag(styleName: string)
+	local L = new(styleName, "GateFlag")
+	local y0, y1 = ROWS, ROWS + 12
+	local at = styleName == "Marble" and 2 or 1 -- (its corner posts are two cubes thick)
+	for y = y0, y1 - 1, 4 do L.stone("Pole", at, y, at, at, y + 3, at, { Inset = 0.2, Out = SIDEWAYS, Shade = 1 }) end
+	L.stone("Finial", at, y1, at, at, y1, at, { Inset = 0.1, Out = ALL })
+	for u = 0, 4 do -- the cloth hangs in a wave
+		local sag = ({ 0, 0, 1, 1, 0 })[u + 1]
+		local top = y1 - 1 - sag
+		local x = at + 1 + u
+		L.stone("Cloth", x, top - 1, at, x, top, at, { Inset = 0.24, Out = ALL, Shade = 1 + u // 2 % 2, Hang = true })
+		L.stone("ClothTrim", x, top - 2, at, x, top - 2, at, { Inset = 0.24, Out = ALL, Shade = 1, Hang = true })
+		if u ~= 4 then L.stone("Cloth", x, top - 4, at, x, top - 3, at, { Inset = 0.24, Out = ALL, Shade = 1 + u // 2 % 2, Hang = true }) end
+	end
+	L.Plan = { X = {}, Z = {}, Rows = 16 }
+	L.Top = true
 	return L
 end
 

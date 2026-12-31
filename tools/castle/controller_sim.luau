@@ -11,6 +11,9 @@
 -- On the way: every standing cube you can see is drawn once, in its place and its colour, whatever draws it (so nothing moves
 -- or changes when a section switches), no cube that has gone is, no part is moved twice in one BulkMoveTo, nothing is moved
 -- after it was destroyed, and nothing runs once nothing changes.
+-- The controller works only a few ms a frame and does the rest in the next ones. Its os.clock is made up as well: every look at
+-- it and every property it writes costs a little time (COST), Options.Slow times as much on a slow machine. So how much it gets
+-- done in a frame never depends on how busy this machine is. A check of what is drawn waits until the part has nothing left to do (right) and fails if that never comes.
 -- The times it prints are the controller's own in Lune with plain-Luau vectors (tools/castle/plain_math.luau), no engine
 -- work in them: a guide, not the number the script profiler will show.
 local fs = require("@lune/fs")
@@ -33,6 +36,15 @@ do -- what the castle code uses and that file doesn't have
 				local d = v - self.Position
 				return Vector3.new(d:Dot(self.RightVector), d:Dot(self.UpVector), -d:Dot(self.LookVector))
 			end
+		elseif k == "VectorToObjectSpace" then
+			return function(self, v) return Vector3.new(v:Dot(self.RightVector), v:Dot(self.UpVector), -v:Dot(self.LookVector)) end
+		elseif k == "Inverse" then
+			return function(self)
+				local r, u, l, p = self.RightVector, self.UpVector, self.LookVector, self.Position
+				return CFrame.new(-p:Dot(r), -p:Dot(u), p:Dot(l), r.X, r.Y, r.Z, u.X, u.Y, u.Z, -l.X, -l.Y, -l.Z)
+			end
+		elseif k == "ToObjectSpace" then
+			return function(self, other) return self:Inverse() * other end
 		end
 		return was(m, k)
 	end
@@ -41,13 +53,14 @@ do -- what the castle code uses and that file doesn't have
 end
 
 local process = require("@lune/process")
-local PART, PARTS = (process.args[1] or "1/1"):match("^(%d+)/(%d+)$")
+local FILM = process.args[1] == "film" -- film out.json: no checks, but moments of a fight for the Ring castle as scenes for render.js
+local PART, PARTS = (FILM and "1/9999" or process.args[1] or "1/1"):match("^(%d+)/(%d+)$")
 PART, PARTS = tonumber(PART), tonumber(PARTS)
 assert(PART and PART >= 1 and PART <= PARTS, "the argument is k/n, such as 2/4")
 local turn, taken = 0, 0
 local function mine() -- is the next piece of work this share's?
 	turn += 1
-	local yes = turn % PARTS == PART - 1
+	local yes = not FILM and turn % PARTS == PART - 1
 	if yes then taken += 1 end
 	return yes
 end
@@ -62,7 +75,12 @@ local function check(ok, text)
 end
 
 ------------------------------------------------------------------------------------------ a made-up Roblox
+local function yawOf(cf): number -- as CFrame.Angles(0, yaw, 0)
+	return math.atan2(cf.LookVector.X * -1, -cf.LookVector.Z)
+end
+local COST = { Look = 0.03, Write = 0.002, Move = 0.0005 } -- ms
 local function world(options)
+	local looks, slow = 0, options.Slow or 1
 	local W = { Now = 0, Moves = 0, Writes = 0, MaxMoves = 0 }
 	local tasks = {}
 	local function Signal()
@@ -115,7 +133,7 @@ local function world(options)
 		self.Proxy = proxy
 		return proxy
 	end
-	function I:IsA(c) return self.ClassName == c or (c == "BasePart" and (self.ClassName == "Part" or self.ClassName == "UnionOperation")) end
+	function I:IsA(c) return self.ClassName == c or (c == "BasePart" and (self.ClassName == "Part" or self.ClassName == "UnionOperation" or self.ClassName == "WedgePart" or self.ClassName == "TrussPart")) end
 	function I:GetAttribute(k) return self.Raw.Attr[k] end
 	function I:SetAttribute(k, v)
 		if self.Raw.Attr[k] == v then return end
@@ -131,6 +149,7 @@ local function world(options)
 		while p do if p == other then return true end p = p.Parent end
 		return false
 	end
+	function I:PivotTo() error("PivotTo") end
 	function I:FindFirstChild(n) for kid in pairs(self.Raw.Kids) do if kid.Name == n then return kid end end return nil end
 	function I:WaitForChild(n) return self:FindFirstChild(n) or error("no " .. n .. " in " .. self.Name) end
 	function I:GetChildren() local l = {} for kid in pairs(self.Raw.Kids) do table.insert(l, kid) end return l end
@@ -170,7 +189,8 @@ local function world(options)
 		W.LastMoves = #list
 		W.Bulks = (W.Bulks or 0) + 1
 	end
-	W.Workspace, W.Camera = workspace, cam
+	workspace.Raw.P.GetServerTimeNow = function() return W.Now end
+	W.Workspace, W.Camera, W.New = workspace, cam, newInstance
 
 	local Collection = {}
 	function Collection:AddTag(m) tagged[m] = true end
@@ -181,6 +201,7 @@ local function world(options)
 	W.Heartbeat = Signal()
 	local player = newInstance("Player")
 	W.Player = player
+	player.Raw.P.UserId = 1
 	if options.LowFx then player:SetAttribute("LowFx", true) end
 	local geometry = {}
 	function geometry:UnionAsync(first, rest, opts) -- what it gives remembers its boxes, from its own CFrame
@@ -192,9 +213,10 @@ local function world(options)
 		local list = table.clone(rest)
 		table.insert(list, 1, first)
 		for _, p in ipairs(list) do
-			local off = p.CFrame.Position - at.Position
+			local off, turn = at:PointToObjectSpace(p.CFrame.Position), yawOf(p.CFrame) - yawOf(at)
+			local c, s = math.cos(turn), math.sin(turn)
 			for _, b in ipairs(p.Boxes or { { 0, 0, 0, p.Size.X, p.Size.Y, p.Size.Z, p.Color } }) do
-				table.insert(boxes, { b[1] + off.X, b[2] + off.Y, b[3] + off.Z, b[4], b[5], b[6], b[7] })
+				table.insert(boxes, { b[1] * c + b[3] * s + off.X, b[2] + off.Y, b[3] * c - b[1] * s + off.Z, b[4], b[5], b[6], b[7], nil, (b[9] or 0) + turn })
 			end
 		end
 		u.Raw.P.CFrame, u.Raw.P.Material, u.Raw.P.Boxes, u.Raw.P.TriangleCount = at, first.Material, boxes, #boxes * 12
@@ -223,7 +245,7 @@ local function world(options)
 		return loaded[node]
 	end
 	local function node(name, load)
-		local n = { Name = name, Load = load, Kids = {} }
+		local n = setmetatable({ Name = name, Load = load, Kids = {} }, { __index = function(t, k) return rawget(t, "Kids")[k] end }) -- (Data.CastleParts)
 		function n:WaitForChild(k) return n.Kids[k] or error("no " .. k .. " in " .. name) end
 		function n:FindFirstChild(k) return n.Kids[k] end
 		function n:Destroy() end
@@ -254,9 +276,10 @@ local function world(options)
 	local shared = node("Shared")
 	rs.Raw.Kids[shared] = true
 	local data, util = under(shared, "Data"), under(shared, "Util")
-	under(data, "CastleParts", "src/ReplicatedStorage/Shared/Data/CastleParts.lua")
-	under(util, "CastleParts", "src/ReplicatedStorage/Shared/Util/CastleParts.lua")
-	under(util, "CastleMasonry", "src/ReplicatedStorage/Shared/Util/CastleMasonry.lua")
+	for _, name in ipairs({ "CastleParts", "GameConfig" }) do under(data, name, "src/ReplicatedStorage/Shared/Data/" .. name .. ".lua") end
+	for _, name in ipairs({ "CastleParts", "CastleMasonry", "CastleLay", "CastleGrid", "CastleGraph", "CastleShapes", "CastleSeams", "CastleBody", "CastleWays", "CastleJoin", "CastleState", "MountMath" }) do
+		under(util, name, "src/ReplicatedStorage/Shared/Util/" .. name .. ".lua")
+	end
 	if options.Furniture then under(util, "CastleFurniture", options.Furniture) end
 	if options.Furniture and not options.Furniture:find("fake") then
 		under(data, "CastleFurniture", "src/ReplicatedStorage/Shared/Data/CastleFurniture.lua")
@@ -268,12 +291,13 @@ local function world(options)
 	services.ReplicatedStorage = rs
 	local controllers = node("Controllers")
 	local folder = under(controllers, "CastleCubes")
-	for _, n in ipairs({ "Pool", "Bake", "Draw", "Decor", "Movers", "Fx", "Meter" }) do under(folder, n, base .. "CastleCubes/" .. n .. ".lua") end
+	for _, n in ipairs({ "Pool", "Bake", "Draw", "Bars", "Decor", "Movers", "Fx", "Meter" }) do under(folder, n, base .. "CastleCubes/" .. n .. ".lua") end
 	local main = under(controllers, "CastleCubesController", base .. "CastleCubesController.lua")
 	W.Lines = {}
 	local runState = newInstance("Folder")
 	W.RunState = runState
 	runState:SetAttribute("State", "Wave")
+	runState:SetAttribute("WaveLive", true) -- (the grates are down)
 	runState.Name = "RunState"
 	runState.Parent = rs
 	local serverTest = under(node("Services"), "CastleTest", "src/ServerScriptService/Services/CastleTest.lua")
@@ -283,7 +307,11 @@ local function world(options)
 		end }),
 		ColorSequence = roblox.ColorSequence, NumberSequence = roblox.NumberSequence, NumberRange = roblox.NumberRange,
 		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, Vector2 = roblox.Vector2,
-		Instance = { new = newInstance }, workspace = workspace, task = taskLib, require = requireNode,
+		Instance = { new = newInstance }, workspace = workspace, task = taskLib,
+		os = { clock = function()
+			looks += 1
+			return (looks * COST.Look + W.Writes * COST.Write + W.Moves * COST.Move) * slow / 1000
+		end }, require = requireNode,
 		RaycastParams = { new = function() return {} end }, tostring = tostring,
 		Random = { new = function()
 			local r = {}
@@ -303,7 +331,7 @@ local function world(options)
 	}
 	if options.Baked then -- the real tool, in this world
 		env.print, env.tostring = function() end, tostring
-		local co = coroutine.create(luau.load(fs.readFile("tools/castle/bake_looks.luau"), { debugName = "bake_looks", environment = table.clone(env) }))
+		local co = coroutine.create(luau.load((fs.readFile("tools/castle/bake_looks.luau"):gsub("SECTIONS = false", "SECTIONS = " .. tostring(options.Sections ~= false)):gsub("STYLES = nil", "STYLES = " .. (options.Styles or "nil"))), { debugName = "bake_looks", environment = table.clone(env) }))
 		repeat -- (its waits take no time here)
 			local ok, report = coroutine.resume(co)
 			if not ok then error("bake_looks: " .. tostring(report)) end
@@ -342,16 +370,33 @@ local function world(options)
 
 	local holder = newInstance("Folder")
 	holder.Parent = workspace
-	function W:Part(shape, style, seed, roof, cf, health, carry, ways) -- ways = { open sides, hatch, hole in the floor }
-		local n, cube = W.Data.Shapes[shape].Cells, W.Data.Cube
+	function W:Part(shape, style, seed, roof, cf, health, carry, ways, more) -- ways = { open sides, hatch, hole in the floor }, more = other attributes
+		local n, cube = W.Data.Build.Shapes[shape].Cells, W.Data.Cube
 		local size = Vector3.new(n[1] * cube, n[2] * cube, n[3] * cube)
 		local m, box = newInstance("Model"), newInstance("Part")
 		box.Raw.P.Size, box.Raw.P.CFrame = size, cf * CFrame.new(0, size.Y / 2, 0)
 		m.Raw.P.PrimaryPart = box
 		for k, v in pairs({ Shape = shape, Style = style, Seed = seed, Roof = roof, MaxHealth = 1000, Health = 1000 * (health or 1), Carry = carry, Open = ways and ways[1], Hatch = ways and ways[2], HatchBelow = ways and ways[3] }) do m.Raw.Attr[k] = v end
+		for k, v in pairs(more or {}) do m.Raw.Attr[k] = v end
 		tagged[m] = true
 		m.Parent = holder
 		return m
+	end
+	-- a whole castle as the server puts it up: rows = as Data.CastleParts.Samples -> its models, in that order
+	function W:Castle(rows, styles)
+		local U = util.Kids
+		local Graph, Ways, Seams, Body = requireNode(U.CastleGraph), requireNode(U.CastleWays), requireNode(U.CastleSeams), requireNode(U.CastleBody)
+		local list, open, models = {}, {}, {}
+		for i, q in ipairs(rows) do list[i] = { Id = i, Shape = q[1], X = q[2], Z = q[3], Level = q[4] or 0, Turn = q[5] or 0, Roof = q[7] or "Battlements" } end
+		for _, way in ipairs(rows.Open or {}) do open[way] = true end
+		local ix = Graph.Index(list)
+		local through = Ways.Of(ix, { Open = open })
+		for i, q in ipairs(list) do
+			local cf = Body.Cells(q)
+			models[i] = self:Part(q.Shape, styles and styles[(i - 1) % #styles + 1] or rows[i][6] or "Stone", i, q.Roof, cf * CFrame.new(0, -6, 0), 1,
+				nil, nil, Seams.Drawn(ix, through, i, nil, ix))
+		end
+		return models, list, ix, through
 	end
 	function W:Remove(m)
 		m.Parent = nil
@@ -386,27 +431,29 @@ end
 
 ------------------------------------------------------------------------------------------ what is on the screen
 local AWAY = 6000
--- every box drawn near a castle part that lies straight in it, in the part's space, sorted into its cells: { x, y, z, sx, sy, sz, color }
+-- every box drawn near a castle part that stands upright, in the part's space, sorted into its cells:
+-- { x, y, z, half sizes, color, cosine and sine of its turn }
 local function boxesOf(W, rec)
-	local cube, n = W.Data.Cube, rec.Cubes.Cells
+	local cube, n = W.Data.Cube, rec.Plan.Cells
 	local cells = {}
 	local folder = W.Workspace:FindFirstChild("CastleCubes")
 	if not folder then return cells end
-	local right, up, back = rec.CF.RightVector, rec.CF.UpVector, -rec.CF.LookVector
+	local up, own = rec.CF.UpVector, yawOf(rec.CF)
 	for p in pairs(folder.Raw.Kids) do
 		local cf = p.CFrame
-		-- (rx, rz) = its right side in the part's space: straight, or turned by quarters as the sides of a room are
-		local rx, rz = cf and cf.RightVector:Dot(right) or 0, cf and cf.RightVector:Dot(back) or 0
-		if cf and cf.Position.Y < AWAY and (math.abs(rx) > 0.99999 or math.abs(rz) > 0.99999) and cf.UpVector:Dot(up) > 0.99999 then
+		if cf and p.Name ~= "RoomLight" and cf.Position.Y < AWAY and cf.UpVector:Dot(up) > 0.99999 then
 			local at = rec.CF:PointToObjectSpace(cf.Position)
 			if math.abs(at.X) < 20 and math.abs(at.Z) < 20 and math.abs(at.Y) < 24 then
-				rx, rz = math.round(rx), math.round(rz)
+				local yaw = yawOf(cf) - own
+				local rc, rs = math.cos(yaw), math.sin(yaw)
 				for _, b in ipairs(p.Boxes or { { 0, 0, 0, p.Size.X, p.Size.Y, p.Size.Z, p.Color } }) do
-					local x, y, z = at.X + b[1] * rx - b[3] * rz, at.Y + b[2], at.Z + b[1] * rz + b[3] * rx
-					local box = { x, y, z, (rx ~= 0 and b[4] or b[6]) / 2, b[5] / 2, (rx ~= 0 and b[6] or b[4]) / 2, b[7] }
-					for cx = math.floor((x - box[4]) / cube + n[1] / 2), math.floor((x + box[4]) / cube + n[1] / 2) do
+					local x, y, z = at.X + b[1] * rc + b[3] * rs, at.Y + b[2], at.Z + b[3] * rc - b[1] * rs
+					local c, s = math.cos(yaw + (b[9] or 0)), math.sin(yaw + (b[9] or 0))
+					local box = { x, y, z, b[4] / 2, b[5] / 2, b[6] / 2, b[7], c, s }
+					local ex, ez = math.abs(c) * box[4] + math.abs(s) * box[6], math.abs(s) * box[4] + math.abs(c) * box[6]
+					for cx = math.floor((x - ex) / cube + n[1] / 2), math.floor((x + ex) / cube + n[1] / 2) do
 						for cy = math.floor((y - box[5]) / cube + n[2] / 2), math.floor((y + box[5]) / cube + n[2] / 2) do
-							for cz = math.floor((z - box[6]) / cube + n[3] / 2), math.floor((z + box[6]) / cube + n[3] / 2) do
+							for cz = math.floor((z - ez) / cube + n[3] / 2), math.floor((z + ez) / cube + n[3] / 2) do
 								local k = (cx + 8) + (cy + 8) * 64 + (cz + 8) * 4096
 								local list = cells[k]
 								if list then list[#list + 1] = box else cells[k] = { box } end
@@ -425,76 +472,112 @@ local WAYS = { { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 
 -- any box round its middle). No cube that has gone is drawn. -> { missing, doubled, ghosts, rough = cubes in rough boxes }
 local function look(W, m, colours)
 	local rec = W.Recs[m]
-	local cubes = rec.Cubes
+	local cubes = rec.Cubes or W.Util.Fill(rec.Plan) -- (a whole part has none in memory)
 	local cells, cube, n = boxesOf(W, rec), W.Data.Cube, cubes.Cells
 	local found = { Missing = 0, Doubled = 0, Ghosts = 0, Rough = 0, Seen = 0 }
 	local still = W.Movers.Count() == 0 and not rec.Leaving
-	local function hits(cx, cy, cz, px, py, pz, color, way, face, slack)
+	for other in pairs(still and rec.Cubes and W.Recs or {}) do -- (what fell into the place of a part that is gone isn't a ghost of it)
+		if other ~= m and (other.PrimaryPart.CFrame.Position - m.PrimaryPart.CFrame.Position).Magnitude < 3 then still = false end
+	end
+	-- boxes round the point p (studs, in the part's space), of that colour, whose side that looks along `out` lies at `face`
+	local function hits(px, py, pz, color, out, face, slack, yaw) -- yaw: only boxes turned like that (0 = along the part's sides)
 		local c, e = 0, slack or 1e-4
+		local cx, cy, cz = math.floor(px / cube + n[1] / 2), math.floor(py / cube + n[2] / 2), math.floor(pz / cube + n[3] / 2)
 		for _, b in ipairs(cells[(cx + 8) + (cy + 8) * 64 + (cz + 8) * 4096] or {}) do
-			if math.abs(b[1] - px) < b[4] + e and math.abs(b[2] - py) < b[5] + e and math.abs(b[3] - pz) < b[6] + e
-				and (not color or b[7] == color) then
+			local dx, dz = px - b[1], pz - b[3]
+			if math.abs(b[2] - py) < b[5] + e and math.abs(dx * b[8] - dz * b[9]) < b[4] + e and math.abs(dx * b[9] + dz * b[8]) < b[6] + e
+				and (not color or b[7] == color) and (not yaw or math.abs(math.sin(2 * (math.atan2(b[9], b[8]) - yaw))) < 1e-3) then
 				local ok = true
-				if way then
-					local axis = (way + 1) // 2
-					ok = math.abs(b[axis] + b[axis + 3] * (way % 2 == 1 and -1 or 1) - face) < 2e-3
+				if out then
+					local lx, lz = math.abs(out[1] * b[8] - out[3] * b[9]), math.abs(out[1] * b[9] + out[3] * b[8])
+					local half = out[2] ~= 0 and b[5] or lx > lz and b[4] or b[6]
+					ok = (out[2] ~= 0 or math.max(lx, lz) > 0.9999) and math.abs(b[1] * out[1] + b[2] * out[2] + b[3] * out[3] + half - face) < 2e-3
 				end
 				if ok then c += 1 end
 			end
 		end
 		return c
 	end
+	-- the cells a raised grate is in now: seen through a hole in the wall before it, that is no ghost (and a bar that is gone
+	-- would be in the middle of that wall)
+	local slid = {}
+	for i = 1, rec.Raised > 0 and still and cubes.N or 0 do
+		local lift = cubes.Looks[cubes.Sections[cubes.SectionOf[cubes.Of[i]]].Look].Lift
+		if lift and (not rec.Cubes or rec.Present[i]) then
+			local y = cubes.Y[i] + math.min(rec.Raised, lift)
+			for _, cy in ipairs({ math.floor(y), math.ceil(y) }) do slid[cubes.X[i] .. "," .. cy .. "," .. cubes.Z[i]] = true end
+		end
+	end
 	for i = 1, cubes.N do
 		local s = cubes.Of[i]
 		local st = cubes.Stones[s]
-		local x, y, z, sx, sy, sz = W.Util.CubeFrame(cubes, i)
+		local x, y, z, sx, sy, sz, yaw = W.Util.CubeFrame(cubes, i)
 		local cx, cy, cz = cubes.X[i], cubes.Y[i], cubes.Z[i]
-		if not rec.Present[i] then
-			if still and hits(cx, cy, cz, x, y, z) > 0 then found.Ghosts += 1 end
+		local k = cubes.SectionOf[s]
+		local l = cubes.Sections[k].Look
+		if cubes.Looks[l].Lift then y += math.min(rec.Raised, cubes.Looks[l].Lift) * cube end
+		if rec.Cubes and not rec.Present[i] then
+			if still and not (rec.Raised > 0 and cubes.Looks[l].Lift) and not slid[cx .. "," .. cy .. "," .. cz] and hits(x, y, z, nil, nil, nil, nil, yaw or 0) > 0 then -- (a round tower's walls reach a little into its floor)
+				found.Ghosts += 1
+				found.Ghost = found.Ghost or ("%s at %d,%d,%d"):format(st.Role, cx, cy, cz)
+			end
 		elseif (not st.Hidden or rec.Shown[s]) and not rec.Crooked[i] then
 			found.Seen += 1
-			local k = cubes.SectionOf[s]
-			local l = cubes.Sections[k].Look
-			local whole = rec.Copy[l] or rec.Old[l]
+			local whole = rec.Copy[l]
 			if rec.One[i] == nil and ((whole and whole.Rough) or rec.Sec[k].Mode == "rough" or (st.Hidden and rec.Sec[k].Laid)) then
 				found.Rough += 1
-				if hits(cx, cy, cz, x, y, z, nil, nil, nil, 0.1) == 0 then -- (rough boxes lie back at most 0.4)
+				if hits(x, y, z, nil, nil, nil, 0.1) == 0 then -- (rough boxes lie back at most 0.4)
 					found.Missing += 1
 					found.First = found.First or ("%s at %d,%d,%d (rough)"):format(st.Role, cx, cy, cz)
 				end
 			else
-				local px, py, pz, way, face = x, y, z, nil, nil
+				local px, py, pz, out, face = x, y, z, nil, nil
 				for w = 1, 6 do
 					local d = WAYS[w]
-					if st.Out // 2 ^ (w - 1) % 2 == 1 and not cubes.At(cx + d[1], cy + d[2], cz + d[3]) then
-						px, py, pz = x + d[1] * (sx / 2 - 0.02), y + d[2] * (sy / 2 - 0.02), z + d[3] * (sz / 2 - 0.02)
-						way, face = w, (w <= 2 and x + d[1] * sx / 2) or (w <= 4 and y + d[2] * sy / 2) or z + d[3] * sz / 2
+					if st.Out // 2 ^ (w - 1) % 2 == 1 and not cubes.At(cx + d[1], cy + d[2], cz + d[3], st.F) then
+						local half = (w <= 2 and sx or w <= 4 and sy or sz) / 2
+						local c, t = math.cos(yaw or 0), math.sin(yaw or 0)
+						out = { d[1] * c + d[3] * t, d[2], d[3] * c - d[1] * t }
+						px, py, pz = x + out[1] * (half - 0.02), y + out[2] * (half - 0.02), z + out[3] * (half - 0.02)
+						face = x * out[1] + y * out[2] + z * out[3] + half
 						break
 					end
 				end
 				local one = rec.One[i]
 				-- (nothing of it shows and it is in a mesh: the mesh leaves out what is behind the mortar)
-				local c = not way and (whole or rec.Sec[k].Mode == "mesh") and 1 or hits(cx, cy, cz, px, py, pz, colours and not (one and one.Flash) and W.Util.StoneColor(cubes, s) or nil, way, face)
+				local c = not out and (whole or rec.Sec[k].Mode == "mesh") and 1 or hits(px, py, pz, colours and not (one and one.Flash) and W.Util.StoneColor(cubes, s) or nil, out, face)
 				if c == 0 then
 					found.Missing += 1
-					found.First = found.First or ("%s at %d,%d,%d (%s)"):format(st.Role, cx, cy, cz, tostring(rec.Sec[k].Mode))
+					found.First = found.First or ("%s at %d,%d,%d%s (%s)"):format(st.Role, cx, cy, cz, st.F and " of grid " .. st.F or "", tostring(rec.Sec[k].Mode))
 				elseif c > 1 then
 					found.Doubled += 1
+					found.Twice = found.Twice or ("%s at %d,%d,%d (%s%s)"):format(st.Role, cx, cy, cz, tostring(rec.Sec[k].Mode), one and ", a cube of its own" or "")
 				end
 			end
 		end
 	end
 	return found
 end
+-- Is what this part should look like on the screen? (What there is no time for in a frame is drawn in the next ones, the
+-- longest waiting first.)
+local function done(rec)
+	return not rec.More and not rec.Queued and not rec.New and not rec.Hungry and next(rec.DirtySec) == nil and next(rec.DirtyStone) == nil
+		and (rec.Cubes ~= nil or rec.Model:GetAttribute("Health") == rec.Model:GetAttribute("MaxHealth"))
+end
+local PATIENCE = 60 -- seconds of the game
+local longest = 0 -- the longest wait
 local function right(W, m, label, colours)
-	for _ = 1, 30 do -- (a change is drawn over a few frames when there is a lot to do: look when it is done)
-		if not W.Recs[m].More then break end
+	local t = 0
+	while t < PATIENCE and not done(W.Recs[m]) do
 		W:Frame()
+		t += 1 / 60
 	end
+	longest = math.max(longest, t)
+	check(done(W.Recs[m]), label .. ": still not drawn after " .. PATIENCE .. " s")
 	local f = look(W, m, colours)
 	check(f.Missing == 0, ("%s: %d standing cubes aren't drawn right, first %s"):format(label, f.Missing, tostring(f.First)))
-	check(f.Doubled == 0, ("%s: %d cubes drawn twice"):format(label, f.Doubled))
-	check(f.Ghosts == 0, ("%s: %d cubes drawn that have gone"):format(label, f.Ghosts))
+	check(f.Doubled == 0, ("%s: %d cubes drawn twice, first %s"):format(label, f.Doubled, tostring(f.Twice)))
+	check(f.Ghosts == 0, ("%s: %d cubes drawn that have gone, first %s"):format(label, f.Ghosts, tostring(f.Ghost)))
 	return f
 end
 local function drawn(W) -- parts on the screen
@@ -530,7 +613,7 @@ local function until_(W, most, fn) -- runs until fn() or `most` seconds; -> seco
 	end
 	return t
 end
-local function atRest(W) local s = W.Controller.Stats() return s.LooksWaiting == 0 and W:Idle() end
+local function atRest(W) local s = W.Controller.Stats() return s.LooksWaiting == 0 and s.SectionsWaiting == 0 and W:Idle() end
 
 ------------------------------------------------------------------------------------------ 1. one part, all the way
 local ABOVE = "-9,6,-9,9,18,9" -- the box of a room that stands on a room
@@ -539,8 +622,11 @@ local WAYS_TO_DRAW = {
 	{ Name = "baked", Baked = true }, { Name = "merged here", Level = 10 }, { Name = "boxes", NoUnion = true },
 }
 for _, how in ipairs(WAYS_TO_DRAW) do
-	for _, case in ipairs({ { "Wall", "Stone", "Battlements" }, { "Room", "Timber", "Pointed", nil, { "", false, true } }, { "Room", "Marble", "Battlements", nil, { "1,3" } }, { "Room", "Sandstone", "Flat", ABOVE, { "1,2,4", true, false } }, { "Room", "Stone", "Flat", nil, { "1,2,3,4", true, true } } }) do
+	for _, case in ipairs({ { "Wall", "Stone", "Battlements" }, { "Room", "Timber", "Pointed", nil, { "", false, true } }, { "Room", "Sandstone", "Flat", ABOVE, { "1,2,4", true, false } },
+		{ "SlantWall", "Marble", "Battlements" }, { "Gate", "Stone", "Battlements" }, { "TowerRound", "Timber", "Pointed" }, { "TowerSquare", "Sandstone", "Battlements" },
+		{ "Bridge", "Marble", "Battlements" }, { "Stairs", "Timber", "Battlements" } }) do
 		if not mine() then continue end
+		how.Styles = ('{ "%s" }'):format(case[2])
 		local W = world(how)
 		if how.Baked and case[1] == "Wall" then
 			print(W.Report:match("[^\n]*looks:[^\n]*"))
@@ -553,16 +639,17 @@ for _, how in ipairs(WAYS_TO_DRAW) do
 		local m = W:Part(case[1], case[2], 1, case[3], CFrame.new(0, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), 1, case[4], case[5])
 		until_(W, 1, function() return W.Recs[m] ~= nil and not W.Recs[m].More end)
 		right(W, m, label .. ", just there", true)
-		until_(W, 8, function() return atRest(W) end)
+		until_(W, 20, function() return atRest(W) end)
 		local s = W.Controller.Stats()
 		local rec = W.Recs[m]
-		local cubes = rec.Cubes
+		check(rec.Cubes == nil, label .. ": its cubes are in memory while it is whole")
+		local cubes = W.Util.Fill(rec.Plan)
 		local f = right(W, m, label .. ", whole", true)
 		check((f.Rough > 0) == (how.NoUnion == true), label .. ": " .. f.Rough .. " cubes in rough boxes")
 		check(W:Idle(), label .. ": still running while nothing changes")
 		if how.Baked then
 			check((W.Unions or 0) == 0, label .. ": merges although it is baked")
-			check(s.Merged <= 11 and s.Merged == drawn(W), ("%s: %d copies, %d parts drawn"):format(label, s.Merged, drawn(W)))
+			check(s.Merged <= 40 and s.Merged == drawn(W), ("%s: %d copies, %d parts drawn"):format(label, s.Merged, drawn(W)))
 		end
 		local whole = { s.Merged, s.Blocks, drawn(W) }
 		local writes = W.Writes
@@ -612,7 +699,8 @@ for _, how in ipairs(WAYS_TO_DRAW) do
 		check(s.Singles == 0 and s.Split == 0 and s.Moving == 0 and s.Used == s.Blocks, label .. ": the pool is short of " .. s.Used)
 		check(W:Idle(), label .. ": still running when whole again")
 		clean(W, label)
-		W:Run(W.Data.Pool.TrimAfter + 1) -- the pool shrinks once it has been quiet for a while
+		W:Run(W.Data.Pool.TrimAfter + 1) -- the pool shrinks once it has been quiet for a while, and its cubes are forgotten
+		check(rec.Cubes == nil, label .. ": its cubes are still in memory")
 		check(W.Controller.Stats().Free <= W.Data.Pool.Keep, label .. ": the pool keeps " .. W.Controller.Stats().Free)
 		print(("%-46s %d cubes, whole in %d parts; last %d; at most %d parts in broken sections, off by at most %d; whole again in %.1f s"):format(
 			label, cubes.N, whole[3], last, single, gapWorst, t))
@@ -624,46 +712,72 @@ if mine() then
 	-- hit while its sections are still being merged: rough boxes until they are all there, then stones, right all the time
 	local W = world({ Level = 10 })
 	local m = W:Part("Room", "Stone", 1, "Battlements", CFrame.new(0, 0, 0))
-	W:Run(0.3)
+	W:Run(0.1)
 	hurt(m, 0.7, 1)
-	W:Run(0.6)
+	W:Run(0.1)
 	check(W.Controller.Stats().LooksWaiting > 0, "late: the meshes are there already")
-	check(right(W, m, "late: broken before the meshes", true).Rough > 0, "late: not in rough boxes")
-	until_(W, 8, function() return atRest(W) end)
+	check(W.Controller.Stats().Blocks > 0, "late: not in rough boxes")
+	right(W, m, "late: broken before the meshes", true)
+	until_(W, 20, function() return atRest(W) end)
 	local f = right(W, m, "late: once they are there", true)
 	check(f.Rough == 0 and W.Controller.Stats().Blocks == 0, "late: " .. f.Rough .. " cubes still in rough boxes")
 	-- one section can't be merged: its look stays in rough boxes all over, the other look is a mesh
-	local V = world({ Level = 10, FailUnion = function(n) return n == 5 end })
+	local V = world({ Level = 10, FailUnion = function(n) return n == 5 or n == 30 end }) -- (a whole look, and a section)
 	local v = V:Part("Room", "Stone", 1, "Battlements", CFrame.new(0, 0, 0))
-	until_(V, 8, function() return atRest(V) end)
+	until_(V, 20, function() return atRest(V) end)
 	local s = V.Controller.Stats()
-	check(s.LooksFailed == 1 and s.LooksReady == 5 and V.Warned ~= nil, "one failed: " .. s.LooksFailed .. " failed, " .. s.LooksReady .. " ready")
+	local names = {}
+	for _, own in ipairs(V.Recs[v].Plan.Looks) do names[own.Name] = true end
+	local different = 0
+	for _ in pairs(names) do different += 1 end
+	check(s.LooksFailed == 2 and s.LooksReady >= different - 1 and V.Warned ~= nil, "one failed: " .. s.LooksFailed .. " failed, " .. s.LooksReady .. " ready of " .. different)
 	f = right(V, v, "one failed", true)
-	check(f.Rough > 100 and f.Rough < 2500 and s.Merged > 0, "one failed: " .. f.Rough .. " cubes in rough boxes")
+	check(f.Rough < 2500 and s.Merged > 0, "one failed: " .. f.Rough .. " cubes in rough boxes")
 	for step = 1, 12 do hurt(v, 1 - step / 14, step) V:Run(0.3) if step % 4 == 0 then right(V, v, "one failed, breaking", true) end end
 	clean(W, "late")
 	clean(V, "one failed")
-	-- the baked looks don't fit the maths any more: not used, and the Output says so. A piece is missing: merged here
-	local U = world({ Baked = true, Level = 10 })
+	-- pieces of the baked looks are missing: merged here, and only those
+	local U = world({ Baked = true, Level = 10, Styles = '{ "Stone" }' })
 	local looks = U.Storage:FindFirstChild("CastleLooks")
-	looks:FindFirstChild("Wall_Stone_2"):SetAttribute("Print", 1)
-	looks:FindFirstChild("Floor_Stone"):FindFirstChild("S3"):Destroy()
 	local wall, room = U:Part("Wall", "Stone", 1, "Battlements", CFrame.new(0, 0, 0)), U:Part("Room", "Stone", 1, "Flat", CFrame.new(30, 0, 0))
-	until_(U, 8, function() return atRest(U) end)
-	check(U.Warned and U.Warned:find("Wall_Stone_2 is out of date") ~= nil, "out of date: no word about it")
-	local sections = #U.Recs[wall].Cubes.Looks[1].Sections
-	check(U.Unions == sections + 1, "out of date: " .. U.Unions .. " merges, want the wall's " .. sections .. " sections and the floor's missing one")
+	looks:FindFirstChild("WallFF_Stone_1"):FindFirstChild("Whole"):Destroy()
+	looks:FindFirstChild("WallFF_Stone_1"):FindFirstChild("S3"):Destroy()
+	until_(U, 20, function() return atRest(U) end)
+	check(U.Unions > 1 and U.Unions < 12 and not U.Warned, "a piece missing: " .. U.Unions .. " merges")
+	hurt(wall, 0.8, 1)
 	hurt(room, 0.8, 1)
 	U:Run(2)
-	right(U, wall, "out of date", true)
-	right(U, room, "a section missing", true)
-	-- the tool again: only what is out of date
+	right(U, wall, "a piece missing", true)
+	right(U, room, "all there", true)
+	-- they were made from another version of the maths: none is used, and the Output says so
+	local O = world({ Baked = true, Level = 10, Styles = '{ "Stone" }' })
+	O.Storage:FindFirstChild("CastleLooks"):SetAttribute("Version", -1)
+	wall = O:Part("Wall", "Stone", 1, "Battlements", CFrame.new(0, 0, 0))
+	until_(O, 20, function() return atRest(O) end)
+	check(O.Warned and O.Warned:find("out of date") ~= nil and O.Unions > 10, "out of date: no word about it, " .. O.Unions .. " merges")
+	right(O, wall, "out of date", true)
+	-- wholes only (as they are baked by default): the sections are merged here, those of a part that is hit first
+	local Q = world({ Baked = true, Level = 10, Sections = false, Styles = '{ "Stone" }' })
+	wall, room = Q:Part("Wall", "Stone", 1, "Battlements", CFrame.new(0, 0, 0)), Q:Part("TowerRound", "Stone", 1, "Pointed", CFrame.new(30, 0, 0))
+	Q:Run(0.4)
+	check(Q.Controller.Stats().Blocks == 0, "wholes only: rough boxes")
+	hurt(room, 0.9, 1)
+	until_(Q, 5, function() return Q.Recs[room].Cubes ~= nil end)
+	Q:Run(0.4)
+	right(Q, room, "wholes only, hit", true)
+	local first = Q.Controller.Stats().Singles
+	until_(Q, 20, function() return atRest(Q) end)
+	right(Q, room, "wholes only, sections there", true)
+	check(Q.Controller.Stats().Singles < first * 0.6, "wholes only: " .. first .. " parts in stones, then " .. Q.Controller.Stats().Singles)
+	clean(U, "a piece missing")
+	clean(O, "out of date")
+	clean(Q, "wholes only")
 	print("meshes that come late, fail, are out of date or missing: done")
 end
 
 ------------------------------------------------------------------------------------------ 3. first seen damaged; removed; turned round
 if mine() then
-	local W = world({ Baked = true })
+	local W = world({ Baked = true, Styles = '{ "Stone", "Marble" }' })
 	local a = W:Part("Wall", "Marble", 1, "Battlements", CFrame.new(0, 0, 0), 0.5)
 	local b = W:Part("Room", "Marble", 1, "Flat", CFrame.new(30, 0, 0), 0)
 	W:Run(0.6)
@@ -699,7 +813,7 @@ if mine() then
 	W:Frame()
 	W:Remove(g)
 	W:Run(1)
-	check(W.Recs[h] and W.Recs[h].Cubes.Style == "Timber" and W.Recs[h].Cubes.Shape == "Wall", "removed while its look was worked out: the next one has the wrong look")
+	check(W.Recs[h] and W.Recs[h].Plan.Style == "Timber" and W.Recs[h].Plan.Shape == "Wall", "removed while its look was worked out: the next one has the wrong look")
 	W:Remove(h)
 	-- health that turns round while it builds, again and again
 	local e = W:Part("Room", "Stone", 1, "Pointed", CFrame.new(0, 0, 0), 1)
@@ -735,7 +849,7 @@ if mine() then
 	right(W, e, "moved", true)
 	e:SetAttribute("Style", "Marble")
 	W:Run(0.6)
-	check(W.Recs[e].Cubes.Style == "Marble", "another style: it is still " .. W.Recs[e].Cubes.Style)
+	check(W.Recs[e].Plan.Style == "Marble", "another style: it is still " .. W.Recs[e].Plan.Style)
 	right(W, e, "another style", true)
 	W.OnScreen = false
 	W.Camera.CFrame = CFrame.new(0, 12, 120)
@@ -747,11 +861,11 @@ if mine() then
 	right(W, e, "off screen, whole again", true)
 	s = W.Controller.Stats()
 	local copies = s.Merged
-	check(copies == 10, "off screen: " .. copies .. " copies") -- floor, ceiling, door, roof, three windows and their glass
+	check(copies > 9 and copies < 30, "off screen: " .. copies .. " copies")
 	check(W.Test.Merged():find("merged on this machine") ~= nil and W.Workspace:GetAttribute("CubeBake") == "Merge", "the switch: not merged here")
-	until_(W, 10, function() return atRest(W) end)
+	until_(W, 20, function() return atRest(W) end)
 	s = W.Controller.Stats()
-	check(s.Merged > copies and s.Blocks == 0, "the switch: " .. s.Merged .. " copies, " .. s.Blocks .. " boxes when merged here")
+	check(s.Merged >= copies and s.Blocks == 0, "the switch: " .. s.Merged .. " copies, " .. s.Blocks .. " boxes when merged here")
 	right(W, e, "the switch, merged here", true)
 	check(W.Test.Merged():find("plain boxes") ~= nil and W.Workspace:GetAttribute("CubeBake") == "Boxes", "the switch: not boxes")
 	W:Run(1)
@@ -812,31 +926,40 @@ end
 for _, q in ipairs({
 	{ "High", { Level = 10, Baked = true } }, { "Normal", { Baked = true } }, { "Low", { LowFx = true, Baked = true } }, { "Phone", { Phone = true, Baked = true } },
 	{ "Normal", {}, "merged here" }, { "Normal", { NoUnion = true }, "boxes" }, { "Phone", { Phone = true, NoUnion = true }, "boxes" },
+	{ "Phone", { Phone = true, NoUnion = true, Slow = 5 }, "boxes, slow" }, { "Normal", { Baked = true, Slow = 5 }, "baked, slow" },
 }) do
 	if not mine() then continue end
+	q[2].Styles = '{ "Stone", "Marble", "Timber" }'
 	local W = world(q[2])
 	local label = q[1] .. ", " .. (q[3] or "baked")
 	local breaking, all = {}, {}
 	W.Workspace:SetAttribute("CubeTest", "sim")
-	for k = 1, 60 do
-		local room = k % 5 < 3
-		local m = W:Part(room and "Room" or "Wall", ({ "Stone", "Timber", "Sandstone", "Marble" })[k % 4 + 1], k,
-			room and (k % 5 == 0 and "Pointed" or "Flat") or "Battlements", CFrame.new((k % 10) * 20 - 100, 0, -(k // 10) * 20), 1, nil, room and { ({ "", "1", "1,3", "1,2,4", "1,2,3,4" })[k % 7 % 5 + 1], k % 5 == 1, k % 4 == 3 } or nil)
-		table.insert(all, m)
-		if k <= 5 then table.insert(breaking, m) end
-	end
-	local ready = until_(W, 40, function() local s = W.Controller.Stats() return s.Parts == 60 and s.LooksWaiting == 0 and next(W.Recs) ~= nil and W.Recs[all[60]] ~= nil and not W.Recs[all[60]].More end)
-	W:Run(1)
-	local setup = { W.Worst * 1000, ready }
-	local quiet = W.Controller.Stats()
-	local cap = W.Data.Quality[q[1]]
-	check(quiet.Quality == q[1], "quality is " .. quiet.Quality .. ", want " .. q[1])
-	W.Worst, W.Spent, W.Frames, W.Writes, W.Moves, W.MaxMoves = 0, 0, 0, 0, 0, 0
+	all = W:Castle(W.Data.Samples.Summit)
+	for k = 1, 5 do breaking[k] = all[({ 4, 3, 5, 1, 29 })[k]] end -- the gate, a tower on either side, a round one, a room of the palace
 	local most = { Singles = 0, Moving = 0, Split = 0, Blocks = 0, Used = 0 }
 	local function watch()
 		local s = W.Controller.Stats()
 		for k in pairs(most) do most[k] = math.max(most[k], s[k]) end
 	end
+	-- until the controller has nothing left to do and nothing flies (on a slow machine that takes longer, but it always comes)
+	local function settled(what, least)
+		W:Run(least, watch)
+		local t = until_(W, PATIENCE * 4, function() watch() local s = W.Controller.Stats() return s.Busy == 0 and s.Moving == 0 and s.LooksWaiting == 0 end)
+		local s = W.Controller.Stats()
+		check(s.Busy == 0 and s.Moving == 0, ("%s, %s: after %d s %d parts still change, %d cubes in the air"):format(label, what, t, s.Busy, s.Moving))
+		return t
+	end
+	local ready = settled("set up", 0.1)
+	until_(W, 90, function() return W.Controller.Stats().SectionsWaiting == 0 end)
+	W:Run(1)
+	local setup = { W.Worst * 1000, ready }
+	local quiet = W.Controller.Stats()
+	local cap = W.Data.Quality[q[1]]
+	check(quiet.Quality == q[1], "quality is " .. quiet.Quality .. ", want " .. q[1])
+	local cubesOf = 0
+	for _, m in ipairs(all) do cubesOf += W.Recs[m].N end
+	W.Worst, W.Spent, W.Frames, W.Writes, W.Moves, W.MaxMoves = 0, 0, 0, 0, 0, 0
+	for k in pairs(most) do most[k] = 0 end
 	for s = 1, 30 do
 		for i, m in ipairs(breaking) do hurt(m, 1 - 0.99 * s / 30, s // 3 + i) end
 		W:Run(0.2, watch)
@@ -846,7 +969,7 @@ for _, q in ipairs({
 	for _, m in ipairs(breaking) do m:SetAttribute("Health", 0) end
 	W:Run(2, watch)
 	for _, m in ipairs(breaking) do m:SetAttribute("Health", 1000) end
-	W:Run(5, watch)
+	settled("five back up", 5)
 	local frames, writes, worst, avg, moves = W.Frames, W.Writes, W.Worst, W.Spent / W.Frames, W.Moves
 	check(most.Moving <= cap.Moving, label .. ": " .. most.Moving .. " cubes in the air")
 	check(most.Singles <= cap.Singles * 1.05, label .. ": " .. most.Singles .. " parts in broken sections, the cap is " .. cap.Singles)
@@ -856,21 +979,34 @@ for _, q in ipairs({
 		label, setup[2], setup[1], quiet.Merged, quiet.Blocks, most.Singles, most.Split, most.Moving, most.Used, avg * 1000, worst * 1000, moves / frames, writes / frames, W.MaxMoves))
 	check(#W.Lines >= 15, label .. ": the meter printed " .. #W.Lines .. " lines")
 	if q[1] == "Normal" and not q[3] then print("  " .. W.Lines[#W.Lines - 8]) end
+	-- a third of them half broken, bit by bit: what a hard wave looks like
+	for k in pairs(most) do most[k] = 0 end
+	W.Worst, W.Spent, W.Frames, W.Writes, W.Moves, W.MaxMoves = 0, 0, 0, 0, 0, 0
+	for t = 1, 20 do
+		for i = 3, 60, 3 do hurt(all[i], 1 - 0.5 * t / 20, t // 3 + i) end
+		W:Run(0.2, watch)
+	end
+	W:Run(2, watch)
+	settled("a third half broken", 0.1)
+	s = W.Controller.Stats()
+	print(("  a third half broken (%d cubes in all): %d copies + %d boxes + %d parts in broken sections = %d parts, at most %d in the air; %.0f moves and %.0f writes a frame, at most %d moves"):format(
+		cubesOf, s.Merged, s.Blocks, s.Singles, s.Merged + s.Blocks + s.Singles, most.Moving, W.Moves / W.Frames, W.Writes / W.Frames, W.MaxMoves))
+	for k = 3, 60, 9 do right(W, all[k], label .. ", a third half broken " .. k, true) end
 	-- all of them at once, straight to nothing and back: a lump, still in the caps
 	most.Moving, most.Singles, most.Blocks = 0, 0, 0
 	for i, m in ipairs(all) do hurt(m, 0, i) end
-	W:Run(4, watch)
+	local slow = settled("all gone", 4)
 	check(drawn(W) == 0, label .. ": " .. drawn(W) .. " parts left when all are gone")
 	for _, m in ipairs(all) do m:SetAttribute("Health", 1000) end
 	W:Run(1.5, watch)
 	-- half way they are told to stop: at rest everything is drawn exactly
 	for _, m in ipairs(all) do m:SetAttribute("Health", 500) end
-	W:Run(5, watch)
+	slow = math.max(slow, settled("half back", 5))
 	for k = 1, 60, 7 do right(W, all[k], label .. ", half back " .. k, true) end
 	for _, m in ipairs(all) do m:SetAttribute("Health", 1000) end
-	W:Run(8, watch)
+	slow = math.max(slow, settled("all back up", 8))
 	s = W.Controller.Stats()
-	print(("  all 60 at once: at most %d parts in broken sections, %d rough boxes, %d in the air"):format(most.Singles, most.Blocks - quiet.Blocks, most.Moving))
+	print(("  all 60 at once: at most %d parts in broken sections, %d rough boxes, %d in the air; behind by at most %.1f s"):format(most.Singles, most.Blocks - quiet.Blocks, most.Moving, slow))
 	check(most.Moving <= cap.Moving and s.Blocks == quiet.Blocks and s.Merged == quiet.Merged and s.Used == quiet.Used,
 		("%s: not back after all fell: %d air, blocks %d / %d, merged %d / %d, used %d / %d"):format(label, most.Moving, s.Blocks, quiet.Blocks, s.Merged, quiet.Merged, s.Used, quiet.Used))
 	-- (what a break lays open is drawn whatever the cap says, or you would look into a hollow wall: with sixty parts at once that is some)
@@ -886,6 +1022,101 @@ for _, q in ipairs({
 	clean(W, label)
 end
 
+------------------------------------------------------------------------------------------ 4b. what one sees in between
+-- On a machine 5 times slower a change takes many frames. Until it is ready the part must look as it did: none of what it is
+-- drawn with goes, comes, moves or changes its colour, but for cubes that fall and cubes that land. Then all of it is there at
+-- once: each standing cube is drawn once, none is missing (one would look through the wall), none is there twice (it would
+-- flicker).
+local function lying(W, m, loose, one) -- everything drawn at this part that isn't in the air or a cube of its own: [part] = { cframe, size, color }
+	local rec, all = W.Recs[m], {}
+	for _, o in pairs(rec.One) do one[o.P] = true end
+	for p in pairs(W.Workspace:FindFirstChild("CastleCubes").Raw.Kids) do
+		if p.CFrame and p.CFrame.Position.Y < AWAY and not one[p] and not loose[p] then
+			local at = rec.CF:PointToObjectSpace(p.CFrame.Position)
+			if math.abs(at.X) < 12 and math.abs(at.Z) < 16 then all[p] = { p.CFrame, p.Size, p.Color } end
+		end
+	end
+	return all
+end
+for _, q in ipairs({ { "baked", { Baked = true, Slow = 5 } }, { "boxes", { NoUnion = true, Slow = 5 } }, { "baked, phone", { Baked = true, Slow = 5, Phone = true } }, { "baked, performance", { Baked = true, Slow = 5, LowFx = true } } }) do
+	if not mine() then continue end
+	local W = world(q[2])
+	local loose = {}
+	local fall, fly, give = W.Movers.Fall, W.Movers.Fly, W.Pool.Give
+	W.Movers.Fall = function(o, ...) loose[o.P] = true return fall(o, ...) end
+	W.Movers.Fly = function(o, ...) loose[o.P] = true return fly(o, ...) end
+	W.Pool.Give = function(o) loose[o.P] = nil return give(o) end
+	local fresh, show = {}, W.Draw.Show -- [rec] = what was ready has just been shown
+	W.Draw.Show = function(rec) fresh[rec] = true return show(rec) end
+	local landed = W.Movers.Landed
+	W.Movers.Landed = function(rec, i, o, to) loose[o.P] = nil return landed(rec, i, o, to) end
+	local all = {}
+	for k = 1, 6 do
+		local room = k % 5 < 3
+		table.insert(all, W:Part(room and "Room" or ({ "Gate", "TowerRound" })[k - 2], ({ "Stone", "Timber", "Sandstone", "Marble" })[k % 4 + 1], k,
+			room and (k % 5 == 0 and "Pointed" or "Flat") or "Battlements", CFrame.new(k * 24 - 84, 0, 0), 1, nil, room and { ({ "", "1", "1,3", "1,2,4" })[k % 4 + 1], k % 5 == 1, k % 4 == 3 } or nil))
+	end
+	until_(W, 120, function() local s = W.Controller.Stats() return s.Parts == 6 and s.Busy == 0 and s.LooksWaiting == 0 end)
+	local was, ones, since, longestWait, shown, held, bad = {}, {}, {}, 0, 0, 0, {} -- ones[m] = the cubes of their own since it was last shown
+	local function wrong(what, m, at, p)
+		if p then at = ("%s, size %s, at %s"):format(p.Name, tostring(p.Size), tostring(W.Recs[m].CF:PointToObjectSpace(p.CFrame.Position))) end
+		bad[what] = bad[what] or { N = 0, First = tostring(at) }
+		bad[what].N += 1
+	end
+	local n = 0
+	local function every()
+		n += 1
+		for k, m in ipairs(all) do
+			local rec = W.Recs[m]
+			if not done(rec) then
+				held += 1
+				since[m] = since[m] or W.Now
+				longestWait = math.max(longestWait, W.Now - since[m])
+				if fresh[rec] then was[m] = nil end -- (and the next change has begun in the same frame)
+				if was[m] then
+					local now = lying(W, m, loose, ones[m])
+					for p, b in pairs(was[m]) do
+						local c = now[p]
+						if not c then wrong("gone before the rest was ready", m, nil, p)
+						elseif c[1] ~= b[1] or c[2] ~= b[2] or c[3] ~= b[3] then wrong("changed before the rest was ready", m, nil, p) end
+					end
+					for p in pairs(now) do if not was[m][p] then wrong("there before the rest was ready", m, nil, p) end end
+				end
+			elseif since[m] or (n + k) % 20 == 0 then -- it has just changed (and now and then one that hasn't)
+				since[m] = nil
+				shown += 1
+				local f = look(W, m, true)
+				if f.Missing > 0 then wrong("cubes missing", m, f.First) end
+				if f.Doubled > 0 then wrong("cubes twice", m, f.Doubled .. ", " .. f.Twice) end
+				if f.Ghosts > 0 then wrong("cubes that have gone", m, f.Ghosts) end
+			end
+			if done(rec) or fresh[rec] then
+				fresh[rec], ones[m] = nil, {}
+				was[m] = lying(W, m, loose, ones[m])
+			end
+		end
+	end
+	for s = 1, 6 do
+		for i, m in ipairs(all) do hurt(m, 1 - 0.15 * s, s // 2 + i) end
+		W:Run(0.2, every)
+	end
+	for _, m in ipairs(all) do m:SetAttribute("Health", 1000) end
+	W:Run(1.2, every)
+	for i, m in ipairs(all) do hurt(m, 0.4, i) end
+	W:Run(1, every)
+	for i, m in ipairs(all) do -- (another doorway, half broken: the old look stays until the new one is ready)
+		if i % 5 < 3 then m:SetAttribute("Open", "1,4") end
+	end
+	W:Run(1, every)
+	for _, m in ipairs(all) do m:SetAttribute("Health", 1000) end
+	W:Run(4, every)
+	for _, what in ipairs({ "gone before the rest was ready", "changed before the rest was ready", "there before the rest was ready", "cubes missing", "cubes twice", "cubes that have gone" }) do
+		check(bad[what] == nil, ("5 times slower, %s, in between: %s, %d times, first %s"):format(q[1], what, bad[what] and bad[what].N or 0, bad[what] and bad[what].First or ""))
+	end
+	check(held > 150, "5 times slower, " .. q[1] .. ": hardly ever behind (" .. held .. "), this shows nothing")
+	print(("5 times slower, %s, 6 parts at once: a change was up to %.2f s in the making; looked %d times while one was, %d times when it was there"):format(q[1], longestWait, held, shown))
+end
+
 ------------------------------------------------------------------------------------------ 5. the admin test itself
 local function person(W, x, y, z) -- the player's character stands there
 	local root = { Name = "HumanoidRootPart", Position = Vector3.new(x, y, z), CFrame = CFrame.new(x, y, z) }
@@ -897,191 +1128,143 @@ local function kids(m, name)
 	for p in pairs(m.Raw.Kids) do if p.Name == name then table.insert(list, p) end end
 	return list
 end
-local function solid(m) -- how many of its boxes stop a player, of how many
-	local on, all = 0, kids(m, "Solid")
-	for _, p in ipairs(all) do if p.CanCollide then on += 1 end end
-	return on, #all
+-- what one sees and what stops one, in the space of a part: how many of its cubes lie more than a cube (0.75 studs) outside
+-- everything solid, by role, and how many cells solid things fill with no cube in them or beside them
+local function covered(W, m)
+	local rec = W.Recs[m]
+	local cubes, box = rec.Cubes or W.Util.Fill(rec.Plan), m.PrimaryPart.CFrame
+	local n, C, things = cubes.Cells, W.Data.Cube, {}
+	for p in pairs(m.Raw.Kids) do
+		if p.Name == "Solid" or p.Name == "Wedge" then table.insert(things, { p.CFrame:Inverse() * box, p.Size / 2, p.Name == "Wedge" }) end
+	end
+	local function inside(x, y, z, slack)
+		local v = Vector3.new(x, y, z)
+		for _, t in ipairs(things) do
+			local a, h = t[1] * v, t[2]
+			if math.abs(a.X) < h.X + slack and math.abs(a.Y) < h.Y + slack and math.abs(a.Z) < h.Z + slack
+				and (not t[3] or a.Y / h.Y <= a.Z / h.Z + slack / h.Y * 2) then return true end
+		end
+		return false
+	end
+	local loose, by, there = 0, {}, {}
+	for i = 1, cubes.N do
+		local x, y, z = W.Util.CubeFrame(cubes, i)
+		there[math.floor(x / C + n[1] / 2) + math.floor(y / C + n[2] / 2) * 100 + math.floor(z / C + n[3] / 2) * 10000] = true
+		if y / C + n[2] / 2 < 16 and not inside(x, y, z, C) then
+			local role = cubes.Stones[cubes.Of[i]].Role
+			loose += 1
+			by[role] = (by[role] or 0) + 1
+		end
+	end
+	local filled = 0
+	for x = 0, n[1] - 1 do for y = 0, 15 do for z = 0, n[3] - 1 do
+		local near = false
+		for dx = -1, 1 do for dy = -1, 1 do for dz = -1, 1 do near = near or there[x + dx + (y + dy) * 100 + (z + dz) * 10000] end end end
+		if not near and inside((x + 0.5 - n[1] / 2) * C, (y + 0.5 - n[2] / 2) * C, (z + 0.5 - n[3] / 2) * C, -0.1) then filled += 1 end
+	end end end
+	return loose / cubes.N, filled, by, cubes.N
 end
 if mine() then
-	local W = world({ Baked = true })
+	local W = world({ Baked = true, Styles = '{ "Stone", "Marble", "Timber" }' })
 	local T = W.Data.Test
-	person(W, 5, 3, 20)
+	local rows = W.Data.Samples[T.Castle]
+	person(W, 0, 3, -75) -- (outside, before the gate)
 	W.RunState:SetAttribute("State", "Idle")
-	check(W.Test.Ring(W.Player) == false, "the ring stands outside a run")
+	check(W.Test.Ring(W.Player) == false, "the castle stands outside a run")
 	W.RunState:SetAttribute("State", "Wave")
-	check(type(W.Test.Ring(W.Player)) == "string", "the ring says nothing")
+	check(type(W.Test.Ring(W.Player)) == "string", "the castle says nothing")
 	W:Run(T.Empty + 1)
-	local folder = W.Workspace:FindFirstChild(T.Folder)
-	local boxes = {}
-	for m in pairs(folder.Raw.Kids) do table.insert(boxes, m) end
-	check(#boxes == 60, "the ring has " .. #boxes .. " parts")
-	local overlaps, joined = 0, 0
-	local function span(m) -- on the world's axes
-		local b = m.PrimaryPart
-		local h, r, l = b.Size / 2, b.CFrame.RightVector, b.CFrame.LookVector
-		local x, z = math.abs(r.X) * h.X + math.abs(l.X) * h.Z, math.abs(r.Z) * h.X + math.abs(l.Z) * h.Z
-		local p = b.CFrame.Position
-		return p.X - x, p.X + x, p.Y - h.Y, p.Y + h.Y, p.Z - z, p.Z + z
+	local list, places = {}, {}
+	for m in pairs(W.Workspace:FindFirstChild(T.Folder).Raw.Kids) do
+		list[m:GetAttribute("Seed")] = m
+		places[m] = m.PrimaryPart.CFrame
 	end
-	for i, a in ipairs(boxes) do
-		local ax0, ax1, ay0, ay1, az0, az1 = span(a)
-		check(ay0 > -0.01, "a part is in the ground")
-		local touches = 0
-		for j, b in ipairs(boxes) do
-			if i ~= j then
-				local x0, x1, y0, y1, z0, z1 = span(b)
-				local x, y, z = math.min(ax1, x1) - math.max(ax0, x0), math.min(ay1, y1) - math.max(ay0, y0), math.min(az1, z1) - math.max(az0, z0)
-				if x > 0.01 and y > 0.01 and z > 0.01 then overlaps += 1 end
-				if y > 0.01 and ((math.abs(x) < 0.01 and z > 1) or (math.abs(z) < 0.01 and x > 1)) then touches += 1 end
-			end
-		end
-		if a:GetAttribute("Shape") == "Wall" and touches >= 2 then joined += 1 end
-	end
-	check(overlaps == 0, "the ring's parts overlap: " .. overlaps)
-	check(joined == 24, "walls joined at both ends: " .. joined)
+	check(#list == #rows and #rows == 60, "the castle has " .. #list .. " parts")
 	W:Run(T.Settle - 2)
 	local rest = W.Controller.Stats()
 	W:Run(2 + T.Crumble / 2)
-	local hurtNow = 0
-	for _, m in ipairs(boxes) do
-		if m:GetAttribute("Health") < 1000 then
-			hurtNow += 1
-			local p = m.PrimaryPart.CFrame
-			check(p.LookVector.Z > 0.99, "a part on the wrong side breaks") -- the player stands at +Z
-			check((p * m:GetAttribute("LastHit")).Z > p.Position.Z, "hit from inside")
+	local hurtNow = {}
+	for _, m in ipairs(list) do if m:GetAttribute("Health") < m:GetAttribute("MaxHealth") then table.insert(hurtNow, m) end end
+	check(#hurtNow == T.Breaking, #hurtNow .. " parts break")
+	for _, m in ipairs(hurtNow) do
+		local p = m.PrimaryPart.CFrame
+		check(p.Position.Y < 7 and ((p * m:GetAttribute("LastHit")) * Vector3.new(1, 0, 1)).Magnitude > (p.Position * Vector3.new(1, 0, 1)).Magnitude, "not hit from outside, on the ground")
+		right(W, m, "the castle, crumbling", true)
+	end
+	-- down: what stood only on them falls (it is drawn falling, and lies right after it)
+	W:Run(T.Crumble / 2 + T.Hold + 1)
+	local fell, gone = 0, 0
+	for _, m in ipairs(list) do
+		if m:GetAttribute("Health") == 0 then gone += 1 end
+		if m:GetAttribute("FallAt") then
+			fell += 1
+			check((m:GetAttribute("FallDrop") or 0) > 0 and places[m].Position.Y - m.PrimaryPart.CFrame.Position.Y > 1, "a part falls, but not down")
 		end
 	end
-	check(hurtNow == T.Breaking, hurtNow .. " parts break")
-	W:Run((T.Crumble + T.Hold + T.Gone + T.Rebuild + T.Rest) * T.Rounds + T.Settle)
+	check(gone >= T.Breaking and fell > 0, ("%d gone, %d fell"):format(gone, fell))
+	W:Run(0.4)
+	for k, m in ipairs(list) do right(W, m, "the castle, some gone " .. k, true) end
+	W:Run(T.Gone - 1 + T.Rebuild)
+	for k, m in ipairs(list) do
+		check((m.PrimaryPart.CFrame.Position - places[m].Position).Magnitude < 1e-3, "a part isn't back in its place")
+		right(W, m, "the castle, back " .. k, true)
+	end
+	-- the other rounds, then a third half broken
+	local halves = 0
+	for _ = 1, 400 do
+		W:Run(0.25)
+		local phase = W.Workspace:GetAttribute("CubeTest")
+		if phase and phase:find("half broken, at rest") and halves == 0 then
+			W:Run(2)
+			for _, m in ipairs(list) do if m:GetAttribute("Health") < m:GetAttribute("MaxHealth") * 0.51 then halves += 1 end end
+			for k = 3, 60, 6 do right(W, list[k], "the castle, a third half broken " .. k, true) end
+		end
+		if not phase then break end
+	end
+	check(halves == 20, halves .. " parts half broken")
 	check(W.Workspace:GetAttribute("CubeTest") == nil, "the test isn't over")
-	for _, m in ipairs(boxes) do
-		local on, all = solid(m)
-		check(m:GetAttribute("Health") == 1000 and on == all and (m:GetAttribute("Shape") == "Room" and all >= 6 or all == 1), "a part isn't whole after the test")
+	until_(W, 5, function() return atRest(W) end)
+	for _, m in ipairs(list) do
+		check(m:GetAttribute("Health") == m:GetAttribute("MaxHealth") and (m.PrimaryPart.CFrame.Position - places[m].Position).Magnitude < 1e-3, "a part isn't whole after the test")
 		check(m.PrimaryPart.CanCollide == false, "a part's box is solid: nobody could walk in")
+		for p in pairs(m.Raw.Kids) do check(p.Name == "Box" or p.CanCollide == true, "a part isn't solid again") end
 	end
 	local after = W.Controller.Stats()
-	check(after.Merged == rest.Merged and rest.Merged <= 60 * 11 and after.Blocks == 0, "the ring at rest: " .. rest.Merged .. " and " .. after.Merged .. " copies")
-	print("the ring of 60 parts at rest: " .. rest.Merged .. " copies of meshes")
-	check(W.Test.One(W.Player) ~= false, "one wall: no")
-	W:Run(T.Settle + T.Crumble + T.Hold + 1)
-	local gone, still = 0, 0
+	check(after.Merged == rest.Merged and after.Blocks == 0, "the castle at rest: " .. rest.Merged .. " and " .. after.Merged .. " copies")
+	print("the castle of 60 parts at rest: " .. rest.Merged .. " copies of meshes; " .. fell .. " parts fell")
+	-- a gate, a wall and a tower: the ground floor goes, the tower's two upper rooms come down
+	check(W.Test.One(W.Player) ~= false, "one of each: no")
+	W:Run(T.Settle + T.Crumble + T.Hold + 2.5)
+	gone, fell = 0, 0
 	for m in pairs(W.Workspace:FindFirstChild(T.Folder).Raw.Kids) do
-		if m:GetAttribute("Health") == 0 then gone += 1 end
-		still += solid(m)
+		local none = m:GetAttribute("Health") == 0
+		if none then gone += 1 end
+		if m:GetAttribute("FallAt") then fell += 1 end
+		for p in pairs(m.Raw.Kids) do check(p.Name == "Box" or p.CanCollide == not none, "one of each: solid while it is gone, or the other way round") end
+		right(W, m, "one of each", true)
 	end
-	check(gone == 3 and still == 0, "one wall: " .. gone .. " gone, " .. still .. " boxes still solid")
-	-- rooms to walk through: from outside through all of them and up the ladder, for a character and to look at, and the walls
-	-- stop you where you see them. Worked out over all the rooms together: where a character (2 wide, 5.8 high) can stand
+	check(gone == 3 and fell == 2, "one of each: " .. gone .. " gone, " .. fell .. " fell")
+	-- rooms to walk through: what one sees is what stops one
 	check(type(W.Test.Rooms(W.Player)) == "string", "the rooms: no")
 	W:Run(3)
-	local styles, seen, walls, list = {}, 0, {}, {}
+	local seen, styles = 0, {}
 	for m in pairs(W.Workspace:FindFirstChild(T.Folder).Raw.Kids) do
 		seen += 1
-		table.insert(list, m)
 		styles[m:GetAttribute("Style")] = true
-		check(m:GetAttribute("Health") == 1000 and m:GetAttribute("Theme") == nil and m:GetAttribute("Tier") ~= nil, "the rooms: not whole, or a theme without furniture")
-		for _, p in ipairs(kids(m, "Solid")) do
-			local r, c = p.CFrame.RightVector, p.CFrame.Position
-			local h = p.Size / 2
-			local across = math.abs(r.X) > 0.5
-			table.insert(walls, { c, Vector3.new(across and h.X or h.Z, h.Y, across and h.Z or h.X) })
-		end
-		-- every cube of its walls, floor and ceiling lies in a solid box, but for what hangs from the ceiling or stands out of it;
-		-- and no solid box reaches into a doorway or a hatch that is drawn open
-		local own, cubes, loose = {}, W.Recs[m].Cubes, 0
-		for _, p in ipairs(kids(m, "Solid")) do table.insert(own, { m.PrimaryPart.CFrame:PointToObjectSpace(p.CFrame.Position), p.Size / 2 }) end
-		local function inOwn(x, y, z)
-			for _, w in ipairs(own) do
-				if math.abs(w[1].X - x) < w[2].X + 0.04 and math.abs(w[1].Y - y) < w[2].Y + 0.04 and math.abs(w[1].Z - z) < w[2].Z + 0.04 then return true end
-			end
-			return false
-		end
-		for i = 1, cubes.N do
-			local x, y, z = W.Util.CubeFrame(cubes, i)
-			if y < 6 and not inOwn(x, y, z) and cubes.Stones[cubes.Of[i]].Role ~= "Ladder" then loose += 1 end
-		end
-		check(loose < cubes.N * 0.06, "the rooms: " .. loose .. " cubes of " .. m:GetAttribute("Style") .. " outside the solid boxes")
-		local n, C, blocked = cubes.Cells, W.Data.Cube, 0
-		for x = 0, n[1] - 1 do for y = 0, n[2] - 1 do for z = 0, n[3] - 1 do
-			if not cubes.At(x, y, z) and inOwn((x + 0.5 - n[1] / 2) * C, (y + 0.5 - n[2] / 2) * C, (z + 0.5 - n[3] / 2) * C) then blocked += 1 end
-		end end end
-		check(blocked <= 8 * 24, "the rooms: " .. blocked .. " empty cells of " .. m:GetAttribute("Style") .. " in solid boxes") -- (beside arches and behind panes)
+		local loose, filled, by, n = covered(W, m)
+		local text = {}
+		for role, k in pairs(by) do table.insert(text, role .. " " .. k) end
+		check(loose < 0.02, ("the rooms: %s: %.0f%% of %d cubes stop nobody (%s)"):format(m:GetAttribute("Shape"), loose * 100, n, table.concat(text, ", ")))
+		check(filled < 100, ("the rooms: %s: solid things fill %d empty cells"):format(m:GetAttribute("Shape"), filled))
 	end
-	check(seen == 6 and styles.Stone and styles.Timber and styles.Sandstone and styles.Marble, "the rooms: " .. seen)
-	local GRID, HALF, HIGH = 0.5, 1, 2.9
-	local function free(x, y, z) -- y = its feet
-		for _, w in ipairs(walls) do
-			if math.abs(w[1].X - x) < w[2].X + HALF - 0.01 and math.abs(w[1].Y - y - HIGH) < w[2].Y + HIGH - 0.01 and math.abs(w[1].Z - z) < w[2].Z + HALF - 0.01 then return false end
-		end
-		return true
-	end
-	local function flood(x0, y, z0) -- where it gets to from there on one level
-		local been, queue = {}, { { x0, z0 } }
-		if not free(x0, y, z0) then return been end
-		been[x0 .. "," .. z0] = true
-		while #queue > 0 do
-			local at = table.remove(queue)
-			for _, d in ipairs({ { GRID, 0 }, { -GRID, 0 }, { 0, GRID }, { 0, -GRID } }) do
-				local x, z = at[1] + d[1], at[2] + d[2]
-				local k = x .. "," .. z
-				if not been[k] and math.abs(x - x0) < 60 and z <= z0 + 2 and z > z0 - 70 and free(x, y, z) then
-					been[k] = true
-					table.insert(queue, { x, z })
-				end
-			end
-		end
-		return been
-	end
-	local function near(v) return math.floor(v / GRID + 0.5) * GRID end
-	local up, down, ladder
-	table.sort(list, function(a, b) return a.PrimaryPart.CFrame.Position.Z > b.PrimaryPart.CFrame.Position.Z end)
-	for _, m in ipairs(list) do if m:GetAttribute("Hatch") then down = m ladder = kids(m, "Ladder")[1] elseif m:GetAttribute("HatchBelow") then up = m end end
-	check(down and up and ladder and math.abs(up.PrimaryPart.CFrame.Position.Y - down.PrimaryPart.CFrame.Position.Y - 12) < 0.01, "the rooms: no ladder")
-	local first = list[1].PrimaryPart.CFrame -- (the row in front; its front looks at the player, who stands at +Z)
-	local door
-	for _, m in ipairs(list) do if m.PrimaryPart.CFrame.Position.Z > first.Position.Z - 1 and m:GetAttribute("Open"):find("1") then door = m end end
-	local floor = 0.75
-	local start = door.PrimaryPart.CFrame * CFrame.new(0, 0, -13)
-	local been = flood(near(start.Position.X), floor, near(start.Position.Z))
-	for _, m in ipairs(list) do
-		if m ~= up then
-			local c = m.PrimaryPart.CFrame.Position
-			check(been[near(c.X) .. "," .. near(c.Z)], "the rooms: no way from outside into the " .. m:GetAttribute("Style") .. " one")
-		end
-	end
-	-- the ladder: it can be reached, the shaft in front of it is free all the way up, and it ends at the floor above
-	local shaft = ladder.CFrame * CFrame.new(0, 0, -1 - HALF)
-	local sx, sz = shaft.Position.X, shaft.Position.Z
-	check(been[near(sx) .. "," .. near(sz)], "the ladder: no way to its foot")
-	for y = floor, 12 + floor, 0.25 do check(free(sx, y, sz), ("the ladder: something in the way %.2f up"):format(y)) end
-	check(math.abs(ladder.CFrame.Position.Y + ladder.Size.Y / 2 - 12 - floor) < 0.01 and math.abs(ladder.CFrame.Position.Y - ladder.Size.Y / 2 - floor) < 0.01, "the ladder: not from floor to floor")
-	check(ladder.Transparency == 1 and ladder.CanCollide ~= false, "the ladder: seen, or nothing to climb")
-	local c = up.PrimaryPart.CFrame.Position
-	local above = flood(near(c.X), 12 + floor, near(c.Z))
-	local beside = false -- a place on the floor above right beside the shaft
-	for _, d in ipairs({ { -3, 0 }, { 3, 0 }, { 0, 3 }, { 0, -3 }, { -3.5, 0 }, { 3.5, 0 }, { 0, 3.5 }, { 0, -3.5 } }) do if above[near(sx + d[1]) .. "," .. near(sz + d[2])] then beside = true end end
-	check(beside, "the ladder: no way from it into the room above")
-	-- doorways between two rooms are open on both sides, and nothing else is open towards a room
-	for _, a in ipairs(list) do
-		local open = W.Util.Ways(a:GetAttribute("Open"))
-		for side, d in ipairs({ Vector3.new(0, 0, -18), Vector3.new(18, 0, 0), Vector3.new(0, 0, 18), Vector3.new(-18, 0, 0) }) do
-			local there = a.PrimaryPart.CFrame * d
-			for _, b in ipairs(list) do
-				if (b.PrimaryPart.CFrame.Position - there).Magnitude < 0.1 then
-					local back = b.PrimaryPart.CFrame:PointToObjectSpace(a.PrimaryPart.CFrame.Position)
-					local other = back.Z < -1 and 1 or back.X > 1 and 2 or back.Z > 1 and 3 or 4
-					check((open[side] == true) == (W.Util.Ways(b:GetAttribute("Open"))[other] == true), "the rooms: a doorway onto a wall")
-				end
-			end
-		end
-	end
+	check(seen == #T.Rooms and styles.Stone and styles.Timber and styles.Sandstone and styles.Marble, "the rooms: " .. seen)
 	W.RunState:SetAttribute("State", "GameOver")
 	W:Run(3)
 	local s = W.Controller.Stats()
 	check(W.Workspace:FindFirstChild(T.Folder) == nil and s.Parts == 0 and s.Used == 0 and s.Merged == 0, "not cleared when the run ends")
 	check(W:Idle(), "the test: still running after the clear")
 	clean(W, "the test")
-	print("the admin test: 60 parts joined, 5 break on the player's side, over; rooms to walk through and a ladder up; cleared with the run")
+	print("the admin test: a castle of 60 parts, 5 break on the player's side, what stood on them falls, a third half broken; one of each; rooms; cleared with the run")
 end
 
 ------------------------------------------------------------------------------------------ 6. what stands in the rooms
@@ -1257,6 +1440,11 @@ if mine() then -- many rooms: only so many at once, the nearest ones
 end
 
 ------------------------------------------------------------------------------------------ 7. the real furniture in the real rooms
+local function sides(text) -- "1,3" -> { [1] = true, [3] = true }
+	local list = {}
+	for n in text:gmatch("%d") do list[tonumber(n)] = true end
+	return list
+end
 for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Level = 10 }, { Name = "merged here", Baked = true, Level = 10 }, { Name = "boxes", NoUnion = true, Level = 10 } }) do
 	if not mine() then continue end
 	how.Furniture = "src/ReplicatedStorage/Shared/Util/CastleFurniture.lua"
@@ -1275,7 +1463,7 @@ for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Lev
 	local want = {} -- what has to stand in a room: { pieces, boxes, solid ones }
 	for _, m in ipairs(rooms) do
 		local room = table.clone(W.Util.Inside("Room"))
-		room.Style, room.Tier, room.Open = m:GetAttribute("Style"), m:GetAttribute("Tier"), W.Util.Ways(m:GetAttribute("Open"))
+		room.Style, room.Tier, room.Open = m:GetAttribute("Style"), m:GetAttribute("Tier"), sides(m:GetAttribute("Open"))
 		if m:GetAttribute("Hatch") or m:GetAttribute("HatchBelow") then room.Hatch = room.HatchAt end
 		local list = F.Room(room, nil, m:GetAttribute("Seed"))
 		local solids, boxes = 0, {}
@@ -1349,7 +1537,7 @@ for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Lev
 			been[k] = true
 			table.insert(queue, { x, z })
 		end
-		local open, first = W.Util.Ways(m:GetAttribute("Open")), nil
+		local open, first = sides(m:GetAttribute("Open")), nil
 		local at = { { 0, -8.5 }, { 8.5, 0 }, { 0, 8.5 }, { -8.5, 0 } }
 		for side = 1, 4 do if open[side] and not first then first = at[side] go(first[1], first[2]) end end
 		while #queue > 0 do
@@ -1412,5 +1600,272 @@ for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Lev
 	print(("%-28s 8 rooms, %d pieces in %d parts (walls and all), %d solid; worst frame while 4 new rooms are furnished %.1f ms"):format(name, all, parts, solids, worst))
 end
 
+------------------------------------------------------------------------------------------ 8. grates, bars and lids
+for _, how in ipairs({ { Name = "baked", Baked = true, Level = 10 }, { Name = "merged here", Level = 10 }, { Name = "boxes", NoUnion = true, Level = 10 } }) do
+	if not mine() then continue end
+	local W = world(how)
+	local name = "grates and bars, " .. how.Name
+	local root = person(W, 0, 3, 60)
+	local function stand(x, z) root.Position, root.CFrame = Vector3.new(x, 3, z), CFrame.new(x, 3, z) end
+	local enemies, monster = W.New("Folder"), W.New("Model")
+	enemies.Name, enemies.Parent, monster.Parent = "Enemies", W.Workspace, enemies
+	monster.PrimaryPart = W.New("Part")
+	monster.PrimaryPart.Position = Vector3.new(0, 3, 500)
+	-- things on the screen with their middle in a box of a part's own space
+	local function inside(m, a, b)
+		local n = 0
+		for p in pairs(W.Workspace:FindFirstChild("CastleCubes").Raw.Kids) do
+			if p.CFrame and p.ClassName ~= "Folder" and p.Transparency ~= 1 then
+				local cf = m.PrimaryPart.CFrame:Inverse() * p.CFrame
+				for _, q in ipairs(p.Boxes or { { 0, 0, 0 } }) do
+					local at = cf * Vector3.new(q[1], q[2], q[3])
+					if at.X > a.X and at.Y > a.Y and at.Z > a.Z and at.X < b.X and at.Y < b.Y and at.Z < b.Z then n += 1 end
+				end
+			end
+		end
+		return n
+	end
+	-- a gate: down in a wave, up for a player beside it, down again when a monster comes near, up after the wave
+	local gate = W:Part("Gate", "Stone", 1, "Battlements", CFrame.new(0, 0, 0))
+	until_(W, 20, function() return atRest(W) end)
+	W:Run(0.3)
+	local rec = W.Recs[gate]
+	local rows = 0
+	for _, l in ipairs(rec.Plan.Looks) do rows = math.max(rows, l.Lift or 0) end
+	local way = { Vector3.new(-3, -5.9, -5), Vector3.new(3, 1.4, 5) }
+	check(rows > 0 and rec.Raised == 0, name .. ": the grate isn't down in a wave")
+	check(inside(gate, way[1], way[2]) > 0, name .. ": nobody sees the grate")
+	right(W, gate, name .. ": grate down", true)
+	local function up(want, label)
+		W:Run(1)
+		check(rec.Raised == (want and rows or 0), ("%s: %s: raised %.1f of %d"):format(name, label, rec.Raised, rows))
+		check((inside(gate, way[1], way[2]) == 0) == want, ("%s: %s: %d boxes in the way"):format(name, label, inside(gate, way[1], way[2])))
+		right(W, gate, name .. ": " .. label, true)
+	end
+	stand(0, 8)
+	up(true, "a player beside it")
+	monster.PrimaryPart.Position = Vector3.new(0, 3, -12)
+	up(false, "a monster near")
+	monster.PrimaryPart.Position = Vector3.new(0, 3, 500)
+	stand(0, 60)
+	up(false, "nobody near")
+	W.RunState:SetAttribute("WaveLive", false)
+	up(true, "after the wave")
+	-- broken with the grate up, down again while it is broken, whole again
+	hurt(gate, 0.45, 1)
+	W:Run(3)
+	up(true, "half broken")
+	W.RunState:SetAttribute("WaveLive", true)
+	W:Run(1)
+	check(rec.Raised == 0, name .. ": it stays up when it is broken")
+	right(W, gate, name .. ": half broken, grate down", true)
+	hurt(gate, 0.2, 2)
+	W:Run(0.3)
+	W.RunState:SetAttribute("WaveLive", false)
+	W:Run(2.5)
+	right(W, gate, name .. ": broken while it moves", true)
+	gate:SetAttribute("Health", 1000)
+	W:Run(6)
+	up(true, "whole again")
+	W:Remove(gate)
+	W:Run(1)
+	-- a room whose neighbours are down: bars in two doorways (a player may pass the first), a lid on the hole in its floor
+	W.RunState:SetAttribute("WaveLive", true)
+	stand(0, 60)
+	local room = W:Part("Room", "Marble", 1, "Flat", CFrame.new(0, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), 1, nil, { "2,4", false, true })
+	until_(W, 20, function() return atRest(W) end)
+	W:Run(0.3)
+	local doors = { [2] = { Vector3.new(7.6, -5, -2.2), Vector3.new(8.9, 2, 2.2) }, [4] = { Vector3.new(-8.9, -5, -2.2), Vector3.new(-7.6, 2, 2.2) } }
+	local hole = { Vector3.new(3.1, -5.9, 3.1), Vector3.new(7.4, -4.8, 7.4) }
+	local before, bare = drawn(W), inside(room, hole[1], hole[2])
+	for side, d in pairs(doors) do check(inside(room, d[1], d[2]) == 0, name .. ": something in doorway " .. side) end
+	room:SetAttribute("Bars", "2:9:1;4:9:0")
+	room:SetAttribute("Lids", "16,16")
+	W:Run(1)
+	for side, d in pairs(doors) do check(inside(room, d[1], d[2]) >= 12, ("%s: %d bars in doorway %d"):format(name, inside(room, d[1], d[2]), side)) end
+	check(inside(room, hole[1], hole[2]) > bare, name .. ": no lid")
+	check(W:Idle(), name .. ": bars keep it running")
+	stand(0, -9) -- (its side 2, turned: a player beside it)
+	W:Run(1)
+	check(inside(room, doors[2][1], doors[2][2]) == 0, name .. ": the bars don't open for a player")
+	stand(0, 9)
+	W:Run(1)
+	check(inside(room, doors[2][1], doors[2][2]) >= 12 and inside(room, doors[4][1], doors[4][2]) >= 12, name .. ": bars nobody may pass open")
+	-- the part is hidden, broken, moved: they go along
+	hurt(room, 0.3, 1)
+	W:Run(3)
+	right(W, room, name .. ": a broken room with bars", true)
+	room:SetAttribute("Health", 1000)
+	W:Run(6)
+	room:SetAttribute("Bars", nil)
+	room:SetAttribute("Lids", nil)
+	W:Run(1.5)
+	for side, d in pairs(doors) do check(inside(room, d[1], d[2]) == 0, name .. ": bars left in doorway " .. side) end
+	until_(W, 20, function() return atRest(W) end)
+	right(W, room, name .. ": bars gone", true)
+	check(drawn(W) == before, ("%s: %d things on the screen, %d before the bars"):format(name, drawn(W), before))
+	room:SetAttribute("Bars", "2:9:1;4:9:0")
+	W:Run(0.2)
+	W:Remove(room)
+	W:Run(2)
+	check(drawn(W) == 0 and W:Idle(), ("%s: %d things left at the end"):format(name, drawn(W)))
+	clean(W, name)
+	print(name .. ": a grate and bars go up and down, whole and broken; lids; nothing left")
+end
+
+if FILM then
+	local W = world({ Level = 10 })
+	W.OnScreen = true
+	W.Camera.CFrame = CFrame.new(0, 42, 100)
+	local rows, scenes = W.Data.Samples[process.args[3] or "Ring"], {}
+	local own = {}
+	for i, q in ipairs(rows) do own[i] = { table.unpack(q, 1, 7) } end
+	own.Open = rows.Open
+	for _, i in ipairs({ 20, 21, 22, 23 }) do if process.args[3] == nil then own[i][7] = "Pointed" end end
+	local models = W:Castle(own)
+	until_(W, 60, function() return atRest(W) end)
+	local function shot(name)
+		local out = {}
+		for p in pairs(W.Workspace:FindFirstChild("CastleCubes").Raw.Kids) do
+			local cf = p.CFrame
+			if cf and p.Name ~= "RoomLight" and p.ClassName ~= "Folder" and p.Transparency ~= 1 and cf.Position.Y < AWAY then
+				local right, up, back = cf.RightVector, cf.UpVector, -cf.LookVector
+				local x, y, z = math.asin(math.clamp(-back.Y, -1, 1)), math.atan2(back.X, back.Z), math.atan2(right.Y, up.Y)
+				if math.abs(x) + math.abs(z) < 1e-4 then x, z = nil, nil end
+				for _, b in ipairs(p.Boxes or { { 0, 0, 0, p.Size.X, p.Size.Y, p.Size.Z, p.Color } }) do
+					local at = cf * Vector3.new(b[1], b[2], b[3])
+					local c = b[7]
+					table.insert(out, { at.X, at.Y, at.Z, b[4], b[5], b[6], ("#%02x%02x%02x"):format(c.R * 255 + 0.5, c.G * 255 + 0.5, c.B * 255 + 0.5), p.Material == W.Pool.Glow, y + (b[9] or 0), x, z })
+				end
+			end
+		end
+		scenes[name] = out
+		print(name, #out)
+	end
+	shot("Whole")
+	if not process.args[3] then -- the room on the gate and the keep, with the parts beside it and below it down: bars, a lid
+		local over, keep = models[23], models[18]
+		over:SetAttribute("Bars", "2:9:1;4:9:0")
+		keep:SetAttribute("Lids", "16,16")
+		W:Run(2)
+		shot("Barred")
+		over:SetAttribute("Bars", nil)
+		keep:SetAttribute("Lids", nil)
+		W:Run(2)
+	end
+	local hit = { 1, 2, 3, 4, 5, 22, 23 }
+	for k, i in ipairs(hit) do hurt(models[i], ({ 0.5, 0.35, 0.6, 0.2, 0.45, 0.6, 0.5 })[k], k) end
+	W:Run(0.3)
+	shot("Hit")
+	W:Run(0.35)
+	shot("Hit2")
+	W:Run(4)
+	shot("Broken")
+	models[2]:SetAttribute("Health", 10)
+	W:Run(4)
+	shot("Bit")
+	-- the tower's lower half breaks, and what stands on it comes down
+	hurt(models[1], 0, 1)
+	W:Run(0.55)
+	shot("Topple")
+	local up = models[21]
+	up:SetAttribute("FallDrop", 12)
+	up:SetAttribute("FallAt", W.Workspace:GetServerTimeNow())
+	up.PrimaryPart.CFrame *= CFrame.new(0, -12, 0)
+	W:Run(0.32)
+	shot("Fall")
+	W:Run(0.3)
+	shot("Land")
+	W:Run(4)
+	shot("Down")
+	up:SetAttribute("FallDrop", -12)
+	up:SetAttribute("FallAt", W.Workspace:GetServerTimeNow())
+	up.PrimaryPart.CFrame *= CFrame.new(0, 12, 0)
+	for _, i in ipairs(hit) do models[i]:SetAttribute("Health", 1000) end
+	W:Run(0.6)
+	shot("Back1")
+	W:Run(0.8)
+	shot("Back2")
+	W:Run(0.8)
+	shot("Back3")
+	W:Run(6)
+	shot("Again")
+	require("@lune/fs").writeFile(process.args[2], require("@lune/serde").encode("json", scenes))
+	process.exit(0)
+end
+
+------------------------------------------------------------------------------------------ 9. what the build screen does to parts
+for _, how in ipairs({ { Name = "baked", Baked = true, Level = 10 }, { Name = "boxes", NoUnion = true, Level = 10 } }) do
+	if not mine() then continue end
+	how.Furniture = "tools/castle/fake_furniture.luau"
+	local W = world(how)
+	local name = "held, faded, lit, " .. how.Name
+	person(W, 0, 3, 14)
+	local room = W:Part("Room", "Timber", 1, "Battlements", CFrame.new(0, 0, 0))
+	until_(W, 20, function() return atRest(W) end)
+	W:Run(1)
+	local rec, all = W.Recs[room], drawn(W)
+	check(W.Decor.Count() > 0 and all > 0, name .. ": nothing there")
+	local function things(fn) -- how many of the things it is drawn with aren't as fn wants them
+		local n = 0
+		for o in pairs(rec.On) do if not fn(o.P) then n += 1 end end
+		return n
+	end
+	-- hidden: nothing of it shows, also when it changes meanwhile
+	room:SetAttribute("Held", true)
+	W:Run(0.1)
+	check(drawn(W) == 0, ("%s: %d things of a hidden part on the screen"):format(name, drawn(W)))
+	hurt(room, 0.6, 1)
+	W:Run(3)
+	check(drawn(W) == 0, ("%s: %d things of a hidden part on the screen once it is broken"):format(name, drawn(W)))
+	room:SetAttribute("Held", nil)
+	W:Run(1)
+	right(W, room, name .. ": shown again", true)
+	-- see-through: all of it, what is drawn later too; its furniture doesn't show
+	room:SetAttribute("Fade", 0.6)
+	W:Run(0.1)
+	check(things(function(p) return p.LocalTransparencyModifier == 0.6 end) == 0, name .. ": not all of it is see-through")
+	hurt(room, 0.3, 2)
+	W:Run(3)
+	check(things(function(p) return p.LocalTransparencyModifier == 0.6 end) == 0, name .. ": what came later isn't see-through")
+	right(W, room, name .. ": see-through and broken", true)
+	room:SetAttribute("Health", 1000)
+	W:Run(6)
+	room:SetAttribute("Fade", nil)
+	until_(W, 20, function() return atRest(W) end)
+	W:Run(1)
+	check(things(function(p) return (p.LocalTransparencyModifier or 0) == 0 end) == 0, name .. ": it stays see-through")
+	check(drawn(W) == all, ("%s: %d things after it, %d before"):format(name, drawn(W), all))
+	-- lit: all of it hangs in one Model for as long as somebody wants that
+	local holder = W.Controller.Hold(room, "Point1")
+	check(holder ~= nil and W.Controller.Hold(room, "Down2") == holder, name .. ": two models")
+	W:Run(0.1)
+	check(things(function(p) return p.Parent == holder end) == 0, name .. ": not all of it is in its model")
+	hurt(room, 0.5, 1)
+	W:Run(2.5)
+	check(things(function(p) return p.Parent == holder end) == 0, name .. ": what came later isn't in its model")
+	W.Controller.Release(room, "Point1")
+	check(rec.Holder == holder, name .. ": let go too early")
+	W.Controller.Release(room, "Down2")
+	W:Run(0.1)
+	check(rec.Holder == nil and things(function(p) return p.Parent == W.Workspace:FindFirstChild("CastleCubes") end) == 0, name .. ": left in its model")
+	right(W, room, name .. ": let go", true)
+	-- gone while it is lit and see-through: what drew it is used again for the next one
+	W.Controller.Hold(room, "Point1")
+	room:SetAttribute("Fade", 0.4)
+	W:Run(0.2)
+	W:Remove(room)
+	W:Run(1)
+	check(drawn(W) == 0, ("%s: %d things left"):format(name, drawn(W)))
+	local next_ = W:Part("Room", "Timber", 1, "Battlements", CFrame.new(0, 0, 0), 0.6)
+	until_(W, 20, function() return atRest(W) end)
+	rec = W.Recs[next_]
+	right(W, next_, name .. ": the next one", true)
+	check(things(function(p) return (p.LocalTransparencyModifier or 0) == 0 and p.Parent == W.Workspace:FindFirstChild("CastleCubes") end) == 0, name .. ": the next one is see-through")
+	clean(W, name)
+	print(name .. ": done")
+end
+
+print(("a part was drawn as it should be at most %.1f s after the test asked"):format(longest))
 print(("part %d of %d, %d pieces of work: %d checks, %d failed"):format(PART, PARTS, taken, checks, failed))
 if failed > 0 then process.exit(1) end

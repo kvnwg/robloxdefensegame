@@ -1663,6 +1663,14 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### Castle step 3: all shapes in cubes (2026-12-31, D39)
+Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau` in Studio until it says "all baked", save the place. For the test only: `Castle.On = true`, `Castle.Plain = false`; both back afterwards.
+1. ADMIN > TOOLS "Castle: summit", "ring", "eight sides", each by day and by night, desktop and phone: next to `castles.jpg`. Do the windows glow but not blind? Does a joint shimmer from far away?
+2. Walk through the summit from the gate to the top: every doorway, hatch and ladder; nothing to get stuck on, the camera doesn't fight the walls.
+3. Let monsters break a wall, a room and the lower storey of a tower: cubes fall where they hit, one last row still holds them, the storey above drops. When the wave ends the cubes fly back.
+4. Never a hole or a flicker while something changes, also with the phone emulator and Settings > Performance.
+5. Frame times with 60 parts: at rest, with a third half broken, with 300 monsters. RenderCPUFrameTime and part counts into `STUDIO.md`. How big is the place file after the baking?
+
 ### Castle step 2: the build screen (2026-12-31, D39)
 Look: `docs/design-review/castle/build-screen/desktop.jpg`, `phone.jpg`. Set `GameConfig.Castle.On = true` for this test only, and back to false after it.
 1. Solo run, STRUCTURES (or B): the shelf comes up, roll bar and side tiles go, the wave card stays. DONE or B closes it and everything is back.
