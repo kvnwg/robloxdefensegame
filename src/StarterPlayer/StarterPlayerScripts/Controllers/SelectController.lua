@@ -9,6 +9,9 @@
 -- (Controllers.SightShade, D38).
 -- Your own things get MOVE (BuildController.BeginMove -> PlaceRequest { MoveId }), SELL (tap twice to confirm;
 -- SellPlacedRequest) and PICK UP (PickupRequest);
+-- A turret that asks its player something (item.Act.Ask, 2026-12-31) has it over MOVE: a button for its second piece (the
+-- blue one of the Two Doors: BuildController.BeginSpot), or its choices (the Weather Jar), the chosen one lit
+-- (TurretAsk:InvokeServer(placedId, id); the model attribute Act_<Ask.State> says which it is).
 -- other players' things show the card read-only. Tapping empty ground or X closes it.
 -- Only short taps count, so camera dragging on mobile is untouched.
 
@@ -223,6 +226,13 @@ function SelectController:Start()
 		Tooltip = "Put it back in your bag",
 	})
 
+	-- what it asks: rows over MOVE, filled when it is selected
+	local askBox = UIKit.new("Frame", {
+		Name = "Ask", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -116), Size = UDim2.new(1, -20, 0, 0),
+		BackgroundTransparency = 1, Visible = false,
+	}, panel)
+	local askButtons = {} -- [option id] = its button
+
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "SelectHighlight"
 	highlight.FillTransparency = 0.75
@@ -289,6 +299,59 @@ function SelectController:Start()
 		ring.Hide()
 		shade:Set(nil)
 		clearStats()
+	end
+
+	-- the chosen one keeps its colour and gets a gold edge, the others are dimmed
+	local function lightAsk(chosen)
+		for _, b in pairs(askButtons) do
+			local on = b.Id == chosen
+			b.Button.BackgroundColor3 = on and b.Color or b.Color:Lerp(UIKit.T.Color.Well, 0.62)
+			b.Edge.Color = on and UIKit.Yellow or UIKit.Stroke
+			b.Edge.Thickness = on and 4 or 2.5
+		end
+	end
+	-- returns how high it is
+	local function showAsk(model, item, mine)
+		for _, c in ipairs(askBox:GetChildren()) do c:Destroy() end
+		askButtons = {}
+		local ask = mine and item.Act and item.Act.Ask
+		askBox.Visible = ask ~= nil and ask ~= false
+		if not askBox.Visible then return 0 end
+		if ask.Kind == "Spot" then
+			local b = UIKit.button(askBox, {
+				Name = "Spot", Text = ask.Text, Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = UIKit.Purple, Max = 20, Icon = "Place", Tooltip = ask.Tip,
+			})
+			b.Activated:Connect(function()
+				deselect()
+				if model.Parent then BuildController.BeginSpot(model) end
+			end)
+			askBox.Size = UDim2.new(1, -20, 0, 46)
+			return 54
+		end
+		-- two a row, never lower than a finger on a phone (the card is scaled down there)
+		local high = math.clamp(math.ceil(44 / math.max(uiScale.Scale, 0.1)), 48, 72)
+		local id = model:GetAttribute("PlacedId")
+		for i, o in ipairs(ask.Options) do
+			local b = UIKit.button(askBox, {
+				Name = o.Id, Text = o.Text, Size = UDim2.new(0.5, -4, 0, high), BackgroundColor3 = o.Color, Max = 20, Icon = o.Icon, Tooltip = o.Tip,
+				Position = UDim2.new((i - 1) % 2 * 0.5, (i - 1) % 2 * 4, 0, math.floor((i - 1) / 2) * (high + 8)),
+			})
+			askButtons[o.Id] = { Id = o.Id, Button = b, Color = o.Color, Edge = b:FindFirstChild("UIStroke") }
+			b.Activated:Connect(function()
+				local remote = remotes:FindFirstChild("TurretAsk")
+				if not remote or b:GetAttribute("Busy") then return end
+				b:SetAttribute("Busy", true)
+				lightAsk(o.Id) -- (at once; the server's answer comes with the attribute)
+				local okCall, ok = pcall(remote.InvokeServer, remote, id, o.Id)
+				b:SetAttribute("Busy", nil)
+				if selected == model and not (okCall and ok) then lightAsk(model:GetAttribute("Act_" .. ask.State)) end
+			end)
+		end
+		table.insert(conns, model:GetAttributeChangedSignal("Act_" .. ask.State):Connect(function() lightAsk(model:GetAttribute("Act_" .. ask.State)) end))
+		lightAsk(model:GetAttribute("Act_" .. ask.State))
+		local rows = math.ceil(#ask.Options / 2)
+		askBox.Size = UDim2.new(1, -20, 0, rows * (high + 8) - 8)
+		return rows * (high + 8)
 	end
 
 	local function sellText()
@@ -443,7 +506,7 @@ function SelectController:Start()
 			local owner = Players:GetPlayerByUserId(model:GetAttribute("Owner") or 0)
 			ownerLabel.Text = "Placed by " .. (owner and owner.DisplayName or "another player")
 		end
-		local bottom = 126 + rows * 22 + (mine and 116 or 36)
+		local bottom = 126 + rows * 22 + (mine and 116 or 36) + showAsk(model, item, mine)
 		panel.Size = UDim2.new(0, CARD_W, 0, bottom)
 
 		-- highlight + ring

@@ -2,7 +2,7 @@
 -- with these ideas"; contract, the list and how to write an act: docs/design-review/castle/TURRET-BUILD.md).
 -- Every placed turret whose item has an Act (Shared.Turrets.<Id>) gets a table t and its act, Services.Acts.<Id>:
 --   Start(t), Act(t, now) -> seconds till the next one (nil: nothing to do), Step(t, now, dt)?, WaveStart(t, wave)?,
---   WaveEnd(t, wave)?, Stop(t)?, Save(t) -> table?, Load(t, saved)?
+--   WaveEnd(t, wave)?, Stop(t)?, Save(t) -> table?, Load(t, saved)?, Ask(t, answer)? (what the player chose: item.Act.Ask)
 -- The act decides what happens; the engine keeps the rules, so no act can break them:
 --   the purse     a turret earns 1 second of its DPS a second while monsters are in reach and pays every hit from it, so it
 --                 does its DPS and no more, whatever the act does. Seconds an act names are shared over what it hits.
@@ -874,6 +874,33 @@ end
 -- The t of a placed turret (other services, the tests).
 function TurretActs:Get(obj) return live[obj] end
 
+-- A turret that asks its player something (item.Act.Ask; SelectController's card, BuildController): here is the answer.
+--   Kind "Spot": { X, Z } = a place on the ground, at most Ask.Reach studs from its foot, in no building -> act.Ask(t, Vector3)
+--   Kind "Pick": the Id of one of Ask.Options -> act.Ask(t, id)
+-- Returns ok, message.
+function TurretActs:Ask(player, id, answer): (boolean, string?)
+	local obj = type(id) == "string" and PlacementService:Get(id)
+	local t = obj and live[obj]
+	local ask = t and t.A.Ask
+	if not ask or not t._act.Ask then return false, "It is gone" end
+	if obj.Owner ~= player then return false, "That isn't yours" end
+	if ask.Kind == "Spot" then
+		local x, z = type(answer) == "table" and tonumber(answer.X), type(answer) == "table" and tonumber(answer.Z)
+		if not x or not z or x ~= x or z ~= z then return false, "Bad position" end
+		if V3(x - t.Foot.X, 0, z - t.Foot.Z).Magnitude > ask.Reach then return false, ask.Far end
+		answer = t:Ground(x, z)
+		if t:Outside(answer + V3(0, 2, 0), t.Front) then return false, ask.In end
+	else
+		local found = nil
+		for _, o in ipairs(ask.Options) do if o.Id == answer then found = o.Id end end
+		if not found then return false, "Pick one of them" end
+		answer = found
+	end
+	safe(t, "Ask", t._act.Ask, t, answer)
+	save(t)
+	return true
+end
+
 function TurretActs:Init()
 	local Remotes = RS:WaitForChild("Remotes")
 	showRemote = Remotes:FindFirstChild("TurretShow")
@@ -881,6 +908,13 @@ function TurretActs:Init()
 		showRemote = Instance.new("UnreliableRemoteEvent")
 		showRemote.Name = "TurretShow"
 		showRemote.Parent = Remotes
+	end
+	local ask = Remotes:FindFirstChild("TurretAsk") or Instance.new("RemoteFunction")
+	ask.Name = "TurretAsk"
+	ask.Parent = Remotes
+	ask.OnServerInvoke = function(player, id, answer)
+		if not require(script.Parent.RateLimit)(player, "TurretAsk", 0.2) then return false, "Slow down" end
+		return self:Ask(player, id, answer)
 	end
 	Onlookers:Init()
 	PlacementService:OnAdded(function(obj)

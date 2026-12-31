@@ -626,6 +626,11 @@ local function cellFracs(o)
 	return t
 end
 
+-- a turret that keeps what it has become in the bag too (Act.Keep: the dragon out of its egg)
+local function keptAct(o)
+	return o.Item.Act and o.Item.Act.Keep and o.Entry.Act or nil
+end
+
 local function sumCells(o)
 	local s = 0
 	for _, c in ipairs(o.Cells) do
@@ -1204,7 +1209,7 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 		local e = obj.Entry
 		RunPlayerService:AddItem(obj.Owner, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
 			HealthFrac = (obj.Health < obj.MaxHealth) and math.clamp(obj.Health / obj.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(obj),
-			RunStatId = e.RunStatId }) -- placed again later, it keeps its Run Stats damage (RunStatsService)
+			RunStatId = e.RunStatId, Act = keptAct(obj) }) -- placed again later, it keeps its Run Stats damage (RunStatsService)
 	end
 	emit(removedListeners, obj)
 	if obj.Owner then task.defer(function() self:SyncLimits(obj.Owner) end) end
@@ -1632,7 +1637,7 @@ function PlacementService:Swap(player, uid, placedId)
 	local e = o.Entry
 	local back = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
 		HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(o),
-		RunStatId = e.RunStatId } -- keeps its Run Stats damage (RunStatsService)
+		RunStatId = e.RunStatId, Act = keptAct(o) } -- keeps its Run Stats damage (RunStatsService)
 	self:Remove(o, false)
 	local ok, msg = self:Place(player, uid, spec, true)
 	local returned = RunPlayerService:AddItem(player, back)

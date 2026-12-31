@@ -242,7 +242,7 @@ function ProgressionService:SaveCheckpoint(player, wave: number, quiet: boolean?
 	if not d or not st then return end
 	local inv = {}
 	for _, e in ipairs(st.Inventory) do
-		table.insert(inv, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue })
+		table.insert(inv, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, Act = e.Act }) -- (Act: a dragon in the bag)
 	end
 	d.Checkpoints[worldKey()] = {
 		Wave = wave, Inventory = inv, -- Coins are in the wallet (D17), never restored from a checkpoint
