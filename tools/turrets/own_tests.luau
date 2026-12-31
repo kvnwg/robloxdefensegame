@@ -321,6 +321,17 @@ section("Copycat", "it becomes its neighbour", function()
 	ok(share > 0.75 and share < 1.25, "with the DPS of a Copycat (%.2f)", share)
 	W.Remove(egg)
 
+	-- one that holds monsters hits softer, and so does a picture of it; afterwards the Copycat has all of its DPS again
+	local globe = W.Turret1("SnowGlobe", { X = 14, Z = 3 })
+	steps(W, 1)
+	ok(is() == "SnowGlobe" and me.Model:GetAttribute("DpsFactor") == 0.75, "a copy of one that holds shows 0.75 of its DPS (%s)", tostring(me.Model:GetAttribute("DpsFactor")))
+	steps(W, 12) -- (till what it had saved up is spent)
+	share = does(20)
+	ok(share > 0.75 * 0.75 and share < 0.75 * 1.35, "and does no more (%.2f)", share)
+	W.Remove(globe)
+	steps(W, 1)
+	ok(me.Model:GetAttribute("DpsFactor") == nil, "itself again: all of it (%s)", tostring(me.Model:GetAttribute("DpsFactor")))
+
 	-- a third arm wakes no castle giant
 	local tower = W.Wall({ X = 0, Z = 28, W = 14, H = 21, D = 12 })
 	local a = W.Turret1("CastleGiant", { X = -10.6, Y = 9, Z = 28, Yaw = 90, Host = tower, Mount = { Face = "Left", U = 0, V = 9 } })

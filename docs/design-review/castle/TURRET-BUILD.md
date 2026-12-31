@@ -139,7 +139,7 @@ have 25% less, turrets that move them 10% less.
   same: 0.8x on the ground, 1.25x from 24 studs up.
 - Coin turrets add at most 10% of the wave's Coins each, one of each kind per player: `t:Coins` stops there however many of the kind
   stand, are sold and placed again, and starts afresh with every wave.
-- Copycat copies at its own DPS, never a Copycat or Instant Replay. Instant Replay repeats at its own DPS and never repeats
+- Copycat copies at its own DPS (a copy of one that holds or moves monsters with the same 25% or 10% less as that one: `TurretRules.CopyOf` Soft), never a Copycat or Instant Replay. Instant Replay repeats at its own DPS and never repeats
   itself. WANTED counts double for one monster only, never a boss.
 - Summoned helpers share the soldiers' caps (D28): each counts as half a soldier, a turret has at most 8 out and may always have 2.
 
