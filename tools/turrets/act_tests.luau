@@ -93,9 +93,14 @@ do
 	local on = H.World({ GameConfig = { NewTurrets = true } }).Catalog
 	for _, it in ipairs(on.All) do ok(it.Category ~= "Turret" or it.Act ~= nil, "switch on: %s is out", it.Id) end
 	ok(on.Get("PebbleShooter") ~= nil or on.Get("MagmaMortar") ~= nil, "switch on: old turrets in old saves still load")
-	local inPool = 0
-	for _, it in ipairs(on.PoolForWorld(1)) do if it.Act then inPool += 1 end end
-	ok(inPool == n, "switch on: %d of %d new turrets roll", inPool, n)
+	for w = 1, 8 do
+		local pool = on.PoolForWorld(w)
+		for _, it in ipairs(on.Everything) do
+			if it.Act then
+				ok((table.find(pool, it) ~= nil) == (it.World == nil or it.World == w), "switch on: %s rolls in its own worlds only (world %d)", it.Id, w)
+			end
+		end
+	end
 	-- the crowd factor of a series adds up
 	for _, full in ipairs({ 1, 3, 14 }) do
 		local sum = 0
@@ -673,6 +678,76 @@ do
 	ok(share >= 0.75 and share <= 1.25, "it runs and does %.2f of its DPS", share)
 	ok(W.Acts:Get(obj) ~= nil, "and keeps running")
 	clean(W, "example")
+end
+
+---------------------------------------------------------------- the real ones
+-- What the bench doesn't try: a gunner on it, the side of a wall, bought faster and better, moved and sold in the middle of its act,
+-- monsters that die at a touch, nobody there.
+section("every real turret: manned, on a wall's side, moved, sold")
+do
+	local ids = {}
+	for _, it in ipairs(H.World().Catalog.Everything) do if it.Act then table.insert(ids, it.Id) end end
+	table.sort(ids)
+	for n, id in ipairs(ids) do
+		local function fresh(o)
+			local W = H.World({ Wave = 25, Seed = n + (o and o.Seed or 0), Player = V3(0, 3, 60) })
+			W.StartTurrets()
+			local wall = W.Wall({ X = 0, Z = 3, W = 30, H = 12, D = 6 })
+			return W, wall
+		end
+		local function all(W, list, what, sell)
+			if sell then W.Remove(sell) end
+			steps(W, 2.6) -- (whoever was away is back)
+			for _, m in ipairs(list) do ok(not W.Enemy:IsAlive(m) or not m.Gone, "%s, %s: nobody stays away", id, what) end
+			clean(W, id .. ", " .. what)
+		end
+
+		-- a gunner who aims at the ground beside the crowd, then into it
+		local W, wall = fresh()
+		local dps = W.Catalog.Get(id).Stats.Damage * W.Catalog.Get(id).Stats.FireRate
+		local list = crowd(W, 30, dps * 1e4)
+		local obj = W.Turret1(id, { Z = 3, Y = 12, Host = wall, Slot = 1 })
+		steps(W, 0.2)
+		local aim = V3(14, 0, -45)
+		local man = { Firing = true, FireRateMult = 1.5, DamageMult = 1.5, Pick = function() return nil, aim end, OnShot = function() end }
+		W.Turret:SetManned(obj, man)
+		steps(W, 5)
+		aim = V3(0, 1.5, -24)
+		local was = lost(list)
+		steps(W, 14)
+		local share = (lost(list) - was) / dps / 14
+		ok(share > 0.7 and share < 2.25 * 1.25 * 1.25 * 1.25, "%s manned does %.2f of its DPS", id, share)
+		W.Turret:SetManned(obj, nil)
+		all(W, list, "manned", obj)
+
+		-- on the side of the wall, Golden and Swift, monsters that die at a touch and new ones
+		W, wall = fresh({ Seed = 100 })
+		list = crowd(W, 20, dps * 0.05)
+		obj = W.Turret1(id, { Z = -2, Y = 5, Host = wall, Mount = { Face = "Front", U = 0, V = 5 }, Trait = "Swift", Mutation = "Golden" })
+		steps(W, 8)
+		for _, m in ipairs(crowd(W, 20, dps * 0.05)) do table.insert(list, m) end
+		steps(W, 14)
+		local dead = 0
+		for _, m in ipairs(list) do if not W.Enemy:IsAlive(m) then dead += 1 end end
+		ok(dead >= 12, "%s on a wall's side kills %d of 40 weak ones in 22 s", id, dead)
+		all(W, list, "weak ones", obj)
+
+		-- moved again and again, at any moment of its act, then sold
+		W, wall = fresh({ Seed = 200 })
+		list = crowd(W, 20, dps * 1e4)
+		obj = W.Turret1(id, { Z = 3, Y = 12, Host = wall, Slot = 1 })
+		for i = 1, 12 do
+			steps(W, 0.4 + 0.27 * i)
+			local entry = obj.Entry
+			W.Remove(obj)
+			obj = W.Turret1(id, { Z = 3, Y = 12, Host = wall, Slot = 1, Entry = entry })
+		end
+		steps(W, 1.7)
+		W.Remove(obj)
+		was = lost(list)
+		all(W, list, "moved and sold")
+		ok(lost(list) - was < dps * 3, "%s: sold, it stops", id)
+	end
 end
 
 ---------------------------------------------------------------- an act that breaks
