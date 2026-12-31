@@ -202,6 +202,15 @@ Audio.Sfx = {
 	ToastDing    = { Id = id(3299794881), Volume = 0.35, Speed = 1.6, Pitch = 0.02, Gap = 0.1 },       -- Slot Machine Stop ding, high: done!
 	ToastLand    = { Id = id(12222065), Volume = 0.16, Speed = 1.5, Pitch = 0.1, Gap = 0.08 },         -- Launching rocket, fast: burning toast hits the ground and hisses on
 	ToastCrumble = { Id = id(9125640290), Volume = 0.4, Speed = 1.15, Pitch = 0.1, Gap = 0.08 },       -- Magic Poofs (PSE): a slice falls to crumbs
+	TrapLever    = { Id = id(9125626478), Volume = 0.4, Speed = 1.3, Pitch = 0.06, Gap = 0.1 },        -- Lever Mechanism clunk (PSE), higher: the mouse yanks its lever
+	TrapLand     = { Id = id(9119912427), Volume = 0.42, Speed = 0.95, Pitch = 0.08, Gap = 0.1 },      -- Table Impact Drop (PSE): the trap lands on its back
+	TrapSnap     = { Id = id(9114026047), Volume = 4.5, Speed = 1.35, Pitch = 0.06, Gap = 0.08 },      -- Date Stamp Big Office Impact (PSE), faster: SNAP
+	TrapCrank    = { Id = id(9116785204), Volume = 0.42, Speed = 1.1, Pitch = 0.05, Gap = 0.1 },       -- Metal Ratchet Small Ratchet Clicks (PSE): it winds itself up
+	LogKick      = { Id = id(9113225986), Volume = 0.32, Speed = 1, Pitch = 0.08, Gap = 0.08 },        -- Axe Impact on wood (PSE): the beaver's tail hits the log
+	LogThud      = { Id = id(9119912427), Volume = 0.62, Speed = 0.6, Pitch = 0.08, Gap = 0.08 },      -- Table Impact Drop (PSE), low: a log hits the ground
+	LogRoll      = { Id = id(9125869504), Volume = 0.45, Speed = 0.8, Pitch = 0.08, Gap = 0.15 },      -- Rock Cracks Debris (PSE), low: it rumbles on
+	LogBonk      = { Id = id(9119912427), Volume = 0.4, Speed = 1.7, Pitch = 0.14, Gap = 0.05 },       -- Table Impact Drop (PSE), high: bonk, a head
+	LogBreak     = { Id = id(9113225986), Volume = 0.5, Speed = 0.65, Pitch = 0.08, Gap = 0.08, Layer = "LogBonk" }, -- Axe Impact on wood (PSE), low: it splits into firewood
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

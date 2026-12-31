@@ -60,7 +60,8 @@ local throws = {}
 --   Radius = the prop's own radius as its build function makes it, Studs = the radius it is drawn with (Pools.Grow changes it),
 --   Turn = how it lies when it leaves (a CFrame's rotation; a log: across its way). It rolls on from there,
 --   Way = the corners the act sent (Util.ActPath): from the last of `points` on it rolls along them for Roll seconds, just where
---     the server has it; Slow = true: it slows down evenly to a stop. OnLand(point) as it comes down on the way,
+--     the server has it; Slow = true: it slows down evenly to a stop, or a number: the share of its speed it loses (a log a
+--     wall stops half way). OnLand(point) as it comes down on the way,
 --   Hops = { n, high }: small bounces on the way, n of them, the first `high` studs, each lower; OnHop(point) at each,
 --   OnLeg(i, point) each time it reaches a point in between, OnEnd(point) }
 function Pools.Throw(build, item, points, times, arcs, o)
@@ -76,6 +77,11 @@ end
 -- Its radius from now on, in studs: it swells there, not at once.
 function Pools.Grow(throw, studs: number)
 	throw.Want = studs
+end
+
+-- What rolls hops over something: `high` studs up and down again in `seconds`.
+function Pools.Hop(throw, high: number, seconds: number)
+	throw.JumpAt, throw.JumpHigh, throw.JumpFor = Kit.Clock(), high, seconds
 end
 
 -- Ends a throw now, where it is (OnEnd is called).
@@ -128,7 +134,8 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 		if o.Way and over then
 			k = math.min((t - w.T[#w.T]) / math.max(o.Roll, 1e-3), 1)
 			over = k >= 1
-			at = ActPath.At(o.Way, o.Length * (o.Slow and k * (2 - k) or k))
+			local q = o.Slow == true and 1 or o.Slow or 0
+			at = ActPath.At(o.Way, o.Length * k * (2 - q * k) / (2 - q))
 			up = r
 			if not w.Landed then
 				w.Landed = true
@@ -143,6 +150,10 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 					if o.OnHop then o.OnHop(at) end
 				end
 			end
+		end
+		if w.JumpAt then
+			local u = (Kit.Clock() - w.JumpAt) / w.JumpFor
+			if u < 1 then up += w.JumpHigh * 4 * u * (1 - u) else w.JumpAt = nil end
 		end
 		if t == math.huge then at = w.Ground or at end -- (ended before its time)
 		w.Ground = at
