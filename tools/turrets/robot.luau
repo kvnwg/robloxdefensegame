@@ -789,6 +789,59 @@ function Brains.DiscoBall(W, obj, how, rng)
 	end
 end
 
+-- runs over the keys: on to the one with the most on it that has rested, and with all pipes lit over the whole keyboard in one go. Average: slower
+-- hands, looks up too seldom, doesn't always see that the pipes are lit
+function Brains.HauntedOrgan(W, obj, how, rng)
+	local M, Moves = W.req("ReplicatedStorage/Shared/Util/PilotMath"), W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local f, goal, yaw, wantYaw, look, wait, sweep = 3.5, 3.5, nil, nil, 0, 0, nil
+	local rested = {}
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		local E, k = P.Edges, t.Range / t.A.Range
+		if now >= look then
+			look = now + (perfect and 0.12 or 0.7)
+			local list = t:Seen()
+			local far = {}
+			for _, m in ipairs(list) do if (m.Position.X - t.Foot.X) ^ 2 + (m.Position.Z - t.Foot.Z) ^ 2 > 144 then table.insert(far, m) end end
+			local bx, bz = thick(far, 9)
+			if not bx then return nil end
+			wantYaw = M.Yaw(W.V3(bx - t.Foot.X, 0, bz - t.Foot.Z)) + (perfect and 0 or 0.16 * (rng:NextNumber() - 0.5))
+			yaw = yaw or wantYaw
+			if not sweep and now >= wait then
+				if t.Desk and t.Desk.Air >= P.Pipes and (perfect or rng:NextNumber() < 0.5) then
+					sweep = { f > 3.5 and 6.9 or 0.1, f > 3.5 and 0.1 or 6.9 }
+				else
+					local best, most = nil, 0
+					for i = 1, 7 do
+						local n = #Moves.OnSlab(list, t.Foot.X, t.Foot.Z, wantYaw, E[i] * k, E[i + 1] * k, P.Half[1] + (P.Half[2] - P.Half[1]) * (i - 1) / 6)
+						n *= (now - (rested[i] or -9) >= P.Fresh and 1 or perfect and 0.1 or 0.3) * (1 - 0.05 * math.abs(i - 0.5 - f)) * (perfect and 1 or 0.6 + 0.8 * rng:NextNumber())
+						if n > most then best, most = i, n end
+					end
+					if best and not perfect and rng:NextNumber() < 0.35 then best = math.clamp(best + (rng:NextNumber() < 0.5 and -1 or 1), 1, 7) end
+					goal = best and best - 0.5 or f
+					wait = now + (perfect and 0.1 or 0.45)
+				end
+			end
+		end
+		if not yaw then return nil end
+		yaw = M.Turn(yaw, wantYaw, (perfect and 4 or 2) * dt)
+		if sweep then goal = sweep[1] end
+		f += math.sign(goal - f) * math.min((perfect and 17 or 10) * dt, math.abs(goal - f))
+		if sweep and math.abs(f - goal) < 0.05 then
+			table.remove(sweep, 1)
+			if #sweep == 0 then sweep = nil end
+		end
+		local i = math.clamp(math.floor(f) + 1, 1, 7)
+		rested[i] = now
+		local far = (E[i] + (E[i + 1] - E[i]) * (f - i + 1)) * k
+		local d = M.Dir(yaw)
+		return { X = d.X * far, Y = d.Z * far }
+	end
+end
+
 -- looks where they are thickest, hands over the eyes, and looks again as soon as somebody there turns round (or a little too early, or too late)
 function Brains.GardenGnomes(W, obj, how, rng)
 	local perfect = how == "Perfect"

@@ -91,6 +91,7 @@ local LOOK = {
 	GiantYoYo = function(k) return k.Yo and Vector3.new(k.Yo.X, k.Yo.Y + 2, k.Yo.Z) end,
 	ChickenCoop = function(k) return k.Line and k.Line.Eggs[math.ceil(#k.Line.Eggs / 2)] end,
 	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	HauntedOrgan = function(k) return k.Spot end, -- (the key your hands are on)
 	JunkCannon = function(k) return k.S:Point(nil, 0, 4, 0) end,
 	FrogKing = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	HumanCannonball = function() return W.BodyRoot and W.BodyRoot.CFrame.Position end, -- (you)

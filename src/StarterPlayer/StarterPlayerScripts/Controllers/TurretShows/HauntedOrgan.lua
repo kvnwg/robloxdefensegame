@@ -2,8 +2,12 @@
 -- the shape of a note: a round head singing, with its stem and its flag streaming after it. It flies out over the lane, swoops down
 -- and glides on through them. At the end of a tune all the pipes blow, a stave of five lines unrolls down the lane, and seven
 -- of them ride it, up and down like on paper.
--- From the act (Services.Acts.HauntedOrgan): Note, Chorus, Hit (listed there).
+-- Piloted: a keyboard as long as the lane lies on the ground in front of it, seven slabs of ivory one behind the other, and its gloves, big as a cart, run
+-- over them. Out of every key that goes down jumps its ghost.
+-- From the act (Services.Acts.HauntedOrgan): Note, Chorus, Hit, Strike, State Air (listed there). From its pilot (Controllers.TurretPilots.HauntedOrgan):
+--   s.Mine = { Yaw, Far = studs out } where the hands are, here and now.
 local ActPath = require(game:GetService("ReplicatedStorage").Shared.Util.ActPath)
+local PilotMath = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMath)
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local UP = Vector3.yAxis
 
@@ -23,6 +27,12 @@ local LINES, APART, TILT = 5, 2.1, 0.45                -- the stave: lines, stud
 local PIECES = 8                                      -- a line is this many pieces
 local BETWEEN = 5.6                                   -- studs from one rider to the next
 local GLIDE = 0.34                                    -- seconds a note takes along the ground
+local BRASS = Color3.fromHex("ffd873")                -- (the pipes, not lit)
+local IVORY, GREY, EBONY, SOUR = Color3.fromHex("fff4dc"), Color3.fromHex("a99fb8"), Color3.fromHex("2b2233"), Color3.fromHex("a9b48a")
+local CLOTH, GOLD = { Color3.fromHex("63dcff"), Color3.fromHex("84e6ff") }, Color3.fromHex("ffcf4d")
+local HAND = 2.1                                      -- how big the gloves are that run over the keys
+local THICK = 0.7                                     -- studs a slab stands out of the ground
+local BLACK = { true, false, true, true, true, false, true } -- which of them have a black key behind them
 
 local Show = { On = {}, Props = {} }
 
@@ -35,6 +45,29 @@ function Show.Props.Note(k) -- (in studs) flies to -Z; its stem and flag trail
 	local f = k:Group("Flag", "Stem", 0.95, 4.9, 0.1)
 	k:Box(f, "NoteBody", 0.95, 4.3, 0.95, 0.36, 0.8, 2, WHITE, { glow = true, rx = 34 })
 end
+
+-- a key of the big keyboard, one stud wide and deep (stretched to fit): its front edge lights up when its pipe has air
+local function slab(k, black)
+	k:Box(nil, "Ivory", 0, 0, -0.07, 1, 1, 0.84, IVORY)
+	k:Box(nil, "Front", 0, 0.03, 0.42, 1, 1, 0.14, GREY, { glow = true })
+	if black then k:Box(nil, "Ebony", -0.24, 0.6, -0.4, 0.4, 0.9, 0.4, EBONY) end
+end
+function Show.Props.Slab(k) slab(k, false) end
+function Show.Props.SlabBlack(k) slab(k, true) end
+
+-- one of its gloves, with nobody in it, palm down, its fingers to -Z (thumb = -1: a right hand, 1: a left one)
+local function glove(k, thumb: number)
+	k:Box(nil, "Cuff", 0, 0.05, 1.05, 1.3, 0.62, 0.5, GOLD)
+	k:Box(nil, "Palm", 0, 0, 0.2, 1.7, 0.6, 1.3, CLOTH)
+	k:Box(nil, "Palm", thumb * 1.05, -0.12, 0.1, 0.42, 0.44, 0.95, CLOTH, { ry = thumb * -28 })
+	k:Group("Fingers", nil, 0, 0.05, -0.45)
+	for i = 1, 4 do
+		local x = (i - 2.5) * 0.43
+		k:Box("Fingers", "Palm", x, 0.02, -0.98 - (i == 2 and 0.12 or i == 3 and 0.1 or 0), 0.36, 0.42, 1.1, CLOTH, { rx = -14 })
+	end
+end
+function Show.Props.HandL(k) glove(k, 1) end
+function Show.Props.HandR(k) glove(k, -1) end
 
 ---------------------------------------------------------------- playing
 local function key(s, pipe, hold)
@@ -57,6 +90,7 @@ end
 
 function Show.Setup(s)
 	s.Notes, s.Hand, s.Beat = {}, {}, 0.9
+	s.Foot = s.Hitbox.Position - UP * (s.Hitbox.Size.Y / 2)
 	s.Riders = {}
 end
 
@@ -73,6 +107,152 @@ function Show.On.Note(s, pipe, beats, beat, a, z, fly)
 	if not body then return end
 	table.insert(s.Notes, { A = body, Pipe = pipe, Size = size, From = top, To = a, End = z, T0 = s.At, Fly = fly, No = (s.Count or 0) })
 	s.Count = (s.Count or 0) + 1
+end
+
+---------------------------------------------------------------- piloted: the big keyboard
+-- where key i (1 = the nearest) lies: its middle (studs out), how deep and how wide it is
+local function lies(s, i: number)
+	local P, k = s.A.Pilot, s.State.Span or 1
+	local from, to = P.Edges[i] * k, P.Edges[i + 1] * k
+	return (from + to) / 2, to - from, 2 * (P.Half[1] + (P.Half[2] - P.Half[1]) * (i - 1) / 6)
+end
+
+local function board(s)
+	local b = s.Board
+	if not b then
+		b = { Yaw = nil, Slabs = {}, Down = {}, Up = 0, Next = "L" }
+		b.Hands = { L = { Down = -9, A = s:Actor("HandL", 1 / s.Scale) }, R = { Down = -9, A = s:Actor("HandR", 1 / s.Scale) } }
+		s.Board = b
+		for i = 1, 7 do b.Slabs[i] = s:Actor(BLACK[i] and "SlabBlack" or "Slab", 1 / s.Scale) or false end
+	end
+	return b
+end
+
+local function unboard(s)
+	local b = s.Board
+	if not b then return end
+	for _, a in ipairs(b.Slabs) do if a then s:Free(a) end end
+	s.Board = nil
+	for i = 1, 7 do s:Colour("Tube" .. i, BRASS) end
+	for h, hand in pairs(b.Hands) do
+		s:Free(hand.A)
+		s.Groups["Glove" .. h].Size = 1
+	end
+end
+
+-- a key goes down and its ghost jumps out of it (sour: nobody is there. It looks round and is embarrassed)
+local function struck(s, i: number, yaw: number, sour: boolean)
+	local b, pipe = board(s), 8 - i
+	b.Down[i] = { At = s.At, Sour = sour }
+	local hand = b.Hands[b.Next]
+	hand.Down, hand.Key = s.At, i
+	b.Next = b.Next == "L" and "R" or "L"
+	key(s, pipe, 0.3)
+	s.Beat, s.Busy = 0.5, s.At
+	local high = 2 ^ (HALFTONES[pipe] / 12)
+	local mid, deep, wide = lies(s, i)
+	local dir = PilotMath.Dir(yaw)
+	local side = V3(-dir.Z, 0, dir.X)
+	local at = s.Foot + dir * mid
+	at = s:Ground(at.X, at.Z)
+	s:Sound("OrganNote", at, { Speed = PITCH * high * (sour and 0.7 or 1), Volume = sour and 0.7 or i >= 5 and 1.3 or 1 })
+	s:Sound("OrganReed", at, { Speed = high * (sour and 0.74 or 1), Volume = sour and 1.2 or 0.8 })
+	s.Count = (s.Count or 0) + 1
+	local size = sour and 1.7 or 1.25 + 0.32 * i
+	local body = s:Actor("Note", size / s.Scale)
+	if not body then return end
+	s:Colour("NoteBody", sour and SOUR or GHOST[pipe], body)
+	local off = side * (wide * 0.2 * ((s.Count % 3) - 1))
+	local a, z = at + off - dir * (deep * 0.3) + UP * 2, at + off + dir * (deep * 0.75) + UP * 2.4
+	table.insert(s.Notes, { A = body, Pipe = pipe, Size = size, From = a - UP * (3.5 * size), To = a, End = z, T0 = s.At, Fly = 0.12, No = s.Count,
+		Glide = 0.3 + 0.05 * i, Big = true, Sour = sour or nil })
+	if not sour then
+		s:Ring(at, wide * 0.55, 0.3, GHOST[pipe], 1.6)
+		s:Dust(at + UP, 2, GHOST[pipe], 2.2)
+	end
+end
+
+-- (yaw = where the keyboard lies; pipes, below 0: a sour one)
+function Show.On.Strike(s, yaw, pipes)
+	board(s).Want = yaw
+	for n, pipe in ipairs(pipes) do
+		if n == 1 then struck(s, 8 - math.abs(pipe), yaw, pipe < 0) else s:Later((n - 1) * 0.04, function() struck(s, 8 - math.abs(pipe), yaw, pipe < 0) end) end
+	end
+end
+
+local function keyboard(s, dt: number, now: number)
+	local b, mine = board(s), s.Mine
+	local air = tonumber(s.State.Air) or 0
+	local on = mine ~= nil or s.State.Air ~= nil
+	b.Up = math.clamp(b.Up + (on and dt or -dt) / 0.45, 0, 1)
+	if b.Up <= 0 and not on then return unboard(s) end
+	if mine then b.Yaw = mine.Yaw elseif b.Want then
+		b.Yaw = b.Yaw and PilotMath.Wrap(b.Yaw + PilotMath.Wrap(b.Want - b.Yaw) * (1 - math.exp(-9 * dt))) or b.Want
+	end
+	if not b.Yaw then return end
+	local dir = PilotMath.Dir(b.Yaw)
+	local look = CFrame.lookAt(Vector3.zero, dir)
+	local full = air >= s.A.Pilot.Pipes
+	for i = 1, 7 do
+		local a, pipe = b.Slabs[i], 8 - i
+		local mid, deep, wide = lies(s, i)
+		local d = b.Down[i]
+		local since = d and now - d.At or 9
+		-- it goes down in no time and comes back with a wobble; lit and full, a wave runs over them: sweep!
+		local dip = since < 0.05 and since / 0.05 or since < 0.7 and math.exp(-(since - 0.05) * 7) * math.cos((since - 0.05) * 16) or 0
+		local wave = full and math.max(sin(now * 9 - i * 0.9), 0) ^ 3 or 0
+		if a then
+			local up = math.clamp(b.Up * 2.2 - i * 0.17, 0, 1) -- (one after the other they come up out of the grass)
+			up = up * up * (3 - 2 * up)
+			local at = s.Foot + dir * mid
+			at = s:Ground(at.X, at.Z)
+			a.Size = 1
+			a.Stretch = V3(wide, THICK, deep * 0.94)
+			a.CF = up > 0.01 and look + at + UP * (THICK / 2 - 0.15 + (up - 1) * 1.4 - 0.42 * dip + 0.5 * wave) or nil
+			local lit = pipe <= air
+			local c = since < 0.22 and (d.Sour and SOUR or WHITE) or full and wave > 0.3 and LINE or lit and GHOST[pipe] or GREY
+			if a.Front ~= c then
+				a.Front = c
+				s:Colour("Front", c, a)
+			end
+			local top = since < 0.3 and not d.Sour and IVORY:Lerp(GHOST[pipe], 0.75 * (1 - math.floor(since / 0.1) / 3)) or lit and IVORY:Lerp(GHOST[pipe], 0.4) or IVORY
+			if a.Top ~= top then
+				a.Top = top
+				s:Colour("Ivory", top, a)
+			end
+		end
+		local tube = pipe <= air and GHOST[pipe] or BRASS
+		if b[pipe] ~= tube then
+			b[pipe] = tube
+			s:Colour("Tube" .. pipe, tube)
+		end
+	end
+	-- the hands: over the keys, big as a cart, taking turns
+	local far = mine and mine.Far
+	if not far then
+		local last = b.Hands[b.Next == "L" and "R" or "L"]
+		far = lies(s, last.Key or 3)
+	end
+	b.Far = mine and far or (b.Far or far) + (far - (b.Far or far)) * (1 - math.exp(-14 * dt))
+	local side = V3(-dir.Z, 0, dir.X)
+	for _, h in ipairs({ "L", "R" }) do
+		local hand, sgn = b.Hands[h], h == "L" and -1 or 1
+		local since = now - hand.Down
+		local press = since < 0.06 and since / 0.06 or math.max(1 - (since - 0.06) * 6, 0)
+		local size = HAND + 0.022 * b.Far
+		local k = b.Up * b.Up * (3 - 2 * b.Up)
+		local at = s.Foot + dir * (b.Far + 0.6 * size) + side * (sgn * 1.45 * size)
+		at = s:Ground(at.X, at.Z) + UP * (THICK + (1.5 - 1.15 * press + 0.12 * sin(now * 5 + sgn)) * size)
+		-- (out of the organ's own gloves they grow, and back into them)
+		local home = s:Home("Glove" .. h)
+		s.Groups["Glove" .. h].Size = b.Up > 0 and 0 or 1
+		if hand.A then
+			local cf = look * ANG(rad(-6 - 16 * press), rad(sgn * 6), rad(sgn * (3 + 2 * sin(now * 4)))) + at
+			hand.A.CF = home:Lerp(cf, k)
+			hand.A.Size = 0.5 + (size - 0.5) * k
+			hand.A.Groups.Fingers.CF = ANG(rad(-4 + 6 * sin(now * 6 + sgn) - 22 * press), 0, 0)
+		end
+	end
 end
 
 ---------------------------------------------------------------- the chorus
@@ -172,7 +352,17 @@ local function notes(s, now)
 		local k = (now - n.T0) / n.Fly
 		local p, q, size, back = nil, nil, 1, 0
 		local d = n.To - n.From
-		if k < 1 then
+		if n.Big and k < 1 then -- (up out of its key)
+			p = n.From + d * (k * (2 - k))
+			q, size, back = p + (n.End - n.To).Unit * 3, 0.3 + 0.7 * k, k
+		elseif n.Sour and k - 1 < 0.8 / n.Fly then
+			-- nobody there: it looks left and right, blushes, and sinks back into the key
+			local g = (k - 1) * n.Fly / 0.8
+			p = n.To + UP * (1.2 * sin(g * math.pi) - 5 * math.max(g - 0.6, 0) / 0.4)
+			local turn = 1.1 * sin(math.min(g / 0.6, 1) * math.pi * 2)
+			q = p + CFrame.Angles(0, turn, 0) * (n.From - n.End).Unit * 3 * V3(1, 0, 1)
+			back = 0.4 + 1.6 * g
+		elseif k < 1 then
 			local function at(u)
 				local v = 1 - u
 				local over = n.From + d * 0.35 + UP * (5 + d.Magnitude * 0.14) -- (up out of the pipe, over, and down in a swoop)
@@ -183,7 +373,7 @@ local function notes(s, now)
 			size = 0.25 + 0.75 * math.min(k * 4, 1)
 			back = math.min(k * 4, 1)
 		else
-			local g = (k - 1) * n.Fly / GLIDE
+			local g = n.Sour and 1 or (k - 1) * n.Fly / (n.Glide or GLIDE)
 			if g >= 1 then
 				s:Free(a)
 				table.remove(s.Notes, i)
@@ -193,7 +383,7 @@ local function notes(s, now)
 			if not n.Down then
 				n.Down = true
 				s:Sound("OrganPass", n.To)
-				s:Ring(s:Ground(n.To.X, n.To.Z), 5 * n.Size, 0.3, GHOST[n.Pipe], 1.4)
+				if not n.Big then s:Ring(s:Ground(n.To.X, n.To.Z), 5 * n.Size, 0.3, GHOST[n.Pipe], 1.4) end
 			end
 			local way = n.End - n.To
 			p = n.To + way * g + UP * (3.5 * g * g)
@@ -206,7 +396,7 @@ local function notes(s, now)
 		a.Groups.Flag.CF = ANG(rad(26) * sin(now * 17 + n.No), 0, 0)
 		if now > (n.Mist or 0) then
 			n.Mist = now + 0.05
-			s:Spark(p + UP * 0.8, 1, GHOST[n.Pipe], 1.1)
+			s:Spark(p + UP * 0.8, 1, n.Sour and SOUR or GHOST[n.Pipe], 1.1)
 		end
 	end
 end
@@ -237,8 +427,9 @@ function Show.Step(s, dt, now)
 			pipe.Long, pipe.Size, pipe.CF = 1, 1, CFrame.identity
 		end
 	end
-	-- the hands
-	for _, h in ipairs({ "L", "R" }) do
+	-- the hands (out on the big keyboard: there)
+	if s.Mine or s.State.Air or s.Board then keyboard(s, dt, now) end
+	for _, h in ipairs(s.Board and {} or { "L", "R" }) do
 		local to = s.Hand[h]
 		local rest = h == "L" and -0.86 or 0.86
 		local x, y, dip = rest, 0.12 + 0.12 * sin(now * 2.2 + (h == "L" and 0 or 2)), 0
@@ -270,6 +461,7 @@ end
 
 function Show.Cleanup(s)
 	clear(s)
+	unboard(s)
 	for _, n in ipairs(s.Notes) do s:Free(n.A) end
 	table.clear(s.Notes)
 end

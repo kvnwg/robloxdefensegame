@@ -349,3 +349,27 @@ past it for a moment and it dives and comes up there. Unlike the mousetrap nothi
   before your eyes come down. A line that showed how far the jaws go lay behind the teeth where nobody saw it: out. Instead the upper teeth
   hang lower the more are in, and tremble with a mouthful.
 - Open: whether looking out of a mouth feels good for longer than a minute can only be judged by playing it.
+
+# The big ones: organ, tornado, dragon
+Films as above. Before they were built, each was compared with the ways that are done, so that no two feel the same:
+
+| | Too close to | So it became |
+|---|---|---|
+| Haunted Organ, "play its keys" | Disco Ball (tap on the beat), Jack-in-the-Box (your hand is the tune) | No button, no beat, nothing to turn: the lane is the keyboard, where your hand is is the note |
+
+| `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
+|---|---|---|---|---|
+| Haunted Organ | 0.97 | 1.42 / 1.43 / 1.43 | 2.06 / 2.00 / 2.06 | 2.18 / 2.14 / 2.12 |
+
+## Haunted Organ: the lane is its keyboard
+Seven keys of ivory, each as wide as the lane, come up out of the grass one behind the other, and the organ's gloves, as big as a cart, run over them where
+your hand goes: far away the low notes, big slow ghosts; at the gate the high ones, small and quick; left and right turns the whole keyboard. Every key you
+come over plays at once, a quick sweep plays them all. A key that rested and has a crowd on it is a good note and lights a pipe. All seven lit: gold
+waves run over the keys, sweep over the whole keyboard in one go, GLISSANDO!, and the chorus rides down the stave. Nobody on a key: a sour note, and its
+ghost looks round, embarrassed.
+- **Round 1:** the gloves were pale lumps, the front edges of the keys grey on white, and the camera so far off that the crowd was small. -> Gloves with
+  fingers and gold cuffs that press the keys down, in the blue of the organ's own; each key's edge and top take the colour of its pipe once it is lit; a longer lens.
+- **Round 2:** on a phone the far keys lay behind the wave card, and the organ and all of the lane stood in the left half of the picture. -> It looks past
+  the organ on its other side: the lane runs through the middle, the organ's back stands behind the gauge, where nothing is to be seen.
+- Who sweeps about without looking plays well over half of it, too: a good note counts by the square of how many stand on the key (the most there are on any
+  rested key are a full one), and sour ones cost more than they did.

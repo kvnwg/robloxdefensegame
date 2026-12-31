@@ -1949,6 +1949,96 @@ if table.find(WAYS, "RockGoat") then
 	clean(W, "goat")
 end
 
+if table.find(WAYS, "HauntedOrgan") then
+	print("the lane is a keyboard")
+	local W = world("HauntedOrgan")
+	local t = W.T
+	local P = t.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	ok(M.Key(P.Edges, 0) == 1 and M.Key(P.Edges, 25) == 3 and M.Key(P.Edges, 500) == 7, "which key lies there")
+	local list = { { Position = V3(0, 0, -25), R = 2 }, { Position = V3(12, 0, -25), R = 2 }, { Position = V3(0, 0, -40), R = 2 } }
+	ok(#M.OnSlab(list, 0, 0, 0, 21, 30, 11) == 2 and #M.OnSlab(list, 0, 0, 0, 21, 30, 6) == 1 and #M.OnSlab(list, 0, 0, math.pi, 21, 30, 11) == 0, "and who stands on it")
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	mount(W, t)
+	steps(W, 0.2)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function played()
+		local out = {}
+		for _, e in ipairs(got) do if e[1] == "Strike" then for _, i in ipairs(e[3]) do table.insert(out, i) end end end
+		return out
+	end
+	local span = act.Range / act.A.Range
+	local n, p = 0, W.Pilots:Of(W.Player)
+	local function hand(i, side) -- (over key i)
+		n += 1
+		send(W, "ManPilot", W.Player, n, side or 0.4, -(P.Edges[i] + P.Edges[i + 1]) / 2 * span)
+		W.Step(DT)
+	end
+	-- nobody there: sour, and no pipe
+	hand(3)
+	steps(W, 0.3)
+	ok(played()[1] == -5 and act.Desk.Air == 0, "nobody on it: a sour note (%s)", tostring(played()[1]))
+	-- a crowd down the whole lane
+	local mobs = {}
+	for i = 1, 7 do for k = 1, 5 do
+		mobs[#mobs + 1] = W.Spawn({ Health = 1e15, Speed = 0.001, At = V3(k * 2 - 6, 0, -(P.Edges[i] + P.Edges[i + 1]) / 2 * span) })
+	end end
+	steps(W, 1.3)
+	table.clear(got)
+	hand(1)
+	steps(W, 0.5)
+	local d = act.Desk
+	ok(d.Air >= 1 and mobs[1].Health < 1e15 and mobs[35].Health == 1e15, "a good one lights a pipe and hurts whoever stands on that key, nobody else")
+	-- one jump from the first to the seventh plays all on the way
+	table.clear(got)
+	hand(7)
+	steps(W, 0.4)
+	local row = played()
+	local all = {}
+	for _, i in ipairs(row) do all[math.abs(i)] = true end
+	local many = 0
+	for i = 1, 6 do if all[i] then many += 1 end end
+	ok(many == 6 and row[1] == 6, "from the first to the seventh: every key on the way (%s)", table.concat(row, " "))
+	local before = 0
+	for _, m in ipairs(mobs) do if m.Health < 1e15 then before += 1 end end
+	ok(before == #mobs, "and all of them get it (%d of %d)", before, #mobs)
+	for i = 1, 200 do
+		if d.Air >= P.Pipes then break end
+		steps(W, P.Fresh + 0.1)
+		hand(i % 2 == 0 and 7 or 6)
+		steps(W, 0.3)
+	end
+	ok(d.Air == P.Pipes and act.Chorus == nil and t.Model:GetAttribute("Act_Air") == P.Pipes, "all pipes lit, and it waits for the sweep (%d lit, %s)", d.Air, tostring(t.Model:GetAttribute("Act_Air")))
+	local saved = d.Saved
+	ok(saved > 0 and saved <= act.A.Bank * 0.8, "with what it saved for it (%.1f s)", saved)
+	-- too slowly: no chorus
+	for i = 6, 1, -1 do hand(i) steps(W, 0.45) end
+	ok(act.Chorus == nil, "key by key is no sweep")
+	table.clear(got)
+	hand(7)
+	ok(act.Chorus ~= nil and d.Air == 0, "all in one go: the chorus (%d lit)", d.Air)
+	steps(W, 4)
+	local rode = false
+	for _, e in ipairs(got) do if e[1] == "Hit" then rode = true end end
+	ok(act.Chorus == nil and rode and p.Skill > 0.3, "it rides through them, and that is well played (%.2f)", p.Skill)
+	-- hammering about: never more than its DPS is worth
+	local lost = 0
+	for _, m in ipairs(mobs) do lost += 1e15 - m.Health end
+	local from = W.Clock()
+	for i = 1, 300 do hand(i % 7 + 1, math.random() * 6 - 3) end
+	steps(W, 0.5)
+	local after = 0
+	for _, m in ipairs(mobs) do after += 1e15 - m.Health end
+	local dps = act.Dps * (P.Crowd or 1)
+	ok((after - lost) <= dps * (W.Clock() - from + act.A.Bank + 1), "a hand gone wild gets what its DPS is worth, no more (%.2f)", (after - lost) / (dps * (W.Clock() - from)))
+	W.Man:Dismount(W.Player)
+	steps(W, 0.3)
+	ok(act.Desk == nil and t.Model:GetAttribute("Act_Air") == nil, "off it: the keyboard is gone")
+	clean(W, "organ")
+end
+
 if table.find(WAYS, "SpringGlove") then
 	print("pool")
 	local W = world("SpringGlove")

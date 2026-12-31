@@ -92,4 +92,23 @@ function PilotMoves.Thickest(list, fx: number, fz: number, yaw: number, half: nu
 	return bx, bz, best
 end
 
+-- Keys that lie one behind the other down the lane: edges = where each begins, and where the last one ends (studs out). Which one a place `far` studs out
+-- is on (1 = the nearest; nearer or farther than all of them: the first, the last).
+function PilotMoves.Key(edges, far: number): number
+	local i = 1
+	while i < #edges - 1 and far >= edges[i + 1] do i += 1 end
+	return i
+end
+
+-- those of a list of { Position, R or Radius } that stand on a slab across the way `yaw` from fx, fz: from `from` to `to` studs out, `half` to each side
+function PilotMoves.OnSlab(list, fx: number, fz: number, yaw: number, from: number, to: number, half: number)
+	local dx, dz, out = -math.sin(yaw), -math.cos(yaw), {}
+	for _, m in ipairs(list) do
+		local x, z, r = m.Position.X - fx, m.Position.Z - fz, (m.R or m.Radius or 2) * 0.6
+		local on = x * dx + z * dz
+		if on >= from - r and on <= to + r and math.abs(x * -dz + z * dx) <= half + r then table.insert(out, m) end
+	end
+	return out
+end
+
 return PilotMoves
