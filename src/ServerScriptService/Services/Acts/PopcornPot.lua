@@ -4,9 +4,11 @@
 -- it lands.
 -- Shows: Rain(seconds in the air, where each lands, heat 0 to 1, did it burn); Toss(handful number, seconds in the air, where each lands); Pop(handful number, which, monsters it hit); a handful
 --   still lying there after its time pops all at once.
+-- Beside a monster that somebody else set on fire (t:FireAt, only with GameConfig.Combos) the whole handful goes off like mad, and harder.
 local RS = game:GetService("ReplicatedStorage")
 local ActAim = require(RS.Shared.Util.ActAim)
 local PilotMath = require(RS.Shared.Util.PilotMath)
+local HOT = require(RS.Shared.Data.Combos).SetOff.Food
 local V3 = Vector3.new
 local PopcornPot = {}
 
@@ -44,6 +46,8 @@ function PopcornPot.Step(t, now)
 	local A = t.A
 	while t.Rains[1] and now >= t.Rains[1].Down do
 		local rain = table.remove(t.Rains, 1)
+		local fire = t:FireAt(rain.Spot, A.Spread)
+		if fire then t:Cooked(fire, rain.Spot, A.Spread + A.Pilot.Pop, rain.Shot.Left) end
 		for _, at in ipairs(rain.Points) do t:Blast(at, A.Pilot.Pop, rain.Shot.Total / #rain.Points, { Shot = rain.Shot }) end
 		t:Done(rain.Shot)
 	end
@@ -61,12 +65,19 @@ function PopcornPot.Step(t, now)
 			end
 			local late = now >= hand.Down + A.Lie
 			if not best and late then best = hand.Kernels[1] end
+			if best and not hand.Hot then
+				local fire = t:FireAt(best.At, HOT.Reach)
+				if fire then
+					hand.Hot = true
+					t:Cooked(fire, best.At, A.Spread + A.Pop, hand.Shot.Left)
+				end
+			end
 			if best then
 				table.remove(hand.Kernels, table.find(hand.Kernels, best))
 				local n = t:Blast(best.At, A.Pop, hand.Shot.Total / A.Kernels, { Shot = hand.Shot })
 				t:Show("Pop", hand.No, best.No, n)
 			end
-			hand.Next = now + (late and 0.08 or A.Slow + (A.Fast - A.Slow) * math.min(round / A.Crowd, 1))
+			hand.Next = now + (hand.Hot and HOT.Rattle or late and 0.08 or A.Slow + (A.Fast - A.Slow) * math.min(round / A.Crowd, 1))
 			if #hand.Kernels == 0 then
 				t:Done(hand.Shot)
 				table.remove(t.Hands, i)
@@ -104,7 +115,7 @@ local function rain(t, p, now, burnt: boolean)
 		points[i] = t:Ground(at.X, at.Z)
 	end
 	t:Show("Rain", P.Fly, points, math.floor(t.Heat * 100 + 0.5) / 100, burnt)
-	table.insert(t.Rains, { Down = now + P.Fly, Points = points, Shot = t:Shot(t:Budget(p:Due(t))) })
+	table.insert(t.Rains, { Down = now + P.Fly, Spot = spot, Points = points, Shot = t:Shot(t:Budget(p:Due(t))) })
 	t.NextRain = now + P.Rain
 	if burnt then
 		p:Score(0, P.Score.Burnt)
