@@ -101,3 +101,36 @@ In a fight the screen opens walking, because then you have to see yourself.
 - **Floors:** what is above the floor you build on turns see-through, and the pointer goes through it.
 - **What you build against:** red arrows on the ground at the edge of the build area on every side monsters come from, and a pin at the
   edge of the screen while that side is out of sight.
+
+## Pictures
+
+`rolled.jpg` (what was rolled, how tough the castle is; desktop and phone), `above.jpg` (the camera; desktop and phone), `first.jpg` (what one sees who
+opens it for the first time) and `night.jpg` (44 parts by night), full size. Made with `screen_shots.luau` and `view_shots.luau`, drawn by `screen.js`.
+
+## Critique, round 1
+
+| What looked wrong | What was done |
+|---|---|
+| Rolled side: an unexplained gap on the shelf where nothing lay | dark dents: that is where the next ones go |
+| A fence in the way was called "a turret" | "Move the Storm Pylons first" |
+| LEGENDARY stood out over its tile | the word fits the tile's width |
+| Phone: "TAKE DOWN 2" filled its button | "TAKE 2", then "ALL 2?" |
+| The first look down was so steep that the monsters' rift was off the screen | 34 degrees instead of 40: castle in the middle, rift at the top |
+| Opened again after the castle had grown, the camera hung inside a tower and the ghost filled the screen | it frames the castle anew when 4 parts or more have come or gone; what the camera flies into turns see-through and isn't pointed at |
+| The pin stood 40 px beside the rift it points at | the pin's free area is centred, and it may go higher up |
+
+## Critique, round 2
+
+| What looked wrong | What was done |
+|---|---|
+| Pointing just past a wall's end put the next wall in front of it, half over it | a wall or a bridge that goes on in one line counts 4 studs nearer (`Snap.On`) |
+| Phone: after the first wall the next ghost hung behind it, unseen | it hangs beside it, the way the last two went: the tick alone builds a row |
+| Phone: the grip lay on the ghost, most of all with a big castle | it hangs under the ghost's lowest edge; where the shelf is in the way, to its left |
+| Phone: the pin touched the toughness text | its area is narrower there |
+
+**By night** the ghost reads as well as by day: its green line, the teal ways and the white turret marks carry their own light. The castle itself is dark
+blue: turning up the light while one builds isn't needed for the ghost; judge it again with the cubes, in Studio.
+
+**Still not good, or not to be judged here:**
+- With the camera low behind the castle the red arrows are hidden by it; then only the pin says where the monsters come from.
+- How it feels to fly (start, stop, the way up and back), whether see-through walls look clean in cubes, and the rift's own light: only in Studio.
