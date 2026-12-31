@@ -12,7 +12,7 @@ local CORNERS = 9
 local HauntedOrgan = {}
 
 function HauntedOrgan.Start(t)
-	t.Tune, t.NoteAt, t.Ride, t.Since = 1, 0, nil, os.clock()
+	t.Tune, t.NoteAt, t.Chorus, t.Since = 1, 0, nil, os.clock()
 end
 
 local function flat(v) return V3(v.X, 0, v.Z) end
@@ -42,7 +42,7 @@ local function chorus(t, now, aim)
 	local far = ActPath.Length(way)
 	local shot = t:Shot(t:Budget(math.min(now - t.Since, A.Bank * 0.8)) * A.ChorusShare)
 	t.Since = now
-	t.Ride = { Way = way, Far = far, At = 0, From = now + A.ChorusWait, Shot = shot, Hit = {}, New = {} }
+	t.Chorus = { Way = way, Far = far, At = 0, From = now + A.ChorusWait, Shot = shot, Hit = {}, New = {} }
 	t:Show("Chorus", way, A.ChorusWait, far / A.ChorusSpeed)
 end
 
@@ -85,7 +85,7 @@ function HauntedOrgan.Act(t, now)
 end
 
 function HauntedOrgan.Step(t, now)
-	local r = t.Ride
+	local r = t.Chorus
 	if not r or now < r.From then return end
 	local A = t.A
 	local s = math.min((now - r.From) * A.ChorusSpeed, r.Far)
@@ -105,7 +105,7 @@ function HauntedOrgan.Step(t, now)
 	end
 	if s >= r.Far then
 		t:Done(r.Shot)
-		t.Ride = nil
+		t.Chorus = nil
 	end
 end
 
