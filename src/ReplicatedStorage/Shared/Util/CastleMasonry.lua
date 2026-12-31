@@ -502,10 +502,8 @@ local function inside(f, styleName, kind)
 	end
 	local plaster = { { 4, 2, 1 }, { 3, 2, 2 }, { 2, 2, 2 }, { 3, 1, 1 }, { 2, 1, 1 }, { 1, 1, 1 } }
 	if styleName == "Sandstone" then
-		for y = 1, 2 do -- tiles, a check of two colours
-			for u = lo, hi do
-				if f.free(u, y) then f.stone((u + y) % 2 == 0 and "InnerLow" or "InnerTile", u, u, y, y, { Inset = 0.08 }) end
-			end
+		for u = lo, hi, 2 do -- big tiles in two colours
+			f.stone((u - lo) % 4 == 0 and "InnerLow" or "InnerTile", u, min(u + 1, hi), 1, 2, { Inset = 0.08 })
 		end
 		f.course("InnerBand", lo, hi, 3, 1, 3, 5, { Inset = 0.04 })
 		for u = lo, hi do
@@ -718,7 +716,7 @@ end
 local function pointed(L, nx, ny, nz)
 	local e = Data.Eave
 	local rand = L.Rand
-	local function ring(k, y, role, offset, insets)
+	local function ring(k, y, role, offset, insets, wide)
 		local x0, x1, z0, z1 = k, nx - 1 - k, k, nz - 1 - k
 		local function corner(x, z) L.stone("RoofEdge", x, y, z, x, y, z, { Inset = 0, Out = ALL }) end
 		if role == "Roof" then
@@ -728,7 +726,7 @@ local function pointed(L, nx, ny, nz)
 		local function row(fixed, alongX, from, to)
 			local at, first, tile = from, true, offset
 			while at <= to do
-				local w = min(first and offset or 2, to - at + 1)
+				local w = min(first and offset or wide, to - at + 1)
 				first = false
 				tile += 1
 				local shade = rand() < 0.14 and shades or tile % 2 + 1
@@ -744,8 +742,8 @@ local function pointed(L, nx, ny, nz)
 		row(x1, false, z0 + 1, z1 - 1)
 	end
 	-- the eaves: a board all round, and what lies behind it as far as the wall
-	ring(-e, ny, "Eave", 2, { 0 })
-	for k = 1 - e, 0 do ring(k, ny, "Eave", 1 + k % 2, { 0.1 }) end
+	ring(-e, ny, "Eave", 4, { 0 }, 4)
+	for k = 1 - e, 0 do ring(k, ny, "Eave", 2 + 2 * (k % 2), { 0.1 }, 5) end
 	local i = 0
 	while true do
 		local k, y = i - e + 1, ny + 1 + i
@@ -755,7 +753,7 @@ local function pointed(L, nx, ny, nz)
 			L.stone("Finial", nx // 2 - 1, y + 2, nz // 2 - 1, nx // 2, y + 2, nz // 2, { Inset = 0.52, Out = ALL })
 			break
 		end
-		ring(k, y, "Roof", 1 + i % 2, { 0, 0.09 })
+		ring(k, y, "Roof", 1 + i % 2, { 0, 0.09 }, 2)
 		i += 1
 	end
 end

@@ -35,8 +35,11 @@ local function add(scene, shape, style, seed, roof, px, py, pz, turns, health, h
 	end
 	local boxes = 0
 	for k, section in ipairs(cubes.Sections) do
-		if MODE == "plain" and not standing then
-			for _, b in ipairs(CastleParts.Plain(cubes, k)) do
+		if MODE == "plain" then
+			local first = k == cubes.Looks[section.Look].Sections[1] -- (a whole look is one set of boxes)
+			local every = setmetatable({}, { __index = function() return true end }) -- (hidden stones a break laid open)
+			local list = standing and CastleParts.Plain(cubes, k, standing, every) or first and CastleParts.Plain(cubes, cubes.Looks[section.Look].Sections) or {}
+			for _, b in ipairs(list) do
 				push(b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8])
 				boxes += 1
 			end

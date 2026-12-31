@@ -46,6 +46,8 @@ return {
 	Pane = { Front = 0.56, Back = 0.12 }, -- the same behind the panes of a window
 	RoofLap = 0.3, -- studs a roof's step reaches down behind the step below it, so no daylight shows between them
 	TopLap = 0.12, -- studs battlements and roofs reach down into what they stand on
+	LapIn = 0.006, -- studs the free sides of such a piece lie further in: never in one plane with what it reaches into (two colours
+	-- in one plane flicker)
 	Low = 0.36, -- studs: a flat stone's height (a room's doorstep, the caps of battlements)
 
 	-- A part is drawn in sections of about 4 x 4 x 4 studs: only those that lose cubes are drawn stone by stone.
@@ -140,7 +142,7 @@ return {
 		HitHeight = 0.35, -- height counts this much in the distance to a hit
 		BaseLate = 100, CarryLate = 400, LastLate = 2000, -- the floor, what carries something, the last rows
 		TopEarly = 8, -- roofs and battlements go this much sooner
-		Reach = 6, -- a ceiling or roof cube hangs at most this many cubes from one that rests on something
+		Reach = 8, -- a ceiling or roof cube hangs at most this many cubes from one that rests on something (whole rooms need 7)
 		PostWidth = 2, -- the posts that stay under something it carries, cubes thick
 	},
 
@@ -157,12 +159,18 @@ return {
 	-- How a part follows its health (CastleCubesController)
 	Break = {
 		Tick = 0.1, -- a part changes this often (seconds); the cubes that go next light up for one tick first
+		Longest = 1, -- and at least this often when a whole castle breaks or builds up at once
 		Beats = 6, -- parts hit together change in turn, spread over this many moments of a tick
 		CatchUp = 0.2, -- seconds until what stands matches the health
 		Chunk = 0.12, -- this share of a part lost at once breaks out as one lump, pushed harder
-		HitsEvery = 0.25, -- a new hit changes the order at most this often
+		HitsEvery = 0.35, -- a new hit changes the order at most this often
 		HitsKept = 5, HitApart = 2, -- the last hits that count, and how far apart (studs) they must be to count as two
-		Loose = 8, LooseTilt = 3, LooseShift = 0.05, -- the next cubes to go sit crooked (degrees, studs)
+		Loose = 10, LooseTilt = 4, LooseShift = 0.05, -- the next cubes to go sit crooked (degrees, studs)
+		Share = 0.3, -- of the room left in the air, what one part may use in one tick; the rest of its cubes just go or come
+		AtOnce = 0.4, -- more than this share of a part in one go: without lighting up first
+		Spare = 45, Fill = 0.85, -- parts kept free under Quality.Singles; a broken section is drawn stone by stone while no more
+		-- than this share of the rest is used (stones break into more pieces later on)
+		Slice = 0.003, -- seconds a frame for all of this: what doesn't fit waits for the next frame, the longest waiting first
 	},
 	Fall = {
 		Gravity = 62, -- studs/s2
@@ -186,26 +194,48 @@ return {
 		BuildSound = "AssembleTick", BuildVolume = 0.5, DoneSound = "AssembleLock", DoneVolume = 0.6,
 	},
 
-	-- Whole parts as one mesh: every cube of a look merged into one part (and its windows into another) on the player's
-	-- machine, one look after the other, the way the monsters' parts are merged. Until a look is ready, or if Roblox
-	-- can't merge it, its parts are drawn as blocks. (ADMIN > TOOLS "Cube test: merged looks on / off" compares the two.)
+	-- The meshes of whole parts and whole sections (Controllers.CastleCubes.Bake). They are made in Studio by
+	-- tools/castle/bake_looks.luau and kept in ReplicatedStorage; what isn't there is merged on the player's machine, section
+	-- by section, the way the monsters' parts are; if Roblox can't do that either, it is drawn as plain boxes.
+	-- (ADMIN > TOOLS "Cube test: baked / merged / boxes" goes through the three.)
 	Bake = {
-		Enabled = true, Chunk = 80, -- cubes made a frame
-		Gap = 0.1, -- seconds between two looks
+		Folder = "CastleLooks", -- in ReplicatedStorage
+		WholeFidelity = "Automatic", SectionFidelity = "Precise", -- RenderFidelity: Automatic = simpler far away
+		Merge = true, -- merge on the player's machine what isn't baked
+		Most = 90, -- boxes in one merge (a piece of furniture with more becomes two parts)
+		Gap = 0.05, -- seconds between two of those
+		Slice = 0.002, -- seconds a frame for working out new looks
 	},
 
 	-- Caps by quality: High = the player's graphics slider at 8 or more, Low = Settings > Performance, Phone = touch only.
-	-- Singles = cubes standing one by one (a part that would go over is drawn in blocks), Split = parts drawn that way at
-	-- once, Moving = cubes in the air (over it they just go or come), Setup = parts placed a frame, Hot / Dust = on or off
+	-- Singles = parts in broken sections (over it they are drawn in few rough boxes), Moving = cubes in the air (over it they
+	-- just go or come), Setup = parts placed a frame, Rooms = the nearest ones that are furnished, Hot / Dust = on or off
 	Quality = {
-		High = { Singles = 2600, Split = 14, Moving = 280, Setup = 260, Hot = true, Dust = true },
-		Normal = { Singles = 1700, Split = 9, Moving = 180, Setup = 180, Hot = true, Dust = true },
-		Low = { Singles = 500, Split = 3, Moving = 50, Setup = 80, Hot = false, Dust = false },
-		Phone = { Singles = 700, Split = 4, Moving = 70, Setup = 80, Hot = true, Dust = true },
+		High = { Singles = 3000, Moving = 280, Setup = 260, Rooms = 14, Hot = true, Dust = true },
+		Normal = { Singles = 2000, Moving = 180, Setup = 180, Rooms = 9, Hot = true, Dust = true },
+		Low = { Singles = 500, Moving = 50, Setup = 80, Rooms = 2, Hot = false, Dust = false },
+		Phone = { Singles = 700, Moving = 70, Setup = 80, Rooms = 4, Hot = true, Dust = true },
 	},
+	-- Furniture in the rooms (Controllers.CastleCubes.Decor; the pieces: Data.CastleFurniture)
+	Decor = {
+		Folder = "CastleFurniture", -- the baked pieces, in ReplicatedStorage
+		Near = 45, Slack = 5, -- studs from the camera to the room: furnished up to here, and put away this much farther out
+		Every = 0.25, -- seconds between two looks at which rooms are near
+		Soon = 0.03, -- the same while more rooms wait to be furnished (one at a time)
+		PerFrame = 12, -- parts placed a frame
+		Holds = 0.5, -- a piece stands while at least this share of the cubes under or behind it is there
+		FallSeconds = 0.5, Tip = 1.2, -- it tips over by this (radians) and breaks into Bits cubes of Bit studs
+		Bits = 5, Bit = 0.6,
+		DropSeconds = 0.4, DropEvery = 0.07, -- coming back: one after the other, from
+		DropFrom = { Floor = CFrame.new(0, 2.5, 0), Wall = CFrame.new(0, 1.5, 0), Ceiling = CFrame.new(0, -1.2, 0) },
+		SwaySeconds = 1.6, SwaySpeed = 7, SwayTurn = 0.12, -- what hangs loose swings when the room is hit (radians)
+		-- the one soft light, in the room the player stands in while more than From of it stands; Up = studs over its middle
+		Light = { Color = rgb(255, 214, 160), Brightness = 0.9, Range = 16, Up = 1.5, From = 0.5 },
+	},
+
 	HighFrom = 8, -- the graphics slider from which "High" counts
 
-	-- parts kept for the next time: Keep once nothing has moved for TrimAfter seconds, until then as many as Singles
+	-- parts kept for the next time: Keep once nothing has moved for TrimAfter seconds, until then as many as Quality.Singles
 	Pool = { Keep = 400, TrimAfter = 20, TrimAFrame = 20 },
 
 	-- ADMIN > TOOLS "Cube test" (Services.CastleTest)
@@ -221,7 +251,8 @@ return {
 		Side = 7, -- parts along one side between two corners (odd: a tower stands in the middle)
 		Towers = 5, MiddleTowers = 4, -- storeys of the corner towers and of those in the middle of a side
 		Styles = { "Stone", "Timber", "Sandstone", "Marble" }, -- one per side
+		Tiers = { 1, 4, 7, 10, 2, 5, 8, 3, 6, 9 }, -- how rich the rooms are furnished, one after the other
 		Breaking = 5, -- parts that take hits
-		OneAway = 24, -- studs in front of the player for "one wall"
+		OneAway = 24, -- studs in front of the player for "one wall" and "rooms to walk in"
 	},
 }
