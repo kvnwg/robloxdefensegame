@@ -222,6 +222,16 @@ Audio.Sfx = {
 	YoYoSpin     = { Id = id(9118920576), Volume = 0.34, Speed = 1.4, Pitch = 0.05, Gap = 0.15 },      -- Servo Motor 13 (PSE), higher: it spins on the spot
 	YoYoHit      = { Id = id(9113225986), Volume = 0.26, Speed = 1.25, Pitch = 0.1, Gap = 0.06 },      -- Axe Impact on wood (PSE), higher: it rolls over somebody
 	YoYoCatch    = { Id = id(9119912427), Volume = 0.35, Speed = 1.6, Pitch = 0.06, Gap = 0.1 },       -- Table Impact Drop (PSE), high: slap, back in the hand
+	JackNote     = { Id = id(81200237742121), Volume = 0.42, Gap = 0.03, Pool = 4 },                    -- VC spin chime 1: a note of the tune (the show sets its pitch)
+	JackShut     = { Id = id(9119912427), Volume = 0.4, Speed = 1.35, Pitch = 0.05, Gap = 0.2 },       -- Table Impact Drop (PSE), higher: the lid shuts over him
+	JackPop      = { Id = id(9125819208), Volume = 0.5, Speed = 1.15, Pitch = 0.05, Gap = 0.2, Layer = "JackBoing" }, -- Robot Impact Metal Clangs (PSE): the lid flies open
+	JackBoing    = { Id = id(137081214744553), Volume = 0.55, Speed = 0.8, Gap = 0.2 },                -- whoosh, low: out he comes
+	JackYell     = { Id = id(9113980319), Volume = 1.3, Speed = 1.9, Pitch = 0.08, Gap = 0.3 },        -- Giant Crab Monster Roar Growl 1 (PSE), fast: BWAAH
+	JackHome     = { Id = id(9119912427), Volume = 0.35, Speed = 1.1, Pitch = 0.05, Gap = 0.2 },       -- Table Impact Drop (PSE): back on his box
+	PaintSpit    = { Id = id(72264591133889), Volume = 0.32, Speed = 0.8, Pitch = 0.08, Gap = 0.1 },   -- ui-pop-sound, lower: ptoo
+	PaintSplat   = { Id = id(9125640290), Volume = 0.26, Speed = 1.05, Pitch = 0.12, Gap = 0.08 },     -- Magic Poofs (PSE): splat
+	PaintPop     = { Id = id(72264591133889), Volume = 0.75, Speed = 0.6, Pitch = 0.05, Gap = 0.1, Layer = "PaintBurst" }, -- ui-pop-sound, low: POP
+	PaintBurst   = { Id = id(9125640290), Volume = 0.55, Speed = 0.7, Pitch = 0.08, Gap = 0.1 },       -- Magic Poofs (PSE), low: paint everywhere
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

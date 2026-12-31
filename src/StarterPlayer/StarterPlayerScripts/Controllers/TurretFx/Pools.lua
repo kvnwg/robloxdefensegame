@@ -62,6 +62,9 @@ local throws = {}
 --   Way = the corners the act sent (Util.ActPath): from the last of `points` on it rolls along them for Roll seconds, just where
 --     the server has it; Slow = true: it slows down evenly to a stop, or a number: the share of its speed it loses (a log a
 --     wall stops half way). OnLand(point) as it comes down on the way,
+--   Upright = true: it never rolls, it stays as Turn has it (a note of music),
+--   On = a part (a monster's head), Off = where on it (a CFrame): it sits there until its time is over or the part is gone
+--     (points and arcs don't matter then; a splat of paint),
 --   Hops = { n, high }: small bounces on the way, n of them, the first `high` studs, each lower; OnHop(point) at each,
 --   OnLeg(i, point) each time it reaches a point in between, OnEnd(point) }
 function Pools.Throw(build, item, points, times, arcs, o)
@@ -156,6 +159,9 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 			if u < 1 then up += w.JumpHigh * 4 * u * (1 - u) else w.JumpAt = nil end
 		end
 		if t == math.huge then at = w.Ground or at end -- (ended before its time)
+		local root = o.On and o.On:IsDescendantOf(workspace) and o.On or nil
+		if o.On and not root then over = true end
+		if root then at, up = (root.CFrame * o.Off).Position, 0 end
 		w.Ground = at
 		if over then
 			endThrow(i)
@@ -167,11 +173,11 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 		local mid = at + UP * up
 		local move = mid - w.Last
 		local flat = Vector3.new(move.X, 0, move.Z)
-		if flat.Magnitude > 1e-3 then
+		if flat.Magnitude > 1e-3 and not o.Upright and not root then
 			w.Turn = CFrame.fromAxisAngle(UP:Cross(flat).Unit, flat.Magnitude / r) * w.Turn
 		end
 		w.Last = mid
-		local cf = CFrame.new(mid) * w.Turn
+		local cf = root and root.CFrame * o.Off or CFrame.new(mid) * w.Turn
 		if Kit.Near(mid, Cfg.ThrowFar) then
 			w.Shown = true
 			put(w.Prop, cf, w.Prop.Factor, parts, cframes)

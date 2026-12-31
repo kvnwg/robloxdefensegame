@@ -16,6 +16,7 @@
 --   s:Home(group)         where it would be now had nobody Put it (its shoulder), a CFrame
 --   s:Play(name, seconds, fn(k, s), done)   fn every frame with k from 0 to 1, then done(s). A new one with that name replaces it
 --   s:Later(seconds, fn(s))
+--   s:Colour(name, colour)      every part of the model with that Name gets the colour (as its mutation tints it): a chameleon
 --   s:Point(group, x, y, z)     a point of the model at rest (as in its TurretModels module), where it is in the world now
 --   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
 --   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
@@ -32,6 +33,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
 local Rules = require(RS.Shared.Data.TurretActRules)
+local ItemModels = require(RS.Shared.Util.ItemModels)
 local Pools = require(script.Parent.Pools)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
@@ -133,6 +135,16 @@ end
 function Stage:Home(group: string): CFrame
 	local g = self.Groups[group]
 	return (g.Outer and g.Outer.World or self.Hitbox.CFrame) * g.Rel
+end
+
+function Stage:Colour(name: string, colour: Color3)
+	local mutation = self.Model:GetAttribute("Mutation")
+	for _, d in ipairs(self.Model:GetDescendants()) do
+		if d.Name == name and d:IsA("BasePart") then
+			d.Color = colour
+			ItemModels.TintPart(d, mutation)
+		end
+	end
 end
 
 function Stage:Point(group: string?, x: number, y: number, z: number): Vector3
