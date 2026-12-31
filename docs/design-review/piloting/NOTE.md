@@ -104,7 +104,25 @@ Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7).
 
 **Phones: nothing you have to watch under the tiles or the round buttons**
 - Measured, not only looked at: `cockpit_tests.luau` plays every way with a thumb and asks in every frame whether a ring it draws or the thing you play with lies under
-  the four menu tiles, the way's round button or GET OFF, or off the screen (at most 5% of the time). Over 40 s each the first nine have 0% under them.
+  the four menu tiles, the way's round button or GET OFF, or off the screen (at most 5% of the time). All 15 that have a way pass it.
+
+**What they do against the same turret with nobody on it** (`bench.luau <Id> -pAll`, 70 s of the same three hordes, on walls 0 / 8 / 24 studs high)
+
+| | Crowd | Nothing (idle) | Average hands | Perfect hands |
+|---|---|---|---|---|
+| Snowball Roller | 1.2 | 1.58 / 1.46 / 1.43 | 2.09 / 1.98 / 2.02 | 2.24 / 2.05 / 2.08 |
+| Giant Toaster | 1 | 1.51 / 1.54 / 1.51 | 1.85 / 1.87 / 1.86 | 2.20 / 2.20 / 2.21 |
+| Tube Man | 1.07 | 1.50 / 1.44 / 1.45 | 1.95 / 1.92 / 1.90 | 2.26 / 2.23 / 2.19 |
+| Rock Goat | 1.18 | 1.50 / 1.54 / 1.53 | 1.91 / 2.01 / 2.00 | 2.05 / 2.17 / 2.08 |
+| Spring Glove | 1.18 | 1.53 / 1.50 / 1.53 | 1.84 / 2.08 / 2.10 | 1.95 / 2.19 / 2.18 |
+| Giant Mousetrap | 1.02 | 1.48 / 1.43 / 1.42 | 2.04 / 2.06 / 2.03 | 2.17 / 2.08 / 2.08 |
+| Log Roller | 1.19 | 1.48 / 1.51 / 1.42 | 1.99 / 2.04 / 2.01 | 2.11 / 2.28 / 2.11 |
+| Popcorn Pot | 1.08 | 1.59 / 1.55 / 1.55 | 2.09 / 2.04 / 2.07 | 2.25 / 2.15 / 2.16 |
+| Banana Monkey | 0.97 | 1.51 / 1.54 / 1.55 | 2.07 / 2.03 / 2.12 | 2.20 / 2.22 / 2.18 |
+| Giant Yo-Yo | 1.13 | 1.44 / 1.51 / 1.44 | 2.04 / 2.10 / 2.06 | 2.12 / 2.18 / 2.15 |
+| Chicken Coop | 1.13 | 1.48 / 1.51 / 1.52 | 2.10 / 2.03 / 2.01 | 2.15 / 2.10 / 2.09 |
+
+Up to about 0.1 of each is luck: the same turret measured twice can differ by that much.
 
 ## Still open
 - The word ("AVALANCHE!") lies over the crowd for 0.8 s on phones. Left so: it is what you just did.
