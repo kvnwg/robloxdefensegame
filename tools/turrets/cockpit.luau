@@ -306,7 +306,8 @@ function Cockpit.On(W, R, how, o)
 			dx = PilotMath.Wrap(k.Yaw - h.X) / px * ease
 		elseif k.P.Pointer == "Point" then
 			-- turn to where the spot is, look down at how far it is
-			local to = Vector3.new(k.Foot.X + h.X, k.Spot and k.Spot.Y or 0, k.Foot.Z + h.Y) - (k.Last and k.Last.Position or own.Position)
+			local look = h.Look or { h.X, h.Y } -- (Look: the eyes are somewhere else than what the pointer says)
+			local to = Vector3.new(k.Foot.X + look[1], k.Spot and k.Spot.Y or 0, k.Foot.Z + look[2]) - (k.Last and k.Last.Position or own.Position)
 			local yaw = PilotMath.Yaw(to)
 			local pitch = -math.atan2(-to.Y, math.sqrt(to.X * to.X + to.Z * to.Z))
 			dx = PilotMath.Wrap(k.Yaw - yaw) / px * ease

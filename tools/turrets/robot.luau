@@ -278,6 +278,101 @@ function Brains.FrogKing(W, obj, how, rng)
 	end
 end
 
+-- grabs one at the crowd and lets go as the line comes over the thick of the others: the second time round, or the first
+function Brains.MonsterFlinger(W, obj, how, rng)
+	local M, Math = W.req("ReplicatedStorage/Shared/Util/PilotMoves"), W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local x, z, look, down, till, swing, go = nil, nil, 0, false, 0, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, sw = t.A.Pilot, t.Swing
+		if now >= look then
+			look = now + (perfect and 0.06 or 0.4)
+			local near = {}
+			for _, m in ipairs(t:Seen()) do if not m.Gone and (t.Had[m] or 0) <= now then table.insert(near, m) end end
+			local bx, bz = thick(#near > 0 and near or t:Seen(), 6)
+			if bx then x, z = bx - t.Foot.X, bz - t.Foot.Z end
+		end
+		if not x then return nil end
+		if sw and sw.From then
+			if swing ~= sw then
+				-- when does the line come by?
+				swing = sw
+				local list = {}
+				for _, m in ipairs(t:Seen()) do if m ~= sw.On and not m.Gone then table.insert(list, m) end end
+				local wx, wz = M.Thickest(list, t.Foot.X, t.Foot.Z, 0, math.pi, t.Range, t.A.Blast)
+				local want = Math.Yaw(sw.Heavy and sw.Heavy.Position - t.Foot or W.V3((wx or 0) - t.Foot.X, 0, (wz or -20) - t.Foot.Z))
+				local passes, was = {}, nil
+				for i = 0, sw.Most * 100 do
+					local off = Math.Wrap(sw.Yaw - 2 * math.pi * M.Turns(i / 100, P.Once, P.Twice) - want)
+					if was and was > 0 and off <= 0 and was < 1 and i / 100 >= P.Least then table.insert(passes, i / 100) end
+					was = off
+				end
+				local n = perfect and #passes or rng:NextNumber() < 0.5 and 1 or #passes
+				go = sw.From + (passes[n] or P.Least) + (perfect and 0 or 0.17 * (rng:NextNumber() - 0.5) + 0.02)
+			end
+			local yaw = sw.Yaw - 2 * math.pi * M.Turns(now - sw.From, P.Once, P.Twice)
+			if now >= go then
+				if down then down, till = false, now + (perfect and 0.05 or 0.1 + 0.3 * rng:NextNumber()) end
+			end
+			local d = Math.Dir(yaw)
+			return { X = d.X * t.Range * 0.5, Y = d.Z * t.Range * 0.5, Down = down, Look = { x, z } }
+		end
+		if down and not sw and now >= till then down, till = false, now + 0.1 elseif not down and not sw and now >= till then down, till = true, now + 0.6 end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
+-- sweeps up what lies about, the thickest heap first, then over to the crowd and lets go
+function Brains.JunkCannon(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, gx, gz, look, down, enough, most, upAt = 0, 0, nil, nil, 0, false, 10, 2.2, 0
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		dt = dt or 1 / 30
+		local P, L = t.A.Pilot, t.Heap
+		if not L then return { X = 0.1 * rng:NextNumber(), Y = -20, Down = false } end
+		local n = #L.In
+		local full = n >= enough or L.First and now - L.First > most
+		if now >= look then
+			look = now + (perfect and 0.05 or 0.18)
+			local list = {}
+			if not full then
+				for i = 1, P.Pieces do if not L[i].In and now >= L[i].From then table.insert(list, { Position = W.V3(L[i].X, 0, L[i].Z) }) end end
+			end
+			if #list == 0 and n > 0 or full then list, full = t:Seen(), true end
+			if full then
+				local bx, bz = thick(list, 8)
+				if bx then gx, gz = bx - t.Foot.X, bz - t.Foot.Z end
+			else
+				-- the heap that is worth the way
+				local best
+				for _, a in ipairs(list) do
+					local m = 0
+					for _, b in ipairs(list) do if (b.Position - a.Position).Magnitude < P.Nozzle then m += 1 end end
+					local far = math.sqrt((a.Position.X - t.Foot.X - x) ^ 2 + (a.Position.Z - t.Foot.Z - z) ^ 2)
+					local s = m / (8 + math.max(far - P.Nozzle, 0))
+					if s > (best or 0) then best, gx, gz = s, a.Position.X - t.Foot.X, a.Position.Z - t.Foot.Z end
+				end
+			end
+			if gx and not perfect then gx, gz = gx + 4 * (rng:NextNumber() - 0.5), gz + 4 * (rng:NextNumber() - 0.5) end
+		end
+		if not gx then return nil end
+		local far = math.sqrt((gx - x) ^ 2 + (gz - z) ^ 2)
+		local go = math.min((perfect and 80 or 38) * dt, far)
+		if far > 1e-3 then x, z = x + (gx - x) / far * go, z + (gz - z) / far * go end
+		if down and full and n > 0 and far < (perfect and 1.5 or 4) and #t:Seen() > 0 then
+			down, upAt = false, now + (perfect and 0.1 or 0.15 + 0.3 * rng:NextNumber())
+			enough, most = perfect and 10 or 5 + math.floor(6 * rng:NextNumber()), perfect and 2.4 or 1.2 + 2.1 * rng:NextNumber()
+		elseif not down and now >= upAt then
+			down = true
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

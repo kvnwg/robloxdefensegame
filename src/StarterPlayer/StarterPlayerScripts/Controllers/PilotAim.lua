@@ -1,5 +1,6 @@
 -- PilotAim: what the ways that point at a place on the ground share (Controllers.TurretPilots; Act.Pilot.Pointer = "Point"): the camera over the
--- shoulder and the spot in the middle of the picture (Look), or a picture that stands still and a cursor on the ground (Glide). Act.Pilot.Camera: Back, Up, Side = studs from the turret's foot at scale 1.
+-- shoulder and the spot in the middle of the picture (Look), or a picture that stands still and a cursor on the ground (Glide). Act.Pilot.Camera: Back, Up,
+-- Side = studs from the turret's foot at scale 1; Rise = studs higher when it looks straight down (a tall turret stays in the picture).
 local RS = game:GetService("ReplicatedStorage")
 local PilotMath = require(RS.Shared.Util.PilotMath)
 local Shared = require(RS.Shared.Data.Piloting).Camera
@@ -36,7 +37,7 @@ function PilotAim.Look(k, more: number?): CFrame
 	local dir = PilotMath.Dir(k.Yaw)
 	more = more or 0
 	local eye = k.Foot - dir * (CAM.Back * k.Scale + more) + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale)
-		+ Vector3.new(0, CAM.Up * k.Scale + more * 0.6, 0)
+		+ Vector3.new(0, (CAM.Up + (CAM.Rise or 0) * math.max(-math.sin(k.Pitch), 0)) * k.Scale + more * 0.6, 0)
 	local cf = (CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles(k.Pitch, 0, 0)).Rotation + eye
 	k.Spot = PilotAim.Ground(k, eye, cf.LookVector)
 	k:Point(k.Spot.X - k.Foot.X, k.Spot.Z - k.Foot.Z)

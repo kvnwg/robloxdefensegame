@@ -25,6 +25,7 @@ do
 	local W = H.World()
 	for _, item in ipairs(W.Catalog.Everything) do if item.Act and item.Act.Pilot then table.insert(WAYS, item.Id) end end
 	table.sort(WAYS)
+	if #process.args > 0 then WAYS = process.args end
 end
 
 ---------------------------------------------------------------- a run with a wall and the turret on it
@@ -927,6 +928,110 @@ if table.find(WAYS, "TubeMan") then
 	end
 	ok(M.Wrap(act.Way) < -0.8, "he turns to the crowd by himself (%.2f)", act.Way)
 	clean(W, "tube man")
+end
+
+if table.find(WAYS, "MonsterFlinger") then
+	print("the elephant's hammer throw")
+	local M = H.World().req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local PM = H.World().req("ReplicatedStorage/Shared/Util/PilotMath")
+	local W = world("MonsterFlinger")
+	local t = W.T
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local P = t.Item.Act.Pilot
+	ok(near(M.Turns(P.Once, P.Once, P.Twice), 1, 1e-6) and near(M.Turns(P.Twice, P.Once, P.Twice), 2, 1e-6), "once round, twice round, as the data says")
+	mount(W, t)
+	steps(W, 3)
+	-- one alone to the left, a crowd ahead
+	local one = W.Spawn({ Health = 1e12, Size = 1.6, Speed = 0.001, At = V3(-24, 0, -10) })
+	local mobs = crowd(W, 9, 1e12, V3(4, 0, -28))
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end return nil end
+	local n = 0
+	local function button(down, x, z) n += 1 send(W, "ManButton", W.Player, down, n, x, z) end
+	local p = W.Pilots:Of(W.Player)
+	local function to(x, z) return PM.Yaw(V3(x, 0, z)) end
+	-- lets go when the line points at x, z for the k-th time
+	local function when(k, x, z)
+		local w = last("Whirl")
+		local was
+		for i = 0, 200 do
+			local off = PM.Wrap(w[5] - 2 * math.pi * M.Turns(i / 100, P.Once, P.Twice) - to(x, z))
+			if was and was > 0 and off <= 0 and was < 1 then
+				k -= 1
+				if k == 0 then return i / 100 end
+			end
+			was = off
+		end
+		return nil
+	end
+	button(true, -24, -10)
+	steps(W, P.Grab + 0.07)
+	ok(one.Gone ~= nil and last("Whirl") ~= nil and last("Whirl")[2] == one, "a press grabs the one you look at")
+	ok(last("Whirl")[4] <= P.Most + 1e-6 and last("Whirl")[4] > P.Once, "and round it goes for %.2f s at most", last("Whirl")[4])
+	local fresh = true
+	for _, m in ipairs(mobs) do if m.Health < 1e12 then fresh = false end end
+	steps(W, when(1, 4, -28) - 0.05)
+	ok(fresh and one.Gone ~= nil, "nobody is hurt while it goes round")
+	button(false, 4, -28)
+	W.Step(DT)
+	local toss = last("Toss")
+	ok(toss ~= nil and math.abs(toss[3].X - 4) < 6 and math.abs(toss[3].Z + 28) < 6, "let go: it flies into the crowd it points at")
+	steps(W, P.Fly + P.Slide + 0.1)
+	local hurt = 0
+	for _, m in ipairs(mobs) do if m.Health < 1e12 then hurt += 1 end end
+	ok(hurt >= 6 and one.Health < 1e12 and one.Gone == nil, "it goes through them and is back on its feet (%d)", hurt)
+	ok((one.Ground - V3(4, 0, -28)).Magnitude < 20, "about where it was thrown to")
+	local once = p.Skill
+	ok(once > 0.1, "that counts (%.2f)", once)
+	-- the wrong way: round the world, and down where it stood
+	table.clear(got)
+	steps(W, 3)
+	local where = one.Ground
+	button(true, where.X, where.Z)
+	steps(W, P.Grab + 0.4)
+	button(false, 0, 40)
+	W.Step(DT)
+	local world_ = last("World")
+	ok(last("Toss") == nil and world_ ~= nil, "nobody that way: round the world")
+	local skill = p.Skill
+	steps(W, world_[4] + 0.1)
+	ok(world_[2].Gone == nil and (world_[2].Ground - world_[3]).Magnitude < 4, "and down where it was")
+	ok(p.Skill <= skill and one.Health > 0, "that wasn't good")
+	-- never let go: he gets dizzy
+	table.clear(got)
+	steps(W, 3)
+	button(true, 4, -28)
+	steps(W, P.Grab + P.Most + P.Slack + 0.1)
+	ok(act.Swing == nil and (last("Toss") or last("World")), "held for too long: he lets go by himself")
+	button(false, 4, -28)
+	steps(W, 1.2)
+	local gone = 0
+	for _, e in pairs(W.Enemy:GetEnemies()) do if e.Gone then gone += 1 end end
+	ok(gone == 0, "nobody is still up there (%d)", gone)
+	-- off it with one in the trunk
+	button(true, 4, -28)
+	steps(W, P.Grab + 0.2)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 1.8)
+	gone = 0
+	for _, e in pairs(W.Enemy:GetEnemies()) do if e.Gone then gone += 1 end end
+	ok(act.Swing == nil and gone <= 1, "got off with one in the trunk: it is let go")
+	-- a boss is slapped
+	for _, e in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(e) end
+	mount(W, t)
+	steps(W, 2)
+	local boss = W.Spawn({ Health = 1e15, Size = 4, Boss = true, Speed = 0.001, At = V3(0, 0, -20) })
+	steps(W, 0.3)
+	table.clear(got)
+	button(true, 0, -20)
+	steps(W, P.Grab + 0.1)
+	ok(boss.Gone == nil and last("Whirl") ~= nil and last("Whirl")[2] == false, "a boss is too heavy: the trunk goes round alone")
+	button(false, 0, -20)
+	steps(W, P.Slap + 0.1)
+	ok(last("Slap") ~= nil and boss.Health < 1e15 and boss.Health > 1e15 * 0.5, "and slaps him")
+	clean(W, "the hammer throw")
 end
 
 -- each way has a brain for the robot and a file for the client
