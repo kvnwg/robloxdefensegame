@@ -201,3 +201,30 @@ asks it again. 2 ms a look in a castle of 60 parts without native code: ask when
   stacks"): a tower whose ground floor breaks sinks one storey and has to be broken again. It lies there as it fell, even with a
   corner on something, until that goes too or the castle is built back up. All in the lattice, so nothing ever overlaps.
 - `With(ix, id)` names what would come down with a part, for the preview of taking it down.
+
+**4. Ways through** (`Util.CastleWays`; test `ways_tests.luau`, which walks through 100 castles cube by cube). Worked out from the
+parts whenever the castle changes, nothing to click:
+- **Side by side:** two rooms (also towers and gates) open into each other with a doorway 4.5 studs wide and 9 high where their
+  insides touch over at least that much, as near the middle of both as it can lie.
+- **One above the other:** a hatch and a ladder, in the back right corner of a room, the middle of a round tower, or wherever both
+  rooms have space; a tower gets one straight shaft. Hatches keep clear of the floor inside every doorway; where both don't fit
+  the ladder wins.
+- **Out onto a walk:** a room opens onto every wall, gate, bridge or roof that is level with its floor, so one crosses the gate from
+  tower to tower and walks out of an upper floor along the wall. Battlements have gaps wherever a walk goes on, in front of doors
+  and where a ladder comes up.
+- **Onto its own roof** by a ladder, only where nothing else leads there. A pointed roof has no walk.
+- **Stairs** lead from the ground, a walk or a room up to the walk they end at.
+- **In from outside:** through a gate; if no room has a way out, the first one gets a front door. A yard that nothing leads into
+  gets a door too.
+- **By hand:** any way has a name ("3-7", "3>5", "3^", "3@2") and can be shut and opened again; a room can get a door to the outside
+  on any side.
+- **In a fight** nothing is worked out anew: a doorway to a part that is broken, or has sunk to another storey, gets bars (a hatch in
+  the floor a lid). On the ground, and in a room that has no other way left, a player gets through the bars. Monsters never use a way:
+  for them a part is one solid box as wide as it is (5.).
+- **Not a way:** two rooms that touch with less than a doorway of their insides (offset by three quarters), and a squeeze past the
+  corner of a slanted wall: one may fit through, but no ladder or door is left out because of it.
+
+Tested by walking (a body 2 studs wide and 5.25 high that steps up 1.5 studs) through 60 random castles of 20 to 60 parts and 40
+where every part has a way to the rest: 110,708 checks. What CastleWays says is open is open, every doorway is 4.5 studs wide, and in
+the 40 one gets from the first room to every room, every walk and the highest place (up to 60 studs) without going outside.
+About 30 ms for a castle of 60 parts without native code, once per change.

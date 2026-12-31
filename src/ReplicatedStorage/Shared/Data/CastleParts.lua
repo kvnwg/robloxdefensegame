@@ -268,6 +268,7 @@ return {
 			Gate = {
 				Name = "Gate", Cells = { 24, 16, 12 }, Body = "Hollow", Top = true, Ground = true, Gate = true, Cost = 1, Health = 1.5,
 				Inside = { 6, 0, 18, 12 }, Floor = 0, Ceiling = 13, Ends = { 1, 3 }, -- the passage: 9 studs wide, 9.75 high
+				Shaft = { 6, 1, 18, 11 }, -- where a ladder may go up (not under the battlements)
 				Doors = { { 6, 18 }, { 1, 11 }, { 6, 18 }, { 1, 11 } },
 			},
 			Room = {

@@ -10,6 +10,7 @@
 --   Shape(id) -> its record in the data, or nil          Size(shape, turn) -> W, D in steps, turned
 --   Mask(shape, turn) -> { { x, z }, ... }, set           the steps of its box it takes up (Key(x, z) in the set)
 --   TopMask(shape, turn) -> list, set                     those one can walk on when nothing stands there
+--   Corners(shape, turn) -> list                          those of its box that only a corner of it reaches into (slanted wall)
 --   Face(shape, turn, side) -> { [i] = true }             the steps along that side (from the small end) that lie flush in it
 --   Centre(part) -> x, y, z, yaw                          studs from the map centre, radians
 --   Box(part) -> x0, y0, z0, x1, y1, z1                   studs
@@ -19,7 +20,8 @@
 --   Solids(shape, cuts) -> { box }                        what is solid, in cubes in the shape's own space:
 --       box = { x0, y0, z0, x1, y1, z1, Yaw = radians about its middle?, Ramp = true (up towards +z)?, Rail = true? }
 --       cuts = { Doors = { { Side, From } }, Up = { { x, z } }, Down = { { x, z } }, Rails = { [side] = { { a, b } } },
---                Covered = { [Key(step x, step z)] = true } }, all of it in the shape's own space, cells
+--                Covered = { [Key(step x, step z)] = true }, Free = { { x0, z0, x1, z1 } } (no battlements there),
+--                Pointed = true (a roof instead of a walk) }, all of it in the shape's own space, cells
 local Data = require(script.Parent.Parent:WaitForChild("Data"):WaitForChild("CastleParts"))
 
 local CastleGrid = {}
@@ -139,19 +141,20 @@ local function perTurn(S, steps)
 	return out
 end
 
-local masks, tops, faces = {}, {}, {}
+local masks, tops, faces, corners = {}, {}, {}, {}
 for id, S in pairs(B.Shapes) do
 	local w, d = S.Cells[1] / STEP, S.Cells[3] / STEP
-	local fills, walks = {}, {}
+	local fills, walks, cut = {}, {}, {}
 	for x = 0, w - 1 do
 		for z = 0, d - 1 do
 			local mid = outer(S, x * STEP + 1, z * STEP + 1) -- (its middle cube)
 			-- a round tower takes up its whole box: nothing is squeezed in at its corners
 			if mid or S.Body == "Round" then table.insert(fills, { x, z }) end
+			if not mid and S.Body == "Slant" and (outer(S, x * STEP + 2, z * STEP) or outer(S, x * STEP, z * STEP + 2)) then table.insert(cut, { x, z }) end
 			if (S.Top and mid) or (S.Body == "Stairs" and z * STEP >= S.Run) then table.insert(walks, { x, z }) end
 		end
 	end
-	masks[id], tops[id] = perTurn(S, fills), perTurn(S, walks)
+	masks[id], tops[id], corners[id] = perTurn(S, fills), perTurn(S, walks), perTurn(S, cut)
 	-- the steps of each side whose cubes all lie in the side itself
 	local own = {}
 	for side = 1, 4 do
@@ -188,6 +191,7 @@ end
 
 function CastleGrid.Mask(shape, turn) local m = masks[shape][turn] return m[1], m[2] end
 function CastleGrid.TopMask(shape, turn) local m = tops[shape][turn] return m[1], m[2] end
+function CastleGrid.Corners(shape, turn) return corners[shape][turn][1] end
 function CastleGrid.Face(shape, turn, side) return faces[shape][turn][side] end
 
 ---------------------------------------------------------------- WHAT IS SOLID
@@ -248,19 +252,35 @@ end
 -- the battlements: the outermost cubes of the walk, but not under a part (covered) nor where a way goes on (cuts.Rails)
 local function rails(out, S, cuts)
 	local w, d, t = S.Cells[1], S.Cells[3], B.Rail.Thick
-	local covered, open = cuts.Covered, cuts.Rails
+	local covered, open, free = cuts.Covered, cuts.Rails, cuts.Free
+	local function gone(x, z) -- (a point in cells)
+		if covered and covered[key(math.floor(x / STEP), math.floor(z / STEP))] then return true end
+		for _, f in ipairs(free or {}) do
+			if x > f[1] and z > f[2] and x < f[3] and z < f[4] then return true end
+		end
+		return false
+	end
 	local y0, y1 = ROWS, ROWS + B.Rail.High
 	if S.Body == "Slant" then
-		-- two straight ones along the slant, in pieces of two steps
-		local th = t
+		-- two straight ones along the slant, in pieces as long as a step
 		for _, edge in ipairs({ S.Band[1], S.Band[2] }) do
 			local inwards = edge == S.Band[1] and 1 or -1
-			for i = 0, 3 do
-				local mx = i * 6 + 3 - (edge + inwards * th * 0.7071) / 2
-				local mz = mx + edge + inwards * th * 0.7071
-				if not (covered and covered[key(math.floor(math.clamp(mx - inwards * STEP / 2, 0, w - 1) / STEP), math.floor(math.clamp(mz + inwards * STEP / 2, 0, d - 1) / STEP))]) then
-					local len = 6 * 1.4142
-					table.insert(out, { mx - th / 2, y0, mz - len / 2, mx + th / 2, y1, mz + len / 2, Yaw = math.pi / 4, Rail = true })
+			local line = edge + inwards * t * 0.7071 -- (z - x along its middle)
+			local lo, hi = math.max(0, -line), math.min(w, d - line) -- (along X, inside its box)
+			local n = math.floor((hi - lo) / STEP + 0.5)
+			local long = (hi - lo) / n
+			for i = 0, n - 1 do
+				local mx = lo + (i + 0.5) * long
+				local mz = mx + line
+				local stands = true
+				for _, o in ipairs({ -long / 2, 0, long / 2 }) do
+					for _, n in ipairs({ -t * 0.7071, 0, t * 0.7071 }) do
+						if gone(math.clamp(mx + o - n / 2, 0.1, w - 0.1), math.clamp(mz + o + n / 2, 0.1, d - 0.1)) then stands = false end
+					end
+				end
+				if stands then
+					local len = long * 1.4142
+					table.insert(out, { mx - t / 2, y0, mz - len / 2, mx + t / 2, y1, mz + len / 2, Yaw = math.pi / 4, Rail = true })
 				end
 			end
 		end
@@ -269,7 +289,7 @@ local function rails(out, S, cuts)
 		or function(x, z) return outer(S, x, z) end
 	columns(out, w, d, y0, y1, function(x, z)
 		if not walk(x, z) then return false end
-		if covered and covered[key(math.floor(x / STEP), math.floor(z / STEP))] then return false end
+		if gone(x + 0.5, z + 0.5) then return false end
 		-- which edges is it on?
 		local sides = {}
 		if S.Body == "Slant" then -- (only the ends)
@@ -303,15 +323,20 @@ function CastleGrid.Solids(shape, cuts)
 	if S.Body == "Solid" then
 		table.insert(out, { 0, 0, 0, w, ROWS, d })
 	elseif S.Body == "Slant" then
-		-- one straight box along the middle of the band, and the two ends as wide as a wall
+		-- one straight box along the middle of the band, as long as its corners stay in, and the two ends as wide as a wall
 		local lo, hi = S.Band[1], S.Band[2]
-		local mid, thick = (lo + hi) / 2, (hi - lo) / 1.4142
-		local x0, x1 = 0, w - mid
-		local len = (x1 - x0) * 1.4142
-		local mx, mz = (x0 + x1) / 2, (x0 + x1) / 2 + mid
-		table.insert(out, { mx - thick / 2, 0, mz - len / 2, mx + thick / 2, ROWS, mz + len / 2, Yaw = math.pi / 4 })
+		local mid, half = (lo + hi) / 2, (hi - lo) / 4
+		local x0, x1 = half, w - mid - half
+		local r, len = half * 1.4142, (x1 - x0) * 1.4142
+		local mx = (x0 + x1) / 2
+		local mz = mx + mid
+		table.insert(out, { mx - r, 0, mz - len / 2, mx + r, ROWS, mz + len / 2, Yaw = math.pi / 4 })
 		table.insert(out, { 0, 0, 0, STEP, ROWS, B.Unit })
+		table.insert(out, { 0, 0, B.Unit, STEP - 1, ROWS, hi })
+		table.insert(out, { STEP, 0, 1, STEP + 1, ROWS, B.Unit })
 		table.insert(out, { w - B.Unit, 0, d - STEP, w, ROWS, d })
+		table.insert(out, { w - hi, 0, d - STEP + 1, w - B.Unit, ROWS, d })
+		table.insert(out, { w - B.Unit, 0, d - STEP - 1, w - 1, ROWS, d - STEP })
 	elseif S.Body == "Arch" then
 		table.insert(out, { 0, S.Deck, 0, w, ROWS, d })
 	elseif S.Body == "Stairs" then
@@ -328,7 +353,15 @@ function CastleGrid.Solids(shape, cuts)
 		columns(out, w, d, lintel, S.Ceiling, function(x, z) return wall(x, z) and doorAt(S, doors, x, z) end)
 		columns(out, w, d, S.Ceiling, ROWS, function(x, z) return outer(S, x, z) and not inAny(cuts.Up, x, z, B.Hatch) end)
 	end
-	if S.Top or S.Body == "Stairs" then rails(out, S, cuts) end
+	if cuts.Pointed then
+		for i = 0, math.floor(math.min(w, d) / 2 / STEP) - 1 do -- (a stepped pyramid instead of the walk)
+			columns(out, w - i * STEP, d - i * STEP, ROWS + i * STEP, ROWS + (i + 1) * STEP, function(x, z)
+				return x >= i * STEP and z >= i * STEP and outer(S, x, z)
+			end)
+		end
+	elseif S.Top or S.Body == "Stairs" then
+		rails(out, S, cuts)
+	end
 	return out
 end
 
