@@ -49,3 +49,59 @@ FIXES lines (the user's words, 2026-12-31):
 - `Services.CastleTest` (Studio and admin only): ADMIN > TOOLS "Cube test": 60 parts in a ring, 5 of them losing health over 6 s,
   a hold at 1%, gone, back up; prints frame time, script time and cube counts to the Output.
 - Blocking monsters, joining, doors between parts and castle size are step 1, after the test has passed in Studio.
+
+## Part C: many more cubes (user, 2026-12-31: "make the structures have more cubes")
+Step 0 had 152 cubes in a wall and 326 in a roofed room: it reads as big blocks. Now:
+- **Half the size:** `Data.CastleParts.Cube` 0.75 studs. The parts keep their size in studs (wall 12 x 9 x 4.5, room 12 x 12 x 9 plus
+  roof), so a wall is about 1,100 cubes and a room about 2,000.
+- **The new cubes must show as detail, not as a finer grid.** Walls two cubes thick, with stones of different sizes standing a
+  little out of the wall, buttresses or a plinth, arched doors and windows with frames, sills, shutters or a lattice, corbels
+  under the battlements, arrow slits, roof tiles in rows with a ridge and an eave, a wooden door frame; moss, cracks or missing
+  corners now and then. Each style has its own detail (Timber: beams, braces, plaster; Sandstone: patterned bands; Marble:
+  pilasters and gold trim). It must still read as cubes, and as the same clean, chunky game from the player's camera.
+- **Inside:** the inner layer of a room's walls has its own role `Inner` and colours per style (plaster, panelling, painted wall with a
+  coloured band), a real floor (boards, tiles, a border) and a ceiling with beams. Rooms are hollow and open at the door.
+- **Whole parts are merged meshes, baked in Studio** the way the monsters' parts are (unions made once with a tool script that the
+  Studio session runs, saved in `ReplicatedStorage.CastleLooks`), so nothing is merged on the player's machine; merging there
+  stays as the fallback for a look that isn't baked, blocks as the last one.
+- **A look is baked in sections** (about 4 x 4 x 4 studs): when a part is hit, only the sections that lose cubes turn into single
+  cubes; the others stay merged. Nothing may change its look when it switches. Caps per quality stay (`Quality`), and a part far
+  away or off screen just follows its health without single cubes.
+- The same tests as in Part B, with the new numbers: what stands matches the health, nothing floats, the last row spans the full
+  width, everything comes back.
+- Budget, whole: at most 12 drawn parts for a wall and 20 for a room (furniture apart), at most 12,000 triangles a room; 60 parts
+  crumbling and rebuilding stay within the frame times in TESTING "Cube test".
+
+## Part D: furniture and decorations inside, voxel (user, 2026-12-31: "and also add furniture and decorations and stuff inside, voxel")
+Every room is furnished by itself, and it looks lived in. Not a gameplay thing: no stats, no slots, nothing to click.
+- **Themes, one per room:** bedroom, kitchen, dining hall, library, armoury, workshop, treasury, alchemist's lab, trophy room, music room,
+  garden room, throne room, bath, war room (map table), nursery for a baby dragon, wizard's study, ... The special rooms
+  (PROPOSAL "Special rooms") get their own. Rooms next to each other never have the same theme.
+- **Rarity shows:** a Common room is simple and warm (straw bed, wooden table, a stew pot); a Mythic one is rich (gold, silk, a dragon
+  skull); an Infinite one is unreal (floating books, a small galaxy over the bed). Colours follow the part's style.
+- **On the walls and ceiling too:** banners, shields, paintings, shelves, clocks, hunting trophies, curtains, chandeliers, rugs on the
+  floor. No plain barrels, crates and lamps standing about (user, 2026-12-31: "remove all boring structures like the barrells and
+  lamps").
+- **Nothing in the way:** any side can open into the next room, so the middle 4.5 studs of every side are free up to 6 studs high
+  and 2 studs deep, and a way 3 studs wide joins them; the ladder and hatch spot is free (`Keep`). Things that stand or hang where
+  a door opens go away with the wall there. Players walk through small things; big pieces (bed, table, throne) are solid
+  boxes for players only.
+- **It breaks with the room:** a piece stands on or hangs from cells of the room. When most of them are gone, or the room is at 0, it
+  tumbles as a whole, breaks into a few cubes and is gone; when they are back, it drops in again, last of all.
+- **Cheap:** cubes of 0.375 studs, each piece one or two merged meshes baked in Studio with the looks (`ReplicatedStorage.CastleFurniture`),
+  at most 14 pieces and 5,000 triangles a room, drawn only for rooms whose inside can be seen (camera inside, or within 45
+  studs). No lights, except one soft light in the room the player stands in.
+
+**Names both builders share**
+- `Shared.Data.CastleFurniture`: palettes per style and tier, the pieces (voxels written as layers or built by small functions in
+  `Shared.Furniture.<Group>` modules), themes, how many of what.
+- `Shared.Util.CastleFurniture` (no Instances, same result on every machine):
+  - `Piece(id, style, tier) -> { Size = Vector3 (studs), Boxes = { { x, y, z, sx, sy, sz, Color3, neon? } }, Mount = "Floor" | "Wall" | "Ceiling",
+    Solid = { x, y, z, sx, sy, sz }?, Sway = true? }`: boxes in studs from the middle of the side it is fixed by; front = -Z.
+  - `Room(room, theme?, seed) -> { { Id, Style, Tier, CF = CFrame in the part's space (middle of its solid box, front = -Z), Side = 1..4 or nil,
+    Cells = { { x, y, z } } } }`; `room = { Size, Wall, Floor (studs), Style, Tier, Open = { [side] = true }, Hatch }`. `Cells` = the room's cells it
+    stands on or hangs from; `Side` = which wall it belongs to.
+  - `Theme(seed, neighbours) -> id`.
+- Drawing: `Controllers.CastleCubes.Decor` (new), called by `CastleCubesController`: `Decor.Set(rec)`, `Decor.Update(rec)` when cells went or came
+  back, `Decor.Drop(rec)`. Attribute on a part: `Theme` (string; "" = none), `Tier`.
+

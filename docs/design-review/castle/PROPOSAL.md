@@ -77,7 +77,8 @@ User, 2026-12-31: "make sure u add palces to actually put the turrets, let turre
 - How many turrets you may place doesn't change (3, +1 every 25 waves, +1 a rebirth).
 
 ## Cubes: crumbling and building back up (`crumble.mp4`)
-- **Everything is cubes,** about 1.5 studs each, like the monsters. A room with its roof is roughly 230 cubes, a wall about 150.
+- **Everything is cubes,** 0.75 studs each since "make the structures have more cubes" (2026-12-31; they were 1.5): a room is about
+  2,000 cubes, a wall about 1,100. Rooms are furnished inside, in even smaller cubes (`BUILD.md` parts C and D).
 - **What stands is what's left.** At 60% health, 60% of the cubes stand. They break off nearest to where the part is hit,
   tumble down, bounce and shrink away. Boss hits and explosions throw out a whole chunk at once.
 - **Nothing floats.** A column goes from its top down. If a turret or another part stands on it, the corner posts and the

@@ -907,9 +907,10 @@ is only a test with an admin button: it decides how the real castle parts are dr
 **Check:** TESTING "Cube test", steps 1 to 10. Write in `STUDIO.md`: did merging work (looks ready / failed, any warning, any
 crash), and the frame, script, physics and render numbers for baseline, whole, crumbling and with 300 monsters, on desktop,
 phone and Low. **If a run crashes the client or merging fails, set `Data.CastleParts.Bake.Enabled = false`, measure again and say so.**
-Film "one wall" from the player's camera (desktop and phone) into `docs/design-review/castle/cubes/`, judge the colours in our light
-next to the Grasslands assets, and fix what looks cheap in `Data.CastleParts`. The FIXES lines stay open: blocking and rebuilding
+Film "one wall" from the player's camera (desktop and phone) into `docs/design-review/castle/cubes/`. The FIXES lines stay open: blocking and rebuilding
 in a real run come with step 1.
+The look changes soon (much smaller cubes, furnished rooms: `docs/design-review/castle/BUILD.md` parts C and D), so in this part spend
+no time on polishing colours: what counts is whether merging works and what it costs.
 
 The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
 Build nothing of them in Studio until a part here lists them.
