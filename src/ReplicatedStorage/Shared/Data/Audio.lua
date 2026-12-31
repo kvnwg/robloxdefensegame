@@ -360,6 +360,21 @@ Audio.Sfx = {
 	ClockHour    = { Id = id(9125484526), Volume = 0.6, Speed = 1.3, Gap = 0.5, Layer = "BellToll" },                    -- Deep Hits Big Reverberant Booms (PSE): BONG
 	ClockCuckoo  = { Id = id(9117181540), Volume = 0.7, Speed = 1.7, Gap = 0.2 },                    -- Owl Hooting (PSE), fast: cuckoo
 	ClockBack    = { Id = id(1837834264), Volume = 0.6, Speed = 1.5, Gap = 0.5 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), faster: time runs backwards
+	BookOpen     = { Id = id(9119912427), Volume = 0.8, Speed = 0.6, Gap = 0.4, Layer = "BookPage" }, -- Table Impact Drop (PSE), very low: the big book falls open
+	BookPage     = { Id = id(137081214744553), Volume = 0.6, Speed = 0.65, Gap = 0.3 },              -- whoosh, low: a page as big as the field turns
+	BookPop      = { Id = id(72264591133889), Volume = 0.45, Speed = 0.9, Pitch = 0.15, Gap = 0.05, Pool = 5 }, -- ui-pop-sound: a card stands up
+	BookShut     = { Id = id(9119912427), Volume = 0.6, Speed = 0.75, Gap = 0.4 },                   -- Table Impact Drop (PSE), low: shut
+	BookShark    = { Id = id(137081214744553), Volume = 0.5, Speed = 0.8, Pitch = 0.08, Gap = 0.2, Layer = "TubSplash" }, -- whoosh: the shark is in the air
+	BookBite     = { Id = id(72264591133889), Volume = 0.75, Speed = 0.45, Pitch = 0.06, Gap = 0.15, Layer = "BookDive" }, -- ui-pop-sound, very low: snap
+	BookDive     = { Id = id(9125640290), Volume = 0.7, Speed = 0.6, Pitch = 0.08, Gap = 0.15 },     -- Magic Poofs (PSE), low: and under again
+	BookGun      = { Id = id(118395612976324), Volume = 0.4, Speed = 1.05, Pitch = 0.1, Gap = 0.05, Pool = 5 }, -- Cannon Blast: a broadside
+	BookBoom     = { Id = id(9113225986), Volume = 0.55, Speed = 0.7, Pitch = 0.12, Gap = 0.06, Pool = 5 }, -- Axe Impact Thuddy Hits (PSE), low: a ball or a rock lands
+	BookHorn     = { Id = id(6875748361), Volume = 0.3, Speed = 1.7, Gap = 2.5 },                    -- Viking War Horn, fast: charge
+	BookGallop   = { Id = id(9113225986), Volume = 0.35, Speed = 1.5, Pitch = 0.12, Gap = 0.07, Pool = 5 }, -- Axe Impact on wood (PSE), high: hooves
+	BookErupt    = { Id = id(1837830640), Volume = 0.55, Speed = 1.15, Pitch = 0.05, Gap = 0.3 },    -- BOOM-Mid Boom 04 (APM): the volcano goes off
+	BookRoar     = { Id = id(9113980319), Volume = 0.4, Speed = 1.25, Pitch = 0.06, Gap = 3 },       -- Creature Mix Giant Crab Monster Roar (PSE), higher: the dinosaur
+	BookStomp    = { Id = id(1837830640), Volume = 0.7, Speed = 0.95, Pitch = 0.05, Gap = 0.2, Layer = "BookBoom" }, -- BOOM-Mid Boom 04 (APM): stomp
+	BookBlow     = { Id = id(137418155440140), Volume = 0.9, Speed = 1.15, Pitch = 0.05, Gap = 0.4 }, -- WX_Wind_Gust_Strong_02: huff, and puff
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
