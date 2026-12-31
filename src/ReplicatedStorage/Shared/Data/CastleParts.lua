@@ -12,6 +12,7 @@ local GOLD = { rgb(230, 179, 72), rgb(216, 164, 58) }
 local BOARDS = { rgb(176, 128, 78), rgb(161, 115, 67), rgb(188, 139, 87), rgb(168, 121, 72) }
 local DARK_WOOD = { rgb(112, 76, 43), rgb(100, 67, 37) }
 -- A ladder's rails and rungs, so that it reads on a small screen: pine where the woodwork is dark, dark rails where it isn't
+local IRON, IRON_POINT = { rgb(82, 82, 94), rgb(68, 68, 80) }, { rgb(166, 164, 172), rgb(150, 148, 158) } -- a gate's grate
 local PINE_LADDER, DARK_LADDER = { rgb(214, 158, 92), rgb(246, 212, 152) }, { rgb(104, 70, 40), rgb(238, 200, 136) }
 
 return {
@@ -57,6 +58,7 @@ return {
 	LapIn = 0.006, -- studs the free sides of such a piece lie further in: never in one plane with what it reaches into (two colours
 	-- in one plane flicker)
 	Low = 0.36, -- studs: a flat stone's height (the caps of battlements)
+	FacetIn = 0.012, -- studs every other facet of a round tower lies lower, where two tops would lie in one plane
 
 	-- A part is drawn in sections of about 4 x 4 x 4 studs: only those that lose cubes are drawn stone by stone.
 	-- The cells along X and Z where a new section starts, and the rows of one section. (Side: a room's side, seen as the front one)
@@ -72,7 +74,7 @@ return {
 	RoleOf = {
 		Merlon = "Wall", Cap = "Trim", Frame = "Trim", Key = "Trim", Corbel = "Trim", Cornice = "Trim", Base = "Trim", Quoin = "Trim",
 		Post = "Trim", Deck = "Floor", FloorEdge = "Trim", Rail = "InnerBand", Beam = "InnerBand", Patch = "Wall", InnerTile = "InnerLow",
-		RoofEdge = "Roof", Eave = "Beam", Fill = "Base", Hood = "Trim", String = "Cornice",
+		RoofEdge = "Roof", Eave = "Beam", Fill = "Base", Hood = "Trim", String = "Cornice", Step = "Base", Pole = "InnerBand",
 	},
 	Material = { Default = "SmoothPlastic", Window = "Neon" },
 	Styles = {
@@ -90,6 +92,7 @@ return {
 			InnerLow = { rgb(178, 127, 76), rgb(165, 116, 67), rgb(189, 138, 85) }, InnerBand = DARK_WOOD, Ladder = PINE_LADDER,
 			Fill = { rgb(142, 100, 58), rgb(130, 90, 51) },
 			Roof = { rgb(208, 110, 61), rgb(194, 99, 53), rgb(222, 128, 76) }, RoofEdge = { rgb(150, 72, 38), rgb(140, 66, 34) },
+			Cloth = { rgb(196, 62, 54), rgb(176, 52, 46) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
 			Finial = GOLD, Window = { rgb(255, 208, 120), rgb(255, 199, 106) },
 		},
 		Stone = {
@@ -103,6 +106,7 @@ return {
 			InnerLow = { rgb(146, 102, 61), rgb(134, 93, 54), rgb(157, 111, 68) }, InnerBand = DARK_WOOD, Ladder = PINE_LADDER,
 			Fill = { rgb(134, 129, 122), rgb(121, 116, 109) },
 			Roof = { rgb(68, 119, 190), rgb(60, 107, 174), rgb(86, 138, 206) }, RoofEdge = { rgb(42, 79, 134), rgb(38, 72, 123) },
+			Grate = IRON, GratePoint = IRON_POINT,
 			Eave = DARK_WOOD, Finial = GOLD, Window = { rgb(255, 212, 128), rgb(255, 203, 112) },
 		},
 		Sandstone = {
@@ -120,6 +124,7 @@ return {
 			InnerBand = { rgb(186, 112, 68), rgb(172, 101, 59) }, Ladder = DARK_LADDER,
 			Fill = { rgb(182, 138, 86), rgb(168, 126, 77) },
 			Roof = { rgb(48, 148, 147), rgb(42, 134, 135), rgb(66, 166, 163) }, RoofEdge = GOLD,
+			Cloth = { rgb(158, 48, 82), rgb(140, 40, 72) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
 			Eave = { rgb(186, 112, 68), rgb(172, 101, 59) }, Finial = GOLD, Window = { rgb(255, 201, 112), rgb(255, 191, 98) },
 		},
 		Marble = {
@@ -134,6 +139,7 @@ return {
 			InnerLow = { rgb(248, 244, 236), rgb(240, 235, 225) }, InnerBand = GOLD, Ladder = DARK_LADDER, Beam = { rgb(250, 246, 239), rgb(242, 237, 228) },
 			Fill = { rgb(204, 196, 184), rgb(190, 182, 170) },
 			Roof = { rgb(224, 94, 118), rgb(208, 82, 106), rgb(238, 116, 138) }, RoofEdge = GOLD,
+			Cloth = { rgb(214, 80, 106), rgb(196, 68, 94) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
 			Eave = GOLD, Finial = GOLD, Window = { rgb(255, 220, 146), rgb(255, 212, 130) },
 		},
 	},
@@ -250,6 +256,7 @@ return {
 	Build = {
 		Step = 3, Unit = 6, Rows = 16, Levels = 8, -- (Levels: 8 storeys, 96 studs)
 		Door = { Width = 6, Top = 12 }, -- a doorway: cubes wide, and the row it reaches up to
+		FlatFace = 12, -- a round tower's side is flat for this many cubes where a part joins it
 		Hatch = 6, -- a hatch is this many cubes square
 		Ladder = 1.5, -- studs a ladder is wide and deep (a whole number of cubes)
 		Landing = 5, -- cubes in front of a doorway that a hatch keeps clear of (3.75 studs)
@@ -296,7 +303,7 @@ return {
 				Name = "Square tower", Cells = { 18, 16, 18 }, Body = "Hollow", Top = true, Mounts = "All", Inset = 1.6, Cost = 1, Health = 0.9,
 				Inside = { 2, 2, 16, 16 }, Floor = 1, Ceiling = 15, Doors = { { 2, 16 }, { 2, 16 }, { 2, 16 }, { 2, 16 } },
 			},
-			Bridge = { Name = "Bridge", Cells = { 24, 16, 6 }, Body = "Arch", Deck = 13, Top = true, Hangs = true, Mounts = "Top", Cost = 1, Health = 0.6 },
+			Bridge = { Name = "Bridge", Cells = { 24, 16, 6 }, Body = "Arch", Reach = 26, Deck = 13, Top = true, Hangs = true, Mounts = "Top", Cost = 1, Health = 0.6 },
 			Stairs = { Name = "Stairs", Cells = { 6, 16, 24 }, Body = "Stairs", Run = 18, Cost = 1, Health = 0.5 },
 		},		-- the colours of the plain boxes (GameConfig.Castle.Plain)
 		Plain = {
