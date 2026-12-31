@@ -218,3 +218,43 @@ at phone size (844 x 390). How they fight (acts, data) is untouched.
   the edge at close monsters.
 - The gnome chief is off his mushroom in some pictures: that is his hop when he gives the sign.
 - Pictures of the preview only. To look at in Studio: flicker, and the four changed shows from a real wall.
+
+# Group 3b, first half: two Divines and three Celestials (2026-12-31)
+`group-3b.jpg` (real sizes beside a Common, the phone, from the wall, the Haunted Organ), `group-3b-2.jpg` (Tornado Jar, Chess Master, Rewind
+Clock) and `group-3b-3.jpg` (Pop-Up Book), from the game's own scripts outside Studio. **Not seen in Studio yet**, and not heard. All five
+were filmed from the wall from the start.
+
+## Is it another league than a Common?
+- Standing still: a Tube Man is about as tall as a player. These are about 13 to 17 studs tall, on a gold foot with stones (white band Divine, light
+  blue Celestial), each with a scene of its own.
+- In a fight a Divine does something to the whole lane (a stave with a choir of ghosts on it, a tornado as tall as a tower). A Celestial lays
+  something over the field in front of the castle: a chess board, a clock's dial, an open picture book. Seen from the wall too.
+- On the phone each has its own outline: pipes and teeth, jar with a lid, king at his table, tall clock with a face, worm on a pile of books.
+
+## What the rounds changed
+- **Haunted Organ.** 1: white gloves on white teeth were lumps, the stave folded into a slab, and from the wall its back was bare: light blue
+  gloves, a flatter stave that glows, a brass flywheel with a crank that turns. 2 (close by): the gloves hid its eyes: they hover lower.
+- **Tornado Jar.** 1 to 3 (the tornado itself): a stack of planks, then a tower of rubble, then leaning rings with streaks that wind round:
+  reads at once. From the wall its top was a flat lid: an eye. 4 (beside the others, on the phone): the funnel in the jar washed out against
+  the sky behind its label: darker, every ring leans, a smaller label lower down.
+- **Chess Master.** 1 (from the wall): the robe stuck through the cape. 2 (lane, phone, close): the men stared blankly and all rocked all the
+  time: brows, and one at a time rocks; the board lay over other turrets' rings of light: thinner. 3 (beside the others): the cape stood
+  behind him like a board: it comes round him.
+- **Rewind Clock.** 1: the dial lay where the crowd had been: it is laid ahead of them; from the wall the clock was a bare brown box: open
+  works with two cogs that move with the tick. 2: on the hour only the few still on the dial went back: everybody who was on it that hour
+  does, up to 30 at once.
+- **Pop-Up Book.** 1: the small page looked like a laptop, the cap like a policeman's, a green worm and a green dinosaur among green goblins,
+  the volcano's rocks like dice, the wolf's wind like bent pipes: a sun and hills cut out of card, a nightcap, a pink worm, an orange
+  dinosaur, balls of lava, thinner wind. 2: the shut book was a bare red slab: a gold frame and a star; the ship lay with its back to them.
+- **Flicker.** `tools/turrets/planes.luau <Id ...>` finds two colours in one plane. Put right in these five, in Genie Lamp, Ghost Train, Giant
+  Bathtub and Dice Thrower, and in the gold corners of the rarity band (all turrets from Epic up).
+
+## Known
+- The bookworm and the clock are tall: with the camera close behind them they hide a part of the page or the dial (half of the wolf's page).
+- `planes.luau` also finds Hungry Chest (its straps and teeth) and Party Cake (its star candles): not put right here.
+- The tornado takes along what is really there: Log Roller's logs and the Snowball Roller's balls are tested together with it
+  (`pair_tests.luau`). For the pictures the mix was set by hand.
+
+## Still to look at in Studio
+The board, the dial and the book on real hills (each rank of the board and the whole book follow the slope, the dial lies level); frame time at checkmate and in the
+chorus (about 150 parts moved in those frames); real monsters walking backwards on the hour; every sound.
