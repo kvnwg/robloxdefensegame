@@ -329,6 +329,13 @@ Audio.Sfx = {
 	GlobeBump    = { Id = id(9113225986), Volume = 0.6, Speed = 1.25, Gap = 0.3, Layer = "GlobeTink" }, -- Axe Impact Thuddy Hits (PSE): heads
 	GlobeTink    = { Id = id(9125819208), Volume = 0.3, Speed = 2, Pitch = 0.1, Gap = 0.2 },         -- Robot Impact Metal Clangs (PSE), high: on glass
 	GlobeFall    = { Id = id(1837830640), Volume = 0.8, Speed = 1.15, Gap = 0.5, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM): and down again
+	-- group 3b (2026-12-31): Haunted Organ. Need a listen too
+	OrganNote    = { Id = id(6875748361), Volume = 0.2, Speed = 3, Gap = 0.05, Pool = 5 }, -- Viking War Horn, very fast: a pipe (the show sets its pitch)
+	OrganReed    = { Id = id(81200237742121), Volume = 0.2, Gap = 0.05, Pool = 5 },                  -- VC spin chime 1, soft: its first breath
+	OrganPass    = { Id = id(9125640290), Volume = 0.34, Speed = 1.2, Pitch = 0.2, Gap = 0.08, Pool = 5 }, -- Magic Poofs (PSE): a note goes through somebody
+	OrganChord   = { Id = id(6875748361), Volume = 0.45, Speed = 1.35, Gap = 0.3, Layer = "OrganChord2" }, -- Viking War Horn, faster: all the stops out
+	OrganChord2  = { Id = id(6875748361), Volume = 0.35, Speed = 2.02, Gap = 0.3 },                  -- the same, a fifth higher
+	OrganRide    = { Id = id(137418155440140), Volume = 0.7, Speed = 1.2, Gap = 0.5 },               -- WX_Wind_Gust_Strong_02: they are off
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
