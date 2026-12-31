@@ -105,6 +105,10 @@ local LOOK = {
 	LogRoller = function(k) return k.S:Point(nil, -4.7, 4, 0) end,
 	GiantYoYo = function(k) return k.Yo and Vector3.new(k.Yo.X, k.Yo.Y + 2, k.Yo.Z) end,
 	ChickenCoop = function(k) return k.Line and k.Line.Eggs[math.ceil(#k.Line.Eggs / 2)] end,
+	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	JunkCannon = function(k) return k.S:Point(nil, 0, 4, 0) end,
+	FrogKing = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	HumanCannonball = function() return W.BodyRoot and W.BodyRoot.CFrame.Position end, -- (you)
 	BananaMonkey = function(k) local g = k.S.Groups.Monkey return k.S.Surf and g.To and g.To.Position end,
 }
 
@@ -228,7 +232,9 @@ end
 
 ---------------------------------------------------------------- one without a way
 do
-	print("JunkCannon: first person as before")
+	print("JunkCannon without its way: first person as before")
+	local way = W.Controllers:FindFirstChild("TurretPilots"):FindFirstChild("JunkCannon")
+	way.Name = "Nobody"
 	local R, run = start("JunkCannon", { Pilot = false })
 	run(1)
 	G.On(R)
@@ -242,6 +248,7 @@ do
 	ok(W.Player.CameraMode == Enum.CameraMode.Classic and next(G.Binds) == nil, "and off")
 	quiet("JunkCannon", R)
 	R.Stop()
+	way.Name = "JunkCannon"
 end
 
 ---------------------------------------------------------------- played by a robot with a mouse, then a thumb
@@ -313,6 +320,101 @@ for _, id in ipairs(WAYS) do
 	ok(best.Idle == 0 and best.Average > 0.25 and best.Perfect > math.min(best.Average - 0.12, 0.7), "playing pays (their best moments; bench -pAll measures it over 70 s): %.2f, %.2f, %.2f", best.Idle, best.Average, best.Perfect)
 	W.UIS.PreferredInput = Enum.PreferredInput.KeyboardAndMouse
 	Cockpit.Screen(W, roblox.Vector2.new(1280, 720))
+end
+
+---------------------------------------------------------------- you are the shot: your own body, on your screen, against where the server has it
+if table.find(WAYS, "HumanCannonball") then
+	print("your own flight")
+	local R, run = start("HumanCannonball")
+	run(1)
+	local P = Cockpit.On(W, R, "Idle", {})
+	local Fx, me = W.Require("HumanShotFx"), W.Player.UserId
+	local root = W.BodyRoot
+	local function both() run(DT, function() P.Step(DT) end) end
+	for _ = 1, 40 do
+		P.Drag(1, 0)
+		both()
+	end
+	local home, k = root.CFrame, P.K
+	ok(not Fx.Flying(me), "in the barrel")
+	P.Button(true)
+	both()
+	P.Button(false)
+	local ride = Fx.Of(me)
+	ok(ride ~= nil and ride.Mine and not ride.Sure, "you fly in the same frame, before the server knows")
+	local spot, worst, steepest, turned, last = nil, 0, 1, 0, root.CFrame.Position
+	local down, back = nil, nil
+	for i = 1, 200 do
+		if i == 14 or i == 36 then P.Button(true) elseif i == 16 or i == 38 then P.Button(false) end
+		P.Drag(i < 40 and 3 or 0.4, 0)
+		both()
+		local r = Fx.Of(me)
+		local at = root.CFrame.Position
+		worst = math.max(worst, (at - last).Magnitude)
+		last = at
+		if r and not r.Seat then
+			steepest = math.min(steepest, root.CFrame.UpVector.Y)
+			if r.Down then spot, down = at, down or r.Down end
+			local trip = R.Act.Air.Trip
+			if trip then turned = math.max(turned, #trip.Flips) end
+		elseif not r and spot then
+			back = i
+			break
+		end
+	end
+	ok(steepest < -0.5 and turned == 2, "head over heels, and the server counts it too (%.2f, %d)", steepest, turned)
+	ok(down == "Feet", "down on your feet (%s)", tostring(down))
+	ok(spot ~= nil and spot.Y < 4, "on the ground (%s)", tostring(spot))
+	ok(worst < 2.2, "no jump anywhere: at most %.1f studs in a frame", worst)
+	ok(back ~= nil and (root.CFrame.Position - home.Position).Magnitude < 3, "and back in the barrel (%s)", tostring(back))
+	-- it can't fire you: back in the barrel, a word
+	local words = #P.Words
+	local place = R.S.req("ServerScriptService/Services/HumanShot")
+	local was = place.Spot
+	place.Spot = function() return nil end
+	for _ = 1, 30 do both() end
+	P.Button(true)
+	both()
+	P.Button(false)
+	ok(Fx.Flying(me), "nowhere to land: off you go all the same")
+	for _ = 1, 30 do both() end
+	ok(not Fx.Flying(me) and (root.CFrame.Position - home.Position).Magnitude < 3 and #P.Words > words, "and are back at once, with a word")
+	place.Spot = was
+	-- the line is dead: back in the barrel after a moment
+	for _ = 1, 40 do both() end
+	local send = W.OnServer
+	W.OnServer = function() end
+	P.Button(true)
+	both()
+	P.Button(false)
+	for _ = 1, 24 do both() end
+	ok(Fx.Flying(me), "no word from the server yet: still flying")
+	for _ = 1, 16 do both() end
+	ok(not Fx.Flying(me) and (root.CFrame.Position - home.Position).Magnitude < 3, "none for 0.6 s: it never happened")
+	W.OnServer = send
+	-- the server fires you before your own barrel is ready here (a click a little too soon): that flight is yours all the same
+	for _ = 1, 60 do both() end
+	k.My.Ready = k.Now + 0.45
+	words = #P.Words
+	P.Button(true)
+	both()
+	P.Button(false)
+	ok(not Fx.Flying(me), "not ready yet here")
+	for _ = 1, 12 do both() end
+	ok(Fx.Of(me) ~= nil and k.My.Ride == Fx.Of(me), "but there: you fly, and it is yours")
+	for _ = 1, 170 do both() end
+	ok(#P.Words > words and not Fx.Flying(me), "with a word at the end, and back in it")
+	-- got off in the air: it is over on your screen as soon as the server lets go of you
+	for _ = 1, 40 do both() end
+	P.Button(true)
+	both()
+	P.Button(false)
+	for _ = 1, 20 do both() end
+	P.Off()
+	for _ = 1, 3 do run(DT) end
+	ok(not Fx.Flying(me), "let go of: your body is yours again")
+	quiet("your own flight", R)
+	R.Stop()
 end
 
 print(("%d passed, %d failed"):format(passed, failed))

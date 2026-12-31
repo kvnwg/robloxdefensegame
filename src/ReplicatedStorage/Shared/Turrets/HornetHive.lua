@@ -23,8 +23,8 @@ return {
 		-- piloted (Data.Piloting): the swarm is where your pointer is; whoever it brushes is stung, and then not again for a moment
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "SWEEP" },
-			Crowd = 0.97,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
-			Hatch = 10,           -- so many kills for the next hornet while somebody is on it...
+			Crowd = 1,            -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Hatch = { 10, 2 },    -- so many kills for the next hornet while somebody is on it: hands off, and sweeping...
 			Stings = 150,         -- ...or so many stings of yours
 			Seat = { X = 3.4, Y = 0, Z = 0.4 },
 			Word = { X = 0.3, Y = 0.6 },  -- where the words come up (left of the nest)

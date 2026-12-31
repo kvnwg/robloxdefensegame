@@ -133,7 +133,7 @@ function Way.Step(k, dt)
 		-- whom it would land on, and its shadow; the ring shakes as the line gives way
 		local left = line.Till - k.Now
 		local shake = left < 0.45 and 0.35 * math.sin(k.Now * 60) or 0
-		k.S:Spot("Aim", at, r + shake, good and C.Gold or WHITE, good and 0.1 or 0.35, r + shake - (good and 0.55 or 0.32) * far)
+		k.S:Spot("Aim", at, r + shake, good and C.Gold or WHITE, good and 0.1 or 0.35, r + shake - (good and 0.55 or 0.32) * far, true)
 		k.S:Spot("Shade", at, 1.7, SHADE, 0.45)
 		-- (a thread straight down: that is where it falls)
 		if line.H.At then k.S:Beam("Plumb", line.H.At - Vector3.new(0, 3, 0), at, 0.16 * far, 0.16 * far, WHITE, 0.45) end
@@ -144,7 +144,7 @@ function Way.Step(k, dt)
 		if line and k.Now - line.Since > 1.2 then k.My.Line = nil end -- (what became of it got lost on the way here)
 		k:Aim(line and line.At or spot)
 		local bites = count(k, spot.X, spot.Z, P.Snap * 0.8) > 0
-		k.S:Spot("Aim", spot, P.Snap, bites and not line and C.Gold or WHITE, bites and 0.2 or 0.5, P.Snap - 0.32 * far)
+		k.S:Spot("Aim", spot, P.Snap, bites and not line and C.Gold or WHITE, bites and 0.2 or 0.5, P.Snap - 0.32 * far, true)
 	end
 	local down = k.My.Down
 	if down and k.Now >= down.At then -- (mine is down)

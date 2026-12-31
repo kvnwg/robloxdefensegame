@@ -3,7 +3,10 @@
 -- through it on its back in a wake of dust, and gets up at the end. What is too heavy gets slapped, left and right.
 -- From the act (Services.Acts.MonsterFlinger): Reach(monster or false, where, seconds till the trunk is there); Fling(monster, from, where
 --   it comes down, where the skid ends, how big, seconds in all); Crash(where, how wide, hits); Slap(monster or false, where, seconds,
---   the last one?); Miss().
+--   the last one?); Miss(). With a pilot: Whirl(monster or false, from where, seconds at most, yaw it points at first); Toss(monster, where it
+--   comes down, where the skid ends, how big, seconds in the air, seconds it skids, 0 to 1 of the speed, yaw); World(monster, where it comes
+--   down, seconds in all, seconds it falls, yaw).
+local PilotMoves = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMoves)
 local HIDE, SNOUT = Color3.fromHex("8ea6cf"), Color3.fromHex("f4a3b4")
 local EARTH = { Color3.fromHex("8a6a44"), Color3.fromHex("a5834f"), Color3.fromHex("7fae4a") }
 local MUD = Color3.fromHex("6e4b26")
@@ -14,6 +17,7 @@ local TURNS = 2.4   -- times round
 local ROUND = 5.2   -- studs from the middle (at the model's size)
 local OVER = 2.6    -- studs over its head
 local BACK = 0.3    -- seconds the trunk takes home
+local TAU = 2 * math.pi
 
 local Show = { On = {}, Props = {} }
 
@@ -151,6 +155,122 @@ function Show.On.Fling(s, m, from, down, ends, big, seconds)
 	end
 end
 
+---------------------------------------------------------------- piloted: round and round until it is let go
+-- the angle its hand is at `t` seconds after it began, and where that is
+local function hand(s, h, t)
+	local P = s.A.Pilot
+	local turns = PilotMoves.Turns(t, P.Once, P.Twice)
+	local a = math.pi - h.Yaw + TAU * turns
+	local size = s.Scale
+	local out = ROUND * size * (0.75 + 0.3 * math.min(turns / 2, 1))
+	return s:Point(nil, 0, 5.6, 0) + V3(math.cos(a) * out, (OVER + sin(a + 0.6) * 0.7) * size, sin(a) * out), a, turns
+end
+
+-- what the trunk holds (m: false = nobody, it goes round alone) is whirled for `seconds` at most. s.Swing = what goes on
+function Show.Whirl(s, m, from, seconds, yaw)
+	s:Stop("Out")
+	s:Stop("In")
+	s:Stop("Pop")
+	local h = { M = m or nil, From = from, T0 = s.At, Yaw = yaw, Rung = 0 }
+	s.Swing = h
+	s.Till = s.At + seconds + 1.5
+	s:Burst(from, EARTH, 5, { Speed = 9, Size = 0.4 })
+	if m then
+		s:Carry(m, seconds + 2, function(_, t, held)
+			local go = h.Go
+			if go then return Show.Flies(h, go, h.T0 + t, held) end
+			local p, a = hand(s, h, t)
+			local up = math.min(t / 0.16, 1)
+			up = up * up * (3 - 2 * up)
+			return CF(from:Lerp(p, up)) * ANG(0, -a - math.pi / 2, 0) * ANG(rad(-90) * up, 0, 0) * CF(0, 0.3 * held.Size * up, 0)
+		end)
+	end
+	s:Play("Whirl", seconds + 1.5, function()
+		local t = s.At - h.T0
+		local p, a, turns = hand(s, h, t)
+		trunk(s, from:Lerp(p, math.min(t / 0.16, 1)), 1.7 * s.Scale)
+		s.Whirl, s.Angle, s.Lean = math.min(t / 0.16, 1), a, 0
+		-- a whoosh every time it comes by
+		if turns * 2 > h.Rung then
+			h.Rung += 1
+			s:Sound("FlingWhirl", nil, { Speed = 0.8 + 0.12 * h.Rung })
+		end
+	end, function() Show.Drop(s) end)
+	return h
+end
+
+-- where the thrown one is at server time `now`
+function Show.Flies(h, go, now, held)
+	local t = now - go.T
+	local flat = go.Flat
+	local look = CFrame.lookAt(Vector3.zero, flat)
+	if go.World then -- up and away behind the horizon, and down out of the sky
+		if t < go.Seconds - go.World then
+			if t > 0.45 then return nil end
+			return CF(go.From + flat * 170 * t + V3(0, 90 * t, 0)) * look * ANG(rad(-90), 0, 0) * ANG(0, t * 22, 0)
+		end
+		local f = math.min((t - go.Seconds + go.World) / go.World, 1)
+		return CF(go.Down + V3(0, 0.6 * held.Size + 60 * (1 - f), 0)) * ANG(rad(180), 0, 0) * ANG(0, f * 5, 0)
+	end
+	local lie = go.Down + V3(0, 0.55 * held.Size, 0)
+	if t < go.Fly then -- flat through the air, turning like a screw
+		local f = math.max(t, 0) / go.Fly
+		return CF(go.From:Lerp(lie, f) + V3(0, 6.4 * f * (1 - f), 0)) * look * ANG(rad(-90), 0, 0) * ANG(0, f * 9, 0)
+	end
+	local f = math.min((t - go.Fly) / go.Slide, 1)
+	local e = 1 - (1 - f) ^ 1.7
+	return CF(lie:Lerp(go.Ends + V3(0, 0.55 * held.Size, 0), e) + V3(0, 1.1 * math.abs(sin(f * math.pi * 2)) * (1 - f), 0)) * ANG(0, e * 9, 0) * look * ANG(rad(-90), 0, 0)
+end
+
+-- the trunk lets go (go: how what it held flies, nil: it held nobody)
+function Show.Drop(s, go)
+	local h = s.Swing
+	s.Swing = nil
+	s:Stop("Whirl")
+	s.Whirl = nil
+	s.Till = s.At + 1.2
+	if h and go then
+		local t = s.At - h.T0
+		local from, _, turns = hand(s, h, t)
+		go.T, go.From = s.At, h.From:Lerp(from, math.min(t / 0.16, 1))
+		h.Go = go
+		s:Sound("FlingThrow", go.From, { Speed = 0.8 + 0.15 * turns })
+		s:Play("Throw", 0.4, function(k) s.Lean = -1.7 * sin(math.min(k * 1.6, 1) * math.pi / 2) * (1 - k) end, function() s.Lean = 0 end)
+	end
+	home(s)
+	return h
+end
+
+-- where it comes down and how it skids on; the lane is ploughed up
+function Show.Toss(s, down, ends, big, fly, slide, much, yaw)
+	local flat = V3(down.X - s.Hitbox.Position.X, 0, down.Z - s.Hitbox.Position.Z)
+	flat = flat.Magnitude > 0.5 and flat.Unit or V3(-sin(yaw), 0, -math.cos(yaw))
+	local go = { Flat = flat, Down = down, Ends = ends, Fly = fly, Slide = slide }
+	local h = Show.Drop(s, go)
+	for i = 1, 4 do
+		s:Later(fly + slide * i / 5, function()
+			local e = 1 - (1 - i / 5) ^ 1.7
+			local p = go.Down:Lerp(go.Ends, e)
+			s:Dust(p, 3, DUST, 1.3 * big)
+			s:Burst(p + V3(0, 0.4, 0), EARTH, 3, { Speed = 11 + 6 * much, Size = 0.6, Ground = p.Y })
+			local name = "Furrow" .. i
+			s:Play(name, 1.3, function(k) s:Spot(name, p + V3(0, 0.08, 0), 2.1 * big, MUD, 0.25 + 0.75 * k * k) end, function() s:Spot(name) end)
+		end)
+	end
+	return h, go
+end
+
+function Show.World(s, down, seconds, falls, yaw)
+	local go = { World = falls, Seconds = seconds, Flat = V3(-sin(yaw), 0, -math.cos(yaw)), Down = down, Ends = down }
+	local h = Show.Drop(s, go)
+	s:Play("Shrug", 0.8, function(k) s.Shrug = sin(k * math.pi * 4) * (1 - k) end, function() s.Shrug = 0 end)
+	return h, go
+end
+
+function Show.On.Whirl(s, m, from, seconds, yaw) Show.Whirl(s, m, from, seconds, yaw) end
+function Show.On.Toss(s, _, ...) Show.Toss(s, ...) end
+function Show.On.World(s, _, ...) Show.World(s, ...) end
+
 function Show.On.Crash(s, at, wide, n)
 	local first = wide > 0.75 * s.A.Blast * s.A.Small
 	s:Burst(at + V3(0, 0.6, 0), first and EARTH or STARS, first and 18 or math.min(4 + n, 9), { Speed = first and 21 or 14, Size = first and 0.95 or 0.6, Ground = at.Y })
@@ -166,6 +286,8 @@ end
 function Show.On.Slap(s, m, at, seconds, final)
 	s:Stop("Out")
 	s:Stop("In")
+	s:Stop("Whirl")
+	s.Swing, s.Whirl = nil, nil
 	s.Side = -(s.Side or 1)
 	local side = s.Side
 	s.Till = s.At + seconds + 0.5

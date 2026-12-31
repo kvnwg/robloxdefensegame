@@ -312,36 +312,187 @@ do
 	clean(W, "the others")
 end
 
----------------------------------------------------------------- the turret it is for
-print("the Human Cannonball")
+---------------------------------------------------------------- the turret it is for: its pilot goes out and comes back on the rope
+-- (docs/design-review/piloting/NOTE.md "how the player's own body stays safe": a test for every line of it)
+print("the round trip")
 do
-	local W = world({ Real = "HumanCannonball" })
-	local t, fires = W.Real, {}
-	W.rbx.OnSend = function(name, _, list)
-		for _, msg in ipairs(name == "TurretShow" and list or {}) do if msg[2] == "Fire" then table.insert(fires, msg) end end
+	local HERE = V3(30, 0, 0) -- the cannon's foot
+	local AT = V3(30, 0, -34)
+	local BODY = V3(0, 3.1, 0)
+	local n = 0
+	local function cannon(o)
+		o = o or {}
+		o.Real = "HumanCannonball"
+		local W = world(o)
+		W.Got, W.Tells = {}, {}
+		W.rbx.OnSend = function(name, ...)
+			if name == "TurretShow" then
+				for _, msg in ipairs((select(2, ...))) do W.Got[msg[2]] = (W.Got[msg[2]] or 0) + 1 W.Got["Last" .. msg[2]] = msg end
+			elseif name == "ManRide" then table.insert(W.Tells, table.pack(...)) end
+		end
+		W.Mobs = {}
+		for i = 1, 6 do W.Mobs[i] = W.Spawn({ Health = 1e12, Speed = 0.001, At = AT + V3((i - 1) % 3 * 4.5 - 4.5, 0, i <= 3 and -2.3 or 2.3) }) end
+		ok(mount(W, W.Real), "climbed in")
+		W.Home = W.Root.Position
+		steps(W, 0.2)
+		return W
 	end
-	local at = V3(30, 0, -34)
-	local mobs = {}
-	-- (two rows of three: in one row of six they push each other so far apart that the last is out of the slam's reach)
-	for i = 1, 6 do mobs[i] = W.Spawn({ Health = 1e12, Speed = 0.001, At = at + V3((i - 1) % 3 * 4.5 - 4.5, 0, i <= 3 and -2.3 or 2.3) }) end
-	ok(mount(W, t), "you can climb in")
-	steps(W, 2, function() aim(W, t, at, false) end)
-	ok(#fires == 0 and W.Man:IsManning(W.Player), "it waits for you")
-	hold(W, t, at, 0.6)
-	ok(#fires == 1 and fires[1][7] == true and near(fires[1][3], at, 6) and W.Shot.IsFlying(W.Player), "you are the shot")
-	steps(W, t.Item.Act.Fly)
-	local down = W.Root.Position
-	ok(not W.Shot.IsFlying(W.Player) and near(V3(down.X, 0, down.Z), V3(fires[1][3].X, 0, fires[1][3].Z), 0.2), "down where the slam is")
-	local lost, hurt = 0, 0
-	for _, m in ipairs(mobs) do
-		lost += m.MaxHealth - m.Health
-		if m.Health < m.MaxHealth then hurt += 1 end
+	local function point(W, at)
+		n += 1
+		W.Remotes:WaitForChild("ManPilot").OnServerEvent:Fire(W.Player, n, at.X - HERE.X, at.Z - HERE.Z)
+		W.Aimed = at
 	end
-	ok(lost > 0 and hurt == 6, "the slam hits everybody round you (%d)", hurt)
-	steps(W, 6)
-	ok(#fires >= 3 and fires[2][7] == false, "then the dummy goes again (%d shots)", #fires)
+	local function press(W)
+		n += 1
+		local a = W.Aimed or AT
+		W.Remotes:WaitForChild("ManButton").OnServerEvent:Fire(W.Player, true, n, a.X - HERE.X, a.Z - HERE.Z)
+		steps(W, DT)
+		n += 1
+		W.Remotes:WaitForChild("ManButton").OnServerEvent:Fire(W.Player, false, n, a.X - HERE.X, a.Z - HERE.Z, DT)
+		steps(W, DT)
+	end
+	local function shoot(o, at)
+		local W = cannon(o)
+		point(W, at or AT)
+		press(W)
+		return W
+	end
+	local function lost(W)
+		local sum = 0
+		for _, m in ipairs(W.Mobs) do sum += m.MaxHealth - m.Health end
+		return sum
+	end
+	local function trip(W) return W.Acts:Get(W.Real).Air.Trip end
+	local function free(W) return not W.Root.Anchored and not W.Man:IsManning(W.Player) and not W.Shot.IsFlying(W.Player) and W.Real.Model:GetAttribute("MannedBy") == nil end
+	local function flat(v) return V3(v.X, 0, v.Z) end
+
+	-- out, down, back
+	local W = shoot()
+	local P = W.Real.Item.Act.Pilot
+	ok(W.Shot.IsFlying(W.Player) and W.Root.Anchored and W.Got.Boom == 1, "a click, and you are off")
+	ok(W.Man:IsManning(W.Player) and W.Real.Model:GetAttribute("MannedBy") == 1 and W.Real.Model:GetAttribute("Act_Out") == true, "the turret stays yours")
+	ok(#W.Shields == 1 and W.Shields[1][2] >= P.Air[1] + P.Flat + P.Back, "nobody can hurt you till you are back (%.1f s)", W.Shields[1][2])
+	local other = rbx.Make("Player", "Other")
+	ok(not W.Man:Mount(other, W.Real.Id, true), "and nobody else can get on")
+	steps(W, 0.12)
+	press(W)
+	steps(W, P.Flip)
+	press(W)
+	ok(#trip(W).Flips == 2, "two clicks in the air, two somersaults (%d)", #trip(W).Flips)
+	press(W)
+	ok(#trip(W).Flips == 2, "not a third before the second is over")
+	local seen, back = nil, nil
+	steps(W, 2, function()
+		if not seen and (W.Root.Position - W.Home).Magnitude > 3 then seen = W.Root.Position end
+		if seen and not back and (W.Root.Position - W.Home).Magnitude < 0.1 then back = true end
+	end)
+	ok(seen and near(flat(seen), flat(AT), 2) and near(seen, flat(seen) + BODY, 0.2), "down where you aimed (%s)", tostring(seen))
+	ok(back and W.Root.Anchored and W.Man:IsManning(W.Player) and not W.Shot.IsFlying(W.Player) and W.Real.Model:GetAttribute("Act_Out") == nil, "and back in the barrel, ready again")
+	ok(W.Got.Slam == 1 and W.Got.LastSlam[5] == 2 and W.Got.LastSlam[6] == true and lost(W) > 0, "a slam with two somersaults that hurts them")
+	local last = W.Tells[#W.Tells]
+	ok(last[7].Seat and near(last[3], W.Home, 0.1), "clients hear of the way back")
+	press(W)
+	ok(W.Shot.IsFlying(W.Player), "and off again")
+	clean(W, "a round trip")
+
+	-- one somersault too many
+	W = shoot()
+	local left = trip(W).S
+	steps(W, left - 0.2)
+	press(W)
+	steps(W, 0.3)
+	ok(W.Got.Slam == 1 and W.Got.LastSlam[5] == 1 and W.Got.LastSlam[6] == false and lost(W) > 0, "not finished: a belly flop, and it still hurts them")
+	steps(W, 2)
+	ok(W.Man:IsManning(W.Player) and near(W.Root.Position, W.Home, 0.1), "and you come back all the same")
+	clean(W, "a belly flop")
+
+	-- steering, and where it is safe
+	W = shoot()
+	point(W, AT + V3(14, 0, 0))
+	steps(W, 1.2)
+	ok(near(trip(W).Spot, AT + V3(14, 0, 0), 1.5), "you steer in the air (%s)", tostring(trip(W).Spot))
+	steps(W, 0.4)
+	ok(near(flat(W.Root.Position), AT + V3(14, 0, 0), 1.5), "and that is where you come down")
+	clean(W, "steering")
+	W = shoot({ Blocked = function(cf) return cf.Position.X > 36 end })
+	point(W, AT + V3(20, 0, 0))
+	steps(W, 1.45)
+	ok(W.Root.Position.X > 33 and W.Root.Position.X <= 36 and W.Root.Position.Y < 4, "never where something stands (%s)", tostring(W.Root.Position))
+	clean(W, "steering into a wall")
+	local built = false
+	W = shoot({ Blocked = function(cf) return built and cf.Position.X > 28 end })
+	steps(W, 1.2)
+	built = true
+	steps(W, 0.4)
+	ok(W.Root.Position.X <= 28.1 and W.Root.Position.Y < 4, "built over while you fly: beside it (%s)", tostring(W.Root.Position))
+	clean(W, "built over")
+	W = shoot({ Blocked = function() return true end })
+	ok(not W.Shot.IsFlying(W.Player) and W.Man:IsManning(W.Player) and W.Got.Cough == 1 and near(W.Root.Position, W.Home, 0.1), "nowhere safe: it coughs, you stay in it")
+	clean(W, "a cough")
+
+	-- when something happens on the way: in the air (0.6 s), on the ground, on the rope
+	local ways = {
+		{ "sold", function(W) W.Remove(W.Real) steps(W, 0.3) end },
+		{ "got off", function(W) W.Man:Dismount(W.Player, "asked") end },
+	}
+	for _, e in ipairs(ways) do
+		W = shoot()
+		steps(W, 0.5)
+		e[2](W)
+		steps(W, 2)
+		ok(free(W) and near(flat(W.Root.Position), AT, 2) and W.Root.Position.Y < 4, "%s in the air: down on the spot, free, no way back (%s)", e[1], tostring(W.Root.Position))
+		clean(W, e[1] .. " in the air")
+		W = shoot()
+		while (W.Root.Position - W.Home).Magnitude < 3 do steps(W, DT) end
+		W.Shot.LetGo(W.Player, "asked")
+		ok(not W.Root.Anchored and near(flat(W.Root.Position), AT, 2), "%s on the ground: free where you stand", e[1])
+		e[2](W)
+		steps(W, 1.5)
+		ok(not W.Shot.IsFlying(W.Player), "%s on the ground: and nothing pulls you back", e[1])
+		W = shoot()
+		while W.Root.Position.Y > 6 do steps(W, DT) end
+		while W.Root.Position.Y < 6 do steps(W, DT) end
+		e[2](W)
+		steps(W, 1.5)
+		ok(free(W) and not near(W.Root.Position, W.Home, 0.5) and near(flat(W.Root.Position), HERE, 12), "%s on the rope: beside it (%s)", e[1], tostring(W.Root.Position))
+		clean(W, e[1] .. " on the rope")
+	end
+	for _, at in ipairs({ 0.5, 1.6, 2.1 }) do
+		W = shoot()
+		steps(W, at)
+		rawset(W.Hum, "Health", 0)
+		W.Hum.Died:Fire()
+		ok(free(W), "dead after %.1f s: the body is let go", at)
+		steps(W, 2)
+		clean(W, "dead")
+		W = shoot()
+		steps(W, at)
+		W.RunState:SetAttribute("State", "GameOver")
+		ok(free(W) and W.Root.CFrame.UpVector.Y > 0.99, "the run ends after %.1f s: down at once, on your feet", at)
+		ok(at > 2 or near(flat(W.Root.Position), AT, 2), "the run ends after %.1f s: on the safe spot (%s)", at, tostring(W.Root.Position))
+		steps(W, 2)
+		clean(W, "run over")
+		W = shoot()
+		steps(W, at)
+		W.Players.PlayerRemoving:Fire(W.Player)
+		ok(not W.Shot.IsFlying(W.Player), "left after %.1f s: forgotten", at)
+		steps(W, 2)
+		clean(W, "left")
+	end
+	W = shoot()
+	steps(W, 0.5)
+	W.Char:PivotTo(CFrame.new(100, 3, 100))
+	steps(W, 2)
+	ok(free(W) and near(W.Root.Position, V3(100, 3, 100)), "put somewhere else meanwhile: you stay there (%s)", tostring(W.Root.Position))
+	clean(W, "moved")
+
+	-- hands off: in the air it ends by itself; in the barrel the dummy goes, never you
+	W = shoot()
+	steps(W, 8)
+	ok(W.Man:IsManning(W.Player) and near(W.Root.Position, W.Home, 0.1) and W.Got.Boom == 1, "nothing done (a menu): back in the barrel, and there you wait")
+	ok((W.Got.Fire or 0) >= 1 and W.Got.LastFire[7] == false, "the dummy goes (%d)", W.Got.Fire or 0)
+	clean(W, "hands off")
 	W.rbx.OnSend = nil
-	clean(W, "the real one")
 end
 
 print(("%d passed, %d failed"):format(passed, failed))
