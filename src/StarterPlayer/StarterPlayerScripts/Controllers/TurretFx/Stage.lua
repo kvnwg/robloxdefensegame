@@ -3,6 +3,8 @@
 --
 --   s.Model, s.Item, s.A (= Item.Act), s.Own (your turret), s.Scale (its size, 1 = Common), s.Low (Settings > Performance)
 --   s.Look       what its rarity may do (Data.TurretActRules.ShowByTier); the calls below keep to it by themselves
+--   s.Big        { At = point, R = studs }: where its big thing is when that isn't at the turret (a moon, a whale). The show sets it; its
+--                Step then goes on while that is in view, also when the turret isn't
 --   s.At         server time: of the message in a handler, of the frame in Step. Everything timed starts from it
 --   s.State      the values the act set with t:Set
 --   s.Groups.<Name>.CF   how a group of the model is posed, from its place at rest (about its pivot; lengths in studs of the
