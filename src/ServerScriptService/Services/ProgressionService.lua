@@ -235,7 +235,12 @@ end
 -- Checkpoints -----------------------------------------------------------------------------
 local function worldKey() return tostring(RunState:GetAttribute("WorldOrder") or 1) end
 
--- quiet: no "Checkpoint saved" (and so no chime); the wave gamble moves the checkpoint with a flip (Services.WaveGamble)
+-- [player] = the checkpoint this run saved or was continued from. An older run's checkpoint stays in the save until this
+-- run reaches its first one, and the wave gamble (Services.WaveGamble) moves only this run's.
+local ownCheckpoint = {}
+Players.PlayerRemoving:Connect(function(p) ownCheckpoint[p] = nil end)
+
+-- quiet: no "Checkpoint saved" (and so no chime); the wave gamble moves the checkpoint with a jump (Services.WaveGamble)
 function ProgressionService:SaveCheckpoint(player, wave: number, quiet: boolean?)
 	local d = DataService:GetData(player)
 	local st = RunPlayerService:Get(player)
@@ -244,16 +249,19 @@ function ProgressionService:SaveCheckpoint(player, wave: number, quiet: boolean?
 	for _, e in ipairs(st.Inventory) do
 		table.insert(inv, { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, Act = e.Act }) -- (Act: a dragon in the bag)
 	end
-	d.Checkpoints[worldKey()] = {
+	local cp = {
 		Wave = wave, Inventory = inv, -- Coins are in the wallet (D17), never restored from a checkpoint
 		Placed = PlacementService:Serialize(player),
 		Augments = AugmentService:Serialize(player),
 		SavedAt = os.time(),
-		-- the wave gamble: a lost gamble can save the checkpoint below the run's highest wave and its last boss wave
+		-- the wave gamble: a lost jump can save the checkpoint below the run's highest wave and its last boss wave
 		-- that offered an augment pick; both come back with it (RestoreCheckpoint)
 		Peak = tonumber(RunState:GetAttribute("WavePeak")) or 0,
 		AugmentsUpTo = tonumber(RunState:GetAttribute("AugmentsUpTo")) or 0,
+		Sides = require(script.Parent.SpawnSides):Serialize(), -- the sides monsters come from: their order, how many are open
 	}
+	d.Checkpoints[worldKey()] = cp
+	ownCheckpoint[player] = cp
 	DataService:SaveNow(player)
 	if not quiet then notify(player, ("Checkpoint saved at wave %d"):format(wave), "success") end
 	self:Send(player)
@@ -262,6 +270,28 @@ end
 function ProgressionService:GetCheckpoint(player, worldOrder: number)
 	local d = DataService:GetData(player)
 	return d and d.Checkpoints[tostring(worldOrder)]
+end
+
+-- This run's own checkpoint (saved in it, or the one it was continued from), else nil.
+function ProgressionService:OwnCheckpoint(player)
+	local d = DataService:GetData(player)
+	local cp = d and d.Checkpoints[worldKey()]
+	return cp ~= nil and cp == ownCheckpoint[player] and cp or nil
+end
+
+-- Puts an earlier checkpoint of this run back (the wave gamble: the wave jumped to was beaten).
+function ProgressionService:PutCheckpoint(player, cp)
+	local d = DataService:GetData(player)
+	if not d or type(cp) ~= "table" then return end
+	d.Checkpoints[worldKey()] = cp
+	ownCheckpoint[player] = cp
+	DataService:SaveNow(player)
+	self:Send(player)
+end
+
+-- A run starts (RunManager, before it restores a checkpoint): the checkpoint in the save is an older run's.
+function ProgressionService:NewRun()
+	table.clear(ownCheckpoint)
 end
 
 -- Restores a checkpoint into the fresh run state. Returns the wave to continue after.
@@ -277,12 +307,14 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 	PlacementService:Restore(player, cp.Placed or {}, worldOrder)
 	AugmentService:Restore(player, cp.Augments or {})
 	RunPlayerService:Sync(player)
+	ownCheckpoint[player] = cp -- the continued run goes on from it
 	-- the wave gamble (RunManager resets both to 0 before this): the run's highest wave keeps its slots (D4), and the
 	-- boss waves whose augment picks the checkpoint holds don't offer them again. A checkpoint from before the gamble
 	-- was saved as its wave was cleared, before that wave's own pick: every boss wave under it had offered one.
 	local cpWave = tonumber(cp.Wave) or 0
 	RunState:SetAttribute("WavePeak", math.max(tonumber(cp.Peak) or 0, cpWave))
 	RunState:SetAttribute("AugmentsUpTo", tonumber(cp.AugmentsUpTo) or math.max(0, cpWave - 1))
+	require(script.Parent.SpawnSides):Keep(cp.Sides) -- the same sides (a checkpoint from before them: drawn anew)
 	return cp.Wave
 end
 

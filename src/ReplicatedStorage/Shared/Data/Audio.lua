@@ -477,6 +477,7 @@ Audio.Sfx = {
 	AugmentPick  = { Id = id(3406813517), Volume = 0.6, Speed = 1.15 },                      -- Power_Up
 	Revive       = { Id = id(9116394545), Volume = 0.8, Speed = 0.85 },                      -- Magic Glows (PSE), lower
 	Gust         = { Id = id(137418155440140), Volume = 0.6 },                               -- WX_Wind_Gust_Strong_02
+	RiftOpen     = { Id = id(9125869504), Volume = 0.8, Speed = 0.6, Gap = 1, Layer = "Gust" }, -- Rock Cracks Debris (PSE), low, and a wind: a side of the map opens (SideMarkerController)
 	BossStinger  = { Id = id(9125484526), Volume = 0.75, Gap = 1, Layer = "BossStingerHit" },  -- Deep Hits Big Reverberant Booms Rumbling Tail 1 (PSE)
 	BossStingerHit = { Id = id(1837830640), Volume = 0.55, Gap = 1 },                         -- BOOM-Mid Boom 04 (APM)
 	-------------------------------------------------------------- rare-pull cutscenes (Controllers.PullCutscene)

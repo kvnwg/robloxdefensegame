@@ -2471,7 +2471,7 @@ function PlacementService:Init()
 			for _, p in ipairs(Players:GetPlayers()) do self:SyncLimits(p) end
 		end)
 	end
-	for _, name in ipairs({ "Wave", "WaveLive", "Mode" }) do
+	for _, name in ipairs({ "Wave", "WaveLive", "Mode", "GambleWave" }) do
 		RunState:GetAttributeChangedSignal(name):Connect(resyncCaps)
 	end
 	-- the safety net for turrets in the air (FloatingTurrets): checked and put right as every wave starts

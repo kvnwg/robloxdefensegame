@@ -466,6 +466,15 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### Preparing the switch from the old turrets to the new ones (2026-12-31, in `src/`, not in Studio yet; D40)
+`docs/design-review/castle/SWITCH.md`. `GameConfig.NewTurrets` is still false; nothing visible changes until it is true.
+- `Util.ItemCatalog`: with the switch on the 88 old turrets are only in `ItemCatalog.Old`, so every list, roll, bag and admin tab treats them as removed items; `StandIn(id, world)`
+  = the turret of that world with the nearest odds.
+- Saves: `RemovedItemsVersion` 3 (only with the switch on) clears them from checkpoint bags, the Index and the rarest pull. Old turrets STANDING in a checkpoint come back as their
+  stand-in at the same place (`PlacementService:Restore(player, list, world)`), with mutation, trait and sell value. Claimed Index rewards stay.
+- `Util.PullCode`: the rarest-pull board names an item by a number made from its Id, no longer by its place in a list. Older rows show their odds until their player joins again.
+- The TURRETS button and header show the Frog King with the switch on (`castle/turrets/turrets-button.jpg`). Tests: `tools/turrets/switch_tests.luau` (switch on and off).
+
 ### New turrets, group 3a, first half (2026-12-31, in `src/`, not in Studio yet; D40)
 CastleGiant, TwoDoors (Divine), DragonEgg, WeatherJar (Celestial), Copycat (Cosmic); pictures and critique: `castle/turrets/group-3a.jpg` to `group-3a-4.jpg`, `NOTE.md`.
 45 of the 54 are built.

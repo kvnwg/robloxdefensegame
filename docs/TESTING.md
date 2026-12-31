@@ -1681,6 +1681,12 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### The switch from the old turrets to the new ones (2026-12-31, D40; only once a brief part turns it on)
+1. Before: a solo run with old turrets on the ground, on a roof and on a wall's side, a checkpoint (wave 25), then stop. Keep that save.
+2. `GameConfig.NewTurrets = true`, join: no old turret in the bag, Index, museum, ADMIN > ITEMS, hotbar or on the board. The TURRETS button shows the Frog King, desktop and phone.
+3. CONTINUE: where the old ones stood stand new ones of about the same odds; mutation and trait are kept.
+4. Roll 100 times: only new turrets and structures. Every card has a DPS.
+
 ### New turrets: group 3a, first half (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3a.jpg`, `group-3a-2.jpg`, `group-3a-3.jpg`, `group-3a-4.jpg`. On a wall about 8 studs up, HEALTH slider so
 high that a horde lives for 20 seconds.
