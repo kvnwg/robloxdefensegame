@@ -8,6 +8,14 @@ return {
 	-- what goes with it: docs/design-review/castle/SWITCH.md.
 	NewTurrets = false,
 
+	-- Building your own castle (user requests 2026-12-31; docs/design-review/castle/PROPOSAL.md, BUILD.md part F). false:
+	-- nothing of it runs, structures work as they always did. true: Services.CastleService builds, breaks and rebuilds
+	-- castles out of the shapes in Data.CastleParts.Build.
+	Castle = {
+		On = false,
+		BuildRadius = 100, -- studs from the map centre a part may reach (every world is flat out to Map.CoreFlatRadius, 110)
+	},
+
 	-- Difficulty: multiplier = 1 + PerExtraPlayer * (players - 1). Enemy health only.
 	Difficulty = {
 		PerExtraPlayer = 0.75,

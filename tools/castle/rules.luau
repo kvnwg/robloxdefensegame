@@ -1,0 +1,56 @@
+--!nocheck
+-- rules.luau: the castle's rule modules (src/ReplicatedStorage/Shared/Util/Castle{Grid,Graph,Join,Ways,Nav,Plan}) loaded outside
+-- Studio, for the tests and the picture of castle step 1. They are plain maths, so nothing of Roblox is made up here.
+--   local R = require("./rules")   R.Data, R.Build, R.Config (GameConfig.Castle), R.Grid, R.Graph, R.Join, R.Ways, R.Nav, R.Plan
+--   R.Checker(name) -> check(ok, text), done()   counts, prints the first failures, exits 1 if there were any
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local loader = require("./load")
+
+local R = {}
+R.Data = loader.module(loader.Data, {})
+R.Build = R.Data.Build
+R.Config = loader.module("src/ReplicatedStorage/Shared/Data/GameConfig.lua", {}).Castle
+
+local UTIL = "src/ReplicatedStorage/Shared/Util/%s.lua"
+local got = { CastleParts = R.Data, GameConfig = { Castle = R.Config } }
+for _, name in ipairs({ "CastleGrid", "CastleGraph", "CastleJoin", "CastleWays", "CastleNav", "CastlePlan" }) do
+	local path = UTIL:format(name)
+	if fs.isFile(path) then
+		got[name] = loader.module(path, got)
+		R[name:sub(7)] = got[name]
+	end
+end
+
+function R.Checker(name)
+	local checks, failed = 0, 0
+	local function check(ok, text)
+		checks += 1
+		if not ok then
+			failed += 1
+			if failed <= 25 then print("FAIL " .. (type(text) == "function" and text() or tostring(text))) end
+		end
+		return ok
+	end
+	local function done()
+		print(("%s: %d checks, %d failed"):format(name, checks, failed))
+		if failed > 0 then process.exit(1) end
+	end
+	return check, done
+end
+
+-- is the point (cells) inside this solid box?
+function R.InBox(b, x, y, z)
+	if y < b[2] or y >= b[5] then return false end
+	if b.Yaw then
+		local mx, mz = (b[1] + b[4]) / 2, (b[3] + b[6]) / 2
+		local dx, dz = x - mx, z - mz
+		local c, s = math.cos(b.Yaw), math.sin(b.Yaw)
+		x, z = mx + dx * c - dz * s, mz + dx * s + dz * c -- (the turn undone)
+	end
+	if x < b[1] or x >= b[4] or z < b[3] or z >= b[6] then return false end
+	if b.Ramp then return y - b[2] < (z - b[3]) / (b[6] - b[3]) * (b[5] - b[2]) end
+	return true
+end
+
+return R

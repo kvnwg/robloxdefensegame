@@ -154,3 +154,35 @@ The user is right: 9 x 9 studs inside with 3-stud doors is too tight for furnitu
 - **What the space is for:** air to walk and turn the camera in, not more clutter. The room's big piece stays with every set of doors, the ladder
   included (at most 2 in 100 rooms without it); furniture stands along the walls and in the corners, a table or a rug may take the middle.
 - **Budgets:** a room at most 18,000 triangles and 24 drawn parts (furniture apart), a wall 12,000 and 14; furniture as in Part D.
+
+## Part F: castle step 1, the rules (behind `GameConfig.Castle.On = false`)
+What the user asked: "how they latch on to eachother, and if i go inside, is there a way to walk through from one part to
+another", "even if they are just a tiny bit left, they still need to be fully destroyed before the enemy can move on from that
+piece", "freedom. where they can build their unique looking castles as well". The plan: `PROPOSAL.md`. With the switch off nothing
+of this runs and today's structures work as before. Not seen in Studio.
+
+**Decisions (made while building, all in data):**
+- **The step is 4.5 studs, not 4.** Cubes are 0.75 studs, rooms 18 x 18, walls 4.5 thick, doorways 4.5 wide; none of them is a
+  multiple of 4, so 4-stud steps would leave slits. One unit = 4.5 studs = 6 cubes. "Touch over at least 4 studs" = one unit.
+- **One lattice for the whole map,** steps of 3 cubes (2.25 studs) from the map centre, storeys of 16 cubes (12 studs), quarter
+  turns. The half unit is there so that a wall can sit in the middle of a room's side. Whatever is built apart can be joined later.
+- **45 degrees is a shape:** turning a wall by 45 degrees makes it a slanted wall (a 4 x 4 unit corner whose two ends are exactly a
+  wall wide), turning on makes it a wall again. Eight positions for a wall, four for the rest.
+- **A castle stands on the flat ground** within `Castle.BuildRadius` (100) studs of the map centre (a ring there is 35 walls long).
+
+**1. Parts** (`Data.CastleParts.Build`, `Util.CastleGrid`; test `tools/castle/parts_tests.luau`). The shapes everybody may build,
+each costs 1 of the castle size:
+
+| Shape | Outside (studs) | What it is | Doorways | Health of a wall's |
+|---|---|---|---|---|
+| Wall | 18 x 4.5 | solid, a walk on top | - | 1 |
+| Slanted wall | fills an 18 x 18 corner, 5.3 thick | the same at 45 degrees | - | 1 |
+| Gate | 18 x 9 | a passage 9 wide and 9.75 high, a walk on top; only on the ground | both sides, the passage at both ends | 1.5 |
+| Room | 18 x 18 | hollow, 15 x 15 x 10.5 inside | every side | 1 |
+| Round tower | 18 across | hollow, 15 across inside | the middle of every side | 1 |
+| Square tower | 13.5 x 13.5 | hollow, 10.5 x 10.5 inside | every side | 0.9 |
+| Bridge | 18 x 4.5 | a walk with nothing under it | - | 0.6 |
+| Stairs | 4.5 x 18 | up 12 studs to a landing, from outside | - | 0.5 |
+
+`CastleGrid.Solids(shape, cuts)` gives what is solid as boxes (1 to 30 a part, and its battlements), with doorways, hatches and
+gaps in the battlements cut out. The server makes its invisible collision from them and the tests walk through them.
